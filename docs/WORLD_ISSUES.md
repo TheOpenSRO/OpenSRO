@@ -7483,6 +7483,176 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-eighty-seventh round: the Flame dungeon draws at 2 ms a frame, not 14 -- a dungeon's ambient effects run only in the blocks its draw walks, as the original's, and step only while their particles are in view
+
+The user's words: "let's improve the flame dungeon frame time". Round 870's gate had Flame at 85-88 ms
+a frame on a box loaded by other lanes (load ~35), and blamed its 1,663 ambient effects without a
+profile.
+
+### 1. Where the time went (MEASURED, before any change)
+
+The perf gate's Flame view (Jangan, then the QA zone change into 0x8012 at (10897, -6110), yaw 0),
+1280x720, Forward+ on the box's GPU, the box otherwise idle, base `3b2bd720`, `OPENSRO_QA_MAPANIM=120`
+(the frame's wall time, the viewport's measured CPU and GPU render time, the draw monitors) and
+`OPENSRO_QA_DUNGEON_FX=1` (the dungeon effects' own timers, 300-frame means):
+
+| run | frame ms | render CPU / GPU ms | draws / objects | effects stepped | place / simulate / draw / glow ms |
+|---|---|---|---|---|---|
+| base, native library | 15.4 | 0.3-1.1 / 0.9 | 94 / 938 | 400 | 0.26 / 1.85 / 5.45 / 0.82 |
+| base, no native library (as the gate runs) | 13.9 | 0.3 / 0.8 | 94 / 938 | 400 | 0.25 / 3.52 / 4.33 / 0.75 |
+| base, `OPENSRO_QA_AMBIENT=off` | 1.4 | 0.2 / 0.8 | 99 / 943 | 0 | -- |
+| head | 1.8 | -- / -- | -- | 15 of 96 shown | 0.04 / 0.10 / 0.06 / 0.06 |
+
+- **CPU, not GPU**: the GPU drew the frame in under 1 ms either way.
+- **The effects are the whole cost**: with none, 1.4 ms; with the 400 nearest running, 15.4 ms. The
+  step's own timers hold 8.4 ms of it (most in the draws: the MultiMesh buffers handed over each
+  step); the other ~5.6 ms went with the effects too but is outside those timers (not split further:
+  OPEN).
+- The round-870 85 ms does not reproduce on an idle box (13.9-15.4 ms): that gate ran while other
+  lanes loaded the CPU, which the effects' worker-pool simulation shares.
+- Entry: the dungeon's build is 2.3 s on the main thread under the loading screen, 1.1 s of it the
+  1,663 effects' attach (both sides; not changed, OPEN below).
+
+### 2. What the original does (READ)
+
+`Map::FUN_00a255c0`, the dungeon draw:
+- the current block is SWorld +0x2385 (`SWorld::vslot_003` 0x9f6690 sets it);
+- `CRTNavMeshDungeon::vslot_004` (0x43f850, the IDungeon table 0xe16b4c slot 4) returns block
+  +0x114, a vector whose items start at +0x118 -- the `.dof`'s second block list;
+- for the current block and each listed one: `CRTDunBlock::vslot_004` (0xc6dc00, load on demand)
+  and `vslot_007` (0xc66d70, queue the room and its marker);
+- then `CRTDunBlock::vslot_008` (0xc687c0) for the current block (call at 0xa257ef) and each listed
+  one (0xa2584e): the room is updated (its +8, slot 0x38), and each object not flagged 4 is updated
+  (slot 0x38) and queued only when `RTDunBlock::FUN_00c20860` -- its bounds (slot 0x50) offset by
+  its place (slot 0x10) against the world's +0x236e through slot 0x14/0x18 -- passes. +0x236e is
+  made by the device factory's slot 0x34 (`SWorld::vslot_013` 0xa291a0); INFERRED a `CFrustum`
+  (slots 5 and 6 are its box tests).
+- A particle effect is an object's modifier, stepped by `CRTModParticle::vslot_003` (0xc76be0 ->
+  `FUN_00c81450`); that the object's update reaches it is INFERRED.
+
+So the original runs and draws the effects of the current block and its list only, and of those only
+the objects in view. There is no count budget. MEASURED (`tools/dof_probe.gd --visible`): every
+list is symmetric and holds all the block's neighbours; Flame's 45 blocks list 2-5, reaching 16-61
+of its 385 objects (mean 36); the cave (0x8001) lists 1-8, the Job temple (0x8010) up to 10; the
+tomb's B6, B2 and B1 (0x8002 / 0x8006 / 0x8007) list nothing.
+
+### 3. What changed
+
+- `World3D._cull_dungeon_effects`: in a dungeon with lists, the effects of the hosts of the current
+  block and its list are shown (`DungeonWorld.reached_hosts`), every other one hidden and paused --
+  the original's rule. Chosen again at once when the player's block changes, and every 250 ms.
+- OURS, the view: of those, only the effects whose particles are in the view step; the rest stay
+  drawn (Godot culls them) and paused, and a host steps for its first 1.5 s reached whatever the
+  view, so its particles' box is real before the test trusts it -- the field's rule
+  (`WorldAmbientFx`, round 786), in place of the original's object-box test.
+- OURS, kept: a dungeon none of whose blocks lists another keeps round 774's 400 nearest (the original
+  would draw the current block's alone); every room and object mesh is drawn whatever the list.
+- `DungeonWorld.build` marks each room and object with its block (`META_BLOCK`).
+- QA: `OPENSRO_QA_SHOT_SETTLE=<frames>` (a viewpoint's settle), a `QA DUNGEONFX` census at every QA
+  SHOT in a dungeon (shown, in view, anchor seen -- on screen with no static surface between it and
+  the eye, the glow pass's own test --, hidden but anchor seen, stepped, by file),
+  `OPENSRO_QA_DUNGEON_FX_NEAREST=1` (the old rule, for the A/B), `dof_probe.gd --visible`.
+- `docs/protocol/dungeon.md` section 3, "Which blocks draw".
+
+### 4. The look is unchanged (MEASURED)
+
+One QA_SHOTS run a side, run twice a side (base A/B, head A/B), 14 Flame viewpoints in 9 blocks
+(each held 150 frames before its frame, `OPENSRO_QA_SHOT_SETTLE=150`, so an effect reached at the jump
+has grown), Forward+ on the box's GPU.
+
+**Counts** (`QA DUNGEONFX`, the same function on both sides): at every one of the 14 views the effects
+whose anchor the eye sees (on screen, no static surface between) are the same number and the same files
+on both sides (e.g. lroom29: 11, `yellow_flame.efp` x4 + `yellow_green_flame.efp` x7; pass9: 16;
+start_s: 0), and `hidden_anchor_seen` -- an effect a cull took out whose anchor the eye sees -- is 0 at
+every view on both sides. What the head no longer runs is behind walls: at start_e 246 effects are in
+the frustum on the base and 64 on the head, the anchor-seen 4 on both. The particles those draw differ
+within the runs' own spread except at two views where both head runs agree and both base runs agree:
+pass9 322 -> 267 and croom35 285 -> 223 (the same effects in another phase of a varying emission).
+
+**Pixels** (921,600 a frame; ImageMagick `compare -metric AE -fuzz 3%`):
+
+| shot | base A-B | head A-B | head A - base A | head A - base B | head B - base A |
+|---|---|---|---|---|---|
+| start_n | 4,996 | 4,889 | 3,234 | 2,492 | 4,396 |
+| start_s | 224 | 57 | 42 | 253 | 43 |
+| start_e | 6,685 | 6,375 | 7,675 | 7,826 | 6,600 |
+| start_w | 1,600 | 2,153 | 2,164 | 2,733 | 2,438 |
+| pass9 | 14,281 | 23,155 | 17,125 | 24,520 | 17,244 |
+| pass9b | 21,334 | 12,793 | 18,623 | 14,738 | 22,363 |
+| sroom40 | 8,736 | 10,848 | 10,065 | 9,303 | 9,633 |
+| sroom40b | 8,188 | 11,827 | 11,027 | 8,588 | 8,621 |
+| lroom29 | 395 | 553 | 307 | 353 | 567 |
+| lroom29b | 295 | 266 | 29,347 | 29,410 | 29,295 |
+| sroom43 | 2,105 | 1,865 | 1,688 | 1,966 | 2,055 |
+| sroom44 | 11,861 | 11,172 | 13,193 | 12,300 | 10,150 |
+| croom35 | 7,665 | 6,711 | 7,086 | 7,860 | 8,141 |
+| lroom31 | 0 | 0 | 1,914 | 1,910 | 1,914 |
+
+**The animation noise**: run against itself, a side differs by up to ~23,000 pixels at a view, all of
+it in the flames (each effect's random draws differ run to run); so a side is compared with the other
+against that spread, and the counts above carry the claim. 12 of 14 views lie within it. The two that
+do not, lroom29b (~29,300) and lroom31 (~1,910, where each side is identical to itself), are the same
+flames in another phase -- the diff masks cover only the flames, and the counts (11 and 2 anchors, the
+same files) match: lroom29b is the same spot turned round after lroom29, so its torches were out of the
+view for a shot and paused on the head (the OURS view rule) while the base kept stepping them. No
+effect is missing and none is added. Frames: `/var/tmp/r887fp-w/shots/{baseA,baseB,headA,headB}/keep/`
+and the diff masks `/var/tmp/r887fp-w/diff/` on the box.
+
+**Other dungeons** (same profile, frame ms): the cave (0x8001, at (160, 100)) 7.1 -> 3.7 (one
+sample after the entry; 22 of 112 stepped against 400). Not checked by pictures (OPEN). The Wrecked
+Ship (field regions, not this path): inside 1.58 / 1.50-1.60, outside 3.05-3.13 / 3.03-3.09 -- the
+same; Togui in the gate below. Togui and the Wreck are field instance regions: their effects already
+run by WorldAmbientFx's range and view rules, so the cause is not theirs.
+
+### 5. Perf gate
+
+`client/tools/perf_gate.sh --base 3b2bd720 --sites flame,togui,jangan --frames 40000` (the gate
+runs both sides without the native library), RX 7600, the box otherwise idle:
+
+```
+perf gate: base 3b2bd720 (forward_plus) vs head working tree (forward_plus) (1280x720, median of 3 run(s))
+flame   frame ms   base 14.01  head 1.95  (-12.1)  FASTER
+flame   entry ms   base 15792  head 15441  (-351.0)  SAME
+flame   freeze ms  base 7082  head 7044  (-38.0)  SAME
+flame   hitches    base 5  head 5  (+0.0)  SAME
+togui   frame ms   base 0.74  head 0.74  (+0.0)  SAME
+togui   entry ms   base 5984  head 6039  (+55.0)  SAME
+togui   freeze ms  base 1203  head 1231  (+28.0)  SAME
+togui   hitches    base 3  head 3  (+0.0)  SAME
+jangan  frame ms   base 0.92  head 0.92  (+0.0)  SAME
+jangan  entry ms   base 8936  head 8983  (+47.0)  SAME
+jangan  freeze ms  base 2891  head 2916  (+25.0)  SAME
+jangan  hitches    base 5  head 5  (+0.0)  SAME
+```
+
+Flame: 14.0 -> 1.95 ms a frame (7x). Not reached: "well under Jangan's" -- Jangan is 0.92 ms on this
+gate; the Flame view with no ambient effect at all draws in ~1.4 ms (section 1), so what is left is
+the dungeon itself (OPEN). Entry and freeze unchanged: the gate's flame site enters Jangan first and
+its freeze is that entry's, and the dungeon's 2.3 s build is the same on both sides (OPEN).
+
+Gates: `remote_godot.sh check` ALL LOAD (1179 scripts), `tests` "ran 452 suite(s), 0 failing"
+(RENDER_DIR /var/tmp/r887fp); `dungeon_test.gd` +8 checks (`_reached`). Server not touched.
+
+### OPEN
+
+- The dungeon's build (2.3 s at Flame, 1.1 s of it the effects' attach) still holds the main thread
+  under the loading screen: the attach could build the reached blocks' hosts first and the rest within
+  a frame budget.
+- Flame still costs ~1.95 ms against Jangan's 0.92 (gate); with no effect at all ~1.4 ms: the
+  dungeon's own cost, not profiled.
+- The cave and the other listed dungeons were measured for time only, not by pictures.
+- ~5.6 ms of the base's effect cost was outside the step's timers (the engine's side of 400 effects'
+  updates, INFERRED); gone with the effects, not split.
+- That the object's update (slot 0x38) is what steps its particle modifiers is INFERRED.
+
+### Differs on purpose / unsure
+
+- The original draws only the current and listed blocks' rooms and objects; every mesh is still
+  drawn here (a room beyond the list seen through an opening shows here, not in the original).
+- Dungeons whose blocks list nothing (the tomb's B6, B2, B1) keep the 400 nearest; the original draws
+  the current block's alone.
+- The view test is on the effects' particles (step only), not the object's box (update and draw).
+
 ## Eight-hundred-and-eighty-fourth round: the intro scenes play their scenery's effects (the teleporter's globe, the lamps, the nest's glow) and their scripts' smoke and hour, and the sky under the horizon is the fog colour -- the title's fog itself is the original's
 
 The user (2026-11-14): "The intro scene has fog and it shouldn't and it doesn't load any effects,
