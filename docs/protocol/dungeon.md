@@ -47,7 +47,7 @@ P0, per block (room):
 | u8 + 4 x f32 (A) | optional: the height fog, c22 = (A0, A1, 1/A2, A3) (READ `vslot_015` 0xbeec30, four floats; A3 <= 0 uploads nothing); centre height, half the fog-free band, the falloff distance, the strength |
 | u8 + 7 x f32 (B) | optional: a mode byte, vec3 -> +0x110, vec3 -> +0x120, a u32 period in ms -> +0x11c (2500/3000 MEASURED); mode 2 negates a working vector every period (`FUN_00c67870`); its getter 0xc669e0 has no caller -- consumer OPEN, not light or fog |
 | str label, u32 room, u32 floor | indices into P4's lists (-1 none) |
-| u32 n + n x u32, twice | the blocks whose linked (0x08) outline edges meet this one's (navmesh +0x108); a superset (+0x118, INFERRED the visible set) |
+| u32 n + n x u32, twice | the blocks whose linked (0x08) outline edges meet this one's (navmesh +0x108); a superset (+0x118): the blocks the dungeon draw walks besides the current one (READ, round 887: `Map::FUN_00a255c0` through `CRTNavMeshDungeon::vslot_004` 0x43f850, section 3 "Which blocks draw") |
 | u32 objects, u32 obstacles | then per object: str name, str `.bsr`, vec3 position (dungeon space), vec3 Euler rotation, vec3 scale, u32 flags (bit 2: an obstacle cylinder for the navmesh, bit 4: one more u32 follows), u32, f32 radius |
 | u32 lights | then per light: str name, 15 x f32 = a D3DLIGHT9 POINT, Range 99999 (READ `RTDunBlock::FUN_00c68640`): position, diffuse, ambient, specular (rgb each), attenuation 0, 1, 2. They light game objects only (section 3) |
 
@@ -144,10 +144,35 @@ triangle's span), and the pass paints the empty pixels with the fog colour (the 
   the portals (`system\system_dungeonpotal.efp` on the rooms the walk-ins stand in), flames,
   lanterns, crystals, the cave's sunbeams. MEASURED: every one of the served dungeons' objects is
   such a host; the cave's `lamp.bsr` and `404_sunbeams.bsr` have empty mesh and material lists
-  (BsrReader reads them since round 774). OURS: the 400 nearest the camera run (the tomb's B2 has
-  4,216 effects and lists no visible blocks), stepped as one native batch.
+  (BsrReader reads them since round 774). They run by the block walk below (round 887); a dungeon
+  whose blocks list nothing (the tomb's B6 and B2, MEASURED) keeps round 774's OURS rule: the 400
+  nearest the camera run. Stepped as one native batch.
 
-Not drawn: the block lights on characters, the visible-set culling.
+### Which blocks draw (round 887, READ)
+
+`Map::FUN_00a255c0` (the dungeon draw) takes the current block (SWorld +0x2385, set by
+`SWorld::vslot_003` 0x9f6690) and its +0x114 vector (`CRTNavMeshDungeon::vslot_004` 0x43f850; the
+vector's items start at +0x118: the `.dof`'s second block list). It loads (`CRTDunBlock::vslot_004`
+0xc6dc00) and queues the room (`vslot_007` 0xc66d70) of the current block and of each listed one,
+then calls `CRTDunBlock::vslot_008` (0xc687c0) for the current block (0xa257ef) and each listed one
+(0xa2584e): the room is updated, and each object not flagged 4 is updated and queued only when its
+box -- its bounds offset by its place -- passes `RTDunBlock::FUN_00c20860` against the world's
++0x236e (INFERRED a `CFrustum`; its slots 5 and 6 are the box tests). A particle effect is an
+object's modifier (`CRTModParticle::vslot_003` 0xc76be0 steps them), so it runs and draws only with
+its object (INFERRED: the object's update reaches its modifiers).
+
+MEASURED (`tools/dof_probe.gd --visible`): every list is symmetric and holds all the block's
+neighbours; Flame (0x8012) 45 blocks listing 2-5 (objects reached from a block 16-61, mean 36, of
+385), the cave (0x8001) 151 listing 1-8, the Job temple (0x8010) 35 listing up to 10; the tomb's B6
+(0x8002), B2 (0x8006, 2,064 objects) and B1 (0x8007, one block) list nothing.
+
+OpenSRO (`World3D._cull_dungeon_effects`): the effects of the hosts of the current block and its
+list are shown, the rest hidden and paused. OURS: of those, only the effects whose particles are in
+the view step (the field's rule, `WorldAmbientFx`), the rest stay drawn and paused -- in place of the
+object-box test; every room is drawn, whatever the list.
+
+Not drawn: the block lights on characters; the rooms' and objects' meshes are not culled by the
+lists (only their effects).
 
 ### Walking between rooms (round 778, READ)
 

@@ -82,7 +82,7 @@ static func reached_blocks(dof: DofReader.Dof, block: int) -> Dictionary:
 	return out
 
 ## Whether any block of `dof` lists another (its +0x118 list): a dungeon with
-## none (the tomb's B6 and B2, MEASURED) is not culled by the lists (OURS,
+## none (the tomb's B6, B2 and B1, MEASURED) is not culled by the lists (OURS,
 ## World3D).
 static func has_block_lists(dof: DofReader.Dof) -> bool:
 	if dof == null:

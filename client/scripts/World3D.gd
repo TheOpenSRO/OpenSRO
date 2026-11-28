@@ -6075,7 +6075,8 @@ func _loading_paint(fraction: float, force: bool = false) -> void:
 ## - A placed host the .dof does not name (no DungeonWorld.META_BLOCK) is
 ##   reached from every block.
 ## - A dungeon none of whose blocks lists another (MEASURED: the tomb's B6,
-##   0x8002; round 774's B2, 2,064 hosts) keeps round 774's rule: the
+##   B2 and B1, 0x8002 / 0x8006 / 0x8007; B2 carries 2,064 objects) keeps
+##   round 774's rule: the
 ##   DUNGEON_FX_ACTIVE effects nearest the camera run and draw and the rest
 ##   wait, re-chosen every DUNGEON_FX_REFRESH_MS -- the original would draw
 ##   the current block's alone. OPENSRO_QA_DUNGEON_FX_NEAREST=1 forces it
