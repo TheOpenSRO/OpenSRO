@@ -24,6 +24,12 @@ class_name DungeonWorld
 
 const ZONE_PREFIX := "dungeon/"
 
+## Round 887: every placed room and object carries the index of the block it
+## belongs to (a room its own block, an object the block whose list holds it)
+## -- what the dungeon draw's per-block walk goes by
+## (World3D._cull_dungeon_effects).
+const META_BLOCK := &"dungeon_block"
+
 ## The dungeon region id a zone label names ("dungeon/32769" -> 0x8001), or
 ## -1 for any other label. The label is the server's (round 773).
 static func rid_of_zone(zone: String) -> int:
@@ -62,6 +68,39 @@ class Built:
 	var rooms_without_nav := 0
 	var objects := 0
 	var missing := PackedStringArray()
+
+## Round 887 (READ, Map::FUN_00a255c0 -- World3D._attach_dungeon_effects has
+## the addresses): the blocks whose objects the dungeon draw updates and draws
+## from `block` -- the block itself and its +0x118 list (DofReader.Block.
+## visible), as a set (block -> true). Empty for a block out of range.
+static func reached_blocks(dof: DofReader.Dof, block: int) -> Dictionary:
+	if dof == null or block < 0 or block >= dof.blocks.size():
+		return {}
+	var out := {block: true}
+	for j in (dof.blocks[block] as DofReader.Block).visible:
+		out[j] = true
+	return out
+
+## Whether any block of `dof` lists another (its +0x118 list): a dungeon with
+## none (the tomb's B6, B2 and B1, MEASURED) is not culled by the lists (OURS,
+## World3D).
+static func has_block_lists(dof: DofReader.Dof) -> bool:
+	if dof == null:
+		return false
+	for b_v in dof.blocks:
+		if not (b_v as DofReader.Block).visible.is_empty():
+			return true
+	return false
+
+## The hosts (by index into `host_blocks`, each host's block or -1) reached
+## from `block`: those of reached_blocks, and every host with no block.
+static func reached_hosts(dof: DofReader.Dof, block: int, host_blocks: PackedInt32Array) -> PackedInt32Array:
+	var blocks := reached_blocks(dof, block)
+	var out := PackedInt32Array()
+	for h in host_blocks.size():
+		if host_blocks[h] < 0 or blocks.has(host_blocks[h]):
+			out.append(h)
+	return out
 
 ## The `.dof` path dungeoninfo.txt names for `rid`, or "".
 static func dof_path(data: Pk2Reader, rid: int) -> String:
@@ -132,6 +171,7 @@ static func build(data: Pk2Reader, rid: int, instance: Callable = Callable(), wi
 				built.missing.append(b.path)
 			else:
 				node.name = "Room_%d" % i
+				node.set_meta(META_BLOCK, i)
 				node.position = b.position
 				node.rotation.y = NavGraph.godot_yaw(b.yaw)
 				built.group.add_child(node)
@@ -147,6 +187,7 @@ static func build(data: Pk2Reader, rid: int, instance: Callable = Callable(), wi
 					if on == null:
 						built.missing.append(ob.path)
 					else:
+						on.set_meta(META_BLOCK, i)
 						on.position = ob.position
 						on.rotation = Vector3(ob.rotation.x, NavGraph.godot_yaw(ob.rotation.y), ob.rotation.z)
 						on.scale = ob.scale

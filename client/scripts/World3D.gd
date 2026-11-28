@@ -6046,22 +6046,85 @@ func _loading_paint(fraction: float, force: bool = false) -> void:
 ## lanterns and bowls), and a mesh-less one (the cave's `lamp.bsr`) is
 ## kept for them (ObjectLoader).
 ##
-## OURS: the original draws the current block and the blocks its list names
-## (Map::FUN_00a255c0); the tomb's B2 lists none for any block (MEASURED) and
-## carries 2,064 hosts, so here the DUNGEON_FX_ACTIVE effects nearest the
-## camera run and draw and the rest wait, re-chosen every
-## DUNGEON_FX_REFRESH_MS.
+## Which of them run and draw (round 887, READ): the dungeon draw
+## (Map::FUN_00a255c0) walks the current block (SWorld +0x2385) and the
+## blocks of its list -- CRTNavMeshDungeon::vslot_004 (0x43f850) hands it the
+## block's +0x114 vector, the .dof's second block list (DofReader.Block.visible)
+## -- queues each one's room (CRTDunBlock::vslot_007), then has the current
+## block and each listed one update and queue its objects
+## (CRTDunBlock::vslot_008 0xc687c0, called at 0xa257ef and 0xa2584e). There
+## the room is updated with no view test, and each object only when its box
+## (its bounds offset by its place) passes the view test
+## (RTDunBlock::FUN_00c20860 against the world's +0x236e, INFERRED a
+## CFrustum: its slots 5 and 6 are the box tests); an object that fails is
+## neither updated nor drawn. A particle effect is an object's modifier
+## (CRTModParticle, updated in its object's update: INFERRED), so a block
+## off the list keeps its effects frozen and undrawn -- here hidden and not
+## stepped (EfpEffect.culled), resumed where they stood. MEASURED
+## (tools/dof_probe.gd --visible): the Flame dungeon's 45 blocks each list
+## 2 to 5 (every neighbour among them, every list symmetric), its 385
+## objects 16 to 61 from any block (mean 36); the cave's 151 list 1 to 8.
+##
+## OURS:
+## - The view test: of the hosts reached, the effects whose particles are in
+##   the view step and the rest are left drawn and paused (Godot culls their
+##   draws), DUNGEON_FX_WARM_MS below -- the field's rule (WorldAmbientFx),
+##   in place of the original's object-box test, and for the rooms too. An
+##   object the original's box test drops is out of view, so either way
+##   nothing seen changes.
+## - A placed host the .dof does not name (no DungeonWorld.META_BLOCK) is
+##   reached from every block.
+## - A dungeon none of whose blocks lists another (MEASURED: the tomb's B6,
+##   B2 and B1, 0x8002 / 0x8006 / 0x8007; B2 carries 2,064 objects) keeps
+##   round 774's rule: the
+##   DUNGEON_FX_ACTIVE effects nearest the camera run and draw and the rest
+##   wait, re-chosen every DUNGEON_FX_REFRESH_MS -- the original would draw
+##   the current block's alone. OPENSRO_QA_DUNGEON_FX_NEAREST=1 forces it
+##   (the A/B).
+## - Rooms are all drawn, whatever the list (as before).
 const DUNGEON_FX_ACTIVE := 400
 const DUNGEON_FX_REFRESH_MS := 250
 var _dungeon_fx: Array = []
 ## Each effect's place, as attached (rooms and objects do not move).
 var _dungeon_fx_at := PackedVector3Array()
 var _dungeon_fx_next_ms := 0
+## Round 887: whether the dungeon's block lists choose the effects (above).
+var _dungeon_fx_by_lists := false
+## Per host (a placed room or object with effects): its block (-1 none), its
+## effects' indices, where their particles are (refreshed every
+## DUNGEON_FX_REFRESH_MS while it is reached), and until when it steps
+## whatever the view (its first DUNGEON_FX_WARM_MS reached).
+var _dungeon_host_block := PackedInt32Array()
+var _dungeon_host_fx: Array[PackedInt32Array] = []
+var _dungeon_host_fx_box: Array[AABB] = []
+var _dungeon_host_warm_until := PackedInt64Array()
+var _dungeon_host_warmed := PackedByteArray()
+## The hosts the current block's walk reaches, made for _dungeon_fx_hosts_for.
+var _dungeon_fx_hosts := PackedInt32Array()
+var _dungeon_fx_hosts_for := -2
+## Per effect: 1 while it is shown (reached), as the last cull left it.
+var _dungeon_fx_state := PackedByteArray()
+## OURS (round 887, as WorldAmbientFx's field rule, round 786): of the hosts
+## reached, only those whose particles are in the view step; the rest are left
+## drawn (Godot culls them) and paused -- a particle out of the view changes
+## nothing seen, and resumes where it stood. A host steps whatever the view
+## for its first DUNGEON_FX_WARM_MS reached, so its particles box is its
+## particles' before the view test trusts it.
+const DUNGEON_FX_WARM_MS := WorldAmbientFx.WARM_MS
 
 func _attach_dungeon_effects() -> void:
 	_dungeon_fx.clear()
 	_dungeon_fx_on.clear()
 	_dungeon_fx_at = PackedVector3Array()
+	_dungeon_fx_by_lists = false
+	_dungeon_host_block = PackedInt32Array()
+	_dungeon_host_fx.clear()
+	_dungeon_host_fx_box.clear()
+	_dungeon_host_warm_until = PackedInt64Array()
+	_dungeon_host_warmed = PackedByteArray()
+	_dungeon_fx_hosts = PackedInt32Array()
+	_dungeon_fx_hosts_for = -2
+	_dungeon_fx_state = PackedByteArray()
 	if _dungeon == null or OS.get_environment("OPENSRO_QA_AMBIENT") == "off":
 		return
 	var particles := _open_particles_pk2_if_set()
@@ -6076,6 +6139,7 @@ func _attach_dungeon_effects() -> void:
 		if host == null or not host.has_meta(AmbientParticles.META_ENTRIES):
 			continue
 		hosts += 1
+		var fx_ids := PackedInt32Array()
 		for fx_v in _ambient.attach(host, host.get_meta(AmbientParticles.META_ENTRIES), particles):
 			var fx := fx_v as EfpEffect
 			# Stepped by _step_dungeon_effects, not by its own _process; in
@@ -6084,18 +6148,92 @@ func _attach_dungeon_effects() -> void:
 			fx.static_host = true
 			if fx.use_native_sim():
 				native += 1
+			fx_ids.append(_dungeon_fx.size())
 			_dungeon_fx.append(fx)
 			_dungeon_fx_at.append(fx.placed_at())
+		if fx_ids.is_empty():
+			continue
+		_dungeon_host_block.append(int(host.get_meta(DungeonWorld.META_BLOCK, -1)))
+		_dungeon_host_fx.append(fx_ids)
+		_dungeon_host_fx_box.append(AABB(_dungeon_fx_at[fx_ids[0]], Vector3.ZERO))
+		_dungeon_host_warm_until.append(0)
+		_dungeon_host_warmed.append(0)
+	# Every effect starts shown (AmbientParticles.attach): the first cull
+	# hides what it does not choose.
+	_dungeon_fx_state.resize(_dungeon_fx.size())
+	_dungeon_fx_state.fill(1)
+	_dungeon_fx_by_lists = DungeonWorld.has_block_lists(_dungeon.dof) and OS.get_environment("OPENSRO_QA_DUNGEON_FX_NEAREST") == ""
 	_dungeon_fx_next_ms = 0
 	_cull_dungeon_effects()
-	print("World3D: dungeon 0x%x -- %d ambient effect(s) on %d room(s) and object(s) (%d simulated natively), built in %d ms" % [
-		_dungeon.rid, _dungeon_fx.size(), hosts, native, Time.get_ticks_msec() - sw])
+	print("World3D: dungeon 0x%x -- %d ambient effect(s) on %d room(s) and object(s) (%d simulated natively), built in %d ms; run by %s" % [
+		_dungeon.rid, _dungeon_fx.size(), hosts, native, Time.get_ticks_msec() - sw,
+		"the block lists, stepped in the view" if _dungeon_fx_by_lists else "distance (the %d nearest)" % DUNGEON_FX_ACTIVE])
 
-## The DUNGEON_FX_ACTIVE effects nearest the camera run; the rest are hidden
-## and paused (OURS, see _attach_dungeon_effects).
+## Which effects are shown and may run (see _attach_dungeon_effects): those
+## the current block's walk reaches, else the DUNGEON_FX_ACTIVE nearest. The
+## rest are hidden and paused. Every DUNGEON_FX_REFRESH_MS and at once when
+## the player's block changes (_dungeon_tick).
 func _cull_dungeon_effects() -> void:
 	if _dungeon_fx.is_empty():
 		return
+	if _dungeon_fx_by_lists and _dungeon_block >= 0:
+		_cull_dungeon_effects_by_lists()
+		return
+	_cull_dungeon_effects_nearest()
+
+## Shows or hides effect `i` (when that changes).
+func _set_dungeon_fx_on(i: int, on: bool) -> void:
+	var fx := _dungeon_fx[i] as EfpEffect
+	if not is_instance_valid(fx):
+		return
+	fx.culled = not on
+	# A glow shows by its own fade (EfpEffect.set_glow_alpha): kept
+	# hidden while culled, and left to the glow pass once back.
+	fx.set_shown(on and (not fx._glow_on or fx._glow_alpha > 0))
+	_dungeon_fx_state[i] = 1 if on else 0
+
+func _cull_dungeon_effects_by_lists() -> void:
+	var now := Time.get_ticks_msec()
+	if _dungeon_fx_hosts_for != _dungeon_block:
+		_dungeon_fx_hosts_for = _dungeon_block
+		var want := PackedByteArray()
+		want.resize(_dungeon_fx.size())
+		want.fill(0)
+		_dungeon_fx_hosts = DungeonWorld.reached_hosts(_dungeon.dof, _dungeon_block, _dungeon_host_block)
+		for h in _dungeon_fx_hosts:
+			for i in _dungeon_host_fx[h]:
+				want[i] = 1
+			if _dungeon_host_warmed[h] == 0:
+				_dungeon_host_warmed[h] = 1
+				_dungeon_host_warm_until[h] = now + DUNGEON_FX_WARM_MS
+		for i in _dungeon_fx.size():
+			if want[i] != _dungeon_fx_state[i]:
+				_set_dungeon_fx_on(i, want[i] == 1)
+	# Where the reached hosts' particles are now.
+	for h in _dungeon_fx_hosts:
+		var effects: Array = []
+		for i in _dungeon_host_fx[h]:
+			effects.append(_dungeon_fx[i])
+		_dungeon_host_fx_box[h] = WorldAmbientFx.particles_box_of(effects)
+
+## Every frame, by the lists: the stepping effects -- the reached hosts'
+## whose particles are in the view, or still warming (OURS, above).
+func _choose_dungeon_stepping() -> void:
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	var planes: Array = cam.get_frustum() if cam != null else []
+	var now := Time.get_ticks_msec()
+	var list: Array = []
+	for h in _dungeon_fx_hosts:
+		if now >= _dungeon_host_warm_until[h] and not WorldAmbientFx.box_in_view(_dungeon_host_fx_box[h], planes):
+			continue
+		for i in _dungeon_host_fx[h]:
+			list.append(_dungeon_fx[i])
+	_dungeon_fx_on = list
+
+## Round 774's rule (OURS): the DUNGEON_FX_ACTIVE effects nearest the camera
+## are shown and step.
+func _cull_dungeon_effects_nearest() -> void:
+	_dungeon_fx_hosts_for = -2
 	var eye := camera_3d.global_position if camera_3d != null else player.global_position
 	var d2 := PackedFloat32Array()
 	d2.resize(_dungeon_fx.size())
@@ -6112,10 +6250,7 @@ func _cull_dungeon_effects() -> void:
 		if not is_instance_valid(fx):
 			continue
 		var on := d2[i] <= limit
-		fx.culled = not on
-		# A glow shows by its own fade (EfpEffect.set_glow_alpha): kept
-		# hidden while culled, and left to the glow pass once back.
-		fx.set_shown(on and (not fx._glow_on or fx._glow_alpha > 0))
+		_set_dungeon_fx_on(i, on)
 		if on:
 			_dungeon_fx_on.append(fx)
 
@@ -6129,6 +6264,8 @@ var _dungeon_fx_on: Array = []
 
 func _step_dungeon_effects(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	if _dungeon_fx_by_lists and _dungeon_fx_hosts_for >= 0:
+		_choose_dungeon_stepping()
 	var list: Array = []
 	for fx_v in _dungeon_fx_on:
 		var fx := fx_v as EfpEffect
@@ -6146,8 +6283,8 @@ func _step_dungeon_effects(delta: float) -> void:
 	_dungeon_fx_usec += Vector3(t1 - t0, t2 - t1, t3 - t2)
 	_dungeon_fx_frames += 1
 	if _dungeon_fx_frames >= 300:
-		print("World3D: dungeon effects -- %d stepped, per frame: place %.2f ms, simulate %.2f ms, draw %.2f ms, glow pass %.2f ms (300-frame mean)" % [
-			list.size(), _dungeon_fx_usec.x / 300000.0, _dungeon_fx_usec.y / 300000.0, _dungeon_fx_usec.z / 300000.0,
+		print("World3D: dungeon effects -- %d stepped of %d shown (block %d), per frame: place %.2f ms, simulate %.2f ms, draw %.2f ms, glow pass %.2f ms (300-frame mean)" % [
+			list.size(), _dungeon_fx_state.count(1), _dungeon_block, _dungeon_fx_usec.x / 300000.0, _dungeon_fx_usec.y / 300000.0, _dungeon_fx_usec.z / 300000.0,
 			_dungeon_glow_usec / 300000.0])
 		_dungeon_glow_usec = 0
 		_dungeon_fx_frames = 0
@@ -6314,6 +6451,8 @@ func _dungeon_tick() -> void:
 	var b := DungeonWorld.block_under(_dungeon, p)
 	if b >= 0 and b != _dungeon_block:
 		_apply_dungeon_block(b)
+		# Round 887: a new block, a new walk -- chosen at once.
+		_dungeon_fx_next_ms = 0
 	if Time.get_ticks_msec() >= _dungeon_fx_next_ms:
 		_dungeon_fx_next_ms = Time.get_ticks_msec() + DUNGEON_FX_REFRESH_MS
 		_cull_dungeon_effects()
@@ -21809,6 +21948,8 @@ func _qa_advance_shots() -> void:
 			_qa_objects_report(_qa_shots[_qa_shot_index]["name"], wanted.split(",", false))
 		if OS.get_environment("OPENSRO_QA_PLATES") != "":
 			_qa_plates_report(_qa_shots[_qa_shot_index]["name"])
+		if not _dungeon_fx.is_empty():
+			_qa_dungeon_fx_census(_qa_shots[_qa_shot_index]["name"])
 		QaShotEnv.report_patches(self, _qa_shots[_qa_shot_index]["name"])
 		QaShotEnv.report_depth(self, _qa_shots[_qa_shot_index]["name"])
 		QaShotEnv.report_water_sort(self, _qa_shots[_qa_shot_index]["name"])
@@ -21855,7 +21996,65 @@ func _qa_advance_shots() -> void:
 	if shot.has("env") or has_meta(&"qa_shot_env_base"):
 		QaShotEnv.apply(self, shot.get("env", ""))
 	_qa_clock_for_shot(String(shot.get("name", "")))
-	_qa_shot_frames = QA_SHOT_SETTLE + QA_SHOT_HOLD
+	_qa_shot_frames = _qa_shot_settle + QA_SHOT_HOLD
+
+## OPENSRO_QA_SHOT_SETTLE=<frames> (round 887): hold each viewpoint this many
+## frames before its hold (QA_SHOT_SETTLE by default) -- long enough for an
+## effect that came into reach at the jump to grow to its steady look.
+var _qa_shot_settle := int(OS.get_environment("OPENSRO_QA_SHOT_SETTLE")) if OS.get_environment("OPENSRO_QA_SHOT_SETTLE").is_valid_int() else QA_SHOT_SETTLE
+
+## Round 887: at each QA SHOT in a dungeon, its ambient effects counted --
+## `QA DUNGEONFX <shot> effects <n> shown <n> shown_in_view <n>
+## particles_in_view <n> anchor_seen <n> particles_anchor_seen <n>
+## hidden_anchor_seen <n> stepped <n> block <n> kinds <file>=<n>,...`: shown
+## is visible in the tree and not culled; in view, its particles' box
+## (EfpEffect.particles_box) touches the camera's frustum; anchor seen, its
+## anchor also on screen with no static surface between it and the eye
+## (AmbientParticles.occluder, the glow pass's test); hidden_anchor_seen, the
+## effects NOT shown whose anchor the eye sees (what a cull took out of the
+## picture); particles, the drawn particles of those counted; kinds, the
+## anchor-seen ones by file. The same function measures both sides of an A/B:
+## counts, not a picture.
+func _qa_dungeon_fx_census(shot: String) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var planes: Array = cam.get_frustum() if cam != null else []
+	var space := get_world_3d().direct_space_state
+	var eye := cam.global_position if cam != null else Vector3.ZERO
+	var shown := 0
+	var in_view := 0
+	var parts := 0
+	var open := 0
+	var open_parts := 0
+	var paths := {}
+	var hidden_open := 0
+	for fx_v in _dungeon_fx:
+		if not is_instance_valid(fx_v):
+			continue
+		var fx := fx_v as EfpEffect
+		var on := fx.is_visible_in_tree() and not fx.culled
+		var seen := WorldAmbientFx.box_in_view(fx.particles_box(), planes) and cam != null 			and not cam.is_position_behind(fx.placed_at()) and cam.is_position_in_frustum(fx.placed_at()) 			and AmbientParticles.occluder(space, eye, fx.placed_at()).is_empty()
+		if not on:
+			# An effect not drawn whose anchor the camera sees: what a cull
+			# took out of the picture.
+			if seen:
+				hidden_open += 1
+			continue
+		shown += 1
+		if WorldAmbientFx.box_in_view(fx.particles_box(), planes):
+			in_view += 1
+			parts += fx.drawn_particles()
+		if seen:
+			open += 1
+			var n := fx.drawn_particles()
+			open_parts += n
+			var k := fx.path.get_file().to_lower()
+			paths[k] = int(paths.get(k, 0)) + 1
+	var kinds: Array = []
+	for k in paths:
+		kinds.append("%s=%d" % [k, paths[k]])
+	kinds.sort()
+	print("QA DUNGEONFX %s effects %d shown %d shown_in_view %d particles_in_view %d anchor_seen %d particles_anchor_seen %d hidden_anchor_seen %d stepped %d block %d kinds %s" % [
+		shot, _dungeon_fx.size(), shown, in_view, parts, open, open_parts, hidden_open, _dungeon_fx_on.size(), _dungeon_block, ",".join(kinds)])
 
 ## OPENSRO_QA_PLATES=1 (round 673): at each QA SHOT, one `QA PLATE` line per
 ## monster body and one for the player -- the name plate's distance from the
