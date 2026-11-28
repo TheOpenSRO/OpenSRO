@@ -89,4 +89,58 @@ func _initialize() -> void:
 			seen[k] = int(seen.get(k, 0)) + 1
 		for k in seen:
 			print("BLOCKS 0x%x: %d x %s" % [rid, seen[k], k])
+	# --visible=<rid,...> (round 887): each block's two block lists (+0x108,
+	# the linked neighbours; +0x118, the blocks the dungeon draw walks besides
+	# the current one, READ Map::FUN_00a255c0 through CRTNavMeshDungeon
+	# vslot_004 0x43f850): sizes, empty lists, self-naming, symmetry, and the
+	# objects the draw would reach from each block. --verbose: one line a block.
+	var vis := _arg("--visible", "")
+	for tok in vis.split(",", false):
+		var rid := int(tok)
+		var path: String = info.get(rid, "")
+		var fe := ObjectLoader.find_file(data, path) if path != "" else null
+		if fe == null:
+			continue
+		var d := DofReader.parse(data.read_file(fe))
+		var n := d.blocks.size()
+		var sum_n := 0
+		var sum_v := 0
+		var max_v := 0
+		var empty_v := 0
+		var self_v := 0
+		var sym := 0
+		var pairs := 0
+		var nb_missing := 0
+		var objs_sum := 0
+		var vis_objs_sum := 0
+		var vis_objs_max := 0
+		for i in n:
+			var b: DofReader.Block = d.blocks[i]
+			sum_n += b.neighbours.size()
+			sum_v += b.visible.size()
+			max_v = maxi(max_v, b.visible.size())
+			if b.visible.is_empty():
+				empty_v += 1
+			if b.visible.has(i):
+				self_v += 1
+			var vo := b.objects.size()
+			for j in b.visible:
+				if j >= 0 and j < n:
+					pairs += 1
+					if (d.blocks[j] as DofReader.Block).visible.has(i):
+						sym += 1
+					if j != i:
+						vo += (d.blocks[j] as DofReader.Block).objects.size()
+			for j in b.neighbours:
+				if not b.visible.has(j):
+					nb_missing += 1
+			objs_sum += b.objects.size()
+			vis_objs_sum += vo
+			vis_objs_max = maxi(vis_objs_max, vo)
+			if _arg("--verbose", "") != "":
+				print("VISIBLE 0x%x block %d %s at (%.0f, %.0f, %.0f): %d objects, neighbours %s, visible %s, drawn objects %d" % [
+					rid, i, b.path.get_file(), b.position.x, b.position.y, b.position.z, b.objects.size(), str(b.neighbours), str(b.visible), vo])
+		print("VISIBLE 0x%x: %d blocks, %d objects; neighbours mean %.2f (%d not in the visible list); visible mean %.2f max %d, empty %d, naming itself %d, symmetric %d of %d; objects drawn from a block (its own + its visible blocks') mean %.1f max %d" % [
+			rid, n, objs_sum, float(sum_n) / maxf(1, n), nb_missing, float(sum_v) / maxf(1, n), max_v, empty_v, self_v, sym, pairs,
+			float(vis_objs_sum) / maxf(1, n), vis_objs_max])
 	quit(0)

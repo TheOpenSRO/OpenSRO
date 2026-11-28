@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_graph()
 	_stitch()
 	_wire()
+	_reached()
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)
@@ -327,3 +328,31 @@ func _wire() -> void:
 		"the echo's world points are dungeon space mirrored, whatever the frame")
 	_check(UserSpawnNet.world_xz(0x8001, 5.0, 7.0, Vector2i(97, 168)) == Vector2(5, -7), "a dungeon record's position is (x, -z)")
 	_check(UserSpawnNet.world_xz(0x61A8, 960.0, 960.0, Vector2i(97, 168)) == Vector2.ZERO, "a field record's is unchanged")
+
+# --- round 887: what the dungeon draw reaches from a block -----------------
+
+func _reached() -> void:
+	var dof := DofReader.Dof.new()
+	for i in 4:
+		dof.blocks.append(DofReader.Block.new())
+	(dof.blocks[0] as DofReader.Block).visible = PackedInt32Array([1, 2])
+	(dof.blocks[1] as DofReader.Block).visible = PackedInt32Array([0])
+	_check(DungeonWorld.has_block_lists(dof), "a dungeon with a list is culled by the lists")
+	var r := DungeonWorld.reached_blocks(dof, 0)
+	_check(r.size() == 3 and r.has(0) and r.has(1) and r.has(2), "block 0 reaches itself and its list")
+	var r3 := DungeonWorld.reached_blocks(dof, 3)
+	_check(r3.size() == 1 and r3.has(3), "a block with an empty list reaches itself alone")
+	_check(DungeonWorld.reached_blocks(dof, 9).is_empty() and DungeonWorld.reached_blocks(dof, -1).is_empty(),
+		"a block out of range reaches nothing")
+	# hosts: blocks 0, 1, 2, 3, none, 1
+	var hosts := PackedInt32Array([0, 1, 2, 3, -1, 1])
+	_check(DungeonWorld.reached_hosts(dof, 0, hosts) == PackedInt32Array([0, 1, 2, 4, 5]),
+		"from block 0: the hosts of blocks 0-2 and the one with no block")
+	_check(DungeonWorld.reached_hosts(dof, 1, hosts) == PackedInt32Array([0, 1, 4, 5]),
+		"from block 1: its own, its list's and the unplaced one")
+	_check(DungeonWorld.reached_hosts(dof, 3, hosts) == PackedInt32Array([3, 4]),
+		"from block 3: its own and the unplaced one")
+	var none := DofReader.Dof.new()
+	none.blocks.append(DofReader.Block.new())
+	none.blocks.append(DofReader.Block.new())
+	_check(not DungeonWorld.has_block_lists(none), "a dungeon with no lists (the tomb's B2) keeps the nearest rule")
