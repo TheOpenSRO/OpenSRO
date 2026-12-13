@@ -216,6 +216,60 @@ func _input_tests() -> void:
 		"no middle-button paste (the middle button is quick slot 0)")
 	le.queue_free()
 	te.queue_free()
+	await _alt_enter_tests()
+
+## Round 888: Alt+Enter toggles full screen and goes no further (HelpTips header).
+func _alt_enter_tests() -> void:
+	_check(not bool(ProjectSettings.get_setting("display/window/size/enable_toggle_fullscreen_shortcut", false)),
+		"the engine's own Alt+Enter toggle is off (Godot 4.8 runs it before the GUI and lets the key through)")
+	var mk := func(code: Key, alt: bool, shift := false, ctrl := false) -> InputEventKey:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = true
+		e.alt_pressed = alt
+		e.shift_pressed = shift
+		e.ctrl_pressed = ctrl
+		return e
+	_check(HelpTips.is_fullscreen_key(mk.call(KEY_ENTER, true)), "Alt+Enter is the toggle")
+	_check(HelpTips.is_fullscreen_key(mk.call(KEY_KP_ENTER, true)), "Alt+keypad Enter too (both are VK_RETURN)")
+	_check(not HelpTips.is_fullscreen_key(mk.call(KEY_ENTER, false)), "Enter alone is not")
+	_check(not HelpTips.is_fullscreen_key(mk.call(KEY_ENTER, true, true)), "Shift+Alt+Enter is not (the accelerator has no SHIFT)")
+	_check(not HelpTips.is_fullscreen_key(mk.call(KEY_ENTER, true, false, true)), "Ctrl+Alt+Enter is not")
+	var guard := root.get_node_or_null("NativeGuiGuard")
+	var made := guard == null
+	if made:
+		guard = HelpTips.new()
+		guard.name = "AltEnterGuardUnderTest"
+		root.add_child(guard)
+	var le := LineEdit.new()
+	root.add_child(le)
+	await process_frame
+	var sent: Array = []
+	le.text_submitted.connect(func(t: String) -> void: sent.append(t))
+	le.grab_focus()
+	le.edit()
+	le.text = "hello"
+	var before := VideoOptions.in_force().fullscreen
+	root.push_input(mk.call(KEY_ENTER, true))
+	await process_frame
+	_check(sent.is_empty(), "Alt+Enter does not send a focused chat line (got %s)" % str(sent))
+	_check(VideoOptions.in_force().fullscreen != before, "Alt+Enter flips the Full screen choice")
+	var echo: InputEventKey = mk.call(KEY_ENTER, true)
+	echo.echo = true
+	root.push_input(echo)
+	await process_frame
+	_check(VideoOptions.in_force().fullscreen != before, "a key repeat does not toggle again")
+	root.push_input(mk.call(KEY_ENTER, true))
+	await process_frame
+	_check(VideoOptions.in_force().fullscreen == before, "a second Alt+Enter toggles back")
+	root.push_input(mk.call(KEY_ENTER, false))
+	await process_frame
+	_check(sent.size() == 1, "a plain Enter still sends the line (the probe works; got %s)" % str(sent))
+	le.queue_free()
+	if made:
+		guard.queue_free()
+	await process_frame
 
 func _scroll_tests() -> void:
 	var holder := Control.new()

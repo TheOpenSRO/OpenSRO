@@ -10,7 +10,8 @@
 # linux: the .so must export gdext_rust_init, need only base system libraries, ask for no
 #   glibc symbol newer than $GLIBC_FLOOR (default 2.28: Godot 4.2.2's own Linux binary
 #   needs GLIBC_2.28 at most, MEASURED round 668; 4.7.2's binary and templates too, MEASURED
-#   round 754), and be stripped.
+#   round 754; 4.8's binary and Linux template need GLIBC_2.34, MEASURED round 888, so the
+#   library's floor sits below the engine's and is kept), and be stripped.
 # Prints the imports and the size, and exits 1 on any failure.
 set -euo pipefail
 lib="${1:?library path}"

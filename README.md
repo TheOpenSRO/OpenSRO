@@ -36,8 +36,9 @@ Every tagged release publishes ready-to-run Windows and Linux client builds unde
    `host:port`, defaults to `127.0.0.1:15779`) into the "Server IP[:port]" field — useful for
    connecting to a friend's server on the same LAN instead of your own machine.
 
-**System requirements (from the Godot 4.7.2 client, round 760).** Windows 10 or later (64-bit), or
-a 64-bit Linux with glibc 2.28 or later, and a CPU with SSE4.2: any Intel from Nehalem (Core i3/i5/
+**System requirements (from the Godot 4.8 client, round 888).** Windows 10 or later (64-bit), or
+a 64-bit Linux with glibc 2.34 or later (Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 or newer; the
+Godot 4.7.2 clients, v0.1.514 to v0.1.660, ran on glibc 2.28), and a CPU with SSE4.2: any Intel from Nehalem (Core i3/i5/
 i7, 2008) on and any AMD from Bulldozer (FX, 2011) on -- not an AMD Phenom or Athlon II, nor an
 older Intel Core 2. The 4.2.2 clients (up to v0.1.513) ran on Windows 7/8 and older CPUs; on such a
 machine the new client does not start (Windows: a missing-entry-point or illegal-instruction error;
@@ -125,7 +126,7 @@ cd server
 go run ./cmd/server
 ```
 
-Either way, then open `client/` in the Godot 4.7.2 editor (or `godot4 --path client`) — it boots to
+Either way, then open `client/` in the Godot 4.8 editor (or `godot4 --path client`) — it boots to
 the login screen and connects to `127.0.0.1:15779` by default (see `client/scripts/Login.gd`).
 Log in, pick a character, and hit "3D View" in the World HUD to walk around in 3D.
 

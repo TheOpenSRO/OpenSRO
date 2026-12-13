@@ -38,7 +38,8 @@ frame against 12.5-12.7; world entry 9.7-10.7 s against 14.0-15.5; longest freez
 
 | Path | What |
 |---|---|
-| `/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64` | Godot, matching the version CI builds with (round 760), and every tool's default. Its export templates are in `~ghidra/.local/share/godot/export_templates/4.7.2.stable/`. |
+| `/opt/godot-bin/Godot_v4.8-stable_linux.x86_64` | Godot 4.8 (4.8.stable.official.6b1d9928d), matching the version CI builds with (round 888), and every tool's default. Its export templates are in `~ghidra/.local/share/godot/export_templates/4.8.stable/` (and root's): no ".0" in 4.8's names. |
+| `/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64` | Godot 4.7.2, the version from round 760 to 887, for older revisions and base comparisons (`GODOT_BIN`, `BASE_GODOT_BIN`). Templates in `export_templates/4.7.2.stable/`. |
 | `/opt/godot-bin/Godot_v4.2.2-stable_linux.x86_64` | Godot 4.2.2, the version before round 760, for older revisions (`GODOT_BIN`). |
 | `/opt/opensro-client` | A copy of this repo's `client/`. Refresh with `scp` of changed files; re-run `--import --quit` only when a new `class_name` appears. Owned by `ghidra`. |
 | `/opt/opensro-server` | A copy of `server/`, for the Go analysis tools (`whatishere`, `o2sectors`, `pk2list`, `findregionassets`). Go 1.24 is installed. |
@@ -199,7 +200,7 @@ its own compositor and stops it.
 
 ```
 su - ghidra -c 'vulkaninfo --summary | grep deviceName'          # want: AMD Radeon RX 7600 (RADV NAVI33)
-su - ghidra -c '/opt/opensro-client/tools/xwl_run.sh /opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64 \
+su - ghidra -c '/opt/opensro-client/tools/xwl_run.sh /opt/godot-bin/Godot_v4.8-stable_linux.x86_64 \
   --rendering-method forward_plus --rendering-driver vulkan --path <client> --quit-after 30' | grep "Vulkan API"
 # want: Vulkan API 1.4.305 - Forward+ - Using Vulkan Device #0: AMD - AMD Radeon RX 7600 (RADV NAVI33)
 ```

@@ -16,7 +16,7 @@
 # wait for other lanes (error-count runs only), CROWD_TIMEOUT sets the run's limit (1500 s).
 DIR="$1"; LOG="$2"; N="$3"; STEPS="$4"; shift 4
 PK2_DIR="${PK2_DIR:-/opt/sro-files/client}"
-GODOT="${GODOT_BIN:-${GODOT:-/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64}}"   # GODOT_BIN: round 754; 4.7.2 unless set (round 760)
+GODOT="${GODOT_BIN:-${GODOT:-/opt/godot-bin/Godot_v4.8-stable_linux.x86_64}}"   # GODOT_BIN: round 754; 4.8 unless set (round 888; 4.7.2 from round 760)
 export OPENSRO_PK2_PATH=$PK2_DIR/Data.pk2 OPENSRO_MAP_PK2_PATH=$PK2_DIR/Map.pk2 OPENSRO_MEDIA_PK2_PATH=$PK2_DIR/Media.pk2
 export OPENSRO_PARTICLES_PK2_PATH=$PK2_DIR/Particles.pk2 OPENSRO_MUSIC_PK2_PATH=$PK2_DIR/Music.pk2
 export OPENSRO_MAPM_PATH='97\168.m' OPENSRO_QA_AT=1002,1020 OPENSRO_QA_YAW=0 OPENSRO_QA_LOCAL_NPCS=1

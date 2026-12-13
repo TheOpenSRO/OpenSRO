@@ -2,7 +2,9 @@
 ; Round 760 (the client on Godot 4.7.2; round 754 was the spike): built with
 ; godot-rust's api-4-7, so 4.7 is the floor -- an older engine refuses the
 ; library and reads in GDScript (client/tools/check_release_zip.sh checks a
-; release's executable against this line).
+; release's executable against this line). Round 888: the client runs Godot
+; 4.8 and the library stays on api-4-7 (godot-rust has no api-4-8 yet); a
+; library built for an older API loads in a newer engine (MEASURED on 4.8).
 ; Optional: when the library below is missing, Godot prints one error
 ; loading this extension and the client reads everything in GDScript
 ; (client/scripts/pk2/native_assets.gd). The libraries are build output and

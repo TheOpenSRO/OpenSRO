@@ -112,13 +112,14 @@
 # for a Forward+ base is kept apart from the Compatibility ones (`_fp`).
 #
 # Two Godot binaries (round 754, the 4.7.2 spike): GODOT_BIN (or RENDER_GODOT)
-# is the binary both sides run, 4.7.2 unless set (round 760; 4.2.2 before); BASE_GODOT_BIN
+# is the binary both sides run, 4.8 unless set (round 888; 4.7.2 from round 760, 4.2.2
+# before); BASE_GODOT_BIN
 # gives the base side its own. A base on a binary other than 4.2.2 gets its own
 # shared copy and cache (suffixed with the binary's version), so a 4.2.2 base
 # copy is never re-imported by another version. --ab-env and --ab-renderer run
 # one copy, so they refuse two binaries.
-#   GODOT_BIN=/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64 \
-#   BASE_GODOT_BIN=/opt/godot-bin/Godot_v4.2.2-stable_linux.x86_64 \
+#   GODOT_BIN=/opt/godot-bin/Godot_v4.8-stable_linux.x86_64 \
+#   BASE_GODOT_BIN=/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64 \
 #     client/tools/perf_gate.sh --base dev --sites jangan,reeds,cross --frames 12000
 # PERF_BOX_LOCK (box path) is taken around every run as well as the gates' own
 # lock, e.g. /var/tmp/godot-lock/lock so no lane's qa_shot runs meanwhile.
@@ -128,7 +129,7 @@ set -euo pipefail
 
 RENDER_HOST="${RENDER_HOST:-root@192.168.10.78}"
 PK2_DIR="${PK2_DIR:-/opt/sro-files/client}"
-GODOT_DEFAULT=/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64   # round 760 (4.2.2 before)
+GODOT_DEFAULT=/opt/godot-bin/Godot_v4.8-stable_linux.x86_64   # round 888 (4.7.2 from round 760, 4.2.2 before)
 GODOT_422=/opt/godot-bin/Godot_v4.2.2-stable_linux.x86_64
 GODOT="${GODOT_BIN:-${RENDER_GODOT:-$GODOT_DEFAULT}}"
 BASE_GODOT="${BASE_GODOT_BIN:-$GODOT}"

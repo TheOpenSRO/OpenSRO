@@ -1,6 +1,6 @@
 # Working on OpenSRO
 
-A clean-room reimplementation of a Silkroad Online–style MMO: Godot 4.7.2 client (from round 760; 4.2.2 before), Go server. This
+A clean-room reimplementation of a Silkroad Online–style MMO: Godot 4.8 client (from round 888; 4.7.2 from round 760, 4.2.2 before), Go server. This
 file is what an agent needs before touching anything. It is tool-neutral; `CLAUDE.md` imports it.
 
 The project was called srrevamp until 2026-10-03 (round 704). Commits and tags from before then,

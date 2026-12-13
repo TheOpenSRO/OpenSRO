@@ -14,12 +14,12 @@ config/name="OpenSRO"
 config/description="OpenSRO: a clean-room Silkroad Online-style MMO client. Requires user-supplied *.pk2 data files at runtime."
 run/main_scene="res://scenes/Boot.tscn"
 ; Round 754 (the 4.7.2 spike): "4.7", as the 4.7 editor writes it on a save
-; (ProjectSettings::save_custom adds the renderer's name). Below "4.6" Godot
+; (ProjectSettings::save_custom adds the renderer's name); "4.8" from round 888. Below "4.6" Godot
 ; turns on animation/compatibility/default_parent_skeleton_in_mesh_instance_3d
 ; by itself (core/config/project_settings.cpp, 4.7.2), but only when it reads
 ; this text file, not an export's project.binary; every skinned MeshInstance3D
 ; the client builds names its skeleton itself, so the 4.6+ default ("") holds.
-config/features=PackedStringArray("4.7", "Forward Plus")
+config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
@@ -48,6 +48,18 @@ NativeGuiGuard="*res://scripts/ui/help_tips.gd"
 file_logging/enable_file_logging=true
 file_logging/log_path="user://logs/opensro.log"
 file_logging/max_log_files=10
+
+[display]
+
+; Round 888 (Godot 4.8): the engine's own Alt+Enter full-screen toggle is off.
+; 4.8 adds it on by default, in the root Window's input before any node or
+; control sees the key, without consuming it, so a focused chat line was also
+; submitted. The original toggles on Alt+Enter too (READ: accelerator table
+; 109, Alt+VK_RETURN -> WM_COMMAND 0xffff -> CGame slot 17 0x840730 ->
+; CGFXVideo3d slot 0 0xbad910), so the client does it itself: NativeGuiGuard
+; (scripts/ui/help_tips.gd, toggle_fullscreen_key) takes the key, flips the
+; Option window's Full screen choice and applies it.
+window/size/enable_toggle_fullscreen_shortcut=false
 
 [rendering]
 
