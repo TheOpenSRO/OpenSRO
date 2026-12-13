@@ -82,6 +82,23 @@ renderer/rendering_method="forward_plus"
 ; before; no mobile build is exported. The web's ".web" key is the engine's
 ; own default, gl_compatibility (main/main.cpp), and is not set here.
 renderer/rendering_method.mobile="gl_compatibility"
+; Round 889: on Windows Forward+ draws through Direct3D 12 (the user,
+; 2026-12-13: "just default to D3D12"). Dragging the window's edge crashed
+; Vulkan on an NVIDIA driver with the separate render thread below (MEASURED,
+; round 889: a null read in the driver's Vulkan library during the
+; post-process pass, in 2-5 drags, on 4.7.2 and 4.8 alike); Direct3D 12 took
+; 20+ drags. Vulkan stays a choice per install (RendererChoice: override.cfg's
+; rendering_device/driver.windows, the Option window's Graphics API row).
+; Linux stays on Vulkan, the engine's default; macOS would take Metal.
+rendering_device/driver.windows="d3d12"
+; Godot 4.8's own fall back chain (READ, platform/windows/
+; display_server_windows.cpp): the driver chosen, then the other
+; RenderingDevice driver, then OpenGL Compatibility -- Direct3D 12 -> Vulkan
+; -> OpenGL by default. These are the engine's defaults, written here so the
+; chain is on record (scripts/project_settings_test.gd holds them).
+rendering_device/fallback_to_vulkan=true
+rendering_device/fallback_to_d3d12=true
+rendering_device/fallback_to_opengl3=true
 ; Round 760 (Godot 4.7.2): the RenderingServer on its own thread (2). With the
 ; skeletons' per-frame process off it is the fastest model measured: 1000 /
 ; 3000 / 7000 players standing 5.9 / 7.1 / 9.4 ms a frame against 8.1 / 10.1 /

@@ -57,6 +57,13 @@ a 20-minute test run never holds up a release or the website:
   Godot jobs failed with "No Godot executable found" (CI run 36834736619, attempt 1). With
   `/home/runner/_work`, attempt 2 passed all four jobs. `--work /home/runner/_work` when
   re-registering.
+- **A Godot pin change must not find the old binary (round 889).** setup-godot installs into
+  `~/godot` and links `~/bin/godot` to the first Godot executable it lists in that folder
+  (READ, its `src/main.ts`). These runners are persistent, so the folder still held
+  `Godot_v4.7.2-stable_linux.x86_64` on `gh-test-1` after the 4.8 move, and that runner's client
+  job ran every suite on 4.7.2 (CI run 49159672360) while `gh-test-2`, whose folder was clean, ran
+  4.8. Every job now empties `~/godot` before setup-godot and fails when `godot --version` is not
+  the pin; `client/tools/run_gd_tests.sh` prints the binary and version it runs.
 - **Re-registering one** (e.g. after rebuilding the container): on a machine logged into `gh`
   with a token that has the organization's "Self-hosted runners: read and write", run
   `tok=$(gh api -X POST orgs/TheOpenSRO/actions/runners/registration-token --jq .token)`.

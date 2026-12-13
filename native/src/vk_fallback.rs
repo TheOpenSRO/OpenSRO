@@ -25,11 +25,71 @@
 //!   then recorded, so later starts skip the restart).
 //! OURS throughout; the Vulkan calls are the API's own (vkCreateInstance,
 //! vkEnumeratePhysicalDevices, vkDestroyInstance, through vkGetInstanceProcAddr).
+//!
+//! **Round 889: only when Vulkan is the driver this start asks for.** Windows now starts Forward+
+//! on Direct3D 12 (project.godot `rendering_device/driver.windows="d3d12"`), with Vulkan a choice
+//! recorded in override.cfg (RendererChoice). Godot 4.8 falls back by itself (READ,
+//! platform/windows/display_server_windows.cpp): the driver chosen, then the other
+//! RenderingDevice driver (`fallback_to_vulkan` / `fallback_to_d3d12`), then OpenGL
+//! (`fallback_to_opengl3`). So:
+//! - the probe runs only when the driver chosen for this platform is Vulkan (`chosen_driver`:
+//!   override.cfg's `rendering_device/driver.<tag>`, else the project's default) -- never on a
+//!   Direct3D 12 (or, later, Metal) start;
+//! - on Windows a failed probe never restarts on OpenGL: a machine with Direct3D 12 but no Vulkan
+//!   would be forced onto OpenGL for nothing. The start carries on and Godot's own chain takes
+//!   Direct3D 12 (and OpenGL after it); the probe's finding is only left in OPENSRO_VK_PROBE for
+//!   Boot's log line (`no Vulkan: <why>`);
+//! - on Linux, where Vulkan is the only RenderingDevice driver, it restarts on OpenGL as before
+//!   (straight onto the default render thread, which Godot's own fall back would not do).
 
 use std::ffi::{c_char, c_void, CString, OsString};
 use std::time::Instant;
 
 pub const PROBE_ENV: &str = "OPENSRO_VK_PROBE";
+
+/// This platform's feature tag in `rendering_device/driver.<tag>`, the driver it starts with
+/// when override.cfg records none (project.godot's; the test below holds Windows' to it), and
+/// whether Godot has another RenderingDevice driver to fall back to before OpenGL.
+#[cfg(target_os = "windows")]
+pub const PLATFORM: (&str, &str, bool) = ("windows", "d3d12", true);
+#[cfg(target_os = "macos")]
+pub const PLATFORM: (&str, &str, bool) = ("macos", "metal", true);
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+pub const PLATFORM: (&str, &str, bool) = ("linuxbsd", "vulkan", false);
+
+/// The RenderingDevice driver this start asks for: override.cfg's
+/// `[rendering] rendering_device/driver.<tag>="..."` when it names one, else `default`.
+pub fn chosen_driver(override_cfg: &str, tag: &str, default: &str) -> String {
+    let key = format!("rendering_device/driver.{tag}");
+    let mut section = String::new();
+    let mut found: Option<String> = None;
+    for l in override_cfg.lines() {
+        let l = l.trim();
+        if l.is_empty() || l.starts_with(';') {
+            continue;
+        }
+        if l.starts_with('[') {
+            section = l.trim_matches(|c| c == '[' || c == ']').trim().to_string();
+            continue;
+        }
+        if section != "rendering" {
+            continue;
+        }
+        let Some(rest) = l.strip_prefix(key.as_str()) else { continue };
+        let Some(value) = rest.trim_start().strip_prefix('=') else { continue };
+        let v = value.trim().trim_matches('"').trim().to_string();
+        if !v.is_empty() {
+            found = Some(v);
+        }
+    }
+    found.unwrap_or_else(|| default.to_string())
+}
+
+/// What a failed probe does: restart on OpenGL only where Vulkan is the platform's sole
+/// RenderingDevice driver; elsewhere Godot's own chain goes on to the other one.
+pub fn restart_on_failure(has_other_rd_driver: bool) -> bool {
+    !has_other_rd_driver
+}
 
 /// Whether this start should probe at all, from the raw process arguments (Godot's own
 /// `OS.get_cmdline_args()` never holds the renderer flags, which Main consumes), the probe
@@ -279,12 +339,21 @@ pub fn run_at_core_init() {
     if !should_probe(&args, probe_env.as_deref(), &override_text) {
         return;
     }
+    // Round 889: no probe unless this start asks for Vulkan (Direct3D 12 is Windows' default).
+    let (tag, default_driver, has_other) = PLATFORM;
+    if chosen_driver(&override_text, tag, default_driver) != "vulkan" {
+        return;
+    }
     let t0 = Instant::now();
     let result = probe_vulkan();
     let ms = t0.elapsed().as_secs_f64() * 1000.0;
     match result {
         Ok(n) => {
             std::env::set_var(PROBE_ENV, format!("ok {n} device(s) in {ms:.1} ms"));
+        }
+        Err(why) if !restart_on_failure(has_other) => {
+            // Round 889 (Windows, Vulkan chosen): Godot's own chain takes Direct3D 12, then OpenGL.
+            std::env::set_var(PROBE_ENV, format!("no Vulkan: {why} ({ms:.1} ms); Godot falls back to the other driver"));
         }
         Err(why) => {
             let note = format!("fallback to OpenGL: {why} ({ms:.1} ms)");
@@ -354,6 +423,41 @@ mod tests {
         assert!(should_probe(&a(&["OpenSRO.exe"]), None, "[rendering]\nrenderer/rendering_method=\"forward_plus\"\n"));
         assert!(should_probe(&a(&["OpenSRO.exe"]), None, ";renderer/rendering_method=\"gl_compatibility\"\n"));
         assert!(should_probe(&a(&["OpenSRO.exe"]), None, "renderer/rendering_method.mobile=\"gl_compatibility\"\n"));
+    }
+
+    #[test]
+    fn the_driver_chosen_is_overrides_or_the_default() {
+        assert_eq!(chosen_driver("", "windows", "d3d12"), "d3d12");
+        let vk = "; Written by OpenSRO\n[rendering]\n\nrendering_device/driver.windows=\"vulkan\"\n";
+        assert_eq!(chosen_driver(vk, "windows", "d3d12"), "vulkan");
+        // Another platform's key, a comment, another section, a longer key: not this one.
+        assert_eq!(chosen_driver(vk, "linuxbsd", "vulkan"), "vulkan");
+        assert_eq!(chosen_driver(vk, "macos", "metal"), "metal");
+        assert_eq!(chosen_driver(";rendering_device/driver.windows=\"vulkan\"\n", "windows", "d3d12"), "d3d12");
+        assert_eq!(chosen_driver("[other]\nrendering_device/driver.windows=\"vulkan\"\n", "windows", "d3d12"), "d3d12");
+        assert_eq!(chosen_driver("[rendering]\nrendering_device/driver.windowsx=\"vulkan\"\n", "windows", "d3d12"), "d3d12");
+        // Alongside a Compatibility choice and its thread key.
+        let both = "[rendering]\nrenderer/rendering_method=\"gl_compatibility\"\ndriver/threads/thread_model=1\nrendering_device/driver.windows = \"vulkan\"\n";
+        assert_eq!(chosen_driver(both, "windows", "d3d12"), "vulkan");
+    }
+
+    #[test]
+    fn only_linux_restarts_on_opengl() {
+        assert!(!restart_on_failure(true));
+        assert!(restart_on_failure(false));
+        #[cfg(target_os = "windows")]
+        assert!(!restart_on_failure(PLATFORM.2));
+        #[cfg(target_os = "linux")]
+        assert!(restart_on_failure(PLATFORM.2));
+    }
+
+    /// The Windows default here is project.godot's (the client's own setting).
+    #[test]
+    fn windows_default_is_the_projects() {
+        let project = include_str!("../../client/project.godot");
+        assert!(project.lines().any(|l| l.trim() == "rendering_device/driver.windows=\"d3d12\""));
+        assert_eq!(chosen_driver(project, "windows", "?"), "d3d12");
+        assert_eq!(chosen_driver(project, "linuxbsd", "vulkan"), "vulkan");
     }
 
     #[test]

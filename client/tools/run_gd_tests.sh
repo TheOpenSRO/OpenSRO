@@ -7,6 +7,9 @@
 set -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 godot="${GODOT_BIN:-godot}"
+# Round 889: name the binary and its version once, so a log shows which Godot ran the suites
+# (a stale one ran them for a whole round: docs/CI_RUNNERS.md).
+echo "run_gd_tests: $godot = $(readlink -f "$(command -v "$godot")" 2>/dev/null || echo '?') ($("$godot" --headless --version 2>/dev/null | tail -n 1))"
 failed=0
 count=0
 for t in $(find scripts -name '*_test.gd' | sort); do

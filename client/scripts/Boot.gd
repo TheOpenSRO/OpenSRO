@@ -23,8 +23,9 @@ func _ready() -> void:
 	# The renderer running, and the one recorded for the next start: an
 	# exported game brings override.cfg in line with setting/config.yaml's
 	# display.renderer, or records the Compatibility launcher's choice
-	# (round 693, RendererChoice).
-	RendererChoice.apply_at_boot(ClientConfig.load_default().renderer)
+	# (round 693, RendererChoice), and display.graphics_api's driver (round 889).
+	var display_cfg := ClientConfig.load_default()
+	RendererChoice.apply_at_boot(display_cfg.renderer, display_cfg.graphics_api)
 	# Round 760's review, F1: Compatibility on the separate render thread
 	# restarts at once on the default one (RendererChoice).
 	if RendererChoice.restarting:

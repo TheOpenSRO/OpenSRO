@@ -65,16 +65,26 @@ const VIEWS := ["free", "third_person", "quarter"]
 
 ## The rows the list shows, in order: retail's 0..13 and 15 (READ), then SSAO,
 ## the temporary fog toggle (round 702), Night Darkness and Shadows Follow the
-## Sun (round 786), Job Titles on Names (round 805), the renderer and UI
-## Scale (round 854, UiScaleChoices; it fills the list's last half line)
-## (OURS).
+## Sun (round 786), Job Titles on Names (round 805), the renderer, the
+## graphics API (round 889; only where RendererChoice offers a choice of
+## driver: shown_rows) and UI Scale (round 854, UiScaleChoices) (OURS).
 const LIST := [VideoOptions.QUALITY, VideoOptions.SHADOW, VideoOptions.SCENERY,
 	VideoOptions.CHARACTER, VideoOptions.WATER_REFLECTION, VideoOptions.WATER_DETAIL,
 	VideoOptions.METAL, VideoOptions.LIGHT, VideoOptions.FILTERING, VideoOptions.TEXTURE,
 	VideoOptions.LENS_FLARE, VideoOptions.BLOOM, VideoOptions.DYNAMIC_ANIMATION,
 	VideoOptions.EFFECT, VideoOptions.FRIEND_ENEMY, VideoOptions.SSAO, VideoOptions.FOG,
 	VideoOptions.NIGHT, VideoOptions.SUN_SHADOWS, VideoOptions.JOB_TITLES, VideoOptions.RENDERER,
-	VideoOptions.UI_SCALE]
+	VideoOptions.GRAPHICS_API, VideoOptions.UI_SCALE]
+
+## LIST on `os_name`: the Graphics API row only where there are two drivers
+## or more to choose between (Windows; Linux has Vulkan alone).
+static func shown_rows(os_name: String = OS.get_name()) -> Array:
+	var out: Array = []
+	for e in LIST:
+		if e == VideoOptions.GRAPHICS_API and RendererChoice.offered_drivers(os_name).size() < 2:
+			continue
+		out.append(e)
+	return out
 const COLUMNS := 2
 
 const ARROW_DDJ := "interface\\ifcommon\\com_qst_downarrow_button.ddj"
@@ -105,6 +115,11 @@ var _scroll_track: Control
 var _scroll_thumb: Control
 ## The renderer recorded for the next start, as the window shows it.
 var renderer_choice := ""
+## Round 889: the graphics API recorded for the next start, as the window
+## shows it ("d3d12" / "vulkan"; "" where there is no choice).
+var driver_choice := ""
+## The rows this page lists (shown_rows).
+var _list: Array = shown_rows()
 ## Round 854: the UI Scale row's choice being edited, a percentage of
 ## UiScaleChoices.PERCENTS (the saved one until a choice is made); saved and
 ## put in force by Apply / Confirm, as the tab's other rows.
@@ -198,6 +213,9 @@ func build(options: VideoOptions, view: String, screen: Vector2i, window_size: V
 		renderer_choice = str(rc.call("chosen"))
 	if renderer_choice == "":
 		renderer_choice = "forward_plus" if VideoOptions.forward_plus_running() else "gl_compatibility"
+	driver_choice = RendererChoice.chosen_driver() if RendererChoice.applies_here() else ""
+	if driver_choice == "":
+		driver_choice = RendererChoice.default_driver()
 	show_values()
 
 # --- the pieces -------------------------------------------------------------------
@@ -555,7 +573,7 @@ func _wheel(e: InputEvent) -> void:
 		scroll_to(_scroll_line + 1)
 
 func lines() -> int:
-	return (LIST.size() + COLUMNS - 1) / COLUMNS
+	return (_list.size() + COLUMNS - 1) / COLUMNS
 
 func max_line() -> int:
 	return maxi(lines() - _slots.size() / COLUMNS, 0)
@@ -572,7 +590,7 @@ func scroll_to(line: int) -> void:
 ## The row a visible slot shows now, or -1.
 func entry_at_slot(n: int) -> int:
 	var i := _scroll_line * COLUMNS + n
-	return LIST[i] if i >= 0 and i < LIST.size() else -1
+	return _list[i] if i >= 0 and i < _list.size() else -1
 
 ## The slot showing `entry` now, or -1 when it is scrolled out of view.
 func slot_of(entry: int) -> int:
@@ -594,10 +612,17 @@ func combo_of(entry: int) -> OptionButton:
 static func available(entry: int) -> bool:
 	if entry in [VideoOptions.SSAO, VideoOptions.FILTERING, VideoOptions.TEXTURE]:
 		return VideoOptions.post_effects_available()
-	if entry == VideoOptions.RENDERER:
+	if entry == VideoOptions.RENDERER or entry == VideoOptions.GRAPHICS_API:
 		var rc := VideoOptions.renderer_choice_script()
 		return rc != null and bool(rc.call("applies_here"))
 	return true
+
+## available(), and (round 889) the Graphics API greyed while the renderer
+## row says Compatibility: OpenGL has no RenderingDevice driver to choose.
+func _enabled(entry: int) -> bool:
+	if entry == VideoOptions.GRAPHICS_API and renderer_choice == "gl_compatibility":
+		return false
+	return available(entry)
 
 ## Why a row is greyed, for its tooltip.
 static func unavailable_reason(entry: int) -> String:
@@ -610,6 +635,10 @@ static func unavailable_reason(entry: int) -> String:
 		if VideoOptions.renderer_choice_script() == null:
 			return "This build cannot record a renderer choice (round 693's RendererChoice); running: %s." % running
 		return "Only an exported game reads the renderer choice (override.cfg beside it); running: %s." % running
+	if entry == VideoOptions.GRAPHICS_API:
+		if not available(entry):
+			return "Only an exported game reads the graphics API choice (override.cfg beside it); running: %s." % RendererChoice.driver_name(RendererChoice.running_driver())
+		return "The Compatibility renderer chosen above draws with OpenGL; this row is Forward+'s."
 	return ""
 
 ## The tooltip of a row: its own text from the table, and what this client
@@ -636,14 +665,16 @@ func tooltip_of(entry: int) -> String:
 		VideoOptions.JOB_TITLES:
 			ours = "This client's own option. On: a player in a job suit shows the job's class title left of the name and the job mark right of it. Off: the original's plate, with the mark left of the name and no title."
 		VideoOptions.RENDERER:
-			ours = "Forward+ (Vulkan) or Compatibility (OpenGL). Takes effect at the next start."
+			ours = "Forward+ (DirectX 12 or Vulkan) or Compatibility (OpenGL). Takes effect at the next start."
+		VideoOptions.GRAPHICS_API:
+			ours = "This client's own option: what the Forward+ renderer draws through. DirectX 12 is the default; Vulkan is the other choice. Takes effect at the next start. On some NVIDIA drivers Vulkan crashes when the window is resized by dragging its edge. Running now: %s." % RendererChoice.driver_name(RendererChoice.running_driver())
 		VideoOptions.UI_SCALE:
 			ours = ui_scale_tooltip()
 		VideoOptions.WATER_REFLECTION:
 			ours = "Takes effect at the next login."
 		VideoOptions.METAL, VideoOptions.LIGHT, VideoOptions.DYNAMIC_ANIMATION, VideoOptions.FRIEND_ENEMY:
 			ours = "Kept, but this client does not draw it yet."
-	if not available(entry):
+	if not _enabled(entry):
 		ours = (ours + " " if ours != "" else "") + unavailable_reason(entry)
 	return (tip + ("\n" if tip != "" and ours != "" else "") + ours).strip_edges()
 
@@ -664,6 +695,11 @@ func _choices_of(entry: int) -> PackedStringArray:
 		for p in ui_scale_offered():
 			labels.append(UiScaleChoices.label(p))
 		return labels
+	if entry == VideoOptions.GRAPHICS_API:
+		var names := PackedStringArray()
+		for d in RendererChoice.offered_drivers():
+			names.append(RendererChoice.driver_name(d))
+		return names
 	var row := VideoOptions.row_of(entry)
 	var keys: Array = row.get("choices", [])
 	var fb: Array = row.get("fallback", [])
@@ -680,6 +716,8 @@ func shown_value(entry: int) -> int:
 		return edit.current().quality
 	if entry == VideoOptions.RENDERER:
 		return 1 if renderer_choice == "gl_compatibility" else 0
+	if entry == VideoOptions.GRAPHICS_API:
+		return maxi(RendererChoice.offered_drivers().find(driver_choice), 0)
 	if entry == VideoOptions.UI_SCALE:
 		return maxi(ui_scale_offered().find(ui_scale_shown()), 0)
 	return edit.current().value(entry)
@@ -698,13 +736,13 @@ func show_values() -> void:
 			continue
 		if label != null:
 			label.text = _label_of(entry)
-			label.add_theme_color_override("font_color", Color.WHITE if available(entry) else DISABLED_TEXT)
+			label.add_theme_color_override("font_color", Color.WHITE if _enabled(entry) else DISABLED_TEXT)
 		if combo != null:
 			combo.clear()
 			for c in _choices_of(entry):
 				combo.add_item(c)
 			combo.select(clampi(shown_value(entry), 0, combo.item_count - 1))
-			combo.disabled = not available(entry)
+			combo.disabled = not _enabled(entry)
 			combo.tooltip_text = tooltip_of(entry)
 	_show_shared()
 	_place_thumb()
@@ -843,6 +881,10 @@ func _on_slot_chosen(n: int, i: int) -> void:
 func set_row(entry: int, v: int) -> void:
 	if entry == VideoOptions.RENDERER:
 		renderer_choice = "gl_compatibility" if v == 1 else "forward_plus"
+	elif entry == VideoOptions.GRAPHICS_API:
+		var drivers := RendererChoice.offered_drivers()
+		if not drivers.is_empty():
+			driver_choice = str(drivers[clampi(v, 0, drivers.size() - 1)])
 	elif entry == VideoOptions.UI_SCALE:
 		var offered := ui_scale_offered()
 		ui_scale_choice = int(offered[clampi(v, 0, offered.size() - 1)])
@@ -892,6 +934,16 @@ func store() -> VideoOptions:
 			else:
 				notice = "Renderer: could not record %s for the next start (%s, error %d) -- the game's folder may be read-only." % [
 					name, str(rc.call("override_path")), err]
+		# Round 889: the graphics API, the same way (RendererChoice.choose_driver).
+		var cur_drv := RendererChoice.chosen_driver()
+		var eff_drv := cur_drv if cur_drv != "" else RendererChoice.default_driver()
+		if driver_choice != "" and driver_choice != eff_drv:
+			var derr := RendererChoice.choose_driver(driver_choice)
+			var dname := RendererChoice.driver_name(driver_choice)
+			var dline := ("Graphics API: %s from the next start." % dname) if derr == OK else (
+				"Graphics API: could not record %s for the next start (%s, error %d) -- the game's folder may be read-only." % [
+					dname, RendererChoice.override_path(), derr])
+			notice = (notice + " " if notice != "" else "") + dline
 	var stored := edit.duplicate_options()
 	stored.notice = notice
 	# Handed on once: the next Apply resizes only if the row is picked again.

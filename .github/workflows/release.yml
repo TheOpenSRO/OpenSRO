@@ -28,6 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Round 889: these runners keep setup-godot's install folder (~/godot) between runs, and
+      # the action links ~/bin/godot to the FIRST Godot executable it lists there (READ, its
+      # src/main.ts: executables.find(... isGodotExecutable ...)). On gh-test-1 that was a
+      # Godot_v4.7.2 binary left from the old pin, so after the move to 4.8 the client job still
+      # ran 4.7.2 (CI run 49159672360). Emptied first, the folder holds only the pinned version.
+      - name: Clear Godot left from an earlier pin
+        run: rm -rf "$HOME/godot" "$HOME/bin/godot"
       - name: Set up Godot (with export templates)
         # Round 888: Godot 4.8 (4.7.2 from round 760). setup-godot v2.5.0 parses the
         # version as full semver, so "4.8.0", not "4.8" (that one is refused as an
@@ -39,6 +46,11 @@ jobs:
           version: 4.8.0
           use-dotnet: false
           include-templates: true
+      - name: Check the Godot on PATH is the pinned one
+        run: |
+          v="$(godot --headless --version)"
+          echo "godot on PATH: $(readlink -f "$(command -v godot)") -> $v"
+          case "$v" in 4.8.stable*) ;; *) echo "::error::godot on PATH is $v, not the 4.8 pin"; exit 1 ;; esac
 
       - name: Set real client version from the pushed tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -118,7 +130,10 @@ jobs:
           # once through this (RendererChoice remembers it). Round 760:
           # 4.4+ falls back by itself (rendering/rendering_device/
           # fallback_to_opengl3, default true); the launcher stays as the
-          # player's explicit choice.
+          # player's explicit choice. Round 889: Windows starts on Direct3D 12
+          # (then Vulkan, then OpenGL). The official 4.8 templates carry no
+          # D3D12Core.dll (Agility SDK), so nothing is added to the zip: the
+          # game uses Windows' own Direct3D 12 runtime.
           cp launchers/opensro-compatibility.bat dist/opensro-windows/
           cp ../README.md dist/opensro-windows/README.md || true
           bash ../native/third_party_notice.sh x86_64-pc-windows-gnu "${RUNNER_TEMP}/godot_licenses.txt" > dist/opensro-windows/THIRD_PARTY_NOTICES.txt

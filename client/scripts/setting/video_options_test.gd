@@ -96,7 +96,7 @@ func _rows() -> void:
 	var entries: Array = []
 	for r in VideoOptions.ROWS:
 		entries.append(int(r["entry"]))
-	_check(entries == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 21, 17, 22], "the list: retail's rows 0..13 and 15 (READ, 14 never listed), then SSAO, the temporary fog row, Night Darkness, Shadows Follow the Sun, Job Titles on Names (round 805), the renderer and UI Scale (round 854) (OURS)")
+	_check(entries == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 21, 17, 23, 22], "the list: retail's rows 0..13 and 15 (READ, 14 never listed), then SSAO, the temporary fog row, Night Darkness, Shadows Follow the Sun, Job Titles on Names (round 805), the renderer, the graphics API (round 889) and UI Scale (round 854) (OURS)")
 	# Round 786: the two OURS rows, the player's under every preset.
 	var pn := VideoOptions.Profile.new()
 	_check(pn.value(VideoOptions.NIGHT) == 0 and pn.value(VideoOptions.SUN_SHADOWS) == 1, "Night Darkness defaults to Original (retail's nights, the user's choice), Shadows Follow the Sun to On (OURS)")
@@ -518,6 +518,15 @@ func _page() -> void:
 	_check(night != null and night.tooltip_text.contains("This client's own option"), "... with a tooltip saying it is ours")
 	var renderer := page.combo_of(VideoOptions.RENDERER)
 	_check(renderer != null and renderer.item_count == 2 and renderer.get_item_text(0) == "Forward+", "the renderer row lists Forward+ / Compatibility")
+	# Round 889: the Graphics API row follows the renderer on Windows only.
+	var win_rows := OptionVideoPage.shown_rows("Windows")
+	_check(win_rows.find(VideoOptions.GRAPHICS_API) == win_rows.find(VideoOptions.RENDERER) + 1, "Windows lists Graphics API right after the renderer")
+	_check(not OptionVideoPage.shown_rows("Linux").has(VideoOptions.GRAPHICS_API), "Linux lists no Graphics API row")
+	_check(OptionVideoPage.shown_rows("Windows").size() == OptionVideoPage.LIST.size() and OptionVideoPage.shown_rows("Linux").size() == OptionVideoPage.LIST.size() - 1,
+		"every other row stays on both")
+	if OS.get_name() == "Windows":
+		var api := page.combo_of(VideoOptions.GRAPHICS_API)
+		_check(api != null and api.item_count == 2 and api.get_item_text(0) == "DirectX 12" and api.get_item_text(1) == "Vulkan", "the Graphics API row lists Direct3D 12 / Vulkan")
 	await _ui_scale_row(page)
 	# Graphic 2: its own record.
 	var tab2: BaseButton = win.control([78, 25])

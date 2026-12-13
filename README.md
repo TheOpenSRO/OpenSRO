@@ -53,13 +53,19 @@ names without `.old-update`. That is the previous client exactly; it will offer 
 every start (decline it). [docs/NATIVE_ON_WINDOWS.md](docs/NATIVE_ON_WINDOWS.md) has the updater's
 log lines.
 
-**Graphics.** The client draws with Vulkan (Godot's Forward+ renderer) by default. It can also
-draw with OpenGL 3.3 (the Compatibility renderer), which runs on more and older hardware.
+**Graphics.** The client draws with Godot's Forward+ renderer by default: through DirectX 12 on
+Windows, Vulkan on Linux. It can also draw with OpenGL 3.3 (the Compatibility renderer), which
+runs on more and older hardware.
 
-- **Automatic fall back.** On a machine without a working Vulkan driver, the client notices at
-  start-up and restarts itself on OpenGL. The log's `RENDERER:` line then says
-  `vulkan_probe="fallback to OpenGL: ..."`. From then on it starts on OpenGL directly: the choice is
-  kept in `override.cfg` next to the executable.
+- **DirectX 12 or Vulkan on Windows.** Option > Video > Graphics API (on restart) chooses between
+  DirectX 12 (the default) and Vulkan; the choice is kept in `override.cfg` next to the
+  executable and takes effect at the next start. On some NVIDIA drivers Vulkan crashes when the
+  window is resized by dragging its edge; DirectX 12 does not.
+- **Automatic fall back.** On Windows the client tries the chosen API, then the other one, then
+  OpenGL. On Linux, a machine without a working Vulkan driver is noticed at start-up and the client
+  restarts itself on OpenGL (the log's `RENDERER:` line then says
+  `vulkan_probe="fallback to OpenGL: ..."`). Either way, once it has ended up on OpenGL it starts
+  on OpenGL directly from then on: the choice is kept in `override.cfg`.
 - **Choosing OpenGL yourself.** Run `opensro-compatibility.bat` (Windows) or
   `opensro-compatibility.sh` (Linux), which ship next to the executable, once. The client keeps the
   choice the same way.
@@ -68,21 +74,23 @@ draw with OpenGL 3.3 (the Compatibility renderer), which runs on more and older 
   ```
   display:
     renderer: compatibility    # or forward_plus
+    graphics_api: vulkan       # or d3d12 (Windows only)
   ```
 
   It takes effect at the next start.
-- **Going back to Vulkan.** Delete `override.cfg`, or set `renderer: forward_plus`.
-- **Which renderer is running:** the log's `RENDERER: running=...` line, with `render_thread=`.
-- **The render thread.** Vulkan draws on a render thread of its own (Godot's separate render thread,
+- **Going back to Forward+.** Delete `override.cfg`, or set `renderer: forward_plus`.
+- **Which renderer is running:** the log's `RENDERER: running=... driver=... (why)` line, with
+  `render_thread=`, and the debug panel's `renderer ... | driver ...` line.
+- **The render thread.** Forward+ draws on a render thread of its own (Godot's separate render thread,
   which Godot still calls experimental). If the client crashes where it did not before, start it
   with `--render-thread safe`. OpenGL always runs on the default thread: the launchers ask for it,
   and a start that finds itself on OpenGL with the separate thread restarts itself once.
 - **A folder the game cannot write to** (for example under `Program Files`): the choice cannot be
   kept. The log says so, and the automatic check runs again at every start, costing a few
   milliseconds. Install it in a folder you own.
-- **The automatic fall back needs the native library** next to the executable
-  (`opensro_native.dll` / `libopensro_native.so`). Without it, a machine without Vulkan stops at
-  Godot's "Unable to initialize Vulkan video driver" message. Use the Compatibility launcher then.
+- **On Linux the restart onto OpenGL needs the native library** next to the executable
+  (`libopensro_native.so`). Without it Godot falls back to OpenGL by itself, and the client then
+  restarts once onto the default render thread.
 - **If neither renderer starts**, update the graphics driver. On OpenGL, Godot stops with "Unable to
   initialize OpenGL video driver" if the driver lacks OpenGL 3.3.
 

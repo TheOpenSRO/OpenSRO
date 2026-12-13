@@ -123,6 +123,11 @@ const JOB_TITLES := 21
 ## Like the renderer it is not a profile's value: one choice for the client
 ## ([ui] scale, round 672's key), listed with the other rows.
 const UI_SCALE := 22
+## OURS (round 889, the user's request; RendererChoice.DRIVERS): the graphics
+## API Forward+ draws through -- Direct3D 12 (the default) or Vulkan on
+## Windows; no row where the platform offers one. Like the renderer, recorded
+## in override.cfg for the next start, not in a profile.
+const GRAPHICS_API := 23
 ## The values a profile holds, by entry (QUALITY is held apart).
 const VALUE_ENTRIES := [SHADOW, SCENERY, CHARACTER, WATER_REFLECTION, WATER_DETAIL, METAL, LIGHT,
 	FILTERING, TEXTURE, LENS_FLARE, BLOOM, DYNAMIC_ANIMATION, EFFECT, FRIEND_ENEMY, SSAO, FOG,
@@ -188,6 +193,9 @@ const ROWS := [
 		"choices": ["", ""], "fallback": ["Job Titles on Names", "Off", "On"]},
 	{"entry": RENDERER, "key": "renderer", "label": "", "tip": "",
 		"choices": ["", ""], "fallback": ["Renderer (on restart)", "Forward+", "Compatibility"]},
+	# The choices are RendererChoice.offered_drivers(): none here.
+	{"entry": GRAPHICS_API, "key": "graphics_api", "label": "", "tip": "",
+		"choices": [], "fallback": ["Graphics API (on restart)"]},
 	# The choices depend on the window (UiScaleChoices.offered): none here.
 	{"entry": UI_SCALE, "key": "ui_scale", "label": "", "tip": "",
 		"choices": [], "fallback": ["UI Scale"]},
@@ -363,7 +371,7 @@ static func set_row(profile: Profile, entry: int, v: int) -> void:
 	if entry == QUALITY:
 		profile.quality = clampi(v, QUALITY_LOW, QUALITY_USER)
 		return
-	if entry == RENDERER or entry == UI_SCALE:
+	if entry == RENDERER or entry == UI_SCALE or entry == GRAPHICS_API:
 		return
 	v = clampi(v, 0, maxi(choice_count(entry) - 1, 0))
 	if entry in OURS_ENTRIES:

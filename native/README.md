@@ -32,7 +32,7 @@ before.
   up by string through `ClassDB`, so every script compiles without the library.
   `client/opensro_native.gdextension` names the library files.
 
-## The Vulkan -> OpenGL fall back (round 693's review)
+## The Vulkan -> OpenGL fall back (round 693's review; round 889: Vulkan starts only)
 
 `src/vk_fallback.rs`, run from `gd.rs`'s `on_stage_init(Core)`. It is not a reader and not a
 binding: no class, no `#[func]`, so `core::API` is unchanged.
@@ -63,8 +63,18 @@ binding: no class, no `#[func]`, so `core::API` is unchanged.
   - with `VK_ICD_FILENAMES=/dev/null` it restarts and runs Compatibility (the probe takes 0.3 ms);
   - without the library the same start stops at "Could not initialize Vulkan".
   - `client/tools/renderer_fallback_box_test.sh` is the end-to-end check.
-- **NOT RUN: the Windows path.** It is compiled and checked by `check_native_library.sh`, but no
-  Windows machine has run it.
+- **Round 889: only when Vulkan is the driver chosen, and OpenGL only on Linux.** Windows starts on
+  Direct3D 12 (project.godot `rendering_device/driver.windows="d3d12"`), and Godot 4.8 falls back by
+  itself: the driver chosen, then the other RenderingDevice driver, then OpenGL (READ,
+  display_server_windows.cpp; `fallback_to_vulkan` / `fallback_to_d3d12` / `fallback_to_opengl3`).
+  The probe now reads the driver this start asks for (`chosen_driver`: override.cfg's
+  `[rendering] rendering_device/driver.<tag>`, else `PLATFORM`'s default -- d3d12 on Windows, vulkan
+  on Linux, metal on macOS) and does nothing unless it is `vulkan`. On Windows a failed probe never
+  restarts on OpenGL (a machine with Direct3D 12 and no Vulkan would have been forced onto OpenGL);
+  it leaves `no Vulkan: <why>` in `OPENSRO_VK_PROBE` and Godot's own chain goes on to Direct3D 12.
+  Linux, where Vulkan is the only RenderingDevice driver, restarts on OpenGL as before.
+- **The Windows path** is compiled and checked by `check_native_library.sh`; round 889's QA ran
+  the exported game on a Windows PC (WORLD_ISSUES round 889).
 - **Without the library** there is no automatic fall back. The release zips carry the Compatibility
   launcher for that case.
 
