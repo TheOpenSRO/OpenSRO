@@ -2,6 +2,8 @@
 
 A from-scratch, clean-room reimplementation of a Silkroad Online–style MMO client and server.
 
+Website: [opensro.org](https://opensro.org) — what the project is and what works today.
+
 See [docs/LEGAL.md](docs/LEGAL.md) for the full policy.
 
 ## Layout
