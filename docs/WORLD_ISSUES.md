@@ -7483,6 +7483,102 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-eighty-ninth round: Windows draws on Direct3D 12 by default -- the drag-resize crash gone, a Graphics API choice in Options, and CI really on 4.8
+
+The user's words: "I found a bug already. When I manually resize the game window with my cursor the
+game crashes. Can you look into that and fix it?" and "Can we let you choose your renderer on Windows?
+D3D12 or Vulkan and just default to D3D12? Most games let you do that anyways and then Linux can be
+Vulkan and macOS can be Metal if/when that time comes."
+
+### 1. The crash and the default
+
+- **MEASURED (the user's PC, NVIDIA RTX 5080, a 4.8 Windows export of this branch):** on Vulkan,
+  dragging the window's corner crashes the client (0xC0000005, a crash dump each time) -- at the
+  title after 6 drags, in Jangan after 4. On Direct3D 12 the same drags do not: 25 of 25 at the
+  title and 25 of 25 in Jangan (60 pointer moves a drag), plus 6 Alt+Enter toggles and 4
+  maximise/restore cycles at the title and 2 Alt+Enter toggles in the world. Both on the separate
+  render thread (`thread_model=2`, kept).
+- **OURS:** `project.godot` sets `rendering_device/driver.windows="d3d12"` and all three
+  `fallback_to_*` keys true. **READ (Godot 4.8, display_server_windows.cpp and main.cpp):** the
+  chain is the chosen driver, then the other RenderingDevice driver, then OpenGL Compatibility.
+  Linux keeps Vulkan (`driver.linuxbsd` is not set).
+- **READ (4.8's Windows export plugin):** `application/export_d3d12` Auto copies `D3D12Core.dll`
+  only when the templates carry it; the official 4.8 templates do not, so the build uses the
+  system's Direct3D 12 runtime (the export has no D3D12Core; MEASURED).
+- **`native/src/vk_fallback.rs`:** the Vulkan probe now runs only when the driver the install will
+  start with is Vulkan (`chosen_driver` reads `override.cfg`'s `rendering_device/driver.<os>`,
+  else the platform's default). Where Godot has another RenderingDevice driver to fall back to
+  (Windows: Direct3D 12 and Vulkan; macOS: Metal), a failed probe records nothing and does not
+  restart on OpenGL -- it says Godot falls back to the other driver. Linux, with only Vulkan, keeps
+  the restart on Compatibility (`renderer_fallback_box_test.sh` ALL PASS on 4.8, MEASURED).
+
+### 2. The choice (OURS)
+
+- **Options > Video, Graphic 1/2, the row "Graphics API (on restart)"** after "Renderer (on
+  restart)": Direct3D 12 or Vulkan. Shown only where more than one driver is offered (Windows), and
+  greyed when the Compatibility renderer is chosen. Confirm writes `override.cfg`
+  (`rendering_device/driver.windows`; the default erases the key, and an empty file is deleted)
+  and says "Graphics API: Vulkan from the next start." in the system log.
+- **`setting/config.yaml`**: `display.graphics_api: d3d12|vulkan` (also `dx12`, `vk`); another word
+  is ignored with a warning. Recorded at boot for the next start, as `display.renderer` is.
+- **Boot log and debug panel (Shift+F3):** `RENDERER: running=forward_plus driver=d3d12 (the
+  project's default) ...` and the panel's "renderer forward_plus | driver d3d12 (the project's
+  default)"; other reasons: "chosen in override.cfg", Godot's fall back, "the only driver on this
+  platform".
+- **MEASURED (the user's PC):** in the world on Direct3D 12, Options > Graphics API > Vulkan >
+  Confirm wrote the key; the next start ran `driver=vulkan (chosen in override.cfg)` with the
+  native probe "ok"; Options > Direct3D 12 > Confirm erased the key; the next start ran
+  `driver=d3d12 (the project's default)`.
+- **Existing installs:** an `override.cfg` written before this round holds only
+  `renderer/rendering_method` -- no driver key -- so Forward+ installs move to Direct3D 12, and
+  Compatibility installs stay on Compatibility.
+
+### 3. Parity and cost (MEASURED, the user's PC, 1280x720, vsync off, separate render thread)
+
+| View | Direct3D 12 ms/frame | Vulkan ms/frame |
+|---|---|---|
+| Title (china wharf intro) | 0.96 | 0.88 |
+| Jangan, day | 3.10 | 3.15 |
+| Jangan, night (lamps lit) | 3.37 | 3.28 |
+| Flame dungeon (inside, fog only in view) | 0.93 | 0.85 |
+
+Frames compared by eye: the intro, Jangan day and Jangan night are the same picture on both drivers
+(water, fog, lamps, shadows, the HUD). No DXIL, CompositorEffect or RenderingDevice error in any
+Direct3D 12 log of the round.
+
+**First start (an empty `shader_cache`):** Direct3D 12 adds about 0.7 s before Boot and 0.2 s after it, 0.8 s to
+the first title view in all; the first world entry takes 4.5 s from character select to the lifted
+loading screen against 2.4 s warm (Vulkan: 2.6 cold, 2.5 warm). A second start is as fast as
+Vulkan.
+
+### 4. CI
+
+- **MEASURED (the client job's log after round 888):** the job ran on the runner with a
+  `~/godot` folder left from the 4.7.2 pin; `setup-godot` restored 4.8 into it beside the old
+  binary, and its `executables.find` (READ, src/main.ts, the first match of a readdir) picked
+  `Godot_v4.7.2-stable_linux.x86_64`. Every step ran 4.7.2. The native job, on a runner with no
+  cache, ran 4.8.
+- **OURS:** ci.yml (both Godot jobs) and release.yml clear `~/godot` and `~/bin/godot` before
+  `setup-godot`, then fail unless `godot --version` says 4.8.stable. `run_gd_tests.sh` prints the
+  binary and its version. docs/CI_RUNNERS.md says why.
+- **crowd_main_thread_test** on 4.8 (render box): 5 of 5 runs, 48 ok, 0 FAIL; it passed in the full
+  suite too.
+
+### 5. Gates
+
+`remote_godot.sh check` (4.8): checked 1179 scripts and 9 scenes, exit 0. `tests`: 452 suites, the
+three that failed in the first run (renderer_choice_test, video_options_test, a stray export folder
+in native_gui848_test's path) fixed and ALL PASS, with project_settings_test. `cargo test`: 90
+passed. Perf gate not run: the change is the Windows driver and an Options row, neither of which
+Linux runs.
+
+### OPEN
+
+- An NPC click and a second Godot client in the world were not run on Direct3D 12 (a bot account
+  stood in as the other player and was seen and drawn).
+- A machine without Direct3D 12 (falls to Vulkan, then OpenGL) was not available.
+- The Vulkan drag crash itself is Godot's or the driver's; not chased further.
+
 ## Eight-hundred-and-eighty-eighth round: the client moves to Godot 4.8 -- every pin from 4.7.2, the native library unchanged, and Alt+Enter toggles full screen without sending the chat line
 
 The user's words: "Let's look into the Godot 4.8 upgrade. Do all our Godot deps support 4.8 as well? If
