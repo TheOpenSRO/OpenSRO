@@ -145,14 +145,14 @@ func _godot_reads_it() -> void:
 
 ## Round 889: the graphics API (RenderingDevice driver) choice.
 func _drivers() -> void:
-	_check(RendererChoice.offered_drivers("Windows") == ["d3d12", "vulkan"], "Windows offers Direct3D 12 (the default, first) and Vulkan")
+	_check(RendererChoice.offered_drivers("Windows") == ["d3d12", "vulkan"], "Windows offers DirectX 12 (the default, first) and Vulkan")
 	_check(RendererChoice.offered_drivers("Linux").is_empty() and RendererChoice.default_driver("Linux") == "", "Linux offers no choice (Vulkan alone)")
 	_check(RendererChoice.driver_key("Windows") == "rendering_device/driver.windows" and RendererChoice.driver_key("macOS") == "rendering_device/driver.macos"
 		and RendererChoice.driver_key("Linux") == "rendering_device/driver.linuxbsd", "the key is Godot's own feature-tagged one")
 	var full := "%s/%s" % [RendererChoice.SECTION, RendererChoice.driver_key("Windows")]
 	_check(ProjectSettings.has_setting(full) and str(ProjectSettings.get_setting(full)) == RendererChoice.default_driver("Windows"),
 		"project.godot's %s is the default (%s)" % [full, ProjectSettings.get_setting(full)])
-	for w in ["d3d12", "Direct3D 12", "DX12", " directx12 "]:
+	for w in ["d3d12", "Direct3D 12", "DirectX 12", "DX12", " directx12 "]:
 		_check(RendererChoice.normalise_driver(w) == "d3d12", "'%s' is d3d12" % w)
 	for w in ["vulkan", "Vulkan", "vk"]:
 		_check(RendererChoice.normalise_driver(w) == "vulkan", "'%s' is vulkan" % w)

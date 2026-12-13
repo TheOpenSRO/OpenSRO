@@ -665,9 +665,9 @@ func tooltip_of(entry: int) -> String:
 		VideoOptions.JOB_TITLES:
 			ours = "This client's own option. On: a player in a job suit shows the job's class title left of the name and the job mark right of it. Off: the original's plate, with the mark left of the name and no title."
 		VideoOptions.RENDERER:
-			ours = "Forward+ (Direct3D 12 or Vulkan) or Compatibility (OpenGL). Takes effect at the next start."
+			ours = "Forward+ (DirectX 12 or Vulkan) or Compatibility (OpenGL). Takes effect at the next start."
 		VideoOptions.GRAPHICS_API:
-			ours = "This client's own option: what the Forward+ renderer draws through. Direct3D 12 is the default; Vulkan is the other choice. Takes effect at the next start. On some NVIDIA drivers Vulkan crashes when the window is resized by dragging its edge. Running now: %s." % RendererChoice.driver_name(RendererChoice.running_driver())
+			ours = "This client's own option: what the Forward+ renderer draws through. DirectX 12 is the default; Vulkan is the other choice. Takes effect at the next start. On some NVIDIA drivers Vulkan crashes when the window is resized by dragging its edge. Running now: %s." % RendererChoice.driver_name(RendererChoice.running_driver())
 		VideoOptions.UI_SCALE:
 			ours = ui_scale_tooltip()
 		VideoOptions.WATER_REFLECTION:

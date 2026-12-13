@@ -91,7 +91,7 @@ const THREAD_SAFE := 1
 ## The project.godot default (client/project.godot, round 693).
 const PROJECT_DEFAULT := FORWARD_PLUS
 
-const HEADER := "; Written by OpenSRO (round 693): the renderer this install starts with.\n; Delete this file to start with the defaults (Forward+; on Windows, Direct3D 12).\n"
+const HEADER := "; Written by OpenSRO (round 693): the renderer this install starts with.\n; Delete this file to start with the defaults (Forward+; on Windows, DirectX 12).\n"
 
 # --- Round 889: the graphics API (the RenderingDevice driver) ---------------------
 
@@ -108,8 +108,8 @@ const DRIVERS := {
 const DRIVER_TAGS := {"Windows": "windows", "Linux": "linuxbsd", "FreeBSD": "linuxbsd",
 	"NetBSD": "linuxbsd", "OpenBSD": "linuxbsd", "BSD": "linuxbsd", "macOS": "macos",
 	"Android": "android", "iOS": "ios", "visionOS": "visionos"}
-## How a window and a log name each driver.
-const DRIVER_NAMES := {"d3d12": "Direct3D 12", "vulkan": "Vulkan", "metal": "Metal", "opengl3": "OpenGL", "opengl3_angle": "OpenGL (ANGLE)"}
+## How a window and a log name each driver. Players see "DirectX 12", the name they know (the user, 2026-12-13: "Let's call it DirectX 12 in any interfaces that are exposed to the enduser"); the API itself is Direct3D 12.
+const DRIVER_NAMES := {"d3d12": "DirectX 12", "vulkan": "Vulkan", "metal": "Metal", "opengl3": "OpenGL", "opengl3_angle": "OpenGL (ANGLE)"}
 const DRIVER_KEY_BASE := "rendering_device/driver"
 
 ## The override key for `os_name`: "rendering_device/driver.windows" on Windows.
@@ -129,7 +129,7 @@ static func default_driver(os_name: String = OS.get_name()) -> String:
 static func driver_name(driver: String) -> String:
 	return str(DRIVER_NAMES.get(driver, driver))
 
-## A driver word from a file or a window: "d3d12" ("Direct3D 12", "dx12"),
+## A driver word from a file or a window: "d3d12" ("DirectX 12", "Direct3D 12", "dx12"),
 ## "vulkan", "metal"; "" otherwise.
 static func normalise_driver(word: String) -> String:
 	var w := word.strip_edges().to_lower().replace(" ", "").replace("_", "").replace("-", "")

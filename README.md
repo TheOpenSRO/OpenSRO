@@ -53,14 +53,14 @@ names without `.old-update`. That is the previous client exactly; it will offer 
 every start (decline it). [docs/NATIVE_ON_WINDOWS.md](docs/NATIVE_ON_WINDOWS.md) has the updater's
 log lines.
 
-**Graphics.** The client draws with Godot's Forward+ renderer by default: through Direct3D 12 on
+**Graphics.** The client draws with Godot's Forward+ renderer by default: through DirectX 12 on
 Windows, Vulkan on Linux. It can also draw with OpenGL 3.3 (the Compatibility renderer), which
 runs on more and older hardware.
 
-- **Direct3D 12 or Vulkan on Windows.** Option > Video > Graphics API (on restart) chooses between
-  Direct3D 12 (the default) and Vulkan; the choice is kept in `override.cfg` next to the
+- **DirectX 12 or Vulkan on Windows.** Option > Video > Graphics API (on restart) chooses between
+  DirectX 12 (the default) and Vulkan; the choice is kept in `override.cfg` next to the
   executable and takes effect at the next start. On some NVIDIA drivers Vulkan crashes when the
-  window is resized by dragging its edge; Direct3D 12 does not.
+  window is resized by dragging its edge; DirectX 12 does not.
 - **Automatic fall back.** On Windows the client tries the chosen API, then the other one, then
   OpenGL. On Linux, a machine without a working Vulkan driver is noticed at start-up and the client
   restarts itself on OpenGL (the log's `RENDERER:` line then says

@@ -526,7 +526,7 @@ func _page() -> void:
 		"every other row stays on both")
 	if OS.get_name() == "Windows":
 		var api := page.combo_of(VideoOptions.GRAPHICS_API)
-		_check(api != null and api.item_count == 2 and api.get_item_text(0) == "Direct3D 12" and api.get_item_text(1) == "Vulkan", "the Graphics API row lists Direct3D 12 / Vulkan")
+		_check(api != null and api.item_count == 2 and api.get_item_text(0) == "DirectX 12" and api.get_item_text(1) == "Vulkan", "the Graphics API row lists Direct3D 12 / Vulkan")
 	await _ui_scale_row(page)
 	# Graphic 2: its own record.
 	var tab2: BaseButton = win.control([78, 25])
