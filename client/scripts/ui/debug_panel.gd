@@ -297,6 +297,8 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 	lines.append("Godot %s on %s | gpu %s | api %s" % [
 		Engine.get_version_info().string, OS.get_name(),
 		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
+	# Round 889: the renderer and graphics API drawing, and why.
+	lines.append(RendererChoice.driver_summary())
 	# Which asset readers loaded this world (round 668): the startup log line.
 	lines.append(NativeAssets.status.trim_prefix("NativeAssets: ") if NativeAssets.status != "" else "native readers: not checked yet")
 	# Round 763: the effect masters' simulation (Rust or GDScript) and its threads.

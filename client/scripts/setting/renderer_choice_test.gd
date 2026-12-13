@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_decision()
 	_config_yaml()
 	_godot_reads_it()
+	_drivers()
 	for f in DirAccess.get_files_at(_dir):
 		DirAccess.remove_absolute(_dir.path_join(f))
 	DirAccess.remove_absolute(_dir)
@@ -140,3 +141,56 @@ func _godot_reads_it() -> void:
 	_check(full == "rendering/renderer/rendering_method" and ProjectSettings.has_setting(full),
 		"its section/key is the engine's own setting (%s)" % full)
 	DirAccess.remove_absolute(p)
+
+
+## Round 889: the graphics API (RenderingDevice driver) choice.
+func _drivers() -> void:
+	_check(RendererChoice.offered_drivers("Windows") == ["d3d12", "vulkan"], "Windows offers Direct3D 12 (the default, first) and Vulkan")
+	_check(RendererChoice.offered_drivers("Linux").is_empty() and RendererChoice.default_driver("Linux") == "", "Linux offers no choice (Vulkan alone)")
+	_check(RendererChoice.driver_key("Windows") == "rendering_device/driver.windows" and RendererChoice.driver_key("macOS") == "rendering_device/driver.macos"
+		and RendererChoice.driver_key("Linux") == "rendering_device/driver.linuxbsd", "the key is Godot's own feature-tagged one")
+	var full := "%s/%s" % [RendererChoice.SECTION, RendererChoice.driver_key("Windows")]
+	_check(ProjectSettings.has_setting(full) and str(ProjectSettings.get_setting(full)) == RendererChoice.default_driver("Windows"),
+		"project.godot's %s is the default (%s)" % [full, ProjectSettings.get_setting(full)])
+	for w in ["d3d12", "Direct3D 12", "DX12", " directx12 "]:
+		_check(RendererChoice.normalise_driver(w) == "d3d12", "'%s' is d3d12" % w)
+	for w in ["vulkan", "Vulkan", "vk"]:
+		_check(RendererChoice.normalise_driver(w) == "vulkan", "'%s' is vulkan" % w)
+	for w in ["", "opengl", "forward_plus", "d3d11"]:
+		_check(RendererChoice.normalise_driver(w) == "", "'%s' is no driver" % w)
+	var p := _dir.path_join("override_driver.cfg")
+	_check(RendererChoice.chosen_driver(p, "Windows") == "", "no file: no driver recorded")
+	_check(RendererChoice.choose_driver("d3d12", p, "Windows") == OK and not FileAccess.file_exists(p), "the default with no file writes no file")
+	_check(RendererChoice.choose_driver("metal", p, "Windows") == ERR_INVALID_PARAMETER, "a driver Windows does not offer is refused")
+	_check(RendererChoice.choose_driver("vulkan", p, "Linux") == ERR_INVALID_PARAMETER, "Linux records no driver")
+	_check(RendererChoice.choose_driver("vulkan", p, "Windows") == OK and RendererChoice.chosen_driver(p, "Windows") == "vulkan", "Vulkan is recorded and read back")
+	var text := FileAccess.get_file_as_string(p)
+	_check(text.contains("[rendering]") and text.contains("rendering_device/driver.windows=\"vulkan\"") and text.begins_with("; Written by OpenSRO"),
+		"as Godot's own key under [rendering], with the header")
+	# Alongside a Compatibility choice: both kept, each removed on its own.
+	RendererChoice.choose(RendererChoice.COMPATIBILITY, p)
+	_check(RendererChoice.chosen(p) == RendererChoice.COMPATIBILITY and RendererChoice.chosen_driver(p, "Windows") == "vulkan", "a renderer choice keeps the driver")
+	RendererChoice.choose(RendererChoice.FORWARD_PLUS, p)
+	_check(FileAccess.file_exists(p) and RendererChoice.chosen(p) == "" and RendererChoice.chosen_driver(p, "Windows") == "vulkan",
+		"Forward+ again removes only the renderer key: the file stays for the driver")
+	_check(RendererChoice.choose_driver("d3d12", p, "Windows") == OK and not FileAccess.file_exists(p), "Direct3D 12 again: nothing left, the file is deleted")
+	# config.yaml's display.graphics_api at boot.
+	_check(RendererChoice.driver_boot_decision("vulkan", "", "Windows") == "vulkan", "config asks Vulkan: recorded")
+	_check(RendererChoice.driver_boot_decision("vulkan", "vulkan", "Windows") == "", "already recorded: nothing")
+	_check(RendererChoice.driver_boot_decision("d3d12", "vulkan", "Windows") == "d3d12", "config asks the default over a record: recorded (the key removed)")
+	_check(RendererChoice.driver_boot_decision("d3d12", "", "Windows") == "", "the default needs no record")
+	_check(RendererChoice.driver_boot_decision("vulkan", "", "Linux") == "", "Linux: the word is ignored")
+	_check(RendererChoice.driver_boot_decision("", "vulkan", "Windows") == "", "unset: the record stands")
+	var w := PackedStringArray()
+	var c := ClientConfig.from_text("display:\n  graphics_api: Vulkan\n", "config.yaml", w)
+	_check(w.is_empty() and c.graphics_api == "vulkan", "display.graphics_api: Vulkan (%s)" % [w])
+	w = PackedStringArray()
+	c = ClientConfig.from_text("display:\n  graphics_api: dx11\n", "config.yaml", w)
+	_check(c.graphics_api == "" and w.size() == 1 and str(w[0]).contains("graphics_api"), "a word that is no driver is warned and ignored")
+	# Why the driver running is the one running.
+	_check(RendererChoice.driver_reason("d3d12", "d3d12", "", "", "") == "the project's default", "d3d12 by default")
+	_check(RendererChoice.driver_reason("vulkan", "vulkan", "vulkan", "", "") == "chosen in override.cfg", "vulkan by choice")
+	_check(RendererChoice.driver_reason("vulkan", "d3d12", "", "", "").contains("fall back"), "vulkan when d3d12 was asked: a fall back")
+	_check(RendererChoice.driver_reason("opengl3", "d3d12", "", RendererChoice.COMPATIBILITY, "").contains("Compatibility renderer chosen"), "OpenGL by choice")
+	_check(RendererChoice.driver_reason("opengl3", "", "", "", "fallback to OpenGL: x").contains("probe"), "OpenGL by the Linux probe")
+	_check(RendererChoice.driver_reason("vulkan", "", "", "", "") == "the only driver on this platform", "Linux's Vulkan")

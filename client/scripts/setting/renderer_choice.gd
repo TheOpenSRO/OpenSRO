@@ -48,6 +48,32 @@ class_name RendererChoice
 ## A source run (the editor binary, the render box) reads `override.cfg` from
 ## the project folder instead, so nothing here writes outside an exported
 ## build; OPENSRO_OVERRIDE_CFG names a file to use instead (tests, QA).
+##
+## **Round 889: the graphics API (the RenderingDevice driver), OURS.** Forward+
+## draws through a RenderingDevice, and Godot 4.8 has one per graphics API:
+## Vulkan, Direct3D 12 (Windows), Metal (macOS). project.godot starts Windows
+## on Direct3D 12 (`rendering_device/driver.windows="d3d12"`; the user,
+## 2026-12-13: "just default to D3D12"): dragging the window's edge on Vulkan
+## crashed the game on an NVIDIA driver (MEASURED, round 889, a null read in
+## the driver's Vulkan library from the post-process pass), and Direct3D 12
+## took the same drags without one. A player can choose Vulkan instead
+## (DRIVERS: the Option window's Graphics API row, or config.yaml's
+## `display.graphics_api`), recorded here as Godot's own feature-tagged key
+## `[rendering] rendering_device/driver.windows`, read in Main::setup, so it too
+## takes effect at the next start. Linux offers only Vulkan (no row); macOS's
+## Metal is one line in DRIVERS when it comes.
+##
+## **The fall back chain on Windows (READ, Godot 4.8,
+## platform/windows/display_server_windows.cpp, DisplayServerWindows' create):**
+## the driver chosen, then the other one when
+## `rendering/rendering_device/fallback_to_vulkan` / `fallback_to_d3d12` is on,
+## then OpenGL when `fallback_to_opengl3` is (all three on: main/main.cpp
+## 2397-2399 and project.godot). So Direct3D 12 -> Vulkan -> OpenGL
+## Compatibility, and from a Vulkan choice Vulkan -> Direct3D 12 -> OpenGL. A
+## start that ends on OpenGL that way runs on the separate render thread, and
+## apply_at_boot restarts it once on the default one (round 760, below); the
+## native library's probe (vk_fallback.rs) no longer runs on Windows unless
+## Vulkan is the driver chosen, and never forces OpenGL there.
 
 const FORWARD_PLUS := "forward_plus"
 const COMPATIBILITY := "gl_compatibility"
@@ -65,7 +91,129 @@ const THREAD_SAFE := 1
 ## The project.godot default (client/project.godot, round 693).
 const PROJECT_DEFAULT := FORWARD_PLUS
 
-const HEADER := "; Written by OpenSRO (round 693): the renderer this install starts with.\n; Delete this file to start with the default (Forward+).\n"
+const HEADER := "; Written by OpenSRO (round 693): the renderer this install starts with.\n; Delete this file to start with the defaults (Forward+; on Windows, Direct3D 12).\n"
+
+# --- Round 889: the graphics API (the RenderingDevice driver) ---------------------
+
+## The drivers a player may choose between, per OS.get_name(), the project's
+## default first (project_settings_test holds the first to project.godot's
+## `rendering_device/driver.<tag>`). An OS with fewer than two shows no row.
+## macOS, when it comes: `"macOS": ["metal", "vulkan"],`.
+const DRIVERS := {
+	"Windows": ["d3d12", "vulkan"],
+}
+## Godot's feature tag for an OS name: main/main.cpp 2390-2395 (READ, 4.8)
+## registers rendering/rendering_device/driver.<tag> for windows, linuxbsd,
+## android, ios, visionos and macos.
+const DRIVER_TAGS := {"Windows": "windows", "Linux": "linuxbsd", "FreeBSD": "linuxbsd",
+	"NetBSD": "linuxbsd", "OpenBSD": "linuxbsd", "BSD": "linuxbsd", "macOS": "macos",
+	"Android": "android", "iOS": "ios", "visionOS": "visionos"}
+## How a window and a log name each driver.
+const DRIVER_NAMES := {"d3d12": "Direct3D 12", "vulkan": "Vulkan", "metal": "Metal", "opengl3": "OpenGL", "opengl3_angle": "OpenGL (ANGLE)"}
+const DRIVER_KEY_BASE := "rendering_device/driver"
+
+## The override key for `os_name`: "rendering_device/driver.windows" on Windows.
+static func driver_key(os_name: String = OS.get_name()) -> String:
+	var tag := str(DRIVER_TAGS.get(os_name, ""))
+	return DRIVER_KEY_BASE + ("." + tag if tag != "" else "")
+
+## The drivers offered on `os_name`, the default first; [] where there is no choice.
+static func offered_drivers(os_name: String = OS.get_name()) -> Array:
+	return (DRIVERS.get(os_name, []) as Array).duplicate()
+
+## The driver `os_name` starts with when nothing is recorded; "" where nothing is offered.
+static func default_driver(os_name: String = OS.get_name()) -> String:
+	var o := offered_drivers(os_name)
+	return str(o[0]) if not o.is_empty() else ""
+
+static func driver_name(driver: String) -> String:
+	return str(DRIVER_NAMES.get(driver, driver))
+
+## A driver word from a file or a window: "d3d12" ("Direct3D 12", "dx12"),
+## "vulkan", "metal"; "" otherwise.
+static func normalise_driver(word: String) -> String:
+	var w := word.strip_edges().to_lower().replace(" ", "").replace("_", "").replace("-", "")
+	if w in ["d3d12", "direct3d12", "dx12", "directx12"]:
+		return "d3d12"
+	if w in ["vulkan", "vk"]:
+		return "vulkan"
+	if w == "metal":
+		return "metal"
+	return ""
+
+## The driver recorded for `os_name`, or "" when the file records none (or one
+## not offered there).
+static func chosen_driver(path: String = "", os_name: String = OS.get_name()) -> String:
+	var p := path if path != "" else override_path()
+	var cfg := ConfigFile.new()
+	if cfg.load(p) != OK:
+		return ""
+	var v := str(cfg.get_value(SECTION, driver_key(os_name), ""))
+	return v if v in offered_drivers(os_name) else ""
+
+## Records `driver` for the next start, as choose() records a renderer: the
+## default by removing the key, the file deleted when nothing is left in it.
+static func choose_driver(driver: String, path: String = "", os_name: String = OS.get_name()) -> Error:
+	if not (driver in offered_drivers(os_name)):
+		return ERR_INVALID_PARAMETER
+	var p := path if path != "" else override_path()
+	var cfg := ConfigFile.new()
+	var had := cfg.load(p) == OK
+	var key := driver_key(os_name)
+	if driver == default_driver(os_name):
+		if not had or not cfg.has_section_key(SECTION, key):
+			return OK
+		cfg.erase_section_key(SECTION, key)
+		if cfg.get_sections().is_empty():
+			return DirAccess.remove_absolute(p)
+	else:
+		cfg.set_value(SECTION, key, driver)
+	return _write(cfg, p)
+
+## The driver drawing now: "d3d12", "vulkan", "metal", "opengl3", ...
+## (Godot 4.4+'s RenderingServer.get_current_rendering_driver_name).
+static func running_driver() -> String:
+	if DisplayServer.get_name() == "headless":
+		return "none (headless)"
+	return RenderingServer.get_current_rendering_driver_name()
+
+## Why `running_drv` is the one drawing, for Boot's line and the debug panel.
+## `wanted` is the driver this start asked for ("" on an OS with no choice),
+## `recorded_driver` / `recorded_method` what override.cfg holds, `probe` the
+## native library's OPENSRO_VK_PROBE. Pure.
+static func driver_reason(running_drv: String, wanted: String, recorded_driver: String, recorded_method: String, probe: String) -> String:
+	if running_drv.begins_with("opengl3"):
+		if recorded_method == COMPATIBILITY:
+			return "the Compatibility renderer chosen (override.cfg)"
+		if probe.begins_with("fallback"):
+			return "the native library's Vulkan probe found no Vulkan"
+		return "Compatibility from the command line (the launcher), or Godot's fall back: %s and the other RenderingDevice drivers did not start" % driver_name(wanted if wanted != "" else "vulkan")
+	if wanted == "":
+		return "the only driver on this platform"
+	if running_drv == wanted:
+		return "chosen in override.cfg" if recorded_driver != "" else "the project's default"
+	return "Godot's fall back (%s did not start), or --rendering-driver on the command line" % driver_name(wanted)
+
+## What boot should record for config.yaml's `display.graphics_api` word, given
+## the driver recorded now: the driver to write, or "" for nothing. A word
+## this OS does not offer (vulkan on Linux, d3d12 on macOS) changes nothing. Pure.
+static func driver_boot_decision(config_word: String, current: String, os_name: String = OS.get_name()) -> String:
+	var want := normalise_driver(config_word)
+	if want == "" or not (want in offered_drivers(os_name)):
+		return ""
+	var effective := current if current != "" else default_driver(os_name)
+	return want if want != effective else ""
+
+## One line naming the renderer and driver drawing and why (debug panel).
+static func driver_summary() -> String:
+	var here := applies_here()
+	var path := override_path()
+	var rec_driver := chosen_driver(path) if here else ""
+	var rec_method := chosen(path) if here else ""
+	var wanted := rec_driver if rec_driver != "" else default_driver()
+	var drv := running_driver()
+	return "renderer %s | driver %s (%s)" % [running(), drv,
+		driver_reason(drv, wanted, rec_driver, rec_method, OS.get_environment("OPENSRO_VK_PROBE"))]
 
 static func override_path() -> String:
 	var env := OS.get_environment("OPENSRO_OVERRIDE_CFG")
@@ -127,6 +275,10 @@ static func choose(method: String, path: String = "") -> Error:
 	else:
 		cfg.set_value(SECTION, KEY, method)
 		cfg.set_value(SECTION, THREAD_KEY, THREAD_SAFE)
+	return _write(cfg, p)
+
+## Saves `cfg` to `p` with HEADER above it.
+static func _write(cfg: ConfigFile, p: String) -> Error:
 	var err := cfg.save(p)
 	if err != OK:
 		return err
@@ -155,24 +307,39 @@ static func boot_decision(config_word: String, running_now: String, current: Str
 		return COMPATIBILITY
 	return ""
 
-## Boot's part: one log line with the renderer running and the choice
-## recorded, and the record brought in line with config.yaml / the launcher
-## (see the header). Returns the line printed.
-static func apply_at_boot(config_word: String) -> String:
+## Boot's part: one log line with the renderer and driver running, why, and
+## the choice recorded, and the record brought in line with config.yaml / the
+## launcher (see the header). `driver_word` is config.yaml's
+## display.graphics_api (round 889). Returns the line printed.
+static func apply_at_boot(config_word: String, driver_word: String = "") -> String:
 	var here := applies_here()
 	var path := override_path()
 	var current := chosen(path) if here else ""
-	var line := "RENDERER: running=%s adapter=\"%s\" api=\"%s\" project_default=%s" % [
-		running(), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), PROJECT_DEFAULT]
-	# What the native library's Vulkan probe found (vk_fallback.rs): "ok ..."
-	# or "fallback to OpenGL: <why>"; unset without the library.
+	var current_driver := chosen_driver(path) if here else ""
+	var wanted_driver := current_driver if current_driver != "" else default_driver()
+	# What the native library's Vulkan probe found (vk_fallback.rs): "ok ...",
+	# "fallback to OpenGL: <why>" (Linux) or "no Vulkan: <why>" (Windows,
+	# Vulkan chosen); unset when it did not run.
 	var probe := OS.get_environment("OPENSRO_VK_PROBE")
-	line += " vulkan_probe=\"%s\"" % (probe if probe != "" else "(none: no native library, or a named renderer)")
+	var drv := running_driver()
+	var line := "RENDERER: running=%s driver=%s (%s) wanted_driver=%s adapter=\"%s\" api=\"%s\" project_default=%s" % [
+		running(), drv, driver_reason(drv, wanted_driver, current_driver, current, probe),
+		wanted_driver if wanted_driver != "" else "vulkan (no choice here)",
+		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), PROJECT_DEFAULT]
+	line += " vulkan_probe=\"%s\"" % (probe if probe != "" else "(not run: the driver chosen is not Vulkan, a renderer named on the command line, or no native library)")
 	if not here:
 		line += " override=(not read by a source run)"
 		print(line)
 		return line
-	line += " override=%s chosen=%s" % [path, current if current != "" else "(none)"]
+	line += " override=%s chosen=%s chosen_driver=%s" % [path, current if current != "" else "(none)", current_driver if current_driver != "" else "(none)"]
+	# Round 889: config.yaml's display.graphics_api, as display.renderer below.
+	var write_driver := driver_boot_decision(driver_word, current_driver)
+	if write_driver != "":
+		var derr := choose_driver(write_driver, path)
+		if derr == OK:
+			line += " -> recorded driver %s for the next start" % write_driver
+		else:
+			line += " -> could NOT record driver %s in %s (error %d)" % [write_driver, path, derr]
 	line += " render_thread=%s" % ("separate" if FrameSplit.render_threaded() else "main")
 	var write := boot_decision(config_word, running(), current)
 	# Round 760: a Compatibility choice recorded before the thread key existed

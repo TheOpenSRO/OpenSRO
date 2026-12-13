@@ -59,6 +59,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      # Round 889: these runners keep setup-godot's install folder (~/godot) between runs, and
+      # the action links ~/bin/godot to the FIRST Godot executable it lists there (READ, its
+      # src/main.ts: executables.find(... isGodotExecutable ...)). On gh-test-1 that was a
+      # Godot_v4.7.2 binary left from the old pin, so after the move to 4.8 the client job still
+      # ran 4.7.2 (CI run 49159672360). Emptied first, the folder holds only the pinned version.
+      - name: Clear Godot left from an earlier pin
+        run: rm -rf "$HOME/godot" "$HOME/bin/godot"
       - name: Set up Godot
         # Round 888: Godot 4.8 (4.7.2 from round 760). setup-godot v2.5.0 parses the
         # version as full semver, so "4.8.0", not "4.8" (that one is refused as an
@@ -69,6 +76,11 @@ jobs:
         with:
           version: 4.8.0
           use-dotnet: false
+      - name: Check the Godot on PATH is the pinned one
+        run: |
+          v="$(godot --headless --version)"
+          echo "godot on PATH: $(readlink -f "$(command -v godot)") -> $v"
+          case "$v" in 4.8.stable*) ;; *) echo "::error::godot on PATH is $v, not the 4.8 pin"; exit 1 ;; esac
       - name: Import & check project
         working-directory: client
         run: |
@@ -112,6 +124,13 @@ jobs:
         run: |
           native/build.sh linux-release
           bash client/tools/check_native_library.sh client/native_bin/libopensro_native.so linux
+      # Round 889: these runners keep setup-godot's install folder (~/godot) between runs, and
+      # the action links ~/bin/godot to the FIRST Godot executable it lists there (READ, its
+      # src/main.ts: executables.find(... isGodotExecutable ...)). On gh-test-1 that was a
+      # Godot_v4.7.2 binary left from the old pin, so after the move to 4.8 the client job still
+      # ran 4.7.2 (CI run 49159672360). Emptied first, the folder holds only the pinned version.
+      - name: Clear Godot left from an earlier pin
+        run: rm -rf "$HOME/godot" "$HOME/bin/godot"
       - name: Set up Godot
         # Round 888: Godot 4.8 (4.7.2 from round 760). setup-godot v2.5.0 parses the
         # version as full semver, so "4.8.0", not "4.8" (that one is refused as an
@@ -122,6 +141,11 @@ jobs:
         with:
           version: 4.8.0
           use-dotnet: false
+      - name: Check the Godot on PATH is the pinned one
+        run: |
+          v="$(godot --headless --version)"
+          echo "godot on PATH: $(readlink -f "$(command -v godot)") -> $v"
+          case "$v" in 4.8.stable*) ;; *) echo "::error::godot on PATH is $v, not the 4.8 pin"; exit 1 ;; esac
       - name: Import the project
         working-directory: client
         run: godot --headless --path . --import --quit

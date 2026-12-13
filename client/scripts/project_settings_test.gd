@@ -59,6 +59,13 @@ func _initialize() -> void:
 	_setting_is("rendering/renderer/rendering_method.mobile", "gl_compatibility")
 	# Round 760: the separate render thread (2) on Godot 4.7.2 (project.godot has why).
 	_setting_is("rendering/driver/threads/thread_model", 2)
+	# Round 889: Windows on Direct3D 12 with the whole fall back chain, and
+	# RendererChoice's default the same driver.
+	_setting_is("rendering/rendering_device/driver.windows", "d3d12")
+	_setting_is("rendering/rendering_device/fallback_to_vulkan", true)
+	_setting_is("rendering/rendering_device/fallback_to_d3d12", true)
+	_setting_is("rendering/rendering_device/fallback_to_opengl3", true)
+	_setting_is("rendering/rendering_device/driver.windows", RendererChoice.default_driver("Windows"))
 
 	_setting_is("debug/file_logging/enable_file_logging", true)
 	_setting_is("debug/file_logging/log_path", "user://logs/opensro.log")

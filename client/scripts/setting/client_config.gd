@@ -17,6 +17,7 @@ class_name ClientConfig
 ##     region: US                      # kept, reserved (see below)
 ##   display:
 ##     renderer: compatibility         # or forward_plus (round 693, RendererChoice)
+##     graphics_api: vulkan            # or d3d12; Windows only (round 889)
 ##   assets:
 ##     source: mixed                   # or pk2 / pk3 (round 789, Pk2Config.source_mode)
 ##   servers:
@@ -54,6 +55,11 @@ class_name ClientConfig
 ##   choice already recorded there stands. It cannot rescue a machine
 ##   without Vulkan by itself -- Boot never runs there -- the native
 ##   library's fall back does (RendererChoice's header).
+## - `display.graphics_api` (round 889, OURS): `d3d12` (the default on
+##   Windows) or `vulkan`, the driver Forward+ draws through, recorded in
+##   `override.cfg` (`rendering_device/driver.windows`) at boot as
+##   display.renderer is, for the NEXT start. Where the platform offers no
+##   such choice (Linux: Vulkan only) the word is read and ignored.
 ## - `assets.source` (round 789, OURS): where the game's archives come from
 ##   -- `pk2` (the retail .pk2 only; asset packs ignored), `pk3` (the base
 ##   archives converted to .pk3; no .pk2 read) or `mixed` (the default: the
@@ -101,6 +107,9 @@ var region := ""
 ## display.renderer, normalised (RendererChoice.normalise): "forward_plus",
 ## "gl_compatibility", or "" when the file does not set it.
 var renderer := ""
+## display.graphics_api, normalised (RendererChoice.normalise_driver): "d3d12",
+## "vulkan", "metal", or "" when the file does not set it.
+var graphics_api := ""
 ## assets.source (round 789): "pk2", "pk3", "mixed", or "" when unset.
 var asset_source := ""
 var servers: Array = [] # of ServerEntry, in the file's order
@@ -174,7 +183,7 @@ static func from_text(text: String, where: String, warnings: PackedStringArray =
 		warnings.append("%s: 'display' is not a map -- ignored" % where)
 	elif d is Dictionary:
 		for k in d.keys():
-			if not (str(k) in ["renderer"]):
+			if not (str(k) in ["renderer", "graphics_api"]):
 				warnings.append("%s: unknown key 'display.%s' -- ignored" % [where, k])
 		var rw = d.get("renderer", null)
 		if rw != null:
@@ -183,6 +192,13 @@ static func from_text(text: String, where: String, warnings: PackedStringArray =
 				warnings.append("%s: display.renderer '%s' is not forward_plus or compatibility -- ignored" % [where, rw])
 			else:
 				c.renderer = rn
+		var gw = d.get("graphics_api", null)
+		if gw != null:
+			var gn := RendererChoice.normalise_driver(str(gw))
+			if gn == "":
+				warnings.append("%s: display.graphics_api '%s' is not d3d12 or vulkan -- ignored" % [where, gw])
+			else:
+				c.graphics_api = gn
 	var a = root.get("assets", null)
 	if a != null and not (a is Dictionary):
 		warnings.append("%s: 'assets' is not a map -- ignored" % where)
@@ -332,6 +348,7 @@ func describe() -> String:
 	var names := PackedStringArray()
 	for e in servers:
 		names.append("%s=%s (%s)" % [(e as ServerEntry).name, (e as ServerEntry).gateway_address(), (e as ServerEntry).type])
-	return "loginScreen=%s region=%s renderer=%s assets.source=%s servers=[%s]" % [login_screen if login_screen != "" else "(unset)",
+	return "loginScreen=%s region=%s renderer=%s graphics_api=%s assets.source=%s servers=[%s]" % [login_screen if login_screen != "" else "(unset)",
 		region if region != "" else "(unset)", renderer if renderer != "" else "(unset)",
+		graphics_api if graphics_api != "" else "(unset)",
 		asset_source if asset_source != "" else "(unset)", ", ".join(names)]
