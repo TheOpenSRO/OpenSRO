@@ -7483,6 +7483,162 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-eighty-eighth round: the client moves to Godot 4.8 -- every pin from 4.7.2, the native library unchanged, and Alt+Enter toggles full screen without sending the chat line
+
+The user's words: "Let's look into the Godot 4.8 upgrade. Do all our Godot deps support 4.8 as well? If
+so, let's try and working on upgrading to Godot 4.8."
+
+### 1. The dependencies on 4.8
+
+- **godot-rust (gdext) =0.5.5, `api-4-7`, `compatibility_minimum = 4.7`**: kept. MEASURED on 4.8: the
+  library loads (`Initialize godot-rust (API v4.7.stable.official, runtime v4.8.stable.official,
+  safeguards balanced)`), no "already has member" (shadowing) error in any log of the round,
+  `native_parity.gd` PARITY PASS, `efp_native_parity` 144,000 sim-frames bit for bit (0 differ).
+  `table_parity.gd` has one FAIL (skilleffect.txt aniset: the GDScript reader's `blood` field, round
+  859, has no native counterpart) -- the same FAIL at base on 4.7.2 (MEASURED), so not the engine:
+  OPEN below.
+- **chickensoft-games/setup-godot@v2 (v2.5.0)**: READ, its `src/utils.ts` at the tag: the version must
+  be full semver (`"4.8"` throws "Invalid version"; its action.yml: "Must include major, minor, and
+  patch"); a `.0` patch is dropped from every name, so `4.8.0` fetches
+  `4.8-stable/Godot_v4.8-stable_linux.x86_64.zip` (MEASURED HTTP 200, the templates' `.tpz` 200 too)
+  and installs the templates under `export_templates/4.8.stable`. ci.yml (both jobs) and release.yml
+  say `version: 4.8.0`.
+- **glibc** (MEASURED, `objdump -T`): 4.8's editor and its `linux_release.x86_64` template need
+  GLIBC_2.34 (`__libc_start_main`, `pthread_create`, `dlopen`, ...); 4.7.2's stopped at 2.28. Our
+  library stays at 2.28 (`check_native_library.sh` ok). Linux players need glibc 2.34 or later from
+  this release (README's system requirements say so). The Windows template's subsystem version is 5.2
+  in both.
+
+### 2. Pins (OURS)
+
+4.8 is the default everywhere 4.7.2 was: CI and release workflows, `project.godot`
+(`config/features` "4.8"), the box tools' default binary (`/opt/godot-bin/Godot_v4.8-stable_linux.x86_64`:
+qa_shot, check_scripts, remote_godot, perf_gate, crowd_run, renderer_fallback_box_test,
+retail_bloom_box_test), AGENTS.md, HANDOFF, RENDER_BOX, the tools README, README and native/README.
+4.7.2 stays reachable: `GODOT_BIN=/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64`, or
+`BASE_GODOT_BIN` for a perf gate against a pre-888 base. The 4.8 import left `project.godot` unchanged.
+
+### 3. Alt+Enter
+
+- **The original (READ, sro_client.exe):** the main loop (the function that calls
+  `LoadAcceleratorsA(hInstance, 0x6d)`, its loop near 0x832ab0) runs `TranslateAcceleratorA` with
+  accelerator table 109: Alt+'/' and Alt+'?' -> command 104, VIRTKEY|ALT VK_RETURN -> command 0xffff.
+  The window procedure 0x8311c0 hands on to `gfxmainframe::FUN_00ba6f10`, which answers WM_COMMAND
+  LOWORD 0xffff with the game object's slot 0x44 (`CGame::vslot_017` 0x840730): a mode pick of at
+  least 800x600 (`FUN_0083f4a0`), the device's windowed flag flipped and the device reset
+  (`CGFXVideo3d::vslot_000` 0xbad910, over `CD3DApplication::vslot_000` 0xbb1a30, ToggleFullscreen),
+  then the video options applied again (`FUN_00835000`). INFERRED: TranslateAccelerator sends the
+  command to the message's own window, so with the chat edit box focused Alt+Enter likely does nothing
+  there.
+- **Ours before (MEASURED, 4.7.2 at base, the lane server):** Alt+Enter while typing sent the line
+  (`CHAT SEND ... altenter48` at the Alt+Enter: LineEdit takes it as `ui_text_submit`, whose match
+  allows extra modifiers) and nothing switched; in the world the key reached
+  `World3D._unhandled_input` as Enter. 4.8 adds an engine shortcut
+  (`display/window/size/enable_toggle_fullscreen_shortcut`, default on; READ window.cpp, the toggle on
+  `ui_toggle_fullscreen` before the event is pushed on, not marked handled), which would have toggled
+  AND sent the line.
+- **Now (OURS):** the engine shortcut is off in project.godot; `NativeGuiGuard` (help_tips.gd) takes
+  Alt+Enter (and keypad Enter; not with Shift, Ctrl or Meta) in `_input`, marks it handled and flips
+  the Option window's Window Mode through `VideoOptions.apply_display`. MEASURED on 4.8 (source and
+  the exported build): Alt+Enter in the chat box -> `NativeGuiGuard: Alt+Enter -> full screen`, the
+  text kept, nothing sent; again -> windowed; Enter then sends the kept line; in the world the same
+  toggle and no Enter reaches the world. Unit test: help_tips_test.gd.
+
+### 4. Depth (4.8's resolve rules; MEASURED A/B)
+
+READ (4.8 render_forward_clustered.cpp): with MSAA the depth is resolved before the transparent pass
+when a material reads the depth texture, and after it only for TAA, FSR, DoF or a CompositorEffect
+asking `access_resolved_depth`. Ours: no TAA, FSR or DoF; the one CompositorEffect (EfpDisplayPass,
+post-transparent) already asks for resolved depth and colour. A/B frames, movie writer, 1280x720,
+Forward+ on the box's GPU, base 20c933f5 on 4.7.2 vs head on 4.8, lens flare and glow on, MSAA off
+(Texture Filtering 0) and 2x (1); "noise" is head vs a second head run:
+
+| shots | what | MSAA off base/head dmean | MSAA 2x base/head dmean | noise |
+|---|---|---|---|---|
+| Jangan fog_n/s/w at 12:00, below the sky | fog over depth | 0.00 | 0.00 | 0.00 |
+| Jangan night_n/s/e at 22:00, whole | glow, lights | 0.43-0.72 | 0.42-0.71 | 0.02-0.15 |
+| Jangan sun, sun2 at 07:00 (looking up) | lens flare | 3.8-5.4 | 3.9-5.4 | 0.2-0.3 |
+| Flame start_n/e, pass9, lroom29, croom35, whole | dungeon glow, effects | 0.02-0.44 | 0.02-0.44 | 0.02-0.47 |
+
+The town differences are all the cloud layer (difference images `sun_diff.png`, `fog_diff.png`:
+everything below and in front of the sky is black): the clouds scroll by `Time.get_ticks_msec()`
+(World3D, READ: the original's GetTickCount), the wall clock since start, which differs between two
+engines' load times. Glow, fog and the flare's ghosts and occlusion are unchanged. Frames:
+render box `/var/tmp/r888g/evidence/depth_ab/`.
+
+### 5. Perf gate
+
+`perf_gate.sh --base 20c933f5 --sites jangan,togui,flame --frames 40000`, `BASE_GODOT_BIN` 4.7.2 for
+the base, 4.8 for the head, 1280x720, Forward+ on the box's GPU, median of 3 (the gate repeats a run
+another render overlapped):
+
+| site | frame ms base / head | entry ms base / head | freeze ms base / head | hitches |
+|---|---|---|---|---|
+| Jangan | 0.92 / 0.92 | 9155 / 8057 (FASTER) | 2913 / 2730 | 5 / 4 |
+| Togui | 0.75 / 0.76 | 6106 / 5889 | 1250 / 1516 | 3 / 3 |
+| Flame | 2.02 / 1.84 | 15799 / 13399 (FASTER) | 7269 / 6083 | 5 / 5 |
+
+No frame-time regression (Togui +0.01 ms, within the gate's SAME). Togui's freeze is 266 ms longer in
+every head run (1532 / 1490 / 1516 against 1228 / 1250 / 1265): within the gate's SAME, but +21 %, so
+OPEN below (not profiled this round).
+
+### 6. Release export (MEASURED)
+
+As release.yml does (git archive, the version set, bundle_docs, the 4.8 templates, `export-release`
+"Windows Desktop" and "Linux", the notices, the zips): `check_release_zip.sh` ok on both (Windows:
+engine Godot 4.8, floor 4.7, the dll's imports ok). The exported Linux build (`OpenSRO.x86_64` with
+the library) through its own Boot -> Login -> CharacterSelect against the lane server: native readers
+ON, native effect simulation ON (4 threads), Login OK, the world entered, the run of section 7 the same
+step for step, and a world re-entry through Login (Login OK, CharacterSelect, entry 2 re-entered after entry 1).
+
+### 7. QA on 4.8 (the real client, the lane server with prod's flags)
+
+In memory, `-full-map`, the Test Items NPC, the dead state, monster AI, battle and aggro, this round's
+navmesh and table exports, the game worlds, the magic options; Forward+, 1280x720, real time at 30 fps;
+input through the viewport (`OPENSRO_QA_INPUT`). MEASURED on head (and the same steps on base 4.7.2):
+- Login and character select (`--reconnect-via-login`): Login OK, QaG888 started, entry 2 re-entered
+  the world.
+- Jangan: a ground click walked; I, C and S opened inventory+equipment, character, skill; Esc closed.
+- Chat: Enter opened the input, the line sent (`CHAT RESULT ... ok true`); Alt+Enter as section 3.
+- Hotbar: 1 -> `quickslot_key 1`.
+- A second client: drawn, clicked and selected (`selected player 1 (ObsG888)`).
+- NPC: a click on the storage keeper opened the talk box; its first line opened the store with the
+  inventory.
+- Dungeon: `/level 75`, `/fgw 69` opened INS_GOD_FLAME_71_80_LEVEL_1's gate; the gate clicked, its
+  talk line taken, the Forgotten World's Flame entered (loading done, its music, the trigger notice).
+- Frames: render box `/var/tmp/r888g/evidence/qa/`.
+
+### 8. Updater and the version
+
+The updater swaps the executable, the .pck and the library (update_installer.gd), so players get 4.8
+without a manual download, except Linux players on glibc older than 2.34: the new executable will not
+start there (README's recovery: rename the `*.old-update` files back). Engine checks in the scripts
+are `hex >=` thresholds (0x040300 ... 0x040600), true on 4.8; the licence file reads the version
+string.
+
+### OPEN
+
+- table_parity: the native skilleffect reader has no `blood` field (since round 859), so with the
+  library every aniset reads blood = true. Not this round's; MEASURED the same on 4.7.2.
+- The updater does not check glibc before swapping in a Linux executable that needs 2.34.
+- The game-world export used for QA has no `objectstring.csv` (no trigger doors placed); the server
+  ran as before for the gate and entry.
+- Togui's world-entry freeze on 4.8: 1,516 ms against 1,250 ms (section 5), in every run; not profiled.
+- The second world entry of a process took 34-36 s to its 0x3012 against 7-8 s for the first (source and export alike, MEASURED while the perf gate ran on the box); not compared with 4.7.2.
+- Joypad gyro (4.8 new): we read no joypad; nothing to do.
+
+### Differs on purpose / unsure
+
+- Alt+Enter also toggles while the chat box is focused (the original INFERRED does nothing there);
+  one toggle per press (no repeat); nothing is saved until the Option window's OK; the window comes
+  back at the saved Resolution, not the original's 800x600-or-larger mode pick.
+- Linux players need glibc 2.34 (4.8's own build); the original has no Linux client.
+
+### Gates
+
+- `remote_godot.sh check` on 4.8: "checked 1179 scripts and 9 scenes ALL LOAD"; `tests` "ran 452
+  suite(s), 0 failing", with and without the native library.
+
 ## Eight-hundred-and-eighty-seventh round: the Flame dungeon draws at 2 ms a frame, not 14 -- a dungeon's ambient effects run only in the blocks its draw walks, as the original's, and step only while their particles are in view
 
 The user's words: "let's improve the flame dungeon frame time". Round 870's gate had Flame at 85-88 ms
