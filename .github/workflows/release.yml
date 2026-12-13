@@ -29,11 +29,14 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Set up Godot (with export templates)
-        # Round 760: Godot 4.7.2 (round 754's spike; setup-godot v2.4.3 resolves the
-        # 4.7.2 assets and installs the templates under export_templates/4.7.2.stable).
+        # Round 888: Godot 4.8 (4.7.2 from round 760). setup-godot v2.5.0 parses the
+        # version as full semver, so "4.8.0", not "4.8" (that one is refused as an
+        # invalid version); a ".0" patch is dropped from every name, so it fetches
+        # 4.8-stable/Godot_v4.8-stable_* and installs the templates under
+        # export_templates/4.8.stable (READ, its src/utils.ts).
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
           include-templates: true
 
@@ -147,7 +150,7 @@ jobs:
 
       # Both zips must carry their library where the exported game looks for
       # it (next to the executable; OS::open_dynamic_library falls back to the
-      # executable's folder -- unchanged in 4.7.2), and the Linux build must
+      # executable's folder -- unchanged in 4.7.2 and 4.8), and the Linux build must
       # actually load it: the exported game is run headless and its own log
       # line is checked. The Windows build cannot be run here.
       - name: Check the zips carry the native library, and the Linux build loads it

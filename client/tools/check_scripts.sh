@@ -18,7 +18,7 @@
 #
 # Run it on the render box, from the client directory.
 set -u
-GODOT="${GODOT_BIN:-${GODOT:-/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64}}"   # round 760: 4.7.2 unless set
+GODOT="${GODOT_BIN:-${GODOT:-/opt/godot-bin/Godot_v4.8-stable_linux.x86_64}}"   # round 888: 4.8 unless set (4.7.2 from round 760)
 DIR="${CLIENT_DIR:-.}"
 
 if [ ! -x "$GODOT" ]; then

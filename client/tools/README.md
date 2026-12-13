@@ -42,19 +42,21 @@ r725.md`) no longer show store or storage lines. A `--server` run needs the NPC 
 `-npcs-csv`); `/var/tmp/r727/live.sh` on the box is a working recipe, with `/tp` to stand within
 300 of the NPC, since `QA_AT` does not move the server's copy of the player.
 
-**The Godot binary** (round 754; the default from round 760). Every tool runs
-`/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64` unless `GODOT_BIN` names another:
-`GODOT_BIN=/opt/godot-bin/Godot_v4.2.2-stable_linux.x86_64` runs a revision from before round 760
+**The Godot binary** (round 754; 4.7.2 the default from round 760, 4.8 from round 888). Every tool
+runs `/opt/godot-bin/Godot_v4.8-stable_linux.x86_64` unless `GODOT_BIN` names another:
+`GODOT_BIN=/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64` runs a revision from rounds 760-887 and
+`GODOT_BIN=/opt/godot-bin/Godot_v4.2.2-stable_linux.x86_64` one from before round 760
 (`remote_godot.sh`, `qa_shot.sh`, `crowd_run.sh`, `check_scripts.sh` and the two box tests);
 `perf_gate.sh` runs `GODOT_BIN` on both sides, or `BASE_GODOT_BIN` on the base side only (a base on
 any binary but 4.2.2 gets its own suffixed shared copy and cache: the unsuffixed ones on the box
 were imported by 4.2.2), and `PERF_BOX_LOCK=/var/tmp/godot-lock/lock` holds the box lock around
-each run. Use a lane's own `RENDER_DIR` and `GODOT_LOCK`: a copy imported by 4.7.2 is upgraded and
-must not be run by 4.2.2 again. A pre-760 base against this branch:
-`BASE_GODOT_BIN=/opt/godot-bin/Godot_v4.2.2-stable_linux.x86_64 perf_gate.sh --base <rev>`.
+each run. Use a lane's own `RENDER_DIR` and `GODOT_LOCK`: a copy imported by a newer Godot is
+upgraded and must not be run by an older one again. A pre-888 base against this branch:
+`BASE_GODOT_BIN=/opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64 perf_gate.sh --base <rev>` (a
+pre-760 one: `..._v4.2.2-...`).
 The client runs the separate render thread from round 760 (`project.godot`); `CROWD_GODOT_ARGS=
 "--render-thread safe"` gives a crowd boot the default one. `docs/rounds/r754.md` has the spike,
-`docs/rounds/r760.md` the switch.
+`docs/rounds/r760.md` the switch; round 888 (docs/WORLD_ISSUES.md) the move to 4.8.
 
 **What a player saw, and for how long** (round 785). The movie writer reads every frame back
 before the next one starts, so its frames say what each frame drew, never how long the screen
@@ -521,7 +523,7 @@ simulation"). Three checks hold the native simulation to the GDScript one, bit f
 
 ```
 client/tools/remote_godot.sh script res://tools/efp_native_parity.gd -- --n=60 --frames=600 --fps=30
-su - ghidra -c "flock /var/tmp/godot-lock/lock <dir>/tools/xwl_run.sh -s 640x360 /opt/godot-bin/Godot_v4.7.2-stable_linux.x86_64 \
+su - ghidra -c "flock /var/tmp/godot-lock/lock <dir>/tools/xwl_run.sh -s 640x360 /opt/godot-bin/Godot_v4.8-stable_linux.x86_64 \
   --rendering-method forward_plus --rendering-driver vulkan --path <dir> --script res://tools/efp_native_draw_check.gd -- --n=74"
 ```
 

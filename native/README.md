@@ -490,7 +490,10 @@ template need GLIBC_2.28 at most (MEASURED with `objdump -T`, round 668). A `.so
 runner's own glibc asked for GLIBC_2.34, which would have made the library, and nothing else,
 refuse to load on Debian 10, Ubuntu 20.04 or RHEL 8. Linked by zig against 2.28, the library
 never asks for more than the engine already does. A system older than that cannot run Godot
-4.2.2 at all. `GLIBC_FLOOR` overrides the floor for both the build and the check.
+4.2.2 at all. `GLIBC_FLOOR` overrides the floor for both the build and the check. Round 888:
+Godot 4.8's own Linux binary and its export template ask for GLIBC_2.34 (MEASURED with
+`objdump -T`: `__libc_start_main`, `pthread_create`, `dlopen` and others at 2.34; 4.7.2's stopped at
+2.28), so the engine is now the floor players meet; the library stays at 2.28, below it.
 
 `ci.yml` keeps "Validate client" free of the library on purpose: that job is the client a player
 without the DLL runs. A separate `native` job does three things:

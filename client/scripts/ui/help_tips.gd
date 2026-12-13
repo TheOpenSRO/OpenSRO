@@ -96,6 +96,54 @@ func _ready() -> void:
 	for n in get_tree().root.find_children("*", "", true, false):
 		_on_node_added(n)
 
+## **Alt+Enter: full screen and back** (round 888, Godot 4.8). READ, sro_client.exe:
+## the message loop (0x832ab0) runs TranslateAcceleratorA over accelerator table
+## 109, whose Alt+VK_RETURN entry (flags VIRTKEY|ALT, so Shift and Ctrl up; both
+## Enter keys are VK_RETURN) sends WM_COMMAND 0xffff. gfxmainframe's handler
+## (0xba6f10) answers LOWORD 0xffff with CGame slot 17 (0x840730): a display mode
+## of at least 800x600 (0x83f4a0), then CGFXVideo3d slot 0 (0xbad910), the
+## windowed / full-screen toggle (it flips +0xa0, then resets the device or
+## restyles the window), then the video options again (0x835000). The
+## accelerator eats the key, so it never reaches the chat as an Enter.
+## Godot 4.8's own toggle (ui_toggle_fullscreen, Alt+Enter) runs in the root
+## Window's input before any node or control and leaves the key unhandled
+## (READ, scene/main/window.cpp _window_input at 4.8-stable), and a press whose
+## modifiers include an action's matches it (InputEventKey::action_match), so a
+## focused LineEdit also took Alt+Enter as ui_text_submit and sent the chat
+## line. So the engine's shortcut is off (project.godot) and this does it, here
+## in _input: the press goes no further (no control, no chat), and the toggle
+## is the Option window's Full screen choice (VideoOptions.apply_display), so
+## the window and the record in force agree. OURS: one toggle a press (an OS
+## key repeat does nothing; the original's accelerator also fires on repeats),
+## the windowed size is the saved Resolution (the original picks a mode of at
+## least 800x600), nothing is saved until the Option window's OK, and the
+## toggle runs with a text line focused too (the original's accelerator then
+## goes to the edit box's own window -- INFERRED from TranslateAcceleratorA's
+## first argument, the message's window -- so likely does nothing there).
+static func is_fullscreen_key(event: InputEvent) -> bool:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or not k.alt_pressed or k.shift_pressed or k.ctrl_pressed or k.meta_pressed:
+		return false
+	var code := k.keycode if k.keycode != KEY_NONE else k.physical_keycode
+	return code == KEY_ENTER or code == KEY_KP_ENTER
+
+## Switches the game window between full screen and the window, as the Option
+## window's Full screen / Windowed choice does. Returns the new choice.
+static func toggle_fullscreen(window: Window) -> bool:
+	var o := VideoOptions.in_force()
+	var full_now := window != null and (window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN)
+	o.fullscreen = not full_now if DisplayServer.get_name() != "headless" else not o.fullscreen
+	VideoOptions.apply_display(window, o)
+	print("NativeGuiGuard: Alt+Enter -> %s" % ("full screen" if o.fullscreen else "windowed"))
+	return o.fullscreen
+
+func _input(event: InputEvent) -> void:
+	if not is_fullscreen_key(event):
+		return
+	get_viewport().set_input_as_handled()
+	if not event.is_echo():
+		toggle_fullscreen(get_tree().root)
+
 ## The running router, or null (a tool or test without the autoload).
 static func instance() -> HelpTips:
 	return _inst if is_instance_valid(_inst) else null

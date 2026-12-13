@@ -60,11 +60,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Set up Godot
-        # Round 760: Godot 4.7.2 (round 754's spike; setup-godot v2.4.3 resolves the
-        # 4.7.2 assets and installs the templates under export_templates/4.7.2.stable).
+        # Round 888: Godot 4.8 (4.7.2 from round 760). setup-godot v2.5.0 parses the
+        # version as full semver, so "4.8.0", not "4.8" (that one is refused as an
+        # invalid version); a ".0" patch is dropped from every name, so it fetches
+        # 4.8-stable/Godot_v4.8-stable_* and installs the templates under
+        # export_templates/4.8.stable (READ, its src/utils.ts).
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
       - name: Import & check project
         working-directory: client
@@ -110,11 +113,14 @@ jobs:
           native/build.sh linux-release
           bash client/tools/check_native_library.sh client/native_bin/libopensro_native.so linux
       - name: Set up Godot
-        # Round 760: Godot 4.7.2 (round 754's spike; setup-godot v2.4.3 resolves the
-        # 4.7.2 assets and installs the templates under export_templates/4.7.2.stable).
+        # Round 888: Godot 4.8 (4.7.2 from round 760). setup-godot v2.5.0 parses the
+        # version as full semver, so "4.8.0", not "4.8" (that one is refused as an
+        # invalid version); a ".0" patch is dropped from every name, so it fetches
+        # 4.8-stable/Godot_v4.8-stable_* and installs the templates under
+        # export_templates/4.8.stable (READ, its src/utils.ts).
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
       - name: Import the project
         working-directory: client

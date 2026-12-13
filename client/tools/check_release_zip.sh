@@ -7,12 +7,13 @@
 # Every zip must hold, in its one top-level folder: the executable, its .pck, the library
 # NEXT TO the executable (Godot exports a GDExtension library beside the executable,
 # editor_export_platform_pc.cpp, and OS::open_dynamic_library falls back to the
-# executable's folder when res://native_bin/... is not a real file; 4.2.2 and 4.7.2 alike), and
+# executable's folder when res://native_bin/... is not a real file; 4.2.2, 4.7.2 and 4.8 alike), and
 # THIRD_PARTY_NOTICES.txt. The .pck must carry opensro_native.gdextension and the
 # .godot/extension_list.cfg that names it, or the exported game never loads the library.
 # The library itself goes through check_native_library.sh (imports, export, stripped).
 # Round 760 (Godot 4.7.2): the executable must be an engine the library accepts -- its
-# version string (`4.7.2.stable.official` in the 4.7.2 templates) at or above the
+# version string (`4.7.2.stable.official` in the 4.7.2 templates, `4.8.stable.official` in
+# 4.8's: no ".0", round 888) at or above the
 # .gdextension's compatibility_minimum (4.7) -- or the game would refuse its own library and
 # read everything in GDScript; and the notices must name the same Godot release.
 #
