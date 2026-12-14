@@ -1132,6 +1132,9 @@ type MonsterSkill struct {
 	// Combat_ResolveDamage s:0x58e5f0 (session.monsterCritChance). 0 on a
 	// hand-typed roster row and on a skill export without the Params column.
 	CritAdd, CritPct int
+	// Knock is the row's 'ko' / 'kb' / 'da' and ActionDuration (round 894,
+	// SkillKnock): the knockdown and knockback a swing rolls on its target.
+	Knock SkillKnock
 }
 
 // SpawnSpecies is Spawn with the species' code name carried along, so the

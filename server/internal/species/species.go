@@ -830,6 +830,8 @@ type SkillRow struct {
 	// CritAdd / CritPct are the row's 'cr' value[0] / value[1] (round 894,
 	// combat.MonsterSkill.CritAdd); 0 without the Params column.
 	CritAdd, CritPct int
+	// Knock is the row's knock params (round 894, KnockOf).
+	Knock combat.SkillKnock
 }
 
 // SkillLookup resolves a skilldata id; ok is false for an id the table does
@@ -859,6 +861,7 @@ func RefdataLookup(get func(id int64) (*refdata.Skill, error)) SkillLookup {
 			ActionMs: sk.PreparingTimeMs + sk.CastingTimeMs + sk.ActionDurationMs,
 			HoldMs:   holdMs(sk),
 			CritAdd:  cr0, CritPct: cr1,
+			Knock: KnockOf(sk),
 		}, true
 	}
 }
@@ -910,7 +913,7 @@ func (r Row) Attacks(lookup SkillLookup) Attacks {
 		if !sr.ChanceKnown {
 			a.WholeList = false
 		}
-		ms := combat.MonsterSkill{ID: id, ReuseMs: sr.ReuseMs, Range: sr.Range, AttMin: sr.AttMin, AttMax: sr.AttMax, AttPercent: sr.AttPercent, AttType: sr.AttType, Hits: sr.Hits, Chance: sr.Chance, Status: sr.Status, ActionMs: sr.ActionMs, HoldMs: sr.HoldMs, CritAdd: sr.CritAdd, CritPct: sr.CritPct}
+		ms := combat.MonsterSkill{ID: id, ReuseMs: sr.ReuseMs, Range: sr.Range, AttMin: sr.AttMin, AttMax: sr.AttMax, AttPercent: sr.AttPercent, AttType: sr.AttType, Hits: sr.Hits, Chance: sr.Chance, Status: sr.Status, ActionMs: sr.ActionMs, HoldMs: sr.HoldMs, CritAdd: sr.CritAdd, CritPct: sr.CritPct, Knock: sr.Knock}
 		if k == 0 {
 			a.Primary, a.HasPrimary = ms, true
 		}
