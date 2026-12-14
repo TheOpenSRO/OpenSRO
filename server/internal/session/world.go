@@ -1490,6 +1490,8 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 		if !stillLive {
 			cancelActions(left.CharacterID)
 			motions.clear(left.CharacterID)
+			// Round 894: a knockdown goes with the body (OURS).
+			forgetPlayerKnock(left.CharacterID)
 		}
 		// The book goes with the character (round 616): the object's
 		// teardown clears its active-effect book (CGObjChar::vslot_214,

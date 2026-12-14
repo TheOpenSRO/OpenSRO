@@ -1634,6 +1634,11 @@ func (a *monsterAI) battleTick(b *brain) {
 	if sk.ReuseMs <= 0 {
 		return
 	}
+	// Round 894: a knocked-down target waits for a skill without 'da'
+	// (monsterknock.go downedTargetWaits).
+	if downedTargetWaits(e.CharacterID, sk, a.now) {
+		return
+	}
 	if !b.lastSwing.IsZero() && a.now.Sub(b.lastSwing) < time.Duration(b.swungReuseMs)*time.Millisecond {
 		return
 	}
@@ -1867,6 +1872,12 @@ func (a *monsterAI) runStrike(id int64, job strikeJob) {
 			if e.Held || untouchable(a.world, job.target, time.Now()) {
 				a.tracef("ai: monster %d swing at %d dropped: the target is untouchable", id, job.target)
 				arrivalInfo("monster swing dropped: target untouchable", "monster", id, "character_id", job.target)
+				return
+			}
+			// Round 894: nor one at a target knocked down meanwhile, unless
+			// its skill has 'da' (downedTargetWaits).
+			if downedTargetWaits(job.target, job.skill, time.Now()) {
+				a.tracef("ai: monster %d swing at %d dropped: the target is knocked down", id, job.target)
 				return
 			}
 			level, inWorld = e.Level, true

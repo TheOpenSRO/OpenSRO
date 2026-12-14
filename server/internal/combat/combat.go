@@ -1117,6 +1117,9 @@ type MonsterSkill struct {
 	// Basic_Activity 2 with an ActionDuration, else its ReuseDelay. 0 (a
 	// hand-typed roster row) reads as ReuseMs.
 	HoldMs int
+	// Knock is the row's 'ko' / 'kb' / 'da' and ActionDuration (round 894,
+	// SkillKnock): the knockdown and knockback a swing rolls on its target.
+	Knock SkillKnock
 }
 
 // SpawnSpecies is Spawn with the species' code name carried along, so the

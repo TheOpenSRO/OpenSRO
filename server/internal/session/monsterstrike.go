@@ -98,6 +98,10 @@ type MonsterAttacked struct {
 	// one-blow swing is byte for byte what it was. Damage is their sum,
 	// Critical set when any was, Blocked when all were. The layout is OURS.
 	Hits StrikeHits
+	// Knock is the blow's knockdown or knockback of its target (round 894,
+	// monsterknock.go PlayerKnock): a strict suffix after the blow list, whose
+	// count byte is then always written (0 for a one-blow swing).
+	Knock PlayerKnock
 }
 
 // StrikeHits is a swing's blow list: the first N of Blows (a fixed array, so
@@ -155,17 +159,18 @@ func (m *MonsterAttacked) Encode() []byte {
 	if len(hits) < 2 {
 		hits = nil
 	}
-	if m.Wall == (WallInfo{}) && m.SkillID == 0 && hits == nil {
+	knock := m.Knock.Kind != 0
+	if m.Wall == (WallInfo{}) && m.SkillID == 0 && hits == nil && !knock {
 		// No wall: the 33 bytes as they were (round 640's suffix is only
 		// there when the blow met one).
 		return out
 	}
 	out = append(out, m.Wall.encode()...)
-	if m.SkillID == 0 && hits == nil {
+	if m.SkillID == 0 && hits == nil && !knock {
 		return out
 	}
 	out = binary.LittleEndian.AppendUint32(out, uint32(m.SkillID))
-	if hits == nil {
+	if hits == nil && !knock {
 		return out
 	}
 	// Round 880: the blow list, after the skill id (0 when none is named).
@@ -181,7 +186,8 @@ func (m *MonsterAttacked) Encode() []byte {
 		}
 		out = append(out, f)
 	}
-	return out
+	// Round 894: the knock, after the list.
+	return m.Knock.appendTo(out)
 }
 
 // MonsterAttackedSkillOffset is where OpMonsterAttacked's skill id sits:
@@ -231,6 +237,7 @@ func DecodeMonsterAttacked(data []byte) (*MonsterAttacked, error) {
 		Wall:              wallFrom(data[33:]),
 		SkillID:           skillFrom(data),
 		Hits:              hitsFrom(data),
+		Knock:             knockFrom(data),
 	}, nil
 }
 
@@ -317,6 +324,8 @@ type monsterStrikeOutcome struct {
 	// hits lists a multi-hit swing's blows (round 880, MonsterAttacked.Hits);
 	// empty for a swing of one blow.
 	hits StrikeHits
+	// knock is the blow's knock of its target (round 894, knockPlayer).
+	knock PlayerKnock
 }
 
 // killLocks holds one mutex per character a blow has ever left at 0 HP: the
@@ -400,7 +409,7 @@ func (o monsterStrikeOutcome) message(monsterID, targetID int64) *MonsterAttacke
 	return &MonsterAttacked{
 		MonsterID: monsterID, TargetCharacterID: targetID,
 		Damage: int32(o.damage), Critical: o.critical, Blocked: o.blocked, TargetDied: o.died,
-		TargetHP: int32(o.hp), DeathExpLost: o.deathExpLost, Wall: o.wall, Hits: o.hits,
+		TargetHP: int32(o.hp), DeathExpLost: o.deathExpLost, Wall: o.wall, Hits: o.hits, Knock: o.knock,
 	}
 }
 
@@ -647,6 +656,9 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 	if incoming > 0 {
 		metrics.Damage("player", "monster", incoming)
 	}
+	// Round 894: the skill's knockdown or knockback (monsterknock.go), rolled
+	// before the sitter stands -- a seated target is not knocked (READ).
+	out.knock = knockPlayer(deps, monster, skill, characterID, playerLevel, hp, counter.Blocked)
 	// A blow that lands stands a sitter up (Combat_ApplyActionEffects'
 	// FUN_004b1480(0) at 0x593aec; round 607, motion.go).
 	standOnHit(deps.hub, characterID, incoming)

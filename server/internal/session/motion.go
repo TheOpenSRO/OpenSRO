@@ -446,7 +446,8 @@ func (t *motionTracker) regenDue(characterID int64, now time.Time) bool {
 //   - SitGateActionOff (the skill carries 'ao' at +0x274 or 'pw' at +0x2b4):
 //     for a PC, refused in SIT, CHANGEMOTION, KNOCKDOWN, SKILL_ACTIONOFF and
 //     SKILL_PROTECTIONWALL (0x58e0a0..0x58e0ed). OpenSRO has SIT,
-//     CHANGEMOTION and, since round 640, SKILL_PROTECTIONWALL (walls.go).
+//     CHANGEMOTION, since round 640 SKILL_PROTECTIONWALL (walls.go) and,
+//     since round 894, KNOCKDOWN (monsterknock.go playerKnockedDown).
 //   - SitGateTransform ('msch' value[0] == 1, +0x4a4): refused in SIT
 //     (0x58de46..0x58ded4); the same branch also refuses when vtable slot
 //     0x540 or the state changer's test 0x406750(1) answers non-zero, neither
@@ -461,7 +462,8 @@ func seatedCastRefused(gate int, characterID int64, now time.Time) bool {
 		return false
 	}
 	s := motions.state(characterID, now)
-	if gate&refdata.SitGateActionOff != 0 && (s == MotionSit || s == MotionChangeMotion || s == MotionProtectionWall) {
+	if gate&refdata.SitGateActionOff != 0 && (s == MotionSit || s == MotionChangeMotion || s == MotionProtectionWall ||
+		playerKnockedDown(characterID, now)) {
 		return true
 	}
 	return gate&refdata.SitGateTransform != 0 && s == MotionSit
