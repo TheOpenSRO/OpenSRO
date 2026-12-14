@@ -667,7 +667,7 @@ func tooltip_of(entry: int) -> String:
 		VideoOptions.RENDERER:
 			ours = "Forward+ (DirectX 12 or Vulkan) or Compatibility (OpenGL). Takes effect at the next start."
 		VideoOptions.GRAPHICS_API:
-			ours = "This client's own option: what the Forward+ renderer draws through. DirectX 12 is the default; Vulkan is the other choice. Takes effect at the next start. On some NVIDIA drivers Vulkan crashes when the window is resized by dragging its edge. Running now: %s." % RendererChoice.driver_name(RendererChoice.running_driver())
+			ours = graphics_api_tooltip()
 		VideoOptions.UI_SCALE:
 			ours = ui_scale_tooltip()
 		VideoOptions.WATER_REFLECTION:
@@ -677,6 +677,21 @@ func tooltip_of(entry: int) -> String:
 	if not _enabled(entry):
 		ours = (ours + " " if ours != "" else "") + unavailable_reason(entry)
 	return (tip + ("\n" if tip != "" and ours != "" else "") + ours).strip_edges()
+
+## The Graphics API row's tooltip (round 889; round 891 names this machine's
+## default and why).
+static func graphics_api_tooltip(os_name: String = OS.get_name()) -> String:
+	var def := RendererChoice.default_driver(os_name)
+	var why := RendererChoice.chip_default_reason(def, os_name)
+	var s := "This client's own option: what the Forward+ renderer draws through. This PC's default is %s%s; the other is a choice. Takes effect at the next start." % [
+		RendererChoice.driver_name(def), " (%s)" % why if why != "" else ""]
+	s += " On some NVIDIA drivers Vulkan crashes when the window is resized by dragging its edge; on Intel HD/UHD Graphics 5xx-6xx DirectX 12 can stop the graphics driver."
+	return s + " Running now: %s." % RendererChoice.driver_name(RendererChoice.running_driver())
+
+## A Graphics API choice's text: the driver's name, and "(default)" on this
+## machine's default (round 891: DirectX 12, or Vulkan on an Intel Gen9 chip).
+static func graphics_api_label(driver: String, os_name: String = OS.get_name()) -> String:
+	return RendererChoice.driver_name(driver) + (" (default)" if driver == RendererChoice.default_driver(os_name) else "")
 
 func _label_of(entry: int) -> String:
 	if entry == VideoOptions.UI_SCALE:
@@ -698,7 +713,7 @@ func _choices_of(entry: int) -> PackedStringArray:
 	if entry == VideoOptions.GRAPHICS_API:
 		var names := PackedStringArray()
 		for d in RendererChoice.offered_drivers():
-			names.append(RendererChoice.driver_name(d))
+			names.append(graphics_api_label(d))
 		return names
 	var row := VideoOptions.row_of(entry)
 	var keys: Array = row.get("choices", [])
@@ -900,12 +915,15 @@ func select_profile(i: int) -> void:
 	changed.emit()
 
 ## Default on this tab (see the header): Middle, Normal, the Free view; the
-## window mode untouched.
+## window mode untouched. Round 891 (OURS): on a weak graphics chip, that
+## chip's own start (VideoOptions.machine_profile: Middle with Texture
+## Filtering and Bloom off on Intel HD/UHD 5xx-6xx), as a first start gets.
 func press_default() -> void:
 	var p := edit.current()
-	p.quality = VideoOptions.DEFAULT_QUALITY
-	p.brightness = VideoOptions.DEFAULT_BRIGHTNESS
-	p.user = VideoOptions.DEFAULTS.duplicate()
+	var m := VideoOptions.machine_profile()
+	p.quality = m.quality
+	p.brightness = m.brightness
+	p.user = m.user.duplicate()
 	edit.camera_view = VIEWS[0]
 	# Round 854 (OURS): UI Scale back to 100 %, the original's size.
 	ui_scale_choice = UiScaleChoices.DEFAULT_PERCENT

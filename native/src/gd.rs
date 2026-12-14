@@ -37,7 +37,14 @@ unsafe impl ExtensionLibrary for SrNativeExtension {
 
     fn on_stage_init(stage: InitStage) {
         if stage == InitStage::Core {
-            crate::vk_fallback::run_at_core_init();
+            // Round 891: the graphics chip's default driver (gpu_choice.rs), put in force before
+            // Main reads it; then the Vulkan probe for the driver this start will use.
+            let chip = crate::gpu_choice::decide_at_core_init();
+            let in_force = chip.as_deref().filter(|d| put_driver_in_force(d));
+            if let (Some(d), None) = (chip.as_deref(), in_force) {
+                restart_with_driver(d);
+            }
+            crate::vk_fallback::run_at_core_init(in_force);
         }
     }
 
@@ -48,6 +55,47 @@ unsafe impl ExtensionLibrary for SrNativeExtension {
             crate::gd_efp::shutdown_pool();
         }
     }
+}
+
+/// Round 891: puts `driver` in the running ProjectSettings as this platform's feature-tagged
+/// `rendering/rendering_device/driver.<tag>`, which Main::setup reads after the Core extensions
+/// (gpu_choice.rs's header has the source lines). ProjectSettings is reached through Engine (it is
+/// registered there before the Core extensions, main.cpp 2271), by name: the minimal codegen has
+/// no ProjectSettings class. True when the setting reads back as `driver`.
+fn put_driver_in_force(driver: &str) -> bool {
+    use godot::classes::Engine;
+    let key = format!("rendering/rendering_device/driver.{}", crate::vk_fallback::PLATFORM.0);
+    let Some(mut ps) = Engine::singleton().get_singleton("ProjectSettings") else {
+        return false;
+    };
+    ps.call("set_setting", &[key.to_variant(), driver.to_variant()]);
+    let now = ps.call("get_setting", &[key.to_variant()]);
+    let ok = now.try_to::<GString>().map(|s| s.to_string() == driver).unwrap_or(false);
+    let why = std::env::var(crate::gpu_choice::ENV_DECISION).unwrap_or_default();
+    std::env::set_var(
+        crate::gpu_choice::ENV_DECISION,
+        if ok { format!("{why}; put in force for this start") } else { format!("{why}; could NOT be put in force") },
+    );
+    ok
+}
+
+/// Round 891: when the running settings could not take the chip's driver, this start begins again
+/// once with `--rendering-driver <driver>` (Windows; the restarted start sees the flag and
+/// OPENSRO_GPU_RESTARTED, and decides nothing). Returns only when no restart was made.
+fn restart_with_driver(driver: &str) {
+    if std::env::var_os(crate::gpu_choice::ENV_RESTARTED).is_some() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    let raw: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(crate::gpu_choice::restart_args(&raw, driver)).env(crate::gpu_choice::ENV_RESTARTED, "1");
+    #[cfg(target_os = "windows")]
+    if cmd.spawn().is_ok() {
+        crate::vk_fallback::end_this_process();
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = cmd;
 }
 
 /// One open pk2 archive (Pk2Reader's native half).

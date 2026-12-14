@@ -235,6 +235,44 @@ func _storage() -> void:
 		and back.profiles[0].value(VideoOptions.SCENERY) == 0, "load_saved reads back what save wrote")
 	var none := VideoOptions.load_saved(_dir.path_join("missing.cfg"))
 	_check(none.active == 0 and not none.fullscreen and none.current().quality == VideoOptions.QUALITY_MIDDLE, "no file: Graphic 1, a window, Middle")
+	_chip_defaults(path)
+
+## Round 891: a weak graphics chip's first-start defaults (OPENSRO_GPU_VIDEO,
+## the native library's table: Intel Gen9's spec below).
+func _chip_defaults(saved_path: String) -> void:
+	var gen9 := "quality=1,texture_filtering=0,bloom=0"
+	var m := VideoOptions.machine_profile(gen9)
+	_check(m.quality == VideoOptions.QUALITY_USER and m.value(VideoOptions.FILTERING) == 0 and m.value(VideoOptions.BLOOM) == 0,
+		"Intel Gen9's start: Texture Filtering and Bloom off (shown as User control)")
+	var same := true
+	for e in VideoOptions.VALUE_ENTRIES:
+		if e != VideoOptions.FILTERING and e != VideoOptions.BLOOM and m.value(e) != VideoOptions.Profile.new().value(e):
+			same = false
+	_check(same and m.brightness == VideoOptions.DEFAULT_BRIGHTNESS, "... every other row Middle's, Normal brightness")
+	_check(VideoOptions.machine_profile("").quality == VideoOptions.QUALITY_MIDDLE and VideoOptions.machine_profile("").value(VideoOptions.BLOOM) == 1,
+		"no chip spec (every other chip, Linux): the original's Middle, bloom on")
+	_check(VideoOptions.machine_profile("profile=2,nonsense=1,bloom=x").quality == VideoOptions.QUALITY_MIDDLE, "keys that are no row are skipped")
+	# A fresh install: no settings file.
+	var fresh := VideoOptions.load_saved(_dir.path_join("missing.cfg"), gen9)
+	_check(fresh.value(VideoOptions.FILTERING) == 0 and fresh.value(VideoOptions.BLOOM) == 0 and fresh.profiles[1].value(VideoOptions.BLOOM) == 0
+		and VideoOptions.machine_defaults_used == 2, "no settings file on that chip: both records start from its defaults")
+	# A settings file with no video record (a player who never stored the Option window).
+	var bare := VideoOptions.load_saved(_dir.path_join("bare.cfg"), gen9)
+	_check(bare.value(VideoOptions.BLOOM) == 0 and bare.value(VideoOptions.FILTERING) == 0, "a file with no [video_graphic*]: the chip's defaults (nothing saved to keep)")
+	# A saved record is the player's: never rewritten (a v0.1.662 file that stored Middle).
+	var mid := VideoOptions.new()
+	var mid_path := _dir.path_join("saved_middle.cfg")
+	mid.save(mid_path)
+	var kept := VideoOptions.load_saved(mid_path, gen9)
+	_check(kept.current().quality == VideoOptions.QUALITY_MIDDLE and kept.value(VideoOptions.BLOOM) == 1 and kept.value(VideoOptions.FILTERING) == 1
+		and VideoOptions.machine_defaults_used == 0, "a saved Middle record on that chip stays Middle, bloom and filtering on")
+	var back := VideoOptions.load_saved(saved_path, gen9)
+	_check(back.current().quality == VideoOptions.QUALITY_HIGH and back.profiles[0].value(VideoOptions.SCENERY) == 0, "... and any other saved record as saved")
+	# What a first start saves is the chip's record, read back as it was.
+	var first_path := _dir.path_join("first_start.cfg")
+	fresh.save(first_path)
+	var again := VideoOptions.load_saved(first_path, "")
+	_check(again.value(VideoOptions.BLOOM) == 0 and again.current().quality == VideoOptions.QUALITY_USER, "stored once, the chip's record is the player's own")
 
 func _map_range() -> void:
 	MapAnimation.set_view_distance(VideoOptions.view_distance(0))
@@ -526,7 +564,25 @@ func _page() -> void:
 		"every other row stays on both")
 	if OS.get_name() == "Windows":
 		var api := page.combo_of(VideoOptions.GRAPHICS_API)
-		_check(api != null and api.item_count == 2 and api.get_item_text(0) == "DirectX 12" and api.get_item_text(1) == "Vulkan", "the Graphics API row lists Direct3D 12 / Vulkan")
+		_check(api != null and api.item_count == 2 and api.get_item_text(0).begins_with("DirectX 12") and api.get_item_text(1).begins_with("Vulkan"), "the Graphics API row lists DirectX 12 / Vulkan")
+	# Round 891: "(default)" marks this machine's default; the tooltip names it.
+	var before := OS.get_environment(RendererChoice.GPU_ENV_DRIVER)
+	OS.set_environment(RendererChoice.GPU_ENV_DRIVER, "")
+	_check(OptionVideoPage.graphics_api_label("d3d12", "Windows") == "DirectX 12 (default)" and OptionVideoPage.graphics_api_label("vulkan", "Windows") == "Vulkan",
+		"no chip rule: DirectX 12 (default), Vulkan")
+	_check(OptionVideoPage.graphics_api_tooltip("Windows").contains("This PC's default is DirectX 12;"), "... and the tooltip says so")
+	OS.set_environment(RendererChoice.GPU_ENV_DRIVER, "vulkan")
+	OS.set_environment(RendererChoice.GPU_ENV_ADAPTER, "Intel(R) HD Graphics 630 [8086:5912]")
+	_check(OptionVideoPage.graphics_api_label("vulkan", "Windows") == "Vulkan (default)" and OptionVideoPage.graphics_api_label("d3d12", "Windows") == "DirectX 12",
+		"an Intel Gen9 chip: Vulkan (default), DirectX 12")
+	_check(OptionVideoPage.graphics_api_tooltip("Windows").contains("This PC's default is Vulkan (this graphics chip's default: Intel(R) HD Graphics 630"),
+		"the tooltip names the chip")
+	_check(not OptionVideoPage.graphics_api_tooltip("Windows").contains("Direct3D"), "players read \"DirectX 12\", never \"Direct3D 12\"")
+	OS.unset_environment(RendererChoice.GPU_ENV_ADAPTER)
+	if before == "":
+		OS.unset_environment(RendererChoice.GPU_ENV_DRIVER)
+	else:
+		OS.set_environment(RendererChoice.GPU_ENV_DRIVER, before)
 	await _ui_scale_row(page)
 	# Graphic 2: its own record.
 	var tab2: BaseButton = win.control([78, 25])

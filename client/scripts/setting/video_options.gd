@@ -52,7 +52,10 @@ class_name VideoOptions
 ## The window mode is not part of that choice: it stays as the file has it (a
 ## window by default), and Default (the button) restores Middle without
 ## touching it. Round 694 first shipped "User control with the look before
-## this round" as the default; the user replaced it.
+## this round" as the default; the user replaced it. Round 891 (OURS, the
+## user's approval): on a weak graphics chip (Intel HD/UHD 5xx-6xx, Windows) a
+## record with nothing saved starts with Texture Filtering and Bloom off
+## instead (GPU_ENV_VIDEO, machine_profile), and Default gives the same.
 ##
 ## **Storage (OURS).** ClientSettings' file (user://settings.cfg), sections
 ## `video` (shared: profile, fullscreen, resolution) and `video_graphic1` /
@@ -223,6 +226,35 @@ const DEFAULTS := {
 const DEFAULT_QUALITY := QUALITY_MIDDLE
 ## READ, 0x5fc340 / 0x5f75e0: Normal.
 const DEFAULT_BRIGHTNESS := 2
+
+## **Round 891 (OURS; the user's approval of 2026-12-13: "Those chips also
+## start with anti-aliasing and Bloom off. Bloom is part of the original's
+## look, so this trades some look for more than double the frame rate on weak
+## graphics").** A weak graphics chip's own defaults for a record with no saved
+## section -- a first start, or a player who never stored the Option window.
+## The table is the native library's chip table (native/src/gpu_choice.rs,
+## PROFILES: chip family -> driver and these rows; Windows only), handed over
+## in OPENSRO_GPU_VIDEO in apply_spec's form. Intel Gen9 (HD/UHD/Iris 5xx-6xx)
+## has "quality=1,texture_filtering=0,bloom=0": Middle's rows with Texture
+## Filtering (MSAA 2x) and Bloom off, which the window shows as User control
+## (set_row's rule, as the original's). MEASURED on the HD 630 (round 890,
+## Jangan by day, Vulkan, 1152 x 648): 23.2 ms a frame at Middle, 9.6-10.7 with
+## those two off. Every other chip, and Linux (the library sets nothing there),
+## keeps the original's Middle. A saved record is never rewritten: any Apply or
+## Confirm of the Option window saves both records (OptionVideoPage.store), so
+## a player who ever stored it keeps what it held.
+const GPU_ENV_VIDEO := "OPENSRO_GPU_VIDEO"
+
+## A new record as this machine starts it: Middle and Normal (the original's),
+## then `spec`'s rows (OPENSRO_GPU_VIDEO; "" leaves Middle).
+static func machine_profile(spec: String = OS.get_environment(GPU_ENV_VIDEO)) -> Profile:
+	var p := Profile.new()
+	apply_profile_spec(p, spec)
+	return p
+
+## The records load_saved filled from machine_profile with a chip's spec, for
+## the log (in_force); 0 when none.
+static var machine_defaults_used := 0
 
 ## READ, SWorld::vslot_043 case 0 (0xa194c1..0xa195e8): the gamma ramp is
 ## 65535 * pow(i / 255 * B, A), clamped, for each brightness choice
@@ -471,11 +503,16 @@ const SSAO_LIGHT_AFFECT := 1.0
 
 # --- storage --------------------------------------------------------------------
 
-static func load_saved(path: String = ClientSettings.PATH) -> VideoOptions:
+static func load_saved(path: String = ClientSettings.PATH, chip_spec: String = OS.get_environment(GPU_ENV_VIDEO)) -> VideoOptions:
 	var o := VideoOptions.new()
+	# Round 891: a record with no section of its own starts as this machine
+	# does (machine_profile: the graphics chip's rows over Middle).
+	o.profiles = [machine_profile(chip_spec), machine_profile(chip_spec)]
 	var file := ConfigFile.new()
 	if file.load(path) != OK:
+		machine_defaults_used = 2 if chip_spec != "" else 0
 		return o
+	machine_defaults_used = 0
 	o.active = clampi(int(file.get_value(SECTION, KEY_PROFILE, 1)) - 1, 0, 1)
 	o.fullscreen = bool(file.get_value(SECTION, KEY_FULLSCREEN, false))
 	o.resolution = parse_resolution(str(file.get_value(SECTION, KEY_RESOLUTION, "")))
@@ -491,6 +528,8 @@ static func load_saved(path: String = ClientSettings.PATH) -> VideoOptions:
 		var p: Profile = o.profiles[i]
 		var sec: String = PROFILE_SECTIONS[i]
 		if not file.has_section(sec):
+			if chip_spec != "":
+				machine_defaults_used += 1
 			if has_legacy and p.value(WATER_REFLECTION) != legacy_water:
 				set_row(p, WATER_REFLECTION, legacy_water)
 			continue
@@ -569,6 +608,11 @@ static var _in_force: VideoOptions = null
 static func in_force() -> VideoOptions:
 	if _in_force == null:
 		_in_force = load_saved()
+		var spec := OS.get_environment(GPU_ENV_VIDEO)
+		if spec != "":
+			print("VideoOptions: graphics chip %s (%s): %d of 2 records had nothing saved and start from its defaults \"%s\"; graphic %d quality %d, texture_filtering %d, bloom %d" % [
+				OS.get_environment("OPENSRO_GPU_ADAPTER"), OS.get_environment("OPENSRO_GPU_PROFILE"), machine_defaults_used, spec,
+				_in_force.active + 1, _in_force.current().quality, _in_force.value(FILTERING), _in_force.value(BLOOM)])
 		_qa_override(_in_force)
 	return _in_force
 
@@ -584,8 +628,23 @@ static func _qa_override(o: VideoOptions) -> void:
 	apply_spec(o, spec)
 	print("VideoOptions: OPENSRO_QA_VIDEO=%s -> graphic %d quality %d" % [spec, o.active + 1, o.current().quality])
 
-## Sets rows of `o` from "key=value,..." (see _qa_override).
+## Sets rows of `o` from "key=value,..." (see _qa_override): `profile` picks
+## the record, the rest go to the record in force (apply_profile_spec).
 static func apply_spec(o: VideoOptions, spec: String) -> void:
+	for pair in spec.split(",", false):
+		var kv := pair.split("=")
+		if kv.size() != 2 or not kv[1].strip_edges().is_valid_int():
+			continue
+		if kv[0].strip_edges() == "profile":
+			o.active = clampi(int(kv[1]) - 1, 0, 1)
+		else:
+			apply_profile_spec(o.current(), pair)
+
+## Sets rows of one record from "key=value,...": `quality`, `brightness` or a
+## row's key (ROWS), in the order given, as the window would (set_row: a row
+## after a quality switches the record to User with the quality's other rows).
+## Anything else is skipped. Round 891's chip defaults use it too.
+static func apply_profile_spec(p: Profile, spec: String) -> void:
 	for pair in spec.split(",", false):
 		var kv := pair.split("=")
 		if kv.size() != 2 or not kv[1].strip_edges().is_valid_int():
@@ -593,16 +652,14 @@ static func apply_spec(o: VideoOptions, spec: String) -> void:
 		var key := kv[0].strip_edges()
 		var v := int(kv[1])
 		match key:
-			"profile":
-				o.active = clampi(v - 1, 0, 1)
 			"quality":
-				set_row(o.current(), QUALITY, v)
+				set_row(p, QUALITY, v)
 			"brightness":
-				o.current().brightness = clampi(v, 0, 4)
+				p.brightness = clampi(v, 0, 4)
 			_:
 				for r in ROWS:
 					if String(r["key"]) == key:
-						set_row(o.current(), int(r["entry"]), v)
+						set_row(p, int(r["entry"]), v)
 
 static func set_in_force(o: VideoOptions) -> void:
 	_in_force = o

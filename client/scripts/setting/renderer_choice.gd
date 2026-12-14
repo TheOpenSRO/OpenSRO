@@ -74,6 +74,31 @@ class_name RendererChoice
 ## apply_at_boot restarts it once on the default one (round 760, below); the
 ## native library's probe (vk_fallback.rs) no longer runs on Windows unless
 ## Vulkan is the driver chosen, and never forces OpenGL there.
+##
+## **Round 891: the graphics chip's default, OURS** (the user's approval of
+## 2026-12-13: "Intel HD/UHD 500-600 graphics start on Vulkan instead of
+## DirectX 12, picked at first start from the graphics chip's name"). With no
+## driver recorded, an Intel Gen9 chip starts on Vulkan: Direct3D 12 hung the
+## HD 630's GPU within a minute in 20 of 25 runs and Vulkan in none of 34
+## (MEASURED, round 890). The native library decides it at its Core
+## initialisation, from the adapter DXGI lists first as Godot would pick it,
+## and puts the driver in the running ProjectSettings before Main reads it, so
+## the first start already draws on Vulkan (native/src/gpu_choice.rs has the
+## chip list and the source lines). It leaves what it found in the
+## environment: OPENSRO_GPU_DRIVER (this machine's default driver, read by
+## default_driver), OPENSRO_GPU_ADAPTER, OPENSRO_GPU_PROFILE and
+## OPENSRO_GPU_DECISION (for Boot's line, the debug panel and the Option
+## window). Linux sets none: nothing changes there.
+##
+## **The stored state (round 891).** The key in override.cfg is the player's
+## choice; no key is "this machine's default". Until round 891 choosing the
+## default removed the key, so "DirectX 12 chosen" and "nothing chosen" were
+## the same file -- and an Intel Gen9 player who wanted DirectX 12 back would
+## have been moved to Vulkan again. Now every choice made in the Option window
+## (or config.yaml's display.graphics_api) writes the key, DirectX 12 included,
+## and the native library leaves a recorded key alone. Deleting override.cfg
+## (or the key) goes back to the machine's default. A v0.1.662 file has the key
+## only if Vulkan was chosen; with none, an Intel Gen9 install moves to Vulkan.
 
 const FORWARD_PLUS := "forward_plus"
 const COMPATIBILITY := "gl_compatibility"
@@ -91,7 +116,7 @@ const THREAD_SAFE := 1
 ## The project.godot default (client/project.godot, round 693).
 const PROJECT_DEFAULT := FORWARD_PLUS
 
-const HEADER := "; Written by OpenSRO (round 693): the renderer this install starts with.\n; Delete this file to start with the defaults (Forward+; on Windows, DirectX 12).\n"
+const HEADER := "; Written by OpenSRO (round 693): the renderer this install starts with.\n; Delete this file to start with the defaults (Forward+; on Windows, DirectX 12, or Vulkan on Intel HD/UHD Graphics 5xx-6xx).\n"
 
 # --- Round 889: the graphics API (the RenderingDevice driver) ---------------------
 
@@ -117,14 +142,39 @@ static func driver_key(os_name: String = OS.get_name()) -> String:
 	var tag := str(DRIVER_TAGS.get(os_name, ""))
 	return DRIVER_KEY_BASE + ("." + tag if tag != "" else "")
 
-## The drivers offered on `os_name`, the default first; [] where there is no choice.
+## The drivers offered on `os_name`, the project's default first; [] where there is no choice.
 static func offered_drivers(os_name: String = OS.get_name()) -> Array:
 	return (DRIVERS.get(os_name, []) as Array).duplicate()
 
-## The driver `os_name` starts with when nothing is recorded; "" where nothing is offered.
-static func default_driver(os_name: String = OS.get_name()) -> String:
+## Round 891: what the native library leaves in the environment (gpu_choice.rs).
+const GPU_ENV_DRIVER := "OPENSRO_GPU_DRIVER"
+const GPU_ENV_ADAPTER := "OPENSRO_GPU_ADAPTER"
+const GPU_ENV_PROFILE := "OPENSRO_GPU_PROFILE"
+const GPU_ENV_DECISION := "OPENSRO_GPU_DECISION"
+
+## The driver project.godot starts `os_name` with; "" where nothing is offered.
+static func project_default_driver(os_name: String = OS.get_name()) -> String:
 	var o := offered_drivers(os_name)
 	return str(o[0]) if not o.is_empty() else ""
+
+## The driver `os_name` starts with when nothing is recorded -- this machine's
+## default: the graphics chip's (`chip_driver`, the native library's
+## OPENSRO_GPU_DRIVER) when it is one offered here (round 891), else the
+## project's; "" where nothing is offered.
+static func default_driver(os_name: String = OS.get_name(), chip_driver: String = OS.get_environment(GPU_ENV_DRIVER)) -> String:
+	var o := offered_drivers(os_name)
+	if o.is_empty():
+		return ""
+	return chip_driver if chip_driver in o else str(o[0])
+
+## Why `driver` is this machine's default, for a window or a log: "" when it is
+## simply the project's; else "this graphics chip's default: <adapter> starts
+## on <driver>" (round 891). Pure with its arguments.
+static func chip_default_reason(driver: String, os_name: String = OS.get_name(),
+		chip_driver: String = OS.get_environment(GPU_ENV_DRIVER), adapter: String = OS.get_environment(GPU_ENV_ADAPTER)) -> String:
+	if driver == "" or driver != default_driver(os_name, chip_driver) or driver == project_default_driver(os_name):
+		return ""
+	return "this graphics chip's default: %s starts on %s" % [adapter if adapter != "" else "this graphics chip", driver_name(driver)]
 
 static func driver_name(driver: String) -> String:
 	return str(DRIVER_NAMES.get(driver, driver))
@@ -151,23 +201,30 @@ static func chosen_driver(path: String = "", os_name: String = OS.get_name()) ->
 	var v := str(cfg.get_value(SECTION, driver_key(os_name), ""))
 	return v if v in offered_drivers(os_name) else ""
 
-## Records `driver` for the next start, as choose() records a renderer: the
-## default by removing the key, the file deleted when nothing is left in it.
+## Records `driver` for the next start as the player's choice: the key is
+## written whatever the driver, the machine's default included (round 891,
+## see the header: a recorded key is a choice the graphics chip's default never
+## overrides). Other keys in the file are kept.
 static func choose_driver(driver: String, path: String = "", os_name: String = OS.get_name()) -> Error:
 	if not (driver in offered_drivers(os_name)):
 		return ERR_INVALID_PARAMETER
 	var p := path if path != "" else override_path()
 	var cfg := ConfigFile.new()
-	var had := cfg.load(p) == OK
-	var key := driver_key(os_name)
-	if driver == default_driver(os_name):
-		if not had or not cfg.has_section_key(SECTION, key):
-			return OK
-		cfg.erase_section_key(SECTION, key)
-		if cfg.get_sections().is_empty():
-			return DirAccess.remove_absolute(p)
-	else:
-		cfg.set_value(SECTION, key, driver)
+	cfg.load(p)
+	cfg.set_value(SECTION, driver_key(os_name), driver)
+	return _write(cfg, p)
+
+## Forgets the recorded driver, so the next start takes this machine's default
+## (the graphics chip's, else the project's); the file is deleted when nothing
+## is left in it. Tests and tools; the Option window only ever records a choice.
+static func forget_driver(path: String = "", os_name: String = OS.get_name()) -> Error:
+	var p := path if path != "" else override_path()
+	var cfg := ConfigFile.new()
+	if cfg.load(p) != OK or not cfg.has_section_key(SECTION, driver_key(os_name)):
+		return OK
+	cfg.erase_section_key(SECTION, driver_key(os_name))
+	if cfg.get_sections().is_empty():
+		return DirAccess.remove_absolute(p)
 	return _write(cfg, p)
 
 ## The driver drawing now: "d3d12", "vulkan", "metal", "opengl3", ...
@@ -180,8 +237,9 @@ static func running_driver() -> String:
 ## Why `running_drv` is the one drawing, for Boot's line and the debug panel.
 ## `wanted` is the driver this start asked for ("" on an OS with no choice),
 ## `recorded_driver` / `recorded_method` what override.cfg holds, `probe` the
-## native library's OPENSRO_VK_PROBE. Pure.
-static func driver_reason(running_drv: String, wanted: String, recorded_driver: String, recorded_method: String, probe: String) -> String:
+## native library's OPENSRO_VK_PROBE, `chip_reason` chip_default_reason(wanted)
+## (round 891: "" unless the graphics chip made `wanted` the default). Pure.
+static func driver_reason(running_drv: String, wanted: String, recorded_driver: String, recorded_method: String, probe: String, chip_reason: String = "") -> String:
 	if running_drv.begins_with("opengl3"):
 		if recorded_method == COMPATIBILITY:
 			return "the Compatibility renderer chosen (override.cfg)"
@@ -191,7 +249,9 @@ static func driver_reason(running_drv: String, wanted: String, recorded_driver: 
 	if wanted == "":
 		return "the only driver on this platform"
 	if running_drv == wanted:
-		return "chosen in override.cfg" if recorded_driver != "" else "the project's default"
+		if recorded_driver != "":
+			return "chosen in override.cfg"
+		return chip_reason if chip_reason != "" else "the project's default"
 	return "Godot's fall back (%s did not start), or --rendering-driver on the command line" % driver_name(wanted)
 
 ## What boot should record for config.yaml's `display.graphics_api` word, given
@@ -212,8 +272,14 @@ static func driver_summary() -> String:
 	var rec_method := chosen(path) if here else ""
 	var wanted := rec_driver if rec_driver != "" else default_driver()
 	var drv := running_driver()
-	return "renderer %s | driver %s (%s)" % [running(), drv,
-		driver_reason(drv, wanted, rec_driver, rec_method, OS.get_environment("OPENSRO_VK_PROBE"))]
+	var line := "renderer %s | driver %s (%s)" % [running(), drv,
+		driver_reason(drv, wanted, rec_driver, rec_method, OS.get_environment("OPENSRO_VK_PROBE"), chip_default_reason(wanted))]
+	# Round 891: the graphics chip the native library looked at, when it did.
+	var adapter := OS.get_environment(GPU_ENV_ADAPTER)
+	if adapter != "":
+		var prof := OS.get_environment(GPU_ENV_PROFILE)
+		line += " | chip %s%s, default %s" % [adapter, " (%s)" % prof if prof != "" else "", driver_name(default_driver())]
+	return line
 
 static func override_path() -> String:
 	var env := OS.get_environment("OPENSRO_OVERRIDE_CFG")
@@ -323,10 +389,14 @@ static func apply_at_boot(config_word: String, driver_word: String = "") -> Stri
 	var probe := OS.get_environment("OPENSRO_VK_PROBE")
 	var drv := running_driver()
 	var line := "RENDERER: running=%s driver=%s (%s) wanted_driver=%s adapter=\"%s\" api=\"%s\" project_default=%s" % [
-		running(), drv, driver_reason(drv, wanted_driver, current_driver, current, probe),
+		running(), drv, driver_reason(drv, wanted_driver, current_driver, current, probe, chip_default_reason(wanted_driver)),
 		wanted_driver if wanted_driver != "" else "vulkan (no choice here)",
 		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), PROJECT_DEFAULT]
 	line += " vulkan_probe=\"%s\"" % (probe if probe != "" else "(not run: the driver chosen is not Vulkan, a renderer named on the command line, or no native library)")
+	# Round 891: the graphics chip's default (native/src/gpu_choice.rs), Windows only.
+	if OS.get_environment(GPU_ENV_DECISION) != "":
+		line += " machine_default_driver=%s gpu_profile=%s gpu_decision=\"%s\"" % [default_driver(),
+			OS.get_environment(GPU_ENV_PROFILE) if OS.get_environment(GPU_ENV_PROFILE) != "" else "(none)", OS.get_environment(GPU_ENV_DECISION)]
 	if not here:
 		line += " override=(not read by a source run)"
 		print(line)
