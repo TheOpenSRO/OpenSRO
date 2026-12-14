@@ -309,8 +309,10 @@ Find all the effects this applies to and what exact times they trigger."
 - [ ] **Weapon-scaled heals** (`mwhh`/`mwmh`/`mwhs`, Formula_WeaponAvgDamagePercent), the `eshp`
       group aura, ~~the resurrection's EXP return~~ (round 874) and the `rmut` buff, the `defp`
       cap, `pdmg`.
-- [ ] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
+- [x] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
       (skillhit.go: a blocked hit is kind 2, 0 damage); `performAttack` (the combat lane) keeps it.
+      DONE: `performAttack` resolves its hits through `castContext.strike` (round 785's review),
+      and round 894 hands monsters their col 76 block.
 - [ ] **Client (r785-skill-cli)**: draw the 0xAB action block (skill_hit_block.md): per-target
       hits, knockdown/knockback positions, the chain links' OpSkillCast, debuff icons on monsters
       (OpBuffStart ownerKind 1), the 0x3080 kind 4/8 resurrection box.
@@ -782,7 +784,10 @@ In order. Each is checked off here when it ships in a release, with its round in
       the weapon's base attack row (`session.plainSwingOf`: its `att` percent, `mc` hit count and
       mask). `session/duel.go`'s `handleDuelAttack` still deals one skill-less physical blow. Next:
       give it the same `plainSwingOf` terms, with a duel test that pins them.
-- [ ] **A blocked hit with a skill percentage deals 1, not 0 (latent).** `combat.ResolveBlow`
+- [x] **A blocked hit with a skill percentage deals 1, not 0 (latent).** CLOSED: every hit, the
+      plain swing's included, resolves through `castContext.strike` (a blocked hit is kind 2, 0
+      damage, no state), and round 894 wires monster block (`combatSpeciesOf` sets
+      `Species.Block` from col 76). As it was recorded: `combat.ResolveBlow`
       returns Damage 0 for a block, and `performAttack` passes it through
       `combat.ApplySkillPercent`, which floors the result at 1 for any positive percentage other
       than 100. The engine's blocked hit (state 2, `0x58f0ef`) jumps to the next hit (`0x58f0fe`)

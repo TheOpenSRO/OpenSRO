@@ -1720,18 +1720,24 @@ func weaponInstance(e equipment.Equipped) combat.Instance {
 // (Untracked -- no reference data to roll from) still counts at the top of
 // its range, as it always did; a broken piece counts nothing (the publisher
 // zeroes params 5/6 while the item's broken flag, item+0x190, is set).
-// monsterBlow rolls a monster's counterattack: WHERE in its skill's damage
-// range the blow lands, by the same centre-biased roll the player's attack
-// takes with the sides swapped -- the monster's attack rate (2*level + 25)
-// against the player's parry rate.
+// monsterBlow rolls a monster's blow: WHERE in its skill's damage range the
+// blow lands, by the same centre-biased roll the player's attack takes with
+// the sides swapped -- the monster's attack rate (monsterAttackRate: its
+// species' col 77 through its debuffs and darkness) against the defender's
+// parry rate era, the WHOLE rate (Formula_DamageCentrePercent s:0x40fdd0
+// reads the attacker's p11 and the defender's p9, READ round 894).
 //
-// A parry of 0 takes the uniform roll instead. That is a fallback, not a
-// defender who cannot parry: every character has the innate 10, so a zero here
-// means the item table was imported before itemdata col 68 existed, and
-// treating it as real would put every monster blow at the 90 % ceiling on
-// exactly the deployments that have imported least. The player's attack guards
-// its own half the same way (round 378).
-func monsterBlow(m combat.Monster, playerLevel int, parry float64) int {
+// era is the rate itself, not an equipment term: a player's is
+// CharacterRate(level, armour parry) (playerEra), never below the innate
+// 10 + level, and a COS's its row's col 75 (cosParryRate). Round 894: until
+// then this took the player's ARMOUR parry and fell back to the uniform roll
+// whenever it was 0 -- every naked or unarmoured-in-data character -- where
+// the engine's p9 is 10 + level for them (GObjPC_InitStats), and a COS's era
+// was built as CharacterRate(level, MonsterRate(level)) = 3L + 35. Only an
+// era of 0 -- the defender's equipment could not be read at all, so there
+// is no rate to divide by -- still takes the uniform roll (OURS: no data,
+// and inventing a rate would put every blow at a clamp).
+func monsterBlow(m combat.Monster, defenderLevel int, era float64) int {
 	// A party monster's attack value is x1.2 and an elite's x1.5 before
 	// defence (round 712, combat.MonsterAttackFactor, READ FUN_0040da20). The
 	// engine scales the attacker's own stat; applying it to a drawn skill's
@@ -1741,14 +1747,84 @@ func monsterBlow(m combat.Monster, playerLevel int, parry float64) int {
 		return combat.ScaleMonsterAttack(m.Attack, f) // no range at all: the flat disclosed Attack
 	}
 	m.AttackMin, m.AttackMax = combat.ScaleMonsterAttack(m.AttackMin, f), combat.ScaleMonsterAttack(m.AttackMax, f)
-	if parry > 0 {
-		centre := combat.DamageCentrePercent(
-			combat.MonsterHitRate(m),
-			combat.CharacterRate(playerLevel, parry),
-			m.Level, playerLevel)
+	if era > 0 {
+		centre := combat.DamageCentrePercent(monsterAttackRate(m), era, m.Level, defenderLevel)
 		return rollCentred(m.AttackMin, m.AttackMax, centre)
 	}
 	return rollDamage(m.AttackMin, m.AttackMax)
+}
+
+// monsterAttackRate is m's attack rate (param 11) as its blow reads it
+// (round 894): its species' col 77 (combat.MonsterHitRate; READ,
+// GObjMob_PublishStats s:0x4c3730 publishes ref+0x248 as p11) through the
+// entries on its own book -- a debuff's 'thrd' (buff.StatContributions) --
+// and a darkness's percent entry, summed with the book's percents as
+// attackRateStat sums a character's. The darkness on a monster is
+// INFERRED: AbnormalState_Dark_Apply13 (s:0x4a4e20) writes the object's
+// p11 percent slot, read for a character; that a monster's ParamKeeper
+// takes the same write is not separately read.
+func monsterAttackRate(m combat.Monster) float64 {
+	t := monsterBooks.ParamTotals(m.ID)[buff.ParamHitRate]
+	if !t.HasMult {
+		t.Mult = 1
+	}
+	t.Pct += float64(statusFX.monsterHitRatePercent(m.ID))
+	r := t.Apply(combat.MonsterHitRate(m))
+	if r < 0 {
+		return 0
+	}
+	return r
+}
+
+// playerEra is a character's parry rate (param 9) as a blow at it reads it:
+// combat.CharacterRate(level, its armour's parry, defenderParryRate) -- the
+// innate 10 and the level are always there (GObjPC_InitStats, READ), so a
+// naked character's era is 10 + level, never 0. 0 only when its equipment
+// cannot be read (no data; monsterBlow then takes the uniform roll).
+func playerEra(ctx context.Context, characterID int64, level int, eq equipment.Store, items combat.ItemLookup) float64 {
+	parry, err := defenderParryRate(ctx, characterID, eq, items)
+	if err != nil {
+		return 0
+	}
+	return combat.CharacterRate(level, parry)
+}
+
+// critWithSkill is the critical chance of a blow, before the defender's
+// evade-critical divides it: round(p12) + round(p12 x cr[1]/100) + cr[0],
+// the skill's own 'cr' (CRefSkill+0x244) -- READ, Combat_ResolveDamage
+// (s:0x58e5f0, resolve.c: computed once a cast, only when the 'att' mask
+// has the physical bit 4).
+func critWithSkill(p12, cr0, cr1 int) int {
+	return p12 + int(math.Round(float64(p12)*float64(cr1)/100)) + cr0
+}
+
+// monsterCritChance is a monster's critical chance on a blow of skill at a
+// defender whose evade-critical (p57) is evadeCrit (round 894): its col 78
+// through its own book (p12), plus the skill's 'cr' (combat.MonsterSkill.
+// CritAdd / CritPct), divided by 1 + evadeCrit/100. A magical-only skill
+// cannot crit (the 0x4 bit, READ). The zero skill -- a monster's primary
+// range with no row named -- is physical, as before.
+func monsterCritChance(m combat.Monster, skill combat.MonsterSkill, evadeCrit float64) int {
+	if skill.ID != 0 && !combat.AttackType(skill.AttType).IsPhysical() {
+		return 0
+	}
+	p12 := monsterStat(m.ID, buff.ParamCritical, m.Critical)
+	return combat.EvadedChance(critWithSkill(p12, skill.CritAdd, skill.CritPct), evadeCrit)
+}
+
+// monsterBlockChance is a monster's chance to block a blow of type att from
+// an attacker whose evade-block (p56) is attackerEvadeBlock (round 894):
+// round(p10) + round(the block bonus att selects) on the monster's own book,
+// divided by 1 + attackerEvadeBlock/100 -- READ, Combat_ResolveDamage
+// s:0x58f0de (resolve.c) with Formulae::SelectParamByDamageType_136_139
+// s:0x410c20. p10 is the species' col 76 (GObjMob_PublishStats s:0x4c3730,
+// ref+0x244), which reaches combat.Monster.Block from round 894.
+func monsterBlockChance(m combat.Monster, att combat.AttackType, attackerEvadeBlock float64) int {
+	b := monsterStat(m.ID, buff.ParamBlock, m.Block)
+	if p, ok := blockBonusParamOf(att); ok {
+		b += monsterStat(m.ID, p, 0)
+	}
+	return combat.EvadedChance(b, attackerEvadeBlock)
 }
 
 // defenderParryRate is the character's `era`, the parry rate the engine divides
@@ -2087,7 +2163,10 @@ func attackerCritical(ctx context.Context, characterID int64, eq equipment.Store
 // swinging (param 56 is absent from GObjMob_PublishStats' list) and a disclosed
 // zero in a duel. Round 406 found this comment claiming the former for both.
 // See combat.EvadedChance.
-func defenderBlock(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) int {
+//
+// att is the blow's 'att' mask: it selects which of the block bonuses
+// 136..139 adds (buffedBlock, round 894).
+func defenderBlock(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup, att combat.AttackType) int {
 	equipped, err := countedWorn(ctx, eq, characterID)
 	if err != nil {
 		return 0
@@ -2117,13 +2196,12 @@ func defenderBlock(ctx context.Context, characterID int64, eq equipment.Store, i
 		// The other worn items' 'bri' options are entries of the same param
 		// (review F7).
 		bri := optionSum(optionsOf(e.MagParams), tagBri) + wornOptionSum(ctx, characterID, eq, tagBri, equipment.SlotShield)
-		// Round 785: the buffs' param-10 entries and the physical 'br' bonus
-		// (p136; the block test adds p136..139 by the blow's type, READ --
-		// a monster's blow is physical).
+		// Round 785: the buffs' param-10 entries; round 894: the 'br'
+		// bonus the blow's type selects (p136..139, buffedBlock).
 		if e.Durability == durability.Untracked {
-			return buffedBlock(characterID, int(math.Round(item.BlockRatioMin))+bri)
+			return buffedBlock(characterID, int(math.Round(item.BlockRatioMin))+bri, att)
 		}
-		return buffedBlock(characterID, int(math.Round(durability.WhiteStat(item.BlockRatioMin, item.BlockRatioMax, e.Variance, durability.ShieldBlockGroup)))+bri)
+		return buffedBlock(characterID, int(math.Round(durability.WhiteStat(item.BlockRatioMin, item.BlockRatioMax, e.Variance, durability.ShieldBlockGroup)))+bri, att)
 	}
 	return 0
 }

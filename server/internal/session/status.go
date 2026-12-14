@@ -545,6 +545,17 @@ func (s *statusRuntime) hitRatePercent(characterID int64) int {
 	return v
 }
 
+// monsterHitRatePercent is hitRatePercent for monster id (round 894,
+// monsterAttackRate): its darkness's -value[3] on its attack rate.
+func (s *statusRuntime) monsterHitRatePercent(id int64) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if h := s.mobs[id]; h != nil {
+		return h.HitRatePercent()
+	}
+	return 0
+}
+
 // dealtFactor multiplies characterID's blows (params 178 / 179, powerless).
 func (s *statusRuntime) dealtFactor(characterID int64) float64 {
 	v := 1.0

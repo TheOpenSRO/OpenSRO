@@ -76,6 +76,34 @@ func typeSelect(base int, mask int32) []int {
 	return out
 }
 
+// BlockBonusParam is the one block-bonus param a blow's 'att' mask selects:
+// Formulae::SelectParamByDamageType_136_139 (s:0x410c20, READ round 894) --
+// the physical bit (4) is tested before the magical (8), and within each the
+// axis bit 1 before 2: phys&1 -> 136, phys&2 -> 137, mag&1 -> 138, mag&2 ->
+// 139. A mask naming neither damage bit, or a damage bit with neither axis
+// bit, selects nothing (the function returns 0.0). Unlike typeSelect it
+// picks ONE param: Combat_ResolveDamage adds round(that param) to the
+// defender's round(p10) before the attacker's p56 divides it (s:0x58f0de).
+func BlockBonusParam(mask int32) (int, bool) {
+	switch {
+	case mask&4 != 0:
+		if mask&1 != 0 {
+			return ParamBlockByType, true
+		}
+		if mask&2 != 0 {
+			return ParamBlockByType + 1, true
+		}
+	case mask&8 != 0:
+		if mask&1 != 0 {
+			return ParamBlockByType + 2, true
+		}
+		if mask&2 != 0 {
+			return ParamBlockByType + 3, true
+		}
+	}
+	return 0, false
+}
+
 func val(v []int32, i int) float64 {
 	if i < 0 || i >= len(v) {
 		return 0

@@ -182,6 +182,8 @@ type Monster struct {
 	// It is 0 for every species on the Jangan ladder, and that is the real
 	// value rather than an unmodelled one: blocking is a shield mechanic and
 	// monsters carry no shields. 938 of the game's other monsters do read 20.
+	// Round 894: cmd/server's combatSpeciesOf hands the species' col 76 on,
+	// so such a species blocks (session.monsterBlockChance).
 	Block int
 	// HitRate and ParryRate are the species' own attack rate and parry rate,
 	// characterdata cols 77 ('hra', param 11) and 75 ('era', param 9) --
@@ -332,11 +334,18 @@ type Monster struct {
 //
 // There is no such roll to implement. ParamKeeper params 9 ('era', parry rate)
 // and 11 ('hra', attack rate) are published -- by Char_PublishCombatStats from
-// the item aggregate, by GObjMob_PublishStats from characterdata, by
-// GObjPC_InitStats with a base of 10.0, and by three skill codes -- and then
-// read by NOTHING. Every GetParam call in the binary was enumerated, literal
-// and computed alike (the computed ones resolve to 13/14, 15/16, and
-// 0x80-0x83), and neither 9 nor 11 appears among them.
+// the item aggregate, by GObjMob_PublishStats from characterdata (cols 75 and
+// 77), by GObjPC_InitStats with a base of 10.0, and by three skill codes.
+//
+// CORRECTED IN ROUND 894. This paragraph went on to say the two are then
+// "read by NOTHING". They are read, by Formula_DamageCentrePercent
+// (s:0x40fdd0: param 0xb of the attacker, param 9 of the defender, READ),
+// which places the blow in its damage range -- combat.DamageCentrePercent,
+// ported in round 378 (centre.go). What stands is that neither decides a
+// hit or a miss: Combat_ResolveDamage (s:0x58e5f0) has no evade roll. Its
+// RollChance (s:0x5a1a20) calls are the critical (s:0x58eda3), the skip of
+// the defence on p188 (s:0x58ee2c), the block (s:0x58f0de), 'ck'
+// (s:0x58f76b), the knockdown (s:0x58ff66) and the knockback (s:0x5901bf).
 //
 // What the engine actually rolls in Combat_ResolveDamage is blocking (param 10,
 // 'bri') opposed by 56 ('evbl'), and critical (12, 'cri') opposed by 57
@@ -1117,6 +1126,12 @@ type MonsterSkill struct {
 	// Basic_Activity 2 with an ActionDuration, else its ReuseDelay. 0 (a
 	// hand-typed roster row) reads as ReuseMs.
 	HoldMs int
+	// CritAdd and CritPct are the skill's 'cr' value[0] and value[1]
+	// (CRefSkill+0x244): a blow's critical is round(p12) + round(p12 x
+	// CritPct/100) + CritAdd, physical blows only -- READ round 894,
+	// Combat_ResolveDamage s:0x58e5f0 (session.monsterCritChance). 0 on a
+	// hand-typed roster row and on a skill export without the Params column.
+	CritAdd, CritPct int
 }
 
 // SpawnSpecies is Spawn with the species' code name carried along, so the
