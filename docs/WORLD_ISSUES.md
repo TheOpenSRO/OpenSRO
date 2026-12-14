@@ -7483,6 +7483,133 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-third round: players drop items and gold on the ground, item buffs wait out a relog with their time paused, and the resurrection scroll and speed items checked
+
+The user approved "A bundle of small gameplay gaps, so several '❌ Not yet' rows in FEATURES become
+'✅' in one round: dropping items and gold on the ground; resurrection scrolls; speed scrolls and
+drugs; buffs kept over a relog" ("Alright, sorry resume what you were working on"), and on the
+relog: "most, if not all, of the skill-based buffs do not survive a relog. That's usually reserved
+for long term items, especially ones paid for by silk." Kept as it is (OURS, the user's decision of
+2026-11-09): nothing drops on a player's death; round 864's free resurrection.
+
+### 1. A player's drop (server `session/grounddrop.go`, client `ItemOpNet` / HudPanels / World3D)
+
+- **The wire (MEASURED, READ).** Retail's item operation: 0x7034 `{07, bag slot + 13}` drops the
+  slot's whole stack, answered 0xB034 `{01, 07, slot}`; `{0A, i64 amount}` drops gold, answered
+  `{01, 0A, amount}`. The stack spawns owned by nobody that can take it and is released to everyone
+  6 ms later (0x304D); the dropper picked it at once. Gold spawns with no owner. Neither drop prints
+  a line; a dropped stack lies 180 s (its DecayTime).
+- **The server's checks (READ).** Item: `FUN_005264e0` (a timed lock with 0x3405, the quest block
+  0x185f -- neither modelled; an interaction mode: 2; a worn slot below 13: `0x186d`), then
+  `CGStorage::DropItem` s:0x4b2ab0 (past the bag `0x1806`, empty `0x1809`, `CanDrop` 0 `0x1838`),
+  the whole stack on `FUN_0048fdf0`'s 8-20 ring. The release (s:0x4e985c..0x4e98bc,
+  `GObjPC::FUN_004901c0`) needs `CanTrade`; no exported row is droppable but not tradeable (15,338
+  rows: 6,934 droppable, none with `CanTrade` 0), so every drop is released at once. Gold:
+  `FUN_00526b00` -- an interaction mode `0x1834`, 0 or less `0x1829`, more than 100,000,000 (s:0x526b5a)
+  2 (refused, not cut), more than carried `0x180f`; the pile is `ITEM_ETC_GOLD_03` from 10,000,
+  `_02` from 1,000, else `_01` (s:0x526bc8..0x526bec), never owned.
+- **The client (READ).** A bag item put down on the world (`CGInterface::vslot_028` c:0x78abe0)
+  asks in the generic question box (`UIIT_STT_CONFIRM_BOX`, Yes / No): `UIIT_MSG_DROP_WARNING_1`,
+  `_2` on a second line, both also in the system list. The bag's gold button with no warehouse
+  open (c:0x6b2e10 -> c:0x6b2620) opens purpose 9, the exchange's gold box at "0" with ID 2 hidden
+  too; OK sends only an amount above 0 (c:0x6b4a26, c:0x6b4b51). Nothing reads
+  `UIIT_MSG_DROP_WARNING_GOLD`: no question after the gold box. MEASURED the same, and the
+  refusal of a not-droppable item: "The selected item is indisposable."
+- **Built.** Types 7 and 0x0A in `handleItemMove` (after the exchange and busy gates), the ground
+  hub in `ItemOpDeps`; the client's `ask_drop_item`, `open_drop_gold_box`
+  (`StoreMessageBox.Kind.DROP_GOLD`), the bag's gold button wired with the bag (it was wired only
+  when a warehouse first opened). OURS: a dead character's drop is 2; the item of a pet that is out
+  stays; a wall between the player and the ring point leaves the stack at the player's feet.
+- **QA (real input, lane server with prod's flags, `qa_shot.sh` `OPENSRO_QA_INPUT`).** `i`, a left
+  click on the drug stack in the bag, a left click on the ground 12 in front: the question
+  ("Confirmation window", the two lines, Yes / No; both lines in the system list), Yes: "item
+  dropped ... quantity=5 ... from_player=9.70", the stack drawn 14.6 from the player, the bag slot
+  empty. The mall speed scroll the same way: 0xB034 `0x1838`, "The selected item is indisposable."
+  in the system list, the scroll kept. The gold button: the box at 0, focused, "1500" typed,
+  Confirm: "gold dropped amount=1500", the purse 101,000 -> 99,500, a "1500 Gold" pile.
+  **Another player** (`partybot -mode pickwatch`, new this round) standing in the zone was told of
+  both (`SEEN ground item 1: item 7098 x5 owner 0`, `item 2 x1500 gold true owner 0`) and picked
+  each 1.7 s later (`code 0x0`); the dropper's client drew "ground item 1 gone (picked by 1)".
+- Tests: `TestDropWire893`, `TestDropFlow893` (every refusal, the spawn the zone gets, the instance
+  kept, owner 0, the 8-20 ring, the gold pile by amount, the purse, a dead character),
+  `drop893_test.gd` (the wire, the box, the gold button, the question against the real layout).
+
+### 2. Buffs over a relog: only an item's buffs come back, and their time waits
+
+- **MEASURED.** A cast war cry (900 s, 13:43 left at the logout) and a 45 s cast buff did not come
+  back. A 1,800 s speed drug with 29:35 left at a logout came back 241 s later with 28:41 left --
+  54 s used, the time spent online; a 3,600 s mall moving-speed scroll the same way (59:53 at the
+  logout, 59:00 a minute after the next entry).
+- **READ.** Only `FUN_0059b8d0` turns a skill with both a buff and a duration into a type-0
+  `CTJ_SkillKeeper` job (`GObjPC::FUN_0049a390`, s:0x59b916); its callers are an item's use
+  (`UseByKind` 0x49c3b1), `CGObjPC::EngageBuffSkill` 0x4f18e1, the capsule and world grants. All
+  25 calls of the job's add (0x49a390, factory 0x655be0) are an item's use or a system grant
+  (`UseByKind` 0x49c2b0, the USU1 entry 0x49f590, `AsyncQuerySucceeded` 0x4e73d0, guild and training
+  camp grants, `ItemCooldowns::Arm`, the login restore 0x4eae70); none is on the cast path
+  (`SkillAction_Buff`, `EngageSkill` 0x593540), and the cast war cry above did not come back. The row
+  keeps `TimeToKeep`, the seconds left (`_ADDTIMEDJOB` s:0x650980); the login restore (s:0x4eae70
+  -> 0x655be0 -> slot 12 s:0x650e70) starts the buff on them. So the user's rule is the original's:
+  no cast buff survives; every item buff with a duration does, silk or not, paused offline.
+- **Built.** OpenSRO already kept item buffs (round 838's `skilljob`), but on a wall-clock end, so
+  offline time ran. Now the logout pauses each running job with its time left
+  (`skilljob.Job.Left`, `pauseSkillJobs` in `WorldDisconnectHandler`) and the entry restarts it on
+  that (`resumeSkillJobs` in `restoreSkillJobs`). A paused job is never "ended" by the clock. A stale
+  second pause (a late leaving) is redone from the job's end at the real logout. Cast buffs still end
+  at the logout (unchanged).
+- **DB.** `skill_jobs` gains `left_ms BIGINT NOT NULL DEFAULT 0` (`ALTER TABLE ... ADD COLUMN IF NOT
+  EXISTS`, run by the store at startup). Existing rows read 0, "running", exactly as before; the
+  first logout after the deploy pauses them.
+- **QA (real input, a second client on the same server).** A new character, a right click on a
+  speed drug in the bag: `HudBuffBoard: buff 1 (skill 3976, 1800000 ms)`, the icon by the level, the
+  green ring; a second right click: "The selected item cannot be used together or the skill is
+  already in use." The client closed 17.3 s after the use ("left world"); 56.6 s later a new client
+  entered the character: "skill job: restored at entry buffs=1", the buff frame `duration 1800000
+  ms remaining 1782680 ms runSpeed 88` -- 17.3 s used, none of the 56.6 s offline -- and the icon and
+  ring drawn again.
+- Tests: `TestPauseResume893`, `TestSQLStorePause893` (an old table migrates, a paused row
+  round-trips, the clock keeps it), `TestSkillJobPausedOffline893` (40 days offline keep the time
+  left; a stale pause; a job that ran out online is dropped).
+
+### 3. Speed scrolls and drugs, and the resurrection scroll: already built, rows corrected
+
+- **Speed (MEASURED).** A speed drug (3/3/13/1, `ITEM_ETC_ARCHEMY_POTION_SPEED_*`) gives its
+  1,800 s buff; with it running, a 3,600 s speed scroll and the mall 50% scroll are refused "The
+  selected item cannot be used together or the skill is already in use." The tooltip reads "Moving
+  speed will increase 50% for 3600 sec." OpenSRO (round 838's item skill jobs): the right click in
+  the bag started the 1,800,000 ms buff (`HudBuffBoard: buff 1 (skill 3976, 1800000 ms)`) and the
+  mall scroll after it was refused with that same line (QA run, real right clicks). FEATURES said
+  "Refused as unusable": stale.
+- **Resurrection scroll.** Built and QA'd in rounds 864 / 873 (`resurrectfill.go`, 3/3/13/6: from
+  the bag or the quick bar while dead, standing up where one fell, the scroll's EXP share back);
+  `go test` passes its suites. FEATURES said "Scroll item refused": stale. Not re-measured this
+  round.
+
+### Differs / unsure / OPEN
+
+- **A gold pile lasts 10 s.** The client's itemdata gives `ITEM_ETC_GOLD_01..03` a DecayTime of
+  10,000 ms (`ITEM_ETC_HP_POTION_01` too), which the export carries and the ground uses; the
+  original gives them 180,000 (MEASURED). So a gold pile, a monster's too, goes after 10 s here (QA:
+  "ground item 2 gone (expired)" when nobody picked it). Not changed (data, and it touches monster
+  loot): OPEN for the user.
+- A refusal (0x1838) prints in the system list only; the original also showed it at the top centre
+  (MEASURED).
+- The speed drug's buff, seen by another player after the relog, was not checked this round (the
+  second player stood out of view); the spawn's buff frames are round 838's.
+- Not modelled: the drop's timed lock (0x3405) and quest block (0x185f); the bag button's three
+  other window checks (0x798d30, 0x778a30, 0x799300: during an exchange it opens nothing here).
+- A server that dies without its sessions' leaving pauses nothing: those jobs run on the wall clock
+  as before.
+
+### Gates
+
+- `cd server && go build ./... && go test ./...`: every package ok (round tests `TestDropWire893`,
+  `TestDropFlow893`, `TestSkillJobPausedOffline893`, `TestPauseResume893`, `TestSQLStorePause893`
+  among them); `go vet` and `gofmt` clean on the touched packages.
+- `remote_godot.sh check`: "checked 1181 scripts and 9 scenes", ALL LOAD.
+- `remote_godot.sh tests`: "ran 454 suite(s), 1 failing" -- `buff_persist_test.gd`, two 120-frame
+  waits for a body's dressing under the 16-job load; ALL PASS run alone (it touches nothing of this
+  round). `drop893_test.gd` ALL PASS.
+
 ## Eight-hundred-and-ninety-first round: Intel Gen9 graphics start on Vulkan with Texture Filtering and Bloom off, the zone-change-during-load crash fixed, and where Vulkan's resize memory goes
 
 The user approved round 890's recommendation: "Intel HD/UHD 500–600 graphics start on Vulkan
