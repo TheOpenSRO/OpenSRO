@@ -7608,8 +7608,8 @@ and the only lever, fewer swapchain recreations during a drag, is in the engine.
 
 ### Gates
 
-`remote_godot.sh check` ALL LOAD; `tests` "ran 453 suite(s), 0 failing" (before the shadow fix;
-`character_blobs_test` ALL PASS after it, and `check` ALL LOAD again); `cargo test` 97 passed. No
+On the final tree: `remote_godot.sh check` ALL LOAD; `tests` "ran 453 suite(s)", 452 passing and
+`buff_persist_test` (known to fail under box load) ALL PASS 3 of 3 run alone; `cargo test` 97 passed. No
 perf gate: nothing that draws the world changed, only first-start defaults, the driver choice,
 the load coroutine, which casters get a shadow circle, and a QA print.
 
