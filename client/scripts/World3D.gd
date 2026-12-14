@@ -2857,6 +2857,9 @@ func _try_initialize_pk2_ui() -> void:
 			print("NPC end 0x704B: the guild storage's talk")
 	_wire_guild_manage_844()
 	_wire_guild_part2_844()
+	# Round 895: the letter and block panes' lines.
+	_hud_panels.community_banner.connect(func(t: String) -> void: _show_banner("friend", t))
+	_hud_panels.community_system_line.connect(func(t: String) -> void: _log_system(t, HudSystemMessage.TYPE_ALWAYS))
 	_hud_panels.guild_expel_refused.connect(func(code: int) -> void:
 		_on_guild_ops_notice(GuildOpsNet.error_key(code), [], code))
 	_hud_panels.guild_invitation_answered.connect(_on_guild_invitation_answered)
@@ -20303,6 +20306,49 @@ func _qa_input_step() -> void:
 			_qa_input_report = "%s -> %s" % [action, _qa_academy_step(kind, arg)]
 		"fgwhex", "fgwrow", "fgwsummon", "fgwbox", "fgwline", "fgwreport":
 			_qa_input_report = "%s -> %s" % [action, _qa_recall_step(kind, arg)]
+		"commnode", "commdclick", "letterrow", "letterdrow", "blockrow":
+			# Round 895: left click (commdclick: double-click) a community
+			# view control by GetChild path from its root (700,55 Send msg;
+			# 74 the Letter tab), as a player's click.
+			var cids: Array = []
+			for b in arg.split(",", false):
+				cids.append(int(b))
+			var cw := _hud_panels._windows.get(HudPanels.GUILD_WINDOW_KEY) as GuildWindow if _hud_panels != null else null
+			var cc := TwoDtBuilder.find_path(cw.community_root, cids) if cw != null and cw.community_root != null else null
+			if kind in ["letterrow", "letterdrow", "blockrow"]:
+				# A row of the letter (block) list, 0 the top one.
+				var rl: Array = []
+				if cw != null and kind != "blockrow" and cw.letters != null:
+					rl = cw.letters.rows()
+				elif cw != null and kind == "blockrow" and cw.block != null:
+					rl = cw.block.rows()
+				cc = rl[int(arg)] if int(arg) < rl.size() else null
+			if cc == null or not cc.is_visible_in_tree():
+				_qa_input_report = action + " (not shown)"
+			else:
+				var cat := cc.get_global_rect().get_center()
+				_qa_push_click(cat, MOUSE_BUTTON_LEFT, true)
+				if kind == "commdclick" or kind == "letterdrow":
+					var dev := InputEventMouseButton.new()
+					dev.button_index = MOUSE_BUTTON_LEFT
+					dev.pressed = true
+					dev.double_click = true
+					dev.position = cat
+					dev.global_position = cat
+					dev.button_mask = MOUSE_BUTTON_MASK_LEFT
+					get_viewport().push_input(dev, true)
+					_qa_push_mouse(cat, MOUSE_BUTTON_LEFT, false, true)
+				_qa_input_report = "%s at %s" % [action, cat]
+		"alarmclick":
+			# Round 895: left click the letter alarm where it is drawn.
+			var al: Control = _hud_panels.letter_alarm if _hud_panels != null else null
+			if al == null or not al.is_visible_in_tree():
+				_qa_input_report = action + " (no alarm)"
+			else:
+				_qa_push_click(al.get_global_rect().get_center(), MOUSE_BUTTON_LEFT, true)
+				_qa_input_report = "%s at %s" % [action, al.get_global_rect()]
+		"commreport":
+			_qa_input_report = action + " " + (_hud_panels.qa_community_report() if _hud_panels != null else "{}")
 		"guildreport":
 			# Round 844: the guild window's state, for the QA log.
 			_qa_input_report = "%s %s" % [action, _hud_panels.qa_guild_report() if _hud_panels != null else "{}"]
@@ -27955,6 +28001,10 @@ func _on_chat_update(u: ChatNet.Update) -> void:
 	# (MEASURED once).
 	if HudChat.drops_own_copy(u.type, u.sender_name, NetClient.current_character_name):
 		return
+	# Round 895: the block pane's PC list drops its senders' lines (c:0x5871d0
+	# from the chat display c:0x876810: an exact, case-sensitive match).
+	if _hud_panels != null and u.sender_name != "" and _hud_panels.chat_blocked(u.sender_name):
+		return
 	# Round 839: type 9 is the stall window's chat module (0x778a10).
 	if u.type == StallNet.CHAT_TYPE:
 		if _hud_panels != null and _hud_panels.stall != null:
@@ -28309,6 +28359,13 @@ func _console_host() -> Dictionary:
 		# Round 814: /grantname -- the own grant name (0x7256).
 		"grant_name": func(nick: String) -> void: NetClient.send_guild_grant_name(nick),
 		"friend_ask": func(who: String) -> void: friend_ask(who),
+		# Round 895: /mute /unmute (0x730D) and /ban /unban (the PC list).
+		"whisper_block": func(op: int, who: String) -> void: NetClient.whisper_block(op, who),
+		"chat_block": func(add: bool, who: String) -> void:
+			if _hud_panels != null:
+				_hud_panels.chat_block(add, who),
+		"name_ok": func(who: String) -> bool: return CommunityBlock.name_ok(who),
+		"name_refusal": func() -> String: return _resolve_any_text("UIO_MSG_ERROR_CHARACTER_WRONGSTRING", "Invalid character name."),
 		"ground_probe": Callable(self, "_run_ground_probe"),
 		# Round 848: the prototype duel's commands (its native tab is gone),
 		# and the two settings only the debug panel used to set (OURS).

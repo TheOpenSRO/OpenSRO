@@ -949,6 +949,11 @@ func botMode(addr, name string, level int, accept bool, inviteName string, regis
 		// Round 839 (QA aid): a European bot (its race's default booth).
 		kit = europeKit
 	}
+	if botWeapon != 0 {
+		// Round 895 (QA aid): the new character's weapon, e.g. a cleric's
+		// staff for a cleric skill.
+		kit.Weapon = uint32(botWeapon)
+	}
 	b, err := connectAs(addr, strings.ToLower(name), name, level, kit)
 	if err != nil {
 		return err
@@ -1256,6 +1261,7 @@ func main() {
 	flag.DurationVar(&latOpts.attackTo, "attack-timeout", 5*time.Second, "latency: how long to wait for an attack's result")
 	questRace := flag.String("race", "china", "quest: the character's race, china or europe")
 	flag.StringVar(&botRace, "bot-race", "china", "bot (round 839): the bot's race, china or europe")
+	flag.IntVar(&botWeapon, "bot-weapon", 0, "bot (round 895): the new character's weapon (a character-creation weapon id); 0 keeps the race's")
 	questsDir := flag.String("quests-dir", "", "quest: the catalogue directory (export-refdata -mode quests)")
 	npcsCSV := flag.String("npcs-csv", "", "quest: the NPC table (export-refdata -mode npcs)")
 	npcposCSV := flag.String("npcpos-csv", "", "quest: the NPC placements (export-refdata -mode npcpos)")

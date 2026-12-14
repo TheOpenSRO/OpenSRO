@@ -1024,6 +1024,7 @@ func _init(builder: UiBuilder = null) -> void:
 	_builder = builder
 
 func _ready() -> void:
+	_wire_letters_net_895()
 	# A transparent full-screen container: it must not eat world clicks.
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1647,6 +1648,7 @@ func _guild_window() -> GuildWindow:
 	window.expel_requested.connect(func(who: String) -> void: guild_expel_requested.emit(who))
 	window.expel_refused.connect(func(code: int) -> void: guild_expel_refused.emit(code))
 	_wire_guild_844(window)
+	_wire_community_895(window)
 	# Round 844: the union pane (UnionPane) follows the union record.
 	if window.union_pane != null:
 		NetClient.guild_data.union.changed.connect(window.union_pane.on_union_changed)
@@ -2371,6 +2373,9 @@ func show_resurrect_offer(kind: int) -> void:
 	if _builder == null:
 		print("HudPanels: no layouts -- the resurrection offer is not built")
 		return
+	if kind == 8:
+		_show_rebirth_offer()
+		return
 	var box := ReviveBox.new()
 	if not box.build_offer(_builder, kind):
 		box.free()
@@ -2386,6 +2391,31 @@ func show_resurrect_offer(kind: int) -> void:
 		return
 	box.place_on(get_viewport_rect().size)
 	_qa_print_buttons(box, "RESURRECT")
+
+## Round 895: 0x3080 kind 8 ('rmut', c:0x88b11f) asks through the generic
+## box (GInterface 0x788270, AcademyMsgBox's MsgBoxSimple) titled
+## UIIT_STT_AGREEMENT_BOX with UIIT_MSG_MSGBOX_ASK_REBIRTH_MUTATION,
+## simple_msgbox_type 2. Only the dead window (box 3) was closed before it.
+## Its answer path was not read: Yes / No answer as kind 4's box does
+## (0x3080 {1, 1 | 0}, INFERRED).
+func _show_rebirth_offer() -> void:
+	var box := AcademyMsgBox.new()
+	if not box.build_academy(_builder, _builder.resolve_text("UIIT_MSG_MSGBOX_ASK_REBIRTH_MUTATION"), "UIIT_STT_AGREEMENT_BOX", "rmut"):
+		box.free()
+		return
+	box.name = RESURRECT_OFFER
+	var answer := func(yes: bool) -> void:
+		var b := get_node_or_null(RESURRECT_OFFER)
+		if b != null:
+			remove_child(b)
+			b.queue_free()
+		resurrect_answered.emit(yes)
+	box.yes.connect(func() -> void: answer.call(true))
+	box.no.connect(func() -> void: answer.call(false))
+	add_child(box)
+	if box.is_inside_tree():
+		box.centre_on(get_viewport_rect().size)
+		_qa_print_buttons(box, "RESURRECT")
 
 ## Takes the Revive prompt down (the revive came through, or a new prompt
 ## replaces it). Removed from the tree at once, so a prompt shown in the
@@ -10786,3 +10816,221 @@ func apply_academy_honor() -> void:
 	if window == null:
 		return
 	_set_label(window, "GDR_PI_HONOR_DATA", academy_honor_text(NetClient.academy, _resolve_ui("UIIT_STT_TC_CAMP_NOT_JOIN", "N/A")))
+
+# --- Round 895: letters, the letter alarm and the block list -------------------
+#
+# The community view's letter pane (CommunityLetters) and block pane
+# (CommunityBlock) send through NetClient; their lines go to World3D, which
+# owns the banner and the system line. READ (docs/protocol/friends.md, the
+# panes' own headers):
+# - 0xB309 {1} / 0xB30C {1, 0}: UIIT_MSG_LETTER_SENDOK on the centre banner
+#   (c:0x8820b0 -> 0x77b580; MEASURED "The note has been sent
+#   successfully."); a code goes to the system line through the code table
+#   (c:0x778190(0x14, code)). MEASURED: a letter to a name no character has
+#   shows nothing at all, so 0x640d has no line here.
+# - 0xB308 {1}: the read view filled (c:0x886170); 0xB30A {1}: the letter
+#   gone (c:0x882130).
+# - 0x3B07 kind 8: the letter added, and the alarm unless the community view
+#   is up on the letter pane (c:0x886697); kind 9: "You have a new message."
+#   on the centre banner (c:0x886702).
+# - 0xB30D: CommunityBlock.on_result; the list itself from the world entry.
+
+## A centre-banner line (the letter pane's refusals and successes).
+signal community_banner(text: String)
+## A system line (the block pane's results, the letter codes).
+signal community_system_line(text: String)
+
+var letter_alarm: LetterAlarmGuide = null
+
+func _community_text(key: String) -> String:
+	var t := _builder.resolve_text(key) if _builder != null else ""
+	return t if t != "" else key
+
+func _letter_code_line(code: int) -> void:
+	var key := str(LetterNet.CODE_TEXTS.get(code, ""))
+	if key != "":
+		community_system_line.emit(_community_text(key))
+
+func _letters() -> CommunityLetters:
+	var w := _windows.get(GUILD_WINDOW_KEY) as GuildWindow
+	return w.letters if w != null else null
+
+func _block() -> CommunityBlock:
+	var w := _windows.get(GUILD_WINDOW_KEY) as GuildWindow
+	return w.block if w != null else null
+
+func _wire_letters_net_895() -> void:
+	NetClient.letter_list_received.connect(func(v: Variant) -> void:
+		var l := _letters()
+		if l != null and v is Array:
+			l.set_list(v))
+	NetClient.letter_read_result.connect(func(r: Dictionary) -> void:
+		if not bool(r.get("ok", false)):
+			_letter_code_line(int(r.get("code", 0)))
+			return
+		var l := _letters()
+		if l != null:
+			l.show_read(int(r.get("index", -1)), str(r.get("text", ""))))
+	NetClient.letter_send_result.connect(func(r: Dictionary) -> void:
+		if bool(r.get("ok", false)):
+			community_banner.emit(_community_text("UIIT_MSG_LETTER_SENDOK"))
+		else:
+			_letter_code_line(int(r.get("code", 0))))
+	NetClient.letter_delete_result.connect(func(r: Dictionary) -> void:
+		if not bool(r.get("ok", false)):
+			_letter_code_line(int(r.get("code", 0)))
+			return
+		var l := _letters()
+		if l != null:
+			l.remove_letter(int(r.get("index", -1))))
+	NetClient.letter_multi_result.connect(func(r: Dictionary) -> void:
+		var l := _letters()
+		if bool(r.get("ok", false)):
+			# c:0x895530: per-name failures are read and dropped.
+			if (r.get("failed", []) as Array).is_empty():
+				community_banner.emit(_community_text("UIIT_MSG_LETTER_SENDOK"))
+				if l != null:
+					l.unlock_send()
+			return
+		_letter_code_line(int(r.get("code", 0)))
+		if l != null:
+			l.unlock_send())
+	NetClient.letter_arrived.connect(_on_letter_arrived)
+	NetClient.letter_unread.connect(func(_n: int) -> void:
+		community_banner.emit(_community_text("UIIT_MSG_LETTERERR_UNKNOWNLETTER")))
+	NetClient.whisper_block_result.connect(func(r: Dictionary) -> void:
+		var b := _block()
+		if b != null:
+			b.on_result(int(r.get("op", 0)), int(r.get("result", 0)), str(r.get("name", "")))
+			return
+		# The window not built yet: the line all the same (c:0x89c3a0).
+		var res := int(r.get("result", 0))
+		var key := str(LetterNet.BLOCK_OK_TEXTS.get(int(r.get("op", 0)), "")) if res == 0 else str(LetterNet.BLOCK_TEXTS.get(res, ""))
+		if key != "":
+			community_system_line.emit(_community_text(key).strip_edges().replace("%s", str(r.get("name", "")))))
+	NetClient.whisper_block_list.connect(func(names: Array) -> void:
+		var b := _block()
+		if b != null:
+			b.set_server_list(names))
+
+func _wire_community_895(window: GuildWindow) -> void:
+	var l := window.letters
+	if l != null:
+		l.list_requested.connect(func() -> void: NetClient.letter_list())
+		l.read_requested.connect(func(i: int) -> void: NetClient.letter_read(i))
+		l.send_requested.connect(func(to: String, t: String) -> void: NetClient.letter_send(to, t))
+		l.multi_requested.connect(func(k: int, n: Array, t: String) -> void: NetClient.letter_multi(k, n, t))
+		l.delete_requested.connect(func(i: int) -> void: NetClient.letter_delete(i))
+		l.banner_requested.connect(func(key: String) -> void: community_banner.emit(_community_text(key)))
+		l.system_line_requested.connect(func(key: String) -> void: community_system_line.emit(_community_text(key)))
+		l.alarm_cleared.connect(func() -> void: set_letter_alarm(false))
+		NetClient.guild_data.changed.connect(l.enable_multi_buttons)
+	var b := window.block
+	if b != null:
+		b.block_requested.connect(func(op: int, who: String) -> void: NetClient.whisper_block(op, who))
+		b.system_line.connect(func(t: String) -> void: community_system_line.emit(t))
+		b.set_server_list(NetClient.last_block_list)
+
+## 0x3B07 kind 8.
+func _on_letter_arrived(letter: LetterNet.Letter) -> void:
+	var w := _windows.get(GUILD_WINDOW_KEY) as GuildWindow
+	var l := w.letters if w != null else null
+	if l != null and l.loaded:
+		l.add_letter(letter)
+	var pane := l.pane() if l != null else null
+	var up := w != null and w.visible and w.is_community_view() and pane != null and pane.is_visible_in_tree()
+	if not up:
+		set_letter_alarm(true)
+
+## QA (round 895): the letter and block panes and the alarm as one line.
+func qa_community_report() -> String:
+	var parts: Array = ["alarm=%s" % letter_alarm_shown()]
+	if letter_alarm_shown():
+		parts.append("alarm_rect=%s" % letter_alarm.get_global_rect())
+	var l := _letters()
+	if l != null:
+		var rows: Array = []
+		for row in l.rows():
+			var idx := int(row.get_meta("letter_index", -1))
+			if idx < 0:
+				continue
+			var s := TwoDtBuilder.child(row, CommunityLetters.ROW_SENDER)
+			var d := TwoDtBuilder.child(row, CommunityLetters.ROW_DATE)
+			var st := s.get_node_or_null(TwoDtBuilder.TEXT_NODE) as Label if s != null else null
+			var dt := d.get_node_or_null(TwoDtBuilder.TEXT_NODE) as Label if d != null else null
+			rows.append("%s|%s|%s%s" % [st.text if st != null else "?", dt.text if dt != null else "?",
+				"bold" if CommunityLetters.row_bold(row) else "plain", "|sel" if GuildWindow.row_selected(row) else ""])
+		var cnt := TwoDtBuilder.child(l.pane(), CommunityLetters.COUNT)
+		var cl := cnt.get_node_or_null(TwoDtBuilder.TEXT_NODE) as Label if cnt != null else null
+		parts.append("letters=%s count='%s' pane=%s" % [rows, cl.text if cl != null else "?", l.pane() != null and l.pane().is_visible_in_tree()])
+		if l.frame_shown():
+			var cap := TwoDtBuilder.child(l.frame(), CommunityLetters.F_CAPTION)
+			var capl := cap.get_node_or_null(TwoDtBuilder.TEXT_NODE) as Label if cap != null else null
+			var to := TwoDtBuilder.child(l.frame(), CommunityLetters.F_TO) as LineEdit
+			parts.append("frame='%s' to='%s' text='%s' reading=%s rect=%s locked=%s" % [capl.text if capl != null else "?",
+				to.text if to != null else "?", l.text_edit.text if l.text_edit != null else "?", l.reading, l.frame().get_global_rect(), l.send_locked()])
+	var b := _block()
+	if b != null:
+		var bc := TwoDtBuilder.child(b.pane(), CommunityBlock.COUNT)
+		var bcl := bc.get_node_or_null(TwoDtBuilder.TEXT_NODE) as Label if bc != null else null
+		parts.append("block server=%s pc=%s pc_tab=%s count='%s' sel='%s' pane=%s" % [b.server_names, b.pc_names, b.pc_tab,
+			bcl.text if bcl != null else "?", b.selected, b.pane() != null and b.pane().is_visible_in_tree()])
+	for n in ["LetterDeleteConfirm", "BlockRemoveConfirm", "BlockAddInput", "ResurrectOffer"]:
+		if get_node_or_null(n) != null:
+			parts.append("box=" + n)
+	return " ".join(parts)
+
+## Whether chat from `sender` is dropped: the block pane's PC list.
+func chat_blocked(sender: String) -> bool:
+	var b := _block()
+	if b != null:
+		return b.chat_blocked(sender)
+	return sender != "" and CommunityBlock.load_pc_list().has(sender)
+
+## /ban and /unban (c:0x7af081 / 0x7af0f9): the PC list, not saved on that
+## path (READ; OURS: saved, as the pane's own add does).
+func chat_block(add: bool, who: String) -> void:
+	var b := _block()
+	if b == null:
+		var w := _guild_window()
+		b = w.block if w != null else null
+	if b == null:
+		return
+	if add:
+		if not CommunityBlock.name_ok(who) and not who.begins_with("*"):
+			community_system_line.emit(_community_text("UIO_MSG_ERROR_CHARACTER_WRONGSTRING").replace("\\n", "\n"))
+			return
+		b.pc_add(who, true)
+	else:
+		b.pc_remove(who, true)
+
+## The letter alarm in the alarm column: the first slot, or the third while
+## the quest guide holds the first (the chest icon keeps the second, OURS).
+func set_letter_alarm(on: bool) -> void:
+	if not on:
+		if letter_alarm != null:
+			letter_alarm.visible = false
+		return
+	if letter_alarm == null:
+		letter_alarm = LetterAlarmGuide.new(_builder)
+		letter_alarm.clicked.connect(open_letters_from_alarm)
+		add_child(letter_alarm)
+	var slot := 0
+	var qg := get_tree().root.find_child("QuestInfoGuide", true, false) as Control if is_inside_tree() else null
+	if qg != null and qg.visible:
+		slot = 2
+	letter_alarm.position = QuestInfoGuide.slot_position(get_viewport_rect().size, slot) - get_global_transform().origin
+	letter_alarm.visible = true
+
+func letter_alarm_shown() -> bool:
+	return letter_alarm != null and letter_alarm.visible
+
+## The alarm's click (c:0x711930): the community view up on its Letter tab.
+func open_letters_from_alarm() -> void:
+	set_letter_alarm(false)
+	var w := _open_guild_window("community")
+	if w == null:
+		return
+	var tab := TwoDtBuilder.child(w.community_root, 74) if w.community_root != null else null
+	if tab != null:
+		TwoDtBuilder.click_tab(tab)
