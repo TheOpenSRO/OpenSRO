@@ -2087,7 +2087,7 @@ leg. The lock is per session, so a stalled client holds up only its own replies 
     the first attacker is kept as the target. So when that player leaves the zone or the world,
     the monster goes by the `0x23` exit even while a second player's keep-up is on it. The second
     player's next blow holds it again; in between, IDLE's roam check sends a monster strayed past
-    the radius home. The engine's retarget is the threat table's (mob-threat-retarget).
+    the radius home. The engine's retarget is the threat table's (mob-threat-retarget, built in round 894).
   - **A drift the stop at the blow leaves open.** The OpAttack handler measures the reach
     (`firstSwingInReach`) without the runtime's lock, and `noteStruck` stops the monster only after
     `performAttack`'s `ApplyDamage`. A tick whose `StepAll` lands between the two still moves the
@@ -2566,7 +2566,7 @@ makes no swing at all for a species with no skill row, above, and every roster s
 `BATTLE::OnEnter`'s timers 3/4, gathering and slot-11 call, `BATTLE::OnLeave` (its `ResetThreat`'s
 threat seats; the armed pick's clear IS modelled since round 555, `leaveBattle`), the aggro link
 (modelled in round 553, "The aggro link: the runtime (round 553)", below), the
-attacker accounting, the threat table's retarget rules (mob-threat-retarget), and every
+attacker accounting, the threat table's retarget rules (mob-threat-retarget, built in round 894), and every
 "not modelled" item of round 545's section.
 
 **The live check** (`OPENSRO_QA_ATTACK_RETREAT`, a client QA hook added this round: once the
@@ -3286,7 +3286,7 @@ above):**
 comment. `session/monsterai.go`: `MonsterAIConfig.Parties`, `linkAggro`, its call in `onStruck`
 under `a.battle`, the header. `cmd/server`: the party hub passed, the battle-on boot line.
 `orphans_test.go`: `AggroLinkCount` and `LevelScaledRadius` removed (called now); `AggroLinkHate`
-stays listed for mob-threat-retarget.
+stays listed for mob-threat-retarget (built in round 894).
 
 **Stand-ins, each disclosed at its line:**
 
@@ -3296,7 +3296,7 @@ stays listed for mob-threat-retarget.
   (round 555): `CreditAttacker` `0x5473c0` returns 1 -- drop -- for a code-0 record whose hate
   lands below 1, and `CAIState::OnAttacked` only `SetTarget`s and `ChangeState(3)`s when `+0xec`
   returns 0, so a zero-hate first blow would not even engage its victim -- and round 546's BATTLE
-  entry on every blow already assumes a blow engages. The magnitudes are mob-threat-retarget's, and
+  entry on every blow already assumes a blow engages. The magnitudes are mob-threat-retarget's (built in round 894), and
   no hate is forwarded (`ai.AggroLinkHate` is not called).
 - **A party is two or more.** The engine tests only the party pointer, but never creates a party
   of one; OpenSRO's create path does (round 485's reading, `killExpFor`).
@@ -3452,7 +3452,7 @@ mismatched).
   a monster that had never armed one. When the engine clears `+0x44` between two swings of ONE
   fight (at Execute, or at the action's end) is still not read, only that `Handler_0e8` reads the
   armed pick before it asks for a new one; the rest of `ResetThreat` has no counterpart in a brain
-  (the threat table is mob-threat-retarget's; the target, one of the seats, is zeroed by IDLE's
+  (the threat table is mob-threat-retarget's (built in round 894); the target, one of the seats, is zeroed by IDLE's
   `OnEnter` through `SetTarget(0)`), and the cooldown is the action machine's and persists;
 - **the `att` percent unapplied** (mob-monster-att-percent);
 - **a zero-`att` skill lands 0**, pushed as a 0-damage `OpMonsterAttacked` (unblocked, no

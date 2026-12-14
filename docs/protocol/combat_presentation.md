@@ -139,6 +139,12 @@ Client (`World3D.gd`, `audio_anim/anim_sounds.gd`, `world/combat_facing.gd`):
   Basic_Code, and its hit sound keys by it too.
 - A monster's blow on this player moves the HUD's HP and the dead state at
   the blow's landing (the clip's hit event), not when the push arrives.
+- Round 894: every swing's clip -- the player's, another's, a monster's --
+  is a decoration clip faded in over 200 ms with its clock standing
+  (animation_mixer.md, the one-shot), so a blow lands at 200 ms + the hit
+  event's key time after the attack's message: the sword's first at 400, a
+  Mangyang's ATTACK02 on the player at 1021 (docs/WORLD_ISSUES.md, round
+  894, with the MEASURED times).
 - Hit sounds 100 ms after the landing; no number and no hit reaction for a
   blow that dealt nothing.
 - The keep-up's refusal walks the player back into reach and clicks again,

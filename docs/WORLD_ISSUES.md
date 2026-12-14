@@ -7483,6 +7483,168 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-fourth round: combat feel -- a blow lands when the original's does, monsters switch targets by threat and knock players down and back, and hits, blocks and criticals roll by the original's rules
+
+The user approved the combat-feel round ("go ahead"), with "Also you need to fix the bug where the
+gold drops before the attack is finished. It kind of ruins the immersion of the game and the
+original doesn't behave that way as far as I know" and "just making sure you're matching the
+original game as much as possible". Kept as they are (OURS): round 893's loot-with-death rule
+(`DropHold`) and the dead state.
+
+### 1. When the blow lands (client `ClipMixer`, `SkillDeco`, World3D)
+
+- **READ (sro_client.exe).** The attack's message 0xB070 starts the caster's skill decoration in
+  the frame it is handled (`FUN_008a5fd0` -> `FUN_00a54f00`; no player test, so a monster's swing
+  takes the same path). A plain swing is its weapon's base attack skill (SKILL_CH_SWORD_BASE...),
+  whose skillaniset2 row has no READY and no WAIT, so SHOT is played at once
+  (`FUN_00a534d0` / `FUN_00a53480`): `vslot 0xb4(group, type, 200, 200, 0, rate, 1.0)`, through
+  `CCompChar::FUN_00c25780` to the mixer's one-shot (`FUN_00c732b0`: fade-in A = 200, fade-out
+  B = 200). The one-shot's update (`CRTAniOneShot::vslot_002` 0xc749a0) takes the frame's ms off the
+  fade while more than a frame is left and sets bit 2 (0xc74a4c..0xc74a9e); `test bl,2 / jne`
+  (0xc74aba) then skips **both the clock step and the event dispatch**; the frame the fade ends
+  steps the clip by `dt - rem` (0xc74aa0), at `rate x dt` (rate `100 / param 140` = 1.0,
+  `FUN_0050f1b0`). So a type-1 (hit) event at key time `e` fires at `200 + e` ms after the message,
+  and with it the number, the hit reaction, the HP bar and, for a killing blow, the death
+  (`FUN_00a49290`, round 785). ActionDuration, CastingTime and the record's +0x7a / +0x44 / +0xf8 do
+  not enter it. The stance snaps in with no fade (`FUN_00a59fc0` -> `FUN_00a592f0(0)`).
+- **MEASURED** (frames at about 21 fps, ms after the swing's 0xB070; median [range] n):
+
+  | Weapon | Key time of the first hit event | Target's HP bar falls | Number shows | Second hit's bar |
+  |---|---|---|---|---|
+  | Sword (2 hits) | 200 / 201 / 266, then ~566 | 524 [449-646] 5 | 628 [522-713] 4 | 925 [860-965] 4 |
+  | Blade | the sword's clips | 514, 558 | 514, 608 | 822, 899 |
+  | Fist | 128..222 | 499 [434-507] 4 | 537 [433-555] 3 | - |
+  | Spear | 299 / 338 / 352 (549) | 627 [562-832] 3 | 609, 881 | - |
+  | Glaive | the spear's | 597 [571-633] 4 | 581, 633 | - |
+  | Bow | 445 | 841 [794-881] 4 | 882 | - |
+
+  The struck monster flinches on the frame the bar falls. A monster's blow on the player shows
+  1047 [992-1081] (HP text) / 1062 [865-1092] (number) ms after its 0xB070. A killing blow's body
+  starts to fall 46..247 ms (median ~67) after its number; the server's HP push arrives 6..20 ms
+  after the message, but the client shows nothing until the hit event.
+- **The fix.** `ClipMixer._step_shot` stands a one-shot's clock at its first frame while it fades
+  in and plays the rest of the frame the fade ends (all one-shots, as the READ update does; the pick-
+  up, emotes and the fidget fade in too, so their clips now start that much later).
+  `ClipMixer.SKILL_IN_MS` / `SKILL_OUT_MS` (200 / 200) are passed for the own and PvP plain swings
+  and every decoration clip; `SkillDeco` fires a phase clip's events and ends it `CLIP_IN_MS` (200)
+  later; `World3D._play_once` takes a `lead_in` for other bodies' decoration clips and monster
+  swings (the clip's first frame held, crossfaded from what the body was playing, the length
+  returned counting it); `_monster_strike_seconds` is `200 + e`. The death hold
+  (`MonsterBodies.hold_for_kill`) and DropHold follow the landing unchanged: the gold still lands
+  as the body starts to fall.
+- **Ours, before and after** (the client's combat trace, ms after the attack result; real clicks on
+  Mangyangs, level 39, sword):
+
+  | | Before | After | READ `200 + e` | MEASURED |
+  |---|---|---|---|---|
+  | Own sword blow (clip 01/02/04, e 200) | 200 | 400 | 400 | 524 (bar) |
+  | Own sword blow (clip 03, e 266) | 266 | 466 | 466 | |
+  | Killing blow: death and drops | 200 | 400 (drops held, shown at the fall) | 400 | fall ~+67 after the number |
+  | Mangyang ATTACK01 on the player (e 651) | 651 | 851 | 851 | |
+  | Mangyang ATTACK02 on the player (e 821) | 821 | 1021 | 1021 | |
+
+- **OPEN.** The measured times run 75..160 ms past `200 + e` for players' swings (more, and more
+  scattered, for monsters'; the bow's +196 is likely the arrow's flight, INFERRED). Frame
+  quantisation explains part of it; no code delay for the rest was found. Not read: whether a
+  one-shot added mid-frame gets its first update that frame, whether a monster's spawn-time param
+  140 changes its clip rate, and what the one-shot record's `+0x3c` is. Also OPEN: the swing
+  cadence. MEASURED, one 0xB070 to the next is the base skill's ReuseDelay plus about 100..130 ms
+  (sword 1326 against 1200, fist 1634 / 1500, spear 1268 / 1166, bow 934 / 840); OpenSRO's keep-up
+  repeats at the ReuseDelay itself (1201 MEASURED here). Its cause is unread, so it is unchanged.
+
+### 2. Threat and hate retarget (server `ai/threat.go`, `ai/battle.go`, `session/skillhate.go`, `session/monsterai.go`)
+
+- **READ (server).** Hate is computed per hit inside `Combat_ResolveDamage`'s hit loop
+  (s:0x5903ec..0x590589, back edge s:0x590616) on an accumulator at res+0x1c that carries across
+  hits, so the multipliers compound: `hate += hitDmg`, `chop(uint(hate) x (1 + uint(v1)/100)) + v0`
+  with `tant` (else `tnt2`), then `chop(hate x (1 + p187/100))`. The FPU is set to chop (`or eax,
+  0xc00`), values widen unsigned (2^32 at 0xb45ba4); a blocked hit (kind 2, s:0x58f0ef) adds none.
+  The record (s:0x593800): `dtnt` takes from both hate and percent; it is posted only when damage,
+  hate or percent is non-zero; DoT ticks post none. The first blow outside BATTLE links with the raw
+  hate, then books `ftol(raw x 1.15f)` (s:0x558ea0); in BATTLE the raw hate is credited. Rule 2
+  seats the challenger when ResolveTarget's answer differs from the target; a third attacker takes
+  the seat only if it stands farther than the current target. The next-attack interval
+  (s:0x5619e0) is the last drawn skill's ReuseDelay plus `rand % (J + 1)`, 0 before the first draw.
+- **Built.** Every blow credits the struck monster's own two-seat table in landing order; in BATTLE
+  the tactics row's rule decides (0 keep, 1 the latest attacker, 2 by hate with the idle window of
+  two attack intervals and the farther third attacker); a retarget re-aims the chase; the aggro link
+  forwards hate (a linked neighbour already in BATTLE only credits); acquisition seats its target at
+  hate 0; the table clears on IDLE / WANDER / HOMING and on leaving BATTLE. The old global map and
+  `addSkillHate` are gone. Behind `-monster-battle`, as before.
+- **OURS.** Rule 2 for a species with no tactics row (the rule of 1394 of 1743 rows, 15967 of 16381
+  nest placements); up to 64 blow records per monster per tick; a DoT tick still engages an idle
+  monster (in BATTLE it credits nothing); the interval is armed for a species with no skill list;
+  the link's 0.5 ratio. INFERRED: a pet's blow names the pet. OPEN: the weapon hate terms
+  (pwtt/mwtt, +0x3d4/+0x3d8), the link-skill share (`FUN_005a03a0`), the record's attacker under
+  `dtnt` with param_3+0x14 set, the immobile-monster guard, the debuff hate-1 condition
+  (+0x2dc/+0x2e0).
+- **QA.** Two bots (`partybot -mode threat`): A tags a level-20 monster and stops; B keeps hitting.
+  The server's trace: `retargets 1 -> 2 (rule 2, ...)`, B ending at hate 51 against A's 2; the bots
+  saw OpMonsterAttacked aimed at A twice, then at B ten times, and the chase legs after the switch.
+  With both attacking, the monster swaps each time one passes the other by a point (the READ rule).
+
+### 3. Monsters knock players down and back (server `combat/knock.go`, `species/knock.go`, `session/monsterknock.go`; client `PlayerKnock`, World3D)
+
+- **READ.** A monster skill with `ko` knocks the player down with chance
+  `min(75, round(ko1 x 2 x ko0 / (level + ko0)))` %; else `kb` knocks her back with `kb0` %. A
+  knockdown puts the body 20 units away and holds it KO_RecoverTime (3000 for every character row)
+  + the skill's ActionDuration + 500 ms; a knockback slides `kb1` units and holds 2 s. Nobody is
+  knocked on a block, seated, changing motion or already down. The wire is the 0xB070 hit block's
+  kind 4/5; the client puts the body for kind 4 (state 4: clips 62 / 63, 64 on a hit while down, 65
+  standing up after KO_RecoverTime + 500 ms on its own timer) and slides it at 250 units/s for kind
+  5. A downed body is no target without `da`. No camera shake when a monster knocks the own player
+  (`FUN_00a49290` shakes only for the own player's blows -- correcting this round's first reading).
+- **Built.** `KnockOf` reads `ko` / `kb` / `da` from the skill row's Params block; `monsterStrike`
+  rolls and applies the knock (Relocate, cancelled actions); the AI waits on a downed target; walk,
+  attack and `ao`/`pw` skills are refused while down. The client draws it on the own body and others
+  (62 over the 63 loop, 64, 65 with a 200 ms fade, the 250 u/s slide) and holds input while down.
+  Two fixes QA found: the own body no longer sends a placement from half way through a server slide
+  (`_sync_move_order` skips while `_own_slide_active()`), and an observer's walk no longer pulls
+  another player's knockback back to its start.
+- **OURS.** The knock rides `OpMonsterAttacked` as a 15-byte suffix (kind, region, point) after the
+  blow list (an older decoder stops before it); the chance memory kinds 0xD4 / 0xD5; the counter path
+  never knocks; the knocking blow plays 62 rather than 64; potions are allowed while down. By READ
+  the client stands up after 3.5 s while the server holds 3.5 s + ActionDuration (4436 ms for a
+  golem's 12130), so the player stands about 0.9 s before she can act. OPEN: the push is not clipped
+  against the navmesh; chardata+0xe in the gate; knocks between players.
+- **QA** (`OPENSRO_QA_KNOCK_PERCENT=100`, a golem's `ko` and a wolf's `kb` skill, a second client
+  watching): the server's `kind=knockdown ... hold_ms=4436` and `kind=knockback ... hold_ms=2000`, the
+  own body's `KNOCK down the player ... clip 62 ... stand-up in 3500 ms`, a walk and an attack not
+  sent while down, `KNOCK stand-up ... clip 65` 3.5 s later; the second client drew both on the other
+  body. Frames: standing, lying, up again.
+
+### 4. Hit, block and critical (server `combat`, `buff/stats.go`, `session/combat.go`, `session/monsterstrike.go`)
+
+- **READ.** There is no miss roll. `Combat_ResolveDamage` (s:0x58e5f0) rolls the critical, the
+  defence skip on p188, the block, `ck`, the knockdown and the knockback; attack rate p11 against
+  parry p9 only places the blow in its range (s:0x40fdd0). A monster publishes p9 = col 75, p10
+  (block) = col 76, p11 = col 77, p12 (critical) = col 78 (`GObjMob_PublishStats` s:0x4c3730). The
+  critical is `round(p12) & 0xff + round(p12 x cr1 / 100) + cr0`, physical blows only, once per
+  cast, divided by the defender's p57; the block (only when `ck` is 0) is `round(p10) +` the ONE
+  param the blow's type selects (`SelectParamByDamageType` s:0x410c20: 136/137/138/139, physical
+  before magical, axis 1 before axis 2; no axis bit, 0), divided by `1 + p56/100`.
+- **Built.** Monsters block on col 76 (it was never set); a monster's blow is placed against the
+  player's whole parry rate, 10 + level + armour (a naked character is no longer a uniform roll); a
+  monster's attack rate takes its debuffs and darkness; a monster's critical is col 78 plus its
+  skill's `cr`; the block bonus is the one param the blow's type selects; a pet's parry is its col
+  75 (in `mobcos.go` and `jobpvp.go`, which used other terms).
+- **MEASURED** (seeded simulations, 20,000 fights each). Blows to take 1000 HP from a naked
+  same-level player: Mangyang 54.94 -> 52.97, Weasel 26.56 -> 25.51, Earth Ghost 4.86 -> 4.16. Hits
+  to kill a blocking monster (block 0 -> 20 %): Niya Royal Guard 23.21 -> 29.01, Niya General 28.63
+  -> 35.79, Thief NPC (L49) 8.76 -> 10.96. Col 76 is non-zero on 939 rows, 934 of them thief and
+  hunter NPCs; the field roster reads 0.
+- **OURS / OPEN.** A mask the export does not carry keeps p136. OPEN: the 15 rows with col 75 or 77
+  at 0; a pet's own stat publisher (its col 75 and no p56/p57 are INFERRED); darkness on a monster
+  (INFERRED from the character's write); `ck` (it must skip the block when modelled); the defender's
+  `+0xd2c`; a pet's swing still rolls uniformly.
+
+### Gates
+
+- Server: `go build ./...`, `go vet`, `gofmt -l` (nothing), `go test -count=1 ./...` -- 100
+  packages ok, on the merged tree.
+- Client: `check` ALL LOAD (1186 scripts, 9 scenes); `tests` 456 suites, every one passing (the
+  known load-flaky `buff_persist_test` and `seated_spawn_test` pass alone).
+
 ## Eight-hundred-and-ninety-third round: players drop items and gold on the ground, item buffs wait out a relog with their time paused, the resurrection scroll and speed items checked, and a kill's gold waits for the killing blow
 
 The user approved "A bundle of small gameplay gaps, so several '❌ Not yet' rows in FEATURES become

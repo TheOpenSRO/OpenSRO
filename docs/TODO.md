@@ -296,10 +296,11 @@ Find all the effects this applies to and what exact times they trigger."
       slot-7 item's TypeID3/4 and count, 0x300e, spent `cnsm[2] x mc[1]` after the blow, 0x3201.
       OpenSRO keeps no count on a worn item (the kit puts arrows in the bag). Needs a quantity on
       the worn ammo slot, then the gate and the spend.
-- [ ] **Hate retarget**: the threat table is credited (`session/skillhate.go`, `tant`/`tnt2`/
-      p187), but the monster AI faces its first attacker; wiring `ai.ThreatTable.Resolve` into the
-      BATTLE tick is the AI lane's `mob-threat-retarget`.
-- [ ] **Monster skills on players**: an AI-cast row's `efr` area, `ko`/`kb` on a player and the
+- [x] **Hate retarget**: built in round 894 -- every blow credits the struck monster's own threat
+      table (per hit, chopped, `tant`/`tnt2`/p187, minus `dtnt`) and the BATTLE tick retargets by
+      the tactics row's rule (`session/monsterai.go`; docs/WORLD_ISSUES.md, round 894).
+- [ ] **Monster skills on players** (`ko`/`kb` on a player: built in round 894,
+      `session/monsterknock.go`): an AI-cast row's `efr` area, `ko`/`kb` on a player and the
       action block on `OpMonsterAttacked` (the AI lane's `monsterStrike`); READ shapes in
       skill_targets.md / skill_attack.md.
 - [ ] **Stealth, detection, transforms, summons, traps** (`hide` 47, `dttp` 36, `msch` 12, `summ`
@@ -667,7 +668,7 @@ In order. Each is checked off here when it ships in a release, with its round in
         1.15f x it (round 537's correction of round 258's "damage": the link zeroes the record's
         damage (+4) at `0x547797`; `CreditAttacker` `0x5473c0`, `OnAttacked` `0x558ebd..0x558ecc`)
         -- is not carried: OpenSRO's blows have no hate value, and the magnitudes wait on
-        mob-threat-retarget. Live check not feasible with one driven client.
+        mob-threat-retarget (carried since round 894). Live check not feasible with one driven client.
       - Then the threat table's retarget rules (round 259, `ai.ThreatTable`, mob-threat-retarget),
         the AI-skill triggers (round 260, mob-ai-skill-triggers; the second attack skill is built,
         round 554) and the HOMING wobble. ~~The server-side blocked probe that stops legs crossing

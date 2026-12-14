@@ -123,8 +123,8 @@ Every field nest of the game populated, with retail AI, uniques and drops.
 | Wander, chase and leash | ✅ Supported | Idle wander, battle chase, return home when pulled too far; a monster stands through each swing before it follows, re-aims its chase as the original does and backs off a target it stands inside; a chaser that comes within reach between server ticks swings, as the original's every-frame reach test does |
 | Aggro on sight | ✅ Supported | Aggressive monsters notice nearby players; detection radius is an estimate |
 | Linked aggro | ✅ Supported | Nearby monsters join when a party member attacks, as retail |
-| Threat / hate retarget | 🟡 Partial | Threat is tracked but monsters stay on their first attacker |
-| Monster skills | 🟡 Partial | Monsters cast skills and statuses with their retail effects (ice pillars, ice stars, thrown stones); area hits and knockback on players missing |
+| Threat / hate retarget | ✅ Supported | Monsters turn on whoever has hurt them most, by the original's threat rules; linked monsters share the hate |
+| Monster skills | 🟡 Partial | Monsters cast skills and statuses with their retail effects (ice pillars, ice stars, thrown stones) and knock players down and back; area hits on players missing |
 | Field uniques | ✅ Supported | Tiger Girl, Uruchi, Isyutaru, Yarkan, Shaitan, Cerberus, Ivy, with summons |
 | Unique rotation | ✅ Supported | Uniques respawn on retail windows across their retail spawn spots |
 | Unique notices | ✅ Supported | Server-wide 'appeared' and 'killed by' notices |
@@ -148,9 +148,9 @@ Retail auto-attack, skills, statuses and berserk; PvP limited to duels and job P
 | Imbues and passives | ✅ Supported | Imbues add elemental damage; passive skills apply their stats |
 | Passive skills | ✅ Supported | Passives apply their stats |
 | Heals | 🟡 Partial | Flat, percent and area heals; weapon-scaled cleric heals missing |
-| Critical, block, evade | 🟡 Partial | Player rolls retail; monster hit and evade rates are estimates |
-| Damage numbers | ✅ Supported | Retail damage text art, colours, critical/block/resist and motion |
-| Knockdown and knockback | 🟡 Partial | Players can knock monsters down/back; monsters cannot do it to players |
+| Critical, block, evade | ✅ Supported | Retail rules both ways: attack and parry rates place each blow, monsters block and land criticals at their own rates |
+| Damage numbers | ✅ Supported | Retail damage text art, colours, critical/block/resist and motion, shown when the swing's blow lands, as the original times it |
+| Knockdown and knockback | 🟡 Partial | Players and monsters knock each other down and back; not yet between players |
 | Death and resurrection | ✅ Supported | Dead state; revive in town, or on the spot up to level 10 |
 | Resurrection skill | 🟡 Partial | Server supports it; client has no accept box yet |
 | Resurrection scroll | ✅ Supported | 🆕 Use one from the bag or the quick bar while dead: you stand up where you fell and get the scroll's share of the lost EXP back |
