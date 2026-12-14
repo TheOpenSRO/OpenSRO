@@ -14434,6 +14434,10 @@ func _on_item_drop_requested(at: Vector2, item_id: int, inventory_slot: int, ico
 		return
 	var slot := _hud_underbar.slot_index_at(at)
 	if slot < 0:
+		# Round 893: off the bar, on the world: the drop's question
+		# (CGInterface::vslot_028 c:0x78abe0, HudPanels.ask_drop_item).
+		if not _hud_underbar.get_global_rect().has_point(at) and _hud_panels != null and inventory_slot >= 0:
+			_hud_panels.ask_drop_item(inventory_slot, item_id)
 		return
 	_quickslot_skills.erase(slot)
 	_quickslot_actions.erase(slot)

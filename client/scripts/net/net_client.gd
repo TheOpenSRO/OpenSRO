@@ -1620,6 +1620,17 @@ func deposit_retail(src: int, dst: int, npc: int) -> void:
 	_item_op_kinds.append("item")
 	_send(ItemOpNet.OP_MOVE, ItemOpNet.encode_deposit(src, dst, npc))
 
+## Round 893: puts bag slot src's whole stack down on the ground (0x7034
+## type 7).
+func drop_item(src: int) -> void:
+	_item_op_kinds.append("item")
+	_send(ItemOpNet.OP_MOVE, ItemOpNet.encode_drop_item(src))
+
+## Round 893: puts amount gold down on the ground (0x7034 type 0x0A).
+func drop_gold(amount: int) -> void:
+	_item_op_kinds.append("item")
+	_send(ItemOpNet.OP_MOVE, ItemOpNet.encode_drop_gold(amount))
+
 ## Buys entry index (0 = the oldest) of the buy-back list back (0x7168).
 func buyback_retail(npc: int, index: int) -> void:
 	_send(ItemOpNet.OP_BUYBACK, ItemOpNet.encode_buyback(npc, index))

@@ -77,7 +77,7 @@ class_name StoreMessageBox
 ## held to 1.
 
 enum Kind { BUY, SELL, BUY_BACK, DEPOSIT, WITHDRAW, GOLD_DEPOSIT, GOLD_WITHDRAW, DIVIDE, EXCHANGE_ITEM, EXCHANGE_GOLD,
-	STALL_REGISTER, STALL_PRICE, STALL_BUY }
+	STALL_REGISTER, STALL_PRICE, STALL_BUY, DROP_GOLD }
 
 const MSGBOX_LAYOUT := "resinfo\\ifmessagebox.txt"
 const CONFIRM_BUY_LAYOUT := "resinfo\\ifitemmallconfirmbuy.txt"
@@ -162,7 +162,7 @@ func build(builder: UiBuilder, box_kind: int, opts: Dictionary = {}) -> bool:
 			ok = _build_confirm_buy(opts)
 		Kind.SELL, Kind.BUY_BACK, Kind.DEPOSIT, Kind.WITHDRAW:
 			ok = _build_store_confirm(opts)
-		Kind.GOLD_DEPOSIT, Kind.GOLD_WITHDRAW, Kind.EXCHANGE_GOLD:
+		Kind.GOLD_DEPOSIT, Kind.GOLD_WITHDRAW, Kind.EXCHANGE_GOLD, Kind.DROP_GOLD:
 			ok = _build_store_money(opts)
 		Kind.EXCHANGE_ITEM:
 			ok = _build_exchange_item(opts)
@@ -334,7 +334,12 @@ func _build_store_money(opts: Dictionary) -> bool:
 		return false
 	add_child(_root)
 	var deposit := kind == Kind.GOLD_DEPOSIT
-	var exchange := kind == Kind.EXCHANGE_GOLD
+	# Round 893: the drop's box (purpose 9, c:0x6b2620) is the exchange's
+	# (purpose 8) but for its "0" (as the deposit's) and ID 2 hidden too:
+	# purpose 9 (c:0x63f239) captions as 8 does and then runs purpose 3's
+	# path (exchange_boxes.md C).
+	var drop := kind == Kind.DROP_GOLD
+	var exchange := kind == Kind.EXCHANGE_GOLD or drop
 	var icon_tex: Texture2D = _builder.load_texture(GOLD_ICON) if _builder != null else null
 	_icon(_root.get_node_or_null("GDR_MBS_STATIC_ICON"), icon_tex)
 	var name1 := _text("UIIT_STT_DEPOSITMONEY", "Deposit") if deposit else _text("UIIT_STT_WITHDRAWMONEY", "Taken")
@@ -348,6 +353,8 @@ func _build_store_money(opts: Dictionary) -> bool:
 	var hide_list := ["GDR_MBS_STATIC_PRICET1", "GDR_MBS_STATIC_NAME2", "GDR_MBS_STATIC_PRICE", "GDR_MBS_STATIC_AMOUNT"]
 	if exchange:
 		hide_list = ["GDR_MBS_STATIC_PRICET1", "GDR_MBS_STATIC_NAME2", "GDR_MBS_EDIT_PRICE", "GDR_MBS_STATIC_AMOUNT"]
+	if drop:
+		hide_list.append("GDR_MBS_STATIC_PRICE")
 	for hidden in hide_list:
 		var n := _root.get_node_or_null(hidden) as CanvasItem
 		if n != null:
