@@ -58,6 +58,27 @@ D are only text and dead branches.
    | yellow | 5 (READ, the server's "yellow" test) | UIIT_STT_FRPVP_YELLOW | The character becomes hostile against all teams including Team Giraffe. |
    | Cancel | 0 (MEASURED) | UIIT_STT_FRPVP_CANCEL | Cancels the Free PvP mode. |
 
+   Round 898 (the client build), MEASURED unless marked:
+   - The window stands at (screen width - 207, 77) (READ c:0x799a20, `SetPos(width
+     - 0xcf, 0x4d)`; MEASURED its left edge at x 1073 on a 1280-wide screen). Its
+     frames are semi-transparent. A row's tooltip shows to the window's left;
+     the crossed swords carry the same text.
+   - The collapse bar turns reddish under the pointer and has no tooltip. A click
+     folds the rows and Cancel away and leaves the bar alone, its arrow pointing
+     down; a second click unfolds them.
+   - The rows act as radio buttons: the clicked row is ticked at once (the first
+     frame, under 1 s) and the old one cleared, before the server answers.
+   - Clicking the ticked row asks for 0: every tick clears, the 10-s bar runs and
+     the mark **stays** for those 10 s. At the end the mark goes, no row is ticked,
+     the window stays open, and no system line is printed. Taking a cape on
+     prints no line either.
+   - Cancel during a team change: "Team change cancelled." on the system lines,
+     the new row cleared and the old one ticked again.
+   - Cancel with no cape asks for 0 all the same; the answer is `0xB516 {2,
+     0x8008}`, "Cannot exit Free PvP mode right now.".
+   - The other players in view see the 10-s bar under the changing player's name
+     too (`0x3041` reaches them).
+
 4. Ticking a row sends the request. Before sending, the client refuses on its own
    (READ, SendSiegeMsg_516 c:0x8231d0) in two cases. A dead player sees
    UIIT_MGS_ERR_CHAR_DEATH_CANT_ANITHING (player+0x65c bit 0). A player in a job
@@ -601,11 +622,19 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
 7. **The spawn:** keep `user_spawn.gd`'s cape, PvP state and battle state
    (today read and dropped). Draw the mark for a caped spawn.
 8. **IsEnemy's cape branch** in `JobPvpNet.is_enemy`: both caped (not 0 / 0xff)
-   and (different or the other is 5) → enemy without Alt; same team → the
-   normal path; then the both-suits test (c:0x9de780 order).
+   and (different or the other is 5) → enemy without Alt. **Round 898
+   correction:** both caped in the same team → **never** an enemy, Alt or not
+   (READ c:0x9de780: the cape test is an else-if, so the both-suits, Alt and
+   guild tests are not reached; MEASURED: Alt+click on a teammate attacked
+   nothing, while Alt+click on an uncaped player attacked). Only when a side is
+   uncaped do the both-suits test and Alt follow.
 9. **The click:** a cape enemy is attacked on the second click like a monster.
    An uncaped player needs Alt (exists). `player_click`'s level rule applies
-   (0x3016 below level 20).
+   (0x3016 below level 20). **Round 898:** a caped attacker skips the level
+   rule (READ c:0x792f00: the attack goes when the own cape is neither 0xff nor
+   0, or the level is above 0x13). MEASURED: the first click selects, the second
+   attacks; in a town the server refuses with "Cannot attack in the safe zone."
+   on the system line and the top banner.
 10. **Name colours** (c:0x9cfd50): state 1 0xffff58fe, state 2 0xffff6262, a cape
     enemy outside the party 0xffff6262. Hook `World3D.gd` (~10650 / ~11408).
 11. **`0x30BF` kind 7** in `net_client.gd` state_changed: store the PvP state per
@@ -613,8 +642,16 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
 12. **`0x30CD` / `0x30CE` / `0x30D3`:** store; show "Daily PK %d / %d", "PK total %d / %d"
     and "Murderer level ..." in the player mini-info's PK control (id 50) and the
     character window's tooltip (OPEN: the limits shown; INFERRED 15 / 15).
+    **Round 898 correction** (READ UI_PK c:0x7b60a0): the control (GDR_PMI_PK,
+    `icon\etc\stwin_pk.ddj`) is hidden while DailyPK, TotalPK and the penalty are
+    all 0, else shown. Its tooltip is two lines: UIIT_TOOLTIP_PK_DAY with
+    (DailyPK, 15), then UIIT_TOOLTIP_PK_PENALTY_TIME "Murderer level %d (%d
+    level)" with (penalty, TotalPK) -- the push order of the two swprintf_s
+    calls. UIIT_TOOLTIP_PK_TOTAL is not used there.
 13. **Refusal texts** for the new attack codes 0x3014, 0x3015 and 0x3019 through
-    the existing OpAttackResult key path.
+    the existing OpAttackResult key path. Round 898 (READ c:0x7b8b40, category 4):
+    0x3018, 0x3019, 0x3020..0x3024 also raise the warning banner (0x77b580)
+    before the system line; MEASURED for 0x3018.
 14. **The cape items** stay wearable in slot 8 as a costume (exists), with no
     team effect.
 15. **Tests:** the encode / decode of 0x7516 / 0xB516 / 0x3041 sub 1 / 0x3042 kind 2;
@@ -695,7 +732,15 @@ party, guild war or job suit.
 - Measured kill numbers (`0x30CD` / `0x30CE` / `0x30D3` values) and the murderer's
   colour on screen: READ only, the kill was not MEASURED.
 - White = 4 (row order).
-- The cape enemy's name colour (INFERRED 0xffff6262).
+- ~~The cape enemy's name colour (INFERRED 0xffff6262).~~ Round 898: READ
+  c:0x9cfd50 (a cape enemy outside the party with IsEnemy(0) → 0xffff6262; two
+  players of one team skip the PvP-state colour) and MEASURED (a cape enemy's
+  name red, a teammate's white, the own name white).
+- Round 898: how much larger the own mark is than another player's (MEASURED
+  larger; the ratio not measured cleanly).
+- Round 898: whether other players see a changing player's change effect
+  (0x80000031..; READ: c:0x8822c0 starts it only on the player himself;
+  MEASURED: the others see the bar).
 - Any PvP damage factor in Combat_ResolveDamage.
 - Whether guards react to murderers.
 - Whether `0x3042` kind 2 goes to the view as well as the player (INFERRED yes,
