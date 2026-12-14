@@ -1214,6 +1214,20 @@ var _cell_jobs: Array = []
 ## round 565 both built from the same _load_queue in the same frame -- the
 ## drain's two cells plus the physics step's one (round 561).
 var _drain_pumping := false
+## Round 891: which _drain_initial_load owns the load -- each call takes the
+## next number, and an older one still suspended at an await stops there
+## (_drain_superseded). A zone change that lands while the world entry's
+## drain is still running (a /tp typed, or a return point sent, under the
+## first loading screen) starts a drain of its own over the same queue and
+## screen. Until round 891 both ran to the end: the newer one lifted the
+## screen and set _loading_screen to null, and the entry's, resuming a frame
+## or more later, called queue_free on that null -- a script error in the
+## editor, but in an exported (release) build the GDScript VM does not check
+## the base of a typed method call (gdscript_vm.cpp, OPCODE_CALL_METHOD_BIND,
+## the null check is DEBUG_ENABLED only; READ, 4.8), so Node::queue_free ran
+## on a null `this`: 0xC0000005 reading 0x170 at the same address on all four
+## Windows test machines (MEASURED, round 890's dumps).
+var _drain_generation := 0
 # The "NOW LOADING" screen shown to a real player during world entry (never a
 # QA render, whose synchronous load a screenshot depends on).
 var _loading_screen: LoadingScreen
@@ -7278,6 +7292,10 @@ const LOADING_CELLS_PER_FRAME := 2
 ## the screen (round 562) -- so the `region grid loaded` line's count covers
 ## the same span as its total.
 func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0) -> void:
+	# Round 891: this drain's number; a newer one (a zone change under the
+	# screen) takes the load over and this one stops at its next await.
+	_drain_generation += 1
+	var gen := _drain_generation
 	# No screen wanted (a QA render): build the queue at once so the first
 	# frames show the whole world.
 	if _loading_screen == null and not _should_show_loading_screen():
@@ -7332,7 +7350,7 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 		_pump_cell_jobs(0, false)
 	await get_tree().process_frame
 	frames_awaited += 1
-	if not is_inside_tree():
+	if _drain_stopped(gen):
 		return
 	if threaded:
 		while not _load_queue.is_empty() or not _cell_jobs.is_empty():
@@ -7342,7 +7360,7 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 			_loading_screen.set_progress(1.0 - float(remaining) / float(total))
 			await get_tree().process_frame
 			frames_awaited += 1
-			if not is_inside_tree():
+			if _drain_stopped(gen):
 				return
 		_drain_pumping = false
 	else:
@@ -7354,7 +7372,7 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 			_loading_screen.set_progress(1.0 - float(_load_queue.size()) / float(total))
 			await get_tree().process_frame
 			frames_awaited += 1
-			if not is_inside_tree():
+			if _drain_stopped(gen):
 				return
 	# The same phase split the synchronous QA path prints, so a reconnect
 	# run's two entries can be compared phase by phase (round 559), with the
@@ -7377,9 +7395,12 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 	# of its own.
 	_loading_screen.set_progress(1.0)
 	await get_tree().process_frame
-	if not is_inside_tree():
+	if _drain_stopped(gen):
 		return
-	_loading_screen.queue_free()
+	# Never a null here now (round 891, _drain_generation); kept checked, as
+	# a release build would not check it (see there).
+	if _loading_screen != null:
+		_loading_screen.queue_free()
 	_loading_screen = null
 	print("LoadingScreen: lifted at frame %d" % Engine.get_frames_drawn())
 	# A finished load leaves the mode at 2 (FUN_0084c060's end, READ).
@@ -7391,6 +7412,18 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 	# report, as FUN_0084c060 sends 0x3012 right after removing the screen's
 	# windows (READ, 0x84c0e5..0x84c208).
 	_report_loading_done()
+
+## After each of _drain_initial_load's awaits: whether drain `gen` has to
+## stop -- out of the tree (round 558's drop), or a newer drain has taken the
+## load over (round 891, _drain_generation), which then pumps the queue,
+## fills the gauge, lifts the screen and sends the loading-done report.
+func _drain_stopped(gen: int) -> bool:
+	if not is_inside_tree():
+		return true
+	if gen != _drain_generation:
+		print("World3D: load %d stops -- load %d took the loading screen over (a zone change during the load)" % [gen, _drain_generation])
+		return true
+	return false
 
 ## Round 786 (part): the loading-done report's gate (ArrivalGuard.ReadyReport):
 ## armed by the world entry and by each zone change's result, sent once from
@@ -8042,7 +8075,12 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 
 	# Pump the new zone's queued neighbour cells behind the loading screen (if
 	# one is up), then drop it -- the same drain the first entry uses.
+	var drains_before := _drain_generation
 	await _drain_initial_load(zone_started_ms)
+	# Round 891: a later zone change took the load over (_drain_generation);
+	# its own arrival, landing and effects follow its drain, not this one.
+	if _drain_generation > drains_before + 1:
+		return
 	_qa_arm_arrival_probe("zone change to %s%s" % [result.zone, " (gate teleport)" if teleport_arrival else ""])
 	# A teleport point in a neighbour cell has its ground now; one that still
 	# has none (no walkable graph there at all) is let go to the ordinary
