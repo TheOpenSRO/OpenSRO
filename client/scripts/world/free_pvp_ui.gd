@@ -37,13 +37,29 @@ func setup(w: Node) -> void:
 	NetClient.cape_refused.connect(_on_refused)
 	NetClient.pvp_state_changed.connect(_on_pvp_state_changed)
 	NetClient.pk_counters_changed.connect(refresh_pk)
-	NetClient.change_zone_result.connect(func(r: WorldNet.ChangeZoneResult) -> void:
-		if r != null and r.ok:
-			teleported())
-	NetClient.enter_world_result.connect(func(r: WorldNet.EnterWorldResult) -> void:
-		if r != null and r.ok:
-			teleported())
+	NetClient.change_zone_result.connect(_on_change_zone)
+	NetClient.enter_world_result.connect(_on_enter_world)
 	refresh_pk()
+
+## NetClient outlives the world (round 866's re-entry crash): every
+## connection goes with this node.
+func _exit_tree() -> void:
+	for pair in [[NetClient.cape_strip_started, _on_strip_started], [NetClient.strip_cancelled, _on_strip_cancelled],
+			[NetClient.cape_changed, _on_cape_changed], [NetClient.cape_refused, _on_refused],
+			[NetClient.pvp_state_changed, _on_pvp_state_changed], [NetClient.pk_counters_changed, refresh_pk],
+			[NetClient.change_zone_result, _on_change_zone], [NetClient.enter_world_result, _on_enter_world]]:
+		var sig: Signal = pair[0]
+		if sig.is_connected(pair[1]):
+			sig.disconnect(pair[1])
+	world = null
+
+func _on_change_zone(r: WorldNet.ChangeZoneResult) -> void:
+	if r != null and r.ok:
+		teleported()
+
+func _on_enter_world(r: WorldNet.EnterWorldResult) -> void:
+	if r != null and r.ok:
+		teleported()
 
 func _own_uid() -> int:
 	return NetClient.own_character_id & 0xffffffff if NetClient.own_character_id >= 0 else -1
