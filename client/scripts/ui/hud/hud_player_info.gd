@@ -175,8 +175,10 @@ func setup() -> void:
 	_setup_portrait(root)
 	_select_glow = root.find_child("GDR_PMI_SELECT", true, false) as CanvasItem
 	_leader_flag = root.find_child("GDR_PMI_PARTY_LEADER", true, false) as CanvasItem
+	_pk_icon = root.find_child("GDR_PMI_PK", true, false) as Control
 	set_selected(_selected)
 	set_party_leader(_party_leader)
+	set_pk(_pk_shown, _pk_tip)
 
 ## Fills a gauge with the client's own bar artwork.
 ##
@@ -1016,3 +1018,25 @@ func set_party_leader(on: bool) -> void:
 
 func is_leader_flag_shown() -> bool:
 	return _leader_flag != null and _leader_flag.visible
+
+# Round 898: the PK control (GDR_PMI_PK, id 50, icon\etc\stwin_pk.ddj). READ
+# UI_PK c:0x7b60a0: hidden while DailyPK, TotalPK and the penalty are all 0,
+# else shown, its tooltip FreePvpNet.pk_tooltip. Outside SHOWN_CONTROLS, so
+# it starts hidden and only this setter shows it.
+var _pk_icon: Control
+var _pk_shown := false
+var _pk_tip := ""
+
+func set_pk(shown: bool, tooltip: String) -> void:
+	_pk_shown = shown
+	_pk_tip = tooltip
+	if _pk_icon != null:
+		_pk_icon.visible = shown
+		_pk_icon.tooltip_text = tooltip
+		_pk_icon.mouse_filter = Control.MOUSE_FILTER_STOP
+
+func is_pk_shown() -> bool:
+	return _pk_icon != null and _pk_icon.visible
+
+func pk_tooltip() -> String:
+	return _pk_icon.tooltip_text if _pk_icon != null else _pk_tip

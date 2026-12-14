@@ -79,12 +79,12 @@ const UNSUPPORTED := {
 	AUTO_RUN: "Auto Run does nothing in the original client either.",
 	HELPER: "The helper mark is not available yet on this server.",
 	FORT_RETURN: "Fortress return is not available yet: this server has no fortress war.",
-	FREE_PVP: "Free PvP is not available yet on this server.",
 	CHARM: "Pets are not available yet on this server.",
 }
 
 ## What OpenSRO does for an action id: {"kind": ..., ...}.
-##   sit, walk_run, auto_attack, auto_select, exchange, party, auto_get, trace
+##   sit, walk_run, auto_attack, auto_select, exchange, party, auto_get, trace,
+##   free_pvp
 ##   panel     {"panel": HudPanels id}
 ##   emote     {"emote": the 0x3091 byte}
 ##   unsupported {"line": the system line}
@@ -116,6 +116,10 @@ static func plan(id: int) -> Dictionary:
 			return {"kind": "auto_get"}
 		TRACE:
 			return {"kind": "trace"}
+		FREE_PVP:
+			# Round 898: the Free PvP Status window opens or closes
+			# (GInterfaceSend c:0x9d7100; docs/protocol/pvp.md 1.1).
+			return {"kind": "free_pvp"}
 	return {"kind": "unknown"}
 
 ## The 0x704f byte the Walk/Run button sends (0x9d4a00, READ): 2 (walk) while

@@ -17,8 +17,10 @@ class_name HudActionPane
 ##     called from the 0x30bf handler 0x8a8201 with the new value): 0 shows
 ##     icon_cha_sit + UIIT_CTL_SIT on 1000, 4 icon_cha_stand + UIIT_CTL_STAND;
 ##     2 (now walking) icon_cha_run + UIIT_CTL_RUN on 1001, 3 icon_cha_walk +
-##     UIIT_CTL_WALK. 0x54 / 0x55 (free PvP on / off) swap 1017; OpenSRO has
-##     no free PvP, so they never come.
+##     UIIT_CTL_WALK. 0x54 / 0x55 (free PvP on / off) swap 1017: 0x55, the
+##     "off" icon, while the Free PvP Status window is open (round 898,
+##     GInterfaceSend c:0x9d7100; MEASURED: the tooltip turns to "Closes the
+##     Free PvP Status window.").
 ##   - A right click uses a filled slot (CIFSlotWithHelp vslot 33 -> 0x682040,
 ##     kind 0x4a -> 0x793b00(owner, id)); a left click picks its icon up
 ##     (the held icon, round 652), and the quick slot bar takes it (kind 0x4a
@@ -43,7 +45,11 @@ const MOTION_SWAPS := {
 	4: [1000, "icon\\action\\icon_cha_stand.ddj", "UIIT_CTL_STAND"],
 	2: [1001, "icon\\action\\icon_cha_run.ddj", "UIIT_CTL_RUN"],
 	3: [1001, "icon\\action\\icon_cha_walk.ddj", "UIIT_CTL_WALK"],
+	0x54: [1017, "icon\\action\\icon_cha_frpvp_on.ddj", "UIIT_STT_FRPVP_ON"],
+	0x55: [1017, "icon\\action\\icon_cha_frpvp_off.ddj", "UIIT_STT_FRPVP_OFF"],
 }
+const FREE_PVP_ON := 0x54
+const FREE_PVP_OFF := 0x55
 
 ## The key tooltips (READ, FUN_006a4320): action id -> [format key, KeyMap action].
 const KEY_TOOLTIPS := {

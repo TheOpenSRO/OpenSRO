@@ -72,6 +72,9 @@ var path := ""
 var host: Node3D = null
 var bone := ""
 var offset := Vector3.ZERO
+## Round 898: a size over the row's own (the Free PvP mark is drawn larger
+## on the player himself); 1.0 for every other model.
+var size := 1.0
 var model: Node3D = null
 ## Round 862: the ambient effects playing on the model.
 var ambient_fx: Array = []
@@ -226,6 +229,10 @@ func _place() -> void:
 		if bone == "*" and star_height_of.is_valid():
 			lift = Vector3(0, float(star_height_of.call(host)), 0)
 		global_transform = host.global_transform * Transform3D(Basis.IDENTITY, offset + lift)
+	else:
+		return
+	if size != 1.0:
+		global_transform = global_transform.scaled_local(Vector3.ONE * size)
 
 ## The buff ended: the model goes.
 func release() -> void:

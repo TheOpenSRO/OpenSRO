@@ -67,6 +67,15 @@ const SAFE_LIMIT_KEY := "UIIT_MSG_SAFETRADE_NUMBER_ERR_LIMIT"
 const SAFE_BOARD_TOKEN := -0x34D5
 
 const YOUR_LEVEL_LOW_KEY := "UIIT_MSG_SKILL_USE_FAIL_YOUR_LEVEL_TOO_LOW_TO_PK"
+## Round 898: the attack refusals the category-4 switch (c:0x7b8b40) also
+## puts on the warning banner (0x77b580) before the system line: 0x3018,
+## 0x3022 and 0x3024 (with 0x3019..0x3021 / 0x3023, which carry no key of
+## ours yet). MEASURED for 0x3018: the line and the top banner together.
+const REFUSAL_BANNER_KEYS := [
+	"UIIT_MSG_SKILL_USE_FAIL_ITS_NOT_A_BATTLE_FIELD",
+	"UIIT_MSG_SKILL_USE_FAIL_CANT_ATTACK_PARTY_MEMBER",
+	"UIIT_MSG_SKILL_USE_FAIL_CANT_ATTACK_CARAVAN_LEVEL1",
+]
 
 ## c:0x9d02c0's matrix: a trader or hunter against a thief, either way.
 static func opposed(a: int, b: int) -> bool:
@@ -76,18 +85,26 @@ static func opposed(a: int, b: int) -> bool:
 
 ## IsEnemy(alt) for another player (CICUser vslot 42, c:0x9de780): job
 ## opposition first (c:0x9d02c0 on the spawned states); then, while either
-## side has no PvP cape (FUN_009db210, never in OpenSRO), two players who
-## both wear a job suit in slot 8 (FUN_009daf50(8) on each, FUN_00666e60 --
-## INFERRED: the suit test) are no enemies whatever is held; otherwise Alt
-## makes one. OpenSRO has no teams, fortress war, capes or murder list, so
-## those branches never apply.
+## side has no PvP cape (FUN_009db210), two players who both wear a job suit
+## in slot 8 (FUN_009daf50(8) on each, FUN_00666e60 -- INFERRED: the suit
+## test) are no enemies whatever is held; otherwise Alt makes one. OpenSRO
+## has no fortress war, so that branch never applies.
 ##
 ## Round 844 (lane V): after Alt, a player whose guild is in the hostile list
 ## (FUN_00992a90 on the target's guild, 0x9de8f4..) is an enemy without Alt
 ## -- `hostile_guild` (the caller rules out the own guild, the 0x10 branch).
-static func is_enemy(own_state: int, their_state: int, alt: bool, both_suits: bool, hostile_guild: bool = false) -> bool:
+##
+## Round 898: the cape branch (FreePvpNet). When both wear a cape (neither 0
+## nor 0xff) it decides alone: different teams, or the other yellow, are
+## enemies without Alt; the same team is no enemy, Alt or not (READ: the
+## else-if skips the suit, Alt and guild tests; MEASURED: an Alt click on a
+## teammate attacks nothing, while one on an uncaped player attacks).
+static func is_enemy(own_state: int, their_state: int, alt: bool, both_suits: bool, hostile_guild: bool = false,
+		own_cape: int = 0, their_cape: int = 0) -> bool:
 	if opposed(own_state, their_state):
 		return true
+	if FreePvpNet.caped(own_cape) and FreePvpNet.caped(their_cape):
+		return FreePvpNet.cape_enemies(own_cape, their_cape)
 	return (alt or hostile_guild) and not both_suits
 
 ## c:0x792f00's player branch: "attack" (send it), "select", "party" (no
@@ -95,12 +112,16 @@ static func is_enemy(own_state: int, their_state: int, alt: bool, both_suits: bo
 ##
 ## Round 844 (lane V): the level rule is waived while the guild is at war
 ## (0x3016 only with the hostile map empty, 0x988a70) -- `at_war`.
-static func player_click(is_selection: bool, alt: bool, enemy: bool, party_member: bool, own_level: int, at_war: bool = false) -> String:
+## Round 898: and while this player wears a cape (READ c:0x792f00: the attack
+## goes when the own cape is neither 0xff nor 0, or the level is above 19) --
+## `own_caped`.
+static func player_click(is_selection: bool, alt: bool, enemy: bool, party_member: bool, own_level: int, at_war: bool = false,
+		own_caped: bool = false) -> String:
 	if not (is_selection or alt) or not enemy:
 		return "select"
 	if party_member:
 		return "party"
-	if own_level < PK_MIN_LEVEL and not at_war:
+	if own_level < PK_MIN_LEVEL and not at_war and not own_caped:
 		return "level"
 	return "attack"
 
