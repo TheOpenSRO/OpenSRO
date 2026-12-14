@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.662** plus what is merged on `dev`; updated 2026-11-01.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.662** plus what is merged on `dev`; updated 2026-12-13.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -9,32 +9,32 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 14 |  |  |  | 14 |
-| [World & movement](#world--movement) | 16 | 3 |  | 2 | 21 |
+| [World & movement](#world--movement) | 18 | 3 |  | 2 | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 14 | 3 |  |  | 17 |
 | [Combat](#combat) | 11 | 4 |  | 3 | 18 |
 | [Skills & masteries](#skills--masteries) | 7 | 1 |  | 2 | 10 |
-| [Items](#items) | 17 | 4 |  | 3 | 24 |
-| [Economy](#economy) | 8 |  |  | 2 | 10 |
-| [Social](#social) | 12 | 4 |  | 4 | 20 |
+| [Items](#items) | 18 | 3 |  | 3 | 24 |
+| [Economy](#economy) | 9 |  |  | 1 | 10 |
+| [Social](#social) | 20 | 1 |  | 2 | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) |  | 1 |  | 9 | 10 |
-| [UI / HUD](#ui--hud) | 14 | 4 |  | 1 | 19 |
+| [UI / HUD](#ui--hud) | 18 | 3 |  | 1 | 22 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [Server / ops](#server--ops) | 7 |  | 1 | 1 | 9 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) |  |  |  | 2 | 2 |
-| [Client platforms](#client-platforms) | 6 | 1 |  |  | 7 |
-| **All** | **165** | **30** | **1** | **33** | **229** |
+| [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
+| **All** | **185** | **25** | **1** | **29** | **240** |
 
 ## Biggest gaps
 
 - No consignment
 - No open-world PvP, fortress war or arena events
 - Instanced dungeons (Job Temple, Pharaoh's tomb, Medusa) not available
-- Guilds: every guild feature of the original but fortress war and the academy
+- Guilds: every guild feature of the original but fortress war
 - Players cannot drop items
 - Friends: letters and the block list not done
 
@@ -253,7 +253,7 @@ Chat, full party system, party matching and basic guilds.
 | Friends list | ✅ Supported | The original's friends: ask by name (the Community window's Add friend, the right-click menu, /friend or /invite), its Agreement box with Accept / No and a 30 s wait, 20 friends a side; online lamps, race icons and the count in the Community window, Whisper and Delete friend (both sides); "Friend [name] has logged on / off" lines |
 | Mail / letters | ❌ Not yet | Letter pane drawn, no backend |
 | Block list | ❌ Not yet | Block pane drawn, no backend |
-| Academy | ❌ Not yet | Not yet |
+| Academy | ✅ Supported | The original's academy (training camp): found one at level 60 for 100,000 gold, invite apprentices or take them from the matching board (the guardian's join question), academy chat and notice, leave, ban and disband with their penalties, graduation with the guardian's evaluation, honor points, the honor store and the honor ranking |
 | Emotes | ✅ Supported | Seven retail emotes from the action window |
 
 ## Job / trade
@@ -410,9 +410,10 @@ Windows and Linux builds; bring your own retail game files.
 | Feature | Status | Notes |
 |---|---|---|
 | Windows | ✅ Supported | Windows 10+ 64-bit; prebuilt zip each release |
-| Linux | ✅ Supported | 64-bit, glibc 2.28+; prebuilt zip each release |
+| Linux | ✅ Supported | 64-bit, glibc 2.34+; prebuilt zip each release |
 | macOS | 🟡 Partial | Windows build reported working under CrossOver; no native build |
-| Vulkan renderer (Forward+) | ✅ Supported | Default renderer |
-| OpenGL renderer (Compatibility) | ✅ Supported | Launcher or config option; automatic fallback without Vulkan |
+| DirectX 12 renderer (Forward+) | ✅ Supported | Windows default; Options > Video > Graphics API switches to Vulkan |
+| Vulkan renderer (Forward+) | ✅ Supported | Linux default; a choice on Windows |
+| OpenGL renderer (Compatibility) | ✅ Supported | Launcher or config option; automatic fallback when neither DirectX 12 nor Vulkan starts |
 | Auto-updater | ✅ Supported | Offers new releases at start; never applies silently |
 | Bring your own game files | ✅ Supported | Reads Data, Map and Media.pk2 from a pk2 folder |
