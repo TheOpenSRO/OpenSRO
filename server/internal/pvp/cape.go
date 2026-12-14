@@ -40,3 +40,9 @@ func CapeRefusal(cur, req byte) uint16 {
 	}
 	return ErrCapeChangeTeam
 }
+
+// CapeEnemies is s:0x4eb320's cape test: both caped, and different teams or
+// either yellow. The party exemption (param 0) is the caller's.
+func CapeEnemies(a, b byte) bool {
+	return a != CapeNone && b != CapeNone && (a != b || a == CapeYellow || b == CapeYellow)
+}

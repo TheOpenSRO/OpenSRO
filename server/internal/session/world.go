@@ -1559,6 +1559,8 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 		forgetJobMode(left.CharacterID)
 		// Round 897: the cape is never saved (freepvp.go).
 		dropCape(left.CharacterID)
+		// Round 897: its murder book is saved and dropped (pk.go).
+		pkLeft(left.CharacterID)
 		forgetJobRecord(left.CharacterID)
 		forgetTradeScale(left.CharacterID)
 		forgetLeftPlayer(hub, left.CharacterID)

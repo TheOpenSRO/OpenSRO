@@ -15,6 +15,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -90,6 +91,11 @@ func isResurrectionScroll(it *refdata.Item) bool {
 // resurrectionExp is n: the share of the last death's loss a scroll with
 // this Param3 gives back, rounded up.
 func resurrectionExp(lost int64, expPct int) int64 {
+	return resurrectionExpFor(lost, expPct, false)
+}
+
+// resurrectionExpFor is resurrectionExp, halved for a murderer (round 897).
+func resurrectionExpFor(lost int64, expPct int, murderer bool) int64 {
 	if lost < 0 {
 		lost = -lost
 	}
@@ -97,6 +103,9 @@ func resurrectionExp(lost int64, expPct int) int64 {
 		return 0
 	}
 	f := float32(float64(expPct) / 100.0)
+	if murderer {
+		f *= 0.5
+	}
 	v := float32(lost) * f
 	n := int64(v)
 	if float64(v)-float64(n) > 1e-6 {
@@ -125,7 +134,7 @@ func resurrectionPools(maxHP, maxMP, pct int) (hp, mp int) {
 // 16,919 loss -- ceil(16,919 x 0.5), the halving under (pc+0x30)+0xc == 2,
 // which is the PK state CGObjPC::vslot_321 (s:0x4e2990) tests for 1 or 2
 // (FUN_004e2940 sets it with a 0x30BF broadcast); INFERRED murderer = 2.
-// OpenSRO has no murderers, so no halving (n/a). A level-65 victim's scroll
+// Round 897 (pk.go) has murderers: the halving applies. A level-65 victim's scroll
 // gave the full 66,380 back and the level with it.
 func reviveByScroll(ctx context.Context, chars character.Store, deps RegenDeps, hub *world.Hub, characterID int64, hpPct, expPct int) (*character.Character, int, expReturned, error) {
 	var none expReturned
@@ -168,7 +177,7 @@ func reviveByScroll(ctx context.Context, chars character.Store, deps RegenDeps, 
 	if deps.Mana != nil {
 		mpNow = deps.Mana.Restore(characterID, c.MaxMP(), addMP)
 	}
-	back := resurrectionExp(lost, expPct)
+	back := resurrectionExpFor(lost, expPct, pkStateOf(characterID) == pvp.StateMurderer)
 	ret, err := returnExp(ctx, chars, hub, deps.Mana, characterID, back)
 	if err != nil {
 		slog.Warn("resurrection scroll: the EXP was not given back", "character_id", characterID, "exp", back, "err", err)
@@ -181,6 +190,8 @@ func reviveByScroll(ctx context.Context, chars character.Store, deps RegenDeps, 
 	}
 	// Round 865: a guardian's honor buffs come back with it (academylive.go).
 	academyRevived(ctx, characterID)
+	// Round 897 (pk.go): Revive's relation-map step.
+	pkRevived(hub, characterID)
 	return c, mpNow, ret, nil
 }
 

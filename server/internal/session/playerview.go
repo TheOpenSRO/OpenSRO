@@ -575,6 +575,9 @@ func arrivePlayer(d viewDeps, arrived world.Entity) {
 	guildMemberPresence(d.ctx, arrived.CharacterID, true)
 	// Round 802: a trader's safe trade (vslot_391's report).
 	safeTradeAtLogin(d.ctx, arrived.Session, arrived.CharacterID)
+	// Round 897 (pk.go): its murder book and counters, before the spawns
+	// carry its PvP state.
+	pkArrived(d.ctx, d.chars, d.hub, arrived)
 	// Its COS arrive with it (round 795, cossummon.go): before the spawns
 	// both ways, so the players it meets get them with its own.
 	cosArrived(d.ctx, arrived)

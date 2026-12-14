@@ -2362,6 +2362,13 @@ func grantKill(ctx context.Context, d combatDeps, characterID int64, monster com
 	// attack result below.
 	// Round 802: a job's monster pays job exp (jobpvp.go).
 	jobMobKillCredit(ctx, d, characterID, monster)
+	// Round 897 (pk.go): a murderer works his penalty off by the kill's
+	// level gap (s:0x4eb6b0).
+	if d.hub != nil {
+		if killer, ok := d.hub.EntityByCharacterID(characterID); ok {
+			pkWorkOff(ctx, d.hub, characterID, killer.Level, int(monster.Level))
+		}
+	}
 	if levelTable.Loaded() {
 		// Round 712 (party lane S2): the kill pays everyone its damage list
 		// earns a share, as the monster's death distributor does --

@@ -1215,6 +1215,13 @@ func main() {
 			"struck and the wire is what it was. Forced off with a WARN unless -monster-battle is in "+
 			"effect and -player-dead-state is on. Needs the client releases those two need (rounds 546 "+
 			"and 548). See deploy/README.md, \"Monster aggro (off by default)\".")
+	pkEnv, pkEnvErr := envBoolDefault("OPENSRO_PLAYER_KILLING", true)
+	playerKilling := flag.Bool("player-killing", pkEnv,
+		"allow murder attacks (env OPENSRO_PLAYER_KILLING; round 897, docs/protocol/pvp.md): an attack "+
+			"on a player who is no cape, job or war enemy makes the attacker an assaulter, a kill by an "+
+			"assaulter or murderer raises his PK counters (penalty, DailyPK, TotalPK), and the murderer's "+
+			"restrictions apply. Default ON (the original's). Off, such an attack is refused with 0x3025 "+
+			"as before round 897; the counters already earned still decay and still cost at death.")
 	trustPositions := flag.Bool("trust-client-positions", false,
 		"take every position a client reports in OpMove (a placement, a stop, an older client's walk), "+
 			"wherever it is, as before round 749. Default OFF: a stop is taken only on the server's own "+
@@ -1446,6 +1453,14 @@ func main() {
 	if aggroEnvErr != nil {
 		logger.Warn("OPENSRO_MONSTER_AGGRO is not a boolean; the monster aggro stays off unless -monster-aggro is given",
 			"err", aggroEnvErr)
+	}
+	if pkEnvErr != nil {
+		logger.Warn("OPENSRO_PLAYER_KILLING is not a boolean; player killing stays on unless -player-killing=false is given",
+			"err", pkEnvErr)
+	}
+	session.SetPlayerKilling(*playerKilling)
+	if !*playerKilling {
+		logger.Info("player killing off (-player-killing / OPENSRO_PLAYER_KILLING)")
 	}
 
 	// Install the EXP curve if the operator provided one. Game data, so never
@@ -2077,6 +2092,11 @@ func main() {
 	}
 
 	parties := party.NewHub()
+	// Round 897: murder (session/pk.go) -- the SP store a flagged death
+	// takes from, the parties its relation map reads, its once-a-second tick.
+	session.SetPKSkills(skills)
+	session.SetPKParties(parties)
+	go session.RunPK(ctx, hub)
 	duels := duel.NewHub()
 	trades := trade.NewHub()
 	// The monster species table (round 654), when the operator supplies it:

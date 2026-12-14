@@ -10,6 +10,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -223,15 +224,16 @@ func cosTakeDamageBy(o *cosObj, dmg int, killer int64) {
 // (PC_ReleaseCOS(uid, 8, 1): the item's state 4, 0x30C9 type 1 to the owner).
 func cosDied(ctx context.Context, o *cosObj) {
 	// A growth pet's EXP loss (GObjCOS_Pet::FUN_004d6c80, READ): by its
-	// level's threshold and unit; killed by a monster (OpenSRO's COS take
-	// blows from nothing else), its owner no murderer (no PvP states).
+	// level's threshold and unit; counted as a monster's kill (OPEN: a
+	// player's kill of a COS is not told apart here), its owner's murderer
+	// state round 897's (pk.go).
 	cosWorld.mu.Lock()
-	growth, level := o.kind == cos.KindGrowth, o.rec.Level
+	growth, level, owner := o.kind == cos.KindGrowth, o.rec.Level, o.owner
 	cosWorld.mu.Unlock()
 	if growth && levelTable != nil {
 		next, _ := levelTable.ExpToNext(level)
 		unit, _ := levelTable.ExpUnit(level)
-		if loss := cos.DeathExpLoss(next, unit, false, false); loss > 0 {
+		if loss := cos.DeathExpLoss(next, unit, false, pkStateOf(owner) == pvp.StateMurderer); loss > 0 {
 			cosGainExp(ctx, o, -loss, 0, 0)
 		}
 	}

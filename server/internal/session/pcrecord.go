@@ -285,6 +285,11 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 	if r.Life == 0 {
 		r.Life = byte(world.LifeAlive)
 	}
+	// Round 897 (pk.go): the PvP state (row 23) and the battle state (row 25).
+	r.PVPState = pkStateOf(e.CharacterID)
+	if inBattle(e.CharacterID, now) {
+		r.BattleState = 1
+	}
 	// A rider (round 795): ride state 1, its COS's uid after the battle
 	// byte, and the COS's speeds (s:0x4aa410).
 	if o := riderMount(e.CharacterID); o != nil {

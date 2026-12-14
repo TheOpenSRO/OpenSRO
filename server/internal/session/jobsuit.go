@@ -452,15 +452,18 @@ func forgetJobMode(characterID int64) {
 	jobStates.Delete(characterID)
 	jobWearLocks.Delete(characterID)
 	battleStates.Delete(characterID)
+	battleTold.Delete(characterID)
 }
 
 // The battle state (round 800; READ GObjPC::SetBattleState s:0x4e2910): set
 // by a blow given or taken, it lasts 20 s (PC+0x203c = 0x14, ticked at 1 Hz).
 // Combat also cancels a pending suit change (GObjPC::FUN_004e1df0) and ends
 // the wear's 10-second lock early, telling 0x30CF {uid, job state}
-// (FUN_004e1ef0). OURS (disclosed): retail tells every change as 0x30BF kind
-// 8; OpenSRO keeps the state on the server only (its client draws no battle
-// state, and the message would land between every blow and its reply).
+// (FUN_004e1ef0). Round 897 (decision D8; MEASURED, both sides of a fight):
+// the state's start and end are told to the player and the view as 0x30BF
+// {uid, 8, 1 / 0}, and it is the spawn's row 25. OURS, disclosed: both are
+// told by the once-a-second tick (battleTick), so the start comes up to a
+// second after the blow, never between a blow and its reply.
 const (
 	battleSeconds        = 20
 	OpJobLockEnd  uint16 = 0x30CF
@@ -468,6 +471,50 @@ const (
 
 type battleState struct {
 	until time.Time
+}
+
+// battleTold is whom 0x30BF kind 8 = 1 was told for.
+var battleTold sync.Map // int64 -> struct{}
+
+// tellBattle is 0x30BF {uid, 8, on} to the player and the view.
+func tellBattle(hub *world.Hub, characterID int64, on bool) {
+	v := byte(0)
+	if on {
+		v = 1
+	}
+	bumpPlayerState(characterID)
+	sendAboutPlayerPacket(hub, characterID, true, OpStateChange,
+		(&StateChange{ObjectID: uint32(characterID), Kind: StateKindBattle, Value: v}).Encode())
+}
+
+// battleTick tells the battle states that began and ends the ones that ran
+// out (PeriodicUpdate's pc+0x203c count, s:0x52aa90 -> SetBattleState).
+func battleTick(def *world.Hub, now time.Time) {
+	battleStates.Range(func(k, _ any) bool {
+		id := k.(int64)
+		if !inBattle(id, now) {
+			return true
+		}
+		hub := hubOfChar(def, id)
+		if hub == nil {
+			return true
+		}
+		if _, told := battleTold.LoadOrStore(id, struct{}{}); !told {
+			tellBattle(hub, id, true)
+		}
+		return true
+	})
+	battleTold.Range(func(k, _ any) bool {
+		id := k.(int64)
+		if inBattle(id, now) {
+			return true
+		}
+		battleTold.Delete(id)
+		if hub := hubOfChar(def, id); hub != nil {
+			tellBattle(hub, id, false)
+		}
+		return true
+	})
 }
 
 var battleStates sync.Map // int64 -> *battleState

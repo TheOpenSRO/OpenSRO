@@ -43,6 +43,9 @@ const decodeSurfaceNote = "Decode* in internal/session is the wire-decoding surf
 // with the reason. An entry here is a claim that the code is knowledge rather
 // than a gap -- the same contract as unwired_test.go's parked list.
 var knownOrphans = map[string]string{
+	// Round 897: the job-PvP refusal with murder off, the form the round
+	// 802-844 tables test; the server calls AttackCodeWith.
+	"AttackCode": "round 897: jobs.AttackCodeWith with Murder{} -- the job-PvP tables' form; session/jobpvp.go calls AttackCodeWith.",
 	// Round 872: the Test Items NPC's action lines (OpNpcActionDef) and
 	// request (OpNpcAction): the Godot client decodes the one and sends the
 	// other, so in Go only the golden-bytes tests use these two.

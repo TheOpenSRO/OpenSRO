@@ -36,6 +36,8 @@ type MemStore struct {
 	// stallDeco is each character's stall decoration (StallDecorationStore,
 	// round 838); none is 0.
 	stallDeco map[int64]int
+	// pk is each character's PK record (PKStore, round 897); none is zero.
+	pk map[int64]PK
 	// savedLocs are each character's saved locations (SavedLocationStore,
 	// round 838), keyed by (id, slot).
 	savedLocs map[[2]int64]SavedPoint
