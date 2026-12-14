@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.665** plus what is merged on `dev`; updated 2026-12-14.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.666** plus what is merged on `dev`; updated 2026-12-14.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -12,7 +12,7 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [World & movement](#world--movement) | 18 | 3 |  | 2 | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 15 | 2 |  |  | 17 |
-| [Combat](#combat) | 14 | 2 |  | 2 | 18 |
+| [Combat](#combat) | 15 | 2 |  | 1 | 18 |
 | [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
 | [Items](#items) | 20 | 3 |  | 1 | 24 |
 | [Economy](#economy) | 9 |  |  | 1 | 10 |
@@ -27,12 +27,12 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) |  |  |  | 2 | 2 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **195** | **22** | **1** | **22** | **240** |
+| **All** | **196** | **22** | **1** | **21** | **240** |
 
 ## Biggest gaps
 
 - No consignment
-- No open-world PvP, fortress war or arena events
+- No fortress war or arena events
 - Instanced dungeons (Job Temple, Pharaoh's tomb, Medusa) not available
 - Guilds: every guild feature of the original but fortress war
 
@@ -136,7 +136,7 @@ Every field nest of the game populated, with retail AI, uniques and drops.
 
 ## Combat
 
-Retail auto-attack, skills, statuses and berserk; PvP limited to duels and job PvP.
+Retail auto-attack, skills, statuses and berserk; PvP: duels, job PvP, guild war and the original's Free PvP and murder.
 
 | Feature | Status | Notes |
 |---|---|---|
@@ -154,7 +154,7 @@ Retail auto-attack, skills, statuses and berserk; PvP limited to duels and job P
 | Resurrection skill | ✅ Supported | 🆕 Another player's resurrection asks you first in the original's Agreement window (Yes stands you up where you fell with the skill's share of the lost EXP back, No leaves you dead); a cleric's beast-form resurrection asks with its own warning text |
 | Resurrection scroll | ✅ Supported | 🆕 Use one from the bag or the quick bar while dead: you stand up where you fell and get the scroll's share of the lost EXP back |
 | Duels | ✅ Supported | Challenge, accept and fight 1v1 |
-| PK / murder / PvP cape | ❌ Not yet | No open-world PvP yet (job PvP is under Job / trade) |
+| PK / murder / PvP cape | ✅ Supported | 🆕 The original's Free PvP: Action > Character Control > the crossed swords opens the Free PvP Status window; pick red, gray, blue, white or yellow and after 10 s every other team (yellow: everyone) can be attacked outside towns without Alt, and a team fight's death costs nothing. Alt+click attacks a player without a cape (level 20+, outside towns): the attacker turns pink, a killer red, with the original's penalty points and daily (15) and total PK limits, worked off by hunting and time; a PK death costs EXP (a murderer's more, and SP); murderers can't use return scrolls, ride or open a stall. Nothing drops on death (OURS). Server option `-player-killing` (on by default). Area skills and knockdowns between players not yet |
 | Berserk (Hwan) | ✅ Supported | Hwan orbs fill from kills; berserk mode with its look and sounds |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
 | Stealth, detection, transforms, traps | ❌ Not yet | These skill types do nothing yet |
