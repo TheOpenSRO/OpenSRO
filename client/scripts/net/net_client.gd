@@ -219,6 +219,12 @@ var _pending_learns: Array[int] = []
 signal skill_list_result(skills: Array, error: String)
 signal skill_state_result(state: SkillNet.SkillState)
 signal raise_mastery_result(result: SkillNet.RaiseMasteryResult)
+## Round 895 (SkillWithdrawNet): 0x3204, the herbalist's withdrawal window;
+## 0xB202 / 0xB203, a withdrawal's answer (decode_result's dictionary); and
+## 0x304E kind 2, the skill points after a refund.
+signal skill_withdraw_window_opened
+signal skill_withdraw_result(op: int, result: Dictionary)
+signal skill_points_total(total: int, show: bool)
 ## Buffs and skill moves (round 617; the skills epic's shared contract,
 ## SkillNet has the byte layouts). Round 618's buff bar and round 619's auras
 ## consume these -- the names are part of that contract, keep them:
@@ -1016,6 +1022,7 @@ func _passes_group(p: Packet) -> bool:
 				CombatNet.OP_MONSTER_LIST_RESULT, CombatNet.OP_LEVEL_UP, GroundItemsNet.OP_LIST_RESULT, GroundItemsNet.OP_SPAWNED, \
 				GroundItemsNet.OP_REMOVED, GroundItemsNet.OP_OWNER_RELEASED, GroundItemsNet.OP_PICK_UP_RESULT, \
 				SkillNet.OP_LEARN_RESULT, SkillNet.OP_LIST_RESULT, SkillNet.OP_STATE_RESULT, SkillNet.OP_RAISE_RESULT, \
+				SkillWithdrawNet.OP_SKILL_RESULT, SkillWithdrawNet.OP_MASTERY_RESULT, SkillWithdrawNet.OP_OPEN_WINDOW, \
 				RewardNoticeNet.OP_EXP_GAIN, RewardNoticeNet.OP_CHAR_INFO, GuildNet.OP_CREATE_RESULT, GuildNet.OP_JOIN_RESULT, \
 				GuildNet.OP_LEAVE_RESULT, GuildNet.OP_INFO_RESULT, GuildNet.OP_POINTS_RESULT, GuildNet.OP_LEVEL_RESULT, \
 				UniqueNoticeNet.OP_UNIQUE_NOTICE, ChatNet.OP_UPDATE, ChatNet.OP_RESULT, QuestNet.OP_UPDATE, QuestNet.OP_LOG, \
@@ -1997,6 +2004,14 @@ func skill_state(char_name: String) -> void:
 ## Spend skill points to raise a mastery one level.
 func raise_mastery(char_name: String, mastery_id: int) -> void:
 	_send(SkillNet.OP_RAISE, SkillNet.encode_raise_mastery(char_name, mastery_id))
+
+## Round 895: lower or forget a skill (0x7202) / lower a mastery (0x7203)
+## with the potion item `potion_id`, to level `target` (SkillWithdrawNet).
+func withdraw_skill(potion_id: int, skill_id: int, target: int) -> void:
+	_send(SkillWithdrawNet.OP_SKILL, SkillWithdrawNet.encode_request(potion_id, skill_id, target))
+
+func withdraw_mastery(potion_id: int, mastery_id: int, target: int) -> void:
+	_send(SkillWithdrawNet.OP_MASTERY, SkillWithdrawNet.encode_request(potion_id, mastery_id, target))
 
 func _init() -> void:
 	# The invitation's auto-decline (PartyState._on_request) answers without
@@ -3448,6 +3463,16 @@ func _dispatch(p: Packet) -> void:
 			skill_state_result.emit(SkillNet.decode_state_result(p.data))
 		SkillNet.OP_RAISE_RESULT:
 			raise_mastery_result.emit(SkillNet.decode_raise_mastery_result(p.data))
+		SkillWithdrawNet.OP_SKILL_RESULT, SkillWithdrawNet.OP_MASTERY_RESULT:
+			var wr := SkillWithdrawNet.decode_result(p.opcode, p.data)
+			if wr.is_empty():
+				push_warning("NetClient: a 0x%X that does not read (%d bytes)" % [p.opcode, p.data.size()])
+			else:
+				print("SKILL withdraw: 0x%X %s" % [p.opcode, str(wr)])
+				skill_withdraw_result.emit(p.opcode, wr)
+		SkillWithdrawNet.OP_OPEN_WINDOW:
+			print("SKILL withdraw: 0x3204, the herbalist's window")
+			skill_withdraw_window_opened.emit()
 		SkillNet.OP_BUFF_START:
 			var bs := SkillNet.decode_buff_start(p.data)
 			if bs == null:
@@ -3539,6 +3564,9 @@ func _dispatch(p: Packet) -> void:
 			var hwan := RewardNoticeNet.decode_hwan(p.data)
 			if not hwan.is_empty():
 				hwan_count.emit(hwan[0], hwan[1])
+			var sp := SkillWithdrawNet.decode_skill_points(p.data)
+			if not sp.is_empty():
+				skill_points_total.emit(sp[0], sp[1])
 		GuildNet.OP_CREATE_RESULT:
 			var r := GuildNet.decode_result(p.data)
 			_keep_guild(r)

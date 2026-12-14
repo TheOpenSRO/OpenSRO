@@ -7481,6 +7481,11 @@ func _on_inventory_cell_input(event: InputEvent, icon: TextureRect) -> void:
 		if is_reverse_return_scroll(item_types(item_id)):
 			open_reverse_return_box(slot)
 			return
+		# Round 895: the two bag potions open the withdrawal window as type 3
+		# and nothing is sent (IFSlotWithHelp::FUN_00676570 c:0x676b9e..0x676bfa).
+		if SkillWithdrawNet.bag_window_type(item_code_for_id(item_id), item_types(item_id)) == SkillWithdrawNet.TYPE_POTION:
+			open_skill_withdrawal(SkillWithdrawNet.TYPE_POTION, item_code_for_id(item_id))
+			return
 		# Round 824: a crest item opens its box (IFSlotWithHelp::FUN_00676570,
 		# 0x676dcb..0x676efe: by code name, boxes 0x15 / 0x16 / 0x18 / 0x19).
 		var crest_kind := int(CREST_ITEM_BOXES.get(item_code_for_id(item_id), 0))
@@ -8282,6 +8287,10 @@ func _load_level_data() -> void:
 	var entry := ObjectLoader.find_file(archive, LevelDataReader.TABLE_PATH)
 	if entry != null:
 		_level_mastery_costs = LevelDataReader.parse_mastery_costs(archive.read_file(entry))
+	# Round 895: the gold table the withdrawal's price reads (gold_min_at).
+	var gentry := ObjectLoader.find_file(archive, LevelDataReader.GOLD_PATH)
+	if gentry != null:
+		_level_gold_min = LevelDataReader.parse_gold_min(archive.read_file(gentry))
 	print("HudPanels: %d mastery cost(s) read from leveldata" % _level_mastery_costs.size())
 
 ## Which tab of the skill board is showing (0 = Weapon, 1 = Force for China) and
@@ -8591,7 +8600,9 @@ func _mastery_level(mastery_id: int) -> int:
 ## LEVEL UP, "Lv N") and its rows of skills, four at a time, each slot with
 ## its level digits and its ADD / UP / MAX button. This gathers the model from
 ## the state the server reported and hands it to SkillBoard.
-func _fill_skill_masteries(window: HudWindow) -> void:
+## Round 895: `withdraw` fills the withdrawal window's board (its mode, see
+## open_skill_withdrawal) instead of the skill window's.
+func _fill_skill_masteries(window: HudWindow, withdraw := false) -> void:
 	_load_masteries()
 	_load_level_data()
 	_load_skill_catalog()
@@ -8652,6 +8663,8 @@ func _fill_skill_masteries(window: HudWindow) -> void:
 		model["first_row"] = _skill_first_row
 		model["header"] = _skill_header_model(mastery)
 		model["rows"] = _skill_rows_model(mastery)
+		if withdraw:
+			_withdraw_model(model, mastery)
 
 	# The old view out (renamed first, so a lookup this frame finds the new).
 	for child in pane.get_children():
@@ -8662,9 +8675,12 @@ func _fill_skill_masteries(window: HudWindow) -> void:
 	view.builder = _builder
 	# Round 786: every help on the board in the original's bubble.
 	view.tip_wirer = func(c: Control, src: Variant) -> void: set_bubble_tip(c, src, SkillTooltipLines.WRAP_WIDTH)
-	view.build(model, _on_skill_icon_input)
-	_skill_board_view = view
-	if _skill_cooldown_frames.is_valid():
+	view.build(model, _on_withdraw_icon_input if withdraw else _on_skill_icon_input)
+	if withdraw:
+		_withdraw_board_view = view
+	else:
+		_skill_board_view = view
+	if _skill_cooldown_frames.is_valid() and not withdraw:
 		view.set_cooldowns(_skill_cooldown_frames)
 	# The view draws in the pane's coordinates; the board sits at its own
 	# authored place in the pane (6,29), so the pane's origin is found from it.
@@ -8675,8 +8691,12 @@ func _fill_skill_masteries(window: HudWindow) -> void:
 	view.scrolled.connect(func(first: int) -> void: _skill_first_row = first)
 	if mastery != null:
 		var mid := mastery.id
-		view.levelup_pressed.connect(func() -> void: _open_skill_practice(SkillPracticeBox.Mode.MASTERY, mid))
-	view.learn_pressed.connect(func(target: int) -> void: _open_skill_practice(SkillPracticeBox.Mode.SKILL, target))
+		if withdraw:
+			view.levelup_pressed.connect(func() -> void: open_removal_box(SkillRemovalBox.Kind.MASTERY, mid))
+		else:
+			view.levelup_pressed.connect(func() -> void: _open_skill_practice(SkillPracticeBox.Mode.MASTERY, mid))
+	if not withdraw:
+		view.learn_pressed.connect(func(target: int) -> void: _open_skill_practice(SkillPracticeBox.Mode.SKILL, target))
 
 	# The footer (READ, FUN_006aa3e0): the skill points "%d", and the mastery
 	# total "%d/%d" against the race's cap (mastery_total_cap).
@@ -8687,6 +8707,9 @@ func _fill_skill_masteries(window: HudWindow) -> void:
 		total += int(lvl)
 	_set_label(window, "GDR_SKILL_TEXT_TOTAL_MASTERYLEV_NUM",
 		SkillBoard.total_text(total, mastery_total_cap(_skill_race, _skill_char_level)))
+	if withdraw:
+		_withdraw_footer(window)
+		return
 	if OS.has_environment("OPENSRO_QA_SKILL_STATE") or OS.has_environment("OPENSRO_QA_SKILL_PRESS"):
 		_qa_skill_board_report(model)
 	if OS.has_environment("OPENSRO_QA_SKILL_PRESS") and not _qa_skill_press_started:
@@ -9136,6 +9159,9 @@ func _refill_skill() -> void:
 	var window: HudWindow = _windows.get("skill")
 	if window != null:
 		_fill_skill_masteries(window)
+	# Round 895: and the withdrawal window's board while it is up.
+	if skill_withdrawal_open():
+		_fill_skill_masteries(_withdraw_window, true)
 
 ## Raise a mastery: sent from the practice box's Confirm (round 781; LEVEL UP
 ## opens the box). The result comes back as raise_mastery_result, which
@@ -11034,3 +11060,301 @@ func open_letters_from_alarm() -> void:
 	var tab := TwoDtBuilder.child(w.community_root, 74) if w.community_root != null else null
 	if tab != null:
 		TwoDtBuilder.click_tab(tab)
+
+# --- Round 895: the skill withdrawal (SkillWithdrawNet, SkillRemovalBox) ------
+
+## The withdrawal window, CIFSkillWithdrawal (READ: FUN_0079b690(open, type)
+## c:0x79b690 creates ginterface.txt's section SkillWithdrawal --
+## GDR_SKILLWITHDRAWAL, ID 43, an mframe_wnd_ frame 388x435 at 595,262 titled
+## UIIT_STT_CIRCULATION_SYSTEM -- whose body `resinfo\ifskillwithdrawal.txt`
+## embeds GDR_SKILL:CIFSkill, the skill window, at 13,63). The herbalist's
+## 0x3204 opens it as type 2 with ITEM_QSP_ALL_POTION_1_01 selected
+## (c:0x87fe00), a bag potion's right click as type 3 with that potion
+## (c:0x676b9e..0x676bfa); its close clears the selected potion (c:0x7bcff3).
+##
+## The embedded skill window is ifskill.txt's Create with its Withdrawal
+## section in place of MainSkillWnd (the two footers cover the same rect; the
+## withdrawal's names the potion: GDR_SKILL_ICON_QSP_ALL_POTION, _QSP_ITEM_NAME,
+## _QSP_ITEM_NUM -- INFERRED that the window shows that section, from its
+## names). Its board is the skill window's (SkillBoard) in the withdrawal
+## mode: a learned skill opens the removal box for that skill (c:0x6a0700,
+## slot mode 5) and the mastery header's level-up control for the mastery
+## (c:0x69bd14). OURS: in that mode no slot shows ADD / UP / MAX (the slot's
+## mode-5 art is not read) and a LEFT click on a learned skill's icon opens the
+## box; the level-up control shows for a mastery above level 0 (its mode-2
+## visibility is not read); the count is "%d"; the window opens centred.
+const WITHDRAW_WINDOW_ID := "skillwithdrawal"
+const WITHDRAW_LAYOUT := "resinfo\\ifskillwithdrawal.txt"
+const WITHDRAW_SKILL_LAYOUT := "resinfo\\ifskill.txt"
+const WITHDRAW_REGISTRY := "GDR_SKILLWITHDRAWAL"
+
+var _withdraw_window: HudWindow = null
+## The open window's type (SkillWithdrawNet.TYPE_*) and its potion's code.
+var withdraw_type := 0
+var withdraw_potion := ""
+var _withdraw_board_view: SkillBoard = null
+var removal_box: SkillRemovalBox = null
+## levelgold.txt's minimum by level (LevelDataReader.parse_gold_min).
+var _level_gold_min: Dictionary = {}
+
+## Opens the withdrawal window as `type` with `potion_code` selected.
+func open_skill_withdrawal(type: int, potion_code: String) -> HudWindow:
+	if type != SkillWithdrawNet.TYPE_HERBALIST and type != SkillWithdrawNet.TYPE_POTION:
+		return null
+	withdraw_type = type
+	withdraw_potion = potion_code
+	if _withdraw_window == null or not is_instance_valid(_withdraw_window):
+		_withdraw_window = _build_withdraw_window()
+		if _withdraw_window == null:
+			return null
+	var w := _withdraw_window
+	w.show()
+	w.move_to_front()
+	_load_level_data()
+	_fill_skill_masteries(w, true)
+	var who := NetClient.current_character_name
+	if who != "" and NetClient.is_connected_to_server():
+		NetClient.skill_state(who)
+	print("HudPanels: skill withdrawal window open, type %d, potion %s (%d held)" % [type, potion_code,
+		_bag_count_of(withdraw_potion_id())])
+	return w
+
+func _build_withdraw_window() -> HudWindow:
+	if _builder == null:
+		return null
+	var w := HudWindow.new()
+	w.name = "Window_" + WITHDRAW_WINDOW_ID
+	add_child(w)
+	if not w.build(_builder, WITHDRAW_LAYOUT, "Cyclical Growth System", PackedStringArray(), PackedStringArray(),
+			false, {"name": WITHDRAW_REGISTRY}):
+		push_warning("HudPanels: the withdrawal window did not build (%s)" % WITHDRAW_LAYOUT)
+		w.queue_free()
+		return null
+	var host := w.node("GDR_SKILL") as Control
+	var layout := _builder.load_layout(WITHDRAW_SKILL_LAYOUT)
+	if host == null or layout == null:
+		w.queue_free()
+		return null
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var root := _builder.build_section(layout, "Create")
+	if root == null:
+		w.queue_free()
+		return null
+	var foot := _builder.build_section(layout, "Withdrawal")
+	if foot != null:
+		root.add_child(foot)
+	host.add_child(root)
+	UiBuilder.settle_authored_rects(root)
+	_windows[WITHDRAW_WINDOW_ID] = w
+	w.centre()
+	# The close (and Escape's hide) clears the potion and the box (c:0x7bcff3).
+	w.visibility_changed.connect(func() -> void:
+		if not w.visible:
+			close_removal_box()
+			withdraw_potion = ""
+			withdraw_type = 0)
+	return w
+
+func close_skill_withdrawal() -> void:
+	if _withdraw_window != null and is_instance_valid(_withdraw_window):
+		_withdraw_window.hide()
+
+func skill_withdrawal_open() -> bool:
+	return _withdraw_window != null and is_instance_valid(_withdraw_window) and _withdraw_window.visible
+
+## The withdrawal window's board (tests, QA), or null.
+func withdraw_board_view() -> SkillBoard:
+	return _withdraw_board_view if _withdraw_board_view != null and is_instance_valid(_withdraw_board_view) else null
+
+## The withdrawal mode's model on top of the skill window's: no learn
+## buttons, the level-up control for a mastery above 0.
+func _withdraw_model(model: Dictionary, mastery: MasteryReader.Mastery) -> void:
+	var h = model.get("header")
+	if h is Dictionary:
+		h["levelup"] = int(_skill_mastery_levels.get(mastery.id, 0)) > 0
+		h["levelup_tooltip"] = ""
+	for r in model.get("rows", []):
+		for s in (r as Dictionary).get("slots", []):
+			if s is Dictionary:
+				(s["view"] as Dictionary)["button"] = SkillBoard.Btn.NONE
+				s["button_tooltip"] = ""
+
+## The Withdrawal footer: the potion's icon, name and count.
+func _withdraw_footer(window: HudWindow) -> void:
+	var pid := withdraw_potion_id()
+	_set_label(window, "GDR_SKILL_TEXT_QSP_ITEM_NAME", item_name(pid) if pid > 0 else "")
+	_set_label(window, "GDR_SKILL_TEXT_QSP_ITEM_NUM", "%d" % _bag_count_of(pid))
+	var holder := window.node("GDR_SKILL_ICON_QSP_ALL_POTION") as Control
+	if holder != null and pid > 0:
+		var it := holder.get_node_or_null("ItemIcon") as TextureRect
+		if it == null:
+			it = TextureRect.new()
+			it.name = "ItemIcon"
+			it.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			it.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			it.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			holder.add_child(it)
+		it.texture = _item_icon(pid)
+
+## A learned skill's icon in the withdrawal board: a left click opens the box.
+func _on_withdraw_icon_input(ev: InputEvent, icon: TextureRect, meta: Dictionary) -> void:
+	if not meta.has("skill_id"):
+		return
+	var mb := ev as InputEventMouseButton
+	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if not icon.get_global_rect().has_point(mb.global_position):
+		return
+	open_removal_box(SkillRemovalBox.Kind.SKILL, int(meta["skill_id"]))
+
+## The selected potion's item id: the bag's stack of it, else the item table's.
+func withdraw_potion_id() -> int:
+	if withdraw_potion == "":
+		return 0
+	_load_items()
+	for entry in _bag_slots:
+		var item_id = _first_field(entry, ["item_id", "id"])
+		if item_id != null and item_code_for_id(int(item_id)).to_upper() == withdraw_potion.to_upper():
+			return int(item_id)
+	for id in _items:
+		if (_items[id] as ItemTableReader.Item).code_name.to_upper() == withdraw_potion.to_upper():
+			return int(id)
+	return 0
+
+## How many of item `item_id` the bag holds (FUN_006b6130).
+func _bag_count_of(item_id: int) -> int:
+	if item_id <= 0:
+		return 0
+	var n := 0
+	for entry in _bag_slots:
+		var id = _first_field(entry, ["item_id", "id"])
+		if id == null or int(id) != item_id:
+			continue
+		var q = _first_field(entry, COUNT_FIELDS)
+		n += int(q) if q != null else 1
+	return n
+
+## levelgold's minimum at `level`, 0 without the table.
+func gold_min_at(level: int) -> int:
+	_load_level_data()
+	return int(_level_gold_min.get(level, 0))
+
+## Opens the removal box for a learned skill (its learned level's id) or a
+## mastery (FUN_007073c0's arguments: the current level and the dependency
+## limit, c:0x9c0e30 / c:0x9c14d0, both over the learned skills).
+func open_removal_box(kind: int, id: int) -> SkillRemovalBox:
+	close_removal_box()
+	if not skill_withdrawal_open():
+		return null
+	var pid := withdraw_potion_id()
+	var opts := {"kind": kind, "id": id, "type": withdraw_type, "potions": _bag_count_of(pid),
+		"gold_min": gold_min_at(_skill_char_level), "gold": int(_stats.gold) if _stats != null else 0,
+		"potion_name": item_name(pid) if pid > 0 else withdraw_potion}
+	var costs: Array = []
+	var ms: Array = []
+	var needs: Array = []
+	if kind == SkillRemovalBox.Kind.SKILL:
+		var s := _board_skill_with_level_id(id)
+		if s == null:
+			return null
+		var cur := s.level_ids.find(id) + 1
+		opts["level"] = cur
+		opts["name"] = s.display_name(_skill_text_table())
+		opts["icon"] = _load_skill_icon(s.icon_path)
+		for lv in range(cur, 0, -1):
+			costs.append(int(s.level_sp[lv - 1]) if lv - 1 < s.level_sp.size() else 0)
+			ms.append(int(s.level_reqs[lv - 1]) if lv - 1 < s.level_reqs.size() else 0)
+		for key in _skill_grid:
+			for e in _skill_grid[key]:
+				var o: SkillDataReader.BaseSkill = e
+				var ol := _skill_learned_level(o)
+				if o == s or ol <= 0 or ol - 1 >= o.level_prereqs.size():
+					continue
+				for pair in o.level_prereqs[ol - 1]:
+					if int(pair[0]) == s.base_id:
+						needs.append(int(pair[1]))
+		opts["limit"] = SkillWithdrawNet.skill_limit(cur, needs)
+	else:
+		var m: MasteryReader.Mastery = null
+		for entry in _masteries:
+			if (entry as MasteryReader.Mastery).id == id:
+				m = entry
+		if m == null:
+			return null
+		var cur := int(_skill_mastery_levels.get(id, 0))
+		opts["level"] = cur
+		opts["name"] = m.display_name(_text_table(), _skill_text_table())
+		opts["icon"] = _builder.load_texture(m.icon_path) if _builder != null else null
+		for l in range(cur - 1, -1, -1):
+			costs.append(LevelDataReader.mastery_up_cost(_level_mastery_costs, l))
+			ms.append(l)
+		for key in _skill_grid:
+			for e in _skill_grid[key]:
+				var o: SkillDataReader.BaseSkill = e
+				var ol := _skill_learned_level(o)
+				if o.mastery_id == id and ol > 0 and ol - 1 < o.level_reqs.size():
+					needs.append(int(o.level_reqs[ol - 1]))
+		opts["limit"] = SkillWithdrawNet.mastery_limit(cur, needs)
+	opts["sp_costs"] = costs
+	opts["gold_ms"] = ms
+	var box := SkillRemovalBox.new()
+	if not box.build(_builder, opts):
+		push_warning("HudPanels: the removal box could not be built (%s missing)" % SkillRemovalBox.LAYOUT)
+		box.free()
+		return null
+	box.confirmed.connect(_on_removal_confirmed)
+	add_child(box)
+	box.position = ((get_viewport_rect().size - box.size) / 2.0).floor()
+	removal_box = box
+	_message_box_sounds(box)
+	print("HudPanels: removal box %s %d: '%s' Lv %d, n_max %d (limit %d, %d potions), type %d" % [
+		"skill" if kind == SkillRemovalBox.Kind.SKILL else "mastery", id, String(opts.get("name", "")),
+		int(opts.get("level", 0)), box.nmax, int(opts.get("limit", 0)), int(opts["potions"]), withdraw_type])
+	return box
+
+func close_removal_box() -> void:
+	if removal_box != null and is_instance_valid(removal_box):
+		removal_box.close()
+	removal_box = null
+
+## The box's OK: 0x7202 or 0x7203 with the selected potion (c:0x706e20).
+func _on_removal_confirmed(kind: int, id: int, target: int) -> void:
+	var pid := withdraw_potion_id()
+	print("HudPanels: withdrawal sent: %s %d to Lv %d with potion %d" % [
+		"skill" if kind == SkillRemovalBox.Kind.SKILL else "mastery", id, target, pid])
+	if kind == SkillRemovalBox.Kind.SKILL:
+		NetClient.withdraw_skill(pid, id, target)
+	else:
+		NetClient.withdraw_mastery(pid, id, target)
+
+## 0xB202 / 0xB203's success (c:0x880db0 / c:0x880e90): the learned skill
+## replaced by `id`'s level, or forgotten when `id` is the level that was
+## learned (FUN_009c1750(learned, id == learned ? 0 : id)); the mastery's
+## level set; the windows refilled. Then the state is read again (OURS, as
+## after a learn or a raise: the skill points and totals follow it).
+func apply_skill_withdrawn(id: int) -> void:
+	var s := _board_skill_with_level_id(id)
+	if s != null:
+		var learned := _skill_learned_level(s)
+		var at := s.level_ids.find(id) + 1
+		var keep := 0 if at >= learned else at
+		for i in range(s.level_ids.size()):
+			if i + 1 > keep:
+				_skill_known.erase(int(s.level_ids[i]))
+	_refill_skill()
+	_reread_skill_state()
+
+func apply_mastery_withdrawn(mastery_id: int, level: int) -> void:
+	_skill_mastery_levels[mastery_id] = level
+	_refill_skill()
+	_reread_skill_state()
+
+## 0x304E kind 2: the skill points.
+func set_skill_points(total: int) -> void:
+	_skill_points = total
+	_refill_skill()
+
+func _reread_skill_state() -> void:
+	var who := NetClient.current_character_name
+	if who != "" and NetClient.is_connected_to_server():
+		NetClient.skill_state(who)

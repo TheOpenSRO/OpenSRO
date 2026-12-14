@@ -2290,6 +2290,12 @@ func _ready() -> void:
 	NetClient.quest.marks_changed.connect(_apply_quest_marks)
 	NetClient.learn_skill_result.connect(_on_learn_skill_result)
 	NetClient.learn_skill_done.connect(_on_skill_learned_for_hotbar)
+	# Round 895: the skill withdrawal (SkillWithdrawNet).
+	NetClient.skill_withdraw_window_opened.connect(_on_skill_withdraw_window)
+	NetClient.skill_withdraw_result.connect(_on_skill_withdraw_result)
+	NetClient.skill_points_total.connect(func(total: int, _show: bool) -> void:
+		if _hud_panels != null:
+			_hud_panels.set_skill_points(total))
 	NetClient.shop_buy_result.connect(_on_shop_buy_result)
 
 	_wire_party_state()
@@ -14733,9 +14739,37 @@ func _on_skill_learned_for_hotbar(skill_id: int, ok: bool) -> void:
 	var changed := HotbarStore.rebind_for_skill(_quickslot_skills, skill_id, true, levels, _skill_basic_code(skill_id))
 	_apply_skill_rebind(changed)
 
-## The withdrawal's half of the same rebind (0x880db0 -> 0x778840(id, 0)).
-## This server has no skill withdrawal, so nothing calls it yet (OPEN); it is
-## here, tested, for when one lands.
+## Round 895: 0x3204, the herbalist's withdrawal window (c:0x87fe00): the
+## herbalist's potion selected, the NPC talk window closed (FUN_00798d40), then
+## the window opened as type 2.
+func _on_skill_withdraw_window() -> void:
+	if _hud_panels == null:
+		return
+	_hud_panels.close("npctalk")
+	_hud_panels.open_skill_withdrawal(SkillWithdrawNet.TYPE_HERBALIST, SkillWithdrawNet.POTION_HERBALIST)
+
+## Round 895: 0xB202 / 0xB203 (c:0x880db0 / c:0x880e90). A success updates the
+## skill window and, for a skill, the quick-slot bar (0x778840), with no line;
+## a refusal shows its code's message (FUN_00778190(8, code, ..)) as the other
+## coded refusals do, a system line.
+func _on_skill_withdraw_result(op: int, r: Dictionary) -> void:
+	if _hud_panels == null or r.is_empty():
+		return
+	if not bool(r.get("ok", false)):
+		var code := int(r.get("code", 0))
+		var line := SkillWithdrawNet.fail_line(code, _ui_text_table)
+		print("SKILL withdraw: refused, code 0x%x (%s)" % [code, line if line != "" else "no message in the client"])
+		if line != "":
+			_log_system(line, HudSystemMessage.TYPE_ALWAYS)
+		return
+	if op == SkillWithdrawNet.OP_SKILL_RESULT:
+		_hud_panels.apply_skill_withdrawn(int(r["id"]))
+		_on_skill_withdrawn_for_hotbar(int(r["id"]))
+	else:
+		_hud_panels.apply_mastery_withdrawn(int(r["id"]), int(r.get("level", 0)))
+
+## The withdrawal's half of the same rebind (0x880db0 -> 0x778840(id, 0)),
+## on 0xB202's success (round 895, _on_skill_withdraw_result).
 func _on_skill_withdrawn_for_hotbar(skill_id: int) -> void:
 	if _hud_panels == null or _quickslot_skills.is_empty():
 		return
@@ -30691,6 +30725,12 @@ func _on_npc_service_selected(key: String) -> void:
 			return
 		if key == "talk":
 			_npc_talk.open(2)
+			return
+		# Round 895: the herbalist's line (item 0x16, UIIT_MSG_CIRCULATION_
+		# WITHDRAW_SKILL) sends 0x7046 {npc, 10}; the server's 0x3204 then
+		# opens the withdrawal window (_on_skill_withdraw_window).
+		if key == "withdraw_skill":
+			_npc_talk.open(10)
 			return
 		# Round 838: Magic POP. The machine's line 0x27 opens 0x11; Gori's
 		# line 0x28 sends the exchange 0x7119 when the bag holds a coupon
