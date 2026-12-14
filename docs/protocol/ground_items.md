@@ -279,13 +279,78 @@ snapshot carries none; every stack is drawn at the model's own yaw), and the
 class bands. The client stands each stack on the terrain under its x, z
 (`GroundItems.spawn`, `World3D._terrain_hit_height`: the terrain-only ray, as
 the monsters are placed), so the y on the wire does not matter to the picture.
-OpenSRO has no player drop to the ground (no `CGStorage::DropItem`).
+A player's drop (round 893) lands on the same ring round the player
+("A player's drop" below).
 
 MEASURED (round 785, `partybot -mode pickup` against a server from this
 branch, `/var/tmp/r785-drops/bot` on the box): 40 Mangyang kills, 80 stacks,
 every one 8.01 to 19.68 from its corpse (mean 13.78); the 40 same-kill pairs
 1.47 to 37.07 apart, mean 18.79 (median 20.55), one within 2 units. Before (the user's log, the
 2-unit disc): 52 Gold and 2 HP Recovery Herbs 1.95 apart.
+
+## A player's drop (round 893)
+
+A player puts a bag stack or gold down with the retail item operation
+(0x7034 / 0xB034, `docs/rounds/r728_review.md`; `session/itemop.go`,
+`session/grounddrop.go`).
+
+| | request | answer |
+|---|---|---|
+| an item | `0x7034 {07, u8 bag slot + 13}` | `0xB034 {01, 07, u8 slot}` |
+| gold | `0x7034 {0A, i64 amount}` | `0xB034 {01, 0A, i64 amount}` |
+| a refusal | | `0xB034 {02, u16 code}` |
+
+**MEASURED.** A stack dropped whole (no count is sent); the spawn came first
+owned by nobody that could pick it (owner -1), the owner-released message 6 ms
+later, then the answer. The dropper could pick it at once. A dropped stack
+went away 180 s after the drop, its `DecayTime` (180,000 for the gold piles,
+the potions and scrolls looked at). OpenSRO's export gives the three gold piles
+and `ITEM_ETC_HP_POTION_01` 10,000, so they go after 10 s here (OPEN, round
+893's WORLD_ISSUES entry). A gold drop of 1 spawned
+`ITEM_ETC_GOLD_01` with no owner, then the purse's new total (0x304E, no
+line), then the answer. Neither drop printed a line. An item that cannot be
+dropped printed "the selected item is indisposable" (0x1838's line).
+
+**READ, the item (`FUN_005264e0`, the op handler's type 7).**
+
+1. `CGObjPC::FUN_004f0a00(1)` answers 1: refused with 2. It is a timed lock
+   that also sends 0x3405 (not modelled, OPEN).
+2. The quest block (vslot 0x244 with 2): `0x185f` (not modelled).
+3. An interaction mode other than 0 (`[pc+0x30]+6`): 2. OpenSRO's exchange
+   gate in front of the handler answers `0x1834` (`session/itemop.go`).
+4. A slot below 13 (worn): `0x186d` `UIIT_MSG_STRGERR_CANT_DROP_EQUIPED_ITEM_DIRECTLY`.
+5. `CGStorage::DropItem` (s:0x4b2ab0): past the bag `0x1806`; empty `0x1809`;
+   `CanDrop` (vslot 0xd0) 0: `0x1838` `UIIT_MSG_STRGERR_CANNOT_BE_DROPPED`.
+   The whole stack leaves the slot and enters the world on `FUN_0048fdf0`'s
+   ring (8 to 20 from the player), owned by -1.
+6. The database job's answer (s:0x4e985c..0x4e98bc) releases it to 0 with
+   the owner-released message when `CanTrade` holds (`GObjPC::FUN_004901c0`);
+   otherwise the owner stays -1 and nobody can pick it. **No exported row is
+   droppable and not tradeable** (15,338 rows: 6,934 droppable, none with
+   `CanTrade` 0, the exporter's coupling in `item_capability_flags.md`), so
+   OpenSRO drops every stack owned by nobody.
+
+**READ, gold (`FUN_00526b00`, type 0x0A).** An interaction mode other than 0:
+`0x1834`. An amount of 0 or less: `0x1829`. More than 100,000,000
+(`0x5f5e100`, s:0x526b5a): 2, refused rather than cut. More than the purse:
+`0x180f`. The pile is `ITEM_ETC_GOLD_03` from 10,000, `_02` from 1,000, else
+`_01` (s:0x526bc8..0x526bec); it is never owned. The purse loses the amount
+(vslot 0x16c, reason 0x26).
+
+**READ, the client.** A bag item put down on the world (`CGInterface::vslot_028`
+c:0x78abe0, a held slot of kind 0x46) opens the generic question box
+(`UIIT_STT_CONFIRM_BOX`, Yes / No) with `UIIT_MSG_DROP_WARNING_1` and, on a second
+line, `_2`; both lines also go to the system list. Yes sends type 7. A worn
+item (kind 0x47) there says `0x186d`'s line. The bag's gold button with no
+warehouse open opens the drop-gold box (purpose 9, `message_box.md`), and its
+OK sends type 0x0A for an amount above 0 (c:0x6b4a26, c:0x6b4b51). Nothing
+reads `UIIT_MSG_DROP_WARNING_GOLD`: no question follows the gold box.
+
+**OURS.** A dead character's drop answers 2 (StorageOperation's framing).
+The item of a pet that is out stays in the bag (`0x1838`), as for a sale.
+The stack is placed by `grounditem.Scatter` with the walk from the player
+(`HatchFooting`): a wall in between leaves it at the player's feet. Nothing
+drops on a player's death (the user's decision, 2026-11-09).
 
 ## The pick-up motion: 0x3036 (round 785)
 
@@ -343,7 +408,7 @@ Server `internal/session/grounditem.go`, client `scripts/net/ground_items.gd`:
 |---|---|---|
 | `OpGroundItemList 0x006a` | c→s | (empty) -- what lies in my zone |
 | `OpGroundItemListResult 0x006b` | s→c | u16 count, then snapshots, then (round 805) one creator string per snapshot, in order |
-| `OpGroundItemSpawned 0x006c` | s→zone | one snapshot, then (round 805) its creator string |
+| `OpGroundItemSpawned 0x006c` | s→zone | one snapshot, then (round 805) its creator string, then (round 893) for a kill's drop only: s64 the dropper monster's id |
 | `OpGroundItemRemoved 0x006d` | s→zone | s64 id, s64 reason (0 picked / 1 expired), s64 picker |
 | `OpGroundItemOwnerReleased 0x006e` | s→zone | s64 id (the real 0x304D) |
 | `OpPickUp 0x006f` | c→s | name string, s64 ground id |
@@ -354,7 +419,24 @@ A snapshot is: s64 id, s64 item id, u32 quantity, u8 gold, f32 x/y/z, s64 owner
 (0 = free). A creator string (round 805) is a u16 length and UTF-8 bytes: the
 stack instance's name, a trade good's buyer's alias (`jobs.md`, "A dropped
 good's owner"), "" for most items. It rides after the fixed snapshots (OURS
-framing) so a reader that walks 41-byte snapshots still reads both packets. The refusal codes are the engine's (`3`, `4`, `0x1812`, `0x1813`,
+framing) so a reader that walks 41-byte snapshots still reads both packets.
+
+A kill's drop waits for the killing blow (round 893). `OpGroundItemSpawned` of a
+kill's gold or loot carries the monster's id after the creator string (OURS
+framing; absent for every other drop, so those payloads are round 805's byte for
+byte, and an older client ignores it). The client keeps such a drop off the
+ground while that monster still stands on it -- a body whose death has not begun
+-- and puts it down as the death begins (`World3D._begin_monster_death`), when
+the body goes, or 5 s after it came (`DropHold`). READ: the 0x3015 spawn's
+trailer (`CIItem::vslot_026` c:0x9e1a30) carries a source byte, 5 for a
+monster's drop with the dropper's id at the item's +0x28c; while it is set,
+`CIItem::vslot_009` (c:0x9e13c0) skips the item's update as long as the dropper
+exists and has bit 0 (state 0, alive) of its state word +0x65c, and
+`CIItem::vslot_010` (c:0x9e15b0) draws no name. The dropper loses bit 0 when it
+enters state 1 (the table at 0x00ec5fb8: state 1 clears 0xffcf) -- as the killing
+hit is applied (`FUN_008a4b00` c:0x8a4b00, a hit with flag 0x80) or 5000 ms after
+the server's "dead" (0x30BF type 0 value 2: `FUN_008a80a0` c:0x8a80a0 schedules
+event 0xe, `FUN_009ca260` c:0x9ca260 enters state 1). The refusal codes are the engine's (`3`, `4`, `0x1812`, `0x1813`,
 `0x1839`); the handler also answers `0x1839` for its own failures the engine has
 no code for (an undecodable request, an unknown character, a bag or purse that
 will not take the stack). Until round 493 a gone drop answered `0x1839` too; it

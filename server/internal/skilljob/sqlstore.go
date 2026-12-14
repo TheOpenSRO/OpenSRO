@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS skill_jobs (
 	until        TIMESTAMPTZ NOT NULL,
 	PRIMARY KEY (character_id, skill_id)
 );
+-- Round 893: a paused job's time left (Job.Left), 0 when it runs.
+ALTER TABLE skill_jobs ADD COLUMN IF NOT EXISTS left_ms BIGINT NOT NULL DEFAULT 0;
 `
 
 // SQLStore is the PostgreSQL Store.
@@ -43,10 +45,11 @@ func (s *SQLStore) TruncateForTest(ctx context.Context) error {
 
 // Put implements Store.
 func (s *SQLStore) Put(ctx context.Context, j Job) error {
-	_, err := txn.Conn(ctx, s.db).ExecContext(ctx, `INSERT INTO skill_jobs (character_id, skill_id, item_id, until)
-		VALUES ($1, $2, $3, $4)
-		ON CONFLICT (character_id, skill_id) DO UPDATE SET item_id = EXCLUDED.item_id, until = EXCLUDED.until`,
-		j.CharacterID, j.SkillID, j.ItemID, j.Until)
+	_, err := txn.Conn(ctx, s.db).ExecContext(ctx, `INSERT INTO skill_jobs (character_id, skill_id, item_id, until, left_ms)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (character_id, skill_id) DO UPDATE SET item_id = EXCLUDED.item_id, until = EXCLUDED.until,
+			left_ms = EXCLUDED.left_ms`,
+		j.CharacterID, j.SkillID, j.ItemID, j.Until, j.Left.Milliseconds())
 	if err != nil {
 		return fmt.Errorf("skilljob: recording a job: %w", err)
 	}
@@ -55,7 +58,7 @@ func (s *SQLStore) Put(ctx context.Context, j Job) error {
 
 // List implements Store.
 func (s *SQLStore) List(ctx context.Context, characterID int64) ([]Job, error) {
-	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx, `SELECT character_id, skill_id, item_id, until
+	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx, `SELECT character_id, skill_id, item_id, until, left_ms
 		FROM skill_jobs WHERE character_id = $1 ORDER BY until, skill_id`, characterID)
 	if err != nil {
 		return nil, fmt.Errorf("skilljob: reading jobs: %w", err)
@@ -64,9 +67,11 @@ func (s *SQLStore) List(ctx context.Context, characterID int64) ([]Job, error) {
 	var out []Job
 	for rows.Next() {
 		var j Job
-		if err := rows.Scan(&j.CharacterID, &j.SkillID, &j.ItemID, &j.Until); err != nil {
+		var leftMs int64
+		if err := rows.Scan(&j.CharacterID, &j.SkillID, &j.ItemID, &j.Until, &leftMs); err != nil {
 			return nil, err
 		}
+		j.Left = time.Duration(leftMs) * time.Millisecond
 		out = append(out, j)
 	}
 	return out, rows.Err()
@@ -83,7 +88,7 @@ func (s *SQLStore) Delete(ctx context.Context, characterID, skillID int64) error
 
 // DeleteEnded implements Store.
 func (s *SQLStore) DeleteEnded(ctx context.Context, characterID int64, now time.Time) error {
-	if _, err := txn.Conn(ctx, s.db).ExecContext(ctx, `DELETE FROM skill_jobs WHERE character_id = $1 AND until <= $2`,
+	if _, err := txn.Conn(ctx, s.db).ExecContext(ctx, `DELETE FROM skill_jobs WHERE character_id = $1 AND until <= $2 AND left_ms = 0`,
 		characterID, now); err != nil {
 		return fmt.Errorf("skilljob: dropping ended jobs: %w", err)
 	}

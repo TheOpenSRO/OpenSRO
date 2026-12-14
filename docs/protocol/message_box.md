@@ -71,9 +71,12 @@ here is **READ** unless it is marked otherwise.
 
   - **Purpose 8 is exchange gold: READ (round 834, exchange_boxes.md C).** 0x6b2c30, the exchange
     window's gold button (c:0x7b2500), opens it at "1"; OK sends `0x825f50(0x46, 0x1a, amount)`.
-  - **Purpose 9 is drop gold: INFERRED.** It is called from 0x6b2620, reached from the inventory
-    at 0x6b2e74 when the checks `0x799300` and `0x799320` are both false. Otherwise that path
-    opens deposit money (0x6b2800).
+  - **Purpose 9 is drop gold: READ and MEASURED (round 893, ground_items.md "A player's drop").**
+    It is called from 0x6b2620, reached from the inventory's gold button (c:0x6b2e10) at
+    0x6b2e74 when `0x798d30` and `0x778a30` are not shown and `0x799300` and `0x799320` are
+    false; `0x799320` true opens deposit money (0x6b2800). The opener is the exchange's
+    (0x6b2c30) but writes "0". OK sends `0x825f50(0x46, 0, amount)` (c:0x6b4b51), 0x7034
+    type 0x0A, only for an amount above 0. MEASURED: the box, then `0a` + u64 on the wire.
 - **The owner.** The inventory creates the box at inventory+0x390, 308x148 (`FUN_006af530`).
 - **The owner's handler.** `FUN_006b4627` reads the count, or the 64-bit gold, at box+0x8b8. It
   sends an item move with `FUN_007950b0(src, slot, dst, …, count)` and a gold move with

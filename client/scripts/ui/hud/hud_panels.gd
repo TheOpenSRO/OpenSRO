@@ -1118,7 +1118,8 @@ func guild_storage() -> GuildStorageController:
 	return _guild_storage
 
 ## The bag's gold button, wired once: the warehouse's or the guild
-## storage's deposit box while either is up (_on_bag_money_button).
+## storage's deposit box while either is up, the drop's box otherwise
+## (_on_bag_money_button).
 func wire_bag_money_button() -> void:
 	var inventory: HudWindow = _windows.get("inventory")
 	if inventory != null:
@@ -3574,6 +3575,16 @@ func _on_item_op_result(r: Dictionary) -> void:
 			_refresh_storage_and_bag()
 			if who != "":
 				NetClient.character_stats(who)
+		ItemOpNet.TYPE_DROP_ITEM:
+			# Round 893: no line of its own (MEASURED); the stack is on the
+			# ground (the spawn) and gone from the bag.
+			print("HudPanels: dropped bag slot %d" % int(r.src))
+			if who != "":
+				NetClient.list_inventory(who)
+		ItemOpNet.TYPE_DROP_GOLD:
+			print("HudPanels: dropped %d gold" % int(r.amount))
+			if who != "":
+				NetClient.character_stats(who)
 
 ## A buy back's failure (0xB168).
 func _on_buyback_failed(code: int) -> void:
@@ -3839,7 +3850,7 @@ func open_storage(npc_name: String) -> void:
 ## MsgBoxStoreMoney purpose 4 (0x6b29f0); the bag's (GDR_INVENTORY_BTN_MONEY)
 ## puts gold in while the warehouse is open -- deposit, purpose 3
 ## (0x6b2800, from the bag's 0x6b2e74). The bag's button with no warehouse
-## open is the original's drop-gold box (purpose 9), not built here.
+## open is the original's drop-gold box (purpose 9, round 893).
 func _wire_storage_money_button(window: HudWindow) -> void:
 	var btn := window.node("GDR_STORAGE_BTN_MONEY") as BaseButton
 	if btn != null and not btn.pressed.is_connected(_open_gold_withdraw):
@@ -3856,6 +3867,61 @@ func _on_bag_money_button() -> void:
 	elif _guild_storage != null and _guild_storage.is_open():
 		# Round 844: purpose 0x12 while the guild storage is up (0x6b2888).
 		_guild_storage.open_gold_box(true)
+	elif not exchange_mode():
+		# Round 893: otherwise the drop (c:0x6b2e10 -> c:0x6b2620). The
+		# button opens nothing while three other windows' checks answer
+		# (0x798d30, 0x778a30, 0x799300, not mapped: OPEN); the exchange
+		# is held to be one of them (INFERRED: its own gold box is purpose
+		# 8 from the exchange window).
+		open_drop_gold_box()
+
+## Round 893: the drop-gold box (purpose 9, Kind.DROP_GOLD; READ c:0x6b2620):
+## the exchange's gold box opened at "0", at most min(the gold carried,
+## 1,000,000,000); OK sends a positive amount (c:0x6b4a26 -> c:0x6b4b51
+## 0x825f50(0x46, 0, amount): 0x7034 type 0x0A). No question follows
+## (UIIT_MSG_DROP_WARNING_GOLD has no reader in the client, READ).
+func open_drop_gold_box() -> StoreMessageBox:
+	var carried: int = _stats.gold if _stats != null else _storage_carried
+	return _open_store_box("inventory", "DropGold", StoreMessageBox.Kind.DROP_GOLD,
+		{"count": 0, "min": 0, "max": mini(maxi(0, carried), StoreMessageBox.GOLD_CAP)},
+		func(n: int) -> void:
+			if n > 0:
+				_do_drop_gold(n))
+
+func _do_drop_gold(amount: int) -> void:
+	print("HudPanels: drop %d gold" % amount)
+	if NetClient.is_connected_to_server():
+		NetClient.drop_gold(amount)
+
+## Round 893: a bag item put down on the world asks first (READ
+## CGInterface::vslot_028 c:0x78abe0 for a held slot of kind 0x46): the
+## generic question box (GInterface 0x788270, UIIT_STT_CONFIRM_BOX, style 1
+## Yes / No) with UIIT_MSG_DROP_WARNING_1 and, on a second line
+## (0x643250), _2; both lines also go to the system list (0x7781b0 with 5).
+## MEASURED the same. Yes sends 0x7034 type 7 for the slot.
+func ask_drop_item(slot: int, item_id: int) -> PartyMatchConfirm:
+	var old := get_node_or_null("DropWarning")
+	if old != null:
+		old.queue_free()
+	var l1 := _ui_line("UIIT_MSG_DROP_WARNING_1", "Anyone may pick up a dropped item.").strip_edges()
+	var l2 := _ui_line("UIIT_MSG_DROP_WARNING_2", "Drop it?").strip_edges()
+	var box := PartyMatchConfirm.new()
+	if not box.build(_builder, l1 + "\n" + l2):
+		box.queue_free()
+		return null
+	box.name = "DropWarning"
+	box.confirmed.connect(func() -> void: _do_drop_item(slot, item_id))
+	box.centre_on(get_viewport_rect().size)
+	add_child(box)
+	system_notice.emit(l1)
+	system_notice.emit(l2)
+	print("HudPanels: DropWarning opened for bag slot %d (item %d)" % [slot, item_id])
+	return box
+
+func _do_drop_item(slot: int, item_id: int) -> void:
+	print("HudPanels: drop bag slot %d (item %d)" % [slot, item_id])
+	if NetClient.is_connected_to_server():
+		NetClient.drop_item(slot)
 
 ## Fills the warehouse grid (GDR_STORAGE_LAT) with the stored items; each is
 ## clickable to withdraw.
@@ -5827,7 +5893,7 @@ func _close_confirm_box(box: Control) -> void:
 const CONFIRM_BOXES := ["BuyConfirm", "SellConfirm", "DepositConfirm", "WithdrawConfirm", "GoldDialog", "BuybackConfirm", "SplitConfirm"]
 ## The boxes that are the inventory's one message box (+0x390) in the original.
 const INVENTORY_BOXES := ["SellConfirm", "DepositConfirm", "WithdrawConfirm", "GoldDialog", "BuybackConfirm", "SplitConfirm",
-	"ExchangeItem", "ExchangeGold"]
+	"ExchangeItem", "ExchangeGold", "DropGold"]
 
 ## Closes every confirm box on `window`. A box holds what it was opened on --
 ## the sell box a bag SLOT, not the item -- so one left behind a closed
@@ -7683,7 +7749,7 @@ func _on_held_dropped(what: Dictionary, at: Vector2) -> void:
 				# Round 839: CIFStall::vslot_028 (c:0x6b9ec0 -> 0x6b9be0).
 				print("HudPanels: stall drop -> %s" % stall.drop_from_bag(from, item_id, qty, at))
 			elif not _over_any_window(at):
-				held_dropped_outside.emit(what, at)     # a quick slot, or the ground (OPEN)
+				held_dropped_outside.emit(what, at)     # a quick slot, or the ground (round 893: the drop)
 		"exchange":
 			# Round 834: an own exchange slot put down on the bag (0x1a ->
 			# 0x46, CIFInventory::vslot_028 c:0x6b5b80): type 5.
@@ -9918,6 +9984,11 @@ static func _grouped(value: int) -> String:
 
 func _populate(panel_id: String) -> void:
 	last_populated = panel_id
+	# Round 893: the bag's gold button works whatever is open -- with no
+	# warehouse it is the drop's box -- so it is wired with the bag, not
+	# only when a warehouse first opens.
+	if panel_id == "inventory":
+		wire_bag_money_button()
 	# Every one of these requests is addressed by character name, which is
 	# also what identifies the session server-side, so there is nothing to
 	# ask for before a character is chosen.

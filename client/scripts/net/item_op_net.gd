@@ -10,6 +10,8 @@ class_name ItemOpNet
 ##   0x7034 type 9 (sell):    u8 src, u16 count, u32 NPC uid
 ##   0x7034 type 2 (deposit): u8 src, u8 dst (warehouse), u32 NPC uid
 ##   0x7168 (buy back):       u32 NPC uid, u8 index (0 = the oldest)
+##   0x7034 type 7 (drop):    u8 src (round 893: the whole stack on the ground)
+##   0x7034 type 0x0A (drop gold): u64 amount
 ##   0xB034: u8 1, u8 type, the record -- or u8 2, u16 code
 ##   0xB168: u8 2, u16 code (a buy back's failure; success is 0xB034 0x22)
 ##
@@ -24,6 +26,15 @@ const TYPE_BAG_TO_BAG := 0
 const TYPE_DEPOSIT := 2
 const TYPE_SELL := 9
 const TYPE_BUYBACK := 0x22
+## Round 893: a bag slot's whole stack, and gold, put down on the ground.
+## MEASURED: 0x7034 `07 18` answered `01 07 18`; `0a` + u64 1 answered `01 0a`
+## + the same u64. READ: the world's drop asks first (CGInterface::vslot_028
+## c:0x78abe0, UIIT_MSG_DROP_WARNING_1/2); the bag's gold button with no
+## warehouse open is purpose 9 (c:0x6b2e74 -> c:0x6b2620), whose OK sends
+## 0x825f50(0x46, 0, amount) = type 0x0A, only for an amount above 0
+## (c:0x6b4a26, c:0x6b4b51).
+const TYPE_DROP_ITEM := 7
+const TYPE_DROP_GOLD := 0x0A
 ## Round 869: an item the server took from the bag (the Dimension hole spent
 ## by its use: 0xB034 {01, 0x0F, slot + 13, 02}, MEASURED). READ: the parser
 ## NetProcessInInner::FUN_0087eb50's case 0x0f (with 0x16) reads u8 +3 (the
@@ -45,6 +56,12 @@ const ERROR_TEXT := {
 	0x1807: "UIIT_MSG_STRGERR_INVENTORY_FULL",
 	0x18d3: "UIIT_MSG_ERROR_RE_BUY_OBJECT_CANT",
 	0x183b: "UIIT_MSG_STRGERR_CANNOT_DEAL_AT_SHOP",
+	# Round 893, the drop's (s:0x4b2ab0 0x1838 for CanDrop 0, MEASURED as
+	# this line; s:0x5264e0 0x186d for a worn slot; s:0x526b00 0x1829 for
+	# no amount, the storage switch's own line, error_text.gd).
+	0x1838: "UIIT_MSG_STRGERR_CANNOT_BE_DROPPED",
+	0x186d: "UIIT_MSG_STRGERR_CANT_DROP_EQUIPED_ITEM_DIRECTLY",
+	0x1829: "UIIT_MSG_STRGERR_SPECIFY_POSITIVE_NUMBER_ONLY",
 }
 
 static func encode_split(src: int, dst: int, count: int) -> PackedByteArray:
@@ -61,6 +78,16 @@ static func encode_sell(src: int, count: int, npc: int) -> PackedByteArray:
 static func encode_deposit(src: int, dst: int, npc: int) -> PackedByteArray:
 	var out := PackedByteArray([TYPE_DEPOSIT, src + BAG_OFFSET, dst, 0, 0, 0, 0])
 	out.encode_u32(3, npc)
+	return out
+
+## Round 893: drops bag slot src's whole stack (0x7034 type 7).
+static func encode_drop_item(src: int) -> PackedByteArray:
+	return PackedByteArray([TYPE_DROP_ITEM, src + BAG_OFFSET])
+
+## Round 893: drops amount gold (0x7034 type 0x0A, a signed 64-bit amount).
+static func encode_drop_gold(amount: int) -> PackedByteArray:
+	var out := PackedByteArray([TYPE_DROP_GOLD, 0, 0, 0, 0, 0, 0, 0, 0])
+	out.encode_s64(1, amount)
 	return out
 
 static func encode_buyback(npc: int, index: int) -> PackedByteArray:
@@ -111,6 +138,14 @@ static func decode_result(data: PackedByteArray) -> Dictionary:
 			r["dst"] = data[2] - BAG_OFFSET
 			r["index"] = data[3]
 			r["count"] = data.decode_u16(4)
+		TYPE_DROP_ITEM:
+			if data.size() < 3:
+				return {}
+			r["src"] = data[2] - BAG_OFFSET
+		TYPE_DROP_GOLD:
+			if data.size() < 10:
+				return {}
+			r["amount"] = data.decode_s64(2)
 	return r
 
 ## The client's buy-back list (c:0x78d900, READ): on a booked sale -- the

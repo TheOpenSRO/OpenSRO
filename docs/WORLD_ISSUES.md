@@ -7483,6 +7483,207 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-third round: players drop items and gold on the ground, item buffs wait out a relog with their time paused, the resurrection scroll and speed items checked, and a kill's gold waits for the killing blow
+
+The user approved "A bundle of small gameplay gaps, so several '❌ Not yet' rows in FEATURES become
+'✅' in one round: dropping items and gold on the ground; resurrection scrolls; speed scrolls and
+drugs; buffs kept over a relog" ("Alright, sorry resume what you were working on"), and on the
+relog: "most, if not all, of the skill-based buffs do not survive a relog. That's usually reserved
+for long term items, especially ones paid for by silk." Kept as it is (OURS, the user's decision of
+2026-11-09): nothing drops on a player's death; round 864's free resurrection.
+
+### 1. A player's drop (server `session/grounddrop.go`, client `ItemOpNet` / HudPanels / World3D)
+
+- **The wire (MEASURED, READ).** Retail's item operation: 0x7034 `{07, bag slot + 13}` drops the
+  slot's whole stack, answered 0xB034 `{01, 07, slot}`; `{0A, i64 amount}` drops gold, answered
+  `{01, 0A, amount}`. The stack spawns owned by nobody that can take it and is released to everyone
+  6 ms later (0x304D); the dropper picked it at once. Gold spawns with no owner. Neither drop prints
+  a line; a dropped stack lies 180 s (its DecayTime).
+- **The server's checks (READ).** Item: `FUN_005264e0` (a timed lock with 0x3405, the quest block
+  0x185f -- neither modelled; an interaction mode: 2; a worn slot below 13: `0x186d`), then
+  `CGStorage::DropItem` s:0x4b2ab0 (past the bag `0x1806`, empty `0x1809`, `CanDrop` 0 `0x1838`),
+  the whole stack on `FUN_0048fdf0`'s 8-20 ring. The release (s:0x4e985c..0x4e98bc,
+  `GObjPC::FUN_004901c0`) needs `CanTrade`; no exported row is droppable but not tradeable (15,338
+  rows: 6,934 droppable, none with `CanTrade` 0), so every drop is released at once. Gold:
+  `FUN_00526b00` -- an interaction mode `0x1834`, 0 or less `0x1829`, more than 100,000,000 (s:0x526b5a)
+  2 (refused, not cut), more than carried `0x180f`; the pile is `ITEM_ETC_GOLD_03` from 10,000,
+  `_02` from 1,000, else `_01` (s:0x526bc8..0x526bec), never owned.
+- **The client (READ).** A bag item put down on the world (`CGInterface::vslot_028` c:0x78abe0)
+  asks in the generic question box (`UIIT_STT_CONFIRM_BOX`, Yes / No): `UIIT_MSG_DROP_WARNING_1`,
+  `_2` on a second line, both also in the system list. The bag's gold button with no warehouse
+  open (c:0x6b2e10 -> c:0x6b2620) opens purpose 9, the exchange's gold box at "0" with ID 2 hidden
+  too; OK sends only an amount above 0 (c:0x6b4a26, c:0x6b4b51). Nothing reads
+  `UIIT_MSG_DROP_WARNING_GOLD`: no question after the gold box. MEASURED the same, and the
+  refusal of a not-droppable item: "The selected item is indisposable."
+- **Built.** Types 7 and 0x0A in `handleItemMove` (after the exchange and busy gates), the ground
+  hub in `ItemOpDeps`; the client's `ask_drop_item`, `open_drop_gold_box`
+  (`StoreMessageBox.Kind.DROP_GOLD`), the bag's gold button wired with the bag (it was wired only
+  when a warehouse first opened). OURS: a dead character's drop is 2; the item of a pet that is out
+  stays; a wall between the player and the ring point leaves the stack at the player's feet.
+- **QA (real input, lane server with prod's flags, `qa_shot.sh` `OPENSRO_QA_INPUT`).** `i`, a left
+  click on the drug stack in the bag, a left click on the ground 12 in front: the question
+  ("Confirmation window", the two lines, Yes / No; both lines in the system list), Yes: "item
+  dropped ... quantity=5 ... from_player=9.70", the stack drawn 14.6 from the player, the bag slot
+  empty. The mall speed scroll the same way: 0xB034 `0x1838`, "The selected item is indisposable."
+  in the system list, the scroll kept. The gold button: the box at 0, focused, "1500" typed,
+  Confirm: "gold dropped amount=1500", the purse 101,000 -> 99,500, a "1500 Gold" pile.
+  **Another player** (`partybot -mode pickwatch`, new this round) standing in the zone was told of
+  both (`SEEN ground item 1: item 7098 x5 owner 0`, `item 2 x1500 gold true owner 0`) and picked
+  each 1.7 s later (`code 0x0`); the dropper's client drew "ground item 1 gone (picked by 1)".
+- Tests: `TestDropWire893`, `TestDropFlow893` (every refusal, the spawn the zone gets, the instance
+  kept, owner 0, the 8-20 ring, the gold pile by amount, the purse, a dead character),
+  `drop893_test.gd` (the wire, the box, the gold button, the question against the real layout).
+
+### 2. Buffs over a relog: only an item's buffs come back, and their time waits
+
+- **MEASURED.** A cast war cry (900 s, 13:43 left at the logout) and a 45 s cast buff did not come
+  back. A 1,800 s speed drug with 29:35 left at a logout came back 241 s later with 28:41 left --
+  54 s used, the time spent online; a 3,600 s mall moving-speed scroll the same way (59:53 at the
+  logout, 59:00 a minute after the next entry).
+- **READ.** Only `FUN_0059b8d0` turns a skill with both a buff and a duration into a type-0
+  `CTJ_SkillKeeper` job (`GObjPC::FUN_0049a390`, s:0x59b916); its callers are an item's use
+  (`UseByKind` 0x49c3b1), `CGObjPC::EngageBuffSkill` 0x4f18e1, the capsule and world grants. All
+  25 calls of the job's add (0x49a390, factory 0x655be0) are an item's use or a system grant
+  (`UseByKind` 0x49c2b0, the USU1 entry 0x49f590, `AsyncQuerySucceeded` 0x4e73d0, guild and training
+  camp grants, `ItemCooldowns::Arm`, the login restore 0x4eae70); none is on the cast path
+  (`SkillAction_Buff`, `EngageSkill` 0x593540), and the cast war cry above did not come back. The row
+  keeps `TimeToKeep`, the seconds left (`_ADDTIMEDJOB` s:0x650980); the login restore (s:0x4eae70
+  -> 0x655be0 -> slot 12 s:0x650e70) starts the buff on them. So the user's rule is the original's:
+  no cast buff survives; every item buff with a duration does, silk or not, paused offline.
+- **Built.** OpenSRO already kept item buffs (round 838's `skilljob`), but on a wall-clock end, so
+  offline time ran. Now the logout pauses each running job with its time left
+  (`skilljob.Job.Left`, `pauseSkillJobs` in `WorldDisconnectHandler`) and the entry restarts it on
+  that (`resumeSkillJobs` in `restoreSkillJobs`). A paused job is never "ended" by the clock. A stale
+  second pause (a late leaving) is redone from the job's end at the real logout. Cast buffs still end
+  at the logout (unchanged).
+- **DB.** `skill_jobs` gains `left_ms BIGINT NOT NULL DEFAULT 0` (`ALTER TABLE ... ADD COLUMN IF NOT
+  EXISTS`, run by the store at startup). Existing rows read 0, "running", exactly as before; the
+  first logout after the deploy pauses them.
+- **QA (real input, a second client on the same server).** A new character, a right click on a
+  speed drug in the bag: `HudBuffBoard: buff 1 (skill 3976, 1800000 ms)`, the icon by the level, the
+  green ring; a second right click: "The selected item cannot be used together or the skill is
+  already in use." The client closed 17.3 s after the use ("left world"); 56.6 s later a new client
+  entered the character: "skill job: restored at entry buffs=1", the buff frame `duration 1800000
+  ms remaining 1782680 ms runSpeed 88` -- 17.3 s used, none of the 56.6 s offline -- and the icon and
+  ring drawn again.
+- Tests: `TestPauseResume893`, `TestSQLStorePause893` (an old table migrates, a paused row
+  round-trips, the clock keeps it), `TestSkillJobPausedOffline893` (40 days offline keep the time
+  left; a stale pause; a job that ran out online is dropped).
+
+### 3. Speed scrolls and drugs, and the resurrection scroll: already built, rows corrected
+
+- **Speed (MEASURED).** A speed drug (3/3/13/1, `ITEM_ETC_ARCHEMY_POTION_SPEED_*`) gives its
+  1,800 s buff; with it running, a 3,600 s speed scroll and the mall 50% scroll are refused "The
+  selected item cannot be used together or the skill is already in use." The tooltip reads "Moving
+  speed will increase 50% for 3600 sec." OpenSRO (round 838's item skill jobs): the right click in
+  the bag started the 1,800,000 ms buff (`HudBuffBoard: buff 1 (skill 3976, 1800000 ms)`) and the
+  mall scroll after it was refused with that same line (QA run, real right clicks). FEATURES said
+  "Refused as unusable": stale.
+- **Resurrection scroll.** Built and QA'd in rounds 864 / 873 (`resurrectfill.go`, 3/3/13/6: from
+  the bag or the quick bar while dead, standing up where one fell, the scroll's EXP share back);
+  `go test` passes its suites. FEATURES said "Scroll item refused": stale. Not re-measured this
+  round.
+
+### 4. A kill's gold waits for the killing blow (server `session/grounditem.go`, client `DropHold` / World3D)
+
+The user: "the gold drops before the attack is finished. It kind of ruins the immersion of the game
+and the original doesn't behave that way as far as I know."
+
+- **MEASURED (a one-handed sword on a level-1 monster, four kills, frames and packets).** The fatal
+  swing's hit arrives with the "dead" life state in the same millisecond (0xB070 with hit flag
+  0x80, 0x30BF type 0 value 2), then the HP 0 pushes. Taking that packet as 0:
+
+  | from the fatal hit's packet | original (MEASURED) | ours before | ours after |
+  |---|---|---|---|
+  | the blow lands (the damage number) | +0.9 s | +0.20 s | +0.20 s |
+  | the body starts to fall | +1.6 s | +0.20 s | +0.20 s |
+  | the attack's end (0xB074 `02 00`) | +1.24 s | -- | -- |
+  | the gold and loot on the ground | not seen (below) | **+0.00 s**, before the blow | **+0.20 s**, with the blow |
+  | the corpse goes | +5.0 s (4 of 4) | +5.0 s | +5.0 s |
+
+  Ours is the killer's client frame clock (`_idle_anim_time`: "killed by own blow t=12.78, clip
+  starts in 0.20s", the drop "drawn ... t=12.78" before the fix; after it "held for monster ...'s
+  death t=12.85", drawn t=13.03 with the die clip), three kills each run. None of the four
+  measured kills dropped anything (the character was 38 levels above the monster: INFERRED that
+  the level gap suppressed the drops), so when the original shows a drop is READ, not MEASURED.
+  Only a one-handed sword was measured; other weapons and skill kills were not.
+- **READ: the client holds it, not the server.** The 0x3015 spawn's trailer (`CIItem::vslot_026`
+  c:0x9e1a30) has a source byte, 5 for a monster's drop, with the dropper's id kept at the item's
+  +0x28c. Each frame `CIItem::vslot_009` (c:0x9e13c0) returns before the item's update while that
+  id is set, the dropper exists (`IGIDObject::FindObjectByID`), is of the monster class
+  (`FUN_00b94bb0`, `DAT_00ef1a5c`) and has bit 0 of its state word +0x65c; otherwise it clears
+  +0x28c and updates. `CIItem::vslot_010` (c:0x9e15b0) draws the name only once +0x28c is 0. Bit 0
+  is state 0, alive: `FUN_009c9920` (c:0x9c9920) enters state N through the table at 0x00ec5fb8
+  (stride 0x28, clear mask at +0x24): state 1 (dead) clears 0xffcf, bit 0 among them. State 1 is
+  entered as the killing hit is applied (`NetProcessInNavAndSkill` `FUN_008a4b00` c:0x8a4b00, a
+  hit with flag 0x80) or 5000 ms after the server's "dead" (the 0x30BF handler `FUN_008a80a0`
+  c:0x8a80a0 schedules event 0xe; `GlobalDataManager` `FUN_009ca260` c:0x9ca260 case 0xe enters
+  state 1). So the drop stays off the ground until the killing blow lands on that client, or 5 s,
+  or the dropper is gone. Whether the server also waits before it sends the drop was not read.
+- **Built.** OpenSRO's server announced the drop as the kill is decided, a swing before the
+  killer's client lands the blow (the result is deferred to the clip's hit, round 785), and the
+  client put it down at once. Now `OpGroundItemSpawned` carries the monster's id after the creator
+  for a kill's drop (`GroundItemSnapshot.DropperID`; OURS framing, absent for any other drop), and
+  the client holds such a drop while that monster still stands on it -- a body whose death has not
+  begun -- and puts it down, model, name and sound, as the death begins
+  (`_begin_monster_death`), when the body goes (`_forget_monster`), or 5 s after it came
+  (`DropHold.FALLBACK_SECONDS`). A held drop picked or expired before it was shown is forgotten; the
+  zone's list leaves it to its death. Another player sees the death first (OpMonsterDied comes
+  before the drop), so the drop goes down at once there.
+- **QA (real input, lane server with prod's flags).** The client's own clicks on a spawned monster
+  outside the town, three kills; a second player (`partybot -mode pickwatch`) in the zone was told
+  of each drop with its monster (`SEEN ground item 1: item 3 x33 gold true owner 2 dropper ...`).
+  Before (the same server, the client without the hold): each kill's gold and herb drawn in the
+  frame the result came, 0.20 s before the die clip; the old client read the new payload as
+  before. After: "held for monster ...'s death", then drawn 0.18-0.20 s later in the die clip's
+  frame; the pickup after it: "picked up 1x HP Recovery Herb", code 0, the pick-up motion. A
+  second run with the client as the onlooker (`partybot -mode pickup` killing beside it): "monster
+  ... dies, holding 5.00s" then the gold and herb drawn in the same frame, for each of three kills.
+- Tests: `TestKillDropNamesItsMonster893` (the tail, a player's drop unchanged, a truncated tail);
+  `TestGroundDropAndPickUpFlow`'s kill now checks every drop names the monster;
+  `drop_hold893_test.gd` (the decode, the rule, the book, World3D's wiring).
+
+### Differs / unsure / OPEN
+
+- **A gold pile lasted 10 s: fixed.** The client's itemdata gives `ITEM_ETC_GOLD_01..03` a
+  DecayTime of 10,000 ms (`ITEM_ETC_HP_POTION_01` too; other rows 20,000 or 40,000), which the export
+  carried and the ground used, so a gold pile, a monster's too, went after 10 s (QA: "ground item 2
+  gone (expired)" when nobody picked it). MEASURED: a gold pile, an HP potion and a basic weapon lie
+  180 s on the ground; the column's 10 / 20 / 40 s is not what the ground uses. The user approved the
+  change. `export-refdata`'s item record now writes 180,000 for a column 13 of 10,000, 20,000 or
+  40,000 (`groundDecayMs`); 180,000, 1,800,000 and 3,600,000 pass through. Prod's data was
+  corrected to 180 s; no re-import needed. Test: `TestGroundDecay893`.
+- A refusal (0x1838) prints in the system list only; the original also showed it at the top centre
+  (MEASURED).
+- A held drop's sound waits with it here. READ: the original plays `snd_dropitem`
+  (`CIItem::vslot_024` c:0x9e1460) from the spawn's read (`vslot_025` c:0x9e1d00), before the
+  trailer that holds the item, so at the drop's arrival; not measured (no drop was seen). Unsure.
+- Our blow lands 0.20 s after the kill's result; the original's damage number showed 0.9 s after
+  the fatal hit's packet and the body fell at 1.6 s (MEASURED above). The drop now follows our
+  blow, as the original's follows its; the swing timing itself is not this round's.
+- The hold's 5 s fallback counts from the drop's arrival (OURS); the original's from the "dead"
+  state, which our server sends a moment before the drop.
+- The speed drug's buff, seen by another player after the relog, was not checked this round (the
+  second player stood out of view); the spawn's buff frames are round 838's.
+- Not modelled: the drop's timed lock (0x3405) and quest block (0x185f); the bag button's three
+  other window checks (0x798d30, 0x778a30, 0x799300: during an exchange it opens nothing here).
+- A server that dies without its sessions' leaving pauses nothing: those jobs run on the wall clock
+  as before.
+
+### Gates
+
+- `cd server && go build ./... && go test ./...`: every package ok (round tests `TestDropWire893`,
+  `TestDropFlow893`, `TestSkillJobPausedOffline893`, `TestPauseResume893`, `TestSQLStorePause893`
+  among them); `go vet` and `gofmt` clean on the touched packages.
+- `remote_godot.sh check`: "checked 1181 scripts and 9 scenes", ALL LOAD.
+- `remote_godot.sh tests`: "ran 454 suite(s), 1 failing" -- `buff_persist_test.gd`, two 120-frame
+  waits for a body's dressing under the 16-job load; ALL PASS run alone (it touches nothing of this
+  round). `drop893_test.gd` ALL PASS.
+- After section 4 and the 10 s pile: `go build ./... && go test ./...` every package ok
+  (`TestKillDropNamesItsMonster893`, `TestGroundDecay893` among them), `go vet` and `gofmt` clean
+  on the touched packages; `remote_godot.sh check`: "checked 1183 scripts and 9 scenes", ALL LOAD;
+  `remote_godot.sh tests`: "ran 455 suite(s), 0 failing" (`drop_hold893_test.gd` ALL PASS).
+
 ## Eight-hundred-and-ninety-second round: a dungeon draws only the rooms and objects of the player's block and its list, as the original -- Flame's views draw 42-122 objects a frame where they drew up to 796
 
 The user approved round 887's decision 1 ("On round 887, 1 seems fine"): a dungeon with block lists

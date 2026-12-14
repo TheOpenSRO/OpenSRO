@@ -63,6 +63,16 @@ type GroundItemSnapshot struct {
 	// fixed snapshot (OURS framing: GroundItemSpawned's tail, the list's
 	// trailing strings) so a client that walks fixed snapshots still reads.
 	Creator string
+	// DropperID (round 893) is the monster whose kill left the item, 0 for
+	// anything else. OURS framing: it rides OpGroundItemSpawned after the
+	// creator, only when it is non-zero. READ: the 0x3015 spawn's trailer
+	// (CIItem::vslot_026, c:0x9e1a30) carries a source byte, 5 for a
+	// monster's drop with the dropper's id kept at the item's +0x28c, and
+	// CIItem::vslot_009 (c:0x9e13c0) keeps the item's update -- and
+	// vslot_010 (c:0x9e15b0) its name -- waiting while that dropper is still
+	// alive on the client: the killing blow, not the kill's packet, lets a
+	// kill's gold onto the ground (docs/protocol/ground_items.md).
+	DropperID int64
 }
 
 func snapshotOf(it grounditem.Item, now time.Time) GroundItemSnapshot {
@@ -75,24 +85,35 @@ func snapshotOf(it grounditem.Item, now time.Time) GroundItemSnapshot {
 }
 
 // EncodeSpawned is OpGroundItemSpawned's payload: the snapshot, then its
-// Creator as one length-prefixed string (round 805).
+// Creator as one length-prefixed string (round 805), then -- for a kill's
+// drop only -- the dropper monster's id as an i64 (round 893).
 func (s *GroundItemSnapshot) EncodeSpawned() []byte {
-	return append(s.Encode(), encodeStrings(s.Creator)...)
+	out := append(s.Encode(), encodeStrings(s.Creator)...)
+	if s.DropperID != 0 {
+		out = append(out, encodeInt64(s.DropperID)...)
+	}
+	return out
 }
 
 // DecodeGroundItemSpawned reads OpGroundItemSpawned; a payload from before
-// round 805 has no Creator.
+// round 805 has no Creator, one from before round 893 (or any drop that is
+// not a kill's) no DropperID.
 func DecodeGroundItemSpawned(data []byte) (*GroundItemSnapshot, error) {
 	s, rest, err := decodeGroundItemSnapshot(data)
 	if err != nil {
 		return nil, fmt.Errorf("session: decoding GroundItemSpawned: %w", err)
 	}
 	if len(rest) > 0 {
-		f, _, err := decodeStringsPrefix(rest, 1)
+		f, more, err := decodeStringsPrefix(rest, 1)
 		if err != nil {
 			return nil, fmt.Errorf("session: decoding GroundItemSpawned: creator: %w", err)
 		}
 		s.Creator = f[0]
+		if len(more) > 0 {
+			if s.DropperID, _, err = decodeInt64(more); err != nil {
+				return nil, fmt.Errorf("session: decoding GroundItemSpawned: dropper: %w", err)
+			}
+		}
 	}
 	return s, nil
 }
@@ -352,6 +373,10 @@ func dropKillLoot(ground *grounditem.Hub, hub *world.Hub, monster combat.Monster
 		now := time.Now()
 		for _, it := range out {
 			snap := snapshotOf(it, now)
+			// Round 893: the corpse it came from, so a client shows it as
+			// the killing blow lands there rather than as this packet comes
+			// in (GroundItemSnapshot.DropperID).
+			snap.DropperID = monster.ID
 			pkt := &proto.Packet{Opcode: OpGroundItemSpawned, Data: snap.EncodeSpawned()}
 			for _, e := range hub.EntitiesInZone(monster.Zone) {
 				e.Session.Send(pkt)

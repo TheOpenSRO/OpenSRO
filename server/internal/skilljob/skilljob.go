@@ -14,6 +14,17 @@
 // OURS: the storage (retail keeps its timed jobs in its own tables, which
 // were not read), and that a row stays after its end until the character's
 // next entry drops it.
+//
+// Round 893: a job is paused while its owner is offline. MEASURED: an
+// item's speed buff of 1,800 s with 29:35 left at a logout came back 241 s
+// later with 28:41 left (54 s used, the time online); a 3,600 s one the
+// same way. A cast war cry with 13:43 left did not come back.
+// READ: the job's row keeps the seconds left (_ADDTIMEDJOB's TimeToKeep,
+// s:0x650980), and the login's restore (s:0x4eae70 -> the factory s:0x655be0
+// -> slot 12 s:0x650e70) starts the buff on them. A cast skill's buff never
+// has a job (only FUN_0059b8d0 for a skill with both a buff and a duration,
+// reached from an item's use and system grants, adds one, s:0x59b916), so it
+// ends at the logout.
 package skilljob
 
 import (
@@ -31,6 +42,38 @@ type Job struct {
 	ItemID int64
 	// Until is when the job, and its buff, ends.
 	Until time.Time
+	// Left, when above 0, is the time the job had left when its owner
+	// logged out (round 893): the job is paused and Until is not its end
+	// any more; the next entry restarts it with Left to run (Resume).
+	Left time.Duration
+}
+
+// Paused reports whether the job waits for its owner's next entry.
+func (j Job) Paused() bool { return j.Left > 0 }
+
+// Pause is the job at its owner's logout at now: paused with what was left
+// of it. ok is false when it had already ended (nothing to keep). A job
+// already paused is paused again from its Until, so a late second pause
+// (a stale session's leaving) keeps the right time.
+func (j Job) Pause(now time.Time) (Job, bool) {
+	left := j.Until.Sub(now)
+	if left <= 0 {
+		return j, false
+	}
+	j.Left = left.Truncate(time.Millisecond)
+	if j.Left <= 0 {
+		j.Left = time.Millisecond
+	}
+	return j, true
+}
+
+// Resume is a paused job restarted at now with its Left to run.
+func (j Job) Resume(now time.Time) Job {
+	if j.Left > 0 {
+		j.Until = now.Add(j.Left)
+		j.Left = 0
+	}
+	return j
 }
 
 // Store keeps the jobs.
@@ -41,7 +84,8 @@ type Store interface {
 	List(ctx context.Context, characterID int64) ([]Job, error)
 	// Delete drops the character's job of a skill (none is not an error).
 	Delete(ctx context.Context, characterID, skillID int64) error
-	// DeleteEnded drops the character's jobs that ended at or before now.
+	// DeleteEnded drops the character's jobs that ended at or before now
+	// (a paused job has not ended).
 	DeleteEnded(ctx context.Context, characterID int64, now time.Time) error
 }
 
@@ -98,7 +142,7 @@ func (s *MemStore) DeleteEnded(_ context.Context, characterID int64, now time.Ti
 	defer s.mu.Unlock()
 	m := s.jobs[characterID]
 	for id, j := range m {
-		if !now.Before(j.Until) {
+		if !j.Paused() && !now.Before(j.Until) {
 			delete(m, id)
 		}
 	}

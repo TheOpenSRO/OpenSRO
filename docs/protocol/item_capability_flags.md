@@ -21,7 +21,7 @@ found.
 |---|---:|---|---|
 | `CanTrade` | 16 | `refdata.Item.CanTrade` | trade offer and trade commit (`0x183a`, round 482); a drop on the ground is never released from its owner when clear (`grounditem.Item.Bound`, `GObjPC::FUN_004901c0`, round 492, `ground_items.md`) |
 | `CanSell` | 17 | `refdata.Item.CanSell` | `shop.Sell` |
-| `CanDrop` | 20, cleared when `CanTrade` is 0 and the byte is exactly 1 (round 494) | `refdata.Item.CanDrop` | nothing: OpenSRO has no drop-from-bag path |
+| `CanDrop` | 20, cleared when `CanTrade` is 0 and the byte is exactly 1 (round 494) | `refdata.Item.CanDrop` | a player's drop on the ground, 0x7034 type 7 (`0x1838`, `CGStorage::DropItem` s:0x4b2ab0 vslot 0xd0; round 893, `session/grounddrop.go`, `ground_items.md` "A player's drop") |
 | `CanUse` | 24 | `refdata.Item.CanUse` | `session.UseItemHandler` (`0x183e`, round 489) |
 | `CanPick` | 21 | `refdata.Item.CanPick` | `grounditem.Hub.PickCheck` (`0x1839`, round 493): the first test on a found item in `GObjPC::CheckCanPickUp`, before the range, the busy flag and the owner (`ground_items.md`, "Picking up", step 1) |
 

@@ -12,9 +12,9 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [World & movement](#world--movement) | 18 | 3 |  | 2 | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 14 | 3 |  |  | 17 |
-| [Combat](#combat) | 11 | 4 |  | 3 | 18 |
-| [Skills & masteries](#skills--masteries) | 7 | 1 |  | 2 | 10 |
-| [Items](#items) | 18 | 3 |  | 3 | 24 |
+| [Combat](#combat) | 12 | 4 |  | 2 | 18 |
+| [Skills & masteries](#skills--masteries) | 8 | 1 |  | 1 | 10 |
+| [Items](#items) | 20 | 3 |  | 1 | 24 |
 | [Economy](#economy) | 9 |  |  | 1 | 10 |
 | [Social](#social) | 20 | 1 |  | 2 | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
@@ -27,7 +27,7 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) |  |  |  | 2 | 2 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **185** | **25** | **1** | **29** | **240** |
+| **All** | **189** | **25** | **1** | **25** | **240** |
 
 ## Biggest gaps
 
@@ -35,7 +35,6 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 - No open-world PvP, fortress war or arena events
 - Instanced dungeons (Job Temple, Pharaoh's tomb, Medusa) not available
 - Guilds: every guild feature of the original but fortress war
-- Players cannot drop items
 - Friends: letters and the block list not done
 
 ## Notes
@@ -154,7 +153,7 @@ Retail auto-attack, skills, statuses and berserk; PvP limited to duels and job P
 | Knockdown and knockback | 🟡 Partial | Players can knock monsters down/back; monsters cannot do it to players |
 | Death and resurrection | ✅ Supported | Dead state; revive in town, or on the spot up to level 10 |
 | Resurrection skill | 🟡 Partial | Server supports it; client has no accept box yet |
-| Resurrection scroll | ❌ Not yet | Scroll item refused |
+| Resurrection scroll | ✅ Supported | 🆕 Use one from the bag or the quick bar while dead: you stand up where you fell and get the scroll's share of the lost EXP back |
 | Duels | ✅ Supported | Challenge, accept and fight 1v1 |
 | PK / murder / PvP cape | ❌ Not yet | No open-world PvP yet (job PvP is under Job / trade) |
 | Berserk (Hwan) | ✅ Supported | Hwan orbs fill from kills; berserk mode with its look and sounds |
@@ -175,7 +174,7 @@ Retail skill window and mastery economy for both races.
 | Skill tooltips | ✅ Supported | Retail blue tooltip window |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | Full-icon sweep on hotbar and skill window; hotbar slots also count down the time left with the original's digit images (seconds in white, minutes in yellow, hours in blue) |
-| Buffs kept over relog | ❌ Not yet | Buffs end on logout |
+| Buffs kept over relog | ✅ Supported | 🆕 As in the original: buffs from items (speed drugs and scrolls, mall scrolls) come back after a relog with the time they had left, which does not run while you are offline; buffs from cast skills end at logout |
 | Skill withdraw | ❌ Not yet | Lowering masteries and forgetting skills not available |
 
 ## Items
@@ -190,7 +189,7 @@ Retail items with real stats, blues, alchemy and potions.
 | Item requirements | ✅ Supported | Level, race, gender and mastery checked; unmet shown in red |
 | Item tooltips | ✅ Supported | Retail tooltip with white stats %, blues, plus, durability, requirements |
 | Pick up drops | ✅ Supported | Click items or gold on the ground to pick up; the pick-up animation plays out before you can walk or pick again, as in the original |
-| Drop items on the ground | ❌ Not yet | Players cannot drop items or gold yet |
+| Drop items on the ground | ✅ Supported | 🆕 Put a bag item down on the ground (after the original's "anyone will be able to grab it" question) or drop gold with the bag's gold button; anyone nearby can pick it up at once. Worn items and items marked as not droppable are refused with the original's messages; nothing drops when you die |
 | Durability and broken items | ✅ Supported | Gear wears in combat; broken gear gives no stats; a broken item's slot shows the original's red box and a worn-out one (6 points or fewer) its pulsing warning; the gear figure under the top-right corner shows the worn-out pieces yellow and the broken ones red; the break and warning sounds play |
 | Alchemy +N (elixirs) | ✅ Supported | Retail success rates, lucky powder, failure and destroy rules |
 | Alchemy window | 🟡 Partial | Reinforce and stones work; advanced elixir, other tabs, sockets missing |
@@ -203,7 +202,7 @@ Retail items with real stats, blues, alchemy and potions.
 | Cure pills | ✅ Supported | Universal and purification pills cure statuses |
 | Auto potion | ✅ Supported | HP, MP and cure thresholds; settings saved on the server |
 | Item cooldowns | 🟡 Partial | Server-enforced; potions, pills and items with a cooldown show the sweep and the time left on hotbar slots, using the original client's timings; the bag doesn't show the sweep yet, and a few special item kinds aren't timed |
-| Speed scrolls and drugs | ❌ Not yet | Refused as unusable |
+| Speed scrolls and drugs | ✅ Supported | 🆕 Speed drugs and moving-speed scrolls speed you up for their time, with the buff icon; a second speed item while one runs is refused as in the original ("cannot be used together") |
 | Composite items | 🟡 Partial | Only the Energy of Life scroll kind works |
 | Avatars | ✅ Supported | Hat, dress, attachment and flag slots; worn avatars cover your gear for you and others, on the select screen too; avatar stats and blues apply |
 | Avatar magic options | ✅ Supported | The blacksmith grants avatar blues, free, up to the original's per-kind limits |

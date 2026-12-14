@@ -2897,7 +2897,7 @@ func main() {
 		// Round 728: split, sell, deposit and the buy back on the retail
 		// 0x7034/0xB034 and 0x7168/0xB168 (session/itemop.go).
 		session.ItemOpHandler(session.ItemOpDeps{Hub: hub, Inv: inv, Shop: shopSvc, Storage: storageSvc, Trades: trades,
-			Avatars: avatars, Items: refItems, Chars: chars}),
+			Avatars: avatars, Items: refItems, Chars: chars, Ground: ground}),
 		// Round 789: the avatar list (OURS 0x0044), the blacksmith's grant
 		// (0x34A9) and the dead avatar enchant (0x34A7); the avatar moves are
 		// ItemOpHandler's 0x7034 types 0x23 / 0x24 (session/avatar.go).

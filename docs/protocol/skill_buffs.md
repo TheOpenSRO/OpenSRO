@@ -490,6 +490,18 @@ the book today.
   calls `FUN_0059c820(pc+0xa30)` on the book (READ); that it runs on logout is INFERRED. Retail
   restores some buffs at the next login (a record with `ctx+0xc` bits 4 and 8 ends on a saved
   remaining time, skill_params.md) — **OPEN, not modelled**.
+  **Round 893: which buffs come back.** MEASURED: a cast skill's buff (a 900 s war cry with
+  13:43 left, a 45 s one) did not come back after a relog. An item's buffs did: a 1,800 s speed drug with 29:35 left at the logout came back 241 s
+  later with 28:41 left (54 s used, the time spent online), and a 3,600 s mall speed scroll the
+  same way. READ: only `FUN_0059b8d0` turns a skill with both a buff (`+0x358`) and a
+  duration (`+0x280`) into a type-0 `CTJ_SkillKeeper` job (`GObjPC::FUN_0049a390`, s:0x59b916),
+  and every call of the job's add (0x49a390, the factory 0x655be0) is on an item's use or a
+  system grant (`UseByKind` 0x49c2b0, the USU1 entry 0x49f590, the capsule, guild and training
+  camp grants) -- none on the cast path (`SkillAction_Buff`, `EngageSkill` 0x593540). The row
+  keeps `TimeToKeep`, the seconds left (`_ADDTIMEDJOB` s:0x650980), and the login's restore
+  (s:0x4eae70 -> 0x655be0 -> slot 12 s:0x650e70) starts the buff on them. OpenSRO: the item
+  job's row (`skilljob`, round 838) is paused at the logout with its time left and restarted at
+  the entry (`pauseSkillJobs` / `resumeSkillJobs`); a cast buff ends at the logout.
 - **Zone change**: the book is kept (OURS; retail's teleport rule not read).
 - **Category ends** (READ in round 636): `FUN_005a16c0(book, mask, row)` ends every record whose
   skill has a non-zero Basic_Activity (`+0x65`), that its owner cast on itself (ctx `+0x20 == 1`),

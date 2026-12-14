@@ -807,6 +807,21 @@ func sameRecord(a, b []string) bool {
 
 // itemRecord maps one tab-split itemdata row to the 28-column CSV
 // import-refdata expects, or (nil, false) if the row is not a real item.
+// groundDecayMs is the DecayTime an item record carries: column 13 as it is,
+// except the client's short lifetimes 10,000 / 20,000 / 40,000 ms, which
+// become 180,000 (round 893). MEASURED: a gold pile, an HP potion and a basic
+// weapon each lie 180 s on the ground before they go; column 13 carries 10, 20
+// or 40 s for those rows, and the ground does not use it -- with it, a kill's
+// gold went 10 s after it fell. The longer lifetimes (180,000, 1,800,000,
+// 3,600,000) and anything else pass through.
+func groundDecayMs(col string) string {
+	switch col {
+	case "10000", "20000", "40000":
+		return "180000"
+	}
+	return col
+}
+
 func itemRecord(cols []string) ([]string, bool) {
 	if len(cols) <= fMax {
 		return nil, false
@@ -871,6 +886,7 @@ func itemRecord(cols []string) ([]string, bool) {
 	}
 	cooltimeGroup, cooltimeMs := cooltimeOf(cols)
 	dropFlag := canDrop(get(fCanTrade), get(fCanDrop))
+	groundDecay := groundDecayMs(get(fDecayTime))
 	return []string{
 		get(fID),                 // 0  ID
 		get(fMaxStack),           // 1  MaxStack (col 57: 1 for equipment, real cap for stackables)
@@ -949,7 +965,7 @@ func itemRecord(cols []string) ([]string, bool) {
 		get(fReqLevelType4),    // 48 ReqLevelType4
 		get(fReqLevel4),        // 49 ReqLevel4
 		num(fRepairCost),       // 50 RepairCost
-		get(fDecayTime),        // 51 DecayTime (ms on the ground)
+		groundDecay,            // 51 DecayTime (ms on the ground; groundDecayMs)
 		// 52..59: the weapon stats' per-instance HIGH ends (round 244). The
 		// item parser (RefObjItem::ExtractData, 0x006a3d50) reads columns 95/96
 		// into the physical-damage-min pair at +0x228/+0x22c, 97/98 into the
