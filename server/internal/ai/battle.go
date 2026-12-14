@@ -58,9 +58,14 @@ const TacticsReachRule uint8 = 0
 // applies after the attacker accounting: RetargetKeepFirst keeps the first
 // attacker (no SetTarget at all), RetargetLatest faces the latest, and
 // RetargetByHate asks the threat table (ThreatTable.FaceAfterHit, round 259).
-// OWN DESIGN: RetargetKeepFirst, the interim hold's behaviour since round 537;
-// the column is server-database only. mob-threat-retarget revisits it.
-const TacticsRetargetRule uint8 = RetargetKeepFirst
+// It is the rule of a monster with no tactics row of its own; a monster that
+// hatched with one runs its column 9 (combat.Tactics.ChangeTarget, round 894).
+// OURS: RetargetByHate, the census's 98 % case -- of the shard's
+// Tab_RefTactics rows 1394 carry rule 2, 347 rule 0 and 2 rule 1, and of its
+// nests 15967 use a rule-2 row against 414 rule 0 (every MOB_CH row is rule
+// 2). Until round 894 this was RetargetKeepFirst, the interim hold's
+// behaviour since round 537.
+const TacticsRetargetRule uint8 = RetargetByHate
 
 // GiveUpCheckPeriodMs is the period of tactics timer 6, the one
 // AITactics_BattleGiveUpCheck gates its distance test on (`mov ecx,6`

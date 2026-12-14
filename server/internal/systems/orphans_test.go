@@ -168,19 +168,10 @@ var knownOrphans = map[string]string{
 	// internal/ai, unparked in round 537 when session/monsterai.go began driving
 	// the state machine behind -monster-ai. These are the recovered rules that
 	// tick does not run yet, each with the item that will call it.
-	"AggroLinkHate": "the hate each successive link carries (the record's +8 floored at 1 and scaled " +
-		"by MONSTER_AGGRO_LINK_DECREASE_RATIO, round 258, corrected in round 537, named in round 553). " +
-		"The link itself is wired (round 553, session/monsterai.go's linkAggro, behind -monster-battle) " +
-		"but forwards no hate: a blow carries no hate value in OpenSRO, and the magnitudes are the " +
-		"threat table's -- wired by mob-threat-retarget.",
-	"AttackIntervalRange": "a monster's swing interval, ReuseDelay + rand % (J + 1) (ArmNextAttack " +
-		"0x5619e0, round 259). Round 545's timer read settled that the jitter never delays a swing: " +
-		"the interval is only ever armed on a first-table timer, which fires at once (ArmTimer " +
-		"0x53d6c7), so the swing cadence is the action machine's ReuseDelay (round 254) and this " +
-		"range is the threat table's idle window only -- wired by mob-threat-retarget.",
-	"FaceAfterHit": "the threat table's retarget rules, col 9 = 0/1/2 (Handler_0fc 0x548090, round " +
-		"259) -- wired by mob-threat-retarget.",
-	"Clear": "the threat table's SetTarget(0) reset (round 259) -- wired by mob-threat-retarget.",
+	"AttackIntervalRange": "the [min, max] window of a monster's attack interval, ReuseDelay + rand % " +
+		"(J + 1) (ArmNextAttack 0x5619e0, round 259). The runtime arms the interval itself with " +
+		"NextAttackInterval (round 894, the threat table's idle window); the window is knowledge the " +
+		"tests hold, not a gap.",
 	"SetBurnTable": "installs the 0xc63c94 word table burn's tick divides (round 659). The table " +
 		"is read out of the operator's own server binary and is not copied into the repository " +
 		"(docs/LEGAL.md); no loader supplies it yet, so a burn lands, shows and expires but deals 0 " +

@@ -639,7 +639,13 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 		cosWorld.depsNow().logger.Info("cos: a pet struck", "cos", o.uid, "monster", id, "damage", dmg, "hp", updated.HP, "died", died)
 	}
 	if !died {
-		noteStruck(cd.monsters, id, owner)
+		// Round 894: the record names the pet itself, not its owner -- the
+		// damage pass's record carries the actor's own id (param_2[2],
+		// Combat_ApplyActionEffects s:0x593800, READ), and the actor of a
+		// pet's blow is the pet (INFERRED: the pet's swing path is not
+		// traced). The AI can face a COS (targetEntity, round 804). Its hate
+		// is the blow's damage: one hit, no tant row, no p187 of a pet's own.
+		noteBlow(cd.monsters, id, owner, blowRecord{attacker: int64(o.uid), damage: dmg, hate: dmg})
 		msg := &MonsterDamaged{MonsterID: id, Damage: int32(dmg), RemainingHP: int32(updated.HP)}
 		for _, e := range watchers {
 			sendMonsterPush(e.Session, &proto.Packet{Opcode: OpMonsterDamaged, Data: msg.Encode()})

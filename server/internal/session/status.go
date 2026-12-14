@@ -866,7 +866,15 @@ func (s *statusRuntime) dealMonsterTick(ctx context.Context, d combatDeps, mt mo
 	s.tracef("status: monster %d %s tick %d (HP %d, booked to %d)", mt.id, mt.tick.Code, dmg, updated.HP, attacker)
 	if !died {
 		if attacker != 0 {
-			noteStruck(d.monsters, mt.id, attacker)
+			// Round 894: READ, a DoT tick posts NO record to the AI (the
+			// only command-2 posts are the blow's s:0x593800, the buff's
+			// s:0x5830b0, the link-skill share s:0x5a03a0 and the
+			// incubation's s:0x59b300), so in retail a tick neither engages
+			// nor credits. OURS, kept (round 659's reading above, and its
+			// test): a tick still draws an idle monster onto its caster, its
+			// damage the engaging hate; a monster already in BATTLE ignores
+			// it (dotTick) -- no credit, no retarget.
+			noteBlow(d.monsters, mt.id, attacker, blowRecord{attacker: attacker, damage: dmg, hate: dmg, dotTick: true})
 		}
 		msg := &MonsterDamaged{MonsterID: mt.id, Damage: int32(dmg), RemainingHP: int32(updated.HP)}
 		for _, e := range watchers {
