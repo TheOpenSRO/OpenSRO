@@ -159,6 +159,17 @@ func shown_count() -> int:
 func blob(i: int) -> MeshInstance3D:
 	return _blobs[i] if i >= 0 and i < _blobs.size() else null
 
+## Whether `n` casts a circle: alive, a Node3D, in the tree and visible.
+## Round 891: in the tree too -- Node3D.is_visible_in_tree() only walks the
+## visible flags up the parents (node_3d.cpp, READ, 4.8), so it says true for
+## a body whose region group a zone change has just taken out of the tree
+## (_clear_region_grid: remove_child, then queue_free). The same frame's
+## update then read its global_position: `Condition "!is_inside_tree()"` from
+## get_global_transform, three a body, nine for Jangan's three NPCs
+## (MEASURED, Windows, after a /tp).
+static func casts(n) -> bool:
+	return is_instance_valid(n) and n is Node3D and (n as Node3D).is_inside_tree() and (n as Node3D).is_visible_in_tree()
+
 ## The nearest `limit` of `nodes` to `from` (visible ones only; none past
 ## `max_distance` when it is above 0). Plain data in, for the tests.
 static func nearest(nodes: Array, from: Vector3, limit: int, max_distance: float = 0.0) -> Array:
@@ -166,7 +177,7 @@ static func nearest(nodes: Array, from: Vector3, limit: int, max_distance: float
 	var best_d: Array = []
 	var max_d2 := max_distance * max_distance
 	for n in nodes:
-		if not is_instance_valid(n) or not (n is Node3D) or not (n as Node3D).is_visible_in_tree():
+		if not casts(n):
 			continue
 		var d2 := (n as Node3D).global_position.distance_squared_to(from)
 		if max_distance > 0.0 and d2 > max_d2:
@@ -213,7 +224,7 @@ func _scan_step(from: Vector3, max_distance: float) -> void:
 		# snapshot, and a body freed since (a live crowd's departures, a zone
 		# change's empty arrival list) made `is` on it a SCRIPT ERROR (132 in one
 		# 12-minute boot among the swarm, MEASURED round 759).
-		if not is_instance_valid(n) or not (n is Node3D) or not (n as Node3D).is_visible_in_tree():
+		if not casts(n):
 			continue
 		var d2 := (n as Node3D).global_position.distance_squared_to(from)
 		if max_distance > 0.0 and d2 > max_d2:
@@ -251,7 +262,7 @@ func update(from: Vector3, shadow_detail: int, ground_y: Callable, max_distance:
 	_frame += 1
 	for i in _blobs.size():
 		var b := _blobs[i]
-		if i >= _chosen.size() or not is_instance_valid(_chosen[i]) or not (_chosen[i] as Node3D).is_visible_in_tree():
+		if i >= _chosen.size() or not casts(_chosen[i]):
 			b.visible = false
 			continue
 		var n := _chosen[i] as Node3D
