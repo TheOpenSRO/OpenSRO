@@ -2290,6 +2290,12 @@ func _ready() -> void:
 	NetClient.quest.marks_changed.connect(_apply_quest_marks)
 	NetClient.learn_skill_result.connect(_on_learn_skill_result)
 	NetClient.learn_skill_done.connect(_on_skill_learned_for_hotbar)
+	# Round 895: the skill withdrawal (SkillWithdrawNet).
+	NetClient.skill_withdraw_window_opened.connect(_on_skill_withdraw_window)
+	NetClient.skill_withdraw_result.connect(_on_skill_withdraw_result)
+	NetClient.skill_points_total.connect(func(total: int, _show: bool) -> void:
+		if _hud_panels != null:
+			_hud_panels.set_skill_points(total))
 	NetClient.shop_buy_result.connect(_on_shop_buy_result)
 
 	_wire_party_state()
@@ -2857,6 +2863,9 @@ func _try_initialize_pk2_ui() -> void:
 			print("NPC end 0x704B: the guild storage's talk")
 	_wire_guild_manage_844()
 	_wire_guild_part2_844()
+	# Round 895: the letter and block panes' lines.
+	_hud_panels.community_banner.connect(func(t: String) -> void: _show_banner("friend", t))
+	_hud_panels.community_system_line.connect(func(t: String) -> void: _log_system(t, HudSystemMessage.TYPE_ALWAYS))
 	_hud_panels.guild_expel_refused.connect(func(code: int) -> void:
 		_on_guild_ops_notice(GuildOpsNet.error_key(code), [], code))
 	_hud_panels.guild_invitation_answered.connect(_on_guild_invitation_answered)
@@ -14762,9 +14771,37 @@ func _on_skill_learned_for_hotbar(skill_id: int, ok: bool) -> void:
 	var changed := HotbarStore.rebind_for_skill(_quickslot_skills, skill_id, true, levels, _skill_basic_code(skill_id))
 	_apply_skill_rebind(changed)
 
-## The withdrawal's half of the same rebind (0x880db0 -> 0x778840(id, 0)).
-## This server has no skill withdrawal, so nothing calls it yet (OPEN); it is
-## here, tested, for when one lands.
+## Round 895: 0x3204, the herbalist's withdrawal window (c:0x87fe00): the
+## herbalist's potion selected, the NPC talk window closed (FUN_00798d40), then
+## the window opened as type 2.
+func _on_skill_withdraw_window() -> void:
+	if _hud_panels == null:
+		return
+	_hud_panels.close("npctalk")
+	_hud_panels.open_skill_withdrawal(SkillWithdrawNet.TYPE_HERBALIST, SkillWithdrawNet.POTION_HERBALIST)
+
+## Round 895: 0xB202 / 0xB203 (c:0x880db0 / c:0x880e90). A success updates the
+## skill window and, for a skill, the quick-slot bar (0x778840), with no line;
+## a refusal shows its code's message (FUN_00778190(8, code, ..)) as the other
+## coded refusals do, a system line.
+func _on_skill_withdraw_result(op: int, r: Dictionary) -> void:
+	if _hud_panels == null or r.is_empty():
+		return
+	if not bool(r.get("ok", false)):
+		var code := int(r.get("code", 0))
+		var line := SkillWithdrawNet.fail_line(code, _ui_text_table)
+		print("SKILL withdraw: refused, code 0x%x (%s)" % [code, line if line != "" else "no message in the client"])
+		if line != "":
+			_log_system(line, HudSystemMessage.TYPE_ALWAYS)
+		return
+	if op == SkillWithdrawNet.OP_SKILL_RESULT:
+		_hud_panels.apply_skill_withdrawn(int(r["id"]))
+		_on_skill_withdrawn_for_hotbar(int(r["id"]))
+	else:
+		_hud_panels.apply_mastery_withdrawn(int(r["id"]), int(r.get("level", 0)))
+
+## The withdrawal's half of the same rebind (0x880db0 -> 0x778840(id, 0)),
+## on 0xB202's success (round 895, _on_skill_withdraw_result).
 func _on_skill_withdrawn_for_hotbar(skill_id: int) -> void:
 	if _hud_panels == null or _quickslot_skills.is_empty():
 		return
@@ -20349,6 +20386,49 @@ func _qa_input_step() -> void:
 			_qa_input_report = "%s -> %s" % [action, _qa_academy_step(kind, arg)]
 		"fgwhex", "fgwrow", "fgwsummon", "fgwbox", "fgwline", "fgwreport":
 			_qa_input_report = "%s -> %s" % [action, _qa_recall_step(kind, arg)]
+		"commnode", "commdclick", "letterrow", "letterdrow", "blockrow":
+			# Round 895: left click (commdclick: double-click) a community
+			# view control by GetChild path from its root (700,55 Send msg;
+			# 74 the Letter tab), as a player's click.
+			var cids: Array = []
+			for b in arg.split(",", false):
+				cids.append(int(b))
+			var cw := _hud_panels._windows.get(HudPanels.GUILD_WINDOW_KEY) as GuildWindow if _hud_panels != null else null
+			var cc := TwoDtBuilder.find_path(cw.community_root, cids) if cw != null and cw.community_root != null else null
+			if kind in ["letterrow", "letterdrow", "blockrow"]:
+				# A row of the letter (block) list, 0 the top one.
+				var rl: Array = []
+				if cw != null and kind != "blockrow" and cw.letters != null:
+					rl = cw.letters.rows()
+				elif cw != null and kind == "blockrow" and cw.block != null:
+					rl = cw.block.rows()
+				cc = rl[int(arg)] if int(arg) < rl.size() else null
+			if cc == null or not cc.is_visible_in_tree():
+				_qa_input_report = action + " (not shown)"
+			else:
+				var cat := cc.get_global_rect().get_center()
+				_qa_push_click(cat, MOUSE_BUTTON_LEFT, true)
+				if kind == "commdclick" or kind == "letterdrow":
+					var dev := InputEventMouseButton.new()
+					dev.button_index = MOUSE_BUTTON_LEFT
+					dev.pressed = true
+					dev.double_click = true
+					dev.position = cat
+					dev.global_position = cat
+					dev.button_mask = MOUSE_BUTTON_MASK_LEFT
+					get_viewport().push_input(dev, true)
+					_qa_push_mouse(cat, MOUSE_BUTTON_LEFT, false, true)
+				_qa_input_report = "%s at %s" % [action, cat]
+		"alarmclick":
+			# Round 895: left click the letter alarm where it is drawn.
+			var al: Control = _hud_panels.letter_alarm if _hud_panels != null else null
+			if al == null or not al.is_visible_in_tree():
+				_qa_input_report = action + " (no alarm)"
+			else:
+				_qa_push_click(al.get_global_rect().get_center(), MOUSE_BUTTON_LEFT, true)
+				_qa_input_report = "%s at %s" % [action, al.get_global_rect()]
+		"commreport":
+			_qa_input_report = action + " " + (_hud_panels.qa_community_report() if _hud_panels != null else "{}")
 		"guildreport":
 			# Round 844: the guild window's state, for the QA log.
 			_qa_input_report = "%s %s" % [action, _hud_panels.qa_guild_report() if _hud_panels != null else "{}"]
@@ -28010,6 +28090,10 @@ func _on_chat_update(u: ChatNet.Update) -> void:
 	# (MEASURED once).
 	if HudChat.drops_own_copy(u.type, u.sender_name, NetClient.current_character_name):
 		return
+	# Round 895: the block pane's PC list drops its senders' lines (c:0x5871d0
+	# from the chat display c:0x876810: an exact, case-sensitive match).
+	if _hud_panels != null and u.sender_name != "" and _hud_panels.chat_blocked(u.sender_name):
+		return
 	# Round 839: type 9 is the stall window's chat module (0x778a10).
 	if u.type == StallNet.CHAT_TYPE:
 		if _hud_panels != null and _hud_panels.stall != null:
@@ -28364,6 +28448,13 @@ func _console_host() -> Dictionary:
 		# Round 814: /grantname -- the own grant name (0x7256).
 		"grant_name": func(nick: String) -> void: NetClient.send_guild_grant_name(nick),
 		"friend_ask": func(who: String) -> void: friend_ask(who),
+		# Round 895: /mute /unmute (0x730D) and /ban /unban (the PC list).
+		"whisper_block": func(op: int, who: String) -> void: NetClient.whisper_block(op, who),
+		"chat_block": func(add: bool, who: String) -> void:
+			if _hud_panels != null:
+				_hud_panels.chat_block(add, who),
+		"name_ok": func(who: String) -> bool: return CommunityBlock.name_ok(who),
+		"name_refusal": func() -> String: return _resolve_any_text("UIO_MSG_ERROR_CHARACTER_WRONGSTRING", "Invalid character name."),
 		"ground_probe": Callable(self, "_run_ground_probe"),
 		# Round 848: the prototype duel's commands (its native tab is gone),
 		# and the two settings only the debug panel used to set (OURS).
@@ -30689,6 +30780,12 @@ func _on_npc_service_selected(key: String) -> void:
 			return
 		if key == "talk":
 			_npc_talk.open(2)
+			return
+		# Round 895: the herbalist's line (item 0x16, UIIT_MSG_CIRCULATION_
+		# WITHDRAW_SKILL) sends 0x7046 {npc, 10}; the server's 0x3204 then
+		# opens the withdrawal window (_on_skill_withdraw_window).
+		if key == "withdraw_skill":
+			_npc_talk.open(10)
 			return
 		# Round 838: Magic POP. The machine's line 0x27 opens 0x11; Gori's
 		# line 0x28 sends the exchange 0x7119 when the bag holds a coupon

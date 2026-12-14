@@ -147,9 +147,8 @@ func _shortcut_input(event: InputEvent) -> void:
 # 0x798101): 0x3080 {01, result} -- 1 from +0x800, 0 from +0x804. Enter takes
 # +0x800 and Escape +0x804 (0x6449d0: a box of another kind than 3). Kind 8
 # (0x88b11c) closes box 3 and asks through the generic agreement box with
-# UIIT_MSG_MSGBOX_ASK_REBIRTH_MUTATION (0x788270, "simple_msgbox_type" 2);
-# its layout was not read, so OpenSRO shows kind 8 in this same box with
-# that one line (OURS).
+# UIIT_MSG_MSGBOX_ASK_REBIRTH_MUTATION (0x788270, "simple_msgbox_type" 2):
+# round 895 shows it there (HudPanels._show_rebirth_offer, AcademyMsgBox).
 
 const OFFER_SIZE := Vector2(0x190, 0xd2)
 const OFFER_OK_AT := Vector2(0x7b, 0xa8)
@@ -161,7 +160,7 @@ const OFFER_LINE3_COLOUR := Color8(0xff, 0xf1, 0xd3)
 ## rather than the dead window (both press its second button).
 var is_offer := false
 
-## Builds the offer box for 0x3080 `kind` (4, or 8 with 'rmut'). chosen
+## Builds the offer box for 0x3080 `kind` (4; kind 8 has its own box). chosen
 ## emits 1 for yes, 0 for no. False without the layout.
 func build_offer(builder: UiBuilder, kind: int) -> bool:
 	name = "ResurrectOffer"

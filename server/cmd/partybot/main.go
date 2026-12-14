@@ -181,6 +181,7 @@ func (b *bot) note(p *proto.Packet) {
 	b.noteGuild(p)
 	b.noteGStore(p)
 	b.noteSocial(p.Opcode, p.Data)
+	b.noteMessenger(p.Opcode, p.Data)
 	b.noteWar(p.Opcode, p.Data)
 	b.noteStall(p.Opcode, p.Data)
 	b.noteMall(p.Opcode, p.Data)
@@ -948,6 +949,11 @@ func botMode(addr, name string, level int, accept bool, inviteName string, regis
 		// Round 839 (QA aid): a European bot (its race's default booth).
 		kit = europeKit
 	}
+	if botWeapon != 0 {
+		// Round 895 (QA aid): the new character's weapon, e.g. a cleric's
+		// staff for a cleric skill.
+		kit.Weapon = uint32(botWeapon)
+	}
 	b, err := connectAs(addr, strings.ToLower(name), name, level, kit)
 	if err != nil {
 		return err
@@ -1001,6 +1007,7 @@ func botMode(addr, name string, level int, accept bool, inviteName string, regis
 	b.gstoreSteps(name)
 	b.timedGMLines(name)
 	b.timedEmotes(name)
+	b.timedMessenger()
 	b.mallSteps()
 	b.useSteps()
 	b.stallSteps()
@@ -1190,6 +1197,7 @@ func main() {
 	flag.DurationVar(&botGuild.inviteAfter, "guild-invite-after", 0, "bot (round 822): wait this long after first seeing the -guild-invite character before inviting it")
 	flag.DurationVar(&botGuild.expelAfter, "guild-expel-after", 0, "bot (round 822): expel the -guild-invite character (0x70F4) this long after it joins")
 	flag.StringVar(&botGMLines, "gm-lines", "", "bot (round 834): GM lines run once in the world, \";\"-separated (a GM account)")
+	flag.StringVar(&botMessengerTimed, "messenger-timed", "", "bot (round 895): letter / whisper / block steps at times after entry, \"5s=letter:Name:text;8s=whisper:Name:text;9s=block:Name;12s=list\"")
 	flag.StringVar(&botEmotes, "emotes", "", "bot (round 850): emotes at times after entry, \"5s=0;12s=6\" (0x3091 [byte])")
 	flag.StringVar(&botGMTimed, "gm-timed", "", "bot (round 842): GM lines at times after entry, \"20s=/union Alpha;60s=/union leave\" (a GM account)")
 	flag.DurationVar(&botGuildDelay, "guild-delay", 0, "bot (round 842): wait this long before the guild steps (-guild-create / -guild-join)")
@@ -1253,6 +1261,7 @@ func main() {
 	flag.DurationVar(&latOpts.attackTo, "attack-timeout", 5*time.Second, "latency: how long to wait for an attack's result")
 	questRace := flag.String("race", "china", "quest: the character's race, china or europe")
 	flag.StringVar(&botRace, "bot-race", "china", "bot (round 839): the bot's race, china or europe")
+	flag.IntVar(&botWeapon, "bot-weapon", 0, "bot (round 895): the new character's weapon (a character-creation weapon id); 0 keeps the race's")
 	questsDir := flag.String("quests-dir", "", "quest: the catalogue directory (export-refdata -mode quests)")
 	npcsCSV := flag.String("npcs-csv", "", "quest: the NPC table (export-refdata -mode npcs)")
 	npcposCSV := flag.String("npcpos-csv", "", "quest: the NPC placements (export-refdata -mode npcpos)")

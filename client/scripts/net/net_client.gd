@@ -219,6 +219,12 @@ var _pending_learns: Array[int] = []
 signal skill_list_result(skills: Array, error: String)
 signal skill_state_result(state: SkillNet.SkillState)
 signal raise_mastery_result(result: SkillNet.RaiseMasteryResult)
+## Round 895 (SkillWithdrawNet): 0x3204, the herbalist's withdrawal window;
+## 0xB202 / 0xB203, a withdrawal's answer (decode_result's dictionary); and
+## 0x304E kind 2, the skill points after a refund.
+signal skill_withdraw_window_opened
+signal skill_withdraw_result(op: int, result: Dictionary)
+signal skill_points_total(total: int, show: bool)
 ## Buffs and skill moves (round 617; the skills epic's shared contract,
 ## SkillNet has the byte layouts). Round 618's buff bar and round 619's auras
 ## consume these -- the names are part of that contract, keep them:
@@ -651,6 +657,25 @@ signal friend_requested(request: FriendNet.Request)
 signal friend_failed(failure: FriendNet.Failure)
 ## 0xB304: ok with the id, or the code.
 signal friend_delete_result(ok: bool, value: int)
+## Round 895: letters and the whisper block list (LetterNet). The letter
+## list (0xB30B, an Array of LetterNet.Letter, or null for a failure).
+signal letter_list_received(letters: Variant)
+## 0xB308: {"ok", "index", "text"} or {"ok": false, "code"}.
+signal letter_read_result(result: Dictionary)
+## 0xB309: {"ok"} or {"ok": false, "code"}.
+signal letter_send_result(result: Dictionary)
+## 0xB30A: {"ok", "index"} or {"ok": false, "code"}.
+signal letter_delete_result(result: Dictionary)
+## 0xB30C: {"ok", "failed"} or {"ok": false, "code"}.
+signal letter_multi_result(result: Dictionary)
+## 0x3B07 kind 8: a new letter.
+signal letter_arrived(letter: LetterNet.Letter)
+## 0x3B07 kind 9: letters unread at world entry.
+signal letter_unread(count: int)
+## 0xB30D: {"op", "result", "name"}.
+signal whisper_block_result(result: Dictionary)
+## OURS 0x00E0 (0x3013's section): the whisper block list.
+signal whisper_block_list(names: Array)
 ## Using a consumable: what it restored, and how many are left.
 signal use_item_result(result: UseItemNet.Result)
 ## Round 859: retail's 0x305C -- the player of `uid` (the low 32 bits of
@@ -997,6 +1022,7 @@ func _passes_group(p: Packet) -> bool:
 				CombatNet.OP_MONSTER_LIST_RESULT, CombatNet.OP_LEVEL_UP, GroundItemsNet.OP_LIST_RESULT, GroundItemsNet.OP_SPAWNED, \
 				GroundItemsNet.OP_REMOVED, GroundItemsNet.OP_OWNER_RELEASED, GroundItemsNet.OP_PICK_UP_RESULT, \
 				SkillNet.OP_LEARN_RESULT, SkillNet.OP_LIST_RESULT, SkillNet.OP_STATE_RESULT, SkillNet.OP_RAISE_RESULT, \
+				SkillWithdrawNet.OP_SKILL_RESULT, SkillWithdrawNet.OP_MASTERY_RESULT, SkillWithdrawNet.OP_OPEN_WINDOW, \
 				RewardNoticeNet.OP_EXP_GAIN, RewardNoticeNet.OP_CHAR_INFO, GuildNet.OP_CREATE_RESULT, GuildNet.OP_JOIN_RESULT, \
 				GuildNet.OP_LEAVE_RESULT, GuildNet.OP_INFO_RESULT, GuildNet.OP_POINTS_RESULT, GuildNet.OP_LEVEL_RESULT, \
 				UniqueNoticeNet.OP_UNIQUE_NOTICE, ChatNet.OP_UPDATE, ChatNet.OP_RESULT, QuestNet.OP_UPDATE, QuestNet.OP_LOG, \
@@ -1015,7 +1041,10 @@ func _passes_group(p: Packet) -> bool:
 				CosNet.OP_TERMINATE_ACK, CosNet.OP_UNSUMMON_ACK, CosNet.OP_NAME_ACK, JobNet.OP_JOB_INFO, JobNet.OP_JOB_EXP, \
 				JobNet.OP_JOIN_RESULT, JobNet.OP_WITHDRAW_RESULT, JobNet.OP_ALIAS_RESULT, JobNet.OP_RANKING_RESULT, \
 				JobNet.OP_REWARD_RESULT, JobNet.OP_PREV_JOB_RESULT, SpecialtyNet.OP_PRICES, SpecialtyNet.OP_SCALE, \
-				SpecialtyNet.OP_LEASH, SpecialtyNet.OP_INFO_RESULT, JobPvpNet.OP_SAFE_TRADE:
+				SpecialtyNet.OP_LEASH, SpecialtyNet.OP_INFO_RESULT, JobPvpNet.OP_SAFE_TRADE, \
+				LetterNet.OP_LIST_RESULT, LetterNet.OP_READ_RESULT, LetterNet.OP_SEND_RESULT, \
+				LetterNet.OP_DELETE_RESULT, LetterNet.OP_MULTI_RESULT, LetterNet.OP_BLOCK_RESULT, \
+				LetterNet.OP_BLOCK_LIST:
 			return true
 		CombatNet.OP_MONSTER_ATTACKED:
 			# A monster's blow on this player (the target at 8, s64).
@@ -1314,6 +1343,9 @@ var last_enter_world_result: WorldNet.EnterWorldResult
 var last_guild_result: GuildNet.Result = null
 var last_friend_list: Array = []
 var has_friend_list := false
+## Round 895: the whisper block list as the server last sent it (OURS
+## 0x00E0, then every 0xB30D applied), for a window built after it.
+var last_block_list: Array = []
 
 func _forget_session_lists() -> void:
 	last_avatar_instances = {}
@@ -1322,6 +1354,7 @@ func _forget_session_lists() -> void:
 	last_guild_result = null
 	last_friend_list = []
 	has_friend_list = false
+	last_block_list = []
 	silk_balances = [0, 0, 0]
 	has_silk = false
 	quest.reset()
@@ -1972,6 +2005,14 @@ func skill_state(char_name: String) -> void:
 func raise_mastery(char_name: String, mastery_id: int) -> void:
 	_send(SkillNet.OP_RAISE, SkillNet.encode_raise_mastery(char_name, mastery_id))
 
+## Round 895: lower or forget a skill (0x7202) / lower a mastery (0x7203)
+## with the potion item `potion_id`, to level `target` (SkillWithdrawNet).
+func withdraw_skill(potion_id: int, skill_id: int, target: int) -> void:
+	_send(SkillWithdrawNet.OP_SKILL, SkillWithdrawNet.encode_request(potion_id, skill_id, target))
+
+func withdraw_mastery(potion_id: int, mastery_id: int, target: int) -> void:
+	_send(SkillWithdrawNet.OP_MASTERY, SkillWithdrawNet.encode_request(potion_id, mastery_id, target))
+
 func _init() -> void:
 	# The invitation's auto-decline (PartyState._on_request) answers without
 	# the player.
@@ -2354,6 +2395,26 @@ func friend_answer(job: int, asker_jid: int, accept: bool) -> void:
 ## Delete a friend (0x7304).
 func friend_delete(character_id: int) -> void:
 	_send(FriendNet.OP_DELETE, FriendNet.encode_delete(character_id))
+
+## Round 895: letters (0x730B list, 0x7308 read, 0x7309 send, 0x730A
+## delete, 0x730C guild / union) and the whisper block (0x730D).
+func letter_list() -> void:
+	_send(LetterNet.OP_LIST, LetterNet.encode_list())
+
+func letter_read(index: int) -> void:
+	_send(LetterNet.OP_READ, LetterNet.encode_index(index))
+
+func letter_send(to: String, text: String) -> void:
+	_send(LetterNet.OP_SEND, LetterNet.encode_send(to, text))
+
+func letter_delete(index: int) -> void:
+	_send(LetterNet.OP_DELETE, LetterNet.encode_index(index))
+
+func letter_multi(kind: int, names: Array, text: String) -> void:
+	_send(LetterNet.OP_MULTI, LetterNet.encode_multi(kind, names, text))
+
+func whisper_block(op: int, target_name: String) -> void:
+	_send(LetterNet.OP_BLOCK, LetterNet.encode_block(op, target_name))
 
 ## When on (the /wire console command), every received packet's opcode and
 ## size is printed to stdout, which the file logger also captures -- for
@@ -3402,6 +3463,16 @@ func _dispatch(p: Packet) -> void:
 			skill_state_result.emit(SkillNet.decode_state_result(p.data))
 		SkillNet.OP_RAISE_RESULT:
 			raise_mastery_result.emit(SkillNet.decode_raise_mastery_result(p.data))
+		SkillWithdrawNet.OP_SKILL_RESULT, SkillWithdrawNet.OP_MASTERY_RESULT:
+			var wr := SkillWithdrawNet.decode_result(p.opcode, p.data)
+			if wr.is_empty():
+				push_warning("NetClient: a 0x%X that does not read (%d bytes)" % [p.opcode, p.data.size()])
+			else:
+				print("SKILL withdraw: 0x%X %s" % [p.opcode, str(wr)])
+				skill_withdraw_result.emit(p.opcode, wr)
+		SkillWithdrawNet.OP_OPEN_WINDOW:
+			print("SKILL withdraw: 0x3204, the herbalist's window")
+			skill_withdraw_window_opened.emit()
 		SkillNet.OP_BUFF_START:
 			var bs := SkillNet.decode_buff_start(p.data)
 			if bs == null:
@@ -3493,6 +3564,9 @@ func _dispatch(p: Packet) -> void:
 			var hwan := RewardNoticeNet.decode_hwan(p.data)
 			if not hwan.is_empty():
 				hwan_count.emit(hwan[0], hwan[1])
+			var sp := SkillWithdrawNet.decode_skill_points(p.data)
+			if not sp.is_empty():
+				skill_points_total.emit(sp[0], sp[1])
 		GuildNet.OP_CREATE_RESULT:
 			var r := GuildNet.decode_result(p.data)
 			_keep_guild(r)
@@ -3657,6 +3731,44 @@ func _dispatch(p: Packet) -> void:
 			last_friend_list = FriendNet.decode_list(p.data)
 			has_friend_list = true
 			friend_list_changed.emit(last_friend_list)
+		FriendNet.OP_PUSH when p.data.size() > 0 and p.data[0] == LetterNet.PUSH_LETTER:
+			var nl := LetterNet.decode_new_letter(p.data)
+			if nl != null:
+				letter_arrived.emit(nl)
+		FriendNet.OP_PUSH when p.data.size() > 1 and p.data[0] == LetterNet.PUSH_UNREAD:
+			letter_unread.emit(int(p.data[1]))
+		LetterNet.OP_LIST_RESULT:
+			letter_list_received.emit(LetterNet.decode_list(p.data))
+		LetterNet.OP_READ_RESULT:
+			var lr := LetterNet.decode_read(p.data)
+			if not lr.is_empty():
+				letter_read_result.emit(lr)
+		LetterNet.OP_SEND_RESULT:
+			var ls := LetterNet.decode_simple(p.data)
+			if not ls.is_empty():
+				letter_send_result.emit(ls)
+		LetterNet.OP_DELETE_RESULT:
+			var ld := LetterNet.decode_simple(p.data)
+			if not ld.is_empty():
+				letter_delete_result.emit(ld)
+		LetterNet.OP_MULTI_RESULT:
+			var lm := LetterNet.decode_multi(p.data)
+			if not lm.is_empty():
+				letter_multi_result.emit(lm)
+		LetterNet.OP_BLOCK_RESULT:
+			var br := LetterNet.decode_block(p.data)
+			if not br.is_empty():
+				if int(br["result"]) == 0:
+					if int(br["op"]) == LetterNet.BLOCK_ADD:
+						last_block_list.append(str(br["name"]))
+					elif int(br["op"]) == LetterNet.BLOCK_REMOVE:
+						for i in range(last_block_list.size() - 1, -1, -1):
+							if str(last_block_list[i]).to_lower() == str(br["name"]).to_lower():
+								last_block_list.remove_at(i)
+				whisper_block_result.emit(br)
+		LetterNet.OP_BLOCK_LIST:
+			last_block_list = LetterNet.decode_block_list(p.data)
+			whisper_block_list.emit(last_block_list)
 		FriendNet.OP_PUSH:
 			var fp := FriendNet.decode_push(p.data)
 			if fp == null:

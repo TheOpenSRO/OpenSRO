@@ -239,6 +239,9 @@ var data: GuildData
 var race_of_model: Callable
 ## Round 844: the relations pane's union pane, CNIFAllianceGuild (UnionPane).
 var union_pane: UnionPane
+## Round 895: the community view's letter pane and block pane.
+var letters: CommunityLetters
+var block: CommunityBlock
 
 ## Builds the window from the archive's `.2dt` files, in the order the
 ## client's classes do, and leaves it in the state their OnCreates leave it.
@@ -351,6 +354,9 @@ func _apply_create_state() -> void:
 		# with no list, every row cleared, and the count printed.
 		_wire_friend_pane()
 		refresh_friends()
+		# Round 895: the letter pane (700) and the block pane (59).
+		letters = CommunityLetters.new(self)
+		block = CommunityBlock.new(self)
 		# CNIFCommunityWnd 0x58ec70: cumunity_cut, whose queue ends with
 		# CNIFBlockWnd 0x587a50 -- sub-tab 395 checked (0x587aad; no pane),
 		# then 0x5877a0 -> 0x586aa0, which fills or clears each row with

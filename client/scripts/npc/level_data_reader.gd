@@ -132,6 +132,28 @@ static func mastery_up_cost(costs: Dictionary, level: int) -> int:
 	var cost := int(costs.get(level, 0))
 	return cost if cost > 0 else 0
 
+## Round 895: `server_dep\silkroad\textdata\levelgold.txt`, the per-level
+## gold table: {level: minimum}, columns 0 and 1 (the server's
+## cmd/export-leveldata reads the same two as leveldata.Table.GoldMin). The
+## skill withdrawal's price is a multiple of the minimum at the character's
+## level (Formula_SkillWithdrawGoldCost s:0x410c80; the removal box mirrors it,
+## c:0x706fb0).
+const GOLD_PATH := "server_dep\\silkroad\\textdata\\levelgold.txt"
+
+static func parse_gold_min(data: PackedByteArray) -> Dictionary:
+	var out := {}
+	for line in _lines(data):
+		if line.begins_with("//"):
+			continue
+		var cols := line.split("\t")
+		if cols.size() < 2:
+			continue
+		var level_text := cols[0].strip_edges()
+		var min_text := cols[1].strip_edges()
+		if level_text.is_valid_int() and min_text.is_valid_int():
+			out[int(level_text)] = int(min_text)
+	return out
+
 ## Same decoding as MasteryReader._lines: UTF-16LE with or without its BOM,
 ## UTF-8 as a fallback, one entry per line.
 static func _lines(data: PackedByteArray) -> PackedStringArray:

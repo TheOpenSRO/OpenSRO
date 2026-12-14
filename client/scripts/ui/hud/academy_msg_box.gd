@@ -51,17 +51,10 @@ var _timer := 0.0
 func build_academy(builder: UiBuilder, markup: String, caption_key: String = "UIIT_STT_CONFIRM_BOX",
 		box_kind: String = "") -> bool:
 	kind = box_kind
-	if not build(builder, "", MIN_SIZE, caption_key):
-		return false
-	name = "AcademyBox"
-	var plain := get_node_or_null("Message") as Label
-	if plain != null:
-		plain.visible = false
 	sml = PmlText.new()
 	sml.name = "Sml"
 	sml.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sml.base_align = PmlText.TAG_CENTER
-	add_child(sml)
 	sml.setup(builder.font_at(0) if builder != null else null, UiBuilder.FONT_SIZES[0], Color.WHITE)
 	var lines := text_lines(markup)
 	var widest := 0.0
@@ -69,7 +62,20 @@ func build_academy(builder: UiBuilder, markup: String, caption_key: String = "UI
 		widest = maxf(widest, sml.text_width(plain(l), 0))
 	var text_size := Vector2(ceilf(widest), LINE_PITCH * lines.size())
 	var box := Vector2(maxf(MIN_SIZE.x - TEXT_MARGIN.x, text_size.x), maxf(MIN_SIZE.y - TEXT_MARGIN.y, text_size.y)) + TEXT_MARGIN
-	_resize(box)
+	# Round 895: the shell is built at the text's size, so its frame's edges
+	# are laid out for it (a frame built small and stretched afterwards kept
+	# its first height's edges: the rebirth question's seven lines).
+	if not build(builder, "", box, caption_key):
+		sml.free()
+		sml = null
+		return false
+	name = "AcademyBox"
+	var plain := get_node_or_null("Message") as Label
+	if plain != null:
+		plain.visible = false
+	add_child(sml)
+	# The layout's buttons stand where they do in a MIN_SIZE box.
+	_resize(box, MIN_SIZE)
 	sml.position = Vector2(30, 65)
 	sml.size = Vector2(box.x - 60, box.y - 122)
 	sml.set_markup(markup)
@@ -88,8 +94,10 @@ static func plain(line: String) -> String:
 	re.compile("<[^>]*>")
 	return re.sub(line, "", true)
 
-func _resize(box: Vector2) -> void:
-	var grow := box - size
+## `from`: the size the layout's buttons were placed for (the box's own
+## size when not given).
+func _resize(box: Vector2, from: Vector2 = Vector2.ZERO) -> void:
+	var grow := box - (from if from != Vector2.ZERO else size)
 	size = box
 	custom_minimum_size = box
 	var frame := get_node_or_null("Frame") as Control

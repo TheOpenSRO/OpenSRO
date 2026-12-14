@@ -54,9 +54,12 @@ func build(builder: UiBuilder, message: String, box: Vector2 = SIZE, caption_key
 		if n is CanvasItem and not (n is BaseButton):
 			(n as CanvasItem).visible = false
 	var centre := box.x / 2.0
+	# Both found before either moves (_find_button orders them by x): in a
+	# box wider than the layout's, Yes moved to the new centre would pass No.
+	var found := {true: _find_button(true), false: _find_button(false)}
 	for spec in [["GDR_MBSIMPLE_BTN_OK", centre - 81, "UIIT_CTL_YES", "Yes", true],
 			["GDR_MBSIMPLE_BTN_CANCEL", centre + 5, "UIIT_CTL_NO", "No", false]]:
-		var b := _find_button(spec[4])
+		var b: BaseButton = found[spec[4]]
 		if b == null:
 			continue
 		var at := Vector2(float(spec[1]), b.position.y)

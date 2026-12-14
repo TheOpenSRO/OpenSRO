@@ -161,6 +161,29 @@ func submit(line: String) -> bool:
 				var range_set := float(_call("set_name_range", [float(args[0])], -1.0))
 				if range_set >= 0.0:
 					_log("Names shown within %d." % int(range_set))
+		"mute", "unmute":
+			# Round 895: retail's whisper block commands (UIIT_STT_CHAT_COMMAND_
+			# WHISPER_BLOCK / _ADMISSION, c:0x7af1b5 / 0x7af210): 0x730D {1|2,
+			# name}; /mute checks the name first (c:0x8c3cb0), /unmute does not.
+			var who := String(args[0]) if args.size() >= 1 else ""
+			if who == "":
+				_log("Usage: /%s <name>" % cmd)
+			elif cmd == "mute" and not bool(_call("name_ok", [who], true)):
+				_log(String(_call("name_refusal", [], "Invalid character name.")))
+			else:
+				_call("whisper_block", [1 if cmd == "mute" else 2, who])
+		"unban":
+			# Round 895: retail's chat block commands (UIIT_STT_CHAT_COMMAND_
+			# BLOCK / _ADMISSION, c:0x7af081 / 0x7af0f9): the PC list.
+			if args.size() >= 1:
+				_call("chat_block", [false, String(args[0])])
+			else:
+				_log("Usage: /unban <name>")
+		"ban" when not is_gm:
+			if args.size() >= 1:
+				_call("chat_block", [true, String(args[0])])
+			else:
+				_log("Usage: /ban <name>")
 		"friend", "invite":
 			# Round 834: retail's own chat commands (UIIT_STT_CHAT_COMMAND_
 			# FRIEND_INVITE1 / 2, c:0x7af513): ask the named player to be

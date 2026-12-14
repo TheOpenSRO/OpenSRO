@@ -43,8 +43,10 @@ func (m *MemStore) SeedMasteries(_ context.Context, characterID int64, masteryID
 }
 
 // MasterySetter writes a mastery's level outright (round 877: the GM's
-// /mastery, OURS -- a test tool with no retail counterpart; the original's
-// masteries only rise, through Mastery_LevelUp).
+// /mastery, OURS -- a test tool). Round 895: the skill withdrawal's mastery
+// half writes the lowered level through it too (session/skillwithdraw.go;
+// the executor s:0x59fd60 sets the record's level with FUN_005a8bf0 and
+// keeps a level-0 record, as a level-0 row here).
 type MasterySetter interface {
 	SetMasteryLevel(ctx context.Context, characterID, masteryID int64, level int) error
 }

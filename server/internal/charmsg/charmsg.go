@@ -102,6 +102,31 @@ func EncodeGold(total int64, show bool) []byte {
 	return append(out, 0)
 }
 
+// CharInfoSkillPoints is 0x304E's kind 2, the unspent skill points (round
+// 895).
+const CharInfoSkillPoints uint8 = 2
+
+// EncodeSkillPoints is 0x304E kind 2: u8 2, u32 the new total, u8 show. READ:
+// FUN_004e3fb0's case for kind 2 (its jump table at s:0x4e4114) writes four
+// bytes and one; GObjPC_AddSkillPoints (s:0x4e4c60) calls it as
+// FUN_004e3fb0(2, 1) after the skill withdrawal's refund. That the second
+// argument is the show byte, as OffsetGold's is for kind 1, is INFERRED.
+func EncodeSkillPoints(total uint32, show bool) []byte {
+	out := binary.LittleEndian.AppendUint32([]byte{CharInfoSkillPoints}, total)
+	if show {
+		return append(out, 1)
+	}
+	return append(out, 0)
+}
+
+// DecodeSkillPoints reads EncodeSkillPoints's bytes back.
+func DecodeSkillPoints(b []byte) (total uint32, show bool, err error) {
+	if len(b) < 6 || b[0] != CharInfoSkillPoints {
+		return 0, false, fmt.Errorf("charmsg: not a 0x304E skill point update (% x)", b)
+	}
+	return binary.LittleEndian.Uint32(b[1:]), b[5] != 0, nil
+}
+
 // CharInfoHwan is 0x304E's kind 4, the berserk (hwan) count (round 860).
 const CharInfoHwan = 4
 

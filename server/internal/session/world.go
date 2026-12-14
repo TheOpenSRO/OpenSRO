@@ -1845,8 +1845,12 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	// section retail carries in its character data.
 	questAfterEnter(ctx, sess, owned)
 	// The friend list and the log-on push (round 834, friend.go): retail's
-	// 0x3305 follows the character data.
+	// 0x3305 follows the character data. Round 895 (letter.go): the block
+	// list, 0x3013's section, ahead of it (OURS 0x00E0), and the unread
+	// letters' notice after it.
+	messengerBeforeFriends(ctx, sess, owned)
 	friendAfterEnter(ctx, sess, owned)
+	messengerAfterFriends(ctx, sess, owned)
 	// The silk balances (round 837, mall.go): retail's 0x3153 when the
 	// billing load completes after the placement.
 	mallAfterEnter(ctx, sess)

@@ -227,6 +227,25 @@ func build_friend_add_input(builder: UiBuilder, prefill: String) -> bool:
 	_wire(node("GDR_MB_INSERT_MSG_BTN_CANC"), NAME_CANCEL_AT, press_cancel)
 	return true
 
+## Round 895: the block pane's Add Block box (c:0x5855e0: style 4, purpose
+## 7): "Input window", UIIT_STT_BLOCKMAN_ENTRY_WND over an empty edit of 13
+## characters (c:0x634f80(0xd)). False without the layout.
+const BLOCK_NAME_MAX := 13
+
+func build_block_add_input(builder: UiBuilder) -> bool:
+	if not build_friend_add_input(builder, ""):
+		return false
+	name = "BlockAddInput"
+	var title := node("GDR_MB_INSERT_MSG_TITLE")
+	if title != null:
+		var l := builder.set_static_text(title, text("UIIT_STT_BLOCKMAN_ENTRY_WND", "UIIT_STT_BLOCKMAN_ENTRY_WND"))
+		if l != null:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.add_theme_color_override("font_color", NAME_TITLE_COLOUR)
+	if edit != null:
+		edit.max_length = BLOCK_NAME_MAX
+	return true
+
 ## Round 839: the stall's title box (purpose 0) or greeting box (purpose 1),
 ## its edit holding `prefill`. False without the layout.
 func build_stall_input(builder: UiBuilder, greeting: bool, prefill: String) -> bool:

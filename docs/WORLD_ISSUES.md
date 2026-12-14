@@ -7483,6 +7483,220 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-fifth round: letters and the whisper block list get their server, the cleric's beast-form resurrection asks in its own box, and skills and masteries can be withdrawn
+
+The user approved "Social gaps (small, clears several ❌ rows): Letters / mail: the window is
+already drawn but has no backend. Block list: the same. The accept box for a resurrection skill:
+the server already supports it. Skill withdraw: lowering masteries and forgetting skills." ("go
+ahead"), with "just making sure you're matching the original game as much as possible". Kept as
+they are (OURS, the user's decisions): round 864's free resurrection; nothing drops on a death.
+
+### 1. Letters (server `session/letter.go`, `friend/letter*.go`; client `LetterNet`, `CommunityLetters`, `LetterAlarmGuide`)
+
+- **MEASURED.** The Letter tab: "Msg : 0 / 20", the headers From / Received time, Send msg, Read
+  msg, Delete msg, Guild msg and Union msg (the last two greyed with no guild). Send msg opens
+  "Write message" with "To" and a text area with its scroll bar, centred on the screen, Send msg
+  and Cancel. An empty recipient shows the top-centre banner "Enter the ID", an empty text "Write
+  the note". A letter to oneself is taken: the banner "The note has been sent successfully.", the
+  frame closes, the list grows. "it's a test" arrived as "it s a test". A letter to a name no
+  character has closes the frame and shows nothing at all. The row's date reads "25-03-07 Forenoon
+  09:02"; an unread row is bold and turns plain once read and the list refreshed; a new letter
+  comes in at the top; a double click reads. The read view: "Read msg", "From", the text, Reply /
+  Delete msg / Close; Reply gives "Write message" with the sender filled in and an empty text.
+  Delete asks "Will you delete the note?" under "Confirmation window", Yes / No; Yes drops the
+  row with no banner.
+- **READ, the client.** The pane (CNIFLetter, its message map at c:0xeb2db0): the count
+  `": %d / %d"` with 20 (c:0x5c32b0); a row's date `"%0.2d-%0.2d-%0.2d %s %0.2d:%0.2d"`, Forenoon up
+  to 12 o'clock and Afternoon with h - 12 after (c:0x5c13d0); an unread row's text flag 0x2
+  (c:0x5bedb0); From sorts by sender ascending, Received time flips newest / oldest first, newest
+  first by default (c:0x5c41f0, ctor c:0x5c3b40); the first showing asks for the list once
+  (0x730B, c:0x5bf6d0) and takes the letter icon down; Guild msg needs guild level 3 and Union
+  msg level 4, disabled (not hidden) below (c:0x5bec70). The frame (c:0x5c4a70): recipient 12
+  characters, text 1000; read-only in the read view; centred by the write and read views, not
+  by Reply (c:0x798be0); Esc closes, Tab and Enter move between the fields (c:0x5c49d0). Send
+  (c:0x5c4b90): the two banners above (CIFNotify, 7 s); a recipient starting with `*` gives the
+  system line "You cannot send a message to an alias as a target." and nothing is sent; then
+  0x7309, or 0x730C for checked rows; in every case Send and Cancel wait 5 s (timer 0x19,
+  c:0x789820) and the frame closes at once. Replies: 0xB30B fills the list (c:0x882030), 0xB308
+  the text (c:0x886170), 0xB30A drops a row (c:0x882130), 0xB309 the success banner or a code's
+  system line (c:0x8820b0), 0xB30C names that failed, shown nowhere (c:0x895530). 0x3B07 kind 8
+  adds the letter and, unless the Letter tab is up, shows the blinking letter icon (c:0x886697;
+  `icon\etc\letteralarm_1/_2.ddj`, 500 ms, first slot of the alarm column at (screen width - 48,
+  180), c:0x711a40, c:0x65c430); a click opens the Community window on the Letter tab and takes the
+  icon down (c:0x711930). Kind 9 at entry is the banner "You have a new message." (c:0x886702).
+  Guild msg lists the guild's members, Union msg the union's guilds under "Name of the allied
+  guild" (c:0x5cc1e0); Select checks or clears them all; the recipient then reads "Guild member" /
+  "Union guild master", read-only.
+- **READ, the game server.** 0x730B list (gs:0x5180f0), 0x7308 read and mark read (gs:0x5d6f80),
+  0x730A delete (gs:0x5d70a0), an index above 19 0x6411 and an empty place 0x6412. 0x7309 send
+  (gs:0x518120): the string check, an empty recipient 3, the text 1..1000 bytes else 0x6410, then
+  `_Memo_Add` (sm:0x446c00): the recipient by name, online or not; no character 0x640d, a full box
+  (20) 0x6414; a recipient in the game is told at once (kind 8), the others at their next entry
+  (kind 9, only with a letter unread, gs:0x43e3e6). 0x730C (gs:0x518330): no guild 0x6416, kind 1
+  needs guild level 3, kind 2 level 4, else 0x6415; kind 1 keeps only the sender's guild members;
+  one `_Memo_Add` a name and the names that failed with their codes (sm:0x448180).
+- **Built.** The server's letters on the retail wire, kept per character in the new `letters`
+  table (`friend.LetterStore`, the memory store for tests and `-in-memory`); the client's Letter
+  tab, frame, multi-list and letter icon as read; the refusals' texts from the game's text table;
+  0x640d shows nothing (MEASURED); the client turns `'` into a space as the original does; the
+  server still refuses a quote it is sent, as the string check does (0x6410).
+- **QA (real input, a lane server, partybot as the other player).** The bot's letter: the icon
+  lit in the alarm column (no quest guide up); a click on it opened the Community window on the
+  Letter tab, "Msg : 1 / 20", "Pal | 25-03-07 Afternoon 05:51" in bold. A double click: "Read msg",
+  "From Pal", "Hello from Pal"; the row turned plain after Close. Reply, "Thanks Pal" typed, Send
+  msg: the banner "The note has been sent successfully." and the bot got the letter (kind 8). Send
+  msg with no recipient: the banner "Enter the ID", the frame still up. Delete msg: "Will you
+  delete the note?", Yes: "Msg : 0 / 20". A letter to a name no character has: the frame closed
+  and nothing was shown. The bot's second letter, sent while the Block tab was up, lit the icon
+  again.
+
+### 2. The whisper block list (server `session/letter.go`, `session/chat.go`; client `CommunityBlock`, the console)
+
+- **MEASURED.** The Block tab: "Block : 0 / 20", "Block whisper (Stored on server)" with a "?" whose
+  hover hint explains the list; Add Block / Remove Block. Its second tab: "Block all chat (Stored
+  on PC)", "Block : 0". Add Block: "Input window", "Enter the character name you wish to block.",
+  Confirm / Cancel. A name no character has, and one's own name: the system line "User does not
+  exist." A real name: the row (the lamp at the left, the name centred), "1 / 20", the system
+  line "Blocked whisper from [name]." The same name in other letters' case: "Name already
+  exists." Remove Block with no row selected does nothing; with one: "Delete [name] from the block
+  list?", Yes / No; Yes: "Removed whisper block from [name]."
+- **READ, the client.** CNIFBlockWnd (map c:0xeb0a70): the tabs 395 / 396 (c:0x587830), the header
+  and count texts (c:0x586aa0); Add opens the input box, 13 characters (c:0x5855e0); the server
+  tab's name goes through the name check (c:0x8c3cb0, else "Invalid character name" on the system
+  line) and out as 0x730D {1, name}; the PC tab adds it to the PC's own list with "Blocked message
+  from [name]." (c:0x588410); Remove's question (c:0x585f90) and its answer, 0x730D {2, name} or
+  the PC list (c:0x5880d0). 0xB30D's texts are all system lines (c:0x89c3a0): "Blocked whisper
+  from [%s].", "Removed whisper block from [%s].", 1 "Name already exists.", 2 "User does not
+  exist.", 3 "Cannot register any more users to block list.", 4 nothing. The PC list drops a
+  listed sender's chat lines, an exact match (c:0x5871d0). The chat commands (c:0x7adf70):
+  `/ban` and `/unban` the PC list, `/mute` (with the name check) and `/unmute` 0x730D. The server
+  list reaches the client with the character data (0x3013's section, c:0x8aaaf0).
+- **READ, the game server.** 0x730D (gs:0x518db0): a block refuses a name already listed (1), a
+  full list of 20 (3), one's own name (2), a failed string check (4); an unblock a name not
+  listed (2). A whisper from a listed name is dropped before delivery (gs:0x415212).
+- **Built.** The server's list in the new `blocked_whisperers` table (case-insensitive, 20 a
+  character), sent at world entry as OURS 0x00E0 (OpenSRO has no 0x3013); a blocked whisper is not
+  delivered, and its sender is answered as for a delivered one (INFERRED: the drop sends no 0x3026,
+  READ). The client's Block tab with both lists, the input box and the question, the PC list kept
+  in the client's settings (OURS: the original keeps a file beside the game), its chat filter, and
+  the four chat commands; a GM's `/ban` stays the GM command.
+- **QA (real input, partybot as the other player).** Add Block "Pal": "Blocked whisper from [Pal].",
+  "Block : 1 / 20"; "pal": "Name already exists."; the bot's whisper sent after it was not shown
+  (the bot's chat result was success); Remove Block on the row, Yes: "Removed whisper block from
+  [Pal].", "0 / 20". The PC tab, Add Block "Pal": "Blocked message from [Pal].", "Block : 1"; the
+  bot's next whisper reached the client and was dropped from the chat window; after the PC
+  entry was removed the next one showed again. `/unban Pal` and `/mute Pal` from the chat line:
+  the PC list emptied and the server list took "Pal" ("Blocked whisper from [Pal].").
+
+### 3. The resurrection skill's question (client `HudPanels`, `AcademyMsgBox`)
+
+- **Already built.** The Agreement window for another player's resurrection (0x3080 kind 4) was
+  built and played in round 874 (`ReviveBox.build_offer`: "A warm light is hovering around your
+  body." / "You feel the soul entering your body once again." / "Will you resurrect yourself to
+  continue the adventure?", Yes / No answering 0x3080 {1, 1 | 0}). FEATURES' "no accept box yet"
+  was stale.
+- **READ.** Kind 8 (a row with 'rmut', the cleric's beast-form resurrection) does not open that
+  box (c:0x88b11f): it closes only the dead window and asks through the generic question box
+  (GInterface 0x788270) titled "Agreement window" with `UIIT_MSG_MSGBOX_ASK_REBIRTH_MUTATION`
+  ("Someone is trying to resurrect you in a beast form. ... Resurrect and restart adventure?").
+- **Built.** Kind 8 now opens that box (AcademyMsgBox's MsgBoxSimple, sized to the text); Yes /
+  No answer as kind 4's do (INFERRED: the box's answer path was not read). The generic box is now
+  built at its text's size: a frame built small and stretched afterwards kept its first height's
+  edges (QA: the seven lines ran out of the frame). The academy's boxes are built the same way;
+  for them the question box now finds Yes and No before moving either, since in a box wider than
+  the layout's Yes moved past No and took its caption and answer.
+- **QA (real input; partybot, a European cleric with the staff, casts).** The client, killed by a
+  monster at 1 HP: the bot's beast-form resurrection showed the Agreement window with the
+  warning text; No closed it and the character stayed dead; the second cast's box, Yes: "Revived.",
+  HP 200 / 200 where it fell. Kind 4 the same way (a Chinese bot's Resurrection A): round 874's
+  box, No left the character dead with no box, the second cast's Yes: "Revived.".
+- Not built: the beast form itself after a kind-8 revive. 'rmut' names a second skill, and the
+  server only uses the param to pick kind 8, so the revived character comes back in its own
+  form. OPEN.
+
+### 4. Skill withdrawal (server `session/skillwithdraw.go`; client `SkillWithdrawNet`, `SkillRemovalBox`, HudPanels)
+
+- **READ, the game server.** 0x7202 (a skill) and 0x7203 (a mastery) carry the potion's item,
+  the id and the target level. The potion decides the price (s:0x516a5f): the herbalist's
+  Resuscitation potion charges gold, priced from the level's gold table, and gives back
+  sp - (sp x 20) / 100 of the points; the Skill edit potion and the Ability revolution scroll are
+  free and give back all of them; any other item, or a short request, has no answer. Each level
+  removed takes one potion. The checks run in the validator's order (s:0x59f410 for a skill,
+  s:0x59f610 for a mastery) and refuse with 0x7801..0x7806 {2, code}: not learned, a level below
+  the target, unknown, not enough gold, not enough potions, needed by another skill (a forget is
+  refused outright when another learned skill needs it). The executors (s:0x59f8b0 / s:0x59fd60)
+  take the potions stack by stack, the gold, the levels, and give the points back. The
+  herbalist's talk id 10 sends 0x3204 when the player holds the potion (s:0x88b8a5).
+- **READ, the client.** 0x3204 opens the withdrawal window (Cyclical Growth System, c:0x79b690)
+  with the herbalist's potion; a right click on a Skill edit potion or an Ability revolution
+  scroll in the bag opens it and sends nothing. A learned skill's icon, or LEVEL UP for the
+  mastery, opens the level box (`ifskillremovalbox.txt`): down adds a level up to the smaller of
+  the dependency limit and the potions held (c:0x7073c0, c:0x9c0e30 / c:0x9c14d0), up takes one
+  off, and the box shows the level, the points (80 % at the herbalist) and the gold
+  (c:0x706fb0); OK sends the target level. A refusal is a system line in the game's words:
+  "Cannot withdraw the skill that you have not yet learned.", "... because your current skill
+  level is lower than the requested skill level.", "... due to an unknown error.", "... due to
+  insufficient gold.", "... due to insufficient liquid of refreshment.", "... because it is
+  required by other skill."; a success shows none.
+- **Built.** `session/skillwithdraw.go` (one transaction; the bag, gold, points, buffs of the
+  withdrawn skill and stats pushed after it, then 0xB202 {1, id} / 0xB203 {1, mastery, level});
+  the herbalist's "Withdrawing Skill" line now sends talk id 10 (it said "not available yet");
+  the client's `SkillWithdrawNet`, `SkillRemovalBox` and the window. OURS: the herbalist's quest
+  talk is skipped (0x3204 straight away); OpenSRO's own packets carry the bag, gold, points and
+  stats; a store failure answers 0x7803.
+- **QA (real input, a lane server).** A Skill edit potion from the bag: LEVEL UP on a level-10
+  mastery, down once, OK: 0xB203 level 9, the points +7, the potions 3 -> 2. At the herbalist
+  with 100 gold: "Cannot withdraw the skill due to insufficient gold." on the system line; with
+  1,000,000: two levels showed 11 points and 48,100 gold, the server took the same, the mastery
+  10 -> 8.
+- **Not in QA:** a skill's own level withdrawn (no GM command learns skills) and the dependency
+  refusal; both are in the Go tests.
+
+### Differs / unsure / OPEN
+
+- The PC block list is kept in the client's settings, not in a file beside the game (OURS).
+- Whether the unread row's flag 0x2 is bold or another weight: the original's row looked bold
+  (MEASURED); OpenSRO uses the caption's bold.
+- The union list's rows show the allied guilds' masters; the original's row fill for Union msg
+  was not read (the names it sends are the masters', INFERRED).
+- The kind-8 box's answer handler (c:0x788270's result for this box) is not read: Yes / No answer
+  as kind 4's.
+- What the sender of a blocked whisper sees was not measured.
+- The input box's placement (c:0x798b70), the resurrection box's and the remove question's
+  button captions, and the hint of the letter icon (none set, READ) are not settled.
+- Kind 9 at entry was not seen in a measurement (its banner lasts 7 s); it is READ.
+- Not modelled: the server's word filter on names and letters (the quotes only, as the friend
+  request).
+- Skill withdrawal, OPEN: the herbalist's quest talk and its texts; the "/ %d" of the herbalist
+  potion's line (left out); the level box's own rect (300 x 250, centred, OURS) and whether its
+  gold rows show 0 or hide for a bag potion (hidden here); the slot art of the window's mode and
+  whether LEVEL UP shows at mastery 0; whether the server keeps the quick bar's slot cleared
+  after a forget (the client clears it); the footer's potion name runs past its 60 px rect.
+
+### Deploy
+
+- Two new tables, made by the friend store at boot (no migration to run): `letters` (id, owner_id,
+  sender_name, sender_ref_obj_id, body, sent_at, status; index on owner_id, id) and
+  `blocked_whisperers` (seq, owner_id, target_name; unique on owner_id and lower(target_name)).
+- No new flag. The herbalist's withdrawal prices from `gold_min` in the `-leveldata-csv` table
+  (`export-leveldata -levelgold levelgold.txt`); without it every herbalist withdrawal answers
+  0x7803. The bag potions need no table.
+
+### Gates
+
+UI, network and server only; no world drawing changed, so the perf gate is skipped.
+
+- `cd server && go build ./... && go vet ./... && go test ./...`: every package ok (100), with
+  `friend/letter_test.go` (`TestMemStoreMessengerContract`, `TestSQLStoreMessengerContract`: the
+  memory and SQL stores held to one contract), `session/letter895_test.go`
+  (`TestLetterWireLayouts`, `TestLetterSendReadDelete`, `TestLetterSendRefusals`,
+  `TestLetterMulti`, `TestWhisperBlock`, `TestMessengerWorldEntry`) and
+  `session/skillwithdraw895_test.go` among them. The metrics opcode table regenerated.
+- `remote_godot.sh check`: ALL LOAD.
+- `remote_godot.sh tests`: "ran 458 suite(s), 0 failing" (`social895_test.gd`: the wire, the
+  Letter and Block tabs, the refusals, the letter icon, the PC list, the chat commands and both
+  resurrection boxes; `skill_withdraw_net_test.gd`, `skill_removal_box_test.gd`).
+
 ## Eight-hundred-and-ninety-fourth round: combat feel -- a blow lands when the original's does, monsters switch targets by threat and knock players down and back, and hits, blocks and criticals roll by the original's rules
 
 The user approved the combat-feel round ("go ahead"), with "Also you need to fix the bug where the

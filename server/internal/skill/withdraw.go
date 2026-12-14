@@ -3,8 +3,9 @@ package skill
 import "math"
 
 // Skill withdrawal -- the engine's skill reset -- recovered 2026-09-17 from
-// SR_GameServer.exe. Nothing in OpenSRO offers the feature yet; this is the
-// rule set it would have to implement, with the cost formula exact.
+// SR_GameServer.exe. Round 895 offers it (session/skillwithdraw.go: the
+// 0x7202 / 0x7203 handlers); this file keeps the cost formula, exact, and the
+// SP refund.
 //
 // See docs/protocol/skill_withdraw.md for the refusal ladder and the
 // disassembly.
@@ -103,4 +104,17 @@ func WithdrawCostForLevels(goldMin int64, masteryLevels []int) int64 {
 		total += WithdrawCost(goldMin, m)
 	}
 	return total
+}
+
+// WithdrawRefund is the SP a withdrawal gives back out of sp, the sum of the
+// removed levels' costs (round 895). READ, FUN_00410ea0 (skill) and
+// Formulae::SumMasteryUpCost s:0x410f10 (mastery), both ending the same way:
+// with the flags' bit 2 clear (the herbalist's potion) `sp + (sp * -20) / 100`
+// in integer arithmetic -- 80 %, the 20 % part truncated, so 9 SP give back 8
+// -- and with it set (the two bag potions) the whole sum.
+func WithdrawRefund(sp int, full bool) int {
+	if full {
+		return sp
+	}
+	return sp + (sp*-20)/100
 }
