@@ -21702,6 +21702,14 @@ func _qa_step() -> void:
 					what_drawn = String(n.name) if n != null else String((collider as Node).name)
 				standing += "  drawn %s at %.1f (%.1f above the graph's)" % [
 					what_drawn, drawn_local, drawn_local - surface.height]
+		# Round 891: OPENSRO_QA_VIDEO_MEM adds the renderer's own memory
+		# count, so a run that resizes the window can tell growth in what
+		# Godot allocated from growth the graphics driver keeps.
+		if OS.get_environment("OPENSRO_QA_VIDEO_MEM") != "":
+			standing += "  video %.0f MiB (texture %.0f, buffer %.0f)" % [
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0]
 		print("QA %4d local %s%s" % [_qa_tick, where, standing])
 
 ## Viewpoints still to visit this run, and where the current one is up to.
