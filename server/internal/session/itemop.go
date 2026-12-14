@@ -7,6 +7,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mall"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
@@ -29,12 +30,15 @@ import (
 //	0x7034 type 0x24 (bag -> avatar):      u8 src (bag), u8 dst (avatar slot 0..4)   round 789, avatar.go
 //	0x7034 type 0x23 (avatar -> bag):      u8 src (avatar slot), u8 dst (bag, discarded)
 //	0x7168 (buy back):                     u32 NPC uid, u8 index (0 = oldest)
+//	0x7034 type 7 (drop on the ground):    u8 src                     round 893, grounddrop.go
+//	0x7034 type 0x0A (drop gold):          u64 amount
 //
 //	0xB034 success: u8 1, u8 type, then the record:
 //	  type 0:    u8 src, u8 dst, u16 count, u8 n (0 here) [n x u8,u8,u8,u16]
 //	  type 9:    u8 src, u16 count, u32 NPC uid, u8 book size (1..5) or 0xFF
 //	  type 2:    u8 src, u8 dst
 //	  type 0x22: u8 dst, u8 index, u16 count (the buy back's success)
+//	  type 7:    u8 src; type 0x0A: u64 amount (round 893)
 //	0xB034 failure: u8 2, u16 code
 //	0xB168 (buy back failure only): u8 2, u16 code
 //
@@ -160,6 +164,9 @@ type ItemOpDeps struct {
 	Avatars inventory.Store
 	Items   ItemLookup
 	Chars   character.Store
+	// Round 893: the ground a drop (types 7 and 0x0A, grounddrop.go) lands
+	// on; the session's own world's when it has one (groundFor).
+	Ground *grounditem.Hub
 }
 
 // avatarDeps is d as the avatar moves take it.
@@ -268,6 +275,10 @@ func handleItemMove(ctx context.Context, sess *gateway.Session, data []byte, d I
 		return fail(ItemErrBusy)
 	}
 	switch req.Type {
+	case ItemMoveDropItem:
+		return dropItem(ctx, sess, data[1:], d, fail)
+	case ItemMoveDropGold:
+		return dropGold(ctx, sess, data[1:], d, fail)
 	case ItemMoveBagToBag:
 		return itemSplit(ctx, sess, req, cid, d, fail)
 	case ItemMoveSell:
