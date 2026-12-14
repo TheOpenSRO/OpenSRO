@@ -41,6 +41,9 @@
 //!   Boot's log line (`no Vulkan: <why>`);
 //! - on Linux, where Vulkan is the only RenderingDevice driver, it restarts on OpenGL as before
 //!   (straight onto the default render thread, which Godot's own fall back would not do).
+//!
+//! **Round 891:** gpu_choice.rs runs first and may put Vulkan in force for this start (an Intel
+//! Gen9 graphics chip with no driver chosen); the probe then asks about that driver.
 
 use std::ffi::{c_char, c_void, CString, OsString};
 use std::time::Instant;
@@ -312,7 +315,7 @@ unsafe fn probe_with(lib: *mut c_void) -> Result<u32, String> {
 // --- The hook -------------------------------------------------------------------------------
 
 #[cfg(target_os = "windows")]
-fn end_this_process() -> ! {
+pub(crate) fn end_this_process() -> ! {
     // Nothing of Godot's is torn down: it is half initialised (OURS: no exit handlers run).
     #[link(name = "kernel32")]
     extern "system" {
@@ -327,7 +330,9 @@ fn end_this_process() -> ! {
 
 /// The Core-init hook: probe, and on failure restart on OpenGL. Returns only when this start
 /// carries on (Vulkan is there, or nothing was to be done, or the restart could not be made).
-pub fn run_at_core_init() {
+/// `in_force` (round 891) is the driver gpu_choice put in force for this start (the graphics
+/// chip's default), which overrides override.cfg's and the project's for the probe's question.
+pub fn run_at_core_init(in_force: Option<&str>) {
     let args: Vec<String> = std::env::args().collect();
     let probe_env = std::env::var(PROBE_ENV).ok();
     let exe = std::env::current_exe().ok();
@@ -341,7 +346,8 @@ pub fn run_at_core_init() {
     }
     // Round 889: no probe unless this start asks for Vulkan (Direct3D 12 is Windows' default).
     let (tag, default_driver, has_other) = PLATFORM;
-    if chosen_driver(&override_text, tag, default_driver) != "vulkan" {
+    let driver = in_force.map(str::to_string).unwrap_or_else(|| chosen_driver(&override_text, tag, default_driver));
+    if driver != "vulkan" {
         return;
     }
     let t0 = Instant::now();

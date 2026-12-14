@@ -150,8 +150,8 @@ func _drivers() -> void:
 	_check(RendererChoice.driver_key("Windows") == "rendering_device/driver.windows" and RendererChoice.driver_key("macOS") == "rendering_device/driver.macos"
 		and RendererChoice.driver_key("Linux") == "rendering_device/driver.linuxbsd", "the key is Godot's own feature-tagged one")
 	var full := "%s/%s" % [RendererChoice.SECTION, RendererChoice.driver_key("Windows")]
-	_check(ProjectSettings.has_setting(full) and str(ProjectSettings.get_setting(full)) == RendererChoice.default_driver("Windows"),
-		"project.godot's %s is the default (%s)" % [full, ProjectSettings.get_setting(full)])
+	_check(ProjectSettings.has_setting(full) and str(ProjectSettings.get_setting(full)) == RendererChoice.project_default_driver("Windows"),
+		"project.godot's %s is the project's default (%s)" % [full, ProjectSettings.get_setting(full)])
 	for w in ["d3d12", "Direct3D 12", "DirectX 12", "DX12", " directx12 "]:
 		_check(RendererChoice.normalise_driver(w) == "d3d12", "'%s' is d3d12" % w)
 	for w in ["vulkan", "Vulkan", "vk"]:
@@ -160,7 +160,12 @@ func _drivers() -> void:
 		_check(RendererChoice.normalise_driver(w) == "", "'%s' is no driver" % w)
 	var p := _dir.path_join("override_driver.cfg")
 	_check(RendererChoice.chosen_driver(p, "Windows") == "", "no file: no driver recorded")
-	_check(RendererChoice.choose_driver("d3d12", p, "Windows") == OK and not FileAccess.file_exists(p), "the default with no file writes no file")
+	# Round 891: a choice of the default is a choice too -- the key is written, so
+	# an Intel Gen9 player's DirectX 12 is never taken for "nothing chosen".
+	_check(RendererChoice.choose_driver("d3d12", p, "Windows") == OK and RendererChoice.chosen_driver(p, "Windows") == "d3d12",
+		"DirectX 12 chosen is recorded (round 891), not left as the default")
+	_check(RendererChoice.forget_driver(p, "Windows") == OK and not FileAccess.file_exists(p), "forgotten: nothing left, the file is deleted")
+	_check(RendererChoice.forget_driver(p, "Windows") == OK, "forgetting with no file is fine")
 	_check(RendererChoice.choose_driver("metal", p, "Windows") == ERR_INVALID_PARAMETER, "a driver Windows does not offer is refused")
 	_check(RendererChoice.choose_driver("vulkan", p, "Linux") == ERR_INVALID_PARAMETER, "Linux records no driver")
 	_check(RendererChoice.choose_driver("vulkan", p, "Windows") == OK and RendererChoice.chosen_driver(p, "Windows") == "vulkan", "Vulkan is recorded and read back")
@@ -173,11 +178,13 @@ func _drivers() -> void:
 	RendererChoice.choose(RendererChoice.FORWARD_PLUS, p)
 	_check(FileAccess.file_exists(p) and RendererChoice.chosen(p) == "" and RendererChoice.chosen_driver(p, "Windows") == "vulkan",
 		"Forward+ again removes only the renderer key: the file stays for the driver")
-	_check(RendererChoice.choose_driver("d3d12", p, "Windows") == OK and not FileAccess.file_exists(p), "Direct3D 12 again: nothing left, the file is deleted")
+	_check(RendererChoice.choose_driver("d3d12", p, "Windows") == OK and RendererChoice.chosen_driver(p, "Windows") == "d3d12",
+		"DirectX 12 again: recorded over Vulkan")
+	_check(RendererChoice.forget_driver(p, "Windows") == OK and not FileAccess.file_exists(p), "forgotten: nothing left, the file is deleted")
 	# config.yaml's display.graphics_api at boot.
 	_check(RendererChoice.driver_boot_decision("vulkan", "", "Windows") == "vulkan", "config asks Vulkan: recorded")
 	_check(RendererChoice.driver_boot_decision("vulkan", "vulkan", "Windows") == "", "already recorded: nothing")
-	_check(RendererChoice.driver_boot_decision("d3d12", "vulkan", "Windows") == "d3d12", "config asks the default over a record: recorded (the key removed)")
+	_check(RendererChoice.driver_boot_decision("d3d12", "vulkan", "Windows") == "d3d12", "config asks DirectX 12 over a record: recorded")
 	_check(RendererChoice.driver_boot_decision("d3d12", "", "Windows") == "", "the default needs no record")
 	_check(RendererChoice.driver_boot_decision("vulkan", "", "Linux") == "", "Linux: the word is ignored")
 	_check(RendererChoice.driver_boot_decision("", "vulkan", "Windows") == "", "unset: the record stands")
@@ -194,3 +201,31 @@ func _drivers() -> void:
 	_check(RendererChoice.driver_reason("opengl3", "d3d12", "", RendererChoice.COMPATIBILITY, "").contains("Compatibility renderer chosen"), "OpenGL by choice")
 	_check(RendererChoice.driver_reason("opengl3", "", "", "", "fallback to OpenGL: x").contains("probe"), "OpenGL by the Linux probe")
 	_check(RendererChoice.driver_reason("vulkan", "", "", "", "") == "the only driver on this platform", "Linux's Vulkan")
+	_chip_default()
+
+
+## Round 891: the graphics chip's default (the native library's OPENSRO_GPU_DRIVER).
+func _chip_default() -> void:
+	var hd630 := "Intel(R) HD Graphics 630 [8086:5912]"
+	_check(RendererChoice.project_default_driver("Windows") == "d3d12" and RendererChoice.project_default_driver("Linux") == "",
+		"the project's own defaults: DirectX 12 on Windows, no choice on Linux")
+	_check(RendererChoice.default_driver("Windows", "vulkan") == "vulkan", "an Intel Gen9 chip's Vulkan is this machine's default")
+	_check(RendererChoice.default_driver("Windows", "") == "d3d12", "no chip rule: the project's DirectX 12")
+	_check(RendererChoice.default_driver("Windows", "metal") == "d3d12", "a driver Windows does not offer is ignored")
+	_check(RendererChoice.default_driver("Linux", "vulkan") == "", "Linux: no choice whatever the chip")
+	var why := RendererChoice.chip_default_reason("vulkan", "Windows", "vulkan", hd630)
+	_check(why == "this graphics chip's default: %s starts on Vulkan" % hd630, "the reason names the chip and the driver (%s)" % why)
+	_check(RendererChoice.chip_default_reason("d3d12", "Windows", "vulkan", hd630) == "", "DirectX 12 on that chip is no chip default")
+	_check(RendererChoice.chip_default_reason("d3d12", "Windows", "", "AMD Radeon Graphics [1002:15bf]") == "", "the project's default needs no chip reason")
+	_check(RendererChoice.driver_reason("vulkan", "vulkan", "", "", "ok 1 device(s)", why) == why, "Boot's reason: the chip's default")
+	_check(RendererChoice.driver_reason("d3d12", "d3d12", "d3d12", "", "", "") == "chosen in override.cfg", "DirectX 12 recorded on that chip: the player's choice")
+	# What the Option window and config.yaml compare against, with the chip rule in
+	# force (as the native library leaves it in this process's environment).
+	var before := OS.get_environment(RendererChoice.GPU_ENV_DRIVER)
+	OS.set_environment(RendererChoice.GPU_ENV_DRIVER, "vulkan")
+	_check(RendererChoice.default_driver("Windows") == "vulkan", "the environment's chip driver is read by default")
+	_check(RendererChoice.driver_boot_decision("d3d12", "", "Windows") == "d3d12", "config.yaml's DirectX 12 on an Intel Gen9 chip is recorded")
+	_check(RendererChoice.driver_boot_decision("vulkan", "", "Windows") == "", "config.yaml's Vulkan there is the machine's default: nothing")
+	OS.set_environment(RendererChoice.GPU_ENV_DRIVER, before)
+	if before == "":
+		OS.unset_environment(RendererChoice.GPU_ENV_DRIVER)

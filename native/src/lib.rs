@@ -2,6 +2,8 @@ pub mod core;
 /// The Vulkan -> OpenGL fall back at Core initialisation (round 693's review); since round 889
 /// only when Vulkan is the driver chosen, and a restart on OpenGL only on Linux.
 pub mod vk_fallback;
+/// Round 891: the graphics chip's default driver and first-start video settings (Windows).
+pub mod gpu_choice;
 #[cfg(feature = "godot-binding")]
 mod gd;
 #[cfg(feature = "godot-binding")]

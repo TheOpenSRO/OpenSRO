@@ -102,6 +102,28 @@ func _run() -> void:
 		blobs.update(Vector3.ZERO, 1, ground)
 	_check(blobs.shown_count() == 10, "a crowd freed mid-pass: the pass skips the freed and the circles go back to the twelve (%d)" % blobs.shown_count())
 
+	# Round 891: a zone change takes the region groups out of the tree
+	# (remove_child, then queue_free) while the chosen list still holds the
+	# NPCs under them; the same frame's update read their global_position and
+	# Godot printed `!is_inside_tree()` three times a body. A body out of the
+	# tree, still alive and still "visible in tree" by its flags, casts none.
+	var group := Node3D.new()
+	root.add_child(group)
+	var npc := Node3D.new()
+	group.add_child(npc)
+	npc.position = Vector3(1.0, 0.0, 1.0)
+	CharacterBlobs.register(npc, 4.0)
+	blobs.update(Vector3.ZERO, 1, ground)
+	_check(CharacterBlobs.nearest([npc], Vector3.ZERO, 10).size() == 1, "probe: the NPC in its group casts a circle")
+	root.remove_child(group)
+	_check(is_instance_valid(npc) and not npc.is_inside_tree() and npc.is_visible_in_tree(),
+		"premise: out of the tree, Node3D.is_visible_in_tree() still says true (READ, 4.8)")
+	_check(not CharacterBlobs.casts(npc) and CharacterBlobs.nearest([npc], Vector3.ZERO, 10).is_empty(),
+		"a body out of the tree casts no circle")
+	blobs.update(Vector3.ZERO, 1, ground)
+	_check(blobs.shown_count() == 10, "the update after the group left the tree shows the twelve's ten again (%d)" % blobs.shown_count())
+	group.free()
+
 	# World3D's side.
 	var src := FileAccess.get_file_as_string("res://scripts/World3D.gd")
 	_check(src.count("CharacterBlobs.register(") >= 4 and src.contains("CharacterBlobs.register(holder,")

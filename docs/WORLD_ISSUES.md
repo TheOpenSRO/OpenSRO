@@ -7483,6 +7483,146 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-first round: Intel Gen9 graphics start on Vulkan with Texture Filtering and Bloom off, the zone-change-during-load crash fixed, and where Vulkan's resize memory goes
+
+The user approved round 890's recommendation: "Intel HD/UHD 500–600 graphics start on Vulkan
+instead of DirectX 12, picked at first start from the graphics chip's name", "Those chips also
+start with anti-aliasing and Bloom off" and "Fix the /tp-during-loading crash and the Vulkan
+resize memory growth in the same round". All of it is checked on the same four Windows machines as
+round 890 (three Intel HD Graphics 630 PCs, one AMD Z1 Extreme handheld), on this branch's own
+Windows export.
+
+### 1. The chip picks the driver (OURS; `native/src/gpu_choice.rs`)
+
+- **Which chips.** Intel, not a software adapter, and either a Gen9/Gen9.5 PCI device id (Skylake,
+  Apollo Lake, Kaby Lake, Gemini Lake, Coffee Lake, Whiskey Lake, Amber Lake, Comet Lake: 63 ids
+  from the PCI ID Repository's list) or a name of the form HD / UHD / Iris (Plus, Pro) Graphics
+  500-699 (P530 / P630 included). The ids catch Comet Lake's unnumbered "UHD Graphics". MEASURED
+  on HD Graphics 630 (0x5912) only; every other chip of the family is INFERRED from the hang
+  reports and Intel's naming (Haswell and Broadwell are four digits, Gen11 and later unnumbered,
+  Iris Xe or UHD 7xx: they keep DirectX 12).
+- **Which adapter.** The one Godot's DirectX 12 driver would draw on: DXGI's high-performance order,
+  the first of the best kind (READ, 4.8 `rendering_context_driver_d3d12.cpp` and
+  `rendering_device.cpp`). A laptop whose NVIDIA or AMD chip Godot picks keeps DirectX 12 even with
+  an Intel Gen9 chip beside it. `--gpu-index` and Windows' per-app GPU preference are not followed
+  (OPEN, INFERRED rare).
+- **When.** In the native library's Core initialisation, after override.cfg is read and before
+  Godot reads the driver (READ, 4.8 `main.cpp` 2091 / 2271-2273 / 2677). The chip's driver is set
+  in the running ProjectSettings (`rendering/rendering_device/driver.windows`), so this very start
+  draws on Vulkan: no restart and not a frame on DirectX 12 (MEASURED on the three PCs: listing
+  the adapters took 2.2 ms). A restart with `--rendering-driver vulkan` is only the fallback if
+  ProjectSettings cannot be reached (not seen).
+- **What counts as a choice.** override.cfg's `rendering_device/driver.windows` key, whatever its
+  value, or a renderer or driver on the command line. From this round the Option window writes the
+  key for every choice, DirectX 12 included, so a player who picks DirectX 12 on such a chip keeps
+  it (MEASURED below). Without a key the chip decides at every start. That is why a v0.1.662 install
+  on such a chip moves to Vulkan at its first v0.1.663 start: v0.1.662 wrote no key for the default.
+- **Where it shows.** The Boot line (`RENDERER: ... driver=vulkan (this graphics chip's default:
+  Intel(R) HD Graphics 630 [8086:5912] starts on Vulkan) ... machine_default_driver=vulkan
+  gpu_profile=intel_gen9 gpu_decision="..."`), the debug panel's driver summary, and the Option
+  window. Graphics API marks the machine's default ("Vulkan (default)" on those chips, "DirectX 12
+  (default)" elsewhere), and its tooltip says DirectX 12 can stop the graphics driver on Intel
+  HD/UHD 5xx-6xx. Linux changes nothing.
+- Tests: `cargo test` (classify on real adapter names and ids, Godot's adapter pick, the
+  override.cfg key and command-line rules, the decision), `renderer_choice_test`,
+  `video_options_test`, `project_settings_test`.
+
+### 2. The chip's first-start video defaults (OURS; `VideoOptions`, one table in `gpu_choice.rs`)
+
+- `intel_gen9`: driver `vulkan`, video `quality=1,texture_filtering=0,bloom=0`, i.e. Middle with
+  Texture Filtering (MSAA 2x) and Bloom off. Every other Middle row is kept. The Quality row then
+  reads User, because two rows differ from Middle.
+- Only records that have nothing saved get them. Saved settings are never rewritten. A v0.1.662
+  install that never opened the Video tab has no video records (MEASURED: the machines'
+  settings.cfg held only the login and server sections), so it gets the chip defaults on its first
+  v0.1.663 start. One whose player saved video settings keeps them, MSAA and Bloom included
+  (MEASURED below), and Default in the Video tab gives the chip defaults.
+
+### 3. Measured on the machines (this branch's Windows export)
+
+| run | HD 630 PCs | AMD handheld |
+|---|---|---|
+| fresh user data | Vulkan, "this graphics chip's default", tf 0 / bloom 0 on 3 of 3 | DirectX 12 "(the project's default)", Middle with MSAA and Bloom |
+| Jangan, 20 s windows, vsync off, 1152x648, mean ms | 10.6-10.9 / 11.8-12.8 / 9.2-9.6 (p95 17-29), round 890: 21.9 / 23.2 / 23.4 | 3.66-4.24 (round 890: 4.16) |
+| 6+ minutes in Jangan, GPU resets (event 4101) | 0 / 0 / 0 | 0 |
+| v0.1.662-style data (override.cfg without the key, saved Middle records) | Vulkan, settings.cfg unchanged, 24.6 ms (MSAA and Bloom on, as saved) | - |
+| DirectX 12 picked in Options, next start | "driver=d3d12 (chosen in override.cfg)"; the GPU reset about 30 s in, as in round 890 | "d3d12 (chosen in override.cfg)" |
+| Vulkan picked back in Options, next start | "driver=vulkan (chosen in override.cfg)" | "vulkan (chosen in override.cfg)" |
+
+The Options runs drive the window through `OPENSRO_QA_INPUT`: Video tab, the Graphics API row, a
+list entry, Apply ("Graphics API: DirectX 12 from the next start"), and override.cfg read back
+between the starts. Memory in Jangan: HD 630 GPU shared 1029 MB, AMD dedicated 1373 MB.
+
+### 4. A zone change during the first load crashed the exported client (fixed)
+
+- **Cause.** Two `_drain_initial_load` coroutines at once: the entry's, and the one a zone change
+  starts while the entry's is still waiting a frame under the loading screen. The second to finish
+  lifted a loading screen the first had already lifted and set to null: `_loading_screen.queue_free()`
+  on null. On Linux it is a SCRIPT ERROR (reproduced: "Cannot call method 'queue_free' on a null
+  value"). An exported release build has no null check there (READ, 4.8 `gdscript_vm.cpp`: the
+  freed or null base check of OPCODE_CALL_METHOD_BIND is `DEBUG_ENABLED` only), so it called the
+  method with a null `this`. That is round 890's 0xC0000005 reading 0x170, at the same address in
+  all four dumps (MEASURED).
+- **Fix.** A load generation: each `_drain_initial_load` takes a number, and after every frame it
+  waits it stops if a newer one has taken the loading screen over. Only the newest lifts the screen
+  and reports the load done, and the lift tolerates a screen already gone.
+  `client/scripts/world/drain_takeover_test.gd` runs one load alone, then a takeover after 0-5
+  frames: one lift and one report each time. With the fix taken out it fails (two lifts, two
+  reports, a SCRIPT ERROR).
+- **MEASURED on the machines:** `/tp 129 1560` inside the first load, 4 of 4 machines on Vulkan and
+  4 of 4 on the machine's own default (Vulkan on the HD 630s, DirectX 12 on the AMD handheld): no
+  crash, "load 1 stops -- load 2 took the loading screen over", the loading screen lifted once.
+
+### 5. The `!is_inside_tree()` errors after a teleport out of Jangan (fixed)
+
+A debug export's backtrace (MEASURED) put them in the round shadows: `CharacterBlobs.update` ->
+`_blob_ground_y` / the circle's transform read `global_position` of an NPC whose region group the
+zone change had just taken out of the tree (`_clear_region_grid`: remove_child, then queue_free).
+`Node3D.is_visible_in_tree()` only walks the visible flags (READ, 4.8 `node_3d.cpp`), so it still
+said true. A caster now must be inside the tree too (`CharacterBlobs.casts`), and the test covers
+a group removed under a chosen NPC. After the fix: 0 of these errors in 9 teleport runs on the
+four machines. Not related to the load crash: round 890 saw them after a teleport made long after
+the load.
+
+### 6. Vulkan's GPU memory on window resizes: the Windows drivers, not the game or Godot
+
+| 25 drags x 3 (60 moves each), Jangan | before | after 25 | after 50 | after 75 / 20 s later | Godot's own count (`get_rendering_info`) |
+|---|---|---|---|---|---|
+| HD 630 Vulkan, GPU shared MB | 1029 | 5029 (4779) | 5491 (5065) | 5491 (5065) | 618-672 MiB all through |
+| AMD Vulkan, dedicated / shared MB | 744 / 169 | 1000 / 940 (970) | 1000 / 940 | 1000 / 940 | 632 -> 651 MiB, then flat |
+| AMD DirectX 12, dedicated / shared MB | 1373 / 85 | 1451 / 86 | 1451 / 86 | 1451 / 86 | - |
+| Linux, render box (RADV, Xwayland), 300 programmatic resizes, process VRAM / GTT MiB | 1009 / 66 | 1007-1011 / 66 all through | | | 710-784 MiB (follows the size) |
+
+(Second figures in brackets: a repeat run.) Godot's own video memory count does not grow, while
+the process's GPU memory that Windows reports grows by 4-4.5 GB on the HD 630 (shared memory, i.e.
+system RAM on a machine with 8 GB) and by 0.25 GB + 0.8 GB on AMD. **It stops growing after 25-50
+drags and is not given back.** On Linux the same client, and a 30-line project resizing its window
+1500 times with glow and MSAA on, stay flat. So it is not our code and not an allocation Godot
+counts. INFERRED: the Windows Vulkan drivers' presentation path keeps resources per swapchain.
+Godot 4.8 destroys and creates a new swapchain on every size change (READ:
+`DisplayServerWindows` WM_SIZE -> `RenderingContextDriverVulkan::window_set_size` -> `needs_resize`
+-> `RenderingDeviceDriverVulkan::swap_chain_resize`, which calls `_swap_chain_release` and then
+`vkCreateSwapchainKHR` with no `oldSwapchain`). Intel's forum has the same report for Vulkan
+swapchain recreation. DirectX 12 does not do it. No mitigation in the game: the growth is bounded,
+and the only lever, fewer swapchain recreations during a drag, is in the engine.
+
+### Gates
+
+On the final tree: `remote_godot.sh check` ALL LOAD; `tests` "ran 453 suite(s)", 452 passing and
+`buff_persist_test` (known to fail under box load) ALL PASS 3 of 3 run alone; `cargo test` 97 passed. No
+perf gate: nothing that draws the world changed, only first-start defaults, the driver choice,
+the load coroutine, which casters get a shadow circle, and a QA print.
+
+### OPEN
+
+- One fresh first start on an HD 630 PC crashed at world entry (0xC0000005 reading 0x164 inside
+  the engine, a RenderingServer RID lookup with a bad pointer) right after the new world's first
+  lights. It did not repeat in 3 fresh starts, 2 fresh debug-export starts or any other run of this round.
+- Whether the rest of Gen9 (UHD 620 / 630, Iris Plus 640 / 655) hangs on DirectX 12 the way the
+  HD 630 does: INFERRED, not measured. The `--gpu-index` / Windows GPU-preference case.
+- The Vulkan resize memory: a Windows run of the small project (the repro for an upstream report),
+  and whether passing `oldSwapchain` or keeping the swapchain during a drag stops it.
+
 ## Eight-hundred-and-ninetieth round: the Windows baseline on weak and mid graphics -- DirectX 12 hangs the GPU on Intel HD 630, Vulkan and OpenGL do not, and what weak chips should start with
 
 The user's words: "work on the low-end windows baseline stuff you listed" -- a way to start the

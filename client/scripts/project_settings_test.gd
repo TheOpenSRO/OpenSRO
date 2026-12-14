@@ -65,7 +65,8 @@ func _initialize() -> void:
 	_setting_is("rendering/rendering_device/fallback_to_vulkan", true)
 	_setting_is("rendering/rendering_device/fallback_to_d3d12", true)
 	_setting_is("rendering/rendering_device/fallback_to_opengl3", true)
-	_setting_is("rendering/rendering_device/driver.windows", RendererChoice.default_driver("Windows"))
+	# Round 891: the project's default; a graphics chip may change the machine's.
+	_setting_is("rendering/rendering_device/driver.windows", RendererChoice.project_default_driver("Windows"))
 
 	_setting_is("debug/file_logging/enable_file_logging", true)
 	_setting_is("debug/file_logging/log_path", "user://logs/opensro.log")
