@@ -60,9 +60,22 @@ void hit -- a later hit after the target fell in the same cast (0x5905ef).
 
 ## Hate
 
-Per hit `hate += damage`; with `tant`: `hate = round(hate x (1 + tant[1]/100)) + tant[0]` (else the
-same with `tnt2`); `pwtt`/`mwtt` add weapon terms; then `x (1 + attacker p187/100)`. Delivered to the
-monster's AI as OnAttacked {source, damage, hate, hatePercent}; `dtnt` subtracts.
+Per HIT, inside the per-hit loop (s:0x5903ec..0x590589; the loop's back edge `jl 0x58ecf0` at
+s:0x590616), on one accumulator that persists across the hits (res+0x1c), so the multipliers
+compound: `hate += hitDamage`; with `tant` (+0x3c8), else `tnt2` (+0x3cc): `hate = chop(uint(hate)
+x (1 + uint(v1)/100)) + v0`; `pwtt` (+0x3c0) / `mwtt` (+0x3c4) add weapon terms (OPEN); then
+`hate = chop(hate x (1 + p187/100))`, p187 from the attacker's vtable +0x104(0xbb). Round 894
+corrected round 785's "round once on the total": the FPU control word is forced to CHOP (`or
+eax,0xc00`), not round, and the operands are widened as unsigned (`fadd` 2^32 at 0xb45ba4;
+0xb45af0 = 100.0, 0xb45ac0 = 1.0). A blocked hit (kind 2, s:0x58f0ef) jumps to the loop tail
+s:0x5905fb and adds nothing. The gate is FUN_00589cc0 (the target is AI-driven).
+
+The record (Combat_ApplyActionEffects s:0x593800) is {attacker = the actor's own id, damage =
+res+0x18, hate = res+0x1c, pct}; `dtnt` (+0x3d0) subtracts `dtnt[0]` from the hate and `dtnt[1]`
+from the percent, and +0x3d4/+0x3d8 subtract weapon terms (OPEN); a link skill's share is taken
+off by FUN_005a03a0 (OPEN). It is posted to the monster's AI (OnAttacked) only when damage, hate
+or percent is non-zero. A DoT tick posts none. OpenSRO: `session.skillHate` / `blowRecordFor`
+(skillhate.go), drained by the AI tick (monster_ai.md, "The threat table").
 
 ## The imbue (READ 0x58f28d..0x58f491)
 
@@ -126,7 +139,7 @@ rows (China bows (4,1,1), Europe crossbows (4,2,1) and (4,2,3)).
 | the imbue's add, its states, its extra chain targets | implemented (skill casts and plain swings) |
 | chains, link by link | implemented: every link resolved at its own time offset, reach-tested (OURS) and cancelled with the keep-up |
 | plain swings | resolved per hit by the same path (`castContext.strike` / `apply` on the base attack row, round 785 review): the monster's debuffs, the buffs, `getv`, berserk, the imbue; a magical swing does not crit |
-| hate (`tant`, `tnt2`, p187) | computed and credited to a per-monster `ai.ThreatTable`; the AI's retarget by hate is OPEN (the AI lane's `mob-threat-retarget`) |
+| hate (`tant`, `tnt2`, p187, `dtnt`) | per hit, chopped (round 894); posted as the blow's record and credited on the monster's own `ai.ThreatTable` by the AI tick, which retargets by the row's rule (round 894); `pwtt`/`mwtt` and the link-skill share OPEN |
 | `lfst` HP drain | implemented (`lfstDamage`; the `mwhs` term OPEN) |
 | hitFlags | 1 / 2 (critical), `|4` in HWAN; 0x10 on a debuff's effect-only hit |
 | void hits | kind 8 after the target fell in the cast |

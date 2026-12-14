@@ -1020,7 +1020,33 @@ fits; its publish is unread). OPEN: the AI update's own period (the measured swi
 ActionDuration" was this hold's lower end.
 
 `ai.ThreatTable` (`internal/ai/threat.go`) carries the credit, the drop, the
-three rules and the interval with tests; nothing in OpenSRO runs it yet.
+three rules and the interval with tests. **Round 894 runs it** (`-monster-battle` on;
+`session/monsterai.go`): every blow of a tick is drained as its record {attacker, damage, hate,
+pct} in landing order (`noteBlow`, at most 64 a tick, OURS) and goes through `takeBlow`:
+
+- not in BATTLE, `CAIState::OnAttacked` (s:0x558ea0): the aggro link with the RAW hate (a link
+  zeroes the record's damage, s:0x547797), then hate = ftol(raw x 1.15f), the credit
+  (s:0x5473c0), and unless it refused SetTarget + BATTLE. A record whose hate ends below 1
+  engages nothing;
+- in BATTLE, `CAIState_BATTLE::OnAttacked` (s:0x55a2e0) -> `Handler_0fc` (s:0x548090): the RAW
+  hate credited, no link; a refused credit is IDLE; then the row's rule (column 9): 0 keep, 1
+  face the latest attacker, 2 `ResolveTarget` (s:0x545680) and SetTarget only when the result
+  differs from the prior target. A change restarts the chase, so the next OpMonsterMoved /
+  OpMonsterAttacked aims at the new target;
+- acquisition seats its pick with hate 0; SetTarget(0) -- IDLE, WANDER and HOMING's OnEnter --
+  and BATTLE's OnLeave clear the table; the attack interval (+0x48, ArmNextAttack s:0x5619e0:
+  `ReuseDelay + rand % (J+1)`, `J = clamp((uint)(old x 2)/10, 500, 2000)`) is armed on every skill
+  draw and persists (0 before the first, so the idle window `(uint)(2 x interval) <= (uint)(now -
+  lastHit)` is open until then);
+- the aggro link forwards hate (`AggroLinkHate`: the raw hate floored at 1, x 0.5 per link); a
+  linked neighbour already in BATTLE only credits (s:0x55a320; a refusal is IDLE);
+- a pet's blow names the pet (INFERRED); a DoT tick still engages an idle monster but does nothing
+  to one in BATTLE (OURS kept: retail posts no record for a tick).
+
+The species with no `_RefTactics` row (OpenSRO's are all such today) use rule 2 (OURS,
+`ai.TacticsRetargetRule`): it is the rule of 1394 of the 1743 rows (rule 0: 347, rule 1: 2) and of
+15967 of 16381 nest placements. OPEN: CreditAttacker's immobile-monster guard; the record's
+attacker under `dtnt` with param_3+0x14 set; the debuff record's +0x2dc/+0x2e0 condition.
 
 ## The skill choice: triggers first, then a weighted draw (round 260)
 
@@ -2260,7 +2286,7 @@ that. The plan's "unreachable" is corrected to this.
 | `TacticsChaseSwitch` | 1 | 35 (`+0x79`) | the one value under which either distance test does anything; `Init` (`0x53f4d0`) asserts an immobile monster with a detection distance has 1 |
 | `TacticsGiveUpDistance` | 400 | 36 (`+0x7c`) | twice `MonsterRoamRadius`'s own-design 200: a chase can run to the far edge of the roam circle and as far again. No value for the column was read anywhere |
 | `TacticsReachRule` | 0 | 40 (`+0x89`) | the one value under which a monster chases at all |
-| `TacticsRetargetRule` | 0, `RetargetKeepFirst` | 9 (`+0x20`) | the interim hold's behaviour since round 537; mob-threat-retarget revisits it |
+| `TacticsRetargetRule` | 2, `RetargetByHate` | 9 (`+0x20`) | round 894: the rule of 1394 of the 1743 rows and 15967 of 16381 nest placements (it was 0, the interim hold, rounds 537..893) |
 
 All four columns are server-database only (the `_RefTactics` row above). The roam radius (200) and
 "each placement is a nest" are round 537's stand-ins, unchanged. **BATTLE's entry stop stays own
@@ -2497,10 +2523,10 @@ re-read in `srv.asm` for this round):**
 **A blow with the flag on.** `noteStruck` records the blow and issues NO stop: `BATTLE::OnEnter`
 (`0x559fb0..0x55a08b`) issues none, and the tick's chase replaces a leg under way or stops it in the
 band. A monster struck while walking away walks on for at most one tick before the chase turns it
-toward its attacker at its run speed. `enterBattle` stops nothing either. Under retarget rule 0
-(`ai.TacticsRetargetRule`, the stand-in) a blow on a monster already in BATTLE is ignored: the
-first attacker stays the target until it leaves, dies or is out of reach, and **a second attacker
-is never answered** -- disclosed; today, with the flag off, every striker is (the counter).
+toward its attacker at its run speed. `enterBattle` stops nothing either. A blow on a monster
+already in BATTLE is credited on its threat table and retargets by the row's rule (round 894,
+"The threat table"; until then the rule-0 stand-in ignored it and a second attacker was never
+answered).
 
 **The exits leave the leg alone.** IDLE's `OnEnter` (`0x559c80`) does not stop a leg, so a monster
 released mid-chase runs to its last aim point; its roam check then sends one strayed past the
