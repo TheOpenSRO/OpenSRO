@@ -265,8 +265,9 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 	r := pcspawn.Record{
 		// Round 838 (titlescroll.go): the title byte, _CHAR.HwanLevel (READ:
 		// the client's slot 27 0x9dbcc0 hands it to FUN_009ca930, the title).
-		HwanLevel: hwanLevelOf(e.CharacterID),
-		PVPCape:   0, AutoInvestExp: 0, // OURS: none modelled
+		HwanLevel:     hwanLevelOf(e.CharacterID),
+		PVPCape:       capeOf(e.CharacterID), // round 897 (freepvp.go): row 4, pc+0x21ec
+		AutoInvestExp: 0,                     // OURS: not modelled
 		InventorySize: pcInventorySize,
 		AvatarSize:    pcAvatarSize,
 		UID:           uint32(e.CharacterID), // the low 32 bits of the character id, as every retail message OpenSRO sends (round 710)
@@ -283,6 +284,11 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 	}
 	if r.Life == 0 {
 		r.Life = byte(world.LifeAlive)
+	}
+	// Round 897 (pk.go): the PvP state (row 23) and the battle state (row 25).
+	r.PVPState = pkStateOf(e.CharacterID)
+	if inBattle(e.CharacterID, now) {
+		r.BattleState = 1
 	}
 	// A rider (round 795): ride state 1, its COS's uid after the battle
 	// byte, and the COS's speeds (s:0x4aa410).

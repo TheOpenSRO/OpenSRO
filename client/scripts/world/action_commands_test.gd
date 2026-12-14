@@ -36,10 +36,12 @@ func _test_plan() -> void:
 	for pair in [[1010, "alchemy"], [1012, "autopotion"], [1014, "academy"], [1016, "partymatch"]]:
 		var p := ActionCommands.plan(pair[0])
 		_check(String(p["kind"]) == "panel" and String(p["panel"]) == pair[1], "action %d opens %s" % pair)
-	for id in [1004, 1011, 1015, 1017, 5000]:
+	for id in [1004, 1011, 1015, 5000]:
 		var p := ActionCommands.plan(id)
 		_check(String(p["kind"]) == "unsupported" and String(p.get("line", "")) != "",
 			"action %d says why it does nothing (OURS)" % id)
+	_check(String(ActionCommands.plan(1017)["kind"]) == "free_pvp",
+		"round 898: action 1017 opens / closes the Free PvP Status window (0x9d7100)")
 	_check(String(ActionCommands.plan(1013)["kind"]) == "unknown" and String(ActionCommands.plan(4007)["kind"]) == "unknown",
 		"ids no row carries are unknown (1013 is commented out in the archive)")
 

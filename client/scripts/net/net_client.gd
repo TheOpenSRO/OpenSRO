@@ -349,6 +349,112 @@ signal guild_grant_result(d: Dictionary)
 ## and cancelled (uid, seconds; uid, the cancel byte).
 signal strip_started(uid: int, seconds: int)
 signal strip_cancelled(uid: int, kind: int)
+## Round 898 (FreePvpNet): the Free PvP cape's 10 seconds starting (0x3041
+## type 2 sub 1), a cape worn or dropped (0xB516 {1}; also a spawn's row 4),
+## a refusal (0xB516 {2}), a PvP or battle state (0x30BF kinds 7 / 8) and
+## the PK counters (0x30CD / 0x30CE / 0x30D3).
+signal cape_strip_started(uid: int, seconds: int)
+signal cape_changed(uid: int, cape: int)
+signal cape_refused(code: int)
+signal pvp_state_changed(uid: int, state: int)
+signal pk_counters_changed
+## uid -> cape, PvP state, battle state of each player in view (their spawn
+## rows 4 / 23 / 25, then 0xB516 and 0x30BF).
+var user_capes := {}
+var user_pvp_states := {}
+var user_battle_states := {}
+## This player's own (its uid's entries are kept here, not in the maps).
+var own_cape := 0
+var own_pvp_state := 0
+var own_battle_state := 0
+var pk_daily := 0
+var pk_total := 0
+var pk_penalty := 0
+
+## The cape of a player in view, or this player's own (uid is the low 32
+## bits).
+func cape_of(uid: int) -> int:
+	if own_character_id >= 0 and uid == (own_character_id & 0xffffffff):
+		return own_cape
+	return int(user_capes.get(uid, 0))
+
+func pvp_state_of(uid: int) -> int:
+	if own_character_id >= 0 and uid == (own_character_id & 0xffffffff):
+		return own_pvp_state
+	return int(user_pvp_states.get(uid, 0))
+
+## Asks for a cape (0x7516; 0 takes it off or cancels a change).
+func send_free_pvp(cape: int) -> void:
+	_send(FreePvpNet.OP_REQUEST, FreePvpNet.encode_request(cape))
+
+## A new connection: nothing of the last one's PvP is kept.
+func _reset_free_pvp() -> void:
+	_forget_free_pvp_view()
+	own_cape = 0
+	own_pvp_state = 0
+	own_battle_state = 0
+	pk_daily = 0
+	pk_total = 0
+	pk_penalty = 0
+
+func _forget_free_pvp_view() -> void:
+	user_capes.clear()
+	user_pvp_states.clear()
+	user_battle_states.clear()
+
+## A new world object for this player (an entry, a warp): the cape is never
+## kept (MEASURED; the server's pc+0x21ec starts at 0).
+func _forget_own_cape() -> void:
+	if own_cape != 0 and own_character_id >= 0:
+		own_cape = 0
+		cape_changed.emit(own_character_id & 0xffffffff, 0)
+	own_cape = 0
+
+func _on_free_pvp_packet(opcode: int, data: PackedByteArray) -> void:
+	match opcode:
+		FreePvpNet.OP_RESULT:
+			var d := FreePvpNet.decode_result(data)
+			if d.is_empty():
+				return
+			if int(d["kind"]) == FreePvpNet.RESULT_REFUSED:
+				cape_refused.emit(int(d["code"]))
+				return
+			var uid := int(d["uid"])
+			var cape := int(d["cape"])
+			if own_character_id >= 0 and uid == (own_character_id & 0xffffffff):
+				own_cape = cape
+			else:
+				user_capes[uid] = cape
+			cape_changed.emit(uid, cape)
+		FreePvpNet.OP_PK_PENALTY, FreePvpNet.OP_PK_DAILY, FreePvpNet.OP_PK_TOTAL:
+			var v = FreePvpNet.decode_counter(opcode, data)
+			if v == null:
+				return
+			match opcode:
+				FreePvpNet.OP_PK_PENALTY:
+					pk_penalty = int(v)
+				FreePvpNet.OP_PK_DAILY:
+					pk_daily = int(v)
+				_:
+					pk_total = int(v)
+			pk_counters_changed.emit()
+
+## 0x30BF kinds 7 and 8 (c:0x8a80a0): stored per player; kind 7 repaints the
+## name (pvp_state_changed).
+func _note_pvp_state(change: WorldNet.StateChange) -> void:
+	var uid := change.object_id & 0xffffffff
+	var own := own_character_id >= 0 and uid == (own_character_id & 0xffffffff)
+	if change.kind == FreePvpNet.STATE_KIND_PVP:
+		if own:
+			own_pvp_state = change.value
+		else:
+			user_pvp_states[uid] = change.value
+		pvp_state_changed.emit(uid, change.value)
+	elif change.kind == FreePvpNet.STATE_KIND_BATTLE:
+		if own:
+			own_battle_state = change.value
+		else:
+			user_battle_states[uid] = change.value
 ## Any of the fields above changed.
 signal job_changed()
 ## A job reply (0xB0E1..0xB0E6, JobNet's decoders): op, its dictionary.
@@ -1096,6 +1202,7 @@ func connect_to_server(host: String, port: int, use_tls: bool = false) -> void:
 	_held_uids.clear()
 	_held_barrier = false
 	body_modes.clear()
+	_reset_free_pvp()
 	party.reset_connection()
 	# A new connection waits for its own 0x3020 (round 786).
 	game_clock.reset()
@@ -1198,6 +1305,7 @@ func disconnect_from_server() -> void:
 	_held_uids.clear()
 	_held_barrier = false
 	body_modes.clear()
+	_reset_free_pvp()
 	party.reset_connection()
 	_forget_session_lists()
 	_list_watch.answered()
@@ -2486,6 +2594,7 @@ func cos_kind_of(ref_id: int) -> int:
 func _start_user_view(frame: String) -> void:
 	user_roster.clear()
 	user_guilds.clear()
+	_forget_free_pvp_view()
 	cos_roster.clear()
 	_pending_spawns.clear()
 	_group_job = null
@@ -2793,6 +2902,10 @@ func _user_spawned(rec: UserSpawnNet.Record) -> void:
 	# state, +0x7be / +0x7bf, +0x50e): the plate, the target window.
 	user_jobs[rec.uid] = {"state": rec.job_state, "kind": rec.job_kind, "level": rec.job_level,
 		"trade_rank": rec.trade_rank}
+	# Round 898: its cape, PvP state and battle state (rows 4, 23, 25).
+	user_capes[rec.uid] = rec.pvp_cape
+	user_pvp_states[rec.uid] = rec.pvp_state
+	user_battle_states[rec.uid] = rec.battle_state
 	# Round 814: its guild line as the record carries it.
 	user_guilds[rec.uid] = {"guild_id": rec.guild_id, "guild_name": rec.guild_name, "nickname": rec.nickname, "name": rec.name,
 		"crest_rev": rec.crest_rev, "union_id": rec.union_id}
@@ -2887,6 +3000,9 @@ func _user_left(uid: int) -> void:
 	user_roster.erase(uid)
 	stalls.erase(uid)
 	user_jobs.erase(uid)
+	user_capes.erase(uid)
+	user_pvp_states.erase(uid)
+	user_battle_states.erase(uid)
 	user_guilds.erase(uid)
 	titles.forget(uid)
 	buff_roster.drop(BuffRoster.key_of(uid, SkillNet.OWNER_CHARACTER))
@@ -2945,6 +3061,17 @@ func _dispatch(p: Packet) -> void:
 				buff_roster.clear()
 				body_modes.clear()
 				own_body_mode = 0
+				# Round 898: the cape is never kept; the PvP state and the
+				# counters come after the entry, and only those not 0 (round
+				# 897's server), so they start at 0 here.
+				_forget_own_cape()
+				own_pvp_state = 0
+				own_battle_state = 0
+				if pk_daily != 0 or pk_total != 0 or pk_penalty != 0:
+					pk_daily = 0
+					pk_total = 0
+					pk_penalty = 0
+					pk_counters_changed.emit()
 				# So does the NPC window: the server forgets what it sent this
 				# session at the entry (session.forgetNPCWindow) and spawns
 				# the whole window again.
@@ -2985,6 +3112,8 @@ func _dispatch(p: Packet) -> void:
 				buff_roster.clear()
 				body_modes.clear()
 				own_body_mode = 0
+				# Round 898: a warp is a new world object; no cape (MEASURED).
+				_forget_own_cape()
 				# And its players, as spawns (round 737).
 				_start_user_view(zone_result.frame)
 			change_zone_result.emit(zone_result)
@@ -2997,6 +3126,8 @@ func _dispatch(p: Packet) -> void:
 				if change.kind == WorldNet.STATE_KIND_BODY_MODE and own_character_id >= 0 \
 						and change.object_id == own_character_id:
 					own_body_mode = change.value
+				if change.kind == FreePvpNet.STATE_KIND_PVP or change.kind == FreePvpNet.STATE_KIND_BATTLE:
+					_note_pvp_state(change)
 				state_changed.emit(change)
 		WorldNet.OP_EMOTE:
 			var em := WorldNet.decode_emote(p.data)
@@ -3123,8 +3254,12 @@ func _dispatch(p: Packet) -> void:
 			_on_job_packet(p.opcode, p.data)
 		JobNet.OP_STRIP_START:
 			var st := JobNet.decode_strip_start(p.data)
-			if int(st.get("kind", 0)) == 2 and int(st.get("sub", 0)) == 2:
+			if int(st.get("kind", 0)) == 2 and int(st.get("sub", 0)) == JobNet.STRIP_SUB_SUIT:
 				strip_started.emit(int(st["uid"]), int(st["seconds"]))
+			elif int(st.get("kind", 0)) == 2 and int(st.get("sub", 0)) == JobNet.STRIP_SUB_CAPE:
+				cape_strip_started.emit(int(st["uid"]), int(st.get("seconds", 0)))
+		FreePvpNet.OP_RESULT, FreePvpNet.OP_PK_PENALTY, FreePvpNet.OP_PK_DAILY, FreePvpNet.OP_PK_TOTAL:
+			_on_free_pvp_packet(p.opcode, p.data)
 		JobNet.OP_STRIP_CANCEL:
 			if p.data.size() >= 5:
 				strip_cancelled.emit(p.data.decode_u32(0), p.data[4])

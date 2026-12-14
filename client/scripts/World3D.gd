@@ -2312,6 +2312,8 @@ func _ready() -> void:
 	# Round 844 (lane V): the wars changed -- lines and names recoloured
 	# (0x9a4450, 0x9dbd10), and the war's messages (GuildWarUi).
 	_wire_guild_war()
+	# Round 898: the Free PvP cape, the PvP states and the PK counters.
+	_wire_free_pvp()
 	NetClient.crest_cache.changed.connect(_on_guild_crest_changed)
 	NetClient.guild_grant_result.connect(_on_guild_grant_result)
 	NetClient.guild_points_result.connect(_on_guild_points_result)
@@ -2636,6 +2638,10 @@ func _try_initialize_pk2_ui() -> void:
 			var line := ArrivalGuard.error_line(result.error, _ui_text_table)
 			if result.error.begins_with("UIIT_"):
 				line = _resolve_any_text(result.error, result.error)
+				# Round 898: these PvP refusals raise the warning banner too
+				# (JobPvpNet.REFUSAL_BANNER_KEYS).
+				if result.error in JobPvpNet.REFUSAL_BANNER_KEYS:
+					_show_banner("warning", line)
 			# Round 838: 0x300e, no ammunition in slot 7 -- the original's
 			# line by the player's race (c:0x7b98ce: UIIT_SKILL_USE_FAIL_
 			# RUNOUT_AMMO / _VOLT), in the archive's words when it has them.
@@ -2816,6 +2822,9 @@ func _try_initialize_pk2_ui() -> void:
 			now.append(WorldNet.MOTION_SIT)
 		if _walk_mode:
 			now.append(WorldNet.MOTION_WALK)
+		# Round 898: the Free PvP action's "off" icon while its window is open.
+		if _free_pvp_ui != null and _free_pvp_ui.icon_value() >= 0:
+			now.append(_free_pvp_ui.icon_value())
 		return now
 	if _hud_underbar != null:
 		_hud_underbar.quickslot_pick_requested.connect(_on_quickslot_pick_requested)
@@ -10393,7 +10402,11 @@ func _on_guild_grant_result(d: Dictionary) -> void:
 ## plate re-made, or that player's line.
 ## Round 838 (OURS): a character's name colour -- a Name Color scroll's
 ## (NetClient.service, 0x013B), else the plate's own white.
+## Round 898: an assaulter's or murderer's colour comes first (c:0x9cfd50).
 func _plate_name_colour(uid: int) -> Color:
+	var state = _pvp_state_colour(uid)
+	if state != null:
+		return state
 	return NetClient.service.name_colour(uid, PLAYER_NAME_COLOUR)
 
 ## Round 838 (OURS): a character's title colour -- a Title Color scroll's,
@@ -15482,7 +15495,98 @@ func _hostile_name(character_id: int) -> bool:
 	return _in_hostile_guild(character_id) and not _in_own_party(character_id) and _player_is_enemy(character_id, false)
 
 func _enemy_name_of(character_id: int, job_state: int) -> bool:
-	return JobPvpNet.enemy_name(_own_job_state(), job_state) or _hostile_name(character_id)
+	return JobPvpNet.enemy_name(_own_job_state(), job_state) or _hostile_name(character_id) \
+		or _cape_enemy_name(character_id)
+
+## Round 898: 0x9cfd50's cape branch -- both caped, different teams or the
+## other yellow, outside the party: 0xffff6262.
+func _cape_enemy_name(character_id: int) -> bool:
+	return FreePvpNet.cape_enemies(NetClient.own_cape, NetClient.cape_of(character_id & 0xffffffff)) \
+		and not _in_own_party(character_id)
+
+## Round 898: a name's colour by its PvP state (c:0x9cfd50: 1 pink, 2 red),
+## not between two players of one team; null for none.
+func _pvp_state_colour(character_id: int) -> Variant:
+	if character_id < 0:
+		return null
+	var uid := character_id & 0xffffffff
+	if _own_id() >= 0 and uid == (_own_id() & 0xffffffff):
+		return FreePvpNet.own_name_colour(NetClient.own_pvp_state)
+	if FreePvpNet.same_team(NetClient.own_cape, NetClient.cape_of(uid)):
+		return null
+	return FreePvpNet.own_name_colour(NetClient.pvp_state_of(uid))
+
+## Round 898: a player's name drawn again after its cape or PvP state changed.
+func _repaint_name(uid: int) -> void:
+	if _own_id() >= 0 and uid == (_own_id() & 0xffffffff):
+		_refresh_player_name_plate()
+		return
+	for id in _other_bodies:
+		if (int(id) & 0xffffffff) != uid:
+			continue
+		var node: Node3D = _other_bodies[id]
+		if node != null and is_instance_valid(node):
+			_colour_enemy_plate(node, _enemy_name_of(int(id), _their_job_state(int(id))))
+
+## Round 898 (QA): the Free PvP steps of OPENSRO_QA_INPUT.
+func _qa_free_pvp_input(kind: String, arg: String) -> String:
+	if kind == "altkey":
+		var ev := InputEventKey.new()
+		ev.keycode = KEY_ALT
+		ev.physical_keycode = KEY_ALT
+		ev.pressed = arg == "down"
+		ev.alt_pressed = ev.pressed
+		Input.parse_input_event(ev)
+		return "altkey:%s (Alt held %s)" % [arg, Input.is_key_pressed(KEY_ALT)]
+	_wire_free_pvp()
+	var w := _free_pvp_ui.window
+	if kind == "frpvpstate":
+		var names: Array = []
+		for id in _other_bodies:
+			var b: Node3D = _other_bodies[id]
+			if b == null or not is_instance_valid(b):
+				continue
+			var lb := b.get_node_or_null("Name") as Label3D
+			var uid := int(id) & 0xffffffff
+			names.append("%s cape %d state %d deco '%s' name #%s enemy(alt0) %s" % [String(b.get_meta("character_name", "?")),
+				NetClient.cape_of(uid), NetClient.pvp_state_of(uid), _free_pvp_ui.decoration_of(uid),
+				lb.modulate.to_html() if lb != null else "-", str(_player_is_enemy(int(id), false))])
+		var own_label := player.get_node_or_null("Name") as Label3D if player != null else null
+		var m := _free_pvp_ui.model
+		var rect := w.get_global_rect() if w != null else Rect2()
+		var pk_tip: String = _hud_player_info.pk_tooltip() if _hud_player_info != null else ""
+		return "frpvpstate: cape %d pending %d off %s changing %s window %s rect %s collapsed %s ticked %d rows %s; own deco '%s' name #%s state %d; PK shown %s tip '%s'; icon %s; others [%s]" % [
+			NetClient.own_cape, m.pending, m.off_pending, m.changing, w != null and w.visible, rect, w != null and w.collapsed,
+			w.checked() if w != null else -1, m.rows_enabled, _free_pvp_ui.decoration_of(NetClient.own_character_id & 0xffffffff),
+			own_label.modulate.to_html() if own_label != null else "-", NetClient.own_pvp_state,
+			_hud_player_info != null and _hud_player_info.is_pk_shown(), pk_tip.replace("\n", " | "),
+			_hud_panels.action_pane.icon_of(1017) if _hud_panels != null and _hud_panels.action_pane != null else "-", "; ".join(names)]
+	if w == null or not w.visible:
+		return "%s:%s (the window is not shown)" % [kind, arg]
+	var target: Control = w.collapse if arg == "bar" else w.cancel if arg == "0" else w.boxes.get(int(arg))
+	if target == null or not target.is_visible_in_tree():
+		return "%s:%s (no such control shown)" % [kind, arg]
+	var centre := target.get_global_rect().get_center()
+	if kind == "frpvphover":
+		var motion := InputEventMouseMotion.new()
+		motion.position = centre
+		motion.global_position = centre
+		get_viewport().push_input(motion, true)
+	else:
+		_qa_push_click(centre, MOUSE_BUTTON_LEFT)
+	var hov := get_viewport().gui_get_hovered_control()
+	return "%s:%s at %s (hovered %s, tooltip '%s')" % [kind, arg, centre, hov.get_path() if hov != null else "nothing", target.get_tooltip(Vector2.ZERO)]
+
+## Round 898: the Free PvP cape's window, marks and lines (FreePvpUi).
+var _free_pvp_ui: FreePvpUi
+
+func _wire_free_pvp() -> void:
+	if _free_pvp_ui != null:
+		return
+	_free_pvp_ui = FreePvpUi.new()
+	_free_pvp_ui.name = "FreePvpUi"
+	add_child(_free_pvp_ui)
+	_free_pvp_ui.setup(self)
 
 ## Round 844: the war's boxes, messages and panes (GuildWarUi).
 var _guild_war_ui: GuildWarUi
@@ -15498,7 +15602,8 @@ func _wire_guild_war() -> void:
 ## IsEnemy(Alt) on another player (c:0x9de780, JobPvpNet.is_enemy).
 func _player_is_enemy(character_id: int, alt: bool) -> bool:
 	return JobPvpNet.is_enemy(_own_job_state(), _their_job_state(character_id), alt,
-		_wears_job_suit(_own_id()) and _wears_job_suit(character_id), _in_hostile_guild(character_id))
+		_wears_job_suit(_own_id()) and _wears_job_suit(character_id), _in_hostile_guild(character_id),
+		NetClient.own_cape, NetClient.cape_of(character_id & 0xffffffff))
 
 ## IsEnemy(Alt) on a COS: its owner's (CICCos vslot 42 judges the owner;
 ## INFERRED that the owner's job is the COS record's owner_job, and that two
@@ -15534,7 +15639,7 @@ func _click_player(character_id: int, char_name: String) -> String:
 				_issue_walk(body.global_position))
 	var what := JobPvpNet.player_click(_selected_character == character_id, alt,
 		_player_is_enemy(character_id, alt), _in_own_party(character_id), _player_level,
-		NetClient.guild_data.hostile.count() > 0)
+		NetClient.guild_data.hostile.count() > 0, FreePvpNet.caped(NetClient.own_cape))
 	if what == "select" or _selected_character != character_id:
 		_select_character(character_id, char_name)
 	match what:
@@ -15858,13 +15963,12 @@ func _on_safe_trade(d: Dictionary) -> void:
 ## The hostile name colour on every other player's plate (c:0x9cfd50): this
 ## player's worn suit against their spawned job. Re-run when either changes.
 func _recolour_enemy_plates() -> void:
-	var own := _own_job_state()
 	for id in _other_bodies:
 		var body = _other_bodies[id]
 		if body == null or not is_instance_valid(body):
 			continue
-		_colour_enemy_plate(body as Node3D, JobPvpNet.enemy_name(own, _their_job_state(int(id))) \
-			or _hostile_name(int(id)))
+		# Round 898: with the cape branch (_enemy_name_of).
+		_colour_enemy_plate(body as Node3D, _enemy_name_of(int(id), _their_job_state(int(id))))
 
 func _colour_enemy_plate(body: Node3D, enemy: bool) -> void:
 	var label := body.get_node_or_null("Name") as Label3D
@@ -20578,6 +20682,14 @@ func _qa_input_step() -> void:
 			else:
 				_qa_input_report = "%s at %s" % [action, sx.get_global_rect().get_center()]
 				_qa_push_click(sx.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+		"frpvp", "frpvphover", "frpvpstate", "altkey":
+			# Round 898 (QA): frpvp:<team> left-clicks the Free PvP window's
+			# row (1..5), Cancel (0) or its bar (bar); frpvphover:<same>
+			# moves the mouse there; frpvpstate reports the cape, the window,
+			# the decorations and the names drawn; altkey:down / altkey:up
+			# holds Alt as the OS does (Input's own state, which a click on
+			# a player reads).
+			_qa_input_report = _qa_free_pvp_input(kind, arg)
 		"actionslot":
 			# Round 839: right click the action window's button for that
 			# action id (its use, HudActionPane._on_slot_input).
@@ -36501,7 +36613,9 @@ func _run_action(action_id: int) -> String:
 	var plan := ActionCommands.plan(action_id)
 	var kind := String(plan["kind"])
 	var what := ""
-	if _player_dead and kind != "panel" and kind != "unsupported":
+	# Round 898: the Free PvP window opens while dead too (a window; its rows
+	# refuse with UIIT_MGS_ERR_CHAR_DEATH_CANT_ANITHING).
+	if _player_dead and kind != "panel" and kind != "unsupported" and kind != "free_pvp":
 		_log_system(DEAD_INPUT_LINE)
 		what = "not run: dead"
 	else:
@@ -36531,6 +36645,9 @@ func _run_action(action_id: int) -> String:
 			"unsupported":
 				_log_system(String(plan["line"]))
 				what = "not available: " + String(plan["line"])
+			"free_pvp":
+				_wire_free_pvp()
+				what = _free_pvp_ui.toggle()
 			_:
 				what = "no such action"
 	print("ACTION %d (%s): %s" % [action_id, kind, what])
@@ -40811,11 +40928,16 @@ var _war_mark_row := {}
 
 ## FUN_009ddb00 over every body this client draws, the own player too.
 func _update_war_marks() -> void:
+	# Round 898: the Free PvP marks need `*`'s height too, with or without a
+	# war mark row.
+	if not AuraModel.star_height_of.is_valid():
+		AuraModel.star_height_of = func(host: Node3D) -> float: return _star_height_of(host)
 	if _war_mark_row.is_empty():
 		_war_mark_row = GuildWarMark.row()
 		if _war_mark_row.is_empty():
+			if _free_pvp_ui != null:
+				_free_pvp_ui.update_marks()
 			return
-		AuraModel.star_height_of = func(host: Node3D) -> float: return _star_height_of(host)
 	var seen := {}
 	# The model's archive (Data.pk2), as a cast's .bsr objects open it.
 	if BsrEffect.archive == null:
@@ -40823,7 +40945,12 @@ func _update_war_marks() -> void:
 	if player != null and is_instance_valid(player) and NetClient.own_character_id >= 0:
 		var own_uid := NetClient.own_character_id & 0xffffffff
 		var gid := int(NetClient.guild_data.guild_id) if NetClient.guild_data.in_guild else int(NetClient.own_guild_line.get("guild_id", 0))
-		_war_mark_on(own_uid, player, GuildWarMark.decide(gid, NetClient.war_guilds, _own_job_state()))
+		var own_what := GuildWarMark.decide(gid, NetClient.war_guilds, _own_job_state())
+		# Round 898: one decoration slot; the cape's mark (or its change)
+		# comes first (GuildWarMark's header).
+		if FreePvpNet.caped(NetClient.own_cape) or (_free_pvp_ui != null and _free_pvp_ui.model.changing):
+			own_what = GuildWarMark.OFF
+		_war_mark_on(own_uid, player, own_what)
 		seen[own_uid] = true
 	for id in _other_bodies:
 		var body: Node3D = _other_bodies[id]
@@ -40832,12 +40959,18 @@ func _update_war_marks() -> void:
 		var uid := int(id) & 0xffffffff
 		var line: Dictionary = NetClient.user_guilds.get(uid, {})
 		var job: Dictionary = NetClient.user_jobs.get(uid, {})
-		_war_mark_on(uid, body, GuildWarMark.decide(int(line.get("guild_id", 0)), NetClient.war_guilds,
-			int(job.get("state", UserSpawnNet.JOB_STATE_NONE))))
+		var what := GuildWarMark.decide(int(line.get("guild_id", 0)), NetClient.war_guilds,
+			int(job.get("state", UserSpawnNet.JOB_STATE_NONE)))
+		if FreePvpNet.caped(NetClient.cape_of(uid)):
+			what = GuildWarMark.OFF
+		_war_mark_on(uid, body, what)
 		seen[uid] = true
 	for uid in _war_marks.keys():
 		if not seen.has(uid):
 			_war_mark_on(int(uid), null, GuildWarMark.OFF)
+	# Round 898: the Free PvP marks over the same bodies.
+	if _free_pvp_ui != null:
+		_free_pvp_ui.update_marks()
 
 func _war_mark_on(uid: int, body: Node3D, what: int) -> void:
 	var had: AuraModel = _war_marks.get(uid)

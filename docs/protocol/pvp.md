@@ -58,6 +58,28 @@ D are only text and dead branches.
    | yellow | 5 (READ, the server's "yellow" test) | UIIT_STT_FRPVP_YELLOW | The character becomes hostile against all teams including Team Giraffe. |
    | Cancel | 0 (MEASURED) | UIIT_STT_FRPVP_CANCEL | Cancels the Free PvP mode. |
 
+   Round 898 (the client build), MEASURED unless marked:
+   - The window stands at (screen width - 207, 77) (READ c:0x799a20, `SetPos(width
+     - 0xcf, 0x4d)`; MEASURED its left edge at x 1073 on a 1280-wide screen). Its
+     frames are semi-transparent. A row's tooltip shows to the window's left;
+     the crossed swords carry the same text.
+   - The collapse bar turns reddish under the pointer and has no tooltip. A click
+     folds the rows and Cancel away and leaves the bar alone, its arrow pointing
+     down; a second click unfolds them.
+   - The rows act as radio buttons: the clicked row is ticked at once (the first
+     frame, under 1 s) and the old one cleared, before the server answers.
+   - Clicking the ticked row asks for 0: every tick clears, the 10-s bar runs and
+     the mark **stays** for those 10 s. At the end the mark goes, no row is ticked,
+     the window stays open, and no system line is printed. Taking a cape on
+     prints no line either.
+   - Cancel during a team change: "Team change cancelled." on the system lines,
+     the new row cleared and the old one ticked again.
+   - Cancel with no cape and no change prints "Cannot exit Free PvP mode right
+     now." (UIIT_MGS_ERR_FRPVP_OFF) and sends nothing (round 897 MEASURED no
+     request): a local refusal.
+   - The other players in view see the 10-s bar under the changing player's name
+     too (`0x3041` reaches them).
+
 4. Ticking a row sends the request. Before sending, the client refuses on its own
    (READ, SendSiegeMsg_516 c:0x8231d0) in two cases. A dead player sees
    UIIT_MGS_ERR_CHAR_DEATH_CANT_ANITHING (player+0x65c bit 0). A player in a job
@@ -80,7 +102,8 @@ received both the `0x3041` and the `0xB516` of the first.
 
 **The server's checks, in order** (READ s:0x51b7b0; refusals via s:0x51ba30):
 
-1. cape > 5 → dropped.
+1. cape > 5 → refused through s:0x51ba30 like the rest (round 897's
+   correction: not dropped).
 2. A change is already running (chardata+0x13 != 0):
    - a request of 0 cancels it (s:0x4e0c60, see "Cancel");
    - any other request is refused.
@@ -96,8 +119,9 @@ received both the `0x3041` and the `0xB516` of the first.
    NPC talk).
 9. In a fortress region during a siege (s:0x5f88f0, s:0x62eb50) → refused.
 10. In an event world (s:0x648220 / s:0x6676c0) → refused.
-11. pc+0x1d18 != 0, or s:0x4fd7f0 on pc+0x1ce8 → refused (INFERRED: a transport
-    or a teleport in progress).
+11. pc+0x1d18 != 0 (riding), or s:0x4fd7f0 on pc+0x1ce8 → refused. Round 897
+    READ s:0x4fd7f0: it returns the first summoned COS, so **any summoned COS**
+    refuses (a pet too, not only a transport).
 12. Otherwise:
     - vslot 0x4b0 (a speed refresh, s:0x48b840(1));
     - s:0x4e0d50(cape) queues state-changer job 0xe (kind 2, value = cape, after
@@ -115,7 +139,7 @@ c:0x7781b0):
 | 0x8006 | cape now 0, asked for a team | UIIT_MGS_ERR_FRPVP_ON | Cannot enter Free PvP mode right now. |
 | 0x8007 | a job item in slot 8 | UIIT_MGS_ERR_FRPVP_JOB_STATE | Cannot enter Free PvP mode while in Job mode. |
 | 0x8008 | cape on, asked for 0 | UIIT_MGS_ERR_FRPVP_OFF | Cannot exit Free PvP mode right now. (MEASURED) |
-| 0x800a | cape on, asked for another team | UIIT_MGS_ERR_FRPVP_CHANGE_TEAM | Cannot change teams right now. |
+| 0x800a | cape on, asked for another team; also cape 0 asked for 0 | UIIT_MGS_ERR_FRPVP_CHANGE_TEAM | Cannot change teams right now. |
 
 The client also knows 0x8009 UIIT_MGS_ERR_FRPVP_OFF_CANCEL "You have exited the
 Free PvP mode." and 0x800b UIIT_MGS_ERR_FRPVP_CANCEL_CHANGE_TEAM "Team change
@@ -138,8 +162,16 @@ three cases:
   the team stays as it was);
 - (b) the player is hit (s:0x4e1df0, which first sets the battle state);
 - (c) the other callers: s:0x406325, 0x4b0fe4, 0x4b21d5, 0x4e2825, 0x50f85b,
-  0x524a60, 0x524c14, 0x593e90 (OPEN which events; INFERRED teleport, death,
-  logout).
+  0x524a60, 0x524c14, 0x593e90. Round 897 READ: s:0x4e0c60(.,0) clears either
+  kind of change (chardata+0x13 is shared with the job suit's, value 1, and
+  the cape's, value 2) and tells `0x3042 {uid, +0x14}`; s:0x4b0fe4 is the
+  movement request and s:0x50f85b a storage operation, so **a move and a
+  storage operation cancel a cape change too** (MEASURED for the move: a
+  click on the ground 3.3 s into the change sent `0x7021`, answered
+  `0x3042 {uid, 2}` 53 ms later, the cape unchanged; OpenSRO: the job
+  change's cancel in `destmove.go`; the storage site is not wired, OPEN).
+  MEASURED: Cancel clicked with no cape and no change sends nothing. The rest stay OPEN (INFERRED teleport, death, logout); OpenSRO
+  cancels at a death and drops the cape at a warp or logout.
 
 On `0x3042` kind 2 the client (READ c:0x8825d0) prints FRPVP_ON_CANCEL "Free PvP
 mode change aborted.", FRPVP_CANCEL_CHANGE_TEAM or FRPVP_OFF_CANCEL, depending on
@@ -306,10 +338,12 @@ u8 state}`**, and then runs s:0x4fc880(2) and s:0x656500.
 - **The victim's side** (s:0x4e1df0, on being hit): if the victim is in state 1
   and the attacker is a player, the attacker goes into the victim's map with 20.
   So two assaulters may answer each other.
-  - INFERRED: a state-0 victim who hits back is allowed by 2.1 step 15 only once
-    he holds the attacker in his map; otherwise his hit is a murder attack of
-    his own. **OPEN:** what s:0x4e23e0 tests (self-defence without becoming
-    pink).
+  - Round 897 READ s:0x4e23e0: with type 0x10 (no cape, job or war tie) and
+    param_3 0 it returns "the target is a murderer" when both levels are above
+    19; the cape, job and guild-war types return their own enemy tests. So a
+    hit on a murderer is lawful (no assaulter state), and a state-0 victim who
+    hits back at an assaulter (not a murderer) is making a murder attack of his
+    own unless 2.1 step 15 already lets him (he holds the attacker in his map).
 - **Decay** (READ CGObjPC::PeriodicUpdate s:0x52aa90, once a second, INFERRED
   from the measured times):
   - every entry of the map loses 1; an entry at 0 is removed; an entry for a
@@ -322,6 +356,9 @@ u8 state}`**, and then runs s:0x4fc880(2) and s:0x656500.
     side.
 - **Login** (s:0x4e1120): PKPenaltyPoint < 1 → state 0 (1 if the map is not
   empty), else 2.
+- **Revive** (round 897 READ GObjPC::Revive s:0x4df290): an assaulter's map is
+  emptied (each held player loses the reverse entry, s:0x4e2570) and he is
+  state 0 again; a murderer's map is emptied and he stays 2.
 
 ### 3.2 The counters (READ; columns of _Char: DailyPK u8 +0xb0, TotalPK i16 +0xb2, PKPenaltyPoint i32 +0xb4)
 
@@ -334,10 +371,16 @@ u8 state}`**, and then runs s:0x4fc880(2) and s:0x656500.
 - s:0x4eae70 also sets the state: a result > 0 → 2. A result of 0 → 1 if the
   map is not empty, else 0 (unless dead).
 - If TotalPK > 0, it starts the timed job s:0x655be0(2, 0, 172800, ...), the
-  **PenaltyKeeper** (CTJ_PenaltyKeeper s:0x4eb080). When the job ends, it zeroes
-  TotalPK and the penalty and sends `0x30D3` (from s:0x6523e2). OPEN: the unit of
-  172800. INFERRED seconds, i.e. 48 hours.
-- DailyPK has a daily path at s:0x4eb217 (CMainProcess). OPEN: the reset hour.
+  **PenaltyKeeper** (CTJ_PenaltyKeeper s:0x4eb080). Round 897 READ
+  (CTJ_PenaltyKeeper::Tick s:0x652080, s:0x6523f0): the 172800 is counted down
+  by the PC's one-second update, so it is **172800 seconds online** (48 h); at 0
+  it lowers **TotalPK by 1** (s:0x4eafd0(-1), `0x30D3`), not to 0, and counts
+  again while TotalPK stays above 0. The penalty is not touched. The keeper is
+  made again at login for a TotalPK without one (s:0x4e1120).
+- DailyPK (round 897 READ CMainProcess s:0x413fb0 → s:0x4eb200) goes back to 0
+  for every player in the world when the server's local calendar day changes
+  (midnight). OPEN: a player offline at midnight (OpenSRO: reset at the next
+  midnight he is online for).
 - Client texts: UIIT_TOOLTIP_PK_DAY "Daily PK %d / %d", PK_TOTAL "PK total %d / %d",
   PK_PENALTY_TIME "Murderer level %d (%d level)". The player mini-info's PK control
   is id 50 (`player_mini_info.md`).
@@ -377,12 +420,19 @@ target he held in his map without having become pink (INFERRED).
 
 ### 3.5 What a murderer may not do (READ texts; existing docs)
 
-- the return scroll: 0x1875 (`reverse_return_scroll.md`, chardata+0xc == 2);
+- the return and reverse return scrolls: 0x1875 (READ FUN_004a00c0 /
+  FUN_004a0380, after the 0x18f5, 0x187a, 0x185f and 0x185d tests and before
+  the cart's 0x185e);
 - open a stall: 0x3c39 (`stall.md`, `session.stallMurderer`);
-- the transport and the dimensional gate: refusal texts;
-- wear job items: JOBITEM_WEAR_ERR_CHAO;
-- teleport rules of type 3 (`teleport/rules.go` ErrPvPState 0x1c19; OpenSRO
-  passes PvPNeutral as a disclosed stand-in);
+- summon a ride: 0x1876 MURDERER_CANT_SUMMON_VEHICLE (round 897 READ
+  CGItemExpendable::vslot_307 s:0x49bf1a: the summoned row's TypeID4 1; a
+  transport, TypeID4 2, is not refused);
+- a growth pet's death costs ×300 / 6 % for a murderer owner (s:0x4d6c80);
+- a resurrection scroll gives a murderer half its EXP back (s:0x49ff20);
+- wear job items: JOBITEM_WEAR_ERR_CHAO is the client's only (round 897: the
+  server has no use of 0x18a1; vslot_302's 0x18a3 is the fortress test);
+- teleport rules of type 3 (`teleport/rules.go` ErrPvPState 0x1c19; since
+  round 897 the real state);
 - the Forgotten World / flag war gates: FLAGWAR_GAME_JOB_NOT_ENTER 0x1c2b "Cannot
   enter while in Free PvP mode or wearing Job outfit.".
 
@@ -407,7 +457,9 @@ OPEN: whether guards or NPCs react to murderers (no code path found).
 ### 4.2 What each costs (READ dispatcher s:0x4e6ec0, table s:0x4e6f14)
 
 - **Cause 2, a cape death: nothing.** No exp or SP loss, no drop, no counters,
-  and no kill credit (s:0x4e1f60 has no cause-2 branch).
+  and no kill credit (s:0x4e1f60 has no cause-2 branch). The resurrect request
+  (GObjPC_HandleResurrectMsg_053) revives a cause-2 death **in place** whatever
+  the option and the level.
 - Causes 3, 4 and 5: GObjPC_OnDeath s:0x4e6980.
   - **Victim level > 10, killed by a player:** exp loss = the level's exp unit
     (leveldata +0x1cb0 → +0x1c) × **20**; a murderer victim × **100** and **20 SP**.
@@ -562,11 +614,18 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
 13. **Working the penalty off:** the monster kill credit runs s:0x4eb6b0's
     table when the killer's penalty > 0.
 14. **The PenaltyKeeper and the daily reset:** a timer from the moment TotalPK
-    becomes > 0 that zeroes TotalPK and the penalty after 172800 s (OPEN unit,
-    decision D7), plus DailyPK's daily reset (OPEN hour).
+    becomes > 0 that lowers TotalPK by 1 after 172800 online seconds and
+    starts again while TotalPK > 0 (round 897's correction of "zeroes"), plus
+    DailyPK's reset at the server's local midnight.
 15. **Murderer gates:** use the real PvP state in `teleport.CheckRestrictions`
-    (both callers), `stallMurderer`, the return scroll (0x1875), transport,
-    dimensional gate and job-item equip.
+    (both callers), `stallMurderer`, the return scrolls (0x1875), the ride
+    summon (0x1876). Round 897: the dimensional gate is a teleport link (type 3
+    rules), and the job-item equip has no server test.
+
+Round 897 built 1-17 (`session/freepvp.go`, `session/pk.go`, `internal/pvp`,
+`jobs.AttackCodeWith`), with murder attacks behind `-player-killing` (env
+OPENSRO_PLAYER_KILLING, default on). Columns `daily_pk`, `total_pk`,
+`pk_penalty` and `pk_keeper` (the keeper's seconds left; OURS).
 16. **Battle state broadcast** `0x30BF {uid, 8, 0/1}`: the original sends it.
     Optional, decision D8; the client draws nothing for it.
 17. **Tests:** pure-rule tables for AttackCode (cape pairs, yellow, same team,
@@ -601,11 +660,19 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
 7. **The spawn:** keep `user_spawn.gd`'s cape, PvP state and battle state
    (today read and dropped). Draw the mark for a caped spawn.
 8. **IsEnemy's cape branch** in `JobPvpNet.is_enemy`: both caped (not 0 / 0xff)
-   and (different or the other is 5) → enemy without Alt; same team → the
-   normal path; then the both-suits test (c:0x9de780 order).
+   and (different or the other is 5) → enemy without Alt. **Round 898
+   correction:** both caped in the same team → **never** an enemy, Alt or not
+   (READ c:0x9de780: the cape test is an else-if, so the both-suits, Alt and
+   guild tests are not reached; MEASURED: Alt+click on a teammate attacked
+   nothing, while Alt+click on an uncaped player attacked). Only when a side is
+   uncaped do the both-suits test and Alt follow.
 9. **The click:** a cape enemy is attacked on the second click like a monster.
    An uncaped player needs Alt (exists). `player_click`'s level rule applies
-   (0x3016 below level 20).
+   (0x3016 below level 20). **Round 898:** a caped attacker skips the level
+   rule (READ c:0x792f00: the attack goes when the own cape is neither 0xff nor
+   0, or the level is above 0x13). MEASURED: the first click selects, the second
+   attacks; in a town the server refuses with "Cannot attack in the safe zone."
+   on the system line and the top banner.
 10. **Name colours** (c:0x9cfd50): state 1 0xffff58fe, state 2 0xffff6262, a cape
     enemy outside the party 0xffff6262. Hook `World3D.gd` (~10650 / ~11408).
 11. **`0x30BF` kind 7** in `net_client.gd` state_changed: store the PvP state per
@@ -613,8 +680,16 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
 12. **`0x30CD` / `0x30CE` / `0x30D3`:** store; show "Daily PK %d / %d", "PK total %d / %d"
     and "Murderer level ..." in the player mini-info's PK control (id 50) and the
     character window's tooltip (OPEN: the limits shown; INFERRED 15 / 15).
+    **Round 898 correction** (READ UI_PK c:0x7b60a0): the control (GDR_PMI_PK,
+    `icon\etc\stwin_pk.ddj`) is hidden while DailyPK, TotalPK and the penalty are
+    all 0, else shown. Its tooltip is two lines: UIIT_TOOLTIP_PK_DAY with
+    (DailyPK, 15), then UIIT_TOOLTIP_PK_PENALTY_TIME "Murderer level %d (%d
+    level)" with (penalty, TotalPK) -- the push order of the two swprintf_s
+    calls. UIIT_TOOLTIP_PK_TOTAL is not used there.
 13. **Refusal texts** for the new attack codes 0x3014, 0x3015 and 0x3019 through
-    the existing OpAttackResult key path.
+    the existing OpAttackResult key path. Round 898 (READ c:0x7b8b40, category 4):
+    0x3018, 0x3019, 0x3020..0x3024 also raise the warning banner (0x77b580)
+    before the system line; MEASURED for 0x3018.
 14. **The cape items** stay wearable in slot 8 as a costume (exists), with no
     team effect.
 15. **Tests:** the encode / decode of 0x7516 / 0xB516 / 0x3041 sub 1 / 0x3042 kind 2;
@@ -681,21 +756,31 @@ party, guild war or job suit.
 | D4 | Murder (Alt-attack on an uncaped player ≥ 20 in a field) is on, with assaulter / murderer states, penalty points, daily / total counters | **Turn it on as the original** (the server flag stays for 0x3025). |
 | D5 | A death drops items by the penalty (5..100 %) | **OURS: off** (the user's standing decision). |
 | D6 | A PvP death costs exp (× 20; a murderer × 100 and 20 SP, × 300 and 60 SP by a monster); the killer is paid, doubled for a murderer victim | Keep the exp/SP loss and the pay as the original; free resurrection stays. |
-| D7 | The PenaltyKeeper clears TotalPK and the penalty 172800 (INFERRED seconds) after TotalPK > 0; DailyPK resets daily | As the original once the unit is confirmed. Until then 48 h, disclosed. |
+| D7 | The PenaltyKeeper clears TotalPK and the penalty 172800 (INFERRED seconds) after TotalPK > 0; DailyPK resets daily | As the original once the unit is confirmed. Until then 48 h, disclosed. Round 897 (approved: as the original): READ, the keeper counts 172800 s of time online, then lowers TotalPK by 1 and starts again while TotalPK > 0; DailyPK clears at local midnight (the server's day). Built so; the unit is still not MEASURED. |
 | D8 | The battle state is broadcast (`0x30BF` kind 8) | Optional: send it (it costs a message per fight). |
 | D9 | Area skills hit cape enemies and players in the map; knockdown and states land on players | Lift job PvP's OURS limits for all PvP in a later round. Stage 2 keeps them, disclosed. |
 | D10 | Murderer restrictions (scroll, stall, transport, gate, job items, teleport type 3) | Keep as the original. |
 
 ## 12. OPEN
 
-- s:0x4e23e0's test: whether a state-0 victim hitting back stays white.
-- The other callers of the cape cancel (s:0x4e0c60): which events.
+- (Round 897: s:0x4e23e0, the keeper's unit and the reset hour are settled
+  above.)
+- The other callers of the cape cancel (s:0x4e0c60): s:0x406325, 0x4b21d5,
+  0x4e2825, 0x524a60, 0x524c14, 0x593e90.
 - Whether the cape survives death (INFERRED yes).
-- The PenaltyKeeper unit; DailyPK's reset hour (s:0x4eb200).
+- DailyPK of a player offline at the server's midnight.
 - Measured kill numbers (`0x30CD` / `0x30CE` / `0x30D3` values) and the murderer's
   colour on screen: READ only, the kill was not MEASURED.
 - White = 4 (row order).
-- The cape enemy's name colour (INFERRED 0xffff6262).
+- ~~The cape enemy's name colour (INFERRED 0xffff6262).~~ Round 898: READ
+  c:0x9cfd50 (a cape enemy outside the party with IsEnemy(0) → 0xffff6262; two
+  players of one team skip the PvP-state colour) and MEASURED (a cape enemy's
+  name red, a teammate's white, the own name white).
+- Round 898: how much larger the own mark is than another player's (MEASURED
+  larger; the ratio not measured cleanly).
+- Round 898: whether other players see a changing player's change effect
+  (0x80000031..; READ: c:0x8822c0 starts it only on the player himself;
+  MEASURED: the others see the bar).
 - Any PvP damage factor in Combat_ResolveDamage.
 - Whether guards react to murderers.
 - Whether `0x3042` kind 2 goes to the view as well as the player (INFERRED yes,

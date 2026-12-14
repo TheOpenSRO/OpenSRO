@@ -7483,6 +7483,188 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-eighth round: the Free PvP cape on the client -- the status window, the team marks, cape enemies by click and by name, and the murder states and PK counters drawn (open-world PvP stage 2 of 3, lane C)
+
+The user approved the cape path and the decisions of round 896 ("Sounds correct, go ahead"):
+the cape is put on only from the Free PvP Status window (path A); the cape items stay
+costumes. Built from `docs/protocol/pvp.md` section 9, against round 897's server
+(merged for QA). Kept as they are (OURS): nothing drops on a death.
+
+- **Action 1017** (`ActionCommands` kind `free_pvp`, no longer "not available") opens and
+  closes the window. The action's icon swaps between `icon_cha_frpvp_on.ddj` (0x54) and
+  `_off.ddj` (0x55) with UIIT_STT_FRPVP_ON / _OFF, a quick slot holding it too (READ
+  c:0x9d7100, c:0x60c600). MEASURED: a right click opens it and the tooltip turns to
+  "Closes the Free PvP Status window.".
+- **The window** (`FreePvpWindow`, `res_ui\frpvp.2dt`) stands at (width - 207, 77) (READ
+  c:0x799a20; MEASURED x 1073 at 1280 wide). The five rows (red, gray, blue, white, yellow
+  = 1..5), the crossed swords and Cancel carry their tooltips (MEASURED red and Cancel). The
+  collapse bar folds the rows and Cancel away and turns its arrow (`frpvp_button2.ddj`),
+  MEASURED; it has no tooltip. One row is ticked at most; the clicked one at once
+  (MEASURED).
+- **The state** is `FreePvpNet.Model` (`net/free_pvp_net.gd`); `FreePvpUi` applies it.
+  - A row sends `0x7516 {team}`. A dead player and a job suit are refused on the client
+    (UIIT_MGS_ERR_CHAR_DEATH_CANT_ANITHING, UIIT_MGS_ERR_FRPVP_JOB_STATE; READ c:0x8231d0).
+  - The ticked row, or Cancel, sends 0. MEASURED: every tick clears and the mark stays
+    for the 10 s. Cancel with no cape and nothing asked sends nothing and prints "Cannot
+    exit Free PvP mode right now." itself (MEASURED the line; round 897 MEASURED no
+    request).
+  - `0x3041` sub 1 (`JobNet.decode_strip_start` now keeps its seconds): the 10-s bar
+    over whoever changes (MEASURED: the others see it). On the player himself the
+    change effect SYSTEM_FREEPVP_CHANGE_<team> takes the one decoration slot, and the
+    rows lock (READ c:0x8822c0).
+  - `0x3042` kind 2: the bar and the effect stop. The line follows what was pending:
+    FRPVP_OFF_CANCEL, FRPVP_ON_CANCEL or CANCEL_CHANGE_TEAM (READ c:0x8825d0; MEASURED
+    "Team change cancelled." and the old row ticked again).
+  - `0xB516 {1, uid, cape}` puts SYSTEM_FREEPVP_<team> over that player, drawn larger
+    on the player himself (MEASURED larger; 1.5 INFERRED from one frame). A cape mark
+    takes the guild war mark's place (READ, one slot). `{2, code}` prints
+    0x8006..0x800b's text.
+  - A teleport or a new entry: no cape, the window closed, the icon "on" (MEASURED).
+    The server drops the cape silently there, so the client clears its own.
+  - The marks are AuraModels on bone `*`, offset 0,10,0. The archive's skilleffect rows
+    are used when it has them; otherwise the same rows stand in (MEASURED: some
+    archives carry the two header lines only).
+- **The spawn** keeps rows 4 (cape), 23 (PvP state) and 25 (battle state). A caped
+  player in view wears the mark; NetClient keeps them per uid.
+- **Who is an enemy** (`JobPvpNet.is_enemy`, READ c:0x9de780): two caped players of
+  different teams, or with the other yellow, are enemies without Alt.
+  - **Spec correction:** two of one team are never enemies, Alt or not. MEASURED: an
+    Alt click on a teammate attacked nothing, while one on an uncaped player attacked.
+  - A caped attacker skips the level-20 rule (READ c:0x792f00).
+- **Names** (READ c:0x9cfd50): a cape enemy outside the party is 0xffff6262 (MEASURED
+  red; a teammate's name white). An assaulter (PvP state 1) is 0xffff58fe and a murderer
+  (2) is 0xffff6262, for himself and for others, but not between two players of one
+  team. `0x30BF` kind 7 stores the state and repaints the name; kind 8 is stored only.
+- **The PK control** (GDR_PMI_PK, id 50) of the player block (READ UI_PK c:0x7b60a0) is
+  shown once DailyPK, TotalPK or the penalty is non-zero (`0x30CE` / `0x30D3` /
+  `0x30CD`). Its tooltip is "Daily PK %d / %d" (daily, 15) and "Murderer level %d (%d
+  level)" (penalty, total). **Spec correction:** that argument order; PK_TOTAL is unused.
+- **Attack refusals:** NOT_A_BATTLE_FIELD, CANT_ATTACK_PARTY_MEMBER and
+  CANT_ATTACK_CARAVAN_LEVEL1 also raise the warning banner (READ c:0x7b8b40 ->
+  0x77b580). MEASURED: "Cannot attack in the safe zone." on the system line and at the
+  top.
+- **QA** (the real client on a lane server with prod's flags, and a bot caped through
+  the same request; real clicks through the client's own input):
+  - the window opened from the action button; tooltips on hover;
+  - red took 10 s (the change effect and the bar first, then the mark);
+  - collapse and expand;
+  - the blue bot's name red and its blue mark drawn; two clicks: select, then an
+    attack refused with the line and the banner;
+  - blue -> Cancel after 3 s: "Team change cancelled.", red again;
+  - blue against the blue bot: its name white, and Alt clicks attacked nothing;
+  - gray against the uncaped bot: two clicks only select, and an Alt click attacks;
+  - the ticked row: off after 10 s with no line; `/goto` to another town: the cape
+    gone, the window closed, the icon "on";
+  - the bot's log shows `0x3041` / `0x3042` / `0xB516` for this player.
+  - murder, both at level 30 in the field by Mangyang: an Alt click on the uncaped bot
+    attacked, and this player's own name turned pink (`0x30BF` kind 7, state 1) at the
+    first blow and red (state 2) at the kill; the PK control showed under the player
+    block, its tooltip "Daily PK 1 / 15" / "Murderer level 1200 (1 level)"; the bot saw
+    both states and the battle state (kind 8) on and, 20 s later, off.
+- **PK counters at an entry** start at 0: the server tells only those not 0.
+- **Tests:** `free_pvp_net_test.gd`:
+  - the codec, and `0x3041` sub 1;
+  - IsEnemy with capes (same team + Alt, yellow against yellow, one side uncaped), the
+    click's level rule, the colours;
+  - the Model's whole state machine;
+  - the PK tooltip and when it shows;
+  - the spawn rows and NetClient's storage;
+  - the window on a file shaped like frpvp.2dt (place, tooltips, ticks, collapse).
+  - Also `action_commands_test` and `native_gui848_test` (the window's and the PK
+    control's tooltips go to the help bubble).
+
+## Eight-hundred-and-ninety-seventh round: open-world PvP's server -- the Free PvP cape, murder with its states and counters, death in PvP and the murderer's restrictions (stage 2 of 3, server)
+
+The user approved round 896's ten decisions (`docs/protocol/pvp.md` 9). In short: the cape
+comes only from the Free PvP window, takes 10 s, is refused in battle and is not saved;
+murder is on as in the original, behind a server flag; nothing drops on a death (OURS); a
+PK death's exp/SP loss and the killer's pay are as in the original; round 864's free
+resurrection is unchanged; no area skills or knockdown between players yet. This round
+builds the server half; the client lane draws it.
+
+- **The cape (`session/freepvp.go`, `pvp/cape.go`).**
+  - `0x7516 {u8 cape}` starts a 10 s change: `0x3041 {uid, 2, 1, 10}` to the player and
+    the view, then `0xB516 {1, uid, cape}`.
+  - It is refused for a cape above 5, in battle, with any summoned COS, in a job state or
+    while a change is pending.
+  - A refusal is `0xB516 {2, code}`. The code depends on the cape the player holds and
+    the one he asked for, not on the reason (READ): `0x8006` putting one on, `0x8008`
+    taking it off, `0x800a` otherwise, 0 → 0 included.
+  - The change is cancelled, with `0x3042 {uid, 2}`, by a move, a blow, a death, a warp
+    or a logout. A warp or a logout also drops the cape.
+  - Two players of different capes are enemies; yellow is everyone's enemy. A cape death
+    costs and pays nothing, and the player revives where he fell.
+- **Murder (`session/pk.go`, `pvp/pk.go`, `jobs/pvp.go`).**
+  - Flag `-player-killing` / `OPENSRO_PLAYER_KILLING`, **default on**. Off, an attack on
+    a player who is no enemy is refused `0x3025`, as before.
+  - On, such an attack is a murder attack, refused in order as follows:
+    - `0x3018` in a town;
+    - `0x3022` on a party member;
+    - `0x3016` under level 20;
+    - `0x3017` on a target under 20;
+    - `0x3015` at the TotalPK limit;
+    - `0x3014` at the DailyPK limit.
+  - Otherwise the attacker becomes an assaulter (`0x30BF {uid, 7, 1}` to him and the
+    view). His victim may hit back for 20 s without becoming one.
+  - A kill by an assaulter or a murderer:
+    - TotalPK + 1;
+    - the penalty rises by ((TotalPK + 1) / 2) × 1200;
+    - DailyPK rises by 1 + 2 × floor(level gap / 5), capped at 15;
+    - he is now a murderer (state 2).
+    - The counters are told as `0x30CD i32`, `0x30CE u8` and `0x30D3 i16`.
+  - Hunting works off the penalty, and it reaches neutral again at 0.
+  - The keeper lowers TotalPK by 1 every 172800 s online. DailyPK clears at local
+    midnight.
+  - The counters live in four new columns: `daily_pk`, `total_pk`, `pk_penalty` and
+    `pk_keeper` (ADD COLUMN IF NOT EXISTS, default 0).
+- **Death (`monsterstrike.go`, `jobpvp.go`, `deadstate.go`, `resurrectfill.go`).**
+  - The cause is decided in this order: cape (2), job, war, PK (3), monster (4).
+  - A PK death costs the exp unit × 20; a murderer's costs × 100 and 20 SP.
+  - A murderer killed by a monster loses × 300 and 60 SP.
+  - The killer's pay is doubled when the victim is a murderer.
+  - A resurrection scroll gives a murderer half.
+  - A revive clears the assaulter state and the hit-back list.
+- **The murderer's restrictions.**
+  - Return scrolls are refused `0x1875` (after the casting check).
+  - A ride is refused `0x1876`.
+  - A stall is refused.
+  - The teleport rules see the real state.
+  - The battle state is told as `0x30BF {uid, 8, 1/0}` by the 1 Hz tick, not on the blow's
+    reply; spawn rows 23 (PvP state) and 25 (battle) carry the real values.
+
+**Compared with the original:**
+
+| Rule | Original | OpenSRO |
+|---|---|---|
+| Cape request to `0x3041` | MEASURED 23 ms | sent at once |
+| Cape set after | MEASURED 10.05-10.27 s | 10 s (QA: 10.00 s) |
+| A move during the change | MEASURED `0x3042 {uid, 2}` 53 ms after the move, cape unchanged | the same (test) |
+| Cancel with no cape | MEASURED: the client sends nothing | `0x800a` if sent |
+| A second player in view gets `0x3041` / `0xB516` | MEASURED | QA: yes |
+| Cape fight kill | READ: cause 2, no cost or pay | QA: no counters, no state |
+| Murder attack in a town | READ `0x3018` | QA `0x3018` |
+| Attacker under 20 / target under 20 | READ `0x3016` / `0x3017` | QA `0x3016` / `0x3017` |
+| First murder attack | READ `0x30BF` kind 7 = 1 | QA: 1, to both |
+| Murder kill, level 110 on 20 | READ: penalty 1200, DailyPK 1 + 2 × 18 → 15, TotalPK 1, state 2 | QA: 1200, 15, 1, 2 |
+| Keeper, daily reset | READ: 172800 s online, -1; local midnight | tests |
+| PK death cost, murderer cost | READ × 20; × 100 + 20 SP; by a monster × 300 + 60 SP | tests |
+
+A murder between two players was not MEASURED this round; stage 3 does it.
+
+**Gates:**
+- `go build ./... && go test ./...`: all pass.
+- `remote_godot.sh check`: ALL LOAD (1195 scripts, 9 scenes).
+- `remote_godot.sh tests`: "ran 459 suite(s), 0 failing".
+- perf_gate skipped: a server-only round.
+
+**OPEN:**
+- the storage operation's cancel;
+- DailyPK of a player offline at midnight;
+- a COS killed by a player;
+- a party's ×2 exp for a murderer;
+- the resurrection skill's halving for a murderer;
+- D9 (area skills, knockdown between players).
+
 ## Eight-hundred-and-ninety-sixth round: open-world PvP specified -- the free-PvP cape, murder and death in PvP (stage 1 of 3, no gameplay code)
 
 The user: "Let's work on open-world pvp next", and "just making sure you're matching the

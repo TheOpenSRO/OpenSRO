@@ -118,10 +118,9 @@ func QuoteFee(link Link, level int, isGM, freeFlag bool) (fee int64, waiver Waiv
 //
 //   - types 2 and 7 pass: OpenSRO has no trade carts (internal/cos is parked
 //     "OpenSRO summons nothing"), so IHaveCart is never 1;
-//   - type 3 is evaluated against pvp, which the caller supplies. OpenSRO
-//     models no PvP state -- no PK system, and internal/duel's own-design duel
-//     sets none -- so the caller passes PvPNeutral, a DISCLOSED stand-in, not
-//     a read value. No retail link carries type 3 (0 of the 1,460 slots,
+//   - type 3 is evaluated against pvp, which the caller supplies: since round
+//     897 the character's real PvP state (session/pk.go; internal/duel's
+//     own-design duel sets none). No retail link carries type 3 (0 of the 1,460 slots,
 //     counted over /var/tmp/tables/teleportlink.txt, round 575);
 //   - types 4 and 5 refuse when D1 is non-zero: the inventory is not consulted
 //     here (the one retail link with them, GATE_RC_MOUNTAIN_GATE ->

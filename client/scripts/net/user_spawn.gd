@@ -37,6 +37,12 @@ class Record:
 	var ref_id: int
 	var scale: int
 	var hwan_level: int
+	## Round 898: row 4, the Free PvP cape (0 none, 1..5 a team; the client's
+	## +0x824), row 23 the PvP state (0 neutral, 1 assaulter, 2 murderer) and
+	## row 25 the battle state (0 / 1).
+	var pvp_cape := 0
+	var pvp_state := 0
+	var battle_state := 0
 	## [{"id": RefItemID, "plus": int}] in wire order: equip slots 0..8,
 	## ascending.
 	var items: Array = []
@@ -188,7 +194,7 @@ static func read_record(r: NpcSpawnNet.Reader, types: Types) -> Record:
 	rec.ref_id = r.u32()
 	rec.scale = r.u8()
 	rec.hwan_level = r.u8()
-	r.u8() # PVP cape
+	rec.pvp_cape = r.u8()
 	r.u8() # AutoInvestExp
 	r.u8() # inventory size
 	var n := r.u8()
@@ -248,9 +254,9 @@ static func read_record(r: NpcSpawnNet.Reader, types: Types) -> Record:
 	rec.name = r.bytes(r.u16()).get_string_from_utf8()
 	rec.job_kind = r.u8()
 	rec.job_level = r.u8()
-	r.u8() # PvP state
+	rec.pvp_state = r.u8()
 	var ride := r.u8()
-	r.u8() # battle state
+	rec.battle_state = r.u8()
 	# Round 795: a rider's COS uid follows the battle byte (READ
 	# s:0x4e5c04..0x4e5c86, c:0x9dde69..0x9ddeba).
 	if ride == 1:

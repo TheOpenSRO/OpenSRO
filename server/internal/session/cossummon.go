@@ -12,6 +12,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -23,7 +24,8 @@ import (
 // OpUseItemResult where retail's is 0xB04C; everything after it is retail's.
 //
 // Not modelled, and so not refused (OURS, disclosed): the quest block, the
-// teleport state, the PvP cape change, the murderer state. A transport needs
+// teleport state, the PvP cape change. A murderer calls no ride (0x1876,
+// round 897). A transport needs
 // a trader's or thief's suit (0x1849, round 800) and is refused in the
 // battle state (0x1878) and to a thief in a town (0x1895, round 801).
 
@@ -247,6 +249,12 @@ func useRideScroll(ctx context.Context, sess *gateway.Session, d cosDeps, inv in
 	}
 	if c := checkCanSummon(owner.CharacterID, row.TypeID4, level, row.Level); c != 0 {
 		return cosRefusal(sess, uint16(c), cosRefusalText(c))
+	}
+	// A murderer calls no ride (round 897, pk.go; READ s:0x49bf1a: the row's
+	// TypeID4 1 and chardata+0xc == 2 -> 0x1876); a transport (TypeID4 2)
+	// skips the test.
+	if row.TypeID4 == cos.KindRide && pkStateOf(owner.CharacterID) == pvp.StateMurderer {
+		return cosRefusal(sess, cos.ErrMurdererVehicle, "a murderer cannot summon a vehicle")
 	}
 	if row.TypeID4 == cos.KindTransport {
 		// CGItemExpendable::vslot_307 case 2 (round 801): a transport is not

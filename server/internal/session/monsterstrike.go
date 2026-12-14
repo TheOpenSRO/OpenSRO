@@ -19,6 +19,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -720,6 +721,9 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 	// A death ends a scroll's cast (round 779, scroll.go): CGObjPC
 	// vslot_306 / vslot_307 run the 0x705B handler when the state is set.
 	cancelScrollForDeath(deps.hub, characterID)
+	// Round 897 (freepvp.go, INFERRED): a death ends a pending cape change;
+	// the cape itself stays.
+	cancelCapeChange(deps.hub, characterID)
 	// The COS she rides is done with (round 795: CGObjPC vslot_306/307 ->
 	// PC_ReleaseCOS(ridden, 1), READ): dismounted and deleted.
 	cosOwnerDied(characterID)
@@ -728,10 +732,9 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 	// Dying costs experience, above level 10. Real: GObjPC_OnDeath
 	// multiplies the level's EXP unit -- the same field a kill is
 	// paid from -- by 100 when a monster did the killing and the
-	// victim carries no PK penalty points, which is the only branch
-	// this project can reach until there is a PK system. See
-	// leveldata.DeathPenaltyExp for the other three and for why the
-	// reduction stat is left out.
+	// victim carries no PK penalty points; round 897 reaches the other
+	// three (pk.go). See leveldata.DeathPenaltyExp for them and for why
+	// the reduction stat is left out.
 	cause, hasCause := takeDeathCause(characterID)
 	// Round 864: this death's loss replaces the last one's (0 until the
 	// penalty below says otherwise; resurrectfill.go). Round 874: the
@@ -740,6 +743,18 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 	// GainExpAndLevel (s:0x4e5710, loseExp), so a death that costs nothing
 	// finds it 0 here as there.
 	noteDeathLoss(characterID, 0)
+	// Round 897 (pk.go): OnDeath's cause and flag. A victim with PK penalty
+	// points is flagged in any death but a war's -- x100 by a player, x300 by
+	// a monster, and SP besides; the tail then lowers his counters.
+	pkCause := pvp.CauseMonster
+	if hasCause && cause.byPlayer {
+		pkCause = pvp.CausePK
+		if cause.war {
+			pkCause = pvp.CauseWar
+		}
+	}
+	flagged := pvp.Flagged(pkCause, pkCountersOf(characterID).Penalty)
+	noteCapeDeath(characterID, hasCause && cause.cape)
 	if levelTable != nil && hasCause && cause.job {
 		// A job death (round 802, jobpvp.go): the cause-1 handler's penalty
 		// instead of GObjPC_OnDeath's.
@@ -749,6 +764,9 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 		}
 		out.deathExpLost = jobDeathPenalty(ctx, chars, deps.hub, mp, c, cause.killerLevel)
 		unlock()
+	} else if hasCause && cause.cape {
+		// Round 897: a cape enemy's kill (cause 2) costs nothing -- no exp,
+		// no SP, no counters (s:0x4e6ec0 dispatches it to no penalty).
 	} else if levelTable != nil {
 		// The EXP is re-read under the leveling lock (round 712: a party
 		// member's kill can pay this character from another goroutine
@@ -760,8 +778,14 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 		// Round 844 (lane V): a player's kill of an unflagged victim (a war
 		// death, cause 5, s:0x4e6980) takes the KilledByPlayer multiplier.
 		mult := leveldata.DeathPenaltyKilledByMonster
+		if flagged {
+			mult = leveldata.DeathPenaltyKilledByMonsterFlagged
+		}
 		if hasCause && cause.byPlayer {
 			mult = leveldata.DeathPenaltyKilledByPlayer
+			if flagged {
+				mult = leveldata.DeathPenaltyKilledByPlayerFlagged
+			}
 		}
 		// Round 874: capped at the level's share (leveldata.DeathPenaltyExpBy)
 		// and halved for a thief NPC's kill.
@@ -776,6 +800,8 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 			out.deathExpLost = loss
 		}
 		unlock()
+		// The SP and the tail (pk.go).
+		pkDeathCost(ctx, deps.hub, c, pkCause, flagged)
 	}
 	if playerDeadState.Load() && deps.hub != nil {
 		// -player-dead-state (round 549, deadstate.go): the character

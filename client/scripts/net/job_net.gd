@@ -184,12 +184,15 @@ static func decode_job_info(data: PackedByteArray) -> Dictionary:
 		"reward": r.u32()}
 
 ## 0x3041 (FUN_008822c0): {uid, kind}; kind 2 then {sub}; sub 2 (a job suit's
-## change) then {seconds}. Sub 1 (the PvP cape's) is not decoded further.
+## change) and sub 1 (the Free PvP cape's, round 898) then {seconds}.
+const STRIP_SUB_CAPE := 1
+const STRIP_SUB_SUIT := 2
+
 static func decode_strip_start(data: PackedByteArray) -> Dictionary:
 	var r := NpcSpawnNet.Reader.new(data)
 	var out := {"uid": r.u32(), "kind": r.u8()}
 	if out["kind"] == 2:
 		out["sub"] = r.u8()
-		if out["sub"] == 2:
+		if out["sub"] == STRIP_SUB_SUIT or out["sub"] == STRIP_SUB_CAPE:
 			out["seconds"] = r.u8()
 	return out

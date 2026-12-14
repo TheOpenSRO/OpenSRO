@@ -34,6 +34,16 @@ package leveldata
 // is the check rather than the finding: the branch taken when the byte is NOT 5
 // is the 100x/300x pair, and a monster kill costing more than a player kill is
 // what the table says.
+//
+// CORRECTED (round 897, READ s:0x4e6590 / s:0x4e6980; internal/pvp has the
+// rules the server uses): `FUN_004eb390` is the guild-war test, not an IsPC
+// test -- 5 is a death to a guild at war, 3 a player's kill otherwise (a PK
+// death), and a non-player killer gives 4 (1 in a job suit); 2 is a cape
+// enemy's kill (FUN_004eb320). OnDeath picks 20x/100x against 100x/300x by
+// the KILLER being a player (`param_1` vtable +0x1c), and the byte only
+// decides the flag: `byte != 5 && PKPenaltyPoint >= 1`. The names and
+// DeathPenaltyFactorFor below keep the old reading for the record; nothing
+// calls them.
 type DeathCause int
 
 const (
@@ -79,10 +89,8 @@ func (c DeathCause) CarriesExpPenalty() bool {
 // ok is false for a cause that never reaches the penalty block, so a caller
 // cannot silently charge a death the engine would have let go.
 //
-// OPENSRO ONLY EVER REACHES DeathCauseMonster: there is no PK system, no job
-// suit and no siege zone, so the other causes are implemented and tested but
-// unreachable. That is a disclosure, not a claim that they are dead code in the
-// real game.
+// The server does not call this (see the correction above): session's
+// finishKill applies the round-897 reading.
 func DeathPenaltyFactorFor(cause DeathCause, pkFlagged bool) (expFactor, skillPoints int, ok bool) {
 	if !cause.CarriesExpPenalty() {
 		return 0, 0, false
