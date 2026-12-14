@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.662** plus what is merged on `dev`; updated 2026-12-13.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.663** plus what is merged on `dev`; updated 2026-12-13.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -412,7 +412,7 @@ Windows and Linux builds; bring your own retail game files.
 | Windows | ✅ Supported | Windows 10+ 64-bit; prebuilt zip each release |
 | Linux | ✅ Supported | 64-bit, glibc 2.34+; prebuilt zip each release |
 | macOS | 🟡 Partial | Windows build reported working under CrossOver; no native build |
-| DirectX 12 renderer (Forward+) | ✅ Supported | Windows default; Options > Video > Graphics API switches to Vulkan |
+| DirectX 12 renderer (Forward+) | ✅ Supported | Windows default (Intel HD/UHD 500-600 graphics start on Vulkan); Options > Video > Graphics API switches |
 | Vulkan renderer (Forward+) | ✅ Supported | Linux default; a choice on Windows |
 | OpenGL renderer (Compatibility) | ✅ Supported | Launcher or config option; automatic fallback when neither DirectX 12 nor Vulkan starts |
 | Auto-updater | ✅ Supported | Offers new releases at start; never applies silently |
