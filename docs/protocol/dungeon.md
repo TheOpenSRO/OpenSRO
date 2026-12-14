@@ -161,18 +161,61 @@ box -- its bounds offset by its place -- passes `RTDunBlock::FUN_00c20860` again
 object's modifier (`CRTModParticle::vslot_003` 0xc76be0 steps them), so it runs and draws only with
 its object (INFERRED: the object's update reaches its modifiers).
 
+Round 892 (READ), the rest of the rule:
+- **Nothing else of a block draws.** The room is one object (the block's +8), queued whole with
+  the block's fog marker (+0xf4) by `vslot_007`, with no view test; `vslot_008` queues the block's
+  second marker (+0xf8) and its objects (the 0x74-byte records at +0x78). A block outside the
+  current one's list is neither loaded, updated nor queued that frame.
+- **The flag-4 objects** (MEASURED: the water sheets, `jinsi_floor3_small_water.bsr` /
+  `_large_water.bsr` in the tomb's B3-B6, `pha_large_water(90).bsr` in the Job temple,
+  `hide_water.bsr`; INFERRED that the `.dof` flags are the record's +0x38) are never queued as
+  objects. At the load (`CRTDunBlock::vslot_004` -> `RTDunBlock::FUN_00c6c870` 0xc6c870) each one's
+  quads (asserted 4 vertices and 2 faces) become the block's +0x138 point list (`vslot_014`), its
+  extra u32 the block's +0x134 colour (`vslot_015`). `Map::FUN_00a220b0`'s dungeon branch draws
+  those quads for the current block and its list (the list copied by `Map::FUN_00a105a0`, the
+  current block added by `FUN_0049e990`), textured from the world's 30-frame table (+0x27f3, a
+  frame every 100 ms) and tinted by D3DRS_TEXTUREFACTOR (state 0x3c) with the colour. So the same
+  blocks.
+- **The current block is the player's, at once.** `SWorld::vslot_003` only stores it; its caller
+  is the player's position setter `CICPlayer::vslot_037` (0x9d5900): in a region with bit 15 it
+  hands the world the block of the player's navigation cell (the cell's mesh slot 0x14) at every
+  position set. The draw reads +0x2385 each frame: no delay, no hysteresis, no "previous block
+  keeps drawing". (`SWorld::vslot_001` and `Map::FUN_00a2f370` reset it to 0.)
+- **Characters are not culled by the lists.** After the blocks, the draw walks the world's +0x7bb0
+  objects; each whose region has bit 15 gets its light from its own block (`CRTDunBlock::vslot_009`
+  0xc6ac70) and its slot 0x28 called (for the player `CICPlayer::vslot_010` 0x9d87c0; INFERRED its
+  draw), with no test of the list.
+- **An entrance block** (`CRTNavMeshDungeon::vslot_009` 0x43f900: the navmesh block's +0x3c has
+  bit 0x1, INFERRED the `.dof` block flag 1) also draws the field: `Map::FUN_00a255c0` then sets
+  `DAT_01101928` from `vslot_012` (block +0x20) and runs `Map::FUN_00a24e30`, the field draw
+  (`Map::FUN_00a26f60` calls it outside a dungeon). MEASURED: the cave (0x8001) has 3 blocks with
+  flag 1, the fortress dungeon (0x8011) 1. Not drawn here (OPEN).
+
 MEASURED (`tools/dof_probe.gd --visible`): every list is symmetric and holds all the block's
 neighbours; Flame (0x8012) 45 blocks listing 2-5 (objects reached from a block 16-61, mean 36, of
 385), the cave (0x8001) 151 listing 1-8, the Job temple (0x8010) 35 listing up to 10; the tomb's B6
-(0x8002), B2 (0x8006, 2,064 objects) and B1 (0x8007, one block) list nothing.
+(0x8002), B2 (0x8006, 2,064 objects) and B1 (0x8007, one block) list nothing. Round 892
+(`--visible=all`): the rooms drawn from a block (itself and its list) -- Flame mean 3.89, max 6 of
+45; the cave 5.44 / 9 of 151; the Job temple 4.49 / 11 of 35; the tomb's B5 / B4 / B3 (0x8003 /
+0x8004 / 0x8005) 4.30 / 7 of 23, 4.54 / 8 of 87, 4.12 / 6 of 89; the fortress dungeon (0x8011)
+5.14 / 9 of 29.
 
 OpenSRO (`World3D._cull_dungeon_effects`): the effects of the hosts of the current block and its
 list are shown, the rest hidden and paused. OURS: of those, only the effects whose particles are in
 the view step (the field's rule, `WorldAmbientFx`), the rest stay drawn and paused -- in place of the
-object-box test; every room is drawn, whatever the list.
+object-box test.
 
-Not drawn: the block lights on characters; the rooms' and objects' meshes are not culled by the
-lists (only their effects).
+From round 892 (`World3D._cull_dungeon_meshes`, `DungeonWorld.show_reached`) the rooms and objects
+follow the same rule: those of the player's block and its list are shown, the rest hidden, chosen
+in the frame the player's block changes. Only the meshes are hidden: the collision of every room and
+object stays, as does the walkable graph. The view test within the reached blocks is Godot's own
+culling. Characters, monsters, NPCs and items are drawn whatever the block, as the original. OURS: a
+dungeon whose blocks list nothing (the tomb's B6, B2, B1) keeps every mesh drawn (the original
+draws the current block's alone; not decided); `OPENSRO_QA_DUNGEON_ALL_BLOCKS=1` keeps every mesh
+anywhere (QA, the A/B).
+
+Not drawn: the block lights on characters; the flag-4 water sheets are drawn as the objects they
+are (their `.bsr` meshes), not as the original's animated quads (OPEN); an entrance block's field.
 
 ### Walking between rooms (round 778, READ)
 

@@ -27,7 +27,8 @@ const ZONE_PREFIX := "dungeon/"
 ## Round 887: every placed room and object carries the index of the block it
 ## belongs to (a room its own block, an object the block whose list holds it)
 ## -- what the dungeon draw's per-block walk goes by
-## (World3D._cull_dungeon_effects).
+## (World3D._cull_dungeon_effects; from round 892 World3D._cull_dungeon_meshes
+## too).
 const META_BLOCK := &"dungeon_block"
 
 ## The dungeon region id a zone label names ("dungeon/32769" -> 0x8001), or
@@ -100,6 +101,32 @@ static func reached_hosts(dof: DofReader.Dof, block: int, host_blocks: PackedInt
 	for h in host_blocks.size():
 		if host_blocks[h] < 0 or blocks.has(host_blocks[h]):
 			out.append(h)
+	return out
+
+## Round 892 (READ, Map::FUN_00a255c0 -- docs/protocol/dungeon.md "Which
+## blocks draw"): the dungeon draw queues the rooms of the current block and
+## of its list (CRTDunBlock::vslot_007) and the objects of the same blocks
+## (vslot_008), nothing of any other block. Shows the nodes of `nodes` (each
+## block's room and objects, `node_blocks` their blocks, -1 none) that
+## reached_blocks(dof, block) holds, hides the rest, and leaves a node with no
+## block shown. Only a node whose state changes is touched. Returns
+## [shown rooms, shown others] -- a room is a node named "Room_<n>"
+## (DungeonWorld.build).
+static func show_reached(dof: DofReader.Dof, block: int, nodes: Array, node_blocks: PackedInt32Array) -> Vector2i:
+	var blocks := reached_blocks(dof, block)
+	var out := Vector2i.ZERO
+	for i in mini(nodes.size(), node_blocks.size()):
+		var n := nodes[i] as Node3D
+		if n == null or not is_instance_valid(n):
+			continue
+		var want := node_blocks[i] < 0 or blocks.has(node_blocks[i])
+		if n.visible != want:
+			n.visible = want
+		if want:
+			if String(n.name).begins_with("Room_"):
+				out.x += 1
+			else:
+				out.y += 1
 	return out
 
 ## The `.dof` path dungeoninfo.txt names for `rid`, or "".

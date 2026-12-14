@@ -356,3 +356,39 @@ func _reached() -> void:
 	none.blocks.append(DofReader.Block.new())
 	none.blocks.append(DofReader.Block.new())
 	_check(not DungeonWorld.has_block_lists(none), "a dungeon with no lists (the tomb's B2) keeps the nearest rule")
+	_shown(dof)
+
+## Round 892: the rooms and objects drawn from a block (DungeonWorld.show_reached).
+func _shown(dof: DofReader.Dof) -> void:
+	# A room per block (0-3), objects of blocks 0, 2, 3 and one with no block.
+	var nodes: Array = []
+	var blocks := PackedInt32Array()
+	for i in 4:
+		var room := Node3D.new()
+		room.name = "Room_%d" % i
+		nodes.append(room)
+		blocks.append(i)
+	for b in [0, 2, 3, -1]:
+		var o := Node3D.new()
+		o.name = "Obj"
+		nodes.append(o)
+		blocks.append(int(b))
+	var vis := func() -> Array:
+		var out: Array = []
+		for n in nodes:
+			out.append((n as Node3D).visible)
+		return out
+	var c := DungeonWorld.show_reached(dof, 0, nodes, blocks)
+	_check(c == Vector2i(3, 3) and vis.call() == [true, true, true, false, true, true, false, true],
+		"from block 0: rooms 0-2 and their objects drawn, block 3's hidden, the unplaced one drawn")
+	c = DungeonWorld.show_reached(dof, 3, nodes, blocks)
+	_check(c == Vector2i(1, 2) and vis.call() == [false, false, false, true, false, false, true, true],
+		"from block 3 (an empty list): its own room and object alone, and the unplaced one")
+	c = DungeonWorld.show_reached(dof, 1, nodes, blocks)
+	_check(c == Vector2i(2, 2) and vis.call() == [true, true, false, false, true, false, false, true],
+		"from block 1: its list (block 0) and itself; block 0's object comes back")
+	c = DungeonWorld.show_reached(dof, 9, nodes, blocks)
+	_check(c == Vector2i(0, 1) and vis.call() == [false, false, false, false, false, false, false, true],
+		"a block out of range draws only what has no block")
+	for n in nodes:
+		(n as Node3D).free()
