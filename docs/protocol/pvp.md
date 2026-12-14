@@ -74,8 +74,9 @@ D are only text and dead branches.
      prints no line either.
    - Cancel during a team change: "Team change cancelled." on the system lines,
      the new row cleared and the old one ticked again.
-   - Cancel with no cape asks for 0 all the same; the answer is `0xB516 {2,
-     0x8008}`, "Cannot exit Free PvP mode right now.".
+   - Cancel with no cape and no change prints "Cannot exit Free PvP mode right
+     now." (UIIT_MGS_ERR_FRPVP_OFF) and sends nothing (round 897 MEASURED no
+     request): a local refusal.
    - The other players in view see the 10-s bar under the changing player's name
      too (`0x3041` reaches them).
 

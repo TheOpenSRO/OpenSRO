@@ -3062,10 +3062,16 @@ func _dispatch(p: Packet) -> void:
 				body_modes.clear()
 				own_body_mode = 0
 				# Round 898: the cape is never kept; the PvP state and the
-				# counters come with the entry.
+				# counters come after the entry, and only those not 0 (round
+				# 897's server), so they start at 0 here.
 				_forget_own_cape()
 				own_pvp_state = 0
 				own_battle_state = 0
+				if pk_daily != 0 or pk_total != 0 or pk_penalty != 0:
+					pk_daily = 0
+					pk_total = 0
+					pk_penalty = 0
+					pk_counters_changed.emit()
 				# So does the NPC window: the server forgets what it sent this
 				# session at the entry (session.forgetNPCWindow) and spawns
 				# the whole window again.

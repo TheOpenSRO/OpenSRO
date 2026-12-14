@@ -122,7 +122,11 @@ func _test_model() -> void:
 	_check(n.strip_cancelled() == FreePvpNet.KEY_ON_CANCEL and n.checked == 0, "an entry cancelled: Free PvP mode change aborted.")
 	n.click(4, false, false)
 	_check(n.refused(0x800a) == "UIIT_MGS_ERR_FRPVP_CHANGE_TEAM" and n.checked == 0 and n.pending == 0, "a refusal: its line, the ticks back")
-	_check(int(n.click(0, false, false)["send"]) == 0 and not n.off_pending, "Cancel with no cape still asks (the server answers 0x8008)")
+	r = n.click(0, false, false)
+	_check(int(r["send"]) == -1 and r["key"] == FreePvpNet.KEY_OFF and not n.off_pending,
+		"Cancel with no cape asks nothing and says FRPVP_OFF (%s)" % [r])
+	n.click(2, false, false)
+	_check(int(n.click(0, false, false)["send"]) == 0, "Cancel with an entry asked (no cape yet) still sends 0")
 	m.teleported()
 	_check(m.cape == 0 and not m.window_open and m.checked == 0, "a teleport: no cape, the window closed")
 	_check(m.toggle_window(true) and m.checked == 0, "the window opens in a job suit with nothing ticked")

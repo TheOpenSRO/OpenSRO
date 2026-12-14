@@ -71,6 +71,7 @@ const KEY_JOB := "UIIT_MGS_ERR_FRPVP_JOB_STATE"
 const KEY_ON_CANCEL := "UIIT_MGS_ERR_FRPVP_ON_CANCEL"
 const KEY_CANCEL_CHANGE_TEAM := "UIIT_MGS_ERR_FRPVP_CANCEL_CHANGE_TEAM"
 const KEY_OFF_CANCEL := "UIIT_MGS_ERR_FRPVP_OFF_CANCEL"
+const KEY_OFF := "UIIT_MGS_ERR_FRPVP_OFF"
 ## The window's tooltips (frpvp.2dt names none; READ the keys, MEASURED the
 ## red row's and Cancel's).
 const ROW_TOOLTIP_KEYS := {CAPE_RED: "UIIT_STT_FRPVP_RED", CAPE_GRAY: "UIIT_STT_FRPVP_GRAY",
@@ -253,8 +254,10 @@ class Model:
 	## What a click on row `team` (or Cancel, `team` 0) does: {"send": the
 	## byte or -1, "key": a refusal line or ""}. READ SendSiegeMsg_516's two
 	## local refusals; MEASURED the rest: a click on the ticked row sends 0
-	## and clears every tick; Cancel sends 0 (with no cape too -- the server
-	## answers 0x8008); a click on another row ticks it alone and asks for it.
+	## and clears every tick; Cancel sends 0, but with no cape and nothing
+	## asked it sends nothing and prints FRPVP_OFF (MEASURED both: the line on
+	## screen, no request on the wire); a click on another row ticks it alone
+	## and asks for it.
 	func click(team: int, dead: bool, in_job: bool) -> Dictionary:
 		var cancel := team == CAPE_NONE
 		if not cancel and not rows_enabled:
@@ -267,7 +270,10 @@ class Model:
 			# MEASURED: Cancel during a change cancels it; the rows stay
 			# until the server's 0x3042 (then the cape's row again).
 			if not (changing or pending != CAPE_NONE or off_pending):
-				off_pending = cape != CAPE_NONE
+				if cape == CAPE_NONE:
+					checked = CAPE_NONE
+					return {"send": -1, "key": KEY_OFF}
+				off_pending = true
 				pending = CAPE_NONE
 				checked = CAPE_NONE
 			return {"send": CAPE_NONE, "key": ""}

@@ -7488,7 +7488,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 The user approved the cape path and the decisions of round 896 ("Sounds correct, go ahead"):
 the cape is put on only from the Free PvP Status window (path A); the cape items stay
 costumes. Built from `docs/protocol/pvp.md` section 9, against round 897's server
-checkpoint 1 (merged for QA). Kept as they are (OURS): nothing drops on a death.
+(merged for QA). Kept as they are (OURS): nothing drops on a death.
 
 - **Action 1017** (`ActionCommands` kind `free_pvp`, no longer "not available") opens and
   closes the window. The action's icon swaps between `icon_cha_frpvp_on.ddj` (0x54) and
@@ -7505,8 +7505,9 @@ checkpoint 1 (merged for QA). Kept as they are (OURS): nothing drops on a death.
   - A row sends `0x7516 {team}`. A dead player and a job suit are refused on the client
     (UIIT_MGS_ERR_CHAR_DEATH_CANT_ANITHING, UIIT_MGS_ERR_FRPVP_JOB_STATE; READ c:0x8231d0).
   - The ticked row, or Cancel, sends 0. MEASURED: every tick clears and the mark stays
-    for the 10 s. Cancel with no cape asks too, and the server's 0x8008 says "Cannot exit
-    Free PvP mode right now." (MEASURED).
+    for the 10 s. Cancel with no cape and nothing asked sends nothing and prints "Cannot
+    exit Free PvP mode right now." itself (MEASURED the line; round 897 MEASURED no
+    request).
   - `0x3041` sub 1 (`JobNet.decode_strip_start` now keeps its seconds): the 10-s bar
     over whoever changes (MEASURED: the others see it). On the player himself the
     change effect SYSTEM_FREEPVP_CHANGE_<team> takes the one decoration slot, and the
@@ -7555,8 +7556,12 @@ checkpoint 1 (merged for QA). Kept as they are (OURS): nothing drops on a death.
   - the ticked row: off after 10 s with no line; `/goto` to another town: the cape
     gone, the window closed, the icon "on";
   - the bot's log shows `0x3041` / `0x3042` / `0xB516` for this player.
-  - Not yet on the wire (server checkpoint 2): the PvP states and PK counters. They are
-    covered by `free_pvp_net_test.gd`.
+  - murder, both at level 30 in the field by Mangyang: an Alt click on the uncaped bot
+    attacked, and this player's own name turned pink (`0x30BF` kind 7, state 1) at the
+    first blow and red (state 2) at the kill; the PK control showed under the player
+    block, its tooltip "Daily PK 1 / 15" / "Murderer level 1200 (1 level)"; the bot saw
+    both states and the battle state (kind 8) on and, 20 s later, off.
+- **PK counters at an entry** start at 0: the server tells only those not 0.
 - **Tests:** `free_pvp_net_test.gd`:
   - the codec, and `0x3041` sub 1;
   - IsEnemy with capes (same team + Alt, yellow against yellow, one side uncaped), the
