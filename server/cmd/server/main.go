@@ -2953,6 +2953,9 @@ func main() {
 		// operation's 0x7034 types 4, 5 and 0xd.
 		session.ExchangeHandler(session.ExchangeDeps{Chars: chars, Inv: inv, Items: refItems, Hub: hub, Trades: trades, Parties: parties}),
 		session.FriendHandler(chars, friends, hub),
+		// Letters and the whisper block list (round 895, letter.go):
+		// retail's 0x7308..0x730D on the friend store's tables.
+		session.LetterHandler(chars, friends, guilds, hub),
 		// The players' stalls (round 839, stall.go): retail's 0x70B1..0x70BA,
 		// their 0x30B7/0x30B8/0x30B9/0x30BB broadcasts, and the stalls'
 		// INTERACTMODE in the trade hub's gates.

@@ -62,6 +62,10 @@ func NewSQLStore(db *sql.DB) (*SQLStore, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, fmt.Errorf("friend: creating schema: %w", err)
 	}
+	// Round 895: the letters and the whisper block lists (letter_sql.go).
+	if _, err := db.Exec(letterSchema); err != nil {
+		return nil, fmt.Errorf("friend: creating the letter schema: %w", err)
+	}
 	return &SQLStore{db: db}, nil
 }
 
@@ -77,7 +81,7 @@ func (s *SQLStore) Close() error {
 // TruncateForTest clears all friend data, for other packages' tests
 // sharing this Postgres instance. Not for production use.
 func (s *SQLStore) TruncateForTest(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `TRUNCATE TABLE friend_requests, friendships`)
+	_, err := s.db.ExecContext(ctx, `TRUNCATE TABLE friend_requests, friendships, letters, blocked_whisperers`)
 	return err
 }
 

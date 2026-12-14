@@ -11,6 +11,10 @@ import (
 type MemStore struct {
 	mu      sync.RWMutex
 	friends map[int64]map[int64]string // characterID -> friendID -> their name
+
+	// The letters and block lists (round 895, letter_mem.go).
+	msgOnce   sync.Once
+	messenger *memMessenger
 }
 
 // NewMemStore returns an empty MemStore.

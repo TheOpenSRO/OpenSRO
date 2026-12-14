@@ -346,6 +346,11 @@ func handleChatSend(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 		if target.Session.ID() == sess.ID() {
 			return okResult()
 		}
+		// Round 895: a whisper from a name the target blocked is dropped
+		// before it is delivered (gs:0x415212, letter.go).
+		if whisperBlocked(ctx, target.CharacterID, sender.Name) {
+			return okResult()
+		}
 		if err := sendChatUpdate(target.Session, line); err != nil {
 			return fail(ChatErrCantFindTarget, req.Target)
 		}
