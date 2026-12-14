@@ -8649,7 +8649,11 @@ static func _frame_count(anim: BanReader.ParsedAnimation) -> int:
 ## whatever it was playing, and afterwards returns to that (or holds the
 ## last frame if `hold` is set, which a death does). Returns how long the
 ## one-shot runs, in seconds, so a caller can wait for it.
-func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: bool = false) -> float:
+## `lead_in` (seconds; round 894): a skill decoration's clip fades in with its
+## clock standing at its first frame (ClipMixer.SKILL_IN_MS, READ 0xc749a0):
+## the clip's time starts that much later, the body crossfades from what it
+## was playing into the first frame over it, and the length returned counts it.
+func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: bool = false, lead_in: float = 0.0) -> float:
 	var frames := _frame_count(anim)
 	if skeleton == null or frames <= 1:
 		return 0.0
@@ -8660,6 +8664,7 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 	# mix, ClipMixer), so a change still fading is over.
 	_pose_fades.erase(skeleton.get_instance_id())
 	var resume = null
+	var outgoing = null
 	# Round 785: EVERY entry the skeleton has goes, not the first found. A
 	# skeleton left with a second entry (MEASURED on the box: a monster's
 	# stand loop beside its hit one-shot) had the clip tick advance both each
@@ -8676,6 +8681,8 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 			# middle of.
 			if resume == null:
 				resume = entry if entry[4] else entry[6]
+			if outgoing == null:
+				outgoing = entry
 			_animated.remove_at(i)
 			continue
 		i += 1
@@ -8685,8 +8692,22 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 	# not necessarily a death -- a body whose idle was never registered (a
 	# clip of one frame, OPENSRO_NO_IDLE_ANIM) has nothing to resume after a
 	# hit either -- and MonsterMotion.swap_loop must tell the two apart.
-	_animated.append([skeleton, anim, frames, 0.0, false, _idle_anim_time, null if hold else resume, hold])
-	return anim.duration_seconds()
+	_animated.append([skeleton, anim, frames, 0.0, false, _idle_anim_time + maxf(lead_in, 0.0), null if hold else resume, hold])
+	if lead_in > 0.0 and outgoing != null:
+		# The fade-in: what the body was playing goes on and gives way to the
+		# new clip's first frame, linearly over the lead-in (the mix of a
+		# one-shot fading in over a loop, ClipMixer).
+		var out_clip: BanReader.ParsedAnimation = outgoing[1]
+		var f := ClipMixer.Fade.new()
+		f.from = out_clip
+		f.from_loop = bool(outgoing[4])
+		f.from_ms = _loop_ms(out_clip, _idle_anim_time + float(outgoing[3])) if f.from_loop \
+			else clampf((_idle_anim_time - float(outgoing[5])) * 1000.0, 0.0, float(out_clip.duration_ms))
+		f.at = _idle_anim_time
+		f.in_ms = lead_in * 1000.0
+		f.out_ms = lead_in * 1000.0
+		_pose_fades[skeleton.get_instance_id()] = f
+	return anim.duration_seconds() + maxf(lead_in, 0.0)
 
 ## Advances every idle animation. Entries whose skeleton has gone (a region
 ## streamed out, a monster died) are dropped as they are found, which keeps
@@ -8926,9 +8947,13 @@ func _tick_idle_animations(delta: float) -> void:
 				continue
 			if pose:
 				if timing: t0 = Time.get_ticks_usec()
-				MonsterCrowd.pose_at(skeleton, anim, elapsed, false)
+				# Round 894: a decoration clip's lead-in holds its first frame
+				# (_play_once), blended from the clip it replaced.
+				MonsterCrowd.pose_at(skeleton, anim, maxf(elapsed, 0.0), false)
+				if not _pose_fades.is_empty():
+					_blend_pose_fade(skeleton, eye)
 				if not _monster_rides.is_empty():
-					_pose_ride(skeleton, anim, elapsed, false, audible)
+					_pose_ride(skeleton, anim, maxf(elapsed, 0.0), false, audible)
 				if timing: _qa_split.pose_usec += Time.get_ticks_usec() - t0
 			if audible:
 				if timing: t0 = Time.get_ticks_usec()
@@ -14154,13 +14179,16 @@ func _play_player_once(anim: BanReader.ParsedAnimation, fade_in_ms: float = Clip
 	if frames <= 1:
 		return 0.0
 	_player_one_shot = anim
-	_player_one_shot_start = _player_anim_time
+	# Round 894: the clip's clock stands at its first frame while it fades in
+	# (ClipMixer, READ 0xc749a0), so its own time -- the sounds' keys, its
+	# end -- starts when the fade-in is over.
+	_player_one_shot_start = _player_anim_time + fade_in_ms / 1000.0
 	_player_one_shot_loop = false
 	# Round 808: its fades in the mixer (_mix_player). The default is the
-	# states' (0 in, 200 out: a sit, a stand, a hit); a skill's own fades
-	# (state 2, through +0x9c slots 0x84/0x88) are not read, and take it too.
+	# states' (0 in, 200 out: a sit, a stand, a hit); a skill decoration's
+	# clip passes ClipMixer.SKILL_IN_MS / SKILL_OUT_MS (round 894, READ).
 	_player_shot_fades = Vector2(fade_in_ms, fade_out_ms)
-	return anim.duration_seconds()
+	return anim.duration_seconds() + fade_in_ms / 1000.0
 
 ## skilleffect.txt's skillaniset rows, from the one shared parse.
 func _skill_anisets() -> Dictionary:
@@ -15684,9 +15712,11 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 		if entry != null:
 			var swing := _body_animation_for(_player_body, entry.action_type, _player_weapon_group)
 			if swing != null:
-				_player_swing_until = Time.get_ticks_msec() + int(_play_player_once(swing) * 1000.0)
+				_player_swing_until = Time.get_ticks_msec() + int(_play_player_once(swing,
+					ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS) * 1000.0)
 			var hit_ms := entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
-			lands_after = float(hit_ms) / 1000.0 if hit_ms > 0 else 0.0
+			# Round 894: after the clip's 200 ms fade-in (ClipMixer.SKILL_IN_MS).
+			lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms > 0 else 0.0
 	if body != null:
 		var dir := Vector2(body.position.x, body.position.z) - Vector2(player.position.x, player.position.z)
 		if not dir.is_zero_approx():
@@ -16410,7 +16440,7 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 		if manim != null and is_instance_valid(e["skel"]):
 			print("CAST ANIM: %s %s action type %d on a monster%s" % [e["code"], SkillAudio._phase_name(phase),
 				action_type, " looping" if loop else ""])
-			_play_once(e["skel"], manim)
+			_play_once(e["skel"], manim, false, ClipMixer.SKILL_IN_MS / 1000.0)
 			_mark_one_shot_loop(e["skel"], loop)
 		return
 	if body == "":
@@ -16424,7 +16454,7 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 		action_type, e["group"], _body_animation_path(body, action_type, String(e["group"])), " looping" if loop else ""])
 	if bool(e["own"]):
 		_last_combat_time = _player_anim_time
-		_play_player_once(anim)
+		_play_player_once(anim, ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS)
 		# Only the clip the decoration started repeats (finding 4): a refused
 		# start (a held die pose) leaves the held clip alone.
 		if _player_one_shot == anim:
@@ -16433,7 +16463,7 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 	else:
 		var skel = e["skel"]
 		if skel != null and is_instance_valid(skel):
-			_play_once(skel, anim)
+			_play_once(skel, anim, false, ClipMixer.SKILL_IN_MS / 1000.0)
 			_mark_one_shot_loop(skel, loop)
 			# Round 808: a player's attack state arms its stance.
 			_arm_other_stance(int(e.get("character", -1)))
@@ -22887,7 +22917,7 @@ func _qa_mobs_act() -> void:
 				"stand":
 					_set_monster_gait(id, BsrReader.AnimationEntry.TYPE_STAND)
 				"attack":
-					_play_monster_action(id, BsrReader.AnimationEntry.TYPE_ATTACK)
+					_play_monster_action(id, BsrReader.AnimationEntry.TYPE_ATTACK, false, MONSTER_SWING_LEAD)
 				"die":
 					_begin_monster_death(id)
 
@@ -34483,10 +34513,17 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	if swing_entry != null:
 		var swing := _body_animation_for(_player_body, swing_entry.action_type, _player_weapon_group)
 		if swing != null:
-			swing_seconds = _play_player_once(swing)
+			# Round 894: a plain swing is its weapon's base attack skill's
+			# decoration, its SHOT clip faded in over 200 ms with the clock
+			# standing (ClipMixer.SKILL_IN_MS, READ).
+			swing_seconds = _play_player_once(swing, ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS)
 			_player_swing_until = Time.get_ticks_msec() + int(swing_seconds * 1000.0)
 		var hit_ms := swing_entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
-		lands_after = float(hit_ms) / 1000.0 if hit_ms > 0 else 0.0
+		# Round 894: the blow lands at the clip's first hit event, 200 ms of
+		# fade-in later than its key time (READ, ClipMixer.SKILL_IN_MS) --
+		# MEASURED on the sword, its bar falls about 0.5 s after the attack's
+		# message, where this client showed it at 0.2 s.
+		lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms > 0 else 0.0
 	# Round 786: each hit of the swing draws its own number at its own hit
 	# event (FUN_00a49290 per entry, READ); the later hits' offsets from the
 	# first.
@@ -34696,7 +34733,15 @@ func _monster_strike_seconds(monster_id: int, action_type: int = BsrReader.Anima
 	if strike == null:
 		return 0.0
 	var ms := strike.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
-	return float(ms) / 1000.0 if ms > 0 else 0.0
+	# Round 894: the swing is a decoration clip, played with its 200 ms
+	# fade-in (MONSTER_SWING_LEAD): its blow lands that much after the key.
+	return (ClipMixer.SKILL_IN_MS + float(ms)) / 1000.0 if ms > 0 else 0.0
+
+## Round 894: a monster's swing is its skill's decoration clip, faded in over
+## 200 ms with the clock standing (ClipMixer.SKILL_IN_MS, READ: the 0xB070
+## handler FUN_008a5fd0 starts every caster's decoration alike, with no
+## player test) -- its blow on the player lands 200 ms after the key time.
+const MONSTER_SWING_LEAD := ClipMixer.SKILL_IN_MS / 1000.0
 
 ## The counterattack `result` reports, drawn `lands_after` seconds from now,
 ## when the player's own blow lands: from the zone's OpMonsterAttacked if it
@@ -34744,7 +34789,7 @@ func _draw_counter_from_result(monster: int, result: CombatNet.AttackResult) -> 
 		var wall_after := 0.0
 		if monster != -1:
 			wall_after = _monster_strike_seconds(monster)
-			_play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK)
+			_play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK, false, MONSTER_SWING_LEAD)
 		var own_key := _fx_owner_key(_own_id(), SkillNet.OWNER_CHARACTER)
 		_after(wall_after, _draw_wall_blow.bind(player, own_key, result.wall, monster, "the player (from the result)"))
 		return
@@ -34756,7 +34801,7 @@ func _draw_counter_from_result(monster: int, result: CombatNet.AttackResult) -> 
 		if OS.get_environment("OPENSRO_QA_ATTACK") != "" and monster != _last_attack_target:
 			print("World3D: counter-swing by monster %d (now targeting %d) -- animating %d" % [
 				monster, _last_attack_target, monster])
-		_play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK)
+		_play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK, false, MONSTER_SWING_LEAD)
 	_after(strike_after, func() -> void:
 		# The hit reaction -- or the held die clip when this blow left the
 		# player dead (round 548).
@@ -35128,7 +35173,7 @@ func _play_monster_swing(attacked: CombatNet.MonsterAttacked, target: Node3D) ->
 		var clip_type := _shot_clip_type(code)
 		if clip_type < 0 or _monster_action_seconds(monster, clip_type) <= 0.0:
 			clip_type = BsrReader.AnimationEntry.TYPE_ATTACK
-		var clip_seconds := _play_monster_action(monster, clip_type)
+		var clip_seconds := _play_monster_action(monster, clip_type, false, MONSTER_SWING_LEAD)
 		_monster_swing_until[monster] = Time.get_ticks_msec() + int(clip_seconds * 1000.0)
 		strike_after = _monster_strike_seconds(monster, clip_type)
 		# Round 809: the swing is a skill decoration, as every cast is (READ,
@@ -39006,7 +39051,7 @@ func _player_world_height() -> float:
 
 ## Plays one of a monster's own animations by action type, once. Returns
 ## its length in seconds, 0 if the monster has no such animation.
-func _play_monster_action(monster_id: int, action_type: int, hold: bool = false) -> float:
+func _play_monster_action(monster_id: int, action_type: int, hold: bool = false, lead_in: float = 0.0) -> float:
 	var assembled: SkinnedBsrAssembler.AssembledCharacter = _monster_assembled.get(monster_id)
 	if assembled == null or _data_pk2 == null:
 		return 0.0
@@ -39017,7 +39062,7 @@ func _play_monster_action(monster_id: int, action_type: int, hold: bool = false)
 	var anim := SkinnedBsrAssembler.animation_for(_data_pk2, assembled, action_type)
 	if anim == null:
 		return 0.0
-	return _play_once(assembled.skeleton, anim, hold)
+	return _play_once(assembled.skeleton, anim, hold, lead_in)
 
 ## How long _play_monster_action(monster_id, action_type) would run, without
 ## playing it: the same lookup, and 0 wherever _play_once would play nothing

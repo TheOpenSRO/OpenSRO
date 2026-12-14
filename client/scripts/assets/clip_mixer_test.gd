@@ -94,6 +94,19 @@ func _test_shots() -> void:
 	m.play_once(die, 0.0, 200.0, 1.0, true)
 	m.step(2000.0)
 	_check(is_equal_approx(_w(m, die), 1.0), "a held one-shot (OURS) never fades")
+	# Round 894 (READ 0xc749a0): the clock stands at the first frame while a
+	# one-shot fades in; the frame the fade ends plays what is left of it.
+	var swing := _clip(1133, 0, 10, false)
+	var n := ClipMixer.new()
+	n.play_once(swing, ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS)
+	n.step(150.0)
+	_check(n.time_ms(swing) == 0.0 and is_equal_approx(_w(n, swing), 0.75),
+		"150 ms into a 200 ms fade-in: weight 0.75, still on its first frame (t %.1f)" % n.time_ms(swing))
+	n.step(100.0)
+	_check(is_equal_approx(n.time_ms(swing), 50.0) and _w(n, swing) == 1.0,
+		"the frame the fade ends: weight 1 and the rest of the frame played, t 50 (t %.1f)" % n.time_ms(swing))
+	n.step(1083.0)
+	_check(is_equal_approx(n.time_ms(swing), 1133.0), "its end comes 200 ms after its length")
 
 func _test_mix() -> void:
 	var sk := Skeleton3D.new()

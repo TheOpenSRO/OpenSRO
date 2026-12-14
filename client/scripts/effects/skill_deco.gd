@@ -38,6 +38,12 @@ class_name SkillDeco
 ##   (0xB071 kind 1, FUN_00a56680 -> FUN_00a53090) forces SHOT -- `shot()`;
 ## - past SHOT the decoration ends (FUN_00a4ffe0) and every hit not yet shown
 ##   is applied (FUN_00a50a00).
+## - round 894: each phase's clip is played with a 200 ms fade-in (vslot
+##   0xb4(group, type, 200, 200, ...)), and a one-shot's clock stands at its
+##   first frame while it fades in (CRTAniOneShot vslot_002, 0xc749a0; READ,
+##   ClipMixer) -- so the clip's events, and its end, come CLIP_IN_MS after
+##   the phase began, not at their key times. Group 0 is not delayed: it fires
+##   as the phase is entered.
 ## HERE the READY clip plays once and the WAIT clip loops under it from its
 ## end (INFERRED: retail starts WAIT first and READY over it with the same
 ## vslot; the order the body shows them in was not read), and a deco with a
@@ -67,6 +73,10 @@ const READY := 0
 const WAIT := 1
 const SHOT := 2
 const DONE := 3
+
+## A phase clip's fade-in, during which its clock stands still (round 894,
+## READ: ClipMixer.SKILL_IN_MS).
+const CLIP_IN_MS := 200
 
 ## The record's start plan (see the header). {"kind": "none"} (no clip, no
 ## effect: the record names nothing, or there is no record), else
@@ -201,8 +211,9 @@ func _enter(p: int, now_ms: int) -> void:
 		var info: Dictionary = clip_info.call(t) if clip_info.is_valid() else {}
 		if not info.is_empty():
 			_pending.append(["clip", p, t, false])
-			_clip_ms = maxi(int(info.get("ms", 0)), 0)
-			_events = (info.get("events", []) as Array).duplicate()
+			_clip_ms = CLIP_IN_MS + maxi(int(info.get("ms", 0)), 0)
+			for ev in (info.get("events", []) as Array):
+				_events.append(CLIP_IN_MS + int(ev))
 			_events.sort()
 	if p == WAIT and t >= 0:
 		held_wait = true

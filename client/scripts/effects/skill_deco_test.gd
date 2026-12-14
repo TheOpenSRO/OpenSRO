@@ -74,17 +74,21 @@ func _test_timeline() -> void:
 	var d = D.new(1, p, _clips, 1000, 3000)
 	var a0: Array = _kinds(d.tick(1000))
 	_check(a0 == ["clip:0:41", "group:0:0"], "start: READY's clip and its group 0 (got %s)" % str(a0))
-	var a1: Array = _kinds(d.tick(1399))
-	_check(a1.is_empty(), "READY holds for its clip (got %s)" % str(a1))
-	var a2: Array = _kinds(d.tick(1400))
+	# Round 894: each phase clip's clock stands through its 200 ms fade-in
+	# (SkillDeco.CLIP_IN_MS, READ): READY's 400 ms clip ends at 600.
+	var a1: Array = _kinds(d.tick(1599))
+	_check(a1.is_empty(), "READY holds for its fade-in and its clip (got %s)" % str(a1))
+	var a2: Array = _kinds(d.tick(1600))
 	_check(a2 == ["clip:1:92:loop", "group:1:0"], "READY's end: the WAIT loop and its group 0 (got %s)" % str(a2))
 	_check(_kinds(d.tick(2999)).is_empty() and d.phase == D.WAIT, "WAIT holds until the act or its due time")
 	var a3: Array = _kinds(d.tick(3000))
 	_check(a3 == ["clip:2:27", "group:2:0"], "due: SHOT -- its clip, group 0; the loops are kept (got %s)" % str(a3))
-	var a4: Array = _kinds(d.tick(3300))
-	_check(a4 == ["group:2:1"], "the SHOT clip's first hit event fires group 1 (got %s)" % str(a4))
-	var a5: Array = _kinds(d.tick(4000))
-	_check(a5 == ["group:2:2", "stop_loops", "end"], "its second event, then its end ends the decoration (got %s)" % str(a5))
+	_check(_kinds(d.tick(3499)).is_empty(), "the SHOT clip's 300 ms event waits out the 200 ms fade-in")
+	var a4: Array = _kinds(d.tick(3500))
+	_check(a4 == ["group:2:1"], "the SHOT clip's first hit event fires group 1 at 200 + 300 (got %s)" % str(a4))
+	_check(_kinds(d.tick(4199)) == ["group:2:2"], "its second event at 200 + 700")
+	var a5: Array = _kinds(d.tick(4200))
+	_check(a5 == ["stop_loops", "end"], "its end, 200 + 1000, ends the decoration (got %s)" % str(a5))
 	_check(d.is_done(), "the decoration is done")
 
 ## The WAIT hold: shot() ends it; no due time holds it for good.
@@ -111,6 +115,10 @@ func _test_wait_hold() -> void:
 	var a2: Array = _kinds(f.tick(0))
 	_check(a2 == ["group:0:0", "group:1:0", "clip:2:26", "group:2:0"],
 		"a SHOT-only skill goes to SHOT at once, READY's and WAIT's group 0 on the way (got %s)" % str(a2))
+	# Round 894: a plain swing's blow (its hit event at 200) lands at 400.
+	_check(_kinds(f.tick(399)).is_empty(), "a swing's hit event waits out the 200 ms fade-in")
+	_check(_kinds(f.tick(400)) == ["group:2:1"], "and fires at 200 + 200")
+	_check(_kinds(f.tick(700)) == ["stop_loops", "end"], "the swing ends at 200 + 500")
 
 ## A body with none of the clips: the phases advance at once.
 func _test_no_clips() -> void:
