@@ -7642,8 +7642,12 @@ original game as much as possible". Kept as they are (OURS): round 893's loot-wi
 
 - Server: `go build ./...`, `go vet`, `gofmt -l` (nothing), `go test -count=1 ./...` -- 100
   packages ok, on the merged tree.
-- Client: `check` ALL LOAD (1186 scripts, 9 scenes); `tests` 456 suites, every one passing (the
-  known load-flaky `buff_persist_test` and `seated_spawn_test` pass alone).
+- Client: `check` ALL LOAD (1186 scripts, 9 scenes); `tests` 456 suites, 2 failing under the box's
+  load -- `crowd_main_thread_test` and `seated_spawn_test`, the known load-flaky ones -- both ALL
+  PASS alone.
+- Perf gate (`--base b459b3d1 --sites jangan,mobs --frames 40000`, median of 3, 1280x720): every
+  number SAME -- jangan frame 0.94 / 0.93 ms, entry 8510 / 8525 ms, freeze 2833 / 2850 ms, 5 / 5
+  hitches; mobs frame 1.10 / 1.13 ms, entry 8647 / 9069 ms, freeze 2781 / 2874 ms, 5 / 5 hitches.
 
 ## Eight-hundred-and-ninety-third round: players drop items and gold on the ground, item buffs wait out a relog with their time paused, the resurrection scroll and speed items checked, and a kill's gold waits for the killing blow
 
