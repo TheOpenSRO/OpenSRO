@@ -426,7 +426,9 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	blow := resolveBlow(
 		base, playerMitigationPercent(ctx, opponent.CharacterID, eq, items, false), armor,
 		combat.EvadedChance(attackerCritical(ctx, characterID, eq, items), playerEvadeCrit(ctx, opponent.CharacterID, eq)),
-		combat.EvadedChance(defenderBlock(ctx, opponent.CharacterID, eq, items), playerEvadeBlock(ctx, characterID, eq)),
+		// Round 894: the block bonus by the swing's type, the attacker's
+		// base attack row's mask (plainSwingOf).
+		combat.EvadedChance(defenderBlock(ctx, opponent.CharacterID, eq, items, plainSwingOf(ctx, characterID, eq, items).atk), playerEvadeBlock(ctx, characterID, eq)),
 		atkLevel, defLevel, characterID, opponent.CharacterID)
 	damage := blow.Damage
 	// The opponent's damage-taken multiplier (round 838, applyPlayerTaken):

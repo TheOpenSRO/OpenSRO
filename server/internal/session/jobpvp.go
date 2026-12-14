@@ -221,7 +221,7 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 		r := t.cos.row
 		cosWorld.mu.Unlock()
 		defLevel, def, defPct, block = r.Level, r.Defense(), float64(r.Level), r.Block()
-		parry = float64(combat.MonsterRate(r.Level))
+		parry = cosParryRate(r) // round 894: its col 75, not MonsterRate
 		critEvade = monsterEvasion
 	} else {
 		defLevel = t.owner.Level
@@ -240,8 +240,10 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 			return nil, err
 		}
 		defPct = playerMitigationPercent(ctx, t.char, d.eq, d.items, magical)
-		block = defenderBlock(ctx, t.char, d.eq, d.items)
-		parry, _ = defenderParryRate(ctx, t.char, d.eq, d.items)
+		block = defenderBlock(ctx, t.char, d.eq, d.items, terms.attackType)
+		// Round 894: the defender's whole parry rate, 10 + level + armour
+		// (playerEra); the armour term alone was taken as the rate.
+		parry = playerEra(ctx, t.char, defLevel, d.eq, d.items)
 		critEvade = playerEvadeCrit(ctx, t.char, d.eq)
 	}
 	critChance := 0

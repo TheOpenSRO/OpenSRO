@@ -114,8 +114,8 @@ type monsterSpec struct {
 	// monsters here, not a law of the table: it holds for only ~37 % of the
 	// retail characterdata's monster rows (round 380). Read cols 75 and 77 for
 	// the new row. Col 76 ('bri', blocking) is 0 for all eleven and non-zero on
-	// 939 rows table-wide, so a blocking species also needs a mechanic OpenSRO
-	// does not have yet.
+	// 939 rows table-wide; from round 894 combatSpeciesOf hands it to combat,
+	// so such a species blocks.
 	// AttackReuseMs / AttackRange are the primary attack skill's ReuseDelay
 	// and Range (characterdata col 83 -> skilldata columns 14 and 21), read
 	// from the retail tables 2026-09-19 (round 254): the monster cannot strike
@@ -158,9 +158,10 @@ type monsterSpec struct {
 	// Block is the species' block chance, characterdata col 76 ('bri',
 	// param 10): 0 for all eleven roster species (READ, so it is not typed
 	// below), 20 on 938 other monster rows. The species table (round 654)
-	// carries it for every species, but combatSpeciesOf does NOT hand it to
-	// combat yet: docs/TODO.md's "A blocked hit with a skill percentage deals
-	// 1, not 0" is to be fixed before any spawned monster blocks.
+	// carries it for every species, and combatSpeciesOf hands it to combat
+	// from round 894: a blocked hit is kind 2 with no damage and no state
+	// (session.castContext.strike, the plain swing's hits included), so the
+	// "deals 1, not 0" departure docs/TODO.md held it back for is gone.
 	Block int
 	// HitRate and ParryRate are characterdata cols 77 and 75 (round 875,
 	// combat.Monster.HitRate); 0 for the typed roster, which takes
@@ -647,7 +648,7 @@ func combatSpeciesOf(spec monsterSpec) combat.Species {
 	}
 	return combat.Species{Name: spec.Name, CodeName: spec.CodeName, RefObjID: spec.RefObjID, Level: spec.Level, Rarity: spec.Rarity, BCRadius: bc, AttackReuseMs: spec.AttackReuseMs, AttackRange: spec.AttackRange,
 		AttackMin: spec.AttackMin, AttackMax: spec.AttackMax, Skills: spec.Skills,
-		GoldMin: spec.GoldMin, GoldMax: spec.GoldMax, Critical: spec.Critical,
+		GoldMin: spec.GoldMin, GoldMax: spec.GoldMax, Critical: spec.Critical, Block: spec.Block,
 		HitRate: spec.HitRate, ParryRate: spec.ParryRate,
 		WalkSpeed: spec.WalkSpeed, RunSpeed: spec.RunSpeed,
 		ExpToGive: spec.ExpToGive, HasExpToGive: spec.HasExpToGive,

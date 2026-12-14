@@ -101,17 +101,17 @@ func TestMonsterBlowTakesTheCentre(t *testing.T) {
 	// A level-1 monster striking for 100..200. Its attack rate is 2*1+25 = 27.
 	m := combat.Monster{Level: 1, AttackMin: 100, AttackMax: 200, Attack: 7}
 
-	// An UNARMOURED-in-data player: no parry, so the uniform fallback, which
-	// under the nil generator is the maximum. This is the guard that keeps
-	// deployments whose item table predates itemdata col 68 exactly as they
-	// were.
+	// No era at all -- the defender's equipment could not be read -- takes
+	// the uniform fallback, which under the nil generator is the maximum.
+	// Round 894: a naked character is NOT this case; its era is 10 + level
+	// (TestRound894NakedPlayerIsCentred).
 	if got := monsterBlow(m, 1, 0); got != 200 {
 		t.Errorf("no parry data: blow = %d, want the uniform fallback's 200", got)
 	}
 
 	// A well-armoured player: parry 60 gives era = 10 + 1 + 60 = 71, so the
 	// centre is 27/71 * 0.5 = 19.0 %, and the blow is 100 + 0.190*100 = 119.
-	if got := monsterBlow(m, 1, 60); got != 119 {
+	if got := monsterBlow(m, 1, combat.CharacterRate(1, 60)); got != 119 {
 		t.Errorf("armoured: blow = %d, want 119 (centre 19.0 %%)", got)
 	}
 
@@ -119,7 +119,7 @@ func TestMonsterBlowTakesTheCentre(t *testing.T) {
 	// 103.8 %, which clamps to the ceiling 90 % -> 190. The clamp is REACHABLE
 	// on the monster's side in a way it never is on the player's, because a
 	// monster out-rates a lightly armoured character badly.
-	if got := monsterBlow(m, 1, 2); got != 190 {
+	if got := monsterBlow(m, 1, combat.CharacterRate(1, 2)); got != 190 {
 		t.Errorf("barely armoured: blow = %d, want 190 (centre clamped to 90 %%)", got)
 	}
 

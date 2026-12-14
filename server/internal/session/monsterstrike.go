@@ -480,21 +480,17 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 	if swung.AttackMax > 0 {
 		// WHERE in that range the blow lands is the same centre-biased
 		// roll the player's attack takes, with the sides swapped: the
-		// monster's attack rate (2*level + 25) against the player's parry.
-		//
-		// Guarded the same way, and for the same reason: a player with no
-		// armour parry at all means an item table imported before itemdata
-		// col 68 existed, and treating that as a real zero would put every
-		// monster blow at the 90 % ceiling on exactly the deployments that
-		// have imported least.
-		parry, perr := defenderParryRate(ctx, characterID, eq, items)
-		if perr != nil {
-			parry = 0
-		}
-		raw = monsterBlow(swung, playerLevel, parry)
+		// monster's attack rate (its col 77 through its debuffs,
+		// monsterAttackRate) against the player's whole parry rate, 10 +
+		// level + armour (playerEra). Round 894: the armour term alone
+		// used to stand in for the rate, and a 0 there took the uniform
+		// roll -- every naked character -- where the engine's p9 is 10 +
+		// level (READ, Formula_DamageCentrePercent s:0x40fdd0).
+		era := playerEra(ctx, characterID, playerLevel, eq, items)
+		raw = monsterBlow(swung, playerLevel, era)
 		// Round 880: each further blow of a multi-hit skill rolls its own
 		// place in the range (rollAgain, below).
-		rollAgain = func() int { return monsterBlow(swung, playerLevel, parry) }
+		rollAgain = func() int { return monsterBlow(swung, playerLevel, era) }
 	}
 	// The player's side of the SAME mitigation the monster gets, through
 	// the same function -- percentage term first, then the flat absorb.
@@ -538,11 +534,16 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 	// Otherwise the blow lands as below. The wall is looked for first
 	// (round 640's review): monsterBlowType reads the skill table, which a
 	// blow on an unwalled player never needs.
+	// Round 894: the monster's critical with its skill's 'cr', physical
+	// blows only (monsterCritChance) -- computed once a swing, as the engine
+	// computes it once a cast before its target loop (READ s:0x58e5f0), and
+	// shared by the wall and the target.
+	critChance := monsterCritChance(monster, skill, playerEvadeCrit(ctx, characterID, eq))
 	var wallCrit bool
 	if buffBooks.HoldsWall(characterID) {
 		hit, ok := buffBooks.HitWall(characterID, monsterBlowType(ctx, monster, skill), func(w buff.Wall) int {
 			b := resolveBlow(raw, float64(w.DefPct), w.Def,
-				combat.EvadedChance(monster.Critical, playerEvadeCrit(ctx, characterID, eq)), 0,
+				critChance, 0,
 				monster.Level, playerLevel, monster.ID, characterID)
 			wallCrit = b.Critical
 			return b.Damage
@@ -566,21 +567,19 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 			return out, nil
 		}
 	}
-	critChance := combat.EvadedChance(monster.Critical, playerEvadeCrit(ctx, characterID, eq))
-	if magical {
-		critChance = 0
-	}
 	// Round 875: the skill's 'att' percentage applies after the mitigation and
 	// before the critical, the level term and the floor band
 	// (combat.ResolveSkillBlow).
 	mitigation := playerMitigationPercent(ctx, characterID, eq, items, magical)
-	blockChance := combat.EvadedChance(defenderBlock(ctx, characterID, eq, items), monsterEvasion)
+	// The player's block with the bonus the blow's type selects (p136..139,
+	// round 894; the zero skill's mask is unknown and keeps p136).
+	blockChance := combat.EvadedChance(defenderBlock(ctx, characterID, eq, items, at), monsterEvasion)
 	counter := resolveSkillBlow(raw, skill.AttPercent, mitigation, armor,
 		critChance, blockChance,
 		monster.Level, playerLevel, monster.ID, characterID)
 	incoming := counter.Damage
 	// The defender's damage-taken multiplier (round 838, applyPlayerTaken):
-	// a monster's blow is physical here, p174 (defenderBlock's p136 too).
+	// a monster's blow is physical here, p174.
 	if !counter.Blocked {
 		incoming = applyPlayerTaken(characterID, false, incoming)
 	}

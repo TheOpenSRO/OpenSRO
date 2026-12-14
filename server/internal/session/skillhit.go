@@ -132,8 +132,9 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	bonus := combat.SkillLevelPenalty(c.terms.damageBonus, c.level, m.Level)
 	def, defPct := monsterDefence(m)
 	// The monster's own block and parry through its debuffs (p10, p9 on its
-	// book: Water Cancel's 'terd', ...).
-	blockChance := combat.EvadedChance(monsterStat(m.ID, buff.ParamBlock, m.Block), playerEvadeBlock(c.ctx, c.casterID, d.eq))
+	// book: Water Cancel's 'terd', ...); the block with the bonus the
+	// blow's type selects (round 894, monsterBlockChance).
+	blockChance := monsterBlockChance(m, c.terms.attackType, playerEvadeBlock(c.ctx, c.casterID, d.eq))
 	parry := float64(monsterStat(m.ID, buff.ParamParry, int(combat.MonsterParryRate(m))))
 	c.kindIn.TargetCodeName = m.CodeName
 	perHitFixed, fixed := combat.FixedDamagePerHit(combat.SelectDamageKind(c.kindIn), m.CodeName)
