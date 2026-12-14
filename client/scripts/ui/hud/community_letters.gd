@@ -340,7 +340,7 @@ static func row_bold(row: Control) -> bool:
 	var c := TwoDtBuilder.child(row, ROW_SENDER)
 	var label := c.get_node_or_null(TwoDtBuilder.TEXT_NODE) as Label if c != null else null
 	return label != null and label.has_theme_font_override("font") and \
-		label.get_theme_font("font") != label.get_meta(TwoDtBuilder.META_CAPTION_FONT, null)
+		(not label.has_meta(TwoDtBuilder.META_CAPTION_FONT) or label.get_theme_font("font") != label.get_meta(TwoDtBuilder.META_CAPTION_FONT))
 
 func select(index: int) -> void:
 	selected = index
