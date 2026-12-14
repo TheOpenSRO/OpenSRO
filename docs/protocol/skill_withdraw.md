@@ -2,7 +2,7 @@
 
 A whole system, recovered 2026-09-17, that this project had no trace of.
 Implemented as far as it can be in `server/internal/skill/withdraw.go` — the
-cost formula is exact; OpenSRO offers no withdrawal feature yet.
+cost formula is exact. Round 895 built the feature (the last section).
 
 ## How it was found
 
@@ -124,7 +124,7 @@ own curve rather than a hand-written table. That also means the gold table is
 load-bearing for two unrelated systems, which raises the value of proving the
 `levelgold.txt` join.
 
-## Not recovered
+## Not recovered (as of 2026-09-17; round 895 closed it, below)
 
 - **`FUN_0059f7b0`**, which raises `0x7805 NOT_ENOUGH_POTION` and `0x7806
   DEPENDANCY_LIMIT`. The item a withdrawal consumes, and the rule that stops you
@@ -132,3 +132,68 @@ load-bearing for two unrelated systems, which raises the value of proving the
 - **What sets `flags & 1`**, i.e. when a withdrawal is free.
 - The roles of the other three functions in the range (`0059f610`, `0059f8b0`,
   `0059fd60`); only `0059f410` was read.
+
+## Round 895: the rest READ, and the feature built
+
+The "Not recovered" list above is closed: round 895 read the four functions,
+the wire and the client's windows, and OpenSRO now offers the withdrawal
+(`server/internal/session/skillwithdraw.go`, the client's
+`SkillWithdrawNet` / `SkillRemovalBox`). Addresses: s: the game server,
+c: the client.
+
+**Wire.**
+
+| op | dir | body | READ |
+|---|---|---|---|
+| `0x7202` | C->S | `u32 potion item id, u32 skill id, u8 target level` | sender c:0x820e30, handler s:0x5169d0 |
+| `0x7203` | C->S | `u32 potion item id, u32 mastery id, u8 target level` | sender c:0x820f10, handler s:0x516bb0 |
+| `0xB202` | S->C | `{u8 1, u32 id}` or `{u8 2, u16 code}` | s:0x516b54, s:0x59edc0 case 2; client c:0x880db0 |
+| `0xB203` | S->C | `{u8 1, u32 mastery, u8 level}` or `{u8 2, u16 code}` | s:0x516d4b, s:0x59edc0 case 3; client c:0x880e90 |
+| `0x3204` | S->C | empty: the herbalist's withdrawal window | client c:0x87fe00 |
+
+The success id of `0xB202` is the skill's new level, or the level that was
+learned when the skill is forgotten (target 0). The client shows no line on a
+success; a refusal shows `UIIT_MSG_WITHDRAW_SKILL_FAIL_*` through
+FUN_00778190(8, code, ...).
+
+**The potion decides the flags** (s:0x516a5f..0x516b12, by code name):
+`ITEM_QSP_ALL_POTION_1_01` (the herbalist's) is flags 3 -- charged and
+consuming, 80 % of the SP back; `ITEM_MALL_SKILL_RESTORATION_POTION` and
+`ITEM_QNO_RM_OLDWOMAN_2_02` are flags 6 -- consuming, free, all the SP back.
+Any other item gets no reply. `flags & 1` is the gold, `& 2` the potions,
+`& 4` the whole refund; without bit 2 the refund is `sp - (sp*20)/100`.
+
+**The skill's validator (s:0x59f410), in order:** not learned 0x7801; a
+target that is not below the level 0x7802; charged: a zero price 0x7803, too
+little gold 0x7804; fewer than one level 0x7803; fewer potions than levels
+0x7805; another learned skill needing the group (ReqLearn_Skill1..3) refuses a
+forget outright and a target below its needed level 0x7806. The executor
+(s:0x59f8b0) sums the removed levels' ReqLearn_SP (0 refuses 0x7803), ends the
+skill's buffs and its passive, sets the new level, takes one potion a level
+from the bag, the gold, and adds the SP.
+
+**The mastery's (s:0x59f610 / s:0x59fd60):** not learned 0x7801; the target
+0x7802; charged, the price `sum over L = target..cur-1 of
+trunc((L/10 + 1) * goldMin*100 + 0.5)` (s:0x410df0) with 0x7803 / 0x7804; with
+`& 2` the levels and potions (0x7803 / 0x7805); a learned skill of the mastery
+needing a level above the target 0x7806. The SP back is leveldata's column 2
+for L = cur-1 down to max(target, 1).
+
+**The client.** The herbalist's talk (id 10, `CQSP_ALL_POTION_1` choice 6)
+sends `0x3204` when the player holds the potion (s:0x88b8a5); the client
+selects it, closes the talk and opens the withdrawal window as type 2
+(FUN_0079b690(1, 2)). A bag right click on the two other potions opens it as
+type 3 and sends nothing (IFSlotWithHelp::FUN_00676570). The window is
+ginterface.txt's `SkillWithdrawal` around the skill window; a skill slot
+(c:0x6a0700) or the mastery's level-up control (c:0x69bca0) opens
+CIFSkillRemovalBox (`resinfo\ifskillremovalbox.txt`): n levels picked with the
+arrows up to `min(dependency limit, potions held)` (c:0x7073c0), the SP shown
+at 80 % in type 2 with the gold (c:0x706fb0), OK sends with target `cur - n`
+and hides (c:0x706e20).
+
+**OpenSRO's choices (OURS)**, each in the code's comments: the herbalist's
+talk opens the window directly (its quest talk is not shown; nothing is sent
+without the potion); the bag, the gold, the skill points and the stats are
+pushed with OpenSRO's own packets; a store failure answers 0x7803; the removal
+box's frame and size; a left click on a learned skill opens the box in the
+withdrawal window.

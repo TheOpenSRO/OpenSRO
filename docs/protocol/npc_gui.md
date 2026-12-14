@@ -539,8 +539,10 @@ OpenSRO now runs the NPC select, open and end on the retail opcodes. The server'
   - The client's `0xb046` handler shows nothing for id 2.
 - **What id 10 opens:** `0x7046 {10}` is answered `{1, 2}` with mode 5 and raises event `0x12` on the
   NPC. Its subscriber `CQSP_ALL_POTION_1` (`0x88b7be`) runs the withdrawal after testing level 20
-  again. OpenSRO has no skill withdrawal: the answer and the mode are the original's, and nothing
-  more happens (OURS). The client's line says "not available yet".
+  again. Round 895: when the player holds `ITEM_QSP_ALL_POTION_1_01` the subscriber sends `0x3204`
+  (s:0x88b8a5) and the client opens the withdrawal window as type 2 (c:0x87fe00); OpenSRO sends it
+  right after the `{1, 2}` answer and skips the quest talk (OURS), and without the potion nothing
+  more is sent (OURS; the original shows a quest talk). `docs/protocol/skill_withdraw.md` has the rest.
 
 **The menu from the set** (`NpcServiceReader.services_from_ids`) follows `FUN_00700440`'s order
 exactly, each line with `FUN_006fcd60`'s token (§1's table). It adds three findings, each READ:

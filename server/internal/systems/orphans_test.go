@@ -63,7 +63,8 @@ var knownOrphans = map[string]string{
 	"ForcedGraduationLevel": "round 865: the 41 / 61 floors named by their role (0x7476's forced graduation); the handler tests them through MeetsMembershipLevel, academy_test.go holds the two together.",
 	"OffsetOf":              "round 865: persistence's column catalogue (the recovered struct offsets), read by its own tests; persistence left the parked list for AcademySchema.",
 	"ColumnAt":              "round 865: the reverse of OffsetOf, the same catalogue, read by its own tests.",
-	"DecodeHwan":            "round 860: 0x304E kind 4 (violet hwan orbs) wire decoder, the client's side; hwan860_test.go checks EncodeHwan with it.",
+	"DecodeHwan":            "round 860: 0x304E kind 4 (violet hwan orbs) wire decoder, the client's side; hwan860_test.go checks EncodeHwan with it. Also this test's positive CONTROL since round 895 -- see TestOrphanDetectorIgnoresComments.",
+	"DecodeSkillPoints":     "round 895: 0x304E kind 2 (the skill points after a withdrawal's refund) wire decoder, the client's side; skillwithdraw895_test.go checks the handler's bytes with it.",
 	// Round 858: the metrics package's world collector implements
 	// prometheus.Collector; the registry calls these at every scrape.
 	"Collect":  "round 858: prometheus.Collector, called by the metrics registry at scrape time (internal/metrics/game.go).",
@@ -162,9 +163,6 @@ var knownOrphans = map[string]string{
 		"GUILD -- so it is a guild-war or siege death. OpenSRO has neither, and its only PvP is " +
 		"a consensual duel, which duel.go declines to charge for because which death kind a duel " +
 		"is has not been read. Unreachable until OpenSRO grows open-world PK, not forgotten.",
-	"WithdrawCostForLevels": "the recovered skill-reset cost formula; OpenSRO offers no " +
-		"withdrawal feature (docs/protocol/skill_withdraw.md says so in its first paragraph). " +
-		"This entry is also this test's positive CONTROL -- see TestOrphanDetectorIgnoresComments.",
 	// internal/ai, unparked in round 537 when session/monsterai.go began driving
 	// the state machine behind -monster-ai. These are the recovered rules that
 	// tick does not run yet, each with the item that will call it.
@@ -371,22 +369,23 @@ func isParkedPackage(d decl) bool {
 }
 
 // The detector must not repeat the grep's mistake of counting a name in its own
-// doc comment as a use. WithdrawCostForLevels is mentioned in exactly one place
-// besides its declaration -- the comment line above it -- and is called from
-// nowhere, so a comment-blind detector must report it and a comment-counting one
-// cannot.
+// doc comment as a use. DecodeHwan is mentioned outside its tests in exactly
+// one place besides its declaration -- the comment line above it -- and is
+// called from nowhere else, so a comment-blind detector must report it and a
+// comment-counting one cannot. (The control was WithdrawCostForLevels until
+// round 895 wired the skill withdrawal up.)
 func TestOrphanDetectorIgnoresComments(t *testing.T) {
 	orphans, nfiles := exportedOrphans(t)
 	t.Logf("parsed %d files, %d exported orphans", nfiles, len(orphans))
 
 	found := false
 	for _, d := range orphans {
-		if d.name == "WithdrawCostForLevels" {
+		if d.name == "DecodeHwan" {
 			found = true
 		}
 	}
 	if !found {
-		t.Error("WithdrawCostForLevels was not reported.\n" +
+		t.Error("DecodeHwan was not reported.\n" +
 			"It is referenced only by its own doc comment, so either the detector is counting\n" +
 			"comments as uses -- the exact bug this test exists to prevent -- or the function has\n" +
 			"since been wired up, in which case remove it from knownOrphans and pick a new control.")

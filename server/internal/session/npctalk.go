@@ -313,9 +313,14 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 	case npctalk.IDWithdrawSkill:
 		// INTERACTMODE 5 (0x5105f1); the open raises event 0x12 on the NPC
 		// (0x5105f1..0x510607), whose subscriber CQSP_ALL_POTION_1 (0x88b7be)
-		// runs the withdrawal after testing level 20 again. OpenSRO has no
-		// skill withdrawal, so nothing more happens (OURS: the answer and the
-		// mode are the original's, the withdrawal is missing).
+		// runs the withdrawal after testing level 20 again: its talk's
+		// choice 6 sends 0x3204 when the player holds a Resuscitation
+		// potion (s:0x88b8a5..0x88b8dd), below. Round 895, OURS: the quest
+		// talk in between (SN_TALK_QSP_ALL_POTION_1_07 / _00, whose texts
+		// are not in the exported tables) is skipped -- the open goes
+		// straight to the choice -- and without the potion nothing more is
+		// sent (the original's SN_TALK_COMMON_OK talk is that quest
+		// machinery too).
 		st.mode = 5
 	case 0x23:
 		// Returns without setting a mode (0x510428).
@@ -335,6 +340,10 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 	// ShowFirstTalkMenu sends as 0x30D4 when the player has talk items here.
 	if id == npctalk.IDTalk {
 		questTalkOpen(context.Background(), sess, e, entity, pl.npc.Code)
+	}
+	// Round 895 (skillwithdraw.go): the herbalist's withdrawal window.
+	if id == npctalk.IDWithdrawSkill && withdrawWindowFor(context.Background(), e.CharacterID) {
+		_ = sess.Send(&proto.Packet{Opcode: OpSkillWithdrawWindow})
 	}
 }
 

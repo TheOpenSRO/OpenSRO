@@ -2927,6 +2927,10 @@ func main() {
 		session.SkillListHandler(chars, skills),
 		session.SkillStateHandlerWithRefs(chars, skills, refItems),
 		session.RaiseMasteryHandler(chars, skills),
+		// The skill withdrawal (round 895, session/skillwithdraw.go): retail's
+		// 0x7202 / 0x7203 and their 0xB202 / 0xB203; the herbalist's 0x3204.
+		session.SkillWithdrawHandler(session.SkillWithdrawDeps{Chars: chars, Inv: inv, Items: refItems,
+			Refs: refItems, Skills: skills, Hub: hub, Logger: logger}),
 		session.PartyHandler(partyDeps),
 		session.PartyMatchHandler(partyMatchDeps),
 		session.GuildHandler(chars, guilds, hub),
