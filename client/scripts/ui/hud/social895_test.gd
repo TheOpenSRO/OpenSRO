@@ -79,7 +79,7 @@ func _test_wire() -> void:
 	_check(LetterNet.decode_block_list(PackedByteArray([2]) + _str("A") + _str("B")) == ["A", "B"], "0x00E0 {n, names}")
 	var nl := LetterNet.decode_new_letter(PackedByteArray([8]) + _str("Cid") + _u32(1907) + _u32(_date(26, 1, 2, 3, 4)))
 	_check(nl != null and nl.sender == "Cid" and nl.status == 0, "0x3B07 kind 8: a new unread letter")
-	_check(LetterNet.date_text(_date(26, 12, 14, 9, 2), "Forenoon", "Afternoon") == "26-12-14 Forenoon 09:02", "a morning date")
+	_check(LetterNet.date_text(_date(25, 3, 7, 9, 2), "Forenoon", "Afternoon") == "25-03-07 Forenoon 09:02", "a morning date")
 	_check(LetterNet.date_text(_date(26, 1, 5, 12, 30), "Forenoon", "Afternoon") == "26-01-05 Forenoon 12:30", "12:xx stays forenoon 12")
 	_check(LetterNet.date_text(_date(26, 1, 5, 13, 0), "Forenoon", "Afternoon") == "26-01-05 Afternoon 01:00", "13:00 is afternoon 01")
 	_check(LetterNet.date_key(_date(26, 1, 5, 13, 0, 10)) == LetterNet.date_key(_date(26, 1, 5, 13, 0, 50)), "the sort key ends at the minute")

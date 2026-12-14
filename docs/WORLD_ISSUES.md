@@ -7499,7 +7499,7 @@ they are (OURS, the user's decisions): round 864's free resurrection; nothing dr
   and Cancel. An empty recipient shows the top-centre banner "Enter the ID", an empty text "Write
   the note". A letter to oneself is taken: the banner "The note has been sent successfully.", the
   frame closes, the list grows. "it's a test" arrived as "it s a test". A letter to a name no
-  character has closes the frame and shows nothing at all. The row's date reads "26-12-14 Forenoon
+  character has closes the frame and shows nothing at all. The row's date reads "25-03-07 Forenoon
   09:02"; an unread row is bold and turns plain once read and the list refreshed; a new letter
   comes in at the top; a double click reads. The read view: "Read msg", "From", the text, Reply /
   Delete msg / Close; Reply gives "Write message" with the sender filled in and an empty text.
@@ -7542,7 +7542,7 @@ they are (OURS, the user's decisions): round 864's free resurrection; nothing dr
   server still refuses a quote it is sent, as the string check does (0x6410).
 - **QA (real input, a lane server, partybot as the other player).** The bot's letter: the icon
   lit in the alarm column (no quest guide up); a click on it opened the Community window on the
-  Letter tab, "Msg : 1 / 20", "Pal | 26-12-14 Afternoon 05:51" in bold. A double click: "Read msg",
+  Letter tab, "Msg : 1 / 20", "Pal | 25-03-07 Afternoon 05:51" in bold. A double click: "Read msg",
   "From Pal", "Hello from Pal"; the row turned plain after Close. Reply, "Thanks Pal" typed, Send
   msg: the banner "The note has been sent successfully." and the bot got the letter (kind 8). Send
   msg with no recipient: the banner "Enter the ID", the frame still up. Delete msg: "Will you

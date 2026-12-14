@@ -383,7 +383,7 @@ for f in skilldataenc.txt; do /tmp/pk2list -pk2 "$MEDIA" -extract "server_dep\\s
                      # own client's key tables; the plain skilldata.txt index gives 33,698, 66 of them ids retail lacks)
 /tmp/export-refdata  -mode monsters -out monsters.csv $(order characterdata.txt) levelgold.txt textdata_object.txt
                      # 7,604 monster species (round 654); the server reads it with -monsters-csv
-/tmp/export-leveldata -out leveldata.csv leveldata.txt                      # 140 levels
+/tmp/export-leveldata -out leveldata.csv -levelgold levelgold.txt leveldata.txt                      # 140 levels
 /tmp/pk2list -pk2 "$MEDIA" -extract "server_dep\silkroad\textdata\npcpos.txt" -out npcpos.txt
 /tmp/export-refdata  -mode npcpos -out npcpos.csv npcpos.txt                # 12,367 placements; the server reads it with -npcpos-csv
 for f in teleportdata.txt teleportlink.txt teleportbuilding.txt refoptionalteleport.txt; do
