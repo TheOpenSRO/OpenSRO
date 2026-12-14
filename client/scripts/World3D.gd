@@ -8649,7 +8649,11 @@ static func _frame_count(anim: BanReader.ParsedAnimation) -> int:
 ## whatever it was playing, and afterwards returns to that (or holds the
 ## last frame if `hold` is set, which a death does). Returns how long the
 ## one-shot runs, in seconds, so a caller can wait for it.
-func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: bool = false) -> float:
+## `lead_in` (seconds; round 894): a skill decoration's clip fades in with its
+## clock standing at its first frame (ClipMixer.SKILL_IN_MS, READ 0xc749a0):
+## the clip's time starts that much later, the body crossfades from what it
+## was playing into the first frame over it, and the length returned counts it.
+func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: bool = false, lead_in: float = 0.0) -> float:
 	var frames := _frame_count(anim)
 	if skeleton == null or frames <= 1:
 		return 0.0
@@ -8660,6 +8664,7 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 	# mix, ClipMixer), so a change still fading is over.
 	_pose_fades.erase(skeleton.get_instance_id())
 	var resume = null
+	var outgoing = null
 	# Round 785: EVERY entry the skeleton has goes, not the first found. A
 	# skeleton left with a second entry (MEASURED on the box: a monster's
 	# stand loop beside its hit one-shot) had the clip tick advance both each
@@ -8676,6 +8681,8 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 			# middle of.
 			if resume == null:
 				resume = entry if entry[4] else entry[6]
+			if outgoing == null:
+				outgoing = entry
 			_animated.remove_at(i)
 			continue
 		i += 1
@@ -8685,8 +8692,22 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 	# not necessarily a death -- a body whose idle was never registered (a
 	# clip of one frame, OPENSRO_NO_IDLE_ANIM) has nothing to resume after a
 	# hit either -- and MonsterMotion.swap_loop must tell the two apart.
-	_animated.append([skeleton, anim, frames, 0.0, false, _idle_anim_time, null if hold else resume, hold])
-	return anim.duration_seconds()
+	_animated.append([skeleton, anim, frames, 0.0, false, _idle_anim_time + maxf(lead_in, 0.0), null if hold else resume, hold])
+	if lead_in > 0.0 and outgoing != null:
+		# The fade-in: what the body was playing goes on and gives way to the
+		# new clip's first frame, linearly over the lead-in (the mix of a
+		# one-shot fading in over a loop, ClipMixer).
+		var out_clip: BanReader.ParsedAnimation = outgoing[1]
+		var f := ClipMixer.Fade.new()
+		f.from = out_clip
+		f.from_loop = bool(outgoing[4])
+		f.from_ms = _loop_ms(out_clip, _idle_anim_time + float(outgoing[3])) if f.from_loop \
+			else clampf((_idle_anim_time - float(outgoing[5])) * 1000.0, 0.0, float(out_clip.duration_ms))
+		f.at = _idle_anim_time
+		f.in_ms = lead_in * 1000.0
+		f.out_ms = lead_in * 1000.0
+		_pose_fades[skeleton.get_instance_id()] = f
+	return anim.duration_seconds() + maxf(lead_in, 0.0)
 
 ## Advances every idle animation. Entries whose skeleton has gone (a region
 ## streamed out, a monster died) are dropped as they are found, which keeps
@@ -8926,9 +8947,13 @@ func _tick_idle_animations(delta: float) -> void:
 				continue
 			if pose:
 				if timing: t0 = Time.get_ticks_usec()
-				MonsterCrowd.pose_at(skeleton, anim, elapsed, false)
+				# Round 894: a decoration clip's lead-in holds its first frame
+				# (_play_once), blended from the clip it replaced.
+				MonsterCrowd.pose_at(skeleton, anim, maxf(elapsed, 0.0), false)
+				if not _pose_fades.is_empty():
+					_blend_pose_fade(skeleton, eye)
 				if not _monster_rides.is_empty():
-					_pose_ride(skeleton, anim, elapsed, false, audible)
+					_pose_ride(skeleton, anim, maxf(elapsed, 0.0), false, audible)
 				if timing: _qa_split.pose_usec += Time.get_ticks_usec() - t0
 			if audible:
 				if timing: t0 = Time.get_ticks_usec()
@@ -14056,6 +14081,10 @@ func _refresh_other_loop(character_id: int) -> void:
 func _other_loop_action(character_id: int) -> int:
 	var gait: Dictionary = _other_gaits.get(character_id, {})
 	var moving := bool(gait.get("moving", false))
+	# Round 894: knocked down, the lying loop (PlayerKnock).
+	if _knock.is_down(character_id) and gait.has("body") \
+			and _body_animation_for(gait["body"], PlayerKnock.ANI_DOWN_RM, gait["group"]) != null:
+		return PlayerKnock.ANI_DOWN_RM
 	# Round 839: a stalling owner's vendor loop (state 0xF, type 80), when its
 	# body has one.
 	if not moving and _stall_world != null and gait.has("body") and _stall_world.stalling(character_id) \
@@ -14150,13 +14179,16 @@ func _play_player_once(anim: BanReader.ParsedAnimation, fade_in_ms: float = Clip
 	if frames <= 1:
 		return 0.0
 	_player_one_shot = anim
-	_player_one_shot_start = _player_anim_time
+	# Round 894: the clip's clock stands at its first frame while it fades in
+	# (ClipMixer, READ 0xc749a0), so its own time -- the sounds' keys, its
+	# end -- starts when the fade-in is over.
+	_player_one_shot_start = _player_anim_time + fade_in_ms / 1000.0
 	_player_one_shot_loop = false
 	# Round 808: its fades in the mixer (_mix_player). The default is the
-	# states' (0 in, 200 out: a sit, a stand, a hit); a skill's own fades
-	# (state 2, through +0x9c slots 0x84/0x88) are not read, and take it too.
+	# states' (0 in, 200 out: a sit, a stand, a hit); a skill decoration's
+	# clip passes ClipMixer.SKILL_IN_MS / SKILL_OUT_MS (round 894, READ).
 	_player_shot_fades = Vector2(fade_in_ms, fade_out_ms)
-	return anim.duration_seconds()
+	return anim.duration_seconds() + fade_in_ms / 1000.0
 
 ## skilleffect.txt's skillaniset rows, from the one shared parse.
 func _skill_anisets() -> Dictionary:
@@ -14988,6 +15020,9 @@ func _qa_learn(spec: String) -> void:
 ##   refused, as before.
 ## The server applies the skill's real cooldown and damage.
 func _cast_skill(skill_id: int, basic_code: String) -> void:
+	# Round 894: not while knocked down (PlayerKnock).
+	if _knock_holds("skill %d" % skill_id):
+		return
 	# Round 860: the scroll's hold refuses every action (_scroll_hold; READ:
 	# the server answers 0x7074 {3, 0x4004}, which the client shows nothing
 	# for, 0x7baf0d), so none is sent.
@@ -15533,6 +15568,9 @@ func _pvp_band(kind: int, id: int, skill_id: int) -> Vector2:
 ## Attacks a player or a COS: walks into reach, then sends the plain swing
 ## (skill 0) or the cast.
 func _attack_pvp(kind: int, id: int, skill_id: int = 0, basic_code: String = "", retries: int = 0) -> void:
+	# Round 894: not while knocked down (PlayerKnock).
+	if _knock_holds("an attack on %d" % id):
+		return
 	if _scroll_hold():
 		print("SCROLLHOLD: attack on %d not sent -- the scroll holds the player" % id)
 		return
@@ -15674,9 +15712,11 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 		if entry != null:
 			var swing := _body_animation_for(_player_body, entry.action_type, _player_weapon_group)
 			if swing != null:
-				_player_swing_until = Time.get_ticks_msec() + int(_play_player_once(swing) * 1000.0)
+				_player_swing_until = Time.get_ticks_msec() + int(_play_player_once(swing,
+					ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS) * 1000.0)
 			var hit_ms := entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
-			lands_after = float(hit_ms) / 1000.0 if hit_ms > 0 else 0.0
+			# Round 894: after the clip's 200 ms fade-in (ClipMixer.SKILL_IN_MS).
+			lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms > 0 else 0.0
 	if body != null:
 		var dir := Vector2(body.position.x, body.position.z) - Vector2(player.position.x, player.position.z)
 		if not dir.is_zero_approx():
@@ -15850,6 +15890,9 @@ func _friend_band(skill_id: int) -> Dictionary:
 ## phase 1 walk (MoveTowardObject), done here because OpenSRO's server does
 ## not walk players, as for a monster (_attack_monster) -- then sends it.
 func _cast_on_character(skill_id: int, basic_code: String, character_id: int) -> void:
+	# Round 894: not while knocked down (PlayerKnock).
+	if _knock_holds("skill %d at %d" % [skill_id, character_id]):
+		return
 	if _scroll_hold():
 		print("SCROLLHOLD: skill %d at %d not sent -- the scroll holds the player" % [skill_id, character_id])
 		return
@@ -16397,7 +16440,7 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 		if manim != null and is_instance_valid(e["skel"]):
 			print("CAST ANIM: %s %s action type %d on a monster%s" % [e["code"], SkillAudio._phase_name(phase),
 				action_type, " looping" if loop else ""])
-			_play_once(e["skel"], manim)
+			_play_once(e["skel"], manim, false, ClipMixer.SKILL_IN_MS / 1000.0)
 			_mark_one_shot_loop(e["skel"], loop)
 		return
 	if body == "":
@@ -16411,7 +16454,7 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 		action_type, e["group"], _body_animation_path(body, action_type, String(e["group"])), " looping" if loop else ""])
 	if bool(e["own"]):
 		_last_combat_time = _player_anim_time
-		_play_player_once(anim)
+		_play_player_once(anim, ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS)
 		# Only the clip the decoration started repeats (finding 4): a refused
 		# start (a held die pose) leaves the held clip alone.
 		if _player_one_shot == anim:
@@ -16420,7 +16463,7 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 	else:
 		var skel = e["skel"]
 		if skel != null and is_instance_valid(skel):
-			_play_once(skel, anim)
+			_play_once(skel, anim, false, ClipMixer.SKILL_IN_MS / 1000.0)
 			_mark_one_shot_loop(skel, loop)
 			# Round 808: a player's attack state arms its stance.
 			_arm_other_stance(int(e.get("character", -1)))
@@ -16543,6 +16586,9 @@ var _ground_landing: GhostWalk.Landing = null
 ## the catalog does not know, no archive at all -- the request goes out at once
 ## and the server judges the distance, as before; the log says which.
 func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = "") -> void:
+	# Round 894: not while knocked down (PlayerKnock).
+	if _knock_holds("an attack on monster %d" % monster_id):
+		return
 	if _scroll_hold():
 		print("SCROLLHOLD: attack on monster %d not sent -- the scroll holds the player" % monster_id)
 		return
@@ -22871,7 +22917,7 @@ func _qa_mobs_act() -> void:
 				"stand":
 					_set_monster_gait(id, BsrReader.AnimationEntry.TYPE_STAND)
 				"attack":
-					_play_monster_action(id, BsrReader.AnimationEntry.TYPE_ATTACK)
+					_play_monster_action(id, BsrReader.AnimationEntry.TYPE_ATTACK, false, MONSTER_SWING_LEAD)
 				"die":
 					_begin_monster_death(id)
 
@@ -24288,6 +24334,8 @@ func _process(_delta: float) -> void:
 	_step_slope_tilts(_delta)
 	# The auto potion's interface timers (round 786, 0xb933d0's pass).
 	_auto_potion.step(Time.get_ticks_msec())
+	# Round 894: knocked-down bodies stand up on their timer (PlayerKnock).
+	_step_player_knocks()
 	# Round 839: a walk to a stall sends 0x70B3 once in reach (StallWorld).
 	_stall_tick()
 	# The time of day (round 786, DayCycle): the environment eased toward the
@@ -24608,7 +24656,11 @@ func _physics_step(delta: float) -> void:
 	# server takes any move while seated as walking off and stands the
 	# character, and refuses one in its transition -- a settling body must not
 	# do either. A real move clears the sit above (_leave_sit_by_moving) first.
-	if not _sit.sitting and not _motion_locked():
+	# Round 894: nor while a slide the server made carries the player (a
+	# knockback, a skill's move) -- the server has it at the slide's end
+	# already, and a placement from half way (MEASURED: a knockback's, put
+	# back 17 units short) moved it there.
+	if not _sit.sitting and not _motion_locked() and not _own_slide_active():
 		_sync_move_order()
 		# Round 832: a trace's walk asks for the run after its 0x7021, as the
 		# server's walker posts 0x704f [03] after its move (0x4b0490).
@@ -24715,7 +24767,10 @@ func _physics_step(delta: float) -> void:
 		# its own (`_runforward_sword`) -- so moving plays the run of the
 		# weapon's group and standing plays its town idle.
 		var action: int
-		if is_moving:
+		if _own_down_loop():
+			# Round 894: knocked down, the lying loop (PlayerKnock).
+			action = PlayerKnock.ANI_DOWN_RM
+		elif is_moving:
 			# The walk (type 1) while this player walks (round 781).
 			action = BsrReader.AnimationEntry.TYPE_WALK if _walk_mode else BsrReader.AnimationEntry.TYPE_RUN
 		elif _stall_world != null and _stall_world.stalling(_own_id()) \
@@ -31109,6 +31164,8 @@ const MOVE_BLOCKING_STATES := 0xc1 | 0x4000
 ## click is not sent rather than sent and refused -- where retail's client
 ## filters it is not read.
 func _own_move_blocked() -> bool:
+	if _knock_holds("a walk"):
+		return true
 	if _trade_established:
 		return true
 	# Round 860: the scroll's hold (_scroll_hold).
@@ -34456,10 +34513,17 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	if swing_entry != null:
 		var swing := _body_animation_for(_player_body, swing_entry.action_type, _player_weapon_group)
 		if swing != null:
-			swing_seconds = _play_player_once(swing)
+			# Round 894: a plain swing is its weapon's base attack skill's
+			# decoration, its SHOT clip faded in over 200 ms with the clock
+			# standing (ClipMixer.SKILL_IN_MS, READ).
+			swing_seconds = _play_player_once(swing, ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS)
 			_player_swing_until = Time.get_ticks_msec() + int(swing_seconds * 1000.0)
 		var hit_ms := swing_entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
-		lands_after = float(hit_ms) / 1000.0 if hit_ms > 0 else 0.0
+		# Round 894: the blow lands at the clip's first hit event, 200 ms of
+		# fade-in later than its key time (READ, ClipMixer.SKILL_IN_MS) --
+		# MEASURED on the sword, its bar falls about 0.5 s after the attack's
+		# message, where this client showed it at 0.2 s.
+		lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms > 0 else 0.0
 	# Round 786: each hit of the swing draws its own number at its own hit
 	# event (FUN_00a49290 per entry, READ); the later hits' offsets from the
 	# first.
@@ -34669,7 +34733,15 @@ func _monster_strike_seconds(monster_id: int, action_type: int = BsrReader.Anima
 	if strike == null:
 		return 0.0
 	var ms := strike.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
-	return float(ms) / 1000.0 if ms > 0 else 0.0
+	# Round 894: the swing is a decoration clip, played with its 200 ms
+	# fade-in (MONSTER_SWING_LEAD): its blow lands that much after the key.
+	return (ClipMixer.SKILL_IN_MS + float(ms)) / 1000.0 if ms > 0 else 0.0
+
+## Round 894: a monster's swing is its skill's decoration clip, faded in over
+## 200 ms with the clock standing (ClipMixer.SKILL_IN_MS, READ: the 0xB070
+## handler FUN_008a5fd0 starts every caster's decoration alike, with no
+## player test) -- its blow on the player lands 200 ms after the key time.
+const MONSTER_SWING_LEAD := ClipMixer.SKILL_IN_MS / 1000.0
 
 ## The counterattack `result` reports, drawn `lands_after` seconds from now,
 ## when the player's own blow lands: from the zone's OpMonsterAttacked if it
@@ -34717,7 +34789,7 @@ func _draw_counter_from_result(monster: int, result: CombatNet.AttackResult) -> 
 		var wall_after := 0.0
 		if monster != -1:
 			wall_after = _monster_strike_seconds(monster)
-			_play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK)
+			_play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK, false, MONSTER_SWING_LEAD)
 		var own_key := _fx_owner_key(_own_id(), SkillNet.OWNER_CHARACTER)
 		_after(wall_after, _draw_wall_blow.bind(player, own_key, result.wall, monster, "the player (from the result)"))
 		return
@@ -34729,7 +34801,7 @@ func _draw_counter_from_result(monster: int, result: CombatNet.AttackResult) -> 
 		if OS.get_environment("OPENSRO_QA_ATTACK") != "" and monster != _last_attack_target:
 			print("World3D: counter-swing by monster %d (now targeting %d) -- animating %d" % [
 				monster, _last_attack_target, monster])
-		_play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK)
+		_play_monster_action(monster, BsrReader.AnimationEntry.TYPE_ATTACK, false, MONSTER_SWING_LEAD)
 	_after(strike_after, func() -> void:
 		# The hit reaction -- or the held die clip when this blow left the
 		# player dead (round 548).
@@ -34907,7 +34979,8 @@ func _play_player_struck() -> void:
 	# Round 785: a hit does not cut the player's own swing (_swing_runs).
 	if _swing_runs(_player_swing_until):
 		return
-	var hit := _body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_HIT, _player_weapon_group)
+	# Round 894: a blow on a downed player plays 64 ANI_DOWN_DAMAGE (PlayerKnock).
+	var hit := _body_animation_for(_player_body, PlayerKnock.hit_clip(_own_knocked_down(), BsrReader.AnimationEntry.TYPE_HIT), _player_weapon_group)
 	if hit != null:
 		_play_player_once(hit)
 
@@ -35100,7 +35173,7 @@ func _play_monster_swing(attacked: CombatNet.MonsterAttacked, target: Node3D) ->
 		var clip_type := _shot_clip_type(code)
 		if clip_type < 0 or _monster_action_seconds(monster, clip_type) <= 0.0:
 			clip_type = BsrReader.AnimationEntry.TYPE_ATTACK
-		var clip_seconds := _play_monster_action(monster, clip_type)
+		var clip_seconds := _play_monster_action(monster, clip_type, false, MONSTER_SWING_LEAD)
 		_monster_swing_until[monster] = Time.get_ticks_msec() + int(clip_seconds * 1000.0)
 		strike_after = _monster_strike_seconds(monster, clip_type)
 		# Round 809: the swing is a skill decoration, as every cast is (READ,
@@ -35243,6 +35316,9 @@ func _draw_monster_strike(attacked: CombatNet.MonsterAttacked, on_self: bool, re
 					_damage_text(again, DamageText.Art.BLOCK, 0, true, false)
 				elif int(hit[0]) > 0:
 					_damage_text(again, _number_art(bool(hit[1])), int(hit[0]), true, false)))
+	# Round 894: the blow's knock lands with it, after its hit (PlayerKnock).
+	if attacked.knock != null:
+		_after(strike_after, _land_player_knock.bind(attacked, on_self))
 
 ## Seconds between the numbers of a multi-hit monster swing's blows (round
 ## 880, OURS).
@@ -35320,7 +35396,7 @@ func _play_other_hit(character_id: int) -> void:
 	var gait: Dictionary = _other_gaits.get(character_id, {})
 	if gait.is_empty() or not is_instance_valid(gait["skeleton"]):
 		return
-	var hit := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_HIT, gait["group"])
+	var hit := _body_animation_for(gait["body"], PlayerKnock.hit_clip(_knock.is_down(character_id), BsrReader.AnimationEntry.TYPE_HIT), gait["group"])
 	if hit != null:
 		_play_once(gait["skeleton"], hit)
 	_arm_other_stance(character_id)
@@ -35957,7 +36033,8 @@ func _stand_instead(what: String) -> bool:
 ## Whether movement input is held for the motion: a request in flight, or the
 ## server's transition after its answer.
 func _motion_locked() -> bool:
-	return _sit.locked(_player_anim_time)
+	# Round 894: and while knocked down (PlayerKnock: KNOCKDOWN clears MOVE).
+	return _sit.locked(_player_anim_time) or _own_knocked_down()
 
 # --- The action window (round 781) ----------------------------------------------
 #
@@ -38974,7 +39051,7 @@ func _player_world_height() -> float:
 
 ## Plays one of a monster's own animations by action type, once. Returns
 ## its length in seconds, 0 if the monster has no such animation.
-func _play_monster_action(monster_id: int, action_type: int, hold: bool = false) -> float:
+func _play_monster_action(monster_id: int, action_type: int, hold: bool = false, lead_in: float = 0.0) -> float:
 	var assembled: SkinnedBsrAssembler.AssembledCharacter = _monster_assembled.get(monster_id)
 	if assembled == null or _data_pk2 == null:
 		return 0.0
@@ -38985,7 +39062,7 @@ func _play_monster_action(monster_id: int, action_type: int, hold: bool = false)
 	var anim := SkinnedBsrAssembler.animation_for(_data_pk2, assembled, action_type)
 	if anim == null:
 		return 0.0
-	return _play_once(assembled.skeleton, anim, hold)
+	return _play_once(assembled.skeleton, anim, hold, lead_in)
 
 ## How long _play_monster_action(monster_id, action_type) would run, without
 ## playing it: the same lookup, and 0 wherever _play_once would play nothing
@@ -43107,3 +43184,180 @@ func _qa_academy_report() -> String:
 	if pane != null:
 		parts.append("notice{%s}" % _qa_academy_notice_report())
 	return " ".join(parts)
+
+# --- Players knocked down and back by monsters (round 894) ----------------------
+#
+# PlayerKnock has the READ (FUN_00a49290's kind 4 / 5, the KNOCKDOWN state);
+# the server half is session/monsterknock.go, the wire CombatNet.StrikeKnock.
+
+var _knock := PlayerKnock.new()
+## The msec of the last "still down" line (_step_player_knocks).
+var _knock_log_ms := 0
+
+## Whether this player lies knocked down (a death ends it).
+func _own_knocked_down() -> bool:
+	return not _player_dead and _knock.is_down(_own_id())
+
+## Whether this player's loop is the lying one: down, with a body that has it.
+func _own_down_loop() -> bool:
+	return _own_knocked_down() and _body_animation_for(_player_body, PlayerKnock.ANI_DOWN_RM, _player_anim_group()) != null
+
+## The KNOCKDOWN state's masks (PlayerKnock, READ): a downed player neither
+## walks nor acts. True -- with a line in the log -- when `what` is held.
+func _knock_holds(what: String) -> bool:
+	if not _own_knocked_down():
+		return false
+	print("KNOCK: %s not sent -- the player is knocked down (stand-up in %d ms)" % [what,
+		_knock.due_at(_own_id()) - Time.get_ticks_msec()])
+	return true
+
+## A knock clip of a player's body (this player's, or another's by id), null
+## when the body has none.
+func _knock_clip(id: int, on_self: bool, type: int) -> BanReader.ParsedAnimation:
+	if on_self:
+		return _body_animation_for(_player_body, type, _player_anim_group())
+	var gait: Dictionary = _other_gaits.get(id, {})
+	if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
+		return null
+	return _body_animation_for(gait["body"], type, gait["group"])
+
+static func _knock_clip_name(clip: BanReader.ParsedAnimation) -> String:
+	return "none" if clip == null else clip.animation_name.get_file()
+
+## A monster's blow knocked a player down or back: OpMonsterAttacked's knock,
+## at the blow's landing (_draw_monster_strike), on this player's body or on
+## another player's. A knockback slides the body to the point at 250 u/s (no
+## lock); a knockdown puts it there, lays it down -- 62 over the lying loop 63
+## -- and stands it up on the client's own timer (_step_player_knocks).
+func _land_player_knock(attacked: CombatNet.MonsterAttacked, on_self: bool) -> void:
+	var k: CombatNet.StrikeKnock = attacked.knock
+	var id := _own_id() if on_self else attacked.target_character_id
+	var found = player if on_self else _other_bodies.get(id)
+	if k == null or found == null or not is_instance_valid(found):
+		return
+	var body: Node3D = found
+	var from := body.global_position
+	var to := _region_point_world(k.region, k.point, from.y)
+	var who := "the player" if on_self else "character %d" % id
+	var tag := ""
+	if on_self and _qa_knock_probe:
+		_qa_knock_n += 1
+		tag = "k%d_%s" % [_qa_knock_n, "back" if k.kind == PlayerKnock.KIND_KNOCKBACK else "down"]
+		_qa_knock_snap(tag + "_0before")
+	if k.kind == PlayerKnock.KIND_KNOCKBACK:
+		if tag != "":
+			_after(0.1, _qa_knock_snap.bind(tag + "_1slide"))
+			_after(0.6, _qa_knock_snap.bind(tag + "_2after"))
+		if not on_self:
+			# The walk's target is the slide's end, as for a skill's move
+			# (round 785's finding 1): else the eased walk pulls the body back
+			# to its start (MEASURED here: a watcher drew the second knock of
+			# the same player from the first one's start, 50 units back).
+			_other_body_targets[id] = to
+			_other_settled.erase(id)
+			_other_legs.erase(id)
+		_start_skill_slide(body, to, KNOCKBACK_SPEED, 0.0, "knockback",
+			_settle_pushed_player.bind(to) if on_self else _other_knocked_back.bind(id, body, to))
+		print("KNOCK back %s by monster %d: from (%.1f, %.1f) to (%.1f, %.1f), sliding at %.0f u/s" % [who,
+			attacked.monster_id, from.x, from.z, to.x, to.z, KNOCKBACK_SPEED])
+		return
+	if not _knock.knock_down(id, Time.get_ticks_msec()):
+		return
+	# A slide still running (an earlier knockback) ends where it is.
+	if _skill_slides.has(body.get_instance_id()):
+		_finish_skill_slide(_skill_slides[body.get_instance_id()], false)
+	if on_self:
+		_settle_pushed_player(to)
+	else:
+		_put_other_down(id, to)
+	var fall := _knock_clip(id, on_self, PlayerKnock.ANI_DOWN)
+	var lying := _knock_clip(id, on_self, PlayerKnock.ANI_DOWN_RM)
+	print("KNOCK down %s by monster %d: put from (%.1f, %.1f) to (%.1f, %.1f); clip %d %s over the lying loop %d %s; stand-up in %d ms" % [
+		who, attacked.monster_id, from.x, from.z, to.x, to.z, PlayerKnock.ANI_DOWN, _knock_clip_name(fall),
+		PlayerKnock.ANI_DOWN_RM, _knock_clip_name(lying), PlayerKnock.KO_RECOVER_MS + PlayerKnock.STAND_SLACK_MS])
+	if on_self:
+		if fall != null:
+			_play_player_once(fall)
+	else:
+		_refresh_other_loop(id)
+		if fall != null:
+			_play_once(_other_gaits[id]["skeleton"], fall)
+	if tag != "":
+		_after(0.4, _qa_knock_snap.bind(tag + "_1fall"))
+		_after(1.0, _qa_knock_try.bind(attacked.monster_id))
+		_after(2.2, _qa_knock_snap.bind(tag + "_2lying"))
+		_after(3.8, _qa_knock_snap.bind(tag + "_3up"))
+		_after(5.0, _qa_knock_snap.bind(tag + "_4stood"))
+
+## QA only (OURS): OPENSRO_QA_KNOCK_PROBE=1 snaps this player's knocks into
+## OPENSRO_QA_SNAP_DIR (before, the fall or the slide, lying, the stand-up,
+## stood) and, 1 s into a knockdown, asks for a walk and an attack -- both
+## held (the KNOCK: lines).
+var _qa_knock_probe := OS.get_environment("OPENSRO_QA_KNOCK_PROBE") != ""
+var _qa_knock_n := 0
+
+func _qa_knock_snap(name: String) -> void:
+	var sd := OS.get_environment("OPENSRO_QA_SNAP_DIR")
+	if sd == "" or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	DirAccess.make_dir_recursive_absolute(sd)
+	var path := "%s/%s.png" % [sd, name]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("QA KNOCK snap %s ms=%d, the player at (%.1f, %.1f), down %s" % [path, Time.get_ticks_msec(),
+		player.global_position.x, player.global_position.z, str(_own_knocked_down())])
+
+func _qa_knock_try(monster_id: int) -> void:
+	var at := player.global_position
+	print("QA KNOCK try: a walk 30 units east -> %s" % _issue_walk(at + Vector3(30.0, 0.0, 0.0)))
+	_attack_monster(monster_id)
+	print("QA KNOCK try: after the tries the player is at (%.1f, %.1f), was (%.1f, %.1f); walk target %s" % [
+		player.global_position.x, player.global_position.z, at.x, at.z, str(_has_move_target)])
+
+## Another player's body put at `to` by a knockdown: its walk ends there, as
+## _other_stop_at puts a body.
+func _put_other_down(id: int, to: Vector3) -> void:
+	var body: Node3D = _other_bodies[id]
+	_other_legs.erase(id)
+	body.global_position = to
+	_other_body_targets[id] = body.position
+	_set_other_gait(id, false)
+	_other_settled[id] = true
+	_other_moved(body)
+
+## Another player's knockback slide arrived: the walk takes the body again
+## there (as _other_skill_move_arrived, with no decoration to end).
+func _other_knocked_back(id: int, body: Node3D, to: Vector3) -> void:
+	if _other_bodies.get(id) == body:
+		_other_body_targets[id] = to
+		_other_awake[id] = true
+
+## Each frame: the stand-ups due (event 0xc, KO_RecoverTime + 500 ms after
+## the knockdown) and, while this player lies down, a line every 500 ms with
+## where it is -- the QA evidence that it does not move.
+func _step_player_knocks() -> void:
+	if not _knock.any():
+		return
+	var now := Time.get_ticks_msec()
+	if _own_knocked_down() and now - _knock_log_ms >= 500:
+		_knock_log_ms = now
+		print("KNOCK down: the player at (%.1f, %.1f), stand-up in %d ms, walk target %s" % [player.global_position.x,
+			player.global_position.z, _knock.due_at(_own_id()) - now, str(_has_move_target)])
+	for id in _knock.stand_ups(now):
+		_stand_up_from_knock(int(id))
+
+## The STAND enter after a knockdown: 65 ANI_DOWN_UP, fading in over 200 ms,
+## then the stand (PlayerKnock, READ).
+func _stand_up_from_knock(id: int) -> void:
+	var on_self := id == _own_id()
+	if (on_self and _player_dead) or (not on_self and not _other_gaits.has(id)):
+		return
+	var up := _knock_clip(id, on_self, PlayerKnock.ANI_DOWN_UP)
+	print("KNOCK stand-up %s: clip %d %s (fade in %d ms)" % ["the player" if on_self else "character %d" % id,
+		PlayerKnock.ANI_DOWN_UP, _knock_clip_name(up), int(PlayerKnock.STAND_UP_FADE_MS)])
+	if on_self:
+		if up != null:
+			_play_player_once(up, PlayerKnock.STAND_UP_FADE_MS)
+	else:
+		_refresh_other_loop(id)
+		if up != null:
+			_play_once(_other_gaits[id]["skeleton"], up)

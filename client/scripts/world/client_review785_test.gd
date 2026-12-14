@@ -219,7 +219,7 @@ func _make_world() -> Node:
 		"\town_results.append([skill, code])",
 		"func _show_own_strike(attacked: CombatNet.MonsterAttacked, write_hp: bool = true) -> void:",
 		"\tstrikes.append([attacked.target_hp, write_hp])",
-		"func _play_monster_action(_monster_id: int, _action_type: int, _hold: bool = false) -> float:",
+		"func _play_monster_action(_monster_id: int, _action_type: int, _hold: bool = false, _lead_in: float = 0.0) -> float:",
 		"\treturn 1.0",
 		"func _monster_action_seconds(_monster_id: int, _action_type: int) -> float:",
 		"\treturn 1.0",

@@ -94,6 +94,28 @@ func AttackIntervalRange(reuseDelayMs, previousIntervalMs int) (min, max int) {
 	return reuseDelayMs, reuseDelayMs + AttackJitterMs(previousIntervalMs)
 }
 
+// NextAttackInterval is AI::CAISkill_Basic::ArmNextAttack's +0x48 (READ
+// s:0x5619e0, round 894 re-read): on every skill the selector arms,
+// `+0x48 = skill.ReuseDelay (+0x7c) + rand() % (J + 1)`, J =
+// clamp((uint)(previous +0x48 x 2) / 10, 500, 2000) -- the unsigned divide of
+// the doubled interval, which is previous / 5 for any interval a monster
+// carries. r is the engine's rand() (0..32767). The interval is 0 until the
+// first draw (only ResetArmed s:0x5614c0, at Init, zeroes it) and is NOT
+// reset between fights.
+func NextAttackInterval(reuseDelayMs, previousIntervalMs, r int) int {
+	return reuseDelayMs + r%(AttackJitterMs(previousIntervalMs)+1)
+}
+
+// FirstBlowHate is the hate CAIState::OnAttacked (s:0x558ea0, the base the
+// states other than BATTLE use) books for the blow that engages a monster:
+// ftol(raw x 1.15f) -- the float 1.15f widened (AggroVictimDamageFactor),
+// the product truncated toward zero by _ftol2_sse (READ 0x558ebd..0x558ecc;
+// 20 books 22, 45 books 51). BATTLE's own OnAttacked (s:0x55a2e0) credits the
+// raw hate.
+func FirstBlowHate(raw int) int {
+	return int(float64(raw) * AggroVictimDamageFactor)
+}
+
 // ThreatSlot is one tracked attacker.
 type ThreatSlot struct {
 	ID      int64
@@ -173,7 +195,10 @@ func (t *ThreatTable) Resolve(code int, attacker int64, targetValid bool, candid
 			t.Target, t.Challenger = t.Challenger, ThreatSlot{}
 			return t.Target.ID
 		}
-		if t.Target.Hate < t.Challenger.Hate || now-t.Target.LastHit >= int64(ThreatIdleIntervals*intervalMs) {
+		// The idle test compares UNSIGNED (READ s:0x545680's tail:
+		// `(uint)(interval * 2) <= (uint)(g_tickMs - target.lastHit)`), so an
+		// interval of 0 -- no skill drawn yet -- lets any challenger blow in.
+		if t.Target.Hate < t.Challenger.Hate || uint32(ThreatIdleIntervals*intervalMs) <= uint32(now-t.Target.LastHit) {
 			t.Target, t.Challenger = t.Challenger, t.Target
 		}
 		return t.Target.ID

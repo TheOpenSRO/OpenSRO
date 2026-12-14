@@ -99,7 +99,7 @@ func TestWornPlusAndOptionsCount(t *testing.T) {
 	if cr := attackerCritical(ctx, 1, eq, items); cr != 5 {
 		t.Errorf("critical %d, want 3 + 2", cr)
 	}
-	if bl := defenderBlock(ctx, 1, eq, items); bl != 13 {
+	if bl := defenderBlock(ctx, 1, eq, items, physA); bl != 13 {
 		t.Errorf("block %d, want 10 + 3", bl)
 	}
 	if ev := playerEvadeCrit(ctx, 1, eq); ev != 20 {

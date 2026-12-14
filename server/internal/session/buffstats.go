@@ -268,14 +268,32 @@ func init() {
 	character.SetLiveBonusSource(liveBonus)
 }
 
-// buffedBlock is the block chance with the buffs' param 10 and the
-// physical block bonus p136 ('br').
-func buffedBlock(characterID int64, base int) int {
+// buffedBlock is the block chance with the buffs' param 10 and the block
+// bonus the blow's type selects ('br' writes 136..139): round(p10) +
+// round(SelectParamByDamageType(att)), READ (Combat_ResolveDamage s:0x58f0de,
+// s:0x410c20; buff.BlockBonusParam). Round 894: until then p136 was added
+// whatever the blow, so a 'br' bonus against magic (138/139) never counted
+// and a physical one counted against magic too.
+func buffedBlock(characterID int64, base int, att combat.AttackType) int {
 	v := buffStatInt(characterID, buff.ParamBlock, base)
-	if t, ok := buffTotal(characterID, buff.ParamBlockByType); ok {
-		v += int(math.Round(t.Apply(0)))
+	if p, ok := blockBonusParamOf(att); ok {
+		if t, ok := buffTotal(characterID, p); ok {
+			v += int(math.Round(t.Apply(0)))
+		}
 	}
 	return v
+}
+
+// blockBonusParamOf is buff.BlockBonusParam for a blow's mask, with one
+// OURS fallback: a mask naming no damage bit is, in OpenSRO, a row from an
+// export predating the AttackType column (combat.AttackType.Known), not a
+// real 0, and it keeps the physical axis-1 param (136) it had before round
+// 894. The engine with a real 0 mask selects nothing.
+func blockBonusParamOf(att combat.AttackType) (int, bool) {
+	if !att.Known() {
+		return buff.ParamBlockByType, true
+	}
+	return buff.BlockBonusParam(int32(att))
 }
 
 // buffedWeaponRange applies the buffs' params 13/14 (physical) or 15/16

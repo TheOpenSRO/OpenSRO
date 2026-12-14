@@ -835,6 +835,8 @@ func useSkillHandler(
 				refusal := seatedRefusal
 				if motions.state(characterID, time.Now()) == MotionProtectionWall {
 					refusal = wallStateRefusal
+				} else if playerKnockedDown(characterID, time.Now()) {
+					refusal = knockedDownRefusal
 				}
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: refusal}).Encode()})
 			}

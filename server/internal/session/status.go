@@ -545,6 +545,17 @@ func (s *statusRuntime) hitRatePercent(characterID int64) int {
 	return v
 }
 
+// monsterHitRatePercent is hitRatePercent for monster id (round 894,
+// monsterAttackRate): its darkness's -value[3] on its attack rate.
+func (s *statusRuntime) monsterHitRatePercent(id int64) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if h := s.mobs[id]; h != nil {
+		return h.HitRatePercent()
+	}
+	return 0
+}
+
 // dealtFactor multiplies characterID's blows (params 178 / 179, powerless).
 func (s *statusRuntime) dealtFactor(characterID int64) float64 {
 	v := 1.0
@@ -866,7 +877,15 @@ func (s *statusRuntime) dealMonsterTick(ctx context.Context, d combatDeps, mt mo
 	s.tracef("status: monster %d %s tick %d (HP %d, booked to %d)", mt.id, mt.tick.Code, dmg, updated.HP, attacker)
 	if !died {
 		if attacker != 0 {
-			noteStruck(d.monsters, mt.id, attacker)
+			// Round 894: READ, a DoT tick posts NO record to the AI (the
+			// only command-2 posts are the blow's s:0x593800, the buff's
+			// s:0x5830b0, the link-skill share s:0x5a03a0 and the
+			// incubation's s:0x59b300), so in retail a tick neither engages
+			// nor credits. OURS, kept (round 659's reading above, and its
+			// test): a tick still draws an idle monster onto its caster, its
+			// damage the engaging hate; a monster already in BATTLE ignores
+			// it (dotTick) -- no credit, no retarget.
+			noteBlow(d.monsters, mt.id, attacker, blowRecord{attacker: attacker, damage: dmg, hate: dmg, dotTick: true})
 		}
 		msg := &MonsterDamaged{MonsterID: mt.id, Damage: int32(dmg), RemainingHP: int32(updated.HP)}
 		for _, e := range watchers {

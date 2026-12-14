@@ -482,20 +482,9 @@ func TestReview785LogoutFreesTheCharactersState(t *testing.T) {
 	}
 }
 
-// The threat entry is not made again for a monster already gone
-// (forgetThreat ran at its death).
-func TestReview785NoThreatForAGoneMonster(t *testing.T) {
-	const gone = 888888
-	cc := &castContext{d: combatDeps{monsters: combat.NewHub()}, casterID: 1}
-	addSkillHate(cc, []targetOutcome{{ok: true, before: combat.Monster{ID: gone}, total: 10}})
-	threats.Lock()
-	_, made := threats.m[gone]
-	delete(threats.m, gone)
-	threats.Unlock()
-	if made {
-		t.Fatal("a threat table was made for a monster no longer in the hub")
-	}
-}
+// (Round 894 retired TestReview785NoThreatForAGoneMonster with the global
+// threat map it guarded: a monster's threat table lives in its AI brain and
+// goes with it.)
 
 // --- Item 16: OpAttackResult names the skill it answers -------------------
 

@@ -64,6 +64,14 @@ const (
 // **Adding a species means checking it.** A monster outside that 37 % gets a
 // wrong attack and parry rate from this function, which moves where its blows
 // land in their range. Read cols 75/77 for the new row rather than assuming.
+//
+// ROUND 894: what is left of it. A species row carries its own cols 75/77
+// (Monster.ParryRate / HitRate, round 875), so this is only the fallback for
+// a row with 0 there -- 15 of the table's monster rows (MEASURED, round 894's
+// census) -- and for the hand-typed roster without a species table. What the
+// engine does with a 0 is OPEN: GObjMob_PublishStats publishes it as it is,
+// and Formula_DamageCentrePercent would then divide by a 0 parry or take a 0
+// attack rate.
 func MonsterRate(level int) float64 { return float64(2*level + 25) }
 
 // MonsterHitRate is m's attack rate: its species' col 77 (Monster.HitRate),
@@ -89,10 +97,9 @@ func MonsterParryRate(m Monster) float64 {
 // (itemdata col 113, refdata Item.HitRateMin) for `hra`, body armour's parry
 // (col 68, Item.ParryRatioMin) for `era`.
 //
-// NOT MODELLED, and it only ever reduces the rate: buffs and skill modifiers
-// also contribute through the same slots (`AbnormalState_Apply13_p11` is one).
-// OpenSRO has no such modifiers on these two params, so there is nothing to
-// add rather than something omitted.
+// Buffs, debuffs and a darkness contribute through the same params; the
+// callers apply them to the equipment term before it gets here
+// (session.attackRateStat and defenderParryRate, rounds 785 and 881).
 func CharacterRate(level int, equipment float64) float64 {
 	r := InnateRate + float64(level) + equipment
 	if r < 0 {
@@ -105,8 +112,9 @@ func CharacterRate(level int, equipment float64) float64 {
 // percentage, before the excursion. hra is the attacker's attack rate and era
 // the defender's parry rate.
 //
-// A non-positive era would divide by zero; the engine cannot reach that (every
-// character has the innate 10 and every monster 2*level+25), so a caller that
+// A non-positive era would divide by zero. A character cannot reach it (the
+// innate 10 + level); a monster only through a row whose col 75 is 0, which
+// MonsterParryRate replaces with MonsterRate (OPEN, see there). A caller that
 // manages it gets the ceiling rather than a panic.
 func DamageCentrePercent(hra, era float64, attackerLevel, defenderLevel int) float64 {
 	if era <= 0 {

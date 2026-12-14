@@ -582,6 +582,18 @@ func cosAttack(row species.Row) (combat.MonsterSkill, bool) {
 	return a.Primary, a.HasPrimary
 }
 
+// cosParryRate is a COS's parry rate (param 9): its characterdata row's col
+// 75 (species.Row.ParryRate). INFERRED from the monster publisher (a COS's
+// own stat publisher was not read in round 894); a row carrying 0 takes
+// combat.MonsterRate(level), the fallback a monster row with 0 takes (OPEN,
+// combat.MonsterRate).
+func cosParryRate(row species.Row) float64 {
+	if row.ParryRate() > 0 {
+		return float64(row.ParryRate())
+	}
+	return combat.MonsterRate(row.Level)
+}
+
 // cosAttackRange is the reach of the row's attack (its skill's range; 10
 // without one, OURS).
 func cosAttackRange(row species.Row) float64 {
@@ -615,8 +627,9 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 	row, owner, hgp, level := o.row, o.owner, o.rec.HGP, o.rec.Level
 	cosWorld.mu.Unlock()
 	lo, hi := 1, 1
+	var sk combat.MonsterSkill
 	if s, ok := cosAttack(row); ok {
-		lo, hi = s.AttMin, s.AttMax
+		lo, hi, sk = s.AttMin, s.AttMax, s
 	}
 	if hi < lo {
 		hi = lo
@@ -626,7 +639,15 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 		base /= 2
 	}
 	flat, pct := monsterDefence(m)
-	blow := resolveBlow(base, float64(pct), flat, row.Critical(), m.Block, level, m.Level, int64(o.uid), m.ID)
+	// Round 894: the monster blocks the pet's blow as it blocks a player's
+	// (monsterBlockChance: p10 and the bonus by the blow's type, through its
+	// book; a COS publishes no evade-block, INFERRED as a monster's), and
+	// the pet's critical takes its skill's 'cr', physical blows only.
+	crit := 0
+	if sk.ID == 0 || combat.AttackType(sk.AttType).IsPhysical() {
+		crit = critWithSkill(row.Critical(), sk.CritAdd, sk.CritPct)
+	}
+	blow := resolveBlow(base, float64(pct), flat, crit, monsterBlockChance(m, combat.AttackType(sk.AttType), monsterEvasion), level, m.Level, int64(o.uid), m.ID)
 	dmg := blow.Damage
 	if dmg <= 0 {
 		return
@@ -639,7 +660,13 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 		cosWorld.depsNow().logger.Info("cos: a pet struck", "cos", o.uid, "monster", id, "damage", dmg, "hp", updated.HP, "died", died)
 	}
 	if !died {
-		noteStruck(cd.monsters, id, owner)
+		// Round 894: the record names the pet itself, not its owner -- the
+		// damage pass's record carries the actor's own id (param_2[2],
+		// Combat_ApplyActionEffects s:0x593800, READ), and the actor of a
+		// pet's blow is the pet (INFERRED: the pet's swing path is not
+		// traced). The AI can face a COS (targetEntity, round 804). Its hate
+		// is the blow's damage: one hit, no tant row, no p187 of a pet's own.
+		noteBlow(cd.monsters, id, owner, blowRecord{attacker: int64(o.uid), damage: dmg, hate: dmg})
 		msg := &MonsterDamaged{MonsterID: id, Damage: int32(dmg), RemainingHP: int32(updated.HP)}
 		for _, e := range watchers {
 			sendMonsterPush(e.Session, &proto.Packet{Opcode: OpMonsterDamaged, Data: msg.Encode()})

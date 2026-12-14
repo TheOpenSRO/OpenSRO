@@ -185,7 +185,7 @@ func TestGMSpawnsAnyTableSpecies(t *testing.T) {
 		if !ok {
 			t.Fatalf("%q not found", want)
 		}
-		if !sp.Unplaced || sp.RefObjID != 99001 || sp.Level != 12 || sp.Rarity != 4 || sp.MaxHP != 300 || sp.Block != 0 ||
+		if !sp.Unplaced || sp.RefObjID != 99001 || sp.Level != 12 || sp.Rarity != 4 || sp.MaxHP != 300 || sp.Block != 20 ||
 			sp.AttackMax != 60 || len(sp.Skills) != 1 || sp.GoldMax != 140 || sp.Name != "Test Giant" {
 			t.Fatalf("%q -> %+v", want, sp)
 		}
@@ -212,10 +212,9 @@ func TestGMSpawnsAnyTableSpecies(t *testing.T) {
 	if want := "(MOB_TEST_GIANT, id 99001; level 12, rarity 4, HP 6000)"; !strings.Contains(res.Text, want) || m.MaxHP != 6000 {
 		t.Errorf("/spawn reply %q (monster MaxHP %d), want it to contain %q", res.Text, m.MaxHP, want)
 	}
-	// Block stays 0 on the spawned monster: col 76 is carried (the spec's
-	// Block, checked below) but not handed to combat until the TODO's blocked
-	// skill-percentage item is fixed.
-	if m.RefObjID != 99001 || m.Level != 12 || m.Rarity != 4 || m.Block != 0 || m.MaxHP != 300*combat.RarityHPPercent(4)/100 {
+	// Round 894: col 76 reaches the spawned monster (combatSpeciesOf hands
+	// the spec's Block to combat; until then it stayed 0).
+	if m.RefObjID != 99001 || m.Level != 12 || m.Rarity != 4 || m.Block != 20 || m.MaxHP != 300*combat.RarityHPPercent(4)/100 {
 		t.Errorf("spawned %+v", m)
 	}
 	if res := d.Run(context.Background(), actor, "/goto mob_test_giant"); !res.Refused || !strings.Contains(res.Text, "not placed") {

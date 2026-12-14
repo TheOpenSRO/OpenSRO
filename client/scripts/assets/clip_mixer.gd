@@ -20,7 +20,13 @@ class_name ClipMixer
 ##   remaining ms: `w += (target - w) x step / rem`, `rem -= step`; at the end
 ##   `w = target`, and a clip whose target is 0 is dropped.
 ## - **A one-shot** (CRTAniOneShot vslot_002, 0xc749a0) fades in over A ms
-##   (`w = 1 - rem / A`; A = 0 is weight 1 at once), plays to its end, then
+##   (`w = 1 - rem / A`; A = 0 is weight 1 at once) **with its clock standing
+##   at its first frame** -- round 894, READ: while `+0x8c` (the fade's ms
+##   left) exceeds the frame's ms the update takes them off and sets bit 2
+##   (0xc74a4c-0xc74a9e), and `test bl,2 / jne` (0xc74aba) then skips both
+##   the time step and the event dispatch; the frame the fade ends steps the
+##   clip by what is left of the frame, `dt - rem` (0xc74aa0) -- plays to its
+##   end, then
 ##   **holds its last frame while it fades out over B ms** (`w = rem / B`) and
 ##   is dropped at 0.
 ## - **A stop** (+0xc0 -> 0x9cfc10) fades the clip to 0 over the ms given,
@@ -68,6 +74,16 @@ const SNAP_IN_MS := 0.0
 const SHOT_OUT_MS := 200.0
 ## The pick-up 38 and the emotes 0x32+n fade both ways (0xa59a00, 0xa59bc0).
 const SHOT_IN_MS := 200.0
+## Round 894: a skill decoration's clip -- a plain swing (its weapon's base
+## attack skill), a cast's READY, WAIT and SHOT, a monster's swing -- fades in
+## over 200 ms and out over 200 (READ: FUN_00a534d0 / FUN_00a53480 play each
+## phase's clip through vslot 0xb4(group, type, 200, 200, 0, rate, 1.0), as
+## FUN_00a53610 does; CCompChar::FUN_00c25780 hands A = B = 200 to the
+## one-shot, FUN_00c732b0). With the clock standing still while it fades in,
+## a swing's hit events land 200 ms later than their key times: the sword's
+## first at 400 ms after the attack's message, not 200.
+const SKILL_IN_MS := 200.0
+const SKILL_OUT_MS := 200.0
 ## The idle fidget fades both ways over 400 (0xa59460).
 const FIDGET_MS := 400.0
 
@@ -237,6 +253,17 @@ static func _step_loop(l: Layer, dt_ms: float) -> bool:
 	return true
 
 static func _step_shot(l: Layer, dt_ms: float) -> bool:
+	# Fading in (A): the weight climbs and the clock stands at the first frame;
+	# the frame the fade ends plays what is left of it (round 894, READ
+	# 0xc749a0, the header).
+	if not l.stopping and not l.ended and l.fade_in > 0.0 and l.rem > 0.0:
+		if l.rem > dt_ms:
+			l.rem -= dt_ms
+			l.w = 1.0 - l.rem / l.fade_in
+			return true
+		dt_ms -= l.rem
+		l.rem = 0.0
+		l.w = 1.0
 	var step := l.speed * dt_ms
 	var dur := float(l.clip.duration_ms)
 	l.t += step
@@ -273,12 +300,8 @@ static func _step_shot(l: Layer, dt_ms: float) -> bool:
 			return false
 		l.w = l.rem / l.fade_out
 		return true
-	# Fading in (A), then at full weight.
-	if l.fade_in > 0.0 and l.rem > 0.0:
-		l.rem = maxf(l.rem - step, 0.0)
-		l.w = 1.0 - l.rem / l.fade_in
-	else:
-		l.w = 1.0
+	# Past its fade-in (above): at full weight.
+	l.w = 1.0
 	return true
 
 ## Poses `skeleton` from the clips (nothing playing leaves it as it is). A

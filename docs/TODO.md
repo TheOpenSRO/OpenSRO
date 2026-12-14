@@ -296,10 +296,11 @@ Find all the effects this applies to and what exact times they trigger."
       slot-7 item's TypeID3/4 and count, 0x300e, spent `cnsm[2] x mc[1]` after the blow, 0x3201.
       OpenSRO keeps no count on a worn item (the kit puts arrows in the bag). Needs a quantity on
       the worn ammo slot, then the gate and the spend.
-- [ ] **Hate retarget**: the threat table is credited (`session/skillhate.go`, `tant`/`tnt2`/
-      p187), but the monster AI faces its first attacker; wiring `ai.ThreatTable.Resolve` into the
-      BATTLE tick is the AI lane's `mob-threat-retarget`.
-- [ ] **Monster skills on players**: an AI-cast row's `efr` area, `ko`/`kb` on a player and the
+- [x] **Hate retarget**: built in round 894 -- every blow credits the struck monster's own threat
+      table (per hit, chopped, `tant`/`tnt2`/p187, minus `dtnt`) and the BATTLE tick retargets by
+      the tactics row's rule (`session/monsterai.go`; docs/WORLD_ISSUES.md, round 894).
+- [ ] **Monster skills on players** (`ko`/`kb` on a player: built in round 894,
+      `session/monsterknock.go`): an AI-cast row's `efr` area, `ko`/`kb` on a player and the
       action block on `OpMonsterAttacked` (the AI lane's `monsterStrike`); READ shapes in
       skill_targets.md / skill_attack.md.
 - [ ] **Stealth, detection, transforms, summons, traps** (`hide` 47, `dttp` 36, `msch` 12, `summ`
@@ -309,8 +310,10 @@ Find all the effects this applies to and what exact times they trigger."
 - [ ] **Weapon-scaled heals** (`mwhh`/`mwmh`/`mwhs`, Formula_WeaponAvgDamagePercent), the `eshp`
       group aura, ~~the resurrection's EXP return~~ (round 874) and the `rmut` buff, the `defp`
       cap, `pdmg`.
-- [ ] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
+- [x] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
       (skillhit.go: a blocked hit is kind 2, 0 damage); `performAttack` (the combat lane) keeps it.
+      DONE: `performAttack` resolves its hits through `castContext.strike` (round 785's review),
+      and round 894 hands monsters their col 76 block.
 - [ ] **Client (r785-skill-cli)**: draw the 0xAB action block (skill_hit_block.md): per-target
       hits, knockdown/knockback positions, the chain links' OpSkillCast, debuff icons on monsters
       (OpBuffStart ownerKind 1), the 0x3080 kind 4/8 resurrection box.
@@ -665,7 +668,7 @@ In order. Each is checked off here when it ships in a release, with its round in
         1.15f x it (round 537's correction of round 258's "damage": the link zeroes the record's
         damage (+4) at `0x547797`; `CreditAttacker` `0x5473c0`, `OnAttacked` `0x558ebd..0x558ecc`)
         -- is not carried: OpenSRO's blows have no hate value, and the magnitudes wait on
-        mob-threat-retarget. Live check not feasible with one driven client.
+        mob-threat-retarget (carried since round 894). Live check not feasible with one driven client.
       - Then the threat table's retarget rules (round 259, `ai.ThreatTable`, mob-threat-retarget),
         the AI-skill triggers (round 260, mob-ai-skill-triggers; the second attack skill is built,
         round 554) and the HOMING wobble. ~~The server-side blocked probe that stops legs crossing
@@ -782,7 +785,10 @@ In order. Each is checked off here when it ships in a release, with its round in
       the weapon's base attack row (`session.plainSwingOf`: its `att` percent, `mc` hit count and
       mask). `session/duel.go`'s `handleDuelAttack` still deals one skill-less physical blow. Next:
       give it the same `plainSwingOf` terms, with a duel test that pins them.
-- [ ] **A blocked hit with a skill percentage deals 1, not 0 (latent).** `combat.ResolveBlow`
+- [x] **A blocked hit with a skill percentage deals 1, not 0 (latent).** CLOSED: every hit, the
+      plain swing's included, resolves through `castContext.strike` (a blocked hit is kind 2, 0
+      damage, no state), and round 894 wires monster block (`combatSpeciesOf` sets
+      `Species.Block` from col 76). As it was recorded: `combat.ResolveBlow`
       returns Damage 0 for a block, and `performAttack` passes it through
       `combat.ApplySkillPercent`, which floors the result at 1 for any positive percentage other
       than 100. The engine's blocked hit (state 2, `0x58f0ef`) jumps to the next hit (`0x58f0fe`)

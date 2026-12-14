@@ -18,8 +18,8 @@ func TestBattleStandInsAreTheDisclosedValues(t *testing.T) {
 	if TacticsReachRule != 0 {
 		t.Errorf("TacticsReachRule = %d; the disclosed stand-in for column 40 is 0", TacticsReachRule)
 	}
-	if TacticsRetargetRule != RetargetKeepFirst {
-		t.Errorf("TacticsRetargetRule = %d; the disclosed stand-in for column 9 is RetargetKeepFirst", TacticsRetargetRule)
+	if TacticsRetargetRule != RetargetByHate {
+		t.Errorf("TacticsRetargetRule = %d; the disclosed stand-in for column 9 is RetargetByHate (round 894)", TacticsRetargetRule)
 	}
 	if GiveUpCheckPeriodMs != 1500 {
 		t.Errorf("GiveUpCheckPeriodMs = %d; Init arms timer 6 with 0x5dc (0x53f6ec)", GiveUpCheckPeriodMs)

@@ -248,17 +248,15 @@ type plainSwing struct {
 // damage half (an export predating the AttackType column) stays physical for
 // the same reason; see combat.AttackType.IsPhysical.
 //
-// A LATENT DEPARTURE this carries into plain swings (round 507). A BLOCKED hit
-// resolves to Damage 0 (combat.ResolveBlow), and performAttack then passes it
-// through combat.ApplySkillPercent, which floors the result at 1 for any
-// positive percentage other than 100. So with a base row's 60 or 150 a
-// blocked plain hit now deals 1, where the engine deals 0: Combat_ResolveDamage
-// marks the hit blocked (state 2, 0x58f0ef) and jumps to the next hit
-// (0x58f0fe `je 0x5905fb`) past the damage switch and its floor of 1 -- the
-// jump is taken when the defender's +0xd2c is 0, a field not read. The cast
-// path has had the same floor since its percentages arrived. It is latent: no
-// spawned monster blocks (cmd/server's combatSpeciesOf never sets
-// Species.Block). See docs/TODO.md.
+// A BLOCKED HIT deals nothing. Round 507 recorded a latent departure here --
+// performAttack passed a blocked hit's 0 through combat.ApplySkillPercent,
+// whose floor made it 1 -- and it is closed: the swing's hits run through
+// castContext.strike (performAttack, round 785's review), whose blocked hit
+// is kind 2 with no damage and no state, as Combat_ResolveDamage's is (state
+// 2, 0x58f0ef, jumping to the next hit at 0x58f0fe past the damage switch
+// and its floor of 1; the jump is taken when the defender's +0xd2c is 0, a
+// field not read -- OPEN). Monsters block from round 894 (cmd/server's
+// combatSpeciesOf hands col 76 to combat).
 func plainSwingOf(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) plainSwing {
 	sw := plainSwing{hits: 1, atk: combat.AttackPhysical}
 	ref, ok := baseAttackOf(ctx, characterID, eq, items)

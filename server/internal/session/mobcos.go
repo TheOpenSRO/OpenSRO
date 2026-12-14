@@ -145,9 +145,12 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) {
 	if swung.AttackMax > 0 || swung.Attack > 0 {
 		raw := job.m.Attack
 		if swung.AttackMax > 0 {
-			raw = monsterBlow(swung, row.Level, float64(combat.MonsterRate(row.Level)))
+			// Round 894: the COS's own parry rate, its row's col 75
+			// (cosParryRate) -- this passed MonsterRate(level) as an
+			// armour term, an era of 3L + 35.
+			raw = monsterBlow(swung, row.Level, cosParryRate(row))
 		}
-		blow := resolveBlow(raw, float64(row.Level), row.Defense(), combat.EvadedChance(job.m.Critical, monsterEvasion),
+		blow := resolveBlow(raw, float64(row.Level), row.Defense(), monsterCritChance(job.m, job.skill, monsterEvasion),
 			row.Block(), job.m.Level, row.Level, job.m.ID, job.target)
 		out.critical, out.blocked = blow.Critical, blow.Blocked
 		if !blow.Blocked {

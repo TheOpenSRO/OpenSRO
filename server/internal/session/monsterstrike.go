@@ -98,6 +98,10 @@ type MonsterAttacked struct {
 	// one-blow swing is byte for byte what it was. Damage is their sum,
 	// Critical set when any was, Blocked when all were. The layout is OURS.
 	Hits StrikeHits
+	// Knock is the blow's knockdown or knockback of its target (round 894,
+	// monsterknock.go PlayerKnock): a strict suffix after the blow list, whose
+	// count byte is then always written (0 for a one-blow swing).
+	Knock PlayerKnock
 }
 
 // StrikeHits is a swing's blow list: the first N of Blows (a fixed array, so
@@ -155,17 +159,18 @@ func (m *MonsterAttacked) Encode() []byte {
 	if len(hits) < 2 {
 		hits = nil
 	}
-	if m.Wall == (WallInfo{}) && m.SkillID == 0 && hits == nil {
+	knock := m.Knock.Kind != 0
+	if m.Wall == (WallInfo{}) && m.SkillID == 0 && hits == nil && !knock {
 		// No wall: the 33 bytes as they were (round 640's suffix is only
 		// there when the blow met one).
 		return out
 	}
 	out = append(out, m.Wall.encode()...)
-	if m.SkillID == 0 && hits == nil {
+	if m.SkillID == 0 && hits == nil && !knock {
 		return out
 	}
 	out = binary.LittleEndian.AppendUint32(out, uint32(m.SkillID))
-	if hits == nil {
+	if hits == nil && !knock {
 		return out
 	}
 	// Round 880: the blow list, after the skill id (0 when none is named).
@@ -181,7 +186,8 @@ func (m *MonsterAttacked) Encode() []byte {
 		}
 		out = append(out, f)
 	}
-	return out
+	// Round 894: the knock, after the list.
+	return m.Knock.appendTo(out)
 }
 
 // MonsterAttackedSkillOffset is where OpMonsterAttacked's skill id sits:
@@ -231,6 +237,7 @@ func DecodeMonsterAttacked(data []byte) (*MonsterAttacked, error) {
 		Wall:              wallFrom(data[33:]),
 		SkillID:           skillFrom(data),
 		Hits:              hitsFrom(data),
+		Knock:             knockFrom(data),
 	}, nil
 }
 
@@ -317,6 +324,8 @@ type monsterStrikeOutcome struct {
 	// hits lists a multi-hit swing's blows (round 880, MonsterAttacked.Hits);
 	// empty for a swing of one blow.
 	hits StrikeHits
+	// knock is the blow's knock of its target (round 894, knockPlayer).
+	knock PlayerKnock
 }
 
 // killLocks holds one mutex per character a blow has ever left at 0 HP: the
@@ -400,7 +409,7 @@ func (o monsterStrikeOutcome) message(monsterID, targetID int64) *MonsterAttacke
 	return &MonsterAttacked{
 		MonsterID: monsterID, TargetCharacterID: targetID,
 		Damage: int32(o.damage), Critical: o.critical, Blocked: o.blocked, TargetDied: o.died,
-		TargetHP: int32(o.hp), DeathExpLost: o.deathExpLost, Wall: o.wall, Hits: o.hits,
+		TargetHP: int32(o.hp), DeathExpLost: o.deathExpLost, Wall: o.wall, Hits: o.hits, Knock: o.knock,
 	}
 }
 
@@ -480,21 +489,17 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 	if swung.AttackMax > 0 {
 		// WHERE in that range the blow lands is the same centre-biased
 		// roll the player's attack takes, with the sides swapped: the
-		// monster's attack rate (2*level + 25) against the player's parry.
-		//
-		// Guarded the same way, and for the same reason: a player with no
-		// armour parry at all means an item table imported before itemdata
-		// col 68 existed, and treating that as a real zero would put every
-		// monster blow at the 90 % ceiling on exactly the deployments that
-		// have imported least.
-		parry, perr := defenderParryRate(ctx, characterID, eq, items)
-		if perr != nil {
-			parry = 0
-		}
-		raw = monsterBlow(swung, playerLevel, parry)
+		// monster's attack rate (its col 77 through its debuffs,
+		// monsterAttackRate) against the player's whole parry rate, 10 +
+		// level + armour (playerEra). Round 894: the armour term alone
+		// used to stand in for the rate, and a 0 there took the uniform
+		// roll -- every naked character -- where the engine's p9 is 10 +
+		// level (READ, Formula_DamageCentrePercent s:0x40fdd0).
+		era := playerEra(ctx, characterID, playerLevel, eq, items)
+		raw = monsterBlow(swung, playerLevel, era)
 		// Round 880: each further blow of a multi-hit skill rolls its own
 		// place in the range (rollAgain, below).
-		rollAgain = func() int { return monsterBlow(swung, playerLevel, parry) }
+		rollAgain = func() int { return monsterBlow(swung, playerLevel, era) }
 	}
 	// The player's side of the SAME mitigation the monster gets, through
 	// the same function -- percentage term first, then the flat absorb.
@@ -538,11 +543,16 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 	// Otherwise the blow lands as below. The wall is looked for first
 	// (round 640's review): monsterBlowType reads the skill table, which a
 	// blow on an unwalled player never needs.
+	// Round 894: the monster's critical with its skill's 'cr', physical
+	// blows only (monsterCritChance) -- computed once a swing, as the engine
+	// computes it once a cast before its target loop (READ s:0x58e5f0), and
+	// shared by the wall and the target.
+	critChance := monsterCritChance(monster, skill, playerEvadeCrit(ctx, characterID, eq))
 	var wallCrit bool
 	if buffBooks.HoldsWall(characterID) {
 		hit, ok := buffBooks.HitWall(characterID, monsterBlowType(ctx, monster, skill), func(w buff.Wall) int {
 			b := resolveBlow(raw, float64(w.DefPct), w.Def,
-				combat.EvadedChance(monster.Critical, playerEvadeCrit(ctx, characterID, eq)), 0,
+				critChance, 0,
 				monster.Level, playerLevel, monster.ID, characterID)
 			wallCrit = b.Critical
 			return b.Damage
@@ -566,21 +576,19 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 			return out, nil
 		}
 	}
-	critChance := combat.EvadedChance(monster.Critical, playerEvadeCrit(ctx, characterID, eq))
-	if magical {
-		critChance = 0
-	}
 	// Round 875: the skill's 'att' percentage applies after the mitigation and
 	// before the critical, the level term and the floor band
 	// (combat.ResolveSkillBlow).
 	mitigation := playerMitigationPercent(ctx, characterID, eq, items, magical)
-	blockChance := combat.EvadedChance(defenderBlock(ctx, characterID, eq, items), monsterEvasion)
+	// The player's block with the bonus the blow's type selects (p136..139,
+	// round 894; the zero skill's mask is unknown and keeps p136).
+	blockChance := combat.EvadedChance(defenderBlock(ctx, characterID, eq, items, at), monsterEvasion)
 	counter := resolveSkillBlow(raw, skill.AttPercent, mitigation, armor,
 		critChance, blockChance,
 		monster.Level, playerLevel, monster.ID, characterID)
 	incoming := counter.Damage
 	// The defender's damage-taken multiplier (round 838, applyPlayerTaken):
-	// a monster's blow is physical here, p174 (defenderBlock's p136 too).
+	// a monster's blow is physical here, p174.
 	if !counter.Blocked {
 		incoming = applyPlayerTaken(characterID, false, incoming)
 	}
@@ -647,6 +655,9 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 	if incoming > 0 {
 		metrics.Damage("player", "monster", incoming)
 	}
+	// Round 894: the skill's knockdown or knockback (monsterknock.go), rolled
+	// before the sitter stands -- a seated target is not knocked (READ).
+	out.knock = knockPlayer(deps, monster, skill, characterID, playerLevel, hp, counter.Blocked)
 	// A blow that lands stands a sitter up (Combat_ApplyActionEffects'
 	// FUN_004b1480(0) at 0x593aec; round 607, motion.go).
 	standOnHit(deps.hub, characterID, incoming)

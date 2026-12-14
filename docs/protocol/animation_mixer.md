@@ -40,9 +40,14 @@ is dropped.
   `t += step`, wrapped at the length; while `rem > step`, `w += (target − w) × step / rem` and
   `rem −= step`; then `w = target`, and a clip whose target is 0 is dropped.
 - **A one-shot** (`CRTAniOneShot::vslot_002` `0xc749a0`; A at `+0x94`, B at `+0x98`, `0xc732b0`):
-  fade in `w = 1 − rem / A` (A = 0: weight 1 at once); play to the end; **hold the last frame and
-  fade out**, `w = rem / B`; dropped at 0. A stop fades it at its current weight's rate
-  (`0xc73310`).
+  fade in `w = 1 − rem / A` (A = 0: weight 1 at once) **with the clock standing at the first
+  frame** (round 894: while `rem` exceeds the frame's ms, `rem −= dt` and bit 2 is set,
+  `0xc74a4c..0xc74a9e`; `test bl,2 / jne` at `0xc74aba` skips the time step and the event
+  dispatch; the frame the fade ends steps `dt − rem`, `0xc74aa0`); play to the end; **hold the last
+  frame and fade out**, `w = rem / B`; dropped at 0. A stop fades it at its current weight's rate
+  (`0xc73310`). A skill decoration's clips (READY, WAIT, SHOT -- a plain swing's too) are played
+  with A = B = 200 (`FUN_00a534d0` / `FUN_00a53480`: `vslot 0xb4(group, type, 200, 200, 0, rate,
+  1.0)`), so their hit events fire 200 ms after their key times (`ClipMixer.SKILL_IN_MS`).
 - **The mix, per bone** (`AniMixer::FUN_00c54200`, `CRTBone::vslot_002` `0xc48e30`, `vslot_005`
   `0xc48ef0`): within a list a normalised weighted average (the first sample copied, then each
   next `t = w / (acc + w)`, slerp / lerp, `acc += w`); the one-shots committed first at
