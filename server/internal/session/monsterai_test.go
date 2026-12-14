@@ -757,8 +757,8 @@ func TestAttackStopsAWalkingMonsterAtTheBlow(t *testing.T) {
 	a.mu.Lock()
 	ev, ok := a.struck[m.ID]
 	a.mu.Unlock()
-	if !ok || ev.attacker != s.charA || !ev.wasMoving {
-		t.Fatalf("struck event %+v (recorded %v), want attacker %d, stopped mid-leg", ev, ok, s.charA)
+	if !ok || len(ev.blows) != 1 || ev.blows[0].attacker != s.charA || !ev.wasMoving {
+		t.Fatalf("struck event %+v (recorded %v), want one blow by %d, stopped mid-leg", ev, ok, s.charA)
 	}
 	monsterAITick(aiT0)
 	if moves := rec.of(m.ID); len(moves) != 1 || !isStop(moves[0]) {

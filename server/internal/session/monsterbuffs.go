@@ -131,12 +131,12 @@ func pushMonsterBuffEnd(d combatDeps, m combat.Monster, ended []buff.Record) {
 	}
 }
 
-// forgetMonsterBuffs drops a dead monster's records, rows and threat (its
-// object is gone; nothing is sent, as forgetMonster sends nothing).
+// forgetMonsterBuffs drops a dead monster's records and rows (its object is
+// gone; nothing is sent, as forgetMonster sends nothing). Its threat table
+// lives in its AI brain since round 894 and goes with the brain.
 func forgetMonsterBuffs(id int64) {
 	monsterBooks.EndAll(id)
 	forgetRows(true, id)
-	forgetThreat(id)
 }
 
 // castMonsterDebuff answers a debuff cast at a monster (the costs paid, the
@@ -166,6 +166,11 @@ func castMonsterDebuff(ctx context.Context, sess *gateway.Session, d combatDeps,
 		if !linked {
 			bits = statusFX.applyToMonster(d, characterID, castRow, mm.ID, now)
 		}
+		// The debuff's record: hate 1, no damage (noteStruck). READ
+		// (SkillAction_Buff s:0x5830b0, round 894's research): the buff
+		// action posts command 2 with hate 1 to a non-PC, non-COS target;
+		// the row fields it tests first (+0x2dc/+0x2e0) are OPEN, so every
+		// debuff here posts it.
 		noteStruck(d.monsters, mm.ID, characterID)
 		action.Targets = append(action.Targets, ActionTarget{UID: uint32(mm.ID), Kind: ActionTargetMonster,
 			Hits: []ActionHit{debuffEntryHit(castRow, linked, bits)}})

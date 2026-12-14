@@ -1408,7 +1408,6 @@ func performAttack(
 	if landed != nil {
 		landed.Landed, landed.Blocked = true, primary.blocked
 	}
-	addSkillHate(cc, outcomes)
 	// A landed blow wears the weapon: one roll at rate = hits (2% a hit).
 	wearWeapon(ctx, eq, characterID, hits)
 	extras := outcomes[1:]

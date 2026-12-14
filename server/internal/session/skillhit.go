@@ -305,7 +305,10 @@ func (c *castContext) apply(outcomes []targetOutcome, action *ActionBlock) {
 		if o.died {
 			noteMonsterKilled(d.hub, d.parties, o.killHits, o.updated)
 		} else {
-			noteStruck(d.monsters, o.before.ID, c.casterID)
+			// The blow's record for the AI: damage and hate (round 894,
+			// skillhate.go's blowRecordFor; credited on the monster's threat
+			// table by the AI tick).
+			noteBlow(d.monsters, o.before.ID, c.casterID, c.blowRecordFor(*o))
 			if !o.blocked {
 				// Combat_ApplyStatusEffects runs inside the hit, so its bits
 				// ride the hit record (hit+8, READ 0x58f72d); the imbue's own
@@ -409,7 +412,6 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 		report.Landed, report.Blocked = true, outcomes[0].blocked
 	}
 	wearWeapon(ctx, eq, characterID, cc.terms.hits)
-	addSkillHate(cc, outcomes)
 	if drained := drainedBy(outcomes); drained > 0 {
 		if e, ok := hub.EntityByCharacterID(characterID); ok {
 			healCharacter(ctx, hub, chars, eq, items, d.skills, d.mp, e, drained, 0)

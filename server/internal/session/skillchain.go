@@ -263,7 +263,6 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	}
 	cc.apply(outcomes, action)
 	wearWeapon(ctx, d.eq, casterID, cc.terms.hits)
-	addSkillHate(cc, outcomes)
 	levelUps, kills, err := payKills(ctx, d, casterID, outcomes, nil)
 	if err != nil {
 		return false

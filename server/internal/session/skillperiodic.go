@@ -173,7 +173,6 @@ func linkedBlowTick(d combatDeps, casterID, monsterID int64, token uint32, ref *
 	action := &ActionBlock{Target: uint32(m.ID), TargetKind: ActionTargetMonster, HitCount: uint8(cc.terms.hits)}
 	outcomes := []targetOutcome{o}
 	cc.apply(outcomes, action)
-	addSkillHate(cc, outcomes)
 	sess := caster.Session
 	levelUps, kills, err := payKills(ctx, d, casterID, outcomes, nil)
 	if err != nil {

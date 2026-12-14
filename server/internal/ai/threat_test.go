@@ -110,6 +110,54 @@ func TestAttackIntervalJitter(t *testing.T) {
 	}
 }
 
+// Round 894: the engaging blow books ftol(raw x 1.15f), truncated -- 20 books
+// 22 (the decimal 1.15 would say 23), 45 books 51.
+func TestThreat894FirstBlowBooksX115(t *testing.T) {
+	for _, c := range []struct{ raw, want int }{{20, 22}, {45, 51}, {1, 1}, {0, 0}, {100, 114}} {
+		if got := FirstBlowHate(c.raw); got != c.want {
+			t.Errorf("FirstBlowHate(%d) = %d; want %d", c.raw, got, c.want)
+		}
+	}
+}
+
+// Round 894: the idle window is 2 x the interval, compared unsigned and
+// inclusive -- with an interval of 3000 a challenger with LESS hate hitting
+// 5999 ms after the target's last hit is kept out, at 6000 it swaps in.
+func TestThreat894IdleWindow(t *testing.T) {
+	for _, c := range []struct {
+		at   int64
+		want int64
+	}{{5999, 7}, {6000, 8}} {
+		var tt ThreatTable
+		tt.Credit(7, 50, 50, 0, 0)
+		code, _ := tt.Credit(8, 1, 1, 0, c.at)
+		if got := tt.Resolve(code, 8, true, 0, 0, c.at, 3000); got != c.want {
+			t.Errorf("challenger at %d ms: facing %d; want %d", c.at, got, c.want)
+		}
+	}
+}
+
+// Round 894: before the first skill draw the interval is 0, and the unsigned
+// 0 <= now - lastHit lets any challenger blow swap in, even on the same tick.
+func TestThreat894IntervalZeroBeforeFirstDraw(t *testing.T) {
+	var tt ThreatTable
+	tt.Credit(7, 50, 50, 0, 1000)
+	code, _ := tt.Credit(8, 1, 1, 0, 1000)
+	if got := tt.Resolve(code, 8, true, 0, 0, 1000, 0); got != 8 {
+		t.Fatalf("interval 0: facing %d; want the challenger 8", got)
+	}
+	// ArmNextAttack: ReuseDelay + rand % (J + 1), J from the previous interval.
+	if got := NextAttackInterval(3000, 0, 32767); got != 3000+32767%501 {
+		t.Fatalf("first draw: %d; want 3000 + 32767 %% 501", got)
+	}
+	if got := NextAttackInterval(3000, 3000, 32767); got != 3000+32767%601 {
+		t.Fatalf("second draw: %d; want 3000 + 32767 %% 601", got)
+	}
+	if got := NextAttackInterval(3000, 3000, 0); got != 3000 {
+		t.Fatalf("rand 0: %d; want the ReuseDelay", got)
+	}
+}
+
 // The draw weight is AI_AttackChance plus HALF the reach margin in whole
 // units (round 554: the fmul 5.0 / fdiv 10.0 at 0x561c93..0x561c99 that
 // round 260's "whole margin" missed); a zero chance never draws; the HP

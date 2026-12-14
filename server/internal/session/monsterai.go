@@ -274,9 +274,10 @@ type monsterAI struct {
 	// collects -- with noteStruck, so a blow's stop and the struck record
 	// land wholly before or wholly after a pass. Nothing is sent under it.
 	mu sync.Mutex
-	// struck holds the blows since the last tick, keyed by monster id,
-	// keeping the FIRST attacker. It is drained every tick and so holds at
-	// most one entry per live monster; there is no queue.
+	// struck holds the blows since the last tick, keyed by monster id: each
+	// monster's records in landing order (round 894; until then only the
+	// FIRST attacker). It is drained every tick and so holds at most one
+	// entry per live monster, of at most maxBlowsPerTick records.
 	struck map[int64]struckEvent
 
 	// kills holds, by monster id, the targets a strike worker killed since the
@@ -384,9 +385,12 @@ type monsterAI struct {
 	townPlacedSince time.Time
 }
 
-// struckEvent is a blow the tick has not seen yet.
+// struckEvent is the blows on one monster the tick has not seen yet.
 type struckEvent struct {
-	attacker int64 // the character who struck first
+	// blows is every record posted since the last tick, in the order the
+	// blows landed (round 894; until then only the first attacker was kept).
+	// Never empty in a.struck.
+	blows []blowRecord
 	// wasMoving is whether the blow stopped the monster mid-leg (noteStruck),
 	// so the tick owes the zone one stop push.
 	wasMoving bool
@@ -411,7 +415,23 @@ type brain struct {
 	enteredAt time.Time
 	dwellMs   int
 	// target is the character id SetTarget (0x0053ffe0) holds, 0 for none.
+	// With -monster-battle on it is the threat table's target seat
+	// (threat.Target.ID, ctx+0xbc), kept equal to it (round 894).
 	target int64
+	// threat is the tactics context's two attacker seats, ctx+0xbc..+0xe0
+	// (ai.ThreatTable, round 259; wired in round 894): credited by every
+	// blow the tick drains (onStruck), seated with hate 0 by acquisition,
+	// cleared by SetTarget(0) -- IDLE, WANDER and HOMING's OnEnter -- and
+	// BATTLE's OnLeave (ResetThreat). Read only with -monster-battle on.
+	threat ai.ThreatTable
+	// retarget is the tactics row's column 9 (btChangeTarget, row +0x20):
+	// the monster's own row's, else ai.TacticsRetargetRule (OURS, rule 2).
+	retarget uint8
+	// attackInterval is the skill selector's +0x48, ms (READ
+	// ArmNextAttack s:0x5619e0): re-armed on every skill draw (armSkill),
+	// 0 before the first, kept across fights (and across a sleep). Its only
+	// reader is the threat table's idle window (2 x it).
+	attackInterval int
 	// lastBlowTick is the last tick that drained a blow on this monster
 	// (BATTLE's entry among them); the hold's release tests skip that tick.
 	lastBlowTick uint64
@@ -684,9 +704,27 @@ func newMonsterAI(hub *world.Hub, monsters *combat.Hub, logger *slog.Logger, cfg
 // stops it in the band (battleTick), so the blow is only recorded. A monster
 // struck while walking away then walks on for at most one tick before the
 // chase turns it toward its attacker at its run speed.
+//
+// noteStruck posts a record with no damage and hate 1 -- the debuff's
+// (monsterbuffs.go) -- and is what the tests strike with; a blow posts its own
+// record through noteBlow.
 func noteStruck(monsters *combat.Hub, monsterID, characterID int64) {
+	noteBlow(monsters, monsterID, characterID, blowRecord{attacker: characterID, hate: 1})
+}
+
+// maxBlowsPerTick bounds the records one monster keeps between two ticks.
+// OURS: a tick is 100 ms and a monster takes a handful of blows in one; the
+// cap only stops a flood from growing the list without end (the engine posts
+// each record to the AI at once and keeps none).
+const maxBlowsPerTick = 64
+
+// noteBlow is noteStruck with the blow's own record (round 894): the tick
+// drains the records in the order they landed and credits each on the
+// monster's threat table (onStruck). by is the character whose battle state
+// the blow marks -- the attacker, or a pet's owner.
+func noteBlow(monsters *combat.Hub, monsterID, by int64, rec blowRecord) {
 	// Round 800: a blow given is the battle state (jobsuit.go).
-	markBattle(jobDepsNow().hub, characterID, time.Now())
+	markBattle(jobDepsNow().hub, by, time.Now())
 	a := aiOf(monsters)
 	if a == nil || monsters == nil || monsters != a.monsters {
 		return
@@ -700,9 +738,9 @@ func noteStruck(monsters *combat.Hub, monsterID, characterID int64) {
 			moving = true
 		}
 	}
-	ev, seen := a.struck[monsterID]
-	if !seen {
-		ev.attacker = characterID
+	ev := a.struck[monsterID]
+	if len(ev.blows) < maxBlowsPerTick {
+		ev.blows = append(ev.blows, rec)
 	}
 	ev.wasMoving = ev.wasMoving || moving
 	a.struck[monsterID] = ev
@@ -1058,18 +1096,15 @@ func sortedIDs(m map[int64]struckEvent) []int64 {
 	return ids
 }
 
-// onStruck is CAIState::OnAttacked (0x00558ea0) for a blow the tick drains:
-// the aggro link (behaviour +0xf0, the call at 0x558ebb; linkAggro, with
-// -monster-battle on), then SetTarget with push 1 (0x0053ffe0, called at
-// 0x558eef), then ChangeState(3) (`lea edi,[ebx+3]` at 0x558f01 into
-// 0x0053ff30) -- no aggression or range test. Not modelled: the attacker
-// accounting's refusal (behaviour +0xec, AITactics_CreditAttacker
-// 0x005473c0, the test at 0x558edd). A monster already in BATTLE ignores the
-// blow, the link included: OWN DESIGN, the rule-0 stand-in for
-// CAIState_BATTLE::OnAttacked (0x0055a2e0 -> behaviour +0xfc, which has no
-// +0xf0 call), which under the tactics row's rule 0 keeps the first attacker.
-// Every drained blow, one on a monster already in BATTLE included, restarts
-// the hold's release count (MonsterHoldReleaseTicks).
+// onStruck drains the blows one monster took since the last tick, in the
+// order they landed, each as the record its blow posted (command 2 -> the
+// state's slot 6, OnAttacked). Every drained blow restarts the hold's release
+// count (MonsterHoldReleaseTicks).
+//
+// With -monster-battle on each record runs the engine's own handler
+// (takeBlow, round 894). With it off, the interim hold, unchanged: the first
+// record's attacker is the target and a monster already in BATTLE ignores the
+// blow -- OWN DESIGN, the rule-0 stand-in of rounds 537..893.
 func (a *monsterAI) onStruck(id int64, ev struckEvent) {
 	b := a.brains[id]
 	if b == nil {
@@ -1080,19 +1115,137 @@ func (a *monsterAI) onStruck(id int64, ev struckEvent) {
 		a.queueStop(b.m)
 	}
 	b.lastBlowTick, b.unheldTicks = a.tickN, 0
-	if st := b.machine.State(); st == ai.StateBattle || st.Terminal() {
+	if len(ev.blows) == 0 {
 		return
 	}
 	if a.battle {
-		a.linkAggro(b, ev.attacker)
+		for _, rec := range ev.blows {
+			a.takeBlow(b, rec)
+		}
+		return
 	}
-	b.target = ev.attacker
-	if a.battle {
-		a.tracef("ai: monster %d struck by %d, engaging", id, ev.attacker)
-	} else {
-		a.tracef("ai: monster %d struck by %d, holding", id, ev.attacker)
+	if st := b.machine.State(); st == ai.StateBattle || st.Terminal() {
+		return
 	}
+	b.target = ev.blows[0].attacker
+	a.tracef("ai: monster %d struck by %d, holding", id, b.target)
 	a.change(b, ai.StateBattle)
+}
+
+// takeBlow is one record's OnAttacked with -monster-battle on (round 894),
+// READ in SR_GameServer.exe:
+//
+//   - a record with no damage, hate or percent is never posted
+//     (Combat_ApplyActionEffects s:0x593800), so it is dropped here;
+//   - not in BATTLE -- IDLE, WANDER, HOMING (FLEE has no counterpart) --
+//     CAIState::OnAttacked (s:0x558ea0): the aggro link with the RAW hate
+//     (behaviour +0xf0, linkAggro), then the record's hate becomes
+//     ftol(raw x 1.15f) (ai.FirstBlowHate), the attacker accounting credits
+//     it (behaviour +0xec, AITactics_CreditAttacker s:0x5473c0) and, unless
+//     it refused, SetTarget(attacker) (s:0x53ffe0: the seat's id and its
+//     lastHit tick) and ChangeState(3), BATTLE;
+//   - in BATTLE, CAIState_BATTLE::OnAttacked (s:0x55a2e0) -> behaviour
+//     +0xfc, AITactics_Handler_0fc (s:0x548090): the RAW hate credited, no
+//     link; a refusal -- the target's hate fell below 1 -- is ChangeState(1),
+//     IDLE; then the tactics row's column 9 (faceAfterHit).
+//
+// OPEN, not modelled: CreditAttacker's immobile-monster guard (a monster
+// with no walk or run speed credits only an attacker within its sight range,
+// row +0x14, and otherwise zeroes that attacker's seat hate and refuses).
+func (a *monsterAI) takeBlow(b *brain, rec blowRecord) {
+	st := b.machine.State()
+	if st.Terminal() || !rec.posted() {
+		return
+	}
+	now := a.now.UnixMilli()
+	if st != ai.StateBattle {
+		raw := rec.hate
+		if a.linkAggro(b, rec) {
+			rec.damage = 0 // the link zeroes the record's damage (0x547797)
+		}
+		rec.hate = ai.FirstBlowHate(raw)
+		if _, drop := b.threat.Credit(rec.attacker, rec.damage, rec.hate, rec.pct, now); drop {
+			b.target = b.threat.Target.ID
+			a.tracef("ai: monster %d struck by %d: hate %d books %d, below 1, not engaging", b.id, rec.attacker, raw, rec.hate)
+			return
+		}
+		b.threat.Face(rec.attacker, now)
+		b.target = rec.attacker
+		a.tracef("ai: monster %d struck by %d, engaging (hate %d books %d)", b.id, rec.attacker, raw, rec.hate)
+		a.change(b, ai.StateBattle)
+		return
+	}
+	if rec.dotTick {
+		return // OURS (status.go): a tick does not credit a monster in BATTLE
+	}
+	prev := b.target
+	code, drop := b.threat.Credit(rec.attacker, rec.damage, rec.hate, rec.pct, now)
+	if drop {
+		a.tracef("ai: monster %d struck by %d: its target %d's hate fell to %d, released", b.id, rec.attacker, b.threat.Target.ID, b.threat.Target.Hate)
+		a.change(b, ai.StateIdle)
+		return
+	}
+	a.faceAfterHit(b, code, rec.attacker, prev, now)
+	a.tracef("ai: monster %d struck by %d in BATTLE: hate %d (code %d), target %d hate %d, challenger %d hate %d",
+		b.id, rec.attacker, rec.hate, code, b.threat.Target.ID, b.threat.Target.Hate, b.threat.Challenger.ID, b.threat.Challenger.Hate)
+}
+
+// faceAfterHit is Handler_0fc's tail (s:0x548090), after a credit with the
+// given code: the tactics row's column 9 (b.retarget) picks whom the monster
+// faces -- 0 keeps the target; 1 SetTargets the attacker when it is not the
+// target; 2 asks AITactics_ResolveTarget (s:0x545680, ai.ThreatTable.Resolve)
+// and SetTargets its answer when that differs from the target before the
+// blow. ResolveTarget's tests in OpenSRO's terms: the target's validity is
+// AITactics_ValidTargetOrNull's (seatEntity); an untracked attacker that does
+// not resolve (FUN_00485d90) leaves the target as it is; the distances are on
+// the ground plane, as battleTick's. A changed target restarts the chase
+// (chaseAimed cleared), so this pass's battleTick sends the zone a leg toward
+// the new target -- or, in reach, the next swing goes to it.
+func (a *monsterAI) faceAfterHit(b *brain, code int, attacker, prev int64, now int64) {
+	switch b.retarget {
+	case ai.RetargetLatest:
+		b.threat.FaceAfterHit(ai.RetargetLatest, code, attacker, true, 0, 0, now, b.attackInterval)
+	case ai.RetargetByHate:
+		te, valid := a.seatEntity(b, b.threat.Target.ID)
+		var cd, td float64
+		if code == ai.CreditUntracked {
+			ce, ok := a.targetEntity(attacker)
+			if !ok {
+				break
+			}
+			cd = math.Hypot(ce.Pos.X-b.m.X, ce.Pos.Z-b.m.Z)
+			if valid {
+				td = math.Hypot(te.Pos.X-b.m.X, te.Pos.Z-b.m.Z)
+			}
+		}
+		if face := b.threat.Resolve(code, attacker, valid, cd, td, now, b.attackInterval); face != 0 && face != prev {
+			b.threat.Face(face, now)
+		}
+	}
+	b.target = b.threat.Target.ID
+	if b.target != prev {
+		a.tracef("ai: monster %d retargets %d -> %d (rule %d, code %d; target hate %d, challenger %d hate %d, interval %d)",
+			b.id, prev, b.target, b.retarget, code, b.threat.Target.Hate, b.threat.Challenger.ID, b.threat.Challenger.Hate, b.attackInterval)
+		b.chaseAimed = false
+	}
+}
+
+// seatEntity is AITactics_ValidTargetOrNull (s:0x540dc0) for a seat's id, as
+// battleTick tests its target: in the world (a character, or a COS from the
+// COS world), in this zone, alive, not held or untouchable, and of a job the
+// monster may take.
+func (a *monsterAI) seatEntity(b *brain, id int64) (world.Entity, bool) {
+	if id == 0 {
+		return world.Entity{}, false
+	}
+	e, ok := a.targetEntity(id)
+	if !ok || e.Zone != b.m.Zone || e.Life == world.LifeDead || e.Held {
+		return e, false
+	}
+	if _, no := a.untouchable[id]; no {
+		return e, false
+	}
+	return e, jobMobMayTarget(b.m.CodeName, id)
 }
 
 // linkAggro is AITactics_ExtRoutine::LinkAggroToNearbyMonsters (0x547570,
@@ -1115,16 +1268,10 @@ func (a *monsterAI) onStruck(id int64, ev struckEvent) {
 // "The aggro link: the runtime (round 553)"), in the engine's order:
 //
 //  1. the record's hate must be non-zero and the attacker a PC (0x547570's
-//     opening tests). Every OpenSRO attacker is a character; a blow carries
-//     no hate value here, so every blow is taken as carrying some --
-//     DISCLOSED: what hate a plain blow's record holds is unread. The
-//     stand-in is the one the runtime already rests on rather than a fresh
-//     inference: AITactics_CreditAttacker (0x5473c0) returns 1 -- drop -- for
-//     a code-0 record whose hate lands below 1 (`if ((iVar4 == 0) && (iVar3 <
-//     1)) return 1`), and CAIState::OnAttacked only SetTargets and
-//     ChangeState(3)s when +0xec returns 0, so a zero-hate first blow would
-//     not even engage its victim, which round 546's BATTLE entry on every
-//     blow already assumes it does; the magnitudes are mob-threat-retarget's;
+//     opening tests). Round 894: the record carries the blow's own hate
+//     (skillhate.go, READ s:0x5903ec..0x590589), the RAW hate -- OnAttacked
+//     saves it before the link and books the 1.15 after (takeBlow); a pet's
+//     blow names the pet, which no party holds, so it links nothing;
 //  2. the attacker's party must exist (pc+0x1cb8) and share EXP (party+0x10
 //     bit 0) -- round 712: the party's own flag (party.Flags.ExpShare) since
 //     round 710 gave parties their real types; a party is always two or more
@@ -1150,32 +1297,35 @@ func (a *monsterAI) onStruck(id int64, ev struckEvent) {
 //     command 0xe -> slot 29 (0x5477fd..0x54780a) when ValidTargetOrNull
 //     (0x540dc0 at 0x5477ea) accepts it -- every monster in the hub is alive
 //     -- with the hate floored at 1 before and scaled by the decrease ratio
-//     after (ai.AggroLinkHate, which nothing forwards yet: no hate value).
-//     CAIState::OnAggroLinked (0x559bb0): SetTarget(attacker), ChangeState(3),
-//     and NO further link -- a link never cascades. CAIState_BATTLE::
-//     OnAggroLinked (0x55a320) credits the attacker (+0xec, `mov
-//     edx,[ecx+0xec]; call edx` 0x55a32a..0x55a333) and, when the accounting
-//     refuses, ChangeState(1)s to IDLE (`lea edi,[ebx+1]; call 0x53ff30`
-//     0x55a342..0x55a345); the refusal is not modelled (as on the victim), so
-//     here a gathered monster already in BATTLE keeps its target under rule 0
-//     and still uses up its place among the n. DEAD refuses the transition
+//     after (ai.AggroLinkHate: the raw hate, half, a quarter, ..., never 0).
+//     CAIState::OnAggroLinked (0x559bb0): the attacker accounting (+0xec)
+//     and, unless it refuses, SetTarget(attacker) and ChangeState(3) -- and
+//     NO further link: a link never cascades. CAIState_BATTLE::
+//     OnAggroLinked (0x55a320) only credits the attacker (+0xec, `mov
+//     edx,[ecx+0xec]; call edx` 0x55a32a..0x55a333) -- no retarget rule --
+//     and, when the accounting refuses, ChangeState(1)s to IDLE (`lea
+//     edi,[ebx+1]; call 0x53ff30` 0x55a342..0x55a345); such a monster still
+//     uses up its place among the n. DEAD refuses the transition
 //     (ai.Machine), and uses up its place too: the engine's forward is to the
 //     first n gathered whatever each one's state.
 //
-// Nothing is sent from here: a linked brain's update this same pass issues
-// its chase leg (battleTick), collected with the pass's pushes. Nothing is
-// read from a store either (round 555).
-func (a *monsterAI) linkAggro(b *brain, attacker int64) {
-	if a.parties == nil || a.world == nil {
-		return
+// It reports whether it got as far as zeroing the record's damage (step 6),
+// which the victim's own credit then books as 0. Nothing is sent from here: a
+// linked brain's update this same pass issues its chase leg (battleTick),
+// collected with the pass's pushes. Nothing is read from a store either
+// (round 555).
+func (a *monsterAI) linkAggro(b *brain, rec blowRecord) bool {
+	attacker := rec.attacker
+	if rec.hate == 0 || a.parties == nil || a.world == nil {
+		return false
 	}
 	p, ok := a.parties.Get(attacker)
 	if !ok || p == nil || !p.Flags.ExpShare() {
-		return
+		return false
 	}
 	self, ok := a.world.EntityByCharacterID(attacker)
 	if !ok {
-		return // the attacker must resolve (FUN_00485d90 at the routine's head)
+		return false // the attacker must resolve (FUN_00485d90 at the routine's head)
 	}
 	radius := ai.LevelScaledRadius(b.detection, b.m.Level, self.Level)
 	// Round 656: the candidates are the monsters of the cells a radius can
@@ -1207,19 +1357,32 @@ func (a *monsterAI) linkAggro(b *brain, attacker int64) {
 	n := ai.AggroLinkCount(members, len(gathered))
 	a.tracef("ai: monster %d struck by %d of a party: %d member(s) within %.0f, %d neighbour(s) within %d, linking %d",
 		b.id, attacker, members, ai.AggroLinkMemberRange, len(gathered), radius, n)
+	now := a.now.UnixMilli()
 	for i := 0; i < n; i++ {
 		nb := a.brains[gathered[i].ID]
+		hate := ai.AggroLinkHate(rec.hate, i, ai.AggroLinkDecreaseRatio)
 		switch st := nb.machine.State(); {
 		case st == ai.StateBattle:
-			a.tracef("ai: monster %d linked to %d by the hit on monster %d: already in BATTLE, keeps its target", nb.id, attacker, b.id)
+			if _, drop := nb.threat.Credit(attacker, 0, hate, rec.pct, now); drop {
+				a.tracef("ai: monster %d linked to %d by the hit on monster %d: in BATTLE, its target's hate fell below 1, released", nb.id, attacker, b.id)
+				a.change(nb, ai.StateIdle)
+				continue
+			}
+			a.tracef("ai: monster %d linked to %d by the hit on monster %d: already in BATTLE, keeps its target (credited %d)", nb.id, attacker, b.id, hate)
 		case st.Terminal():
 			// ChangeState out of DEAD is the engine's silent no-op.
 		default:
+			if _, drop := nb.threat.Credit(attacker, 0, hate, rec.pct, now); drop {
+				nb.target = nb.threat.Target.ID
+				continue
+			}
+			nb.threat.Face(attacker, now)
 			nb.target = attacker
-			a.tracef("ai: monster %d linked to %d by the hit on monster %d, engaging", nb.id, attacker, b.id)
+			a.tracef("ai: monster %d linked to %d by the hit on monster %d, engaging (hate %d)", nb.id, attacker, b.id, hate)
 			a.change(nb, ai.StateBattle)
 		}
 	}
+	return true
 }
 
 // tacticsID is t's row id for a trace line, 0 for the stand-ins.
@@ -1454,7 +1617,10 @@ func (a *monsterAI) acquire(b *brain) bool {
 	if !ok {
 		return false
 	}
+	// SetTarget (s:0x53ffe0): the target seat's id and lastHit tick, its hate
+	// untouched -- 0 on a monster out of BATTLE (round 894).
 	b.target = pick.ID
+	b.threat.Face(pick.ID, a.now.UnixMilli())
 	fromHome := math.Hypot(b.m.X-b.m.HomeX, b.m.Z-b.m.HomeZ)
 	if !ai.TargetWithinChaseRange(dist, b.chaseSwitch, b.giveUp, true, b.roamRadius, fromHome) {
 		a.tracef("ai: monster %d noticed %d at %.0f, out of chase range (%.0f from home)", b.id, pick.ID, dist, fromHome)
@@ -1715,10 +1881,18 @@ func (a *monsterAI) armSkill(b *brain, dist float64) (combat.MonsterSkill, bool)
 	// Round 661: a unique's summon, then any trigger row, before the draw
 	// (summon.go).
 	if sk, ok := a.armUniqueSkill(b); ok {
+		// INFERRED: a unique's summon and trigger picks re-arm the interval
+		// as a Basic draw does (their selectors' arming is not read).
+		b.armInterval(sk)
 		return sk, true
 	}
 	if len(b.m.Skills) == 0 {
-		return combat.MonsterSkill{ReuseMs: b.m.AttackReuseMs, Range: b.m.AttackRange, AttMin: b.m.AttackMin, AttMax: b.m.AttackMax}, true
+		sk := combat.MonsterSkill{ReuseMs: b.m.AttackReuseMs, Range: b.m.AttackRange, AttMin: b.m.AttackMin, AttMax: b.m.AttackMax}
+		// OURS: a species with no list (a test's) arms its primary fields
+		// as a draw would, its ReuseDelay the interval's base (round 894).
+		b.armed, b.hasArmed = sk, true
+		b.armInterval(sk)
+		return sk, true
 	}
 	choices := make([]ai.AttackSkill, len(b.m.Skills))
 	for i, s := range b.m.Skills {
@@ -1729,10 +1903,27 @@ func (a *monsterAI) armSkill(b *brain, dist float64) (combat.MonsterSkill, bool)
 		return combat.MonsterSkill{}, false
 	}
 	b.armed, b.hasArmed = b.m.Skills[i], true
+	b.armInterval(b.armed)
 	if len(b.m.Skills) > 1 {
 		a.tracef("ai: monster %d arms skill %d (range %d) at %.0f", b.id, b.armed.ID, b.armed.Range, dist)
 	}
 	return b.armed, true
+}
+
+// armInterval is ArmNextAttack's +0x48 for the skill just armed (READ
+// s:0x5619e0, ai.NextAttackInterval): its ReuseDelay plus rand() % (J + 1),
+// J from the interval before. The threat table's idle window is its only
+// reader (faceAfterHit). OURS: the rand() is the package's generator
+// (damageRollNG), as swingHold's is, so a test without one gets the
+// ReuseDelay alone and the AI's own rng draws nothing new.
+func (b *brain) armInterval(sk combat.MonsterSkill) {
+	r := 0
+	damageRollMu.Lock()
+	if damageRollNG != nil {
+		r = damageRollNG.Intn(32768) // the engine's rand(): 0..32767
+	}
+	damageRollMu.Unlock()
+	b.attackInterval = ai.NextAttackInterval(sk.ReuseMs, b.attackInterval, r)
 }
 
 // chase is Handler_0e8's walk when the target is out of the band: the
@@ -1997,9 +2188,11 @@ func (a *monsterAI) buildBrain(m combat.Monster, roll bool) *brain {
 	// one (EXTERNAL values, READ columns), else the OURS stand-ins.
 	sight, mode, pct, flags := ai.TacticsDetectionDistance, ai.TacticsAggressionMode, ai.TacticsAggressionPct, ai.TacticsFlags
 	b.giveUp, b.chaseSwitch, b.reachRule, b.roamRule, b.roamRadius = ai.TacticsGiveUpDistance, ai.TacticsChaseSwitch, ai.TacticsReachRule, 0, a.roamRadius
+	b.retarget = ai.TacticsRetargetRule
 	if t := m.Tactics; t != nil {
 		sight, mode, pct, flags = t.SightRange, t.AggressType, t.AggressData, t.Flags
 		b.giveUp, b.chaseSwitch, b.reachRule, b.roamRule, b.roamRadius = float64(t.TraceData), t.TraceBoundary, t.FleeType, t.HomingType, t.RoamRadius
+		b.retarget = t.ChangeTarget // column 9, btChangeTarget (round 894)
 	}
 	// The acquisition radius, ctx+0x15c (BindSkillsAndRanges 0x53fa23..
 	// 0x53fa4f): BCRadius + the detection distance, column 6 (nSightRange);
@@ -2069,6 +2262,11 @@ type brainMemory struct {
 	hpSeen           bool
 	trigFired        []bool
 	trigLast         []time.Time
+	// Round 894: the threat seats (empty, or acquisition's seat, in the
+	// states a monster sleeps in) and the selector's attack interval, which
+	// lives for the monster's life.
+	threat         ai.ThreatTable
+	attackInterval int
 }
 
 // memory is b's brainMemory, filed when its monster falls asleep.
@@ -2079,6 +2277,7 @@ func (b *brain) memory() brainMemory {
 		lastSwing: b.lastSwing, swungReuseMs: b.swungReuseMs, giveUpDueAt: b.giveUpDueAt,
 		rolled: b.rolled, aggressive: b.aggressive, scanPeriodMs: b.scanPeriodMs, scanDueAt: b.scanDueAt,
 		damageTaken: b.damageTaken, lastHP: b.lastHP, hpSeen: b.hpSeen, trigFired: b.trigFired, trigLast: b.trigLast,
+		threat: b.threat, attackInterval: b.attackInterval,
 	}
 }
 
@@ -2097,6 +2296,7 @@ func (a *monsterAI) wake(m combat.Monster, mem brainMemory) *brain {
 	b.homingDestX, b.homingDestZ, b.homingBlackoutMs = mem.homingDestX, mem.homingDestZ, mem.homingBlackoutMs
 	b.lastSwing, b.swungReuseMs, b.giveUpDueAt = mem.lastSwing, mem.swungReuseMs, mem.giveUpDueAt
 	b.damageTaken, b.lastHP, b.hpSeen, b.trigFired, b.trigLast = mem.damageTaken, mem.lastHP, mem.hpSeen, mem.trigFired, mem.trigLast
+	b.threat, b.attackInterval = mem.threat, mem.attackInterval
 	if !b.machine.Resume(mem.state) {
 		// Resume refuses SPAWN and an invalid state: the brain starts as a
 		// new one does, SPAWN -> IDLE, rather than standing in SPAWN for
@@ -2173,6 +2373,7 @@ func (a *monsterAI) withinRoam(b *brain) bool {
 func (a *monsterAI) enterIdle(b *brain) {
 	b.dwellMs = ai.DwellMs(a.rng, ai.StateIdle)
 	b.target = 0
+	b.threat.Clear() // SetTarget(0) zeroes both seats (s:0x53ffe0)
 	if b.m.RunSpeed > 0 && !a.withinRoam(b) {
 		a.dispatch(b, ai.MsgReturnHome)
 	}
@@ -2187,6 +2388,7 @@ func (a *monsterAI) enterIdle(b *brain) {
 // (FUN_00541730 at 0x559e95).
 func (a *monsterAI) enterWander(b *brain) {
 	b.target = 0
+	b.threat.Clear() // SetTarget(0)
 	m0 := b.m
 	destX, destZ, _, ok := ai.PickWanderLeg(a.rng, b.m.X, b.m.Z, b.heading, b.m.RunSpeed, func(tx, tz float64) bool {
 		return navBlocked(m0.Zone, m0.X, m0.Y, m0.Z, tx, tz)
@@ -2216,6 +2418,7 @@ func (a *monsterAI) enterHoming(b *brain) {
 	}
 	a.startLeg(b, b.homingDestX, b.homingDestZ, ai.MotionMode(ai.StateHoming, b.m.WalkSpeed, b.m.RunSpeed), "leg")
 	b.target = 0
+	b.threat.Clear() // SetTarget(0)
 }
 
 // enterBattle is CAIState_BATTLE::OnEnter (0x00559fb0), which calls only the
@@ -2254,10 +2457,12 @@ func (a *monsterAI) enterBattle(b *brain) {
 // way in -- survived the exit and was swung in the next fight without a
 // draw. The rest of what ResetThreat zeroes -- the two threat seats
 // +0xbc..+0xe0 (the target among them, which IDLE's OnEnter zeroes here
-// through SetTarget(0)), the +0xac byte and +0xa4/+0xa8 -- has no counterpart
-// in a brain (the threat table is mob-threat-retarget's). The cooldown
-// (lastSwing) is the action machine's, not a threat seat, and persists.
+// through SetTarget(0)) -- are b.threat, cleared here (round 894); the +0xac
+// byte and +0xa4/+0xa8 have no counterpart in a brain. The cooldown
+// (lastSwing) is the action machine's, not a threat seat, and persists; so
+// does the selector's attack interval (+0x48), which only Init zeroes.
 func (a *monsterAI) leaveBattle(b *brain) {
+	b.threat.Clear()
 	b.armed, b.hasArmed = combat.MonsterSkill{}, false
 	b.armedSummon = nil
 	// Round 666: its strike worker ends after the pass (retireWorkers).
