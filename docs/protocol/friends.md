@@ -27,6 +27,27 @@ changes nothing on the client (the row goes with the kind-3 push); Whisper does 
 player's own name; the asker's flag `+0x790` stays 1 after a successful accept (only `0xB302`
 clears it).
 
+## Round 895: letters and the block list built; corrections (READ, MEASURED)
+
+OpenSRO now serves letters and the whisper block list (`session/letter.go`, tables `letters` and
+`blocked_whisperers`; the client's `CommunityLetters` / `CommunityBlock`). The client was read
+further on the way; where it differs from the sections below, this wins:
+
+- The count texts are `": %d / %d"` with 20, no leading space (the letter pane `c:0x5c32b0`, the
+  block pane's server tab `c:0x586aa0`); the PC tab's is `": %d"`. MEASURED "Msg : 0 / 20" with
+  the label before it.
+- `0x3B07` kind 9 is a **centre banner** (CIFNotify, `c:0x77b580`): "You have a new message.",
+  not a system line; it shows no letter icon.
+- `0xB309` neither re-enables Send / Cancel nor stops their 5 s timer (`c:0x8820b0`); the timer
+  (GInterface timer 0x19, `c:0x789820`) does. `0xB30C` with no failure, or its code 2, does at once.
+- Send refuses a recipient starting with `*` on the system line ("You cannot send a message to an
+  alias as a target.", `c:0x824760`) and still closes the frame and starts the 5 s wait.
+- `0xB30D`'s texts are all system lines, never a banner (`c:0x89c3a0`); result 4 shows nothing.
+- MEASURED: a letter to a name no character has (`0x640d`) closes the frame and shows nothing; an
+  apostrophe in a letter arrives as a space.
+- The block list in `0x3013` is `u8 n, n x {u16 len, bytes}` (`c:0x8aaaf0`, called from the
+  `0x3013` tail reader `c:0x8ab0e0`); OpenSRO sends the same section as `0x00E0` at world entry.
+
 ## Summary
 
 - **Friends are added by name** with `0x7302 {str name}`. The target answers a 30 s Accept/Refuse

@@ -12,11 +12,11 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [World & movement](#world--movement) | 18 | 3 |  | 2 | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 14 | 3 |  |  | 17 |
-| [Combat](#combat) | 12 | 4 |  | 2 | 18 |
-| [Skills & masteries](#skills--masteries) | 8 | 1 |  | 1 | 10 |
+| [Combat](#combat) | 13 | 3 |  | 2 | 18 |
+| [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
 | [Items](#items) | 20 | 3 |  | 1 | 24 |
 | [Economy](#economy) | 9 |  |  | 1 | 10 |
-| [Social](#social) | 20 | 1 |  | 2 | 23 |
+| [Social](#social) | 22 | 1 |  |  | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) |  | 1 |  | 9 | 10 |
@@ -27,7 +27,7 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) |  |  |  | 2 | 2 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **189** | **25** | **1** | **25** | **240** |
+| **All** | **193** | **24** | **1** | **22** | **240** |
 
 ## Biggest gaps
 
@@ -35,7 +35,6 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 - No open-world PvP, fortress war or arena events
 - Instanced dungeons (Job Temple, Pharaoh's tomb, Medusa) not available
 - Guilds: every guild feature of the original but fortress war
-- Friends: letters and the block list not done
 
 ## Notes
 
@@ -152,7 +151,7 @@ Retail auto-attack, skills, statuses and berserk; PvP limited to duels and job P
 | Damage numbers | ✅ Supported | Retail damage text art, colours, critical/block/resist and motion |
 | Knockdown and knockback | 🟡 Partial | Players can knock monsters down/back; monsters cannot do it to players |
 | Death and resurrection | ✅ Supported | Dead state; revive in town, or on the spot up to level 10 |
-| Resurrection skill | 🟡 Partial | Server supports it; client has no accept box yet |
+| Resurrection skill | ✅ Supported | 🆕 Another player's resurrection asks you first in the original's Agreement window (Yes stands you up where you fell with the skill's share of the lost EXP back, No leaves you dead); a cleric's beast-form resurrection asks with its own warning text |
 | Resurrection scroll | ✅ Supported | 🆕 Use one from the bag or the quick bar while dead: you stand up where you fell and get the scroll's share of the lost EXP back |
 | Duels | ✅ Supported | Challenge, accept and fight 1v1 |
 | PK / murder / PvP cape | ❌ Not yet | No open-world PvP yet (job PvP is under Job / trade) |
@@ -175,7 +174,7 @@ Retail skill window and mastery economy for both races.
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | Full-icon sweep on hotbar and skill window; hotbar slots also count down the time left with the original's digit images (seconds in white, minutes in yellow, hours in blue) |
 | Buffs kept over relog | ✅ Supported | 🆕 As in the original: buffs from items (speed drugs and scrolls, mall scrolls) come back after a relog with the time they had left, which does not run while you are offline; buffs from cast skills end at logout |
-| Skill withdraw | ❌ Not yet | Lowering masteries and forgetting skills not available |
+| Skill withdraw | ✅ Supported | 🆕 Lower or forget a skill and lower a mastery with the herbalist's Resuscitation potion (costs gold, 80% of the skill points back) or a Skill edit potion / Ability revolution scroll from the bag (free, all points back), one potion per level, in the original's Cyclical Growth System window and its level box; a skill another learned skill needs is refused, with the original's messages |
 
 ## Items
 
@@ -250,8 +249,8 @@ Chat, full party system, party matching and basic guilds.
 | Guild war | ✅ Supported | The original's war: the master declares from the guild window's Hostility tab (Request to start the war: the enemy guild's name, victory points or Unlimited, a war period in days, hours and minutes or Unlimited, and a gold stake up to 500,000,000), standing within reach of the enemy master, who gets an Agreement box with the terms; both masters pay the stake. While at war the enemy guild's lines are red and its members' names in the enemy colour, they can be attacked anywhere outside towns with no PK mode and no level limit (no Alt needed), each kill scores points by the level difference with a message to both guilds, the Combat tab shows the enemy, both scores, the victory points, the stakes and the time left; it ends when the time runs out with one side ahead, when a side reaches the victory points, or a minute after a master's Request to end the war (a surrender: the other side wins); the winner's master collects both stakes from the guild manager (War reward gold received). Up to 50 wars at once; a guild at war cannot disband; wars and unclaimed rewards survive a restart |
 | Union | ✅ Supported | The original's unions of up to 8 guilds: a guild master selects another guild's master and presses Apply in the guild window's Relations > Union tab; they get the Agreement box (30 s) and accept or refuse; the original's refusals (both guilds level 2, the lead guild's master only, not already in a union, the union full...). The Union tab lists the guilds (the lead guild in gold, sort by name or level) with the lead guild's and the selected guild's details; Secede and Expel with the original's questions; the union breaks when its lead guild leaves or one guild is left. Every member is told in the system window, the guild lines turn green or back to blue at once, and union chat (%) reaches every union guild (guild masters can always use it; other members need the union chat right). A GM can still form and leave unions with /union |
 | Friends list | ✅ Supported | The original's friends: ask by name (the Community window's Add friend, the right-click menu, /friend or /invite), its Agreement box with Accept / No and a 30 s wait, 20 friends a side; online lamps, race icons and the count in the Community window, Whisper and Delete friend (both sides); "Friend [name] has logged on / off" lines |
-| Mail / letters | ❌ Not yet | Letter pane drawn, no backend |
-| Block list | ❌ Not yet | Block pane drawn, no backend |
+| Mail / letters | ✅ Supported | 🆕 The Community window's letters: write to any character, online or not (1000 characters, 20 letters a box), read, reply and delete with the original's question, letters to checked guild members or union guild masters, unread letters in bold, newest first or sorted by sender, the blinking letter icon when one arrives, and the original's messages |
+| Block list | ✅ Supported | 🆕 Block whispers by name (kept on the server, 20 names; their whispers are no longer delivered) or block all of a player's chat on this PC, from the Community window's Block tab or with /mute, /unmute, /ban and /unban, with the original's messages |
 | Academy | ✅ Supported | The original's academy (training camp): found one at level 60 for 100,000 gold, invite apprentices or take them from the matching board (the guardian's join question), academy chat and notice, leave, ban and disband with their penalties, graduation with the guardian's evaluation, honor points, the honor store and the honor ranking |
 | Emotes | ✅ Supported | Seven retail emotes from the action window |
 
