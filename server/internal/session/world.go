@@ -1498,7 +1498,11 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 		// with ctx+0xc bits 4 and 8 ends on its saved remaining time,
 		// skill_params.md) -- not modelled, OPEN. Everyone left gets
 		// OpEntityLeft below, which takes the owner's buffs with it.
+		// Round 893: an item-started buff's job keeps the time it has left
+		// and waits for the next entry (pauseSkillJobs, MEASURED); a cast
+		// skill's buff has no job and ends here (MEASURED, READ skilljob).
 		if !stillLive {
+			pauseSkillJobs(context.Background(), left.CharacterID, time.Now())
 			buffBooks.EndAll(left.CharacterID)
 			// A GM's /speed goes with the character (round 636's review, OURS):
 			// the next login starts at its own speed, so a demotion (a server

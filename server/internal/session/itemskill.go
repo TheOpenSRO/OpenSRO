@@ -281,6 +281,7 @@ func restoreSkillJobs(ctx context.Context, characterID int64, now time.Time) int
 		return 0
 	}
 	st := jobStore()
+	resumeSkillJobs(ctx, characterID, now)
 	_ = st.DeleteEnded(ctx, characterID, now)
 	jobs, err := st.List(ctx, characterID)
 	if err != nil || len(jobs) == 0 {
@@ -317,6 +318,46 @@ func restoreSkillJobs(ctx context.Context, characterID int64, now time.Time) int
 		slog.Info("skill job: restored at entry", "character_id", characterID, "buffs", n)
 	}
 	return n
+}
+
+// pauseSkillJobs keeps each running item skill job of a character that
+// logs out at now with the time it has left; one that ended is dropped
+// (round 893, skilljob's package comment: MEASURED, the time does not run
+// while the character is out).
+func pauseSkillJobs(ctx context.Context, characterID int64, now time.Time) {
+	st := jobStore()
+	jobs, err := st.List(ctx, characterID)
+	if err != nil {
+		return
+	}
+	for _, j := range jobs {
+		p, ok := j.Pause(now)
+		if !ok {
+			_ = st.Delete(ctx, characterID, j.SkillID)
+			continue
+		}
+		if err := st.Put(ctx, p); err != nil {
+			slog.Warn("skill job: not paused", "character_id", characterID, "skill", j.SkillID, "err", err)
+		}
+	}
+}
+
+// resumeSkillJobs restarts a character's paused jobs at its entry at now,
+// each with the time it had left at the logout.
+func resumeSkillJobs(ctx context.Context, characterID int64, now time.Time) {
+	st := jobStore()
+	jobs, err := st.List(ctx, characterID)
+	if err != nil {
+		return
+	}
+	for _, j := range jobs {
+		if !j.Paused() {
+			continue
+		}
+		if err := st.Put(ctx, j.Resume(now)); err != nil {
+			slog.Warn("skill job: not resumed", "character_id", characterID, "skill", j.SkillID, "err", err)
+		}
+	}
 }
 
 // hasBuffOf reports whether characterID carries a record of skillID.
