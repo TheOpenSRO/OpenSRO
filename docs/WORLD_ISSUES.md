@@ -7483,7 +7483,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
-## Eight-hundred-and-ninety-third round: players drop items and gold on the ground, item buffs wait out a relog with their time paused, and the resurrection scroll and speed items checked
+## Eight-hundred-and-ninety-third round: players drop items and gold on the ground, item buffs wait out a relog with their time paused, the resurrection scroll and speed items checked, and a kill's gold waits for the killing blow
 
 The user approved "A bundle of small gameplay gaps, so several '❌ Not yet' rows in FEATURES become
 '✅' in one round: dropping items and gold on the ground; resurrection scrolls; speed scrolls and
@@ -7584,15 +7584,85 @@ for long term items, especially ones paid for by silk." Kept as it is (OURS, the
   `go test` passes its suites. FEATURES said "Scroll item refused": stale. Not re-measured this
   round.
 
+### 4. A kill's gold waits for the killing blow (server `session/grounditem.go`, client `DropHold` / World3D)
+
+The user: "the gold drops before the attack is finished. It kind of ruins the immersion of the game
+and the original doesn't behave that way as far as I know."
+
+- **MEASURED (a one-handed sword on a level-1 monster, four kills, frames and packets).** The fatal
+  swing's hit arrives with the "dead" life state in the same millisecond (0xB070 with hit flag
+  0x80, 0x30BF type 0 value 2), then the HP 0 pushes. Taking that packet as 0:
+
+  | from the fatal hit's packet | original (MEASURED) | ours before | ours after |
+  |---|---|---|---|
+  | the blow lands (the damage number) | +0.9 s | +0.20 s | +0.20 s |
+  | the body starts to fall | +1.6 s | +0.20 s | +0.20 s |
+  | the attack's end (0xB074 `02 00`) | +1.24 s | -- | -- |
+  | the gold and loot on the ground | not seen (below) | **+0.00 s**, before the blow | **+0.20 s**, with the blow |
+  | the corpse goes | +5.0 s (4 of 4) | +5.0 s | +5.0 s |
+
+  Ours is the killer's client frame clock (`_idle_anim_time`: "killed by own blow t=12.78, clip
+  starts in 0.20s", the drop "drawn ... t=12.78" before the fix; after it "held for monster ...'s
+  death t=12.85", drawn t=13.03 with the die clip), three kills each run. None of the four
+  measured kills dropped anything (the character was 38 levels above the monster: INFERRED that
+  the level gap suppressed the drops), so when the original shows a drop is READ, not MEASURED.
+  Only a one-handed sword was measured; other weapons and skill kills were not.
+- **READ: the client holds it, not the server.** The 0x3015 spawn's trailer (`CIItem::vslot_026`
+  c:0x9e1a30) has a source byte, 5 for a monster's drop, with the dropper's id kept at the item's
+  +0x28c. Each frame `CIItem::vslot_009` (c:0x9e13c0) returns before the item's update while that
+  id is set, the dropper exists (`IGIDObject::FindObjectByID`), is of the monster class
+  (`FUN_00b94bb0`, `DAT_00ef1a5c`) and has bit 0 of its state word +0x65c; otherwise it clears
+  +0x28c and updates. `CIItem::vslot_010` (c:0x9e15b0) draws the name only once +0x28c is 0. Bit 0
+  is state 0, alive: `FUN_009c9920` (c:0x9c9920) enters state N through the table at 0x00ec5fb8
+  (stride 0x28, clear mask at +0x24): state 1 (dead) clears 0xffcf, bit 0 among them. State 1 is
+  entered as the killing hit is applied (`NetProcessInNavAndSkill` `FUN_008a4b00` c:0x8a4b00, a
+  hit with flag 0x80) or 5000 ms after the server's "dead" (the 0x30BF handler `FUN_008a80a0`
+  c:0x8a80a0 schedules event 0xe; `GlobalDataManager` `FUN_009ca260` c:0x9ca260 case 0xe enters
+  state 1). So the drop stays off the ground until the killing blow lands on that client, or 5 s,
+  or the dropper is gone. Whether the server also waits before it sends the drop was not read.
+- **Built.** OpenSRO's server announced the drop as the kill is decided, a swing before the
+  killer's client lands the blow (the result is deferred to the clip's hit, round 785), and the
+  client put it down at once. Now `OpGroundItemSpawned` carries the monster's id after the creator
+  for a kill's drop (`GroundItemSnapshot.DropperID`; OURS framing, absent for any other drop), and
+  the client holds such a drop while that monster still stands on it -- a body whose death has not
+  begun -- and puts it down, model, name and sound, as the death begins
+  (`_begin_monster_death`), when the body goes (`_forget_monster`), or 5 s after it came
+  (`DropHold.FALLBACK_SECONDS`). A held drop picked or expired before it was shown is forgotten; the
+  zone's list leaves it to its death. Another player sees the death first (OpMonsterDied comes
+  before the drop), so the drop goes down at once there.
+- **QA (real input, lane server with prod's flags).** The client's own clicks on a spawned monster
+  outside the town, three kills; a second player (`partybot -mode pickwatch`) in the zone was told
+  of each drop with its monster (`SEEN ground item 1: item 3 x33 gold true owner 2 dropper ...`).
+  Before (the same server, the client without the hold): each kill's gold and herb drawn in the
+  frame the result came, 0.20 s before the die clip; the old client read the new payload as
+  before. After: "held for monster ...'s death", then drawn 0.18-0.20 s later in the die clip's
+  frame; the pickup after it: "picked up 1x HP Recovery Herb", code 0, the pick-up motion. A
+  second run with the client as the onlooker (`partybot -mode pickup` killing beside it): "monster
+  ... dies, holding 5.00s" then the gold and herb drawn in the same frame, for each of three kills.
+- Tests: `TestKillDropNamesItsMonster893` (the tail, a player's drop unchanged, a truncated tail);
+  `TestGroundDropAndPickUpFlow`'s kill now checks every drop names the monster;
+  `drop_hold893_test.gd` (the decode, the rule, the book, World3D's wiring).
+
 ### Differs / unsure / OPEN
 
-- **A gold pile lasts 10 s.** The client's itemdata gives `ITEM_ETC_GOLD_01..03` a DecayTime of
-  10,000 ms (`ITEM_ETC_HP_POTION_01` too), which the export carries and the ground uses; the
-  original gives them 180,000 (MEASURED). So a gold pile, a monster's too, goes after 10 s here (QA:
-  "ground item 2 gone (expired)" when nobody picked it). Not changed (data, and it touches monster
-  loot): OPEN for the user.
+- **A gold pile lasted 10 s: fixed.** The client's itemdata gives `ITEM_ETC_GOLD_01..03` a
+  DecayTime of 10,000 ms (`ITEM_ETC_HP_POTION_01` too; other rows 20,000 or 40,000), which the export
+  carried and the ground used, so a gold pile, a monster's too, went after 10 s (QA: "ground item 2
+  gone (expired)" when nobody picked it). MEASURED: a gold pile, an HP potion and a basic weapon lie
+  180 s on the ground; the column's 10 / 20 / 40 s is not what the ground uses. The user approved the
+  change. `export-refdata`'s item record now writes 180,000 for a column 13 of 10,000, 20,000 or
+  40,000 (`groundDecayMs`); 180,000, 1,800,000 and 3,600,000 pass through. Prod's data was
+  corrected to 180 s; no re-import needed. Test: `TestGroundDecay893`.
 - A refusal (0x1838) prints in the system list only; the original also showed it at the top centre
   (MEASURED).
+- A held drop's sound waits with it here. READ: the original plays `snd_dropitem`
+  (`CIItem::vslot_024` c:0x9e1460) from the spawn's read (`vslot_025` c:0x9e1d00), before the
+  trailer that holds the item, so at the drop's arrival; not measured (no drop was seen). Unsure.
+- Our blow lands 0.20 s after the kill's result; the original's damage number showed 0.9 s after
+  the fatal hit's packet and the body fell at 1.6 s (MEASURED above). The drop now follows our
+  blow, as the original's follows its; the swing timing itself is not this round's.
+- The hold's 5 s fallback counts from the drop's arrival (OURS); the original's from the "dead"
+  state, which our server sends a moment before the drop.
 - The speed drug's buff, seen by another player after the relog, was not checked this round (the
   second player stood out of view); the spawn's buff frames are round 838's.
 - Not modelled: the drop's timed lock (0x3405) and quest block (0x185f); the bag button's three
@@ -7609,6 +7679,10 @@ for long term items, especially ones paid for by silk." Kept as it is (OURS, the
 - `remote_godot.sh tests`: "ran 454 suite(s), 1 failing" -- `buff_persist_test.gd`, two 120-frame
   waits for a body's dressing under the 16-job load; ALL PASS run alone (it touches nothing of this
   round). `drop893_test.gd` ALL PASS.
+- After section 4 and the 10 s pile: `go build ./... && go test ./...` every package ok
+  (`TestKillDropNamesItsMonster893`, `TestGroundDecay893` among them), `go vet` and `gofmt` clean
+  on the touched packages; `remote_godot.sh check`: "checked 1183 scripts and 9 scenes", ALL LOAD;
+  `remote_godot.sh tests`: "ran 455 suite(s), 0 failing" (`drop_hold893_test.gd` ALL PASS).
 
 ## Eight-hundred-and-ninety-first round: Intel Gen9 graphics start on Vulkan with Texture Filtering and Bloom off, the zone-change-during-load crash fixed, and where Vulkan's resize memory goes
 
