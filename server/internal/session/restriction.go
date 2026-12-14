@@ -62,6 +62,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -272,9 +273,8 @@ func questBlockReset(characterID int64) {
 // --- the refusals OpenSRO has no state for -------------------------------------
 
 // stallMurderer is 0x70B1's murderer test (s:0x515fe5: chardata+0xc, the PvP
-// state, == 2 -> 0x3c39). OPEN: OpenSRO has no open-world PvP, so nobody is
-// a murderer; this is the one place the state goes when it exists.
-func stallMurderer(e world.Entity) bool { return false }
+// state, == 2 -> 0x3c39); the state is round 897's (pk.go).
+func stallMurderer(e world.Entity) bool { return pkStateOf(e.CharacterID) == pvp.StateMurderer }
 
 // stallWorldRefuses is the world controller's half of FUN_00515d10: the
 // battle arena and the flag world refuse a stall (PC slot 0x670/0x660 ->

@@ -22,7 +22,13 @@ const (
 	ErrPKProhibited   uint16 = 0x3025 // PK_PROHIBITED_IN_THIS_SERVER
 	ErrYourLevelLow   uint16 = 0x3016 // YOUR_LEVEL_TOO_LOW_TO_PK
 	ErrTargetLevelLow uint16 = 0x3017 // TARGET_LEVEL_TOO_LOW_TO_PK
+	ErrDailyPKLimit   uint16 = 0x3014 // DAILY_PKLIMIT_EXCEEDED (round 897)
+	ErrTotalPKLimit   uint16 = 0x3015 // TOTAL_PKLIMIT_EXCEEDED (round 897)
 	PKMinLevel               = 20
+	// The murder limits (round 897, s:0x5293a0): a penalty above 199999, a
+	// DailyPK of 15.
+	PKPenaltyLimit = 199999
+	PKDailyLimit   = 15
 )
 
 // Opposed is FUN_004eb620 (s:0x4eb620): a trader or a hunter against a
@@ -46,6 +52,25 @@ type Fighter struct {
 	TradeGoods bool
 	SafeTrade  bool
 	TradeScale byte
+	// Round 897 (internal/pvp): the Free PvP cape (pc+0x21ec), and the
+	// murder counters the attacker's limits read.
+	Cape    byte
+	Penalty int // PKPenaltyPoint
+	DailyPK int
+}
+
+// capeEnemies is s:0x4eb320's cape test (pvp.CapeEnemies; jobs does not
+// import pvp): both caped, and different teams or either yellow (5).
+func capeEnemies(a, b byte) bool {
+	return a != 0 && b != 0 && (a != b || a == 5 || b == 5)
+}
+
+// Murder is vslot_394's murder half (round 897): On when the server allows
+// murder attacks (the PK-off byte clear), Holds when the attacker's relation
+// map holds the target (a fight already going).
+type Murder struct {
+	On    bool
+	Holds bool
 }
 
 // caravanProtected is s:0x52b760's test on a trader: goods carried, Status
@@ -61,11 +86,10 @@ func (f Fighter) caravanProtected() bool {
 // area skill (flags 1), which never starts a PK: refused with no code
 // (returned as ErrWrongTarget's silent twin, 0xFFFF).
 //
-// OURS, disclosed: OpenSRO has no PvP capes or murder states (guild wars: hostile, round 844), so
-// those branches never apply; a pair that is not job-opposed would be a
-// first-strike PK (purple / red murderers, the PK counters), which OpenSRO
-// does not model -- it is refused with 0x3025, the code the engine gives
-// when its PK-off byte is set (which in the engine also forbids job PvP).
+// With murder off (AttackCode) a pair that is not job-opposed, at war or
+// cape enemies is refused with 0x3025, the code the engine gives when its
+// PK-off byte is set (OURS, disclosed: the engine's byte also forbids job
+// PvP; OpenSRO's flag keeps job PvP).
 //
 // Round 844 (lane V; READ s:0x5293a0): hostile is the guild-war branch --
 // after the town, party, cape and caravan rules, two players whose guilds are
@@ -73,6 +97,17 @@ func (f Fighter) caravanProtected() bool {
 // area flag, the level-20 rule and the murder limits: war needs no PK mode
 // and has no level limit.
 func AttackCode(a, t Fighter, own, area, hostile bool) uint16 {
+	return AttackCodeWith(a, t, own, area, hostile, Murder{})
+}
+
+// AttackCodeWith is AttackCode with the murder half (round 897; READ
+// s:0x5293a0, docs/protocol/pvp.md 2.1): two cape enemies fight after the
+// party rule; with murder on, after the job and war rules, a fight already
+// going (the relation map) is allowed, then the level-20 rule, the penalty
+// limit (0x3015) and the DailyPK limit (0x3014), and anything left is a
+// murder attack. The validator's both-in-a-job test (0x3006) runs on what
+// vslot_394 allowed.
+func AttackCodeWith(a, t Fighter, own, area, hostile bool, m Murder) uint16 {
 	if own {
 		return ErrWrongTarget
 	}
@@ -81,6 +116,10 @@ func AttackCode(a, t Fighter, own, area, hostile bool) uint16 {
 	}
 	if a.PartyID != 0 && a.PartyID == t.PartyID {
 		return ErrPartyMember
+	}
+	// The cape rule (s:0x4eb320(0); the party exemption is the test above).
+	if capeEnemies(a.Cape, t.Cape) {
+		return 0
 	}
 	// The caravan rule (s:0x52b760).
 	if a.Job == StateThief && t.caravanProtected() {
@@ -98,16 +137,36 @@ func AttackCode(a, t Fighter, own, area, hostile bool) uint16 {
 	if area {
 		return SilentRefusal
 	}
+	bothInJob := a.Job != StateNone && a.Job != 0 && t.Job != StateNone && t.Job != 0
+	if m.On {
+		if m.Holds {
+			if bothInJob {
+				return ErrWrongTarget
+			}
+			return 0
+		}
+	}
 	if a.Level < PKMinLevel {
 		return ErrYourLevelLow
 	}
 	if t.Level < PKMinLevel {
 		return ErrTargetLevelLow
 	}
+	if m.On {
+		if a.Penalty > PKPenaltyLimit {
+			return ErrTotalPKLimit
+		}
+		if a.DailyPK >= PKDailyLimit {
+			return ErrDailyPKLimit
+		}
+	}
 	// Two players in job mode who are not opposed: the validator's context
 	// test refuses an offensive skill 0x3006 (s:0x58d0a8).
-	if a.Job != StateNone && a.Job != 0 && t.Job != StateNone && t.Job != 0 {
+	if bothInJob {
 		return ErrWrongTarget
+	}
+	if m.On {
+		return 0
 	}
 	return ErrPKProhibited
 }

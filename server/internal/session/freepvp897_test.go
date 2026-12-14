@@ -45,6 +45,7 @@ func TestFreePvPCapeChange(t *testing.T) {
 		for _, id := range []int64{f.aria, f.bram} {
 			dropCape(id)
 			battleStates.Delete(id)
+			battleTold.Delete(id)
 			jobStates.Delete(id)
 		}
 	})
@@ -113,12 +114,22 @@ func TestFreePvPCapeChange(t *testing.T) {
 	if capeOf(f.aria) != pvp.CapeRed || capeChangePending(f.aria) {
 		t.Fatalf("after the cancel: cape %d pending %v", capeOf(f.aria), capeChangePending(f.aria))
 	}
+	// A movement request cancels it (MEASURED: 0x3042 about 50 ms after the
+	// move; destmove.go runs cancelJobChange, which clears either change).
+	f.send(t, f.connA, OpFreePvP, []byte{pvp.CapeGray})
+	both(OpStripStart, capeStripStart(f.aria))
+	cancelJobChange(f.hub, f.aria)
+	both(OpStripCancel, cancel)
+	if capeOf(f.aria) != pvp.CapeRed || capeChangePending(f.aria) {
+		t.Fatal("a move left the change running")
+	}
 	// A blow cancels it too (markBattle, s:0x4e1df0).
 	f.send(t, f.connA, OpFreePvP, []byte{pvp.CapeGray})
 	both(OpStripStart, capeStripStart(f.aria))
 	markBattle(f.hub, f.aria, time.Now())
 	both(OpStripCancel, cancel)
 	battleStates.Delete(f.aria)
+	battleTold.Delete(f.aria)
 
 	// Off: the 10 seconds, then {1, uid, 0}.
 	capeChangeWait = 100 * time.Millisecond

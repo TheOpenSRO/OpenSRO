@@ -54,9 +54,9 @@ package session
 //
 //   - (Round 779 settled what round 778 left OPEN, the delay's unit: it is
 //     READ now, below -- Param1 / 1000 whole seconds.)
-//   - OpenSRO has one game world and no PK, quest blocks or fortresses, so
-//     the world, murderer, quest and fortress refusals have nothing to
-//     refuse (the cart's, round 801, does); a destination OpenSRO cannot place (another
+//   - OpenSRO has one game world and no quest blocks or fortresses, so
+//     the world, quest and fortress refusals have nothing to refuse (the
+//     cart's, round 801, and the murderer's, round 897, do); a destination OpenSRO cannot place (another
 //     world, a dungeon it does not serve) is refused with 0x18f5, the world
 //     test's own code.
 //   - A cast whose character died, left the world or came back on another
@@ -139,6 +139,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -196,6 +197,7 @@ const (
 	ScrollErrArea            uint16 = 0x18f5 // UIIT_MSG_ITEM_USE_REVERSE_PORTAL_RETRUN_TO_INS
 	ScrollErrLevel           uint16 = 0x18fd // UIIT_MSG_INTERACTION_FAIL_OUT_OF_REQUIRED_LEVEL_FOR_TELEPORT
 	ScrollErrWaitReuseDelay  uint16 = 0x185b // UIIT_MSG_STRGERR_WAIT_FOR_REUSE_DELAY
+	ScrollErrMurderer        uint16 = 0x1875 // a murderer's return (round 897)
 	scrollFallbackDelayMilli        = 100    // FUN_004e0b50's floor: a delay <= 1e-6 becomes 0.1 (0xb45eb8)
 )
 
@@ -624,6 +626,11 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 	// The scroll state (vslot 0x120): one at a time.
 	if s.Casting(characterID) {
 		return refuse(ScrollErrAlreadyWorking)
+	}
+	// A murderer may not (round 897, pk.go; READ FUN_004a00c0 / FUN_004a0380:
+	// chardata+0xc == 2 -> 0x1875, after the scroll state's test).
+	if pkStateOf(characterID) == pvp.StateMurderer {
+		return refuse(ScrollErrMurderer)
 	}
 	// The item's own reuse delay, as Item_HandleUseItem asks it before DoJob
 	// (no retail scroll row carries one; kept for a table that does).

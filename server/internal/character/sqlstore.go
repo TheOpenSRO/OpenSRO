@@ -116,6 +116,12 @@ ALTER TABLE characters ADD COLUMN IF NOT EXISTS auto_potion BYTEA NOT NULL DEFAU
 -- _STATICAVATAR.Param1 -- the RefObjID of the last stall decoration item
 -- used, 0 for the default stall.
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS stall_decoration INTEGER NOT NULL DEFAULT 0;
+-- Round 897: the PK record (PKStore): the engine's DailyPK, TotalPK and
+-- PKPenaltyPoint, and the PenaltyKeeper's seconds left (0 none).
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS daily_pk SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS total_pk SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS pk_penalty INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS pk_keeper INTEGER NOT NULL DEFAULT 0;
 -- Round 838: the special reverse return scroll's saved locations
 -- (SavedLocationStore, OURS), one row per filled slot.
 CREATE TABLE IF NOT EXISTS character_saved_locations (

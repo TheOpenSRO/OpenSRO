@@ -19,6 +19,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -49,8 +50,9 @@ import (
 // player); knockdown, knockback, the imbue's add, 'da' / 'atca' and the
 // skill's states do not apply to a player or a COS; the swing repeats on the
 // base attack's re-use delay while the target is alive and in reach (the
-// engine's keep-up, as for a monster); no PK system exists, so a pair that
-// is not job-opposed is refused (jobs.AttackCode).
+// engine's keep-up, as for a monster). Round 897: two cape enemies fight
+// (freepvp.go), and with -player-killing on any other pair may be a murder
+// attack (pk.go, jobs.AttackCodeWith); off, such a pair is refused 0x3025.
 
 // OpPlayerStruck is the zone's news of a blow on a player or a COS.
 const OpPlayerStruck uint16 = 0x0118
@@ -120,6 +122,10 @@ func pvpFighter(ctx context.Context, d combatDeps, e world.Entity) jobs.Fighter 
 		f.TradeScale = lastTradeScale(e.CharacterID)
 		f.SafeTrade = jobRecord(ctx, e.CharacterID).Safe.Status
 	}
+	// Round 897: the cape and the murder limits' counters.
+	f.Cape = capeOf(e.CharacterID)
+	c := pkCountersOf(e.CharacterID)
+	f.Penalty, f.DailyPK = c.Penalty, c.Daily
 	return f
 }
 
@@ -132,9 +138,11 @@ func pvpRefusal(ctx context.Context, d combatDeps, attacker world.Entity, t pvpT
 		return untouchableCode
 	}
 	own := t.owner.CharacterID == attacker.CharacterID
-	// Round 844 (lane V): two guilds at war fight (guildwar.go).
-	return jobs.AttackCode(pvpFighter(ctx, d, attacker), pvpFighter(ctx, d, t.owner), own, false,
-		!own && guildsHostile(ctx, attacker.CharacterID, t.owner.CharacterID))
+	// Round 844 (lane V): two guilds at war fight (guildwar.go). Round 897:
+	// the cape and the murder half (pk.go).
+	m := jobs.Murder{On: playerKilling.Load(), Holds: pkHolds(attacker.CharacterID, t.owner.CharacterID)}
+	return jobs.AttackCodeWith(pvpFighter(ctx, d, attacker), pvpFighter(ctx, d, t.owner), own, false,
+		!own && guildsHostile(ctx, attacker.CharacterID, t.owner.CharacterID), m)
 }
 
 // untouchableCode is 0x3020 (s:0x5291d0's body-mode test).
@@ -159,6 +167,10 @@ func pvpRefusalText(code uint16) string {
 		return "UIIT_MSG_SKILL_USE_FAIL_YOUR_LEVEL_TOO_LOW_TO_PK"
 	case jobs.ErrTargetLevelLow:
 		return "UIIT_MSG_SKILL_USE_FAIL_TARGET_LEVEL_TOO_LOW_TO_PK"
+	case jobs.ErrDailyPKLimit:
+		return "UIIT_MSG_SKILL_USE_FAIL_DAILY_PKLIMIT_EXCEEDED"
+	case jobs.ErrTotalPKLimit:
+		return "UIIT_MSG_SKILL_USE_FAIL_TOTAL_PKLIMIT_EXCEEDED"
 	case untouchableCode:
 		return untouchableRefusal
 	case jobs.SilentRefusal:
@@ -325,6 +337,9 @@ func pvpApply(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTar
 	// Both sides enter the battle state (round 800, jobsuit.go).
 	markBattle(d.hub, attacker.CharacterID, now)
 	markBattle(d.hub, t.owner.CharacterID, now)
+	// Round 897 (pk.go): the relation maps and the assaulter state; a COS's
+	// blow counts against its owner.
+	pkBlow(ctx, d.hub, attacker, t.owner)
 	if t.cos != nil {
 		cosWorld.mu.Lock()
 		before := t.cos.rec.HP
@@ -367,11 +382,18 @@ func pvpApply(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTar
 		standOnHit(d.hub, t.char, out.total)
 		if hp == 0 && out.total > 0 {
 			sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
+			// ResolveDeathCause's order (s:0x4e6590): cape enemies (2,
+			// s:0x4eb320(1), no party test; round 897), a job death (1), a
+			// war death (5, round 844), else a PK death (3).
+			cape := pvp.CapeEnemies(capeOf(attacker.CharacterID), capeOf(t.char))
 			killerSuit := jobStateNow(ctx, attacker.CharacterID) != jobs.StateNone
-			job := jobs.JobDeathByPlayer(killerSuit, jobStateNow(ctx, attacker.CharacterID), jobStateNow(ctx, t.char))
-			// Round 844 (lane V): cause 5, a war death (guildwar.go).
-			war := !job && guildsHostile(ctx, attacker.CharacterID, t.char)
-			setDeathCause(t.char, deathCause{job: job, killerLevel: attacker.Level, byPlayer: true, war: war})
+			job := !cape && jobs.JobDeathByPlayer(killerSuit, jobStateNow(ctx, attacker.CharacterID), jobStateNow(ctx, t.char))
+			war := !cape && !job && guildsHostile(ctx, attacker.CharacterID, t.char)
+			pk := !cape && !job && !war
+			// A murderer victim (OnDeath's flag, read before the death's
+			// tail lowers the penalty).
+			flagged := pk && pkCountersOf(t.char).Penalty >= 1
+			setDeathCause(t.char, deathCause{job: job, killerLevel: attacker.Level, byPlayer: true, war: war, cape: cape})
 			res, err := finishKill(ctx, sd, t.char, monsterStrikeOutcome{hp: 0})
 			if err == nil && res.died {
 				out.died = true
@@ -384,6 +406,9 @@ func pvpApply(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTar
 				}
 				if war {
 					guildWarKill(ctx, attacker, t.owner, t.owner.Level, false)
+				}
+				if pk {
+					pkKillCredit(ctx, d, attacker, t.owner, flagged)
 				}
 			}
 		}
@@ -594,6 +619,9 @@ type deathCause struct {
 	// war is cause 5 (round 844, lane V; s:0x4e6590): killed by a member of
 	// a guild at war with the victim's.
 	war bool
+	// cape is cause 2 (round 897): killed by a cape enemy, which costs
+	// nothing (the dispatcher s:0x4e6ec0 runs no penalty for it).
+	cape bool
 }
 
 var deathCauses sync.Map // int64 -> deathCause

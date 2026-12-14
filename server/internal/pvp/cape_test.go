@@ -21,3 +21,24 @@ func TestCapeRefusal(t *testing.T) {
 		}
 	}
 }
+
+func TestCapeEnemies(t *testing.T) {
+	cases := []struct {
+		a, b byte
+		want bool
+	}{
+		{CapeRed, CapeBlue, true},
+		{CapeRed, CapeRed, false},
+		{CapeYellow, CapeYellow, true},
+		{CapeYellow, CapeRed, true},
+		{CapeWhite, CapeYellow, true},
+		{CapeNone, CapeRed, false},
+		{CapeYellow, CapeNone, false},
+		{CapeNone, CapeNone, false},
+	}
+	for _, c := range cases {
+		if got := CapeEnemies(c.a, c.b); got != c.want {
+			t.Errorf("CapeEnemies(%d, %d) = %v", c.a, c.b, got)
+		}
+	}
+}

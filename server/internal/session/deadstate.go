@@ -50,8 +50,8 @@ import (
 //   - The retail resurrect request, GObjPC_HandleResurrectMsg_053 (0x50fee0):
 //     one u8 option; acts only in life state 2 (`cmp al,0x2` at 0x510077);
 //     refuses during a siege countdown above 0xa5; then (a) death cause
-//     [this+0x1cb4] == 2 (leveldata.DeathCauseNoPenalty -- not a monster's
-//     kill, which is 3) or (b) option 2 with IGObj::GetMaxLevel (+0x128) at
+//     [this+0x1cb4] == 2 (leveldata.DeathCauseNoPenalty -- a cape enemy's
+//     kill, round 897) or (b) option 2 with IGObj::GetMaxLevel (+0x128) at
 //     most 10 (`cmp al,0xa; ja` at 0x51017f) -> GObjPC::Revive(1) (`push 0x1;
 //     call 0x4df290` at 0x5100e3) and ApplyHPMPDelta(GetParam(3) x 0.4,
 //     GetParam(4) x 0.4, 8) (`call 0x4a86a0` at 0x51015d), the 0.4 being
@@ -161,9 +161,8 @@ import (
 //     nothing left to read (+0x103e == +0x103c) takes the PC out of the world
 //     (FUN_004df050(4), the leave path) before any option is read; and a
 //     death of cause 2 (the byte at +0x72d, leveldata.DeathCauseNoPenalty)
-//     revives in place whatever the option and the level. OpenSRO's dead
-//     state only ever follows a monster's kill (cause 3), so the cause-2 arm
-//     is not reached; its empty request is the pre-665 client's, read as the
+//     revives in place whatever the option and the level (a cape enemy's
+//     kill, round 897: ReviveHandler); the empty request is the pre-665 client's, read as the
 //     level's one choice (ReviveOption), not as a disconnect (OURS).
 //   - Revive(0) (option 1) resolves the return point through
 //     CGObjPC::FUN_004e08a0 (above): FUN_004260b0 looks
@@ -516,6 +515,8 @@ func reviveWith(ctx context.Context, chars character.Store, mp *mana.Tracker, hu
 	// Round 865: a guardian's honor buffs come back with it (READ
 	// s:0x46cd5e, academylive.go).
 	academyRevived(ctx, characterID)
+	// Round 897 (pk.go): Revive's relation-map step.
+	pkRevived(hub, characterID)
 	return c, mpNow, nil
 }
 
@@ -589,7 +590,15 @@ func ReviveHandler(chars character.Store, hub *world.Hub, deps RegenDeps) gatewa
 		if row, rerr := chars.GetByID(ctx, e.CharacterID); rerr == nil && row != nil {
 			maxLevel = max(maxLevel, row.HighestLevel())
 		}
-		switch ReviveOption(p.Data, maxLevel) {
+		opt := ReviveOption(p.Data, maxLevel)
+		// Round 897: a cape enemy's kill (cause 2) revives in place whatever
+		// the option and the level (GObjPC_HandleResurrectMsg_053's first arm,
+		// above).
+		capeDeath := diedToCape(e.CharacterID)
+		if capeDeath {
+			opt = ReviveOptionPresentPoint
+		}
+		switch opt {
 		case ReviveOptionReturnPoint:
 			// werr, not err: an inner `err :=` here shadowed the switch's err,
 			// so a failed revive below reached sendRevived with a nil
@@ -610,7 +619,7 @@ func ReviveHandler(chars character.Store, hub *world.Hub, deps RegenDeps) gatewa
 			hub = hub.For(sess)
 			c, mpNow, err = reviveWith(ctx, chars, deps.Mana, hub, e.CharacterID, true)
 		case ReviveOptionPresentPoint:
-			if maxLevel > PresentPointMaxLevel {
+			if maxLevel > PresentPointMaxLevel && !capeDeath {
 				return refuse(reviveRefusedLevel)
 			}
 			c, mpNow, err = revivePlayer(ctx, chars, deps.Mana, hub, e.CharacterID)

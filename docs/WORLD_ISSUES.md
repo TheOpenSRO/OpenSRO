@@ -7483,6 +7483,98 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-seventh round: open-world PvP's server -- the Free PvP cape, murder with its states and counters, death in PvP and the murderer's restrictions (stage 2 of 3, server)
+
+The user approved round 896's ten decisions (`docs/protocol/pvp.md` 9). In short: the cape
+comes only from the Free PvP window, takes 10 s, is refused in battle and is not saved;
+murder is on as in the original, behind a server flag; nothing drops on a death (OURS); a
+PK death's exp/SP loss and the killer's pay are as in the original; round 864's free
+resurrection is unchanged; no area skills or knockdown between players yet. This round
+builds the server half; the client lane draws it.
+
+- **The cape (`session/freepvp.go`, `pvp/cape.go`).**
+  - `0x7516 {u8 cape}` starts a 10 s change: `0x3041 {uid, 2, 1, 10}` to the player and
+    the view, then `0xB516 {1, uid, cape}`.
+  - It is refused for a cape above 5, in battle, with any summoned COS, in a job state or
+    while a change is pending.
+  - A refusal is `0xB516 {2, code}`. The code depends on the cape the player holds and
+    the one he asked for, not on the reason (READ): `0x8006` putting one on, `0x8008`
+    taking it off, `0x800a` otherwise, 0 → 0 included.
+  - The change is cancelled, with `0x3042 {uid, 2}`, by a move, a blow, a death, a warp
+    or a logout. A warp or a logout also drops the cape.
+  - Two players of different capes are enemies; yellow is everyone's enemy. A cape death
+    costs and pays nothing, and the player revives where he fell.
+- **Murder (`session/pk.go`, `pvp/pk.go`, `jobs/pvp.go`).**
+  - Flag `-player-killing` / `OPENSRO_PLAYER_KILLING`, **default on**. Off, an attack on
+    a player who is no enemy is refused `0x3025`, as before.
+  - On, such an attack is a murder attack, refused in order as follows:
+    - `0x3018` in a town;
+    - `0x3022` on a party member;
+    - `0x3016` under level 20;
+    - `0x3017` on a target under 20;
+    - `0x3015` at the TotalPK limit;
+    - `0x3014` at the DailyPK limit.
+  - Otherwise the attacker becomes an assaulter (`0x30BF {uid, 7, 1}` to him and the
+    view). His victim may hit back for 20 s without becoming one.
+  - A kill by an assaulter or a murderer:
+    - TotalPK + 1;
+    - the penalty rises by ((TotalPK + 1) / 2) × 1200;
+    - DailyPK rises by 1 + 2 × floor(level gap / 5), capped at 15;
+    - he is now a murderer (state 2).
+    - The counters are told as `0x30CD i32`, `0x30CE u8` and `0x30D3 i16`.
+  - Hunting works off the penalty, and it reaches neutral again at 0.
+  - The keeper lowers TotalPK by 1 every 172800 s online. DailyPK clears at local
+    midnight.
+  - The counters live in four new columns: `daily_pk`, `total_pk`, `pk_penalty` and
+    `pk_keeper` (ADD COLUMN IF NOT EXISTS, default 0).
+- **Death (`monsterstrike.go`, `jobpvp.go`, `deadstate.go`, `resurrectfill.go`).**
+  - The cause is decided in this order: cape (2), job, war, PK (3), monster (4).
+  - A PK death costs the exp unit × 20; a murderer's costs × 100 and 20 SP.
+  - A murderer killed by a monster loses × 300 and 60 SP.
+  - The killer's pay is doubled when the victim is a murderer.
+  - A resurrection scroll gives a murderer half.
+  - A revive clears the assaulter state and the hit-back list.
+- **The murderer's restrictions.**
+  - Return scrolls are refused `0x1875` (after the casting check).
+  - A ride is refused `0x1876`.
+  - A stall is refused.
+  - The teleport rules see the real state.
+  - The battle state is told as `0x30BF {uid, 8, 1/0}` by the 1 Hz tick, not on the blow's
+    reply; spawn rows 23 (PvP state) and 25 (battle) carry the real values.
+
+**Compared with the original:**
+
+| Rule | Original | OpenSRO |
+|---|---|---|
+| Cape request to `0x3041` | MEASURED 23 ms | sent at once |
+| Cape set after | MEASURED 10.05-10.27 s | 10 s (QA: 10.00 s) |
+| A move during the change | MEASURED `0x3042 {uid, 2}` 53 ms after the move, cape unchanged | the same (test) |
+| Cancel with no cape | MEASURED: the client sends nothing | `0x800a` if sent |
+| A second player in view gets `0x3041` / `0xB516` | MEASURED | QA: yes |
+| Cape fight kill | READ: cause 2, no cost or pay | QA: no counters, no state |
+| Murder attack in a town | READ `0x3018` | QA `0x3018` |
+| Attacker under 20 / target under 20 | READ `0x3016` / `0x3017` | QA `0x3016` / `0x3017` |
+| First murder attack | READ `0x30BF` kind 7 = 1 | QA: 1, to both |
+| Murder kill, level 110 on 20 | READ: penalty 1200, DailyPK 1 + 2 × 18 → 15, TotalPK 1, state 2 | QA: 1200, 15, 1, 2 |
+| Keeper, daily reset | READ: 172800 s online, -1; local midnight | tests |
+| PK death cost, murderer cost | READ × 20; × 100 + 20 SP; by a monster × 300 + 60 SP | tests |
+
+A murder between two players was not MEASURED this round; stage 3 does it.
+
+**Gates:**
+- `go build ./... && go test ./...`: all pass.
+- `remote_godot.sh check`: ALL LOAD (1195 scripts, 9 scenes).
+- `remote_godot.sh tests`: "ran 459 suite(s), 0 failing".
+- perf_gate skipped: a server-only round.
+
+**OPEN:**
+- the storage operation's cancel;
+- DailyPK of a player offline at midnight;
+- a COS killed by a player;
+- a party's ×2 exp for a murderer;
+- the resurrection skill's halving for a murderer;
+- D9 (area skills, knockdown between players).
+
 ## Eight-hundred-and-ninety-sixth round: open-world PvP specified -- the free-PvP cape, murder and death in PvP (stage 1 of 3, no gameplay code)
 
 The user: "Let's work on open-world pvp next", and "just making sure you're matching the
