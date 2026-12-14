@@ -43,7 +43,8 @@ import (
 //     0x30CA {uid, mask 1, job}. Nothing else is sent: no respawn and no name
 //     message, so the players in view keep the name they spawned with.
 //
-// OURS (disclosed): the stall network's 0x18cd and the PvP cape's 0x18a3 are
+// OURS (disclosed): the stall network's 0x18cd and vslot_302's 0x18a3 (the
+// fortress team test FUN_004959d0, not the PvP cape: round 897 READ) are
 // not tested (OpenSRO has neither); the siege world's blanket 0x18a2 is not
 // modelled; with no town table (-regions-csv unset) every place counts as a
 // town; the 10-second clocks are wall-clock timers where the engine ticks at
@@ -136,10 +137,13 @@ var jobChanges = struct {
 // jobWearLocks is PC+0x2178: when the 10 seconds after a wear end.
 var jobWearLocks sync.Map // int64 -> time.Time
 
+// jobChangePending is chardata+0x13 != 0: a suit change, or (round 897,
+// freepvp.go) a cape change -- the engine keeps both in the one byte.
 func jobChangePending(characterID int64) bool {
 	jobChanges.mu.Lock()
-	defer jobChanges.mu.Unlock()
-	return jobChanges.m[characterID] != nil
+	pending := jobChanges.m[characterID] != nil
+	jobChanges.mu.Unlock()
+	return pending || capeChangePending(characterID)
 }
 
 // suitDeps is what the suit's tests read.
@@ -262,8 +266,10 @@ func beginJobChange(sess *gateway.Session, d suitDeps, characterID int64, wear b
 }
 
 // cancelJobChange is FUN_004e0c60(PC, 0) with time left: the change is
-// dropped and the 3x3 told 0x3042 {uid, 0}.
+// dropped and the 3x3 told 0x3042 {uid, 0}. Round 897: a pending cape
+// change is the same byte and goes the same way (0x3042 {uid, 2}).
 func cancelJobChange(hub *world.Hub, characterID int64) {
+	cancelCapeChange(hub, characterID)
 	jobChanges.mu.Lock()
 	ch := jobChanges.m[characterID]
 	delete(jobChanges.m, characterID)

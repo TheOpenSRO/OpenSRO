@@ -720,6 +720,9 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 	// A death ends a scroll's cast (round 779, scroll.go): CGObjPC
 	// vslot_306 / vslot_307 run the 0x705B handler when the state is set.
 	cancelScrollForDeath(deps.hub, characterID)
+	// Round 897 (freepvp.go, INFERRED): a death ends a pending cape change;
+	// the cape itself stays.
+	cancelCapeChange(deps.hub, characterID)
 	// The COS she rides is done with (round 795: CGObjPC vslot_306/307 ->
 	// PC_ReleaseCOS(ridden, 1), READ): dismounted and deleted.
 	cosOwnerDied(characterID)

@@ -1557,6 +1557,8 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 		// Its job's runtime state (round 800): a pending suit change, the
 		// battle state, the cached record.
 		forgetJobMode(left.CharacterID)
+		// Round 897: the cape is never saved (freepvp.go).
+		dropCape(left.CharacterID)
 		forgetJobRecord(left.CharacterID)
 		forgetTradeScale(left.CharacterID)
 		forgetLeftPlayer(hub, left.CharacterID)
@@ -2010,6 +2012,9 @@ func warpAcross(ctx context.Context, sess *gateway.Session, eq equipment.Store, 
 		return true, sess.Send(&proto.Packet{Opcode: OpChangeZoneResult, Data: data})
 	}
 	cancelActions(old.CharacterID)
+	// Round 897 (freepvp.go; MEASURED): a warp leaves the cape 0 and drops a
+	// pending change -- the original's new world object.
+	dropCape(old.CharacterID)
 	// Round 834: a warp closes the exchange 0x182b (s:FUN_004def00).
 	exchangeEnd(old.CharacterID, ExchangeErrCancel)
 	// Round 839: a warp closes an owner's stall 0x3c15 and takes a visitor

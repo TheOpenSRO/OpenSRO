@@ -183,6 +183,7 @@ func (b *bot) note(p *proto.Packet) {
 	b.noteSocial(p.Opcode, p.Data)
 	b.noteMessenger(p.Opcode, p.Data)
 	b.noteWar(p.Opcode, p.Data)
+	b.notePvP(p.Opcode, p.Data)
 	b.noteStall(p.Opcode, p.Data)
 	b.noteMall(p.Opcode, p.Data)
 	b.noteUse(p.Opcode, p.Data)
@@ -1012,6 +1013,7 @@ func botMode(addr, name string, level int, accept bool, inviteName string, regis
 	b.useSteps()
 	b.stallSteps()
 	b.warSteps()
+	b.pvpSteps()
 	b.netSteps()
 	// -tp2 runs -tp2-after once the bot is in a party (its 0x3065), so a run
 	// can invite it beside the leader first and then move it away.

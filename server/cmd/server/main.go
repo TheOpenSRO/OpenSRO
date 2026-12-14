@@ -2986,6 +2986,9 @@ func main() {
 		// The action window's emotes (round 781): the retail 0x3091, the
 		// byte echoed to the character's watchers.
 		session.EmoteHandler(hub),
+		// The Free PvP cape (round 897): the retail 0x7516, the 10-second
+		// change 0x3041 sub 1 and its 0xB516 answers.
+		session.FreePvPHandler(hub),
 		// Trace (round 832): the retail 0x7074 kind 3 and its 0xB074
 		// answers; the client walks.
 		session.ActionHandler(hub),
