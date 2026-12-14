@@ -85,9 +85,13 @@ if ($J.fresh_shader_cache -eq '1') {
 if ($J.fresh_driver_cache -eq '1') {
   # The graphics drivers' own shader and pipeline caches (per user): what a first start on
   # a machine that never ran the game finds. Only these known cache folders.
-  foreach ($d in 'D3DSCache', 'Intel\ShaderCache', 'AMD\DxCache', 'AMD\DxcCache', 'AMD\VkCache', 'AMD\GLCache', 'NVIDIA\DXCache', 'NVIDIA\GLCache') {
-    $p = Join-Path $env:LOCALAPPDATA $d
-    if (Test-Path $p) { Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue; Note "driver cache cleared: %LOCALAPPDATA%\$d" }
+  # Intel's and part of AMD's live under LocalLow (MEASURED, round 890).
+  $low = Join-Path $env:USERPROFILE 'AppData\LocalLow'
+  foreach ($base in $env:LOCALAPPDATA, $low) {
+    foreach ($d in 'D3DSCache', 'Intel\ShaderCache', 'AMD\DxCache', 'AMD\DxcCache', 'AMD\VkCache', 'AMD\GLCache', 'NVIDIA\DXCache', 'NVIDIA\GLCache') {
+      $p = Join-Path $base $d
+      if (Test-Path $p) { Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue; Note "driver cache cleared: $p" }
+    }
   }
 }
 # A ConfigFile key (Godot's settings.cfg / override.cfg format), set in place.

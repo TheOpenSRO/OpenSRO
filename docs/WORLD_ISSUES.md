@@ -7483,6 +7483,189 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninetieth round: the Windows baseline on weak and mid graphics -- DirectX 12 hangs the GPU on Intel HD 630, Vulkan and OpenGL do not, and what weak chips should start with
+
+The user's words: "work on the low-end windows baseline stuff you listed" -- a way to start the
+game on Windows test machines from the Linux side, then the first start, world entry, frame times,
+the three drivers and the drag-resize crash on AMD and Intel, and the defaults weak graphics chips
+should start with. v0.1.662 as shipped (the release zip, Godot 4.8 official templates); nothing in
+the game changed this round.
+
+### 1. The tool (OURS)
+
+`client/tools/winbox.sh` + `client/tools/winbox/` (README "Windows test machines"): over SSH it
+copies the release zip and the archives, starts the game on the signed-in desktop through two
+scheduled tasks (an SSH session is Windows session 0, which has no desktop), runs a job's steps
+(wait for a log line, PresentMon, memory, shots, drags, Alt+Enter, maximise/restore, chat), and
+brings back the log stamped in ms since the start, the shots, the frame times, the memory, crash
+dumps (WER LocalDumps), GPU resets (System event 4101) and the WER folders of a GPU hang. Machines,
+keys and users live in a config file outside the repository. Every number below came from it.
+Things it taught (MEASURED): any key skips the title, so it never sends one unasked; the shipped
+build has path overrides compiled out, so a scene argument quits it (offline sites need a debug
+export); only the first chat line of a run lands reliably, so GM lines go in
+`OPENSRO_QA_COMMANDS`; `fullscreen=`/`resolution=` are the game's saved settings and are put back
+after a run (one run before that fix left a machine full screen at 2560x1440 for a dozen runs --
+those runs are marked "full screen" below).
+
+### 2. The machines (MEASURED, dxdiag and the game's banner)
+
+| | AMD handheld | Intel HD 630 PCs (three) |
+|---|---|---|
+| CPU, RAM | Ryzen Z1 Extreme, 11.7 GB | Core i5-7500T, 8 GB (one DDR4-2400 stick: single channel) |
+| GPU, driver | AMD Radeon Graphics (Z1 Extreme), 32.0.12011.7001 | Intel HD Graphics 630, 31.0.101.2135 |
+| WDDM, feature levels | 3.2, 12_2 | 2.7, 12_1 |
+| Graphics memory | 3949 MB dedicated + 5992 shared | 128 MB dedicated + ~4033 shared |
+| Godot's banner | "D3D12 12_0", "Vulkan 1.3.292" | "D3D12 12_0", "Vulkan 1.3.215", Compatibility on ANGLE (Direct3D 11) |
+| OS, screen | Windows 11, 1920x1080 at 120 Hz, 150 % | Windows 10 22H2, 2560x1440 at 60 Hz, 100 % |
+
+Two of the Intel PCs are one small-desktop model, the third another; same CPU, RAM part and driver.
+
+### 3. DirectX 12 hangs the GPU on the HD 630 (MEASURED)
+
+- **20 of 25 DirectX 12 runs hung the GPU** on the three HD 630 PCs, every run longer than 72 s
+  among them (the five that did not: 10-72 s long, one of them quitting at once): System event
+  4101 "Display driver igfx stopped responding and has successfully recovered", a LiveKernelEvent
+  141 report, and a D3DDRED2 report with DeviceRemovedReason 0x887A0006 (DXGI_ERROR_DEVICE_HUNG).
+  At the title it comes 4-16 s into the flight (or, with the camera standing still, 6-8 s after
+  the login window); in Jangan after 34-95 s. Cold or warm caches, every title hour, Low quality,
+  Effect quality 0 with the map animations off, the effect pass off (`OPENSRO_QA_FX_PASS=off`),
+  vsync off, the Safe thread model, full screen: it hangs in each.
+- After it the game keeps running with no picture: `CreateResource failed with error 0x887a0005`
+  (DXGI_ERROR_DEVICE_REMOVED) in `texture_create`, then tens of thousands of "uninitialized RID"
+  lines, frame rate climbing to 800+ while drawing nothing. A window resize or a long run then
+  crashes it (0xC0000005: a null write at +0x90 inside the engine after 90 s in Jangan, 2 of 2; a
+  null read at +0x78 during window drags, at drag 4 at the title and drag 10 in Jangan) -- consequences of the lost device, not separate
+  bugs. Before the hang the logs carry no RenderingDevice, shader or DXIL error at all.
+- **Vulkan: 0 hangs in 34 runs on the same PCs (up to 239 s each); OpenGL (ANGLE): 0 in 18. The
+  AMD handheld on DirectX 12: 0 in 14, and no RenderingDevice error in any of its logs.**
+- INFERRED, not tested: a driver fault on Gen9 graphics under DirectX 12 (the exports carry no
+  D3D12Core.dll, so Windows 10's own runtime is used -- round 889); Intel's forum has reports of
+  the same DEVICE_HUNG on HD 630 under DirectX 12 ("Suspected driver bug in D3D12 drivers for
+  Intel(R) HD Graphics", community.intel.com). A newer Intel driver may or may not fix it
+  (drivers were not to be changed this round).
+
+### 4. First start and world entry (MEASURED, ms from the launch)
+
+"Cold" = the game's user data (its `shader_cache`, `vulkan` pipeline cache, settings) and the
+driver's own shader caches deleted before the start: a machine that never ran the game. "Warm" =
+the next start. Window / the title's world ready / the title flight starting:
+
+| | cold | warm |
+|---|---|---|
+| HD 630 DirectX 12 (3 PCs) | 0.8-1.5 / 16.8-18.7 / 24.6-27.7 s | 0.7-0.9 / 8.8-9.4 / 14.8-15.5 s |
+| HD 630 Vulkan | 0.9 / 17.0 / 24.9 s | 0.9 / 8.9 / 15.2 s |
+| HD 630 OpenGL | 0.9 / 13.0 / 23.0 s | 0.9 / 9.0 / 14.5 s |
+| AMD DirectX 12 (2 pairs) | 3.3-3.8 / 12.0-13.2 / 16.3-17.5 s | 3.0-3.1 / 8.6 / 11.7-11.8 s |
+
+The AMD window always appears 3-4.4 s after the launch (14 runs), the Intel one in under 1.5 s
+(INFERRED: the AMD driver's own start-up). World entry, "entering the world" to the loading screen
+lifting (Jangan, 1152x648):
+
+| | cold | warm (next start) | other first entries with that driver |
+|---|---|---|---|
+| HD 630 DirectX 12 | 24.1 s | 7.9 s | 25.8 / 27.0 s; a later one 8.5 s |
+| HD 630 Vulkan | 27.3 s | 7.9 s | 27.8 / 28.8 / 29.6 s; later 6.7-8.9 s (14 runs) |
+| HD 630 OpenGL | 37.2 s | 8.0 s | 36.2 / 37.4 / 37.6 s; later 7.2-8.2 s |
+| AMD DirectX 12 | 10.6 s | 5.8 s | 10.8 s; later 5.1-6.0 s |
+| AMD Vulkan / OpenGL | - | - | 12.4 / 15.1 s; later Vulkan 5.1-5.4 s |
+
+The first entry's extra 16-30 s on the HD 630 is all inside the region-grid step (`region grid
+loaded in N ms`: 17-36 s against 5.6-7 s warm; on DirectX 12 and Vulkan most of it the terrain,
+10-17.6 s against ~1.2 s) -- the pipelines compiling. It is paid once per driver: the second start
+already has it. On the title (vsync on) the HD 630 draws 27-28 ms on Vulkan, 29-31 on OpenGL,
+27 on DirectX 12 until it hangs; the AMD handheld is at its 120 Hz cap (8.34 ms).
+
+### 5. Frame times (MEASURED, PresentMon over 20 s, mean / p95 ms, vsync off, 1152x648 window)
+
+| | Jangan day | Jangan night | a field spot (`/tp 129 1560`) | title |
+|---|---|---|---|---|
+| AMD DirectX 12 | 4.16 / 6.83 | 4.26 / 6.97 | - | - |
+| AMD Vulkan | 3.91 / 6.40 | 4.41 / 7.01 | 4.32 / 7.11 | - |
+| AMD OpenGL | 5.05 / 7.05 | - | - | - |
+| HD 630 Vulkan, PC 1 / 2 / 3 | 21.9 / 23.2 / 23.4 (p95 40-43) | 24.5 / 26.5 / - | 23.0 / 23.1 / - | 24.6 (PC 2) |
+| HD 630 OpenGL, PC 1 / 2 / 3 | 23.8 / 36.4 / 44.7 | 23.3 / 41.5 / - | 27.8 / 40.0 / - | 25.7 (PC 2) |
+| HD 630 DirectX 12 (until the hang, vsync on) | 27.1 / 33.2, 30.3 / 35.4 | - | - | 26.8-27.1 (vsync on) |
+
+- With vsync on (what a player at 60 Hz sees): HD 630 Vulkan 27.0 ms mean, p50 30.4 (frames
+  alternate 16.7 / 33.3); OpenGL 28.1. AMD at 120 Hz: 8.35 ms, every view.
+- **Resolution (HD 630 Vulkan, Jangan day):** 1152x648 21.9, 1280x720 25.7, full screen 2560x1440
+  80.3 ms (12 fps; 84-92 on the third PC, every view; OpenGL 96-101; the title 80.5). AMD DirectX
+  12: 1280x720 4.42, full screen 1920x1080 6.55.
+- **Spread over the three "identical" PCs:** Vulkan within 7 % (21.9-23.4); OpenGL 1.9x apart
+  (23.8 on the PC of the other model, 36-45 on the two alike) -- MEASURED, cause not found
+  (same driver, RAM part, power plan; CPU clock under load similar).
+- Memory in Jangan: HD 630 Vulkan working set ~2.8 GB, private 2.8 GB, GPU shared 1.03 GB; OpenGL
+  2.0-2.2 GB, shared 0.12-0.15 GB; AMD DirectX 12 private 2.9 GB, dedicated 1.37 GB.
+  At the title: HD 630 Vulkan 1.1 GB working set, 385 MB shared.
+
+### 6. What each Options row costs on the HD 630 (MEASURED, `OPENSRO_QA_VIDEO_STEPS`, Jangan day, 10 s a step)
+
+Mean ms a frame (the QA VIDEO TIME of each step's second half), from Middle (the default):
+
+| change from Middle | Vulkan | OpenGL | AMD DirectX 12 |
+|---|---|---|---|
+| none (Middle) | 23.2 (end of run 24.4) | 44.4 (40.5) | 3.91 (4.23) |
+| **Low preset** | **9.6** | **21.2** | 1.87 |
+| High preset | 35.4 | 42.3 | 4.57 |
+| Texture filtering off (MSAA 2x off) | 17.8 | 36.0 | 3.51 |
+| Bloom off | 17.3 | **26.1** | 3.24 |
+| Shadow detail 2 | 34.8 | 41.7 | 4.61 |
+| SSAO on | 29.6 | 52.1 | 4.74 |
+| **Texture filtering off + Bloom off** | **9.6 / 10.7** (2 PCs) | **23.8** | 4.14 (OpenGL) |
+| every other row to 0 (shadow, sights, water, texture detail, lens flare, animation, effects, fog, sun shadows, light, metallic) | within 1 ms of Middle | within 1-2 ms | within 0.3 ms |
+
+### 7. Drag-resize, Alt+Enter, maximise/restore (MEASURED; 25 drags of 60 pointer moves on the corner, 4 Alt+Enter, 4 maximise/restore)
+
+| | title | Jangan |
+|---|---|---|
+| AMD DirectX 12 | 25/25, 4, 4 | 25/25, 4, 4 (twice) |
+| AMD Vulkan | 25/25, 4, 4 | 25/25, 4, 4 (twice) |
+| HD 630 Vulkan | 25/25, 4, 4 (2 PCs) | 25/25, 4, 4 (4 runs, 2 PCs) |
+| HD 630 DirectX 12 | crashed at drag 4 (the GPU hang first) | crashed at drag 10 (the GPU hang first) |
+
+No crash dump from any resize on a working device. **But on Vulkan each resize keeps GPU memory:**
+HD 630 Jangan, the process's GPU shared memory 1030 -> 4287 MB after 25 drags -> 4859 after the
+toggles, still 4859 20 s later (774 -> 5161 on another PC; the title 385 -> 4240); with the effect
+pass off the same (1030 -> 4985), so it is not that pass's targets. AMD Vulkan: dedicated 744 ->
+1000, shared 169 -> 1543. AMD DirectX 12: dedicated 1372 -> 1451, shared flat.
+
+### 8. Other errors (MEASURED)
+
+- **A GM `/tp` that arrives while the first world load is still under the loading screen crashes
+  the client 5 s after the screen lifts** (0xC0000005, a null read at +0x170 in the engine, the same
+  address on all four machines, Vulkan, 4 of 4). The same `/tp` after the load: 4 of 4 fine.
+  (`OPENSRO_QA_COMMANDS` fires at tick 60, inside the load.)
+- After a `/tp` out of Jangan: `Condition "!is_inside_tree()" ... get_global_transform` x9 as NPCs
+  despawn (one PC, 2 of 2).
+- Every run: the `keymap`/`slots` and `auto_potion_vigor` ConfigFile lookups print an ERROR on a
+  fresh character; `cj_ferry_boat_old`'s skeleton does not parse; WASAPI has no output device on
+  the Intel PCs (no audio hardware) and falls back to the dummy driver.
+- No DXIL, shader-compile or CompositorEffect error in any log on any driver. The pictures agree
+  between the drivers by eye (shots kept on the container); not compared pixel by pixel.
+
+### 9. Weak-GPU defaults: the recommendation (report only; nothing changed)
+
+1. **Intel HD/UHD 5xx-6xx (Gen9) should not start on DirectX 12** with this driver: it hangs the
+   GPU in seconds. Vulkan is stable there and as fast (Jangan 22-23 ms against 27-30 before the
+   hang); OpenGL is stable but slower on two of three PCs and 10 s slower to enter the first time.
+   A first-start choice by adapter name ("Intel(R) HD Graphics 5xx/6xx", "UHD Graphics 6xx") would
+   do it -- a default change, so the user's call.
+2. **On such chips start at Middle with Texture filtering (MSAA 2x) off and Bloom off**: Jangan
+   23.2 -> 9.6-10.7 ms on Vulkan (40 -> 95 fps) and 44 -> 24 ms on OpenGL, keeping every other
+   Middle row. Low gains little more (9.6 / 21.2) and drops shadows, sights and effects. Bloom is
+   the original's own Middle look (round 702), so this trades that look for frame rate.
+3. Do not start full screen at a high native resolution on them: 2560x1440 is 80-92 ms (12 fps).
+
+### OPEN
+
+- Why the HD 630 hangs on DirectX 12 (a driver capture or a newer driver; DRED breadcrumbs need the
+  debug layer, not installed). Whether other Gen9/Gen9.5 chips (UHD 620/630) do the same.
+- The Vulkan resize GPU-memory growth: Godot's swapchain or the drivers; whether it ever frees.
+- The teleport-during-load crash (needs a symbolised engine build or a repro on the render box).
+- Flame: the lane server does not serve dungeon 32786 and the shipped build cannot take
+  `OPENSRO_QA_ZONE` offline. Crowds: not measured. The OpenGL spread between the PCs.
+- **Gates:** no game code changed; `check`/`tests` not run (tools and docs only).
+
 ## Eight-hundred-and-eighty-ninth round: Windows draws on Direct3D 12 by default -- the drag-resize crash gone, a Graphics API choice in Options, and CI really on 4.8
 
 The user's words: "I found a bug already. When I manually resize the game window with my cursor the
