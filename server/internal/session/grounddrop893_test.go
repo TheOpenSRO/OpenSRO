@@ -232,3 +232,31 @@ func TestDropFlow893(t *testing.T) {
 }
 
 var _ = refdata.Item{}
+
+// Round 893: a kill's drop carries its monster after the creator (OURS
+// framing; READ: the 0x3015 trailer's source 5 and dropper id, CIItem::vslot_026
+// c:0x9e1a30); any other drop carries none, so its payload is the round-805
+// one byte for byte, and a reader of the fixed snapshot still reads both.
+func TestKillDropNamesItsMonster893(t *testing.T) {
+	now := time.Now()
+	kill := snapshotOf(grounditem.Item{ID: 21, ItemID: grounditem.GoldItemID, Quantity: 40, Gold: true, X: 5, Z: 6}, now)
+	kill.DropperID = 9001
+	plain := snapshotOf(grounditem.Item{ID: 22, ItemID: 100, Quantity: 3}, now)
+	got, err := DecodeGroundItemSpawned(kill.EncodeSpawned())
+	if err != nil || got.DropperID != 9001 || got.ID != 21 || !got.Gold || got.Quantity != 40 || got.Creator != "" {
+		t.Fatalf("a kill's drop: %+v %v", got, err)
+	}
+	if old, rest, err := decodeGroundItemSnapshot(kill.EncodeSpawned()); err != nil || old.ID != 21 || len(rest) != 2+8 {
+		t.Fatalf("a fixed-snapshot reader: %+v rest %d %v", old, len(rest), err)
+	}
+	if got, err := DecodeGroundItemSpawned(plain.EncodeSpawned()); err != nil || got.DropperID != 0 {
+		t.Fatalf("a player's drop: %+v %v", got, err)
+	}
+	if !bytes.Equal(plain.EncodeSpawned(), append(plain.Encode(), encodeStrings("")...)) {
+		t.Error("a drop with no dropper changed its payload")
+	}
+	data := kill.EncodeSpawned()
+	if _, err := DecodeGroundItemSpawned(data[:len(data)-3]); err == nil {
+		t.Error("a truncated dropper decoded")
+	}
+}

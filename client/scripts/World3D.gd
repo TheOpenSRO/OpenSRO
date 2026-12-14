@@ -1816,6 +1816,8 @@ var _item_drop_models: Dictionary = {}
 var _item_rows: Dictionary = {}
 ## The items on the ground in this zone, as the server reports them.
 var _ground_items: GroundItems = null
+## Round 893: a kill's drops waiting for the killing blow (DropHold).
+var _drop_hold := DropHold.new()
 ## A ground item we clicked but were too far from: picked again on arrival.
 var _pending_pickup_id := -1
 ## True between sending a pick-up and its reply. Without it the walk-arrival
@@ -32884,6 +32886,9 @@ func _xz_from_player(at: Vector3) -> float:
 ## deferred build. `fade`: its body fades out (_free_monster_body).
 func _forget_monster(monster_id: int, fade: bool = false) -> void:
 	LatencyProbe.monster_forget(monster_id)
+	# A drop still waiting for this monster's death has nothing to wait for
+	# (round 893; READ: a dropper the client no longer finds releases it).
+	_release_held_drops(monster_id)
 	_free_monster_body(monster_id, false, fade)
 	_monster_snapshots.erase(monster_id)
 	_monster_deferred.erase(monster_id)
@@ -33191,6 +33196,7 @@ func _try_setup_ground_items() -> void:
 		return
 	_ground_items = GroundItems.new()
 	_ground_items.name = "GroundItems"
+	_drop_hold.clear()
 	# Unswept plates: an item's name has its own visibility rule (_name_plate).
 	_ground_items.setup(_data_pk2, _item_drop_models, _item_display_name, _ground_item_plate, _ground_item_height)
 	_ground_items.set_types_for(func(item_id: int) -> PackedInt32Array:
@@ -33280,6 +33286,10 @@ func _on_ground_item_list_result(items: Array, error: String) -> void:
 		return
 	if _ground_items == null:
 		return
+	# A drop still waiting for its monster's death (round 893) is shown by that
+	# death, not by the list.
+	if _drop_hold.count() > 0:
+		items = items.filter(func(it) -> bool: return not _drop_hold.is_held((it as GroundItemsNet.Snapshot).id))
 	_ground_items.apply_list(items)
 	print("World3D: %d item(s) on the ground in this zone (%d with no ground under them yet)" % [
 		_ground_items.count(), _ground_items.pending_count()])
@@ -33310,6 +33320,44 @@ func _qa_ground_drops(spec: String) -> void:
 func _on_ground_item_spawned(snap: GroundItemsNet.Snapshot) -> void:
 	if _ground_items == null:
 		return
+	# Round 893: a kill's gold and loot wait for the monster's death to begin
+	# here -- for the killer, the blow landing a swing after the result came
+	# back (DropHold: READ CIItem::vslot_009 c:0x9e13c0). Before, the gold lay
+	# on the ground while the sword was still on its way.
+	if DropHold.should_hold(snap.dropper_id, _monster_standing(snap.dropper_id)):
+		_drop_hold.hold(snap)
+		get_tree().create_timer(DropHold.FALLBACK_SECONDS).timeout.connect(_release_held_drop.bind(snap.id))
+		print("World3D: ground item %d (%s) held for monster %d's death t=%.2f" % [
+			snap.id, _ground_items.label_text(snap), snap.dropper_id, _idle_anim_time])
+		return
+	_show_ground_item(snap)
+
+## Whether a monster stands on this client: it has a body, and its death has
+## not begun (_begin_monster_death). A drop names its dropper (round 893).
+func _monster_standing(monster_id: int) -> bool:
+	if monster_id == 0:
+		return false
+	var body = _monster_bodies.get(monster_id)
+	return body != null and is_instance_valid(body) and not (body as Node).has_meta("death_begun")
+
+## Every drop held for `monster_id` goes on the ground now (its death began,
+## or its body went).
+func _release_held_drops(monster_id: int) -> void:
+	if _drop_hold.count() == 0:
+		return
+	for s in _drop_hold.release(monster_id):
+		_show_ground_item(s)
+
+## A held drop's fallback (DropHold.FALLBACK_SECONDS, READ event 0xe's 5000 ms):
+## shown if its monster's death has not shown it yet.
+func _release_held_drop(ground_id: int) -> void:
+	var s := _drop_hold.release_item(ground_id)
+	if s != null and _ground_items != null:
+		print("World3D: ground item %d released by its fallback (monster %d never died here)" % [ground_id, s.dropper_id])
+		_show_ground_item(s)
+
+## The item goes on the ground: its model, its sound, the log line.
+func _show_ground_item(snap: GroundItemsNet.Snapshot) -> void:
 	_ground_items.spawn(snap)
 	# CIItem::vslot_024: a drop sounds its kind -- gold and elixirs only, the
 	# box and bag rows are commented out (read; UiSounds.item_dropped). That
@@ -33320,10 +33368,10 @@ func _on_ground_item_spawned(snap: GroundItemsNet.Snapshot) -> void:
 	# height (a monster's drop carries the corpse's listed y), so the stack
 	# stands on the terrain under its x, z, or waits for it (round 785).
 	var drawn := _ground_items.position_of(snap.id)
-	print("World3D: ground item %d (%s) at %.1f,%.1f,%.1f owner %d (%.1f from the player) drawn at y %.2f%s" % [
+	print("World3D: ground item %d (%s) at %.1f,%.1f,%.1f owner %d (%.1f from the player) drawn at y %.2f%s t=%.2f" % [
 		snap.id, _ground_items.label_text(snap), snap.x, snap.y, snap.z, snap.owner_id,
 		drawn.distance_to(player.global_position), drawn.y,
-		" (no ground under it yet)" if _ground_items.is_pending(snap.id) else ""])
+		" (no ground under it yet)" if _ground_items.is_pending(snap.id) else "", _idle_anim_time])
 	# QA: step onto the drop and pick it, so a render's log carries the
 	# server's own verdict and the bag after (see the hook list above).
 	if OS.get_environment("OPENSRO_QA_PICKUP") != "" and NetClient.is_connected_to_server():
@@ -33348,6 +33396,12 @@ func _on_ground_item_spawned(snap: GroundItemsNet.Snapshot) -> void:
 
 func _on_ground_item_removed(removed: GroundItemsNet.Removed) -> void:
 	if _ground_items == null:
+		return
+	# Gone before its monster's death showed it (round 893): it never lay here.
+	if _drop_hold.forget(removed.id):
+		if _pending_pickup_id == removed.id:
+			_pending_pickup_id = -1
+		print("World3D: held ground item %d gone before it was shown" % removed.id)
 		return
 	# It fades out over 1.5 s (round 677; READ: CIItem's vslot 0x4c,
 	# 0x9e21c0, makes the same 1.5 s CIDecoDisappear on a despawn).
@@ -37893,6 +37947,8 @@ func _begin_monster_death(monster_id: int) -> void:
 		if (dbody as Node).has_meta("death_begun"):
 			return
 		(dbody as Node).set_meta("death_begun", true)
+	# Its gold and loot land as it starts to fall (round 893, DropHold).
+	_release_held_drops(monster_id)
 	# The dead monster is nobody's target any more: its target window closes
 	# as the clip starts -- for the killer too, since this path was added.
 	if monster_id == _last_attack_target:

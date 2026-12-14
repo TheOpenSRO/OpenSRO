@@ -91,11 +91,11 @@ func pickupScenario(addr, prefix, species string, level int, o pickRun) error {
 				if p.Opcode != session.OpGroundItemSpawned {
 					continue
 				}
-				s, err := session.DecodeGroundItemListResult(append([]byte{1, 0}, p.Data...))
-				if err != nil || len(s.Items) != 1 {
+				s, err := session.DecodeGroundItemSpawned(p.Data)
+				if err != nil {
 					return fmt.Errorf("%s: undecodable ground item: %v", b.name, err)
 				}
-				got = append(got, &s.Items[0])
+				got = append(got, s)
 			case <-deadline:
 				break collect
 			}

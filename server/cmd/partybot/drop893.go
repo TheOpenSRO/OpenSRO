@@ -37,14 +37,13 @@ func pickWatch(addr, name string, level int, o pickRun) error {
 			if p.Opcode != session.OpGroundItemSpawned {
 				continue
 			}
-			s, err := session.DecodeGroundItemListResult(append([]byte{1, 0}, p.Data...))
-			if err != nil || len(s.Items) != 1 {
+			it, err := session.DecodeGroundItemSpawned(p.Data)
+			if err != nil {
 				fmt.Printf("%s [%s] undecodable ground item: %v\n", stamp(), b.name, err)
 				continue
 			}
-			it := s.Items[0]
-			fmt.Printf("%s [%s] SEEN ground item %d: item %d x%d gold %v owner %d at %.1f, %.1f, %.1f\n", stamp(), b.name,
-				it.ID, it.ItemID, it.Quantity, it.Gold, it.OwnerID, it.X, it.Y, it.Z)
+			fmt.Printf("%s [%s] SEEN ground item %d: item %d x%d gold %v owner %d dropper %d at %.1f, %.1f, %.1f\n", stamp(), b.name,
+				it.ID, it.ItemID, it.Quantity, it.Gold, it.OwnerID, it.DropperID, it.X, it.Y, it.Z)
 			if !o.pick {
 				continue
 			}

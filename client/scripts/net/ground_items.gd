@@ -56,6 +56,9 @@ class Snapshot:
 	## The stack instance's name string (round 805): a trade good's buyer's
 	## job alias, "" for most items (session.GroundItemSnapshot.Creator).
 	var creator := ""
+	## The monster whose kill left it (round 893), 0 for any other drop
+	## (session.GroundItemSnapshot.DropperID; DropHold).
+	var dropper_id := 0
 
 class ListResult:
 	var items: Array[Snapshot] = []
@@ -131,7 +134,8 @@ static func _decode_snapshot(data: PackedByteArray, offset: int) -> Array:
 	return [s, offset + 41]
 
 ## OpGroundItemSpawned: the snapshot, then (round 805) its creator as a u16
-## length and UTF-8 bytes; a payload without it leaves creator "".
+## length and UTF-8 bytes; a payload without it leaves creator "". Then, for a
+## kill's drop only (round 893), the dropper monster's id as an i64.
 static func decode_snapshot(data: PackedByteArray) -> Snapshot:
 	var decoded := _decode_snapshot(data, 0)
 	var s: Snapshot = decoded[0]
@@ -139,6 +143,8 @@ static func decode_snapshot(data: PackedByteArray) -> Snapshot:
 		var named := _decode_string(data, int(decoded[1]))
 		if named[1] >= 0:
 			s.creator = named[0]
+			if int(named[1]) + 8 <= data.size():
+				s.dropper_id = data.decode_s64(int(named[1]))
 	return s
 
 ## A u16-length string at offset: [text, next offset], or ["", -1] when it

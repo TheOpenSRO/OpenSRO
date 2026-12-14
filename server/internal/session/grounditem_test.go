@@ -155,9 +155,14 @@ func TestGroundDropAndPickUpFlow(t *testing.T) {
 	// Two ground items appear: the gold pile, then the potion.
 	var goldItem, potion *GroundItemSnapshot
 	for i := 0; i < 2; i++ {
-		s, _, err := decodeGroundItemSnapshot(readUntil(OpGroundItemSpawned).Data)
+		s, err := DecodeGroundItemSpawned(readUntil(OpGroundItemSpawned).Data)
 		if err != nil {
 			t.Fatalf("decoding spawned item: %v", err)
+		}
+		// Round 893: a kill's drop names the monster it came from, so the
+		// killer's client shows it as the blow lands there.
+		if s.DropperID != monster.ID {
+			t.Fatalf("ground item %+v: dropper %d, want the kill's monster %d", s, s.DropperID, monster.ID)
 		}
 		switch {
 		case s.Gold:

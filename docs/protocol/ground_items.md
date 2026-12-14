@@ -408,7 +408,7 @@ Server `internal/session/grounditem.go`, client `scripts/net/ground_items.gd`:
 |---|---|---|
 | `OpGroundItemList 0x006a` | c→s | (empty) -- what lies in my zone |
 | `OpGroundItemListResult 0x006b` | s→c | u16 count, then snapshots, then (round 805) one creator string per snapshot, in order |
-| `OpGroundItemSpawned 0x006c` | s→zone | one snapshot, then (round 805) its creator string |
+| `OpGroundItemSpawned 0x006c` | s→zone | one snapshot, then (round 805) its creator string, then (round 893) for a kill's drop only: s64 the dropper monster's id |
 | `OpGroundItemRemoved 0x006d` | s→zone | s64 id, s64 reason (0 picked / 1 expired), s64 picker |
 | `OpGroundItemOwnerReleased 0x006e` | s→zone | s64 id (the real 0x304D) |
 | `OpPickUp 0x006f` | c→s | name string, s64 ground id |
@@ -419,7 +419,24 @@ A snapshot is: s64 id, s64 item id, u32 quantity, u8 gold, f32 x/y/z, s64 owner
 (0 = free). A creator string (round 805) is a u16 length and UTF-8 bytes: the
 stack instance's name, a trade good's buyer's alias (`jobs.md`, "A dropped
 good's owner"), "" for most items. It rides after the fixed snapshots (OURS
-framing) so a reader that walks 41-byte snapshots still reads both packets. The refusal codes are the engine's (`3`, `4`, `0x1812`, `0x1813`,
+framing) so a reader that walks 41-byte snapshots still reads both packets.
+
+A kill's drop waits for the killing blow (round 893). `OpGroundItemSpawned` of a
+kill's gold or loot carries the monster's id after the creator string (OURS
+framing; absent for every other drop, so those payloads are round 805's byte for
+byte, and an older client ignores it). The client keeps such a drop off the
+ground while that monster still stands on it -- a body whose death has not begun
+-- and puts it down as the death begins (`World3D._begin_monster_death`), when
+the body goes, or 5 s after it came (`DropHold`). READ: the 0x3015 spawn's
+trailer (`CIItem::vslot_026` c:0x9e1a30) carries a source byte, 5 for a
+monster's drop with the dropper's id at the item's +0x28c; while it is set,
+`CIItem::vslot_009` (c:0x9e13c0) skips the item's update as long as the dropper
+exists and has bit 0 (state 0, alive) of its state word +0x65c, and
+`CIItem::vslot_010` (c:0x9e15b0) draws no name. The dropper loses bit 0 when it
+enters state 1 (the table at 0x00ec5fb8: state 1 clears 0xffcf) -- as the killing
+hit is applied (`FUN_008a4b00` c:0x8a4b00, a hit with flag 0x80) or 5000 ms after
+the server's "dead" (0x30BF type 0 value 2: `FUN_008a80a0` c:0x8a80a0 schedules
+event 0xe, `FUN_009ca260` c:0x9ca260 enters state 1). The refusal codes are the engine's (`3`, `4`, `0x1812`, `0x1813`,
 `0x1839`); the handler also answers `0x1839` for its own failures the engine has
 no code for (an undecodable request, an unknown character, a bag or purse that
 will not take the stack). Until round 493 a gone drop answered `0x1839` too; it
