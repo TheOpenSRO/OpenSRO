@@ -6012,6 +6012,7 @@ func _load_dungeon(rid: int) -> bool:
 	_dungeon_block = -1
 	_apply_dungeon_environment()
 	_attach_dungeon_effects()
+	_index_dungeon_meshes()
 	_update_zone_label_for_region(rx, ry)
 	print("World3D: dungeon 0x%x %s built in %d ms -- %d rooms (%d without a navigation mesh), %d objects, %d missing, %d floors" % [
 		rid, built.path, Time.get_ticks_msec() - sw, built.rooms, built.rooms_without_nav, built.objects,
@@ -6095,7 +6096,9 @@ func _loading_paint(fraction: float, force: bool = false) -> void:
 ##   wait, re-chosen every DUNGEON_FX_REFRESH_MS -- the original would draw
 ##   the current block's alone. OPENSRO_QA_DUNGEON_FX_NEAREST=1 forces it
 ##   (the A/B).
-## - Rooms are all drawn, whatever the list (as before).
+## - Round 892: the rooms' and objects' meshes follow the same lists
+##   (_cull_dungeon_meshes), so a host the lists leave out is hidden with its
+##   effects; in a dungeon with no lists every mesh is still drawn.
 const DUNGEON_FX_ACTIVE := 400
 const DUNGEON_FX_REFRESH_MS := 250
 var _dungeon_fx: Array = []
@@ -6369,6 +6372,10 @@ func _leave_dungeon() -> void:
 	_dungeon_fx.clear()
 	_dungeon_fx_on.clear()
 	_dungeon_fx_at = PackedVector3Array()
+	_dungeon_meshes.clear()
+	_dungeon_mesh_blocks = PackedInt32Array()
+	_dungeon_meshes_by_lists = false
+	_dungeon_meshes_for = -2
 	if _sky_dome != null:
 		_sky_dome.visible = true
 	# The sun, the moon and the flare come back (round 786, _day_bodies).
@@ -6467,9 +6474,110 @@ func _dungeon_tick() -> void:
 		_apply_dungeon_block(b)
 		# Round 887: a new block, a new walk -- chosen at once.
 		_dungeon_fx_next_ms = 0
+	# Round 892: the meshes by the player's block, the same frame.
+	if b >= 0:
+		_cull_dungeon_meshes(b)
 	if Time.get_ticks_msec() >= _dungeon_fx_next_ms:
 		_dungeon_fx_next_ms = Time.get_ticks_msec() + DUNGEON_FX_REFRESH_MS
 		_cull_dungeon_effects()
+
+## Round 892: which rooms and objects draw (READ -- docs/protocol/dungeon.md
+## "Which blocks draw"). The dungeon draw Map::FUN_00a255c0 takes the current
+## block (SWorld +0x2385) and its +0x114 list (CRTNavMeshDungeon::vslot_004
+## 0x43f850, DofReader.Block.visible): it queues the room and the block's fog
+## marker of the current block and of each listed one (CRTDunBlock::vslot_007
+## 0xc66d70, no view test), then has the same blocks queue their objects
+## (vslot_008 0xc687c0, from 0xa257ef and 0xa2584e) -- each object not
+## flagged 4 whose box passes the view test (RTDunBlock::FUN_00c20860). No
+## other block's room or object is drawn. The current block is the player's:
+## the player's position setter (CICPlayer::vslot_037 0x9d5900) hands the
+## world (SWorld::vslot_003 0x9f6690) the block of the player's navigation
+## cell at every position set in a dungeon, and the draw reads it every frame
+## -- no delay, no "last block still drawn". The flag-4 objects are not
+## drawn as objects: their quads (RTDunBlock::FUN_00c6c870 at the load) are
+## drawn by Map::FUN_00a220b0 for the current block and its list too
+## (Map::FUN_00a105a0 copies the list, FUN_0049e990 adds the current one).
+##
+## Here: each room and object (DungeonWorld.META_BLOCK) is shown when its
+## block is the player's or in its list, hidden otherwise, chosen again in
+## the frame the player's block changes (_dungeon_tick, with the effects).
+## Hidden only: a room's or object's collision stays, as the navigation mesh
+## (the walk and the camera do not change). The view test is Godot's own
+## culling of each mesh. Not culled by the lists, as the original
+## (READ, the loop at 0xa2585e over the world's +0x7bb0 objects whose region
+## has bit 15: each one's light is set from its own block, CRTDunBlock::
+## vslot_009 0xc6ac70, and its slot 0x28 called -- INFERRED its draw --
+## with no list test): the characters, monsters, NPCs and items.
+## OURS: a dungeon with no lists (MEASURED: the tomb's B6, B2 and B1) keeps
+## every mesh drawn (the original would draw the current block's alone);
+## OPENSRO_QA_DUNGEON_ALL_BLOCKS=1 keeps every mesh drawn anywhere (the A/B).
+var _dungeon_meshes: Array[Node3D] = []
+var _dungeon_mesh_blocks := PackedInt32Array()
+var _dungeon_meshes_by_lists := false
+## The player's block the meshes were last chosen for.
+var _dungeon_meshes_for := -2
+## OPENSRO_QA_DUNGEON_POP=1 (round 892, QA): at each switch, a `QA DUNGEONPOP`
+## line -- of the 64 x 36 rays from the camera (_qa_dungeon_ray_nodes), those
+## whose first room or object was shown and is now hidden (vanished) or the
+## reverse (appeared): what a player would see pop at that frame.
+var _qa_dungeon_pop := OS.get_environment("OPENSRO_QA_DUNGEON_POP") != ""
+
+func _index_dungeon_meshes() -> void:
+	_dungeon_meshes.clear()
+	_dungeon_mesh_blocks = PackedInt32Array()
+	_dungeon_meshes_for = -2
+	_dungeon_meshes_by_lists = false
+	if _dungeon == null or _dungeon.group == null:
+		return
+	for child in _dungeon.group.get_children():
+		var n := child as Node3D
+		if n == null or not n.has_meta(DungeonWorld.META_BLOCK):
+			continue
+		_dungeon_meshes.append(n)
+		_dungeon_mesh_blocks.append(int(n.get_meta(DungeonWorld.META_BLOCK)))
+	_dungeon_meshes_by_lists = DungeonWorld.has_block_lists(_dungeon.dof) \
+		and OS.get_environment("OPENSRO_QA_DUNGEON_ALL_BLOCKS") == ""
+	print("World3D: dungeon 0x%x -- %d room(s) and object(s) drawn by %s" % [_dungeon.rid, _dungeon_meshes.size(),
+		"the block lists" if _dungeon_meshes_by_lists else "none (every one drawn)"])
+
+## Shows the rooms and objects of block `b` and its list, hides the rest
+## (above); nothing when `b` is the block they were chosen for.
+func _cull_dungeon_meshes(b: int) -> void:
+	if not _dungeon_meshes_by_lists or b == _dungeon_meshes_for:
+		return
+	var from := _dungeon_meshes_for
+	_dungeon_meshes_for = b
+	# QA (OPENSRO_QA_DUNGEON_POP=1): what the eye sees change at this switch.
+	var before: Array = _qa_dungeon_ray_nodes() if _qa_dungeon_pop else []
+	var was := {}
+	for n in before:
+		if n != null:
+			was[n] = (n as Node3D).visible
+	var sw := Time.get_ticks_usec()
+	var shown := DungeonWorld.show_reached(_dungeon.dof, b, _dungeon_meshes, _dungeon_mesh_blocks)
+	print("World3D: dungeon block %d draws %d room(s) and %d object(s) of %d (%d us)" % [
+		b, shown.x, shown.y, _dungeon_meshes.size(), Time.get_ticks_usec() - sw])
+	if _qa_dungeon_pop:
+		var hit_mesh := 0
+		var appeared := 0
+		var vanished := 0
+		var names := {}
+		for n in before:
+			if n == null:
+				continue
+			hit_mesh += 1
+			var now := (n as Node3D).visible
+			if now == bool(was[n]):
+				continue
+			if now:
+				appeared += 1
+			else:
+				vanished += 1
+			if names.size() < 8:
+				names["%s@%d%s" % [n.name, int(n.get_meta(DungeonWorld.META_BLOCK)), "+" if now else "-"]] = true
+		print("QA DUNGEONPOP block %d -> %d frame %d at (%.0f, %.0f): rays %d hit_mesh %d appeared %d vanished %d %s" % [
+			from, b, Engine.get_frames_drawn(), DungeonWorld.to_dungeon(player.global_position).x,
+			DungeonWorld.to_dungeon(player.global_position).z, before.size(), hit_mesh, appeared, vanished, ",".join(names.keys())])
 
 ## The minimap in a dungeon (READ, UI_SILKMALL::FUN_00661ce0): the tile
 ## column is floor(x / 1920) + 0x80 and the row floor(z / 1920) + 0x80 of the
@@ -21996,6 +22104,8 @@ func _qa_advance_shots() -> void:
 			_qa_plates_report(_qa_shots[_qa_shot_index]["name"])
 		if not _dungeon_fx.is_empty():
 			_qa_dungeon_fx_census(_qa_shots[_qa_shot_index]["name"])
+		if _dungeon != null:
+			_qa_dungeon_mesh_census(_qa_shots[_qa_shot_index]["name"])
 		QaShotEnv.report_patches(self, _qa_shots[_qa_shot_index]["name"])
 		QaShotEnv.report_depth(self, _qa_shots[_qa_shot_index]["name"])
 		QaShotEnv.report_water_sort(self, _qa_shots[_qa_shot_index]["name"])
@@ -22101,6 +22211,81 @@ func _qa_dungeon_fx_census(shot: String) -> void:
 	kinds.sort()
 	print("QA DUNGEONFX %s effects %d shown %d shown_in_view %d particles_in_view %d anchor_seen %d particles_anchor_seen %d hidden_anchor_seen %d stepped %d block %d kinds %s" % [
 		shot, _dungeon_fx.size(), shown, in_view, parts, open, open_parts, hidden_open, _dungeon_fx_on.size(), _dungeon_block, ",".join(kinds)])
+
+## Round 892: at each QA SHOT in a dungeon, its rooms and objects counted --
+## `QA DUNGEONBLOCKS <shot> block <b> rooms <shown>/<all> objects
+## <shown>/<all> rays <n> hit_mesh <n> hit_unreached <n> unreached <names>`:
+## shown is visible in the tree; rays, a 64 x 36 grid of rays from the camera
+## through the viewport; hit_mesh, those whose first hit is a room's or
+## object's collision (which every block keeps, hidden or not); hit_unreached,
+## those whose first hit belongs to a block the player's block does not reach
+## (DungeonWorld.reached_blocks) -- a surface the old every-mesh rule drew there
+## and the block rule does not: a hole, if any is open to the eye; unreached,
+## the first eight such nodes (name, block). The same counts on either rule
+## (OPENSRO_QA_DUNGEON_ALL_BLOCKS=1): counts, not a picture.
+func _qa_dungeon_mesh_census(shot: String) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _dungeon == null or _dungeon.group == null:
+		return
+	var rooms := 0
+	var rooms_on := 0
+	var objs := 0
+	var objs_on := 0
+	for n in _dungeon_meshes:
+		if not is_instance_valid(n):
+			continue
+		var room := String(n.name).begins_with("Room_")
+		var on := n.is_visible_in_tree()
+		if room:
+			rooms += 1
+			rooms_on += 1 if on else 0
+		else:
+			objs += 1
+			objs_on += 1 if on else 0
+	var reached := DungeonWorld.reached_blocks(_dungeon.dof, _dungeon_block)
+	var hits := _qa_dungeon_ray_nodes()
+	var hit_mesh := 0
+	var hit_unreached := 0
+	var names := {}
+	for node_v in hits:
+		var node := node_v as Node3D
+		if node == null:
+			continue
+		hit_mesh += 1
+		var blk := int(node.get_meta(DungeonWorld.META_BLOCK))
+		if blk >= 0 and not reached.has(blk):
+			hit_unreached += 1
+			if names.size() < 8:
+				names["%s@%d" % [node.name, blk]] = true
+	print("QA DUNGEONBLOCKS %s block %d rooms %d/%d objects %d/%d rays %d hit_mesh %d hit_unreached %d unreached %s" % [
+		shot, _dungeon_block, rooms_on, rooms, objs_on, objs, hits.size(), hit_mesh, hit_unreached, ",".join(names.keys())])
+
+## Round 892 (QA): a 64 x 36 grid of rays from the camera through the
+## viewport, and for each the dungeon room or object (a child of the group with
+## DungeonWorld.META_BLOCK) whose collision it meets first, or null. Every
+## block keeps its collision hidden or not, so a ray meets the same surface
+## under either rule: the one the every-mesh rule would draw at that pixel.
+## Layer 1 only (ObjectLoader's bodies), the player's own body left out.
+func _qa_dungeon_ray_nodes() -> Array:
+	var out: Array = []
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _dungeon == null or _dungeon.group == null:
+		return out
+	var space := get_world_3d().direct_space_state
+	var size := get_viewport().get_visible_rect().size
+	for gy in 36:
+		for gx in 64:
+			var px := Vector2((gx + 0.5) * size.x / 64.0, (gy + 0.5) * size.y / 36.0)
+			var from := cam.project_ray_origin(px)
+			var q := PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(px) * 50000.0, 1)
+			if player is CollisionObject3D:
+				q.exclude = [(player as CollisionObject3D).get_rid()]
+			var hit := space.intersect_ray(q)
+			var node: Node = null if hit.is_empty() else hit["collider"]
+			while node != null and node.get_parent() != _dungeon.group:
+				node = node.get_parent()
+			out.append(node if node != null and node.has_meta(DungeonWorld.META_BLOCK) else null)
+	return out
 
 ## OPENSRO_QA_PLATES=1 (round 673): at each QA SHOT, one `QA PLATE` line per
 ## monster body and one for the player -- the name plate's distance from the

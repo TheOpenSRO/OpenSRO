@@ -94,9 +94,18 @@ func _initialize() -> void:
 	# the current one, READ Map::FUN_00a255c0 through CRTNavMeshDungeon
 	# vslot_004 0x43f850): sizes, empty lists, self-naming, symmetry, and the
 	# objects the draw would reach from each block. --verbose: one line a block.
+	# Round 892: --visible=all walks every dungeon; each line adds the rooms
+	# drawn from a block (itself + its list: mean, max) and the objects flagged
+	# 4 (the quads the draw does not queue as objects, CRTDunBlock::vslot_008).
 	var vis := _arg("--visible", "")
-	for tok in vis.split(",", false):
-		var rid := int(tok)
+	var vis_ids: Array = []
+	if vis == "all":
+		vis_ids = ids
+	else:
+		for tok in vis.split(",", false):
+			vis_ids.append(int(tok))
+	for rid_v in vis_ids:
+		var rid := int(rid_v)
 		var path: String = info.get(rid, "")
 		var fe := ObjectLoader.find_file(data, path) if path != "" else null
 		if fe == null:
@@ -114,8 +123,23 @@ func _initialize() -> void:
 		var objs_sum := 0
 		var vis_objs_sum := 0
 		var vis_objs_max := 0
+		var rooms_sum := 0
+		var rooms_max := 0
+		var flag4 := 0
+		var flag4_files := {}
 		for i in n:
 			var b: DofReader.Block = d.blocks[i]
+			var rooms := {i: true}
+			for j in b.visible:
+				if j >= 0 and j < n:
+					rooms[j] = true
+			rooms_sum += rooms.size()
+			rooms_max = maxi(rooms_max, rooms.size())
+			for o in b.objects:
+				if (o as DofReader.Obj).flags & 4:
+					flag4 += 1
+					var f := (o as DofReader.Obj).path.get_file().to_lower()
+					flag4_files[f] = int(flag4_files.get(f, 0)) + 1
 			sum_n += b.neighbours.size()
 			sum_v += b.visible.size()
 			max_v = maxi(max_v, b.visible.size())
@@ -143,4 +167,45 @@ func _initialize() -> void:
 		print("VISIBLE 0x%x: %d blocks, %d objects; neighbours mean %.2f (%d not in the visible list); visible mean %.2f max %d, empty %d, naming itself %d, symmetric %d of %d; objects drawn from a block (its own + its visible blocks') mean %.1f max %d" % [
 			rid, n, objs_sum, float(sum_n) / maxf(1, n), nb_missing, float(sum_v) / maxf(1, n), max_v, empty_v, self_v, sym, pairs,
 			float(vis_objs_sum) / maxf(1, n), vis_objs_max])
+		print("VISIBLE 0x%x: rooms drawn from a block mean %.2f max %d of %d; objects flagged 4: %d %s" % [
+			rid, float(rooms_sum) / maxf(1, n), rooms_max, n, flag4, str(flag4_files)])
+	# --doors=<rid,...> (round 892): the doorways between blocks -- each block
+	# pair's stitched linked edges (NavGraph.dungeon_links) as one doorway: its
+	# middle in dungeon space and the floor direction into the first block, for
+	# planning a walk across a block edge (a QA walk's start and heading).
+	for tok in _arg("--doors", "").split(",", false):
+		var rid := int(tok)
+		var built := DungeonWorld.build(data, rid)
+		if built == null:
+			continue
+		var g := built.graph
+		var pairs := {}
+		for k in g.dungeon_links:
+			var a: Vector2i = k
+			var b: Vector2i = g.dungeon_links[k]
+			var po: NavGraph.PlacedObject = g.objects[a.x]
+			var v0: Vector3 = po.vertices[po.edge_v0[a.y]]
+			var v1: Vector3 = po.vertices[po.edge_v1[a.y]]
+			var cell := po.edge_cell_from[a.y]
+			if cell < 0:
+				cell = po.edge_cell_to[a.y]
+			var mid := (v0 + v1) * 0.5
+			var inward := Vector2.ZERO
+			if cell >= 0:
+				inward = (NavGraph._cell_centroid(po, cell) - Vector2(mid.x, mid.z)).normalized()
+			var key := Vector2i(a.x, b.x)
+			if not pairs.has(key):
+				pairs[key] = [Vector3.ZERO, Vector2.ZERO, 0]
+			var acc: Array = pairs[key]
+			acc[0] = (acc[0] as Vector3) + mid
+			acc[1] = (acc[1] as Vector2) + inward
+			acc[2] = int(acc[2]) + 1
+		var keys := pairs.keys()
+		keys.sort()
+		for key in keys:
+			var acc: Array = pairs[key]
+			var m: Vector3 = (acc[0] as Vector3) / float(acc[2])
+			var dirv := (acc[1] as Vector2).normalized()
+			print("DOOR 0x%x %d -> %d: %d edge(s), middle (%.0f, %.0f, %.0f), into %d (%.2f, %.2f)" % [
+				rid, key.x, key.y, acc[2], m.x, m.y, m.z, key.x, dirv.x, dirv.y])
 	quit(0)

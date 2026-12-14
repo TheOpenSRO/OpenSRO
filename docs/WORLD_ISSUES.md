@@ -7483,6 +7483,192 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-second round: a dungeon draws only the rooms and objects of the player's block and its list, as the original -- Flame's views draw 42-122 objects a frame where they drew up to 796
+
+The user approved round 887's decision 1 ("On round 887, 1 seems fine"): a dungeon with block lists
+draws only the current block's and its listed blocks' rooms and objects, as the original does.
+Lane D, base `f1b84a74` (v0.1.663), client only. Labels: READ (`sro_client.exe`, the box's
+decompile), MEASURED, INFERRED, OURS, OPEN.
+
+### 1. What the original draws in a dungeon (READ)
+
+- **Rooms.** `Map::FUN_00a255c0` (the dungeon branch of the frame's draw, `FUN_00a26f60`) loads
+  (`CRTDunBlock::vslot_004` 0xc6dc00) and queues (`vslot_007` 0xc66d70: renderer slot 0x28 on the
+  block's fog marker +0xf4 and its room object +8, no view test) the current block and each block of
+  its list (`CRTNavMeshDungeon::vslot_004` 0x43f850 -> block +0x114/+0x118). No other room is queued.
+- **Objects.** Then `CRTDunBlock::vslot_008` 0xc687c0 (called from 0xa257ef / 0xa2584e) for the
+  current block and each listed one: the room's update (slot 0x38) and marker +0xf8; each 0x74-byte
+  object record (+0x78..+0x7c) not flagged 4 (+0x38) is box-tested against the view
+  (`RTDunBlock::FUN_00c20860`: bounds slot 0x50, place slot 0x10, frustum slots 0x14/0x18; true =
+  culled), then updated (slot 0x38) and queued (slot 0x28). Nothing of an unlisted block is updated or
+  queued.
+- **Flag 4 = water sheets.** At load `RTDunBlock::FUN_00c6c870` turns each into a quad (asserts
+  VList.size()==4, Faces.size()==2) on the block's +0x138 list; `Map::FUN_00a220b0`'s dungeon branch
+  (region & 0x8000) copies the current block's list (`Map::FUN_00a105a0`), adds the current block
+  (`FUN_0049e990`) and draws those blocks' quads with a 30-frame texture table (+0x27f3,
+  GetTickCount/100 % 30) and TEXTUREFACTOR colour. MEASURED in the archive: `jinsi_floor3_*_water`,
+  `pha_large_water*`, `hide_water` (0x8002, 0x8003-0x8005, 0x8010, 0x8016).
+- **The current block** is the player's cell's block, set at every position set:
+  `CICPlayer::vslot_037` 0x9d5900 -> the world's slot 0xc (`SWorld::vslot_003` 0x9f6690, +0x2385) on
+  the navmesh's cell (slot 0x14). No hysteresis, no delay: the next frame draws the new block's list.
+- **Characters** (the loop at 0xa2585e over the world's +0x7bb0 map) are drawn whatever block they
+  stand in, lit by their own block's nearest light (`CRTDunBlock::vslot_009` 0xc6ac70): no list test.
+- **Entrance blocks** (`CRTNavMeshDungeon` slot 9 0x43f900, the nav block's +0x3c & 1): the field
+  around is drawn too (`FUN_00a24e30`) -- cave 0x8001 and 0x8008 three blocks each, the fortress one.
+
+### 2. What changed
+
+- `DungeonWorld.show_reached` shows a block's reach (itself + its list, `reached_blocks`, the same
+  rule as round 887's effects) and hides every other room and object; `World3D._cull_dungeon_meshes`
+  runs it in `_dungeon_tick` in the frame the player's block changes, before the effects' refresh.
+  `_index_dungeon_meshes` collects the rooms and objects once at the build (`META_BLOCK`).
+- Only `visible` changes: collision (the rooms' and objects' bodies), the walk graph and the camera's
+  rays are untouched, so walking and the camera behave as before. A hidden mesh casts no shadow; the
+  dungeon's own lights are not built as lights in this client (as before), so there is nothing else to
+  hide. Characters, monsters, NPCs and ground items are not touched (as the original).
+- Dungeons whose blocks list nothing (the tomb's B6 0x8002, B2 0x8006, B1 0x8007, and the one-block
+  ones) draw every mesh as before (OURS). `OPENSRO_QA_DUNGEON_ALL_BLOCKS=1` draws every mesh
+  everywhere (QA A/B).
+- QA: `OPENSRO_QA_DUNGEON_POP=1` prints, at each block change, the rays' (64x36) nodes that appeared
+  or vanished; QA_SHOTS prints `QA DUNGEONBLOCKS` (rooms and objects on, rays hitting a node outside
+  the reach). `dof_probe.gd --visible=all` and `--doors=<rid,...>`. `dungeon_test.gd` +4 checks.
+- Doc: `docs/protocol/dungeon.md` "Which blocks draw".
+
+### 3. Rooms and objects per block (MEASURED, `dof_probe --visible=all`)
+
+| dungeon | rooms drawn from a block, mean / max of all | objects, mean / max of all |
+|---|---|---|
+| Flame 0x8012 | 3.89 / 6 of 45 | 36.0 / 61 of 385 |
+| cave 0x8001 (and 0x8008) | 5.44 / 9 of 151 | 36.2 / 72 of 1037 |
+| Job temple 0x8010 | 4.49 / 11 of 35 | 159.0 / 353 of 1646 |
+| tomb B5 / B4 / B3 0x8003 / 0x8004 / 0x8005 | 4.30 / 7 of 23, 4.54 / 8 of 87, 4.12 / 6 of 89 | 0.8 / 1, 0.3 / 2, 0.9 / 2 |
+| fortress 0x8011 | 5.14 / 9 of 29 | |
+| 0x8009, 0x8016, 0x801d-0x8020 | 4.54 / 5 of 13, 6.36 / 13 of 22, 3.58 / 5 of 38, 3.42 / 4, 2.86 / 3, 3.00 / 3 | |
+
+Every list is symmetric and none names its own block. The temple's long hall (blocks 1, 2, 11, 12,
+13, 14, 31) lists itself whole: 7 rooms and 219 objects from blocks 2, 11 and 31.
+
+### 4. Draw calls and objects a frame (MEASURED)
+
+Godot's monitors (`RENDER_TOTAL_DRAW_CALLS_IN_FRAME` / `_OBJECTS_IN_FRAME`, `OPENSRO_QA_MAPANIM=10`),
+the mean over the 100 frames before each QA shot, movie mode 640x360, Forward+:
+
+| view | block (rooms) | base draws / objects | head draws / objects | headall |
+|---|---|---|---|---|
+| Flame start_n | 34 (3) | 94 / 94 | 42 / 42 | 94 / 94 |
+| Flame start_e | 34 (3) | 671 / 685 | 122 / 122 | 671 / 685 |
+| Flame pass9 | 9 (3) | 778 / 796 | 112 / 112 | 778 / 796 |
+| Flame pass9b | 9 (3) | 55 / 55 | 55 / 55 | 55 / 55 |
+| Flame sroom40 | 40 (5) | 719 / 721 | 60 / 60 | 719 / 721 |
+| Flame lroom29 | 29 (3) | 672 / 693 | 102 / 102 | 672 / 693 |
+| Flame sroom44 | 44 (5) | 532 / 560 | 92 / 92 | 532 / 560 |
+| Flame croom35 | 35 (4) | 478 / 478 | 52 / 52 | 478 / 478 |
+| Flame lroom31 | 31 (2) | 481 / 482 | 62 / 62 | 481 / 482 |
+| temple 31 east | 31 (7) | 132 / 298 | 80 / 164 | 132 / 298 |
+| temple 31 west | 31 (7) | 735 / 1685 | 164 / 247 | 735 / 1685 |
+| temple 11 | 11 (7) | 210 / 476 | 126 / 255 | 210 / 476 |
+| temple 14 | 14 (11) | 521 / 1133 | 86 / 104 | 521 / 1133 |
+| temple 14 north | 14 (11) | 181 / 279 | 77 / 97 | 181 / 279 |
+| cave 62 | 62 (5) | 642 / 1046 | 35 / 39 | 642 / 1046 |
+| cave 63 | 63 (5) | 151 / 196 | 54 / 65 | 151 / 196 |
+| cave 57 | 57 (5) | 113 / 146 | 33 / 39 | 113 / 146 |
+
+`headall` is the head with `OPENSRO_QA_DUNGEON_ALL_BLOCKS=1`: the base's numbers, so the drop is the
+list and nothing else.
+
+### 5. The look (MEASURED)
+
+- **Round 887's 14 Flame views** (QA_SHOTS, settle 150, `OPENSRO_QA_DUNGEON_FX=1`, base A/B, head
+  A/B, 1280x720; `compare -metric AE -fuzz 3%` of 921,600):
+
+| shot | base A-B | head A-B | head A - base A | head A - base B | head B - base A | head B - base B |
+|---|---|---|---|---|---|---|
+| start_n | 3,896 | 2,271 | 2,517 | 2,302 | 2,411 | 2,706 |
+| start_s | 0 | 60 | 38 | 38 | 22 | 22 |
+| start_e | 2,661 | 2,629 | 3,344 | 3,055 | 1,089 | 1,539 |
+| start_w | 1,335 | 1,074 | 496 | 1,169 | 937 | 1,104 |
+| pass9 | 6,983 | 5,759 | 6,580 | 7,087 | 7,377 | 6,666 |
+| pass9b | 5,237 | 3,990 | 3,628 | 5,019 | 4,162 | 5,129 |
+| sroom40 | 2,355 | 2,273 | 3,185 | 2,863 | 1,818 | 2,978 |
+| sroom40b | 1,607 | 1,006 | 2,311 | 795 | 2,956 | 1,398 |
+| lroom29 | 0 | 0 | 0 | 0 | 0 | 0 |
+| lroom29b | 0 | 0 | 0 | 0 | 0 | 0 |
+| sroom43 | 30 | 33 | 30 | 33 | 30 | 0 |
+| sroom44 | 0 | 0 | 149 | 149 | 149 | 149 |
+| croom35 | 0 | 0 | 0 | 0 | 0 | 0 |
+| lroom31 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+  13 of 14 lie within the runs' own spread (the flames' animation). sroom44 differs by 149 pixels on
+  both head runs against both base runs, each side identical to itself: a sliver one pixel wide and 15
+  high at (608, 264), at a seam of block 44's wall; through it the base draws a room block 44 does not
+  list, the head what is behind it (INFERRED: the original, drawing the same list, shows the head's).
+  `QA DUNGEONBLOCKS`: at every view rays 2304, `hit_unreached 0` (no ray meets a hidden node).
+- **Walks across block edges by real clicks** (`OPENSRO_QA_INPUT` `click:320,300` every 45 ticks,
+  the camera held behind; 640x360): the temple 31 -> 2 -> 11, Flame 34 -> 9 -> 40, the cave 62 -> 63
+  -> 59 (one floor up from block 0). At all six changes `QA DUNGEONPOP`: rays 2304, appeared 0,
+  vanished 0 -- nothing the camera sees comes or goes. The choice takes 0.2-1.0 ms in the frame of
+  the change (Flame 209 / 409 us, the temple 950 / 822, the cave 946 / 1001) and 2.0-9.8 ms once at
+  the entry (under the loading screen). The consecutive frames around a change jump only where the
+  block's fog changes (`dungeon block N -- fog ...`, the same on the base): the rooms in the two
+  frames are the same.
+- **The edges again, standing** (18 views, 40 units before and after each of the six edges, looking on
+  and back; head A vs base A against base B vs base A): the temple 0 / 0 at all six; Flame 155-974
+  against 155-1038; the cave 129-363 against 138-342. `hit_unreached 0` at all 18. No hole, no
+  pop-in.
+- The walks' frames themselves cannot be compared base vs head: the same clicks reach a little
+  further on the base each time (its second click lands 1-2 units further, its 15th ~250), so the
+  views drift apart (OPEN, the QA walk's distance depends on the frame's wall time).
+
+Frames on the render box: `/var/tmp/r892d-w/shots/{baseA,baseB,headA,headB}/keep/`, `diff/`,
+`walk/*_{head,base}/keep/`, `edge/*/keep/`.
+
+### 6. Perf gate
+
+`client/tools/perf_gate.sh --base f1b84a74 --head 5e25162f --sites flame,togui,jangan --frames
+40000` (the client's code at the head is this entry's), RX 7600:
+
+```
+perf gate: base f1b84a74 (forward_plus) vs head 5e25162f (forward_plus) (1280x720, median of 3 run(s))
+flame   frame ms   base 1.84  head 1.85  (+0.0)  SAME
+flame   entry ms   base 13364  head 13364  (+0.0)  SAME
+flame   freeze ms  base 6035  head 6069  (+34.0)  SAME
+flame   hitches    base 5  head 5  (+0.0)  SAME
+togui   frame ms   base 0.75  head 0.75  (+0.0)  SAME
+togui   entry ms   base 5810  head 5766  (-44.0)  SAME
+togui   freeze ms  base 1465  head 1453  (-12.0)  SAME
+togui   hitches    base 3  head 3  (+0.0)  SAME
+jangan  frame ms   base 0.92  head 0.92  (+0.0)  SAME
+jangan  entry ms   base 8133  head 8193  (+60.0)  SAME
+jangan  freeze ms  base 2706  head 2765  (+59.0)  SAME
+jangan  hitches    base 4  head 5  (+1.0)  SAME
+```
+
+The gate's Flame view is start_n (94 -> 42 objects): on this GPU its frame was never the meshes'
+(round 887: ~1.4 ms with no effect at all), so the drop in objects does not show in milliseconds
+here. Weak graphics (Intel HD 630) were not measured this round (OPEN).
+
+Gates: `remote_godot.sh check` ALL LOAD (1180 scripts, 9 scenes); `tests` "ran 453 suite(s), 0
+failing" (RENDER_DIR /var/tmp/r892d; a first run on a loaded box failed `buff_persist_test.gd`'s
+120-frame dressing wait, which passed alone twice and in the full re-run). Server not touched.
+
+### OPEN
+
+- The flag-4 water sheets: the original draws them as animated quads (30-frame texture table) of the
+  current and listed blocks; here they stay their `.bsr` meshes (now hidden and shown by the same
+  lists).
+- An entrance block's field (`FUN_00a24e30`): not drawn in a dungeon here (unchanged).
+- Characters lit by their block's nearest light (`vslot_009`): not done.
+- Not compared with the original's frames this round.
+- The frame time on weak graphics (Intel HD 630), where fewer objects may matter: not measured.
+- The QA walk's distance per frame depends on wall time (section 5).
+
+### Differs on purpose / unsure
+
+- No-list dungeons (B6, B2, B1 and the one-block ones) draw every mesh (OURS; the original draws the
+  current block alone there).
+- The per-object box test against the view (`FUN_00c20860`) is Godot's own frustum culling of each
+  instance here (INFERRED equivalent).
+
 ## Eight-hundred-and-ninety-first round: Intel Gen9 graphics start on Vulkan with Texture Filtering and Bloom off, the zone-change-during-load crash fixed, and where Vulkan's resize memory goes
 
 The user approved round 890's recommendation: "Intel HD/UHD 500–600 graphics start on Vulkan
