@@ -607,6 +607,84 @@ jangan  hitches    base 5  head 5  (+0.0)  SAME
 It also shows what a player waits through at every Jangan entry: about 14 s, with a single frame
 of about 4.9 s and five over 100 ms.
 
+### Windows test machines (round 890)
+
+`winbox.sh` runs the shipped Windows build on real Windows PCs from the Linux side: it copies a
+release zip and the archives over SSH, starts the game **on the machine's desktop** with the
+variables, arguments and steps a job names, and brings back the log (each line stamped with the
+milliseconds since the start), screenshots, PresentMon frame times, memory, crash dumps, the
+graphics driver's resets (TDR, System event 4101) and the Windows Error Reporting folders of a
+GPU hang. Its header lists every command and job key; `winbox/runner.ps1` is the desktop side.
+
+Nothing about the machines is in the repository. A shell file outside it
+(`WINBOX_CONF`, default `~/.config/opensro/winbox.conf`) names the hosts file, the SSH key, the
+desktop user, and where runs are brought back. A hosts line is `name address [tags...]`; a
+selector is a name, an address, a tag or `all`, and several machines run at once.
+
+What a machine needs once: OpenSSH server with the key, the user signing in to the desktop by
+itself, and the screen and sleep timeouts off on AC (a locked or asleep desktop draws nothing).
+`setup` then makes `<root>` (default `C:\OpenSRO-test`), copies the tools and PresentMon, sets
+WER LocalDumps for `OpenSRO.exe` (full dumps into `<root>\dumps`) and no crash dialog, and
+registers two tasks of the signed-in user: the runner (elevated, for PresentMon's ETW session)
+and the game (not elevated, as a player starts it). Why tasks: an SSH session is Windows session
+0, which has no desktop, so a game started from it draws nowhere.
+
+```
+client/tools/winbox.sh all setup
+client/tools/winbox.sh all pk2 /path/to/pk2dir            # the archives (and sro_client.exe for the cursor)
+client/tools/winbox.sh all build opensro-windows.zip v0.1.662
+client/tools/winbox.sh all info                           # adapter, driver, feature levels, memory
+client/tools/winbox.sh all run jobs/title.job t_cold      # brought back to $WINBOX_OUT/<host>/t_cold/
+```
+
+A job (`key=value` lines; `include=` nests; `@N@` is the machine's place in the hosts file, so
+each machine can have its own server port and account):
+
+```
+build=v0.1.662
+# override: keep | none | d3d12 | vulkan | opengl3
+override=none
+# a cold start: Godot's caches and the drivers' per-user shader caches
+fresh_shader_cache=1
+fresh_driver_cache=1
+env=OPENSRO_QA_SERVER=server:1793@N@
+env=OPENSRO_QA_ACCOUNT=account@N@:password
+env=OPENSRO_QA_CHARACTER=Name@N@
+env=OPENSRO_QA_RECONNECT_VIA_LOGIN=1
+# GM lines, run once at the world's tick 60:
+env=OPENSRO_QA_COMMANDS=/hour 12
+args=--print-fps --disable-vsync
+step=wait 300 LoadingScreen: lifted
+step=sleep 15
+step=shot day
+# PresentMon for 20 s (frames, mean, p50/p95/p99, worst), then memory (working set,
+# private bytes, GPU dedicated and shared), then 25 drag-resizes of the window's corner
+step=pm day 20
+step=mem day
+step=drag 25
+step=quit
+```
+
+A run's folder holds `timed.txt` (the runner's notes in brackets among the stamped log lines),
+`result.txt` (exit code, crashed, GPU resets, dumps), `game.log`, the shots, `pm_<label>.csv` and
+`.txt`, any dumps and WER report folders. `run` prints the result and the summary notes.
+
+Practicalities, all MEASURED in round 890:
+- Any key or an Alt tap skips the title intro, so the runner never sends one unless a step asks;
+  `focus` taps F24, which no screen reads. A shot reads the window, so it needs no focus.
+- The shipped build has path overrides compiled out: a scene argument (`res://scenes/World3D.tscn`)
+  makes it quit with "Scene path was specified on the command line ...". Offline sites
+  (`OPENSRO_QA_ZONE`) therefore need a debug export; the shipped build reaches the world through a
+  server and `OPENSRO_QA_RECONNECT_VIA_LOGIN`.
+- An update check against an address that does not answer costs about 30 s at the title. Point
+  `OPENSRO_QA_UPDATE_URL` at something that answers (a static `{"tag_name": "<version>"}`).
+- The log is flushed per line only with `run/flush_stdout_on_print`, which every `override=` value
+  writes; `override=keep` adds it when there is no override.cfg.
+- `resolution=` and `fullscreen=` are the game's own saved settings: the runner writes them before the start and puts the file back after the run. (Before it did, one `fullscreen=1` run left every later run on that machine full screen at 2560x1440 -- 89 ms frames that looked like a slow machine.)
+- Without `sro_client.exe` in the pk2 folder the game has no cursor of its own.
+- `chat <line>` types into the game's chat, but only the first chat of a run lands reliably; a later one can find the chat line open, close it with its Enter, and type its letters as hotkeys (Help, the guild window, quick slots). GM lines go in `env=OPENSRO_QA_COMMANDS` instead, one batch per run, so a day, a night and a field view are three runs.
+- A runner is never overwritten while a run uses it, and `stop` ends the runner, the game and
+  PresentMon on a machine.
 ### Crowd probe (rounds 736, 739)
 
 The gate's views have no crowd. For other players at 20 / 200 / 1000, `crowd_run.sh` boots one
