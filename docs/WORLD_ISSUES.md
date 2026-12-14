@@ -7483,6 +7483,33 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-sixth round: open-world PvP specified -- the free-PvP cape, murder and death in PvP (stage 1 of 3, no gameplay code)
+
+The user: "Let's work on open-world pvp next", and "just making sure you're matching the
+original game as much as possible". Then: "Let me know how you think capes should be put on
+before you implement just to make sure it's not the legacy mode". Kept as they are (OURS,
+the user's decisions): nothing drops on a death, murderers included; round 864's free
+resurrection.
+
+- **The specification is `docs/protocol/pvp.md`.** It starts with how the cape is put on:
+  the path in use against the others.
+  - **The path to build** is the Free PvP Status window. Action "Free PvP" (1017,
+    right click) opens it; five team rows send `0x7516 {u8 cape}`; the server answers
+    `0x3041 {uid, 2, 1, 10}`, then after 10 s `0xB516 {1, uid, cape}`; a crossed-swords
+    mark shows above the name. MEASURED, and READ as the server's only writer of the cape.
+  - The "PvP Suit" cape items can be worn in slot 8, but set no team (MEASURED).
+- **The rest of the spec covers:**
+  - who may hit whom: vslot_394's full order, with the cape rule and the murder limits;
+  - the assaulter and murderer states (`0x30BF` kind 7), their decay, and the penalty,
+    daily and total counters (`0x30CD` / `0x30CE` / `0x30D3`) with their arithmetic;
+  - the death causes: a cape death costs nothing; a PK costs the exp unit × 20, or × 100
+    and SP for a murderer. The original's drop by penalty is recorded as OURS: off;
+  - the wire, and the existing code each piece hooks into;
+  - a 17-item server and a 15-item client checklist, a QA plan, ten decisions for the
+    user, and the OPEN items.
+- **Next:** stage 2 builds it in two lanes (server, client) once the user has answered the
+  decisions. Stage 3 tests it with two players.
+
 ## Eight-hundred-and-ninety-fifth round: letters and the whisper block list get their server, the cleric's beast-form resurrection asks in its own box, and skills and masteries can be withdrawn
 
 The user approved "Social gaps (small, clears several ❌ rows): Letters / mail: the window is
