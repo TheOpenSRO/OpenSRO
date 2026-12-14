@@ -89,6 +89,36 @@ class MonsterAttacked:
 	## or more); `damage` is their sum. Each entry is [damage, critical,
 	## blocked].
 	var hits: Array = []
+	## Round 894: the blow knocked its target down or back (StrikeKnock), or
+	## null.
+	var knock: StrikeKnock = null
+
+## Round 894: a monster's blow knocked its target down (kind 4) or back (5)
+## to a region-local point -- the server's session/monsterknock.go PlayerKnock:
+## a strict suffix after the round-880 blow list (whose count byte is then
+## always written, 0 for a one-blow swing), u8 kind, u16 region, three s32.
+## The layout is OURS, for retail's hit entry kind and point (READ, the 0xB070
+## entry's +0x1c / +0x20); PlayerKnock has how the client draws it.
+class StrikeKnock:
+	var kind: int = 0
+	var region: int = 0
+	var point := Vector3.ZERO
+
+const STRIKE_KNOCK_SIZE := 15
+
+## Decodes the knock at offset, or null when the payload stops short or the
+## kind is not a knock.
+static func decode_strike_knock(data: PackedByteArray, offset: int) -> StrikeKnock:
+	if offset < 0 or offset + STRIKE_KNOCK_SIZE > data.size():
+		return null
+	var kind: int = data[offset]
+	if kind != 4 and kind != 5:
+		return null
+	var k := StrikeKnock.new()
+	k.kind = kind
+	k.region = data.decode_u16(offset + 1)
+	k.point = Vector3(data.decode_s32(offset + 3), data.decode_s32(offset + 7), data.decode_s32(offset + 11))
+	return k
 
 ## A monster's blow on a protection wall (round 640, the server's
 ## session/walls.go WallInfo): a strict suffix on OpAttackResult (after the
@@ -762,6 +792,14 @@ static func decode_monster_attacked(data: PackedByteArray) -> MonsterAttacked:
 				var f: int = data[at + 4]
 				m.hits.append([data.decode_s32(at), (f & STRIKE_CRITICAL) != 0, (f & STRIKE_BLOCKED) != 0])
 				at += 5
+	# Round 894: the knock after the list (StrikeKnock).
+	var kat := MONSTER_ATTACKED_SKILL_OFFSET + 4
+	if data.size() > kat:
+		var kn: int = data[kat]
+		kat += 1
+		if kn >= 2:
+			kat = -1 if kn > MONSTER_ATTACKED_MAX_HITS else kat + 5 * kn
+		m.knock = decode_strike_knock(data, kat)
 	return m
 
 ## The most blows a swing's list carries (session.MaxStrikeHits).

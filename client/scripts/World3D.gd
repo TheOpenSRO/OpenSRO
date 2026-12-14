@@ -14056,6 +14056,10 @@ func _refresh_other_loop(character_id: int) -> void:
 func _other_loop_action(character_id: int) -> int:
 	var gait: Dictionary = _other_gaits.get(character_id, {})
 	var moving := bool(gait.get("moving", false))
+	# Round 894: knocked down, the lying loop (PlayerKnock).
+	if _knock.is_down(character_id) and gait.has("body") \
+			and _body_animation_for(gait["body"], PlayerKnock.ANI_DOWN_RM, gait["group"]) != null:
+		return PlayerKnock.ANI_DOWN_RM
 	# Round 839: a stalling owner's vendor loop (state 0xF, type 80), when its
 	# body has one.
 	if not moving and _stall_world != null and gait.has("body") and _stall_world.stalling(character_id) \
@@ -14988,6 +14992,9 @@ func _qa_learn(spec: String) -> void:
 ##   refused, as before.
 ## The server applies the skill's real cooldown and damage.
 func _cast_skill(skill_id: int, basic_code: String) -> void:
+	# Round 894: not while knocked down (PlayerKnock).
+	if _knock_holds("skill %d" % skill_id):
+		return
 	# Round 860: the scroll's hold refuses every action (_scroll_hold; READ:
 	# the server answers 0x7074 {3, 0x4004}, which the client shows nothing
 	# for, 0x7baf0d), so none is sent.
@@ -15533,6 +15540,9 @@ func _pvp_band(kind: int, id: int, skill_id: int) -> Vector2:
 ## Attacks a player or a COS: walks into reach, then sends the plain swing
 ## (skill 0) or the cast.
 func _attack_pvp(kind: int, id: int, skill_id: int = 0, basic_code: String = "", retries: int = 0) -> void:
+	# Round 894: not while knocked down (PlayerKnock).
+	if _knock_holds("an attack on %d" % id):
+		return
 	if _scroll_hold():
 		print("SCROLLHOLD: attack on %d not sent -- the scroll holds the player" % id)
 		return
@@ -15850,6 +15860,9 @@ func _friend_band(skill_id: int) -> Dictionary:
 ## phase 1 walk (MoveTowardObject), done here because OpenSRO's server does
 ## not walk players, as for a monster (_attack_monster) -- then sends it.
 func _cast_on_character(skill_id: int, basic_code: String, character_id: int) -> void:
+	# Round 894: not while knocked down (PlayerKnock).
+	if _knock_holds("skill %d at %d" % [skill_id, character_id]):
+		return
 	if _scroll_hold():
 		print("SCROLLHOLD: skill %d at %d not sent -- the scroll holds the player" % [skill_id, character_id])
 		return
@@ -16543,6 +16556,9 @@ var _ground_landing: GhostWalk.Landing = null
 ## the catalog does not know, no archive at all -- the request goes out at once
 ## and the server judges the distance, as before; the log says which.
 func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = "") -> void:
+	# Round 894: not while knocked down (PlayerKnock).
+	if _knock_holds("an attack on monster %d" % monster_id):
+		return
 	if _scroll_hold():
 		print("SCROLLHOLD: attack on monster %d not sent -- the scroll holds the player" % monster_id)
 		return
@@ -24288,6 +24304,8 @@ func _process(_delta: float) -> void:
 	_step_slope_tilts(_delta)
 	# The auto potion's interface timers (round 786, 0xb933d0's pass).
 	_auto_potion.step(Time.get_ticks_msec())
+	# Round 894: knocked-down bodies stand up on their timer (PlayerKnock).
+	_step_player_knocks()
 	# Round 839: a walk to a stall sends 0x70B3 once in reach (StallWorld).
 	_stall_tick()
 	# The time of day (round 786, DayCycle): the environment eased toward the
@@ -24608,7 +24626,11 @@ func _physics_step(delta: float) -> void:
 	# server takes any move while seated as walking off and stands the
 	# character, and refuses one in its transition -- a settling body must not
 	# do either. A real move clears the sit above (_leave_sit_by_moving) first.
-	if not _sit.sitting and not _motion_locked():
+	# Round 894: nor while a slide the server made carries the player (a
+	# knockback, a skill's move) -- the server has it at the slide's end
+	# already, and a placement from half way (MEASURED: a knockback's, put
+	# back 17 units short) moved it there.
+	if not _sit.sitting and not _motion_locked() and not _own_slide_active():
 		_sync_move_order()
 		# Round 832: a trace's walk asks for the run after its 0x7021, as the
 		# server's walker posts 0x704f [03] after its move (0x4b0490).
@@ -24715,7 +24737,10 @@ func _physics_step(delta: float) -> void:
 		# its own (`_runforward_sword`) -- so moving plays the run of the
 		# weapon's group and standing plays its town idle.
 		var action: int
-		if is_moving:
+		if _own_down_loop():
+			# Round 894: knocked down, the lying loop (PlayerKnock).
+			action = PlayerKnock.ANI_DOWN_RM
+		elif is_moving:
 			# The walk (type 1) while this player walks (round 781).
 			action = BsrReader.AnimationEntry.TYPE_WALK if _walk_mode else BsrReader.AnimationEntry.TYPE_RUN
 		elif _stall_world != null and _stall_world.stalling(_own_id()) \
@@ -31109,6 +31134,8 @@ const MOVE_BLOCKING_STATES := 0xc1 | 0x4000
 ## click is not sent rather than sent and refused -- where retail's client
 ## filters it is not read.
 func _own_move_blocked() -> bool:
+	if _knock_holds("a walk"):
+		return true
 	if _trade_established:
 		return true
 	# Round 860: the scroll's hold (_scroll_hold).
@@ -34907,7 +34934,8 @@ func _play_player_struck() -> void:
 	# Round 785: a hit does not cut the player's own swing (_swing_runs).
 	if _swing_runs(_player_swing_until):
 		return
-	var hit := _body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_HIT, _player_weapon_group)
+	# Round 894: a blow on a downed player plays 64 ANI_DOWN_DAMAGE (PlayerKnock).
+	var hit := _body_animation_for(_player_body, PlayerKnock.hit_clip(_own_knocked_down(), BsrReader.AnimationEntry.TYPE_HIT), _player_weapon_group)
 	if hit != null:
 		_play_player_once(hit)
 
@@ -35243,6 +35271,9 @@ func _draw_monster_strike(attacked: CombatNet.MonsterAttacked, on_self: bool, re
 					_damage_text(again, DamageText.Art.BLOCK, 0, true, false)
 				elif int(hit[0]) > 0:
 					_damage_text(again, _number_art(bool(hit[1])), int(hit[0]), true, false)))
+	# Round 894: the blow's knock lands with it, after its hit (PlayerKnock).
+	if attacked.knock != null:
+		_after(strike_after, _land_player_knock.bind(attacked, on_self))
 
 ## Seconds between the numbers of a multi-hit monster swing's blows (round
 ## 880, OURS).
@@ -35320,7 +35351,7 @@ func _play_other_hit(character_id: int) -> void:
 	var gait: Dictionary = _other_gaits.get(character_id, {})
 	if gait.is_empty() or not is_instance_valid(gait["skeleton"]):
 		return
-	var hit := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_HIT, gait["group"])
+	var hit := _body_animation_for(gait["body"], PlayerKnock.hit_clip(_knock.is_down(character_id), BsrReader.AnimationEntry.TYPE_HIT), gait["group"])
 	if hit != null:
 		_play_once(gait["skeleton"], hit)
 	_arm_other_stance(character_id)
@@ -35957,7 +35988,8 @@ func _stand_instead(what: String) -> bool:
 ## Whether movement input is held for the motion: a request in flight, or the
 ## server's transition after its answer.
 func _motion_locked() -> bool:
-	return _sit.locked(_player_anim_time)
+	# Round 894: and while knocked down (PlayerKnock: KNOCKDOWN clears MOVE).
+	return _sit.locked(_player_anim_time) or _own_knocked_down()
 
 # --- The action window (round 781) ----------------------------------------------
 #
@@ -43107,3 +43139,180 @@ func _qa_academy_report() -> String:
 	if pane != null:
 		parts.append("notice{%s}" % _qa_academy_notice_report())
 	return " ".join(parts)
+
+# --- Players knocked down and back by monsters (round 894) ----------------------
+#
+# PlayerKnock has the READ (FUN_00a49290's kind 4 / 5, the KNOCKDOWN state);
+# the server half is session/monsterknock.go, the wire CombatNet.StrikeKnock.
+
+var _knock := PlayerKnock.new()
+## The msec of the last "still down" line (_step_player_knocks).
+var _knock_log_ms := 0
+
+## Whether this player lies knocked down (a death ends it).
+func _own_knocked_down() -> bool:
+	return not _player_dead and _knock.is_down(_own_id())
+
+## Whether this player's loop is the lying one: down, with a body that has it.
+func _own_down_loop() -> bool:
+	return _own_knocked_down() and _body_animation_for(_player_body, PlayerKnock.ANI_DOWN_RM, _player_anim_group()) != null
+
+## The KNOCKDOWN state's masks (PlayerKnock, READ): a downed player neither
+## walks nor acts. True -- with a line in the log -- when `what` is held.
+func _knock_holds(what: String) -> bool:
+	if not _own_knocked_down():
+		return false
+	print("KNOCK: %s not sent -- the player is knocked down (stand-up in %d ms)" % [what,
+		_knock.due_at(_own_id()) - Time.get_ticks_msec()])
+	return true
+
+## A knock clip of a player's body (this player's, or another's by id), null
+## when the body has none.
+func _knock_clip(id: int, on_self: bool, type: int) -> BanReader.ParsedAnimation:
+	if on_self:
+		return _body_animation_for(_player_body, type, _player_anim_group())
+	var gait: Dictionary = _other_gaits.get(id, {})
+	if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
+		return null
+	return _body_animation_for(gait["body"], type, gait["group"])
+
+static func _knock_clip_name(clip: BanReader.ParsedAnimation) -> String:
+	return "none" if clip == null else clip.animation_name.get_file()
+
+## A monster's blow knocked a player down or back: OpMonsterAttacked's knock,
+## at the blow's landing (_draw_monster_strike), on this player's body or on
+## another player's. A knockback slides the body to the point at 250 u/s (no
+## lock); a knockdown puts it there, lays it down -- 62 over the lying loop 63
+## -- and stands it up on the client's own timer (_step_player_knocks).
+func _land_player_knock(attacked: CombatNet.MonsterAttacked, on_self: bool) -> void:
+	var k: CombatNet.StrikeKnock = attacked.knock
+	var id := _own_id() if on_self else attacked.target_character_id
+	var found = player if on_self else _other_bodies.get(id)
+	if k == null or found == null or not is_instance_valid(found):
+		return
+	var body: Node3D = found
+	var from := body.global_position
+	var to := _region_point_world(k.region, k.point, from.y)
+	var who := "the player" if on_self else "character %d" % id
+	var tag := ""
+	if on_self and _qa_knock_probe:
+		_qa_knock_n += 1
+		tag = "k%d_%s" % [_qa_knock_n, "back" if k.kind == PlayerKnock.KIND_KNOCKBACK else "down"]
+		_qa_knock_snap(tag + "_0before")
+	if k.kind == PlayerKnock.KIND_KNOCKBACK:
+		if tag != "":
+			_after(0.1, _qa_knock_snap.bind(tag + "_1slide"))
+			_after(0.6, _qa_knock_snap.bind(tag + "_2after"))
+		if not on_self:
+			# The walk's target is the slide's end, as for a skill's move
+			# (round 785's finding 1): else the eased walk pulls the body back
+			# to its start (MEASURED here: a watcher drew the second knock of
+			# the same player from the first one's start, 50 units back).
+			_other_body_targets[id] = to
+			_other_settled.erase(id)
+			_other_legs.erase(id)
+		_start_skill_slide(body, to, KNOCKBACK_SPEED, 0.0, "knockback",
+			_settle_pushed_player.bind(to) if on_self else _other_knocked_back.bind(id, body, to))
+		print("KNOCK back %s by monster %d: from (%.1f, %.1f) to (%.1f, %.1f), sliding at %.0f u/s" % [who,
+			attacked.monster_id, from.x, from.z, to.x, to.z, KNOCKBACK_SPEED])
+		return
+	if not _knock.knock_down(id, Time.get_ticks_msec()):
+		return
+	# A slide still running (an earlier knockback) ends where it is.
+	if _skill_slides.has(body.get_instance_id()):
+		_finish_skill_slide(_skill_slides[body.get_instance_id()], false)
+	if on_self:
+		_settle_pushed_player(to)
+	else:
+		_put_other_down(id, to)
+	var fall := _knock_clip(id, on_self, PlayerKnock.ANI_DOWN)
+	var lying := _knock_clip(id, on_self, PlayerKnock.ANI_DOWN_RM)
+	print("KNOCK down %s by monster %d: put from (%.1f, %.1f) to (%.1f, %.1f); clip %d %s over the lying loop %d %s; stand-up in %d ms" % [
+		who, attacked.monster_id, from.x, from.z, to.x, to.z, PlayerKnock.ANI_DOWN, _knock_clip_name(fall),
+		PlayerKnock.ANI_DOWN_RM, _knock_clip_name(lying), PlayerKnock.KO_RECOVER_MS + PlayerKnock.STAND_SLACK_MS])
+	if on_self:
+		if fall != null:
+			_play_player_once(fall)
+	else:
+		_refresh_other_loop(id)
+		if fall != null:
+			_play_once(_other_gaits[id]["skeleton"], fall)
+	if tag != "":
+		_after(0.4, _qa_knock_snap.bind(tag + "_1fall"))
+		_after(1.0, _qa_knock_try.bind(attacked.monster_id))
+		_after(2.2, _qa_knock_snap.bind(tag + "_2lying"))
+		_after(3.8, _qa_knock_snap.bind(tag + "_3up"))
+		_after(5.0, _qa_knock_snap.bind(tag + "_4stood"))
+
+## QA only (OURS): OPENSRO_QA_KNOCK_PROBE=1 snaps this player's knocks into
+## OPENSRO_QA_SNAP_DIR (before, the fall or the slide, lying, the stand-up,
+## stood) and, 1 s into a knockdown, asks for a walk and an attack -- both
+## held (the KNOCK: lines).
+var _qa_knock_probe := OS.get_environment("OPENSRO_QA_KNOCK_PROBE") != ""
+var _qa_knock_n := 0
+
+func _qa_knock_snap(name: String) -> void:
+	var sd := OS.get_environment("OPENSRO_QA_SNAP_DIR")
+	if sd == "" or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	DirAccess.make_dir_recursive_absolute(sd)
+	var path := "%s/%s.png" % [sd, name]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("QA KNOCK snap %s ms=%d, the player at (%.1f, %.1f), down %s" % [path, Time.get_ticks_msec(),
+		player.global_position.x, player.global_position.z, str(_own_knocked_down())])
+
+func _qa_knock_try(monster_id: int) -> void:
+	var at := player.global_position
+	print("QA KNOCK try: a walk 30 units east -> %s" % _issue_walk(at + Vector3(30.0, 0.0, 0.0)))
+	_attack_monster(monster_id)
+	print("QA KNOCK try: after the tries the player is at (%.1f, %.1f), was (%.1f, %.1f); walk target %s" % [
+		player.global_position.x, player.global_position.z, at.x, at.z, str(_has_move_target)])
+
+## Another player's body put at `to` by a knockdown: its walk ends there, as
+## _other_stop_at puts a body.
+func _put_other_down(id: int, to: Vector3) -> void:
+	var body: Node3D = _other_bodies[id]
+	_other_legs.erase(id)
+	body.global_position = to
+	_other_body_targets[id] = body.position
+	_set_other_gait(id, false)
+	_other_settled[id] = true
+	_other_moved(body)
+
+## Another player's knockback slide arrived: the walk takes the body again
+## there (as _other_skill_move_arrived, with no decoration to end).
+func _other_knocked_back(id: int, body: Node3D, to: Vector3) -> void:
+	if _other_bodies.get(id) == body:
+		_other_body_targets[id] = to
+		_other_awake[id] = true
+
+## Each frame: the stand-ups due (event 0xc, KO_RecoverTime + 500 ms after
+## the knockdown) and, while this player lies down, a line every 500 ms with
+## where it is -- the QA evidence that it does not move.
+func _step_player_knocks() -> void:
+	if not _knock.any():
+		return
+	var now := Time.get_ticks_msec()
+	if _own_knocked_down() and now - _knock_log_ms >= 500:
+		_knock_log_ms = now
+		print("KNOCK down: the player at (%.1f, %.1f), stand-up in %d ms, walk target %s" % [player.global_position.x,
+			player.global_position.z, _knock.due_at(_own_id()) - now, str(_has_move_target)])
+	for id in _knock.stand_ups(now):
+		_stand_up_from_knock(int(id))
+
+## The STAND enter after a knockdown: 65 ANI_DOWN_UP, fading in over 200 ms,
+## then the stand (PlayerKnock, READ).
+func _stand_up_from_knock(id: int) -> void:
+	var on_self := id == _own_id()
+	if (on_self and _player_dead) or (not on_self and not _other_gaits.has(id)):
+		return
+	var up := _knock_clip(id, on_self, PlayerKnock.ANI_DOWN_UP)
+	print("KNOCK stand-up %s: clip %d %s (fade in %d ms)" % ["the player" if on_self else "character %d" % id,
+		PlayerKnock.ANI_DOWN_UP, _knock_clip_name(up), int(PlayerKnock.STAND_UP_FADE_MS)])
+	if on_self:
+		if up != null:
+			_play_player_once(up, PlayerKnock.STAND_UP_FADE_MS)
+	else:
+		_refresh_other_loop(id)
+		if up != null:
+			_play_once(_other_gaits[id]["skeleton"], up)
