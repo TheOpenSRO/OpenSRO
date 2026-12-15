@@ -23,11 +23,11 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [UI / HUD](#ui--hud) | 18 | 3 |  | 1 | 22 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
-| [Server / ops](#server--ops) | 10 |  | 1 | 1 | 12 |
+| [Server / ops](#server--ops) | 11 |  | 1 | 1 | 13 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 4 |  |  | 1 | 5 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **205** | **22** | **1** | **20** | **248** |
+| **All** | **206** | **22** | **1** | **20** | **249** |
 
 ## Biggest gaps
 
