@@ -13,6 +13,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
 // OpBigNotice is the OURS big-notice message.
@@ -50,8 +51,11 @@ func EncodeBigNotice(text string) []byte {
 	return append(out, b...)
 }
 
-// loginNoticeAfterEnter sends the arriving account its notice, if it has one.
-func loginNoticeAfterEnter(sess *gateway.Session) {
+// loginNoticeAfterEnter greets the arriving character: the server's welcome
+// (round 906, settings.WelcomeText), then its account's own notice, if it
+// has one.
+func loginNoticeAfterEnter(sess *gateway.Session, charName string) {
+	sendWelcome(sess, charName)
 	m := loginNotices.Load()
 	if m == nil || len(*m) == 0 {
 		return
@@ -63,4 +67,25 @@ func loginNoticeAfterEnter(sess *gateway.Session) {
 	if text, ok := (*m)[strings.ToLower(name)]; ok {
 		sendToPeer(sess, &proto.Packet{Opcode: OpBigNotice, Data: EncodeBigNotice(text)})
 	}
+}
+
+// sendWelcome sends the registry's welcome to one arriving character (round
+// 906, OURS: the original's game server greets no one; its only login-time
+// notice is the gateway's board, 0xA104, which OpenSRO answers empty).
+// "notice" is chat type 7 to that character alone -- the line and the
+// banner a GM notice makes (READ, docs/protocol/chat.md, "Notices") --
+// "banner" the big notice above (0x00D8). {name} becomes the character's
+// name. Read live, so a change through the control API greets the next
+// arrival.
+func sendWelcome(sess *gateway.Session, charName string) {
+	s := settings.Get()
+	if s.WelcomeText == "" {
+		return
+	}
+	text := strings.ReplaceAll(s.WelcomeText, "{name}", charName)
+	if s.WelcomeAs == settings.WelcomeAsBanner {
+		sendToPeer(sess, &proto.Packet{Opcode: OpBigNotice, Data: EncodeBigNotice(text)})
+		return
+	}
+	sendToPeer(sess, &proto.Packet{Opcode: OpChatUpdate, Data: (&ChatUpdate{Type: ChatNotice, Message: text}).Encode()})
 }

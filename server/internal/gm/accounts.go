@@ -58,14 +58,94 @@ func (d *Deps) ban(args []string) Result {
 	if len(args) != 1 {
 		return refuse("usage: /ban <character> (a kick, as retail's Ban: nothing is stored; /block keeps an account out)")
 	}
+	res := d.KickCharacter(args[0])
+	if !res.Refused {
+		res.Text += " (retail's Ban is a kick: nothing is stored, they may log in again; /block keeps an account out)"
+	}
+	return res
+}
+
+// KickCharacter ends the connection of the in-world character named name:
+// /ban's kick, and the control API's (round 906). The gateway's disconnect
+// then saves and removes the character as for any disconnect.
+func (d *Deps) KickCharacter(name string) Result {
 	if d.Sessions == nil {
 		return refuse("no session control")
 	}
-	name, ok := d.Sessions.KickCharacter(args[0])
+	got, ok := d.Sessions.KickCharacter(name)
 	if !ok {
-		return refuse("no character named " + args[0] + " is in the world")
+		return refuse("no character named " + name + " is in the world")
 	}
-	return Result{Text: "kicked " + name + " (retail's Ban is a kick: nothing is stored, they may log in again; /block keeps an account out)"}
+	return Result{Text: "kicked " + got}
+}
+
+// KickAccount ends the connection of the account a target names (a
+// character's name, or "@account"), wherever it is -- the world or character
+// select -- the way /block ends a blocked account's (round 906: the control
+// API's kick by account; the console has /ban for a character).
+func (d *Deps) KickAccount(ctx context.Context, name string) Result {
+	t, errText := d.resolve(ctx, name)
+	if errText != "" {
+		return refuse(errText)
+	}
+	if d.Sessions == nil {
+		return refuse("no session control")
+	}
+	if !d.Sessions.KickAccount(t.acc.ID) {
+		return refuse(t.String() + " is not connected")
+	}
+	return Result{Text: "kicked " + t.String()}
+}
+
+// Executor is who acts, for the record a punishment or a device ban keeps
+// (round 906): a GM through the console, or a control API token.
+type Executor struct {
+	// Name is the record's executor: the GM's account name, or
+	// "control:<token name>".
+	Name string
+	// Note is a punishment's staff-only description.
+	Note string
+}
+
+// consoleExecutor is a GM's command, as the records named it before round
+// 906.
+func consoleExecutor(actor Actor, cmd string) Executor {
+	return Executor{Name: actor.Account, Note: fmt.Sprintf("GM console: /%s by %s as %s", cmd, actor.Account, actor.Name)}
+}
+
+// Length is how long a block, a chat or trade ban or a device ban lasts: For,
+// or Forever.
+type Length struct {
+	For     time.Duration
+	Forever bool
+}
+
+// MaxLength is the longest timed block or ban; longer is Forever.
+const MaxLength = maxBlockDays * 24 * time.Hour
+
+// LengthOK is the one rule every block and ban length meets: forever, or more
+// than nothing and at most MaxLength.
+func LengthOK(l Length) error {
+	if l.Forever {
+		return nil
+	}
+	if l.For <= 0 || l.For > MaxLength {
+		return fmt.Errorf("a length of %v: want more than 0 and at most %dd, or forever", l.For, maxBlockDays)
+	}
+	return nil
+}
+
+// endOf is a punishment's end for l from now: zero for forever.
+func endOf(now time.Time, l Length) time.Time {
+	if l.Forever {
+		return time.Time{}
+	}
+	return now.Add(l.For)
+}
+
+// lengthOf is a parsed console duration.
+func lengthOf(dur time.Duration, infinite bool) Length {
+	return Length{For: dur, Forever: infinite}
 }
 
 // target is an account a command names, and how it was named.
@@ -205,44 +285,54 @@ func (d *Deps) block(ctx context.Context, actor Actor, line string, args []strin
 	if !ok {
 		return refuse(usage + fmt.Sprintf(" (a number of m, h or d up to %dd, or forever)", maxBlockDays))
 	}
-	t, errText := d.resolve(ctx, args[0])
+	res, _ := d.Block(ctx, consoleExecutor(actor, "block"), args[0], lengthOf(dur, infinite), restAfter(line, 3))
+	return res
+}
+
+// Block is /block's rule, the console's and the control API's (round 906):
+// a type-1 punishment on the account name names (a character, or
+// "@account") from now for l, the reason guide (cut to what the gateway
+// carries; the default when empty), then the account's connection ended.
+// Refused for a GM's account and for one already blocked. It returns the
+// stored punishment when it is not refused.
+func (d *Deps) Block(ctx context.Context, ex Executor, name string, l Length, guide string) (Result, account.Punishment) {
+	if err := LengthOK(l); err != nil {
+		return refuse(err.Error()), account.Punishment{}
+	}
+	t, errText := d.resolve(ctx, name)
 	if errText != "" {
-		return refuse(errText)
+		return refuse(errText), account.Punishment{}
 	}
 	if d.IsGMAccount != nil && d.IsGMAccount(t.acc.Username) {
-		return refuse(t.String() + " is a GM account: a GM cannot block a GM (the operator removes it from -gm-accounts first)")
+		return refuse(t.String() + " is a GM account: a GM cannot block a GM (the operator removes it from -gm-accounts first)"), account.Punishment{}
 	}
 	now := d.now()
 	active, err := d.Punishments.ActivePunishments(ctx, t.acc.ID, now)
 	if err != nil {
-		return refuse("could not read the account's punishments: " + err.Error())
+		return refuse("could not read the account's punishments: " + err.Error()), account.Punishment{}
 	}
 	for _, p := range active {
 		if p.Type.BlocksLogin() {
-			return refuse(fmt.Sprintf("%s is already blocked %s (#%d); /unblock it first", t, untilText(p), p.Serial))
+			return refuse(fmt.Sprintf("%s is already blocked %s (#%d); /unblock it first", t, untilText(p), p.Serial)), account.Punishment{}
 		}
 	}
-	guide := cutGuide(restAfter(line, 3))
+	guide = cutGuide(strings.TrimSpace(guide))
 	if guide == "" {
 		guide = defaultBlockGuide
 	}
 	p := account.Punishment{
-		AccountID: t.acc.ID, Type: account.PunishLogin, Executor: actor.Account, Guide: guide,
-		Description: fmt.Sprintf("GM console: /block by %s as %s", actor.Account, actor.Name),
-		BeginAt:     now,
-	}
-	if !infinite {
-		p.EndAt = now.Add(dur)
+		AccountID: t.acc.ID, Type: account.PunishLogin, Executor: ex.Name, Guide: guide,
+		Description: ex.Note, BeginAt: now, EndAt: endOf(now, l),
 	}
 	p, err = d.Punishments.AddPunishment(ctx, p)
 	if err != nil {
-		return refuse("could not store the block: " + err.Error())
+		return refuse("could not store the block: " + err.Error()), account.Punishment{}
 	}
 	kicked := "not connected"
 	if d.Sessions != nil && d.Sessions.KickAccount(t.acc.ID) {
 		kicked = "disconnected"
 	}
-	return Result{Text: fmt.Sprintf("blocked %s %s (#%d, %s): %s", t, untilText(p), p.Serial, kicked, guide)}
+	return Result{Text: fmt.Sprintf("blocked %s %s (#%d, %s): %s", t, untilText(p), p.Serial, kicked, guide)}, p
 }
 
 // unblock ends an account's active login blocks (both login types), as the
@@ -252,7 +342,13 @@ func (d *Deps) unblock(ctx context.Context, args []string) Result {
 	if len(args) != 1 {
 		return refuse("usage: /unblock <character|@account>")
 	}
-	t, errText := d.resolve(ctx, args[0])
+	return d.Unblock(ctx, args[0])
+}
+
+// Unblock is /unblock's rule, the console's and the control API's (round
+// 906).
+func (d *Deps) Unblock(ctx context.Context, name string) Result {
+	t, errText := d.resolve(ctx, name)
 	if errText != "" {
 		return refuse(errText)
 	}

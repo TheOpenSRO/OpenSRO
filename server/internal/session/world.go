@@ -1859,7 +1859,7 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	// billing load completes after the placement.
 	mallAfterEnter(ctx, sess)
 	// Round 837 (OURS): an account's login notice (loginnotice.go).
-	loginNoticeAfterEnter(sess)
+	loginNoticeAfterEnter(sess, owned.Name)
 	// Round 838 (OURS): its own plate colours and the resets' lines.
 	serviceAfterEnter(sess, owned)
 	// Round 838: its own title (retail's 0x3013 HwanLevel; OURS 0x30DF).

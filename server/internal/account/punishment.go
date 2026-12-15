@@ -149,6 +149,13 @@ type PunishmentStore interface {
 	EndPunishments(ctx context.Context, accountID int64, at time.Time, types ...PunishmentType) (int, error)
 }
 
+// PunishmentLister lists every account's punishments active at a time, the
+// newest first (round 906: the control API's ban list). MemStore and
+// SQLStore implement it.
+type PunishmentLister interface {
+	AllActivePunishments(ctx context.Context, at time.Time) ([]Punishment, error)
+}
+
 // AccountLookup finds accounts without a password: the GM console's and the
 // automatic punishment's (retail's `_RegisterAutomatedPunishment` takes the
 // account NAME, GlobalManager 0x4277a5). ErrNoSuchAccount when none.

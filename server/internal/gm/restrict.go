@@ -59,40 +59,57 @@ func (d *Deps) restrict(ctx context.Context, actor Actor, line string, args []st
 	if !ok {
 		return refuse(usage + fmt.Sprintf(" (a number of m, h or d up to %dd, or forever)", maxBlockDays))
 	}
-	t, errText := d.resolve(ctx, args[0])
+	res, _ := d.restrictAs(ctx, consoleExecutor(actor, k.cmd), args[0], lengthOf(dur, infinite), restAfter(line, 3), k)
+	return res
+}
+
+// ChatBan is /chatban's rule, the console's and the control API's mute
+// (round 906): a type-4 punishment on the account name names from now for l.
+// Refused for an account already chat-banned.
+func (d *Deps) ChatBan(ctx context.Context, ex Executor, name string, l Length, reason string) (Result, account.Punishment) {
+	return d.restrictAs(ctx, ex, name, l, reason, chatBan)
+}
+
+// ChatUnban is /unchatban's rule (round 906: the control API's unmute).
+func (d *Deps) ChatUnban(ctx context.Context, name string) Result {
+	return d.unrestrictName(ctx, name, chatBan)
+}
+
+// restrictAs puts k's ban on the account name names, for ex.
+func (d *Deps) restrictAs(ctx context.Context, ex Executor, name string, l Length, guide string, k banKind) (Result, account.Punishment) {
+	if err := LengthOK(l); err != nil {
+		return refuse(err.Error()), account.Punishment{}
+	}
+	t, errText := d.resolve(ctx, name)
 	if errText != "" {
-		return refuse(errText)
+		return refuse(errText), account.Punishment{}
 	}
 	now := d.now()
 	active, err := d.Punishments.ActivePunishments(ctx, t.acc.ID, now)
 	if err != nil {
-		return refuse("could not read the account's punishments: " + err.Error())
+		return refuse("could not read the account's punishments: " + err.Error()), account.Punishment{}
 	}
 	for _, p := range active {
 		if p.Type == k.typ {
-			return refuse(fmt.Sprintf("%s is already %s %s (#%d); /un%s it first", t, k.what, untilText(p), p.Serial, k.cmd))
+			return refuse(fmt.Sprintf("%s is already %s %s (#%d); /un%s it first", t, k.what, untilText(p), p.Serial, k.cmd)), account.Punishment{}
 		}
 	}
-	guide := cutGuide(restAfter(line, 3))
+	guide = cutGuide(strings.TrimSpace(guide))
 	if guide == "" {
 		guide = k.guide
 	}
 	p := account.Punishment{
-		AccountID: t.acc.ID, Type: k.typ, Executor: actor.Account, Guide: guide,
-		Description: fmt.Sprintf("GM console: /%s by %s as %s", k.cmd, actor.Account, actor.Name),
-		BeginAt:     now,
-	}
-	if !infinite {
-		p.EndAt = now.Add(dur)
+		AccountID: t.acc.ID, Type: k.typ, Executor: ex.Name, Guide: guide,
+		Description: ex.Note, BeginAt: now, EndAt: endOf(now, l),
 	}
 	p, err = d.Punishments.AddPunishment(ctx, p)
 	if err != nil {
-		return refuse("could not store the ban: " + err.Error())
+		return refuse("could not store the ban: " + err.Error()), account.Punishment{}
 	}
 	if d.Restrictions != nil {
 		d.Restrictions.RestrictionsChanged(t.acc.ID)
 	}
-	return Result{Text: fmt.Sprintf("%s %s %s (#%d): %s", k.what, t, untilText(p), p.Serial, guide)}
+	return Result{Text: fmt.Sprintf("%s %s %s (#%d): %s", k.what, t, untilText(p), p.Serial, guide)}, p
 }
 
 // unrestrict ends an account's active bans of k's type. Nothing active:
@@ -101,7 +118,11 @@ func (d *Deps) unrestrict(ctx context.Context, args []string, k banKind) Result 
 	if len(args) != 1 {
 		return refuse(fmt.Sprintf("usage: /un%s <character|@account>", k.cmd))
 	}
-	t, errText := d.resolve(ctx, args[0])
+	return d.unrestrictName(ctx, args[0], k)
+}
+
+func (d *Deps) unrestrictName(ctx context.Context, name string, k banKind) Result {
+	t, errText := d.resolve(ctx, name)
 	if errText != "" {
 		return refuse(errText)
 	}

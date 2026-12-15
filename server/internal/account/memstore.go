@@ -169,6 +169,19 @@ func (m *MemStore) ActivePunishments(_ context.Context, accountID int64, at time
 	return m.activeLocked(accountID, at), nil
 }
 
+// AllActivePunishments implements PunishmentLister.
+func (m *MemStore) AllActivePunishments(_ context.Context, at time.Time) ([]Punishment, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var out []Punishment
+	for i := len(m.punishments) - 1; i >= 0; i-- {
+		if m.punishments[i].ActiveAt(at) {
+			out = append(out, m.punishments[i])
+		}
+	}
+	return out, nil
+}
+
 func (m *MemStore) activeLocked(accountID int64, at time.Time) []Punishment {
 	var out []Punishment
 	for _, p := range m.punishments {

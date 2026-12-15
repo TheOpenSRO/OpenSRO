@@ -45,7 +45,7 @@ func (s *LoginService) AdmitSession(sess *gateway.Session, acc *account.Account)
 	if s.Online != nil {
 		// The original client sends no device id (round 905): never counted
 		// per device.
-		switch s.Online.admit(acc.ID, sess, admission{ip: ipOf(sess.RemoteAddr()), maxPerIP: s.Rules.MaxPerIP}) {
+		switch s.Online.admit(acc.ID, sess, admission{ip: ipOf(sess.RemoteAddr()), maxPerIP: s.maxPerIP()}) {
 		case admitDuplicate:
 			return ErrAlreadyConnected
 		case admitIPLimit:

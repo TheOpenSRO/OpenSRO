@@ -1413,6 +1413,13 @@ func main() {
 		logger.Error("login rules", "err", err)
 		os.Exit(2)
 	}
+	// Round 906: the control API's address and tokens (control.go), checked
+	// before anything loads.
+	controlTokenList, err := controlTokens(logger)
+	if err != nil {
+		logger.Error("control API", "err", err)
+		os.Exit(2)
+	}
 	capacity := serverCapacity(*maxPlayers, logger)
 	if *inspection {
 		logger.Info("under inspection (-inspection): the server list shows Check and every login is refused")
@@ -2124,6 +2131,9 @@ func main() {
 	// default to 1x, and the engine's floor means a server cannot be
 	// configured slower than retail -- see internal/rates.
 	applyRuleFlags(ruleFlagSet, capacity, *inspection, *maxPerIP, logger)
+	// Round 906: the control API's overrides, kept in -control-state-file,
+	// go over the flags (control.go).
+	controlState := openControlState(logger)
 
 	parties := party.NewHub()
 	// Round 897: murder (session/pk.go) -- the SP store a flagged death
@@ -2754,7 +2764,10 @@ func main() {
 	// the GM console's /block reaches an account through.
 	loginService := &session.LoginService{Accounts: accounts, Status: serverStatus, Staff: gmGate.Allows,
 		Online: session.NewOnlineAccounts(), Rules: loginRules, Logger: logger,
-		Devices: deviceBans(accounts, loginRules, logger)}
+		Devices: deviceBans(accounts, loginRules, logger),
+		// Round 906: the per-IP limit from the registry on every login, so
+		// the control API changes it live.
+		PerIPLimit: func() int { return settings.Get().MaxUsersPerIP }}
 	gmSessions := session.GMSessions{Hub: hub, Online: loginService.Online}
 	gmDeps.Sessions = gmSessions
 	// Round 905: /device, /devban, /devunban, /devbans (gm/devices.go).
@@ -3116,6 +3129,13 @@ func main() {
 			os.Exit(1)
 		}
 		tlsConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
+	}
+
+	// Round 906: the notice schedule and the live control API (control.go),
+	// once the GM console's rules are wired (GMCommandHandler above).
+	if err := startControl(ctx, controlTokenList, controlState, gmDeps, hub, loginService.Online, logger); err != nil {
+		logger.Error("control API", "err", err)
+		os.Exit(1)
 	}
 
 	srv := &gateway.Server{
