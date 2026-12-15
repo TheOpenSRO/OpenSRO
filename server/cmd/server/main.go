@@ -1409,6 +1409,9 @@ func main() {
 	if err == nil {
 		err = applyDeviceRules(&loginRules, logger) // round 905, device.go
 	}
+	if err == nil {
+		err = checkBotRules(logger) // round 907, bot.go
+	}
 	if err != nil {
 		logger.Error("login rules", "err", err)
 		os.Exit(2)
@@ -2131,6 +2134,9 @@ func main() {
 	// default to 1x, and the engine's floor means a server cannot be
 	// configured slower than retail -- see internal/rates.
 	applyRuleFlags(ruleFlagSet, capacity, *inspection, *maxPerIP, logger)
+	// Round 907: the bot policy and its per-address limit, in the same
+	// registry (bot.go).
+	applyBotRules(logger)
 	// Round 906: the control API's overrides, kept in -control-state-file,
 	// go over the flags (control.go).
 	controlState := openControlState(logger)
@@ -2772,6 +2778,10 @@ func main() {
 	gmDeps.Sessions = gmSessions
 	// Round 905: /device, /devban, /devunban, /devbans (gm/devices.go).
 	gmDeps.Devices, gmDeps.DeviceBans = gmSessions, loginService.Devices
+	// Round 907: the sessions whose client declared a bot (session/bot.go),
+	// and /bots (gm/bots.go).
+	botSessions := session.NewBotSessions()
+	gmDeps.Bots = gmSessions
 	// Round 869 lane W2: what a character carries to another process, and
 	// -role world's cluster (cluster.go).
 	session.SetLoginOnline(loginService.Online)
@@ -2897,8 +2907,12 @@ func main() {
 	// The players' stalls (round 839), held here so the metrics can count them.
 	stalls := stall.NewHub()
 	// The scrape's view of the world (round 858, opensro_players_online & co.).
-	metrics.SetWorldSource(session.MetricsSource(hub, monsters, ground, stalls, loginService))
+	metrics.SetWorldSource(session.MetricsSource(hub, monsters, ground, stalls, loginService, botSessions))
 	handle := gateway.Chain(
+		// Round 907, first: a connection whose bot hello was refused before
+		// its login is closed at its next frame, before any handler acts on
+		// it (session/bot.go).
+		session.BotRefusedGuard(),
 		// The COS requests (round 795, internal/session/coscommand.go).
 		session.COSHandler(hub, chars),
 		// The instances' portal entry (0x705A kind 3) and exit NPC (0x751D),
@@ -2926,6 +2940,11 @@ func main() {
 		// Round 905: the device id a current client sends just before its
 		// login (session/device.go), kept for the login's device rules.
 		session.DeviceHelloHandler(logger),
+		// Round 907: a client's declaration that a bot plays its session,
+		// before the login or after it, answered under the operator's
+		// policy (session/bot.go; the registry's bot_policy and
+		// max_bots_per_ip, read on every hello).
+		session.BotHelloHandler(botSessions, session.LiveBotRules, logger),
 		session.LoginHandlerFor(loginService),
 		session.GatewayLoginHandler(loginService),
 		session.RegisterHandler(registerer),
@@ -3133,7 +3152,7 @@ func main() {
 
 	// Round 906: the notice schedule and the live control API (control.go),
 	// once the GM console's rules are wired (GMCommandHandler above).
-	if err := startControl(ctx, controlTokenList, controlState, gmDeps, hub, loginService.Online, logger); err != nil {
+	if err := startControl(ctx, controlTokenList, controlState, gmDeps, hub, loginService.Online, botSessions, logger); err != nil {
 		logger.Error("control API", "err", err)
 		os.Exit(1)
 	}
@@ -3203,6 +3222,9 @@ func main() {
 			// Last (round 788): the account may log in again only once the
 			// world has saved and let go of its character.
 			step("login", func() { session.SessionEndedInCluster(sess, loginService.SessionEnded) })
+			// Round 907: the session's declared bot, if any, is forgotten
+			// with it (its place under -max-bots-per-ip is free).
+			step("bot", func() { botSessions.Release(sess) })
 			// Round 869 lane W2: and last, the re-route to the front.
 			step("handoff send", func() { session.HandoffSend(sess) })
 		},

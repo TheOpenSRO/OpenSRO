@@ -147,6 +147,19 @@ player can make a new one by deleting `character_lock.cfg` from their data folde
 (which also forgets their remembered PCs). A device ban raises the cost of coming
 back; it does not make it impossible.
 
+### Declared bots (round 907)
+
+A client that runs a bot can say so to the server (`docs/protocol/bot_hello.md`), and the
+operator's `-bot-policy` decides whether it is accepted. This command is this server's own; the
+original game had nothing of the kind.
+
+| Command | What it does |
+|---|---|
+| `/bots` | Lists the characters in the world whose client declared a bot and was accepted, by name, each with the kind: `external` (a program with no game client), `beside-client` (a program beside a client) or `builtin` (the client's own bot). At most 40 names. No one: "no declared bot is in the world". |
+
+It lists what clients **declared**. A bot that does not declare itself is not on the list, and
+nothing here detects one.
+
 ### Chat and trade bans (round 840)
 
 | Command | What it does |

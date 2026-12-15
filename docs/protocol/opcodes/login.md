@@ -292,6 +292,13 @@ a banned id -> `[2,2,1, reason, end]` (the block answer above), closed. The per-
 row after the per-IP one. All are off by default; a login without an id is an unknown device,
 never counted or banned.
 
+**Round 907, the bot hello** (OURS, `../bot_hello.md`): a client that runs a bot may send `0x000C`
+(u8 1, u8 kind, u8 state) on the same connection, before the login or after it; the server
+answers each one it can read with `0x000D` (u8 1, u8 verdict, u8 policy). A hello refused before
+the login closes the connection after the answer, so no login follows on it. The login itself is
+unchanged; its log line gains `bot=<kind>` after the device tag. Default: every declared bot is
+accepted.
+
 **On the original client's path** (the retail listeners, `internal/retailsrv`): the gateway's
 0x6102 calls `Login` with no session -- the same counting, block, full, already-connected,
 per-IP and inspection decisions, the connection closed as above -- and the account is entered in

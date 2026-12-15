@@ -71,6 +71,10 @@ type Player struct {
 	// Device is the login's device tag (12 hex characters, round 905), "-"
 	// when its client sent none.
 	Device string `json:"device"`
+	// Bot is the kind of bot the character's client declared and the server
+	// accepted (round 907: external, beside-client or builtin); absent when
+	// its bot state is off. Only what the client declared.
+	Bot string `json:"bot,omitempty"`
 	// ConnectedSince is when the account logged in.
 	ConnectedSince *time.Time `json:"connected_since,omitempty"`
 }
@@ -90,6 +94,9 @@ type Deps struct {
 	Counts func() (characters, accounts int)
 	// Players lists the characters in the world.
 	Players func() []Player
+	// BotsOnline is how many sessions have a declared bot on now (round
+	// 907); nil leaves bots_online out of the status.
+	BotsOnline func() int
 	// Broadcast sends a notice to every character and says how many it
 	// reached (session.BroadcastNotice).
 	Broadcast func(text string) int
@@ -396,6 +403,10 @@ func (s *Server) status(c *call) error {
 		"uptime_seconds": int64(now.Sub(s.deps.Started) / time.Second),
 		"capacity":       set.MaxPlayers,
 		"inspection":     set.Inspection,
+		"bot_policy":     set.BotPolicy,
+	}
+	if s.deps.BotsOnline != nil {
+		out["bots_online"] = s.deps.BotsOnline()
 	}
 	if s.deps.Counts != nil {
 		chars, accs := s.deps.Counts()

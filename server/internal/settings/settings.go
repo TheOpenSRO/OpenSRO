@@ -30,6 +30,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
 )
 
@@ -145,6 +146,18 @@ type Settings struct {
 	WelcomeText string
 	// WelcomeAs is how: WelcomeAsNotice (the default) or WelcomeAsBanner.
 	WelcomeAs string
+
+	// BotPolicy is what a client that declares a bot is answered (round 907,
+	// OURS; docs/protocol/bot_hello.md): bot.PolicyNameAllowed (the default:
+	// any declared bot is accepted), bot.PolicyNameBuiltin (only the
+	// client's built-in bot) or bot.PolicyNameRefused (none). Read on every
+	// hello (session.LiveBotRules); sessions already accepted stay. It
+	// governs declared bots only: one that does not declare itself is not
+	// detected.
+	BotPolicy string
+	// MaxBotsPerIP is sessions from one address whose bot state may be on
+	// at once, 0 off (round 907, OURS).
+	MaxBotsPerIP int
 }
 
 // Default is every setting at today's behaviour.
@@ -157,6 +170,7 @@ func Default() Settings {
 		LogoutTradeSeconds:  DefaultLogoutTradeSeconds,
 		MaxPlus:             DefaultMaxPlus,
 		WelcomeAs:           WelcomeAsNotice,
+		BotPolicy:           bot.PolicyNameAllowed,
 	}
 }
 
@@ -184,6 +198,11 @@ func welcomeOK(s Settings) error {
 		errs = append(errs, fmt.Errorf("welcome as %q: want %q or %q", s.WelcomeAs, WelcomeAsNotice, WelcomeAsBanner))
 	}
 	return errors.Join(errs...)
+}
+
+func botPolicyOK(name string) error {
+	_, err := bot.ParsePolicy(name)
+	return err
 }
 
 func ratioOK(name string, v float64, follow bool) error {
@@ -240,6 +259,8 @@ func (s Settings) Validate() error {
 		intOK("max plus", s.MaxPlus, 0, DefaultMaxPlus),
 		intOK("level cap", s.LevelCap, 0, MaxLevelSetting),
 		welcomeOK(s),
+		botPolicyOK(s.BotPolicy),
+		intOK("max bots per ip", s.MaxBotsPerIP, 0, MaxMaxPlayers),
 	)
 	return errors.Join(errs...)
 }

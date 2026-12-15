@@ -31,7 +31,10 @@ const GM_COMMANDS := ["tp", "goto", "give", "item", "avatar", "gold", "level", "
 	"instance", "fgw", "fgwtime", "fgwkill", "fgwpillar",
 	# Round 905: a character's device id and the device bans (OURS, the
 	# server's gm/devices.go).
-	"device", "devban", "devunban", "devbans"]
+	"device", "devban", "devunban", "devbans",
+	# Round 907: the characters whose client declared a bot (OURS, the
+	# server's gm/bots.go).
+	"bots"]
 
 ## Set from the server's GM probe reply; decides whether help shows the GM
 ## line and its window shows the GM section.

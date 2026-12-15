@@ -1696,6 +1696,8 @@ read from its gateway and GlobalManager (docs/protocol/opcodes/login.md, "The lo
 | `-max-users-per-ip` | `OPENSRO_MAX_USERS_PER_IP` | 0 (off) | accounts logged in from one address at once; past it the login is refused with retail's "insufficient IP" message and the connection closed. Retail's `MaxUserForNonePCBangIP`. Leave it off for a LAN party or a bot swarm (`server/cmd/swarm` logs everything in from one address). Behind a proxy every player has the proxy's address unless `-proxy-trusted` is set ("Behind a proxy" below). |
 | `-max-accounts-per-device` | `OPENSRO_MAX_ACCOUNTS_PER_DEVICE` | 0 (off) | accounts logged in from one PC at once (round 905). A current client sends an opaque device id just before its login (`docs/protocol/device_id.md`); past the limit the login is refused with the per-address message above and the connection closed. A client without an id (older than round 905, or the original client) is never counted. The id is whatever the client says: a modified client can send any. |
 | `-require-device-id` | `OPENSRO_REQUIRE_DEVICE_ID` | off | refuse a login whose client sent no device id, with the generic "Failed to connect to server.(C7)" (round 905). Turn it on only once players have a client from round 905 or later; it also shuts out the original client on the retail listener. |
+| `-bot-policy` | `OPENSRO_BOT_POLICY` | `allowed` | what the server answers a client that declares a bot (round 907, `docs/protocol/bot_hello.md`): `allowed` accepts any declared bot, `builtin` only the client's built-in bot, `refused` none. Refused before the login, the connection is closed; after it, the player stays and is not a bot. It governs bots that declare themselves; one that does not is not detected. Also the live setting `bot_policy` of the control API. |
+| `-max-bots-per-ip` | `OPENSRO_MAX_BOTS_PER_IP` | 0 (off) | sessions from one address with a declared bot on at once (round 907); the next declaration from it is refused. Behind a proxy every player has the proxy's address unless `-proxy-trusted` is set. Also the live setting `max_bots_per_ip`. |
 
 A bad value stops the server at startup with the reason; a non-numeric env value logs a WARN and
 keeps the default.
@@ -1705,6 +1707,11 @@ Device bans (round 905) are set from the GM console -- `/devban <character> <dur
 which the server creates at startup. With OpenFilter in front, add `0x000B` (the device id) to its
 `pre_login_opcodes` before players get a client from round 905, or the filter disconnects them
 at login.
+
+Declared bots (round 907): the GM console's `/bots` lists the characters whose client declared a
+bot, the login line says `bot=<kind>`, and `opensro_bots_online{kind}` /
+`opensro_bot_hellos_total{verdict}` count them. With OpenFilter in front, add `0x000C` (the bot
+hello, which a bot with no client sends before its login) to `pre_login_opcodes` too.
 
 What a player meets:
 
