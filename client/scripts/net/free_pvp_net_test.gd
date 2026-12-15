@@ -223,7 +223,31 @@ func _test_window() -> void:
 	_check(not (w.boxes[1] as Control).visible and not w.cancel.visible and w.collapse.visible and w.find(5).visible, "collapsed: the bar alone")
 	w.toggle_collapsed()
 	_check((w.boxes[1] as Control).visible and w.cancel.visible, "expanded again")
-	w.free()
+	# Round 899: the frames drag it (c:0x5a4de0's CNIFDragableArea); the
+	# buttons keep their clicks; an opening puts it home (c:0x799a20).
+	var top := w.find(5)
+	_check(top.mouse_filter == Control.MOUSE_FILTER_STOP and w.find(6).mouse_filter == Control.MOUSE_FILTER_STOP
+		and (w.boxes[1] as Control).mouse_filter == Control.MOUSE_FILTER_STOP, "the frames are drag handles")
+	var host := Control.new()
+	host.size = Vector2(1280, 1024)
+	host.add_child(w)
+	var home := w.position
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.global_position = home + Vector2(10, 5)
+	w._on_drag_input(press)
+	var motion := InputEventMouseMotion.new()
+	motion.global_position = home + Vector2(-290, 105)
+	w._on_drag_input(motion)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.global_position = motion.global_position
+	w._on_drag_input(release)
+	_check(w.position == home + Vector2(-300, 100) and not w.dragging, "a drag moves it by the pointer (%s -> %s)" % [home, w.position])
+	w.place_home()
+	_check(w.position == home, "placed home again (%s)" % [w.position])
+	host.free()
 
 func _init() -> void:
 	_check(int(HudActionPane.MOTION_SWAPS[HudActionPane.FREE_PVP_OFF][0]) == 1017

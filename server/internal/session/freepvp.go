@@ -3,9 +3,12 @@ package session
 import (
 	"context"
 	"encoding/binary"
+	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
@@ -19,7 +22,7 @@ import (
 //     5 is refused. With no change pending (chardata+0x13 == 0): the cape
 //     already worn, not alive, a job item in slot 8 (0x8007), the battle
 //     state, INTERACTMODE 4/2/7, a fortress at war, an event world, riding
-//     (pc+0x1d18) or a summoned COS (s:0x4fd7f0 on pc+0x1ce8) refuse;
+//     (pc+0x1d18) or a summoned transport (s:0x4fd7f0 on pc+0x1ce8) refuse;
 //     otherwise s:0x4e0d50(cape) starts the 10-second AJStateChanger job 0xe
 //     (chardata+0x13 = 2) and 0x3041 {u32 uid, 2, 1, 10} goes to the player
 //     and the players in view. With a change pending, 0 cancels it and
@@ -34,6 +37,15 @@ import (
 //     change tells 0x3042 {uid, 2} to the player and the view.
 //   - The cape is never saved (pc+0x21ec is 0 at the object's init,
 //     s:0x4debe7); MEASURED, a teleport leaves it 0.
+//   - Round 899, which COS refuses: s:0x4fd7f0 returns the first entry of
+//     the COS manager's map at +0x4c (head +0x50, count +0x54), and its only
+//     writer, s:0x4fa7f0 (from the spawn s:0x4fb2c0), puts a COS there only
+//     when its vslot 12 (s:0x4827f0 IsCart, TypeID mask 0xf800 == 0x1000:
+//     TypeID4 2) is true. Every other COS (a horse 1, an attack pet 3, a
+//     pickup pet 4, a mercenary 5) goes into the map at +0x58. So only
+//     riding (pc+0x1d18, the manager's +0x30) or a summoned transport
+//     refuses; a pet out does not (round 897 read it as any COS).
+//   - Round 899, OURS: every refusal is logged at INFO with its reason.
 //
 // OURS, disclosed: vslot 0x5a0 / 0x4c0's locked states, the siege fortress
 // and the event worlds are not modelled; a death cancels a pending change
@@ -103,25 +115,45 @@ func capeStripStart(characterID int64) []byte {
 var capeChangeWait = pvp.CapeChangeSeconds * time.Second
 
 // capeRefusalCode runs s:0x51b7b0's tests in their order for a request of
-// req by e, with no change pending. 0 passes.
-func capeRefusalCode(ctx context.Context, e world.Entity, req byte, now time.Time) uint16 {
+// req by e, with no change pending. 0 passes; the reason names the test.
+func capeRefusalCode(ctx context.Context, e world.Entity, req byte, now time.Time) (uint16, string) {
 	cur := capeOf(e.CharacterID)
 	refuse := pvp.CapeRefusal(cur, req)
 	switch {
 	case req == cur:
-		return refuse
+		return refuse, "the cape already worn"
 	case e.Life != world.LifeAlive:
-		return refuse
+		return refuse, "not alive"
 	case inJobMode(ctx, e.CharacterID):
-		return pvp.ErrCapeJob
+		return pvp.ErrCapeJob, "a job suit worn"
 	case inBattle(e.CharacterID, now):
-		return refuse
+		return refuse, "in battle"
 	case capeInteracting(e.CharacterID):
-		return refuse
-	case riderMount(e.CharacterID) != nil, len(cosWorld.owned(e.CharacterID)) > 0:
-		return refuse
+		return refuse, "a stall or an exchange"
+	case riderMount(e.CharacterID) != nil:
+		return refuse, "riding"
+	case ownsTransportCOS(e.CharacterID):
+		return refuse, "a transport summoned"
 	}
-	return 0
+	return 0, ""
+}
+
+// ownsTransportCOS is s:0x4fd7f0 on pc+0x1ce8 non-null: a TypeID4 2 COS
+// (a cart: a job or trade transport) summoned. Pets and horses are kept in
+// the manager's other map and do not count.
+func ownsTransportCOS(characterID int64) bool {
+	for _, o := range cosWorld.owned(characterID) {
+		if o.kind == cos.KindTransport {
+			return true
+		}
+	}
+	return false
+}
+
+// logCapeRefusal is OURS: every refusal at INFO, with its reason.
+func logCapeRefusal(characterID int64, cur, req byte, code uint16, reason string) {
+	slog.Info("free pvp: cape refused", "character_id", characterID, "cape", cur, "asked", req,
+		"code", fmt.Sprintf("0x%x", code), "reason", reason)
 }
 
 // capeInteracting is INTERACTMODE 4, 2 or 7 in OpenSRO's states: a stall
@@ -152,22 +184,23 @@ func FreePvPHandler(hub *world.Hub) gateway.Handler {
 			return nil
 		}
 		req := p.Data[0]
-		refuse := func(code uint16) error {
+		cur := capeOf(e.CharacterID)
+		refuse := func(code uint16, reason string) error {
+			logCapeRefusal(e.CharacterID, cur, req, code, reason)
 			return sess.Send(&proto.Packet{Opcode: OpFreePvPResult, Data: EncodeCapeRefusal(code)})
 		}
-		cur := capeOf(e.CharacterID)
 		if req > pvp.CapeMax {
-			return refuse(pvp.CapeRefusal(cur, req))
+			return refuse(pvp.CapeRefusal(cur, req), "no such team")
 		}
 		if jobChangePending(e.CharacterID) {
 			if req == pvp.CapeNone {
 				cancelJobChange(hub, e.CharacterID)
 				return nil
 			}
-			return refuse(pvp.CapeRefusal(cur, req))
+			return refuse(pvp.CapeRefusal(cur, req), "a change pending")
 		}
-		if code := capeRefusalCode(ctx, e, req, time.Now()); code != 0 {
-			return refuse(code)
+		if code, reason := capeRefusalCode(ctx, e, req, time.Now()); code != 0 {
+			return refuse(code, reason)
 		}
 		beginCapeChange(hub, e.CharacterID, req)
 		return nil

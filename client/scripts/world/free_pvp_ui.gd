@@ -104,6 +104,10 @@ func toggle() -> String:
 	if w == null:
 		model.window_open = false
 		return "no res_ui\\frpvp.2dt"
+	if open:
+		# Round 899 (READ c:0x799cc0(1) -> c:0x799a20): every opening puts
+		# the window at its place; a drag lasts until it closes.
+		w.place_home()
 	w.visible = open
 	_sync_window()
 	_show_icon()

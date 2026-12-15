@@ -16,6 +16,13 @@ class_name FreePvpWindow
 ##   down arrow (frpvp_button2.ddj), and unfolds them; it has no tooltip;
 ## - MEASURED: a row's tooltip is its team's text (UIIT_STT_FRPVP_RED..),
 ##   Cancel's is UIIT_STT_FRPVP_CANCEL; one row is ticked at most.
+## - Round 899, READ: the window drags. Its create step (c:0x5a4de0) adds a
+##   CNIFDragableArea (runtime class 0x115e0b0, c:0x482640) as child 5 over
+##   the window's own rect (c:0xb8f420's x / y set to 0), so a press on the
+##   frames (not on a row, Cancel or the bar, which take their clicks) moves
+##   it. Opening it (c:0x799cc0(1)) runs c:0x799a20 every time, so it opens
+##   at its place again after a close (the window is destroyed on close,
+##   c:0x468c50(0xbb)).
 ## What a click does is FreePvpNet.Model's; this file only draws.
 
 signal row_clicked(team: int)
@@ -45,6 +52,13 @@ var boxes := {}
 ## What the bar folds away: every record but the window, its top and the bar.
 var _folding: Array[Control] = []
 var collapsed := false
+## The records' box (its size sets the window's).
+var _box := Rect2()
+## A drag by the frames (round 899): held, and the grab point.
+var dragging := false
+var _grab := Vector2.ZERO
+## Emitted when a drag ends.
+signal dragged
 
 func build(builder: UiBuilder) -> bool:
 	_builder = builder
@@ -68,12 +82,8 @@ func build_from(builder: UiBuilder, file: TwoDtReader.TwoDtFile) -> bool:
 	var box := file.rect_in_root(0)
 	for i in range(1, file.records.size()):
 		box = box.merge(file.rect_in_root(i))
-	anchor_left = 1.0
-	anchor_right = 1.0
-	offset_left = -RIGHT_OFFSET
-	offset_top = TOP
-	offset_right = -RIGHT_OFFSET + box.end.x
-	offset_bottom = TOP + box.end.y
+	_box = box
+	place_home()
 	collapse = find(ID_COLLAPSE) as TextureButton
 	cancel = find(ID_CANCEL) as TextureButton
 	if collapse != null:
@@ -99,8 +109,57 @@ func build_from(builder: UiBuilder, file: TwoDtReader.TwoDtFile) -> bool:
 			var cid := int(c.get_meta(TwoDtBuilder.META_ID))
 			if cid != ID_TOP and cid != ID_COLLAPSE:
 				_folding.append(c)
+	_wire_drag(root)
 	set_checked(FreePvpNet.CAPE_NONE)
 	return true
+
+## FUN_00799a20's place: (screen width - 207, 77), the window's size the
+## records' box.
+func place_home() -> void:
+	dragging = false
+	anchor_left = 1.0
+	anchor_right = 1.0
+	anchor_top = 0.0
+	anchor_bottom = 0.0
+	offset_left = -RIGHT_OFFSET
+	offset_top = TOP
+	offset_right = -RIGHT_OFFSET + _box.end.x
+	offset_bottom = TOP + _box.end.y
+
+## Every record under the window but the buttons is a drag handle (the
+## CNIFDragableArea under them); a folded record is hidden and takes no
+## press.
+func _wire_drag(at: Node) -> void:
+	for c in at.get_children():
+		if not (c is Control) or c is BaseButton:
+			continue
+		if (c as Control).has_meta(TwoDtBuilder.META_ID):
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_STOP
+			(c as Control).gui_input.connect(_on_drag_input)
+		_wire_drag(c)
+
+## A left press on a frame grabs the window, the motion moves it (the
+## pointer less the grab point, as CIFDragableArea does), the release lets
+## it go.
+func _on_drag_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.pressed:
+			dragging = true
+			_grab = mb.global_position - global_position
+		elif dragging:
+			dragging = false
+			dragged.emit()
+		accept_event()
+		return
+	var mm := event as InputEventMouseMotion
+	if mm != null and dragging:
+		drag_to(mm.global_position - _grab)
+		accept_event()
+
+## Moves the window's top-left to `at` (canvas coordinates).
+func drag_to(at: Vector2) -> void:
+	global_position = at
 
 ## The record with this id anywhere under the window.
 func find(id: int) -> Control:
