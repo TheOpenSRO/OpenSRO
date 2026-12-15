@@ -363,6 +363,10 @@ signal pk_counters_changed
 var user_capes := {}
 var user_pvp_states := {}
 var user_battle_states := {}
+## Round 909: uid -> life state (1 alive, 2 dead) of each player in view:
+## the spawn record's byte, then 0x30BF kind 0 (c:0x8a80a0 case 0 stores it
+## at +0x271). World3D lays a body down by it.
+var user_lives := {}
 ## This player's own (its uid's entries are kept here, not in the maps).
 var own_cape := 0
 var own_pvp_state := 0
@@ -401,6 +405,7 @@ func _forget_free_pvp_view() -> void:
 	user_capes.clear()
 	user_pvp_states.clear()
 	user_battle_states.clear()
+	user_lives.clear()
 
 ## A new world object for this player (an entry, a warp): the cape is never
 ## kept (MEASURED; the server's pc+0x21ec starts at 0).
@@ -2934,6 +2939,8 @@ func _user_spawned(rec: UserSpawnNet.Record) -> void:
 	user_capes[rec.uid] = rec.pvp_cape
 	user_pvp_states[rec.uid] = rec.pvp_state
 	user_battle_states[rec.uid] = rec.battle_state
+	# Round 909: its life state (a dead body is drawn lying).
+	user_lives[rec.uid] = rec.life
 	# Round 814: its guild line as the record carries it.
 	user_guilds[rec.uid] = {"guild_id": rec.guild_id, "guild_name": rec.guild_name, "nickname": rec.nickname, "name": rec.name,
 		"crest_rev": rec.crest_rev, "union_id": rec.union_id}
@@ -3031,6 +3038,7 @@ func _user_left(uid: int) -> void:
 	user_capes.erase(uid)
 	user_pvp_states.erase(uid)
 	user_battle_states.erase(uid)
+	user_lives.erase(uid)
 	user_guilds.erase(uid)
 	titles.forget(uid)
 	buff_roster.drop(BuffRoster.key_of(uid, SkillNet.OWNER_CHARACTER))
@@ -3122,9 +3130,10 @@ func _dispatch(p: Packet) -> void:
 		WorldNet.OP_ENTITY_LEFT:
 			var left_id := WorldNet.decode_entity_left(p.data)
 			# Its buffs went with its body (round 646, BuffRoster.drop), and
-			# its body mode (round 651).
+			# its body mode (round 651), its life state (round 909).
 			buff_roster.drop(BuffRoster.key_of(left_id, SkillNet.OWNER_CHARACTER))
 			body_modes.erase(left_id)
+			user_lives.erase(left_id)
 			entity_left.emit(left_id)
 		WorldNet.OP_CHANGE_ZONE_RESULT:
 			var zone_result := WorldNet.decode_change_zone_result(p.data)
@@ -3156,6 +3165,10 @@ func _dispatch(p: Packet) -> void:
 					own_body_mode = change.value
 				if change.kind == FreePvpNet.STATE_KIND_PVP or change.kind == FreePvpNet.STATE_KIND_BATTLE:
 					_note_pvp_state(change)
+				# Round 909: another player's life state (kind 0).
+				if change.kind == WorldNet.STATE_KIND_LIFE and not (own_character_id >= 0 \
+						and (change.object_id & 0xffffffff) == (own_character_id & 0xffffffff)):
+					user_lives[change.object_id & 0xffffffff] = change.value
 				state_changed.emit(change)
 		WorldNet.OP_EMOTE:
 			var em := WorldNet.decode_emote(p.data)

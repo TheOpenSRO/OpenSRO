@@ -49,6 +49,13 @@ const OP_STATE_CHANGE := 0x30BF        # server -> client, broadcast
 ## (server/internal/session/arrival.go; ArrivalGuard).
 const OP_READY_TO_PLAY := 0x3012       # client -> server, empty
 const STATE_KIND_MOTION := 1
+## Round 909: 0x30BF kind 0, the life state -- 1 alive, 2 dead. READ: the
+## server's CGObjChar::SetLifeState (s:0x4a9c80) broadcasts it on 1 -> 2 and
+## 2 -> 1 (kind 0 in EBX at s:0x4a9caa); the client's 0x8a80a0 case 0 stores
+## it (+0x271): 1 resets the body's states, 2 arms its timer 0xe (5000 ms).
+const STATE_KIND_LIFE := 0
+const LIFE_ALIVE := 1
+const LIFE_DEAD := 2
 ## 0x30BF kind 4: the body mode, 1 = berserk (CGObjChar::SetBodyMode). A value-1
 ## change carries one more byte (chardata+5), read only then (0x8a80a0).
 const STATE_KIND_BODY_MODE := 4
