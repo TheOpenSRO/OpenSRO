@@ -115,7 +115,7 @@ jobs:
       # *.gdextension files it lists and this one is deliberately not one
       # (client/scripts/bot/obot_library.gd). MEASURED on a 16-core host,
       # nothing of oBot built before, cargo's download cache warm: the fetch
-      # 1.6 s, the Linux build 24 s, the Windows build 23 s.
+      # 1.3 s, the Linux build 26 s, the Windows build 24 s.
       - name: Build the built-in bot's library (oBot at the pin; Linux .so, Windows .dll)
         timeout-minutes: 15
         run: |

@@ -482,7 +482,9 @@ here is the pin, the build and the checks.
   `ADVAPI32`, `bcrypt`, `KERNEL32`, `msvcrt`, `ntdll`, `USERENV` and `WS2_32`: system DLLs only.
 - **How long.** MEASURED on a 16-core host with nothing of oBot built before and cargo's
   download cache warm, twice: the fetch 1.3 to 1.6 s, the Linux build 24 to 26 s, the Windows
-  build 23 to 24 s. The two notices take about 5 s each with oBot's part.
+  build 23 to 24 s. oBot's part adds about 6 s to each of the two notices. With the third run
+  of the exported game and the zip check's negatives, about 80 s for the release job in all
+  (WORLD_ISSUES, round 915).
 - **Moving the pin.** Put the new commit's forty digits in `native/obot.pin`. If the interface
   number changed in oBot, change the pin's `api` and `OBotLibrary.API` with it, and the client
   code that speaks the interface. Run `native/build_obot.sh linux-release` and `windows`, the
