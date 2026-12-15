@@ -192,6 +192,8 @@ func reviveByScroll(ctx context.Context, chars character.Store, deps RegenDeps, 
 	academyRevived(ctx, characterID)
 	// Round 897 (pk.go): Revive's relation-map step.
 	pkRevived(hub, characterID)
+	// Round 909: the view hears the revive (broadcastLife).
+	broadcastLife(hub, characterID, LifeValueAlive)
 	return c, mpNow, ret, nil
 }
 

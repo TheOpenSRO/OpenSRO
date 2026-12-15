@@ -98,6 +98,39 @@ const StateKindMotion byte = 1
 // only then.
 const StateKindBodyMode byte = 4
 
+// StateKindLife is 0x30bf's kind for the life state (round 909). READ:
+// CGObjChar::SetLifeState (s:0x4a9c80) calls GObjPC::BroadcastStateChange
+// (s:0x4a8340) on the two changes 1 -> 2 (a death) and 2 -> 1 (a revive)
+// with the new state as the value and kind 0 (`push ebx; xor ebx,ebx` at
+// s:0x4a9caa: the kind travels in EBX), to the object's view. The client's
+// handler (c:0x8a80a0 case 0) stores the value at +0x271; 1 resets the
+// body's states (c:0x9c9920(0, 0) and (3, 0); INFERRED: back to its stand),
+// 2 arms its timer 0xe at 5000 ms, and for its own player 2 sets the rebirth
+// loading screen (c:0x84ab10(1)). The spawn record carries the same byte
+// (playerRecord's Life), so a viewer arriving later learns it there.
+// broadcastLife sends it.
+const StateKindLife byte = 0
+
+// Life-state values (world.LifeAlive / world.LifeDead on the wire).
+const (
+	LifeValueAlive byte = 1
+	LifeValueDead  byte = 2
+)
+
+// broadcastLife sends 0x30bf {id, 0, value} to everyone in view of
+// characterID, the character included (the engine's broadcast reaches the
+// object's own client too, as broadcastMotion's does).
+func broadcastLife(hub *world.Hub, characterID int64, value byte) {
+	if hub == nil {
+		return
+	}
+	msg := (&StateChange{ObjectID: uint32(characterID), Kind: StateKindLife, Value: value}).Encode()
+	// The spawn record holds the life byte: a spawn built before this
+	// change is rebuilt (playerSpawn.fresh).
+	bumpPlayerState(characterID)
+	sendAboutPlayerPacket(hub, characterID, true, OpStateChange, msg)
+}
+
 // MotionChangeDuration is the sit/stand transition, `.rdata 0x00b45c10` = 1.5,
 // in seconds (the AJStateChanger record is counted down by the update's dt).
 const MotionChangeDuration = 1500 * time.Millisecond

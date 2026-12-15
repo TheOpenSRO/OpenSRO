@@ -977,15 +977,21 @@ func (f *deadWorldFixture) read(t *testing.T, conn net.Conn, r *bufio.Reader) *p
 	return readFrame737(t, conn, r)
 }
 
-// nothing reports that conn receives no packet within 300 ms.
+// nothing reports that conn receives no packet within 300 ms (a life-state
+// change aside, round 909: life909_test.go's quietWithLife counts it).
 func (f *deadWorldFixture) nothing(t *testing.T, conn net.Conn, r *bufio.Reader) bool {
 	t.Helper()
 	conn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-	p, err := proto.Read(r, nil, nil)
-	if err == nil {
-		t.Logf("unexpected packet %#04x", p.Opcode)
+	for {
+		p, err := proto.Read(r, nil, nil)
+		if err == nil && isLifeState(p) {
+			continue
+		}
+		if err == nil {
+			t.Logf("unexpected packet %#04x", p.Opcode)
+		}
+		return err != nil
 	}
-	return err != nil
 }
 
 func (f *deadWorldFixture) send(t *testing.T, conn net.Conn, opcode uint16, data []byte) {

@@ -232,7 +232,10 @@ func startPlayerView(characterID int64, sess *gateway.Session, d viewDeps) *play
 // readSkippingGuildBlock reads r's next packet past any guild block message
 // (0x34B3 / 0x3101 / 0x34B4, round 821): the guild flows send the block
 // beside their replies, and the tests that read replies in order ask for
-// the block, when they want it, by opcode.
+// the block, when they want it, by opcode. Round 909: and past a life-state
+// change (0x30BF kind 0, broadcastLife), which a death and a revive now send
+// to the view and the character's own client ahead of their replies;
+// life909_test.go reads it (readWithLife).
 func readSkippingGuildBlock(r *bufio.Reader) (*proto.Packet, error) {
 	for {
 		p, err := proto.Read(r, nil, nil)
@@ -241,6 +244,9 @@ func readSkippingGuildBlock(r *bufio.Reader) (*proto.Packet, error) {
 		}
 		switch p.Opcode {
 		case guild.OpBlockBegin, guild.OpBlockChunk, guild.OpBlockEnd:
+			continue
+		}
+		if isLifeState(p) {
 			continue
 		}
 		return p, nil

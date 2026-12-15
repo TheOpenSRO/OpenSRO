@@ -137,10 +137,16 @@ func TestReviveByResurrectionScroll(t *testing.T) {
 		t.Fatal(err)
 	}
 	hub := world.NewHub()
-	hub.Enter(gateway.NewTestSession(8640), c.ID, "Aria", 1, "jangan", world.Position{})
+	// Round 909: a session that records what it is sent -- the revive tells
+	// the view, Aria's own client included (broadcastLife).
+	sink := &honorSink{}
+	hub.Enter(gateway.NewRemoteSession(8640, sink, nil), c.ID, "Aria", 1, "jangan", world.Position{})
 	deps := RegenDeps{Mana: mana.NewTracker()}
 	if _, _, _, err := reviveByScroll(ctx, chars, deps, hub, c.ID, 100, 100); err == nil {
 		t.Fatal("a living character was revived")
+	}
+	if n := len(lifeStatesIn(sink.ps, c.ID)); n != 0 {
+		t.Fatalf("a refused scroll told the view of %d life states", n)
 	}
 	if _, _, err := chars.ApplyDamage(ctx, c.ID, 1<<30); err != nil {
 		t.Fatal(err)
@@ -154,6 +160,9 @@ func TestReviveByResurrectionScroll(t *testing.T) {
 	}
 	if e, _ := hub.EntityByCharacterID(c.ID); e.Life != world.LifeAlive {
 		t.Fatalf("life state %v after the scroll, want alive", e.Life)
+	}
+	if got := lifeStatesIn(sink.ps, c.ID); len(got) != 1 || got[0] != LifeValueAlive {
+		t.Fatalf("the scroll's revive told the view %v, want one life state 1", got)
 	}
 	if after.HP != after.MaxHP() || mpNow != after.MaxMP() {
 		t.Errorf("HP %d/%d MP %d/%d, want both full", after.HP, after.MaxHP(), mpNow, after.MaxMP())

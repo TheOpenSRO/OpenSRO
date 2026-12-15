@@ -153,6 +153,9 @@ func TestReviveEndsBerserk(t *testing.T) {
 	f.goBerserk(t)
 	f.kill(t, f.aria, time.Now())
 	f.send(t, f.connA, OpRevive, nil)
+	// Round 909: the life state first (READ: GObjPC::Revive(1) calls
+	// SetLifeState before SetBodyMode; life909_test.go).
+	expectLifeState(t, "Aria", readWithLife(t, f.connA, f.rA), f.aria, LifeValueAlive)
 	f.expectBodyMode(t, "Aria", f.read(t, f.connA, f.rA), 0)
 	if p := f.read(t, f.connA, f.rA); p.Opcode != OpReviveResult {
 		t.Fatalf("Aria's packet after the body mode is %#04x, want OpReviveResult", p.Opcode)
@@ -160,6 +163,7 @@ func TestReviveEndsBerserk(t *testing.T) {
 	if p := f.read(t, f.connA, f.rA); p.Opcode != OpCharacterStatsResult {
 		t.Fatalf("Aria's packet after the revive is %#04x, want the stats push", p.Opcode)
 	}
+	expectLifeState(t, "Bram", readWithLife(t, f.connB, f.rB), f.aria, LifeValueAlive)
 	f.expectBodyMode(t, "Bram", f.read(t, f.connB, f.rB), 0)
 	if zerk.Active(f.aria) {
 		t.Fatal("still berserk after the revive")

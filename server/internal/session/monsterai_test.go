@@ -1108,7 +1108,10 @@ type battleFixture struct {
 	potions *PotionQueue
 }
 
-func startBattleFixture(t *testing.T, seed int64, ariaX, ariaZ float64) *battleFixture {
+// startBattleFixture puts Aria in jangan at (ariaX, ariaZ). Her session takes
+// what it is sent (round 909: a kill tells her own client her life state,
+// broadcastLife); sess, when given, is hers instead.
+func startBattleFixture(t *testing.T, seed int64, ariaX, ariaZ float64, sess ...*gateway.Session) *battleFixture {
 	t.Helper()
 	ctx := context.Background()
 	chars := character.NewMemStore()
@@ -1120,7 +1123,11 @@ func startBattleFixture(t *testing.T, seed int64, ariaX, ariaZ float64) *battleF
 	inv := inventory.NewMemStore(items)
 	eq := equipment.NewMemStore(inv)
 	hub := world.NewHub()
-	hub.Enter(gateway.NewTestSession(uint64(91100+seed)), c.ID, "Aria", 1, "jangan", world.Position{X: ariaX, Z: ariaZ})
+	aria := gateway.NewRemoteSession(uint64(91100+seed), &honorSink{}, nil)
+	if len(sess) > 0 {
+		aria = sess[0]
+	}
+	hub.Enter(aria, c.ID, "Aria", 1, "jangan", world.Position{X: ariaX, Z: ariaZ})
 	monsters := newAIHub(seed)
 	rec := &pushRecorder{}
 	potions := NewPotionQueue()
@@ -1970,7 +1977,8 @@ func TestTwoKillsChargeOneDeathPenalty(t *testing.T) {
 // of the process crashing. The blow itself had landed before the push.
 func TestPanickingPushLeavesTheWireLockFree(t *testing.T) {
 	battleForTest(t, true)
-	f := startBattleFixture(t, 37, 0, 0)
+	// A test session: its Send panics (no connection).
+	f := startBattleFixture(t, 37, 0, 0, gateway.NewTestSession(91137))
 	f.a.push = nil // the real push (deliver, round 656): each watcher's Send under its wire lock
 	var log lockedBuffer
 	f.a.logger = slog.New(slog.NewTextHandler(&log, nil))
