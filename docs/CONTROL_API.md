@@ -130,9 +130,9 @@ the boot values (`server/README.md`).
 
 | Field | Type | Range | Flag |
 |---|---|---|---|
-| `exp_rate`, `party_exp_rate` | number (1 = 1x) | 1-100 | `-exp-ratio`, `-exp-ratio-party` (a percentage there: 100 = 1x) |
-| `sp_rate`, `party_sp_rate` | number; 0 follows the EXP rate | 0 or 1-100 | `-sp-ratio`, `-sp-ratio-party` |
-| `drop_item_rate`, `gold_rate` | number | 1-100 | `-drop-item-ratio`, `-drop-gold-amount-coef` |
+| `exp_rate`, `party_exp_rate` | number (1 = 1x) | 1-1000 | `-exp-ratio`, `-exp-ratio-party` (a percentage there: 100 = 1x) |
+| `sp_rate`, `party_sp_rate` | number; 0 follows the EXP rate | 0 or 1-1000 | `-sp-ratio`, `-sp-ratio-party` |
+| `drop_item_rate`, `gold_rate` | number | 1-1000 | `-drop-item-ratio`, `-drop-gold-amount-coef` |
 | `hwan_gain_factor` | number | 1-10 | env `OPENSRO_HWAN_GAIN_FACTOR` (a percentage there) |
 | `max_players` | integer | 1-65535 | `-max-players` |
 | `inspection` | bool | | `-inspection` |
