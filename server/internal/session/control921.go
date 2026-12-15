@@ -23,13 +23,26 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
+// controlFind is a character in this process's worlds by its name, exact
+// first, then without case (as the API's kick finds one).
+func controlFind(hub *world.Hub, name string) (world.Entity, bool) {
+	if e, ok := findByNameAnywhere(hub, name); ok && e.Session != nil {
+		return e, true
+	}
+	for _, e := range allEntitiesAnywhere(hub) {
+		if e.Session != nil && strings.EqualFold(e.Name, name) {
+			return e, true
+		}
+	}
+	return world.Entity{}, false
+}
+
 // controlTarget is the character in the world a message names: by its name
-// (any process of a cluster, as a whisper finds it) or by its account's user
-// name (this process; exact, as the store holds it).
+// or by its account's user name (exact, as the store holds it), in this
+// process's worlds.
 func controlTarget(hub *world.Hub, characterName, accountName string) (world.Entity, bool) {
 	if characterName != "" {
-		e, ok := findByNameCluster(hub, characterName)
-		return e, ok && e.Session != nil
+		return controlFind(hub, characterName)
 	}
 	for _, e := range allEntitiesAnywhere(hub) {
 		if e.Session == nil {
@@ -132,7 +145,7 @@ func ControlGiveItem(hub *world.Hub, inv inventory.Store, items ItemLookup) func
 	return func(ctx context.Context, r control.ItemRequest) (control.ItemResult, error) {
 		var out control.ItemResult
 		if inv == nil || items == nil {
-			return out, control.Refused("this server has no inventory store or item table (-items-csv)")
+			return out, control.Unavailable("the item grant (no inventory store or item table)")
 		}
 		it, err := controlItemRef(ctx, items, r.Item)
 		if err != nil {
@@ -153,8 +166,8 @@ func ControlGiveItem(hub *world.Hub, inv inventory.Store, items ItemLookup) func
 				return out, control.BadRequest(fmt.Sprintf("plus %d: this server's highest plus is %d (max_plus)", r.Plus, mp))
 			}
 		}
-		e, ok := findByNameAnywhere(hub, r.Character)
-		if !ok || e.Session == nil {
+		e, ok := controlFind(hub, r.Character)
+		if !ok {
 			return out, control.NotFound("no character named " + r.Character + " is in the world (an offline character cannot be given an item yet)")
 		}
 		out = control.ItemResult{Character: e.Name, ItemID: it.ID, Code: it.CodeName, Count: r.Count, Plus: r.Plus}
@@ -199,6 +212,13 @@ func ControlGiveItem(hub *world.Hub, inv inventory.Store, items ItemLookup) func
 			sort.Ints(out.Slots)
 			return nil
 		})
+		if err != nil && r.Claim != "" && !errors.Is(err, txn.ErrAlreadyApplied) {
+			// An error after the commit (its acknowledgement lost): the
+			// ledger says whether the item was given.
+			if ok, aerr := txn.For(inv).Applied(ctx, r.Claim); aerr == nil && ok {
+				err = nil
+			}
+		}
 		switch {
 		case errors.Is(err, txn.ErrAlreadyApplied):
 			out.Slots, out.Duplicate = nil, true

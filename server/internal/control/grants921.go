@@ -92,11 +92,13 @@ type ItemResult struct {
 	Duplicate bool
 }
 
-// NotFound, Refused and BadRequest are the errors a Deps function answers
-// with for 404, 409 and 400; any other error is a 500.
-func NotFound(text string) error   { return errNotFound(text) }
-func Refused(text string) error    { return errRefused(text) }
-func BadRequest(text string) error { return errBad("%s", text) }
+// NotFound, Refused, BadRequest and Unavailable are the errors a Deps
+// function answers with for 404, 409, 400 and 503; any other error is a
+// 500.
+func NotFound(text string) error    { return errNotFound(text) }
+func Refused(text string) error     { return errRefused(text) }
+func BadRequest(text string) error  { return errBad("%s", text) }
+func Unavailable(what string) error { return errUnavailable(what) }
 
 // requestIDOK is a request_id's rule: 1..MaxRequestID of [A-Za-z0-9._:-].
 func requestIDOK(id string) error {

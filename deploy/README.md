@@ -1820,7 +1820,12 @@ a tool such as OpenFilter. It covers:
 - every rule above, changed live;
 - notices now, on a schedule, and the welcome line;
 - kick, mute (the chat ban) and bans of accounts and PCs, with the GM console's own rules and
-  refusals.
+  refusals;
+- round 921: one line to one player (a system line, a whisper or the big banner), silk to any
+  account (online or not), an item into an online character's bag, and a feed of the game's own
+  facts (unique spawns and kills, player kills, exchanges, stall sales, high pluses, level-ups).
+  The API only offers these primitives: a tool keeps its own policy (who gets what, and when),
+  and the game needs no tool.
 
 The full reference, with every endpoint, error and field, is `docs/CONTROL_API.md`.
 
@@ -1830,6 +1835,8 @@ The full reference, with every endpoint, error and field, is `docs/CONTROL_API.m
 | `-control-allow-remote` | `OPENSRO_CONTROL_ALLOW_REMOTE` | off | allow a non-loopback address. The API has **no TLS**: put your own TLS proxy and firewall in front. |
 | `-control-token-file` | `OPENSRO_CONTROL_TOKEN_FILE` | required when on | one `name:secret` per line (secret at least 16 characters, e.g. `openssl rand -hex 32`); chmod 600. Edit it and restart to rotate. |
 | `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (runtime-only) | keeps the API's setting overrides and notice schedule across restarts (written atomically, 0600). |
+| `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | how many of the newest events `GET /v1/events` keeps in memory (round 908), 1 to 1,000,000. Since round 921 the feed also carries the game's own facts; a busy server wants 50,000 or more (about 0.5 KiB each held). |
+| `-events-plus-min` | `OPENSRO_EVENTS_PLUS_MIN` | `5` | the lowest plus a successful reinforce reports as a `plus_reached` event (round 921), 1 to 250. A bad value stops the server (exit 2). |
 
 ```sh
 umask 077; printf 'panel:%s\n' "$(openssl rand -hex 32)" > /etc/opensro/control-tokens

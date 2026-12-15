@@ -120,6 +120,13 @@ func (d *Deps) GrantSilk(ctx context.Context, accountName, characterName string,
 		after, err = d.Silk.AddSilk(ctx, acc.ID, kind, amount)
 		return err
 	})
+	if err != nil && claim != "" && !errors.Is(err, txn.ErrAlreadyApplied) {
+		// An error after the commit (its acknowledgement lost): the ledger
+		// says whether the grant stands.
+		if ok, aerr := txn.For(d.Silk).Applied(ctx, claim); aerr == nil && ok {
+			err = nil
+		}
+	}
 	if errors.Is(err, txn.ErrAlreadyApplied) {
 		now, rerr := d.Silk.Silk(ctx, acc.ID)
 		if rerr != nil {
