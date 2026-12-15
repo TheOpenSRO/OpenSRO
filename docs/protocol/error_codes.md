@@ -1107,7 +1107,13 @@ one exception below.
 `0x0801` (from `GObjPC::FUN_0050eff0`), which is not on the fifteen and not among
 the six. Either the window here is wider and caught a real refusal the earlier
 pass missed, or it is a false positive from a `push` that is not an error code.
-Unresolved.
+**Resolved (round 904):** a real refusal. `FUN_0050eff0` is the logout request
+0x7005's handler, and `0x0801` its battle-state refusal, sent `0xB005 {2, u16
+code}` beside `0x0802` (a running teleport). The client's category 0xf
+(`c:0x7ba2e3`) names them `UIIT_MSG_LOGOUT_ERR_CANT_LOGOUT_IN_BATTLE_STATE` and
+`UIIT_MSG_LOGOUT_ERR_CANT_LOGOUT_WHILE_TELEPORT_WORKING`; the sweep's client
+pass missed them because the 0xB005 handler (`c:0x86db40`) passes the category
+rather than naming the code. `server/internal/session/logout.go`.
 
 **And `0x4828` half-corroborates, half-conflicts.** `jobs.md` records it as the
 job-JOIN refusal for a kind outside {1,2,3}, read in round 273. This sweep

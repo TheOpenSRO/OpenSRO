@@ -7483,6 +7483,99 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fourth round: the server's own rules in one live settings registry, and the original's logout countdown (lane S)
+
+The brief: settings the server enforces itself -- level minimums for global chat, exchanges (both
+sides), stalls and party matching; per-action delays for exchange requests, stalls, global chat
+and the logout; the highest plus, a level cap, a separate SP rate and higher rate caps -- behind
+one settings registry read atomically on each use, so round 906's control API can change them
+live. Defaults are today's behaviour.
+
+- **The registry (OURS).** `server/internal/settings`: one immutable `Settings` value behind an
+  `atomic.Pointer`; `Get` returns a copy, `Set` validates every range (`errors.Join`, the value
+  is kept on a refusal), `Update` is a compare-and-swap loop, `Reset` is for tests. It holds the
+  rates (`internal/rates`, whose old mutable global went), `-max-players`, `-inspection`,
+  `-max-users-per-ip` and every rule below. `cmd/server/serverrules.go` fills it from the flags
+  and `OPENSRO_*` variables at startup; a value out of range stops the boot with the reason.
+  The server list's status now reads capacity and inspection from it on every answer.
+  `-max-users-per-ip` is in the registry but the login path still reads its startup copy (the
+  login code is another lane's this round): OPEN.
+- **Rates.** The percentages keep the engine's shape (READ: below 100 is 1x); the cap is raised
+  from the engine's 2.5x / 3x to 100x (OURS; `TestMaxRatioCannotOverflow`: the largest u32 award
+  times 100 stays exact in a float64). `-sp-ratio` / `-sp-ratio-party` (OURS) are a separate SP
+  rate; empty, the default, follows the EXP rate, the engine's one knob. `ApplyRateBonusSP`
+  applies the float32 factor and its 1.01 floor to each side; with equal rates it is
+  `ApplyRateBonus` exactly (`TestApplyRateBonusSP`). The drop-item ratio is still carried and
+  not applied.
+- **Level minimums.** Global chat (OURS, `-global-chat-min-level`): refused before the item is
+  spent, with chat code 0xf005, which the client shows as the item-use refusal's own text
+  (UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM). Exchange (OURS, both sides) and stall
+  (OURS): the request is refused with a code no client table holds (0xf904; the client shows
+  nothing for it) and the reason as a service line (0x0138, which every client since round 838
+  prints): "You must be level N or higher to exchange.", "<name> must be level N or higher to
+  exchange.", "... to open a stall.". Party matching (OURS minimum, original codes): a listing
+  below it is refused 0x2c0a, a join 0x2c1e. The party creator's level, the engine's 5 (READ,
+  CParty::CheckCanCreate), is now a setting with that default.
+- **Delays (OURS).** Global chat, exchange requests and stall openings each remember the last
+  accepted action per character; one inside the delay is refused (chat code / reply code 0xf905)
+  with "You can <do it> again in N second(s)." (rounded up). Only accepted actions start the
+  clock. 0x200d UIIT_STT_CANT_CHATTING was not used: the client formats it with a constant 10.
+- **Highest plus.** `-max-plus` (default 250, the engine's, READ): an item at it is refused in the
+  reinforce slot and at the reinforce itself with the engine's 0x540f. It can only be lowered.
+- **Level cap (OURS).** `-level-cap`: EXP stops just below the next level's requirement at the
+  cap, the way the table's last level holds it; a character already above a lowered cap is not
+  taken down. 0 is the table's own (`leveldata.AdvanceCapped`).
+- **The logout countdown (READ and MEASURED; it did not exist).** Our Exit quit and Restart
+  disconnected at once, and the server had no 0x7005 handler. The original:
+  - READ, both binaries: 0x7005 {u8 mode} (1 Exit, 2 Restart); the handler refuses in the battle
+    state with 0x0801 and during a teleport with 0x0802 (`0xB005 {2, u16 code}`); otherwise it
+    halts the character, cancels an exchange (0x182b), sets the count to 5 (60 when the transport
+    carries trade goods) and answers `0xB005 {1, seconds, mode}`. The 1 Hz update counts it down
+    and sends 0x300A {} below 1. 0x7006 cancels: `0xB006 {1}`, or `{2, u16 0}` with nothing to
+    cancel. The client prints UIIT_MSG_LOGOUT_REMAIN_TIME each second on the warning banner and
+    as a system line, and sends 0x7006 itself when the player clicks the ground to walk.
+  - MEASURED: 0xB005 `01 05 01` / `01 05 02` within tens of milliseconds; 0x300A 4.1-5.0 s later
+    (the shared tick's phase); a click on the ground sends 0x7006, then the move, and the reply is
+    `0xB006 01` with "Logout countdown has been canceled."; a second Exit during the count gets no
+    reply and does not restart it; Restart lands on the login screen; Exit during a return
+    scroll's cast is refused `02 02 08`, "Cannot exit the game while teleporting.". The battle
+    refusal was READ, not measured.
+  - Built: `session/logout.go` (0x7005 / 0x7006, a 1 s ticker per session, the count from
+    `-logout-seconds` / `-logout-trade-seconds`, 5 and 60 by default; a second request while
+    counting is dropped; an item use while counting is refused 0x186b, UseByKind's opening test,
+    so the "no logout state" notes went). OURS: the battle refusal is the 20-second battle state
+    without the engine's job-state-4 and fortress-war exceptions; the teleport state is the
+    scroll cast; after 0x300A the server closes the connection itself if the client has not
+    within 3 s. Client: `net/logout_net.gd` and World3D's System-menu wiring; Exit quits and
+    Restart goes back to Login on 0x300A. OURS: a round-904 client whose request gets no answer
+    in 3 s (an older server) leaves at once, as before.
+- **Tests.** `settings_test.go` (defaults, every bound, Set keeps the value on a refusal, Get is a
+  copy, 200 concurrent Updates), `rates_test.go`, `levelcap904_test.go`, `rules904_test.go`
+  (each minimum refused below and taken at it, the exchange's both sides, each delay refused
+  inside and taken after, party matching's codes, the creator level's default 5, the highest
+  plus, the defaults equal the engine's constants), `logout904_test.go` (countdown and 0x300A
+  and the close, cancel {1} / {2, 0}, a second request unanswered, the battle refusal, the
+  exchange cancelled, 0 seconds), `logout_net_test.gd`.
+- **Live QA** on a lane server with prod's flags and `-global-chat-min-level 20
+  -exchange-min-level 20 -stall-min-level 20 -global-chat-delay-seconds 10
+  -exchange-delay-seconds 15`, partybots (`-global-chat`, `-logout`, round 904's QA aids):
+  level 5: global `ok=false code 0xf005`, exchange "You must be level 20 or higher to
+  exchange." + `0xB081 02 04 f9`, stall "... to open a stall." + `0xB0B1 02 04 f9`; level 30:
+  global ok, the second 3 s later "You can send a global message again in 7 seconds." + 0xf905,
+  asking the level-5 one "Lowa must be level 20 or higher to exchange.", stall `0xB0B1 01`;
+  two level-30 characters: the request box arrives, a second request 6 s later "You can request
+  an exchange again in 9 seconds." + `0xB081 02 05 f9`. With no rules set: the level-5
+  character's two globals one second apart, its stall and its exchange request all go through.
+  Logout: `0xB005 01 05 01`, 0x300A 5.001 s after the request, the connection closed; Restart
+  cancelled after 2 s: `0xB006 01`, no 0x300A. The client on the box (real clicks through
+  OPENSRO_QA_INPUT): Exit -> the banner and lines "It will take 5/4/3 seconds ..." each second, a
+  ground click -> "Logout countdown has been canceled.", Exit again -> the client quits 5 s
+  later; Restart -> the login screen; Exit while fighting -> "Cannot close the game during
+  combat." both times.
+- **Open.** `-max-users-per-ip` live; the battle refusal's engine exceptions; the drop-item
+  ratio; the remaining-time text comes from the archive's table, whose English wording differs
+  between client data versions.
+
 ## Nine-hundred-and-second round: the character list without a database query per skill (lane Q, server only)
 
 The user on v0.1.667: the character list takes 1-3 s to appear after login.

@@ -1734,6 +1734,60 @@ start: each blocked account becomes a block with no end whose reason is its `blo
 flag is cleared, once. The two old columns stay but nothing reads them; setting `blocked = true`
 no longer blocks anyone -- use `/block` or insert a row as above.
 
+## Server rules: rates, level minimums, delays, logout, plus and level caps (round 904)
+
+Each rule is a flag with an `OPENSRO_*` variable (the flag wins). At startup
+they fill one settings registry (`server/internal/settings`) that every rule
+reads, atomically, each time it is used, so a later control API can change
+them while the server runs. A value out of its range stops the boot with the
+reason. Every default is the behaviour before round 904; the logout
+countdown, new in round 904, defaults to the original's 5 seconds.
+
+| Flag | Env | Default | Range | What it does |
+|---|---|---|---|---|
+| `-exp-ratio` | `OPENSRO_EXP_RATIO` | 100 | 100-10000 (%) | EXP rate out of a party (`ExpRatio`). Below 100 is 1x (READ floor); above 250 is OURS (the engine caps it at 2.5x) |
+| `-exp-ratio-party` | `OPENSRO_EXP_RATIO_PARTY` | 100 | 100-10000 | EXP rate in a party (`ExpRatioParty`) |
+| `-sp-ratio` | `OPENSRO_SP_RATIO` | empty = the EXP rate | 100-10000 | SP rate out of a party (OURS: the engine has one knob for both) |
+| `-sp-ratio-party` | `OPENSRO_SP_RATIO_PARTY` | empty = the party EXP rate | 100-10000 | SP rate in a party (OURS) |
+| `-drop-item-ratio` | `OPENSRO_DROP_ITEM_RATIO` | 100 | 100-10000 | drop rate (`DropItemRatio`); carried, nothing applies it yet |
+| `-drop-gold-amount-coef` | `OPENSRO_DROP_GOLD_AMOUNT_COEF` | 100 | 100-10000 | gold per kill (`DropGoldAmountCoef`) |
+| (env only) | `OPENSRO_HWAN_GAIN_FACTOR` | 100 | 100-1000 | berserk gauge gain (`HwanGainFactor`) |
+| `-global-chat-min-level` | `OPENSRO_GLOBAL_CHAT_MIN_LEVEL` | 0 (none) | 0-255 | level the global chatting item needs (OURS) |
+| `-exchange-min-level` | `OPENSRO_EXCHANGE_MIN_LEVEL` | 0 | 0-255 | level both sides of an exchange need (OURS) |
+| `-stall-min-level` | `OPENSRO_STALL_MIN_LEVEL` | 0 | 0-255 | level opening a stall needs (OURS) |
+| `-party-match-min-level` | `OPENSRO_PARTY_MATCH_MIN_LEVEL` | 0 | 0-255 | level listing or joining a party-matching entry needs (OURS) |
+| `-party-create-min-level` | `OPENSRO_PARTY_CREATE_MIN_LEVEL` | 5 | 0-255 | level forming a party needs (READ default) |
+| `-global-chat-delay-seconds` | `OPENSRO_GLOBAL_CHAT_DELAY_SECONDS` | 0 (none) | 0-86400 | seconds between two global messages of one character (OURS) |
+| `-exchange-delay-seconds` | `OPENSRO_EXCHANGE_DELAY_SECONDS` | 0 | 0-86400 | seconds between two exchange requests (OURS) |
+| `-stall-delay-seconds` | `OPENSRO_STALL_DELAY_SECONDS` | 0 | 0-86400 | seconds between two stalls opened (OURS) |
+| `-logout-seconds` | `OPENSRO_LOGOUT_SECONDS` | 5 | 0-255 | the Exit / Restart countdown (READ default) |
+| `-logout-trade-seconds` | `OPENSRO_LOGOUT_TRADE_SECONDS` | 60 | 0-255 | the countdown with trade goods on the transport (READ default) |
+| `-max-plus` | `OPENSRO_MAX_PLUS` | 250 | 0-250 | highest plus an elixir reaches (READ default, the engine's; it can only be lowered) |
+| `-level-cap` | `OPENSRO_LEVEL_CAP` | 0 (the table's) | 0-255 | level EXP stops at; the EXP is held just below the next level (OURS) |
+| `-max-players`, `-inspection`, `-max-users-per-ip` | as in "Logging in" | | | in the registry too; the first two are read live by the server list's status |
+
+What a player sees when a rule refuses:
+
+- **Global chat below the level**: the item is not spent; the system line is
+  the client's "The selected item is unusable because your character's level
+  is too low." (code 0xf005).
+- **Exchange, stall below the level, and every delay**: a system line from
+  the server ("You must be level 20 or higher to exchange.", "Bram must be
+  level 20 or higher to exchange.", "You can request an exchange again in 12
+  seconds.") and a refusal code the client shows nothing for (0xf904 level,
+  0xf905 delay). An older client prints the line too: it is the service line
+  (0x0138) every OpenSRO client since round 838 shows.
+- **Party matching**: retail's own codes, "Cannot create a party at your
+  level." for a listing and the level message for a join.
+- **Logout**: Exit or Restart in the System menu starts the countdown; the
+  client prints "It will take N seconds to close the game." each second, a
+  click on the ground to walk cancels it ("Logout countdown has been
+  canceled."), and in combat (the 20-second battle state) or during a return
+  scroll's cast it is refused ("Cannot close the game during combat.",
+  "Cannot exit the game while teleporting."). A client older than round 904
+  still leaves at once; a round-904 client against an older server waits 3
+  seconds for the answer, then leaves.
+
 ## Behind a proxy: players keep their own address (round 901, off by default)
 
 With a proxy in front of the server -- OpenFilter: players connect to the filter on `:15779`, the
