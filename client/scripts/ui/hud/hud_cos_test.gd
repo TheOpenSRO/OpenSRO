@@ -261,6 +261,11 @@ func _rule_tests() -> void:
 		and HudCosCommand.tooltip_key(6, {"settings": 7}) == ["UIIT_STT_COS_AGGRESSIVE", false], "tooltip keys")
 	_check(HudCosCommand.tooltip_text("Info ( %s )", true, "Insert") == "Info ( Insert )", "the key name fills %s")
 	_check(HudCos.pgup_command(2) == 4 and HudCos.pgup_command(3) == 4 and HudCos.pgup_command(1) == 5, "PgUp: unsummon a pet, else terminate")
+	# Round 899: the kind HudCos keeps for a pickup pet (TypeID4 4) unsummons.
+	_check(HudCos.pgup_command(CosNet.client_kind(CosNet.KIND_ABILITY)) == HudCosCommand.CMD_UNSUMMON
+		and HudCos.pgup_command(CosNet.client_kind(CosNet.KIND_GROWTH)) == HudCosCommand.CMD_UNSUMMON
+		and HudCos.pgup_command(CosNet.client_kind(CosNet.KIND_TRANSPORT)) == HudCosCommand.CMD_TERMINATE,
+		"PgUp from a TypeID4: a pickup pet and an attack pet unsummon, a transport terminates")
 	# The EXP loop (FUN_008aa340 case 3).
 	var next := func(lv: int) -> int: return lv * 100
 	var e := HudCos.apply_exp_delta(7, 650, 1000, next)

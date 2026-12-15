@@ -77,6 +77,15 @@ D are only text and dead branches.
    - Cancel with no cape and no change prints "Cannot exit Free PvP mode right
      now." (UIIT_MGS_ERR_FRPVP_OFF) and sends nothing (round 897 MEASURED no
      request): a local refusal.
+   - Round 899, READ c:0x891250's refusal branch: after the line it clears the
+     pending team (c:0x9db220(0)), unticks every row and ticks the worn cape's
+     row again (c:0x9db210, a switch on 0..5), so a refused entry leaves no row
+     ticked.
+   - Round 899, READ: the window drags. Its create step c:0x5a4de0 adds a
+     CNIFDragableArea (runtime class 0x115e0b0, c:0x482640) over the window's
+     own rect; the rows, Cancel and the bar keep their clicks. Each opening
+     (c:0x799cc0(1)) runs c:0x799a20, SetPos(width - 0xcf, 0x4d), and a close
+     destroys the window (c:0x468c50(0xbb)), so it opens at its place again.
    - The other players in view see the 10-s bar under the changing player's name
      too (`0x3041` reaches them).
 
@@ -119,9 +128,16 @@ received both the `0x3041` and the `0xB516` of the first.
    NPC talk).
 9. In a fortress region during a siege (s:0x5f88f0, s:0x62eb50) → refused.
 10. In an event world (s:0x648220 / s:0x6676c0) → refused.
-11. pc+0x1d18 != 0 (riding), or s:0x4fd7f0 on pc+0x1ce8 → refused. Round 897
-    READ s:0x4fd7f0: it returns the first summoned COS, so **any summoned COS**
-    refuses (a pet too, not only a transport).
+11. pc+0x1d18 != 0 (riding: the COS manager's +0x30, writers s:0x4c1092 /
+    0x4c2719 / 0x4c2730 / 0x4c61d3), or s:0x4fd7f0 on pc+0x1ce8 → refused.
+    Round 899 READ (correcting round 897, which read it as any COS):
+    s:0x4fd7f0 returns the first entry of the manager's map at +0x4c (head
+    +0x50, count +0x54). Its only writer, s:0x4fa7f0 (from the spawn
+    s:0x4fb2c0), inserts a COS there only when its vslot 12 (s:0x4827f0
+    IsCart: TypeID mask 0xf800 == 0x1000, **TypeID4 2**) is true; every other
+    COS (a horse 1, an attack pet 3, a pickup pet 4, a mercenary 5) goes into
+    the map at +0x58. So **only riding or a summoned transport refuses**; a pet
+    out (attack or pickup) and a horse not ridden do not.
 12. Otherwise:
     - vslot 0x4b0 (a speed refresh, s:0x48b840(1));
     - s:0x4e0d50(cape) queues state-changer job 0xe (kind 2, value = cape, after
@@ -317,6 +333,41 @@ checks in 1.1 only *refuse*. The fortress war's own team byte (pc_spawn row 32,
 | A job enemy, a hostile guild | 0xffff6262 (existing) |
 
 ---
+
+### 2.4 Attack pets in PvP (round 899; READ)
+
+- **The client** (c:0x8a5fd0): when the owner's offensive action begins
+  (0x3000 / 0x3002), each of its own attack pets in attack mode
+  (+0x163a8 == 1) with no target (+0x163cc == 0) is sent
+  `0x70C5 {u32 pet, u8 2, u32 target}`. Nothing limits the target to a
+  monster: a player or a COS the owner attacks is sent too.
+- **The server**: the COS who-may-hit-whom is s:0x528f40 (every COS vtable
+  but the captured one's s:0x529760 and vtable 0xaf40fc's s:0x4a66c0). It
+  refuses 0x3006 without an owner (cos+0x1cd8), and 0x3020 for body types
+  2 / 3 / 4 and the fortress's same-team case. Otherwise it runs the
+  **owner's** s:0x5293a0 (2.1) against the target, and a refusal goes back
+  as `0xB0C5 {2, 2, u16 code}`.
+- So an attack pet joins its owner against any target the owner may hit (an
+  opposing cape, a murder, job PvP, a guild war). It is refused exactly where
+  the owner would be (one team, a party member, a town, ...). It does not
+  defend on its own: it takes the owner's target. The killer of a COS's blow
+  is its owner (s:0x4e6590, 4.1).
+- **OpenSRO (cospvp.go, World3D `_pets_join_pvp`)**. The client sends the
+  pet at the target when the owner's swing or hostile cast at a player or a
+  COS goes out. The server runs `pvpRefusal` (the owner's vslot_394) at the
+  command and again at each blow, and drops the target on a refusal. The
+  blow is booked to the owner (battle state, PK books, death cause), and
+  `OpPlayerStruck` names the pet's uid as the striker, so the client plays
+  the pet's attack clip. OURS:
+  - `0x70C5` carries a fifth byte, the target's kind (3 a character, 4 a
+    COS, as `OpAttack`'s), because OpenSRO's monster and character ids share
+    one range.
+  - The refusal carries the pet's uid after the code (the client's
+    `decode_command_ack`).
+  - The blow is the pet's skill damage (as on a monster) against the
+    player's armour, mitigation, block and critical evasion (`pvpStrike`'s
+    defender side). The engine's own path for a COS striking a player was
+    not traced.
 
 ## 3. Murder (PK)
 

@@ -5760,6 +5760,9 @@ func close_topmost() -> bool:
 ## World3D's Help window (HelpWindow), closed by Escape after the System
 ## window (round 858). Untyped: HudPanels is built without World3D in tests.
 var help_window: Control = null
+## Round 899: World3D's FreePvpUi (escape_close), the Free PvP Status window.
+## Untyped for the same reason.
+var free_pvp_ui: Node = null
 
 func _escape_close() -> bool:
 	# Ours: the Option window takes Escape first -- its own key handler
@@ -5814,6 +5817,11 @@ func _escape_close() -> bool:
 	# windows this client lacks come between, OURS order here).
 	if stall_network != null and stall_network.is_open():
 		stall_network.close()
+		return true
+	# Round 899: the Free PvP Status window (0xbb), its vslot_043 c:0x5a4dc0
+	# (hide, c:0x799cc0(0)). Its place in 0x79d620's list is not read (OURS:
+	# before the panels close_topmost walks).
+	if free_pvp_ui != null and is_instance_valid(free_pvp_ui) and bool(free_pvp_ui.call("escape_close")):
 		return true
 	if close_topmost():
 		return true

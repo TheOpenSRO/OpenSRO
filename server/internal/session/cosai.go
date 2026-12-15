@@ -106,8 +106,10 @@ type cosAction struct {
 	pickItem uint32
 	swing    bool
 	target   int64
-	dropTgt  bool
-	corpse   bool
+	// pvpKind: the swing's target is player-side (round 899, cospvp.go).
+	pvpKind byte
+	dropTgt bool
+	corpse  bool
 	// leash: the owner steps farther from its transport past the leash
 	// (round 801, transportLeashed).
 	leash bool
@@ -149,6 +151,15 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 		}
 		if cos.IsPetKind(o.kind) {
 			fo.run, fo.current, fo.running = ownerSpeeds(o.owner)
+		}
+		// Round 899: a player target's place, read off the hub before the
+		// registry's lock (cospvp.go).
+		w.mu.Lock()
+		tk, tid := o.targetKind, o.target
+		w.mu.Unlock()
+		var pt cosPvPSpot
+		if tk == PvPTargetCharacter && tid != 0 {
+			pt = characterSpot(d.hub, tid, owner.Zone, now)
 		}
 		w.mu.Lock()
 		dt := now.Sub(o.lastTick).Seconds()
@@ -243,6 +254,31 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 				a.pickFail, o.pick = cosPickBusy, 0
 			case !o.moving || cosDistance(o.to, ip) > 1:
 				leg = cosLegToward(pos, ip)
+			}
+		case o.target != 0 && o.targetKind != 0:
+			// Round 899: a player or a COS, the owner's target (cospvp.go).
+			if o.targetKind == PvPTargetCOS {
+				pt = w.cosSpotLocked(uint32(o.target), o.zone, now)
+			}
+			if o.targetKind == PvPTargetCharacter && (o.target != tid || tk != PvPTargetCharacter) {
+				break // a new target since the hub was read: the next tick
+			}
+			if !pt.ok {
+				a.dropTgt, o.target, o.targetKind = true, 0, 0
+				break
+			}
+			reach := float64(o.row.BCRadius+pt.bc) + cosAttackRange(o.row)
+			if cosDistance(pos, pt.pos) <= reach {
+				if o.moving {
+					o.moving, o.pos = false, pos
+					a.stop = true
+				}
+				if !now.Before(o.nextSwing) {
+					a.swing, a.target, a.pvpKind = true, o.target, o.targetKind
+					o.nextSwing = now.Add(cosAttackReuse(o.row))
+				}
+			} else if !o.moving || cosDistance(o.to, pt.pos) > reach {
+				leg = cosLegToward(pos, pt.pos)
 			}
 		case o.target != 0:
 			m, ok := cd.monsters.Get(o.target)
@@ -388,7 +424,11 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 		cosPick(ctx, cd, o, a.pickItem, now)
 	}
 	if a.swing {
-		cosStrike(ctx, cd, o, a.target)
+		if a.pvpKind != 0 {
+			cosStrikePlayerSide(ctx, cd, o, a.pvpKind, a.target)
+		} else {
+			cosStrike(ctx, cd, o, a.target)
+		}
 	}
 }
 

@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
@@ -147,6 +149,32 @@ func TestFreePvPCapeChange(t *testing.T) {
 	dropCape(f.aria)
 	if capeOf(f.aria) != pvp.CapeNone {
 		t.Fatal("a warp kept the cape")
+	}
+
+	// Round 899 (s:0x4fd7f0 reads only the transports' map): a pet out does
+	// not refuse, a summoned transport does.
+	capeChangeWait = time.Hour
+	for _, kind := range []int{cos.KindGrowth, cos.KindAbility} {
+		pet := &cosObj{owner: f.bram, kind: kind}
+		cosWorld.add(pet)
+		f.send(t, f.connB, OpFreePvP, []byte{pvp.CapeBlue})
+		both(OpStripStart, capeStripStart(f.bram))
+		f.send(t, f.connB, OpFreePvP, []byte{pvp.CapeNone})
+		both(OpStripCancel, append(binary.LittleEndian.AppendUint32(nil, uint32(f.bram)), 2))
+		cosWorld.remove(pet)
+	}
+	cart := &cosObj{owner: f.bram, kind: cos.KindTransport}
+	cosWorld.add(cart)
+	logs := captureLog(t)
+	refused(1, pvp.CapeBlue, pvp.ErrCapeOn)
+	cosWorld.remove(cart)
+	// Round 899 (OURS): every refusal is logged at INFO with its reason.
+	if out := logs.String(); !strings.Contains(out, "level=INFO") || !strings.Contains(out, "free pvp: cape refused") ||
+		!strings.Contains(out, `reason="a transport summoned"`) || !strings.Contains(out, "code=0x") {
+		t.Fatalf("the refusal's log line: %q", out)
+	}
+	if code, reason := capeRefusalCode(context.Background(), world.Entity{CharacterID: f.bram, Life: world.LifeAlive}, pvp.CapeBlue, time.Now()); code != 0 {
+		t.Fatalf("the cart put away still refuses: %#x %s", code, reason)
 	}
 
 	// The dead are refused.

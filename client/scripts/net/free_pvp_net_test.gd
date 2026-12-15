@@ -223,7 +223,33 @@ func _test_window() -> void:
 	_check(not (w.boxes[1] as Control).visible and not w.cancel.visible and w.collapse.visible and w.find(5).visible, "collapsed: the bar alone")
 	w.toggle_collapsed()
 	_check((w.boxes[1] as Control).visible and w.cancel.visible, "expanded again")
-	w.free()
+	# Round 899: the frames drag it (c:0x5a4de0's CNIFDragableArea); the
+	# buttons keep their clicks; an opening puts it home (c:0x799a20).
+	var top := w.find(5)
+	_check(top.mouse_filter == Control.MOUSE_FILTER_STOP and w.find(6).mouse_filter == Control.MOUSE_FILTER_STOP
+		and (w.boxes[1] as Control).mouse_filter == Control.MOUSE_FILTER_STOP, "the frames are drag handles")
+	var host := Control.new()
+	host.size = Vector2(1280, 1024)
+	host.add_child(w)
+	var home := w.position
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.global_position = home + Vector2(10, 5)
+	w._on_drag_input(press)
+	var motion := InputEventMouseMotion.new()
+	motion.global_position = home + Vector2(-290, 105)
+	w._on_drag_input(motion)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.global_position = motion.global_position
+	w._on_drag_input(release)
+	_check(w.position == home + Vector2(-300, 100) and not w.dragging, "a drag moves it by the pointer (%s -> %s)" % [home, w.position])
+	w.place_home()
+	_check(w.position == home, "placed home again (%s)" % [w.position])
+	host.remove_child(w)
+	_escape_window = w
+	host.free()
 
 func _init() -> void:
 	_check(int(HudActionPane.MOTION_SWAPS[HudActionPane.FREE_PVP_OFF][0]) == 1017
@@ -234,6 +260,32 @@ func _init() -> void:
 	_test_model()
 	_test_spawn_and_client()
 	_test_window()
+
+## The built window, for _initialize's Escape check.
+var _escape_window: FreePvpWindow
+
+## Round 899: Escape closes the window (vslot_043 c:0x5a4dc0: hide, then
+## c:0x799cc0(0)) through HudPanels' Escape; closed, Escape passes on. Here,
+## not in _init: FreePvpUi and HudPanels name the autoloads.
+func _initialize() -> void:
+	var ui_script := load("res://scripts/world/free_pvp_ui.gd") as GDScript
+	var panels_script := load("res://scripts/ui/hud/hud_panels.gd") as GDScript
+	_check(ui_script != null and ui_script.can_instantiate() and panels_script != null and panels_script.can_instantiate(),
+		"FreePvpUi and HudPanels compile")
+	if ui_script != null and panels_script != null and _escape_window != null:
+		var w := _escape_window
+		var ui: Node = ui_script.new()
+		ui.set("window", w)
+		ui.get("model").toggle_window(false)
+		w.visible = true
+		var panels: Node = panels_script.new(UiBuilder.new())
+		panels.set("free_pvp_ui", ui)
+		_check(bool(panels.call("_escape_close")) and not w.visible and not ui.get("model").window_open, "Escape closes the open window")
+		_check(not bool(ui.call("escape_close")), "closed: Escape is not taken")
+		_check(ui.get("model").toggle_window(false) and ui.get("model").window_open, "the action opens it again")
+		panels.free()
+		ui.free()
+		w.free()
 	if _failures > 0:
 		print("%d failure(s)" % _failures)
 		quit(1)

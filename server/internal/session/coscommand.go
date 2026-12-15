@@ -103,9 +103,14 @@ func handleCOSCommand(sess *gateway.Session, owner int64, e world.Entity, data [
 			return nil
 		}
 		target := binary.LittleEndian.Uint32(body)
+		// Round 899 (cospvp.go): OURS, a fifth byte names a player-side
+		// target (3 a character, 4 a COS), as OpAttack's kind does.
+		if len(body) >= 5 && (body[4] == PvPTargetCharacter || body[4] == PvPTargetCOS) {
+			return cosAttackPlayerSide(sess, hub, e, o, body[4], int64(target))
+		}
 		cosWorld.mu.Lock()
 		if o.kind == cos.KindGrowth && !o.dead {
-			o.target, o.pick = int64(target), 0
+			o.target, o.targetKind, o.pick = int64(target), 0, 0
 		}
 		cosWorld.mu.Unlock()
 	case cos.CommandPick:

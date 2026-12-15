@@ -7483,6 +7483,39 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Eight-hundred-and-ninety-ninth round: Free PvP hotfix -- a pet out no longer refuses the cape, refusals logged, the window drags, attack pets join their owner's PvP (lane F)
+
+The user's first Free PvP try on v0.1.666 was refused the cape with pets out. The Status
+window would not move, and attack pets sat out a fight with a player.
+
+- **The cape gate (READ s:0x51b931..0x51b94a).** It refuses when riding (pc+0x1d18) or when
+  s:0x4fd7f0 finds a COS in the manager's +0x4c map. That map's only writer, s:0x4fa7f0,
+  inserts a COS only when its vslot 12 (s:0x4827f0, TypeID4 2) is true; every other COS goes
+  into the +0x58 map. So only riding or a summoned **transport** refuses; attack, pickup and
+  mercenary pets do not. Round 897 had read it as any COS. Each refusal is now logged at INFO
+  with its reason (OURS).
+- **The refused tick (READ c:0x891250).** A refusal (0xB516 {2, code}) or a cancel (0x3042)
+  unticks all and re-ticks the worn cape. The Model already did this. QA: a refused red
+  request left ticked 0, cape 0.
+- **The window drags (READ c:0x5a4de0 CNIFDragableArea over the window).** Each open puts it
+  back at (width - 207, 77) (c:0x799cc0(1) -> c:0x799a20). QA: dragged 300 left and 100
+  down, then home again on reopen.
+- **Attack pets in PvP (READ c:0x8a5fd0, s:0x528f40; pvp.md 2.4).** The pet takes the
+  owner's player or COS target and is judged as its owner, at the command and at each blow.
+  Its blow counts against the owner and is told with the pet's uid. OURS: `0x70C5`'s fifth
+  byte names the target's kind. QA (a red owner, a blue bot): in a town the pet's command was
+  refused 0x3018, as the owner's swing was. On a battlefield the pet took the bot, struck every
+  2.1 s with its uid named, and both entered battle.
+- **Escape closes the Free PvP Status window (READ its vslot_043 c:0x5a4dc0: hide, then
+  c:0x799cc0(0), the action's own close).** The window has no close button; its collapse bar
+  folds it. Its place in Escape's order is not read (OURS: before the panels). QA: Escape
+  closed the open window; action 1017 opened it again.
+- **PgUp did nothing for a pickup pet.** The key's command took the entry's kind, which is
+  already the client kind, through `CosNet.client_kind` again. A pickup pet (2) read as a
+  transport (1), so PgUp ran terminate, which a pet ignores, and nothing was sent. Attack pets
+  (3 maps to 3) were not hit. The strip's unsummon button and re-using the scroll were not
+  affected.
+
 ## Eight-hundred-and-ninety-eighth round: the Free PvP cape on the client -- the status window, the team marks, cape enemies by click and by name, and the murder states and PK counters drawn (open-world PvP stage 2 of 3, lane C)
 
 The user approved the cape path and the decisions of round 896 ("Sounds correct, go ahead"):
