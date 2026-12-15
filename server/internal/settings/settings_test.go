@@ -59,7 +59,7 @@ func TestValidateBounds(t *testing.T) {
 		{"sp 0 follows", func(s *Settings) { s.Rates.SP = 0 }, true},
 		{"sp below 1x", func(s *Settings) { s.Rates.SP = 0.5 }, false},
 		{"party sp at the ceiling", func(s *Settings) { s.Rates.PartySP = rates.MaxRatio }, true},
-		{"gold past the ceiling", func(s *Settings) { s.Rates.Gold = 101 }, false},
+		{"gold past the ceiling", func(s *Settings) { s.Rates.Gold = rates.MaxRatio + 1 }, false},
 		{"drop at the ceiling", func(s *Settings) { s.Rates.DropItem = 100 }, true},
 		{"hwan past its cap", func(s *Settings) { s.Rates.HwanGain = 11 }, false},
 		{"capacity 1", func(s *Settings) { s.MaxPlayers = 1 }, true},

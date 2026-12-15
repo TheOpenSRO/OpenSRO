@@ -20,7 +20,8 @@ func TestResolveMatchesTheEngineShape(t *testing.T) {
 		{"150 is 1.5x", "150", MaxRatio, 1.5},
 		{"250, the engine's own exp cap, is 2.5x", "250", MaxRatio, 2.5},
 		{"past the engine's cap is honoured since round 904", "1000", MaxRatio, 10},
-		{"10000 hits OpenSRO's cap exactly", "10000", MaxRatio, MaxRatio},
+		{"10000 is 100x", "10000", MaxRatio, 100},
+		{"100000 hits OpenSRO's cap exactly", "100000", MaxRatio, MaxRatio},
 		{"above the cap is clamped, not rejected", "999999", MaxRatio, MaxRatio},
 		{"the hwan cap is the engine's", "9999", MaxHwanGainFactor, 10.0},
 

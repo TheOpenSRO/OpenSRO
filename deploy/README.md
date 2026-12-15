@@ -1753,12 +1753,12 @@ countdown, new in round 904, defaults to the original's 5 seconds.
 
 | Flag | Env | Default | Range | What it does |
 |---|---|---|---|---|
-| `-exp-ratio` | `OPENSRO_EXP_RATIO` | 100 | 100-10000 (%) | EXP rate out of a party (`ExpRatio`). Below 100 is 1x (READ floor); above 250 is OURS (the engine caps it at 2.5x) |
-| `-exp-ratio-party` | `OPENSRO_EXP_RATIO_PARTY` | 100 | 100-10000 | EXP rate in a party (`ExpRatioParty`) |
-| `-sp-ratio` | `OPENSRO_SP_RATIO` | empty = the EXP rate | 100-10000 | SP rate out of a party (OURS: the engine has one knob for both) |
-| `-sp-ratio-party` | `OPENSRO_SP_RATIO_PARTY` | empty = the party EXP rate | 100-10000 | SP rate in a party (OURS) |
-| `-drop-item-ratio` | `OPENSRO_DROP_ITEM_RATIO` | 100 | 100-10000 | drop rate (`DropItemRatio`); carried, nothing applies it yet |
-| `-drop-gold-amount-coef` | `OPENSRO_DROP_GOLD_AMOUNT_COEF` | 100 | 100-10000 | gold per kill (`DropGoldAmountCoef`) |
+| `-exp-ratio` | `OPENSRO_EXP_RATIO` | 100 | 100-100000 (%) | EXP rate out of a party (`ExpRatio`). Below 100 is 1x (READ floor); above 250 is OURS (the engine caps it at 2.5x) |
+| `-exp-ratio-party` | `OPENSRO_EXP_RATIO_PARTY` | 100 | 100-100000 | EXP rate in a party (`ExpRatioParty`) |
+| `-sp-ratio` | `OPENSRO_SP_RATIO` | empty = the EXP rate | 100-100000 | SP rate out of a party (OURS: the engine has one knob for both) |
+| `-sp-ratio-party` | `OPENSRO_SP_RATIO_PARTY` | empty = the party EXP rate | 100-100000 | SP rate in a party (OURS) |
+| `-drop-item-ratio` | `OPENSRO_DROP_ITEM_RATIO` | 100 | 100-100000 | drop rate (`DropItemRatio`); carried, nothing applies it yet |
+| `-drop-gold-amount-coef` | `OPENSRO_DROP_GOLD_AMOUNT_COEF` | 100 | 100-100000 | gold per kill (`DropGoldAmountCoef`) |
 | (env only) | `OPENSRO_HWAN_GAIN_FACTOR` | 100 | 100-1000 | berserk gauge gain (`HwanGainFactor`) |
 | `-global-chat-min-level` | `OPENSRO_GLOBAL_CHAT_MIN_LEVEL` | 0 (none) | 0-255 | level the global chatting item needs (OURS) |
 | `-exchange-min-level` | `OPENSRO_EXCHANGE_MIN_LEVEL` | 0 | 0-255 | level both sides of an exchange need (OURS) |

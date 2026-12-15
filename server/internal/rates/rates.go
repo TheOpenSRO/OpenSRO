@@ -27,14 +27,16 @@
 //	DropGoldAmountCoef  cap 2.5   (0xb45b90)   -> 0xc82524
 //	HwanGainFactor      cap 10.0  (0xb45b44)   -> 0xc82528
 //
-// Round 904 (OURS): OpenSRO raises the first four caps to MaxRatio (100x).
+// Round 904 (OURS): OpenSRO raises the first four caps to MaxRatio, 100x
+// then, 1000x since v0.1.676 (the user: "the experience/sp rate increase
+// should probably go up to at least 1000x").
 // The engine's caps are a choice of the original's operators, not a limit of
 // the arithmetic: the factor is a float32 multiplier applied once to a kill's
 // EXP, SP and gold (vslot_420, 0x4ea892..; DropGoldAmountCoef in the gold
 // roll), and OpenSRO does that arithmetic in int64/float64 (leveldata.
 // ApplyRateBonusSP, the gold in session/combat.go). MaxRatio keeps the
 // product exact: the largest kill reward the reference tables can hold, an
-// int32, times 100 is about 2^37.6, far below float64's 2^53 of exact
+// int32, times 1000 is about 2^41, far below float64's 2^53 of exact
 // integers and int64's 2^63 (TestMaxRatioCannotOverflow). The engine's own
 // caps stay below as the Engine* constants, for the record. The floor at 1x
 // is unchanged.
@@ -78,8 +80,8 @@ const (
 // The ceilings OpenSRO applies (round 904, OURS: see the package comment).
 const (
 	// MaxRatio is the ceiling of the EXP, party EXP, SP, drop and gold
-	// knobs: 100x, a setting of 10000.
-	MaxRatio = 100.0
+	// knobs: 1000x, a setting of 100000.
+	MaxRatio = 1000.0
 	// MaxHwanGainFactor is the engine's own; nothing applies the knob.
 	MaxHwanGainFactor = EngineMaxHwanGainFactor
 
