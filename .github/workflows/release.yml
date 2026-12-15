@@ -104,6 +104,27 @@ jobs:
           bash client/tools/check_native_library.sh client/native_bin/opensro_native.dll windows
           bash client/tools/check_native_library.sh client/native_bin/libopensro_native.so linux
 
+      # The built-in bot's library, round 915 (native/README.md, "The built-in
+      # bot's library"): oBot's crate obot-godot at the commit native/obot.pin
+      # names, fetched into native/target/obot (nothing of oBot is kept in
+      # this repository), built with the same toolchain, the Linux one against
+      # the same glibc floor, and held to the same check as the readers'
+      # library with its own entry symbol. Before the import and the exports,
+      # as above; each export step below puts it beside its executable itself,
+      # since the engine's export copies only the libraries of the
+      # *.gdextension files it lists and this one is deliberately not one
+      # (client/scripts/bot/obot_library.gd). MEASURED on a 16-core host,
+      # nothing of oBot built before, cargo's download cache warm: the fetch
+      # 1.3 s, the Linux build 26 s, the Windows build 24 s.
+      - name: Build the built-in bot's library (oBot at the pin; Linux .so, Windows .dll)
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          native/build_obot.sh linux-release
+          native/build_obot.sh windows
+          bash client/tools/check_native_library.sh client/native_bin/obot_godot.dll windows obot_godot_init
+          bash client/tools/check_native_library.sh client/native_bin/libobot_godot.so linux obot_godot_init
+
       - name: Import project
         working-directory: client
         run: |
@@ -125,6 +146,9 @@ jobs:
           mkdir -p build/windows dist/opensro-windows/pk2
           godot --headless --path . --export-release "Windows Desktop" build/windows/OpenSRO.exe
           cp -r build/windows/. dist/opensro-windows/
+          # Round 915: the built-in bot's library, beside the executable (the
+          # export leaves it out: MEASURED, see the build step above).
+          cp native_bin/obot_godot.dll dist/opensro-windows/
           # Round 693: Forward+ is the default and Godot 4.2.2 did not fall
           # back to OpenGL when Vulkan fails, so a PC without Vulkan starts
           # once through this (RendererChoice remembers it). Round 760:
@@ -151,6 +175,8 @@ jobs:
           mkdir -p build/linux dist/opensro-linux/pk2
           godot --headless --path . --export-release "Linux" build/linux/OpenSRO.x86_64
           cp -r build/linux/. dist/opensro-linux/
+          # Round 915: the built-in bot's library, beside the executable.
+          cp native_bin/libobot_godot.so dist/opensro-linux/
           cp launchers/opensro-compatibility.sh dist/opensro-linux/
           cp ../README.md dist/opensro-linux/README.md || true
           bash ../native/third_party_notice.sh x86_64-unknown-linux-gnu "${RUNNER_TEMP}/godot_licenses.txt" > dist/opensro-linux/THIRD_PARTY_NOTICES.txt
@@ -168,13 +194,20 @@ jobs:
       # executable's folder -- unchanged in 4.7.2 and 4.8), and the Linux build must
       # actually load it: the exported game is run headless and its own log
       # line is checked. The Windows build cannot be run here.
-      - name: Check the zips carry the native library, and the Linux build loads it
+      # Round 915: the same for the built-in bot's library (beside the
+      # executable, its description in the .pck, its notices; the Linux game
+      # logs that it loaded it, and with it renamed away logs nothing of it).
+      - name: Check the zips carry the native libraries, and the Linux build loads them
         working-directory: client
         run: |
           set -euo pipefail
           bash tools/check_release_zip.sh dist/opensro-windows.zip windows
           bash tools/check_release_zip.sh dist/opensro-linux.zip linux
           bash tools/check_release_zip.sh dist/opensro-linux.zip linux --run
+          # Round 915: the check's own negatives -- each thing it asks of the
+          # bot's library taken out of a copy of these zips must fail it.
+          bash tools/check_release_zip_test.sh dist/opensro-windows.zip windows
+          bash tools/check_release_zip_test.sh dist/opensro-linux.zip linux
 
       # A test build (workflow_dispatch, no tag) keeps its zips for three days
       # so they can be downloaded and checked without publishing a release.

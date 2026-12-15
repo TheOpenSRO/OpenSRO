@@ -2,6 +2,12 @@
 # Checks a built native-readers library before it ships (round 668; native/README.md, "CI").
 #   client/tools/check_native_library.sh <opensro_native.dll> windows
 #   client/tools/check_native_library.sh <libopensro_native.so> linux
+#   client/tools/check_native_library.sh <obot_godot.dll> windows obot_godot_init
+#
+# The third argument is the entry symbol the library must export (round 915): by default
+# gdext_rust_init, the native readers'; obot_godot_init for the built-in bot's library
+# (client/scripts/bot/obot_godot.gdextension.cfg names it). Everything else is asked of
+# every library alike.
 #
 # windows: the DLL must stand alone. Every DLL it imports must be a Windows system DLL --
 #   no MinGW runtime (libgcc_s_seh-1.dll, libwinpthread-1.dll, libstdc++-6.dll) and nothing
@@ -16,6 +22,11 @@
 set -euo pipefail
 lib="${1:?library path}"
 kind="${2:?windows|linux}"
+entry="${3:-gdext_rust_init}"
+# A C identifier and nothing else: it goes into a pattern below.
+if ! grep -qxE '[A-Za-z_][A-Za-z0-9_]*' <<< "$entry"; then
+  echo "usage: $0 <library> windows|linux [entry symbol]" >&2; exit 2
+fi
 [ -f "$lib" ] || { echo "FAIL $lib does not exist"; exit 1; }
 fail=0
 bad() { echo "FAIL $*"; fail=1; }
@@ -43,7 +54,7 @@ case "$kind" in
     done <<< "$imports"
     # The export table's name column: "[   0] gdext_rust_init" (binutils 2.42) or
     # "[   0] +base[   1]  0000 gdext_rust_init" (binutils 2.44).
-    grep -qE '^\s*\[ *[0-9]+\] .*\bgdext_rust_init$' <<< "$pe" || bad "does not export gdext_rust_init"
+    grep -qE "^\s*\[ *[0-9]+\] (.*[^A-Za-z0-9_])?${entry}\$" <<< "$pe" || bad "does not export $entry"
     if grep -q '\.debug_' <<< "$("$od" -h "$lib")"; then bad "has debug sections (not stripped)"; fi
     nsyms=$(grep -c '^\[' <<< "$("$od" -t "$lib" 2>/dev/null)" || true)
     [ "$nsyms" -eq 0 ] || bad "carries $nsyms COFF symbols (not stripped)"
@@ -59,7 +70,9 @@ case "$kind" in
       esac
     done <<< "$needed"
     dyn=$(objdump -T "$lib")
-    grep -q '\bgdext_rust_init$' <<< "$dyn" || bad "does not export gdext_rust_init"
+    # A defined dynamic symbol: "<address> g    DF .text <size>  Base        <name>" (an
+    # undefined one has *UND* for its section and exports nothing).
+    grep -E "[^A-Za-z0-9_]${entry}\$" <<< "$dyn" | grep -qv '\*UND\*' || bad "does not export $entry"
     floor="${GLIBC_FLOOR:-2.28}"
     newest=$(grep -o 'GLIBC_[0-9.]*' <<< "$dyn" | sed 's/GLIBC_//' | sort -uV | tail -1)
     echo "newest glibc symbol: ${newest:-none} (floor $floor)"
@@ -68,8 +81,8 @@ case "$kind" in
     fi
     if grep -qE '\.debug_|\.symtab' <<< "$(objdump -h "$lib")"; then bad "has debug sections or a symbol table (not stripped)"; fi
     ;;
-  *) echo "usage: $0 <library> windows|linux" >&2; exit 2 ;;
+  *) echo "usage: $0 <library> windows|linux [entry symbol]" >&2; exit 2 ;;
 esac
 
-if [ "$fail" = 0 ]; then echo "ok  $lib ($kind) stands alone, exports gdext_rust_init, stripped"; fi
+if [ "$fail" = 0 ]; then echo "ok  $lib ($kind) stands alone, exports $entry, stripped"; fi
 exit "$fail"

@@ -7483,6 +7483,153 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifteenth round: the release zips carry the built-in bot's library, built from oBot at a pinned commit and checked as the native readers' is (lane O, release and tools, OURS)
+
+Round 912 built the bot inside the client and left its library optional and unshipped: a player
+had to build it. This round makes `opensro-windows.zip` and `opensro-linux.zip` carry it.
+Nothing here is in the original and nothing was looked for there; the client's code is not
+changed (two comments are), the server is not touched. Reference: `native/README.md`, "The
+built-in bot's library".
+
+- **The pin, `native/obot.pin`.** oBot stays its own repository
+  (https://github.com/TheOpenSRO/oBot, MIT) and none of its source is here. The file names the
+  repository, the full commit to build (`652d2591a3306de392051248095969951e19fa8f`) and the
+  library's interface number there (1).
+- **The build, `native/build_obot.sh linux|linux-release|windows|fetch`.** A shallow fetch of
+  that one commit, asked for by its full name (it need not be on the default branch), into
+  `native/target/obot` (git-ignored). It stops unless the checkout is exactly the pin with no
+  file changed, and unless oBot's `pub const API`, the pin's `api` and `OBotLibrary.API` are
+  one number. Then `-p obot-godot --release --locked` with `RUST_TOOLCHAIN` (oBot's own
+  `rust-toolchain.toml` adds clippy, rustfmt and a wasm target, which are not installed for
+  this), the Linux release through cargo-zigbuild against glibc 2.28, Windows for
+  `x86_64-pc-windows-gnu`. MEASURED negatives: an `api` of 2 in the pin, a branch name for the
+  commit, a commit no branch reaches (the server's "not our ref", then the script's own words),
+  a changed file in the checkout: each stops the build.
+- **`check_native_library.sh` takes the entry symbol** as a third argument (default
+  `gdext_rust_init`, so the readers' check is unchanged). MEASURED at the pin:
+  - `libobot_godot.so` (zig, floor 2.28): 3,871,000 bytes, needs `libm`, `libpthread`, `libc`,
+    `libdl`, `ld-linux-x86-64` only, newest glibc symbol 2.28, stripped, exports
+    `obot_godot_init`. The same crate linked by the host's own toolchain asks for GLIBC_2.35
+    and `libgcc_s.so.1` and fails the check: the floor matters;
+  - `obot_godot.dll`: 6,308,352 bytes, imports `api-ms-win-core-synch-l1-2-0`,
+    `bcryptprimitives`, `ADVAPI32`, `bcrypt`, `KERNEL32`, `msvcrt`, `ntdll`, `USERENV`, `WS2_32`
+    only, stripped, exports `obot_godot_init`;
+  - negatives: either library asked for `gdext_rust_init` fails, and the readers' library asked
+    for `obot_godot_init` fails.
+- **What the export does (MEASURED, Godot 4.8 on the render box, both presets, all four
+  libraries in `client/native_bin/`).** `.godot/extension_list.cfg` lists
+  `opensro_native.gdextension` alone. Each export puts the executable, the `.pck` and
+  `opensro_native`'s library in its folder, and **not** oBot's: the engine copies only the
+  libraries of the extensions it lists, and oBot's description is deliberately not one (round
+  912). The description, `scripts/bot/obot_godot.gdextension.cfg`, **is** in both `.pck`s: the
+  presets' include filter `scripts/bot/*.cfg`, never tested until now, works (the export log's
+  "Storing File" line, and the name in the `.pck`). So `release.yml` copies the library beside
+  the executable itself, in both export steps.
+- **`release.yml`**: a step after the native readers' build runs `build_obot.sh linux-release`
+  and `windows` and the two library checks; the two export steps copy the library; the check
+  step runs the zip check's negatives too.
+- **`THIRD_PARTY_NOTICES.txt`** (`native/third_party_notice.sh`) gets a part "THE BUILT-IN
+  BOT'S LIBRARY" when the library is in `client/native_bin/`: oBot, its repository, the pinned
+  commit, its MIT licence, then the 99 crates of `obot-godot`'s dependency tree from oBot's own
+  `Cargo.lock` (`cargo tree -p obot-godot`, normal and build edges; oBot's nine own crates and
+  this repository's `native/` at the revision oBot names are said to be what they are), and
+  their full texts from cargo-about run on `crates/obot-godot/Cargo.toml` with the readers'
+  accepted list. The licence expressions that came out: `MIT OR Apache-2.0` and its spellings
+  (61), `MIT` (18), `Apache-2.0` (6), `MPL-2.0` (8, the godot-rust crates), and one each of
+  `0BSD OR MIT OR Apache-2.0`, `MIT OR Zlib OR Apache-2.0`, `(MIT OR Apache-2.0) AND
+  Unicode-3.0`, plus three `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`. The texts
+  printed are MIT, Apache-2.0, MPL-2.0 and Unicode-3.0, nothing else; a crate under anything
+  outside the accepted list fails the script, and so the release.
+- **`check_release_zip.sh`** now also asks of both zips: the bot's library beside the
+  executable; the library check with the entry symbol the description names; the class
+  `OBotEmbedded` in it; the description in the `.pck`; the notices' part, with the pinned
+  commit. `--run` (Linux) runs the exported game three times instead of two:
+  - as shipped: `OBotLibrary: the built-in bot is here (oBot x.y.z, interface 1, <the file
+    beside the executable>)` and no line of a refused library;
+  - with the bot's library renamed to `.off`: no line holding `OBotLibrary`, `OBotEmbedded` or
+    `obot` in any case, no extension error, no more ERROR lines than as shipped, and `native
+    readers ON` and `native effect simulation ON` as before;
+  - with the readers' library renamed (the old second run, unchanged in what it asked): and the
+    bot's library still loads.
+- **How the headless exported game is made to ask: it need not be.** MEASURED: `NetClient` is an
+  autoload and its `_ready` calls `BotBuiltin.apply`, which asks `OBotLibrary.available()`; so
+  the library is loaded and its line printed at every start, before the login screen (line 10
+  of the log file of a 120-frame headless start, before `OpenSRO version`). No probe script
+  and no argument was added. The same line is in the log **file**
+  (`<user folder>/logs/opensro.log`), which is what a Windows check reads.
+- **`check_release_zip_test.sh`**, the negatives: from a copy of a zip that passes it takes
+  away the library, gives it another entry symbol (the readers' library under its name), cuts
+  the notices' part, changes the commit there, and renames the description inside the `.pck`;
+  each must fail with the words for it.
+- **Docs corrected**: `obot_library.gd`'s header and the description's comment,
+  `docs/protocol/bot_bridge.md` ("The library", "Limits"), `FEATURES.md` (the Built-in bot
+  row; counts unchanged), `native/README.md` (the new section, the CI steps),
+  `client/tools/README.md` ("Release checks"), `docs/NATIVE_ON_WINDOWS.md` (the Windows
+  check). The in-client help does not name the bot.
+
+**Shown on the render box** (Godot 4.8, templates 4.8.stable), the project of this branch
+exported and laid out by the workflow's own commands (the notices generated on the build host
+from the box's Godot licences; `bundle_docs.sh` and the version stamp not run: a test build):
+
+- `check_release_zip.sh opensro-windows.zip windows`: ok. `... opensro-linux.zip linux`: ok.
+  `... linux --run`: ok, with the three logs as above (0 ERROR lines as shipped, 0 without the
+  bot's library). `check_release_zip_test.sh` on each zip: the zip as given passes, the five
+  damaged copies fail, each with its words.
+- **The exported Linux game with a display** (Forward+ on the box's GPU, 1280x1024, no renderer
+  argument, the `.pk2` files in its own `pk2` folder as a player has them), signed in through
+  its own login and character screens to the lane server on 15915 (prod's flags, built from
+  this branch), real clicks (`key:escape`, `node:OURS_SYSTEM_BTN_BOT`, `node:BotToggle`),
+  profile `[hunt]` and `[loot]`, a level-30 character among the Mangyang (run `hunt2`):
+  - the System menu has five rows, the Bot row at 126, 214x250; the click opens the window
+    (420,313, 440x398, "Status: Off", button "Start", the profile's line);
+  - Start: "On, reading your game files", `start()` 0.2 ms, ready 934 ms after it, then "On",
+    behaviours loot, hunt, narrator, "Bot on" on the screen;
+  - 33 s on: 3 monsters killed, 6 pick-ups (the server's `pick-up motion` lines: 6), 943
+    steps, mean 16.1 us, worst 68 us;
+  - the server: `bot hello ... kind=builtin state=1 verdict=accepted`, `view again` 3 ms
+    later, and `kind=builtin state=0 verdict=accepted` at Stop; the window then "Off", no label;
+  - frames `e01_menu` .. `e05_stopped` in the lane's box folder.
+- **The same game with the library renamed away** (run `nolib`): no line about it in the log,
+  the System menu's four rows at 58/92/126/160, 214x212, no Bot row.
+- A first run (`hunt`) clicked the Bot row while the loading screen of the lane's own `/goto`
+  still covered the screen and opened nothing: the run's timing, not a fault; `hunt2` waits.
+
+**MEASURED, the cost to the release job** (the build host, 16 cores, load average 17 from
+other lanes' work; cargo's download cache warm, nothing of oBot built before): the fetch 1.3 s,
+the Linux build 25.5 s, the Windows build 23.7 s (an earlier pin, the same way on a quieter
+host: 1.6, 24.1 and 23.1 s). The notices take 8.9 and 9.1 s with oBot's part against 2.5 and
+2.8 s without. On the box: one headless run of the game 2.4 s (the whole `--run` check, three
+runs, 9.5 s), the negatives 8.4 s (Windows zip) and 5.5 s (Linux zip). About 80 s in all on
+these machines, against the job's 45-minute limit; what the release runner itself takes is
+not measured (its toolchain install and the readers' builds were 43 s and 36 s uncached when
+last measured there).
+
+**Gates.** `remote_godot.sh check`: ALL LOAD. `remote_godot.sh tests`: "ran 468 suite(s), 0
+failing" (with both libraries in `native_bin`, so the suites ran with oBot's library loaded).
+No server change, no `go test`. The perf gate was skipped: nothing the world draws changed.
+
+**Not shown.**
+- **Windows.** `obot_godot.dll` is built, checked and in the zip, and nothing of it was run:
+  not the DLL loading in the exported Windows game, not the Bot row there. The check for a
+  Windows PC is in `docs/NATIVE_ON_WINDOWS.md`, "The built-in bot's library"; the form of the
+  path in its log line is INFERRED.
+- **The workflow itself** was not run (no dispatch from a lane): its steps were run by hand,
+  the builds on the build host and the rest on the box. That the release runner fetches oBot
+  and builds it inside the step's 15 minutes is INFERRED from the numbers above.
+- macOS and arm64: no library is built. The auto-updater installing the new file over an
+  older release (it installs every file of the zip; not run for this one). An exported game
+  whose library speaks another interface number (the refusal line is round 912's code, not run
+  exported).
+
+**OPEN.**
+- The library's bytes are not the same from two checkouts of one commit (MEASURED: the `.so`
+  3,845,656 and 3,845,592 bytes from two folders at an earlier pin): paths get into the build.
+  The zip check prints each library's SHA-256; nothing compares it to anything.
+- Moving the pin is by hand (`native/README.md` says how). At the merge oBot was given a
+  tag on the pinned commit (`shipped/652d259`), so it stays fetchable whatever happens to its
+  branch; a later pin needs its own.
+- Round 912's open items stand (no profile editor in the game).
+
 ## Nine-hundred-and-fourteenth round: the skill learn box's captions a row higher (OURS), the skill removal box at the original's size for each window type (lane Z)
 
 Two items round 911 left open; the user approved both on 2026-12-15 ("go ahead").

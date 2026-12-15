@@ -3,8 +3,12 @@ class_name OBotLibrary
 
 ## Round 912 (OURS): oBot's library, the client's built-in bot
 ## (docs/protocol/bot_bridge.md, "The built-in bot"). The library is build
-## output of another repository (TheOpenSRO/oBot, crate obot-godot, MIT), is
-## never committed here, and is optional: most players do not have it.
+## output of another repository (TheOpenSRO/oBot, crate obot-godot, MIT) and
+## is never committed here. Round 915: the release zips carry it beside the
+## executable, built at the commit native/obot.pin names (native/README.md,
+## "The built-in bot's library"); a client run from the project has it after
+## native/build_obot.sh. It stays optional: the game is whole without the
+## file, and a player may take it away.
 ##
 ## **With no library there is nothing**: no line in the log, no menu entry,
 ## no node, and the cost of one FileAccess.file_exists (two in an exported
@@ -25,9 +29,23 @@ class_name OBotLibrary
 ##   prints two ERROR lines and answers LOAD_STATUS_FAILED.
 ## - Two godot-rust libraries (the native readers' and this one, both
 ##   0.5.5 on api-4-7) load together in one process.
-## Not shown: an exported game (the export presets put CONFIG in the .pck
-## by their include filter, and file() looks beside the executable; neither
-## was run) and Windows / macOS.
+## An exported game (round 915, MEASURED: Godot 4.8's Linux x86_64 release
+## template, headless and with a display):
+## - the export presets' include filter (`scripts/bot/*.cfg`) puts CONFIG in
+##   the .pck; the export does not copy the library, with it in native_bin/
+##   or not (it copies only the libraries of the *.gdextension files the
+##   engine lists: opensro_native's), so the release workflow puts it beside
+##   the executable itself;
+## - file() finds it there, and load_extension(CONFIG) loads it from there
+##   although CONFIG names res://native_bin/: the engine looks beside the
+##   executable when that path is no real file;
+## - the NetClient autoload asks at every start (BotBuiltin.apply), so the
+##   line "OBotLibrary: the built-in bot is here (...)" is in the log of
+##   every start with the library, the title screen's included;
+## - with the library renamed away the log holds no line about it at all.
+## Not shown: Windows (obot_godot.dll is built and checked -- its imports,
+## its entry symbol, stripped -- but was not run by us), macOS and arm64 (no
+## library is built for them).
 
 ## The library's description for the engine. Not `*.gdextension`: see above.
 const CONFIG := "res://scripts/bot/obot_godot.gdextension.cfg"
