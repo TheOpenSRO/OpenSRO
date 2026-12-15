@@ -101,11 +101,12 @@ func (st *State) effective(over map[string]json.RawMessage) (settings.Settings, 
 // Path is the state file, "" when changes are runtime-only.
 func (st *State) Path() string { return st.path }
 
-// Overrides are the names with an override, sorted.
+// Overrides are the names with an override, sorted; empty, not nil (the
+// answer's JSON shows [], not null).
 func (st *State) Overrides() []string {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	return slices.Sorted(maps.Keys(st.over))
+	return append([]string{}, slices.Sorted(maps.Keys(st.over))...)
 }
 
 // AttachSchedule gives the state its schedule and loads what the file held

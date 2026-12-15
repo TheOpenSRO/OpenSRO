@@ -1772,7 +1772,9 @@ countdown, new in round 904, defaults to the original's 5 seconds.
 | `-logout-trade-seconds` | `OPENSRO_LOGOUT_TRADE_SECONDS` | 60 | 0-255 | the countdown with trade goods on the transport (READ default) |
 | `-max-plus` | `OPENSRO_MAX_PLUS` | 250 | 0-250 | highest plus an elixir reaches (READ default, the engine's; it can only be lowered) |
 | `-level-cap` | `OPENSRO_LEVEL_CAP` | 0 (the table's) | 0-255 | level EXP stops at; the EXP is held just below the next level (OURS) |
-| `-max-players`, `-inspection`, `-max-users-per-ip` | as in "Logging in" | | | in the registry too; the first two are read live by the server list's status |
+| `-max-players`, `-inspection`, `-max-users-per-ip` | as in "Logging in" | | | in the registry too; the first two are read live by the server list's status and the login, the per-IP limit at every login (round 906) |
+| `-welcome-text` | `OPENSRO_WELCOME_TEXT` | empty (none) | 0-512 bytes | a line each character gets on entering the world; `{name}` is its name (OURS, round 906) |
+| `-welcome-as` | `OPENSRO_WELCOME_AS` | `notice` | `notice`, `banner` | the welcome as the GM notice's "(Notice):" line and banner, to that character only, or as the big notice of `OPENSRO_LOGIN_NOTICES` (OURS, round 906) |
 
 What a player sees when a rule refuses:
 
@@ -1795,6 +1797,45 @@ What a player sees when a rule refuses:
   "Cannot exit the game while teleporting."). A client older than round 904
   still leaves at once; a round-904 client against an older server waits 3
   seconds for the answer, then leaves.
+
+## Control API: live settings, notices, kick, mute and bans over HTTP (round 906, off by default)
+
+The control API is a small HTTP/JSON API on loopback with bearer tokens, for a control panel or
+a tool such as OpenFilter. It covers:
+
+- the status and the online players (account, level, zone, address, device tag, connected
+  since);
+- every rule above, changed live;
+- notices now, on a schedule, and the welcome line;
+- kick, mute (the chat ban) and bans of accounts and PCs, with the GM console's own rules and
+  refusals.
+
+The full reference, with every endpoint, error and field, is `docs/CONTROL_API.md`.
+
+| Flag | Env | Default | What it does |
+|---|---|---|---|
+| `-control-addr` | `OPENSRO_CONTROL_ADDR` | empty (off) | `host:port`, e.g. `127.0.0.1:9470`. A non-loopback address stops the server (exit 2) unless `-control-allow-remote` is set. |
+| `-control-allow-remote` | `OPENSRO_CONTROL_ALLOW_REMOTE` | off | allow a non-loopback address. The API has **no TLS**: put your own TLS proxy and firewall in front. |
+| `-control-token-file` | `OPENSRO_CONTROL_TOKEN_FILE` | required when on | one `name:secret` per line (secret at least 16 characters, e.g. `openssl rand -hex 32`); chmod 600. Edit it and restart to rotate. |
+| `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (runtime-only) | keeps the API's setting overrides and notice schedule across restarts (written atomically, 0600). |
+
+```sh
+umask 077; printf 'panel:%s\n' "$(openssl rand -hex 32)" > /etc/opensro/control-tokens
+opensro-server ... -control-addr 127.0.0.1:9470 -control-token-file /etc/opensro/control-tokens \
+  -control-state-file /var/lib/opensro/control-state.json
+curl -sS -H "Authorization: Bearer <secret>" http://127.0.0.1:9470/v1/status
+```
+
+**Precedence**, from lowest to highest: the built-in default, then the flag or env variable,
+then the state file, then a later API change. A field the state file overrides ignores its flag
+until the override is cleared (`PATCH /v1/settings {"field": null}`). Without a state file, API
+changes are lost at the next restart. A state file the server cannot read, or one that holds a
+value the rules refuse, stops the boot with the reason.
+
+Every change writes one `msg="control API"` INFO line naming the token (never its secret), what
+changed, the value before and after, and the result. Every request counts in
+`opensro_control_requests_total{endpoint,result}`. A request without a valid token gets 401 and
+a WARN line.
 
 ## Behind a proxy: players keep their own address (round 901, off by default)
 
