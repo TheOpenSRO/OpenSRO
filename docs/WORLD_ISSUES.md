@@ -7483,6 +7483,88 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninth round: the dead window drags, a killed player falls on the killer's screen, damage numbers keep their shape (lane W)
+
+The user's report after PvP: the death confirmation window cannot be moved; killing a player, the
+winner never sees the body hit the floor; and the floating damage numbers squash with the window
+("if I make the game window half my screen the damage numbers look squished").
+
+- **The dead window drags (READ).** `CIFMessageBox::Create` (`c:0x63e380`) adds a
+  `CIFDragableArea` (id `0x3e9`, `+0x7c4`) after its caption; the re-layout `c:0x63b420`, run at
+  the end of Create and on every resize (`c:0x63b5e0`), puts it at (10, 0) of the box, the width
+  less 21 by `0x22` high. Its press (`c:0x6a1980`) grabs the pointer less the box's corner, its
+  motion (`c:0x6a1a30`, message `0x200`) moves the box by the pointer, unclamped, its release
+  (`c:0x6a1a00`) lets go. `CMessageBoxManager` (`c:0x6ec5d0`) makes a NEW box on every open, at
+  `w/2 - 0x9a, h/2 - 0x4a` (+`0x14` per box already open), so a dragged box is back at that point
+  the next time. Ours (`ReviveBox` on `HudCosBox` on `PartyMatchBox`) had no such area:
+  `PartyMatchBox.add_drag_strip` is the port, called by the dead window (purpose 3, beast form
+  included -- the same box), the resurrection offer (kind 4) and the rebirth question (kind 8,
+  `AcademyMsgBox`, a CIFMessageBox too; the academy's other boxes share it). Escape and Enter were
+  already as READ (round 873/874: Escape presses the second button). OPEN: the other message
+  boxes on the same shell that are CIFMessageBoxes in the original (`GuildMsgBox`,
+  `FriendMsgBox`, `MsgBoxInif`, `MallEnterBox`, `RepairBox`, `AcademyJoinAskBox`) do not call it
+  yet; each is one line once its layout is checked for a button under the band.
+- **The killed player falls (READ + OURS).** Cause: nothing told this client a player had died.
+  The killer's 0x3046-family result drew a hit reaction for the killing blow
+  (`World3D._on_pvp_result` -> `_play_other_hit`), a zone OpPlayerStruck with its died flag did the
+  same for a bystander, a monster's killing blow the same, and the server never sent the life
+  state. READ: `CGObjChar::SetLifeState` (`s:0x4a9c80`) broadcasts 0x30BF kind 0 on 1 -> 2 and
+  2 -> 1 (`xor ebx,ebx` at `s:0x4a9caa`); `GObjPC::Revive(1)` sets it before the body mode. The
+  client's handler (`c:0x8a80a0` case 0) keeps it at `+0x271`. Now:
+  - the server sends it from `markDead`, `reviveWith` and `reviveByScroll` (`broadcastLife`), to the
+    view and the character's own client (`docs/protocol/character_state.md`, "Kind 0");
+  - `NetClient.user_lives` keeps it per player in view (also from the spawn record's life byte),
+    forgotten when the player leaves;
+  - World3D plays the body's die clip (type 4, the clip this player's own death plays) and holds
+    its last frame at every killing blow it draws on another player: its own PvP result, a skill's
+    killing hit, a bystander's OpPlayerStruck, a monster's blow. Life state 2 with no blow drawn
+    lays the body down after 1.5 s (OURS); 1 stands it back up; a body built while its player is
+    dead (arriving, or a re-dress) is drawn lying at once. A dead body takes no hit reaction.
+  - The victim's own view was already right (its own blow, `_enter_dead_state`); it now also
+    hears its life state (logged only).
+- **Damage numbers keep their shape (OURS, the user's request).** READ: `CIDamageText::vslot_009`
+  (`c:0xa465a0`) scales x by width / 1600 and y by height / 1200, so the original's numbers do
+  stretch off 4:3 -- but its window takes only the adapter's modes. Ours can be any shape, and
+  `DamageText._draw` copied the two scales. Both axes now scale by height / 1200
+  (`DamageText.sprite_scale`): a number keeps its 24:40 and its size against the bodies (the
+  height follows the camera's vertical field of view); at 4:3 it is the original's size exactly.
+  Other screen-space drawing checked for the same stretch: name plates, the PvP mark and the
+  selection ring are 3D (Label3D / meshes) and follow the camera; the HUD windows scale uniformly
+  (UiScaleChoices); the character select, login frame and loading screen are full-screen 1600 x
+  1200 designs that stretch by design, as the original's do. None changed.
+- **QA, real input on the box** (frames in `/var/tmp/r909w-box/` there):
+  - The killer's view (`ka6`, a second real client as the victim, held at 1 HP, murdered with Alt
+    + click): "PvP swing on player 1 for 18 (0 left, died)", "player 1 falls (this player's killing
+    blow) -- die clip chinaman_a_diehardhit.ban, 3.10 s, held"; the victim's head bone over its feet
+    16.09 (standing) -> 14.2 -> 12.5 -> 10.0 -> 0.83 (lying), held there; frames `k_772` (standing)
+    through `k_958` / `k_1300` (on the ground). The same run on the base build and server
+    (`kabase`): the kill, and the body still standing at `k_1300`. A Mangyang's kill seen by a
+    bystander (`ka5`): "player 1 falls (monster 48165's killing blow)", lying at `k_1300`. The
+    victim's own client (`ka6/second.log`): "own life state 2", "left dead (HP 0)", its own body
+    lying (head 0.83).
+  - The dead window dragged (`kb2`, killed by a Mangyang at 1 HP, 1280 x 1024): `hit:680,452`
+    lists `RevivePrompt/DragStrip(STOP)` on top; drag (680, 452) -> (280, 752): "RevivePrompt:
+    dragged to (86.0, 738.0)" from (486, 438), the box off the body that lies behind it
+    (`v1_dead_box` / `v2_dragged`); dragged again "to (706.0, 283.0)"; Escape: "waiting for other
+    player's help -- the box closed, nothing sent", as before.
+  - Damage numbers (`kc`, with `OPENSRO_QA_DAMAGE`; the window resized by `winsize:`): the log's
+    digit size is 20.5 x 34.1 at 1280 x 1024, 12.0 x 20.0 at 1600 x 600 and 20.0 x 33.3 at 640 x
+    1000, 0.6 wide for 1 high each time; the same run on the base build (`kcbase`) draws "642
+    Critical" twice as wide as high at 1600 x 600 and squeezed thin at 640 x 1000 (frames
+    `n2_1600x600_880`, `n3_640x1000_1030` side by side).
+  - Not run: the perf gate (the number's draw adds one multiply; the fall is a clip on a death).
+- **Tests.** `client/scripts/ui/hud/death909_test.gd` (the strip on the dead window, the kind-4
+  offer and the kind-8 question; a drag by the strip moves the box by the pointer, a drag from its
+  body does not, its button still answers where it was dragged, the next box opens at the point
+  again; NetClient's life book), `client/scripts/world/other_death909_test.gd` (fall, hold, no hit
+  reaction, no refresh, raise, the grace both ways, a body built dead lies at once, leaving
+  forgets; NEGATIVES: without `_fall_other`'s lay 4 checks fail, without the hit guard 5),
+  `damage_text_test.gd` `_test_aspect` (24:40 at 1280 x 1024, 1920 x 1080, 960 x 1080, 1600 x 600,
+  640 x 1000; the original's size at 4:3), `server/internal/session/life909_test.go` (death and
+  revive reach the killer's view and the victim's own client, in order; a second mark and a refused
+  revive send nothing), `TestReviveByResurrectionScroll` (the scroll's revive is sent),
+  `TestReviveEndsBerserk` (life state before the body mode, READ order).
+
 ## Nine-hundred-and-fourth round: the server's own rules in one live settings registry, and the original's logout countdown (lane S)
 
 The brief: settings the server enforces itself -- level minimums for global chat, exchanges (both
