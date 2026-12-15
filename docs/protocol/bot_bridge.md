@@ -568,6 +568,14 @@ The library registers one class, `OBotEmbedded` (a RefCounted), interface 1:
 | `set_running(on: bool)` | called with true right after `start` |
 | `take_lines() -> PackedStringArray` | the bot's log lines since the last call, shown in the window |
 | `stop()` | called when the bot is turned off |
+| `example_profile() -> String` | round 916, optional: a profile with a comment on each section, for the Profile page's Example button and for a player who has no file yet |
+| `check_profile(text: String, media: String, data: String) -> String` | round 916, optional: the library's verdict on a profile's text, with the same two paths `start` gets. Empty = the bot would start with it; otherwise one line of words, shown as they are. Nothing is started and nothing is kept |
+
+The last two were added without a new interface number. The client asks the object for each
+(`has_method`) and works without them: with a library that has neither, the Profile page has
+Save and Revert only and says nothing about whether a profile is good (run, below). The client
+calls both on an object of its own that is never started, so a check does not touch the bot
+that is on.
 
 ### Turning it on, in order
 
@@ -627,15 +635,104 @@ behaviours' names, and the log: the bot's lines, the newest at the bottom, wrapp
 window, with a scroll bar. The client keeps the last 500 lines.
 
 The profile is the file `obot.toml` in the client's user folder; its format is oBot's and is
-not read by the client. It is read at every start. There is no editor in the game (OPEN): the
-player writes the file with a text editor.
+not read by the client. It is read at every start.
+
+### The Profile page (round 916, OURS)
+
+The player writes the profile in the game. The window has two pages in the same frame and the
+same place: Status (above) and Profile; the button beside Start changes the page and is named
+after the other one. A page of the window and not a window of its own, because the profile
+belongs to the bot and the Start button stays in reach on both pages; and not a panel beside the
+log, because the window is 440x398 and the least view any UI scale leaves is 800x600: both would
+not fit. Built from the client's own parts, since the original has no such window: the System
+window's frame, the message box's 76x24 button, the black edit backdrop of the tax box, the
+chat's scroll bar, the client's question box. The client uses no fixed-width face anywhere, so
+the field has the window's own.
+
+- **The field**: many lines, wrapped at the window's width, with a scroll bar, the wheel, the
+  usual editing keys, selection, copy and paste.
+- **Save** writes the file, then shows the library's verdict in the status line. The file is
+  written whatever the verdict: "Saved, and the profile is good. It is used from the next
+  Start.", or "Saved, but the bot will not start with it: " and the library's words. While the
+  bot is on, both add that the bot that is on keeps the profile it started with. A file that
+  cannot be written: "Not saved: " and why.
+- **Check** shows the verdict and writes nothing.
+- **Example** puts the library's example in the field; when the field holds text that is not
+  the example already, the client's question box asks first.
+- **Revert** reads the file again (with no file: the example again); with changes that are not
+  saved, the question box asks first.
+- **Not saved** / **Saved** is shown at the top right, as the text differs from the file or not.
+- **With no file** the field starts with the example, marked not saved: nothing is written
+  until Save.
+- **Leaving the page or closing the window** keeps the text as it is, for as long as the game
+  runs: nothing is asked and nothing is written. The Status page then says that the Profile
+  page has changes that are not saved, and a Start says in the log that the bot starts with the
+  saved profile. Leaving the game drops text that was not saved.
+- One line under the status line: a saved profile is used from the next Start, and the keys are
+  in the Help window's Bot page (`docs/HELP_BOT.md`, shown only when the library is there).
+- A file changed outside the game is read again when the page is opened, if the field had no
+  changes of its own.
+
+**Keys.** The field is one of the client's text inputs and is treated as the others are: while
+it has the focus, `KeyInput` runs no key of the key map but F1-F12 and PrintScreen (the client's
+rule for every text input: the quick-slot page keys and the screenshot run while a line is
+typed), Enter is a new line and does not open the chat, and Escape gives the focus back to the
+game without closing the window. A press outside the window gives
+the focus back too. The page's buttons take no focus, so a click on one leaves the caret where
+it is.
+
+Run on the render box with the library's Linux build, the lane's server with the usual flags, a
+level 30 character among monsters, real clicks and key events (MEASURED):
+
+- No file: the Status page says "No profile is saved yet: press Profile to write one."; the
+  Profile page holds the example (1257 characters, 46 lines), marked "Not saved", no file on
+  disk. Check: "The profile is good. It is not saved.", still no file. Save: the file is the
+  field's text, byte for byte, "Saved, and the profile is good. It is used from the next Start."
+- Start with it: behaviours protect, loot, hunt, narrator. In 82 s the bot killed 9 monsters,
+  picked up all 18 drops (9 gold, 9 items; the server logged 18 pick-up motions) and used a
+  potion 13 times after the character was hurt by hand (6 health, 7 mana).
+- While the bot was on: a wrong line typed with key events (`[oops`): "Not saved"; Check: "Not
+  right: the profile: invalid table header expected `.`, `]`. It is not saved.", file unchanged;
+  Save: the file has the wrong line, "Saved, but the bot will not start with it: ..."; the bot
+  went on. Stop and Start with that file: "Ended: the profile: invalid table header ..." -- the
+  same words the Check gave. The line taken out with Backspace, Save: good again.
+- Revert with changes: the question box; No keeps the text, Yes reads the file. Example over
+  the player's text: the question box, Yes puts the example in. Text typed and the window
+  closed with its X: the text is there when the window is opened again, the Status page says
+  "Saved; the Profile page has changes that are not saved.", the bot starts with the saved file.
+- Keys, focus in the field: Enter, `i`, `k`, `c`, `m`, `1` and Tab went into the text and opened
+  no window, no chat line and used no quick slot; F2 and F1 changed the quick-slot page (the
+  rule above); Up moved the caret; Escape gave the focus back and the window stayed. The same
+  keys without the focus: `i` opened and closed the inventory, `1` ran quick slot 1, Enter
+  opened the chat line.
+- 800x600, and UI scale 125 % (1280x1024) and 200 % (1600x1200): the window is whole on the
+  screen with all four buttons, the field is typed in, the question box is inside the view.
+- A library without the two methods (round 912's): the page starts empty with "No profile is
+  saved yet. Write one here and Save it.", has Save and Revert only; a profile of two lines
+  typed there and saved ("Saved. It is used from the next Start.") started the bot, which hunted.
+- Cost: `check_profile` on the example took 83-148 microseconds in the client (7 calls), 0-12 in
+  the probe once the library was warm (first call 61). Frame rate with the limit off, the
+  character standing, six readings in each state: 39-40 frames a second with the window closed,
+  with the Status page, with the Profile page, and with the caret in the field. No difference
+  was measured. The bot's step: 2392 steps, mean 22 microseconds, worst 60.
+
+Not shown: copy and paste with the system's clipboard (the tests run without one; the keys are
+the engine's own), and the Help window's Bot page on the screen.
+
+What the library's verdict does not have (it is the library's, the client shows its words): no
+line number; a `[game]` section whose file is not there is called good by `check_profile` (the
+start ends on it later); and with no archives given, the example itself is refused ("[potions]
+needs game.media").
 
 ### For QA
 
 `OPENSRO_QA_BOT_LOG=1` prints each of the bot's lines to the client's log as `BOT: ...`. The
 QA input step `botstate` reports the bot, the System menu's rows and the window as one JSON
-line. `client/tools/probe_obot_library.gd` loads the library with no game and prints what it
-answers and how long `start` and a `step` take.
+line; since round 916 with the profile file's text, whether the library has the two profile
+methods, how many checks were made and their cost, and the Profile page (its text, mark, status
+line, buttons, focus, question box). `client/tools/probe_obot_library.gd` loads the library with
+no game and prints what it answers and how long `start` and a `step` take; `--check` prints the
+example and the verdicts and cost of `check_profile` on a set of profiles.
 
 ## Limits (OPEN)
 
@@ -652,4 +749,6 @@ answers and how long `start` and a `step` take.
   An exported game and Windows, macOS and arm64 were not run: that the library is found beside
   an exported game's executable and loads there is INFERRED from how Godot resolves a library's
   path, not shown.
-- No profile editor in the game.
+- The Profile page is a text field: no syntax colours, no line numbers, no list of the keys
+  beside it (they are in the Help window's Bot page). Text that is not saved is dropped when
+  the game is left.

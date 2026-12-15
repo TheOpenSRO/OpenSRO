@@ -103,16 +103,16 @@ const LINE_H := 14.0
 const LOG_ROWS := 12
 const SCROLL_W := 16.0
 const TEXT_H := 12.0
-## OURS (round 916): the Profile page's rows -- the verdict (four lines: the
-## library's longest sentence, the list of a profile's sections, takes
-## four), the field, two lines of help, the buttons.
+## OURS (round 916): the Profile page's rows -- the field, the verdict
+## under it (four lines: the library's longest sentence, the list of a
+## profile's sections, takes four), one line of help, the buttons.
 const PAGE_BUTTON_GAP := 8.0
-const EDIT_STATUS_Y := 92.0
+const FIELD_Y := 92.0
+const FIELD_H := 162.0
+const EDIT_STATUS_Y := 258.0
 const EDIT_STATUS_LINES := 4
-const FIELD_Y := 150.0
-const FIELD_H := 150.0
 const FIELD_PAD := Vector2(5, 4)
-const HINT_Y := 304.0
+const HINT_Y := 318.0
 const EDIT_BUTTONS_Y := 338.0
 
 const BUTTON_NODE := "BotToggle"
@@ -141,7 +141,7 @@ const PAGE_CAPTION_PROFILE := "Profile"
 const PAGE_CAPTION_STATUS := "Status"
 const MARK_SAVED := "Saved"
 const MARK_UNSAVED := "Not saved"
-const HINT_TEXT := "A saved profile is used from the next Start. A line that starts with # is off. The keys: Help (System menu), the Bot page."
+const HINT_TEXT := "A saved profile is used from the next Start. Keys: Help, Bot page."
 const ASK_EXAMPLE := "Put the example in place of the text in the field?"
 const ASK_REVERT := "Drop the changes and read the saved profile again?"
 
@@ -392,10 +392,7 @@ func _build_profile_page(small: UiLayoutParser.ControlDef, right: float) -> void
 	bar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page_profile.add_child(bar_host)
 	OriginalScroll.attach_cif(_edit, _builder, bar_host, FIELD_H - HudChat.SCROLL_BUTTON.y * 3.0)
-	_hint = _text(_page_profile, HINT_NODE, Rect2(TEXT_X, HINT_Y, right - TEXT_X, (TEXT_H + 1.0) * 2.0 + 2.0))
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.clip_text = false
-	_hint.max_lines_visible = 2
+	_hint = _text(_page_profile, HINT_NODE, Rect2(TEXT_X, HINT_Y, right - TEXT_X, TEXT_H + 2.0))
 	_hint.text = HINT_TEXT
 	# Save and Revert always; Check and Example when the library has them.
 	var row: Array = [[SAVE_NODE, "Save", _on_save]]
@@ -563,7 +560,8 @@ func _on_save() -> void:
 		if verdict == "":
 			_say("Saved, and the profile is good. %s" % _next_start_words())
 		else:
-			_say("Saved, but the bot will not start with it: %s" % verdict)
+			_say("Saved, but the bot will not start with it: %s.%s" % [verdict.trim_suffix("."),
+				" The bot that is on keeps the profile it started with." if int(bot.state) != BotBuiltin.State.OFF else ""])
 	refresh()
 
 ## Check: the verdict, nothing written.

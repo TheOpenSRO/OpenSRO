@@ -258,6 +258,16 @@ stands), the System menu's rows and size when it is open, and the Bot window whe
 `node:OURS_SYSTEM_BTN_BOT`, the window's button `node:BotToggle`. `OPENSRO_QA_BOT_LOG=1` prints
 each of the bot's log lines as `BOT: ...`. The profile is `obot.toml` in the user folder: give the
 run its own (`XDG_DATA_HOME=<dir>`, the file at `<dir>/godot/app_userdata/OpenSRO/obot.toml`).
+Round 916 added the Bot window's Profile page: `node:BotPage` changes the page, the field is
+`node:BotProfileText` (click it, then `type:` and `key:` steps go into it), the buttons
+`node:BotProfileSave`, `node:BotProfileCheck`, `node:BotProfileExample`, `node:BotProfileRevert`,
+the question box's `node:GDR_SIMPLE_BTN_OK` (Yes) and `node:GDR_SIMPLE_BTN_CANCEL` (No).
+`botstate` also gives the file's text (`file`, null when there is none), `can_check`,
+`has_example`, `checks`, `check_last_us`, `check_worst_us`, `unsaved` and `profile_page` (page,
+text, mark, verdict, buttons, focus, caret, scroll, whether the question box is up). `key:space`
+sends a Space without a character, which a text field does not take: use `type:` for a space.
+`probe_obot_library.gd -- --check` prints the library's example and `check_profile`'s verdicts
+and cost.
 `tools/probe_obot_library.gd` (`remote_godot.sh script res://tools/probe_obot_library.gd -- [--force]
 [--media=<Media.pk2>] [--data=<Data.pk2>] [--profile=<file>]`) loads the library with no game and
 prints what it answers, how long `start` and a `step` take and how long until it has read the

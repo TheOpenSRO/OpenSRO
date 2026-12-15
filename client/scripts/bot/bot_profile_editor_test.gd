@@ -298,6 +298,14 @@ func _test_page_no_file() -> void:
 		"the field is in the client's face, wraps, keeps its selection and editing keys, and has no menu")
 	_check((_node(BotWindow.HINT_NODE) as Label).text.contains("used from the next Start") and (_node(BotWindow.HINT_NODE) as Label).text.contains("Help"),
 		"a line says when a saved profile is used and where the keys are explained")
+	var hint := _node(BotWindow.HINT_NODE) as Label
+	var hint_w := _builder.font_at(0).get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiBuilder.FONT_SIZES[0]).x
+	_check(hint_w <= hint.size.x, "and it fits its one row (%d of %d px)" % [int(hint_w), int(hint.size.x)])
+	var field_rect := edit.get_global_rect()
+	var verdict_rect := _node(BotWindow.EDIT_STATUS_NODE).get_global_rect()
+	_check(verdict_rect.position.y >= field_rect.end.y and hint.get_global_rect().position.y >= verdict_rect.end.y
+		and _node(BotWindow.SAVE_NODE).get_global_rect().position.y >= hint.get_global_rect().position.y + _builder.font_at(0).get_height(UiBuilder.FONT_SIZES[0]),
+		"top to bottom: the field, the status line, the help line's text, the buttons, none over another (%s, %s, %s + %d, %s)" % [field_rect, verdict_rect, hint.get_global_rect().position, int(_builder.font_at(0).get_height(UiBuilder.FONT_SIZES[0])), _node(BotWindow.SAVE_NODE).get_global_rect()])
 	_check(_node("OriginalScroll") != null and edit.get_v_scroll_bar().max_value > edit.get_v_scroll_bar().page, "the example is longer than the field: the chat's scroll bar is on it")
 	# Check without saving.
 	tool.check_args.clear()
@@ -327,7 +335,7 @@ func _test_page_no_file() -> void:
 	_press(BotWindow.CHECK_NODE)
 	_check(_verdict() == "Not right: %s. It is not saved." % WRONG_WORDS and _disk() != WRONG, "Check on a wrong text: the library's words, nothing written (%s)" % _verdict())
 	_press(BotWindow.SAVE_NODE)
-	_check(_disk() == WRONG and _mark() == "Saved" and _verdict() == "Saved, but the bot will not start with it: %s" % WRONG_WORDS,
+	_check(_disk() == WRONG and _mark() == "Saved" and _verdict() == "Saved, but the bot will not start with it: %s. The bot that is on keeps the profile it started with." % WRONG_WORDS,
 		"Save on a wrong text: written all the same, and the status line has the library's words (%s)" % _verdict())
 	_check((_node(BotWindow.EDIT_STATUS_NODE) as Label).tooltip_text == _verdict(), "the whole sentence is the line's help too")
 	# NEGATIVE: the same clicks on a good text say good.
