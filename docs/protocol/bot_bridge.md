@@ -354,6 +354,7 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 27
 | Opcode | Request | Payload |
 |---|---|---|
 | `0x0060` | plain attack on a monster | `N + 10` bytes: `name`, `i64 monster id` |
+| `0x0068` | go berserk | `N + 2` bytes: `name` |
 | `0x0072` | skill | `N + 19` bytes: `name`, `i64 skill id`, `i64 target id`, `u8 target type` |
 | `0x006F` | pick up | `N + 10` bytes: `name`, `i64 ground item id` |
 | `0x0028` | revive | 1 byte: `u8 option`: 1 at the return point, 2 where the character lies |
@@ -364,6 +365,9 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 27
   - `0x0060` with one more byte (a target kind: an attack on a player or a pet) reads but is
     reason 3 `only a plain attack on a monster is taken`.
   - Reason 3 otherwise: `the character is dead`; `no such monster in view`.
+- **Berserk** (round 922) is the request the player's key sends. With fewer than five orbs
+  known to be held it is reason 3 `not asked: <n> of 5 orbs held`, as the client's own gate
+  asks nothing then.
 - **Skill** goes through `World3D._cast_skill`, with the client's cooldowns and its own rules
   for who a skill is cast on. `target type`: 0 none, 1 a monster, 3 a player (the character
   itself included: its own character id).
@@ -390,6 +394,7 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 27
 | Opcode | Request | Payload |
 |---|---|---|
 | `0x008A` | use a bag item | `N + 10` bytes: `name`, `i64 bag slot` |
+| `0x008A` | use a bag item on a pet | `N + 15` bytes: `name`, `i64 bag slot`, `u8` 0xC5, `u32 target` |
 | `0x0050` | buy | `N + 14` bytes: `name`, `i64 item id`, `u32 quantity` |
 | `0x7034` | sell | 8 bytes: `u8` 9, `u8 slot` = bag slot + 13, `u16 count`, `u32 npc` (the NPC's unique id) |
 | `0x7034` | deposit in storage | 7 bytes: `u8` 2, `u8 slot` = bag slot + 13, `u8 storage slot`, `u32 npc` |
@@ -403,8 +408,15 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 27
     player`, `<which>` being one of `global_chat`, `reverse_return`, `skill_withdrawal`,
     `crest`, `guild_recall`, `magic_hole`, `fgw_ticket`, `use_on`, `custom_title`,
     `cos_target`, `repair_hammer`, `composite`, `skin_change`.
-  - A use with an option (any bytes after the slot) reads but is reason 3 `only the plain use
-    (no option) is taken`.
+  - A use on a pet (round 922) goes through `HudPanels.use_bag_slot_on_pet`. A pet's potion,
+    food or cure (3/3/1/4, 5, 7, 9 and 3/3/2/7) names one of the character's own pets by its
+    uid, and an ability pet or a guild soldier is reason 3 `that pet cannot take the item`, as
+    the pet window refuses them. A pet revival (3/3/1/6) names the bag slot of a dead pet's
+    item, with the use-on mode's checks: reason 3 `refused (<the client's message key>)`.
+    Reason 3 also: `no pet of the character's has that id`; `the item is not one used on a
+    pet`.
+  - A use with another option reads but is reason 3 `only the plain use and the use on a pet
+    (option 0xC5) are taken`.
   - Reason 3 otherwise: `the bag window is not there`; `the bag slot is empty`; `the character
     is dead`.
 - **Buy, sell, deposit, withdraw, repair** call the senders the client's shop and storage

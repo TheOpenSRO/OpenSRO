@@ -13,6 +13,7 @@ static func entries() -> Array:
 		[DestMoveNet.OP_MOVEMENT_REQUEST, "walk", DestMoveNet.decode_request, BotActions.walk],
 		[WorldNet.OP_MOVE, "stop", WorldNet.decode_move, BotActions.stop],
 		[CombatNet.OP_ATTACK, "attack", CombatNet.decode_attack, BotActions.attack],
+		[CombatNet.OP_BERSERK, "berserk", RequestReader.name_only, BotActions.berserk],
 		[SkillNet.OP_USE, "skill", SkillNet.decode_use, BotActions.skill],
 		[GroundItemsNet.OP_PICK_UP, "pick up", GroundItemsNet.decode_pick_up, BotActions.pick_up],
 		[UseItemNet.OP_USE_ITEM, "use item", UseItemNet.decode_use, BotActions.use_item],

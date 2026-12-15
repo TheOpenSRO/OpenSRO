@@ -7483,6 +7483,68 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-second round: the built-in bot as the game's macro (client only, OURS)
+
+The user asked for the built-in bot to look like the original game's macro window, with the
+game's own art, while keeping the bot's settings. The window's title was to be the server's name
+and "Macro", as the window title and the exit line name the server.
+
+**What is MEASURED and what is OURS.** The words are the archive's text keys, read from the
+render box's Media.pk2 (MEASURED): `UIIT_STT_SRO_MACRO_TITLE` "SRO Macro", the section names
+"Auto-Potion", "Auto-Skills", "Auto-Hunt", "Options" and their "Configure ..." buttons, the
+ranges "30 m" to "100 m" and "All", "Configure Berserk Mode", "In 1 hour" to "In 10 hours",
+"Acquired Skills", "Configure Attack Skills", "Configure Buff Skills", "Hunger", "Resurrect",
+"Save", "Cancel". The icon is `interface\ifcommon\gopro\macro_guide_0.ddj`, a 32x32 clock in the
+gold frame of the item chest's `chest_guide_1.ddj`. That it is the macro's icon is INFERRED from
+its name and look. No layout of the original macro window was read: the arrangement of the
+window and its settings windows is OURS, built from the System and Option windows' parts
+(the big and small buttons, check boxes, radio buttons, tabs, the black edit square).
+`actionwnddata.txt` section 1 uses slots 0-15 and 17 (MEASURED), so the Action window's Macro
+entry takes the free slot 16 with id 1018 (OURS).
+
+**What changed.**
+
+- The Bot window is the **Macro** window, with three tabs: Macro, Status and Profile. Its title is
+  `ClientSettings.server_name()` and " Macro" ("OpenSRO Macro"), else the archive's "SRO Macro".
+  The System row's caption is "Macro", and the Help window's page is "Macro".
+- The Macro page: Auto-Potion, Auto-Skills and Auto-Hunt, each with a box that turns its
+  section on and off and a Configure button, and Options. Each settings window reads the saved
+  profile through the library's new `profile_fields()`. Its Save writes the profile through
+  `profile_text()`, and only after the library's `check_profile()` accepts it. The Macro page
+  writes nothing while the Profile page holds text that is not saved. It says so when the file's
+  comments are dropped. Unticking a section keeps its settings in the window, to be put back.
+- The settings windows (`macro_form.gd`, `macro_skills.gd`, `macro_parts.gd`, `macro_specs.gd`):
+  - Auto-Potion: HP, MP and vigor percentages, Universal and Purification Pills, the pet's HP,
+    hunger and resurrection.
+  - Auto-Skills: acquired skills from the character's known skills, the highest level of each
+    active one, by name and icon. Add, remove and reorder the attack and buff lists.
+  - Auto-Hunt: monsters to hunt, to hunt first, to leave by name or rank. The range is All or 30
+    to 100 m around an X and Y, with **Here** taking the minimap's. Also berserk, the return after
+    some hours, and resurrection (scroll, where the character fell, a wait).
+  - Options: tabs for pickup, town, pets and party.
+- The macro icon (`macro_icon.gd`) sits in the alarm column, slot 3, beside the item chest's, and
+  glows while the bot is on. The Action window's Macro entry and the icon open the window as the
+  System row does.
+- **The game's Auto Potion steps aside** while the bot is on with `[potions]` (its `protect`
+  behaviour): `_auto_potion_can_act` returns false, so the two never drink at once.
+- The bot bridge carries a use of a bag item on a pet (option 0xC5 and a target, as
+  `useitem.gd` decodes the game's own use, through `HudPanels.use_bag_slot_on_pet`) and a berserk
+  request (`0x0068`), refused with fewer than five orbs known to be held, as the client's own gate
+  asks nothing then. `docs/protocol/bot_bridge.md` lists both.
+- `native/obot.pin` moves to oBot `527ba64`, which adds vigor potions, cure pills, the pet's
+  potions, food and revival, berserk, `return_after_minutes`, and `[revive]`'s `scroll` and
+  `wait_seconds`. `docs/HELP_BOT.md` lists them.
+
+**Not done.** The original macro's own screenshot was not seen, so the layout may differ from it.
+Leaving monsters another player is fighting is still open.
+
+**Tests.** New `bot/bot_macro_test.gd`: the specs, the title, the profile calls, the Action
+entry's slot, the Macro page, each settings window's Save, a write refused, Escape, the icon's
+place and glow, and the acquired skills from the archive's tables. `bot_profile_editor_test` and
+`bot_builtin_test` follow the tabs, the caption and the title.
+
+- **Gates:** `check` ALL LOAD (1227), `tests` "ran 471 suite(s), 0 failing"; `bot_macro_test`, `native_gui848_test` ALL PASS alone. In-game QA on the render box (Macro page, each settings window, the Status tab) with oBot 527ba64's library.
+
 ## Nine-hundred-and-twentieth round: the built-in bot reads only real return scrolls (client only, OURS)
 
 The library took every item typed 3/3/3/1 for a return scroll. OpenSRO's server reads such an item

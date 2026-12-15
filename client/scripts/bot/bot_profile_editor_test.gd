@@ -225,6 +225,19 @@ func _open_window() -> void:
 	_win = _panels.call("open_bot_window") as BotWindow
 	for i in 3:
 		await process_frame
+	# Round 922: the window opens on its Macro page; these checks are the
+	# Status and Profile pages'.
+	_opened_on = _win.current_tab() if _win != null else ""
+	if _win != null:
+		_win.show_tab("status")
+
+## The page the window opened on (round 922: "macro").
+var _opened_on := ""
+
+## Round 922: Status and Profile in turn, by their tabs (round 916's one
+## page button).
+func _toggle() -> void:
+	_press(BotWindow.TAB_NODES["status"] if _win.is_profile_page() else BotWindow.TAB_NODES["profile"])
 
 func _node(n: String) -> Control:
 	return _win.find_child(n, true, false) as Control if _win != null else null
@@ -262,25 +275,26 @@ func _answer(yes: bool) -> void:
 func _test_page_no_file() -> void:
 	_setup()
 	await _open_window()
-	_check(_win != null and _shown(BotWindow.PAGE_BUTTON_NODE) and _shown(BotWindow.STATUS_NODE) and not _shown(BotWindow.EDIT_NODE),
-		"the window opens on its Status page, with a Profile button")
+	_check(_win != null and _opened_on == "macro", "round 922: the window opens on its Macro page (%s)" % _opened_on)
+	_check(_win != null and _shown(BotWindow.TAB_NODES["profile"]) and _shown(BotWindow.STATUS_NODE) and not _shown(BotWindow.EDIT_NODE),
+		"its Status tab shows the Status page, with a Profile tab beside it")
 	if _win == null:
 		_teardown()
 		return
-	var page := _node(BotWindow.PAGE_BUTTON_NODE) as BaseButton
+	var page := _node(BotWindow.TAB_NODES["profile"]) as BaseButton
 	var start := _node(BotWindow.BUTTON_NODE) as BaseButton
-	_check((page.get_node("ButtonLabel") as Label).text == "Profile" and page.size == BotWindow.SMALL_BUTTON_SIZE and page.focus_mode == Control.FOCUS_NONE
-		and page.position.x >= start.position.x + start.size.x and page.position.x + page.size.x <= BotWindow.SIZE.x - BotWindow.TEXT_X,
-		"the Profile button is the message boxes' 76x24 button beside Start, inside the frame (%s)" % page.position)
-	_check((_node(BotWindow.FILE_NODE) as Label).text == "No profile is saved yet: press Profile to write one.", "with no file the Status page points to the Profile page")
+	_check((page.get_node("Title") as Label).text == "Profile" and page.size == BotWindow.TAB_SIZE and page.focus_mode == Control.FOCUS_NONE
+		and page.position.y + page.size.y <= start.position.y and page.position.x + page.size.x <= BotWindow.SIZE.x - BotWindow.TEXT_X,
+		"the Profile tab is the skill window's 60x24 tab, above Start, inside the frame (%s)" % page.position)
+	_check((_node(BotWindow.FILE_NODE) as Label).text == "No profile is saved yet: Macro or Profile makes one.", "with no file the Status page points to the Macro and Profile pages")
 	_check(not _b.editor_loaded and not _b.editor_unsaved(), "the page is not filled before it is shown")
 	page.pressed.emit()
 	await process_frame
 	var tool := _tool() as B.FakeBot
 	var edit := _edit()
 	_check(_win.is_profile_page() and _shown(BotWindow.EDIT_NODE) and not _shown(BotWindow.STATUS_NODE) and not _shown(BotWindow.LOG_NODE) and _shown(BotWindow.BUTTON_NODE)
-		and (page.get_node("ButtonLabel") as Label).text == "Status" and _win.size == BotWindow.SIZE,
-		"the Profile page takes the Status page's place in the same window; Start stays, the button now says Status")
+		and bool(page.get_meta("selected")) and not bool(_node(BotWindow.TAB_NODES["status"]).get_meta("selected")) and _win.size == BotWindow.SIZE,
+		"the Profile page takes the Status page's place in the same window; Start stays, and the Profile tab is lit")
 	_check(edit.text == tool.example and _mark() == "Not saved" and _b.editor_unsaved() and _disk() == "<none>",
 		"no file: the field starts with the library's example, marked not saved, and nothing is written")
 	_check(_verdict() == "No profile is saved yet: this is an example. Save it, then Start.", "the status line says so (%s)" % _verdict())
@@ -316,14 +330,14 @@ func _test_page_no_file() -> void:
 	_press(BotWindow.SAVE_NODE)
 	_check(_disk() == tool.example and _mark() == "Saved" and not _b.editor_unsaved() and _verdict() == "Saved, and the profile is good. It is used from the next Start.",
 		"Save: the file holds the field's text, the mark says Saved, the verdict is the library's (%s)" % _verdict())
-	_press(BotWindow.PAGE_BUTTON_NODE)
-	_check(not _win.is_profile_page() and (_node(BotWindow.FILE_NODE) as Label).text == "Saved; it is read at every start. Profile changes it.", "back on the Status page the file line says it is saved")
+	_toggle()
+	_check(not _win.is_profile_page() and (_node(BotWindow.FILE_NODE) as Label).text == "Saved; it is read at every start. Macro and Profile change it.", "back on the Status page the file line says it is saved")
 	start.pressed.emit()
 	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
 	var bot = _b.bot
 	_check(_b.state == BotBuiltin.State.ON and bot != tool and bot.start_args[0] == tool.example, "Save then Start: the bot starts with the example")
 	# While the bot is on: editing and saving are allowed.
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
 	_check(edit.text == tool.example and edit.editable, "with the bot on the page still edits")
 	_typed(tool.example + "[buffs]\nskills = [113]\n")
 	_check(_mark() == "Not saved" and _b.editor_unsaved() and _disk() == tool.example, "a change: marked not saved, the file as it was")
@@ -358,7 +372,7 @@ func _test_page_with_file() -> void:
 		_teardown()
 		return
 	_check((_node(BotWindow.FILE_NODE) as Label).text.begins_with("Saved; it is read at every start."), "with a file the Status page says it is saved")
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
 	var tool := _tool() as B.FakeBot
 	var edit := _edit()
 	_check(edit.text == mine and _mark() == "Saved" and not _b.editor_unsaved() and _verdict() == "This is the saved profile.", "with a file the field holds it, marked Saved")
@@ -424,10 +438,10 @@ func _test_page_with_file() -> void:
 	# Unsaved text is kept: over the other page, a closed window, a new window.
 	var kept := "kept over everything\n[hunt]\n"
 	_typed(kept)
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
 	_check(not _win.is_profile_page() and (_node(BotWindow.FILE_NODE) as Label).text == "Saved; the Profile page has changes that are not saved.",
 		"leaving the page with changes: the Status page says they are not saved")
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
 	_check(edit.text == kept and _mark() == "Not saved", "back on the page the text is there, still marked")
 	(_win.get_node("CloseButton") as BaseButton).pressed.emit()
 	_check(not _win.visible and _b.editor_text == kept and _b.editor_unsaved() and _disk() == mine + "# by hand\n", "closing the window keeps the text and writes nothing")
@@ -438,18 +452,18 @@ func _test_page_with_file() -> void:
 	root.remove_child(_panels)
 	_panels.free()
 	await _open_window()
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
 	_check(_edit().text == kept and _mark() == "Not saved" and _b.editor_unsaved(), "a new window (the world loaded again) has the unsaved text too")
 	# The file written by hand meanwhile: unsaved text wins, a clean field follows the file.
 	_write("# outside\n")
-	_press(BotWindow.PAGE_BUTTON_NODE)
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
+	_toggle()
 	_check(_edit().text == kept and _mark() == "Not saved", "the file changed by hand while the field has changes: the field's text stays")
 	_press(BotWindow.SAVE_NODE)
 	_check(_disk() == kept and _mark() == "Saved", "and Save writes the field over it")
 	_write("# outside again\n")
-	_press(BotWindow.PAGE_BUTTON_NODE)
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
+	_toggle()
 	_check(_edit().text == "# outside again\n" and _mark() == "Saved" and _verdict() == "The file has changed: this is the saved profile.",
 		"the file changed by hand while the field was the saved text: the field shows the new file (%s)" % _verdict())
 	# The file gone: Revert brings the example back, unsaved.
@@ -469,7 +483,7 @@ func _test_old_library_page() -> void:
 		_check(false, "the window builds")
 		_teardown()
 		return
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
 	await process_frame
 	var st := _win.profile_state()
 	_check(st["buttons"] == ["BotProfileSave@41", "BotProfileRevert@135"] and _node(BotWindow.CHECK_NODE) == null and _node(BotWindow.EXAMPLE_NODE) == null,
@@ -553,7 +567,7 @@ func _test_keys() -> void:
 	root.add_child(keys)
 	var sink := KeySink.new()
 	root.add_child(sink)
-	_press(BotWindow.PAGE_BUTTON_NODE)
+	_toggle()
 	await process_frame
 	var edit := _edit()
 	_check(edit.text == "" and not edit.has_focus() and not bool(_panels.call("is_typing")), "the page shown: the field does not take the keyboard by itself")
@@ -642,7 +656,7 @@ func _test_keys() -> void:
 	_click(edit.get_global_rect().get_center())
 	await process_frame
 	_check(edit.has_focus(), "the field has the keyboard again")
-	_click(_node(BotWindow.PAGE_BUTTON_NODE).get_global_rect().get_center())
+	_click(_node(BotWindow.TAB_NODES["status"]).get_global_rect().get_center())
 	await process_frame
 	_check(not _win.is_profile_page() and not bool(_panels.call("is_typing")), "a real click on Status leaves the page, and nothing is typing any more (page %s focus %s hovered %s)" % [_win.is_profile_page(), root.gui_get_focus_owner(), root.gui_get_hovered_control()])
 	root.remove_child(keys)

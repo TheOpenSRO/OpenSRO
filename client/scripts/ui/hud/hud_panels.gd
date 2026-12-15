@@ -957,11 +957,44 @@ signal action_use_requested(action_id: int)
 ## popup; null until then.
 var action_pane: HudActionPane = null
 
+## Round 922 (OURS): the Action window's Macro button (ActionCommands.MACRO),
+## titled `title`, with the Macro icon's art, in the first free slot of the
+## window's first section from slot 16 on (the archive's actionwnddata.txt
+## leaves 16 free there, MEASURED), else from slot 0; null when the section
+## is full or the rows have the button already.
+static func macro_action_entry(rows: Array, title: String) -> ActionWndData.Entry:
+	var taken := {}
+	for r in rows:
+		var e: ActionWndData.Entry = r
+		if e.id == ActionCommands.MACRO:
+			return null
+		if e.section == ActionWndData.SECTION_CONTROL:
+			taken[e.slot] = true
+	var slots := int(ActionWndData.SECTION_SLOTS[ActionWndData.SECTION_CONTROL])
+	var order: Array = range(16, slots) + range(0, mini(16, slots))
+	for s in order:
+		if not taken.has(s):
+			var m := ActionWndData.Entry.new()
+			m.id = ActionCommands.MACRO
+			m.service = 1
+			m.name = "Macro"
+			m.text_key = title
+			m.icon = MacroIcon.ART
+			m.section = ActionWndData.SECTION_CONTROL
+			m.slot = s
+			return m
+	return null
+
 ## Fills GDR_ACTION from the player's actionwnddata.txt (CIFAction::Create).
 func _wire_action_pane(pane: Control) -> void:
 	if pane == null or action_pane != null or _builder == null:
 		return
 	var rows := ActionWndData.load_from(_builder.media_archive())
+	# Round 922 (OURS): the Macro window's button, with the built-in bot.
+	if bot_builtin != null:
+		var macro := macro_action_entry(rows, BotWindow.macro_title(_builder))
+		if macro != null:
+			rows.append(macro)
 	action_pane = HudActionPane.new(_builder, pane, rows)
 	action_pane.use_requested.connect(func(id: int) -> void: action_use_requested.emit(id))
 	action_pane.pick_requested.connect(func(what: Dictionary, icon: Texture2D, source: Control, at: Vector2) -> void:
@@ -5545,10 +5578,20 @@ func _layout_system_window(window: HudWindow) -> void:
 const SYSTEM_BOT_BUTTON := "OURS_SYSTEM_BTN_BOT"
 const SYSTEM_BOT_ROW := 2
 const SYSTEM_BOT_MODEL := "GDR_SYSTEM_BTN_HELP"
-const SYSTEM_BOT_CAPTION := "Bot"
+## Round 922: "Macro", the window being the game's Macro window.
+const SYSTEM_BOT_CAPTION := "Macro"
 ## The client's built-in bot, null when there is none (no library).
-var bot_builtin: Node = null
+## Round 922: with it the main screen shows the Macro icon (MacroIcon).
+var bot_builtin: Node = null:
+	set(value):
+		bot_builtin = value
+		_ensure_macro_icon()
 var _bot_window: BotWindow = null
+## Round 922 (OURS): the Macro window's icon in the alarm column, null
+## without the built-in bot; and where the character stands as the minimap
+## shows it (World3D sets it), for the Macro window's hunting range.
+var macro_icon: MacroIcon = null
+var bot_where_now: Callable
 
 func _add_system_bot_button(window: HudWindow) -> bool:
 	if window.node(SYSTEM_BOT_BUTTON) != null:
@@ -5584,6 +5627,9 @@ func open_bot_window() -> BotWindow:
 			remove_child(window)
 			window.queue_free()
 			return null
+		window.known_skills = macro_known_skills
+		window.where_now = func() -> Variant:
+			return bot_where_now.call() if bot_where_now.is_valid() else null
 		window.centre()
 		window.hide()
 		window.closed.connect(func() -> void:
@@ -5598,6 +5644,59 @@ func open_bot_window() -> BotWindow:
 ## The Bot window when it is on screen, else null.
 func bot_window() -> BotWindow:
 	return _bot_window if _bot_window != null and _bot_window.visible else null
+
+## Round 922: the Macro icon's click and the Action window's Macro button:
+## the window opens, or closes when it is open. Says which.
+func toggle_bot_window() -> String:
+	if bot_window() != null:
+		_bot_window.hide()
+		UiSounds.window_toggled(false, _interface_shown(), "macro window")
+		return "macro window closed"
+	return "macro window open" if open_bot_window() != null else "no macro window"
+
+## Round 922: the Macro icon, when the built-in bot is there.
+func _ensure_macro_icon() -> void:
+	if bot_builtin == null or _builder == null:
+		if macro_icon != null:
+			macro_icon.visible = false
+		return
+	if macro_icon == null:
+		macro_icon = MacroIcon.new(_builder)
+		HelpTips.set_tip(macro_icon, BotWindow.macro_title(_builder))
+		macro_icon.clicked.connect(func() -> void: toggle_bot_window())
+		add_child(macro_icon)
+	macro_icon.bot = bot_builtin
+	macro_icon.visible = true
+	macro_icon.place()
+
+## Round 922 (OURS): the character's acquired skills for the Macro window's
+## Configure Auto-Skills, in the skill window's order: each skill of the
+## race's tables the character has learned and casts (Basic_Activity not 0:
+## a passive is never cast), with its name, its icon, the id of the highest
+## level it knows and every level's id.
+func macro_known_skills() -> Array:
+	_load_skill_catalog()
+	var out: Array = []
+	var seen := {}
+	for key in _skill_grid:
+		for entry in _skill_grid[key]:
+			var bs: SkillDataReader.BaseSkill = entry
+			if bs == null or bs.activity == 0 or seen.has(bs.base_id):
+				continue
+			var best := -1
+			for i in bs.level_ids.size():
+				if _skill_known.has(int(bs.level_ids[i])):
+					best = i
+			if best < 0:
+				continue
+			seen[bs.base_id] = true
+			var name := _resolve_any(bs.name_code)
+			if name == "":
+				name = bs.basic_code
+			var path := skill_icon_path(int(bs.level_ids[best]))
+			out.append({"id": int(bs.level_ids[best]), "ids": bs.level_ids, "name": name,
+				"icon": _builder.load_texture(path) if path != "" and _builder != null else null})
+	return out
 
 ## Moves a built control, and the rect the settling pass restores with it.
 static func _move_authored(node: Control, at: Vector2) -> void:
@@ -5862,6 +5961,10 @@ func _escape_close() -> bool:
 	if world_map != null and is_instance_valid(world_map) and world_map.visible:
 		world_map.hide()
 		UiSounds.window_toggled(false, _interface_shown(), "Escape: world map")
+		return true
+	# Round 922 (OURS): a Macro settings window first, then the window.
+	if _bot_window != null and _bot_window.close_settings():
+		UiSounds.window_toggled(false, _interface_shown(), "Escape: macro settings")
 		return true
 	# Round 912 (OURS): the Bot window closes as a window does; the bot it
 	# shows goes on.
@@ -7597,6 +7700,40 @@ func use_bag_slot_plain(slot: int) -> String:
 	if special != "":
 		return "this item's use opens a box or a mode in the client (%s); the bridge confirms nothing for the player" % special
 	_use_bag_item_plain(slot, item_id)
+	return ""
+
+## Round 922 (OURS, the bot bridge): bag `slot` used on a pet -- "" when it
+## was sent, else why not. Two forms, each sent as the client sends it:
+## - a pet's potion, food or cure (UseItemNet.is_cos_target_item) names one
+##   of the character's own pets by its uid, with the pet window's refusal
+##   of an ability pet and a guild soldier (World3D._use_cos_item);
+## - a pet revival (3/3/1/6) names the bag slot of a dead pet's item, with
+##   the use-on mode's checks (use_on_check; World3D._on_use_on_requested).
+func use_bag_slot_on_pet(slot: int, target: int) -> String:
+	var item_id := _bag_item_id_at_slot(slot)
+	if item_id < 0:
+		return "the bag slot is empty"
+	if player_dead:
+		return "the character is dead"
+	var char_name := String(NetClient.current_character_name)
+	if char_name == "":
+		return "no character"
+	var types := item_types(item_id)
+	if UseItemNet.is_cos_target_item(types):
+		var data: CosNet.Data = NetClient.cos_own.get(target)
+		if data == null:
+			return "no pet of the character's has that id"
+		var kind := CosNet.client_kind(data.kind)
+		if kind == 2 or kind == 4:
+			return "that pet cannot take the item"
+	elif types.size() >= 4 and types[0] == 3 and types[1] == 3 and types[2] == 1 and types[3] == 6:
+		var why := use_on_check(slot, target)
+		if why != "":
+			return "refused (%s)" % why
+	else:
+		return "the item is not one used on a pet"
+	UiSounds.expect_use(types)
+	NetClient.use_item_option(char_name, slot, UseItemNet.OPTION_COS_TARGET, target)
 	return ""
 
 ## A click on an inventory item. LEFT (released, no Ctrl/Shift/Alt): pick it

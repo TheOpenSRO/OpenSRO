@@ -1,41 +1,89 @@
-# The bot
+# The macro
 
 This page is listed only when the bot's library (oBot's, a separate and optional file) is beside
-the game. The bot then plays your character for you inside the game: it hunts, picks up, drinks
+the game. The macro then plays your character for you inside the game: it hunts, picks up, drinks
 potions, keeps buffs on, and more, as its **profile** says. It is never on by itself.
 
-## The Bot window
+## Opening it
 
-Escape -> System -> **Bot**.
+- The clock icon on the screen, beside the item chest's icon, opens and closes the Macro window.
+  It glows while the macro is on.
+- The **Macro** entry in the Action window does the same.
+- Escape -> System -> **Macro**.
 
-- **Start / Stop** turns the bot on and off. The game asks the server first; a server that allows
-  no bots refuses, and the window says so. While the bot is on, "Bot on" stays on the screen, and
-  you can still play by hand.
-- **Status** page: the status, where the profile file is, what the bot is set to do
+The window's title is the server's name followed by "Macro", such as "OpenSRO Macro". Closing
+the window does not stop the macro.
+
+## The Macro window
+
+- **Start / Stop** turns the macro on and off. The game asks the server first; a server that
+  allows no bots refuses, and the window says so. While the macro is on, "Bot on" stays on the
+  screen, and you can still play by hand.
+- **Macro** page: **Auto-Potion**, **Auto-Skills** and **Auto-Hunt**, each with a box that turns
+  it on and off and a **Configure** button that opens its settings, and **Options** for picking
+  up, going to town, the pets and the party. A change is saved to the profile at once, and it is
+  used from the next **Start**.
+- **Status** page: the status, where the profile file is, what the macro is set to do
   (Behaviours), the figures of the run, and its log, the newest line at the bottom. The figures
-  are the time the bot has run, the kills, the experience and gold earned, what was picked up,
+  are the time the macro has run, the kills, the experience and gold earned, what was picked up,
   the items used and the deaths; after the first minute an hourly rate follows, such as
   `(450/h)`. They stay after **Stop** until the next **Start**.
-- Once the bot knows your character's skills, its log lists them as a profile names them: each
+- Once the macro knows your character's skills, its log lists them as a profile names them: each
   skill's name, the highest level known, and its id.
-- **Profile** page: the profile's text, to write in the game (below). **Status** brings the first
-  page back.
-- Closing the window does not stop the bot.
+- **Profile** page: the profile's text, to write by hand (below).
 
-## Writing the profile
+## The Macro page
+
+- Unticking **Auto-Potion** or **Auto-Hunt** keeps its settings in the window: ticking it again
+  brings them back. Settings saved while the box is unticked are kept the same way, and used once
+  it is ticked.
+- **Auto-Skills** holds the attack skills, which Auto-Hunt uses, and the buff skills. Ticking it
+  with none chosen opens its settings.
+- The page writes the whole profile file anew. A comment (a `#` line) in the file is not kept,
+  and the page says so when it drops one.
+- While the **Profile** page holds text that is not saved, the Macro page changes nothing: save
+  or revert that text first.
+- With no profile saved yet the page shows the example's settings, and the first change saves
+  them as the profile.
+
+**Configure Auto-Potion**: HP and MP potions under a percentage; vigor potions under a
+percentage of HP or of MP; Universal and Purification Pills for the states they cure; and for a
+pet, HP potions under a percentage, food under a hunger percentage, and resurrection. While the
+macro runs with Auto-Potion on, the game's own Auto Potion (in the Option window) drinks nothing,
+so the two never drink at once. With Auto-Potion off, or the macro stopped, the game's Auto
+Potion works as it is set.
+
+**Configure Auto-Skills**: the character's acquired skills on the left; **Add >**,
+**< Remove**, **Up** and **Down** fill the attack list and the buff list on the right. The
+attack list's first skill is preferred. The list of acquired skills fills once the game has the
+character's skills.
+
+**Configure Auto-Hunt**: the monsters to hunt (a name, several separated by commas, or `any`),
+the ones to hunt first, the ones to leave alone by name and by rank, and the hunting range:
+**All**, or 30 to 100 m around an X and Y as the minimap shows them. **Here** writes in the X and
+Y the minimap shows now; in a dungeon the minimap shows none, so type them. Then berserk, the
+return to town after a number of hours, and what a dead character does.
+
+**Configure Options**: four tabs. **Auto-Pickup** (what to leave lying, and whether the pet
+alone picks up), **Go to town** (the NPC, repair, what to sell and what to keep in stock),
+**Pets** and **Party**.
+
+Each setting is one of the profile's keys below.
+
+## Writing the profile by hand
 
 The profile is a text of sections. The **Profile** page holds it:
 
-- **Save** writes it (the file `obot.toml` in the game's user folder) and says whether the bot
+- **Save** writes it (the file `obot.toml` in the game's user folder) and says whether the macro
   will start with it. It is saved either way, so you can stop half-way; a profile that is not
-  right keeps the bot from starting, with the same words.
+  right keeps the macro from starting, with the same words.
 - **Check** says the same without saving.
 - **Example** puts a profile to start from in the field: it hunts anything with the plain
   attack, picks up, and drinks potions. It asks first when the field holds other text.
 - **Revert** reads the saved profile again. It asks first when that drops changes.
 - **Not saved** at the top right means the field differs from what is saved. The text stays in
   the field when you leave the page or close the window, until the game is closed.
-- A saved profile is used from the next **Start**. A bot that is on keeps the profile it
+- A saved profile is used from the next **Start**. A macro that is on keeps the profile it
   started with.
 - With no profile saved yet the field starts with the example: **Save**, then **Start**.
 - While you type in the field the game's keys do nothing (but F1-F12 and PrintScreen). Escape,
@@ -66,7 +114,7 @@ mana_below = 30
 
 ## The sections and their keys
 
-**[hunt]** -- fight monsters.
+**[hunt]** -- fight monsters (Auto-Hunt).
 
 - `monsters`: a monster's name, several separated by commas (`"Mangyang, Wolf"`), or `"any"`
   (the default). A monster that strikes the character is fought whatever its name.
@@ -82,8 +130,11 @@ mana_below = 30
   the monster, the preferred first, by their name as the game shows it or by their id (the log
   lists your character's). A name uses the highest level of the skill your character knows.
   `reuse_seconds` goes before the reuse time in the game files. Without any, the plain attack.
+- `berserk = true`: go berserk whenever the gauge is full in a fight.
+- `return_after_minutes = 60`: after this many minutes, read a return scroll and hunt no more.
+  Potions, buffs and pets go on.
 
-**[loot]** -- pick up what drops.
+**[loot]** -- pick up what drops (Options, Auto-Pickup).
 
 - `gold_only = true`: pick up gold and leave every item.
 - `skip = [4]`: item ids to leave lying.
@@ -96,16 +147,27 @@ mana_below = 30
   **[pets]**); the character picks up only while it is not. The default, `"both"`, has the two
   pick up.
 
-**[potions]** -- drink a potion under a percentage.
+**[potions]** -- drink and cure (Auto-Potion).
 
-- `health_below = 60`, `mana_below = 30`.
+- `health_below = 60`, `mana_below = 30`: an HP or MP potion under this percentage.
+- `vigor_health_below = 40`, `vigor_mana_below = 20`: a vigor potion, which restores both, under
+  this percentage of health or of mana.
+- `universal_pill = true`: a Universal Pill while frozen, frostbitten, shocked, burning, poisoned
+  or a zombie.
+- `purification_pill = true`: a Purification Pill against the other states it ends, such as
+  sleep, root, slowness, fear and bleeding (not stun). After one it waits 20 seconds, the pill's
+  reuse time.
+- `pet_health_below = 50`: a pet HP potion for a fighting pet, a ride or a transport under this
+  percentage of its health.
+- `pet_hunger_below = 30`: feed a growing pet when its hunger gauge is under this percentage.
+- `pet_revival = true`: bring a dead pet back with a revival potion.
 
-**[buffs]** -- keep buffs on the character.
+**[buffs]** -- keep buffs on the character (Auto-Skills).
 
 - `skills = ["Castle Shield", 113]`: the skills whose buff is kept on, by name or id, as for
   **[hunt]**.
 
-**[town]** -- go to town when supplies run low or the bag fills.
+**[town]** -- go to town when supplies run low or the bag fills (Options, Go to town).
 
 - `stock = [{ item = 4, at_least = 5, up_to = 50 }]`: items to keep, by id. With fewer than
   `at_least` the character reads a return scroll, and in town buys up to `up_to`. Keep the
@@ -117,11 +179,13 @@ mana_below = 30
 - `max_stacks = 40`: also go to town when the bag holds this many stacks.
 - After the visit the hunt walks back to its `area`.
 
-**[revive]** -- a dead character asks to be revived at its return point.
+**[revive]** -- a dead character asks to be revived at its return point (Auto-Hunt).
 
 - `at_present_point = true`: where it lies instead.
+- `scroll = true`: read a resurrection scroll first, once a death, when the bag holds one.
+- `wait_seconds = 30`: lie this many seconds first, for another player to revive the character.
 
-**[party]** -- parties.
+**[party]** -- parties (Options, Party).
 
 - `accept`: whose invitations are accepted: `"nobody"` (the default), `"friends"` or
   `"everybody"`. The others are declined.
@@ -131,7 +195,7 @@ mana_below = 30
 - `exp_share`, `item_share`, `anyone_invites` (`true` or `false`): the kind of party the
   character forms.
 
-**[pets]** -- pets.
+**[pets]** -- pets (Options, Pets).
 
 - `call = [9001, 9002]`: the ids of the items whose pets to call out.
 - `attack = true`: the fighting pet attacks each monster the character lands a blow on.
