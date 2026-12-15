@@ -186,6 +186,77 @@ func close() -> void:
 	hide()
 	queue_free()
 
+# --- The message box's drag strip (round 909) --------------------------------
+#
+# READ: every CIFMessageBox drags. Its Create (c:0x63e380) adds, after the
+# caption static (id 1000, class 0xee9720), a CIFDragableArea (class
+# 0xeea6bc, id 0x3e9, kept at +0x7c4), and its re-layout c:0x63b420 -- run at
+# the end of Create and on every resize (vslot_021 c:0x63b5e0) -- puts it at
+# (10, 0) of the box, the width less 21 (`add edi,0xffffffeb`) by 0x22 high:
+# the frame's top band, the caption's row, button-free on every purpose. A
+# left press there grabs the box (CIFDragableArea::vslot_030 c:0x6a1980: the
+# pointer less the box's corner), each motion moves the box to the pointer
+# less that grab (vslot_017 c:0x6a1a30, message 0x200, through the box's
+# MoveTo 0x98, unclamped), the release lets it go (vslot_029 c:0x6a1a00). A
+# box is made afresh at each open (CMessageBoxManager c:0x6ec5d0 creates it
+# and places it), so a dragged box never carries its place to the next one.
+# Here: a bare STOP control on that rect, the box's last child (over the
+# frame and caption, which ignore the mouse; nothing interactive sits there).
+
+const DRAG_STRIP_X := 10.0
+const DRAG_STRIP_WIDTH_LESS := 21.0
+const DRAG_STRIP_HEIGHT := 0x22
+
+## The strip, once add_drag_strip has made it.
+var drag_strip: Control
+## A drag is held, and the grab point (the pointer less the box's corner).
+var dragging := false
+var _drag_grab := Vector2.ZERO
+
+## Emitted when a drag lets go, with the box's corner.
+signal dragged(at: Vector2)
+
+## Puts CIFMessageBox's drag strip on the box (READ, above).
+func add_drag_strip() -> Control:
+	if drag_strip != null and is_instance_valid(drag_strip):
+		return drag_strip
+	drag_strip = Control.new()
+	drag_strip.name = "DragStrip"
+	drag_strip.mouse_filter = Control.MOUSE_FILTER_STOP
+	drag_strip.gui_input.connect(_on_drag_strip_input)
+	add_child(drag_strip)
+	_lay_drag_strip()
+	resized.connect(_lay_drag_strip)
+	return drag_strip
+
+## c:0x63b420's rect at the box's size now.
+func drag_strip_rect() -> Rect2:
+	return Rect2(DRAG_STRIP_X, 0.0, maxf(size.x - DRAG_STRIP_WIDTH_LESS, 0.0), DRAG_STRIP_HEIGHT)
+
+func _lay_drag_strip() -> void:
+	if drag_strip == null or not is_instance_valid(drag_strip):
+		return
+	var r := drag_strip_rect()
+	drag_strip.position = r.position
+	drag_strip.size = r.size
+
+func _on_drag_strip_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.pressed:
+			dragging = true
+			_drag_grab = mb.global_position - global_position
+		elif dragging:
+			dragging = false
+			print("%s: dragged to %s" % [name, position])
+			dragged.emit(position)
+		drag_strip.accept_event()
+		return
+	var mm := event as InputEventMouseMotion
+	if mm != null and dragging:
+		global_position = mm.global_position - _drag_grab
+		drag_strip.accept_event()
+
 ## The `<sml2>` markup the PML strings carry (MEASURED in textuisystem:
 ## `<sml2>`, `<font color="a,r,g,b">`, `</font>`, `<br>`), as BBCode for a
 ## RichTextLabel. The four numbers are A, R, G, B (MEASURED, round 714's
