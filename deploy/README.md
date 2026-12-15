@@ -1693,7 +1693,7 @@ read from its gateway and GlobalManager (docs/protocol/opcodes/login.md, "The lo
 | `-login-failure-tolerance` | `OPENSRO_LOGIN_FAILURE_TOLERANCE` | 3 | wrong passwords an account name may have (1-100). The client shows "Out of a maximum of 3 attempts, you have used N". The one that reaches it closes the connection. Retail's `LoginFailureTolerance`, code default 3. |
 | `-login-failure-block-min` | `OPENSRO_LOGIN_FAILURE_BLOCK_MIN` | 10 | minutes the automatic login block lasts after that (0-525600; 0 raises none, as the reference package's server.cfg has it). Retail's `LoginFailureBlockTimeMin`, code default 10. |
 | `-login-punishment-guide` | `OPENSRO_LOGIN_PUNISHMENT_GUIDE` | "Too many wrong passwords. Please try again later." | the reason the automatic block shows the player, under retail's "Account Ban Reason:" (1-511 bytes). Retail's `LoginPunishmentGuide`. |
-| `-max-users-per-ip` | `OPENSRO_MAX_USERS_PER_IP` | 0 (off) | accounts logged in from one address at once; past it the login is refused with retail's "insufficient IP" message and the connection closed. Retail's `MaxUserForNonePCBangIP`. Leave it off for a LAN party or a bot swarm (`server/cmd/swarm` logs everything in from one address). |
+| `-max-users-per-ip` | `OPENSRO_MAX_USERS_PER_IP` | 0 (off) | accounts logged in from one address at once; past it the login is refused with retail's "insufficient IP" message and the connection closed. Retail's `MaxUserForNonePCBangIP`. Leave it off for a LAN party or a bot swarm (`server/cmd/swarm` logs everything in from one address). Behind a proxy every player has the proxy's address unless `-proxy-trusted` is set ("Behind a proxy" below). |
 
 A bad value stops the server at startup with the reason; a non-numeric env value logs a WARN and
 keeps the default.
@@ -1733,6 +1733,61 @@ its `end_at` to `now()`.
 start: each blocked account becomes a block with no end whose reason is its `block_reason`, and the
 flag is cleared, once. The two old columns stay but nothing reads them; setting `blocked = true`
 no longer blocks anyone -- use `/block` or insert a row as above.
+
+## Behind a proxy: players keep their own address (round 901, off by default)
+
+With a proxy in front of the server -- OpenFilter: players connect to the filter on `:15779`, the
+filter to the server on `127.0.0.1:15778` -- the server sees every player at the proxy's address:
+every log line, `-max-users-per-ip` (one player would fill the limit for everyone) and the `login`
+lines. `-proxy-trusted` gives each player their own address back by reading the PROXY protocol
+version 2 header the proxy sends first on each of its connections (OURS: the original game has
+nothing like it; the format is docs/protocol/PACKET_FORMAT.md, "Before the first frame").
+
+| Flag (env) | Default | What |
+|---|---|---|
+| `-proxy-trusted` (`OPENSRO_PROXY_TRUSTED`) | empty: off | comma-separated CIDRs or plain addresses of the proxies, e.g. `127.0.0.1/32` for a filter on the same host, or `10.0.0.5,10.0.0.6` |
+
+What it does:
+
+- A connection from a listed address **must** start with the header, whole, within 5 seconds. A
+  PROXY header's source address becomes the player's address everywhere: the session's address in
+  every log line (`session connected addr=...`), `-max-users-per-ip`, the `login ... ip=...` lines,
+  and the address a `-role front` hands its world hosts. A LOCAL header (a proxy's own check)
+  keeps the proxy's address. An IPv4 player the proxy names in IPv6-mapped form counts as IPv4.
+- No header, a broken one, a version 1 (text) one, a UDP or UNIX one, one longer than 1024 bytes,
+  or nothing within 5 s: the connection is closed before it becomes a session, with one WARN
+  `PROXY header refused, closing the connection peer=<proxy> err=...`, and counted in
+  `opensro_gateway_disconnects_total{reason="proxy_header"}`.
+- A connection from any other address is served exactly as before and never read for a header:
+  a header sent from there is just bytes the game's framing does not take, so nobody outside the
+  list can claim an address.
+- Each proxied connection logs the proxy once at Debug:
+  `connection via a trusted proxy addr=<player> via=<proxy>`.
+- It applies to `-addr` (with or without TLS: the header comes first, then the TLS handshake),
+  to the retail listeners (`-retail-gateway-addr`, `-retail-agent-addr`; OpenFilter fronts them in
+  its `opaque` mode) and to `-role front`. Not to the pack server (`-client-packs-listen`: with the
+  filter in front, the filter serves the packs itself), `/metrics` or `-pprof-addr`.
+
+**Switch the two halves on together.** A listed address that sends no header is refused, and a
+server without the flag takes the filter's header for the start of a 2,573-byte frame (its first
+bytes `0D 0A`) and never reads the client's own, so either half alone shuts every player out.
+In one short window:
+
+```sh
+# 1. stop the filter (players cannot connect for the next minute)
+# 2. restart the server with the flag, e.g. -addr=127.0.0.1:15778 -proxy-trusted=127.0.0.1/32
+# 3. in openfilter.toml, on the listener in front of the server:  proxy_header = true
+#    (openfilter check -c openfilter.toml warns that the server must read the header: it does now)
+# 4. start the filter, then check the server's log: players' own addresses, not 127.0.0.1
+grep -E 'session connected|msg=login' logs/opensro.log | tail
+```
+
+Anything else that connects straight to the server's port **from a listed address** -- a bot, a
+swarm, a health probe on the same host -- is refused once the flag is on (WARN as above): point it
+at the filter's port instead.
+
+**Rollback:** remove `-proxy-trusted` (or set it empty) and set `proxy_header = false` (or remove
+the line), then restart both, the same way. The server behaves exactly as before round 901.
 
 ## The full map (round 660)
 

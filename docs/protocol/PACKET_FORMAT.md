@@ -74,6 +74,27 @@ gated behind an optional trailer.
 not-yet-updated 5-byte `Size(2)+Opcode(2)+Security(1)` layout -- bringing it in line with this real
 6-byte, four-field layout is next up now that both size and order are confirmed.)
 
+## Before the first frame: a trusted proxy's PROXY v2 header (round 901, OURS)
+
+The original game has nothing like this. With `-proxy-trusted` set (deploy/README.md, "Behind a
+proxy"), a connection to a player listener from one of the listed proxies (OpenFilter with
+`proxy_header = true`) carries, before anything else, a PROXY protocol version 2 header (HAProxy's
+public specification, section 2.2) naming the player's own address:
+
+| Bytes | Field | What the server takes |
+|---|---|---|
+| 12 | signature `0D 0A 0D 0A 00 0D 0A 51 55 49 54 0A` | must match, or the connection closes |
+| 1 | version (high nibble) and command (low) | version 2; command 1 PROXY (use the source) or 0 LOCAL (keep the peer's address) |
+| 1 | family and transport | PROXY: `0x11` TCP over IPv4 or `0x21` TCP over IPv6 only; LOCAL: any |
+| 2 | length, big-endian | at most 1024 (OURS), or the connection closes before the rest is read |
+| 12 / 36 | source and destination address, source and destination port | the source is the player; an IPv6-mapped IPv4 source is taken as IPv4 |
+| rest | TLVs | skipped |
+
+The whole header must arrive within 5 s. Then the session's own frames follow as above, or the TLS
+handshake first when the listener serves TLS. A connection from any other address is never read
+for a header (`server/internal/proxyproto`; the listeners: `server/internal/gateway`,
+`server/internal/relay` front).
+
 ## Session crypto
 
 The original protocol negotiates a per-session key exchange (documented publicly as a

@@ -33,6 +33,7 @@ in `deploy/README.md`.
 | `-in-memory` | — | run with in-memory stores instead of PostgreSQL (QA renders, tests, local play; nothing survives a restart) |
 | `-qa-seed-jobs` | — | QA only, needs `-in-memory` (round 864 follow-up, OURS): a file of `timed,<char>,<type>,<sub>,<ref>,<key>,<started>,<ends>,<v1>,<v2>,<v3>,<v4>` and `skill,<char>,<skill>,<item>,<until>` rows (RFC 3339 times) put into the timed-job and item skill-job stores before the server serves, so a lane server can stand in for a character's kept state (`session.SeedQAJobs`). The boot log says `QA jobs seeded` |
 | `-tls-cert` / `-tls-key` | — | serve TLS on the gateway instead of plain TCP |
+| `-proxy-trusted` | `OPENSRO_PROXY_TRUSTED` | **default empty, off** (round 901, OURS): comma-separated CIDRs or addresses of the proxies in front (OpenFilter), e.g. `127.0.0.1/32`. A connection from one of them must open with a PROXY protocol v2 header, whose source becomes the player's address (logs, `-max-users-per-ip`, login lines); one without is closed. On `-addr`, the retail listeners and `-role front`. Switch it on together with the proxy's header (deploy/README.md, "Behind a proxy") |
 | `-leveldata-csv` | `OPENSRO_LEVELDATA_CSV` | the EXP curve (`export-leveldata`); **without it characters never level** |
 | `-skills-csv` | `OPENSRO_SKILLS_CSV` | skill reference data (`export-refdata`), in-memory mode; PostgreSQL imports it instead |
 | `-items-csv` | `OPENSRO_ITEMS_CSV` | item reference data (`export-refdata`), in-memory mode; PostgreSQL imports it instead |
