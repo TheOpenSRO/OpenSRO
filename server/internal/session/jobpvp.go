@@ -326,6 +326,14 @@ type pvpOutcome struct {
 
 // pvpApply lands hits on t, tells the zone and settles a death.
 func pvpApply(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTarget, hits []pvpHit) pvpOutcome {
+	return pvpApplyBy(ctx, d, attacker, uint32(attacker.CharacterID), t, hits)
+}
+
+// pvpApplyBy is pvpApply with the striker named in OpPlayerStruck: the
+// attacker's own uid, or (round 899, cospvp.go) the uid of its COS whose blow
+// it is -- the battle, the PK books and the death count against the owner,
+// as s:0x4e6590 takes a COS killer's owner.
+func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, striker uint32, t pvpTarget, hits []pvpHit) pvpOutcome {
 	var out pvpOutcome
 	out.blocked = true
 	for _, h := range hits {
@@ -427,7 +435,7 @@ func pvpApply(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTar
 	if t.cos != nil {
 		kind = 2
 	}
-	msg := binary.LittleEndian.AppendUint32(nil, uint32(attacker.CharacterID))
+	msg := binary.LittleEndian.AppendUint32(nil, striker)
 	msg = append(msg, kind)
 	msg = binary.LittleEndian.AppendUint32(msg, t.uid)
 	msg = binary.LittleEndian.AppendUint32(msg, uint32(int32(out.total)))

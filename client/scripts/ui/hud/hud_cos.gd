@@ -695,7 +695,9 @@ func refresh_trade() -> void:
 # --- commands -------------------------------------------------------------------
 
 ## The command PgUp runs on a kind (0x811350): unsummon (4) for a pet,
-## terminate (5) otherwise.
+## terminate (5) otherwise. client_kind is the entry's kind (cos_kind), not a
+## TypeID4: CosNet.client_kind of a client kind reads a pickup pet (2) as a
+## transport (round 899).
 static func pgup_command(client_kind: int) -> int:
 	return HudCosCommand.CMD_UNSUMMON if client_kind == 2 or client_kind == 3 else HudCosCommand.CMD_TERMINATE
 

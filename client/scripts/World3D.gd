@@ -15778,6 +15778,8 @@ func _release_pending_pvp() -> void:
 	_pvp_target = {"kind": kind, "id": id, "skill": int(a["skill"]), "retries": int(a.get("retries", 0))}
 	_pvp_last = _pvp_target
 	var skill_id := int(a["skill"])
+	# Round 899: the owner's offensive action begins: the attack pets join.
+	_pets_join_pvp(kind, id)
 	if skill_id == 0:
 		print("World3D: %s %d in reach -- swinging" % ["COS" if kind == JobPvpNet.TARGET_COS else "player", id])
 		NetClient.attack_player(NetClient.current_character_name, id, kind)
@@ -15896,8 +15898,13 @@ func _on_player_struck(d: Dictionary) -> void:
 	var mine := attacker == (_own_id() & 0xffffffff) and _own_id() >= 0
 	if not on_cos and target == _selected_character and int(d["max_hp"]) > 0:
 		_set_target_hp(int(d["hp"]), int(d["max_hp"]))
+	if bool(d["died"]):
+		_cos_targets_died(JobPvpNet.TARGET_COS if on_cos else JobPvpNet.TARGET_CHARACTER, target)
 	if mine:
 		return
+	# Round 899: a pet's blow names the pet (cospvp.go): it swings.
+	if _cos_bodies.has(attacker):
+		_cos_play(attacker, BsrReader.AnimationEntry.TYPE_ATTACK)
 	var striker := _other_by_uid(attacker)
 	if striker >= 0:
 		var gait: Dictionary = _other_gaits.get(striker, {})
@@ -37292,7 +37299,10 @@ func _run_key_action(action: String, arg: int) -> String:
 				"pet_ride": cmd = HudCosCommand.CMD_RIDE
 				"pet_attack": cmd = HudCosCommand.CMD_ATTACK
 				"pet_follow": cmd = HudCosCommand.CMD_FOLLOW
-				"pet_unsummon": cmd = HudCos.pgup_command(CosNet.client_kind(_hud_cos.cos_kind(_hud_cos.current_uid())))
+				# Round 899: cos_kind is already the client kind (0-4); mapped
+				# again, a pickup pet (2) read as a transport (1) and PgUp ran
+				# terminate, which a pet ignores -- nothing was sent.
+				"pet_unsummon": cmd = HudCos.pgup_command(_hud_cos.cos_kind(_hud_cos.current_uid()))
 				"pet_ai": cmd = HudCosCommand.CMD_AI
 			_hud_cos.run_command(cmd)
 			return "COS command %d on %d" % [cmd, _hud_cos.current_uid()]
@@ -42624,7 +42634,8 @@ var _qa_cos_trace := OS.get_environment("OPENSRO_QA_COS_TRACE") != ""
 ## consumable on the first COS, OPTION_COS_TARGET), ride / dismount (the
 ## first ride or transport), unsummon / terminate / follow (the first COS of
 ## that kind), name=<text> (the first pet), pick=<flags> (the first ability
-## pet's pickup settings), walk=<deg> (the QA walk's heading; walk=off),
+## pet's pickup settings), ai=<0|1> (round 899: the first growth pet's
+## 0x7420 setting 1, 1 attack mode), walk=<deg> (the QA walk's heading; walk=off),
 ## goto=<dx>,<dz> (a click move that far from the player), walkrun (the
 ## Walk/Run toggle, round 798).
 ## Every tick it logs "QA COS" lines; OPENSRO_QA_COS_LOG=1 adds a state line
@@ -42802,6 +42813,10 @@ func _qa_cos_step() -> void:
 				var uid := _qa_cos_first([CosNet.KIND_ABILITY])
 				print("QA COS: tick %d pickup flags %d on %d" % [_qa_tick, int(arg), uid])
 				NetClient.send_cos_setting(uid, CosNet.SETTING_PICKUP, int(arg))
+			"ai":
+				var uid := _qa_cos_first([CosNet.KIND_GROWTH])
+				print("QA COS: tick %d ai %d on %d" % [_qa_tick, int(arg), uid])
+				NetClient.send_cos_setting(uid, CosNet.SETTING_AI, int(arg))
 			"walk":
 				_qa_walk = "" if arg == "off" else arg
 				print("QA COS: tick %d walk %s" % [_qa_tick, arg])
@@ -42853,6 +42868,9 @@ var _cos_pick_out := {}
 var _cos_pick_asked := {}
 ## pet uid -> the monster it was sent at.
 var _cos_attack_target := {}
+## Round 899: the kind of a pet's target when it is player-side
+## (JobPvpNet.TARGET_CHARACTER / TARGET_COS); absent for a monster.
+var _cos_attack_kind := {}
 
 ## The pick scan's radius (READ: 250000.0 squared, 0xddeff8).
 const COS_PICK_RADIUS := 500.0
@@ -42874,10 +42892,48 @@ func _on_own_offensive(monster_id: int) -> void:
 		var d: CosNet.Data = NetClient.cos_own[uid]
 		if d.kind != CosNet.KIND_GROWTH or d.pet_option != 1 or not _cos_bodies.has(int(uid)):
 			continue
-		if int(_cos_attack_target.get(int(uid), 0)) != 0 and _monster_bodies.has(int(_cos_attack_target[int(uid)])):
+		if _cos_target_live(int(uid)):
 			continue
 		_cos_attack_target[int(uid)] = monster_id
+		_cos_attack_kind.erase(int(uid))
 		NetClient.send_cos_attack(int(uid), monster_id)
+
+## Round 899: the owner's offensive action at a player or a COS (a swing or a
+## hostile cast going out). READ c:0x8a5fd0: on the owner's 0x3000 / 0x3002
+## each own attack pet in attack mode (+0x163a8 == 1) with no target
+## (+0x163cc == 0) is sent 0x70C5 {pet, 2, target}; nothing limits it to a
+## monster. The server judges the pet's target as its owner's (s:0x528f40
+## runs the owner's s:0x5293a0) and refuses it 0xB0C5 {2, 2, code}.
+func _pets_join_pvp(kind: int, id: int) -> void:
+	for uid in NetClient.cos_own:
+		var d: CosNet.Data = NetClient.cos_own[uid]
+		if d.kind != CosNet.KIND_GROWTH or d.pet_option != 1 or not _cos_bodies.has(int(uid)) or int(uid) == id:
+			continue
+		if _cos_target_live(int(uid)):
+			continue
+		_cos_attack_target[int(uid)] = id
+		_cos_attack_kind[int(uid)] = kind
+		NetClient.send_cos_attack_player(int(uid), id, kind)
+
+## Whether own pet uid still has a target in view (OURS: the client's stand-in
+## for +0x163cc, cleared when the target leaves, dies or is refused).
+func _cos_target_live(uid: int) -> bool:
+	var t := int(_cos_attack_target.get(uid, 0))
+	if t == 0:
+		return false
+	match int(_cos_attack_kind.get(uid, 0)):
+		JobPvpNet.TARGET_CHARACTER:
+			return _other_by_uid(t) >= 0
+		JobPvpNet.TARGET_COS:
+			return _cos_bodies.has(t)
+	return _monster_bodies.has(t)
+
+## Round 899: a player-side target's death frees the pets that had it.
+func _cos_targets_died(kind: int, id: int) -> void:
+	for uid in _cos_attack_target.keys():
+		if int(_cos_attack_target[uid]) == id and int(_cos_attack_kind.get(uid, 0)) == kind:
+			_cos_attack_target.erase(uid)
+			_cos_attack_kind.erase(uid)
 
 func _on_cos_pick_or_attack_result(d: Dictionary) -> void:
 	var uid := int(d.get("cos", 0))
@@ -42889,6 +42945,7 @@ func _on_cos_pick_or_attack_result(d: Dictionary) -> void:
 		CosNet.COMMAND_ATTACK:
 			if not bool(d.get("ok", false)):
 				_cos_attack_target.erase(uid)
+				_cos_attack_kind.erase(uid)
 
 ## One frame of the pick scan.
 func _cos_pick_scan() -> void:
@@ -43023,6 +43080,7 @@ func _on_cos_update_hud(u: CosNet.Update) -> void:
 	if u.type == CosNet.UPDATE_REMOVED:
 		_hud_cos.remove_cos(u.uid)
 		_cos_attack_target.erase(u.uid)
+		_cos_attack_kind.erase(u.uid)
 		_cos_pick_out.erase(u.uid)
 		return
 	_hud_cos.apply_update(u)
@@ -43076,9 +43134,11 @@ func _on_hud_cos_command(uid: int, cmd: int) -> void:
 			var target := _selected_monster_for_cos()
 			if target > 0:
 				_cos_attack_target[uid] = target
+				_cos_attack_kind.erase(uid)
 				NetClient.send_cos_attack(uid, target)
 		HudCosCommand.CMD_FOLLOW:
 			_cos_attack_target.erase(uid)
+			_cos_attack_kind.erase(uid)
 			NetClient.send_cos_follow(uid)
 		HudCosCommand.CMD_UNSUMMON:
 			NetClient.send_cos_unsummon(uid)

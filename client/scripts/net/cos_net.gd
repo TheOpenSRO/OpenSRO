@@ -305,6 +305,14 @@ static func encode_command_target(uid: int, command: int, target: int) -> Packed
 	out.append_array(_u32(target))
 	return out
 
+## Round 899: an attack at a player-side target, OURS: the fifth byte names
+## its kind (JobPvpNet.TARGET_CHARACTER / TARGET_COS, OpAttack's), since a
+## character id and a monster id share one range here.
+static func encode_command_target_kind(uid: int, command: int, target: int, kind: int) -> PackedByteArray:
+	var out := encode_command_target(uid, command, target)
+	out.append(kind)
+	return out
+
 static func encode_command_follow(uid: int) -> PackedByteArray:
 	var out := _u32(uid)
 	out.append(COMMAND_FOLLOW)

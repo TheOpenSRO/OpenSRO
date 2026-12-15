@@ -30,6 +30,12 @@ func _kind(ref: int) -> int:
 	return {6106: 3, 10369: 4, 23314: 1}.get(ref, 0)
 
 func _init() -> void:
+	# Round 899: a pet sent at a player-side target carries the kind (the
+	# server's cospvp.go reads body[4]); the refusal names the pet.
+	var cmd := CosNet.encode_command_target_kind(0x7e000002, CosNet.COMMAND_ATTACK, 7, 3)
+	_check(cmd.hex_encode() == "0200007e020700000003", "0x70C5 attack at a character: %s" % cmd.hex_encode())
+	var nak := CosNet.decode_command_ack(PackedByteArray([2, 2, 0x25, 0x30, 2, 0, 0, 0x7e]))
+	_check(not nak["ok"] and int(nak["code"]) == 0x3025 and int(nak["cos"]) == 0x7e000002, "0xB0C5 {2, 2, code, pet}: %s" % str(nak))
 	var g := CosSpawnNet.decode_single_spawn(GROWTH.hex_decode(), 3)
 	_check(g != null and g.uid == 0x7e000002 and g.ref_id == 6106 and g.name == "Rex" and g.owner_name == "Kilo" \
 		and g.owner_job == 4 and g.owner_pvp == 0 and g.owner_uid == 1 and g.spawn_type == 1 and g.run == 75.0,

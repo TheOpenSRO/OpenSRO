@@ -1885,8 +1885,8 @@ func attack(char_name: String, target_monster_id: int) -> void:
 	_attack_types_in_flight.append(SkillNet.TARGET_ENTITY)
 
 ## Round 802: a plain swing at another player (JobPvpNet.TARGET_CHARACTER,
-## his character id) or at a COS (TARGET_COS, its uid). No pet joins it: a
-## growth pet's own_offensive is for a monster.
+## his character id) or at a COS (TARGET_COS, its uid). Round 899: an attack
+## pet joins it (World3D._pets_join_pvp at the send, READ c:0x8a5fd0).
 func attack_player(char_name: String, target: int, kind: int) -> void:
 	if not is_connected_to_server():
 		return
@@ -1974,6 +1974,13 @@ func send_cos_attack(uid: int, target: int) -> void:
 	if _cos_trace:
 		print("COS send: 0x70C5 attack %d -> monster %d" % [uid, target])
 	_send(CosNet.OP_COMMAND, CosNet.encode_command_target(uid, CosNet.COMMAND_ATTACK, target))
+
+## Round 899: a pet sent at its owner's player-side target (World3D
+## _pets_join_pvp; kind JobPvpNet.TARGET_CHARACTER or TARGET_COS).
+func send_cos_attack_player(uid: int, target: int, kind: int) -> void:
+	if _cos_trace:
+		print("COS send: 0x70C5 attack %d -> %s %d" % [uid, "COS" if kind == JobPvpNet.TARGET_COS else "player", target])
+	_send(CosNet.OP_COMMAND, CosNet.encode_command_target_kind(uid, CosNet.COMMAND_ATTACK, target, kind))
 
 func send_cos_pick(uid: int, item: int) -> void:
 	if _cos_trace:

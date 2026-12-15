@@ -60,14 +60,17 @@ type cosObj struct {
 	// ridden: its owner sits on it (cosride.go).
 	ridden bool
 	// The tick's clocks (cosai.go).
-	hgpAcc    float64
-	regenAt   time.Time
-	rentAt    time.Time
-	lastTick  time.Time
-	target    int64 // a growth pet's monster
-	nextSwing time.Time
-	pick      int64 // an ability pet's ground item
-	dead      bool
+	hgpAcc   float64
+	regenAt  time.Time
+	rentAt   time.Time
+	lastTick time.Time
+	target   int64 // a growth pet's monster (or player-side target, targetKind)
+	// targetKind is 0 for a monster target, else PvPTargetCharacter or
+	// PvPTargetCOS (round 899, cospvp.go).
+	targetKind byte
+	nextSwing  time.Time
+	pick       int64 // an ability pet's ground item
+	dead       bool
 	// Round 851 (cosfollow.go): FOLLOW (true) or IDLE; a pet's slot of
 	// eight round its owner (hasSlot); a pet's run speed matched to its
 	// owner's (0: the row's).
