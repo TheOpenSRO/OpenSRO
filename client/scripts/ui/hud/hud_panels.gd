@@ -8894,6 +8894,8 @@ func _open_skill_practice(mode: int, id: int) -> SkillPracticeBox:
 	box.confirmed.connect(_on_skill_practice_confirmed)
 	box.refused.connect(func(text: String) -> void: system_notice.emit(text))
 	add_child(box)
+	# Centred, as the original places it (READ, round 911: 0x79ac50, half the
+	# screen less half the box's 320x334).
 	box.position = ((get_viewport_rect().size - box.size) / 2.0).floor()
 	_skill_practice_box = box
 	# The box goes with the skill window.
@@ -8941,6 +8943,30 @@ func _qa_skill_board_report(model: Dictionary) -> void:
 			cells.append("%s%s%d" % ["-AUM"[int(v["button"])], "L" if v["locked"] else "", int(v["level"])])
 		print("QA SKILL ROW %d %s: %s" % [i, str((r as Dictionary).get("name", "")), " ".join(cells)])
 		i += 1
+
+## QA (round 911): the skill window's first shown, enabled ADD / UP slot
+## button (`kind` "add" / "up"), or its LEVEL UP ("levelup"), for a real
+## click (World3D's `skillbtn` input step); null when none is shown.
+func qa_skill_button(kind: String) -> Control:
+	var window: HudWindow = _windows.get("skill")
+	if window == null or not window.visible:
+		return null
+	for b in window.find_children("*", "BaseButton", true, false):
+		var btn := b as BaseButton
+		if not btn.is_visible_in_tree() or btn.disabled:
+			continue
+		if kind == "levelup" and str(btn.name) == "GDR_SKILLBOARD_BTNLEVUP":
+			return btn
+		if String(btn.get_meta("kind", "")).to_lower() == kind:
+			return btn
+	return null
+
+## QA (round 911): the open practice box as laid out
+## (SkillPracticeBox.layout_report), or why there is none.
+func qa_practice_box_report() -> String:
+	if _skill_practice_box == null or not is_instance_valid(_skill_practice_box) or not _skill_practice_box.visible:
+		return "(no practice box)"
+	return _skill_practice_box.layout_report()
 
 ## QA: OPENSRO_QA_SKILL_PRESS="<step>[,<step>...]" presses the window's own
 ## buttons one second apart, the way a player would: "add" / "up" the first

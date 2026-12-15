@@ -7483,6 +7483,60 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eleventh round: the skill learn window's frame encloses its contents, its caption a row higher (lane X)
+
+The user's report (client v0.1.678, a frame at UI scale 2): "The content of the skill add window
+goes below the outer part and the confirm on the confirm button seems a bit low."
+
+- **The frame (READ + MEASURED).** Cause: `SkillPracticeBox.SIZE` was the registry's
+  GDR_PRACTICEPOPUP rect, 320x310 (`resinfo\ginterface.txt`), while the layout's own lower tile
+  (`GDR_SKLPB_BGTILE2`, 16,217,288,101) ends at y 318 and its buttons at 312: eight rows of the
+  content hung under the frame. READ: the box's getter (`c:0x782620`, case 0, ID 31) creates it
+  with the rect 0,0,320,334 (`0x140` x `0x14e`), not the registry's; `CIFSkillPracticeBox::Create`
+  (`c:0x706870`) and Show (`c:0x7063d0`) do not resize it; `c:0x79ac50` centres it (half the
+  screen less half the box, each axis). MEASURED: the frame 320x334, its bottom edge 16 px under
+  the lower tile's, centred (at 1280x1024 its corner at 480,345). Ours is now 320x334 and opens
+  at the same corner; at 1920x1080 at 800,373.
+- **The caption (READ + MEASURED).** The class's base Create (`c:0x705eb0`, its relayout
+  `c:0x705d60`) makes the caption (ID 1) at 10,11, the width less 21 by 12, HAlign 1, VAlign 0,
+  font 0. Ours had 10,12 (the main frame's): its baseline a row under the MEASURED one (21 px
+  under the box's top). Now 10,11 (`SkillPracticeBox.TITLE_RECT`); MEASURED after: baseline 21.
+- **The buttons' captions (READ + MEASURED; not changed).** The rule is one for every CIFButton,
+  in the builder (`UiBuilder.place_label`, `c:0x64d9b0`): the text's top at the button's top plus
+  its ClientRect top for VAlign 0, centred across. This layout authors ClientRect 0,7,0,0 on both
+  buttons; of the archive's other 76x24 `com_button` captions most (the message boxes, the guild
+  boxes) author 0,6,0,0 or 0,6,0,6, so this box's captions sit a row under theirs -- in the
+  original too. MEASURED in a face of ascent 11 px: Confirm's and Cancel's capitals on rows 9..17
+  of the 24-row button, ours and the original's alike, centred across within a pixel. In the
+  face the archive names (Tahoma, ascent 12 at 12 px, the user's frame) the same rule draws them a
+  row lower (10..18); the original's draw is INFERRED to do the same (the same face and rule, not
+  MEASURED). Per box, not global: nothing to fix in the rule; the user's "a bit low" is this
+  layout's own offset. Windows checked (before = after, the rule unchanged):
+  - the practice box, skill and mastery modes (VAlign 0, ClientRect top 7): rows above; the text
+    census (`textalign:SkillPracticeBox`) 11 texts, 0 off the rule;
+  - the System window (`ifsystemwnd.txt`, VAlign 1, centred down): MEASURED, Option's capitals on
+    rows 6..14 under the button art's top, ours and the original's alike; the census 5 texts
+    (four captions and the window's own), 0 off.
+- **"Learn [%s]skill." (READ + MEASURED; kept).** The text `UIIT_STT_SKILL_LEARN` is
+  "Learn [%s]skill.", no space before "skill"; the original shows the same text
+  ("Learn [<name>]skill.").
+- **Differs / OPEN.** The description: the original's is an edit with a scroll bar, broken by
+  character; ours wraps words on a label (OURS, round 781). The removal box
+  (`SkillRemovalBox`, OURS 300x250 since round 895): READ now, the same getter's case 1 makes it
+  300x244 (content to 228, buttons to 236: a 16 px margin under the tile, ours 22); its caption
+  is 10,12 too. Not changed here.
+- **Tests:** `skill_board_test.gd` builds the box from a synthetic copy of the layout's rects,
+  both modes: the box and its frame 320x334, the frame enclosing the content with 16 px under it
+  (NEGATIVE: the content ends past 310), the caption at 10,11, each button's caption centred across
+  and its top on the ClientRect's 7.
+- **QA:** real clicks on a skill's ADD and the board's LEVEL UP (new QA steps `skillbtn:<add|up|
+  levelup>` and `practicebox`, the box's rects as laid out) at 1280x1024 and 1920x1080, UI scale
+  1.0, before and after.
+- **Gates:** `check` ALL LOAD (1206 scripts, 9 scenes); `tests` 465 suites, 0 failing (a first run
+  had four world suites fail under load -- `buff_persist`, `crowd_main_thread`, `other_death909`,
+  `seated_spawn` -- each passed alone, and the full rerun was clean). The perf gate is skipped: a
+  UI-only change.
+
 ## Nine-hundred-and-ninth round: the dead window drags, a killed player falls on the killer's screen, damage numbers keep their shape (lane W)
 
 The user's report after PvP: the death confirmation window cannot be moved; killing a player, the

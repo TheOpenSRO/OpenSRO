@@ -20936,6 +20936,21 @@ func _qa_input_step() -> void:
 			_qa_input_report = "%s at %s" % [action, ok_at]
 			if ok_at.x >= 0:
 				_qa_push_click(ok_at, MOUSE_BUTTON_LEFT)
+		"skillbtn":
+			# Round 911: left click the skill window's first shown ADD or UP
+			# slot button, or its LEVEL UP (`skillbtn:add|up|levelup`), at the
+			# button's middle, as a player's click.
+			var skb := _hud_panels.qa_skill_button(arg) if _hud_panels != null else null
+			if skb == null:
+				_qa_input_report = action + " (not shown)"
+			else:
+				_qa_input_report = "%s at %s" % [action, skb.get_global_rect().get_center()]
+				_qa_push_click(skb.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+		"practicebox":
+			# Round 911: the open practice box as laid out in the scene
+			# (SkillPracticeBox.layout_report): its rect, the frame's, the
+			# content's, each button's caption.
+			_qa_input_report = "%s %s" % [action, _hud_panels.qa_practice_box_report() if _hud_panels != null else "(no panels)"]
 		"boardreport":
 			# Round 873: the buff board's skill icons (HudBuffBoard.qa_report).
 			_qa_input_report = "%s %s" % [action, _hud_buff_board.qa_report() if _hud_buff_board != null else "(no board)"]

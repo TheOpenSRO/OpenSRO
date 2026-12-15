@@ -3,9 +3,9 @@ class_name SkillPracticeBox
 
 ## The skill window's confirm box (round 781): retail's CIFSkillPracticeBox,
 ## the registry's GDR_PRACTICEPOPUP (`resinfo\ginterface.txt`: frame
-## `interface\messagebox\msgbox2_window_`, 320x310) built from
-## `resinfo\ifskillpracticebox.txt` "Create". READ from sro_client.exe unless
-## a line says otherwise.
+## `interface\messagebox\msgbox2_window_`; its rect says 320x310, but the box
+## is made 320x334, see SIZE) built from `resinfo\ifskillpracticebox.txt`
+## "Create". READ from sro_client.exe unless a line says otherwise.
 ##
 ## **Who opens it.** A slot's ADD / UP button (CIFSkillSlot 0x6a0700) shows it
 ## in skill mode for the level that button learns; the board's LEVEL UP
@@ -36,15 +36,43 @@ class_name SkillPracticeBox
 ## learn (0x70A1, the skill id) or the raise (0x70A2, the mastery, 1). Then
 ## the box hides. **Cancel** and Escape hide it (0x7061d0).
 ##
-## OURS: the caption's placement (CIFMainFrame's, 10,12,width-21,12 -- the
-## class's base Create 0x705eb0 is not traced), the box's screen position
-## (centred; the registry rect is 100,100), and the system message's wording.
+## **Its place** (round 911, READ): centred on the screen, as HudPanels puts
+## it -- the getter 0x782620 calls 0x79ac50 on it, which sets it at half the
+## screen less half the box on each axis.
+##
+## **The buttons' captions** (round 911): laid out by the builder's rule for
+## every CIFButton (UiBuilder.place_label): the text's top at the button's
+## top plus its ClientRect top, centred across. This layout authors
+## ClientRect 0,7,0,0 (VAlign 0) on both buttons, one pixel lower than the
+## 0,6,0,0 most of the archive's 76x24 com_button captions carry (the
+## message boxes, the guild boxes), so its captions sit a pixel lower than
+## theirs in the original too. MEASURED (a font of ascent 11 px): the
+## captions' capitals on rows 9..17 of the 24-row button in the original and
+## here alike, centred across within a pixel. A face with a taller ascent
+## (Tahoma: 12 px at 12 px) draws them a row lower -- here MEASURED, in the
+## original INFERRED from the same rule.
+##
+## OURS: the system message's wording.
 
 enum Mode { SKILL, MASTERY }
 
 const LAYOUT := "resinfo\\ifskillpracticebox.txt"
 const FRAME := "interface\\messagebox\\msgbox2_window_"
-const SIZE := Vector2(320, 310)
+## The box's size (round 911, READ): the getter c:0x782620 makes the practice
+## box (its case 0, ID 31 = GDR_PRACTICEPOPUP) with the rect 0,0,320,334
+## (0x140 x 0x14e), not the registry's 320x310 -- whose height ends above the
+## layout's own lower tile (GDR_SKLPB_BGTILE2, 16,217,288,101: to y 318) and
+## buttons (to y 312), which is how the content ran out under the frame.
+## MEASURED: the frame 320x334, its bottom edge 16 px under the lower tile's,
+## in both modes.
+const SIZE := Vector2(320, 334)
+## The registry rect's height, which the box does not use (for the tests).
+const REGISTRY_HEIGHT := 310
+## The caption's rect (round 911, READ): the class's base Create (0x705eb0,
+## and its relayout 0x705d60) makes ID 1 at 10,11 and width-21 x 12, HAlign 1,
+## VAlign 0, font 0. MEASURED: the original's caption baseline 21 px under the
+## box's top; at y 12 ours drew it a row lower. The width is set from SIZE.
+const TITLE_RECT := Rect2i(10, 11, 0, 12)
 ## The fill colour Create gives the description's backing (ID 8: 0xff0f0f0f,
 ## 0x706988).
 const FILL_COLOUR := Color8(15, 15, 15, 255)
@@ -233,7 +261,7 @@ func _title(text: String) -> void:
 	def.name = "Title"
 	def.type = "CIFStatic"
 	def.halign = 1
-	def.rect = Rect2i(10, 12, int(SIZE.x) - 21, 12)
+	def.rect = Rect2i(TITLE_RECT.position.x, TITLE_RECT.position.y, int(SIZE.x) - 21, TITLE_RECT.size.y)
 	var title := _builder.build_control(def)
 	if title != null:
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -259,6 +287,52 @@ func _text(key: String, fallback: String) -> String:
 		return fallback
 	var t := _builder.resolve_text(key)
 	return fallback if t == "" or t == key else t
+
+## The union of the shown authored controls' rects (the Create section's
+## children), in the box's own pixels: what the frame has to enclose. Empty
+## before build.
+func content_rect() -> Rect2:
+	var out := Rect2()
+	if _root == null:
+		return out
+	var first := true
+	for c in _root.get_children():
+		var ctl := c as Control
+		if ctl == null or not ctl.visible or ctl.size.x <= 0.0 or ctl.size.y <= 0.0:
+			continue
+		var r := Rect2(_root.position + ctl.position, ctl.size)
+		out = r if first else out.merge(r)
+		first = false
+	return out
+
+## QA (round 911): the box as laid out, in its own pixels -- its rect on
+## screen and scale, the frame's rect, the content's (content_rect), the
+## caption's, and each button's rect with its caption label's rect and font
+## line (World3D's `practicebox` input step).
+func layout_report() -> String:
+	var parts := PackedStringArray()
+	parts.append("box %s scale %s size %s" % [str(get_global_rect()), str(get_global_transform().get_scale()), str(size)])
+	var frame := get_node_or_null("Frame") as Control
+	if frame != null:
+		parts.append("frame %s" % str(Rect2(frame.position, frame.size)))
+	parts.append("content %s" % str(content_rect()))
+	var title := get_node_or_null("Title") as Control
+	if title != null:
+		parts.append("title %s" % _label_line(title))
+	for n in ["GDR_SKLPB_BTN_PRACTICE", "GDR_SKLPB_BTN_CANCEL"]:
+		var b := _root.get_node_or_null(n) as Control if _root != null else null
+		if b != null:
+			parts.append("%s %s caption %s" % [n, str(Rect2(b.position, b.size)), _label_line(b.get_node_or_null("ButtonLabel"))])
+	return "; ".join(parts)
+
+static func _label_line(node: Node) -> String:
+	var l := node as Label
+	if l == null:
+		return "(none)"
+	var f := l.get_theme_font(&"font")
+	var fs := l.get_theme_font_size(&"font_size")
+	return "%s '%s' size %d ascent %.1f descent %.1f" % [str(Rect2(l.position, l.size)), l.text, fs,
+		f.get_ascent(fs) if f != null else 0.0, f.get_descent(fs) if f != null else 0.0]
 
 ## The button carrying `caption` (its ButtonLabel), for tests and QA.
 func button(caption: String) -> BaseButton:
