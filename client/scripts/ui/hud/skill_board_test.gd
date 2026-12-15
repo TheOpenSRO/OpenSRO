@@ -204,7 +204,8 @@ func _test_practice_box() -> void:
 
 ## Round 911: the practice box's frame encloses its content, with the margin
 ## the original leaves under it, and the buttons' captions sit by the
-## original's rule. The layout is synthetic but carries
+## original's rule -- since round 914 with their top inset 6, a row above the
+## layout's (OURS, the user's decision). The layout is synthetic but carries
 ## ifskillpracticebox.txt's names, IDs, rects and caption fields for the
 ## controls the checks need; the texts are synthetic. No archive: the frame's
 ## art is absent, its rect is not.
@@ -236,16 +237,46 @@ func _test_practice_box_layout() -> void:
 				_check(false, "%s %s: a caption" % [tag, n])
 				continue
 			# The client's rule (UiBuilder.place_label, 0x64d9b0): the text in
-			# the button's rect less its ClientRect (0,7,0,0), across by HAlign
-			# 1 (centred), down by VAlign 0 (its top at the rect's top).
-			var text := UiBuilder.text_rect(Rect2(Vector2.ZERO, b.size), Rect2i(0, 7, 0, 0))
+			# the button's rect less its ClientRect, across by HAlign 1
+			# (centred), down by VAlign 0 (its top at the rect's top). The
+			# layout authors 0,7,0,0; round 914 (OURS, the user: "the confirm
+			# on the confirm button seems a bit low", then "go ahead") lays
+			# this box's two captions with the top inset 6, a row higher.
+			var text := UiBuilder.text_rect(Rect2(Vector2.ZERO, b.size), Rect2i(0, 6, 0, 0))
 			_check(l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
 				and absf(l.position.x + l.size.x / 2.0 - text.get_center().x) <= 0.5,
 				"%s %s: '%s' centred across the button (middle %.1f of %.1f)" % [tag, n, l.text,
 					l.position.x + l.size.x / 2.0, text.get_center().x])
-			_check(l.vertical_alignment == VERTICAL_ALIGNMENT_TOP and l.position.y == text.position.y and text.position.y == 7.0,
-				"%s %s: the caption's top on the ClientRect's 7 (VAlign 0), not centred down (%.1f)" % [tag, n, l.position.y])
+			_check(l.vertical_alignment == VERTICAL_ALIGNMENT_TOP and l.position.y == text.position.y
+				and text.position.y == float(SkillPracticeBox.BUTTON_CAPTION_TOP) and SkillPracticeBox.BUTTON_CAPTION_TOP == 6,
+				"%s %s: OURS, the caption's top at 6, a row above the layout's ClientRect 7 (%.1f)" % [tag, n, l.position.y])
+			_check(l.get_meta(UiBuilder.CLIENT_RECT_META, Rect2i()) == Rect2i(0, 6, 0, 0),
+				"%s %s: only the top inset changes, the others as authored (%s)" % [tag, n,
+					l.get_meta(UiBuilder.CLIENT_RECT_META, Rect2i())])
 		box.free()
+	# NEGATIVE: the raise is this box's, not the rule's -- another 76x24
+	# button built from the same ClientRect 0,7,0,0 keeps its caption at 7.
+	var other := _built_other_button()
+	var ol := other.get_node_or_null("ButtonLabel") as Label if other != null else null
+	_check(ol != null and ol.position.y == 7.0,
+		"NEGATIVE: a 0,7,0,0 button outside the box keeps its caption at 7 (%s)" % [str(ol.position.y) if ol != null else "none"])
+	if other != null:
+		other.free()
+
+## A lone 76x24 button with the practice box's ClientRect, built by the same
+## builder rule outside the box.
+func _built_other_button() -> Control:
+	var builder := UiBuilder.new(null, UiTextTable.parse(("1\tUIIT_CTL_CONFIRM\t\t\t\t\t\t\tConfirm").to_utf16_buffer()))
+	var layout := UiLayoutParser.parse("Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n%s}\n" %
+		_ctl("GDR_OTHER_BTN", "CIFButton", "10,10,76,24", 3, "UIIT_CTL_CONFIRM", "", 1, 0, "0,7,0,0"))
+	var root_ctl := builder.build_section(layout, "Create")
+	if root_ctl == null:
+		return null
+	var b := root_ctl.get_node_or_null("GDR_OTHER_BTN") as Control
+	if b != null:
+		root_ctl.remove_child(b)
+	root_ctl.free()
+	return b
 
 func _built_practice_box(box_mode: int) -> SkillPracticeBox:
 	var rows := PackedStringArray()

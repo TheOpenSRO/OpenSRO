@@ -28,20 +28,42 @@ class_name SkillRemovalBox
 ## or 0x7203 (mastery) with the target cur - n and hides the box; no confirm
 ## box. **Cancel** (ID 23, c:0x706eb0) hides it.
 ##
-## OURS: the box's frame and size -- msgbox2_window_ 300x250, the practice
-## box's frame, sized to the layout's own extent (its tile ends at x 284 and
-## its buttons at y 236; the class's own Create rect is not read) -- and its
-## place (centred). The type-2 potion line's "/ %d" (the item row's +0xf0) is
-## OPEN and left out, so both types show "%s %d %s". In type 3 the four gold
-## rows are hidden (the gold is not computed there; whether the rows are
-## hidden or show 0 is not read). n starts at 0 (INFERRED: FUN_007073c0 sets
-## the current level and n_max; the start value of n was not traced).
+## **Its frame, size and place** (round 914, READ): the popup getter
+## c:0x782620 (case 1, ID 31) makes it a msgbox2_window_ 300x244 (0x12c x
+## 0xf4). CIFSkillRemovalBox::Create (c:0x7077c0) first runs the class's base
+## Create (c:0x705eb0: the caption, ID 1, at 10,11, the width less 21 by 12),
+## then its type setter c:0x706bf0 with the withdrawal window's type
+## (c:0x7bce60): type 2 sizes the box 300x244 (vslot 0x54) and the tile (ID 5,
+## GDR_SKLRB_BGTILE, authored 16,40,268,188) 268x188, shows the six gold
+## controls (IDs 12, 13, 32..35; vslot 0x5c) and puts OK and Cancel at 77,212
+## and 158,212 (vslot 0x98, the box's corner plus those); type 3 sizes the box
+## 300x208 and the tile 268x152, hides the six and puts the buttons at 77,167
+## and 158,167. Either way the frame is 16 px under the tile's bottom and 16
+## right of its right edge. Then the getter centres the box at that size
+## (c:0x79ac50), as HudPanels does. Before round 914 the box was OURS 300x250
+## in both types, its caption at 10,12.
+##
+## The type-2 potion line's "/ %d" (the item row's +0xf0) is OPEN and left
+## out, so both types show "%s %d %s". n starts at 0 (INFERRED: FUN_007073c0
+## sets the current level and n_max; the start value of n was not traced).
 
 enum Kind { SKILL, MASTERY }
 
 const LAYOUT := "resinfo\\ifskillremovalbox.txt"
 const FRAME := "interface\\messagebox\\msgbox2_window_"
-const SIZE := Vector2(300, 250)
+## The getter's rect and type 2's size (READ, see the header).
+const SIZE := Vector2(300, 244)
+## Type 3's size (READ, c:0x706bf0: push 0xd0, push 0x12c, vslot 0x54).
+const SIZE_POTION := Vector2(300, 208)
+## The caption's rect (READ, the base Create c:0x705eb0); the width is the
+## box's less 21.
+const TITLE_RECT := Rect2i(10, 11, 0, 12)
+## The tile and the two buttons as the type setter places them (READ,
+## c:0x706bf0), by type: the tile's size, the buttons' top.
+const TILE := "GDR_SKLRB_BGTILE"
+const TILE_SIZE := {SkillWithdrawNet.TYPE_HERBALIST: Vector2(268, 188), SkillWithdrawNet.TYPE_POTION: Vector2(268, 152)}
+const BUTTON_Y := {SkillWithdrawNet.TYPE_HERBALIST: 212, SkillWithdrawNet.TYPE_POTION: 167}
+const BUTTON_X := {"GDR_SKLRB_BTN_OK": 77, "GDR_SKLRB_BTN_CANCEL": 158}
 const GOLD_CONTROLS := ["GDR_SKLRB_NEEDMONEY", "GDR_SKLRB_CURRENTMONEY", "GDR_SKLRB_TEXT_NEEDMONEY",
 	"GDR_SKLRB_TEXT_CURRENTMONEY", "GDR_SKLRB_TEXT_NEEDMONEY_GOLD", "GDR_SKLRB_TEXT_CURRENTMONEY_GOLD"]
 
@@ -128,8 +150,9 @@ func build(builder: UiBuilder, opts: Dictionary) -> bool:
 	setup(opts)
 	_builder = builder
 	name = "SkillRemovalBox"
-	size = SIZE
-	custom_minimum_size = SIZE
+	var box_size := size_for(type)
+	size = box_size
+	custom_minimum_size = box_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if _builder == null:
 		return false
@@ -139,7 +162,7 @@ func build(builder: UiBuilder, opts: Dictionary) -> bool:
 	def.name = "Frame"
 	def.type = "CIFFrame"
 	def.ddj = FRAME
-	def.rect = Rect2i(Vector2i.ZERO, Vector2i(SIZE))
+	def.rect = Rect2i(Vector2i.ZERO, Vector2i(box_size))
 	var frame := _builder.build_control(def)
 	if frame != null:
 		frame.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -159,6 +182,7 @@ func build(builder: UiBuilder, opts: Dictionary) -> bool:
 		var node := _root.get_node_or_null(c) as CanvasItem
 		if node != null:
 			node.visible = type == SkillWithdrawNet.TYPE_HERBALIST
+	_lay_out_type()
 	_wire("GDR_SKLRB_BTN_DOWNGRADE", down)
 	_wire("GDR_SKLRB_BTN_RECOVER", up)
 	_wire("GDR_SKLRB_BTN_OK", confirm)
@@ -166,6 +190,67 @@ func build(builder: UiBuilder, opts: Dictionary) -> bool:
 	UiBuilder.settle_authored_rects(_root)
 	refresh()
 	return true
+
+## The box's size for a window type (READ, c:0x782620 and c:0x706bf0): type 3
+## 300x208, otherwise the getter's 300x244.
+static func size_for(window_type: int) -> Vector2:
+	return SIZE_POTION if window_type == SkillWithdrawNet.TYPE_POTION else SIZE
+
+## The type setter's tile and buttons (READ, c:0x706bf0). The authored-rect
+## meta moves with them, so the settling pass keeps them there. Another type
+## keeps the layout's rects, as the setter returns without a change.
+func _lay_out_type() -> void:
+	if not TILE_SIZE.has(type):
+		return
+	var tile := _root.get_node_or_null(TILE) as Control
+	if tile != null:
+		_set_rect(tile, Rect2(tile.position, TILE_SIZE[type]))
+	for b in BUTTON_X:
+		var c := _root.get_node_or_null(b) as Control
+		if c != null:
+			_set_rect(c, Rect2(Vector2(BUTTON_X[b], BUTTON_Y[type]), c.size))
+
+static func _set_rect(c: Control, r: Rect2) -> void:
+	c.set_meta(UiBuilder.AUTHORED_RECT_META, r)
+	c.custom_minimum_size = Vector2.ZERO
+	c.position = r.position
+	c.size = r.size
+
+## The union of the shown authored controls' rects (the Create section's
+## children), in the box's own pixels: what the frame has to enclose. Empty
+## before build.
+func content_rect() -> Rect2:
+	var out := Rect2()
+	if _root == null:
+		return out
+	var first := true
+	for c in _root.get_children():
+		var ctl := c as Control
+		if ctl == null or not ctl.visible or ctl.size.x <= 0.0 or ctl.size.y <= 0.0:
+			continue
+		var r := Rect2(_root.position + ctl.position, ctl.size)
+		out = r if first else out.merge(r)
+		first = false
+	return out
+
+## QA (round 914): the box as laid out, in its own pixels -- its rect on
+## screen, the frame's, the content's (content_rect), the caption's, the
+## tile's and each button's (World3D's `removalbox` input step).
+func layout_report() -> String:
+	var parts := PackedStringArray()
+	parts.append("box %s size %s type %d" % [str(get_global_rect()), str(size), type])
+	var frame := get_node_or_null("Frame") as Control
+	if frame != null:
+		parts.append("frame %s" % str(Rect2(frame.position, frame.size)))
+	parts.append("content %s" % str(content_rect()))
+	var title := get_node_or_null("Title") as Label
+	if title != null:
+		parts.append("title %s '%s'" % [str(Rect2(title.position, title.size)), title.text])
+	for n in [TILE, "GDR_SKLRB_BTN_OK", "GDR_SKLRB_BTN_CANCEL", "GDR_SKLRB_NEEDMONEY"]:
+		var c := _root.get_node_or_null(n) as Control if _root != null else null
+		if c != null:
+			parts.append("%s %s%s" % [n, str(Rect2(c.position, c.size)), "" if c.visible else " hidden"])
+	return "; ".join(parts)
 
 ## The statics and the arrows for the current n (c:0x706fb0).
 func refresh() -> void:
@@ -219,7 +304,7 @@ func _title(text: String) -> void:
 	def.name = "Title"
 	def.type = "CIFStatic"
 	def.halign = 1
-	def.rect = Rect2i(10, 12, int(SIZE.x) - 21, 12)
+	def.rect = Rect2i(TITLE_RECT.position.x, TITLE_RECT.position.y, int(size.x) - 21, TITLE_RECT.size.y)
 	var title := _builder.build_control(def)
 	if title != null:
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE

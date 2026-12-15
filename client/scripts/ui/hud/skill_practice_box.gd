@@ -52,6 +52,13 @@ class_name SkillPracticeBox
 ## (Tahoma: 12 px at 12 px) draws them a row lower -- here MEASURED, in the
 ## original INFERRED from the same rule.
 ##
+## OURS (round 914, the user's decision of 2026-12-15): this box's two
+## captions sit one row higher than the original's -- ClientRect top 6
+## (BUTTON_CAPTION_TOP) in place of the layout's 7, the other insets as
+## authored. The user: "the confirm on the confirm button seems a bit low";
+## asked whether to raise it, "go ahead". Only these two buttons: the
+## builder's rule for every other caption is unchanged.
+##
 ## OURS: the system message's wording.
 
 enum Mode { SKILL, MASTERY }
@@ -73,6 +80,11 @@ const REGISTRY_HEIGHT := 310
 ## VAlign 0, font 0. MEASURED: the original's caption baseline 21 px under the
 ## box's top; at y 12 ours drew it a row lower. The width is set from SIZE.
 const TITLE_RECT := Rect2i(10, 11, 0, 12)
+## OURS (round 914, see the header): Confirm's and Cancel's caption top, a row
+## above the layout's ClientRect top 7 ("the confirm on the confirm button
+## seems a bit low" -- the user).
+const BUTTON_CAPTION_TOP := 6
+const BUTTONS := ["GDR_SKLPB_BTN_PRACTICE", "GDR_SKLPB_BTN_CANCEL"]
 ## The fill colour Create gives the description's backing (ID 8: 0xff0f0f0f,
 ## 0x706988).
 const FILL_COLOUR := Color8(15, 15, 15, 255)
@@ -177,8 +189,21 @@ func build(builder: UiBuilder, box_mode: int, id: int, opts: Dictionary) -> bool
 	var cancel := _root.get_node_or_null("GDR_SKLPB_BTN_CANCEL") as BaseButton
 	if cancel != null:
 		cancel.pressed.connect(cancel_box)
+	for n in BUTTONS:
+		_raise_caption(_root.get_node_or_null(n) as Control)
 	UiBuilder.settle_authored_rects(_root)
 	return true
+
+## OURS (round 914): the button's caption laid out with its ClientRect's top
+## at BUTTON_CAPTION_TOP, by the builder's own rule (place_label) -- now and on
+## the settling pass, which reads the same meta.
+func _raise_caption(b: Control) -> void:
+	var l := b.get_node_or_null("ButtonLabel") as Label if b != null else null
+	if l == null:
+		return
+	var cr: Rect2i = l.get_meta(UiBuilder.CLIENT_RECT_META, Rect2i())
+	l.set_meta(UiBuilder.CLIENT_RECT_META, Rect2i(cr.position.x, BUTTON_CAPTION_TOP, cr.size.x, cr.size.y))
+	UiBuilder.place_label(l, l.get_meta(UiBuilder.AUTHORED_RECT_META, Rect2(Vector2.ZERO, b.size)))
 
 ## The message line (READ, see the header): the learn text for a skill's
 ## level 1 and for a mastery, the reinforce text otherwise.
@@ -319,7 +344,7 @@ func layout_report() -> String:
 	var title := get_node_or_null("Title") as Control
 	if title != null:
 		parts.append("title %s" % _label_line(title))
-	for n in ["GDR_SKLPB_BTN_PRACTICE", "GDR_SKLPB_BTN_CANCEL"]:
+	for n in BUTTONS:
 		var b := _root.get_node_or_null(n) as Control if _root != null else null
 		if b != null:
 			parts.append("%s %s caption %s" % [n, str(Rect2(b.position, b.size)), _label_line(b.get_node_or_null("ButtonLabel"))])

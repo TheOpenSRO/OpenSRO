@@ -20969,6 +20969,11 @@ func _qa_input_step() -> void:
 			# (SkillPracticeBox.layout_report): its rect, the frame's, the
 			# content's, each button's caption.
 			_qa_input_report = "%s %s" % [action, _hud_panels.qa_practice_box_report() if _hud_panels != null else "(no panels)"]
+		"removalbox":
+			# Round 914: the open removal box as laid out in the scene
+			# (SkillRemovalBox.layout_report): its rect and type, the frame's,
+			# the content's, the caption's, the tile's and the buttons'.
+			_qa_input_report = "%s %s" % [action, _hud_panels.qa_removal_box_report() if _hud_panels != null else "(no panels)"]
 		"boardreport":
 			# Round 873: the buff board's skill icons (HudBuffBoard.qa_report).
 			_qa_input_report = "%s %s" % [action, _hud_buff_board.qa_report() if _hud_buff_board != null else "(no board)"]

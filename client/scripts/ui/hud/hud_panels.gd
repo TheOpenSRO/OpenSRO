@@ -9097,6 +9097,13 @@ func qa_practice_box_report() -> String:
 		return "(no practice box)"
 	return _skill_practice_box.layout_report()
 
+## QA (round 914): the open removal box as laid out
+## (SkillRemovalBox.layout_report), or why there is none.
+func qa_removal_box_report() -> String:
+	if removal_box == null or not is_instance_valid(removal_box) or not removal_box.visible:
+		return "(no removal box)"
+	return removal_box.layout_report()
+
 ## QA: OPENSRO_QA_SKILL_PRESS="<step>[,<step>...]" presses the window's own
 ## buttons one second apart, the way a player would: "add" / "up" the first
 ## slot button of that kind, "levelup" the header's LEVEL UP, "confirm" /
