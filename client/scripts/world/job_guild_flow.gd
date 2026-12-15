@@ -136,6 +136,10 @@ func _refusal(code: int) -> void:
 	var line := ErrorText.job_line(code, world.get("_ui_text_table"))
 	print("JOB: refused, code 0x%x (%s)" % [code, line if line != "" else "no message in the client"])
 	if line != "":
+		# Round 913: some codes raise the warning banner too (READ,
+		# ErrorText.JOB_BANNER_CODES), as 0x4817 does for a blocked job kind.
+		if ErrorText.job_banner(code) and world.has_method("_show_banner"):
+			world.call("_show_banner", "warning", line)
 		_syslog(line, HudSystemMessage.TYPE_ALWAYS)
 
 func on_reply(op: int, d: Dictionary) -> void:

@@ -1147,6 +1147,11 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		if !it.CanUse {
 			return fail("that item cannot be used")
 		}
+		// Round 913 (operatorrules.go, OURS): an item the operator blocked is
+		// refused as an unusable one, 0x183e, before anything is spent.
+		if refused, err := refuseBlockedItem(sess, characterID, req.CharacterName, it.ID, it.CodeName); refused {
+			return err
+		}
 		note.characterID, note.refItemID = characterID, it.ID
 		// Round 873 (resurrectfill.go): a resurrection scroll from the bag
 		// revives its dead user where it lies -- inside an instanced world

@@ -7483,6 +7483,113 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirteenth round: operator rules for skills, items and jobs, and job limits (lane Y, server and client, OURS)
+
+An operator's request: block skills, items and job kinds on a server, and limit how many characters
+from one address or one PC may be in a job (wear a job suit) at once. Five new fields of the
+round-904 settings registry, each a flag, an environment variable and a live field of the control
+API (`docs/CONTROL_API.md`); each refusal is answered with a reply the client already words, so the
+player is told why, and each is a round-908 `rule_refused` event. The rules are OURS; the answers
+are the client's own (READ below).
+
+- **The answers (READ, the client's error dispatcher `c:0x7b8b40`, categories by `c:0x778190`).**
+  - Skill use (0xB070, category 4): no code names a server's ban. The closest generic is 0x3044
+    (`UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06`, "The behavior is not allowed."), a system line
+    only (`c:0x7b9b53`). The choice of code is INFERRED: the text fits, the name is a fortress's.
+  - Skill learn (0xB0A1, category 5): only 0x3403, 0x3404 and 0x340a are worded, none fits. OURS:
+    the reply carries the reason "This skill cannot be learned on this server." and a service
+    line shows it (our client's learn path already prints a reason).
+  - Item use (0xB04C, category 1): 0x183e (`UIIT_MSG_STRGERR_CANNOT_BE_USED`, "The selected item
+    is unusable."), `c:0x7b8ef6` -> `c:0x7b8f09` -> `c:0x7b8ccc`: a banner and a line. Our client
+    showed it as a line only; now a banner too (`ErrorText.SCROLL_BANNER_CODES`).
+  - Job join (0xB0E1, category 0x18): 0x4817
+    (`UIIT_MSG_INTERACTION_FAIL__REQUESTED_JOB_BLOCKED_BY_QUEST`, "The requested order cannot be
+    carried out."), `c:0x7bae79` -> `c:0x7bae8c` -> `c:0x7b9ddd`: a banner and a line. 0x4810 and
+    0x4818 take the same path; our client showed all three as lines only, now with the banner
+    (`ErrorText.JOB_BANNER_CODES`, `JobGuildFlow._refusal`). New `jobs.ErrRequestBlocked`.
+  - Job suit (0xB034, category 1): 0x18a3 (the suit's "cannot wear" code, round 799),
+    `c:0x7b9440` -> `c:0x7b966d`, a line only.
+- **Settings.** `blocked_skills`, `blocked_items` (ids or code names), `blocked_jobs` (`trader`,
+  `thief`, `hunter`; 1-3 and `robber` accepted), `max_jobs_per_ip`, `max_jobs_per_device` (0 = off,
+  0..65535). Lists are comma-separated in flags and env, JSON arrays in the API (strings or whole
+  numbers; `null` or `[]` clears). Canonical form: decimal ids, code names in capitals, each once.
+  An unknown entry: boot exit 2, or API 400 naming every bad entry
+  (`blocked items: no such item: "ITEM_GONE", "123456"`); the registry is unchanged. The list is
+  a comparable struct (`settings.List`), so the registry stays comparable; the API's change list
+  now compares fields with `reflect.DeepEqual`. Lookups go through a catalog the server sets from
+  its item and skill tables (`settings.SetCatalog`).
+- **Decisions (OURS).**
+  - A skill entry blocks the skill's **whole group** (every level, whichever level is named): the
+    operator's "block Ghost Spear" means every level. A row with no group blocks only itself.
+  - GM accounts are exempt from the job limits (the user's decision): a GM is never refused a
+    suit by them, and a GM's suit does not count against anyone else from the same address or
+    device. The staff check is the capacity's (the `-gm-accounts` list). The blocked skills,
+    items and jobs apply to GM accounts too.
+  - "In a job" is wearing the suit (slot 8). The limits count, among the characters in the world
+    in this process, those in a suit whose session comes from the same address (the PROXY-v2 real
+    one) or the same device id. An unknown address or a client without a device id is never
+    limited. A refused suit is never counted.
+  - A join (0x70E1) is never refused by the limits: it puts no suit on. A blocked kind refuses the
+    join (no fee taken) and that kind's suit (0x18a3); a character already in that job keeps its
+    record.
+  - Past the limit at login, or when the limit is lowered live: nobody is kicked and no suit is
+    stripped. The limit is tested when a suit goes on: at the request and again when the
+    10-second change ends (under one lock with the equip, so two suits cannot pass at once).
+  - The rate limit is the feed's own: one `rule_refused` event a minute per character, action and
+    code.
+- **Events.** `rule_refused` with codes `blocked_skill` (actions `skill_use`, `skill_learn`),
+  `blocked_item` (`item_use`), `blocked_job` (`job_join`, `job_suit`), `job_limit_ip`,
+  `job_limit_device` (`job_suit`). New event fields: `message_key` (the client's text the player
+  saw, by key), `subject` and `subject_id` (the skill's or item's code name and id, or the job
+  kind), `limit`. A refused learn carries its `message`.
+- **Differs / OPEN.**
+  - The skill-use code 0x3044 is the nearest worded code, not a ban message (INFERRED).
+  - A blocked passive skill still acts: the rule refuses using and learning, it does not take a
+    skill away. A skill learned before the block stays learned.
+  - The global chat item, used through the chat request rather than the item use, is not covered
+    by `blocked_items`.
+  - The job limits count this process only: a cluster's world servers do not share the count.
+  - A category 0x18 side finding: 0x4807 has a worded text with a banner in the client's table,
+    while our code and comments say it has none (not changed here).
+- **Tests.** `settings/operator913_test.go` (canonical lists, validation and its messages, the
+  JSON fields); `control/control913_test.go` (GET, PATCH of all five, the 400 bodies, the audit
+  line, the state file kept and reapplied over the flags at a restart, `null` and `[]`);
+  `session/operatorrules913_test.go` over real sockets: a blocked skill used (the reply and its
+  key, the event) and learned twice (two line-and-result pairs, SP unchanged), a blocked item (the
+  bytes, nothing spent), a blocked job join (`{2,0x17,0x48}`, no fee; another kind joins), a
+  blocked job's suit, the limits per address and per device (a GM neither refused nor counted
+  on either), a limit lowered live (the worn suit kept, the next one refused), the test again at the end of the 10-second change, and a skill
+  group blocked by any of its levels; `cmd/server/operator913_test.go` (the flags, good and bad);
+  client `operator_rules913_test.gd` (0x183e and the job codes raise a banner and a line).
+- **QA (a lane server with prod's flags, the real client through its own input, partybots).**
+  Settings changed live with `PATCH /v1/settings` between the runs, one server process:
+  - `blocked_items=["ITEM_ETC_HP_POTION_01"]`: the potion right-clicked in the bag; the banner and
+    the line "The selected item is unusable.", the stack still 5. After a PATCH that cleared the
+    list, the same click used it ("Recovered 59 HP").
+  - `blocked_skills=["SKILL_CH_SWORD_SMASH_A_02"]` (level 2 named): LEVEL UP on the group's
+    learned level 1 and Confirm: the line "This skill cannot be learned on this server.", SP
+    unchanged; then ADD on the next skill and Confirm learned it (SP 998 -> 993): the learn queue
+    is not left waiting. Level 1 of the group (id 3) cast at a Mangyang: "The behavior is not
+    allowed.", the monster untouched.
+  - `blocked_jobs=["trader"]`: the trader guild's join and Yes: the banner and the line "The
+    requested order cannot be carried out.", the gold unchanged.
+  - The job-limit runs below were made before the GM exemption, when GM accounts still counted
+    (the QA client and partybots are GM accounts); the exemption itself is covered by the tests.
+  - `max_jobs_per_ip=1`: a partybot thief from the same address in its suit; the client joined
+    the traders, made its alias and put the trader suit on from the bag: refused, the line "Cannot
+    equip job item." (0x18a3), the suit still in the bag. PATCH to 2: the same suit went on after
+    the 10-second change. PATCH back to 1 (two suits worn) and the client logged in again: the suit
+    still on, the trader plate shown, nobody kicked.
+  - `max_jobs_per_ip=0`, `max_jobs_per_device=1`: a second partybot with the first one's device id
+    joined the thieves and was refused its suit (0x18a3, `job_limit_device`).
+  - The feed (`GET /v1/events`) showed the six events in order: `blocked_item`/`item_use`,
+    `blocked_skill`/`skill_learn`, `blocked_skill`/`skill_use`, `blocked_job`/`job_join`,
+    `job_limit_ip`/`job_suit` (`limit` 1), `job_limit_device`/`job_suit`, each with its subject
+    and key (the learn with its message).
+- **Gates.** `go build ./... && go test ./...` (108 packages ok); `remote_godot.sh check` ALL LOAD
+  (1220 scripts, 9 scenes) and `tests` 469 suites, 0 failing. The perf gate is skipped: no
+  rendering change.
+
 ## Nine-hundred-and-sixteenth round: the built-in bot's profile is written in the game -- the Bot window's Profile page (lane E, client only, OURS)
 
 Round 912 left the profile to a text editor outside the game. This round the Bot window gets a

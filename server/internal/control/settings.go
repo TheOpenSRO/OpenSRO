@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
@@ -56,7 +57,8 @@ func (s *Server) patchSettings(c *call) error {
 		bv, _ := before.Field(n)
 		av, _ := after.Field(n)
 		b[n], a[n] = bv, av
-		if bv != av {
+		// DeepEqual: a list (round 913) is a slice, which != cannot compare.
+		if !reflect.DeepEqual(bv, av) {
 			changed = append(changed, n)
 		}
 	}

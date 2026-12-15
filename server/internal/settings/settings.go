@@ -158,6 +158,19 @@ type Settings struct {
 	// MaxBotsPerIP is sessions from one address whose bot state may be on
 	// at once, 0 off (round 907, OURS).
 	MaxBotsPerIP int
+
+	// The operator's lists (round 913, OURS; operator913.go): the skills
+	// nobody may use or learn, each entry standing for its whole skill group;
+	// the items nobody may use; the job kinds nobody may join or wear the
+	// suit of. Empty by default.
+	BlockedSkills List
+	BlockedItems  List
+	BlockedJobs   List
+	// MaxJobsPerIP and MaxJobsPerDevice are characters wearing a job suit at
+	// once from one address and from one device, 0 none (round 913, OURS).
+	// Checked when a suit goes on; one already worn stays on.
+	MaxJobsPerIP     int
+	MaxJobsPerDevice int
 }
 
 // Default is every setting at today's behaviour.
@@ -261,6 +274,7 @@ func (s Settings) Validate() error {
 		welcomeOK(s),
 		botPolicyOK(s.BotPolicy),
 		intOK("max bots per ip", s.MaxBotsPerIP, 0, MaxMaxPlayers),
+		operatorOK(s),
 	)
 	return errors.Join(errs...)
 }

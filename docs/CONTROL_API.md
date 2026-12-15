@@ -147,6 +147,38 @@ the boot values (`server/README.md`).
 | `welcome_as` | `"notice"` or `"banner"` | | `-welcome-as` |
 | `bot_policy` | `"allowed"`, `"builtin"` or `"refused"` | | `-bot-policy` (round 907), read at **every bot hello**: a change applies to the declarations from then on, sessions already accepted stay (`docs/protocol/bot_hello.md`) |
 | `max_bots_per_ip` | integer, 0 = off | 0-65535 | `-max-bots-per-ip` (round 907), read at every bot hello |
+| `blocked_skills` | array of skill ids or code names (strings or whole numbers); `[]` or `null` = none | at most 4096 entries | `-blocked-skills` (round 913, a comma-separated list there). An entry blocks its **whole skill group**: name any level of a skill and every level is blocked, learned or used. Read at every skill use and learn |
+| `blocked_items` | array of item ids or code names | at most 4096 entries | `-blocked-items` (round 913), read at every item use |
+| `blocked_jobs` | array of `"trader"`, `"thief"`, `"hunter"` (or 1, 2, 3; `"robber"` = thief) | | `-blocked-jobs` (round 913), read at every job join and every job suit put on |
+| `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
+
+The answer shows a list in its canonical form: a decimal id as a number string (`"7001"`), a code
+name in capitals, a job kind by its name (`"thief"`), each once, in the order given. The state
+file keeps the list as it was sent and canonicalises it when it loads. An entry that is not a
+known skill or item (or not a job kind) refuses the whole PATCH with 400 and names every bad
+entry, for example `blocked items: no such item: "ITEM_GONE", "123456"`; the same list in a flag
+or its environment variable stops the server at boot (exit 2).
+
+What a player of a refused rule sees (round 913; `docs/WORLD_ISSUES.md` has the codes):
+
+- **A blocked skill, used:** the skill is not cast, and the system line reads "The behavior is not
+  allowed." (the client's own text for skill error 0x3044). **Learned or raised:** the learn is
+  refused with the line "This skill cannot be learned on this server." (OURS) and no SP is spent.
+  The rules apply to GM accounts too.
+- **A blocked item:** the item is not used (nothing is spent) and the client's own "The selected
+  item is unusable." shows as a banner and a system line (code 0x183e).
+- **A blocked job:** the guild's join is refused with the client's own "The requested order
+  cannot be carried out." (0x4817, a banner and a line), and no fee is taken. A character
+  already in that job keeps it, but cannot put that job's suit on (0x18a3, the client's "Cannot equip job item.").
+- **A job limit reached:** the suit is not put on (0x18a3). Joining a job is never limited,
+  because it puts no suit on. A character already wearing a suit when it logs in past the limit,
+  or when the limit is lowered, keeps it: nobody is kicked or stripped, and the limit counts at
+  the next suit put on. GM accounts are exempt (the user's decision): a GM is never refused a
+  suit by a job limit, and a GM's suit does not count against anyone else from the same address
+  or device (the staff are the `-gm-accounts` list, as for the capacity); the blocked skills,
+  items and jobs still apply to GMs. An unknown address, or a client with no device id, is never
+  limited. The count
+  is this server process's own (a cluster's other world servers are not counted).
 
 The registry's `Validate` sets the ranges, and a refusal quotes it, for example
 `max players 0: want 1..65535`. The game reads a change at its next use. A rate applies to the
@@ -222,6 +254,9 @@ when they do not apply:
 | `ip` | The player's address, when known. |
 | `device` | The 12-hex device tag (round 905), never the whole id. |
 | `message` | The text the player was shown, when the server sent text. |
+| `message_key` | The client's own text the player was shown, by its key (for example `UIIT_MSG_STRGERR_CANNOT_BE_USED`), when the server sent a code the client words (round 913). |
+| `subject`, `subject_id` | What the rule refused (round 913): the skill's or item's code name and id, or the job kind (`trader`, `thief`, `hunter`). |
+| `limit` | The job limit that was reached (round 913). |
 | `reason` | A punishment's reason: what a blocked player is shown at the login. |
 | `until`, `forever` | A punishment's end, or `forever: true` for one without an end. |
 | `by` | Who acted: `gm:<account>` (the GM console), `control:<token name>` (this API) or `server` (a rule of the server's own). |
@@ -239,7 +274,7 @@ whole device id.
 | `kicked` | The server ended a connection. | `kick` (a GM's `/ban`, `POST /v1/kick`), `ban` (an account ban of an online player), `device_ban` (every account on a banned PC), `protocol` (the original's own disconnect for a request out of place: a stall leave outside a stall) | `character`, `account`, `ip`, `device`, `by`, `reason`. No `message`: the player's client shows its own "disconnected" box. |
 | `chat_dropped` | A chat-banned player's line was dropped (and answered with 0x3405). | `chat_ban` | `action`: `chat`, `global_chat`, `letter`, `guild_notice`, `academy_notice`, or `stall_name` (the stall opened under the owner's name instead). `until`/`forever`. The client shows its own chat-ban message with the end. |
 | `trade_refused` | A trade-banned player's request was refused (0x3405). | `trade_ban` | `action`: `exchange`, `stall_open`, `stall_enter`. `until`/`forever`. |
-| `rule_refused` | An operator's level minimum or delay (round 904, `GET /v1/settings`) refused an action. | `level_min`, `target_level_min` (the one asked to exchange is too low), `delay` | `action`: `exchange`, `stall`, `global_chat`. `message`: the line the player was shown (none for the global chat's level, whose text the client shows for the code). |
+| `rule_refused` | An operator's rule (`GET /v1/settings`) refused an action: a level minimum or delay (round 904), a blocked skill, item or job, or a job limit (round 913). | `level_min`, `target_level_min` (the one asked to exchange is too low), `delay`; `blocked_skill`, `blocked_item`, `blocked_job`, `job_limit_ip`, `job_limit_device` | `action`: `exchange`, `stall`, `global_chat`; `skill_use`, `skill_learn` (`blocked_skill`), `item_use` (`blocked_item`), `job_join`, `job_suit` (`blocked_job`; the limits are `job_suit` only). `message`: the line the player was shown (none for the global chat's level, whose text the client shows for the code; a refused learn's line); `message_key` for the client's own text. Round 913's codes carry `subject` (and `subject_id` for a skill or item), the job limits `limit`. |
 | `muted`, `unmuted` | A chat ban was set or lifted (`/chatban`, `/unchatban`, `POST /v1/mute`, `/v1/unmute`). | `account` | `account`, `account_id`, `character` (when named by it), `by`; when set: `reason`, `until`/`forever`, `serial`. |
 | `trade_banned`, `trade_unbanned` | A trade ban was set or lifted (`/tradeban`, `/untradeban`). | `account` | As `muted`. |
 | `banned`, `unbanned` | A login block or a device ban was set or lifted (`/block`, `/unblock`, `/devban`, `/devunban`, `POST /v1/ban`, `/v1/unban`), or the server raised the automatic block for wrong passwords (`by: "server"`). | `account` or `device` | As `muted`; a device ban has `device` (the tag), and `character` and `account_id` when it was taken from a character. |

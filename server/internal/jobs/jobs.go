@@ -34,6 +34,11 @@ const (
 	ErrNoOldJobInfo    = 0x4829 // JOBINFO_OLD_NOTEXIST
 	ErrNoReward        = 0x482a // a collect with nothing to collect (no client text)
 	ErrWithdrawInQuest = 0x482e // JOBGUILD_WITHD_ERR_QUEST
+	// ErrRequestBlocked is the join's refusal for a job kind the operator
+	// blocked (round 913, OURS use of the code): the client words 0x4817
+	// INTERACTION_FAIL__REQUESTED_JOB_BLOCKED_BY_QUEST, "the request cannot
+	// be carried out", with its warning banner (READ c:0x7bae79).
+	ErrRequestBlocked = 0x4817
 )
 
 // JoinFee is the join's gold (READ s:0x5121d3 `sub eax,0x14; imul 0x1388`,

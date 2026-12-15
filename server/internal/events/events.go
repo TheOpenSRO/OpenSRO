@@ -42,7 +42,8 @@ const (
 	// KindTradeRefused: a trade-banned player's exchange or stall refused.
 	KindTradeRefused = "trade_refused"
 	// KindRuleRefused: an action refused by an operator's level minimum or
-	// delay (round 904).
+	// delay (round 904), blocked skill, item or job, or job limit (round
+	// 913).
 	KindRuleRefused = "rule_refused"
 	// The punishments a GM or a token set or lift.
 	KindMuted         = "muted"
@@ -88,7 +89,8 @@ type Event struct {
 	// docs/CONTROL_API.md).
 	Code string `json:"code"`
 	// Action is what was refused or dropped (rule_refused: exchange, stall,
-	// global_chat; chat_dropped and trade_refused: the request).
+	// global_chat, and since round 913 skill_use, skill_learn, item_use,
+	// job_join, job_suit; chat_dropped and trade_refused: the request).
 	Action    string `json:"action,omitempty"`
 	Character string `json:"character,omitempty"`
 	Account   string `json:"account,omitempty"`
@@ -99,6 +101,17 @@ type Event struct {
 	Device string `json:"device,omitempty"`
 	// Message is the text the player was shown, when the server sent text.
 	Message string `json:"message,omitempty"`
+	// MessageKey is the client's own message the player was shown, by its
+	// text key (UIIT_...), when the server answered with a code the client
+	// words itself (round 913's rules; docs/CONTROL_API.md).
+	MessageKey string `json:"message_key,omitempty"`
+	// Subject is what a rule_refused event's action named (round 913): a
+	// skill's or an item's code name, or a job kind; SubjectID the skill's
+	// or item's ref id.
+	Subject   string `json:"subject,omitempty"`
+	SubjectID int64  `json:"subject_id,omitempty"`
+	// Limit is the limit a refused action met (round 913's job limits).
+	Limit int `json:"limit,omitempty"`
 	// Reason is a punishment's reason (what a blocked player is shown at the
 	// login).
 	Reason string `json:"reason,omitempty"`
