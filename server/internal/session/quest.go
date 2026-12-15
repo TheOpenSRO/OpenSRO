@@ -1045,12 +1045,12 @@ func (rt *questRuntime) payExp(ctx context.Context, sess *gateway.Session, e wor
 		if rt.deps.MP != nil {
 			rt.deps.MP.Refill(id, character.MaxMPWith(newInt, newLevel, bonus))
 		}
-		lu = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints)}
+		lu = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints), From: int32(char.Level)}
 	}
 	unlock()
 	g := charmsg.ExpGain{Exp: exp, SkillExp: sp}
 	if lu != nil {
-		announceLevelUp(rt.deps.Hub, e.CharacterID)
+		announceLevelUp(rt.deps.Hub, e.CharacterID, lu)
 		sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()})
 		g.LevelUp = true
 		g.StatPoints = uint16(lu.StatPoints)

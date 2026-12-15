@@ -319,7 +319,7 @@ func GMCommandHandler(chars character.Store, gate *gm.Gate, deps *gm.Deps, hub *
 			result.StatPoints = int32(out.LevelUp.StatPoints)
 			// Round 859: a GM's /level is a SetLevel too -- 0x3054 to the
 			// character's view (combat_levelup.go).
-			announceLevelUp(hub, characterID)
+			announceLevelUp(hub, characterID, &LevelUp{NewLevel: int32(out.LevelUp.NewLevel), From: int32(out.LevelUp.From)})
 		}
 		// /kill's Zone is where the monster was, not a place to send the
 		// player; only /tp and /goto move the player. Keep Zone for a move.
@@ -414,8 +414,15 @@ func GMCommandHandler(chars character.Store, gate *gm.Gate, deps *gm.Deps, hub *
 		if out.Killed != nil {
 			if len(out.KillHits) > 0 {
 				AnnounceUniqueKill(hub, deps.Parties, *out.Killed, out.KillHits)
-			} else if UniqueNoticeFor(out.Killed.Rarity) {
-				broadcastUniqueNotice(hub, &UniqueNotice{Kind: UniqueNoticeKill, RefObjID: uint32(out.Killed.RefObjID), Killer: UnknownKiller})
+			} else {
+				// Round 921: a unique no player struck, killed by the
+				// console: unique_killed with code gm and no killer.
+				if out.Killed.Rarity == RarityUnique {
+					publishUniqueKilled(hub, deps.Parties, *out.Killed, 0, false, "gm")
+				}
+				if UniqueNoticeFor(out.Killed.Rarity) {
+					broadcastUniqueNotice(hub, &UniqueNotice{Kind: UniqueNoticeKill, RefObjID: uint32(out.Killed.RefObjID), Killer: UnknownKiller})
+				}
 			}
 		}
 		return err

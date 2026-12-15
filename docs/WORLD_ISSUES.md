@@ -7483,6 +7483,86 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-first round: the control API gives silk, items and messages, and the feed tells the game's moments (server only, OURS)
+
+Round 906's control API could look and act on players but not give them anything. This round
+adds three grants and seven of the game's own moments to the event feed. The principle (in
+`docs/CONTROL_API.md`): **the API offers primitives; policy lives in tools**. The game sends no
+vote, reward or announcement on its own, and it runs the same with no tool attached. A filter
+or a panel that wants such things builds them on these calls.
+
+- **`POST /v1/message`** sends one line to one online player: `system` (the chat update's
+  notice type, 7), `whisper` (type 2, with a `from` name, default the server's name) or
+  `banner` (0x00D8, OURS). The original's warning banner 0x300C carries a text key, not text:
+  the client looks the key up (c:0x8c9b20) and gets an empty string back for an unknown one
+  (the zeros at 0xec3b70), and c:0x77b580 does not show an empty string (READ). Free text
+  can't ride it. The event `message_sent` names the target and the kind, never the text, and
+  the audit line keeps only its length.
+- **`POST /v1/silk`** changes an account's silk, `silk` (bought), `gift` or `point`, the three
+  columns of `accounts`. Point silk is what the Item Mall shows on its point row ("P",
+  `UIIT_STT_SILKMALL_ITEM_POINT`) and spends on goods whose price takes points. It works for
+  an offline character. An online player is told at once with 0x3154 (reason 2, "You have
+  received [n] Premium Silk as gift.") and 0x3153 (the balances). The client reads 0x3154's
+  cash type and does not use it (s:0x4f086c, READ), so every kind shows that one line. A
+  negative amount takes silk away and stops at 0. |amount| is at most 1 000 000.
+- **`POST /v1/items`** puts an item (by id or code name, with a count and a plus) into an
+  online character's bag, and the bag list is pushed to it. The count must fit the item's
+  stack and the plus fits only equipment, up to the server's plus cap. A bag without room is
+  409 and nothing is given. An offline character is 404: a delivery chest is OPEN.
+- **`request_id`** (all three): the first answer is kept a day and a retry gets it again,
+  marked `Idempotent-Replay: true`. The same id with another body is 409. Silk and items also
+  claim the id in the game's ledger (`economy_ops`) inside the grant's transaction, so a retry
+  after a lost answer or a restart can't give twice. When the commit stood but its
+  acknowledgement was lost, the grant reads the ledger and answers success.
+- **Events.**
+  - `unique_spawned`: ref id, code name, name, region, position; `code` gm for a GM's spawn.
+  - `unique_killed`: as `unique_spawned`, plus the killer (character and account), the party's
+    names and `party_kill`; `code` gm for a console kill with no killer.
+  - `pvp_kill`: killer and victim (character and account), region and kind (`free_pvp`, `job`,
+    `war` or `murder`).
+  - `exchange_done`: each side's gold and items.
+  - `stall_sold`: seller, buyer, item and price.
+  - `plus_reached`: an alchemy success at `-events-plus-min` (default 5) or more, with
+    character, account, item ref id and code name, the plus and the adv elixir.
+  - `level_up`: character, account, `from` and `to`. One event for each level-up message, so
+    a jump of several levels is one event.
+  - None has a rate limit. One ring slot is 504 bytes (MEASURED on amd64), plus each event's
+    strings and lists beside it, so the default 10 000 is about 6 MiB and 100 000 about 60 MiB.
+  - `silk_granted` gives `amount` as asked and `changed` as done (a take stops at 0).
+  - The grants publish `silk_granted`, `item_granted` and `message_sent` with `by` (the
+    token's name) and `request_id`.
+- **New flag:** `-events-plus-min` (env `OPENSRO_EVENTS_PLUS_MIN`, 1 to the plus cap). There is
+  no migration: `economy_ops` exists.
+
+- **Tests:**
+  - `internal/control/control921_test.go`: each endpoint's 200/400/404/409/503, the audit lines
+    and events, `request_id` replay and conflict, a lost commit acknowledgement then a restart,
+    and no secret in the log or the feed.
+  - `internal/gm/grant921_test.go`: the silk grant's kinds, floor, claims and lost
+    acknowledgement.
+  - `internal/session/control921_test.go`: the three messages' packets, the silk push, and the
+    item grant's rules and full bag.
+  - `internal/session/events921_test.go`: each event from a real flow (a party's unique kill, a
+    console kill, the job, cape and murder kills, an exchange, a stall sale, a +5 and the
+    threshold, level-ups of one and several levels).
+  - `cmd/server/control921_test.go`: the real server binary, with a client in the world.
+- **QA** (render box, the lane's server with prod's flags, a real client and partybots):
+  - The system line, the whisper (sent once though asked twice with one `request_id`), the
+    banner, three silk lines, and 20 potions and a +7 blade in the bag appear in the client's
+    frames.
+  - The 404 for an offline character and the 400 for a count over the stack came back as
+    answers. An offline character's account took 250 gift silk, then -1000 stopped at 0.
+  - The feed held `unique_spawned` and `unique_killed` for a GM-spawned unique killed by a party
+    of two (killer, party and region as above), `exchange_done` (1000 gold and 20
+    potions against 10), `stall_sold` (20 potions for 500), and `level_up` for each bot's
+    `/level`.
+  - It also held three `pvp_kill` events with `code` `free_pvp` (a red cape against a blue one,
+    killer and victim with accounts), and the three grants' events with `by` and `request_id`.
+    The retries added no event. Neither the token nor any message's text is in the log or the
+    feed.
+  - A pending cape change ends when a monster engages the character (round 897). So two of the
+    first spots, with monsters near, gave no kill, and the kills were made where no monster was.
+
 ## Nine-hundred-and-twenty-second round: the built-in bot as the game's macro (client only, OURS)
 
 The user asked for the built-in bot to look like the original game's macro window, with the

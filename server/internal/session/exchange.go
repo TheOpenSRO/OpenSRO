@@ -73,6 +73,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
@@ -813,6 +814,18 @@ func (d *ExchangeDeps) approve(ctx context.Context, sess *gateway.Session) {
 			tellGold(ctx, d.Chars, d.Hub, parties[k].CharacterID, false)
 		}
 	}
+	// Round 921: the deal in the event feed (events921.go): each side with
+	// what it gave.
+	ev := events.Event{Kind: events.KindExchangeDone, Code: "exchange"}
+	for _, p := range parties {
+		w := whoOfID(ctx, d.Hub, d.Chars, p.CharacterID)
+		side := events.Side{Character: w.Character, Account: w.Account, Gold: p.Gold, Items: []events.Item{}}
+		for _, it := range p.Bay {
+			side.Items = append(side.Items, itemOf(ctx, d.Items, it.ItemID, it.Quantity, it.Inst))
+		}
+		ev.Sides = append(ev.Sides, side)
+	}
+	events.Publish(ev)
 	sendExchange(sess, OpExchangeApproveResult, exchangeResult(ExchangeOK))
 	d.close(id, ExchangeOK)
 }

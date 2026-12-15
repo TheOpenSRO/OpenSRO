@@ -203,6 +203,8 @@ type SilkChange struct {
 type LevelUp struct {
 	NewLevel   int
 	StatPoints int
+	// From is the level before (round 921: the level_up event's from).
+	From int
 }
 
 // Deps are the stores and hubs the commands act on. Any of them may be nil;
@@ -1042,7 +1044,7 @@ func (d *Deps) level(ctx context.Context, actor Actor, args []string) Result {
 			c.Level, want, paid*leveldata.StatPointsPerLevel, newStatPoints, newStr+bonus.Str, newInt+bonus.Int,
 			character.MaxHPWith(newStr, want, bonus), character.MaxMPWith(newInt, want, bonus)),
 		RefreshStats: true,
-		LevelUp:      &LevelUp{NewLevel: want, StatPoints: newStatPoints},
+		LevelUp:      &LevelUp{NewLevel: want, StatPoints: newStatPoints, From: c.Level},
 	}
 }
 

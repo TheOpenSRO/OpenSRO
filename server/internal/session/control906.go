@@ -14,7 +14,6 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // ControlPlayers lists the characters in this process's world (the default
@@ -60,19 +59,7 @@ func ControlPlayers(hub *world.Hub, online *OnlineAccounts) []control.Player {
 
 // regionOf is the 16-bit region id e stands in, 0 when its zone has no
 // frame (a dungeon, an instance).
-func regionOf(e world.Entity) int {
-	var ox, oy int
-	switch fx, fy, ok := worldmap.FrameFor(e.Zone); {
-	case e.Zone == worldmap.WorldBucket:
-		ox, oy = worldmap.WorldOrigin[0], worldmap.WorldOrigin[1]
-	case ok:
-		ox, oy = fx, fy
-	default:
-		return 0
-	}
-	rx, ry, _, _ := worldmap.FromWorld(e.Pos.X, e.Pos.Z, ox, oy)
-	return worldmap.RegionID(rx, ry)
-}
+func regionOf(e world.Entity) int { return regionIDAt(e.Zone, e.Pos.X, e.Pos.Z) }
 
 // ControlCounts are the characters in the world and the accounts logged in.
 func ControlCounts(hub *world.Hub, online *OnlineAccounts) (characters, accounts int) {

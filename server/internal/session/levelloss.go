@@ -126,7 +126,7 @@ func returnExp(ctx context.Context, chars character.Store, hub *world.Hub, mp *m
 		if mp != nil {
 			mp.Refill(characterID, character.MaxMPWith(intel, newLevel, character.BonusOf(characterID)))
 		}
-		out.levelUp = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(statPoints)}
+		out.levelUp = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(statPoints), From: int32(c.Level)}
 		slog.Info("resurrection: level regained", "character_id", characterID, "from", c.Level, "to", newLevel, "paid_levels", paid)
 	}
 	return out, nil
@@ -142,7 +142,7 @@ func tellExpReturned(sess *gateway.Session, hub *world.Hub, characterID int64, r
 	}
 	g := charmsg.ExpGain{Exp: r.added}
 	if r.levelUp != nil {
-		announceLevelUp(hubOfChar(hub, characterID), characterID)
+		announceLevelUp(hubOfChar(hub, characterID), characterID, r.levelUp)
 		_ = sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: r.levelUp.Encode()})
 		g.LevelUp = true
 		g.StatPoints = uint16(r.levelUp.StatPoints)

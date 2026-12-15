@@ -986,12 +986,12 @@ func (rt *academyRuntime) giveExp(ctx context.Context, e world.Entity, exp int64
 		if rt.Mana != nil {
 			rt.Mana.Refill(id, character.MaxMPWith(newInt, newLevel, character.BonusOf(id)))
 		}
-		lu = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints)}
+		lu = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints), From: int32(char.Level)}
 	}
 	unlock()
 	g := charmsg.ExpGain{Exp: exp}
 	if lu != nil {
-		announceLevelUp(rt.Hub, id)
+		announceLevelUp(rt.Hub, id, lu)
 		acSend(e.Session, OpLevelUp, lu.Encode())
 		g.LevelUp = true
 		g.StatPoints = uint16(lu.StatPoints)
