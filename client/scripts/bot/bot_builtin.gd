@@ -239,15 +239,20 @@ func poll(now: int) -> void:
 		return
 	host.tick(now)
 	if not _fed.is_empty():
+		var f0 := Time.get_ticks_usec()
+		var fed_bytes := _fed.size()
 		bot.feed(_fed)
 		_fed = PackedByteArray()
+		_slow("feed() of %d byte(s)" % fed_bytes, f0)
 	var t0 := Time.get_ticks_usec()
 	var out: PackedByteArray = bot.step(now)
 	var took := Time.get_ticks_usec() - t0
 	steps += 1
 	step_usec_sum += took
 	step_usec_max = maxi(step_usec_max, took)
+	var l0 := Time.get_ticks_usec()
 	_take_lines()
+	_slow("take_lines() and the window's log", l0)
 	if not bool(bot.is_started()):
 		var why := String(bot.last_error())
 		_off(Rest.ENDED, why if why != "" else "the bot ended", "the bot ended: %s" % why)
@@ -264,12 +269,26 @@ func _carry_out(out: PackedByteArray) -> void:
 		var end := at + Packet.HEADER_SIZE + size
 		if end > out.size():
 			break
+		var c0 := Time.get_ticks_usec()
 		var refusal := host.request(Packet.new(opcode, out.slice(at + Packet.HEADER_SIZE, end)))
+		_slow("carrying out 0x%04X" % opcode, c0)
 		if not refusal.is_empty():
 			_fed.append_array(Packet.new(BotBridgeProto.OP_REFUSED, refusal).encode())
 		at = end
 	if at != out.size():
 		_say("The bot gave %d byte(s) that are not a whole request; they were dropped." % (out.size() - at))
+
+## A part of a frame's work that took SLOW_USEC or more since `t0` is one
+## log line of the client's (not of the bot's window): a hitch the player
+## feels has a name. step() has its own measures.
+const SLOW_USEC := 20000
+var slow_parts := 0
+
+func _slow(what: String, t0: int) -> void:
+	var took := Time.get_ticks_usec() - t0
+	if took >= SLOW_USEC:
+		slow_parts += 1
+		print("BotBuiltin: slow -- %s took %.1f ms" % [what, took / 1000.0])
 
 # --- starting and stopping ----------------------------------------------------------
 
@@ -338,13 +357,15 @@ func _off(why: int, detail: String, log_why: String) -> void:
 		if why == Rest.OFF:
 			_say("The bot is off.")
 	else:
-		print("BotBuiltin: the bot did not start (%s)" % log_why)
+		print("BotBuiltin: the bot did not start (%s)" % log_why.replace("\r", "").replace("\n", " "))
 	_rest(why, detail)
 
 ## Off, with what the status line says; a reason goes to the log too.
 func _rest(why: int, detail: String) -> void:
 	rest = why
-	rest_detail = detail
+	# The library's reason can be several lines (a profile's parse error):
+	# the status line and the log's row are one line each.
+	rest_detail = detail.replace("\r", "").replace("\n", " ")
 	if why != Rest.OFF:
 		_say(status_text())
 	changed.emit()

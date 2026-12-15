@@ -681,6 +681,14 @@ func _test_window() -> void:
 		_check(win.shown_lines()[0] == _b.lines[0], "scrolled up, new lines do not move the view")
 		scroll.moved.emit(_b.lines.size() - BotWindow.LOG_ROWS)
 		_check(win.shown_lines()[BotWindow.LOG_ROWS - 1] == "said later", "scrolled back down it follows the newest again")
+		# A line wider than the log goes on in the next rows.
+		var long := "many words in a row ".repeat(12).strip_edges()
+		var max_before := scroll.maximum
+		bot.said.append(long)
+		_b.poll(_now + 32)
+		var rows := win.shown_lines()
+		_check(scroll.maximum >= max_before + 2 and long.ends_with(rows[BotWindow.LOG_ROWS - 2] + " " + rows[BotWindow.LOG_ROWS - 1]) and rows[BotWindow.LOG_ROWS - 1] != long,
+			"a line wider than the log is wrapped at its spaces into the next rows (%d rows more)" % (scroll.maximum - max_before))
 		# Closing the window does not stop the bot.
 		(win.get_node("CloseButton") as BaseButton).pressed.emit()
 		_check(not win.visible and _b.state == BotBuiltin.State.ON and bot.stops == 0 and _b.host.label_shown(), "closing the window does not stop the bot: the label stays")

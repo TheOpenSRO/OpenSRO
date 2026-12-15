@@ -11,9 +11,13 @@ class_name BotWindow
 ##   ginterface.txt, `mframe_wnd_`) at this window's size, with
 ##   CIFMainFrame's caption, drag strip and close button (HudWindow's
 ##   MAINFRAME_* chrome, READ there);
-## - inside, ifsystemwnd.txt's own inner frame (GDR_SYSTEM_FRAME) and tile
-##   (GDR_SYSTEM_BGTILE), at the insets that window keeps them at (17 and 45
-##   for the frame, 33 and 82 for the tile);
+## - inside, ifsystemwnd.txt's own inner frame (GDR_SYSTEM_FRAME, an
+##   eight-piece border of 16 px pieces with no middle) at the place that
+##   window keeps it (17 in, 45 down), and its tile (GDR_SYSTEM_BGTILE)
+##   behind the frame's whole inside. MEASURED: the main frame's pieces
+##   cover a 214-wide window's body but not a wider one's, and the frame has
+##   no middle, so without a tile under all of it the world showed through
+##   the window's top band;
 ## - the button is that layout's own button (GDR_SYSTEM_BTN_OPTION's def
 ##   with another caption);
 ## - the text is the client's UI face at its index-0 size, white, as a
@@ -30,24 +34,23 @@ const MODEL_FRAME := "GDR_SYSTEM_FRAME"
 const MODEL_TILE := "GDR_SYSTEM_BGTILE"
 const MODEL_BUTTON := "GDR_SYSTEM_BTN_OPTION"
 
-const SIZE := Vector2(420, 372)
+const SIZE := Vector2(440, 398)
 const TITLE := "Bot"
-## The System window's own insets (ifsystemwnd.txt and CIFSystemWnd::Create,
-## HudPanels._layout_system_window): the inner frame 17 in and 45 down, the
-## tile 33 in and 82 down; the frame ends 16 above the window's bottom and
-## the tile 2 above the frame's.
+## The System window's own place for its inner frame (ifsystemwnd.txt): 17
+## in and 45 down; here it ends 16 above the window's bottom (OURS). The
+## tile lies under the frame, 8 px inside its outline (OURS: half of the
+## border's 16 px pieces, so the border's own art covers the tile's edge).
 const FRAME_INSET := Vector2(17, 45)
 const FRAME_BOTTOM := 16.0
-const TILE_INSET := Vector2(33, 82)
-const TILE_BOTTOM := 18.0
+const TILE_UNDER := 8.0
 ## OURS: the rows inside.
 const TEXT_X := 41.0
-const BUTTON_AT := Vector2(33, 53)
-const STATUS_Y := 90.0
-const PROFILE_Y := 122.0
-const FILE_Y := 138.0
-const BEHAVIOURS_Y := 154.0
-const LOG_Y := 178.0
+const BUTTON_AT := Vector2(41, 62)
+const STATUS_Y := 94.0
+const PROFILE_Y := 126.0
+const FILE_Y := 156.0
+const BEHAVIOURS_Y := 172.0
+const LOG_Y := 194.0
 const LINE_H := 14.0
 const LOG_ROWS := 12
 const SCROLL_W := 16.0
@@ -75,8 +78,6 @@ var _scroll: HudChat.ChatScroll
 ## The first log line shown, and whether the view follows the newest line.
 var _first := 0
 var _follow := true
-## bot.lines_total when the view was last laid, to keep its place.
-var _seen_total := 0
 
 ## Builds the window for `the_bot`. False, having built nothing usable, when
 ## the archive has no System window to take the parts from.
@@ -102,8 +103,8 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	panel_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel_root)
 	# The tile behind the inner frame, as the layout declares them.
-	_part(sec, MODEL_TILE, "BotTile", Rect2i(int(TILE_INSET.x), int(TILE_INSET.y),
-		int(SIZE.x - TILE_INSET.x * 2.0), int(SIZE.y - TILE_INSET.y - TILE_BOTTOM)))
+	_part(sec, MODEL_TILE, "BotTile", Rect2i(int(FRAME_INSET.x + TILE_UNDER), int(FRAME_INSET.y + TILE_UNDER),
+		int(SIZE.x - (FRAME_INSET.x + TILE_UNDER) * 2.0), int(SIZE.y - FRAME_INSET.y - FRAME_BOTTOM - TILE_UNDER * 2.0)))
 	_part(sec, MODEL_FRAME, "BotFrame", Rect2i(int(FRAME_INSET.x), int(FRAME_INSET.y),
 		int(SIZE.x - FRAME_INSET.x * 2.0), int(SIZE.y - FRAME_INSET.y - FRAME_BOTTOM)))
 	var button_def: UiLayoutParser.ControlDef = sec.control_by_name[MODEL_BUTTON]
@@ -125,7 +126,11 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.clip_text = false
 	_status.max_lines_visible = 2
-	_profile = _text(PROFILE_NODE, Rect2(TEXT_X, PROFILE_Y, right - TEXT_X, TEXT_H))
+	# A path has no spaces to break at: it goes on at any character.
+	_profile = _text(PROFILE_NODE, Rect2(TEXT_X, PROFILE_Y, right - TEXT_X, TEXT_H * 2.0 + 2.0))
+	_profile.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_profile.clip_text = false
+	_profile.max_lines_visible = 2
 	_file = _text(FILE_NODE, Rect2(TEXT_X, FILE_Y, right - TEXT_X, TEXT_H))
 	_behaviours = _text(BEHAVIOURS_NODE, Rect2(TEXT_X, BEHAVIOURS_Y, right - TEXT_X, TEXT_H))
 	var log_box := Control.new()
@@ -135,9 +140,9 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	log_box.clip_contents = true
 	log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel_root.add_child(log_box)
+	_log_width = log_box.size.x
 	for i in LOG_ROWS:
 		var row := _label("Line%d" % i, Rect2(0, LINE_H * i, log_box.size.x, LINE_H))
-		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		log_box.add_child(row)
 		_rows.append(row)
 	_scroll = HudChat.ChatScroll.new()
@@ -208,48 +213,91 @@ func refresh() -> void:
 	if bot == null or _status == null:
 		return
 	_status.text = "Status: %s" % String(bot.status_text())
-	_status.tooltip_text = _status.text
 	if _builder != null:
 		_builder.set_button_text(_button, "Start" if int(bot.state) == BotBuiltin.State.OFF else "Stop")
 	_version.text = OBotLibrary.version()
 	var path := String(bot.profile_path)
 	var where := ProjectSettings.globalize_path(path)
 	_profile.text = "Profile: %s" % where
-	_profile.tooltip_text = where
 	_file.text = "The file is there; it is read at every start." if FileAccess.file_exists(path) \
 		else "No such file: the bot starts with nothing to do."
 	var names: PackedStringArray = bot.behaviours
 	_behaviours.text = "Behaviours: %s" % (", ".join(names) if not names.is_empty() else "-")
-	_behaviours.tooltip_text = _behaviours.text
 	_lay_log()
 
 ## The log's rows from the bot's lines: the newest at the bottom while the
-## view follows; scrolled up, the same lines stay in view as new ones come.
+## view follows; scrolled up, the same rows stay in view as new ones come.
+## A line wider than the log goes on in the next row (_wrap).
 func _lay_log() -> void:
 	if bot == null or _rows.is_empty():
 		return
-	var lines: Array = bot.lines
-	var top := maxi(0, lines.size() - LOG_ROWS)
+	var dropped := _sync_rows()
+	var top := maxi(0, _disp.size() - LOG_ROWS)
 	if _follow:
 		_first = top
 	else:
-		# The lines dropped from the front since the last lay.
-		var dropped := maxi(0, (int(bot.lines_total) - lines.size()) - (_seen_total - _seen_size))
 		_first = clampi(_first - dropped, 0, top)
-	_seen_total = int(bot.lines_total)
-	_seen_size = lines.size()
 	for i in LOG_ROWS:
 		var at := _first + i
-		var line := String(lines[at]) if at < lines.size() else ""
-		_rows[i].text = line
-		_rows[i].tooltip_text = line
+		_rows[i].text = _disp[at] if at < _disp.size() else ""
 	if _scroll != null:
 		_scroll.set_range(top, _first)
 
-var _seen_size := 0
+## The rows shown for the bot's kept lines, the rows each line took, and how
+## many of the bot's lines (of all it ever said) are in them.
+var _disp: Array[String] = []
+var _disp_counts: Array[int] = []
+var _wrapped_total := 0
+var _log_width := 0.0
+
+## Brings the rows up to the bot's lines: only the new lines are wrapped,
+## and the rows of lines the bot no longer keeps go. Returns the rows that
+## went from the front.
+func _sync_rows() -> int:
+	var lines: Array = bot.lines
+	var total := int(bot.lines_total)
+	var fresh := mini(total - _wrapped_total, lines.size())
+	var gone := 0
+	while _disp_counts.size() > lines.size() - fresh:
+		var n: int = _disp_counts.pop_front()
+		_disp = _disp.slice(n)
+		gone += n
+	for i in range(lines.size() - fresh, lines.size()):
+		var rows := _wrap(String(lines[i]))
+		_disp.append_array(rows)
+		_disp_counts.append(rows.size())
+	_wrapped_total = total
+	return gone
+
+## One line as the rows it takes in the log's width, broken at spaces (a
+## word wider than the log, at a character).
+func _wrap(line: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var font := _builder.font_at(0) if _builder != null else null
+	if font == null or _log_width <= 0.0:
+		out.append(line)
+		return out
+	var px: int = UiBuilder.FONT_SIZES[0]
+	var row := ""
+	for word in line.split(" "):
+		var tried := word if row == "" else row + " " + word
+		if font.get_string_size(tried, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= _log_width:
+			row = tried
+			continue
+		if row != "":
+			out.append(row)
+		row = word
+		while row.length() > 1 and font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _log_width:
+			var cut := row.length() - 1
+			while cut > 1 and font.get_string_size(row.substr(0, cut), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _log_width:
+				cut -= 1
+			out.append(row.substr(0, cut))
+			row = row.substr(cut)
+	out.append(row)
+	return out
 
 func _on_scrolled(pos: int) -> void:
-	var top := maxi(0, (bot.lines as Array).size() - LOG_ROWS) if bot != null else 0
+	var top := maxi(0, _disp.size() - LOG_ROWS)
 	_first = clampi(pos, 0, top)
 	_follow = _first >= top
 	_lay_log()

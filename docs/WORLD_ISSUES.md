@@ -7483,6 +7483,133 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twelfth round: the built-in bot -- oBot's library hosted in the client's own process, and its window (lane B, client only, OURS)
+
+Round 907 gave the server the bot hello and the policy, round 910 gave the client a bridge for a
+bot program beside it. This round builds the third kind the hello names: the bot inside the
+client. The player puts oBot's library beside the client, the System menu gets a Bot row, and
+its window starts and stops the bot. All of it is OURS: the original has nothing of the kind,
+so nothing was read or measured for it but our own client, server and the library. Reference:
+`docs/protocol/bot_bridge.md`, the section "The built-in bot". The server is not touched.
+
+- **The library is optional and is not ours to ship.** One file in `client/native_bin/`
+  (git-ignored): `libobot_godot.so` (Linux x86_64 and arm64), `obot_godot.dll` (Windows x86_64
+  and arm64), `libobot_godot.dylib` (macOS). Its description is
+  `client/scripts/bot/obot_godot.gdextension.cfg`, on purpose not named `*.gdextension`, and
+  `OBotLibrary` (`obot_library.gd`) loads it with `GDExtensionManager.load_extension` only when
+  the file is there. MEASURED on the box (Godot 4.8, headless, `tools/probe_obot_library.gd`):
+  - library there: `load_extension` returns OK in 3.1 ms, the class `OBotEmbedded` exists
+    after it, `api()` 1, `version()` "oBot 0.0.1"; `.godot/extension_list.cfg` still holds only
+    the client's own extension;
+  - library not there: no line is printed and the class does not exist; the loader is not
+    called;
+  - what is avoided: with the loader called anyway there are two ERROR lines ("Can't open
+    dynamic library", "GDExtension dynamic library not found"); with the description named
+    `obot_godot.gdextension` the engine lists it and prints three ERROR lines at every start
+    without the library.
+  The description is added to the two export presets' include filter (`scripts/bot/*.cfg`) so
+  an exported game has it; **an exported game was not built or run**, and neither were Windows,
+  macOS or arm64: that the library beside an exported game's executable is found and loads is
+  INFERRED.
+- **One host, two users.** The bridge's host half moved, unchanged in what it does, into
+  `BotHost` (`bot_host.gd`): the hello and its ping, the verdict, ARRIVAL, the view-again
+  request and its retry, the 50-a-second budget, the request table and the refusals, the label.
+  `BotBridge` keeps the socket, the token and ATTACH / ATTACHED; `BotBuiltin`
+  (`bot_builtin.gd`, a child of NetClient made only when the library loaded) feeds the library
+  and carries out what it returns. `bot_bridge_test.gd` passes as it was.
+- **In order, at Start:** hello `0x000C {01 03 01}` and a ping; accepted, or the ping's echo
+  alone (a server that does not know of bots, "server knows" 0): the profile is read, the
+  object made, `start(profile, ARRIVAL payload, Media.pk2, Data.pk2)` called, view again asked.
+  Refused: nothing is made and the window says the rule ("no bots here", "only the game's
+  built-in bot is allowed here", "too many bots from this address"). Each frame: the frames
+  received are fed whole and in order, `step(now)` is called once, each request it returns goes
+  through the table, and one not carried out is fed back as REFUSED with the bridge's reasons.
+  ARRIVAL is fed after every loading screen. Stop, leaving the world, the connection ending or
+  the bot ending by itself: `stop()` and the hello `{01 03 00}`.
+- **One bot at a time.** While the built-in bot is on or asking, the bridge answers a program
+  ATTACHED 5; while a program is attached, Start makes nothing and the window says why.
+- **Never on by itself**, "Bot on" on the screen while it is, and the player's own clicks are
+  not held back.
+- **The window** (`bot_window.gd`) is ours, on the System window's frame (`GDR_SYSTEM`'s main
+  frame, `ifsystemwnd.txt`'s inner frame, tile and button art): 440x398, one Start / Stop
+  button, the library's version, the status line, the profile's path and whether the file is
+  there, the behaviours' names, and 12 rows of log, the newest at the bottom, wrapped at
+  spaces, with the chat's scroll bar and the wheel. The client keeps the last 500 lines. It
+  drags, closes with its X and with Escape, and closing does not stop the bot.
+- **The System menu's row.** CIFSystemWnd sizes itself by its rows (READ in an earlier round:
+  window 60 + 38 a row, frame 15 + 34 a row), and its row 2 is the slot the Customer Center
+  button left empty. With the library the Bot row takes that slot: five rows, 214x250. Without
+  it the menu is the four rows and 214x212 it was. A key was not used: the menu had the room.
+- **The profile** is `user://obot.toml`, read at every start. No file: an empty profile, and
+  the log says there is nothing to do and where the file goes. A profile the library refuses:
+  its words in the status ("Ended: the profile: invalid table header expected `.`, `]`").
+  **OPEN: no editor in the game.**
+- **A client fault found on the way, fixed** (`World3D._play_player_once`). MEASURED in our
+  client: the pick-up state (state 10) was cleared only when the pick-up clip itself ran out
+  or a move began. When another one-shot took the clip's place before that (a monster's blow
+  landing: the hit reaction; a swing), the state stayed set with nothing to end it, and every
+  click to walk and every pick-up was refused from then on ("CLICK: walk refused -- the
+  pick-up clip plays"), for a player by hand as for the bot. Seen in run `hunt2`: after a
+  monster's blow landed during the clip, every walk the bot asked for was refused for the 62 s
+  the bot stayed on. Now another one-shot taking the clip's place ends the state (`hunt4`: a
+  swing over the clip, "another clip takes its place: state 10 ends", and the hunt went on). What the original does when a blow lands during its
+  pick-up is OPEN; this is INFERRED from our own clip handling, not READ.
+
+**Tests.** `bot/bot_builtin_test.gd` with a GDScript stand-in for the library (no library, the
+three verdicts and the 5 s silence, start and its arguments, the profile read each start, a
+refused profile, frames in order, requests carried out and REFUSED fed back, ARRIVAL, leaving,
+one bot at a time against a real `BotBridge`, the window's rows, wrapping and scroll, the
+System menu with and without the row): ALL PASS. `bot/bot_bridge_test.gd` unchanged: ALL PASS.
+`remote_godot.sh check`: ALL LOAD. The perf gate was skipped: nothing the world draws changed.
+
+**QA on the box**, the real library (oBot 0.0.1), the lane server on 15912 with prod's flags
+built from this branch, real clicks (`key:escape`, `node:OURS_SYSTEM_BTN_BOT`,
+`node:BotToggle`), a level-30 character among the Mangyang, profile `[hunt]` and `[loot]`.
+Everything under `/var/tmp/r912b-box/`:
+
+- `hunt4/` (godot.log, snaps `a01_before` .. `a07_stopped`): the menu with five rows, the
+  window, Start; 77 s on: 7 monsters killed, 14 pick-ups, 47 walks (the bot's own lines,
+  `BOT: ...`); the window closed at the end with the bot still on, opened again, Stop. Server
+  (`server_nolib.log`): `bot hello ... kind=builtin state=1 verdict=accepted`, `view again`,
+  14 `pick-up motion`, then `kind=builtin state=0 verdict=accepted`.
+- `refused/` under `-bot-policy refused`: status "Stopped by the server's rule: no bots here",
+  no bot, no label; server `kind=builtin state=1 verdict=refused` (`server_refused.log`).
+- `builtin/` under `-bot-policy builtin`: accepted, it hunts; server `verdict=accepted`
+  (`server_builtin.log`).
+- `nolib/` with the library moved away: the System menu's four rows at 58/92/126/160, 214x212,
+  no line about the library in the log, no Bot row.
+- `hand/` with no profile file: the log says so and where the file goes; the bot on with
+  nothing to do; the window dragged by its title (420,313 to 120,213); with the window closed
+  a click on the ground walked the character (3692,-1352 to 3627,-1442) while the bot was on.
+- `scale/` at UI scale 125%: the window scales with the rest and sits in the middle (292,211
+  of a 1024x819 view).
+- `bad2/`: the refused profile above.
+
+**MEASURED.**
+
+- `start()`: 1.2 to 1.7 s in the client with both archives (1216, 1239, 1305, 1360, 1376,
+  1600, 1730, 1209 ms over eight starts); 1.7 to 2.0 s headless in the probe; under 0.1 ms with
+  no archives. It runs in the frame of the click (`fps/`: `start()` 1376 ms, the client's
+  longest wall gap there 1382 ms): the game stands still for it.
+- `step()`: over the hunting minute of `hunt4`, 2231 steps, mean 13.4 us, worst 58 us; `hunt3`
+  2219 steps, mean 14.8 us, worst 64 us; `fps` 1978 steps, mean 13.4 us, worst 60 us. `feed`,
+  `take_lines` and each request carried out are timed too and a part over 20 ms is logged: no
+  such line in any run.
+- Frame rate, uncapped (`fps/`, the window open throughout): 39 to 40 with the bot off (six
+  readings over 17 s), 39 to 40 with it on and hunting (fourteen readings over 43 s), 39 to 40
+  after. The client's own work-frame summaries with the bot on: p95 2 to 4 ms, the longest
+  26 ms. (The 300 to 400 ms frames in the `hunt*` logs are the QA snaps being written.)
+
+**Not shown.** An exported game; Windows, macOS, arm64; a second client watching the bot (the
+server's log lines and round 910's observer run stand for it); a server that does not know the
+hello (tested with the stand-in only); the bridge and the built-in bot against each other in
+the game (tested with a real `BotBridge` and sockets, not in the scene); UI scales other than
+100% and 125%.
+
+**OPEN.** No profile editor in the game. `start()`'s 1.2 to 2.0 s is the library's: it reads
+the archives in the call. The bot is not told in its log when a walk of its is refused by the
+client (it repeats the walk). Prod needs nothing: no server change.
+
 ## Nine-hundred-and-eleventh round: the skill learn window's frame encloses its contents, its caption a row higher (lane X)
 
 The user's report (client v0.1.678, a frame at UI scale 2): "The content of the skill add window

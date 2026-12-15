@@ -14216,6 +14216,15 @@ func _play_player_once(anim: BanReader.ParsedAnimation, fade_in_ms: float = Clip
 	var frames := _frame_count(anim)
 	if frames <= 1:
 		return 0.0
+	# Round 912 (MEASURED in our client; what the original does here is OPEN):
+	# another one-shot taking the pick-up clip's place ends state 10 with it.
+	# The state was cleared only where the pick-up clip itself ran out or a
+	# move began, so a monster's blow landing during the clip (its hit
+	# reaction replaces the clip) left the state set with no clip to end it:
+	# every click to walk and every pick-up was refused from then on.
+	if _player_pickup_clip != null and anim != _player_pickup_clip:
+		_player_pickup_clip = null
+		print("PICKUP MOTION: self ms=%d t=%.3f -- another clip takes its place: state 10 ends" % [Time.get_ticks_msec(), _player_anim_time])
 	_player_one_shot = anim
 	# Round 894: the clip's clock stands at its first frame while it fades in
 	# (ClipMixer, READ 0xc749a0), so its own time -- the sounds' keys, its

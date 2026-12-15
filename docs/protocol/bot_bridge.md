@@ -521,9 +521,122 @@ For QA runs on a machine whose user folder is shared, the client has two environ
 `OPENSRO_QA_BOT_BRIDGE` (`1` for the default port, or a port) turns the listener on without the
 settings file, and `OPENSRO_QA_BOT_TOKEN` names the token file. They are not for players.
 
+## The built-in bot (round 912, OURS)
+
+The client can host a bot in its own process instead of a program beside it: a library the
+player puts beside the client, opened from the System menu's **Bot** row. It is the third kind of
+the bot hello (`builtin`, kind 3). The host is the same code as the bridge's (`BotHost`,
+`client/scripts/bot/bot_host.gd`): the frames, ARRIVAL, the request table, the refusals and the
+coordinates on this page hold for it unchanged. What differs is on this section.
+
+### The library
+
+The library is optional and is not part of the client's source or its releases. The client
+looks for one file, by platform:
+
+| Platform | File |
+|---|---|
+| Linux (x86_64, arm64) | `native_bin/libobot_godot.so` |
+| Windows (x86_64, arm64) | `native_bin/obot_godot.dll` |
+| macOS | `native_bin/libobot_godot.dylib` |
+
+`native_bin/` is the client project's folder of that name (git-ignored); in an exported game the
+file is looked for beside the executable. The library's description is
+`client/scripts/bot/obot_godot.gdextension.cfg`. It is deliberately not named `*.gdextension`:
+Godot records every file of that name it finds in the project and loads it at every start, and
+prints errors when the library is not there (MEASURED, Godot 4.8: three ERROR lines). The client
+loads the description itself (`GDExtensionManager.load_extension`, `OBotLibrary.available()`),
+once, and only when the library's file exists.
+
+**With no library there is nothing**: no error line, no Bot row in the System menu, no window,
+no node doing work each frame (MEASURED). With a library whose class or interface number is not
+the one below, one line says so in the client's log and there is no bot either.
+
+The library registers one class, `OBotEmbedded` (a RefCounted), interface 1:
+
+| Method | What the client does with it |
+|---|---|
+| `api() -> int` | must be 1, or the library is not used |
+| `version() -> String` | shown in the window |
+| `start(profile: String, arrival: PackedByteArray, media: String, data: String) -> bool` | the profile file's text, an ARRIVAL payload, and the absolute paths of the player's `Media.pk2` and `Data.pk2` (empty when the client reads loose files or has none); false = not started, `last_error()` says why |
+| `last_error() -> String` | shown in the window when `start` is false or the bot ends by itself |
+| `is_started() -> bool` | read after every step: false ends the bot |
+| `feed(frames: PackedByteArray)` | whole frames in the game's framing, in the order received |
+| `step(now_msec: int) -> PackedByteArray` | called once a frame with the client's clock; returns the bot's requests, whole frames in the game's framing |
+| `behaviours() -> PackedStringArray` | the names shown in the window |
+| `take_lines() -> PackedStringArray` | the bot's log lines since the last call, shown in the window |
+| `stop()` | called when the bot is turned off |
+
+### Turning it on, in order
+
+The bot is never on by itself: the player presses **Start** in the Bot window, in the world.
+
+1. The client sends the bot hello `0x000C` `{01 03 01}` (version 1, kind 3, state on) and a ping
+   `0x00FC` behind it, as the bridge does for a program.
+2. `0x000D` with verdict 1: accepted, server knows = 1. Any other verdict: the bot is not made;
+   the window says the rule in words (2 "no bots here", 3 "only the game's built-in bot is
+   allowed here", 4 "too many bots from this address"). The ping's echo with no `0x000D` before
+   it: an older server, server knows = 0, the bot is made. Neither within 5 s: nothing is made,
+   the hello `{01 03 00}` is sent in case the first is read after all, and the window says so.
+3. The client reads `user://obot.toml` (no file: an empty profile), makes the object and calls
+   `start` with an ARRIVAL payload built at that moment. False: the window shows `last_error()`,
+   the hello `{01 03 00}` is sent.
+4. View again `0x000E` is asked for, as at an attach (too soon: once more after 5.5 s); its
+   answer is fed with every other frame.
+
+There is no ATTACH, ATTACHED or token. A DETACH (`0x001C`) from the library is not a request:
+it is answered REFUSED with reason 1, as any opcode outside the table.
+
+### Every frame
+
+- Every frame the client received since the last step is fed, in order, unread and whole.
+- After each loading screen (the client's `0x3012`) an ARRIVAL (`0x001A`) is fed, with the same
+  payload a program gets.
+- `step(now)` is called once; each frame it returns goes through the request table, under the
+  same 50-a-second budget; a request that is not carried out is fed back as REFUSED (`0x001B`)
+  with the bridge's reasons before the next step.
+- `take_lines()` is read into the window's log, and `is_started()` is checked.
+
+The player's own keys and clicks are not held back while the bot is on: what the player does
+and what the bot asks go through the same functions, in the order they come.
+
+### Turning it off
+
+**Stop** in the window, leaving the world (character select, a restart, the connection ending)
+or the bot ending by itself (`is_started()` false): `stop()` is called, the object is dropped
+and the hello `{01 03 00}` is sent when there is still a connection. Closing the window does
+not stop the bot. While it is on, "Bot on" stays on the screen where the bridge's "Bot
+attached" does.
+
+### One bot at a time
+
+While the built-in bot is on or asking the server, a program that connects to the bridge is
+answered ATTACHED with verdict 5 and closed. While a program is attached, **Start** makes
+nothing and the window says a bot program is attached.
+
+### The window and the profile
+
+The Bot window is ours, on the System window's frame. It has one Start / Stop button, the
+library's version, the status (Off, Asking the server, On, Stopped by the server's rule and the
+rule, Ended and the library's reason), the profile's path and whether the file is there, the
+behaviours' names, and the log: the bot's lines, the newest at the bottom, wrapped to the
+window, with a scroll bar. The client keeps the last 500 lines.
+
+The profile is the file `obot.toml` in the client's user folder; its format is oBot's and is
+not read by the client. It is read at every start. There is no editor in the game (OPEN): the
+player writes the file with a text editor.
+
+### For QA
+
+`OPENSRO_QA_BOT_LOG=1` prints each of the bot's lines to the client's log as `BOT: ...`. The
+QA input step `botstate` reports the bot, the System menu's rows and the window as one JSON
+line. `client/tools/probe_obot_library.gd` loads the library with no game and prints what it
+answers and how long `start` and a `step` take.
+
 ## Limits (OPEN)
 
-- **One program.** A second is refused (verdict 5) for as long as the first is attached.
+- **One program.** A second is refused (verdict 5) for as long as the first is attached, and
+  so is any program while the built-in bot is on.
 - **An older server** (server knows = 0) sends no view again: the program learns of the players,
   pets and NPCs already in view only as they move out and in again.
 - **Clusters.** As `bot_hello.md` says, the bot state does not follow a character handed to
@@ -531,4 +644,10 @@ settings file, and `OPENSRO_QA_BOT_TOKEN` names the token file. They are not for
 - **Not taken yet:** skills cast at a point on the ground, item uses that need a box or a
   target, an attack on a player, trades, stalls, alchemy, quests and NPC talk. Each is a line in
   the table and a function when it is wanted.
-- The client's built-in bot (kind 3) is not built.
+- **The built-in bot** was run from the client's project on Linux x86_64 with oBot's library.
+  An exported game and Windows, macOS and arm64 were not run: that the library is found beside
+  an exported game's executable and loads there is INFERRED from how Godot resolves a library's
+  path, not shown.
+- The built-in bot's `start` reads the player's archives in the frame of the click (MEASURED:
+  1.2 to 2.0 s with `Media.pk2` and `Data.pk2`); the game stands still for that long.
+- No profile editor in the game.
