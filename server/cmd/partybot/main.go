@@ -1156,7 +1156,7 @@ func botMode(addr, name string, level int, accept bool, inviteName string, regis
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:15779", "the server's gateway address")
-	mode := flag.String("mode", "scenario", "scenario (the round-710 acceptance run), match (the round-713 party-match run), share (round 712), pickup (round 785: drops and pick-ups), pickwatch (round 893: watch and pick up a player's drop, with -name/-at/-wait/-pick), threat (round 894: two players on one monster, -prefix/-monster/-level) or bot (one character that stays online)")
+	mode := flag.String("mode", "scenario", "scenario (the round-710 acceptance run), match (the round-713 party-match run), share (round 712), pickup (round 785: drops and pick-ups), pickwatch (round 893: watch and pick up a player's drop, with -name/-at/-wait/-pick), threat (round 894: two players on one monster, -prefix/-monster/-level), lobby (round 902: time the character list and the select, -name/-lists/-chars/-start) or bot (one character that stays online)")
 	prefix := flag.String("prefix", "pb", "scenario: a prefix for the five characters' names and accounts")
 	name := flag.String("name", "PartyBot", "bot: the character's name (and lower-cased, the account)")
 	level := flag.Int("level", 10, "the level the bot raises itself to with /level (needs -gm-accounts on the server)")
@@ -1300,6 +1300,9 @@ func main() {
 		err = threatScenario(*addr, *prefix, *monster, *level, threatOpts)
 	case "latency":
 		err = latencyScenario(*addr, *name, *level, *tp)
+	case "lobby":
+		// Round 902: the character list's and the select's round trips (lobby902.go).
+		err = lobbyTiming(*addr, *name, *lobbyLists, *lobbyChars, *lobbyStart)
 	case "job":
 		err = jobScenario(*addr, *name, *level, jobRun)
 	case "academy":
