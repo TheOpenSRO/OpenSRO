@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -20,12 +21,14 @@ type GMSessions struct {
 }
 
 // KickCharacter implements gm.Sessions. The name is matched exactly, then
-// without case (OURS; retail's lookup by name is the game server's).
-func (g GMSessions) KickCharacter(name string) (string, bool) {
+// without case (OURS; retail's lookup by name is the game server's). The
+// event feed gets a kicked event for why (round 908).
+func (g GMSessions) KickCharacter(name string, why events.Cause) (string, bool) {
 	e, ok := g.findCharacter(name)
 	if !ok {
 		return "", false
 	}
+	publishKicked(e.Session, g.Online, e.Name, why)
 	_ = e.Session.Close()
 	return e.Name, true
 }
@@ -73,9 +76,17 @@ func (g GMSessions) DeviceAccounts(dev device.ID) []int64 {
 	return g.Online.OnDevice(dev)
 }
 
-// KickAccount implements gm.Sessions.
-func (g GMSessions) KickAccount(accountID int64) bool {
+// KickAccount implements gm.Sessions; the event feed gets a kicked event
+// for why (round 908), with the character's name when it is in the world.
+func (g GMSessions) KickAccount(accountID int64, why events.Cause) bool {
 	if sess, ok := g.Online.Session(accountID); ok {
+		charName := ""
+		if g.Hub != nil {
+			if e, in := g.Hub.For(sess).EntityBySession(sess.ID()); in {
+				charName = e.Name
+			}
+		}
+		publishKicked(sess, g.Online, charName, why)
 		_ = sess.Close()
 		return true
 	}
@@ -84,6 +95,7 @@ func (g GMSessions) KickAccount(accountID int64) bool {
 	}
 	for _, e := range allEntitiesAnywhere(g.Hub) {
 		if id, in := AuthenticatedAccountID(e.Session); in && id == accountID {
+			publishKicked(e.Session, g.Online, e.Name, why)
 			_ = e.Session.Close()
 			return true
 		}

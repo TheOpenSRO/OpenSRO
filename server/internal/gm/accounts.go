@@ -15,16 +15,20 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 )
 
 // Sessions is the console's hold on live connections (the session layer's).
+// why is the kick's cause, for the event feed's kicked event (round 908),
+// which the session layer publishes with the connection's address and
+// device.
 type Sessions interface {
 	// KickCharacter ends the connection of the character named name if it
 	// is in the world, and returns the name as the world holds it.
-	KickCharacter(name string) (string, bool)
+	KickCharacter(name string, why events.Cause) (string, bool)
 	// KickAccount ends accountID's connection, wherever it is (the world or
 	// character select), and reports whether there was one.
-	KickAccount(accountID int64) bool
+	KickAccount(accountID int64, why events.Cause) bool
 }
 
 // The /block limits (OURS).
@@ -54,11 +58,11 @@ func (d *Deps) now() time.Time {
 // (0xB010 {2, 0x1404}). No database write: retail's Ban is a kick. So is
 // this one -- the player may log straight back in; /block keeps an account
 // out.
-func (d *Deps) ban(args []string) Result {
+func (d *Deps) ban(actor Actor, args []string) Result {
 	if len(args) != 1 {
 		return refuse("usage: /ban <character> (a kick, as retail's Ban: nothing is stored; /block keeps an account out)")
 	}
-	res := d.KickCharacter(args[0])
+	res := d.KickCharacter(consoleExecutor(actor, "ban"), args[0])
 	if !res.Refused {
 		res.Text += " (retail's Ban is a kick: nothing is stored, they may log in again; /block keeps an account out)"
 	}
@@ -67,12 +71,13 @@ func (d *Deps) ban(args []string) Result {
 
 // KickCharacter ends the connection of the in-world character named name:
 // /ban's kick, and the control API's (round 906). The gateway's disconnect
-// then saves and removes the character as for any disconnect.
-func (d *Deps) KickCharacter(name string) Result {
+// then saves and removes the character as for any disconnect. ex is who
+// kicks, for the event feed (round 908).
+func (d *Deps) KickCharacter(ex Executor, name string) Result {
 	if d.Sessions == nil {
 		return refuse("no session control")
 	}
-	got, ok := d.Sessions.KickCharacter(name)
+	got, ok := d.Sessions.KickCharacter(name, events.Cause{Code: events.KickByHand, By: ex.by()})
 	if !ok {
 		return refuse("no character named " + name + " is in the world")
 	}
@@ -83,7 +88,7 @@ func (d *Deps) KickCharacter(name string) Result {
 // character's name, or "@account"), wherever it is -- the world or character
 // select -- the way /block ends a blocked account's (round 906: the control
 // API's kick by account; the console has /ban for a character).
-func (d *Deps) KickAccount(ctx context.Context, name string) Result {
+func (d *Deps) KickAccount(ctx context.Context, ex Executor, name string) Result {
 	t, errText := d.resolve(ctx, name)
 	if errText != "" {
 		return refuse(errText)
@@ -91,7 +96,7 @@ func (d *Deps) KickAccount(ctx context.Context, name string) Result {
 	if d.Sessions == nil {
 		return refuse("no session control")
 	}
-	if !d.Sessions.KickAccount(t.acc.ID) {
+	if !d.Sessions.KickAccount(t.acc.ID, events.Cause{Code: events.KickByHand, By: ex.by()}) {
 		return refuse(t.String() + " is not connected")
 	}
 	return Result{Text: "kicked " + t.String()}
@@ -105,12 +110,40 @@ type Executor struct {
 	Name string
 	// Note is a punishment's staff-only description.
 	Note string
+	// By is who acted, as the event feed names it (round 908):
+	// "gm:<account>" for the console; "" means Name (a token's
+	// "control:<name>").
+	By string
+}
+
+// by is the event feed's name for ex.
+func (ex Executor) by() string {
+	if ex.By != "" {
+		return ex.By
+	}
+	return ex.Name
 }
 
 // consoleExecutor is a GM's command, as the records named it before round
 // 906.
 func consoleExecutor(actor Actor, cmd string) Executor {
-	return Executor{Name: actor.Account, Note: fmt.Sprintf("GM console: /%s by %s as %s", cmd, actor.Account, actor.Name)}
+	return Executor{Name: actor.Account, Note: fmt.Sprintf("GM console: /%s by %s as %s", cmd, actor.Account, actor.Name),
+		By: "gm:" + actor.Account}
+}
+
+// punishmentEvent is the feed's event for a punishment set on t's account
+// (round 908): the account, the character it was named by, the reason, the
+// end, the record's serial and who.
+func punishmentEvent(kind string, t target, p account.Punishment, ex Executor) events.Event {
+	e := events.Event{Kind: kind, Code: "account", Account: t.acc.Username, AccountID: t.acc.ID, Character: t.character,
+		Reason: p.Guide, By: ex.by(), Serial: p.Serial}
+	e.SetEnd(p.EndAt)
+	return e
+}
+
+// liftEvent is the feed's event for a punishment lifted from t's account.
+func liftEvent(kind string, t target, ex Executor) events.Event {
+	return events.Event{Kind: kind, Code: "account", Account: t.acc.Username, AccountID: t.acc.ID, Character: t.character, By: ex.by()}
 }
 
 // Length is how long a block, a chat or trade ban or a device ban lasts: For,
@@ -328,8 +361,9 @@ func (d *Deps) Block(ctx context.Context, ex Executor, name string, l Length, gu
 	if err != nil {
 		return refuse("could not store the block: " + err.Error()), account.Punishment{}
 	}
+	events.Publish(punishmentEvent(events.KindBanned, t, p, ex))
 	kicked := "not connected"
-	if d.Sessions != nil && d.Sessions.KickAccount(t.acc.ID) {
+	if d.Sessions != nil && d.Sessions.KickAccount(t.acc.ID, events.Cause{Code: events.KickBan, By: ex.by(), Reason: guide}) {
 		kicked = "disconnected"
 	}
 	return Result{Text: fmt.Sprintf("blocked %s %s (#%d, %s): %s", t, untilText(p), p.Serial, kicked, guide)}, p
@@ -338,16 +372,16 @@ func (d *Deps) Block(ctx context.Context, ex Executor, name string, l Length, gu
 // unblock ends an account's active login blocks (both login types), as the
 // SMC's punishment update does. Nothing active: refused (the SMC's "[[NOT
 // Blocked Currently]]", READ string 0x10077e4c).
-func (d *Deps) unblock(ctx context.Context, args []string) Result {
+func (d *Deps) unblock(ctx context.Context, actor Actor, args []string) Result {
 	if len(args) != 1 {
 		return refuse("usage: /unblock <character|@account>")
 	}
-	return d.Unblock(ctx, args[0])
+	return d.Unblock(ctx, consoleExecutor(actor, "unblock"), args[0])
 }
 
 // Unblock is /unblock's rule, the console's and the control API's (round
-// 906).
-func (d *Deps) Unblock(ctx context.Context, name string) Result {
+// 906); ex is who, for the event feed (round 908).
+func (d *Deps) Unblock(ctx context.Context, ex Executor, name string) Result {
 	t, errText := d.resolve(ctx, name)
 	if errText != "" {
 		return refuse(errText)
@@ -359,6 +393,7 @@ func (d *Deps) Unblock(ctx context.Context, name string) Result {
 	if n == 0 {
 		return refuse(t.String() + " is not blocked")
 	}
+	events.Publish(liftEvent(events.KindUnbanned, t, ex))
 	return Result{Text: fmt.Sprintf("unblocked %s (%d block(s) ended)", t, n)}
 }
 

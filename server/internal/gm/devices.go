@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 )
 
 // DeviceControl is the console's view of the devices logged in (the session
@@ -152,10 +153,15 @@ func (d *Deps) DeviceBan(ctx context.Context, ex Executor, dev device.ID, charNa
 	if err != nil {
 		return refuse("could not store the ban: " + err.Error()), device.Ban{}
 	}
+	// Round 908: the feed's event, the device as its tag only.
+	ev := events.Event{Kind: events.KindBanned, Code: "device", Device: dev.Tag(), Character: charName, AccountID: accID,
+		Reason: reason, By: ex.by(), Serial: b.Serial}
+	ev.SetEnd(b.EndAt)
+	events.Publish(ev)
 	ended := 0
 	if d.Sessions != nil && d.Devices != nil {
 		for _, id := range d.Devices.DeviceAccounts(dev) {
-			if d.Sessions.KickAccount(id) {
+			if d.Sessions.KickAccount(id, events.Cause{Code: events.KickDeviceBan, By: ex.by(), Reason: reason}) {
 				ended++
 			}
 		}
@@ -171,17 +177,17 @@ func (d *Deps) DeviceBan(ctx context.Context, ex Executor, dev device.ID, charNa
 // devUnban lifts the bans of the devices a tag (8 or more hex characters of
 // the id) or the character a ban was taken from names. A tag that matches
 // more than one banned device is refused.
-func (d *Deps) devUnban(ctx context.Context, args []string) Result {
+func (d *Deps) devUnban(ctx context.Context, actor Actor, args []string) Result {
 	if len(args) != 1 {
 		return refuse("usage: /devunban <device tag|character>")
 	}
-	return d.DeviceUnban(ctx, args[0])
+	return d.DeviceUnban(ctx, consoleExecutor(actor, "devunban"), args[0])
 }
 
 // DeviceUnban is /devunban's rule, the console's and the control API's
 // (round 906): match is a tag of 8 or more hex characters or the character
-// a ban was taken from.
-func (d *Deps) DeviceUnban(ctx context.Context, name string) Result {
+// a ban was taken from. ex is who, for the event feed (round 908).
+func (d *Deps) DeviceUnban(ctx context.Context, ex Executor, name string) Result {
 	if d.DeviceBans == nil {
 		return refuse("no device ban list")
 	}
@@ -216,6 +222,9 @@ func (d *Deps) DeviceUnban(ctx context.Context, name string) Result {
 		}
 		n += k
 		tags = append(tags, id.Tag())
+		if k > 0 {
+			events.Publish(events.Event{Kind: events.KindUnbanned, Code: "device", Device: id.Tag(), By: ex.by()})
+		}
 	}
 	return Result{Text: fmt.Sprintf("unbanned device %s (%d ban(s) ended)", strings.Join(tags, ", "), n)}
 }

@@ -32,6 +32,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/announce"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 )
@@ -42,6 +43,12 @@ const (
 	MaxBody = 64 << 10
 	// RequestTimeout bounds the work one request does (its store calls).
 	RequestTimeout = 10 * time.Second
+	// MaxEventsWait is the longest long poll GET /v1/events takes (?wait=,
+	// in seconds; round 908).
+	MaxEventsWait = 30
+	// DefaultEventsLimit and MaxEventsLimit bound ?limit=.
+	DefaultEventsLimit = 100
+	MaxEventsLimit     = 1000
 )
 
 // Player is one character in the world, as GET /v1/players lists it.
@@ -94,6 +101,9 @@ type Deps struct {
 	DeviceOwner func(dev device.ID) (charName string, accountID int64, ok bool)
 	// Schedule is the notice schedule.
 	Schedule *announce.Schedule
+	// Events is the event feed GET /v1/events reads (round 908,
+	// events.Default).
+	Events *events.Log
 	// Now is the clock (nil time.Now).
 	Now func() time.Time
 }
@@ -113,6 +123,8 @@ type Server struct {
 	state *State
 	log   *slog.Logger
 	mux   *http.ServeMux
+	// done ends with the listener's context: a long poll returns then.
+	done <-chan struct{}
 }
 
 // New builds the API over deps and state (OpenState).
@@ -157,6 +169,7 @@ func (s *Server) routes() {
 	add("/v1/ban", endpoint{http.MethodPost: {"ban", s.ban}, http.MethodDelete: {"unban", s.unban}})
 	add("/v1/unban", endpoint{http.MethodPost: {"unban", s.unban}})
 	add("/v1/bans", endpoint{http.MethodGet: {"bans", s.bans}})
+	add("/v1/events", endpoint{http.MethodGet: {"events", s.events}})
 	s.mux.Handle("/", s.serve(nil))
 }
 
@@ -174,6 +187,7 @@ func (s *Server) Serve(ctx context.Context) error {
 
 // ServeListener serves on ln until ctx ends.
 func (s *Server) ServeListener(ctx context.Context, ln net.Listener) error {
+	s.done = ctx.Done()
 	srv := &http.Server{
 		Handler:           s.mux,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -638,9 +652,9 @@ func (s *Server) kick(c *call) error {
 	}
 	var res gm.Result
 	if t.Character != "" {
-		res = d.KickCharacter(t.Character)
+		res = d.KickCharacter(c.executor("kick"), t.Character)
 	} else {
-		res = d.KickAccount(c.ctx, t.name())
+		res = d.KickAccount(c.ctx, c.executor("kick"), t.name())
 	}
 	return s.outcome(c, "kick", t, res, "", nil)
 }
@@ -681,7 +695,7 @@ func (s *Server) unmute(c *call) error {
 	if err := t.check(false); err != nil {
 		return err
 	}
-	return s.outcome(c, "unmute", t, d.ChatUnban(c.ctx, t.name()), "", nil)
+	return s.outcome(c, "unmute", t, d.ChatUnban(c.ctx, c.executor("unmute"), t.name()), "", nil)
 }
 
 func (s *Server) ban(c *call) error {
@@ -761,9 +775,71 @@ func (s *Server) unban(c *call) error {
 		return err
 	}
 	if t.Device != "" {
-		return s.outcome(c, "unban", t, d.DeviceUnban(c.ctx, strings.ToLower(strings.TrimSpace(t.Device))), "", nil)
+		return s.outcome(c, "unban", t, d.DeviceUnban(c.ctx, c.executor("unban"), strings.ToLower(strings.TrimSpace(t.Device))), "", nil)
 	}
-	return s.outcome(c, "unban", t, d.Unblock(c.ctx, t.name()), "", nil)
+	return s.outcome(c, "unban", t, d.Unblock(c.ctx, c.executor("unban"), t.name()), "", nil)
+}
+
+// ---- events (round 908) ----------------------------------------------------
+
+// events is GET /v1/events?after=<id|latest>&boot=<boot id>&limit=<n>&wait=<s>:
+// the feed's events after the reader's place, at once when there are some,
+// else after up to wait seconds (the long poll: one request a connection,
+// no stream). docs/CONTROL_API.md, "Events".
+func (s *Server) events(c *call) error {
+	if s.deps.Events == nil {
+		return errUnavailable("the event feed")
+	}
+	q := c.r.URL.Query()
+	for k := range q {
+		switch k {
+		case "after", "boot", "limit", "wait":
+		default:
+			return errBad("unknown parameter %q: the feed takes after, boot, limit and wait", k)
+		}
+	}
+	after := uint64(0)
+	switch v := q.Get("after"); v {
+	case "":
+	case "latest":
+		after = events.Latest
+	default:
+		n, err := strconv.ParseUint(v, 10, 64)
+		if err != nil || n == events.Latest {
+			return errBad("after: an event id (0 or none for the oldest held), or latest")
+		}
+		after = n
+	}
+	boot := q.Get("boot")
+	if boot != "" && (len(boot) != 16 || strings.Trim(boot, "0123456789abcdef") != "") {
+		return errBad("boot: the 16 hex characters of a page's boot")
+	}
+	limit := DefaultEventsLimit
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > MaxEventsLimit {
+			return errBad("limit: 1..%d", MaxEventsLimit)
+		}
+		limit = n
+	}
+	wait := 0
+	if v := q.Get("wait"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > MaxEventsWait {
+			return errBad("wait: 0..%d seconds", MaxEventsWait)
+		}
+		wait = n
+	}
+	if wait > 0 {
+		// The listener's 15 s write timeout would cut a long poll: this
+		// answer gets the wait and the usual 15 s on top.
+		_ = http.NewResponseController(c.w).SetWriteDeadline(time.Now().Add(time.Duration(wait)*time.Second + 15*time.Second))
+	}
+	// The request's own context, not c.ctx: RequestTimeout bounds store
+	// work, and a wait of up to MaxEventsWait does none.
+	p := s.deps.Events.Wait(c.r.Context(), s.done, after, boot, limit, time.Duration(wait)*time.Second)
+	writeJSON(c.w, http.StatusOK, p)
+	return nil
 }
 
 // punishmentJSON is an account punishment as the API shows it.

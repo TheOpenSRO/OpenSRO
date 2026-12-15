@@ -23,8 +23,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 // The OURS refusal codes (outside every code the client's tables name, so
@@ -66,6 +68,26 @@ func (a ruleAction) verb() string {
 	}
 	return "do that"
 }
+
+// name is the event feed's action (round 908).
+func (a ruleAction) name() string {
+	switch a {
+	case actionGlobalChat:
+		return "global_chat"
+	case actionExchange:
+		return "exchange"
+	case actionStall:
+		return "stall"
+	}
+	return "other"
+}
+
+// The event feed's codes for these rules (round 908).
+const (
+	RuleCodeLevel       = "level_min"        // the player is below the level minimum
+	RuleCodeTargetLevel = "target_level_min" // the one asked is (the exchange)
+	RuleCodeDelay       = "delay"            // inside the per-action delay
+)
 
 func (a ruleAction) delay(s settings.Settings) time.Duration {
 	switch a {
@@ -135,13 +157,26 @@ func waitLine(a ruleAction, left time.Duration) string {
 
 // refuseWait tells sess its action is inside the delay and reports whether
 // it was (the caller then sends its own reply with RuleErrDelay).
-func refuseWait(sess *gateway.Session, characterID int64, a ruleAction) bool {
-	left := actionWait(characterID, a)
+func refuseWait(sess *gateway.Session, me world.Entity, a ruleAction) bool {
+	left := actionWait(me.CharacterID, a)
 	if left <= 0 {
 		return false
 	}
-	serviceLine(sess, waitLine(a, left))
+	refuseRule(sess, me, a, RuleCodeDelay, waitLine(a, left))
 	return true
+}
+
+// refuseRule tells sess why a was refused (the service line, when there is
+// one: line "" sends none) and puts a rule_refused event in the feed (round
+// 908), at most one a character, action and code a minute. The caller
+// sends its own reply.
+func refuseRule(sess *gateway.Session, me world.Entity, a ruleAction, code, line string) {
+	if line != "" {
+		serviceLine(sess, line)
+	}
+	e := playerEvent(events.KindRuleRefused, code, sess, nil, me.Name)
+	e.Action, e.Message = a.name(), line
+	events.PublishLimited(fmt.Sprintf("rule|%d|%s|%s", me.CharacterID, a.name(), code), e)
 }
 
 // levelLine is a level minimum's refusal line (OURS).

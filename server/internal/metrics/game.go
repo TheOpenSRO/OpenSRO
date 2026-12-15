@@ -225,6 +225,21 @@ var controlRequests = factory.counterVec("control_requests_total",
 // ControlRequest counts one control API request.
 func ControlRequest(endpoint, result string) { controlRequests.WithLabelValues(endpoint, result).Inc() }
 
+// Round 908: the event feed (internal/events, GET /v1/events).
+var (
+	controlEvents = factory.counterVec("control_events_total",
+		"Events the server put in the control API's feed (round 908, docs/CONTROL_API.md \"Events\"), by kind: login_refused, kicked, "+
+			"chat_dropped, trade_refused, rule_refused, muted, unmuted, trade_banned, trade_unbanned, banned, unbanned.", "kind")
+	controlEventsSuppressed = factory.counterVec("control_events_suppressed_total",
+		"Events the feed's rate limit held back (one a key a minute: a muted player's every line, a refused login's retries), by kind.", "kind")
+)
+
+// ControlEvent counts one event put in the feed.
+func ControlEvent(kind string) { controlEvents.WithLabelValues(kind).Inc() }
+
+// ControlEventSuppressed counts one event the rate limit held back.
+func ControlEventSuppressed(kind string) { controlEventsSuppressed.WithLabelValues(kind).Inc() }
+
 // World state read at scrape time (WorldSource): nothing is counted on the
 // hot path for these.
 var (

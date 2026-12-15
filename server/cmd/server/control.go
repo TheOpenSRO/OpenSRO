@@ -17,6 +17,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/announce"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -42,6 +43,12 @@ var controlStateFile = flag.String("control-state-file", os.Getenv("OPENSRO_CONT
 	"keep the control API's setting overrides and notice schedule in this JSON file, written atomically, and apply them at boot "+
 		"over the flags (env OPENSRO_CONTROL_STATE_FILE). Empty (the default): changes last until the server stops")
 
+var controlEventsSizeEnv, controlEventsSizeEnvErr = envInt("OPENSRO_CONTROL_EVENTS_SIZE", events.DefaultCapacity)
+
+var controlEventsSize = flag.Int("control-events-size", controlEventsSizeEnv,
+	fmt.Sprintf("how many of the newest events GET /v1/events keeps in memory (round 908; env OPENSRO_CONTROL_EVENTS_SIZE), 1..%d",
+		events.MaxCapacity))
+
 // controlTokens checks the control flags right after the flags are parsed: a
 // bad address, a missing or bad token file stop the server before anything
 // loads. nil tokens: the API is off.
@@ -50,6 +57,15 @@ func controlTokens(logger *slog.Logger) ([]control.Token, error) {
 		logger.Warn("OPENSRO_CONTROL_ALLOW_REMOTE is not a boolean; loopback only unless -control-allow-remote is given",
 			"err", controlAllowRemoteEnvErr)
 	}
+	// Round 908: the event feed's size, checked whether the API is on or
+	// not (the feed fills either way; the API reads it).
+	if controlEventsSizeEnvErr != nil {
+		return nil, fmt.Errorf("OPENSRO_CONTROL_EVENTS_SIZE: %v", controlEventsSizeEnvErr)
+	}
+	if *controlEventsSize < 1 || *controlEventsSize > events.MaxCapacity {
+		return nil, fmt.Errorf("-control-events-size %d: want 1..%d", *controlEventsSize, events.MaxCapacity)
+	}
+	events.Default.Resize(*controlEventsSize)
 	if *controlAddr == "" {
 		if *controlTokenFile != "" {
 			logger.Info("-control-token-file is set but -control-addr is not: the control API is off")
@@ -114,6 +130,7 @@ func startControl(ctx context.Context, tokens []control.Token, st *control.State
 		OnlineDevices: online.DevicesWithPrefix,
 		DeviceOwner:   session.ControlDeviceOwner(hub, online),
 		Schedule:      sched,
+		Events:        events.Default,
 	}, st)
 	if err != nil {
 		return err

@@ -60,6 +60,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
@@ -87,6 +88,9 @@ const infiniteRestrictionYears = 100
 type restrictionSlot struct {
 	held bool
 	end  time.Time
+	// forever is a punishment with no end (end is then its begin plus 100
+	// years, what the wire carries); the event feed says forever.
+	forever bool
 }
 
 type restrictionEntry struct {
@@ -155,7 +159,7 @@ func (c *restrictionCache) slotOf(ctx context.Context, accountID int64, kind byt
 			if p.Infinite() {
 				end = p.BeginAt.AddDate(infiniteRestrictionYears, 0, 0)
 			}
-			e.slots[k] = restrictionSlot{held: true, end: end}
+			e.slots[k] = restrictionSlot{held: true, end: end, forever: p.Infinite()}
 		}
 		c.mu.Lock()
 		c.byAccount[accountID] = e
@@ -181,9 +185,27 @@ func EncodeRestriction(kind byte, end time.Time) []byte {
 	return binary.LittleEndian.AppendUint32([]byte{kind}, PackSystemTime(end))
 }
 
+// The requests a ban drops or refuses, the event feed's action (round 908).
+const (
+	restrictedChat          = "chat"           // a chat line (0x7025)
+	restrictedGlobalChat    = "global_chat"    // the global chatting item
+	restrictedStallName     = "stall_name"     // a stall opened under the owner's name instead
+	restrictedGuildNotice   = "guild_notice"   // the guild's notice
+	restrictedAcademyNotice = "academy_notice" // the academy's notice
+	restrictedLetter        = "letter"         // a messenger letter
+	restrictedExchange      = "exchange"       // an exchange request
+	restrictedStallOpen     = "stall_open"     // a stall's opening
+	restrictedStallEnter    = "stall_enter"    // a stall's visit
+)
+
 // restricted is FUN_004f0a00(kind) for the player on sess: true, with 0x3405
 // sent, when the account's slot is held; the caller then drops the request.
-func restricted(ctx context.Context, sess *gateway.Session, kind byte) bool {
+// Round 908: the event feed gets a chat_dropped (chat ban) or trade_refused
+// (trade ban) event, what the request was and charName the character, at
+// most one an account a minute for the chat ban and one an account and
+// request a minute for the trade ban (events.PublishLimited); never the
+// line's text.
+func restricted(ctx context.Context, sess *gateway.Session, kind byte, what, charName string) bool {
 	if sess == nil {
 		return false
 	}
@@ -197,6 +219,18 @@ func restricted(ctx context.Context, sess *gateway.Session, kind byte) bool {
 	}
 	sendToPeer(sess, &proto.Packet{Opcode: OpRestriction, Data: EncodeRestriction(kind, s.end)})
 	slog.Info("restriction: refused", "account", id, "kind", kind, "until", s.end)
+	evKind, code, key := events.KindChatDropped, "chat_ban", "chat|"+accountKey(sess)
+	if kind == RestrictTrade {
+		evKind, code, key = events.KindTradeRefused, "trade_ban", "trade|"+accountKey(sess)+"|"+what
+	}
+	e := playerEvent(evKind, code, sess, nil, charName)
+	e.Action = what
+	if s.forever {
+		e.SetEnd(time.Time{})
+	} else {
+		e.SetEnd(s.end)
+	}
+	events.PublishLimited(key, e)
 	return true
 }
 

@@ -1018,7 +1018,7 @@ func (rt *academyRuntime) handleNotice(ctx context.Context, sess *gateway.Sessio
 	if err != nil {
 		return
 	}
-	if restricted(ctx, sess, RestrictChat) {
+	if restricted(ctx, sess, RestrictChat, restrictedAcademyNotice, e.Name) {
 		return
 	}
 	c := rt.campOf(ctx, e.CharacterID)

@@ -25,6 +25,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/announce"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
@@ -63,7 +64,7 @@ type fakeSessions struct {
 	kicked []int64
 }
 
-func (f *fakeSessions) KickCharacter(name string) (string, bool) {
+func (f *fakeSessions) KickCharacter(name string, _ events.Cause) (string, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for n, acc := range f.chars {
@@ -76,7 +77,7 @@ func (f *fakeSessions) KickCharacter(name string) (string, bool) {
 	return "", false
 }
 
-func (f *fakeSessions) KickAccount(id int64) bool {
+func (f *fakeSessions) KickAccount(id int64, _ events.Cause) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for n, acc := range f.chars {
@@ -178,6 +179,7 @@ func newFixtureKeep(t *testing.T, statePath string) *fixture {
 		OnlineDevices: func(prefix string) []device.ID { return []device.ID{dev906} },
 		DeviceOwner:   func(device.ID) (string, int64, bool) { return "Aria", 1, true },
 		Schedule:      f.sched,
+		Events:        events.Default,
 	}, st)
 	if err != nil {
 		t.Fatal(err)
