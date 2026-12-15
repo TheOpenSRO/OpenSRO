@@ -292,6 +292,10 @@ func jobJoin(ctx context.Context, sess *gateway.Session, d jobDeps, e world.Enti
 	if _, offered := jobGuildNPC(sess, e, req.NPC, guildID(req.Kind)); !offered {
 		return jobs.Fail(jobs.ErrJobGuildNotFound)
 	}
+	// Round 913 (operatorrules.go, OURS): a job kind the operator blocked.
+	if refuseBlockedJobJoin(sess, e, req.Kind) {
+		return jobs.Fail(jobs.ErrRequestBlocked)
+	}
 	c, ok := charOf(ctx, d, e.CharacterID)
 	if !ok {
 		return jobs.Fail(jobs.ErrDB)

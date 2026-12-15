@@ -2137,6 +2137,10 @@ func main() {
 	// Round 907: the bot policy and its per-address limit, in the same
 	// registry (bot.go).
 	applyBotRules(logger)
+	// Round 913: the operator's blocked skills, items and jobs and the job
+	// limits (operatorrules.go), checked against the reference tables.
+	setRuleCatalog(refItems, logger)
+	applyOperatorRules(logger)
 	// Round 906: the control API's overrides, kept in -control-state-file,
 	// go over the flags (control.go).
 	controlState := openControlState(logger)
@@ -2730,6 +2734,9 @@ func main() {
 	gmGate := gm.ParseAccounts(*gmAccounts)
 	// Round 822: OpenSRO's own join-by-id is a GM account's only.
 	session.SetGuildJoinGate(gmGate.Allows)
+	// Round 913: GM accounts are neither limited nor counted by the job
+	// limits (round 905's staff rule).
+	session.SetStaffGate(gmGate.Allows)
 	if names := gmGate.Names(); len(names) > 0 {
 		logger.Info("GM accounts enabled", "accounts", names)
 	} else {

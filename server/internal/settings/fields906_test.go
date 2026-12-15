@@ -44,6 +44,8 @@ func TestFieldsCoverSettings(t *testing.T) {
 			raw = "true"
 		case string:
 			raw = `"banner"`
+		case []string:
+			raw = `["7"]` // round 913's lists (no catalog: the form only)
 		default:
 			t.Fatalf("%s: type %T", f.name, f.get(&Settings{}))
 		}

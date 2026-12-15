@@ -8,8 +8,9 @@ package settings
 //
 // The values are the registry's own: a rate is a multiplier (1 is 1x, the
 // flags' percentage divided by 100; 0 for an SP rate is "follow the EXP
-// rate"), a delay is whole seconds, a level 0 is "none". Range checks are
-// Validate's alone: a name here only decodes the value's type.
+// rate"), a delay is whole seconds, a level 0 is "none", a list (round 913)
+// an array of its entries. Range checks are Validate's alone: a name here
+// only decodes the value's type.
 
 import (
 	"bytes"
@@ -17,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"time"
 )
 
@@ -69,6 +71,39 @@ func secondsField(name string, p func(*Settings) *time.Duration) field {
 	}}
 }
 
+// listField is a List as a JSON array (round 913): its entries, [] when
+// empty. Set from an array of strings and whole numbers (an id may be given
+// as either), made canonical by mk.
+func listField(name string, p func(*Settings) *List, mk func(...string) List) field {
+	return field{name, func(s *Settings) any {
+		out := p(s).Entries()
+		if out == nil {
+			out = []string{}
+		}
+		return out
+	}, func(s *Settings, raw json.RawMessage) error {
+		var items []json.RawMessage
+		if err := decodeStrict(raw, &items); err != nil {
+			return fmt.Errorf("want an array of ids, code names or names: %v", err)
+		}
+		entries := make([]string, 0, len(items))
+		for i, it := range items {
+			var str string
+			if err := decodeStrict(it, &str); err == nil {
+				entries = append(entries, str)
+				continue
+			}
+			var n int64
+			if err := decodeStrict(it, &n); err != nil || n < 0 {
+				return fmt.Errorf("entry %d (%s): want a string or a whole number", i, bytes.TrimSpace(it))
+			}
+			entries = append(entries, strconv.FormatInt(n, 10))
+		}
+		*p(s) = mk(entries...)
+		return nil
+	}}
+}
+
 // decodeStrict reads exactly one JSON value of v's type: a number for an int
 // must be whole, null is refused.
 func decodeStrict(raw json.RawMessage, v any) error {
@@ -112,6 +147,11 @@ var fields = []field{
 	stringField("welcome_as", func(s *Settings) *string { return &s.WelcomeAs }),
 	stringField("bot_policy", func(s *Settings) *string { return &s.BotPolicy }),
 	intField("max_bots_per_ip", func(s *Settings) *int { return &s.MaxBotsPerIP }),
+	listField("blocked_skills", func(s *Settings) *List { return &s.BlockedSkills }, RefList),
+	listField("blocked_items", func(s *Settings) *List { return &s.BlockedItems }, RefList),
+	listField("blocked_jobs", func(s *Settings) *List { return &s.BlockedJobs }, JobList),
+	intField("max_jobs_per_ip", func(s *Settings) *int { return &s.MaxJobsPerIP }),
+	intField("max_jobs_per_device", func(s *Settings) *int { return &s.MaxJobsPerDevice }),
 }
 
 var fieldByName = func() map[string]field {

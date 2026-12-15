@@ -312,10 +312,22 @@ func finishJobChange(sess *gateway.Session, d suitDeps, characterID int64, ch *j
 			_ = suitRefusal(sess, code)
 			return
 		}
+		// Round 913 (operatorrules.go): the operator's tests again, held from
+		// the count to the job state so two suits finishing at once cannot
+		// both pass a job limit.
+		jobLimitMu.Lock()
+		if code := suitOperatorCode(ctx, d.hub, sess, e, item.TypeID4); code != 0 {
+			jobLimitMu.Unlock()
+			_ = suitRefusal(sess, code)
+			return
+		}
 		if err := d.store.Equip(ctx, characterID, equipment.SlotJobSuit, ch.invSlot); err != nil {
+			jobLimitMu.Unlock()
 			_ = sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: equipErrorMessage(err)}).Encode()})
 			return
 		}
+		jobStates.Store(characterID, byte(item.TypeID4))
+		jobLimitMu.Unlock()
 		gearSlotChanged(characterID, equipment.SlotJobSuit) // round 877
 		gearChanged(ctx, d.hub, characterID)                // round 882
 		jobWearLocks.Store(characterID, now.Add(jobWearLockSeconds*time.Second))
@@ -414,6 +426,10 @@ func jobSuitEquip(ctx context.Context, sess *gateway.Session, d suitDeps, charac
 		return true, nil
 	}
 	if code := suitWearCode(ctx, e, item); code != 0 {
+		return true, suitRefusal(sess, code)
+	}
+	// Round 913 (operatorrules.go, OURS): a blocked job kind, the job limits.
+	if code := suitOperatorCode(ctx, d.hub, sess, e, item.TypeID4); code != 0 {
 		return true, suitRefusal(sess, code)
 	}
 	beginJobChange(sess, d, characterID, true, invSlot)

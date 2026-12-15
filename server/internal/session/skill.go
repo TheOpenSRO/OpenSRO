@@ -353,6 +353,12 @@ func LearnSkillHandler(chars character.Store, skills skill.Store, skillRef Skill
 		if errStr != "" {
 			return fail(errStr)
 		}
+		// Round 913 (operatorrules.go, OURS): a skill the operator blocked
+		// (its whole group) is refused before anything is spent, and
+		// answered, so the client's learn queue stays in step.
+		if refused, err := refuseBlockedLearn(sess, characterID, req.CharacterName, req.SkillID); refused {
+			return err
+		}
 		ref, err := skillRef.GetSkill(ctx, req.SkillID)
 		if err != nil || ref == nil {
 			// Not a real skill -- fall back to the own-design combat catalog
@@ -704,8 +710,15 @@ func useSkillHandler(
 		// review): the named character must be the one this session has in
 		// the world, or the costs would land on one character and the buff or
 		// the move on another.
-		if e, inWorld := hub.EntityBySession(sess.ID()); !inWorld || e.CharacterID != characterID {
+		blockCaster, inWorld := hub.EntityBySession(sess.ID())
+		if !inWorld || blockCaster.CharacterID != characterID {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: notInWorldRefusal}).Encode()})
+		}
+		// Round 913 (operatorrules.go, OURS): a skill the operator blocked
+		// (its whole group) is refused first, before any cost or cooldown,
+		// with the one reply the client's queue waits for.
+		if refused, err := refuseBlockedSkillUse(sess, blockCaster, req); refused {
+			return err
 		}
 		// A dead character casts nothing (round 549, deadstate.go): the
 		// engine's skill tick runs on a living PC, and even the self-heal
