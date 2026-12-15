@@ -54,6 +54,10 @@ const OP_BOT_ANSWER := 0x000D
 const OP_VIEW_AGAIN := 0x000E
 const OP_VIEW_AGAIN_ANSWER := 0x000F
 const BOT_VERDICT_ACCEPTED := 1
+## 0x000F's verdicts: the spawns follow; asked again too soon; not in the world.
+const VIEW_SENT := 1
+const VIEW_TOO_SOON := 2
+const VIEW_NOT_IN_WORLD := 3
 
 # --- the token ----------------------------------------------------------------
 

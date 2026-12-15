@@ -7483,6 +7483,140 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-tenth round: the bot bridge -- a bot program beside the client plays the character through it (lane C, client and server, OURS)
+
+The decided design for bots on OpenSRO is that a bot is declared and plays by the rules a player's
+client plays by. Round 907 built the server's half (the bot hello and the operator's policy). This
+round builds the client's: a loopback listener, off by default, that one program on the same PC
+attaches to. The program is handed every game frame the client receives and asks for actions with
+the requests a client sends the server; the client reads each request and carries it out through
+the function its own clicks end in. All of it is OURS: the original has nothing of the kind, so
+nothing was read or measured for it. Reference, complete and exact, the page a bot is written
+against: `docs/protocol/bot_bridge.md`; the server's new request: `docs/protocol/view_again.md`.
+
+- **Off means off.** `[bot] bridge` in `user://settings.cfg`, default false; the Option window's
+  Extra Settings tab has the row "Let a bot program on this PC attach (bot bridge)". With it off
+  there is no node, no listener and no token file is read. The hooks: `net_client.gd` gains a
+  null variable, one `BotBridge.apply(self)` in `_ready`, and a null test each in `_dispatch`
+  and `report_ready_to_play` (17 lines with comments); `World3D.gd` gains 2 lines (the Extra
+  tab's Apply). Shown: a client run without the setting had no listening socket 30 s in and
+  printed no bridge line.
+- **The listener** binds `127.0.0.1` only, port 15795 (`[bot] bridge_port`). The brief's 15790
+  is the server's own `-relay-listen` default, so the default moved.
+- **The token.** `user://bot_bridge.token`: 32 random bytes as 64 hex characters, made when
+  missing, never logged. The program sends SHA-256 of `opensro-bot-bridge-v1:` + those 64
+  characters, not the token.
+- **The bridge's own messages** take `0x0018..0x001F`, free on both sides: `0x0018` ATTACH
+  (u8 1, u8 kind 2, 32-byte proof), `0x0019` ATTACHED (u8 1, u8 verdict, u8 detail; 1 attached,
+  2 wrong token, 3 not in the world, 4 the server refused with its verdict in detail, 5 another
+  program is attached, 6 unreadable), `0x001A` ARRIVAL (name, character id, zone, frame region,
+  position, heading, hp, max hp, whether the server knows), `0x001B` REFUSED (u16 opcode, u8
+  reason: 1 no entry, 2 unreadable, 3 not now with a string), `0x001C` DETACH.
+- **The server is asked first.** On a good ATTACH the client sends the bot hello
+  (`0x000C {1, 2, 1}`) and a ping behind it. `0x000D` accepted: ATTACHED 1. Refused: ATTACHED 4.
+  The ping's echo with no answer before it (a server that does not know of bots): ATTACHED 1
+  with "server knows" 0. Neither in 5 s: ATTACHED 3. When the program leaves, by DETACH, a
+  dropped connection, the option turned off or the character leaving the world, the client
+  sends state 0.
+- **Nothing is forwarded.** A request is looked up in a table (`bot_requests.gd`, 27 lines:
+  walk, stop, attack, skill, pick up, use item, buy, sell, deposit, withdraw, repair all,
+  revive, the answer to an invitation or a resurrection offer, chat, party create / invite /
+  leave / kick, pet attack / pick / follow / recall, learn skill, and the arrival's seven
+  lists), read by a decoder that sits beside the client's own encoder in `scripts/net`, and
+  carried out by `bot_actions.gd` through the client's function (`_issue_walk`,
+  `_attack_monster`, `_cast_skill`, `_pick_up_ground_item`, the bag's use, `_send_chat`, the
+  shop's and storage's senders...). An opcode with no line gets REFUSED 1 and goes nowhere.
+  The bag's right-click cascade in `hud_panels.gd` was split so the bridge can call the plain
+  use without the boxes (`bag_use_special`, `use_bag_slot_plain`); a click does what it did.
+- **A rate limit**: 50 requests a second, over it REFUSED 3 "too fast".
+- **"Bot attached"** stays on the screen, on a layer over everything, under the target window,
+  for as long as a program is attached.
+- **What was in view before the attach.** Monsters and ground items have list requests. The
+  players, their pets and the NPCs had none, so the server has a new request, `0x000E`
+  `session.OpViewAgain` (u8 1), answered by `0x000F` (u8 1, u8 verdict: 1 sent, 2 too soon,
+  3 not in the world): it sends the asking session, and nobody else, the group spawns of the
+  players its client holds, its own pets, and the NPC window on its next tick; at most once in
+  5 s a session. The client asks once after each attach (and once more 5.5 s later when told
+  "too soon"). A body the client already shows is updated in place, not doubled.
+
+**Choices made where the design left room (OURS).**
+  - Port 15795, not 15790 (above).
+  - A refused attach leaves the listener up and sends no state 0 (the server holds no bot then).
+  - Chat is sent as a typed line, so the request's index is not used and a GM character's
+    all-chat goes out as type 3, as when typed.
+  - The walk request's height is not used in the field (the client's ground is, as a click's);
+    the party-create flags and the monster-list flags are not used (the client's own are).
+  - The table also takes the worn-items list `0x0040` and the skill list `0x0073`: a program
+    needs both at an arrival.
+  - Not taken, each refused with reason 3: a skill cast at a point on the ground, an item whose
+    use opens a box or a mode, an attack on a player, the heading form of the walk.
+  - The fence behind the hello is the ping (`0x00FC`), which every current server echoes in
+    order.
+
+**Tests.** `client/scripts/bot/bot_bridge_test.gd` (227 checks: the proof's test vector, the
+messages both ways, every decoder against its encoder, every table entry carried out and its
+refusals against a stand-in world, each ATTACHED verdict over a real loopback socket, the tap in
+order including frames held back during a spawn group and frames injected with `qa_receive`, the
+rate limit, detach each way, off means no node, a repeated group spawn leaving one player) and
+`bot_bridge_option_test.gd` (the row, Apply and Default). Server:
+`go test ./internal/session -run ViewAgain910` (3 tests: sent to the asker only and nothing to a
+bystander, the interval, unreadable and out of the world). Gates: `remote_godot.sh check`
+"checked 1211 scripts and 9 scenes, ALL LOAD"; `remote_godot.sh tests` "ran 465 suite(s), 0 failing"; `go build ./... && go vet ./...` clean;
+`go test -count=1 ./...` 107 packages ok and one failure, `internal/systems`' `TestServerReadmeIsCurrent` (the new command was missing from `server/README.md`'s tools table), fixed and that package run again: ok.
+
+**End-to-end** (the render box, client from this branch with `OPENSRO_QA_BOT_BRIDGE` set; a lane
+server from this branch on port 15910 with prod's world flags; the driver
+`server/cmd/bridgebot` on the same box; a second character from `partybot`). Screenshots:
+`/var/tmp/r910c-box/<run>/snaps/` on the render box.
+
+- **Wrong token:** `ATTACHED verdict=2`.
+- **Before the character is in the world:** `ATTACHED verdict=3`; the driver's retry then got
+  `ATTACHED verdict=1` and `ARRIVAL name="Fqa910" id=2 zone="jangan" frame="97/168"
+  at=(-9.00,-0.13,790.00) ... server_knows=true`. Server:
+  `msg="bot hello" account=fqa910 ip=127.0.0.1 kind=beside-client state=1 verdict=accepted`,
+  then `msg="view again" character=Fqa910 players=0 own_cos=0`.
+- **A second program meanwhile:** `ATTACHED verdict=5`.
+- **A teleport** (GM `/goto` typed in the client): a second ARRIVAL at the new point.
+- **Walk** asked 60 units east of the arrival: the driver computed region `0x62AA` local
+  (872, 392); the client drew the walk and the server's `0xB021` for the character came back
+  through the tap (`main/snaps/t0840.png` before, `t1110.png` after). A second walk and a stop
+  followed with no refusal.
+- **Chat** "hello from the bridge": the second character's log has
+  `[Fbot910] <- chat type=3 from=Fqa910 "hello from the bridge"` (`t1320.png`).
+- **Attack** on the nearest monster: the client selected it, walked in and killed it
+  (`t1410.png`: the target window, "Bot attached" under it); two items dropped (`t1560.png`).
+- **Pick up:** asked 20 ms after the drop's frame it was refused 3 (the client shows a kill's
+  drop only when the death begins); asked 3 s later the client walked to it and the log has
+  "picked up 2x HP Recovery Herb", `0x006D` for the item (`t1650.png`).
+- **Refusals:** `raw 0x7074` -> `REFUSED opcode=0x7074 reason=1`; a one-byte `0x7021` ->
+  `reason=2`; 70 monster-list requests in one write -> 22 refused `too fast`.
+- **Detach:** the label gone (`t1890.png` attached, `t1950.png` after); server
+  `msg="bot hello" account=fqa910 ip=127.0.0.1 kind=beside-client state=0 verdict=accepted`.
+- **`-bot-policy refused`:** `ATTACHED verdict=4 detail=2`; server
+  `kind=beside-client state=1 verdict=refused`; no label (`refused/snaps/t0600.png`).
+- **The setting itself** (an empty user folder with `[bot] bridge=true`, no QA hook): the
+  listener on `127.0.0.1:15795`, a 65-byte token file written, attach verdict 1;
+  `setting/snaps/t0780.png` shows the Extra Settings tab with the row ticked and the label.
+- **The view again with a player in view:** after ARRIVAL the program got `0x000F 01 01`,
+  `0x3017 01 01 00`, one `0x3019` of 121 bytes, `0x3018`; server
+  `msg="view again" ... players=1`; the client went on showing one other player.
+- **Not driven end to end:** the Apply click turning the bridge on (the option test stores the
+  row; the hook is the one line); skill, use item, shop, storage, party, pet and revive
+  requests (their table entries are tested against a stand-in world only).
+
+**OPEN.**
+
+- One program at a time. The client's built-in bot (kind 3) is not built.
+- A server older than this round does not answer `0x000E`: a program attached there learns of
+  the players, pets and NPCs already in view only as they leave and come back.
+- A program must set `TCP_NODELAY`, and must ask again for a kill's drop refused in the first
+  seconds (both in the doc).
+- ARRIVAL's height right after a teleport can be the client's not-yet-settled one (0.00 seen,
+  20.83 once the character stood on the ground); x and z are right.
+- Clusters: as round 907 says, the bot state does not follow a hand-off to another process.
+- **Prod** needs nothing: no schema change, no new flag. A filter in front of the server must
+  let `0x000E` / `0x000F` pass.
+
 ## Nine-hundred-and-eighth round: an event feed on the control API -- what the server refuses and enforces by itself, as a long poll (lane V, server only, OURS)
 
 The operator chose the fourth filter feature: tell a tool when the server itself refuses or kicks

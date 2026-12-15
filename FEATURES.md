@@ -25,9 +25,9 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [Server / ops](#server--ops) | 9 |  | 1 | 1 | 11 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
-| [Bots](#bots) | 1 |  |  | 2 | 3 |
+| [Bots](#bots) | 2 |  |  | 2 | 4 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **201** | **22** | **1** | **21** | **245** |
+| **All** | **202** | **22** | **1** | **21** | **246** |
 
 ## Biggest gaps
 
@@ -404,7 +404,8 @@ Automated play: an outside program that plays a character, and a macro system in
 |---|---|---|
 | External Bot | ❌ Not yet | No support yet for a separate program that logs in and plays a character |
 | Macro Bot | ❌ Not yet | No in-game hunting macro yet; auto potion is the only built-in automation |
-| Declared bots and the bot policy | ✅ Supported | 🆕 OURS: a bot can declare itself to the server (a program of its own, a program beside the client, or the client's built-in bot), and the operator sets the policy: allowed, built-in only or refused, with an optional limit per address. The login line, the metrics, GM /bots and the control API show declared bots. Server side only so far: the client does not send it yet. A bot that does not declare itself is not detected |
+| Declared bots and the bot policy | ✅ Supported | 🆕 OURS: a bot can declare itself to the server (a program of its own, a program beside the client, or the client's built-in bot), and the operator sets the policy: allowed, built-in only or refused, with an optional limit per address. The login line, the metrics, GM /bots and the control API show declared bots. The client declares a program attached through its bot bridge; it has no built-in bot yet. A bot that does not declare itself is not detected |
+| Bot bridge (a bot program beside the client) | ✅ Supported | 🆕 OURS: with the option on (Option window, Extra Settings; off by default) the client lets one program on the same PC attach over a loopback port with a key file, hands it every game message it receives and carries out its requests (walk, attack, skill, pick up, items, shop, storage, chat, party, pets) through the client's own actions; nothing is passed on unread. The server is told and its bot policy can refuse; "Bot attached" stays on the screen. The bot program itself is separate. See `docs/protocol/bot_bridge.md` |
 
 ## Client platforms
 

@@ -475,6 +475,27 @@ func _test_attach() -> void:
 		and g.got[2].opcode == 0x00b9 and g.got[2].data.is_empty() and g.got[3].opcode == P.OP_ARRIVAL,
 		"attached: every frame goes to the program as it came, in order, and an arrival is told")
 	_check(P.decode_arrival(g.got[3].data).get("x") == 50.0, "the new ARRIVAL has the new place")
+	# The view asked again too soon (a program that came back within 5 s):
+	# the client asks once more, 5.5 s later, and only once.
+	_net.sent.clear()
+	_bridge.tap(Packet.new(P.OP_VIEW_AGAIN_ANSWER, PackedByteArray([1, 2])))
+	_pump([g])
+	_now += BotBridge.VIEW_RETRY_MS - 100
+	_pump([g], 5)
+	_check(_net.sent.is_empty(), "a view answered too soon is not asked again at once")
+	_now += 101
+	_pump([g], 5)
+	_check(_net.sent == [[P.OP_VIEW_AGAIN, PackedByteArray([1])]], "5.5 s later the client asks for the view once more")
+	_bridge.tap(Packet.new(P.OP_VIEW_AGAIN_ANSWER, PackedByteArray([1, 2])))
+	_now += BotBridge.VIEW_RETRY_MS + 1
+	_pump([g], 5)
+	_check(_net.sent.size() == 1, "and not a third time")
+	_world.player.rotation.y = -0.0000001
+	_bridge.arrived()
+	_pump([g])
+	var turned := g.take(P.OP_ARRIVAL)
+	var h := float(P.decode_arrival(turned[-1].data).get("heading", -1.0)) if not turned.is_empty() else -1.0
+	_check(h >= 0.0 and h < 0.001, "a turn a hair short of a full one is a heading of 0, never 2 pi (%f)" % h)
 	# DETACH from the program.
 	_net.sent.clear()
 	g.got.clear()

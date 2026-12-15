@@ -237,6 +237,26 @@ and dusk, short at noon, faint from the moon at night; it shows with **Shadow
 Detail** on *Detail*. Off keeps the original's one fixed shadow direction. Without `Music.pk2` in your `pk2`
 folder the world is silent and the log says so.
 
+## Bot programs (the bot bridge)
+
+OpenSRO lets a bot program run beside the client and play your character through it. It is off
+unless you turn it on.
+
+- **Turn it on:** Escape -> System -> **Option** -> **Extra Settings** -> tick **Let a bot
+  program on this PC attach (bot bridge)** -> Apply or Confirm. Untick it to turn it off; a
+  program that is attached is let go at once.
+- **What it does:** the client listens on this PC only (`127.0.0.1`, port 15795) for one bot
+  program. The program must read a key file the client writes in your user folder
+  (`bot_bridge.token`), so a web page or another PC cannot use it. Do not give that file to
+  anyone; delete it and the client writes a new one.
+- **The server is told.** When a program attaches, the client tells the server a bot is playing
+  this character. A server whose operator does not allow bots refuses, and the program is not
+  let in.
+- **You see it.** While a program is attached the words **Bot attached** stay on the screen. You
+  can still play by hand at the same time.
+- The port can be changed in `settings.cfg` in the user folder (`[bot]`, `bridge_port`). For
+  people who write bot programs: `docs/protocol/bot_bridge.md`.
+
 ## Reports and the developer panel
 
 - **`/copy`** in chat puts a full report on your clipboard: build, position,

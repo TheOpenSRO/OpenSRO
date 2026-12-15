@@ -299,6 +299,15 @@ the login closes the connection after the answer, so no login follows on it. The
 unchanged; its log line gains `bot=<kind>` after the device tag. Default: every declared bot is
 accepted.
 
+**Round 910, the view again and the bot bridge** (OURS, `../view_again.md`, `../bot_bridge.md`):
+in the world a client may send `0x000E` (u8 1); the server answers `0x000F` (u8 1, u8 verdict:
+1 sent, 2 too soon, 3 not in the world) and after verdict 1 sends that session the spawns of the
+players, pets and NPCs its client already holds. The client sends it, and the bot hello with
+kind 2, only from its bot bridge. `0x0018..0x001F` are the bridge's own messages between a
+client and a program on the same PC (`0x0018` ATTACH, `0x0019` ATTACHED, `0x001A` ARRIVAL,
+`0x001B` REFUSED, `0x001C` DETACH, the rest kept): they are never sent on the game connection,
+and the server has no handler for them.
+
 **On the original client's path** (the retail listeners, `internal/retailsrv`): the gateway's
 0x6102 calls `Login` with no session -- the same counting, block, full, already-connected,
 per-IP and inspection decisions, the connection closed as above -- and the account is entered in

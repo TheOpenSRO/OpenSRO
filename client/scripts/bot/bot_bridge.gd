@@ -24,6 +24,11 @@ const ATTACH_TIMEOUT_MS := 5000
 const SERVER_TIMEOUT_MS := 5000
 ## Requests a second: a bucket of this many, refilled at this many a second.
 const RATE_PER_SECOND := 50
+## The server sends the view again at most once in 5 s a session
+## (session.ViewAgainInterval). Answered "too soon" -- a program that
+## attached again within that time -- the client asks once more this long
+## after.
+const VIEW_RETRY_MS := 5500
 ## What may wait for a program that does not read before it is dropped.
 const MAX_BACKLOG := 4 * 1024 * 1024
 const NODE_NAME := "BotBridge"
@@ -59,6 +64,10 @@ var _bucket := float(RATE_PER_SECOND)
 var _bucket_ms := 0
 var _table := {}
 var _label_layer: CanvasLayer = null
+## The view asked for again after a "too soon": wanted, when, and done once.
+var _view_retry_wanted := false
+var _view_retry_ms := 0
+var _view_retried := false
 
 # --- the setting ----------------------------------------------------------------
 
@@ -156,6 +165,9 @@ func is_listening() -> bool:
 func tap(p: Packet) -> void:
 	if state == State.ATTACHED:
 		_queue(p.opcode, p.data)
+		if p.opcode == BotBridgeProto.OP_VIEW_AGAIN_ANSWER and p.data.size() == 2 and p.data[1] == BotBridgeProto.VIEW_TOO_SOON and not _view_retried:
+			_view_retried = true
+			_view_retry_wanted = true
 	elif state == State.AWAIT_SERVER:
 		if p.opcode == BotBridgeProto.OP_BOT_ANSWER:
 			var a := BotBridgeProto.decode_bot_answer(p.data)
@@ -211,6 +223,12 @@ func poll(now: int) -> void:
 				_end("the character left the world", true)
 				return
 			_refill(now)
+			if _view_retry_wanted:
+				_view_retry_wanted = false
+				_view_retry_ms = now + VIEW_RETRY_MS
+			elif _view_retry_ms > 0 and now >= _view_retry_ms:
+				_view_retry_ms = 0
+				net._send(BotBridgeProto.OP_VIEW_AGAIN, PackedByteArray([1]))
 			while state == State.ATTACHED:
 				var p := _reader.poll(_peer)
 				if p == null:
@@ -300,6 +318,9 @@ func _close_peer() -> void:
 	_out = PackedByteArray()
 	state = State.IDLE
 	server_knows = false
+	_view_retry_wanted = false
+	_view_retry_ms = 0
+	_view_retried = false
 	_show_label(false)
 
 func _send_hello(on: bool) -> void:
@@ -382,9 +403,13 @@ func _send_arrival() -> void:
 	if max_hp <= 0:
 		hp = int(w._last_enter_world_hp)
 		max_hp = int(w._last_enter_world_max_hp)
+	# [0, 2 pi): a turn that is 2 pi as an f32 is 0.
+	var heading := RemoteFacing.heading_of_yaw(w.player.rotation.y, 0.0)
+	if heading >= 6.283185:
+		heading = 0.0
 	_queue(BotBridgeProto.OP_ARRIVAL, BotBridgeProto.encode_arrival(String(net.current_character_name),
 		int(net.own_character_id), String(net.current_zone), String(net.view_frame),
-		Vector3(at.x, float(net.wire_y(at.y)), at.z), RemoteFacing.heading_of_yaw(w.player.rotation.y, 0.0),
+		Vector3(at.x, float(net.wire_y(at.y)), at.z), heading,
 		hp, max_hp, server_knows))
 
 # --- the wire to the program ----------------------------------------------------------
