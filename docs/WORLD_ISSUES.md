@@ -7483,6 +7483,63 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fourteenth round: the skill learn box's captions a row higher (OURS), the skill removal box at the original's size for each window type (lane Z)
+
+Two items round 911 left open; the user approved both on 2026-12-15 ("go ahead").
+
+- **The learn box's button captions (OURS).** The user, on round 911's frame: "the confirm on
+  the confirm button seems a bit low". The layout (`ifskillpracticebox.txt`) authors ClientRect
+  0,7,0,0 on Confirm and Cancel, a row under the 0,6,0,0 most of the archive's 76x24
+  `com_button` captions carry, and the original draws them there too (round 911, MEASURED).
+  The user asked for them a row higher, so `SkillPracticeBox` now lays these two captions with
+  the ClientRect top 6 (`BUTTON_CAPTION_TOP`), the other insets as authored, by the builder's
+  own rule (`UiBuilder.place_label`), on the box's two buttons only: the global caption rule is
+  unchanged. A deliberate difference from the original, labelled OURS in the code, the test and
+  here.
+- **The removal box (READ; was OURS 300x250).** Why it was OURS: round 895 sized it to the
+  layout's own extent because the class's create rect had not been read ("the class's own
+  Create rect is not read", 1537a5be's header). Round 911 read it, so the reason no longer held.
+  READ now:
+  - the popup getter `c:0x782620`, case 1 (`0x7826ae`): a `msgbox2_window_` 300x244
+    (`0x12c` x `0xf4`), centred by `c:0x79ac50` after it is created;
+  - `CIFSkillRemovalBox::Create` (`c:0x7077c0`) runs the class's base Create (`c:0x705eb0`: the
+    caption, ID 1, at 10,11, the width less 21 by 12), maps IDs 11..23 to `+0x7d0..+0x800`, then
+    calls its type setter `c:0x706bf0` with the withdrawal window's type (`c:0x7bce60`, the
+    byte at the window's `+0x7bc` object's `+0x384`);
+  - the type setter, type 2 (the herbalist's): the box 300x244 (vslot 0x54), the tile (ID 5,
+    `GDR_SKLRB_BGTILE`, authored 16,40,268,188) 268x188, the six gold controls (IDs 12, 13,
+    32..35) shown (vslot 0x5c), OK (ID 22) and Cancel (ID 23) moved to the box's corner plus
+    77,212 and 158,212 (vslot 0x98); type 3 (a bag potion's): the box 300x208 (`0xd0`), the tile
+    268x152 (`0x98`), the six hidden, the buttons at 77,167 and 158,167; any other type: no
+    change.
+  So the frame is 16 px under the tile and 16 px right of it in both types. The box centres at
+  its final size, as before. This also settles round 895's OPEN "whether the gold rows are
+  hidden or show 0 in type 3": hidden (READ). The caption is at 10,11 (it was 10,12). The
+  sizes are READ, not MEASURED (OPEN).
+- **Tests.** `skill_board_test.gd`: each practice-box caption's top at 6 with the other insets
+  as authored, and a NEGATIVE check that another 76x24 button built from 0,7,0,0 outside the box
+  keeps its caption at 7. `skill_removal_box_test.gd` (the synthetic layout gains the tile):
+  type 2 300x244 and type 3 300x208, box and frame; the caption at 10,11, 279 by 12; the tile and
+  buttons at their places for each type, also after the settling pass; the frame enclosing the
+  shown controls with 16 px under and right of the tile; another type keeping 300x244; type 3's
+  gold rows hidden (now READ).
+- **QA (real clicks, a lane server with prod's flags, 1280x1024, UI scale 1.0, before and after).**
+  The skill window's ADD on a skill opened the learn box. The scene: before, Confirm's and
+  Cancel's caption labels at 0,7 in the button; after, at 0,6. MEASURED in the frame (a face of
+  ascent 11 px): the captions' capitals on rows 9..17 of the 24-row button before, rows 8..16
+  after, centred across as before. A bag Skill edit potion's right click opened the withdrawal
+  window (type 3); a click on LEVEL UP opened the box, then the down arrow and Cancel. The scene:
+  before, the box 300x250, the caption at 10,12, the buttons at y 212; after, 300x208 at
+  490,408 (centred), the caption at 10,11, the tile 268x152, the buttons at 77,167 and 158,167,
+  the gold rows hidden, the content 7,40 to 291,192. At the herbalist ("Withdraw" on the talk,
+  type 2), the same clicks: after, 300x244 at 490,390, the tile 268x188, the buttons at y 212,
+  the gold rows shown, the content to y 236. Cancel closed the box both times with nothing sent.
+- **Gates.** `check` ALL LOAD (1219 scripts, 9 scenes); `tests` 468 suites, 0 failing. The perf
+  gate is skipped: a UI-only change. Prod needs nothing: no server change and no new data.
+- **OPEN.** The removal box's sizes by type are READ only, not MEASURED. Round 911's `node:` QA step
+  can pick a hidden GDR_SKILLBOARD_BTNLEVUP inside the main popup's equipment page; this round's
+  QA clicked the withdrawal window's LEVEL UP by its position instead.
+
 ## Nine-hundred-and-twelfth round: the built-in bot -- oBot's library hosted in the client's own process, and its window (lane B, client only, OURS)
 
 Round 907 gave the server the bot hello and the policy, round 910 gave the client a bridge for a
