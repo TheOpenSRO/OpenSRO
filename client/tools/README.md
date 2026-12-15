@@ -833,13 +833,24 @@ remote_godot.sh script res://tools/arrival_bench.gd -- --pk2=<Data.pk2> --media=
 
 ### Release checks (round 668)
 
-- `check_native_library.sh <lib> windows|linux`: the built library stands alone. On Windows that
-  means system DLLs only; on Linux, base libraries only and glibc at or below 2.28. It must also
-  export `gdext_rust_init` and be stripped.
+- `check_native_library.sh <lib> windows|linux [entry symbol]`: the built library stands alone.
+  On Windows that means system DLLs only; on Linux, base libraries only and glibc at or below
+  2.28. It must also export its entry symbol and be stripped. The symbol is `gdext_rust_init`
+  (the native readers') unless a third argument names another: `obot_godot_init` for the
+  built-in bot's library (round 915).
 - `check_release_zip.sh <zip> windows|linux [--run]`: the zip carries the exe, the `.pck`, the
-  library next to the exe and `THIRD_PARTY_NOTICES.txt`. `--run` (Linux) starts the exported game
-  headless twice, as shipped (`native readers ON`, no extension error) and with the library
-  renamed to `.off` (`native readers OFF`).
+  native readers' library and (round 915) the built-in bot's next to the exe, and
+  `THIRD_PARTY_NOTICES.txt`, which must name oBot at the commit `native/obot.pin` pins; the
+  `.pck` carries `opensro_native.gdextension` and `scripts/bot/obot_godot.gdextension.cfg`.
+  `--run` (Linux) starts the exported game headless three times: as shipped (`native readers
+  ON`, `OBotLibrary: the built-in bot is here`, no extension error); with the bot's library
+  renamed to `.off` (not one line about it, everything else as shipped); and with the readers'
+  library renamed to `.off` (`native readers OFF`, the bot's library still loaded).
+- `check_release_zip_test.sh <zip> windows|linux` (round 915): that check's negatives. From a
+  copy of a zip that passes it takes away, one at a time, the bot's library, its entry symbol
+  (the readers' library under its name), its part of the notices, the pinned commit there, and
+  its description in the `.pck`; each must fail the check with the words for it. The release
+  workflow runs it on both zips.
 - `run_gd_tests.sh`: every `*_test.gd`, one at a time, with the `godot` on PATH. This is CI's
   loop. On the box, use `remote_godot.sh tests` instead.
 

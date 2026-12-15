@@ -452,6 +452,64 @@ it. The client then just runs without it, in GDScript. If that happens to player
 fixes: sign the binaries (an Authenticode certificate), or link the core statically into custom
 export templates. Static linking is why the core is kept free of Godot types.
 
+## The built-in bot's library (round 915, OURS)
+
+The release zips also carry oBot's library, the bot the client hosts in its own process
+(`docs/protocol/bot_bridge.md`, "The built-in bot"; `client/scripts/bot/obot_library.gd`). It is
+not this crate and not this repository's code: oBot is a repository of its own
+(https://github.com/TheOpenSRO/oBot, MIT), and nothing of its source is copied here. What is
+here is the pin, the build and the checks.
+
+- **The pin, `native/obot.pin`**: the repository, the full commit to build, and the library's
+  interface number at that commit.
+- **The build, `native/build_obot.sh linux|linux-release|windows|fetch`**:
+  - it fetches that one commit, by its full name and shallow, into `native/target/obot`
+    (git-ignored; `OBOT_SRC` names another place), and stops unless what is checked out is
+    exactly the pin with no file changed;
+  - it stops unless `pub const API` in oBot's `crates/obot-godot/src/lib.rs` at the pin, the
+    pin's `api` and `OBotLibrary.API` are one number: a library with another number would ship
+    and never be used;
+  - it builds `-p obot-godot --release --locked` (oBot's own `Cargo.lock`) with
+    `RUST_TOOLCHAIN`, whatever oBot's `rust-toolchain.toml` adds to it; `linux-release` through
+    cargo-zigbuild against `GLIBC_FLOOR` (2.28), as `build.sh` does; `windows` for
+    `x86_64-pc-windows-gnu`. oBot's release profile strips (`strip = "symbols"`, thin LTO);
+  - the result goes to `client/native_bin/`: `libobot_godot.so`, `obot_godot.dll`.
+  oBot's crate `obot-data` depends on this repository's `native/` by a git revision; cargo
+  fetches it, and the notices name the revision.
+- **Why the floor matters.** MEASURED: linked by the host's own toolchain (Ubuntu 24.04) the
+  `.so` asks for GLIBC_2.35 and needs `libgcc_s.so.1`; built by `linux-release` it asks for
+  GLIBC_2.28 at most. The Windows DLL imports `api-ms-win-core-synch`, `bcryptprimitives`,
+  `ADVAPI32`, `bcrypt`, `KERNEL32`, `msvcrt`, `ntdll`, `USERENV` and `WS2_32`: system DLLs only.
+- **How long.** MEASURED on a 16-core host with nothing of oBot built before and cargo's
+  download cache warm, twice: the fetch 1.3 to 1.6 s, the Linux build 24 to 26 s, the Windows
+  build 23 to 24 s. The two notices take about 5 s each with oBot's part.
+- **Moving the pin.** Put the new commit's forty digits in `native/obot.pin`. If the interface
+  number changed in oBot, change the pin's `api` and `OBotLibrary.API` with it, and the client
+  code that speaks the interface. Run `native/build_obot.sh linux-release` and `windows`, the
+  two `check_native_library.sh ... obot_godot_init` lines, and `native/third_party_notice.sh`
+  for both targets: it fails on a crate whose licence is not in `about.toml`'s accepted list,
+  and a new licence is a decision, not an edit.
+- **A pin that cannot be fetched.** A server gives a commit by its name only while one of the
+  repository's branches or tags still reaches it. The pinned commit need not be on the default
+  branch, but if every branch that held it is rewritten or deleted, the fetch is refused, the
+  build script says so and the release stops. The fix is a pin that a branch or tag reaches (a
+  tag in oBot on every pinned commit keeps it so).
+- **The export.** MEASURED, Godot 4.8, both presets, with both libraries in
+  `client/native_bin/`: the export puts `opensro_native`'s library beside the executable and
+  not oBot's, because it copies only the libraries of the `*.gdextension` files the engine
+  lists, and oBot's description (`scripts/bot/obot_godot.gdextension.cfg`) is deliberately not
+  one (a listed extension whose library is missing prints errors at every start). The
+  description itself is in the `.pck` through the presets' include filter
+  (`scripts/bot/*.cfg`). So `release.yml` copies the library beside the executable itself.
+- **The exported game.** MEASURED on the render box, the Linux zip, headless: the log says
+  `OBotLibrary: the built-in bot is here (oBot 0.0.1, interface 1, <folder>/libobot_godot.so)`
+  at every start; with the file renamed away there is no line about it and no error.
+- **The checks** are the native readers' own: `check_native_library.sh <lib> <kind>
+  obot_godot_init`, `check_release_zip.sh` and its negatives `check_release_zip_test.sh`
+  (`client/tools/README.md`, "Release checks").
+- **Not shown.** The Windows DLL has not been run by us; `docs/NATIVE_ON_WINDOWS.md` has the
+  check. No library is built for macOS or arm64.
+
 ## CI and the release (round 668)
 
 `release.yml` builds both libraries on every tag, before the import and the exports, and ships
@@ -478,6 +536,9 @@ The steps, in order:
    - does not export `gdext_rust_init`;
    - carries debug sections or symbols;
    - (the `.so` only) asks for a glibc symbol above the floor.
+   Round 915: `native/build_obot.sh linux-release` and `windows` follow, and the same check with
+   `obot_godot_init` for each (above, "The built-in bot's library"); each export step copies
+   its library beside the executable.
 5. Each zip gets a `THIRD_PARTY_NOTICES.txt` from `native/third_party_notice.sh`. It is generated
    from Cargo.lock with `cargo tree` and lists every crate, its licence and its exact crates.io
    source. The godot-rust crates are MPL-2.0, and MPL section 3.2(a) asks that recipients be told
@@ -486,12 +547,23 @@ The steps, in order:
      `native/about.hbs`);
    - the Rust standard library's COPYRIGHT and licences (`native/licenses/`);
    - Godot Engine's own licence with the copyright and licence of every third-party part built
-     into it, read from the engine itself by `client/tools/print_godot_licenses.gd`.
-6. `client/tools/check_release_zip.sh` checks both zips: exe, `.pck`, library next to the exe,
-   notices, and the `.gdextension` and `extension_list.cfg` inside the `.pck`. It then runs the
-   exported Linux game headless twice:
-   - as shipped, it must log `native readers ON` and no GDExtension error;
-   - with the library renamed to `.off`, it must log `native readers OFF`.
+     into it, read from the engine itself by `client/tools/print_godot_licenses.gd`;
+   - (round 915) when the bot's library is in `client/native_bin/`: a part of its own, "THE
+     BUILT-IN BOT'S LIBRARY", naming oBot, its repository, the pinned commit and its MIT
+     licence, then the crates of `obot-godot`'s dependency tree from oBot's own `Cargo.lock`
+     (99 at the pin; `cargo tree -p obot-godot`) and their texts from cargo-about run on
+     `crates/obot-godot/Cargo.toml` with the same accepted list. What came out at the pin: MIT,
+     Apache-2.0, MPL-2.0 (the godot-rust crates) and Unicode-3.0 (`unicode-ident`), nothing
+     else.
+6. `client/tools/check_release_zip.sh` checks both zips: exe, `.pck`, both libraries next to the
+   exe, notices, and the `.gdextension`, `extension_list.cfg` and the bot library's description
+   inside the `.pck`. It then runs the exported Linux game headless three times:
+   - as shipped, it must log `native readers ON`, `OBotLibrary: the built-in bot is here` and
+     no GDExtension error;
+   - (round 915) with the bot's library renamed to `.off`, it must log nothing about it and
+     pass every check of the first run for the native readers;
+   - with the readers' library renamed to `.off`, it must log `native readers OFF`.
+   `check_release_zip_test.sh` then proves the check can fail (five damaged copies of each zip).
 7. A `workflow_dispatch` run without a tag keeps both zips as a 3-day artifact
    (`opensro-test-build`) and publishes nothing.
 

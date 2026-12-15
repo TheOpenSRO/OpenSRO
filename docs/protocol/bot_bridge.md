@@ -523,16 +523,22 @@ settings file, and `OPENSRO_QA_BOT_TOKEN` names the token file. They are not for
 
 ## The built-in bot (round 912, OURS)
 
-The client can host a bot in its own process instead of a program beside it: a library the
-player puts beside the client, opened from the System menu's **Bot** row. It is the third kind of
+The client can host a bot in its own process instead of a program beside it: a library
+beside the client (the release zips carry it, round 915), opened from the System menu's **Bot**
+row. It is the third kind of
 the bot hello (`builtin`, kind 3). The host is the same code as the bridge's (`BotHost`,
 `client/scripts/bot/bot_host.gd`): the frames, ARRIVAL, the request table, the refusals and the
 coordinates on this page hold for it unchanged. What differs is on this section.
 
 ### The library
 
-The library is optional and is not part of the client's source or its releases. The client
-looks for one file, by platform:
+The library is not part of the client's source: it is oBot's (its own repository,
+`TheOpenSRO/oBot`, MIT), built from there. From round 915 the release zips carry it beside the
+executable -- `obot_godot.dll` in `opensro-windows.zip`, `libobot_godot.so` in
+`opensro-linux.zip` -- built at the commit `native/obot.pin` names (`native/README.md`, "The
+built-in bot's library"); a client run from the project has it after `native/build_obot.sh`. It
+stays optional: with the file taken away the game is what it is without a bot, and says nothing.
+The client looks for one file, by platform:
 
 | Platform | File |
 |---|---|
@@ -541,7 +547,9 @@ looks for one file, by platform:
 | macOS | `native_bin/libobot_godot.dylib` |
 
 `native_bin/` is the client project's folder of that name (git-ignored); in an exported game the
-file is looked for beside the executable. The library's description is
+file is looked for beside the executable, where the release puts it (MEASURED, round 915, the
+exported Linux game: found and loaded from there, at every start, the log line
+`OBotLibrary: the built-in bot is here (oBot <version>, interface 1, <path of the file>)`). The library's description is
 `client/scripts/bot/obot_godot.gdextension.cfg`. It is deliberately not named `*.gdextension`:
 Godot records every file of that name it finds in the project and loads it at every start, and
 prints errors when the library is not there (MEASURED, Godot 4.8: three ERROR lines). The client
@@ -648,8 +656,9 @@ answers and how long `start` and a `step` take.
 - **Not taken yet:** skills cast at a point on the ground, item uses that need a box or a
   target, an attack on a player, trades, stalls, alchemy, quests and NPC talk. Each is a line in
   the table and a function when it is wanted.
-- **The built-in bot** was run from the client's project on Linux x86_64 with oBot's library.
-  An exported game and Windows, macOS and arm64 were not run: that the library is found beside
-  an exported game's executable and loads there is INFERRED from how Godot resolves a library's
-  path, not shown.
+- **The built-in bot** was run on Linux x86_64 with oBot's library: from the client's project
+  (round 912) and as the exported game of a release zip, the library beside the executable
+  (round 915). Windows: `obot_godot.dll` is built and checked (system DLLs only, its entry
+  symbol, stripped) and is in the zip, but we have not run it; `docs/NATIVE_ON_WINDOWS.md`, "The
+  built-in bot's library", is the check to run there. macOS and arm64: no library is built.
 - No profile editor in the game.

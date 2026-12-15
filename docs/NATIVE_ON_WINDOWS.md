@@ -143,6 +143,40 @@ opensro_native.dll: …` and the rest of the update still installs. If the new e
 `.pck` cannot be installed, everything is put back, the game says `update failed (…) --
 continuing with the current version`, and the old version keeps working.
 
+## The built-in bot's library (round 915)
+
+The Windows zip also carries `obot_godot.dll` next to `OpenSRO.exe`: oBot, the bot the game can
+run by itself (`docs/protocol/bot_bridge.md`, "The built-in bot"). The game runs with or without
+it. **It has not been run on Windows by us.** The line below is the one the Linux build prints
+(MEASURED on the exported Linux game); the Windows path's form is INFERRED.
+
+The game asks for the library at every start, so the line is in the log before the login
+screen. From a `cmd` window in the game's folder, without opening a window:
+
+```
+del "%APPDATA%\Godot\app_userdata\OpenSRO\logs\opensro.log"
+start /wait OpenSRO.exe --headless --quit-after 120
+findstr /C:"OBotLibrary" /C:"NativeAssets" "%APPDATA%\Godot\app_userdata\OpenSRO\logs\opensro.log"
+```
+
+(`OpenSRO.exe` is a window program: `cmd` shows nothing of what it prints, which is why the log
+file is read. `del` only makes sure the lines read are this start's.) **Loaded:**
+
+```
+OBotLibrary: the built-in bot is here (oBot 0.0.1, interface 1, C:/Games/opensro-windows/obot_godot.dll)
+```
+
+Then, in the game, Escape shows a **Bot** row in the System menu.
+
+Any other `OBotLibrary:` line says why there is no bot: `... did not load (status N)` (the DLL
+is there but Windows or the engine refused it: antivirus, a damaged file), `... has no class
+OBotEmbedded`, or `... speaks interface N, this client M` (a DLL of another release). **No
+`OBotLibrary` line at all** means the game did not find `obot_godot.dll` next to `OpenSRO.exe`.
+
+The rename test: rename `obot_godot.dll` to `obot_godot.dll.off` and run the three lines again.
+`findstr` must show the `NativeAssets` line alone, the log must hold no error about the DLL,
+and the System menu has no Bot row. Rename it back for the bot.
+
 ## Antivirus exclusion
 
 The DLL and the exe are unsigned, so some antivirus products distrust a fresh one. Adding the game

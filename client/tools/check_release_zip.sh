@@ -1,6 +1,6 @@
 #!/bin/bash
-# Checks a release zip carries the native readers' library where the exported game looks for
-# it (round 668; native/README.md, "CI").
+# Checks a release zip carries the native readers' library, and the built-in bot's (round
+# 915), where the exported game looks for them (round 668; native/README.md, "CI").
 #   client/tools/check_release_zip.sh dist/opensro-windows.zip windows
 #   client/tools/check_release_zip.sh dist/opensro-linux.zip linux [--run]
 #
@@ -23,6 +23,23 @@
 #   - with the library renamed to .off (the fallback test): the log must say the library was
 #     not found and that the GDScript readers (and effect simulation) are used.
 # Round 763: the library must also carry the effect simulation's classes (both zips).
+#
+# Round 915 (OURS): every zip also carries the built-in bot's library, oBot's, held as
+# strictly (native/README.md, "The built-in bot's library"):
+#   - obot_godot.dll / libobot_godot.so NEXT TO the executable (the release workflow puts it
+#     there itself: the engine's export copies only the libraries of the *.gdextension files
+#     it lists, and this one's description is deliberately not one);
+#   - it passes check_native_library.sh with the entry symbol its description names;
+#   - the .pck carries that description, scripts/bot/obot_godot.gdextension.cfg (the export
+#     presets' include filter), or the game has nothing to hand the engine;
+#   - THIRD_PARTY_NOTICES.txt names oBot at the commit native/obot.pin pins and lists its
+#     library's crates with their texts.
+# --run then also asks of the Linux game:
+#   - as shipped: its log says "OBotLibrary: the built-in bot is here (... interface N ...)"
+#     with this client's own interface number, and no other OBotLibrary line;
+#   - with the bot's library renamed to .off (and the readers' library in place): the log
+#     holds NOTHING about it -- no OBotLibrary line, no line naming the library, no error --
+#     and every check of the as-shipped run for the native readers still passes.
 # Exits 1 on any failure.
 set -euo pipefail
 zip="${1:?zip path}"
@@ -33,14 +50,14 @@ fail=0
 bad() { echo "FAIL $*"; fail=1; }
 
 case "$kind" in
-  windows) top=opensro-windows; exe=OpenSRO.exe; lib=opensro_native.dll; launcher=opensro-compatibility.bat ;;
-  linux) top=opensro-linux; exe=OpenSRO.x86_64; lib=libopensro_native.so; launcher=opensro-compatibility.sh ;;
+  windows) top=opensro-windows; exe=OpenSRO.exe; lib=opensro_native.dll; bot=obot_godot.dll; launcher=opensro-compatibility.bat ;;
+  linux) top=opensro-linux; exe=OpenSRO.x86_64; lib=libopensro_native.so; bot=libobot_godot.so; launcher=opensro-compatibility.sh ;;
   *) echo "usage: $0 <zip> windows|linux [--run]" >&2; exit 2 ;;
 esac
 
 listing=$(unzip -Z1 "$zip")
 # The Compatibility launcher (round 693): the way in for a machine without Vulkan.
-for f in "$exe" OpenSRO.pck "$lib" THIRD_PARTY_NOTICES.txt "$launcher"; do
+for f in "$exe" OpenSRO.pck "$lib" "$bot" THIRD_PARTY_NOTICES.txt "$launcher"; do
   grep -qx "$top/$f" <<< "$listing" || bad "$zip has no $top/$f"
 done
 echo "$zip: $(grep -c . <<< "$listing") entries"
@@ -53,6 +70,10 @@ if [ -f "$dir/OpenSRO.pck" ]; then
   pck=$(LC_ALL=C grep -aoE 'res://opensro_native\.gdextension|opensro_native\.gdextension|\.godot/extension_list\.cfg' "$dir/OpenSRO.pck" | sort -u || true)
   grep -q 'opensro_native.gdextension' <<< "$pck" || bad "OpenSRO.pck does not carry opensro_native.gdextension"
   grep -q 'extension_list.cfg' <<< "$pck" || bad "OpenSRO.pck does not carry .godot/extension_list.cfg"
+  # Round 915: the bot's library is described by a file the engine does not list
+  # (OBotLibrary.CONFIG); it reaches the .pck only through the presets' include filter.
+  LC_ALL=C grep -aq 'scripts/bot/obot_godot\.gdextension\.cfg' "$dir/OpenSRO.pck" \
+    || bad "OpenSRO.pck does not carry scripts/bot/obot_godot.gdextension.cfg (export_presets.cfg's include_filter)"
 fi
 # The engine in the zip against the library's floor (round 760).
 floor=$(sed -n 's/^compatibility_minimum *= *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' "$here/../opensro_native.gdextension" | head -1)
@@ -74,8 +95,30 @@ if [ -f "$dir/$lib" ]; then
   done
   sha256sum "$dir/$lib" | sed "s#$tmp/##"
 fi
+# Round 915: the built-in bot's library, by the entry symbol its description names and the
+# interface number this client was written for.
+bot_cfg="$here/../scripts/bot/obot_godot.gdextension.cfg"
+bot_entry=$(sed -n 's/^entry_symbol *= *"\([A-Za-z0-9_]*\)".*/\1/p' "$bot_cfg" | head -1)
+bot_api=$(sed -n 's/^const API *:= *\([0-9]*\).*/\1/p' "$here/../scripts/bot/obot_library.gd" | head -1)
+bot_pin=$(sed -n 's/^commit[[:space:]]*=[[:space:]]*\([0-9a-f]*\).*/\1/p' "$here/../../native/obot.pin" | head -1)
+if [ -z "$bot_entry" ] || [ -z "$bot_api" ] || [ -z "$bot_pin" ]; then
+  bad "could not read the bot library's entry symbol ($bot_cfg), OBotLibrary.API or native/obot.pin's commit"
+fi
+if [ -f "$dir/$bot" ] && [ -n "$bot_entry" ]; then
+  bash "$here/check_native_library.sh" "$dir/$bot" "$kind" "$bot_entry" || fail=1
+  # The one class the client asks the library for (OBotLibrary.CLASS).
+  LC_ALL=C grep -aq 'OBotEmbedded' "$dir/$bot" || bad "$bot lacks the class OBotEmbedded"
+  sha256sum "$dir/$bot" | sed "s#$tmp/##"
+fi
 if [ -f "$dir/THIRD_PARTY_NOTICES.txt" ]; then
   notices="$dir/THIRD_PARTY_NOTICES.txt"
+  grep -q "^THE BUILT-IN BOT'S LIBRARY" "$notices" || bad "THIRD_PARTY_NOTICES.txt does not name the built-in bot's library"
+  grep -q "^$bot, next to the game's executable, is oBot" "$notices" || bad "THIRD_PARTY_NOTICES.txt does not say what $bot is"
+  if [ -n "$bot_pin" ] && ! grep -qE "^ +commit +$bot_pin\$" "$notices"; then
+    bad "THIRD_PARTY_NOTICES.txt does not name oBot's pinned commit $bot_pin"
+  fi
+  grep -q "^FULL LICENCE TEXTS OF THE CRATES OF OBOT'S LIBRARY" "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks the licence texts of oBot's crates"
+  grep -qE '^  obot-godot [0-9.]+  MIT  \(oBot, crates/obot-godot\)$' "$notices" || bad "THIRD_PARTY_NOTICES.txt does not list oBot's own crates"
   grep -q 'MPL-2.0' "$notices" || bad "THIRD_PARTY_NOTICES.txt names no MPL-2.0 crate"
   grep -q '^Mozilla Public License Version 2.0' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks the MPL-2.0 text"
   grep -q '^FULL LICENCE TEXTS OF THE CRATES' "$notices" || bad "THIRD_PARTY_NOTICES.txt lacks the crates' licence texts"
@@ -98,6 +141,27 @@ if [ "$run" = "--run" ]; then
   grep -q 'NativeAssets: native readers ON' "$tmp/on.log" || bad "the exported game did not load $lib (no 'native readers ON' line)"
   grep -q 'EfpSimNative: native effect simulation ON' "$tmp/on.log" || bad "the exported game does not simulate effects natively (no 'native effect simulation ON' line)"
   if grep -qiE 'ERROR.*(GDExtension|extension)|extension.*ERROR' "$tmp/on.log"; then bad "the exported game logged a GDExtension error with the library present"; fi
+  # Round 915: the built-in bot's library, by the game's own line (OBotLibrary.available(),
+  # asked by the NetClient autoload at every start), and no line of a library it refused.
+  grep -E 'OBotLibrary|obot_godot' "$tmp/on.log" || true
+  grep -qE "^OBotLibrary: the built-in bot is here \(oBot [0-9.]+, interface $bot_api, .*$bot\)\$" "$tmp/on.log" \
+    || bad "the exported game did not load $bot (no 'OBotLibrary: the built-in bot is here (oBot x.y.z, interface $bot_api, ...$bot)' line)"
+  if grep -q 'OBotLibrary: .*no built-in bot' "$tmp/on.log"; then bad "the exported game refused $bot"; fi
+
+  # Round 915: without the bot's library there is nothing of it, and nothing else changes.
+  mv "$dir/$bot" "$dir/$bot.off"
+  run_game "$tmp/nobot.log"
+  echo "--- with $bot renamed to $bot.off:"
+  grep -E 'NativeAssets|EfpSimNative|GDExtension|extension|ERROR' "$tmp/nobot.log" || true
+  if grep -iE 'OBotLibrary|OBotEmbedded|obot' "$tmp/nobot.log"; then bad "with $bot renamed away the game still logs something about it (the lines above)"; fi
+  grep -q 'NativeAssets: native readers ON' "$tmp/nobot.log" || bad "with $bot renamed away the game did not load $lib (no 'native readers ON' line)"
+  grep -q 'EfpSimNative: native effect simulation ON' "$tmp/nobot.log" || bad "with $bot renamed away there is no 'native effect simulation ON' line"
+  if grep -qiE 'ERROR.*(GDExtension|extension|dynamic library)|extension.*ERROR' "$tmp/nobot.log"; then bad "with $bot renamed away the game logged an extension error"; fi
+  # The same number of ERROR lines as the run with it: its absence adds none of any kind.
+  e_on=$(grep -c 'ERROR' "$tmp/on.log" || true); e_nobot=$(grep -c 'ERROR' "$tmp/nobot.log" || true)
+  echo "ERROR lines: $e_on as shipped, $e_nobot without $bot"
+  [ "$e_nobot" -le "$e_on" ] || bad "without $bot the game logs more ERROR lines ($e_nobot) than with it ($e_on)"
+  mv "$dir/$bot.off" "$dir/$bot"
 
   mv "$dir/$lib" "$dir/$lib.off"
   run_game "$tmp/off.log"
@@ -106,6 +170,8 @@ if [ "$run" = "--run" ]; then
   grep -q 'NativeAssets: native readers OFF' "$tmp/off.log" || bad "with the library renamed there is no 'native readers OFF' line"
   grep -q 'NativeAssets: native readers ON' "$tmp/off.log" && bad "with the library renamed the game still says ON"
   grep -q 'EfpSimNative: native effect simulation OFF' "$tmp/off.log" || bad "with the library renamed there is no 'native effect simulation OFF' line"
+  # Round 915: the bot's library does not need the readers' one.
+  grep -q '^OBotLibrary: the built-in bot is here' "$tmp/off.log" || bad "with $lib renamed the game did not load $bot"
   mv "$dir/$lib.off" "$dir/$lib"
 fi
 
