@@ -20,6 +20,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -49,6 +50,12 @@ var controlEventsSize = flag.Int("control-events-size", controlEventsSizeEnv,
 	fmt.Sprintf("how many of the newest events GET /v1/events keeps in memory (round 908; env OPENSRO_CONTROL_EVENTS_SIZE), 1..%d",
 		events.MaxCapacity))
 
+var eventsPlusMinEnv, eventsPlusMinEnvErr = envInt("OPENSRO_EVENTS_PLUS_MIN", session.DefaultEventsPlusMin)
+
+var eventsPlusMin = flag.Int("events-plus-min", eventsPlusMinEnv,
+	fmt.Sprintf("the event feed's plus_reached is published for a successful reinforce to this plus or higher "+
+		"(round 921; env OPENSRO_EVENTS_PLUS_MIN), 1..%d", settings.DefaultMaxPlus))
+
 // controlTokens checks the control flags right after the flags are parsed: a
 // bad address, a missing or bad token file stop the server before anything
 // loads. nil tokens: the API is off.
@@ -66,6 +73,14 @@ func controlTokens(logger *slog.Logger) ([]control.Token, error) {
 		return nil, fmt.Errorf("-control-events-size %d: want 1..%d", *controlEventsSize, events.MaxCapacity)
 	}
 	events.Default.Resize(*controlEventsSize)
+	// Round 921: plus_reached's threshold, checked with the feed's size.
+	if eventsPlusMinEnvErr != nil {
+		return nil, fmt.Errorf("OPENSRO_EVENTS_PLUS_MIN: %v", eventsPlusMinEnvErr)
+	}
+	if *eventsPlusMin < 1 || *eventsPlusMin > settings.DefaultMaxPlus {
+		return nil, fmt.Errorf("-events-plus-min %d: want 1..%d", *eventsPlusMin, settings.DefaultMaxPlus)
+	}
+	session.SetEventsPlusMin(*eventsPlusMin)
 	if *controlAddr == "" {
 		if *controlTokenFile != "" {
 			logger.Info("-control-token-file is set but -control-addr is not: the control API is off")
@@ -106,7 +121,7 @@ func openControlState(logger *slog.Logger) *control.State {
 // startControl runs the notice schedule and, with tokens, the API. The GM
 // deps are the console's, filled by GMCommandHandler before this runs.
 func startControl(ctx context.Context, tokens []control.Token, st *control.State, gmDeps *gm.Deps, hub *world.Hub,
-	online *session.OnlineAccounts, bots *session.BotSessions, logger *slog.Logger) error {
+	online *session.OnlineAccounts, bots *session.BotSessions, serverName string, logger *slog.Logger) error {
 	if tokens == nil && st.Path() == "" {
 		return nil
 	}
@@ -132,6 +147,11 @@ func startControl(ctx context.Context, tokens []control.Token, st *control.State
 		DeviceOwner:   session.ControlDeviceOwner(hub, online),
 		Schedule:      sched,
 		Events:        events.Default,
+		// Round 921: the grants (internal/control/grants921.go).
+		Message:     session.ControlMessage(hub),
+		ServerName:  serverName,
+		SilkChanged: session.ControlSilkChanged(hub, online),
+		GiveItem:    session.ControlGiveItem(hub, gmDeps.Inv, gmDeps.Items),
 	}, st)
 	if err != nil {
 		return err

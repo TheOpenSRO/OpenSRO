@@ -898,10 +898,24 @@ func (d *StallDeps) sell(ctx context.Context, owner, buyer int64, slot int, l st
 
 // sellFor is sell with the stall network's commission (round 840): the owner
 // is paid the price less fee; network marks the sale row.
-func (d *StallDeps) sellFor(ctx context.Context, owner, buyer int64, slot int, l stall.Listing, fee int64, network bool) (uint16, int) {
+func (d *StallDeps) sellFor(ctx context.Context, owner, buyer int64, slot int, l stall.Listing, fee int64, network bool) (code uint16, to int) {
 	refusal := uint16(1)
 	toSlot := -1
 	key := stallLedgerKey(stallSaleSeq.Add(1))
+	// Round 921: a sale in the event feed (events921.go), once it stands.
+	defer func() {
+		if code != 1 {
+			return
+		}
+		seller, buyerWho := whoOfID(ctx, d.Hub, d.Chars, owner), whoOfID(ctx, d.Hub, d.Chars, buyer)
+		it := itemOf(ctx, d.Items, l.ItemID, l.Quantity, l.Inst)
+		price := l.Price
+		e := events.Event{Kind: events.KindStallSold, Code: "stall", Seller: &seller, Buyer: &buyerWho, Item: &it, Price: &price}
+		if network {
+			e.Code = "stall_network"
+		}
+		events.Publish(e)
+	}()
 	err := txn.For(d.Chars, d.Inv, d.Sales).Run(ctx, func(ctx context.Context) error {
 		refusal = 1
 		refuse := func(code uint16) error {

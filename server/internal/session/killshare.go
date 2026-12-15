@@ -302,7 +302,7 @@ func payAward(ctx context.Context, d combatDeps, m combat.Monster, a killAward) 
 		if d.mp != nil {
 			d.mp.Refill(a.characterID, character.MaxMPWith(newInt, newLevel, bonus))
 		}
-		out.levelUp = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints)}
+		out.levelUp = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints), From: int32(char.Level)}
 	}
 	return out, nil
 }
@@ -412,7 +412,7 @@ func distributeKill(ctx context.Context, d combatDeps, killer int64, m combat.Mo
 			continue
 		}
 		if p.levelUp != nil {
-			announceLevelUp(d.hub, id)
+			announceLevelUp(d.hub, id, p.levelUp)
 			e.Session.Send(&proto.Packet{Opcode: OpLevelUp, Data: p.levelUp.Encode()})
 		}
 		sendExpGainTo(e.Session, expGainFor(m, p))

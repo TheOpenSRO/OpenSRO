@@ -26,9 +26,16 @@ func LevelUpEffect(characterID int64) []byte {
 // announceLevelUp sends 0x3054 for characterID to everyone in view of it,
 // the character included. Called once for each OpLevelUp the character is
 // sent, just before it.
-func announceLevelUp(hub *world.Hub, characterID int64) {
+//
+// Round 921: lu is that OpLevelUp; each one is also a level_up event with
+// its from and to (events921.go), so a gain of several levels in one
+// message is one event.
+func announceLevelUp(hub *world.Hub, characterID int64, lu *LevelUp) {
 	if hub == nil {
 		return
+	}
+	if lu != nil {
+		publishLevelUp(hub, characterID, int(lu.From), int(lu.NewLevel))
 	}
 	sendAboutOwner(zoneOf(hub, characterID), characterID, OpLevelUpEffect, LevelUpEffect(characterID))
 }

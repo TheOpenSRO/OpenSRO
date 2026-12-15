@@ -5,7 +5,14 @@ proxy such as OpenFilter. You can read the status, the settings and who is onlin
 the server rules live, send notices now or on a schedule, set the welcome line, and kick, mute
 and ban. Since round 908 you can also follow a feed of what the server refuses and enforces by
 itself: refused logins, kicks, a muted player's dropped chat, refused trades, and every mute and
-ban (see "Events").
+ban (see "Events"). Since round 921 you can send one player a line, give silk to any account
+and put an item into an online character's bag ("Grants"), and the feed also carries the
+game's own facts: uniques, player kills, exchanges, stall sales, high pluses and level-ups.
+
+**The API offers primitives; policy lives in tools.** It says what happened and does what it is
+told, one plain step at a time. It never decides why or when: silk per hour online, a reward for
+a unique, a greeting for a new player, a leaderboard are a tool's own rules, built from these
+steps. The game runs complete without any tool, and nothing in it waits for one.
 
 The original game has nothing like this; all of it is OURS. It holds no game rule of its own.
 Every change goes through the same code as the GM console (`internal/gm`): the same checks, the
@@ -16,7 +23,10 @@ a `/block` or a `/devban`, and a kick is a `/kick`. The settings are round 904's
 Code: `server/internal/control` (HTTP, tokens, state file), `server/internal/announce` (the
 notice schedule), `server/internal/settings/fields.go` (the settings by name),
 `server/cmd/server/control.go` (flags and wiring), `server/internal/session/control906.go`
-(the player list), `server/internal/events` (the event feed, round 908).
+(the player list), `server/internal/events` (the event feed, round 908). Round 921:
+`server/internal/control/grants921.go` (the grants), `server/internal/gm/grant921.go` (the silk
+grant), `server/internal/session/control921.go` (the grants' packets) and
+`server/internal/session/events921.go` (the game's events).
 
 ## Turning it on
 
@@ -30,7 +40,8 @@ The API is **off by default**. It listens only when `-control-addr` is set:
 | `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (changes are runtime-only) | A JSON file where the API keeps its setting overrides and the notice schedule; see "Persistence". |
 | `-welcome-text` | `OPENSRO_WELCOME_TEXT` | empty (none) | The welcome line each character gets on entering the world. `{name}` becomes the character's name. At most 512 bytes. It is also the registry field `welcome_text`. |
 | `-welcome-as` | `OPENSRO_WELCOME_AS` | `notice` | How the welcome is shown. `notice` is the GM notice's look, but sent to that character only: a "(Notice):" chat line and the banner (0x3026 type 7). `banner` is the OURS big notice 0x00D8 that `OPENSRO_LOGIN_NOTICES` uses. It is also the registry field `welcome_as`. |
-| `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | How many of the newest events the feed (`GET /v1/events`) keeps in memory, 1 to 1,000,000. Each takes a few hundred bytes. A bad value stops the server (exit 2). |
+| `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | How many of the newest events the feed (`GET /v1/events`) keeps in memory, 1 to 1,000,000. See "Sizing the ring". A bad value stops the server (exit 2). |
+| `-events-plus-min` | `OPENSRO_EVENTS_PLUS_MIN` | `5` | Round 921: the lowest plus a successful reinforce reports as a `plus_reached` event, 1 to 250. A bad value stops the server (exit 2). |
 
 The startup log shows `control API listening (round 906; docs/CONTROL_API.md) addr=... tokens=N
 state_file=...`.
@@ -116,12 +127,77 @@ A length is `{"minutes": N}` (1 to 5,256,000, that is 3650 days, the console's l
 | DELETE | `/v1/ban`, or POST `/v1/unban` | target. A `device` here may be the tag of an offline device (the console's `/devunban` rule). | `{"ok":true,"message"}` | 409 when not banned |
 | GET | `/v1/bans` | none | `{"accounts":[punishment...],"devices":[device_ban...]}`: every account punishment in force (login blocks, chat bans, trade bans, from the API or the console; newest first) and every device ban in force. | 401 |
 | GET | `/v1/events?after=<id>&boot=<boot>&limit=<n>&wait=<s>` | none | `{"boot","events":[event...],"next","reset","missed"}`, the events after `after`, oldest first. With `wait`, an empty answer waits up to that many seconds for the next event (a long poll). See "Events". | 400 for an unknown parameter or a value out of range; 503 without a feed |
+| POST | `/v1/message` | target (`character` or `account`), `"text"`, `"as"` (optional), `"from"` (whisper only), `"request_id"` (optional) | `{"ok":true,"as","character","account"[,"from"][,"request_id"]}`. One line to one player in the world (round 921, "Grants"). | 400 for the text (the notice's rule), an unknown `as`, a `from` that is not a name; 404 when the player is not in the world; 409 when the player blocks whispers from that `from`; 503 without the session layer |
+| POST | `/v1/silk` | target (`character` or `account`), `"amount"`, `"kind"` (optional), `"reason"` (optional), `"request_id"` (optional) | `{"ok":true,"account","account_id"[,"character"],"kind","amount","changed","balance","balances":{"silk","gift","point"},"online"[,"request_id"]}` (round 921, "Grants"). | 400 for the amount or kind; 404 when no such account or character; 503 without a silk store |
+| POST | `/v1/items` | `"character"`, `"item"` (id or code name), `"count"` (optional, 1), `"plus"` (optional, 0), `"request_id"` (optional) | `{"ok":true,"character","account","item":{"id","code","plus","count"},"slots":[bag slots][,"request_id"]}` (round 921, "Grants"). | 400 for an item the table lacks, a count over its stack, a plus on a non-equipment item or over `max_plus`; 404 when the character is not in the world; 409 when the bag has no room (nothing is given); 503 without an item table |
 
 A `punishment` is `{"serial","account_id","account","type":"login|login_inspection|trade|chat","reason","executor","begin","end"}`.
 `end` is `null` for forever. A `device_ban` is
 `{"serial","device":"<12-hex tag>","reason","executor","character","begin","end"}`. The full device
 id is never shown. A record the API made has `executor` set to `control:<token name>`, and its
 description reads `control API: <action> by token <name>`. A console record has the GM's account.
+
+### Grants (round 921)
+
+Three plain steps a tool builds its rules from. Each changes one player or account and says
+exactly what it did. Each writes one audit line and one event naming the token (`by`:
+`control:<token name>`).
+
+**`POST /v1/message`**: one line to one player in the world, on the client's own packets. The
+text follows the notice's rule (1 to 512 bytes of UTF-8 after trimming). `as` is:
+
+| `as` | What the player sees | Packet |
+|---|---|---|
+| `system` (the default) | A "(Notice):" line in the chat and the notice banner: the GM notice's look, sent to that player alone (as the welcome's `notice`). | 0x3026 type 7 |
+| `whisper` | A whisper "name(FROM):text" in the chat, from `from` (default: the server's name, `-retail-shard-name`, "OpenSRO"). `from` is 1 to 32 bytes with no spaces. A player who blocks whispers from that name gets nothing, and the answer is 409. | 0x3026 type 2 |
+| `banner` | OpenSRO's big notice across the screen (as the welcome's `banner`). | 0x00D8 (OURS) |
+
+The original's blue warning banner takes a text key from the client's text table, not free
+text, so it cannot carry a tool's line; `banner` is OpenSRO's own. The audit line keeps the
+length (`bytes`), not the text, and the event never holds the text.
+
+**`POST /v1/silk`**: adds `amount` to one balance of an account; a negative amount takes away,
+never below 0 (`changed` is what actually moved). `amount` is a whole number, not 0, from
+-1,000,000 to 1,000,000. Name the account (`account`) or one of its characters (`character`).
+The account need not be online: the balance is the account's. When one of its characters is in
+the world it sees the new balance at once (0x3154 with the change, then 0x3153 with the three
+balances, as the GM's `/silk`), and `online` is true. `kind` is one of:
+
+| `kind` | Balance | Where the player sees it |
+|---|---|---|
+| `silk` (the default) | own silk (`accounts.silk_own`) | the Item Mall's Silk row |
+| `gift` | gift silk (`accounts.silk_gift`) | the Item Mall's Gift Silk row |
+| `point` | silk points (`accounts.silk_point`), the third balance 0x3153 carries | the Item Mall's point row ("P"); spent on mall goods whose price takes points |
+
+`reason` (at most 256 bytes) goes into the audit line and the event as it is.
+
+**`POST /v1/items`**: puts `count` of an item into the bag of a character in the world, as the
+GM's `/give` does, in one transaction with its plus; the client is then sent its bag. `item` is
+the item table's id (a number, or a string of digits) or its code name (any case). `count` is 1
+to the item's stack size; `plus` only on equipment, up to the live `max_plus`. The item goes to
+the first slot with room (a stack first). A bag without room refuses the whole grant: nothing is
+given and nothing drops to the ground. An offline character is not served (404): there is no
+delivery chest yet (OPEN).
+
+**`request_id`** (optional, all three): 1 to 64 of `A-Z a-z 0-9 . _ : -`, chosen by the tool, for
+example `vote-2026-12-15-bob`. A retry with the same token, endpoint and `request_id` within 24
+hours does nothing and answers the first answer again, with the header `Idempotent-Replay: true`;
+a retry while the first is still running waits for it. The same `request_id` with a different
+request is 409. For silk and items the id is also written in the game's own once-only ledger
+(`economy_ops`) inside the grant's transaction, so the grant happens once even when the first
+answer was lost or the server restarted between the two: such a retry answers
+`"duplicate": true` and a `message` saying nothing was changed, with the balances (silk) as they
+are now. A request that failed (400, 404, 409, 500) leaves nothing behind, and its retry runs
+again. A message has no ledger: after a restart, its retry is sent again.
+
+Audit lines:
+
+```
+level=INFO msg="control API" who=panel what=message target="character Aria" before=- after="{\"as\":\"system\",\"bytes\":27,\"character\":\"Aria\"}" result=ok
+level=INFO msg="control API" who=panel what=silk target="account bob" before=- after="{\"amount\":250,\"balance\":250,\"changed\":250,\"kind\":\"silk\",\"reason\":\"weekly vote\",\"request_id\":\"vote-1\"}" result=ok
+level=INFO msg="control API" who=panel what=items target="character Aria" before=- after="{\"item\":{\"id\":9001,\"code\":\"ITEM_TEST_BLADE\",\"plus\":3,\"count\":1},\"request_id\":\"drop-1\",\"slots\":[13]}" result=ok
+level=INFO msg="control API" who=panel what=items target="character Aria" before=- after=- result=refused reason="no room in Aria's bag for 1 x ITEM_TEST_BLADE: nothing was given"
+```
 
 ### The settings fields
 
@@ -262,9 +338,20 @@ when they do not apply:
 | `by` | Who acted: `gm:<account>` (the GM console), `control:<token name>` (this API) or `server` (a rule of the server's own). |
 | `serial` | The punishment's or device ban's record number (`GET /v1/bans` shows the same). |
 | `suppressed` | How many events of the same kind and player the rate limit held back since the last one shown. |
+| `request_id` | The grant's `request_id`, when the tool gave one (round 921). |
+| `as` | How a message was shown: `system`, `whisper` or `banner` (round 921). |
+| `amount`, `changed`, `balance` | A silk grant's amount as asked, what it really changed (less than asked, or 0, when a take reaches 0), and the balance of its kind after it (round 921). |
+| `item` | `{"id","code","plus"[,"count"][,"adv_elixir"]}`: an item by the item table's id and code name (round 921). `count` is left out where it is always one item (`plus_reached`). |
+| `monster` | `{"id","ref_id","code"[,"name"]}`: the monster's id in the world, its reference id and code name (round 921). |
+| `zone`, `region`, `x`, `z` | Where it happened: the zone, the 16-bit region id (0 in a dungeon or instance) and the position in the zone's frame (round 921). |
+| `killer`, `victim`, `seller`, `buyer` | `{"character"[,"account"]}`: a player in the event (round 921). `account` is left out when the server does not know it (a stall-network seller not in the world). |
+| `party`, `party_kill` | A unique's killer's party members by character name (when the killer is in a party of two or more), and whether that party took the kill (round 921). |
+| `sides` | An exchange's two sides: `[{"character","account","gold","items":[item...]}]`, each with what it GAVE (round 921). |
+| `price` | A stall sale's price in gold (round 921). |
+| `from`, `to` | A level-up's previous and new level (round 921). |
 
-An event never holds a password, a token's secret, the text of a chat line or letter, or a
-whole device id.
+An event never holds a password, a token's secret, the text of a chat line, letter or API
+message, or a whole device id.
 
 ### The kinds
 
@@ -278,6 +365,29 @@ whole device id.
 | `muted`, `unmuted` | A chat ban was set or lifted (`/chatban`, `/unchatban`, `POST /v1/mute`, `/v1/unmute`). | `account` | `account`, `account_id`, `character` (when named by it), `by`; when set: `reason`, `until`/`forever`, `serial`. |
 | `trade_banned`, `trade_unbanned` | A trade ban was set or lifted (`/tradeban`, `/untradeban`). | `account` | As `muted`. |
 | `banned`, `unbanned` | A login block or a device ban was set or lifted (`/block`, `/unblock`, `/devban`, `/devunban`, `POST /v1/ban`, `/v1/unban`), or the server raised the automatic block for wrong passwords (`by: "server"`). | `account` or `device` | As `muted`; a device ban has `device` (the tag), and `character` and `account_id` when it was taken from a character. |
+
+Round 921's kinds. The grants' (each also has `by`, and `request_id` when one was given):
+
+| `kind` | When | `code` | Other fields |
+|---|---|---|---|
+| `message_sent` | `POST /v1/message` reached a player. | the `as` | `as`, `character`, `account`. Never the text. |
+| `silk_granted` | `POST /v1/silk` changed a balance (or would have: a take from 0 still counts). | the `kind`: `silk`, `gift`, `point` | `account`, `account_id`, `character` (when named by it), `amount` (as asked), `changed` (what really changed: a take stops at 0), `balance`, `reason`. A retry answered as a duplicate makes none. |
+| `item_granted` | `POST /v1/items` put an item in a bag. | `api` | `character`, `account`, `item` (with `count`). A duplicate makes none. |
+
+The game's own facts, each published at the one place the game decides it:
+
+| `kind` | When | `code` | Other fields |
+|---|---|---|---|
+| `unique_spawned` | A unique monster appeared. | `nest` (its spawn point hatched it), `gm` (`/spawnunique`) | `monster`, `zone`, `region`, `x`, `z`. |
+| `unique_killed` | A unique monster died. | `kill`, `no_killer` (nobody on its damage list is still in the world), `gm` (a `/kill` no player struck) | `monster`, `zone`, `region`, `x`, `z`; with a killer: `killer` (the player the world notice names: the most damage, a party's damage summed), `party` and `party_kill`. |
+| `pvp_kill` | A player killed a player. | `free_pvp` (cape enemies), `job` (a job death: trader, thief, hunter), `guild_war`, `murder` (any other kill; the player-killing system) | `killer`, `victim`, and the victim's `zone`, `region`, `x`, `z`. `action: "victim_murderer"` when the victim was a murderer. A kill by a player's pet counts as the owner's. A duel or a battle arena is not built, so neither appears yet. |
+| `exchange_done` | An exchange was dealt. | `exchange` | `sides`. |
+| `stall_sold` | A stall sold an item. | `stall`, `stall_network` (bought through the stall network) | `seller`, `buyer`, `item` (with `count`), `price` (what the buyer paid). |
+| `plus_reached` | A reinforce succeeded and the item's plus is `-events-plus-min` or higher. | `reinforce` | `character`, `account`, `item` (the plus it reached; `adv_elixir` is the advanced elixir's plus the item carries, 0 for none). A failure, or a success below the threshold, makes none. |
+| `level_up` | A character gained a level. | `level` | `character`, `account`, `from`, `to`. One event per level-up the client is sent: a gain of several levels at once (a big kill, a GM's `/level`) is one event with `from` and `to` apart by more than one. |
+
+None of these kinds is rate limited: each is one fact of play, and the ring's size is the bound
+(see "Sizing the ring"). A tool that needs fewer filters them itself.
 
 An online player banned this way also gets a `kicked` event (`code: "ban"` or `"device_ban"`)
 after the `banned` one. A refused action (already muted, a GM's account) makes no event; its
@@ -305,7 +415,20 @@ loop, must not flood the feed. These kinds show at most one event a minute per k
 
 The events held back are counted in the next shown event's `suppressed` and in
 `opensro_control_events_suppressed_total`. When the player stops, the last count is never shown.
-Kicks, mutes, bans and unbans are never held back.
+Kicks, mutes, bans and unbans are never held back, and neither are round 921's kinds.
+
+### Sizing the ring
+
+The ring holds `-control-events-size` events whatever their kind. One slot is a fixed 504
+bytes (MEASURED on amd64), plus the event's own strings and lists beside it: a level-up or a
+silk grant about 0.1 KiB more, an exchange of 12 items a side about 1 KiB more. 10,000 events
+(the default) is about 6 MiB; 100,000 about 60 MiB.
+
+Since round 921 the game's own facts fill the ring much faster than the refusals did: on a busy
+server every level-up, player kill and stall sale is one event. A reader that polls every few
+seconds needs the ring to hold what happens in that time, plus room for a tool that was down for
+a while. As a rule, size it for an hour of play: with a few hundred players, 50,000 to 100,000.
+A reader that fell behind is told by `missed`, and nothing in the game waits for it.
 
 ## Persistence and precedence
 
@@ -369,14 +492,16 @@ holds the values that were asked for. `target` and `reason` appear only when the
 
 - `settings`, `notice`;
 - `schedule add`, `schedule replace`, `schedule delete`;
-- `kick`, `mute`, `unmute`, `ban`, `unban`.
+- `kick`, `mute`, `unmute`, `ban`, `unban`;
+- `message`, `silk`, `items` (round 921; a replayed `request_id` writes none, a ledger duplicate
+  writes one with `"duplicate":true`).
 
 Reads write no audit line. Every request, reads included, counts in
 `opensro_control_requests_total{endpoint, result}`:
 
 - `endpoint` is the route's name: `status`, `settings_get`, `settings_patch`, `players`, `notice`,
   `schedule_get`, `schedule_add`, `schedule_put`, `schedule_delete`, `kick`, `mute`, `unmute`,
-  `ban`, `unban`, `bans`, `events`, or `unknown`;
+  `ban`, `unban`, `bans`, `events`, `message`, `silk`, `items`, or `unknown`;
 - `result` is `ok`, `bad_request`, `refused`, `unauthorized`, `not_found`, `method_not_allowed`,
   `too_large`, `internal` or `unavailable`.
 
@@ -409,8 +534,12 @@ expose the port to the internet.
     Keep `next` and `boot` from each answer. Give the request a timeout a few seconds longer
     than the wait: a 20 s timeout with `wait=15`, for example.
   Device tags are the same 12 hex characters as the login line's `device=`.
-- **Errors**: retry only on 500 or 503. A 409 is a final answer from the game's rules. Show its
-  message to the operator as it is.
+- **Rewards and messages** (round 921): `POST /v1/message`, `/v1/silk` and `/v1/items`, each with
+  a `request_id` the tool makes once per reward (for example the vote's id), so a retry after a
+  timeout never pays twice. The feed's `unique_killed`, `pvp_kill`, `level_up` and the others say
+  what happened; the tool decides what, if anything, follows.
+- **Errors**: retry only on 500 or 503, with the same `request_id`. A 409 is a final answer from
+  the game's rules. Show its message to the operator as it is.
 
 ## Curl examples
 
@@ -424,6 +553,9 @@ curl -sS -H "$H" -X POST  -d '{"character":"Aria","minutes":30,"reason":"spam"}'
 curl -sS -H "$H" -X POST  -d '{"account":"bob","forever":true,"reason":"botting"}' http://127.0.0.1:9470/v1/ban
 curl -sS -H "$H" -X POST  -d '{"account":"bob"}' http://127.0.0.1:9470/v1/unban
 curl -sS -H "$H" 'http://127.0.0.1:9470/v1/events?after=latest&wait=25'
+curl -sS -H "$H" -X POST  -d '{"character":"Aria","text":"Thanks for voting!","as":"whisper","from":"VoteBot"}' http://127.0.0.1:9470/v1/message
+curl -sS -H "$H" -X POST  -d '{"account":"bob","amount":50,"kind":"gift","reason":"vote","request_id":"vote-81723"}' http://127.0.0.1:9470/v1/silk
+curl -sS -H "$H" -X POST  -d '{"character":"Aria","item":"ITEM_EXAMPLE_ELIXIR","count":5,"request_id":"evt-12"}' http://127.0.0.1:9470/v1/items
 ```
 
 ## Limits
@@ -432,7 +564,12 @@ curl -sS -H "$H" 'http://127.0.0.1:9470/v1/events?after=latest&wait=25'
   process holds. In a cluster, characters on another world process are not listed. Run the API
   on the process players enter through. Kicks, bans and notices take the same paths as the GM
   console's commands there. The event feed, too, holds only this process's events: a chat
-  dropped or a trade refused on another world process is in that process's feed.
+  dropped or a trade refused on another world process is in that process's feed. Round 921's
+  `message` and `items` reach only characters on this process (404 otherwise); `silk` changes
+  any account, but tells only a character on this process at once (another one sees it at its
+  next balance push).
+- **No offline item delivery (OPEN).** `POST /v1/items` needs the character in the world; a
+  delivery chest for offline characters is not built.
 - **The feed is in memory.** A restart empties it, and a reader learns that from `boot`.
 - **No login-time notice board.** The gateway's notice board (0xA104) still answers with an empty
   list. The welcome is sent on world entry.

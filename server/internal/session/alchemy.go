@@ -56,6 +56,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/alchemy"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
@@ -654,6 +655,15 @@ func (a *alchemist) run(sess *gateway.Session, charID int64, job *alchemyJob) {
 		}
 	}
 	_ = alchemySend(sess, job.op, res)
+	// Round 921: a reinforce that succeeded to -events-plus-min or higher
+	// (events921.go), with the advanced elixir the item carries.
+	if job.op == AlchemyOpReinforce && res.Success && !destroyed {
+		it := events.Item{ID: target.slot.ItemID, Plus: int(inst.OptLevel)}
+		if target.item != nil {
+			it.Code = target.item.CodeName
+		}
+		publishPlusReached(a.Hub, charID, it, int(inst.AdvElixir))
+	}
 }
 
 var errAlchemyMoved = errors.New("alchemy: an item moved")

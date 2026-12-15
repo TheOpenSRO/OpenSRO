@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.689** plus what is merged on `dev`; updated 2026-12-15.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.690** plus what is merged on `dev`; updated 2026-12-15.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -23,11 +23,11 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [UI / HUD](#ui--hud) | 18 | 3 |  | 1 | 22 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
-| [Server / ops](#server--ops) | 9 |  | 1 | 1 | 11 |
+| [Server / ops](#server--ops) | 10 |  | 1 | 1 | 12 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
-| [Bots](#bots) | 3 |  |  | 2 | 5 |
+| [Bots](#bots) | 4 |  |  | 1 | 5 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **203** | **22** | **1** | **21** | **247** |
+| **All** | **205** | **22** | **1** | **20** | **248** |
 
 ## Biggest gaps
 
@@ -374,6 +374,7 @@ Go server with Postgres persistence and operator tooling.
 | Rates | ✅ Supported | EXP, party EXP, drop, gold and Hwan rates; 🆕 up to 1000x (OURS; the original caps them at 2.5x) and a separate SP rate (OURS; by default it follows the EXP rate) |
 | Server rules | ✅ Supported | 🆕 Server options (OURS), each a flag and an environment variable, all off by default: the level needed for global chat, exchanges (both sides), stalls and party matching; the party creator's level (the original's 5 by default); seconds between global messages, exchange requests and stalls; the highest plus (the original's 250 by default); a level cap; 🆕 skills, items and job kinds nobody may use (a skill blocked with every level of it), and how many characters from one address or one PC may wear a job suit at once (GM accounts exempt) (round 913), each refused with a message the player sees. Held in one settings registry the server reads on every use, ready for a control panel to change live |
 | Control API | ✅ Supported | 🆕 OURS: an optional HTTP/JSON API on the server's own machine, protected by tokens, for a control panel or a tool. It shows the status and who is online, changes the server rules live, sends notices now or on a schedule, sets a welcome line for each character entering the world, and kicks, mutes and bans players or PCs with the same rules and messages as the GM commands. A feed of events (round 908) tells a tool's panel when the server itself refuses a login, kicks someone, drops a muted player's chat or refuses a trade by a ban or a level minimum or delay, refuses a blocked skill, item or job or a job suit past a limit, and every mute, ban and kick made by a GM or the API. Off by default; every change is logged with who made it (docs/CONTROL_API.md) |
+| Control API grants and game events | ✅ Supported | 🆕 OURS (round 921): building blocks for an operator's tools, through the control API. Send one player a line (a system line, a whisper, or the big banner); give Silk, Gift Silk or points to any account, online or not (an online player sees the new balance at once); put an item into an online character's bag (a full bag refuses it, nothing is dropped). A retry with the same request id never gives twice. The event feed also tells a tool when a unique appears or dies (and who killed it), a player kills a player, an exchange or a stall sale is made, an item reaches a high plus, and a character levels up. The game decides nothing for a tool and needs none: rewards and rules stay in the tool (docs/CONTROL_API.md) |
 | GM commands | ✅ Supported | Teleport, give items, level, spawn, notices and more |
 | GM kick and ban commands | ✅ Supported | /ban kicks as the original does; /block and /unblock for timed or permanent bans; /chatban and /tradeban (and their un- forms) for the original's chat and trade bans, which refuse chat lines, the global chat item, exchanges and stalls with the original's message |
 | Original client in the world | ❌ Not yet | The original client stops at character select; its in-world protocol is not built |
