@@ -1,117 +1,114 @@
 extends MacroParts
 class_name MacroForm
 
-## Round 922 (OURS): one of the Macro window's settings windows (Configure
-## Auto-Potion, Configure Auto-Hunt, the Options), built from MacroSpecs'
-## rows with the client's own parts (MacroParts). It edits a copy of the
-## profile's keys; Save hands the edited keys to the Macro window (`saved`),
-## which writes the profile, and Cancel (or the X) drops them.
+## Round 922 (OURS): the Macro window's settings, built from MacroSpecs with
+## the client's own parts (MacroParts). It edits a copy of the profile's
+## keys; Save hands the edited keys to the Macro window (`saved`), which
+## writes the profile, and Cancel (or the X) drops them.
+##
+## Round 925 (OURS): one window for every section, as the original macro's
+## settings window is (the user's picture): titled as the Macro window, a
+## tab per section (the skill window's com_tab art), each page's settings in
+## framed groups -- the group frame of the item chest window and the game's
+## Auto Potion window (`interface\frame\frameg_wnd_`, ifautopotion.txt's
+## GDR_AUTO_POTION_FRAME_2) with a heading on the column-head bar
+## (`interface\ifcommon\com_bar02_`, ItemChestWindow's) -- and Save and
+## Cancel under them for the whole window. A page has one or two columns of
+## groups; a group that is a whole table has a check box on its heading.
 
-## Save was pressed: `fields` are the edited keys, for the owner to write.
-## The owner calls `close` when they are written, or `say` with why not.
+## Save was pressed: `fields` are the edited keys, for the owner to write
+## (the skills' lists are `skills`'). The owner calls `close` when they are
+## written, or `say` with why not.
 signal saved(fields: Dictionary)
 
-const WIDTH := 470.0
-const LEFT := 41.0
-const TOP := 62.0
-const LABEL_W := 150.0
+const WIDTH := 700.0
+const LEFT := 32.0
+const TAB_Y := 58.0
+const TAB_H := 24.0
+const TAB_PAD := 24.0
+const TAB_MIN_W := 84.0
+const TAB_GAP := 2.0
+const PAGE_Y := 90.0
+const COL_GAP := 12.0
+const GROUP_GAP := 8.0
+const GROUP_HEAD := 32.0
+const GROUP_PAD := 10.0
+const GROUP_FOOT := 6.0
+const BAR_H := 20.0
+const LABEL_W_TWO := 130.0
+const LABEL_W_ONE := 170.0
 const ROW_H := 24.0
 const PITCH := 20.0
-const INDENT := 18.0
 const NUMBER_W := 56.0
-const BUTTONS_GAP := 10.0
 const NOTE_H := 28.0
 const SAVE_NODE := "MacroSave"
 const CANCEL_NODE := "MacroCancel"
 const NOTE_NODE := "MacroNote"
 const HERE := "Here"
-const TAB_H := 24.0
-const TAB_MIN_W := 60.0
+const GROUP_FRAME := "interface\\frame\\frameg_wnd_"
+const HEAD_BAR := "interface\\ifcommon\\com_bar02_"
 
-## The pages (one but for the Options window), their tabs, and the control
-## rows are being built into.
-var _pages: Array[Control] = []
+## The tabs ([tab, button]) and pages by tab.
 var _tabs: Array = []
-var _into: Control
-
-## Which window this is: "potion", "hunt" or "options".
-var which := ""
-var rows: Array = []
-## The keys as the window opened, and what each row's controls are.
+var _pages := {}
+## The keys as the window opened, every row (with its tab) and what its
+## controls are, and the groups that are tables with their boxes.
 var fields: Dictionary = {}
+var rows: Array = []
+var _row_tabs: Array = []
 var _controls: Array = []
+var _tables: Array = []
+## The Auto-Skills page.
+var skills: MacroSkills = null
 var _note: Label
 ## Where the character stands as the minimap shows it (a Vector2i), or null
 ## when the minimap shows no coordinates (a dungeon); for the area's Here.
 var where_now: Callable
 
-## Builds the window for `which` over `the_fields`. False when the archive
-## lacks the parts (MacroParts.build_frame).
-func build_form(builder: UiBuilder, which_one: String, title: String, the_fields: Dictionary, where: Callable) -> bool:
+## Builds the window over `the_fields`, showing `first_tab`. `known`,
+## `attack` and `buffs` are the skills tab's. False when the archive lacks
+## the parts (MacroParts.build_frame).
+func build_form(builder: UiBuilder, title: String, the_fields: Dictionary, where: Callable, known: Array, attack: Array, buffs: Array, first_tab: String) -> bool:
 	_builder = builder
-	which = which_one
-	rows = MacroSpecs.rows_of(which)
 	fields = (MacroSpecs.wholes(the_fields) as Dictionary).duplicate(true)
 	where_now = where
-	var right := WIDTH - LEFT
-	# The pages: the Options window has one per table, each behind a tab
-	# (all of them at once are taller than the smallest view, 800x600);
-	# the others have one.
-	var starts: Array = [0]
-	if MacroSpecs.TABBED.has(which):
-		starts = []
-		for i in rows.size():
-			if String(rows[i]["kind"]) == "section":
-				starts.append(i)
-	var rows_top := TOP + (TAB_H + 6.0 if starts.size() > 1 else 0.0)
+	var content_w := WIDTH - LEFT * 2.0
 	var tallest := 0.0
-	for p in starts.size():
-		var end: int = starts[p + 1] if p + 1 < starts.size() else rows.size()
-		var h := 0.0
-		for i in range(starts[p], end):
-			h += _row_height(rows[i], right)
-		tallest = maxf(tallest, h)
-	var height := rows_top + tallest + NOTE_H + BotWindow.SMALL_BUTTON_SIZE.y + BUTTONS_GAP + BotWindow.FRAME_BOTTOM + 14.0
+	for t in MacroSpecs.TABS:
+		var tab_id := String(t[0])
+		tallest = maxf(tallest, MacroSkills.height() if tab_id == "skills" else _page_height(tab_id, content_w))
+	var height := PAGE_Y + tallest + 6.0 + NOTE_H + BotWindow.SMALL_BUTTON_SIZE.y + 10.0 + BotWindow.FRAME_BOTTOM + 10.0
 	if not build_frame(builder, Vector2(WIDTH, height), title, "MacroForm"):
 		return false
-	var tab_x := LEFT
-	for p in starts.size():
-		var end: int = starts[p + 1] if p + 1 < starts.size() else rows.size()
+	var x := LEFT
+	for t in MacroSpecs.TABS:
+		var tab_id := String(t[0])
+		var words := text_of(String(t[1]), String(t[2]))
+		var w := maxf(TAB_MIN_W, text_width(words) + TAB_PAD)
+		var b := tab(panel_root, "MacroTab_" + tab_id, Rect2(x, TAB_Y, w, TAB_H), words, false)
+		b.pressed.connect(func() -> void: show_tab(tab_id))
+		_tabs.append([tab_id, b])
+		x += w + TAB_GAP
 		var page := Control.new()
-		page.name = "MacroPage%d" % p
+		page.name = "MacroPage_" + tab_id
 		page.size = size
 		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		page.visible = p == 0
+		page.visible = false
 		panel_root.add_child(page)
-		_pages.append(page)
-		_into = page
-		var y := rows_top
-		var section := -1
-		for i in range(starts[p], end):
-			var row: Dictionary = rows[i]
-			var kind := String(row["kind"])
-			if kind == "section":
-				section = i
-			elif kind == "heading":
-				section = -1
-			var indent := INDENT if section >= 0 and kind != "section" else 0.0
-			_controls.append(_build_row(i, row, Vector2(LEFT + indent, y), right))
-			y += _row_height(row, right)
-		if starts.size() > 1:
-			var words := _words(rows[starts[p]])
-			var w := maxf(TAB_MIN_W, text_width(words) + 16.0)
-			_tabs.append(tab(panel_root, "MacroTab%d" % p, Rect2(tab_x, TOP, w, TAB_H), words, p == 0))
-			var index := p
-			(_tabs[p] as BaseButton).pressed.connect(func() -> void: show_tab(index))
-			tab_x += w + 2.0
-	_into = panel_root
-	var y := rows_top + tallest
-	_note = label(panel_root, NOTE_NODE, Rect2(LEFT, y + 2.0, right - LEFT, NOTE_H), "")
+		_pages[tab_id] = page
+		if tab_id == "skills":
+			skills = MacroSkills.new()
+			if not skills.build(self, page, Vector2(LEFT, PAGE_Y), content_w, known, attack, buffs):
+				return false
+		else:
+			_build_page(page, tab_id, content_w)
+	var note_y := PAGE_Y + tallest + 6.0
+	_note = label(panel_root, NOTE_NODE, Rect2(LEFT, note_y, content_w, NOTE_H), "")
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.clip_text = false
 	_note.max_lines_visible = 2
 	_note.add_theme_color_override("font_color", HEADING_COLOUR)
-	var by := y + NOTE_H + 4.0
+	var by := note_y + NOTE_H
 	var gap := 8.0
 	var bx := WIDTH / 2.0 - BotWindow.SMALL_BUTTON_SIZE.x - gap / 2.0
 	var save := small_button(panel_root, SAVE_NODE, text_of(MacroSpecs.SAVE_KEY, "Save"), Vector2(bx, by))
@@ -120,21 +117,26 @@ func build_form(builder: UiBuilder, which_one: String, title: String, the_fields
 		return false
 	save.pressed.connect(_on_save)
 	cancel.pressed.connect(close)
+	show_tab(first_tab if _pages.has(first_tab) else String(MacroSpecs.TABS[0][0]))
 	_settle()
 	return true
 
-## Shows page `index` and lights its tab.
-func show_tab(index: int) -> void:
-	for p in _pages.size():
-		_pages[p].visible = p == index
-	for p in _tabs.size():
-		set_tab(_tabs[p], p == index)
+## Shows a tab's page and lights its tab.
+func show_tab(tab_id: String) -> void:
+	if not _pages.has(tab_id):
+		return
+	for t in _tabs:
+		var on := String(t[0]) == tab_id
+		(_pages[t[0]] as Control).visible = on
+		set_tab(t[1], on)
+	say(skills.greeting() if tab_id == "skills" and skills != null else "")
 
-func page_shown() -> int:
-	for p in _pages.size():
-		if _pages[p].visible:
-			return p
-	return -1
+## The tab shown, "" for none.
+func tab_shown() -> String:
+	for t in _tabs:
+		if (_pages[t[0]] as Control).visible:
+			return String(t[0])
+	return ""
 
 func _words(row: Dictionary) -> String:
 	return text_of(String(row.get("key", "")), String(row.get("label", "")))
@@ -174,66 +176,145 @@ func _area_in_map_units() -> bool:
 	var area: Variant = MacroSpecs.get_at(fields, "hunt.area")
 	return area is Dictionary and area.get("z") != null
 
-func _row_height(row: Dictionary, right: float) -> float:
-	var x := LEFT + LABEL_W
+# --- the layout -----------------------------------------------------------------------
+
+## A page's columns: [x, width] each.
+func _columns(count: int, content_w: float) -> Array:
+	var out: Array = []
+	var w := (content_w - COL_GAP * float(count - 1)) / float(count)
+	for i in count:
+		out.append([LEFT + (w + COL_GAP) * i, w])
+	return out
+
+func _label_w(columns: int) -> float:
+	return LABEL_W_ONE if columns == 1 else LABEL_W_TWO
+
+## Where a group's rows put their fields: [label x, field x, right].
+func _row_xs(row: Dictionary, gx: float, gw: float, label_w: float) -> Array:
+	var lx := gx + GROUP_PAD
+	return [lx, lx if bool(row.get("bare", false)) else lx + label_w, gx + gw - GROUP_PAD]
+
+func _page_height(tab_id: String, content_w: float) -> float:
+	var page := MacroSpecs.page(tab_id)
+	var cols := _columns(page.size(), content_w)
+	var tallest := 0.0
+	for c in page.size():
+		var h := 0.0
+		for group in page[c]:
+			h += _group_height(group, float(cols[c][0]), float(cols[c][1]), _label_w(page.size())) + GROUP_GAP
+		tallest = maxf(tallest, h - GROUP_GAP)
+	return tallest
+
+func _group_height(group: Dictionary, gx: float, gw: float, label_w: float) -> float:
+	var h := GROUP_HEAD + GROUP_FOOT
+	for row in group["rows"]:
+		var xs := _row_xs(row, gx, gw, label_w)
+		h += _row_height(row, float(xs[1]), float(xs[2]))
+	return h
+
+func _row_height(row: Dictionary, fx: float, right: float) -> float:
 	match String(row["kind"]):
-		"heading":
-			return 20.0
-		"check", "section":
+		"check":
 			return 22.0
 		"members":
-			var places := flow(_choice_words(row), Vector2(x, 0), right, PITCH)
+			var places := flow(_choice_words(row), Vector2(fx, 0), right, PITCH)
 			return float(places[-1]) + 4.0
 		"radio":
-			var places := flow(_choice_words({"choices": _radio_choices(row)}), Vector2(x, 0), right, PITCH)
+			var places := flow(_choice_words({"choices": _radio_choices(row)}), Vector2(fx, 0), right, PITCH)
 			return float(places[-1]) + 4.0
 		"area":
 			if _area_in_map_units():
 				return ROW_H * 2.0
-			var places := flow(_area_labels(), Vector2(x, 0), right, PITCH)
+			var places := flow(_area_labels(), Vector2(fx, 0), right, PITCH)
 			return float(places[-1]) + 4.0 + ROW_H
 	return ROW_H
 
-func _build_row(i: int, row: Dictionary, at: Vector2, right: float) -> Dictionary:
+func _build_page(page: Control, tab_id: String, content_w: float) -> void:
+	var columns := MacroSpecs.page(tab_id)
+	var cols := _columns(columns.size(), content_w)
+	var label_w := _label_w(columns.size())
+	for c in columns.size():
+		var gx: float = cols[c][0]
+		var gw: float = cols[c][1]
+		var y := PAGE_Y
+		for group in columns[c]:
+			var gh := _group_height(group, gx, gw, label_w)
+			_build_group(page, group, Rect2(gx, y, gw, gh))
+			var ry := y + GROUP_HEAD
+			for row in group["rows"]:
+				var xs := _row_xs(row, gx, gw, label_w)
+				rows.append(row)
+				_row_tabs.append(tab_id)
+				_controls.append(_build_row(page, row, float(xs[0]), float(xs[1]), ry, float(xs[2])))
+				ry += _row_height(row, float(xs[1]), float(xs[2]))
+			y += gh + GROUP_GAP
+
+## A group's frame and its heading on the bar; a table's group has a check
+## box at the heading's left (a click on the heading toggles it too).
+func _build_group(page: Control, group: Dictionary, r: Rect2) -> void:
+	var def := UiLayoutParser.ControlDef.new()
+	def.ddj = GROUP_FRAME
+	def.rect = Rect2i(Vector2i.ZERO, Vector2i(r.size))
+	var frame := _builder._build_frame(def)
+	frame.name = "MacroFrame_" + String(group.get("path", group.get("label", ""))).replace(".", "_").replace(" ", "")
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.position = r.position
+	frame.size = r.size
+	frame.set_meta(UiBuilder.AUTHORED_RECT_META, r)
+	page.add_child(frame)
+	var bar_rect := Rect2(r.position + Vector2(6, 6), Vector2(r.size.x - 12.0, BAR_H))
+	var bar := Control.new()
+	bar.name = frame.name + "Bar"
+	bar.position = bar_rect.position
+	bar.size = bar_rect.size
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(bar)
+	_builder._add_row_bar_from(bar, HEAD_BAR, bar_rect.size)
+	var words := text_of(String(group.get("key", "")), String(group.get("label", "")))
+	var head := label(page, frame.name + "Heading", Rect2(bar_rect.position + Vector2(0, 3), Vector2(bar_rect.size.x, 16.0)), words, HEADING_COLOUR)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var path := String(group.get("path", ""))
+	if path != "":
+		var box := check_box(page, MacroSpecs.group_node(group), bar_rect.position + Vector2(4, 2), "", fields.get(path) is Dictionary)
+		head.mouse_filter = Control.MOUSE_FILTER_STOP
+		head.gui_input.connect(func(e: InputEvent) -> void:
+			var mb := e as InputEventMouseButton
+			if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				box.button_pressed = not box.button_pressed)
+		_tables.append([path, box])
+
+func _build_row(page: Control, row: Dictionary, lx: float, fx: float, y: float, right: float) -> Dictionary:
 	var kind := String(row["kind"])
 	var path := String(row.get("path", ""))
-	var name := "MacroRow%d" % i
-	var x := LEFT + LABEL_W
+	var name := MacroSpecs.row_node(row)
+	var bare := bool(row.get("bare", false))
 	var v: Variant = MacroSpecs.get_at(fields, path) if path != "" else null
+	if not bare and kind != "check":
+		label(page, name + "Label", Rect2(lx, y + 4.0, fx - lx - 4.0, 16.0), _words(row))
 	match kind:
-		"heading":
-			label(_into, name, Rect2(at.x, at.y + 2.0, right - at.x, 16.0), _words(row), HEADING_COLOUR)
-			return {}
-		"section":
-			var box := check_box(_into, name, at + Vector2(0, 2), _words(row), fields.get(path) is Dictionary)
-			(_into.get_node(name + "Text") as Label).add_theme_color_override("font_color", HEADING_COLOUR)
-			return {"box": box}
 		"check":
 			var on := bool(v) if v != null else bool(row.get("default", false))
-			return {"box": check_box(_into, name, at + Vector2(0, 2), _words(row), on)}
+			return {"box": check_box(page, name, Vector2(lx, y + 2.0), _words(row), on)}
 		"members":
-			label(_into, name + "Label", Rect2(at.x, at.y + 3.0, x - at.x - 4.0, 16.0), _words(row))
 			var on: Array = []
 			for c in row["choices"]:
 				if bool(row.get("flags", false)):
 					on.append(MacroSpecs.get_at(fields, String(c[2])) == true)
 				else:
 					on.append(v is Array and (v as Array).has(c[2]))
-			return {"boxes": check_row(_into, name, Vector2(x, at.y + 2.0), _choice_words(row), on, right, PITCH)[0]}
+			return {"boxes": check_row(page, name, Vector2(fx, y + 2.0), _choice_words(row), on, right, PITCH)[0]}
 		"radio":
-			label(_into, name + "Label", Rect2(at.x, at.y + 3.0, x - at.x - 4.0, 16.0), _words(row))
 			var choices := _radio_choices(row)
 			var current: Variant = v if v != null else row.get("default")
 			var chosen := -1
 			for j in choices.size():
 				if MacroSpecs.same(choices[j][2], current):
 					chosen = j
-			var made := radio_row(_into, name, Vector2(x, at.y + 2.0), _choice_words({"choices": choices}), chosen, right, PITCH)
+			var made := radio_row(page, name, Vector2(fx, y + 2.0), _choice_words({"choices": choices}), chosen, right, PITCH)
 			return {"radios": made[0], "choices": choices}
 		"area":
-			label(_into, name + "Label", Rect2(at.x, at.y + 3.0, x - at.x - 4.0, 16.0), _words(row))
 			if _area_in_map_units():
-				var l := label(_into, name + "Note", Rect2(x, at.y + 3.0, right - x, ROW_H * 2.0 - 4.0),
+				var l := label(page, name + "Note", Rect2(fx, y + 3.0, right - fx, ROW_H * 2.0 - 4.0),
 					"Set in the map's own units (x and z): change it on the Profile page.")
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.clip_text = false
@@ -243,25 +324,24 @@ func _build_row(i: int, row: Dictionary, at: Vector2, right: float) -> Dictionar
 			if area.get("radius") != null:
 				var r: Variant = MacroSpecs.whole(area["radius"])
 				chosen = MacroSpecs.RANGES.find(r) + 1 if MacroSpecs.RANGES.has(r) else MacroSpecs.RANGES.size() + 1
-			var made := radio_row(_into, name, Vector2(x, at.y + 2.0), _area_labels(), chosen, right, PITCH)
-			var y2: float = at.y + float(made[1]) + 4.0
-			label(_into, name + "XLabel", Rect2(x, y2 + 3.0, 14.0, 16.0), "X")
-			var ex := edit_line(_into, name + "X", Rect2(x + 14.0, y2, NUMBER_W + 8.0, 20.0), MacroSpecs.shown("number", area.get("x")))
-			label(_into, name + "YLabel", Rect2(x + 92.0, y2 + 3.0, 14.0, 16.0), "Y")
-			var ey := edit_line(_into, name + "Y", Rect2(x + 106.0, y2, NUMBER_W + 8.0, 20.0), MacroSpecs.shown("number", area.get("y")))
-			var here := small_button(_into, name + "Here", HERE, Vector2(right - BotWindow.SMALL_BUTTON_SIZE.x, y2 - 2.0))
+			var made := radio_row(page, name, Vector2(fx, y + 2.0), _area_labels(), chosen, right, PITCH)
+			var y2: float = y + float(made[1]) + 4.0
+			label(page, name + "XLabel", Rect2(fx, y2 + 3.0, 14.0, 16.0), "X")
+			var ex := edit_line(page, name + "X", Rect2(fx + 14.0, y2, NUMBER_W + 8.0, 20.0), MacroSpecs.shown("number", area.get("x")))
+			label(page, name + "YLabel", Rect2(fx + 92.0, y2 + 3.0, 14.0, 16.0), "Y")
+			var ey := edit_line(page, name + "Y", Rect2(fx + 106.0, y2, NUMBER_W + 8.0, 20.0), MacroSpecs.shown("number", area.get("y")))
+			var here := small_button(page, name + "Here", HERE, Vector2(right - BotWindow.SMALL_BUTTON_SIZE.x, y2 - 2.0))
 			if here != null:
 				here.pressed.connect(func() -> void: _put_here(ex, ey))
 			return {"radios": made[0], "x": ex, "y": ey, "radius": area.get("radius")}
 	# A field: number, text, names, ids, stock.
-	label(_into, name + "Label", Rect2(at.x, at.y + 4.0, x - at.x - 4.0, 16.0), _words(row))
-	var w := NUMBER_W + 8.0 if kind == "number" else right - x
+	var w := NUMBER_W + 8.0 if kind == "number" else right - fx
 	var shown_text := MacroSpecs.shown(kind, v)
-	if kind == "text" and v != null and MacroSpecs.same(v, row.get("default")):
-		shown_text = String(v)
-	var e := edit_line(_into, name, Rect2(x, at.y + 1.0, w, 20.0), shown_text)
+	if kind == "text" and v == null and row.has("default"):
+		shown_text = String(row["default"])
+	var e := edit_line(page, name, Rect2(fx, y + 1.0, w, 20.0), shown_text)
 	if row.has("unit"):
-		label(_into, name + "Unit", Rect2(x + w + 6.0, at.y + 4.0, right - x - w - 6.0, 16.0), String(row["unit"]))
+		label(page, name + "Unit", Rect2(fx + w + 6.0, y + 4.0, right - fx - w - 6.0, 16.0), String(row["unit"]))
 	return {"edit": e}
 
 ## Here: where the character stands, as the minimap shows it.
@@ -274,7 +354,7 @@ func _put_here(ex: CifEdit, ey: CifEdit) -> void:
 	ey.text = str(int(at.y))
 	say("")
 
-## A line under the rows: why Save did not save, or what happened.
+## A line under the pages: why Save did not save, or what happened.
 func say(line: String) -> void:
 	if _note != null:
 		_note.text = line
@@ -283,20 +363,22 @@ func say(line: String) -> void:
 func note() -> String:
 	return _note.text if _note != null else ""
 
+## A row's controls by its key's path ({} for none).
+func controls_of(path: String) -> Dictionary:
+	for i in rows.size():
+		if String(rows[i].get("path", "")) == path:
+			return _controls[i]
+	return {}
+
 ## The keys the window's controls say: a Dictionary, or a String saying
-## which row is wrong.
+## which row is wrong (and its tab is shown).
 func collect() -> Variant:
 	var out: Dictionary = fields.duplicate(true)
-	var sections: Array = []
 	for i in rows.size():
 		var row: Dictionary = rows[i]
 		var c: Dictionary = _controls[i]
 		var path := String(row.get("path", ""))
 		match String(row["kind"]):
-			"heading":
-				pass
-			"section":
-				sections.append([path, MacroParts.is_on(c["box"])])
 			"check":
 				var on := MacroParts.is_on(c["box"])
 				MacroSpecs.set_at(out, path, null if on == bool(row.get("default", false)) else on)
@@ -327,25 +409,27 @@ func collect() -> Variant:
 				var tx := (c["x"] as CifEdit).text.strip_edges()
 				var ty := (c["y"] as CifEdit).text.strip_edges()
 				if not tx.is_valid_int() or not ty.is_valid_int():
+					show_tab(String(_row_tabs[i]))
 					return "%s: the centre's X and Y are needed (Here takes where the character stands)." % _words(row)
 				MacroSpecs.set_at(out, path, {"x": int(tx), "y": int(ty), "radius": radius})
 			_:
 				var kind := String(row["kind"])
 				var got := MacroSpecs.parsed(kind, (c["edit"] as CifEdit).text)
 				if not bool(got[0]):
+					show_tab(String(_row_tabs[i]))
 					return "%s: %s." % [_words(row), String(got[1])]
 				var value: Variant = got[1]
 				if row.has("default") and MacroSpecs.same(value, row["default"]):
 					value = null
 				MacroSpecs.set_at(out, path, value)
-	# A section's box decides its table: off takes it away, whatever its
-	# rows say; on keeps it, empty when none of its rows is set.
-	for s in sections:
-		if bool(s[1]):
-			if not (out.get(s[0]) is Dictionary):
-				out[s[0]] = {}
+	# A table's box decides it: off takes it away, whatever its rows say;
+	# on keeps it, empty when none of its rows is set.
+	for t in _tables:
+		if MacroParts.is_on(t[1]):
+			if not (out.get(t[0]) is Dictionary):
+				out[t[0]] = {}
 		else:
-			out.erase(s[0])
+			out.erase(t[0])
 	return out
 
 func _on_save() -> void:

@@ -7483,6 +7483,54 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-fifth round: the Macro window as the original macro's (client only, OURS)
+
+The user supplied a picture of the original macro, open at its Auto-Hunt settings, and said the
+two windows are never open at once: the settings window is what the Auto-Hunting row's
+**Options** opens. They also said the clock icon is the right one, asked whether the screen's
+icon lacks the mouse's effects, and gave pictures of a game's screen with its icons closer
+together.
+
+**What the picture shows (READ from the user's picture).** A small window with four framed rows,
+Auto Potion, Auto Skills, Auto Hunting and Auto Alchemy, each with an icon carrying an on/off
+badge and an Options button. A big window with the tabs Auto-Potion, Auto-Skills, Auto-Hunt,
+Auto-Party and Auto-Alchemy, its settings in framed groups under heading bars, and Save and
+Cancel. In the screen's picture the clock sits right beside the chest, with no slot between,
+drawn as large as the chest's frame. No layout file of either window is in the archive, and
+neither is the badge's or the diamond's art (MEASURED: the archive was searched): the
+arrangement and the badge are OURS, from the game's own frame, bar and button art.
+
+**What changed.**
+
+- The Macro page (`bot_window.gd`): four framed rows, Auto-Potion, Auto-Skills, Auto-Hunt and
+  Auto-Party, each a name, a switch (`macro_toggle.gd`: the section's Action window icon, dimmed
+  when off, with an on/off badge) and Options. Auto-Alchemy is left out: the bot has no such
+  section. The words are the archive's where it has them ("Options", "Auto-Potion" and so on).
+- One settings window (`macro_form.gd`) takes the Macro window's place: Options hides the Macro
+  window and opens the settings at that row's tab; Save, Cancel, the X and Escape close the
+  settings and bring the Macro window back, and the icon's click closes both. The tabs:
+  Auto-Potion, Auto-Skills,
+  Auto-Hunt, Auto-Pickup, Return to town, Auto-Party. Each tab's settings are in framed groups
+  (`frameg_wnd_`) under a heading bar (`com_bar02_`), the archive's "Configure Hunting Range",
+  "Configure Auto-Return" and "Configure Auto-Resurrect" among them. A group that is a profile
+  table has a box in its heading. A wrong value is named on its tab and nothing is written.
+- The pets' summons moved to the Auto-Potion tab's "Summon Trigger" group (the archive's words);
+  the old Options window is gone.
+- Auto-Party is a switch: off keeps `[party]` aside as the other sections do; on with nothing
+  kept opens its tab, and its Save turns it on. Auto-Skills does the same with its lists.
+- The screen's icon (`macro_icon.gd`): it sits in the alarm column's slot 2, beside the chest
+  with no slot between (it was slot 3), and the letter alarm beside a quest guide moves to slot
+  3 when the icon is there. Its 32x32 art is drawn across the 40x40 slot, as large as the
+  chest's frame. The mouse's effects: brighter under the mouse, darker while pressed. The archive
+  has one picture of it (`macro_guide_0`, MEASURED), so the effects are drawn (OURS), as the
+  chest icon's focus and press art do.
+
+**Tests.** `bot/bot_macro_test.gd` is rewritten for the new window: the rows and their badges,
+the swap and its way back, every tab's parts inside the window, each tab's Save, what a
+switched-off section keeps, Auto-Party's and Auto-Skills' switch with nothing kept, Escape and
+the icon's click while the settings are open, and the icon's slot, size and the mouse's effects
+through the real input path.
+
 ## Nine-hundred-and-twenty-second round: the built-in bot as the game's macro (client only, OURS)
 
 The user asked for the built-in bot to look like the original game's macro window, with the

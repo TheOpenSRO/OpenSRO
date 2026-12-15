@@ -7,7 +7,7 @@ potions, keeps buffs on, and more, as its **profile** says. It is never on by it
 ## Opening it
 
 - The clock icon on the screen, beside the item chest's icon, opens and closes the Macro window.
-  It glows while the macro is on.
+  It brightens under the mouse, darkens while pressed, and glows while the macro is on.
 - The **Macro** entry in the Action window does the same.
 - Escape -> System -> **Macro**.
 
@@ -19,10 +19,10 @@ the window does not stop the macro.
 - **Start / Stop** turns the macro on and off. The game asks the server first; a server that
   allows no bots refuses, and the window says so. While the macro is on, "Bot on" stays on the
   screen, and you can still play by hand.
-- **Macro** page: **Auto-Potion**, **Auto-Skills** and **Auto-Hunt**, each with a box that turns
-  it on and off and a **Configure** button that opens its settings, and **Options** for picking
-  up, going to town, the pets and the party. A change is saved to the profile at once, and it is
-  used from the next **Start**.
+- **Macro** page: four rows, as the original macro's: **Auto-Potion**, **Auto-Skills**,
+  **Auto-Hunt** and **Auto-Party**. Each has a switch that turns it on and off (its badge says
+  on or off) and an **Options** button. A switch's change is saved to the profile at once, and it
+  is used from the next **Start**.
 - **Status** page: the status, where the profile file is, what the macro is set to do
   (Behaviours), the figures of the run, and its log, the newest line at the bottom. The figures
   are the time the macro has run, the kills, the experience and gold earned, what was picked up,
@@ -34,11 +34,16 @@ the window does not stop the macro.
 
 ## The Macro page
 
-- Unticking **Auto-Potion** or **Auto-Hunt** keeps its settings in the window: ticking it again
-  brings them back. Settings saved while the box is unticked are kept the same way, and used once
-  it is ticked.
-- **Auto-Skills** holds the attack skills, which Auto-Hunt uses, and the buff skills. Ticking it
-  with none chosen opens its settings.
+- **Options** opens the settings window in the Macro window's place, at that row's tab. Its
+  tabs are **Auto-Potion**, **Auto-Skills**, **Auto-Hunt**, **Auto-Pickup**, **Return to town**
+  and **Auto-Party**. **Save** writes every tab to the profile and **Cancel** drops the changes;
+  either way the Macro window comes back. A wrong value, such as a word in a number, is named on
+  its tab, and nothing is saved.
+- Switching a row off keeps its settings in the window: switching it on again brings them back.
+  Settings saved while a row is off are kept the same way, and used once it is on.
+- **Auto-Skills** holds the attack skills, which Auto-Hunt uses, and the buff skills.
+  **Auto-Party** holds the party's settings. Switching either on with nothing chosen opens its
+  tab: choose, then **Save**, and it comes on.
 - The page writes the whole profile file anew. A comment (a `#` line) in the file is not kept,
   and the page says so when it drops one.
 - While the **Profile** page holds text that is not saved, the Macro page changes nothing: save
@@ -46,27 +51,31 @@ the window does not stop the macro.
 - With no profile saved yet the page shows the example's settings, and the first change saves
   them as the profile.
 
-**Configure Auto-Potion**: HP and MP potions under a percentage; vigor potions under a
-percentage of HP or of MP; Universal and Purification Pills for the states they cure; and for a
-pet, HP potions under a percentage, food under a hunger percentage, and resurrection. While the
-macro runs with Auto-Potion on, the game's own Auto Potion (in the Option window) drinks nothing,
-so the two never drink at once. With Auto-Potion off, or the macro stopped, the game's Auto
-Potion works as it is set.
+**Auto-Potion** tab: HP and MP potions under a percentage; vigor potions under a
+percentage of HP or of MP; Universal and Purification Pills for the states they cure; for a pet,
+HP potions under a percentage, food under a hunger percentage, and resurrection; and the
+**Summon Trigger**: the pets to call out (their items' ids) and whether they attack and fetch.
+While the macro runs with Auto-Potion on, the game's own Auto Potion (in the Option window)
+drinks nothing, so the two never drink at once. With Auto-Potion off, or the macro stopped, the
+game's Auto Potion works as it is set.
 
-**Configure Auto-Skills**: the character's acquired skills on the left; **Add >**,
-**< Remove**, **Up** and **Down** fill the attack list and the buff list on the right. The
-attack list's first skill is preferred. The list of acquired skills fills once the game has the
-character's skills.
+**Auto-Skills** tab: the character's acquired skills on the left; **Add >**, **< Remove**,
+**Up** and **Down** fill the attack list and the buff list on the right. The attack list's first
+skill is preferred. The list of acquired skills fills once the game has the character's skills.
 
-**Configure Auto-Hunt**: the monsters to hunt (a name, several separated by commas, or `any`),
-the ones to hunt first, the ones to leave alone by name and by rank, and the hunting range:
-**All**, or 30 to 100 m around an X and Y as the minimap shows them. **Here** writes in the X and
-Y the minimap shows now; in a dungeon the minimap shows none, so type them. Then berserk, the
-return to town after a number of hours, and what a dead character does.
+**Auto-Hunt** tab: the monsters to hunt (a name, several separated by commas, or `any`), the
+ones to hunt first, the ones to leave alone by name and by rank, and berserk. **Configure
+Hunting Range**: **All**, or 30 to 100 m around an X and Y as the minimap shows them. **Here**
+writes in the X and Y the minimap shows now; in a dungeon the minimap shows none, so type them.
+**Configure Auto-Return**: back to town after a number of hours. **Configure Auto-Resurrect**: a
+Resurrection Scroll, rising where the character fell, and a wait.
 
-**Configure Options**: four tabs. **Auto-Pickup** (what to leave lying, and whether the pet
-alone picks up), **Go to town** (the NPC, repair, what to sell and what to keep in stock),
-**Pets** and **Party**.
+**Auto-Pickup** tab: what to leave lying, sealed items, and whether the pet alone picks up.
+**Return to town** tab: the NPC, repair, what to sell and what to keep in stock. **Auto-Party**
+tab: whose invitations to accept, the friends, whom to invite, and the party's settings.
+
+A group with a box in its heading (Auto-Pickup, Return to town, Summon Trigger, Configure
+Auto-Resurrect) is used when the box is ticked; unticked, the profile has none of it.
 
 Each setting is one of the profile's keys below.
 

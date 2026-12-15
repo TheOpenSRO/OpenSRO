@@ -80,12 +80,22 @@ class_name BotWindow
 ## original macro's (Auto-Potion, Auto-Skills, Auto-Hunt and Options, each
 ## a check box, its words and a Configure button), then Status and
 ## Profile. The check boxes and the settings windows (MacroForm,
-## MacroSkills) edit the profile by its keys through the library
+## and round 925's one settings window) edit the profile by its keys through the library
 ## (BotBuiltin.profile_fields / profile_text) and save it at once; the
 ## library's verdict comes first, and a profile it refuses is not written.
 ## What a check box takes away is kept for the session, so ticking it again
 ## puts it back. Everything else of the window is as before, 52 px lower
 ## for the tabs.
+##
+## Round 925 (OURS): the Macro page and its settings as the original macro's
+## two windows (the user's picture of them). The page is the original's
+## rows: each a group frame (`frameg_wnd_`) holding a section's name, its
+## switch (MacroToggle: the section's icon, "on" or "off") and an Options
+## button; the sections are Auto-Potion, Auto-Skills, Auto-Hunt and
+## Auto-Party. Options opens the one settings window (MacroForm) at that
+## section's tab, in this window's place: this window hides while it is
+## open and comes back when it closes (Save, Cancel, its X or Escape), as
+## the original's two windows take turns.
 
 const MODEL_REGISTRY := "GDR_SYSTEM"
 const MODEL_LAYOUT := "resinfo\\ifsystemwnd.txt"
@@ -138,12 +148,14 @@ const EDIT_STATUS_LINES := 4
 const FIELD_PAD := Vector2(5, 4)
 const HINT_Y := 382.0
 const EDIT_BUTTONS_Y := 400.0
-## OURS (round 922): the Macro page's sections, one under the other from
+## OURS (round 925): the Macro page's rows, one under the other from
 ## MACRO_Y, and its note under them.
 const MACRO_Y := 130.0
-const MACRO_STEP := 66.0
-const MACRO_BOX_INDENT := 21.0
-const MACRO_DESC_Y := 32.0
+const MACRO_ROW_H := 54.0
+const MACRO_ROW_GAP := 6.0
+const MACRO_NAME_X := 16.0
+const MACRO_NAME_W := 130.0
+const MACRO_BUTTON_IN := 16.0
 
 const BUTTON_NODE := "BotToggle"
 const STATUS_NODE := "BotStatus"
@@ -166,10 +178,13 @@ const PAGE_MACRO_NODE := "BotPageMacro"
 const TABS := ["macro", "status", "profile"]
 const TAB_NODES := {"macro": "BotTabMacro", "status": "BotTabStatus", "profile": "BotTabProfile"}
 const TAB_CAPTIONS := {"macro": "Macro", "status": "Status", "profile": "Profile"}
-## A section's check box and Configure button are these + its name
-## ("potion", "skills", "hunt", "options").
+## A row's switch (MacroToggle) and Options button are these + its
+## section ("potion", "skills", "hunt", "party"); its frame is
+## MACRO_ROW_NODE + it.
 const MACRO_BOX_NODE := "BotMacroBox_"
 const MACRO_CONFIGURE_NODE := "BotMacroConfigure_"
+const MACRO_ROW_NODE := "BotMacroRow_"
+const SETTINGS_NODE := "Window_macro_settings"
 const MACRO_NOTE_NODE := "BotMacroNote"
 const EDIT_NODE := "BotProfileText"
 const EDIT_STATUS_NODE := "BotProfileVerdict"
@@ -219,8 +234,15 @@ var macro_fields := {}
 var macro_ready := false
 var macro_stash := {}
 var _macro_comments := false
-## The settings window open now (MacroForm or MacroSkills), or null.
+## The settings window open now (MacroForm), or null; the section whose
+## switch asked for it (its Save turns that section on); whether this
+## window is hiding for it (so the hiding closes nothing), whether its
+## closing brings this window back, and what the page says then.
 var _settings: HudWindow = null
+var _pending_on := ""
+var _swapping := false
+var _reshow := true
+var _after_note := ""
 ## The character's acquired skills for MacroSkills (HudPanels.
 ## macro_known_skills), and where it stands as the minimap shows it
 ## (World3D, through HudPanels), for the hunting range's Here.
@@ -326,7 +348,7 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	_page_status.add_child(_scroll)
 	if not _tabs.is_empty():
 		_build_profile_page(small, right)
-		_build_macro_page(sec, right, Vector2(button_w, button_h))
+		_build_macro_page(right)
 		_page_status.visible = false
 	_add_title_bar(macro_title(builder))
 	_settle()
@@ -337,13 +359,17 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 			bot.stats_changed.connect(_lay_stats)
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
+			# Shown again while its settings window is open (the System
+			# menu's row): the settings window goes, unsaved.
+			if settings_window() != null:
+				close_settings(false)
 			if is_profile_page():
 				_enter_profile_page()
 			elif is_macro_page():
 				macro_load()
 			refresh()
-		else:
-			close_settings())
+		elif not _swapping:
+			close_settings(false))
 	if is_macro_page():
 		macro_load()
 	refresh()
@@ -394,50 +420,43 @@ func _build_tabs() -> void:
 		panel_root.add_child(b)
 		_tabs[which] = b
 
-## `big` is Start's size, its art's (the layout's def leaves the width to
-## the art).
-func _build_macro_page(sec: UiLayoutParser.SectionDef, right: float, big: Vector2) -> void:
+## Round 925: the original macro's rows (MacroSpecs.SECTIONS): a group frame
+## each, the section's name at its left, its switch in the middle and an
+## Options button at its right; the note under them.
+func _build_macro_page(right: float) -> void:
 	_page_macro = _page(PAGE_MACRO_NODE)
-	var model: UiLayoutParser.ControlDef = sec.control_by_name[MODEL_BUTTON]
+	var small := _small_def()
+	var face := _builder.font_at(0)
 	var y := MACRO_Y
 	for s in MacroSpecs.SECTIONS:
 		var which := String(s[0])
-		var name_x := TEXT_X
-		if which != "options":
-			var holder := Control.new()
-			holder.name = MACRO_BOX_NODE + which + "Holder"
-			holder.position = Vector2(TEXT_X, y + floorf((big.y - MacroParts.BOX) / 2.0))
-			holder.size = Vector2(MacroParts.BOX, MacroParts.BOX)
-			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_page_macro.add_child(holder)
-			var box := _builder.make_checkbox(holder, MacroParts.CHECK_OFF, false)
-			box.name = MACRO_BOX_NODE + which
-			box.focus_mode = Control.FOCUS_NONE
-			box.toggled.connect(func(on: bool) -> void: _on_macro_box(which, on))
-			_macro_boxes[which] = box
-			name_x += MACRO_BOX_INDENT
-		var title := _text(_page_macro, "BotMacroName_" + which, Rect2(name_x, y + floorf((big.y - TEXT_H) / 2.0), right - big.x - name_x - 6.0, TEXT_H + 2.0))
+		var r := Rect2(TEXT_X, y, right - TEXT_X, MACRO_ROW_H)
+		var def := UiLayoutParser.ControlDef.new()
+		def.ddj = MacroForm.GROUP_FRAME
+		def.rect = Rect2i(Vector2i.ZERO, Vector2i(r.size))
+		var frame := _builder._build_frame(def)
+		frame.name = MACRO_ROW_NODE + which
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.position = r.position
+		frame.size = r.size
+		frame.set_meta(UiBuilder.AUTHORED_RECT_META, r)
+		_page_macro.add_child(frame)
+		var title := _text(_page_macro, "BotMacroName_" + which, Rect2(TEXT_X + MACRO_NAME_X, y + floorf((MACRO_ROW_H - TEXT_H) / 2.0) - 1.0, MACRO_NAME_W, TEXT_H + 2.0))
 		title.text = _t(String(s[1]), String(s[2]))
-		title.add_theme_color_override("font_color", MacroParts.HEADING_COLOUR)
-		var def := model.with_rect(Rect2i(Vector2i(Vector2(right - big.x, y)), Vector2i(big)))
-		def.name = MACRO_CONFIGURE_NODE + which
-		def.id = 0
-		def.text = _t(String(s[5]), String(s[6]))
-		var b := _builder.build_control(def) as BaseButton
-		if b != null:
-			b.name = MACRO_CONFIGURE_NODE + which
-			b.focus_mode = Control.FOCUS_NONE
-			_builder.set_button_text(b, def.text)
-			b.pressed.connect(func() -> void: open_settings(which))
-			_page_macro.add_child(b)
-			_macro_buttons[which] = b
-		var desc := _text(_page_macro, "BotMacroDesc_" + which, Rect2(TEXT_X + MACRO_BOX_INDENT, y + maxf(MACRO_DESC_Y, big.y + 4.0), right - TEXT_X - MACRO_BOX_INDENT, (TEXT_H + 1.0) * 2.0 + 2.0))
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.clip_text = false
-		desc.max_lines_visible = 2
-		desc.text = _t(String(s[3]), String(s[4]))
-		y += MACRO_STEP
-	_macro_note = _text(_page_macro, MACRO_NOTE_NODE, Rect2(TEXT_X, y - 4.0, right - TEXT_X, (TEXT_H + 1.0) * 2.0 + 2.0))
+		var sw := MacroToggle.new(_builder.load_texture(String(s[3])), face, UiBuilder.FONT_SIZES[0])
+		sw.name = MACRO_BOX_NODE + which
+		sw.position = Vector2(floorf(TEXT_X + (right - TEXT_X - MacroToggle.SIZE.x) / 2.0), y + floorf((MACRO_ROW_H - MacroToggle.SIZE.y) / 2.0))
+		sw.toggled.connect(func(on: bool) -> void: _on_macro_box(which, on))
+		_page_macro.add_child(sw)
+		_macro_boxes[which] = sw
+		if small != null:
+			var b := _small(_page_macro, small, MACRO_CONFIGURE_NODE + which, _t(MacroSpecs.OPTIONS_KEY, MacroSpecs.OPTIONS_FALLBACK),
+				Vector2(right - MACRO_BUTTON_IN - SMALL_BUTTON_SIZE.x, y + floorf((MACRO_ROW_H - SMALL_BUTTON_SIZE.y) / 2.0)))
+			if b != null:
+				b.pressed.connect(func() -> void: open_settings(which))
+				_macro_buttons[which] = b
+		y += MACRO_ROW_H + MACRO_ROW_GAP
+	_macro_note = _text(_page_macro, MACRO_NOTE_NODE, Rect2(TEXT_X, y, right - TEXT_X, (TEXT_H + 1.0) * 2.0 + 2.0))
 	_macro_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_macro_note.clip_text = false
 	_macro_note.max_lines_visible = 2
@@ -572,6 +591,7 @@ func macro_write(fields: Dictionary) -> String:
 		words += " The file's comments were not kept."
 		_macro_comments = false
 	_macro_say(words)
+	_after_note = words
 	refresh()
 	return ""
 
@@ -585,11 +605,13 @@ func _on_macro_box(which: String, on: bool) -> void:
 	if not MacroSpecs.set_section(f, which, on, macro_stash):
 		MacroParts.set_on(box, false)
 		var attack_kept: bool = (macro_stash.get("skills", {}) as Dictionary).has("attack")
-		if attack_kept and not MacroSpecs.section_on(f, "hunt"):
+		if which == "skills" and attack_kept and not MacroSpecs.section_on(f, "hunt"):
 			_macro_say("The attack skills are Auto-Hunt's: turn Auto-Hunt on first.")
-		else:
-			open_settings("skills")
-			_macro_say("Choose the skills to use, then Save.")
+			return
+		open_settings(which, true)
+		var w := settings_window()
+		if w != null:
+			w.call("say", "Choose the skills to use, then Save." if which == "skills" else "Choose the party's settings, then Save.")
 		return
 	var why := macro_write(f)
 	if why != "":
@@ -597,115 +619,99 @@ func _on_macro_box(which: String, on: bool) -> void:
 		MacroParts.set_on(box, not on)
 		_macro_say("Not saved: %s." % why)
 
-## Opens the settings window of a section ("potion", "skills", "hunt",
-## "options"), in place of one that is open.
-func open_settings(which: String) -> void:
-	close_settings()
+## Opens the settings window at a section's tab ("potion", "skills",
+## "hunt", "party"), in this window's place: this window hides until it
+## closes. `turn_on`: the section's switch asked for it (the skills or the
+## party, which are chosen first), so its Save turns that section on. A
+## switched-off section shows what it keeps (the stash).
+func open_settings(which: String, turn_on: bool = false) -> void:
+	close_settings(false)
 	if not macro_ready:
 		return
-	var caption := ""
-	for s in MacroSpecs.SECTIONS:
-		if String(s[0]) == which:
-			caption = _t(String(s[5]), String(s[6]))
-	var host: Node = get_parent() if get_parent() != null else self
-	var w: HudWindow = null
-	if which == "skills":
-		var sk := MacroSkills.new()
-		sk.name = "Window_macro_skills"
-		host.add_child(sk)
-		var attack := MacroSpecs.skill_list(macro_fields, "attack")
-		var buffs := MacroSpecs.skill_list(macro_fields, "buffs")
-		var kept: Dictionary = macro_stash.get("skills", {})
-		if attack.is_empty() and kept.has("attack"):
-			attack = kept["attack"]
-		elif attack.is_empty() and macro_stash.get("hunt") is Dictionary:
-			attack = MacroSpecs.skill_list({"hunt": macro_stash["hunt"]}, "attack")
-		if buffs.is_empty() and kept.has("buffs"):
-			buffs = kept["buffs"]
-		var known: Array = known_skills.call() if known_skills.is_valid() else []
-		if not sk.build_skills(_builder, caption, known, attack, buffs):
-			host.remove_child(sk)
-			sk.queue_free()
-			_macro_say("The settings window could not be built from the game's files.")
-			return
-		sk.saved.connect(func(a: Array, b: Array) -> void: _on_skills_saved(sk, a, b))
-		w = sk
-	else:
-		var f: Dictionary = macro_fields.duplicate(true)
-		var table := MacroSpecs.table_of(which)
-		if (which == "potion" or which == "hunt") and not (f.get(table) is Dictionary) and macro_stash.get(table) is Dictionary:
+	var f: Dictionary = macro_fields.duplicate(true)
+	for s in MacroSpecs.SWITCHED:
+		var table := MacroSpecs.table_of(String(s))
+		if not (f.get(table) is Dictionary) and macro_stash.get(table) is Dictionary:
 			f[table] = (macro_stash[table] as Dictionary).duplicate(true)
-		var form := MacroForm.new()
-		form.name = "Window_macro_" + which
-		host.add_child(form)
-		if not form.build_form(_builder, which, caption, f, where_now):
-			host.remove_child(form)
-			form.queue_free()
-			_macro_say("The settings window could not be built from the game's files.")
-			return
-		form.saved.connect(func(out: Dictionary) -> void: _on_form_saved(form, out))
-		w = form
-	w.closed.connect(func() -> void:
-		if _settings == w:
-			_settings = null)
-	w.centre()
-	w.show()
-	w.move_to_front()
-	_settings = w
+	var attack := MacroSpecs.skill_list(f, "attack")
+	var buffs := MacroSpecs.skill_list(f, "buffs")
+	var kept: Dictionary = macro_stash.get("skills", {})
+	if attack.is_empty() and kept.has("attack"):
+		attack = kept["attack"]
+	if buffs.is_empty() and kept.has("buffs"):
+		buffs = kept["buffs"]
+	var known: Array = known_skills.call() if known_skills.is_valid() else []
+	var host: Node = get_parent() if get_parent() != null else self
+	var form := MacroForm.new()
+	form.name = SETTINGS_NODE
+	host.add_child(form)
+	if not form.build_form(_builder, macro_title(_builder), f, where_now, known, attack, buffs, which):
+		host.remove_child(form)
+		form.queue_free()
+		_macro_say("The settings window could not be built from the game's files.")
+		return
+	form.saved.connect(func(out: Dictionary) -> void: _on_form_saved(form, out))
+	form.closed.connect(func() -> void: _on_settings_closed(form))
+	_pending_on = which if turn_on else ""
+	_after_note = ""
+	_settings = form
+	form.centre()
+	form.show()
+	form.move_to_front()
+	if visible:
+		_swapping = true
+		hide()
+		_swapping = false
 
-## A settings window's Save. Settings of Auto-Potion or Auto-Hunt while its
-## box is off are kept for when it is ticked, and not written.
+## The settings window has closed (Save, Cancel, its X, Escape): this
+## window comes back, with what the last Save did, unless the closing was
+## this window's own (it is being hidden or shown by itself).
+func _on_settings_closed(form: HudWindow) -> void:
+	if _settings != form:
+		return
+	_settings = null
+	_pending_on = ""
+	var words := _after_note
+	_after_note = ""
+	if _reshow:
+		show()
+		move_to_front()
+		if words != "":
+			_macro_say(words)
+
+## The settings window's Save. A switched section (Auto-Potion, Auto-Hunt,
+## Auto-Party) that is off keeps what was set for it, to be used when it is
+## switched on, and it is not written. The skills' lists are written when
+## they were changed: that is what turns Auto-Skills on (or off, both
+## emptied); attack skills without Auto-Hunt are kept with it.
 func _on_form_saved(form: MacroForm, out: Dictionary) -> void:
 	var f := out.duplicate(true)
-	var which := form.which
-	var table := MacroSpecs.table_of(which)
-	var kept_only := false
-	if (which == "potion" or which == "hunt") and not MacroSpecs.section_on(macro_fields, which):
+	var stash := macro_stash.duplicate(true)
+	if form.skills != null and form.skills.changed():
+		MacroSpecs.put_skills(f, form.skills.attack, form.skills.buffs)
+		stash.erase("skills")
+	var kept_now: Array = []
+	for s in MacroSpecs.SWITCHED:
+		var which := String(s)
+		var table := MacroSpecs.table_of(which)
+		if MacroSpecs.section_on(macro_fields, which) or which == _pending_on:
+			if which == _pending_on and not (f.get(table) is Dictionary):
+				f[table] = {}
+			stash.erase(table)
+			continue
 		if f.get(table) is Dictionary:
-			macro_stash[table] = (f[table] as Dictionary).duplicate(true)
-		f.erase(table)
-		kept_only = true
+			if stash.get(table) != f[table]:
+				kept_now.append(_section_words(which))
+			stash[table] = (f[table] as Dictionary).duplicate(true)
+			f.erase(table)
 	var why := macro_write(f)
 	if why != "":
 		form.say("Not saved: %s." % why)
 		return
+	macro_stash = stash
+	if not kept_now.is_empty():
+		_after_note = "Saved. Kept for when it is switched on: %s." % ", ".join(PackedStringArray(kept_now))
 	form.close()
-	if kept_only:
-		_macro_say("Kept: they are used once %s is ticked." % _section_words(which))
-
-func _on_skills_saved(sk: MacroSkills, attack: Array, buffs: Array) -> void:
-	var f: Dictionary = macro_fields.duplicate(true)
-	var kept_only := false
-	if f.get("hunt") is Dictionary:
-		if attack.is_empty():
-			(f["hunt"] as Dictionary).erase("skills")
-		else:
-			f["hunt"]["skills"] = attack.duplicate(true)
-	elif not attack.is_empty():
-		var hunt: Dictionary = (macro_stash.get("hunt", MacroSpecs.SECTION_DEFAULTS["hunt"]) as Dictionary).duplicate(true)
-		hunt["skills"] = attack.duplicate(true)
-		macro_stash["hunt"] = hunt
-		kept_only = true
-	elif macro_stash.get("hunt") is Dictionary:
-		(macro_stash["hunt"] as Dictionary).erase("skills")
-	if buffs.is_empty():
-		if f.get("buffs") is Dictionary:
-			(f["buffs"] as Dictionary).erase("skills")
-			if (f["buffs"] as Dictionary).is_empty():
-				f.erase("buffs")
-	else:
-		MacroSpecs.set_at(f, "buffs.skills", buffs.duplicate(true))
-	var stash_skills: Variant = macro_stash.get("skills")
-	macro_stash.erase("skills")
-	var why := macro_write(f)
-	if why != "":
-		if stash_skills != null:
-			macro_stash["skills"] = stash_skills
-		sk.say("Not saved: %s." % why)
-		return
-	sk.close()
-	if kept_only:
-		_macro_say("Saved; the attack skills are kept for Auto-Hunt, which is not ticked.")
 
 func _section_words(which: String) -> String:
 	for s in MacroSpecs.SECTIONS:
@@ -713,10 +719,13 @@ func _section_words(which: String) -> String:
 			return _t(String(s[1]), String(s[2]))
 	return which
 
-## Closes the settings window that is open. True when there was one.
-func close_settings() -> bool:
+## Closes the settings window that is open, unsaved; `reshow`: this window
+## comes back (as after Cancel). True when there was one.
+func close_settings(reshow: bool = true) -> bool:
 	if _settings != null and is_instance_valid(_settings) and _settings.visible:
+		_reshow = reshow
 		_settings.call("close")
+		_reshow = true
 		_settings = null
 		return true
 	_settings = null
@@ -729,8 +738,10 @@ func settings_window() -> HudWindow:
 ## QA and tests: the Macro page as it is.
 func macro_state() -> Dictionary:
 	var boxes := {}
+	var badges := {}
 	for which in _macro_boxes:
 		boxes[which] = (_macro_boxes[which] as BaseButton).button_pressed
+		badges[which] = String(_macro_boxes[which].call("badge")) if _macro_boxes[which].has_method("badge") else ""
 	var settings := settings_window()
 	return {
 		"page": current_tab(),
@@ -738,6 +749,8 @@ func macro_state() -> Dictionary:
 		"boxes": boxes,
 		"note": macro_note(),
 		"settings": String(settings.name) if settings != null else "",
+		"settings_tab": String(settings.call("tab_shown")) if settings != null else "",
+		"badges": badges,
 		"title": (get_node("TitleBar") as Label).text if get_node_or_null("TitleBar") != null else "",
 	}
 

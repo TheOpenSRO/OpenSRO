@@ -5648,6 +5648,12 @@ func bot_window() -> BotWindow:
 ## Round 922: the Macro icon's click and the Action window's Macro button:
 ## the window opens, or closes when it is open. Says which.
 func toggle_bot_window() -> String:
+	# Round 925: the settings window stands in for the Macro window while
+	# it is open; it closes as the window would, unsaved.
+	if _bot_window != null and _bot_window.settings_window() != null:
+		_bot_window.close_settings(false)
+		UiSounds.window_toggled(false, _interface_shown(), "macro window")
+		return "macro window closed"
 	if bot_window() != null:
 		_bot_window.hide()
 		UiSounds.window_toggled(false, _interface_shown(), "macro window")
@@ -11352,6 +11358,9 @@ func set_letter_alarm(on: bool) -> void:
 	var qg := get_tree().root.find_child("QuestInfoGuide", true, false) as Control if is_inside_tree() else null
 	if qg != null and qg.visible:
 		slot = 2
+		# Round 925: the Macro icon holds slot 2, beside the chest.
+		if macro_icon != null and macro_icon.visible:
+			slot = 3
 	letter_alarm.position = QuestInfoGuide.slot_position(get_viewport_rect().size, slot) - get_global_transform().origin
 	letter_alarm.visible = true
 
