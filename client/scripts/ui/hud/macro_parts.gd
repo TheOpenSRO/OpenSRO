@@ -182,6 +182,7 @@ static func set_on(box: BaseButton, on: bool) -> void:
 	var mark := box.get_node_or_null("GDR_STATIC_SELECTED") as CanvasItem
 	if mark != null:
 		mark.visible = on
+	box.queue_redraw()
 
 ## Where a row of boxes with `labels` beside them goes from `at`, wrapping
 ## before `right`: one position per label, and the height taken last.

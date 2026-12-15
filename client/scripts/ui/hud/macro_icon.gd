@@ -13,6 +13,18 @@ class_name MacroIcon
 ## neighbour in that folder (that it is the macro's icon is INFERRED from
 ## its name and its look). With no such file, the Action window's
 ## Auto Attack icon stands in.
+##
+## Round 925 (the user's pictures of a game that has it, and the user: that
+## icon is the right one): the clock is drawn as large as the chest's frame
+## -- the 32x32 art across the whole 40x40 slot (the chest's art is 40x40
+## with its glow around a smaller frame) -- and sits beside the chest with
+## no empty slot between (the column's slot 2; the letter alarm then takes
+## slot 3, HudPanels.set_letter_alarm). That game draws it to the right of
+## the chest; here the rightmost slot is the quest guide's and the letter
+## alarm's (READ, QuestInfoGuide), so it is the left. The archive has one
+## picture of it (`_0`; the chest has `chest_guide_1` and `_2`), so the
+## mouse's effects are drawn (OURS): brighter under the mouse, darker while
+## pressed, as the chest icon's own focus and press art are.
 
 signal clicked
 
@@ -21,9 +33,11 @@ const FALLBACK := "icon\\action\\icon_cha_auto_attack.ddj"
 const ICON_SIZE := Vector2(40, 40)
 ## The alarm column's slot: 0 is the quest guide's, 1 the chest's, 2 the
 ## letter alarm's while the quest guide shows (HudPanels.set_letter_alarm).
-const SLOT := 3
+const SLOT := 2
 const GLOW_MS := 500
 const GLOW := Color(1.6, 1.45, 1.0)
+const HOVER := Color(1.25, 1.2, 1.1)
+const PRESS := Color(0.75, 0.75, 0.75)
 
 ## The built-in bot whose state the icon shows.
 var bot: Node = null
@@ -33,7 +47,8 @@ var _s := 0.0
 func _init(builder: UiBuilder = null) -> void:
 	name = "MacroIcon"
 	ignore_texture_size = true
-	stretch_mode = TextureButton.STRETCH_KEEP_CENTERED
+	stretch_mode = TextureButton.STRETCH_SCALE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	focus_mode = Control.FOCUS_NONE
 	custom_minimum_size = ICON_SIZE
 	size = ICON_SIZE
@@ -48,6 +63,22 @@ func _init(builder: UiBuilder = null) -> void:
 				texture_normal = tex
 				art_source = "action"
 	pressed.connect(func() -> void: clicked.emit())
+	mouse_entered.connect(_mouse_look)
+	mouse_exited.connect(_mouse_look)
+	button_down.connect(_mouse_look)
+	button_up.connect(_mouse_look)
+
+## The mouse's effect: brighter under it, darker while pressed (on the
+## icon's own colour; the bot's glow is the node's).
+func _mouse_look() -> void:
+	self_modulate = mouse_look()
+
+func mouse_look() -> Color:
+	if is_pressed() or get_draw_mode() == DRAW_PRESSED or get_draw_mode() == DRAW_HOVER_PRESSED:
+		return PRESS
+	if is_hovered():
+		return HOVER
+	return Color.WHITE
 
 func _ready() -> void:
 	place()

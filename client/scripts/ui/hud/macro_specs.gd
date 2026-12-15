@@ -1,18 +1,35 @@
 extends RefCounted
 class_name MacroSpecs
 
-## Round 922 (OURS): what the Macro window and its settings windows show,
-## and which key of the built-in bot's profile each control edits. The keys
-## are oBot's (its docs/PROFILE.md; the Help window's Bot page lists them).
-## Rows the original macro had take their words from the player's
+## Round 922 (OURS): what the Macro window and its settings window show, and
+## which key of the built-in bot's profile each control edits. The keys are
+## oBot's (its docs/PROFILE.md; the Help window's Macro page lists them).
+## Words the original macro has take their text from the player's
 ## textuisystem.txt (UIIT_STT_SRO_MACRO_*), with the English text as the
-## fallback; the other rows are OURS.
+## fallback; the other words are OURS.
+##
+## Round 925 (OURS): laid out as the original macro's two windows (the user's
+## picture of it): a small window of rows, each a section's name, its
+## on / off switch and an Options button, and one settings window with a tab
+## per section, its settings in framed groups under a heading. The original's
+## own grouping is followed where its text keys show it: the pet's settings
+## and the Summon Trigger under Auto-Potion
+## (UIIT_STT_SRO_MACRO_AUTO_POTION_PET_*), the hunting range, berserk,
+## Auto-Return and Auto-Resurrect under Auto-Hunt
+## (UIIT_STT_SRO_MACRO_AUTO_HUNTING_*). Auto-Pickup and the return to town,
+## also Auto-Hunt keys there, have tabs of their own here: with them the
+## Auto-Hunt tab is taller than the least view (800x600). Auto-Party is a tab
+## of the original's (the picture); its words are OURS, the archive has none.
+##
+## A page is a list of columns, a column a list of groups. A group is a
+## Dictionary:
+## - "key", "label": its heading's text key and fallback;
+## - "path": a table, when the heading has a check box that adds or takes
+##   away that whole table (the rows are then its keys);
+## - "rows": its rows.
 ##
 ## A row is a Dictionary:
 ## - "kind":
-##   - "heading": a line of text;
-##   - "section": a check box that adds or takes away a whole table; the
-##     rows under it, up to the next section or heading, are that table's;
 ##   - "check": a check box;
 ##   - "number": a whole number;
 ##   - "text": a word or a name;
@@ -25,7 +42,8 @@ class_name MacroSpecs
 ##   - "area": the hunting range and its centre;
 ## - "key", "label": the text key and its fallback (the label alone when
 ##   there is no key);
-## - "path": the profile key, "table.key" (or "table.key.key");
+## - "bare": no label of its own (the group's heading says what it is);
+## - "path": the profile key, "table.key";
 ## - "unit": a unit shown after a number;
 ## - "choices": [[key, label, value], ...];
 ## - "default": what the key means when it is not there.
@@ -34,30 +52,35 @@ const TITLE_KEY := "UIIT_STT_SRO_MACRO_TITLE"
 const TITLE_FALLBACK := "SRO Macro"
 const SAVE_KEY := "UIIT_STT_SRO_MACRO_OPTION_SAVE"
 const CANCEL_KEY := "UIIT_STT_SRO_MACRO_OPTION_CANCEL"
+const OPTIONS_KEY := "UIIT_STT_SRO_MACRO_OPTION"
+const OPTIONS_FALLBACK := "Options"
 
-## The main page's sections: [which, name key, name, description key,
-## description, button key, button caption]. The Options section has no
-## check box of its own: each of its tables has one in its window.
+## The small window's rows: [which, name key, name, icon]. The icons are the
+## Action window's (actionwnddata.txt): 1012's, the game's own auto potion;
+## 1002 auto attack; 1005 auto select; 1007 party.
 const SECTIONS := [
-	["potion", "UIIT_STT_SRO_MACRO_AUTO_POTION", "Auto-Potion",
-		"", "Drink HP, MP and vigor potions, take cure pills, and tend the pet.",
-		"UIIT_STT_SRO_MACRO_AUTO_POTION_OPTION", "Configure Auto-Potion"],
-	["skills", "UIIT_STT_SRO_MACRO_AUTO_SKILL", "Auto-Skills",
-		"UIIT_STT_SRO_MACRO_AUTO_SKILL_DESC", "Assign the skills and weapons (shields) to use the skills automatically.",
-		"UIIT_STT_SRO_MACRO_AUTO_SKILL_OPTION", "Configure Auto-Skills"],
-	["hunt", "UIIT_STT_SRO_MACRO_AUTO_HUNTING", "Auto-Hunt",
-		"UIIT_STT_SRO_MACRO_AUTO_HUNTING_DESC", "Move to the location to hunt in and run Auto-Hunt to begin hunting automatically.",
-		"UIIT_STT_SRO_MACRO_AUTO_HUNTING_OPTION", "Configure Auto-Hunt"],
-	["options", "UIIT_STT_SRO_MACRO_OPTION", "Options",
-		"", "Picking up, going to town, the pets and the party.",
-		"", "Configure Options"],
+	["potion", "UIIT_STT_SRO_MACRO_AUTO_POTION", "Auto-Potion", "icon\\action\\icon_cha_recovery.ddj"],
+	["skills", "UIIT_STT_SRO_MACRO_AUTO_SKILL", "Auto-Skills", "icon\\action\\icon_cha_auto_attack.ddj"],
+	["hunt", "UIIT_STT_SRO_MACRO_AUTO_HUNTING", "Auto-Hunt", "icon\\action\\icon_cha_autotarget.ddj"],
+	["party", "", "Auto-Party", "icon\\action\\icon_cha_party.ddj"],
 ]
 
-## The settings windows with a tab per table (MacroForm).
-const TABBED := ["options"]
+## The settings window's tabs: [tab, name key, name]. A row's Options opens
+## the tab of the same name.
+const TABS := [
+	["potion", "UIIT_STT_SRO_MACRO_AUTO_POTION", "Auto-Potion"],
+	["skills", "UIIT_STT_SRO_MACRO_AUTO_SKILL", "Auto-Skills"],
+	["hunt", "UIIT_STT_SRO_MACRO_AUTO_HUNTING", "Auto-Hunt"],
+	["pickup", "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_PICKUP", "Auto-Pickup"],
+	["town", "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REPAIR_TOWN", "Return to town"],
+	["party", "", "Auto-Party"],
+]
 
-## What a section's check box puts in when nothing was kept: the values of
-## oBot's own example profile.
+## The sections a switch turns on and off by their table.
+const SWITCHED := ["potion", "hunt", "party"]
+
+## What a switch puts in when nothing was kept: the values of oBot's own
+## example profile. Auto-Party has none: its settings are chosen first.
 const SECTION_DEFAULTS := {
 	"potion": {"health_below": 60, "mana_below": 30},
 	"hunt": {"monsters": "any"},
@@ -70,83 +93,110 @@ const SECTION_DEFAULTS := {
 ## reads a radius given with the minimap's X and Y.
 const RANGES := [30, 50, 70, 100]
 
-static func potion_rows() -> Array:
-	return [
-		{"kind": "heading", "label": "Character"},
-		{"kind": "number", "label": "HP potion below", "path": "potions.health_below", "unit": "% HP"},
-		{"kind": "number", "label": "MP potion below", "path": "potions.mana_below", "unit": "% MP"},
-		{"kind": "number", "label": "Vigor potion below", "path": "potions.vigor_health_below", "unit": "% HP"},
-		{"kind": "number", "label": "Vigor potion below", "path": "potions.vigor_mana_below", "unit": "% MP"},
-		{"kind": "check", "label": "Universal Pill for a state it cures", "path": "potions.universal_pill"},
-		{"kind": "check", "label": "Purification Pill for a state it cures", "path": "potions.purification_pill"},
-		{"kind": "heading", "label": "Pet"},
-		{"kind": "number", "label": "HP potion below", "path": "potions.pet_health_below", "unit": "% HP"},
-		{"kind": "number", "key": "UIIT_STT_SRO_MACRO_AUTO_POTION_PET_HUNGRY", "label": "Hunger", "path": "potions.pet_hunger_below", "unit": "%"},
-		{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_POTION_PET_REVIVAL", "label": "Resurrect", "path": "potions.pet_revival"},
-	]
-
-static func hunt_rows() -> Array:
-	return [
-		{"kind": "text", "label": "Monsters (a name, or any)", "path": "hunt.monsters", "default": "any"},
-		{"kind": "names", "label": "Hunt first", "path": "hunt.prefer"},
-		{"kind": "names", "label": "Leave alone (names)", "path": "hunt.skip"},
-		{"kind": "members", "label": "Leave alone (ranks)", "path": "hunt.skip_ranks", "choices": [
-			["", "Champion", "champion"], ["", "Unique", "unique"], ["", "Giant", "giant"], ["", "Titan", "titan"], ["", "Elite", "elite"]]},
-		{"kind": "area", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AREA_OPTION", "label": "Configure Hunting Range", "path": "hunt.area"},
-		{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_WHAN_OPTION", "label": "Configure Berserk Mode", "path": "hunt.berserk"},
-		{"kind": "radio", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN", "label": "Configure Auto-Return", "path": "hunt.return_after_minutes", "choices": [
-			["", "Off", null], ["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_1TIME", "In 1 hour", 60],
-			["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_3TIME", "In 3 hours", 180],
-			["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_5TIME", "In 5 hours", 300],
-			["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_10TIME", "In 10 hours", 600]]},
-		{"kind": "section", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_OPTION", "label": "Configure Auto-Resurrect", "path": "revive"},
-		{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_USE_SCROLL", "label": "Use Resurrection Scroll", "path": "revive.scroll"},
-		{"kind": "check", "label": "Rise where the character fell", "path": "revive.at_present_point"},
-		{"kind": "number", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_STANBY", "label": "Wait for resurrection", "path": "revive.wait_seconds", "unit": "s"},
-	]
-
-static func option_rows() -> Array:
-	return [
-		{"kind": "section", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_PICKUP", "label": "Auto-Pickup", "path": "loot"},
-		{"kind": "check", "label": "Gold only", "path": "loot.gold_only"},
-		{"kind": "members", "label": "Leave lying", "path": "loot.leave", "choices": [
-			["", "Equipment", "equipment"], ["", "Potions", "potions"], ["", "Return scrolls", "return_scrolls"], ["", "Other", "other"]]},
-		{"kind": "ids", "label": "Leave lying (item ids)", "path": "loot.skip"},
-		{"kind": "number", "label": "Equipment from degree", "path": "loot.degree_at_least"},
-		{"kind": "check", "label": "Seal items whatever the rest says", "path": "loot.seals", "default": true},
-		{"kind": "radio", "label": "Who picks up", "path": "loot.by", "default": "both", "choices": [["", "Both", "both"], ["", "The pet alone", "pet"]]},
-		{"kind": "section", "label": "Go to town", "path": "town"},
-		{"kind": "text", "label": "NPC to visit", "path": "town.npc"},
-		{"kind": "check", "label": "Repair at each visit", "path": "town.repair"},
-		{"kind": "ids", "label": "Sell (item ids)", "path": "town.sell"},
-		{"kind": "stock", "label": "Stock (id:under:up to)", "path": "town.stock"},
-		{"kind": "number", "label": "Also go at bag stacks", "path": "town.max_stacks"},
-		{"kind": "section", "label": "Pets", "path": "pets"},
-		{"kind": "ids", "label": "Call out (item ids)", "path": "pets.call"},
-		{"kind": "members", "label": "The pets", "flags": true, "path": "pets", "choices": [
-			["", "Attack", "pets.attack"], ["", "Fetch", "pets.fetch"]]},
-		{"kind": "section", "label": "Party", "path": "party"},
-		{"kind": "radio", "label": "Accept invitations", "path": "party.accept", "default": "nobody", "choices": [
-			["", "Nobody", "nobody"], ["", "Friends", "friends"], ["", "Everybody", "everybody"]]},
-		{"kind": "names", "label": "Friends", "path": "party.friends"},
-		{"kind": "names", "label": "Invite", "path": "party.invite"},
-		{"kind": "members", "label": "A party it forms", "flags": true, "path": "party", "choices": [
-			["", "Shares exp", "party.exp_share"], ["", "Shares items", "party.item_share"], ["", "Anyone invites", "party.anyone_invites"]]},
-	]
-
-static func rows_of(which: String) -> Array:
-	match which:
+## The columns of a tab's page (the skills tab has none: MacroSkills).
+static func page(tab: String) -> Array:
+	match tab:
 		"potion":
-			return potion_rows()
+			return [
+				[{"label": "Character", "rows": [
+					{"kind": "number", "label": "HP potion below", "path": "potions.health_below", "unit": "% HP"},
+					{"kind": "number", "label": "MP potion below", "path": "potions.mana_below", "unit": "% MP"},
+					{"kind": "number", "label": "Vigor potion below", "path": "potions.vigor_health_below", "unit": "% HP"},
+					{"kind": "number", "label": "Vigor potion below", "path": "potions.vigor_mana_below", "unit": "% MP"},
+					{"kind": "check", "label": "Universal Pill for a state it cures", "path": "potions.universal_pill"},
+					{"kind": "check", "label": "Purification Pill for a state it cures", "path": "potions.purification_pill"},
+				]}],
+				[{"label": "Pet", "rows": [
+					{"kind": "number", "label": "HP potion below", "path": "potions.pet_health_below", "unit": "% HP"},
+					{"kind": "number", "key": "UIIT_STT_SRO_MACRO_AUTO_POTION_PET_HUNGRY", "label": "Hunger", "path": "potions.pet_hunger_below", "unit": "%"},
+					{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_POTION_PET_REVIVAL", "label": "Resurrect", "path": "potions.pet_revival"},
+				]},
+				{"key": "UIIT_STT_SRO_MACRO_AUTO_POTION_PET_AUTO_RECALL", "label": "Summon Trigger", "path": "pets", "rows": [
+					{"kind": "ids", "label": "Call out (item ids)", "path": "pets.call"},
+					{"kind": "members", "label": "The pets", "flags": true, "path": "pets", "choices": [
+						["", "Attack", "pets.attack"], ["", "Fetch", "pets.fetch"]]},
+				]}],
+			]
 		"hunt":
-			return hunt_rows()
-		"options":
-			return option_rows()
+			return [
+				[{"label": "Monsters", "rows": [
+					{"kind": "text", "label": "Hunt (a name, or any)", "path": "hunt.monsters", "default": "any"},
+					{"kind": "names", "label": "Hunt first", "path": "hunt.prefer"},
+					{"kind": "names", "label": "Leave alone (names)", "path": "hunt.skip"},
+					{"kind": "members", "label": "Leave alone (ranks)", "path": "hunt.skip_ranks", "choices": [
+						["", "Champion", "champion"], ["", "Unique", "unique"], ["", "Giant", "giant"], ["", "Titan", "titan"], ["", "Elite", "elite"]]},
+					{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_WHAN_OPTION", "label": "Configure Berserk Mode", "path": "hunt.berserk"},
+				]}],
+				[{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AREA_OPTION", "label": "Configure Hunting Range", "rows": [
+					{"kind": "area", "bare": true, "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AREA_OPTION", "label": "Configure Hunting Range", "path": "hunt.area"},
+				]},
+				{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN", "label": "Configure Auto-Return", "rows": [
+					{"kind": "radio", "bare": true, "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN", "label": "Configure Auto-Return", "path": "hunt.return_after_minutes", "choices": [
+						["", "Off", null], ["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_1TIME", "In 1 hour", 60],
+						["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_3TIME", "In 3 hours", 180],
+						["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_5TIME", "In 5 hours", 300],
+						["UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_RETURN_10TIME", "In 10 hours", 600]]},
+				]},
+				{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_OPTION", "label": "Configure Auto-Resurrect", "path": "revive", "rows": [
+					{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_USE_SCROLL", "label": "Use Resurrection Scroll", "path": "revive.scroll"},
+					{"kind": "check", "label": "Rise where the character fell", "path": "revive.at_present_point"},
+					{"kind": "number", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REVIVAL_STANBY", "label": "Wait for resurrection", "path": "revive.wait_seconds", "unit": "s"},
+				]}],
+			]
+		"pickup":
+			return [
+				[{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_PICKUP", "label": "Auto-Pickup", "path": "loot", "rows": [
+					{"kind": "check", "label": "Gold only", "path": "loot.gold_only"},
+					{"kind": "members", "label": "Leave lying", "path": "loot.leave", "choices": [
+						["", "Equipment", "equipment"], ["", "Potions", "potions"], ["", "Return scrolls", "return_scrolls"], ["", "Other", "other"]]},
+					{"kind": "ids", "label": "Leave lying (item ids)", "path": "loot.skip"},
+					{"kind": "number", "label": "Equipment from degree", "path": "loot.degree_at_least"},
+					{"kind": "check", "label": "Seal items whatever the rest says", "path": "loot.seals", "default": true},
+					{"kind": "radio", "label": "Who picks up", "path": "loot.by", "default": "both", "choices": [["", "Both", "both"], ["", "The pet alone", "pet"]]},
+				]}],
+			]
+		"town":
+			return [
+				[{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AUTO_REPAIR_TOWN", "label": "Return to town", "path": "town", "rows": [
+					{"kind": "text", "label": "NPC to visit", "path": "town.npc"},
+					{"kind": "check", "label": "Repair at each visit", "path": "town.repair"},
+					{"kind": "ids", "label": "Sell (item ids)", "path": "town.sell"},
+					{"kind": "stock", "label": "Stock (id:under:up to)", "path": "town.stock"},
+					{"kind": "number", "label": "Also go at bag stacks", "path": "town.max_stacks"},
+				]}],
+			]
+		"party":
+			return [
+				[{"label": "Party", "rows": [
+					{"kind": "radio", "label": "Accept invitations", "path": "party.accept", "default": "nobody", "choices": [
+						["", "Nobody", "nobody"], ["", "Friends", "friends"], ["", "Everybody", "everybody"]]},
+					{"kind": "names", "label": "Friends", "path": "party.friends"},
+					{"kind": "names", "label": "Invite", "path": "party.invite"},
+					{"kind": "members", "label": "A party it forms", "flags": true, "path": "party", "choices": [
+						["", "Shares exp", "party.exp_share"], ["", "Shares items", "party.item_share"], ["", "Anyone invites", "party.anyone_invites"]]},
+				]}],
+			]
 	return []
 
-## The table a main-page section edits.
+## Every row of a tab's page, in order.
+static func rows_of(tab: String) -> Array:
+	var out: Array = []
+	for column in page(tab):
+		for group in column:
+			out.append_array(group["rows"])
+	return out
+
+## The table a switched section edits.
 static func table_of(which: String) -> String:
 	return "potions" if which == "potion" else which
+
+## A row's node name: its key's path ("MacroRow_potions_health_below").
+static func row_node(row: Dictionary) -> String:
+	return "MacroRow_" + String(row.get("path", "")).replace(".", "_")
+
+## A group's heading check box (for a group that is a table).
+static func group_node(group: Dictionary) -> String:
+	return "MacroGroup_" + String(group.get("path", "")).replace(".", "_")
 
 # --- the profile's keys ----------------------------------------------------------------
 
@@ -260,13 +310,11 @@ static func parsed(kind: String, text: String) -> Array:
 			return [true, out if not out.is_empty() else null]
 	return [true, t if t != "" else null]
 
-## Whether a main-page section is on in `fields`.
+## Whether a small-window section is on in `fields`.
 static func section_on(fields: Dictionary, which: String) -> bool:
 	match which:
-		"potion":
-			return fields.get("potions") is Dictionary
-		"hunt":
-			return fields.get("hunt") is Dictionary
+		"potion", "hunt", "party":
+			return fields.get(table_of(which)) is Dictionary
 		"skills":
 			return not skill_list(fields, "attack").is_empty() or not skill_list(fields, "buffs").is_empty()
 	return false
@@ -276,17 +324,23 @@ static func skill_list(fields: Dictionary, which: String) -> Array:
 	var v: Variant = get_at(fields, "hunt.skills" if which == "attack" else "buffs.skills")
 	return (v as Array) if v is Array else []
 
-## Turns a main-page section on or off in `fields`. Off keeps what it takes
-## away in `stash`; on puts back what was kept, else the defaults. False
-## when it could not be turned on: there is nothing to put back (the
-## skills, which need choosing), or the attack skills need Auto-Hunt.
+## Turns a small-window section on or off in `fields`. Off keeps what it
+## takes away in `stash`; on puts back what was kept, else the defaults.
+## False when it could not be turned on: there is nothing to put back and no
+## default (the skills and the party, which need choosing), or the attack
+## skills need Auto-Hunt.
 static func set_section(fields: Dictionary, which: String, on: bool, stash: Dictionary) -> bool:
 	match which:
-		"potion", "hunt":
+		"potion", "hunt", "party":
 			var table := table_of(which)
 			if on:
 				var kept: Variant = stash.get(table)
-				fields[table] = (kept as Dictionary).duplicate(true) if kept is Dictionary else (SECTION_DEFAULTS[which] as Dictionary).duplicate(true)
+				if kept is Dictionary:
+					fields[table] = (kept as Dictionary).duplicate(true)
+				elif SECTION_DEFAULTS.has(which):
+					fields[table] = (SECTION_DEFAULTS[which] as Dictionary).duplicate(true)
+				else:
+					return false
 				stash.erase(table)
 			elif fields.has(table):
 				stash[table] = (fields[table] as Dictionary).duplicate(true)
@@ -319,7 +373,26 @@ static func set_section(fields: Dictionary, which: String, on: bool, stash: Dict
 					stash["skills"] = kept
 	return true
 
-## A skill entry as the Skills window lists it: an attack entry is a table
+## Puts the skill lists in `fields`: the attack skills under [hunt] (made
+## with the defaults when there is none and there are skills), the buffs
+## under [buffs] (taken away with the last of them).
+static func put_skills(fields: Dictionary, attack: Array, buffs: Array) -> void:
+	if attack.is_empty():
+		if fields.get("hunt") is Dictionary:
+			(fields["hunt"] as Dictionary).erase("skills")
+	else:
+		if not (fields.get("hunt") is Dictionary):
+			fields["hunt"] = (SECTION_DEFAULTS["hunt"] as Dictionary).duplicate(true)
+		fields["hunt"]["skills"] = attack.duplicate(true)
+	if buffs.is_empty():
+		if fields.get("buffs") is Dictionary:
+			(fields["buffs"] as Dictionary).erase("skills")
+			if (fields["buffs"] as Dictionary).is_empty():
+				fields.erase("buffs")
+	else:
+		set_at(fields, "buffs.skills", buffs.duplicate(true))
+
+## A skill entry as the skills tab lists it: an attack entry is a table
 ## ({id} or {name}, and its reuse_seconds), a buff a bare id or name.
 ## Returns [id or -1, name or ""].
 static func skill_ref(entry: Variant) -> Array:
