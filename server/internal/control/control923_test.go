@@ -25,6 +25,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guildstorage"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
@@ -208,6 +209,12 @@ func newFixture923(t *testing.T, reads bool) *fixture923 {
 			SkillPoints: skills, Jobs: jobStore, Guilds: guilds, GuildGold: gold, Items: ref,
 			MagicOptions: magicopt.New([]*magicopt.Row{{ID: opt923Str, Code: "MATTR_STR", Level: 1}}),
 			Live:         func(id int64) (LiveCharacter, bool) { lv, ok := f.live[id]; return lv, ok }}
+		// Round 921's routes with their hooks, as cmd/server wires them, so
+		// the capabilities list all eight groups on.
+		game := &fakeGame921{online: map[string]string{"Aria": "alice"}, bags: map[string]int{}, claims: map[string]bool{},
+			accounts: accID}
+		deps.GM = &gm.Deps{Chars: f.chars, AccountLookup: f.accs, Punishments: f.accs, Silk: f.accs}
+		deps.Message, deps.ServerName, deps.SilkChanged, deps.GiveItem = game.message, "TestShard", game.silkChanged, game.give
 	}
 	srv, err := New(Config{Tokens: tokens, Logger: logger}, deps, nil)
 	must(t, err)
@@ -263,10 +270,14 @@ func TestControl923Capabilities(t *testing.T) {
 			t.Errorf("%s: %v", g, routes[g])
 		}
 	}
+	// Round 921's groups: on, their routes and hooks being there.
 	for _, g := range []string{"message", "silk", "items"} {
-		if _, ok := routes[g]; !ok {
-			t.Errorf("round 921's %s is not listed", g)
+		if routes[g] != true {
+			t.Errorf("round 921's %s: %v", g, routes[g])
 		}
+	}
+	if len(routes) != 8 {
+		t.Errorf("%d groups, want 8: %v", len(routes), routes)
 	}
 	if _, err := settings.Update(func(s *settings.Settings) {
 		s.ControlDisabledRoutes = settings.RouteList("characters.read", "STORAGE.read")
@@ -305,12 +316,34 @@ func TestControl923Capabilities(t *testing.T) {
 	if code, _ := f.get("/v1/characters"); code != 200 {
 		t.Fatalf("turned back on: %d", code)
 	}
+	// A round-921 group turned off: its POST answers 403 before anything
+	// is read or granted, and the others stay on.
+	if _, err := settings.Update(func(s *settings.Settings) { s.ControlDisabledRoutes = settings.RouteList("silk") }); err != nil {
+		t.Fatal(err)
+	}
+	_, m = f.get("/v1/capabilities")
+	routes = m["routes"].(map[string]any)
+	if routes["silk"] != false || routes["message"] != true || routes["items"] != true || routes["characters.read"] != true {
+		t.Fatalf("silk off: %v", m)
+	}
+	req, err := http.NewRequest(http.MethodPost, f.srv.URL+"/v1/silk", strings.NewReader(`{"account":"alice","amount":5}`))
+	must(t, err)
+	req.Header.Set("Authorization", "Bearer "+secret906)
+	resp, err := http.DefaultClient.Do(req)
+	must(t, err)
+	resp.Body.Close()
+	if resp.StatusCode != 403 {
+		t.Fatalf("POST /v1/silk with silk off: %d", resp.StatusCode)
+	}
+	if _, err := settings.Update(func(s *settings.Settings) { s.ControlDisabledRoutes = settings.RouteList() }); err != nil {
+		t.Fatal(err)
+	}
 
 	bare := newFixture923(t, false)
 	_, m = bare.get("/v1/capabilities")
-	for _, g := range []string{"characters.read", "items.read", "storage.read", "guilds.read", "unions.read"} {
+	for _, g := range []string{"characters.read", "items.read", "storage.read", "guilds.read", "unions.read", "message", "silk", "items"} {
 		if on := m["routes"].(map[string]any)[g]; on != false {
-			t.Errorf("no stores: %s is %v", g, on)
+			t.Errorf("no stores or hooks: %s is %v", g, on)
 		}
 	}
 	if code, m := bare.get("/v1/characters/Aria"); code != 503 || errCode(m) != "unavailable" {

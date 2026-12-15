@@ -31,9 +31,14 @@ type routeGroup struct {
 
 var routeGroups = []routeGroup{
 	// Round 921: the grants and the player message.
-	{name: "message", patterns: []string{"/v1/message"}},
-	{name: "silk", patterns: []string{"/v1/silk"}},
-	{name: "items", patterns: []string{"/v1/items"}},
+	// Each is ready when the game hook its handler needs is wired (without
+	// it the route answers 503 unavailable).
+	{name: "message", patterns: []string{"/v1/message"},
+		ready: func(s *Server) bool { return s.deps.Message != nil }},
+	{name: "silk", patterns: []string{"/v1/silk"},
+		ready: func(s *Server) bool { return s.deps.GM != nil }},
+	{name: "items", patterns: []string{"/v1/items"},
+		ready: func(s *Server) bool { return s.deps.GiveItem != nil }},
 	// Round 923: the reads.
 	{name: "characters.read", patterns: []string{"/v1/characters", "/v1/characters/{name}"},
 		ready: func(s *Server) bool { return s.reads().Characters != nil }},
