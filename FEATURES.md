@@ -8,7 +8,7 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
-| [Account & login](#account--login) | 14 |  |  |  | 14 |
+| [Account & login](#account--login) | 15 |  |  |  | 15 |
 | [World & movement](#world--movement) | 18 | 3 |  | 2 | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 15 | 2 |  |  | 17 |
@@ -27,7 +27,7 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) |  |  |  | 2 | 2 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **196** | **22** | **1** | **21** | **240** |
+| **All** | **197** | **22** | **1** | **21** | **241** |
 
 ## Biggest gaps
 
