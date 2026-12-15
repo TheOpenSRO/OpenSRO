@@ -1701,8 +1701,8 @@ read from its gateway and GlobalManager (docs/protocol/opcodes/login.md, "The lo
 | `-blocked-skills` | `OPENSRO_BLOCKED_SKILLS` | none | skills nobody may use or learn (round 913), a comma-separated list of skill ids or code names. An entry blocks the skill's whole group: name any level and every level is blocked. An unknown entry stops the server (exit 2). Applies to GM accounts too. Also the live setting `blocked_skills` (`docs/CONTROL_API.md`). |
 | `-blocked-items` | `OPENSRO_BLOCKED_ITEMS` | none | items nobody may use (round 913), ids or code names; the player sees the client's own "The selected item is unusable.". Also the live setting `blocked_items`. |
 | `-blocked-jobs` | `OPENSRO_BLOCKED_JOBS` | none | job kinds nobody may join or wear the suit of (round 913): `trader`, `thief`, `hunter`. Also the live setting `blocked_jobs`. |
-| `-max-jobs-per-ip` | `OPENSRO_MAX_JOBS_PER_IP` | 0 (off) | characters from one address that may wear a job suit at once (round 913); the next suit is refused, a suit already worn stays on. GM accounts count like everyone. Behind a proxy set `-proxy-trusted`, or every player has the proxy's address. Also the live setting `max_jobs_per_ip`. |
-| `-max-jobs-per-device` | `OPENSRO_MAX_JOBS_PER_DEVICE` | 0 (off) | the same per device (round 905's device id); a client without one is not limited. Also the live setting `max_jobs_per_device`. |
+| `-max-jobs-per-ip` | `OPENSRO_MAX_JOBS_PER_IP` | 0 (off) | characters from one address that may wear a job suit at once (round 913); the next suit is refused, a suit already worn stays on. GM accounts are exempt (the user's decision): neither limited nor counted. Behind a proxy set `-proxy-trusted`, or every player has the proxy's address. Also the live setting `max_jobs_per_ip`. |
+| `-max-jobs-per-device` | `OPENSRO_MAX_JOBS_PER_DEVICE` | 0 (off) | the same per device (round 905's device id); a client without one is not limited, GM accounts are exempt. Also the live setting `max_jobs_per_device`. |
 
 A bad value stops the server at startup with the reason; a non-numeric env value logs a WARN and
 keeps the default.

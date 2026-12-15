@@ -7521,9 +7521,10 @@ are the client's own (READ below).
 - **Decisions (OURS).**
   - A skill entry blocks the skill's **whole group** (every level, whichever level is named): the
     operator's "block Ghost Spear" means every level. A row with no group blocks only itself.
-  - Every rule applies to GM accounts too, the job limits included: round 905's per-address and
-    per-device login limits apply to staff (only the capacity and inspection exempt them), and a
-    job limit is that kind of limit.
+  - GM accounts are exempt from the job limits (the user's decision): a GM is never refused a
+    suit by them, and a GM's suit does not count against anyone else from the same address or
+    device. The staff check is the capacity's (the `-gm-accounts` list). The blocked skills,
+    items and jobs apply to GM accounts too.
   - "In a job" is wearing the suit (slot 8). The limits count, among the characters in the world
     in this process, those in a suit whose session comes from the same address (the PROXY-v2 real
     one) or the same device id. An unknown address or a client without a device id is never
@@ -7556,8 +7557,8 @@ are the client's own (READ below).
   `session/operatorrules913_test.go` over real sockets: a blocked skill used (the reply and its
   key, the event) and learned twice (two line-and-result pairs, SP unchanged), a blocked item (the
   bytes, nothing spent), a blocked job join (`{2,0x17,0x48}`, no fee; another kind joins), a
-  blocked job's suit, the limits per address and per device, a limit lowered live (the worn suit
-  kept, the next one refused), the test again at the end of the 10-second change, and a skill
+  blocked job's suit, the limits per address and per device (a GM neither refused nor counted
+  on either), a limit lowered live (the worn suit kept, the next one refused), the test again at the end of the 10-second change, and a skill
   group blocked by any of its levels; `cmd/server/operator913_test.go` (the flags, good and bad);
   client `operator_rules913_test.gd` (0x183e and the job codes raise a banner and a line).
 - **QA (a lane server with prod's flags, the real client through its own input, partybots).**
@@ -7572,6 +7573,8 @@ are the client's own (READ below).
     allowed.", the monster untouched.
   - `blocked_jobs=["trader"]`: the trader guild's join and Yes: the banner and the line "The
     requested order cannot be carried out.", the gold unchanged.
+  - The job-limit runs below were made before the GM exemption, when GM accounts still counted
+    (the QA client and partybots are GM accounts); the exemption itself is covered by the tests.
   - `max_jobs_per_ip=1`: a partybot thief from the same address in its suit; the client joined
     the traders, made its alias and put the trader suit on from the bag: refused, the line "Cannot
     equip job item." (0x18a3), the suit still in the bag. PATCH to 2: the same suit went on after

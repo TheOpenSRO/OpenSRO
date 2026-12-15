@@ -38,7 +38,7 @@ var maxJobsPerDeviceEnv, maxJobsPerDeviceEnvErr = envInt("OPENSRO_MAX_JOBS_PER_D
 var (
 	maxJobsPerIP = flag.Int("max-jobs-per-ip", maxJobsPerIPEnv,
 		"characters from one address that may wear a job suit at once; the next suit is refused. 0 is no limit. A suit already "+
-			"worn stays on; GM accounts count as everyone (env OPENSRO_MAX_JOBS_PER_IP; default 0)")
+			"worn stays on; GM accounts are exempt (env OPENSRO_MAX_JOBS_PER_IP; default 0)")
 	maxJobsPerDevice = flag.Int("max-jobs-per-device", maxJobsPerDeviceEnv,
 		"characters from one device (the client's device id) that may wear a job suit at once; 0 is no limit (env "+
 			"OPENSRO_MAX_JOBS_PER_DEVICE; default 0)")

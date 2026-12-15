@@ -150,7 +150,7 @@ the boot values (`server/README.md`).
 | `blocked_skills` | array of skill ids or code names (strings or whole numbers); `[]` or `null` = none | at most 4096 entries | `-blocked-skills` (round 913, a comma-separated list there). An entry blocks its **whole skill group**: name any level of a skill and every level is blocked, learned or used. Read at every skill use and learn |
 | `blocked_items` | array of item ids or code names | at most 4096 entries | `-blocked-items` (round 913), read at every item use |
 | `blocked_jobs` | array of `"trader"`, `"thief"`, `"hunter"` (or 1, 2, 3; `"robber"` = thief) | | `-blocked-jobs` (round 913), read at every job join and every job suit put on |
-| `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. Read when a suit goes on |
+| `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
 
 The answer shows a list in its canonical form: a decimal id as a number string (`"7001"`), a code
 name in capitals, a job kind by its name (`"thief"`), each once, in the order given. The state
@@ -168,13 +168,16 @@ What a player of a refused rule sees (round 913; `docs/WORLD_ISSUES.md` has the 
 - **A blocked item:** the item is not used (nothing is spent) and the client's own "The selected
   item is unusable." shows as a banner and a system line (code 0x183e).
 - **A blocked job:** the guild's join is refused with the client's own "The requested order
-  cannot be carried out." (0x4817, a banner and a line), and no fee is taken. A character already in that
-  job keeps it, but cannot put that job's suit on (0x18a3, the client's "Cannot equip job item.").
+  cannot be carried out." (0x4817, a banner and a line), and no fee is taken. A character
+  already in that job keeps it, but cannot put that job's suit on (0x18a3, the client's "Cannot equip job item.").
 - **A job limit reached:** the suit is not put on (0x18a3). Joining a job is never limited,
   because it puts no suit on. A character already wearing a suit when it logs in past the limit,
   or when the limit is lowered, keeps it: nobody is kicked or stripped, and the limit counts at
-  the next suit put on. GM accounts count and are limited like everyone, as the per-address
-  login limit is. An unknown address, or a client with no device id, is never limited. The count
+  the next suit put on. GM accounts are exempt (the user's decision): a GM is never refused a
+  suit by a job limit, and a GM's suit does not count against anyone else from the same address
+  or device (the staff are the `-gm-accounts` list, as for the capacity); the blocked skills,
+  items and jobs still apply to GMs. An unknown address, or a client with no device id, is never
+  limited. The count
   is this server process's own (a cluster's other world servers are not counted).
 
 The registry's `Validate` sets the ranges, and a refusal quotes it, for example

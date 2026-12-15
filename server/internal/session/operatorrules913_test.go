@@ -2,9 +2,9 @@ package session
 
 // Round 913: the operator's blocked skills, items and job kinds and the job
 // limits (operatorrules.go). Each refusal over a real socket with its answer
-// and its rule_refused event; the job limits per address and per device, a
-// suit already worn kept when the limit is lowered, and the test again when
-// the 10-second change ends.
+// and its rule_refused event; the job limits per address and per device (a
+// GM exempt: neither refused nor counted), a suit already worn kept when
+// the limit is lowered, and the test again when the 10-second change ends.
 // NEGATIVE: before round 913 every one of these actions goes through.
 
 import (
@@ -417,9 +417,8 @@ func (w *suitWorld913) drain(t *testing.T) {
 var wearLimit913 = (&EquipmentResult{Error: "UIIT_MSG_JOBITEM_WEAR_ERR_WEARLIMIT"}).Encode()
 
 // Per address (both test clients come from 127.0.0.1): the second suit is
-// refused 0x18a3 at the limit and taken under it. (GM accounts are limited
-// and counted as everyone, as round 905's per-address limit is: the rule
-// never asks.)
+// refused 0x18a3 at the limit and taken under it. GM accounts are exempt
+// (the user's decision): neither refused nor counted.
 func TestOperator913JobLimitIP(t *testing.T) {
 	w := startSuitWorld913(t)
 	place := feed913(t)
@@ -453,6 +452,28 @@ func TestOperator913JobLimitIP(t *testing.T) {
 	if got := w.wear(t); got != nil {
 		t.Fatalf("nobody else in a suit: % x", got)
 	}
+
+	// GM accounts are exempt (the user's decision). Bram in a suit again:
+	// with Bram a GM, his suit does not count against Aria.
+	jobStates.Store(w.bram, jobs.StateThief)
+	t.Cleanup(func() { SetStaffGate(nil) })
+	SetStaffGate(func(u string) bool { return u == "bob" })
+	if got := w.wear(t); got != nil {
+		t.Fatalf("a GM's suit counted: % x", got)
+	}
+	// With Aria the GM, she is not refused past the limit.
+	SetStaffGate(func(u string) bool { return u == "alice" })
+	if got := w.wear(t); got != nil {
+		t.Fatalf("a GM limited: % x", got)
+	}
+	if evs := ruleEvents913(place, RuleCodeJobLimitIP); len(evs) != 1 {
+		t.Fatalf("events past the first: %+v", evs)
+	}
+	// Nobody staff: the limit holds again.
+	SetStaffGate(nil)
+	if got := w.wear(t); !bytes.Equal(got, wearLimit913) {
+		t.Fatalf("the gate gone: % x", got)
+	}
 }
 
 // Per device: the same id counts across addresses, another does not, and a
@@ -481,6 +502,17 @@ func TestOperator913JobLimitDevice(t *testing.T) {
 	}
 	if evs := ruleEvents913(place, RuleCodeJobLimitIP); len(evs) != 0 {
 		t.Fatalf("the address limit (0) refused: %+v", evs)
+	}
+	// GM accounts are exempt (the user's decision): a GM's suit on the same
+	// device does not count, and a GM is not refused.
+	t.Cleanup(func() { SetStaffGate(nil) })
+	SetStaffGate(func(u string) bool { return u == "bob" })
+	if got := w.wear(t); got != nil {
+		t.Fatalf("a GM's suit counted on the device: % x", got)
+	}
+	SetStaffGate(func(u string) bool { return u == "alice" })
+	if got := w.wear(t); got != nil {
+		t.Fatalf("a GM limited by the device: % x", got)
 	}
 }
 

@@ -2734,6 +2734,9 @@ func main() {
 	gmGate := gm.ParseAccounts(*gmAccounts)
 	// Round 822: OpenSRO's own join-by-id is a GM account's only.
 	session.SetGuildJoinGate(gmGate.Allows)
+	// Round 913: GM accounts are exempt from the job limits (the user's
+	// decision): neither limited nor counted.
+	session.SetStaffGate(gmGate.Allows)
 	if names := gmGate.Names(); len(names) > 0 {
 		logger.Info("GM accounts enabled", "accounts", names)
 	} else {
