@@ -44,6 +44,9 @@ type MemStore struct {
 	// titles is each character's title (TitleStore, round 838); none is
 	// level 0.
 	titles map[int64]memTitle
+	// accountNames are the accounts' login names Search shows (round 923,
+	// SetAccountNames); nil none.
+	accountNames func(accountID int64) string
 }
 
 // NewMemStore returns an empty MemStore.

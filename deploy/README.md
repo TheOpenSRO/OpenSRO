@@ -1826,6 +1826,9 @@ a tool such as OpenFilter. It covers:
   facts (unique spawns and kills, player kills, exchanges, stall sales, high pluses, level-ups).
   The API only offers these primitives: a tool keeps its own policy (who gets what, and when),
   and the game needs no tool.
+- round 923: read-only views of characters (online or offline), their items and pets, the account and guild
+  storage, the guilds and the unions (round 923), and the list of optional route groups this
+  server offers (`GET /v1/capabilities`).
 
 The full reference, with every endpoint, error and field, is `docs/CONTROL_API.md`.
 
@@ -1837,6 +1840,7 @@ The full reference, with every endpoint, error and field, is `docs/CONTROL_API.m
 | `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (runtime-only) | keeps the API's setting overrides and notice schedule across restarts (written atomically, 0600). |
 | `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | how many of the newest events `GET /v1/events` keeps in memory (round 908), 1 to 1,000,000. Since round 921 the feed also carries the game's own facts; a busy server wants 50,000 or more (about 0.5 KiB each held). |
 | `-events-plus-min` | `OPENSRO_EVENTS_PLUS_MIN` | `5` | the lowest plus a successful reinforce reports as a `plus_reached` event (round 921), 1 to 250. A bad value stops the server (exit 2). |
+| `-control-disabled-routes` | `OPENSRO_CONTROL_DISABLED_ROUTES` | empty (none) | optional route groups to turn off (round 923), e.g. `characters.read,storage.read`; their routes answer 403. Live as the setting `control_disabled_routes`. |
 
 ```sh
 umask 077; printf 'panel:%s\n' "$(openssl rand -hex 32)" > /etc/opensro/control-tokens

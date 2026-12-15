@@ -125,6 +125,10 @@ type Deps struct {
 	ServerName  string
 	SilkChanged func(accountID int64, ch gm.SilkChange) bool
 	GiveItem    func(ctx context.Context, r ItemRequest) (ItemResult, error)
+
+	// Reads are the read routes' stores and the live hook (round 923,
+	// reads.go); nil turns those routes off.
+	Reads *Reads
 }
 
 // Config is the listener's.
@@ -194,6 +198,7 @@ func (s *Server) routes() {
 	add("/v1/message", endpoint{http.MethodPost: {"message", s.message}})
 	add("/v1/silk", endpoint{http.MethodPost: {"silk", s.silk}})
 	add("/v1/items", endpoint{http.MethodPost: {"items", s.items}})
+	s.routes923(add)
 	s.mux.Handle("/", s.serve(nil))
 }
 
@@ -290,6 +295,13 @@ func (s *Server) serve(e endpoint) http.Handler {
 			return
 		}
 		c.who = tok
+		// An optional group the operator turned off (round 923,
+		// capabilities.go) answers 403, whatever the method.
+		if g := groupByPattern[r.Pattern]; g != nil && groupDisabled(g.name) {
+			writeError(w, disabledRoute(g.name).(*apiError))
+			metrics.ControlRequest(g.name, "disabled")
+			return
+		}
 		if e == nil {
 			writeError(w, &apiError{http.StatusNotFound, "not_found", "no such endpoint: " + r.URL.Path})
 			metrics.ControlRequest("unknown", "not_found")
@@ -324,6 +336,8 @@ func (s *Server) serve(e endpoint) http.Handler {
 				switch {
 				case ae.status == http.StatusConflict:
 					result = "refused"
+				case ae.status == http.StatusNotFound:
+					result = "not_found"
 				case ae.status < 500:
 					result = "bad_request"
 				default:

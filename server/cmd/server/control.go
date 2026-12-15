@@ -152,6 +152,8 @@ func startControl(ctx context.Context, tokens []control.Token, st *control.State
 		ServerName:  serverName,
 		SilkChanged: session.ControlSilkChanged(hub, online),
 		GiveItem:    session.ControlGiveItem(hub, gmDeps.Inv, gmDeps.Items),
+		// Round 923: the read routes (internal/control/reads.go).
+		Reads: controlReads,
 	}, st)
 	if err != nil {
 		return err
