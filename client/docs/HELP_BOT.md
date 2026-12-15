@@ -64,8 +64,10 @@ mana_below = 30
 **[hunt]** -- fight monsters.
 
 - `monsters`: one monster's name, or `"any"` (the default).
-- `area = { x = -200.0, z = -880.0, radius = 250.0 }`: fight only inside this circle, and walk
-  back to its centre when it is empty.
+- `area = { x = 6452.0, y = 786.0, radius = 50.0 }`: fight only inside this circle, and walk
+  back to its centre when it is empty. `x` and `y` are the X and Y the minimap shows; the radius
+  is in the same units. (`x` and `z` instead of `x` and `y` give the centre in the map's own
+  units, ten to one of the minimap's, as oBot's own documents do.)
 - `skills = [{ id = 3 }, { id = 41, reuse_seconds = 4.0 }]`: skills to use on the monster, the
   preferred first, by their id in the game's skill table; `reuse_seconds` goes before the reuse
   time in the game files. Without any, the plain attack.
