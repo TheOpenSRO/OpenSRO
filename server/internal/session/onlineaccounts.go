@@ -4,6 +4,7 @@ import (
 	"net"
 	"sync"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 )
 
@@ -23,6 +24,8 @@ type OnlineAccounts struct {
 type onlineEntry struct {
 	sess *gateway.Session
 	ip   string
+	// device is the login's device id (round 905); zero for none.
+	device device.ID
 }
 
 // admitResult is what a login's admission found.
@@ -32,36 +35,60 @@ const (
 	admitted admitResult = iota
 	admitDuplicate
 	admitIPLimit
+	admitDeviceLimit
 )
+
+// admission is where a login comes from and the limits it meets: the
+// address and the per-IP limit (0 none; an unknown address "" is never
+// limited), the device and the per-device limit (round 905, OURS: 0 none;
+// a login without a device is never limited).
+type admission struct {
+	ip           string
+	maxPerIP     int
+	device       device.ID
+	maxPerDevice int
+}
 
 // NewOnlineAccounts returns an empty table.
 func NewOnlineAccounts() *OnlineAccounts {
 	return &OnlineAccounts{byAccount: map[int64]onlineEntry{}, bySession: map[uint64]int64{}}
 }
 
-// check reports whether accountID may come in from ip now: not already
-// online, and fewer than maxPerIP sessions from ip (maxPerIP 0: no limit;
-// an unknown ip "" is never limited). The order is GlobalManager's
-// (0x401b70: the duplicate first, then the IP count).
-func (o *OnlineAccounts) check(accountID int64, ip string, maxPerIP int) admitResult {
+// check reports whether accountID may come in as ad says now: not already
+// online, fewer than ad.maxPerIP sessions from its address, fewer than
+// ad.maxPerDevice from its device. The order is GlobalManager's (0x401b70:
+// the duplicate first, then the IP count); the device count comes last
+// (OURS).
+func (o *OnlineAccounts) check(accountID int64, ad admission) admitResult {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return o.checkLocked(accountID, ip, maxPerIP)
+	return o.checkLocked(accountID, ad)
 }
 
-func (o *OnlineAccounts) checkLocked(accountID int64, ip string, maxPerIP int) admitResult {
+func (o *OnlineAccounts) checkLocked(accountID int64, ad admission) admitResult {
 	if _, on := o.byAccount[accountID]; on {
 		return admitDuplicate
 	}
-	if maxPerIP > 0 && ip != "" {
+	if ad.maxPerIP > 0 && ad.ip != "" {
 		n := 0
 		for _, e := range o.byAccount {
-			if e.ip == ip {
+			if e.ip == ad.ip {
 				n++
 			}
 		}
-		if n >= maxPerIP {
+		if n >= ad.maxPerIP {
 			return admitIPLimit
+		}
+	}
+	if ad.maxPerDevice > 0 && !ad.device.IsZero() {
+		n := 0
+		for _, e := range o.byAccount {
+			if e.device == ad.device {
+				n++
+			}
+		}
+		if n >= ad.maxPerDevice {
+			return admitDeviceLimit
 		}
 	}
 	return admitted
@@ -70,13 +97,13 @@ func (o *OnlineAccounts) checkLocked(accountID int64, ip string, maxPerIP int) a
 // admit checks as check does and, when the account may come in, enters it
 // with sess in the same step, so two logins of one account racing cannot
 // both pass. A nil sess is checked and not entered (a decision-only test).
-func (o *OnlineAccounts) admit(accountID int64, sess *gateway.Session, ip string, maxPerIP int) admitResult {
+func (o *OnlineAccounts) admit(accountID int64, sess *gateway.Session, ad admission) admitResult {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if r := o.checkLocked(accountID, ip, maxPerIP); r != admitted || sess == nil {
+	if r := o.checkLocked(accountID, ad); r != admitted || sess == nil {
 		return r
 	}
-	o.byAccount[accountID] = onlineEntry{sess: sess, ip: ip}
+	o.byAccount[accountID] = onlineEntry{sess: sess, ip: ad.ip, device: ad.device}
 	o.bySession[sess.ID()] = accountID
 	return admitted
 }
@@ -85,7 +112,35 @@ func (o *OnlineAccounts) admit(accountID int64, sess *gateway.Session, ip string
 // front door that admits a login outside LoginService.Login (the retail
 // listener's agent connection). It reports whether it did.
 func (o *OnlineAccounts) Claim(accountID int64, sess *gateway.Session, remote net.Addr) bool {
-	return o.admit(accountID, sess, ipOf(remote), 0) == admitted
+	return o.admit(accountID, sess, admission{ip: ipOf(remote)}) == admitted
+}
+
+// Device is the device id accountID's login came with (round 905), if it is
+// online and came with one.
+func (o *OnlineAccounts) Device(accountID int64) (device.ID, bool) {
+	if o == nil {
+		return device.ID{}, false
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	e, ok := o.byAccount[accountID]
+	return e.device, ok && !e.device.IsZero()
+}
+
+// OnDevice lists the accounts logged in with dev now, in no order.
+func (o *OnlineAccounts) OnDevice(dev device.ID) []int64 {
+	if o == nil || dev.IsZero() {
+		return nil
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var out []int64
+	for id, e := range o.byAccount {
+		if e.device == dev {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // Release takes sess's account off the table, if sess is the one holding
@@ -145,7 +200,8 @@ func ipOf(addr net.Addr) string {
 // Rebind holds accountID's login on sess (round 869 lane W2: a character
 // moving between processes -- a remote session on the open world's host
 // while it plays elsewhere, its new stream's session when it comes back).
-// The address its per-IP count is kept under stays the login's.
+// The address its per-IP count is kept under stays the login's, and so does
+// its device (round 905).
 func (o *OnlineAccounts) Rebind(accountID int64, sess *gateway.Session) {
 	if o == nil || sess == nil {
 		return
@@ -153,14 +209,19 @@ func (o *OnlineAccounts) Rebind(accountID int64, sess *gateway.Session) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	ip := ""
+	var dev device.ID
 	if e, ok := o.byAccount[accountID]; ok {
 		delete(o.bySession, e.sess.ID())
 		ip = e.ip
+		dev = e.device
 	}
 	if ip == "" && !sess.Remote() {
 		ip = ipOf(sess.RemoteAddr())
 	}
-	o.byAccount[accountID] = onlineEntry{sess: sess, ip: ip}
+	if dev.IsZero() {
+		dev, _ = SessionDevice(sess)
+	}
+	o.byAccount[accountID] = onlineEntry{sess: sess, ip: ip, device: dev}
 	o.bySession[sess.ID()] = accountID
 }
 

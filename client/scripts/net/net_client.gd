@@ -1364,7 +1364,19 @@ func _poll_retail() -> void:
 				return
 
 func login(username: String, password: String) -> void:
+	_send_device_hello()
 	_send(Auth.OP_LOGIN, Auth.encode_credentials(username, password))
+
+## Round 905: this PC's device id for the server (DeviceId), sent on the
+## connection that logs in, just before the login, so the server's device
+## rules (a per-device limit, a device ban) meet it before the login is
+## decided. A server that predates it ignores it. The log shows only its tag.
+func _send_device_hello() -> void:
+	if _retail != null:
+		return
+	var id := DeviceId.for_server(server_host, server_port)
+	print("NetClient: device %s" % DeviceId.tag(id))
+	_send(DeviceId.OP_HELLO, DeviceId.encode_hello(id))
 
 ## Round 788: retail's 0x6102 on this project's own connection (LoginAckNet),
 ## answered by 0xA102 (gateway_login_result). The content id is the
@@ -1372,6 +1384,7 @@ func login(username: String, password: String) -> void:
 ## shard id 0: this server is one process with one shard and checks neither
 ## (OURS, docs/protocol/opcodes/login.md).
 func gateway_login(content_id: int, username: String, password: String, shard_id: int = 0) -> void:
+	_send_device_hello()
 	_send(LoginAckNet.OP_GATEWAY_LOGIN, LoginAckNet.encode_login(content_id, username, password, shard_id))
 
 func register_account(username: String, password: String) -> void:

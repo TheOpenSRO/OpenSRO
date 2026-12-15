@@ -78,6 +78,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
@@ -602,6 +603,9 @@ func connectAs(addr, user, name string, level int, kit session.LobbyRequest) (*b
 	if _, err := b.readSync(session.OpRegisterResult); err != nil {
 		return nil, err
 	}
+	if err := b.sendDeviceHello(); err != nil {
+		return nil, err
+	}
 	b.send(session.OpLogin, (&session.LoginRequest{Username: user, Password: pw}).Encode())
 	p, err := b.readSync(session.OpLoginResult)
 	if err != nil {
@@ -901,6 +905,22 @@ var botSilent bool
 var botWalk string
 var botWalkEvery time.Duration
 
+// botDevice is -device-id (round 905): the device id connectAs sends in a
+// device hello before its login; "" sends none.
+var botDevice string
+
+// sendDeviceHello sends botDevice's hello, when one is set.
+func (b *bot) sendDeviceHello() error {
+	if botDevice == "" {
+		return nil
+	}
+	id, err := device.ParseHex(botDevice)
+	if err != nil {
+		return fmt.Errorf("-device-id: %w", err)
+	}
+	return b.send(session.OpDeviceHello, device.EncodeHello(id))
+}
+
 // walkStep sends the destination move to waypoint n of botWalk.
 func (b *bot) walkStep(name string, n int) {
 	points := strings.Split(botWalk, ";")
@@ -1198,6 +1218,7 @@ func main() {
 	flag.StringVar(&botGuild.invite, "guild-invite", "", "bot (round 822): invite this character into its guild (0x70F3) once it is in view")
 	flag.DurationVar(&botGuild.inviteAfter, "guild-invite-after", 0, "bot (round 822): wait this long after first seeing the -guild-invite character before inviting it")
 	flag.DurationVar(&botGuild.expelAfter, "guild-expel-after", 0, "bot (round 822): expel the -guild-invite character (0x70F4) this long after it joins")
+	flag.StringVar(&botDevice, "device-id", "", "round 905: send this device id (64 hex characters) in a device hello (0x000B) just before the login, as a current client does; empty sends none, as an older client")
 	flag.StringVar(&botGMLines, "gm-lines", "", "bot (round 834): GM lines run once in the world, \";\"-separated (a GM account)")
 	flag.StringVar(&botMessengerTimed, "messenger-timed", "", "bot (round 895): letter / whisper / block steps at times after entry, \"5s=letter:Name:text;8s=whisper:Name:text;9s=block:Name;12s=list\"")
 	flag.StringVar(&botEmotes, "emotes", "", "bot (round 850): emotes at times after entry, \"5s=0;12s=6\" (0x3091 [byte])")

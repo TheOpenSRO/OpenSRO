@@ -28,7 +28,10 @@ const CLIENT_COMMANDS := ["help", "where", "log", "copy", "fps", "entities", "wi
 const GM_COMMANDS := ["tp", "goto", "give", "item", "avatar", "gold", "level", "heal", "spawn", "spawnunique", "kill", "damage", "durability", "sp", "mastery", "hwan", "notice", "invsize", "speed", "hurt", "afflict", "hour", "ban", "block", "unblock", "blockinfo", "chatban", "unchatban", "tradeban", "untradeban", "questblock", "jobexp", "jobweek", "guildlevel", "guildperm", "guildabsent", "guildgp", "union", "guildwar", "silk", "lottery", "academytime",
 	# Round 870: the instanced worlds' GM aids (OURS, the server's
 	# gameworlds_gm.go and fgw_gm.go), until now reachable only from a bot.
-	"instance", "fgw", "fgwtime", "fgwkill", "fgwpillar"]
+	"instance", "fgw", "fgwtime", "fgwkill", "fgwpillar",
+	# Round 905: a character's device id and the device bans (OURS, the
+	# server's gm/devices.go).
+	"device", "devban", "devunban", "devbans"]
 
 ## Set from the server's GM probe reply; decides whether help shows the GM
 ## line and its window shows the GM section.

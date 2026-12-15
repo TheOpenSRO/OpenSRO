@@ -3,6 +3,7 @@ package session
 import (
 	"strings"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -21,8 +22,19 @@ type GMSessions struct {
 // KickCharacter implements gm.Sessions. The name is matched exactly, then
 // without case (OURS; retail's lookup by name is the game server's).
 func (g GMSessions) KickCharacter(name string) (string, bool) {
-	if g.Hub == nil {
+	e, ok := g.findCharacter(name)
+	if !ok {
 		return "", false
+	}
+	_ = e.Session.Close()
+	return e.Name, true
+}
+
+// findCharacter is the in-world character named name, exactly and then
+// without case, with a session.
+func (g GMSessions) findCharacter(name string) (world.Entity, bool) {
+	if g.Hub == nil {
+		return world.Entity{}, false
 	}
 	e, ok := findByNameCluster(g.Hub, name)
 	if !ok {
@@ -34,10 +46,31 @@ func (g GMSessions) KickCharacter(name string) (string, bool) {
 		}
 	}
 	if !ok || e.Session == nil {
-		return "", false
+		return world.Entity{}, false
 	}
-	_ = e.Session.Close()
-	return e.Name, true
+	return e, true
+}
+
+// CharacterDevice implements gm.DeviceControl (round 905): the in-world
+// character's name, account and its login's device id -- the logged-in
+// table's, which follows the login across processes, else its session's.
+func (g GMSessions) CharacterDevice(name string) (string, int64, device.ID, bool) {
+	e, ok := g.findCharacter(name)
+	if !ok {
+		return "", 0, device.ID{}, false
+	}
+	acc, _ := AuthenticatedAccountID(e.Session)
+	dev, has := g.Online.Device(acc)
+	if !has {
+		dev, _ = SessionDevice(e.Session)
+	}
+	return e.Name, acc, dev, true
+}
+
+// DeviceAccounts implements gm.DeviceControl: the accounts logged in with
+// dev now.
+func (g GMSessions) DeviceAccounts(dev device.ID) []int64 {
+	return g.Online.OnDevice(dev)
 }
 
 // KickAccount implements gm.Sessions.

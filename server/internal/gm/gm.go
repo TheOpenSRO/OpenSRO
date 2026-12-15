@@ -32,6 +32,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
@@ -261,6 +262,11 @@ type Deps struct {
 	AccountLookup account.AccountLookup
 	IsGMAccount   func(username string) bool
 	Now           func() time.Time
+	// Round 905, devices.go: /device, /devban, /devunban and /devbans.
+	// Devices finds an online character's device (the session layer's
+	// GMSessions); DeviceBans is the ban list. nil refuses them.
+	Devices    DeviceControl
+	DeviceBans device.Store
 	// Guilds is what /guildlevel raises (round 814, a test tool); nil
 	// refuses it.
 	Guilds guild.Store
@@ -324,7 +330,7 @@ const MaxSpawn = 20
 
 // Help is the one-line list of server-side commands, what the client shows
 // a GM. Kept here so the list and the dispatcher cannot drift apart.
-const Help = "GM: /tp <x> <z>, /goto <zone|monster>, /give <item id> [qty] [plus], /item <slot> plus|var|quality|opt|adv|clear ..., /avatar [spirit <bag slot> <seconds|0>], /gold <n>, /level <n>, /heal, /spawn <monster> [n], /spawnunique <id|name>, /kill, /damage <n> [id], /durability <slot> <n>, /sp <n>, /mastery <id> <level>, /hwan <0-5>, /notice <text>, /invsize [1-96|default], /speed [x|off], /hurt <hp> [mp], /afflict <code> <values...>, /hour <0-23>, /ban <name>, /block <name|@account> <30m|12h|7d|forever> [reason], /unblock <name|@account>, /blockinfo <name|@account>, /chatban|/tradeban <name|@account> <30m|12h|7d|forever> [reason], /unchatban|/untradeban <name|@account>, /questblock <name> <mask>|clear, /jobexp <n>, /jobweek, /guildlevel <1-5>, /guildperm <member> <mask>, /guildabsent <member> <days>, /guildgp <n>, /union <guild>|leave|expel <guild>, /silk <n> [own|gift|point], /lottery [draw [prize]]"
+const Help = "GM: /tp <x> <z>, /goto <zone|monster>, /give <item id> [qty] [plus], /item <slot> plus|var|quality|opt|adv|clear ..., /avatar [spirit <bag slot> <seconds|0>], /gold <n>, /level <n>, /heal, /spawn <monster> [n], /spawnunique <id|name>, /kill, /damage <n> [id], /durability <slot> <n>, /sp <n>, /mastery <id> <level>, /hwan <0-5>, /notice <text>, /invsize [1-96|default], /speed [x|off], /hurt <hp> [mp], /afflict <code> <values...>, /hour <0-23>, /ban <name>, /block <name|@account> <30m|12h|7d|forever> [reason], /unblock <name|@account>, /blockinfo <name|@account>, /device <name>, /devban <name> <30m|12h|7d|forever> [reason], /devunban <tag|name>, /devbans, /chatban|/tradeban <name|@account> <30m|12h|7d|forever> [reason], /unchatban|/untradeban <name|@account>, /questblock <name> <mask>|clear, /jobexp <n>, /jobweek, /guildlevel <1-5>, /guildperm <member> <mask>, /guildabsent <member> <days>, /guildgp <n>, /union <guild>|leave|expel <guild>, /silk <n> [own|gift|point], /lottery [draw [prize]]"
 
 // Run executes one command line for actor. The leading slash is optional;
 // the first word is the command. The caller has already checked the gate.
@@ -393,6 +399,14 @@ func (d *Deps) Run(ctx context.Context, actor Actor, line string) Result {
 		res = d.unblock(ctx, args)
 	case "blockinfo":
 		res = d.blockInfo(ctx, args)
+	case "device":
+		res = d.deviceInfo(ctx, args)
+	case "devban":
+		res = d.devBan(ctx, actor, line, args)
+	case "devunban":
+		res = d.devUnban(ctx, args)
+	case "devbans":
+		res = d.devBans(ctx)
 	case "chatban":
 		res = d.restrict(ctx, actor, line, args, chatBan)
 	case "unchatban":

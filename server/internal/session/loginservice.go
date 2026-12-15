@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
@@ -27,6 +28,9 @@ type LoginAttempt struct {
 	// service marks it authenticated and remembers it for the account until
 	// it ends ("already connected"). nil only in tests that check a decision.
 	Session *gateway.Session
+	// Device is the client's device id (round 905, OpDeviceHello); zero for
+	// none. Login takes Session's when it is zero.
+	Device device.ID
 }
 
 // LoginOutcome is the service's decision: the 0xA102 the client is sent
@@ -38,7 +42,22 @@ type LoginOutcome struct {
 	Ack     LoginAck
 	Account *account.Account
 	Close   bool
+	// why names a refusal the Ack alone does not tell apart (round 905: the
+	// device rules answer with codes other refusals use too); "" otherwise.
+	why string
 }
+
+// The device refusals' result labels (round 905): the login line's result,
+// opensro_logins_total's label, and LegacyReason's key.
+const (
+	resultDeviceRequired = "device_required"
+	resultDeviceBanned   = "device_banned"
+	resultDeviceLimit    = "device_limit"
+)
+
+// DefaultDeviceBanReason is a device ban's reason when the GM gives none
+// (OURS).
+const DefaultDeviceBanReason = "This PC is blocked by a game master."
 
 // The login rules' defaults (round 788).
 const (
@@ -88,6 +107,14 @@ type LoginRules struct {
 	// MaxPerIP is how many accounts may be logged in from one address at once
 	// (retail's `MaxUserForNonePCBangIP`); 0 is no limit (OURS default: off).
 	MaxPerIP int
+	// MaxPerDevice is how many accounts may be logged in from one device id
+	// at once (round 905, OURS); 0 is no limit. A login without a device id
+	// is never counted.
+	MaxPerDevice int
+	// RequireDevice refuses a login whose client sent no device id (round
+	// 905, OURS; default off: an older client is "an unknown device" and
+	// let in).
+	RequireDevice bool
 }
 
 func (r LoginRules) tolerance() int {
@@ -130,6 +157,8 @@ type LoginService struct {
 	// nil turns both off (tests, tools).
 	Online *OnlineAccounts
 	Rules  LoginRules
+	// Devices is the device ban list (round 905); nil bans no device.
+	Devices device.Store
 	// Now is the clock; nil is time.Now. Location is the zone the block's end
 	// time is written in on the wire; nil is time.Local (the gateway sends
 	// the database's datetime as stored, the server's local time).
@@ -174,18 +203,60 @@ func loginRefusal(code uint8, close bool) LoginOutcome {
 }
 
 // Login decides one attempt, counts it (opensro_logins_total) and logs it:
-// one line per decision, "login" with the account, the client's IP and the
-// result (never the password).
+// one line per decision, "login" with the account, the client's IP, the
+// result (never the password) and, last so the fields before keep their
+// order for whoever reads the log, the device id's tag (round 905: the first
+// 12 hex characters, "-" for none).
 func (s *LoginService) Login(ctx context.Context, a LoginAttempt) LoginOutcome {
+	if a.Device.IsZero() {
+		a.Device, _ = SessionDevice(a.Session)
+	}
 	out := s.login(ctx, a)
-	result := loginResultLabel(out.Ack)
+	result := out.why
+	if result == "" {
+		result = loginResultLabel(out.Ack)
+	}
 	metrics.LoginResult(result)
 	lvl := slog.LevelInfo
-	if !out.Ack.OK && out.Ack.Code == LoginErrFailed {
-		lvl = slog.LevelWarn
+	if !out.Ack.OK && out.Ack.Code == LoginErrFailed && out.why == "" {
+		lvl = slog.LevelWarn // a store failure, not a rule's refusal
 	}
-	s.logger().Log(ctx, lvl, "login", "account", a.Username, "ip", ipOf(a.Remote), "result", result)
+	s.logger().Log(ctx, lvl, "login", "account", a.Username, "ip", ipOf(a.Remote), "result", result, "device", a.Device.Tag())
 	return out
+}
+
+// deviceGate is the device rules a login meets before its password is
+// checked (round 905, OURS), so a banned device learns nothing about an
+// account and costs no password count: no device id under -require-device-id
+// is [2,6] and closed (an older client shows its generic "(C7)"); a banned
+// device is [2,2,1, reason, end] -- the original's own block message, the
+// one an account block shows (READ, LoginBlockPunished) -- and closed.
+func (s *LoginService) deviceGate(ctx context.Context, dev device.ID, now time.Time) (LoginOutcome, bool) {
+	if dev.IsZero() {
+		if s.Rules.RequireDevice {
+			out := loginRefusal(LoginErrFailed, true)
+			out.why = resultDeviceRequired
+			return out, true
+		}
+		return LoginOutcome{}, false
+	}
+	if s.Devices == nil {
+		return LoginOutcome{}, false
+	}
+	b, banned, err := s.Devices.ActiveBan(ctx, dev, now)
+	if err != nil {
+		s.logger().Warn("login: the device ban list failed", "device", dev.Tag(), "err", err)
+		return loginRefusal(LoginErrFailed, false), true
+	}
+	if !banned {
+		return LoginOutcome{}, false
+	}
+	reason := b.Reason
+	if reason == "" {
+		reason = DefaultDeviceBanReason
+	}
+	ack := s.blockedAck(account.Punishment{Guide: reason, BeginAt: b.BeginAt, EndAt: b.EndAt})
+	return LoginOutcome{Ack: ack, Close: true, why: resultDeviceBanned}, true
 }
 
 // loginResultLabel is a decision's result label: "ok" or the refusal.
@@ -235,6 +306,9 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 			return loginRefusal(LoginErrAlreadyConnected, false)
 		}
 	}
+	if out, refused := s.deviceGate(ctx, a.Device, now); refused {
+		return out
+	}
 
 	acc, err := s.Accounts.Authenticate(ctx, a.Username, a.Password)
 	switch {
@@ -269,9 +343,9 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 
 	// GlobalManager's admission (0xA200); the gateway disconnects after
 	// every refusal (READ 0x405e1d).
-	ip := ipOf(a.Remote)
+	ad := admission{ip: ipOf(a.Remote), maxPerIP: s.Rules.MaxPerIP, device: a.Device, maxPerDevice: s.Rules.MaxPerDevice}
 	if s.Online != nil {
-		if r := s.Online.check(acc.ID, ip, s.Rules.MaxPerIP); r != admitted {
+		if r := s.Online.check(acc.ID, ad); r != admitted {
 			return admitRefusal(r)
 		}
 	}
@@ -281,7 +355,7 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 		return LoginOutcome{Ack: LoginAck{Code: LoginErrBlocked, BlockKind: LoginBlockInspection}, Close: true}
 	}
 	if s.Online != nil {
-		if r := s.Online.admit(acc.ID, a.Session, ip, s.Rules.MaxPerIP); r != admitted {
+		if r := s.Online.admit(acc.ID, a.Session, ad); r != admitted {
 			return admitRefusal(r) // lost a race since the check
 		}
 	}
@@ -300,8 +374,16 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 }
 
 func admitRefusal(r admitResult) LoginOutcome {
-	if r == admitIPLimit {
+	switch r {
+	case admitIPLimit:
 		return loginRefusal(LoginErrIPLimit, true)
+	case admitDeviceLimit:
+		// Round 905 (OURS): the per-IP limit's [2,8], the original's
+		// nearest "too many from here" -- its client words it as the address's
+		// (UIO_MSG_ERROR_CONTENT_FAIL_INSUFFICIENT_IP).
+		out := loginRefusal(LoginErrIPLimit, true)
+		out.why = resultDeviceLimit
+		return out
 	}
 	return loginRefusal(LoginErrAlreadyConnected, true)
 }
@@ -424,6 +506,14 @@ func LegacyReason(out LoginOutcome) string {
 	a := out.Ack
 	if a.OK {
 		return ""
+	}
+	switch out.why {
+	case resultDeviceRequired:
+		return "this server needs a newer client: please update the game"
+	case resultDeviceLimit:
+		return "too many accounts are connected from this PC"
+	case resultDeviceBanned:
+		return "this PC is blocked: " + a.BlockReason + " (until " + a.BlockEnd.Format("2006-01-02 15:04:05") + ")"
 	}
 	switch a.Code {
 	case LoginErrPassword:

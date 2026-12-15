@@ -10,6 +10,12 @@ class_name CharacterLockDevice
 ## it holds nothing secret (its own header says so); the token is a key to
 ## the account's PIN. One token per server (host:port), so one server never
 ## learns another's. Never printed.
+##
+## Round 905: the device id (DeviceId) is derived from this token one way, so
+## the token is now made at the first login to a server, not only when "Remember
+## this PC" is ticked. The status request then always carries it; the server
+## lets only a token the account remembers past the PIN, so a token that was
+## never remembered changes nothing there.
 
 const PATH := "user://character_lock.cfg"
 const SECTION := "devices"

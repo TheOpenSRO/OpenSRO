@@ -1694,9 +1694,17 @@ read from its gateway and GlobalManager (docs/protocol/opcodes/login.md, "The lo
 | `-login-failure-block-min` | `OPENSRO_LOGIN_FAILURE_BLOCK_MIN` | 10 | minutes the automatic login block lasts after that (0-525600; 0 raises none, as the reference package's server.cfg has it). Retail's `LoginFailureBlockTimeMin`, code default 10. |
 | `-login-punishment-guide` | `OPENSRO_LOGIN_PUNISHMENT_GUIDE` | "Too many wrong passwords. Please try again later." | the reason the automatic block shows the player, under retail's "Account Ban Reason:" (1-511 bytes). Retail's `LoginPunishmentGuide`. |
 | `-max-users-per-ip` | `OPENSRO_MAX_USERS_PER_IP` | 0 (off) | accounts logged in from one address at once; past it the login is refused with retail's "insufficient IP" message and the connection closed. Retail's `MaxUserForNonePCBangIP`. Leave it off for a LAN party or a bot swarm (`server/cmd/swarm` logs everything in from one address). Behind a proxy every player has the proxy's address unless `-proxy-trusted` is set ("Behind a proxy" below). |
+| `-max-accounts-per-device` | `OPENSRO_MAX_ACCOUNTS_PER_DEVICE` | 0 (off) | accounts logged in from one PC at once (round 905). A current client sends an opaque device id just before its login (`docs/protocol/device_id.md`); past the limit the login is refused with the per-address message above and the connection closed. A client without an id (older than round 905, or the original client) is never counted. The id is whatever the client says: a modified client can send any. |
+| `-require-device-id` | `OPENSRO_REQUIRE_DEVICE_ID` | off | refuse a login whose client sent no device id, with the generic "Failed to connect to server.(C7)" (round 905). Turn it on only once players have a client from round 905 or later; it also shuts out the original client on the retail listener. |
 
 A bad value stops the server at startup with the reason; a non-numeric env value logs a WARN and
 keeps the default.
+
+Device bans (round 905) are set from the GM console -- `/devban <character> <duration> [reason]`,
+`/devunban`, `/device`, `/devbans` (`docs/DEBUG_TOOLS.md`) -- and kept in the `device_bans` table,
+which the server creates at startup. With OpenFilter in front, add `0x000B` (the device id) to its
+`pre_login_opcodes` before players get a client from round 905, or the filter disconnects them
+at login.
 
 What a player meets:
 

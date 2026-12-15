@@ -43,6 +43,10 @@ const decodeSurfaceNote = "Decode* in internal/session is the wire-decoding surf
 // with the reason. An entry here is a claim that the code is knowledge rather
 // than a gap -- the same contract as unwired_test.go's parked list.
 var knownOrphans = map[string]string{
+	// Round 905: the client derives the device id (client/scripts/net/
+	// device_id.gd); the server only receives one. FromToken states the
+	// derivation in Go for the shared test vector.
+	"FromToken": "round 905: the client's device id derivation, stated in Go; device/device_test.go checks the vector the client test checks too.",
 	// Round 897: the job-PvP refusal with murder off, the form the round
 	// 802-844 tables test; the server calls AttackCodeWith.
 	"AttackCode": "round 897: jobs.AttackCodeWith with Murder{} -- the job-PvP tables' form; session/jobpvp.go calls AttackCodeWith.",

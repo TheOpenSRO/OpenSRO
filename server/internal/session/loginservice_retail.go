@@ -43,7 +43,9 @@ var (
 // shows the same "(C10)" for 2 and 3, READ 0x4cf7a0).
 func (s *LoginService) AdmitSession(sess *gateway.Session, acc *account.Account) error {
 	if s.Online != nil {
-		switch s.Online.admit(acc.ID, sess, ipOf(sess.RemoteAddr()), s.Rules.MaxPerIP) {
+		// The original client sends no device id (round 905): never counted
+		// per device.
+		switch s.Online.admit(acc.ID, sess, admission{ip: ipOf(sess.RemoteAddr()), maxPerIP: s.Rules.MaxPerIP}) {
 		case admitDuplicate:
 			return ErrAlreadyConnected
 		case admitIPLimit:

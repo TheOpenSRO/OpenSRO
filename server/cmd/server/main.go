@@ -1403,6 +1403,9 @@ func main() {
 		}
 	}
 	loginRules, err := loginRulesFrom(*loginTolerance, *loginBlockMin, *maxPerIP, *loginGuide)
+	if err == nil {
+		err = applyDeviceRules(&loginRules, logger) // round 905, device.go
+	}
 	if err != nil {
 		logger.Error("login rules", "err", err)
 		os.Exit(2)
@@ -2747,8 +2750,12 @@ func main() {
 	// The login rules (round 788): every front door's, the logged-in table
 	// the GM console's /block reaches an account through.
 	loginService := &session.LoginService{Accounts: accounts, Status: serverStatus, Staff: gmGate.Allows,
-		Online: session.NewOnlineAccounts(), Rules: loginRules, Logger: logger}
-	gmDeps.Sessions = session.GMSessions{Hub: hub, Online: loginService.Online}
+		Online: session.NewOnlineAccounts(), Rules: loginRules, Logger: logger,
+		Devices: deviceBans(accounts, loginRules, logger)}
+	gmSessions := session.GMSessions{Hub: hub, Online: loginService.Online}
+	gmDeps.Sessions = gmSessions
+	// Round 905: /device, /devban, /devunban, /devbans (gm/devices.go).
+	gmDeps.Devices, gmDeps.DeviceBans = gmSessions, loginService.Devices
 	// Round 869 lane W2: what a character carries to another process, and
 	// -role world's cluster (cluster.go).
 	session.SetLoginOnline(loginService.Online)
@@ -2900,6 +2907,9 @@ func main() {
 		// (round 788): the old 0x0001 with its reason string, and retail's
 		// 0x6102 -> 0xA102 on our framing. Inspection and a full server turn
 		// a login away there, the GM accounts passing both (round 679).
+		// Round 905: the device id a current client sends just before its
+		// login (session/device.go), kept for the login's device rules.
+		session.DeviceHelloHandler(logger),
 		session.LoginHandlerFor(loginService),
 		session.GatewayLoginHandler(loginService),
 		session.RegisterHandler(registerer),
