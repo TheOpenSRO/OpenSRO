@@ -132,6 +132,7 @@ func startControl(ctx context.Context, tokens []control.Token, st *control.State
 		DeviceOwner:   session.ControlDeviceOwner(hub, online),
 		Schedule:      sched,
 		Events:        events.Default,
+		Reads:         controlReads,
 	}, st)
 	if err != nil {
 		return err

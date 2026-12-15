@@ -171,6 +171,10 @@ type Settings struct {
 	// Checked when a suit goes on; one already worn stays on.
 	MaxJobsPerIP     int
 	MaxJobsPerDevice int
+
+	// ControlDisabledRoutes are the control API's optional route groups the
+	// operator turned off (round 923, OURS; control923.go). Empty by default.
+	ControlDisabledRoutes List
 }
 
 // Default is every setting at today's behaviour.
@@ -275,6 +279,7 @@ func (s Settings) Validate() error {
 		botPolicyOK(s.BotPolicy),
 		intOK("max bots per ip", s.MaxBotsPerIP, 0, MaxMaxPlayers),
 		operatorOK(s),
+		routeListOK(s.ControlDisabledRoutes),
 	)
 	return errors.Join(errs...)
 }

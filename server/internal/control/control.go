@@ -113,6 +113,9 @@ type Deps struct {
 	Events *events.Log
 	// Now is the clock (nil time.Now).
 	Now func() time.Time
+	// Reads are the read routes' stores and the live hook (round 923,
+	// reads.go); nil turns those routes off.
+	Reads *Reads
 }
 
 // Config is the listener's.
@@ -177,6 +180,7 @@ func (s *Server) routes() {
 	add("/v1/unban", endpoint{http.MethodPost: {"unban", s.unban}})
 	add("/v1/bans", endpoint{http.MethodGet: {"bans", s.bans}})
 	add("/v1/events", endpoint{http.MethodGet: {"events", s.events}})
+	s.routes923(add)
 	s.mux.Handle("/", s.serve(nil))
 }
 
@@ -273,6 +277,13 @@ func (s *Server) serve(e endpoint) http.Handler {
 			return
 		}
 		c.who = tok
+		// An optional group the operator turned off (round 923,
+		// capabilities.go) answers 403, whatever the method.
+		if g := groupByPattern[r.Pattern]; g != nil && groupDisabled(g.name) {
+			writeError(w, disabledRoute(g.name).(*apiError))
+			metrics.ControlRequest(g.name, "disabled")
+			return
+		}
 		if e == nil {
 			writeError(w, &apiError{http.StatusNotFound, "not_found", "no such endpoint: " + r.URL.Path})
 			metrics.ControlRequest("unknown", "not_found")
