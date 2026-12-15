@@ -619,6 +619,10 @@ var crest_cache := CrestCache.new()
 ## Round 838 (OURS): the service scrolls' messages -- the service lines, the
 ## plate colours, the rename at character select (ServiceNet).
 var service := ServiceNet.new()
+
+## Round 904: the logout countdown (LogoutNet): the System menu's Exit and
+## Restart ask the server, which counts down and answers 0x300A.
+var logout := LogoutNet.new()
 ## Round 838: the characters' titles -- retail's hwan level (0x30DF and the
 ## spawn record) and the OURS custom title's text (TitleNet).
 var titles := TitleNet.new()
@@ -1140,6 +1144,7 @@ func _passes_group(p: Packet) -> bool:
 				StallNet.OP_ENTER_RESULT, StallNet.OP_BUY_RESULT, StallNet.OP_LEAVE_RESULT, StallNet.OP_UPDATE_RESULT, \
 				StallNet.OP_EVENT, StallNetworkNet.OP_SEARCH_RESULT, StallNetworkNet.OP_LEAVE_RESULT, \
 				StallNetworkNet.OP_BUY_RESULT, PunishNet.OP_RESTRICTION, \
+				LogoutNet.OP_RESPONSE, LogoutNet.OP_CANCEL_RESPONSE, LogoutNet.OP_DONE, \
 				FriendNet.OP_DELETE_RESULT, FriendNet.OP_LIST, FriendNet.OP_PUSH, GmNet.OP_COMMAND_RESULT, OP_UNSTUCK_RESULT, \
 				AlchemyNet.OP_REINFORCE_RESULT, AlchemyNet.OP_STONE_RESULT, AutoPotionNet.OP_CONFIG, \
 				GameClock.OP_POSITION, GameClock.OP_UPDATE, AvatarNet.OP_LIST, AvatarNet.OP_GRANT_ACK, AvatarNet.OP_ITEM_STATE, \
@@ -2184,6 +2189,9 @@ func _init() -> void:
 	# Round 838 (OURS): the service scrolls' lines, plate colours and rename.
 	service.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
 	service.register_with(self)
+	# Round 904: the logout countdown.
+	logout.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
+	logout.register_with(self)
 	# Round 838: 0x30DF and the custom title's text.
 	titles.register_with(self)
 	guild_data.changed.connect(func() -> void:

@@ -1135,6 +1135,11 @@ func refusal_text(code: int, target: String) -> String:
 			return group_refusal(TYPE_ACADEMY)
 		0xf003:
 			return "No global chatting item in that slot."
+		0xf005:
+			# Round 904: the server's global-chat level minimum, in the
+			# words of the item-use refusal it stands for (0x186c).
+			return _text("UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM",
+				"The selected item is unusable because your character's level is too low.")
 	return ""
 
 ## Whether the player is typing, so the world should not treat their keys as

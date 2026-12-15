@@ -2786,8 +2786,12 @@ func _try_initialize_pk2_ui() -> void:
 	# logged, the same detach is read as applying. Round 564 reworded this: the
 	# earlier parenthetical, that the engine "replaces a pending scene" and
 	# the first instance was already freed, was an unmeasured claim.
-	_hud_panels.system_restart_requested.connect(func(): NetClient.disconnect_from_server())
-	_hud_panels.system_exit_requested.connect(func(): get_tree().quit())
+	# Round 904: Exit and Restart ask the server's logout countdown
+	# (LogoutNet, _request_logout); its 0x300A then quits or takes this
+	# instance to Login through _on_disconnected, as before.
+	_hud_panels.system_restart_requested.connect(func(): _request_logout(LogoutNet.MODE_RESTART))
+	_hud_panels.system_exit_requested.connect(func(): _request_logout(LogoutNet.MODE_EXIT))
+	_setup_logout()
 	_hud_panels.system_help_requested.connect(func():
 		_hud_panels.close("system")
 		if _help_window != null:
@@ -28323,7 +28327,11 @@ func _on_chat_result(r: ChatNet.Result) -> void:
 			if _hud_whole_chat != null and _hud_whole_chat.visible:
 				_hud_whole_chat.set_count(maxi(0, _hud_whole_chat.count - 1))
 		elif _hud_chat != null:
-			_log_system(_hud_chat.refusal_text(r.code, ""))
+			# Round 904: a code with no line of its own (the server's own
+			# rules) prints nothing here; their text came as a service line.
+			var refused_line: String = _hud_chat.refusal_text(r.code, "")
+			if refused_line != "":
+				_log_system(refused_line)
 		return
 	if _hud_chat != null:
 		_hud_chat.on_result(r.ok, r.type, r.index, r.code, r.target)
@@ -28835,6 +28843,82 @@ func _refresh_command_tooltip() -> void:
 ## Feeds OPENSRO_QA_COMMANDS through the console -- the same parser the chat
 ## uses -- printing a "QA COMMAND:" marker per line so the log pairs each with
 ## its reply. Called from the QA tick block once the world has settled.
+## Round 904: the logout countdown's client side (LogoutNet; c:0x780fe0's
+## timer). Each second left is UIIT_MSG_LOGOUT_REMAIN_TIME on the warning
+## banner and as a system line, as the original's client shows it.
+var _logout_timer: Timer = null
+
+func _setup_logout() -> void:
+	var l: LogoutNet = NetClient.logout
+	l.reset()
+	l.started.connect(_on_logout_started)
+	l.refused.connect(_on_logout_refused)
+	l.cancelled.connect(_on_logout_cancelled)
+	l.done.connect(_logout_leave)
+	_logout_timer = Timer.new()
+	_logout_timer.wait_time = 1.0
+	_logout_timer.timeout.connect(_on_logout_tick)
+	add_child(_logout_timer)
+
+## Exit (1) or Restart (2) from the System menu: 0x7005. A server that does
+## not answer within LogoutNet.ANSWER_WAIT_MS is left at once (OURS).
+func _request_logout(mode: int) -> void:
+	print("LOGOUT: request mode %d" % mode)
+	NetClient.logout.request(mode)
+	get_tree().create_timer(LogoutNet.ANSWER_WAIT_MS / 1000.0 + 0.05).timeout.connect(_on_logout_wait_over)
+
+func _on_logout_wait_over() -> void:
+	var m := NetClient.logout.unanswered()
+	if m != 0:
+		print("LOGOUT: no answer; leaving (mode %d)" % m)
+		_logout_leave(m)
+
+func _logout_line(seconds: int) -> void:
+	var text := LogoutNet.remain_line(_resolve_any_text(LogoutNet.REMAIN_KEY, LogoutNet.REMAIN_TEXT), seconds)
+	_show_banner("warning", text)
+	_log_system(text)
+
+func _on_logout_started(seconds: int, mode: int) -> void:
+	print("LOGOUT: countdown %d s mode %d" % [seconds, mode])
+	_logout_line(seconds)
+	if _logout_timer != null:
+		_logout_timer.start()
+
+func _on_logout_tick() -> void:
+	var n := NetClient.logout.tick()
+	if n <= 0:
+		_logout_timer.stop()
+	if n > 0:
+		_logout_line(n)
+
+func _on_logout_refused(code: int) -> void:
+	print("LOGOUT: refused 0x%x" % code)
+	var k := LogoutNet.refusal_key(code)
+	if k.is_empty():
+		return
+	var text := _resolve_any_text(String(k[0]), String(k[1]))
+	_show_banner("warning", text)
+	_log_system(text)
+
+func _on_logout_cancelled() -> void:
+	print("LOGOUT: cancelled")
+	if _logout_timer != null:
+		_logout_timer.stop()
+	var text := _resolve_any_text(LogoutNet.CANCEL_KEY, LogoutNet.CANCEL_TEXT)
+	_show_banner("warning", text)
+	_log_system(text)
+
+## 0x300A (or no answer): Exit closes the game, Restart goes back to the
+## login screen (MEASURED: the original's client reconnects to its login).
+func _logout_leave(mode: int) -> void:
+	print("LOGOUT: leaving, mode %d" % mode)
+	if _logout_timer != null:
+		_logout_timer.stop()
+	if mode == LogoutNet.MODE_EXIT:
+		get_tree().quit()
+	else:
+		NetClient.disconnect_from_server()
+
 ## Raises a centre-screen banner for a line of `kind` on the instance the
 ## original uses for it (HudNotice.style_for_kind: GDR_NOTICE for the GM
 ## notice, GDR_WARNING_WND for the rest; round 703).
@@ -31351,6 +31435,10 @@ func _issue_walk(point: Vector3) -> String:
 		return "stand"
 	if _own_move_blocked():
 		return "ignore"
+	# Round 904: a walk ordered while the logout countdown runs cancels it
+	# first (c:0x78f9be: 0x7006, then the move -- MEASURED in that order).
+	if NetClient.logout.counting():
+		NetClient.logout.cancel()
 	# Round 846: whether the walk in effect is an approach (its point re-aims
 	# every tick; the click below supersedes it rather than meeting its point).
 	var was_approach := not _pending_attack.is_empty() or not _pending_friend_cast.is_empty() \
