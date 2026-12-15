@@ -2926,6 +2926,8 @@ func _try_initialize_pk2_ui() -> void:
 			_hud_worldmap.toggle())
 	# Escape closes it too (HudPanels._escape_close has the client's order).
 	_hud_panels.world_map = _hud_worldmap
+	# Round 899: and the Free PvP Status window (FreePvpUi.escape_close).
+	_hud_panels.free_pvp_ui = _free_pvp_ui
 
 	# The chat window, bottom-left where its registry entry puts it. This
 	# retires the developer chat box: the authored window is the same two
@@ -15587,6 +15589,8 @@ func _wire_free_pvp() -> void:
 	_free_pvp_ui.name = "FreePvpUi"
 	add_child(_free_pvp_ui)
 	_free_pvp_ui.setup(self)
+	if _hud_panels != null:
+		_hud_panels.free_pvp_ui = _free_pvp_ui
 
 ## Round 844: the war's boxes, messages and panes (GuildWarUi).
 var _guild_war_ui: GuildWarUi

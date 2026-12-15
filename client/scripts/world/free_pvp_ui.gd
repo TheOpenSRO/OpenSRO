@@ -114,6 +114,21 @@ func toggle() -> String:
 	print("FREEPVP window %s (cape %d, ticked %d)" % ["open" if open else "closed", model.cape, model.checked])
 	return "Free PvP window " + ("opened" if open else "closed")
 
+## Round 899: Escape. READ the window's vslot_043 (c:0x5a4dc0): it hides the
+## window and runs c:0x799cc0(0), the same close as the action's toggle (the
+## icon back to "on"). The window has no close button of its own: its
+## records are the frames, the collapse bar (which folds, not closes), the
+## rows and Cancel. True when it closed the window.
+func escape_close() -> bool:
+	if not model.window_open:
+		return false
+	model.window_open = false
+	if window != null:
+		window.visible = false
+	_show_icon()
+	print("FREEPVP window closed by Escape (cape %d, ticked %d)" % [model.cape, model.checked])
+	return true
+
 ## The action's icon and a quick slot holding it (c:0x9d7100 -> 0x60c600).
 func _show_icon() -> void:
 	if world != null:

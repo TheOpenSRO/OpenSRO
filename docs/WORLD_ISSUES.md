@@ -7506,6 +7506,10 @@ window would not move, and attack pets sat out a fight with a player.
   byte names the target's kind. QA (a red owner, a blue bot): in a town the pet's command was
   refused 0x3018, as the owner's swing was. On a battlefield the pet took the bot, struck every
   2.1 s with its uid named, and both entered battle.
+- **Escape closes the Free PvP Status window (READ its vslot_043 c:0x5a4dc0: hide, then
+  c:0x799cc0(0), the action's own close).** The window has no close button; its collapse bar
+  folds it. Its place in Escape's order is not read (OURS: before the panels). QA: Escape
+  closed the open window; action 1017 opened it again.
 - **PgUp did nothing for a pickup pet.** The key's command took the entry's kind, which is
   already the client kind, through `CosNet.client_kind` again. A pickup pet (2) read as a
   transport (1), so PgUp ran terminate, which a pet ignores, and nothing was sent. Attack pets
