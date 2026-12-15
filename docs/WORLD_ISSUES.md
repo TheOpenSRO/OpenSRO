@@ -7531,6 +7531,8 @@ switched-off section keeps, Auto-Party's and Auto-Skills' switch with nothing ke
 the icon's click while the settings are open, and the icon's slot, size and the mouse's effects
 through the real input path.
 
+**Gates.** `check` ALL LOAD (1228), `tests` "ran 471 suite(s), 0 failing" after dev's round 921 was merged in; `bot_macro_test` ALL PASS alone. In-game QA on the render box: the Macro page, each settings tab, Cancel back to the Macro window, and Auto-Party switched on with nothing kept.
+
 ## Nine-hundred-and-twenty-first round: the control API gives silk, items and messages, and the feed tells the game's moments (server only, OURS)
 
 Round 906's control API could look and act on players but not give them anything. This round
