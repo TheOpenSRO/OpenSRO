@@ -12,6 +12,9 @@ const UiLayoutParser = preload("res://scripts/ui/ui_layout_parser.gd")
 const UiTextTable = preload("res://scripts/ui/ui_text_table.gd")
 
 const REGION_SPAN := 1920.0
+## Round 922: the X and Y the minimap shows now (a Vector2i), null in a
+## dungeon, where it shows none (the Macro window's Here).
+var shown_xy: Variant = null
 
 ## The window: GDR_MINIMAP in resinfo\\ginterface.txt is 140x184, and its
 ## artwork interface\\minimap\\mm_window.ddj is 140x184 (measured, round 630).
@@ -423,6 +426,7 @@ static func arrow_rotation(local_facing: Vector2) -> float:
 ## it for a region with bit 15).
 func update_player(region_x: int, region_y: int, local_pos: Vector3, local_facing: Vector2) -> void:
 	if _dungeon_prefix != "":
+		shown_xy = null
 		if _lbl_pos_x != null:
 			_lbl_pos_x.text = ""
 		if _lbl_pos_y != null:
@@ -438,6 +442,7 @@ func update_player(region_x: int, region_y: int, local_pos: Vector3, local_facin
 		return
 	var disp_x: int = (region_y - 135) * 192 + int(local_pos.x / 10.0)
 	var disp_y: int = (region_x - 92) * 192 + int(local_pos.z / 10.0)
+	shown_xy = Vector2i(disp_x, disp_y)
 
 	if _lbl_pos_x != null:
 		_lbl_pos_x.text = "X:%3d" % disp_x

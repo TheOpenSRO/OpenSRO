@@ -100,6 +100,7 @@ class FakeNet:
 	func list_equipment(n) -> void: calls.append(["worn", n])
 	func list_skills(n) -> void: calls.append(["skills", n])
 	func skill_state(n) -> void: calls.append(["skill_state", n])
+	func berserk(n) -> void: calls.append(["berserk", n])
 
 class FakeHud:
 	extends Node
@@ -116,6 +117,9 @@ class FakeHud:
 	func use_bag_slot_plain(slot: int) -> String:
 		calls.append(["use", slot])
 		return use_answer
+	func use_bag_slot_on_pet(slot: int, target: int) -> String:
+		calls.append(["use_on_pet", slot, target])
+		return use_answer
 
 class FakeGround:
 	extends RefCounted
@@ -127,6 +131,13 @@ class FakeInfo:
 	extends RefCounted
 	var hp_now := 180
 	var hp_max := 200
+	var orbs := -1
+	func hwan_known() -> bool:
+		return orbs >= 0
+	func hwan_ready() -> bool:
+		return orbs >= 5
+	func hwan_charges() -> int:
+		return maxi(orbs, 0)
 
 class FakeWorld:
 	extends Node
@@ -360,6 +371,8 @@ func _test_decoders() -> void:
 	_check(UseItemNet.decode_use(UseItemNet.encode_use(NAME, 4)) == {"name": NAME, "slot": 4, "plain": true}
 		and UseItemNet.decode_use(UseItemNet.encode_use(NAME, 4, UseItemNet.OPTION_MAP, 9)).get("plain") == false
 		and UseItemNet.decode_use(UseItemNet.encode_use(NAME, 4).slice(0, 8)).is_empty(), "OpUseItem reads back, a use with an option as not plain")
+	_check(UseItemNet.decode_use(UseItemNet.encode_use(NAME, 4, UseItemNet.OPTION_COS_TARGET, 70))
+		== {"name": NAME, "slot": 4, "plain": false, "option": UseItemNet.OPTION_COS_TARGET, "target": 70}, "a use on a pet reads back with its option and target")
 	_check(ShopNet.decode_buy(ShopNet.encode_buy(NAME, 3001, 50)) == {"name": NAME, "item_id": 3001, "quantity": 50}, "OpBuy reads back")
 	_check(ItemOpNet.decode_move_request(ItemOpNet.encode_sell(3, 20, 555)) == {"type": 9, "src": 3, "count": 20, "npc": 555}
 		and ItemOpNet.decode_move_request(ItemOpNet.encode_deposit(3, 7, 555)) == {"type": 2, "src": 3, "dst": 7, "npc": 555}
@@ -658,7 +671,9 @@ func _test_requests() -> void:
 	# use item
 	r = _ask(g, UseItemNet.OP_USE_ITEM, UseItemNet.encode_use(NAME, 4))
 	_check(r[2] == [["use", 4]] and r[3].is_empty(), "use item: the bag's own plain use of the slot")
-	_no(_ask(g, UseItemNet.OP_USE_ITEM, UseItemNet.encode_use(NAME, 4, UseItemNet.OPTION_MAP, 3)), UseItemNet.OP_USE_ITEM, 3, "a use with an option")
+	_no(_ask(g, UseItemNet.OP_USE_ITEM, UseItemNet.encode_use(NAME, 4, UseItemNet.OPTION_MAP, 3)), UseItemNet.OP_USE_ITEM, 3, "a use with another option")
+	r = _ask(g, UseItemNet.OP_USE_ITEM, UseItemNet.encode_use(NAME, 4, UseItemNet.OPTION_COS_TARGET, 70))
+	_check(r[2] == [["use_on_pet", 4, 70]] and r[3].is_empty(), "use item on a pet: the bag's use on that pet")
 	_hud.use_answer = "the bag slot is empty"
 	r = _ask(g, UseItemNet.OP_USE_ITEM, UseItemNet.encode_use(NAME, 5))
 	_check(r[3].size() == 1 and r[3][0].get("detail") == "the bag slot is empty", "what the bag says no to is refused 3 in its words")
@@ -716,6 +731,15 @@ func _test_requests() -> void:
 	_done(_ask(g, 0x0065, PackedByteArray([0])), [], [["list_monsters"]], "monster list")
 	_done(_ask(g, 0x0065, PackedByteArray()), [], [["list_monsters"]], "monster list, the empty form")
 	_done(_ask(g, 0x006a, PackedByteArray()), [], [["list_ground"]], "ground list")
+	# berserk: asked unless the orbs are known short of five
+	_done(_ask(g, CombatNet.OP_BERSERK, CombatNet.encode_berserk(NAME)), [], [["berserk", NAME]], "berserk with the orbs not known")
+	w._hud_player_info.orbs = 3
+	r = _ask(g, CombatNet.OP_BERSERK, CombatNet.encode_berserk(NAME))
+	_check(r[3].size() == 1 and r[3][0].get("detail") == "not asked: 3 of 5 orbs held" and r[1].is_empty(), "berserk with three orbs is refused in the client's words")
+	w._hud_player_info.orbs = 5
+	_done(_ask(g, CombatNet.OP_BERSERK, CombatNet.encode_berserk(NAME)), [], [["berserk", NAME]], "berserk with five orbs")
+	w._hud_player_info.orbs = -1
+	_no(_ask(g, CombatNet.OP_BERSERK, CombatNet.encode_berserk("Bram")), CombatNet.OP_BERSERK, 3, "berserk in another character's name")
 	_done(_ask(g, 0x00EE, StatsNet.encode_request(NAME)), [], [["stats", NAME]], "own stats")
 	_no(_ask(g, 0x00EE, StatsNet.encode_request("Bram")), 0x00EE, 3, "another character's stats")
 	_done(_ask(g, 0x0030, InventoryNet.encode_list_request(NAME)), [], [["bag", NAME]], "bag list")
@@ -728,7 +752,7 @@ func _test_requests() -> void:
 	for op in table:
 		if not _covered.has(op):
 			missed.append("0x%04X" % op)
-	_check(missed.is_empty() and table.size() == 27, "every one of the table's 27 entries was carried out here (missed: %s)" % str(missed))
+	_check(missed.is_empty() and table.size() == 28, "every one of the table's 28 entries was carried out here (missed: %s)" % str(missed))
 	for e in BotRequests.entries():
 		_check((e[2] as Callable).is_valid() and (e[3] as Callable).is_valid() and String(e[1]) != "", "entry 0x%04X %s has a decoder and an action" % [e[0], e[1]])
 	# No entry: refused, whatever it holds, and nothing reaches the server.

@@ -533,6 +533,38 @@ func check_profile(text: String) -> String:
 	_slow("check_profile() of %d character(s)" % text.length(), t0)
 	return verdict.replace("\r", "").replace("\n", " ").strip_edges()
 
+## Round 922: whether the library can give a profile's keys and make its
+## text from them (the Macro page; oBot 89360c5 and later).
+func can_edit_fields() -> bool:
+	var t := _profile_tool()
+	return t != null and t.has_method("profile_fields") and t.has_method("profile_text")
+
+## A profile's keys: {"fields": {table: {key: value}}} with only what the
+## text holds, or {"error": why} (the text is not TOML).
+func profile_fields(text: String) -> Dictionary:
+	if not can_edit_fields():
+		return {"error": "this bot library cannot give a profile's keys"}
+	return _json_reply(String(_profile_tool().profile_fields(text)))
+
+## A profile's text from its keys as profile_fields gives them: {"text":
+## ...}, or {"error": why}. The library writes no comment.
+func profile_text(fields: Dictionary) -> Dictionary:
+	if not can_edit_fields():
+		return {"error": "this bot library cannot write a profile from its keys"}
+	return _json_reply(String(_profile_tool().profile_text(JSON.stringify(fields))))
+
+static func _json_reply(reply: String) -> Dictionary:
+	var v: Variant = JSON.parse_string(reply)
+	if v is Dictionary:
+		return v
+	return {"error": "the library's answer is not JSON"}
+
+## Round 922: whether the bot drinks the potions now: it is on and runs its
+## "protect" behaviour, which a profile's [potions] section makes. The
+## game's Auto Potion steps aside meanwhile (World3D._auto_potion_can_act).
+func drinks_potions() -> bool:
+	return state == State.ON and behaviours.has("protect")
+
 func profile_exists() -> bool:
 	return FileAccess.file_exists(profile_path)
 

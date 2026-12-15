@@ -55,6 +55,10 @@ const AUTO_POTION := 1012
 const ACADEMY := 1014
 const FORT_RETURN := 1015
 const PARTY_MATCH := 1016
+## Round 922 (OURS): the Macro window's button (HudPanels.macro_action_entry),
+## an id the archive's actionwnddata.txt does not use (MEASURED: it ends at
+## 1017 in its first section).
+const MACRO := 1018
 const FREE_PVP := 1017
 const CHARM := 5000
 
@@ -86,6 +90,7 @@ const UNSUPPORTED := {
 ##   sit, walk_run, auto_attack, auto_select, exchange, party, auto_get, trace,
 ##   free_pvp
 ##   panel     {"panel": HudPanels id}
+##   macro     (the Macro window, round 922)
 ##   emote     {"emote": the 0x3091 byte}
 ##   unsupported {"line": the system line}
 ##   unknown   (no such action)
@@ -94,6 +99,8 @@ static func plan(id: int) -> Dictionary:
 		return {"kind": "emote", "emote": int(EMOTE_BYTE[id])}
 	if PANELS.has(id):
 		return {"kind": "panel", "panel": String(PANELS[id])}
+	if id == MACRO:
+		return {"kind": "macro"}
 	if UNSUPPORTED.has(id):
 		return {"kind": "unsupported", "line": String(UNSUPPORTED[id])}
 	match id:

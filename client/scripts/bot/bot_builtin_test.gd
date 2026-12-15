@@ -719,8 +719,8 @@ func _test_window() -> void:
 		_check(sys.size == Vector2(214, 250), "and the window is sized by its own rule for five buttons, 214x250 (%s)" % sys.size)
 		var row := sys.node("OURS_SYSTEM_BTN_BOT") as BaseButton
 		var help := sys.node("GDR_SYSTEM_BTN_HELP") as TextureButton
-		_check(row is TextureButton and (row as TextureButton).texture_normal == help.texture_normal and (row.get_node("ButtonLabel") as Label).text == "Bot",
-			"the Bot row is the menu's own button with the caption Bot")
+		_check(row is TextureButton and (row as TextureButton).texture_normal == help.texture_normal and (row.get_node("ButtonLabel") as Label).text == "Macro",
+			"the row is the menu's own button with the caption Macro (round 922)")
 		row.pressed.emit()
 		await process_frame
 	var win := panels.call("bot_window") as BotWindow
@@ -734,8 +734,8 @@ func _test_window() -> void:
 		var file := win.find_child(BotWindow.FILE_NODE, true, false) as Label
 		var profile := win.find_child(BotWindow.PROFILE_NODE, true, false) as Label
 		var title := win.get_node_or_null("TitleBar") as Label
-		_check(win.size == BotWindow.SIZE and win.registry_frame != null and title != null and title.text == "Bot" and win.get_node_or_null("CloseButton") != null,
-			"the window has the main frame's frame, caption and close button")
+		_check(win.size == BotWindow.SIZE and win.registry_frame != null and title != null and title.text == BotWindow.macro_title(builder) and win.get_node_or_null("CloseButton") != null,
+			"the window has the main frame's frame, its caption (%s) and close button" % (title.text if title != null else "none"))
 		_check(win.in_drag_strip(Vector2(200, 10)) and not win.in_drag_strip(Vector2(200, 60)), "it drags by the main frame's strip")
 		_check(status.text == "Status: Off" and caption.text == "Start", "off: the status line and the button say so")
 		_check(win.shown_stats() == PackedStringArray([BotWindow.STATS_NONE, "", ""]), "off, never started: no figures (%s)" % str(win.shown_stats()))

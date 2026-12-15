@@ -2774,6 +2774,9 @@ func _try_initialize_pk2_ui() -> void:
 	# Round 912 (OURS): the built-in bot, when oBot's library loaded -- the
 	# System menu then has a "Bot" row that opens its window (BotWindow).
 	_hud_panels.bot_builtin = NetClient.bot_builtin
+	# Round 922: the Macro window's hunting range takes the minimap's X and Y.
+	_hud_panels.bot_where_now = func() -> Variant:
+		return _hud_minimap.shown_xy if _hud_minimap != null else null
 	# The Option window's Video tab (round 694): Apply / Confirm.
 	_hud_panels.video_options_applied.connect(_on_video_options_applied)
 	# Round 832: the Extra tab (OURS add-ons and the action short cut).
@@ -14402,7 +14405,12 @@ func _wire_auto_potion() -> void:
 ## player+0x65c bit 0, the gate every check and the item use itself read
 ## (0x82d0f2, 0x796d37): INFERRED as "in the world and able to act" -- alive,
 ## and not behind a loading screen.
+## Round 922 (OURS): not while the built-in bot drinks the potions (it is on
+## with a [potions] section, BotBuiltin.drinks_potions): its settings are
+## the ones that play then, and two drinkers would drink twice.
 func _auto_potion_can_act() -> bool:
+	if NetClient.bot_builtin != null and bool(NetClient.bot_builtin.drinks_potions()):
+		return false
 	return not _player_dead and _loading_screen == null and NetClient.current_character_name != ""
 
 ## 0x60b1d0: the slot holds a bag item (kind 0x46) whose TID is a recovery
@@ -28691,10 +28699,11 @@ func _help_documents() -> Array:
 		{"title": "Debug tools", "path": "res://docs/DEBUG_TOOLS.md"},
 		{"title": "Release notes", "path": "res://docs/RELEASE_NOTES.md"},
 	]
-	# Round 916 (OURS): the Bot page, after Playing, only when the built-in
+	# Round 916 (OURS): the bot's page, after Playing, only when the built-in
 	# bot's library loaded (with none the game shows nothing of the bot).
+	# Round 922: named "Macro", as its window and its System row are.
 	if NetClient.bot_builtin != null:
-		docs.insert(1, {"title": "Bot", "path": "res://docs/HELP_BOT.md"})
+		docs.insert(1, {"title": "Macro", "path": "res://docs/HELP_BOT.md"})
 	return docs
 
 ## The host of Callables the console reports through. Kept here so the console
@@ -37054,7 +37063,7 @@ func _run_action(action_id: int) -> String:
 	var what := ""
 	# Round 898: the Free PvP window opens while dead too (a window; its rows
 	# refuse with UIIT_MGS_ERR_CHAR_DEATH_CANT_ANITHING).
-	if _player_dead and kind != "panel" and kind != "unsupported" and kind != "free_pvp":
+	if _player_dead and kind != "panel" and kind != "unsupported" and kind != "free_pvp" and kind != "macro":
 		_log_system(DEAD_INPUT_LINE)
 		what = "not run: dead"
 	else:
@@ -37081,6 +37090,8 @@ func _run_action(action_id: int) -> String:
 				what = _action_trace()
 			"panel":
 				what = _run_panel_key("panel:" + String(plan["panel"]))
+			"macro":
+				what = _hud_panels.toggle_bot_window() if _hud_panels != null else "no HUD"
 			"unsupported":
 				_log_system(String(plan["line"]))
 				what = "not available: " + String(plan["line"])
@@ -37583,6 +37594,8 @@ func _action_icon(action_id: int) -> Texture2D:
 			return t
 	if _ui_builder == null:
 		return null
+	if action_id == ActionCommands.MACRO:
+		return ItemChestIcon.load_image_texture(_ui_builder, MacroIcon.ART)
 	var e := ActionWndData.find(ActionWndData.load_from(_ui_builder.media_archive()), action_id)
 	return _ui_builder.load_texture(e.icon) if e != null else null
 

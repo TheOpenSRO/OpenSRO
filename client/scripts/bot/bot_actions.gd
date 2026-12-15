@@ -168,15 +168,32 @@ static func pick_up(w, net, r: Dictionary) -> String:
 
 # --- items ----------------------------------------------------------------------
 
+## Round 922: besides the plain use, the use on a pet (OPTION_COS_TARGET and
+## a u32 target): HudPanels.use_bag_slot_on_pet, with the pet window's and
+## the use-on mode's own checks.
 static func use_item(w, net, r: Dictionary) -> String:
 	if _not_own(net, r):
 		return NOT_OWN
-	if not bool(r["plain"]):
-		return "only the plain use (no option) is taken"
 	var hud = w._hud_panels
 	if hud == null:
 		return "the bag window is not there"
-	return String(hud.use_bag_slot_plain(int(r["slot"])))
+	if bool(r["plain"]):
+		return String(hud.use_bag_slot_plain(int(r["slot"])))
+	if int(r.get("option", -1)) == UseItemNet.OPTION_COS_TARGET:
+		return String(hud.use_bag_slot_on_pet(int(r["slot"]), int(r["target"])))
+	return "only the plain use and the use on a pet (option 0xC5) are taken"
+
+## Round 922: go berserk, as the player's key does (World3D's berserk
+## command): with fewer than five orbs known to be held nothing is asked,
+## as the client's own gate (0x778ac0) asks nothing then.
+static func berserk(w, net, r: Dictionary) -> String:
+	if _not_own(net, r):
+		return NOT_OWN
+	var info = w._hud_player_info
+	if info != null and info.hwan_known() and not info.hwan_ready():
+		return "not asked: %d of 5 orbs held" % int(info.hwan_charges())
+	net.berserk(net.current_character_name)
+	return ""
 
 static func buy(_w, net, r: Dictionary) -> String:
 	if _not_own(net, r):

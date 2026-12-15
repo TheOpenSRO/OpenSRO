@@ -72,6 +72,20 @@ class_name BotWindow
 ## when the page is left, the window closed or the world loaded again, for
 ## as long as the game runs; a mark says "Not saved", the Status page's file
 ## line says so, and the bot's log says so at a Start.
+##
+## Round 922 (OURS): the window is the game's Macro window. Its title is the
+## server's name and "Macro" ("OpenSRO Macro"; with no name, the text
+## table's UIIT_STT_SRO_MACRO_TITLE), and it has three tabs, the skill
+## window's com_tab art: **Macro**, the page it opens on, laid out as the
+## original macro's (Auto-Potion, Auto-Skills, Auto-Hunt and Options, each
+## a check box, its words and a Configure button), then Status and
+## Profile. The check boxes and the settings windows (MacroForm,
+## MacroSkills) edit the profile by its keys through the library
+## (BotBuiltin.profile_fields / profile_text) and save it at once; the
+## library's verdict comes first, and a profile it refuses is not written.
+## What a check box takes away is kept for the session, so ticking it again
+## puts it back. Everything else of the window is as before, 52 px lower
+## for the tabs.
 
 const MODEL_REGISTRY := "GDR_SYSTEM"
 const MODEL_LAYOUT := "resinfo\\ifsystemwnd.txt"
@@ -87,8 +101,9 @@ const FIELD_SECTION := "MsgBoxTaxModify"
 const FIELD_FRAME := "GDR_MB_TAX_MODIFY_BLACKSQUARE"
 const FIELD_TILE := "GDR_MB_TAX_MODIFY_BLACKSQUARE_BG"
 
-const SIZE := Vector2(440, 398)
-const TITLE := "Bot"
+## Round 922: 52 px taller than round 916's 440x398 for the tabs; still
+## inside the least view (800x600).
+const SIZE := Vector2(440, 450)
 ## The System window's own place for its inner frame (ifsystemwnd.txt): 17
 ## in and 45 down; here it ends 16 above the window's bottom (OURS). The
 ## tile lies under the frame, 8 px inside its outline (OURS: half of the
@@ -98,28 +113,37 @@ const FRAME_BOTTOM := 16.0
 const TILE_UNDER := 8.0
 ## OURS: the rows inside.
 const TEXT_X := 41.0
-const BUTTON_AT := Vector2(41, 62)
-const STATUS_Y := 94.0
-const PROFILE_Y := 126.0
-const FILE_Y := 156.0
-const BEHAVIOURS_Y := 172.0
-const STATS_Y := 188.0
-const LOG_Y := 232.0
+## Round 922: the tabs' row, under the inner frame's top border.
+const TAB_AT := Vector2(41, 58)
+const TAB_SIZE := Vector2(60, 24)
+const TAB_GAP := 2.0
+const BUTTON_AT := Vector2(41, 94)
+const STATUS_Y := 126.0
+const PROFILE_Y := 158.0
+const FILE_Y := 188.0
+const BEHAVIOURS_Y := 204.0
+const STATS_Y := 220.0
+const LOG_Y := 264.0
 const LINE_H := 14.0
-const LOG_ROWS := 9
+const LOG_ROWS := 11
 const SCROLL_W := 16.0
 const TEXT_H := 12.0
 ## OURS (round 916): the Profile page's rows -- the field, the verdict
 ## under it (four lines: the library's longest sentence, the list of a
 ## profile's sections, takes four), one line of help, the buttons.
-const PAGE_BUTTON_GAP := 8.0
-const FIELD_Y := 92.0
-const FIELD_H := 162.0
-const EDIT_STATUS_Y := 258.0
+const FIELD_Y := 124.0
+const FIELD_H := 194.0
+const EDIT_STATUS_Y := 322.0
 const EDIT_STATUS_LINES := 4
 const FIELD_PAD := Vector2(5, 4)
-const HINT_Y := 318.0
-const EDIT_BUTTONS_Y := 338.0
+const HINT_Y := 382.0
+const EDIT_BUTTONS_Y := 400.0
+## OURS (round 922): the Macro page's sections, one under the other from
+## MACRO_Y, and its note under them.
+const MACRO_Y := 130.0
+const MACRO_STEP := 66.0
+const MACRO_BOX_INDENT := 21.0
+const MACRO_DESC_Y := 32.0
 
 const BUTTON_NODE := "BotToggle"
 const STATUS_NODE := "BotStatus"
@@ -135,10 +159,18 @@ const STATS_GAP := "     "
 const STATS_NONE := "Statistics: none yet"
 const LOG_NODE := "BotLog"
 const SCROLL_NODE := "BotLogScroll"
-## Round 916.
-const PAGE_BUTTON_NODE := "BotPage"
+## Round 916; round 922's tabs and Macro page.
 const PAGE_STATUS_NODE := "BotPageStatus"
 const PAGE_PROFILE_NODE := "BotPageProfile"
+const PAGE_MACRO_NODE := "BotPageMacro"
+const TABS := ["macro", "status", "profile"]
+const TAB_NODES := {"macro": "BotTabMacro", "status": "BotTabStatus", "profile": "BotTabProfile"}
+const TAB_CAPTIONS := {"macro": "Macro", "status": "Status", "profile": "Profile"}
+## A section's check box and Configure button are these + its name
+## ("potion", "skills", "hunt", "options").
+const MACRO_BOX_NODE := "BotMacroBox_"
+const MACRO_CONFIGURE_NODE := "BotMacroConfigure_"
+const MACRO_NOTE_NODE := "BotMacroNote"
 const EDIT_NODE := "BotProfileText"
 const EDIT_STATUS_NODE := "BotProfileVerdict"
 const MARK_NODE := "BotProfileMark"
@@ -149,8 +181,6 @@ const EXAMPLE_NODE := "BotProfileExample"
 const REVERT_NODE := "BotProfileRevert"
 const ASK_NODE := "BotProfileAsk"
 
-const PAGE_CAPTION_PROFILE := "Profile"
-const PAGE_CAPTION_STATUS := "Status"
 const MARK_SAVED := "Saved"
 const MARK_UNSAVED := "Not saved"
 const HINT_TEXT := "A saved profile is used from the next Start. Keys: Help, Bot page."
@@ -175,7 +205,27 @@ var _follow := true
 ## archive has no message box layout: the window is then round 912's).
 var _page_status: Control
 var _page_profile: Control
-var _page_button: BaseButton
+## Round 922: the Macro page and the tabs (empty with no message box
+## layout: the window is then round 912's).
+var _page_macro: Control
+var _tabs := {}
+var _macro_boxes := {}
+var _macro_buttons := {}
+var _macro_note: Label
+## The profile's keys as the Macro page last read or wrote them, whether
+## they could be read, what the check boxes took away (to put it back), and
+## whether the text had comments (which a write by keys does not keep).
+var macro_fields := {}
+var macro_ready := false
+var macro_stash := {}
+var _macro_comments := false
+## The settings window open now (MacroForm or MacroSkills), or null.
+var _settings: HudWindow = null
+## The character's acquired skills for MacroSkills (HudPanels.
+## macro_known_skills), and where it stands as the minimap shows it
+## (World3D, through HudPanels), for the hunting range's Here.
+var known_skills: Callable
+var where_now: Callable
 var _edit: TextEdit
 var _edit_status: Label
 var _mark: Label
@@ -229,18 +279,14 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	var button_h: float = art.get_size().y if art != null else SMALL_BUTTON_SIZE.y
 	var right := SIZE.x - TEXT_X
 	_page_status = _page(PAGE_STATUS_NODE)
-	# Round 916: the page button beside Start, when the message boxes' small
-	# button is there; the version (and on the Profile page the mark) takes
-	# the rest of the row.
+	# Round 922: the tabs, when the message boxes' small button is there
+	# (the Macro and Profile pages are made with it); the version (and on
+	# the Profile page the mark) takes the rest of Start's row.
 	var small := _small_def()
 	var row_x := BUTTON_AT.x + button_w + 10.0
 	if small != null:
-		_page_button = _small(panel_root, small, PAGE_BUTTON_NODE, PAGE_CAPTION_PROFILE,
-			Vector2(BUTTON_AT.x + button_w + PAGE_BUTTON_GAP, BUTTON_AT.y + floorf((button_h - SMALL_BUTTON_SIZE.y) / 2.0)))
-		if _page_button != null:
-			_page_button.pressed.connect(func() -> void: show_page(not is_profile_page()))
-			row_x = _page_button.position.x + SMALL_BUTTON_SIZE.x + 8.0
-	_version = _text(panel_root, VERSION_NODE, Rect2(row_x, BUTTON_AT.y + 6.0, right - row_x, TEXT_H))
+		_build_tabs()
+	_version = _text(panel_root, VERSION_NODE, Rect2(row_x, BUTTON_AT.y + floorf((button_h - TEXT_H) / 2.0), right - row_x, TEXT_H))
 	_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status = _text(_page_status, STATUS_NODE, Rect2(TEXT_X, STATUS_Y, right - TEXT_X, TEXT_H * 2.0 + 2.0))
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -278,9 +324,11 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	_scroll.size = Vector2(SCROLL_W, LINE_H * LOG_ROWS)
 	_scroll.moved.connect(_on_scrolled)
 	_page_status.add_child(_scroll)
-	if _page_button != null:
+	if not _tabs.is_empty():
 		_build_profile_page(small, right)
-	_add_title_bar(TITLE)
+		_build_macro_page(sec, right, Vector2(button_w, button_h))
+		_page_status.visible = false
+	_add_title_bar(macro_title(builder))
 	_settle()
 	if bot != null:
 		bot.changed.connect(refresh)
@@ -291,9 +339,407 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 		if is_visible_in_tree():
 			if is_profile_page():
 				_enter_profile_page()
-			refresh())
+			elif is_macro_page():
+				macro_load()
+			refresh()
+		else:
+			close_settings())
+	if is_macro_page():
+		macro_load()
 	refresh()
 	return true
+
+## Round 922: the window's title, the server's name and "Macro" ("OpenSRO
+## Macro", as the game window's title and its leaving words name the
+## server); with no name, the player's text table's (UIIT_STT_SRO_MACRO_TITLE,
+## "SRO Macro").
+static func macro_title(builder: UiBuilder) -> String:
+	var server := ClientSettings.server_name().strip_edges()
+	if server != "":
+		return "%s Macro" % server
+	var t := builder.resolve_text(MacroSpecs.TITLE_KEY) if builder != null else ""
+	return t if t != "" and t != MacroSpecs.TITLE_KEY and t != "0" else MacroSpecs.TITLE_FALLBACK
+
+## A text by its key in the player's text table, `fallback` when the table
+## has none.
+func _t(key: String, fallback: String) -> String:
+	if key == "" or _builder == null:
+		return fallback
+	var t := _builder.resolve_text(key)
+	return fallback if t == "" or t == key or t == "0" else t
+
+# --- the tabs and the Macro page (round 922) --------------------------------------------
+
+func _build_tabs() -> void:
+	var on_tex := _builder.load_texture(MacroParts.TAB_ON)
+	var off_tex := _builder.load_texture(MacroParts.TAB_OFF)
+	for i in TABS.size():
+		var which := String(TABS[i])
+		var b := TextureButton.new()
+		b.name = String(TAB_NODES[which])
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_SCALE
+		b.focus_mode = Control.FOCUS_NONE
+		b.position = TAB_AT + Vector2((TAB_SIZE.x + TAB_GAP) * i, 0)
+		b.size = TAB_SIZE
+		b.set_meta("tab_on", on_tex)
+		b.set_meta("tab_off", off_tex)
+		var l := _label("Title", Rect2(Vector2.ZERO, TAB_SIZE))
+		l.text = String(TAB_CAPTIONS[which])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		b.add_child(l)
+		MacroParts.set_tab(b, which == "macro")
+		b.pressed.connect(func() -> void: show_tab(which))
+		panel_root.add_child(b)
+		_tabs[which] = b
+
+## `big` is Start's size, its art's (the layout's def leaves the width to
+## the art).
+func _build_macro_page(sec: UiLayoutParser.SectionDef, right: float, big: Vector2) -> void:
+	_page_macro = _page(PAGE_MACRO_NODE)
+	var model: UiLayoutParser.ControlDef = sec.control_by_name[MODEL_BUTTON]
+	var y := MACRO_Y
+	for s in MacroSpecs.SECTIONS:
+		var which := String(s[0])
+		var name_x := TEXT_X
+		if which != "options":
+			var holder := Control.new()
+			holder.name = MACRO_BOX_NODE + which + "Holder"
+			holder.position = Vector2(TEXT_X, y + floorf((big.y - MacroParts.BOX) / 2.0))
+			holder.size = Vector2(MacroParts.BOX, MacroParts.BOX)
+			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_page_macro.add_child(holder)
+			var box := _builder.make_checkbox(holder, MacroParts.CHECK_OFF, false)
+			box.name = MACRO_BOX_NODE + which
+			box.focus_mode = Control.FOCUS_NONE
+			box.toggled.connect(func(on: bool) -> void: _on_macro_box(which, on))
+			_macro_boxes[which] = box
+			name_x += MACRO_BOX_INDENT
+		var title := _text(_page_macro, "BotMacroName_" + which, Rect2(name_x, y + floorf((big.y - TEXT_H) / 2.0), right - big.x - name_x - 6.0, TEXT_H + 2.0))
+		title.text = _t(String(s[1]), String(s[2]))
+		title.add_theme_color_override("font_color", MacroParts.HEADING_COLOUR)
+		var def := model.with_rect(Rect2i(Vector2i(Vector2(right - big.x, y)), Vector2i(big)))
+		def.name = MACRO_CONFIGURE_NODE + which
+		def.id = 0
+		def.text = _t(String(s[5]), String(s[6]))
+		var b := _builder.build_control(def) as BaseButton
+		if b != null:
+			b.name = MACRO_CONFIGURE_NODE + which
+			b.focus_mode = Control.FOCUS_NONE
+			_builder.set_button_text(b, def.text)
+			b.pressed.connect(func() -> void: open_settings(which))
+			_page_macro.add_child(b)
+			_macro_buttons[which] = b
+		var desc := _text(_page_macro, "BotMacroDesc_" + which, Rect2(TEXT_X + MACRO_BOX_INDENT, y + maxf(MACRO_DESC_Y, big.y + 4.0), right - TEXT_X - MACRO_BOX_INDENT, (TEXT_H + 1.0) * 2.0 + 2.0))
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.clip_text = false
+		desc.max_lines_visible = 2
+		desc.text = _t(String(s[3]), String(s[4]))
+		y += MACRO_STEP
+	_macro_note = _text(_page_macro, MACRO_NOTE_NODE, Rect2(TEXT_X, y - 4.0, right - TEXT_X, (TEXT_H + 1.0) * 2.0 + 2.0))
+	_macro_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_macro_note.clip_text = false
+	_macro_note.max_lines_visible = 2
+
+## The page shown: "macro", "status" or "profile" ("status" in round 912's
+## window, which has no tabs).
+func current_tab() -> String:
+	if is_profile_page():
+		return "profile"
+	if is_macro_page():
+		return "macro"
+	return "status"
+
+func is_macro_page() -> bool:
+	return _page_macro != null and _page_macro.visible
+
+## Shows one of the pages and lights its tab. Leaving the Profile page keeps
+## its text (BotBuiltin.editor_text); the Macro page reads the profile again.
+func show_tab(which: String) -> void:
+	if _tabs.is_empty() or not TABS.has(which) or which == current_tab():
+		return
+	_page_macro.visible = which == "macro"
+	_page_status.visible = which == "status"
+	_page_profile.visible = which == "profile"
+	_version.visible = which != "profile"
+	for t in _tabs:
+		MacroParts.set_tab(_tabs[t], t == which)
+	if which == "profile":
+		_enter_profile_page()
+	elif which == "macro":
+		macro_load()
+	refresh()
+
+## Round 916's call: the Profile page or the Status page.
+func show_page(profile: bool) -> void:
+	show_tab("profile" if profile else "status")
+
+## Why the Macro page cannot edit the profile now, "" when it can.
+func _macro_block() -> String:
+	if bot == null:
+		return "There is no bot."
+	if not bool(bot.can_edit_fields()):
+		return "This bot library cannot change the profile here: use the Profile page."
+	if _profile_page_unsaved():
+		return "The Profile page has changes that are not saved: save or revert them there first."
+	return ""
+
+## Whether the Profile page holds text of the player's that is not saved
+## (the library's example, shown with no file, is not the player's).
+func _profile_page_unsaved() -> bool:
+	if not bool(bot.editor_unsaved()):
+		return false
+	return not (bot.editor_disk == null and String(bot.editor_text) == String(bot.example_profile()))
+
+## Reads the profile's keys for the page: the saved file's, or with no file
+## the library's example's (a change then saves them as the profile).
+func macro_load() -> void:
+	macro_ready = false
+	var why := _macro_block()
+	var no_file := false
+	if why == "":
+		no_file = not bool(bot.profile_exists())
+		var text := String(bot.example_profile()) if no_file else String(bot.read_profile()).replace("\r\n", "\n")
+		var got: Dictionary = bot.profile_fields(text)
+		if got.has("error"):
+			why = "The saved profile cannot be read here (%s): mend it on the Profile page." % String(got["error"]).trim_suffix(".")
+		else:
+			macro_fields = got.get("fields", {})
+			macro_ready = true
+			_macro_comments = not no_file and _has_comments(text)
+	_sync_boxes()
+	for b in _macro_buttons.values():
+		(b as BaseButton).disabled = not macro_ready
+	if why != "":
+		_macro_say(why)
+	elif no_file:
+		_macro_say("No profile is saved yet: these are the example's settings, and a change saves them as the profile.")
+	else:
+		_macro_say("A change is saved at once. %s" % _next_start_words())
+
+## Whether a profile's text has a comment: a `#` outside a string on its
+## line (TOML's multi-line strings are not looked into).
+static func _has_comments(text: String) -> bool:
+	for line in text.split("\n"):
+		var quote := ""
+		for i in line.length():
+			var c := line[i]
+			if quote != "":
+				if c == quote and (quote == "'" or i == 0 or line[i - 1] != "\\"):
+					quote = ""
+			elif c == "\"" or c == "'":
+				quote = c
+			elif c == "#":
+				return true
+	return false
+
+func _sync_boxes() -> void:
+	for which in _macro_boxes:
+		var box: BaseButton = _macro_boxes[which]
+		MacroParts.set_on(box, macro_ready and MacroSpecs.section_on(macro_fields, which))
+		box.disabled = not macro_ready
+
+func _macro_say(line: String) -> void:
+	if _macro_note != null:
+		_macro_note.text = line
+		HelpTips.set_tip(_macro_note, line)
+
+func macro_note() -> String:
+	return _macro_note.text if _macro_note != null else ""
+
+## Writes `fields` as the profile: the library makes the text and gives its
+## verdict first, and a text it refuses is not written. "" when written,
+## else why not. The Profile page's text follows the file.
+func macro_write(fields: Dictionary) -> String:
+	var got: Dictionary = bot.profile_text(MacroSpecs.wholes(fields))
+	if got.has("error"):
+		return String(got["error"]).trim_suffix(".")
+	var text := String(got.get("text", ""))
+	var verdict := String(bot.check_profile(text))
+	if verdict != "":
+		return verdict.trim_suffix(".")
+	var why := String(bot.save_profile(text))
+	if why != "":
+		return why
+	if bool(bot.editor_loaded):
+		bot.editor_text = text
+	bot.editor_disk = text
+	macro_fields = fields
+	_sync_boxes()
+	var words := "Saved. %s" % _next_start_words()
+	if _macro_comments:
+		words += " The file's comments were not kept."
+		_macro_comments = false
+	_macro_say(words)
+	refresh()
+	return ""
+
+func _on_macro_box(which: String, on: bool) -> void:
+	var box: BaseButton = _macro_boxes[which]
+	if not macro_ready:
+		MacroParts.set_on(box, not on)
+		return
+	var f: Dictionary = macro_fields.duplicate(true)
+	var kept: Dictionary = macro_stash.duplicate(true)
+	if not MacroSpecs.set_section(f, which, on, macro_stash):
+		MacroParts.set_on(box, false)
+		var attack_kept: bool = (macro_stash.get("skills", {}) as Dictionary).has("attack")
+		if attack_kept and not MacroSpecs.section_on(f, "hunt"):
+			_macro_say("The attack skills are Auto-Hunt's: turn Auto-Hunt on first.")
+		else:
+			open_settings("skills")
+			_macro_say("Choose the skills to use, then Save.")
+		return
+	var why := macro_write(f)
+	if why != "":
+		macro_stash = kept
+		MacroParts.set_on(box, not on)
+		_macro_say("Not saved: %s." % why)
+
+## Opens the settings window of a section ("potion", "skills", "hunt",
+## "options"), in place of one that is open.
+func open_settings(which: String) -> void:
+	close_settings()
+	if not macro_ready:
+		return
+	var caption := ""
+	for s in MacroSpecs.SECTIONS:
+		if String(s[0]) == which:
+			caption = _t(String(s[5]), String(s[6]))
+	var host: Node = get_parent() if get_parent() != null else self
+	var w: HudWindow = null
+	if which == "skills":
+		var sk := MacroSkills.new()
+		sk.name = "Window_macro_skills"
+		host.add_child(sk)
+		var attack := MacroSpecs.skill_list(macro_fields, "attack")
+		var buffs := MacroSpecs.skill_list(macro_fields, "buffs")
+		var kept: Dictionary = macro_stash.get("skills", {})
+		if attack.is_empty() and kept.has("attack"):
+			attack = kept["attack"]
+		elif attack.is_empty() and macro_stash.get("hunt") is Dictionary:
+			attack = MacroSpecs.skill_list({"hunt": macro_stash["hunt"]}, "attack")
+		if buffs.is_empty() and kept.has("buffs"):
+			buffs = kept["buffs"]
+		var known: Array = known_skills.call() if known_skills.is_valid() else []
+		if not sk.build_skills(_builder, caption, known, attack, buffs):
+			host.remove_child(sk)
+			sk.queue_free()
+			_macro_say("The settings window could not be built from the game's files.")
+			return
+		sk.saved.connect(func(a: Array, b: Array) -> void: _on_skills_saved(sk, a, b))
+		w = sk
+	else:
+		var f: Dictionary = macro_fields.duplicate(true)
+		var table := MacroSpecs.table_of(which)
+		if (which == "potion" or which == "hunt") and not (f.get(table) is Dictionary) and macro_stash.get(table) is Dictionary:
+			f[table] = (macro_stash[table] as Dictionary).duplicate(true)
+		var form := MacroForm.new()
+		form.name = "Window_macro_" + which
+		host.add_child(form)
+		if not form.build_form(_builder, which, caption, f, where_now):
+			host.remove_child(form)
+			form.queue_free()
+			_macro_say("The settings window could not be built from the game's files.")
+			return
+		form.saved.connect(func(out: Dictionary) -> void: _on_form_saved(form, out))
+		w = form
+	w.closed.connect(func() -> void:
+		if _settings == w:
+			_settings = null)
+	w.centre()
+	w.show()
+	w.move_to_front()
+	_settings = w
+
+## A settings window's Save. Settings of Auto-Potion or Auto-Hunt while its
+## box is off are kept for when it is ticked, and not written.
+func _on_form_saved(form: MacroForm, out: Dictionary) -> void:
+	var f := out.duplicate(true)
+	var which := form.which
+	var table := MacroSpecs.table_of(which)
+	var kept_only := false
+	if (which == "potion" or which == "hunt") and not MacroSpecs.section_on(macro_fields, which):
+		if f.get(table) is Dictionary:
+			macro_stash[table] = (f[table] as Dictionary).duplicate(true)
+		f.erase(table)
+		kept_only = true
+	var why := macro_write(f)
+	if why != "":
+		form.say("Not saved: %s." % why)
+		return
+	form.close()
+	if kept_only:
+		_macro_say("Kept: they are used once %s is ticked." % _section_words(which))
+
+func _on_skills_saved(sk: MacroSkills, attack: Array, buffs: Array) -> void:
+	var f: Dictionary = macro_fields.duplicate(true)
+	var kept_only := false
+	if f.get("hunt") is Dictionary:
+		if attack.is_empty():
+			(f["hunt"] as Dictionary).erase("skills")
+		else:
+			f["hunt"]["skills"] = attack.duplicate(true)
+	elif not attack.is_empty():
+		var hunt: Dictionary = (macro_stash.get("hunt", MacroSpecs.SECTION_DEFAULTS["hunt"]) as Dictionary).duplicate(true)
+		hunt["skills"] = attack.duplicate(true)
+		macro_stash["hunt"] = hunt
+		kept_only = true
+	elif macro_stash.get("hunt") is Dictionary:
+		(macro_stash["hunt"] as Dictionary).erase("skills")
+	if buffs.is_empty():
+		if f.get("buffs") is Dictionary:
+			(f["buffs"] as Dictionary).erase("skills")
+			if (f["buffs"] as Dictionary).is_empty():
+				f.erase("buffs")
+	else:
+		MacroSpecs.set_at(f, "buffs.skills", buffs.duplicate(true))
+	var stash_skills: Variant = macro_stash.get("skills")
+	macro_stash.erase("skills")
+	var why := macro_write(f)
+	if why != "":
+		if stash_skills != null:
+			macro_stash["skills"] = stash_skills
+		sk.say("Not saved: %s." % why)
+		return
+	sk.close()
+	if kept_only:
+		_macro_say("Saved; the attack skills are kept for Auto-Hunt, which is not ticked.")
+
+func _section_words(which: String) -> String:
+	for s in MacroSpecs.SECTIONS:
+		if String(s[0]) == which:
+			return _t(String(s[1]), String(s[2]))
+	return which
+
+## Closes the settings window that is open. True when there was one.
+func close_settings() -> bool:
+	if _settings != null and is_instance_valid(_settings) and _settings.visible:
+		_settings.call("close")
+		_settings = null
+		return true
+	_settings = null
+	return false
+
+## The settings window open now, or null.
+func settings_window() -> HudWindow:
+	return _settings if _settings != null and is_instance_valid(_settings) and _settings.visible else null
+
+## QA and tests: the Macro page as it is.
+func macro_state() -> Dictionary:
+	var boxes := {}
+	for which in _macro_boxes:
+		boxes[which] = (_macro_boxes[which] as BaseButton).button_pressed
+	var settings := settings_window()
+	return {
+		"page": current_tab(),
+		"ready": macro_ready,
+		"boxes": boxes,
+		"note": macro_note(),
+		"settings": String(settings.name) if settings != null else "",
+		"title": (get_node("TitleBar") as Label).text if get_node_or_null("TitleBar") != null else "",
+	}
 
 ## One of the System layout's own controls at this window's rect.
 func _part(parent: Control, sec: UiLayoutParser.SectionDef, model: String, node_name: String, rect: Rect2i) -> Control:
@@ -467,19 +913,6 @@ func _on_edit_input(event: InputEvent) -> void:
 
 func is_profile_page() -> bool:
 	return _page_profile != null and _page_profile.visible
-
-## Shows the Profile page or the Status page. Leaving the Profile page
-## keeps its text (BotBuiltin.editor_text).
-func show_page(profile: bool) -> void:
-	if _page_profile == null or profile == is_profile_page():
-		return
-	_page_profile.visible = profile
-	_page_status.visible = not profile
-	_version.visible = not profile
-	_builder.set_button_text(_page_button, PAGE_CAPTION_STATUS if profile else PAGE_CAPTION_PROFILE)
-	if profile:
-		_enter_profile_page()
-	refresh()
 
 ## The file's text now, with one kind of line end; null when there is none.
 func _read_disk():
@@ -666,15 +1099,15 @@ func refresh() -> void:
 	var path := String(bot.profile_path)
 	var where := ProjectSettings.globalize_path(path)
 	_profile.text = "Profile: %s" % where
-	if _page_button == null:
+	if _tabs.is_empty():
 		_file.text = "The file is there; it is read at every start." if FileAccess.file_exists(path) \
 			else "No such file: the bot starts with nothing to do."
 	elif bool(bot.editor_unsaved()) and FileAccess.file_exists(path):
 		_file.text = "Saved; the Profile page has changes that are not saved."
 	elif FileAccess.file_exists(path):
-		_file.text = "Saved; it is read at every start. Profile changes it."
+		_file.text = "Saved; it is read at every start. Macro and Profile change it."
 	else:
-		_file.text = "No profile is saved yet: press Profile to write one."
+		_file.text = "No profile is saved yet: Macro or Profile makes one."
 	var names: PackedStringArray = bot.behaviours
 	var reading := int(bot.state) == BotBuiltin.State.ON and not bool(bot.files_read)
 	_behaviours.text = "Behaviours: %s" % ("reading your game files" if reading else (", ".join(names) if not names.is_empty() else "-"))
@@ -791,7 +1224,7 @@ func _on_scrolled(pos: int) -> void:
 func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		if not is_profile_page():
+		if current_tab() == "status":
 			_on_scrolled(_first + (-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1))
 		accept_event()
 		return
@@ -818,7 +1251,7 @@ func profile_state() -> Dictionary:
 		if b != null and b.is_visible_in_tree():
 			buttons.append("%s@%d" % [b.name, roundi(b.position.x)])
 	return {
-		"page": "profile" if is_profile_page() else "status",
+		"page": current_tab(),
 		"text": _edit.text,
 		"lines": _edit.get_line_count(),
 		"caret": [_edit.get_caret_line(), _edit.get_caret_column()],
@@ -826,7 +1259,6 @@ func profile_state() -> Dictionary:
 		"mark": _mark.text,
 		"verdict": _edit_status.text,
 		"buttons": buttons,
-		"page_button": (_page_button.get_node("ButtonLabel") as Label).text if _page_button.get_node_or_null("ButtonLabel") != null else "",
 		"ask": ask_box() != null,
 		"scroll": int(_edit.get_v_scroll_bar().value),
 		"scroll_max": int(maxf(0.0, _edit.get_v_scroll_bar().max_value - _edit.get_v_scroll_bar().page)),

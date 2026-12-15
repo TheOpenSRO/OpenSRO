@@ -258,4 +258,11 @@ static func decode_use(data: PackedByteArray) -> Dictionary:
 	var at := int(head[1])
 	if data.size() < at + 8:
 		return {}
-	return {"name": head[0], "slot": int(data.decode_s64(at)), "plain": data.size() == at + 8}
+	var out := {"name": head[0], "slot": int(data.decode_s64(at)), "plain": data.size() == at + 8}
+	# Round 922 (the bot bridge): an option byte and a u32 target, as
+	# encode_use writes the use on a pet (OPTION_COS_TARGET) and the other
+	# targeted forms, are read as such.
+	if data.size() == at + 13:
+		out["option"] = int(data[at + 8])
+		out["target"] = int(data.decode_u32(at + 9))
+	return out
