@@ -75,7 +75,7 @@ character or an account; every label takes its values from a fixed set.
 | `build_info` | gauge (1) | `version` (`-ldflags -X main.version=`), `commit`, `modified`, `go_version` | `cmd/server` |
 | `start_time_seconds` | gauge | | process start (a restart moves it) |
 | `gateway_connections_accepted_total`, `gateway_connections_active` | counter, gauge | | `gateway.serveConn`, every listener |
-| `gateway_disconnects_total` | counter | `reason`: client_closed, read_error, handler_error, handler_panic, ended, send_stalled, shutdown, codec_start | `gateway.serveConn` |
+| `gateway_disconnects_total` | counter | `reason`: client_closed, read_error, handler_error, handler_panic, ended, send_stalled, shutdown, codec_start, proxy_header (round 901: a `-proxy-trusted` proxy's connection without a good PROXY header) | `gateway.serveConn` |
 | `gateway_send_stalls_total` | counter | `reason`: timeout, budget, queue | `gateway.stallLocked` |
 | `gateway_bytes_total` | counter | `dir`: in, out | the socket reader; the session writer |
 | `gateway_packets_total` | counter | `dir`, `opcode` (hex of an opcode the code names, else `other`), `group` | the read loop; `Session.enqueue` |

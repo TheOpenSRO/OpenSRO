@@ -16,7 +16,7 @@ var (
 	ConnectionsActive = factory.gauge("gateway_connections_active",
 		"Client TCP connections open now, every listener (status pings and theme questions included while they last).")
 	disconnects = factory.counterVec("gateway_disconnects_total",
-		"Sessions ended, by reason: client_closed (EOF), read_error, handler_error, handler_panic, ended (the handler finished it), send_stalled, shutdown, codec_start.",
+		"Sessions ended, by reason: client_closed (EOF), read_error, handler_error, handler_panic, ended (the handler finished it), send_stalled, shutdown, codec_start, proxy_header (a trusted proxy's connection without a good PROXY header, refused before it became a session).",
 		"reason")
 	sendStalls = factory.counterVec("gateway_send_stalls_total",
 		"Sessions given up for their sends, by the bound they hit: timeout, budget or queue (gateway.SendTimeout, SendBlockBudget, SendQueueLimit).",
@@ -48,6 +48,9 @@ const (
 	DisconnectStalled      = "send_stalled"
 	DisconnectShutdown     = "shutdown"
 	DisconnectCodecStart   = "codec_start"
+	// DisconnectProxyHeader: a trusted proxy's connection without a good
+	// PROXY header, closed before it became a session (round 901).
+	DisconnectProxyHeader = "proxy_header"
 )
 
 var (

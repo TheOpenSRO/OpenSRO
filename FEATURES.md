@@ -47,7 +47,7 @@ Retail login wire and messages, retail-style lobby, both races and every creatab
 
 | Feature | Status | Notes |
 |---|---|---|
-| Login server | ✅ Supported | Single Go gateway on port 15779; optional TLS |
+| Login server | ✅ Supported | Single Go gateway on port 15779; optional TLS; 🆕 behind a proxy (OpenFilter) each player keeps their own address for the per-address limit and the logs (PROXY protocol v2, OURS, `-proxy-trusted`) |
 | Login messages | ✅ Supported | The original's refusals and texts: wrong password with attempts used, ban reason and unban date, already connected, full, inspection, IP limit; disconnect box |
 | Server list | ✅ Supported | Named servers from setting/config.yaml with live population and state |
 | Account registration | ✅ Supported | Register button on the login screen; no auto-create on first login |

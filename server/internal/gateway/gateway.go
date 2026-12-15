@@ -21,6 +21,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
 )
 
 // Handler processes one decoded packet from a session. Returning an error
@@ -282,7 +283,10 @@ func (s *Session) SetPlace(v any) {
 	s.place.Store(&placeBox{v})
 }
 
-// RemoteAddr returns the client's address, mainly for logging.
+// RemoteAddr returns the client's address: the login's per-address limit,
+// the login records and every log line read it. Behind a trusted proxy it is
+// the address the proxy's PROXY header named (round 901, Server.
+// TrustedProxies); on a relayed stream, the one the front named.
 func (s *Session) RemoteAddr() net.Addr {
 	if b := s.addr.Load(); b != nil {
 		return b.a
@@ -523,12 +527,12 @@ func (s *Session) enqueueFrames(ps []*proto.Packet, fs []*Frame) error {
 		s.peakQueued = waiting
 		if waiting >= SendQueueLogFloor && s.logger != nil && waiting >= 2*s.loggedQueued {
 			s.loggedQueued = waiting
-			s.logger.Info("send queue peak", "addr", s.conn.RemoteAddr(), "queued", waiting, "limit", s.queueLimit)
+			s.logger.Info("send queue peak", "addr", s.RemoteAddr(), "queued", waiting, "limit", s.queueLimit)
 		}
 	}
 	if b := s.burst.add(time.Now(), added); b > 0 && s.logger != nil && b >= SendBurstLogFloor && b >= 2*s.loggedBurst {
 		s.loggedBurst = b
-		s.logger.Info("send burst peak", "addr", s.conn.RemoteAddr(), "bytes", b, "window", SendBurstWindow)
+		s.logger.Info("send burst peak", "addr", s.RemoteAddr(), "bytes", b, "window", SendBurstWindow)
 	}
 	s.outCond.Signal()
 	s.outMu.Unlock()
@@ -645,7 +649,7 @@ func (s *Session) writeLoop() {
 			// A new peak of the debt past SendDebtLogFloor is logged, so a
 			// live run can read how near a session came to its budget.
 			if s.peakDebt >= SendDebtLogFloor && s.logger != nil {
-				s.logger.Info("send debt peak", "addr", s.conn.RemoteAddr(), "debt", s.peakDebt,
+				s.logger.Info("send debt peak", "addr", s.RemoteAddr(), "debt", s.peakDebt,
 					"write", took, "bytes", n, "budget", s.budget)
 			}
 		}
@@ -769,7 +773,7 @@ func (s *Session) QueueStats() (peakQueued int, peakBurst int) {
 // wait on its peer), so the read loop ends and OnDisconnect runs.
 func (s *Session) stallLocked(reason string) {
 	if s.logger != nil && !s.stalled.Load() {
-		s.logger.Warn("session send stalled, closing", "addr", s.conn.RemoteAddr(), "reason", reason,
+		s.logger.Warn("session send stalled, closing", "addr", s.RemoteAddr(), "reason", reason,
 			"debt", s.debt, "budget", s.budget, "queued", len(s.out)+s.inFlight, "limit", s.queueLimit)
 	}
 	if !s.stalled.Load() {
@@ -917,7 +921,23 @@ type Server struct {
 	// "connected" line is therefore written when the first packet arrives (or
 	// when a session ends without one), not at accept.
 	Quiet func(opcode uint16) bool
+
+	// TrustedProxies, when not empty, names the proxies in front of this
+	// listener (round 901, OURS: OpenFilter with `proxy_header = true`). A
+	// connection whose peer is in it MUST open with a PROXY protocol v2
+	// header (internal/proxyproto), read on the connection's own goroutine
+	// within ProxyHeaderTimeout and before TLS; the header's source becomes
+	// the session's RemoteAddr (a LOCAL header keeps the peer's). A peer
+	// that sends no header, or a bad one, is closed with one WARN naming it.
+	// Any other peer is served as before and never parsed. Empty (the
+	// default): no connection is read for a header, as before round 901.
+	TrustedProxies proxyproto.Trusted
 }
+
+// ProxyHeaderTimeout is how long a trusted proxy has to send its whole
+// PROXY header after connecting (round 901; proxyproto.DefaultTimeout). A
+// variable so a test can shorten it.
+var ProxyHeaderTimeout = proxyproto.DefaultTimeout
 
 // nextSessionID numbers sessions across every Server in the process (round
 // 788): the world hub and the session-keyed state key on Session.ID, and the
@@ -939,11 +959,17 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	}
 	defer ln.Close()
 
+	// TLS wraps each connection in serveConn (tls.Server, what
+	// tls.NewListener's Accept does), so a trusted proxy's PROXY header,
+	// which comes before the client's TLS handshake, is read first.
+	attrs := []any{"addr", s.Addr}
+	if len(s.TrustedProxies) > 0 {
+		attrs = append(attrs, "proxy_trusted", s.TrustedProxies.String())
+	}
 	if s.TLSConfig != nil {
-		ln = tls.NewListener(ln, s.TLSConfig)
-		logger.Info("gateway listening (TLS)", "addr", s.Addr)
+		logger.Info("gateway listening (TLS)", attrs...)
 	} else {
-		logger.Info("gateway listening", "addr", s.Addr)
+		logger.Info("gateway listening", attrs...)
 	}
 
 	go func() {
@@ -1003,7 +1029,30 @@ func recoverSession(logger *slog.Logger, sess *Session, what string) {
 }
 
 func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logger) {
+	// Round 901: a trusted proxy's PROXY header, before anything else (TLS
+	// included) and before the session exists, so a refused one leaves no
+	// session behind and every line the session logs names the client.
+	var client net.Addr
+	if len(s.TrustedProxies) > 0 {
+		addr, proxied, err := proxyproto.Resolve(conn, s.TrustedProxies, ProxyHeaderTimeout)
+		if err != nil {
+			metrics.Disconnect(metrics.DisconnectProxyHeader)
+			logger.Warn("PROXY header refused, closing the connection", "peer", conn.RemoteAddr(), "err", err)
+			conn.Close()
+			return
+		}
+		if proxied {
+			client = addr
+			logger.Debug("connection via a trusted proxy", "addr", addr, "via", conn.RemoteAddr())
+		}
+	}
+	if s.TLSConfig != nil {
+		conn = tls.Server(conn, s.TLSConfig)
+	}
 	sess := &Session{id: nextSessionID.Add(1), conn: conn, logger: logger}
+	if client != nil {
+		sess.SetRemoteAddr(client)
+	}
 	metrics.ConnOpened()
 	// Why the session ended, for opensro_gateway_disconnects_total.
 	reason := metrics.DisconnectShutdown

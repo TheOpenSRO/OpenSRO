@@ -7483,6 +7483,79 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-first round: behind OpenFilter, players keep their own address (PROXY protocol v2 on the gateway, lane P, OURS)
+
+The user (2026-12-14), asked whether to start the server round that passes players' real addresses
+through from the filter: "Go ahead". OpenFilter (a separate project) is going in front of the public
+server: players -> filter `:15779` -> server `127.0.0.1:15778`. Without this round the server sees
+every player as 127.0.0.1: every log line, `-max-users-per-ip` (`OnlineAccounts.admit` from
+`loginservice.go` / `loginservice_retail.go`) and the `login ... ip=` lines. The original game has
+nothing like it: OURS throughout.
+
+- **The listeners (READ, our source).** `-addr` is `gateway.Server` (OpenSRO framing, optional TLS
+  through `tls.NewListener`); the retail gateway and agent (`-retail-gateway-addr`, round 788) are
+  `gateway.Server` too, with a codec; `-role front` is `relay.Front`, which already names the client
+  in its Hello and the world host applies it with `Session.SetRemoteAddr` (round 869). The pack
+  server (`-client-packs-listen`, HTTP) is not fronted: the filter serves packs itself. /metrics and
+  pprof are not player-facing. Every per-address rule reads `Session.RemoteAddr()` (`ipOf`); four
+  send-queue log lines read `conn.RemoteAddr()` directly and now read `RemoteAddr()`.
+- **Who speaks first (READ).** On OpenSRO's own wire the client does (no codec `Start`; the
+  gateway reads first); the retail codec's `Start` sends first. OpenFilter in `opensro` mode
+  connects upstream at the client's first forwarded frame and writes the header before it
+  (`session.rs` `connect`); in `opaque` mode it connects at once. Either way the header is the
+  first bytes the server sees, so it is **required** from a trusted peer, never optional: an
+  optional header would mean waiting on a timeout before a retail handshake, and one a client
+  could forge whenever the proxy left it out.
+- **The reader (OURS, `server/internal/proxyproto`).** HAProxy's v2 format: signature, version 2,
+  PROXY (the source is the player) or LOCAL (keep the peer), TCP over IPv4 (`0x11`) or IPv6
+  (`0x21`), TLVs skipped. Refused: a bad signature, the version 1 text form (told apart from its
+  first 12 bytes, so "PROXY UNKNOWN\r\n" does not wait), another version or command, UDP / UNIX /
+  UNSPEC on PROXY, an address block shorter than its family's, a length over 1024 (OURS; refused
+  from the length alone), truncated. Exactly the header's bytes are read, so the client's frames
+  (or its TLS hello) follow untouched. An IPv6-mapped IPv4 source (OpenFilter writes one for an
+  IPv4 client on an IPv6 listener) is taken as IPv4, so one player counts once.
+- **The flag (OURS).** `-proxy-trusted` / `OPENSRO_PROXY_TRUSTED`: CIDRs or addresses, empty by
+  default (off: nothing is read, the code path is the old one). A connection from a listed address
+  is read on its own goroutine (`serveConn`, `link.serve`), never the accept loop, within 5 s
+  (`gateway.ProxyHeaderTimeout`), before TLS (the TLS wrap moved from the listener to `serveConn`:
+  `tls.Server`, what `tls.NewListener` did) and before the session exists; the source goes into
+  `Session.SetRemoteAddr` (the override round 869 added for the front, reused) or the front's
+  Hello. A bad or missing header: one WARN `PROXY header refused, closing the connection
+  peer=...`, `opensro_gateway_disconnects_total{reason="proxy_header"}`, no session. The proxy is
+  logged once at Debug: `connection via a trusted proxy addr=<player> via=<proxy>`. On `-addr`,
+  the retail listeners and `-role front`.
+- **Tests.** `proxyproto`: OpenFilter's own IPv4 vector byte for byte (`proxyproto.rs`
+  `an_ipv4_header`), IPv6 (its `an_ipv6_header` layout), the mapped form, LOCAL (three families),
+  TLVs skipped with the next bytes intact, 20 refusals (signature, a game frame, version 1 twice,
+  versions 3 and 1, command 2, UDP4/UDP6/UNIX/UNSPEC, short blocks, oversized twice, five
+  truncations), an oversized header not waiting for its body, a slow and a silent peer at the
+  deadline, an untrusted peer's bytes left unread, the trusted list's parsing and matching.
+  `gateway`: the header names the session and its connected/disconnected lines with one "via";
+  LOCAL keeps the peer; a frame, a version 1 header and silence from the proxy each closed with one
+  WARN and no session; an untrusted peer and a forged header unchanged; off reads nothing; header
+  then TLS. `session` (the real gateway and `LoginHandlerFor`, `-max-users-per-ip` 1, the proxy at
+  127.0.0.2): alice through the proxy as 203.0.113.7 is held under 203.0.113.7; bob from the same
+  player address is refused ("too many accounts are connected from your address"), from
+  203.0.113.9 through the same proxy admitted; no login line at the proxy's address; a forged
+  header from an untrusted peer logs nobody in; the proxy without a header is closed. `relay`: a
+  front behind the proxy names 203.0.113.7:51000 in its Hello. `go build ./...`, `go test -count=1
+  ./...` all pass.
+- **Live (MEASURED, a lane server on 127.0.0.1:18041 with `-proxy-trusted 127.0.0.1/32`).**
+  OpenFilter built from its own source, `proxy_header = true`, on `:18042`; a partybot through it
+  logged in and entered the world:
+  `connection via a trusted proxy addr=<the bot host's LAN address>:56936 via=127.0.0.1:37570`,
+  `session connected addr=<the same>:56936`, `login account=proxybot ip=<the same> result=ok`
+  (the filter's own log: `SessionOpened ... ip: <the same>`). A forwarder injecting a header for
+  203.0.113.77:40123: `connection via a trusted proxy addr=203.0.113.77:40123 via=127.0.0.1:56436`,
+  `session connected addr=203.0.113.77:40123`, `login account=fwdbot ip=203.0.113.77 result=ok`.
+  A partybot straight to the server from 127.0.0.1, no header:
+  `WARN PROXY header refused, closing the connection peer=127.0.0.1:44466 err="proxyproto: not a
+  PROXY protocol v2 signature: ..."`, and the bot was disconnected.
+- **Deploy (not done here).** The server flag and the filter's `proxy_header = true` go on
+  together (either alone shuts every player out: deploy/README.md, "Behind a proxy"); anything on
+  the host that connects straight to the server's port from a trusted address is refused from then
+  on. No migration, no data. Perf gate skipped: server only.
+
 ## Nine-hundredth round: the Free PvP mark at its real size and height, the same over every player (lane M)
 
 The user on v0.1.667: "better so far but the pvp icon above the head looks too big", and "it

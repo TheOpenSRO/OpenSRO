@@ -27,6 +27,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/relay"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
@@ -148,12 +149,12 @@ func openCluster(ctx context.Context, c clusterFlags, dsn string, self registry.
 }
 
 // runFront is -role front: the client listener relayed to the world hosts.
-func runFront(c clusterFlags, addr, dsn string, logger *slog.Logger) {
+func runFront(c clusterFlags, addr, dsn string, trusted proxyproto.Trusted, logger *slog.Logger) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	_, port, _ := net.SplitHostPort(addr)
 	id := c.id("front" + port)
-	f := &relay.Front{Addr: addr, Secret: *c.secret, ID: id, Logger: logger}
+	f := &relay.Front{Addr: addr, Secret: *c.secret, ID: id, Logger: logger, TrustedProxies: trusted}
 	n, _, err := openCluster(ctx, c, dsn, registry.Host{ID: id, Version: version}, logger,
 		func() (int, int) { return f.Clients(), 0 }, func(h registry.Host) { f.HostDown(h.ID) }, nil)
 	if err != nil {
