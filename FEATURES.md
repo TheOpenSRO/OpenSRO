@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.678** plus what is merged on `dev`; updated 2026-12-14.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.679** plus what is merged on `dev`; updated 2026-12-14.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
