@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.680** plus what is merged on `dev`; updated 2026-12-14.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.680** plus what is merged on `dev`; updated 2026-12-15.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -25,9 +25,9 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [Server / ops](#server--ops) | 9 |  | 1 | 1 | 11 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
-| [Bots](#bots) | 2 |  |  | 2 | 4 |
+| [Bots](#bots) | 3 |  |  | 2 | 5 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **202** | **22** | **1** | **21** | **246** |
+| **All** | **203** | **22** | **1** | **21** | **247** |
 
 ## Biggest gaps
 
@@ -404,8 +404,9 @@ Automated play: an outside program that plays a character, and a macro system in
 |---|---|---|
 | External Bot | ❌ Not yet | No support yet for a separate program that logs in and plays a character |
 | Macro Bot | ❌ Not yet | No in-game hunting macro yet; auto potion is the only built-in automation |
-| Declared bots and the bot policy | ✅ Supported | 🆕 OURS: a bot can declare itself to the server (a program of its own, a program beside the client, or the client's built-in bot), and the operator sets the policy: allowed, built-in only or refused, with an optional limit per address. The login line, the metrics, GM /bots and the control API show declared bots. The client declares a program attached through its bot bridge; it has no built-in bot yet. A bot that does not declare itself is not detected |
+| Declared bots and the bot policy | ✅ Supported | 🆕 OURS: a bot can declare itself to the server (a program of its own, a program beside the client, or the client's built-in bot), and the operator sets the policy: allowed, built-in only or refused, with an optional limit per address. The login line, the metrics, GM /bots and the control API show declared bots. The client declares a program attached through its bot bridge, and its built-in bot. A bot that does not declare itself is not detected |
 | Bot bridge (a bot program beside the client) | ✅ Supported | 🆕 OURS: with the option on (Option window, Extra Settings; off by default) the client lets one program on the same PC attach over a loopback port with a key file, hands it every game message it receives and carries out its requests (walk, attack, skill, pick up, items, shop, storage, chat, party, pets) through the client's own actions; nothing is passed on unread. The server is told and its bot policy can refuse; "Bot attached" stays on the screen. The bot program itself is separate. See `docs/protocol/bot_bridge.md` |
+| Built-in bot (oBot inside the client) | ✅ Supported | 🆕 OURS: with oBot's library placed beside the client (it is separate and optional; without it the game shows nothing of this), the System menu (Escape) has a Bot row. Its window starts and stops the bot, shows its status, the profile file (`obot.toml` in the client's user folder, written with a text editor; no editor in the game yet), what the bot is set to do and its log. The server is asked first and its bot policy can refuse, in words; "Bot on" stays on the screen; you can still play by hand; one bot at a time (not with a program on the bot bridge). Run on Linux from the project; an exported game and Windows not yet shown. See `docs/protocol/bot_bridge.md` |
 
 ## Client platforms
 

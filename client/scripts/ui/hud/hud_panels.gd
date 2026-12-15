@@ -5512,8 +5512,11 @@ func _layout_system_window(window: HudWindow) -> void:
 	var dropped := window.node(SYSTEM_DROPPED_BUTTON) as CanvasItem
 	if dropped != null:
 		dropped.visible = false
+	var rows: Array = SYSTEM_BUTTON_ROWS.duplicate()
+	if bot_builtin != null and _add_system_bot_button(window):
+		rows.insert(SYSTEM_BOT_ROW, SYSTEM_BOT_BUTTON)
 	var placed := 0
-	for control_name in SYSTEM_BUTTON_ROWS:
+	for control_name in rows:
 		var button := window.node(control_name) as Control
 		if button == null:
 			continue
@@ -5526,6 +5529,75 @@ func _layout_system_window(window: HudWindow) -> void:
 	_rebuild_resized(window, PANELS["system"][0], SYSTEM_FRAME,
 		SYSTEM_FRAME_BASE + SYSTEM_FRAME_PER_BUTTON * placed)
 	window.set_registry_size(Vector2(window.size.x, SYSTEM_WINDOW_BASE + SYSTEM_WINDOW_PER_BUTTON * placed))
+
+## Round 912 (OURS): the System menu's "Bot" row and the Bot window
+## (BotWindow, BotBuiltin; docs/protocol/bot_bridge.md, "The built-in bot").
+## The row and the window exist only when oBot's library loaded: World3D
+## hands the built-in bot over (`bot_builtin`), and with none the System
+## window is the READ one above, four rows, 214x212.
+##
+## With it the menu has a fifth row, "Bot", third: the row index 2 of
+## CIFSystemWnd's own map, the one whose button (Customer Center) the
+## client destroys. The button is built from the Help row's own def with
+## another caption, and the rows, the tile, the inner frame and the window
+## are then sized by the class's own rule for five buttons (the loop above
+## and below: 0x22 a row, 0x1c / 0x22 / 0x26 a button), which gives 214x250.
+const SYSTEM_BOT_BUTTON := "OURS_SYSTEM_BTN_BOT"
+const SYSTEM_BOT_ROW := 2
+const SYSTEM_BOT_MODEL := "GDR_SYSTEM_BTN_HELP"
+const SYSTEM_BOT_CAPTION := "Bot"
+## The client's built-in bot, null when there is none (no library).
+var bot_builtin: Node = null
+var _bot_window: BotWindow = null
+
+func _add_system_bot_button(window: HudWindow) -> bool:
+	if window.node(SYSTEM_BOT_BUTTON) != null:
+		return true
+	var model := window.node(SYSTEM_BOT_MODEL) as Control
+	var layout := _builder.load_layout(PANELS["system"][0]) if _builder != null else null
+	var sec := layout.get_section("Create") if layout != null else null
+	if model == null or sec == null or not sec.control_by_name.has(SYSTEM_BOT_MODEL):
+		return false
+	var src: UiLayoutParser.ControlDef = sec.control_by_name[SYSTEM_BOT_MODEL]
+	var def := src.with_rect(src.rect)
+	def.name = SYSTEM_BOT_BUTTON
+	def.id = 0
+	def.text = SYSTEM_BOT_CAPTION
+	var button := _builder.build_control(def)
+	if button == null:
+		return false
+	button.name = SYSTEM_BOT_BUTTON
+	model.get_parent().add_child(button)
+	return true
+
+## Opens the Bot window (the System menu's row), building it the first
+## time. Null when there is no built-in bot.
+func open_bot_window() -> BotWindow:
+	if bot_builtin == null:
+		return null
+	if _bot_window == null:
+		var window := BotWindow.new()
+		window.name = "Window_bot"
+		add_child(window)
+		if not window.build_bot(_builder, bot_builtin):
+			print("HudPanels: the Bot window is unavailable (the System window's parts did not build)")
+			remove_child(window)
+			window.queue_free()
+			return null
+		window.centre()
+		window.hide()
+		window.closed.connect(func() -> void:
+			UiSounds.window_toggled(false, _interface_shown(), "bot window (X)"))
+		_bot_window = window
+	if not _bot_window.visible:
+		_bot_window.show()
+		UiSounds.window_toggled(true, _interface_shown(), "bot window")
+	_bot_window.move_to_front()
+	return _bot_window
+
+## The Bot window when it is on screen, else null.
+func bot_window() -> BotWindow:
+	return _bot_window if _bot_window != null and _bot_window.visible else null
 
 ## Moves a built control, and the rect the settling pass restores with it.
 static func _move_authored(node: Control, at: Vector2) -> void:
@@ -5585,6 +5657,10 @@ func _wire_system(window: HudWindow) -> void:
 		var button := window.node(control_name) as BaseButton
 		if button != null:
 			button.pressed.connect(wiring[control_name])
+	# Round 912 (OURS): the Bot row, when there is a built-in bot.
+	var bot_button := window.node(SYSTEM_BOT_BUTTON) as BaseButton
+	if bot_button != null:
+		bot_button.pressed.connect(func(): close("system"); open_bot_window())
 
 ## Closes a panel. A tab of the main popup closes the popup, but only while
 ## that tab is the one showing.
@@ -5699,6 +5775,8 @@ func any_open() -> bool:
 		return true
 	if alchemy_window() != null:
 		return true
+	if bot_window() != null:
+		return true
 	for id in _windows:
 		if (_windows[id] as HudWindow).visible:
 			return true
@@ -5784,6 +5862,12 @@ func _escape_close() -> bool:
 	if world_map != null and is_instance_valid(world_map) and world_map.visible:
 		world_map.hide()
 		UiSounds.window_toggled(false, _interface_shown(), "Escape: world map")
+		return true
+	# Round 912 (OURS): the Bot window closes as a window does; the bot it
+	# shows goes on.
+	if bot_window() != null:
+		_bot_window.hide()
+		UiSounds.window_toggled(false, _interface_shown(), "Escape: bot window")
 		return true
 	# Round 841: GDR_STALL (0x21) between the NPC window and the exchange
 	# (READ c:0x79d8c5..0x79d959): its vslot_043, the X -- the owner's 0x70B2,

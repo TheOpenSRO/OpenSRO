@@ -1,0 +1,459 @@
+extends Node
+class_name BotBuiltin
+
+## Round 912 (OURS): the client's built-in bot -- oBot's library
+## (OBotLibrary, the class OBotEmbedded) hosted in the client's own process
+## exactly as BotBridge hosts a program beside it, with no socket
+## (docs/protocol/bot_bridge.md, "The built-in bot").
+##
+## This node exists, as a child of NetClient, only when the library loaded.
+## It is **never on by itself**: not at start, not after a loading screen it
+## was not already on for, not from a settings file. It is on from the
+## player's click (the Bot window, BotWindow) until the player's click, the
+## character's leaving the world or the game's end.
+##
+## When the player starts it:
+##  1. the server is asked -- the bot hello with kind 3 and the ping behind
+##     it (BotHost). Accepted, or a server that does not know the hello: go
+##     on. Refused: the window says why in words, and there is no bot;
+##  2. the object is made and start()ed with the text of user://obot.toml
+##     (read at every start; no file is the empty profile), the ARRIVAL
+##     payload and the paths of the client's Media.pk2 and Data.pk2;
+##  3. the server is asked for the view again (0x000E);
+##  4. every frame the frames tapped since the last one are fed, step() is
+##     called, and what it returns is carried out through the bridge's own
+##     request table; a request not carried out is fed back as REFUSED
+##     (0x001B) with the bridge's reasons;
+##  5. after every loading screen an ARRIVAL (0x001A) is fed;
+##  6. stopped, or the character gone: stop(), and the server is told the
+##     hello with state 0.
+## One bot at a time: it does not start while a program is attached to the
+## bridge, and the bridge answers ATTACHED 5 while it is on.
+
+const NODE_NAME := "BotBuiltin"
+## The on-screen label while the bot is on (the bridge's label mechanism).
+const LABEL_TEXT := "Bot on"
+## The profile: oBot's docs/PROFILE.md, without [server] and [bridge].
+const PROFILE_PATH := "user://obot.toml"
+## The lines kept for the window's log; the oldest go first.
+const LOG_KEPT := 500
+
+enum State { OFF, ASKING, ON }
+## What the window's status line says while the bot is off.
+enum Rest {
+	OFF,     ## never started, or stopped by the player
+	REFUSED, ## stopped by the server's rule (rest_detail: the rule in words)
+	ENDED,   ## the bot ended or could not start (rest_detail: last_error())
+	BLOCKED, ## it could not be started now (rest_detail: why)
+}
+
+## The state or the status line changed.
+signal changed
+## The log grew (or lost its oldest lines).
+signal log_changed
+
+## What every host of a bot does: the server's verdict, the requests, the
+## ARRIVAL payload, the view asked again, the label.
+var host := BotHost.new()
+## NetClient (or a test's stand-in).
+var net: Node = null:
+	set(v):
+		net = v
+		host.net = v
+## Tests: the world to act on, in place of the tree's.
+var world_override = null:
+	set(v):
+		world_override = v
+		host.world_override = v
+## Makes the bot object; a test gives a stand-in with OBotEmbedded's methods.
+var make_bot: Callable = OBotLibrary.make
+var profile_path := PROFILE_PATH
+var state: int = State.OFF
+var rest: int = Rest.OFF
+var rest_detail := ""
+## The bot object while there is one.
+var bot: Object = null
+## The log's lines, the newest last, and how many were ever said (the
+## window keeps its place by it).
+var lines: Array[String] = []
+var lines_total := 0
+## The behaviours' names of the bot that is on (or was last).
+var behaviours := PackedStringArray()
+
+## Frames (in the game's framing) waiting for the next step.
+var _fed := PackedByteArray()
+## Measured: start()'s duration, and step()'s cost since the bot came on.
+var start_usec := 0
+var steps := 0
+var step_usec_sum := 0
+var step_usec_max := 0
+## The library reads the player's game files after start() comes back, on a
+## thread of its own: until is_ready() the bot is on with no behaviours yet.
+## Measured for that stretch: the steps and their cost, the longest time
+## between two frames, and how long after the Start click (turn_on) the bot
+## was ready and sent its first request once ready.
+var files_read := false
+var reading_steps := 0
+var reading_usec_sum := 0
+var reading_usec_max := 0
+var reading_gap_usec_max := 0
+var ready_after_usec := 0
+var first_request_after_usec := 0
+var _clicked_usec := 0
+var _started_usec := 0
+var _last_poll_usec := 0
+
+## QA only: OPENSRO_QA_BOT_LOG=1 also prints every line of the bot's log to
+## the client's log ("BOT: ..."), for a run nobody watches.
+const ENV_QA_LOG := "OPENSRO_QA_BOT_LOG"
+var _qa_log := false
+
+func _init() -> void:
+	host.owner = self
+	host.kind = BotBridgeProto.KIND_BUILTIN
+	_qa_log = OS.get_environment(ENV_QA_LOG) != ""
+
+## Gives `client` its built-in bot when the library is there and it has
+## none: the node, off. With no library nothing is made. NetClient calls it
+## once at start.
+static func apply(client: Node) -> void:
+	if client.bot_builtin != null or not OBotLibrary.available():
+		return
+	var b := BotBuiltin.new()
+	b.name = NODE_NAME
+	b.net = client
+	b.host.setup()
+	client.bot_builtin = b
+	client.add_child(b)
+
+func _exit_tree() -> void:
+	if state != State.OFF:
+		_off(Rest.OFF, "", "the client is closing")
+
+func is_on() -> bool:
+	return state == State.ON
+
+## On, or asking the server: the bridge lets no program in meanwhile.
+func is_busy() -> bool:
+	return state != State.OFF
+
+# --- the player's click ---------------------------------------------------------------
+
+## The window's one button.
+func toggle() -> void:
+	if state == State.OFF:
+		turn_on(Time.get_ticks_msec())
+	else:
+		turn_off()
+
+## The player starts the bot: the server is asked first.
+func turn_on(now: int) -> void:
+	if state != State.OFF:
+		return
+	var bridge = net.get("bot_bridge") if net != null else null
+	if bridge != null and is_instance_valid(bridge) and bool(bridge.is_busy()):
+		_rest(Rest.BLOCKED, "a bot program is attached to this client (the bot bridge); one bot plays at a time")
+		return
+	var block := host.world_block(host.world())
+	if block == "" and int(net.own_character_id) < 0:
+		block = "the character is not in the world"
+	if block != "":
+		_rest(Rest.BLOCKED, block)
+		return
+	_clicked_usec = Time.get_ticks_usec()
+	host.ask_server(now)
+	state = State.ASKING
+	rest = Rest.OFF
+	rest_detail = ""
+	changed.emit()
+
+## The player stops the bot.
+func turn_off() -> void:
+	if state == State.OFF:
+		return
+	_off(Rest.OFF, "", "the player stopped it")
+
+## The words of the window's status line.
+func status_text() -> String:
+	match state:
+		State.ASKING:
+			return "Asking the server"
+		State.ON:
+			return "On" if files_read else "On, reading your game files"
+	match rest:
+		Rest.REFUSED:
+			return "Stopped by the server's rule: %s" % rest_detail
+		Rest.ENDED:
+			return "Ended: %s" % rest_detail
+		Rest.BLOCKED:
+			return "Off: %s" % rest_detail
+	return "Off"
+
+## The server's refusal in words (bot_hello.md's verdicts).
+static func refusal_words(verdict: int) -> String:
+	match verdict:
+		2:
+			return "no bots here"
+		3:
+			return "only the game's built-in bot is allowed here"
+		4:
+			return "too many bots from this address"
+	return "the server refused (verdict %d)" % verdict
+
+# --- NetClient's two hooks -------------------------------------------------------
+
+## Every frame NetClient dispatches, before the client reads it. On, it
+## waits for the next step as it came; while the server's answer to the bot
+## hello is awaited, that answer (or the ping's echo behind it) decides and
+## is not passed on.
+func tap(p: Packet) -> void:
+	if state == State.ON:
+		_fed.append_array(Packet.new(p.opcode, p.data).encode())
+		host.saw(p)
+	elif state == State.ASKING:
+		match host.judge(p):
+			BotHost.Verdict.ACCEPTED:
+				_start(true)
+			BotHost.Verdict.UNKNOWN:
+				_start(false)
+			BotHost.Verdict.REFUSED:
+				# The server holds no bot for the session: no state 0 is sent.
+				print("BotBuiltin: the server refused the bot (verdict %d)" % host.refused_verdict)
+				state = State.OFF
+				host.reset()
+				_rest(Rest.REFUSED, refusal_words(host.refused_verdict))
+
+## The client has reported its load done (0x3012) after a world entry or a
+## zone change: the bot is told where the character is now.
+func arrived() -> void:
+	if state != State.ON:
+		return
+	var payload := host.arrival()
+	if not payload.is_empty():
+		_fed.append_array(Packet.new(BotBridgeProto.OP_ARRIVAL, payload).encode())
+
+# --- the frame loop ---------------------------------------------------------------
+
+func _process(_delta: float) -> void:
+	if state != State.OFF:
+		poll(Time.get_ticks_msec())
+
+## One frame's work at `now` (msec); a test calls it with its own clock.
+func poll(now: int) -> void:
+	if state == State.ASKING:
+		if host.world() == null or not host.connected():
+			_off(Rest.BLOCKED, "the character left the world", "the character left the world")
+		elif host.asked_too_long(now):
+			# Neither an answer nor the ping's echo: the server is told the
+			# bot is off, in case the hello is read after all.
+			_off(Rest.BLOCKED, "the server did not answer in %d s; try again" % (BotHost.SERVER_TIMEOUT_MS / 1000), "the server did not answer")
+		return
+	if state != State.ON:
+		return
+	if host.world() == null or not host.connected():
+		_off(Rest.BLOCKED, "the character left the world", "the character left the world")
+		return
+	host.tick(now)
+	if not _fed.is_empty():
+		var f0 := Time.get_ticks_usec()
+		var fed_bytes := _fed.size()
+		bot.feed(_fed)
+		_fed = PackedByteArray()
+		_slow("feed() of %d byte(s)" % fed_bytes, f0)
+	var t0 := Time.get_ticks_usec()
+	var out: PackedByteArray = bot.step(now)
+	var took := Time.get_ticks_usec() - t0
+	if files_read:
+		steps += 1
+		step_usec_sum += took
+		step_usec_max = maxi(step_usec_max, took)
+		if first_request_after_usec == 0 and not out.is_empty():
+			first_request_after_usec = t0 - _clicked_usec
+	else:
+		reading_steps += 1
+		reading_usec_sum += took
+		reading_usec_max = maxi(reading_usec_max, took)
+		if _last_poll_usec != 0:
+			reading_gap_usec_max = maxi(reading_gap_usec_max, t0 - _last_poll_usec)
+		_last_poll_usec = t0
+	var l0 := Time.get_ticks_usec()
+	_take_lines()
+	_slow("take_lines() and the window's log", l0)
+	if not bool(bot.is_started()):
+		var why := String(bot.last_error())
+		_off(Rest.ENDED, why if why != "" else "the bot ended", "the bot ended: %s" % why)
+		return
+	_check_ready()
+	_carry_out(out)
+
+## The requests of one step, in the game's framing: each is carried out
+## through the request table, or fed back as REFUSED.
+func _carry_out(out: PackedByteArray) -> void:
+	var at := 0
+	while at + Packet.HEADER_SIZE <= out.size():
+		var size := int(out.decode_u16(at)) & Packet.MAX_PAYLOAD
+		var opcode := int(out.decode_u16(at + 2))
+		var end := at + Packet.HEADER_SIZE + size
+		if end > out.size():
+			break
+		var c0 := Time.get_ticks_usec()
+		var refusal := host.request(Packet.new(opcode, out.slice(at + Packet.HEADER_SIZE, end)))
+		_slow("carrying out 0x%04X" % opcode, c0)
+		if not refusal.is_empty():
+			_fed.append_array(Packet.new(BotBridgeProto.OP_REFUSED, refusal).encode())
+		at = end
+	if at != out.size():
+		_say("The bot gave %d byte(s) that are not a whole request; they were dropped." % (out.size() - at))
+
+## A part of a frame's work that took SLOW_USEC or more since `t0` is one
+## log line of the client's (not of the bot's window): a hitch the player
+## feels has a name. step() has its own measures.
+const SLOW_USEC := 20000
+var slow_parts := 0
+
+func _slow(what: String, t0: int) -> void:
+	var took := Time.get_ticks_usec() - t0
+	if took >= SLOW_USEC:
+		slow_parts += 1
+		print("BotBuiltin: slow -- %s took %.1f ms" % [what, took / 1000.0])
+
+# --- starting and stopping ----------------------------------------------------------
+
+## The server accepted (or does not know of bots): the bot is made and
+## started.
+func _start(knows: bool) -> void:
+	# Before the payload is made: it carries "server knows".
+	host.server_knows = knows
+	var payload := host.arrival()
+	if payload.is_empty():
+		_off(Rest.BLOCKED, "the character is not in the world", "the character is not in the world")
+		return
+	var profile := ""
+	var where := ProjectSettings.globalize_path(profile_path)
+	if FileAccess.file_exists(profile_path):
+		profile = FileAccess.get_file_as_string(profile_path)
+	else:
+		_say("No profile file: the bot has nothing to do. Write one (hunt, loot, potions ...) at %s and start the bot again." % where)
+	var made: Object = make_bot.call() if make_bot.is_valid() else null
+	if made == null or not made.has_method("api") or int(made.api()) != OBotLibrary.API:
+		_off(Rest.ENDED, "the bot's library is not the one this client was written for", "no usable library")
+		return
+	var t0 := Time.get_ticks_usec()
+	var ok: bool = made.start(profile, payload, archive_path(Pk2Config.media_path()), archive_path(Pk2Config.data_path()))
+	start_usec = Time.get_ticks_usec() - t0
+	if not ok:
+		var why := String(made.last_error())
+		_off(Rest.ENDED, why if why != "" else "the bot could not be started", "the library refused: %s" % why)
+		return
+	bot = made
+	host.begin(knows)
+	state = State.ON
+	rest = Rest.OFF
+	rest_detail = ""
+	steps = 0
+	step_usec_sum = 0
+	step_usec_max = 0
+	files_read = false
+	reading_steps = 0
+	reading_usec_sum = 0
+	reading_usec_max = 0
+	reading_gap_usec_max = 0
+	ready_after_usec = 0
+	first_request_after_usec = 0
+	_started_usec = Time.get_ticks_usec()
+	_last_poll_usec = 0
+	_fed = PackedByteArray()
+	behaviours = PackedStringArray()
+	bot.set_running(true)
+	host.ask_view()
+	host.show_label(true, LABEL_TEXT)
+	print("BotBuiltin: the bot is on (%s; the server %s; start() took %.1f ms; profile %s)" % [
+		String(bot.version()), "accepted it" if knows else "does not know of bots", start_usec / 1000.0,
+		where if profile != "" else "none"])
+	_say("The bot is on (%s)." % String(bot.version()))
+	_take_lines()
+	_check_ready()
+	changed.emit()
+
+## The library has read the game files and made the behaviours: their names
+## are taken for the window, once.
+func _check_ready() -> void:
+	if files_read or bot == null or not bool(bot.is_ready()):
+		return
+	files_read = true
+	ready_after_usec = Time.get_ticks_usec() - _clicked_usec
+	behaviours = bot.behaviours()
+	print("BotBuiltin: the bot is ready %.1f ms after start() came back, %.1f ms after the click; behaviours %s; while reading: %d steps, mean %.1f us, worst %d us, longest time between two frames %.1f ms" % [
+		(Time.get_ticks_usec() - _started_usec) / 1000.0, ready_after_usec / 1000.0, ", ".join(behaviours), reading_steps,
+		float(reading_usec_sum) / float(maxi(reading_steps, 1)), reading_usec_max, reading_gap_usec_max / 1000.0])
+	changed.emit()
+
+## The bot, or the attempt, is over: the object is stopped, the server is
+## told the hello with state 0 (it was told state 1), the label goes.
+func _off(why: int, detail: String, log_why: String) -> void:
+	var was := state
+	if bot != null:
+		_take_lines()
+		bot.stop()
+	bot = null
+	_fed = PackedByteArray()
+	host.send_hello(false)
+	host.reset()
+	host.show_label(false)
+	state = State.OFF
+	if was == State.ON:
+		print("BotBuiltin: the bot is off (%s); %d steps, mean %.1f us, worst %d us; first request %.1f ms after the click" % [
+			log_why.replace("\n", " "), steps, float(step_usec_sum) / float(maxi(steps, 1)), step_usec_max, first_request_after_usec / 1000.0])
+		if why == Rest.OFF:
+			_say("The bot is off.")
+	else:
+		print("BotBuiltin: the bot did not start (%s)" % log_why.replace("\r", "").replace("\n", " "))
+	_rest(why, detail)
+
+## Off, with what the status line says; a reason goes to the log too.
+func _rest(why: int, detail: String) -> void:
+	rest = why
+	# The library's reason can be several lines (a profile's parse error):
+	# the status line and the log's row are one line each.
+	rest_detail = detail.replace("\r", "").replace("\n", " ")
+	if why != Rest.OFF:
+		_say(status_text())
+	changed.emit()
+
+## The client's archive for the library: an absolute path of a .pk2, "" for
+## none (the library then plays without the tables and says so).
+static func archive_path(path: String) -> String:
+	if path == "" or path.get_extension().to_lower() != "pk2":
+		return ""
+	if path.begins_with("res://") or path.begins_with("user://"):
+		path = ProjectSettings.globalize_path(path)
+	if path.is_relative_path():
+		var here := DirAccess.open(".")
+		if here != null:
+			path = here.get_current_dir().path_join(path)
+	return path
+
+# --- the log --------------------------------------------------------------------------
+
+func _take_lines() -> void:
+	if bot == null:
+		return
+	var said: PackedStringArray = bot.take_lines()
+	if said.is_empty():
+		return
+	for l in said:
+		_keep(l)
+	log_changed.emit()
+
+## A line of the client's own in the bot's log.
+func _say(line: String) -> void:
+	_keep(line)
+	log_changed.emit()
+
+func _keep(line: String) -> void:
+	if _qa_log:
+		print("BOT: " + line)
+	lines.append(line)
+	lines_total += 1
+	if lines.size() > LOG_KEPT:
+		lines = lines.slice(lines.size() - LOG_KEPT)

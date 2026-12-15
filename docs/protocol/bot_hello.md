@@ -165,8 +165,10 @@ character select; `/bots` and the player list show **characters in the world**.
   server (the default) is not affected.
 - **The client's half.** Round 910: the client's bot bridge (`bot_bridge.md`) sends the hello
   with kind 2 when a program attaches, lets the program in only when the server accepts (or
-  does not know the hello), and sends state 0 when the program leaves. A built-in bot (kind 3)
-  is not built.
+  does not know the hello), and sends state 0 when the program leaves. Round 912: the client's
+  built-in bot (kind 3, `bot_bridge.md`'s section on it) sends the hello when the player starts
+  it, makes the bot only when the server accepts (or does not know the hello), says the
+  verdict in words when it refuses, and sends state 0 when the bot stops.
 
 ## Code
 

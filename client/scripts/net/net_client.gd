@@ -644,12 +644,17 @@ var _extra_handlers := {}
 ## frame and report_ready_to_play tells it of an arrival; with none, each is
 ## one null test.
 var bot_bridge: Node = null
+## Round 912 (OURS; the same page, "The built-in bot"): the client's built-in
+## bot (BotBuiltin), null unless oBot's library loaded (OBotLibrary). It
+## takes the same two hooks; with none, each is one null test more.
+var bot_builtin: Node = null
 ## The frame region of the last world entry or zone change, as its result
 ## spelled it (the bridge's ARRIVAL carries it).
 var view_frame := ""
 
 func _ready() -> void:
 	BotBridge.apply(self)
+	BotBuiltin.apply(self)
 
 signal guild_create_result(result: GuildNet.Result)
 signal guild_join_result(result: GuildNet.Result)
@@ -2440,6 +2445,8 @@ func report_ready_to_play() -> void:
 	_send(WorldNet.OP_READY_TO_PLAY)
 	if bot_bridge != null: # round 910: the attached program hears of the arrival
 		bot_bridge.arrived()
+	if bot_builtin != null: # round 912: so does the built-in bot, when it is on
+		bot_builtin.arrived()
 	print("NetClient: ready to play sent (0x3012)")
 
 ## Round 839: the stalls' requests (StallNet).
@@ -3073,6 +3080,8 @@ func _dispatch(p: Packet) -> void:
 	_rx_msec = p.rx_msec if p.rx_msec > 0 else Time.get_ticks_msec()
 	if bot_bridge != null: # round 910: the bot bridge's tap, when it is on
 		bot_bridge.tap(p)
+	if bot_builtin != null: # round 912: the built-in bot's, when the library is there
+		bot_builtin.tap(p)
 	if wire_logging:
 		print("WIRE recv opcode=0x%04x size=%d" % [p.opcode, p.data.size()])
 	match p.opcode:

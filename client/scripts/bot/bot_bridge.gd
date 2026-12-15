@@ -17,18 +17,26 @@ class_name BotBridge
 ##
 ## With the setting off there is no node, no listener and no token file is
 ## read: NetClient.bot_bridge is null and its two hooks are a null test each.
+##
+## Round 912: this file is the socket's half -- the listener, the token, the
+## ATTACH / ATTACHED / DETACH messages and the program's connection. What a
+## bot's host does whatever its transport (the server's verdict, the request
+## table, the rate, the refusals, the ARRIVAL payload, the view asked again,
+## the label) is BotHost, which the built-in bot (BotBuiltin) uses too. One
+## bot at a time: while the built-in bot is on, a program is answered
+## ATTACHED 5.
 
 ## How long a connection may take to send its ATTACH, and the server to
 ## answer the bot hello or the ping behind it (OURS).
 const ATTACH_TIMEOUT_MS := 5000
-const SERVER_TIMEOUT_MS := 5000
+const SERVER_TIMEOUT_MS := BotHost.SERVER_TIMEOUT_MS
 ## Requests a second: a bucket of this many, refilled at this many a second.
-const RATE_PER_SECOND := 50
+const RATE_PER_SECOND := BotHost.RATE_PER_SECOND
 ## The server sends the view again at most once in 5 s a session
 ## (session.ViewAgainInterval). Answered "too soon" -- a program that
 ## attached again within that time -- the client asks once more this long
 ## after.
-const VIEW_RETRY_MS := 5500
+const VIEW_RETRY_MS := BotHost.VIEW_RETRY_MS
 ## What may wait for a program that does not read before it is dropped.
 const MAX_BACKLOG := 4 * 1024 * 1024
 const NODE_NAME := "BotBridge"
@@ -44,30 +52,35 @@ const ENV_TOKEN := "OPENSRO_QA_BOT_TOKEN"
 
 enum State { IDLE, AWAIT_ATTACH, AWAIT_SERVER, ATTACHED }
 
+## What every host of a bot does (round 912).
+var host := BotHost.new()
 ## NetClient (or a test's stand-in).
-var net: Node = null
+var net: Node = null:
+	set(v):
+		net = v
+		host.net = v
 var port := BotBridgeProto.DEFAULT_PORT
 var token_path := BotBridgeProto.TOKEN_PATH
 ## Tests: the world to act on, in place of the tree's.
-var world_override = null
+var world_override = null:
+	set(v):
+		world_override = v
+		host.world_override = v
 var state: int = State.IDLE
 ## Whether the server answered the bot hello of this attach.
-var server_knows := false
+var server_knows: bool:
+	get:
+		return host.server_knows
 
 var _server: TCPServer = null
 var _peer: StreamPeerTCP = null
 var _reader: PacketReader = null
 var _out := PackedByteArray()
 var _deadline_ms := 0
-var _ping_token := 0
-var _bucket := float(RATE_PER_SECOND)
-var _bucket_ms := 0
-var _table := {}
-var _label_layer: CanvasLayer = null
-## The view asked for again after a "too soon": wanted, when, and done once.
-var _view_retry_wanted := false
-var _view_retry_ms := 0
-var _view_retried := false
+
+func _init() -> void:
+	host.owner = self
+	host.kind = BotBridgeProto.KIND_BESIDE_CLIENT
 
 # --- the setting ----------------------------------------------------------------
 
@@ -125,11 +138,9 @@ func start() -> bool:
 		push_warning("BotBridge: cannot listen on %s:%d (%s) -- the bridge stays off" % [BotBridgeProto.HOST, port, error_string(err)])
 		_server = null
 		return false
-	_table = BotRequests.table()
-	if net != null and net.has_method("register_handler"):
-		# The server's answers this client has no other reader for.
-		net.register_handler(BotBridgeProto.OP_BOT_ANSWER, func(_d: PackedByteArray) -> void: pass)
-		net.register_handler(BotBridgeProto.OP_VIEW_AGAIN_ANSWER, func(_d: PackedByteArray) -> void: pass)
+	# The request table, and the server's answers this client has no other
+	# reader for.
+	host.setup()
 	print("BotBridge: listening on %s:%d" % [BotBridgeProto.HOST, port])
 	return true
 
@@ -153,6 +164,11 @@ func _exit_tree() -> void:
 func is_attached() -> bool:
 	return state == State.ATTACHED
 
+## A program is attached or being attached: the built-in bot does not start
+## meanwhile (round 912).
+func is_busy() -> bool:
+	return state != State.IDLE
+
 func is_listening() -> bool:
 	return _server != null and _server.is_listening()
 
@@ -165,23 +181,16 @@ func is_listening() -> bool:
 func tap(p: Packet) -> void:
 	if state == State.ATTACHED:
 		_queue(p.opcode, p.data)
-		if p.opcode == BotBridgeProto.OP_VIEW_AGAIN_ANSWER and p.data.size() == 2 and p.data[1] == BotBridgeProto.VIEW_TOO_SOON and not _view_retried:
-			_view_retried = true
-			_view_retry_wanted = true
+		host.saw(p)
 	elif state == State.AWAIT_SERVER:
-		if p.opcode == BotBridgeProto.OP_BOT_ANSWER:
-			var a := BotBridgeProto.decode_bot_answer(p.data)
-			if a.is_empty():
-				return
-			if int(a["verdict"]) == BotBridgeProto.BOT_VERDICT_ACCEPTED:
+		match host.judge(p):
+			BotHost.Verdict.ACCEPTED:
 				_attached(true)
-			else:
-				print("BotBridge: the server refused the bot (verdict %d)" % int(a["verdict"]))
-				_refuse_attach(BotBridgeProto.VERDICT_SERVER_REFUSED, int(a["verdict"]))
-		elif p.opcode == ActionNet.OP_PING_ECHO and ActionNet.decode_ping_echo(p.data) == _ping_token:
-			# The ping sent behind the hello came back with no answer to the
-			# hello before it: this server does not know of bots.
-			_attached(false)
+			BotHost.Verdict.UNKNOWN:
+				_attached(false)
+			BotHost.Verdict.REFUSED:
+				print("BotBridge: the server refused the bot (verdict %d)" % host.refused_verdict)
+				_refuse_attach(BotBridgeProto.VERDICT_SERVER_REFUSED, host.refused_verdict)
 
 ## The client has reported its load done (0x3012) after a world entry or a
 ## zone change: the program is told where the character is now.
@@ -213,22 +222,16 @@ func poll(now: int) -> void:
 			elif now >= _deadline_ms:
 				_refuse_attach(BotBridgeProto.VERDICT_UNREADABLE, 0)
 		State.AWAIT_SERVER:
-			if now >= _deadline_ms:
+			if host.asked_too_long(now):
 				# Neither an answer nor the ping's echo: the server is told
 				# the bot is off, in case the hello is read after all.
-				_send_hello(false)
+				host.send_hello(false)
 				_refuse_attach(BotBridgeProto.VERDICT_NOT_IN_WORLD, 0)
 		State.ATTACHED:
-			if _world() == null or not _connected():
+			if host.world() == null or not host.connected():
 				_end("the character left the world", true)
 				return
-			_refill(now)
-			if _view_retry_wanted:
-				_view_retry_wanted = false
-				_view_retry_ms = now + VIEW_RETRY_MS
-			elif _view_retry_ms > 0 and now >= _view_retry_ms:
-				_view_retry_ms = 0
-				net._send(BotBridgeProto.OP_VIEW_AGAIN, PackedByteArray([1]))
+			host.tick(now)
 			while state == State.ATTACHED:
 				var p := _reader.poll(_peer)
 				if p == null:
@@ -236,13 +239,18 @@ func poll(now: int) -> void:
 				_on_request(p)
 	_flush()
 
+## Whether the client's built-in bot holds the character (round 912).
+func _builtin_busy() -> bool:
+	var other = net.get("bot_builtin") if net != null else null
+	return other != null and is_instance_valid(other) and bool(other.is_busy())
+
 func _accept(now: int) -> void:
 	while _server.is_connection_available():
 		var c := _server.take_connection()
 		if c == null:
 			return
-		if _peer != null:
-			# One program at a time: answered at once, its ATTACH unread.
+		if _peer != null or _builtin_busy():
+			# One bot at a time: answered at once, its ATTACH unread.
 			c.put_data(Packet.new(BotBridgeProto.OP_ATTACHED, BotBridgeProto.encode_attached(BotBridgeProto.VERDICT_BUSY)).encode())
 			c.disconnect_from_host()
 			continue
@@ -263,28 +271,20 @@ func _on_attach(p: Packet, now: int) -> void:
 		print("BotBridge: an attach with the wrong token was refused")
 		_refuse_attach(BotBridgeProto.VERDICT_WRONG_TOKEN, 0)
 		return
-	if _world_block(_world()) != "" or int(net.own_character_id) < 0:
+	if host.world_block(host.world()) != "" or int(net.own_character_id) < 0:
 		_refuse_attach(BotBridgeProto.VERDICT_NOT_IN_WORLD, 0)
 		return
-	# The server is asked first: the hello, and a ping behind it whose echo
-	# always comes, so a server that does not know the hello is told apart.
-	_ping_token = (randi() & 0x3fffffff) | 0x40000000
-	_send_hello(true)
-	net.send_ping(_ping_token)
+	# The server is asked first (BotHost.ask_server).
+	host.ask_server(now)
 	state = State.AWAIT_SERVER
-	_deadline_ms = now + SERVER_TIMEOUT_MS
 
 func _attached(knows: bool) -> void:
-	server_knows = knows
+	host.begin(knows)
 	_queue(BotBridgeProto.OP_ATTACHED, BotBridgeProto.encode_attached(BotBridgeProto.VERDICT_ATTACHED))
 	state = State.ATTACHED
-	_bucket = float(RATE_PER_SECOND)
-	_bucket_ms = Time.get_ticks_msec()
 	_send_arrival()
-	# The players, NPCs and COS already in view (docs/protocol/view_again.md):
-	# the server sends their spawns again, to this session only.
-	net._send(BotBridgeProto.OP_VIEW_AGAIN, PackedByteArray([1]))
-	_show_label(true)
+	host.ask_view()
+	host.show_label(true, LABEL_TEXT)
 	print("BotBridge: a program is attached (the server %s)" % ("accepted the bot" if knows else "does not know of bots"))
 	_flush()
 
@@ -304,7 +304,7 @@ func _end(why: String, tell: bool) -> void:
 	if was == State.ATTACHED and tell:
 		_queue(BotBridgeProto.OP_DETACH, PackedByteArray())
 	if was == State.ATTACHED or was == State.AWAIT_SERVER:
-		_send_hello(false)
+		host.send_hello(false)
 	if was == State.ATTACHED:
 		print("BotBridge: the program is detached (%s)" % why)
 	_close_peer()
@@ -317,100 +317,23 @@ func _close_peer() -> void:
 	_reader = null
 	_out = PackedByteArray()
 	state = State.IDLE
-	server_knows = false
-	_view_retry_wanted = false
-	_view_retry_ms = 0
-	_view_retried = false
-	_show_label(false)
-
-func _send_hello(on: bool) -> void:
-	if _connected():
-		net._send(BotBridgeProto.OP_BOT_HELLO, BotBridgeProto.encode_bot_hello(on))
-
-func _connected() -> bool:
-	return net != null and bool(net.is_connected_to_server())
+	host.reset()
+	host.show_label(false)
 
 # --- requests ---------------------------------------------------------------------
-
-func _refill(now: int) -> void:
-	_bucket = minf(float(RATE_PER_SECOND), _bucket + float(now - _bucket_ms) * float(RATE_PER_SECOND) / 1000.0)
-	_bucket_ms = now
 
 func _on_request(p: Packet) -> void:
 	if p.opcode == BotBridgeProto.OP_DETACH:
 		_end("the program said it stops", false)
 		return
-	if _bucket < 1.0:
-		_refused(p.opcode, BotBridgeProto.REASON_NOT_NOW, "too fast")
-		return
-	_bucket -= 1.0
-	if not _table.has(p.opcode):
-		_refused(p.opcode, BotBridgeProto.REASON_NO_ENTRY)
-		return
-	var w = _world()
-	var block := _world_block(w)
-	if block != "":
-		_refused(p.opcode, BotBridgeProto.REASON_NOT_NOW, block)
-		return
-	var entry: Array = _table[p.opcode]
-	var r: Dictionary = (entry[1] as Callable).call(p.data)
-	if r.is_empty():
-		_refused(p.opcode, BotBridgeProto.REASON_UNREADABLE)
-		return
-	var no := String((entry[2] as Callable).call(w, net, r))
-	if no != "":
-		_refused(p.opcode, BotBridgeProto.REASON_NOT_NOW, no)
-
-func _refused(opcode: int, reason: int, detail: String = "") -> void:
-	_queue(BotBridgeProto.OP_REFUSED, BotBridgeProto.encode_refused(opcode, reason, detail))
-
-# --- the world ----------------------------------------------------------------------
-
-## The world scene (World3D), null when the client is not in it.
-func _world():
-	if world_override != null:
-		return world_override
-	if not is_inside_tree():
-		return null
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method("_issue_walk"):
-		return scene
-	for n in get_tree().root.get_children():
-		if n.has_method("_issue_walk"):
-			return n
-	return null
-
-## Why nothing can be asked of the world now, "" when it can.
-func _world_block(w) -> String:
-	if w == null or not _connected() or String(net.current_character_name) == "":
-		return "the character is not in the world"
-	if w.player == null:
-		return "the character is not in the world"
-	if w._loading_screen != null or bool(w._ready_report.armed):
-		return "the client is loading"
-	return ""
+	var refusal := host.request(p)
+	if not refusal.is_empty():
+		_queue(BotBridgeProto.OP_REFUSED, refusal)
 
 func _send_arrival() -> void:
-	var w = _world()
-	if w == null or w.player == null:
-		return
-	var at: Vector3 = w.player.position
-	var hp := 0
-	var max_hp := 0
-	if w._hud_player_info != null:
-		hp = int(w._hud_player_info.hp_now)
-		max_hp = int(w._hud_player_info.hp_max)
-	if max_hp <= 0:
-		hp = int(w._last_enter_world_hp)
-		max_hp = int(w._last_enter_world_max_hp)
-	# [0, 2 pi): a turn that is 2 pi as an f32 is 0.
-	var heading := RemoteFacing.heading_of_yaw(w.player.rotation.y, 0.0)
-	if heading >= 6.283185:
-		heading = 0.0
-	_queue(BotBridgeProto.OP_ARRIVAL, BotBridgeProto.encode_arrival(String(net.current_character_name),
-		int(net.own_character_id), String(net.current_zone), String(net.view_frame),
-		Vector3(at.x, float(net.wire_y(at.y)), at.z), heading,
-		hp, max_hp, server_knows))
+	var payload := host.arrival()
+	if not payload.is_empty():
+		_queue(BotBridgeProto.OP_ARRIVAL, payload)
 
 # --- the wire to the program ----------------------------------------------------------
 
@@ -439,35 +362,6 @@ func _flush() -> void:
 	elif sent > 0:
 		_out = _out.slice(sent)
 
-# --- the label ------------------------------------------------------------------------
-
-## "Bot attached", top centre, on its own layer over everything the client
-## draws, for as long as a program is attached.
-func _show_label(on: bool) -> void:
-	if not on:
-		if _label_layer != null and is_instance_valid(_label_layer):
-			_label_layer.queue_free()
-		_label_layer = null
-		return
-	if _label_layer != null or not is_inside_tree():
-		return
-	_label_layer = CanvasLayer.new()
-	_label_layer.name = "BotAttachedLayer"
-	_label_layer.layer = 120
-	var label := Label.new()
-	label.name = "BotAttachedLabel"
-	label.text = LABEL_TEXT
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 4)
-	label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	# Under the target window, which has the top centre.
-	label.position.y = 90.0
-	_label_layer.add_child(label)
-	add_child(_label_layer)
-
 ## QA and tests: whether the label is on the screen.
 func label_shown() -> bool:
-	return _label_layer != null and is_instance_valid(_label_layer)
+	return host.label_shown()
