@@ -199,8 +199,16 @@ what was pending. It also clears the timers 0x1b..0x1f.
   character, effects 0x80000031..0x80000035 (SYSTEM_FREEPVP_CHANGE_RED..YELLOW),
   and a timer of kind 0x1b..0x1f (c:0x779680), only for the player himself.
 - Afterwards, **a crossed-swords mark in the team colour floats above the name**
-  (effects 0x8000002c..0x80000030, SYSTEM_FREEPVP_RED..YELLOW). Over others it is
-  drawn smaller. Cape 0 or 0xff removes it (effects 0x8000001e / 0x80000028,
+  (effects 0x8000002c..0x80000030, SYSTEM_FREEPVP_RED..YELLOW). It is the same
+  over every player (round 900): READ c:0x891250 starts it through FUN_009cf960 for
+  the player himself (c:0x8914fa..0x891b72) and for another body (c:0x891d5b..
+  0x891d9f) alike, and FUN_009cf960 -> FUN_00a54020 -> FUN_00a53850 takes no size.
+  The row puts `res\etc\freebattle_<team>_keep.bsr` at the `*` point (20 x Size x
+  0.5, 20 for a player) + (0, 10, 0); its one particle entry plays
+  `system\freebattle_<team>_keep.efp`, whose header scale is 0.3 (MEASURED) and
+  which the client applies (READ: EFP_FORMAT.md, the header f32): 30-unit plates
+  drawn 9 units wide, their centre (0, 20, 0) x 0.3 above that point, 36 units over
+  the feet. It is a world object, so it shrinks with distance. Cape 0 or 0xff removes it (effects 0x8000001e / 0x80000028,
   depending on flag bits). **There is no cape model on the body.**
 - The window's row stays ticked. The action icon shows the "off" form while the
   window is open.
@@ -705,7 +713,8 @@ OPENSRO_PLAYER_KILLING, default on). Columns `daily_pk`, `total_pk`,
    FRPVP_CANCEL_CHANGE_TEAM or FRPVP_OFF_CANCEL by what was pending.
 6. **`0xB516`:**
    - {1, uid, cape}: set that player's cape, show or remove the overhead
-     crossed-swords mark (SYSTEM_FREEPVP_RED..YELLOW; larger on self), and
+     crossed-swords mark (SYSTEM_FREEPVP_RED..YELLOW; the same on self and
+     others, round 900), and
      update the window and icon on self;
    - {2, code}: print the 0x8006..0x800b text on the system lines.
 7. **The spawn:** keep `user_spawn.gd`'s cape, PvP state and battle state
@@ -827,8 +836,10 @@ party, guild war or job suit.
   c:0x9cfd50 (a cape enemy outside the party with IsEnemy(0) → 0xffff6262; two
   players of one team skip the PvP-state colour) and MEASURED (a cape enemy's
   name red, a teammate's white, the own name white).
-- Round 898: how much larger the own mark is than another player's (MEASURED
-  larger; the ratio not measured cleanly).
+- ~~Round 898: how much larger the own mark is than another player's.~~ Round 900:
+  it is not larger. READ c:0x891250 (one call, FUN_009cf960, for self and others)
+  and MEASURED (two marks side by side at the same height on screen, each the
+  same fraction of its body: about 0.3 of the body's height wide).
 - Round 898: whether other players see a changing player's change effect
   (0x80000031..; READ: c:0x8822c0 starts it only on the player himself;
   MEASURED: the others see the bar).

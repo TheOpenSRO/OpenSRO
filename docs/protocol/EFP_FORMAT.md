@@ -41,7 +41,7 @@ box). No game data is stored in this repo; the tests use synthetic buffers.
 | field | bytes | notes |
 |---|---|---|
 | magic | 12 | `"JMXVEFF "` + a 4-character version. The client checks bytes 4-7 = `"EFF "`, then compares the version **as a big-endian number**. The readers check all 8 bytes `"JMXVEFF "` (OURS, stricter) |
-| header f32 | 4 | present when version ≥ `"0012"`; stored at client +0x264. Meaning OPEN (MEASURED 0.4 … 1.0) |
+| header f32 | 4 | present when version ≥ `"0012"`; stored at client +0x264. **The effect's own scale** (round 900, READ): `CEFStoredEffect::vslot_002` 0xcb8890 sets it to 1.0 before the load; `CEFEffect::vslot_005` 0xcab470 copies it into the effect's scale (+0x1c8..+0x1d0) and `vslot_010` 0xcaa0b0 sets that scale to it times the caller's factor; the draw `FUN_00cabda0` builds the world matrix from that diagonal. MEASURED (Particles.pk2): 2,011 files are 0012 or later, 571 of them hold 1.0, the rest 0.005 … 850 (`system\freebattle_*_keep.efp` 0.3, `avatar_earthspirit_m_head` 0.005, `item_ch_bow_12` 31.25, `system_trade_*_shield` 12). Applied by `EfpEffect.file_scale_of` for a model's ambient particles (`AuraModel`); the other paths still draw every file at 1 (OPEN) |
 | header u32 × 3 | 12 | present when version ≥ `"0013"`; stored at +0x268, +0x26c, +0x270. Meaning OPEN |
 | root node | … | see Node |
 | (trailing) | … | never read. 6 retail files are zero-padded to a 4 KiB multiple, and `water_resurrection_effect_d.efp` has 3,923 non-zero bytes after its root (MEASURED) |

@@ -262,7 +262,10 @@ static func _decode_template(efp_path: String, particles: Pk2Reader, err: Array)
 	if f == null:
 		err.append(EfpReader.last_error)
 		return null
-	return EfpSim.compile(f.root)
+	var t := EfpSim.compile(f.root)
+	if t != null:
+		t.file_scale = file_scale_of(f)
+	return t
 
 ## Builds a playing effect for a file in the player's Particles.pk2, or null
 ## when it is missing or does not decode.
@@ -286,6 +289,7 @@ static func from_template(t: EfpSim.Template, load_texture: Callable, load_mesh:
 	var fx := EfpEffect.new()
 	fx.name = "EfpEffect"
 	fx.sim = EfpSim.new(t, seed_value)
+	fx.file_scale = t.file_scale
 	fx.sim.keep = fx.loop
 	for u in t.unsupported:
 		fx.skipped.append("command " + u)
@@ -1058,6 +1062,37 @@ var follow_bone_point := false
 ## effect's scale). 1 for every other effect.
 var effect_scale := 1.0
 
+## Round 900: the file's own scale, its header f32 (file_scale_of).
+## READ (sro_client.exe):
+## - the loader (FUN_00cb8d70, docs/protocol/EFP_FORMAT.md) keeps the f32
+##   of a "0012" or later file at the stored effect's +0x264, which
+##   CEFStoredEffect::vslot_002 (c:0xcb8890) starts at 1.0;
+## - CEFEffect::vslot_005 (c:0xcab470), the effect's init, starts the
+##   effect's scale (+0x1c8, +0x1cc, +0x1d0) at it, and vslot_010
+##   (c:0xcaa0b0), a scale asked for, stores the asked value times it;
+## - the draw (FUN_00cabda0) sets that scale as the world matrix, so every
+##   particle's position and size is drawn times it.
+## MEASURED (Particles.pk2, round 900's census of the f32):
+## 2,011 files carry the f32; 571 of them hold 1, the rest 0.005 to 850,
+## e.g. the Free PvP mark `system\freebattle_red_keep.efp` 0.3 (30-unit
+## plates), `system\avatar_earthspirit_m_head.efp` 0.005 (199-unit
+## plates), `system\item_ch_bow_12.efp` 31.25 (1-unit plates).
+## Applied where the caller takes it (effect_scale = file_scale x its
+## own): AuraModel's ambient effects (round 900). Every other path still
+## draws a file at 1 (OPEN: the same rule holds for every effect).
+var file_scale := 1.0
+
+## A decoded file's own scale (file_scale): its header f32 from version
+## "0012" on; 1 for an older file, and for a value that is not a positive
+## finite number (none in retail, MEASURED).
+static func file_scale_of(f: EfpReader.EfpFile) -> float:
+	if f == null or f.version < "0012":
+		return 1.0
+	var s := f.header_0012
+	if not (s > 0.0) or is_inf(s) or is_nan(s):
+		return 1.0
+	return s
+
 func follow_host(host: Node3D, bone: String, offset: Vector3) -> void:
 	_follow_host = host
 	_follow_bone_name = bone
@@ -1647,6 +1682,18 @@ func particle_extent() -> AABB:
 				first = false
 			else:
 				out = out.expand(at)
+	return out
+
+## The largest drawn particle's size in the world (round 900, QA): the
+## longest axis of its instance's basis in the world, 0 when none is drawn.
+func particle_size_max() -> float:
+	var out := 0.0
+	for d in _draws:
+		var mmi := d[1] as MultiMeshInstance3D
+		var mm := mmi.multimesh
+		for i in range(mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count):
+			var bs := mmi.global_transform.basis * mm.get_instance_transform(i).basis
+			out = maxf(out, maxf(bs.x.length(), maxf(bs.y.length(), bs.z.length())))
 	return out
 
 func _exit_tree() -> void:
