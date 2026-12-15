@@ -634,6 +634,18 @@ var game_clock := GameClock.new()
 ## "unhandled" warning, after every opcode this file routes itself.
 var _extra_handlers := {}
 
+## Round 910 (OURS; docs/protocol/bot_bridge.md): the bot bridge (BotBridge),
+## null unless [bot] bridge is on in the settings. _dispatch hands it every
+## frame and report_ready_to_play tells it of an arrival; with none, each is
+## one null test.
+var bot_bridge: Node = null
+## The frame region of the last world entry or zone change, as its result
+## spelled it (the bridge's ARRIVAL carries it).
+var view_frame := ""
+
+func _ready() -> void:
+	BotBridge.apply(self)
+
 signal guild_create_result(result: GuildNet.Result)
 signal guild_join_result(result: GuildNet.Result)
 signal guild_leave_result(ok: bool, reason: String)
@@ -2421,6 +2433,8 @@ func report_ready_to_play() -> void:
 	if not is_connected_to_server():
 		return
 	_send(WorldNet.OP_READY_TO_PLAY)
+	if bot_bridge != null: # round 910: the attached program hears of the arrival
+		bot_bridge.arrived()
 	print("NetClient: ready to play sent (0x3012)")
 
 ## Round 839: the stalls' requests (StallNet).
@@ -2631,6 +2645,7 @@ func _start_user_view(frame: String) -> void:
 	character_states.clear()
 	_spawn_frame = UserSpawnNet.parse_frame(frame)
 	_spawn_dungeon = DungeonWorld.rid_of_zone(frame)
+	view_frame = frame
 
 ## OpPlayerZoneNotice (round 737's review, OURS): u8 kind (1 entered, 2
 ## left), u32 uid, u16 + name -- a real arrival in the zone or a leave of
@@ -3048,6 +3063,8 @@ func _user_left(uid: int) -> void:
 
 func _dispatch(p: Packet) -> void:
 	_rx_msec = p.rx_msec if p.rx_msec > 0 else Time.get_ticks_msec()
+	if bot_bridge != null: # round 910: the bot bridge's tap, when it is on
+		bot_bridge.tap(p)
 	if wire_logging:
 		print("WIRE recv opcode=0x%04x size=%d" % [p.opcode, p.data.size()])
 	match p.opcode:

@@ -250,3 +250,20 @@ static func decode_repair_result(data: PackedByteArray) -> RepairResult:
 	r.gold_spent = data.decode_s64(4)
 	r.durabilities = InventoryNet.decode_durability_block(data, 12)
 	return r
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## OpEquipmentList (0x0040) read back: {"name"}.
+static func decode_list_request(data: PackedByteArray) -> Dictionary:
+	return RequestReader.name_only(data)
+
+## OpRepair (0x007a) read back: {"name", "slot"} (REPAIR_ALL for every item).
+static func decode_repair_request(data: PackedByteArray) -> Dictionary:
+	var head := RequestReader.named(data, 4)
+	if head.is_empty():
+		return {}
+	return {"name": head[0], "slot": int(data.decode_s32(int(head[1])))}

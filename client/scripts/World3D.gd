@@ -781,6 +781,8 @@ func _apply_ping_fps_counter(on: bool) -> void:
 ## short cut is read where the right click asks for it.
 func _on_extra_options_applied(values: Dictionary) -> void:
 	_apply_ping_fps_counter(bool(values.get("ping_fps", false)))
+	# Round 910 (OURS): the bot bridge starts or stops with its row, at once.
+	BotBridge.apply(NetClient)
 
 ## The Option window's Apply / Confirm (HudPanels.video_options_applied):
 ## the display (window mode, size), the View row, then the world.

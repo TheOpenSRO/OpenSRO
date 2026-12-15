@@ -241,3 +241,21 @@ static func decode_cancel_result(data: PackedByteArray) -> int:
 	if data.size() >= 3 and data[0] == 2:
 		return data.decode_u16(1)
 	return -1
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## OpUseItem read back: {"name", "slot", "plain"} -- plain when nothing
+## follows the slot (encode_use with option 0); any option's bytes make it a
+## use the plain reader does not take apart ("plain": false).
+static func decode_use(data: PackedByteArray) -> Dictionary:
+	var head := RequestReader.name_head(data)
+	if head.is_empty():
+		return {}
+	var at := int(head[1])
+	if data.size() < at + 8:
+		return {}
+	return {"name": head[0], "slot": int(data.decode_s64(at)), "plain": data.size() == at + 8}

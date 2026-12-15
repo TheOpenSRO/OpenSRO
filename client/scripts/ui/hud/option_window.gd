@@ -90,6 +90,8 @@ const EXTRA_DEFAULTS := {"exchange_portraits": true}
 const EXTRA_ROWS := [
 	["ping_fps", "Show the Ping / FPS counter"],
 	["exchange_portraits", "Show portraits and a log in the exchange window"],
+	# Round 910 (OURS): the bot bridge (BotBridge; docs/protocol/bot_bridge.md).
+	["bot_bridge", "Let a bot program on this PC attach (bot bridge)"],
 ]
 const ID_PANE_AUDIO := 269
 const ID_FRAME_BGM := 250
@@ -394,6 +396,8 @@ static func extra_saved(key: String) -> bool:
 			return ClientSettings.ping_fps_shown()
 		"exchange_portraits":
 			return ClientSettings.exchange_portraits_shown()
+		"bot_bridge":
+			return BotBridge.setting_on()
 	return false
 
 ## Sets an Extra row's check box (and its edit value).
@@ -415,6 +419,10 @@ func store_extra() -> void:
 		return
 	ClientSettings.set_value(ClientSettings.SECTION_EXTRA, ClientSettings.KEY_PING_FPS, extra_value("ping_fps"))
 	ClientSettings.set_value(ClientSettings.SECTION_EXTRA, ClientSettings.KEY_EXCHANGE_PORTRAITS, extra_value("exchange_portraits"))
+	# Round 910: only when the row was built, so a layout with fewer slots
+	# never turns the bridge off by itself.
+	if _extra_edit.has("bot_bridge"):
+		ClientSettings.set_value(BotBridge.SECTION, BotBridge.KEY_ON, extra_value("bot_bridge"))
 	extra_applied.emit(_extra_edit.duplicate())
 
 # --- the buttons ------------------------------------------------------------------

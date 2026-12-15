@@ -96,3 +96,29 @@ static func decode_result(data: PackedByteArray) -> Result:
 	r.code = data.decode_u16(3)
 	r.target = target[0]
 	return r
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## OpChatSend (0x00A5) read back: {"type", "index", "target", "message"}.
+static func decode_send(data: PackedByteArray) -> Dictionary:
+	if data.size() < 6:
+		return {}
+	var target := _decode_string_at(data, 2)
+	if target.is_empty():
+		return {}
+	var message := _decode_string_at(data, int(target[1]))
+	if message.is_empty() or int(message[1]) != data.size():
+		return {}
+	return {"type": int(data[0]), "index": int(data[1]), "target": String(target[0]), "message": String(message[0])}
+
+static func _decode_string_at(data: PackedByteArray, at: int) -> Array:
+	if at + 2 > data.size():
+		return []
+	var n := int(data.decode_u16(at))
+	if at + 2 + n > data.size():
+		return []
+	return [data.slice(at + 2, at + 2 + n).get_string_from_utf8(), at + 2 + n]

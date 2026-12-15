@@ -785,3 +785,31 @@ static func decode_revive_result(data: PackedByteArray) -> ReviveResult:
 	result.hp = data.decode_s32(offset)
 	result.mp = data.decode_s32(offset + 4)
 	return result
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## OpMove (0x0022) read back: {"x", "y", "z", "flags"} and, with
+## MOVE_FLAG_HEADING_RUN, "heading_wire" -- 12 bytes, 13 with the flags byte,
+## 17 with the heading form after it.
+static func decode_move(data: PackedByteArray) -> Dictionary:
+	if data.size() != 12 and data.size() != 13 and data.size() != 17:
+		return {}
+	var out := {"x": data.decode_float(0), "y": data.decode_float(4), "z": data.decode_float(8), "flags": 0}
+	if data.size() >= 13:
+		out["flags"] = int(data[12])
+	var run := (int(out["flags"]) & MOVE_FLAG_HEADING_RUN) != 0
+	if run != (data.size() == 17):
+		return {}
+	if run:
+		if data[13] != MOVEMENT_KIND_HEADING:
+			return {}
+		out["heading_wire"] = int(data.decode_u16(15))
+	return out
+
+## OpRevive (0x0028) read back: {"option"}.
+static func decode_revive(data: PackedByteArray) -> Dictionary:
+	return {"option": int(data[0])} if data.size() == 1 else {}

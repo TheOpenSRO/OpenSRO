@@ -148,3 +148,13 @@ static func encode_spend_request(character_name: String, str_points: int, int_po
 	out.append(clampi(str_points, 0, 255))
 	out.append(clampi(int_points, 0, 255))
 	return out
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## OpStats (0x00EE) read back: {"name"}.
+static func decode_request(data: PackedByteArray) -> Dictionary:
+	return RequestReader.name_only(data)

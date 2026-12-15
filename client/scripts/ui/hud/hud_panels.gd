@@ -7439,6 +7439,82 @@ static func _place_bag_icon(node: Control) -> void:
 	node.position = BAG_SLOT_ICON.position
 	node.size = BAG_SLOT_ICON.size
 
+## Round 910: what a right click's use of bag item `item_id` opens instead of
+## being the plain use, "" for the plain use -- the tests the click made in
+## this order before round 910, now in one place for the click
+## (_on_inventory_cell_input) and for the bot bridge, which takes the plain
+## use only (use_bag_slot_plain).
+func bag_use_special(item_id: int) -> String:
+	var types := item_types(item_id)
+	if is_global_chat_item(types):
+		return "global_chat"
+	# Round 778: a reverse return scroll opens its box instead of being
+	# used (IFSlotWithHelp::FUN_00676570, case 3 -> message box 0x21).
+	if is_reverse_return_scroll(types):
+		return "reverse_return"
+	# Round 895: the two bag potions open the withdrawal window as type 3
+	# and nothing is sent (IFSlotWithHelp::FUN_00676570 c:0x676b9e..0x676bfa).
+	if SkillWithdrawNet.bag_window_type(item_code_for_id(item_id), types) == SkillWithdrawNet.TYPE_POTION:
+		return "skill_withdrawal"
+	# Round 824: a crest item opens its box (IFSlotWithHelp::FUN_00676570,
+	# 0x676dcb..0x676efe: by code name, boxes 0x15 / 0x16 / 0x18 / 0x19).
+	if int(CREST_ITEM_BOXES.get(item_code_for_id(item_id), 0)) != 0:
+		return "crest"
+	# Round 844 lane G part 2: the guild recall scroll asks first (box
+	# 0x1c, c:0x676f1a).
+	if is_guild_recall_item(types):
+		return "guild_recall"
+	# Round 869: a Dimension hole opens box 0x2e at once, with no local
+	# check (IFSlotWithHelp::FUN_00676570, c:0x677006 -> 0x666f80).
+	if DimensionHole.is_hole(types):
+		return "magic_hole"
+	# Round 872 (OURS): the Forgotten World entrance ticket (3/3/13/23)
+	# asks first with its own text; Yes is the plain use.
+	if is_fgw_ticket(types):
+		return "fgw_ticket"
+	# Round 838: an item used ON another item enters the use-on mode.
+	if is_use_on_item(types):
+		return "use_on"
+	# Round 838 (OURS): the Custom Title Scroll opens its box ("A window
+	# will open where you can enter your custom title").
+	if item_code_for_id(item_id) == TitleNet.CUSTOM_ITEM_CODE:
+		return "custom_title"
+	# Round 805: a pet's potion, food or cure names the current COS.
+	if is_cos_target_item(types):
+		return "cos_target"
+	# Round 838: the repair hammer asks first (open_hammer_confirm).
+	if is_repair_hammer(types):
+		return "repair_hammer"
+	# Round 864: a composite item (the premium) asks first too.
+	if is_composite_item(types):
+		return "composite"
+	# Round 838: the skin change scroll opens its window.
+	if is_skin_change_item(types):
+		return "skin_change"
+	return ""
+
+## The plain use of bag `slot` (a potion): the request and its sound.
+func _use_bag_item_plain(slot: int, item_id: int) -> void:
+	if NetClient.current_character_name != "":
+		UiSounds.expect_use(item_types(item_id))
+		NetClient.use_item(NetClient.current_character_name, slot)
+
+## Round 910 (OURS, the bot bridge): the plain use of bag `slot`, as a right
+## click on it would send it -- "" when it was sent, else why not. An item
+## whose use opens a box, a window or the use-on mode is not used: nothing is
+## confirmed on the player's behalf.
+func use_bag_slot_plain(slot: int) -> String:
+	var item_id := _bag_item_id_at_slot(slot)
+	if item_id < 0:
+		return "the bag slot is empty"
+	if player_dead and not is_resurrection_scroll(item_types(item_id)):
+		return "the character is dead"
+	var special := bag_use_special(item_id)
+	if special != "":
+		return "this item's use opens a box or a mode in the client (%s); the bridge confirms nothing for the player" % special
+	_use_bag_item_plain(slot, item_id)
+	return ""
+
 ## A click on an inventory item. LEFT (released, no Ctrl/Shift/Alt): pick it
 ## up onto the cursor -- the next click puts it down (HeldIcon, round 652).
 ## That holds with a store or the warehouse open too: retail's pick-up
@@ -7481,68 +7557,37 @@ func _on_inventory_cell_input(event: InputEvent, icon: TextureRect) -> void:
 		if player_dead and not is_resurrection_scroll(item_types(item_id)):
 			system_notice.emit(DEAD_INPUT_LINE)
 			return
-		if is_global_chat_item(item_types(item_id)):
-			global_chat_requested.emit(slot, qty)
-			return
-		# Round 778: a reverse return scroll opens its box instead of being
-		# used (IFSlotWithHelp::FUN_00676570, case 3 -> message box 0x21).
-		if is_reverse_return_scroll(item_types(item_id)):
-			open_reverse_return_box(slot)
-			return
-		# Round 895: the two bag potions open the withdrawal window as type 3
-		# and nothing is sent (IFSlotWithHelp::FUN_00676570 c:0x676b9e..0x676bfa).
-		if SkillWithdrawNet.bag_window_type(item_code_for_id(item_id), item_types(item_id)) == SkillWithdrawNet.TYPE_POTION:
-			open_skill_withdrawal(SkillWithdrawNet.TYPE_POTION, item_code_for_id(item_id))
-			return
-		# Round 824: a crest item opens its box (IFSlotWithHelp::FUN_00676570,
-		# 0x676dcb..0x676efe: by code name, boxes 0x15 / 0x16 / 0x18 / 0x19).
-		var crest_kind := int(CREST_ITEM_BOXES.get(item_code_for_id(item_id), 0))
-		if crest_kind != 0:
-			open_crest_box(slot, crest_kind)
-			return
-		# Round 844 lane G part 2: the guild recall scroll asks first (box
-		# 0x1c, c:0x676f1a).
-		if is_guild_recall_item(item_types(item_id)):
-			open_guild_recall_confirm(slot)
-			return
-		# Round 869: a Dimension hole opens box 0x2e at once, with no local
-		# check (IFSlotWithHelp::FUN_00676570, c:0x677006 -> 0x666f80).
-		if DimensionHole.is_hole(item_types(item_id)):
-			open_magic_hole_box(slot)
-			return
-		# Round 872 (OURS): the Forgotten World entrance ticket (3/3/13/23)
-		# asks first with its own text; Yes is the plain use.
-		if is_fgw_ticket(item_types(item_id)):
-			open_fgw_reset_box("", use_fgw_ticket.bind(slot), "FgwTicketConfirm")
-			return
-		# Round 838: an item used ON another item enters the use-on mode.
-		if is_use_on_item(item_types(item_id)):
-			_begin_use_on(slot)
-			return
-		# Round 838 (OURS): the Custom Title Scroll opens its box ("A window
-		# will open where you can enter your custom title").
-		if item_code_for_id(item_id) == TitleNet.CUSTOM_ITEM_CODE:
-			open_custom_title_box(slot)
-			return
-		# Round 805: a pet's potion, food or cure names the current COS.
-		if is_cos_target_item(item_types(item_id)):
-			cos_item_requested.emit(slot)
-			return
-		# Round 838: the repair hammer asks first (open_hammer_confirm).
-		if is_repair_hammer(item_types(item_id)):
-			open_hammer_confirm(slot)
-			return
-		# Round 864: a composite item (the premium) asks first too.
-		if is_composite_item(item_types(item_id)):
-			open_use_confirm(slot)
-			return
-		# Round 838: the skin change scroll opens its window.
-		if is_skin_change_item(item_types(item_id)):
-			skin_change_requested.emit(slot)
-			return
-		if NetClient.current_character_name != "":
-			UiSounds.expect_use(item_types(item_id))
-			NetClient.use_item(NetClient.current_character_name, slot)
+		# Round 910: what the use opens instead of being the plain use
+		# (bag_use_special has each one's reading), as before.
+		match bag_use_special(item_id):
+			"global_chat":
+				global_chat_requested.emit(slot, qty)
+			"reverse_return":
+				open_reverse_return_box(slot)
+			"skill_withdrawal":
+				open_skill_withdrawal(SkillWithdrawNet.TYPE_POTION, item_code_for_id(item_id))
+			"crest":
+				open_crest_box(slot, int(CREST_ITEM_BOXES.get(item_code_for_id(item_id), 0)))
+			"guild_recall":
+				open_guild_recall_confirm(slot)
+			"magic_hole":
+				open_magic_hole_box(slot)
+			"fgw_ticket":
+				open_fgw_reset_box("", use_fgw_ticket.bind(slot), "FgwTicketConfirm")
+			"use_on":
+				_begin_use_on(slot)
+			"custom_title":
+				open_custom_title_box(slot)
+			"cos_target":
+				cos_item_requested.emit(slot)
+			"repair_hammer":
+				open_hammer_confirm(slot)
+			"composite":
+				open_use_confirm(slot)
+			"skin_change":
+				skin_change_requested.emit(slot)
+			_:
+				_use_bag_item_plain(slot, item_id)
 		return
 	# Round 726: Ctrl+click sells with no box while the store is open
 	# (_ctrl_sell).

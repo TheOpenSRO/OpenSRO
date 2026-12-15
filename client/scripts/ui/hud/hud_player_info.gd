@@ -219,7 +219,14 @@ func set_character(character_name: String, level: int) -> void:
 ## every message that moves this player's HP or MP sets its bar.
 signal pool_set(kind: int, current: int, maximum: int)
 
+## Round 910: the HP and maximum the bar was last told (the bot bridge's
+## ARRIVAL carries them); 0 until the first.
+var hp_now := 0
+var hp_max := 0
+
 func set_hp(current: int, maximum: int) -> void:
+	hp_now = current
+	hp_max = maximum
 	_set_bar(_hp_gauge, _hp_text, current, maximum)
 	if maximum > 0:
 		pool_set.emit(0, current, maximum)

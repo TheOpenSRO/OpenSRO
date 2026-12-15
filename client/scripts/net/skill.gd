@@ -436,3 +436,39 @@ static func decode_self_id(data: PackedByteArray) -> int:
 	if data.size() < 8:
 		return -1
 	return data.decode_s64(0)
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## OpUseSkill (0x0072) read back: {"name", "skill", "target", "target_type"}
+## and, for TARGET_GROUND, "point".
+static func decode_use(data: PackedByteArray) -> Dictionary:
+	var head := RequestReader.named(data, 17)
+	var ground := false
+	if head.is_empty():
+		head = RequestReader.named(data, 29)
+		ground = true
+		if head.is_empty():
+			return {}
+	var at := int(head[1])
+	var out := {"name": head[0], "skill": int(data.decode_s64(at)), "target": int(data.decode_s64(at + 8)),
+		"target_type": int(data[at + 16])}
+	if ground != (int(out["target_type"]) == TARGET_GROUND):
+		return {}
+	if ground:
+		out["point"] = Vector3(data.decode_float(at + 17), data.decode_float(at + 21), data.decode_float(at + 25))
+	return out
+
+## OpLearnSkill (0x0070) read back: {"name", "skill"}.
+static func decode_learn(data: PackedByteArray) -> Dictionary:
+	var head := RequestReader.named(data, 8)
+	if head.is_empty():
+		return {}
+	return {"name": head[0], "skill": int(data.decode_s64(int(head[1])))}
+
+## OpSkillList (0x0073) and OpSkillState (0x0075) read back: {"name"}.
+static func decode_list(data: PackedByteArray) -> Dictionary:
+	return RequestReader.name_only(data)

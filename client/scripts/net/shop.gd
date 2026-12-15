@@ -177,3 +177,17 @@ static func decode_list_result(data: PackedByteArray) -> ListResult:
 		offset = decoded[1]
 
 	return result
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## OpBuy (0x0050) read back: {"name", "item_id", "quantity"}.
+static func decode_buy(data: PackedByteArray) -> Dictionary:
+	var head := RequestReader.named(data, 12)
+	if head.is_empty():
+		return {}
+	var at := int(head[1])
+	return {"name": head[0], "item_id": int(data.decode_s64(at)), "quantity": int(data.decode_u32(at + 8))}

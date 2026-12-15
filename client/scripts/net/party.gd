@@ -584,3 +584,32 @@ static func decode_item_notice(data: PackedByteArray) -> ItemNotice:
 	n.recipient_jid = data.decode_u32(0)
 	n.item_id = data.decode_u32(4)
 	return n
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## 0x7060 read back: {"target", "flags"}.
+static func request_create(data: PackedByteArray) -> Dictionary:
+	return {"target": int(data.decode_u32(0)), "flags": int(data[4])} if data.size() == 5 else {}
+
+## 0x7062 (the target's world id) and 0x7063 (the member's JID) read back:
+## {"id"}.
+static func request_u32(data: PackedByteArray) -> Dictionary:
+	return {"id": int(data.decode_u32(0))} if data.size() == 4 else {}
+
+## 0x7061 read back: {"ok": true} for the empty request.
+static func request_leave(data: PackedByteArray) -> Dictionary:
+	return {"ok": true} if data.is_empty() else {}
+
+## 0x3080 client -> server read back: {"accept", "party_no"}. {01, 01} is a
+## yes (an invitation's or a resurrection offer's), {01, 00} a resurrection
+## offer's no, {02, u16 code} an invitation's no ("party_no": true).
+static func request_answer(data: PackedByteArray) -> Dictionary:
+	if data.size() == 2 and data[0] == ANSWER_YES and data[1] <= 1:
+		return {"accept": data[1] == 1, "party_no": false}
+	if data.size() == 3 and data[0] == ANSWER_NO:
+		return {"accept": false, "party_no": true}
+	return {}

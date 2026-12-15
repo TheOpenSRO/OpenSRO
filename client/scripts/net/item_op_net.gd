@@ -178,3 +178,28 @@ static func never_booked(type_ids: Array, bionic: bool, code_name: String) -> bo
 		if code_name.begins_with(p):
 			return true
 	return false
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## 0x7034 read back: {"type"} and, for the two forms the bot bridge takes,
+## TYPE_SELL {"src", "count", "npc"} (8 bytes) and TYPE_DEPOSIT {"src",
+## "dst", "npc"} (7 bytes); src is the bag index (the wire's slot less
+## BAG_OFFSET). {} for an empty payload or one of those two of another size.
+static func decode_move_request(data: PackedByteArray) -> Dictionary:
+	if data.is_empty():
+		return {}
+	var type := int(data[0])
+	match type:
+		TYPE_SELL:
+			if data.size() != 8 or int(data[1]) < BAG_OFFSET:
+				return {}
+			return {"type": type, "src": int(data[1]) - BAG_OFFSET, "count": int(data.decode_u16(2)), "npc": int(data.decode_u32(4))}
+		TYPE_DEPOSIT:
+			if data.size() != 7 or int(data[1]) < BAG_OFFSET:
+				return {}
+			return {"type": type, "src": int(data[1]) - BAG_OFFSET, "dst": int(data[2]), "npc": int(data.decode_u32(3))}
+	return {"type": type}

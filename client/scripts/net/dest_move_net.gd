@@ -214,3 +214,29 @@ static func local_of_world(x: float, z: float, frame: Vector2i) -> Dictionary:
 ## World (x, z) of region-local (lx, lz) in frame: UserSpawnNet.world_xz.
 static func world_of_local(region: int, lx: float, lz: float, frame: Vector2i) -> Vector2:
 	return UserSpawnNet.world_xz(region, lx, lz, frame)
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## 0x7021 read back: {"kind": KIND_DESTINATION, "dungeon": false, "region",
+## "x", "y", "z"} (9 bytes, the three i16), the dungeon form {"dungeon": true,
+## "region": the rid without its bit 15, "x", "y", "z"} (15 bytes, three i32),
+## or the heading form {"kind": KIND_HEADING, "command", "angle"} (4 bytes).
+static func decode_request(data: PackedByteArray) -> Dictionary:
+	if data.size() == 4 and data[0] == KIND_HEADING:
+		return {"kind": KIND_HEADING, "command": int(data[1]), "angle": int(data.decode_u16(2))}
+	if data.size() < 3 or data[0] != KIND_DESTINATION:
+		return {}
+	var region := int(data.decode_u16(1))
+	if region & REGION_DUNGEON_BIT:
+		if data.size() != 15:
+			return {}
+		return {"kind": KIND_DESTINATION, "dungeon": true, "region": region & ~REGION_DUNGEON_BIT,
+			"x": int(data.decode_s32(3)), "y": int(data.decode_s32(7)), "z": int(data.decode_s32(11))}
+	if data.size() != 9:
+		return {}
+	return {"kind": KIND_DESTINATION, "dungeon": false, "region": region,
+		"x": int(data.decode_s16(3)), "y": int(data.decode_s16(5)), "z": int(data.decode_s16(7))}
