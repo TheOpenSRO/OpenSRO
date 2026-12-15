@@ -43,6 +43,9 @@ const decodeSurfaceNote = "Decode* in internal/session is the wire-decoding surf
 // with the reason. An entry here is a claim that the code is knowledge rather
 // than a gap -- the same contract as unwired_test.go's parked list.
 var knownOrphans = map[string]string{
+	// Round 906: the control API.
+	"Unwrap":     "round 906: control.stateWriteError.Unwrap is the errors package's interface (errors.Is / errors.As call it), so no Go code names it.",
+	"FieldNames": "round 906: settings.FieldNames is the registry's field names in their stable order, for a tool or test that lists them; the API answers with Fields().",
 	// Round 905: the client derives the device id (client/scripts/net/
 	// device_id.gd); the server only receives one. FromToken states the
 	// derivation in Go for the shared test vector.

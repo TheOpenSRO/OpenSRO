@@ -39,6 +39,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -604,13 +605,28 @@ func (d *Deps) hour(args []string) Result {
 // that raises a notice was not read). The text goes out exactly as typed
 // after the command word, inner spaces kept; the session layer sends it to
 // every character as chat type 7, which the client shows as a
-// "(Notice):" line and in GDR_NOTICE (docs/protocol/chat.md).
+// "(Notice):" line and in GDR_NOTICE (docs/protocol/chat.md). The original
+// game server's own notice is the same message: a notice relayed to it is
+// 0x3026 {u8 7, text} broadcast to every player (READ s:0x414e40, the kind-7
+// branch at 0x415034..0x4150a1).
 func notice(rest string) Result {
-	text := strings.TrimSpace(rest)
+	text, err := NoticeText(rest)
 	if text == "" {
 		return refuse("usage: /notice <text>")
 	}
+	if err != nil {
+		return refuse(err.Error())
+	}
 	return Result{Text: "notice sent: " + text, Notice: text}
+}
+
+// NoticeText is the text a notice carries, the console's /notice and the
+// control API's alike (round 906): trimmed, then held to the registry's one
+// rule for a notice (settings.NoticeTextOK: some text, at most
+// settings.MaxNoticeBytes, UTF-8). It returns the trimmed text either way.
+func NoticeText(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	return text, settings.NoticeTextOK("notice", text)
 }
 
 func (d *Deps) tp(actor Actor, args []string) Result {

@@ -189,6 +189,7 @@ func (b *bot) note(p *proto.Packet) {
 	b.noteMall(p.Opcode, p.Data)
 	b.noteUse(p.Opcode, p.Data)
 	b.noteRules(p.Opcode, p.Data)
+	b.noteControl(p.Opcode, p.Data)
 	switch p.Opcode {
 	case session.OpSelfID:
 		if s, err := session.DecodeSelfID(p.Data); err == nil {
@@ -509,6 +510,7 @@ func (b *bot) run() {
 			if os.Getenv("PARTYBOT_TRACE") != "" {
 				fmt.Printf("[%s] read ended: %v\n", b.name, err)
 			}
+			controlEnded(b.name, err)
 			close(b.in)
 			return
 		}
@@ -991,6 +993,8 @@ func botMode(addr, name string, level int, accept bool, inviteName string, regis
 	}
 	// Round 904 (QA aid): the global message and the logout (rules904.go).
 	b.rulesSteps()
+	// Round 906 (QA aid): -say and -watch (control906.go).
+	b.controlSteps()
 	// -tp / -tp2 (round 715, OURS, a QA aid): the GM teleport, so a live run
 	// can stand bots at chosen distances from the rendered client.
 	// The GM /tp only tells a client where to stand; the client then sends

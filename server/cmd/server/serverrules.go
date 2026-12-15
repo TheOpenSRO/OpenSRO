@@ -26,6 +26,7 @@ type ruleFlags struct {
 	globalChatMinLevel, exchangeMinLevel, stallMinLevel, partyMatchMinLevel, partyCreateMinLevel *int
 	globalChatDelay, exchangeDelay, stallDelay                                                   *int
 	logoutSeconds, logoutTradeSeconds, maxPlus, levelCap                                         *int
+	welcomeText, welcomeAs                                                                       *string
 
 	envErrs map[string]error
 }
@@ -44,6 +45,8 @@ const (
 	envLogoutTradeSeconds  = "OPENSRO_LOGOUT_TRADE_SECONDS"
 	envMaxPlus             = "OPENSRO_MAX_PLUS"
 	envLevelCap            = "OPENSRO_LEVEL_CAP"
+	envWelcomeText         = "OPENSRO_WELCOME_TEXT"
+	envWelcomeAs           = "OPENSRO_WELCOME_AS"
 )
 
 // defineRuleFlags registers the rules' flags, each defaulting to its
@@ -93,6 +96,15 @@ func defineRuleFlags() *ruleFlags {
 		"the highest plus an elixir can reach, 0-250 (READ default 250, the engine's)")
 	f.levelCap = num("level-cap", envLevelCap, 0,
 		"the level EXP stops at, the EXP held just below the next level as at the table's last; 0 is the table's own (OURS, default 0)")
+	f.welcomeText = flag.String("welcome-text", os.Getenv(envWelcomeText),
+		"a welcome shown to every character entering the world, {name} its name; empty none (OURS, round 906; env "+envWelcomeText+")")
+	welcomeAs := os.Getenv(envWelcomeAs)
+	if welcomeAs == "" {
+		welcomeAs = settings.WelcomeAsNotice
+	}
+	f.welcomeAs = flag.String("welcome-as", welcomeAs,
+		"how the welcome shows: notice (a notice line to that character, as a GM notice looks) or banner (the big centred notice) "+
+			"(OURS, round 906; env "+envWelcomeAs+")")
 	return f
 }
 
@@ -116,6 +128,8 @@ func settingsFrom(f *ruleFlags, maxPlayers int, inspection bool, maxPerIP int) s
 	s.LogoutTradeSeconds = *f.logoutTradeSeconds
 	s.MaxPlus = *f.maxPlus
 	s.LevelCap = *f.levelCap
+	s.WelcomeText = *f.welcomeText
+	s.WelcomeAs = *f.welcomeAs
 	return s
 }
 
@@ -144,6 +158,7 @@ func applyRuleFlags(f *ruleFlags, maxPlayers int, inspection bool, maxPerIP int,
 			"stall_min_level", s.StallMinLevel, "party_match_min_level", s.PartyMatchMinLevel,
 			"party_create_min_level", s.PartyCreateMinLevel, "global_chat_delay", s.GlobalChatDelay,
 			"exchange_delay", s.ExchangeDelay, "stall_delay", s.StallDelay, "logout_seconds", s.LogoutSeconds,
-			"logout_trade_seconds", s.LogoutTradeSeconds, "max_plus", s.MaxPlus, "level_cap", s.LevelCap)
+			"logout_trade_seconds", s.LogoutTradeSeconds, "max_plus", s.MaxPlus, "level_cap", s.LevelCap,
+			"welcome", s.WelcomeText != "", "welcome_as", s.WelcomeAs)
 	}
 }

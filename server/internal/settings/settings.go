@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
 )
@@ -62,6 +63,22 @@ const (
 	// refuses an item past 249 and the setter clamps at 250, 0x505bd0 /
 	// 0x506ae0; alchemy.MaxPlus). A setting can lower it, never raise it.
 	DefaultMaxPlus = 250
+
+	// MaxNoticeBytes bounds a notice's text: the welcome below, a scheduled
+	// notice, the control API's and the GM console's /notice (round 906,
+	// OURS: the wire's u16 length allows far more; a line this long already
+	// fills the client's notice banner several times over).
+	MaxNoticeBytes = 512
+)
+
+// How the welcome is shown (round 906, OURS).
+const (
+	// WelcomeAsNotice is a notice line to the arriving character alone:
+	// chat type 7, what a GM notice is (session.BroadcastNotice).
+	WelcomeAsNotice = "notice"
+	// WelcomeAsBanner is the big centred banner of round 837's login
+	// notices (0x00D8, session/loginnotice.go).
+	WelcomeAsBanner = "banner"
 )
 
 // Settings is one immutable snapshot. Get returns a copy; change it with Set
@@ -76,8 +93,8 @@ type Settings struct {
 	// Inspection refuses every login but the staff's (round 679).
 	Inspection bool
 	// MaxUsersPerIP is accounts logged in from one address at once, 0 off
-	// (retail's MaxUserForNonePCBangIP). Read at startup only: the login
-	// service keeps its own copy (OPEN for the live API).
+	// (retail's MaxUserForNonePCBangIP). Read on every login since round 906
+	// (session.LoginService.PerIPLimit).
 	MaxUsersPerIP int
 
 	// Level minimums, 0 = none (OURS, round 904, unless said).
@@ -119,6 +136,15 @@ type Settings struct {
 	// last level (the default); otherwise 1..255 (a cap above the table's
 	// last level changes nothing).
 	LevelCap int
+
+	// WelcomeText is shown to every character as it enters the world, ""
+	// none (OURS, round 906: the original's game server sends no greeting of
+	// its own; its one login-time notice is the gateway's notice board,
+	// 0xA104, before the login). "{name}" in it becomes the character's
+	// name. At most MaxNoticeBytes.
+	WelcomeText string
+	// WelcomeAs is how: WelcomeAsNotice (the default) or WelcomeAsBanner.
+	WelcomeAs string
 }
 
 // Default is every setting at today's behaviour.
@@ -130,7 +156,34 @@ func Default() Settings {
 		LogoutSeconds:       DefaultLogoutSeconds,
 		LogoutTradeSeconds:  DefaultLogoutTradeSeconds,
 		MaxPlus:             DefaultMaxPlus,
+		WelcomeAs:           WelcomeAsNotice,
 	}
+}
+
+// NoticeTextOK is the one rule every notice's text meets (round 906): the
+// GM console's /notice, the control API's, a scheduled one and the welcome.
+// Empty is refused here; the welcome alone allows it (none).
+func NoticeTextOK(what, text string) error {
+	switch {
+	case text == "":
+		return fmt.Errorf("%s: no text", what)
+	case len(text) > MaxNoticeBytes:
+		return fmt.Errorf("%s: %d bytes, want at most %d", what, len(text), MaxNoticeBytes)
+	case !utf8.ValidString(text):
+		return fmt.Errorf("%s: not UTF-8 text", what)
+	}
+	return nil
+}
+
+func welcomeOK(s Settings) error {
+	var errs []error
+	if s.WelcomeText != "" {
+		errs = append(errs, NoticeTextOK("welcome text", s.WelcomeText))
+	}
+	if s.WelcomeAs != WelcomeAsNotice && s.WelcomeAs != WelcomeAsBanner {
+		errs = append(errs, fmt.Errorf("welcome as %q: want %q or %q", s.WelcomeAs, WelcomeAsNotice, WelcomeAsBanner))
+	}
+	return errors.Join(errs...)
 }
 
 func ratioOK(name string, v float64, follow bool) error {
@@ -186,6 +239,7 @@ func (s Settings) Validate() error {
 		intOK("logout trade seconds", s.LogoutTradeSeconds, 0, MaxLogoutSeconds),
 		intOK("max plus", s.MaxPlus, 0, DefaultMaxPlus),
 		intOK("level cap", s.LevelCap, 0, MaxLevelSetting),
+		welcomeOK(s),
 	)
 	return errors.Join(errs...)
 }

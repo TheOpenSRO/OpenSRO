@@ -218,6 +218,13 @@ func GMCommand(verb string, refused bool) {
 	gmCommands.WithLabelValues(verb, r).Inc()
 }
 
+var controlRequests = factory.counterVec("control_requests_total",
+	"Control API requests (round 906, docs/CONTROL_API.md), by endpoint (the API's own fixed list, else unknown) and result "+
+		"(ok, refused, bad_request, error, unauthorized, not_found, method_not_allowed).", "endpoint", "result")
+
+// ControlRequest counts one control API request.
+func ControlRequest(endpoint, result string) { controlRequests.WithLabelValues(endpoint, result).Inc() }
+
 // World state read at scrape time (WorldSource): nothing is counted on the
 // hot path for these.
 var (

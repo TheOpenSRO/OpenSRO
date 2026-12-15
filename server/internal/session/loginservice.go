@@ -159,6 +159,10 @@ type LoginService struct {
 	Rules  LoginRules
 	// Devices is the device ban list (round 905); nil bans no device.
 	Devices device.Store
+	// PerIPLimit, when set, is the per-IP limit read on every login (round
+	// 906: cmd/server reads the settings registry, so the control API
+	// changes it live); nil uses Rules.MaxPerIP.
+	PerIPLimit func() int
 	// Now is the clock; nil is time.Now. Location is the zone the block's end
 	// time is written in on the wire; nil is time.Local (the gateway sends
 	// the database's datetime as stored, the server's local time).
@@ -182,6 +186,14 @@ func (s *LoginService) now() time.Time {
 		return s.Now()
 	}
 	return time.Now()
+}
+
+// maxPerIP is the per-IP limit now: PerIPLimit's, else the rules'.
+func (s *LoginService) maxPerIP() int {
+	if s.PerIPLimit != nil {
+		return s.PerIPLimit()
+	}
+	return s.Rules.MaxPerIP
 }
 
 func (s *LoginService) location() *time.Location {
@@ -343,7 +355,7 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 
 	// GlobalManager's admission (0xA200); the gateway disconnects after
 	// every refusal (READ 0x405e1d).
-	ad := admission{ip: ipOf(a.Remote), maxPerIP: s.Rules.MaxPerIP, device: a.Device, maxPerDevice: s.Rules.MaxPerDevice}
+	ad := admission{ip: ipOf(a.Remote), maxPerIP: s.maxPerIP(), device: a.Device, maxPerDevice: s.Rules.MaxPerDevice}
 	if s.Online != nil {
 		if r := s.Online.check(acc.ID, ad); r != admitted {
 			return admitRefusal(r)

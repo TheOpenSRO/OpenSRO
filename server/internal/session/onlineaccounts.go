@@ -2,7 +2,9 @@ package session
 
 import (
 	"net"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -26,6 +28,8 @@ type onlineEntry struct {
 	ip   string
 	// device is the login's device id (round 905); zero for none.
 	device device.ID
+	// since is when the login was admitted (round 906).
+	since time.Time
 }
 
 // admitResult is what a login's admission found.
@@ -103,7 +107,7 @@ func (o *OnlineAccounts) admit(accountID int64, sess *gateway.Session, ad admiss
 	if r := o.checkLocked(accountID, ad); r != admitted || sess == nil {
 		return r
 	}
-	o.byAccount[accountID] = onlineEntry{sess: sess, ip: ad.ip, device: ad.device}
+	o.byAccount[accountID] = onlineEntry{sess: sess, ip: ad.ip, device: ad.device, since: time.Now()}
 	o.bySession[sess.ID()] = accountID
 	return admitted
 }
@@ -210,10 +214,12 @@ func (o *OnlineAccounts) Rebind(accountID int64, sess *gateway.Session) {
 	defer o.mu.Unlock()
 	ip := ""
 	var dev device.ID
+	since := time.Now()
 	if e, ok := o.byAccount[accountID]; ok {
 		delete(o.bySession, e.sess.ID())
 		ip = e.ip
 		dev = e.device
+		since = e.since
 	}
 	if ip == "" && !sess.Remote() {
 		ip = ipOf(sess.RemoteAddr())
@@ -221,8 +227,46 @@ func (o *OnlineAccounts) Rebind(accountID int64, sess *gateway.Session) {
 	if dev.IsZero() {
 		dev, _ = SessionDevice(sess)
 	}
-	o.byAccount[accountID] = onlineEntry{sess: sess, ip: ip, device: dev}
+	o.byAccount[accountID] = onlineEntry{sess: sess, ip: ip, device: dev, since: since}
 	o.bySession[sess.ID()] = accountID
+}
+
+// OnlineInfo is what the table knows of a logged-in account (round 906: the
+// control API's player list).
+type OnlineInfo struct {
+	IP     string
+	Device device.ID
+	Since  time.Time
+}
+
+// Info is accountID's entry, if it is online.
+func (o *OnlineAccounts) Info(accountID int64) (OnlineInfo, bool) {
+	if o == nil {
+		return OnlineInfo{}, false
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	e, ok := o.byAccount[accountID]
+	return OnlineInfo{IP: e.ip, Device: e.device, Since: e.since}, ok
+}
+
+// DevicesWithPrefix lists the distinct device ids logged in now whose hex
+// starts with prefix (lower case), in no order.
+func (o *OnlineAccounts) DevicesWithPrefix(prefix string) []device.ID {
+	if o == nil {
+		return nil
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	seen := map[device.ID]bool{}
+	var out []device.ID
+	for _, e := range o.byAccount {
+		if !e.device.IsZero() && !seen[e.device] && strings.HasPrefix(e.device.Hex(), prefix) {
+			seen[e.device] = true
+			out = append(out, e.device)
+		}
+	}
+	return out
 }
 
 // ReleaseRemote frees accountID when a remote session holds it (its

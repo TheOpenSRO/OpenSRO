@@ -7576,6 +7576,163 @@ live. Defaults are today's behaviour.
   ratio; the remaining-time text comes from the archive's table, whose English wording differs
   between client data versions.
 
+## Nine-hundred-and-sixth round: a live control API -- settings, players, notices, kick, mute and bans over loopback HTTP (lane U, server only, OURS)
+
+The operator asked for a way to run the server from outside the game: a control panel, or
+OpenFilter's own console. The request was the status, the online players, the round-904 rules
+changed live, notices now and on a schedule, a welcome message, and kick, mute and bans. All of
+this is OURS; the original has no such API. Reference: `docs/CONTROL_API.md`.
+
+- **What the original has (READ).**
+  - A relayed notice is built as S->C 0x3026 `{u8 7, string}` and broadcast to every player
+    (the game server's kind-7 branch, s:0x414e40, 0x415034..0x4150a1). The client draws it as
+    the "(Notice):" line plus the GDR_NOTICE banner (`docs/protocol/chat.md`, "Notices").
+  - The game server binary holds no welcome or login-notice text. The only login-time notice
+    is the gateway's notice board 0xA104, which OpenSRO answers with an empty list.
+  - The welcome is therefore OURS, a registry setting. It reuses the two ways OpenSRO already
+    shows a line:
+    - `notice`: the 0x3026 type-7 look, sent to the arriving character only;
+    - `banner`: the big notice 0x00D8 of `OPENSRO_LOGIN_NOTICES`.
+  - `{name}` becomes the character's name. It is sent first on world entry
+    (`loginNoticeAfterEnter`), before the per-account notices.
+- **No rule is duplicated.** The GM console's commands now call exported cores in `internal/gm`,
+  and the API calls the same functions. The checks, the refusal texts and the stores (account
+  punishments, round 905's device bans) are therefore one:
+
+  | Core | Console command |
+  |---|---|
+  | `KickCharacter` | `/kick` |
+  | `KickAccount` | (new) |
+  | `Block` / `Unblock` | `/block`, `/unblock` |
+  | `ChatBan` / `ChatUnban` | `/restrict ... chat` |
+  | `DeviceBan` / `DeviceUnban` | `/devban`, `/devunban` |
+  | `NoticeText` | `/notice` |
+
+  - A record the API makes has the executor `control:<token name>` and the description
+    `control API: <action> by token <name>`.
+  - `/notice` now refuses more than 512 bytes or invalid UTF-8 (`settings.NoticeTextOK`), the
+    same rule the API and the schedule use.
+- **Settings.**
+  - `settings/fields.go` names every registry field in snake_case. A test fails when a field is
+    added to `Settings` without a name.
+  - PATCH applies the fields to a copy and validates the whole copy with the registry's
+    `Validate`. A refused value changes nothing and answers 400 with the registry's reason.
+    `null` removes the override, which brings back the flag's value.
+  - `-max-users-per-ip` was a startup copy (`LoginRules.MaxPerIP`). It is now read from the
+    registry at every login (`LoginService.PerIPLimit`); the login code is touched only there.
+    Capacity and inspection were already live (round 904's `serverStatus`).
+  - With `-control-state-file`, the overrides and the schedule are written atomically (temp
+    file 0600, fsync, rename, directory fsync). They are applied at boot over the flags: default
+    < flag/env < state file < later API change. A bad file stops the boot.
+- **The schedule** (`internal/announce`).
+  - Each entry has a text, `every_minutes` (1-10080) and an optional start and end.
+  - Without a start, the first notice comes one interval after the entry is added. A stall
+    sends one notice and goes back on the grid, without a burst of the missed ones.
+  - It ticks each second and sends through the same broadcast as `/notice`.
+- **Security.**
+  - The API is off by default and loopback only: any other `-control-addr` exits 2 unless
+    `-control-allow-remote` is set. There is no TLS, and the doc says so.
+  - The token file holds `name:secret` lines. The server keeps each secret's SHA-256 and
+    compares in constant time against every token, without stopping early. A missing or bad
+    token gets 401 and a WARN line with the address, method and path.
+  - The secret never reaches a log, an error or an answer; the token's name is the audit's
+    `who`.
+  - Request limits: 64 KiB body, strict JSON (unknown fields refused), header, read, write and
+    idle timeouts, panic recovery.
+  - Every change writes one INFO `msg="control API"` line with who, what, target, before, after,
+    result and reason. Every request counts in `opensro_control_requests_total{endpoint,result}`.
+- **Players.** `GET /v1/players` lists each character in the world with:
+  - name, account, level, zone and region;
+  - its address and 12-hex device tag, from the logged-in table, which now keeps the login
+    time (`OnlineAccounts.Info`);
+  - `connected_since`.
+
+  A device ban by tag resolves only a device logged in now (8 or more hex characters, exactly
+  one match). An offline device needs its full 64-hex id.
+- **Tests.**
+  - `settings/fields906_test.go`: every field named and reachable, Apply's refusals, the
+    welcome's rules.
+  - `announce/announce906_test.go`, on a fake clock: the first notice after one interval,
+    start and end, no catch-up after a stall, the limits, Replace all or nothing, Load keeping
+    ids.
+  - `control/control906_test.go`, over httptest with the console's real rules and memory
+    stores:
+    - auth: none, wrong, other scheme, a prefix, and secrets absent from the log;
+    - the address rule and the token file's rules;
+    - 405 with Allow, 413, strict bodies;
+    - notice and kick; mute, ban and device ban with the console's refusal words;
+    - `GET /v1/bans`;
+    - audit lines and metrics;
+    - settings GET and PATCH: a refused value changes nothing, null restores;
+    - the state file: 0600, atomic, restored over the flags, a bad file refused;
+    - the schedule endpoints.
+  - `session/control906_test.go`:
+    - the welcome to each arriving character only;
+    - the per-IP limit read live (`0208` at 1, in again at 0);
+    - the player list;
+    - the logged-in table's time and device lookups.
+  - `cmd/server/control906_test.go` runs the real server binary with the API and characters
+    on the client's wire:
+    - the welcome and a notice heard;
+    - a mute dropping a whisper with 0x3405, and an unmute letting the next through;
+    - `stall_min_level` 20 refusing a stall with its service line and 0xB0B1 02, and null
+      letting it open (0xB0B1 01);
+    - `max_users_per_ip` 2 refusing a third login;
+    - a kick closing the connection;
+    - a ban refusing the login with its reason, and the unban letting it in;
+    - a scheduled notice firing;
+    - the banner welcome;
+    - audit lines without the secret;
+    - a restart bringing the overrides and the schedule back from the state file;
+    - and the server refusing to start with `0.0.0.0`, `:port`, no token file or a missing
+      one (exit 2).
+- **Live QA on the render box.**
+  - Setup:
+    - a lane server with prod's flags, in memory, game on 18091, API on 127.0.0.1:18099;
+    - the token generated into a 0600 file and never printed;
+    - partybots with the new `-say` and `-control-watch` (`cmd/partybot/control906.go`).
+  - The server and the bots:
+    - `-control-addr 0.0.0.0:18098` stopped the server with "is not a loopback address: the
+      control API has no TLS ...".
+    - No token and a wrong token gave 401 `unauthorized`.
+    - Both bots heard `chat type=7 "Welcome to OpenSRO, Tqa906!"` / `"... Tqb906!"`, then the
+      `POST /v1/notice` text (`reached:2`).
+    - `POST /v1/mute` Tqa906 10 min, then his line got `0x3405 00 ...` and Tqb906 heard
+      nothing. A second mute gave 409 "... is already chat-banned until ...; /unchatban it
+      first". `DELETE /v1/mute`, and his next line reached Tqb906.
+    - `PATCH {"stall_min_level":20}`, and a new bot's stall was refused with "You must be level
+      20 or higher to open a stall." (0xB0B1 02 04 f9). `null`, and the next bot's stall
+      opened (0xB0B1 01).
+    - `{"max_players":0}` gave 400 "max players 0: want 1..65535", and an unknown name gave
+      400.
+    - `{"max_users_per_ip":2}` with two bots online, and a third login went `result=ip_limit`.
+    - A schedule entry starting 5 s ahead reached both bots ("scheduled notice sent ...
+      reached=2").
+    - `welcome_as` banner, and a new bot printed `banner 0x00D8 "Welcome back, Tqe906! (QA
+      banner)"`.
+    - `POST /v1/kick` Tqb906, and his connection ended at that millisecond. A second kick gave
+      409 "no character named Tqb906 is in the world".
+    - `POST /v1/ban` account forever, and his login was refused `result=blocked` ("account
+      blocked: QA ban (until ...)"). `GET /v1/bans` listed it with `executor: control:panel`.
+      `POST /v1/unban`, and he was back in the world with the banner.
+    - `POST /v1/ban {"device":"6b6b6b6b6b6b"}` (a synthetic id) ended Tqa906's connection,
+      `GET /v1/bans` listed the tag, and `DELETE /v1/ban` lifted it.
+    - The state file (mode 0600) held the two welcome overrides. A restart logged "settings
+      overridden by the control state file names=[welcome_as welcome_text]", and
+      `GET /v1/settings` showed them.
+  - One audit line came per change, and the secret appeared in no log.
+  - Logs are in the box's `/var/tmp/r906u/qa`.
+- **Gates.** `go build ./... && go vet ./... && go test ./...` all ok. `systems`'
+  orphans list explains `Unwrap` (the errors interface) and `FieldNames`. The round is server
+  only, with no client or drawing change, so Godot and the perf gate are skipped.
+- **OPEN / for the user.**
+  - In a cluster, the player list and the counts are the serving process's.
+  - The gateway's notice board (0xA104) still answers empty. It is a possible later home for
+    login news.
+  - Tokens rotate on restart.
+  - An account blocked "forever" shows the login box's 100-years-ahead date, as `/block`
+    always has.
+
 ## Nine-hundred-and-fifth round: a device id at login, a per-PC account limit and device bans (lane T, server and client, OURS)
 
 OpenFilter (the proxy in front of the public server) asked for a stable, opaque device id on the

@@ -1,0 +1,271 @@
+# The control API (round 906, OURS)
+
+A small HTTP/JSON API on the game server for an operator's tools: a control panel, a bot, a
+proxy such as OpenFilter. You can read the status, the settings and who is online. You can change
+the server rules live, send notices now or on a schedule, set the welcome line, and kick, mute
+and ban.
+
+The original game has nothing like this; all of it is OURS. It holds no game rule of its own.
+Every change goes through the same code as the GM console (`internal/gm`): the same checks, the
+same refusal texts and the same stores. A mute from the API is a GM `/restrict ... chat`. A ban is
+a `/block` or a `/devban`, and a kick is a `/kick`. The settings are round 904's registry
+(`internal/settings`), and the registry checks every value.
+
+Code: `server/internal/control` (HTTP, tokens, state file), `server/internal/announce` (the
+notice schedule), `server/internal/settings/fields.go` (the settings by name),
+`server/cmd/server/control.go` (flags and wiring), `server/internal/session/control906.go`
+(the player list).
+
+## Turning it on
+
+The API is **off by default**. It listens only when `-control-addr` is set:
+
+| Flag | Environment | Default | Meaning |
+|---|---|---|---|
+| `-control-addr` | `OPENSRO_CONTROL_ADDR` | empty (off) | `host:port` to listen on, e.g. `127.0.0.1:9470`. Must be a loopback address (`127.0.0.0/8`, `::1`, `localhost`) unless `-control-allow-remote` is set. Otherwise the server refuses to start (exit 2). |
+| `-control-allow-remote` | `OPENSRO_CONTROL_ALLOW_REMOTE` | off | Allow a non-loopback `-control-addr` (including `0.0.0.0` and `:port`). The API has **no TLS**: put your own TLS proxy and firewall in front before you set this. The server logs a warning at startup. |
+| `-control-token-file` | `OPENSRO_CONTROL_TOKEN_FILE` | empty | **Required** when the API is on (exit 2 without it, or when the file is missing, empty or malformed). This file holds the bearer tokens; see below. |
+| `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (changes are runtime-only) | A JSON file where the API keeps its setting overrides and the notice schedule; see "Persistence". |
+| `-welcome-text` | `OPENSRO_WELCOME_TEXT` | empty (none) | The welcome line each character gets on entering the world. `{name}` becomes the character's name. At most 512 bytes. It is also the registry field `welcome_text`. |
+| `-welcome-as` | `OPENSRO_WELCOME_AS` | `notice` | How the welcome is shown. `notice` is the GM notice's look, but sent to that character only: a "(Notice):" chat line and the banner (0x3026 type 7). `banner` is the OURS big notice 0x00D8 that `OPENSRO_LOGIN_NOTICES` uses. It is also the registry field `welcome_as`. |
+
+The startup log shows `control API listening (round 906; docs/CONTROL_API.md) addr=... tokens=N
+state_file=...`.
+
+## Tokens
+
+The token file has one token per line, either `name:secret` or just `secret`. A bare secret is
+named `default`. Blank lines and lines starting with `#` are skipped.
+
+- A name is 1-32 characters of `[A-Za-z0-9_.-]`, and names must be unique.
+- A secret is at least 16 printable characters with no spaces. Make one with `openssl rand -hex 32`.
+
+```
+# /etc/opensro/control-tokens   (chmod 600)
+panel:3f9c...e1
+openfilter:a71b...0c
+```
+
+A request carries `Authorization: Bearer <secret>`. When there is no header, the scheme is not
+`Bearer` or the secret is not in the file, the answer is **401** with
+`WWW-Authenticate: Bearer realm="opensro-control"`. The server checks the token before it looks
+at the path, so an unknown path without a token is also 401.
+
+Tokens are compared in constant time. The server keeps only each secret's SHA-256 and compares
+the presented token's hash against every entry, without stopping early. The secret never appears
+in the log, in an error message or in an answer. Only the token's **name** does, as the audit's
+`who`. A refused request logs one WARN line with the remote address, method and path. The server
+warns at startup when the token file can be read by its group or others. To change tokens, edit
+the file and restart the server.
+
+## Requests and answers
+
+Every path starts with `/v1`. Bodies are JSON, one object, and unknown fields are refused. The
+limits are:
+
+- a body of at most 64 KiB (413);
+- headers of at most 8 KiB;
+- 5 s to read the headers, 10 s to read the request, 15 s to write the answer;
+- 10 s for a request to run.
+
+Every error has the same shape:
+
+```json
+{"error": {"code": "refused", "message": "account bob (character Bram) is already blocked until ... ; /unblock it first"}}
+```
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `bad_request` | The body is not one JSON object, has an unknown field or a value of the wrong type, gives a target the wrong way or a length out of range, or the settings registry refuses a value. The message says why. |
+| 401 | `unauthorized` | There is no valid bearer token. |
+| 404 | `not_found` | Unknown path, no such schedule entry, or no logged-in device with that tag. |
+| 405 | `method_not_allowed` | The path exists but not for this method. `Allow` lists the methods it takes. |
+| 409 | `refused` | The GM rule refused the action. The message is the console's own text, for example "no character named X is in the world", "... is already chat-banned ...", "... is a GM account ...", "this PC is already banned ...". |
+| 413 | `too_large` | The body is over 64 KiB. |
+| 500 | `internal` | A store or the state file failed. Nothing was changed. |
+| 503 | `unavailable` | This server has no such part, for example no device-ban store. |
+
+## Endpoints
+
+Times are RFC 3339 in UTC. "Target" means exactly one of `character` (a character's name),
+`account` (an account's user name) or, where allowed, `device`. A `device` is the 12-hex tag that
+`GET /v1/players` shows: any prefix of 8 or more hex characters that **exactly one** logged-in
+device starts with, or the full 64-hex id. An offline device needs its full id.
+
+A length is `{"minutes": N}` (1 to 5,256,000, that is 3650 days, the console's limit) or
+`{"forever": true}`.
+
+| Method | Path | Body | Answer (200 unless noted) | Errors |
+|---|---|---|---|---|
+| GET | `/v1/status` | none | `{"api":"v1","version","started_at","uptime_seconds","capacity","inspection","players_online","accounts_online"}`. `players_online` counts characters in the world; `accounts_online` counts logged-in accounts. `capacity` and `inspection` are the live registry values. | 401 |
+| GET | `/v1/settings` | none | `{"settings":{<every field>},"overrides":[names],"persistent":bool}`. `overrides` lists the fields the API has changed from the boot values; `persistent` says whether a state file keeps them. | 401 |
+| PATCH | `/v1/settings` | `{"<field>": value, ...}`, one or more. `null` drops a field's override, so the value from the flags at boot comes back. | `{"changed":[names whose value moved],"settings":{...},"overrides":[...],"persistent":bool}` | 400 for an unknown field, a wrong type or a value the registry refuses. Nothing changes: the patch is checked as a whole. 500 if the state file cannot be written; nothing changes then either. |
+| GET | `/v1/players` | none | `{"count":N,"players":[{"name","account","account_id","character_id","level","zone","region","x","z","ip","device","connected_since"}]}` sorted by name. `device` is the 12-hex tag, or `-` for a client that sent none. `connected_since` is when the account logged in. | 401 |
+| POST | `/v1/notice` | `{"text":"..."}` | `{"ok":true,"text":"<as sent>","reached":N}`. This is exactly the GM `/notice`: every character in the world gets a "(Notice):" line and the banner (S->C 0x3026, type 7, no sender). | 400 for empty text (after trimming), more than 512 bytes or invalid UTF-8 |
+| GET | `/v1/notices/schedule` | none | `{"schedule":[{"id","text","every_minutes","start","end","next"}]}`. `next` is when the entry fires next, or `null` once it has ended. | 401 |
+| POST | `/v1/notices/schedule` | `{"text","every_minutes"[, "start"][, "end"]}` | **201** `{"ok":true,"entry":{...},"schedule":[...]}` | 400: the text follows the notice's rule; `every_minutes` is 1-10080; `end` must come after `start`; at most 100 entries |
+| PUT | `/v1/notices/schedule` | `{"schedule":[entries]}` | `{"ok":true,"schedule":[...]}`. Replaces the whole list and numbers it again from 1. | 400 when any entry is bad. It is all or nothing, and the message names the entry. |
+| DELETE | `/v1/notices/schedule/{id}` | none | `{"ok":true,"removed":{...},"schedule":[...]}` | 404 when there is no such entry |
+| POST | `/v1/kick` | target (`character` or `account`) | `{"ok":true,"message":"kicked Bram"}`. This is the GM `/kick`. A character must be in the world; an account's connection is ended wherever it is. | 409 "no character named X is in the world", "X is not connected" |
+| POST | `/v1/mute` | target (`character` or `account`), length, `"reason"` (optional) | `{"ok":true,"message","punishment":{...}}`. This is the GM `/restrict <name> chat`: the account's chat ban. Each line the player sends is then dropped and answered with 0x3405 (the original's chat-ban answer). | 409 when already chat-banned or a GM account; 400 for the length |
+| DELETE | `/v1/mute`, or POST `/v1/unmute` | target | `{"ok":true,"message"}` | 409 when not chat-banned |
+| POST | `/v1/ban` | target (`character`, `account` or `device`), length, `"reason"` (optional) | Account or character: `{"ok":true,"message","punishment":{...}}`. This is the GM `/block`: the login block, the account's connection ended, and a later login refused with the reason and end date. Device: `{"ok":true,"message","device_ban":{...}}`. This is the GM `/devban`: every account on the PC is disconnected, and the PC's logins are refused before the password. | 409 when already blocked or banned, a GM account, a PC a GM is logged in from, or a client without a device id; 404 or 409 for a device tag that matches none or several |
+| DELETE | `/v1/ban`, or POST `/v1/unban` | target. A `device` here may be the tag of an offline device (the console's `/devunban` rule). | `{"ok":true,"message"}` | 409 when not banned |
+| GET | `/v1/bans` | none | `{"accounts":[punishment...],"devices":[device_ban...]}`: every account punishment in force (login blocks, chat bans, trade bans, from the API or the console; newest first) and every device ban in force. | 401 |
+
+A `punishment` is `{"serial","account_id","account","type":"login|login_inspection|trade|chat","reason","executor","begin","end"}`.
+`end` is `null` for forever. A `device_ban` is
+`{"serial","device":"<12-hex tag>","reason","executor","character","begin","end"}`. The full device
+id is never shown. A record the API made has `executor` set to `control:<token name>`, and its
+description reads `control API: <action> by token <name>`. A console record has the GM's account.
+
+### The settings fields
+
+`GET /v1/settings` lists every field of the registry by a stable snake_case name. The flags are
+the boot values (`server/README.md`).
+
+| Field | Type | Range | Flag |
+|---|---|---|---|
+| `exp_rate`, `party_exp_rate` | number (1 = 1x) | 1-100 | `-exp-ratio`, `-exp-ratio-party` (a percentage there: 100 = 1x) |
+| `sp_rate`, `party_sp_rate` | number; 0 follows the EXP rate | 0 or 1-100 | `-sp-ratio`, `-sp-ratio-party` |
+| `drop_item_rate`, `gold_rate` | number | 1-100 | `-drop-item-ratio`, `-drop-gold-amount-coef` |
+| `hwan_gain_factor` | number | 1-10 | env `OPENSRO_HWAN_GAIN_FACTOR` (a percentage there) |
+| `max_players` | integer | 1-65535 | `-max-players` |
+| `inspection` | bool | | `-inspection` |
+| `max_users_per_ip` | integer, 0 = off | 0-65535 | `-max-users-per-ip`, read at **every login** since round 906 |
+| `global_chat_min_level`, `exchange_min_level`, `stall_min_level`, `party_match_min_level` | integer, 0 = none | 0-255 | the `-...-min-level` flags |
+| `party_create_min_level` | integer | 0-255 | `-party-create-min-level` |
+| `global_chat_delay_seconds`, `exchange_delay_seconds`, `stall_delay_seconds` | integer seconds | 0-86400 | the `-...-delay-seconds` flags |
+| `logout_seconds`, `logout_trade_seconds` | integer seconds | 0-255 | `-logout-seconds`, `-logout-trade-seconds` |
+| `max_plus` | integer | 0-250 | `-max-plus` |
+| `level_cap` | integer, 0 = the level table's own | 0-255 | `-level-cap` |
+| `welcome_text` | string, `{name}` substituted | 0-512 bytes | `-welcome-text` |
+| `welcome_as` | `"notice"` or `"banner"` | | `-welcome-as` |
+
+The registry's `Validate` sets the ranges, and a refusal quotes it, for example
+`max players 0: want 1..65535`. The game reads a change at its next use. A rate applies to the
+next kill, a level minimum to the next request. The capacity and inspection apply to the next
+server-list status and the next login, and the per-IP limit to the next login. The welcome
+applies to the next world entry.
+
+## Persistence and precedence
+
+Without `-control-state-file`, API changes live until the server stops. At the next start the
+flags apply again.
+
+With `-control-state-file <path>`, every change to the settings or the schedule is written at
+once, atomically. The server writes a temporary file at mode 0600 in the same directory, syncs
+it, renames it over the old one and syncs the directory. The file looks like this:
+
+```json
+{"version": 1, "settings": {"stall_min_level": 20, "welcome_as": "banner"}, "schedule": [{"id": 2, "text": "...", "every_minutes": 30}]}
+```
+
+**Precedence, from lowest to highest:**
+
+1. the built-in defaults;
+2. the flags and environment variables;
+3. the state file's `settings`;
+4. later PATCHes.
+
+Only the fields in the file are overridden. A PATCH with `null` removes a field from the file, so
+that field follows the flags again. An operator who changes a flag for a field the file overrides
+must also clear the override (`PATCH {"field": null}`), or the file wins.
+
+The server refuses to start (exit 2) when the file cannot be read, is not this JSON, names an
+unknown field or holds a value the registry refuses. It does not silently drop an operator's
+override. A schedule entry the file holds but that is no longer valid is skipped with a warning.
+A missing file counts as empty.
+
+The state file is read and applied, and the schedule runs, even while `-control-addr` is off. You
+can stop the API and keep its changes.
+
+## The notice schedule
+
+Each entry is a notice sent by the server itself every `every_minutes`. With a `start`, it fires
+at `start`, `start + every`, and so on. Without one, the first notice comes one interval after
+the entry was added; after a restart it counts from the server's start. It stops at `end` if one
+is given. A clock jump or a stall does not cause a burst of missed notices: the entry fires once
+and goes back on its grid.
+
+Each notice goes through the same path as `POST /v1/notice` and the GM `/notice`. It is logged as
+`scheduled notice sent (control API schedule) id=N reached=M every_minutes=E`. The schedule runs in the process that serves the API; in
+a cluster that is the world process.
+
+## Audit and metrics
+
+Each request that changes something writes one INFO line:
+
+```
+level=INFO msg="control API" who=panel what=mute target="character Aria" before=- after="{\"serial\":3,\"type\":\"chat\",...}" result=ok
+level=INFO msg="control API" who=panel what=settings before="{\"stall_min_level\":0}" after="{\"stall_min_level\":20}" result=ok
+level=INFO msg="control API" who=panel what=settings before="{\"max_players\":0}" after=- result=refused reason="max players 0: want 1..65535"
+level=INFO msg="control API" who=panel what=kick target="character Bram" before=- after=- result=refused reason="no character named Bram is in the world"
+```
+
+`before` and `after` are compact JSON, and `-` stands for nothing. For a refused PATCH, `before`
+holds the values that were asked for. `target` and `reason` appear only when they have a value.
+
+`what` is one of:
+
+- `settings`, `notice`;
+- `schedule add`, `schedule replace`, `schedule delete`;
+- `kick`, `mute`, `unmute`, `ban`, `unban`.
+
+Reads write no audit line. Every request, reads included, counts in
+`opensro_control_requests_total{endpoint, result}`:
+
+- `endpoint` is the route's name: `status`, `settings_get`, `settings_patch`, `players`, `notice`,
+  `schedule_get`, `schedule_add`, `schedule_put`, `schedule_delete`, `kick`, `mute`, `unmute`,
+  `ban`, `unban`, `bans`, or `unknown`;
+- `result` is `ok`, `bad_request`, `refused`, `unauthorized`, `not_found`, `method_not_allowed`,
+  `too_large`, `internal` or `unavailable`.
+
+## No TLS
+
+The API speaks plain HTTP. On loopback only processes on the same machine can reach it. Treat a
+token like a root password for the game: whoever holds it can ban anyone. If a panel on another
+machine needs the API, keep it on loopback and reach it through an SSH tunnel or a TLS reverse
+proxy with its own authentication. `-control-allow-remote` exists for that proxy case; never
+expose the port to the internet.
+
+## For OpenFilter and other tools
+
+- **Base URL**: `http://127.0.0.1:<port>/v1`, the server's `-control-addr`. Run the filter on the
+  same host, or reach the API through a tunnel.
+- **Token**: give the tool its own named entry (`openfilter:<secret>`). Its actions are then
+  audited as `who=openfilter` and recorded as `executor=control:openfilter`, and you can revoke
+  it alone. The tool should read the secret from a file or secret store at mode 0600, send it only
+  in the `Authorization` header, and never log it.
+- **What a filter usually needs**:
+  - `GET /v1/players` for the address and device tag of each online player;
+  - `POST /v1/ban {"device": "<tag>", ...}` or `{"account": ...}` to act on what it sees;
+  - `GET /v1/bans` to mirror the ban lists;
+  - `POST /v1/kick` to drop a connection.
+  Device tags are the same 12 hex characters as the login line's `device=`.
+- **Errors**: retry only on 500 or 503. A 409 is a final answer from the game's rules. Show its
+  message to the operator as it is.
+
+## Curl examples
+
+```sh
+H="Authorization: Bearer $(cat /etc/opensro/control-secret)"
+curl -sS -H "$H" http://127.0.0.1:9470/v1/status
+curl -sS -H "$H" -X PATCH -d '{"stall_min_level":20}' http://127.0.0.1:9470/v1/settings
+curl -sS -H "$H" -X POST  -d '{"text":"Server restart in 10 minutes."}' http://127.0.0.1:9470/v1/notice
+curl -sS -H "$H" -X POST  -d '{"text":"Vote for us!","every_minutes":60}' http://127.0.0.1:9470/v1/notices/schedule
+curl -sS -H "$H" -X POST  -d '{"character":"Aria","minutes":30,"reason":"spam"}' http://127.0.0.1:9470/v1/mute
+curl -sS -H "$H" -X POST  -d '{"account":"bob","forever":true,"reason":"botting"}' http://127.0.0.1:9470/v1/ban
+curl -sS -H "$H" -X POST  -d '{"account":"bob"}' http://127.0.0.1:9470/v1/unban
+```
+
+## Limits
+
+- **Clusters (OPEN).** `GET /v1/players` and `GET /v1/status` list and count the characters this
+  process holds. In a cluster, characters on another world process are not listed. Run the API
+  on the process players enter through. Kicks, bans and notices take the same paths as the GM
+  console's commands there.
+- **No login-time notice board.** The gateway's notice board (0xA104) still answers with an empty
+  list. The welcome is sent on world entry.
+- **The 512-byte notice limit** (OURS) applies to the GM `/notice` too, since both use one rule.
+- **Token rotation** needs a restart.

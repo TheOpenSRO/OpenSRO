@@ -313,6 +313,11 @@ func (s *SQLStore) ActivePunishments(ctx context.Context, accountID int64, at ti
 	return s.queryPunishments(ctx, `WHERE account_id = $1`+activeSQL+orderActiveSQL, accountID, at)
 }
 
+// AllActivePunishments implements PunishmentLister.
+func (s *SQLStore) AllActivePunishments(ctx context.Context, at time.Time) ([]Punishment, error) {
+	return s.queryPunishments(ctx, `WHERE begin_at <= $1 AND (end_at IS NULL OR end_at > $1) ORDER BY serial DESC`, at)
+}
+
 // EndPunishments implements PunishmentStore.
 func (s *SQLStore) EndPunishments(ctx context.Context, accountID int64, at time.Time, types ...PunishmentType) (int, error) {
 	q := `UPDATE account_punishments SET end_at = $2 WHERE account_id = $1 AND (end_at IS NULL OR end_at > $2)`
