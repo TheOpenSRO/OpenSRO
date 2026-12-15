@@ -32467,10 +32467,11 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	var char_rec: SoundTable.CharacterInfo = _monster_char_record(monster.code_name) if wanted_model != "" else null
 	var ride_model := char_rec.ride if char_rec != null and not _qa_no_rides else ""
 	if char_rec != null and _monster_async_wanted():
-		if char_rec.die_bsr != "" and not _monster_templates.has(char_rec.die_bsr):
+		var die_key := _monster_die_key(char_rec.die_bsr, wanted_model)
+		if die_key != "" and not _monster_templates.has(die_key):
 			if not _monster_assemble.is_valid() and _data_pk2 == null:
 				_data_pk2 = _open_pk2_if_set()
-			_monster_templates.request(char_rec.die_bsr, _monster_assemble if _monster_assemble.is_valid() else _assemble_monster_model)
+			_monster_templates.request(die_key, _monster_assemble if _monster_assemble.is_valid() else _assemble_monster_model)
 		if ride_model != "" and not _monster_templates.has(ride_model):
 			if not _monster_assemble.is_valid() and _data_pk2 == null:
 				_data_pk2 = _open_pk2_if_set()
@@ -32782,6 +32783,23 @@ func _monster_template_key(monster: CombatNet.MonsterSnapshot) -> String:
 	var model := _monster_model_path(monster.code_name, monster.monster_name)
 	var tex := int(_monster_texture_by_code.get(monster.code_name, 0))
 	return MonsterDraw.template_key(model, NpcTableReader.texture_slot(tex, monster.rarity))
+
+## Round 903: the template key of a body's die model -- the die .bsr at the
+## SAME material slot the body draws (`body_key`, its _monster_template_key).
+## READ: the slot is the body's animation object's +8 (CICMonster::vslot_025
+## stores it, 0x9d39e1 `mov [ecx+0x8],eax`, ecx = the body's +0x9c, after the
+## champion step at 0x9d39b2), and every model load on that object takes it
+## from there (CCObjAnimation::FUN_00a5b4b0 0xa5b4c9 `mov ecx,[edi+0x8]` ->
+## FUN_009ef2f0's slot); the DEAD state's enter loads the die model on the
+## same object (0xa59d70 -> FUN_009c4ec0 -> FUN_00a5b4b0), and nothing
+## between writes +8 (the unload, CCObjAnimation::vslot_001 0xa5b480, clears
+## only +4 and +0xc). So a champion's corpse keeps its champion material and
+## a clone's its clone one; a die .bsr without that slot draws its slot 0
+## (BsrReader.ParsedObject.material_for_slot). "" when there is no die model.
+func _monster_die_key(die_bsr: String, body_key: String) -> String:
+	if die_bsr == "":
+		return ""
+	return MonsterDraw.template_key(die_bsr, MonsterDraw.slot_of_key(body_key))
 
 # --- Monster rides and deaths (round 809, MonsterRide) ------------------------
 #
@@ -33164,10 +33182,13 @@ func _swap_to_die_model(monster_id: int) -> bool:
 	var own_36 := old.parsed != null and old.parsed.animation_entry_for(BsrReader.AnimationEntry.TYPE_DIE_LOOP) != null
 	if not MonsterRide.die_swaps(_die_model_option, own_36):
 		return false
-	if _monster_async_wanted() and not _monster_templates.has(rec.die_bsr):
-		print("World3D: monster %d's die model %s is not assembled yet -- its own body dies" % [monster_id, rec.die_bsr])
+	# Round 903: at the body's own material slot (a champion's corpse stays a
+	# champion's, _monster_die_key).
+	var die_key := _monster_die_key(rec.die_bsr, _monster_template_key(snap))
+	if _monster_async_wanted() and not _monster_templates.has(die_key):
+		print("World3D: monster %d's die model %s is not assembled yet -- its own body dies" % [monster_id, die_key])
 		return false
-	var a: SkinnedBsrAssembler.AssembledCharacter = _monster_templates.instance(rec.die_bsr,
+	var a: SkinnedBsrAssembler.AssembledCharacter = _monster_templates.instance(die_key,
 		_monster_assemble if _monster_assemble.is_valid() else _assemble_monster_model)
 	if a == null or a.skeleton == null:
 		return false
@@ -33208,7 +33229,8 @@ func _swap_to_die_model(monster_id: int) -> bool:
 	_animate_skeleton(a.skeleton, loop36 if loop36 != null else a.idle_animation)
 	if holder is Node3D:
 		_light_character(holder as Node3D)
-	print("World3D: monster %d dies as %s" % [monster_id, rec.die_bsr])
+	print("World3D: monster %d dies as %s (material %s)" % [monster_id, die_key,
+		a.parsed.material_for_slot(MonsterDraw.slot_of_key(die_key)) if a.parsed != null else "?"])
 	return true
 
 ## The row's Die Effect (its ACT_S rows on the body) and Dead Effect (a white
