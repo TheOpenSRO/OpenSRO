@@ -5,7 +5,9 @@ proxy such as OpenFilter. You can read the status, the settings and who is onlin
 the server rules live, send notices now or on a schedule, set the welcome line, and kick, mute
 and ban. Since round 908 you can also follow a feed of what the server refuses and enforces by
 itself: refused logins, kicks, a muted player's dropped chat, refused trades, and every mute and
-ban (see "Events").
+ban (see "Events"). Since round 923 a tool can read characters, their items and pets, the account
+and guild storage, the guilds and the unions, online or offline ("Reads"), and ask which optional
+route groups this server offers ("Capabilities").
 
 The original game has nothing like this; all of it is OURS. It holds no game rule of its own.
 Every change goes through the same code as the GM console (`internal/gm`): the same checks, the
@@ -16,7 +18,9 @@ a `/block` or a `/devban`, and a kick is a `/kick`. The settings are round 904's
 Code: `server/internal/control` (HTTP, tokens, state file), `server/internal/announce` (the
 notice schedule), `server/internal/settings/fields.go` (the settings by name),
 `server/cmd/server/control.go` (flags and wiring), `server/internal/session/control906.go`
-(the player list), `server/internal/events` (the event feed, round 908).
+(the player list), `server/internal/events` (the event feed, round 908). Round 923:
+`server/internal/control/capabilities.go`, `reads.go`, `characters.go` and `guilds.go`,
+`server/internal/session/control923.go` (the live state), `server/cmd/server/control923.go`.
 
 ## Turning it on
 
@@ -30,6 +34,7 @@ The API is **off by default**. It listens only when `-control-addr` is set:
 | `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (changes are runtime-only) | A JSON file where the API keeps its setting overrides and the notice schedule; see "Persistence". |
 | `-welcome-text` | `OPENSRO_WELCOME_TEXT` | empty (none) | The welcome line each character gets on entering the world. `{name}` becomes the character's name. At most 512 bytes. It is also the registry field `welcome_text`. |
 | `-welcome-as` | `OPENSRO_WELCOME_AS` | `notice` | How the welcome is shown. `notice` is the GM notice's look, but sent to that character only: a "(Notice):" chat line and the banner (0x3026 type 7). `banner` is the OURS big notice 0x00D8 that `OPENSRO_LOGIN_NOTICES` uses. It is also the registry field `welcome_as`. |
+| `-control-disabled-routes` | `OPENSRO_CONTROL_DISABLED_ROUTES` | empty (none) | Optional route groups to turn off, comma-separated (round 923, e.g. `characters.read,storage.read`): their routes answer 403. It is also the registry field `control_disabled_routes`; see "Capabilities". An unknown group stops the server (exit 2). |
 | `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | How many of the newest events the feed (`GET /v1/events`) keeps in memory, 1 to 1,000,000. Each takes a few hundred bytes. A bad value stops the server (exit 2). |
 
 The startup log shows `control API listening (round 906; docs/CONTROL_API.md) addr=... tokens=N
@@ -81,7 +86,8 @@ Every error has the same shape:
 |---|---|---|
 | 400 | `bad_request` | The body is not one JSON object, has an unknown field or a value of the wrong type, gives a target the wrong way or a length out of range, or the settings registry refuses a value. The message says why. |
 | 401 | `unauthorized` | There is no valid bearer token. |
-| 404 | `not_found` | Unknown path, no such schedule entry, or no logged-in device with that tag. |
+| 403 | `disabled` | The route's optional group is turned off on this server (round 923, `control_disabled_routes`; see "Capabilities"). |
+| 404 | `not_found` | Unknown path, no such schedule entry, no logged-in device with that tag, or (round 923) no character, account, guild or union with that name or id. |
 | 405 | `method_not_allowed` | The path exists but not for this method. `Allow` lists the methods it takes. |
 | 409 | `refused` | The GM rule refused the action. The message is the console's own text, for example "no character named X is in the world", "... is already chat-banned ...", "... is a GM account ...", "this PC is already banned ...". |
 | 413 | `too_large` | The body is over 64 KiB. |
@@ -150,6 +156,7 @@ the boot values (`server/README.md`).
 | `blocked_skills` | array of skill ids or code names (strings or whole numbers); `[]` or `null` = none | at most 4096 entries | `-blocked-skills` (round 913, a comma-separated list there). An entry blocks its **whole skill group**: name any level of a skill and every level is blocked, learned or used. Read at every skill use and learn |
 | `blocked_items` | array of item ids or code names | at most 4096 entries | `-blocked-items` (round 913), read at every item use |
 | `blocked_jobs` | array of `"trader"`, `"thief"`, `"hunter"` (or 1, 2, 3; `"robber"` = thief) | | `-blocked-jobs` (round 913), read at every job join and every job suit put on |
+| `control_disabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-disabled-routes` (round 923): the control API's optional groups turned off, read at every request. An unknown name is refused |
 | `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
 
 The answer shows a list in its canonical form: a decimal id as a number string (`"7001"`), a code
@@ -185,6 +192,154 @@ The registry's `Validate` sets the ranges, and a refusal quotes it, for example
 next kill, a level minimum to the next request. The capacity and inspection apply to the next
 server-list status and the next login, and the per-IP limit to the next login. The welcome
 applies to the next world entry.
+
+## Capabilities (round 923)
+
+`GET /v1/capabilities` lists the **optional route groups** this build offers and whether each
+answers now. A tool reads it once at start (and after a 403) and hides what is off, instead of
+probing for 404s:
+
+```json
+{"api":"v1","version":"v0.1.690","routes":{"characters.read":true,"items.read":true,"storage.read":true,
+ "guilds.read":true,"unions.read":false,"message":true,"silk":true,"items":true},"disabled":["unions.read"]}
+```
+
+A group is `true` when this build serves all its routes, the operator has not turned it off and
+the stores it reads are wired. The core routes (status, settings, players, notices, kick, mute,
+bans, events) are always there and are not listed.
+
+| Group | Routes |
+|---|---|
+| `characters.read` | `GET /v1/characters`, `GET /v1/characters/{name}` |
+| `items.read` | `GET /v1/characters/{name}/items` |
+| `storage.read` | `GET /v1/accounts/{name}/storage`, `GET /v1/guilds/{guild}/storage` |
+| `guilds.read` | `GET /v1/guilds`, `GET /v1/guilds/{guild}` |
+| `unions.read` | `GET /v1/unions`, `GET /v1/unions/{id}` |
+| `message`, `silk`, `items` | round 921's `POST /v1/message`, `/v1/silk`, `/v1/items` |
+
+**Turning a group off.** The list setting `control_disabled_routes` names the groups that are
+off: the flag `-control-disabled-routes` (env `OPENSRO_CONTROL_DISABLED_ROUTES`, comma-separated)
+at boot, and the registry field of the same name live (`PATCH /v1/settings
+{"control_disabled_routes":["characters.read"]}`, kept by the state file like any setting). A
+route of a group that is off answers **403** `disabled`, whatever the method, and the capabilities
+say `false`. An unknown group name is refused (400 live, exit 2 at boot). Every token may change
+it, as every token may change any setting: it is the operator's switch, not a permission system.
+
+The table of groups is one list in `server/internal/control/capabilities.go` (`routeGroups`): a
+round that adds an optional route adds a row there, and the route is then listed, switched and
+counted with no code of its own.
+
+## Reads (round 923)
+
+Read-only views of characters, items, storage, guilds and unions, online or offline. They are
+OURS. A read holds no rule, changes nothing and takes no lock on the game loop:
+
+- Everything comes from the stores the game itself writes as it plays: the characters, the
+  bags, the warehouse, the guilds. A read uses read-only calls only. A bag row from before
+  durability was kept is shown with `durability: null`; it is not given one (the game's own read
+  does that). An account waiting for its starting silk grant is not given it by a read.
+- For a character **in the world** the position, the MP, the life and the level come from the
+  running world (a snapshot of its entity and the mana tracker), so the answer follows the
+  character as it moves. Such an answer says `"source": "live"`; one for a character that is not
+  online says `"stored"`. Gold, EXP, SP, HP, the items and the rest are written to the stores the
+  moment they change in the game, so the stores are the live values for those.
+- A search runs one query on the database (two: the count and the page). It never walks the
+  world.
+
+The lists take `?q=&limit=&offset=` and nothing else (400 for any other parameter):
+
+- `q`: a part of the name, compared without case: a prefix or a substring, at most 64 bytes.
+  Empty lists everything. The names that **start** with `q` come first, then by name. `%` and `_`
+  are plain characters.
+- `limit`: 1-500, default 50. `offset`: 0-1,000,000.
+- The answer carries `total` (every match) and `count` (this page).
+
+A route that names something takes no parameter. A name in a path is 1-64 bytes, compared
+without case. An unknown name or id is **404** `not_found`; a malformed one **400**.
+
+| Method | Path | Answer (200) |
+|---|---|---|
+| GET | `/v1/characters?q=&limit=&offset=` | `{"q","limit","offset","total","count","characters":[{"id","name","account","account_id","level","race","online","guild","deleting"}]}`. `q` matches the character's name **or its account's**. `race` is `china` or `europe`; `guild` is `{"id","name"}` or `null`; `deleting` is a character pending deletion. |
+| GET | `/v1/characters/{name}` | The character's state; see below. |
+| GET | `/v1/characters/{name}/items` | `{"source","id","name","equipment":[slot],"job_slot":[slot],"inventory":[slot],"avatar":[slot],"pets":[pet]}`. |
+| GET | `/v1/accounts/{name}/storage` | `{"account","account_id","gold","size","items":[slot]}`: the account's warehouse and its stored gold. |
+| GET | `/v1/guilds?q=&limit=&offset=` | `{"q","limit","offset","total","count","guilds":[{"id","name","level","gp","members","master":{"id","name"},"union_id"}]}`. `union_id` is `null` outside a union. |
+| GET | `/v1/guilds/{guild}` | `{guild}` is an id or a name (a whole number is an id). See below. |
+| GET | `/v1/guilds/{guild}/storage` | `{"guild_id","guild","gold","size","items":[slot]}`. `size` is the guild level's storage size. |
+| GET | `/v1/unions` | `{"count","unions":[union]}`, by id. |
+| GET | `/v1/unions/{id}` | One `union`. |
+
+**One character** (`Aria`, in the world):
+
+```json
+{"source":"live","id":41,"name":"Aria","account":"alice","account_id":12,"online":true,
+ "race":"china","gender":"china_woman","level":32,"max_level":32,"exp":120455,"sp":3120,
+ "gold":845000,"stat_points":0,"str":51,"int":78,"hp":1490,"max_hp":1490,"mp":1210,"max_mp":1650,
+ "dead":false,"berserk_orbs":2,"zone":"jangan","region":24998,"x":6438.5,"y":-32.1,"z":1062.3,
+ "guild":{"id":7,"name":"Lions","union_id":3},
+ "job":{"kind":"trader","level":3,"exp":10200,"contribution":0,"alias":"Seller"},
+ "silk":{"silk":100,"gift":5,"point":0},"deleting_since":null,"not_kept":["created","last_logout"]}
+```
+
+- `sp` is the unspent skill points; `stat_points` the unspent stat points; `max_level` the
+  highest level reached.
+- `max_hp`, `mp` and `max_mp` are the running world's: OpenSRO does not keep MP (`internal/mana`),
+  and the maxima take the worn gear's bonuses, which the world works out. They are `null` for a
+  character that is not online.
+- `zone` is the zone label the game keeps (a town's name, `x/y` for a raw region, a dungeon's
+  label); `region` the 16-bit region id, 0 for a zone without one. `x`, `y`, `z` are world
+  coordinates in that zone's frame. An offline character's are where it was last saved (`""` and
+  0 when the server runs without `-persist-position`).
+- `job` is `{"kind":"none",...}` outside the job guilds. `silk` is the account's three balances,
+  round 921's kinds (`silk`, `gift`, `point`).
+- `not_kept` names what OpenSRO does not store, so it is never in an answer: the creation time
+  and the last logout.
+
+**A slot** (every container):
+
+```json
+{"slot":6,"slot_name":"weapon","ref_id":3632,"code":"ITEM_CH_SWORD_01_A_DEF","count":1,"plus":7,"adv_plus":0,
+ "durability":41,"magic_options":[{"id":11,"value":3,"code":"MATTR_STR"}]}
+```
+
+`slot_name` is on equipment only (`helm`, `mail`, `shoulder`, `gauntlet`, `pants`, `boots`,
+`weapon`, `shield`, `job_suit`, `earring`, `necklace`, `ring_left`, `ring_right`); the job suit's
+slot (8) is listed apart as `job_slot`. `code` is the item table's code name. `plus` is the
+`+N`, `adv_plus` the advanced elixir's plus on top of it. `durability` is the points left, `null`
+for an item without durability. `magic_options` are the blue options as stored: the raw option id
+and value, and the magic option table's code when the server has the table
+(`-magic-options-csv`). `creator` appears on a specialty good (its buyer's name).
+
+**A pet** is one of the character's COS, found through each pet summon item in the bag and each
+ride or transport that is out:
+`{"id","ref_id","name","level","summoned","alive","bag_size","items":[slot],"summon_slot"}`.
+`summon_slot` is the bag slot of its summon item, `null` for a ride or transport. `items` is the
+pet's own bag (an ability pet's).
+
+**The storage** is kept **per account**, as in the original: every character of an account opens
+the same warehouse and the same stored gold (`server/internal/storage`). So it is
+`/v1/accounts/{account}/storage`, not under a character. `size` is the account's warehouse size
+(50 until an expansion).
+
+**One guild** (`/v1/guilds/Lions`):
+
+```json
+{"id":7,"name":"Lions","level":2,"gp":1500,"master":{"id":41,"name":"Aria"},
+ "notice":{"title":"Hunt","body":"Tonight at nine"},
+ "union":{"id":3,"leader":{"id":7,"name":"Lions"},"guilds":[{"id":7,"name":"Lions","slot":0},{"id":9,"name":"Tigers","slot":1}]},
+ "storage_gold":9999,"storage_size":30,
+ "members":[{"id":41,"name":"Aria","role":"master","permissions":4294967295,"permission_names":["invite","expel","storage","notice"],
+  "nickname":"","level":32,"gp_donated":900,"contribution":0,"war_kills":0,"war_deaths":0,"online":true}]}
+```
+
+`role` is `master` or `member` (OpenSRO has no vice master). `permissions` is the member's mask
+(1 invite, 2 expel, 8 storage, 16 notice; a master holds every bit) and `permission_names` its
+known bits. `level` is the member's character level. `gp_donated` is the guild points the member
+gave. A **union** is `{"id","leader":{"id","name"},"guilds":[{"id","name","slot"}]}`; the leader
+is the guild in slot 0 (the one that formed the union; INFERRED in `internal/guild`).
+
+**Never in an answer:** a password or its hash, a PIN, a token, a lock holder, a whole device id.
+`server/internal/control/control923_test.go` walks every answer's JSON for such keys.
 
 ## Events (round 908)
 
@@ -371,14 +526,25 @@ holds the values that were asked for. `target` and `reason` appear only when the
 - `schedule add`, `schedule replace`, `schedule delete`;
 - `kick`, `mute`, `unmute`, `ban`, `unban`.
 
-Reads write no audit line. Every request, reads included, counts in
-`opensro_control_requests_total{endpoint, result}`:
+The status, settings, players, bans and events reads write no audit line. Round 923's reads
+(characters, items, storage, guilds, unions, capabilities) each write one **DEBUG** line, not
+INFO, because a panel makes many:
+
+```
+level=DEBUG msg="control API read" who=panel what=character target=Aria
+level=DEBUG msg="control API read" who=panel what=characters query="q=ar&limit=20"
+```
+
+Every request, reads included, counts in `opensro_control_requests_total{endpoint, result}`:
 
 - `endpoint` is the route's name: `status`, `settings_get`, `settings_patch`, `players`, `notice`,
   `schedule_get`, `schedule_add`, `schedule_put`, `schedule_delete`, `kick`, `mute`, `unmute`,
-  `ban`, `unban`, `bans`, `events`, or `unknown`;
+  `ban`, `unban`, `bans`, `events`, round 923's `capabilities`, `characters`, `character`,
+  `character_items`, `account_storage`, `guilds`, `guild`, `guild_storage`, `unions`, `union`,
+  or `unknown`. A request to a group that is turned off counts under the group's name
+  (`characters.read`) with the result `disabled`;
 - `result` is `ok`, `bad_request`, `refused`, `unauthorized`, `not_found`, `method_not_allowed`,
-  `too_large`, `internal` or `unavailable`.
+  `too_large`, `internal`, `unavailable` or `disabled`.
 
 The event feed counts each event in `opensro_control_events_total{kind}`, and each event the rate
 limit held back in `opensro_control_events_suppressed_total{kind}` (round 908).
@@ -409,6 +575,9 @@ expose the port to the internet.
     Keep `next` and `boot` from each answer. Give the request a timeout a few seconds longer
     than the wait: a 20 s timeout with `wait=15`, for example.
   Device tags are the same 12 hex characters as the login line's `device=`.
+- **What a panel usually reads** (round 923): `GET /v1/capabilities` first, to hide what this
+  server does not offer; `GET /v1/characters?q=` to find a player online or not; then the
+  character, its items, its account's storage, its guild and union ("Reads").
 - **Errors**: retry only on 500 or 503. A 409 is a final answer from the game's rules. Show its
   message to the operator as it is.
 
@@ -424,6 +593,11 @@ curl -sS -H "$H" -X POST  -d '{"character":"Aria","minutes":30,"reason":"spam"}'
 curl -sS -H "$H" -X POST  -d '{"account":"bob","forever":true,"reason":"botting"}' http://127.0.0.1:9470/v1/ban
 curl -sS -H "$H" -X POST  -d '{"account":"bob"}' http://127.0.0.1:9470/v1/unban
 curl -sS -H "$H" 'http://127.0.0.1:9470/v1/events?after=latest&wait=25'
+curl -sS -H "$H" http://127.0.0.1:9470/v1/capabilities
+curl -sS -H "$H" 'http://127.0.0.1:9470/v1/characters?q=ari&limit=20'
+curl -sS -H "$H" http://127.0.0.1:9470/v1/characters/Aria/items
+curl -sS -H "$H" http://127.0.0.1:9470/v1/accounts/alice/storage
+curl -sS -H "$H" http://127.0.0.1:9470/v1/guilds/Lions
 ```
 
 ## Limits

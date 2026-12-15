@@ -1820,7 +1820,10 @@ a tool such as OpenFilter. It covers:
 - every rule above, changed live;
 - notices now, on a schedule, and the welcome line;
 - kick, mute (the chat ban) and bans of accounts and PCs, with the GM console's own rules and
-  refusals.
+  refusals;
+- read-only views of characters (online or offline), their items and pets, the account and guild
+  storage, the guilds and the unions (round 923), and the list of optional route groups this
+  server offers (`GET /v1/capabilities`).
 
 The full reference, with every endpoint, error and field, is `docs/CONTROL_API.md`.
 
@@ -1830,6 +1833,7 @@ The full reference, with every endpoint, error and field, is `docs/CONTROL_API.m
 | `-control-allow-remote` | `OPENSRO_CONTROL_ALLOW_REMOTE` | off | allow a non-loopback address. The API has **no TLS**: put your own TLS proxy and firewall in front. |
 | `-control-token-file` | `OPENSRO_CONTROL_TOKEN_FILE` | required when on | one `name:secret` per line (secret at least 16 characters, e.g. `openssl rand -hex 32`); chmod 600. Edit it and restart to rotate. |
 | `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (runtime-only) | keeps the API's setting overrides and notice schedule across restarts (written atomically, 0600). |
+| `-control-disabled-routes` | `OPENSRO_CONTROL_DISABLED_ROUTES` | empty (none) | optional route groups to turn off (round 923), e.g. `characters.read,storage.read`; their routes answer 403. Live as the setting `control_disabled_routes`. |
 
 ```sh
 umask 077; printf 'panel:%s\n' "$(openssl rand -hex 32)" > /etc/opensro/control-tokens
