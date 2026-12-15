@@ -20,6 +20,7 @@
 //	pickup:nearest|<id>      pick a ground item up
 //	chat:<text>              all chat; whisper:<name>:<text>; party:<text>
 //	raw:<opcode>[:<hex>]     any frame, to show a refusal
+//	waitground:<duration>    read frames until a ground item is known, or for that long
 //	flood:<n>                n monster-list requests at once (the rate limit)
 //	detach                   say DETACH and stop
 package main
@@ -78,6 +79,13 @@ var attachedVerdicts = map[byte]string{1: "attached", 2: "wrong token", 3: "the 
 	5: "another program is attached", 6: "unreadable"}
 
 var refusedReasons = map[byte]string{1: "no entry for this opcode", 2: "could not be read", 3: "not possible now"}
+
+var started = time.Now()
+
+// say prints a line with the seconds since the driver started before it.
+func say(format string, args ...any) {
+	fmt.Printf("[%7.2fs] "+strings.TrimSuffix(format, "\n")+"\n", append([]any{time.Since(started).Seconds()}, args...)...)
+}
 
 // proof is ATTACH's 32 bytes for a token.
 func proof(token string) []byte {
@@ -164,6 +172,7 @@ func i64(v int64) []byte {
 type driver struct {
 	conn    net.Conn
 	verbose bool
+	hex     bool
 
 	mu       sync.Mutex
 	arr      arrival
@@ -176,7 +185,7 @@ type driver struct {
 }
 
 func (d *driver) send(op uint16, data []byte) error {
-	fmt.Printf("-> 0x%04X %d byte(s)\n", op, len(data))
+	say("-> 0x%04X %d byte(s)\n", op, len(data))
 	return proto.Write(d.conn, &proto.Packet{Opcode: op, Data: data}, nil, nil)
 }
 
@@ -190,34 +199,34 @@ func (d *driver) note(p *proto.Packet) {
 	case opArrival:
 		a, err := decodeArrival(p.Data)
 		if err != nil {
-			fmt.Printf("<- ARRIVAL not understood: %v\n", err)
+			say("<- ARRIVAL not understood: %v\n", err)
 			return
 		}
 		d.arr, d.hasArr = a, true
-		fmt.Printf("<- ARRIVAL name=%q id=%d zone=%q frame=%q at=(%.2f, %.2f, %.2f) heading=%.3f hp=%d/%d server_knows=%v\n",
+		say("<- ARRIVAL name=%q id=%d zone=%q frame=%q at=(%.2f, %.2f, %.2f) heading=%.3f hp=%d/%d server_knows=%v\n",
 			a.Name, a.ID, a.Zone, a.Frame, a.X, a.Y, a.Z, a.Head, a.HP, a.MaxHP, a.ServerKnows)
 		return
 	case opRefused:
 		if len(p.Data) < 3 {
-			fmt.Printf("<- REFUSED not understood (% x)\n", p.Data)
+			say("<- REFUSED not understood (% x)\n", p.Data)
 			return
 		}
 		detail := ""
 		if p.Data[2] == 3 {
 			detail, _, _ = readString(p.Data[3:])
 		}
-		fmt.Printf("<- REFUSED opcode=0x%04X reason=%d (%s) %q\n", binary.LittleEndian.Uint16(p.Data), p.Data[2], refusedReasons[p.Data[2]], detail)
+		say("<- REFUSED opcode=0x%04X reason=%d (%s) %q\n", binary.LittleEndian.Uint16(p.Data), p.Data[2], refusedReasons[p.Data[2]], detail)
 		return
 	case opDetach:
 		d.detached = true
-		fmt.Println("<- DETACH (the client ended the attach)")
+		say("<- DETACH (the client ended the attach)")
 		return
 	case session.OpMonsterListResult:
 		if r, err := session.DecodeMonsterListResult(p.Data); err == nil {
 			for _, m := range r.Monsters {
 				d.monsters[m.ID] = m
 			}
-			fmt.Printf("<- 0x%04X monster list: %d monster(s), page %d of %d (%d known)\n", p.Opcode, len(r.Monsters), r.Page, r.Pages, len(d.monsters))
+			say("<- 0x%04X monster list: %d monster(s), page %d of %d (%d known)\n", p.Opcode, len(r.Monsters), r.Page, r.Pages, len(d.monsters))
 			return
 		}
 	case session.OpMonsterSpawned:
@@ -228,7 +237,7 @@ func (d *driver) note(p *proto.Packet) {
 	case session.OpMonsterDied:
 		if m, err := session.DecodeMonsterDied(p.Data); err == nil {
 			delete(d.monsters, m.MonsterID)
-			fmt.Printf("<- 0x%04X monster %d died\n", p.Opcode, m.MonsterID)
+			say("<- 0x%04X monster %d died\n", p.Opcode, m.MonsterID)
 			return
 		}
 	case session.OpGroundItemListResult:
@@ -236,30 +245,34 @@ func (d *driver) note(p *proto.Packet) {
 			for _, g := range r.Items {
 				d.ground[g.ID] = g
 			}
-			fmt.Printf("<- 0x%04X ground list: %d item(s)\n", p.Opcode, len(r.Items))
+			say("<- 0x%04X ground list: %d item(s)\n", p.Opcode, len(r.Items))
 			return
 		}
 	case session.OpGroundItemSpawned:
 		if g, err := session.DecodeGroundItemSpawned(p.Data); err == nil {
 			d.ground[g.ID] = *g
-			fmt.Printf("<- 0x%04X ground item %d appeared at (%.1f, %.1f)\n", p.Opcode, g.ID, g.X, g.Z)
+			say("<- 0x%04X ground item %d appeared at (%.1f, %.1f)\n", p.Opcode, g.ID, g.X, g.Z)
 			return
 		}
 	case session.OpGroundItemRemoved:
 		if g, err := session.DecodeGroundItemRemoved(p.Data); err == nil {
 			delete(d.ground, g.ID)
-			fmt.Printf("<- 0x%04X ground item %d is gone\n", p.Opcode, g.ID)
+			say("<- 0x%04X ground item %d is gone\n", p.Opcode, g.ID)
 			return
 		}
 	case 0xB021, 0xB023:
 		if len(p.Data) >= 4 && d.hasArr && binary.LittleEndian.Uint32(p.Data) == d.arr.ID {
-			fmt.Printf("<- 0x%04X for the own character (%d bytes): the server moved it\n", p.Opcode, len(p.Data))
+			say("<- 0x%04X for the own character (%d bytes): the server moved it\n", p.Opcode, len(p.Data))
 			return
 		}
 		quiet = true
 	}
 	if d.verbose && !quiet {
-		fmt.Printf("<- 0x%04X %d byte(s)\n", p.Opcode, len(p.Data))
+		if d.hex && len(p.Data) > 0 && len(p.Data) <= 512 {
+			say("<- 0x%04X %d byte(s): %x", p.Opcode, len(p.Data), p.Data)
+			return
+		}
+		say("<- 0x%04X %d byte(s)\n", p.Opcode, len(p.Data))
 	}
 }
 
@@ -269,9 +282,9 @@ func (d *driver) readLoop(r *bufio.Reader) {
 		p, err := proto.Read(r, nil, nil)
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
-				fmt.Printf("connection: %v\n", err)
+				say("connection: %v\n", err)
 			} else {
-				fmt.Println("connection closed by the client")
+				say("connection closed by the client")
 			}
 			return
 		}
@@ -324,6 +337,18 @@ func (d *driver) step(s string) error {
 		case <-d.closed:
 		}
 		return nil
+	case "waitground":
+		dur, err := time.ParseDuration(arg)
+		if err != nil {
+			return err
+		}
+		for end := time.Now().Add(dur); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+			if id, _ := d.nearestGround(); id != 0 {
+				return nil
+			}
+		}
+		say("waitground: no ground item appeared in %s", dur)
+		return nil
 	case "lists":
 		for _, r := range []struct {
 			op   uint16
@@ -351,7 +376,7 @@ func (d *driver) step(s string) error {
 		binary.LittleEndian.PutUint16(b[3:], uint16(int16(lx)))
 		binary.LittleEndian.PutUint16(b[5:], uint16(int16(a.Y)))
 		binary.LittleEndian.PutUint16(b[7:], uint16(int16(lz)))
-		fmt.Printf("walk to world (%.1f, %.1f) = region 0x%04X local (%d, %d)\n", float64(a.X)+dx, float64(a.Z)+dz, region, int16(lx), int16(lz))
+		say("walk to world (%.1f, %.1f) = region 0x%04X local (%d, %d)\n", float64(a.X)+dx, float64(a.Z)+dz, region, int16(lx), int16(lz))
 		return d.send(opWalk, b)
 	case "stop":
 		// OpMove's stop form: three f32 and the flags byte 4.
@@ -367,7 +392,7 @@ func (d *driver) step(s string) error {
 			if id, dist = d.nearestMonster(); id == 0 {
 				return errors.New("attack: no monster known (send lists first)")
 			}
-			fmt.Printf("attack: the nearest monster is %d, %.1f from the arrival's point\n", id, dist)
+			say("attack: the nearest monster is %d, %.1f from the arrival's point\n", id, dist)
 		} else if v, err := strconv.ParseInt(arg, 0, 64); err == nil {
 			id = v
 		} else {
@@ -393,9 +418,10 @@ func (d *driver) step(s string) error {
 		id, dist := int64(0), 0.0
 		if arg == "nearest" {
 			if id, dist = d.nearestGround(); id == 0 {
-				return errors.New("pickup: no ground item known")
+				say("pickup: no ground item is known; nothing is asked")
+				return nil
 			}
-			fmt.Printf("pickup: the nearest ground item is %d, %.1f from the arrival's point\n", id, dist)
+			say("pickup: the nearest ground item is %d, %.1f from the arrival's point\n", id, dist)
 		} else if v, err := strconv.ParseInt(arg, 0, 64); err == nil {
 			id = v
 		} else {
@@ -431,7 +457,7 @@ func (d *driver) step(s string) error {
 		for i := 0; i < n; i++ {
 			buf = append(buf, 1, 0, byte(opMonsterList), byte(opMonsterList>>8), 0, 0, 0)
 		}
-		fmt.Printf("-> %d x 0x%04X at once\n", n, opMonsterList)
+		say("-> %d x 0x%04X at once\n", n, opMonsterList)
 		_, err = d.conn.Write(buf)
 		return err
 	case "detach":
@@ -440,11 +466,50 @@ func (d *driver) step(s string) error {
 	return fmt.Errorf("unknown step %q", s)
 }
 
+// attach dials the bridge, sends ATTACH and reads the verdict. The
+// connection is returned open only for verdict 1.
+func attach(addr, token string, wrong bool) (byte, net.Conn, *bufio.Reader, error) {
+	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
+	if err != nil {
+		say("no connection: %v", err)
+		return 0, nil, nil, err
+	}
+	r := bufio.NewReader(conn)
+	// ATTACH: version 1, kind 2, the 32-byte proof.
+	if err := proto.Write(conn, &proto.Packet{Opcode: opAttach, Data: append([]byte{1, 2}, proof(token)...)}, nil, nil); err != nil {
+		conn.Close()
+		return 0, nil, nil, err
+	}
+	say("-> ATTACH (version 1, kind 2, proof of the %s)", map[bool]string{false: "token file", true: "wrong token"}[wrong])
+	conn.SetReadDeadline(time.Now().Add(15 * time.Second))
+	p, err := proto.Read(r, nil, nil)
+	if err != nil {
+		conn.Close()
+		return 0, nil, nil, fmt.Errorf("no ATTACHED: %w", err)
+	}
+	conn.SetReadDeadline(time.Time{})
+	if p.Opcode != opAttached || len(p.Data) != 3 {
+		conn.Close()
+		return 0, nil, nil, fmt.Errorf("got 0x%04X % x, want ATTACHED", p.Opcode, p.Data)
+	}
+	say("<- ATTACHED version=%d verdict=%d (%s) detail=%d", p.Data[0], p.Data[1], attachedVerdicts[p.Data[1]], p.Data[2])
+	if p.Data[1] != 1 {
+		if _, err := proto.Read(r, nil, nil); err != nil {
+			say("the client closed the connection after the verdict")
+		}
+		conn.Close()
+		return p.Data[1], nil, nil, nil
+	}
+	return 1, conn, r, nil
+}
+
 func run() error {
 	addr := flag.String("addr", "127.0.0.1:15795", "the client's bridge (loopback)")
 	tokenFile := flag.String("token-file", "", "the client's bot_bridge.token (64 hex characters)")
 	wrong := flag.Bool("wrong-token", false, "attach with a proof of another token, to show the refusal")
 	do := flag.String("do", "lists;wait:3s;detach", "the steps, separated by ';' (see the command's doc)")
+	retry := flag.Duration("retry", 0, "keep trying the attach for this long while nothing listens or the verdict is 3 (not in the world)")
+	hexdump := flag.Bool("hex", false, "with -v: print the payloads of up to 512 bytes in hex")
 	verbose := flag.Bool("v", false, "print every frame's opcode and size, not only the ones the driver reads")
 	flag.Parse()
 
@@ -459,34 +524,22 @@ func run() error {
 			return fmt.Errorf("the token file holds %d characters, want 64", len(token))
 		}
 	}
-	conn, err := net.DialTimeout("tcp", *addr, 5*time.Second)
-	if err != nil {
-		return err
+	// The attach, tried again until -retry is over while nothing listens yet
+	// or the character is not in the world (verdict 3).
+	var conn net.Conn
+	var r *bufio.Reader
+	for end := time.Now().Add(*retry); ; time.Sleep(time.Second) {
+		verdict, c, br, err := attach(*addr, token, *wrong)
+		if err == nil && verdict == 1 {
+			conn, r = c, br
+			break
+		}
+		if time.Now().After(end) || (err == nil && verdict != 3) {
+			return err
+		}
 	}
 	defer conn.Close()
-	r := bufio.NewReader(conn)
-	// ATTACH: version 1, kind 2, the 32-byte proof.
-	if err := proto.Write(conn, &proto.Packet{Opcode: opAttach, Data: append([]byte{1, 2}, proof(token)...)}, nil, nil); err != nil {
-		return err
-	}
-	fmt.Printf("-> ATTACH (version 1, kind 2, proof of the %s)\n", map[bool]string{false: "token file", true: "wrong token"}[*wrong])
-	conn.SetReadDeadline(time.Now().Add(15 * time.Second))
-	p, err := proto.Read(r, nil, nil)
-	if err != nil {
-		return fmt.Errorf("no ATTACHED: %w", err)
-	}
-	conn.SetReadDeadline(time.Time{})
-	if p.Opcode != opAttached || len(p.Data) != 3 {
-		return fmt.Errorf("got 0x%04X % x, want ATTACHED", p.Opcode, p.Data)
-	}
-	fmt.Printf("<- ATTACHED version=%d verdict=%d (%s) detail=%d\n", p.Data[0], p.Data[1], attachedVerdicts[p.Data[1]], p.Data[2])
-	if p.Data[1] != 1 {
-		if _, err := proto.Read(r, nil, nil); err != nil {
-			fmt.Println("the client closed the connection after the verdict")
-		}
-		return nil
-	}
-	d := &driver{conn: conn, verbose: *verbose, counts: map[uint16]int{}, monsters: map[int64]session.MonsterSnapshot{},
+	d := &driver{conn: conn, verbose: *verbose, hex: *hexdump, counts: map[uint16]int{}, monsters: map[int64]session.MonsterSnapshot{},
 		ground: map[int64]session.GroundItemSnapshot{}, closed: make(chan struct{})}
 	go d.readLoop(r)
 	// The ARRIVAL follows the verdict at once.
@@ -523,11 +576,11 @@ func run() error {
 		ops = append(ops, int(op))
 	}
 	sort.Ints(ops)
-	fmt.Printf("frames received by opcode (%d kinds):", len(ops))
+	var line strings.Builder
 	for _, op := range ops {
-		fmt.Printf(" 0x%04X x%d", op, d.counts[uint16(op)])
+		fmt.Fprintf(&line, " 0x%04X x%d", op, d.counts[uint16(op)])
 	}
-	fmt.Println()
+	say("frames received by opcode (%d kinds):%s", len(ops), line.String())
 	return nil
 }
 

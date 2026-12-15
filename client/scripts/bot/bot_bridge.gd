@@ -438,7 +438,8 @@ func _show_label(on: bool) -> void:
 	label.add_theme_constant_override("outline_size", 4)
 	label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	label.position.y = 4.0
+	# Under the target window, which has the top centre.
+	label.position.y = 90.0
 	_label_layer.add_child(label)
 	add_child(_label_layer)
 

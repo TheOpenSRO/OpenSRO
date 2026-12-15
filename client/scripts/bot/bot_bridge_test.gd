@@ -41,6 +41,7 @@ func _run() -> void:
 	_test_attach()
 	_test_requests()
 	_test_tap()
+	_test_repeated_spawn()
 	_test_setting()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TOKEN_FILE))
 	if _failures == 0:
@@ -800,6 +801,42 @@ func _test_tap() -> void:
 	_check(tap.seen == [0x000F], "a frame the client itself does not read is tapped all the same")
 	nc.bot_bridge = null
 	tap.free()
+	nc.free()
+
+# --- the view again: a spawn of a body the client already has ---------------------------------
+
+## The group the server sends for one player in view (docs/protocol/
+## view_again.md): 0x3017 {spawn, 1}, 0x3019 with the record, 0x3018. The
+## record is user_spawn_test.gd's Aria (its SINGLE without the trailing
+## spawn type), read by that test's item rows.
+const GROUP_RECORD := "73070000220000006d023b0e000000300e00000705000001000000a86100807a440000604000007f44004000010000400100040100008041000048420000c8420004004172696100000000000000000000000000000000000000000000000000000000010000ff"
+
+func _test_repeated_spawn() -> void:
+	var nc = load("res://scripts/net/net_client.gd").new()
+	nc._start_user_view("97/168")
+	var rows := {}
+	for e in [[3643, [3, 1, 1, 3]], [3632, [3, 1, 6, 2]]]:
+		var it := ItemTableReader.Item.new()
+		it.id = e[0]
+		it.type_ids = PackedInt32Array(e[1])
+		rows[e[0]] = it
+	nc._spawn_types = UserSpawnNet.Types.new(rows)
+	var entered: Array = []
+	nc.entity_entered.connect(func(snap): entered.append(int(snap.character_id)))
+	var record := GROUP_RECORD.hex_decode()
+	var queue: Array = []
+	var poll := func():
+		return queue.pop_front() if not queue.is_empty() else null
+	for round in 2:
+		queue.append(Packet.new(NpcSpawnNet.OP_GROUP_BEGIN, PackedByteArray([1, 1, 0])))
+		queue.append(Packet.new(NpcSpawnNet.OP_GROUP_DATA, record))
+		queue.append(Packet.new(NpcSpawnNet.OP_GROUP_END, PackedByteArray()))
+		for i in 50:
+			nc._net_frame(poll)
+			if queue.is_empty() and nc._group_job == null:
+				break
+		_check(nc.user_roster.size() == 1 and nc.user_roster.has(1), "group %d: the client knows one player, uid 1 (%s)" % [round + 1, str(nc.user_roster.keys())])
+	_check(entered == [1, 1], "each group hands World3D the same player's record: its second is an update of the body it has, not another (%s)" % str(entered))
 	nc.free()
 
 # --- the setting ------------------------------------------------------------------------------
