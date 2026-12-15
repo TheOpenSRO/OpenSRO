@@ -7483,6 +7483,94 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-third round: the control API reads characters, items, storage, guilds and unions (server only, OURS)
+
+The admin panels wanted to look players up, online or not: a character's state and silk, its
+items and pets, the storage, the guilds and the unions, and which optional parts a server offers.
+All of it is OURS: the original has no such API. `docs/CONTROL_API.md` "Capabilities" and
+"Reads" is the contract.
+
+**What changed.**
+
+- `GET /v1/capabilities` lists the optional route groups and whether each answers:
+  `characters.read`, `items.read`, `storage.read`, `guilds.read`, `unions.read`, and round 921's
+  `message`, `silk`, `items` in the same table (`server/internal/control/capabilities.go`). The
+  list setting `control_disabled_routes` turns groups off (the flag `-control-disabled-routes`,
+  or live through `PATCH /v1/settings`). A route of a group that is off answers 403 `disabled`, and
+  an unknown group name is refused (400 live, exit 2 at boot).
+- `GET /v1/characters?q=&limit=&offset=` searches the database by a part of the character's or
+  the account's name, without case. Prefix matches come first. The default limit is 50, the most
+  500. Every row has the id, name, account, level, race, online and guild.
+- `GET /v1/characters/{name}` returns the whole state with the account's silk balances and
+  `source: live|stored`. For a character in the world, the position, zone, region, level, life
+  and MP come from its entity and the mana tracker, taken under the hub's own short lock and
+  never the game loop's. Gold, EXP, SP, HP and items are already written to the stores as they
+  change. `not_kept` names what OpenSRO never stores: the creation time and the last logout. MP
+  and the gear-adjusted maxima exist only while the character is online.
+- `GET /v1/characters/{name}/items` returns the equipment, the job suit slot, the bag, the avatar
+  and each pet with its bag. Every slot has the index, the ref id, the code name, the count, the
+  plus, the durability and the blue options (raw id and value, plus the option table's code).
+- **The storage is per account** (`server/internal/storage`: every character of an account opens
+  the same warehouse and the same stored gold), so the route is
+  `GET /v1/accounts/{name}/storage`. The guild's chest is `GET /v1/guilds/{id-or-name}/storage`.
+- `GET /v1/guilds?q=` and `GET /v1/guilds/{id-or-name}` return the members (role, permissions,
+  level, GP given, online), the notice, the union and the storage gold. `GET /v1/unions` and
+  `GET /v1/unions/{id}` return the member guilds and the leading guild. The leader is the guild in
+  slot 0, INFERRED as in `internal/guild`.
+- The reads change nothing. A bag row from before durability was kept is not rewritten
+  (`inventory.Peek`), and a waiting starting-silk grant is not given (`account.PeekSilk`). The
+  reads audit at DEBUG and count in `opensro_control_requests_total`. Since this round a 404
+  counts as `not_found` there, not `bad_request`.
+
+**QA on the lane server, run in memory with prod's flags and `-persist-position`.** The test setup
+had these characters:
+
+- Tiger923 founded Tigers923.
+- Lion923 founded Lions923 (level 2, 1500 GP) and was given these items:
+  - a +7 sword with one blue option, STR 3
+  - 50 HP potions
+  - a +3 mail
+- Lion923 was also given 500,000 gold and silk 100 and gift silk 5. Its guild then joined
+  Tigers923's union.
+- Lion923 and Tiger923 then logged out. They are the offline characters.
+- Cub923, a partybot, joined Lions923 and stayed online.
+- Qa923, a real client on the render box, played while the API was polled every 2 seconds.
+
+What the polls and the calls showed:
+
+- **Qa923's level and gold followed the game as it played:** level 1 to 30, gold 1,000 to
+  78,777 to 79,777.
+- **Its position followed both moves:**
+  - the GM teleport: region 25256 to region 25258 (3692.7, -1352.9)
+  - a walk of two clicks: through x 3592 and x 3625, stopping at (3687, -1386)
+- All these answers said `source: live`. After the client exited, the stored answer had the same
+  gold and position.
+- Lion923's stored items had the +7 sword with `{"id":68,"value":3,"code":"MATTR_STR"}`. Its silk
+  answer was 100/5/0.
+- Lions923 listed Cub923 as online and Lion923 as offline. The union's leader is Tigers923, in
+  slot 0.
+- Every route answered 200:
+  - unknown names and ids answered 404
+  - bad limits, offsets, parameters and ids answered 400
+- With `storage.read` and `unions.read` turned off live, their routes answered 403 and the
+  capabilities said `false`, while the guild routes stayed on.
+- No answer had a secret-like key, and the INFO log had no read line.
+
+The QA turned up one fix: the live zone had been the hub's `world` bucket under `-full-map`. It is
+now the label the character was given, which is the one a save writes.
+
+**Tests.**
+
+- `server/internal/control/control923_test.go` covers every route over httptest with real
+  stores:
+  - live against stored, where the live value differs from the database row
+  - paging, 404 and 400
+  - a group turned off
+  - a JSON walk for forbidden keys
+  - that the reads change nothing
+- The search, directory, peek and silk-peek stores have Mem and SQL tests.
+- `server/cmd/server/control923_test.go` runs the real binary.
+
 ## Nine-hundred-and-twenty-first round: the control API gives silk, items and messages, and the feed tells the game's moments (server only, OURS)
 
 Round 906's control API could look and act on players but not give them anything. This round
