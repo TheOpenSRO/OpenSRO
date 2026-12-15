@@ -52,10 +52,7 @@ class_name SkillPracticeBox
 ## (Tahoma: 12 px at 12 px) draws them a row lower -- here MEASURED, in the
 ## original INFERRED from the same rule.
 ##
-## OURS: the caption's placement (CIFMainFrame's, 10,12,width-21,12; the
-## class's base Create 0x705eb0, READ in round 911, makes it 10,11,width-21,
-## 12 with HAlign 1 and VAlign 0 -- left as it was, reported) and the system
-## message's wording.
+## OURS: the system message's wording.
 
 enum Mode { SKILL, MASTERY }
 
@@ -71,6 +68,11 @@ const FRAME := "interface\\messagebox\\msgbox2_window_"
 const SIZE := Vector2(320, 334)
 ## The registry rect's height, which the box does not use (for the tests).
 const REGISTRY_HEIGHT := 310
+## The caption's rect (round 911, READ): the class's base Create (0x705eb0,
+## and its relayout 0x705d60) makes ID 1 at 10,11 and width-21 x 12, HAlign 1,
+## VAlign 0, font 0. MEASURED: the original's caption baseline 21 px under the
+## box's top; at y 12 ours drew it a row lower. The width is set from SIZE.
+const TITLE_RECT := Rect2i(10, 11, 0, 12)
 ## The fill colour Create gives the description's backing (ID 8: 0xff0f0f0f,
 ## 0x706988).
 const FILL_COLOUR := Color8(15, 15, 15, 255)
@@ -259,7 +261,7 @@ func _title(text: String) -> void:
 	def.name = "Title"
 	def.type = "CIFStatic"
 	def.halign = 1
-	def.rect = Rect2i(10, 12, int(SIZE.x) - 21, 12)
+	def.rect = Rect2i(TITLE_RECT.position.x, TITLE_RECT.position.y, int(SIZE.x) - 21, TITLE_RECT.size.y)
 	var title := _builder.build_control(def)
 	if title != null:
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE

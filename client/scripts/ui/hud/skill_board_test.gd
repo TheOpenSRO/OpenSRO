@@ -226,6 +226,9 @@ func _test_practice_box_layout() -> void:
 		_check(frame_rect.encloses(content), "%s: the frame encloses the content (%s in %s)" % [tag, content, frame_rect])
 		_check(is_equal_approx(frame_rect.end.y - content.end.y, 16.0),
 			"%s: the frame's bottom 16 px under the content's, as MEASURED (%d)" % [tag, int(frame_rect.end.y - content.end.y)])
+		var title := box.get_node_or_null("Title") as Control
+		_check(title != null and title.position == Vector2(10, 11) and title.size.x == 299.0,
+			"%s: the caption at 10,11, width-21 wide (0x705eb0) (%s)" % [tag, Rect2(title.position, title.size) if title != null else "none"])
 		for n in ["GDR_SKLPB_BTN_PRACTICE", "GDR_SKLPB_BTN_CANCEL"]:
 			var b := box.find_child(n, true, false) as Control
 			var l := b.get_node_or_null("ButtonLabel") as Label if b != null else null
