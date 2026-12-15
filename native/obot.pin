@@ -1,0 +1,23 @@
+# The built-in bot's library: which oBot the release zips carry (round 915, OURS).
+#
+# oBot is another repository and stays one: nothing of its source is copied
+# here. native/build_obot.sh fetches exactly the commit below into
+# native/target/obot (git-ignored), builds its crate obot-godot and puts the
+# library in client/native_bin/; native/third_party_notice.sh reads the same
+# checkout for the notices. native/README.md, "The built-in bot's library",
+# says how to move the pin.
+#
+# name = value, one a line; build_obot.sh reads the three names below and
+# nothing else of this file is run.
+
+# Where oBot is (public, MIT).
+repository = https://github.com/TheOpenSRO/oBot.git
+
+# The commit to build: all forty hexadecimal digits, never a branch or a tag.
+commit = 4bdcae995857fc8815df29f2804a8ff6887c7c33
+
+# The library's interface number at that commit (`pub const API` in
+# crates/obot-godot/src/lib.rs). The client's own number is OBotLibrary.API
+# (client/scripts/bot/obot_library.gd). build_obot.sh refuses to build unless
+# all three agree: a library with another number would ship and never be used.
+api = 1
