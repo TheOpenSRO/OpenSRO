@@ -7483,6 +7483,29 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighteenth round: the built-in bot attacks at once and lets the client walk into reach (client only, OURS)
+
+A player testing v0.1.685 saw the bot walk up to a monster, stand, and only then attack. The
+library's hunt walked to the monster's point itself and asked for the attack only within 6
+units of the monster's centre. The client's walk ends at the monster's body, farther out than
+that, so the hunt waited out its 2-second walk patience. The bridge carries an attack out with
+the click's own function (`bot_actions.gd` `attack`, `World3D._attack_monster`), which walks
+into reach and attacks from there. This round moves `native/obot.pin` to oBot `f9257b9` (tag
+`shipped/f9257b9`). In it, a link through a client asks for the attack at once, and does not ask
+again while the character is still walking. The clientless link is unchanged. The client's code
+is not changed.
+
+- **MEASURED** (render box, the project run, the lane's server with the usual flags, level 30
+  at the Mangyangs, the same minimap-coordinate profile and the same 1184 steps):
+
+  | Library | Hunt's own walks | Attacks asked | Kills | Pick-ups |
+  |---|---|---|---|---|
+  | v0.1.685's | 18 | 8 | 5 | 15 |
+  | this one | 0 | 17 | 7 | 21 |
+
+  The worst step was 32 microseconds.
+- **OPEN:** the loot behaviour still walks to an item before it asks for the pick-up.
+
 ## Nine-hundred-and-seventeenth round: the built-in bot no longer stops the game while it looks for a way, and takes its hunting area as the minimap shows it (client only, OURS)
 
 A player running the built-in bot saw the game stop for a moment "when the bot is thinking". Its
