@@ -7483,6 +7483,44 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixteenth round: the built-in bot's profile is written in the game -- the Bot window's Profile page (lane E, client only, OURS)
+
+Round 912 left the profile to a text editor outside the game. This round the Bot window gets a
+second page where the player writes the profile, has the bot's library check it, and saves it.
+All of it is OURS: nothing was read or measured for it but our own client and the library.
+Reference: `docs/protocol/bot_bridge.md`, "The Profile page".
+
+- **Built:** `bot_window.gd` has two pages in the one 440x398 frame (Status, Profile) and a page
+  button beside Start. The Profile page: a many-line field with a scroll bar, a status line, a
+  "Saved" / "Not saved" mark, one line saying a saved profile is used from the next Start and
+  where the keys are listed, and Save, Check, Example, Revert. `bot_builtin.gd` reads and writes
+  `user://obot.toml`, asks the library for the example and the verdict (on an object of its own
+  that is never started) and keeps the page's text for as long as the game runs. The library's
+  two new methods are optional: with round 912's library the page has Save and Revert only.
+  Round 912's "No profile file" line at Start now points to the page. The Help window has a Bot
+  page (`docs/HELP_BOT.md`, bundled by `bundle_docs.sh`), listed only when the library is there:
+  hunt, loot, potions, buffs, revive, party, pets; `[town]` is said to be not there yet.
+- **Choices (OURS):** a page of the same window, not a window or a panel (the window must fit
+  800x600, the least view any UI scale leaves). Leaving the page or closing the window keeps the
+  text and asks nothing; the Status page and the Start line say when it is not saved. The
+  window's own face, since the client has no fixed-width one. The buttons take no focus.
+- **Keys:** the field is treated as the client's other text inputs are (`HudPanels.is_typing`):
+  no key of the key map runs but F1-F12 and PrintScreen, which run while any line is typed;
+  Enter is a new line; Escape gives the focus back and does not close the window.
+- **MEASURED** (render box, the library's Linux build, the lane's server with the usual flags,
+  level 30 among monsters, real clicks and key events): every state in the reference's list,
+  with the file on disk after each step equal to what the page said. Hunting from the example
+  saved in the game: 9 kills, 18 of 18 drops picked up, 13 potion uses in 82 s. `check_profile`
+  83-148 microseconds in the client (7 calls). Frame rate with the limit off: 39-40 with the
+  window closed, on either page and with the caret in the field (six readings each). 800x600
+  and UI scales 125 % and 200 %: the window whole on the screen.
+- **Tests:** `bot_profile_editor_test.gd` (new; real mouse and key events, with the same keys
+  pressed without the focus as negatives) and `bot_builtin_test.gd` (the stand-in library with
+  and without the two methods).
+- **OPEN:** copy and paste with the system's clipboard and the Help window's Bot page on the
+  screen were not shown. No syntax colours or line numbers. The verdict has no line number and
+  calls a `[game]` section with a missing file good; both are the library's.
+
 ## Nine-hundred-and-fifteenth round: the release zips carry the built-in bot's library, built from oBot at a pinned commit and checked as the native readers' is (lane O, release and tools, OURS)
 
 Round 912 built the bot inside the client and left its library optional and unshipped: a player
@@ -7628,7 +7666,7 @@ No server change, no `go test`. The perf gate was skipped: nothing the world dra
 - Moving the pin is by hand (`native/README.md` says how). At the merge oBot was given a
   tag on the pinned commit (`shipped/652d259`), so it stays fetchable whatever happens to its
   branch; a later pin needs its own.
-- Round 912's open items stand (no profile editor in the game).
+- Round 912's open items stand; the profile editor came in round 916, merged with this one.
 
 ## Nine-hundred-and-fourteenth round: the skill learn box's captions a row higher (OURS), the skill removal box at the original's size for each window type (lane Z)
 

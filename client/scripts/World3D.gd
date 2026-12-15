@@ -28686,11 +28686,16 @@ func _setup_console_and_help() -> void:
 ## The documents the Help window lists, shipped under res://docs/ by
 ## client/tools/bundle_docs.sh.
 func _help_documents() -> Array:
-	return [
+	var docs := [
 		{"title": "Playing", "path": "res://docs/HELP_PLAYING.md"},
 		{"title": "Debug tools", "path": "res://docs/DEBUG_TOOLS.md"},
 		{"title": "Release notes", "path": "res://docs/RELEASE_NOTES.md"},
 	]
+	# Round 916 (OURS): the Bot page, after Playing, only when the built-in
+	# bot's library loaded (with none the game shows nothing of the bot).
+	if NetClient.bot_builtin != null:
+		docs.insert(1, {"title": "Bot", "path": "res://docs/HELP_BOT.md"})
+	return docs
 
 ## The host of Callables the console reports through. Kept here so the console
 ## itself has no dependency on World3D and is tested headless with stubs.
@@ -37314,6 +37319,15 @@ func _qa_bot_state() -> String:
 	d["reading_step_worst_us"] = int(b.reading_usec_max)
 	d["reading_gap_ms"] = snappedf(float(b.reading_gap_usec_max) / 1000.0, 0.1)
 	d["fps"] = snappedf(Engine.get_frames_per_second(), 0.1)
+	# Round 916: the profile file as it is on the disk, the library's two
+	# profile methods, and check_profile()'s cost.
+	d["file"] = String(b.read_profile()) if bool(b.profile_exists()) else null
+	d["can_check"] = bool(b.can_check())
+	d["has_example"] = bool(b.has_example())
+	d["checks"] = int(b.checks)
+	d["check_last_us"] = int(b.check_usec_last)
+	d["check_worst_us"] = int(b.check_usec_max)
+	d["unsaved"] = bool(b.editor_unsaved())
 	if player != null:
 		d["at"] = [snappedf(player.position.x, 0.1), snappedf(player.position.z, 0.1)]
 	var w := _hud_panels.bot_window() if _hud_panels != null else null
@@ -37325,6 +37339,7 @@ func _qa_bot_state() -> String:
 		d["window_button"] = (w.find_child(BotWindow.BUTTON_NODE, true, false).get_node("ButtonLabel") as Label).text
 		d["window_file"] = (w.find_child(BotWindow.FILE_NODE, true, false) as Label).text
 		d["window_log"] = Array(w.shown_lines())
+		d["profile_page"] = w.profile_state()
 	return JSON.stringify(d)
 
 func _qa_ui_scale_report() -> String:

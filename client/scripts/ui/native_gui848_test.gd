@@ -106,6 +106,8 @@ const ALLOWED := [
 	["scripts/ui/hud/guild_notice_write.gd", "LineEdit", 7, "references only: the layout's title CifEdit and the hidden host edit"],
 	["scripts/ui/hud/community_letters.gd", "LineEdit", 7, "references only: the layout's CIFEdits of the letter frame (the recipient 64, the hidden host 67); creates none"],
 	["scripts/ui/hud/community_letters.gd", "TextEdit", 3, "styled with the original's rules: the letter's multi-line CIFEdit 67 as a TextEdit with CifEdit's caret, colour and keys (CifEdit.style_text_edit), no box (round 895; its bar OPEN)"],
+	["scripts/ui/hud/bot_window.gd", "TextEdit", 4, "the Bot window's Profile page (round 916, OURS: the original has no such window): the profile's many-line field, a TextEdit with CifEdit's caret and colours on the tax box's black edit backdrop, no box of its own, its bar hidden and the chat's drawn (OriginalScroll)"],
+	["scripts/ui/hud/bot_window.gd", "tooltip_text", 1, LT + "the Profile page's status line (the whole verdict when it is longer than the line's rows)"],
 	["scripts/ui/hud/community_block.gd", "tooltip_text", 1, LT + "the Block tab's ? hint (MEASURED as a hover hint)"],
 	["scripts/ui/hud/guild_notice_write.gd", "TextEdit", 3, "styled with the original's rules: the multi-line CIFEdit as a TextEdit with CifEdit's caret, colour and keys (CifEdit.style_text_edit), no box, its bars hidden (OriginalScroll; the original's own bar OPEN)"],
 	["scripts/ui/hud/guild_war_request_box.gd", "LineEdit", 1, "references only: the original-built edit; creates none"],

@@ -62,9 +62,9 @@ class Net:
 	extends T.FakeNet
 	var bot_builtin: Node = null
 
-## OBotEmbedded's methods: records what it is given, returns what the test
-## scripted.
-class FakeBot:
+## OBotEmbedded's methods as round 912's library has them: records what it
+## is given, returns what the test scripted.
+class FakeBot912:
 	extends RefCounted
 	var api_number := 1
 	var start_ok := true
@@ -120,6 +120,22 @@ class FakeBot:
 	func stop() -> void:
 		started = false
 		stops += 1
+
+## Round 916: the library with example_profile() and check_profile() too
+## (bot_profile_editor_test.gd drives them). A text that holds "[wrong" is
+## refused, unless the test scripted a verdict for the text.
+class FakeBot:
+	extends FakeBot912
+	var example := "# The stand-in's example.\n".repeat(40) + "[hunt]\nmonsters = \"any\"\n\n[loot]\n"
+	var check_args: Array = []
+	var verdict_for := {}
+	func example_profile() -> String:
+		return example
+	func check_profile(text: String, media: String, data: String) -> String:
+		check_args.append([text, media, data])
+		if verdict_for.has(text):
+			return String(verdict_for[text])
+		return "the profile: the stand-in was told this is wrong" if text.contains("[wrong") else ""
 
 var _net: Net
 var _world: T.FakeWorld
@@ -325,7 +341,7 @@ func _test_start() -> void:
 	_setup()
 	# No file: the empty profile, and the log says where the file goes.
 	var bot := _on()
-	_check(bot.start_args[0] == "" and _b.lines.size() >= 1 and _b.lines[0].begins_with("No profile file: the bot has nothing to do.")
+	_check(bot.start_args[0] == "" and _b.lines.size() >= 1 and _b.lines[0].begins_with("No profile is saved: the bot has nothing to do.")
 		and _b.lines[0].contains(ProjectSettings.globalize_path(PROFILE)), "no profile file: the empty profile, and the log says where the file goes")
 	_check(bot.start_args[2] == BotBuiltin.archive_path(Pk2Config.media_path()) and bot.start_args[3] == BotBuiltin.archive_path(Pk2Config.data_path()),
 		"start() is given the client's own Media.pk2 and Data.pk2 paths")
@@ -682,12 +698,12 @@ func _test_window() -> void:
 			"the window has the main frame's frame, caption and close button")
 		_check(win.in_drag_strip(Vector2(200, 10)) and not win.in_drag_strip(Vector2(200, 60)), "it drags by the main frame's strip")
 		_check(status.text == "Status: Off" and caption.text == "Start", "off: the status line and the button say so")
-		_check(profile.text == "Profile: %s" % ProjectSettings.globalize_path(PROFILE) and file.text.begins_with("No such file"), "the profile's path, and that there is no file")
+		_check(profile.text == "Profile: %s" % ProjectSettings.globalize_path(PROFILE) and file.text.begins_with("No profile is saved yet"), "the profile's path, and that there is no file")
 		var f := FileAccess.open(PROFILE, FileAccess.WRITE)
 		f.store_string("[hunt]\n")
 		f.close()
 		win.refresh()
-		_check(file.text.begins_with("The file is there"), "with the file there the window says so")
+		_check(file.text.begins_with("Saved; it is read at every start."), "with the file there the window says so")
 		# The one button starts and stops.
 		_net.sent.clear()
 		button.pressed.emit()

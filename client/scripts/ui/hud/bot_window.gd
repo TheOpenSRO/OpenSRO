@@ -27,12 +27,60 @@ class_name BotWindow
 ## row (HudPanels), which exists only when the library loaded.
 ##
 ## Closing the window (its X, Escape) does not stop the bot.
+##
+## Round 916 (OURS): the window has a second page, **Profile**, where the
+## player writes, checks and saves the profile (user://obot.toml) in the
+## game. A page of this window and not a second window: the window is
+## already the smallest view's size class (440x398 in an 800x600 view, the
+## least view any UI scale leaves, VideoOptions.MIN_VIEW), Start / Stop stays
+## in reach on both pages, and Escape, the X and dragging stay one window's.
+## The page is made of the client's own parts too:
+##
+## - the text field is a TextEdit in the client's UI face, as the guild
+##   notice's body and a letter's text are (GuildNoticeWrite.body_edit,
+##   CommunityLetters.text_edit: the client's multi-line fields), with
+##   CIFEdit's caret (CifEdit.CARET_WIDTH, CARET_BLINK_SEC) and mark colour.
+##   The client uses no monospace face anywhere, so it is the window's own.
+##   Unlike those two it keeps Godot's selection and its editing keys (copy,
+##   cut, paste, undo, select all): a profile is written and pasted, a
+##   notice is typed;
+## - behind it the message boxes' own edit backdrop (ifmessagebox.txt,
+##   MsgBoxTaxModify: the black square GDR_MB_TAX_MODIFY_BLACKSQUARE and its
+##   tile GDR_MB_TAX_MODIFY_BLACKSQUARE_BG), and beside it the chat's scroll
+##   bar driving the field (OriginalScroll.attach_cif);
+## - the small buttons are the message boxes' 76x24 button
+##   (ifmessagebox.txt, MsgBoxSimple, GDR_SIMPLE_BTN_OK's def with another
+##   caption); they take no keyboard focus, so a click on Check leaves the
+##   caret in the field;
+## - a question (Example over the player's text, Revert over changes) is the
+##   client's generic question box (PartyMatchConfirm: GInterface 0x788270's
+##   Yes / No box).
+##
+## The keys: while the field has the keyboard it is a text line like the
+## chat's (HudPanels.is_typing: the focus owner is a TextEdit), so KeyInput
+## runs no key of the game but the ones a line never takes (F1-F12,
+## PrintScreen), and Enter is the field's. Escape there gives the keyboard
+## back to the game and closes nothing (as the chat's line does); the next
+## Escape closes the window.
+##
+## Unsaved text is never lost silently: it is kept (BotBuiltin.editor_text)
+## when the page is left, the window closed or the world loaded again, for
+## as long as the game runs; a mark says "Not saved", the Status page's file
+## line says so, and the bot's log says so at a Start.
 
 const MODEL_REGISTRY := "GDR_SYSTEM"
 const MODEL_LAYOUT := "resinfo\\ifsystemwnd.txt"
 const MODEL_FRAME := "GDR_SYSTEM_FRAME"
 const MODEL_TILE := "GDR_SYSTEM_BGTILE"
 const MODEL_BUTTON := "GDR_SYSTEM_BTN_OPTION"
+## Round 916: the message boxes' small button and edit backdrop.
+const SMALL_LAYOUT := "resinfo\\ifmessagebox.txt"
+const SMALL_SECTION := "MsgBoxSimple"
+const SMALL_BUTTON := "GDR_SIMPLE_BTN_OK"
+const SMALL_BUTTON_SIZE := Vector2(76, 24)
+const FIELD_SECTION := "MsgBoxTaxModify"
+const FIELD_FRAME := "GDR_MB_TAX_MODIFY_BLACKSQUARE"
+const FIELD_TILE := "GDR_MB_TAX_MODIFY_BLACKSQUARE_BG"
 
 const SIZE := Vector2(440, 398)
 const TITLE := "Bot"
@@ -55,6 +103,17 @@ const LINE_H := 14.0
 const LOG_ROWS := 12
 const SCROLL_W := 16.0
 const TEXT_H := 12.0
+## OURS (round 916): the Profile page's rows -- the field, the verdict
+## under it (four lines: the library's longest sentence, the list of a
+## profile's sections, takes four), one line of help, the buttons.
+const PAGE_BUTTON_GAP := 8.0
+const FIELD_Y := 92.0
+const FIELD_H := 162.0
+const EDIT_STATUS_Y := 258.0
+const EDIT_STATUS_LINES := 4
+const FIELD_PAD := Vector2(5, 4)
+const HINT_Y := 318.0
+const EDIT_BUTTONS_Y := 338.0
 
 const BUTTON_NODE := "BotToggle"
 const STATUS_NODE := "BotStatus"
@@ -64,6 +123,27 @@ const FILE_NODE := "BotProfileFile"
 const BEHAVIOURS_NODE := "BotBehaviours"
 const LOG_NODE := "BotLog"
 const SCROLL_NODE := "BotLogScroll"
+## Round 916.
+const PAGE_BUTTON_NODE := "BotPage"
+const PAGE_STATUS_NODE := "BotPageStatus"
+const PAGE_PROFILE_NODE := "BotPageProfile"
+const EDIT_NODE := "BotProfileText"
+const EDIT_STATUS_NODE := "BotProfileVerdict"
+const MARK_NODE := "BotProfileMark"
+const HINT_NODE := "BotProfileHint"
+const SAVE_NODE := "BotProfileSave"
+const CHECK_NODE := "BotProfileCheck"
+const EXAMPLE_NODE := "BotProfileExample"
+const REVERT_NODE := "BotProfileRevert"
+const ASK_NODE := "BotProfileAsk"
+
+const PAGE_CAPTION_PROFILE := "Profile"
+const PAGE_CAPTION_STATUS := "Status"
+const MARK_SAVED := "Saved"
+const MARK_UNSAVED := "Not saved"
+const HINT_TEXT := "A saved profile is used from the next Start. Keys: Help, Bot page."
+const ASK_EXAMPLE := "Put the example in place of the text in the field?"
+const ASK_REVERT := "Drop the changes and read the saved profile again?"
 
 ## The built-in bot (BotBuiltin, or a test's stand-in with its members).
 var bot: Node = null
@@ -78,6 +158,20 @@ var _scroll: HudChat.ChatScroll
 ## The first log line shown, and whether the view follows the newest line.
 var _first := 0
 var _follow := true
+## Round 916: the two pages and the Profile page's parts (null when the
+## archive has no message box layout: the window is then round 912's).
+var _page_status: Control
+var _page_profile: Control
+var _page_button: BaseButton
+var _edit: TextEdit
+var _edit_status: Label
+var _mark: Label
+var _hint: Label
+var _save: BaseButton
+var _check: BaseButton
+var _example: BaseButton
+var _revert: BaseButton
+var _ask_box: PartyMatchConfirm = null
 
 ## Builds the window for `the_bot`. False, having built nothing usable, when
 ## the archive has no System window to take the parts from.
@@ -103,9 +197,9 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	panel_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel_root)
 	# The tile behind the inner frame, as the layout declares them.
-	_part(sec, MODEL_TILE, "BotTile", Rect2i(int(FRAME_INSET.x + TILE_UNDER), int(FRAME_INSET.y + TILE_UNDER),
+	_part(panel_root, sec, MODEL_TILE, "BotTile", Rect2i(int(FRAME_INSET.x + TILE_UNDER), int(FRAME_INSET.y + TILE_UNDER),
 		int(SIZE.x - (FRAME_INSET.x + TILE_UNDER) * 2.0), int(SIZE.y - FRAME_INSET.y - FRAME_BOTTOM - TILE_UNDER * 2.0)))
-	_part(sec, MODEL_FRAME, "BotFrame", Rect2i(int(FRAME_INSET.x), int(FRAME_INSET.y),
+	_part(panel_root, sec, MODEL_FRAME, "BotFrame", Rect2i(int(FRAME_INSET.x), int(FRAME_INSET.y),
 		int(SIZE.x - FRAME_INSET.x * 2.0), int(SIZE.y - FRAME_INSET.y - FRAME_BOTTOM)))
 	var button_def: UiLayoutParser.ControlDef = sec.control_by_name[MODEL_BUTTON]
 	button_def = button_def.with_rect(Rect2i(Vector2i(BUTTON_AT), button_def.rect.size))
@@ -119,27 +213,40 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	panel_root.add_child(_button)
 	var art := (_button as TextureButton).texture_normal if _button is TextureButton else null
 	var button_w: float = art.get_size().x if art != null else 152.0
+	var button_h: float = art.get_size().y if art != null else SMALL_BUTTON_SIZE.y
 	var right := SIZE.x - TEXT_X
-	_version = _text(VERSION_NODE, Rect2(BUTTON_AT.x + button_w + 10.0, BUTTON_AT.y + 6.0, right - (BUTTON_AT.x + button_w + 10.0), TEXT_H))
+	_page_status = _page(PAGE_STATUS_NODE)
+	# Round 916: the page button beside Start, when the message boxes' small
+	# button is there; the version (and on the Profile page the mark) takes
+	# the rest of the row.
+	var small := _small_def()
+	var row_x := BUTTON_AT.x + button_w + 10.0
+	if small != null:
+		_page_button = _small(panel_root, small, PAGE_BUTTON_NODE, PAGE_CAPTION_PROFILE,
+			Vector2(BUTTON_AT.x + button_w + PAGE_BUTTON_GAP, BUTTON_AT.y + floorf((button_h - SMALL_BUTTON_SIZE.y) / 2.0)))
+		if _page_button != null:
+			_page_button.pressed.connect(func() -> void: show_page(not is_profile_page()))
+			row_x = _page_button.position.x + SMALL_BUTTON_SIZE.x + 8.0
+	_version = _text(panel_root, VERSION_NODE, Rect2(row_x, BUTTON_AT.y + 6.0, right - row_x, TEXT_H))
 	_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_status = _text(STATUS_NODE, Rect2(TEXT_X, STATUS_Y, right - TEXT_X, TEXT_H * 2.0 + 2.0))
+	_status = _text(_page_status, STATUS_NODE, Rect2(TEXT_X, STATUS_Y, right - TEXT_X, TEXT_H * 2.0 + 2.0))
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.clip_text = false
 	_status.max_lines_visible = 2
 	# A path has no spaces to break at: it goes on at any character.
-	_profile = _text(PROFILE_NODE, Rect2(TEXT_X, PROFILE_Y, right - TEXT_X, TEXT_H * 2.0 + 2.0))
+	_profile = _text(_page_status, PROFILE_NODE, Rect2(TEXT_X, PROFILE_Y, right - TEXT_X, TEXT_H * 2.0 + 2.0))
 	_profile.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	_profile.clip_text = false
 	_profile.max_lines_visible = 2
-	_file = _text(FILE_NODE, Rect2(TEXT_X, FILE_Y, right - TEXT_X, TEXT_H))
-	_behaviours = _text(BEHAVIOURS_NODE, Rect2(TEXT_X, BEHAVIOURS_Y, right - TEXT_X, TEXT_H))
+	_file = _text(_page_status, FILE_NODE, Rect2(TEXT_X, FILE_Y, right - TEXT_X, TEXT_H))
+	_behaviours = _text(_page_status, BEHAVIOURS_NODE, Rect2(TEXT_X, BEHAVIOURS_Y, right - TEXT_X, TEXT_H))
 	var log_box := Control.new()
 	log_box.name = LOG_NODE
 	log_box.position = Vector2(TEXT_X, LOG_Y)
 	log_box.size = Vector2(right - TEXT_X - SCROLL_W - 4.0, LINE_H * LOG_ROWS)
 	log_box.clip_contents = true
 	log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel_root.add_child(log_box)
+	_page_status.add_child(log_box)
 	_log_width = log_box.size.x
 	for i in LOG_ROWS:
 		var row := _label("Line%d" % i, Rect2(0, LINE_H * i, log_box.size.x, LINE_H))
@@ -155,7 +262,9 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	_scroll.position = Vector2(right - SCROLL_W, LOG_Y)
 	_scroll.size = Vector2(SCROLL_W, LINE_H * LOG_ROWS)
 	_scroll.moved.connect(_on_scrolled)
-	panel_root.add_child(_scroll)
+	_page_status.add_child(_scroll)
+	if _page_button != null:
+		_build_profile_page(small, right)
 	_add_title_bar(TITLE)
 	_settle()
 	if bot != null:
@@ -163,21 +272,33 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 		bot.log_changed.connect(_lay_log)
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
+			if is_profile_page():
+				_enter_profile_page()
 			refresh())
 	refresh()
 	return true
 
 ## One of the System layout's own controls at this window's rect.
-func _part(sec: UiLayoutParser.SectionDef, model: String, node_name: String, rect: Rect2i) -> void:
+func _part(parent: Control, sec: UiLayoutParser.SectionDef, model: String, node_name: String, rect: Rect2i) -> Control:
 	var def: UiLayoutParser.ControlDef = (sec.control_by_name[model] as UiLayoutParser.ControlDef).with_rect(rect)
 	def.name = node_name
 	var node := _builder.build_control(def)
 	if node == null:
-		return
+		return null
 	node.name = node_name
 	node.visible = true
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel_root.add_child(node)
+	parent.add_child(node)
+	return node
+
+## A page: a holder the size of the window that takes no click itself.
+func _page(node_name: String) -> Control:
+	var p := Control.new()
+	p.name = node_name
+	p.size = SIZE
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel_root.add_child(p)
+	return p
 
 ## A line of text in the client's face (font 0, white, top left).
 func _label(node_name: String, rect: Rect2) -> Label:
@@ -195,15 +316,324 @@ func _label(node_name: String, rect: Rect2) -> Label:
 	l.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
 	return l
 
-func _text(node_name: String, rect: Rect2) -> Label:
+func _text(parent: Control, node_name: String, rect: Rect2) -> Label:
 	var l := _label(node_name, rect)
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
-	panel_root.add_child(l)
+	parent.add_child(l)
 	return l
 
 func _on_button() -> void:
 	if bot != null:
 		bot.toggle()
+
+# --- the Profile page (round 916) ------------------------------------------------------
+
+## The message boxes' small button's def, null when the archive has none.
+func _small_def() -> UiLayoutParser.ControlDef:
+	var layout := _builder.load_layout(SMALL_LAYOUT)
+	var sec: UiLayoutParser.SectionDef = layout.get_section(SMALL_SECTION) if layout != null else null
+	if sec == null or not sec.control_by_name.has(SMALL_BUTTON):
+		return null
+	return sec.control_by_name[SMALL_BUTTON]
+
+## One small button with `caption` at `at`. It takes no keyboard focus: a
+## click on it leaves the caret where it is (the field).
+func _small(parent: Control, model: UiLayoutParser.ControlDef, node_name: String, caption: String, at: Vector2) -> BaseButton:
+	var def := model.with_rect(Rect2i(Vector2i(at), Vector2i(SMALL_BUTTON_SIZE)))
+	def.name = node_name
+	def.id = 0
+	def.text = caption
+	var b := _builder.build_control(def) as BaseButton
+	if b == null:
+		return null
+	b.name = node_name
+	b.focus_mode = Control.FOCUS_NONE
+	_builder.set_button_text(b, caption)
+	parent.add_child(b)
+	return b
+
+func _build_profile_page(small: UiLayoutParser.ControlDef, right: float) -> void:
+	_page_profile = _page(PAGE_PROFILE_NODE)
+	_page_profile.visible = false
+	# The mark, where the Status page shows the library's version.
+	_mark = _text(_page_profile, MARK_NODE, Rect2(_version.position, _version.size))
+	_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_edit_status = _text(_page_profile, EDIT_STATUS_NODE, Rect2(TEXT_X, EDIT_STATUS_Y, right - TEXT_X, (TEXT_H + 1.0) * EDIT_STATUS_LINES + 2.0))
+	_edit_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_edit_status.clip_text = false
+	_edit_status.max_lines_visible = EDIT_STATUS_LINES
+	# The field's backdrop: the message boxes' black square and its tile.
+	var field := Rect2(TEXT_X, FIELD_Y, right - TEXT_X - SCROLL_W - 4.0, FIELD_H)
+	var layout := _builder.load_layout(SMALL_LAYOUT)
+	var fsec: UiLayoutParser.SectionDef = layout.get_section(FIELD_SECTION) if layout != null else null
+	if fsec != null and fsec.control_by_name.has(FIELD_TILE) and fsec.control_by_name.has(FIELD_FRAME):
+		_part(_page_profile, fsec, FIELD_TILE, "BotProfileFieldTile", Rect2i(field))
+		_part(_page_profile, fsec, FIELD_FRAME, "BotProfileFieldFrame", Rect2i(field))
+	_edit = TextEdit.new()
+	_edit.name = EDIT_NODE
+	_edit.position = field.position + FIELD_PAD
+	_edit.size = field.size - FIELD_PAD * 2.0
+	_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	for style in ["normal", "focus", "read_only"]:
+		_edit.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+	style_field(_edit)
+	if _builder.font_at(0) != null:
+		_edit.add_theme_font_override("font", _builder.font_at(0))
+	_edit.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
+	_edit.text_changed.connect(_on_edit_changed)
+	_edit.gui_input.connect(_on_edit_input)
+	_page_profile.add_child(_edit)
+	# The chat's scroll bar, driving the field: its top is 16 under the
+	# field's (the up arrow sits above it), as the log's.
+	var bar_host := Control.new()
+	bar_host.name = "BotProfileScroll"
+	bar_host.position = Vector2(right - SCROLL_W, FIELD_Y + HudChat.SCROLL_BUTTON.y)
+	bar_host.size = Vector2(SCROLL_W, FIELD_H - HudChat.SCROLL_BUTTON.y * 3.0)
+	bar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page_profile.add_child(bar_host)
+	OriginalScroll.attach_cif(_edit, _builder, bar_host, FIELD_H - HudChat.SCROLL_BUTTON.y * 3.0)
+	_hint = _text(_page_profile, HINT_NODE, Rect2(TEXT_X, HINT_Y, right - TEXT_X, TEXT_H + 2.0))
+	_hint.text = HINT_TEXT
+	# Save and Revert always; Check and Example when the library has them.
+	var row: Array = [[SAVE_NODE, "Save", _on_save]]
+	if bot != null and bool(bot.can_check()):
+		row.append([CHECK_NODE, "Check", _on_check])
+	if bot != null and bool(bot.has_example()):
+		row.append([EXAMPLE_NODE, "Example", _on_example])
+	row.append([REVERT_NODE, "Revert", _on_revert])
+	var pitch := floorf((right - TEXT_X - SMALL_BUTTON_SIZE.x) / 3.0)
+	for i in row.size():
+		var b := _small(_page_profile, small, String(row[i][0]), String(row[i][1]), Vector2(TEXT_X + pitch * i, EDIT_BUTTONS_Y))
+		if b == null:
+			continue
+		b.pressed.connect(row[i][2])
+		match String(row[i][0]):
+			SAVE_NODE:
+				_save = b
+			CHECK_NODE:
+				_check = b
+			EXAMPLE_NODE:
+				_example = b
+			REVERT_NODE:
+				_revert = b
+
+## The field's look and rules: CIFEdit's caret and mark colour on a
+## TextEdit that keeps its selection and its editing keys. No menu on a
+## right click and no middle-button paste, as every text line of the client
+## (HelpTips, READ there).
+static func style_field(edit: TextEdit) -> void:
+	edit.context_menu_enabled = false
+	edit.middle_mouse_paste_enabled = false
+	edit.shortcut_keys_enabled = true
+	edit.selecting_enabled = true
+	if "emoji_menu_enabled" in edit:
+		edit.set("emoji_menu_enabled", false)
+	edit.caret_blink = true
+	edit.caret_blink_interval = CifEdit.CARET_BLINK_SEC
+	edit.highlight_current_line = false
+	edit.highlight_all_occurrences = false
+	edit.add_theme_constant_override("caret_width", CifEdit.CARET_WIDTH)
+	edit.add_theme_constant_override("line_spacing", 2)
+	for c in ["font_color", "caret_color", "font_readonly_color", "font_selected_color"]:
+		edit.add_theme_color_override(c, Color.WHITE)
+	edit.add_theme_color_override("selection_color", CifEdit.MARK_COLOUR)
+	edit.add_theme_color_override("background_color", Color(0, 0, 0, 0))
+
+## Escape in the field gives the keyboard back to the game and closes
+## nothing (the signal runs before TextEdit's own handling and before
+## HudPanels' Escape).
+func _on_edit_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and key.keycode == KEY_ESCAPE and not key.ctrl_pressed and not key.alt_pressed:
+		_edit.release_focus()
+		_edit.accept_event()
+
+func is_profile_page() -> bool:
+	return _page_profile != null and _page_profile.visible
+
+## Shows the Profile page or the Status page. Leaving the Profile page
+## keeps its text (BotBuiltin.editor_text).
+func show_page(profile: bool) -> void:
+	if _page_profile == null or profile == is_profile_page():
+		return
+	_page_profile.visible = profile
+	_page_status.visible = not profile
+	_version.visible = not profile
+	_builder.set_button_text(_page_button, PAGE_CAPTION_STATUS if profile else PAGE_CAPTION_PROFILE)
+	if profile:
+		_enter_profile_page()
+	refresh()
+
+## The file's text now, with one kind of line end; null when there is none.
+func _read_disk():
+	if not bool(bot.profile_exists()):
+		return null
+	return String(bot.read_profile()).replace("\r\n", "\n")
+
+## The Profile page comes into view. The first time in a session the field
+## is filled: with the file, or with no file the library's example (not
+## saved, and marked so). Later the kept text stays, unless it was the
+## file's own and the file has changed since (written by hand outside).
+func _enter_profile_page() -> void:
+	if bot == null or _edit == null:
+		return
+	var disk = _read_disk()
+	if not bool(bot.editor_loaded):
+		bot.editor_loaded = true
+		bot.editor_disk = disk
+		if disk != null:
+			_set_field(String(disk))
+			_say("This is the saved profile.")
+		else:
+			var example := String(bot.example_profile())
+			_set_field(example)
+			_say("No profile is saved yet: this is an example. Save it, then Start." if example != ""
+				else "No profile is saved yet. Write one here and Save it.")
+		return
+	var was_file: bool = bot.editor_disk != null and String(bot.editor_text) == String(bot.editor_disk)
+	var changed_outside: bool = (disk == null) != (bot.editor_disk == null) or (disk != null and String(disk) != String(bot.editor_disk))
+	bot.editor_disk = disk
+	if changed_outside and was_file and disk != null:
+		_set_field(String(disk))
+		_say("The file has changed: this is the saved profile.")
+	elif _edit.text != String(bot.editor_text):
+		_set_field(String(bot.editor_text))
+	else:
+		_update_mark()
+
+## Puts `text` in the field (not typed: the undo history starts again).
+func _set_field(text: String) -> void:
+	_edit.text = text
+	_edit.clear_undo_history()
+	_edit.set_caret_line(0)
+	_edit.set_caret_column(0)
+	_on_edit_changed()
+
+func _on_edit_changed() -> void:
+	if bot != null:
+		bot.editor_text = _edit.text
+	_update_mark()
+
+## TextEdit tells of a typed change at the frame's end (text_changed is
+## queued): a button pressed in that same frame takes the field as it is.
+func _sync() -> void:
+	if bot != null and _edit != null and is_profile_page():
+		bot.editor_text = _edit.text
+
+func _update_mark() -> void:
+	if _mark == null or bot == null:
+		return
+	if bool(bot.editor_unsaved()):
+		_mark.text = MARK_UNSAVED
+	else:
+		_mark.text = MARK_SAVED if bot.editor_disk != null else ""
+
+## The Profile page's status line; the whole sentence is its help too, for
+## one longer than the line's four rows.
+func _say(line: String) -> void:
+	_edit_status.text = line
+	_edit_status.tooltip_text = line
+
+## What a saved profile means for a bot that is on, or off.
+func _next_start_words() -> String:
+	if int(bot.state) != BotBuiltin.State.OFF:
+		return "The bot that is on keeps the profile it started with; this one is used from the next Start."
+	return "It is used from the next Start."
+
+## Save: the file is written whatever the text (a player may stop half-way),
+## then the library's verdict on it, when the library gives one.
+func _on_save() -> void:
+	_sync()
+	var text := _edit.text
+	var err := String(bot.save_profile(text))
+	if err != "":
+		_say("Not saved: %s." % err)
+		return
+	bot.editor_disk = text
+	_update_mark()
+	if text.strip_edges() == "":
+		_say("Saved. The profile is empty: the bot will have nothing to do.")
+	elif not bool(bot.can_check()):
+		_say("Saved. %s" % _next_start_words())
+	else:
+		var verdict := String(bot.check_profile(text))
+		if verdict == "":
+			_say("Saved, and the profile is good. %s" % _next_start_words())
+		else:
+			_say("Saved, but the bot will not start with it: %s.%s" % [verdict.trim_suffix("."),
+				" The bot that is on keeps the profile it started with." if int(bot.state) != BotBuiltin.State.OFF else ""])
+	refresh()
+
+## Check: the verdict, nothing written.
+func _on_check() -> void:
+	_sync()
+	var verdict := String(bot.check_profile(_edit.text))
+	var unsaved := " It is not saved." if bool(bot.editor_unsaved()) else ""
+	if verdict == "":
+		_say("The profile is good.%s" % unsaved)
+	else:
+		_say("Not right: %s.%s" % [verdict.trim_suffix("."), unsaved])
+
+## Example: the library's example into the field; over text of the
+## player's own it asks first.
+func _on_example() -> void:
+	_sync()
+	var example := String(bot.example_profile())
+	if _edit.text.strip_edges() != "" and _edit.text != example:
+		_ask(ASK_EXAMPLE, _put_example)
+	else:
+		_put_example()
+
+func _put_example() -> void:
+	_set_field(String(bot.example_profile()))
+	_say("The example is in the field. It is not saved." if bool(bot.editor_unsaved()) else "The example is in the field; it is what is saved.")
+
+## Revert: the file is read again (with no file, the example comes back);
+## over changes that would be lost it asks first.
+func _on_revert() -> void:
+	_sync()
+	var disk = _read_disk()
+	var back := String(disk) if disk != null else String(bot.example_profile())
+	if bool(bot.editor_unsaved()) and _edit.text != back and _edit.text.strip_edges() != "":
+		_ask(ASK_REVERT, _do_revert)
+	else:
+		_do_revert()
+
+func _do_revert() -> void:
+	var disk = _read_disk()
+	bot.editor_disk = disk
+	if disk != null:
+		_set_field(String(disk))
+		_say("This is the saved profile, read again.")
+	else:
+		_set_field(String(bot.example_profile()))
+		_say("No profile is saved yet: this is the example again." if _edit.text != "" else "No profile is saved yet.")
+
+## The client's question box with Yes and No; `on_yes` runs on Yes. One at
+## a time: a new question takes the place of an open one.
+func _ask(message: String, on_yes: Callable) -> void:
+	if _ask_box != null and is_instance_valid(_ask_box):
+		_ask_box.close()
+	_ask_box = null
+	var box := PartyMatchConfirm.new()
+	if not box.build(_builder, message):
+		box.queue_free()
+		_say("The question could not be shown; nothing was changed.")
+		return
+	box.name = ASK_NODE
+	box.confirmed.connect(on_yes)
+	# Beside the window (in HudPanels, as its other question boxes), in the
+	# middle of the screen.
+	var host: Node = get_parent() if get_parent() is Control else self
+	host.add_child(box)
+	box.global_position = ((get_viewport_rect().size - box.size) / 2.0).floor()
+	if host != self and host.has_method("_message_box_sounds"):
+		host.call("_message_box_sounds", box)
+	_ask_box = box
+
+## The open question box, or null.
+func ask_box() -> PartyMatchConfirm:
+	return _ask_box if _ask_box != null and is_instance_valid(_ask_box) and _ask_box.visible and not _ask_box.is_queued_for_deletion() else null
 
 # --- what it shows ---------------------------------------------------------------------
 
@@ -219,11 +649,19 @@ func refresh() -> void:
 	var path := String(bot.profile_path)
 	var where := ProjectSettings.globalize_path(path)
 	_profile.text = "Profile: %s" % where
-	_file.text = "The file is there; it is read at every start." if FileAccess.file_exists(path) \
-		else "No such file: the bot starts with nothing to do."
+	if _page_button == null:
+		_file.text = "The file is there; it is read at every start." if FileAccess.file_exists(path) \
+			else "No such file: the bot starts with nothing to do."
+	elif bool(bot.editor_unsaved()) and FileAccess.file_exists(path):
+		_file.text = "Saved; the Profile page has changes that are not saved."
+	elif FileAccess.file_exists(path):
+		_file.text = "Saved; it is read at every start. Profile changes it."
+	else:
+		_file.text = "No profile is saved yet: press Profile to write one."
 	var names: PackedStringArray = bot.behaviours
 	var reading := int(bot.state) == BotBuiltin.State.ON and not bool(bot.files_read)
 	_behaviours.text = "Behaviours: %s" % ("reading your game files" if reading else (", ".join(names) if not names.is_empty() else "-"))
+	_update_mark()
 	_lay_log()
 
 ## The log's rows from the bot's lines: the newest at the bottom while the
@@ -303,11 +741,13 @@ func _on_scrolled(pos: int) -> void:
 	_follow = _first >= top
 	_lay_log()
 
-## The wheel over the window scrolls the log.
+## The wheel over the window scrolls the log (on the Status page; the
+## Profile page's field scrolls itself).
 func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		_on_scrolled(_first + (-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1))
+		if not is_profile_page():
+			_on_scrolled(_first + (-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1))
 		accept_event()
 		return
 	super._gui_input(event)
@@ -321,3 +761,28 @@ func shown_lines() -> PackedStringArray:
 
 func first_line() -> int:
 	return _first
+
+## QA and tests: the Profile page as it is (empty when the window has none).
+func profile_state() -> Dictionary:
+	if _page_profile == null:
+		return {}
+	_sync()
+	_update_mark()
+	var buttons: Array = []
+	for b in [_save, _check, _example, _revert]:
+		if b != null and b.is_visible_in_tree():
+			buttons.append("%s@%d" % [b.name, roundi(b.position.x)])
+	return {
+		"page": "profile" if is_profile_page() else "status",
+		"text": _edit.text,
+		"lines": _edit.get_line_count(),
+		"caret": [_edit.get_caret_line(), _edit.get_caret_column()],
+		"focus": _edit.has_focus(),
+		"mark": _mark.text,
+		"verdict": _edit_status.text,
+		"buttons": buttons,
+		"page_button": (_page_button.get_node("ButtonLabel") as Label).text if _page_button.get_node_or_null("ButtonLabel") != null else "",
+		"ask": ask_box() != null,
+		"scroll": int(_edit.get_v_scroll_bar().value),
+		"scroll_max": int(maxf(0.0, _edit.get_v_scroll_bar().max_value - _edit.get_v_scroll_bar().page)),
+	}

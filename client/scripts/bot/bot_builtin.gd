@@ -29,6 +29,13 @@ class_name BotBuiltin
 ##     hello with state 0.
 ## One bot at a time: it does not start while a program is attached to the
 ## bridge, and the bridge answers ATTACHED 5 while it is on.
+##
+## Round 916 (OURS): the profile is written in the game (the Bot window's
+## Profile page, BotWindow). This node reads and writes the file, asks the
+## library for its example and its verdict on a text (example_profile() and
+## check_profile(), which round 912's library does not have: has_example(),
+## can_check()), and keeps the page's text for the session, so that a
+## change not saved yet outlives the window and a new loading of the world.
 
 const NODE_NAME := "BotBuiltin"
 ## The on-screen label while the bot is on (the bridge's label mechanism).
@@ -102,6 +109,21 @@ var first_request_after_usec := 0
 var _clicked_usec := 0
 var _started_usec := 0
 var _last_poll_usec := 0
+
+## Round 916: the Profile page's text, kept here for the session (BotWindow
+## fills them): whether the page was filled yet, the text in its field, and
+## the file's text as last read or written (null: there was no file).
+var editor_loaded := false
+var editor_text := ""
+var editor_disk = null
+## An object of the library that is never started: it gives the example and
+## the verdicts.
+var _tool: Object = null
+var _tool_asked := false
+## Measured: check_profile()'s calls and their cost.
+var checks := 0
+var check_usec_last := 0
+var check_usec_max := 0
 
 ## QA only: OPENSRO_QA_BOT_LOG=1 also prints every line of the bot's log to
 ## the client's log ("BOT: ..."), for a run nobody watches.
@@ -332,8 +354,10 @@ func _start(knows: bool) -> void:
 	var where := ProjectSettings.globalize_path(profile_path)
 	if FileAccess.file_exists(profile_path):
 		profile = FileAccess.get_file_as_string(profile_path)
+		if editor_unsaved():
+			_say("The Profile page has changes that are not saved: the bot starts with the saved profile.")
 	else:
-		_say("No profile file: the bot has nothing to do. Write one (hunt, loot, potions ...) at %s and start the bot again." % where)
+		_say("No profile is saved: the bot has nothing to do. Press Profile in this window, Save the profile there, and start the bot again. (The file would be %s.)" % where)
 	var made: Object = make_bot.call() if make_bot.is_valid() else null
 	if made == null or not made.has_method("api") or int(made.api()) != OBotLibrary.API:
 		_off(Rest.ENDED, "the bot's library is not the one this client was written for", "no usable library")
@@ -432,6 +456,74 @@ static func archive_path(path: String) -> String:
 		if here != null:
 			path = here.get_current_dir().path_join(path)
 	return path
+
+# --- the profile (round 916) ----------------------------------------------------------
+
+## The library's object for the example and the verdicts, null when there is
+## no usable library.
+func _profile_tool() -> Object:
+	if not _tool_asked:
+		_tool_asked = true
+		var made: Object = make_bot.call() if make_bot.is_valid() else null
+		if made != null and made.has_method("api") and int(made.api()) == OBotLibrary.API:
+			_tool = made
+	return _tool
+
+## Whether the library can give a profile to start from (round 912's cannot).
+func has_example() -> bool:
+	var t := _profile_tool()
+	return t != null and t.has_method("example_profile")
+
+## Whether the library can say what is wrong with a profile's text.
+func can_check() -> bool:
+	var t := _profile_tool()
+	return t != null and t.has_method("check_profile")
+
+## The library's example, "" when it has none.
+func example_profile() -> String:
+	return String(_profile_tool().example_profile()).replace("\r\n", "\n") if has_example() else ""
+
+## What is wrong with `text` as a profile, in the library's words on one
+## line; "" when start() would take it (or when the library cannot say:
+## can_check()). It is given what start() is given.
+func check_profile(text: String) -> String:
+	if not can_check():
+		return ""
+	var t0 := Time.get_ticks_usec()
+	var verdict := String(_profile_tool().check_profile(text, archive_path(Pk2Config.media_path()), archive_path(Pk2Config.data_path())))
+	check_usec_last = Time.get_ticks_usec() - t0
+	check_usec_max = maxi(check_usec_max, check_usec_last)
+	checks += 1
+	_slow("check_profile() of %d character(s)" % text.length(), t0)
+	return verdict.replace("\r", "").replace("\n", " ").strip_edges()
+
+func profile_exists() -> bool:
+	return FileAccess.file_exists(profile_path)
+
+## The file's text ("" when there is none: ask profile_exists()).
+func read_profile() -> String:
+	return FileAccess.get_file_as_string(profile_path) if profile_exists() else ""
+
+## Writes the file. "" when written, else why not.
+func save_profile(text: String) -> String:
+	var f := FileAccess.open(profile_path, FileAccess.WRITE)
+	if f == null:
+		return "the file %s cannot be written (%s)" % [ProjectSettings.globalize_path(profile_path), error_string(FileAccess.get_open_error())]
+	f.store_string(text)
+	var err := f.get_error()
+	f.close()
+	if err != OK:
+		return "the file %s was not written whole (%s)" % [ProjectSettings.globalize_path(profile_path), error_string(err)]
+	print("BotBuiltin: the profile was saved (%d characters) to %s" % [text.length(), ProjectSettings.globalize_path(profile_path)])
+	return ""
+
+## Whether the Profile page holds text that is not in the file.
+func editor_unsaved() -> bool:
+	if not editor_loaded:
+		return false
+	if editor_disk == null:
+		return editor_text != ""
+	return editor_text != String(editor_disk)
 
 # --- the log --------------------------------------------------------------------------
 
