@@ -15,6 +15,7 @@ import (
 	"strconv"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/retailsrv"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
 )
@@ -82,6 +83,9 @@ type retailDeps struct {
 	lobby        gateway.Handler
 	status       func() session.ServerStatus
 	onDisconnect func(*gateway.Session)
+	// trustedProxies is -proxy-trusted (round 901): a proxy can front the
+	// retail listeners as well (OpenFilter's opaque mode).
+	trustedProxies proxyproto.Trusted
 }
 
 // startRetail starts both retail listeners when -retail-gateway-addr is set;
@@ -129,6 +133,7 @@ func startRetail(ctx context.Context, f *retailFlags, d retailDeps, logger *slog
 	}
 	gw := retailsrv.GatewayServer(cfg, *f.gatewayAddr)
 	ag := retailsrv.AgentServer(cfg, *f.agentAddr, d.onDisconnect)
+	gw.TrustedProxies, ag.TrustedProxies = d.trustedProxies, d.trustedProxies
 	logger.Info("retail listeners", "gateway", *f.gatewayAddr, "agent", *f.agentAddr, "agent_public", fmt.Sprintf("%s:%d", public, port),
 		"shard_id", *f.shardID, "shard_name", *f.shardName, "content_id", *f.contentID, "version", *f.version)
 	for _, s := range []*gateway.Server{gw, ag} {

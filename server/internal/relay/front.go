@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
 )
 
 // Front is the client-facing process of -role front: it accepts clients on
@@ -35,6 +36,14 @@ type Front struct {
 	// rather than bounced for ever).
 	RecoverLimit  int
 	RecoverWindow time.Duration
+	// TrustedProxies are the proxies in front of the front (round 901, OURS;
+	// gateway.Server.TrustedProxies): a client from one of them MUST open
+	// with a PROXY protocol v2 header, whose source is the address the
+	// front's Hello names to the world hosts. Empty: none, as before.
+	TrustedProxies proxyproto.Trusted
+	// HeaderTimeout bounds the wait for that header
+	// (proxyproto.DefaultTimeout when 0).
+	HeaderTimeout time.Duration
 
 	mu    sync.Mutex
 	links map[*link]struct{}
@@ -47,7 +56,10 @@ type Front struct {
 type link struct {
 	f      *Front
 	client net.Conn
-	cw     sync.Mutex // writes to the client
+	// addr is the client's address as the Hellos name it: its own, or a
+	// trusted proxy's header's (round 901). Set before the first stream.
+	addr string
+	cw   sync.Mutex // writes to the client
 
 	mu        sync.Mutex
 	up        net.Conn
@@ -188,13 +200,25 @@ func (l *link) close() {
 }
 
 func (l *link) hello() Hello {
-	return Hello{Secret: l.f.Secret, Version: Version, Front: l.f.ID, Client: l.client.RemoteAddr().String()}
+	return Hello{Secret: l.f.Secret, Version: Version, Front: l.f.ID, Client: l.addr}
 }
 
 // serve opens the first stream (to the open world's host) and pumps the
 // client's frames up.
 func (l *link) serve(ctx context.Context) {
 	defer l.close()
+	l.addr = l.client.RemoteAddr().String()
+	if len(l.f.TrustedProxies) > 0 {
+		a, proxied, err := proxyproto.Resolve(l.client, l.f.TrustedProxies, l.f.HeaderTimeout)
+		if err != nil {
+			l.f.logger().Warn("front: PROXY header refused, closing the connection", "peer", l.client.RemoteAddr(), "err", err)
+			return
+		}
+		if proxied {
+			l.addr = a.String()
+			l.f.logger().Debug("front: connection via a trusted proxy", "addr", l.addr, "via", l.client.RemoteAddr())
+		}
+	}
 	host, addr, err := l.f.Home(ctx)
 	if err != nil {
 		l.f.logger().Warn("front: no open-world host", "err", err)
