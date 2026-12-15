@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"strings"
 	"testing"
 	"time"
 
@@ -164,8 +165,14 @@ func TestFreePvPCapeChange(t *testing.T) {
 	}
 	cart := &cosObj{owner: f.bram, kind: cos.KindTransport}
 	cosWorld.add(cart)
+	logs := captureLog(t)
 	refused(1, pvp.CapeBlue, pvp.ErrCapeOn)
 	cosWorld.remove(cart)
+	// Round 899 (OURS): every refusal is logged at INFO with its reason.
+	if out := logs.String(); !strings.Contains(out, "level=INFO") || !strings.Contains(out, "free pvp: cape refused") ||
+		!strings.Contains(out, `reason="a transport summoned"`) || !strings.Contains(out, "code=0x") {
+		t.Fatalf("the refusal's log line: %q", out)
+	}
 	if code, reason := capeRefusalCode(context.Background(), world.Entity{CharacterID: f.bram, Life: world.LifeAlive}, pvp.CapeBlue, time.Now()); code != 0 {
 		t.Fatalf("the cart put away still refuses: %#x %s", code, reason)
 	}
