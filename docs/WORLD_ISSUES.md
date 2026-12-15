@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twentieth round: the built-in bot reads only real return scrolls (client only, OURS)
+
+The library took every item typed 3/3/3/1 for a return scroll. OpenSRO's server reads such an item
+as a return scroll only after it has picked out its service scrolls by code name
+(`session/useitem.go`, then `servicescroll.go`). The item table on the render box types 22 rows
+3/3/3/1, among them `ITEM_ANTHEIA_SKILLRESET`, `ITEM_ANTHEIA_MASTERY`, `ITEM_JOB_REMOVER`,
+`ITEM_GUILD_REMOVER` and `ITEM_REMOVEPREM` (MEASURED). So a character carrying one of them with
+`[town]` on could have had it read in place of a return scroll. This round moves `native/obot.pin`
+to oBot `ed256eb`. There, a return scroll is a 3/3/3/1 whose code name says RETURN, and not a
+Thief Den scroll, which goes to the Thief Den. Of the 22 rows, 6 are kept:
+`ITEM_ETC_SCROLL_RETURN_01` to `_03`, `_NEWBIE_01`, `ITEM_MALL_RETURN_SCROLL_HIGH_SPEED` and
+`ITEM_EVENT_RETURN_SCROLL_HIGH_SPEED`. The same library adds `profile_fields()` and
+`profile_text()`, which no client code calls yet.
+
 ## Nine-hundred-and-nineteenth round: the built-in bot's figures in its window, skills by name, and the town trip inside the game (client only, OURS)
 
 This round moves `native/obot.pin` to oBot `41c635d`. The new library:
