@@ -110,6 +110,8 @@ var fields = []field{
 	intField("level_cap", func(s *Settings) *int { return &s.LevelCap }),
 	stringField("welcome_text", func(s *Settings) *string { return &s.WelcomeText }),
 	stringField("welcome_as", func(s *Settings) *string { return &s.WelcomeAs }),
+	stringField("bot_policy", func(s *Settings) *string { return &s.BotPolicy }),
+	intField("max_bots_per_ip", func(s *Settings) *int { return &s.MaxBotsPerIP }),
 }
 
 var fieldByName = func() map[string]field {

@@ -70,8 +70,9 @@ func zoneLabelOf(e world.Entity) string {
 
 // MetricsSource is the scrape's view of the running world: the players by
 // zone, the objects by kind, the logged-in sessions and the mover pass's
-// lock hold. Any argument may be nil.
-func MetricsSource(hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub, stalls *stall.Hub, logins *LoginService) func() metrics.WorldSnapshot {
+// lock hold, and (round 907) the sessions with a declared bot on. Any
+// argument may be nil.
+func MetricsSource(hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub, stalls *stall.Hub, logins *LoginService, bots *BotSessions) func() metrics.WorldSnapshot {
 	return func() metrics.WorldSnapshot {
 		s := metrics.WorldSnapshot{PlayersByZone: map[string]int{}, Entities: map[string]int{}}
 		if hub != nil {
@@ -100,6 +101,9 @@ func MetricsSource(hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub,
 		cosWorld.mu.Unlock()
 		if logins != nil && logins.Online != nil {
 			s.Authenticated = logins.Online.Count()
+		}
+		if bots != nil {
+			s.Bots = bots.ByKind()
 		}
 		return s
 	}

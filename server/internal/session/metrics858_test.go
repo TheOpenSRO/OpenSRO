@@ -61,7 +61,7 @@ func TestRound858WorldEntryZoneChangeAndScrape(t *testing.T) {
 	if got := metrics.Value("gateway_packets_total", "dir", "in", "opcode", "0x0026") - in0; got != 2 {
 		t.Errorf("0x0026 packets in moved by %v, want 2", got)
 	}
-	snap := MetricsSource(rig.hub, rig.monsters, nil, nil, nil)()
+	snap := MetricsSource(rig.hub, rig.monsters, nil, nil, nil, nil)()
 	if snap.Entities["player"] != 2 || snap.PlayersByZone["donwhang"] != 1 || snap.PlayersByZone["jangan"] != 1 {
 		t.Errorf("snapshot %+v; want 2 players, one in donwhang and one in jangan", snap)
 	}

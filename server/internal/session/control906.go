@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -18,7 +19,8 @@ import (
 
 // ControlPlayers lists the characters in this process's world (the default
 // hub and every game world's), by name: account, level, zone, region and
-// position, address, device tag and when the account logged in. A
+// position, address, device tag, when the account logged in and (round 907)
+// the bot its client declared, if its bot state is on. A
 // character playing on another process of a cluster is listed by that
 // process.
 func ControlPlayers(hub *world.Hub, online *OnlineAccounts) []control.Player {
@@ -46,6 +48,9 @@ func ControlPlayers(hub *world.Hub, online *OnlineAccounts) []control.Player {
 			if dev, ok := SessionDevice(e.Session); ok {
 				p.Device = dev.Tag()
 			}
+		}
+		if k := SessionBot(e.Session); k != bot.KindNone {
+			p.Bot = k.String()
 		}
 		out = append(out, p)
 	}

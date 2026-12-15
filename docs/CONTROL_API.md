@@ -97,10 +97,10 @@ A length is `{"minutes": N}` (1 to 5,256,000, that is 3650 days, the console's l
 
 | Method | Path | Body | Answer (200 unless noted) | Errors |
 |---|---|---|---|---|
-| GET | `/v1/status` | none | `{"api":"v1","version","started_at","uptime_seconds","capacity","inspection","players_online","accounts_online"}`. `players_online` counts characters in the world; `accounts_online` counts logged-in accounts. `capacity` and `inspection` are the live registry values. | 401 |
+| GET | `/v1/status` | none | `{"api":"v1","version","started_at","uptime_seconds","capacity","inspection","bot_policy","players_online","accounts_online","bots_online"}`. `players_online` counts characters in the world; `accounts_online` counts logged-in accounts. `capacity` and `inspection` are the live registry values. Round 907: `bot_policy` is the live policy on declared bots (`allowed`, `builtin` or `refused`) and `bots_online` counts the sessions whose client declared a bot and was accepted, at character select or in the world (`docs/protocol/bot_hello.md`); a bot that does not declare itself is not counted. | 401 |
 | GET | `/v1/settings` | none | `{"settings":{<every field>},"overrides":[names],"persistent":bool}`. `overrides` lists the fields the API has changed from the boot values; `persistent` says whether a state file keeps them. | 401 |
 | PATCH | `/v1/settings` | `{"<field>": value, ...}`, one or more. `null` drops a field's override, so the value from the flags at boot comes back. | `{"changed":[names whose value moved],"settings":{...},"overrides":[...],"persistent":bool}` | 400 for an unknown field, a wrong type or a value the registry refuses. Nothing changes: the patch is checked as a whole. 500 if the state file cannot be written; nothing changes then either. |
-| GET | `/v1/players` | none | `{"count":N,"players":[{"name","account","account_id","character_id","level","zone","region","x","z","ip","device","connected_since"}]}` sorted by name. `device` is the 12-hex tag, or `-` for a client that sent none. `connected_since` is when the account logged in. | 401 |
+| GET | `/v1/players` | none | `{"count":N,"players":[{"name","account","account_id","character_id","level","zone","region","x","z","ip","device","connected_since","bot"}]}` sorted by name. `device` is the 12-hex tag, or `-` for a client that sent none. `connected_since` is when the account logged in. `bot` (round 907) is the kind of bot the character's client declared and the server accepted, `external`, `beside-client` or `builtin`; the field is absent when none is on. | 401 |
 | POST | `/v1/notice` | `{"text":"..."}` | `{"ok":true,"text":"<as sent>","reached":N}`. This is exactly the GM `/notice`: every character in the world gets a "(Notice):" line and the banner (S->C 0x3026, type 7, no sender). | 400 for empty text (after trimming), more than 512 bytes or invalid UTF-8 |
 | GET | `/v1/notices/schedule` | none | `{"schedule":[{"id","text","every_minutes","start","end","next"}]}`. `next` is when the entry fires next, or `null` once it has ended. | 401 |
 | POST | `/v1/notices/schedule` | `{"text","every_minutes"[, "start"][, "end"]}` | **201** `{"ok":true,"entry":{...},"schedule":[...]}` | 400: the text follows the notice's rule; `every_minutes` is 1-10080; `end` must come after `start`; at most 100 entries |
@@ -141,6 +141,8 @@ the boot values (`server/README.md`).
 | `level_cap` | integer, 0 = the level table's own | 0-255 | `-level-cap` |
 | `welcome_text` | string, `{name}` substituted | 0-512 bytes | `-welcome-text` |
 | `welcome_as` | `"notice"` or `"banner"` | | `-welcome-as` |
+| `bot_policy` | `"allowed"`, `"builtin"` or `"refused"` | | `-bot-policy` (round 907), read at **every bot hello**: a change applies to the declarations from then on, sessions already accepted stay (`docs/protocol/bot_hello.md`) |
+| `max_bots_per_ip` | integer, 0 = off | 0-65535 | `-max-bots-per-ip` (round 907), read at every bot hello |
 
 The registry's `Validate` sets the ranges, and a refusal quotes it, for example
 `max players 0: want 1..65535`. The game reads a change at its next use. A rate applies to the

@@ -113,7 +113,7 @@ The original has no device refusal; these are its nearest answers (OURS choice).
 the device limit as the address's and the PC ban as the account's: the ban's reason is the place to
 say it is the PC (the GM console's default reason is "This PC is blocked by a game master.").
 
-Every login line carries the tag, last: `msg=login account=<name> ip=<address> result=<r> device=<tag>`,
+Every login line carries the tag, after the result (round 907 adds `bot=<kind>` after it): `msg=login account=<name> ip=<address> result=<r> device=<tag>`,
 with the results `device_banned`, `device_limit` and `device_required` for the three refusals
 (also the labels of `opensro_logins_total`). Only the tag is logged, never the whole id.
 
@@ -163,6 +163,9 @@ and protect nothing more.
   filter's choice; the server's is `-require-device-id`.
 - Show and store the tag (or a hash), not the whole id; the server logs only the tag.
 - The filter must not rewrite the hello: the server makes its own decisions on it.
+
+Round 907 adds a second hello beside this one, `0x000C`, with which a bot declares itself
+(`bot_hello.md`); the login line carries it after the device tag, as `bot=<kind>`.
 
 ## Code
 

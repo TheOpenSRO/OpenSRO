@@ -7576,6 +7576,135 @@ live. Defaults are today's behaviour.
   ratio; the remaining-time text comes from the archive's table, whose English wording differs
   between client data versions.
 
+## Nine-hundred-and-seventh round: bots declare themselves, the operator sets the policy (lane B, server only, OURS)
+
+The decided design for bots on OpenSRO is that a bot says it is one, and the operator decides
+what the server does about it: allowed, only the client's built-in bot, or refused, with a limit
+per address. This round builds the server's half. All of it is OURS: the original has nothing of
+the kind, so nothing was read or measured for it. Reference: `docs/protocol/bot_hello.md`.
+
+- **It is whatever the client says.** A bot that declares itself falls under the policy. A bot
+  that does not is not detected by this, and nothing here tries to. A client that is refused and
+  plays on with its bot is such an undeclared bot. The doc page, the flags' help and the GM
+  command's doc all say so.
+- **The wire (OURS).** Two messages in OpenSRO's framing, beside the device hello `0x000B`.
+  `0x000C` and `0x000D` were free: no opcode constant in `server/` or `client/scripts` has
+  either value (the other hits for those numbers are payload values: a GM command id, an academy
+  code, a byte in a test).
+  - `0x000C` `session.OpBotHello`, client -> server: `u8 version` (1), `u8 kind`, `u8 state`.
+    Kind 1 a program of its own with no client (`external`), 2 a program beside a client
+    (`beside-client`), 3 the client's built-in bot (`builtin`). State 1 on, 0 off.
+  - `0x000D` `session.OpBotAnswer`, server -> client: `u8 version` (1), `u8 verdict`,
+    `u8 policy`. Verdict 1 accepted, 2 no bots here, 3 only the built-in bot here, 4 too many
+    bots from this address. Policy 1 allowed, 2 built-in only, 3 refused.
+  - Any time on the game connection, before the login or after it. Every readable hello gets one
+    answer, in order. State 0 is always accepted.
+  - A hello that cannot be read (another version, a wrong length, a kind or state outside the
+    lists) is ignored, logged as an unreadable device hello is (unknown version DEBUG, the rest
+    WARN) and **not answered**.
+  - The retail listener's two handlers name their opcodes and drop the rest, so a `0x000C` there
+    is dropped unanswered (`retailsrv` `TestBot907NotOnRetailListener`).
+- **The policy (OURS, defaults refuse nothing).** `-bot-policy allowed|builtin|refused`
+  (`OPENSRO_BOT_POLICY`, default `allowed`; a bad value stops the server) and `-max-bots-per-ip N`
+  (`OPENSRO_MAX_BOTS_PER_IP`, default 0 = off). The order for a state-1 hello: the policy, then
+  the per-address limit, then accepted. The address is the per-IP account limit's (`ipOf`).
+  A session already on that sends state 1 again is checked again and not counted twice.
+- **Both settings are live.** They are fields of round 904's registry (`bot_policy`,
+  `max_bots_per_ip`), read on every hello, so round 906's control API changes them with
+  `PATCH /v1/settings` and its state file keeps them. A change applies to hellos from then on;
+  sessions already accepted stay.
+- **A refusal.** Before the login: the answer, then the connection is closed, so no login
+  follows. After the login: the session stays and is not a bot.
+- **What the server does with the state.**
+  - It is kept on the session and in a table of sessions with the state on
+    (`session.BotSessions`), released when the session ends. Nothing goes to the database.
+  - The login line gains `bot=<kind>` after `device=<tag>` (`-` for none).
+  - A hello after the login logs `msg="bot hello" account ip kind state verdict` at INFO.
+  - `opensro_bots_online{kind}` (gauge, sessions with the state on) and
+    `opensro_bot_hellos_total{verdict}` (counter; `unreadable` for the ignored ones).
+  - GM `/bots` lists the characters in the world whose state is on, with the kind.
+  - The control API: a player's `bot`, the status's `bot_policy` and `bots_online`.
+  - `partybot -bot-kind N` sends the hello after its device hello, prints the answer (or that
+    none came by the login's answer) and stops when refused.
+- **Choices made where the design left room (OURS).**
+  - A refused hello leaves the session's state **off**, also when it was on before (a second
+    hello with a kind the policy does not allow, or after the policy changed). The answer says
+    no, so the server's record is no.
+  - A hello refused before the login logs its own INFO line
+    (`msg="bot hello refused before login" ip kind state verdict`), because no login line follows
+    on that connection and the refusal would otherwise leave no trace.
+  - `bots_online` and the gauge count sessions (a bot at character select counts); `/bots` and
+    the player list show characters in the world.
+- **One word outside the server.** `server/internal/gm`'s `TestConsoleListsEveryCommand` requires
+  every dispatched GM word in the client console's `GM_COMMANDS` list, or the client does not
+  forward it. `"bots"` was added to that list in `client/scripts/ui/console.gd` (a string in an
+  array). That is the only client change; it was not run in Godot (this lane runs none).
+
+**Tests** (17 new; `cd server && go test ./...`): the codec both ways and what is refused
+(`internal/bot`); each policy against each kind, the per-address limit (state 0 frees a place, a
+closed session frees a place, a repeated state 1 is not counted twice, the policy before the
+limit), a refusal clearing the state, the live rules, and through the real gateway: the hello
+before the login and after it, refused before the login closes after the answer, refused after
+the login keeps the session, unreadable hellos unanswered, an older server's silence, the login
+line, the counter, the gauge, `/bots` and the player list (`internal/session/bot907_test.go`);
+the control API's fields and the two settings (`internal/control/control907_test.go`); the flags
+(`cmd/server/bot907_test.go`).
+
+**End-to-end** (no client): a lane server from the worktree, in memory, on 127.0.0.1:15907,
+driven by `partybot -mode bot -level 1 -bot-kind N` (accounts and characters are synthetic).
+
+- `-bot-policy` not given (allowed). Kinds 1 and 3 are accepted and enter the world:
+  - partybot: `[QaExt] BOT answer: verdict 1 (accepted), server policy 1 (allowed)`,
+    `[QaBuilt] BOT answer: verdict 1 (accepted), server policy 1 (allowed)`.
+  - server: `msg=login account=qaext ip=127.0.0.1 result=ok device=- bot=external`,
+    `msg=login account=qabuilt ip=127.0.0.1 result=ok device=- bot=builtin`; a bot run without
+    `-bot-kind`: `msg=login account=qanone ip=127.0.0.1 result=ok device=- bot=-`.
+  - GM `/bots` from a third character: `2 declared bot(s) in the world: QaBuilt (builtin), QaExt (external)`.
+  - `GET /v1/status`: `"bot_policy":"allowed","bots_online":2`; `GET /v1/players`: QaBuilt
+    `"bot":"builtin"`, QaExt `"bot":"external"`, the GM's character has no `bot` field.
+  - `/metrics`: `opensro_bot_hellos_total{verdict="accepted"} 2`,
+    `opensro_bots_online{kind="builtin"} 1`, `{kind="external"} 1`, `{kind="beside-client"} 0`;
+    all three 0 after the bots left.
+  - Live: `PATCH /v1/settings {"bot_policy":"builtin","max_bots_per_ip":5}` answered
+    `changed: [bot_policy, max_bots_per_ip]`; the next external bot was refused (verdict 3) and
+    the next built-in bot accepted, while the two bots accepted before stayed
+    (`bots_online` still 2).
+- `-bot-policy builtin`. Kind 1: `[QaExt] BOT answer: verdict 3 (refused: this server allows
+  only the built-in bot), server policy 2 (builtin)`, then `partybot: QaExt: BOT REFUSED by the
+  server: ...; stopping` (exit 1); server: `msg="bot hello refused before login" ip=127.0.0.1
+  kind=external state=1 verdict=builtin_only` and no login line for it. Kind 3: verdict 1,
+  `msg=login account=qabuilt ... bot=builtin`.
+- `-bot-policy refused`. Kinds 1 and 3 both: `verdict 2 (refused: this server allows no bots),
+  server policy 3 (refused)`, partybot stops; server: two `bot hello refused before login ...
+  verdict=refused` lines. A bot without `-bot-kind` logs in as before (`bot=-`).
+- `-max-bots-per-ip 1`. The first bot: verdict 1. The second from the same address:
+  `verdict 4 (refused: too many bots from this address), server policy 1 (allowed)`; server:
+  `bot hello refused before login ip=127.0.0.1 kind=external state=1 verdict=address_limit`.
+  A third run without `-bot-kind` is let in (only declared bots are counted). After the first
+  bot left, the second was accepted. `/metrics`: `accepted 2`, `address_limit 1`.
+- A bad value: `-bot-policy sometimes` and `OPENSRO_BOT_POLICY=never` each stop the server
+  (exit 2) with `msg="login rules" err="-bot-policy: bot policy \"sometimes\": want allowed,
+  builtin or refused"`.
+- Not driven end to end: a hello **after** the login (partybot sends its hello before). That
+  path is covered through the real gateway in `TestBot907GatewayWire`.
+
+No world drawing changed: no perf gate. No Godot was run.
+
+**OPEN.**
+
+- **Clusters.** On several processes (round 869) a character handed to another process gets a
+  new session there, and the bot state does not follow it; the per-address count is per
+  process. Not built. A single-process server is not affected.
+- **The client's half**: sending the hello for its built-in bot, showing the answer, keeping the
+  bot off when refused. A later round.
+- **A login sent behind a refused hello** is not read, and the server closes with it unread.
+  Whether the answer always reaches such a client before the connection's reset was not measured
+  on other systems (INFERRED from TCP; on this host partybot, which sends both at once, read the
+  answer every time). The doc tells a bot to wait for the answer first if it must be sure.
+- **Prod** needs nothing: no schema change, no new required flag; the defaults accept every
+  declared bot. With OpenFilter in front, `0x000C` must be in its pre-login opcode set before
+  bots that declare themselves connect through it.
+
 ## Nine-hundred-and-sixth round: a live control API -- settings, players, notices, kick, mute and bans over loopback HTTP (lane U, server only, OURS)
 
 The operator asked for a way to run the server from outside the game: a control panel, or

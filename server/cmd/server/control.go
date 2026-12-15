@@ -90,7 +90,7 @@ func openControlState(logger *slog.Logger) *control.State {
 // startControl runs the notice schedule and, with tokens, the API. The GM
 // deps are the console's, filled by GMCommandHandler before this runs.
 func startControl(ctx context.Context, tokens []control.Token, st *control.State, gmDeps *gm.Deps, hub *world.Hub,
-	online *session.OnlineAccounts, logger *slog.Logger) error {
+	online *session.OnlineAccounts, bots *session.BotSessions, logger *slog.Logger) error {
 	if tokens == nil && st.Path() == "" {
 		return nil
 	}
@@ -110,6 +110,7 @@ func startControl(ctx context.Context, tokens []control.Token, st *control.State
 		GM: gmDeps, Version: version, Started: startedAt,
 		Counts:        func() (int, int) { return session.ControlCounts(hub, online) },
 		Players:       func() []control.Player { return session.ControlPlayers(hub, online) },
+		BotsOnline:    bots.Count,
 		Broadcast:     func(text string) int { return session.BroadcastNotice(hub, text) },
 		OnlineDevices: online.DevicesWithPrefix,
 		DeviceOwner:   session.ControlDeviceOwner(hub, online),

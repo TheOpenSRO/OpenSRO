@@ -78,6 +78,7 @@ import (
 	"sync"
 	"time"
 
+	botdecl "github.com/TheOpenSRO/OpenSRO/server/internal/bot"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
@@ -119,6 +120,10 @@ type bot struct {
 	tap func(*proto.Packet)
 	// acad carries the academy's messages (round 865, academy.go).
 	acad chan *proto.Packet
+
+	// botAnswer is the server's answer to -bot-kind's hello (round 907,
+	// bot907.go); nil until one arrives.
+	botAnswer *botdecl.Answer
 }
 
 // noteAcademy files an academy message for the academy run (round 865).
@@ -165,6 +170,7 @@ func (b *bot) readSync(op uint16) (*proto.Packet, error) {
 		}
 		b.note(p)
 		b.noteAcademy(p)
+		b.noteBotAnswer(p) // round 907, bot907.go
 		if isQuestOp(p.Opcode) && b.quest != nil {
 			select {
 			case b.quest <- p:
@@ -543,6 +549,7 @@ func (b *bot) run() {
 			// Round 822: the membership replies and updates (botMode prints them).
 			b.in <- p
 		}
+		b.noteBotsAnswer(p) // round 907, bot907.go
 		switch p.Opcode {
 		case session.OpAttackResult, session.OpGMCommandResult, session.OpCharacterStatsResult:
 			select {
@@ -609,11 +616,21 @@ func connectAs(addr, user, name string, level int, kit session.LobbyRequest) (*b
 	if err := b.sendDeviceHello(); err != nil {
 		return nil, err
 	}
+	// Round 907: the bot hello, right after the device hello (bot907.go).
+	if err := b.sendBotHello(); err != nil {
+		return nil, err
+	}
 	b.send(session.OpLogin, (&session.LoginRequest{Username: user, Password: pw}).Encode())
 	p, err := b.readSync(session.OpLoginResult)
+	if refused := b.botRefused(); refused != nil {
+		// Refused before the login: the server answered and closed, so no
+		// login result follows.
+		return nil, refused
+	}
 	if err != nil {
 		return nil, err
 	}
+	b.botAnswerCheck()
 	if lr, err := session.DecodeLoginResult(p.Data); err != nil || !lr.OK {
 		return nil, fmt.Errorf("%s: login refused: %+v %v", name, lr, err)
 	}

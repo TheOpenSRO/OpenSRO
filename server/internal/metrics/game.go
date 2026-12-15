@@ -19,6 +19,14 @@ var (
 		"Lobby operations that succeeded, by op: create, delete, restore.", "op")
 )
 
+// Declared bots (round 907, OURS; docs/protocol/bot_hello.md).
+var botHellos = factory.counterVec("bot_hellos_total",
+	"Bot hellos (0x000C) the server read and answered, by verdict: accepted, refused (no bots here), builtin_only, address_limit; and unreadable (ignored, not answered). Only what clients declare: an undeclared bot sends none.",
+	"verdict")
+
+// BotHello counts one bot hello by its verdict's label.
+func BotHello(verdict string) { botHellos.WithLabelValues(verdict).Inc() }
+
 // LoginResult counts one decided login.
 func LoginResult(result string) { logins.WithLabelValues(result).Inc() }
 
@@ -240,6 +248,9 @@ var (
 		[]string{"state"}, nil)
 	moverHoldDesc = prometheus.NewDesc(Namespace+"_world_mover_lock_hold_seconds",
 		"How long the last mover pass held the world hub's write lock.", nil, nil)
+	botsOnlineDesc = prometheus.NewDesc(Namespace+"_bots_online",
+		"Client sessions whose declared bot state is on now, by kind: external (a program with no game client), beside-client, builtin (round 907). Only what clients declare.",
+		[]string{"kind"}, nil)
 )
 
 // WorldSnapshot is what the scrape reads from the running world.
@@ -248,6 +259,9 @@ type WorldSnapshot struct {
 	Entities      map[string]int
 	Authenticated int
 	MoverHold     float64
+	// Bots are the sessions whose declared bot state is on, by kind name
+	// (round 907); nil emits none.
+	Bots map[string]int
 }
 
 var worldSource atomic.Pointer[func() WorldSnapshot]
@@ -270,6 +284,7 @@ func (c *worldCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- entitiesDesc
 	ch <- sessionsDesc
 	ch <- moverHoldDesc
+	ch <- botsOnlineDesc
 }
 
 func (c *worldCollector) Collect(ch chan<- prometheus.Metric) {
@@ -293,6 +308,9 @@ func (c *worldCollector) Collect(ch chan<- prometheus.Metric) {
 	ch <- prometheus.MustNewConstMetric(sessionsDesc, prometheus.GaugeValue, float64(s.Authenticated), "authenticated")
 	ch <- prometheus.MustNewConstMetric(sessionsDesc, prometheus.GaugeValue, float64(total), "in_world")
 	ch <- prometheus.MustNewConstMetric(moverHoldDesc, prometheus.GaugeValue, s.MoverHold)
+	for kind, n := range s.Bots {
+		ch <- prometheus.MustNewConstMetric(botsOnlineDesc, prometheus.GaugeValue, float64(n), kind)
+	}
 }
 
 // activeConns mirrors ConnectionsActive for the sessions family.

@@ -25,9 +25,9 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [Server / ops](#server--ops) | 9 |  | 1 | 1 | 11 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
-| [Bots](#bots) |  |  |  | 2 | 2 |
+| [Bots](#bots) | 1 |  |  | 2 | 3 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **200** | **22** | **1** | **21** | **244** |
+| **All** | **201** | **22** | **1** | **21** | **245** |
 
 ## Biggest gaps
 
@@ -404,6 +404,7 @@ Automated play: an outside program that plays a character, and a macro system in
 |---|---|---|
 | External Bot | ❌ Not yet | No support yet for a separate program that logs in and plays a character |
 | Macro Bot | ❌ Not yet | No in-game hunting macro yet; auto potion is the only built-in automation |
+| Declared bots and the bot policy | ✅ Supported | 🆕 OURS: a bot can declare itself to the server (a program of its own, a program beside the client, or the client's built-in bot), and the operator sets the policy: allowed, built-in only or refused, with an optional limit per address. The login line, the metrics, GM /bots and the control API show declared bots. Server side only so far: the client does not send it yet. A bot that does not declare itself is not detected |
 
 ## Client platforms
 
