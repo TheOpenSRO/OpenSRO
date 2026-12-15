@@ -1,11 +1,15 @@
 extends SceneTree
 
 ## Round 912 (OURS): what the engine does with oBot's library, measured.
-##   remote_godot.sh script res://tools/probe_obot_library.gd [-- --force --media=<Media.pk2> --data=<Data.pk2> --profile=<file>]
+##   remote_godot.sh script res://tools/probe_obot_library.gd [-- --force --media=<Media.pk2> --data=<Data.pk2> --profile=<file> --check]
 ## Prints whether the library's file is there, what load_extension answers
 ## (--force: asked even with no file, to see the engine's own error), the
 ## class, its interface number and version, and how long start() takes
 ## with and without the archives.
+## --check (round 916): whether the library has example_profile() and
+## check_profile(), the example's text, and what check_profile() answers and
+## how long it takes for the example and for some wrong texts, with and
+## without the archives; then nothing is started.
 
 const CONFIG := "res://scripts/bot/obot_godot.gdextension.cfg"
 
@@ -28,6 +32,10 @@ func _initialize() -> void:
 	if ClassDB.class_exists("OBotEmbedded"):
 		var bot = ClassDB.instantiate("OBotEmbedded")
 		print("PROBE api %d version %s" % [int(bot.api()), String(bot.version())])
+		if args.has("check"):
+			_probe_check(bot, String(args.get("media", "")), String(args.get("data", "")), String(args.get("profile", "")))
+			quit(0)
+			return
 		var arrival := BotBridgeProto.encode_arrival("Probe", 4242, "jangan", "97/168", Vector3(10, 0, 20), 0.0, 100, 100, true)
 		var profile := ""
 		if args.has("profile"):
@@ -64,3 +72,49 @@ func _initialize() -> void:
 						print("PROBE line: %s" % l)
 				b.stop()
 	quit(0)
+
+## Round 916: the two methods the profile editor uses.
+func _probe_check(bot: Object, media: String, data: String, profile_file: String) -> void:
+	var has := bot.has_method("example_profile") and bot.has_method("check_profile")
+	print("PROBE has example_profile %s, check_profile %s" % [bot.has_method("example_profile"), bot.has_method("check_profile")])
+	if not has:
+		return
+	var t0 := Time.get_ticks_usec()
+	var example := String(bot.example_profile())
+	print("PROBE example_profile() -> %d characters, %d lines, in %d us" % [example.length(), example.split("\n").size(), Time.get_ticks_usec() - t0])
+	for l in example.split("\n"):
+		print("PROBE example| %s" % l)
+	var texts := [
+		["the example", example],
+		["empty", ""],
+		["a header not closed", "[hunt\n"],
+		["[server]", "[server]\nuser = \"a\"\n"],
+		["[bridge]", "[bridge]\ntoken = \"t\"\n"],
+		["an unknown key", "[hunt]\nfoo = 1\n"],
+		["an unknown section", "[nosuch]\n"],
+		["a wrong type", "[potions]\nhealth_below = \"many\"\n"],
+		["[potions] alone", "[potions]\nhealth_below = 60\nmana_below = 30\n"],
+		["[game] media not there", "[game]\nmedia = \"/nonexistent/Media.pk2\"\n"],
+		["a skill id not in the table", "[hunt]\nskills = [{ id = 999999 }]\n"],
+	]
+	if profile_file != "":
+		texts.append(["the file %s" % profile_file, FileAccess.get_file_as_string(profile_file)])
+	for with in [false, true]:
+		if with and media == "" and data == "":
+			continue
+		var m := media if with else ""
+		var d := data if with else ""
+		for t in texts:
+			var took: Array = []
+			var verdict := ""
+			for i in 5:
+				var t1 := Time.get_ticks_usec()
+				verdict = String(bot.check_profile(String(t[1]), m, d))
+				took.append(Time.get_ticks_usec() - t1)
+			print("PROBE check_profile(%s, %s) -> '%s' in %s us" % [t[0], "archives" if with else "no archives", verdict.c_escape(), took])
+	# A new object each time, as a first click after the game's start.
+	for i in 3:
+		var fresh = ClassDB.instantiate("OBotEmbedded")
+		var t2 := Time.get_ticks_usec()
+		var v := String(fresh.check_profile(example, media, data))
+		print("PROBE a new object's first check_profile(the example, %s) -> '%s' in %d us" % ["archives" if media != "" or data != "" else "no archives", v.c_escape(), Time.get_ticks_usec() - t2])

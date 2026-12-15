@@ -8,8 +8,8 @@
 # runner whose checkout may be shallow (no tags) -- so the shipped notes are a
 # snapshot taken when this ran, which the file itself states.
 #
-# Run it from anywhere in the repo after editing docs/DEBUG_TOOLS.md or
-# docs/HELP_PLAYING.md, or to refresh the release notes before a release.
+# Run it from anywhere in the repo after editing docs/DEBUG_TOOLS.md,
+# docs/HELP_PLAYING.md or docs/HELP_BOT.md, or to refresh the release notes before a release.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -17,7 +17,7 @@ src="$repo_root/docs"
 dst="$repo_root/client/docs"
 mkdir -p "$dst"
 
-for f in DEBUG_TOOLS.md HELP_PLAYING.md; do
+for f in DEBUG_TOOLS.md HELP_PLAYING.md HELP_BOT.md; do
   cp "$src/$f" "$dst/$f"
   echo "bundled $f"
 done
