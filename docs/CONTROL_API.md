@@ -287,7 +287,9 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
   and the maxima take the worn gear's bonuses, which the world works out. They are `null` for a
   character that is not online.
 - `zone` is the zone label the game keeps (a town's name, `x/y` for a raw region, a dungeon's
-  label); `region` the 16-bit region id, 0 for a zone without one. `x`, `y`, `z` are world
+  label): the one the character was given at its entry or last zone change, which is what a
+  position save writes, so the live and the stored answer agree; `region` the 16-bit region id
+  where it stands, 0 for a zone without one. `x`, `y`, `z` are world
   coordinates in that zone's frame. An offline character's are where it was last saved (`""` and
   0 when the server runs without `-persist-position`).
 - `job` is `{"kind":"none",...}` outside the job guilds. `silk` is the account's three balances,
@@ -302,7 +304,9 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
  "durability":41,"magic_options":[{"id":11,"value":3,"code":"MATTR_STR"}]}
 ```
 
-`slot_name` is on equipment only (`helm`, `mail`, `shoulder`, `gauntlet`, `pants`, `boots`,
+`slot` is the index in its own container: 0-12 for the equipment, and from 0 for the bag, the
+avatar, the storage and a pet's bag (the bag's first slot is 0, as `/give` and `/item` count it;
+the wire's inventory numbers start after the 13 equipment slots). `slot_name` is on equipment only (`helm`, `mail`, `shoulder`, `gauntlet`, `pants`, `boots`,
 `weapon`, `shield`, `job_suit`, `earring`, `necklace`, `ring_left`, `ring_right`); the job suit's
 slot (8) is listed apart as `job_slot`. `code` is the item table's code name. `plus` is the
 `+N`, `adv_plus` the advanced elixir's plus on top of it. `durability` is the points left, `null`
