@@ -7483,6 +7483,38 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-seventeenth round: the built-in bot no longer stops the game while it looks for a way, and takes its hunting area as the minimap shows it (client only, OURS)
+
+A player running the built-in bot saw the game stop for a moment "when the bot is thinking". Its
+game log showed one step of the bot taking 628 ms, once in each run. The library looked for its
+way back to the hunting area inside its step, on the game's main thread, and a search reads the
+map's regions and objects from `Data.pk2` the first time it crosses them. The player had also
+written the minimap's X and Y as the area's x and z, which put the area far away and the search
+across many regions. This round moves the pin, `native/obot.pin`, to oBot `d4ad4cf` (tag
+`shipped/d4ad4cf`), which fixes both. The client's code is not changed.
+
+- **In the library:** the search runs on a thread of its own. A behaviour that needs a way
+  stands while it is looked for, and after 5 seconds walks straight until it comes. `hunt.area`
+  also takes `{ x, y, radius }` as the minimap shows them, with the radius in the minimap's
+  units. It is placed in the character's frame by the server's `worldmap.ToWorld` and the
+  client's `hud_minimap.gd`, and nothing is inside it in a dungeon. The `{ x, z, radius }` form
+  is unchanged.
+- **MEASURED** (render box, the project run, the lane's server with the usual flags, level 30
+  at the Mangyangs). Both runs used the same profile, whose area is around world (200, 2700),
+  nine regions away:
+  - round 915's library (`652d259`): one step took 912 ms (912,097 microseconds);
+  - this library: the worst step was 123 microseconds;
+  - the bot walked the same found way in both.
+  The teleport's own world loading (about 0.9 s at frame 12, the same in both) is the client's
+  and not the bot's.
+- **MEASURED:** an area given as the minimap shows it (`x = 6811, y = 1197, radius = 40`, the
+  Mangyangs' spawns) kept the hunt inside it: positions at most about 330 units from its centre,
+  against a radius of 400. There were Mangyang kills and pick-ups, and the worst step was 37
+  microseconds.
+- **Docs:** the Help window's Bot page shows the area as the minimap's X and Y. FEATURES says
+  so, and that the Windows build has been run on Windows 11.
+- **OPEN:** route points still take only the map's own x and z.
+
 ## Nine-hundred-and-thirteenth round: operator rules for skills, items and jobs, and job limits (lane Y, server and client, OURS)
 
 An operator's request: block skills, items and job kinds on a server, and limit how many characters
