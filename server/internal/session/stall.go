@@ -63,6 +63,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/avatar"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
@@ -365,17 +366,17 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 		return
 	}
 	// Round 840: the trade ban answers 0x3405 and no 0xB0B1 (s:0x515f21).
-	if restricted(ctx, sess, RestrictTrade) {
+	if restricted(ctx, sess, RestrictTrade, restrictedStallOpen, me.Name) {
 		return
 	}
 	// Round 904 (OURS rules, settings): the level minimum and the delay. The
 	// reply's code shows nothing; the service line says why.
 	if min := settings.Get().StallMinLevel; belowLevel(me.Level, min) {
-		serviceLine(sess, levelLine("open a stall", min))
+		refuseRule(sess, me, actionStall, RuleCodeLevel, levelLine("open a stall", min))
 		fail(RuleErrLevel)
 		return
 	}
-	if refuseWait(sess, me.CharacterID, actionStall) {
+	if refuseWait(sess, me, actionStall) {
 		fail(RuleErrDelay)
 		return
 	}
@@ -421,7 +422,7 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 	}
 	// A chat-banned owner's stall takes its name and a suffix (s:0x471db6),
 	// and the owner is told the ban (0x3405 {0}).
-	if restricted(ctx, sess, RestrictChat) {
+	if restricted(ctx, sess, RestrictChat, restrictedStallName, me.Name) {
 		name = chatBannedStallName(me.Name)
 	}
 	deco := StallDecorationOf(ctx, d.Chars, me.CharacterID)
@@ -510,7 +511,7 @@ func (d *StallDeps) enter(ctx context.Context, sess *gateway.Session, data []byt
 	}
 	fail := func(code uint16) { sendStall(sess, OpStallEnterResult, stallResult(code)) }
 	// Round 840: the trade ban (0x3405, no 0xB0B3), then the quest block.
-	if restricted(ctx, sess, RestrictTrade) {
+	if restricted(ctx, sess, RestrictTrade, restrictedStallEnter, me.Name) {
 		return
 	}
 	if questBlocked(me.CharacterID, QuestBlockStall) {
@@ -565,6 +566,9 @@ func (d *StallDeps) leaveReq(sess *gateway.Session) {
 	if d.Stalls.Mode(me.CharacterID) != stall.ModeVisitor {
 		sendStall(sess, OpStallLeaveResult, stallResult(StallErrNotVisitor))
 		slog.Warn("stall: a leave outside a stall; disconnecting, as the original does", "character_id", me.CharacterID)
+		// Round 908: a disconnect of the server's own, in the event feed.
+		publishKicked(sess, nil, me.Name, events.Cause{Code: events.KickProtocol, By: events.ByServer,
+			Reason: "a stall leave (0x70B5) outside a stall"})
 		go func() {
 			time.Sleep(200 * time.Millisecond)
 			_ = sess.Close()

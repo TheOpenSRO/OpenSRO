@@ -7483,6 +7483,159 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighth round: an event feed on the control API -- what the server refuses and enforces by itself, as a long poll (lane V, server only, OURS)
+
+The operator chose the fourth filter feature: tell a tool when the server itself refuses or kicks
+someone, so its panel can show it. OpenFilter's words: "when the server refuses or kicks for its
+own reasons (chat ban, trade ban, block), anything the filter could read to show it in the
+panel." The filter talks to the API one request per connection, so the feed is a long poll, not a
+stream. All of it is OURS. Reference: `docs/CONTROL_API.md`, "Events".
+
+- **The feed** (`server/internal/events`).
+  - A ring in memory of the newest `-control-events-size` events (env
+    `OPENSRO_CONTROL_EVENTS_SIZE`, default 10,000, 1 to 1,000,000; a bad value exits 2). It fills
+    whether the API is on or not; the API reads `events.Default`.
+  - Ids count up from 1 in each process. A random 16-hex `boot` id is new at every start. A
+    reader keeps `next` and `boot` from each answer:
+    - another `boot`, or an `after` past the newest id, means the server restarted: the answer
+      starts again from the oldest event and sets `reset`;
+    - `missed` counts the events after `after` that the ring has dropped;
+    - `after=latest` starts at the newest event, for a reader that wants only what comes next.
+  - `GET /v1/events?after&boot&limit&wait`. With `wait` (0 to 30 s), an empty answer waits for
+    the next event and is written as soon as one comes. Each publish closes a channel that the
+    waiters select on. The listener's 15 s write timeout would cut such an answer, so this answer
+    gets its own deadline: the wait plus 15 s (`http.ResponseController`). The wait follows the
+    request's context, not the 10 s store timeout, and ends when the server stops. Unknown
+    parameters and out-of-range values get 400, a missing feed 503.
+- **One place per rule.** Each event is published where the rule already refuses or acts. No
+  rule is copied:
+
+  | Kind | Published in | Code |
+  |---|---|---|
+  | `login_refused` | `session.LoginService.Login` (both wires) | the result label: `blocked`, `blocked_other`, `device_banned`, `device_required`, `device_limit`, `ip_limit`, `full`, `inspection`, `already_connected`, `wrong_password_limit` |
+  | `kicked` | `session.GMSessions.KickCharacter` / `KickAccount` (every GM and API kick, block and device ban), and the stall's leave outside a stall | `kick`, `ban`, `device_ban`, `protocol` |
+  | `chat_dropped`, `trade_refused` | `session.restricted`, the 0x3405 test for all ten of its callers | `chat_ban`, `trade_ban`; `action` is the request |
+  | `rule_refused` | `refuseWait` and the new `refuseRule` (round 904's minimums and delays: exchange, stall, global chat) | `level_min`, `target_level_min`, `delay` |
+  | `muted` / `unmuted`, `trade_banned` / `trade_unbanned`, `banned` / `unbanned` | `gm.restrictAs` / `unrestrictName`, `gm.Block` / `Unblock`, `gm.DeviceBan` / `DeviceUnban`, and the automatic block for wrong passwords | `account` or `device` |
+
+  - `gm.Sessions`' kicks now take an `events.Cause` (code, who, reason). `KickCharacter`,
+    `KickAccount`, `Unblock`, `ChatUnban` and `DeviceUnban` take the `gm.Executor`, as the
+    setters already did. `Executor.By` names the actor for the feed: `gm:<account>` for the
+    console, `control:<token name>` for the API, `server` for the server's own rules.
+- **Decisions.**
+  - **A wrong password is not an event.** It is the player's own mistake, and anyone can type one
+    for any name, which would let a stranger fill the feed. The one that reaches the tolerance is
+    an event (`wrong_password_limit`), because it closes the connection, and so is the automatic
+    block it raises (`banned`, `by: "server"`). A store failure (`failed`) is the server's
+    trouble, not a rule, and is left out.
+  - **There is no duplicate-login takeover.** OpenSRO refuses the second login (`0203`,
+    `already_connected`, round 788), so there is no takeover kick to report. That refusal is an
+    event.
+  - The "send-stall" disconnect is read as the original's own disconnect for a stall leave
+    outside a stall (`StallDeps.leaveReq`, 0x70B5, already in OpenSRO): `kicked`, code
+    `protocol`, `by: "server"`.
+  - **Not events:** the logout countdown, a normal logout or a lost connection, a refused GM or
+    API action (the audit line has it), and the settings.
+  - **Rate limit:** at most one event a minute per key. The keys are a muted account; a trade-banned
+    account and its action; a character, action and code for a rule; and a code, name and
+    address for a refused login. Held-back events count in the next event's `suppressed` and in
+    `opensro_control_events_suppressed_total{kind}`. Kicks and punishments are never held back.
+  - **No secrets in an event.** There is never a password, a token's secret, the text of a chat
+    line or letter, or a whole device id. `Device` is cut to the 12-hex tag in `Publish` itself.
+  - A refused login's `message` is OpenSRO's own login reply text (`LegacyReason`). A client on
+    the original's wire shows its own string for the same code.
+- **Metrics:** `opensro_control_events_total{kind}` and
+  `opensro_control_events_suppressed_total{kind}`. The `events` endpoint counts in
+  `opensro_control_requests_total` like the others.
+- **Tests.**
+  - `events/events908_test.go`:
+    - the ring's wrap;
+    - after, limit, latest and missed;
+    - a resize;
+    - another boot and an id past the newest (reset);
+    - the long poll woken at once, timing out empty, stopped by the request's or the server's
+      end;
+    - the rate limit on a fake clock (one line through, the next minute's with `suppressed`
+      50);
+    - the JSON (RFC 3339 UTC, the tag, `forever`).
+  - `control/control908_test.go`, over httptest with the console's real rules:
+    - the API's mute appears once, by `control:panel`, with reason, end and serial;
+    - a refused second mute makes no event;
+    - a long poll waits, and the ban wakes it within the test's bound;
+    - unmute and unban;
+    - a device ban carries the tag and never the 64-hex id;
+    - another boot is reset;
+    - `latest` with `wait=1` ends empty after about a second;
+    - every bad parameter gets 400, POST gets 405, a missing feed gets 503;
+    - the `{kind}` counter;
+    - the secret is in no answer or log line.
+  - `session/loginevents908_test.go`:
+    - two wrong passwords make no event; the third makes `banned` (by `server`, the guide, the
+      end) and `wrong_password_limit`;
+    - a blocked login makes one event, and the retry right after it is held back;
+    - full, inspection, `already_connected` and `ip_limit`;
+    - no password reaches the feed.
+  - `cmd/server/control908_test.go`, the real server binary with characters on the client's
+    wire:
+    - a long poll that waits before the mute returns with it (1 ms after the mute call);
+    - three muted whispers get three 0x3405 and one `chat_dropped`;
+    - a stall under `stall_min_level` 20 makes one `rule_refused` with the line the player saw;
+    - the API's kick makes one `kicked` with the address and `control:panel`;
+    - the ban makes `banned`, and the login after it one `login_refused` `blocked` with the
+      reason;
+    - the feed reads exactly `muted chat_dropped rule_refused kicked banned login_refused`;
+    - the secret is in neither the feed nor the log.
+  - The existing tests were adapted to the new signatures. `go build ./... && go test ./...`
+    pass (107 packages).
+- **Live QA**, render box, lane server with prod's flags (in memory, game 18101, API
+  127.0.0.1:18109, metrics 18108, feed size 500, `-login-failure-block-min 10`, GM account
+  `tgm908`). The token was generated into a 0600 file and never printed. Partybots provoked each
+  kind:
+  - `after=x` and `wait=31` got 400.
+  - A long poll was waiting when `POST /v1/mute` Tva908 came. It returned **0.014 s** after the
+    mute call started, with the `muted` event.
+  - Tva908 (device tag `5a5a5a5a5a5a`) said three lines. They got three `0x3405`, one
+    `chat_dropped` (`action: chat`, ip, device tag, `until`), and
+    `opensro_control_events_suppressed_total{kind="chat_dropped"} 2`.
+  - The GM bot's `/tradeban @tvc908` made `trade_banned` by `gm:tgm908`. Tvc908's stall open
+    made `trade_refused` `stall_open`. In a second run his exchange request (0x7081) made
+    `trade_refused` `exchange`. The first run's target had logged in at another of the town's
+    starts, out of view, so no request was sent; the second run logged in again until the
+    target was in view.
+  - `stall_min_level` 20 made `rule_refused` `level_min` "You must be level 20 or higher to open
+    a stall."
+  - Inspection made `login_refused` `inspection` "Cannot connect to the server because the
+    server is now in inspection."
+  - `max_users_per_ip` 2 made `ip_limit`.
+  - The API's kick of Tvb908 made `kicked` `kick` by `control:panel`.
+  - `POST /v1/ban` tvb908 forever made `banned`, and his relogin made `login_refused` `blocked`
+    "QA ban", `forever`. The unban made `unbanned`.
+  - The GM bot's timed `/ban Tvg908` made `kicked` by `gm:tgm908`, and its `/untradeban` made
+    `trade_unbanned`.
+  - A device ban by tag made `banned` (`code: device`, the tag), then `kicked` `device_ban`. The
+    PC's relogin made `login_refused` `device_banned`, and the unban made `unbanned` (device).
+  - The whole feed was 18 events, ids 1-18: `reset` false, `missed` 0, no whole device id. The
+    counters matched (`banned` 2, `kicked` 3, `login_refused` 4, ...). The token was in no log
+    or answer.
+  - Output: `/var/tmp/r908v/qa/` on the box (`qa.out`, `feed.jsonl`, `qab.out`).
+- **OPEN.**
+  - **Clusters.** The feed holds this process's events only. A chat dropped on another world
+    process is in that process's feed, as the player list is (round 906's limit).
+  - **The last count.** A rate-limited key's final `suppressed` count is shown only by its next
+    event.
+  - **Not provoked live:** the stall's `protocol` disconnect (no bot sends a leave outside a
+    stall) and `wrong_password_limit` (partybot has no wrong-password flag). The session test
+    covers `wrong_password_limit`. No test covers the `protocol` kick: it is one
+    `publishKicked` call on the existing disconnect path.
+- **For prod.** Nothing is required: there is no migration or re-export, and the feed is on with
+  its default size. `-control-events-size` is optional.
+- **For OpenFilter** (read-only here). Its proxy (`control.rs`) must:
+  - route `GET events` as a read, with the query string passed through;
+  - keep its 20 s request deadline above the wait, so it uses `wait` 15 or less, or gives this
+    route a longer deadline.
+
+  Its panel then loops on `after=<next>&boot=<boot>&wait=15`.
+
 ## Nine-hundred-and-fourth round: the server's own rules in one live settings registry, and the original's logout countdown (lane S)
 
 The brief: settings the server enforces itself -- level minimums for global chat, exchanges (both

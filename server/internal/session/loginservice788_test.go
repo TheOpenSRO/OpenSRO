@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -408,13 +409,13 @@ func TestLogin788GatewayWire(t *testing.T) {
 	hub := world.NewHub()
 	hub.Enter(bobSess, 70, "Bo", 1, "jangan", world.Position{})
 	g := GMSessions{Hub: hub, Online: f.svc.Online}
-	if name, ok := g.KickCharacter("bO"); !ok || name != "Bo" {
+	if name, ok := g.KickCharacter("bO", events.Cause{}); !ok || name != "Bo" {
 		t.Fatalf("KickCharacter = %q, %v", name, ok)
 	}
 	if !closed(c4, r4) {
 		t.Fatal("/ban left bob connected")
 	}
-	if _, ok := g.KickCharacter("Nobody"); ok {
+	if _, ok := g.KickCharacter("Nobody", events.Cause{}); ok {
 		t.Fatal("kicked nobody")
 	}
 	f.now = login788T0.Add(10 * time.Minute) // alice's block is over
@@ -422,14 +423,14 @@ func TestLogin788GatewayWire(t *testing.T) {
 	if got := send(c5, r5, "alice", "pw"); got != "01"+"00000000"+"0000"+"0000" {
 		t.Fatalf("alice: %s", got)
 	}
-	if !g.KickAccount(1) || !closed(c5, r5) {
+	if !g.KickAccount(1, events.Cause{}) || !closed(c5, r5) {
 		t.Fatal("KickAccount left alice connected")
 	}
 	deadline = time.Now().Add(2 * time.Second)
 	for f.svc.Online.Count() != 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if g.KickAccount(1) || f.svc.Online.Count() != 0 {
+	if g.KickAccount(1, events.Cause{}) || f.svc.Online.Count() != 0 {
 		t.Fatalf("after the kicks: %d online", f.svc.Online.Count())
 	}
 }

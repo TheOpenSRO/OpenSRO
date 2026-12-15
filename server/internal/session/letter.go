@@ -350,7 +350,7 @@ func (rt *messengerRuntime) send(ctx context.Context, sess *gateway.Session, dat
 	if !ok {
 		return
 	}
-	if restricted(ctx, sess, RestrictChat) {
+	if restricted(ctx, sess, RestrictChat, restrictedLetter, me.Name) {
 		return
 	}
 	fail := func(code uint16) { sendTo(sess, OpLetterSendResult, letterFail(code)) }
@@ -401,7 +401,7 @@ func (rt *messengerRuntime) multi(ctx context.Context, sess *gateway.Session, da
 	if !ok {
 		return
 	}
-	if restricted(ctx, sess, RestrictChat) {
+	if restricted(ctx, sess, RestrictChat, restrictedLetter, me.Name) {
 		return
 	}
 	fail := func(code uint16) { sendTo(sess, OpLetterMultiResult, letterFail(code)) }

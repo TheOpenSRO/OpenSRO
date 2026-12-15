@@ -8,6 +8,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 )
 
 // fakeSessions records the kicks; online are the in-world characters.
@@ -18,7 +19,7 @@ type fakeSessions struct {
 	kickedAcct []int64
 }
 
-func (f *fakeSessions) KickCharacter(name string) (string, bool) {
+func (f *fakeSessions) KickCharacter(name string, _ events.Cause) (string, bool) {
 	for n := range f.online {
 		if strings.EqualFold(n, name) {
 			f.kicked = append(f.kicked, n)
@@ -28,7 +29,7 @@ func (f *fakeSessions) KickCharacter(name string) (string, bool) {
 	return "", false
 }
 
-func (f *fakeSessions) KickAccount(id int64) bool {
+func (f *fakeSessions) KickAccount(id int64, _ events.Cause) bool {
 	f.kickedAcct = append(f.kickedAcct, id)
 	return f.onlineAcct[id]
 }

@@ -3,7 +3,9 @@
 A small HTTP/JSON API on the game server for an operator's tools: a control panel, a bot, a
 proxy such as OpenFilter. You can read the status, the settings and who is online. You can change
 the server rules live, send notices now or on a schedule, set the welcome line, and kick, mute
-and ban.
+and ban. Since round 908 you can also follow a feed of what the server refuses and enforces by
+itself: refused logins, kicks, a muted player's dropped chat, refused trades, and every mute and
+ban (see "Events").
 
 The original game has nothing like this; all of it is OURS. It holds no game rule of its own.
 Every change goes through the same code as the GM console (`internal/gm`): the same checks, the
@@ -14,7 +16,7 @@ a `/block` or a `/devban`, and a kick is a `/kick`. The settings are round 904's
 Code: `server/internal/control` (HTTP, tokens, state file), `server/internal/announce` (the
 notice schedule), `server/internal/settings/fields.go` (the settings by name),
 `server/cmd/server/control.go` (flags and wiring), `server/internal/session/control906.go`
-(the player list).
+(the player list), `server/internal/events` (the event feed, round 908).
 
 ## Turning it on
 
@@ -28,6 +30,7 @@ The API is **off by default**. It listens only when `-control-addr` is set:
 | `-control-state-file` | `OPENSRO_CONTROL_STATE_FILE` | empty (changes are runtime-only) | A JSON file where the API keeps its setting overrides and the notice schedule; see "Persistence". |
 | `-welcome-text` | `OPENSRO_WELCOME_TEXT` | empty (none) | The welcome line each character gets on entering the world. `{name}` becomes the character's name. At most 512 bytes. It is also the registry field `welcome_text`. |
 | `-welcome-as` | `OPENSRO_WELCOME_AS` | `notice` | How the welcome is shown. `notice` is the GM notice's look, but sent to that character only: a "(Notice):" chat line and the banner (0x3026 type 7). `banner` is the OURS big notice 0x00D8 that `OPENSRO_LOGIN_NOTICES` uses. It is also the registry field `welcome_as`. |
+| `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | How many of the newest events the feed (`GET /v1/events`) keeps in memory, 1 to 1,000,000. Each takes a few hundred bytes. A bad value stops the server (exit 2). |
 
 The startup log shows `control API listening (round 906; docs/CONTROL_API.md) addr=... tokens=N
 state_file=...`.
@@ -112,6 +115,7 @@ A length is `{"minutes": N}` (1 to 5,256,000, that is 3650 days, the console's l
 | POST | `/v1/ban` | target (`character`, `account` or `device`), length, `"reason"` (optional) | Account or character: `{"ok":true,"message","punishment":{...}}`. This is the GM `/block`: the login block, the account's connection ended, and a later login refused with the reason and end date. Device: `{"ok":true,"message","device_ban":{...}}`. This is the GM `/devban`: every account on the PC is disconnected, and the PC's logins are refused before the password. | 409 when already blocked or banned, a GM account, a PC a GM is logged in from, or a client without a device id; 404 or 409 for a device tag that matches none or several |
 | DELETE | `/v1/ban`, or POST `/v1/unban` | target. A `device` here may be the tag of an offline device (the console's `/devunban` rule). | `{"ok":true,"message"}` | 409 when not banned |
 | GET | `/v1/bans` | none | `{"accounts":[punishment...],"devices":[device_ban...]}`: every account punishment in force (login blocks, chat bans, trade bans, from the API or the console; newest first) and every device ban in force. | 401 |
+| GET | `/v1/events?after=<id>&boot=<boot>&limit=<n>&wait=<s>` | none | `{"boot","events":[event...],"next","reset","missed"}`, the events after `after`, oldest first. With `wait`, an empty answer waits up to that many seconds for the next event (a long poll). See "Events". | 400 for an unknown parameter or a value out of range; 503 without a feed |
 
 A `punishment` is `{"serial","account_id","account","type":"login|login_inspection|trade|chat","reason","executor","begin","end"}`.
 `end` is `null` for forever. A `device_ban` is
@@ -147,6 +151,124 @@ The registry's `Validate` sets the ranges, and a refusal quotes it, for example
 next kill, a level minimum to the next request. The capacity and inspection apply to the next
 server-list status and the next login, and the per-IP limit to the next login. The welcome
 applies to the next world entry.
+
+## Events (round 908)
+
+The server keeps a feed of what it refuses and enforces on its own, for a tool's panel to show:
+a login it turned away, a connection it ended, a muted player's line it dropped, a trade it
+refused by a ban or an operator's rule, and every mute, ban, unban and kick made with the GM
+console or this API. Each rule adds its event at the one place it refuses or acts, so the feed
+and the game cannot disagree. The feed is OURS.
+
+The feed is a ring in memory of the newest `-control-events-size` events (10,000 by default).
+It fills whether or not the API is on, and a restart empties it.
+
+### Reading it
+
+`GET /v1/events` takes four query parameters, all optional:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `after` | `0` | The last event id you have. The answer holds the events after it. `0` starts at the oldest event the ring holds. `latest` starts at the newest event now, so you get only what happens from here on. |
+| `boot` | none | The `boot` of the page your `after` came from. When it is not this process's boot id, the server has restarted: the answer starts again from the oldest event and sets `reset`. |
+| `limit` | `100` | At most this many events, 1 to 1000. |
+| `wait` | `0` | When nothing is after `after`, wait up to this many seconds (0 to 30) for an event, and answer as soon as one comes. With 0, answer at once. |
+
+The answer:
+
+```json
+{"boot": "9f3c51e07a2d44b8",
+ "events": [{"id": 41, "time": "2026-12-15T10:02:03.512Z", "kind": "chat_dropped", "code": "chat_ban",
+             "action": "chat", "character": "Bram", "account": "bob", "account_id": 2, "ip": "203.0.113.7",
+             "device": "3f9c0a1b2c3d", "until": "2026-12-15T10:30:00Z"}],
+ "next": 41, "reset": false, "missed": 0}
+```
+
+- `boot` is 16 hex characters, new at every start of the server.
+- `next` is the id to send as `after` next time: the last event's id, or your own `after` when
+  there was none.
+- Ids count up from 1 in each process. After a restart they begin at 1 again. That is why a
+  reader keeps `boot` with `next` and sends both. An `after` past the newest id also counts as a
+  restart (`reset`), for a reader that sent no `boot`.
+- `missed` is how many events after your `after` the ring no longer holds: you fell further
+  behind than `-control-events-size`. The page then starts at the oldest event it still holds.
+
+**The loop a tool runs** (one request per connection, no stream or websocket):
+
+```
+next, boot = "latest", ""
+loop:
+    GET /v1/events?after=<next>&boot=<boot>&wait=25
+    show the events; if reset or missed > 0, say that some may be lost
+    next, boot = page.next, page.boot
+```
+
+A long poll answers as soon as an event comes, or with an empty page when the wait ends, so a
+client's timeout only needs to be a few seconds longer than its `wait`. (The server allows the
+answer the wait plus 15 s to be written.) A server that stops ends the waits at once with what
+they have.
+
+### The event
+
+Every event has `id`, `time` (RFC 3339, UTC), `kind` and `code`. The other fields are left out
+when they do not apply:
+
+| Field | Meaning |
+|---|---|
+| `action` | What was refused or dropped (see the kinds). |
+| `character`, `account`, `account_id` | Who. For a refused login, `account` is the name as typed (there may be no such account). |
+| `ip` | The player's address, when known. |
+| `device` | The 12-hex device tag (round 905), never the whole id. |
+| `message` | The text the player was shown, when the server sent text. |
+| `reason` | A punishment's reason: what a blocked player is shown at the login. |
+| `until`, `forever` | A punishment's end, or `forever: true` for one without an end. |
+| `by` | Who acted: `gm:<account>` (the GM console), `control:<token name>` (this API) or `server` (a rule of the server's own). |
+| `serial` | The punishment's or device ban's record number (`GET /v1/bans` shows the same). |
+| `suppressed` | How many events of the same kind and player the rate limit held back since the last one shown. |
+
+An event never holds a password, a token's secret, the text of a chat line or letter, or a
+whole device id.
+
+### The kinds
+
+| `kind` | When | `code` | Other fields |
+|---|---|---|---|
+| `login_refused` | The server refused a login for its own reasons. | `blocked` (an account block), `blocked_other`, `device_banned`, `device_required`, `device_limit`, `ip_limit`, `full`, `inspection`, `already_connected`, `wrong_password_limit` | `account` as typed, `ip`, `device`, `message` (the words OpenSRO's own login reply shows; a client on the original's wire shows its own text for the same code), and for a block `reason` and `until`/`forever` (and `account_id`). |
+| `kicked` | The server ended a connection. | `kick` (a GM's `/ban`, `POST /v1/kick`), `ban` (an account ban of an online player), `device_ban` (every account on a banned PC), `protocol` (the original's own disconnect for a request out of place: a stall leave outside a stall) | `character`, `account`, `ip`, `device`, `by`, `reason`. No `message`: the player's client shows its own "disconnected" box. |
+| `chat_dropped` | A chat-banned player's line was dropped (and answered with 0x3405). | `chat_ban` | `action`: `chat`, `global_chat`, `letter`, `guild_notice`, `academy_notice`, or `stall_name` (the stall opened under the owner's name instead). `until`/`forever`. The client shows its own chat-ban message with the end. |
+| `trade_refused` | A trade-banned player's request was refused (0x3405). | `trade_ban` | `action`: `exchange`, `stall_open`, `stall_enter`. `until`/`forever`. |
+| `rule_refused` | An operator's level minimum or delay (round 904, `GET /v1/settings`) refused an action. | `level_min`, `target_level_min` (the one asked to exchange is too low), `delay` | `action`: `exchange`, `stall`, `global_chat`. `message`: the line the player was shown (none for the global chat's level, whose text the client shows for the code). |
+| `muted`, `unmuted` | A chat ban was set or lifted (`/chatban`, `/unchatban`, `POST /v1/mute`, `/v1/unmute`). | `account` | `account`, `account_id`, `character` (when named by it), `by`; when set: `reason`, `until`/`forever`, `serial`. |
+| `trade_banned`, `trade_unbanned` | A trade ban was set or lifted (`/tradeban`, `/untradeban`). | `account` | As `muted`. |
+| `banned`, `unbanned` | A login block or a device ban was set or lifted (`/block`, `/unblock`, `/devban`, `/devunban`, `POST /v1/ban`, `/v1/unban`), or the server raised the automatic block for wrong passwords (`by: "server"`). | `account` or `device` | As `muted`; a device ban has `device` (the tag), and `character` and `account_id` when it was taken from a character. |
+
+An online player banned this way also gets a `kicked` event (`code: "ban"` or `"device_ban"`)
+after the `banned` one. A refused action (already muted, a GM's account) makes no event; its
+audit line has it.
+
+**Not in the feed:**
+
+- A wrong password. It is the player's own mistake, and anyone can type one for any name. Only
+  the one that reaches `-login-failure-tolerance` is shown, because it closes the connection
+  (`wrong_password_limit`), and so is the automatic block it raises (`banned`, `by: "server"`).
+- A login the server could not decide because the account store failed (`failed`). That is the
+  server's trouble, not a rule.
+- The logout countdown, and a character leaving the world by its own logout or a lost connection.
+- The GM console's other commands, and changes to the settings (the audit lines have those).
+
+**Rate limit.** A muted player who keeps typing, or a client that retries a refused login in a
+loop, must not flood the feed. These kinds show at most one event a minute per key:
+
+| Kind | Key |
+|---|---|
+| `chat_dropped` | the account |
+| `trade_refused` | the account and the action |
+| `rule_refused` | the character, the action and the code |
+| `login_refused` | the code, the account name as typed and the address |
+
+The events held back are counted in the next shown event's `suppressed` and in
+`opensro_control_events_suppressed_total`. When the player stops, the last count is never shown.
+Kicks, mutes, bans and unbans are never held back.
 
 ## Persistence and precedence
 
@@ -217,9 +339,12 @@ Reads write no audit line. Every request, reads included, counts in
 
 - `endpoint` is the route's name: `status`, `settings_get`, `settings_patch`, `players`, `notice`,
   `schedule_get`, `schedule_add`, `schedule_put`, `schedule_delete`, `kick`, `mute`, `unmute`,
-  `ban`, `unban`, `bans`, or `unknown`;
+  `ban`, `unban`, `bans`, `events`, or `unknown`;
 - `result` is `ok`, `bad_request`, `refused`, `unauthorized`, `not_found`, `method_not_allowed`,
   `too_large`, `internal` or `unavailable`.
+
+The event feed counts each event in `opensro_control_events_total{kind}`, and each event the rate
+limit held back in `opensro_control_events_suppressed_total{kind}` (round 908).
 
 ## No TLS
 
@@ -241,7 +366,11 @@ expose the port to the internet.
   - `GET /v1/players` for the address and device tag of each online player;
   - `POST /v1/ban {"device": "<tag>", ...}` or `{"account": ...}` to act on what it sees;
   - `GET /v1/bans` to mirror the ban lists;
-  - `POST /v1/kick` to drop a connection.
+  - `POST /v1/kick` to drop a connection;
+  - `GET /v1/events?after=<next>&boot=<boot>&wait=25` in a loop, to show when the server itself
+    refuses a login, kicks someone, drops a muted player's chat or refuses a trade ("Events").
+    Keep `next` and `boot` from each answer. Give the request a timeout a few seconds longer
+    than the wait: a 20 s timeout with `wait=15`, for example.
   Device tags are the same 12 hex characters as the login line's `device=`.
 - **Errors**: retry only on 500 or 503. A 409 is a final answer from the game's rules. Show its
   message to the operator as it is.
@@ -257,6 +386,7 @@ curl -sS -H "$H" -X POST  -d '{"text":"Vote for us!","every_minutes":60}' http:/
 curl -sS -H "$H" -X POST  -d '{"character":"Aria","minutes":30,"reason":"spam"}' http://127.0.0.1:9470/v1/mute
 curl -sS -H "$H" -X POST  -d '{"account":"bob","forever":true,"reason":"botting"}' http://127.0.0.1:9470/v1/ban
 curl -sS -H "$H" -X POST  -d '{"account":"bob"}' http://127.0.0.1:9470/v1/unban
+curl -sS -H "$H" 'http://127.0.0.1:9470/v1/events?after=latest&wait=25'
 ```
 
 ## Limits
@@ -264,7 +394,9 @@ curl -sS -H "$H" -X POST  -d '{"account":"bob"}' http://127.0.0.1:9470/v1/unban
 - **Clusters (OPEN).** `GET /v1/players` and `GET /v1/status` list and count the characters this
   process holds. In a cluster, characters on another world process are not listed. Run the API
   on the process players enter through. Kicks, bans and notices take the same paths as the GM
-  console's commands there.
+  console's commands there. The event feed, too, holds only this process's events: a chat
+  dropped or a trade refused on another world process is in that process's feed.
+- **The feed is in memory.** A restart empties it, and a reader learns that from `boot`.
 - **No login-time notice board.** The gateway's notice board (0xA104) still answers with an empty
   list. The welcome is sent on world entry.
 - **The 512-byte notice limit** (OURS) applies to the GM `/notice` too, since both use one rule.

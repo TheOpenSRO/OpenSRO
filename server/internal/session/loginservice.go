@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/device"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
@@ -45,6 +47,9 @@ type LoginOutcome struct {
 	// why names a refusal the Ack alone does not tell apart (round 905: the
 	// device rules answer with codes other refusals use too); "" otherwise.
 	why string
+	// block is the punishment or device ban a blocked login was refused for,
+	// when the store said which (round 908: the event's reason and end).
+	block *account.Punishment
 }
 
 // The device refusals' result labels (round 905): the login line's result,
@@ -234,7 +239,45 @@ func (s *LoginService) Login(ctx context.Context, a LoginAttempt) LoginOutcome {
 		lvl = slog.LevelWarn // a store failure, not a rule's refusal
 	}
 	s.logger().Log(ctx, lvl, "login", "account", a.Username, "ip", ipOf(a.Remote), "result", result, "device", a.Device.Tag())
+	s.publishRefusal(a, out, result)
 	return out
+}
+
+// loginEventCodes are the refusals the event feed shows (round 908, OURS):
+// the server's own reasons, by their result label. A wrong password is the
+// player's own mistake and is left out, except the one that reaches the
+// tolerance -- the connection closed and the automatic block raised --
+// which is wrong_password_limit. A store failure ("failed") is the server's
+// trouble, not a rule, and is left out too.
+var loginEventCodes = map[string]bool{"blocked": true, "blocked_other": true, "inspection": true, "already_connected": true,
+	"full": true, "ip_limit": true, resultDeviceRequired: true, resultDeviceBanned: true, resultDeviceLimit: true}
+
+// publishRefusal puts a refused login in the event feed: the account name
+// as typed, the address, the device tag, the code and the words OpenSRO's
+// own login reply shows for it (LegacyReason), and a block's reason and end.
+// At most one a code, name and address a minute (a client retrying in a
+// loop); never the password.
+func (s *LoginService) publishRefusal(a LoginAttempt, out LoginOutcome, result string) {
+	if out.Ack.OK {
+		return
+	}
+	code := result
+	switch {
+	case result == "wrong_password" && out.Close:
+		code = "wrong_password_limit"
+	case !loginEventCodes[result]:
+		return
+	}
+	ip := ipOf(a.Remote)
+	e := events.Event{Kind: events.KindLoginRefused, Code: code, Account: a.Username, IP: ip, Message: LegacyReason(out)}
+	if !a.Device.IsZero() {
+		e.Device = a.Device.Tag()
+	}
+	if out.block != nil {
+		e.Reason, e.AccountID = out.block.Guide, out.block.AccountID
+		e.SetEnd(out.block.EndAt)
+	}
+	events.PublishLimited("login|"+code+"|"+strings.ToLower(a.Username)+"|"+ip, e)
 }
 
 // deviceGate is the device rules a login meets before its password is
@@ -267,8 +310,8 @@ func (s *LoginService) deviceGate(ctx context.Context, dev device.ID, now time.T
 	if reason == "" {
 		reason = DefaultDeviceBanReason
 	}
-	ack := s.blockedAck(account.Punishment{Guide: reason, BeginAt: b.BeginAt, EndAt: b.EndAt})
-	return LoginOutcome{Ack: ack, Close: true, why: resultDeviceBanned}, true
+	p := account.Punishment{Guide: reason, BeginAt: b.BeginAt, EndAt: b.EndAt}
+	return LoginOutcome{Ack: s.blockedAck(p), Close: true, why: resultDeviceBanned, block: &p}, true
 }
 
 // loginResultLabel is a decision's result label: "ok" or the refusal.
@@ -325,7 +368,7 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 	acc, err := s.Accounts.Authenticate(ctx, a.Username, a.Password)
 	switch {
 	case errors.Is(err, account.ErrInvalidCredentials):
-		return s.wrongPassword(ctx, a.Username, now)
+		return s.wrongPassword(ctx, a, now)
 	case errors.Is(err, account.ErrBlocked):
 		// READ: certify result 3 -> `_QueryBlockGuide` -> [2,2,1, reason,
 		// end] (GatewayServer 0x415f46, 0x40dca8); no disconnect follows
@@ -333,9 +376,9 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 		var be *account.BlockedError
 		if !errors.As(err, &be) {
 			// A store that knows no more than "blocked": no end to show.
-			be = &account.BlockedError{Punishment: account.Punishment{BeginAt: now}}
+			return LoginOutcome{Ack: s.blockedAck(account.Punishment{BeginAt: now})}
 		}
-		return LoginOutcome{Ack: s.blockedAck(be.Punishment)}
+		return LoginOutcome{Ack: s.blockedAck(be.Punishment), block: &be.Punishment}
 	case err != nil:
 		// READ: a certify query error is job 3 -> [2,6] (0x415f1b, 0x40dc83).
 		s.logger().Warn("login: the account store failed", "account", a.Username, "err", err)
@@ -405,7 +448,8 @@ func admitRefusal(r admitResult) LoginOutcome {
 // Below the tolerance the connection stays open; the attempt that reaches it
 // clears the count, raises the automatic block and closes (READ 0x4277a5,
 // 0x4071c7).
-func (s *LoginService) wrongPassword(ctx context.Context, name string, now time.Time) LoginOutcome {
+func (s *LoginService) wrongPassword(ctx context.Context, a LoginAttempt, now time.Time) LoginOutcome {
+	name := a.Username
 	max := s.Rules.tolerance()
 	s.mu.Lock()
 	if s.failures == nil {
@@ -437,7 +481,7 @@ func (s *LoginService) wrongPassword(ctx context.Context, name string, now time.
 	out := LoginOutcome{Ack: LoginAck{Code: LoginErrPassword, MaxAttempts: uint32(max), UsedAttempts: uint32(used)}}
 	if last {
 		out.Close = true
-		s.punishAutomatically(ctx, name, now, used)
+		s.punishAutomatically(ctx, a, now, used)
 	}
 	return out
 }
@@ -446,7 +490,8 @@ func (s *LoginService) wrongPassword(ctx context.Context, name string, now time.
 // `EXEC _RegisterAutomatedPunishment '<acct>',1,'<punisher>','<guide>',
 // '<description>',<minutes>` (READ GlobalManager 0x4277a5). A name with no
 // account, or a store that keeps no punishments, gets none.
-func (s *LoginService) punishAutomatically(ctx context.Context, name string, now time.Time, used int) {
+func (s *LoginService) punishAutomatically(ctx context.Context, a LoginAttempt, now time.Time, used int) {
+	name := a.Username
 	minutes := s.Rules.BlockMinutes
 	if minutes <= 0 {
 		return
@@ -477,6 +522,14 @@ func (s *LoginService) punishAutomatically(ctx context.Context, name string, now
 	}
 	s.logger().Info("login: automatic block for wrong passwords", "account", name, "serial", p.Serial,
 		"minutes", minutes, "until", p.EndAt)
+	// Round 908: the server's own ban, in the event feed.
+	e := events.Event{Kind: events.KindBanned, Code: "account", Account: acc.Username, AccountID: acc.ID, IP: ipOf(a.Remote),
+		Reason: p.Guide, By: events.ByServer, Serial: p.Serial}
+	if !a.Device.IsZero() {
+		e.Device = a.Device.Tag()
+	}
+	e.SetEnd(p.EndAt)
+	events.Publish(e)
 }
 
 // blockedAck is [2,2,1, reason, end] for p: the end in the server's local

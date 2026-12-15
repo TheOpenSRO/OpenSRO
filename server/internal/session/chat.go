@@ -308,7 +308,7 @@ func handleChatSend(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	}
 	// Round 840: a chat-banned player's every line is dropped with 0x3405
 	// {0, end} and no result (s:0x4b17ce, before the type is read).
-	if restricted(ctx, sess, RestrictChat) {
+	if restricted(ctx, sess, RestrictChat, restrictedChat, sender.Name) {
 		return nil
 	}
 	fail := func(code uint16, target string) error {
@@ -471,7 +471,7 @@ func handleChatGlobal(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	// Round 840: the global chatting item under a chat ban: 0x3405 {0, end},
 	// nothing used (CGItemExpendable::vslot_307 case 5, s:0x49c0f2; retail's
 	// item-use answer 2 has no counterpart on OpenSRO's global opcode).
-	if restricted(ctx, sess, RestrictChat) {
+	if restricted(ctx, sess, RestrictChat, restrictedGlobalChat, sender.Name) {
 		return nil
 	}
 	fail := func(code uint16) error {
@@ -480,11 +480,14 @@ func handleChatGlobal(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	if req.Message == "" {
 		return fail(ChatErrEmpty)
 	}
-	// Round 904 (OURS rules, settings): the level minimum and the delay.
+	// Round 904 (OURS rules, settings): the level minimum and the delay. The
+	// level's refusal has no line: the client shows its own text for the
+	// code.
 	if belowLevel(sender.Level, settings.Get().GlobalChatMinLevel) {
+		refuseRule(sess, sender, actionGlobalChat, RuleCodeLevel, "")
 		return fail(ChatErrLevelTooLow)
 	}
-	if refuseWait(sess, sender.CharacterID, actionGlobalChat) {
+	if refuseWait(sess, sender, actionGlobalChat) {
 		return fail(RuleErrDelay)
 	}
 	if d.Inv == nil || d.Items == nil {

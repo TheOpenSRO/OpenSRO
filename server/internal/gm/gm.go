@@ -393,11 +393,11 @@ func (d *Deps) Run(ctx context.Context, actor Actor, line string) Result {
 	case "hour":
 		res = d.hour(args)
 	case "ban":
-		res = d.ban(args)
+		res = d.ban(actor, args)
 	case "block":
 		res = d.block(ctx, actor, line, args)
 	case "unblock":
-		res = d.unblock(ctx, args)
+		res = d.unblock(ctx, actor, args)
 	case "blockinfo":
 		res = d.blockInfo(ctx, args)
 	case "device":
@@ -405,17 +405,17 @@ func (d *Deps) Run(ctx context.Context, actor Actor, line string) Result {
 	case "devban":
 		res = d.devBan(ctx, actor, line, args)
 	case "devunban":
-		res = d.devUnban(ctx, args)
+		res = d.devUnban(ctx, actor, args)
 	case "devbans":
 		res = d.devBans(ctx)
 	case "chatban":
 		res = d.restrict(ctx, actor, line, args, chatBan)
 	case "unchatban":
-		res = d.unrestrict(ctx, args, chatBan)
+		res = d.unrestrict(ctx, actor, args, chatBan)
 	case "tradeban":
 		res = d.restrict(ctx, actor, line, args, tradeBan)
 	case "untradeban":
-		res = d.unrestrict(ctx, args, tradeBan)
+		res = d.unrestrict(ctx, actor, args, tradeBan)
 	case "questblock":
 		res = d.questBlock(args)
 	case "jobexp":

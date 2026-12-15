@@ -335,7 +335,7 @@ func (d *ExchangeDeps) request(sess *gateway.Session, data []byte) {
 	fail := func(code uint16) { sendExchange(sess, OpExchangeRequestResult, exchangeResult(code)) }
 	// Round 840: the trade ban first -- 0x3405 {1, end} and no 0xB081 (W1,
 	// s:0x515530).
-	if restricted(context.Background(), sess, RestrictTrade) {
+	if restricted(context.Background(), sess, RestrictTrade, restrictedExchange, me.Name) {
 		return
 	}
 	tid := binary.LittleEndian.Uint32(data)
@@ -356,15 +356,15 @@ func (d *ExchangeDeps) request(sess *gateway.Session, data []byte) {
 	// the asker and the one asked -- and the asker's delay. The reply's code
 	// shows nothing; the service line says why.
 	if min := settings.Get().ExchangeMinLevel; belowLevel(me.Level, min) {
-		serviceLine(sess, levelLine("exchange", min))
+		refuseRule(sess, me, actionExchange, RuleCodeLevel, levelLine("exchange", min))
 		fail(RuleErrLevel)
 		return
 	} else if belowLevel(target.Level, min) {
-		serviceLine(sess, fmt.Sprintf("%s must be level %d or higher to exchange.", target.Name, min))
+		refuseRule(sess, me, actionExchange, RuleCodeTargetLevel, fmt.Sprintf("%s must be level %d or higher to exchange.", target.Name, min))
 		fail(RuleErrLevel)
 		return
 	}
-	if refuseWait(sess, me.CharacterID, actionExchange) {
+	if refuseWait(sess, me, actionExchange) {
 		fail(RuleErrDelay)
 		return
 	}

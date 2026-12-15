@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 )
 
 // RestrictionControl is the session layer's hold on the restriction slots
@@ -40,11 +41,16 @@ type banKind struct {
 	cmd   string // the set command, without the slash
 	what  string // "chat-banned" / "trade-banned"
 	guide string // the default reason
+	// on and off are the event feed's kinds for setting and lifting it
+	// (round 908).
+	on, off string
 }
 
 var (
-	chatBan  = banKind{typ: account.PunishChat, cmd: "chatban", what: "chat-banned", guide: "Chat restricted by a game master."}
-	tradeBan = banKind{typ: account.PunishTrade, cmd: "tradeban", what: "trade-banned", guide: "Trading restricted by a game master."}
+	chatBan = banKind{typ: account.PunishChat, cmd: "chatban", what: "chat-banned", guide: "Chat restricted by a game master.",
+		on: events.KindMuted, off: events.KindUnmuted}
+	tradeBan = banKind{typ: account.PunishTrade, cmd: "tradeban", what: "trade-banned", guide: "Trading restricted by a game master.",
+		on: events.KindTradeBanned, off: events.KindTradeUnbanned}
 )
 
 // restrict puts a chat or trade ban on an account: a punishment of k's type
@@ -70,9 +76,10 @@ func (d *Deps) ChatBan(ctx context.Context, ex Executor, name string, l Length, 
 	return d.restrictAs(ctx, ex, name, l, reason, chatBan)
 }
 
-// ChatUnban is /unchatban's rule (round 906: the control API's unmute).
-func (d *Deps) ChatUnban(ctx context.Context, name string) Result {
-	return d.unrestrictName(ctx, name, chatBan)
+// ChatUnban is /unchatban's rule (round 906: the control API's unmute); ex
+// is who, for the event feed (round 908).
+func (d *Deps) ChatUnban(ctx context.Context, ex Executor, name string) Result {
+	return d.unrestrictName(ctx, ex, name, chatBan)
 }
 
 // restrictAs puts k's ban on the account name names, for ex.
@@ -109,19 +116,20 @@ func (d *Deps) restrictAs(ctx context.Context, ex Executor, name string, l Lengt
 	if d.Restrictions != nil {
 		d.Restrictions.RestrictionsChanged(t.acc.ID)
 	}
+	events.Publish(punishmentEvent(k.on, t, p, ex))
 	return Result{Text: fmt.Sprintf("%s %s %s (#%d): %s", k.what, t, untilText(p), p.Serial, guide)}, p
 }
 
 // unrestrict ends an account's active bans of k's type. Nothing active:
 // refused (the SMC's "[[NOT Blocked Currently]]").
-func (d *Deps) unrestrict(ctx context.Context, args []string, k banKind) Result {
+func (d *Deps) unrestrict(ctx context.Context, actor Actor, args []string, k banKind) Result {
 	if len(args) != 1 {
 		return refuse(fmt.Sprintf("usage: /un%s <character|@account>", k.cmd))
 	}
-	return d.unrestrictName(ctx, args[0], k)
+	return d.unrestrictName(ctx, consoleExecutor(actor, "un"+k.cmd), args[0], k)
 }
 
-func (d *Deps) unrestrictName(ctx context.Context, name string, k banKind) Result {
+func (d *Deps) unrestrictName(ctx context.Context, ex Executor, name string, k banKind) Result {
 	t, errText := d.resolve(ctx, name)
 	if errText != "" {
 		return refuse(errText)
@@ -136,6 +144,7 @@ func (d *Deps) unrestrictName(ctx context.Context, name string, k banKind) Resul
 	if n == 0 {
 		return refuse(fmt.Sprintf("%s is not %s", t, k.what))
 	}
+	events.Publish(liftEvent(k.off, t, ex))
 	return Result{Text: fmt.Sprintf("%s is no longer %s (%d ended)", t, k.what, n)}
 }
 

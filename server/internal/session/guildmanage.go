@@ -121,7 +121,7 @@ func (d guildOpsDeps) handleNotice(ctx context.Context, sess *gateway.Session, e
 	if !ok {
 		return nil
 	}
-	if restricted(ctx, sess, RestrictChat) {
+	if restricted(ctx, sess, RestrictChat, restrictedGuildNotice, e.Name) {
 		return nil
 	}
 	if guild.NoticeQuoteRefused(title) || guild.NoticeQuoteRefused(body) {
