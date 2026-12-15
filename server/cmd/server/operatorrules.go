@@ -96,6 +96,18 @@ func setRuleCatalog(ref any, logger *slog.Logger) {
 	logger.Warn("the reference store cannot look up code names; blocked lists are checked for their form only")
 }
 
+// operatorRulesFromFlags puts the five flags in the registry, which checks
+// them (against the catalog, when one is set).
+func operatorRulesFromFlags() (settings.Settings, error) {
+	return settings.Update(func(s *settings.Settings) {
+		s.BlockedSkills = settings.ParseRefList(*blockedSkills)
+		s.BlockedItems = settings.ParseRefList(*blockedItems)
+		s.BlockedJobs = settings.ParseJobList(*blockedJobs)
+		s.MaxJobsPerIP = *maxJobsPerIP
+		s.MaxJobsPerDevice = *maxJobsPerDevice
+	})
+}
+
 // applyOperatorRules puts the flags in the settings registry, where each
 // request reads them and the control API changes them live. It runs after
 // the bot rules and before the control state file's overrides; an entry the
@@ -109,13 +121,7 @@ func applyOperatorRules(logger *slog.Logger) {
 			logger.Warn(e.name+" is not a number; its default applies unless the flag is given", "err", e.err)
 		}
 	}
-	s, err := settings.Update(func(s *settings.Settings) {
-		s.BlockedSkills = settings.ParseRefList(*blockedSkills)
-		s.BlockedItems = settings.ParseRefList(*blockedItems)
-		s.BlockedJobs = settings.ParseJobList(*blockedJobs)
-		s.MaxJobsPerIP = *maxJobsPerIP
-		s.MaxJobsPerDevice = *maxJobsPerDevice
-	})
+	s, err := operatorRulesFromFlags()
 	if err != nil {
 		logger.Error("operator rules (-blocked-skills, -blocked-items, -blocked-jobs, -max-jobs-per-ip, -max-jobs-per-device)", "err", err)
 		os.Exit(2)
