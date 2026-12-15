@@ -14,14 +14,22 @@ class_name FreePvpUi
 ##   aside meanwhile, and the rows locked (c:0x8822c0);
 ## - 0x3042 kind 2: the bar and the effect stop and the player's line prints
 ##   (c:0x8825d0);
-## - 0xB516 {1}: the mark (SYSTEM_FREEPVP_<team>) over that player, larger
-##   over the player himself; the rows, the names; {2}: the refusal line;
+## - 0xB516 {1}: the mark (SYSTEM_FREEPVP_<team>) over that player, the same
+##   over every player (round 900); the rows, the names; {2}: the refusal
+##   line;
 ## - a teleport: the window closes, the icon is the "on" one again;
 ## - the PK counters: the mini info's PK control.
 
-## The own mark's size over the others' (INFERRED from one frame: the own red
-## mark beside another's blue at about one depth, 1.5 : 1 across).
-const OWN_MARK_SIZE := 1.5
+## Round 900: one mark for everyone. READ c:0x891250: the player himself
+## (ECX the player at 0xeef5ec: c:0x8914fa, 0x891698, 0x891836, 0x8919d4,
+## 0x891b72) and another player (ECX the body found by its uid:
+## c:0x891d5b..0x891d9f) both start the decoration through FUN_009cf960
+## (FUN_00a54020(0, body, id, 1, 0, 0)) with the same ids and nothing
+## else; round 898's 1.5 on the own mark (INFERRED from one frame, where
+## the own mark only stood nearer the camera) is gone. The mark's
+## size and height are its row's and its file's (AuraModel,
+## EfpEffect.file_scale): `*` + (0, 10, 0), the plates 30 x 0.3 = 9 units,
+## their centre (0, 50 - 30, 0) x 0.3 = 6 above that.
 
 var world: Node
 var model := FreePvpNet.Model.new()
@@ -169,7 +177,7 @@ func _on_strip_started(uid: int, seconds: int) -> void:
 	_sync_window()
 	print("FREEPVP change started: %d s toward %d" % [seconds, team])
 	if FreePvpNet.caped(team):
-		_deco(uid, _own_body(), FreePvpNet.change_effect(team), 1.0)
+		_deco(uid, _own_body(), FreePvpNet.change_effect(team))
 
 func _on_strip_cancelled(uid: int, kind: int) -> void:
 	if kind != FreePvpNet.STRIP_KIND_CAPE or uid != _own_uid():
@@ -229,9 +237,9 @@ func update_marks() -> void:
 	if own >= 0 and body != null:
 		seen[own] = true
 		if model.changing and FreePvpNet.caped(model.pending):
-			_deco(own, body, FreePvpNet.change_effect(model.pending), 1.0)
+			_deco(own, body, FreePvpNet.change_effect(model.pending))
 		else:
-			_deco(own, body, FreePvpNet.mark_effect(NetClient.own_cape), OWN_MARK_SIZE)
+			_deco(own, body, FreePvpNet.mark_effect(NetClient.own_cape))
 	var bodies: Dictionary = world.get("_other_bodies")
 	for id in bodies:
 		var b: Node3D = bodies[id]
@@ -239,13 +247,13 @@ func update_marks() -> void:
 			continue
 		var uid := int(id) & 0xffffffff
 		seen[uid] = true
-		_deco(uid, b, FreePvpNet.mark_effect(NetClient.cape_of(uid)), 1.0)
+		_deco(uid, b, FreePvpNet.mark_effect(NetClient.cape_of(uid)))
 	for uid in _decos.keys():
 		if not seen.has(uid):
-			_deco(int(uid), null, "", 1.0)
+			_deco(int(uid), null, "")
 
 ## Puts `effect` (or nothing, "") on `body` for `uid`, replacing what it wore.
-func _deco(uid: int, body: Node3D, effect: String, size: float) -> void:
+func _deco(uid: int, body: Node3D, effect: String) -> void:
 	var had: Dictionary = _decos.get(uid, {})
 	if not had.is_empty():
 		var same: bool = String(had["effect"]) == effect and had.get("host") == body
@@ -268,10 +276,17 @@ func _deco(uid: int, body: Node3D, effect: String, size: float) -> void:
 		var m := AuraModel.spawn(String(row["path"]), body, String(row["bone"]), row["offset"])
 		if m != null:
 			m.name = "FreePvpMark"
-			m.size = size
 			models.append(m)
 	_decos[uid] = {"effect": effect, "models": models, "host": body}
-	print("FREEPVP decoration on %d: %s (%d model(s), size %.1f)" % [uid, effect, models.size(), size])
+	print("FREEPVP decoration on %d: %s (%d model(s))" % [uid, effect, models.size()])
+
+## The AuraModels a uid wears now ([] none; tests and QA, round 900).
+func models_of(uid: int) -> Array:
+	var out: Array = []
+	for m in (_decos.get(uid, {}) as Dictionary).get("models", []):
+		if is_instance_valid(m):
+			out.append(m)
+	return out
 
 ## The effect a uid wears now ("" none; tests and QA).
 func decoration_of(uid: int) -> String:

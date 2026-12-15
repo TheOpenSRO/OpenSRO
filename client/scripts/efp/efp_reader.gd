@@ -20,7 +20,8 @@ class_name EfpReader
 ##
 ## == The tree, and what a renderer reads from it (round 620) ==
 ##
-## EfpFile: version, header_0012 (f32, OPEN), header_0013 (3 ints, OPEN),
+## EfpFile: version, header_0012 (f32: the effect's own scale, READ round 900,
+##   EfpEffect.file_scale_of), header_0013 (3 ints, OPEN),
 ##   root: EfpNode, trailing (bytes after the root the client never reads).
 ##
 ## EfpNode, one emitter. Everything below is per node; children nest.
@@ -144,7 +145,7 @@ static var last_error := ""
 
 class EfpFile:
 	var version: String
-	var header_0012: float = 0.0 ## f32 read when version >= "0012"; OPEN
+	var header_0012: float = 0.0 ## f32 read when version >= "0012": the effect's own scale (round 900, EfpEffect.file_scale_of)
 	var header_0013: PackedInt64Array = PackedInt64Array([0, 0, 0]) ## 3 u32 when >= "0013"; OPEN
 	var root: EfpNode
 	var trailing: int = 0 ## bytes after the root node, never read by the client

@@ -362,6 +362,10 @@ class Template:
 	var kids: PackedInt32Array = PackedInt32Array()
 	var fan: PackedInt32Array = PackedInt32Array()
 	var fan_child := 0
+	## Round 900: the file's own scale (EfpEffect.file_scale_of, READ): the
+	## header f32 of a "0012" or later file, 1 for an older one. Set by
+	## EfpEffect._decode_template; a template built otherwise keeps 1.
+	var file_scale := 1.0
 	## Round 763: the template compiled for the native simulation
 	## (EfpSimNative.native_template: an SrEfpTemplate), made on first use;
 	## `native_tried` once it was tried (a null `native` then: this template

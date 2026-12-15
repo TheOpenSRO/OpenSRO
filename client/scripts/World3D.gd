@@ -15540,7 +15540,17 @@ func _qa_free_pvp_input(kind: String, arg: String) -> String:
 		ev.alt_pressed = ev.pressed
 		Input.parse_input_event(ev)
 		return "altkey:%s (Alt held %s)" % [arg, Input.is_key_pressed(KEY_ALT)]
+	if kind == "wheel":
+		var parts := arg.split(",")
+		var btn := MOUSE_BUTTON_WHEEL_UP if parts[0] == "up" else MOUSE_BUTTON_WHEEL_DOWN
+		var at := get_viewport().get_visible_rect().get_center()
+		for i in (int(parts[1]) if parts.size() > 1 else 1):
+			_qa_push_mouse(at, btn, true)
+			_qa_push_mouse(at, btn, false)
+		return "wheel:%s (camera wanted %.1f)" % [arg, _camera_wanted]
 	_wire_free_pvp()
+	if kind == "frpvpmark":
+		return _qa_free_pvp_marks()
 	var w := _free_pvp_ui.window
 	if kind == "frpvpstate":
 		var names: Array = []
@@ -15578,6 +15588,56 @@ func _qa_free_pvp_input(kind: String, arg: String) -> String:
 		_qa_push_click(centre, MOUSE_BUTTON_LEFT)
 	var hov := get_viewport().gui_get_hovered_control()
 	return "%s:%s at %s (hovered %s, tooltip '%s')" % [kind, arg, centre, hov.get_path() if hov != null else "nothing", target.get_tooltip(Vector2.ZERO)]
+
+## Round 900 (QA): every Free PvP mark measured in the scene, the player's
+## own first: its model's height over the body's foot, each effect's scale
+## (and its file's), the drawn particles' centre over the foot and their
+## largest size (world units), the same on screen (px: the centre's y, the
+## size across), the body's top and foot and its name plate on screen, and
+## the camera's distance.
+func _qa_free_pvp_marks() -> String:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return "frpvpmark: no camera"
+	var bodies := {}
+	if player != null and NetClient.own_character_id >= 0:
+		bodies[NetClient.own_character_id & 0xffffffff] = player
+	for id in _other_bodies:
+		bodies[int(id) & 0xffffffff] = _other_bodies[id]
+	var out: Array = []
+	var right := cam.global_transform.basis.x.normalized()
+	for uid in bodies:
+		var b: Node3D = bodies[uid]
+		if b == null or not is_instance_valid(b) or not b.is_inside_tree():
+			continue
+		var foot := b.global_position
+		var top := foot.y
+		for v in b.find_children("*", "MeshInstance3D", true, false):
+			var mi := v as MeshInstance3D
+			if mi.is_visible_in_tree() and mi.mesh != null and not mi.is_in_group("qa_no_measure") and not (mi.get_parent() is AuraModel):
+				var bx := mi.global_transform * mi.get_aabb()
+				top = maxf(top, bx.end.y)
+		var plate := b.get_node_or_null("Name") as Node3D
+		var line := "%s uid %d: body top %.2f over the foot (screen y foot %.0f top %.0f plate %.0f)" % [
+			"own" if b == player else String(b.get_meta("character_name", "?")), uid, top - foot.y,
+			cam.unproject_position(foot).y, cam.unproject_position(Vector3(foot.x, top, foot.z)).y,
+			cam.unproject_position(plate.global_position).y if plate != null else -1.0]
+		for m in _free_pvp_ui.models_of(uid):
+			var am := m as AuraModel
+			line += "; model %s at %.2f over the foot" % [am.path, am.global_position.y - foot.y]
+			for f in am.ambient_fx:
+				var ef := f as EfpEffect
+				if ef == null or not is_instance_valid(ef):
+					continue
+				var c := ef.particle_extent().get_center()
+				var size := ef.particle_size_max()
+				var a := cam.unproject_position(c - right * size * 0.5)
+				var z := cam.unproject_position(c + right * size * 0.5)
+				line += "; effect %s scale %.3f (file %.3f) drawn %d, centre %.2f over the foot (screen y %.0f), size %.2f (%.0f px)" % [
+					ef.path, ef.effect_scale, ef.file_scale, ef.drawn_particles(), c.y - foot.y,
+					cam.unproject_position(c).y, size, a.distance_to(z)]
+		out.append(line)
+	return "frpvpmark: camera %.1f; %s" % [_camera_current, " | ".join(out)]
 
 ## Round 898: the Free PvP cape's window, marks and lines (FreePvpUi).
 var _free_pvp_ui: FreePvpUi
@@ -20693,13 +20753,15 @@ func _qa_input_step() -> void:
 			else:
 				_qa_input_report = "%s at %s" % [action, sx.get_global_rect().get_center()]
 				_qa_push_click(sx.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-		"frpvp", "frpvphover", "frpvpstate", "altkey":
+		"frpvp", "frpvphover", "frpvpstate", "altkey", "frpvpmark", "wheel":
 			# Round 898 (QA): frpvp:<team> left-clicks the Free PvP window's
 			# row (1..5), Cancel (0) or its bar (bar); frpvphover:<same>
 			# moves the mouse there; frpvpstate reports the cape, the window,
 			# the decorations and the names drawn; altkey:down / altkey:up
 			# holds Alt as the OS does (Input's own state, which a click on
-			# a player reads).
+			# a player reads). Round 900: frpvpmark measures every mark in the
+			# scene (_qa_free_pvp_marks); wheel:up,<n> / wheel:down,<n> turns
+			# the mouse wheel over the world n notches (the camera's zoom).
 			_qa_input_report = _qa_free_pvp_input(kind, arg)
 		"actionslot":
 			# Round 839: right click the action window's button for that

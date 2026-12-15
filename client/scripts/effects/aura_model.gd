@@ -36,7 +36,8 @@ class_name AuraModel
 ## the guild war mark (`map\guild\guild_war_mark.efp` at 0,3,0), the
 ## helper mark, the capture mark, the trade job shields, the quest marks
 ## (QuestMarks draws those apart). Before, a mesh-less one drew nothing. The
-## entries placed at an offset in the object's frame (mode 1) play here; a
+## entries placed at an offset in the object's frame (mode 1) play here,
+## at their file's own scale (round 900, EfpEffect.file_scale); a
 ## bone's (mode 0: the sword blades, the hawks, the stones) and a night-only
 ## one do not (OURS, as QuestMarks leaves them out; mode 0 here is OPEN).
 ##
@@ -72,9 +73,6 @@ var path := ""
 var host: Node3D = null
 var bone := ""
 var offset := Vector3.ZERO
-## Round 898: a size over the row's own (the Free PvP mark is drawn larger
-## on the player himself); 1.0 for every other model.
-var size := 1.0
 var model: Node3D = null
 ## Round 862: the ambient effects playing on the model.
 var ambient_fx: Array = []
@@ -166,6 +164,10 @@ func _play_ambient(t: Node3D) -> void:
 		if fx == null or not (fx is EfpEffect):
 			continue
 		var ef := fx as EfpEffect
+		# Round 900 (READ, EfpEffect.file_scale): drawn at its file's own
+		# scale, as every retail effect is. The Free PvP mark's file holds
+		# 0.3: rounds 898-899 drew its 30-unit plates whole.
+		ef.effect_scale = ef.file_scale
 		ef.loop = true
 		ef.auto_free = false
 		SkillEffects.attach(ef, model, "none", e[1])
@@ -231,8 +233,6 @@ func _place() -> void:
 		global_transform = host.global_transform * Transform3D(Basis.IDENTITY, offset + lift)
 	else:
 		return
-	if size != 1.0:
-		global_transform = global_transform.scaled_local(Vector3.ONE * size)
 
 ## The buff ended: the model goes.
 func release() -> void:
