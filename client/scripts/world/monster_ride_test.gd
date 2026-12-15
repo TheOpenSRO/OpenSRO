@@ -11,6 +11,9 @@ extends SceneTree
 ## NEGATIVE (by construction): against v0.1.569 MonsterRide does not exist and
 ## the suite stops at its first check; with _ride_mirror emptied the mirror
 ## checks fail; without the _play_once hook the ride stays on its stand.
+## Round 903: a champion's (and a clone's) die model is built at the body's
+## own material slot; NEGATIVE at c8106044: the champion's and the clone's die
+## model came out at slot 0 (2 failures).
 
 var _failures := 0
 
@@ -40,6 +43,7 @@ func _initialize() -> void:
 		_test_dummy(world)
 		_test_mirror(world)
 		_test_death(world)
+		_test_death_slot(world)
 		_test_free(world)
 		root.remove_child(world)
 		world.free()
@@ -86,7 +90,7 @@ func _test_rules() -> void:
 
 const MODELS := {
 	"MOB_RIDER": "syn\\rider.bsr", "MOB_FIXED": "syn\\stand.bsr", "MOB_DUMMY": "syn\\stand.bsr",
-	"MOB_DIES": "syn\\body.bsr", "MOB_KEEPS": "syn\\body.bsr",
+	"MOB_DIES": "syn\\body.bsr", "MOB_KEEPS": "syn\\body.bsr", "MOB_DIES_CLON": "syn\\body.bsr",
 }
 ## Each model's action types, and whether it has a saddle bone.
 const TYPES := {
@@ -136,7 +140,10 @@ func _make_world() -> Node:
 		"MOB_DUMMY": _rec("res\\syn\\devil.bsr", SoundTable.RIDE_DUMMY),
 		"MOB_DIES": _rec("", SoundTable.RIDE_NONE, "res\\syn\\body_die.bsr"),
 		"MOB_KEEPS": _rec("", SoundTable.RIDE_NONE, "res\\syn\\body_die.bsr"),
+		"MOB_DIES_CLON": _rec("", SoundTable.RIDE_NONE, "res\\syn\\body_die.bsr"),
 	})
+	# Round 903: a clone row (TextureType 1, slot 1).
+	world.set("_monster_texture_by_code", {"MOB_DIES_CLON": 1})
 	root.add_child(world)
 	return world
 
@@ -147,7 +154,8 @@ func _model(path: String) -> SkinnedBsrAssembler.AssembledCharacter:
 	skel.add_bone("root")
 	skel.add_bone("b1")
 	skel.set_bone_parent(1, 0)
-	if path.begins_with("res\\syn\\tiger"):
+	var model := MonsterDraw.model_of_key(path)
+	if model.begins_with("res\\syn\\tiger"):
 		skel.add_bone("saddle")
 		skel.set_bone_parent(2, 0)
 		skel.set_bone_rest(2, Transform3D(Basis(), Vector3(0, 5, 0)))
@@ -159,7 +167,7 @@ func _model(path: String) -> SkinnedBsrAssembler.AssembledCharacter:
 	a.skeleton = skel
 	var parsed := BsrReader.ParsedObject.new()
 	var entries: Array = []
-	for t in TYPES.get(path, [0]):
+	for t in TYPES.get(model, [0]):
 		var e := BsrReader.AnimationEntry.new()
 		e.action_type = int(t)
 		e.path = "%s#%d" % [path, int(t)]
@@ -190,9 +198,10 @@ func _clip(t: int) -> BanReader.ParsedAnimation:
 	clip.bones.append(track)
 	return clip
 
-func _spawn(world: Node, id: int, code: String) -> Node3D:
+func _spawn(world: Node, id: int, code: String, rarity := 0) -> Node3D:
 	var snap := CombatNet.MonsterSnapshot.new()
 	snap.monster_id = id
+	snap.rarity = rarity
 	snap.code_name = code
 	snap.monster_name = code
 	snap.hp = 10
@@ -294,6 +303,25 @@ func _test_death(world: Node) -> void:
 	world.call("_dead_flash_start")
 	var flash: ColorRect = world.get("_dead_flash")
 	_check(flash != null and is_instance_valid(flash), "DEFFECT_FLASH puts a white layer over the screen")
+
+## Round 903: the die model is drawn at the body's own material slot (READ,
+## World3D._monster_die_key): a champion's corpse keeps the champion material
+## (slot 2), a clone's its clone one (1), a normal one slot 0.
+func _test_death_slot(world: Node) -> void:
+	world.set("_monster_decay_ms_by_code", {"MOB_DIES": 5000, "MOB_DIES_CLON": 5000})
+	world.set("_die_model_option", true)
+	var assembled: Dictionary = world.get("_monster_assembled")
+	var cases := [[6, "MOB_DIES", 1, 2, "a champion"], [7, "MOB_DIES_CLON", 0, 1, "a clone"], [8, "MOB_DIES", 0, 0, "a normal monster"]]
+	for c in cases:
+		_spawn(world, int(c[0]), String(c[1]), int(c[2]))
+		var body_model := String(((assembled.get(int(c[0])) as SkinnedBsrAssembler.AssembledCharacter).animation_cache.values()[0] as Object).get_meta("test_model", ""))
+		world.call("_begin_monster_death", int(c[0]))
+		var now: SkinnedBsrAssembler.AssembledCharacter = assembled.get(int(c[0]))
+		var key := String((now.animation_cache.values()[0] as Object).get_meta("test_model", "")) if now != null and not now.animation_cache.is_empty() else ""
+		_check(MonsterDraw.slot_of_key(body_model) == int(c[3]) and MonsterDraw.model_of_key(key) == "res\\syn\\body_die.bsr"
+			and MonsterDraw.slot_of_key(key) == int(c[3]),
+			"%s's body (%s) dies as its die model at the same material slot %d (got %s)" % [c[4], body_model, int(c[3]), key])
+	_check(world.call("_monster_die_key", "", "syn\\body.bsr") == "", "no die model, no key")
 
 func _test_free(world: Node) -> void:
 	var r := _ride_of(world, 1)

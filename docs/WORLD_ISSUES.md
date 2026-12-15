@@ -7483,6 +7483,62 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-third round: a champion's corpse keeps its champion look (die model at the body's material slot, lane R, client only)
+
+The user on v0.1.669: "when I kill a champion mangyang it's champion texture changes to a
+non-champion texture. it doesn't seem to happen with other mobs."
+
+- **Cause (World3D.gd before, c8106044).** Since round 809 a monster whose skilleffect.txt
+  `characterInfo` row names a Die Bsr (column 5, `SoundTable.CharacterInfo.die_bsr`) falls as that
+  second body (`_swap_to_die_model`). Its template was requested and instanced under the bare die
+  path: `_build_monster_body` preloaded `_monster_templates.request(char_rec.die_bsr, ...)`
+  (World3D.gd:32470-32473) and `_swap_to_die_model` took `_monster_templates.instance(rec.die_bsr,
+  ...)` (World3D.gd:33167-33170). A template key without `|m<slot>` is slot 0
+  (`MonsterDraw.slot_of_key`), so the die model always drew its first material, while the living
+  body draws the slot from its TextureType (characterdata column 93) and its rank
+  (`NpcTableReader.texture_slot`: a champion's 0/1 becomes 2). Data path of the report:
+  MOB_CH_MANGNYANG -> `res\mob\common\mangnyang_die.bsr`, whose materials are
+  `0 = prim\mtrl\mob\china\mangnyang.bmt`, `2 = prim\mtrl\mob\china\mangnyang_champ.bmt`; the
+  corpse came out at slot 0, the plain one. Species without a die model never swap, which is why
+  other monsters kept their look.
+- **READ (sro_client.exe).** The slot lives on the body's animation object: CICMonster's setup
+  stores it at +8 of the object at +0x9c (0x9d39e1 `mov [ecx+0x8],eax`, after the champion step's
+  `mov eax,2` at 0x9d39b2). Every model load on that object takes the slot from there
+  (CCObjAnimation FUN_00a5b4b0, 0xa5b4c9 `mov ecx,[edi+0x8]` -> FUN_009ef2f0). The DEAD state's
+  enter (FUN_00a59cc0) loads the die model on the same object (0xa59d70 -> FUN_009c4ec0(die, 1) ->
+  FUN_00a5b4b0) and reapplies the scale (0xa59d76-0xa59d81); the unload (CCObjAnimation vslot_001,
+  0xa5b480) clears +4 and +0xc only, never +8. So the die model loads at the body's own slot.
+- **MEASURED on the original:** a champion Mangyang (rank shown as Champion; the dark,
+  brown-banded straw look) killed by a player: through the fall and lying in pieces on the ground,
+  the corpse keeps the same dark banded look until it fades out a few seconds later, while a
+  plain Mangyang beside it shows the light straw with red bands.
+- **MEASURED (Data.pk2/Media.pk2):** 53 characterInfo rows name a die model, used by 67 monster
+  codes (own row or Org). Die models with more than slot 0: tombstone_die, hyungno_die, planar_die
+  and soldierearthghost_die 0/1/2; mangnyang_die and penon_f_die 0/2; harsapheth, aker and heron
+  0/1. penon_w, bonesoldier, bonehunter, bonemage, whitesnake, osiris, sekhmet, isis, yuno,
+  ghost_wreck and togui_doll's die models carry slot 0 only, so their champions fall in slot 0 in
+  both clients (`material_for_slot` falls back to 0).
+- **The fix (general, every die model and every slot).** `_monster_die_key(die_bsr, body_key)`
+  (World3D.gd:32799) is the die path at the body's own slot (`MonsterDraw.template_key(die,
+  slot_of_key(body key))`); the preload (World3D.gd:32470) and the swap (World3D.gd:33187) both use
+  it, so a champion's corpse is slot 2 and a clone's (TextureType 1) slot 1. The swap's log line
+  now names the material. No cost change: the same assembler builds the die model, keyed by slot
+  (one more template only for a species seen at two slots).
+- **Test** (`world/monster_ride_test.gd`, `_test_death_slot`): synthetic MOB_DIES (rank 1, slot 2;
+  rank 0, slot 0) and MOB_DIES_CLON (TextureType 1, slot 1) bodies die; the die template's slot
+  must equal the body's and its model must be the die .bsr; an empty die path gives no key.
+  NEGATIVE at c8106044: the champion's and the clone's die model came out at slot 0 (2 failures).
+- **QA, real input, lane server with every Mangyang nest a champion nest** (qa_shot, the player
+  clicking (QA_FIGHT) or attacking (QA_ATTACK, one kill)): before (c8106044) every champion died
+  as `res\mob\common\mangnyang_die.bsr (material prim\mtrl\mob\china\mangnyang.bmt)`, 21 of 21,
+  the pieces on the ground light straw with red bands beside dark living champions; after, `dies
+  as res\mob\common\mangnyang_die.bsr|m2 (material prim\mtrl\mob\china\mangnyang_champ.bmt)`, 26
+  of 26, the falling pieces dark and banded like the living body. Frames and logs on the render
+  box: `/var/tmp/r903r/qa/` (sheet_before.png, sheet_after.png).
+- **Gates:** `check` 1200 scripts and 9 scenes ALL LOAD, `tests` "ran 461 suite(s), 0 failing".
+- **OPEN:** the original's look for a second champion species with a die model (Tombstone,
+  Hyungno) was not measured; READ says the same slot path applies to every species.
+
 ## Nine-hundred-and-second round: the character list without a database query per skill (lane Q, server only)
 
 The user on v0.1.667: the character list takes 1-3 s to appear after login.
