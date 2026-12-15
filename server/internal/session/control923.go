@@ -21,7 +21,15 @@ func ControlLive(hub *world.Hub) func(characterID int64) (control.LiveCharacter,
 			if e.Session == nil || e.CharacterID != characterID {
 				continue
 			}
-			lv := control.LiveCharacter{Zone: e.Zone, Region: regionOf(e), X: e.Pos.X, Y: e.Pos.Y, Z: e.Pos.Z, Level: e.Level,
+			// The zone label the character was given (the one a position
+			// save writes, so the live answer and the stored one agree);
+			// the hub's bucket when there is none (under -full-map the
+			// bucket is "world" for every framed label).
+			zone := e.Zone
+			if p, ok := placeOf(e.Session); ok && p.zone != "" {
+				zone = p.zone
+			}
+			lv := control.LiveCharacter{Zone: zone, Region: regionOf(e), X: e.Pos.X, Y: e.Pos.Y, Z: e.Pos.Z, Level: e.Level,
 				Dead: e.Life == world.LifeDead}
 			if t := carriedMana.Load(); t != nil {
 				lv.MP, lv.HasMP = t.Peek(characterID)

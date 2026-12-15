@@ -625,7 +625,20 @@ func TestControl923NoSecretsAuditMetrics(t *testing.T) {
 			t.Errorf("opensro_control_requests_total{%s,ok} %v", ep, n)
 		}
 	}
-
+	// A 404 counts as not_found, a 400 as bad_request.
+	nf, br := countMetric(t, "character", "not_found"), countMetric(t, "character", "bad_request")
+	if code, _ := f.get("/v1/characters/Nobody923"); code != 404 {
+		t.Fatalf("unknown character: %d", code)
+	}
+	if code, _ := f.get("/v1/characters/Aria?x=1"); code != 400 {
+		t.Fatalf("a parameter on a character: %d", code)
+	}
+	if n := countMetric(t, "character", "not_found"); n != nf+1 {
+		t.Errorf("not_found %v, want %v", n, nf+1)
+	}
+	if n := countMetric(t, "character", "bad_request"); n != br+1 {
+		t.Errorf("bad_request %v, want %v", n, br+1)
+	}
 }
 
 // Reads change nothing: an account with a starting silk grant waiting is

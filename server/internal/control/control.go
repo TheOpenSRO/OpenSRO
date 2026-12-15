@@ -318,6 +318,8 @@ func (s *Server) serve(e endpoint) http.Handler {
 				switch {
 				case ae.status == http.StatusConflict:
 					result = "refused"
+				case ae.status == http.StatusNotFound:
+					result = "not_found"
 				case ae.status < 500:
 					result = "bad_request"
 				default:
