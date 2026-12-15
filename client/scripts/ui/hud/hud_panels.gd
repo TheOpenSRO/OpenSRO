@@ -2356,7 +2356,7 @@ func show_revive_prompt(line: String, level: int = 0) -> void:
 	_qa_print_buttons(box, "REVIVE")
 
 ## The resurrection offer's node name (round 874).
-const RESURRECT_OFFER := "ResurrectOffer"
+const RESURRECT_OFFER := "ResurrectOffer" # BotActions.RESURRECT_OFFER names the same node
 
 ## The resurrection offer was answered: true accepts (0x3080 {01, 01}).
 signal resurrect_answered(accept: bool)

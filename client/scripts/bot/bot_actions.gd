@@ -11,6 +11,10 @@ class_name BotActions
 
 const NOT_OWN := "not this client's character"
 const DEAD := "the character is dead"
+## The resurrection offer's box in the HUD: HudPanels.RESURRECT_OFFER, spelled
+## here because HudPanels needs the NetClient autoload and a headless test of
+## the table has none.
+const RESURRECT_OFFER := "ResurrectOffer"
 
 static func _not_own(net, r: Dictionary) -> bool:
 	return String(r.get("name", "")) != String(net.current_character_name)
@@ -220,7 +224,7 @@ static func revive(w, _net, r: Dictionary) -> String:
 static func answer(w, net, r: Dictionary) -> String:
 	var hud = w._hud_panels
 	var invited := int(net.party.pending_kind) != 0
-	var offer = hud.get_node_or_null(HudPanels.RESURRECT_OFFER) if hud != null else null
+	var offer = hud.get_node_or_null(RESURRECT_OFFER) if hud != null else null
 	if bool(r["party_no"]):
 		if not invited:
 			return "no party invitation is waiting"
