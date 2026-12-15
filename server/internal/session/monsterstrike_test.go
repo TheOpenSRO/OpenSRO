@@ -113,11 +113,18 @@ func (c *strikeClient) write(t *testing.T, opcode uint16, data []byte) {
 func (c *strikeClient) read(t *testing.T) *proto.Packet {
 	t.Helper()
 	c.conn.SetReadDeadline(time.Now().Add(3 * time.Second))
-	p, err := proto.Read(c.r, nil, nil)
-	if err != nil {
-		t.Fatalf("%s: Read: %v", c.name, err)
+	for {
+		p, err := proto.Read(c.r, nil, nil)
+		if err != nil {
+			t.Fatalf("%s: Read: %v", c.name, err)
+		}
+		// Round 909: a kill's life-state change (broadcastLife) comes ahead
+		// of the attack's result; life909_test.go reads it.
+		if isLifeState(p) {
+			continue
+		}
+		return p
 	}
-	return p
 }
 
 // readUntil reads packets for up to d and returns them all, up to and

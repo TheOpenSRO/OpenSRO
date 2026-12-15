@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_test_layout()
 	_test_motion()
 	_test_create()
+	_test_aspect()
 	var world_script := load("res://scripts/World3D.gd") as GDScript
 	var ok := world_script != null and world_script.can_instantiate()
 	_check(ok, "World3D compiles")
@@ -97,6 +98,22 @@ func _test_layout() -> void:
 	_check(DamageText.sprites_of(DamageText.Art.CRITICAL, 0).size() == 1, "a critical of 0: the word alone")
 	_check(_approx(DamageText.ART_SCALE[DamageText.Art.BLOCK], 2.0) and _approx(DamageText.ART_SCALE[DamageText.Art.NUMBER], 1.0),
 		"the words of a block or a resist draw at scale 2.0, the rest at 1.0")
+
+## Round 909 (OURS, the user's request): a number keeps its own shape at any
+## window size -- both axes by height / 1200 -- and the original's size at a
+## 4:3 view, where its width / 1600 and height / 1200 agree.
+func _test_aspect() -> void:
+	for view in [Vector2(1280, 1024), Vector2(1920, 1080), Vector2(960, 1080), Vector2(1600, 600), Vector2(640, 1000)]:
+		var k := DamageText.sprite_scale(view, DamageText.Art.NUMBER)
+		var digit := Vector2(24.0 * k.x, 40.0 * k.y)
+		_check(_approx(k.x, k.y) and _approx(digit.x / digit.y, 0.6),
+			"%dx%d: a digit keeps 24:40 (%.2f x %.2f)" % [int(view.x), int(view.y), digit.x, digit.y])
+		_check(_approx(k.y, view.y / 1200.0), "%dx%d: its scale is the height's (%.4f)" % [int(view.x), int(view.y), k.y])
+	var four3 := DamageText.sprite_scale(Vector2(1024, 768), DamageText.Art.NUMBER)
+	_check(_approx(four3.x, 1024.0 / 1600.0) and _approx(four3.y, 768.0 / 1200.0),
+		"at 4:3 the same as the original's width / 1600 and height / 1200 (%s)" % four3)
+	var wide := DamageText.sprite_scale(Vector2(1600, 600), DamageText.Art.BLOCK)
+	_check(_approx(wide.x, 1.0) and _approx(wide.y, 1.0), "a block word at 2.0 in a 1600 x 600 view: 1.0 both ways (%s)" % wide)
 
 func _test_motion() -> void:
 	_check(_approx(DamageText.rise_at(0.0), 0.0) and _approx(DamageText.rise_at(0.5), 25.0)

@@ -82,8 +82,17 @@ Reference screen 1600 x 1200: `CIDamageText::vslot_009` (0xa465a0) sets `+0x164 
 width / 1600` (0xde54c8) and `+0x168 = scale * height / 1200` (0xde54c0); `FUN_004f9cd0()+0x24`
 is the width and `+0x28` the height (READ: the centring at funcs_010 68080, `w/2 - 150`,
 `h/2 - 72`). `FUN_00a626f0` places each sprite at the projected anchor plus `pos * (+0x164,
-+0x168)` with size `size * (+0x164, +0x168)`. At 1280 x 720 a plain digit is 19 x 24 pixels
-(x and y scale differently off 4:3 -- as retail does).
++0x168)` with size `size * (+0x164, +0x168)`. So the original's digits stretch with the
+window's shape: x and y scale differently off 4:3 (at 1280 x 720 a plain digit would be 19 x 24
+pixels). Its window takes only the adapter's listed modes, never a free resize.
+
+**OpenSRO differs on purpose (round 909, OURS, the user's request).** This client's window can
+be dragged to any shape, and the numbers squashed with it. Both axes now scale by `height /
+1200` (`DamageText.sprite_scale`), so a number keeps its own 24:40 shape at any window size; the
+height follows the camera's vertical field of view, so a number keeps its size against the
+bodies it floats over. At a 4:3 window this is the original's size exactly (width / 1600 ==
+height / 1200). A plain digit is 20.5 x 34.1 pixels at 1280 x 1024, 21.6 x 36 at 1920 x 1080 and
+12 x 20 at 1600 x 600.
 
 | sprite | size (ref px) | place | source |
 |---|---|---|---|

@@ -785,6 +785,28 @@ and **4** (body mode) are new entries in it.
 extra `chardata+5` byte when `kind == 4 && value == 1` — body mode set to
 `BODYMODE_HWAN`. The special case *is* berserk.
 
+### Kind 0, the life state, wired (round 909)
+
+READ: `CGObjChar::SetLifeState` (`s:0x4a9c80`) broadcasts on the two changes
+1 -> 2 (a death) and 2 -> 1 (a revive) only, the new state as the value
+(`push ebx; xor ebx,ebx` at `s:0x4a9caa`). `GObjPC::Revive(1)` sets the life
+state FIRST, then the body mode (the `deadstate.go` header), so a revive in
+place reaches the view as kind 0 value 1 before kind 4 value 0. The client's
+handler (`c:0x8a80a0` case 0) stores the value at `+0x271`; for 1 it clears
+`+0x2a8` and the body's states (`FUN_009c9920(0, 0)` and `(3, 0)`; INFERRED:
+back to its stand), for 2 it arms the object's timer `0xe` at 5000 ms, and for
+its own player also `FUN_0084ab10(1)`.
+
+OpenSRO sends it from `markDead`, `reviveWith` and `reviveByScroll`
+(`broadcastLife`, `server/internal/session/motion.go`), to the view and the
+character's own client. Before round 909 nothing told a viewer a player had
+died: the killer's client drew a hit reaction for the killing blow and left
+the body standing (the user's report). The client keeps the value per player
+in view (`NetClient.user_lives`, also from the spawn record's life byte) and
+World3D lays a body down in its die clip (type 4, held on its last frame) at a
+drawn killing blow, or on value 2 when no blow was drawn within 1.5 s (OURS),
+and stands it on value 1.
+
 ## `AJStateChanger`'s record, and what kind 1 is not (round 446)
 
 Chasing the one unidentified `0x30bf` kind — **1**, passed by `FUN_004b1480` and

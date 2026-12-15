@@ -79,6 +79,9 @@ func build_academy(builder: UiBuilder, markup: String, caption_key: String = "UI
 	sml.position = Vector2(30, 65)
 	sml.size = Vector2(box.x - 60, box.y - 122)
 	sml.set_markup(markup)
+	# Round 909: a CIFMessageBox drags by its top band (PartyMatchBox's
+	# add_drag_strip has the READ) -- the rebirth question among them.
+	add_drag_strip()
 	confirmed.connect(func() -> void: yes.emit())
 	declined.connect(func() -> void: no.emit())
 	return true

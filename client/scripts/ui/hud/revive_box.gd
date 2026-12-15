@@ -105,6 +105,10 @@ func build_revive(builder: UiBuilder, level: int) -> bool:
 	if second != null:
 		second.name = "ReviveHere" if here else "ReviveHelp"
 		second.pressed.connect(press_second)
+	# Round 909: the box drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ); each death opens a new one
+	# at place_on's point.
+	add_drag_strip()
 	return true
 
 ## The second button (FUN_0063b8b0's result 0): the present point at max
@@ -187,6 +191,8 @@ func build_offer(builder: UiBuilder, kind: int) -> bool:
 	if certify != null:
 		certify.visible = false
 	second_option = 0
+	# Round 909: it drags too (a CIFMessageBox, add_drag_strip).
+	add_drag_strip()
 	return true
 
 ## The `<sml2>` element of a table string, without what the archive put

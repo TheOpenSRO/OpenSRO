@@ -383,6 +383,9 @@ func markDead(deps strikeDeps, characterID int64, now time.Time) bool {
 	changed := deps.hub.SetLifeState(characterID, world.LifeAlive, world.LifeDead, now)
 	if changed {
 		metrics.PlayerDeath()
+		// Round 909: the view hears the death (0x30BF kind 0 value 2,
+		// CGObjChar::SetLifeState s:0x4a9caa; broadcastLife).
+		broadcastLife(deps.hub, characterID, LifeValueDead)
 	}
 	if deps.potions != nil {
 		deps.potions.drop(characterID)
@@ -517,6 +520,10 @@ func reviveWith(ctx context.Context, chars character.Store, mp *mana.Tracker, hu
 	academyRevived(ctx, characterID)
 	// Round 897 (pk.go): Revive's relation-map step.
 	pkRevived(hub, characterID)
+	// Round 909: the view hears the revive (0x30BF kind 0 value 1,
+	// s:0x4a9caa; broadcastLife). Sent once the revive has held -- a store
+	// failure above put the state back and said nothing.
+	broadcastLife(hub, characterID, LifeValueAlive)
 	return c, mpNow, nil
 }
 

@@ -11292,8 +11292,13 @@ func _damage_text(body: Node3D, art: int, amount: int, on_player: bool, by_me: b
 	# screen, so a frame crop can be aimed at it. Off in real play.
 	if _qa_attacking or _qa_damage_text:
 		var sp = number.screen_point()
-		print("World3D: FLOAT %d art %d over %s at screen %s" % [amount, art, body.name,
-			"%.0f,%.0f" % [(sp as Vector2).x, (sp as Vector2).y] if sp != null else "off-screen"])
+		# Round 909: and the sprites' scale (x, y) in this view -- equal
+		# axes at any window size (DamageText.sprite_scale).
+		var view := get_viewport().get_visible_rect().size
+		var k := DamageText.sprite_scale(view, art)
+		print("World3D: FLOAT %d art %d over %s at screen %s view %dx%d scale %.4f,%.4f digit %.1fx%.1f" % [amount, art, body.name,
+			"%.0f,%.0f" % [(sp as Vector2).x, (sp as Vector2).y] if sp != null else "off-screen",
+			int(view.x), int(view.y), k.x, k.y, 24.0 * k.x, 40.0 * k.y])
 
 ## The number of one hit-block entry (SkillHits.Hit) on `body`.
 func _damage_text_of_hit(body: Node3D, hit: SkillHits.Hit, on_player: bool, by_me: bool) -> void:
@@ -15954,6 +15959,7 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 	var body_ref: WeakRef = weakref(body) if body != null else null
 	var dmg := result.monster_damage
 	var crit := result.player_critical
+	var killed := result.monster_died
 	_after(lands_after, func() -> void:
 		var b = body_ref.get_ref() if body_ref != null else null
 		if b == null or not is_instance_valid(b):
@@ -15963,6 +15969,10 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 		_own_blow_shake(crit)
 		if kind == JobPvpNet.TARGET_COS:
 			_cos_play(id, BsrReader.AnimationEntry.TYPE_HIT)
+		elif killed:
+			# Round 909: the killing blow fells them (the death bit's state
+			# 1, FUN_00a49290) -- the winner sees the body go down.
+			_fall_other(id, "this player's killing blow")
 		else:
 			_play_other_hit(id))
 
@@ -16028,7 +16038,10 @@ func _on_player_struck(d: Dictionary) -> void:
 	var vb = _other_bodies.get(victim)
 	if vb != null and is_instance_valid(vb) and int(d["damage"]) > 0:
 		_damage_text(vb, _number_art(bool(d["critical"])), int(d["damage"]), true, false)
-	if int(d["damage"]) > 0 or bool(d["died"]):
+	if bool(d["died"]):
+		# Round 909: the killing blow fells them.
+		_fall_other(victim, "player %d's killing blow" % attacker)
+	elif int(d["damage"]) > 0:
 		_play_other_hit(victim)
 
 ## 0x34D5 (UI_SAFETRADE c:0x891080): the board's safe-trade entry up or
@@ -17320,6 +17333,9 @@ func _land_skill_hit(t: SkillHits.Target, hit: SkillHits.Hit, h: int, hits: Skil
 			if assembled != null:
 				_audio_mark_hit(assembled.skeleton, hit.critical())
 			_play_monster_action(id, BsrReader.AnimationEntry.TYPE_HIT)
+	elif hit.died and body != player:
+		# Round 909: a skill's killing hit fells another player too.
+		_fall_other(id, "a skill's killing hit")
 	if hit.kind == SkillHits.KIND_KNOCKDOWN or hit.kind == SkillHits.KIND_KNOCKBACK:
 		var to := _region_point_world(hit.region, hit.point, body.global_position.y)
 		if hit.kind == SkillHits.KIND_KNOCKBACK:
@@ -19096,6 +19112,8 @@ func _teleport_local(lx: float, lz: float) -> bool:
 #   hit:<x>,<y>         list every shown Control that would take a press there
 #                       (round 850: a world click a window swallowed)
 #   playerclick:<name>  left click the middle of that player's body (round 839)
+#   bodypose:<name>     that player's body (or "self"): dead, its clip, held,
+#                       its head bone's height over its feet (round 909)
 #   monsterclick[:<name>]  left click the middle of the nearest drawn monster
 #                       (its plate holding <name>; round 873)
 #   groundclick:<dx>,<dz>  left click the ground that far (world units) from
@@ -20430,6 +20448,12 @@ func _qa_input_step() -> void:
 				var at := camera_3d.unproject_position(pbody.global_position + Vector3(0, top * 0.5, 0))
 				_qa_input_report = "%s at %s" % [action, at]
 				_qa_push_click(at, MOUSE_BUTTON_LEFT)
+		"bodypose":
+			# Round 909: another player's body as drawn -- dead or not, the
+			# clip its skeleton plays and whether it is held, and its head
+			# bone's height over its feet (world units; a body lying dead has
+			# its head near the ground).
+			_qa_input_report = "%s %s" % [action, _qa_body_pose(arg)]
 		"monsterclick":
 			# Round 873: left click the middle of the nearest drawn monster
 			# (whose name plate holds <arg>, if given), as a player clicks it:
@@ -26847,6 +26871,10 @@ func _dress_other(character_id: int) -> void:
 		_ghost_handover(character_id, node, skeleton, ghost)
 	else:
 		_crowd_gpu.remove(node)
+	# Round 909: and lying, if they are dead -- after a ghost's clip entry is
+	# the skeleton's (its one-shot replaces that entry, _play_once).
+	if skeleton != null:
+		_other_life_resync(character_id, "their body was built")
 	if dt != null:
 		dt.mark("fade")
 		dt.report(character_id, body, stats_before, _appearance.stats if _appearance != null else {})
@@ -27898,6 +27926,7 @@ func _on_entity_left_now(character_id: int) -> void:
 	_abnormal_states.erase(_fx_owner_key(character_id, SkillNet.OWNER_CHARACTER))
 	_fx_owner_buffs.erase(_fx_owner_key(character_id, 0))
 	_other_seated.erase(character_id)
+	_other_dead.erase(character_id)
 	# A monster's blow on this player may cross the notice (round 546,
 	# MonsterStrikes.is_own_unpaired); remembered for the grace window.
 	var now_ms := Time.get_ticks_msec()
@@ -35693,7 +35722,11 @@ func _draw_monster_strike(attacked: CombatNet.MonsterAttacked, on_self: bool, re
 			_play_player_struck()
 		elif not on_self and (attacked.damage > 0 or attacked.target_died):
 			_audio_mark_hit(_other_gaits.get(target_id, {}).get("skeleton"), attacked.critical)
-			_play_other_hit(target_id)
+			# Round 909: a monster's killing blow fells another player.
+			if attacked.target_died:
+				_fall_other(target_id, "monster %d's killing blow" % monster)
+			else:
+				_play_other_hit(target_id)
 		# Its hit sound 100 ms after the landing, keyed by the skill it swung
 		# (round 785).
 		_after(HIT_SOUND_DELAY, _audio_monster_blow.bind(monster, attacked.critical, "blow on %s" % [
@@ -35797,6 +35830,10 @@ func _face_monster_toward(monster_id: int, at: Vector2) -> void:
 ## gender and weapon group, once, back to their stand or run after
 ## (_play_once). A body with no assembled skeleton (the capsule) has none.
 func _play_other_hit(character_id: int) -> void:
+	# Round 909: a body lying dead takes no hit reaction (it would stand it
+	# up for the clip and hand back to the stand).
+	if _other_dead.has(character_id):
+		return
 	_dress_ghost_now(character_id)
 	var gait: Dictionary = _other_gaits.get(character_id, {})
 	if gait.is_empty() or not is_instance_valid(gait["skeleton"]):
@@ -35805,6 +35842,169 @@ func _play_other_hit(character_id: int) -> void:
 	if hit != null:
 		_play_once(gait["skeleton"], hit)
 	_arm_other_stance(character_id)
+
+# --- Another player's death (round 909) ---------------------------------------
+#
+# Until round 909 no other player's body ever fell: a killing blow on one
+# played the hit reaction (_play_other_hit) and the body stood on, so the
+# winner of a fight never saw the loser go down (the user's report, PvP on
+# v0.1.674). READ: the original's hit apply enters the target's dead state
+# (state 1, its die clip) for a hit carrying the death bit (FUN_00a49290,
+# round 785) -- on every body the hit is drawn on, another player's too --
+# and the server tells the view each life change (0x30BF kind 0, value 2 the
+# death, 1 the revive: CGObjChar::SetLifeState s:0x4a9c80 ->
+# BroadcastStateChange at s:0x4a9caa), whose client handler (c:0x8a80a0
+# case 0) keeps the value on the object (+0x271) and on 1 resets its states
+# (c:0x9c9920(0, 0) / (3, 0); INFERRED: back on its feet). The spawn record
+# carries the same byte, so a body coming into view dead is drawn dead.
+#
+# Here: the killing blow this client draws -- its own PvP blow's result, a
+# zone OpPlayerStruck with its died flag, a monster's blow with its target
+# died -- plays the body's die clip (type 4 of its weapon group, as this
+# player's own, _play_player_death_pose) and holds its last frame, at the
+# blow's landing. The life state 2 lays the body down too when no drawn blow
+# did within LIFE_FALL_GRACE (a blow out of this client's sight, a state's
+# tick); 1 stands it back in its stand loop. A body built while dead
+# (NetClient.user_lives) is drawn lying at once, with no fall.
+
+## character id -> true while the body is drawn dead.
+var _other_dead := {}
+## The body _lay_other is building and laying down (-1: none).
+var _laying_id := -1
+## OURS: how long a life state 2 waits for the killing blow's own fall before
+## it lays the body down itself (the server tells the death before the
+## blow's swing has landed on the killer's screen: a sword's blow lands 0.6 s
+## after its result).
+const LIFE_FALL_GRACE := 1.5
+
+## The killing blow on another player landed: its die clip, held.
+func _fall_other(character_id: int, why: String) -> void:
+	if character_id < 0 or _other_dead.has(character_id):
+		return
+	_other_dead[character_id] = true
+	_other_stance_until.erase(character_id)
+	_lay_other(character_id, false, why)
+
+## The body down: the die clip played and held (`instant`: already on its
+## last frame -- a body that comes into view dead).
+func _lay_other(character_id: int, instant: bool, why: String) -> void:
+	# A body still a ghost is built here; its build's own resync
+	# (_other_life_resync) leaves it to this fall.
+	_laying_id = character_id
+	_dress_ghost_now(character_id)
+	_laying_id = -1
+	var gait: Dictionary = _other_gaits.get(character_id, {})
+	if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
+		print("World3D: player %d dead (%s) -- no body drawn yet" % [character_id, why])
+		return
+	var skel: Skeleton3D = gait["skeleton"]
+	var die := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_DIE, gait["group"])
+	if die == null:
+		print("World3D: player %d dead (%s) -- the body has no die clip" % [character_id, why])
+		return
+	_end_body_fidget(skel)
+	var seconds := _play_once(skel, die, true)
+	if instant:
+		for entry in _animated:
+			if entry[0] == skel and entry[1] == die:
+				entry[5] = _idle_anim_time - die.duration_seconds()
+				_anim_sounds.prime(skel, die, float(entry[5]), float(die.duration_ms))
+				break
+		_pose_fades.erase(skel.get_instance_id())
+	print("World3D: player %d falls (%s) -- die clip %s, %.2f s, held%s" % [character_id, why,
+		_body_animation_path(gait["body"], BsrReader.AnimationEntry.TYPE_DIE, gait["group"]), seconds,
+		" (lying at once)" if instant else ""])
+
+## Life state 1 for a body drawn dead: back on its feet, in its stand loop.
+func _raise_other(character_id: int, why: String) -> void:
+	if not _other_dead.has(character_id):
+		return
+	_other_dead.erase(character_id)
+	var gait: Dictionary = _other_gaits.get(character_id, {})
+	if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
+		return
+	var skel: Skeleton3D = gait["skeleton"]
+	# The held die entry goes; _refresh_other_loop then finds none and puts
+	# the stand loop on (MonsterMotion.swap_loop leaves a held one-shot).
+	var i := 0
+	while i < _animated.size():
+		if _animated[i][0] == skel:
+			_animated.remove_at(i)
+			continue
+		i += 1
+	_pose_fades.erase(skel.get_instance_id())
+	if gait.has("at"):
+		gait["at"][0] = -1
+	_refresh_other_loop(character_id)
+	print("World3D: player %d stands again (%s)" % [character_id, why])
+
+## 0x30BF kind 0 (round 909): another player's life state.
+func _on_life_state(change: WorldNet.StateChange) -> void:
+	var own := _own_id()
+	if own >= 0 and (change.object_id & 0xffffffff) == (own & 0xffffffff):
+		# This player's own death and revive are drawn by its blow and its
+		# OpReviveResult (_enter_dead_state, _leave_dead_state).
+		print("World3D: own life state %d" % change.value)
+		return
+	var id := _other_by_uid(change.object_id & 0xffffffff)
+	if id < 0:
+		return
+	if change.value == WorldNet.LIFE_DEAD:
+		if _other_dead.has(id):
+			return
+		var ref_id := id
+		_after(LIFE_FALL_GRACE, func() -> void:
+			if int(NetClient.user_lives.get(ref_id & 0xffffffff, WorldNet.LIFE_ALIVE)) == WorldNet.LIFE_DEAD \
+					and _other_bodies.has(ref_id):
+				_fall_other(ref_id, "life state 2, no blow drawn"))
+	elif change.value == WorldNet.LIFE_ALIVE:
+		_raise_other(id, "life state 1")
+
+## QA (bodypose:<name>, round 909): `dead <0|1> clip <file> held <0|1> head
+## <h> (feet y <y>)` for the drawn player of that name; "self" is this
+## player.
+func _qa_body_pose(who: String) -> String:
+	var node: Node3D = null
+	var skel: Skeleton3D = null
+	var dead := false
+	if who == "self":
+		node = player
+		skel = _player_skeleton
+		dead = _player_dead
+	else:
+		for cid in _other_bodies:
+			var nb = _other_bodies[cid]
+			if nb != null and is_instance_valid(nb) and String((nb as Node).get_meta("character_name", "")) == who:
+				node = nb
+				skel = (_other_gaits.get(cid, {}) as Dictionary).get("skeleton")
+				dead = _other_dead.has(cid)
+	if node == null or skel == null or not is_instance_valid(skel):
+		return "(no such body drawn)"
+	var clip := "-"
+	var held := false
+	for entry in _animated:
+		if entry[0] == skel:
+			clip = (entry[1] as BanReader.ParsedAnimation).animation_name.get_file()
+			held = entry.size() > 7 and bool(entry[7])
+			break
+	if who == "self" and _player_one_shot != null:
+		clip = _player_one_shot.animation_name.get_file()
+		held = _player_one_shot_hold
+	var head := -1.0
+	var bi := skel.find_bone("Bip01 Head")
+	if bi >= 0:
+		head = (skel.global_transform * skel.get_bone_global_pose(bi)).origin.y - node.global_position.y
+	return "dead %d clip %s held %d head %.2f (feet y %.2f)" % [int(dead), clip, int(held), head, node.global_position.y]
+
+## A body just built: drawn lying if its player is dead (the spawn's life
+## byte or a later 0x30BF).
+func _other_life_resync(character_id: int, why: String) -> void:
+	if character_id == _laying_id:
+		return
+	if int(NetClient.user_lives.get(character_id & 0xffffffff, WorldNet.LIFE_ALIVE)) != WorldNet.LIFE_DEAD:
+		return
+	_other_dead[character_id] = true
+	_lay_other(character_id, true, why)
 
 # --- Skill visual effects (round 620) ------------------------------------------
 
@@ -38138,6 +38338,9 @@ func _on_state_changed(change: WorldNet.StateChange) -> void:
 		return
 	if change != null and change.kind == WorldNet.STATE_KIND_TELEPORT:
 		_on_teleport_state(change)
+		return
+	if change != null and change.kind == WorldNet.STATE_KIND_LIFE:
+		_on_life_state(change)
 		return
 	if change == null or change.kind != WorldNet.STATE_KIND_MOTION:
 		return
