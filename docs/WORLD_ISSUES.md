@@ -7483,6 +7483,68 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundredth round: the Free PvP mark at its real size and height, the same over every player (lane M)
+
+The user on v0.1.667: "better so far but the pvp icon above the head looks too big", and "it
+might too high as well".
+
+- **The call (READ c:0x891250, 0xB516 {1, uid, cape}).** The mark starts through `FUN_009cf960`
+  for the player himself (ECX the player, c:0x8914fa, 0x891698, 0x891836, 0x8919d4, 0x891b72)
+  and for another body (ECX the body found by uid, c:0x891d5b, 0x891d6c, 0x891d7d, 0x891d8e,
+  0x891d9f); the removal 0x80000028 / 0x8000001e at c:0x891cbe / 0x891cdd and c:0x891dcf /
+  0x891de2. `FUN_009cf960` -> `FUN_00a54020(0, obj, id, 1, 0, 0)` -> `FUN_00a53850` has no
+  size and no own-or-other branch. Round 898's own mark at x1.5 (OWN_MARK_SIZE) is gone.
+- **The attach point (READ, data MEASURED).** The rows play `res\etc\freebattle_<team>_keep.bsr`
+  at bone `*` + (0, 10, 0); `*` is 20 x the model's characterInfo Size x 0.5 (READ,
+  GuildWarMark.star_height): 20 for CHAR_CH_MAN_FIGHTER (MEASURED in the client: the model at
+  30 over the feet). It is a fixed height over the body's position, not a bone, so a pose does
+  not move it (READ, the same as the guild-war mark); other races, genders and riding were not
+  measured (OPEN). The .bsr has no mesh: its
+  `ambient` particle entry (mode 1, offset 0) plays `system\freebattle_<team>_keep.efp`: two
+  sword plates and a pulsing glow plate (alpha 80 -> 255 -> 80), FrameScale 30, centred by
+  SetPosition (0, -30, 0) then (0, 50, 0).
+- **The cause: the .efp header's scale was never applied (READ).** That f32 (version 0012 on) is
+  the effect's own scale: `CEFStoredEffect::vslot_002` 0xcb8890 defaults it to 1.0, the loader
+  `FUN_00cb8d70` stores it at +0x264, `CEFEffect::vslot_005` 0xcab470 copies it into the scale
+  at +0x1c8..+0x1d0, `vslot_010` 0xcaa0b0 sets the scale to it times the caller's factor
+  (`CRTModParticle::FUN_00c81190` passes the entry's +0xc0), and the draw `FUN_00cabda0` uses
+  that diagonal as the world matrix. The mark's file holds 0.3 (MEASURED). So its plates are 9
+  units, not 30, and its centre is (0, 20, 0) x 0.3 = 6 over the point: 20 + 10 + 6 = **36 units
+  over the feet**. v0.1.667 drew 30-unit plates centred 50 over the feet over others and, with
+  the x1.5, 45-unit plates centred 60 over the feet over the player himself (5 times too wide,
+  24 units too high).
+- **What it should look like (MEASURED, 1280 x 1024, a low camera).** Far: the own body 143 px tall, its
+  red swords 42 x 42 px (0.29 of the body), their centre 288 px over the feet (2.0 bodies), 145
+  px over the head; another caped player further back, body 93 px, blue swords 30 x 30 px
+  (0.32), centre 193 px over the feet (2.1 bodies). Both marks at one screen height: one size in
+  the world, shrinking with distance. Near: the own body 390 px, swords 122 px wide (0.31),
+  centre about 2.1 bodies over the feet. Centre over the feet / swords' width: 6.4 to 6.9.
+- **MEASURED (ours, 1280 x 1024, camera pitch -12; the body from its feet to the top of its
+  hair as drawn).** Before, camera 72: body 225 px, swords about 255 px wide (1.1 bodies),
+  centre about 610 px over the feet (2.7 bodies); at camera 48 the mark is off the top of the
+  screen. The user's screenshot: 378 px, 1.15 bodies. After, camera 72: body 225 px, plate 118
+  px (swords about 67 px, 0.30), centre 442 px over the feet (1.96 bodies), 218 px over the head
+  (0.97); camera 48: body 325 px, plate 182 px (swords about 104 px, 0.32), centre 668 px over
+  the feet (2.06 bodies), 343 px over the head (1.06). The swords fill 0.56 to 0.58 of the plate
+  (MEASURED). Size and height now match the figures above within a few pixels. At our default
+  (steeper) camera the mark looks larger against the body (0.41 at camera 75): the billboard
+  faces the camera while the body is foreshortened (INFERRED; the figures above are all from a
+  low camera).
+- **Fix.** `EfpEffect.file_scale_of` reads the header (1 for older files and for a value that is
+  not a positive number); a template carries it (`EfpSim.Template.file_scale`); `AuraModel`
+  plays a model's ambient effects at it. FreePvpUi draws one mark for every player.
+  Test `free_pvp_mark900_test.gd`: the header's scale, own and other spawned alike, the model at
+  30 and unscaled, the effect at 0.3, its centre at 36 and its plate 9; an older file stays at 1.
+  QA: the `frpvpmark` and `wheel` input kinds (World3D).
+- **OPEN.** Only a model's ambient effects (AuraModel: the Free PvP marks, skill-effect `.bsr`
+  auras, the guild-war mark whose 0011 file is unchanged) take the file's scale. Skills,
+  equipment glows, object ambients and placed effects still draw every file at 1: 2,011 files
+  are 0012 or later, 1,440 of them not 1 (0.005 to 850, MEASURED). What the `.bsr` particle mod's
+  header float (0.5 here) holds is OPEN (INFERRED the distance gate's threshold,
+  `FUN_00c43780`). The other player's mark was checked in the test and READ, not in a frame: the
+  partybot's body drew larger than the player's in both the old and the new client (a QA
+  oddity, OPEN).
+
 ## Eight-hundred-and-ninety-ninth round: Free PvP hotfix -- a pet out no longer refuses the cape, refusals logged, the window drags, attack pets join their owner's PvP (lane F)
 
 The user's first Free PvP try on v0.1.666 was refused the cape with pets out. The Status

@@ -15612,14 +15612,18 @@ func _qa_free_pvp_marks() -> String:
 			continue
 		var foot := b.global_position
 		var top := foot.y
-		for v in b.find_children("*", "MeshInstance3D", true, false):
-			var mi := v as MeshInstance3D
-			if mi.is_visible_in_tree() and mi.mesh != null and not mi.is_in_group("qa_no_measure") and not (mi.get_parent() is AuraModel):
-				var bx := mi.global_transform * mi.get_aabb()
+		var meshes := 0
+		for v in b.find_children("*", "GeometryInstance3D", true, false):
+			var gi := v as GeometryInstance3D
+			if gi is Label3D or gi is MultiMeshInstance3D or not gi.is_visible_in_tree() or _qa_under_mark(gi, b):
+				continue
+			var bx := gi.global_transform * gi.get_aabb()
+			if bx.size.length() > 0.0:
 				top = maxf(top, bx.end.y)
+				meshes += 1
 		var plate := b.get_node_or_null("Name") as Node3D
-		var line := "%s uid %d: body top %.2f over the foot (screen y foot %.0f top %.0f plate %.0f)" % [
-			"own" if b == player else String(b.get_meta("character_name", "?")), uid, top - foot.y,
+		var line := "%s uid %d: body top %.2f over the foot, %d meshes (screen y foot %.0f top %.0f plate %.0f)" % [
+			"own" if b == player else String(b.get_meta("character_name", "?")), uid, top - foot.y, meshes,
 			cam.unproject_position(foot).y, cam.unproject_position(Vector3(foot.x, top, foot.z)).y,
 			cam.unproject_position(plate.global_position).y if plate != null else -1.0]
 		for m in _free_pvp_ui.models_of(uid):
@@ -15638,6 +15642,15 @@ func _qa_free_pvp_marks() -> String:
 					cam.unproject_position(c).y, size, a.distance_to(z)]
 		out.append(line)
 	return "frpvpmark: camera %.1f; %s" % [_camera_current, " | ".join(out)]
+
+## Whether `n` sits under a mark (an AuraModel) below `body` (QA).
+func _qa_under_mark(n: Node, body: Node) -> bool:
+	var p := n.get_parent()
+	while p != null and p != body:
+		if p is AuraModel or p is EfpEffect:
+			return true
+		p = p.get_parent()
+	return false
 
 ## Round 898: the Free PvP cape's window, marks and lines (FreePvpUi).
 var _free_pvp_ui: FreePvpUi

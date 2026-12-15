@@ -45,7 +45,8 @@ class_name EquipFx
 ## - the particles take the host's uniform scale (the body's height factor)
 ##   times the row's col3/100, as the per-weapon path did; retail's further
 ##   global factor in CEFEffect::vslot_010 (`*(this+4)+0x264`, weapon_glow.md
-##   §8 item 5) is applied by neither path: what it holds is OPEN.
+##   §8 item 5) is the .efp header's own scale (round 900, READ,
+##   EfpEffect.file_scale_of); neither path here applies it yet (OPEN).
 ## The glow itself is untouched (a material, no per-frame work).
 
 ## Round 762's review, F1: 720 units (READ, round 761: retail's
