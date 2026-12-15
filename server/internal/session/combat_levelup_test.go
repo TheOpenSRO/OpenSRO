@@ -79,5 +79,5 @@ func TestLevelUpEffectPayload(t *testing.T) {
 	if got := LevelUpEffect(0x01020304); string(got) != "\x04\x03\x02\x01" {
 		t.Errorf("LevelUpEffect = % x", got)
 	}
-	announceLevelUp(nil, 1) // no hub: nothing, no panic
+	announceLevelUp(nil, 1, nil) // no hub: nothing, no panic
 }

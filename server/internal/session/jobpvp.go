@@ -418,6 +418,22 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 				if pk {
 					pkKillCredit(ctx, d, attacker, t.owner, flagged)
 				}
+				// Round 921: the kill in the event feed, by the cause
+				// settled above (events921.go).
+				kind := PvPKillMurder
+				switch {
+				case cape:
+					kind = PvPKillFreePvP
+				case job:
+					kind = PvPKillJob
+				case war:
+					kind = PvPKillWar
+				}
+				victim := t.owner
+				if v, ok := entityOf(d.hub, t.char); ok {
+					victim = v
+				}
+				publishPvPKill(attacker, victim, kind, flagged)
 			}
 		}
 	}
@@ -766,7 +782,7 @@ func giveCharacterExp(ctx context.Context, d combatDeps, e world.Entity, exp int
 		if d.mp != nil {
 			d.mp.Refill(e.CharacterID, character.MaxMPWith(newInt, newLevel, bonus))
 		}
-		lu = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints)}
+		lu = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints), From: int32(char.Level)}
 	}
 	unlock()
 	if e.Session == nil {
@@ -774,7 +790,7 @@ func giveCharacterExp(ctx context.Context, d combatDeps, e world.Entity, exp int
 	}
 	g := charmsg.ExpGain{Exp: exp}
 	if lu != nil {
-		announceLevelUp(d.hub, e.CharacterID)
+		announceLevelUp(d.hub, e.CharacterID, lu)
 		e.Session.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()})
 		g.LevelUp = true
 		g.StatPoints = uint16(lu.StatPoints)

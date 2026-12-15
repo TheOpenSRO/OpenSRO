@@ -3163,7 +3163,7 @@ func main() {
 
 	// Round 906: the notice schedule and the live control API (control.go),
 	// once the GM console's rules are wired (GMCommandHandler above).
-	if err := startControl(ctx, controlTokenList, controlState, gmDeps, hub, loginService.Online, botSessions, logger); err != nil {
+	if err := startControl(ctx, controlTokenList, controlState, gmDeps, hub, loginService.Online, botSessions, *retailOpts.shardName, logger); err != nil {
 		logger.Error("control API", "err", err)
 		os.Exit(1)
 	}

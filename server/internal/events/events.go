@@ -17,6 +17,13 @@
 // round-904 rule helpers, session.GMSessions' kicks, the GM rules in
 // internal/gm). An event never carries a password, a token's secret, a chat
 // line's text or a whole device id: only the 12-hex tag.
+//
+// Round 921 (OURS) adds what a token gave or sent (message_sent,
+// silk_granted, item_granted) and plain facts of the game for any tool to
+// follow (unique_spawned, unique_killed, pvp_kill, exchange_done,
+// stall_sold, plus_reached, level_up). The game publishes each fact where
+// it decides it and holds no opinion about it: what a tool does with a fact
+// (a ranking, a reward, an announcement) is the tool's.
 package events
 
 import (
@@ -52,11 +59,28 @@ const (
 	KindTradeUnbanned = "trade_unbanned"
 	KindBanned        = "banned"
 	KindUnbanned      = "unbanned"
+
+	// Round 921: what a control API token gave or sent (by, request_id).
+	KindMessageSent = "message_sent"
+	KindSilkGranted = "silk_granted"
+	KindItemGranted = "item_granted"
+
+	// Round 921: facts of the game, published where the game decides them;
+	// never rate-limited.
+	KindUniqueSpawned = "unique_spawned"
+	KindUniqueKilled  = "unique_killed"
+	KindPvPKill       = "pvp_kill"
+	KindExchangeDone  = "exchange_done"
+	KindStallSold     = "stall_sold"
+	KindPlusReached   = "plus_reached"
+	KindLevelUp       = "level_up"
 )
 
 // Kinds lists every kind, in the documentation's order.
 var Kinds = []string{KindLoginRefused, KindKicked, KindChatDropped, KindTradeRefused, KindRuleRefused,
-	KindMuted, KindUnmuted, KindTradeBanned, KindTradeUnbanned, KindBanned, KindUnbanned}
+	KindMuted, KindUnmuted, KindTradeBanned, KindTradeUnbanned, KindBanned, KindUnbanned,
+	KindMessageSent, KindSilkGranted, KindItemGranted,
+	KindUniqueSpawned, KindUniqueKilled, KindPvPKill, KindExchangeDone, KindStallSold, KindPlusReached, KindLevelUp}
 
 // By's values for what nobody did by hand.
 const (
@@ -125,6 +149,87 @@ type Event struct {
 	// Suppressed is how many events of the same key PublishLimited held back
 	// since the last one it let through.
 	Suppressed int `json:"suppressed,omitempty"`
+
+	// Round 921 (docs/CONTROL_API.md, "The kinds").
+
+	// RequestID is the request_id a token sent with a grant or a message.
+	RequestID string `json:"request_id,omitempty"`
+	// As is how a message_sent was shown: system, whisper or banner. The
+	// text itself is never in the event.
+	As string `json:"as,omitempty"`
+	// Amount is a silk_granted's asked change (negative takes away);
+	// Balance the balance of that kind after it (0 included).
+	Amount  int64  `json:"amount,omitempty"`
+	Balance *int64 `json:"balance,omitempty"`
+	// Item is the item a grant, a sale or an upgrade was about.
+	Item *Item `json:"item,omitempty"`
+	// Monster is a unique_spawned's or unique_killed's monster.
+	Monster *Monster `json:"monster,omitempty"`
+	// Zone, Region, X and Z are where it happened: the zone label, the
+	// 16-bit region id (0: a place with no region frame) and the world
+	// position in that zone's frame.
+	Zone   string   `json:"zone,omitempty"`
+	Region int      `json:"region,omitempty"`
+	X      *float64 `json:"x,omitempty"`
+	Z      *float64 `json:"z,omitempty"`
+	// Killer and Victim are a pvp_kill's two players; Killer also a
+	// unique_killed's. Party is the killer's party (every member's
+	// character name, the killer included) and PartyKill whether the kill
+	// went to that party (unique_killed).
+	Killer    *Who     `json:"killer,omitempty"`
+	Victim    *Who     `json:"victim,omitempty"`
+	Party     []string `json:"party,omitempty"`
+	PartyKill *bool    `json:"party_kill,omitempty"`
+	// Sides are an exchange_done's two sides.
+	Sides []Side `json:"sides,omitempty"`
+	// Seller, Buyer and Price are a stall_sold's.
+	Seller *Who   `json:"seller,omitempty"`
+	Buyer  *Who   `json:"buyer,omitempty"`
+	Price  *int64 `json:"price,omitempty"`
+	// From and To are a level_up's levels: one event per level-up message,
+	// so a gain of several levels at once is one event.
+	From int `json:"from,omitempty"`
+	To   int `json:"to,omitempty"`
+}
+
+// Who is a character in an event, with its account when it is known.
+type Who struct {
+	Character string `json:"character"`
+	Account   string `json:"account,omitempty"`
+}
+
+// Item is an item in an event: the item table's id and code name, the plus
+// (OptLevel) and the count. AdvElixir is the advanced elixir's plus the
+// item carries, set only where the event says so (plus_reached).
+type Item struct {
+	ID        int64  `json:"id"`
+	Code      string `json:"code"`
+	Plus      int    `json:"plus"`
+	Count     int    `json:"count,omitempty"`
+	AdvElixir *int   `json:"adv_elixir,omitempty"`
+}
+
+// Monster is a monster in an event: its id in the world, its
+// characterdata id and code name, and its name as the server's table has it.
+type Monster struct {
+	ID    int64  `json:"id"`
+	RefID int64  `json:"ref_id"`
+	Code  string `json:"code"`
+	Name  string `json:"name,omitempty"`
+}
+
+// Side is one side of an exchange: who, the gold it gave and the items it
+// gave (each by code name, plus and count).
+type Side struct {
+	Character string `json:"character"`
+	Account   string `json:"account,omitempty"`
+	Gold      int64  `json:"gold"`
+	Items     []Item `json:"items"`
+}
+
+// SetPos fills Zone, Region, X and Z.
+func (e *Event) SetPos(zone string, region int, x, z float64) {
+	e.Zone, e.Region, e.X, e.Z = zone, region, &x, &z
 }
 
 // SetEnd fills Until or Forever from a punishment's end: the zero time is

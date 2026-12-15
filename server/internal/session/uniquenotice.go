@@ -254,8 +254,15 @@ func broadcastUniqueNotice(hub *world.Hub, n *UniqueNotice) int {
 // with the key not ON; any other spawn -- the GM console's -- is announced
 // whatever the key says, as retail's GM spawn passes the flag as a constant 1
 // (see the top of this file). Returns the characters it was queued for.
+//
+// Round 921: every unique's spawn is also a unique_spawned event
+// (events921.go), whether the notice is sent or not.
 func AnnounceUniqueSpawn(hub *world.Hub, m combat.Monster, fromNest bool) int {
-	if m.Rarity != RarityUnique || (fromNest && uniqueNoticeOff.Load()) {
+	if m.Rarity != RarityUnique {
+		return 0
+	}
+	publishUniqueSpawned(m, fromNest)
+	if fromNest && uniqueNoticeOff.Load() {
 		return 0
 	}
 	return broadcastUniqueNotice(hub, &UniqueNotice{Kind: UniqueNoticeSpawn, RefObjID: uint32(m.RefObjID)})
@@ -266,12 +273,21 @@ func AnnounceUniqueSpawn(hub *world.Hub, m combat.Monster, fromNest bool) int {
 // any other rank, with the notices off, or with no one left on the list once
 // the attackers who have left the world are dropped (READ: 0x4c44a0 skips
 // them; no killer, no notice).
+//
+// Round 921: every unique's death is also a unique_killed event
+// (events921.go) with the killer the notice names, notice or not; with no
+// killer left, code no_killer.
 func AnnounceUniqueKill(hub *world.Hub, parties *party.Hub, m combat.Monster, hits []combat.Hit) int {
-	if !UniqueNoticeFor(m.Rarity) {
+	if m.Rarity != RarityUnique {
 		return 0
 	}
 	killer, ok := UniqueKiller(presentHits(hub, hits), partyGroupOf(parties))
+	code := "kill"
 	if !ok {
+		code = "no_killer"
+	}
+	publishUniqueKilled(hub, parties, m, killer, ok, code)
+	if !ok || !UniqueNoticeFor(m.Rarity) {
 		return 0
 	}
 	name := UnknownKiller

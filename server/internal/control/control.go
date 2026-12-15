@@ -113,6 +113,18 @@ type Deps struct {
 	Events *events.Log
 	// Now is the clock (nil time.Now).
 	Now func() time.Time
+
+	// Round 921 (grants921.go). Message sends one line to one player in the
+	// world (session.ControlMessage); ServerName is a whisper's default
+	// sender. SilkChanged tells an account in the world its new balances
+	// (0x3154 then 0x3153) and says whether it was there. GiveItem puts an
+	// item in a character's bag (session.ControlGiveItem). nil answers 503
+	// (SilkChanged nil: the balance is still changed, and shown at the next
+	// world entry).
+	Message     func(ctx context.Context, m MessageRequest) (MessageResult, error)
+	ServerName  string
+	SilkChanged func(accountID int64, ch gm.SilkChange) bool
+	GiveItem    func(ctx context.Context, r ItemRequest) (ItemResult, error)
 }
 
 // Config is the listener's.
@@ -132,6 +144,8 @@ type Server struct {
 	mux   *http.ServeMux
 	// done ends with the listener's context: a long poll returns then.
 	done <-chan struct{}
+	// idem keeps the grants' first answers by request_id (round 921).
+	idem idemCache
 }
 
 // New builds the API over deps and state (OpenState).
@@ -177,6 +191,9 @@ func (s *Server) routes() {
 	add("/v1/unban", endpoint{http.MethodPost: {"unban", s.unban}})
 	add("/v1/bans", endpoint{http.MethodGet: {"bans", s.bans}})
 	add("/v1/events", endpoint{http.MethodGet: {"events", s.events}})
+	add("/v1/message", endpoint{http.MethodPost: {"message", s.message}})
+	add("/v1/silk", endpoint{http.MethodPost: {"silk", s.silk}})
+	add("/v1/items", endpoint{http.MethodPost: {"items", s.items}})
 	s.mux.Handle("/", s.serve(nil))
 }
 

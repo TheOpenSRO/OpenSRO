@@ -252,6 +252,9 @@ func SetLevelTable(t *leveldata.Table) { levelTable = t }
 type LevelUp struct {
 	NewLevel   int32
 	StatPoints int32
+	// From is the level before (round 921: the level_up event's from). Not
+	// on the wire.
+	From int32
 }
 
 func (r *LevelUp) Encode() []byte {
@@ -1517,13 +1520,13 @@ func performAttack(
 	// attacker, so the client can play the effect and refresh the character
 	// window.
 	if levelUp != nil {
-		announceLevelUp(hub, characterID)
+		announceLevelUp(hub, characterID, levelUp)
 		if err := sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: levelUp.Encode()}); err != nil {
 			return err
 		}
 	}
 	for _, lu := range extraLevelUps {
-		announceLevelUp(hub, characterID)
+		announceLevelUp(hub, characterID, lu)
 		if err := sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()}); err != nil {
 			return err
 		}
