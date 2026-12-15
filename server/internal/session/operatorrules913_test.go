@@ -3,8 +3,8 @@ package session
 // Round 913: the operator's blocked skills, items and job kinds and the job
 // limits (operatorrules.go). Each refusal over a real socket with its answer
 // and its rule_refused event; the job limits per address and per device, a
-// GM neither limited nor counted, a suit already worn kept when the limit is
-// lowered, and the test again when the 10-second change ends.
+// suit already worn kept when the limit is lowered, and the test again when
+// the 10-second change ends.
 // NEGATIVE: before round 913 every one of these actions goes through.
 
 import (
@@ -354,7 +354,6 @@ func startSuitWorld913(t *testing.T) *suitWorld913 {
 	noLoginOnline913(t)
 	t.Cleanup(func() {
 		jobRT.Store(nil)
-		SetStaffGate(nil)
 		for _, id := range []int64{f.aria, f.bram} {
 			cancelJobChange(f.hub, id)
 			jobStates.Delete(id)
@@ -418,8 +417,9 @@ func (w *suitWorld913) drain(t *testing.T) {
 var wearLimit913 = (&EquipmentResult{Error: "UIIT_MSG_JOBITEM_WEAR_ERR_WEARLIMIT"}).Encode()
 
 // Per address (both test clients come from 127.0.0.1): the second suit is
-// refused 0x18a3 at the limit and taken under it; a GM is neither refused
-// nor counted.
+// refused 0x18a3 at the limit and taken under it. (GM accounts are limited
+// and counted as everyone, as round 905's per-address limit is: the rule
+// never asks.)
 func TestOperator913JobLimitIP(t *testing.T) {
 	w := startSuitWorld913(t)
 	place := feed913(t)
@@ -445,21 +445,13 @@ func TestOperator913JobLimitIP(t *testing.T) {
 	if got := w.wear(t); got != nil {
 		t.Fatalf("under 2: refused % x", got)
 	}
-	// Staff: Bram's suit is not counted; Aria herself is not limited.
+	// Back to 1, and Bram's suit off: Aria's goes on.
 	if _, err := settings.Update(func(s *settings.Settings) { s.MaxJobsPerIP = 1 }); err != nil {
 		t.Fatal(err)
 	}
-	SetStaffGate(func(u string) bool { return u == "bob" })
+	jobStates.Store(w.bram, jobs.StateNone)
 	if got := w.wear(t); got != nil {
-		t.Fatalf("a GM's suit counted: % x", got)
-	}
-	SetStaffGate(func(u string) bool { return u == "alice" })
-	if got := w.wear(t); got != nil {
-		t.Fatalf("a GM limited: % x", got)
-	}
-	SetStaffGate(nil)
-	if got := w.wear(t); !bytes.Equal(got, wearLimit913) {
-		t.Fatalf("the gate gone: % x", got)
+		t.Fatalf("nobody else in a suit: % x", got)
 	}
 }
 

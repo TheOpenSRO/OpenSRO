@@ -53,15 +53,18 @@ package session
 //   - The job limits count, among the characters in the world in this
 //     process, those wearing a suit whose session comes from the same
 //     address (the PROXY-v2 real one, round 901) or the same device (round
-//     905). A refused suit is never counted, a GM account is neither refused
-//     nor counted (round 905's staff rule), an unknown address or a client
+//     905). A refused suit is never counted; an unknown address or a client
 //     without a device id is never limited. Joining a job puts no suit on
 //     (docs/protocol/jobs.md), so the join is not limited.
+//   - GM accounts are limited and counted like everyone, as round 905's
+//     per-address and per-device login limits are: the staff pass only the
+//     server's capacity and inspection (LoginService.Staff), and a job limit
+//     is a per-address or per-device limit, not the capacity.
 //   - A character that enters the world wearing a suit past a limit, or is
 //     past it when the limit is lowered live, keeps its suit and is neither
 //     kicked nor stripped: the limit is checked when a suit goes on, and a
 //     suit taken off cannot go back on while the limit is reached.
-//   - The rules apply to GMs too, except the job limits.
+//   - Every rule applies to GM accounts too.
 
 import (
 	"context"
@@ -113,28 +116,6 @@ const (
 	// table has no fitting message): the reply's reason and a service line.
 	BlockedLearnLine = "This skill cannot be learned on this server."
 )
-
-// staffGate reports a GM account (cmd/server: the -gm-accounts list).
-var staffGate atomic.Pointer[func(username string) bool]
-
-// SetStaffGate names it; nil: nobody is staff.
-func SetStaffGate(allow func(username string) bool) {
-	if allow == nil {
-		staffGate.Store(nil)
-		return
-	}
-	staffGate.Store(&allow)
-}
-
-// staffSession reports a GM account's session.
-func staffSession(sess *gateway.Session) bool {
-	g := staffGate.Load()
-	if g == nil || sess == nil {
-		return false
-	}
-	name, ok := AuthenticatedUsername(sess)
-	return ok && (*g)(name)
-}
 
 // sessionOrigin is where sess comes from: its address (the login's, which is
 // the PROXY-v2 real address behind a proxy) and its device id (round 905).
@@ -336,9 +317,7 @@ func jobLimitReached(ctx context.Context, hub *world.Hub, sess *gateway.Session,
 	if s.MaxJobsPerIP <= 0 && s.MaxJobsPerDevice <= 0 {
 		return "", 0
 	}
-	if staffSession(sess) {
-		return "", 0
-	}
+
 	ip, dev := sessionOrigin(sess)
 	if s.MaxJobsPerIP <= 0 || ip == "" {
 		ip = ""
@@ -360,7 +339,7 @@ func jobLimitReached(ctx context.Context, hub *world.Hub, sess *gateway.Session,
 		if !sameIP && !sameDev {
 			continue
 		}
-		if jobStateNow(ctx, o.CharacterID) == pcspawn.JobStateNone || staffSession(o.Session) {
+		if jobStateNow(ctx, o.CharacterID) == pcspawn.JobStateNone {
 			continue
 		}
 		if sameIP {

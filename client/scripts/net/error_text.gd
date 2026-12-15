@@ -335,7 +335,11 @@ const SCROLL_UIIT_BY_CODE := {
 	# 0x4efe50; shown under category 1 as the client's own pre-check shows it,
 	# SendItem_HandleUseItem case 9).
 	0x1892: "UIIT_MSG_CHAR_SKIN_ERR_ARMOR",
-	0x18e9: "UIIT_MSG_FORT_PORTALSTONE_FAIL_02",
+	# Round 913: an item the operator blocked (and the engine's own answer for
+	# an item whose CanUse bit is clear); the table's target 0x7b8ef6 pushes
+	# this key (READ).
+	0x183e: "UIIT_MSG_STRGERR_CANNOT_BE_USED",
+	0x18e9:"UIIT_MSG_FORT_PORTALSTONE_FAIL_02",
 	0x18f2: "UIIT_MSG_FORT_ETC_ERROR_WRONGACTION_FORTWAR",
 	0x18f5: "UIIT_MSG_ITEM_USE_REVERSE_PORTAL_RETRUN_TO_INS",
 	0x18fd: "UIIT_MSG_INTERACTION_FAIL_OUT_OF_REQUIRED_LEVEL_FOR_TELEPORT",
@@ -347,8 +351,9 @@ const SCROLL_UIIT_BY_CODE := {
 ## 0x187a 0x7b8d3e jump there; 0x185f 0x7b919f jumps to 0x7b8cc7, which falls
 ## into it). Every other code above goes to 0x7b966d: the system line only.
 ## MEASURED: a second return scroll during a cast shows 0x185d's text in the
-## banner and in the system log.
-const SCROLL_BANNER_CODES := [0x185d, 0x185f, 0x1875, 0x187a]
+## banner and in the system log. Round 913: 0x183e's target 0x7b8ef6 jumps to
+## 0x7b8ccc too (READ, 0x7b8f09).
+const SCROLL_BANNER_CODES := [0x183e, 0x185d, 0x185f, 0x1875, 0x187a]
 
 ## Whether a use-item refusal's code raises the warning banner too.
 static func scroll_banner(code: int) -> bool:
@@ -388,6 +393,15 @@ const JOB_UIIT_BY_CODE := {
 	0x482b: "UIIT_MSG_PARTYMATCH_RECORD_ERROR_JOBWITHDRAW",
 	0x482e: "UIIT_MSG_JOBGUILD_WITHD_ERR_QUEST",
 }
+
+## Round 913: the job codes above whose case raises the warning banner
+## (GDR_WARNING_WND, 0x77b580) before the system line: their targets jump to
+## 0x7b9ddd (READ: 0x4810, 0x4817 0x7bae79 -> 0x7bae8c, 0x4818). The others go
+## to the system line only.
+const JOB_BANNER_CODES := [0x4810, 0x4817, 0x4818]
+
+static func job_banner(code: int) -> bool:
+	return JOB_BANNER_CODES.has(code)
 
 static func job_line(code: int, table: UiTextTable) -> String:
 	var key := String(JOB_UIIT_BY_CODE.get(code, ""))
