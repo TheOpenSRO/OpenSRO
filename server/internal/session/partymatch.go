@@ -32,6 +32,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -101,7 +102,7 @@ func (d PartyMatchDeps) checkCanCreateForMatch(e world.Entity, purpose uint8) ui
 		return party.CodeMatchStateBusy
 	}
 	if p, in := d.Parties.Get(e.CharacterID); !in {
-		if !party.CanCreate(e.Level) {
+		if !canCreateParty(e.Level) {
 			return party.CodeTooLowCreator
 		}
 	} else if p.LeaderID != e.CharacterID {
@@ -131,6 +132,13 @@ func handleMatchRegister(ctx context.Context, sess *gateway.Session, data []byte
 	}
 	if c := d.checkCanCreateForMatch(me, e.Purpose); c != 1 {
 		matchRefuse(sess, party.OpMatchRegAck, c)
+		return
+	}
+	// Round 904 (OURS rule, settings.PartyMatchMinLevel): below the
+	// operator's level an entry is refused with the original's own "cannot
+	// create a party at your level" (0x2c0a), in a party or not.
+	if belowLevel(me.Level, settings.Get().PartyMatchMinLevel) {
+		matchRefuse(sess, party.OpMatchRegAck, party.CodeTooLowCreator)
 		return
 	}
 	e.PartyID = d.partyIDOf(me.CharacterID)
@@ -305,6 +313,14 @@ func handleMatchJoin(ctx context.Context, sess *gateway.Session, data []byte, d 
 	refuse := func(code uint16) { matchRefuse(sess, party.OpMatchJoinAck, code) }
 	if c := d.checkCanRequest(me); c != 1 {
 		refuse(c)
+		return
+	}
+	// Round 904 (OURS rule, settings.PartyMatchMinLevel): below the
+	// operator's level a join is refused with the original's own "not the
+	// required level for the party" (0x2c1e, the entry's own level-range
+	// refusal).
+	if belowLevel(me.Level, settings.Get().PartyMatchMinLevel) {
+		refuse(party.CodeJoinLevel)
 		return
 	}
 	s := d.sample(ctx, d.memberOf(me), nil, time.Now())

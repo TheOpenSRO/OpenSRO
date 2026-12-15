@@ -702,6 +702,15 @@ func (t *Table) Loaded() bool { return t != nil && len(t.expToNext) > 0 }
 // level's requirement minus one (a full-but-not-overflowing bar). See
 // docs/GROUNDING_AUDIT.md.
 func (t *Table) Advance(level int, exp int64, gained int64) (newLevel int, newExp int64, levelsGained int) {
+	return t.AdvanceCapped(level, exp, gained, 0)
+}
+
+// AdvanceCapped is Advance with an operator's level cap (round 904, OURS:
+// OPENSRO_LEVEL_CAP): a cap above 0 and below the table's own stops the
+// levels there, and the EXP is held there exactly as the engine holds it at
+// its own last level -- just below that level's requirement, not discarded to
+// zero and not carried. 0 (or a cap past the table's) is Advance.
+func (t *Table) AdvanceCapped(level int, exp int64, gained int64, cap int) (newLevel int, newExp int64, levelsGained int) {
 	newLevel = level
 	newExp = exp + gained
 	if !t.Loaded() {
@@ -709,10 +718,13 @@ func (t *Table) Advance(level int, exp int64, gained int64) (newLevel int, newEx
 	}
 	// The effective cap is the client's hard cap or the last level the table
 	// actually defines, whichever comes first (a shorter table can't advance
-	// past its last row).
+	// past its last row) -- or the operator's, when lower.
 	levelCap := t.maxLevel
 	if MaxCharacterLevel < levelCap {
 		levelCap = MaxCharacterLevel
+	}
+	if cap > 0 && cap < levelCap {
+		levelCap = cap
 	}
 	for {
 		need, ok := t.expToNext[newLevel]

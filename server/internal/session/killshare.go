@@ -10,7 +10,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -263,7 +263,10 @@ func payAward(ctx context.Context, d combatDeps, m combat.Monster, a killAward) 
 	// 0x102, goldtime.go), each a share of the award after its multiplier,
 	// added beside the rate term (CGObjPC::vslot_420, 0x4ea6f3..0x4ea93a).
 	goldExp, goldSP := goldTimeAward(a.characterID, exp, sp)
-	exp, sp = leveldata.ApplyRateBonus(exp, sp, rates.Current().ExpFor(a.inParty))
+	// Round 904: the SP's own rate when one is set (OURS), else the EXP's,
+	// the engine's coupling (rates.SPFor).
+	r := settings.Get().Rates
+	exp, sp = leveldata.ApplyRateBonusSP(exp, sp, r.ExpFor(a.inParty), r.SPFor(a.inParty))
 	exp, sp = exp+goldExp, sp+goldSP
 	out.exp, out.sp = exp, sp
 
@@ -273,7 +276,7 @@ func payAward(ctx context.Context, d combatDeps, m combat.Monster, a killAward) 
 			return out, fmt.Errorf("combat: granting skill experience: %w", err)
 		}
 	}
-	newLevel, newExp, gained := levelTable.Advance(char.Level, char.Exp, exp)
+	newLevel, newExp, gained := advanceExp(char.Level, char.Exp, exp)
 	out.expAdded = expAdded(levelTable, char.Level, char.Exp, newLevel, newExp)
 	out.startLevel = char.Level
 	// Round 874: a level's points, Str and Int are paid above the max level

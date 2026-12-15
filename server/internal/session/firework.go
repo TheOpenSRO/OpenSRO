@@ -27,8 +27,8 @@ import (
 //     war), so that one stays refused;
 //   - any other TypeID4 tests the owner's byte [owner+0x30]+0x11 against 1
 //     (s:0x49aea2, the same test UseByKind opens with: 0x186b
-//     CANT_OPERATE_REQUESTED_JOB_DURING_LOGOUT otherwise -- OpenSRO has no
-//     logout state, as useExpansion records) and answers 1 with nothing else
+//     CANT_OPERATE_REQUESTED_JOB_DURING_LOGOUT otherwise -- the use handler's
+//     own test since round 904, logout.go) and answers 1 with nothing else
 //     done (s:0x49aeb5 `mov [esp+0x1c],ebx` with ebx 1);
 //   - then DoJob's common tail (s:0x49af45) takes one from the stack.
 //

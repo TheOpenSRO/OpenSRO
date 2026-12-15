@@ -35,6 +35,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -132,10 +133,17 @@ func (d PartyDeps) checkCanCreate(e world.Entity) uint16 {
 	if st := d.Parties.State(e.CharacterID); st != party.StateFree && st != party.StateListed && d.busy(e.CharacterID) {
 		return party.CodeCreateBusy
 	}
-	if !party.CanCreate(e.Level) {
+	if !canCreateParty(e.Level) {
 		return party.CodeTooLowCreator
 	}
 	return 1
+}
+
+// canCreateParty is CheckCanCreate's level test under the operator's setting
+// (round 904, settings.PartyCreateMinLevel): the engine's 5 by default
+// (party.MinCreatorLevel, READ).
+func canCreateParty(level int) bool {
+	return !belowLevel(level, settings.Get().PartyCreateMinLevel)
 }
 
 // reachTarget is GObjPC::IsWithinInteractionRange with the 0x26 filter and

@@ -27,8 +27,8 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -2335,8 +2335,8 @@ func grantKill(ctx context.Context, d combatDeps, characterID int64, monster com
 	// monster has one, falling back to the disclosed flat reward.
 	gold := rollGold(monster.GoldMin, monster.GoldMax, monster.GoldReward)
 	// The server's own DropGoldAmountCoef knob, default 1x and capped at
-	// 2.5 -- see internal/rates.
-	if g := rates.Current().Gold; g != 1 {
+	// 100x since round 904 (the engine's 2.5 -- see internal/rates).
+	if g := settings.Get().Rates.Gold; g != 1 {
 		gold = int64(math.Round(float64(gold) * g))
 	}
 	killGold = gold

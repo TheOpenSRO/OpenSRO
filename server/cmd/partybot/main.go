@@ -187,6 +187,7 @@ func (b *bot) note(p *proto.Packet) {
 	b.noteStall(p.Opcode, p.Data)
 	b.noteMall(p.Opcode, p.Data)
 	b.noteUse(p.Opcode, p.Data)
+	b.noteRules(p.Opcode, p.Data)
 	switch p.Opcode {
 	case session.OpSelfID:
 		if s, err := session.DecodeSelfID(p.Data); err == nil {
@@ -968,6 +969,8 @@ func botMode(addr, name string, level int, accept bool, inviteName string, regis
 			fmt.Printf("[%s] GM %s\n", name, line)
 		}
 	}
+	// Round 904 (QA aid): the global message and the logout (rules904.go).
+	b.rulesSteps()
 	// -tp / -tp2 (round 715, OURS, a QA aid): the GM teleport, so a live run
 	// can stand bots at chosen distances from the rendered client.
 	// The GM /tp only tells a client where to stand; the client then sends

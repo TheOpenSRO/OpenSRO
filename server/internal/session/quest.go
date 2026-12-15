@@ -1022,7 +1022,7 @@ func (rt *questRuntime) payExp(ctx context.Context, sess *gateway.Session, e wor
 		unlock()
 		return
 	}
-	newLevel, newExp, gained := levelTable.Advance(char.Level, char.Exp, exp)
+	newLevel, newExp, gained := advanceExp(char.Level, char.Exp, exp)
 	// Round 874: a level's points, Str and Int are paid above the max level
 	// only (GObjPC_SetLevel s:0x4e4d90), so a level a death took pays nothing
 	// when it comes back.

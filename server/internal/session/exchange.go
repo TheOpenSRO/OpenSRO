@@ -80,6 +80,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -351,6 +352,22 @@ func (d *ExchangeDeps) request(sess *gateway.Session, data []byte) {
 		fail(ExchangeErrRequester)
 		return
 	}
+	// Round 904 (OURS rules, settings): the level minimum on both sides --
+	// the asker and the one asked -- and the asker's delay. The reply's code
+	// shows nothing; the service line says why.
+	if min := settings.Get().ExchangeMinLevel; belowLevel(me.Level, min) {
+		serviceLine(sess, levelLine("exchange", min))
+		fail(RuleErrLevel)
+		return
+	} else if belowLevel(target.Level, min) {
+		serviceLine(sess, fmt.Sprintf("%s must be level %d or higher to exchange.", target.Name, min))
+		fail(RuleErrLevel)
+		return
+	}
+	if refuseWait(sess, me.CharacterID, actionExchange) {
+		fail(RuleErrDelay)
+		return
+	}
 	if id := d.Trades.SessionOf(me.CharacterID); id != 0 {
 		state, other := 0, int64(0)
 		d.Trades.DoID(id, func(s *trade.Session) {
@@ -389,6 +406,7 @@ func (d *ExchangeDeps) request(sess *gateway.Session, data []byte) {
 		fail(ExchangeErrBusy)
 		return
 	}
+	actionDone(me.CharacterID, actionExchange)
 	sendExchange(target.Session, OpRequestBox, EncodeExchangeRequestBox(uint32(me.CharacterID)))
 }
 

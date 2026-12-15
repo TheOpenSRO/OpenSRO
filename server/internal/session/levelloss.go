@@ -107,7 +107,7 @@ func returnExp(ctx context.Context, chars character.Store, hub *world.Hub, mp *m
 	if err != nil {
 		return out, fmt.Errorf("returning exp: %w", err)
 	}
-	newLevel, newExp, _ := levelTable.Advance(c.Level, c.Exp, amount)
+	newLevel, newExp, _ := advanceExp(c.Level, c.Exp, amount)
 	paid := character.LevelsRewarded(c.Level, newLevel, c.HighestLevel())
 	statPoints := c.StatPoints + paid*leveldata.StatPointsPerLevel
 	str := c.Str + paid*character.StatGrowthPerLevel

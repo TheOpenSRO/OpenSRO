@@ -43,6 +43,11 @@ const decodeSurfaceNote = "Decode* in internal/session is the wire-decoding surf
 // with the reason. An entry here is a claim that the code is knowledge rather
 // than a gap -- the same contract as unwired_test.go's parked list.
 var knownOrphans = map[string]string{
+	// Round 904: the rules moved into the settings registry.
+	"Advance": "round 904: gameworld.Clock.Advance is the tests' manual clock; leveldata.Table.Advance is the uncapped form the tests use -- " +
+		"the server gains EXP through leveldata.AdvanceCapped (session.advanceExp, the -level-cap setting).",
+	"CanCreate": "round 904: the engine's fixed creator level (party.MinCreatorLevel, CheckCanCreate); the server reads " +
+		"settings.PartyCreateMinLevel, whose default it is, through session.canCreateParty; cmd/swarm's test still uses it.",
 	// Round 897: the job-PvP refusal with murder off, the form the round
 	// 802-844 tables test; the server calls AttackCodeWith.
 	"AttackCode": "round 897: jobs.AttackCodeWith with Murder{} -- the job-PvP tables' form; session/jobpvp.go calls AttackCodeWith.",
