@@ -7483,6 +7483,53 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-nineteenth round: the built-in bot's figures in its window, skills by name, and the town trip inside the game (client only, OURS)
+
+This round moves `native/obot.pin` to oBot `41c635d`. The new library:
+
+- reads a skill's name from the game files, from `textdata_equip&skill.txt` through the skill
+  row's column 62, choosing the text column as `ui/ui_text_table.gd` does. A profile can then
+  name a skill (`{ name = "Strike Smash" }`, `"Castle Shield"`), and the bot uses the highest
+  level the character knows. The server keeps every level a character learned (`skill.Store`'s
+  `Learn`), so the lower ones are passed over;
+- counts the run's figures and gives them through `stats()`;
+- lists the character's skills in its log, by name, level and id;
+- has the hunt's skip, rank and preference keys and the loot filter, which the help page now
+  lists.
+
+In the client:
+
+- `BotBuiltin` reads the figures at most once a second, and once more when the bot goes off,
+  and keeps them until the next start. A library without `stats()` gives none.
+- The Bot window's Status page shows them in three rows under the behaviours; the log has 9
+  rows instead of 12.
+- The help page's note that `[town]` does not work inside the game is gone, and the page gains
+  a `[town]` section.
+- `first_request_after_usec` now counts a request sent in the same step that the bot became
+  ready. Round 918's measure skipped it and took the next one: it read 32.5 s for a return
+  scroll sent at once.
+
+- **MEASURED** (render box, the project run, the lane's server with the usual flags, level 30
+  at the Mangyangs). The profile hunts the Mangyangs, keeps 5 to 8 HP potions (item 4) and 1
+  to 2 return scrolls (item 61), sells item 5, repairs, and goes to `NPC_CH_POTION`. The
+  character starts with 2 potions, 1 scroll and 3 of item 5. The bot then:
+  - read the scroll at once (first request 0.9 to 1.2 s after the click);
+  - arrived in Jangan, and walked a found way of four legs to the potion merchant;
+  - sold the 3, and asked for the repair, which the server refused with `NothingToRepair`;
+  - bought 6 potions and 2 scrolls;
+  - walked back toward its area.
+
+  Its step cost a mean of 14.8 to 18.4 microseconds and at worst 39. The window showed
+  `Time 1:30     Kills 0 (0/h)`, `Experience 0 (0/h)     Gold -10,243 (-405,904/h)` and
+  `Picked up 0 item(s), 0 gold     Items used 1     Deaths 0`. Time 1:30 matches the run's
+  2,672 steps at the run's 30 frames a second.
+- **FIXED on the way:** in the first run the town asked to sell the same slot again. Through the
+  client the sale's answer comes before the bag is told again, and the server refused the second
+  sale ("the bag slot is empty"). oBot `41c635d` passes over a slot it sold in the same visit;
+  the second run sold once.
+- **Gates:** `check` ALL LOAD (1221 scripts), `tests` "ran 470 suite(s), 0 failing";
+  `bot_builtin_test.gd` alone ALL PASS with its window checks run.
+
 ## Nine-hundred-and-eighteenth round: the built-in bot attacks at once and lets the client walk into reach (client only, OURS)
 
 A player testing v0.1.685 saw the bot walk up to a monster, stand, and only then attack. The

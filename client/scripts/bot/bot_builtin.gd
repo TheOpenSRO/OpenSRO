@@ -30,6 +30,12 @@ class_name BotBuiltin
 ## One bot at a time: it does not start while a program is attached to the
 ## bridge, and the bridge answers ATTACHED 5 while it is on.
 ##
+## Round 919 (OURS): the run's figures (time, kills, experience, gold,
+## what was picked up and used, deaths) are read from the library's stats()
+## at most once a second (STATS_EVERY_MS) and when the bot goes off, and kept
+## (`stats`) until the next start, for the window's Status page. A library
+## before round 919's has no stats(): there are none.
+##
 ## Round 916 (OURS): the profile is written in the game (the Bot window's
 ## Profile page, BotWindow). This node reads and writes the file, asks the
 ## library for its example and its verdict on a text (example_profile() and
@@ -44,6 +50,8 @@ const LABEL_TEXT := "Bot on"
 const PROFILE_PATH := "user://obot.toml"
 ## The lines kept for the window's log; the oldest go first.
 const LOG_KEPT := 500
+## Round 919: how often the run's figures are read from the library.
+const STATS_EVERY_MS := 1000
 
 enum State { OFF, ASKING, ON }
 ## What the window's status line says while the bot is off.
@@ -58,6 +66,8 @@ enum Rest {
 signal changed
 ## The log grew (or lost its oldest lines).
 signal log_changed
+## Round 919: the run's figures were read again.
+signal stats_changed
 
 ## What every host of a bot does: the server's verdict, the requests, the
 ## ARRIVAL payload, the view asked again, the label.
@@ -86,6 +96,10 @@ var lines: Array[String] = []
 var lines_total := 0
 ## The behaviours' names of the bot that is on (or was last).
 var behaviours := PackedStringArray()
+## Round 919: the run's figures as [what, how much] pairs, in the library's
+## order ("Kills", "15 (450/h)"), of the bot that is on (or was last).
+var stats: Array = []
+var _stats_at := -1
 
 ## Frames (in the game's framing) waiting for the next step.
 var _fed := PackedByteArray()
@@ -289,8 +303,6 @@ func poll(now: int) -> void:
 		steps += 1
 		step_usec_sum += took
 		step_usec_max = maxi(step_usec_max, took)
-		if first_request_after_usec == 0 and not out.is_empty():
-			first_request_after_usec = t0 - _clicked_usec
 	else:
 		reading_steps += 1
 		reading_usec_sum += took
@@ -306,7 +318,27 @@ func poll(now: int) -> void:
 		_off(Rest.ENDED, why if why != "" else "the bot ended", "the bot ended: %s" % why)
 		return
 	_check_ready()
+	# Round 919: after _check_ready(), so that a request in the very step
+	# the bot became ready counts (round 918's measure took the next one).
+	if files_read and first_request_after_usec == 0 and not out.is_empty():
+		first_request_after_usec = t0 - _clicked_usec
+	if _stats_at < 0 or now - _stats_at >= STATS_EVERY_MS:
+		_stats_at = now
+		_take_stats()
 	_carry_out(out)
+
+## Round 919: the run's figures from the library ("what<TAB>how much" a
+## line), when it has stats().
+func _take_stats() -> void:
+	if bot == null or not bot.has_method("stats"):
+		return
+	var got: Array = []
+	for line in PackedStringArray(bot.stats()):
+		var cut := line.find("\t")
+		if cut > 0:
+			got.append([line.substr(0, cut), line.substr(cut + 1)])
+	stats = got
+	stats_changed.emit()
 
 ## The requests of one step, in the game's framing: each is carried out
 ## through the request table, or fed back as REFUSED.
@@ -388,6 +420,9 @@ func _start(knows: bool) -> void:
 	_last_poll_usec = 0
 	_fed = PackedByteArray()
 	behaviours = PackedStringArray()
+	stats = []
+	_stats_at = -1
+	stats_changed.emit()
 	bot.set_running(true)
 	host.ask_view()
 	host.show_label(true, LABEL_TEXT)
@@ -418,6 +453,7 @@ func _off(why: int, detail: String, log_why: String) -> void:
 	var was := state
 	if bot != null:
 		_take_lines()
+		_take_stats()
 		bot.stop()
 	bot = null
 	_fed = PackedByteArray()

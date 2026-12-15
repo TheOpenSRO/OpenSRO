@@ -37315,6 +37315,8 @@ func _qa_bot_state() -> String:
 	d["ready"] = bool(b.files_read)
 	d["ready_ms"] = snappedf(float(b.ready_after_usec) / 1000.0, 0.1)
 	d["first_request_ms"] = snappedf(float(b.first_request_after_usec) / 1000.0, 0.1)
+	# Round 919: the run's figures as the library last gave them.
+	d["stats"] = b.stats.duplicate(true)
 	d["reading_steps"] = int(b.reading_steps)
 	d["reading_step_worst_us"] = int(b.reading_usec_max)
 	d["reading_gap_ms"] = snappedf(float(b.reading_gap_usec_max) / 1000.0, 0.1)
@@ -37339,6 +37341,7 @@ func _qa_bot_state() -> String:
 		d["window_button"] = (w.find_child(BotWindow.BUTTON_NODE, true, false).get_node("ButtonLabel") as Label).text
 		d["window_file"] = (w.find_child(BotWindow.FILE_NODE, true, false) as Label).text
 		d["window_log"] = Array(w.shown_lines())
+		d["window_stats"] = Array(w.shown_stats())
 		d["profile_page"] = w.profile_state()
 	return JSON.stringify(d)
 
