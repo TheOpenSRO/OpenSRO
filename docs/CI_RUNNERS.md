@@ -8,6 +8,8 @@ a 20-minute test run never holds up a release or the website:
 | `opensro-test` | `.github/workflows/ci.yml` (every push and PR to main/dev) | `gh-test-1`, `gh-test-2` |
 | `opensro-release` | `.github/workflows/release.yml` (tags and manual dev builds) | `pve-runner-1`, `pve-runner-2` |
 | `opensro-web` | TheOpenSRO/website `deploy.yml` (opensro.org) | `gh-web-1` |
+| `obot` | TheOpenSRO/oBot (its own workflows) | `gh-obot-1` |
+| `openfilter` | TheOpenSRO/OpenFilter (its own workflows) | `gh-openfilter-1` |
 
 | Runner | Where | Size |
 |---|---|---|
@@ -16,7 +18,10 @@ a 20-minute test run never holds up a release or the website:
 | `gh-test-1` | LXC CT 108 `gh-test-1` on `pve`, 192.168.10.82 (a full clone of CT 106) | 8 cores, 12 GB, 100 GB |
 | `gh-test-2` | LXC CT 109 `gh-test-2` on `pve`, 192.168.10.83 (a full clone of CT 106) | 8 cores, 12 GB, 100 GB |
 | `gh-web-1` | LXC CT 110 `gh-web-1` on `pve`, 192.168.10.85 (fresh Ubuntu 24.04; git, curl, python3; setup-node fetches Node) | 2 cores, 2 GB, 16 GB |
+| `gh-obot-1` | LXC CT 113 `gh-obot-1` on `pve`, 192.168.10.87 (fresh Ubuntu 24.04, 2026-12-14; build-essential, pkg-config, libssl-dev, Docker, rustup stable for `runner`; runner 2.339.0) | 6 cores, 8 GB, 40 GB |
+| `gh-openfilter-1` | LXC CT 114 `gh-openfilter-1` on `pve`, 192.168.10.89 (as `gh-obot-1`) | 6 cores, 8 GB, 40 GB |
 
+- **oBot and OpenFilter (2026-12-14, at the user's request).** One runner each, Linux x86-64 only: a workflow targets it with `runs-on: [self-hosted, obot]` or `[self-hosted, openfilter]`. Windows, macOS and arm64 jobs need GitHub-hosted runners. Both are in the Default group, so each repo must be added to that group's repository access (Settings > Actions > Runner groups > Default) before its jobs can use them.
 - **Labels.** `pve-runner-1`/`-2` were relabelled through the API
   (`gh api -X PUT orgs/TheOpenSRO/actions/runners/<id>/labels -f 'labels[]=opensro-release'`);
   they no longer carry `opensro-pve` or `srrevamp-pve`. Re-registering one with `config.sh`
