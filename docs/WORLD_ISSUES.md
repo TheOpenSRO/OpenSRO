@@ -7613,8 +7613,17 @@ the kind, so nothing was read or measured for it. Reference: `docs/protocol/bot_
   `max_bots_per_ip`), read on every hello, so round 906's control API changes them with
   `PATCH /v1/settings` and its state file keeps them. A change applies to hellos from then on;
   sessions already accepted stay.
-- **A refusal.** Before the login: the answer, then the connection is closed, so no login
-  follows. After the login: the session stays and is not a bot.
+- **A refusal.** After the login: the session stays and is not a bot. Before the login: the
+  answer is sent, the session is marked, and it is closed at its **next frame**, which is read
+  and dropped before any handler sees it (`session.BotRefusedGuard`, first in the chain), or
+  after 2 seconds of silence (`BotRefusedGrace`, a timer that the session's end stops;
+  `gateway.Session.RequestEnd`). So no login follows, and a further hello gets no second answer.
+  - Why not close at once: a bot with no client sends its hello and its login together (an
+    older server never answers the hello, so it cannot wait). Closing with the login unread can
+    reset the connection, and a reset can discard the answer before the client has read it.
+    With the pending frame read first the close is an orderly one: the client reads the answer
+    and then the end of the stream (`TestBot907RefusedBeforeLoginCloses`: hello and login in one
+    write, the answer, then `io.EOF`, no login line, no account online).
 - **What the server does with the state.**
   - It is kept on the session and in a table of sessions with the state on
     (`session.BotSessions`), released when the session ends. Nothing goes to the database.
@@ -7640,11 +7649,13 @@ the kind, so nothing was read or measured for it. Reference: `docs/protocol/bot_
   forward it. `"bots"` was added to that list in `client/scripts/ui/console.gd` (a string in an
   array). That is the only client change; it was not run in Godot (this lane runs none).
 
-**Tests** (17 new; `cd server && go test ./...`): the codec both ways and what is refused
+**Tests** (18 new; `cd server && go test ./...`): the codec both ways and what is refused
 (`internal/bot`); each policy against each kind, the per-address limit (state 0 frees a place, a
 closed session frees a place, a repeated state 1 is not counted twice, the policy before the
 limit), a refusal clearing the state, the live rules, and through the real gateway: the hello
-before the login and after it, refused before the login closes after the answer, refused after
+before the login and after it, refused before the login (the login in the same write: the
+answer, then a clean end of stream, the login not processed; silent: closed after the grace; a
+state 0 or another hello: closed, no second answer), refused after
 the login keeps the session, unreadable hellos unanswered, an older server's silence, the login
 line, the counter, the gauge, `/bots` and the player list (`internal/session/bot907_test.go`);
 the control API's fields and the two settings (`internal/control/control907_test.go`); the flags
@@ -7685,6 +7696,11 @@ driven by `partybot -mode bot -level 1 -bot-kind N` (accounts and characters are
 - A bad value: `-bot-policy sometimes` and `OPENSRO_BOT_POLICY=never` each stop the server
   (exit 2) with `msg="login rules" err="-bot-policy: bot policy \"sometimes\": want allowed,
   builtin or refused"`.
+- The three refusing cases were run again after the close at the next frame was built (builtin
+  with kind 1, refused with kind 1 five times and kind 3, the limit's second bot): partybot,
+  which sends its hello and its login together, printed the verdict every time and stopped;
+  the server logged one `bot hello refused before login` line each, no login line and no read
+  error for those connections.
 - Not driven end to end: a hello **after** the login (partybot sends its hello before). That
   path is covered through the real gateway in `TestBot907GatewayWire`.
 
@@ -7697,10 +7713,6 @@ No world drawing changed: no perf gate. No Godot was run.
   process. Not built. A single-process server is not affected.
 - **The client's half**: sending the hello for its built-in bot, showing the answer, keeping the
   bot off when refused. A later round.
-- **A login sent behind a refused hello** is not read, and the server closes with it unread.
-  Whether the answer always reaches such a client before the connection's reset was not measured
-  on other systems (INFERRED from TCP; on this host partybot, which sends both at once, read the
-  answer every time). The doc tells a bot to wait for the answer first if it must be sure.
 - **Prod** needs nothing: no schema change, no new required flag; the defaults accept every
   declared bot. With OpenFilter in front, `0x000C` must be in its pre-login opcode set before
   bots that declare themselves connect through it.

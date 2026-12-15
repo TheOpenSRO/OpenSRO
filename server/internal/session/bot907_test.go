@@ -9,13 +9,13 @@ package session
 // the login line has no bot field.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
 	"net"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -23,6 +23,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -195,7 +196,7 @@ func startBot907(t *testing.T, svc *LoginService, bots *BotSessions, rules *BotR
 	addr := ln.Addr().String()
 	ln.Close()
 	srv := &gateway.Server{Addr: addr, Logger: logger,
-		Handle: gateway.Chain(DeviceHelloHandler(logger), BotHelloHandler(bots, func() BotRules { return *rules }, logger),
+		Handle: gateway.Chain(BotRefusedGuard(), DeviceHelloHandler(logger), BotHelloHandler(bots, func() BotRules { return *rules }, logger),
 			LoginHandlerFor(svc), GatewayLoginHandler(svc)),
 		OnDisconnect: func(sess *gateway.Session) {
 			svc.SessionEnded(sess)
@@ -221,13 +222,36 @@ func (w *wire905) botAnswer() bot.Answer {
 	return a
 }
 
-// ended reports the connection closed by the server: its end, or the reset
-// a close with unread bytes (a login sent behind a refused hello) can give.
-func (w *wire905) ended() bool {
+// cleanEnd reports the connection closed by the server in order: the next
+// thing read is the end of the stream (io.EOF), not a reset and not another
+// frame, within wait.
+func (w *wire905) cleanEnd(wait time.Duration) bool {
 	w.t.Helper()
-	w.c.SetReadDeadline(time.Now().Add(2 * time.Second))
+	w.c.SetReadDeadline(time.Now().Add(wait))
 	_, err := w.r.ReadByte()
-	return errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET)
+	if !errors.Is(err, io.EOF) {
+		w.t.Logf("the connection's end: %v", err)
+	}
+	return errors.Is(err, io.EOF)
+}
+
+// pipelined writes a hello and the frames behind it in one write, as a bot
+// with no client does.
+func (w *wire905) pipelined(ps ...*proto.Packet) {
+	w.t.Helper()
+	var buf bytes.Buffer
+	for _, p := range ps {
+		if err := proto.Write(&buf, p, nil, nil); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+	if _, err := w.c.Write(buf.Bytes()); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func hello907(k bot.Kind, on bool) *proto.Packet {
+	return &proto.Packet{Opcode: OpBotHello, Data: bot.EncodeHello(bot.Hello{Kind: k, On: on})}
 }
 
 func wait907(t *testing.T, what string, ok func() bool) {
@@ -322,13 +346,16 @@ func TestBot907GatewayWire(t *testing.T) {
 	// login on it (the login it sent behind the hello is never answered).
 	rules.Policy = bot.PolicyBuiltin
 	c3 := dial905(t, addr)
-	c3.botHello(bot.KindExternal, true)
-	c3.write(OpGatewayLogin, (&GatewayLoginRequest{ContentID: 22, Username: "carol", Password: "pw"}).Encode())
+	c3.pipelined(hello907(bot.KindExternal, true),
+		&proto.Packet{Opcode: OpGatewayLogin, Data: (&GatewayLoginRequest{ContentID: 22, Username: "carol", Password: "pw"}).Encode()})
 	if a := c3.botAnswer(); a != (bot.Answer{Verdict: bot.VerdictBuiltinOnly, Policy: bot.PolicyBuiltin}) {
 		t.Fatalf("carol's hello under builtin: %+v", a)
 	}
-	if !c3.ended() {
-		t.Fatal("refused before the login, the connection stayed open")
+	if !c3.cleanEnd(time.Second) {
+		t.Fatal("refused before the login with the login behind it: not a clean end of stream")
+	}
+	if strings.Contains(logs.String(), "account=carol") {
+		t.Fatalf("the login behind a refused hello was processed:\n%s", logs.String())
 	}
 	if _, in := f.svc.Online.Session(4); in {
 		t.Fatal("carol logged in behind a refused hello")
@@ -364,13 +391,19 @@ func TestBot907GatewayWire(t *testing.T) {
 		t.Fatalf("bob off under refused: %+v", a)
 	}
 	// Under "refused" before the login: verdict 2 and closed.
+	// Under "refused" before the login: verdict 2; a silent connection is
+	// closed after the grace, not before.
 	c5 := dial905(t, addr)
 	c5.botHello(bot.KindBuiltin, true)
 	if a := c5.botAnswer(); a != (bot.Answer{Verdict: bot.VerdictRefused, Policy: bot.PolicyRefused}) {
 		t.Fatalf("dave under refused: %+v", a)
 	}
-	if !c5.ended() {
-		t.Fatal("refused before the login, the connection stayed open")
+	refusedAt := time.Now()
+	if !c5.cleanEnd(BotRefusedGrace + 2*time.Second) {
+		t.Fatal("refused before the login and silent: not closed after the grace")
+	}
+	if waited := time.Since(refusedAt); waited < BotRefusedGrace-200*time.Millisecond {
+		t.Fatalf("a silent refused connection was closed after %v, before the grace of %v", waited, BotRefusedGrace)
 	}
 
 	// Unreadable hellos get no answer and change nothing: another version,
@@ -442,6 +475,68 @@ func TestBot907GatewayWire(t *testing.T) {
 		if got := hellos907(v) - before[v]; got != want {
 			t.Errorf("opensro_bot_hellos_total{verdict=%q} moved by %v, want %v", v, got, want)
 		}
+	}
+}
+
+// A connection refused before its login: whatever it sends next is read and
+// dropped and the connection closed in order -- a state-0 hello or another
+// hello gets no second answer, a registration and a login behind the hello
+// are not acted on -- and the session's end stops its grace timer. One
+// frame behind the hello is what the server reads before it closes.
+func TestBot907RefusedBeforeLoginCloses(t *testing.T) {
+	f := newLogin788(t, LoginRules{})
+	var logs lockedBuffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	f.svc.Logger = logger
+	bots := NewBotSessions()
+	rules := &BotRules{Policy: bot.PolicyRefused}
+	addr := startBot907(t, f.svc, bots, rules, logger)
+	refused := bot.Answer{Verdict: bot.VerdictRefused, Policy: bot.PolicyRefused}
+	login := func(user string) *proto.Packet {
+		return &proto.Packet{Opcode: OpLogin, Data: (&LoginRequest{Username: user, Password: "pw"}).Encode()}
+	}
+	for name, behind := range map[string][]*proto.Packet{
+		"the login in the same write": {login("alice")},
+		"a registration":              {{Opcode: OpRegister, Data: (&RegisterRequest{Username: "zed", Password: "pw"}).Encode()}},
+		"the gateway login":           {{Opcode: OpGatewayLogin, Data: (&GatewayLoginRequest{ContentID: 22, Username: "alice", Password: "pw"}).Encode()}},
+		"state 0":                     {hello907(bot.KindExternal, false)},
+		"another hello":               {hello907(bot.KindBuiltin, true)},
+		"an unreadable hello":         {{Opcode: OpBotHello, Data: []byte{9}}},
+	} {
+		c := dial905(t, addr)
+		c.pipelined(append([]*proto.Packet{hello907(bot.KindExternal, true)}, behind...)...)
+		if a := c.botAnswer(); a != refused {
+			t.Fatalf("%s: answer %+v", name, a)
+		}
+		// The next thing is the end of the stream: no second answer, no
+		// login result, no reset.
+		if !c.cleanEnd(time.Second) {
+			t.Fatalf("%s: not a clean end of stream right after the one answer", name)
+		}
+	}
+	// Sent apart, as a client that waits for the answer would: the same.
+	c := dial905(t, addr)
+	c.botHello(bot.KindExternal, true)
+	if a := c.botAnswer(); a != refused {
+		t.Fatalf("answer %+v", a)
+	}
+	c.botHello(bot.KindExternal, false)
+	if !c.cleanEnd(time.Second) {
+		t.Fatal("state 0 after a refusal before the login: not closed, or answered")
+	}
+	wait907(t, "the refused sessions to end", func() bool {
+		bots.mu.Lock()
+		defer bots.mu.Unlock()
+		return len(bots.closing) == 0
+	})
+	if f.svc.Online.Count() != 0 || bots.Count() != 0 {
+		t.Fatalf("%d account(s) online, %d bot(s) on behind refused hellos", f.svc.Online.Count(), bots.Count())
+	}
+	if out := logs.String(); strings.Contains(out, "msg=login") || strings.Contains(out, "device hello") {
+		t.Fatalf("a frame behind a refused hello was acted on:\n%s", out)
+	}
+	if n := strings.Count(logs.String(), `msg="bot hello refused before login"`); n != 7 {
+		t.Fatalf("%d refusal lines, want 7 (one a connection: no second answer)", n)
 	}
 }
 

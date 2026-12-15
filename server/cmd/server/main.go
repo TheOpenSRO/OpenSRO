@@ -2909,6 +2909,10 @@ func main() {
 	// The scrape's view of the world (round 858, opensro_players_online & co.).
 	metrics.SetWorldSource(session.MetricsSource(hub, monsters, ground, stalls, loginService, botSessions))
 	handle := gateway.Chain(
+		// Round 907, first: a connection whose bot hello was refused before
+		// its login is closed at its next frame, before any handler acts on
+		// it (session/bot.go).
+		session.BotRefusedGuard(),
 		// The COS requests (round 795, internal/session/coscommand.go).
 		session.COSHandler(hub, chars),
 		// The instances' portal entry (0x705A kind 3) and exit NPC (0x751D),

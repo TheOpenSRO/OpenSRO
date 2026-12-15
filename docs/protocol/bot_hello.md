@@ -64,11 +64,16 @@ against the limit: the session itself is left out of the count.
 
 ### A refusal
 
-- **Before the login:** the server sends the answer and then closes the connection, so no
-  login follows on it. A login the client had already sent behind the hello is not read.
-  A client that wants to be sure of reading the refusal waits for the answer before it sends its
-  login (INFERRED from how TCP treats a close with unread data: the answer is written first, but
-  a reset can follow it; not measured on every platform).
+- **Before the login:** the server sends the answer, reads at most one more frame from the
+  connection **without acting on it**, and closes. So no login follows on it: a login, a
+  registration or anything else behind the hello is dropped, and a further hello gets no second
+  answer. If no frame comes, the connection is closed 2 seconds after the answer
+  (`session.BotRefusedGrace`, OURS).
+  - A client **may send its login right behind the hello** (a bot with no client must: an older
+    server never answers the hello, so it cannot wait for an answer first) and still gets the
+    answer. Reading that frame before closing is what makes the close an orderly one: closing
+    with the login unread could reset the connection before the client had read the answer.
+  - After the answer the client reads the end of the stream.
 - **After the login:** the session stays logged in and playing, and is **not a bot**. The client
   keeps its bot off. This holds for a session whose state was on, too: a refused hello leaves
   the session's state off (OURS choice: the answer says "no", so the server's record is "no").
@@ -164,7 +169,8 @@ character select; `/bots` and the player list show **characters in the world**.
 ## Code
 
 `server/internal/bot` (the hello, the answer, the kinds, the policy),
-`server/internal/session/bot.go` (the handler, the table of sessions, the rules),
+`server/internal/session/bot.go` (the handler, the guard that closes a connection refused
+before its login, the table of sessions, the rules),
 `server/cmd/server/bot.go` (the flags), `server/internal/settings` (`bot_policy`,
 `max_bots_per_ip`), `server/internal/gm/bots.go` (`/bots`),
 `server/internal/session/control906.go` and `server/internal/control` (the API's fields),

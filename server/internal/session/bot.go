@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -36,6 +37,41 @@ const OpBotAnswer uint16 = 0x000D
 // botKindKey is the gateway.Session value a session's bot state is kept
 // under: the kind while it is on, bot.KindNone otherwise.
 const botKindKey = "session.bot_kind"
+
+// botRefusedKey marks a session whose hello was refused before its login:
+// the answer is sent, and the session is closed at its next frame, which is
+// read and dropped (BotRefusedGuard), or after BotRefusedGrace.
+const botRefusedKey = "session.bot_refused"
+
+// BotRefusedGrace is how long a connection refused before its login may
+// stay silent before the server closes it (OURS).
+const BotRefusedGrace = 2 * time.Second
+
+// botRefused reports whether sess was refused before its login and waits
+// for its close.
+func botRefused(sess *gateway.Session) bool {
+	if sess == nil {
+		return false
+	}
+	v, ok := sess.Get(botRefusedKey)
+	return ok && v == true
+}
+
+// BotRefusedGuard goes first in the handler chain: a session whose hello
+// was refused before its login is closed at its next frame, whatever the
+// frame, before any other handler sees it -- no login, no registration, no
+// second answer. Reading that frame first is what makes the close an
+// orderly one: a bot with no client sends its login right behind the
+// hello, and a close with that login unread could reset the connection
+// before the client had read the answer.
+func BotRefusedGuard() gateway.Handler {
+	return func(_ context.Context, sess *gateway.Session, _ *proto.Packet) error {
+		if botRefused(sess) {
+			return gateway.ErrEndSession
+		}
+		return nil
+	}
+}
 
 // SessionBot is the kind of bot sess declared and the server accepted,
 // bot.KindNone when it declared none, declared it off, or was refused.
@@ -79,6 +115,9 @@ func LiveBotRules() BotRules {
 type BotSessions struct {
 	mu sync.Mutex
 	on map[uint64]botEntry
+	// closing holds the grace timers of the sessions refused before their
+	// login, stopped when the session ends first (Release).
+	closing map[uint64]*time.Timer
 }
 
 type botEntry struct {
@@ -88,7 +127,7 @@ type botEntry struct {
 
 // NewBotSessions returns an empty table.
 func NewBotSessions() *BotSessions {
-	return &BotSessions{on: map[uint64]botEntry{}}
+	return &BotSessions{on: map[uint64]botEntry{}, closing: map[uint64]*time.Timer{}}
 }
 
 // botIP is the address sess's bot is counted under, as the per-IP account
@@ -142,8 +181,23 @@ func (b *BotSessions) Declare(sess *gateway.Session, h bot.Hello, rules BotRules
 	return v
 }
 
-// Release forgets sess: its place under the per-address limit is free. Safe
-// for a session that never declared a bot.
+// refuseBeforeLogin marks sess as refused before its login and starts its
+// grace: its next frame closes it (BotRefusedGuard), and if none comes
+// within BotRefusedGrace the session is asked to end (gateway.Session.
+// RequestEnd, which interrupts its read and ends it as a handler would).
+func (b *BotSessions) refuseBeforeLogin(sess *gateway.Session) {
+	sess.Set(botRefusedKey, true)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if _, waiting := b.closing[sess.ID()]; waiting {
+		return
+	}
+	b.closing[sess.ID()] = time.AfterFunc(BotRefusedGrace, sess.RequestEnd)
+}
+
+// Release forgets sess: its place under the per-address limit is free and
+// its grace timer, if it was refused before its login, is stopped. Safe for
+// a session that never declared a bot.
 func (b *BotSessions) Release(sess *gateway.Session) {
 	if b == nil || sess == nil {
 		return
@@ -151,6 +205,10 @@ func (b *BotSessions) Release(sess *gateway.Session) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	delete(b.on, sess.ID())
+	if t, waiting := b.closing[sess.ID()]; waiting {
+		t.Stop()
+		delete(b.closing, sess.ID())
+	}
 }
 
 // Count is how many sessions have their bot state on.
@@ -184,9 +242,12 @@ func (b *BotSessions) ByKind() map[string]int {
 // BotHelloHandler answers OpBotHello (round 907, OURS). A hello that can be
 // read is decided by bots under rules() (nil: LiveBotRules), counted
 // (opensro_bot_hellos_total) and answered with one OpBotAnswer carrying the
-// verdict and the policy now. Refused before the login, the answer is
-// written out and the connection closed, so no login follows on it; refused
-// after the login, the session stays logged in and is not a bot.
+// verdict and the policy now. Refused before the login, the answer is sent
+// and the session marked: its next frame is read and dropped and the
+// connection closed (BotRefusedGuard, first in the chain; this handler does
+// the same for a further hello), or it is closed after BotRefusedGrace if no
+// frame comes, so no login follows on it. Refused after the login, the
+// session stays logged in and is not a bot.
 //
 // A hello that cannot be read -- another version, a wrong length, a kind or
 // a state outside the lists -- is ignored and logged as an unreadable device
@@ -208,6 +269,9 @@ func BotHelloHandler(bots *BotSessions, rules func() BotRules, logger *slog.Logg
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		if p.Opcode != OpBotHello {
 			return nil
+		}
+		if botRefused(sess) {
+			return gateway.ErrEndSession // refused before its login: no second answer
 		}
 		h, err := bot.DecodeHello(p.Data)
 		if err != nil {
@@ -243,7 +307,7 @@ func BotHelloHandler(bots *BotSessions, rules func() BotRules, logger *slog.Logg
 			return err
 		}
 		if !v.Accepted() && !authed {
-			return gateway.ErrEndSession
+			bots.refuseBeforeLogin(sess)
 		}
 		return nil
 	}
