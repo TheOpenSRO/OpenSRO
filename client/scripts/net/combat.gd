@@ -844,3 +844,27 @@ static func decode_monster_motion_list(data: PackedByteArray) -> Array[MotionEnt
 		out.append(e)
 		offset += MOTION_ENTRY_SIZE
 	return out
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## OpAttack (0x0060) read back: {"name", "target", "kind"} -- kind -1 for the
+## plain form (a monster), else JobPvpNet's trailing byte.
+static func decode_attack(data: PackedByteArray) -> Dictionary:
+	var head := RequestReader.named(data, 8)
+	var kind := -1
+	if head.is_empty():
+		head = RequestReader.named(data, 9)
+		if head.is_empty():
+			return {}
+		kind = int(data[data.size() - 1])
+	return {"name": head[0], "target": int(data.decode_s64(int(head[1]))), "kind": kind}
+
+## OpMonsterList (0x0065) read back: {"flags"}; an empty request is flags 0.
+static func decode_monster_list(data: PackedByteArray) -> Dictionary:
+	if data.size() > 1:
+		return {}
+	return {"flags": int(data[0]) if data.size() == 1 else 0}

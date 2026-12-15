@@ -2945,6 +2945,10 @@ func main() {
 		// policy (session/bot.go; the registry's bot_policy and
 		// max_bots_per_ip, read on every hello).
 		session.BotHelloHandler(botSessions, session.LiveBotRules, logger),
+		// Round 910 (OURS): the view's spawns again, for a client whose bot
+		// bridge has just let a program attach (session/viewagain.go): the
+		// asking session only, at most once per ViewAgainInterval.
+		session.ViewAgainHandler(hub, logger),
 		session.LoginHandlerFor(loginService),
 		session.GatewayLoginHandler(loginService),
 		session.RegisterHandler(registerer),

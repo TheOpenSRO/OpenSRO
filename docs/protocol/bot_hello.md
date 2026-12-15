@@ -163,8 +163,10 @@ character select; `/bots` and the player list show **characters in the world**.
   processes), its session there is a new one and **the bot state does not follow it**; the
   per-address count is per process. Not built: carrying it in the hand-off. A single-process
   server (the default) is not affected.
-- **The client's half** (a client that sends the hello for its built-in bot, shows the answer and
-  keeps the bot off when refused) is not in this round.
+- **The client's half.** Round 910: the client's bot bridge (`bot_bridge.md`) sends the hello
+  with kind 2 when a program attaches, lets the program in only when the server accepts (or
+  does not know the hello), and sends state 0 when the program leaves. A built-in bot (kind 3)
+  is not built.
 
 ## Code
 

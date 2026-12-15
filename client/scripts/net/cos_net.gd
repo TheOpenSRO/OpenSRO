@@ -354,3 +354,33 @@ static func encode_bag_move(t: int, uid: int, src: int, dst: int, count: int = 1
 		out.append(count & 0xff)
 		out.append((count >> 8) & 0xff)
 	return out
+
+# --- Round 910 (OURS): the request read back -----------------------------------
+# The bot bridge (docs/protocol/bot_bridge.md) takes a program's requests in
+# the layouts above and carries each out through the client's own functions;
+# nothing is forwarded. A decoder answers {} for a payload that is not exactly
+# the encoder's.
+
+## 0x70C5 read back: {"uid", "command"} and, by the command, COMMAND_ATTACK /
+## COMMAND_PICK {"target", "kind"} (kind -1 for the plain form, else round
+## 899's trailing byte), COMMAND_FOLLOW nothing more, any other {"rest"}.
+static func decode_command(data: PackedByteArray) -> Dictionary:
+	if data.size() < 5:
+		return {}
+	var out := {"uid": int(data.decode_u32(0)), "command": int(data[4])}
+	match int(data[4]):
+		COMMAND_ATTACK, COMMAND_PICK:
+			if data.size() != 9 and data.size() != 10:
+				return {}
+			out["target"] = int(data.decode_u32(5))
+			out["kind"] = int(data[9]) if data.size() == 10 else -1
+		COMMAND_FOLLOW:
+			if data.size() != 5:
+				return {}
+		_:
+			out["rest"] = data.slice(5)
+	return out
+
+## 0x70C6 / 0x7116 read back: {"uid"}.
+static func decode_uid(data: PackedByteArray) -> Dictionary:
+	return {"uid": int(data.decode_u32(0))} if data.size() == 4 else {}
