@@ -45,7 +45,8 @@ class_name DamageText
 ##
 ## **The layout (READ),** in a 1600 x 1200 reference screen
 ## (0xde54c8 = 1600.0, 0xde54c0 = 1200.0 -- CIDamageText::vslot_009 scales
-## x by width / 1600 and y by height / 1200): a sprite is centred on the
+## x by width / 1600 and y by height / 1200; round 909, OURS: both by height
+## / 1200 here, sprite_scale): a sprite is centred on the
 ## anchor (FUN_00a62340: -w/2, -h/2). Digits 24 x 40 advancing 22, a
 ## critical's 36 x 60 advancing 33 (0xec5c78), the row centred
 ## (x -= ((n - 1) / 2 - i) * advance, 0xa47b7d..0xa47b96). The words (0xec5c48):
@@ -209,6 +210,21 @@ static func sprites_of(art: int, damage: int) -> Array:
 		out.append({"file": "hitcount_%d" % d, "pos": pos, "size": ds, "digit": d})
 	return out
 
+## The screen pixels one reference pixel of a sprite takes in a view of
+## `view` (x, y). READ (CIDamageText::vslot_009 0xa465a0): the original scales
+## x by width / 1600 and y by height / 1200 -- the same factor at 4:3 (1024 x
+## 768, 1600 x 1200), 6.7 % narrower at 5:4 (1280 x 1024), and a third wider
+## at 16:9 (1920 x 1080). Its window takes one of the adapter's modes and is
+## never resized freely. Round 909, OURS (the user's request: a number keeps
+## its own aspect at any window size): both axes by height / 1200, the factor
+## the rise already uses and the one the world's bodies follow (the camera
+## keeps its vertical field of view), so a number keeps its size against the
+## body it hangs over and its shape at any width.
+static func sprite_scale(view: Vector2, art: int) -> Vector2:
+	var art_scale: float = ART_SCALE[art]
+	var k := art_scale * view.y / REF_HEIGHT
+	return Vector2(k, k)
+
 ## READ: the rise at `t` seconds, reference pixels (the +0x180 track).
 static func rise_at(t: float) -> float:
 	return RISE * clampf(t / SECONDS, 0.0, 1.0)
@@ -269,9 +285,9 @@ func _draw() -> void:
 	if p == null:
 		return
 	var view := get_viewport_rect().size
-	var art_scale: float = ART_SCALE[_art_kind]
-	var sx := art_scale * view.x / REF_WIDTH
-	var sy := art_scale * view.y / REF_HEIGHT
+	var k := sprite_scale(view, _art_kind)
+	var sx := k.x
+	var sy := k.y
 	# vslot_009: the rise is scaled by height / 1200 alone (not by the art's
 	# scale); upward is -y (the arena's goes down).
 	var rise := rise_at(_t) * view.y / REF_HEIGHT * (1.0 if _down else -1.0)
