@@ -2771,6 +2771,9 @@ func _try_initialize_pk2_ui() -> void:
 	# Shift+F3.
 	_hud_panels.system_option_requested.connect(func():
 		_hud_panels.toggle_option())
+	# Round 912 (OURS): the built-in bot, when oBot's library loaded -- the
+	# System menu then has a "Bot" row that opens its window (BotWindow).
+	_hud_panels.bot_builtin = NetClient.bot_builtin
 	# The Option window's Video tab (round 694): Apply / Confirm.
 	_hud_panels.video_options_applied.connect(_on_video_options_applied)
 	# Round 832: the Extra tab (OURS add-ons and the action short cut).
@@ -20770,6 +20773,10 @@ func _qa_input_step() -> void:
 					action, ce.name, ce.caret_column, ce.text.length(), float(pl.get("text_w", 0.0)), float(pl.get("left", 0.0)),
 					cr.position.x, cr.position.y, ce.rule_span(), ce.size, ce.get_global_rect().position,
 					get_tree().root.content_scale_factor]
+		"botstate":
+			# Round 912: the built-in bot, its window and the System menu's
+			# rows, as the scene has them.
+			_qa_input_report = action + " -> " + _qa_bot_state()
 		"helpclose", "helptab", "helpstate":
 			# Round 858: left click the Help window's X or a menu tab; report
 			# its state (root, frame, tab, document).
@@ -37259,6 +37266,47 @@ func _qa_option_click(kind: String, arg: String) -> String:
 ## shown window's rect in the view (UI units) with whether it is wholly on
 ## the screen, plus the underbar and minimap drawn sizes in window pixels
 ## (the HUD's applied scale, measured).
+## OPENSRO_QA_INPUT "botstate" (round 912): the built-in bot's state and
+## status line, the label, the Bot window and what it shows, the System
+## menu's rows when it is open, where the character stands, and the step
+## cost measured since the bot came on.
+func _qa_bot_state() -> String:
+	var b = NetClient.bot_builtin
+	var d := {"frame": Engine.get_frames_drawn(), "library": b != null}
+	var sys: HudWindow = _hud_panels._windows.get("system") if _hud_panels != null else null
+	if sys != null and sys.visible:
+		var rows: Array = []
+		for c in sys.find_children("*", "BaseButton", true, false):
+			var cb := c as Control
+			if cb.visible and cb.name != "CloseButton":
+				rows.append("%s@%d" % [cb.name, roundi(cb.position.y)])
+		d["system_rows"] = rows
+		d["system_size"] = [roundi(sys.size.x), roundi(sys.size.y)]
+	if b == null:
+		return JSON.stringify(d)
+	d["state"] = ["off", "asking", "on"][int(b.state)]
+	d["status"] = String(b.status_text())
+	d["label"] = bool(b.host.label_shown())
+	d["behaviours"] = Array(b.behaviours)
+	d["lines"] = int(b.lines_total)
+	d["start_ms"] = snappedf(float(b.start_usec) / 1000.0, 0.1)
+	d["steps"] = int(b.steps)
+	d["step_mean_us"] = snappedf(float(b.step_usec_sum) / float(maxi(int(b.steps), 1)), 0.1)
+	d["step_worst_us"] = int(b.step_usec_max)
+	d["fps"] = snappedf(Engine.get_frames_per_second(), 0.1)
+	if player != null:
+		d["at"] = [snappedf(player.position.x, 0.1), snappedf(player.position.z, 0.1)]
+	var w := _hud_panels.bot_window() if _hud_panels != null else null
+	d["window"] = w != null
+	if w != null:
+		var r := w.get_global_rect()
+		d["window_rect"] = [roundi(r.position.x), roundi(r.position.y), roundi(r.size.x), roundi(r.size.y)]
+		d["window_status"] = (w.find_child(BotWindow.STATUS_NODE, true, false) as Label).text
+		d["window_button"] = (w.find_child(BotWindow.BUTTON_NODE, true, false).get_node("ButtonLabel") as Label).text
+		d["window_file"] = (w.find_child(BotWindow.FILE_NODE, true, false) as Label).text
+		d["window_log"] = Array(w.shown_lines())
+	return JSON.stringify(d)
+
 func _qa_ui_scale_report() -> String:
 	var win := get_window()
 	var k := win.content_scale_factor

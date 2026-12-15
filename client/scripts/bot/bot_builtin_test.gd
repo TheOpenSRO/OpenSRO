@@ -1,0 +1,699 @@
+extends SceneTree
+
+## Round 912 (OURS): the client's built-in bot (docs/protocol/bot_bridge.md,
+## "The built-in bot") without the library: a GDScript stand-in with
+## OBotEmbedded's methods drives BotBuiltin through a stand-in world and
+## NetClient (bot_bridge_test.gd's). The hello with kind 3 and each verdict,
+## a start the library refuses, the profile file, requests carried out and
+## refused, the frames fed, the ARRIVAL after a loading screen, the stop on
+## leaving, one bot at a time both ways (against a real BotBridge and a
+## loopback connection), nothing at all with no library, and -- when the box
+## has the archive -- the Bot window and the System menu's row.
+##
+##   godot --headless --path client --script res://scripts/bot/bot_builtin_test.gd
+
+const T := preload("res://scripts/bot/bot_bridge_test.gd")
+const P := preload("res://scripts/bot/bot_bridge_proto.gd")
+const MEDIA := "/opt/sro-files/client/Media.pk2"
+const PROFILE := "user://r912_builtin_test.toml"
+const TOKEN_FILE := "user://r912_builtin_test.token"
+
+var _failures := 0
+var _now := 100000
+
+func _check(cond: bool, msg: String) -> void:
+	if cond:
+		print("ok   ", msg)
+	else:
+		_failures += 1
+		print("FAIL ", msg)
+
+var _ran := false
+
+func _process(_delta: float) -> bool:
+	if _ran:
+		return false
+	_ran = true
+	_run()
+	return false
+
+func _run() -> void:
+	_test_proto()
+	_test_no_library()
+	_test_verdicts()
+	_test_start()
+	_test_frames_and_requests()
+	_test_arrival_and_leaving()
+	_test_one_bot()
+	await _test_window()
+	OBotLibrary.override = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TOKEN_FILE))
+	if _failures == 0:
+		print("ALL PASS")
+		quit(0)
+	else:
+		print("%d FAILURES" % _failures)
+		quit(1)
+
+# --- stand-ins ------------------------------------------------------------------
+
+class Net:
+	extends T.FakeNet
+	var bot_builtin: Node = null
+
+## OBotEmbedded's methods: records what it is given, returns what the test
+## scripted.
+class FakeBot:
+	extends RefCounted
+	var api_number := 1
+	var start_ok := true
+	var error := ""
+	var started := false
+	var running := false
+	var start_args: Array = []
+	var fed := PackedByteArray()
+	var feeds := 0
+	var replies: Array = []
+	var steps: Array = []
+	var said: Array = []
+	var fail_next_step := false
+	var stops := 0
+	func api() -> int:
+		return api_number
+	func version() -> String:
+		return "oBot stand-in"
+	func start(profile: String, arrival: PackedByteArray, media: String, data: String) -> bool:
+		start_args = [profile, arrival, media, data]
+		if not start_ok:
+			return false
+		started = true
+		return true
+	func last_error() -> String:
+		return error
+	func is_started() -> bool:
+		return started
+	func feed(frames: PackedByteArray) -> void:
+		feeds += 1
+		fed.append_array(frames)
+	func step(now: int) -> PackedByteArray:
+		steps.append(now)
+		if fail_next_step:
+			started = false
+			error = "the stand-in broke"
+			return PackedByteArray()
+		return replies.pop_front() if not replies.is_empty() else PackedByteArray()
+	func set_running(on: bool) -> void:
+		running = on
+	func is_running() -> bool:
+		return running
+	func behaviours() -> PackedStringArray:
+		return PackedStringArray(["hunt", "loot"])
+	func take_lines() -> PackedStringArray:
+		var out := PackedStringArray(said)
+		said.clear()
+		return out
+	func stop() -> void:
+		started = false
+		stops += 1
+
+var _net: Net
+var _world: T.FakeWorld
+var _hud: T.FakeHud
+var _b: BotBuiltin
+## Every stand-in the host made, the newest last.
+var _bots: Array = []
+## What the next stand-in is made with.
+var _next := {}
+
+func _make() -> Object:
+	var bot := FakeBot.new()
+	for k in _next:
+		bot.set(k, _next[k])
+	_bots.append(bot)
+	return bot
+
+func _bot() -> FakeBot:
+	return _bots.back() if not _bots.is_empty() else null
+
+func _setup() -> void:
+	_net = Net.new()
+	_world = T.FakeWorld.new()
+	_hud = T.FakeHud.new()
+	_world._hud_panels = _hud
+	_world._ground_items = T.FakeGround.new()
+	_world._hud_player_info = T.FakeInfo.new()
+	_world.player.position = Vector3(10.0, 3.0, -20.0)
+	_world.player.rotation.y = 0.5
+	_bots.clear()
+	_next = {}
+	root.add_child(_net)
+	OBotLibrary.override = true
+	BotBuiltin.apply(_net)
+	_b = _net.bot_builtin
+	_b.world_override = _world
+	_b.make_bot = _make
+	_b.profile_path = PROFILE
+	_b.set_process(false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
+
+func _teardown() -> void:
+	root.remove_child(_net)
+	_world.player.free()
+	_world.free()
+	_hud.free()
+	_net.free()
+	OBotLibrary.override = null
+
+## The bot on, accepted by the server; the handshake's frames taken off.
+func _on() -> FakeBot:
+	_b.turn_on(_now)
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_net.sent.clear()
+	_net.calls.clear()
+	return _bot()
+
+func _hellos() -> Array:
+	var out: Array = []
+	for s in _net.sent:
+		if int(s[0]) == P.OP_BOT_HELLO:
+			out.append(s[1])
+	return out
+
+## The frames in `bytes` as [[opcode, payload], ...].
+func _frames(bytes: PackedByteArray) -> Array:
+	var out: Array = []
+	var at := 0
+	while at + 6 <= bytes.size():
+		var n := int(bytes.decode_u16(at))
+		out.append([int(bytes.decode_u16(at + 2)), bytes.slice(at + 6, at + 6 + n)])
+		at += 6 + n
+	return out
+
+func _refusals(bot: FakeBot) -> Array:
+	var out: Array = []
+	for f in _frames(bot.fed):
+		if int(f[0]) == P.OP_REFUSED:
+			out.append(P.decode_refused(f[1]))
+	return out
+
+# --- the hello's bytes --------------------------------------------------------------
+
+func _test_proto() -> void:
+	_check(P.encode_bot_hello(true, P.KIND_BUILTIN) == PackedByteArray([1, 3, 1]) and P.encode_bot_hello(false, P.KIND_BUILTIN) == PackedByteArray([1, 3, 0]),
+		"the built-in bot's hello is version 1, kind 3 and the state")
+	_check(P.encode_bot_hello(true) == PackedByteArray([1, 2, 1]), "the bridge's hello is still kind 2")
+
+# --- no library, nothing ---------------------------------------------------------------
+
+func _test_no_library() -> void:
+	var net := Net.new()
+	root.add_child(net)
+	OBotLibrary.override = false
+	BotBuiltin.apply(net)
+	_check(net.bot_builtin == null and net.get_child_count() == 0 and net.sent.is_empty() and net.handlers.is_empty(),
+		"no library: no built-in bot, no node, nothing sent, no handler")
+	var nc = load("res://scripts/net/net_client.gd").new()
+	_check(nc.bot_builtin == null, "NetClient has no built-in bot unless the library makes one")
+	nc.qa_receive(0x000F, PackedByteArray([1, 1]))
+	nc.free()
+	# NEGATIVE: the same call with a library makes the node, off.
+	OBotLibrary.override = true
+	BotBuiltin.apply(net)
+	var b = net.bot_builtin
+	_check(b != null and b.get_parent() == net and b.name == "BotBuiltin" and b.state == BotBuiltin.State.OFF and not b.is_busy() and net.sent.is_empty(),
+		"with a library: the node is NetClient's child, and off")
+	_check(b.status_text() == "Off" and not b.host.label_shown() and b.bot == null, "off: the status is Off, no label, no bot object")
+	BotBuiltin.apply(net)
+	_check(net.bot_builtin == b and net.get_child_count() == 1, "applied again: the same one stays")
+	root.remove_child(net)
+	net.free()
+	OBotLibrary.override = null
+
+# --- the server's verdict ---------------------------------------------------------------
+
+func _test_verdicts() -> void:
+	_setup()
+	# Never on by itself.
+	_b.poll(_now)
+	_b.arrived()
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_check(_b.state == BotBuiltin.State.OFF and _net.sent.is_empty() and _bots.is_empty(),
+		"never on by itself: frames, an arrival and even an accepting answer start nothing")
+	# The player's click: the server is asked first.
+	_b.turn_on(_now)
+	_check(_b.state == BotBuiltin.State.ASKING and _b.is_busy() and _b.status_text() == "Asking the server",
+		"the player's click: the server is asked, the status says so")
+	_check(_net.sent.size() == 2 and _net.sent[0] == [P.OP_BOT_HELLO, PackedByteArray([1, 3, 1])] and int(_net.sent[1][0]) == ActionNet.OP_PING,
+		"asked with the bot hello 01 03 01 (kind 3) and a ping behind it")
+	_check(_bots.is_empty() and not _b.host.label_shown(), "no bot object and no label until the server answers")
+	var ping_token := ActionNet.decode_ping_echo(_net.sent[1][1])
+	_b.tap(Packet.new(0x3015, PackedByteArray([1])))
+	_b.tap(Packet.new(ActionNet.OP_PING_ECHO, ActionNet.encode_ping(ping_token + 1)))
+	_check(_b.state == BotBuiltin.State.ASKING, "another frame, or another ping's echo, decides nothing")
+	_b.turn_on(_now)
+	_check(_net.sent.size() == 2, "a second click while asking asks nothing more")
+	# Accepted.
+	_net.sent.clear()
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	var bot := _bot()
+	_check(_b.state == BotBuiltin.State.ON and _b.is_on() and bot != null and bot.started and bot.running and _b.status_text() == "On",
+		"accepted: the bot is made, started and let run; the status is On")
+	var arr := P.decode_arrival(bot.start_args[1])
+	_check(arr.get("name") == "Asha" and arr.get("character_id") == 4242 and arr.get("zone") == "field" and arr.get("frame") == "97/168"
+		and arr.get("x") == 10.0 and arr.get("y") == 103.0 and arr.get("z") == -20.0 and arr.get("hp") == 180 and arr.get("server_knows") == true,
+		"start() is given the ARRIVAL payload: the character as the client has it, server knows 1")
+	_check(bot.start_args[0] == "" and _net.sent == [[P.OP_VIEW_AGAIN, PackedByteArray([1])]],
+		"then the server is asked for the view again (0x000E), and nothing else")
+	var label = _b.get_node_or_null("BotAttachedLayer/BotAttachedLabel")
+	_check(_b.host.label_shown() and label != null and label.text == "Bot on", "on: the label says Bot on")
+	_check(bot.fed.is_empty(), "the frames before the verdict, and the verdict, are not the bot's")
+	_b.turn_off()
+	_check(_b.state == BotBuiltin.State.OFF and bot.stops == 1 and _hellos() == [PackedByteArray([1, 3, 0])] and not _b.host.label_shown() and _b.status_text() == "Off",
+		"the player's click again: stop(), the hello 01 03 00, the label gone, the status Off")
+	# Refused, each verdict.
+	for row in [[2, "no bots here"], [3, "only the game's built-in bot is allowed here"], [4, "too many bots from this address"]]:
+		_net.sent.clear()
+		var before := _bots.size()
+		_b.turn_on(_now)
+		_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, row[0], 3])))
+		_check(_b.state == BotBuiltin.State.OFF and _b.rest == BotBuiltin.Rest.REFUSED and _b.status_text() == "Stopped by the server's rule: %s" % row[1],
+			"refused with verdict %d: the status says '%s'" % [row[0], _b.status_text()])
+		_check(_bots.size() == before and not _b.host.label_shown() and _hellos() == [PackedByteArray([1, 3, 1])],
+			"refused %d: no bot object, no label, and no state 0 (the server holds none)" % row[0])
+	_check(_b.lines.back() == "Stopped by the server's rule: too many bots from this address", "the refusal is in the log too")
+	# A server that does not know the hello: the ping's echo.
+	_net.sent.clear()
+	_b.turn_on(_now)
+	ping_token = ActionNet.decode_ping_echo(_net.sent[1][1])
+	_b.tap(Packet.new(ActionNet.OP_PING_ECHO, ActionNet.encode_ping(ping_token)))
+	_check(_b.state == BotBuiltin.State.ON and P.decode_arrival(_bot().start_args[1]).get("server_knows") == false,
+		"no answer but the ping's echo: the bot starts, server knows 0")
+	_b.turn_off()
+	# Neither in 5 s.
+	_net.sent.clear()
+	var made := _bots.size()
+	_b.turn_on(_now)
+	_now += BotHost.SERVER_TIMEOUT_MS - 1
+	_b.poll(_now)
+	_check(_b.state == BotBuiltin.State.ASKING, "the server is waited on for 5 s")
+	_now += 2
+	_b.poll(_now)
+	_check(_b.state == BotBuiltin.State.OFF and _b.rest == BotBuiltin.Rest.BLOCKED and _b.status_text().contains("did not answer")
+		and _hellos() == [PackedByteArray([1, 3, 1]), PackedByteArray([1, 3, 0])] and _bots.size() == made,
+		"neither in 5 s: no bot, the status says so, and the server is told state 0 in case it read the hello")
+	# Not in the world, or loading: nothing is asked.
+	_net.sent.clear()
+	_world._loading_screen = Node.new()
+	_b.turn_on(_now)
+	_check(_b.state == BotBuiltin.State.OFF and _net.sent.is_empty() and _b.status_text() == "Off: the client is loading", "while loading the bot does not start, and says why")
+	_world._loading_screen.free()
+	_world._loading_screen = null
+	_net.own_character_id = -1
+	_b.turn_on(_now)
+	_check(_b.state == BotBuiltin.State.OFF and _net.sent.is_empty() and _b.status_text() == "Off: the character is not in the world", "with no character in the world it does not start")
+	_net.own_character_id = 4242
+	_teardown()
+
+# --- the library's start, and the profile ---------------------------------------------------
+
+func _test_start() -> void:
+	_setup()
+	# No file: the empty profile, and the log says where the file goes.
+	var bot := _on()
+	_check(bot.start_args[0] == "" and _b.lines.size() >= 1 and _b.lines[0].begins_with("No profile file: the bot has nothing to do.")
+		and _b.lines[0].contains(ProjectSettings.globalize_path(PROFILE)), "no profile file: the empty profile, and the log says where the file goes")
+	_check(bot.start_args[2] == BotBuiltin.archive_path(Pk2Config.media_path()) and bot.start_args[3] == BotBuiltin.archive_path(Pk2Config.data_path()),
+		"start() is given the client's own Media.pk2 and Data.pk2 paths")
+	_check(BotBuiltin.archive_path("") == "" and BotBuiltin.archive_path("/x/Media.pk3") == "" and BotBuiltin.archive_path("/x/Media.pk2") == "/x/Media.pk2"
+		and BotBuiltin.archive_path("pk2/Data.pk2").is_absolute_path(), "an archive's path is absolute, and only a .pk2 is named")
+	_check(Array(_b.behaviours) == ["hunt", "loot"], "the behaviours' names are kept for the window")
+	_b.turn_off()
+	# The file's text, read at every start.
+	var f := FileAccess.open(PROFILE, FileAccess.WRITE)
+	f.store_string("[hunt]\n")
+	f.close()
+	bot = _on()
+	_check(bot.start_args[0] == "[hunt]\n", "the profile file's text is given to start()")
+	_b.turn_off()
+	f = FileAccess.open(PROFILE, FileAccess.WRITE)
+	f.store_string("[hunt]\n\n[loot]\n")
+	f.close()
+	bot = _on()
+	_check(bot.start_args[0] == "[hunt]\n\n[loot]\n", "an edit takes effect at the next start")
+	_b.turn_off()
+	# The library refuses: its words, no bot, and the server is told.
+	_next = {"start_ok": false, "error": "the profile has [server]: the game's bot is told who plays by the game"}
+	_net.sent.clear()
+	_b.turn_on(_now)
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_check(_b.state == BotBuiltin.State.OFF and _b.rest == BotBuiltin.Rest.ENDED and _b.bot == null
+		and _b.status_text() == "Ended: the profile has [server]: the game's bot is told who plays by the game",
+		"a start the library refuses: no bot, and the status shows the library's words")
+	_check(_hellos() == [PackedByteArray([1, 3, 1]), PackedByteArray([1, 3, 0])] and not _b.host.label_shown() and not _b.is_busy(),
+		"the server, which accepted, is told state 0; no label")
+	# NEGATIVE: the same click with a library that starts is on.
+	_next = {}
+	_on()
+	_check(_b.state == BotBuiltin.State.ON, "the same click with a bot that starts is on")
+	_b.turn_off()
+	# Another interface number.
+	_next = {"api_number": 2}
+	_net.sent.clear()
+	_b.turn_on(_now)
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_check(_b.state == BotBuiltin.State.OFF and _b.rest == BotBuiltin.Rest.ENDED and _bot().start_args.is_empty() and _hellos().back() == PackedByteArray([1, 3, 0]),
+		"a library with another interface number is not started")
+	_teardown()
+
+# --- frames in, requests out -------------------------------------------------------------------
+
+func _test_frames_and_requests() -> void:
+	_setup()
+	var bot := _on()
+	# Every frame the client dispatches, as it came, at the next step.
+	_b.tap(Packet.new(0x3015, PackedByteArray([9, 8, 7])))
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_b.tap(Packet.new(0x00b9, PackedByteArray()))
+	_check(bot.fed.is_empty() and bot.steps.is_empty(), "a tapped frame waits for the frame's step")
+	_b.poll(_now)
+	_check(_frames(bot.fed) == [[0x3015, PackedByteArray([9, 8, 7])], [P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])], [0x00b9, PackedByteArray()]],
+		"the bot is fed every frame the client dispatched, opcode and payload unchanged, in order")
+	_check(bot.steps == [_now] and bot.feeds == 1, "one feed and one step a frame, with the frame's time")
+	_b.poll(_now + 16)
+	_check(bot.steps == [_now, _now + 16] and bot.feeds == 1, "a frame with nothing tapped steps without a feed")
+	# Requests: carried out through the client's own functions.
+	bot.fed = PackedByteArray()
+	_world._monster_snapshots[77] = true
+	var out := PackedByteArray()
+	out.append_array(Packet.new(0x7021, DestMoveNet.encode_destination(0x61a8, 1002.0, 55.0, 1060.0)).encode())
+	out.append_array(Packet.new(0x0060, CombatNet.encode_attack("Asha", 77)).encode())
+	out.append_array(Packet.new(0x0065, PackedByteArray()).encode())
+	bot.replies.append(out)
+	_b.poll(_now + 32)
+	_check(_world.calls == [["walk", Vector3(42.0, 7.0, -100.0)], ["show_target", 77], ["ring", 77], ["attack", 77]] and _net.calls == [["list_monsters"]],
+		"a step's requests are carried out by the client's own walk, attack and list (%s %s)" % [str(_world.calls), str(_net.calls)])
+	_b.poll(_now + 48)
+	_check(_refusals(bot).is_empty() and _net.sent.is_empty(), "a request carried out gets no answer, and nothing is forwarded to the server as it came")
+	# Refused: the bridge's reasons, fed back as REFUSED.
+	_world.calls.clear()
+	_net.calls.clear()
+	out = PackedByteArray()
+	out.append_array(Packet.new(0x7074, PackedByteArray([1, 2])).encode())
+	out.append_array(Packet.new(0x0060, PackedByteArray([1])).encode())
+	out.append_array(Packet.new(0x0060, CombatNet.encode_attack("Asha", 78)).encode())
+	out.append_array(Packet.new(P.OP_BOT_HELLO, PackedByteArray([1, 3, 1])).encode())
+	out.append_array(Packet.new(P.OP_DETACH, PackedByteArray()).encode())
+	bot.replies.append(out)
+	_b.poll(_now + 64)
+	_check(_refusals(bot).is_empty(), "a refusal waits for the next frame's feed")
+	_b.poll(_now + 80)
+	_check(_refusals(bot) == [{"opcode": 0x7074, "reason": 1, "detail": ""}, {"opcode": 0x0060, "reason": 2, "detail": ""},
+		{"opcode": 0x0060, "reason": 3, "detail": "no such monster in view"}, {"opcode": P.OP_BOT_HELLO, "reason": 1, "detail": ""},
+		{"opcode": P.OP_DETACH, "reason": 1, "detail": ""}],
+		"no entry is REFUSED 1, an unreadable payload 2, not possible now 3 with the bridge's words (%s)" % str(_refusals(bot)))
+	_check(_world.calls.is_empty() and _net.calls.is_empty() and _net.sent.is_empty() and _b.state == BotBuiltin.State.ON,
+		"a refused request does nothing and reaches nobody; the bot stays on")
+	# Loading: refused 3.
+	bot.fed = PackedByteArray()
+	_world._ready_report.armed = true
+	bot.replies.append(Packet.new(0x0065, PackedByteArray()).encode())
+	_b.poll(_now + 96)
+	_b.poll(_now + 112)
+	_world._ready_report.armed = false
+	_check(_refusals(bot) == [{"opcode": 0x0065, "reason": 3, "detail": "the client is loading"}] and _net.calls.is_empty(), "while the client loads a request is REFUSED 3")
+	# The rate: the bridge's bucket.
+	bot.fed = PackedByteArray()
+	_now += 5000
+	_b.poll(_now)
+	var burst := PackedByteArray()
+	for i in 70:
+		burst.append_array(Packet.new(0x006a, PackedByteArray()).encode())
+	bot.replies.append(burst)
+	_b.poll(_now)
+	_b.poll(_now)
+	var fast := _refusals(bot)
+	_check(_net.calls.size() == 50 and fast.size() == 20 and fast[0] == {"opcode": 0x006a, "reason": 3, "detail": "too fast"},
+		"70 requests in one step: 50 are carried out and 20 refused 3 'too fast' (%d, %d)" % [_net.calls.size(), fast.size()])
+	# Bytes that are not a whole request.
+	_net.calls.clear()
+	var cut := Packet.new(0x006a, PackedByteArray()).encode()
+	cut.append_array(PackedByteArray([9, 0, 0x65]))
+	bot.replies.append(cut)
+	_now += 5000
+	_b.poll(_now)
+	_check(_net.calls == [["list_ground"]] and _b.lines.back().contains("not a whole request"), "the whole requests of a step are carried out; a cut tail is dropped and said")
+	# The log: what the bot says, the newest last, 500 kept.
+	var before := _b.lines_total
+	bot.said = ["hunt: attacks the Mangyang", "loot: picks up the gold"]
+	_b.poll(_now + 16)
+	_check(_b.lines.slice(_b.lines.size() - 2) == ["hunt: attacks the Mangyang", "loot: picks up the gold"] and _b.lines_total == before + 2, "the bot's lines go to the log, the newest last")
+	for i in 600:
+		bot.said.append("line %d" % i)
+	_b.poll(_now + 32)
+	_check(_b.lines.size() == BotBuiltin.LOG_KEPT and BotBuiltin.LOG_KEPT == 500 and _b.lines.back() == "line 599" and _b.lines[0] == "line 100" and _b.lines_total == before + 602,
+		"500 lines are kept, the oldest dropped")
+	# The view asked again after a "too soon", once (the bridge's rule).
+	_net.sent.clear()
+	_b.tap(Packet.new(P.OP_VIEW_AGAIN_ANSWER, PackedByteArray([1, 2])))
+	_b.poll(_now + 48)
+	_now += 48 + BotHost.VIEW_RETRY_MS + 1
+	_b.poll(_now)
+	_check(_net.sent == [[P.OP_VIEW_AGAIN, PackedByteArray([1])]], "a view answered too soon is asked for once more 5.5 s later")
+	# The measurements exist.
+	_check(_b.steps == bot.steps.size() and _b.step_usec_sum >= 0 and _b.step_usec_max >= 0, "the steps are counted and timed")
+	# The bot ends by itself: the library's words.
+	_net.sent.clear()
+	bot.fail_next_step = true
+	_b.poll(_now + 16)
+	_check(_b.state == BotBuiltin.State.OFF and _b.rest == BotBuiltin.Rest.ENDED and _b.status_text() == "Ended: the stand-in broke" and _b.bot == null
+		and _hellos() == [PackedByteArray([1, 3, 0])] and not _b.host.label_shown(),
+		"a step that fails ends the bot: the status has last_error(), the server is told, the label goes")
+	var n := bot.steps.size()
+	_b.poll(_now + 32)
+	_check(bot.steps.size() == n, "an ended bot is not stepped")
+	_teardown()
+
+# --- the arrival, and leaving ---------------------------------------------------------------------
+
+func _test_arrival_and_leaving() -> void:
+	_setup()
+	# NEGATIVE: off, an arrival is nobody's.
+	_b.arrived()
+	_check(_bots.is_empty() and _net.sent.is_empty(), "off: a loading screen's end tells nobody")
+	var bot := _on()
+	_world.player.position = Vector3(50.0, 1.0, 60.0)
+	_b.arrived()
+	_b.poll(_now)
+	var got := _frames(bot.fed)
+	_check(got.size() == 1 and got[0][0] == P.OP_ARRIVAL and P.decode_arrival(got[0][1]).get("x") == 50.0 and P.decode_arrival(got[0][1]).get("z") == 60.0
+		and P.decode_arrival(got[0][1]).get("server_knows") == true, "after a loading screen the bot is fed an ARRIVAL (0x001A) with where the character is now")
+	_check(_b.state == BotBuiltin.State.ON and _net.sent.is_empty(), "a loading screen does not stop the bot or send a hello again")
+	# The character leaves the world.
+	_b.world_override = null
+	_b.poll(_now + 16)
+	_check(_b.state == BotBuiltin.State.OFF and bot.stops == 1 and _hellos() == [PackedByteArray([1, 3, 0])] and not _b.host.label_shown()
+		and _b.status_text() == "Off: the character left the world", "the character leaves the world: stop(), the server is told, the label goes")
+	_b.world_override = _world
+	_b.poll(_now + 32)
+	_b.arrived()
+	_check(_b.state == BotBuiltin.State.OFF and _bots.size() == 1, "back in the world the bot is not on by itself")
+	# The connection ends.
+	bot = _on()
+	_net.online = false
+	_b.poll(_now + 48)
+	_check(_b.state == BotBuiltin.State.OFF and bot.stops == 1 and _net.sent.is_empty(), "the connection ends: stop(), and nothing is sent on a dead connection")
+	_net.online = true
+	# The game ends.
+	bot = _on()
+	_net.remove_child(_b)
+	_check(bot.stops == 1 and _hellos() == [PackedByteArray([1, 3, 0])], "the game closes: stop(), and the server is told")
+	_net.add_child(_b)
+	_teardown()
+
+# --- one bot at a time ------------------------------------------------------------------------------
+
+func _test_one_bot() -> void:
+	_setup()
+	var bridge := BotBridge.new()
+	bridge.net = _net
+	bridge.world_override = _world
+	bridge.token_path = TOKEN_FILE
+	var listening := false
+	for port in range(25961, 25981):
+		bridge.port = port
+		if bridge.start():
+			listening = true
+			break
+	_check(listening, "a bridge listens beside the built-in bot")
+	_net.bot_bridge = bridge
+	_net.add_child(bridge)
+	bridge.set_process(false)
+	var pump := func(progs: Array) -> void:
+		for i in 25:
+			bridge.poll(_now)
+			for g in progs:
+				g.read()
+			OS.delay_msec(1)
+	var dial := func() -> T.Prog:
+		var g := T.Prog.new()
+		g.peer.connect_to_host(P.HOST, bridge.port)
+		for i in 200:
+			g.peer.poll()
+			if g.peer.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+				break
+			OS.delay_msec(1)
+		g.peer.set_no_delay(true)
+		return g
+	# The built-in bot is on: a program is answered ATTACHED 5.
+	_on()
+	var late: T.Prog = dial.call()
+	pump.call([late])
+	var v := late.take(P.OP_ATTACHED)
+	_check(v.size() == 1 and P.decode_attached(v[0].data) == {"version": 1, "verdict": P.VERDICT_BUSY, "detail": 0} and late.closed() and bridge.state == BotBridge.State.IDLE,
+		"the built-in bot is on: a program that connects is answered ATTACHED 5 and closed (%d, %s, %d)" % [v.size(), late.closed(), bridge.state])
+	_check(_hellos().is_empty(), "and the server hears nothing of it")
+	# Asking counts too.
+	_b.turn_off()
+	_b.turn_on(_now)
+	var early: T.Prog = dial.call()
+	pump.call([early])
+	v = early.take(P.OP_ATTACHED)
+	_check(v.size() == 1 and P.decode_attached(v[0].data).get("verdict") == P.VERDICT_BUSY, "while the built-in bot asks the server a program is answered 5 as well")
+	_now += BotHost.SERVER_TIMEOUT_MS + 1
+	_b.poll(_now)
+	# NEGATIVE: the built-in bot off, the same program is let in.
+	_net.sent.clear()
+	var g: T.Prog = dial.call()
+	g.send(P.OP_ATTACH, P.encode_attach(P.read_token(TOKEN_FILE)))
+	pump.call([g])
+	_check(bridge.state == BotBridge.State.AWAIT_SERVER and _hellos() == [PackedByteArray([1, 2, 1])], "with the built-in bot off the program's attach goes on (the hello with kind 2)")
+	# A program is being attached: the built-in bot does not start.
+	var made := _bots.size()
+	_net.sent.clear()
+	_b.turn_on(_now)
+	_check(_b.state == BotBuiltin.State.OFF and _b.rest == BotBuiltin.Rest.BLOCKED and _b.status_text().contains("a bot program is attached") and _net.sent.is_empty() and _bots.size() == made,
+		"while a program is being attached the built-in bot does not start, and says why (%s)" % _b.status_text())
+	bridge.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	pump.call([g])
+	_net.sent.clear()
+	_b.turn_on(_now)
+	_check(bridge.is_attached() and _b.state == BotBuiltin.State.OFF and _net.sent.is_empty() and _bots.size() == made, "nor while one is attached")
+	_check(bridge.label_shown() and not _b.host.label_shown(), "the label on the screen is the bridge's")
+	# NEGATIVE: the program gone, the same click asks the server.
+	g.send(P.OP_DETACH)
+	pump.call([g])
+	_net.sent.clear()
+	_b.turn_on(_now)
+	_check(not bridge.is_busy() and _b.state == BotBuiltin.State.ASKING and _hellos() == [PackedByteArray([1, 3, 1])], "the program gone, the built-in bot's click asks the server")
+	_b.turn_off()
+	_net.bot_bridge = null
+	bridge.shut_down("the test is over")
+	_teardown()
+
+# --- the window and the System menu's row (needs the archive) -------------------------------------------
+
+func _test_window() -> void:
+	if not FileAccess.file_exists(MEDIA):
+		print("SKIP the window checks (no %s)" % MEDIA)
+		return
+	var pk2 := Pk2Reader.open(MEDIA)
+	_check(pk2 != null, "Media.pk2 opens")
+	if pk2 == null:
+		return
+	root.size = Vector2i(1280, 720)
+	var builder := UiBuilder.new(pk2, null)
+	var panels_script: GDScript = load("res://scripts/ui/hud/hud_panels.gd")
+	# No built-in bot: the System menu is the four rows it was.
+	var plain: Node = panels_script.new(builder)
+	root.add_child(plain)
+	var sys := plain.call("open", "system") as HudWindow
+	_check(sys != null, "the System window builds from ifsystemwnd.txt")
+	if sys != null:
+		await process_frame
+		_check(sys.size == Vector2(214, 212) and sys.node("OURS_SYSTEM_BTN_BOT") == null and plain.call("open_bot_window") == null,
+			"no built-in bot: the System menu is 214x212 with no Bot row, and there is no Bot window (%s)" % sys.size)
+	root.remove_child(plain)
+	plain.free()
+	# With one: a fifth row, third, and the window behind it.
+	_setup()
+	var panels: Node = panels_script.new(builder)
+	panels.set("bot_builtin", _b)
+	root.add_child(panels)
+	sys = panels.call("open", "system") as HudWindow
+	if sys != null:
+		await process_frame
+		var at := {}
+		for n in ["GDR_SYSTEM_BTN_OPTION", "GDR_SYSTEM_BTN_HELP", "OURS_SYSTEM_BTN_BOT", "GDR_SYSTEM_BTN_RESTART", "GDR_SYSTEM_BTN_QUIT"]:
+			var c := sys.node(n) as Control
+			at[n] = c.position if c != null and c.visible else Vector2(-1, -1)
+		_check(at["GDR_SYSTEM_BTN_OPTION"] == Vector2(31, 58) and at["GDR_SYSTEM_BTN_HELP"] == Vector2(31, 92) and at["OURS_SYSTEM_BTN_BOT"] == Vector2(31, 126)
+			and at["GDR_SYSTEM_BTN_RESTART"] == Vector2(31, 160) and at["GDR_SYSTEM_BTN_QUIT"] == Vector2(31, 194),
+			"with the built-in bot the menu's rows are Option, Help, Bot, Restart, Quit, 34 apart (%s)" % str(at))
+		_check(sys.size == Vector2(214, 250), "and the window is sized by its own rule for five buttons, 214x250 (%s)" % sys.size)
+		var row := sys.node("OURS_SYSTEM_BTN_BOT") as BaseButton
+		var help := sys.node("GDR_SYSTEM_BTN_HELP") as TextureButton
+		_check(row is TextureButton and (row as TextureButton).texture_normal == help.texture_normal and (row.get_node("ButtonLabel") as Label).text == "Bot",
+			"the Bot row is the menu's own button with the caption Bot")
+		row.pressed.emit()
+		await process_frame
+	var win := panels.call("bot_window") as BotWindow
+	_check(win != null and win.visible and (sys == null or not sys.visible), "the Bot row opens the Bot window and closes the menu")
+	if win != null:
+		for i in 4:
+			await process_frame
+		var status := win.find_child(BotWindow.STATUS_NODE, true, false) as Label
+		var button := win.find_child(BotWindow.BUTTON_NODE, true, false) as BaseButton
+		var caption := button.get_node("ButtonLabel") as Label
+		var file := win.find_child(BotWindow.FILE_NODE, true, false) as Label
+		var profile := win.find_child(BotWindow.PROFILE_NODE, true, false) as Label
+		var title := win.get_node_or_null("TitleBar") as Label
+		_check(win.size == BotWindow.SIZE and win.registry_frame != null and title != null and title.text == "Bot" and win.get_node_or_null("CloseButton") != null,
+			"the window has the main frame's frame, caption and close button")
+		_check(win.in_drag_strip(Vector2(200, 10)) and not win.in_drag_strip(Vector2(200, 60)), "it drags by the main frame's strip")
+		_check(status.text == "Status: Off" and caption.text == "Start", "off: the status line and the button say so")
+		_check(profile.text == "Profile: %s" % ProjectSettings.globalize_path(PROFILE) and file.text.begins_with("No such file"), "the profile's path, and that there is no file")
+		var f := FileAccess.open(PROFILE, FileAccess.WRITE)
+		f.store_string("[hunt]\n")
+		f.close()
+		win.refresh()
+		_check(file.text.begins_with("The file is there"), "with the file there the window says so")
+		# The one button starts and stops.
+		_net.sent.clear()
+		button.pressed.emit()
+		_check(_b.state == BotBuiltin.State.ASKING and status.text == "Status: Asking the server" and caption.text == "Stop", "the button starts the bot: asking the server")
+		_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+		_check(status.text == "Status: On" and caption.text == "Stop" and (win.find_child(BotWindow.BEHAVIOURS_NODE, true, false) as Label).text == "Behaviours: hunt, loot",
+			"on: the status, the button and the behaviours' names")
+		# The log: the newest at the bottom, scrolled by the bar.
+		var bot := _bot()
+		for i in 30:
+			bot.said.append("said %d" % i)
+		_b.poll(_now)
+		var shown := win.shown_lines()
+		_check(shown[BotWindow.LOG_ROWS - 1] == "said 29" and shown[0] == _b.lines[_b.lines.size() - BotWindow.LOG_ROWS], "the log shows the newest line at the bottom")
+		var scroll := win.find_child(BotWindow.SCROLL_NODE, true, false) as HudChat.ChatScroll
+		_check(scroll != null and scroll.maximum == _b.lines.size() - BotWindow.LOG_ROWS and scroll.pos == scroll.maximum, "its scroll bar spans the lines and stands at the end")
+		scroll.moved.emit(0)
+		_check(win.shown_lines()[0] == _b.lines[0] and win.first_line() == 0, "scrolled to the top it shows the oldest line")
+		bot.said.append("said later")
+		_b.poll(_now + 16)
+		_check(win.shown_lines()[0] == _b.lines[0], "scrolled up, new lines do not move the view")
+		scroll.moved.emit(_b.lines.size() - BotWindow.LOG_ROWS)
+		_check(win.shown_lines()[BotWindow.LOG_ROWS - 1] == "said later", "scrolled back down it follows the newest again")
+		# Closing the window does not stop the bot.
+		(win.get_node("CloseButton") as BaseButton).pressed.emit()
+		_check(not win.visible and _b.state == BotBuiltin.State.ON and bot.stops == 0 and _b.host.label_shown(), "closing the window does not stop the bot: the label stays")
+		panels.call("open_bot_window")
+		_check(win.visible and status.text == "Status: On", "opened again it shows the bot as it is")
+		_check(bool(panels.call("_escape_close")) and not win.visible and _b.state == BotBuiltin.State.ON, "Escape closes the window, not the bot")
+		panels.call("open_bot_window")
+		button.pressed.emit()
+		_check(_b.state == BotBuiltin.State.OFF and status.text == "Status: Off" and caption.text == "Start" and bot.stops == 1, "the button stops the bot")
+		# A refusal in words.
+		button.pressed.emit()
+		_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 2, 3])))
+		_check(status.text == "Status: Stopped by the server's rule: no bots here" and caption.text == "Start", "refused by the server: the status line says why in words")
+	root.remove_child(panels)
+	panels.free()
+	_teardown()

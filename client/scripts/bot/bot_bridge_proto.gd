@@ -21,6 +21,8 @@ const OP_BLOCK_LAST := 0x001F
 const VERSION := 1
 ## ATTACH's kind byte: the bot hello's "a program beside a running client".
 const KIND_BESIDE_CLIENT := 2
+## The bot hello's kind of the client's built-in bot (round 912, BotBuiltin).
+const KIND_BUILTIN := 3
 ## What the token's 64 characters are hashed behind (SHA-256) for ATTACH.
 const DOMAIN := "opensro-bot-bridge-v1:"
 const PROOF_SIZE := 32
@@ -190,9 +192,10 @@ static func decode_refused(data: PackedByteArray) -> Dictionary:
 		return {}
 	return out
 
-## The bot hello's three bytes: version 1, kind 2, the state.
-static func encode_bot_hello(on: bool) -> PackedByteArray:
-	return PackedByteArray([1, KIND_BESIDE_CLIENT, 1 if on else 0])
+## The bot hello's three bytes: version 1, the kind (2 for the bridge's
+## program, 3 for the built-in bot), the state.
+static func encode_bot_hello(on: bool, kind: int = KIND_BESIDE_CLIENT) -> PackedByteArray:
+	return PackedByteArray([1, kind & 0xff, 1 if on else 0])
 
 ## The server's answer read: {"verdict", "policy"}, or {}.
 static func decode_bot_answer(data: PackedByteArray) -> Dictionary:
