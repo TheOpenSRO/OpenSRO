@@ -279,7 +279,7 @@ func TestControl906Auth(t *testing.T) {
 func TestControl906AddrAndTokens(t *testing.T) {
 	for addr, ok := range map[string]bool{
 		"127.0.0.1:9470": true, "127.0.0.2:1": true, "[::1]:9470": true, "localhost:9470": true,
-		"0.0.0.0:9470": false, ":9470": false, "192.168.10.5:9470": false, "[::]:9470": false,
+		"0.0.0.0:9470": false, ":9470": false, "192.0.2.5:9470": false, "[::]:9470": false,
 		"example.org:9470": false, "127.0.0.1": false, "127.0.0.1:": false,
 	} {
 		if err := CheckAddr(addr, false); (err == nil) != ok {
