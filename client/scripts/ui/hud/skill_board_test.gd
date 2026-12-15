@@ -21,6 +21,7 @@ func _init() -> void:
 	_test_layout()
 	_test_columns()
 	_test_practice_box()
+	_test_practice_box_layout()
 	_test_cooldowns()
 	_test_tips()
 	if _failures == 0:
@@ -200,6 +201,81 @@ func _test_practice_box() -> void:
 	box2.confirmed.connect(func(m: int, id: int) -> void: got2.append([m, id]))
 	box2.confirm()
 	_check(got2 == [[SkillPracticeBox.Mode.MASTERY, 257]], "Confirm with the points sends the raise for the mastery")
+
+## Round 911: the practice box's frame encloses its content, with the margin
+## the original leaves under it, and the buttons' captions sit by the
+## original's rule. The layout is synthetic but carries
+## ifskillpracticebox.txt's names, IDs, rects and caption fields for the
+## controls the checks need; the texts are synthetic. No archive: the frame's
+## art is absent, its rect is not.
+func _test_practice_box_layout() -> void:
+	for box_mode in [SkillPracticeBox.Mode.SKILL, SkillPracticeBox.Mode.MASTERY]:
+		var box := _built_practice_box(box_mode)
+		var tag := "skill mode" if box_mode == SkillPracticeBox.Mode.SKILL else "mastery mode"
+		if box == null:
+			_check(false, "%s: the box builds from the layout" % tag)
+			continue
+		var frame := box.get_node_or_null("Frame") as Control
+		var frame_rect := Rect2(frame.position, frame.size) if frame != null else Rect2()
+		var content := box.content_rect()
+		_check(box.size == Vector2(320, 334) and frame_rect == Rect2(0, 0, 320, 334),
+			"%s: the box and its frame are 320x334, the getter's rect (0x782620), not the registry's 320x310 (%s)" % [tag, frame_rect])
+		_check(content.end.y > SkillPracticeBox.REGISTRY_HEIGHT,
+			"NEGATIVE (%s): the layout's content ends at %d, past the registry rect's %d -- a 310-high frame left it hanging out" % [
+				tag, int(content.end.y), SkillPracticeBox.REGISTRY_HEIGHT])
+		_check(frame_rect.encloses(content), "%s: the frame encloses the content (%s in %s)" % [tag, content, frame_rect])
+		_check(is_equal_approx(frame_rect.end.y - content.end.y, 16.0),
+			"%s: the frame's bottom 16 px under the content's, as MEASURED (%d)" % [tag, int(frame_rect.end.y - content.end.y)])
+		for n in ["GDR_SKLPB_BTN_PRACTICE", "GDR_SKLPB_BTN_CANCEL"]:
+			var b := box.find_child(n, true, false) as Control
+			var l := b.get_node_or_null("ButtonLabel") as Label if b != null else null
+			if l == null:
+				_check(false, "%s %s: a caption" % [tag, n])
+				continue
+			# The client's rule (UiBuilder.place_label, 0x64d9b0): the text in
+			# the button's rect less its ClientRect (0,7,0,0), across by HAlign
+			# 1 (centred), down by VAlign 0 (its top at the rect's top).
+			var text := UiBuilder.text_rect(Rect2(Vector2.ZERO, b.size), Rect2i(0, 7, 0, 0))
+			_check(l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
+				and absf(l.position.x + l.size.x / 2.0 - text.get_center().x) <= 0.5,
+				"%s %s: '%s' centred across the button (middle %.1f of %.1f)" % [tag, n, l.text,
+					l.position.x + l.size.x / 2.0, text.get_center().x])
+			_check(l.vertical_alignment == VERTICAL_ALIGNMENT_TOP and l.position.y == text.position.y and text.position.y == 7.0,
+				"%s %s: the caption's top on the ClientRect's 7 (VAlign 0), not centred down (%.1f)" % [tag, n, l.position.y])
+		box.free()
+
+func _built_practice_box(box_mode: int) -> SkillPracticeBox:
+	var rows := PackedStringArray()
+	for pair in [["UIIT_CTL_CONFIRM", "Confirm"], ["UIIT_CTL_CANCEL", "Cancel"], ["UIIT_STT_NEED_SP", "Points"],
+			["UIIT_STT_CIRCULATION_PRACTICE_SKILL_WND", "Skill box"], ["UIIT_STT_CIRCULATION_PRACTICE_MASTERY_WND", "Mastery box"]]:
+		rows.append("1\t%s\t\t\t\t\t\t\t%s" % pair)
+	var builder := UiBuilder.new(null, UiTextTable.parse(("\n".join(rows)).to_utf16_buffer()))
+	var cache: Dictionary = builder.get("_layout_cache")
+	cache[SkillPracticeBox.LAYOUT] = UiLayoutParser.parse(_practice_layout())
+	var box := SkillPracticeBox.new()
+	if not box.build(builder, box_mode, 101, {"name": "Smash", "level": 1, "cost": 2, "sp": 9}):
+		box.free()
+		return null
+	return box
+
+func _ctl(control_name: String, type: String, rect: String, id: int, text := "", ddj := "",
+		halign := 0, valign := 0, client := "0,0,0,0") -> String:
+	return "\t%s:%s\n\t{\n\t\tClientRect=RECT,\"%s\"\n\t\tDDJ=STRING,\"%s\"\n\t\tFontIndex=INTEGER,\"0\"\n\t\tHAlign=INTEGER,\"%d\"\n\t\tID=INTEGER,\"%d\"\n\t\tRect=RECT,\"%s\"\n\t\tStyle=INTEGER,\"0\"\n\t\tText=STRING,\"%s\"\n\t\tVAlign=INTEGER,\"%d\"\n\t}\n" % [
+		control_name, type, client, ddj, halign, id, rect, text, valign]
+
+func _practice_layout() -> String:
+	var body := ""
+	body += _ctl("GDR_SKLPB_NEEDSP_AMOUNT", "CIFStatic", "170,254,89,24", 23, "", "", 1, 1)
+	body += _ctl("GDR_SKLPB_NEEDSP", "CIFStatic", "43,255,119,20", 22, "UIIT_STT_NEED_SP", "", 2, 1)
+	body += _ctl("GDR_SKLPB_NEXTSTATEMSG", "CIFStatic", "6,225,307,20", 21, "", "", 1, 1)
+	body += _ctl("GDR_SKLPB_BTN_CANCEL", "CIFButton", "162,288,76,24", 20, "UIIT_CTL_CANCEL", "", 1, 0, "0,7,0,0")
+	body += _ctl("GDR_SKLPB_BTN_PRACTICE", "CIFButton", "81,288,76,24", 19, "UIIT_CTL_CONFIRM", "", 1, 0, "0,7,0,0")
+	body += _ctl("GDR_SKLPB_MASTERYNAME", "CIFStatic", "59,60,190,12", 17, "", "", 1)
+	body += _ctl("GDR_SKLPB_SKILLNAME", "CIFStatic", "76,52,168,20", 13, "", "", 1, 1)
+	body += _ctl("GDR_SKLPB_FILL_COLOR", "CIFStatic", "20,101,280,112", 8)
+	body += _ctl("GDR_SKLPB_BGTILE2", "CIFNormalTile", "16,217,288,101", 6)
+	body += _ctl("GDR_SKLPB_BGTILE", "CIFNormalTile", "16,40,288,57", 5)
+	return "Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n%s}\n" % body
 
 ## Round 786: the skill window draws the re-use display on a learned skill's
 ## slot, as the bar does (READ: its icon is a CIFSlotWithHelp of kind 0x49,
