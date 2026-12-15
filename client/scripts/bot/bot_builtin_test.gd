@@ -45,6 +45,7 @@ func _run() -> void:
 	_test_frames_and_requests()
 	_test_arrival_and_leaving()
 	_test_one_bot()
+	_test_stats()
 	await _test_window()
 	OBotLibrary.override = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
@@ -121,11 +122,20 @@ class FakeBot912:
 		started = false
 		stops += 1
 
+## Round 919: the library with stats() too.
+class FakeBot919:
+	extends FakeBot912
+	var figures := PackedStringArray()
+	var stats_calls := 0
+	func stats() -> PackedStringArray:
+		stats_calls += 1
+		return figures
+
 ## Round 916: the library with example_profile() and check_profile() too
 ## (bot_profile_editor_test.gd drives them). A text that holds "[wrong" is
 ## refused, unless the test scripted a verdict for the text.
 class FakeBot:
-	extends FakeBot912
+	extends FakeBot919
 	var example := "# The stand-in's example.\n".repeat(40) + "[hunt]\nmonsters = \"any\"\n\n[loot]\n"
 	var check_args: Array = []
 	var verdict_for := {}
@@ -216,6 +226,36 @@ func _refusals(bot: FakeBot) -> Array:
 		if int(f[0]) == P.OP_REFUSED:
 			out.append(P.decode_refused(f[1]))
 	return out
+
+# --- round 919: the run's figures ----------------------------------------------------
+
+func _test_stats() -> void:
+	_setup()
+	_next = {"figures": PackedStringArray(["Time\t0:01", "Kills\t2", "not a figure"])}
+	var bot := _on()
+	_check(_b.stats.is_empty(), "figures: none before the first step")
+	_b.poll(_now)
+	_check(_b.stats == [["Time", "0:01"], ["Kills", "2"]], "the first step reads them; a line without a tab is passed over (%s)" % str(_b.stats))
+	bot.figures = PackedStringArray(["Time\t0:02", "Kills\t3"])
+	var calls := bot.stats_calls
+	_b.poll(_now + BotBuiltin.STATS_EVERY_MS - 1)
+	_check(bot.stats_calls == calls and _b.stats[1][1] == "2", "not read again within a second")
+	_b.poll(_now + BotBuiltin.STATS_EVERY_MS)
+	_check(_b.stats[1][1] == "3", "read again after a second")
+	bot.figures = PackedStringArray(["Time\t0:03", "Kills\t4"])
+	_b.toggle()
+	_check(_b.state == BotBuiltin.State.OFF and _b.stats == [["Time", "0:03"], ["Kills", "4"]], "stopping reads them a last time, and they are kept")
+	_on()
+	_check(_b.stats.is_empty(), "a new start begins with none")
+	_teardown()
+	# Round 918's library has no stats(): none, and nothing else changes.
+	_setup()
+	_b.make_bot = func() -> Object: return FakeBot912.new()
+	_b.turn_on(_now)
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_b.poll(_now)
+	_check(_b.state == BotBuiltin.State.ON and _b.stats.is_empty(), "a library without stats(): on, with no figures")
+	_teardown()
 
 # --- the hello's bytes --------------------------------------------------------------
 
@@ -698,6 +738,7 @@ func _test_window() -> void:
 			"the window has the main frame's frame, caption and close button")
 		_check(win.in_drag_strip(Vector2(200, 10)) and not win.in_drag_strip(Vector2(200, 60)), "it drags by the main frame's strip")
 		_check(status.text == "Status: Off" and caption.text == "Start", "off: the status line and the button say so")
+		_check(win.shown_stats() == PackedStringArray([BotWindow.STATS_NONE, "", ""]), "off, never started: no figures (%s)" % str(win.shown_stats()))
 		_check(profile.text == "Profile: %s" % ProjectSettings.globalize_path(PROFILE) and file.text.begins_with("No profile is saved yet"), "the profile's path, and that there is no file")
 		var f := FileAccess.open(PROFILE, FileAccess.WRITE)
 		f.store_string("[hunt]\n")
@@ -711,6 +752,17 @@ func _test_window() -> void:
 		_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
 		_check(status.text == "Status: On" and caption.text == "Stop" and (win.find_child(BotWindow.BEHAVIOURS_NODE, true, false) as Label).text == "Behaviours: hunt, loot",
 			"on: the status, the button and the behaviours' names")
+		_bot().figures = PackedStringArray(["Time\t2:00", "Kills\t1 (30/h)", "Experience\t1,500 (45,000/h)", "Gold\t+300 (9,000/h)",
+			"Picked up\t1 item(s), 300 gold", "Items used\t1", "Deaths\t0"])
+		_b.poll(_now)
+		var gap := BotWindow.STATS_GAP
+		_check(win.shown_stats() == PackedStringArray(["Time 2:00" + gap + "Kills 1 (30/h)", "Experience 1,500 (45,000/h)" + gap + "Gold +300 (9,000/h)",
+			"Picked up 1 item(s), 300 gold" + gap + "Items used 1" + gap + "Deaths 0"]), "the figures in their three rows (%s)" % str(win.shown_stats()))
+		var row0 := win.find_child(BotWindow.STATS_NODE + "0", true, false) as Label
+		var log0 := win.find_child("Line0", true, false) as Label
+		_check(row0 != null and row0.position.y == BotWindow.STATS_Y and log0 != null and log0.get_parent().position.y == BotWindow.LOG_Y
+			and BotWindow.STATS_Y + BotWindow.LINE_H * 3 <= BotWindow.LOG_Y and BotWindow.LOG_Y + BotWindow.LINE_H * BotWindow.LOG_ROWS <= BotWindow.SIZE.y - BotWindow.FRAME_BOTTOM - 16.0,
+			"the rows sit under the behaviours and above the log, which ends inside the frame")
 		# The log: the newest at the bottom, scrolled by the bar.
 		var bot := _bot()
 		for i in 30:

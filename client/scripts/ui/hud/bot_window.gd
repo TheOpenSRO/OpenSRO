@@ -63,6 +63,11 @@ class_name BotWindow
 ## back to the game and closes nothing (as the chat's line does); the next
 ## Escape closes the window.
 ##
+## Round 919 (OURS): the Status page shows the run's figures
+## (BotBuiltin.stats) in three rows under the behaviours, in the same face:
+## time and kills; experience and gold; what was picked up and used, and
+## deaths. The log gave up three of its rows for them.
+##
 ## Unsaved text is never lost silently: it is kept (BotBuiltin.editor_text)
 ## when the page is left, the window closed or the world loaded again, for
 ## as long as the game runs; a mark says "Not saved", the Status page's file
@@ -98,9 +103,10 @@ const STATUS_Y := 94.0
 const PROFILE_Y := 126.0
 const FILE_Y := 156.0
 const BEHAVIOURS_Y := 172.0
-const LOG_Y := 194.0
+const STATS_Y := 188.0
+const LOG_Y := 232.0
 const LINE_H := 14.0
-const LOG_ROWS := 12
+const LOG_ROWS := 9
 const SCROLL_W := 16.0
 const TEXT_H := 12.0
 ## OURS (round 916): the Profile page's rows -- the field, the verdict
@@ -121,6 +127,12 @@ const VERSION_NODE := "BotVersion"
 const PROFILE_NODE := "BotProfile"
 const FILE_NODE := "BotProfileFile"
 const BEHAVIOURS_NODE := "BotBehaviours"
+## Round 919: the figures' rows are STATS_NODE + 0, 1, 2.
+const STATS_NODE := "BotStats"
+## Which of the library's figures share a row, by the names it gives them.
+const STATS_ROWS := [["Time", "Kills"], ["Experience", "Gold"], ["Picked up", "Items used", "Deaths"]]
+const STATS_GAP := "     "
+const STATS_NONE := "Statistics: none yet"
 const LOG_NODE := "BotLog"
 const SCROLL_NODE := "BotLogScroll"
 ## Round 916.
@@ -153,6 +165,7 @@ var _version: Label
 var _profile: Label
 var _file: Label
 var _behaviours: Label
+var _stats: Array[Label] = []
 var _rows: Array[Label] = []
 var _scroll: HudChat.ChatScroll
 ## The first log line shown, and whether the view follows the newest line.
@@ -240,6 +253,8 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	_profile.max_lines_visible = 2
 	_file = _text(_page_status, FILE_NODE, Rect2(TEXT_X, FILE_Y, right - TEXT_X, TEXT_H))
 	_behaviours = _text(_page_status, BEHAVIOURS_NODE, Rect2(TEXT_X, BEHAVIOURS_Y, right - TEXT_X, TEXT_H))
+	for i in STATS_ROWS.size():
+		_stats.append(_text(_page_status, "%s%d" % [STATS_NODE, i], Rect2(TEXT_X, STATS_Y + LINE_H * i, right - TEXT_X, TEXT_H)))
 	var log_box := Control.new()
 	log_box.name = LOG_NODE
 	log_box.position = Vector2(TEXT_X, LOG_Y)
@@ -270,6 +285,8 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 	if bot != null:
 		bot.changed.connect(refresh)
 		bot.log_changed.connect(_lay_log)
+		if bot.has_signal("stats_changed"):
+			bot.stats_changed.connect(_lay_stats)
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
 			if is_profile_page():
@@ -662,7 +679,35 @@ func refresh() -> void:
 	var reading := int(bot.state) == BotBuiltin.State.ON and not bool(bot.files_read)
 	_behaviours.text = "Behaviours: %s" % ("reading your game files" if reading else (", ".join(names) if not names.is_empty() else "-"))
 	_update_mark()
+	_lay_stats()
 	_lay_log()
+
+## Round 919: the figures' rows, "Time 2:00     Kills 15 (450/h)"; a figure
+## the library does not give is left out. With none (before the first start,
+## or from a library without them) the first row says so.
+func _lay_stats() -> void:
+	if bot == null or _stats.is_empty():
+		return
+	var got := {}
+	var pairs = bot.get("stats")
+	if pairs is Array:
+		for pair in pairs:
+			got[String(pair[0])] = String(pair[1])
+	for i in _stats.size():
+		var parts := PackedStringArray()
+		for what in STATS_ROWS[i]:
+			if got.has(what):
+				parts.append("%s %s" % [what, got[what]])
+		_stats[i].text = STATS_GAP.join(parts)
+	if got.is_empty():
+		_stats[0].text = STATS_NONE
+
+## QA and tests: the figures' rows as shown.
+func shown_stats() -> PackedStringArray:
+	var out := PackedStringArray()
+	for s in _stats:
+		out.append(s.text)
+	return out
 
 ## The log's rows from the bot's lines: the newest at the bottom while the
 ## view follows; scrolled up, the same rows stay in view as new ones come.

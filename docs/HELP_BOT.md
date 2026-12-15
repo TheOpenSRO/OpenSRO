@@ -12,7 +12,12 @@ Escape -> System -> **Bot**.
   no bots refuses, and the window says so. While the bot is on, "Bot on" stays on the screen, and
   you can still play by hand.
 - **Status** page: the status, where the profile file is, what the bot is set to do
-  (Behaviours) and its log, the newest line at the bottom.
+  (Behaviours), the figures of the run, and its log, the newest line at the bottom. The figures
+  are the time the bot has run, the kills, the experience and gold earned, what was picked up,
+  the items used and the deaths; after the first minute an hourly rate follows, such as
+  `(450/h)`. They stay after **Stop** until the next **Start**.
+- Once the bot knows your character's skills, its log lists them as a profile names them: each
+  skill's name, the highest level known, and its id.
 - **Profile** page: the profile's text, to write in the game (below). **Status** brings the first
   page back.
 - Closing the window does not stop the bot.
@@ -63,19 +68,33 @@ mana_below = 30
 
 **[hunt]** -- fight monsters.
 
-- `monsters`: one monster's name, or `"any"` (the default).
+- `monsters`: a monster's name, several separated by commas (`"Mangyang, Wolf"`), or `"any"`
+  (the default). A monster that strikes the character is fought whatever its name.
+- `skip = ["Wolf"]`: names of monsters to leave alone.
+- `skip_ranks = ["giant", "unique"]`: ranks of monsters to leave alone: `"champion"`, `"unique"`,
+  `"giant"`, `"titan"`, `"elite"`.
+- `prefer = ["Mangyang"]`: names of monsters to fight before the others.
 - `area = { x = 6452.0, y = 786.0, radius = 50.0 }`: fight only inside this circle, and walk
   back to its centre when it is empty. `x` and `y` are the X and Y the minimap shows; the radius
   is in the same units. (`x` and `z` instead of `x` and `y` give the centre in the map's own
   units, ten to one of the minimap's, as oBot's own documents do.)
-- `skills = [{ id = 3 }, { id = 41, reuse_seconds = 4.0 }]`: skills to use on the monster, the
-  preferred first, by their id in the game's skill table; `reuse_seconds` goes before the reuse
-  time in the game files. Without any, the plain attack.
+- `skills = [{ name = "Strike Smash" }, { id = 41, reuse_seconds = 4.0 }]`: skills to use on
+  the monster, the preferred first, by their name as the game shows it or by their id (the log
+  lists your character's). A name uses the highest level of the skill your character knows.
+  `reuse_seconds` goes before the reuse time in the game files. Without any, the plain attack.
 
 **[loot]** -- pick up what drops.
 
 - `gold_only = true`: pick up gold and leave every item.
 - `skip = [4]`: item ids to leave lying.
+- `leave = ["potions", "other"]`: kinds of item to leave lying: `"equipment"`, `"potions"`,
+  `"return_scrolls"`, `"other"`. Gold is always picked up.
+- `degree_at_least = 8`: leave equipment under this degree.
+- `seals = true` (the default): a Seal item is picked up whatever `leave` and `degree_at_least`
+  say.
+- `by = "pet"`: the picking pet alone picks up while it is out (with `fetch = true` under
+  **[pets]**); the character picks up only while it is not. The default, `"both"`, has the two
+  pick up.
 
 **[potions]** -- drink a potion under a percentage.
 
@@ -83,7 +102,20 @@ mana_below = 30
 
 **[buffs]** -- keep buffs on the character.
 
-- `skills = [113]`: the skills whose buff is kept on.
+- `skills = ["Castle Shield", 113]`: the skills whose buff is kept on, by name or id, as for
+  **[hunt]**.
+
+**[town]** -- go to town when supplies run low or the bag fills.
+
+- `stock = [{ item = 4, at_least = 5, up_to = 50 }]`: items to keep, by id. With fewer than
+  `at_least` the character reads a return scroll, and in town buys up to `up_to`. Keep the
+  return scroll itself in the stock, or there is none for the next trip.
+- `npc = "NPC_CH_POTION"`: the NPC to walk to before trading, by the key of its kind. When it is
+  not in view soon after the scroll's arrival, the character trades where it stands.
+- `sell = [900, 901]`: item ids to sell at each visit.
+- `repair = true`: have everything repaired at each visit.
+- `max_stacks = 40`: also go to town when the bag holds this many stacks.
+- After the visit the hunt walks back to its `area`.
 
 **[revive]** -- a dead character asks to be revived at its return point.
 
@@ -107,8 +139,6 @@ mana_below = 30
 
 ## What is not there
 
-- **[town]** (going to town to buy, sell, repair and store) is not there yet for the bot inside
-  the game: selling and depositing are not done through the game yet. Leave it out.
 - **[server]** and **[bridge]** are for oBot's own program. The game is logged in and plays its
   own character: a profile that has either is refused.
 - **[game]** is not needed: the bot reads the game's own files.
