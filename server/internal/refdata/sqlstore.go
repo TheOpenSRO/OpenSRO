@@ -8,6 +8,8 @@ import (
 	"errors"
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
 	"sync"
+	"sync/atomic"
+	"time"
 )
 
 const schema = `
@@ -310,12 +312,107 @@ type SQLStore struct {
 	db *sql.DB
 	// ownsDB is false on a shared pool (NewSQLStore), which Close leaves open.
 	ownsDB bool
-	// items caches the item rows read so far (round 743's review, F3): the
-	// reference data does not change while the server runs (cmd/import-refdata
-	// is followed by a restart, deploy/README.md), and GetItem, GetMaxStack
-	// and DurabilityRange are asked inside economy transactions that hold row
-	// and advisory locks. Only rows found are cached; ImportItems clears it.
-	items sync.Map // int64 -> *Item
+	// items and skills hold the whole items and skills tables once read
+	// (round 902; round 743's review, F3, cached item rows one at a time).
+	// The reference data does not change while the server runs
+	// (cmd/import-refdata is followed by a restart, deploy/README.md), and
+	// its readers are hot: GetItem, GetMaxStack and DurabilityRange are asked
+	// inside economy transactions that hold row and advisory locks, and every
+	// passive-set computation asked GetSkill once per skill id the character
+	// ever learned -- MEASURED on a live deployment, 22,432 single-row skill
+	// SELECTs in 22 minutes at ~1.7 ms each, a character list of 1-5 s. The
+	// first reader (or Preload at boot) loads a table with one SELECT; every
+	// later lookup is a map read. A load that fails is not kept: the reader
+	// falls back to the single-row query and the next one tries again.
+	// ImportItems / ImportSkills drop the table they changed.
+	items  tableCache[Item]
+	skills tableCache[Skill]
+}
+
+// table is one reference table in memory: its rows by id, the lowest id of
+// each code, and every row in id order.
+type table[T any] struct {
+	byID   map[int64]*T
+	byCode map[string]int64
+	rows   []*T
+}
+
+// tableCache is a table loaded at most once at a time (mu is held across the
+// load, so concurrent first readers wait for one SELECT rather than each
+// running their own) and dropped by an import.
+type tableCache[T any] struct {
+	mu  sync.Mutex
+	cur atomic.Pointer[table[T]]
+}
+
+// get is the loaded table, loading it with load when absent. Callers whose
+// context is cancelled do not cancel the load another caller waits on.
+func (c *tableCache[T]) get(ctx context.Context, load func(context.Context) ([]*T, error), id func(*T) int64, code func(*T) string) (*table[T], error) {
+	if t := c.cur.Load(); t != nil {
+		return t, nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if t := c.cur.Load(); t != nil {
+		return t, nil
+	}
+	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tableLoadTimeout)
+	defer cancel()
+	rows, err := load(lctx)
+	if err != nil {
+		return nil, err
+	}
+	t := &table[T]{byID: make(map[int64]*T, len(rows)), byCode: map[string]int64{}, rows: rows}
+	for _, r := range rows {
+		k := id(r)
+		t.byID[k] = r
+		if cd := code(r); cd != "" {
+			if prev, ok := t.byCode[cd]; !ok || k < prev {
+				t.byCode[cd] = k
+			}
+		}
+	}
+	c.cur.Store(t)
+	return t, nil
+}
+
+// drop forgets the table (an import changed it). It waits for a load in
+// flight, so a table read before the import committed is not kept.
+func (c *tableCache[T]) drop() {
+	c.mu.Lock()
+	c.cur.Store(nil)
+	c.mu.Unlock()
+}
+
+// tableLoadTimeout bounds one whole-table SELECT (OURS).
+const tableLoadTimeout = time.Minute
+
+func itemID(it *Item) int64      { return it.ID }
+func itemCode(it *Item) string   { return it.CodeName }
+func skillID(sk *Skill) int64    { return sk.ID }
+func skillCode(sk *Skill) string { return sk.BasicCode }
+
+func (s *SQLStore) itemTable(ctx context.Context) (*table[Item], error) {
+	return s.items.get(ctx, s.queryAllItems, itemID, itemCode)
+}
+
+func (s *SQLStore) skillTable(ctx context.Context) (*table[Skill], error) {
+	return s.skills.get(ctx, s.queryAllSkills, skillID, skillCode)
+}
+
+// Preload loads the items and skills tables into memory now (the server
+// calls it at boot, so the first player's lookups find them loaded) and
+// reports how many rows each holds.
+func (s *SQLStore) Preload(ctx context.Context) (items, skills int, err error) {
+	it, err := s.itemTable(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	sk, err := s.skillTable(ctx)
+	if err != nil {
+		return len(it.rows), 0, err
+	}
+	return len(it.rows), len(sk.rows), nil
 }
 
 // OpenSQLStore opens a PostgreSQL database at dsn and ensures its schema
@@ -359,7 +456,7 @@ func (s *SQLStore) Close() error {
 
 // ImportItems upserts every item in items (by ID), inside one transaction.
 func (s *SQLStore) ImportItems(ctx context.Context, items []Item) error {
-	defer s.items.Range(func(k, _ any) bool { s.items.Delete(k); return true })
+	defer s.items.drop()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("refdata: beginning transaction: %w", err)
@@ -471,20 +568,20 @@ func (s *SQLStore) ImportItems(ctx context.Context, items []Item) error {
 	return tx.Commit()
 }
 
-// GetItem looks up one item by ID: from the cache once read (a copy, so a
-// caller's change never reaches another), else from the table.
+// GetItem looks up one item by ID in the table in memory (a copy, so a
+// caller's change never reaches another); when the table cannot be loaded,
+// from the database row.
 func (s *SQLStore) GetItem(ctx context.Context, id int64) (*Item, error) {
-	if v, ok := s.items.Load(id); ok {
-		cp := *v.(*Item)
-		return &cp, nil
-	}
-	it, err := s.queryItem(ctx, id)
+	t, err := s.itemTable(ctx)
 	if err != nil {
-		return nil, err
+		return s.queryItem(ctx, id)
 	}
-	cached := *it
-	s.items.Store(id, &cached)
-	return it, nil
+	it, ok := t.byID[id]
+	if !ok {
+		return nil, fmt.Errorf("refdata: querying item %d: %w", id, ErrItemNotFound)
+	}
+	cp := *it
+	return &cp, nil
 }
 
 // queryItem reads one item row.
@@ -553,6 +650,13 @@ func (s *SQLStore) GetItemByCode(ctx context.Context, code string) (*Item, error
 	if code == "" {
 		return nil, fmt.Errorf("refdata: querying item %q: %w", code, ErrItemNotFound)
 	}
+	if t, err := s.itemTable(ctx); err == nil {
+		id, ok := t.byCode[code]
+		if !ok {
+			return nil, fmt.Errorf("refdata: querying item %q: %w", code, ErrItemNotFound)
+		}
+		return s.GetItem(ctx, id)
+	}
 	err := s.db.QueryRowContext(ctx, `SELECT id FROM items WHERE code_name = $1 ORDER BY id LIMIT 1`, code).Scan(&id)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("refdata: querying item %q: %w", code, ErrItemNotFound)
@@ -560,15 +664,26 @@ func (s *SQLStore) GetItemByCode(ctx context.Context, code string) (*Item, error
 	if err != nil {
 		return nil, fmt.Errorf("refdata: querying item %q: %w", code, err)
 	}
-	return s.GetItem(ctx, id)
+	return s.queryItem(ctx, id)
 }
 
-// ListAll returns every imported item, ordered by ID. Used by the shop to
-// build its catalog -- with refdata being "bring your own data" (see
-// docs/protocol/refdata_schema.md), a real deployment's catalog could be
-// large, but this project's own placeholder/test data is small enough
-// that a full listing is the simplest thing that works.
+// ListAll returns every imported item, ordered by ID (copies, from the
+// table in memory). Used by the shop to build its catalog.
 func (s *SQLStore) ListAll(ctx context.Context) ([]*Item, error) {
+	t, err := s.itemTable(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*Item, len(t.rows))
+	for i, it := range t.rows {
+		cp := *it
+		out[i] = &cp
+	}
+	return out, nil
+}
+
+// queryAllItems reads every item row, ordered by ID.
+func (s *SQLStore) queryAllItems(ctx context.Context) ([]*Item, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, max_stack, req_str, req_int, item_class, two_handed,
 			durability_min, durability_max, phys_defense_min, phys_defense_max,
@@ -662,6 +777,7 @@ func (s *SQLStore) GetMaxStack(ctx context.Context, itemID int64) (int, error) {
 // ImportSkills upserts every skill in skills (by ID), inside one
 // transaction.
 func (s *SQLStore) ImportSkills(ctx context.Context, skills []Skill) error {
+	defer s.skills.drop()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("refdata: beginning transaction: %w", err)
@@ -750,15 +866,38 @@ func (s *SQLStore) GetSkillByCode(ctx context.Context, code string) (*Skill, err
 	if code == "" {
 		return nil, fmt.Errorf("refdata: querying skill %q: not found", code)
 	}
+	if t, err := s.skillTable(ctx); err == nil {
+		id, ok := t.byCode[code]
+		if !ok {
+			return nil, fmt.Errorf("refdata: querying skill %q: %w", code, sql.ErrNoRows)
+		}
+		return s.GetSkill(ctx, id)
+	}
 	err := s.db.QueryRowContext(ctx, `SELECT id FROM skills WHERE basic_code = $1 ORDER BY id LIMIT 1`, code).Scan(&id)
 	if err != nil {
 		return nil, fmt.Errorf("refdata: querying skill %q: %w", code, err)
 	}
-	return s.GetSkill(ctx, id)
+	return s.querySkill(ctx, id)
 }
 
-// GetSkill looks up one skill by ID.
+// GetSkill looks up one skill by ID in the table in memory (round 902: a
+// copy of the row; its ParamWords slice is shared and read-only, as
+// MemStore's is); when the table cannot be loaded, from the database row.
 func (s *SQLStore) GetSkill(ctx context.Context, id int64) (*Skill, error) {
+	t, err := s.skillTable(ctx)
+	if err != nil {
+		return s.querySkill(ctx, id)
+	}
+	sk, ok := t.byID[id]
+	if !ok {
+		return nil, fmt.Errorf("refdata: querying skill %d: %w", id, sql.ErrNoRows)
+	}
+	cp := *sk
+	return &cp, nil
+}
+
+// querySkill reads one skill row.
+func (s *SQLStore) querySkill(ctx context.Context, id int64) (*Skill, error) {
 	var sk Skill
 	var paramWords string
 	row := s.db.QueryRowContext(ctx, `
@@ -797,9 +936,23 @@ func (s *SQLStore) GetSkill(ctx context.Context, id int64) (*Skill, error) {
 	return &sk, nil
 }
 
-// ListAllSkills returns every imported skill, ordered by ID. See
-// ListAll's doc comment for the same "small enough to list in full" caveat.
+// ListAllSkills returns every imported skill, ordered by ID (copies, from
+// the table in memory).
 func (s *SQLStore) ListAllSkills(ctx context.Context) ([]*Skill, error) {
+	t, err := s.skillTable(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*Skill, len(t.rows))
+	for i, sk := range t.rows {
+		cp := *sk
+		out[i] = &cp
+	}
+	return out, nil
+}
+
+// queryAllSkills reads every skill row, ordered by ID.
+func (s *SQLStore) queryAllSkills(ctx context.Context) ([]*Skill, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, group_id, basic_code, basic_name, basic_level, basic_chain_code,
 			basic_recycle_cost, preparing_time_ms, casting_time_ms, action_duration_ms,

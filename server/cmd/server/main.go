@@ -1739,6 +1739,19 @@ func main() {
 			logger.Error("opening refdata store", "err", err)
 			os.Exit(1)
 		}
+		// Round 902: the items and skills tables go into memory before the
+		// first player asks (refdata.SQLStore keeps them, one SELECT each);
+		// a lookup reads a map, not a row over the network.
+		{
+			start := time.Now()
+			items, skills, err := sqlRef.Preload(context.Background())
+			if err != nil {
+				logger.Warn("loading the reference tables into memory; each is read on its first use", "err", err)
+			} else {
+				logger.Info("reference tables in memory", "items", items, "skills", skills,
+					"took", time.Since(start).Round(time.Millisecond))
+			}
+		}
 
 		// Say at boot what reference data the database actually holds. The
 		// public test server ran for a week with every one of these at zero --

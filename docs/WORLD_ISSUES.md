@@ -7483,6 +7483,74 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-second round: the character list without a database query per skill (lane Q, server only)
+
+The user on v0.1.667: the character list takes 1-3 s to appear after login.
+
+- **MEASURED on the public server** (v0.1.667, its metrics 22 minutes after a restart, the
+  database about 1.5 ms away): `opensro_gateway_handler_seconds{group="lobby"}` 10 calls (7 lists,
+  3 selects) summing 20.9 s, 5 of them between 0.1 and 2.5 s and 5 between 2.5 and 5 s;
+  `opensro_db_queries_total{pool="refdata",table="skills",op="select"}` 22,432 (refdata selects
+  38.4 s in all, about 1.7 ms each); items 982; no pool waits.
+- **The path (traced in the code).** `LobbyDeps.record` (session/lobbyhandler.go:663, 670) asks
+  `c.MaxMP()`, `TotalStr()` and `TotalInt()` -> `character.BonusOf` (character/character.go:709)
+  -> the live part, `liveBonus` / `buffBonus` / `charTotals` (session/buffstats.go:259, 236, 33)
+  -> `passiveOf` (session/passives.go:80) -> `computePassives`, which asked
+  `SkillRefStore.GetSkill` once for **every skill id the character ever learned**
+  (passives.go:106; the skill store keeps every level learned) -> `refdata.SQLStore.GetSkill`, one
+  uncached `SELECT ... FROM skills WHERE id = $1` each (refdata/sqlstore.go:761 before). The
+  passive set is trusted for 30 s (`passiveTTL`, OURS), so every list more than 30 s after the
+  last one, and every select (0x7001: the entry's max HP/MP read the same bonus) more than 30 s
+  after the list, paid one SELECT per known skill per character. The same uncached GetSkill
+  served the skill state on entry (`purgeUnholdable`, session/playerskill.go:94, from
+  session/skill.go:2002), every learn (`knownGroupLevels`, session/skill.go:468, once per known
+  skill), the in-world passive set again each 30 s for every character online whose stats are
+  read (INFERRED: the source of most of the 22,432), the casts and the boot's monster attack
+  lists. `GetSkillByCode` and `GetItemByCode` ran a query per call, and an item id missing from
+  the table was queried again on every call (only found rows were cached, round 743).
+- **The fix (OURS: a cache, no rule changes).** `refdata.SQLStore` keeps the whole skills and items
+  tables in memory once read: the first reader (or `Preload`, which the server now runs at boot
+  and logs as "reference tables in memory") loads a table with one SELECT, concurrent first
+  readers wait for that one load, and every later `GetSkill`, `GetSkillByCode`, `ListAllSkills`,
+  `GetItem`, `GetItemByCode`, `ListAll`, `GetMaxStack` and `DurabilityRange` is a map read
+  (a copy of the row; a skill's ParamWords slice is shared and read-only, as MemStore's).
+  An unknown id or code is answered from memory. `ImportSkills` / `ImportItems` drop the table
+  (after a load in flight). A table that cannot be loaded is not kept: the reader falls back to
+  the single-row query and the next one tries again. Reference data is read-only while the
+  server runs (cmd/import-refdata is followed by a restart, deploy/README.md). Memory, MEASURED
+  with the current exporter's tables on the render box: skills 33,632 rows 37.1 MB, items
+  15,338 rows 19.4 MB of Go heap (what `-in-memory` already holds).
+- **Test** (`session/lobbyspeed902_test.go`, against the PostgreSQL test database on its own
+  counted pool): a 3-character account, each character knowing 300 synthetic skill rows. N = 1:
+  the first list may run one refdata statement, the load of the skills table; the second list,
+  with the passive sets forgotten as after their 30 s, runs none. NEGATIVE at aa5f3a61: 900 and
+  900. `refdata/cache902_test.go`: one load, copies, lowest id per code, unknown ids, import
+  invalidation, 16 concurrent first readers.
+- **MEASURED, before (aa5f3a61) / after**, a lane server on PostgreSQL through a TCP delay proxy
+  of 0.75 ms each way (`select 1` 2.4 ms over it), a synthetic skills table of 33,631 rows and an
+  account of 3 level-100 characters knowing 1,000 skill rows each (synthetic; the count is
+  INFERRED from the public server's 22,432 SELECTs over about 24 passive-set computations),
+  timed on the wire by `partybot -mode lobby` (new, OURS):
+
+  | | before | after |
+  |---|---|---|
+  | list, passive sets older than 30 s | 6,968 / 6,936 ms, 3,000 skill SELECTs | 76 / 53 ms, 0 |
+  | list, again at once | 48 ms | 30 ms |
+  | select (0x7001), no list in the last 30 s | 2,730 ms, 1,053 refdata SELECTs | 60 ms, 0 |
+  | select right after a list | 85 ms | 40 ms |
+  | `gateway_handler_seconds{group="lobby"}` sum, 5 lists + 1 select | 14.16 s | 0.29 s |
+  | refdata SELECTs after boot, whole run | 6,078 | 0 |
+
+  The boot's table load took 165 ms over the proxy. What remains in a list is the stores'
+  statements (the account's characters, then per character its guild, academy camp, worn items
+  and avatars, and its known skills and gear when the passive set is computed): about 21 for
+  the 3 characters, MEASURED from the stores pool's counter, the same before and after.
+- **For prod:** no migration, no re-export, no flag. The boot logs "reference tables in memory"
+  with the row counts; a deploy that changes the tables still restarts after cmd/import-refdata.
+- **OPEN:** the stores' per-character statements are left as they are (about 7 a character: a
+  4-character list at 1.7 ms is about 50 ms of them). Prod's own before/after waits for the
+  deploy: its skills select counter should stop rising after boot.
+
 ## Nine-hundred-and-first round: behind OpenFilter, players keep their own address (PROXY protocol v2 on the gateway, lane P, OURS)
 
 The user (2026-12-14), asked whether to start the server round that passes players' real addresses
