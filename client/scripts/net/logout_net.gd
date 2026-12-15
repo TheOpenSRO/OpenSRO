@@ -68,6 +68,22 @@ func reset() -> void:
 static func remain_line(format: String, seconds: int) -> String:
 	return format.replace("%d", str(seconds))
 
+## The line the countdown shows each second (OURS, the user's request of
+## 2026-12-15). The archive's UIIT_MSG_LOGOUT_REMAIN_TIME reads "It will take
+## %d seconds to exist Silkroad-Online." -- a typo, and the game's name, not
+## the server's. This names the server the player picked, as the window title
+## does (WindowTitle: the server list entry's name, else "OpenSRO").
+const EXIT_TEXT := "It will take %d seconds to exit %s."
+const EXIT_TEXT_ONE := "It will take 1 second to exit %s."
+
+static func exit_line(seconds: int, server: String) -> String:
+	var s := server.strip_edges()
+	if s == "":
+		s = WindowTitle.DEFAULT
+	if seconds == 1:
+		return EXIT_TEXT_ONE % s
+	return EXIT_TEXT % [seconds, s]
+
 ## 0x7005: Exit (1) or Restart (2). A request while a countdown runs is sent
 ## as the original's client sends it; the server leaves it unanswered.
 func request(m: int, now_ms: int = Time.get_ticks_msec()) -> void:

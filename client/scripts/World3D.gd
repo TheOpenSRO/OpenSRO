@@ -28874,7 +28874,7 @@ func _on_logout_wait_over() -> void:
 		_logout_leave(m)
 
 func _logout_line(seconds: int) -> void:
-	var text := LogoutNet.remain_line(_resolve_any_text(LogoutNet.REMAIN_KEY, LogoutNet.REMAIN_TEXT), seconds)
+	var text := LogoutNet.exit_line(seconds, ClientSettings.server_name())
 	_show_banner("warning", text)
 	_log_system(text)
 
