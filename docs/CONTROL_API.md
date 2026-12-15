@@ -340,7 +340,7 @@ when they do not apply:
 | `suppressed` | How many events of the same kind and player the rate limit held back since the last one shown. |
 | `request_id` | The grant's `request_id`, when the tool gave one (round 921). |
 | `as` | How a message was shown: `system`, `whisper` or `banner` (round 921). |
-| `amount`, `balance` | A silk grant's amount as asked, and the balance of its kind after it (round 921). |
+| `amount`, `changed`, `balance` | A silk grant's amount as asked, what it really changed (less than asked, or 0, when a take reaches 0), and the balance of its kind after it (round 921). |
 | `item` | `{"id","code","plus"[,"count"][,"adv_elixir"]}`: an item by the item table's id and code name (round 921). `count` is left out where it is always one item (`plus_reached`). |
 | `monster` | `{"id","ref_id","code"[,"name"]}`: the monster's id in the world, its reference id and code name (round 921). |
 | `zone`, `region`, `x`, `z` | Where it happened: the zone, the 16-bit region id (0 in a dungeon or instance) and the position in the zone's frame (round 921). |
@@ -371,7 +371,7 @@ Round 921's kinds. The grants' (each also has `by`, and `request_id` when one wa
 | `kind` | When | `code` | Other fields |
 |---|---|---|---|
 | `message_sent` | `POST /v1/message` reached a player. | the `as` | `as`, `character`, `account`. Never the text. |
-| `silk_granted` | `POST /v1/silk` changed a balance (or would have: a take from 0 still counts). | the `kind`: `silk`, `gift`, `point` | `account`, `account_id`, `character` (when named by it), `amount`, `balance`, `reason`. A retry answered as a duplicate makes none. |
+| `silk_granted` | `POST /v1/silk` changed a balance (or would have: a take from 0 still counts). | the `kind`: `silk`, `gift`, `point` | `account`, `account_id`, `character` (when named by it), `amount` (as asked), `changed` (what really changed: a take stops at 0), `balance`, `reason`. A retry answered as a duplicate makes none. |
 | `item_granted` | `POST /v1/items` put an item in a bag. | `api` | `character`, `account`, `item` (with `count`). A duplicate makes none. |
 
 The game's own facts, each published at the one place the game decides it:
@@ -419,7 +419,7 @@ Kicks, mutes, bans and unbans are never held back, and neither are round 921's k
 
 ### Sizing the ring
 
-The ring holds `-control-events-size` events whatever their kind. One slot is a fixed 496
+The ring holds `-control-events-size` events whatever their kind. One slot is a fixed 504
 bytes (MEASURED on amd64), plus the event's own strings and lists beside it: a level-up or a
 silk grant about 0.1 KiB more, an exchange of 12 items a side about 1 KiB more. 10,000 events
 (the default) is about 6 MiB; 100,000 about 60 MiB.

@@ -383,7 +383,7 @@ func (s *Server) silk(c *call) error {
 		s.audit(c, "silk", req.target.String(), nil, map[string]any{"kind": req.Kind, "amount": amount, "changed": changed,
 			"balance": balance, "reason": req.Reason, "request_id": req.RequestID}, "")
 		s.publish(events.Event{Kind: events.KindSilkGranted, Code: req.Kind, Account: g.Account, AccountID: g.AccountID,
-			Character: g.Character, Amount: amount, Balance: &balance, Reason: req.Reason, By: "control:" + c.who.Name,
+			Character: g.Character, Amount: amount, Changed: &changed, Balance: &balance, Reason: req.Reason, By: "control:" + c.who.Name,
 			RequestID: req.RequestID})
 		return out, nil
 	})

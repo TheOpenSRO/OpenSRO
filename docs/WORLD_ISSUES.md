@@ -7526,8 +7526,9 @@ or a panel that wants such things builds them on these calls.
     character, account, item ref id and code name, the plus and the adv elixir.
   - `level_up`: character, account, `from` and `to`. One event for each level-up message, so
     a jump of several levels is one event.
-  - None has a rate limit. One ring slot is 496 bytes (MEASURED on amd64), so the default
-    10 000 is about 5 MiB and 100 000 about 47 MiB.
+  - None has a rate limit. One ring slot is 504 bytes (MEASURED on amd64), plus each event's
+    strings and lists beside it, so the default 10 000 is about 6 MiB and 100 000 about 60 MiB.
+  - `silk_granted` gives `amount` as asked and `changed` as done (a take stops at 0).
   - The grants publish `silk_granted`, `item_granted` and `message_sent` with `by` (the
     token's name) and `request_id`.
 - **New flag:** `-events-plus-min` (env `OPENSRO_EVENTS_PLUS_MIN`, 1 to the plus cap). There is
@@ -7550,7 +7551,7 @@ or a panel that wants such things builds them on these calls.
     banner, three silk lines, and 20 potions and a +7 blade in the bag appear in the client's
     frames.
   - The 404 for an offline character and the 400 for a count over the stack came back as
-    answers.
+    answers. An offline character's account took 250 gift silk, then -1000 stopped at 0.
   - The feed held `unique_spawned` and `unique_killed` for a GM-spawned unique killed by a party
     of two (killer, party and region as above), `exchange_done` (1000 gold and 20
     potions against 10), `stall_sold` (20 potions for 500), and `level_up` for each bot's

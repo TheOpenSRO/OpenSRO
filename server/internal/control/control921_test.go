@@ -280,7 +280,9 @@ func TestControl921Silk(t *testing.T) {
 	evs := events921(place, events.KindSilkGranted)
 	if len(evs) != 4 || evs[0].Account != "bob" || evs[0].Amount != 250 || evs[0].Balance == nil || *evs[0].Balance != 250 ||
 		evs[0].Reason != "weekly vote" || evs[0].By != "control:panel" || evs[0].Code != "silk" ||
-		evs[1].Character != "Aria" || evs[1].Code != "gift" || evs[3].Amount != -1000 || *evs[3].Balance != 0 {
+		evs[0].Changed == nil || *evs[0].Changed != 250 ||
+		evs[1].Character != "Aria" || evs[1].Code != "gift" || evs[3].Amount != -1000 || *evs[3].Balance != 0 ||
+		evs[3].Changed == nil || *evs[3].Changed != -250 {
 		t.Fatalf("events %+v", evs)
 	}
 	if !strings.Contains(f.log.String(), `what=silk target="account bob"`) {

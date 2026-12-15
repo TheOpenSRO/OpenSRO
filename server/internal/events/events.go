@@ -158,8 +158,10 @@ type Event struct {
 	// text itself is never in the event.
 	As string `json:"as,omitempty"`
 	// Amount is a silk_granted's asked change (negative takes away);
-	// Balance the balance of that kind after it (0 included).
+	// Changed what was really changed (a take stops at 0, so it can be
+	// less, or 0); Balance the balance of that kind after it (0 included).
 	Amount  int64  `json:"amount,omitempty"`
+	Changed *int64 `json:"changed,omitempty"`
 	Balance *int64 `json:"balance,omitempty"`
 	// Item is the item a grant, a sale or an upgrade was about.
 	Item *Item `json:"item,omitempty"`
