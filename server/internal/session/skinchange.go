@@ -41,7 +41,8 @@ package session
 //     this archive. A server with no catalogue refuses every use with 2.
 //   - The current body's race and sex come from the catalogue too, or from
 //     the Gender string for a model it does not hold (a migrated character).
-//   - 0x186b (the logout state) is not modelled: OpenSRO has no logout state.
+//   - 0x186b (the logout state) is the use handler's own test since round
+//     904 (logout.go), before this is reached.
 //   - The item is taken before the model is written and handed back when the
 //     write fails (useExpansion's order: the store calls can fail).
 //   - A cast already working is replaced: FUN_004e0b50 sets the state over it

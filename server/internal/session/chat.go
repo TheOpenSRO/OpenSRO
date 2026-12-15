@@ -13,6 +13,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -75,6 +76,13 @@ const (
 	// OURS: an empty line. The retail client never sends one (0x7ad400 ends
 	// the input on an empty box, 0x7ef550 refuses an empty global).
 	ChatErrEmpty uint16 = 0xf004
+	// Round 904: a global below the operator's level minimum
+	// (settings.GlobalChatMinLevel, OURS rule). A global is an item use, and
+	// the original refuses an item for the user's level with 0x186c
+	// UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM; OpenSRO's global
+	// answers on OpChatResult, so it is this code, which the client shows
+	// with that text.
+	ChatErrLevelTooLow uint16 = 0xf005
 )
 
 // The global chatting item's TypeID (READ: 0x7901c0 sends 0x704c only when the
@@ -472,6 +480,13 @@ func handleChatGlobal(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	if req.Message == "" {
 		return fail(ChatErrEmpty)
 	}
+	// Round 904 (OURS rules, settings): the level minimum and the delay.
+	if belowLevel(sender.Level, settings.Get().GlobalChatMinLevel) {
+		return fail(ChatErrLevelTooLow)
+	}
+	if refuseWait(sess, sender.CharacterID, actionGlobalChat) {
+		return fail(RuleErrDelay)
+	}
 	if d.Inv == nil || d.Items == nil {
 		return fail(ChatErrNoGlobalItem)
 	}
@@ -502,6 +517,7 @@ func handleChatGlobal(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	}
 	BroadcastChatAll(d.Hub, &ChatUpdate{Type: ChatGlobal, Sender: sender.Name, Message: globalChatText(req.Message),
 		Color: GlobalChatColor(it.CodeName)})
+	actionDone(sender.CharacterID, actionGlobalChat)
 	return sendChatResult(sess, &ChatResult{OK: true, Type: ChatGlobal})
 }
 

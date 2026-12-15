@@ -253,7 +253,8 @@ func RepairHandlerWithBag(chars character.Store, eq equipment.Store, inv invento
 // never read by the case.
 //
 // Not modelled (as in the NPC repair above): the 'rep' option's decrement
-// (FUN_00491890) and UseByKind's logout refusal 0x186b. OURS: an item counts
+// (FUN_00491890). UseByKind's logout refusal 0x186b is the use handler's
+// own test since round 904 (logout.go). OURS: an item counts
 // as CanRepair when it has a durability range (the CanRepair column is not
 // exported; MEASURED, every 3/1 row with a range has CanRepair 1 -- the
 // accessories, job suits and avatars that have 0 carry no range).

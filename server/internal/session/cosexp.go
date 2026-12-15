@@ -7,7 +7,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
 // A growth pet's experience (round 795; docs/protocol/pets.md, "Round 795",
@@ -39,7 +39,7 @@ func cosKillExp(ctx context.Context, d combatDeps, m combat.Monster, a killAward
 		// petgrowth.go) adds trunc(E * p186 / 100) of the share E, computed
 		// before the rate term (FUN_004fcb00, 0x4fccdb..0x4fcd18).
 		bonus := petExpBonus(exp, petBuffs.expPercent(recID, useItemClock()))
-		exp, _ = leveldata.ApplyRateBonus(exp, 0, rates.Current().ExpFor(a.inParty))
+		exp, _ = leveldata.ApplyRateBonus(exp, 0, settings.Get().Rates.ExpFor(a.inParty))
 		exp += bonus
 		if exp > 0 {
 			cosGainExp(ctx, o, exp, uint32(m.ID), owner.Level)

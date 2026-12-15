@@ -50,10 +50,10 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/rates"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/safezone"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skilljob"
@@ -906,7 +906,7 @@ func loginRulesFrom(tolerance, blockMin, maxPerIP int, guide string) (session.Lo
 
 // defaultMaxPlayers is -max-players' default. OURS: retail's capacity is a
 // row of its shard database, which neither executable carries.
-const defaultMaxPlayers = 1000
+const defaultMaxPlayers = settings.DefaultMaxPlayers
 
 // serverCapacity checks -max-players: 1..65535 (the status's field is a u16,
 // as retail's is), else the default with a warning.
@@ -1164,6 +1164,9 @@ func main() {
 	maxPerIP := flag.Int("max-users-per-ip", maxPerIPEnv,
 		"accounts that may be logged in from one address at once; 0 is no limit "+
 			"(env OPENSRO_MAX_USERS_PER_IP; retail's MaxUserForNonePCBangIP; default 0)")
+	// Round 904: the rates and the server's rules (serverrules.go,
+	// internal/settings).
+	ruleFlagSet := defineRuleFlags()
 	npcThievesEnv, npcThievesEnvErr := envBool("OPENSRO_NPC_THIEVES")
 	npcThieves := flag.Bool("npc-thieves", npcThievesEnv,
 		"send waves of NPC thieves round a trader's caravan, as the original does (env OPENSRO_NPC_THIEVES). "+
@@ -2115,15 +2118,12 @@ func main() {
 		return v
 	})
 	go session.RunGroundItemSweep(ctx, ground, hub)
-	// The server's own gain multipliers, under the game's knob names. All
+	// The server's own gain multipliers, under the game's knob names, and
+	// (round 904) the server's rules, into the one registry every rule reads
+	// while the server runs (internal/settings, serverrules.go). The rates
 	// default to 1x, and the engine's floor means a server cannot be
 	// configured slower than retail -- see internal/rates.
-	rates.Set(rates.FromEnv())
-	if r := rates.Current(); r != rates.Default() {
-		logger.Info("rates configured",
-			"exp", r.Exp, "party_exp", r.PartyExp, "gold", r.Gold,
-			"drop_item", r.DropItem, "hwan_gain", r.HwanGain)
-	}
+	applyRuleFlags(ruleFlagSet, capacity, *inspection, *maxPerIP, logger)
 
 	parties := party.NewHub()
 	// Round 897: murder (session/pk.go) -- the SP store a flagged death
@@ -2744,8 +2744,11 @@ func main() {
 	session.SetGuildDonateSkills(skills)
 
 	// The server list's status (round 679): read when asked.
+	// Round 904: the capacity and the inspection switch from the settings
+	// registry, so a change made while the server runs is the next answer.
 	serverStatus := func() session.ServerStatus {
-		return session.ServerStatus{Current: hub.Count(), Max: capacity, Inspection: *inspection}
+		s := settings.Get()
+		return session.ServerStatus{Current: hub.Count(), Max: s.MaxPlayers, Inspection: s.Inspection}
 	}
 	// The login rules (round 788): every front door's, the logged-in table
 	// the GM console's /block reaches an account through.
@@ -3010,6 +3013,9 @@ func main() {
 		// Chat (round 634): the five channels, whispers, the global
 		// chatting item and the GM's type-3 line.
 		session.ChatHandler(session.ChatDeps{Hub: hub, Parties: parties, Guilds: guilds, Inv: inv, Items: refItems, Gate: gmGate}),
+		// The logout countdown (round 904, session/logout.go): retail's
+		// 0x7005 / 0x7006, 0xB005 / 0xB006 and 0x300A.
+		session.LogoutHandler(hub),
 		// The quests (round 785, session/quest.go): the talk pages' answers,
 		// the reward, the give-up and the window's reward button.
 		session.QuestHandler(),
@@ -3096,6 +3102,7 @@ func main() {
 	guildPointsDisconnect := session.GuildPointsDisconnectHandler(hub, gpSkills)
 	friendDisconnect := session.FriendDisconnectHandler(hub)
 	guildStorageDisconnect := session.GuildStorageDisconnectHandler(hub)
+	logoutDisconnect := session.LogoutDisconnectHandler()
 
 	var tlsConfig *tls.Config
 	if *tlsCert != "" || *tlsKey != "" {
@@ -3152,6 +3159,7 @@ func main() {
 			// Round 869 lane W2: a character moving to another process
 			// takes its carried runtime first (session/handoff.go).
 			step("handoff prepare", func() { session.HandoffPrepare(sess) })
+			step("logout", func() { logoutDisconnect(sess) })
 			step("duel", func() { duelDisconnect(sess) })
 			step("trade", func() { tradeDisconnect(sess) })
 			step("stall", func() { stallDisconnect(sess) })

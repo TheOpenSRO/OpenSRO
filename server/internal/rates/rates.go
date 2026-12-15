@@ -18,14 +18,31 @@
 // is the engine's design: the `< 1.0` branch is the one that logs
 // "<knob>: system default". A server cannot be configured slower than retail.
 //
-// The knob names below are the game's own strings, and the caps are the
-// constants each comparison loads (all `fld DWORD`, so float32):
+// The knob names below are the game's own strings, and the engine's caps are
+// the constants each comparison loads (all `fld DWORD`, so float32):
 //
 //	ExpRatio            cap 2.5   (0xb45b90)   -> 0xc82518
 //	ExpRatioParty       cap 2.5   (0xb45b90)   -> 0xc8251c
 //	DropItemRatio       cap 3.0   (0xb45b84)   -> 0xc82520
 //	DropGoldAmountCoef  cap 2.5   (0xb45b90)   -> 0xc82524
 //	HwanGainFactor      cap 10.0  (0xb45b44)   -> 0xc82528
+//
+// Round 904 (OURS): OpenSRO raises the first four caps to MaxRatio (100x).
+// The engine's caps are a choice of the original's operators, not a limit of
+// the arithmetic: the factor is a float32 multiplier applied once to a kill's
+// EXP, SP and gold (vslot_420, 0x4ea892..; DropGoldAmountCoef in the gold
+// roll), and OpenSRO does that arithmetic in int64/float64 (leveldata.
+// ApplyRateBonusSP, the gold in session/combat.go). MaxRatio keeps the
+// product exact: the largest kill reward the reference tables can hold, an
+// int32, times 100 is about 2^37.6, far below float64's 2^53 of exact
+// integers and int64's 2^63 (TestMaxRatioCannotOverflow). The engine's own
+// caps stay below as the Engine* constants, for the record. The floor at 1x
+// is unchanged.
+//
+// Round 904 (OURS) also adds a separate SP rate, OPENSRO_SP_RATIO and
+// OPENSRO_SP_RATIO_PARTY. The engine has none: vslot_420 multiplies the SP by
+// the same ExpRatio / ExpRatioParty as the EXP. Unset (0) keeps exactly that,
+// so the default is the engine's coupling.
 //
 // The same loader reads three more (round 258): PCSpeedRatio (0xc8253c, cap
 // 3.0, multiplies the player's speed params in GObjPC_InitStats when it is not
@@ -39,24 +56,32 @@
 // by it. It is kept here as the engine's own vocabulary; nothing applies it,
 // and nothing should.
 //
-// OpenSRO reads them from the environment, since that is how this server is
-// already configured (OPENSRO_LEVELDATA_CSV and friends), under the game's own
-// names with an OPENSRO_ prefix.
+// OpenSRO reads them from the environment (or the matching flags), under the
+// game's own names with an OPENSRO_ prefix. The live values are held by
+// internal/settings, which a running server reads on every use.
 package rates
 
 import (
-	"os"
 	"strconv"
-	"sync"
 )
 
-// The per-knob ceilings, each read out of the comparison in the config loader.
+// The engine's per-knob ceilings, each read out of the comparison in the
+// config loader. OpenSRO does not clamp at these since round 904 (MaxRatio).
 const (
-	MaxExpRatio       = 2.5
-	MaxPartyExpRatio  = 2.5
-	MaxDropItemRatio  = 3.0
-	MaxGoldRatio      = 2.5
-	MaxHwanGainFactor = 10.0
+	EngineMaxExpRatio       = 2.5
+	EngineMaxPartyExpRatio  = 2.5
+	EngineMaxDropItemRatio  = 3.0
+	EngineMaxGoldRatio      = 2.5
+	EngineMaxHwanGainFactor = 10.0
+)
+
+// The ceilings OpenSRO applies (round 904, OURS: see the package comment).
+const (
+	// MaxRatio is the ceiling of the EXP, party EXP, SP, drop and gold
+	// knobs: 100x, a setting of 10000.
+	MaxRatio = 100.0
+	// MaxHwanGainFactor is the engine's own; nothing applies the knob.
+	MaxHwanGainFactor = EngineMaxHwanGainFactor
 
 	// MinRatio is the floor every knob shares. It is the "system default"
 	// branch, not an input guard: a value below it is replaced by it.
@@ -72,6 +97,10 @@ type Rates struct {
 	// ExpRatioParty;` in GObjPC_ReceiveKillReward -- so they are alternatives
 	// and are never multiplied together.
 	PartyExp float64
+	// SP and PartySP multiply a kill's skill experience (OURS, round 904).
+	// 0 is "follow the EXP knob", the engine's own coupling, and the default.
+	SP      float64
+	PartySP float64
 	// DropItem multiplies drop chances. Carried for completeness; OpenSRO's
 	// loot is still its own table, so nothing applies this yet.
 	DropItem float64
@@ -83,13 +112,16 @@ type Rates struct {
 }
 
 // Default is every knob at 1x -- what the engine uses before any config is
-// read, and what it falls back to for an unset or too-small setting.
+// read, and what it falls back to for an unset or too-small setting -- and
+// the SP following the EXP.
 func Default() Rates {
 	return Rates{Exp: 1, PartyExp: 1, DropItem: 1, Gold: 1, HwanGain: 1}
 }
 
-// resolve applies the engine's own three steps to one raw setting.
-func resolve(raw string, cap float64) float64 {
+// Resolve applies the engine's own three steps to one raw setting, a
+// percentage: unset, malformed and below-100 values are 1x, values at or
+// above the ceiling are the ceiling.
+func Resolve(raw string, cap float64) float64 {
 	if raw == "" {
 		return MinRatio
 	}
@@ -110,37 +142,41 @@ func resolve(raw string, cap float64) float64 {
 	return v
 }
 
-// FromEnv resolves every knob from the environment, under the game's own names
-// with an OPENSRO_ prefix. Unset, malformed and too-small values all resolve to
-// 1x, exactly as the engine's "system default" branch does.
-func FromEnv() Rates {
-	return Rates{
-		Exp:      resolve(os.Getenv("OPENSRO_EXP_RATIO"), MaxExpRatio),
-		PartyExp: resolve(os.Getenv("OPENSRO_EXP_RATIO_PARTY"), MaxPartyExpRatio),
-		DropItem: resolve(os.Getenv("OPENSRO_DROP_ITEM_RATIO"), MaxDropItemRatio),
-		Gold:     resolve(os.Getenv("OPENSRO_DROP_GOLD_AMOUNT_COEF"), MaxGoldRatio),
-		HwanGain: resolve(os.Getenv("OPENSRO_HWAN_GAIN_FACTOR"), MaxHwanGainFactor),
+// ResolveFollow is Resolve for a knob whose unset value means "follow
+// another" (the SP knobs): "" is 0; anything else resolves as Resolve does.
+func ResolveFollow(raw string, cap float64) float64 {
+	if raw == "" {
+		return 0
 	}
+	return Resolve(raw, cap)
 }
 
-var (
-	mu      sync.RWMutex
-	current = Default()
+// The variables cmd/server reads (serverrules.go: each knob's flag defaults
+// to its variable), under the game's own knob names.
+const (
+	EnvExp      = "OPENSRO_EXP_RATIO"
+	EnvPartyExp = "OPENSRO_EXP_RATIO_PARTY"
+	EnvSP       = "OPENSRO_SP_RATIO"
+	EnvPartySP  = "OPENSRO_SP_RATIO_PARTY"
+	EnvDropItem = "OPENSRO_DROP_ITEM_RATIO"
+	EnvGold     = "OPENSRO_DROP_GOLD_AMOUNT_COEF"
+	EnvHwanGain = "OPENSRO_HWAN_GAIN_FACTOR"
 )
 
-// Current returns the live rates. Safe for concurrent use.
-func Current() Rates {
-	mu.RLock()
-	defer mu.RUnlock()
-	return current
-}
-
-// Set replaces the live rates. Called once at startup; exported so tests can
-// drive a specific set without touching the environment.
-func Set(r Rates) {
-	mu.Lock()
-	defer mu.Unlock()
-	current = r
+// FromRaw resolves every knob from its raw percentage (the flag or the env
+// value). Unset, malformed and too-small values all resolve to 1x, exactly as
+// the engine's "system default" branch does; the SP knobs resolve to 0
+// (follow the EXP) when unset.
+func FromRaw(exp, partyExp, sp, partySP, dropItem, gold, hwan string) Rates {
+	return Rates{
+		Exp:      Resolve(exp, MaxRatio),
+		PartyExp: Resolve(partyExp, MaxRatio),
+		SP:       ResolveFollow(sp, MaxRatio),
+		PartySP:  ResolveFollow(partySP, MaxRatio),
+		DropItem: Resolve(dropItem, MaxRatio),
+		Gold:     Resolve(gold, MaxRatio),
+		HwanGain: Resolve(hwan, MaxHwanGainFactor),
+	}
 }
 
 // ExpFor returns the multiplier a kill's experience takes, choosing between the
@@ -150,4 +186,18 @@ func (r Rates) ExpFor(inParty bool) float64 {
 		return r.PartyExp
 	}
 	return r.Exp
+}
+
+// SPFor returns the multiplier a kill's skill experience takes: the SP knob
+// for the receiver's case when it is set, else the EXP knob ExpFor picks --
+// the engine's coupling (vslot_420 applies one factor to both).
+func (r Rates) SPFor(inParty bool) float64 {
+	v := r.SP
+	if inParty {
+		v = r.PartySP
+	}
+	if v == 0 {
+		return r.ExpFor(inParty)
+	}
+	return v
 }

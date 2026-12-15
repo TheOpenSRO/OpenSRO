@@ -8,7 +8,7 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
-| [Account & login](#account--login) | 15 |  |  |  | 15 |
+| [Account & login](#account--login) | 16 |  |  |  | 16 |
 | [World & movement](#world--movement) | 18 | 3 |  | 2 | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 15 | 2 |  |  | 17 |
@@ -23,11 +23,11 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [UI / HUD](#ui--hud) | 18 | 3 |  | 1 | 22 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
-| [Server / ops](#server--ops) | 7 |  | 1 | 1 | 9 |
+| [Server / ops](#server--ops) | 8 |  | 1 | 1 | 10 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) |  |  |  | 2 | 2 |
 | [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **197** | **22** | **1** | **21** | **241** |
+| **All** | **199** | **22** | **1** | **21** | **243** |
 
 ## Biggest gaps
 
@@ -57,6 +57,7 @@ Retail login wire and messages, retail-style lobby, both races and every creatab
 | Character create: Europe | ✅ Supported | All European bodies and customisation controls |
 | All 52 creatable bodies | ✅ Supported | Checked against the game's own character-creation table |
 | Character delete and restore | ✅ Supported | 7-day delete delay, restore, automatic purge |
+| Exit and Restart countdown | ✅ Supported | 🆕 The original's logout: Exit or Restart in the System menu counts down 5 seconds (60 with trade goods on your transport) with the original's message each second; a click on the ground cancels it; refused in combat and while a return scroll is cast; Restart returns to the login screen. The seconds are a server option |
 | Name checks | ✅ Supported | The original filter: AbuseFilter.txt word lists, allowed characters and SQL-word check, for characters and guilds |
 | Retail login, both ways | ✅ Supported | The original client logs in to OpenSRO up to character select; our client logs in to original servers (image code, agent) and lists characters |
 | Account bans | ✅ Supported | Timed or permanent blocks with reason and unban date; auto block after 3 wrong passwords; GM /block, /unblock, /blockinfo |
@@ -370,7 +371,8 @@ Go server with Postgres persistence and operator tooling.
 | Docker Compose setup | ✅ Supported | Server and Postgres in one command |
 | Server auto-update | ✅ Supported | Timer pulls, rebuilds, health-checks and rolls back on failure |
 | Max players | ✅ Supported | Configurable cap, default 1000 |
-| Rates | ✅ Supported | EXP, party EXP, drop, gold and Hwan rates, capped at 2.5x |
+| Rates | ✅ Supported | EXP, party EXP, drop, gold and Hwan rates; 🆕 up to 100x (OURS; the original caps them at 2.5x) and a separate SP rate (OURS; by default it follows the EXP rate) |
+| Server rules | ✅ Supported | 🆕 Server options (OURS), each a flag and an environment variable, all off by default: the level needed for global chat, exchanges (both sides), stalls and party matching; the party creator's level (the original's 5 by default); seconds between global messages, exchange requests and stalls; the highest plus (the original's 250 by default); a level cap. Held in one settings registry the server reads on every use, ready for a control panel to change live |
 | GM commands | ✅ Supported | Teleport, give items, level, spawn, notices and more |
 | GM kick and ban commands | ✅ Supported | /ban kicks as the original does; /block and /unblock for timed or permanent bans; /chatban and /tradeban (and their un- forms) for the original's chat and trade bans, which refuse chat lines, the global chat item, exchanges and stalls with the original's message |
 | Original client in the world | ❌ Not yet | The original client stops at character select; its in-world protocol is not built |

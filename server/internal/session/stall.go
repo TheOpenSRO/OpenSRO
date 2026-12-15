@@ -70,6 +70,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/stall"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
@@ -367,6 +368,17 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 	if restricted(ctx, sess, RestrictTrade) {
 		return
 	}
+	// Round 904 (OURS rules, settings): the level minimum and the delay. The
+	// reply's code shows nothing; the service line says why.
+	if min := settings.Get().StallMinLevel; belowLevel(me.Level, min) {
+		serviceLine(sess, levelLine("open a stall", min))
+		fail(RuleErrLevel)
+		return
+	}
+	if refuseWait(sess, me.CharacterID, actionStall) {
+		fail(RuleErrDelay)
+		return
+	}
 	switch {
 	case questBlocked(me.CharacterID, QuestBlockStall):
 		fail(StallErrQuestOpen)
@@ -419,6 +431,7 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 	}
 	sendAboutPlayerPacket(d.Hub, me.CharacterID, true, OpStallAppear, EncodeStallAppear(uint32(me.CharacterID), name, uint32(deco)))
 	fail(1)
+	actionDone(me.CharacterID, actionStall)
 	metrics.StallEvent("opened")
 	slog.Info("stall: opened", "character_id", me.CharacterID, "name", name, "decoration", deco)
 }

@@ -47,6 +47,11 @@ var knownOrphans = map[string]string{
 	// device_id.gd); the server only receives one. FromToken states the
 	// derivation in Go for the shared test vector.
 	"FromToken": "round 905: the client's device id derivation, stated in Go; device/device_test.go checks the vector the client test checks too.",
+	// Round 904: the rules moved into the settings registry.
+	"Advance": "round 904: gameworld.Clock.Advance is the tests' manual clock; leveldata.Table.Advance is the uncapped form the tests use -- " +
+		"the server gains EXP through leveldata.AdvanceCapped (session.advanceExp, the -level-cap setting).",
+	"CanCreate": "round 904: the engine's fixed creator level (party.MinCreatorLevel, CheckCanCreate); the server reads " +
+		"settings.PartyCreateMinLevel, whose default it is, through session.canCreateParty; cmd/swarm's test still uses it.",
 	// Round 897: the job-PvP refusal with murder off, the form the round
 	// 802-844 tables test; the server calls AttackCodeWith.
 	"AttackCode": "round 897: jobs.AttackCodeWith with Murder{} -- the job-PvP tables' form; session/jobpvp.go calls AttackCodeWith.",

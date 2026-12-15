@@ -282,12 +282,24 @@ const RateBonusFloor float32 = 1.0099999904632568
 // picks); at r >= 1.01 it ADDS ftol(EXP*(r-1)) to the EXP and ftol(SP*(r-1))
 // to the SP; below 1.01 nothing changes, so a rate under 1 lowers nothing.
 func ApplyRateBonus(exp, sp int64, r float64) (int64, int64) {
+	return ApplyRateBonusSP(exp, sp, r, r)
+}
+
+// ApplyRateBonusSP is ApplyRateBonus with the SP's own rate (round 904,
+// OURS: OPENSRO_SP_RATIO). rExp == rSP is exactly ApplyRateBonus, the engine's
+// one factor for both; each side keeps the engine's float32 factor and its
+// 1.01 floor.
+func ApplyRateBonusSP(exp, sp int64, rExp, rSP float64) (int64, int64) {
+	return rateBonusOne(exp, rExp), rateBonusOne(sp, rSP)
+}
+
+func rateBonusOne(v int64, r float64) int64 {
 	rf := float32(r)
 	if rf < RateBonusFloor {
-		return exp, sp
+		return v
 	}
 	k := float64(rf) - 1
-	return exp + int64(float64(exp)*k), sp + int64(float64(sp)*k)
+	return v + int64(float64(v)*k)
 }
 
 // FreeForAllMultiplier is FUN_004c4820's multiplier for one contributor not in

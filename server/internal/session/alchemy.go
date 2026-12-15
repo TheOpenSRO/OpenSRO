@@ -61,6 +61,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -431,7 +432,9 @@ func (a *alchemist) handle(ctx context.Context, sess *gateway.Session, p *proto.
 //     no refusal for anything else -- it stores at index -1; OURS: 0x5410.)
 func alchemyLoadSlot(op int, it *refdata.Item, s *inventory.Slot) (int, int) {
 	if isEquipment(it) {
-		if op == AlchemyOpReinforce && int(s.OptLevel) >= alchemy.MaxPlus {
+		// Round 904: the operator's highest plus (settings.MaxPlus, the
+		// engine's 250 by default) takes the engine's own refusal.
+		if op == AlchemyOpReinforce && int(s.OptLevel) >= settings.Get().MaxPlus {
 			return 0, alchemy.ErrTargetCannotBeReinforced
 		}
 		return alchemySlotTarget, alchemy.Success
@@ -569,6 +572,13 @@ func (a *alchemist) run(sess *gateway.Session, charID int64, job *alchemyJob) {
 	case AlchemyOpReinforce:
 		if !elixirSuits(stuff.item, t.TypeID3) {
 			refuse(alchemy.ErrRecipeMismatch, "the elixir is not for this kind")
+			return
+		}
+		// Round 904: the highest plus lowered while the item waited in the
+		// slot is the loader's refusal too (OURS: the engine's cap cannot
+		// change between the two).
+		if t.OptLevel >= settings.Get().MaxPlus {
+			refuse(alchemy.ErrTargetCannotBeReinforced, "at the highest plus")
 			return
 		}
 		var powderTiers *[3]uint32
