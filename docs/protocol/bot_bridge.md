@@ -558,12 +558,14 @@ The library registers one class, `OBotEmbedded` (a RefCounted), interface 1:
 |---|---|
 | `api() -> int` | must be 1, or the library is not used |
 | `version() -> String` | shown in the window |
-| `start(profile: String, arrival: PackedByteArray, media: String, data: String) -> bool` | the profile file's text, an ARRIVAL payload, and the absolute paths of the player's `Media.pk2` and `Data.pk2` (empty when the client reads loose files or has none); false = not started, `last_error()` says why |
-| `last_error() -> String` | shown in the window when `start` is false or the bot ends by itself |
+| `start(profile: String, arrival: PackedByteArray, media: String, data: String) -> bool` | the profile file's text, an ARRIVAL payload, and the absolute paths of the player's `Media.pk2` and `Data.pk2` (empty when the client reads loose files or has none); false = not started, `last_error()` says why (a profile that cannot be read). It does not wait for the game files: the library reads them on a thread of its own |
+| `is_ready() -> bool` | whether the game files are read and the behaviours made; until then the window says "reading your game files". `feed`, `step` and `set_running` are taken all the same |
+| `last_error() -> String` | one line, shown in the window when `start` is false or the bot ends by itself (game files that cannot be read end it at a later `step`) |
 | `is_started() -> bool` | read after every step: false ends the bot |
 | `feed(frames: PackedByteArray)` | whole frames in the game's framing, in the order received |
 | `step(now_msec: int) -> PackedByteArray` | called once a frame with the client's clock; returns the bot's requests, whole frames in the game's framing |
-| `behaviours() -> PackedStringArray` | the names shown in the window |
+| `behaviours() -> PackedStringArray` | the names shown in the window; empty until `is_ready()`, read once then |
+| `set_running(on: bool)` | called with true right after `start` |
 | `take_lines() -> PackedStringArray` | the bot's log lines since the last call, shown in the window |
 | `stop()` | called when the bot is turned off |
 
@@ -580,7 +582,9 @@ The bot is never on by itself: the player presses **Start** in the Bot window, i
    the hello `{01 03 00}` is sent in case the first is read after all, and the window says so.
 3. The client reads `user://obot.toml` (no file: an empty profile), makes the object and calls
    `start` with an ARRIVAL payload built at that moment. False: the window shows `last_error()`,
-   the hello `{01 03 00}` is sent.
+   the hello `{01 03 00}` is sent. True: the bot is on; while the library reads the game files
+   (MEASURED: 0.9 s for `Media.pk2` and `Data.pk2`) the status is "On, reading your game
+   files", then "On".
 4. View again `0x000E` is asked for, as at an attach (too soon: once more after 5.5 s); its
    answer is fed with every other frame.
 
@@ -617,8 +621,8 @@ nothing and the window says a bot program is attached.
 ### The window and the profile
 
 The Bot window is ours, on the System window's frame. It has one Start / Stop button, the
-library's version, the status (Off, Asking the server, On, Stopped by the server's rule and the
-rule, Ended and the library's reason), the profile's path and whether the file is there, the
+library's version, the status (Off, Asking the server, On, reading your game files, On, Stopped by the
+server's rule and the rule, Ended and the library's reason), the profile's path and whether the file is there, the
 behaviours' names, and the log: the bot's lines, the newest at the bottom, wrapped to the
 window, with a scroll bar. The client keeps the last 500 lines.
 
@@ -648,6 +652,4 @@ answers and how long `start` and a `step` take.
   An exported game and Windows, macOS and arm64 were not run: that the library is found beside
   an exported game's executable and loads there is INFERRED from how Godot resolves a library's
   path, not shown.
-- The built-in bot's `start` reads the player's archives in the frame of the click (MEASURED:
-  1.2 to 2.0 s with `Media.pk2` and `Data.pk2`); the game stands still for that long.
 - No profile editor in the game.

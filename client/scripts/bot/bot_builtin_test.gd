@@ -79,6 +79,10 @@ class FakeBot:
 	var said: Array = []
 	var fail_next_step := false
 	var stops := 0
+	## The real library reads the game files after start() comes back.
+	var ready := true
+	func is_ready() -> bool:
+		return started and ready
 	func api() -> int:
 		return api_number
 	func version() -> String:
@@ -108,7 +112,7 @@ class FakeBot:
 	func is_running() -> bool:
 		return running
 	func behaviours() -> PackedStringArray:
-		return PackedStringArray(["hunt", "loot"])
+		return PackedStringArray(["hunt", "loot"]) if is_ready() else PackedStringArray()
 	func take_lines() -> PackedStringArray:
 		var out := PackedStringArray(said)
 		said.clear()
@@ -327,8 +331,34 @@ func _test_start() -> void:
 		"start() is given the client's own Media.pk2 and Data.pk2 paths")
 	_check(BotBuiltin.archive_path("") == "" and BotBuiltin.archive_path("/x/Media.pk3") == "" and BotBuiltin.archive_path("/x/Media.pk2") == "/x/Media.pk2"
 		and BotBuiltin.archive_path("pk2/Data.pk2").is_absolute_path(), "an archive's path is absolute, and only a .pk2 is named")
-	_check(Array(_b.behaviours) == ["hunt", "loot"], "the behaviours' names are kept for the window")
+	_check(Array(_b.behaviours) == ["hunt", "loot"] and _b.files_read and _b.status_text() == "On", "the behaviours' names are kept for the window")
 	_b.turn_off()
+	# A library still reading the game files: on, fed and stepped, the
+	# behaviours' names taken when it is ready.
+	_next = {"ready": false}
+	bot = _on()
+	_next = {}
+	_check(_b.state == BotBuiltin.State.ON and not _b.files_read and _b.behaviours.is_empty() and _b.status_text() == "On, reading your game files"
+		and bot.running, "start() back before the game files are read: on, no behaviours yet, the status says it reads")
+	_b.tap(Packet.new(0x3122, PackedByteArray([7])))
+	_b.poll(_now + 16)
+	_check(bot.steps.size() == 1 and bot.feeds == 1 and not _b.files_read and _b.reading_steps == 1 and _b.steps == 0, "while it reads it is fed and stepped all the same")
+	bot.ready = true
+	_b.poll(_now + 32)
+	_check(_b.files_read and Array(_b.behaviours) == ["hunt", "loot"] and _b.status_text() == "On" and _b.steps == 0 and _b.reading_steps == 2,
+		"ready: the behaviours' names appear and the status is On")
+	_b.poll(_now + 48)
+	_check(_b.steps == 1 and _b.reading_steps == 2, "steps after that are counted apart from those while reading")
+	_b.turn_off()
+	# Game files that cannot be read end the bot at a later step.
+	_next = {"ready": false}
+	bot = _on()
+	_next = {}
+	_net.sent.clear()
+	bot.fail_next_step = true
+	_b.poll(_now + 16)
+	_check(_b.state == BotBuiltin.State.OFF and _b.rest == BotBuiltin.Rest.ENDED and _b.status_text() == "Ended: the stand-in broke"
+		and _b.bot == null and bot.stops == 1 and _hellos() == [PackedByteArray([1, 3, 0])], "a bot that ends while it reads: the status has the library's reason, stop() is called, the server is told state 0")
 	# The file's text, read at every start.
 	var f := FileAccess.open(PROFILE, FileAccess.WRITE)
 	f.store_string("[hunt]\n")

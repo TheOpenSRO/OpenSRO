@@ -47,6 +47,19 @@ func _initialize() -> void:
 					var t2 := Time.get_ticks_usec()
 					var req: PackedByteArray = b.step(Time.get_ticks_msec())
 					print("PROBE first step -> %d bytes in %d us" % [req.size(), Time.get_ticks_usec() - t2])
+					# The game files are read after start() comes back: step
+					# until is_ready(), 30 s at most.
+					var t3 := Time.get_ticks_usec()
+					var n := 0
+					var worst := 0
+					while bool(b.is_started()) and not bool(b.is_ready()) and Time.get_ticks_usec() - t3 < 30000000:
+						var t4 := Time.get_ticks_usec()
+						b.step(Time.get_ticks_msec())
+						worst = maxi(worst, Time.get_ticks_usec() - t4)
+						n += 1
+						OS.delay_msec(5)
+					print("PROBE ready %s after %d ms (%d steps meanwhile, worst %d us); started %s; error '%s'; behaviours %s" % [
+						bool(b.is_ready()), (Time.get_ticks_usec() - t3) / 1000, n, worst, bool(b.is_started()), String(b.last_error()), b.behaviours()])
 					for l in b.take_lines():
 						print("PROBE line: %s" % l)
 				b.stop()

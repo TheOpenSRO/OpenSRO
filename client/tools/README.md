@@ -250,15 +250,18 @@ are this, at 1280x720; `node:` finds a control by name, so it survives a layout 
 
 Round 912 added `botstate`: one JSON line about the built-in bot (whether the library is loaded,
 its state and status line, the "Bot on" label, the behaviours, the log's line count, how long
-`start` took, the steps and their mean and worst cost in microseconds, the frame rate, where the
-character stands), the System menu's rows and size when it is open, and the Bot window when it is
+`start` took, whether the library has read the game files and how long after the Start click it
+had, the steps while it read and after with their cost in microseconds, the longest time between
+two frames while it read, when its first request came, the frame rate, where the character
+stands), the System menu's rows and size when it is open, and the Bot window when it is
 (its place, status, button, file line and the log rows shown). The Bot row is
 `node:OURS_SYSTEM_BTN_BOT`, the window's button `node:BotToggle`. `OPENSRO_QA_BOT_LOG=1` prints
 each of the bot's log lines as `BOT: ...`. The profile is `obot.toml` in the user folder: give the
 run its own (`XDG_DATA_HOME=<dir>`, the file at `<dir>/godot/app_userdata/OpenSRO/obot.toml`).
 `tools/probe_obot_library.gd` (`remote_godot.sh script res://tools/probe_obot_library.gd -- [--force]
 [--media=<Media.pk2>] [--data=<Data.pk2>] [--profile=<file>]`) loads the library with no game and
-prints what it answers and how long `start` and a `step` take; `--force` calls the loader even
+prints what it answers, how long `start` and a `step` take and how long until it has read the
+game files (`is_ready`); `--force` calls the loader even
 when the library's file is not there (it shows the errors the client avoids).
 
 Round 608 added `key:ctrl+1` (Ctrl held), `down:<key>` / `up:<key>` (hold V, Z or Space across

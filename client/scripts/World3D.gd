@@ -37302,6 +37302,12 @@ func _qa_bot_state() -> String:
 	d["steps"] = int(b.steps)
 	d["step_mean_us"] = snappedf(float(b.step_usec_sum) / float(maxi(int(b.steps), 1)), 0.1)
 	d["step_worst_us"] = int(b.step_usec_max)
+	d["ready"] = bool(b.files_read)
+	d["ready_ms"] = snappedf(float(b.ready_after_usec) / 1000.0, 0.1)
+	d["first_request_ms"] = snappedf(float(b.first_request_after_usec) / 1000.0, 0.1)
+	d["reading_steps"] = int(b.reading_steps)
+	d["reading_step_worst_us"] = int(b.reading_usec_max)
+	d["reading_gap_ms"] = snappedf(float(b.reading_gap_usec_max) / 1000.0, 0.1)
 	d["fps"] = snappedf(Engine.get_frames_per_second(), 0.1)
 	if player != null:
 		d["at"] = [snappedf(player.position.x, 0.1), snappedf(player.position.z, 0.1)]

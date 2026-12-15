@@ -87,6 +87,21 @@ var start_usec := 0
 var steps := 0
 var step_usec_sum := 0
 var step_usec_max := 0
+## The library reads the player's game files after start() comes back, on a
+## thread of its own: until is_ready() the bot is on with no behaviours yet.
+## Measured for that stretch: the steps and their cost, the longest time
+## between two frames, and how long after the Start click (turn_on) the bot
+## was ready and sent its first request once ready.
+var files_read := false
+var reading_steps := 0
+var reading_usec_sum := 0
+var reading_usec_max := 0
+var reading_gap_usec_max := 0
+var ready_after_usec := 0
+var first_request_after_usec := 0
+var _clicked_usec := 0
+var _started_usec := 0
+var _last_poll_usec := 0
 
 ## QA only: OPENSRO_QA_BOT_LOG=1 also prints every line of the bot's log to
 ## the client's log ("BOT: ..."), for a run nobody watches.
@@ -145,6 +160,7 @@ func turn_on(now: int) -> void:
 	if block != "":
 		_rest(Rest.BLOCKED, block)
 		return
+	_clicked_usec = Time.get_ticks_usec()
 	host.ask_server(now)
 	state = State.ASKING
 	rest = Rest.OFF
@@ -163,7 +179,7 @@ func status_text() -> String:
 		State.ASKING:
 			return "Asking the server"
 		State.ON:
-			return "On"
+			return "On" if files_read else "On, reading your game files"
 	match rest:
 		Rest.REFUSED:
 			return "Stopped by the server's rule: %s" % rest_detail
@@ -247,9 +263,19 @@ func poll(now: int) -> void:
 	var t0 := Time.get_ticks_usec()
 	var out: PackedByteArray = bot.step(now)
 	var took := Time.get_ticks_usec() - t0
-	steps += 1
-	step_usec_sum += took
-	step_usec_max = maxi(step_usec_max, took)
+	if files_read:
+		steps += 1
+		step_usec_sum += took
+		step_usec_max = maxi(step_usec_max, took)
+		if first_request_after_usec == 0 and not out.is_empty():
+			first_request_after_usec = t0 - _clicked_usec
+	else:
+		reading_steps += 1
+		reading_usec_sum += took
+		reading_usec_max = maxi(reading_usec_max, took)
+		if _last_poll_usec != 0:
+			reading_gap_usec_max = maxi(reading_gap_usec_max, t0 - _last_poll_usec)
+		_last_poll_usec = t0
 	var l0 := Time.get_ticks_usec()
 	_take_lines()
 	_slow("take_lines() and the window's log", l0)
@@ -257,6 +283,7 @@ func poll(now: int) -> void:
 		var why := String(bot.last_error())
 		_off(Rest.ENDED, why if why != "" else "the bot ended", "the bot ended: %s" % why)
 		return
+	_check_ready()
 	_carry_out(out)
 
 ## The requests of one step, in the game's framing: each is carried out
@@ -326,16 +353,39 @@ func _start(knows: bool) -> void:
 	steps = 0
 	step_usec_sum = 0
 	step_usec_max = 0
+	files_read = false
+	reading_steps = 0
+	reading_usec_sum = 0
+	reading_usec_max = 0
+	reading_gap_usec_max = 0
+	ready_after_usec = 0
+	first_request_after_usec = 0
+	_started_usec = Time.get_ticks_usec()
+	_last_poll_usec = 0
 	_fed = PackedByteArray()
-	behaviours = bot.behaviours()
+	behaviours = PackedStringArray()
 	bot.set_running(true)
 	host.ask_view()
 	host.show_label(true, LABEL_TEXT)
-	print("BotBuiltin: the bot is on (%s; the server %s; start() took %.1f ms; behaviours %s; profile %s)" % [
+	print("BotBuiltin: the bot is on (%s; the server %s; start() took %.1f ms; profile %s)" % [
 		String(bot.version()), "accepted it" if knows else "does not know of bots", start_usec / 1000.0,
-		", ".join(behaviours), where if profile != "" else "none"])
+		where if profile != "" else "none"])
 	_say("The bot is on (%s)." % String(bot.version()))
 	_take_lines()
+	_check_ready()
+	changed.emit()
+
+## The library has read the game files and made the behaviours: their names
+## are taken for the window, once.
+func _check_ready() -> void:
+	if files_read or bot == null or not bool(bot.is_ready()):
+		return
+	files_read = true
+	ready_after_usec = Time.get_ticks_usec() - _clicked_usec
+	behaviours = bot.behaviours()
+	print("BotBuiltin: the bot is ready %.1f ms after start() came back, %.1f ms after the click; behaviours %s; while reading: %d steps, mean %.1f us, worst %d us, longest time between two frames %.1f ms" % [
+		(Time.get_ticks_usec() - _started_usec) / 1000.0, ready_after_usec / 1000.0, ", ".join(behaviours), reading_steps,
+		float(reading_usec_sum) / float(maxi(reading_steps, 1)), reading_usec_max, reading_gap_usec_max / 1000.0])
 	changed.emit()
 
 ## The bot, or the attempt, is over: the object is stopped, the server is
@@ -352,8 +402,8 @@ func _off(why: int, detail: String, log_why: String) -> void:
 	host.show_label(false)
 	state = State.OFF
 	if was == State.ON:
-		print("BotBuiltin: the bot is off (%s); %d steps, mean %.1f us, worst %d us" % [log_why, steps,
-			float(step_usec_sum) / float(maxi(steps, 1)), step_usec_max])
+		print("BotBuiltin: the bot is off (%s); %d steps, mean %.1f us, worst %d us; first request %.1f ms after the click" % [
+			log_why.replace("\n", " "), steps, float(step_usec_sum) / float(maxi(steps, 1)), step_usec_max, first_request_after_usec / 1000.0])
 		if why == Rest.OFF:
 			_say("The bot is off.")
 	else:

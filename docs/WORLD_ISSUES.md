@@ -7520,6 +7520,10 @@ so nothing was read or measured for it but our own client, server and the librar
 - **In order, at Start:** hello `0x000C {01 03 01}` and a ping; accepted, or the ping's echo
   alone (a server that does not know of bots, "server knows" 0): the profile is read, the
   object made, `start(profile, ARRIVAL payload, Media.pk2, Data.pk2)` called, view again asked.
+  `start` comes back at once: the library reads the game files on a thread of its own, and
+  until its `is_ready()` the bot is fed and stepped all the same, the status is "On, reading
+  your game files" and the behaviours' row says so. Game files that cannot be read end the bot
+  at a later step, with the library's reason in the status.
   Refused: nothing is made and the window says the rule ("no bots here", "only the game's
   built-in bot is allowed here", "too many bots from this address"). Each frame: the frames
   received are fed whole and in order, `step(now)` is called once, each request it returns goes
@@ -7557,7 +7561,8 @@ so nothing was read or measured for it but our own client, server and the librar
 
 **Tests.** `bot/bot_builtin_test.gd` with a GDScript stand-in for the library (no library, the
 three verdicts and the 5 s silence, start and its arguments, the profile read each start, a
-refused profile, frames in order, requests carried out and REFUSED fed back, ARRIVAL, leaving,
+refused profile, a start whose behaviours come later, a bot that ends while it reads, frames
+in order, requests carried out and REFUSED fed back, ARRIVAL, leaving,
 one bot at a time against a real `BotBridge`, the window's rows, wrapping and scroll, the
 System menu with and without the row): ALL PASS. `bot/bot_bridge_test.gd` unchanged: ALL PASS.
 `remote_godot.sh check`: ALL LOAD. The perf gate was skipped: nothing the world draws changed.
@@ -7584,14 +7589,30 @@ Everything under `/var/tmp/r912b-box/`:
 - `scale/` at UI scale 125%: the window scales with the rest and sits in the middle (292,211
   of a 1024x819 view).
 - `bad2/`: the refused profile above.
+- The runs above were made with the library's first build, whose `start` read the archives
+  before it came back. With the build that reads them on its own thread:
+  - `hunt5/` (snaps `c01_window_off`, `c02_ready`, `c03_hunting`, `c04_stopped`): Start, the
+    status "On, reading your game files" for 0.93 s with frames drawn throughout, then "On" and
+    the behaviours; 58 s on: 6 monsters killed, 10 pick-ups, 38 walks; server (`server_c.log`)
+    `kind=builtin state=1 verdict=accepted`, `view again` 5 ms later, `state=0` at Stop.
+  - `nomedia/` with `[game] media` naming a file that is not there: `start` is true, the bot
+    ends at its first step; status and log "Ended: pk2: could not open <path>: No such file or
+    directory (os error 2)", no label; server `state=1` and, 4 ms later, `state=0`.
 
 **MEASURED.**
 
-- `start()`: 1.2 to 1.7 s in the client with both archives (1216, 1239, 1305, 1360, 1376,
-  1600, 1730, 1209 ms over eight starts); 1.7 to 2.0 s headless in the probe; under 0.1 ms with
-  no archives. It runs in the frame of the click (`fps/`: `start()` 1376 ms, the client's
-  longest wall gap there 1382 ms): the game stands still for it.
-- `step()`: over the hunting minute of `hunt4`, 2231 steps, mean 13.4 us, worst 58 us; `hunt3`
+- `start()`, the library's first build: 1.2 to 1.7 s in the client with both archives (1216,
+  1239, 1305, 1360, 1376, 1600, 1730, 1209 ms over eight starts), 1.7 to 2.0 s headless in the
+  probe, in the frame of the click (`fps/`: `start()` 1376 ms, the client's longest wall gap
+  there 1382 ms): the game stood still for it.
+- `start()`, the build that reads on its own thread (`hunt5/`, `nomedia/`, the probe): 0.2 to
+  0.3 ms in the client, 45 to 85 us in the probe. Ready 934 ms after the click (probe: 918 and
+  976 ms after `start`); in that time 30 frames were drawn at the run's 30 a second, the
+  longest time between two of them 35.6 ms; the steps while reading: mean 59 us, worst 1.5 ms
+  (probe: worst 1.0 and 1.4 ms). The bot's first request of its own came 2.83 s after the
+  click. After that, over 58 s: 1680 steps, mean 16.3 us, worst 53 us; the client's work-frame
+  summaries p95 4 to 5 ms, the longest 5 ms outside the frames a QA snap was written in.
+- `step()`, the first build: over the hunting minute of `hunt4`, 2231 steps, mean 13.4 us, worst 58 us; `hunt3`
   2219 steps, mean 14.8 us, worst 64 us; `fps` 1978 steps, mean 13.4 us, worst 60 us. `feed`,
   `take_lines` and each request carried out are timed too and a part over 20 ms is logged: no
   such line in any run.
@@ -7606,9 +7627,8 @@ hello (tested with the stand-in only); the bridge and the built-in bot against e
 the game (tested with a real `BotBridge` and sockets, not in the scene); UI scales other than
 100% and 125%.
 
-**OPEN.** No profile editor in the game. `start()`'s 1.2 to 2.0 s is the library's: it reads
-the archives in the call. The bot is not told in its log when a walk of its is refused by the
-client (it repeats the walk). Prod needs nothing: no server change.
+**OPEN.** No profile editor in the game. The bot is not told in its log when a walk of its is
+refused by the client (it repeats the walk). Prod needs nothing: no server change.
 
 ## Nine-hundred-and-eleventh round: the skill learn window's frame encloses its contents, its caption a row higher (lane X)
 

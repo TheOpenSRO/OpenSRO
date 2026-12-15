@@ -222,7 +222,8 @@ func refresh() -> void:
 	_file.text = "The file is there; it is read at every start." if FileAccess.file_exists(path) \
 		else "No such file: the bot starts with nothing to do."
 	var names: PackedStringArray = bot.behaviours
-	_behaviours.text = "Behaviours: %s" % (", ".join(names) if not names.is_empty() else "-")
+	var reading := int(bot.state) == BotBuiltin.State.ON and not bool(bot.files_read)
+	_behaviours.text = "Behaviours: %s" % ("reading your game files" if reading else (", ".join(names) if not names.is_empty() else "-"))
 	_lay_log()
 
 ## The log's rows from the bot's lines: the newest at the bottom while the
