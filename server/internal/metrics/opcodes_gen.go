@@ -15,6 +15,7 @@ var knownOpcodes = map[uint16]string{
 	0x0008: "login",
 	0x0009: "login",
 	0x000A: "login",
+	0x000B: "other",
 	0x0010: "lobby",
 	0x0011: "lobby",
 	0x0012: "lobby",

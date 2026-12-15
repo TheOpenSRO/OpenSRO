@@ -316,11 +316,11 @@ func TestDevice905GatewayWire(t *testing.T) {
 	// Every login line carries the device's tag; none carries a whole id.
 	out := logs.String()
 	for _, want := range []string{
-		"account=alice ip=127.0.0.1 device=" + dev905A.Tag() + " result=ok",
-		"account=bob ip=127.0.0.1 device=" + dev905A.Tag() + " result=device_limit",
-		"account=bob ip=127.0.0.1 device=- result=ok",
-		"account=carol ip=127.0.0.1 device=- result=ok",
-		"account=alice ip=127.0.0.1 device=" + dev905A.Tag() + " result=device_banned",
+		"account=alice ip=127.0.0.1 result=ok device=" + dev905A.Tag(),
+		"account=bob ip=127.0.0.1 result=device_limit device=" + dev905A.Tag(),
+		"account=bob ip=127.0.0.1 result=ok device=-",
+		"account=carol ip=127.0.0.1 result=ok device=-",
+		"account=alice ip=127.0.0.1 result=device_banned device=" + dev905A.Tag(),
 		"device hello ignored",
 	} {
 		if !strings.Contains(out, want) {
@@ -353,7 +353,8 @@ func TestDevice905RequireWire(t *testing.T) {
 }
 
 // The GM device commands' refusals: no such character, a client without an
-// id, a GM's account, a device already banned, an ambiguous or unknown tag.
+// id, a GM's account or a PC a GM is logged in from, a device already
+// banned, an unknown tag or name.
 func TestDevice905GMRefusals(t *testing.T) {
 	f := newLogin788(t, LoginRules{})
 	f.svc.Devices = device.NewMemStore()
@@ -367,10 +368,19 @@ func TestDevice905GMRefusals(t *testing.T) {
 	if out := f.loginDev("gm", "pw", gmSess, dev905B); !out.Ack.OK {
 		t.Fatal(ackHex(out))
 	}
+	// carol shares the GM's PC.
+	if _, err := f.store.Add("carol", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	carol := gateway.NewTestSession(4)
+	if out := f.loginDev("carol", "pw", carol, dev905B); !out.Ack.OK {
+		t.Fatal(ackHex(out))
+	}
 	hub := world.NewHub()
 	hub.Enter(alice, 71, "Al", 1, "jangan", world.Position{})
 	hub.Enter(bob, 72, "Bo", 1, "jangan", world.Position{})
 	hub.Enter(gmSess, 73, "Gee", 1, "jangan", world.Position{})
+	hub.Enter(carol, 74, "Ca", 1, "jangan", world.Position{})
 	g := GMSessions{Hub: hub, Online: f.svc.Online}
 	d := &gm.Deps{Devices: g, DeviceBans: f.svc.Devices, AccountLookup: f.store,
 		IsGMAccount: func(u string) bool { return u == "gm" }, Now: func() time.Time { return f.now }}
@@ -381,6 +391,7 @@ func TestDevice905GMRefusals(t *testing.T) {
 		"/devban Nobody 1h":    "no character named Nobody",
 		"/devban Bo 1h":        "sent no device id",
 		"/devban Gee forever":  "a GM cannot ban a GM's device",
+		"/devban Ca 1h":        "a GM account (gm) is logged in from Ca's PC",
 		"/devban Al soon":      "usage: /devban",
 		"/device Bo":           "sent no device id",
 		"/devunban 0123456789": "no banned device matches",

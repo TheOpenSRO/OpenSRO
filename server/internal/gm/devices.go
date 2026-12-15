@@ -95,8 +95,16 @@ func (d *Deps) devBan(ctx context.Context, actor Actor, line string, args []stri
 		return refuse(errText)
 	}
 	if d.IsGMAccount != nil && d.AccountLookup != nil {
-		if acc, err := d.AccountLookup.AccountByID(ctx, accID); err == nil && d.IsGMAccount(acc.Username) {
-			return refuse(charName + " is on a GM account: a GM cannot ban a GM's device")
+		// The character's account and every other logged in from the PC: a
+		// GM's own PC is never banned (it would shut the GM out too).
+		ids := append([]int64{accID}, d.Devices.DeviceAccounts(dev)...)
+		for _, id := range ids {
+			if acc, err := d.AccountLookup.AccountByID(ctx, id); err == nil && d.IsGMAccount(acc.Username) {
+				if id == accID {
+					return refuse(charName + " is on a GM account: a GM cannot ban a GM's device")
+				}
+				return refuse("a GM account (" + acc.Username + ") is logged in from " + charName + "'s PC: a GM cannot ban a GM's device")
+			}
 		}
 	}
 	now := d.now()

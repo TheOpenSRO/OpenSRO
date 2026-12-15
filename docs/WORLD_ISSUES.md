@@ -7483,6 +7483,101 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifth round: a device id at login, a per-PC account limit and device bans (lane T, server and client, OURS)
+
+OpenFilter (the proxy in front of the public server) asked for a stable, opaque device id on the
+wire so that it, and later the server, could offer the usual "PC limit" and device bans. The user
+chose to build it, with the server enforcing everything natively and the filter only reading
+documented wire facts. Spec: `docs/protocol/device_id.md`.
+
+- **What the original has.** Its login request carries no device field: 0x6102 is `u8 content id,
+  ID, password, u16 shard id` (READ 0x4c9290, `opcodes/login.md`). Everything below is OURS. The
+  refusals reuse its own answers, READ in round 788: `[2,2,1, reason, end]` (the account block,
+  GatewayServer 0x40dc40, the client's switch 0x86bfc0), `[2,8]` (the per-IP limit) and `[2,6]`
+  (the generic failure). Their English texts, MEASURED from the client's own text table
+  (textuisystem): `[2,8]` "Cannot connect to the server because access to the current IP has
+  exceeded its limit."; `[2,2,1]` "This account has been banned from the server and can no longer
+  be used to access SRO. Please contact the SRO Administration for more information." /
+  "Account Ban Reason:" / "Unban Time/Date:"; `[2,6]` "Failed to connect to server." + "(C7)".
+- **The wire: a separate frame, `0x000B` (u8 version 1, 32 bytes, no reply), sent just before the
+  login on the same connection.** Not a field appended to 0x6102: the server's decoder
+  (`DecodeGatewayLoginRequest`) and the filter's (`gateway_login_username`) both require exactly
+  the two shard-id bytes after the password, so a longer 0x6102 from a new client would be
+  refused `[2,6]` by an older server and go unrecognised by the current filter, and 0x6102 stays
+  the original's byte-for-byte layout. A handler chain ignores an opcode nobody handles, so an
+  older server drops the new frame and answers the login as before. The server keeps the last
+  hello before the login; one after it is ignored; an unreadable one (another version, wrong
+  length, the zero id) is logged and the login is that of a client without one.
+- **The id: SHA-256("opensro-device-id-v1:" + the character lock's per-server token).** The token
+  (round 788, `character_lock_device.gd`) is 32 random bytes made once per profile and server and
+  kept in the user's data folder: stable across restarts and updates, new for a fresh profile,
+  different per server, no hardware fact. Sending it would have been wrong -- it is the key that
+  lets a remembered PC past the PIN -- so the id is derived one way. Remembered PCs keep their
+  token (`device_id_test.gd`); the token is now made at the first login rather than only on
+  "Remember this PC", and the status request always carries it, which unlocks nothing the server
+  does not remember. Test vector in the spec, checked on both sides.
+- **The server** (`session.LoginService`, `internal/device`): before the password is checked, no
+  id under `-require-device-id` (env `OPENSRO_REQUIRE_DEVICE_ID`, default off) is `[2,6]` and
+  closed, and a banned id is `[2,2,1, reason, end]` and closed -- so a banned PC learns nothing
+  about the account and its tries do not count against its wrong-password tolerance. In the
+  admission, after already-connected and the per-IP limit, `-max-accounts-per-device` (env
+  `OPENSRO_MAX_ACCOUNTS_PER_DEVICE`, default 0 = off) counts the logged-in table's accounts with
+  the id: past it `[2,8]` and closed. A login without an id is an unknown device: never counted,
+  never banned. The login line gains `device=<tag>` at its end, after `result=` so the fields
+  before keep their order (`proxy901_test` reads `ip=... result=...`): the first 12 hex
+  characters, `-` for none, never the whole id. The results `device_banned`, `device_limit`, `device_required`
+  (`opensro_logins_total` labels too); the older 0x0001's reasons name the PC. The device follows
+  a login across processes (`OnlineAccounts.Rebind`). A connections-per-device limit is not
+  offered: one OpenSRO connection carries one login and the hello rides only that connection.
+- **The ban list**: table `device_bans` (serial, device_id BYTEA indexed, reason, executor, the
+  character it was taken from, begin_at, end_at NULL = forever), created at startup beside the
+  accounts (`txn.Migrate`, as the PIN's tables); in memory under `-in-memory`. Lifting sets
+  end_at and keeps the row. GM console (`gm/devices.go`): `/device <character>`,
+  `/devban <character> <30m|12h|7d|forever> [reason]` (ends every connection on the device;
+  refused for a GM's account or a PC a GM account is logged in from, a client without an id, a
+  device already banned), `/devunban
+  <tag|character>`, `/devbans`; the client console forwards the four words.
+- **The client**: `NetClient.login` and `gateway_login` send the hello first and print
+  `NetClient: device <tag>`; `DeviceId` (`client/scripts/net/device_id.gd`). `partybot -device-id
+  <64 hex>` sends one.
+- **Tests.** `internal/device`: the vector, the hello codec, both ban stores (memory and
+  PostgreSQL). `session/device905_test.go`: the limit, the ban before the password, the require
+  setting, the GM refusals, and through the real gateway (hello pipelined with 0x6102 and 0x0001):
+  limit `0208` + close, no hello and a version-2 hello let in as `device=-`, a hello after login
+  ignored, `/devban` ending the connection, the banned device's `[2,2,1]` bytes + close, `/devunban`
+  by tag, `-require-device-id` `0206` + close and the 0x0001 reason, and the tag (never the whole
+  id) on every login line. `client/scripts/net/device_id_test.gd`: layout, the vector, same id on
+  a second read of the profile, a new one for a fresh profile and another server, a remembered
+  PC's token kept. `gm` TestConsoleListsEveryCommand covers the four words.
+- **Live QA on the render box** (lane servers with prod's flags, in memory, ports 18081/18082;
+  the real client signing in through its own `NetClient.login`). Port 18081,
+  `-max-accounts-per-device 1`: two real client launches, `msg=login account=tqa905
+  ip=127.0.0.1 result=ok device=c6200d3227ac` both times (the client printed the same tag);
+  partybot A with an id `result=ok device=5a5a5a5a5a5a`, partybot B with the same id
+  `result=device_limit` ("too many accounts are connected from this PC"), partybot C without one
+  `result=ok device=-`; a GM bot's `/device` ("1 account(s) logged in with it"), `/devban ... 1h`
+  ("1 connection(s) ended"), A again `result=device_banned` ("this PC is blocked: QA device ban
+  (until ...)"), `/devunban 5a5a5a5a5a5a`, A again `result=ok`. The real client banned while in the
+  world (`/devban Tqa905 30m`): its connection ended and the client left the world; its next launch
+  `result=device_banned device=c6200d3227ac`, the client logging "login refused (this PC is
+  blocked: QA ban of a real client (until ...))"; `/devunban Tqa905` (by character). Port 18082,
+  `-require-device-id`: a partybot without an id `result=device_required device=-` ("this server
+  needs a newer client"), one with an id `result=ok`, the real client `result=ok
+  device=b8b10d793469` (another server address, another id). Logs and frames in the box's
+  `/var/tmp/r905t/qa`.
+- **Gates.** `go build ./... && go test ./...` all ok (103 packages; `metrics` regenerated for the
+  new opcode, `FromToken` listed in the orphans test as the client's derivation stated in Go);
+  Godot 4.8 `check` "checked 1202 scripts and 9 scenes ALL LOAD", `tests` "ran 462 suite(s), 0
+  failing". No world drawing changed (a login-time network frame): the perf gate is skipped.
+- **OPEN / for the user.** The device limit's `[2,8]` is worded by the client as the address's
+  ("...the current IP has exceeded its limit."), and a device ban's `[2,2,1]` as the account's
+  ("This account has been banned..."): the original has no device refusal, these are its nearest
+  answers, and the ban's reason (default "This PC is blocked by a game master.") is where the PC
+  is named. One PC reaching one server by a host name and by its IP has two ids. The id is
+  spoofable by a modified client and reset by deleting `character_lock.cfg`.
+- **Deploy order.** A filter that holds connections to a pre-login opcode set must add `0x000B`
+  before a client with this round reaches its players, or it disconnects them at the hello.
+
 ## Nine-hundred-and-second round: the character list without a database query per skill (lane Q, server only)
 
 The user on v0.1.667: the character list takes 1-3 s to appear after login.

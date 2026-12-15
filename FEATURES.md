@@ -61,6 +61,7 @@ Retail login wire and messages, retail-style lobby, both races and every creatab
 | Retail login, both ways | ✅ Supported | The original client logs in to OpenSRO up to character select; our client logs in to original servers (image code, agent) and lists characters |
 | Account bans | ✅ Supported | Timed or permanent blocks with reason and unban date; auto block after 3 wrong passwords; GM /block, /unblock, /blockinfo |
 | Account PIN (Character Lock) | ✅ Supported | 4-digit PIN at character select, shuffled keypad, 30-minute lockout, remember this PC; operator can require it |
+| PC limit and device bans | ✅ Supported | 🆕 OURS: the client sends an opaque per-server device id before login (no hardware facts); the operator can cap accounts per PC, ban a PC (GM /devban, /devunban, /device, /devbans) and require the id. Off by default; older clients still log in. A modified client can fake the id |
 
 ## World & movement
 

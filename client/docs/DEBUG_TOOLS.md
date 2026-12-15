@@ -129,6 +129,24 @@ original game blocked accounts from its operator console, outside the game.
 Every block records who set it (your account name) and when, and the server
 logs the command line.
 
+### Device bans (round 905)
+
+A current client sends the server an opaque id for the PC it runs on, just
+before it logs in (`docs/protocol/device_id.md`). These commands ban a PC rather
+than an account. They are this server's own; the original game had no such id.
+
+| Command | What it does |
+|---|---|
+| `/device <character>` | Shows the online character's device tag (the first 12 hex characters of its id, as the server's `login` lines log it), how many accounts are logged in from that PC, and whether it is banned. |
+| `/devban <character> <duration> [reason...]` | Bans the online character's PC and disconnects every account logged in from it. Duration as `/block`'s (`30m`, `12h`, `7d`, ... or `forever`). Every login from the PC is then refused with the original's block message, showing the reason under "Account Ban Reason:" and the end; no reason: "This PC is blocked by a game master." Refused for a GM account, for a client that sent no id (an older client: `/block` its account instead) and for a PC already banned. |
+| `/devunban <tag\|character>` | Lifts the ban of the PC a tag names (8 or more of its hex characters, from `/devbans` or the log) or of the character a ban was taken from. |
+| `/devbans` | Lists the bans that hold, newest first (at most 10): number, tag, the character it was taken from, until when, since when, who set it, and the reason. |
+
+The id is whatever the client says: a modified client can send another, and a
+player can make a new one by deleting `character_lock.cfg` from their data folder
+(which also forgets their remembered PCs). A device ban raises the cost of coming
+back; it does not make it impossible.
+
 ### Chat and trade bans (round 840)
 
 | Command | What it does |

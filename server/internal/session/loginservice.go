@@ -203,9 +203,10 @@ func loginRefusal(code uint8, close bool) LoginOutcome {
 }
 
 // Login decides one attempt, counts it (opensro_logins_total) and logs it:
-// one line per decision, "login" with the account, the client's IP, its
-// device id's tag (round 905: the first 12 hex characters, "-" for none) and
-// the result (never the password).
+// one line per decision, "login" with the account, the client's IP, the
+// result (never the password) and, last so the fields before keep their
+// order for whoever reads the log, the device id's tag (round 905: the first
+// 12 hex characters, "-" for none).
 func (s *LoginService) Login(ctx context.Context, a LoginAttempt) LoginOutcome {
 	if a.Device.IsZero() {
 		a.Device, _ = SessionDevice(a.Session)
@@ -217,10 +218,10 @@ func (s *LoginService) Login(ctx context.Context, a LoginAttempt) LoginOutcome {
 	}
 	metrics.LoginResult(result)
 	lvl := slog.LevelInfo
-	if !out.Ack.OK && out.Ack.Code == LoginErrFailed {
-		lvl = slog.LevelWarn
+	if !out.Ack.OK && out.Ack.Code == LoginErrFailed && out.why == "" {
+		lvl = slog.LevelWarn // a store failure, not a rule's refusal
 	}
-	s.logger().Log(ctx, lvl, "login", "account", a.Username, "ip", ipOf(a.Remote), "device", a.Device.Tag(), "result", result)
+	s.logger().Log(ctx, lvl, "login", "account", a.Username, "ip", ipOf(a.Remote), "result", result, "device", a.Device.Tag())
 	return out
 }
 

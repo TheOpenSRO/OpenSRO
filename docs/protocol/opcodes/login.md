@@ -281,8 +281,16 @@ retail's order:
 | full (characters in the world >= `-max-players`), not a GM account | `[2,5]` | no | READ (the GM exemption OURS, round 679) |
 | the account logged in on another live session | `[2,3]` | **yes** | READ; the old session is untouched |
 | `-max-users-per-ip` accounts already in from the address (0 = off) | `[2,8]` | **yes** | READ (off by default: OURS) |
+| round 905: `-max-accounts-per-device` accounts already in with the device id (0 = off; no id is never counted) | `[2,8]` | **yes** | OURS use of the READ per-IP answer |
 | `-inspection`, not a GM account | `[2,2,2]` | **yes** | READ (GM exemption OURS; retail exempts privileged IPs) |
 | in | `[1, 0, "", 0]` on OpenSRO's connection | no | OURS (no agent hand-off) |
+
+**Round 905, the device id** (OURS, `../device_id.md`): a current client sends `0x000B` (u8 1, 32
+bytes) just before its login. Two more steps come right after "a login on a connection already
+logged in", before the password is checked: no id under `-require-device-id` -> `[2,6]`, closed;
+a banned id -> `[2,2,1, reason, end]` (the block answer above), closed. The per-device limit is the
+row after the per-IP one. All are off by default; a login without an id is an unknown device,
+never counted or banned.
 
 **On the original client's path** (the retail listeners, `internal/retailsrv`): the gateway's
 0x6102 calls `Login` with no session -- the same counting, block, full, already-connected,
