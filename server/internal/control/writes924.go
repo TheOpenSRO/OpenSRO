@@ -112,6 +112,13 @@ type CharacterPatch struct {
 	Gold        *Change
 	StatPoints  *Change
 	Position    *PositionChange
+	// Round 944 (writes944.go): the title (HwanLevel, the custom title's
+	// text), the murder record and its state, the berserk orbs, the buffs.
+	HwanLevel   *Change
+	CustomTitle *string
+	PK          *PKChange
+	BerserkOrbs *Change
+	Buffs       *BuffsChange
 	// GoldTake: the items.take group is on, so the gold may go down.
 	GoldTake bool
 	Claim    string
@@ -125,6 +132,15 @@ type CharacterValues struct {
 	Gold       int64         `json:"gold"`
 	StatPoints int           `json:"stat_points"`
 	Position   *PositionJSON `json:"position"`
+	// Round 944, as round 931's reads name them: the title (null without
+	// the title store), the murder record (state null for a character not
+	// in the world), the orbs held, the buffs (null for a character not in
+	// the world).
+	HwanLevel   *int       `json:"hwan_level"`
+	CustomTitle *string    `json:"custom_title"`
+	PK          *PKJSON    `json:"pk"`
+	BerserkOrbs int        `json:"berserk_orbs"`
+	Buffs       []BuffJSON `json:"buffs"`
 }
 
 // CharacterPatchResult is what the game did.
@@ -509,8 +525,13 @@ func (s *Server) patchCharacter(c *call) error {
 		StatPoints *Change         `json:"stat_points"`
 		Position   json.RawMessage `json:"position"`
 		RequestID  string          `json:"request_id"`
+		fields944
 	}
 	if err := c.decode(&req); err != nil {
+		return err
+	}
+	more, err := parse944(req.fields944)
+	if err != nil {
 		return err
 	}
 	if err := requestIDOK(req.RequestID); err != nil {
@@ -528,8 +549,8 @@ func (s *Server) patchCharacter(c *call) error {
 	if err != nil {
 		return err
 	}
-	if req.Level == nil && req.Exp == nil && req.SP == nil && req.Gold == nil && req.StatPoints == nil && pos == nil {
-		return errBad("give at least one of level, exp, sp, gold, stat_points and position")
+	if req.Level == nil && req.Exp == nil && req.SP == nil && req.Gold == nil && req.StatPoints == nil && pos == nil && !more.any() {
+		return errBad("give at least one of level, exp, sp, gold, stat_points, position, hwan_level, custom_title, pk, berserk and buffs")
 	}
 	hook := s.writes().Character
 	if hook == nil {
@@ -543,11 +564,13 @@ func (s *Server) patchCharacter(c *call) error {
 		ID                               int64
 		Level, Exp, SP, Gold, StatPoints *Change
 		Position                         *PositionChange
-	}{ch.ID, req.Level, req.Exp, req.SP, req.Gold, req.StatPoints, pos}
+		More                             parsed944
+	}{ch.ID, req.Level, req.Exp, req.SP, req.Gold, req.StatPoints, pos, more}
 	target := "character " + ch.Name
 	return s.once(c, "character_patch", req.RequestID, canon, func() (any, error) {
 		res, err := hook(c.ctx, CharacterPatch{CharacterID: ch.ID, Name: ch.Name, Level: req.Level, Exp: req.Exp, SP: req.SP,
 			Gold: req.Gold, StatPoints: req.StatPoints, Position: pos, GoldTake: GroupOn("items.take"),
+			HwanLevel: more.HwanLevel, CustomTitle: more.CustomTitle, PK: more.PK, BerserkOrbs: more.BerserkOrbs, Buffs: more.Buffs,
 			Claim: claimKey(c, "character_patch", req.RequestID)})
 		if err != nil {
 			return nil, s.writeFailed(c, "character", target, err)

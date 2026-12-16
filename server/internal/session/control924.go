@@ -31,6 +31,7 @@ import (
 	"log/slog"
 	"math"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
@@ -180,6 +181,17 @@ func (w *ctlWrites) character(ctx context.Context, r control.CharacterPatch) (co
 	if r.Gold != nil && w.d.Trades != nil && w.d.Trades.Busy(r.CharacterID) {
 		return out, control.RefusedAs("trading", r.Name+" is in a trade; its gold is held until the trade ends")
 	}
+	// Round 944: the orbs change under the character's berserk turn, as
+	// every changer of them does (berserk.Tracker.Turn), from the test to
+	// the live count; it is let go before the place's warp, which may end a
+	// berserk under the same turn.
+	releaseTurn := func() {}
+	if r.BerserkOrbs != nil && w.d.GM.Berserk != nil {
+		var once sync.Once
+		rel := w.d.GM.Berserk.Turn(r.CharacterID)
+		releaseTurn = func() { once.Do(rel) }
+		defer releaseTurn()
+	}
 	unlock := character.LockLeveling(r.CharacterID)
 	locked := true
 	defer func() {
@@ -201,6 +213,10 @@ func (w *ctlWrites) character(ctx context.Context, r control.CharacterPatch) (co
 		return out, err
 	}
 	plan, err := w.plan(ctx, c, r, online)
+	if err != nil {
+		return out, err
+	}
+	more, err := w.plan944(ctx, c, r, online)
 	if err != nil {
 		return out, err
 	}
@@ -245,7 +261,7 @@ func (w *ctlWrites) character(ctx context.Context, r control.CharacterPatch) (co
 				return err
 			}
 		}
-		return nil
+		return w.store944(ctx, c.ID, more)
 	})
 	err = settle(ctx, runner, r.Claim, err)
 	switch {
@@ -264,6 +280,10 @@ func (w *ctlWrites) character(ctx context.Context, r control.CharacterPatch) (co
 	// The rest is the game telling the world: not undone by the request's
 	// end.
 	live := context.WithoutCancel(ctx)
+	if online && more.any() {
+		w.tell944(live, c, more)
+	}
+	releaseTurn()
 	if online {
 		w.tellCharacter(live, e, c, plan)
 	}
@@ -271,7 +291,7 @@ func (w *ctlWrites) character(ctx context.Context, r control.CharacterPatch) (co
 	if err != nil {
 		return after, err
 	}
-	after.Changes = characterChanges(before.Values, after.Values)
+	after.Changes = append(characterChanges(before.Values, after.Values), changes944(r, before.Values, after.Values)...)
 	return after, nil
 }
 
@@ -527,6 +547,7 @@ func (w *ctlWrites) characterValues(ctx context.Context, out control.CharacterPa
 	} else {
 		v.Position = storedPlace(c)
 	}
+	w.values944(ctx, &v, c, online)
 	out.Values = v
 	return out, nil
 }

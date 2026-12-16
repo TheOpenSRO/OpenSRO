@@ -175,7 +175,11 @@ func (s *MemStore) SetHwanCount(ctx context.Context, characterID int64, count in
 	if !ok {
 		return ErrNotFound
 	}
+	// Round 944: undone with the transaction it joins (the control API's
+	// writes), as the rows' other changes are.
+	was := c.HwanCount
 	c.HwanCount = count
+	s.undoLocked(ctx, characterID, func(c *Character) { c.HwanCount = was })
 	return nil
 }
 
