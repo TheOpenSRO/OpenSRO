@@ -141,6 +141,16 @@ vector (`bot_bridge_test.gd`): name `Asha`, id 4242, zone `field`, frame `97/168
 00 00 c0 3f  00 00 20 c0  00 00 50 40  00 00 a0 3f  b4 00 00 00  c8 00 00 00  01
 ```
 
+On the first bot step after ARRIVAL the client supplies the player's current
+pace using the existing speed message (0x30D0, little-endian u32 character id,
+f32 walk speed, f32 active speed). This local message goes only to the bot.
+It covers buffs that were already active at attach. The last field is the
+speed the client moves at, including walking or riding, since the bot uses
+that field to time each leg. Subsequent updates are sent only when the
+active pace differs from the last one passed on, including changes already
+reported in the server's speed and buff messages. The built-in bot gets the
+same update before its first step. The ARRIVAL layout is unchanged.
+
 Two things a program should know about it:
 
 - **The height can be unsettled.** `y` is the client's own height for the character at that

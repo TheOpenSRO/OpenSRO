@@ -62,6 +62,7 @@ var _label_layer: CanvasLayer = null
 var _view_retry_wanted := false
 var _view_retry_ms := 0
 var _view_retried := false
+var _last_gait_speed := 0.0
 
 ## The request table, and NetClient told of the two answers it has no other
 ## reader for.
@@ -131,6 +132,16 @@ func saw(p: Packet) -> void:
 	if p.opcode == BotBridgeProto.OP_VIEW_AGAIN_ANSWER and p.data.size() == 2 and p.data[1] == BotBridgeProto.VIEW_TOO_SOON and not _view_retried:
 		_view_retried = true
 		_view_retry_wanted = true
+	# Remember the speed already handed to the bot. Avoid repeating the
+	# server's update, but correct a foot speed received while riding.
+	elif p.opcode == CosNet.OP_SPEED and p.data.size() >= 12:
+		var change := CosNet.decode_speed(p.data)
+		if change.uid == (int(net.own_character_id) & 0xffffffff) and change.run > 0.0:
+			_last_gait_speed = change.run
+	elif p.opcode == SkillNet.OP_BUFF_START or p.opcode == SkillNet.OP_BUFF_END:
+		var buff = SkillNet.decode_buff_start(p.data) if p.opcode == SkillNet.OP_BUFF_START else SkillNet.decode_buff_end(p.data)
+		if buff != null and buff.owner_kind == SkillNet.OWNER_CHARACTER and buff.owner_id == int(net.own_character_id) and buff.run_speed > 0:
+			_last_gait_speed = float(buff.run_speed)
 
 ## One frame's work while a bot plays: the bucket refills, and the view is
 ## asked again when its time has come.
@@ -217,6 +228,8 @@ func arrival() -> PackedByteArray:
 	if max_hp <= 0:
 		hp = int(w._last_enter_world_hp)
 		max_hp = int(w._last_enter_world_max_hp)
+	# A new arrival needs its own speed, even after a teleport at the same pace.
+	_last_gait_speed = 0.0
 	# [0, 2 pi): a turn that is 2 pi as an f32 is 0.
 	var heading := RemoteFacing.heading_of_yaw(w.player.rotation.y, 0.0)
 	if heading >= 6.283185:
@@ -225,6 +238,24 @@ func arrival() -> PackedByteArray:
 		int(net.own_character_id), String(net.current_zone), String(net.view_frame),
 		Vector3(at.x, float(net.wire_y(at.y)), at.z), heading,
 		hp, max_hp, server_knows)
+
+## A bot joining after a speed buff missed its start. Give it the client's
+## current pace before it estimates the first walk, and again when that pace
+## changes. This 0x30D0 is local to the bot. oBot times its walks by the run
+## field, so use the active gait there, including walking and riding.
+func speed_update(w) -> Packet:
+	if not w.has_method("_gait_speed"):
+		return null
+	var speed := float(w._gait_speed())
+	if speed == _last_gait_speed or speed <= 0.0 or not is_finite(speed) or int(net.own_character_id) < 0:
+		return null
+	_last_gait_speed = speed
+	var data := PackedByteArray()
+	data.resize(12)
+	data.encode_u32(0, int(net.own_character_id) & 0xffffffff)
+	data.encode_float(4, float(w._own_walk_speed()))
+	data.encode_float(8, speed)
+	return Packet.new(CosNet.OP_SPEED, data)
 
 # --- the label ------------------------------------------------------------------------
 

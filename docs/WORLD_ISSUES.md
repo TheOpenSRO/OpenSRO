@@ -7483,6 +7483,42 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifty-third round: keep the bot at the character's pace between waypoints (client only, OURS)
+
+A character already running under a speed buff could stop for seconds at each
+bend. The bot knows where each walk starts and ends, then advances its estimate
+by speed and elapsed time. When it joined after a buff, it could miss that speed
+and keep using the base run speed until the next change. The route was ready.
+
+BotHost now gives the built-in macro and the bridge the same speed the client
+uses for the character's current gait. It sends the existing 0x30D0 locally on
+first play and after loading, then only when the speed the bot knows differs.
+A buff to a rider's feet leaves the mount's pace in effect. The server sees
+the usual walk requests. The route, turn tolerances and movement rules are
+unchanged. The same oBot 0.2.5 library reads the update.
+
+The same four-leg map order was replayed with the packaged oBot library and
+a simulated mover at 129 units/s, with the speed set before starting the bot.
+The three waits were 8.789, 5.009 and 5.582 seconds. With the fix, the next
+requests were 11, 9 and 7 ms before the predicted ends at 10 ms steps. A
+separate run used the real client on a private in-memory server. Clicks on
+the map and Go Here covered all four legs. The longest sampled stop at a
+turn was 10 ms and the temporary bot switched off at the requested point.
+
+All 1,236 scripts and 9 scenes loaded. All 477 suites passed, including the
+bridge and built-in speed tests for an existing buff, slowing down, no
+duplicate update, a mounted character's foot buff and world re-entry.
+
+Jangan performance check, 40,000 frames per run, median of three runs at
+1280×720 with Forward+ per build.
+
+| Measure | v0.1.715 | With speed update | Result |
+|---|---:|---:|---|
+| Frame (ms) | 1.08 | 1.07 | SAME |
+| Entry (ms) | 8612 | 8630 | SAME |
+| Longest work frame (ms) | 2914 | 2903 | SAME |
+| Frames over 100 ms | 5 | 5 | SAME |
+
 ## Nine-hundred-and-fifty-second round: Go Here and Set Training Place on the map (client only, OURS)
 
 A click on open ground offers Go Here. Right-click offers that and Set Training

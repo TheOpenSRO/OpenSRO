@@ -228,10 +228,14 @@ func poll(now: int) -> void:
 				host.send_hello(false)
 				_refuse_attach(BotBridgeProto.VERDICT_NOT_IN_WORLD, 0)
 		State.ATTACHED:
-			if host.world() == null or not host.connected():
+			var w = host.world()
+			if w == null or not host.connected():
 				_end("the character left the world", true)
 				return
 			host.tick(now)
+			var speed := host.speed_update(w)
+			if speed != null:
+				_queue(speed.opcode, speed.data)
 			while state == State.ATTACHED:
 				var p := _reader.poll(_peer)
 				if p == null:

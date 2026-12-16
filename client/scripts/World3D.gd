@@ -37056,8 +37056,9 @@ var _quickslot_actions := {}
 ## its body (characterdata column 46, the server's PlayerWalkSpeed) while it
 ## walks.
 func _gait_speed() -> float:
-	if not _walk_mode:
-		return _move_speed
+	return _own_walk_speed() if _walk_mode else _move_speed
+
+func _own_walk_speed() -> float:
 	# Round 798: a walking rider moves at its mount's walk speed (s:0x4aa410,
 	# the server's motionSpeed), not its own feet's.
 	var mount_walk := _rider_walk_speed(_own_id())
