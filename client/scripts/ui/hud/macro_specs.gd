@@ -126,6 +126,7 @@ static func page(tab: String) -> Array:
 					{"kind": "members", "label": "Leave alone (ranks)", "path": "hunt.skip_ranks", "choices": [
 						["", "Champion", "champion"], ["", "Unique", "unique"], ["", "Giant", "giant"], ["", "Titan", "titan"], ["", "Elite", "elite"]]},
 					{"kind": "check", "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_WHAN_OPTION", "label": "Configure Berserk Mode", "path": "hunt.berserk"},
+					{"kind": "check", "label": "Leave monsters others fight", "path": "hunt.leave_taken", "default": true},
 				]}],
 				[{"key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AREA_OPTION", "label": "Configure Hunting Range", "rows": [
 					{"kind": "area", "bare": true, "key": "UIIT_STT_SRO_MACRO_AUTO_HUNTING_AREA_OPTION", "label": "Configure Hunting Range", "path": "hunt.area"},

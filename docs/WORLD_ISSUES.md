@@ -7483,6 +7483,55 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-sixth round: the macro leaves monsters other players fight, uses its skills in turn, and is oBot 0.1.0 (client only, OURS)
+
+The user asked for kill-steal avoidance: the macro is to leave the monsters other players are
+fighting. They also reported that the macro waits for its first attack skill's reuse instead of
+going on to the next, and asked for numbered oBot releases, with the version the game shows
+taken from oBot's library and not written in the game.
+
+**What the game tells (READ, OpenSRO's server).** A monster's blow, `OpMonsterAttacked` 0x007d
+(`monsterstrike.go`), goes to everyone in view and names the character struck. Another
+character's skill, `OpSkillCast` 0x00FA (`friendlycast.go`), goes to everyone in the caster's
+zone but the caster and names the caster and the monster. A plain swing reaches the others only
+as `OpMonsterDamaged` 0x0062 (`combat.go`), with no attacker, and the owner of a pet and the
+caster of a lasting state get their own blows the same way (`cosai.go`, `status.go`): that
+message cannot tell another player's fight from the character's own, so it is not used.
+
+**What changed.** `native/obot.pin` moves to oBot `d6521a1` (0.1.0), whose link reads the two messages as a
+fight of somebody else's and whose hunt leaves such a monster for 10 seconds after the last sign
+(OURS) with the profile's `hunt.leave_taken`, on unless it is `false`. A monster that strikes the
+character is still fought, and so is one the character's blow landed on first; the party and the
+character's own pets are not somebody else. The Macro window's Auto-Hunt tab has the check box
+**Leave monsters others fight**, ticked by default (not written to the profile while ticked, as
+the other defaults).
+
+**Skills in turn (oBot `7a89599`).** Through the client a skill still re-using is refused with
+the client's words, `the skill is re-using for <n> ms` (`docs/protocol/bot_bridge.md`, the
+skill request's reason 3), and oBot's hunt heard only the server's: it asked the first skill
+again every second, and the skills after it never got their turn. It now leaves a refused skill
+alone for the time the client gives and goes on to the next.
+
+**oBot 0.1.0.** oBot's releases are numbered from this one (its tag `v0.1.0`, built and published
+by oBot's own Release workflow), and the pin names that release's commit. The Macro window's
+version is what the library says of itself (`OBotLibrary.version()`, from the library's
+`version()`, which is its crate's version): it now reads "oBot 0.1.0". Nothing in the game names
+a version.
+
+**Not seen.** Another player's plain swing is seen only once the monster strikes back at them;
+two characters that pick the same monster in the same instant both ask for it, as neither has
+been told of the other yet.
+
+**Tests.** oBot's unit tests (the hunt and the link) and, live on a lane server, two oBot
+characters in one hunting area for 150 s (MEASURED). The first took every monster. With the
+switch on, the second landed blows on 10 of the 18 monsters the first fought, each begun in the
+same instant as the first's, before either was told of the other; it walked away from the others
+once the first's fight was told. It came back to one monster, 13.8 s after the first's single blow
+and past the 10 seconds. With the switch off, the second shared 19 of 22. HELP_BOT says what the
+box does.
+
+**Gates.** `check` ALL LOAD (1228), `tests` "ran 471 suite(s), 0 failing"; `bot_macro_test` ALL PASS alone after the pin moved to 0.1.0. oBot 0.1.0's CI and Release workflow built it on the six targets.
+
 ## Nine-hundred-and-twenty-third round: the control API reads characters, items, storage, guilds and unions (server only, OURS)
 
 The admin panels wanted to look players up, online or not: a character's state and silk, its
