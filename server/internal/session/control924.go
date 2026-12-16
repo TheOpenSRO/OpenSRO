@@ -165,6 +165,10 @@ type ctlPlace struct {
 }
 
 func (w *ctlWrites) character(ctx context.Context, r control.CharacterPatch) (control.CharacterPatchResult, error) {
+	// Round 950: a rename has its own path (rename950.go).
+	if r.Rename {
+		return w.rename(ctx, r)
+	}
 	out := control.CharacterPatchResult{CharacterID: r.CharacterID, Name: r.Name, Source: "stored"}
 	chars := w.d.GM.Chars
 	e, online := w.inWorld(r.CharacterID)

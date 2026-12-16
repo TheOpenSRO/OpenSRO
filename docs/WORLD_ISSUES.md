@@ -7483,6 +7483,139 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fiftieth round: the control API renames a character, every copy of the name in one transaction, the player taken out and saved first (lane N, server only)
+
+The brief: add `"name"` to `PATCH /v1/characters/{name}` for the filter's author, who will usually
+send it from an in-game window, so with the character in the world. Labels: READ (`c:`
+sro_client.exe, `s:` SR_GameServer.exe, and the shard database's procedures), MEASURED (a lane
+server with its own Postgres database, partybots and the real client), OURS, OPEN. Base
+`b870dd07`. Server only: no client change, so no Godot gates and no perf gate.
+
+**The original (READ).**
+
+- The name rule is creation's: the client's check c:0x856da0 takes 2 to 12 bytes
+  (`UIO_MSG_ERROR_CHARACTER_NAME`) and the AbuseFilter test c:0x8c3cb0
+  (`UIO_MSG_ERROR_CHARACTER_WRONGSTRING`), as the creation's; the server's half is the ShardManager's
+  length and filter tests (s:0x40f300 / 0x40f200, `LobbyNameCode`) and the name list's
+  case-ignoring test (`_IsExistingCharName` on `_CharNameList`).
+- The game server cannot rename a player in the world: in CGObjPC's vtable, slot 88
+  (SetCharName) is `IGObj::SetCharName` s:0x57e4b0, which only logs "## Illegal ##
+  IGObj::SetCharName Entered!". Only the NPC, monster, COS and siege classes reach
+  `CGObjNPC::SetCharName` s:0x4c3f20.
+- The one rename the original has is at character select, before any world entry: the server-unity
+  ChangeName box (panel 0x398 "ChangeName", 0x3ac "NameDuplicate", shown under the server-unity
+  flag; the request is 0x7007 action 4 with the name, c:0x857b40).
+- The shard database's `_RenameCharNameByID` does it in one transaction:
+  - a name already in `_CharNameList` is refused (-3);
+  - `_Char.CharName16` is set;
+  - the old name stays in `_CharNameList` with CharID 0 ("previous name will be frozen
+    permanently") and the new one is added;
+  - `_Friend.FriendCharName` is set by the friend's id;
+  - `_GuildMember.CharName` by id;
+  - `_Memo.FromCharName` by the old name;
+  - `_TrainingCampMember.CharName` by id;
+  - `_Items.CreaterName`, where it is the old name, on the items in the character's COS bags.
+
+  It leaves `_BlockedWhisperers`, the logs and every other copy.
+
+**What OpenSRO does (OURS where the original has no API).** `{"name": "...", "request_id"?}`, the
+name alone in its request (any other field is a 400). The route is `characters.write`, as round
+944's fields are.
+
+1. Creation's rule (`LobbyNameCode`): 400, naming the rule. A name that is another character's or a
+   retired one, case ignored, or the character's own: 409 `name_taken`.
+2. As the original renames only out of the world, the player is taken out first.
+   - An account online on this process, in the world or at character select, has its connection
+     closed, as a GM's kick closes it: a `kicked` event, code `rename`; the client shows its own
+     "disconnected" box.
+   - The rename waits for the new `gateway.Session.Gone`, closed once OnDisconnect has returned.
+     By then every disconnect step has run: the trade, the stall, the party, the character saved and
+     out of the world, and the account let go last.
+   - Meanwhile Start and OpEnterWorld refuse the character (`LobbyErrBusy`), and a second rename is
+     409 `rename_running`.
+   - A character in the world on another process of a cluster is 409 `in_world`, as is a disconnect
+     that has not ended within 10 s. Nothing is renamed then.
+3. One transaction (`renameEverywhere`, with the request's ledger key) changes:
+   - `characters.name`;
+   - `character_retired_names`, a new table: the old name, frozen as the original freezes it, so
+     `NameTaken` and creation refuse it for good;
+   - `guild_members.character_name` by id;
+   - `friendships.friend_name` by the friend's id;
+   - `letters.sender_name` by the old name, case ignored (the `_Memo` update);
+   - `academy_members.char_name` by id (the `_TrainingCampMember` update).
+
+   A failure at any step undoes all of them, the memory stores too (`txn.OnRollback`). Names are
+   locked in creation's and the rename's transactions (`pg_advisory_xact_lock` per lower-cased
+   name, in order), so two of them cannot take one name at once.
+4. After the commit:
+   - the academy's members in the world get the camp's rename update (round 865's sub 9);
+   - the answer carries `old_name`, `new_name` and `disconnected`;
+   - the event is `character_renamed {old, new, account}`, code `api`;
+   - the route answers under the new name and 404s the old one;
+   - a `request_id` sent again answers the first answer, even under the old name, while the 24 h
+     cache holds it.
+5. Round 838's name change scroll (`ServiceDeps.rename`, at character select) now uses the same
+   transaction. Its guild and friend updates used to run after the commit and could fail on their
+   own. It now also renames the letters and the academy row, retires the old name, and publishes
+   `character_renamed` code `scroll`. Its test's "the old name is free again" is now "taken for
+   good".
+
+**The parent's question.** No `character_left` or logout event exists, and `kicked` is published
+before the close and the save, so it cannot mean "saved". Rather than add one, the rename takes the
+player out itself (option b).
+- When the PATCH answers, the character's disconnect, save included, has finished, and the rename
+  is committed.
+- A request sent on receipt of the answer sees the stored record: `TestRename950InWorld` sends a
+  PATCH at once, and it answers `stored`.
+- In that test the slow disconnect (60 ms) is noted before the rename's first write.
+- There is no server-sent return to character select: the original's 0x300A answer follows the
+  mode the client asked for. So the player is disconnected and logs in again.
+
+**Kept as they are.**
+- The blocked-whisperer lists, as the original keeps them (the old name can be no one else's now).
+- The items' creator strings (OURS): OpenSRO's creator is a specialty good's buyer's job alias
+  (round 801), which a rename does not change, so the procedure's CreaterName update has nothing to
+  follow.
+- `device_bans.character`, `account_punishments.executor`, `mall_chest(_log).from_text`, the job
+  aliases, `char_cos.name` (a pet's own name), the logs and the event history.
+
+**QA (MEASURED).**
+- Go:
+  - `session/rename950_test.go`: the real control server over HTTP on a world with a guild, a
+    friend list, a letter box and an academy camp.
+    - Offline: every copy renamed, the old name retired and refused to a create, 404 under the old
+      name, the replay, the event and the audit.
+    - The refusals.
+    - In the world: the connection closed, the despawn to the one beside, the save before the
+      rename, the PATCH after it, a Start refused during the rename, and the entry under the new
+      name.
+    - At character select: the connection closed.
+    - A failure injected after each of the five steps leaves everything as it was.
+    - The same on Postgres: the five tables, the ledger key, the retired name.
+  - The character store's test retires the old name, and a rolled-back rename frees the new one.
+- A lane server on the render box (prod's flags, the lane's own Postgres database):
+  - Pal950 founded Lynx950, Ren950 joined it, the two became friends, and Ren950 wrote Pal950 a
+    letter.
+  - Ren950 renamed while in the world: the PATCH went out at 47.102 and answered 200 at 47.139.
+    The kick came at .113, "left world" at .128, the session ended at .129, and the rename was
+    logged at .134. The rows show `Renamed950` in `characters`, `guild_members`, Pal950's
+    `friendships` and the letter's `sender_name`, with `Ren950` retired.
+  - Then offline to Renata950: `disconnected: false`.
+  - Old names 404. `Ren950`, `renamed950` and `PAL950` are 409 `name_taken`; `X`, `Bad Name` and a
+    name with `level` are 400.
+  - The retired name was still refused after a restart.
+  - The real client logged in as Renata950: the guild window lists Renata950. As Pal950, the friend
+    list and the guild window show Renata950.
+
+**OPEN.**
+- Guild members and friends who stay in the world keep the old name in their open lists until
+  their next login (their lists are loaded at entry). The original's rename happens with the
+  character at select, and what it tells the others is not READ.
+- A retry after a restart, under the old name with the same `request_id`, is 404: the answer cache
+  lives in memory. Under the new name the ledger answers it as a duplicate.
+- A rename of a character in the world on another cluster process is refused, not forwarded.
+- The original's unity-server renames (the '@' names and `_RenameLog_Char`) are not modelled.
+
 ## Nine-hundred-and-forty-first round: the macro takes the ferry where the way on foot is long, finds far ways in about a second, and finds the next monster's way during the fight; oBot 0.2.3 (client only, OURS)
 
 The user reported that path finding and obstacle avoidance still needed work, that the macro sat

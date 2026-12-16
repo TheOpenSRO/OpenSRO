@@ -55,6 +55,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/friend"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
@@ -1314,8 +1315,12 @@ func serviceAfterEnter(sess *gateway.Session, owned *character.Character) {
 
 // startRefusalForService is Start's test (handleStart): a character whose
 // rename waits is refused StartErrRenamePending, which the select screen
-// answers with the new name (OpRename); 0 lets it in.
+// answers with the new name (OpRename); 0 lets it in. Round 950: a character
+// whose rename runs (rename950.go) is refused LobbyErrBusy until it ends.
 func startRefusalForService(ctx context.Context, chars character.Store, characterID int64) uint16 {
+	if renameRunning(characterID) {
+		return LobbyErrBusy
+	}
 	st, ok := chars.(character.ServiceStore)
 	if !ok {
 		return 0
@@ -1359,9 +1364,8 @@ func EncodeRenameResult(ok bool, code uint16, name string) []byte {
 // rename answers 0x0139: the character must be on the session's account,
 // out of the world, with a rename waiting; the new name passes creation's
 // rules (LobbyNameCode: 2..12 bytes, the name filter) and is no character's
-// (NameTaken, the unique index). The name is changed, the flag cleared, and
-// the two tables that keep a copy of it (the guild's member row, the friend
-// lists' rows) follow.
+// and no retired name (NameTaken, the unique index). The name, every copy of
+// it and the flag change in one transaction (round 950, renameEverywhere).
 func (d *ServiceDeps) rename(ctx context.Context, sess *gateway.Session, data []byte) error {
 	reply := func(ok bool, code uint16, name string) error {
 		return sess.Send(&proto.Packet{Opcode: OpRenameResult, Data: EncodeRenameResult(ok, code, name)})
@@ -1406,13 +1410,18 @@ func (d *ServiceDeps) rename(ctx context.Context, sess *gateway.Session, data []
 	} else if taken {
 		return reply(false, LobbyErrNameExists, "")
 	}
-	err = txn.For(d.Chars).Run(ctx, func(ctx context.Context) error {
-		if err := st.Rename(ctx, owned.ID, req.NewName); err != nil {
+	if _, busy := renaming.LoadOrStore(owned.ID, struct{}{}); busy {
+		return reply(false, LobbyErrBusy, "")
+	}
+	defer renaming.Delete(owned.ID)
+	// Round 950 (rename950.go): every copy of the name -- the guild's member
+	// row, the friend lists, the letters sent, the academy's member row --
+	// and the flag in one transaction with the name, the old name retired.
+	err = renameEverywhere(ctx, renameStoresFor(d.Chars, d.Friends), owned.ID, owned.Name, req.NewName, "",
+		func(ctx context.Context) error {
+			_, err := st.ClearServicePending(ctx, owned.ID, character.ServicePendingRename)
 			return err
-		}
-		_, err := st.ClearServicePending(ctx, owned.ID, character.ServicePendingRename)
-		return err
-	})
+		})
 	if errors.Is(err, character.ErrNameTaken) {
 		return reply(false, LobbyErrNameExists, "")
 	}
@@ -1420,22 +1429,11 @@ func (d *ServiceDeps) rename(ctx context.Context, sess *gateway.Session, data []
 		d.logger().Warn("rename failed", "character_id", owned.ID, "err", err)
 		return reply(false, LobbyErrRefused, "")
 	}
-	// The copies of the name (best effort: the rename stands either way).
-	if g := guildOps.Load(); g != nil {
-		if r, ok := g.guilds.(guild.MemberRenamer); ok {
-			if err := r.RenameMember(ctx, owned.ID, req.NewName); err != nil {
-				d.logger().Warn("rename: the guild's member row kept the old name", "character_id", owned.ID, "err", err)
-			}
-		}
-	}
-	if r, ok := d.Friends.(friend.Renamer); ok {
-		if err := r.RenameFriend(ctx, owned.ID, req.NewName); err != nil {
-			d.logger().Warn("rename: the friend lists kept the old name", "character_id", owned.ID, "err", err)
-		}
-	}
-	// Round 865: the academy's member row, and its members hear it.
-	academyRenamed(ctx, owned.ID, req.NewName)
-	d.logger().Info("character renamed", "character_id", owned.ID, "from", owned.Name, "to", req.NewName)
+	// Round 865: the academy's members hear it.
+	renameTold(ctx, owned.ID, owned.Name, req.NewName, "scroll")
+	account, _ := AuthenticatedUsername(sess)
+	events.Publish(events.Event{Kind: events.KindCharacterRenamed, Code: "scroll", Character: req.NewName,
+		Account: account, AccountID: acct, Old: owned.Name, New: req.NewName})
 	return reply(true, 0, req.NewName)
 }
 

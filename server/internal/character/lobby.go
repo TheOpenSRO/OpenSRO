@@ -184,6 +184,15 @@ func (s *SQLStore) CreateCharacter(ctx context.Context, accountID int64, nc NewC
 	if count >= MaxPerAccount {
 		return nil, ErrAccountFull
 	}
+	// Round 950: a name a rename gave up is never given again (rename950.go).
+	if err := lockNames(ctx, tx, nc.Name); err != nil {
+		return nil, err
+	}
+	if retired, err := nameRetired(ctx, tx, nc.Name); err != nil {
+		return nil, err
+	} else if retired {
+		return nil, ErrNameTaken
+	}
 	var id int64
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO characters (account_id, name, gold, hp, gender, level, str, intel, ref_obj_id, scale, start_zone, start_x, start_y, start_z)
@@ -209,10 +218,12 @@ func (s *SQLStore) CreateCharacter(ctx context.Context, accountID int64, nc NewC
 // tag in the high half so it cannot meet another package's account-id lock.
 func lobbyLockKey(accountID int64) int64 { return 0x6c6f6262<<32 | (accountID & 0xffffffff) }
 
-// NameTaken implements LobbyStore.
+// NameTaken implements LobbyStore: a character's name, or one a rename
+// retired (round 950).
 func (s *SQLStore) NameTaken(ctx context.Context, name string) (bool, error) {
 	var taken bool
-	if err := txn.Conn(ctx, s.db).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM characters WHERE LOWER(name) = LOWER($1))`, name).Scan(&taken); err != nil {
+	if err := txn.Conn(ctx, s.db).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM characters WHERE LOWER(name) = LOWER($1))
+		OR EXISTS(SELECT 1 FROM character_retired_names WHERE LOWER(name) = LOWER($1))`, name).Scan(&taken); err != nil {
 		return false, fmt.Errorf("character: checking name: %w", err)
 	}
 	return taken, nil

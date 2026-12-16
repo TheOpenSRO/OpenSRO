@@ -119,6 +119,11 @@ type CharacterPatch struct {
 	PK          *PKChange
 	BerserkOrbs *Change
 	Buffs       *BuffsChange
+	// Rename (round 950, rename950.go): the request is a rename to NewName,
+	// alone in its request; By is the token ("control:<name>").
+	Rename  bool
+	NewName string
+	By      string
 	// GoldTake: the items.take group is on, so the gold may go down.
 	GoldTake bool
 	Claim    string
@@ -154,6 +159,11 @@ type CharacterPatchResult struct {
 	Values      CharacterValues
 	// Duplicate: the ledger had the key; nothing was changed now.
 	Duplicate bool
+	// Round 950, a rename: the name it had (Name is the new one), and
+	// whether the character's connection was closed first (it was in the
+	// world or at character select).
+	OldName      string
+	Disconnected bool
 }
 
 // TakeRequest is one of the item routes' takes for the game.
@@ -525,6 +535,8 @@ func (s *Server) patchCharacter(c *call) error {
 		StatPoints *Change         `json:"stat_points"`
 		Position   json.RawMessage `json:"position"`
 		RequestID  string          `json:"request_id"`
+		// Round 950 (rename950.go): a rename, alone in its request.
+		Name json.RawMessage `json:"name"`
 		fields944
 	}
 	if err := c.decode(&req); err != nil {
@@ -536,6 +548,17 @@ func (s *Server) patchCharacter(c *call) error {
 	}
 	if err := requestIDOK(req.RequestID); err != nil {
 		return err
+	}
+	if given(req.Name) {
+		if req.Level != nil || req.Exp != nil || req.SP != nil || req.Gold != nil || req.StatPoints != nil ||
+			given(req.Position) || more.any() {
+			return errBad("name: give it alone (with request_id): a rename closes the character's connection first")
+		}
+		var name string
+		if err := json.Unmarshal(req.Name, &name); err != nil {
+			return errBad("name: a string, the new name")
+		}
+		return s.renameCharacter(c, name, req.RequestID)
 	}
 	for _, f := range []struct {
 		name string
@@ -550,7 +573,7 @@ func (s *Server) patchCharacter(c *call) error {
 		return err
 	}
 	if req.Level == nil && req.Exp == nil && req.SP == nil && req.Gold == nil && req.StatPoints == nil && pos == nil && !more.any() {
-		return errBad("give at least one of level, exp, sp, gold, stat_points, position, hwan_level, custom_title, pk, berserk and buffs")
+		return errBad("give at least one of level, exp, sp, gold, stat_points, position, hwan_level, custom_title, pk, berserk and buffs, or name alone")
 	}
 	hook := s.writes().Character
 	if hook == nil {
