@@ -261,7 +261,7 @@ func AnnounceUniqueSpawn(hub *world.Hub, m combat.Monster, fromNest bool) int {
 	if m.Rarity != RarityUnique {
 		return 0
 	}
-	publishUniqueSpawned(m, fromNest)
+	publishUniqueSpawned(hub, m, fromNest)
 	if fromNest && uniqueNoticeOff.Load() {
 		return 0
 	}

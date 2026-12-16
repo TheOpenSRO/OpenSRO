@@ -517,12 +517,12 @@ func (w *ctlWrites) characterValues(ctx context.Context, out control.CharacterPa
 		if now, ok := w.inWorld(c.ID); ok {
 			e = now
 		}
-		if pl, ok := placeOfEntity(e); ok {
+		if pl, ok := entityLocal(e); ok {
 			zone := e.Zone
 			if p, known := placeOf(e.Session); known {
 				zone = p.zone
 			}
-			v.Position = &control.PositionJSON{Zone: zone, Region: pl.Region, X: pl.X, Y: pl.Y, Z: pl.Z}
+			v.Position = &control.PositionJSON{Zone: zone, Region: pl.Region, X: pl.X, Y: *pl.Y, Z: pl.Z}
 		}
 	} else {
 		v.Position = storedPlace(c)
@@ -531,29 +531,17 @@ func (w *ctlWrites) characterValues(ctx context.Context, out control.CharacterPa
 	return out, nil
 }
 
-// storedPlace is a stored row's place as the reads name one.
+// storedPlace is a stored row's place as the reads name one (round 927:
+// worldmap.LocalOf, the reads' own "local").
 func storedPlace(c *character.Character) *control.PositionJSON {
 	if c.Zone == "" {
 		return nil
 	}
-	if rid, ok := worldmap.ParseDungeonZone(c.Zone); ok {
-		x, y, z := worldmap.WorldToDungeon(c.PosX, c.PosY, c.PosZ)
-		return &control.PositionJSON{Zone: c.Zone, Region: rid, X: x, Y: y, Z: z}
-	}
-	var ox, oy int
-	switch fx, fy, ok := worldmap.FrameFor(c.Zone); {
-	case c.Zone == worldmap.WorldBucket:
-		ox, oy = worldmap.WorldOrigin[0], worldmap.WorldOrigin[1]
-	case ok:
-		ox, oy = fx, fy
-	default:
+	l, ok := worldmap.LocalOf(c.Zone, c.Frame, c.PosX, c.PosY, c.PosZ)
+	if !ok {
 		return &control.PositionJSON{Zone: c.Zone, X: c.PosX, Y: c.PosY, Z: c.PosZ}
 	}
-	if fx, fy, ok := worldmap.ParseRegionLabel(c.Frame); ok {
-		ox, oy = fx, fy
-	}
-	rx, ry, lx, lz := worldmap.FromWorld(c.PosX, c.PosZ, ox, oy)
-	return &control.PositionJSON{Zone: c.Zone, Region: worldmap.RegionID(rx, ry), X: lx, Y: c.PosY, Z: lz}
+	return &control.PositionJSON{Zone: c.Zone, Region: l.Region, X: l.X, Y: *l.Y, Z: l.Z}
 }
 
 // characterChanges are the fields that differ between a and b.

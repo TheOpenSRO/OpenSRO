@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // The kinds.
@@ -186,6 +187,12 @@ type Event struct {
 	Region int      `json:"region,omitempty"`
 	X      *float64 `json:"x,omitempty"`
 	Z      *float64 `json:"z,omitempty"`
+	// Local is the same place region-local (round 927,
+	// worldmap.LocalOf): what PATCH /v1/characters/{name} takes back
+	// unchanged as its position. Absent where a write could send no
+	// character (an instance, a zone with no frame); its y absent where the
+	// server keeps no height (a field monster's).
+	Local *worldmap.Local `json:"local,omitempty"`
 	// Killer and Victim are a pvp_kill's two players; Killer also a
 	// unique_killed's. Party is the killer's party (every member's
 	// character name, the killer included) and PartyKill whether the kill

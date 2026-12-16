@@ -35,6 +35,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // Limits (OURS).
@@ -67,7 +68,10 @@ type Player struct {
 	Region int     `json:"region"`
 	X      float64 `json:"x"`
 	Z      float64 `json:"z"`
-	IP     string  `json:"ip"`
+	// Local is where it stands as PATCH /v1/characters/{name}'s position
+	// takes it (round 927, worldmap.LocalOf); null inside an instance.
+	Local *worldmap.Local `json:"local"`
+	IP    string          `json:"ip"`
 	// Device is the login's device tag (12 hex characters, round 905), "-"
 	// when its client sent none.
 	Device string `json:"device"`

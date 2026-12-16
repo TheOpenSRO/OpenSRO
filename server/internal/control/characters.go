@@ -30,20 +30,20 @@ import (
 // has no frame (a dungeon, an instance). The point is in the frame the row
 // names (Character.Frame, "x/y"), else the zone's own.
 func storedRegion(c *character.Character) int {
-	var ox, oy int
-	switch fx, fy, ok := worldmap.FrameFor(c.Zone); {
-	case c.Zone == worldmap.WorldBucket:
-		ox, oy = worldmap.WorldOrigin[0], worldmap.WorldOrigin[1]
-	case ok:
-		ox, oy = fx, fy
-	default:
-		return 0
+	if l, ok := storedLocal(c); ok && !worldmap.IsDungeonRegion(l.Region) {
+		return l.Region
 	}
-	if fx, fy, ok := worldmap.ParseRegionLabel(c.Frame); ok {
-		ox, oy = fx, fy
+	return 0
+}
+
+// storedLocal is a stored position as the region-local point a write takes
+// back (round 927, worldmap.LocalOf in the row's own frame); ok is false
+// when nothing is saved or the zone has neither a frame nor a dungeon.
+func storedLocal(c *character.Character) (worldmap.Local, bool) {
+	if c.Zone == "" {
+		return worldmap.Local{}, false
 	}
-	rx, ry, _, _ := worldmap.FromWorld(c.PosX, c.PosZ, ox, oy)
-	return worldmap.RegionID(rx, ry)
+	return worldmap.LocalOf(c.Zone, c.Frame, c.PosX, c.PosY, c.PosZ)
 }
 
 // routes923 registers the read routes.
@@ -211,20 +211,24 @@ type CharacterJSON struct {
 	// MaxHP, MP and MaxMP are the running world's (MP is not kept, and the
 	// maxima take the worn gear's bonuses, worked out in the world): null
 	// for a character that is not online.
-	MaxHP       *int          `json:"max_hp"`
-	MP          *int          `json:"mp"`
-	MaxMP       *int          `json:"max_mp"`
-	Dead        bool          `json:"dead"`
-	BerserkOrbs int           `json:"berserk_orbs"`
-	Zone        string        `json:"zone"`
-	Region      int           `json:"region"`
-	X           float64       `json:"x"`
-	Y           float64       `json:"y"`
-	Z           float64       `json:"z"`
-	Guild       *GuildRefJSON `json:"guild"`
-	Job         *JobJSON      `json:"job"`
-	Silk        *SilkJSON     `json:"silk"`
-	DeletingAt  *time.Time    `json:"deleting_since"`
+	MaxHP       *int    `json:"max_hp"`
+	MP          *int    `json:"mp"`
+	MaxMP       *int    `json:"max_mp"`
+	Dead        bool    `json:"dead"`
+	BerserkOrbs int     `json:"berserk_orbs"`
+	Zone        string  `json:"zone"`
+	Region      int     `json:"region"`
+	X           float64 `json:"x"`
+	Y           float64 `json:"y"`
+	Z           float64 `json:"z"`
+	// Local is where it stands as PATCH's "position" takes it (round 927):
+	// the region and the x, y, z inside it. null when nothing is saved or
+	// the place has no region a write could send a character to.
+	Local      *worldmap.Local `json:"local"`
+	Guild      *GuildRefJSON   `json:"guild"`
+	Job        *JobJSON        `json:"job"`
+	Silk       *SilkJSON       `json:"silk"`
+	DeletingAt *time.Time      `json:"deleting_since"`
 	// NotKept names the fields OpenSRO does not keep, so they are never in
 	// the answer.
 	NotKept []string `json:"not_kept"`
@@ -245,9 +249,13 @@ func (s *Server) character(c *call) error {
 		Gold: ch.Gold, StatPoints: ch.StatPoints, Str: ch.Str, Int: ch.Int, HP: ch.HP, BerserkOrbs: ch.HwanCount,
 		Zone: ch.Zone, Region: storedRegion(ch), X: ch.PosX, Y: ch.PosY, Z: ch.PosZ, DeletingAt: timePtr(ch.DeletedAt),
 		NotKept: notKept}
+	if l, ok := storedLocal(ch); ok {
+		out.Local = &l
+	}
 	if lv, ok := s.live(ch.ID); ok {
 		out.Source, out.Online = "live", true
 		out.Zone, out.Region, out.X, out.Y, out.Z, out.Dead = lv.Zone, lv.Region, lv.X, lv.Y, lv.Z, lv.Dead
+		out.Local = lv.Local
 		if lv.Level > 0 {
 			out.Level = lv.Level
 		}

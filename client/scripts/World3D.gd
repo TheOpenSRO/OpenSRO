@@ -20476,6 +20476,22 @@ func _qa_input_step() -> void:
 			# bone's height over its feet (world units; a body lying dead has
 			# its head near the ground).
 			_qa_input_report = "%s %s" % [action, _qa_body_pose(arg)]
+		"bodyat":
+			# Round 927 (QA): another player's body as drawn -- where it
+			# stands and how far from this player across the ground and in
+			# height -- to measure that two characters stand together.
+			var obody: Node3D = null
+			for cid in _other_bodies:
+				var ob = _other_bodies[cid]
+				if ob != null and is_instance_valid(ob) and String((ob as Node).get_meta("character_name", "")) == arg:
+					obody = ob
+			if obody == null:
+				_qa_input_report = "%s %s (no such body drawn)" % [action, arg]
+			else:
+				var op := obody.global_position
+				var pp := player.global_position
+				_qa_input_report = "%s %s at (%.2f, %.2f, %.2f) player at (%.2f, %.2f, %.2f) across %.2f up %.2f" % [action, arg,
+					op.x, op.y, op.z, pp.x, pp.y, pp.z, Vector2(op.x - pp.x, op.z - pp.z).length(), op.y - pp.y]
 		"monsterclick":
 			# Round 873: left click the middle of the nearest drawn monster
 			# (whose name plate holds <arg>, if given), as a player clicks it:

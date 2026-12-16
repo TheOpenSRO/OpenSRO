@@ -416,28 +416,27 @@ func (t *teleporter) reach(e world.Entity, p teleport.Point) (code int, measured
 // placeOfEntity is a hub entity's place as the tables name one: its region
 // and the local x, y, z there -- in a dungeon (round 773) the rid and the
 // dungeon-space point, which teleport.Reach compares as they are. ok is false
-// for a zone with no frame and no dungeon.
+// for a zone with no frame and no dungeon. Round 927: the conversion is
+// worldmap.LocalOf, the one the control API reports (entityLocal).
 func placeOfEntity(e world.Entity) (teleport.Place, bool) {
-	if rid, ok := dungeonOf(e.Zone); ok {
-		dx, dy, dz := worldmap.WorldToDungeon(e.Pos.X, e.Pos.Y, e.Pos.Z)
-		return teleport.Place{Region: rid, X: dx, Y: dy, Z: dz}, true
-	}
-	fx, fy, ok := entityFrame(e.Zone)
+	l, ok := entityLocal(e)
 	if !ok {
 		return teleport.Place{}, false
 	}
-	rx, ry, lx, lz := worldmap.FromWorld(e.Pos.X, e.Pos.Z, fx, fy)
-	return teleport.Place{Region: worldmap.RegionID(rx, ry), X: lx, Y: e.Pos.Y, Z: lz}, true
+	return teleport.Place{Region: l.Region, X: l.X, Y: *l.Y, Z: l.Z}, true
+}
+
+// entityLocal is a hub entity's point as the control API reports it (round
+// 927, OURS): worldmap.LocalOf in its bucket's frame (entityFrame).
+func entityLocal(e world.Entity) (worldmap.Local, bool) {
+	return worldmap.LocalOf(e.Zone, "", e.Pos.X, e.Pos.Y, e.Pos.Z)
 }
 
 // entityFrame is the region a hub entity's coordinates are relative to: the
 // world frame for the -single-frame bucket, else its zone label's own
-// (worldmap.FrameFor).
+// (worldmap.BucketFrame).
 func entityFrame(zone string) (rx, ry int, ok bool) {
-	if zone == worldmap.WorldBucket {
-		return worldmap.WorldOrigin[0], worldmap.WorldOrigin[1], true
-	}
-	return worldmap.FrameFor(zone)
+	return worldmap.BucketFrame(zone)
 }
 
 // teleportArrival is where a teleport to point p lands: the zone label

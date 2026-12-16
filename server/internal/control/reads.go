@@ -24,6 +24,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // Paging limits (OURS).
@@ -60,8 +61,11 @@ type LiveCharacter struct {
 	Zone    string
 	Region  int
 	X, Y, Z float64
-	Level   int
-	Dead    bool
+	// Local is the region-local point (round 927, worldmap.LocalOf), nil
+	// where a write could not send a character (no frame, an instance).
+	Local *worldmap.Local
+	Level int
+	Dead  bool
 	// MP is the live MP, when the mana tracker holds it (HasMP).
 	MP    int
 	HasMP bool

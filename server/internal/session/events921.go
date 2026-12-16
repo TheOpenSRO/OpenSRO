@@ -48,19 +48,43 @@ const (
 )
 
 // regionIDAt is the 16-bit region id of a point in a zone's frame, 0 when the
-// zone has no frame (a dungeon, an instance).
+// zone has no frame (a dungeon, an instance). Round 927: worldmap.LocalOf's
+// region, the dungeon's left at 0 as round 921 reported it.
 func regionIDAt(zone string, x, z float64) int {
-	var ox, oy int
-	switch fx, fy, ok := worldmap.FrameFor(zone); {
-	case zone == worldmap.WorldBucket:
-		ox, oy = worldmap.WorldOrigin[0], worldmap.WorldOrigin[1]
-	case ok:
-		ox, oy = fx, fy
-	default:
-		return 0
+	if l, ok := worldmap.LocalOf(zone, "", x, 0, z); ok && !worldmap.IsDungeonRegion(l.Region) {
+		return l.Region
 	}
-	rx, ry, _, _ := worldmap.FromWorld(x, z, ox, oy)
-	return worldmap.RegionID(rx, ry)
+	return 0
+}
+
+// eventLocal is a point in hub's zone as the control API's "local" (round
+// 927): worldmap.LocalOf, what PATCH /v1/characters/{name} takes back as its
+// position. nil inside an instance (the write sends a character into the
+// open world only) and for a zone with no frame; no y when hasY is false
+// (a field monster's height is the client's terrain, not kept here).
+func eventLocal(hub *world.Hub, zone string, x, y, z float64, hasY bool) *worldmap.Local {
+	if instanceOf(hub) != nil {
+		return nil
+	}
+	l, ok := worldmap.LocalOf(zone, "", x, y, z)
+	if !ok {
+		return nil
+	}
+	if !hasY {
+		l.Y = nil
+	}
+	return &l
+}
+
+// playerLocal is a player's eventLocal, in the hub its session is in.
+func playerLocal(e world.Entity) *worldmap.Local {
+	return eventLocal(sessionHub(e.Session), e.Zone, e.Pos.X, e.Pos.Y, e.Pos.Z, true)
+}
+
+// monsterLocal is a monster's eventLocal: its height only where it stands
+// on a surface the server knows (combat.Monster.HasHeight).
+func monsterLocal(hub *world.Hub, m combat.Monster) *worldmap.Local {
+	return eventLocal(hub, m.Zone, m.X, m.Y, m.Z, m.HasHeight)
 }
 
 // whoOf is a character in an event: its name, and its account when the
@@ -111,13 +135,14 @@ func eventMonster(m combat.Monster) *events.Monster {
 
 // publishUniqueSpawned is a unique's appearance (code: nest for a nest's
 // hatch, gm for the console's spawn).
-func publishUniqueSpawned(m combat.Monster, fromNest bool) {
+func publishUniqueSpawned(hub *world.Hub, m combat.Monster, fromNest bool) {
 	code := "gm"
 	if fromNest {
 		code = "nest"
 	}
 	e := events.Event{Kind: events.KindUniqueSpawned, Code: code, Monster: eventMonster(m)}
 	e.SetPos(m.Zone, regionIDAt(m.Zone, m.X, m.Z), m.X, m.Z)
+	e.Local = monsterLocal(hub, m)
 	events.Publish(e)
 }
 
@@ -128,6 +153,7 @@ func publishUniqueSpawned(m combat.Monster, fromNest bool) {
 func publishUniqueKilled(hub *world.Hub, parties *party.Hub, m combat.Monster, killer int64, haveKiller bool, code string) {
 	e := events.Event{Kind: events.KindUniqueKilled, Code: code, Monster: eventMonster(m)}
 	e.SetPos(m.Zone, regionIDAt(m.Zone, m.X, m.Z), m.X, m.Z)
+	e.Local = monsterLocal(hub, m)
 	if haveKiller {
 		w := whoOf(hub, killer)
 		if w.Character == "" {
@@ -153,6 +179,11 @@ func publishPvPKill(killer, victim world.Entity, code string, victimMurderer boo
 	k, v := whoOfEntity(killer), whoOfEntity(victim)
 	e := events.Event{Kind: events.KindPvPKill, Code: code, Killer: &k, Victim: &v}
 	e.SetPos(victim.Zone, regionIDAt(victim.Zone, victim.Pos.X, victim.Pos.Z), victim.Pos.X, victim.Pos.Z)
+	// Round 927: the victim's point, else the killer's (one in a place a
+	// write cannot send a character to).
+	if e.Local = playerLocal(victim); e.Local == nil {
+		e.Local = playerLocal(killer)
+	}
 	if victimMurderer {
 		e.Action = "victim_murderer"
 	}
