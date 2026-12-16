@@ -7515,7 +7515,7 @@ minimap's own test gives for it; a stop was told at once. On the game files: all
 `npcpos.txt` read, 249 kinds of monster placed outside dungeons, 55 places for Mangyang.
 `bot_builtin_test` and `bot_macro_test` cover the calls and the row.
 
-**Gates.** GATES_PENDING
+**Gates.** `check` ALL LOAD (1228), `tests` "ran 471 suite(s), 0 failing", with oBot 0.2.0's library built from the pin. A frame of the window with the tests' stand-ins and an order under way showed the row in the other rows' frame, its line on the edit backdrop and Stop on its button.
 
 ## Nine-hundred-and-twenty-seventh round: region-local positions in the control API's reads and events (server, OURS)
 
