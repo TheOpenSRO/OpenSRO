@@ -230,6 +230,12 @@ func handlePartyCreate(ctx context.Context, sess *gateway.Session, data []byte, 
 		refuse(c)
 		return
 	}
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing parties where
+	// either side stands: 0x2c0c.
+	if refuseScopedAction(ctx, sess, settings.RuleActionParty, ScopedPartyKey, "", caller, t) {
+		refuse(ScopedPartyCode)
+		return
+	}
 	inv := party.Invite{Kind: party.InviteForm, Inviter: d.memberOf(caller), Target: d.memberOf(t), Flags: flags}
 	if err := d.Parties.Invite(inv, d.inviteTimedOut); err != nil {
 		// Only ErrInvitePending: a second inviter that passed the ladder in
@@ -272,6 +278,12 @@ func handlePartyInvite(ctx context.Context, sess *gateway.Session, data []byte, 
 	}
 	if c := d.checkTargetAvailable(caller, t); c != 1 {
 		refuse(c)
+		return
+	}
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing parties where
+	// either side stands: 0x2c0c.
+	if refuseScopedAction(ctx, sess, settings.RuleActionParty, ScopedPartyKey, "", caller, t) {
+		refuse(ScopedPartyCode)
 		return
 	}
 	inv := party.Invite{Kind: party.InviteJoin, Inviter: d.memberOf(caller), Target: d.memberOf(t), Flags: p.Flags, PartyID: p.ID}

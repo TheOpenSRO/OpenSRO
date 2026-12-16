@@ -21,6 +21,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -138,6 +139,12 @@ func pvpRefusal(ctx context.Context, d combatDeps, attacker world.Entity, t pvpT
 		return untouchableCode
 	}
 	own := t.owner.CharacterID == attacker.CharacterID
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing player fights
+	// where the attacker or the one attacked stands: 0x3025, the engine's
+	// answer when murder is off.
+	if !own && refuseScopedAction(ctx, attacker.Session, settings.RuleActionPK, ScopedPKKey, "", attacker, t.owner) {
+		return jobs.ErrPKProhibited
+	}
 	// Round 844 (lane V): two guilds at war fight (guildwar.go). Round 897:
 	// the cape and the murder half (pk.go).
 	m := jobs.Murder{On: playerKilling.Load(), Holds: pkHolds(attacker.CharacterID, t.owner.CharacterID)}

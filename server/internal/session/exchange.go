@@ -369,6 +369,12 @@ func (d *ExchangeDeps) request(sess *gateway.Session, data []byte) {
 		fail(RuleErrDelay)
 		return
 	}
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing the exchange
+	// where either side stands: 0x181f, the client's "cannot be made".
+	if refuseScopedAction(context.Background(), sess, settings.RuleActionExchange, ScopedExchangeKey, "", me, target) {
+		fail(ScopedExchangeCode)
+		return
+	}
 	if id := d.Trades.SessionOf(me.CharacterID); id != 0 {
 		state, other := 0, int64(0)
 		d.Trades.DoID(id, func(s *trade.Session) {

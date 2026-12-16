@@ -23,6 +23,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/specialty"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
@@ -495,6 +496,11 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 	if !npcHas(pl.npc.Interact, 1) {
 		return fail(tradeErrNoInteraction)
 	}
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing the trade
+	// where the trader stands: 0x181f.
+	if refuseScopedAction(ctx, sess, settings.RuleActionTrade, ScopedTradeKey, "", e) {
+		return fail(ScopedTradeCode)
+	}
 	o := ownTransport(e.CharacterID)
 	if o == nil {
 		return fail(tradeErrNoTransport)
@@ -674,6 +680,10 @@ func handleSellFromCOS(ctx context.Context, sess *gateway.Session, data []byte, 
 	}
 	if !pl.npc.Shop {
 		return fail(tradeErrNoTransport)
+	}
+	// Round 934 (scopedrules.go, OURS): as at the buy.
+	if refuseScopedAction(ctx, sess, settings.RuleActionTrade, ScopedTradeKey, "", e) {
+		return fail(ScopedTradeCode)
 	}
 	var held inventory.Slot
 	found := false

@@ -1152,6 +1152,15 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		if refused, err := refuseBlockedItem(sess, characterID, req.CharacterName, it.ID, it.CodeName); refused {
 			return err
 		}
+		// Round 934 (scopedrules.go, OURS): an item a scoped rule refuses
+		// where its user stands, with the same answer.
+		if hub != nil {
+			if me, inWorld := hub.For(sess).EntityBySession(sess.ID()); inWorld && me.CharacterID == characterID {
+				if refused, err := refuseScopedItem(ctx, sess, me, it.ID, it.CodeName); refused {
+					return err
+				}
+			}
+		}
 		note.characterID, note.refItemID = characterID, it.ID
 		// Round 873 (resurrectfill.go): a resurrection scroll from the bag
 		// revives its dead user where it lies -- inside an instanced world

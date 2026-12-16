@@ -104,6 +104,26 @@ func listField(name string, p func(*Settings) *List, mk func(...string) List) fi
 	}}
 }
 
+// rulesField is the scoped rules (round 934) as a JSON array of rule
+// objects, [] when empty; set from such an array (ParseRules), made
+// canonical.
+func rulesField(name string, p func(*Settings) *Rules) field {
+	return field{name, func(s *Settings) any {
+		out := p(s).List()
+		if out == nil {
+			out = []Rule{}
+		}
+		return out
+	}, func(s *Settings, raw json.RawMessage) error {
+		r, err := ParseRules(raw)
+		if err != nil {
+			return err
+		}
+		*p(s) = r
+		return nil
+	}}
+}
+
 // decodeStrict reads exactly one JSON value of v's type: a number for an int
 // must be whole, null is refused.
 func decodeStrict(raw json.RawMessage, v any) error {
@@ -154,6 +174,7 @@ var fields = []field{
 	intField("max_jobs_per_device", func(s *Settings) *int { return &s.MaxJobsPerDevice }),
 	listField("control_disabled_routes", func(s *Settings) *List { return &s.ControlDisabledRoutes }, RouteList),
 	listField("control_enabled_routes", func(s *Settings) *List { return &s.ControlEnabledRoutes }, RouteList),
+	rulesField("rules", func(s *Settings) *Rules { return &s.Rules }),
 }
 
 var fieldByName = func() map[string]field {

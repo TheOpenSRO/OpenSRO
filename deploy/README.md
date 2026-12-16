@@ -1703,6 +1703,7 @@ read from its gateway and GlobalManager (docs/protocol/opcodes/login.md, "The lo
 | `-blocked-jobs` | `OPENSRO_BLOCKED_JOBS` | none | job kinds nobody may join or wear the suit of (round 913): `trader`, `thief`, `hunter`. Also the live setting `blocked_jobs`. |
 | `-max-jobs-per-ip` | `OPENSRO_MAX_JOBS_PER_IP` | 0 (off) | characters from one address that may wear a job suit at once (round 913); the next suit is refused, a suit already worn stays on. GM accounts are exempt (the user's decision): neither limited nor counted. Behind a proxy set `-proxy-trusted`, or every player has the proxy's address. Also the live setting `max_jobs_per_ip`. |
 | `-max-jobs-per-device` | `OPENSRO_MAX_JOBS_PER_DEVICE` | 0 (off) | the same per device (round 905's device id); a client without one is not limited, GM accounts are exempt. Also the live setting `max_jobs_per_device`. |
+| `-rules-file` | `OPENSRO_RULES_FILE` | none | scoped rules (round 934): a JSON file holding the `rules` array, skills, items or actions (exchange, trade, stall, party, pk) refused only in the regions, zones, instance worlds, towns or job suits a rule names. A bad file stops the server (exit 2). Applies to GM accounts too. Also the live setting `rules` (`docs/CONTROL_API.md`, "Scoped rules"). |
 
 A bad value stops the server at startup with the reason; a non-numeric env value logs a WARN and
 keeps the default.

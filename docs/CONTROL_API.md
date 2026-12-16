@@ -245,6 +245,7 @@ the boot values (`server/README.md`).
 | `control_disabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-disabled-routes` (round 923): the control API's optional groups turned off, read at every request. An unknown name is refused |
 | `control_enabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-enabled-routes` (round 924): the groups that are off by default turned on (`items.take`, `guilds.manage`, `unions.manage`), read at every request. `control_disabled_routes` wins. Naming a group that is on by default changes nothing. An unknown name is refused |
 | `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
+| `rules` | array of rule objects; `[]` or `null` = none | at most 256 rules | `-rules-file` (round 934; env `OPENSRO_RULES_FILE`): a JSON file holding the same array. Skills, items or actions refused only where a rule's scope holds; see "Scoped rules (round 934)". Read at every request a rule can refuse |
 
 The answer shows a list in its canonical form: a decimal id as a number string (`"7001"`), a code
 name in capitals, a job kind by its name (`"thief"`), each once, in the order given. The state
@@ -280,6 +281,74 @@ next kill, a level minimum to the next request. The capacity and inspection appl
 server-list status and the next login, and the per-IP limit to the next login. The welcome
 applies to the next world entry.
 
+### Scoped rules (round 934)
+
+`rules` refuses a skill, an item or an action **only where a rule's scope holds** for the
+character: in some regions, zones or instance worlds, in a town or out of one, in a job suit or
+out of one. It is empty by default, and with no rule the game does exactly what it did before:
+nothing is looked up. It is a generic primitive (OURS): the server knows no named policy, so a
+tool or a third-party filter writes the rules it wants.
+
+```json
+PATCH /v1/settings
+{"rules":[
+  {"id":"no-cold-here","what":{"skills":["SKILL_CH_COLD_GIGONGSUL_B_01"]},
+   "where":{"regions":[25000]},"message":"Cold skills are not allowed in this region."},
+  {"id":"safe-towns","what":{"actions":["pk","stall"]},"where":{"town":true}},
+  {"id":"no-deals-in-a-suit","what":{"actions":["exchange","trade"]},"where":{"job_mode":true}}
+]}
+```
+
+| Key | Meaning |
+|---|---|
+| `id` | Required, unique: 1-64 of `A-Z a-z 0-9 . _ : -`. The events name the rule by it. |
+| `what.skills` | Skill ids or code names, as `blocked_skills` takes them: an entry stands for its **whole skill group**. Refuses the skill's **use** (learning stays `blocked_skills`'). |
+| `what.items` | Item ids or code names, as `blocked_items`: refuses the item's use. |
+| `what.actions` | `exchange` (asking a player to exchange), `trade` (buying or selling goods at a specialty shop), `stall` (opening a stall, or entering one as a visitor), `party` (forming a party, inviting into one, a party-match entry or a request to join one), `pk` (striking another player or another player's pet or transport, by a blow or a skill: free PvP, a job fight, a guild war, a murder). |
+| `where.regions` | 16-bit region ids (the reads' `region`, or `local.region`); a dungeon's id has bit 15 set and may be written negative, as the tables write it. |
+| `where.zones` | Zone labels, as `GET /v1/players` reads them (`zone`), any case. |
+| `where.worlds` | Instance world codes (the world's code in `-gameworld-dir`), any case: holds only inside a layer of that world. |
+| `where.town` | `true`: in a town region; `false`: out of one. It needs the town table (`-regions-csv`); without it a rule with `town` never holds. |
+| `where.job_mode` | `true`: wearing a job suit; `false`: not. |
+| `message` | Optional, up to 256 bytes: a line the player is shown as well (a service line, OURS). |
+
+**Matching.** A rule needs at least one entry in `what`. Every scope it gives must hold (a
+region **and** a job suit), and any entry of a list will do (one of the regions). A rule with an
+empty `where` holds everywhere. The rules are read in order; the first that refuses the thing and
+holds answers. Where a character stands is its position now (the mover's point while it walks).
+A two-sided action (an exchange, a party's formation or invitation, a fight) is refused when the
+scope holds for **either side**; the one who asked is answered. GM accounts are not exempt (as
+for round 913's lists).
+
+**What the player sees** (the client's own words, the categories the client shows them under):
+
+| Refused | Answer |
+|---|---|
+| a skill | round 913's skill refusal, "The behavior is not allowed." (0x3044); not cast |
+| an item | round 913's "The selected item is unusable." (0x183e); nothing spent |
+| `exchange`, `trade` | "The trade cannot be made normally." (0x181f, the exchange's and the item move's category 1; the closest fit, INFERRED) |
+| `party` | "The request for the party denied." (0x2c0c, the party's category 2; INFERRED) |
+| `pk` | "PK is disallowed on the current server." (0x3025, the engine's own answer when murder is off) |
+| `stall` | no code of the stall's table fits (each names a cause), so round 904's way: a code the client shows nothing for, and the line "You cannot open a stall here." or "You cannot visit a stall here." (OURS) |
+
+A rule's `message` is sent as a line too, and replaces the stall's default line. Each refusal is a
+`rule_refused` event with `code: "scoped_rule"` and the rule's id in `rule` ("Events").
+
+**Checked when set.** A refused PATCH (400) names the rule and the problem, for example
+`rules: rule 0 ("x"): unknown action "duel" (want exchange, party, pk, stall, trade)`; an unknown
+key is refused, a skill or item the tables do not have is refused as in
+the blocked lists, and the same in `-rules-file` stops the server at boot (exit 2). The answer
+and the state file show the rules canonical: code names in capitals, actions and zones in lower
+case, world codes in capitals, a negative region as its 16-bit id, each list's entries once.
+
+**Not scopes.** OpenSRO runs no fortress war (`server/internal/siege`), no battle arena and no
+capture the flag (round 931), so there is no such scope: `fortress_war`, `arena` and `ctf` are
+refused by name with the reason. A per-hour scope, a per-region teleport rule and per-region
+settings are not built.
+
+**Not covered yet (OPEN):** a duel, buying through the stall network (no stall is entered), and the
+global chat item.
+
 ## Capabilities (round 923)
 
 `GET /v1/capabilities` lists the **optional route groups** this build offers and whether each
@@ -300,6 +369,8 @@ Round 924 adds `groups`: each group's `on` (as in `routes`), its `default` (`on`
 `state`: `on`, `disabled` (named in `control_disabled_routes`), `off_by_default` (not named in
 `control_enabled_routes`) or `unavailable` (on by the settings, but this build or server lacks
 the hooks or stores, so its routes answer 503). `enabled` is `control_enabled_routes`.
+
+Round 934 adds `rules`: `{"count":2,"max":256,"what":["actions","items","skills"],"actions":["exchange","party","pk","stall","trade"],"where":["job_mode","regions","town","worlds","zones"]}`: how many scoped rules are set, the most the setting takes, and the vocabulary this build knows ("Scoped rules").
 
 A group is `true` when this build serves all its routes, the operator has not turned it off and
 the stores it reads are wired. The core routes (status, settings, players, notices, kick, mute,
@@ -750,6 +821,7 @@ when they do not apply:
 | `message_key` | The client's own text the player was shown, by its key (for example `UIIT_MSG_STRGERR_CANNOT_BE_USED`), when the server sent a code the client words (round 913). |
 | `subject`, `subject_id` | What the rule refused (round 913): the skill's or item's code name and id, or the job kind (`trader`, `thief`, `hunter`). |
 | `limit` | The job limit that was reached (round 913). |
+| `rule` | The scoped rule's `id` that refused (round 934, `code: "scoped_rule"`). |
 | `reason` | A punishment's reason: what a blocked player is shown at the login. |
 | `until`, `forever` | A punishment's end, or `forever: true` for one without an end. |
 | `by` | Who acted: `gm:<account>` (the GM console), `control:<token name>` (this API) or `server` (a rule of the server's own). |
@@ -779,7 +851,7 @@ message, or a whole device id.
 | `kicked` | The server ended a connection. | `kick` (a GM's `/ban`, `POST /v1/kick`), `ban` (an account ban of an online player), `device_ban` (every account on a banned PC), `protocol` (the original's own disconnect for a request out of place: a stall leave outside a stall) | `character`, `account`, `ip`, `device`, `by`, `reason`. No `message`: the player's client shows its own "disconnected" box. |
 | `chat_dropped` | A chat-banned player's line was dropped (and answered with 0x3405). | `chat_ban` | `action`: `chat`, `global_chat`, `letter`, `guild_notice`, `academy_notice`, or `stall_name` (the stall opened under the owner's name instead). `until`/`forever`. The client shows its own chat-ban message with the end. |
 | `trade_refused` | A trade-banned player's request was refused (0x3405). | `trade_ban` | `action`: `exchange`, `stall_open`, `stall_enter`. `until`/`forever`. |
-| `rule_refused` | An operator's rule (`GET /v1/settings`) refused an action: a level minimum or delay (round 904), a blocked skill, item or job, or a job limit (round 913). | `level_min`, `target_level_min` (the one asked to exchange is too low), `delay`; `blocked_skill`, `blocked_item`, `blocked_job`, `job_limit_ip`, `job_limit_device` | `action`: `exchange`, `stall`, `global_chat`; `skill_use`, `skill_learn` (`blocked_skill`), `item_use` (`blocked_item`), `job_join`, `job_suit` (`blocked_job`; the limits are `job_suit` only). `message`: the line the player was shown (none for the global chat's level, whose text the client shows for the code; a refused learn's line); `message_key` for the client's own text. Round 913's codes carry `subject` (and `subject_id` for a skill or item), the job limits `limit`. |
+| `rule_refused` | An operator's rule (`GET /v1/settings`) refused an action: a level minimum or delay (round 904), a blocked skill, item or job, or a job limit (round 913), or a scoped rule (round 934). | `level_min`, `target_level_min` (the one asked to exchange is too low), `delay`; `blocked_skill`, `blocked_item`, `blocked_job`, `job_limit_ip`, `job_limit_device`; `scoped_rule` | `action`: `exchange`, `stall`, `global_chat`; `skill_use`, `skill_learn` (`blocked_skill`), `item_use` (`blocked_item`), `job_join`, `job_suit` (`blocked_job`; the limits are `job_suit` only). `message`: the line the player was shown (none for the global chat's level, whose text the client shows for the code; a refused learn's line); `message_key` for the client's own text. Round 913's codes carry `subject` (and `subject_id` for a skill or item), the job limits `limit`. `scoped_rule` (round 934): `rule` (the id), `action` (`skill_use`, `item_use`, `exchange`, `trade`, `stall`, `party`, `pk`), `subject` and `subject_id` for a skill or item, or `subject` the other character's name when the scope held where that one stands; `zone`, `region`, `x`, `z` and `local` are where the matching character stands. |
 | `muted`, `unmuted` | A chat ban was set or lifted (`/chatban`, `/unchatban`, `POST /v1/mute`, `/v1/unmute`). | `account` | `account`, `account_id`, `character` (when named by it), `by`; when set: `reason`, `until`/`forever`, `serial`. |
 | `trade_banned`, `trade_unbanned` | A trade ban was set or lifted (`/tradeban`, `/untradeban`). | `account` | As `muted`. |
 | `banned`, `unbanned` | A login block or a device ban was set or lifted (`/block`, `/unblock`, `/devban`, `/devunban`, `POST /v1/ban`, `/v1/unban`), or the server raised the automatic block for wrong passwords (`by: "server"`). | `account` or `device` | As `muted`; a device ban has `device` (the tag), and `character` and `account_id` when it was taken from a character. |
@@ -847,7 +919,7 @@ loop, must not flood the feed. These kinds show at most one event a minute per k
 |---|---|
 | `chat_dropped` | the account |
 | `trade_refused` | the account and the action |
-| `rule_refused` | the character, the action and the code |
+| `rule_refused` | the character, the action and the code (a `scoped_rule`: and the rule's id) |
 | `login_refused` | the code, the account name as typed and the address |
 
 The events held back are counted in the next shown event's `suppressed` and in
