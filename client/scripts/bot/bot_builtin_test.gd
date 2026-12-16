@@ -327,6 +327,7 @@ class FakeHunter:
 
 func _test_map_trip() -> void:
 	_setup()
+	_world.gait_speed = 120.0
 	var goer := FakeGoer.new()
 	goer.ready = false
 	_b.make_bot = func() -> Object: return goer
@@ -339,6 +340,32 @@ func _test_map_trip() -> void:
 	goer.ready = true
 	_b.poll(_now)
 	_b.poll(_now + 1)
+	var frames := _frames(goer.fed)
+	_check(frames.size() == 1 and frames[0][0] == CosNet.OP_SPEED
+		and CosNet.decode_speed(frames[0][1]) == {"uid": 4242, "walk": 16.0, "run": 120.0},
+		"map travel gets the existing buff speed once before the first walk")
+	_world.gait_speed = 50.0
+	_b.poll(_now + 2)
+	_b.poll(_now + 3)
+	frames = _frames(goer.fed)
+	_check(frames.size() == 2 and frames[1][0] == CosNet.OP_SPEED
+		and CosNet.decode_speed(frames[1][1]).run == 50.0, "a slower gait updates the bot just once")
+	# Server messages already carrying the new pace do not need a second
+	# copy. A foot buff while riding must not change the mount's pace.
+	var buff := PackedByteArray()
+	buff.resize(SkillNet.BUFF_START_SIZE)
+	buff.encode_s64(0, _net.own_character_id)
+	buff.encode_u32(36, 90)
+	_b.tap(Packet.new(SkillNet.OP_BUFF_START, buff))
+	_world.gait_speed = 90.0
+	_b.poll(_now + 4)
+	_check(_frames(goer.fed).size() == 3, "a matching speed from a buff is not repeated")
+	buff.encode_u32(36, 75)
+	_b.tap(Packet.new(SkillNet.OP_BUFF_START, buff))
+	_b.poll(_now + 5)
+	frames = _frames(goer.fed)
+	_check(frames.size() == 5 and frames[4][0] == CosNet.OP_SPEED
+		and CosNet.decode_speed(frames[4][1]).run == 90.0, "the active mount speed wins over foot speed")
 	_check(goer.asked == [["place", -42.0, 35.0]], "only the latest map order, exactly once")
 	goer.words = "there"
 	_b.poll(_now + BotBuiltin.STATS_EVERY_MS)

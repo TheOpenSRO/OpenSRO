@@ -164,6 +164,11 @@ class FakeWorld:
 	var _hud_player_info = null
 	var _last_enter_world_hp := 0
 	var _last_enter_world_max_hp := 0
+	var gait_speed := 0.0
+	func _gait_speed() -> float:
+		return gait_speed
+	func _own_walk_speed() -> float:
+		return 16.0
 	var walk_answer := "walk"
 	var cooldown := 0
 	var at_cursor := false
@@ -477,9 +482,13 @@ func _test_attach() -> void:
 	_bridge.tap(Packet.new(0x3015, PackedByteArray([1])))
 	_pump([g])
 	_check(g.got.is_empty(), "a game frame before the verdict is not passed on")
+	_world.gait_speed = 120.0
 	_bridge.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
 	_pump([g])
-	_check(g.got.size() == 2 and g.got[0].opcode == P.OP_ATTACHED and g.got[1].opcode == P.OP_ARRIVAL, "accepted: ATTACHED, then ARRIVAL, and the answer itself is not passed on")
+	_check(g.got.size() == 3 and g.got[2].opcode == CosNet.OP_SPEED
+		and CosNet.decode_speed(g.got[2].data) == {"uid": 4242, "walk": 16.0, "run": 120.0},
+		"attach tells the program the speed already in effect exactly once")
+	_check(g.got.size() == 3 and g.got[0].opcode == P.OP_ATTACHED and g.got[1].opcode == P.OP_ARRIVAL, "accepted: ATTACHED, then ARRIVAL, and the answer itself is not passed on")
 	_check(P.decode_attached(g.got[0].data) == {"version": 1, "verdict": 1, "detail": 0}, "ATTACHED 1")
 	var arr := P.decode_arrival(g.got[1].data)
 	_check(arr.get("name") == NAME and arr.get("character_id") == 4242 and arr.get("zone") == "field" and arr.get("frame") == "97/168"
@@ -498,7 +507,7 @@ func _test_attach() -> void:
 	_world.player.position = Vector3(50.0, 0.0, 60.0)
 	_bridge.arrived()
 	_pump([g])
-	_check(g.got.size() == 4 and g.got[0].opcode == 0x3015 and g.got[0].data == PackedByteArray([9, 8, 7]) and g.got[1].opcode == P.OP_BOT_ANSWER
+	_check(g.got.size() == 5 and g.got[4].opcode == CosNet.OP_SPEED and g.got[0].opcode == 0x3015 and g.got[0].data == PackedByteArray([9, 8, 7]) and g.got[1].opcode == P.OP_BOT_ANSWER
 		and g.got[2].opcode == 0x00b9 and g.got[2].data.is_empty() and g.got[3].opcode == P.OP_ARRIVAL,
 		"attached: every frame goes to the program as it came, in order, and an arrival is told")
 	_check(P.decode_arrival(g.got[3].data).get("x") == 50.0, "the new ARRIVAL has the new place")
@@ -552,7 +561,7 @@ func _test_attach() -> void:
 	_check(old.got.is_empty(), "another ping's echo decides nothing")
 	_bridge.tap(Packet.new(ActionNet.OP_PING_ECHO, ActionNet.encode_ping(ping_token)))
 	_pump([old])
-	_check(_verdict(old).get("verdict") == 1 and old.got.size() == 1 and P.decode_arrival(old.got[0].data).get("server_knows") == false,
+	_check(_verdict(old).get("verdict") == 1 and old.got.size() == 2 and old.got[1].opcode == CosNet.OP_SPEED and P.decode_arrival(old.got[0].data).get("server_knows") == false,
 		"the ping's echo with no answer before it: attached, and ARRIVAL says the server does not know")
 	# The character leaves the world: the client ends the attach.
 	_net.sent.clear()

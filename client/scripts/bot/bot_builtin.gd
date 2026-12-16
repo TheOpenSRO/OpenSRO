@@ -313,10 +313,14 @@ func poll(now: int) -> void:
 		return
 	if state != State.ON:
 		return
-	if host.world() == null or not host.connected():
+	var w = host.world()
+	if w == null or not host.connected():
 		_off(Rest.BLOCKED, "the character left the world", "the character left the world")
 		return
 	host.tick(now)
+	var speed := host.speed_update(w)
+	if speed != null:
+		_fed.append_array(speed.encode())
 	if not _fed.is_empty():
 		var f0 := Time.get_ticks_usec()
 		var fed_bytes := _fed.size()
