@@ -2703,10 +2703,15 @@ func _try_initialize_pk2_ui() -> void:
 		_audio_set_hwan(active)
 		if activated:
 			_log_system("Berserk!")
-		elif not active and code == 0:
+		elif not active:
 			# Round 940: a refusal with a code (an operator's rule) is not
-			# an empty gauge; the server's own line says why.
-			_log_system("The berserk gauge is not full yet."))
+			# an empty gauge; the server's own line says why. Round 945: the
+			# original's codes read as its category 0x1a shows them
+			# (ErrorText.berserk_line): the arrival protection's 4 shows
+			# no line, as there.
+			var why := ErrorText.berserk_line(code, _ui_text_table)
+			if why != "":
+				_log_system(why))
 	# The level, EXP gauge, HP-bar maximum and SP all come from the stats
 	# packet -- kept live here (enter-world, each kill, and level-up).
 	NetClient.character_stats_result.connect(_on_world_stats)

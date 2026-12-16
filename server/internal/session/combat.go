@@ -96,6 +96,15 @@ type BerserkResult struct {
 	Code uint16
 }
 
+// BerserkErrProtected is GObjPC_HandleBerserkMsg's refusal in the arrival's
+// body mode 2 (s:0x515b6d push 4, READ), carried as BerserkResult.Code
+// (round 945). The handler's other codes (READ s:0x515b30): 1, fewer than
+// five orbs (s:0x515c09); 3, berserk already or body mode 3/4 (s:0x515bd4);
+// 5, body mode 6/7 (s:0x515bcc). The original client's category 0x1a shows
+// no line for 1 to 4 (c:0x7baf4e -> 0x7b913a) and UIIT_STT_EU_BAN_TRANS_HAWN
+// for 5 (c:0x7baf60).
+const BerserkErrProtected uint16 = 4
+
 func (r *BerserkResult) Encode() []byte {
 	buf := make([]byte, 6)
 	if r.Activated {
@@ -149,9 +158,11 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	}
 	// Round 786: not in the arrival's body mode 2 -- GObjPC_HandleBerserkMsg
 	// refuses with its error 4 then (0x515b69, READ); the gauge is kept.
+	// Round 945: the reply carries that 4 after its six bytes (round 940's
+	// trailing code), so the client no longer reads it as an empty gauge.
 	if protectedNow(characterID, time.Now()) {
 		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
-			Gauge: int32(zerk.Gauge(characterID)), Active: zerk.Active(characterID),
+			Gauge: int32(zerk.Gauge(characterID)), Active: zerk.Active(characterID), Code: BerserkErrProtected,
 		}).Encode()})
 	}
 	// Round 940: a scoped rule refuses an activation the gauge would make
