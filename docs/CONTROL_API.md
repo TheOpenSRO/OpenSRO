@@ -127,7 +127,7 @@ A length is `{"minutes": N}` (1 to 5,256,000, that is 3650 days, the console's l
 | GET | `/v1/status` | none | `{"api":"v1","version","started_at","uptime_seconds","capacity","inspection","bot_policy","players_online","accounts_online","bots_online"}`. `players_online` counts characters in the world; `accounts_online` counts logged-in accounts. `capacity` and `inspection` are the live registry values. Round 907: `bot_policy` is the live policy on declared bots (`allowed`, `builtin` or `refused`) and `bots_online` counts the sessions whose client declared a bot and was accepted, at character select or in the world (`docs/protocol/bot_hello.md`); a bot that does not declare itself is not counted. | 401 |
 | GET | `/v1/settings` | none | `{"settings":{<every field>},"overrides":[names],"persistent":bool}`. `overrides` lists the fields the API has changed from the boot values; `persistent` says whether a state file keeps them. | 401 |
 | PATCH | `/v1/settings` | `{"<field>": value, ...}`, one or more. `null` drops a field's override, so the value from the flags at boot comes back. | `{"changed":[names whose value moved],"settings":{...},"overrides":[...],"persistent":bool}` | 400 for an unknown field, a wrong type or a value the registry refuses. Nothing changes: the patch is checked as a whole. 500 if the state file cannot be written; nothing changes then either. |
-| GET | `/v1/players` | none | `{"count":N,"players":[{"name","account","account_id","character_id","level","zone","region","x","z","ip","device","connected_since","bot"}]}` sorted by name. `device` is the 12-hex tag, or `-` for a client that sent none. `connected_since` is when the account logged in. `bot` (round 907) is the kind of bot the character's client declared and the server accepted, `external`, `beside-client` or `builtin`; the field is absent when none is on. | 401 |
+| GET | `/v1/players` | none | `{"count":N,"players":[{"name","account","account_id","character_id","level","zone","region","x","z","local","ip","device","connected_since","bot"}]}` sorted by name. `local` (round 927) is where the player stands as `PATCH /v1/characters/{name}` takes a position back; see "Region-local positions". `device` is the 12-hex tag, or `-` for a client that sent none. `connected_since` is when the account logged in. `bot` (round 907) is the kind of bot the character's client declared and the server accepted, `external`, `beside-client` or `builtin`; the field is absent when none is on. | 401 |
 | POST | `/v1/notice` | `{"text":"..."}` | `{"ok":true,"text":"<as sent>","reached":N}`. This is exactly the GM `/notice`: every character in the world gets a "(Notice):" line and the banner (S->C 0x3026, type 7, no sender). | 400 for empty text (after trimming), more than 512 bytes or invalid UTF-8 |
 | GET | `/v1/notices/schedule` | none | `{"schedule":[{"id","text","every_minutes","start","end","next"}]}`. `next` is when the entry fires next, or `null` once it has ended. | 401 |
 | POST | `/v1/notices/schedule` | `{"text","every_minutes"[, "start"][, "end"]}` | **201** `{"ok":true,"entry":{...},"schedule":[...]}` | 400: the text follows the notice's rule; `every_minutes` is 1-10080; `end` must come after `start`; at most 100 entries |
@@ -396,7 +396,8 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
 {"source":"live","id":41,"name":"Aria","account":"alice","account_id":12,"online":true,
  "race":"china","gender":"china_woman","level":32,"max_level":32,"exp":120455,"sp":3120,
  "gold":845000,"stat_points":0,"str":51,"int":78,"hp":1490,"max_hp":1490,"mp":1210,"max_mp":1650,
- "dead":false,"berserk_orbs":2,"zone":"jangan","region":24998,"x":6438.5,"y":-32.1,"z":1062.3,
+ "dead":false,"berserk_orbs":2,"zone":"jangan","region":25001,"x":2438.5,"y":-32.1,"z":102.3,
+ "local":{"region":25001,"x":1478.5,"y":-32.1,"z":857.7},
  "guild":{"id":7,"name":"Lions","union_id":3},
  "job":{"kind":"trader","level":3,"exp":10200,"contribution":0,"alias":"Seller"},
  "silk":{"silk":100,"gift":5,"point":0},"deleting_since":null,"not_kept":["created","last_logout"]}
@@ -413,6 +414,10 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
   where it stands, 0 for a zone without one. `x`, `y`, `z` are world
   coordinates in that zone's frame. An offline character's are where it was last saved (`""` and
   0 when the server runs without `-persist-position`).
+- `local` (round 927) is the same place **region-local**: the region and the `x`, `y`, `z` inside
+  it, the form `PATCH`'s `position` takes. **Send `local` back as `position`** to put another
+  character where this one stands. `null` when nothing is saved, or inside an instance. See
+  "Region-local positions".
 - `job` is `{"kind":"none",...}` outside the job guilds. `silk` is the account's three balances,
   round 921's kinds (`silk`, `gift`, `point`).
 - `not_kept` names what OpenSRO does not store, so it is never in an answer: the creation time
@@ -466,6 +471,35 @@ is the guild in slot 0 (the one that formed the union; INFERRED in `internal/gui
 **Never in an answer:** a password or its hash, a PIN, a token, a lock holder, a whole device id.
 `server/internal/control/control923_test.go` walks every answer's JSON for such keys.
 
+### Region-local positions (round 927)
+
+Every place the API reports a position also carries it as **`local`**:
+`{"region": id, "x": n, "y": n, "z": n}`, the frame the game's own warps and teleports use (a
+region id and the point inside that region, `x` and `z` from 0 up to 1920). It is exactly what
+`PATCH /v1/characters/{name}` takes as `position`, so **send `local` back as `position`**,
+unchanged, to put a character there ("teleport to where X is", "teleport to this unique"):
+
+```
+GET /v1/characters/Bram   -> {..., "local":{"region":25000,"x":1260,"y":12.5,"z":1110}, ...}
+PATCH /v1/characters/Aria    {"position":{"region":25000,"x":1260,"y":12.5,"z":1110}}
+```
+
+- It is in `GET /v1/characters/{name}` (live and stored), each player of `GET /v1/players`, and the
+  events `unique_spawned`, `unique_killed` (the monster's place) and `pvp_kill` (the victim's place;
+  the killer's if the victim's has none).
+- The existing `zone`, `region`, `x`, `y`, `z` stay as they were: `x` and `z` there are the server's
+  own world frame, which a write does not take.
+- In a dungeon `region` is the dungeon's id with bit 15 set (32768 and up) and `x`, `y`, `z` are the
+  dungeon's own coordinates; the write takes that form too.
+- `y` is left out where the server keeps no height for the point: a monster in the field stands
+  where each client puts it on its own terrain. Sent back without `y`, the write takes the
+  navigation mesh's height there, as it does for any position without one.
+- `local` is `null` (absent in an event) where a write cannot send a character: inside an instance
+  (a write's position always lands in the open world), in a zone with no region, or for a stored
+  character with no saved place.
+- The server computes it with one conversion (`worldmap.LocalOf`); the write's answer
+  (`values.position`) and the `character_changed` event use the same one.
+
 ## Writes (round 924)
 
 An operator's changes to characters, items, storage, guilds and unions, online or offline. They
@@ -506,7 +540,7 @@ the two, whole numbers; `add` may be negative).
 | `sp` | 0 to 2147483647 | The game clamps there (READ). The player is sent its new total (0x304E kind 2). |
 | `gold` | 0 to 9223372036854775807 | The purse has no other ceiling (READ). The player is sent its new total (0x304E kind 1). A **decrease** needs `items.take` (403 otherwise). Refused while the character trades (409 `trading`). |
 | `stat_points` | 0 to 65535 | OURS bound: the level-up message carries them as 16 bits. |
-| `position` | `"town"`, or `{"region": id, "x": n, "y": n, "z": n}` (`y` optional) | `x` and `z` are local to the region (0 to 1920), the game's own coordinates, and the answer's `values.position` uses the same form (the reads' `x` and `z` are in the server's own frame instead, so take `region` from a read but not its `x`/`z`; OPEN); a dungeon region (bit 15 set, or negative as the tables write it) takes its own coordinates. The point must be on the navigation mesh when the server loads one, and `y` defaults to the mesh's height. In the world the character is **warped** there as a teleport does (loading screen, the zone and its view); `"town"` is the return point a return scroll uses. Offline the place is stored, and refused (409 `position_not_kept`) on a server that keeps no positions (`-persist-position` off). |
+| `position` | `"town"`, or `{"region": id, "x": n, "y": n, "z": n}` (`y` optional) | `x` and `z` are local to the region (0 to 1920), the game's own coordinates, and the answer's `values.position` uses the same form (the reads' `x` and `z` are in the server's own frame instead; round 927: send a read's or an event's `local` back as `position` unchanged, "Region-local positions"); a dungeon region (bit 15 set, or negative as the tables write it) takes its own coordinates. The point must be on the navigation mesh when the server loads one, and `y` defaults to the mesh's height. In the world the character is **warped** there as a teleport does (loading screen, the zone and its view); `"town"` is the return point a return scroll uses. Offline the place is stored, and refused (409 `position_not_kept`) on a server that keeps no positions (`-persist-position` off). |
 
 The answer: `{"ok":true,"character","account","source","values":{"level","exp","sp","gold",
 "stat_points","position":{"zone","region","x","y","z"}},"changes":[{"field","from","to"}]}`.
@@ -696,6 +730,7 @@ when they do not apply:
 | `item` | `{"id","code","plus"[,"count"][,"adv_elixir"]}`: an item by the item table's id and code name (round 921). `count` is left out where it is always one item (`plus_reached`). |
 | `monster` | `{"id","ref_id","code"[,"name"]}`: the monster's id in the world, its reference id and code name (round 921). |
 | `zone`, `region`, `x`, `z` | Where it happened: the zone, the 16-bit region id (0 in a dungeon or instance) and the position in the zone's frame (round 921). |
+| `local` | The same place region-local, `{"region","x","y","z"}`: what `PATCH /v1/characters/{name}` takes back unchanged as `position` (round 927, "Region-local positions"). No `y` for a monster in the field; absent inside an instance. |
 | `killer`, `victim`, `seller`, `buyer` | `{"character"[,"account"]}`: a player in the event (round 921). `account` is left out when the server does not know it (a stall-network seller not in the world). |
 | `party`, `party_kill` | A unique's killer's party members by character name (when the killer is in a party of two or more), and whether that party took the kill (round 921). |
 | `sides` | An exchange's two sides: `[{"character","account","gold","items":[item...]}]`, each with what it GAVE (round 921). |
@@ -730,9 +765,9 @@ The game's own facts, each published at the one place the game decides it:
 
 | `kind` | When | `code` | Other fields |
 |---|---|---|---|
-| `unique_spawned` | A unique monster appeared. | `nest` (its spawn point hatched it), `gm` (`/spawnunique`) | `monster`, `zone`, `region`, `x`, `z`. |
-| `unique_killed` | A unique monster died. | `kill`, `no_killer` (nobody on its damage list is still in the world), `gm` (a `/kill` no player struck) | `monster`, `zone`, `region`, `x`, `z`; with a killer: `killer` (the player the world notice names: the most damage, a party's damage summed), `party` and `party_kill`. |
-| `pvp_kill` | A player killed a player. | `free_pvp` (cape enemies), `job` (a job death: trader, thief, hunter), `guild_war`, `murder` (any other kill; the player-killing system) | `killer`, `victim`, and the victim's `zone`, `region`, `x`, `z`. `action: "victim_murderer"` when the victim was a murderer. A kill by a player's pet counts as the owner's. A duel or a battle arena is not built, so neither appears yet. |
+| `unique_spawned` | A unique monster appeared. | `nest` (its spawn point hatched it), `gm` (`/spawnunique`) | `monster`, `zone`, `region`, `x`, `z`, `local`. |
+| `unique_killed` | A unique monster died. | `kill`, `no_killer` (nobody on its damage list is still in the world), `gm` (a `/kill` no player struck) | `monster`, `zone`, `region`, `x`, `z`, `local`; with a killer: `killer` (the player the world notice names: the most damage, a party's damage summed), `party` and `party_kill`. |
+| `pvp_kill` | A player killed a player. | `free_pvp` (cape enemies), `job` (a job death: trader, thief, hunter), `guild_war`, `murder` (any other kill; the player-killing system) | `killer`, `victim`, and the victim's `zone`, `region`, `x`, `z`; `local` the victim's (the killer's when the victim's place has none). `action: "victim_murderer"` when the victim was a murderer. A kill by a player's pet counts as the owner's. A duel or a battle arena is not built, so neither appears yet. |
 | `exchange_done` | An exchange was dealt. | `exchange` | `sides`. |
 | `stall_sold` | A stall sold an item. | `stall`, `stall_network` (bought through the stall network) | `seller`, `buyer`, `item` (with `count`), `price` (what the buyer paid). |
 | `plus_reached` | A reinforce succeeded and the item's plus is `-events-plus-min` or higher. | `reinforce` | `character`, `account`, `item` (the plus it reached; `adv_elixir` is the advanced elixir's plus the item carries, 0 for none). A failure, or a success below the threshold, makes none. |

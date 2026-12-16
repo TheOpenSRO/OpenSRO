@@ -274,6 +274,10 @@ prints what it answers, how long `start` and a `step` take and how long until it
 game files (`is_ready`); `--force` calls the loader even
 when the library's file is not there (it shows the errors the client avoids).
 
+Round 927 added `bodyat:<name>`: another player's body as drawn, where it stands, where this
+player stands, and the distance between them across the ground and in height (`... across 0.00 up
+0.00`), to measure that a teleport put two characters together.
+
 Round 608 added `key:ctrl+1` (Ctrl held), `down:<key>` / `up:<key>` (hold V, Z or Space across
 ticks) and `whisper_from:<name>` (a whisper arrives, for R's reply), and a `keymap=[...]` field:
 what the key table ran (`KEYMAP <key> -> <action> <arg>: <result>`, also printed as it happens).
