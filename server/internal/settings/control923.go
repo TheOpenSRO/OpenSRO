@@ -53,7 +53,11 @@ func routeEntryOK(e string) bool {
 
 // routeListOK checks control_disabled_routes: each entry's form and, once
 // the control API has registered its groups, that each names one.
-func routeListOK(l List) error {
+func routeListOK(l List) error { return routeListOKAs("control disabled routes", l) }
+
+// routeListOKAs is routeListOK naming the setting (round 924:
+// control_enabled_routes has the same form).
+func routeListOKAs(what string, l List) error {
 	var bad, unknown []string
 	known := routeGroups.Load()
 	for _, e := range l.Entries() {
@@ -66,9 +70,9 @@ func routeListOK(l List) error {
 	}
 	switch {
 	case len(bad) > 0:
-		return fmt.Errorf("control disabled routes: not a route group name: %s", quoted(bad))
+		return fmt.Errorf("%s: not a route group name: %s", what, quoted(bad))
 	case len(unknown) > 0:
-		return fmt.Errorf("control disabled routes: no such route group: %s (GET /v1/capabilities lists them)", quoted(unknown))
+		return fmt.Errorf("%s: no such route group: %s (GET /v1/capabilities lists them)", what, quoted(unknown))
 	}
 	return nil
 }

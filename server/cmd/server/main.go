@@ -2143,6 +2143,8 @@ func main() {
 	applyOperatorRules(logger)
 	// Round 923: the control API's route groups turned off (control923.go).
 	applyControlRoutes(logger)
+	// Round 924: the groups off by default that the operator turns on.
+	applyControlEnabledRoutes(logger)
 	// Round 906: the control API's overrides, kept in -control-state-file,
 	// go over the flags (control.go).
 	controlState := openControlState(logger)
@@ -3167,6 +3169,9 @@ func main() {
 	controlReads = buildControlReads(readStores{chars: chars, accounts: accounts, storageGold: storageGold, chestSizes: chestSizes,
 		bag: inv, avatars: avatars, warehouse: warehouse, cosBags: cosBags, guildChest: guildChest, eq: eq, cos: cosStore,
 		skills: skills, jobs: jobStore, guilds: guilds, guildGold: guildGold, items: refItems, magicOptions: magicOptions, hub: hub}, logger)
+	// Round 924: the write routes, through the running game (control924.go).
+	controlWrites = buildControlWrites(writeStores{gm: gmDeps, hub: hub, online: loginService.Online, trades: trades,
+		warehouse: warehouse, storageGold: storageGold, chestSizes: chestSizes, guildChest: guildChest, guildGold: guildGold, guilds: guilds})
 	// Round 906: the notice schedule and the live control API (control.go),
 	// once the GM console's rules are wired (GMCommandHandler above).
 	if err := startControl(ctx, controlTokenList, controlState, gmDeps, hub, loginService.Online, botSessions, *retailOpts.shardName, logger); err != nil {

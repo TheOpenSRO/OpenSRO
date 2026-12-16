@@ -153,6 +153,7 @@ var fields = []field{
 	intField("max_jobs_per_ip", func(s *Settings) *int { return &s.MaxJobsPerIP }),
 	intField("max_jobs_per_device", func(s *Settings) *int { return &s.MaxJobsPerDevice }),
 	listField("control_disabled_routes", func(s *Settings) *List { return &s.ControlDisabledRoutes }, RouteList),
+	listField("control_enabled_routes", func(s *Settings) *List { return &s.ControlEnabledRoutes }, RouteList),
 }
 
 var fieldByName = func() map[string]field {

@@ -74,13 +74,25 @@ const (
 	KindStallSold     = "stall_sold"
 	KindPlusReached   = "plus_reached"
 	KindLevelUp       = "level_up"
+
+	// Round 924: what a control API token changed (by, request_id).
+	KindCharacterChanged   = "character_changed"
+	KindItemTaken          = "item_taken"
+	KindStorageChanged     = "storage_changed"
+	KindGuildChanged       = "guild_changed"
+	KindGuildMemberKicked  = "guild_member_kicked"
+	KindGuildMasterChanged = "guild_master_changed"
+	KindGuildDisbanded     = "guild_disbanded"
+	KindUnionChanged       = "union_changed"
 )
 
 // Kinds lists every kind, in the documentation's order.
 var Kinds = []string{KindLoginRefused, KindKicked, KindChatDropped, KindTradeRefused, KindRuleRefused,
 	KindMuted, KindUnmuted, KindTradeBanned, KindTradeUnbanned, KindBanned, KindUnbanned,
 	KindMessageSent, KindSilkGranted, KindItemGranted,
-	KindUniqueSpawned, KindUniqueKilled, KindPvPKill, KindExchangeDone, KindStallSold, KindPlusReached, KindLevelUp}
+	KindUniqueSpawned, KindUniqueKilled, KindPvPKill, KindExchangeDone, KindStallSold, KindPlusReached, KindLevelUp,
+	KindCharacterChanged, KindItemTaken, KindStorageChanged, KindGuildChanged, KindGuildMemberKicked,
+	KindGuildMasterChanged, KindGuildDisbanded, KindUnionChanged}
 
 // By's values for what nobody did by hand.
 const (
@@ -192,6 +204,41 @@ type Event struct {
 	// so a gain of several levels at once is one event.
 	From int `json:"from,omitempty"`
 	To   int `json:"to,omitempty"`
+
+	// Round 924 (docs/CONTROL_API.md, "Writes").
+
+	// Changes are a character_changed's, guild_changed's or
+	// guild_master_changed's fields, each with its value before and after.
+	Changes []Change `json:"changes,omitempty"`
+	// Guild is the guild a guild_* or union_changed event is about, and the
+	// guild storage a storage_changed names.
+	Guild *Ref `json:"guild,omitempty"`
+	// UnionID is a union_changed's union.
+	UnionID int64 `json:"union_id,omitempty"`
+	// Container is where an item_taken or storage_changed happened:
+	// inventory, equipment, job_slot, storage or guild_storage. Slot is the
+	// slot in it.
+	Container string `json:"container,omitempty"`
+	Slot      *int   `json:"slot,omitempty"`
+	// Gold is a storage_changed's gold moved: positive in, negative out.
+	Gold *int64 `json:"gold,omitempty"`
+	// Source is a character_changed's or item_taken's path: "live" through
+	// the running game, "stored" into the stores of a character that is not
+	// in the world.
+	Source string `json:"source,omitempty"`
+}
+
+// Change is one field's change (round 924).
+type Change struct {
+	Field string `json:"field"`
+	From  any    `json:"from"`
+	To    any    `json:"to"`
+}
+
+// Ref names a guild (round 924).
+type Ref struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name,omitempty"`
 }
 
 // Who is a character in an event, with its account when it is known.
