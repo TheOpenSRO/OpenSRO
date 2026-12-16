@@ -20652,6 +20652,13 @@ func _qa_input_step() -> void:
 			get_viewport().push_input(pick_motion)
 			var picked := get_viewport().gui_get_hovered_control()
 			_qa_input_report = "%s takers=%s picked=%s" % [action, str(takers), picked.get_path() if picked != null else "nothing"]
+		"uiorder":
+			# Round 942: the UI's children bottom to top (the keep-on-top
+			# pass's work, MsgBoxOrder), with the top-level message boxes.
+			var boxes: Array = get_tree().get_nodes_in_group("msgbox_box").filter(func(b) -> bool:
+				return (b as Control).is_visible_in_tree()).map(func(b) -> String:
+				return "%s%s" % [ui_control.get_path_to(b), " top_level" if (b as Control).top_level else ""])
+			_qa_input_report = "%s %s boxes=%s" % [action, str(ui_control.get_children().map(func(c) -> String: return String((c as Node).name))), str(boxes)]
 		"mobh":
 			# Round 879 (QA): every drawn monster's height against the
 			# player's and the walkable surfaces under it -- whether a body

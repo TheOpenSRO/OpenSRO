@@ -2198,7 +2198,9 @@ func _centre_on_screen(box: Control) -> void:
 	var parent := box.get_parent() as Control
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(1024, 768)
 	var at := Vector2(floorf(view.x / 2.0 - box.size.x / 2.0), floorf(view.y / 2.0 - box.size.y / 2.0))
-	if parent != null and parent.is_inside_tree():
+	# Round 942: a lifted box (MsgBoxOrder.lift, top_level) places in the
+	# screen's own frame.
+	if parent != null and parent.is_inside_tree() and not box.top_level:
 		at -= parent.get_global_rect().position
 	box.position = at
 
