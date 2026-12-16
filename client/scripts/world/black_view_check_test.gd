@@ -73,6 +73,14 @@ func _cave_px(_x: int, _y: int) -> Color:
 		return Color8(0, 0, 0)
 	return Color8(_rng.randi_range(14, 34), _rng.randi_range(10, 24), _rng.randi_range(6, 16))
 
+## The darkest night measured: max channel 3 to 11, a few pixels at 0-2.
+func _darkest_night_px(_x: int, _y: int) -> Color:
+	var r := _rng.randf()
+	if r < 0.03:
+		return Color8(0, 1, 2)
+	var v := _rng.randi_range(3, 11)
+	return Color8(maxi(v - 2, 0), maxi(v - 1, 0), v)
+
 func _day_px(x: int, y: int) -> Color:
 	return Color8(90 + x % 40, 120, 60 + y % 30)
 
@@ -92,15 +100,19 @@ func _frames() -> void:
 	_hud(hud)
 	var mh := BlackViewCheck.measure(hud)
 	_check(mh["black"], "black under the HUD and a name plate is black (ground %.3f middle %.3f)" % [mh["ground"]["dark"], mh["middle"]["dark"]])
-	var near := _fill(Color8(4, 6, 8))
-	_check(BlackViewCheck.measure(near)["black"], "max channel 8 is still dark (DARK_MAX)")
+	var near := _fill(Color8(1, 2, 2))
+	_check(BlackViewCheck.measure(near)["black"], "max channel 2 (a dithered black) is still dark (DARK_MAX)")
+	# The darkest night measured on the box (round 933): max channel p5/p50/p95 3/5/9.
+	var darkest := _frame(_darkest_night_px)
+	var md := BlackViewCheck.measure(darkest)
+	_check(not md["black"], "the darkest night a player can set (max channel 3-11) is not black (ground %.3f middle %.3f)" % [md["ground"]["dark"], md["middle"]["dark"]])
 	var night := _frame(_night_px)
 	_hud(night)
 	_check(not BlackViewCheck.measure(night)["black"], "a night scene (ground 12-40, sky blue 22) is not black")
 	var mc := BlackViewCheck.measure(_frame(_cave_px))
 	_check(not mc["black"], "a cave with 40%% black shadow is not black (ground %.3f)" % mc["ground"]["dark"])
-	var dim := _fill(Color8(9, 9, 9))
-	_check(not BlackViewCheck.measure(dim)["black"], "a flat 9 is not dark (DARK_MAX 8)")
+	var dim := _fill(Color8(3, 3, 3))
+	_check(not BlackViewCheck.measure(dim)["black"], "a flat 3 is not dark (DARK_MAX 2)")
 	var day := _frame(_day_px)
 	_hud(day)
 	_check(not BlackViewCheck.measure(day)["black"], "a day scene is not black")

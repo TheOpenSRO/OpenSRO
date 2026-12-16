@@ -423,5 +423,6 @@ Windows and Linux builds; bring your own retail game files.
 | DirectX 12 renderer (Forward+) | ✅ Supported | Windows default (Intel HD/UHD 500-600 graphics start on Vulkan); Options > Video > Graphics API switches |
 | Vulkan renderer (Forward+) | ✅ Supported | Linux default; a choice on Windows |
 | OpenGL renderer (Compatibility) | ✅ Supported | Launcher or config option; automatic fallback when neither DirectX 12 nor Vulkan starts |
+| Black 3D view notice | ✅ Supported | Notices a 3D view the graphics driver draws black (or a lost graphics device last session) and offers the OpenGL renderer from the next start; nothing switches without a Yes |
 | Auto-updater | ✅ Supported | Offers new releases at start; never applies silently |
 | Bring your own game files | ✅ Supported | Reads Data, Map and Media.pk2 from a pk2 folder |

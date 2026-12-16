@@ -66,6 +66,16 @@ runs on more and older hardware.
   restarts itself on OpenGL (the log's `RENDERER:` line then says
   `vulkan_probe="fallback to OpenGL: ..."`). Either way, once it has ended up on OpenGL it starts
   on OpenGL directly from then on: the choice is kept in `override.cfg`.
+- **A black 3D view, or a game the graphics driver stops.** Some graphics drivers draw the whole
+  3D view black under Forward+ while the windows still draw (a player's AMD RX 5700 XT on a recent
+  driver did, on Vulkan; on DirectX 12 the same card's driver stopped the game after a while with
+  "device removed"). OpenGL draws fine there. The client notices both: a few seconds after you
+  enter the world it looks at the picture once, and if the 3D view is black it says so in the
+  system messages and asks whether to use the Compatibility renderer from the next start; after a
+  start that ended with the driver removing the graphics device it asks the same. Nothing changes
+  unless you answer Yes. Yes keeps the choice in `override.cfg`; restart the game to use it.
+  The same switch, by hand: Option > Video > Renderer (on restart) > Compatibility, Apply, and
+  restart. The log's `BLACKVIEW:` line has the numbers it measured.
 - **Choosing OpenGL yourself.** Run `opensro-compatibility.bat` (Windows) or
   `opensro-compatibility.sh` (Linux), which ship next to the executable, once. The client keeps the
   choice the same way.
@@ -78,7 +88,8 @@ runs on more and older hardware.
   ```
 
   It takes effect at the next start.
-- **Going back to Forward+.** Delete `override.cfg`, or set `renderer: forward_plus`.
+- **Going back to Forward+.** Option > Video > Renderer (on restart) > Forward+, delete
+  `override.cfg`, or set `renderer: forward_plus`.
 - **Which renderer is running:** the log's `RENDERER: running=... driver=... (why)` line, with
   `render_thread=`, and the debug panel's `renderer ... | driver ...` line.
 - **The render thread.** Forward+ draws on a render thread of its own (Godot's separate render thread,

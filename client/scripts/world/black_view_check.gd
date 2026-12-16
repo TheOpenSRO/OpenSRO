@@ -69,8 +69,13 @@ const GROUND_BOX := Rect2(0.35, 0.60, 0.45, 0.24)
 const MIDDLE_BOX := Rect2(0.35, 0.30, 0.45, 0.25)
 ## Every SAMPLE_STRIDE-th pixel in x and y (1280x720: 1,560 + 1,620 samples).
 const SAMPLE_STRIDE := 8
-## A pixel is dark when max(r, g, b) <= DARK_MAX. Our cut.
-const DARK_MAX := 8
+## A pixel is dark when max(r, g, b) <= DARK_MAX: black, with room for the
+## debanding dither. Our cut. MEASURED (round 933, the render box, 1280x720):
+## the darkest night a player can set (midnight, Night Darkness Dark,
+## Brightness Very Dark, Jangan) has 3.2% of the ground box and 1.8% of the
+## middle box at <= 2 (92% / 70% at <= 8, which is why the cut is not 8); a
+## cave (the Donwhang cave's entry, the same settings) 24% / 3%.
+const DARK_MAX := 2
 ## A box is black when at least this share of its samples is dark: the
 ## player's name plate or a stray HUD tooltip in the box stays under 2%. Our cut.
 const BLACK_SHARE := 0.98
