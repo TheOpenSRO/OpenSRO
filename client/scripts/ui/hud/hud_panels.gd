@@ -4265,11 +4265,21 @@ func open_exchange(partner: Dictionary, own: Dictionary) -> void:
 		_exchange_layout_check()
 	_exchange().open(partner, own)
 
+## 0x3087 (code 1) or 0x3088 {code}. Round 947: 0x3088's handler
+## (c:0x880840, READ) takes the HUD requests of kinds 8, 6 and 7 away
+## (0x6ec7f0 on GI+0x748) on every code, whether or not an exchange window
+## was ever opened: a request the asker never saw answered -- the server's
+## 30 s wait (0x1826), the asker's cancel or a new request elsewhere
+## (0x182c), the asker's logout, warp or death (0x182b) -- closes the box
+## the one asked still has up. The controller exists only from the first
+## exchange, so before this its first request's box stayed up.
 func exchange_closed(code: int) -> void:
 	if exchange != null:
 		exchange.closed(code)
-	else:
-		exchange_code_message(code)
+		return
+	if code != 1:
+		close_request_boxes_6_7_8()
+	exchange_code_message(code)
 
 ## The window shown (built at its first use), the main popup on its
 ## inventory tab beside it (c:0x7b2530(1), 0x79df10(1): 0x6a1f70(0x46)).
@@ -5197,8 +5207,20 @@ var _exchange_request_box: FriendMsgBox
 
 ## 0x3080 kind 1's box (HUD request kind 7, c:0x644c90 case 7;
 ## exchange_boxes.md A): MsgBoxINIF at 308 x 148; Accept answers 1, Refuse 0.
+## Round 947: the handler (c:0x88aa60 case 1, READ) first takes away the
+## HUD requests of kinds 8, 6, 7, 0xf, 0x1d and 0xe (c:0x6ec8d0): the party
+## invitations, an older exchange request, the guild invitation, the union
+## request and the guardian's question, each unanswered.
 func show_exchange_request(asker_id: int, asker_name: String) -> FriendMsgBox:
-	close_exchange_request()
+	close_request_boxes_6_7_8()
+	close_guild_invitation()
+	var union_box: GuildMsgBox = _guild_boxes.get(GuildMsgBox.Kind.UNION_REQUEST)
+	if is_instance_valid(union_box):
+		union_box.close()
+	_guild_boxes.erase(GuildMsgBox.Kind.UNION_REQUEST)
+	if academy_join_ask != null and is_instance_valid(academy_join_ask):
+		academy_join_ask.close()
+	academy_join_ask = null
 	if _builder == null:
 		return null
 	var box := FriendMsgBox.new()
