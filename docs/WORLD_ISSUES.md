@@ -2622,78 +2622,6 @@ this approach), and no script errors across 243 frames.
 this change preserves it exactly rather than making it worse. Folding it into a
 mirror fix would have muddied the verification.
 
-## Nine-hundred-and-forty-ninth round: the UI hook -- a menu, windows and HUD lines a tool puts in front of players through the control API (server and client, OURS)
-
-OpenFilter's author asked for a way to show players a filter's own interface (events, rankings,
-titles, a name change) without a client of its own. The hook holds no feature: a tool describes
-what to show through the control API, the server checks it and sends it on the game connection,
-the client draws it with the game's own window parts, and what the player pressed comes back in
-the event feed. With no tool, no client shows a button and no UI packet is sent. Everything here
-is OURS: the original game has nothing like it. Base `b870dd07`. Labels: MEASURED (this server
-and client, real input on the render box), OURS, OPEN.
-
-**The API** (`docs/CONTROL_API.md`, "The UI hook"; groups `ui.read` and `ui.write`, on by
-default):
-
-- `PUT /v1/ui/menu {"entries":[{"id","label"}]}`: one button on every capable client's HUD, its
-  menu the entries; also sent to each character that enters later. `{"entries":[]}` takes it away.
-- `PUT` / `DELETE /v1/players/{character}/ui/windows/{id}`: a window from a document of a title
-  and blocks (`text`, `table` with optional pick-one rows, `list`, `input`, `buttons`, `tabs` one
-  level deep). A second PUT replaces it in place, keeping its place, tab, scroll and typed text.
-- `PUT` / `DELETE /v1/players/{character}/ui/hud/{id} {"text","until"}`: up to four lines over
-  the top of the screen; with `until` the client counts down (`{time}` in the text).
-- `GET /v1/players/{character}/ui`, `GET /v1/ui/menu`; `capabilities.ui` (version, kinds, limits,
-  capable clients); `"ui": true` per player in `GET /v1/players`.
-- The feed gains `ui_menu`, `ui_action` (window, button, every input and pick) and `ui_closed`,
-  with the character and account; at most 5 reports per player a second, the rest dropped and
-  counted (`suppressed`, `opensro_ui_reports_dropped_total`).
-- Limits (OURS): menu 16 entries of 32 characters, 8 windows per player, 16 KiB per document, 32
-  blocks, tables 200 rows by 8 columns, texts 2,000 characters, 6 tabs, 8 buttons a row, inputs 64,
-  4 HUD lines of 80. Over one is 400 `over_limit` naming it. 409 `not_in_world` and
-  `ui_unsupported` (a client that never said it can show it).
-
-**Safety (OURS).** Plain text only: a control character, a bidirectional override or isolate, or a
-line separator is refused, and nothing is markup. Every window starts with a fixed line in the
-client's own words and colour, "From the server. The game never asks for your password.", which
-no document can change. There is no password input.
-
-**The wire** (`docs/protocol/ui_hook.md`): `0x0140` hello (client, once after the login), `0x0141`
-menu, `0x0142` window (canonical JSON), `0x0143` close, `0x0144` HUD line, `0x0145` report
-(client). Reports are checked against the window the server sent; anything else is dropped.
-
-**Travel.** Windows and lines are kept through a teleport or a zone load; a new character entering
-on the session starts with none (the server closes the earlier one's).
-
-**The client.** `UiHookNet` (net), `ServerUi` on `HudPanels` (the menu's button in the alarm
-column with the archive's guide icon, the windows, the HUD lines) and `ServerWindow` (a
-`HudWindow` from the System window frame, as the built-in bot's window; the game's buttons, tabs,
-edit fields and scroll bars). A table draws ten rows at a time.
-
-**QA** (real client, real clicks and keys, against a lane server with prod's flags):
-
-- No tool: no button, the client received no hook message, and the server's packet counters show
-  the hello in and nothing out (`0x0141..0x0144` absent).
-- With the API: the menu's button and menu (four entries, two columns); a pick reported as
-  `ui_menu`; a window with every kind; typing into its input, picking a list row, switching tab,
-  picking a table row, pressing Join reported as `ui_action` with `inputs {"name":"Lions"}` and
-  `picks {"reward":1,"side":1}`; a replace kept the tab, the picks and the typed text; two HUD
-  lines, one counting down; a 200-row table; a `/goto` to Donwhang with both windows up kept them
-  and the countdown; the X reported `ui_closed`; DELETEs and an empty menu took the rest away.
-  Refusals seen live: `ui_unsupported` for a bot with no client, `not_in_world`, 400 `over_limit`
-  for 201 rows.
-- MEASURED: a 200-row window is built in 3 to 4 ms (Godot test, render box); with it open the
-  client held its 30 fps cap and a frame's process time stayed about 2 ms.
-- A first run showed the menu's four buttons drawn on top of one another (the layout's model
-  button has no size; the builder places a button by its definition's rect): fixed by measuring
-  the button's art first, with a test that the entries lie apart inside the view.
-
-UI and protocol only: no perf gate (nothing in the world's drawing changed).
-
-**OPEN.** The menu is kept in memory only (a restart forgets it; a tool puts it again at its
-start). Escape does not close a server window (the X does). In a cluster the hook reaches only
-characters on the process running the API. A filter that passes only known opcodes must pass
-`0x0140..0x0145` (`ui_hook.md`).
-
 ## Sixty-second round: objects were collided against their render geometry, not their navmesh
 
 **2026-09-05.** A real playtest reported not being able to climb the Jangan temple
@@ -7554,6 +7482,211 @@ stays on the box for older revisions through `GODOT_BIN`).
   (+13-20 %), and the default thread in the swarm (Compatibility only).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
+
+## Nine-hundred-and-fiftieth round: the control API renames a character, every copy of the name in one transaction, the player taken out and saved first (lane N, server only)
+
+The brief: add `"name"` to `PATCH /v1/characters/{name}` for the filter's author, who will usually
+send it from an in-game window, so with the character in the world. Labels: READ (`c:`
+sro_client.exe, `s:` SR_GameServer.exe, and the shard database's procedures), MEASURED (a lane
+server with its own Postgres database, partybots and the real client), OURS, OPEN. Base
+`b870dd07`. Server only: no client change, so no Godot gates and no perf gate.
+
+**The original (READ).**
+
+- The name rule is creation's: the client's check c:0x856da0 takes 2 to 12 bytes
+  (`UIO_MSG_ERROR_CHARACTER_NAME`) and the AbuseFilter test c:0x8c3cb0
+  (`UIO_MSG_ERROR_CHARACTER_WRONGSTRING`), as the creation's; the server's half is the ShardManager's
+  length and filter tests (s:0x40f300 / 0x40f200, `LobbyNameCode`) and the name list's
+  case-ignoring test (`_IsExistingCharName` on `_CharNameList`).
+- The game server cannot rename a player in the world: in CGObjPC's vtable, slot 88
+  (SetCharName) is `IGObj::SetCharName` s:0x57e4b0, which only logs "## Illegal ##
+  IGObj::SetCharName Entered!". Only the NPC, monster, COS and siege classes reach
+  `CGObjNPC::SetCharName` s:0x4c3f20.
+- The one rename the original has is at character select, before any world entry: the server-unity
+  ChangeName box (panel 0x398 "ChangeName", 0x3ac "NameDuplicate", shown under the server-unity
+  flag; the request is 0x7007 action 4 with the name, c:0x857b40).
+- The shard database's `_RenameCharNameByID` does it in one transaction:
+  - a name already in `_CharNameList` is refused (-3);
+  - `_Char.CharName16` is set;
+  - the old name stays in `_CharNameList` with CharID 0 ("previous name will be frozen
+    permanently") and the new one is added;
+  - `_Friend.FriendCharName` is set by the friend's id;
+  - `_GuildMember.CharName` by id;
+  - `_Memo.FromCharName` by the old name;
+  - `_TrainingCampMember.CharName` by id;
+  - `_Items.CreaterName`, where it is the old name, on the items in the character's COS bags.
+
+  It leaves `_BlockedWhisperers`, the logs and every other copy.
+
+**What OpenSRO does (OURS where the original has no API).** `{"name": "...", "request_id"?}`, the
+name alone in its request (any other field is a 400). The route is `characters.write`, as round
+944's fields are.
+
+1. Creation's rule (`LobbyNameCode`): 400, naming the rule. A name that is another character's or a
+   retired one, case ignored, or the character's own: 409 `name_taken`.
+2. As the original renames only out of the world, the player is taken out first.
+   - An account online on this process, in the world or at character select, has its connection
+     closed, as a GM's kick closes it: a `kicked` event, code `rename`; the client shows its own
+     "disconnected" box.
+   - The rename waits for the new `gateway.Session.Gone`, closed once OnDisconnect has returned.
+     By then every disconnect step has run: the trade, the stall, the party, the character saved and
+     out of the world, and the account let go last.
+   - Meanwhile Start and OpEnterWorld refuse the character (`LobbyErrBusy`), and a second rename is
+     409 `rename_running`.
+   - A character in the world on another process of a cluster is 409 `in_world`, as is a disconnect
+     that has not ended within 10 s. Nothing is renamed then.
+3. One transaction (`renameEverywhere`, with the request's ledger key) changes:
+   - `characters.name`;
+   - `character_retired_names`, a new table: the old name, frozen as the original freezes it, so
+     `NameTaken` and creation refuse it for good;
+   - `guild_members.character_name` by id;
+   - `friendships.friend_name` by the friend's id;
+   - `letters.sender_name` by the old name, case ignored (the `_Memo` update);
+   - `academy_members.char_name` by id (the `_TrainingCampMember` update).
+
+   A failure at any step undoes all of them, the memory stores too (`txn.OnRollback`). Names are
+   locked in creation's and the rename's transactions (`pg_advisory_xact_lock` per lower-cased
+   name, in order), so two of them cannot take one name at once.
+4. After the commit:
+   - the academy's members in the world get the camp's rename update (round 865's sub 9);
+   - the answer carries `old_name`, `new_name` and `disconnected`;
+   - the event is `character_renamed {old, new, account}`, code `api`;
+   - the route answers under the new name and 404s the old one;
+   - a `request_id` sent again answers the first answer, even under the old name, while the 24 h
+     cache holds it.
+5. Round 838's name change scroll (`ServiceDeps.rename`, at character select) now uses the same
+   transaction. Its guild and friend updates used to run after the commit and could fail on their
+   own. It now also renames the letters and the academy row, retires the old name, and publishes
+   `character_renamed` code `scroll`. Its test's "the old name is free again" is now "taken for
+   good".
+
+**The parent's question.** No `character_left` or logout event exists, and `kicked` is published
+before the close and the save, so it cannot mean "saved". Rather than add one, the rename takes the
+player out itself (option b).
+- When the PATCH answers, the character's disconnect, save included, has finished, and the rename
+  is committed.
+- A request sent on receipt of the answer sees the stored record: `TestRename950InWorld` sends a
+  PATCH at once, and it answers `stored`.
+- In that test the slow disconnect (60 ms) is noted before the rename's first write.
+- There is no server-sent return to character select: the original's 0x300A answer follows the
+  mode the client asked for. So the player is disconnected and logs in again.
+
+**Kept as they are.**
+- The blocked-whisperer lists, as the original keeps them (the old name can be no one else's now).
+- The items' creator strings (OURS): OpenSRO's creator is a specialty good's buyer's job alias
+  (round 801), which a rename does not change, so the procedure's CreaterName update has nothing to
+  follow.
+- `device_bans.character`, `account_punishments.executor`, `mall_chest(_log).from_text`, the job
+  aliases, `char_cos.name` (a pet's own name), the logs and the event history.
+
+**QA (MEASURED).**
+- Go:
+  - `session/rename950_test.go`: the real control server over HTTP on a world with a guild, a
+    friend list, a letter box and an academy camp.
+    - Offline: every copy renamed, the old name retired and refused to a create, 404 under the old
+      name, the replay, the event and the audit.
+    - The refusals.
+    - In the world: the connection closed, the despawn to the one beside, the save before the
+      rename, the PATCH after it, a Start refused during the rename, and the entry under the new
+      name.
+    - At character select: the connection closed.
+    - A failure injected after each of the five steps leaves everything as it was.
+    - The same on Postgres: the five tables, the ledger key, the retired name.
+  - The character store's test retires the old name, and a rolled-back rename frees the new one.
+- A lane server on the render box (prod's flags, the lane's own Postgres database):
+  - Pal950 founded Lynx950, Ren950 joined it, the two became friends, and Ren950 wrote Pal950 a
+    letter.
+  - Ren950 renamed while in the world: the PATCH went out at 47.102 and answered 200 at 47.139.
+    The kick came at .113, "left world" at .128, the session ended at .129, and the rename was
+    logged at .134. The rows show `Renamed950` in `characters`, `guild_members`, Pal950's
+    `friendships` and the letter's `sender_name`, with `Ren950` retired.
+  - Then offline to Renata950: `disconnected: false`.
+  - Old names 404. `Ren950`, `renamed950` and `PAL950` are 409 `name_taken`; `X`, `Bad Name` and a
+    name with `level` are 400.
+  - The retired name was still refused after a restart.
+  - The real client logged in as Renata950: the guild window lists Renata950. As Pal950, the friend
+    list and the guild window show Renata950.
+
+**OPEN.**
+- Guild members and friends who stay in the world keep the old name in their open lists until
+  their next login (their lists are loaded at entry). The original's rename happens with the
+  character at select, and what it tells the others is not READ.
+- A retry after a restart, under the old name with the same `request_id`, is 404: the answer cache
+  lives in memory. Under the new name the ledger answers it as a duplicate.
+- A rename of a character in the world on another cluster process is refused, not forwarded.
+- The original's unity-server renames (the '@' names and `_RenameLog_Char`) are not modelled.
+
+## Nine-hundred-and-forty-ninth round: the UI hook -- a menu, windows and HUD lines a tool puts in front of players through the control API (server and client, OURS)
+
+OpenFilter's author asked for a way to show players a filter's own interface (events, rankings,
+titles, a name change) without a client of its own. The hook holds no feature: a tool describes
+what to show through the control API, the server checks it and sends it on the game connection,
+the client draws it with the game's own window parts, and what the player pressed comes back in
+the event feed. With no tool, no client shows a button and no UI packet is sent. Everything here
+is OURS: the original game has nothing like it. Base `b870dd07`. Labels: MEASURED (this server
+and client, real input on the render box), OURS, OPEN.
+
+**The API** (`docs/CONTROL_API.md`, "The UI hook"; groups `ui.read` and `ui.write`, on by
+default):
+
+- `PUT /v1/ui/menu {"entries":[{"id","label"}]}`: one button on every capable client's HUD, its
+  menu the entries; also sent to each character that enters later. `{"entries":[]}` takes it away.
+- `PUT` / `DELETE /v1/players/{character}/ui/windows/{id}`: a window from a document of a title
+  and blocks (`text`, `table` with optional pick-one rows, `list`, `input`, `buttons`, `tabs` one
+  level deep). A second PUT replaces it in place, keeping its place, tab, scroll and typed text.
+- `PUT` / `DELETE /v1/players/{character}/ui/hud/{id} {"text","until"}`: up to four lines over
+  the top of the screen; with `until` the client counts down (`{time}` in the text).
+- `GET /v1/players/{character}/ui`, `GET /v1/ui/menu`; `capabilities.ui` (version, kinds, limits,
+  capable clients); `"ui": true` per player in `GET /v1/players`.
+- The feed gains `ui_menu`, `ui_action` (window, button, every input and pick) and `ui_closed`,
+  with the character and account; at most 5 reports per player a second, the rest dropped and
+  counted (`suppressed`, `opensro_ui_reports_dropped_total`).
+- Limits (OURS): menu 16 entries of 32 characters, 8 windows per player, 16 KiB per document, 32
+  blocks, tables 200 rows by 8 columns, texts 2,000 characters, 6 tabs, 8 buttons a row, inputs 64,
+  4 HUD lines of 80. Over one is 400 `over_limit` naming it. 409 `not_in_world` and
+  `ui_unsupported` (a client that never said it can show it).
+
+**Safety (OURS).** Plain text only: a control character, a bidirectional override or isolate, or a
+line separator is refused, and nothing is markup. Every window starts with a fixed line in the
+client's own words and colour, "From the server. The game never asks for your password.", which
+no document can change. There is no password input.
+
+**The wire** (`docs/protocol/ui_hook.md`): `0x0140` hello (client, once after the login), `0x0141`
+menu, `0x0142` window (canonical JSON), `0x0143` close, `0x0144` HUD line, `0x0145` report
+(client). Reports are checked against the window the server sent; anything else is dropped.
+
+**Travel.** Windows and lines are kept through a teleport or a zone load; a new character entering
+on the session starts with none (the server closes the earlier one's).
+
+**The client.** `UiHookNet` (net), `ServerUi` on `HudPanels` (the menu's button in the alarm
+column with the archive's guide icon, the windows, the HUD lines) and `ServerWindow` (a
+`HudWindow` from the System window frame, as the built-in bot's window; the game's buttons, tabs,
+edit fields and scroll bars). A table draws ten rows at a time.
+
+**QA** (real client, real clicks and keys, against a lane server with prod's flags):
+
+- No tool: no button, the client received no hook message, and the server's packet counters show
+  the hello in and nothing out (`0x0141..0x0144` absent).
+- With the API: the menu's button and menu (four entries, two columns); a pick reported as
+  `ui_menu`; a window with every kind; typing into its input, picking a list row, switching tab,
+  picking a table row, pressing Join reported as `ui_action` with `inputs {"name":"Lions"}` and
+  `picks {"reward":1,"side":1}`; a replace kept the tab, the picks and the typed text; two HUD
+  lines, one counting down; a 200-row table; a `/goto` to Donwhang with both windows up kept them
+  and the countdown; the X reported `ui_closed`; DELETEs and an empty menu took the rest away.
+  Refusals seen live: `ui_unsupported` for a bot with no client, `not_in_world`, 400 `over_limit`
+  for 201 rows.
+- MEASURED: a 200-row window is built in 3 to 4 ms (Godot test, render box); with it open the
+  client held its 30 fps cap and a frame's process time stayed about 2 ms.
+- A first run showed the menu's four buttons drawn on top of one another (the layout's model
+  button has no size; the builder places a button by its definition's rect): fixed by measuring
+  the button's art first, with a test that the entries lie apart inside the view.
+
+UI and protocol only: no perf gate (nothing in the world's drawing changed).
+
+**OPEN.** The menu is kept in memory only (a restart forgets it; a tool puts it again at its
+start). Escape does not close a server window (the X does). In a cluster the hook reaches only
+characters on the process running the API. A filter that passes only known opcodes must pass
+`0x0140..0x0145` (`ui_hook.md`).
 
 ## Nine-hundred-and-fifty-third round: keep the bot at the character's pace between waypoints (client only, OURS)
 

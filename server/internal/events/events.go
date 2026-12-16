@@ -92,6 +92,10 @@ const (
 	KindUIMenu   = "ui_menu"
 	KindUIAction = "ui_action"
 	KindUIClosed = "ui_closed"
+
+	// Round 950: a character's new name, by a control API token (code
+	// "api") or the name change scroll at character select ("scroll").
+	KindCharacterRenamed = "character_renamed"
 )
 
 // Kinds lists every kind, in the documentation's order.
@@ -101,7 +105,7 @@ var Kinds = []string{KindLoginRefused, KindKicked, KindChatDropped, KindTradeRef
 	KindUniqueSpawned, KindUniqueKilled, KindPvPKill, KindExchangeDone, KindStallSold, KindPlusReached, KindLevelUp,
 	KindCharacterChanged, KindItemTaken, KindStorageChanged, KindGuildChanged, KindGuildMemberKicked,
 	KindGuildMasterChanged, KindGuildDisbanded, KindUnionChanged,
-	KindUIMenu, KindUIAction, KindUIClosed}
+	KindUIMenu, KindUIAction, KindUIClosed, KindCharacterRenamed}
 
 // By's values for what nobody did by hand.
 const (
@@ -244,6 +248,11 @@ type Event struct {
 	// the running game, "stored" into the stores of a character that is not
 	// in the world.
 	Source string `json:"source,omitempty"`
+
+	// Round 950: a character_renamed's names before and after (Character
+	// is the new one too).
+	Old string `json:"old,omitempty"`
+	New string `json:"new,omitempty"`
 
 	// Destination is where a refused teleport would have arrived (round
 	// 936, a scoped rule's rule_refused).

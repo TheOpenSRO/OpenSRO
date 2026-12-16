@@ -5,6 +5,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 )
 
 // MemStore is a Store in memory (tests and the -in-memory server).
@@ -227,8 +229,14 @@ func (s *MemStore) SetRefObj(_ context.Context, charID, refObjID int64) error {
 	return s.update(charID, func(m *Member) { m.RefObjID = refObjID })
 }
 
-func (s *MemStore) SetName(_ context.Context, charID int64, name string) error {
-	return s.update(charID, func(m *Member) { m.Name = name })
+// SetName joins the context's transaction (round 950: a rename's undo).
+func (s *MemStore) SetName(ctx context.Context, charID int64, name string) error {
+	var old string
+	err := s.update(charID, func(m *Member) { old, m.Name = m.Name, name })
+	if err == nil {
+		txn.OnRollback(ctx, func() { _ = s.update(charID, func(m *Member) { m.Name = old }) })
+	}
+	return err
 }
 
 func (s *MemStore) SpendHonor(_ context.Context, charID int64, amount int, pay func() error) (int, error) {

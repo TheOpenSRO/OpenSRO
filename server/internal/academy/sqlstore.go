@@ -344,7 +344,8 @@ func (s *SQLStore) SetNotice(ctx context.Context, campID int64, title, content s
 }
 
 func (s *SQLStore) setMember(ctx context.Context, charID int64, set string, args ...any) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE academy_members SET `+set+` WHERE char_id = $1`, append([]any{charID}, args...)...)
+	// Round 950: in the context's transaction when it carries one (a rename).
+	res, err := txn.Conn(ctx, s.db).ExecContext(ctx, `UPDATE academy_members SET `+set+` WHERE char_id = $1`, append([]any{charID}, args...)...)
 	if err != nil {
 		return fmt.Errorf("academy: updating member: %w", err)
 	}

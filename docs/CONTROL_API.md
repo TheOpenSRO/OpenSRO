@@ -840,6 +840,53 @@ character not in the world). `changes` lists what really moved (a level up also 
 `pk.penalty`, `pk.state`, `berserk.orbs` and `buffs` (the skill ids before and after), each only
 when the change named it (a buff running out by itself meanwhile is not the change's).
 
+#### Renaming a character (round 950)
+
+```json
+{"name":"Ariadne", "request_id":"rename-17"}
+```
+
+`name` is alone in its request (`request_id` aside; any other field with it is a 400): a rename
+closes the character's connection first. The game never renames a character in the world: the
+game server's player object refuses a name change (READ), and the one rename it has is at
+character select, before any world entry, through the shard database's rename procedure (READ).
+So:
+
+1. The new name passes the character creation rule (a 400 naming it): 2 to 12 characters (bytes),
+   and the name filter (no space, no quote, none of the SQL words, none of the filter's refused
+   characters or banned words).
+2. It is no character's name and no retired name, case ignored (409 `name_taken`; the character's
+   own name in another case too).
+3. If the account is online on this server, in the world or at character select, its connection is
+   closed (a `kicked` event, code `rename`; the player's client shows its own "disconnected" box)
+   and the server waits until every disconnect step has run: the trade cancelled, the stall closed,
+   the party left, the character **saved** and out of the world, the account let go. Only then
+   does the rename start. While it runs the character cannot enter the world (its Start is refused
+   as busy). A character in the world on another process of a cluster is 409 `in_world`, and so is
+   one whose disconnect does not end within 10 s (nothing is renamed then). A second rename of the
+   same character while one runs is 409 `rename_running`.
+4. One database transaction renames every copy of the name: `characters.name`,
+   `guild_members.character_name` (by id), `friendships.friend_name` (every friend list that holds
+   the character, by id), `letters.sender_name` (the letters the character sent, by the old name)
+   and `academy_members.char_name` (by id). The old name is **retired** (`character_retired_names`):
+   as the original freezes it, no character may take it again, this one included. A failure
+   anywhere undoes all of it. Kept as they are: the blocked-whisperer lists (as the original keeps
+   them; the retired name can never be anyone else's), the items' creator strings (a specialty
+   good's buyer's job alias, which a rename does not change), the logs and the event history.
+5. The academy's members in the world see the new name at once (the camp's rename update); guild
+   members and friends in the world see it at their next login (their lists are loaded at entry).
+
+The answer adds `old_name`, `new_name` and `disconnected` (whether a connection was closed);
+`source` is `stored` (the character is out of the world when the change is made); `changes` is
+`[{"field":"name","from":old,"to":new}]`. The route then answers under the new name only: the
+old name is 404. A `request_id` sent again answers the first answer (an `Idempotent-Replay`
+header) under either name while the 24 h answer cache keeps it. The event is `character_renamed`.
+
+A tool that renames from an in-game window can send the PATCH at once: the server takes the
+player out and saves first. When the answer comes the character is out of the world with its
+save committed, so any request sent on receipt of the answer (another PATCH, a read) sees the
+stored record under the new name. The player logs in again and picks the renamed character.
+
 ### Items in and out of storage: `storage.write` and `items.take`
 
 `POST /v1/accounts/{name}/storage/items` and `POST /v1/guilds/{guild}/storage/items` (`{guild}`
@@ -938,6 +985,8 @@ Answer: `{"ok":true,"op","union_id","broken","guilds":[{"id","name"}],...}` with
 | `storage_full`, `no_storage`, `not_storable` | gives | no room; a guild below level 2; an item a guild storage does not hold |
 | `storage_in_use` | guild storage, guild patch, kick, disband | a member has the guild storage open |
 | `name_taken`, `name_not_allowed` | guild name | another guild's name; the name filter |
+| `name_taken` | character `name` | another character's name, a retired one, or its own (case ignored) |
+| `in_world`, `rename_running` | character `name` | in the world on another server process, or not out within 10 s; another rename of it runs |
 | `too_many_members`, `storage_over_capacity` | guild level down | the members or the storage do not fit the level |
 | `is_master`, `already_master`, `not_member`, `vote_running`, `at_war` | guild management | as the game refuses |
 | `not_in_union`, `union_leader_guild`, `already_leader` | union management | as above |
@@ -1215,7 +1264,7 @@ message, or a whole device id.
 | `kind` | When | `code` | Other fields |
 |---|---|---|---|
 | `login_refused` | The server refused a login for its own reasons. | `blocked` (an account block), `blocked_other`, `device_banned`, `device_required`, `device_limit`, `ip_limit`, `full`, `inspection`, `already_connected`, `wrong_password_limit` | `account` as typed, `ip`, `device`, `message` (the words OpenSRO's own login reply shows; a client on the original's wire shows its own text for the same code), and for a block `reason` and `until`/`forever` (and `account_id`). |
-| `kicked` | The server ended a connection. | `kick` (a GM's `/ban`, `POST /v1/kick`), `ban` (an account ban of an online player), `device_ban` (every account on a banned PC), `protocol` (the original's own disconnect for a request out of place: a stall leave outside a stall) | `character`, `account`, `ip`, `device`, `by`, `reason`. No `message`: the player's client shows its own "disconnected" box. |
+| `kicked` | The server ended a connection. | `kick` (a GM's `/ban`, `POST /v1/kick`), `ban` (an account ban of an online player), `device_ban` (every account on a banned PC), `protocol` (the original's own disconnect for a request out of place: a stall leave outside a stall), `rename` (round 950: a rename took the player out; `character_renamed` follows once the save and the rename are done) | `character`, `account`, `ip`, `device`, `by`, `reason`. No `message`: the player's client shows its own "disconnected" box. |
 | `chat_dropped` | A chat-banned player's line was dropped (and answered with 0x3405). | `chat_ban` | `action`: `chat`, `global_chat`, `letter`, `guild_notice`, `academy_notice`, or `stall_name` (the stall opened under the owner's name instead). `until`/`forever`. The client shows its own chat-ban message with the end. |
 | `trade_refused` | A trade-banned player's request was refused (0x3405). | `trade_ban` | `action`: `exchange`, `stall_open`, `stall_enter`. `until`/`forever`. |
 | `rule_refused` | An operator's rule (`GET /v1/settings`) refused an action: a level minimum or delay (round 904), a blocked skill, item or job, or a job limit (round 913), or a scoped rule (round 934). | `level_min`, `target_level_min` (the one asked to exchange is too low), `delay`; `blocked_skill`, `blocked_item`, `blocked_job`, `job_limit_ip`, `job_limit_device`; `scoped_rule` | `action`: `exchange`, `stall`, `global_chat`; `skill_use`, `skill_learn` (`blocked_skill`), `item_use` (`blocked_item`), `job_join`, `job_suit` (`blocked_job`; the limits are `job_suit` only). `message`: the line the player was shown (none for the global chat's level, whose text the client shows for the code; a refused learn's line); `message_key` for the client's own text. Round 913's codes carry `subject` (and `subject_id` for a skill or item), the job limits `limit`. `scoped_rule` (round 934): `rule` (the id), `action` (`skill_use`, `item_use`, `exchange`, `trade`, `stall`, `party`, `pk`; round 936 `teleport_gate`, `teleport_walk_in`, `teleport_scroll`, `teleport_portal`, `teleport_recall`, with `destination`, and `subject` the destination's code name, the scroll's code name, the world's code, or `guild_recall` / `party_recall`; round 940 `berserk`, `trace`, `ride`, `restart`, `exit`, `drop`, `alchemy`, with `subject` the COS's or scroll's code name, the item's code name or `gold`, or the alchemy operation), `subject` and `subject_id` for a skill or item, or `subject` the other character's name when the scope held where that one stands; `zone`, `region`, `x`, `z` and `local` are where the matching character stands. |
@@ -1249,6 +1298,7 @@ Round 924's kinds, one for each write that changed something (each has `by` and,
 | `kind` | When | `code` | Other fields |
 |---|---|---|---|
 | `character_changed` | `PATCH /v1/characters/{name}` changed a value. | `api` | `character`, `account`, `source` (`live`, `stored`), `changes` (`[{"field","from","to"}]`). |
+| `character_renamed` | A character's name changed (round 950), after the commit: the character is out of the world with its save done. | `api` (`PATCH /v1/characters/{name}` with `name`), `scroll` (the player's own name change scroll at character select; no `by`) | `old`, `new`, `character` (the new name), `account`. |
 | `item_taken` | An item left a character's bag or equipment. | `api` | `character`, `account`, `container` (`inventory`, `equipment`, `job_slot`), `slot`, `item` (with `count`), `source`. |
 | `storage_changed` | An item or gold went into or out of a storage. | `api` | `action` (`give`, `take`), `container` (`storage`, `guild_storage`), `account` or `guild` (`{"id","name"}`), `item` and `slot`, or `gold` (negative for a take). |
 | `guild_changed` | `PATCH /v1/guilds/{guild}` changed a value. | `api` | `guild`, `changes`. |

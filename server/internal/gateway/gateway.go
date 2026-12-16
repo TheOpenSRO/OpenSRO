@@ -108,6 +108,9 @@ type Session struct {
 	// stall. writerDone is closed when the writer goroutine has returned.
 	closing    bool
 	writerDone chan struct{}
+	// gone is Gone's channel (round 950), made on first use.
+	gone                chan struct{}
+	goneOnce, goneClose sync.Once
 	// stalled is set when the session was given up for its sends (round 656's
 	// deadline and budget, round 662's queue limit): every later Send returns
 	// ErrSendStalled at once.
@@ -261,6 +264,21 @@ func (s *Session) security() (sendRoll *proto.RollingByte, sendSum *proto.Packet
 // pointers directly.
 func (s *Session) ID() uint64 {
 	return s.id
+}
+
+// Gone is closed once the session's connection has ended and the server's
+// OnDisconnect has returned (round 950: a rename waits on it, so the
+// character's save is done first). A session that no Server serves never
+// closes it.
+func (s *Session) Gone() <-chan struct{} {
+	s.goneOnce.Do(func() { s.gone = make(chan struct{}) })
+	return s.gone
+}
+
+// markGone closes Gone's channel.
+func (s *Session) markGone() {
+	s.Gone()
+	s.goneClose.Do(func() { close(s.gone) })
 }
 
 type placeBox struct{ v any }
@@ -1091,6 +1109,8 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 			"send_debt_peak", peak, "longest_write", longest, "sent_bytes", sent,
 			"send_queue_peak", queuePeak, "send_burst_peak", burst)
 	}()
+	// Round 950: Gone closes after OnDisconnect (deferred first, runs after).
+	defer sess.markGone()
 	if s.OnDisconnect != nil {
 		defer func() {
 			defer recoverSession(logger, sess, "disconnect")

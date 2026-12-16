@@ -74,8 +74,13 @@ func TestServiceStores(t *testing.T) {
 			if got, _ := store.GetByID(ctx, c.ID); got.Name != "Arion" {
 				t.Fatalf("name %q", got.Name)
 			}
-			if taken, _ := store.NameTaken(ctx, "aria"); taken {
-				t.Fatal("the old name is still taken")
+			// Round 950: the old name is retired for good, as the original's
+			// rename freezes it (rename950.go).
+			if taken, _ := store.NameTaken(ctx, "aria"); !taken {
+				t.Fatal("the old name was freed")
+			}
+			if err := store.Rename(ctx, c.ID, "ARIA"); !errors.Is(err, ErrNameTaken) {
+				t.Fatalf("back to the retired name: %v", err)
 			}
 			if taken, _ := store.NameTaken(ctx, "ARION"); !taken {
 				t.Fatal("the new name is not taken")
@@ -89,6 +94,12 @@ func TestServiceStores(t *testing.T) {
 			})
 			if got, _ := store.GetByID(ctx, c.ID); got.Name != "Arion" {
 				t.Fatalf("a rolled-back rename stood: %q", got.Name)
+			}
+			if taken, _ := store.NameTaken(ctx, "ariel"); taken {
+				t.Fatal("a rolled-back rename kept its new name taken")
+			}
+			if err := store.Rename(ctx, c.ID, "Ariel"); err != nil {
+				t.Fatalf("a rolled-back rename retired the name it left: %v", err)
 			}
 			if err := store.Rename(ctx, 999999, "Nobody"); !errors.Is(err, ErrNotFound) {
 				t.Errorf("an unknown character: %v", err)

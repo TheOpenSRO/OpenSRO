@@ -38,7 +38,9 @@ type ServiceStore interface {
 	ClearServicePending(ctx context.Context, characterID int64, flags uint32) (uint32, error)
 	// Rename gives characterID a new name: ErrNameTaken when another
 	// character (any account, a pending deletion included, case ignored) or
-	// this one already holds it.
+	// this one already holds it, or a rename retired it. The old name is
+	// retired for good (round 950, rename950.go). It joins the context's
+	// transaction.
 	Rename(ctx context.Context, characterID int64, name string) error
 	// AddWaivedSP records n SP of skills the Skill Leveler opened free;
 	// TakeWaivedSP returns the total recorded and clears it. A skill reset
@@ -221,15 +223,15 @@ func (m *MemStore) Rename(ctx context.Context, characterID int64, name string) e
 	if m.namesTaken[key] {
 		return ErrNameTaken
 	}
-	delete(m.namesTaken, normalizeName(old))
+	// Round 950: the old name stays taken for good (namesTaken is the
+	// original's _CharNameList; see RetiredNameSchema).
 	m.namesTaken[key] = true
 	c.Name = name
 	txn.OnRollback(ctx, func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if c, ok := m.byID[characterID]; ok {
-			delete(m.namesTaken, normalizeName(c.Name))
-			m.namesTaken[normalizeName(old)] = true
+			delete(m.namesTaken, key)
 			c.Name = old
 		}
 	})
@@ -340,10 +342,34 @@ func (s *SQLStore) pendingUpdate(ctx context.Context, q string, flags, character
 }
 
 // Rename implements ServiceStore. The unique index on LOWER(name)
-// (characters_name_lower) is the uniqueness test, so two renames to one name
-// cannot both pass.
+// (characters_name_lower) is the uniqueness test against the characters, so
+// two renames to one name cannot both pass; the retired names are tested
+// under both names' locks (nameLock), which a create takes too. Round 950:
+// the old name is retired for good, as `_RenameCharNameByID` freezes it in
+// `_CharNameList` (READ, RetiredNameSchema).
 func (s *SQLStore) Rename(ctx context.Context, characterID int64, name string) error {
-	res, err := txn.Conn(ctx, s.db).ExecContext(ctx, `UPDATE characters SET name = $1 WHERE id = $2`, name, characterID)
+	tx, err := txn.Begin(ctx, s.db)
+	if err != nil {
+		return fmt.Errorf("character: beginning rename: %w", err)
+	}
+	defer tx.Rollback()
+	var old string
+	err = tx.QueryRowContext(ctx, `SELECT name FROM characters WHERE id = $1`, characterID).Scan(&old)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("character: reading the name: %w", err)
+	}
+	if err := lockNames(ctx, tx, old, name); err != nil {
+		return err
+	}
+	if retired, err := nameRetired(ctx, tx, name); err != nil {
+		return err
+	} else if retired {
+		return ErrNameTaken
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE characters SET name = $1 WHERE id = $2`, name, characterID)
 	if isUniqueConstraintErr(err) {
 		return ErrNameTaken
 	}
@@ -356,6 +382,16 @@ func (s *SQLStore) Rename(ctx context.Context, characterID int64, name string) e
 	}
 	if n == 0 {
 		return ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO character_retired_names (name, character_id) VALUES ($1, $2)
+		ON CONFLICT DO NOTHING`, old, characterID); err != nil {
+		return fmt.Errorf("character: retiring the old name: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		if isUniqueConstraintErr(err) {
+			return ErrNameTaken
+		}
+		return fmt.Errorf("character: committing rename: %w", err)
 	}
 	return nil
 }

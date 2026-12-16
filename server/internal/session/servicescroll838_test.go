@@ -11,6 +11,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
@@ -518,8 +519,20 @@ func TestRound838NameChange(t *testing.T) {
 	if ch, _ := f.chars.GetByID(ctx, f.ariaID); ch.Name != "Arion" {
 		t.Fatalf("name %q", ch.Name)
 	}
-	if taken, _ := f.chars.NameTaken(ctx, "Aria"); taken {
-		t.Fatal("the old name is still taken")
+	// Round 950: the old name is retired, as the shard's procedure freezes
+	// it (READ), so no one else may take it.
+	if taken, _ := f.chars.NameTaken(ctx, "Aria"); !taken {
+		t.Fatal("the old name was freed")
+	}
+	// And the feed has it (code scroll).
+	p, _ := events.Default.Read(0, "", 100000)
+	seen := false
+	for _, e := range p.Events {
+		seen = seen || (e.Kind == events.KindCharacterRenamed && e.Old == "Aria" && e.New == "Arion" &&
+			e.Code == "scroll" && e.Character == "Arion")
+	}
+	if !seen {
+		t.Fatal("no character_renamed event")
 	}
 	if res := start("Arion"); !res.OK {
 		t.Fatalf("Start after the rename %+v", res)
