@@ -7483,6 +7483,117 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirty-ninth round: a message box stays above the chat and the system message list, and the store's boxes drag by their top band (lane Z, client only)
+
+Round 937's OPEN: a box dragged over the chat or the system message list could not be clicked
+there, and `StoreMessageBox` had no drag strip. Labels: READ (`c:` sro_client.exe), MEASURED (this
+client, real input), OURS, OPEN. Base `b2607576`. UI only: no perf gate (nothing in the world's
+drawing changed); no server change.
+
+- **How the original orders its windows (READ).**
+  - A window is appended to its parent's child list when created (`gwnd` Create `c:0xba20b0`; a
+    top-level one through `c:0xb9fb60`), and a press is offered to the children from the list's
+    end back to its start, the first taker ending it (`CGWndBase::vslot_017` `c:0xb91440`), so
+    the last child is on top for clicks as for drawing.
+  - BringToTop is `CGWnd` slot 20 (`c:0xb90c00`): it marks the window pending (`+0x28 = 1`, the
+    order `+0x29` one past its siblings' highest, `c:0xb90b70`); `c:0xb90c30` marks it for the
+    bottom (`+0x28 = 2`). The per-frame update (`CGWndBase::vslot_012` `c:0xb92070`) moves the
+    marked children to the list's end (in `+0x29` order) or to its front.
+  - What raises: a press on a CIFDragableArea (slot 30 `c:0x6a1980`) brings its parent and
+    itself to the top (`c:0x6a198f`), takes the capture (`c:0xb9d980`) and, under CGInterface,
+    runs the keep-on-top pass (`c:0x6a19e7` -> `c:0x79a620`). The window opener `c:0x79a7e0`
+    raises the window it shows (`c:0x79a803`) and runs the same pass (`c:0x79a807`);
+    `CMessageBoxManager` runs it when it opens a box (`c:0x6ec7be`). 32 callers in all.
+  - The pass `c:0x79a620` raises the system window (0x62), the game guide (0x20, while 0x62 is
+    shown), the help bubble (0x61), the notice (0x14), the warning (0x23) and the quest update
+    (0x2a), then every CGInterface child that is a CIFMessageBox (`IsKindOf` `0xee95a0`,
+    `c:0x79a773` / `c:0x79a788`).
+  - A press on a window's body raises nothing: slot 30 of CIFWnd, CIFMainFrame, CIFMessageBox,
+    CIFChatViewer and CIFSystemMessage is the empty `c:0x46fd60`. The chat window
+    (`GDR_CHAT_BOARD`, id 1) and the system message list (`GDR_SYSTEM_MESSAGE_VIEW`, id 0x44) are
+    never raised by name: CIFChatViewer's Create (`c:0x7ab920`) raises only its own tabs and lamps
+    (`c:0x7abca0`, `c:0x7abff7`..`c:0x7ac046`). So a message box, and a window just opened or
+    grabbed by its band, is above both.
+- **Ours before:** World3D adds `HudCos` (the COS manager, which hosts the terminate question and
+  the other `HudCosBox` boxes) before the chat and the list, and `HudPanels.stack_over` keeps the
+  two directly under `HudPanels`; so `HudPanels`' windows were already above them (round 937's
+  OPEN inferred them under; the store run below shows a store box answered over both), the COS
+  manager's boxes under them (MEASURED, below).
+- **Now** (`MsgBoxOrder`, new): the chat and the list join the group `msgbox_under`. When a
+  `PartyMatchBox` or a `StoreMessageBox` with a drag strip is shown (deferred to the frame's end,
+  `raise_on_open`) and when its strip is pressed (`raise`), the box moves to its parent's end and
+  every node of that group that sits above the box's branch in their shared parent is moved to
+  just below that branch. Nothing is ever moved up, and the chat's and the list's order between
+  themselves is kept. `HudPanels.stack_over`'s doc now gives the READ order (its behaviour is
+  unchanged; the line that called the order "ours, not read" is gone).
+- **`StoreMessageBox` drags by its top band.** The store, storage, exchange, split and stall
+  boxes are CIFMessageBoxes (modes 2, 3, 5, 6: CIFMessageBox's Create adds the CIFDragableArea,
+  `c:0x63e46e` / `c:0x63e486`, layout `c:0x63b420`), and the buy box (CItemMallConfirmBuy) builds
+  its own at (0xa, 0, width - 0x15, 0x22), id 0x191 (`c:0x7c56a5`..`c:0x7c56c3`). `build` now
+  ends with `add_drag_strip()` (PartyMatchBox's strip: (10, 0, w - 21, 34), the last child; a
+  press grabs and raises, the motion moves the box unclamped, the release lets it go and prints
+  "<name>: dragged to <corner>"). Nothing is under the band in any kind (the suite checks each).
+- **Test** `client/scripts/ui/hud/msgbox_drag932_test.gd` (extended; Media.pk2 for the layouts,
+  1280 x 1024 view):
+  - fifteen store box shapes, every kind (buy, buy with a GP row, sell, buy back, deposit, withdraw, the
+    two gold boxes, exchange gold, drop gold, exchange item, split, the stall's register, price
+    and buy): the strip's rect, top, nothing under it; dragged by the band (unclamped past the
+    right edge and back); a body drag does not move it; the focused count or amount keeps the
+    keyboard through the drags and typed digits go into it; OK hands the typed count, Cancel
+    cancels, each where the box was dragged, and the box closes; the next one opens at its point;
+  - the order, in World3D's layout (a host before the real `HudChat` and `HudSystemMessage`, then
+    the panels): a question box opened in the host puts the chat and the list under the host;
+    dragged by its band so its No is over the chat, Godot's own picking (the hovered control after
+    a motion) gives the No, a click there answers "no", a point of the chat the box does not cover
+    is still the chat's, and with the box gone the point is the chat's again; the same over the
+    system list with Yes (the list's lines untouched); a strip press puts a chat moved back up
+    under the box's host again; a sell box in a panel window over the chat (Cancel) and a gold box
+    in the host over the list (typed "42", OK hands 42); then a click on the chat's line gives it
+    the keyboard and typing goes in.
+  760 checks pass. NEGATIVE: with `raise` returning before it moves the chat and the list down,
+  13 checks fail (every order check that needs the box above them; the store cases still pass).
+- **Live, real input on the render box** (a lane server with prod's flags and the COS table;
+  1280 x 1024; frames in `/var/tmp/r939z-box/` there; `hit:` lists the takers top first, the
+  same walk as round 937's). The terminate question, set up as round 937's run `qt` (the traders
+  joined at the doctor, the suit worn, the trade horse summoned, PgUp), the same input on the
+  base build (run `qt0c`) and on this one (run `qt`):
+  - With no box, `hit:376,851` is `HudChat(STOP)` and `hit:1100,880` is `HudSystemMessage(STOP)`
+    on both.
+  - PgUp opens `COSCleanConfirm`; this build prints "MsgBoxOrder: COSCleanConfirm raised;
+    ["HudChat", "HudSystemMessage"] moved below it". Dragged by its band to (146, 740):
+    `hit:376,851` lists `HudChat(STOP)` first on the base build, `COSCleanConfirm` and its
+    `GDR_MBIN_BTN_CANCEL(STOP)` first (then the chat) on this one. A click there: on the base
+    build the chat's list takes it (hovered `HudChat/.../Messages`) and the box stays; on this
+    one No answers and closes the box (the horse stays), and the point is the chat's again
+    (`t2_over_chat`, `t3_no_over_chat`).
+  - PgUp again, dragged to (950, 769) over the system list: `hit:1100,880` lists the box's
+    `GDR_MBIN_BTN_OK(STOP)` first (base: `HudSystemMessage(STOP)` first); a click there is Yes:
+    "the player dismounted COS" (base: the list takes the click, the box stays)
+    (`t5_over_syslog`, `t6_yes_over_syslog`).
+  - Then Enter, `type:hello939`, Enter: the chat's line has the keyboard (col 8), "CHAT SEND ...
+    hello939", "CHAT RESULT ... ok true" (`t7_typing`, `t8_sent`).
+  - The store (run `qs`, the smith's store window open): the buy box (`storebuy:3632`) opens in
+    `Window_store` with `BuyConfirm/DragStrip(STOP)` on top at (640, 441); dragged by its band
+    so its Cancel is at (285, 903) over the chat, Cancel clicked there closes it; opened again
+    and dragged so Buy is at (1017, 833) over the system list, Buy clicked there: "buy result
+    ok=true"; then `type:store939` goes into the chat's line and is sent (`s1_buy` ..
+    `s7_sent`). No "MsgBoxOrder" line: the store window's box is under `HudPanels`, already
+    above the two.
+- Gates: `remote_godot.sh check` (ALL LOAD) and `tests` on the lane's own RENDER_DIR: 473 suites,
+  0 failing. Two earlier `tests` runs, beside real-client runs on the box (load about 15), each
+  failed one world timing suite (`seated_spawn_test.gd`, 3 checks; `buff_persist_test.gd`, "dressed
+  after 120 frames", 2 checks); both pass alone on this build and on the base build, twice each.
+
+OPEN:
+- **A message box hosted under `HudPanels` stays under its windows.** The original's pass keeps
+  every CIFMessageBox above every window and re-raises the notice, the warning and the others
+  after each raise; ours orders only the chat and the system list below a box. A COS manager box
+  dragged over an open window (the inventory, a store) is still under it. Putting every box on
+  one layer means moving the boxes out of their hosts (their callers find them by name there); not
+  done.
+- The order above is READ only; how the original's chat and system list behave under a box was
+  not measured.
+
 ## Nine-hundred-and-thirty-seventh round: the input boxes, the terminate question and the generic question drag by their top band too (lane S2, client only)
 
 Round 932's OPEN: `HudCosBox`'s own MsgBoxInsertMsg boxes and the transport's terminate question,

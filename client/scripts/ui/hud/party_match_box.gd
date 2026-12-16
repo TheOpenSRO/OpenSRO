@@ -202,6 +202,12 @@ func close() -> void:
 # and places it), so a dragged box never carries its place to the next one.
 # Here: a bare STOP control on that rect, the box's last child (over the
 # frame and caption, which ignore the mouse; nothing interactive sits there).
+#
+# Round 939: the press raises the box first (c:0x6a1980: BringToTop on the
+# strip's window, then CGInterface's keep-on-top pass c:0x79a620, which
+# raises every CIFMessageBox), and so does its opening (CMessageBoxManager
+# c:0x6ec7be): MsgBoxOrder.raise, which also keeps the chat and the system
+# message list under the box (MsgBoxOrder has the READ).
 
 const DRAG_STRIP_X := 10.0
 const DRAG_STRIP_WIDTH_LESS := 21.0
@@ -232,6 +238,7 @@ func add_drag_strip() -> Control:
 	add_child(drag_strip)
 	_lay_drag_strip()
 	resized.connect(_lay_drag_strip)
+	MsgBoxOrder.raise_on_open(self)
 	return drag_strip
 
 ## c:0x63b420's rect at the box's size now.
@@ -249,6 +256,7 @@ func _on_drag_strip_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
+			MsgBoxOrder.raise(self)
 			dragging = true
 			_drag_grab = mb.global_position - global_position
 		elif dragging:

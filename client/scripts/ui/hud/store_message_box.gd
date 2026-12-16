@@ -75,6 +75,16 @@ class_name StoreMessageBox
 ##
 ## OURS (not read): that a box is not modal; an item count typed below 1 is
 ## held to 1.
+##
+## **Every one of these boxes drags by its top band** (round 939). The
+## CIFMessageBox modes (2 the exchange's item, 3 the gold and stall boxes, 5
+## the split, 6 sell / buy back / deposit / withdraw) carry the
+## CIFDragableArea every CIFMessageBox's Create adds (c:0x63e46e -> 0xba20b0
+## at c:0x63e486, laid out by c:0x63b420 on each resize: (10, 0), the width
+## less 21, 0x22 high; PartyMatchBox's drag strip has the reading), and
+## CItemMallConfirmBuy's Create adds the same one itself (c:0x7c56a5..
+## 0x7c56c3: class 0xeea6bc, ID 0x191, rect (0xa, 0, width - 0x15, 0x22) from
+## the window's rect as created; its price rows only make it taller).
 
 enum Kind { BUY, SELL, BUY_BACK, DEPOSIT, WITHDRAW, GOLD_DEPOSIT, GOLD_WITHDRAW, DIVIDE, EXCHANGE_ITEM, EXCHANGE_GOLD,
 	STALL_REGISTER, STALL_PRICE, STALL_BUY, DROP_GOLD }
@@ -170,6 +180,8 @@ func build(builder: UiBuilder, box_kind: int, opts: Dictionary = {}) -> bool:
 			ok = _build_divide(opts)
 		Kind.STALL_REGISTER, Kind.STALL_PRICE, Kind.STALL_BUY:
 			ok = _build_stall(opts)
+	if ok:
+		add_drag_strip()
 	if kind == Kind.STALL_REGISTER or kind == Kind.STALL_PRICE or kind == Kind.STALL_BUY:
 		return ok
 	_refresh_price()
@@ -791,6 +803,65 @@ func close() -> void:
 	name = "%s_closing" % name
 	visible = false
 	queue_free()
+
+# --- The drag strip (round 939) ----------------------------------------------
+# PartyMatchBox's, on this box (see the header): a bare STOP control at (10, 0),
+# the width less 21 by 0x22, the box's last child. A press grabs the box and
+# raises it (MsgBoxOrder.raise, c:0x6a1980), each motion moves it to the
+# pointer less the grab, unclamped, the release lets it go.
+
+## The strip, once add_drag_strip has made it.
+var drag_strip: Control
+## A drag is held, and the grab point (the pointer less the box's corner).
+var dragging := false
+var _drag_grab := Vector2.ZERO
+
+## Emitted when a drag lets go, with the box's corner.
+signal dragged(at: Vector2)
+
+func add_drag_strip() -> Control:
+	if drag_strip != null and is_instance_valid(drag_strip):
+		move_child(drag_strip, get_child_count() - 1)
+		_lay_drag_strip()
+		return drag_strip
+	drag_strip = Control.new()
+	drag_strip.name = "DragStrip"
+	drag_strip.mouse_filter = Control.MOUSE_FILTER_STOP
+	drag_strip.gui_input.connect(_on_drag_strip_input)
+	add_child(drag_strip)
+	_lay_drag_strip()
+	resized.connect(_lay_drag_strip)
+	MsgBoxOrder.raise_on_open(self)
+	return drag_strip
+
+func drag_strip_rect() -> Rect2:
+	return Rect2(PartyMatchBox.DRAG_STRIP_X, 0.0, maxf(size.x - PartyMatchBox.DRAG_STRIP_WIDTH_LESS, 0.0),
+		PartyMatchBox.DRAG_STRIP_HEIGHT)
+
+func _lay_drag_strip() -> void:
+	if drag_strip == null or not is_instance_valid(drag_strip):
+		return
+	var r := drag_strip_rect()
+	drag_strip.position = r.position
+	drag_strip.size = r.size
+
+func _on_drag_strip_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.pressed:
+			MsgBoxOrder.raise(self)
+			dragging = true
+			_drag_grab = mb.global_position - global_position
+		elif dragging:
+			dragging = false
+			print("%s: dragged to %s" % [name, position])
+			dragged.emit(position)
+		drag_strip.accept_event()
+		return
+	var mm := event as InputEventMouseMotion
+	if mm != null and dragging:
+		global_position = mm.global_position - _drag_grab
+		drag_strip.accept_event()
 
 ## The button carrying `caption` (its ButtonLabel), for the QA hooks and tests.
 func button(caption: String) -> BaseButton:

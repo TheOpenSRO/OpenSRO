@@ -1697,13 +1697,13 @@ func _guild_window() -> GuildWindow:
 ## in their shared parent (World3D adds the chat after this node, so the
 ## chat drew over, and took the clicks and the wheel of, every window it
 ## overlapped: at 1152x648 the quest window at (80, 140) and the main popup
-## at x 80). **Ours:** the retail order was not read -- the quest window
-## (0x786f30, game start) is created after the registry windows (0x78c9ce)
-## and GDR_MAINPOPUP comes before GDR_CHAT_BOARD in ginterface.txt, and the
-## draw loop and any bring-to-front on click were not read, so neither
-## order settles it. This node is a full-screen IGNORE container, so where
-## no window lies the chat takes its clicks as before, and the chat moves
-## only below this node: it is drawn above nothing it was not above before.
+## at x 80). Round 939 READ the rule (MsgBoxOrder has the addresses): a
+## window CGInterface's opener shows (c:0x79a7e0) and a window whose drag
+## strip is pressed (c:0x6a1980) is raised to its parent's top, and nothing
+## raises the chat or the system message list, so such a window is above
+## both. This node is a full-screen IGNORE container, so where no window
+## lies the chat takes its clicks as before, and the chat moves only below
+## this node: it is drawn above nothing it was not above before.
 func stack_over(chat: Control) -> void:
 	if chat == null or get_parent() == null or chat.get_parent() != get_parent():
 		return
