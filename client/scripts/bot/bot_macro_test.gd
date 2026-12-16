@@ -98,6 +98,7 @@ func _run() -> void:
 	await _test_escape()
 	await _test_icon()
 	await _test_known_skills()
+	await _test_go_row()
 
 # --- stand-ins ------------------------------------------------------------------
 
@@ -787,4 +788,46 @@ func _test_known_skills() -> void:
 			"its name from the text table (%s) and its icon" % String(k["name"]))
 	_panels.set("_skill_known", {})
 	_check((_panels.call("macro_known_skills") as Array).is_empty(), "nothing learned: nothing listed")
+	_teardown()
+
+## Round 928: the Go to row: in its frame above the note; Go says what came
+## of it, and reads Stop while the character is on its way.
+func _test_go_row() -> void:
+	_setup()
+	await _open()
+	var row := _node(BotWindow.GO_ROW_NODE)
+	var field := _node(BotWindow.GO_FIELD_NODE) as LineEdit
+	var go := _node(BotWindow.GO_BUTTON_NODE) as BaseButton
+	var title := _node(BotWindow.GO_NAME_NODE) as Label
+	var note := _node(BotWindow.MACRO_NOTE_NODE)
+	var fr := Rect2(row.position, row.size) if row != null else Rect2()
+	var party := _node(BotWindow.MACRO_ROW_NODE + "party")
+	_check(row != null and field != null and go != null and title != null and title.text == "Go to"
+		and fr.encloses(Rect2(field.position, field.size)) and fr.encloses(Rect2(go.position, go.size)) and fr.encloses(Rect2(title.position, title.size))
+		and party != null and fr.position.y >= party.position.y + party.size.y and fr.position.y + fr.size.y <= note.position.y
+		and note.position.y + note.size.y <= BotWindow.SIZE.y - BotWindow.FRAME_BOTTOM,
+		"a fifth row, Go to, under Auto-Party: its name, line and button in its frame, and the note under it in the window")
+	var caption := func() -> String:
+		return (go.get_node("ButtonLabel") as Label).text if go.get_node_or_null("ButtonLabel") != null else "<none>"
+	_check(caption.call() == "Go", "its button says Go")
+	field.text = "Mangyang"
+	go.pressed.emit()
+	_check(_win.macro_note() == "Go to: start the macro first.", "the bot off: it says to start it (%s)" % _win.macro_note())
+	# On, with a library that goes.
+	var goer := B.FakeGoer.new()
+	_b.make_bot = func() -> Object: return goer
+	_b.turn_on(_now)
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	field.text_submitted.emit(field.text)
+	_check(goer.asked.back() == ["monster", "Mangyang"] and _win.macro_note() == "Go to: going where Mangyang live: 3 place(s)." and caption.call() == "Stop",
+		"Enter in the line goes, the note says how it was taken, and the button reads Stop (%s, %s)" % [_win.macro_note(), caption.call()])
+	go.pressed.emit()
+	_check(goer.asked.back() == ["stop"] and _win.macro_note() == "Go to: stopped." and caption.call() == "Go", "Stop stops it, and says so (%s)" % _win.macro_note())
+	field.text = "6437 1029"
+	go.pressed.emit()
+	goer.words = "there"
+	_now += BotBuiltin.STATS_EVERY_MS + 1
+	_b.poll(_now)
+	_check(goer.asked.back() == ["place", 6437.0, 1029.0] and _win.macro_note() == "Go to: there." and caption.call() == "Go", "a place, and there: the note says so (%s)" % _win.macro_note())
+	_b.turn_off()
 	_teardown()

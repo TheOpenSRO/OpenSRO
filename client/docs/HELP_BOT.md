@@ -22,7 +22,7 @@ the window does not stop the macro.
 - **Macro** page: four rows, as the original macro's: **Auto-Potion**, **Auto-Skills**,
   **Auto-Hunt** and **Auto-Party**. Each has a switch that turns it on and off (its badge says
   on or off) and an **Options** button. A switch's change is saved to the profile at once, and it
-  is used from the next **Start**.
+  is used from the next **Start**. Under them, **Go to** sends your character somewhere (below).
 - **Status** page: the status, where the profile file is, what the macro is set to do
   (Behaviours), the figures of the run, and its log, the newest line at the bottom. The figures
   are the time the macro has run, the kills, the experience and gold earned, what was picked up,
@@ -48,6 +48,19 @@ the window does not stop the macro.
   and the page says so when it drops one.
 - While the **Profile** page holds text that is not saved, the Macro page changes nothing: save
   or revert that text first.
+
+## Go to
+
+- Write a place as the minimap's X and Y (`6437 1029`), or a monster's name (`Mangyang`, or a
+  part of it, such as `tiger`), and press **Go** or Enter. The macro must be on.
+- To a place, your character walks there across the whole map, around what stands in the way.
+  To a monster, it walks to the nearest place your game puts that kind of monster at, then to
+  the next, until one is in sight, and then to it.
+- While it goes, the macro does nothing else, and **Go** reads **Stop**. The note under the rows
+  says what the order was taken as and how it ended: there, no way leads there, stopped on every
+  way there, none of that kind at any of its places, or stopped.
+- Going somewhere does not move your hunting area: once there, **Auto-Hunt** goes back to its
+  own area.
 - With no profile saved yet the page shows the example's settings, and the first change saves
   them as the profile.
 

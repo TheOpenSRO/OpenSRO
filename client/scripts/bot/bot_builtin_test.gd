@@ -46,6 +46,7 @@ func _run() -> void:
 	_test_arrival_and_leaving()
 	_test_one_bot()
 	_test_stats()
+	_test_going()
 	await _test_window()
 	OBotLibrary.override = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
@@ -146,6 +147,27 @@ class FakeBot:
 		if verdict_for.has(text):
 			return String(verdict_for[text])
 		return "the profile: the stand-in was told this is wrong" if text.contains("[wrong") else ""
+
+## Round 928: a library that goes somewhere (oBot 0.2.0's calls).
+class FakeGoer:
+	extends FakeBot
+	var asked: Array = []
+	var words := "no order"
+	func go_to(x: float, y: float) -> String:
+		asked.append(["place", x, y])
+		words = "on the way"
+		return "going to X %d, Y %d" % [int(x), int(y)]
+	func go_to_monster(name: String) -> String:
+		asked.append(["monster", name])
+		if name == "nobody":
+			return "error: no monster whose name holds \"nobody\" is put anywhere in your game files"
+		words = "on the way"
+		return "going where %s live: 3 place(s)" % name
+	func stop_going() -> void:
+		asked.append(["stop"])
+		words = "stopped"
+	func journey() -> String:
+		return words
 
 var _net: Net
 var _world: T.FakeWorld
@@ -258,6 +280,41 @@ func _test_stats() -> void:
 	_teardown()
 
 # --- the hello's bytes --------------------------------------------------------------
+
+## Round 928: going somewhere through the library; the journey read and told.
+func _test_going() -> void:
+	_setup()
+	_check(BotBuiltin.place_of("6437 1029") == [6437.0, 1029.0] and BotBuiltin.place_of(" 6437, -1029.5 ") == [6437.0, -1029.5]
+		and BotBuiltin.place_of("Mangyang") == [] and BotBuiltin.place_of("1 2 3") == [] and BotBuiltin.place_of("Tiger Girl") == [],
+		"a place is two numbers; anything else is a monster's name")
+	_check(_b.go_to("Mangyang") == "error: start the macro first" and not _b.can_go_to(), "off: it says to start the macro")
+	var goer := FakeGoer.new()
+	_b.make_bot = func() -> Object: return goer
+	_on()
+	var seen := [0]
+	_b.journey_changed.connect(func() -> void: seen[0] += 1)
+	_check(_b.can_go_to(), "on, with a library that goes: it can")
+	_check(_b.go_to(" 6437, 1029 ") == "going to X 6437, Y 1029" and goer.asked.back() == ["place", 6437.0, 1029.0], "X and Y go to the place (%s)" % str(goer.asked))
+	_check(_b.journey == "on the way" and seen[0] == 1, "and the journey is read at once and told (%s, %d)" % [_b.journey, seen[0]])
+	_check(_b.go_to("Mangyang") == "going where Mangyang live: 3 place(s)" and goer.asked.back() == ["monster", "Mangyang"], "a name goes where that monster lives")
+	_check(_b.go_to("nobody").begins_with("error: no monster") and seen[0] == 1, "a refusal comes back in the library's words")
+	_check(_b.go_to("   ") == "error: write the X and Y, or a monster's name" and goer.asked.size() == 3, "nothing written: refused before the library")
+	_b.stop_going()
+	_check(goer.asked.back() == ["stop"] and _b.journey == "stopped" and seen[0] == 2, "stopped, and told at once (%s)" % _b.journey)
+	goer.words = "there"
+	_now += BotBuiltin.STATS_EVERY_MS + 1
+	_b.poll(_now)
+	_check(_b.journey == "there" and seen[0] == 3, "the poll reads the journey with the figures (%s)" % _b.journey)
+	_b.turn_off()
+	_check(_b.journey == "" and seen[0] == 4, "off: no journey")
+	_teardown()
+	# A library before 0.2.0 cannot.
+	_setup()
+	_on()
+	_check(not _b.can_go_to() and _b.go_to("Mangyang") == "error: this oBot cannot go somewhere (0.2.0 or later can)" and _b.journey == "",
+		"a library without go_to: it says so")
+	_b.turn_off()
+	_teardown()
 
 func _test_proto() -> void:
 	_check(P.encode_bot_hello(true, P.KIND_BUILTIN) == PackedByteArray([1, 3, 1]) and P.encode_bot_hello(false, P.KIND_BUILTIN) == PackedByteArray([1, 3, 0]),
