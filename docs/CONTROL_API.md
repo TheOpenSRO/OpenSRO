@@ -492,6 +492,10 @@ which `when` is read. Round 940 adds `alchemy`, `berserk`, `drop`, `exit`, `rest
 `trace` to `rules.actions` (sorted, as the list always is). It also adds `login`: `{"server_name": "OpenSRO", "captcha": false}`, the live
 server name and whether the login asks an image code (it never does).
 
+Round 949 adds `ui`: `{"version":1,"kinds":[...],"limits":{...},"clients":3}`, the UI hook's
+document version, block kinds and limits, and how many characters in the world have a client that
+can show it ("The UI hook").
+
 A group is `true` when this build serves all its routes, the operator has not turned it off and
 the stores it reads are wired. The core routes (status, settings, players, notices, kick, mute,
 bans, events) are always there and are not listed.
@@ -511,6 +515,8 @@ bans, events) are always there and are not listed.
 | `items.take` | `DELETE /v1/characters/{name}/items/{bag}/{slot}`, `DELETE /v1/accounts/{name}/storage/items/{slot}`, `DELETE /v1/guilds/{guild}/storage/items/{slot}`; also every gold **decrease** (a negative `gold` on the gives, a lower `gold` on the character, a lower `storage_gold` on the guild) |
 | `guilds.manage` | `DELETE /v1/guilds/{guild}/members/{character}`, `POST /v1/guilds/{guild}/master`, `DELETE /v1/guilds/{guild}` |
 | `unions.manage` | `DELETE /v1/unions/{id}/guilds/{guild}`, `POST /v1/unions/{id}/leader`, `DELETE /v1/unions/{id}` |
+| `ui.read` | `GET /v1/ui/menu`, `GET /v1/players/{character}/ui` (round 949, "The UI hook") |
+| `ui.write` | `PUT /v1/ui/menu`, `PUT`/`DELETE /v1/players/{character}/ui/windows/{id}`, `PUT`/`DELETE /v1/players/{character}/ui/hud/{id}` |
 
 A group is matched by method and path: `GET /v1/guilds/{guild}` is `guilds.read`, `PATCH` on the
 same path `guilds.write` and `DELETE` `guilds.manage`.
@@ -524,6 +530,7 @@ same path `guilds.write` and `DELETE` `guilds.manage`.
 | `items.take` | **off** | it destroys items and gold |
 | `guilds.manage` | **off** | it removes players from guilds and ends guilds |
 | `unions.manage` | **off** | it removes guilds from unions and ends unions |
+| `ui.write` | on | it shows players text and reports their presses; it changes nothing in the game |
 
 The settings decide, in this order: a group named in `control_disabled_routes` is off; else a
 group that is off by default is on only when named in `control_enabled_routes`; else it is on.
@@ -938,6 +945,175 @@ Answer: `{"ok":true,"op","union_id","broken","guilds":[{"id","name"}],...}` with
 | `berserk_active` | character `berserk.orbs` | more orbs while a berserk runs |
 | `buff_not_active` | character `buffs.remove` | no buff of that skill is running |
 
+## The UI hook (round 949, OURS)
+
+A tool (a filter such as OpenFilter, a panel, an event bot) can put its own interface in front of
+players with nothing more than this API:
+
+- a **menu** every client shows behind one button on the HUD;
+- **windows** for one player, each described by a small document of plain text, tables, lists,
+  input fields, buttons and tabs;
+- **HUD lines** for one player, with an optional countdown the client runs itself;
+- what the player did with them comes back in the event feed (`ui_menu`, `ui_action`,
+  `ui_closed`).
+
+The server holds no feature of its own here. It checks the documents, keeps each player's windows
+and lines, sends them on the game connection and reports the player's presses. With no tool
+writing to these routes, no client shows a button and the server sends no UI packet at all. The
+original game has nothing like this. The wire is in `docs/protocol/ui_hook.md`.
+
+**What a player sees.** Windows use the game's own window frame, buttons, tabs, edit fields and
+scroll bars. Every window, the menu's included, starts with a fixed line in the client's own
+words and colour that the document cannot change or hide: "From the server. The game never asks
+for your password." There is no password field and no way to make one. Everything is plain text:
+no markup, links, pictures or colours. A text holding a control character, a bidirectional
+override or isolate, or a line or paragraph separator is refused, so what the player reads is
+what the tool wrote. Only a `text` block may hold line breaks (`\n`).
+
+### The routes
+
+| Route | Group | What |
+|---|---|---|
+| `GET /v1/ui/menu` | `ui.read` | `{"entries":[{"id","label"}],"clients":N}`: the menu now, and how many characters in the world have a client that can show the hook. |
+| `PUT /v1/ui/menu` | `ui.write` | Body `{"entries":[{"id":"events","label":"Events"}, ...]}`: the whole menu, replacing the one shown, sent at once to every capable client in the world and to each that enters later. `{"entries":[]}` takes the button away. Answers `{"ok":true,"entries":[...],"reached":N}`. |
+| `GET /v1/players/{character}/ui` | `ui.read` | `{"character","account","ui":true,"version":1,"windows":["every"],"hud":[{"id","text","until"}]}`: whether the player's client can show the hook, and what the tool has up for them. |
+| `PUT /v1/players/{character}/ui/windows/{id}` | `ui.write` | Body: a window document (below). Opens the window, or replaces the one of that id **in place**: it keeps its place on the screen, the tab shown, the rows scrolled to and what the player typed in inputs whose document gives no `value`. Answers `{"ok":true,"character","account","window","replaced":false,"bytes":715}` (`bytes`: the document as sent). |
+| `DELETE /v1/players/{character}/ui/windows/{id}` | `ui.write` | Closes it. `{"ok":true,"character","account","window"}`. |
+| `PUT /v1/players/{character}/ui/hud/{id}` | `ui.write` | Body `{"text":"Capture the flag in {time}","until":1797452842}`. A HUD line, set or replaced. `until` (optional) is a unix time in seconds: the client counts down to it, writing the time left (`2:28`, `1:02:05`, `0:00`) where the text says `{time}`, or after the text when it does not. A time already past shows `0:00`. Answers `{"ok":true,"character","account","hud","replaced"}`. |
+| `DELETE /v1/players/{character}/ui/hud/{id}` | `ui.write` | Removes the line. |
+
+`{id}` (a window's, a line's, an entry's, a button's, an input's) is 1 to 32 of `A-Z a-z 0-9 . _ :
+-`. `{character}` is a character in this process's world.
+
+Both groups are on by default. `GET /v1/players` has `"ui": true` for each player whose client
+can show the hook, and `GET /v1/capabilities` has `ui` (below).
+
+### The window document
+
+```json
+{"title": "Events tonight",
+ "blocks": [
+  {"kind": "text", "text": "Capture the flag starts at 21:00.\nSign your team up below."},
+  {"kind": "tabs", "tabs": [
+    {"label": "Sign up", "blocks": [
+      {"kind": "input", "id": "name", "label": "Team name", "max": 16},
+      {"kind": "list", "id": "side", "items": ["Red side", "Blue side"]}]},
+    {"label": "Rewards", "blocks": [
+      {"kind": "table", "id": "reward", "pick": true, "columns": ["Place", "Reward", "Silk"],
+       "rows": [["1st", "Gold box", "50"], ["2nd", "Silver box", "30"]]}]}]},
+  {"kind": "table", "columns": ["Event", "Time"], "rows": [["Capture the flag", "21:00"]]},
+  {"kind": "buttons", "buttons": [{"id": "join", "label": "Join"}, {"id": "later", "label": "Later"}]}]}
+```
+
+`title` (1 to 48 characters) and `blocks` (at least one) are required. The blocks are drawn top to
+bottom, and the window grows to fit them, up to a height past which its page scrolls. Each block
+takes only its own kind's fields; any other field, anywhere in the document, is refused.
+
+| `kind` | Fields | Drawn as |
+|---|---|---|
+| `text` | `text` (1 to 2,000 characters; `\n` breaks a line) | wrapped lines |
+| `table` | `columns` (1 to 8 headers), `rows` (0 to 200; each at most as many cells as columns; a cell up to 64 characters), `pick` (`true`: the player can pick one row; then `id` is required) | a header and ten rows at a time with a scroll bar |
+| `list` | `id`, `items` (0 to 200, each up to 64 characters) | a one-column table whose rows can always be picked |
+| `input` | `id`, `label` (optional, up to 32), `value` (optional, up to `max`), `max` (1 to 64; 64 when left out) | the game's edit field; no password field exists |
+| `buttons` | `buttons`: 1 to 8 `{"id","label"}` (labels up to 32) | a row of the game's small buttons, four to a line |
+| `tabs` | `tabs`: 1 to 6 `{"label","blocks"}` | the game's tab buttons over the pages; one level only (no tabs inside a tab), and one tabs block per window |
+
+The ids of a window's buttons, inputs and pickable tables and lists are one set: each is used
+once. A window holds at most 32 blocks, those inside its tabs included.
+
+A press of any button sends the whole window's state: every input's text and every pick, on every
+tab. A replace that keeps an input's id and gives no `value` keeps what the player typed; a
+`value` sets the field.
+
+### Limits
+
+Over a limit is **400** `over_limit`, and the message starts with the limit's name: `limit
+table_rows: block 0 (table) has 201 rows; at most 200`. `GET /v1/capabilities` lists them by the
+same names (`ui.limits`).
+
+| Name | Limit |
+|---|---|
+| `menu_entries` | 16 entries |
+| `label_chars` | 32 characters: an entry's, button's, tab's or input's label, a table's column header |
+| `windows_per_player` | 8 windows open per player (a replace does not count) |
+| `document_bytes` | 16 KiB (16,384 bytes) for the PUT's body |
+| `document_parts` | 32 blocks per window |
+| `title_chars` | 48 characters |
+| `id_chars` | 32 characters |
+| `text_chars` | 2,000 characters per text block |
+| `table_rows` | 200 rows |
+| `table_columns` | 8 columns |
+| `cell_chars` | 64 characters per cell or list item |
+| `list_items` | 200 items |
+| `tabs` | 6 tabs |
+| `buttons_per_row` | 8 buttons per buttons block |
+| `input_chars` | 64 characters an input holds |
+| `hud_lines` | 4 HUD lines per player (a replace does not count) |
+| `hud_chars` | 80 characters per HUD line |
+| `hud_until_days` | `until` at most 30 days ahead |
+| `reports_per_second` | 5 presses, picks and closes per player in any one second |
+
+Characters are Unicode code points. A body over the API's own 64 KiB is 413 `too_large`.
+
+### The refusals
+
+| Status, code | When |
+|---|---|
+| 400 `bad_request` | Not JSON, an unknown field, a field another kind's, a required field missing, a text that is not plain, an id used twice, a bad id. The message names the block (`block 2 (buttons) button 0 id: empty`). |
+| 400 `over_limit` | A limit above, named. |
+| 404 `not_found` | A DELETE of a window or line the player does not have. |
+| 409 `not_in_world` | No character of that name is in this process's world. |
+| 409 `ui_unsupported` | The character's client never said it can show the hook: the original client, a bot with no client, an older OpenSRO client. |
+| 503 `unavailable` | This build or server lacks the hook. |
+
+### What the player did: the feed
+
+| `kind` | When | `code` | Other fields |
+|---|---|---|---|
+| `ui_menu` | The player picked a menu entry. | `player` | `character`, `account`, `account_id`, `entry` (its id). |
+| `ui_action` | The player pressed a button in a window. | `player` | `character`, `account`, `account_id`, `window`, `button`, `inputs` (`{"name":"Lions"}`: every input of the window by id, as typed, cut to its `max`), `picks` (`{"reward":1}`: each pickable table or list with a row picked, by id, the row counted from 0). |
+| `ui_closed` | The player closed a window with its X. | `player` | `character`, `account`, `account_id`, `window`. |
+
+A press is checked against the window the server sent: a window the player does not have, a
+button it does not have, an input or a pick it does not have (or a row past its rows) is dropped
+and never reaches the feed. A closed window is gone on the server too (a later DELETE is 404).
+
+**Rate limit.** A player's presses, picks and closes are taken at most 5 in any one second; the
+rest are dropped and counted, and the next event shown carries the count in `suppressed`. A close
+that is dropped still closes the window on the server. Dropped reports count in
+`opensro_ui_reports_dropped_total{reason}`: `rate`; `unknown` (a window, button or entry the
+player does not have); `unreadable`; `unsupported` (a report from a client that never said
+hello); `not_in_world`.
+
+### When a player travels or leaves
+
+- A teleport or a zone load keeps every window and HUD line: the client draws
+  them again where they were, with the same tab and typed text, and the countdown goes on.
+- The menu is sent to each capable client when its character enters the world.
+- At logout, or when the character changes, the windows and lines are dropped: the next character
+  starts with none. A tool that wants them back puts them up again (`GET /v1/players` says who
+  is there).
+- The menu is kept in memory only: a restart forgets it (OPEN). Put it again at the tool's start.
+
+### Capabilities
+
+`GET /v1/capabilities` adds `ui`:
+
+```json
+"ui": {"version": 1, "kinds": ["text","table","list","input","buttons","tabs"],
+       "limits": {"menu_entries": 16, "table_rows": 200, "...": "every limit above"}, "clients": 3}
+```
+
+`version` is the document version this server speaks; `clients` how many characters in the world
+can show the hook now.
+
+### Audit
+
+The UI writes write a **DEBUG** audit line (a tool that keeps a window up to date writes many):
+`msg="control API ui" who=openfilter what=window target="character Aria" window=every bytes=715
+replaced=false result=ok`. `what` is `menu`, `window`, `window close`, `hud`, `hud remove`. No
+text of a window, line or menu is logged, only its size.
+
 ## Events (round 908)
 
 The server keeps a feed of what it refuses and enforces on its own, for a tool's panel to show:
@@ -1028,6 +1204,8 @@ when they do not apply:
 | `sides` | An exchange's two sides: `[{"character","account","gold","items":[item...]}]`, each with what it GAVE (round 921). |
 | `price` | A stall sale's price in gold (round 921). |
 | `from`, `to` | A level-up's previous and new level (round 921). |
+| `entry`, `window`, `button` | The UI hook's menu entry, window and button ids (round 949). |
+| `inputs`, `picks` | A UI hook window's inputs as the player left them (`{"id":"text"}`) and its picked rows (`{"id":row}`, from 0) (round 949). |
 
 An event never holds a password, a token's secret, the text of a chat line, letter or API
 message, or a whole device id.
@@ -1078,6 +1256,9 @@ Round 924's kinds, one for each write that changed something (each has `by` and,
 | `guild_master_changed` | The master changed. | `api` | `guild`, `changes` (`master` from, to). |
 | `guild_disbanded` | A guild was disbanded. | `api` | `guild`, `union_id` (the union it left, 0 for none). |
 | `union_changed` | A union changed. | `guild_removed`, `leader_changed`, `disbanded` | `union_id`, `guild` (the guild put out, or the new leader), `changes` (`leader`). |
+| `ui_menu` | A player picked an entry of the UI hook's menu (round 949). | `player` | `character`, `account`, `account_id`, `entry`. |
+| `ui_action` | A player pressed a button in a UI hook window. | `player` | `character`, `account`, `account_id`, `window`, `button`, `inputs`, `picks`. |
+| `ui_closed` | A player closed a UI hook window. | `player` | `character`, `account`, `account_id`, `window`. |
 
 None of these kinds is rate limited: each is one fact of play, and the ring's size is the bound
 (see "Sizing the ring"). A tool that needs fewer filters them itself.
@@ -1114,6 +1295,10 @@ loop, must not flood the feed. These kinds show at most one event a minute per k
 The events held back are counted in the next shown event's `suppressed` and in
 `opensro_control_events_suppressed_total`. When the player stops, the last count is never shown.
 Kicks, mutes, bans and unbans are never held back, and neither are round 921's kinds.
+
+Round 949's `ui_menu`, `ui_action` and `ui_closed` have their own limit: 5 a second per player,
+the rest dropped and counted in the next one's `suppressed` and in
+`opensro_ui_reports_dropped_total{reason="rate"}` ("The UI hook").
 
 ### Sizing the ring
 
@@ -1209,7 +1394,8 @@ Every request, reads included, counts in `opensro_control_requests_total{endpoin
   `schedule_get`, `schedule_add`, `schedule_put`, `schedule_delete`, `kick`, `mute`, `unmute`,
   `ban`, `unban`, `bans`, `events`, round 921's `message`, `silk`, `items`, round 923's
   `capabilities`, `characters`, `character`, `character_items`, `account_storage`, `guilds`,
-  `guild`, `guild_storage`, `unions`, `union`, or `unknown`. A request to a group that is
+  `guild`, `guild_storage`, `unions`, `union`, round 949's `ui_menu_get`, `ui_menu_put`,
+  `ui_player`, `ui_window_put`, `ui_window_delete`, `ui_hud_put`, `ui_hud_delete`, or `unknown`. A request to a group that is
   turned off counts under the group's name (`characters.read`, `silk`) with the result
   `disabled`;
 - `result` is `ok`, `bad_request`, `refused`, `unauthorized`, `not_found`, `method_not_allowed`,
@@ -1257,6 +1443,10 @@ expose the port to the internet.
   destructive ones (`items.take`, `guilds.manage`, `unions.manage`) are off until the operator
   names them in `control_enabled_routes`. Send a `request_id` with each write (`?request_id=`
   on a DELETE) and show the answer's `changes` or `removed` ("Writes").
+- **A UI for players** (round 949): `GET /v1/capabilities` `ui` for the limits; `PUT /v1/ui/menu`
+  once at start; a window or HUD line per player when the feed's `ui_menu` asks for it; the
+  player's presses as `ui_action` in the feed. `GET /v1/players` says whose client can show it
+  (`"ui": true`) ("The UI hook").
 - **Errors**: retry only on 500 or 503, with the same `request_id`. A 409 is a final answer from
   the game's rules. Show its message to the operator as it is.
 
@@ -1285,10 +1475,15 @@ curl -sS -H "$H" -X PATCH  -d '{"position":"town"}' http://127.0.0.1:9470/v1/cha
 curl -sS -H "$H" -X POST   -d '{"gold":5000,"request_id":"refund-7"}' http://127.0.0.1:9470/v1/accounts/alice/storage/items
 curl -sS -H "$H" -X DELETE 'http://127.0.0.1:9470/v1/characters/Aria/items/inventory/14?count=2&request_id=ticket-3'
 curl -sS -H "$H" -X PATCH  -d '{"notice":{"title":"Welcome","body":"Raid at nine"}}' http://127.0.0.1:9470/v1/guilds/Lions
+curl -sS -H "$H" -X PUT    -d '{"entries":[{"id":"events","label":"Events"}]}' http://127.0.0.1:9470/v1/ui/menu
+curl -sS -H "$H" -X PUT    -d '{"title":"Events","blocks":[{"kind":"text","text":"Raid at nine"},{"kind":"buttons","buttons":[{"id":"join","label":"Join"}]}]}' http://127.0.0.1:9470/v1/players/Aria/ui/windows/events
+curl -sS -H "$H" -X PUT    -d '{"text":"Raid in {time}","until":1797452842}' http://127.0.0.1:9470/v1/players/Aria/ui/hud/raid
 ```
 
 ## Limits
 
+- **The UI hook (OPEN, round 949).** It reaches only characters on this process, and the
+  menu is kept in memory only: a restart forgets it, and a tool puts it again at its start.
 - **Clusters (OPEN).** `GET /v1/players` and `GET /v1/status` list and count the characters this
   process holds. In a cluster, characters on another world process are not listed. Run the API
   on the process players enter through. Kicks, bans and notices take the same paths as the GM

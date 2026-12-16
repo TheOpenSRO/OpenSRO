@@ -7483,6 +7483,78 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-forty-ninth round: the UI hook -- a menu, windows and HUD lines a tool puts in front of players through the control API (server and client, OURS)
+
+OpenFilter's author asked for a way to show players a filter's own interface (events, rankings,
+titles, a name change) without a client of its own. The hook holds no feature: a tool describes
+what to show through the control API, the server checks it and sends it on the game connection,
+the client draws it with the game's own window parts, and what the player pressed comes back in
+the event feed. With no tool, no client shows a button and no UI packet is sent. Everything here
+is OURS: the original game has nothing like it. Base `b870dd07`. Labels: MEASURED (this server
+and client, real input on the render box), OURS, OPEN.
+
+**The API** (`docs/CONTROL_API.md`, "The UI hook"; groups `ui.read` and `ui.write`, on by
+default):
+
+- `PUT /v1/ui/menu {"entries":[{"id","label"}]}`: one button on every capable client's HUD, its
+  menu the entries; also sent to each character that enters later. `{"entries":[]}` takes it away.
+- `PUT` / `DELETE /v1/players/{character}/ui/windows/{id}`: a window from a document of a title
+  and blocks (`text`, `table` with optional pick-one rows, `list`, `input`, `buttons`, `tabs` one
+  level deep). A second PUT replaces it in place, keeping its place, tab, scroll and typed text.
+- `PUT` / `DELETE /v1/players/{character}/ui/hud/{id} {"text","until"}`: up to four lines over
+  the top of the screen; with `until` the client counts down (`{time}` in the text).
+- `GET /v1/players/{character}/ui`, `GET /v1/ui/menu`; `capabilities.ui` (version, kinds, limits,
+  capable clients); `"ui": true` per player in `GET /v1/players`.
+- The feed gains `ui_menu`, `ui_action` (window, button, every input and pick) and `ui_closed`,
+  with the character and account; at most 5 reports per player a second, the rest dropped and
+  counted (`suppressed`, `opensro_ui_reports_dropped_total`).
+- Limits (OURS): menu 16 entries of 32 characters, 8 windows per player, 16 KiB per document, 32
+  blocks, tables 200 rows by 8 columns, texts 2,000 characters, 6 tabs, 8 buttons a row, inputs 64,
+  4 HUD lines of 80. Over one is 400 `over_limit` naming it. 409 `not_in_world` and
+  `ui_unsupported` (a client that never said it can show it).
+
+**Safety (OURS).** Plain text only: a control character, a bidirectional override or isolate, or a
+line separator is refused, and nothing is markup. Every window starts with a fixed line in the
+client's own words and colour, "From the server. The game never asks for your password.", which
+no document can change. There is no password input.
+
+**The wire** (`docs/protocol/ui_hook.md`): `0x0140` hello (client, once after the login), `0x0141`
+menu, `0x0142` window (canonical JSON), `0x0143` close, `0x0144` HUD line, `0x0145` report
+(client). Reports are checked against the window the server sent; anything else is dropped.
+
+**Travel.** Windows and lines are kept through a teleport or a zone load; a new character entering
+on the session starts with none (the server closes the earlier one's).
+
+**The client.** `UiHookNet` (net), `ServerUi` on `HudPanels` (the menu's button in the alarm
+column with the archive's guide icon, the windows, the HUD lines) and `ServerWindow` (a
+`HudWindow` from the System window frame, as the built-in bot's window; the game's buttons, tabs,
+edit fields and scroll bars). A table draws ten rows at a time.
+
+**QA** (real client, real clicks and keys, against a lane server with prod's flags):
+
+- No tool: no button, the client received no hook message, and the server's packet counters show
+  the hello in and nothing out (`0x0141..0x0144` absent).
+- With the API: the menu's button and menu (four entries, two columns); a pick reported as
+  `ui_menu`; a window with every kind; typing into its input, picking a list row, switching tab,
+  picking a table row, pressing Join reported as `ui_action` with `inputs {"name":"Lions"}` and
+  `picks {"reward":1,"side":1}`; a replace kept the tab, the picks and the typed text; two HUD
+  lines, one counting down; a 200-row table; a `/goto` to Donwhang with both windows up kept them
+  and the countdown; the X reported `ui_closed`; DELETEs and an empty menu took the rest away.
+  Refusals seen live: `ui_unsupported` for a bot with no client, `not_in_world`, 400 `over_limit`
+  for 201 rows.
+- MEASURED: a 200-row window is built in 3 to 4 ms (Godot test, render box); with it open the
+  client held its 30 fps cap and a frame's process time stayed about 2 ms.
+- A first run showed the menu's four buttons drawn on top of one another (the layout's model
+  button has no size; the builder places a button by its definition's rect): fixed by measuring
+  the button's art first, with a test that the entries lie apart inside the view.
+
+UI and protocol only: no perf gate (nothing in the world's drawing changed).
+
+**OPEN.** The menu is kept in memory only (a restart forgets it; a tool puts it again at its
+start). Escape does not close a server window (the X does). In a cluster the hook reaches only
+characters on the process running the API. A filter that passes only known opcodes must pass
+`0x0140..0x0145` (`ui_hook.md`).
+
 ## Nine-hundred-and-forty-first round: the macro takes the ferry where the way on foot is long, finds far ways in about a second, and finds the next monster's way during the fight; oBot 0.2.3 (client only, OURS)
 
 The user reported that path finding and obstacle avoidance still needed work, that the macro sat
