@@ -10903,6 +10903,32 @@ func use_magic_hole(slot: int) -> String:
 	var done := DimensionHole.on_yes(item, slot, item_reuse_left, send, refuse)
 	return done
 
+# --- Round 933: a black 3D view or a lost graphics device (OURS) ----------------
+
+## The renderer advice box up (QA), or null.
+var renderer_advice_box: MsgBoxInif = null
+
+## BlackViewCheck's box (MsgBoxInif.Kind.RENDERER_ADVICE) with `lines`; Yes
+## calls `on_yes`, No `on_no`. Named RendererAdvice (OPENSRO_QA_INPUT's
+## `boxyes:RendererAdvice`).
+func open_renderer_advice_box(lines: Array, on_yes: Callable, on_no: Callable) -> MsgBoxInif:
+	if is_instance_valid(renderer_advice_box):
+		renderer_advice_box.close()
+	if _builder == null:
+		return null
+	var box := MsgBoxInif.new()
+	if not box.build_kind(_builder, MsgBoxInif.Kind.RENDERER_ADVICE, "RendererAdvice", "", "\n".join(PackedStringArray(lines))):
+		box.free()
+		return null
+	box.accepted.connect(func(_t: String) -> void: on_yes.call())
+	box.cancelled.connect(func() -> void: on_no.call())
+	add_child(box)
+	box.place_on(get_viewport_rect().size if is_inside_tree() else Vector2(1024, 768))
+	renderer_advice_box = box
+	_qa_print_buttons(box, str(box.name))
+	print("HudPanels: renderer advice box: %s" % " | ".join(PackedStringArray(lines)))
+	return box
+
 # --- Round 872: the Forgotten World timer reset (OURS) -------------------------
 
 ## The reset's confirm box up (QA), or null.

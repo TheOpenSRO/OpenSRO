@@ -7457,6 +7457,7 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 		_adopt_char_entry()
 		_initial_load_done = true
 		_report_loading_done()
+		_arm_black_view_check()
 		return
 	# Reuse the screen the caller put up (_ready and _on_change_zone_result
 	# both do, ahead of their centre cell, since round 562), else make one
@@ -7554,6 +7555,7 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 	# report, as FUN_0084c060 sends 0x3012 right after removing the screen's
 	# windows (READ, 0x84c0e5..0x84c208).
 	_report_loading_done()
+	_arm_black_view_check()
 
 ## After each of _drain_initial_load's awaits: whether drain `gen` has to
 ## stop -- out of the tree (round 558's drop), or a newer drain has taken the
@@ -19019,6 +19021,14 @@ func _update_blob_shadow() -> void:
 ##                          camera's frustum (_qa_objects_report, round 643)
 ##   OPENSRO_QA_DEBUG=1    open the debug panel (Shift+F3) as soon as the first
 ##                          region has loaded, so a render shows it
+##   OPENSRO_QA_BLACKVIEW=force | measure:<s>  (round 933) the black view
+##                          check (BlackViewCheck): `force` takes the black
+##                          verdict whatever the frames say (they are still
+##                          measured), so the notice and the advice box come
+##                          up on a box that draws fine; `measure:<s>` logs a
+##                          `BLACKVIEW measure` line every <s> seconds and acts
+##                          on nothing. OPENSRO_QA_PREV_LOG=<file> is read as
+##                          the previous session's log (the device-lost advice)
 ##   OPENSRO_QA_ZONE=z     after the first region loads, reload assets for
 ##                          this zone -- accepts the zone box's own
 ##                          `x/y@localX,localZ` form. Reproduces a real
@@ -28817,6 +28827,43 @@ func _run_ground_probe(mode: String = "full") -> PackedStringArray:
 		"connected": NetClient.is_connected_to_server(),
 		"zone": _current_zone_name,
 	})
+
+## Round 933 (OURS): the black 3D view check (BlackViewCheck), armed once per
+## process when a world entry's load is over. Its verdict puts a system line
+## and the renderer advice box up; nothing changes without the player's Yes.
+var _black_view: BlackViewCheck = null
+
+func _arm_black_view_check() -> void:
+	if not BlackViewCheck.should_arm() or not is_inside_tree():
+		return
+	var check := BlackViewCheck.new()
+	check.name = "BlackViewCheck"
+	check.can_sample = func() -> bool:
+		return is_inside_tree() and _initial_load_done and _loading_screen == null and player != null
+	check.finished.connect(_on_black_view_finished)
+	add_child(check)
+	_black_view = check
+	check.run()
+
+func _on_black_view_finished(result: Dictionary) -> void:
+	var advice := str(result.get("advice", ""))
+	if advice == "" or not is_inside_tree():
+		return
+	_log_system(str(BlackViewCheck.NOTICE_LINES[advice]))
+	if _hud_panels != null:
+		_hud_panels.open_renderer_advice_box(BlackViewCheck.BOX_LINES[advice], _on_renderer_advice_yes, _on_renderer_advice_no)
+
+## The advice box's Yes: Compatibility recorded for the next start.
+func _on_renderer_advice_yes() -> void:
+	var line := BlackViewCheck.record_compatibility()
+	print("%s: the player chose Compatibility -- %s (override %s now records %s)" % [BlackViewCheck.PREFIX, line,
+		RendererChoice.override_path(), RendererChoice.chosen() if RendererChoice.chosen() != "" else "nothing"])
+	_log_system(line)
+
+## The advice box's No: nothing recorded; the way there is named again.
+func _on_renderer_advice_no() -> void:
+	print("%s: the player declined the Compatibility renderer" % BlackViewCheck.PREFIX)
+	_log_system(BlackViewCheck.NO_LINE)
 
 ## /where: zone, region y/x, local and world coordinates, walkable height.
 func _where_report() -> PackedStringArray:
