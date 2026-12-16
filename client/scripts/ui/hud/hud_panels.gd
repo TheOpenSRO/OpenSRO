@@ -5644,6 +5644,20 @@ func _add_system_bot_button(window: HudWindow) -> bool:
 ## Opens the Bot window (the System menu's row), building it the first
 ## time. Null when there is no built-in bot.
 func open_bot_window() -> BotWindow:
+	if _ensure_bot_window() == null:
+		return null
+	if not _bot_window.visible:
+		_bot_window.show()
+		UiSounds.window_toggled(true, _interface_shown(), "bot window")
+	_bot_window.move_to_front()
+	return _bot_window
+
+## Use the Macro editor's validation and save path without opening it.
+func set_map_training(point: Vector2i) -> void:
+	var window := _ensure_bot_window()
+	system_notice.emit(window.set_training_place(point) if window != null else "Macro is unavailable.")
+
+func _ensure_bot_window() -> BotWindow:
 	if bot_builtin == null:
 		return null
 	if _bot_window == null:
@@ -5663,10 +5677,6 @@ func open_bot_window() -> BotWindow:
 		window.closed.connect(func() -> void:
 			UiSounds.window_toggled(false, _interface_shown(), "bot window (X)"))
 		_bot_window = window
-	if not _bot_window.visible:
-		_bot_window.show()
-		UiSounds.window_toggled(true, _interface_shown(), "bot window")
-	_bot_window.move_to_front()
 	return _bot_window
 
 ## The Bot window when it is on screen, else null.

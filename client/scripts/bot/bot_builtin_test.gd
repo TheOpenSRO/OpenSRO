@@ -48,6 +48,7 @@ func _run() -> void:
 	_test_stats()
 	_test_alerts()
 	_test_going()
+	_test_map_trip()
 	await _test_window()
 	OBotLibrary.override = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
@@ -323,6 +324,37 @@ class FakeHunter:
 		return "going to the hunting area %s" % name
 	func areas() -> PackedStringArray:
 		return PackedStringArray(["Mangyangs\t6811\t1197\t40\t10\t20"])
+
+func _test_map_trip() -> void:
+	_setup()
+	var goer := FakeGoer.new()
+	goer.ready = false
+	_b.make_bot = func() -> Object: return goer
+	_b.save_profile("[hunt]\n")
+	_b.map_go_to(Vector2i(40, 20))
+	_check(_b.state == BotBuiltin.State.ASKING and goer.asked.is_empty(), "map travel asks the server first")
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_b.map_go_to(Vector2i(-42, 35))
+	_check(goer.start_args[0] == "" and goer.asked.is_empty(), "travel-only ignores the saved hunt and waits for readiness")
+	goer.ready = true
+	_b.poll(_now)
+	_b.poll(_now + 1)
+	_check(goer.asked == [["place", -42.0, 35.0]], "only the latest map order, exactly once")
+	goer.words = "there"
+	_b.poll(_now + BotBuiltin.STATS_EVERY_MS)
+	_check(not _b.is_busy() and goer.stops == 1 and _b.read_profile() == "[hunt]\n", "temporary run ends with the saved profile untouched")
+	_on()
+	_b.map_go_to(Vector2i(31, -21))
+	_check(goer.start_args[0] == "[hunt]\n" and goer.asked.back() == ["place", 31.0, -21.0], "on: existing macro takes the order")
+	goer.words = "there"
+	_b.poll(_now + 3000)
+	_check(_b.is_on(), "map arrival keeps a running macro on")
+	_b.turn_off()
+	_b.map_go_to(Vector2i(10, 10))
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 2, 1])))
+	_check(not _b.is_busy(), "server refusal cancels the map request")
+	_b.turn_off()
+	_teardown()
 
 ## Round 928: going somewhere through the library; the journey read and told.
 func _test_going() -> void:

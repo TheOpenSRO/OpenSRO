@@ -92,6 +92,7 @@ func _run() -> void:
 	await _test_swap()
 	await _test_potion_tab()
 	await _test_hunt_tab()
+	await _test_training_place()
 	await _test_skills()
 	await _test_other_tabs()
 	await _test_blocked()
@@ -487,6 +488,22 @@ func _test_potion_tab() -> void:
 		"saved while off: kept for the switch, not written (%s)" % _win.macro_note())
 	_box("potion").button_pressed = true
 	_check(int(_saved()["potions"]["mana_below"]) == 25, "and the switch on writes them")
+	_teardown()
+
+func _test_training_place() -> void:
+	_setup()
+	_write({"hunt":{"area":{"x":1,"z":10,"radius":500},"monsters":"Wolf"},"loot":{}})
+	await _open()
+	_win.hide()
+	_panels.call("set_map_training", Vector2i(-32, 45))
+	_check(_saved() == {"hunt":{"area":{"x":-32,"y":45,"radius":50},"monsters":"Wolf"},"loot":{}},
+		"training place keeps settings and converts a world radius to minimap units")
+	_check(not _b.is_busy() and not _win.visible, "setting a training place starts nothing")
+	var before := _disk()
+	_b.editor_loaded = true
+	_b.editor_text = "draft"
+	_panels.call("set_map_training", Vector2i(7, 8))
+	_check(_disk() == before and _b.editor_text == "draft", "an unsaved edit blocks the map save")
 	_teardown()
 
 func _test_hunt_tab() -> void:

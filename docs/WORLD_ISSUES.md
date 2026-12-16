@@ -7483,6 +7483,32 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifty-second round: Go Here and Set Training Place on the map (client only, OURS)
+
+A click on open ground offers Go Here. Right-click offers that and Set Training
+Place. The viewport converts the scrolled canvas pixel back to the minimap's X
+and Y using the displayed map's own bounds and scale. A drag opens nothing.
+Map links retain their left click. The choices are absent in dungeons, while
+choosing a return teleport, and without the built-in library.
+
+Go Here reuses an active macro. From off it asks the server first and gives
+the library an empty profile, so none of the saved behaviours start. The latest
+point waits for the library to finish loading. Arrival, failure or Stop ends
+that temporary session. The usual server policy and bridge exclusion apply.
+
+Set Training Place uses the Macro page's checked save without starting a trip.
+It enables Auto-Hunt for the next start, reuses the radius (converting world
+units when needed), and defaults to 30 minimap units. It refuses to overwrite a
+Profile draft or an open settings form. An active macro keeps its current run.
+
+Checks on the render box: all scripts and scenes loaded. All 477 suites
+passed, including mouse input on scrolled and local maps, a drag that returns
+to its start, delayed readiness, replacing an order, server refusal, a running
+macro and a draft profile. A separate input check with the game files and
+oBot 0.2.5 saved the clicked centre, then issued the walk to that same place
+with hunting off and stopped after arrival. The server answer and player
+movement were simulated. No changes to world drawing or movement code.
+
 ## Nine-hundred-and-fifty-first round: the macro no longer goes from town to town when no walk leads to its goal, finds long walks, and hunts where a Go-to took it: oBot 0.2.5 (client only, OURS)
 
 **The report (v0.1.713).** Sent to a place by Donwhang, the character got there, then "ran
