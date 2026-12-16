@@ -7483,6 +7483,118 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-forty-fifth round: a live berserk read gives the stored orbs, the murder keeper starts when the penalty ends, and a berserk refused in the arrival's protection no longer says "not full yet" (lane O, server and client)
+
+Three small follow-ups from rounds 931, 940 and 944. Labels: READ (`s:` the server binary, `c:` the
+client), MEASURED (this server and client, real input), OURS, OPEN. Base `8c96de63`.
+
+**1. The live berserk read (round 944's OPEN; the API is OURS).**
+
+- **Cause.** `GET /v1/characters/{name}` took a live character's `berserk.orbs` and `berserk_orbs`
+  from the berserk tracker (`Tracker.Charges`). The tracker takes a character's count from the
+  store only the first time the game changes or uses its orbs (`EnsureSeeded`), and it forgets the
+  character at every disconnect (`Forget`), so from each login until the first kill, potion, `/hwan`
+  or Tab the read said 0 while the character held its stored count. `/v1/players`' `berserk` is a
+  running berserk (`Tracker.Active`); an activation always seeds first, so it was right.
+- **Fix.** `Tracker.Peek` says whether the tracker holds the count; when it does not, the read
+  answers the stored count (clamped 0..5 as the seeding clamps it), which every orb change seeds
+  from. The read changes nothing (`control.LiveBerserk.Unseen`, `session.liveFields931`).
+  `docs/CONTROL_API.md` says so.
+- **Test.** `session.TestControl945BerserkReadUnseeded` (the real control server over HTTP on a
+  world with two characters): an unseeded character with 4 stored reads 4 and stays unseeded; a
+  seeded one reads the tracker's count over a stale row. On the base it reads 0: FAIL.
+
+**2. The PenaltyKeeper (round 944's OPEN "a `total` set alone gives no live keeper").**
+
+- **What the game does (READ).** TotalPK's setter `s:0x4eafd0` clamps 0..15, stores, sends 0x30D3
+  and starts nothing. The keeper (the timed job `s:0x655be0(2, 0, 0x2a300)`, `s:0x4eaf42`) is
+  started only by the penalty setter `s:0x4eae70`, and only when its result is **0** with TotalPK
+  above 0: `cmp [chardata+0xb4],0; jne s:0x4eaf7e` at `s:0x4eaed0` sends a positive result straight
+  to the murderer state and the 0x30CD. So a murder starts no keeper; it starts when the penalty
+  has been worked off. At login (`s:0x4e1120`) a penalty is the murderer state and no keeper is
+  looked for; with no penalty and TotalPK above 0 the keeper must exist (`s:0x656570` looks for job
+  kind 2), and when it does not the server logs "record empty", sets the penalty to 1
+  (`s:0x4e123b mov ecx,1`, `s:0x4f95a0`) and the murderer state.
+- **Cause.** Round 897 read `s:0x4eae70` as "if TotalPK > 0, start the keeper" and started it at the
+  murder, so TotalPK began to fall (48 h online later) while the murderer still had his penalty;
+  and a TotalPK changed alone never got one until the next login.
+- **Fix.** `pvp.KeeperAfter` holds the game's rule for the PK book (`pkChange`) and the control
+  API's plan (`control944.go`): no keeper while the penalty lasts, a new one when the penalty comes
+  to 0 with TotalPK above 0, a running one goes on, none without TotalPK. A `total` set through the
+  API with no penalty and no keeper gets one at once, in the world or in the stored record (the game
+  never leaves a TotalPK without its keeper once the penalty is 0; OURS, as the API is). A login
+  with a penalty starts no keeper (READ); a login with no penalty and no keeper still gets a new one
+  (OURS: the original's "record empty" makes the character a murderer with penalty 1 instead).
+  `docs/protocol/pvp.md` and `docs/CONTROL_API.md` are corrected.
+- **Tests.** `session.TestPK945KeeperStartsWhenThePenaltyEnds` (a murder: no keeper; the monster
+  kills that work the penalty off: none until the last, then 172800, saved; a second murder and its
+  end leave the running keeper alone), `TestPK945KeeperAfter` (the rule's table),
+  `TestControl945KeeperFromTheAPI` (over HTTP: `total` alone starts it at once and the read shows it;
+  a murderer has none, `"state": "neutral"` starts it; the stored record for a character not in the
+  world, none while a stored penalty lasts). `TestPKLoginAndSave` and `TestControl944PK` now expect
+  no keeper for a murderer. On the base all five FAIL (the keeper at the murder; none for `total`
+  alone).
+
+**3. A berserk refused in the arrival's protection (round 940's OPEN).**
+
+- **The codes (READ).** `GObjPC_HandleBerserkMsg` (`s:0x515b30`) answers 0xB0A7 `{2, u16 code}`:
+  1 fewer than five orbs (`s:0x515c09`), 3 a berserk running or body mode 3/4 (`s:0x515bd4`), 4 the
+  arrival's body mode 2 (`s:0x515b6d`), 5 body mode 6/7 (`s:0x515bcc`). The client's 0xB0A7 handler
+  (`c:0x8a7a20`) shows the code under category 0x1a (`FUN_00778190(0x1a, code)`), whose case
+  (`c:0x7baf3e`) shows **no line** for 1 to 4 (`c:0x7baf51` -> `c:0x7b913a`) and
+  `UIIT_STT_EU_BAN_TRANS_HAWN` for 5 (`c:0x7baf60`). So the original says nothing when the gauge is
+  not full either; OpenSRO's "The berserk gauge is not full yet." is OURS.
+- **Cause.** The server refused a berserk in the protection with the plain six-byte reply, the same
+  as an empty gauge, so the client said "not full yet" with five orbs.
+- **Fix.** The reply carries the code 4 after its six bytes (`BerserkErrProtected`, round 940's
+  trailing code). The client words the codes as category 0x1a does (`ErrorText.berserk_line`): no
+  line for 1 to 4, the archive's `UIIT_STT_EU_BAN_TRANS_HAWN` for 5, the OURS "not full yet" for a
+  reply with no code, nothing of its own for a rule's 0xF934. A client from round 940 on already
+  shows nothing for a code it does not know, so an older client with this server shows nothing too.
+- **Tests.** `session.TestBerserk945ProtectedCode` (the reply in the protection: 8 bytes, code 4,
+  the orbs kept, no berserk; on the base 6 bytes, code 0: FAIL) and the client suite
+  `berserk_line945_test.gd` (the decode with code 4, no line for 1 to 4 and 0xF934, the empty
+  gauge's line for none, nothing for 5 without the archive's table).
+
+**QA on a lane server** with prod's flags (`-full-map`, `-persist-position`, the dead state,
+monster AI, battle and aggro, navmesh, the game world, the region and magic option tables,
+`-test-items-npc`) and the real client (Forward+, 1280x720, real time), once with the base's server
+and client and once with this branch's. A GM character entered, went to a field spot and left; a
+`PATCH` while it was out stored 5 orbs (`changes` berserk.orbs 0 -> 5, `source: stored`). It entered
+again while the API read it every 0.5 s, and its own Tab was pressed every 10 frames from frame 90
+(32 presses), first inside the arrival's 6 s protection, then after it.
+
+| | Base | This branch |
+|---|---|---|
+| API reads from the entry to the first Tab | 7 reads, `berserk {orbs 0}`, `berserk_orbs 0` (the replies meanwhile carried gauge 100) | `berserk {orbs 5}`, `berserk_orbs 5` from the first live read |
+| API after the first Tab | 5 (the Tab's handler seeded the tracker) | 5 |
+| Tabs inside the protection | 24 replies `activated false, gauge 100, active false, code 0x0`, each with "The berserk gauge is not full yet." in the system list | 24 replies `... code 0x4`, no line |
+| The first Tab after the protection | "Berserk!", then `{orbs 0, active true}` | the same |
+
+The frames at frame 180 show the base's six "not full yet" lines in the system list and none on
+the branch.
+
+The keeper through the API on the same server, two partybots in the world:
+
+| | Base | This branch |
+|---|---|---|
+| `total` set to 2 alone | `keeper_seconds` 0 | 172800, falling |
+| `penalty` 1200 and `total` 1 | murderer, `keeper_seconds` 172800, falling | murderer, 0 |
+| then `"state": "neutral"` | neutral, the running keeper | neutral, 172800, falling |
+
+**Gates.** `go build ./...`, `go vet ./...` and `go test ./...` pass. Godot `check` ALL LOAD (1235
+scripts); `tests` 476 suites, 0 failing. The client change is a line of the system list, not world
+drawing: no perf gate.
+
+**OPEN.**
+
+- Whether the original's second keeper insert (`s:0x655be0` while a keeper runs, when a penalty
+  comes to 0 again) restarts the count or fails was not read; OpenSRO lets the running keeper go on.
+- A login with TotalPK, no penalty and no keeper: the original makes a murderer with penalty 1
+  ("record empty"); OpenSRO starts a keeper (OURS, kept: in OpenSRO that state can only come from
+  its own bookkeeping, not from play).
+- Code 5 (body modes 6 and 7) is never sent: OpenSRO does not model those modes.
+
 ## Nine-hundred-and-forty-fourth round: the control API changes a character's title, murder record, berserk orbs and buffs (server only, OURS)
 
 Round 931 gave the control API's reads a character's title, berserk, murder record and buffs; this

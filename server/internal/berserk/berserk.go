@@ -514,6 +514,17 @@ func (t *Tracker) Charges(characterID int64) int {
 	return t.charges[characterID]
 }
 
+// Peek is Charges with whether the tracker holds the character's count yet
+// (EnsureSeeded, or any change since). Unseen, the stored count is the real
+// one: every path that changes the orbs seeds first. A read takes it from
+// the store instead of seeding (round 945), so reading changes nothing.
+func (t *Tracker) Peek(characterID int64) (count int, seen bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	count, seen = t.charges[characterID]
+	return count, seen
+}
+
 // Gauge returns the wire value the HUD expects (0..Max): Charges scaled so
 // that orb i lights at gauge >= (i+1)*Max/Orbs.
 func (t *Tracker) Gauge(characterID int64) int {

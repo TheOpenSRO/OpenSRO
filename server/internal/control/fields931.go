@@ -38,6 +38,11 @@ type SkillReader interface {
 type LiveBerserk struct {
 	// Orbs are the orbs held, 0..5 (the engine's RemainHwanCount).
 	Orbs int
+	// Unseen is a character whose count the tracker does not hold yet (it
+	// is seeded from the store the first time the game changes or uses the
+	// orbs): Orbs is then not known here, and the answer gives the stored
+	// count (round 945).
+	Unseen bool
 	// Active is a berserk running now; Remaining its time left.
 	Active    bool
 	Remaining time.Duration
@@ -140,8 +145,14 @@ func (s *Server) fields931(ctx context.Context, ch *character.Character, out *Ch
 		return nil
 	}
 	if b := lv.Berserk; b != nil {
-		out.Berserk = &BerserkJSON{Orbs: b.Orbs, Active: b.Active, RemainingMs: b.Remaining.Milliseconds()}
-		out.BerserkOrbs = b.Orbs
+		orbs := b.Orbs
+		if b.Unseen {
+			// Round 945: not seeded yet, so the stored count is the live
+			// one (clamped as the seeding clamps it).
+			orbs = min(max(ch.HwanCount, 0), 5)
+		}
+		out.Berserk = &BerserkJSON{Orbs: orbs, Active: b.Active, RemainingMs: b.Remaining.Milliseconds()}
+		out.BerserkOrbs = orbs
 	}
 	if lv.JobSuit != 0 {
 		n := JobSuitName(lv.JobSuit)

@@ -276,11 +276,11 @@ func TestControl944PK(t *testing.T) {
 		t.Fatalf("Aria sees Bram's 0x30BF % x", p.Data)
 	}
 	// A penalty set makes a murderer, as the game's setter does; the keeper
-	// starts with it.
+	// waits for the penalty's end (round 945, pvp.KeeperAfter).
 	if _, ch = a.ok("Bram", `{"pk":{"penalty":{"set":1200},"total":{"set":1}}}`); ch["pk.state"] == nil || ch["pk.state"].([]any)[1] != "murderer" {
 		t.Fatalf("the state the penalty leaves: %v", ch)
 	}
-	if _, keeper, state, _ := pkBookOf(w.bram); state != pvp.StateMurderer || keeper != pvp.KeeperSeconds {
+	if _, keeper, state, _ := pkBookOf(w.bram); state != pvp.StateMurderer || keeper != 0 {
 		t.Fatalf("Bram's book: state %d keeper %d", state, keeper)
 	}
 	// TotalPK to 0: no keeper.

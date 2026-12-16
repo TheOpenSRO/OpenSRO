@@ -33,7 +33,10 @@ func jobSuitOf(characterID int64) byte { return jobStateNow(context.Background()
 // liveFields931 adds the round's world state to lv.
 func liveFields931(lv *control.LiveCharacter, characterID int64, now time.Time) {
 	if t := controlZerk.Load(); t != nil {
-		b := control.LiveBerserk{Orbs: t.Charges(characterID)}
+		// Round 945: a character the tracker has not seeded yet reads its
+		// stored count (control fills it in); before, it read 0.
+		n, seen := t.Peek(characterID)
+		b := control.LiveBerserk{Orbs: n, Unseen: !seen}
 		if until := t.ActiveUntil(characterID); now.Before(until) {
 			b.Active, b.Remaining = true, until.Sub(now)
 		}

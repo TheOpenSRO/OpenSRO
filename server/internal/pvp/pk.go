@@ -18,7 +18,8 @@ const (
 	RelationSeconds = 20
 	// KeeperSeconds is the PenaltyKeeper's countdown (s:0x4eae70 ->
 	// s:0x655be0(2, 0, 0x2a300)): 172800 one-second ticks of the PC's
-	// PeriodicUpdate, 48 h of time in the world.
+	// PeriodicUpdate, 48 h of time in the world. It starts when the penalty
+	// ends (KeeperAfter).
 	KeeperSeconds = 172800
 )
 
@@ -78,6 +79,30 @@ func (c *Counters) AddTotal(delta int) bool {
 // (0x30CD penalty, 0x30CE daily, 0x30D3 total).
 type Changed struct {
 	Penalty, Daily, Total bool
+}
+
+// KeeperAfter is the PenaltyKeeper's seconds left after a step that moved ch
+// and left the counters at c, keeper being what it had (0 none).
+//
+// READ s:0x4eae70: the penalty setter starts the keeper (s:0x655be0(2, 0,
+// 0x2a300), s:0x4eaf42) only when its result is 0 and TotalPK is above 0
+// (`cmp [chardata+0xb4],0; jne` at s:0x4eaed0 skips it for a positive
+// penalty, which is the murderer state alone). TotalPK's own setter
+// (s:0x4eafd0) clamps, stores and sends 0x30D3, and starts nothing. So a
+// murder starts no keeper; the keeper starts when the penalty is worked
+// off, and a keeper already running goes on (whether the original's second
+// insert restarts it is OPEN). A step that moves TotalPK alone with no
+// penalty and no keeper (only the control API's, OURS) gets one as well:
+// the game never leaves a TotalPK without its keeper once the penalty is 0
+// (s:0x4e1120 calls that "record empty"). No TotalPK, no keeper.
+func KeeperAfter(c Counters, keeper int, ch Changed) int {
+	if c.Total < 1 {
+		return 0
+	}
+	if (ch.Penalty || ch.Total) && c.Penalty == 0 && keeper <= 0 {
+		return KeeperSeconds
+	}
+	return keeper
 }
 
 // DailyCredit is the kill credit's DailyPK rise (s:0x4e2037..0x4e2081): 1,
