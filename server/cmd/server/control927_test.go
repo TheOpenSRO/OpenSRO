@@ -54,4 +54,14 @@ func TestControl927RealServer(t *testing.T) {
 	if bl["region"] != al["region"] || !near(bl["x"], al["x"].(float64)) || !near(bl["y"], al["y"].(float64)) || !near(bl["z"], al["z"].(float64)) {
 		t.Fatalf("Bram at %v, Aria at %v", bl, al)
 	}
+	// GET /v1/players lists the same local for her.
+	m = s.must("GET", "/v1/players", "")
+	ps, _ := m["players"].([]any)
+	if len(ps) != 1 {
+		t.Fatalf("players %v", m)
+	}
+	pl, _ := ps[0].(map[string]any)["local"].(map[string]any)
+	if pl == nil || pl["region"] != al["region"] || !near(pl["x"], al["x"].(float64)) || !near(pl["z"], al["z"].(float64)) {
+		t.Fatalf("the players' local %v, the read's %v", pl, al)
+	}
 }

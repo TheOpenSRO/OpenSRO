@@ -57,8 +57,8 @@ func regionIDAt(zone string, x, z float64) int {
 	return 0
 }
 
-// eventLocal is a point in hub's zone as an event's "local" (round 927):
-// worldmap.LocalOf, what PATCH /v1/characters/{name} takes back as its
+// eventLocal is a point in hub's zone as the control API's "local" (round
+// 927): worldmap.LocalOf, what PATCH /v1/characters/{name} takes back as its
 // position. nil inside an instance (the write sends a character into the
 // open world only) and for a zone with no frame; no y when hasY is false
 // (a field monster's height is the client's terrain, not kept here).
@@ -74,6 +74,11 @@ func eventLocal(hub *world.Hub, zone string, x, y, z float64, hasY bool) *worldm
 		l.Y = nil
 	}
 	return &l
+}
+
+// playerLocal is a player's eventLocal, in the hub its session is in.
+func playerLocal(e world.Entity) *worldmap.Local {
+	return eventLocal(sessionHub(e.Session), e.Zone, e.Pos.X, e.Pos.Y, e.Pos.Z, true)
 }
 
 // monsterLocal is a monster's eventLocal: its height only where it stands
@@ -176,10 +181,8 @@ func publishPvPKill(killer, victim world.Entity, code string, victimMurderer boo
 	e.SetPos(victim.Zone, regionIDAt(victim.Zone, victim.Pos.X, victim.Pos.Z), victim.Pos.X, victim.Pos.Z)
 	// Round 927: the victim's point, else the killer's (one in a place a
 	// write cannot send a character to).
-	for _, who := range []world.Entity{victim, killer} {
-		if e.Local = eventLocal(sessionHub(who.Session), who.Zone, who.Pos.X, who.Pos.Y, who.Pos.Z, true); e.Local != nil {
-			break
-		}
+	if e.Local = playerLocal(victim); e.Local == nil {
+		e.Local = playerLocal(killer)
 	}
 	if victimMurderer {
 		e.Action = "victim_murderer"

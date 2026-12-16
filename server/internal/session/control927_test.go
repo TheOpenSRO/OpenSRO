@@ -99,6 +99,17 @@ func TestControl927LocalRoundTrip(t *testing.T) {
 	edgeWest := worldmap.Local{Region: jangan, X: 1919.75, Z: 3.25}
 	patch(w.aria, "Aria", asPosition(edgeWest))
 	sameLocal927(t, "Aria at the edge", liveLocal(), edgeWest, 12.5)
+	// GET /v1/players lists the same point.
+	listed := false
+	for _, p := range ControlPlayers(w.hub, w.online) {
+		if p.CharacterID == w.aria {
+			sameLocal927(t, "Aria in the players", p.Local, edgeWest, 12.5)
+			listed = true
+		}
+	}
+	if !listed {
+		t.Fatal("Aria is not in the players")
+	}
 
 	// Her read local sent back unchanged for Cyra, who is not in the world.
 	patch(w.cyra, "Cyra", asPosition(*liveLocal()))

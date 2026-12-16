@@ -29,7 +29,7 @@ func ControlPlayers(hub *world.Hub, online *OnlineAccounts) []control.Player {
 			continue
 		}
 		p := control.Player{Name: e.Name, CharacterID: e.CharacterID, Level: e.Level, Zone: zoneLabelOf(e),
-			Region: regionOf(e), X: e.Pos.X, Z: e.Pos.Z, Device: "-"}
+			Region: regionOf(e), X: e.Pos.X, Z: e.Pos.Z, Local: playerLocal(e), Device: "-"}
 		p.AccountID, _ = AuthenticatedAccountID(e.Session)
 		p.Account, _ = AuthenticatedUsername(e.Session)
 		if info, ok := online.Info(p.AccountID); ok {

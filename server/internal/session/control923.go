@@ -29,14 +29,10 @@ func ControlLive(hub *world.Hub) func(characterID int64) (control.LiveCharacter,
 			if p, ok := placeOf(e.Session); ok && p.zone != "" {
 				zone = p.zone
 			}
+			// Round 927: Local is the region-local point PATCH takes back
+			// as its position (playerLocal; none inside an instance).
 			lv := control.LiveCharacter{Zone: zone, Region: regionOf(e), X: e.Pos.X, Y: e.Pos.Y, Z: e.Pos.Z, Level: e.Level,
-				Dead: e.Life == world.LifeDead}
-			// Round 927: the region-local point PATCH takes back as its
-			// position; none inside an instance, where the write cannot
-			// send a character (it warps into the open world).
-			if l, ok := entityLocal(e); ok && instanceOf(sessionHub(e.Session)) == nil {
-				lv.Local = &l
-			}
+				Dead: e.Life == world.LifeDead, Local: playerLocal(e)}
 			if t := carriedMana.Load(); t != nil {
 				lv.MP, lv.HasMP = t.Peek(characterID)
 			}
