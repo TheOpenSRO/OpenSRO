@@ -7483,6 +7483,36 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifty-first round: the macro no longer goes from town to town when no walk leads to its goal, finds long walks, and hunts where a Go-to took it: oBot 0.2.5 (client only, OURS)
+
+**The report (v0.1.713).** Sent to a place by Donwhang, the character got there, then "ran
+back and teleported to hotan and back a bunch of times".
+
+**Read from the player's client log** (the `BOT:` lines round 948 added): the Go-to ended at
+its place; the hunt then ordered the trip to the profile's hunting area (X -1636, Y 1905); from
+Hotan no walk there was found and the character took Hotan to Samarkand, back, to Donwhang, to
+Jangan, to Hotan, and on, never walking. Each arrival planned anew with no memory of the points
+the order had been to, and each hop passed 0.2.4's rule (land within three times the distance).
+
+**Fixed in oBot 0.2.5, pinned here** (`native/obot.pin`; interface 1, unchanged; no client
+script changes):
+- an order plans no teleport to or from a point it has been through; where no walk leads to
+  the goal the next teleport must land nearer it; with nothing left the order ends "no way
+  leads there" and the character stays;
+- the way-finder tries a bounded 40-unit search toward the goal first on a trip longer than a
+  region. Measured with the game's files: Hotan's teleport to the player's hunting area, none
+  found in 13 s before, 80 points in 0.6 s now;
+- by the player's decision, the place a Go-to arrives at becomes the hunting area when hunting
+  is on (the profile's radius; the file is not changed), and the character stays there when it
+  is not.
+
+**OPEN.** Some long walks are still not found, and a failed search takes seconds. After "no
+way leads there" the bot moves the character no more, hunting included, until the order is
+stopped or another given. Not run: the report's trip in a client.
+
+QA: `native/build.sh` and `native/build_obot.sh` (the library says "oBot 0.2.5"); Godot
+`check` and `tests` on the render box: ALL LOAD, and 477 suites with none failing.
+
 ## Nine-hundred-and-forty-eighth round: a walk the macro asks under a roof stays on the ground; a refused teleport is asked again and no plan goes round and back, oBot 0.2.4; the macro's lines are in the client's log (client only, OURS)
 
 **The report.** A player sent the macro from Jangan to a place just outside Donwhang (X 3546,
