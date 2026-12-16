@@ -7483,6 +7483,87 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-forty-fourth round: the control API changes a character's title, murder record, berserk orbs and buffs (server only, OURS)
+
+Round 931 gave the control API's reads a character's title, berserk, murder record and buffs; this
+round makes them writable on `PATCH /v1/characters/{name}` (`characters.write`), with round 924's
+shapes, checks, `changes`, audit and events. The API is OURS: the original has no such API. Each
+change goes the game's own way, so the player and those in view see it at once
+(`docs/CONTROL_API.md`, "Writes").
+
+**What changed** (`server/internal/control/writes944.go`, `server/internal/session/control944.go`):
+
+- `hwan_level` (0 to 255, `set` or `add`) and `custom_title`. READ, the server's hwan level update:
+  CGObjChar::UpdateHwanLevel (s:0x4a9f40) stores the byte on the object, GObjPC::FUN_004a9e20
+  checks it against the title table and writes the row's title (dirty bit 0x2000), and
+  GObjPC::FUN_004a9f70 sends 0x30DF `{u32 uid, u8 level}` through the view send (FUN_00484d90). The
+  change stores the title and, in the world, sends 0x30DF to the character and everyone in view; a
+  custom title (level 255) sends its text first (0x01A8, OURS, as the scroll does). 255 alone keeps
+  the custom text the character has; `custom_title` with another level is a 400.
+- `pk` `{daily, total, penalty, state}`. Bounds READ (DailyPK and TotalPK 0..15, PKPenaltyPoint
+  0..200000). In the world the counters go through the PK book (`pkChange`): 0x30CD, 0x30CE, 0x30D3
+  to the player, the keeper and the save, and the state the penalty setter leaves (READ s:0x4eae70:
+  a penalty above 0 is a murderer; none is an assaulter while the relation map holds anyone, else
+  neutral; a dead character keeps its state). `"state": "neutral"` clears a murderer or an
+  assaulter as the penalty's end does: penalty 0, the relation map emptied as a revive empties it
+  (READ GObjPC::Revive s:0x4df290), then the state setter's 0x30BF kind 7 to the player and the view
+  (s:0x4e2940). Offline the stored record changes; the state exists only in the world (409
+  `not_in_world`).
+- `berserk.orbs` (0 to 5). READ GObjPC::AddHwanCount (s:0x4e4d00): clamped 0..5, no gain while a
+  berserk runs, 0x304E `{4, count}` to the player alone. The change stores `hwan_count` and sets the
+  tracker under its berserk turn (the notifier sends 0x304E); raising it while a berserk runs is 409
+  `berserk_active`.
+- `buffs` `{"remove": [skill_id, ...]}` or `{"clear": true}`, in the world only (409
+  `not_in_world`). Each buff ends as an expiry or a cancel ends it: the buff end (OpBuffEnd, the
+  retail 0xB072's) to the owner's view with the speed again. A skill with no buff running refuses
+  the whole change (409 `buff_not_active`). An item's skill job ended is forgotten, as the player's
+  cancel forgets it. `clear` first kept an item's running skill job, as a death does; the QA below
+  MEASURED that it then left a speed drug running, so `clear` ends every buff (OURS).
+- `changes` names `hwan_level`, `custom_title`, `pk.daily`, `pk.total`, `pk.penalty`, `pk.state`,
+  `berserk.orbs` and `buffs` (skill ids before and after), only for the fields the change named.
+  `values` gains the same fields as round 931's read. The memory store's PK and orb writes now undo
+  with the transaction (`character.MemStore.SetPK`, `SetHwanCount`), as the database's do.
+
+**Tests.** `control.TestControl944CharacterFieldsForm` (JSON through HTTP: what reaches the hook,
+every 400 naming the field, a request_id applied once, the 409 codes passed through and audited, no
+token in the log); `session.TestControl944Title`, `TestControl944PK`, `TestControl944Berserk`,
+`TestControl944Buffs`, `TestControl944AllOrNothing` (the real control server over HTTP on a world
+with two clients: the 0x30DF and 0x01A8 seen by the other client, the counters' messages and the
+state cleared to both, an assaulter cleared, 0x304E kind 4 and a berserk then available, the buff
+end to both with its token, a skill job's buff cleared and forgotten, an offline character's stored
+record, nothing changed when one field is refused, the event and the audit line, the read agreeing);
+`cmd/server TestControl944RealServer` (the real binary: a live and an offline character, the
+client's 0x30DF, 0x304E and 0x30CD, the stored writes, `not_in_world`).
+
+**QA on a lane server** (prod's flags), MEASURED: the real client (Qa944, a GM) at a field spot
+used a speed drug with its own right click; a partybot beside it (Bot944, `-watch-buffs`) was the
+second player. At each of the client's snaps the next PATCH went out:
+
+| Step | The game (client scene, second player's wire) | API |
+|---|---|---|
+| Bot944 `custom_title` "Lane Tester"; Qa944 `hwan_level` 3 | the client's plates: Bot944 title 'Lane Tester', Qa944 'Beast' (both #ffe65b), none before; the bot: `CUSTOM TITLE` and `TITLE level 255` for itself, `TITLE level 3` for Qa944 | `changes` hwan_level 0 -> 255 and custom_title "" -> "Lane Tester"; hwan_level 0 -> 3 |
+| Qa944 `buffs.remove` [the drug's skill] | the buff board's icon gone at the next report; the bot: Qa944's `BUFF END`, its token, the run speed back to 50 | `buffs` [skill] -> [] |
+| Qa944 `pk` daily 2, total 3, penalty 600 | the client: own state 2, the name #ff6262, the PK tip "Daily PK 2 / 15, Murderer level 600" | pk.daily, pk.total, pk.penalty and pk.state neutral -> murderer, keeper 172800 s |
+| Qa944 `pk.state` "neutral" | own state 0, the name white again | pk.penalty 600 -> 0, pk.state murderer -> neutral |
+| Qa944 `berserk.orbs` 5, then the client's own Tab | `Tab -> berserk 8: berserk requested`, the body tinted (45 one-second probes) and "Berserk!" | berserk.orbs 0 -> 5; then `berserk {active true}`; a second `orbs 5` 409 `berserk_active` |
+| a second drug, Qa944 `buffs.clear` | the board's icon gone; the bot: Qa944's `BUFF END` for the second token | `buffs` [skill] -> [] |
+| the client closed: `hwan_level` 4; `buffs.clear` | | `source: stored`, hwan_level 3 -> 4; buffs 409 `not_in_world` |
+
+The server log carries one `control API ... what=character` line for each, `result=ok` with the
+changes, or `refused` with the code. The first run's clear left the drug running (`changes` empty):
+the fix above, and the second run's numbers are those in the table.
+
+No client or world-drawing change, so no perf gate and no Godot gates.
+
+**OPEN.**
+
+- Round 931's live read gives `berserk_orbs` and `berserk.orbs` from the tracker without seeding it
+  first, so a character whose tracker has not been seeded yet reads 0 while the stored count is
+  higher; this round's writes seed first. A small follow-up.
+- A `total` set alone gives no live keeper until the next entry (`pkChange`'s keeper rules).
+- The game's own messages for an operator-side title or murder-record change are not known; these
+  use the messages the game sends for the same change made in play.
+
 ## Nine-hundred-and-forty-third round: logging in where a character was saved, far from its zone's centre, no longer drops it into the void (lane F, client only)
 
 Round 940's QA logged a character in at a spot a GM `/tp` had saved in 0x60ac (96/172, local x

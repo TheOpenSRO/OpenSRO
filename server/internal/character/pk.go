@@ -38,7 +38,7 @@ func (m *MemStore) PK(_ context.Context, characterID int64) (PK, error) {
 }
 
 // SetPK implements PKStore.
-func (m *MemStore) SetPK(_ context.Context, characterID int64, pk PK) error {
+func (m *MemStore) SetPK(ctx context.Context, characterID int64, pk PK) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.byID[characterID]; !ok {
@@ -47,7 +47,19 @@ func (m *MemStore) SetPK(_ context.Context, characterID int64, pk PK) error {
 	if m.pk == nil {
 		m.pk = make(map[int64]PK)
 	}
+	// Round 944: undone with the transaction it joins (the control API's
+	// writes).
+	before, had := m.pk[characterID]
 	m.pk[characterID] = pk
+	txn.OnRollback(ctx, func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if had {
+			m.pk[characterID] = before
+		} else {
+			delete(m.pk, characterID)
+		}
+	})
 	return nil
 }
 

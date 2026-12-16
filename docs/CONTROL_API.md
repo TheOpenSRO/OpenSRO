@@ -805,9 +805,30 @@ the two, whole numbers; `add` may be negative).
 | `stat_points` | 0 to 65535 | OURS bound: the level-up message carries them as 16 bits. |
 | `position` | `"town"`, or `{"region": id, "x": n, "y": n, "z": n}` (`y` optional) | `x` and `z` are local to the region (0 to 1920), the game's own coordinates, and the answer's `values.position` uses the same form (the reads' `x` and `z` are in the server's own frame instead; round 927: send a read's or an event's `local` back as `position` unchanged, "Region-local positions"); a dungeon region (bit 15 set, or negative as the tables write it) takes its own coordinates. The point must be on the navigation mesh when the server loads one, and `y` defaults to the mesh's height. In the world the character is **warped** there as a teleport does (loading screen, the zone and its view); `"town"` is the return point a return scroll uses. Offline the place is stored, and refused (409 `position_not_kept`) on a server that keeps no positions (`-persist-position` off). |
 
+Round 944 makes round 931's reads writable:
+
+```json
+{"hwan_level":{"set":3}, "pk":{"penalty":{"set":0},"state":"neutral"}, "berserk":{"orbs":{"set":5}},
+ "buffs":{"remove":[8301]}, "request_id":"fix-82"}
+{"custom_title":"Night Guard", "buffs":{"clear":true}, "request_id":"fix-83"}
+```
+
+| Field | Bounds | How it changes |
+|---|---|---|
+| `hwan_level` | 0 to 255 | The title (`_CHAR.HwanLevel`; 0 none, 255 the custom title), as the game's hwan level update: the byte stored on the character (READ s:0x4a9f40), its row's title (s:0x4a9e20) and 0x30DF `{u32 uid, u8 level}` to the character's view (s:0x4a9f70), so the player and every player in view see the new title on the name plate at once. 255 keeps the custom text the character has (400 when it has none: give `custom_title`). 503 without a title store. |
+| `custom_title` | the custom title scroll's own text rule (at most 20 characters: letters, digits, single spaces and the scroll's punctuation) | The custom title, `hwan_level` 255 (another `hwan_level` with it is a 400): its text goes to the view first, as the scroll's use sends it (0x01A8, OURS), then 0x30DF 255. |
+| `pk` | `daily` and `total` 0 to 15, `penalty` 0 to 200000 (each `set` or `add`); `state` only `"neutral"` | The murder record (round 897). In the world the counters go to the player as the engine's setters send them (0x30CD penalty, 0x30CE daily, 0x30D3 total, READ) and the PvP state follows the penalty as the engine's penalty setter leaves it (READ s:0x4eae70): above 0 a murderer (0x30BF kind 7 to the player and its view: the red name), none an assaulter while anyone is in its relation map, else neutral. `"state": "neutral"` clears a murderer or an assaulter: the penalty goes to 0, the relation map is emptied as a revive empties it (READ s:0x4df290) and the state ends as a penalty's end ends it (0x30BF kind 7, neutral); with a `penalty` above 0 it is a 400. A dead character keeps its state until it stands again. A `total` of 0 drops the 48 h keeper. Offline the stored counters change (a character with no penalty enters neutral) and `state` is 409 `not_in_world`. |
+| `berserk.orbs` | 0 to 5 | The berserk orbs (`_CHAR.RemainHwanCount`), stored; in the world the player's gauge is sent again (0x304E kind 4, as GObjPC::AddHwanCount sends it, READ s:0x4e4d00), so at 5 its Tab goes berserk. The game gives no orbs while a berserk runs: raising them then is 409 `berserk_active` (lowering is taken). |
+| `buffs` | `{"remove": [skill_id, ...]}` (1 to 64 distinct ids, as the read's `buffs` names them) or `{"clear": true}` | In the world only (409 `not_in_world` otherwise: no buff book is kept for a character that is not in it). Each buff ends as an expiry or a cancel ends it: the buff end to the player and its view (the icon leaves the buff bar), the speed and the stats again. A `remove` naming a skill with no buff running refuses the whole change (409 `buff_not_active`). `clear` ends every buff, an item's running skill job (a speed drug) too; a skill job ended is forgotten, as the player's own cancel forgets it, so it does not come back at the next entry. |
+
 The answer: `{"ok":true,"character","account","source","values":{"level","exp","sp","gold",
-"stat_points","position":{"zone","region","x","y","z"}},"changes":[{"field","from","to"}]}`.
-`changes` lists what really moved (a level up also moves `stat_points`).
+"stat_points","position":{"zone","region","x","y","z"},"hwan_level","custom_title","pk":{"state",
+"daily","total","penalty","keeper_seconds"},"berserk_orbs","buffs":[{"skill_id","level",
+"remaining_ms"}]},"changes":[{"field","from","to"}]}` (`pk.state` and `buffs` are `null` for a
+character not in the world). `changes` lists what really moved (a level up also moves
+`stat_points`); round 944's fields are `hwan_level`, `custom_title`, `pk.daily`, `pk.total`,
+`pk.penalty`, `pk.state`, `berserk.orbs` and `buffs` (the skill ids before and after), each only
+when the change named it (a buff running out by itself meanwhile is not the change's).
 
 ### Items in and out of storage: `storage.write` and `items.take`
 
@@ -910,6 +931,9 @@ Answer: `{"ok":true,"op","union_id","broken","guilds":[{"id","name"}],...}` with
 | `too_many_members`, `storage_over_capacity` | guild level down | the members or the storage do not fit the level |
 | `is_master`, `already_master`, `not_member`, `vote_running`, `at_war` | guild management | as the game refuses |
 | `not_in_union`, `union_leader_guild`, `already_leader` | union management | as above |
+| `not_in_world` | character `pk` (`state`, or the character still arriving), `buffs` | the field exists only in the world |
+| `berserk_active` | character `berserk.orbs` | more orbs while a berserk runs |
+| `buff_not_active` | character `buffs.remove` | no buff of that skill is running |
 
 ## Events (round 908)
 
