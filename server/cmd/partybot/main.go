@@ -1259,6 +1259,7 @@ func main() {
 	flag.StringVar(&botSocial.exchangeSlots, "exchange-slots", "", "bot (round 834): the bag indexes it offers, \"0,1\"; it then confirms and approves")
 	flag.Int64Var(&botSocial.exchangeGold, "exchange-gold", 0, "bot (round 834): the gold it offers")
 	flag.DurationVar(&botSocial.askAfter, "exchange-ask-after", 0, "bot (round 834): wait this long more before -exchange-with's request (to walk into reach first)")
+	flag.DurationVar(&botSocial.withdrawAfter, "exchange-withdraw-after", 0, "bot (round 947): withdraw -exchange-with's request (0x7084) this long after sending it")
 	flag.StringVar(&botSocial.confirmWhen, "exchange-confirm", "first", "bot (round 834): when it confirms -- first (right after offering), second (once the partner confirmed, 0x3086) or never")
 	flag.DurationVar(&botSocial.hold, "exchange-hold", 0, "bot (round 834): wait this long after the exchange opens before offering")
 	flag.StringVar(&botMall.buy, "mall-buy", "", "bot (round 837): buy a mall good once in the world: \"<group>,<shop>,<tab>,<slot>,<packageCode>,<qty>[,<points>]\" (0x7034 type 0x18)")

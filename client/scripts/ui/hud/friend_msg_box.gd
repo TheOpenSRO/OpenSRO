@@ -108,7 +108,11 @@ func build_request(builder: UiBuilder, req: FriendNet.Request) -> bool:
 ## name; MESSAGE2 UIIT_MSG_DEAL_ASK; OK UIIT_STT_ACCEPT and CANCEL
 ## UIIT_STT_REFUSE at their layout places; CERTIFY hidden; no timer (tail
 ## 0x64871b). Accept answers 1, Refuse 0 (exchange_verify, 0x63b6e0 /
-## 0x63b8b0).
+## 0x63b8b0). Round 947: it ends only by its answer, a 0x3088 of any code
+## (c:0x880840) or a newer request (c:0x88aa60 -> 0x6ec8d0); HudPanels does
+## both (exchange_boxes.md A, "What takes it away"). Its first line is the
+## party key on purpose: c:0x64605c pushes UIIT_STT_PARTY_SOMEUSER, whose
+## English row reads as a party invitation.
 const EXCHANGE_BOX_SIZE := Vector2(0x134, 0x94)
 
 func build_exchange_request(builder: UiBuilder, asker_name: String) -> bool:
