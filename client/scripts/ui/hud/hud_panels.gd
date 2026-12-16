@@ -1239,6 +1239,10 @@ func open(panel_id: String) -> HudWindow:
 		_windows[panel_id] = window
 		if panel_id == "system":
 			_wire_system(window)
+			# Round 942: GDR_SYSTEM, the first window the keep-on-top pass
+			# raises (MsgBoxOrder, READ c:0x79a620): over this node's other
+			# windows, and this node over the COS windows while it is shown.
+			MsgBoxOrder.keep_on_top(window, MsgBoxOrder.GDR_SYSTEM, get_parent())
 		if panel_id == "exchange":
 			# CIFExchange::Create sets both offers to 0 (0x7b2941 / 0x7b294c).
 			set_exchange_money(0, 0)

@@ -3033,6 +3033,15 @@ func _try_initialize_pk2_ui() -> void:
 	_hud_warning.name = "HudWarning"
 	ui_control.add_child(_hud_warning)
 	_hud_warning.setup(_ui_builder, HudNotice.STYLE_WARNING)
+	# Round 942: the keep-on-top pass (MsgBoxOrder, READ c:0x79a620) raises
+	# GDR_NOTICE and GDR_WARNING_WND over every window, and every message box
+	# over them; it runs as a window opens (each opener here ends in a
+	# move_to_front, under the UI or under HudPanels) and as a box opens or
+	# its strip is pressed.
+	MsgBoxOrder.keep_on_top(_hud_notice, MsgBoxOrder.GDR_NOTICE)
+	MsgBoxOrder.keep_on_top(_hud_warning, MsgBoxOrder.GDR_WARNING_WND)
+	MsgBoxOrder.watch(ui_control)
+	MsgBoxOrder.watch(_hud_panels)
 	# The global chatting item opens "Chat to all" (round 634).
 	_hud_panels.global_chat_requested.connect(_on_global_chat_requested)
 	# Round 838 (OURS): the Custom Title Scroll's typed title.
@@ -7481,6 +7490,7 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 	if _loading_screen == null:
 		_loading_screen = LoadingScreen.new(_loading_backdrop(-1), _open_media_pk2_if_set())
 		ui_control.add_child(_loading_screen)
+		MsgBoxOrder.keep_over_boxes(_loading_screen)
 	# The gauge counts the centre cell the caller built before this drain
 	# (the + 1), and one frame is drawn before the first batch, so the centre
 	# cell stays a frame of its own. Until round 562 that frame was the
@@ -7736,6 +7746,9 @@ func _show_loading_screen(region_id: int = -1) -> int:
 		return 0
 	_loading_screen = LoadingScreen.new(_loading_backdrop(region_id), _open_media_pk2_if_set())
 	ui_control.add_child(_loading_screen)
+	# Round 942 (OURS): the loading screen covers the message boxes too, as
+	# it did before they were lifted over the windows (MsgBoxOrder).
+	MsgBoxOrder.keep_over_boxes(_loading_screen)
 	await get_tree().process_frame
 	return 1
 
@@ -20630,7 +20643,15 @@ func _qa_input_step() -> void:
 					takers.append("%s(%s)" % [n.get_path(), "STOP" if (n as Control).mouse_filter == Control.MOUSE_FILTER_STOP else "PASS"])
 				for ch in n.get_children():
 					stack.append(ch)
-			_qa_input_report = "%s takers=%s" % [action, str(takers)]
+			# Round 942: and what Godot's own picking gives there (a message
+			# box is top-level, picked before the takers its host's place in
+			# the tree lists it after; MsgBoxOrder).
+			var pick_motion := InputEventMouseMotion.new()
+			pick_motion.position = at_pt
+			pick_motion.global_position = at_pt
+			get_viewport().push_input(pick_motion)
+			var picked := get_viewport().gui_get_hovered_control()
+			_qa_input_report = "%s takers=%s picked=%s" % [action, str(takers), picked.get_path() if picked != null else "nothing"]
 		"mobh":
 			# Round 879 (QA): every drawn monster's height against the
 			# player's and the walkable surfaces under it -- whether a body
@@ -28690,6 +28711,9 @@ func _setup_console_and_help() -> void:
 	_help_window.name = "HelpWindow"
 	ui_control.add_child(_help_window)
 	_help_window.setup(_ui_builder, _help_documents(), _is_gm)
+	# Round 942: GDR_GAMEGUIDE, raised by the keep-on-top pass while it and
+	# the System window are shown (MsgBoxOrder).
+	MsgBoxOrder.keep_on_top(_help_window, MsgBoxOrder.GDR_GAMEGUIDE)
 	# Escape closes it in the original's order (0x79d620: after the System
 	# window, before the world map; round 858).
 	if _hud_panels != null:
@@ -39966,6 +39990,7 @@ func _on_quest_progress(quest_id: int, m: QuestNet.Mission) -> void:
 		_hud_quest_notice.name = "HudQuestInfo"
 		ui_control.add_child(_hud_quest_notice)
 		_hud_quest_notice.setup(_ui_builder, HudNotice.STYLE_QUEST_INFO)
+		MsgBoxOrder.keep_on_top(_hud_quest_notice, MsgBoxOrder.GDR_UPDATE_QUEST_INFO)
 	_show_banner("quest_info", text)
 
 var _hud_quest_notice: HudNotice = null
@@ -39981,6 +40006,7 @@ func _on_quest_event_message(key: String) -> void:
 		_hud_quest_notice.name = "HudQuestInfo"
 		ui_control.add_child(_hud_quest_notice)
 		_hud_quest_notice.setup(_ui_builder, HudNotice.STYLE_QUEST_INFO)
+		MsgBoxOrder.keep_on_top(_hud_quest_notice, MsgBoxOrder.GDR_UPDATE_QUEST_INFO)
 	_show_banner("quest_info", text)
 	if key == QuestNet.NOTICE_END:
 		UiSounds.quest_end("0x30EC %s" % key)
