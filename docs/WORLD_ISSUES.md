@@ -7483,6 +7483,55 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-ninth round: a second user-made avatar pack beside the first, and the Test Items NPC's avatar tabs list the newest first (server and tools, OURS)
+
+The user added a second user-made avatar pack (four dresses: a man and a woman of each race, each
+with its own new mesh) and asked whether it works with the client and the server.
+
+**It works, with one more pack.** Each pack carries the whole `itemdata.txt` and
+`textdataname.txt`, and a later pack's list hides an earlier one's (list files are not merged,
+round 789's OPEN). Alone, the new pack would leave the first pack's rows out of the client's item
+table. A third small pack, named to sort after both, carries the retail lists with both packs'
+extra files named in them; `pk2list -which` then serves both lists from it and each pack's own
+files from that pack (MEASURED). `export-refdata` reads 4 more rows than before and the rest
+unchanged; an upsert of those 4 rows over the old table gives the same table as a full import
+(MEASURED on a scratch database).
+
+**What changed here.**
+- `server/internal/testnpc`: a rule may say `"newest": true`, and the hat, dress and attachment
+  tabs of the two "Purchase Avatars" lines do. Such a tab lists its 30 goods newest first (by id)
+  instead of the first 30; the boot log showed the dress tabs dropping 64 and 66 rows, the new
+  pack's among them. The set lines are unchanged. `TestAvatarTabsNewestFirst` covers it with
+  synthetic ids, and `TestAvatarRules` the women's hats' new order. `docs/protocol/test_items_npc.md`
+  says so.
+- `client/tools/avatar_retexture_probe.gd`: its overlay archive answers `find_entry` again (since
+  round 789 the object loader asks that, and the probe's packs were skipped), and it now checks
+  each mesh's skin: every palette bone found on the race's skeleton built by `CharacterAppearance`,
+  each vertex's bone indices inside the palette and its weights summing to one. On the four new
+  meshes: 13 to 15 bones each, all found on both races' skeletons, no weight on the head, hands or
+  feet, the texture decoded (MEASURED).
+
+**In the client (MEASURED, the lane server and the render box).** On all four bodies the dress was
+picked up from the bag and put down on the equipment window by clicks; the server answered with
+`0x3038` and the body wore it (3 of 6 items drawn, the body's clothes hidden). Frames standing from
+four sides, running each way, sitting and standing up show the mesh following the body. A second
+client saw another player's dress. After a new login the dress was still worn. The first pack's
+dress and hat, on a man and on a woman, are drawn as before. A woman's dress on a man was refused
+by the server ("gender difference"). The men's dress tab lists the new dresses first, the first
+pack's dress still among its 30.
+
+**Not done / OPEN.**
+- Both races' dresses are rows of country 3, as the retail avatars, so the server lets a man of
+  one race wear the other race's dress, and the mesh, made for the other skeleton, sits wide at the
+  shoulders. The pack's rows, not our code; reported to the user.
+- The two men's (and the two women's) dresses have the same name, so the store shows two of each.
+- The new texture is uncompressed (about 1.4 MB with its mipmaps).
+- A held shield or weapon passes through the wide sleeves.
+- Walking (the action window's Walk/Run) was clicked but its pace not measured.
+
+**Gates.** `go build ./...` and `go test ./...` pass; `check` ALL LOAD (1228), `tests` "ran 471
+suite(s), 0 failing". No world drawing changed, so no frame-time gate.
+
 ## Nine-hundred-and-twenty-eighth round: the macro goes to a place or to a monster, and is oBot 0.2.0 (client only, OURS)
 
 The user asked for the macro to "know how to navigate the whole map. So if I tell it to go to X
