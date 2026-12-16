@@ -96,6 +96,15 @@ class_name BotWindow
 ## section's tab, in this window's place: this window hides while it is
 ## open and comes back when it closes (Save, Cancel, its X or Escape), as
 ## the original's two windows take turns.
+##
+## Round 928 (OURS): a fifth row on the Macro page, **Go to**, in the rows'
+## frame: a line on the message boxes' edit backdrop (as the Profile page's
+## field) for the minimap's X and Y ("6437 1029") or a monster's name
+## ("Mangyang"), and the small button, Go, which reads Stop while the
+## character is on its way (BotBuiltin.go_to, journey). What the order was
+## taken as, and how it went, is said in the page's note. The window is 60
+## px taller for the row, still inside the least view (800x600); the Status
+## page's log has four more lines and the Profile page's field 60 px more.
 
 const MODEL_REGISTRY := "GDR_SYSTEM"
 const MODEL_LAYOUT := "resinfo\\ifsystemwnd.txt"
@@ -111,9 +120,9 @@ const FIELD_SECTION := "MsgBoxTaxModify"
 const FIELD_FRAME := "GDR_MB_TAX_MODIFY_BLACKSQUARE"
 const FIELD_TILE := "GDR_MB_TAX_MODIFY_BLACKSQUARE_BG"
 
-## Round 922: 52 px taller than round 916's 440x398 for the tabs; still
-## inside the least view (800x600).
-const SIZE := Vector2(440, 450)
+## Round 922: 52 px taller than round 916's 440x398 for the tabs; round
+## 928: 60 px more for the Go to row. Still inside the least view (800x600).
+const SIZE := Vector2(440, 510)
 ## The System window's own place for its inner frame (ifsystemwnd.txt): 17
 ## in and 45 down; here it ends 16 above the window's bottom (OURS). The
 ## tile lies under the frame, 8 px inside its outline (OURS: half of the
@@ -135,19 +144,19 @@ const BEHAVIOURS_Y := 204.0
 const STATS_Y := 220.0
 const LOG_Y := 264.0
 const LINE_H := 14.0
-const LOG_ROWS := 11
+const LOG_ROWS := 15
 const SCROLL_W := 16.0
 const TEXT_H := 12.0
 ## OURS (round 916): the Profile page's rows -- the field, the verdict
 ## under it (four lines: the library's longest sentence, the list of a
 ## profile's sections, takes four), one line of help, the buttons.
 const FIELD_Y := 124.0
-const FIELD_H := 194.0
-const EDIT_STATUS_Y := 322.0
+const FIELD_H := 254.0
+const EDIT_STATUS_Y := 382.0
 const EDIT_STATUS_LINES := 4
 const FIELD_PAD := Vector2(5, 4)
-const HINT_Y := 382.0
-const EDIT_BUTTONS_Y := 400.0
+const HINT_Y := 442.0
+const EDIT_BUTTONS_Y := 460.0
 ## OURS (round 925): the Macro page's rows, one under the other from
 ## MACRO_Y, and its note under them.
 const MACRO_Y := 130.0
@@ -156,6 +165,13 @@ const MACRO_ROW_GAP := 6.0
 const MACRO_NAME_X := 16.0
 const MACRO_NAME_W := 130.0
 const MACRO_BUTTON_IN := 16.0
+## Round 928 (OURS): the Go to row's line starts this far right of the
+## row's name.
+const GO_FIELD_X := 70.0
+const GO_ROW_NODE := "BotMacroRow_go"
+const GO_NAME_NODE := "BotMacroName_go"
+const GO_FIELD_NODE := "BotGoTo"
+const GO_BUTTON_NODE := "BotGo"
 
 const BUTTON_NODE := "BotToggle"
 const STATUS_NODE := "BotStatus"
@@ -227,6 +243,9 @@ var _tabs := {}
 var _macro_boxes := {}
 var _macro_buttons := {}
 var _macro_note: Label
+## Round 928: the Go to row's line and button.
+var _go_field: CifEdit = null
+var _go_button: BaseButton = null
 ## The profile's keys as the Macro page last read or wrote them, whether
 ## they could be read, what the check boxes took away (to put it back), and
 ## whether the text had comments (which a write by keys does not keep).
@@ -357,6 +376,8 @@ func build_bot(builder: UiBuilder, the_bot: Node) -> bool:
 		bot.log_changed.connect(_lay_log)
 		if bot.has_signal("stats_changed"):
 			bot.stats_changed.connect(_lay_stats)
+		if bot.has_signal("journey_changed"):
+			bot.journey_changed.connect(_on_journey)
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
 			# Shown again while its settings window is open (the System
@@ -456,10 +477,90 @@ func _build_macro_page(right: float) -> void:
 				b.pressed.connect(func() -> void: open_settings(which))
 				_macro_buttons[which] = b
 		y += MACRO_ROW_H + MACRO_ROW_GAP
+	_build_go_row(small, right, y)
+	y += MACRO_ROW_H + MACRO_ROW_GAP
 	_macro_note = _text(_page_macro, MACRO_NOTE_NODE, Rect2(TEXT_X, y, right - TEXT_X, (TEXT_H + 1.0) * 2.0 + 2.0))
 	_macro_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_macro_note.clip_text = false
 	_macro_note.max_lines_visible = 2
+
+## Round 928: the Go to row at `y`: its frame, its name, the line and Go.
+func _build_go_row(small: UiLayoutParser.ControlDef, right: float, y: float) -> void:
+	var r := Rect2(TEXT_X, y, right - TEXT_X, MACRO_ROW_H)
+	var def := UiLayoutParser.ControlDef.new()
+	def.ddj = MacroForm.GROUP_FRAME
+	def.rect = Rect2i(Vector2i.ZERO, Vector2i(r.size))
+	var frame := _builder._build_frame(def)
+	frame.name = GO_ROW_NODE
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.position = r.position
+	frame.size = r.size
+	frame.set_meta(UiBuilder.AUTHORED_RECT_META, r)
+	_page_macro.add_child(frame)
+	var name_x := TEXT_X + MACRO_NAME_X
+	var title := _text(_page_macro, GO_NAME_NODE, Rect2(name_x, y + floorf((MACRO_ROW_H - TEXT_H) / 2.0) - 1.0, GO_FIELD_X - 6.0, TEXT_H + 2.0))
+	title.text = "Go to"
+	var bx := right - MACRO_BUTTON_IN - SMALL_BUTTON_SIZE.x
+	var by := y + floorf((MACRO_ROW_H - SMALL_BUTTON_SIZE.y) / 2.0)
+	var fx := name_x + GO_FIELD_X
+	var field := Rect2(fx, by, bx - 8.0 - fx, SMALL_BUTTON_SIZE.y)
+	var layout := _builder.load_layout(SMALL_LAYOUT)
+	var fsec: UiLayoutParser.SectionDef = layout.get_section(FIELD_SECTION) if layout != null else null
+	if fsec != null and fsec.control_by_name.has(FIELD_TILE) and fsec.control_by_name.has(FIELD_FRAME):
+		_part(_page_macro, fsec, FIELD_TILE, GO_FIELD_NODE + "Tile", Rect2i(field))
+		_part(_page_macro, fsec, FIELD_FRAME, GO_FIELD_NODE + "Frame", Rect2i(field))
+	# The line as MacroParts.edit_line makes it: the client's one-line edit
+	# height, in the middle of the square.
+	var e := CifEdit.new()
+	e.name = GO_FIELD_NODE
+	var line := Rect2(field.position + Vector2(4, floorf((field.size.y - MacroParts.EDIT_H) / 2.0)), Vector2(field.size.x - 8.0, MacroParts.EDIT_H))
+	e.position = line.position
+	e.size = line.size
+	e.set_meta(UiBuilder.AUTHORED_RECT_META, line)
+	CifEdit.style(e, Color.WHITE)
+	var font := _builder.font_at(0)
+	if font != null:
+		e.add_theme_font_override("font", font)
+	e.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
+	HelpTips.set_tip(e, "The minimap's X and Y (6437 1029), or a monster's name (Mangyang)")
+	e.gui_input.connect(func(ev: InputEvent) -> void:
+		var key := ev as InputEventKey
+		if key != null and key.pressed and key.keycode == KEY_ESCAPE:
+			e.release_focus()
+			e.accept_event())
+	e.text_submitted.connect(func(_text: String) -> void: _on_go())
+	_page_macro.add_child(e)
+	_go_field = e
+	if small != null:
+		_go_button = _small(_page_macro, small, GO_BUTTON_NODE, "Go", Vector2(bx, by))
+		if _go_button != null:
+			_go_button.pressed.connect(_on_go)
+
+## Go, or Stop while the character is on its way.
+func _on_go() -> void:
+	if bot == null:
+		return
+	if String(bot.journey) == BotBuiltin.JOURNEY_GOING:
+		bot.stop_going()
+		_sync_go()
+		return
+	var answer := String(bot.go_to(_go_field.text if _go_field != null else ""))
+	var words := answer.substr(7) if answer.begins_with("error: ") else answer
+	_macro_say("Go to: %s." % words.trim_suffix("."))
+	_sync_go()
+
+## How the order went changed: said in the note, but for "on the way",
+## which the order's own words already said.
+func _on_journey() -> void:
+	_sync_go()
+	var words := String(bot.journey) if bot != null else ""
+	if words != "" and words != "no order" and words != BotBuiltin.JOURNEY_GOING:
+		_macro_say("Go to: %s." % words)
+
+func _sync_go() -> void:
+	if _go_button != null and _builder != null:
+		var going := bot != null and String(bot.journey) == BotBuiltin.JOURNEY_GOING
+		_builder.set_button_text(_go_button, "Stop" if going else "Go")
 
 ## The page shown: "macro", "status" or "profile" ("status" in round 912's
 ## window, which has no tabs).

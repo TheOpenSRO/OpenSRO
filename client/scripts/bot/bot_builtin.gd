@@ -36,6 +36,14 @@ class_name BotBuiltin
 ## (`stats`) until the next start, for the window's Status page. A library
 ## before round 919's has no stats(): there are none.
 ##
+## Round 928 (OURS): going somewhere. go_to() sends the character to a
+## place by the minimap's X and Y, or where a kind of monster lives, by its
+## name; stop_going() stops it (the library's go_to, go_to_monster,
+## stop_going, oBot 0.2.0). How the last order went is read from the
+## library's journey() with the figures, at once after an order, and when
+## the bot goes off, kept in `journey` and told by `journey_changed`. A
+## library without them cannot go anywhere (can_go_to()).
+##
 ## Round 916 (OURS): the profile is written in the game (the Bot window's
 ## Profile page, BotWindow). This node reads and writes the file, asks the
 ## library for its example and its verdict on a text (example_profile() and
@@ -68,6 +76,8 @@ signal changed
 signal log_changed
 ## Round 919: the run's figures were read again.
 signal stats_changed
+## Round 928: `journey` changed.
+signal journey_changed
 
 ## What every host of a bot does: the server's verdict, the requests, the
 ## ARRIVAL payload, the view asked again, the label.
@@ -100,6 +110,9 @@ var behaviours := PackedStringArray()
 ## order ("Kills", "15 (450/h)"), of the bot that is on (or was last).
 var stats: Array = []
 var _stats_at := -1
+## Round 928: how the last order to go somewhere went, in the library's
+## words ("on the way", "there", ...); "" while off.
+var journey := ""
 
 ## Frames (in the game's framing) waiting for the next step.
 var _fed := PackedByteArray()
@@ -325,6 +338,7 @@ func poll(now: int) -> void:
 	if _stats_at < 0 or now - _stats_at >= STATS_EVERY_MS:
 		_stats_at = now
 		_take_stats()
+		_take_journey()
 	_carry_out(out)
 
 ## Round 919: the run's figures from the library ("what<TAB>how much" a
@@ -339,6 +353,50 @@ func _take_stats() -> void:
 			got.append([line.substr(0, cut), line.substr(cut + 1)])
 	stats = got
 	stats_changed.emit()
+
+# --- going somewhere (round 928) -------------------------------------------------
+
+## The library's words while an order is under way.
+const JOURNEY_GOING := "on the way"
+
+## Whether the bot is on and its library can go somewhere.
+func can_go_to() -> bool:
+	return state == State.ON and bot != null and bot.has_method("go_to") and bot.has_method("go_to_monster")
+
+## A place written as the minimap's X and Y ("6437 1029", "6437, 1029"):
+## [x, y]; [] for anything else, which is a monster's name.
+static func place_of(text: String) -> Array:
+	var words := text.replace(",", " ").split(" ", false)
+	if words.size() == 2 and words[0].is_valid_float() and words[1].is_valid_float():
+		return [float(words[0]), float(words[1])]
+	return []
+
+## Sends the character to `where`: a place (place_of) or a monster's name.
+## The library's words for the order, or "error: " and why not.
+func go_to(where: String) -> String:
+	if state != State.ON or bot == null:
+		return "error: start the macro first"
+	if not can_go_to():
+		return "error: this oBot cannot go somewhere (0.2.0 or later can)"
+	var text := where.strip_edges()
+	if text == "":
+		return "error: write the X and Y, or a monster's name"
+	var xy := place_of(text)
+	var said := String(bot.go_to(xy[0], xy[1])) if not xy.is_empty() else String(bot.go_to_monster(text))
+	_take_journey()
+	return said
+
+## Stops going somewhere.
+func stop_going() -> void:
+	if bot != null and bot.has_method("stop_going"):
+		bot.stop_going()
+		_take_journey()
+
+func _take_journey() -> void:
+	var words := String(bot.journey()) if bot != null and bot.has_method("journey") else ""
+	if words != journey:
+		journey = words
+		journey_changed.emit()
 
 ## The requests of one step, in the game's framing: each is carried out
 ## through the request table, or fed back as REFUSED.
@@ -456,6 +514,7 @@ func _off(why: int, detail: String, log_why: String) -> void:
 		_take_stats()
 		bot.stop()
 	bot = null
+	_take_journey()
 	_fed = PackedByteArray()
 	host.send_hello(false)
 	host.reset()

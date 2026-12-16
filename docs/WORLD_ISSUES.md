@@ -7483,6 +7483,40 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-eighth round: the macro goes to a place or to a monster, and is oBot 0.2.0 (client only, OURS)
+
+The user asked for the macro to "know how to navigate the whole map. So if I tell it to go to X
+mob or location it will walk there if possible."
+
+**oBot 0.2.0.** `native/obot.pin` moves to oBot `58d8674` (0.2.0), which finds ways across the whole map (a
+corridor over the ground's own cells, walked by the server's rule), walks the hunt to the monster
+it chose by such a way, and goes somewhere on command: to a place by the minimap's X and Y, or to
+where a kind of monster lives. The places a kind is put at are read from the player's own
+`npcpos.txt`, and the kind is found by the name `textdata_object.txt` gives its `SN_` key (the
+name the game shows) or by its code name. Its library gains `go_to`, `go_to_monster`,
+`stop_going` and `journey`; the interface number stays 1.
+
+**What changed here.** The Macro page has a fifth row, **Go to**, in the rows' frame: a line on
+the message boxes' edit backdrop, as the Profile page's field, and the small button, **Go**,
+which reads **Stop** while the character is on its way (`BotBuiltin.go_to`, `stop_going`,
+`journey`, `journey_changed`). Two numbers are a place; anything else is a monster's name. The
+page's note says what the order was taken as and how it ended. The Macro window is 60 px taller
+for the row (440x510, still inside the least view); the Status page's log has four more lines
+and the Profile page's field 60 px more. A library before 0.2.0 has none of the calls, and the
+row says so. HELP_BOT says what the row does.
+
+**Not done.** Going somewhere does not move the hunting area: once there, the hunt walks back to
+its own area. The row takes no click on the map.
+
+**Tests.** oBot's unit tests, and, live on a lane server through `obot serve` (MEASURED): a
+character sent from Jangan's spawn to the Mangyangs walked about 3,700 units in 75 s and stopped
+with two in view; sent to the dragon fountain (X 6437, Y 1029) it stopped at the point the
+minimap's own test gives for it; a stop was told at once. On the game files: all 12,367 rows of
+`npcpos.txt` read, 249 kinds of monster placed outside dungeons, 55 places for Mangyang.
+`bot_builtin_test` and `bot_macro_test` cover the calls and the row.
+
+**Gates.** `check` ALL LOAD (1228), `tests` "ran 471 suite(s), 0 failing", with oBot 0.2.0's library built from the pin. A frame of the window with the tests' stand-ins and an order under way showed the row in the other rows' frame, its line on the edit backdrop and Stop on its button.
+
 ## Nine-hundred-and-twenty-seventh round: region-local positions in the control API's reads and events (server, OURS)
 
 Round 924's `PATCH /v1/characters/{name}` takes `position` region-local, `{region, x, y?, z}`, the
