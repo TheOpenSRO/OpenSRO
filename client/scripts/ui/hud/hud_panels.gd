@@ -7422,6 +7422,27 @@ var _bag_page := 0
 ## The bag as the server last sent it, redrawn on a page change.
 var _bag_slots: Array = []
 
+## The hotbar owns no separate clock. Both views read World3D's timers.
+var item_cooldowns: ItemCooldowns
+## Resolve only the current page on a refill, never the item table per tick.
+var _bag_timer_keys: Dictionary[TextureRect, String] = {}
+
+## Item slots show the delay over the icon and under the count. Numbers
+## belong to quick slots and the charged flash belongs to skills (round 826).
+func apply_bag_cooldowns() -> void:
+	if item_cooldowns == null or _bag_timer_keys.is_empty() or not is_open("inventory"):
+		return
+	for icon in _bag_timer_keys:
+		var frame := SkillCooldowns.delay_frame(item_cooldowns.ratio(_bag_timer_keys[icon]))
+		var cell := icon.get_parent() as Control
+		var over := cell.get_node_or_null(SkillDelayOverlay.NODE) as TextureRect
+		if frame < 0:
+			if over != null:
+				over.hide()
+		elif over == null or not over.visible or over.get_meta("frame", -1) != frame:
+			SkillDelayOverlay.apply(cell, _builder.load_texture, frame, -1, BAG_SLOT_ICON, icon)
+
+
 ## The number of pages a bag of `size` slots has (0x6b6620's arithmetic).
 static func bag_pages(size: int) -> int:
 	if size <= 1:
@@ -7568,6 +7589,7 @@ func _draw_bag_page() -> void:
 	var grid := window.node("GDR_INVENTORY_LATTICE") as Control
 	if grid == null:
 		return
+	_bag_timer_keys.clear()
 	var base := _bag_page * BAG_PAGE_SLOTS
 	var size := _bag_size_shown()
 	var block: Texture2D = null
@@ -7575,6 +7597,8 @@ func _draw_bag_page() -> void:
 		var cell := grid.get_child(i)
 		var icon := cell.get_node_or_null("ItemIcon") as TextureRect
 		var locked := base + i >= size
+		# A cell is reused when a stack moves, runs out or changes page.
+		SkillDelayOverlay.apply(cell, Callable(), -1, -1, Rect2())
 		if icon != null:
 			_place_bag_icon(icon)
 			icon.texture = null
@@ -7634,6 +7658,11 @@ func _draw_bag_page() -> void:
 			icon.set_meta("inv_slot", index)
 			icon.set_meta("inv_item_id", int(item_id))
 			icon.set_meta("inv_qty", qty)
+			var item := item_row(int(item_id))
+			if item != null:
+				var key := ItemCooldowns.key_of(int(item_id), item.type_ids, item.cool_group, item.cool_ms)
+				if key != "":
+					_bag_timer_keys[icon] = key
 			# The slot the held icon came from stays dimmed across a page turn.
 			if held_icon != null and held_icon.kind() == "bag" and int(held_icon.payload.get("slot", -1)) == index:
 				held_icon.retarget_source(icon)
@@ -7644,6 +7673,7 @@ func _draw_bag_page() -> void:
 		var count_label := cell.get_node_or_null("CountLabel") as Label
 		if count_label != null and _shows_count(int(item_id), qty):
 			count_label.text = str(qty)
+	apply_bag_cooldowns()
 
 ## Whether a bag-type slot shows this stack's count (round 728): the original
 ## draws it for an expendable, a stack of 1 included (ItemCountLabel.shows_count,
@@ -10426,6 +10456,7 @@ func _populate(panel_id: String) -> void:
 	# only when a warehouse first opens.
 	if panel_id == "inventory":
 		wire_bag_money_button()
+		apply_bag_cooldowns()
 	# Every one of these requests is addressed by character name, which is
 	# also what identifies the session server-side, so there is nothing to
 	# ask for before a character is chosen.

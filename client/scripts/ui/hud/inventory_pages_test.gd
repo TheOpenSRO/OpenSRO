@@ -146,6 +146,7 @@ func _initialize() -> void:
 	await _doll_pixel_checks(panels)
 	_capacity_checks()
 	await _seal_edge_checks(panels)
+	_cooldown_checks(panels, builder)
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)
@@ -290,6 +291,63 @@ func _page_checks(panels: Control, builder: UiBuilder) -> void:
 		"an item's id resolves on any page (slot 0 -> 1, slot 37 -> 2, empty slot 5 -> -1)")
 	panels.call("select_bag_page", 2)
 	_check(int(panels.call("bag_page")) == 1, "a page the size does not have cannot be selected")
+	net.set("last_inventory_capacity", 0)
+
+func _cooldown_checks(panels: Control, builder: UiBuilder) -> void:
+	var textures: Dictionary = builder.get("_texture_cache")
+	textures[SkillDelayOverlay.DELAY_DDJ] = _texture(256, 256)
+	var timers := ItemCooldowns.new()
+	panels.set("item_cooldowns", timers)
+	var known: Dictionary = panels.get("_items")
+	for id in [601, 602, 603, 604, 605]:
+		var item := ItemTableReader.Item.new()
+		item.id = id
+		item.type_ids = PackedInt32Array([3, 3, 1, 2 if id == 603 else 1])
+		if id >= 604:
+			item.type_ids = PackedInt32Array([3, 3, 3, 1])
+			item.cool_group = 42
+			item.cool_ms = 2000
+		known[id] = item
+	var net := root.get_node("NetClient")
+	net.set("last_inventory_capacity", 40)
+	var window: Control = panels.call("open", "inventory")
+	var grid := window.call("node", "GDR_INVENTORY_LATTICE") as Control
+	var a := grid.get_child(0) as Control
+	var b := grid.get_child(1) as Control
+	var c := grid.get_child(2) as Control
+	panels.call("select_bag_page", 0)
+	panels.call("_fill_inventory_grid", [_slot(0, 601, 7), _slot(1, 602, 3), _slot(2, 603, 1),
+		_slot(32, 603, 1), _slot(33, 604, 4), _slot(34, 605, 5)])
+	timers.arm("k1", 1000)
+	timers.arm("g42", 2000)
+	timers.tick(500)
+	panels.call("apply_bag_cooldowns")
+	var sweep := SkillDelayOverlay.shown(a)
+	_check(sweep.size() == 3 and sweep[0] == "delay" and sweep[1] == SkillCooldowns.delay_frame(0.5)
+		and SkillDelayOverlay.shown(b) == sweep and SkillDelayOverlay.shown(c).is_empty(),
+		"two HP stacks share the hotbar sweep, MP stays clear")
+	var over := a.get_node_or_null(SkillDelayOverlay.NODE) as TextureRect
+	var icon := a.get_node("ItemIcon") as TextureRect
+	var count := a.get_node("CountLabel") as Label
+	_check(over != null and over.get_rect() == icon.get_rect() and over.mouse_filter == Control.MOUSE_FILTER_IGNORE
+		and icon.get_index() < over.get_index() and over.get_index() < count.get_index()
+		and count.text == "7" and not a.has_node(CoolTimeText.NODE), "sweep fits the icon under the count and takes no mouse input")
+	panels.call("select_bag_page", 1)
+	sweep = SkillDelayOverlay.shown(b)
+	_check(SkillDelayOverlay.shown(a).is_empty() and sweep.size() == 3 and sweep[1] == SkillCooldowns.delay_frame(0.75)
+		and SkillDelayOverlay.shown(c) == sweep, "page turn drops the old sweep and shows both items sharing a cooldown group")
+	timers.clear_group(42)
+	panels.call("apply_bag_cooldowns")
+	_check(SkillDelayOverlay.shown(b).is_empty() and SkillDelayOverlay.shown(c).is_empty(), "timer reset clears both slots")
+	panels.call("select_bag_page", 0)
+	panels.call("_fill_inventory_grid", [_slot(2, 601, 6)])
+	_check(SkillDelayOverlay.shown(a).is_empty() and SkillDelayOverlay.shown(b).is_empty()
+		and not SkillDelayOverlay.shown(c).is_empty(), "the timer follows the moved stack after a refill")
+	panels.call("close", "inventory")
+	timers.tick(500)
+	panels.call("apply_bag_cooldowns")
+	panels.call("open", "inventory")
+	_check(SkillDelayOverlay.shown(c).is_empty(), "a timer that expired while closed leaves no sweep or charge flash on reopen")
 	net.set("last_inventory_capacity", 0)
 
 ## The seal star (ItemSealEdge): a Rarity 2 or 6 item (0x8ba600) in a bag

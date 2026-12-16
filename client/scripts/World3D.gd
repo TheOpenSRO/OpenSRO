@@ -2915,7 +2915,8 @@ func _try_initialize_pk2_ui() -> void:
 	# A server refusal the panels hear about (a mastery raise) goes to the system window (round 639).
 	_hud_panels.system_notice.connect(_log_system)
 	# Round 869: the Dimension hole's re-use check asks this player's timers.
-	_hud_panels.item_reuse_left = func(key: String) -> int: return _item_cooldowns.left_ms(key)
+	_hud_panels.item_reuse_left = _item_cooldowns.left_ms
+	_hud_panels.item_cooldowns = _item_cooldowns
 	# Round 837 (OURS): the server's big notice, across the screen.
 	var big := HudBigNotice.new()
 	big.setup(_ui_builder)
@@ -17660,7 +17661,10 @@ func _tick_item_cooldowns(ms: int) -> void:
 	if _item_cooldowns.count() == 0 and not _item_cooldown_shown:
 		return
 	_item_cooldown_shown = _item_cooldowns.count() > 0
-	if _hud_underbar == null or _hud_panels == null:
+	if _hud_panels == null:
+		return
+	_hud_panels.apply_bag_cooldowns()
+	if _hud_underbar == null:
 		return
 	for slot in _quickslot_items:
 		var id := int(_quickslot_items[slot]["item"])
