@@ -61,10 +61,14 @@ game's Auto Potion works as it is set.
 
 **Auto-Skills** tab: the character's acquired skills on the left; **Add >**, **< Remove**,
 **Up** and **Down** fill the attack list and the buff list on the right. The attack list's first
-skill is preferred. The list of acquired skills fills once the game has the character's skills.
+skill is preferred. While a skill re-uses, the next one that is ready is used. The list of acquired skills fills once the game has the character's skills.
 
 **Auto-Hunt** tab: the monsters to hunt (a name, several separated by commas, or `any`), the
-ones to hunt first, the ones to leave alone by name and by rank, and berserk. **Configure
+ones to hunt first, the ones to leave alone by name and by rank, **Leave monsters others
+fight**, and berserk. **Leave monsters others fight** is ticked at first: the macro leaves alone
+a monster that struck at another player or that another player used a skill on in the last 10
+seconds. One that strikes your character is still fought, and so is one your character hit
+first. Your party and your own pets are not other players. **Configure
 Hunting Range**: **All**, or 30 to 100 m around an X and Y as the minimap shows them. **Here**
 writes in the X and Y the minimap shows now; in a dungeon the minimap shows none, so type them.
 **Configure Auto-Return**: back to town after a number of hours. **Configure Auto-Resurrect**: a
