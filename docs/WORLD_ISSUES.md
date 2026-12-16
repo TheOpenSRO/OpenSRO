@@ -7483,6 +7483,84 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirty-first round: the control API reads a character's title, berserk, murder record, job suit and buffs; no arena or capture-the-flag events, as neither mode exists (server only, OURS)
+
+A filter's panel asked for more of a character in the control API's reads, and for the result of a
+battle arena or a capture-the-flag match on the event feed. The rule for these rounds: the game
+offers generic reads and events, off or harmless without a tool, and decides nothing for it. All
+OURS: the original has no such API.
+
+**What changed.**
+
+- `GET /v1/characters/{name}` gains, each read as the server already keeps it (nothing is worked
+  out for the read, and what is not kept is `null`, not made up):
+  - `hwan_level` and `custom_title`: the title (the engine's `_CHAR.HwanLevel` byte, kept since
+    round 838 through `character.TitleStore`, online or not; `custom_title` is the text of the
+    custom title, level 255).
+  - `berserk` `{orbs, active, remaining_ms}` for a character in the world, from the berserk tracker
+    (the orbs it holds, a berserk running and its time left); a live answer's `berserk_orbs` is the
+    tracker's too. `null` offline: a berserk does not outlive a logout (`berserk.Tracker`).
+  - `job_suit` (`trader`, `thief`, `hunter`, `none`) for a character in the world: the job state
+    the worn suit gives, as the game's own checks read it (`jobStateNow`). The job's kind and level
+    were already in `job` (round 923).
+  - `pk` `{state, daily, total, penalty, keeper_seconds}`: the murder record (round 897's
+    `character.PKStore`) and, in the world, the book the world carries with the PvP state
+    (`neutral`, `assaulter`, `murderer`). The state exists only in the world, so offline it is
+    `null`.
+  - `buffs` `[{skill_id, code, level, remaining_ms}]` for a character in the world: its buff book
+    (`buff.Books.Active`), the skill table's code, `remaining_ms` `null` for a buff with no
+    duration; a record past its end by the engine's test and not yet reaped is left out. `null`
+    offline: no buff book is kept for a character that is not in the world.
+- `GET /v1/players` gains `hwan_level`, `job_suit`, `pk_state` and `berserk` (running now), each
+  from memory (the title cache the spawn record uses, the job state, the PK book, the tracker).
+- No new route group: the fields ride `characters.read`, which `control_disabled_routes` already
+  turns off.
+- **No arena or capture-the-flag events.** OpenSRO runs neither mode: `server/internal/arena`
+  holds only the arena's recovered structure ("OpenSRO has no arena"), there is no capture-the-flag
+  code, and FEATURES lists both as not yet. So there is no winner, side, kill count or participant
+  to publish, and nothing was added for them (`docs/CONTROL_API.md`, "Events").
+
+**Not kept, so not in the answer:** a buff of a character that is not in the world (the timed
+items' own timers are kept apart, round 893, and are not read here), a berserk's time left after a
+logout, the PvP state of a character that is not in the world.
+
+**Tests.** `control.TestControl931CharacterFields` (JSON through HTTP: a live character's title,
+custom title, berserk, suit, PK book and state, buffs with and without a code and a duration; the
+world changing; nothing the world gave reads `null`; an offline character's stored title and PK
+record with `state: null`; zeros, not `null`, for a character with neither; no forbidden key),
+`TestControl931WithoutStores`, `TestControl931Players`; `session.TestControl931LiveFields` (the real
+control server over HTTP on a world with two characters: the tracker's berserk with its time left,
+a timed and an untimed buff in the buff book, the murder book, the suit and the title; the players
+list; the berserk and the buffs ended read back so; a character not in the world reads its stored
+record); `cmd/server TestControl931RealServer` (the real binary: what main wires answers for a
+character in the world and one that left).
+
+**QA on a lane server** (prod's flags: `-full-map`, `-persist-position`, the dead state, monster
+battle and aggro, navmesh, magic options): the real client (Qa931, a GM) at a field spot, given a
+speed drug, a title scroll and five orbs; its own right clicks used the drug and the scroll (Yes in
+the confirmation) and its own Tab went berserk. A partybot beside it (Bot931) used a title scroll of
+its own and watched the buffs. A second pair of partybots made a murder (Pk931, level 90, no cape,
+struck Vic931 at 1 HP). The API read every character and the players list every 2 s:
+
+| Step | What the game did (wire, log, client scene) | API |
+|---|---|---|
+| Speed drug, right click | Bot931 was sent the buff start: skill 3976, 1,800,000 ms | `buffs: [{"skill_id":3976,"code":"SKILL_ETC_ARCHEMY_POTION_SPEED_08_01","level":1,"remaining_ms":1794995}]`, falling ~2,038 ms a 2.04 s poll |
+| Title scroll, right click + Yes | server: `service scroll used ITEM_TITLE_150` | `hwan_level` 0 -> 150 in the next read; the players list `hwan_level` 150; Bot931's own scroll 151 |
+| `/hwan 5`, then Tab | client: `Tab -> berserk 8: berserk requested`; the berserk probe's body tint on for 58 one-second probes, then none | `berserk` `{orbs 5, active false}` -> `{orbs 0, active true, remaining_ms 59382}`, falling with the clock to 262, then `{active false, remaining_ms 0}` at the next read (60 s after the Tab); players `berserk: true` meanwhile |
+| The murder | Pk931 was sent 0x30BF state 1 then 2, 0x30CD penalty 1200, 0x30CE daily 15, 0x30D3 total 1 | Pk931 `pk` `{"state":"murderer","daily":15,"total":1,"penalty":1200,"keeper_seconds":172800}`, the keeper falling 2 a poll; players `pk_state: murderer`; Vic931 `neutral`, `dead: true` |
+| The client closed | | Qa931 `source: stored`, `berserk`, `job_suit`, `buffs` `null`, `pk.state` `null`, the stored counters |
+
+No client or world-drawing change, so no perf gate and no Godot gates.
+
+**OPEN.**
+
+- The reads cover this process's players only, as the rest of the reads (a cluster's other hosts
+  list their own).
+- Event kinds for a battle arena, capture the flag or a survival arena come with the modes, when
+  they are built.
+- Status effects (poison, stun and the other abnormal states) are not in `buffs`; a later round can
+  add them from `statuseffect` if a tool needs them.
+
 ## Nine-hundred-and-thirtieth round: the macro's long walks are ones the server takes, oBot 0.2.1 (client only, OURS)
 
 The user: "the bot is trying to travel to the next spot but it keeps snapping back to where it
