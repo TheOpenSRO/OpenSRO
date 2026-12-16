@@ -1112,6 +1112,16 @@ pass `OPENSRO_QA_RECONNECT_VIA_LOGIN=1` itself: qa_shot exports it only after th
 started). Give a `--reconnect-via-login` run `--region '97\168.m'` too: without it the shots' "region
 under the player" is the palace's, 98/168, and the player is drawn a region away from the server's spot.
 
+**A `--server` run's grid is in the server's frame** (round 943). With a server's entry behind it, the
+`--region` grid is built in the entry's FrameRegion (`World3D.qa_grid_frame`), so the player's saved
+spot, the monsters and a GM move stand where the server has them; `--at` is a local spot of
+`--region` itself, wherever the server stood the player. Before, the grid was `--region`'s own
+frame: a login on a spot saved in 96/172 with `--region '96\172.m'` drew the player over 95/176
+(no terrain) and the void recovery and the server's corrections took turns. `--region ""` leaves
+`OPENSRO_MAPM_PATH` empty, and the client takes a player's own entry: the loading screen and the
+grid the server's zone names. `OPENSRO_QA_PROBE_TICKS=<n>` prints the `QA <tick> local` line every
+n ticks (60), with the world position, frame and clock while the player is off every region.
+
 ### Bodies in the world: clips, T-poses and feet (round 689)
 
 `body_anim_probe.gd` (headless, `remote_godot.sh script`) builds every one of the 52 Figures and,
