@@ -330,6 +330,9 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 29
 - **Walk** is carried out by the client's own walk order (`World3D._issue_walk`), exactly as a
   click on the ground: the client turns, predicts the walk, sends its own `0x7021` and follows
   the server's echo.
+  - Round 948: where the point has more than one walkable surface (the ground under a gate's
+    arch and the gate's roof), the walk goes to the one nearest `ly`. Before, to the highest.
+    What follows holds where the client has no walkable graph for the point.
   - In the field the point is (region, lx, lz) placed in the current frame; **`ly` is not
     used**: the height is the client's own ground at that point, as a click's is.
   - In a dungeon the point is `(dx, dy, dz)` and the region must be the dungeon the character
@@ -753,7 +756,8 @@ needs game.media").
 
 ### For QA
 
-`OPENSRO_QA_BOT_LOG=1` prints each of the bot's lines to the client's log as `BOT: ...`. The
+Each of the bot's lines is printed to the client's log as `BOT: ...` (round 948; before it only
+with `OPENSRO_QA_BOT_LOG=1`; `OPENSRO_QA_BOT_LOG=0` turns it off). The
 QA input step `botstate` reports the bot, the System menu's rows and the window as one JSON
 line; since round 916 with the profile file's text, whether the library has the two profile
 methods, how many checks were made and their cost, and the Profile page (its text, mark, status

@@ -7483,6 +7483,51 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-forty-eighth round: a walk the macro asks under a roof stays on the ground; a refused teleport is asked again and no plan goes round and back, oBot 0.2.4; the macro's lines are in the client's log (client only, OURS)
+
+**The report.** A player sent the macro from Jangan to a place just outside Donwhang (X 3546,
+Y 1888). The character was put on top of Jangan's gate, stood there, then took the gate to
+Hotan, to Donwhang, to the Phantom Desert, to Donwhang again and to Baghdad.
+
+**Read from the player's client log** (the teleports and the once-a-second position lines): the
+character walked north through Jangan's gate, stood still at 97/168 local (870, 830) on the
+gate's object, went on to the gate's point, and took Hotan; at each later arrival it did not
+walk, and took the next gate from where it arrived.
+
+**Cause 1, the client (fixed here).** A walk a program asks carries a point's x and z, and
+`BotActions.walk_point` put it on `World3D._walkable_point`, which is
+`NavGraph.landing_height_at`: the HIGHEST surface there. That is right for a click, whose point
+lies on what was clicked, and wrong under a roof: a way-point in the gate's passage was put on
+the gate's top. `World3D._walkable_point_near` (new) takes, of the terrain and every object
+cell over the point (`NavGraph.heights_at`), the one nearest the height the request names, and
+`walk_point` uses it where a region's graph covers the point; elsewhere it does as before.
+`bot_bridge.md` says so.
+
+**Cause 2, oBot (fixed in 0.2.4, pinned here).** From the gate's top the bot finds no way to
+the gate's point, and it left the link Jangan to Donwhang out of the order for that; so does a
+teleport refused once, and a client refuses every request while it loads. The next best plan
+was then taken however far round, and where no walk led to the goal a plan could go to another
+town and straight back. oBot 0.2.4 asks a refused teleport again after 3 s and leaves its link
+out only after three refusals; plans no round trip back to a point it left; and, where no walk
+leads to the goal, plans only a teleport that arrives no more than three times as far from the
+goal as the character stands, or within 500 of the minimap's units. `native/obot.pin` moves to
+oBot 559ce80 (0.2.4; interface 1, unchanged).
+
+**Not known (OPEN).** Why the bot found no walk from Donwhang's gate to the place, 183 of the
+minimap's units south of it: with the same game files oBot's way-finder finds that walk, at
+every height tried, and a run against an OpenSRO server in one world frame, without a client,
+walked it. With 0.2.4 the order would end there with "no way" instead of a teleport.
+
+**So that the next report says:** every line of the bot's log is now printed to the client's
+log as `BOT: ...` (`bot_builtin.gd`; before only with `OPENSRO_QA_BOT_LOG=1`, and
+`OPENSRO_QA_BOT_LOG=0` now turns it off). The window keeps its last lines only and is gone
+with the client; the log file is what a player can send.
+
+QA: `native/build.sh` and `native/build_obot.sh` (the library says "oBot 0.2.4");
+`bot_bridge_test.gd` has the two surfaces under a roof; Godot `check` and `tests` on the render
+box: ALL LOAD, and 477 suites with none failing. Not run: the report's trip in a client. No harness drives the built-in
+bot's travel in a client yet (OPEN).
+
 ## Nine-hundred-and-forty-first round: the macro takes the ferry where the way on foot is long, finds far ways in about a second, and finds the next monster's way during the fight; oBot 0.2.3 (client only, OURS)
 
 The user reported that path finding and obstacle avoidance still needed work, that the macro sat

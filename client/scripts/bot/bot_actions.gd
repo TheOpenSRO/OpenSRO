@@ -44,6 +44,11 @@ static func walk_point(w, net, r: Dictionary, why: Array) -> Vector3:
 		return Vector3.INF
 	var xz := DestMoveNet.world_of_local(int(r["region"]), float(r["x"]), float(r["z"]), frame)
 	var at := Vector3(xz.x, float(net.scene_y(float(r["y"]))), xz.y)
+	# Round 948: the surface nearest the height the request names. Before,
+	# the highest one: a point under a gate's arch was on its roof.
+	var near: Vector3 = w._walkable_point_near(at)
+	if near != Vector3.INF:
+		return near
 	at.y = float(w._terrain_height_at(at))
 	return w._walkable_point(at)
 
