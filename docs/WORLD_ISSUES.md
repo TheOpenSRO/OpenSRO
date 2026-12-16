@@ -7488,7 +7488,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 The user asked for the macro to "know how to navigate the whole map. So if I tell it to go to X
 mob or location it will walk there if possible."
 
-**oBot 0.2.0.** `native/obot.pin` moves to oBot 0.2.0, which finds ways across the whole map (a
+**oBot 0.2.0.** `native/obot.pin` moves to oBot `58d8674` (0.2.0), which finds ways across the whole map (a
 corridor over the ground's own cells, walked by the server's rule), walks the hunt to the monster
 it chose by such a way, and goes somewhere on command: to a place by the minimap's X and Y, or to
 where a kind of monster lives. The places a kind is put at are read from the player's own
