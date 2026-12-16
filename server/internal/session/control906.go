@@ -51,6 +51,7 @@ func ControlPlayers(hub *world.Hub, online *OnlineAccounts) []control.Player {
 		if k := SessionBot(e.Session); k != bot.KindNone {
 			p.Bot = k.String()
 		}
+		playerFields931(&p, e.CharacterID) // round 931
 		out = append(out, p)
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })

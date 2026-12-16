@@ -229,6 +229,17 @@ type CharacterJSON struct {
 	Job        *JobJSON        `json:"job"`
 	Silk       *SilkJSON       `json:"silk"`
 	DeletingAt *time.Time      `json:"deleting_since"`
+	// Round 931 (fields931.go). HwanLevel is the title byte (the engine's
+	// _CHAR.HwanLevel, 0 none; null without a title store) and CustomTitle
+	// a custom title's text. Berserk, JobSuit and Buffs are the running
+	// world's, null for a character that is not in it. PK is the murder
+	// record; its state is only in the world.
+	HwanLevel   *int         `json:"hwan_level"`
+	CustomTitle string       `json:"custom_title"`
+	Berserk     *BerserkJSON `json:"berserk"`
+	JobSuit     *string      `json:"job_suit"`
+	PK          *PKJSON      `json:"pk"`
+	Buffs       []BuffJSON   `json:"buffs"`
 	// NotKept names the fields OpenSRO does not keep, so they are never in
 	// the answer.
 	NotKept []string `json:"not_kept"`
@@ -252,7 +263,8 @@ func (s *Server) character(c *call) error {
 	if l, ok := storedLocal(ch); ok {
 		out.Local = &l
 	}
-	if lv, ok := s.live(ch.ID); ok {
+	lv, live := s.live(ch.ID)
+	if live {
 		out.Source, out.Online = "live", true
 		out.Zone, out.Region, out.X, out.Y, out.Z, out.Dead = lv.Zone, lv.Region, lv.X, lv.Y, lv.Z, lv.Dead
 		out.Local = lv.Local
@@ -312,6 +324,9 @@ func (s *Server) character(c *call) error {
 		default:
 			out.Silk = &SilkJSON{Silk: b.Own, Gift: b.Gift, Point: b.Point}
 		}
+	}
+	if err := s.fields931(c.ctx, ch, &out, lv, live); err != nil {
+		return err
 	}
 	s.readAudit(c, ch.Name)
 	writeJSON(c.w, http.StatusOK, out)

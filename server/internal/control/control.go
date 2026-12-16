@@ -81,6 +81,13 @@ type Player struct {
 	Bot string `json:"bot,omitempty"`
 	// ConnectedSince is when the account logged in.
 	ConnectedSince *time.Time `json:"connected_since,omitempty"`
+	// Round 931 (fields931.go): the title's hwan level (0 none), the job
+	// suit worn (trader, thief, hunter or none), the PvP state (neutral,
+	// assaulter or murderer) and a berserk running now.
+	HwanLevel int    `json:"hwan_level"`
+	JobSuit   string `json:"job_suit"`
+	PKState   string `json:"pk_state"`
+	Berserk   bool   `json:"berserk"`
 }
 
 // Deps is what the API reaches the server through. Every field but GM may

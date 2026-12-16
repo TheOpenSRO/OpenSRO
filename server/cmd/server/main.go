@@ -2905,6 +2905,8 @@ func main() {
 	scrollCaster := session.NewScrollCaster(chars, eq, hub, zerkTracker, logger).SetParties(parties)
 	// Round 844 part 2: the guild recall's warp.
 	session.SetGuildRecallWarp(eq, zerkTracker)
+	// Round 931: the control API reads the orbs and a running berserk.
+	session.SetControlBerserk(zerkTracker)
 	compositeKeeper.SetScrolls(scrollCaster)
 	// Round 864: a period refill's push reads the berserk bonus, and a
 	// resurrection fill revives with the revive's deps.
