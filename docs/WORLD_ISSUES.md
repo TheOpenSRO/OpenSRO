@@ -7483,6 +7483,89 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-forty-seventh round: the exchange request box closes when the request ends; its "party invite" line is the original's own (lane X2, client only)
+
+Round 934's lane noted, in passing: the exchange request box's first line says "sent you party
+invite", and the box stays up after the request times out. Labels: READ (`c:` sro_client.exe, `s:`
+the server binary), MEASURED (this server and client, real input), OURS, OPEN. Base `d920abbe`.
+UI only: no perf gate (nothing in the world's drawing changed). No server change (a QA flag in
+partybot only).
+
+**The words (READ; unchanged).**
+
+- Kind 7 of `c:0x644c90` (`c:0x64602e..0x646181`, jump table `0x648758` entry 6) pushes five keys
+  and no others: the caption `UIIT_STT_CONFIRM_BOX` (`0xd89140`), MESSAGE1
+  `UIIT_STT_PARTY_SOMEUSER` (`0xd9cff8`, `c:0x64605c`, swprintf'd with the asker's name), MESSAGE2
+  `UIIT_MSG_DEAL_ASK` (`0xd9ce58`), OK `UIIT_STT_ACCEPT` (`0xd9ce9c`), CANCEL `UIIT_STT_REFUSE`
+  (`0xd9ce7c`). The archive has no exchange-only invitation line: of its other request keys,
+  `UIIT_STT_REQUEST_EXCHANGE` is not named anywhere in sro_client.exe and
+  `UIIT_STT_REQUEST_EXCHANGE_SIGN` is the option window's (`c:0x600140`).
+- `UIIT_STT_PARTY_SOMEUSER` is the subject that kinds 6, 7 and 8 share (exchange_verify W7): its
+  Korean row is only the name with a subject particle, and its English row was written for the
+  party box, "[%s] sent you  party invite.". So the original's box reads "[name] sent you  party
+  invite." over "Applied for the exchange. Will you accept it?", and so does ours (the first row,
+  round 834's `EXCHANGE_FIRST_ROW_KEYS`). Kept as the original; listed below for the user.
+
+**What ends it (READ;** `docs/protocol/exchange_boxes.md` A, "What takes it away"**).** Kind 7 arms
+no timer (the tail `0x64871b`). The box goes on: any 0x3088 (`c:0x880840` calls `0x6ec7f0` on the
+HUD request list for kinds 8, 6 and 7, whatever the code); a newer request (`c:0x88aa60` case 1:
+`0x6ec8d0` removes kinds 8, 6, 7, 0xf, 0x1d and 0xe first); its own answer. The server ends a
+request with 0x3088 to both: its 30 s wait (`30.0f` at `s:0xb45b48`, stored by `s:0x46c7e0`;
+`trs_wait_response::OnTimeout` `s:0x46ce20`, wait type 1 -> `s:0x46ce37` `mov ebx,0x1826`), the
+asker's cancel or another request (0x182c), the asker's death, warp, logout or disconnect
+(0x182b). No other caller of `0x6ec7f0` names kind 7, so an asker who only walks out of view
+leaves the box up until the 30 s (or "too far", code 4, if it is accepted). Ours already sent all
+of these (`session/exchange.go`; `trade.RequestTimeout` 30 s).
+
+**Cause.** `HudPanels.exchange_closed` handed 0x3088 to `ExchangeController.closed`, which closes
+the request boxes; the controller is made when the first exchange window opens, so until a player
+had once exchanged, 0x3088 only printed its line and the box stayed up, whatever ended the request.
+
+**Fix.** `exchange_closed` closes the boxes of kinds 6, 7 and 8 on every 0x3088 with no controller
+too (0x3087 still leaves them, as `c:0x88bb50` does). `show_exchange_request` first closes the
+party boxes, an older exchange box, the guild invitation (0xf), the union request (0x1d) and the
+guardian's question (0xe), as `0x6ec8d0` does.
+
+**Test** `client/scripts/ui/hud/exchange_box947_test.gd` (Media.pk2): on a HUD that never opened an
+exchange, the box's five keys and texts; no own timer; 0x3088 {0x1826}, {0x182c}, {0x182b} and {4}
+each close it with their lines; 0x3087 does not; after an exchange the next box closes too; a new
+request closes a party and a guild invitation and replaces an older box; Accept and Refuse still
+answer. NEGATIVE: with `hud_panels.gd` as it was, the suite fails 5 checks.
+
+**Live, real client against a lane server with prod's flags, four partybots asking in turn**
+(`/var/tmp/r947x-lane/` on the render box: `run947.sh`, runs `qa2` after and `qb2` before, frames in
+`frames/`; the box's state read from the scene by `xwatch`, every change with the clock):
+
+| The asker | It got | After (`qa2`) | Before (`qb2`, the fix reverted) |
+|---|---|---|---|
+| A: no answer | 0x3088 {0x1826} 30.0 s after its 0x7081 | the box gone the same second, "Trade request is automatically canceled due to no response from the other player." | the line, the box still up 2 s later |
+| B: withdraws 8 s after (0x7084, `-exchange-withdraw-after`) | 0x3088 {0x182c}, 0xB084 {1} | gone the same second, "The trade has been cancelled." | the line, B's box still up |
+| C: its connection closed 8 s after | nothing (disconnected; the client got 0x3088 {0x182b}) | gone the same second, "The exchange has been canceled.", then "Fxc947 left the zone." | the line, C's box still up |
+| D: Accept clicked (a real click at its button) | 0xB081 {1, id} | the box gone, the exchange window open, "You started to exchange with [Fxd947]."; Cancel closes it (0x3088 {0x182c}) | (not run) |
+
+Each box read `["[Fx?947] sent you  party invite.", "Applied for the exchange. Will you accept it?",
+"Accept", "Refuse"]` at (486, 438), 308 x 148 (1280 x 1024).
+
+QA tools added: World3D's `OPENSRO_QA_JOB` steps `xbox` (the box, its rect, asker and words) and
+`xwatch[:n]` (each up / gone change printed with the clock and snapped; the n-th box's Accept
+clicked, the exchange printed and cancelled); partybot `-exchange-withdraw-after`.
+
+**Gates.** `remote_godot.sh check` (1236 scripts, ALL LOAD) and `tests` on the lane's own
+RENDER_DIR: 477 suites, 1 failing, `crowd_main_thread_test.gd` (a known load flake; the box's load
+average was 15), which passes alone. `go build ./...`, `go vet ./cmd/partybot` and `go test
+-timeout 30m ./...` pass.
+
+**Differs on purpose / unsure.**
+
+- The first line reads as a party invitation because the original's English row for the shared
+  key does. Built as the original; a clearer line would be OURS text, the user's call.
+
+**OPEN.**
+
+- `c:0x88aa60` case 1 answers 0 at once when the option byte `+2` is clear (the "Exchange Request"
+  refusal in the option window); ours has no such option yet. The case's other gate,
+  `0xb94b90(&0xef1bc0)`, was not read.
+
 ## Nine-hundred-and-forty-fifth round: a live berserk read gives the stored orbs, the murder keeper starts when the penalty ends, and a berserk refused in the arrival's protection no longer says "not full yet" (lane O, server and client)
 
 Three small follow-ups from rounds 931, 940 and 944. Labels: READ (`s:` the server binary, `c:` the
