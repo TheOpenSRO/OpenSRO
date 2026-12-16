@@ -77,7 +77,8 @@ func TestControl934Rules(t *testing.T) {
 	code, m = f.do("GET", "/v1/capabilities", "")
 	rules, _ := m["rules"].(map[string]any)
 	if code != 200 || rules["count"] != 2.0 || rules["max"] != float64(settings.MaxRules) ||
-		!reflect.DeepEqual(rules["actions"], []any{"exchange", "party", "pk", "stall", "trade"}) ||
+		!reflect.DeepEqual(rules["actions"], []any{"exchange", "party", "pk", "stall", "teleport", "teleport_gate", "teleport_portal",
+			"teleport_recall", "teleport_scroll", "teleport_walk_in", "trade"}) ||
 		!reflect.DeepEqual(rules["what"], []any{"actions", "items", "skills"}) ||
 		!reflect.DeepEqual(rules["where"], []any{"job_mode", "regions", "town", "worlds", "zones"}) {
 		t.Fatalf("capabilities %d %v", code, m["rules"])

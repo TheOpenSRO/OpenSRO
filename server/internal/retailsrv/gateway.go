@@ -148,9 +148,15 @@ func (c *Config) shardList() []byte {
 	if st.Inspection {
 		state = session.ServerStateCheck
 	}
+	shard, farm := c.ShardName, c.FarmName
+	if c.ShardNameNow != nil {
+		if n := c.ShardNameNow(); n != "" {
+			shard, farm = n, n
+		}
+	}
 	l := retailgw.ShardList{
-		Farms: []retailgw.Farm{{ID: 1, Name: c.FarmName}},
-		Shards: []retailgw.Shard{{ID: c.ShardID, Name: c.ShardName,
+		Farms: []retailgw.Farm{{ID: 1, Name: farm}},
+		Shards: []retailgw.Shard{{ID: c.ShardID, Name: shard,
 			Current: clampU16(st.Current), Capacity: clampU16(st.Max), State: state, Farm: 1}},
 	}
 	return retailgw.EncodeShardList(l, retailgw.FarmByteFor(c.ContentID))

@@ -31,6 +31,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -191,6 +192,25 @@ func (d guildOpsDeps) handleRecallAnswer(ctx context.Context, sess *gateway.Sess
 		npcTalkOpen(sess.ID()) {
 		sendGuild(sess, OpRecallAnswerResult, guild.EncodeFail(recallErrInstance))
 		return nil
+	}
+	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing the
+	// member's move to where the master stood, before the answer: the
+	// answer's own refusal (0x18c1) and the line.
+	if yes {
+		recallJobs.mu.Lock()
+		job := recallJobs.byID[id]
+		recallJobs.mu.Unlock()
+		if job != nil && time.Now().Before(job.expires) {
+			dest := func() (ruleDest, bool) {
+				_, bucket, pos, frame, ok := placeArrival(job.place.Region, job.place.X, job.place.Y, job.place.Z, teleport.MainWorld)
+				return destAt(bucket, frame, pos), ok
+			}
+			if _, refused := scopedTeleportRefusal(ctx, sess, e, settings.RuleActionTeleportRecall, ScopedGuildRecallSubject, 0,
+				dest, ScopedGuildRecallKey, true); refused {
+				sendGuild(sess, OpRecallAnswerResult, guild.EncodeFail(recallErrInstance))
+				return nil
+			}
+		}
 	}
 	// B031 {1} whatever the answer (READ: the answer byte is not tested).
 	sendGuild(sess, OpRecallAnswerResult, guild.EncodeOK())

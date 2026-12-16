@@ -39,8 +39,10 @@ var (
 // default: no rule, nothing changes.
 var rulesFile = flag.String("rules-file", os.Getenv("OPENSRO_RULES_FILE"),
 	"a JSON file with the scoped rules: an array of {id, what {skills, items, actions}, where {regions, zones, worlds, town, "+
-		"job_mode}, message}, each refusing its skills, items or actions (exchange, stall, party, pk, trade) only where its "+
-		"scope holds (docs/CONTROL_API.md, \"Scoped rules\"). A bad file stops the server (env OPENSRO_RULES_FILE; default none)")
+		"job_mode}, to {regions, zones, worlds, town}, when {hours, days}, message}, each refusing its skills, items or actions "+
+		"(exchange, stall, party, pk, trade, teleport, teleport_gate, teleport_walk_in, teleport_scroll, teleport_portal, "+
+		"teleport_recall) only where (and when) its scope holds (docs/CONTROL_API.md, \"Scoped rules\"). A bad file stops the "+
+		"server (env OPENSRO_RULES_FILE; default none)")
 
 // scopedRulesFromFile reads -rules-file: none for "".
 func scopedRulesFromFile(path string) (settings.Rules, error) {

@@ -56,6 +56,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -350,6 +351,21 @@ func recallAnswer(ctx context.Context, sess *gateway.Session, data []byte) error
 		}
 		summons.Unlock()
 		return reply(0)
+	}
+	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing the
+	// member's recall into the master's world: the summon is dropped and
+	// the answer refused with a code the client does not word, and a line.
+	if s.w != nil && s.w.Ref != nil {
+		code := s.w.Ref.Code
+		if _, refused := scopedTeleportRefusal(ctx, sess, e, settings.RuleActionTeleportRecall, ScopedPartyRecallSubject, 0,
+			func() (ruleDest, bool) { return destInWorld(code), true }, "", true); refused {
+			summons.Lock()
+			if summons.byMember[own] == s {
+				delete(summons.byMember, own)
+			}
+			summons.Unlock()
+			return reply(RuleErrScoped)
+		}
 	}
 	// MEASURED: the teleport state first, then {01}, then 5.4 s later the
 	// warp.

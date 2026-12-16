@@ -223,7 +223,7 @@ func newFixture923With(t *testing.T, reads bool, tweak func(*fixture923, *Deps))
 		game := &fakeGame921{online: map[string]string{"Aria": "alice"}, bags: map[string]int{}, claims: map[string]bool{},
 			accounts: accID}
 		deps.GM = &gm.Deps{Chars: f.chars, AccountLookup: f.accs, Punishments: f.accs, Silk: f.accs}
-		deps.Message, deps.ServerName, deps.SilkChanged, deps.GiveItem = game.message, "TestShard", game.silkChanged, game.give
+		deps.Message, deps.ServerName, deps.SilkChanged, deps.GiveItem = game.message, func() string { return "TestShard" }, game.silkChanged, game.give
 	}
 	if tweak != nil {
 		tweak(f, &deps)
@@ -288,9 +288,10 @@ func TestControl923Capabilities(t *testing.T) {
 			t.Errorf("round 921's %s: %v", g, routes[g])
 		}
 	}
-	// Round 924's six write groups are listed too (false here: no hooks).
-	if len(routes) != 14 {
-		t.Errorf("%d groups, want 14: %v", len(routes), routes)
+	// Round 924's six write groups are listed too (false here: no hooks),
+	// and round 936's regions.read.
+	if len(routes) != 15 {
+		t.Errorf("%d groups, want 15: %v", len(routes), routes)
 	}
 	if _, err := settings.Update(func(s *settings.Settings) {
 		s.ControlDisabledRoutes = settings.RouteList("characters.read", "STORAGE.read")

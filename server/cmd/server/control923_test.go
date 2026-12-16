@@ -34,7 +34,7 @@ func TestControl923RealServer(t *testing.T) {
 		t.Fatalf("capabilities %v", m)
 	}
 	// Round 921's groups, wired by the real binary: on.
-	if routes["message"] != true || routes["silk"] != true || routes["items"] != true || len(routes) != 14 { // round 924: six write groups more
+	if routes["message"] != true || routes["silk"] != true || routes["items"] != true || len(routes) != 15 { // round 924: six write groups more; round 936: regions.read
 		t.Fatalf("round 921's groups: %v", m)
 	}
 	if code, m := s.call("GET", "/v1/unions", ""); code != 403 {

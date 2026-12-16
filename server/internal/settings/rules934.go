@@ -79,7 +79,10 @@ const (
 	RuleActionTrade = "trade"
 )
 
-var ruleActions = []string{RuleActionExchange, RuleActionParty, RuleActionPK, RuleActionStall, RuleActionTrade}
+// Round 936 adds the teleport actions (rules936.go).
+var ruleActions = []string{RuleActionExchange, RuleActionParty, RuleActionPK, RuleActionStall, RuleActionTeleport,
+	RuleActionTeleportGate, RuleActionTeleportPortal, RuleActionTeleportRecall, RuleActionTeleportScroll,
+	RuleActionTeleportWalkIn, RuleActionTrade}
 
 // RuleActionNames are the actions a rule can name, sorted.
 func RuleActionNames() []string { return append([]string(nil), ruleActions...) }
@@ -102,9 +105,13 @@ var absentScopes = map[string]string{
 
 // Rule is one scoped rule (see the file's comment).
 type Rule struct {
-	ID      string    `json:"id"`
-	What    RuleWhat  `json:"what"`
-	Where   RuleWhere `json:"where"`
+	ID    string    `json:"id"`
+	What  RuleWhat  `json:"what"`
+	Where RuleWhere `json:"where"`
+	// To and When are round 936's (rules936.go): a teleport rule's
+	// destination, and the hours and days a rule holds.
+	To      *RuleTo   `json:"to,omitempty"`
+	When    *RuleWhen `json:"when,omitempty"`
 	Message string    `json:"message,omitempty"`
 }
 
@@ -208,6 +215,8 @@ func canonRule(r Rule) Rule {
 		v := *r.Where.JobMode
 		c.Where.JobMode = &v
 	}
+	c.To = canonTo(r.To)
+	c.When = canonWhen(r.When)
 	return c
 }
 
@@ -220,8 +229,10 @@ type ruleJSON struct {
 		Items   []json.RawMessage `json:"items"`
 		Actions []string          `json:"actions"`
 	} `json:"what"`
-	Where   RuleWhere `json:"where"`
-	Message string    `json:"message"`
+	Where   RuleWhere       `json:"where"`
+	To      *RuleTo         `json:"to"`
+	When    json.RawMessage `json:"when"`
+	Message string          `json:"message"`
 }
 
 // refEntriesOf reads an array's entries: strings, or whole numbers (an id).
@@ -293,7 +304,7 @@ func ParseRules(raw []byte) (Rules, error) {
 		if err := json.Unmarshal(it, &top); err != nil || top == nil {
 			return Rules{}, fmt.Errorf("%s: want an object", where)
 		}
-		if err := checkKeys(it, where, "id", "what", "where", "message"); err != nil {
+		if err := checkKeys(it, where, "id", "what", "where", "to", "when", "message"); err != nil {
 			return Rules{}, err
 		}
 		if err := checkKeys(top["what"], where+" what", "skills", "items", "actions"); err != nil {
@@ -302,14 +313,20 @@ func ParseRules(raw []byte) (Rules, error) {
 		if err := checkKeys(top["where"], where+" where", RuleWhereNames()...); err != nil {
 			return Rules{}, err
 		}
+		if err := checkKeys(top["to"], where+" to", RuleToNames()...); err != nil {
+			return Rules{}, err
+		}
+		when, err := parseWhen(top["when"], where+" when")
+		if err != nil {
+			return Rules{}, err
+		}
 		var rj ruleJSON
 		dec := json.NewDecoder(bytes.NewReader(it))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&rj); err != nil {
 			return Rules{}, fmt.Errorf("%s: %v", where, err)
 		}
-		r := Rule{ID: rj.ID, Where: rj.Where, Message: rj.Message}
-		var err error
+		r := Rule{ID: rj.ID, Where: rj.Where, To: rj.To, When: when, Message: rj.Message}
 		if r.What.Skills, err = refEntriesOf(rj.What.Skills); err != nil {
 			return Rules{}, fmt.Errorf("%s what skills: %v", where, err)
 		}
@@ -412,6 +429,7 @@ func rulesOK(rs Rules) error {
 				errs = append(errs, fmt.Errorf("%s: world %q: not a world's code name", name, z))
 			}
 		}
+		errs = append(errs, toWhenOK(name, r)...)
 		switch m := r.Message; {
 		case len(m) > MaxRuleMessageBytes:
 			errs = append(errs, fmt.Errorf("%s: message: %d bytes, want at most %d", name, len(m), MaxRuleMessageBytes))

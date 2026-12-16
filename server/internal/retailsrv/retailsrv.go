@@ -30,6 +30,10 @@ type Config struct {
 	ShardID   uint16
 	ShardName string
 	FarmName  string
+	// ShardNameNow, when set, is the shard's and farm's name at each list
+	// (round 936: the live setting server_name); ShardName and FarmName
+	// otherwise.
+	ShardNameNow func() string
 	// AgentHost and AgentPort are what 0xA102 names: the agent listener as
 	// the client must reach it.
 	AgentHost string

@@ -151,7 +151,7 @@ func (f *fixture921) restart() {
 	g := f.game
 	srv, err := New(Config{Tokens: tokens, Logger: slog.New(slog.NewTextHandler(f.log, nil))}, Deps{
 		GM: f.gm, Version: "v0.0.0-test", Started: time.Now(), Events: events.Default,
-		Message: g.message, ServerName: "TestShard", SilkChanged: g.silkChanged, GiveItem: g.give,
+		Message: g.message, ServerName: func() string { return "TestShard" }, SilkChanged: g.silkChanged, GiveItem: g.give,
 	}, st)
 	if err != nil {
 		t.Fatal(err)

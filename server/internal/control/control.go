@@ -132,8 +132,10 @@ type Deps struct {
 	// item in a character's bag (session.ControlGiveItem). nil answers 503
 	// (SilkChanged nil: the balance is still changed, and shown at the next
 	// world entry).
-	Message     func(ctx context.Context, m MessageRequest) (MessageResult, error)
-	ServerName  string
+	Message func(ctx context.Context, m MessageRequest) (MessageResult, error)
+	// ServerName is the whisper's default sender; nil (round 936) reads the
+	// live setting server_name.
+	ServerName  func() string
 	SilkChanged func(accountID int64, ch gm.SilkChange) bool
 	GiveItem    func(ctx context.Context, r ItemRequest) (ItemResult, error)
 
@@ -143,6 +145,9 @@ type Deps struct {
 	// Writes are the write routes' game hooks (round 924, writes924.go);
 	// nil, or a nil hook, turns its routes off (503, capabilities false).
 	Writes *Writes
+	// Regions are the region reads' game side (round 936, regions936.go);
+	// nil turns them off.
+	Regions *Regions
 }
 
 // Config is the listener's.
@@ -232,6 +237,7 @@ func (s *Server) routesAll(add func(string, endpoint)) {
 	}
 	s.routes923(merge)
 	s.routes924(merge)
+	s.routes936(merge)
 	for path, e := range all {
 		add(path, e)
 	}

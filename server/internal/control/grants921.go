@@ -265,7 +265,7 @@ func (s *Server) message(c *call) error {
 	from := strings.TrimSpace(req.From)
 	if as == AsWhisper {
 		if from == "" {
-			from = s.deps.ServerName
+			from = s.serverName()
 		}
 		if from == "" {
 			from = "OpenSRO"

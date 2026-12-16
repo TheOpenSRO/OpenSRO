@@ -26,8 +26,10 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/bot"
@@ -70,6 +72,11 @@ const (
 	// OURS: the wire's u16 length allows far more; a line this long already
 	// fills the client's notice banner several times over).
 	MaxNoticeBytes = 512
+
+	// DefaultServerName is the server's name (round 936): the
+	// -retail-shard-name flag's default. MaxServerNameBytes bounds it (OURS).
+	DefaultServerName  = "OpenSRO"
+	MaxServerNameBytes = 64
 )
 
 // How the welcome is shown (round 906, OURS).
@@ -184,6 +191,12 @@ type Settings struct {
 	// skills, items and actions refused only where a rule's scope holds.
 	// Empty by default, and empty changes nothing.
 	Rules Rules
+
+	// ServerName is the server's name (round 936, OURS as a setting): the
+	// shard the retail gateway's server list (0xA101) names, read at every
+	// list, and the control API's default whisper sender. The boot value is
+	// -retail-shard-name. 1..MaxServerNameBytes bytes of UTF-8 text.
+	ServerName string
 }
 
 // Default is every setting at today's behaviour.
@@ -197,6 +210,7 @@ func Default() Settings {
 		MaxPlus:             DefaultMaxPlus,
 		WelcomeAs:           WelcomeAsNotice,
 		BotPolicy:           bot.PolicyNameAllowed,
+		ServerName:          DefaultServerName,
 	}
 }
 
@@ -224,6 +238,24 @@ func welcomeOK(s Settings) error {
 		errs = append(errs, fmt.Errorf("welcome as %q: want %q or %q", s.WelcomeAs, WelcomeAsNotice, WelcomeAsBanner))
 	}
 	return errors.Join(errs...)
+}
+
+// serverNameOK is the server name's rule (round 936): 1..MaxServerNameBytes
+// bytes of UTF-8 with no control character and no space at either end.
+func serverNameOK(name string) error {
+	switch {
+	case name == "":
+		return errors.New("server name: empty")
+	case len(name) > MaxServerNameBytes:
+		return fmt.Errorf("server name: %d bytes, want at most %d", len(name), MaxServerNameBytes)
+	case !utf8.ValidString(name):
+		return errors.New("server name: not UTF-8 text")
+	case strings.TrimSpace(name) != name:
+		return errors.New("server name: a space at its start or end")
+	case strings.IndexFunc(name, unicode.IsControl) >= 0:
+		return errors.New("server name: a control character")
+	}
+	return nil
 }
 
 func botPolicyOK(name string) error {
@@ -291,6 +323,7 @@ func (s Settings) Validate() error {
 		routeListOK(s.ControlDisabledRoutes),
 		routeListOKAs("control enabled routes", s.ControlEnabledRoutes),
 		rulesOK(s.Rules),
+		serverNameOK(s.ServerName),
 	)
 	return errors.Join(errs...)
 }

@@ -236,6 +236,21 @@ type Event struct {
 	// the running game, "stored" into the stores of a character that is not
 	// in the world.
 	Source string `json:"source,omitempty"`
+
+	// Destination is where a refused teleport would have arrived (round
+	// 936, a scoped rule's rule_refused).
+	Destination *Destination `json:"destination,omitempty"`
+}
+
+// Destination is a teleport's arrival (round 936): the zone label the
+// character would be kept under, the 16-bit region and the region-local
+// point (absent where the server cannot name one), or an instance world's
+// code.
+type Destination struct {
+	Zone   string          `json:"zone,omitempty"`
+	Region int             `json:"region,omitempty"`
+	Local  *worldmap.Local `json:"local,omitempty"`
+	World  string          `json:"world,omitempty"`
 }
 
 // Change is one field's change (round 924).

@@ -53,13 +53,11 @@ package session
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
@@ -102,6 +100,12 @@ type compiledRule struct {
 	regions     map[int]bool
 	zones       map[string]bool
 	worlds      map[string]bool
+	// Round 936 (scopedrules936.go): the "when" window and the "to" sets.
+	hasWhen           bool
+	when              settings.Window
+	to                *settings.RuleTo
+	toRegions         map[int]bool
+	toZones, toWorlds map[string]bool
 }
 
 type compiledRules struct {
@@ -167,6 +171,7 @@ func scopedRulesNow() []*compiledRule {
 		for _, w := range r.Where.Worlds {
 			cr.worlds[w] = true
 		}
+		cr.compile936()
 		c.list = append(c.list, cr)
 	}
 	scopedCache.Store(c)
@@ -202,6 +207,11 @@ func entityHub(e world.Entity) *world.Hub {
 
 // holds reports whether every scope of the rule holds for e where it stands.
 func (c *compiledRule) holds(ctx context.Context, e world.Entity) bool {
+	// Round 936: a rule with hours or days holds only then (the server's
+	// local clock).
+	if !c.whenAt(scopedClock()) {
+		return false
+	}
 	w := c.rule.Where
 	pos := rulePos(e)
 	if len(c.regions) > 0 {
@@ -280,16 +290,7 @@ func refuseScoped(sess *gateway.Session, me world.Entity, m scopedMatch, action,
 	if line != "" && sess != nil {
 		serviceLine(sess, line)
 	}
-	e := playerEvent(events.KindRuleRefused, RuleCodeScoped, sess, loginOnline.Load(), me.Name)
-	e.Rule, e.Action, e.MessageKey, e.Message = m.rule.rule.ID, action, key, line
-	e.Subject, e.SubjectID = subject, subjectID
-	if m.other && subject == "" {
-		e.Subject = m.at.Name
-	}
-	pos := rulePos(m.at)
-	e.SetPos(m.at.Zone, regionIDAt(m.at.Zone, pos.X, pos.Z), pos.X, pos.Z)
-	e.Local = eventLocal(entityHub(m.at), m.at.Zone, pos.X, pos.Y, pos.Z, true)
-	events.PublishLimited(fmt.Sprintf("rule|%d|%s|%s|%s", me.CharacterID, action, RuleCodeScoped, m.rule.rule.ID), e)
+	publishScoped(sess, me, m, action, subject, subjectID, key, line, nil)
 }
 
 // skillRefOf is skill id's code name and group from the catalog ("" and 0

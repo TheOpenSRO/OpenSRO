@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
@@ -73,6 +74,9 @@ var routeGroups = []routeGroup{
 	{name: "unions.manage", offByDefault: true, patterns: []string{"DELETE /v1/unions/{id}/guilds/{guild}",
 		"POST /v1/unions/{id}/leader", "DELETE /v1/unions/{id}"},
 		ready: func(s *Server) bool { return s.writes().UnionManage != nil && s.reads().Guilds != nil }},
+	// Round 936: the region reads (regions936.go).
+	{name: "regions.read", patterns: []string{"/v1/regions", "/v1/regions/{id}"},
+		ready: func(s *Server) bool { return s.deps.Regions != nil }},
 }
 
 // groupByPattern is each pattern's group: "METHOD /path" for a pattern that
@@ -222,22 +226,61 @@ func (s *Server) capabilities(c *call) error {
 	}
 	slices.Sort(enabled)
 	writeJSON(c.w, http.StatusOK, map[string]any{"api": "v1", "version": s.deps.Version, "routes": routes, "groups": groups,
-		"disabled": disabled, "enabled": enabled, "rules": rulesCapability(set)})
+		"disabled": disabled, "enabled": enabled, "rules": rulesCapability(set, s.deps.Now()),
+		"login": LoginCapability{ServerName: set.ServerName, Captcha: false}})
 	return nil
 }
 
 // RulesCapability is GET /v1/capabilities' "rules" (round 934): what a
 // scoped rule (the setting "rules") can name on this build, and how many
 // are set.
+//
+// Round 936 adds "to" and "when" (the keys a teleport rule's destination and
+// every rule's time scope take), "days" (the day names) and "server_time":
+// the server's local time and its zone, the clock "when" is read on.
 type RulesCapability struct {
-	Count   int      `json:"count"`
-	Max     int      `json:"max"`
-	What    []string `json:"what"`
-	Actions []string `json:"actions"`
-	Where   []string `json:"where"`
+	Count   int        `json:"count"`
+	Max     int        `json:"max"`
+	What    []string   `json:"what"`
+	Actions []string   `json:"actions"`
+	Where   []string   `json:"where"`
+	To      []string   `json:"to"`
+	When    []string   `json:"when"`
+	Days    []string   `json:"days"`
+	Time    RulesClock `json:"server_time"`
 }
 
-func rulesCapability(set settings.Settings) RulesCapability {
+// RulesClock is the server's local clock (round 936).
+type RulesClock struct {
+	Now  string `json:"now"`
+	Zone string `json:"zone"`
+	// UTCOffsetMinutes is the zone's offset now.
+	UTCOffsetMinutes int `json:"utc_offset_minutes"`
+}
+
+func rulesCapability(set settings.Settings, now time.Time) RulesCapability {
+	zone, off := now.Zone()
 	return RulesCapability{Count: set.Rules.Len(), Max: settings.MaxRules, What: settings.RuleWhatNames(),
-		Actions: settings.RuleActionNames(), Where: settings.RuleWhereNames()}
+		Actions: settings.RuleActionNames(), Where: settings.RuleWhereNames(), To: settings.RuleToNames(),
+		When: settings.RuleWhenNames(), Days: settings.RuleDayNames(),
+		Time: RulesClock{Now: now.Format(time.RFC3339), Zone: zone, UTCOffsetMinutes: off / 60}}
+}
+
+// LoginCapability is GET /v1/capabilities' "login" (round 936): the live
+// server name (the setting server_name), and whether the login asks an
+// image code (captcha). OpenSRO has none: the retail gateway skips the
+// image step (docs/protocol/opcodes/gateway.md, "IBUV skipped") and
+// OpenSRO's own login has no such step, so there is no setting for one.
+type LoginCapability struct {
+	ServerName string `json:"server_name"`
+	Captcha    bool   `json:"captcha"`
+}
+
+// serverName is the whisper's default sender: the deps' hook, else the
+// live setting server_name.
+func (s *Server) serverName() string {
+	if s.deps.ServerName != nil {
+		return s.deps.ServerName()
+	}
+	return settings.Get().ServerName
 }

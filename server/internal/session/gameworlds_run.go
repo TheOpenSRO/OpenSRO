@@ -29,6 +29,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -722,6 +723,14 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 	}
 	if index < 0 || index >= max(pt.Destinations, 1) {
 		return gameworld.CodeNoDestination
+	}
+	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing a
+	// portal into this world, before the world's own entry test.
+	if pt.World.Ref != nil {
+		if _, refused := scopedTeleportRefusal(ctx, sess, e, settings.RuleActionTeleportPortal, pt.World.Ref.Code, int64(pt.World.Ref.ID),
+			func() (ruleDest, bool) { return destInWorld(pt.World.Ref.Code), true }, "", true); refused {
+			return RuleErrScoped
+		}
 	}
 	username, _ := AuthenticatedUsername(sess)
 	gm := gate != nil && gate(username)
