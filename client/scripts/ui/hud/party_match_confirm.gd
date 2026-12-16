@@ -74,6 +74,14 @@ func build(builder: UiBuilder, message: String, box: Vector2 = SIZE, caption_key
 			b.pressed.connect(func() -> void:
 				declined.emit()
 				close())
+	# Round 937: it drags by its top band. READ: 0x788270 creates the box
+	# with CIFMessageBox's class (`push 0xee95a0` at c:0x7882dd, through
+	# gwnd 0xba20b0) and then sets mode 9 (0x643c20(9)), so it is a
+	# CIFMessageBox and carries the CIFDragableArea its Create adds
+	# (PartyMatchBox.add_drag_strip has that READ). Every box built here
+	# gets it: the generic question and notice (style 0), the guild's expel
+	# question (280 x 144) and every caller's resized box.
+	add_drag_strip()
 	return true
 
 ## The section's OK (ID 252) / Cancel (ID 253) buttons, by their order.

@@ -216,9 +216,14 @@ var _drag_grab := Vector2.ZERO
 ## Emitted when a drag lets go, with the box's corner.
 signal dragged(at: Vector2)
 
-## Puts CIFMessageBox's drag strip on the box (READ, above).
+## Puts CIFMessageBox's drag strip on the box (READ, above). Called again
+## (round 937: a box built on another builder that adds children after it,
+## e.g. AcademyMsgBox and JobConfirmBox over PartyMatchConfirm.build), it
+## raises the strip back to the box's last child.
 func add_drag_strip() -> Control:
 	if drag_strip != null and is_instance_valid(drag_strip):
+		move_child(drag_strip, get_child_count() - 1)
+		_lay_drag_strip()
 		return drag_strip
 	drag_strip = Control.new()
 	drag_strip.name = "DragStrip"

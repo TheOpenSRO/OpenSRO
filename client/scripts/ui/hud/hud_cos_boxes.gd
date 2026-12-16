@@ -34,6 +34,18 @@ class_name HudCosBox
 ##
 ## Without the archive's text table a key shows as itself (OURS: no English
 ## is invented for these rows).
+##
+## **Round 937: every box here drags by its top band** (add_drag_strip at
+## the end of each builder; PartyMatchBox has the strip's READ). READ: each
+## is made with CIFMessageBox's class (`push 0xee95a0` before gwnd
+## 0xba20b0), so each carries the CIFDragableArea its Create (c:0x63e380)
+## adds: the naming box at c:0x7a43a4 (in 0x7a4350), the stall boxes at
+## c:0x6ba880 (0x6ba7d0), Add friend at c:0x5a719c (0x5a7160), Add block at
+## c:0x58561e / c:0x585641 (0x5855e0), the guild name at c:0x6f77dd
+## (CIF_NPCTalk 0x6f77c0), the grant name at c:0x5b6563 / c:0x5b66ce
+## (0x5b63e0); the terminate question through the request queue 0x77f0a0,
+## which calls CMessageBoxManager 0x6ec5d0 (`push 0xee95a0` at c:0x6ec6dc).
+## Every edit and button sits at y 66 or lower, under the 34-high band.
 
 const LAYOUT := "resinfo\\ifmessagebox.txt"
 
@@ -160,6 +172,7 @@ func build_name_input(builder: UiBuilder) -> bool:
 		edit.call_deferred("grab_focus")
 	_wire(node("GDR_MB_INSERT_MSG_BTN_OK"), NAME_OK_AT, press_ok)
 	_wire(node("GDR_MB_INSERT_MSG_BTN_CANC"), NAME_CANCEL_AT, press_cancel)
+	add_drag_strip()
 	return true
 
 ## Round 838 (OURS): the Name Change Scroll's box at character select -- the
@@ -225,6 +238,7 @@ func build_friend_add_input(builder: UiBuilder, prefill: String) -> bool:
 		edit.call_deferred("grab_focus")
 	_wire(node("GDR_MB_INSERT_MSG_BTN_OK"), NAME_OK_AT, press_ok)
 	_wire(node("GDR_MB_INSERT_MSG_BTN_CANC"), NAME_CANCEL_AT, press_cancel)
+	add_drag_strip()
 	return true
 
 ## Round 895: the block pane's Add Block box (c:0x5855e0: style 4, purpose
@@ -274,6 +288,7 @@ func build_stall_input(builder: UiBuilder, greeting: bool, prefill: String) -> b
 		edit.call_deferred("grab_focus")
 	_wire(node("GDR_MB_INSERT_MSG_BTN_OK"), STALL_GREETING_OK_AT if greeting else STALL_TITLE_OK_AT, press_ok)
 	_wire(node("GDR_MB_INSERT_MSG_BTN_CANC"), STALL_GREETING_CANCEL_AT if greeting else STALL_TITLE_CANCEL_AT, press_cancel)
+	add_drag_strip()
 	return true
 
 ## Builds the guild's grant-name box for `member` (round 814). False without
@@ -304,6 +319,7 @@ func build_grant_name_input(builder: UiBuilder, member: String) -> bool:
 		edit.call_deferred("grab_focus")
 	_wire(node("GDR_MB_INSERT_MSG_BTN_OK"), GRANT_OK_AT, press_ok)
 	_wire(node("GDR_MB_INSERT_MSG_BTN_CANC"), GRANT_CANCEL_AT, press_cancel)
+	add_drag_strip()
 	return true
 
 ## Builds the guild founding's name box (round 848). False without the layout.
@@ -327,6 +343,7 @@ func build_guild_name_input(builder: UiBuilder) -> bool:
 		edit.call_deferred("grab_focus")
 	_wire(node("GDR_MB_INSERT_MSG_BTN_OK"), GUILD_NAME_OK_AT, press_ok)
 	_wire(node("GDR_MB_INSERT_MSG_BTN_CANC"), GUILD_NAME_CANCEL_AT, press_cancel)
+	add_drag_strip()
 	return true
 
 ## Builds the transport's terminate question. False without the layout.
@@ -353,6 +370,7 @@ func build_clean_confirm(builder: UiBuilder) -> bool:
 	var certify := node("GDR_MBIN_BTN_CERTIFY")
 	if certify != null:
 		certify.visible = false
+	add_drag_strip()
 	return true
 
 ## The edit's text as typed.

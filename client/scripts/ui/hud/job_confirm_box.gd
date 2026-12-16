@@ -29,4 +29,8 @@ func build_sml(builder: UiBuilder, sml: String) -> bool:
 	add_child(rich)
 	rich.setup(builder.font_at(0) if builder != null else null, UiBuilder.FONT_SIZES[0], Color.WHITE)
 	rich.set_markup(sml)
+	# Round 937: the strip (made by build) back on top of the text added
+	# here. READ: 0x6f8cb0 opens these through GInterface 0x788270, a
+	# CIFMessageBox (PartyMatchConfirm.build).
+	add_drag_strip()
 	return true
