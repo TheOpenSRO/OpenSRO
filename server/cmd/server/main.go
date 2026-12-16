@@ -2141,6 +2141,7 @@ func main() {
 	// limits (operatorrules.go), checked against the reference tables.
 	setRuleCatalog(refItems, logger)
 	applyOperatorRules(logger)
+	applyServerName(*retailOpts.shardName, logger)
 	// Round 923: the control API's route groups turned off (control923.go).
 	applyControlRoutes(logger)
 	// Round 924: the groups off by default that the operator turns on.

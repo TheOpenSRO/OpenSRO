@@ -68,7 +68,7 @@ type Region struct {
 	// a dungeon's id is negative in the table (bit 15 set, as a signed short).
 	ID int
 	// Continent and Area are the row's ContinentName and AreaName, kept for
-	// the log line only.
+	// the log line and the control API's region read (round 936).
 	Continent, Area string
 	// Battlefield is IsBattleField != 0. A region whose byte is 0 is a town:
 	// a monster that enters it is removed (the package note).
@@ -121,6 +121,19 @@ func (t *Table) SafeAt(id int) (Region, bool) {
 		return Region{}, false
 	}
 	return r, true
+}
+
+// Rows is every row, in no order (round 936: the control API's region
+// list).
+func (t *Table) Rows() []Region {
+	if t == nil {
+		return nil
+	}
+	out := make([]Region, 0, len(t.byID))
+	for _, r := range t.byID {
+		out = append(out, r)
+	}
+	return out
 }
 
 // New builds a table from rows; the later of two rows for one id wins.

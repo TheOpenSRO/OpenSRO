@@ -175,6 +175,7 @@ var fields = []field{
 	listField("control_disabled_routes", func(s *Settings) *List { return &s.ControlDisabledRoutes }, RouteList),
 	listField("control_enabled_routes", func(s *Settings) *List { return &s.ControlEnabledRoutes }, RouteList),
 	rulesField("rules", func(s *Settings) *Rules { return &s.Rules }),
+	stringField("server_name", func(s *Settings) *string { return &s.ServerName }),
 }
 
 var fieldByName = func() map[string]field {

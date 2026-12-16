@@ -58,6 +58,9 @@ func newHarness(t *testing.T) *harness {
 	return newHarnessWith(t, nil)
 }
 
+// harnessShardNameNow is the next harness's Config.ShardNameNow (round 936).
+var harnessShardNameNow func() string
+
 // newHarnessWith is newHarness on login (nil: a bare LoginService on the
 // harness's accounts), whose SessionEnded the agent's disconnects run (round
 // 788, lane S: the logged-in table).
@@ -77,7 +80,8 @@ func newHarnessLobby(t *testing.T, login func(*account.MemStore) *session.LoginS
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	h.cfg = &Config{
 		ContentID: 22, Version: 1000, ShardID: 7, ShardName: "OpenSRO", FarmName: "OpenSRO",
-		AgentHost: "127.0.0.1", AgentPort: uint16(port),
+		ShardNameNow: harnessShardNameNow,
+		AgentHost:    "127.0.0.1", AgentPort: uint16(port),
 		Status: func() session.ServerStatus { return session.ServerStatus{Current: 3, Max: 500} },
 		Login:  &session.LoginService{Accounts: h.accounts},
 		Lobby:  session.LobbyHandler(session.LobbyDeps{Chars: h.chars, Logger: logger}),

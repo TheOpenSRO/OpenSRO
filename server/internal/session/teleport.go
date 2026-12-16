@@ -69,6 +69,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
@@ -291,6 +292,14 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	// before a short purse, since its charge is the compare.
 	if !inOpenWorld(dest) {
 		return refuse(0, "that destination is an instanced area OpenSRO does not have yet", "gate", gateCode, "dest", dest.Code, "world", dest.WorldID)
+	}
+	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing this
+	// teleport -- from where the character stands, to the destination, at
+	// this hour -- before the fee: nothing is charged and nothing moves. The
+	// code is one no client table words, so the client shows the reason.
+	if line, refused := scopedTeleportRefusal(ctx, sess, current, settings.RuleActionTeleportGate, dest.Code, int64(dest.ID),
+		func() (ruleDest, bool) { return destAt(bucket, frame, pos), true }, "", false); refused {
+		return refuse(RuleErrScoped, line, "gate", gateCode, "dest", dest.Code, "scoped_rule", true)
 	}
 	isGM := t.gate.Allows(username)
 	fee, waiver := teleport.QuoteFee(link, c.Level, isGM, t.free)

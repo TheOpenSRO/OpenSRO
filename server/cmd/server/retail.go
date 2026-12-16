@@ -18,6 +18,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/retailsrv"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
 // retailFlags are the retail listeners' settings.
@@ -69,7 +70,7 @@ func registerRetailFlags() *retailFlags {
 		shardID: flag.Int("retail-shard-id", envInt("OPENSRO_RETAIL_SHARD_ID", defaultRetailShardID),
 			"the shard id the retail gateway lists for this server (1-65535; env OPENSRO_RETAIL_SHARD_ID)"),
 		shardName: flag.String("retail-shard-name", envStr("OPENSRO_RETAIL_SHARD_NAME", "OpenSRO"),
-			"the shard name the retail gateway lists for this server (env OPENSRO_RETAIL_SHARD_NAME)"),
+			"the server name the retail gateway lists for this server: the boot value of the live setting server_name (round 936; 1-64 bytes; env OPENSRO_RETAIL_SHARD_NAME)"),
 		contentID: flag.Int("retail-content-id", envInt("OPENSRO_RETAIL_CONTENT_ID", defaultRetailContentID),
 			"the content id the original client must send (the first byte of its DIVISIONINFO.TXT; vSRO 1.188: 22; env OPENSRO_RETAIL_CONTENT_ID)"),
 		version: flag.Int("retail-version", envInt("OPENSRO_RETAIL_VERSION", defaultRetailVersion),
@@ -127,7 +128,10 @@ func startRetail(ctx context.Context, f *retailFlags, d retailDeps, logger *slog
 	cfg := &retailsrv.Config{
 		ContentID: byte(*f.contentID), Version: uint32(*f.version),
 		ShardID: uint16(*f.shardID), ShardName: *f.shardName, FarmName: *f.shardName,
-		AgentHost: public, AgentPort: uint16(port),
+		// Round 936: the list names the live setting server_name, whose
+		// boot value is -retail-shard-name.
+		ShardNameNow: func() string { return settings.Get().ServerName },
+		AgentHost:    public, AgentPort: uint16(port),
 		Status: d.status, Login: d.login, Lobby: d.lobby,
 		Tokens: &retailsrv.Tokens{}, Logger: logger,
 	}

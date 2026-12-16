@@ -141,6 +141,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
@@ -695,6 +696,16 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 			}
 		default:
 			return refuse(ScrollErrUnknownOption)
+		}
+	}
+	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing this
+	// scroll's teleport -- from here, to where the cast would arrive, at
+	// this hour -- with the scroll's own area refusal, 0x18f5, before
+	// anything is spent.
+	if me, in := s.hub.EntityByCharacterID(characterID); in {
+		if _, refused := scopedTeleportRefusal(ctx, sess, me, settings.RuleActionTeleportScroll, it.CodeName, int64(it.ID),
+			func() (ruleDest, bool) { return s.castDest(ctx, characterID, cast) }, ScopedScrollKey, true); refused {
+			return refuse(ScrollErrArea)
 		}
 	}
 	// Claimed before the item is spent, so a second use racing this one is

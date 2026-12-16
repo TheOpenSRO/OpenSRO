@@ -149,13 +149,14 @@ func startControl(ctx context.Context, tokens []control.Token, st *control.State
 		Events:        events.Default,
 		// Round 921: the grants (internal/control/grants921.go).
 		Message:     session.ControlMessage(hub),
-		ServerName:  serverName,
 		SilkChanged: session.ControlSilkChanged(hub, online),
 		GiveItem:    session.ControlGiveItem(hub, gmDeps.Inv, gmDeps.Items),
 		// Round 923: the read routes (internal/control/reads.go).
 		Reads: controlReads,
 		// Round 924: the write routes (internal/control/writes924.go).
 		Writes: controlWrites,
+		// Round 936: the region reads (internal/control/regions936.go).
+		Regions: session.ControlRegions(hub),
 	}, st)
 	if err != nil {
 		return err

@@ -40,6 +40,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
@@ -321,6 +322,14 @@ func (t *teleporter) walkIn(ctx context.Context, hub *world.Hub, characterID int
 	if code := teleport.CheckRestrictions(link, c.Level, teleport.PvPState(pkStateOf(c.ID)), jobStateNow(ctx, c.ID), ownsTransport(c.ID)); code != 0 {
 		logRefusal(code, teleportRefusalReason(code), "dest", dest.Code, "level", c.Level)
 		_ = sess.Send(&proto.Packet{Opcode: OpTeleportResult, Data: (&TeleportResult{Code: code, Reason: teleportRefusalReason(code)}).Encode()})
+		return
+	}
+	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing the
+	// walk-in, answered as the link's own restrictions are.
+	if line, refused := scopedTeleportRefusal(ctx, sess, e, settings.RuleActionTeleportWalkIn, dest.Code, int64(dest.ID),
+		func() (ruleDest, bool) { return destAt(bucket, frame, pos), true }, "", false); refused {
+		logRefusal(RuleErrScoped, line, "dest", dest.Code, "scoped_rule", true)
+		_ = sess.Send(&proto.Packet{Opcode: OpTeleportResult, Data: (&TeleportResult{Code: RuleErrScoped, Reason: line}).Encode()})
 		return
 	}
 	if t.logger != nil {

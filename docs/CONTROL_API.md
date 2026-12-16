@@ -165,7 +165,7 @@ text follows the notice's rule (1 to 512 bytes of UTF-8 after trimming). `as` is
 | `as` | What the player sees | Packet |
 |---|---|---|
 | `system` (the default) | A "(Notice):" line in the chat and the notice banner: the GM notice's look, sent to that player alone (as the welcome's `notice`). | 0x3026 type 7 |
-| `whisper` | A whisper "name(FROM):text" in the chat, from `from` (default: the server's name, `-retail-shard-name`, "OpenSRO"). `from` is 1 to 32 bytes with no spaces. A player who blocks whispers from that name gets nothing, and the answer is 409. | 0x3026 type 2 |
+| `whisper` | A whisper "name(FROM):text" in the chat, from `from` (default: the server's name, the live setting `server_name` since round 936, "OpenSRO" by default). `from` is 1 to 32 bytes with no spaces; when the server's name has a space or is longer, a whisper must give `from` (400 otherwise). A player who blocks whispers from that name gets nothing, and the answer is 409. | 0x3026 type 2 |
 | `banner` | OpenSRO's big notice across the screen (as the welcome's `banner`). | 0x00D8 (OURS) |
 
 The original's blue warning banner takes a text key from the client's text table, not free
@@ -246,6 +246,7 @@ the boot values (`server/README.md`).
 | `control_enabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-enabled-routes` (round 924): the groups that are off by default turned on (`items.take`, `guilds.manage`, `unions.manage`), read at every request. `control_disabled_routes` wins. Naming a group that is on by default changes nothing. An unknown name is refused |
 | `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
 | `rules` | array of rule objects; `[]` or `null` = none | at most 256 rules | `-rules-file` (round 934; env `OPENSRO_RULES_FILE`): a JSON file holding the same array. Skills, items or actions refused only where a rule's scope holds; see "Scoped rules (round 934)". Read at every request a rule can refuse |
+| `server_name` | string | 1-64 bytes of UTF-8 text, no control character, no space at either end | `-retail-shard-name` (env `OPENSRO_RETAIL_SHARD_NAME`, default `OpenSRO`; round 936): the server's name. The retail front door's server list (0xA101) names it at **every list**, so a client sees a change the next time it opens the list; the API's message uses it as the default whisper sender. A bad boot value stops the server (exit 2) |
 
 The answer shows a list in its canonical form: a decimal id as a number string (`"7001"`), a code
 name in capitals, a job kind by its name (`"thief"`), each once, in the order given. The state
@@ -274,6 +275,13 @@ What a player of a refused rule sees (round 913; `docs/WORLD_ISSUES.md` has the 
   items and jobs still apply to GMs. An unknown address, or a client with no device id, is never
   limited. The count
   is this server process's own (a cluster's other world servers are not counted).
+
+**Login settings (round 936).** The server name is the one login setting that exists, and it is
+live (`server_name` above). Two things read at restart only stay flags and are not settings:
+the shard's id (`-retail-shard-id`) and the front door's addresses. **There is no captcha**:
+OpenSRO's login asks no image code. The retail front door skips that step
+(`docs/protocol/opcodes/gateway.md`) and OpenSRO's own login has none, so there is no captcha
+setting; `GET /v1/capabilities` says so (`"login":{"captcha":false}`).
 
 The registry's `Validate` sets the ranges, and a refusal quotes it, for example
 `max players 0: want 1..65535`. The game reads a change at its next use. A rate applies to the
@@ -304,7 +312,7 @@ PATCH /v1/settings
 | `id` | Required, unique: 1-64 of `A-Z a-z 0-9 . _ : -`. The events name the rule by it. |
 | `what.skills` | Skill ids or code names, as `blocked_skills` takes them: an entry stands for its **whole skill group**. Refuses the skill's **use** (learning stays `blocked_skills`'). |
 | `what.items` | Item ids or code names, as `blocked_items`: refuses the item's use. |
-| `what.actions` | `exchange` (asking a player to exchange), `trade` (buying or selling goods at a specialty shop), `stall` (opening a stall, or entering one as a visitor), `party` (forming a party, inviting into one, a party-match entry or a request to join one), `pk` (striking another player or another player's pet or transport, by a blow or a skill: free PvP, a job fight, a guild war, a murder). |
+| `what.actions` | `exchange` (asking a player to exchange), `trade` (buying or selling goods at a specialty shop), `stall` (opening a stall, or entering one as a visitor), `party` (forming a party, inviting into one, a party-match entry or a request to join one), `pk` (striking another player or another player's pet or transport, by a blow or a skill: free PvP, a job fight, a guild war, a murder). Round 936: the teleport actions, see "Teleport rules and hours". |
 | `where.regions` | 16-bit region ids (the reads' `region`, or `local.region`); a dungeon's id has bit 15 set and may be written negative, as the tables write it. |
 | `where.zones` | Zone labels, as `GET /v1/players` reads them (`zone`), any case. |
 | `where.worlds` | Instance world codes (the world's code in `-gameworld-dir`), any case: holds only inside a layer of that world. |
@@ -335,7 +343,7 @@ A rule's `message` is sent as a line too, and replaces the stall's default line.
 `rule_refused` event with `code: "scoped_rule"` and the rule's id in `rule` ("Events").
 
 **Checked when set.** A refused PATCH (400) names the rule and the problem, for example
-`rules: rule 0 ("x"): unknown action "duel" (want exchange, party, pk, stall, trade)`; an unknown
+`rules: rule 0 ("x"): unknown action "duel" (want exchange, party, pk, stall, teleport, ...)`; an unknown
 key is refused, a skill or item the tables do not have is refused as in
 the blocked lists, and the same in `-rules-file` stops the server at boot (exit 2). The answer
 and the state file show the rules canonical: code names in capitals, actions and zones in lower
@@ -343,11 +351,78 @@ case, world codes in capitals, a negative region as its 16-bit id, each list's e
 
 **Not scopes.** OpenSRO runs no fortress war (`server/internal/siege`), no battle arena and no
 capture the flag (round 931), so there is no such scope: `fortress_war`, `arena` and `ctf` are
-refused by name with the reason. A per-hour scope, a per-region teleport rule and per-region
-settings are not built.
+refused by name with the reason. Round 936 adds the teleport actions, a destination scope and
+an hour scope (below) and the region read ("Regions").
 
 **Not covered yet (OPEN):** a duel, buying through the stall network (no stall is entered), and the
 global chat item.
+
+### Teleport rules and hours (round 936)
+
+Round 936 adds three generic parts to the same rules. Each is empty by default, and a rule
+without them is what it was in round 934.
+
+```json
+PATCH /v1/settings
+{"rules":[
+  {"id":"no-gates-at-night","what":{"actions":["teleport_gate"]},
+   "to":{"regions":[26265]},"when":{"hours":[["22:00","06:00"]],"days":["sat","sun"]},
+   "message":"The gates are closed at night."},
+  {"id":"stay-in-the-cave","what":{"actions":["teleport"]},"where":{"zones":["dungeon_1"]}},
+  {"id":"evening-stalls","what":{"actions":["stall"]},"where":{"town":true},"when":{"hours":[[18,22]]}}
+]}
+```
+
+**The teleport actions** (`what.actions`):
+
+| Action | Refuses |
+|---|---|
+| `teleport` | every kind below |
+| `teleport_gate` | a move through a Dimensional Gate or a teleport NPC (a ferry, a tunnel, a guide) |
+| `teleport_walk_in` | walking into a dungeon's or a cave's teleport zone |
+| `teleport_scroll` | a return scroll, a reverse return scroll (every option) and a thief den scroll |
+| `teleport_portal` | a portal into an instance world |
+| `teleport_recall` | answering yes to a summon: a guild master's recall, or a party master's recall into an instance world |
+
+`where` stays where the character **stands** when it asks. `to` is where the teleport **arrives**.
+A rule refuses teleports from a place, to a place, or from one to another.
+
+| Key | Meaning |
+|---|---|
+| `to.regions` | 16-bit region ids of the arrival, as `where.regions` |
+| `to.zones` | the zone label the character is kept under on arrival (`GET /v1/players`' `zone`, `GET /v1/regions`' `zone`) |
+| `to.worlds` | an instance world's code: a portal's or a party recall's world |
+| `to.town` | `true`: the arrival is a town region; `false`: it is not. Needs the town table, as `where.town` |
+| `when.hours` | windows `[start, end]` on the **server's local clock**: `"HH:MM"` or a whole hour (`20` is `"20:00"`), from `00:00` to `24:00`. A window holds from its start up to, not including, its end. An end before the start runs past midnight. At most 24 windows; a window that starts where it ends, or at 24:00, is refused |
+| `when.days` | `mon` ... `sun` (a full name is taken): the days the windows hold. A window past midnight belongs to the day it started on (Saturday's 22:00-06:00 holds until Sunday 05:59). `days` alone holds the whole of each day |
+
+`when` applies to **every rule**: a skill, an item or a round-934 action can be refused only during
+some hours too. `to` is only for a rule whose `what` names teleport actions alone (anything else is
+refused with the reason). The server's clock and zone are in `GET /v1/capabilities`
+(`rules.server_time`); a tool that wants another zone converts before it writes.
+
+A return scroll's destination is the character's return point, read when the scroll is used. A
+reverse scroll's is the stored point the option names. A recall's is where the master stood (a
+guild's) or the master's world (a party's). Every check is made **when the player asks**: a scroll
+whose cast began before a window opens still arrives.
+
+**What the player sees** (each request's own refusal; nothing is charged, spent or moved):
+
+| Refused | Answer |
+|---|---|
+| a gate, a walk-in | the teleport answer refused with a code no client table words (`0xF934`, OURS) and the reason the client shows for such a code: the rule's `message`, else "That teleport is not allowed." |
+| a scroll | "Unable to use that item at this area." (0x18F5, the scroll's own area refusal); the scroll is not spent; the rule's `message` as a line |
+| a portal | the portal's answer refused with `0xF934` (no words in the client) and a line: the `message`, else "That teleport is not allowed." |
+| a guild recall | the answer's own refusal (0x18C1, "the recall failed") and the `message` as a line |
+| a party recall | the answer refused with `0xF934` and a line; the summon is dropped |
+
+Each is a `rule_refused` event (`code: "scoped_rule"`, `action` the teleport kind) with
+`destination` ("Events").
+
+**Not refused**, by decision: the GM console's moves and the API's position write (operator tools),
+the return to the return point after death, an instance's exit and its expiry, and the server's
+own safety warps (a player must not be stranded). GM accounts using a gate, a scroll or a portal
+are refused as everyone is.
 
 ## Capabilities (round 923)
 
@@ -372,6 +447,11 @@ the hooks or stores, so its routes answer 503). `enabled` is `control_enabled_ro
 
 Round 934 adds `rules`: `{"count":2,"max":256,"what":["actions","items","skills"],"actions":["exchange","party","pk","stall","trade"],"where":["job_mode","regions","town","worlds","zones"]}`: how many scoped rules are set, the most the setting takes, and the vocabulary this build knows ("Scoped rules").
 
+Round 936 adds to `rules` the keys `to` and `when` take, the day names (`days`) and the server's
+clock, `server_time: {"now": "<RFC 3339, local>", "zone": "EST", "utc_offset_minutes": -300}`, on
+which `when` is read. It also adds `login`: `{"server_name": "OpenSRO", "captcha": false}`, the live
+server name and whether the login asks an image code (it never does).
+
 A group is `true` when this build serves all its routes, the operator has not turned it off and
 the stores it reads are wired. The core routes (status, settings, players, notices, kick, mute,
 bans, events) are always there and are not listed.
@@ -383,6 +463,7 @@ bans, events) are always there and are not listed.
 | `storage.read` | `GET /v1/accounts/{name}/storage`, `GET /v1/guilds/{guild}/storage` |
 | `guilds.read` | `GET /v1/guilds`, `GET /v1/guilds/{guild}` |
 | `unions.read` | `GET /v1/unions`, `GET /v1/unions/{id}` |
+| `regions.read` | `GET /v1/regions`, `GET /v1/regions/{id}` (round 936, "Regions") |
 | `message`, `silk`, `items` | round 921's `POST /v1/message`, `/v1/silk`, `/v1/items` ("Grants"); each is `true` when its game hook is wired |
 | `characters.write` | `PATCH /v1/characters/{name}` (round 924, "Writes") |
 | `storage.write` | `POST /v1/accounts/{name}/storage/items`, `POST /v1/guilds/{guild}/storage/items` (gold in, items in) |
@@ -601,6 +682,46 @@ PATCH /v1/characters/Aria    {"position":{"region":25000,"x":1260,"y":12.5,"z":1
   character with no saved place.
 - The server computes it with one conversion (`worldmap.LocalOf`); the write's answer
   (`values.position`) and the `character_changed` event use the same one.
+
+### Regions (round 936)
+
+`GET /v1/regions/{id}` reads what the server knows of one region; `GET /v1/regions` lists them
+(group `regions.read`). They are read-only and take no lock on the game.
+
+```json
+GET /v1/regions/25000
+{"region":{"id":25000,"dungeon":false,"x":97,"y":168,"zone":"jangan","known":true,
+  "continent":"...","area":"...","town":true,"pvp":{"battlefield":false,"player_killing":false},
+  "players":12,"rules":[{"id":"evening-stalls","as":"where","now":false},
+  {"id":"no-gates-at-night","as":"to","now":true}]},
+ "local_time":"2026-12-16T22:10:00-05:00"}
+```
+
+- `id`: the 16-bit region id. A dungeon's has bit 15 set and may be asked as a signed short
+  (`-32767` is 32769). `x` and `y` are a field region's grid place, absent for a dungeon.
+- `zone`: the label a character teleported there is kept under.
+- `known`, `continent`, `area`: the town table's row (`-regions-csv`). A region the table lacks
+  still answers (`known: false`) with what the server can say.
+- `town`: the row's IsBattleField is 0. It is `null` without a town table, and `false` for a region
+  the table lacks.
+- `pvp.battlefield`: the row's IsBattleField. Player fights of every kind are refused where either
+  side's region is not one. `null` without a table.
+- `pvp.player_killing`: the server's `-player-killing`.
+- `players`: how many characters stand there now (the open world and its dungeons; an instance's
+  layers are not counted).
+- `rules`: the scoped rules that hold there.
+  - `as: "where"`: the rule's `where` holds for a character standing there. A teleport rule with
+    a `to` and no `where` is listed only where it arrives, not in every region.
+  - `as: "to"`: its `to` holds for a teleport arriving there.
+  - `now`: whether its `when` holds at this moment.
+  - `needs: ["job_mode"]`: the rule also needs something only a character can tell.
+  - A rule naming instance worlds never holds in a region.
+- `local_time`: the server's clock, the one `when` is read on.
+
+The list takes `q` (part of the continent or area name, any case), `town` and `occupied` (`true`
+or `false`), `limit` and `offset`. It answers `{"count","limit","offset","regions":[...],
+"local_time"}`, sorted by id. The regions listed are those the town table has, those a character
+stands in and those a rule names.
 
 ## Writes (round 924)
 
@@ -822,6 +943,7 @@ when they do not apply:
 | `subject`, `subject_id` | What the rule refused (round 913): the skill's or item's code name and id, or the job kind (`trader`, `thief`, `hunter`). |
 | `limit` | The job limit that was reached (round 913). |
 | `rule` | The scoped rule's `id` that refused (round 934, `code: "scoped_rule"`). |
+| `destination` | Where a refused teleport would have arrived (round 936): `{"zone","region","local","world"}`. `region` and `local` as the event's own; `world` an instance world's code (a portal's, a party recall's). |
 | `reason` | A punishment's reason: what a blocked player is shown at the login. |
 | `until`, `forever` | A punishment's end, or `forever: true` for one without an end. |
 | `by` | Who acted: `gm:<account>` (the GM console), `control:<token name>` (this API) or `server` (a rule of the server's own). |
@@ -851,7 +973,7 @@ message, or a whole device id.
 | `kicked` | The server ended a connection. | `kick` (a GM's `/ban`, `POST /v1/kick`), `ban` (an account ban of an online player), `device_ban` (every account on a banned PC), `protocol` (the original's own disconnect for a request out of place: a stall leave outside a stall) | `character`, `account`, `ip`, `device`, `by`, `reason`. No `message`: the player's client shows its own "disconnected" box. |
 | `chat_dropped` | A chat-banned player's line was dropped (and answered with 0x3405). | `chat_ban` | `action`: `chat`, `global_chat`, `letter`, `guild_notice`, `academy_notice`, or `stall_name` (the stall opened under the owner's name instead). `until`/`forever`. The client shows its own chat-ban message with the end. |
 | `trade_refused` | A trade-banned player's request was refused (0x3405). | `trade_ban` | `action`: `exchange`, `stall_open`, `stall_enter`. `until`/`forever`. |
-| `rule_refused` | An operator's rule (`GET /v1/settings`) refused an action: a level minimum or delay (round 904), a blocked skill, item or job, or a job limit (round 913), or a scoped rule (round 934). | `level_min`, `target_level_min` (the one asked to exchange is too low), `delay`; `blocked_skill`, `blocked_item`, `blocked_job`, `job_limit_ip`, `job_limit_device`; `scoped_rule` | `action`: `exchange`, `stall`, `global_chat`; `skill_use`, `skill_learn` (`blocked_skill`), `item_use` (`blocked_item`), `job_join`, `job_suit` (`blocked_job`; the limits are `job_suit` only). `message`: the line the player was shown (none for the global chat's level, whose text the client shows for the code; a refused learn's line); `message_key` for the client's own text. Round 913's codes carry `subject` (and `subject_id` for a skill or item), the job limits `limit`. `scoped_rule` (round 934): `rule` (the id), `action` (`skill_use`, `item_use`, `exchange`, `trade`, `stall`, `party`, `pk`), `subject` and `subject_id` for a skill or item, or `subject` the other character's name when the scope held where that one stands; `zone`, `region`, `x`, `z` and `local` are where the matching character stands. |
+| `rule_refused` | An operator's rule (`GET /v1/settings`) refused an action: a level minimum or delay (round 904), a blocked skill, item or job, or a job limit (round 913), or a scoped rule (round 934). | `level_min`, `target_level_min` (the one asked to exchange is too low), `delay`; `blocked_skill`, `blocked_item`, `blocked_job`, `job_limit_ip`, `job_limit_device`; `scoped_rule` | `action`: `exchange`, `stall`, `global_chat`; `skill_use`, `skill_learn` (`blocked_skill`), `item_use` (`blocked_item`), `job_join`, `job_suit` (`blocked_job`; the limits are `job_suit` only). `message`: the line the player was shown (none for the global chat's level, whose text the client shows for the code; a refused learn's line); `message_key` for the client's own text. Round 913's codes carry `subject` (and `subject_id` for a skill or item), the job limits `limit`. `scoped_rule` (round 934): `rule` (the id), `action` (`skill_use`, `item_use`, `exchange`, `trade`, `stall`, `party`, `pk`; round 936 `teleport_gate`, `teleport_walk_in`, `teleport_scroll`, `teleport_portal`, `teleport_recall`, with `destination`, and `subject` the destination's code name, the scroll's code name, the world's code, or `guild_recall` / `party_recall`), `subject` and `subject_id` for a skill or item, or `subject` the other character's name when the scope held where that one stands; `zone`, `region`, `x`, `z` and `local` are where the matching character stands. |
 | `muted`, `unmuted` | A chat ban was set or lifted (`/chatban`, `/unchatban`, `POST /v1/mute`, `/v1/unmute`). | `account` | `account`, `account_id`, `character` (when named by it), `by`; when set: `reason`, `until`/`forever`, `serial`. |
 | `trade_banned`, `trade_unbanned` | A trade ban was set or lifted (`/tradeban`, `/untradeban`). | `account` | As `muted`. |
 | `banned`, `unbanned` | A login block or a device ban was set or lifted (`/block`, `/unblock`, `/devban`, `/devunban`, `POST /v1/ban`, `/v1/unban`), or the server raised the automatic block for wrong passwords (`by: "server"`). | `account` or `device` | As `muted`; a device ban has `device` (the tag), and `character` and `account_id` when it was taken from a character. |

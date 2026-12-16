@@ -7483,6 +7483,140 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirty-sixth round: teleport rules by hour, a region read, and the server name as a live setting (server only, OURS)
+
+A filter asked for three more parts. The first refuses teleports to or from a place, optionally only
+at some hours. The second reads what the server knows about a region. The third exposes the server
+name and the captcha. The user's rule for round 934 holds here too: the feature is injectable,
+nothing breaks without it, and the game stays portable and unopinionated. So each part is generic
+and empty by default, and with nothing set the game behaves as before. All OURS.
+
+**What changed.**
+
+- **Teleport actions** (`internal/settings/rules936.go`, `internal/session/scopedrules936.go`). The
+  scoped rules' `what.actions` gain `teleport` (every kind) and one action per kind:
+  `teleport_gate` (a Dimensional Gate or a teleport NPC), `teleport_walk_in` (a dungeon's or
+  cave's walk-in zone), `teleport_scroll` (the return, reverse return and thief den scrolls, every
+  option), `teleport_portal` (a portal into an instance world) and `teleport_recall` (a yes to a
+  guild master's or a party master's summon).
+- **`to`, a destination scope.** It takes regions, zones, instance worlds and town. `where` stays
+  where the character stands, so a rule refuses teleports from a place, to a place, or both. Only
+  a rule whose `what` names teleport actions alone may have one.
+  - The destination is resolved only when a rule exists: the gate's or walk-in's arrival point,
+    the scroll's return point, stored point, map point, den or add-on target, the portal's world,
+    the guild master's place, or the party master's world.
+- **`when`, a time scope for every rule.** It takes hour windows `[start, end)` on the server's
+  local clock ("HH:MM" or whole hours; a window past midnight belongs to the day it started on)
+  and optional days. A 934 action or a skill can be limited by the hour too.
+- **Enforcement** is at each request's handler, after its own refusals and before anything is
+  charged, spent or moved. Each answer is the client's own:
+  - a gate or a walk-in: OpTeleportResult refused with `0xF934` (no client table words it) and
+    the rule's message or "That teleport is not allowed." as the reason the client shows;
+  - a scroll: 0x18F5 "Unable to use that item at this area." (READ: the scroll's own area
+    refusal), not spent, with the message as a line;
+  - a portal: 0xB05A `{2, 0xF934}` with a line;
+  - a guild recall: 0xB031 `{2, 0x18C1}` (the answer's own refusal) with a line;
+  - a party recall: 0xB51C refused, the summon dropped.
+
+  Each refusal is `rule_refused` with the new `destination` (zone, region, local point, world).
+- **Not refused**, by decision:
+  - the GM console's moves and the API's position write (operator tools);
+  - the return after death, an instance's exit and expiry, and the safety warps (a player must not
+    be stranded).
+
+  GM accounts using a gate, a scroll or a portal are refused as everyone is (round 913's rule).
+- **Region read** (`internal/control/regions936.go`, `internal/session/regions936.go`, group
+  `regions.read`): `GET /v1/regions/{id}` and a paged `GET /v1/regions` (`q`, `town`, `occupied`)
+  read:
+  - the id and grid place, and the zone label;
+  - the town table's row (continent, area, town, IsBattleField);
+  - `-player-killing`;
+  - the characters standing there;
+  - the rules that hold there (`as: where|to`, `now`, `needs`);
+  - the server's local time.
+
+  The read is read-only and takes no game lock.
+- **Server name** (`server_name`): a registry setting whose boot value is `-retail-shard-name`.
+  - It is changed live through `PATCH /v1/settings` and kept by the state file.
+  - The retail front door's server list (0xA101) reads it at every list (`retailsrv.Config.ShardNameNow`).
+  - The control API's whisper uses it as the default sender.
+  - The shard id and the front door's addresses stay restart-only flags.
+- **Captcha:** there is none. The retail front door skips the image-code step and OpenSRO's own
+  login has none, so there is nothing to set. `GET /v1/capabilities` says `login: {captcha: false}`,
+  and `rules` gains `to`, `when`, `days` and `server_time` (the clock `when` is read on).
+- **No rule, no change.** With `rules` empty every teleport check returns before it resolves
+  anything; the whole existing suite runs with none.
+
+**Tests.**
+
+- `settings`: `TestRules936Canonical`, `TestRules936Refusals` (to on a non-teleport rule, bad
+  windows, days, keys), `TestRules936Window` (edges, wrap past midnight, days),
+  `TestRules936Unchanged934`, `TestServerName936`.
+- `session`, over real sockets:
+  - `TestScoped936GateByHour`: refused inside the window with nothing charged or moved and the
+    event's destination; allowed at the window's end.
+  - `TestScoped936GateScopes`: to a region or zone, from a zone, another kind, a world.
+  - `TestScoped936GateToTown`: with no table, a field, a town.
+  - `TestScoped936Scroll`: 0x18F5, not spent, the line, the event; another destination goes.
+  - Also `TestScoped936PortalAndRecall`, `TestScoped936WhenOn934Actions`, `TestScoped936Regions`,
+    and `TestScoped936NoRulesResolveNothing`.
+- `control`:
+  - `TestControl936Regions` and `TestControl936RegionsOff`: JSON over HTTP, paging and filters,
+    the 400s, the 503, the capability.
+  - `TestControl936TeleportRules`: PATCH, the canonical answer, the refusals, the capabilities.
+  - `TestControl936ServerName`: the default, PATCH, the 400s, `login`, the whisper's default,
+    the state file over the flag, null back to the flag.
+- `retailsrv.TestGatewayListsTheLiveName936`: the list renamed between two lists.
+- `cmd/server.TestControl936RealServer`, on the real binary:
+  - a bad name exits 2;
+  - the boot name is read back;
+  - the rules with `to`/`when` are read back canonical;
+  - the region reads count a character;
+  - the name outlives a restart;
+  - `null` brings back the flag's value.
+
+**QA on a lane server** with prod's flags (`-full-map`, `-persist-position`, the dead state,
+monster battle and aggro, navmesh, `-regions-csv`, the teleport tables) and the retail front door
+on, with the real client. The window was set around the server's own clock, read from
+`GET /v1/capabilities` (`server_time` 07:57 UTC). One rule, by PATCH: `qa-gates` refuses
+`teleport_gate` from a town during `[["07:52","08:37"]]`, with the message "The gates are closed
+for QA.".
+
+| Step | Inside the window (run A) | Window moved to `[["09:57","10:57"]]` (run B) |
+|---|---|---|
+| A GM goes 40 short of Jangan's gate, opens its talk box and asks for Samarkand (25) | refused: `teleport refused -- code 0xf934 (The gates are closed for QA.)`; the chat shows the line; it stays in Jangan | it arrives in Samarkand (region 106/108, local (270, 1421)) |
+| The event feed | `rule_refused`, `action: teleport_gate`, `rule: qa-gates`, `subject: GATE_CA`, `local.region` 25000, `destination: {zone: world, region: 27244, local: (270, 0, 1421)}` | none |
+
+`GET /v1/regions/25000` read Jangan's row: `area: Town_Jangan`, `town: true`,
+`pvp.battlefield: false`. The server name: a `config.yaml` names the lane's front door as a legacy
+server, and the login screen's LIST opens the server list.
+- With `server_name` "OpenSRO QA 936", the row reads "LaneQA - OpenSRO QA 936" (the log line
+  `1 shard(s): 'OpenSRO QA 936'`).
+- After `PATCH {"server_name":"Renamed Live 936"}`, with no restart, the next list reads
+  `'Renamed Live 936'`.
+
+The window grabs show both rows, cut at the column's width (the list's name column, unchanged).
+There is no client change: Godot `check` ALL LOAD.
+
+**Differs on purpose / unsure.**
+
+- 0xF934 is a code no client table words, so the client shows the reason; a portal's and a party
+  recall's refusal show nothing in their own box, only the line (category 0xd and the summon's
+  answer have no wordless-but-shown path).
+- Under `-full-map` (prod) every open-world character is kept under the one zone `world` (MEASURED
+  on the lane server: the region read and the event say `zone: world`), so a `zones` scope cannot
+  tell open-world places apart there; regions can.
+- A refused gate teleport leaves the gate's talk box open with the line in the chat, as every gate
+  refusal does today.
+
+**OPEN.**
+
+- The OpenSRO client's own server-list row shows the name only for a server reached through the
+  retail front door (a `legacy` entry); OpenSRO's own status answer (0x0008) carries no name.
+- A per-region setting (a rate or a minimum level by region) is not built; the region read shows
+  what holds there.
+- A scroll whose cast began before a window opens still arrives (checked when used).
+
 ## Nine-hundred-and-thirty-fourth round: scoped rules refuse a skill, an item or an action only where a rule says (server only, OURS)
 
 A filter asked to refuse skills, items and actions in some places only (a skill in one region, no
