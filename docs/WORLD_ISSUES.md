@@ -7483,6 +7483,32 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirtieth round: the macro's long walks are ones the server takes, oBot 0.2.1 (client only, OURS)
+
+The user: "the bot is trying to travel to the next spot but it keeps snapping back to where it
+was".
+
+**Why.** The server takes a walk only to a point in the character's own region or one of the
+eight around it (`regionsAdjacent`, `server/internal/session/destmove.go`), and oBot 0.2.0 asked a
+walk to the farthest point of its way it could see, thousands of units off in the open. Prod's log
+had the character's walks refused with "outside the 3 x 3 regions" (23 today, some from before
+round 928: the hunt's walk back to its area did it too), each followed by a correction
+(`claim_distance`) putting back the character the client had walked on (MEASURED).
+
+**oBot 0.2.1.** `native/obot.pin` moves to oBot `8b9ea20` (0.2.1). A walk longer than 1,500 units
+is asked in parts, the next as the character nears the end of the last; a walk asked again keeps
+the height it was first asked with, as the server bounds an asked height from the last one
+(`HeightAllows`, `server/internal/world/claim.go`) and a lane run had five repeats refused on a
+slope. Nothing in the client changed; the interface number stays 1.
+
+**Tests.** Live on a lane server through `obot serve` (MEASURED), a character sent from Jangan to
+X 5300, Y 870: 0.2.0 was refused twelve times ("outside the 3 x 3 regions") and gave up at
+2,840 units; 0.2.1 arrived after 11,300 units in 250 s, the only refusals ten repeats of the walk
+it was on (`near`), which the client's own MoveOrderSync holds back. oBot's unit tests cover the
+parts and the kept height.
+
+**Gates.** `check` ALL LOAD (1228 scripts), `tests` "ran 471 suite(s), 0 failing", with oBot 0.2.1's library built from the pin.
+
 ## Nine-hundred-and-twenty-ninth round: a second user-made avatar pack beside the first, and the Test Items NPC's avatar tabs list the newest first (server and tools, OURS)
 
 The user added a second user-made avatar pack (four dresses: a man and a woman of each race, each
