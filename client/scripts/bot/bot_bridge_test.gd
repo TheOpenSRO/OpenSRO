@@ -84,6 +84,7 @@ class FakeNet:
 	func sell_item_retail(s, c, n) -> void: calls.append(["sell", s, c, n])
 	func deposit_retail(s, d, n) -> void: calls.append(["deposit", s, d, n])
 	func repair(n, s) -> void: calls.append(["repair", n, s])
+	func teleport_use(g, d) -> void: calls.append(["teleport", g, d])
 	func withdraw_from_storage(n, s, q) -> void: calls.append(["withdraw", n, s, q])
 	func party_invite(i) -> void: calls.append(["party_invite", i])
 	func party_leave() -> void: calls.append(["party_leave"])
@@ -142,8 +143,13 @@ class FakeInfo:
 class FakeWorld:
 	extends Node
 	var calls: Array = []
+	## Round 935: the banners raised, [kind, text].
+	var banners: Array = []
+	func _show_banner(kind: String, text: String) -> void:
+		banners.append([kind, text])
 	var player := CharacterBody3D.new()
 	var _player_dead := false
+	var _teleport_request_pending := false
 	var _has_move_target := false
 	var _move_heading_run := false
 	var _pending_pickup_id := -1
@@ -687,6 +693,14 @@ func _test_requests() -> void:
 	_no(_ask(g, 0x7034, ItemOpNet.encode_drop_gold(100)), 0x7034, 3, "0x7034's gold drop")
 	_no(_ask(g, 0x7034, PackedByteArray()), 0x7034, 2, "an empty 0x7034")
 	_done(_ask(g, 0x007a, EquipmentNet.encode_repair_request(NAME, -1)), [], [["repair", NAME, -1]], "repair all")
+	# a teleport: one at a time, not while dead
+	_done(_ask(g, 0x00F3, TeleportNet.encode_use(1, 2)), [], [["teleport", 1, 2]], "teleport")
+	_no(_ask(g, 0x00F3, TeleportNet.encode_use(1, 2)), 0x00F3, 3, "a second teleport before the first is answered")
+	w._teleport_request_pending = false
+	w._player_dead = true
+	_no(_ask(g, 0x00F3, TeleportNet.encode_use(1, 2)), 0x00F3, 3, "a teleport while dead")
+	w._player_dead = false
+	_no(_ask(g, 0x00F3, PackedByteArray([1, 0, 2])), 0x00F3, 2, "a short 0x00F3")
 	_no(_ask(g, 0x007a, EquipmentNet.encode_repair_request(NAME, 3)), 0x007a, 3, "the repair of one slot")
 	_done(_ask(g, 0x005A, StorageNet.encode_move(NAME, 6, 10)), [], [["withdraw", NAME, 6, 10]], "withdraw")
 	# revive
@@ -752,7 +766,7 @@ func _test_requests() -> void:
 	for op in table:
 		if not _covered.has(op):
 			missed.append("0x%04X" % op)
-	_check(missed.is_empty() and table.size() == 28, "every one of the table's 28 entries was carried out here (missed: %s)" % str(missed))
+	_check(missed.is_empty() and table.size() == 29, "every one of the table's 29 entries was carried out here (missed: %s, %d entries)" % [str(missed), table.size()])
 	for e in BotRequests.entries():
 		_check((e[2] as Callable).is_valid() and (e[3] as Callable).is_valid() and String(e[1]) != "", "entry 0x%04X %s has a decoder and an action" % [e[0], e[1]])
 	# No entry: refused, whatever it holds, and nothing reaches the server.

@@ -27,7 +27,9 @@ the window does not stop the macro.
   (Behaviours), the figures of the run, and its log, the newest line at the bottom. The figures
   are the time the macro has run, the kills, the experience and gold earned, what was picked up,
   the items used and the deaths; after the first minute an hourly rate follows, such as
-  `(450/h)`. They stay after **Stop** until the next **Start**.
+  `(450/h)`. Then the level, with the levels gained, and how much durability the most worn item
+  you wear has left. They stay after **Stop** until the next **Start**.
+- An alert (below) is written in the log as `Alert: ...` and shown across the screen.
 - Once the macro knows your character's skills, its log lists them as a profile names them: each
   skill's name, the highest level known, and its id.
 - **Profile** page: the profile's text, to write by hand (below).
@@ -53,14 +55,19 @@ the window does not stop the macro.
 
 - Write a place as the minimap's X and Y (`6437 1029`), or a monster's name (`Mangyang`, or a
   part of it, such as `tiger`), and press **Go** or Enter. The macro must be on.
-- To a place, your character walks there across the whole map, around what stands in the way.
+- A third number hunts there: `6437 1029 40` walks there and then hunts within 40 of the place,
+  as if it were the profile's hunting area. A hunting area's name from the profile (`hunt.areas`,
+  below) goes to that area to hunt.
+- To a place, your character walks there across the whole map, around what stands in the way,
+  and takes a town's gate, a ferry or an airship when that is quicker (`[travel]`, below).
   To a monster, it walks to the nearest place your game puts that kind of monster at, then to
   the next, until one is in sight, and then to it.
 - While it goes, the macro does nothing else, and **Go** reads **Stop**. The note under the rows
   says what the order was taken as and how it ended: there, no way leads there, stopped on every
   way there, none of that kind at any of its places, or stopped.
-- Going somewhere does not move your hunting area: once there, **Auto-Hunt** goes back to its
-  own area.
+- Going to a place or a monster does not move your hunting area: once there, **Auto-Hunt** goes
+  back to its own area, across the map if it is far. Going there to hunt, or to a hunting area,
+  does.
 - With no profile saved yet the page shows the example's settings, and the first change saves
   them as the profile.
 
@@ -156,6 +163,10 @@ mana_below = 30
   the monster, the preferred first, by their name as the game shows it or by their id (the log
   lists your character's). A name uses the highest level of the skill your character knows.
   `reuse_seconds` goes before the reuse time in the game files. Without any, the plain attack.
+- `areas`: hunting areas by name, each its own `[[hunt.areas]]` block with `name`, `x`, `y`
+  and `radius` as `area` has them, and `levels = [10, 20]` for an area of those levels. With
+  levels, the character goes to the area for its level at the start and on to the next as it
+  levels. Any area can be gone to by its name with **Go to**.
 - `berserk = true`: go berserk whenever the gauge is full in a fight.
 - `return_after_minutes = 60`: after this many minutes, read a return scroll and hunt no more.
   Potions, buffs and pets go on.
@@ -203,7 +214,20 @@ mana_below = 30
 - `sell = [900, 901]`: item ids to sell at each visit.
 - `repair = true`: have everything repaired at each visit.
 - `max_stacks = 40`: also go to town when the bag holds this many stacks.
+- `worn_below = 20`: also go to town when an item you wear has less than 20 percent of its
+  durability left. With `repair = true` the visit has it repaired.
 - After the visit the hunt walks back to its `area`.
+
+**[travel]** -- going somewhere.
+
+- `teleports = false`: always walk. By default a gate, a ferry or an airship is taken when that
+  is quicker than walking by half a minute; from level 21 the game charges its fee.
+
+**[alerts]** -- what is told at once, in the log and across the screen: the character died, a
+whisper, a game master spoke, a unique came into view, the game was lost.
+
+- `off = ["unique"]`: the kinds not told: `died`, `whisper`, `game_master`, `unique`,
+  `disconnected`.
 
 **[revive]** -- a dead character asks to be revived at its return point (Auto-Hunt).
 

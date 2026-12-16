@@ -39,7 +39,9 @@ class_name BotBuiltin
 ## Round 928 (OURS): going somewhere. go_to() sends the character to a
 ## place by the minimap's X and Y, or where a kind of monster lives, by its
 ## name; stop_going() stops it (the library's go_to, go_to_monster,
-## stop_going, oBot 0.2.0). How the last order went is read from the
+## stop_going, oBot 0.2.0); round 935: with a radius, to hunt there, or to
+## one of the profile's hunting areas by its name (go_to_hunt, go_to_area,
+## areas, oBot 0.2.2). How the last order went is read from the
 ## library's journey() with the figures, at once after an order, and when
 ## the bot goes off, kept in `journey` and told by `journey_changed`. A
 ## library without them cannot go anywhere (can_go_to()).
@@ -325,6 +327,7 @@ func poll(now: int) -> void:
 		_last_poll_usec = t0
 	var l0 := Time.get_ticks_usec()
 	_take_lines()
+	_take_alerts()
 	_slow("take_lines() and the window's log", l0)
 	if not bool(bot.is_started()):
 		var why := String(bot.last_error())
@@ -364,12 +367,31 @@ func can_go_to() -> bool:
 	return state == State.ON and bot != null and bot.has_method("go_to") and bot.has_method("go_to_monster")
 
 ## A place written as the minimap's X and Y ("6437 1029", "6437, 1029"):
-## [x, y]; [] for anything else, which is a monster's name.
+## [x, y]; with a third number, the radius to hunt within there (round 935):
+## [x, y, radius]; [] for anything else, which is a hunting area's name or a
+## monster's.
 static func place_of(text: String) -> Array:
 	var words := text.replace(",", " ").split(" ", false)
-	if words.size() == 2 and words[0].is_valid_float() and words[1].is_valid_float():
-		return [float(words[0]), float(words[1])]
-	return []
+	if words.size() < 2 or words.size() > 3:
+		return []
+	var out := []
+	for w in words:
+		if not w.is_valid_float():
+			return []
+		out.append(float(w))
+	return out
+
+## Round 935: whether `text` is the name of one of the profile's hunting
+## areas (the library's areas(), oBot 0.2.2: a line each, the name first,
+## tab-separated), in any case.
+func is_area(text: String) -> bool:
+	if bot == null or not bot.has_method("areas"):
+		return false
+	var name := text.strip_edges().to_lower()
+	for line in bot.areas():
+		if String(line).get_slice("\t", 0).to_lower() == name:
+			return true
+	return false
 
 ## Sends the character to `where`: a place (place_of) or a monster's name.
 ## The library's words for the order, or "error: " and why not.
@@ -382,7 +404,17 @@ func go_to(where: String) -> String:
 	if text == "":
 		return "error: write the X and Y, or a monster's name"
 	var xy := place_of(text)
-	var said := String(bot.go_to(xy[0], xy[1])) if not xy.is_empty() else String(bot.go_to_monster(text))
+	var said: String
+	if xy.size() == 3:
+		if not bot.has_method("go_to_hunt"):
+			return "error: this oBot cannot hunt where it goes (0.2.2 or later can)"
+		said = String(bot.go_to_hunt(xy[0], xy[1], xy[2]))
+	elif xy.size() == 2:
+		said = String(bot.go_to(xy[0], xy[1]))
+	elif is_area(text) and bot.has_method("go_to_area"):
+		said = String(bot.go_to_area(text))
+	else:
+		said = String(bot.go_to_monster(text))
 	_take_journey()
 	return said
 
@@ -662,6 +694,26 @@ func _take_lines() -> void:
 		return
 	for l in said:
 		_keep(l)
+	log_changed.emit()
+
+## Round 935: the library's alerts (oBot 0.2.2's take_alerts(): "kind\ttext"
+## lines -- the character died, a whisper, a game master, a unique in view,
+## the game lost). Each goes into the log as "Alert: ..." and up on the
+## screen as the warning banner, the one the game raises for its own
+## warnings (World3D._show_banner). An older library has none.
+func _take_alerts() -> void:
+	if bot == null or not bot.has_method("take_alerts"):
+		return
+	var got: PackedStringArray = bot.take_alerts()
+	if got.is_empty():
+		return
+	var w = host.world()
+	for line in got:
+		var cut := line.find("\t")
+		var text := line.substr(cut + 1) if cut >= 0 else line
+		_keep("Alert: " + text)
+		if w != null and w.has_method("_show_banner"):
+			w._show_banner("warning", "oBot: " + text)
 	log_changed.emit()
 
 ## A line of the client's own in the bot's log.

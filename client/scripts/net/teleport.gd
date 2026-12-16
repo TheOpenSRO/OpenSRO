@@ -54,6 +54,14 @@ static func encode_use(gate_id: int, dest_id: int) -> PackedByteArray:
 	out.encode_u16(2, dest_id)
 	return out
 
+## Reads an OpTeleportUse back (round 935, the bot bridge's decoder beside
+## its encoder): exactly the four bytes encode_use writes, {"gate", "dest"};
+## {} for any other size.
+static func decode_use(data: PackedByteArray) -> Dictionary:
+	if data.size() != 4:
+		return {}
+	return {"gate": int(data.decode_u16(0)), "dest": int(data.decode_u16(2))}
+
 ## Decodes an OpTeleportResult (teleport.go's TeleportResult.Encode): u8 ok,
 ## u16 code, u8 waiver, u64 fee, then the destination and the reason as
 ## u16-prefixed UTF-8 strings. Returns null on a truncated payload rather than

@@ -317,7 +317,7 @@ character's name as a `string`, and wherever a request carries one it must be th
 character, else reason 3 `not this client's character`. Sizes are payload sizes; `N` is the
 name's length in bytes. A payload of any other size or shape is reason 2.
 
-The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 27 entries.
+The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 29 entries.
 
 ### Moving
 
@@ -325,6 +325,7 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 27
 |---|---|---|
 | `0x7021` | walk to a point | field: 9 bytes: `u8` 1, `u16 region`, `i16 lx`, `i16 ly`, `i16 lz`. Dungeon: 15 bytes: `u8` 1, `u16 region` with bit 15 set (the dungeon region id), `i32 dx`, `i32 dy`, `i32 dz`. |
 | `0x0022` | stop | 13 bytes: `f32 x`, `f32 y`, `f32 z`, `u8 flags` = 4. The three floats are not used. |
+| `0x00F3` | teleport | 4 bytes: `u16 gate`, `u16 destination`, both point ids of `teleportdata.txt` (`teleport_network.md`). |
 
 - **Walk** is carried out by the client's own walk order (`World3D._issue_walk`), exactly as a
   click on the ground: the client turns, predicts the walk, sends its own `0x7021` and follows
@@ -340,6 +341,12 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 27
     `seated: the character stands up instead` (the request made the character stand, as a click
     does; ask again); `the client's walk filter took no walk (held, trading, or a point under 5
     units from where it stands or goes)`.
+- **Teleport** (round 935) is sent as a destination line clicked in a gate's talk box sends it
+  (`World3D._on_teleport_requested`), with no talk box opened: the server measures the range
+  to the gate itself and refuses from too far. The answer, `0x00F4`, and on success the zone
+  change that follows, reach the program as every frame does. One is out at a time, by the
+  talk box's own flag, which the refusal or the zone change clears.
+  - Reason 3: `the character is dead`; `a teleport is already asked and not answered`.
 - **Stop** ends the walk in effect where the character stands and the client reports that to
   the server, as it does when a walk ends by itself. A pending attack approach or pick-up
   approach is dropped too. Standing still, it does nothing and is not refused.

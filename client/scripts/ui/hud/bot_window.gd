@@ -142,9 +142,9 @@ const PROFILE_Y := 158.0
 const FILE_Y := 188.0
 const BEHAVIOURS_Y := 204.0
 const STATS_Y := 220.0
-const LOG_Y := 264.0
+const LOG_Y := 278.0
 const LINE_H := 14.0
-const LOG_ROWS := 15
+const LOG_ROWS := 14
 const SCROLL_W := 16.0
 const TEXT_H := 12.0
 ## OURS (round 916): the Profile page's rows -- the field, the verdict
@@ -182,7 +182,10 @@ const BEHAVIOURS_NODE := "BotBehaviours"
 ## Round 919: the figures' rows are STATS_NODE + 0, 1, 2.
 const STATS_NODE := "BotStats"
 ## Which of the library's figures share a row, by the names it gives them.
-const STATS_ROWS := [["Time", "Kills"], ["Experience", "Gold"], ["Picked up", "Items used", "Deaths"]]
+## Round 935: a fourth row, the level and the most worn item's durability
+## (oBot 0.2.2 gives them once the game has told them); the log is a row
+## shorter for it.
+const STATS_ROWS := [["Time", "Kills"], ["Experience", "Gold"], ["Picked up", "Items used", "Deaths"], ["Level", "Durability"]]
 const STATS_GAP := "     "
 const STATS_NONE := "Statistics: none yet"
 const LOG_NODE := "BotLog"
@@ -522,7 +525,7 @@ func _build_go_row(small: UiLayoutParser.ControlDef, right: float, y: float) -> 
 	if font != null:
 		e.add_theme_font_override("font", font)
 	e.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
-	HelpTips.set_tip(e, "The minimap's X and Y (6437 1029), or a monster's name (Mangyang)")
+	HelpTips.set_tip(e, "The minimap's X and Y (6437 1029); with a radius, to hunt there (6437 1029 40); a hunting area of the profile by its name; or a monster's name (Mangyang)")
 	e.gui_input.connect(func(ev: InputEvent) -> void:
 		var key := ev as InputEventKey
 		if key != null and key.pressed and key.keycode == KEY_ESCAPE:
