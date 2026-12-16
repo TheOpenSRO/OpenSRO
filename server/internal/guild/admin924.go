@@ -39,7 +39,7 @@ var ErrNotInThatUnion = errors.New("guild: the guild is not in that union")
 var ErrBadLevel = errors.New("guild: the level must be 1 to 5")
 
 // RenameGuild implements AdminStore.
-func (m *MemStore) RenameGuild(_ context.Context, guildID int64, name string) (*Guild, error) {
+func (m *MemStore) RenameGuild(ctx context.Context, guildID int64, name string) (*Guild, error) {
 	if !ValidName(name) {
 		return nil, ErrInvalidNameLength
 	}
@@ -53,14 +53,22 @@ func (m *MemStore) RenameGuild(_ context.Context, guildID int64, name string) (*
 	if id, taken := m.names[key]; taken && id != guildID {
 		return nil, ErrNameTaken
 	}
-	delete(m.names, strings.ToLower(g.Name))
+	old := g.Name
+	delete(m.names, strings.ToLower(old))
 	m.names[key] = guildID
 	g.Name = name
+	txn.OnRollback(ctx, func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		delete(m.names, key)
+		m.names[strings.ToLower(old)] = guildID
+		g.Name = old
+	})
 	return m.copy(g), nil
 }
 
 // SetLevelGP implements AdminStore.
-func (m *MemStore) SetLevelGP(_ context.Context, guildID int64, level int, gp int64) (*Guild, error) {
+func (m *MemStore) SetLevelGP(ctx context.Context, guildID int64, level int, gp int64) (*Guild, error) {
 	if level < FoundingLevel || level > MaxLevel {
 		return nil, ErrBadLevel
 	}
@@ -70,7 +78,13 @@ func (m *MemStore) SetLevelGP(_ context.Context, guildID int64, level int, gp in
 	if g == nil {
 		return nil, ErrGuildNotFound
 	}
+	wasLevel, wasGP := g.Level, g.GatheredSP
 	g.Level, g.GatheredSP = level, gp
+	txn.OnRollback(ctx, func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		g.Level, g.GatheredSP = wasLevel, wasGP
+	})
 	return m.copy(g), nil
 }
 

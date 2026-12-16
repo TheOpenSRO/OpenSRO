@@ -319,6 +319,16 @@ func (s *Server) writes() *Writes {
 // storage_in_use, not_member ...); a Deps hook answers with it.
 func RefusedAs(code, text string) error { return &apiError{http.StatusConflict, code, text} }
 
+// ErrorOf is the status and code an error answers with (500 and "" for an
+// error that is not the API's own).
+func ErrorOf(err error) (status int, code string) {
+	var ae *apiError
+	if errors.As(err, &ae) {
+		return ae.status, ae.code
+	}
+	return http.StatusInternalServerError, ""
+}
+
 // Disabled is the 403 a route of group answers while the group is off; a
 // hook answers with it for a part of a request another group covers (a
 // gold decrease, items.take).
@@ -477,7 +487,11 @@ func requestIDParam(q map[string]string) (string, error) {
 
 // writeFailed audits a failed write and passes its error on.
 func (s *Server) writeFailed(c *call, what, target string, err error) error {
-	s.audit(c, what, target, nil, nil, err.Error())
+	reason := err.Error()
+	if _, code := ErrorOf(err); code != "" {
+		reason = code + ": " + reason
+	}
+	s.audit(c, what, target, nil, nil, reason)
 	return err
 }
 

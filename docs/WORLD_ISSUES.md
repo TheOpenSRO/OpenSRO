@@ -7483,6 +7483,98 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-fourth round: the control API changes characters, items, storage, guilds and unions (server only, OURS)
+
+The admin panels wanted to fix things, not only look: set a character's level or gold, move it
+to town, take a wrong item back, refund into a storage, rename a guild, settle a guild or union
+dispute. All of it is OURS: the game has no such API. `docs/CONTROL_API.md` "Writes" is the
+contract, and its "Capabilities" has the one table of what is on by default.
+
+**What changed.**
+
+- **Opt-in.** Three new groups are on by default (`characters.write`, `storage.write`,
+  `guilds.write`: they set values and give), three are off until the operator names them in the
+  new list setting `control_enabled_routes` (flag `-control-enabled-routes`, env
+  `OPENSRO_CONTROL_ENABLED_ROUTES`): `items.take`, `guilds.manage`, `unions.manage`.
+  `control_disabled_routes` still wins. A gold decrease anywhere is `items.take`'s. A group is
+  now matched by method and path, so `GET`, `PATCH` and `DELETE /v1/guilds/{guild}` are three
+  groups. The capabilities answer each group's `default` and `state`.
+- `PATCH /v1/characters/{name}`: `level`, `exp`, `sp`, `gold`, `stat_points` (`{"set"}` or
+  `{"add"}`), `position` (`"town"` or a region and local point). In the world the change goes
+  through the game: the level as the GM's level change (the level-up effect to the view, its
+  rewards only above the highest level reached; a level down keeps them, READ), earned EXP as a
+  kill's, gold and SP with 0x304E, the place as a teleport's warp. Offline the stores change; a
+  place must be on the navigation mesh and needs `-persist-position`.
+- Storage gives (`POST .../storage/items`, an item or gold, account or guild) and takes
+  (`DELETE` a bag, equipment, job slot, account storage or guild storage slot, `?count`). A bag
+  slot taken whole is the server's item removal 0xB034 type 0x0F (MEASURED); a worn item comes
+  off as an unequip without needing a bag slot.
+- `PATCH /v1/guilds/{guild}` (name by the game's rules, notice, level, GP, storage gold), and
+  with `guilds.manage` the kick, the master change and the disband on the game's own paths and
+  refusals (READ: no disband at war or while the storage is in use; the master is never expelled).
+- With `unions.manage`: a guild put out, the leader change and the disband. The leader change is
+  OURS (READ: the game has none; the leader leaving breaks the union): the guilds swap slots and
+  every member is sent the union record again.
+- Every write takes a `request_id` and keeps round 921's two layers (the in-process replay, the
+  ledger after a restart); a disband retried after the guild is gone answers its first answer.
+  Eight new event kinds (`character_changed`, `item_taken`, `storage_changed`, `guild_changed`,
+  `guild_member_kicked`, `guild_master_changed`, `guild_disbanded`, `union_changed`), each with
+  `by` and `request_id`, and the audit line of every write, refused or not.
+- The game side is behind hooks (`control.Writes`, filled by `session.ControlWrites`): a build or
+  a tool that wires none gets 503 and `unavailable`, and the game needs none of it.
+
+**Decisions (OURS).**
+
+- A guild storage a member has open refuses every change (409 `storage_in_use`, naming the
+  member), as the game refuses the guild's own actions then. An account's storage is sent again
+  to the account's character in the world after a give or take; whether the game itself would
+  refuse instead is OPEN.
+- Stat points are bounded at 65535 (the level-up message's 16 bits); GP at 4294967295.
+- Gold and SP changes reach the player without the floating "+gold" text (show off).
+- The union leader's guild cannot be put out alone (409 `union_leader_guild`): disband the union.
+
+**QA.** On the lane server, in memory with prod's flags and `-persist-position`, a real
+client (Qa924) in Jangan and three partybots (Lion924 and Tiger924 founding Lions924 and
+Tigers924 in one union, Cub924 a member):
+
+- With the defaults, `items.take`, `guilds.manage` and a negative storage gold answered 403 naming
+  `control_enabled_routes`; the capabilities said `off_by_default`.
+- `level` 20: the client showed "You have advanced to level [20]", Lv 20 and the new HP; its retry
+  with the same `request_id` answered the first answer (`Idempotent-Replay`), the same id with
+  level 21 a 409. Gold +123,456 and SP +500 showed in the bag and the skill point box; earned EXP
+  and a level down (Lv 15, stat points kept) followed. Six bad bodies answered 400 naming the
+  field, an unknown character 404, a gold decrease 403 while `items.take` was off.
+- A warp to region 25000 (1100, 1250) moved the client to the storage keepers (the y from the
+  navigation mesh); `"town"` moved it to the town's return point.
+- With `items.take` on: 5 of 20 potions taken (the bag re-listed), its retry replayed, 99 refused
+  409 `not_enough`, the rest taken (the slot emptied), the empty slot 404; the worn mail taken
+  came off the body without a bag slot.
+- The account storage got 7 potions and 4,242 gold, gave back 2 and 42, refused 999,999 (409);
+  the guild storage the same.
+- Offline Lion924 to level 40 and to town: `source: stored`, and the read agreed.
+- Lions924 renamed Pumas924 with a notice: both members in the world got 0x38F5 type 5 with the
+  name and notice bits, their guild line and the union record again. A taken name 409, a short
+  one 400, a level down past a stored item 409 `storage_over_capacity`.
+- The master handed to Cub924 (0x38F5 type 0x16 to both), the master refused as a kick
+  (`is_master`), Lion924 expelled (0x38F5 type 3 reason 2 to both, the retry replayed, a second
+  kick 409 `not_member`). The union's leading guild refused as a removal; Pumas924 put out broke
+  the union (0x38F5 type 0x12); its disband reached Cub924 as 0x38F5 type 1. In the first pass the
+  leader change moved Pumas924 to slot 0 and the union and guild disbands replayed by
+  `request_id`.
+- Every change made its event with `by` and `request_id` and an audit line; the token was in no
+  log line.
+
+The QA turned up one thing: the reads' `x` and `z` are in the server's own frame, not the
+region's, so a position cannot be copied from a read (OPEN; the write's answers use the region's
+coordinates).
+
+**Tests.** `server/internal/control/control924_test.go` (every route's 200, 400, 403, 404, 409 and
+503, the opt-in defaults and the disabled list winning, the events and audit lines, replays, the
+disband retry, no token in answers or logs); `server/internal/session/control924_test.go` (online
+against offline over real connections, the packets, the warp, the takes and gives, the guild and
+union operations and refusals, a claim once also after a lost commit acknowledgement); store
+tests for the guild admin changes and the skill points in a transaction (Mem and SQL).
+
 ## Nine-hundred-and-twenty-third round: the control API reads characters, items, storage, guilds and unions (server only, OURS)
 
 The admin panels wanted to look players up, online or not: a character's state and silk, its
