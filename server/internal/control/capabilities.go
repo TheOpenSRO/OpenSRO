@@ -222,6 +222,22 @@ func (s *Server) capabilities(c *call) error {
 	}
 	slices.Sort(enabled)
 	writeJSON(c.w, http.StatusOK, map[string]any{"api": "v1", "version": s.deps.Version, "routes": routes, "groups": groups,
-		"disabled": disabled, "enabled": enabled})
+		"disabled": disabled, "enabled": enabled, "rules": rulesCapability(set)})
 	return nil
+}
+
+// RulesCapability is GET /v1/capabilities' "rules" (round 934): what a
+// scoped rule (the setting "rules") can name on this build, and how many
+// are set.
+type RulesCapability struct {
+	Count   int      `json:"count"`
+	Max     int      `json:"max"`
+	What    []string `json:"what"`
+	Actions []string `json:"actions"`
+	Where   []string `json:"where"`
+}
+
+func rulesCapability(set settings.Settings) RulesCapability {
+	return RulesCapability{Count: set.Rules.Len(), Max: settings.MaxRules, What: settings.RuleWhatNames(),
+		Actions: settings.RuleActionNames(), Where: settings.RuleWhereNames()}
 }

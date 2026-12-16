@@ -179,6 +179,11 @@ type Settings struct {
 	// the operator turned on (round 924, OURS; control924.go). Empty by
 	// default: those groups stay off. ControlDisabledRoutes wins.
 	ControlEnabledRoutes List
+
+	// Rules are the operator's scoped rules (round 934, OURS; rules934.go):
+	// skills, items and actions refused only where a rule's scope holds.
+	// Empty by default, and empty changes nothing.
+	Rules Rules
 }
 
 // Default is every setting at today's behaviour.
@@ -285,6 +290,7 @@ func (s Settings) Validate() error {
 		operatorOK(s),
 		routeListOK(s.ControlDisabledRoutes),
 		routeListOKAs("control enabled routes", s.ControlEnabledRoutes),
+		rulesOK(s.Rules),
 	)
 	return errors.Join(errs...)
 }

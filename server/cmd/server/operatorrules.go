@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 	"strconv"
@@ -31,6 +32,31 @@ var (
 		"job kinds nobody may join or wear the suit of, comma-separated: trader, thief, hunter (env OPENSRO_BLOCKED_JOBS; "+
 			"default none)")
 )
+
+// rulesFile is the scoped rules' boot value (round 934, OURS;
+// internal/settings rules934.go, enforced in session/scopedrules.go): a file
+// holding the JSON array the control API's "rules" field takes. None by
+// default: no rule, nothing changes.
+var rulesFile = flag.String("rules-file", os.Getenv("OPENSRO_RULES_FILE"),
+	"a JSON file with the scoped rules: an array of {id, what {skills, items, actions}, where {regions, zones, worlds, town, "+
+		"job_mode}, message}, each refusing its skills, items or actions (exchange, stall, party, pk, trade) only where its "+
+		"scope holds (docs/CONTROL_API.md, \"Scoped rules\"). A bad file stops the server (env OPENSRO_RULES_FILE; default none)")
+
+// scopedRulesFromFile reads -rules-file: none for "".
+func scopedRulesFromFile(path string) (settings.Rules, error) {
+	if path == "" {
+		return settings.Rules{}, nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return settings.Rules{}, fmt.Errorf("-rules-file: %w", err)
+	}
+	r, err := settings.ParseRules(b)
+	if err != nil {
+		return settings.Rules{}, fmt.Errorf("-rules-file %s: %w", path, err)
+	}
+	return r, nil
+}
 
 var maxJobsPerIPEnv, maxJobsPerIPEnvErr = envInt("OPENSRO_MAX_JOBS_PER_IP", 0)
 var maxJobsPerDeviceEnv, maxJobsPerDeviceEnvErr = envInt("OPENSRO_MAX_JOBS_PER_DEVICE", 0)
@@ -99,7 +125,12 @@ func setRuleCatalog(ref any, logger *slog.Logger) {
 // operatorRulesFromFlags puts the five flags in the registry, which checks
 // them (against the catalog, when one is set).
 func operatorRulesFromFlags() (settings.Settings, error) {
+	rules, err := scopedRulesFromFile(*rulesFile)
+	if err != nil {
+		return settings.Get(), err
+	}
 	return settings.Update(func(s *settings.Settings) {
+		s.Rules = rules
 		s.BlockedSkills = settings.ParseRefList(*blockedSkills)
 		s.BlockedItems = settings.ParseRefList(*blockedItems)
 		s.BlockedJobs = settings.ParseJobList(*blockedJobs)
@@ -123,9 +154,9 @@ func applyOperatorRules(logger *slog.Logger) {
 	}
 	s, err := operatorRulesFromFlags()
 	if err != nil {
-		logger.Error("operator rules (-blocked-skills, -blocked-items, -blocked-jobs, -max-jobs-per-ip, -max-jobs-per-device)", "err", err)
+		logger.Error("operator rules (-blocked-skills, -blocked-items, -blocked-jobs, -max-jobs-per-ip, -max-jobs-per-device, -rules-file)", "err", err)
 		os.Exit(2)
 	}
 	logger.Info("operator rules (round 913)", "blocked_skills", s.BlockedSkills.String(), "blocked_items", s.BlockedItems.String(),
-		"blocked_jobs", s.BlockedJobs.String(), "max_jobs_per_ip", s.MaxJobsPerIP, "max_jobs_per_device", s.MaxJobsPerDevice)
+		"blocked_jobs", s.BlockedJobs.String(), "max_jobs_per_ip", s.MaxJobsPerIP, "max_jobs_per_device", s.MaxJobsPerDevice, "rules", s.Rules.Len())
 }

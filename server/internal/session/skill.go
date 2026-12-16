@@ -720,6 +720,11 @@ func useSkillHandler(
 		if refused, err := refuseBlockedSkillUse(sess, blockCaster, req); refused {
 			return err
 		}
+		// Round 934 (scopedrules.go, OURS): a skill a scoped rule refuses
+		// where the caster stands, with the same answer.
+		if refused, err := refuseScopedSkillUse(ctx, sess, blockCaster, req); refused {
+			return err
+		}
 		// A dead character casts nothing (round 549, deadstate.go): the
 		// engine's skill tick runs on a living PC, and even the self-heal
 		// below lands only on a living caster (0x5942c0, GetLifeState == 1).

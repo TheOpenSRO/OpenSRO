@@ -380,6 +380,13 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 		fail(RuleErrDelay)
 		return
 	}
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing stalls where
+	// the owner stands. No stall code fits: the reply shows nothing and the
+	// service line says why.
+	if refuseScopedAction(ctx, sess, settings.RuleActionStall, "", ScopedStallOpenLine, me) {
+		fail(RuleErrScoped)
+		return
+	}
 	switch {
 	case questBlocked(me.CharacterID, QuestBlockStall):
 		fail(StallErrQuestOpen)
@@ -516,6 +523,12 @@ func (d *StallDeps) enter(ctx context.Context, sess *gateway.Session, data []byt
 	}
 	if questBlocked(me.CharacterID, QuestBlockStall) {
 		fail(StallErrQuestEnter)
+		return
+	}
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing stalls where
+	// the visitor stands, as at the open.
+	if refuseScopedAction(ctx, sess, settings.RuleActionStall, "", ScopedStallEnterLine, me) {
+		fail(RuleErrScoped)
 		return
 	}
 	if d.worldBusy(me) {

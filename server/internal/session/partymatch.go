@@ -141,6 +141,12 @@ func handleMatchRegister(ctx context.Context, sess *gateway.Session, data []byte
 		matchRefuse(sess, party.OpMatchRegAck, party.CodeTooLowCreator)
 		return
 	}
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing parties where
+	// the entry's owner stands: 0x2c0c.
+	if refuseScopedAction(ctx, sess, settings.RuleActionParty, ScopedPartyKey, "", me) {
+		matchRefuse(sess, party.OpMatchRegAck, ScopedPartyCode)
+		return
+	}
 	e.PartyID = d.partyIDOf(me.CharacterID)
 	l, err := d.Match.Register(me.CharacterID, e)
 	if err != nil {
@@ -321,6 +327,12 @@ func handleMatchJoin(ctx context.Context, sess *gateway.Session, data []byte, d 
 	// refusal).
 	if belowLevel(me.Level, settings.Get().PartyMatchMinLevel) {
 		refuse(party.CodeJoinLevel)
+		return
+	}
+	// Round 934 (scopedrules.go, OURS): a scoped rule refusing parties where
+	// the requester stands: 0x2c0c.
+	if refuseScopedAction(ctx, sess, settings.RuleActionParty, ScopedPartyKey, "", me) {
+		refuse(ScopedPartyCode)
 		return
 	}
 	s := d.sample(ctx, d.memberOf(me), nil, time.Now())

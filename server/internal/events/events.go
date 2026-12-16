@@ -149,6 +149,9 @@ type Event struct {
 	SubjectID int64  `json:"subject_id,omitempty"`
 	// Limit is the limit a refused action met (round 913's job limits).
 	Limit int `json:"limit,omitempty"`
+	// Rule is the id of the scoped rule that refused (round 934; code
+	// scoped_rule).
+	Rule string `json:"rule,omitempty"`
 	// Reason is a punishment's reason (what a blocked player is shown at the
 	// login).
 	Reason string `json:"reason,omitempty"`
