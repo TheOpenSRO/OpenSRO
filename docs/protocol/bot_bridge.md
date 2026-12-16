@@ -317,7 +317,7 @@ character's name as a `string`, and wherever a request carries one it must be th
 character, else reason 3 `not this client's character`. Sizes are payload sizes; `N` is the
 name's length in bytes. A payload of any other size or shape is reason 2.
 
-The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 28 entries.
+The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 29 entries.
 
 ### Moving
 

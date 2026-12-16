@@ -766,7 +766,7 @@ func _test_requests() -> void:
 	for op in table:
 		if not _covered.has(op):
 			missed.append("0x%04X" % op)
-	_check(missed.is_empty() and table.size() == 28, "every one of the table's 28 entries was carried out here (missed: %s)" % str(missed))
+	_check(missed.is_empty() and table.size() == 29, "every one of the table's 29 entries was carried out here (missed: %s, %d entries)" % [str(missed), table.size()])
 	for e in BotRequests.entries():
 		_check((e[2] as Callable).is_valid() and (e[3] as Callable).is_valid() and String(e[1]) != "", "entry 0x%04X %s has a decoder and an action" % [e[0], e[1]])
 	# No entry: refused, whatever it holds, and nothing reaches the server.

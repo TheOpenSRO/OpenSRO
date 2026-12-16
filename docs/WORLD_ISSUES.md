@@ -7483,6 +7483,58 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirty-fifth round: the macro hunts where it goes, goes by teleports, goes to town on wear, and alerts; oBot 0.2.2 (client only, OURS)
+
+The user asked for more of the macro, and approved a chunk of it: stuck handling, teleporters in
+the way finder, hunting where the character went (named areas, the area by level), back to town
+on low durability, figures on the Status page, and alerts.
+
+**oBot 0.2.2.** `native/obot.pin` moves to oBot `aa47781` (0.2.2). Going somewhere, it takes a
+town's gate, a ferry or an airship when that is quicker, from the player's own teleport tables;
+it hunts where it was sent (`go_to_hunt`) or in a profile's named area (`go_to_area`, and an area
+chosen by the character's level); a character far from its hunting area is sent back across the
+map. It reads the worn items' durability (the worn list's durability block and 0x3052) and goes
+to town under `town.worn_below`. Its alerts (died, whisper, game master, unique in view, the game
+lost) come out of `take_alerts`. Its figures gain the level and the most worn item. A found way no
+longer keeps a leg that is free only from its very first point (a stall at Jangan's fountain), and
+a monster walking up to the character is let come after the server finds it too far, instead of
+being asked for every second. The interface number stays 1.
+
+**What changed here.**
+
+- **The bridge takes a teleport.** `0x00F3` (gate, destination) from the bot is refused while the
+  character is dead (DEAD) or while a teleport is asked and not answered
+  (`World3D._teleport_request_pending`), and otherwise asked with `NetClient.teleport_use`, as the
+  gate window's click asks it. `TeleportNet.decode_use` reads it (exactly four bytes). The table has
+  29 entries; `docs/protocol/bot_bridge.md` says so and lists the reasons.
+- **Go to** takes a third number, a radius to hunt within there (`6437 1029 40`), and a hunting
+  area's name from the profile; a monster's name as before. A library before 0.2.2 answers that it
+  cannot hunt where it goes.
+- **The Status page** has a fourth row of figures, **Level** and **Durability**; the log is a row
+  shorter (14), so the window keeps its size. An older library leaves the row empty.
+- **Alerts** go into the log as `Alert: ...` and up as the warning banner (`_show_banner`), once
+  each.
+- HELP_BOT: Go to's radius and areas, the figures, `[hunt] areas`, `town.worn_below`, `[travel]`
+  and `[alerts]`.
+
+**Measured (oBot's side, against a lane server).** A soak of four characters sent to the fountain
+and on 25 chained trips each: 0.2.1 (78 trips) 61 there, 6 as near as the ground lets, 5 with no
+way, 5 stopped on every way, two 18 s stands at the fountain; 0.2.2 (103 trips) 79 there, 5 as
+near, 6 with no way, 10 stopped (nine of them one character caught on a slope west of the town,
+as 0.2.1's was on the same trip), no stand at the fountain. Jangan to Donwhang by the gate in 36 s.
+A character given return scrolls, with every blow wearing its weapon
+(`OPENSRO_DURABILITY_LOSS_ALWAYS`), went to town under `worn_below`, read a scroll and had
+everything repaired for 6 gold; its next worn list read 100 %. Reach refusals for one walking
+monster went from about thirty to three.
+
+**Not done.** The slope west of Jangan and a wall south-west of the fountain still catch a trip
+now and then. Without a return scroll the macro does not walk to town. A full pick pet does not
+send it to town. Alerts make no sound.
+
+**Gates.** `check` ALL LOAD (1231 scripts and 9 scenes), `tests` "ran 473 suite(s), 1 failing":
+`other_death909_test` (not this round's), which passed alone ("ALL PASS"); with oBot 0.2.2's
+library built from the pin.
+
 ## Nine-hundred-and-thirty-seventh round: the input boxes, the terminate question and the generic question drag by their top band too (lane S2, client only)
 
 Round 932's OPEN: `HudCosBox`'s own MsgBoxInsertMsg boxes and the transport's terminate question,

@@ -884,7 +884,7 @@ func _test_window() -> void:
 			"Picked up 1 item(s), 300 gold" + gap + "Items used 1" + gap + "Deaths 0", "Level 32 (+2)" + gap + "Durability lowest 64%"]), "the figures in their four rows (%s)" % str(win.shown_stats()))
 		# An older library gives no level or durability: the fourth row is empty.
 		_bot().figures = PackedStringArray(["Time\t2:00", "Kills\t1 (30/h)"])
-		_b.poll(_now)
+		_b.poll(_now + BotBuiltin.STATS_EVERY_MS)
 		_check(win.shown_stats()[3] == "" and win.shown_stats()[0] == "Time 2:00" + gap + "Kills 1 (30/h)", "without the new figures their row is empty")
 		var row0 := win.find_child(BotWindow.STATS_NODE + "0", true, false) as Label
 		var log0 := win.find_child("Line0", true, false) as Label
