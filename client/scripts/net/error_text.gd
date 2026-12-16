@@ -283,7 +283,14 @@ const ALCHEMY_UIIT_BY_CODE := {
 	0x5426: "UIIT_MSG_REINFORCERR_ALREADY_DONE",
 }
 
+## Round 940 (OURS): the code an operator's scoped rule refuses a start with.
+## No client table words it; the server sends its own line, so the window
+## shows none (alchemy_line answers "").
+const RULE_REFUSED := 0xF934
+
 static func alchemy_line(code: int, table: UiTextTable) -> String:
+	if code == RULE_REFUSED:
+		return ""
 	var key: String = ALCHEMY_UIIT_BY_CODE.get(code, "")
 	if key != "" and table != null and table.has(key):
 		var text := table.get_text(key).strip_edges()

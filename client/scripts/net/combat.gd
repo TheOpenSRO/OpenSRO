@@ -167,6 +167,9 @@ class BerserkResult:
 	var activated: bool
 	var gauge: int
 	var active: bool
+	## Round 940 (OURS): a refusal's code after the six bytes (an operator's
+	## scoped rule, 0xF934); 0 when the reply has none.
+	var code: int = 0
 
 ## Encodes an OpBerserk request: just the character name.
 static func encode_berserk(character_name: String) -> PackedByteArray:
@@ -183,6 +186,8 @@ static func decode_berserk_result(data: PackedByteArray) -> BerserkResult:
 		r.activated = data[0] != 0
 		r.gauge = data.decode_u32(1)
 		r.active = data[5] != 0
+	if data.size() >= 8:
+		r.code = data.decode_u16(6)
 	return r
 
 ## Result of decode_level_up(): the character's new level and its unspent

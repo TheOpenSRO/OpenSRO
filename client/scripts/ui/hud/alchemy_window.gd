@@ -805,9 +805,12 @@ func apply_result(r: AlchemyNet.Result) -> void:
 		return
 	var bits := AlchemyReinforce.outcome(r, _sent_plus, _sent_durability)
 	if bits < 0:
-		# A refusal: its line (0x778190, category 0x12).
+		# A refusal: its line (0x778190, category 0x12). Round 940: an
+		# operator's rule has none of its own (the server's line says why).
 		_stop_attempt()
-		message.emit(ErrorText.alchemy_line(r.code, _builder.text_table() if _builder != null else null))
+		var line := ErrorText.alchemy_line(r.code, _builder.text_table() if _builder != null else null)
+		if line != "":
+			message.emit(line)
 		return
 	var new_plus := _sent_plus
 	var new_dur := _sent_durability

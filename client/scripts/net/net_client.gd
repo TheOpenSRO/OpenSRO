@@ -157,7 +157,8 @@ signal storage_deposit_result(ok: bool, reason: String)
 signal storage_withdraw_result(ok: bool, reason: String)
 signal storage_gold_result(ok: bool, reason: String, carried: int, stored: int)
 signal attack_result(result: CombatNet.AttackResult)
-signal berserk_result(activated: bool, gauge: int, active: bool)
+## Round 940: code is a refusal's (an operator's scoped rule), 0 for none.
+signal berserk_result(activated: bool, gauge: int, active: bool, code: int)
 signal monster_damaged(damaged: CombatNet.MonsterDamaged)
 signal monster_died(monster_id: int)
 ## An object's abnormal-state mask (round 659, StatusNet: retail's 0x3057).
@@ -3524,7 +3525,7 @@ func _dispatch(p: Packet) -> void:
 			attack_result.emit(ar)
 		CombatNet.OP_BERSERK_RESULT:
 			var br := CombatNet.decode_berserk_result(p.data)
-			berserk_result.emit(br.activated, br.gauge, br.active)
+			berserk_result.emit(br.activated, br.gauge, br.active, br.code)
 		CombatNet.OP_MONSTER_DAMAGED:
 			monster_damaged.emit(CombatNet.decode_monster_damaged(p.data))
 		CombatNet.OP_MONSTER_DIED:

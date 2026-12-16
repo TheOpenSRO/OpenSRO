@@ -2694,8 +2694,8 @@ func _try_initialize_pk2_ui() -> void:
 					NetClient.berserk(NetClient.current_character_name))
 	# Berserk: the orbs fill on attack (above); an activation result updates
 	# them and, when it started a berserk, announces it.
-	NetClient.berserk_result.connect(func(activated: bool, gauge: int, active: bool) -> void:
-		print("World3D: berserk result: activated %s, gauge %d, active %s" % [str(activated), gauge, str(active)])
+	NetClient.berserk_result.connect(func(activated: bool, gauge: int, active: bool, code: int) -> void:
+		print("World3D: berserk result: activated %s, gauge %d, active %s, code 0x%x" % [str(activated), gauge, str(active), code])
 		if _hud_player_info != null:
 			# The activation reply starts the display; a refusal passes the
 			# count, which FUN_00778ae0 leaves alone when it is 0.
@@ -2703,7 +2703,9 @@ func _try_initialize_pk2_ui() -> void:
 		_audio_set_hwan(active)
 		if activated:
 			_log_system("Berserk!")
-		elif not active:
+		elif not active and code == 0:
+			# Round 940: a refusal with a code (an operator's rule) is not
+			# an empty gauge; the server's own line says why.
 			_log_system("The berserk gauge is not full yet."))
 	# The level, EXP gauge, HP-bar maximum and SP all come from the stats
 	# packet -- kept live here (enter-world, each kill, and level-up).
@@ -22081,9 +22083,12 @@ func _qa_step() -> void:
 	if _qa_teleport_stage < 2 and OS.get_environment("OPENSRO_QA_TELEPORT") != "":
 		_qa_advance_teleport()
 	# OPENSRO_QA_ALCHEMY (round 768, QaAlchemy): the alchemy window end to
-	# end, once the entry has loaded. QA only.
+	# end, once the entry has loaded. QA only. Round 940: not before
+	# OPENSRO_QA_ALCHEMY_FROM's tick when set (a run that first moves the
+	# player with a console line).
 	if not _qa_alchemy_started and _initial_load_done and _hud_panels != null \
-			and OS.get_environment("OPENSRO_QA_ALCHEMY") != "" and NetClient.is_connected_to_server():
+			and OS.get_environment("OPENSRO_QA_ALCHEMY") != "" and NetClient.is_connected_to_server() \
+			and _qa_tick >= int(OS.get_environment("OPENSRO_QA_ALCHEMY_FROM")):
 		_qa_alchemy_started = true
 		QaAlchemy.run(get_tree(), _hud_panels, OS.get_environment("OPENSRO_QA_ALCHEMY"))
 
