@@ -429,13 +429,25 @@ u8 state}`**, and then runs s:0x4fc880(2) and s:0x656500.
 
 - s:0x4eae70 also sets the state: a result > 0 → 2. A result of 0 → 1 if the
   map is not empty, else 0 (unless dead).
-- If TotalPK > 0, it starts the timed job s:0x655be0(2, 0, 172800, ...), the
-  **PenaltyKeeper** (CTJ_PenaltyKeeper s:0x4eb080). Round 897 READ
+- **Only on a result of 0** (round 945 READ: `cmp [chardata+0xb4],0; jne` at
+  s:0x4eaed0 goes straight to the state 2 and the 0x30CD for a positive
+  result), if TotalPK > 0 (s:0x4eaf04), it starts the timed job
+  s:0x655be0(2, 0, 172800, ...) (s:0x4eaf42), the
+  **PenaltyKeeper** (CTJ_PenaltyKeeper s:0x4eb080). So a murder starts no
+  keeper; it starts when the penalty has been worked off. TotalPK's own setter
+  s:0x4eafd0 clamps, stores and sends `0x30D3`, and starts nothing. Round 897 READ
   (CTJ_PenaltyKeeper::Tick s:0x652080, s:0x6523f0): the 172800 is counted down
   by the PC's one-second update, so it is **172800 seconds online** (48 h); at 0
   it lowers **TotalPK by 1** (s:0x4eafd0(-1), `0x30D3`), not to 0, and counts
-  again while TotalPK stays above 0. The penalty is not touched. The keeper is
-  made again at login for a TotalPK without one (s:0x4e1120).
+  again while TotalPK stays above 0. The penalty is not touched.
+- At login (s:0x4e1120, round 945 READ) a penalty is the murderer state and no
+  keeper is looked for. With no penalty and TotalPK > 0 the keeper must exist
+  (s:0x656570 looks for job kind 2); when it does not, the server logs "record
+  empty", sets the penalty to **1** (s:0x4e123b `mov ecx,1`, s:0x4f95a0) and
+  the state 2, so the next monster kill ends that penalty and starts the
+  keeper. OpenSRO gives such a character a new keeper instead (OURS). Whether
+  a second s:0x655be0 insert while a keeper runs restarts it is OPEN; OpenSRO
+  lets the running one go on.
 - DailyPK (round 897 READ CMainProcess s:0x413fb0 → s:0x4eb200) goes back to 0
   for every player in the world when the server's local calendar day changes
   (midnight). OPEN: a player offline at midnight (OpenSRO: reset at the next
@@ -672,8 +684,9 @@ The uid on these is the character's low 32 bits, as in `jobsuit.go` and `motion.
     **No item drop (OURS).**
 13. **Working the penalty off:** the monster kill credit runs s:0x4eb6b0's
     table when the killer's penalty > 0.
-14. **The PenaltyKeeper and the daily reset:** a timer from the moment TotalPK
-    becomes > 0 that lowers TotalPK by 1 after 172800 online seconds and
+14. **The PenaltyKeeper and the daily reset:** a timer from the moment the
+    penalty comes to 0 with TotalPK > 0 (round 945's correction: not from the
+    murder) that lowers TotalPK by 1 after 172800 online seconds and
     starts again while TotalPK > 0 (round 897's correction of "zeroes"), plus
     DailyPK's reset at the server's local midnight.
 15. **Murderer gates:** use the real PvP state in `teleport.CheckRestrictions`
