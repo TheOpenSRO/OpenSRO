@@ -288,6 +288,13 @@ func ActionHandler(hub *world.Hub) gateway.Handler {
 			return nil
 		}
 		target := int64(binary.LittleEndian.Uint32(p.Data[3:7]))
+		// Round 940: a scoped rule refuses the trace where the tracer or the
+		// one traced stands (scopedrules940.go): the handler's {3, 0x4004},
+		// which the client shows nothing for, and a line.
+		if refuseScopedTrace(ctx, sess, hub, e, target) {
+			sendActionResult(sess, ActionResultError, 0, ActionErrRefused)
+			return nil
+		}
 		// Push: a front trace is dropped for the new one; the character's
 		// other actions end (see the header).
 		dropTraceFor(e.CharacterID)

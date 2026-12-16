@@ -268,6 +268,12 @@ func useRideScroll(ctx context.Context, sess *gateway.Session, d cosDeps, inv in
 			return cosRefusal(sess, cosErrRobberCartInTown, "a thief cannot call a transport in a town")
 		}
 	}
+	// Round 940: a ride (TypeID4 1) is summoned only to be ridden, so a
+	// scoped rule refusing "ride" refuses its scroll, nothing spent
+	// (scopedrules940.go). A transport is summoned and stays unmounted.
+	if row.TypeID4 == cos.KindRide && refuseScopedRideSummon(ctx, sess, owner, it) {
+		return cosRefusal(sess, BlockedItemCode, BlockedItemKey)
+	}
 	rec := cos.Record{OwnerCharID: owner.CharacterID, RefCharID: row.ID, HP: row.MaxHP, Level: row.Level,
 		HGP: cos.HGPFull, State: cos.StateAlive | cos.StateSummoned}
 	id, err := d.store.Create(ctx, rec)

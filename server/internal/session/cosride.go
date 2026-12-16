@@ -111,6 +111,11 @@ func mountCOS(ctx context.Context, sess *gateway.Session, owner int64, o *cosObj
 	if cosDistance(pos, e.Pos) > cos.MountRange {
 		return refuse(cos.ErrRideTooFar)
 	}
+	// Round 940: a scoped rule refuses the mount (scopedrules940.go): 12,
+	// UIIT_MSG_COSERR_CANT_RIDE; a summon's own mount answers nothing.
+	if refuseScopedRide(ctx, sess, e, o) {
+		return refuse(ScopedRideCode)
+	}
 	// Round 832: the mount (0x4ec640) calls slot 426 first, which empties
 	// the action queue (READ): a running trace ends.
 	cancelActions(owner)

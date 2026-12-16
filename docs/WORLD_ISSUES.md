@@ -7483,6 +7483,98 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fortieth round: scoped rules refuse berserk, trace, riding, the exit and restart countdowns, drops and alchemy (lane Q2, server and client, OURS)
+
+A filter asked for seven more actions in the scoped rules of round 934. The user's rule holds: a
+feature like this can be injected, nothing breaks without it, and it stays portable and
+unopinionated. So each action is one more word in `what.actions`, and with no rule the game is
+unchanged. All seven are requests this server already handles, so none was skipped.
+
+**What changed.**
+
+- **Vocabulary** (`internal/settings/rules940.go`). `berserk`, `trace`, `ride`, `restart`, `exit`,
+  `drop` and `alchemy` join `what.actions`. `GET /v1/capabilities` lists them, sorted.
+- **Enforcement** (`internal/session/scopedrules940.go`). Each check runs at the request's
+  handler, after the request's own refusals and before anything is spent or moved. Each check
+  returns at once when no rule exists.
+
+| Action | Where | The answer |
+|---|---|---|
+| `berserk` | `handleBerserk` (0x0068), only when the gauge is full and no berserk runs | the reply, not activated and the orbs kept, gains a trailing u16 `0xF934` (OURS; the old six bytes are unchanged) and a line "You cannot go berserk here." |
+| `trace` | the trace request (0x7074 type 1, action 3), for the one who asks **or** the one traced | the trace's refusal `{3, 0x4004}` (the client shows nothing for it) and a line "You cannot trace here." |
+| `ride` | `mountCOS` (0x70CB and the auto mount after a summon); a ride's scroll (`useRideScroll`, TypeID4 1) | a mount: 12, "Unable to ride on COS at this current status." (READ: the client's ride refusal table, category 0xe); the auto mount sends nothing. A scroll: 0x183E, not spent |
+| `restart` / `exit` | the logout request 0x7005 (mode 2 / 1), before the countdown | 0xB005 `{2, 0xF934}` and a line. Closing the window still quits (Godot's default auto-accept quit; READ the client's quit path) |
+| `drop` | the item drop (0x7034 type 7) and the gold drop (type 0x0A) | 0x1838 "The selected item is indisposable." (READ: the drop's own refusal; for gold, INFERRED), nothing taken |
+| `alchemy` | `OpAlchemy` 0x0113, any operation's start (a cancel is never refused) | 0x0114/0x0115 `{2, 0xF934}` and a line "You cannot use alchemy here.". No code of the client's alchemy table names a place (READ: category 0x12; the data's `UIIT_MSG_REINFORCERR_CANNOT_USE_ALCHEMY` has no reader in the client) |
+
+  Each refusal is a `rule_refused` event (`code: scoped_rule`) with a subject where one helps:
+  the COS's or scroll's code name, the item's code name or `gold`, or the alchemy operation
+  (`reinforce`, `magic_stone`, `attribute_stone`, `avatar_enchant`). A trace refused where the one
+  traced stands names that player.
+- **Client** (small, OURS). The berserk reply's code is read when present, and with `0xF934` the
+  client no longer says "the gauge is not full yet". The alchemy window shows no line of its own
+  for `0xF934`; the server's line says why. An older client ignores the extra two bytes and shows
+  "Alchemy refused (code 0xf934)." for alchemy, so it degrades without breaking. QA only:
+  `OPENSRO_QA_ALCHEMY_FROM=<tick>` holds QaAlchemy until that tick.
+
+**Decisions** (made without the user, who was away):
+
+- **Riding.** Summoning a ride counts, because a ride exists to be ridden and is deleted when its
+  rider gets down. A transport's summon does not count: it comes out unmounted and follows, and a
+  trader still needs it. A pet's summon never counts.
+- **Exit and restart.** Only the in-game countdown is refused. A player is never trapped: closing
+  the window quits as always, and the server sees a lost connection.
+- **Things already running.** A berserk, a ride or a trace that started before the character
+  walks into a scope is not ended. The rules refuse requests, as round 934's do.
+- **GM accounts** are refused as everyone is (round 913's rule). The GM console and the control
+  API's own writes are not refused.
+
+**Tests.** `scopedrules940_test.go` covers each action:
+
+- refused in scope, with nothing spent, kept or moved;
+- allowed out of scope;
+- the events and their subjects;
+- the cancel and the second logout request left unanswered.
+
+Next to these, `TestScoped940NoRules` and the vocabulary test. `TestScoped940RealServer` runs the
+real binary: the capabilities list, an unknown action answers 400, a PATCH with `EXIT` stored as
+`exit`, then on the wire exit `{2, 0xF934}` and the gold drop `{2, 0x1838}` with their events, and
+both allowed once the rules are cleared. The client suite `scoped_rule940_test.gd` checks the
+reply's decode with and without the code, and the alchemy line.
+
+**Gates.** `go build`, `go vet ./...` and `go test ./...` all pass. Godot `check` ALL LOAD
+(1232). `tests` ran 474 suites with one failure, `buff_persist_test.gd` (a body not dressed
+within 120 frames while the box rendered the QA run). It passed alone (ALL PASS), and so did
+`scoped_rule940_test.gd`. No perf gate: the change is
+server-side and in UI text, not in rendering.
+
+**QA on a lane server** with prod's flags (`-full-map`, `-persist-position`, the dead state,
+monster AI, battle and aggro, navmesh, the game world, the region and magic option tables,
+`-test-items-npc`) and the real client (Forward+, 1280x720). One rule by PATCH, `quiet-region`,
+refuses `berserk`, `drop` and `alchemy` in region 24747 (0x60ab). A GM character stands in
+0x60ab at local x 1890 (run A), and another 70 units east in 0x60ac at local x 40 (run B). Each
+reinforces a sword once through the alchemy window, drinks a berserk potion and presses Tab, then
+puts an HP potion stack on the ground and answers Yes.
+
+| Step | 0x60ab (run A) | 0x60ac (run B) |
+|---|---|---|
+| Alchemy, elixir on a +0 sword | `ok false ... code 0xf934`, the line "You cannot use alchemy here.", sword +0 and elixirs kept | `ok true success true ... plus 1` |
+| Berserk, full gauge, Tab | `activated false, gauge 100, active false, code 0xf934`, the line "You cannot go berserk here.", no aura | `activated true, gauge 0, active true`, the red aura |
+| Drop, HP potion stack, Yes | `item operation refused, code 0x1838`, the stack still in the bag | `dropped bag slot 1`; the server: `item dropped ... ground_item=1` |
+| The event feed | three `rule_refused` events, rule `quiet-region`, region 24747: `alchemy` (subject `reinforce`), `berserk`, `drop` (subject `ITEM_ETC_HP_POTION_01`, `message_key UIIT_MSG_STRGERR_CANNOT_BE_DROPPED`) | none for this character |
+
+The frames show both runs: the bag, the aura and the alchemy window's bar.
+
+**OPEN.**
+
+- A berserk that `protectedNow` refuses (the old refusal) still makes the client say "not full
+  yet". That predates this round.
+- In this QA, a character logged in at a position a GM `/tp` had stored in 0x60ac (local x 40 or
+  180) fell through the void in the client: "void below -500 with no terrain under". The same
+  move made after login (run B) was fine. Not investigated.
+- `trace`, `ride` and `restart`/`exit` were not run with the real client; the session tests cover
+  them.
+
 ## Nine-hundred-and-thirty-ninth round: a message box stays above the chat and the system message list, and the store's boxes drag by their top band (lane Z, client only)
 
 Round 937's OPEN: a box dragged over the chat or the system message list could not be clicked

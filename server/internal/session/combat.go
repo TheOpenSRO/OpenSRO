@@ -90,6 +90,10 @@ type BerserkResult struct {
 	Activated bool
 	Gauge     int32
 	Active    bool
+	// Code is a refusal's code (round 940, OURS: a scoped rule's
+	// RuleErrScoped), sent after the six bytes only when it is not 0; a
+	// client that reads six bytes ignores it.
+	Code uint16
 }
 
 func (r *BerserkResult) Encode() []byte {
@@ -101,6 +105,9 @@ func (r *BerserkResult) Encode() []byte {
 	if r.Active {
 		buf[5] = 1
 	}
+	if r.Code != 0 {
+		buf = binary.LittleEndian.AppendUint16(buf, r.Code)
+	}
 	return buf
 }
 
@@ -108,11 +115,15 @@ func DecodeBerserkResult(data []byte) (*BerserkResult, error) {
 	if len(data) < 6 {
 		return nil, errors.New("session: decoding BerserkResult: truncated")
 	}
-	return &BerserkResult{
+	r := &BerserkResult{
 		Activated: data[0] != 0,
 		Gauge:     int32(binary.LittleEndian.Uint32(data[1:5])),
 		Active:    data[5] != 0,
-	}, nil
+	}
+	if len(data) >= 8 {
+		r.Code = binary.LittleEndian.Uint16(data[6:8])
+	}
+	return r, nil
 }
 
 func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, hub *world.Hub, zerk *berserk.Tracker) error {
@@ -141,6 +152,14 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	if protectedNow(characterID, time.Now()) {
 		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
 			Gauge: int32(zerk.Gauge(characterID)), Active: zerk.Active(characterID),
+		}).Encode()})
+	}
+	// Round 940: a scoped rule refuses an activation the gauge would make
+	// (scopedrules940.go); the orbs are kept.
+	if zerk.Charges(characterID) >= berserk.Orbs && !zerk.Active(characterID) &&
+		refuseScopedBerserk(ctx, sess, hub, characterID) {
+		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
+			Gauge: int32(zerk.Gauge(characterID)), Code: RuleErrScoped,
 		}).Encode()})
 	}
 	activated := zerk.Activate(characterID)

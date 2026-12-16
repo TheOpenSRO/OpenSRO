@@ -360,6 +360,12 @@ func (a *alchemist) handle(ctx context.Context, sess *gateway.Session, p *proto.
 	if a.Inv == nil || a.Items == nil {
 		return refuse(alchemy.ErrNotReinforceStuff, "no inventory or item table")
 	}
+	// Round 940: a scoped rule refuses the start (scopedrules940.go): the
+	// operation's reply refused RuleErrScoped, nothing read or spent, and a
+	// line.
+	if refuseScopedAlchemy(ctx, sess, ent, req.Op) {
+		return refuse(RuleErrScoped, "a scoped rule")
+	}
 	switch req.Op {
 	case AlchemyOpReinforce, AlchemyOpMagic, AlchemyOpAttr:
 	case AlchemyOpAvatar:

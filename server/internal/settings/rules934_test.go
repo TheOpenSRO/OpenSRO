@@ -144,7 +144,7 @@ func TestRules934Validate(t *testing.T) {
 		`[{"id":"","what":{"actions":["pk"]}}]`:                                          `rule 0 (""): an id is 1-64`,
 		`[{"id":"has space","what":{"actions":["pk"]}}]`:                                 `an id is`,
 		`[{"id":"a","what":{}}]`:                                                         `what refuses nothing`,
-		`[{"id":"a","what":{"actions":["duel","pk","warp"]}}]`:                           `unknown action "duel", "warp" (want exchange, party, pk, stall, teleport, teleport_gate, teleport_portal, teleport_recall, teleport_scroll, teleport_walk_in, trade)`,
+		`[{"id":"a","what":{"actions":["duel","pk","warp"]}}]`:                           `unknown action "duel", "warp" (want alchemy, berserk, drop, exchange, exit, party, pk, restart, ride, stall, teleport, teleport_gate, teleport_portal, teleport_recall, teleport_scroll, teleport_walk_in, trace, trade)`,
 		`[{"id":"a","what":{"skills":["SKILL_GONE",9341]}}]`:                             `skills: no such skill: "SKILL_GONE"`,
 		`[{"id":"a","what":{"items":["ITEM_GONE"]}}]`:                                    `items: no such item: "ITEM_GONE"`,
 		`[{"id":"a","what":{"actions":["pk"]},"where":{"regions":[70000]}}]`:             `region 70000: want a 16-bit region id`,

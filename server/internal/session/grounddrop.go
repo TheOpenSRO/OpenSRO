@@ -186,6 +186,7 @@ func dropItem(ctx context.Context, sess *gateway.Session, data []byte, d ItemOpD
 	if held.Quantity <= 0 || held.ItemID == 0 {
 		return fail(ItemErrEmptySource)
 	}
+	var itemCode string
 	if d.Items != nil {
 		ref, err := d.Items.GetItem(ctx, held.ItemID)
 		if err != nil || ref == nil {
@@ -194,12 +195,18 @@ func dropItem(ctx context.Context, sess *gateway.Session, data []byte, d ItemOpD
 		if !ref.CanDrop {
 			return fail(DropErrCannotDrop)
 		}
+		itemCode = ref.CodeName
 	}
 	// OURS: the item of a pet that is out stays in the bag (the sale's and
 	// the warehouse's rule, cositem.go); the engine's own test for it in
 	// DropItem was not read. Its code is the drop's own refusal.
 	if cosItemOut(ctx, cid, slot) {
 		return fail(DropErrCannotDrop)
+	}
+	// Round 940: a scoped rule refuses the drop (scopedrules940.go): the
+	// drop's own refusal, nothing taken.
+	if refuseScopedDrop(ctx, sess, e, itemCode, held.ItemID) {
+		return fail(ScopedDropCode)
 	}
 	inst, err := inventory.Take(ctx, d.Inv, cid, slot, held.Quantity, held.ItemID, held.Instance())
 	switch {
@@ -237,6 +244,10 @@ func dropGold(ctx context.Context, sess *gateway.Session, data []byte, d ItemOpD
 		return fail(ItemErrCountBelowOne)
 	case amount > DropGoldMax:
 		return fail(DropErrRefused)
+	}
+	// Round 940: a scoped rule refuses the drop, the purse untouched.
+	if refuseScopedDrop(ctx, sess, e, ScopedGoldSubject, 0) {
+		return fail(ScopedDropCode)
 	}
 	if err := d.Chars.DeductGold(ctx, cid, amount); err != nil {
 		if errors.Is(err, character.ErrInsufficientGold) {
