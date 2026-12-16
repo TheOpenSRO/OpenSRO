@@ -277,6 +277,13 @@ var _floor_letter := ""
 var _floor_mode := 0
 ## +0x9800: the link of the sign a left press landed on (0 none).
 var _pressed_link := 0
+
+## OURS: field maps use the minimap's units, including negative X.
+signal travel_requested(point: Vector2i)
+signal training_requested(point: Vector2i)
+var _travel_popup: Control
+var _travel_press := Vector2.ZERO
+var _travel_click := false
 ## The signs of the map shown, as built: [Sign, Control] pairs, in file order.
 var _signs: Array = []
 var _sign_layer: Control
@@ -463,6 +470,7 @@ func _build_map_area() -> void:
 ## Puts the map area and its corners where 0x60f4d0 and 0x60f350 put them
 ## for the current size.
 func _layout_map_area() -> void:
+	_hide_travel_popup()
 	var area := Rect2(MAP_AREA_ORIGIN, MAP_AREA_SMALL if _small else MAP_AREA_BIG)
 	_viewport.position = area.position
 	_viewport.size = area.size
@@ -567,6 +575,7 @@ func _wire() -> void:
 
 ## Button 20 (message map: id 20 -> 0x617eb0): auto-move flipped, then 0x616870.
 func _on_auto_pressed() -> void:
+	_hide_travel_popup()
 	_auto = not _auto
 	_refresh_auto_button()
 
@@ -695,6 +704,7 @@ func _follow_player() -> void:
 
 ## Throws the tiles of the map shown away and sizes the canvas for the next.
 func _clear_map(draw_size: Vector2i) -> void:
+	_hide_travel_popup()
 	for node in _tiles.values():
 		node.queue_free()
 	_tiles.clear()
@@ -1072,7 +1082,7 @@ func _build_place_labels(info: WorldmapInfoReader.MapInfo) -> void:
 			continue
 		var plate := _name_plate(text)
 		plate.position = at - plate.size / 2.0
-		plate.gui_input.connect(_on_plate_input.bind(other))
+		plate.gui_input.connect(_on_plate_input.bind(other, plate))
 		layer.add_child(plate)
 	# The party's marks and the player's own marker belong over the labels,
 	# not under them; the marker over the party's marks.
@@ -1143,7 +1153,12 @@ func _name_plate(text: String) -> Control:
 ## dropped the plate, so the release went to the world and walked the player
 ## (measured with a real click on the Jangan plate). Switching on the release
 ## is this client's choice (OURS; the plates are ours).
-func _on_plate_input(event: InputEvent, info: WorldmapInfoReader.MapInfo) -> void:
+func _on_plate_input(event: InputEvent, info: WorldmapInfoReader.MapInfo, plate: Control) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		_hide_travel_popup()
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_show_travel_popup(_canvas.position + plate.position + event.position, true)
+			accept_event()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		if (event as InputEventMouseButton).pressed:
@@ -1658,12 +1673,23 @@ static func clamp_scroll(at: Vector2, canvas: Vector2, viewport: Vector2) -> Vec
 ## from it -- and centres the view (0x61cc30). The press and the release
 ## both stay the viewport's, so neither walks the player.
 func _on_viewport_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if not _teleport_select and not travel_requested.get_connections().is_empty():
+			_viewport.accept_event()
+			if event.pressed:
+				_travel_click = false
+				_hide_travel_popup()
+				_show_travel_popup(event.position, true)
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var mb := event as InputEventMouseButton
 		_panning = mb.pressed
 		_pan_from = mb.position
 		var on_map := mb.position - _canvas.position
 		if mb.pressed:
+			_travel_click = _travel_popup == null
+			_hide_travel_popup()
+			_travel_press = mb.position
 			_pressed_link = 0
 			if _teleport_select:
 				# 0x6232c0: the popup hidden and every icon's pick cleared.
@@ -1679,18 +1705,67 @@ func _on_viewport_input(event: InputEvent) -> void:
 				# 0x623610..0x6237fb: the selection mode's release is the
 				# icons' alone -- no sign opens a map.
 				_select_release(on_map)
-			elif _mode == MODE_WORLD:
+			elif _mode == MODE_WORLD and _pressed_link != 0:
 				_release_on_sign(on_map)
+			elif _travel_click and mb.position.distance_to(_travel_press) <= 4.0:
+				_show_travel_popup(mb.position, false)
+			_travel_click = false
 			_pressed_link = 0
 		_viewport.accept_event()
 	elif event is InputEventMouseMotion and _teleport_select and not _panning:
 		_select_hover((event as InputEventMouseMotion).position - _canvas.position)
 	elif event is InputEventMouseMotion and _panning:
 		var mm := event as InputEventMouseMotion
+		if mm.position.distance_to(_travel_press) > 4.0:
+			_travel_click = false
 		_canvas.position = _clamp_scroll(_canvas.position + mm.position - _pan_from)
 		_pan_from = mm.position
 		_refresh_tiles()
 		_viewport.accept_event()
+
+func _hide_travel_popup() -> void:
+	if _travel_popup != null:
+		_travel_popup.hide()
+		_travel_popup.queue_free()
+		_travel_popup = null
+
+## Inverse of MapInfo.pixel_for_world. Keep the place, not the mouse
+## position, so moving to the menu never changes the destination.
+func _show_travel_popup(at: Vector2, right: bool) -> void:
+	if _teleport_select or _mode == MODE_DUNGEON or in_dungeon() or _current == null \
+			or travel_requested.get_connections().is_empty():
+		return
+	var pixel := at - _canvas.position
+	var units := _current.units_per_pixel()
+	if units.x <= 0 or units.y <= 0 or not Rect2(Vector2.ZERO, _canvas.size).has_point(pixel):
+		return
+	var point := Vector2i(roundi(_current.world_min().x + pixel.x * units.x),
+		roundi(_current.world_max().y - pixel.y * units.y))
+	_mouse_turns_auto_off()
+	move_to_front()
+	_travel_popup = Control.new()
+	_travel_popup.name = "TravelPopup"
+	_travel_popup.mouse_filter = Control.MOUSE_FILTER_STOP
+	_viewport.add_child(_travel_popup)
+	var go := _map_button("GoHere", "Go Here")
+	_travel_popup.add_child(go)
+	go.pressed.connect(func() -> void:
+		_hide_travel_popup()
+		travel_requested.emit(point))
+	var tip := "X %d, Y %d" % [point.x, point.y]
+	HelpTips.set_tip(go, tip)
+	_travel_popup.size = go.size
+	if right:
+		var train := _map_button("SetTraining", "Set Training Place")
+		train.position.y = go.size.y
+		_travel_popup.add_child(train)
+		train.pressed.connect(func() -> void:
+			_hide_travel_popup()
+			training_requested.emit(point))
+		HelpTips.set_tip(train, "Set Auto-Hunt at %s for the next macro start" % tip)
+		_travel_popup.size.y += train.size.y
+	_travel_popup.position = (at + Vector2(6, 6)).clamp(Vector2.ZERO,
+		(_viewport.size - _travel_popup.size).max(Vector2.ZERO)).floor()
 
 ## The release half of a sign click (0x623819..0x62393b, READ): the picture
 ## signs under the mouse in order; the first one decides -- no link, or not
@@ -1883,6 +1958,7 @@ func _mouse_turns_auto_off() -> void:
 ## later ShowWindow(1) switches to it (0x623060) and centres on the player.
 ## The arrow keys (0x7023) do not pass here.
 func ground_clicked() -> void:
+	_hide_travel_popup()
 	if _teleport_select or not _auto_art_stale or _auto:
 		return
 	_auto_art_stale = false
@@ -2064,6 +2140,7 @@ func in_select_mode() -> bool:
 
 ## 0x622dd0(1): the selection mode, as the box's map button enters it.
 func enter_select_mode() -> void:
+	_hide_travel_popup()
 	_teleport_select = true
 	_select_sent = false
 	# 0x622dd0's entry branch clears the quest marks (0x61a620 at 0x622e66).
@@ -2107,6 +2184,9 @@ func leave_select_mode() -> void:
 func _on_visibility_changed() -> void:
 	if visible:
 		return
+	_hide_travel_popup()
+	_travel_click = false
+	_panning = false
 	if not _teleport_select:
 		_close_quest_view()
 		return
@@ -2241,8 +2321,13 @@ func _show_select_popup(i: int) -> void:
 	_select_popup = popup
 
 func _popup_button(pt: OptionalTeleportReader.Point) -> BaseButton:
+	var btn := _map_button("Choice%d" % pt.id, select_point_name(pt))
+	btn.pressed.connect(_on_select_choice.bind(pt.id))
+	return btn
+
+func _map_button(id: String, caption: String) -> BaseButton:
 	var btn := TextureButton.new()
-	btn.name = "Choice%d" % pt.id
+	btn.name = id
 	# Round 860: the popup's rows are CIFButtons made in code (c:0x631dfe).
 	UiSounds.hook_cif_button(btn, btn.name)
 	btn.ignore_texture_size = true
@@ -2255,7 +2340,7 @@ func _popup_button(pt: OptionalTeleportReader.Point) -> BaseButton:
 		btn.texture_pressed = _builder.load_texture(SELECT_POPUP_BUTTON_DDJ.replace(".ddj", "_press.ddj"))
 	var label := Label.new()
 	label.name = "ButtonLabel"
-	label.text = select_point_name(pt)
+	label.text = caption
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2266,7 +2351,6 @@ func _popup_button(pt: OptionalTeleportReader.Point) -> BaseButton:
 			label.add_theme_font_override("font", font)
 			label.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
 	btn.add_child(label)
-	btn.pressed.connect(_on_select_choice.bind(pt.id))
 	return btn
 
 ## A row's name as the popup captions it: its zone key through the text

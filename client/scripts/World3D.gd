@@ -2945,6 +2945,10 @@ func _try_initialize_pk2_ui() -> void:
 			_hud_worldmap.toggle())
 	# Escape closes it too (HudPanels._escape_close has the client's order).
 	_hud_panels.world_map = _hud_worldmap
+	if _hud_worldmap != null and NetClient.bot_builtin != null:
+		_hud_worldmap.travel_requested.connect(NetClient.bot_builtin.map_go_to)
+		_hud_worldmap.training_requested.connect(_hud_panels.set_map_training)
+		NetClient.bot_builtin.map_notice.connect(_log_system)
 	# Round 899: and the Free PvP Status window (FreePvpUi.escape_close).
 	_hud_panels.free_pvp_ui = _free_pvp_ui
 

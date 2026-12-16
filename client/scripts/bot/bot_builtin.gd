@@ -80,6 +80,13 @@ signal log_changed
 signal stats_changed
 ## Round 928: `journey` changed.
 signal journey_changed
+signal map_notice(text: String)
+
+## OURS: a map click may precede the server answer or the library's desk.
+## An empty embedded profile gives a temporary run only Travel.
+var _map_only := false
+var _map_pending := ""
+var _map_sent := false
 
 ## What every host of a bot does: the server's verdict, the requests, the
 ## ARRIVAL payload, the view asked again, the label.
@@ -233,6 +240,8 @@ func status_text() -> String:
 		State.ASKING:
 			return "Asking the server"
 		State.ON:
+			if _map_only:
+				return "Map travel" if files_read else "Map travel, reading your game files"
 			return "On" if files_read else "On, reading your game files"
 	match rest:
 		Rest.REFUSED:
@@ -337,6 +346,8 @@ func poll(now: int) -> void:
 		_off(Rest.ENDED, why if why != "" else "the bot ended", "the bot ended: %s" % why)
 		return
 	_check_ready()
+	if state != State.ON:
+		return
 	# Round 919: after _check_ready(), so that a request in the very step
 	# the bot became ready counts (round 918's measure took the next one).
 	if files_read and first_request_after_usec == 0 and not out.is_empty():
@@ -346,6 +357,9 @@ func poll(now: int) -> void:
 		_take_stats()
 		_take_journey()
 	_carry_out(out)
+	if _map_only and _map_sent and journey != JOURNEY_GOING:
+		map_notice.emit("Map travel: %s" % journey)
+		turn_off()
 
 ## Round 919: the run's figures from the library ("what<TAB>how much" a
 ## line), when it has stats().
@@ -364,6 +378,29 @@ func _take_stats() -> void:
 
 ## The library's words while an order is under way.
 const JOURNEY_GOING := "on the way"
+
+## The normal handshake and server policy apply even to a single trip.
+## While loading, the most recent click replaces the earlier one.
+func map_go_to(point: Vector2i) -> void:
+	_map_pending = "%d %d" % [point.x, point.y]
+	if state == State.OFF:
+		_map_only = true
+		turn_on(Time.get_ticks_msec())
+	if state == State.ON and files_read:
+		_send_map_order()
+	elif state != State.OFF:
+		map_notice.emit("Preparing to go to X %d, Y %d." % [point.x, point.y])
+
+func _send_map_order() -> void:
+	if _map_pending == "":
+		return
+	var target := _map_pending
+	_map_pending = ""
+	var result := go_to(target)
+	_map_sent = not result.begins_with("error:")
+	map_notice.emit(result)
+	if _map_only and not _map_sent:
+		turn_off()
 
 ## Whether the bot is on and its library can go somewhere.
 func can_go_to() -> bool:
@@ -423,6 +460,10 @@ func go_to(where: String) -> String:
 
 ## Stops going somewhere.
 func stop_going() -> void:
+	_map_pending = ""
+	if _map_only:
+		turn_off()
+		return
 	if bot != null and bot.has_method("stop_going"):
 		bot.stop_going()
 		_take_journey()
@@ -477,7 +518,9 @@ func _start(knows: bool) -> void:
 		return
 	var profile := ""
 	var where := ProjectSettings.globalize_path(profile_path)
-	if FileAccess.file_exists(profile_path):
+	if _map_only:
+		_say("Map travel only. Your saved macro stays off.")
+	elif FileAccess.file_exists(profile_path):
 		profile = FileAccess.get_file_as_string(profile_path)
 		if editor_unsaved():
 			_say("The Profile page has changes that are not saved: the bot starts with the saved profile.")
@@ -518,7 +561,7 @@ func _start(knows: bool) -> void:
 	stats_changed.emit()
 	bot.set_running(true)
 	host.ask_view()
-	host.show_label(true, LABEL_TEXT)
+	host.show_label(true, "Map travel" if _map_only else LABEL_TEXT)
 	print("BotBuiltin: the bot is on (%s; the server %s; start() took %.1f ms; profile %s)" % [
 		String(bot.version()), "accepted it" if knows else "does not know of bots", start_usec / 1000.0,
 		where if profile != "" else "none"])
@@ -538,6 +581,7 @@ func _check_ready() -> void:
 	print("BotBuiltin: the bot is ready %.1f ms after start() came back, %.1f ms after the click; behaviours %s; while reading: %d steps, mean %.1f us, worst %d us, longest time between two frames %.1f ms" % [
 		(Time.get_ticks_usec() - _started_usec) / 1000.0, ready_after_usec / 1000.0, ", ".join(behaviours), reading_steps,
 		float(reading_usec_sum) / float(maxi(reading_steps, 1)), reading_usec_max, reading_gap_usec_max / 1000.0])
+	_send_map_order()
 	changed.emit()
 
 ## The bot, or the attempt, is over: the object is stopped, the server is
@@ -566,12 +610,18 @@ func _off(why: int, detail: String, log_why: String) -> void:
 
 ## Off, with what the status line says; a reason goes to the log too.
 func _rest(why: int, detail: String) -> void:
+	var from_map := _map_only or _map_pending != ""
+	_map_only = false
+	_map_pending = ""
+	_map_sent = false
 	rest = why
 	# The library's reason can be several lines (a profile's parse error):
 	# the status line and the log's row are one line each.
 	rest_detail = detail.replace("\r", "").replace("\n", " ")
 	if why != Rest.OFF:
 		_say(status_text())
+		if from_map:
+			map_notice.emit(status_text())
 	changed.emit()
 
 ## The client's archive for the library: an absolute path of a .pk2, "" for

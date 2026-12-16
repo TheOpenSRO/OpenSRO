@@ -185,6 +185,72 @@ func _caption(window: Control) -> String:
 
 # --- the checks --------------------------------------------------------------
 
+func _click_map(at: Vector2, button: MouseButton) -> void:
+	for down in [true, false]:
+		var mouse := InputEventMouseButton.new()
+		mouse.position = at
+		mouse.global_position = at
+		mouse.button_index = button
+		mouse.pressed = down
+		root.push_input(mouse, true)
+
+func _travel_menu(window: HudWorldmap, vp: Control) -> void:
+	var trips := []
+	var circles := []
+	window.travel_requested.connect(func(p: Vector2i) -> void: trips.append(p))
+	window.training_requested.connect(func(p: Vector2i) -> void: circles.append(p))
+	window.show_world()
+	await process_frame
+	var at := Vector2(250, 196)
+	var canvas := vp.get_node("MapCanvas") as Control
+	var world := window.current_map()
+	var pixel := at - canvas.position
+	var where := Vector2i(roundi(world.world_min().x + pixel.x * world.units_per_pixel().x),
+		roundi(world.world_max().y - pixel.y * world.units_per_pixel().y))
+	_click_map(vp.global_position + at, MOUSE_BUTTON_LEFT)
+	await process_frame
+	var go := vp.get_node_or_null("TravelPopup/GoHere") as BaseButton
+	_check(go != null and trips.is_empty(), "click offers Go Here without walking")
+	if go != null:
+		_click_map(go.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	_check(trips == [where], "Go Here uses the point on the scrolled map: %s" % str(trips))
+	await process_frame
+	_click_map(vp.global_position + at, MOUSE_BUTTON_RIGHT)
+	await process_frame
+	var train := vp.get_node_or_null("TravelPopup/SetTraining") as BaseButton
+	_check(train != null and vp.has_node("TravelPopup/GoHere"), "right click offers both actions")
+	if train != null:
+		_click_map(train.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	_check(circles == [where] and trips.size() == 1, "training selects the same X and Y without a second trip")
+	await process_frame
+	var press := InputEventMouseButton.new()
+	press.position = vp.global_position + at
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	root.push_input(press, true)
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.position = press.position + Vector2(55, 24)
+	root.push_input(drag, true)
+	drag.position = press.position
+	root.push_input(drag, true)
+	press.pressed = false
+	root.push_input(press, true)
+	_check(not vp.has_node("TravelPopup"), "dragging back to the press point never opens a travel menu")
+	var town := window.map_table.by_id(1) as WorldmapInfoReader.MapInfo
+	town.coord_lt = Vector2i(0, 192)
+	town.coord_rb = Vector2i(192, 0)
+	window.ground_clicked()
+	window.update_player(98, 101, Vector3(960, 0, 960))
+	await process_frame
+	_click_map(vp.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	await process_frame
+	go = vp.get_node_or_null("TravelPopup/GoHere") as BaseButton
+	if go != null:
+		_click_map(go.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	_check(trips.size() == 2 and trips.back() == Vector2i(-6432, 1248), "local map centre is the player in minimap units, trips %s, canvas %s, map %d, pixel %s" % [str(trips), canvas.position, window.current_map().id, str(window.player_pixel())])
+	await process_frame
+
 func _run() -> void:
 	await process_frame
 	get_root().size = Vector2i(1152, 648)
@@ -360,6 +426,8 @@ func _run() -> void:
 	await process_frame
 	window.call("toggle")
 	_check(window.position == Vector2(59, 5), "at 768x432 it is centred at (59, 5) (got %s)" % window.position)
+
+	await _travel_menu(window as HudWorldmap, vp)
 
 	# --- Escape (0x78b6c7 -> 0x79d620) ---------------------------------------
 	# A stand-in System window, so this runs without the archive's layout.

@@ -552,6 +552,26 @@ the bot hello (`builtin`, kind 3). The host is the same code as the bridge's (`B
 `client/scripts/bot/bot_host.gd`): the frames, ARRIVAL, the request table, the refusals and the
 coordinates on this page hold for it unchanged. What differs is on this section.
 
+### Map actions (round 952, OURS)
+
+With the library present, click open ground on a field map to offer **Go Here**.
+Right-click to get both **Go Here** and **Set Training Place**. Left clicks on map
+links still open their maps. Neither action is available in a dungeon or while picking
+a return teleport. Both take the minimap X and Y of the point clicked, after scrolling.
+
+**Go Here** sends the usual place order to a running macro. With hunting on, its
+session hunting circle follows that order. If the macro was off, the client asks the
+server about a built-in bot as usual, starts it with an empty profile, and sends the
+latest pending place once the game files are ready. The label reads **Map travel**.
+The trip ends on arrival, failure or Stop and the client declares the bot off again.
+A bridge already in use or a refusal from the server blocks this trip too.
+
+**Set Training Place** saves Auto-Hunt with that centre for the next macro start.
+It keeps the configured radius (converting map units to minimap units) or uses 30.
+It starts no trip and leaves the current run alone. It uses the Macro page's profile
+writer, which checks the new profile and rewrites TOML without comments. Finish any
+unsaved Profile edits and close the settings window before using it.
+
 ### The library
 
 The library is not part of the client's source: it is oBot's (its own repository,

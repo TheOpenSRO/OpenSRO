@@ -671,6 +671,37 @@ func _macro_say(line: String) -> void:
 func macro_note() -> String:
 	return _macro_note.text if _macro_note != null else ""
 
+## OURS: selecting a training place saves a profile setting. It never
+## starts the bot or interrupts a trip already under way.
+func set_training_place(point: Vector2i) -> String:
+	var block := _macro_block()
+	if block != "":
+		return block
+	if settings_window() != null:
+		return "Close Macro settings before setting a training place."
+	var text := String(bot.read_profile())
+	var got: Dictionary = bot.profile_fields(text)
+	if got.has("error"):
+		return String(got["error"])
+	var fields: Dictionary = got["fields"]
+	var stash := macro_stash.duplicate(true)
+	if not MacroSpecs.section_on(fields, "hunt"):
+		MacroSpecs.set_section(fields, "hunt", true, stash)
+	var area: Variant = MacroSpecs.get_at(fields, "hunt.area")
+	var radius := float(MacroSpecs.RANGES[0])
+	if area is Dictionary and area.has("radius"):
+		radius = float(area.radius) / (10.0 if area.has("z") else 1.0)
+	MacroSpecs.set_at(fields, "hunt.area", {"x": point.x, "y": point.y, "radius": radius})
+	_macro_comments = _has_comments(text)
+	var why := macro_write(fields)
+	if why != "":
+		return why
+	macro_stash = stash
+	macro_ready = true
+	if is_profile_page():
+		_set_field(String(bot.editor_text))
+	return "Training place saved for the next macro start: X %d, Y %d (radius %s)." % [point.x, point.y, str(radius)]
+
 ## Writes `fields` as the profile: the library makes the text and gives its
 ## verdict first, and a text it refuses is not written. "" when written,
 ## else why not. The Profile page's text follows the file.
