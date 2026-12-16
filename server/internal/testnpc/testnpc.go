@@ -156,6 +156,15 @@ type Rule struct {
 	// not fit, the tab ends there and the line's next tab with the same rule
 	// goes on from it.
 	Sets bool `json:"sets"`
+	// Newest lists the rule's items newest first, by id from the highest
+	// (round 929, OURS). The avatar hat, dress and attachment tabs match 64..93
+	// item mall rows a gender and keep 30, and by the usual order (lowest id
+	// first) those were always the oldest: an avatar a pack adds takes an id
+	// past the retail table's and was never listed -- a dress with no hat of
+	// its set is not on the set lines either. Newest first, the tab lists
+	// what was added last and leaves the oldest rows to /give, as the set
+	// lines do.
+	Newest bool `json:"newest"`
 }
 
 // Tab is one store tab.
@@ -364,8 +373,9 @@ func (s *Shop) Goods() map[int64]bool {
 // Resolve applies the definition's rules to items: a tab's goods are the
 // items its rules match, in rule order and, within a rule, by TypeID3,
 // TypeID4 and then id (the retail vendors list a class's pieces head to foot,
-// TypeID4 1..6). An item is listed once per tab. A tab keeps its first
-// MaxGoodsPerTab goods and counts the rest in Dropped.
+// TypeID4 1..6) -- a Newest rule by id from the highest. An item is listed
+// once per tab. A tab keeps its first MaxGoodsPerTab goods and counts the
+// rest in Dropped.
 func (d *Definition) Resolve(items []*refdata.Item) *Shop {
 	sorted := append([]*refdata.Item(nil), items...)
 	sort.Slice(sorted, func(i, j int) bool {
@@ -378,6 +388,9 @@ func (d *Definition) Resolve(items []*refdata.Item) *Shop {
 		}
 		return a.ID < b.ID
 	})
+	// Rule.Newest's order: by id, the highest first.
+	newestFirst := append([]*refdata.Item(nil), items...)
+	sort.Slice(newestFirst, func(i, j int) bool { return newestFirst[i].ID > newestFirst[j].ID })
 	shop := &Shop{Name: d.Name, Greeting: d.Greeting, Free: d.Free, Actions: append([]Action(nil), d.Actions...)}
 	for _, l := range d.Lines {
 		rl := ResolvedLine{Label: l.Label}
@@ -399,7 +412,11 @@ func (d *Definition) Resolve(items []*refdata.Item) *Shop {
 					lastTab[key] = ti
 					continue
 				}
-				for _, it := range sorted {
+				order := sorted
+				if r.Newest {
+					order = newestFirst
+				}
+				for _, it := range order {
 					if seen[it.ID] || !r.Matches(it) {
 						continue
 					}

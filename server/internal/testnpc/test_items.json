@@ -103,18 +103,18 @@
     {
       "label": "Purchase Avatars (Men)",
       "tabs": [
-        {"label": "UIIT_STT_SILKMALL_HAT", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/1", "gender": 1}]},
-        {"label": "UIIT_STT_SILKMALL_DRESS", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/2", "gender": 1}]},
-        {"label": "UIIT_STT_SILKMALL_ATTACH", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/3", "gender": 1}]},
+        {"label": "UIIT_STT_SILKMALL_HAT", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/1", "gender": 1, "newest": true}]},
+        {"label": "UIIT_STT_SILKMALL_DRESS", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/2", "gender": 1, "newest": true}]},
+        {"label": "UIIT_STT_SILKMALL_ATTACH", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/3", "gender": 1, "newest": true}]},
         {"label": "Devil's Spirit", "rules": [{"type": "3/1/14/1", "gender": 1}]}
       ]
     },
     {
       "label": "Purchase Avatars (Women)",
       "tabs": [
-        {"label": "UIIT_STT_SILKMALL_HAT", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/1", "gender": 0}]},
-        {"label": "UIIT_STT_SILKMALL_DRESS", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/2", "gender": 0}]},
-        {"label": "UIIT_STT_SILKMALL_ATTACH", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/3", "gender": 0}]},
+        {"label": "UIIT_STT_SILKMALL_HAT", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/1", "gender": 0, "newest": true}]},
+        {"label": "UIIT_STT_SILKMALL_DRESS", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/2", "gender": 0, "newest": true}]},
+        {"label": "UIIT_STT_SILKMALL_ATTACH", "rules": [{"prefix": "ITEM_MALL_AVATAR_", "type": "3/1/13/3", "gender": 0, "newest": true}]},
         {"label": "Devil's Spirit", "rules": [{"type": "3/1/14/1", "gender": 0}]}
       ]
     },

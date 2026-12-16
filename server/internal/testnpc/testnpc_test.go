@@ -366,7 +366,9 @@ func TestAvatarRules(t *testing.T) {
 	if want := []uint32{105}; !reflect.DeepEqual(got(8, 3), want) {
 		t.Fatalf("men's devil's spirits %v", got(8, 3))
 	}
-	if n := len(got(9, 0)); n != MaxGoodsPerTab || s.Lines[9].Tabs[0].Dropped != 6 || got(9, 0)[0] != 101 {
+	// Round 929: newest first, so the 30 highest ids are listed and the
+	// oldest six (101 and 200..204) are the dropped ones.
+	if n := len(got(9, 0)); n != MaxGoodsPerTab || s.Lines[9].Tabs[0].Dropped != 6 || got(9, 0)[0] != 234 || got(9, 0)[n-1] != 205 {
 		t.Fatalf("women's hats: %d listed, %d dropped, first %d", n, s.Lines[9].Tabs[0].Dropped, got(9, 0)[0])
 	}
 	if want := []uint32{106}; !reflect.DeepEqual(got(9, 3), want) {
@@ -377,6 +379,43 @@ func TestAvatarRules(t *testing.T) {
 	}
 	if want := []uint32{108}; !reflect.DeepEqual(got(10, 2), want) {
 		t.Fatalf("extensions %v", got(10, 2))
+	}
+}
+
+// Round 929: an avatar a pack adds (a dress with no hat of its set, at an id
+// past the table's) is on the dress tab of its gender: the hat, dress and
+// attachment tabs list newest first. A rule without "newest" keeps the
+// lowest ids first (TestTabCap), and the set lines still need a set.
+func TestAvatarTabsNewestFirst(t *testing.T) {
+	d, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items []*refdata.Item
+	for i := 0; i < 40; i++ {
+		items = append(items, avatarItem(int64(300+i), fmt.Sprintf("ITEM_MALL_AVATAR_M_OLD%02d", i), [4]int{3, 1, 13, 2}, 1))
+		items = append(items, avatarItem(int64(400+i), fmt.Sprintf("ITEM_MALL_AVATAR_W_OLD%02d", i), [4]int{3, 1, 13, 2}, 0))
+	}
+	items = append(items,
+		avatarItem(9001, "ITEM_MALL_AVATAR_M_CH_PACKROBE", [4]int{3, 1, 13, 2}, 1),
+		avatarItem(9002, "ITEM_MALL_AVATAR_W_CH_PACKROBE", [4]int{3, 1, 13, 2}, 0),
+		avatarItem(9003, "ITEM_MALL_AVATAR_M_EU_PACKROBE", [4]int{3, 1, 13, 2}, 1),
+		avatarItem(9004, "ITEM_MALL_AVATAR_W_EU_PACKROBE", [4]int{3, 1, 13, 2}, 0))
+	s := d.Resolve(items)
+	men, women := s.Lines[8].Tabs[1], s.Lines[9].Tabs[1]
+	if want := []uint32{9003, 9001, 339, 338}; !reflect.DeepEqual(men.ItemIDs[:4], want) {
+		t.Fatalf("men's dresses start %v, want %v", men.ItemIDs[:4], want)
+	}
+	if want := []uint32{9004, 9002, 439, 438}; !reflect.DeepEqual(women.ItemIDs[:4], want) {
+		t.Fatalf("women's dresses start %v, want %v", women.ItemIDs[:4], want)
+	}
+	if len(men.ItemIDs) != MaxGoodsPerTab || men.Dropped != 12 || men.ItemIDs[MaxGoodsPerTab-1] != 312 {
+		t.Fatalf("men's dresses: %d listed (last %d), %d dropped", len(men.ItemIDs), men.ItemIDs[len(men.ItemIDs)-1], men.Dropped)
+	}
+	for _, tb := range append(s.Lines[11].Tabs, s.Lines[12].Tabs...) {
+		if len(tb.ItemIDs) != 0 {
+			t.Fatalf("a lone dress made a set: %v", tb.ItemIDs)
+		}
 	}
 }
 
