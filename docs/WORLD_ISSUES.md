@@ -7483,6 +7483,110 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-forty-third round: logging in where a character was saved, far from its zone's centre, no longer drops it into the void (lane F, client only)
+
+Round 940's QA logged a character in at a spot a GM `/tp` had saved in 0x60ac (96/172, local x
+40 or 180), and the client said "void below -500 with no terrain under". The same move made after
+the login was fine. Players log in where they logged out, so this was taken up.
+
+**Two causes, both MEASURED on a lane server with prod's flags (`-full-map`,
+`-persist-position`, the dead state, monster AI, navmesh, the game world, the region and magic
+option tables, `-test-items-npc`) and the real client (Forward+, 1280x720, real time).**
+
+1. **A player's own login (no `OPENSRO_MAPM_PATH`).** The server restores the character at
+   (6760, 122.2, 1250) in Jangan's frame, 97/168 (96/172 local (40, 1630)). The entry's grid is
+   built around the zone's centre, 97/168 (`_reload_zone_assets`); 96/172 is four regions east,
+   outside the first 5x5 cells, and its cell comes only once the stream follows the player. The
+   restored entry was not held meanwhile: from the frame the centre's commit switched the stand-in
+   ground off, the player fell under gravity. A teleport's arrival past the zone's first cells is
+   held until its cell is built (round 879), which is why the GM move after the login was fine.
+   `OPENSRO_QA_PROBE_TICKS=5` (new, QA only) logs the fall:
+
+   | Client | Placed (frame 13) | When 96/172 was built | Outcome |
+   |---|---|---|---|
+   | all cores | y 122.2 | frame 48, y -63.0 | lifted onto the terrain at 119.7 |
+   | held to 2 cores (`taskset`) | y 121.6 | frame 44, y -79.6 | lifted onto the terrain |
+   | held to 1 core | y 121.8 | frame 76; at frame 72 y -406.0 | **void**: "void below -500.0 with no terrain under (6760.0, 1250.0) -- put back at (0.0, 0.499859, 0.0)", then the server's correction back to the spot |
+
+   So the void needs a client that builds the player's cell more than ~2.8 s after the centre
+   (622 units at GRAVITY 159.3): a slower PC than the render box, or a spot further from the
+   zone's centre. In the 1-core run the fall, the void and the server's correction all came
+   under the loading screen (lifted at frame 198), and the player was on its terrain when it
+   lifted. Whether a player sees it depends on how the screen and the correction interleave
+   (INFERRED: a screen lifted before the correction shows the empty void). Other spots on the
+   render box at full speed (96/172 local x 180, the middle, the east edge, the north and south
+   edges) all landed on their terrain within 3 s.
+
+2. **The QA harness (`OPENSRO_MAPM_PATH`, `qa_shot.sh --region`).** Its grid was built in
+   `--region`'s own frame, while every coordinate the server sends is in the server's FrameRegion.
+   With `--region '96\172.m'` (run h2 with `--at 40,1630`, run h3 without) the restored
+   (6760, 1250) was drawn that far from 96/172's middle, over 95/176, which has no terrain: void,
+   put back at the scene origin, the server's correction back, and again, every ~1 s for the
+   whole run. The same log line as round 940's; on this box the player's own login voided only
+   on one core, so round 940's void was most likely this one (INFERRED).
+
+A third spot, 11 regions east of Jangan (96/179), voided on the GM `/tp` itself and on the login:
+there is no terrain there in the data (`could not find terrain at 96\179.m`). Not a bug.
+
+**Fixed (client, OURS -- the hold, as the teleport's of round 879).**
+
+- `World3D._arm_entry_hold` / `entry_hold_step`: a restored entry is held at the server's point
+  (no fall, no walk) until the grid has built the cell under it, then released at the server's
+  height, where gravity and the lift-only ground checks settle it as before. A cell that never
+  comes (a hole) releases it `TELEPORT_HOLD_MS` (15 s) after the load. Any placement drops the hold
+  (a QA spot, a GM move, `_place_at_region_local`, a zone change); a server correction moves it. Not
+  in a dungeon.
+- `World3D.qa_grid_frame`: a QA grid with a server's entry behind it is built in the entry's frame;
+  offline it is its own centre, as before. `--at` is now `--region`'s local spot, wherever the
+  server stood the player (`_teleport_local`'s new `in_region`). A `--region '97\168.m'` run
+  (Jangan's own frame) and an offline run are unchanged. The tools README says so.
+- The `QA <tick> local ... off-region` line carries the world position, frame and clock.
+
+The original's login order (what it loads before it lets the character fall) was not READ; the hold
+is ours, the same rule a teleport arrival has had since round 879.
+
+**Tests.** `client/scripts/world/entry_hold943_test.gd`: the spot's frame and region; the zone
+centre's 5x5 does not hold it; the old QA frame put it over 95/176; `qa_grid_frame` for a named
+frame, no frame, a town zone and offline; the hold through 30 steps of gravity with no grid, with
+the centre's cell only, released when 96/172's cell is marked, released when the wait after the
+load runs out, dropped by a placement. On the base (aecbd164) with the suite added: 2 FAILURES
+(no `qa_grid_frame`, no `_arm_entry_hold`); on the branch ALL PASS. `void_line_test`,
+`restored_entry_test` and `arrival_landing_test` pass on the branch.
+
+**QA after the fix** (the same server, the same logins; `OPENSRO_QA_PROBE_TICKS=5`):
+
+| Run | Before | After |
+|---|---|---|
+| player's login, 96/172 local 40, all cores | fell 122.2 -> -63.0 before its cell (frame 48) | held at 122.2 from frame 13; cell at frame 59, released at frame 60; on the terrain at 119.7 |
+| the same, 1 core | void under the loading screen (before frame 76), the server's correction back | held at 122.2 to frame 84, released at 85; no void, no correction |
+| player's login, 96/172 local 180 | landed | held, released at frame 47, on the terrain at 185.2 |
+| QA `--region '96\172.m' --at 40,1630` (h2) | void every ~1 s for the run, corrections | "QA grid ... in the server's frame 97/168", local (40, 119, 1630) on the terrain, 0 voids, 0 corrections |
+| QA `--region '96\172.m'` (h3) | the same void loop (9 in 700 frames on the base client) | released at frame 13, local (40, 119, 1630) |
+| QA `--region '96\171.m' --at 1890,1630` (h1) | no void, but the probe had it at local (40, 0, 1630) "on terrain 0.0": the wrong frame | `--at` put the player at 96/171 local 1890 (world 6690); the server's one correction put it back on its saved spot, 96/172 local 40, on the terrain |
+| a new character (the server's landing, 98/168) | -- | held until 98/168 was built (frame 32), on the terrain at local (960, 20, 420) |
+| a spot saved on Jangan's gate deck (97/168) | -- | released at once (frame 14), stood on `cj_jang_gate` at -32.6: an object floor is kept |
+
+No client run after the fix logged a "void below" line or (but for the `--at` run) a server
+correction, so the server never had the character anywhere but its saved spot. Frames: the base
+client's QA login in the void (an empty minimap, no ground) and the fixed one on the hill, and the
+1-core login after the fix, are on the render box with the runs' logs.
+
+**Gates.** Godot 4.8 `check` ALL LOAD (1234 scripts, 9 scenes); `tests` "ran 475 suite(s), 0
+failing". Perf gate against aecbd164, jangan, Forward+ 1280x720, `--frames 40000`, median of 3:
+frame 1.10 -> 1.08 ms, entry 8829 -> 8905 ms, freeze 2942 -> 3006 ms, hitches 5 -> 5, all SAME (the
+gate's view is offline, so neither change runs there; the numbers are noise). No server change.
+
+**OPEN.**
+
+- Whether the original builds the cells around the character before its first fall was not READ.
+- The entry's grid is still built around the zone's centre, and a character saved far from it waits
+  under the loading screen for its own cells to stream in (frame 13 -> ~frame 100 here). Building
+  the entry around the saved spot would make that wait shorter; not done in this round (it changes
+  the world loading path for every login).
+
+**Player-facing:** logging in where you logged out, far from a town, no longer sometimes drops you
+into an empty void (a slow computer made it likelier).
+
 ## Nine-hundred-and-fortieth round: scoped rules refuse berserk, trace, riding, the exit and restart countdowns, drops and alchemy (lane Q2, server and client, OURS)
 
 A filter asked for seven more actions in the scoped rules of round 934. The user's rule holds: a
@@ -7571,7 +7675,8 @@ The frames show both runs: the bag, the aura and the alchemy window's bar.
   yet". That predates this round.
 - In this QA, a character logged in at a position a GM `/tp` had stored in 0x60ac (local x 40 or
   180) fell through the void in the client: "void below -500 with no terrain under". The same
-  move made after login (run B) was fine. Not investigated.
+  move made after login (run B) was fine. Not investigated. Round 943: the QA grid's frame and an
+  unheld restored entry; fixed.
 - `trace`, `ride` and `restart`/`exit` were not run with the real client; the session tests cover
   them.
 
