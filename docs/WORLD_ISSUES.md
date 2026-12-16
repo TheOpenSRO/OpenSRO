@@ -7483,6 +7483,72 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-twenty-seventh round: region-local positions in the control API's reads and events (server, OURS)
+
+Round 924's `PATCH /v1/characters/{name}` takes `position` region-local, `{region, x, y?, z}`, the
+frame the game's own warps use, while round 923's reads and round 921's events reported `x`/`z` in
+the server's world frame, so a tool could not copy a place from a read into a write (round 924's
+OPEN). A panel asked to offer "teleport to where X is" and "teleport to this unique". All OURS:
+the original has no such API.
+
+**What changed.**
+
+- Every place the API reports a position also carries `local: {region, x, y, z}`, exactly what
+  PATCH's `position` takes back unchanged: `GET /v1/characters/{name}` (live and stored), each
+  player of `GET /v1/players`, and the events `unique_spawned`, `unique_killed` (the monster's
+  place) and `pvp_kill` (the victim's; the killer's when the victim's place has none). The old
+  `zone`, `region`, `x`, `y`, `z` fields are unchanged.
+- One conversion, `worldmap.LocalOf` (`server/internal/worldmap/local.go`), the inverse of the
+  `worldmap.ToWorld` the write uses: the zone's frame (the `-single-frame`/`-full-map` bucket's
+  `WorldOrigin`, else the label's own), a stored row's `Frame` when it has one, a dungeon's id with
+  bit 15 and its own space. The reads, the events, the PATCH answer (`storedPlace`,
+  `placeOfEntity`) and the old region fields (`storedRegion`, `regionIDAt`) all take it; their
+  three copies of the arithmetic are gone. A rounding error that left a point on a region's edge a
+  hair below 0 reads as 0, since the write refuses a coordinate below 0.
+- `y` is left out where the server keeps no height: a monster in the field (no
+  `combat.Monster.HasHeight`) stands where each client puts it on its terrain. Sent back without
+  `y`, the write takes the navigation mesh's height there.
+- No `local` inside an instance (a write's position always lands in the open world) or in a zone
+  with no frame.
+- The client's `OPENSRO_QA_INPUT` gains `bodyat:<name>` (another player's body as drawn and its
+  distance from this player; QA only, no drawing changed, so no perf gate).
+
+**Tests.** `worldmap.TestLocalOfRoundTrip927` (LocalOf against ToWorld in four frames, on and a
+quarter unit from region edges, far from the frame, a dungeon); `session.TestControl927LocalRoundTrip`
+(on a synthetic two-region navigation mesh at different heights: a character in the world placed a
+quarter unit inside a region's edge reads back there at the mesh's height, its `local` sent for a
+character not in the world stores the same point, a point across the edge lands in the next
+region at its height, the offline `local` sent back for the online one, a unique's
+`unique_spawned` `local` without `y` for both, and `GET /v1/players`' `local`);
+`session.TestPvPKillLocal927`; `control.TestControl927LocalSentBack` (the JSON of a stored read, a
+live read and an event's `local` sent as `position` reaches the game as the same region and point,
+`y` or not); `cmd/server TestControl927RealServer` (the real binary under `-full-map`: a stored
+character placed half a unit from two edges reads back there; a live `local` copied byte for byte
+into PATCH puts a stored character at the same point; the players list agrees).
+
+**QA on a lane server** (prod's flags: `-full-map`, `-persist-position`, the dead state, monster
+battle and aggro, navmesh, magic options; a partybot and the real client, measured in the client's
+scene with `where`, `bodyat` and `mobh`):
+
+| Step | API | Client (scene) |
+|---|---|---|
+| Bot927's `local` from `GET /v1/characters/Bot927`, sent as Qa927's position | `{"region":25000,"x":1260,"y":20,"z":1110}`; Qa927 then reads the same region, x and z | Qa927 at (300.00, -30.12, -150.00), Bot927's body at (300.00, 22.49, -150.00): **across 0.00** |
+| Qa927 sent away (25000, 1100, 1250) | read back at the same local | Bot927's body **across 212.60** |
+| A unique's `unique_spawned` (code `nest`) `local`, sent as Qa927's position | `{"region":25982,"x":1879.81,"z":928.80}` (no `y`) | Qa927 at the unique's world point to the hundredth; the unique's body **across 0** until it moved |
+| A GM-spawned unique (code `gm`, 8 s after the bot's `/spawnunique`) in the field, its `local` sent | `{"region":25003,"x":1636,"z":260}`; Qa927 then reads `{"region":25003,"x":1636,"y":24.41,"z":260}` | the unique's body **across 0**, both on the ground at y 26.9 |
+
+Bot927's body stands 52.6 units above Qa927 because the partybot reports y 20 and does not
+resolve the ground (a partybot artifact: the write carried that `y`, and the real client landed on
+the terrain at -30.12).
+
+**OPEN.**
+
+- A `unique_spawned` is published for a GM spawn inside a town, which the town rule ("monsters
+  removed on placement in a town") removes at once with no `unique_killed`: a tool given that event
+  sends a character to a unique that is not there (round 921's behaviour, not changed here).
+- `local` is reported for this process's players only, as the rest of the reads (a cluster's other
+  hosts list their own).
+
 ## Nine-hundred-and-twenty-fourth round: the control API changes characters, items, storage, guilds and unions (server only, OURS)
 
 The admin panels wanted to fix things, not only look: set a character's level or gold, move it
