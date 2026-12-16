@@ -7483,6 +7483,28 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifty-fourth round: the Macro window lists the character's skills before the bot is started (client only, OURS)
+
+**The report.** "Can you make oBot load the skills before you start the bot. Seems
+counter-productive otherwise."
+
+**Cause (read from the code).** The Macro window's Auto-Skills page lists the character's
+acquired skills from the client's own record of them (`HudPanels.macro_known_skills`, from
+`_skill_known`). That record is filled by the server's skill state, and the client asked for it
+in two places only: when the Skill window opens, and when a bot asks (the built-in bot does at
+its start). Before either, the page was empty and said "No acquired skills are known yet".
+
+**Fix.** `HudPanels.open_bot_window` asks for the skill state each time the Macro window opens
+(`_ask_macro_skills`), and when the answer arrives an open settings window's list is filled
+again (`BotWindow.skills_arrived`, `MacroSkills.set_known`) and its "none known yet" line
+goes; the lists already chosen are left as they are. Nothing of the bot's library changes: it
+is oBot 0.2.5 still.
+
+QA: `bot_macro_test.gd` opens the settings with no skill known, lets the skills arrive, and
+checks the list and the line, and that with no settings window open nothing happens. Godot
+`check` and `tests` on the render box: ALL LOAD, and 478 suites with none failing. Not run: the window in a client against a
+server; the request and its answer are the Skill window's own, unchanged.
+
 ## Nine-hundred-and-fiftieth round: the control API renames a character, every copy of the name in one transaction, the player taken out and saved first (lane N, server only)
 
 The brief: add `"name"` to `PATCH /v1/characters/{name}` for the filter's author, who will usually
