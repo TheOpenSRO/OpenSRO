@@ -44,9 +44,19 @@ class_name MsgBoxInif
 ##   entrance ticket?", the archive's own text). Too long for box 0x2e's one
 ##   line, it is split after its first sentence onto two lines (OURS layout:
 ##   0x2e's text rect raised by 9 and a second line 0x12 below it).
+## - **RENDERER_ADVICE, a black 3D view or a lost graphics device** (round
+##   933, OURS: the original has no such box): box 0x2e's shell and title with
+##   three lines of this client's own text (BlackViewCheck.BOX_LINES, passed as
+##   `text_key` joined by "\n") at RENDERER_ADVICE_RECTS. Yes records the
+##   Compatibility renderer for the next start (BlackViewCheck).
 ## The buttons keep the layout's own text (UIIT_CTL_YES / UIIT_CTL_NO).
 
-enum Kind { RETURN_POINT = 0x05, ITEM_USE = 0x1f, BUFF_CANCEL = 0x20, MAGIC_HOLE = 0x2e, DUNGEON_TICKET = 0x1001 }
+enum Kind { RETURN_POINT = 0x05, ITEM_USE = 0x1f, BUFF_CANCEL = 0x20, MAGIC_HOLE = 0x2e, DUNGEON_TICKET = 0x1001,
+	RENDERER_ADVICE = 0x1002 }
+
+## RENDERER_ADVICE's three lines' rects (OURS): 16 px apart, the last ending
+## 12 px above the buttons (y 99).
+const RENDERER_ADVICE_RECTS := [Rect2(0x14, 0x28, 0x1cc, 0xf), Rect2(0x14, 0x38, 0x1cc, 0xf), Rect2(0x14, 0x48, 0x1cc, 0xf)]
 
 ## The Forgotten World reset's default text (round 872).
 const DUNGEON_TICKET_TEXT := "UIIT_STT_DUNGEON_FREE_TICKET_ENTER_FORGOTTEN"
@@ -67,20 +77,21 @@ var kind := 0
 
 ## Builds box `box_kind` (Kind) named `box_name`. `zone_name` fills the
 ## return point's first line; `text_key` is DUNGEON_TICKET's text (its
-## default when ""). False without the layout or for another kind.
+## default when "") or RENDERER_ADVICE's lines (plain text, "\n" between
+## them). False without the layout or for another kind.
 func build_kind(builder: UiBuilder, box_kind: int, box_name: String, zone_name: String = "", text_key: String = "") -> bool:
 	var title := ""
 	var lines: Array = []
 	match box_kind:
 		Kind.RETURN_POINT:
 			title = "UIIT_STT_AGREEMENT_BOX"
-		Kind.ITEM_USE, Kind.BUFF_CANCEL, Kind.MAGIC_HOLE, Kind.DUNGEON_TICKET:
+		Kind.ITEM_USE, Kind.BUFF_CANCEL, Kind.MAGIC_HOLE, Kind.DUNGEON_TICKET, Kind.RENDERER_ADVICE:
 			title = "UIIT_STT_CONFIRM_BOX"
 		_:
 			return false
 	kind = box_kind
 	name = box_name
-	var wide := box_kind == Kind.MAGIC_HOLE or box_kind == Kind.DUNGEON_TICKET
+	var wide := box_kind in [Kind.MAGIC_HOLE, Kind.DUNGEON_TICKET, Kind.RENDERER_ADVICE]
 	var box_size := MAGIC_HOLE_SIZE if wide else SIZE
 	if not build_shell(builder, box_size, title, title, LAYOUT, "MsgBoxINIF"):
 		return false
@@ -99,6 +110,8 @@ func build_kind(builder: UiBuilder, box_kind: int, box_name: String, zone_name: 
 		Kind.DUNGEON_TICKET:
 			var key := text_key if text_key != "" else DUNGEON_TICKET_TEXT
 			lines = split_sentence(text(key, key))
+		Kind.RENDERER_ADVICE:
+			lines = Array(text_key.split("\n"))
 	_add_background(builder, box_size)
 	for i in MESSAGES.size():
 		var n := node(MESSAGES[i])
@@ -116,6 +129,9 @@ func build_kind(builder: UiBuilder, box_kind: int, box_name: String, zone_name: 
 	if box_kind == Kind.DUNGEON_TICKET:
 		for i in DUNGEON_TICKET_RECTS.size():
 			_place(node(MESSAGES[i]), DUNGEON_TICKET_RECTS[i])
+	if box_kind == Kind.RENDERER_ADVICE:
+		for i in RENDERER_ADVICE_RECTS.size():
+			_place(node(MESSAGES[i]), RENDERER_ADVICE_RECTS[i])
 	if wide:
 		if box_kind == Kind.MAGIC_HOLE:
 			_place(node(MESSAGES[0]), MAGIC_HOLE_TEXT_RECT)

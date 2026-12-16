@@ -112,6 +112,13 @@
 # - Using Vulkan Device #0: ...` or `OpenGL API ... - Compatibility - ...`) is
 # repeated on stderr at the end, and a run that landed on llvmpipe says so.
 #
+# QA_SHOT_RFLAGS=0 (round 933) passes no renderer flags: RENDERER still picks
+# the display wrapper (weston + Xwayland for forward_plus, VirtualGL on Xvfb
+# for gl_compatibility), but the renderer itself is what project.godot and
+# the client copy's override.cfg say, as a player's plain start reads it --
+# the check that a renderer recorded for the next start is the one that
+# starts. Set RENDERER to the renderer the override names.
+#
 # QA_SHOT_REAP=0 (round 693) skips the start-up reap below: for a lane that
 # runs under its own GODOT_LOCK, where killing every Godot on the box would
 # kill other lanes' runs.
@@ -424,6 +431,10 @@ else
   # shellcheck disable=SC2206
   LAUNCH=(xvfb-run -a -s "-screen 0 ${SIZE}x24" $VGL)
   RFLAGS=(--rendering-driver opengl3 --render-thread safe)   # round 760: as the Compatibility launcher starts
+fi
+if [ "${QA_SHOT_RFLAGS:-1}" = 0 ]; then
+  RFLAGS=()
+  echo "qa_shot: no renderer flags (QA_SHOT_RFLAGS=0): project.godot and override.cfg decide" >&2
 fi
 # Godot 4.6+ sizes the movie from the project's window settings, not from --resolution (READ,
 # main/main.cpp 4.7.2: `movie_size = Size2i(GLOBAL_GET("display/window/size/viewport_width"), ...)`,
