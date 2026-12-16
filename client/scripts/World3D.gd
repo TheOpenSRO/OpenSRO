@@ -2952,9 +2952,13 @@ func _try_initialize_pk2_ui() -> void:
 	# chat as it builds the game interface (HudChat.add_starting_message).
 	_hud_chat.add_starting_message(NetClient.server_name)
 	# The game windows draw, and take clicks and the wheel, above the chat
-	# where they overlap (HudPanels.stack_over has why, and that the order
-	# is ours).
+	# where they overlap (HudPanels.stack_over has why, and the order READ in
+	# round 939).
 	_hud_panels.stack_over(_hud_chat)
+	# Round 939: and under every message box, wherever the box's host sits
+	# (MsgBoxOrder, READ: the original never raises the chat; each box is
+	# raised over it as it opens and as its strip is pressed).
+	_hud_chat.add_to_group(MsgBoxOrder.UNDER_BOXES)
 	# Anchored to the bottom-left corner with explicit offsets, the same way
 	# the underbar is: setting `position` on an anchored Control places it
 	# relative to the *parent's* top-left, not the anchor, which put the
@@ -2997,6 +3001,7 @@ func _try_initialize_pk2_ui() -> void:
 	_hud_syslog.setup()
 	_hud_syslog.anchor_bottom_right()
 	_hud_panels.stack_over(_hud_syslog)
+	_hud_syslog.add_to_group(MsgBoxOrder.UNDER_BOXES)
 	_hud_chat.system_sink = func(t: int, text: String) -> void: _log_system(text, t)
 	print("World3D: system message window at %s (mode %d), underbar %s" % [
 		str(Rect2(_hud_syslog.position, _hud_syslog.size)), _hud_syslog.mode,
