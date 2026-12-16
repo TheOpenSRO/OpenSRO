@@ -26,8 +26,8 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 4 |  |  | 1 | 5 |
-| [Client platforms](#client-platforms) | 7 | 1 |  |  | 8 |
-| **All** | **208** | **22** | **1** | **20** | **251** |
+| [Client platforms](#client-platforms) | 8 | 1 |  |  | 9 |
+| **All** | **209** | **22** | **1** | **20** | **252** |
 
 ## Biggest gaps
 
