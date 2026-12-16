@@ -46,6 +46,7 @@ func _run() -> void:
 	_test_arrival_and_leaving()
 	_test_one_bot()
 	_test_stats()
+	_test_alerts()
 	_test_going()
 	await _test_window()
 	OBotLibrary.override = null
@@ -279,14 +280,57 @@ func _test_stats() -> void:
 	_check(_b.state == BotBuiltin.State.ON and _b.stats.is_empty(), "a library without stats(): on, with no figures")
 	_teardown()
 
+## Round 935: a library with alerts (oBot 0.2.2's take_alerts()).
+class FakeAlerter:
+	extends FakeBot
+	var alerts: Array = []
+	func take_alerts() -> PackedStringArray:
+		var out := PackedStringArray(alerts)
+		alerts.clear()
+		return out
+
+func _test_alerts() -> void:
+	_setup()
+	var alerter := FakeAlerter.new()
+	_b.make_bot = func() -> Object: return alerter
+	_on()
+	alerter.alerts = ["whisper\tAnn whispers: are you there?", "died\tthe character died"]
+	_b.poll(_now)
+	_check(_b.lines.has("Alert: Ann whispers: are you there?") and _b.lines.has("Alert: the character died"), "alerts: each in the log (%s)" % str(_b.lines))
+	_check(_world.banners == [["warning", "oBot: Ann whispers: are you there?"], ["warning", "oBot: the character died"]], "and each up as the warning banner (%s)" % str(_world.banners))
+	_b.poll(_now + 20)
+	_check(_world.banners.size() == 2, "an alert is shown once")
+	_teardown()
+	# An older library has no take_alerts(): nothing, and nothing breaks.
+	_setup()
+	_on()
+	_b.poll(_now)
+	_check(_b.state == BotBuiltin.State.ON and _world.banners.is_empty(), "a library without alerts: on, with no banner")
+	_teardown()
+
 # --- the hello's bytes --------------------------------------------------------------
+
+## Round 935: a library that also hunts where it goes (oBot 0.2.2's calls).
+class FakeHunter:
+	extends FakeGoer
+	func go_to_hunt(x: float, y: float, radius: float) -> String:
+		asked.append(["hunt", x, y, radius])
+		words = "on the way"
+		return "going to X %d, Y %d to hunt within %d of it" % [int(x), int(y), int(radius)]
+	func go_to_area(name: String) -> String:
+		asked.append(["area", name])
+		words = "on the way"
+		return "going to the hunting area %s" % name
+	func areas() -> PackedStringArray:
+		return PackedStringArray(["Mangyangs\t6811\t1197\t40\t10\t20"])
 
 ## Round 928: going somewhere through the library; the journey read and told.
 func _test_going() -> void:
 	_setup()
 	_check(BotBuiltin.place_of("6437 1029") == [6437.0, 1029.0] and BotBuiltin.place_of(" 6437, -1029.5 ") == [6437.0, -1029.5]
-		and BotBuiltin.place_of("Mangyang") == [] and BotBuiltin.place_of("1 2 3") == [] and BotBuiltin.place_of("Tiger Girl") == [],
-		"a place is two numbers; anything else is a monster's name")
+		and BotBuiltin.place_of("Mangyang") == [] and BotBuiltin.place_of("1 2 3") == [1.0, 2.0, 3.0] and BotBuiltin.place_of("1 2 3 4") == []
+		and BotBuiltin.place_of("1 x 3") == [] and BotBuiltin.place_of("Tiger Girl") == [],
+		"a place is two numbers, three with a radius; anything else is a name")
 	_check(_b.go_to("Mangyang") == "error: start the macro first" and not _b.can_go_to(), "off: it says to start the macro")
 	var goer := FakeGoer.new()
 	_b.make_bot = func() -> Object: return goer
@@ -313,6 +357,29 @@ func _test_going() -> void:
 	_on()
 	_check(not _b.can_go_to() and _b.go_to("Mangyang") == "error: this oBot cannot go somewhere (0.2.0 or later can)" and _b.journey == "",
 		"a library without go_to: it says so")
+	_b.turn_off()
+	_teardown()
+	# Round 935: to hunt there, and to a hunting area by its name.
+	_setup()
+	var hunter := FakeHunter.new()
+	_b.make_bot = func() -> Object: return hunter
+	_on()
+	_check(_b.go_to("6811 1197 40") == "going to X 6811, Y 1197 to hunt within 40 of it" and hunter.asked.back() == ["hunt", 6811.0, 1197.0, 40.0],
+		"three numbers: go there and hunt within the radius (%s)" % str(hunter.asked))
+	_check(_b.is_area(" mangyangs ") and not _b.is_area("Mangyang"), "an area is known by its name, in any case")
+	_check(_b.go_to("MANGYANGS") == "going to the hunting area MANGYANGS" and hunter.asked.back() == ["area", "MANGYANGS"],
+		"an area's name goes to the area")
+	_check(_b.go_to("Mangyang") == "going where Mangyang live: 3 place(s)" and hunter.asked.back() == ["monster", "Mangyang"],
+		"any other name is a monster's")
+	_b.turn_off()
+	_teardown()
+	# A library before 0.2.2 takes no radius.
+	_setup()
+	var plain := FakeGoer.new()
+	_b.make_bot = func() -> Object: return plain
+	_on()
+	_check(_b.go_to("6811 1197 40") == "error: this oBot cannot hunt where it goes (0.2.2 or later can)" and plain.asked.is_empty(),
+		"a library without go_to_hunt: it says so")
 	_b.turn_off()
 	_teardown()
 
@@ -795,7 +862,7 @@ func _test_window() -> void:
 			"the window has the main frame's frame, its caption (%s) and close button" % (title.text if title != null else "none"))
 		_check(win.in_drag_strip(Vector2(200, 10)) and not win.in_drag_strip(Vector2(200, 60)), "it drags by the main frame's strip")
 		_check(status.text == "Status: Off" and caption.text == "Start", "off: the status line and the button say so")
-		_check(win.shown_stats() == PackedStringArray([BotWindow.STATS_NONE, "", ""]), "off, never started: no figures (%s)" % str(win.shown_stats()))
+		_check(win.shown_stats() == PackedStringArray([BotWindow.STATS_NONE, "", "", ""]), "off, never started: no figures (%s)" % str(win.shown_stats()))
 		_check(profile.text == "Profile: %s" % ProjectSettings.globalize_path(PROFILE) and file.text.begins_with("No profile is saved yet"), "the profile's path, and that there is no file")
 		var f := FileAccess.open(PROFILE, FileAccess.WRITE)
 		f.store_string("[hunt]\n")
@@ -810,15 +877,19 @@ func _test_window() -> void:
 		_check(status.text == "Status: On" and caption.text == "Stop" and (win.find_child(BotWindow.BEHAVIOURS_NODE, true, false) as Label).text == "Behaviours: hunt, loot",
 			"on: the status, the button and the behaviours' names")
 		_bot().figures = PackedStringArray(["Time\t2:00", "Kills\t1 (30/h)", "Experience\t1,500 (45,000/h)", "Gold\t+300 (9,000/h)",
-			"Picked up\t1 item(s), 300 gold", "Items used\t1", "Deaths\t0"])
+			"Picked up\t1 item(s), 300 gold", "Items used\t1", "Deaths\t0", "Level\t32 (+2)", "Durability\tlowest 64%"])
 		_b.poll(_now)
 		var gap := BotWindow.STATS_GAP
 		_check(win.shown_stats() == PackedStringArray(["Time 2:00" + gap + "Kills 1 (30/h)", "Experience 1,500 (45,000/h)" + gap + "Gold +300 (9,000/h)",
-			"Picked up 1 item(s), 300 gold" + gap + "Items used 1" + gap + "Deaths 0"]), "the figures in their three rows (%s)" % str(win.shown_stats()))
+			"Picked up 1 item(s), 300 gold" + gap + "Items used 1" + gap + "Deaths 0", "Level 32 (+2)" + gap + "Durability lowest 64%"]), "the figures in their four rows (%s)" % str(win.shown_stats()))
+		# An older library gives no level or durability: the fourth row is empty.
+		_bot().figures = PackedStringArray(["Time\t2:00", "Kills\t1 (30/h)"])
+		_b.poll(_now)
+		_check(win.shown_stats()[3] == "" and win.shown_stats()[0] == "Time 2:00" + gap + "Kills 1 (30/h)", "without the new figures their row is empty")
 		var row0 := win.find_child(BotWindow.STATS_NODE + "0", true, false) as Label
 		var log0 := win.find_child("Line0", true, false) as Label
 		_check(row0 != null and row0.position.y == BotWindow.STATS_Y and log0 != null and log0.get_parent().position.y == BotWindow.LOG_Y
-			and BotWindow.STATS_Y + BotWindow.LINE_H * 3 <= BotWindow.LOG_Y and BotWindow.LOG_Y + BotWindow.LINE_H * BotWindow.LOG_ROWS <= BotWindow.SIZE.y - BotWindow.FRAME_BOTTOM - 16.0,
+			and BotWindow.STATS_Y + BotWindow.LINE_H * BotWindow.STATS_ROWS.size() <= BotWindow.LOG_Y and BotWindow.LOG_Y + BotWindow.LINE_H * BotWindow.LOG_ROWS <= BotWindow.SIZE.y - BotWindow.FRAME_BOTTOM - 16.0,
 			"the rows sit under the behaviours and above the log, which ends inside the frame")
 		# The log: the newest at the bottom, scrolled by the bar.
 		var bot := _bot()

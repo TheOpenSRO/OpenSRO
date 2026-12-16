@@ -227,6 +227,20 @@ static func withdraw(_w, net, r: Dictionary) -> String:
 
 # --- the dead window, the invitation, the offer -----------------------------------
 
+## Round 935 (OURS): a teleport, sent as a destination line clicked in a
+## gate's talk box sends it (World3D._on_teleport_requested), one at a time
+## by the same flag, which the refusal or the zone change that follows
+## clears. No talk box is opened: the server measures the range itself
+## (teleport.Reach) and refuses from too far.
+static func teleport(w, net, r: Dictionary) -> String:
+	if w._player_dead:
+		return DEAD
+	if w._teleport_request_pending:
+		return "a teleport is already asked and not answered"
+	w._teleport_request_pending = true
+	net.teleport_use(int(r["gate"]), int(r["dest"]))
+	return ""
+
 static func revive(w, _net, r: Dictionary) -> String:
 	var option := int(r["option"])
 	if option != 1 and option != 2:

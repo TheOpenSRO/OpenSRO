@@ -56,6 +56,9 @@ func _init() -> void:
 	var req := TeleportNet.encode_use(1, 2)
 	_check(req == PackedByteArray([1, 0, 2, 0]), "encode_use(1, 2) is 01 00 02 00 (got %s)" % str(req))
 	_check(TeleportNet.OP_USE == 0x00F3 and TeleportNet.OP_RESULT == 0x00F4, "the pair is 0x00F3 / 0x00F4, as teleport.go pins it")
+	# Round 935: the bot bridge reads the request back.
+	_check(TeleportNet.decode_use(TeleportNet.encode_use(1, 0x0102)) == {"gate": 1, "dest": 0x0102}, "decode_use reads encode_use back")
+	_check(TeleportNet.decode_use(req.slice(0, 3)).is_empty() and TeleportNet.decode_use(req + PackedByteArray([0])).is_empty(), "decode_use takes exactly four bytes")
 
 	# The success fixture -- the same bytes TestTeleportWireShapes expects
 	# from Encode: ok, code 0, waiver 3 (the testing flag), 5000 as a u64,
