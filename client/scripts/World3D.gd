@@ -7629,6 +7629,81 @@ func _adopt_char_entry() -> void:
 ## grid is in; null otherwise. _land_restored_return_point consumes it.
 var _restored_entry_point: Variant = null
 
+## Round 943: a restored entry is held where the server restored it -- no
+## fall, no walk -- until the grid has built the cell under it, as a
+## teleport arrival past the zone's first cells is held (round 879,
+## _teleport_landing). Vector3, the scene position; null when nothing is held.
+##
+## The entry's grid is built around the zone's centre region
+## (_reload_zone_assets), and a character saved more than REGION_LOAD_RADIUS
+## regions from it -- 0x60ac (96/172) is four east of Jangan's 97/168 --
+## stands over no cell until the stream, which follows the player, builds its
+## own. Unheld, it fell under GRAVITY from the moment the centre's commit
+## switched the stand-in ground off (MEASURED, round 943: the player's cell
+## built 43 frames after the centre's), and past WORLD_FLOOR_Y with no terrain
+## under it the void recovery put it back on _last_grounded_position, the
+## scene origin -- the server's correction moved it back, and it fell again.
+## A teleport made after the login was held, and was fine.
+var _entry_hold: Variant = null
+## The tick the hold gives up at: 0 while the entry's load runs; set when its
+## drain ends (_entry_hold_load_over), TELEPORT_HOLD_MS later, as a teleport
+## arrival's is. A cell that never comes (a hole in the map) releases it.
+var _entry_hold_until_ms := 0
+
+## Holds a restored entry at `at` (round 943, _entry_hold). Not in a dungeon:
+## its rooms have no region grid to wait for.
+func _arm_entry_hold(at: Vector3, zone: String) -> void:
+	if DungeonWorld.rid_of_zone(zone) >= 0:
+		return
+	_entry_hold = at
+	_entry_hold_until_ms = 0
+	player.position = at
+	player.velocity = Vector3.ZERO
+	if _entry_hold_cell_loaded(at):
+		return
+	print("World3D: the restored entry (%.1f, %.1f, %.1f) is over no built cell yet -- held there until its cell is built" % [
+		at.x, at.y, at.z])
+
+## Lets a held entry go: a placement (a QA spot, a GM move, a zone change, a
+## teleport point's landing) supersedes it.
+func _drop_entry_hold() -> void:
+	_entry_hold = null
+	_entry_hold_until_ms = 0
+
+## Whether the grid has built the cell a scene position stands over (round
+## 943). Unlike _teleport_cell_loaded, no grid yet is "not built": the entry's
+## centre has not committed.
+func _entry_hold_cell_loaded(at: Vector3) -> bool:
+	return _grid_has_origin and _grid.cell_loaded_at(Vector3(at.x, 0.0, at.z) - _grid_origin_world)
+
+## The entry's drain is over (round 943): a hold still waiting for its cell
+## waits TELEPORT_HOLD_MS more at most.
+func _entry_hold_load_over() -> void:
+	if _entry_hold != null and _entry_hold_until_ms == 0:
+		_entry_hold_until_ms = Time.get_ticks_msec() + TELEPORT_HOLD_MS
+
+## One physics step of a held entry (round 943): true while it holds the
+## player -- at the server's point, no velocity -- false once the cell under
+## it is built (released at the server's height: gravity and the lift-only
+## ground checks settle it from there, as before) or the wait ran out.
+func entry_hold_step() -> bool:
+	if _entry_hold == null:
+		return false
+	var at: Vector3 = _entry_hold
+	if _entry_hold_cell_loaded(at):
+		_drop_entry_hold()
+		print("World3D: the restored entry's cell is built (frame %d) -- released at (%.1f, %.1f, %.1f)" % [
+			Engine.get_frames_drawn(), at.x, at.y, at.z])
+		return false
+	if _entry_hold_until_ms > 0 and Time.get_ticks_msec() > _entry_hold_until_ms:
+		_drop_entry_hold()
+		print("World3D: no cell built under the restored entry (%.1f, %.1f) %d ms after its load -- released" % [
+			at.x, at.z, TELEPORT_HOLD_MS])
+		return false
+	player.position = at
+	player.velocity = Vector3.ZERO
+	return true
+
 ## Stands a restored entry on the walkable graph when it is a teleport point
 ## (round 690). The server saves a character that leaves the world dead at its
 ## return point -- the designated gate's teleport point, at its own height 0
@@ -7640,6 +7715,8 @@ var _restored_entry_point: Variant = null
 ## walk_probe --column). A restored point that is no teleport point keeps that
 ## rule: it is where the character stood, on whatever floor it stood on.
 func _land_restored_return_point() -> void:
+	# Round 943: both drains end here; a held entry waits a while more.
+	_entry_hold_load_over()
 	if _restored_entry_point == null:
 		return
 	var spot: Vector2 = _restored_entry_point
@@ -7651,6 +7728,7 @@ func _land_restored_return_point() -> void:
 	if point == null:
 		return
 	if _land_teleport_arrival(spot.x, spot.y):
+		_drop_entry_hold()
 		print("World3D: the restored entry is %s's point (a teleport arrival) -- stood on the walkable graph there" % point.code)
 
 ## The frame a zone's coordinates are in (round 690): the server's FrameRegion
@@ -7659,6 +7737,15 @@ func _land_restored_return_point() -> void:
 func _zone_frame_coords(zone: String, frame: String) -> Dictionary:
 	var centre := _parse_region_coords(_resolve_zone_region(zone)) if zone != "" else {}
 	return _frame_coords(centre, frame)
+
+## Round 943: the frame a QA grid (OPENSRO_MAPM_PATH) is built in when a
+## server's entry is behind it -- the entry's, as _zone_frame_coords reads it
+## -- or {} (the grid's own centre, as before) offline, in a dungeon, or for a
+## zone that names no region.
+static func qa_grid_frame(zone: String, frame: String) -> Dictionary:
+	if zone == "" or DungeonWorld.rid_of_zone(zone) >= 0:
+		return {}
+	return _frame_coords(_parse_region_coords(_resolve_zone_region(zone)), frame)
 
 ## Round 786: where a point of a grid built in frame `old_frame` (region
 ## x/y) on `old_anchor` (its height anchor, _grid_shared_anchor_height; NAN
@@ -7843,7 +7930,24 @@ func _load_initial_region_neighborhood() -> void:
 			_try_load_real_terrain()
 			_try_load_real_map_objects()
 			return
-		_load_region_neighborhood(coords["x"], coords["y"], _region_load_radius(), OS.get_environment("OPENSRO_MAPM_TEXTURE_PATH"))
+		# Round 943: with a server's entry behind it, the grid is built in the
+		# entry's frame (qa_grid_frame), so the server's coordinates -- the
+		# player's restored spot, the monsters', a GM move's -- stand where the
+		# server has them. Until then it was the centre's own frame: a QA
+		# login on a spot saved in 96/172 (--region 96\172.m) put the player
+		# (6760, 1250) from 96/172's middle, over 95/176, which has no terrain, and
+		# the void recovery and the server's corrections took turns (MEASURED,
+		# round 943's runs h2 and h3; round 940's QA met it).
+		var entry := NetClient.last_enter_world_result
+		var server_frame := {}
+		if entry != null and entry.ok:
+			server_frame = qa_grid_frame(entry.zone, entry.frame)
+			if not server_frame.is_empty():
+				print("World3D: the QA grid around %d/%d is built in the server's frame %d/%d" % [
+					int(coords["x"]), int(coords["y"]), int(server_frame["x"]), int(server_frame["y"])])
+		_load_region_neighborhood(coords["x"], coords["y"], _region_load_radius(), OS.get_environment("OPENSRO_MAPM_TEXTURE_PATH"), server_frame)
+		if entry != null and entry.ok and entry.restored and not server_frame.is_empty():
+			_arm_entry_hold(Vector3(entry.x, entry.y, entry.z), entry.zone)
 		return
 
 	# No dev/testing env var set -- the real, normal path for an actual
@@ -7879,6 +7983,8 @@ func _load_initial_region_neighborhood() -> void:
 			# stood on the walkable graph once the grid is in
 			# (_land_restored_return_point, round 690).
 			_restored_entry_point = Vector2(result.x, result.z)
+			# Round 943: held there until the grid has built its cell.
+			_arm_entry_hold(Vector3(result.x, result.y, result.z), result.zone)
 		else:
 			_place_at_zone_spawn(result.zone)
 	else:
@@ -7896,6 +8002,8 @@ func _load_initial_region_neighborhood() -> void:
 ## older server or a QA run: the grid is built around the zone's own region
 ## inside that frame (_frame_coords).
 func _reload_zone_assets(zone: String, frame: String = "") -> void:
+	# Round 943: a zone change is a placement of its own.
+	_drop_entry_hold()
 	_clear_region_grid()
 	if _ground_markers != null:
 		_ground_markers.zone_changed()
@@ -19112,15 +19220,22 @@ var _qa_entry := 0
 ## OPENSRO_QA_WALK, read once: a heading in degrees to keep walking on,
 ## driven from _physics_process like a held key so the run plays.
 var _qa_walk := OS.get_environment("OPENSRO_QA_WALK")
+## The `QA <tick> local` line's period in ticks (60; round 943:
+## OPENSRO_QA_PROBE_TICKS=<n>, QA only, so a run can follow a fall tick by
+## tick).
+var _qa_probe_ticks := maxi(int(OS.get_environment("OPENSRO_QA_PROBE_TICKS")), 1) \
+	if OS.get_environment("OPENSRO_QA_PROBE_TICKS").is_valid_int() else 60
 
 ## Puts the player at a region-local spot in the region they stand in,
 ## landing on the highest walkable surface there -- what OPENSRO_QA_AT
 ## and the debug panel's teleport both do. False when no region has
-## streamed in yet.
-func _teleport_local(lx: float, lz: float) -> bool:
-	var pair := _nav_graph_for(player.global_position)
+## streamed in yet. `in_region` (round 943), a [graph, group] pair, names
+## the region instead (OPENSRO_QA_AT's --region).
+func _teleport_local(lx: float, lz: float, in_region: Array = []) -> bool:
+	var pair: Array = in_region if not in_region.is_empty() else _nav_graph_for(player.global_position)
 	if pair.is_empty():
 		return false
+	_drop_entry_hold()
 	var graph: NavGraph = pair[0]
 	var group: Node3D = pair[1]
 	# An arrival, not a step: land on the highest surface here.
@@ -21436,13 +21551,21 @@ func _qa_step() -> void:
 	var pair := _nav_graph_for(player.global_position)
 	if not _qa_done:
 		var at := OS.get_environment("OPENSRO_QA_AT")
-		if at != "" and pair.is_empty():
+		# Round 943: the spot is --region's own (OPENSRO_MAPM_PATH), as
+		# qa_shot.sh documents it, wherever the server's entry stands the
+		# player -- with the QA grid in the server's frame (qa_grid_frame) a
+		# restored spot elsewhere is no longer drawn inside --region. No
+		# region named: the one the player stands in, as before.
+		var qa_region := _parse_region_coords(OS.get_environment("OPENSRO_MAPM_PATH")) if at != "" else {}
+		var at_pair: Array = pair if qa_region.is_empty() else _grid.nav_graph_for_region(qa_region["x"], qa_region["y"])
+		if at != "" and at_pair.is_empty():
 			return # region not streamed in yet; try again next frame
 		_qa_done = true
 		if at != "":
 			var parts := at.split(",")
 			if parts.size() >= 2:
-				_teleport_local(float(parts[0]), float(parts[1]))
+				_drop_entry_hold()
+				_teleport_local(float(parts[0]), float(parts[1]), at_pair)
 		if OS.get_environment("OPENSRO_QA_DEBUG") != "" and _debug_panel != null:
 			_debug_panel.toggle()
 		if OS.get_environment("OPENSRO_QA_FREE") != "":
@@ -22226,8 +22349,12 @@ func _qa_step() -> void:
 		if ParseProfile.enabled:
 			print(ParseProfile.report("window"))
 			ParseProfile.reset()
-	if _qa_tick % 60 == 0:
-		var where := "off-region"
+	if _qa_tick % _qa_probe_ticks == 0:
+		# Round 943: off every loaded region, the world position too -- a
+		# body falling under the loading screen is measured, not inferred.
+		var where := "off-region at world (%.1f, %.1f, %.1f), frame %d, %d ms" % [
+			player.global_position.x, player.global_position.y, player.global_position.z,
+			Engine.get_frames_drawn(), Time.get_ticks_msec()]
 		var standing := ""
 		if not pair.is_empty():
 			var l := (pair[1] as Node3D).to_local(player.global_position)
@@ -24996,6 +25123,10 @@ func _physics_step(delta: float) -> void:
 				_teleport_landing = null
 		if _teleport_landing == null:
 			_teleport_hold_until_ms = 0
+	elif entry_hold_step():
+		# Round 943: a restored entry over no built cell yet, held as a
+		# teleport arrival is -- neither walking nor falling.
+		pass
 	else:
 		var walk_from := player.position
 		var on_graph := _move_on_nav_graph(delta)
@@ -27727,6 +27858,9 @@ func _on_entity_turned(uid: int, angle: int) -> void:
 func _apply_own_correction(at: Vector3, heading: float) -> void:
 	print("MOVE correction: the server has this player at (%.2f, %.2f, %.2f), the client at (%.2f, %.2f, %.2f) -- put there" % [
 		at.x, at.y, at.z, player.position.x, player.position.y, player.position.z])
+	# Round 943: a held entry waits at the server's spot, wherever that is now.
+	if _entry_hold != null:
+		_entry_hold = at
 	_has_move_target = false
 	_move_heading_run = false
 	player.velocity = Vector3.ZERO
@@ -28176,6 +28310,7 @@ func _place_at_region_local(region_x: int, region_y: int, local_x: float, local_
 	var pair := _grid.nav_graph_for_region(region_x, region_y)
 	if pair.is_empty():
 		return false
+	_drop_entry_hold()
 	var graph: NavGraph = pair[0]
 	var group: Node3D = pair[1]
 	# Landing, not walking: someone placed into the world arrives from
@@ -29294,6 +29429,7 @@ func _apply_gm_move(result: GmNet.Result) -> void:
 ## the same safety net _unstuck uses. Clears velocity and lets the move sync
 ## tell the server.
 func _place_player_at_world(x: float, z: float) -> void:
+	_drop_entry_hold()
 	var spot := Vector3(x, player.global_position.y, z)
 	# On the walkable graph's landing height where a graph is loaded, as an
 	# arrival is (round 749's verification, c), else the terrain ray.
