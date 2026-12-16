@@ -120,6 +120,9 @@ func build_join_ask(builder: UiBuilder, the_ask: Dictionary, race: int) -> bool:
 	_wire(node("GDR_MBIN_BTN_OK"), OK_AT, press_yes)
 	_wire(node("GDR_MBIN_BTN_CANCEL"), CANCEL_AT, press_no)
 	set_process(true)
+	# Round 932: it drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ).
+	add_drag_strip()
 	return true
 
 ## The archive's text for `key` with its one %s filled (the key itself
