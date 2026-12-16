@@ -31,6 +31,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/skilljob"
 )
 
 // Synthetic skill ids and the test token's secret.
@@ -389,7 +390,16 @@ func TestControl944Buffs(t *testing.T) {
 	if recs := buffBooks.Active(w.aria); len(recs) != 1 || recs[0].SkillID != skill944Untimed {
 		t.Fatalf("the book %+v", recs)
 	}
-	// Clear: the rest.
+	// Clear: the rest, an item's running skill job too (a speed drug's), and
+	// the job is forgotten so it does not come back at the next entry.
+	if err := jobStore().Put(ctx, skilljob.Job{CharacterID: w.aria, SkillID: skill944Untimed, ItemID: 1,
+		Until: now.Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { forgetSkillJob(w.aria, skill944Untimed) })
+	if !isSkillJobBuff(ctx, buffBooks.Active(w.aria)[0], now) {
+		t.Fatal("the remaining buff is not a skill job's")
+	}
 	if _, ch = a.ok("Aria", `{"buffs":{"clear":true}}`); len(ch["buffs"].([]any)[1].([]any)) != 0 {
 		t.Fatalf("clear: %v", ch)
 	}
@@ -399,6 +409,9 @@ func TestControl944Buffs(t *testing.T) {
 	}
 	if len(buffBooks.Active(w.aria)) != 0 {
 		t.Fatal("the book is not empty")
+	}
+	if jobs, _ := jobStore().List(ctx, w.aria); len(jobs) != 0 {
+		t.Fatalf("the skill job is kept: %+v", jobs)
 	}
 	// A clear of an empty book changes nothing and sends nothing.
 	if _, ch = a.ok("Aria", `{"buffs":{"clear":true}}`); len(ch) != 0 {

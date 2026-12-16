@@ -312,26 +312,22 @@ func pkControlSet(ctx context.Context, hub *world.Hub, characterID int64, want p
 }
 
 // endBuffsByControl ends characterID's buffs as the game ends one: the
-// records of the named skills (an item's skill job among them is forgotten,
-// as a cancel forgets it, so it does not come back at the next entry), or
-// every buff but an item's running skill job (as a death ends them); the
-// buff end to the owner's view with the new speed, the stats again.
+// records of the named skills, or every record (clear: an item's running
+// skill job too, unlike a death, which keeps it -- the operator asked for
+// none). An item's skill job ended is forgotten, as the player's own cancel
+// forgets it, so it does not come back at the next entry. The buff end goes
+// to the owner's view with the new speed, the stats again.
 func endBuffsByControl(ctx context.Context, hub *world.Hub, characterID int64, b *control.BuffsChange) {
 	l := buffLock(characterID)
 	l.Lock()
 	defer l.Unlock()
-	var ended []buff.Record
-	var sp buff.Speed
-	if b.Clear {
-		now := time.Now()
-		ended, sp = buffBooks.EndAllBut(characterID, func(r buff.Record) bool { return isSkillJobBuff(ctx, r, now) })
-	} else {
-		want := map[int64]bool{}
-		for _, id := range b.Remove {
-			want[id] = true
-		}
-		ended, sp = buffBooks.EndWhere(characterID, func(r buff.Record) bool { return want[r.SkillID] })
-		for _, r := range ended {
+	want := map[int64]bool{}
+	for _, id := range b.Remove {
+		want[id] = true
+	}
+	ended, sp := buffBooks.EndWhere(characterID, func(r buff.Record) bool { return b.Clear || want[r.SkillID] })
+	for _, r := range ended {
+		if r.SelfCast() {
 			forgetSkillJob(characterID, r.SkillID)
 		}
 	}
