@@ -174,6 +174,15 @@ func handleLogoutRequest(sess *gateway.Session, hub *world.Hub, data []byte) {
 		sendTo(sess, proto.OpLogoutResponse, encodeLogoutRefused(LogoutErrTeleport))
 		return
 	}
+	// Round 940: a scoped rule refuses the countdown (scopedrules940.go):
+	// {2, RuleErrScoped}, which the client words nothing for, and a line.
+	// Only the countdown: the game's window still closes, and the character
+	// leaves with the connection. A request while a count runs is left
+	// unanswered below, as before.
+	if !loggingOutSession(sess) && refuseScopedLogout(context.Background(), sess, me, mode) {
+		sendTo(sess, proto.OpLogoutResponse, encodeLogoutRefused(RuleErrScoped))
+		return
+	}
 	s := settings.Get()
 	seconds := s.LogoutSeconds
 	if haveTradeItem(context.Background(), me.CharacterID) {

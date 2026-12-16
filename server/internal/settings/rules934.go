@@ -79,10 +79,12 @@ const (
 	RuleActionTrade = "trade"
 )
 
-// Round 936 adds the teleport actions (rules936.go).
-var ruleActions = []string{RuleActionExchange, RuleActionParty, RuleActionPK, RuleActionStall, RuleActionTeleport,
+// Round 936 adds the teleport actions (rules936.go), round 940 seven more
+// (rules940.go). Sorted.
+var ruleActions = []string{RuleActionAlchemy, RuleActionBerserk, RuleActionDrop, RuleActionExchange, RuleActionExit,
+	RuleActionParty, RuleActionPK, RuleActionRestart, RuleActionRide, RuleActionStall, RuleActionTeleport,
 	RuleActionTeleportGate, RuleActionTeleportPortal, RuleActionTeleportRecall, RuleActionTeleportScroll,
-	RuleActionTeleportWalkIn, RuleActionTrade}
+	RuleActionTeleportWalkIn, RuleActionTrace, RuleActionTrade}
 
 // RuleActionNames are the actions a rule can name, sorted.
 func RuleActionNames() []string { return append([]string(nil), ruleActions...) }
