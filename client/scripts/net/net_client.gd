@@ -625,6 +625,10 @@ var crest_cache := CrestCache.new()
 ## Round 838 (OURS): the service scrolls' messages -- the service lines, the
 ## plate colours, the rename at character select (ServiceNet).
 var service := ServiceNet.new()
+## Round 949 (OURS): the UI hook (UiHookNet) -- the menu, windows and HUD
+## lines a tool puts up through the server, kept here so a zone load does
+## not lose them; HudPanels draws them (ServerUi).
+var ui_hook := UiHookNet.new()
 
 ## Round 904: the logout countdown (LogoutNet): the System menu's Exit and
 ## Restart ask the server, which counts down and answers 0x300A.
@@ -1337,6 +1341,7 @@ func disconnect_from_server() -> void:
 	party.reset_connection()
 	_forget_session_lists()
 	_list_watch.answered()
+	ui_hook.reset() # round 949: windows and lines are dropped at the logout
 	disconnected.emit()
 
 func is_connected_to_server() -> bool:
@@ -1411,6 +1416,16 @@ func _send_device_hello() -> void:
 ## archive's own (RetailClientInfo) when it can be read, else 0, and the
 ## shard id 0: this server is one process with one shard and checks neither
 ## (OURS, docs/protocol/opcodes/login.md).
+## Round 949 (OURS): once the login is accepted, the client says it can
+## show the UI hook (0x0140, UiHookNet). After the login and not before it:
+## a filter in front lets only the login's own messages through before one
+## (docs/protocol/ui_hook.md). Not on the retail wire (a retail server has
+## no such message), and a server that predates it ignores it.
+func _ui_hook_hello() -> void:
+	if _retail != null:
+		return
+	ui_hook.hello()
+
 func gateway_login(content_id: int, username: String, password: String, shard_id: int = 0) -> void:
 	_send_device_hello()
 	_send(LoginAckNet.OP_GATEWAY_LOGIN, LoginAckNet.encode_login(content_id, username, password, shard_id))
@@ -2225,6 +2240,9 @@ func _init() -> void:
 	# Round 838 (OURS): the service scrolls' lines, plate colours and rename.
 	service.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
 	service.register_with(self)
+	# Round 949 (OURS): the UI hook's messages.
+	ui_hook.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
+	ui_hook.register_with(self)
 	# Round 904: the logout countdown.
 	logout.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
 	logout.register_with(self)
@@ -3088,12 +3106,17 @@ func _dispatch(p: Packet) -> void:
 	match p.opcode:
 		Auth.OP_LOGIN_RESULT:
 			var r := Auth.decode_result(p.data)
+			if r.ok:
+				_ui_hook_hello()
 			login_result.emit(r.ok, r.reason if r.error == "" else r.error)
 		Auth.OP_REGISTER_RESULT:
 			var r := Auth.decode_result(p.data)
 			register_result.emit(r.ok, r.reason if r.error == "" else r.error)
 		LoginAckNet.OP_GATEWAY_LOGIN_ACK:
-			gateway_login_result.emit(LoginAckNet.decode_ack(p.data))
+			var ack := LoginAckNet.decode_ack(p.data)
+			if ack.ok:
+				_ui_hook_hello()
+			gateway_login_result.emit(ack)
 		LobbyNet.OP_LOBBY_RESULT:
 			_dispatch_lobby(LobbyNet.decode_result(p.data))
 		LobbyNet.OP_START_RESULT:

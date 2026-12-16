@@ -77,6 +77,14 @@ var routeGroups = []routeGroup{
 	// Round 936: the region reads (regions936.go).
 	{name: "regions.read", patterns: []string{"/v1/regions", "/v1/regions/{id}"},
 		ready: func(s *Server) bool { return s.deps.Regions != nil }},
+	// Round 949: the UI hook (ui949.go). Both on by default: with no tool
+	// writing, nothing is shown.
+	{name: "ui.read", patterns: []string{"GET /v1/ui/menu", "GET /v1/players/{character}/ui"},
+		ready: func(s *Server) bool { return s.deps.UI != nil && s.deps.UI.Menu != nil }},
+	{name: "ui.write", patterns: []string{"PUT /v1/ui/menu", "PUT /v1/players/{character}/ui/windows/{id}",
+		"DELETE /v1/players/{character}/ui/windows/{id}", "PUT /v1/players/{character}/ui/hud/{id}",
+		"DELETE /v1/players/{character}/ui/hud/{id}"},
+		ready: func(s *Server) bool { return s.deps.UI != nil && s.deps.UI.Menu != nil }},
 }
 
 // groupByPattern is each pattern's group: "METHOD /path" for a pattern that
@@ -227,7 +235,7 @@ func (s *Server) capabilities(c *call) error {
 	slices.Sort(enabled)
 	writeJSON(c.w, http.StatusOK, map[string]any{"api": "v1", "version": s.deps.Version, "routes": routes, "groups": groups,
 		"disabled": disabled, "enabled": enabled, "rules": rulesCapability(set, s.deps.Now()),
-		"login": LoginCapability{ServerName: set.ServerName, Captcha: false}})
+		"login": LoginCapability{ServerName: set.ServerName, Captcha: false}, "ui": s.uiCapability()})
 	return nil
 }
 

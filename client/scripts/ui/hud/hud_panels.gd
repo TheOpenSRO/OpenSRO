@@ -9804,10 +9804,25 @@ func _on_ammo_count(count: int) -> void:
 ## The worn slot ammunition is in (equipment slot 7, READ CGStorage::GetItem(7)).
 const AMMO_SLOT := 7
 
+## Round 949 (OURS): the UI hook on this HUD (ServerUi): the menu's icon
+## and window, the windows a tool puts up and the HUD lines, from `net`
+## (NetClient.ui_hook; a test's own). Null before it is attached.
+var server_ui: ServerUi = null
+
+func attach_server_ui(net: UiHookNet) -> ServerUi:
+	if server_ui != null:
+		return server_ui
+	server_ui = ServerUi.new()
+	server_ui.name = "ServerUi"
+	add_child(server_ui)
+	server_ui.attach(self, _builder, net)
+	return server_ui
+
 func connect_net() -> void:
 	if _net_connected:
 		return
 	_net_connected = true
+	attach_server_ui(NetClient.ui_hook)
 	NetClient.ammo_count.connect(_on_ammo_count)
 	# The inventory's authored presentation is its lattice grid
 	# (GDR_INVENTORY_LATTICE), filled with item icons -- the same as the real

@@ -19332,6 +19332,9 @@ func _teleport_local(lx: float, lz: float, in_region: Array = []) -> bool:
 #                       drop on the bag opens it) / its tooltip lines (round 844)
 #   hudnode:<path>      left click a control by node path under HudPanels
 #                       (round 844)
+#   uihook              report the UI hook on the HUD: the menu's icon, the
+#                       server's windows (their blocks' state), the HUD lines,
+#                       the hook messages received, the frame rate (round 949)
 #   guildreport         report the guild window's selection, row art, order,
 #                       notice and permission pane (round 844)
 #   boxyes:<name> / boxno:<name>  a question box's Yes / No (round 840)
@@ -21044,6 +21047,13 @@ func _qa_input_step() -> void:
 			# Round 912: the built-in bot, its window and the System menu's
 			# rows, as the scene has them.
 			_qa_input_report = action + " -> " + _qa_bot_state()
+		"uihook":
+			# Round 949: the UI hook on this HUD (ServerUi.census: the menu's
+			# icon, the windows, the HUD lines, the hook messages received),
+			# with the frame rate and the frame's process time.
+			var sui: ServerUi = _hud_panels.server_ui if _hud_panels != null else null
+			_qa_input_report = "%s -> fps=%.1f process_ms=%.3f %s" % [action, Engine.get_frames_per_second(),
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, JSON.stringify(sui.census()) if sui != null else "{}"]
 		"helpclose", "helptab", "helpstate":
 			# Round 858: left click the Help window's X or a menu tab; report
 			# its state (root, frame, tab, document).
