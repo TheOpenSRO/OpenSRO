@@ -172,7 +172,7 @@ func apply(the_doc: Dictionary) -> void:
 func view() -> Dictionary:
 	var typed := {}
 	for id in _inputs:
-		typed[id] = (_inputs[id] as LineEdit).text
+		typed[id] = (_inputs[id] as CifEdit).text
 	var firsts := {}
 	for k in _grids:
 		firsts[k] = (_grids[k] as Grid).first
@@ -453,7 +453,7 @@ func _lay_buttons(parent: Control, list: Array, y: float, w: float) -> float:
 func press(button: String) -> void:
 	var inputs := {}
 	for id in _inputs:
-		inputs[id] = (_inputs[id] as LineEdit).text
+		inputs[id] = (_inputs[id] as CifEdit).text
 	var picks := {}
 	for id in _picks:
 		if int(_picks[id]) >= 0:
@@ -584,7 +584,7 @@ func state() -> Dictionary:
 		grids[k] = {"rows": g.rows.size(), "first": g.first, "labels": g.cells.size() * g.cols, "shown": shown}
 	var inputs := {}
 	for id in _inputs:
-		inputs[id] = {"text": (_inputs[id] as LineEdit).text, "max": (_inputs[id] as LineEdit).max_length}
+		inputs[id] = {"text": (_inputs[id] as CifEdit).text, "max": (_inputs[id] as CifEdit).max_length}
 	var mark := find_child(MARK_NODE, true, false) as Label
 	return {"id": window_id, "title": (get_node("TitleBar") as Label).text if get_node_or_null("TitleBar") != null else "",
 		"mark": mark.text if mark != null and mark.is_visible_in_tree() else "", "tab": _tab, "tabs": _tab_labels.duplicate(),
