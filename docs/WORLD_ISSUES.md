@@ -7483,6 +7483,99 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirty-fourth round: scoped rules refuse a skill, an item or an action only where a rule says (server only, OURS)
+
+A filter asked to refuse skills, items and actions in some places only (a skill in one region, no
+exchange or player killing in a safe area). The user's rule for it: the game feature is injectable,
+and nothing breaks without it, so the game stays portable, free of dependencies and as little
+opinionated as it can be, and a third-party filter can use it. So the server gets one generic
+primitive, empty by default, and no named policy. All OURS: the original has no such setting.
+
+**What changed.**
+
+- A registry setting `rules` (`internal/settings/rules934.go`): a list of up to 256 rules, each
+  `{id, what: {skills, items, actions}, where: {regions, zones, worlds, town, job_mode}, message}`.
+  It is validated (ids, unknown keys, skills and items against the tables as for round 913's
+  lists, actions, region ids, the message), kept canonical, read and changed by `GET`/`PATCH
+  /v1/settings`, kept by the state file like any setting, given at boot by `-rules-file`
+  (`OPENSRO_RULES_FILE`), and listed by `GET /v1/capabilities` (`rules`: the count, the most,
+  the vocabulary). The actions are `exchange`, `trade` (specialty goods bought or sold), `stall`
+  (open, or enter as a visitor), `party` (formation, invitation, a matching entry, a request to
+  join one) and `pk` (any strike on another player or their pet or transport).
+- **Scopes only for what the server knows.** Regions, zones, instance worlds (the world's code),
+  a town or not (the town table, `-regions-csv`; without it a town scope never holds), a job suit
+  or not. OpenSRO has no fortress war (`internal/siege`), no battle arena and no capture the flag
+  (round 931), so those scopes are refused by name with the reason rather than accepted and never
+  matched.
+- **Enforcement at the existing refusal points** (`internal/session/scopedrules.go`), each with an
+  answer the client already words: a skill's use beside round 913's (0x3044 "The behavior is not
+  allowed."), an item's use beside round 913's (0x183e), the exchange request and the specialty
+  buy and sell (0x181f "The trade cannot be made normally."), the party's formation, invitation,
+  matching entry and join request (0x2c0c "The request for the party denied."), the PvP choke point
+  every player strike passes, blows and skills (0x3025 "PK is disallowed on the current server.").
+  The stall's table has no code that names no cause, so round 904's way: a code the client shows
+  nothing for and a line, "You cannot open a stall here." or "You cannot visit a stall here." The
+  fits for 0x181f and 0x2c0c are INFERRED (READ from the client's tables; each the one refusal of
+  its kind that names no cause). A rule's message is also sent as a line. GM accounts are not
+  exempt, as in round 913.
+- **Event.** Each refusal is `rule_refused` with `code: "scoped_rule"` and the new field `rule`
+  (the id), the character, the action, the subject (the skill or item, or the other character
+  when the scope held where that one stands), the place (`zone`, `region`, `x`, `z`, `local`), and
+  the message or message key. Rate limited per character, action and rule.
+- **No rule, no change.** With `rules` empty every check returns before it looks anything up; the
+  whole existing suite runs with none.
+
+**Tests.** `settings`: `TestRules934EmptyByDefault`, `TestRules934Canonical`,
+`TestRules934ParseRefuses` (every refusal, fortress war, arena and capture the flag by name),
+`TestRules934Validate`. `control.TestControl934Rules`: JSON through HTTP (GET `[]`, PATCH,
+`changed`, the canonical answer, the same PATCH changing nothing, the 400s), the capabilities,
+the audit line, the state file, a restart putting the file's rules back over the flag's, `null`
+back to the flag, a bad file stopping the boot. `session` (real sockets): each scope and each
+action refused in scope and through out of scope: a skill refused in its region and cast in the
+next (a GM, one level naming its group, nothing spent, the event's rule, region and local), an
+item in a zone, the exchange for either side (a region; the one asked in a job suit), the stall's
+open and visit, the party's formation, invitation, matching entry and join, a player strike across
+a region line (the one struck in scope, the attacker in scope, neither: the blow lands), the
+specialty buy in a job suit, the town scope with and without the town table, an instance world's
+code inside and outside its layer. `cmd/server`: `-rules-file` (good, bad, missing), and the real
+binary: the boot rules read back, a bad file exits 2, a PATCH, an exchange refused on the client's
+wire with 0x181f and in the event feed, through once cleared, a change outliving a restart and
+`null` back to the flag.
+
+**QA on a lane server** (prod's flags: `-full-map`, `-persist-position`, the dead state, monster
+battle and aggro, navmesh, magic options, `-regions-csv`) with the real client. The rules, by
+PATCH: `no-cold-here` refuses SKILL_CH_COLD_GIGONGSUL_B_01 in region 24747 (0x60ab) with a line,
+`safe-region` refuses `exchange` and `pk` there. Run A stood in 0x60ab at local x 1890; run B 70
+units east, in 0x60ac at local x 40. In each the client (level 100, a GM) learned the skill and
+cast it twice at a spawned weasel, a partybot asked it to exchange and a level-90 partybot struck
+it for 12 s:
+
+| Step | Region 0x60ab (in scope) | Region 0x60ac (out of scope) |
+|---|---|---|
+| Cold cast, twice | not cast; the lines "Cold skills are not allowed in this region." and "The behavior is not allowed."; MP 8452/8452; event `rule: no-cold-here`, `action: skill_use`, `subject_id: 105`, `local.region` 24747 | cast: 1170 damage, five targets hit, MP 7313/8452, EXP gained |
+| Exchange asked | the asker answered 0xB081 `02 1f 18`; no box on the client; event `rule: safe-region`, `action: exchange` | the client's request box shown; the request timed out unanswered (0x3088 0x1826) |
+| Player strike, 12 s | every blow answered "PK_PROHIBITED", 0 damage; the client's HP 8452/8452; event `rule: safe-region`, `action: pk` | every blow landed (12-40 damage), the client's HP 8317/8452 |
+
+`GET /v1/capabilities` read `rules {"count":2,"max":256,...}`; the players list put every
+character in the region the scope names. No client or world-drawing change: Godot `check` ALL
+LOAD (1228 scripts); no perf gate.
+
+**Differs on purpose / unsure.**
+
+- 0x181f for the exchange and the trade, and 0x2c0c for the party, are the closest of the client's
+  own refusals (INFERRED); a filter that wants a different text sends a `message`.
+- The client's exchange request box (pre-existing) is worded as a party invite in its first line,
+  and stays open after the request times out; not touched here (no client change).
+
+**OPEN.**
+
+- A duel, buying through the stall network (no stall is entered) and the global chat item are not
+  covered by an action yet.
+- Teleport rules by hour, per-region settings, and scopes for a fortress war, an arena or capture
+  the flag wait for those features.
+- The rules are this process's own (a cluster's other world servers read their own settings, as
+  every setting).
+
 ## Nine-hundred-and-thirty-first round: the control API reads a character's title, berserk, murder record, job suit and buffs; no arena or capture-the-flag events, as neither mode exists (server only, OURS)
 
 A filter's panel asked for more of a character in the control API's reads, and for the result of a
