@@ -47,7 +47,7 @@ func (g *fakeUI949) hooks() *UI {
 			}
 			_, had := g.windows[id]
 			if !had && len(g.windows) >= uihook.MaxWindows {
-				return who, false, RefusedAs("too_many", "limit windows_per_player: 8")
+				return who, false, OverLimit("limit windows_per_player: 8")
 			}
 			g.windows[id] = wire
 			return who, had, nil
@@ -208,7 +208,7 @@ func TestControl949Windows(t *testing.T) {
 		}
 	}
 	code, m = f.raw("PUT", "/v1/players/Aria/ui/windows/w9", window949)
-	want949(t, "ninth", code, m, 409, "too_many")
+	want949(t, "ninth", code, m, 400, "over_limit")
 
 	if code, m = f.raw("DELETE", "/v1/players/Aria/ui/windows/events", ""); code != 200 || m["window"] != "events" {
 		t.Fatalf("delete %d %v", code, m)

@@ -41,7 +41,7 @@ type UIPlayer struct {
 // character in this process's world: one that is not there is
 // RefusedAs("not_in_world"), one whose client never said it can show the
 // hook RefusedAs("ui_unsupported"), a window or line past the player's limit
-// RefusedAs("too_many"), and a DELETE of an id the player does not have
+// OverLimit, and a DELETE of an id the player does not have
 // NotFound.
 type UI struct {
 	// SetMenu replaces the menu and sends it to every client in the world
@@ -79,6 +79,10 @@ func (s *Server) ui() (*UI, error) {
 	}
 	return s.deps.UI, nil
 }
+
+// OverLimit is a 400 over_limit: a player's windows or HUD lines are at their
+// limit (text names the limit, "limit windows_per_player: ...").
+func OverLimit(text string) error { return &apiError{http.StatusBadRequest, "over_limit", text} }
 
 // uiErr is a uihook refusal as the API answers it: a limit is 400
 // over_limit naming it, anything else 400 bad_request.

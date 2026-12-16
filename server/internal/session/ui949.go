@@ -369,8 +369,8 @@ func uiWindow(hub *world.Hub, character, id string, doc *uihook.Doc, wire []byte
 	_, replaced := st.windows[id]
 	if !replaced && len(st.windows) >= uihook.MaxWindows {
 		st.mu.Unlock()
-		return who, false, control.RefusedAs("too_many", "limit windows_per_player: "+e.Name+" has "+
-			strconv.Itoa(uihook.MaxWindows)+" windows up; close one first")
+		return who, false, control.OverLimit("limit windows_per_player: " + e.Name + " has " +
+			strconv.Itoa(uihook.MaxWindows) + " windows up; close one first")
 	}
 	st.windows[id] = doc.Form()
 	st.mu.Unlock()
@@ -403,8 +403,8 @@ func uiHud(hub *world.Hub, character, id string, line uihook.HudLine) (control.U
 	_, replaced := st.hud[id]
 	if !replaced && len(st.hud) >= uihook.MaxHudLines {
 		st.mu.Unlock()
-		return who, false, control.RefusedAs("too_many", "limit hud_lines: "+e.Name+" has "+
-			strconv.Itoa(uihook.MaxHudLines)+" HUD lines; remove one first")
+		return who, false, control.OverLimit("limit hud_lines: " + e.Name + " has " +
+			strconv.Itoa(uihook.MaxHudLines) + " HUD lines; remove one first")
 	}
 	st.hud[id] = line
 	st.mu.Unlock()

@@ -287,7 +287,7 @@ func TestUI949WindowsAndReports(t *testing.T) {
 		}
 	}
 	_, _, err = ui.Window("Aria", "n9", d, wire)
-	uiCode949(t, err, 409, "too_many")
+	uiCode949(t, err, 400, "over_limit")
 	if !strings.Contains(err.Error(), "windows_per_player") {
 		t.Fatalf("the refusal names no limit: %v", err)
 	}
@@ -365,7 +365,7 @@ func TestUI949Hud(t *testing.T) {
 		}
 	}
 	_, _, err = ui.Hud("Aria", "l9", uihook.HudLine{Text: "line"})
-	uiCode949(t, err, 409, "too_many")
+	uiCode949(t, err, 400, "over_limit")
 	if _, err := ui.HudOff("Aria", "event"); err != nil {
 		t.Fatal(err)
 	}
