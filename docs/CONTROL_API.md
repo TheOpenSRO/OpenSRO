@@ -32,7 +32,10 @@ grant), `server/internal/session/control921.go` (the grants' packets) and
 `server/internal/session/events921.go` (the game's events). Round 923:
 `server/internal/control/capabilities.go` (the route groups), `reads.go`, `characters.go` and
 `guilds.go` (the reads), `server/internal/session/control923.go` (the live state),
-`server/cmd/server/control923.go` (the read stores and `-control-disabled-routes`).
+`server/cmd/server/control923.go` (the read stores and `-control-disabled-routes`). Round 924:
+`server/internal/control/writes924.go` (the writes), `server/internal/session/control924.go` (their
+game side), `server/internal/guild/admin924.go` (the rename, level and union-leader stores) and
+`server/cmd/server/control924.go` (the wiring and `-control-enabled-routes`).
 
 ## Turning it on
 
@@ -49,6 +52,7 @@ The API is **off by default**. It listens only when `-control-addr` is set:
 | `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | How many of the newest events the feed (`GET /v1/events`) keeps in memory, 1 to 1,000,000. See "Sizing the ring". A bad value stops the server (exit 2). |
 | `-events-plus-min` | `OPENSRO_EVENTS_PLUS_MIN` | `5` | Round 921: the lowest plus a successful reinforce reports as a `plus_reached` event, 1 to 250. A bad value stops the server (exit 2). |
 | `-control-disabled-routes` | `OPENSRO_CONTROL_DISABLED_ROUTES` | empty (none) | Optional route groups to turn off, comma-separated (round 923, e.g. `characters.read,storage.read`): their routes answer 403. It is also the registry field `control_disabled_routes`; see "Capabilities". An unknown group stops the server (exit 2). |
+| `-control-enabled-routes` | `OPENSRO_CONTROL_ENABLED_ROUTES` | empty (none) | Round 924: the groups that are **off by default** to turn on, comma-separated: `items.take`, `guilds.manage`, `unions.manage` (taking items and gold; kicking a member, changing a master, disbanding a guild; a union's changes). It is also the registry field `control_enabled_routes`; `control_disabled_routes` wins over it. An unknown group stops the server (exit 2). |
 
 The startup log shows `control API listening (round 906; docs/CONTROL_API.md) addr=... tokens=N
 state_file=...`.
@@ -99,9 +103,10 @@ Every error has the same shape:
 |---|---|---|
 | 400 | `bad_request` | The body is not one JSON object, has an unknown field or a value of the wrong type, gives a target the wrong way or a length out of range, or the settings registry refuses a value. The message says why. |
 | 401 | `unauthorized` | There is no valid bearer token. |
-| 403 | `disabled` | The route's optional group is turned off on this server (round 923, `control_disabled_routes`; see "Capabilities"). |
+| 403 | `disabled` | The route's optional group is turned off on this server (round 923, `control_disabled_routes`), or (round 924) is off by default and not turned on (`control_enabled_routes`); see "Capabilities". The message names the setting. |
 | 404 | `not_found` | Unknown path, no such schedule entry, no logged-in device with that tag, or (round 923) no character, account, guild or union with that name or id. |
 | 405 | `method_not_allowed` | The path exists but not for this method. `Allow` lists the methods it takes. |
+| 409 | a word (round 924) | A write the game's rules refuse: `trading`, `not_enough`, `storage_in_use`, `is_master` and the others in "Writes". The message says why and what to do. |
 | 409 | `refused` | The GM rule refused the action. The message is the console's own text, for example "no character named X is in the world", "... is already chat-banned ...", "... is a GM account ...", "this PC is already banned ...". |
 | 413 | `too_large` | The body is over 64 KiB. |
 | 500 | `internal` | A store or the state file failed. Nothing was changed. |
@@ -139,6 +144,7 @@ A length is `{"minutes": N}` (1 to 5,256,000, that is 3650 days, the console's l
 | POST | `/v1/silk` | target (`character` or `account`), `"amount"`, `"kind"` (optional), `"reason"` (optional), `"request_id"` (optional) | `{"ok":true,"account","account_id"[,"character"],"kind","amount","changed","balance","balances":{"silk","gift","point"},"online"[,"request_id"]}` (round 921, "Grants"). | 400 for the amount or kind; 404 when no such account or character; 503 without a silk store |
 | POST | `/v1/items` | `"character"`, `"item"` (id or code name), `"count"` (optional, 1), `"plus"` (optional, 0), `"request_id"` (optional) | `{"ok":true,"character","account","item":{"id","code","plus","count"},"slots":[bag slots][,"request_id"]}` (round 921, "Grants"). | 400 for an item the table lacks, a count over its stack, a plus on a non-equipment item or over `max_plus`; 404 when the character is not in the world; 409 when the bag has no room (nothing is given); 503 without an item table |
 | GET | `/v1/capabilities` | none | `{"api","version","routes":{"<group>":bool},"disabled":[...]}`: the optional route groups and whether each answers (round 923, "Capabilities") | |
+| PATCH, POST, DELETE | `/v1/characters/{name}`, `/v1/characters/{name}/items/{bag}/{slot}`, `/v1/accounts/{name}/storage/items[/{slot}]`, `/v1/guilds/{guild}`, `/v1/guilds/{guild}/storage/items[/{slot}]`, `/v1/guilds/{guild}/members/{character}`, `/v1/guilds/{guild}/master`, `/v1/unions/{id}`, `/v1/unions/{id}/guilds/{guild}`, `/v1/unions/{id}/leader` | see "Writes" | The admin writes (round 924, "Writes") | 400, 403, 404, 409, 503 |
 | GET | `/v1/characters`, `/v1/characters/{name}`, `/v1/characters/{name}/items`, `/v1/accounts/{name}/storage`, `/v1/guilds`, `/v1/guilds/{guild}`, `/v1/guilds/{guild}/storage`, `/v1/unions`, `/v1/unions/{id}` | `?q=&limit=&offset=` on the lists, none on the rest | Read-only views, online or offline (round 923, "Reads") | 400 bad parameter, 403 group turned off, 404 no such name or id |
 
 A `punishment` is `{"serial","account_id","account","type":"login|login_inspection|trade|chat","reason","executor","begin","end"}`.
@@ -237,6 +243,7 @@ the boot values (`server/README.md`).
 | `blocked_items` | array of item ids or code names | at most 4096 entries | `-blocked-items` (round 913), read at every item use |
 | `blocked_jobs` | array of `"trader"`, `"thief"`, `"hunter"` (or 1, 2, 3; `"robber"` = thief) | | `-blocked-jobs` (round 913), read at every job join and every job suit put on |
 | `control_disabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-disabled-routes` (round 923): the control API's optional groups turned off, read at every request. An unknown name is refused |
+| `control_enabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-enabled-routes` (round 924): the groups that are off by default turned on (`items.take`, `guilds.manage`, `unions.manage`), read at every request. `control_disabled_routes` wins. Naming a group that is on by default changes nothing. An unknown name is refused |
 | `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
 
 The answer shows a list in its canonical form: a decimal id as a number string (`"7001"`), a code
@@ -280,9 +287,19 @@ answers now. A tool reads it once at start (and after a 403) and hides what is o
 probing for 404s:
 
 ```json
-{"api":"v1","version":"v0.1.690","routes":{"characters.read":true,"items.read":true,"storage.read":true,
- "guilds.read":true,"unions.read":false,"message":true,"silk":true,"items":true},"disabled":["unions.read"]}
+{"api":"v1","version":"v0.1.693","routes":{"characters.read":true,"items.read":true,"storage.read":true,
+ "guilds.read":true,"unions.read":false,"message":true,"silk":true,"items":true,"characters.write":true,
+ "storage.write":true,"guilds.write":true,"items.take":false,"guilds.manage":true,"unions.manage":false},
+ "groups":{"unions.read":{"on":false,"default":"on","state":"disabled"},
+           "items.take":{"on":false,"default":"off","state":"off_by_default"},
+           "guilds.manage":{"on":true,"default":"off","state":"on"}, "...": "one entry per group"},
+ "disabled":["unions.read"],"enabled":["guilds.manage"]}
 ```
+
+Round 924 adds `groups`: each group's `on` (as in `routes`), its `default` (`on` or `off`) and its
+`state`: `on`, `disabled` (named in `control_disabled_routes`), `off_by_default` (not named in
+`control_enabled_routes`) or `unavailable` (on by the settings, but this build or server lacks
+the hooks or stores, so its routes answer 503). `enabled` is `control_enabled_routes`.
 
 A group is `true` when this build serves all its routes, the operator has not turned it off and
 the stores it reads are wired. The core routes (status, settings, players, notices, kick, mute,
@@ -296,6 +313,30 @@ bans, events) are always there and are not listed.
 | `guilds.read` | `GET /v1/guilds`, `GET /v1/guilds/{guild}` |
 | `unions.read` | `GET /v1/unions`, `GET /v1/unions/{id}` |
 | `message`, `silk`, `items` | round 921's `POST /v1/message`, `/v1/silk`, `/v1/items` ("Grants"); each is `true` when its game hook is wired |
+| `characters.write` | `PATCH /v1/characters/{name}` (round 924, "Writes") |
+| `storage.write` | `POST /v1/accounts/{name}/storage/items`, `POST /v1/guilds/{guild}/storage/items` (gold in, items in) |
+| `guilds.write` | `PATCH /v1/guilds/{guild}` |
+| `items.take` | `DELETE /v1/characters/{name}/items/{bag}/{slot}`, `DELETE /v1/accounts/{name}/storage/items/{slot}`, `DELETE /v1/guilds/{guild}/storage/items/{slot}`; also every gold **decrease** (a negative `gold` on the gives, a lower `gold` on the character, a lower `storage_gold` on the guild) |
+| `guilds.manage` | `DELETE /v1/guilds/{guild}/members/{character}`, `POST /v1/guilds/{guild}/master`, `DELETE /v1/guilds/{guild}` |
+| `unions.manage` | `DELETE /v1/unions/{id}/guilds/{guild}`, `POST /v1/unions/{id}/leader`, `DELETE /v1/unions/{id}` |
+
+A group is matched by method and path: `GET /v1/guilds/{guild}` is `guilds.read`, `PATCH` on the
+same path `guilds.write` and `DELETE` `guilds.manage`.
+
+**On by default or not (round 924).** The one table of what an operator must turn on:
+
+| Group | Default | Why |
+|---|---|---|
+| every read group, `message`, `silk`, `items` | on | reads change nothing; the grants only give |
+| `characters.write`, `storage.write`, `guilds.write` | on | they set values and give; a decrease of gold is `items.take`'s |
+| `items.take` | **off** | it destroys items and gold |
+| `guilds.manage` | **off** | it removes players from guilds and ends guilds |
+| `unions.manage` | **off** | it removes guilds from unions and ends unions |
+
+The settings decide, in this order: a group named in `control_disabled_routes` is off; else a
+group that is off by default is on only when named in `control_enabled_routes`; else it is on.
+A route of a group that is off answers 403 `disabled`, and the message names the setting to
+change.
 
 **Turning a group off.** The list setting `control_disabled_routes` names the groups that are
 off: the flag `-control-disabled-routes` (env `OPENSRO_CONTROL_DISABLED_ROUTES`, comma-separated)
@@ -425,6 +466,154 @@ is the guild in slot 0 (the one that formed the union; INFERRED in `internal/gui
 **Never in an answer:** a password or its hash, a PIN, a token, a lock holder, a whole device id.
 `server/internal/control/control923_test.go` walks every answer's JSON for such keys.
 
+## Writes (round 924)
+
+An operator's changes to characters, items, storage, guilds and unions, online or offline. They
+are OURS: the game has no such API. Each change goes the game's own way:
+
+- A character **in the world** (on this process) is changed through the running game, with the
+  messages the game itself sends for that change, so the player sees it at once: the answer says
+  `"source": "live"`. One that is not is changed in the stores (`"source": "stored"`) and sees the
+  change when it enters.
+- The game's rules are kept: a value the game cannot hold is a **400** naming the field; a change
+  the game refuses is a **409** with a code (the table below).
+- Every write takes a `request_id` (in the body; `?request_id=` on a DELETE, which has no body)
+  and keeps round 921's two layers: a retry with the same id answers the first answer
+  (`Idempotent-Replay: true`) while this process remembers it (24 h), and the database ledger
+  refuses to apply the same id twice after a restart (the answer then says `"duplicate": true`
+  and changes nothing). A change and its ledger key commit together; for the guild and union
+  operations, whose stores keep their own transactions, the key is written right after the
+  change, and a retry that comes after a restart in between meets the game's own refusal (the
+  member is already out, the guild already gone).
+- Every write is audited (`what=character|take|give|guild|guild kick|...`, `result=ok|refused`),
+  and every change makes one event with `by` (`control:<token name>`) and `request_id`
+  ("Events").
+
+### Changing a character: `PATCH /v1/characters/{name}` (`characters.write`)
+
+```json
+{"level":{"set":40}, "exp":{"add":5000}, "sp":{"add":100}, "gold":{"add":-250},
+ "stat_points":{"set":10}, "position":{"region":25000,"x":960,"z":960}, "request_id":"fix-81"}
+```
+
+Every field is optional, at least one is needed. A number is `{"set": n}` or `{"add": n}` (one of
+the two, whole numbers; `add` may be negative).
+
+| Field | Bounds | How it changes |
+|---|---|---|
+| `level` | 1 to the level table's top (at most 110), and `level_cap` when set | As the GM's level change: a level **up** gives the stat points, Str and Int of each level above the highest the character ever reached (3 points, 1 Str, 1 Int a level), heals, and is shown to everyone in view with the level-up effect (0x3054) and to the player with its level-up; a level **down** keeps the stat points, Str, Int and the highest level (READ). EXP becomes 0 unless `exp` is given too. 503 without a level table. |
+| `exp` | `set`: 0 to the level's need minus 1; `add` below 0: not under 0 | An `add` above 0 is earned EXP: it levels up as a kill would (0x3056 with the level-up). |
+| `sp` | 0 to 2147483647 | The game clamps there (READ). The player is sent its new total (0x304E kind 2). |
+| `gold` | 0 to 9223372036854775807 | The purse has no other ceiling (READ). The player is sent its new total (0x304E kind 1). A **decrease** needs `items.take` (403 otherwise). Refused while the character trades (409 `trading`). |
+| `stat_points` | 0 to 65535 | OURS bound: the level-up message carries them as 16 bits. |
+| `position` | `"town"`, or `{"region": id, "x": n, "y": n, "z": n}` (`y` optional) | `x` and `z` are local to the region (0 to 1920), the game's own coordinates, and the answer's `values.position` uses the same form (the reads' `x` and `z` are in the server's own frame instead, so take `region` from a read but not its `x`/`z`; OPEN); a dungeon region (bit 15 set, or negative as the tables write it) takes its own coordinates. The point must be on the navigation mesh when the server loads one, and `y` defaults to the mesh's height. In the world the character is **warped** there as a teleport does (loading screen, the zone and its view); `"town"` is the return point a return scroll uses. Offline the place is stored, and refused (409 `position_not_kept`) on a server that keeps no positions (`-persist-position` off). |
+
+The answer: `{"ok":true,"character","account","source","values":{"level","exp","sp","gold",
+"stat_points","position":{"zone","region","x","y","z"}},"changes":[{"field","from","to"}]}`.
+`changes` lists what really moved (a level up also moves `stat_points`).
+
+### Items in and out of storage: `storage.write` and `items.take`
+
+`POST /v1/accounts/{name}/storage/items` and `POST /v1/guilds/{guild}/storage/items` (`{guild}`
+is an id or a name) take round 921's item body, or gold:
+
+```json
+{"item":"ITEM_EXAMPLE_ELIXIR", "count":5, "plus":0, "request_id":"refund-3"}
+{"gold":5000, "request_id":"refund-4"}
+```
+
+The item rules are `/v1/items`'s (in the table, `count` within its stack, `plus` only on
+equipment and at most `max_plus`). An item is placed as the game stacks it and is refused whole
+when there is no room (409 `storage_full`). A guild's storage holds what it may (409
+`not_storable` otherwise) and opens at guild level 2 (409 `no_storage` below). A negative
+`gold` takes gold out: that is `items.take`'s (403 otherwise). Answer: `{"ok":true,"container":
+"storage"|"guild_storage","account"|"guild","item":{...},"slots":[...]}` or `{"gold","gold_after"}`,
+and `refreshed`.
+
+The takes (`items.take`, off by default):
+
+| Route | Takes |
+|---|---|
+| `DELETE /v1/characters/{name}/items/{bag}/{slot}` | `{bag}` is `inventory` (or `bag`), `equipment` (slots 0 to 12 but 8) or `job_slot` (slot 8), as `GET .../items` names them. A worn item comes off without needing a bag slot. |
+| `DELETE /v1/accounts/{name}/storage/items/{slot}` | the account's storage |
+| `DELETE /v1/guilds/{guild}/storage/items/{slot}` | the guild's storage |
+
+`?count=n` takes part of a stack (409 `not_enough` when the slot holds fewer); without it the
+whole slot goes. The answer names what went: `{"ok":true,"container","slot","left",
+"removed":{"ref_id","code","count","plus"}}` (with `character`/`account`/`guild`, `source`).
+
+In the world, a bag slot taken whole reaches the player as the server's own item removal
+(0xB034 type 0x0F, MEASURED); part of a stack sends the bag again (OURS). A worn item comes off as
+an unequip does (the worn list, 0x3039 to the zone, the stats again). Refused: a bag item while
+the character trades (409 `trading`), a pet's summon item while the pet is out (409 `pet_out`),
+the job suit while the job mode is on (409 `job_mode`).
+
+**Storage open during a change.** A guild's storage that a member has open refuses every change
+(409 `storage_in_use`, naming the member): the game refuses the guild's own actions while its
+storage is in use (READ). An account's storage is sent again (its list and gold) to the account's
+character in the world after every give or take, open or not (`refreshed: 1`, OURS); what the
+game does then is OPEN.
+
+### Changing a guild: `PATCH /v1/guilds/{guild}` (`guilds.write`)
+
+```json
+{"name":"Pumas", "notice":{"title":"Raid","body":"At nine"}, "level":{"set":3}, "gp":{"add":500},
+ "storage_gold":{"add":1000}, "request_id":"g-12"}
+```
+
+| Field | Rules |
+|---|---|
+| `name` | The game's guild name rule: 2 to 12 bytes (400), the name filter (409 `name_not_allowed`), not another guild's in any case (409 `name_taken`). |
+| `notice` | `title` 1 to 128 bytes, `body` 1 to 2048, neither with `'` or `"` (the game drops such a notice). |
+| `level` | 1 to 5. A level down is refused while the guild has more members than the level holds (409 `too_many_members`) or an item in a storage slot the level does not keep (409 `storage_over_capacity`). |
+| `gp` | 0 to 4294967295. |
+| `storage_gold` | 0 up; a decrease is `items.take`'s (403). Refused while a member has the storage open (409 `storage_in_use`). |
+
+The members in the world are sent the guild's changed fields (0x38F5 type 5: name, level, GP,
+notice), a new name also as every member's guild line again, and the union's record (0x3102) to
+a union guild's members. Answer: `{"ok":true,"guild":{"id","name"},"values":{...},"changes":[...],
+"told": members in the world}`.
+
+### Managing a guild (`guilds.manage`, off by default)
+
+| Route | Body | The game's path, its refusals |
+|---|---|---|
+| `DELETE /v1/guilds/{guild}/members/{character}` | none (`?request_id=`) | The master's expel: 0x38F5 type 3 to every member in the world (the expelled one too), its guild line dropped, the guild penalty. 409 `is_master` (the master is never expelled; hand the guild over first), `not_member`, `storage_in_use` (the member has the storage open), `vote_running` (the member is on a running vote's list). |
+| `POST /v1/guilds/{guild}/master` | `{"character":"Name"}` | The master's hand-over: the members' new classes and rights (0x38F5 type 0x16). 409 `already_master`, `not_member`, `vote_running` (a master-release vote runs). |
+| `DELETE /v1/guilds/{guild}` | none | The master's disband: out of its union, the storage dropped, 0x38F5 disbanded to every member, the master's penalty. 409 `at_war` and `storage_in_use` (READ: the game refuses a disband at war and while the storage is in use). |
+
+Answers: `{"ok":true,"op":"kick"|"master"|"disband","guild":{"id","name"},"told",...}` with
+`character`, `from`/`to`, or `members` and `union_id`. A disband retried with its `request_id`
+after the guild is gone answers the first answer.
+
+### Managing a union (`unions.manage`, off by default)
+
+| Route | Body | What happens |
+|---|---|---|
+| `DELETE /v1/unions/{id}/guilds/{guild}` | none | The leader's expel of a guild: 0x38F5 type 0x12 to the union as it was; fewer than two guilds left breaks the union (`broken: true`). 409 `not_in_union`, and `union_leader_guild` for the leading guild (the game has it leave only by breaking the union: disband the union instead). |
+| `POST /v1/unions/{id}/leader` | `{"guild": id or "Name"}` | OURS: the game has no leader change (READ: the leader leaving breaks the union). The guild takes the leading slot, the old leader its slot; every member of every union guild is sent the union's record again (0x3102) and its guild line. 409 `not_in_union`, `already_leader`. |
+| `DELETE /v1/unions/{id}` | none | The union broken: 0x38F5 type 0x12 broken to every member of its guilds, their guild lines again. 404 when there is no such union. |
+
+Answer: `{"ok":true,"op","union_id","broken","guilds":[{"id","name"}],...}` with `guild` or
+`from`/`to`.
+
+### The refusals
+
+| Code | Route | Meaning |
+|---|---|---|
+| `trading` | character gold, bag and equipment takes | the character is in a trade |
+| `pet_out`, `job_mode` | bag and job slot takes | the summon item of a pet that is out; the job suit in job mode |
+| `not_enough`, `not_enough_gold` | takes | the slot or the storage holds less |
+| `position_not_kept` | character position | an offline character's place is not kept on this server |
+| `no_such_place` | character position | a dungeon or region this server does not serve |
+| `gold_changed` | character, guild | the gold changed between the check and the write; nothing changed |
+| `storage_full`, `no_storage`, `not_storable` | gives | no room; a guild below level 2; an item a guild storage does not hold |
+| `storage_in_use` | guild storage, guild patch, kick, disband | a member has the guild storage open |
+| `name_taken`, `name_not_allowed` | guild name | another guild's name; the name filter |
+| `too_many_members`, `storage_over_capacity` | guild level down | the members or the storage do not fit the level |
+| `is_master`, `already_master`, `not_member`, `vote_running`, `at_war` | guild management | as the game refuses |
+| `not_in_union`, `union_leader_guild`, `already_leader` | union management | as above |
+
 ## Events (round 908)
 
 The server keeps a feed of what it refuses and enforces on its own, for a tool's panel to show:
@@ -548,6 +737,20 @@ The game's own facts, each published at the one place the game decides it:
 | `stall_sold` | A stall sold an item. | `stall`, `stall_network` (bought through the stall network) | `seller`, `buyer`, `item` (with `count`), `price` (what the buyer paid). |
 | `plus_reached` | A reinforce succeeded and the item's plus is `-events-plus-min` or higher. | `reinforce` | `character`, `account`, `item` (the plus it reached; `adv_elixir` is the advanced elixir's plus the item carries, 0 for none). A failure, or a success below the threshold, makes none. |
 | `level_up` | A character gained a level. | `level` | `character`, `account`, `from`, `to`. One event per level-up the client is sent: a gain of several levels at once (a big kill, a GM's `/level`) is one event with `from` and `to` apart by more than one. |
+
+Round 924's kinds, one for each write that changed something (each has `by` and, when given,
+`request_id`; a duplicate makes none):
+
+| `kind` | When | `code` | Other fields |
+|---|---|---|---|
+| `character_changed` | `PATCH /v1/characters/{name}` changed a value. | `api` | `character`, `account`, `source` (`live`, `stored`), `changes` (`[{"field","from","to"}]`). |
+| `item_taken` | An item left a character's bag or equipment. | `api` | `character`, `account`, `container` (`inventory`, `equipment`, `job_slot`), `slot`, `item` (with `count`), `source`. |
+| `storage_changed` | An item or gold went into or out of a storage. | `api` | `action` (`give`, `take`), `container` (`storage`, `guild_storage`), `account` or `guild` (`{"id","name"}`), `item` and `slot`, or `gold` (negative for a take). |
+| `guild_changed` | `PATCH /v1/guilds/{guild}` changed a value. | `api` | `guild`, `changes`. |
+| `guild_member_kicked` | A member was expelled. | `api` | `guild`, `character`. |
+| `guild_master_changed` | The master changed. | `api` | `guild`, `changes` (`master` from, to). |
+| `guild_disbanded` | A guild was disbanded. | `api` | `guild`, `union_id` (the union it left, 0 for none). |
+| `union_changed` | A union changed. | `guild_removed`, `leader_changed`, `disbanded` | `union_id`, `guild` (the guild put out, or the new leader), `changes` (`leader`). |
 
 None of these kinds is rate limited: each is one fact of play, and the ring's size is the bound
 (see "Sizing the ring"). A tool that needs fewer filters them itself.
@@ -716,6 +919,10 @@ expose the port to the internet.
 - **What a panel usually reads** (round 923): `GET /v1/capabilities` first, to hide what this
   server does not offer; `GET /v1/characters?q=` to find a player online or not; then the
   character, its items, its account's storage, its guild and union ("Reads").
+- **Admin changes** (round 924): `GET /v1/capabilities` says which write groups are on; the
+  destructive ones (`items.take`, `guilds.manage`, `unions.manage`) are off until the operator
+  names them in `control_enabled_routes`. Send a `request_id` with each write (`?request_id=`
+  on a DELETE) and show the answer's `changes` or `removed` ("Writes").
 - **Errors**: retry only on 500 or 503, with the same `request_id`. A 409 is a final answer from
   the game's rules. Show its message to the operator as it is.
 
@@ -739,6 +946,11 @@ curl -sS -H "$H" 'http://127.0.0.1:9470/v1/characters?q=ari&limit=20'
 curl -sS -H "$H" http://127.0.0.1:9470/v1/characters/Aria/items
 curl -sS -H "$H" http://127.0.0.1:9470/v1/accounts/alice/storage
 curl -sS -H "$H" http://127.0.0.1:9470/v1/guilds/Lions
+curl -sS -H "$H" -X PATCH  -d '{"level":{"set":40},"gold":{"add":100000},"request_id":"fix-1"}' http://127.0.0.1:9470/v1/characters/Aria
+curl -sS -H "$H" -X PATCH  -d '{"position":"town"}' http://127.0.0.1:9470/v1/characters/Aria
+curl -sS -H "$H" -X POST   -d '{"gold":5000,"request_id":"refund-7"}' http://127.0.0.1:9470/v1/accounts/alice/storage/items
+curl -sS -H "$H" -X DELETE 'http://127.0.0.1:9470/v1/characters/Aria/items/inventory/14?count=2&request_id=ticket-3'
+curl -sS -H "$H" -X PATCH  -d '{"notice":{"title":"Welcome","body":"Raid at nine"}}' http://127.0.0.1:9470/v1/guilds/Lions
 ```
 
 ## Limits
@@ -751,6 +963,11 @@ curl -sS -H "$H" http://127.0.0.1:9470/v1/guilds/Lions
   `message` and `items` reach only characters on this process (404 otherwise); `silk` changes
   any account, but tells only a character on this process at once (another one sees it at its
   next balance push).
+- **Writes on one process (OPEN).** Round 924's writes change a character in the world only on
+  this process; one in the world on another process is changed in its stores as an offline one
+  is (`source: stored`), and that process does not see the change until the character enters
+  again (it may write its own values over it first).
+  Run the API on the process players enter through.
 - **No offline item delivery (OPEN).** `POST /v1/items` needs the character in the world; a
   delivery chest for offline characters is not built.
 - **The feed is in memory.** A restart empties it, and a reader learns that from `boot`.

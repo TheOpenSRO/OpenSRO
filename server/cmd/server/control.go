@@ -154,6 +154,8 @@ func startControl(ctx context.Context, tokens []control.Token, st *control.State
 		GiveItem:    session.ControlGiveItem(hub, gmDeps.Inv, gmDeps.Items),
 		// Round 923: the read routes (internal/control/reads.go).
 		Reads: controlReads,
+		// Round 924: the write routes (internal/control/writes924.go).
+		Writes: controlWrites,
 	}, st)
 	if err != nil {
 		return err

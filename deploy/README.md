@@ -1841,6 +1841,7 @@ The full reference, with every endpoint, error and field, is `docs/CONTROL_API.m
 | `-control-events-size` | `OPENSRO_CONTROL_EVENTS_SIZE` | `10000` | how many of the newest events `GET /v1/events` keeps in memory (round 908), 1 to 1,000,000. Since round 921 the feed also carries the game's own facts; a busy server wants 50,000 or more (about 0.5 KiB each held). |
 | `-events-plus-min` | `OPENSRO_EVENTS_PLUS_MIN` | `5` | the lowest plus a successful reinforce reports as a `plus_reached` event (round 921), 1 to 250. A bad value stops the server (exit 2). |
 | `-control-disabled-routes` | `OPENSRO_CONTROL_DISABLED_ROUTES` | empty (none) | optional route groups to turn off (round 923), e.g. `characters.read,storage.read`; their routes answer 403. Live as the setting `control_disabled_routes`. |
+| `-control-enabled-routes` | `OPENSRO_CONTROL_ENABLED_ROUTES` | empty (none) | the off-by-default route groups to turn on (round 924): `items.take`, `guilds.manage`, `unions.manage`; e.g. `items.take`. `-control-disabled-routes` wins. Live as the setting `control_enabled_routes`. |
 
 ```sh
 umask 077; printf 'panel:%s\n' "$(openssl rand -hex 32)" > /etc/opensro/control-tokens

@@ -66,6 +66,7 @@ type fixture923 struct {
 	union  int64
 	live   map[int64]LiveCharacter
 	online []Player
+	guilds *guild.MemStore // round 924
 }
 
 // row is a character's stored row.
@@ -88,6 +89,13 @@ func must(t *testing.T, err error) {
 // Tigers), Cyra (carol, offline, in Lions), seven Pager characters
 // (pager); Lions and Tigers are one union, Lions leading.
 func newFixture923(t *testing.T, reads bool) *fixture923 {
+	t.Helper()
+	return newFixture923With(t, reads, nil)
+}
+
+// newFixture923With is newFixture923 with tweak's changes to the Deps
+// (round 924: the write hooks, an event log).
+func newFixture923With(t *testing.T, reads bool, tweak func(*fixture923, *Deps)) *fixture923 {
 	t.Helper()
 	settings.Reset()
 	t.Cleanup(settings.Reset)
@@ -194,6 +202,7 @@ func newFixture923(t *testing.T, reads bool) *fixture923 {
 	must(t, gold.AddGold(ctx, lions.ID, 9999))
 	must(t, chest.AddItemInstance(ctx, lions.ID, item923Potion, 7, inventory.Instance{Durability: -1}))
 	f.ids["Lions"], f.ids["Tigers"] = lions.ID, tigers.ID
+	f.guilds = guilds
 
 	// Aria is online, somewhere else than her row says, her MP spent.
 	f.live[aria] = LiveCharacter{Zone: "jangan", Region: 25000, X: 111.5, Y: 2, Z: 222.25, Level: 12, MP: 50, HasMP: true}
@@ -215,6 +224,9 @@ func newFixture923(t *testing.T, reads bool) *fixture923 {
 			accounts: accID}
 		deps.GM = &gm.Deps{Chars: f.chars, AccountLookup: f.accs, Punishments: f.accs, Silk: f.accs}
 		deps.Message, deps.ServerName, deps.SilkChanged, deps.GiveItem = game.message, "TestShard", game.silkChanged, game.give
+	}
+	if tweak != nil {
+		tweak(f, &deps)
 	}
 	srv, err := New(Config{Tokens: tokens, Logger: logger}, deps, nil)
 	must(t, err)
@@ -276,8 +288,9 @@ func TestControl923Capabilities(t *testing.T) {
 			t.Errorf("round 921's %s: %v", g, routes[g])
 		}
 	}
-	if len(routes) != 8 {
-		t.Errorf("%d groups, want 8: %v", len(routes), routes)
+	// Round 924's six write groups are listed too (false here: no hooks).
+	if len(routes) != 14 {
+		t.Errorf("%d groups, want 14: %v", len(routes), routes)
 	}
 	if _, err := settings.Update(func(s *settings.Settings) {
 		s.ControlDisabledRoutes = settings.RouteList("characters.read", "STORAGE.read")

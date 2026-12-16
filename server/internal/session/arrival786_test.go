@@ -740,10 +740,12 @@ func TestRound786EveryRelocationGoesThroughWarpVia(t *testing.T) {
 		"Relocate":       {"handleUnstuck", "moveBySkill"},
 		"warpTo":         {"handleChangeZone"},
 		"warpHome": {"returnAfterKill:death: respawn after a kill", "returnToPoint:death: return point", "complete:return scroll",
-			"skillReset:skill reset scroll"}, // round 838, servicescroll.go
+			"skillReset:skill reset scroll", // round 838, servicescroll.go
+			"tellCharacter:control api"},    // round 924, control924.go: PATCH position "town"
 		"warpVia": {"handleUnstuck:/unstuck", "use:gate teleport", "walkIn:walk-in teleport", "complete:reverse return scroll",
 			"warpHome", "warpTo:zone change", "GMCommandHandler", "GMCommandHandler", // round 854: /goto <zone> too
-			"handleRecallAnswer:guild recall"}, // round 844 lane G part 2, guildrecall.go
+			"handleRecallAnswer:guild recall", // round 844 lane G part 2, guildrecall.go
+			"tellCharacter:control api"},      // round 924, control924.go: PATCH position
 	}
 	for k, w := range want {
 		g := append([]string(nil), got[k]...)

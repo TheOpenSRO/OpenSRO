@@ -129,6 +129,9 @@ type Deps struct {
 	// Reads are the read routes' stores and the live hook (round 923,
 	// reads.go); nil turns those routes off.
 	Reads *Reads
+	// Writes are the write routes' game hooks (round 924, writes924.go);
+	// nil, or a nil hook, turns its routes off (503, capabilities false).
+	Writes *Writes
 }
 
 // Config is the listener's.
@@ -198,8 +201,29 @@ func (s *Server) routes() {
 	add("/v1/message", endpoint{http.MethodPost: {"message", s.message}})
 	add("/v1/silk", endpoint{http.MethodPost: {"silk", s.silk}})
 	add("/v1/items", endpoint{http.MethodPost: {"items", s.items}})
-	s.routes923(add)
+	s.routesAll(add)
 	s.mux.Handle("/", s.serve(nil))
+}
+
+// endpointsByPath collects a round's endpoints by path, so a path that one
+// round reads and another writes is registered once with every method.
+type endpointsByPath map[string]endpoint
+
+func (s *Server) routesAll(add func(string, endpoint)) {
+	all := endpointsByPath{}
+	merge := func(path string, e endpoint) {
+		if all[path] == nil {
+			all[path] = endpoint{}
+		}
+		for m, h := range e {
+			all[path][m] = h
+		}
+	}
+	s.routes923(merge)
+	s.routes924(merge)
+	for path, e := range all {
+		add(path, e)
+	}
 }
 
 // Handler is the API's http.Handler (tests serve it on httptest).
@@ -296,8 +320,9 @@ func (s *Server) serve(e endpoint) http.Handler {
 		}
 		c.who = tok
 		// An optional group the operator turned off (round 923,
-		// capabilities.go) answers 403, whatever the method.
-		if g := groupByPattern[r.Pattern]; g != nil && groupDisabled(g.name) {
+		// capabilities.go) answers 403, whatever the method; round 924: a
+		// path's writing method answers for its own group.
+		if g := groupFor(r.Method, r.Pattern); g != nil && groupDisabled(g.name) {
 			writeError(w, disabledRoute(g.name).(*apiError))
 			metrics.ControlRequest(g.name, "disabled")
 			return

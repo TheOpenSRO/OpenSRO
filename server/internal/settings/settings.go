@@ -175,6 +175,10 @@ type Settings struct {
 	// ControlDisabledRoutes are the control API's optional route groups the
 	// operator turned off (round 923, OURS; control923.go). Empty by default.
 	ControlDisabledRoutes List
+	// ControlEnabledRoutes are the control API's off-by-default route groups
+	// the operator turned on (round 924, OURS; control924.go). Empty by
+	// default: those groups stay off. ControlDisabledRoutes wins.
+	ControlEnabledRoutes List
 }
 
 // Default is every setting at today's behaviour.
@@ -280,6 +284,7 @@ func (s Settings) Validate() error {
 		intOK("max bots per ip", s.MaxBotsPerIP, 0, MaxMaxPlayers),
 		operatorOK(s),
 		routeListOK(s.ControlDisabledRoutes),
+		routeListOKAs("control enabled routes", s.ControlEnabledRoutes),
 	)
 	return errors.Join(errs...)
 }

@@ -22,11 +22,15 @@ import (
 
 // routeGroup is one optional group: its name, the mux patterns it serves
 // (exactly as registered) and, when its answers need deps, whether they are
-// wired.
+// wired. Round 924: a pattern may name its method ("PATCH /v1/guilds/{guild}"):
+// a path one group reads and another writes is the writing group's for that
+// method alone. offByDefault is a group that is off until the operator names
+// it in control_enabled_routes (the destructive writes).
 type routeGroup struct {
-	name     string
-	patterns []string
-	ready    func(*Server) bool
+	name         string
+	patterns     []string
+	ready        func(*Server) bool
+	offByDefault bool
 }
 
 var routeGroups = []routeGroup{
@@ -50,9 +54,29 @@ var routeGroups = []routeGroup{
 		ready: func(s *Server) bool { return s.reads().Guilds != nil }},
 	{name: "unions.read", patterns: []string{"/v1/unions", "/v1/unions/{id}"},
 		ready: func(s *Server) bool { return s.reads().Guilds != nil }},
+	// Round 924: the writes (writes924.go). On by default: the changes that
+	// give or set. Off by default (control_enabled_routes turns them on):
+	// the destructive ones -- taking items and gold, kicking a member,
+	// changing a master, disbanding a guild, and the union's.
+	{name: "characters.write", patterns: []string{"PATCH /v1/characters/{name}"},
+		ready: func(s *Server) bool { return s.writes().Character != nil && s.reads().Characters != nil }},
+	{name: "storage.write", patterns: []string{"POST /v1/accounts/{name}/storage/items", "POST /v1/guilds/{guild}/storage/items"},
+		ready: func(s *Server) bool { return s.writes().StorageGive != nil }},
+	{name: "guilds.write", patterns: []string{"PATCH /v1/guilds/{guild}"},
+		ready: func(s *Server) bool { return s.writes().Guild != nil && s.reads().Guilds != nil }},
+	{name: "items.take", offByDefault: true, patterns: []string{"DELETE /v1/characters/{name}/items/{bag}/{slot}",
+		"DELETE /v1/accounts/{name}/storage/items/{slot}", "DELETE /v1/guilds/{guild}/storage/items/{slot}"},
+		ready: func(s *Server) bool { return s.writes().TakeItem != nil && s.reads().Characters != nil }},
+	{name: "guilds.manage", offByDefault: true, patterns: []string{"DELETE /v1/guilds/{guild}/members/{character}",
+		"POST /v1/guilds/{guild}/master", "DELETE /v1/guilds/{guild}"},
+		ready: func(s *Server) bool { return s.writes().GuildManage != nil && s.reads().Guilds != nil }},
+	{name: "unions.manage", offByDefault: true, patterns: []string{"DELETE /v1/unions/{id}/guilds/{guild}",
+		"POST /v1/unions/{id}/leader", "DELETE /v1/unions/{id}"},
+		ready: func(s *Server) bool { return s.writes().UnionManage != nil && s.reads().Guilds != nil }},
 }
 
-// groupByPattern is each pattern's group.
+// groupByPattern is each pattern's group: "METHOD /path" for a pattern that
+// names its method, else the path alone (every method).
 var groupByPattern = func() map[string]*routeGroup {
 	m := map[string]*routeGroup{}
 	for i := range routeGroups {
@@ -63,6 +87,34 @@ var groupByPattern = func() map[string]*routeGroup {
 	return m
 }()
 
+// groupFor is the group of a request on mux pattern: its method's when one
+// names it, else the path's.
+func groupFor(method, pattern string) *routeGroup {
+	if g := groupByPattern[method+" "+pattern]; g != nil {
+		return g
+	}
+	return groupByPattern[pattern]
+}
+
+// groupNamed is the group called name, nil when there is none.
+func groupNamed(name string) *routeGroup {
+	for i := range routeGroups {
+		if routeGroups[i].name == name {
+			return &routeGroups[i]
+		}
+	}
+	return nil
+}
+
+// splitPattern is a group pattern's method (GET when it names none) and
+// path.
+func splitPattern(p string) (method, path string) {
+	if m, rest, ok := strings.Cut(p, " "); ok {
+		return m, rest
+	}
+	return http.MethodGet, p
+}
+
 func init() {
 	names := make([]string, len(routeGroups))
 	for i, g := range routeGroups {
@@ -71,18 +123,32 @@ func init() {
 	settings.SetRouteGroups(names)
 }
 
-// groupDisabled reports a group the setting turns off.
-func groupDisabled(name string) bool { return settings.Get().ControlDisabledRoutes.Has(name) }
+// groupDisabled reports a group that is off by the settings: named in
+// control_disabled_routes, or off by default (round 924) and not named in
+// control_enabled_routes. control_disabled_routes wins over
+// control_enabled_routes.
+func groupDisabled(name string) bool {
+	set := settings.Get()
+	if set.ControlDisabledRoutes.Has(name) {
+		return true
+	}
+	if g := groupNamed(name); g != nil && g.offByDefault {
+		return !set.ControlEnabledRoutes.Has(name)
+	}
+	return false
+}
 
 // offered reports whether this build serves every pattern of g.
 func (s *Server) offered(g *routeGroup) bool {
 	for _, p := range g.patterns {
-		probe := strings.NewReplacer("{name}", "x", "{guild}", "1", "{id}", "1").Replace(p)
-		req, err := http.NewRequest(http.MethodGet, probe, nil)
+		method, path := splitPattern(p)
+		probe := strings.NewReplacer("{name}", "x", "{guild}", "1", "{id}", "1", "{bag}", "inventory", "{slot}", "1",
+			"{character}", "x").Replace(path)
+		req, err := http.NewRequest(method, probe, nil)
 		if err != nil {
 			return false
 		}
-		if _, pat := s.mux.Handler(req); pat != p {
+		if _, pat := s.mux.Handler(req); pat != path {
 			return false
 		}
 	}
@@ -95,23 +161,67 @@ func (s *Server) groupOn(g *routeGroup) bool {
 	return s.offered(g) && !groupDisabled(g.name) && (g.ready == nil || g.ready(s))
 }
 
-// disabledRoute is the answer for a route of a group the setting turns off.
+// groupState is a group's state as the capabilities name it: "on", "disabled"
+// (control_disabled_routes), "off_by_default" (not in control_enabled_routes),
+// or "unavailable" (this server has not wired what it needs).
+func (s *Server) groupState(g *routeGroup) string {
+	set := settings.Get()
+	switch {
+	case set.ControlDisabledRoutes.Has(g.name):
+		return "disabled"
+	case g.offByDefault && !set.ControlEnabledRoutes.Has(g.name):
+		return "off_by_default"
+	case !s.offered(g) || (g.ready != nil && !g.ready(s)):
+		return "unavailable"
+	}
+	return "on"
+}
+
+// disabledRoute is the answer for a route of a group the settings turn off.
 func disabledRoute(group string) error {
+	if g := groupNamed(group); g != nil && g.offByDefault && !settings.Get().ControlDisabledRoutes.Has(group) {
+		return &apiError{http.StatusForbidden, "disabled",
+			"the " + group + " routes are off by default; an operator turns them on with control_enabled_routes"}
+	}
 	return &apiError{http.StatusForbidden, "disabled",
 		"the " + group + " routes are turned off on this server (control_disabled_routes)"}
+}
+
+// GroupJSON is one group in GET /v1/capabilities' "groups" (round 924).
+type GroupJSON struct {
+	On bool `json:"on"`
+	// Default is "on" or "off": whether the group answers on a server whose
+	// operator named it nowhere.
+	Default string `json:"default"`
+	// State is on, disabled, off_by_default or unavailable (groupState).
+	State string `json:"state"`
 }
 
 // capabilities is GET /v1/capabilities.
 func (s *Server) capabilities(c *call) error {
 	routes := make(map[string]bool, len(routeGroups))
+	groups := make(map[string]GroupJSON, len(routeGroups))
 	for i := range routeGroups {
-		routes[routeGroups[i].name] = s.groupOn(&routeGroups[i])
+		g := &routeGroups[i]
+		routes[g.name] = s.groupOn(g)
+		def := "on"
+		if g.offByDefault {
+			def = "off"
+		}
+		groups[g.name] = GroupJSON{On: routes[g.name], Default: def, State: s.groupState(g)}
 	}
-	disabled := settings.Get().ControlDisabledRoutes.Entries()
+	set := settings.Get()
+	disabled := set.ControlDisabledRoutes.Entries()
 	if disabled == nil {
 		disabled = []string{}
 	}
 	slices.Sort(disabled)
-	writeJSON(c.w, http.StatusOK, map[string]any{"api": "v1", "version": s.deps.Version, "routes": routes, "disabled": disabled})
+	enabled := set.ControlEnabledRoutes.Entries()
+	if enabled == nil {
+		enabled = []string{}
+	}
+	slices.Sort(enabled)
+	writeJSON(c.w, http.StatusOK, map[string]any{"api": "v1", "version": s.deps.Version, "routes": routes, "groups": groups,
+		"disabled": disabled, "enabled": enabled})
 	return nil
 }
