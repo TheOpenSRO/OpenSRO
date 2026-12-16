@@ -563,8 +563,10 @@ func TestRename950SQLAllOrNothing(t *testing.T) {
 	if taken, _ := chars.NameTaken(ctx, "DORA950"); !taken {
 		t.Fatal("the old name was freed")
 	}
-	if retired, _ := chars.RetiredNames(ctx, dora.ID); fmt.Sprint(retired) != "[Dora950]" {
-		t.Fatalf("retired %v", retired)
+	var retired string
+	if err := db.QueryRow(`SELECT string_agg(name, ',') FROM character_retired_names WHERE character_id = $1`, dora.ID).
+		Scan(&retired); err != nil || retired != "Dora950" {
+		t.Fatalf("retired %q %v", retired, err)
 	}
 	if _, err := chars.CreateCharacter(ctx, 3, character.NewCharacter{Name: "dora950"}); !errors.Is(err, character.ErrNameTaken) {
 		t.Fatalf("a create under the retired name: %v", err)

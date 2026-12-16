@@ -73,22 +73,3 @@ func nameRetired(ctx context.Context, q txn.Querier, name string) (bool, error) 
 	}
 	return retired, nil
 }
-
-// RetiredNames lists the names characterID gave up, oldest first.
-func (s *SQLStore) RetiredNames(ctx context.Context, characterID int64) ([]string, error) {
-	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx,
-		`SELECT name FROM character_retired_names WHERE character_id = $1 ORDER BY retired_at, name`, characterID)
-	if err != nil {
-		return nil, fmt.Errorf("character: listing retired names: %w", err)
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			return nil, err
-		}
-		out = append(out, n)
-	}
-	return out, rows.Err()
-}

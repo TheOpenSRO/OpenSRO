@@ -234,6 +234,7 @@ var cleanupRefs = []ownerRef{
 	{"character_saved_locations", "character_id", false}, // round 838, the special scroll's slots
 	{"mall_lottery", "character_id", false},              // round 838, the Silk Lottery's entries
 	{"skill_jobs", "character_id", false},                // round 838, the item skill jobs
+	{"character_retired_names", "character_id", false},   // round 950, a bot's renamed-away names
 	{inventory.WarehouseTable, "account_id", true},
 	{"character_locks", "account_id", true},        // round 788, the account PIN
 	{"character_lock_devices", "account_id", true}, // round 788, its remembered PCs
