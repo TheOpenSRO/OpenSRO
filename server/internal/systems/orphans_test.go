@@ -43,6 +43,10 @@ const decodeSurfaceNote = "Decode* in internal/session is the wire-decoding surf
 // with the reason. An entry here is a claim that the code is knowledge rather
 // than a gap -- the same contract as unwired_test.go's parked list.
 var knownOrphans = map[string]string{
+	// Round 949: the UI hook's report (0x0145) is the client's message
+	// (client/scripts/net/ui_hook_net.gd writes it); the server only reads
+	// it (DecodeReport). EncodeReport states the layout in Go for the tests.
+	"EncodeReport": "round 949: uihook.EncodeReport is the client's 0x0145 stated in Go; the Godot client writes it, the server's tests use it.",
 	// Round 906: the control API.
 	"Unwrap":     "round 906: control.stateWriteError.Unwrap is the errors package's interface (errors.Is / errors.As call it), so no Go code names it.",
 	"FieldNames": "round 906: settings.FieldNames is the registry's field names in their stable order, for a tool or test that lists them; the API answers with Fields().",

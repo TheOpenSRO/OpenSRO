@@ -240,7 +240,14 @@ var (
 			"chat_dropped, trade_refused, rule_refused, muted, unmuted, trade_banned, trade_unbanned, banned, unbanned.", "kind")
 	controlEventsSuppressed = factory.counterVec("control_events_suppressed_total",
 		"Events the feed's rate limit held back (one a key a minute: a muted player's every line, a refused login's retries), by kind.", "kind")
+	uiReportsDropped = factory.counterVec("ui_reports_dropped_total",
+		"What a player pressed in the UI hook's menu and windows that did not reach the feed (round 949), by reason: rate (over "+
+			"the reports a second), unreadable, unknown (a window, button or entry the player does not have), unsupported, not_in_world.", "reason")
 )
+
+// UIReportDropped counts a UI hook report that did not reach the feed
+// (round 949, session/ui949.go).
+func UIReportDropped(reason string) { uiReportsDropped.WithLabelValues(reason).Inc() }
 
 // ControlEvent counts one event put in the feed.
 func ControlEvent(kind string) { controlEvents.WithLabelValues(kind).Inc() }

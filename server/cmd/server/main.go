@@ -2959,6 +2959,9 @@ func main() {
 		// policy (session/bot.go; the registry's bot_policy and
 		// max_bots_per_ip, read on every hello).
 		session.BotHelloHandler(botSessions, session.LiveBotRules, logger),
+		// Round 949 (OURS): the UI hook's hello and the player's reports
+		// (session/ui949.go, docs/protocol/ui_hook.md).
+		session.UIHandler(hub, logger),
 		// Round 910 (OURS): the view's spawns again, for a client whose bot
 		// bridge has just let a program attach (session/viewagain.go): the
 		// asking session only, at most once per ViewAgainInterval.

@@ -88,6 +88,9 @@ type Player struct {
 	JobSuit   string `json:"job_suit"`
 	PKState   string `json:"pk_state"`
 	Berserk   bool   `json:"berserk"`
+	// UI (round 949, ui949.go) is whether the character's client can show
+	// the UI hook's menu, windows and HUD lines.
+	UI bool `json:"ui"`
 }
 
 // Deps is what the API reaches the server through. Every field but GM may
@@ -148,6 +151,9 @@ type Deps struct {
 	// Regions are the region reads' game side (round 936, regions936.go);
 	// nil turns them off.
 	Regions *Regions
+	// UI is the UI hook's game side (round 949, ui949.go); nil turns its
+	// routes off.
+	UI *UI
 }
 
 // Config is the listener's.
@@ -238,6 +244,7 @@ func (s *Server) routesAll(add func(string, endpoint)) {
 	s.routes923(merge)
 	s.routes924(merge)
 	s.routes936(merge)
+	s.routes949(merge)
 	for path, e := range all {
 		add(path, e)
 	}

@@ -85,6 +85,13 @@ const (
 	KindGuildMasterChanged = "guild_master_changed"
 	KindGuildDisbanded     = "guild_disbanded"
 	KindUnionChanged       = "union_changed"
+
+	// Round 949: what a player did in the UI hook's menu and windows
+	// (internal/session/ui949.go): a menu entry picked, a window's button
+	// pressed (with its inputs and picked rows), a window closed.
+	KindUIMenu   = "ui_menu"
+	KindUIAction = "ui_action"
+	KindUIClosed = "ui_closed"
 )
 
 // Kinds lists every kind, in the documentation's order.
@@ -93,7 +100,8 @@ var Kinds = []string{KindLoginRefused, KindKicked, KindChatDropped, KindTradeRef
 	KindMessageSent, KindSilkGranted, KindItemGranted,
 	KindUniqueSpawned, KindUniqueKilled, KindPvPKill, KindExchangeDone, KindStallSold, KindPlusReached, KindLevelUp,
 	KindCharacterChanged, KindItemTaken, KindStorageChanged, KindGuildChanged, KindGuildMemberKicked,
-	KindGuildMasterChanged, KindGuildDisbanded, KindUnionChanged}
+	KindGuildMasterChanged, KindGuildDisbanded, KindUnionChanged,
+	KindUIMenu, KindUIAction, KindUIClosed}
 
 // By's values for what nobody did by hand.
 const (
@@ -240,6 +248,17 @@ type Event struct {
 	// Destination is where a refused teleport would have arrived (round
 	// 936, a scoped rule's rule_refused).
 	Destination *Destination `json:"destination,omitempty"`
+
+	// Round 949 (the UI hook). Entry is a ui_menu's entry id; Window a
+	// ui_action's or ui_closed's window id, Button a ui_action's button id.
+	// Inputs are the window's text inputs as the player left them (id ->
+	// text, each cut to its input's max) and Picks its picked rows (id ->
+	// row from 0); only ids the window has, so both are bounded by it.
+	Entry  string            `json:"entry,omitempty"`
+	Window string            `json:"window,omitempty"`
+	Button string            `json:"button,omitempty"`
+	Inputs map[string]string `json:"inputs,omitempty"`
+	Picks  map[string]int    `json:"picks,omitempty"`
 }
 
 // Destination is a teleport's arrival (round 936): the zone label the

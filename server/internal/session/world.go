@@ -1860,6 +1860,9 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	mallAfterEnter(ctx, sess)
 	// Round 837 (OURS): an account's login notice (loginnotice.go).
 	loginNoticeAfterEnter(sess, owned.Name)
+	// Round 949 (OURS): the UI hook's menu, to a client that can show it
+	// (ui949.go); nothing without a tool's menu.
+	uiAfterEnter(sess)
 	// Round 838 (OURS): its own plate colours and the resets' lines.
 	serviceAfterEnter(sess, owned)
 	// Round 838: its own title (retail's 0x3013 HwanLevel; OURS 0x30DF).
