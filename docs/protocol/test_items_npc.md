@@ -91,7 +91,7 @@ tabs a line, and the client has no page spin. So three lines, split by gender (a
 
 | # | Store line | Tabs |
 |---|---|---|
-| 9 | Purchase Avatars (Men) | Hat · Dress · Attachment (`UIIT_STT_SILKMALL_HAT/_DRESS/_ATTACH`, the grant window's own keys, READ) -- each the first 30 by id of the item mall family (`ITEM_MALL_AVATAR_`, 64..93 rows per kind and gender, MEASURED) · Devil's Spirit (all 13) |
+| 9 | Purchase Avatars (Men) | Hat · Dress · Attachment (`UIIT_STT_SILKMALL_HAT/_DRESS/_ATTACH`, the grant window's own keys, READ) -- each 30 of the item mall family (the newest 30 by id since round 929, below; the first 30 before) (`ITEM_MALL_AVATAR_`, 64..93 rows per kind and gender, MEASURED) · Devil's Spirit (all 13) |
 | 10 | Purchase Avatars (Women) | the same for women |
 | 11 | Purchase Avatar Flags and Devil's Spirit Extensions | Flag (Men) 20 · Flag (Women) 20 · Extension (3/3/13/16, the Nasrun extension) |
 
@@ -113,6 +113,15 @@ cannot take is its `(+n dropped)`). On the box's archive plus `z_akatsuki.pk3` (
 78903, 78902 + 78904), then 2015_NEW_ARABIA, ADMIRAL_2017, 2016_REDHOOD, 2015_FOX ...; about 40 sets
 a gender are listed and 122 items a gender are left to `/give`. An archive without the pack simply
 starts at its own newest set.
+
+**Round 929: the hat, dress and attachment tabs list newest first (OURS).** A user-made avatar pack
+added four dresses (one for each body) at ids past the retail table's, with no hat of their set. By id from
+the lowest, the six tabs kept the oldest 30 rows of 64..93 and the pack's dresses were among the
+dropped ones, and a lone dress is not a set, so the Test Items NPC sold none of them (MEASURED, the
+lane server's boot log: `9/2:UIIT_STT_SILKMALL_DRESS=30(+64 dropped)`, the four ids not in its 30).
+A rule may now say `"newest": true` (`Rule.Newest`): its matches by id from the highest. The six
+tabs say it, so what was added last is listed and the oldest rows are left to `/give`, as on the set
+lines. Test: `TestAvatarTabsNewestFirst`; `TestAvatarRules` now expects the highest ids.
 
 The Seal of Nova tabs are labelled with the retail vendors' own keys (`SN_TAB_WEAPON`,
 `SN_TAB_SHIELD`, `SN_TAB_ACCESSORY`, `SN_TAB_HEAVYARMOR[_EU]`, `SN_TAB_LIGHTARMOR[_EU]`,
