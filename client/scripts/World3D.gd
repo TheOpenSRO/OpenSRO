@@ -19619,9 +19619,64 @@ var _qa_equip_bag_spec := OS.get_environment("OPENSRO_QA_EQUIP_BAG")
 ## close (the talk box shut, round 810).
 var _qa_job_spec := OS.get_environment("OPENSRO_QA_JOB")
 
+## Round 947 (QA only): the exchange request box's watcher (xwatch in
+## OPENSRO_QA_JOB) and its probe (xbox).
+var _qa_xwatch_on := false
+var _qa_xwatch_accept := 0
+var _qa_xwatch_up := false
+var _qa_xwatch_n := 0
+var _qa_xwatch_ups := 0
+var _qa_xwatch_snaps := {}
+
+func _qa_xbox_print() -> void:
+	var rb = _hud_panels.exchange_request_box() if _hud_panels != null else null
+	if rb == null:
+		print("QA SOCIAL: tick %d %s exchange box none" % [_qa_tick, Time.get_time_string_from_system(true)])
+		return
+	var rtexts: Array = []
+	for rn in ["GDR_MBIN_STATIC_MESSAGE1", "GDR_MBIN_STATIC_MESSAGE2", "GDR_MBIN_BTN_OK", "GDR_MBIN_BTN_CANCEL"]:
+		var rc = rb.node(rn)
+		var rl: Label = rc as Label if rc is Label else null
+		if rl == null and rc != null:
+			for c in (rc as Node).find_children("*", "Label", true, false):
+				rl = c as Label
+				break
+		rtexts.append(rl.text if rl != null else "-")
+	print("QA SOCIAL: tick %d %s exchange box up %s visible %s rect %s asker %s texts %s" % [_qa_tick,
+		Time.get_time_string_from_system(true), str(rb.name), str(rb.is_visible_in_tree()),
+		str(rb.get_global_rect()), str(rb.get_meta("asker_id", -1)), JSON.stringify(rtexts)])
+
+func _qa_xwatch_step() -> void:
+	var up: bool = _hud_panels != null and _hud_panels.exchange_request_box() != null
+	if up != _qa_xwatch_up:
+		_qa_xwatch_up = up
+		_qa_xwatch_n += 1
+		var tag := "xwatch_%02d_%s" % [_qa_xwatch_n, "up" if up else "gone"]
+		_qa_xwatch_snaps[_qa_tick + 4] = tag
+		print("QA XWATCH: tick %d %s the exchange box %s (%s)" % [_qa_tick, Time.get_time_string_from_system(true),
+			"up" if up else "gone", tag])
+		_qa_xbox_print()
+		if up:
+			_qa_xwatch_ups += 1
+			if _qa_xwatch_ups == _qa_xwatch_accept:
+				var a := _qa_tick + 45
+				_qa_job_spec += ";xans:c1@%d;xstate@%d;xstate@%d;xcancel@%d;xstate@%d" % [a, a + 30, a + 90, a + 150, a + 180]
+				_qa_xwatch_snaps[a + 90] = "xwatch_accepted"
+				_qa_xwatch_snaps[a + 180] = "xwatch_cancelled"
+	if _qa_xwatch_snaps.has(_qa_tick):
+		var sd := OS.get_environment("OPENSRO_QA_SNAP_DIR")
+		if sd != "" and DisplayServer.get_name() != "headless" and is_inside_tree():
+			DirAccess.make_dir_recursive_absolute(sd)
+			var path := "%s/%s.png" % [sd, _qa_xwatch_snaps[_qa_tick]]
+			get_viewport().get_texture().get_image().save_png(path)
+			print("QA XWATCH: tick %d %s snap %s" % [_qa_tick, Time.get_time_string_from_system(true), path])
+		_qa_xwatch_snaps.erase(_qa_tick)
+
 var _qa_job_talked := {}
 
 func _qa_job_step() -> void:
+	if _qa_xwatch_on:
+		_qa_xwatch_step()
 	for step in _qa_job_spec.split(";", false):
 		var at := step.split("@")
 		if at.size() != 2:
@@ -19871,6 +19926,16 @@ func _qa_job_step() -> void:
 		elif what == "xcancel":
 			_hud_panels._exchange().press_cancel()
 			print("QA SOCIAL: tick %d exchange cancel" % _qa_tick)
+		elif what == "xbox":
+			_qa_xbox_print()
+		elif what.begins_with("xwatch"):
+			# Round 947 (QA only): from this tick on, every change of the
+			# exchange request box (up / gone) is printed with the wall
+			# clock and snapped 4 ticks later; xwatch:<n> also clicks the
+			# n-th box's Accept 45 ticks after it shows, prints the exchange
+			# 90 ticks after that and presses its Cancel 150 after.
+			_qa_xwatch_on = true
+			_qa_xwatch_accept = int(what.substr(7)) if what.begins_with("xwatch:") else 0
 		elif what == "xstate":
 			var x := _hud_panels._exchange()
 			print("QA SOCIAL: tick %d exchange active %s mine %s other %s busy %s my %s other %s gold %d/%d offered %s" % [_qa_tick,

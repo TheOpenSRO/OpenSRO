@@ -75,6 +75,26 @@ colour or alignment. It only sets these texts:
   - No blackboxes, no MESSAGE5 line and no timer.
   - The buttons stay at y 99, not y 139.
 
+**What takes it away (round 947, READ).** The box has no timer, so only these end it:
+
+- **0x3088, any code** (`c:0x880840`): after its exchange-window steps it calls `0x6ec7f0` on the
+  HUD request list (GInterface `+0x748`, `c:0x778b90`) for kinds 8, 6 and 7, so an exchange
+  request box and both party boxes go, unanswered. The server sends 0x3088 to both sides when its
+  30 s wait ends (`s:0x46c7e0` stores `30.0f` from `s:0xb45b48`; `trs_wait_response::OnTimeout`
+  `s:0x46ce20`, wait type 1 -> `s:0x46ce37` `mov ebx,0x1826`), when the asker cancels or asks
+  someone else (0x182c, `s:0x5159c0`, `s:0x5156a3`) and when the asker dies, warps, starts a
+  logout or disconnects (0x182b, `s:0x4def2a`). 0x3087 (`c:0x88bb50`) does not touch the list.
+- **A new request** (`c:0x88aa60` case 1): `0x6ec8d0` first removes kinds 8, 6, 7, 0xf, 0x1d and
+  0xe (the party boxes, an older exchange request, the guild invitation, the union request, the
+  guardian's question), then `0x6ec5d0` queues the new kind 7.
+- **The answer**: Accept or Refuse (`c:0x797d90` -> `0x81db80`).
+
+No other caller of `0x6ec7f0` names kind 7 (`0x79d620`: 0x1e, 0x21, 0x17; `0x880120`: 6 on
+0x2c10; `0x881890`: 0xf on 0x4c10; `0x8839e0`: 1; `0x885e50`: 0x23), so the box does not close
+when the asker only walks out of view: that request ends at the server's 30 s, or as "too far"
+(code 4) if it is accepted. The asker's client has no way to withdraw a request it sent: its only
+0x7084 senders are the exchange window's Cancel / X (`0x7b24d0`) and the 0x3088 handler.
+
 ## B. The item-offer quantity box (`c:0x6b1980`, purpose 7)
 
 ### Opening

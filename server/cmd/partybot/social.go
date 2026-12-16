@@ -29,6 +29,7 @@ var botSocial struct {
 	askAfter       time.Duration // -exchange-ask-after: the wait before 0x7081 once in view
 	confirmWhen    string        // -exchange-confirm: first, second or never
 	hold           time.Duration // -exchange-hold: the wait before offering
+	withdrawAfter  time.Duration // -exchange-withdraw-after: 0x7084 this long after the request
 
 	mu            sync.Mutex
 	askedFriend   bool
@@ -76,6 +77,13 @@ func (b *bot) socialSteps(name string, id int64) {
 			time.Sleep(s.askAfter)
 			socialLog(b, "asks %s (%d) to exchange (0x7081)", name, id)
 			_ = b.send(session.OpExchangeRequest, binary.LittleEndian.AppendUint32(nil, uint32(id)))
+			if s.withdrawAfter > 0 {
+				// Round 947: the asker withdraws the pending request (0x7084;
+				// the server's 084 handler takes a pending request too).
+				time.Sleep(s.withdrawAfter)
+				socialLog(b, "withdraws the request to %s (0x7084)", name)
+				_ = b.send(session.OpExchangeCancel, nil)
+			}
 		})
 	}
 }
