@@ -7483,6 +7483,37 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-forty-first round: the macro takes the ferry where the way on foot is long, finds far ways in about a second, and finds the next monster's way during the fight; oBot 0.2.3 (client only, OURS)
+
+The user reported that path finding and obstacle avoidance still needed work, that the macro sat
+waiting while it thought about its next point, and that sent from Jangan to outside Donwhang their
+character, on oBot 0.2.2, did not take the ferry when it was the only way other than the town's
+gate and scrolls.
+
+**oBot 0.2.3.** `native/obot.pin` moves to oBot `a697940` (0.2.3). No call of the library changed
+(its interface stays 1), so no script changed. What the macro gains:
+
+- A teleport is weighed against the way found on foot, not the straight distance, and is planned
+  when no way on foot leads there; the way walked, to a place or to a teleport, is watched, and
+  when it gets no shorter in two minutes a teleport is taken instead, or the teleport given up.
+  MEASURED (a lane server with the teleport tables, oBot's own program): a level-40 character with
+  2,000 gold sent from Jangan to outside Donwhang walked to the ferry, crossed, and was there in
+  816 s; on 0.2.2 it walked the mountains west of Jangan for over 900 s and did not arrive.
+- A walk the server stops at the truncated destination the wire carries (up to 1.42 off,
+  `destmove.go`) counts as there; the macro no longer asks it again every five seconds.
+- Far ways: each leg of a corridor is searched for over its whole opening, and the searches of one
+  way share their walks. MEASURED on 80 ways of 150 to 4,000 units around Jangan: the same 63
+  found as on 0.2.2, in 23 s in all rather than 141 s, the slowest in 3.5 s rather than 29 s. A
+  way into a dead end and back has the loop cut out.
+- While its blows land, the character looks for the way to the monster it hunts next.
+
+Known and not fixed, in oBot's notes: a place north of Jangan (X 6449, Y 1300) that a walk reaches
+and no found way leaves, and four trips of a 104-trip soak whose ways were found but not finished
+within six minutes.
+
+QA: `native/build.sh` and `native/build_obot.sh` (the library says "oBot 0.2.3"); Godot `check`
+and `tests` on the render box: ALL LOAD, and 477 suites with none failing.
+
 ## Nine-hundred-and-forty-seventh round: the exchange request box closes when the request ends; its "party invite" line is the original's own (lane X2, client only)
 
 Round 934's lane noted, in passing: the exchange request box's first line says "sent you party
