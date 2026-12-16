@@ -7483,6 +7483,123 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirty-third round: the client notices a black 3D view (or a graphics device lost last time) and offers the Compatibility renderer (client only, OURS)
+
+A player's AMD RX 5700 XT on a recent driver drew the whole 3D view black under Forward+ on Vulkan
+while every window drew; under DirectX 12 the picture came and then the driver removed the device
+(`DXGI_ERROR_DEVICE_REMOVED`, 0x887a0005) mid-session; under Compatibility (OpenGL) it was fine.
+The log had no error on Vulkan, and `/groundprobe` read the ground box at a median of 0 with no A/B
+step changing a pixel. Godot knows the family (issue #109378, Forward+ meshes drawn wrong on RDNA1/2
+after an AMD driver update). The game cannot fix a driver; this round makes it notice and say which
+renderer works. All OURS: the original has one renderer and no such notice.
+
+**What changed.**
+
+- `BlackViewCheck` (`client/scripts/world/black_view_check.gd`, new). World3D arms it once per
+  process when a world entry's load is over (`_drain_initial_load`, both paths). Three seconds
+  later it reads the frame back (the root viewport) and measures two boxes clear of the HUD:
+  `/groundprobe`'s ground box (35-80% of the width, 60-84% of the height) and a box over the player
+  (35-80%, 30-55%), every 8th pixel. A pixel is dark when its brightest channel is at most 2 of 255
+  (black with room for the debanding dither); a frame is black when at least 98% of **both** boxes
+  is dark; the view is black when three frames a second apart all are. The first frame that is not
+  black ends it, so a normal start reads one frame back, once. A loading screen, a minimised window
+  or a missing player postpones a sample (up to 120 s), never counts. One `BLACKVIEW:` line goes to
+  the log: verdict, renderer, driver, adapter, API, the thresholds, the read-back cost, the previous
+  log and what it found, the advice. The driver version (`OS.get_video_adapter_driver_info`, a WMI
+  query on Windows' main thread) is asked only when there is something to report.
+- **What it says.** A black verdict under Forward+ puts a system line up ("The 3D view looks black:
+  ... Fix: Option > Video > Renderer (on restart) > Compatibility, Apply, then restart the game.")
+  and a confirm box in the game's own message-box shell (`MsgBoxInif.Kind.RENDERER_ADVICE`: box
+  0x2e's 500 x 144 frame, "Confirmation window", three lines, Yes / No). **Nothing switches without
+  the Yes.** Yes records Compatibility for the next start through `RendererChoice.choose` (the
+  `override.cfg` record the Option window keeps, with the default render thread, round 760) and
+  says how to go back; No says where the switch is. The way back is the Option window's existing
+  Renderer row (Forward+), which removes the record. Under Compatibility nothing is offered: it is
+  the advice already.
+- **The DirectX 12 device removed.** It happens mid-session, after which nothing draws, so it
+  cannot be told then. Godot logs every failed D3D12 call with its HRESULT (`"... failed with
+  error 0x887a0005."`, `drivers/d3d12/rendering_device_driver_d3d12.cpp`, 4.8-stable, READ) and a
+  lost Vulkan device as "Vulkan device was lost" (`rendering_device_driver_vulkan.cpp`, READ), and
+  keeps the previous session's log as `opensro<date>T<time>.log` beside the new one
+  (`core/io/logger.cpp`, `RotatedFileLogger::rotate_file`, READ). At the same moment the check reads
+  that file's last 512 KB once; 0x887a0005/6/7, `DXGI_ERROR_DEVICE_REMOVED`/`_HUNG` or a lost
+  Vulkan device gets the same box ("Last time the graphics driver stopped the game (device
+  removed)."). Its own lines are skipped, and none of the advice's words match.
+- QA hooks: `OPENSRO_QA_BLACKVIEW=force` (the black verdict whatever the frames say; they are still
+  measured), `=measure:<s>` (a `BLACKVIEW measure` line every <s> seconds, no action),
+  `OPENSRO_QA_PREV_LOG=<file>`. `qa_shot.sh`: `QA_SHOT_RFLAGS=0` starts the client without renderer
+  flags, so `project.godot` and `override.cfg` decide, as a player's plain start.
+- README's Graphics section and FEATURES ("Black 3D view notice") describe it.
+
+**Is there a player-facing switch?** Yes, before this round: Option > Video > Renderer (on restart)
+(round 693), the `opensro-compatibility` launchers and `setting/config.yaml`'s `display.renderer`.
+None was added; the notice names the Option row and the box's Yes writes the same record.
+
+**MEASURED (render box, RX 7600 on RADV, Forward+ Vulkan, 1280x720, the lane server with prod's
+flags, real client).** Max-channel share at or under the cut in each box, from the `BLACKVIEW` lines
+and the snaps (`ground / middle`):
+
+| Start | Clock / settings | dark <= 2 | dark <= 8 | p50 max channel | verdict |
+|---|---|---|---|---|---|
+| Jangan spawn | 12:00 | 0.006 / 0.000 | 0.006 / 0.000 | 62 / 80 | not black |
+| Jangan spawn | the server's 02:06, Night Original | 0.006 / 0.000 | 0.006 / 0.000 | 62 / 75 | not black |
+| Jangan spawn | 00:00, Night Darkness Dark, Brightness Very Dark | 0.033 / 0.018 | 0.927 / 0.702 | 5 / 6 | not black |
+| Donwhang cave, entry (155, -30) | Dark, Very Dark | 0.237 / 0.030 | 0.287 / 0.495 | 43 / 9 | not black |
+| Donwhang cave (1450, 200) | Dark, Very Dark | 0.002 / 0.000 | 0.274 / 0.197 | 11 / 17 | not black |
+| any of them, black view (synthetic, the player's median 0) | - | 1.000 / 1.000 | - | 0 / 0 | black |
+
+The darkest night is why the cut is 2, not 8 (the first cut): at 8 it read 92.7% of the ground box
+dark against the 98% verdict. Read-back cost: 2.5-6.3 ms once per process (the separate render
+thread's sync), the measurement 0.5-0.9 ms.
+
+**QA (real client, real clicks through the viewport's input path; box evidence
+`/var/tmp/r933v-box/<run>/snaps/` and `<run>.log`):**
+
+- Normal starts (`a_day`, `a_night`, `a_cave_155`, `a_cave_1450`, `b_noon`, `b_night`, `b_cave`):
+  one read-back each, `verdict=not_black`, no line, no box.
+- `f_force` (`OPENSRO_QA_BLACKVIEW=force`): the system line and the box (snap `f_box`); a real click
+  on Yes at (676, 397) (`boxyes:RendererAdvice`) wrote `override.cfg` with
+  `renderer/rendering_method="gl_compatibility"` and `thread_model=1`, and the system line names
+  the way back (`f_after`).
+- `g_device`: the previous session's log ended with Godot's own `ERROR: Reset failed with error
+  0x887a0005.`; the start's rotation kept it as the previous log, the check found it
+  (`device_loss=d3d12_device_removed`), the device box came up (`g_box`); a real click on No wrote
+  nothing and said where the switch is (`g_after`).
+- `d_compat`: the next start with that `override.cfg` beside the game and no renderer flags ran
+  Compatibility (`OpenGL API 4.6 ... - Compatibility`); the check, forced again, logged
+  `renderer=gl_compatibility driver=opengl3 ... advice=none` and showed nothing. The way back by
+  real clicks: Esc, Option, Video, the list scrolled down, the Renderer (on restart) row read
+  Compatibility and offered Forward+ / Compatibility (`d_list`), Forward+, Apply: "Renderer:
+  Forward+ from the next start." and the `override.cfg` was gone (`d_applied`).
+- `e_fwd`: the start after, no flags: Vulkan Forward+, `verdict=not_black`, nothing shown.
+- No multiplayer side: the notice is local; nothing reaches the server.
+
+**Gates.** `remote_godot.sh check`: 1230 scripts and 9 scenes, ALL LOAD. `remote_godot.sh tests`:
+472 suites, 0 failing (a first run under the perf gate's load failed `seated_spawn_test`'s
+frame-budgeted arrival once; alone it passed three times, and the rerun passed whole)
+(`black_view_check_test.gd`: synthetic black, dithered black, night, the darkest night, cave, day,
+HUD over black, half black; the three-frame verdict; the log patterns and the rotated-log pick; the
+advice per renderer; the record and its way back; the box; the check fed frames end to end).
+Perf gate (`perf_gate.sh --base 2a3117d3 --sites jangan --frames 40000`, render box, 1280x720,
+median of 3; the head runs logged their one read-back at 5.2-5.9 ms in a lit Jangan):
+
+| Jangan | base 2a3117d3 | head | verdict |
+|---|---|---|---|
+| frame ms | 1.16 | 1.19 | SAME |
+| entry ms | 9049 | 8951 | SAME |
+| freeze ms | 3040 | 2953 | SAME |
+| hitches | 4 | 5 | SAME |
+
+**OPEN.**
+- The detection was never seen on the failing card: the box has no such driver. The verdict was
+  forced there, and the rule's margin rests on the player's median of 0 against the darkest scenes
+  measured here.
+- A view black only in part (the sky drawn, the meshes not) is not caught: both boxes must be black.
+  Godot #109378's screenshots show such partial cases; the player's was whole.
+- A device lost on a start that crashed before Godot wrote the error line is not seen.
+- Windows: the folder the game cannot write (`Program Files`) makes Yes say so and name the
+  launcher; not run on Windows this round.
+
 ## Nine-hundred-and-thirty-first round: the control API reads a character's title, berserk, murder record, job suit and buffs; no arena or capture-the-flag events, as neither mode exists (server only, OURS)
 
 A filter's panel asked for more of a character in the control API's reads, and for the result of a
