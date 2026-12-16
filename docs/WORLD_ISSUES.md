@@ -7483,6 +7483,78 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirty-second round: the other message boxes drag by their top band too (lane S, client only)
+
+Round 909's OPEN: the dead window, the resurrection offer and the rebirth question got
+CIFMessageBox's drag strip (`PartyMatchBox.add_drag_strip`), the other boxes that are
+CIFMessageBoxes in the original did not. Labels: READ (`c:` sro_client.exe), OURS, OPEN. Base
+`992e6a75`. UI only: no perf gate (nothing in the world's drawing changed).
+
+- **Which boxes are CIFMessageBoxes (READ).** `CMessageBoxManager` (`c:0x6ec5d0`) makes every
+  box it opens with `gwnd::FUN_00ba20b0(.., &DAT_00ee95a0, ..)` -- `DAT_00ee95a0` is the class
+  `CIFMessageBox::vslot_000` (`c:0x63e380`'s class) returns -- then mode 1 (`c:0x643c20`) and the
+  purpose's set-up (`UI_SILKMALL::FUN_00644c90`). Each of the six shells is one of its purposes
+  (each file's header has the reading): `GuildMsgBox` (0x0F, 0x12, 0x13, 0x14, 0x1d; the crest
+  boxes 0x15 / 0x16 / 0x18 / 0x19 / 0x1a / 0x1b), `FriendMsgBox` (0x22, 0x23 and the exchange's
+  kind 7), `MsgBoxInif` (5, 0x1f, 0x20, 0x2e), `MallEnterBox` (0x1e, F10 at `c:0x7807ef`),
+  `RepairBox` (0x0C) and `AcademyJoinAskBox` (0xe). So each carries the CIFDragableArea round 909
+  read in Create (`c:0x63e380`, laid out by `c:0x63b420`: (10, 0), the width less 21, 0x22 high).
+- **Now** each of their builders ends with `add_drag_strip()` (nine builders in six files). The
+  strip is the box's last child, re-laid out on resize; press, motion and release move the box
+  unclamped; each open is a new box at the manager's point, as in 909. `MsgBoxInif`'s Forgotten
+  World timer reset (OURS, on box 0x2e's shell) drags with the shell. Not changed: the boxes
+  that `GuildMsgBox.notice_box` / `expel_question` make (`PartyMatchConfirm`, MsgBoxSimple) and
+  `HudCosBox`'s own input boxes (MsgBoxInsertMsg: naming, grant name, Add friend, Add block,
+  stall title / greeting, guild name; the transport's terminate question) -- see OPEN.
+- **Nothing under the band.** In every one of the 16 box shapes the suite builds (the layout's
+  own MsgBoxINIF controls, moved and resized as each purpose does) no button, edit or text box
+  meets the strip's rect (the suite checks it on each); the frame (`msgbox2_window_`) has no
+  close button, and the caption and message statics ignore the mouse.
+- **Test** `client/scripts/ui/hud/msgbox_drag932_test.gd` (Media.pk2 for the layouts; 1280 x
+  1024 view): for the guild's invitation, founding (centred, 440 wide), leave, union request (470),
+  crest (460 x 210) and crest registered boxes, the friend request, friend made and exchange
+  request, the return point, item-use, buff-cancel, Dimension hole (500) and timer-reset boxes,
+  Repair All (400 x 210) and the guardian's question (360 x 215): the strip at (10, 0, w - 21, 34),
+  the top child, nothing clickable under it; a press, three motions and a release pushed into the
+  viewport move the box by the motion; dragged until it hangs 30 past the right edge (unclamped)
+  and back; a drag from the body does not move it; its Yes / No / OK then answers where it is and
+  closes it; the next box opens at its point again. F10's box through `MallEnterBox.open` (a
+  second F10 while it is up opens nothing; OK opens the mall after the drag). NEGATIVE: with the
+  nine `add_drag_strip()` lines removed the suite fails 18 checks.
+- **Live, real input on the box** (frames in `/var/tmp/r932s-box/` there; a lane server with
+  prod's flags; 1280 x 1024):
+  - F10 (`qa`): `hit:600,452` lists `MallEnterBox/DragStrip(STOP)` on top; `drag:600,452,300,252`
+    -> "MallEnterBox: dragged to (186.0, 238.0)" from (486, 438); No clicked at its new place
+    (427, 418) closes it; F10 again: the new box's No at (727, 618), i.e. back at (486, 438)
+    (`a1_mall`, `a2_mall_dragged`, `a3_mall_cancelled`, `a4_mall_again`).
+  - The Dimension hole (`qa`, a right click on the hole in the bag): "MagicHoleConfirm: dragged
+    to (286.0, 786.0)"; its No at (576, 897) closes it (`b1_hole` .. `b3_hole_no`).
+  - The guardian's question (`qa`, 0x747E fed through the real decode path, `acahex`):
+    "AcademyJoinAsk: dragged to (886.0, 236.0)"; its Yes clicked there sends `0x347F
+    010000000200000001` (`c1_ask` .. `c3_ask_yes`).
+  - Repair All (`qb`, the Jangan smith, three worn items worn down): the store's Repair All
+    button clicked, "Repair All quotes 517 gold"; `hit:600,420` lists `RepairAllBox/DragStrip`
+    over the store window; dragged to (740, 235); its Yes clicked there: "repaired 3 item(s) for
+    517 gold" (`r1_repair` .. `r3_repair_yes`).
+  - A second player (partybot, the client `/tp`'d beside it so its "in view" steps start then):
+    its friend request (`qc1`): "FriendRequest: dragged to (136.0, 686.0)" from (486, 438), No
+    clicked there at (360, 812), the bot gets `0xB302 02 0b64` reason 0 at once (an earlier,
+    unanswered run ended with reason 2 after 30 s); its exchange request (`qc3`): "ExchangeRequest: dragged to (786.0, 286.0)", Refuse
+    clicked there, the bot gets `0x3088` and the client's line "The request for a private trade
+    has been cancelled"; its guild invitation (`qc3`, box 0x0F): "GuildInvitation: dragged to
+    (286.0, 186.0)", No clicked there, "GUILD invitation answered false", `0xB0F8` refused 0x4c16
+    on the client (`d1_friend` .. `d3_friend_no`, `e1_exchange` .. `e3_exchange_refused`,
+    `g1_invite` .. `g3_invite_no`). Each `hit:` before a drag lists the box's `DragStrip(STOP)`
+    on top.
+- Gates: `remote_godot.sh check` (1229 scripts, ALL LOAD) and `tests` on the lane's own
+  RENDER_DIR: 472 suites, 0 failing. No server change.
+
+OPEN:
+- `HudCosBox`'s own builders (MsgBoxInsertMsg, mode 4 of the same CIFMessageBox) and
+  `PartyMatchConfirm` (MsgBoxSimple, mode 9, the generic agreement / notice box) are
+  CIFMessageBoxes too, so READ says they drag as well; not done this round (outside its list).
+  Their edits and buttons sit at y 66 and below in every purpose read so far.
+
 ## Nine-hundred-and-thirtieth round: the macro's long walks are ones the server takes, oBot 0.2.1 (client only, OURS)
 
 The user: "the bot is trying to travel to the next spot but it keeps snapping back to where it
