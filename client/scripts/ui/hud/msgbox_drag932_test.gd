@@ -45,6 +45,21 @@ extends SceneTree
 ## box, store boxes in a panel window and in the host answer over the chat
 ## and the list, and the chat still types afterwards.
 ##
+## Round 942: every box is over every window, and the keep-on-top pass runs
+## (MsgBoxOrder, READ c:0x79a620). In the same layout with an inventory window
+## over the view's middle: a COS manager's question (its host before the
+## panels) is lifted over the inventory, stays its host's child by name, and
+## its No is picked and answers there, also dragged by its band; a box in the
+## panels stays over a window opened after it, and the opener's pass puts the
+## notice, the warning and the quest info back over the panels in that order
+## (a second pass moves nothing); a store box opened in a store window keeps
+## its place when lifted and its Cancel answers over the inventory above that
+## window; of two boxes the pressed one is on top; a hidden host hides and
+## un-picks its boxes; the System window stays over a window opened later and
+## brings its branch (the panels) and the Help window back over a host raised
+## later, only while it is shown; the loading screen covers a box; and the
+## chat still types.
+##
 ## Needs Media.pk2 for the box layouts (skips without it). Run headless on
 ## the render box: `client/tools/remote_godot.sh tests`.
 
@@ -445,6 +460,7 @@ func _test_boxes() -> void:
 	await _test_mall_open()
 	await _test_store_boxes()
 	await _test_order()
+	await _test_keep_on_top()
 
 # --- Round 939: the store's boxes ----------------------------------------------
 
@@ -747,6 +763,207 @@ func _test_order() -> void:
 		_check(chat.is_typing(), "a click on the chat's line gives it the keyboard (focus %s)" % _vp.gui_get_focus_owner())
 		await _type("qa939")
 		_check(chat.input_text() == "qa939", "typing in the chat after the boxes (%s)" % chat.input_text())
+	_ui.queue_free()
+	_ui = null
+	await process_frame
+
+# --- Round 942: every box over every window; the keep-on-top pass ------------
+
+func _stop_rect(n: String, r: Rect2, filter := Control.MOUSE_FILTER_STOP) -> Control:
+	var c := Control.new()
+	c.name = n
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = filter
+	return c
+
+func _tail(p: Node, k: int) -> Array:
+	var out: Array = []
+	for i in range(maxi(p.get_child_count() - k, 0), p.get_child_count()):
+		out.append(String(p.get_child(i).name))
+	return out
+
+func _question(host: Node, nm: String) -> PartyMatchConfirm:
+	var box := PartyMatchConfirm.new()
+	box.name = nm
+	if not box.build(_builder, "Qa %s?" % nm):
+		box.free()
+		return null
+	host.add_child(box)
+	box.centre_on(Vector2(_vp.size))
+	await process_frame
+	await process_frame
+	return box
+
+## World3D's layout (a COS-manager host before the chat, the chat, the list,
+## HudPanels with an inventory over the view's middle), the pass's banners
+## after them as World3D adds them, and the watchers World3D sets.
+func _test_keep_on_top() -> void:
+	var h := await _hud()
+	var chat: HudChat = h["chat"]
+	var host: Control = h["host"]
+	var panels: Control = h["panels"]
+	var inv := _stop_rect("Window_inventory", Rect2(300, 250, 680, 520))
+	panels.add_child(inv)
+	var notice := _stop_rect("HudNotice", Rect2(0, 0, 1280, 1024), Control.MOUSE_FILTER_IGNORE)
+	var warning := _stop_rect("HudWarning", Rect2(0, 0, 1280, 1024), Control.MOUSE_FILTER_IGNORE)
+	var quest := _stop_rect("HudQuestInfo", Rect2(0, 0, 1280, 1024), Control.MOUSE_FILTER_IGNORE)
+	for n in [notice, warning, quest]:
+		_ui.add_child(n)
+	MsgBoxOrder.keep_on_top(notice, MsgBoxOrder.GDR_NOTICE)
+	MsgBoxOrder.keep_on_top(warning, MsgBoxOrder.GDR_WARNING_WND)
+	MsgBoxOrder.keep_on_top(quest, MsgBoxOrder.GDR_UPDATE_QUEST_INFO)
+	MsgBoxOrder.watch(_ui)
+	MsgBoxOrder.watch(panels)
+	await process_frame
+	var mid := Vector2(640, 512)
+	_check(_within(inv, _picked(mid)), "942: with no box, the view's middle is the inventory's (%s)" % _path_of(_picked(mid)))
+
+	# 1. A COS-manager box (host before the chat and the panels) opens under
+	# the open inventory: it is drawn and picked over it, and stays its host's.
+	var cos := await _question(host, "QaCosQuestion")
+	if not _check(cos != null, "942: the COS manager's question builds"):
+		return
+	_check(cos.top_level, "942: the box is lifted over the windows (top_level)")
+	_check(cos.get_parent() == host and host.get_node_or_null(NodePath(String(cos.name))) == cos,
+		"942: and is still its host's child, found there by name")
+	var cos_no := cos._find_button(false)
+	var cos_heard: Array = []
+	_listen(cos, cos_heard)
+	var c_pt := cos_no.get_global_rect().get_center()
+	_check(inv.get_global_rect().has_point(c_pt), "942: its No lies over the inventory (%s)" % c_pt)
+	_check(_picked(c_pt) == cos_no, "942: the No is picked over the inventory (%s)" % _path_of(_picked(c_pt)))
+	# Dragged by its band to another part of the inventory and clicked there.
+	await _drag_button_to(cos, cos_no, Vector2(420, 700))
+	var c_pt2 := cos_no.get_global_rect().get_center()
+	_check(inv.get_global_rect().has_point(c_pt2) and _picked(c_pt2) == cos_no,
+		"942: dragged over the inventory's lower left, its No is still picked first (%s at %s)" % [_path_of(_picked(c_pt2)), c_pt2])
+	await _click(c_pt2)
+	_check(cos_heard == ["no"], "942: a click there answers the box (%s)" % [cos_heard])
+	_check(_gone(cos), "942: and the box closes")
+	await process_frame
+	_check(_within(inv, _picked(c_pt2)), "942: with it gone, the point is the inventory's again")
+
+	# 2. A box in HudPanels, then a window opened over it (HudPanels'
+	# opener: the window to HudPanels' end, HudPanels to the UI's end): the box
+	# stays over the window, and the pass puts the banners back over HudPanels.
+	var pbox := await _question(panels, "QaPanelQuestion")
+	var pyes := pbox._find_button(true)
+	var p_heard: Array = []
+	_listen(pbox, p_heard)
+	var store := _stop_rect("Window_store", Rect2(200, 200, 880, 600))
+	panels.add_child(store)
+	store.move_to_front()
+	panels.move_to_front()
+	_check(_tail(_ui, 1) == ["Panels"], "942: the opener put the panels last (%s)" % _order(h))
+	await process_frame
+	await process_frame
+	_check(_tail(_ui, 4) == ["Panels", "HudNotice", "HudWarning", "HudQuestInfo"],
+		"942: the pass raised the notice, the warning and the quest info over the panels, in that order (%s)" % _order(h))
+	_check(MsgBoxOrder.run_pass(self).is_empty(), "942: a second pass moves nothing")
+	var y_pt := pyes.get_global_rect().get_center()
+	_check(store.get_global_rect().has_point(y_pt) and _picked(y_pt) == pyes,
+		"942: a window opened while the box is up stays under it (%s)" % _path_of(_picked(y_pt)))
+	await _click(y_pt)
+	_check(p_heard == ["yes"], "942: Yes answers over the new window (%s)" % [p_heard])
+	await process_frame
+
+	# 3. A store box in the store window, dragged over the inventory (a later
+	# window than the store): Cancel picked and answered there.
+	panels.move_child(store, inv.get_index())
+	var sbox := await _open_store(StoreMessageBox.Kind.SELL, {"name": "Qaitem", "count": 1, "max": 50, "unit_price": 10}, store)
+	if _check(sbox != null, "942: the sell box builds in the store window"):
+		_check(sbox.global_position.is_equal_approx(sbox.screen_position(Vector2(_vp.size))),
+			"942: lifted, it stays where it opened (%s)" % sbox.global_position)
+		var sh: Array = []
+		sbox.cancelled.connect(func() -> void: sh.append("cancel"))
+		var cancel := _store_button(sbox, false)
+		await _drag_button_to(sbox, cancel, Vector2(900, 330))
+		var s_pt := cancel.get_global_rect().get_center()
+		_check(inv.get_global_rect().has_point(s_pt) and store.get_index() < inv.get_index(),
+			"942: its Cancel lies over the inventory, a window above the store's (%s)" % s_pt)
+		_check(_picked(s_pt) == cancel, "942: the Cancel is picked first (%s)" % _path_of(_picked(s_pt)))
+		await _click(s_pt)
+		_check(sh == ["cancel"], "942: and answers there (%s)" % [sh])
+	await process_frame
+
+	# 4. Two boxes in one host: a strip press puts the pressed one on top.
+	var b1 := await _question(host, "QaFirst")
+	var b2 := await _question(host, "QaSecond")
+	b2.global_position += Vector2(0, 60)
+	await process_frame
+	var both := b1.get_global_rect().intersection(b2.get_global_rect()).get_center()
+	_check(_within(b2, _picked(both)), "942: of two boxes, the later is on top (%s)" % _path_of(_picked(both)))
+	var strip1 := b1.get_node("DragStrip") as Control
+	_check(_within(b1, _picked(strip1.get_global_rect().get_center())), "942: the first's strip is uncovered")
+	await _drag(strip1.get_global_rect().get_center(), Vector2(0, 1))
+	both = b1.get_global_rect().intersection(b2.get_global_rect()).get_center()
+	_check(_within(b1, _picked(both)), "942: a press on the first's strip puts it over the second (%s)" % _path_of(_picked(both)))
+	# 5. The host hidden (a COS window gone, the UI hidden): its boxes go too.
+	host.visible = false
+	await process_frame
+	_check(not b1.is_visible_in_tree() and _within(inv, _picked(both)),
+		"942: with the host hidden its boxes are not shown or picked (%s)" % _path_of(_picked(both)))
+	host.visible = true
+	await process_frame
+	b1.queue_free()
+	b2.queue_free()
+	await process_frame
+
+	# 6. The System window (GDR_SYSTEM) and the Help window (GDR_GAMEGUIDE):
+	# raised by the pass over a window opened later while shown; the System
+	# window's branch (HudPanels) over a host raised later (a COS window).
+	var sys := _stop_rect("Window_system", Rect2(300, 200, 214, 212))
+	panels.add_child(sys)
+	MsgBoxOrder.keep_on_top(sys, MsgBoxOrder.GDR_SYSTEM, _ui)
+	var help := _stop_rect("HelpWindow", Rect2(100, 100, 420, 452), Control.MOUSE_FILTER_IGNORE)
+	_ui.add_child(help)
+	_ui.move_child(help, chat.get_index())
+	MsgBoxOrder.keep_on_top(help, MsgBoxOrder.GDR_GAMEGUIDE)
+	var later := _stop_rect("Window_later", Rect2(250, 150, 400, 400))
+	panels.add_child(later)
+	later.move_to_front()
+	await process_frame
+	await process_frame
+	_check(_tail(panels, 1) == ["Window_system"], "942: a window opened after the System window stays under it (%s)" % [_tail(panels, 3)])
+	_ui.move_child(host, _ui.get_child_count() - 1)
+	await process_frame
+	await process_frame
+	_check(_tail(_ui, 5) == ["Panels", "HelpWindow", "HudNotice", "HudWarning", "HudQuestInfo"],
+		"942: a host raised over the panels while the System window is shown: the panels, the Help window and the banners back on top (%s)" % _order(h))
+	sys.hide()
+	_ui.move_child(host, _ui.get_child_count() - 1)
+	await process_frame
+	await process_frame
+	_check(host.get_index() > panels.get_index() and help.get_index() < host.get_index(),
+		"942: with the System window hidden, the host stays over the panels and the Help window is not raised (%s)" % _order(h))
+	_check(_tail(_ui, 3) == ["HudNotice", "HudWarning", "HudQuestInfo"], "942: the banners are still last (%s)" % _order(h))
+
+	# 7. The loading screen (OURS) covers the boxes.
+	var loading := _stop_rect("LoadingScreen", Rect2(0, 0, 1280, 1024))
+	_ui.add_child(loading)
+	MsgBoxOrder.keep_over_boxes(loading)
+	var lbox := await _question(panels, "QaUnderLoading")
+	var l_pt := lbox.get_global_rect().get_center()
+	_check(_picked(l_pt) == loading, "942: a box opened during the loading screen is under it (%s)" % _path_of(_picked(l_pt)))
+	_check(_tail(_ui, 1) == ["LoadingScreen"], "942: the loading screen stays last (%s)" % _order(h))
+	loading.queue_free()
+	await process_frame
+	await process_frame
+	_check(_within(lbox, _picked(l_pt)), "942: with the loading screen gone, the box is picked (%s)" % _path_of(_picked(l_pt)))
+	lbox.queue_free()
+	await process_frame
+
+	# 8. The chat still types.
+	var input := chat.find_child("Input", true, false) as Control
+	if input != null:
+		_picked(input.get_global_rect().get_center())
+		await process_frame
+	if _check(input != null and input.is_visible_in_tree(), "942: the chat's input line is shown with the pointer on it"):
+		await _click(input.get_global_rect().get_center())
+		_check(chat.is_typing(), "942: a click on the chat's line gives it the keyboard")
+		await _type("qa942")
+		_check(chat.input_text().ends_with("qa942"), "942: typing in the chat after the boxes (%s)" % chat.input_text())
 	_ui.queue_free()
 	_ui = null
 	await process_frame

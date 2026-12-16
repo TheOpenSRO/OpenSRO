@@ -248,6 +248,12 @@ its window is not in `world_keys` (HudPanels consumed it); an unbound one like `
 text line has the keyboard. Round 605's runs (a line of chat, then the bar's buttons, then keys)
 are this, at 1280x720; `node:` finds a control by name, so it survives a layout that moves.
 
+`hit:x,y` (round 850) lists every shown control that would take a press there, in tree order;
+round 942 adds `picked=`, what Godot's own picking gives at the point (a message box is
+top-level, so it is picked before controls its host's place in the tree lists first), and
+`uiorder`, the UI's children bottom to top with the shown message boxes (MsgBoxOrder's
+keep-on-top pass).
+
 Round 912 added `botstate`: one JSON line about the built-in bot (whether the library is loaded,
 its state and status line, the "Bot on" label, the behaviours, the log's line count, how long
 `start` took, whether the library has read the game files and how long after the Start click it

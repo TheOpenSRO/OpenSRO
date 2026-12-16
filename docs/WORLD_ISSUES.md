@@ -7483,6 +7483,124 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-forty-second round: every message box stays above every window, and the keep-on-top pass runs as windows open (lane Z2, client only)
+
+Round 939's OPEN: a message box hosted outside `HudPanels` (the COS manager's) stayed under the
+open windows. Labels: READ (`c:` sro_client.exe), MEASURED (this client, real input), OURS, OPEN.
+Base `862010a6`. UI only: no perf gate (nothing in the world's drawing changed; the pass runs
+on order changes, not each frame); no server change.
+
+- **The pass (READ, `c:0x79a620`, decompiled again this round).** BringToTop (`+0x50`) on
+  GDR_SYSTEM (0x62) always; on GDR_GAMEGUIDE (0x20) only when 0x62 is shown and 0x20 exists and
+  is shown (the two `c:0xb8f530` tests); on GDR_HELPBUBBLEWND (0x61), GDR_NOTICE (0x14),
+  GDR_WARNING_WND (0x23) and GDR_UPDATE_QUEST_INFO (0x2a) always; then a copy of the interface's
+  child list (`c:0xb91e50`) is walked and each CIFMessageBox (`IsKindOf 0xee95a0`) raised in
+  list order. The opener `c:0x79a7e0` does it only for a shown window: BringToTop on it, then the
+  pass. Callers as round 939 read (the opener, CMessageBoxManager `c:0x6ec7be`, the strip press
+  `c:0x6a19e7`; 32 in all).
+- **The ids here.** 0x62 = HudPanels' `system` window (CIFSystemWnd, `Window_system`); 0x20 =
+  World3D's `HelpWindow`; 0x61 = HelpTips' `HelpBubble` (the hover help, on its own canvas layer
+  above the UI: left as it is, see OPEN); 0x14 = `HudNotice`; 0x23 = `HudWarning`; 0x2a =
+  `HudQuestInfo` (built on its first line). A CIFMessageBox here is every box that carries the
+  drag strip (`add_drag_strip`: the PartyMatchBox shells of rounds 909-937 and StoreMessageBox,
+  round 939); they are wired through `MsgBoxOrder.raise_on_open` and now join the group
+  `msgbox_box`.
+- **The design (MsgBoxOrder).** A box stays in the node that makes it (callers find it there by
+  name and by reference: nothing is re-parented), and is lifted out of its host's drawing and
+  picking order instead: `raise` sets it `top_level`, its place on the screen kept. MEASURED with a
+  probe on Godot 4.8 (the project's engine), in a 1280 x 1024 view:
+  - a box in a host before a window, under it: the window is picked; with `z_index` 10 the window
+    is still picked (z_index orders drawing only); with `top_level` the box is picked, its global
+    place unchanged;
+  - `top_level` keeps the local `position`, so a box in a window at (700, 100) jumped from
+    (710, 110) to (10, 10): `lift` restores the global place (and the keyboard focus inside it);
+  - a hidden host, or the UI hidden: the box is not visible in the tree and is not picked;
+  - two top-level boxes: the later in the tree is on top; moving their hosts does not re-sort them
+    until a top-level node itself moves.
+  Then `run_pass` (c:0x79a620 here): the System window, when shown, to HudPanels' end and HudPanels
+  to the UI's end (over the COS manager's windows); the Help window when it and the System window
+  are shown; the notice, the warning and the quest info to the UI's end, in that order; then the
+  loading screen (OURS, `keep_over_boxes`: top-level and last, so it still covers the boxes as it
+  did). It moves only what is out of place (a second pass moves nothing). It runs from `raise` (a
+  box's opening and its strip press), and, deferred once a frame at most, whenever the UI root's
+  or HudPanels' children change order (`watch`): every opener here ends in a `move_to_front` (the
+  window in HudPanels, HudPanels or the COS manager in the UI), so that is the opener's pass; and
+  when a named window is shown. 939's chat / system list rule (`msgbox_under`) is kept.
+- **Lookups.** No box changes parent, so every `get_node` / `find_child` / `_windows` lookup and
+  every `get_parent()` test is untouched (the suite checks `host.get_node(name) == box` after the
+  lift). The one place that placed a box by its parent's rect, `HudPanels._centre_on_screen`, runs
+  before the lift and now skips the parent's offset for a top-level box. `<name>: dragged to`
+  prints the box's screen corner for a box made in a window (the store's), as `position` is now
+  in the screen's frame.
+- **Test** `client/scripts/ui/hud/msgbox_drag932_test.gd` (extended; World3D's layout -- a COS
+  manager host before the chat, the chat, the system list, the panels with an inventory window
+  over the view's middle -- the banners after them and `watch` on the UI and the panels, as
+  World3D sets them):
+  - a COS manager's question opens under the inventory: it is `top_level`, still the host's
+    child found by its name, its No (over the inventory) is picked; dragged by its band to the
+    inventory's lower left it is still picked first, a click answers "no" and closes it, and the
+    point is the inventory's again;
+  - a box in the panels, then a window opened over it as HudPanels' opener does (the window to
+    the panels' end, the panels to the UI's end): the opener's pass puts the notice, the warning
+    and the quest info back over the panels, in that order; a second pass moves nothing; the
+    box's Yes is still picked over the new window and answers;
+  - a sell box opened in a store window that sits under the inventory keeps its place when
+    lifted (the screen centre, not the window's offset), and its Cancel, dragged over the
+    inventory, is picked and cancels;
+  - of two boxes in one host the later is on top, and a press on the first's strip puts it over
+    the second; the host hidden, its boxes are neither shown nor picked;
+  - the System window: a window opened after it stays under it; a host raised over the panels
+    while it is shown puts the panels, the Help window and the banners back on top; hidden, the
+    host stays over the panels and the Help window is not raised;
+  - the loading screen covers a box opened under it and stays last; gone, the box is picked;
+  - the chat's line takes a click and the typing afterwards.
+  794 checks pass (34 new; round 939's 760 unchanged). NEGATIVE: with `lift` returning at once,
+  13 checks fail (every pick and answer over a window, the two-box order; 939's checks still pass).
+- **Live, real input on the render box** (a lane server with prod's flags and the COS table, a
+  fresh in-memory server for each run; 1280 x 1024; frames in `/var/tmp/r942z-box/` there;
+  `hit:` now also prints `picked=`, Godot's own pick at the point, and `uiorder` the UI's
+  children): this build (runs `qt2`, `qs2`) against the base build (`qt20`, `qs20`), the same
+  input.
+  - The terminate question over the inventory (round 939's transport steps, the inventory left
+    open at (812, 262), 388 x 408): PgUp opens `COSCleanConfirm`; dragged by its band to (646,
+    490), its No lies at (876, 601) over the inventory. This build: `picked=` its
+    `GDR_MBIN_BTN_CANCEL`, the click closes it, then the point is the inventory's `Cell28`. Base:
+    `picked=` the inventory's `Cell28`, the click goes to the bag cell and the box stays
+    (`t2_box_over_inventory`, `t3_no_over_inventory`). The frames agree: in
+    `t2_box_over_inventory` the base build draws the inventory over the box's right half (its
+    No hidden), this build the whole box over the inventory.
+  - PgUp again, dragged to (746, 490): Yes at (896, 601), No at (976, 601), both over the
+    inventory and both the box's here (base: `Cell29`, `Cell31`). The inventory closed and opened
+    again with I (the opener) and then grabbed by its title band: Yes is still the box's; the
+    click there: "the player dismounted COS". Base: the bag cell takes it, no dismount
+    (`t5` .. `t9_yes_over_inventory`).
+  - The UI's order (`uiorder`): on this build `HudNotice`, `HudWarning` stay last after the job
+    boxes' `HudPanels.move_to_front()` (four "MsgBoxOrder: pass raised" lines); on the base build
+    `HudPanels` ends above them.
+  - The store (the smith's store and the bag; the bag at (648, 308) grabbed by its band so it is
+    over the store window, `Window_store 378,327` then `Window_mainpopup 648,312` in the order):
+    the buy box (`storebuy:3632`, made in `Window_store`) keeps its Cancel at (685, 573), over
+    the bag, picked on this build (base: the bag's `Cell20`); dragged so its corner is at (677, 384) on screen ("BuyConfirm: dragged to (677.0, 384.0)"; the base build prints (299.0, 57.0), its place in the store window), its
+    Cancel at (885, 533) is picked and closes it; opened again and dragged, Buy at (797, 533)
+    over the bag buys ("buy result ok=true"). Base: the bag's frame and `Cell19` take both clicks,
+    nothing bought (`s2` .. `s8`).
+  - Then Enter, `type:hello942` / `type:store942`, Enter: the chat's line has the keyboard
+    (col 8) and the line is sent ("CHAT RESULT ... ok true") on both runs.
+- Gates: `remote_godot.sh check` (1233 scripts and 9 scenes, ALL LOAD) and `tests` on the lane's
+  own RENDER_DIR: 473 suites, 0 failing (run after the real-client runs, nothing else of the
+  lane's on the box).
+
+OPEN:
+- **Between boxes of different hosts the tree decides,** not the last raise: a box raised in the
+  COS manager stays under a box of HudPanels where they overlap if HudPanels is later in the UI
+  (the original raises the boxes in its own list's order). Two boxes up at once from two hosts is
+  rare; not changed.
+- **The help bubble (0x61)** stays on its own canvas layer above the boxes (the hover help of the
+  control under the pointer); the pass puts it under them in the original. Not changed.
+- **The System window raises all of HudPanels** over the COS manager while it is shown (ours keeps
+  HudPanels' windows in one node); in the original only 0x62 goes over the COS windows.
+- How the original's chat, windows and boxes behave together was READ, not measured.
+
 ## Nine-hundred-and-fortieth round: scoped rules refuse berserk, trace, riding, the exit and restart countdowns, drops and alchemy (lane Q2, server and client, OURS)
 
 A filter asked for seven more actions in the scoped rules of round 934. The user's rule holds: a

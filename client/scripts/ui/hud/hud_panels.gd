@@ -1239,6 +1239,10 @@ func open(panel_id: String) -> HudWindow:
 		_windows[panel_id] = window
 		if panel_id == "system":
 			_wire_system(window)
+			# Round 942: GDR_SYSTEM, the first window the keep-on-top pass
+			# raises (MsgBoxOrder, READ c:0x79a620): over this node's other
+			# windows, and this node over the COS windows while it is shown.
+			MsgBoxOrder.keep_on_top(window, MsgBoxOrder.GDR_SYSTEM, get_parent())
 		if panel_id == "exchange":
 			# CIFExchange::Create sets both offers to 0 (0x7b2941 / 0x7b294c).
 			set_exchange_money(0, 0)
@@ -2194,7 +2198,9 @@ func _centre_on_screen(box: Control) -> void:
 	var parent := box.get_parent() as Control
 	var view := get_viewport_rect().size if is_inside_tree() else Vector2(1024, 768)
 	var at := Vector2(floorf(view.x / 2.0 - box.size.x / 2.0), floorf(view.y / 2.0 - box.size.y / 2.0))
-	if parent != null and parent.is_inside_tree():
+	# Round 942: a lifted box (MsgBoxOrder.lift, top_level) places in the
+	# screen's own frame.
+	if parent != null and parent.is_inside_tree() and not box.top_level:
 		at -= parent.get_global_rect().position
 	box.position = at
 
