@@ -51,23 +51,29 @@ func pkFixture(t *testing.T) (*character.MemStore, int64, int64) {
 	return chars, a.ID, v.ID
 }
 
-// A login reads the record, makes a keeper for a TotalPK without one, and
-// starts a murderer as a murderer (s:0x4e1120); a logout saves it.
+// A login reads the record and starts a murderer as a murderer, with no
+// keeper while the penalty lasts (s:0x4e1120; round 945); a TotalPK with no
+// penalty and no keeper gets one (OURS, for the original's "record
+// empty"); a logout saves it.
 func TestPKLoginAndSave(t *testing.T) {
 	ctx := context.Background()
-	chars, a, _ := pkFixture(t)
+	chars, a, v := pkFixture(t)
 	if err := chars.SetPK(ctx, a, character.PK{Daily: 3, Total: 2, Penalty: 1200}); err != nil {
 		t.Fatal(err)
 	}
+	if err := chars.SetPK(ctx, v, character.PK{Total: 1}); err != nil {
+		t.Fatal(err)
+	}
 	pkArrived(ctx, chars, nil, world.Entity{CharacterID: a})
+	pkArrived(ctx, chars, nil, world.Entity{CharacterID: v})
 	if s := pkStateOf(a); s != pvp.StateMurderer {
 		t.Fatalf("state %d, want a murderer", s)
 	}
 	pks.mu.Lock()
-	keeper := pks.m[a].keeper
+	keeper, vKeeper := pks.m[a].keeper, pks.m[v].keeper
 	pks.mu.Unlock()
-	if keeper != pvp.KeeperSeconds {
-		t.Fatalf("keeper %d, want a new one", keeper)
+	if keeper != 0 || vKeeper != pvp.KeeperSeconds {
+		t.Fatalf("keepers %d and %d, want none for the murderer and a new one without a penalty", keeper, vKeeper)
 	}
 	// A second arrival (a warp) keeps the book it has.
 	pks.mu.Lock()
@@ -79,7 +85,7 @@ func TestPKLoginAndSave(t *testing.T) {
 	}
 	pkLeft(a)
 	got, _ := chars.PK(ctx, a)
-	if got != (character.PK{Daily: 3, Total: 2, Penalty: 600, Keeper: pvp.KeeperSeconds}) {
+	if got != (character.PK{Daily: 3, Total: 2, Penalty: 600}) {
 		t.Fatalf("saved %+v", got)
 	}
 	if pkStateOf(a) != pvp.StateNeutral {

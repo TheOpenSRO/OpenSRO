@@ -38,7 +38,8 @@ import (
 //     multipliers and SP when his penalty is positive, and its tail lowers
 //     the penalty and DailyPK.
 //   - The PenaltyKeeper (CTJ_PenaltyKeeper::Tick s:0x652080, created by
-//     s:0x4eae70 and at login by s:0x4e1120) counts 172800 one-second ticks
+//     s:0x4eae70 when the penalty comes to 0 with TotalPK above 0, round
+//     945's reading; pvp.KeeperAfter) counts 172800 one-second ticks
 //     of the PC's update, then lowers TotalPK by 1 (s:0x6523f0 ->
 //     s:0x4eafd0(-1)) and counts again while TotalPK stays above 0.
 //   - DailyPK goes back to 0 for every player in the world when the server's
@@ -183,8 +184,13 @@ func pkArrived(ctx context.Context, chars character.Store, hub *world.Hub, e wor
 	r.store = store
 	r.c = pvp.Counters{Daily: rec.Daily, Total: rec.Total, Penalty: rec.Penalty}
 	r.keeper = rec.Keeper
-	// "record empty": a TotalPK with no keeper gets a new one.
-	if r.c.Total >= 1 && r.keeper <= 0 {
+	// s:0x4e1120 (READ): a penalty at login is the murderer state, and no
+	// keeper is looked for (the keeper starts when the penalty ends). With
+	// no penalty, a TotalPK needs its keeper; the original's "record empty"
+	// (s:0x4e1219) sets the penalty to 1 and the murderer state when there
+	// is none. OURS: a new keeper instead, as the penalty's end would have
+	// started (round 945).
+	if r.c.Total >= 1 && r.c.Penalty < 1 && r.keeper <= 0 {
 		r.keeper = pvp.KeeperSeconds
 	}
 	if r.c.Total < 1 {
@@ -261,13 +267,10 @@ func pkChange(ctx context.Context, hub *world.Hub, characterID int64, fn func(c 
 	state, setState := byte(0), false
 	if ch.Penalty {
 		state, setState = pvp.StateAfterPenalty(r.c.Penalty, r.rel.Len() == 0, inWorld && e.Life == world.LifeDead)
-		if r.c.Penalty > 0 && r.c.Total > 0 && r.keeper <= 0 {
-			r.keeper = pvp.KeeperSeconds
-		}
 	}
-	if r.c.Total < 1 {
-		r.keeper = 0
-	}
+	// Round 945: the keeper starts when the penalty ends, not when it
+	// starts (pvp.KeeperAfter).
+	r.keeper = pvp.KeeperAfter(r.c, r.keeper, ch)
 	c, keeper, store := r.c, r.keeper, r.store
 	pks.mu.Unlock()
 	if inWorld {

@@ -177,9 +177,12 @@ func (w *ctlWrites) plan944(ctx context.Context, c *character.Character, r contr
 			}
 			to.Penalty = 0
 		}
-		if to.Total < 1 {
-			p.keeper = 0
-		}
+		// Round 945: the keeper the change leaves, by the game's rule
+		// (pvp.KeeperAfter): none without a TotalPK; a new one when the
+		// penalty is 0 and none runs -- a TotalPK set alone starts it at
+		// once, in the world or not, instead of at the next login. In the
+		// world pkChange works out the same keeper and saves it.
+		p.keeper = pvp.KeeperAfter(to, p.keeper, pvp.Changed{Penalty: to.Penalty != cur.Penalty, Total: to.Total != cur.Total})
 		p.pk, p.pkTo, p.neutral = true, to, r.PK.Neutral
 	}
 	if r.BerserkOrbs != nil {
