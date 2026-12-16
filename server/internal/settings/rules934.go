@@ -124,11 +124,6 @@ type RuleWhere struct {
 	JobMode *bool    `json:"job_mode,omitempty"`
 }
 
-// Everywhere reports a rule with no scope.
-func (w RuleWhere) Everywhere() bool {
-	return len(w.Regions) == 0 && len(w.Zones) == 0 && len(w.Worlds) == 0 && w.Town == nil && w.JobMode == nil
-}
-
 // Rules is the canonical list. The zero Rules is empty.
 type Rules struct {
 	text string
