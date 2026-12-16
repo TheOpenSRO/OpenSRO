@@ -109,6 +109,13 @@ func buildControlReads(st readStores, logger *slog.Logger) *control.Reads {
 	r.Accounts, _ = st.accounts.(account.AccountLookup)
 	r.Silk, _ = st.accounts.(account.SilkPeeker)
 	r.Guilds, _ = st.guilds.(control.GuildReader)
+	// Round 931: the title and the PK record are the character store's; a
+	// buff's code is the skill table's.
+	r.Titles, _ = st.chars.(control.TitleReader)
+	r.PK, _ = st.chars.(control.PKReader)
+	if st.items != nil {
+		r.Skills = st.items
+	}
 	// The in-memory character store has no accounts table to search: it is
 	// given the account store's names.
 	if mem, ok := st.chars.(*character.MemStore); ok && r.Accounts != nil {

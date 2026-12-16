@@ -7,6 +7,8 @@ package session
 // the game writes to its stores as it plays, and the API reads those.
 
 import (
+	"time"
+
 	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -36,6 +38,8 @@ func ControlLive(hub *world.Hub) func(characterID int64) (control.LiveCharacter,
 			if t := carriedMana.Load(); t != nil {
 				lv.MP, lv.HasMP = t.Peek(characterID)
 			}
+			// Round 931: the berserk, the PK book, the suit, the buffs.
+			liveFields931(&lv, characterID, time.Now())
 			return lv, true
 		}
 		return control.LiveCharacter{}, false

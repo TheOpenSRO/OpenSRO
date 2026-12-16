@@ -127,7 +127,7 @@ A length is `{"minutes": N}` (1 to 5,256,000, that is 3650 days, the console's l
 | GET | `/v1/status` | none | `{"api":"v1","version","started_at","uptime_seconds","capacity","inspection","bot_policy","players_online","accounts_online","bots_online"}`. `players_online` counts characters in the world; `accounts_online` counts logged-in accounts. `capacity` and `inspection` are the live registry values. Round 907: `bot_policy` is the live policy on declared bots (`allowed`, `builtin` or `refused`) and `bots_online` counts the sessions whose client declared a bot and was accepted, at character select or in the world (`docs/protocol/bot_hello.md`); a bot that does not declare itself is not counted. | 401 |
 | GET | `/v1/settings` | none | `{"settings":{<every field>},"overrides":[names],"persistent":bool}`. `overrides` lists the fields the API has changed from the boot values; `persistent` says whether a state file keeps them. | 401 |
 | PATCH | `/v1/settings` | `{"<field>": value, ...}`, one or more. `null` drops a field's override, so the value from the flags at boot comes back. | `{"changed":[names whose value moved],"settings":{...},"overrides":[...],"persistent":bool}` | 400 for an unknown field, a wrong type or a value the registry refuses. Nothing changes: the patch is checked as a whole. 500 if the state file cannot be written; nothing changes then either. |
-| GET | `/v1/players` | none | `{"count":N,"players":[{"name","account","account_id","character_id","level","zone","region","x","z","local","ip","device","connected_since","bot"}]}` sorted by name. `local` (round 927) is where the player stands as `PATCH /v1/characters/{name}` takes a position back; see "Region-local positions". `device` is the 12-hex tag, or `-` for a client that sent none. `connected_since` is when the account logged in. `bot` (round 907) is the kind of bot the character's client declared and the server accepted, `external`, `beside-client` or `builtin`; the field is absent when none is on. | 401 |
+| GET | `/v1/players` | none | `{"count":N,"players":[{"name","account","account_id","character_id","level","zone","region","x","z","local","ip","device","connected_since","bot","hwan_level","job_suit","pk_state","berserk"}]}` sorted by name. `local` (round 927) is where the player stands as `PATCH /v1/characters/{name}` takes a position back; see "Region-local positions". `device` is the 12-hex tag, or `-` for a client that sent none. `connected_since` is when the account logged in. `bot` (round 907) is the kind of bot the character's client declared and the server accepted, `external`, `beside-client` or `builtin`; the field is absent when none is on. Round 931: `hwan_level` is the title (0 for none), `job_suit` the job suit worn (`trader`, `thief`, `hunter` or `none`), `pk_state` the PvP state (`neutral`, `assaulter` or `murderer`) and `berserk` whether a berserk runs now; see "Reads". | 401 |
 | POST | `/v1/notice` | `{"text":"..."}` | `{"ok":true,"text":"<as sent>","reached":N}`. This is exactly the GM `/notice`: every character in the world gets a "(Notice):" line and the banner (S->C 0x3026, type 7, no sender). | 400 for empty text (after trimming), more than 512 bytes or invalid UTF-8 |
 | GET | `/v1/notices/schedule` | none | `{"schedule":[{"id","text","every_minutes","start","end","next"}]}`. `next` is when the entry fires next, or `null` once it has ended. | 401 |
 | POST | `/v1/notices/schedule` | `{"text","every_minutes"[, "start"][, "end"]}` | **201** `{"ok":true,"entry":{...},"schedule":[...]}` | 400: the text follows the notice's rule; `every_minutes` is 1-10080; `end` must come after `start`; at most 100 entries |
@@ -400,7 +400,11 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
  "local":{"region":25001,"x":1478.5,"y":-32.1,"z":857.7},
  "guild":{"id":7,"name":"Lions","union_id":3},
  "job":{"kind":"trader","level":3,"exp":10200,"contribution":0,"alias":"Seller"},
- "silk":{"silk":100,"gift":5,"point":0},"deleting_since":null,"not_kept":["created","last_logout"]}
+ "silk":{"silk":100,"gift":5,"point":0},"deleting_since":null,
+ "hwan_level":150,"custom_title":"","berserk":{"orbs":0,"active":true,"remaining_ms":41250},"job_suit":"trader",
+ "pk":{"state":"neutral","daily":0,"total":1,"penalty":0,"keeper_seconds":170940},
+ "buffs":[{"skill_id":3976,"code":"SKILL_ETC_ARCHEMY_POTION_SPEED_08_01","level":1,"remaining_ms":1785400},{"skill_id":7611,"level":2,"remaining_ms":null}],
+ "not_kept":["created","last_logout"]}
 ```
 
 - `sp` is the unspent skill points; `stat_points` the unspent stat points; `max_level` the
@@ -422,6 +426,33 @@ without case. An unknown name or id is **404** `not_found`; a malformed one **40
   round 921's kinds (`silk`, `gift`, `point`).
 - `not_kept` names what OpenSRO does not store, so it is never in an answer: the creation time
   and the last logout.
+
+Round 931 added the character's title, berserk, murder record, job suit and buffs, each read as the
+server keeps it (nothing is worked out for the read; what is not kept is `null`, not made up):
+
+- `hwan_level` is the title: the engine's `_CHAR.HwanLevel` byte, which the client turns into the
+  title left of the name (0 for none, 255 the custom title, whose text is `custom_title`; `""`
+  otherwise). `null` on a server without the title store. Online or not.
+- `berserk` (in the world only) is the berserk tracker's state: `orbs` held (0-5, the same as
+  `berserk_orbs`, which a live answer then takes from the tracker), `active` for a berserk running
+  now and its `remaining_ms` (0 when none runs). A berserk does not outlive a logout, so a character
+  that is not in the world has `berserk: null`; its stored orbs are `berserk_orbs`.
+- `job_suit` (in the world only) is the job suit worn: `trader`, `thief`, `hunter` or `none`. The
+  job itself (`job.kind`, `job.level`, its EXP) is in `job`, online or not. Offline, the suit is in
+  `/items`' `job_slot`.
+- `pk` is the murder record: `daily` (DailyPK, 0-15), `total` (TotalPK, 0-15), `penalty`
+  (PKPenaltyPoint, 0-200000) and `keeper_seconds` (the penalty keeper's seconds left in the world,
+  0 for none). For a character in the world they are its book in the world; otherwise the stored
+  record. `state` is the PvP state, `neutral`, `assaulter` or `murderer`, which the server holds
+  only while the character is in the world: `null` otherwise (and in the instant before the book is
+  loaded at its arrival). `pk` is `null` on a server without the PK store.
+- `buffs` (in the world only) is the character's buff book, oldest first: the skill's `skill_id`,
+  its `code` in the skill table (absent when the table has no row), its `level`, and
+  `remaining_ms`, `null` for a buff with no duration. A buff past its end by the game's own test,
+  not yet removed, is left out. `null` for a character that is not in the world: the server keeps
+  no buff book for it (the timed items' own timers are kept apart and are not read here).
+- A character is not in the world on this process when its `source` is `stored`, as for the
+  position.
 
 **A slot** (every container):
 
@@ -794,6 +825,11 @@ An online player banned this way also gets a `kicked` event (`code: "ban"` or `"
 after the `banned` one. A refused action (already muted, a GM's account) makes no event; its
 audit line has it.
 
+**Not built, so not in the feed (round 931):** a battle arena's or a capture-the-flag match's
+result. OpenSRO runs neither mode (`server/internal/arena` holds only the arena's recovered
+structure and says "OpenSRO has no arena"; there is no capture-the-flag code), so there is no
+winner, side, kill count or participant list to publish. The event kinds will come with the modes.
+
 **Not in the feed:**
 
 - A wrong password. It is the player's own mistake, and anyone can type one for any name. Only
@@ -953,7 +989,9 @@ expose the port to the internet.
   what happened; the tool decides what, if anything, follows.
 - **What a panel usually reads** (round 923): `GET /v1/capabilities` first, to hide what this
   server does not offer; `GET /v1/characters?q=` to find a player online or not; then the
-  character, its items, its account's storage, its guild and union ("Reads").
+  character, its items, its account's storage, its guild and union ("Reads"). Round 931: the
+  character read also has its title, berserk, murder record and PvP state, job suit and buffs, and
+  `GET /v1/players` the title, suit, PvP state and berserk of each player.
 - **Admin changes** (round 924): `GET /v1/capabilities` says which write groups are on; the
   destructive ones (`items.take`, `guilds.manage`, `unions.manage`) are off until the operator
   names them in `control_enabled_routes`. Send a `request_id` with each write (`?request_id=`

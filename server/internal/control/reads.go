@@ -69,6 +69,14 @@ type LiveCharacter struct {
 	// MP is the live MP, when the mana tracker holds it (HasMP).
 	MP    int
 	HasMP bool
+	// Round 931 (fields931.go): the berserk tracker's state (nil without a
+	// tracker), the murder book (nil before the first arrival loaded it),
+	// the job state the worn suit gives (1 trader, 2 thief, 3 hunter, 4
+	// none; 0 not known) and the buff book (nil not read, empty none).
+	Berserk *LiveBerserk
+	PK      *LivePK
+	JobSuit byte
+	Buffs   []LiveBuff
 }
 
 // Reads is what the read routes read. Every field may be nil: a nil store
@@ -108,6 +116,11 @@ type Reads struct {
 		GetItem(ctx context.Context, id int64) (*refdata.Item, error)
 	}
 	MagicOptions *magicopt.Table
+	// Round 931 (fields931.go): the title, the stored PK record and the
+	// skill table a buff's code comes from (nil: left out).
+	Titles TitleReader
+	PK     PKReader
+	Skills SkillReader
 	// Live is an online character's world state; nil or false reads the
 	// character as stored.
 	Live func(characterID int64) (LiveCharacter, bool)
