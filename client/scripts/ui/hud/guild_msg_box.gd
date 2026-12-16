@@ -150,6 +150,9 @@ func build_guild_box(builder: UiBuilder, box_kind: int, who: String = "", what: 
 	var certify := node("GDR_MBIN_BTN_CERTIFY")
 	if certify != null:
 		certify.visible = false
+	# Round 932: it drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ).
+	add_drag_strip()
 	return true
 
 ## Builds a crest box (Kind.CREST..UNION_CREST_DONE). False without the
@@ -213,6 +216,9 @@ func build_crest_box(builder: UiBuilder, box_kind: int) -> bool:
 	var certify := node("GDR_MBIN_BTN_CERTIFY")
 	if certify != null:
 		certify.visible = false
+	# Round 932: it drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ).
+	add_drag_strip()
 	return true
 
 ## Arms box 0x0F's timer (call once the box is in the tree).

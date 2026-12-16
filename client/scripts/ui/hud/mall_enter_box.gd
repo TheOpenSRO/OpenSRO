@@ -96,6 +96,9 @@ func build_enter(builder: UiBuilder) -> bool:
 	var certify := node("GDR_MBIN_BTN_CERTIFY")
 	if certify != null:
 		certify.visible = false
+	# Round 932: it drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ).
+	add_drag_strip()
 	return true
 
 ## CMessageBoxManager's placement (0x6ec5d0): the creation size's corner.

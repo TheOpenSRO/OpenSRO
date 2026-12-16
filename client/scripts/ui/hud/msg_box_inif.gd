@@ -125,6 +125,9 @@ func build_kind(builder: UiBuilder, box_kind: int, box_name: String, zone_name: 
 				var r: Rect2 = b.get_meta(UiBuilder.AUTHORED_RECT_META, Rect2(b.position, b.size))
 				r.position.x += float(pair[1])
 				_place(b, r)
+	# Round 932: it drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ).
+	add_drag_strip()
 	return true
 
 ## DUNGEON_TICKET's two lines (OURS): `s` split after its first sentence

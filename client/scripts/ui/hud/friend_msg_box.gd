@@ -96,6 +96,9 @@ func build_request(builder: UiBuilder, req: FriendNet.Request) -> bool:
 		builder.set_button_text(certify as BaseButton, text("UIIT_STT_REFUSE", "UIIT_STT_REFUSE"))
 	if certify != null:
 		certify.visible = false
+	# Round 932: it drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ).
+	add_drag_strip()
 	return true
 
 ## Round 834: the exchange's request box, HUD request kind 7 (c:0x644c90 case
@@ -136,6 +139,9 @@ func build_exchange_request(builder: UiBuilder, asker_name: String) -> bool:
 	var certify := node("GDR_MBIN_BTN_CERTIFY")
 	if certify != null:
 		certify.visible = false
+	# Round 932: it drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ).
+	add_drag_strip()
 	return true
 
 ## Builds box 0x22: `friend_name` and `own_name` were made friends.
@@ -169,6 +175,9 @@ func build_added(builder: UiBuilder, friend_name: String, own_name: String) -> b
 		var b := node(hidden)
 		if b != null:
 			b.visible = false
+	# Round 932: it drags by its top band, as every CIFMessageBox
+	# (PartyMatchBox.add_drag_strip has the READ).
+	add_drag_strip()
 	return true
 
 const REQUEST_TIMEOUT_SEC := 30.0
