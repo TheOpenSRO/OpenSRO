@@ -31024,6 +31024,33 @@ func _walkable_point(p: Vector3) -> Vector3:
 		return p
 	return group.to_global(Vector3(local.x, h, local.z))
 
+## Round 948 (OURS): the walkable surface under `p` nearest p's own height:
+## of the region's terrain and every object cell over the point
+## (NavGraph.heights_at), the one nearest. Vector3.INF where no loaded region
+## covers the point or in a dungeon. _walkable_point above takes the HIGHEST
+## surface, which is right for a click (its point is on what was clicked) and
+## wrong for a walk asked by a program, whose point has only x and z: the
+## built-in bot's walk to a point under Jangan's gate was put on top of the
+## gate (a player's report, round 948).
+func _walkable_point_near(p: Vector3) -> Vector3:
+	var pair := _nav_graph_for(p)
+	if pair.is_empty():
+		return Vector3.INF
+	var graph := pair[0] as NavGraph
+	if graph.dungeon:
+		return Vector3.INF
+	var group: Node3D = pair[1]
+	var local := group.to_local(p)
+	var best := NAN
+	for h in graph.heights_at(local.x, local.z):
+		if is_nan(h):
+			continue
+		if is_nan(best) or absf(h - local.y) < absf(best - local.y):
+			best = h
+	if is_nan(best):
+		return Vector3.INF
+	return group.to_global(Vector3(local.x, best, local.z))
+
 ## Ends a talk approach without talking (a new click, death, a zone change).
 func _cancel_talk_approach(why: String) -> void:
 	if _talk_approach.is_empty():

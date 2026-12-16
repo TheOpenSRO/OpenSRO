@@ -261,7 +261,7 @@ had, the steps while it read and after with their cost in microseconds, the long
 two frames while it read, when its first request came, the frame rate, where the character
 stands), the System menu's rows and size when it is open, and the Bot window when it is
 (its place, status, button, file line and the log rows shown). The Bot row is
-`node:OURS_SYSTEM_BTN_BOT`, the window's button `node:BotToggle`. `OPENSRO_QA_BOT_LOG=1` prints
+`node:OURS_SYSTEM_BTN_BOT`, the window's button `node:BotToggle`. Since round 948 the client prints (`OPENSRO_QA_BOT_LOG=0` turns it off)
 each of the bot's log lines as `BOT: ...`. The profile is `obot.toml` in the user folder: give the
 run its own (`XDG_DATA_HOME=<dir>`, the file at `<dir>/godot/app_userdata/OpenSRO/obot.toml`).
 Round 916 added the Bot window's Profile page: `node:BotPage` changes the page, the field is

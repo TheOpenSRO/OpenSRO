@@ -174,6 +174,14 @@ class FakeWorld:
 		return 7.0
 	func _walkable_point(p: Vector3) -> Vector3:
 		return p
+	## The surfaces at a point, as heights; none: no region covers it.
+	var surfaces := PackedFloat32Array()
+	func _walkable_point_near(p: Vector3) -> Vector3:
+		var best := NAN
+		for h in surfaces:
+			if is_nan(best) or absf(h - p.y) < absf(best - p.y):
+				best = h
+		return Vector3.INF if is_nan(best) else Vector3(p.x, best, p.z)
 	func _drop_pending_attack() -> void: calls.append(["drop_attack"])
 	func _send_stop() -> void: calls.append(["send_stop"])
 	func _show_target(id: int) -> void: calls.append(["show_target", id])
@@ -621,6 +629,14 @@ func _test_requests() -> void:
 	# walk
 	var r := _ask(g, 0x7021, DestMoveNet.encode_destination(0x61a8, 1002.0, 55.0, 1060.0))
 	_done(r, [["walk", Vector3(42.0, 7.0, -100.0)]], [], "walk: the client's own walk to the point in the frame, at the client's ground")
+	# Round 948: under a roof the walk goes to the surface nearest the height
+	# the request names, not to the highest.
+	w.surfaces = PackedFloat32Array([50.0, 2000.0])
+	r = _ask(g, 0x7021, DestMoveNet.encode_destination(0x61a8, 1002.0, 55.0, 1060.0))
+	_done(r, [["walk", Vector3(42.0, 50.0, -100.0)]], [], "walk: of two surfaces at the point, the one nearest the height asked")
+	r = _ask(g, 0x7021, DestMoveNet.encode_destination(0x61a8, 1002.0, 2100.0, 1060.0))
+	_done(r, [["walk", Vector3(42.0, 2000.0, -100.0)]], [], "walk: asked at the roof's height, the roof")
+	w.surfaces = PackedFloat32Array()
 	_no(_ask(g, 0x7021, DestMoveNet.encode_heading(1, 0)), 0x7021, 3, "walk by heading")
 	_no(_ask(g, 0x7021, DestMoveNet.encode_dungeon_destination(0x8001, 1.0, 2.0, 3.0)), 0x7021, 3, "a dungeon walk in the field")
 	_no(_ask(g, 0x7021, PackedByteArray([1, 2])), 0x7021, 2, "a cut walk")

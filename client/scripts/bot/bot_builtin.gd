@@ -154,15 +154,18 @@ var checks := 0
 var check_usec_last := 0
 var check_usec_max := 0
 
-## QA only: OPENSRO_QA_BOT_LOG=1 also prints every line of the bot's log to
-## the client's log ("BOT: ..."), for a run nobody watches.
+## Round 948 (OURS): every line of the bot's log is also printed to the
+## client's log ("BOT: ..."), so that a player's report of what the bot did
+## can be read from the log file after the window is closed. Until then only
+## a QA run had them, with OPENSRO_QA_BOT_LOG=1; OPENSRO_QA_BOT_LOG=0 now
+## turns them off.
 const ENV_QA_LOG := "OPENSRO_QA_BOT_LOG"
-var _qa_log := false
+var _qa_log := true
 
 func _init() -> void:
 	host.owner = self
 	host.kind = BotBridgeProto.KIND_BUILTIN
-	_qa_log = OS.get_environment(ENV_QA_LOG) != ""
+	_qa_log = OS.get_environment(ENV_QA_LOG) != "0"
 
 ## Gives `client` its built-in bot when the library is there and it has
 ## none: the node, off. With no library nothing is made. NetClient calls it
