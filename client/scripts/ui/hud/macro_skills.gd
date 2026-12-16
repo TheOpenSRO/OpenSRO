@@ -152,6 +152,16 @@ func changed() -> bool:
 func greeting() -> String:
 	return "No acquired skills are known yet: the list fills once the character's skills have arrived." if known.is_empty() else ""
 
+## Round 954: the character's skills arrived while the page is open: the
+## acquired list is filled again; the lists chosen stay as they are.
+func set_known(known_skills: Array) -> void:
+	known = known_skills
+	var known_rows: Array = []
+	for k in known:
+		known_rows.append({"label": String(k["name"]), "icon": k.get("icon")})
+	_known_list.set_entries(known_rows)
+	_relist()
+
 func _list(page: Control, node_name: String, at: Vector2, width: float, count: int) -> SkillList:
 	var frame_rect := Rect2(at - Vector2(2, 2), Vector2(width + 4.0, ROW * count + 4.0))
 	if _parts._field_sec != null:

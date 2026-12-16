@@ -94,6 +94,7 @@ func _run() -> void:
 	await _test_hunt_tab()
 	await _test_training_place()
 	await _test_skills()
+	await _test_skills_arrive()
 	await _test_other_tabs()
 	await _test_blocked()
 	await _test_escape()
@@ -553,6 +554,29 @@ func _test_hunt_tab() -> void:
 	form = _configure("hunt")
 	_press_in(form, "MacroRow_hunt_areaHere")
 	_check(form.note().contains("shows no X and Y"), "in a dungeon Here says the minimap shows none")
+	_teardown()
+
+## Round 954: the settings opened before the character's skills are known,
+## and the skills arriving while it is open.
+func _test_skills_arrive() -> void:
+	_setup()
+	await _open()
+	_win.known_skills = func() -> Array: return []
+	_win.open_settings("skills")
+	var form := _win.settings_window() as MacroForm
+	_check(form != null and form.skills != null and form.skills.known_list().entries.is_empty() and form.note().begins_with("No acquired skills"),
+		"no skill known yet: the list is empty and the page says so")
+	if form == null or form.skills == null:
+		_teardown()
+		return
+	_win.known_skills = func() -> Array:
+		return [{"id": 101, "ids": PackedInt64Array([100, 101]), "name": "Blade Force", "icon": null}]
+	_win.skills_arrived()
+	_check(form.skills.known_list().entries.size() == 1 and String(form.skills.known_list().entries[0]["label"]) == "Blade Force" and form.note() == "",
+		"the skills arrived: the open page lists them and the line goes (%s)" % form.note())
+	_win.close_settings(false)
+	_win.skills_arrived()
+	_check(_win.settings_window() == null, "NEGATIVE: with no settings window open, skills arriving does nothing")
 	_teardown()
 
 func _test_skills() -> void:

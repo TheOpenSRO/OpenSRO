@@ -5646,11 +5646,24 @@ func _add_system_bot_button(window: HudWindow) -> bool:
 func open_bot_window() -> BotWindow:
 	if _ensure_bot_window() == null:
 		return null
+	_ask_macro_skills()
 	if not _bot_window.visible:
 		_bot_window.show()
 		UiSounds.window_toggled(true, _interface_shown(), "bot window")
 	_bot_window.move_to_front()
 	return _bot_window
+
+## Round 954 (OURS): the Macro window's Auto-Skills lists the character's
+## acquired skills (macro_known_skills), which the client knows from the
+## server's skill state. It asked for that only when the Skill window opened
+## and when the bot started, so the list was empty before either (a
+## player's report: the skills came only once the bot was started). The
+## Macro window asks when it opens; the answer fills an open settings window
+## (_apply_skill_state).
+func _ask_macro_skills() -> void:
+	var who := NetClient.current_character_name
+	if who != "" and NetClient.is_connected_to_server():
+		NetClient.skill_state(who)
 
 ## Use the Macro editor's validation and save path without opening it.
 func set_map_training(point: Vector2i) -> void:
@@ -8888,6 +8901,8 @@ func set_skill_state(skill_points: int, mastery_levels: Dictionary, char_level: 
 ## skills and the character level (for the per-mastery level cap).
 func _apply_skill_state(state: SkillNet.SkillState) -> void:
 	set_skill_state(state.skill_points, state.mastery_levels, state.level, state.known_skills)
+	if _bot_window != null and is_instance_valid(_bot_window):
+		_bot_window.skills_arrived()
 
 ## After a mastery raise, re-read the state so the totals and the lit/greyed
 ## skills refresh. A refusal is said in chat (it was dropped silently before)

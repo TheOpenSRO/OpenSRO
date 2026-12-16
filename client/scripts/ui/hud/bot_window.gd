@@ -867,6 +867,18 @@ func close_settings(reshow: bool = true) -> bool:
 	return false
 
 ## The settings window open now, or null.
+## Round 954: the server's skill state arrived (HudPanels asks for it when
+## this window opens): an open settings window's acquired skills are filled
+## again, and its "none known yet" line goes.
+func skills_arrived() -> void:
+	var form := settings_window() as MacroForm
+	if form == null or form.skills == null or not known_skills.is_valid():
+		return
+	var before := form.skills.greeting()
+	form.skills.set_known(known_skills.call())
+	if before != "" and form.note() == before:
+		form.say(form.skills.greeting())
+
 func settings_window() -> HudWindow:
 	return _settings if _settings != null and is_instance_valid(_settings) and _settings.visible else null
 
