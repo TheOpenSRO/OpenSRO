@@ -17,7 +17,9 @@ extends SceneTree
 ## - `--chain=<id,id,...>` prints, for each id, the row's model and icon paths,
 ##   the .bsr's material and meshes, the .bmt's layers and textures, and which
 ##   layer served each file (overlay or archive); a link that does not resolve
-##   is `PARITY FAIL` (headless is enough).
+##   is `PARITY FAIL` (headless is enough). Each mesh's skin is checked too
+##   (round 929, `_check_skin`): its palette bones against the skeletons of
+##   the bodies it is for, indices and weights, the vertices each bone moves.
 ## - `--dump=<dir>` with `--items` writes each item's meshes as JSON (bind-pose
 ##   positions, normals, UVs, triangles, material name) for the texture painter
 ##   (OURS tooling; the files are game data and stay on the box).
@@ -31,6 +33,7 @@ extends SceneTree
 var _fails := 0
 var _overlay_dir := ""
 var _names: UiTextTable = null
+var _app: CharacterAppearance = null
 
 func _arg(flag: String, fallback: String = "") -> String:
 	for a in OS.get_cmdline_user_args():
@@ -76,6 +79,13 @@ class OverlayArchive extends Pk2Reader:
 	func is_native() -> bool:
 		return true
 
+	## Round 789 made Pk2Reader.find_entry the one lookup ObjectLoader.find_file
+	## asks, and it reaches find_native only when the handle holds a native
+	## reader -- which this wrapper never does, so without this override the
+	## overlay was skipped and a new item's rows were never found (round 929).
+	func find_entry(path: String) -> Pk2Reader.Entry:
+		return find_native(path)
+
 	func find_native(path: String) -> Pk2Reader.Entry:
 		var key := path.replace("/", "\\").to_lower()
 		if files.has(key):
@@ -116,6 +126,7 @@ func _initialize() -> void:
 	if _overlay_dir != "":
 		print("overlay %s: %d files" % [_overlay_dir, odata.files.size()])
 	var app := CharacterAppearance.from_archives(odata, omedia)
+	_app = app
 	var rows := ItemTableReader.load_all(omedia)
 	print("item rows: %d (%d parts)" % [rows.size(), ItemTableReader.last_load_parts])
 
@@ -191,6 +202,8 @@ func _check_chain(data: Pk2Reader, media: Pk2Reader, rows: Dictionary, id: int) 
 		for mp in parsed.all_mesh_paths():
 			var l := _layer_of(data, mp)
 			_expect(l != "MISSING", "    mesh %s (%s)" % [mp, l])
+			if l != "MISSING" and _app != null:
+				_check_skin(item, mp, BmsReader.parse(_read(data, mp)))
 		var bmt := BmtReader.parse(_read(data, parsed.material_path))
 		_expect(bmt != null and bmt.layers.size() > 0, "    material parses")
 		if bmt == null:
@@ -216,6 +229,79 @@ func _check_chain(data: Pk2Reader, media: Pk2Reader, rows: Dictionary, id: int) 
 				_expect(t != null, "      texture decodes")
 				if t != null:
 					print("      %dx%d %s mips %d" % [t.width, t.height, t.four_cc, t.mip_map_count])
+
+## A worn mesh's skin against the bodies it is for (round 929, OURS tooling):
+## its size, every palette bone found in each body's skeleton (the names
+## Skeleton3DBuilder.build_skin looks up; a missing one is bound to nothing
+## and its vertices stay in the bind pose), each vertex's indices inside the
+## palette and its weights summing to 1, and how many vertices each bone
+## moves. The bodies are the first Figure of each race of the row's sex;
+## a code name with _CH_ or _EU_ names the race it must fit (the other race
+## is printed, not failed: whether the server lets it be worn there is the
+## row's Country).
+func _check_skin(item: ItemTableReader.Item, mesh_path: String, m: BmsReader.ParsedMesh) -> void:
+	_expect(m != null, "      %s parses as a mesh" % mesh_path)
+	if m == null:
+		return
+	var verts := m.vertices
+	print("      %s: %d vertices, %d triangles, %d bone(s) %s" % [
+		m.mesh_name, verts.size(), m.indices.size() / 3, m.bone_names.size(), str(Array(m.bone_names))])
+	var moved := {}
+	var bad_index := 0
+	var bad_sum := 0
+	var unweighted := 0
+	for v in verts:
+		var vx: BmsReader.Vertex = v
+		var s := 0.0
+		for pair in [[vx.bone0, vx.weight0], [vx.bone1, vx.weight1]]:
+			var bi: int = pair[0]
+			var w: float = pair[1]
+			if bi == -1 or bi == BmsReader.OBJECT_SPACE:
+				continue
+			if bi < 0 or bi >= m.bone_names.size():
+				bad_index += 1
+				continue
+			s += w
+			if w > 0.0:
+				var bn := m.bone_names[bi]
+				moved[bn] = int(moved.get(bn, 0)) + 1
+		if vx.bone0 == -1:
+			unweighted += 1
+		elif absf(s - 1.0) > 0.01:
+			bad_sum += 1
+	_expect(bad_index == 0, "      every vertex's bone indices are inside the palette (%d outside)" % bad_index)
+	_expect(bad_sum == 0, "      every weighted vertex's weights sum to 1 (%d do not)" % bad_sum)
+	print("      vertices with no bone: %d; vertices each bone moves: %s" % [unweighted, str(moved)])
+	var race_of := -1
+	if item.code_name.contains("_CH_"):
+		race_of = CharCatalog.RACE_CHINA
+	elif item.code_name.contains("_EU_"):
+		race_of = CharCatalog.RACE_EUROPE
+	var sexes := [CharCatalog.SEX_MAN, CharCatalog.SEX_WOMAN]
+	if item.req_gender == 1:
+		sexes = [CharCatalog.SEX_MAN]
+	elif item.req_gender == 0:
+		sexes = [CharCatalog.SEX_WOMAN]
+	var cat := _app.catalog()
+	for s in sexes:
+		for r in [CharCatalog.RACE_CHINA, CharCatalog.RACE_EUROPE]:
+			var f: CharCatalog.Entry = cat.figures(r, s)[0]
+			var b := _app.build(f.id, 0x22, [])
+			if b == null or b.skeleton == null:
+				_expect(false, "      body %s builds" % f.code)
+				continue
+			var missing := PackedStringArray()
+			for bn in m.bone_names:
+				if b.skeleton.find_bone(bn) == -1:
+					missing.append(bn)
+			var line := "      bones on %s (%d bones): %d of %d found%s" % [f.code, b.skeleton.get_bone_count(),
+				m.bone_names.size() - missing.size(), m.bone_names.size(),
+				"" if missing.is_empty() else ", missing " + str(Array(missing))]
+			if race_of == -1 or race_of == r:
+				_expect(missing.is_empty(), line)
+			else:
+				print("info " + line.strip_edges() + " (the other race)")
+			b.free()
 
 # --- mesh dumps --------------------------------------------------------------------
 
