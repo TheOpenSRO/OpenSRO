@@ -7483,6 +7483,91 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-thirty-seventh round: the input boxes, the terminate question and the generic question drag by their top band too (lane S2, client only)
+
+Round 932's OPEN: `HudCosBox`'s own MsgBoxInsertMsg boxes and the transport's terminate question,
+and `PartyMatchConfirm` (MsgBoxSimple), are CIFMessageBoxes too, so they should carry the drag
+strip. Labels: READ (`c:` sro_client.exe), MEASURED (this client, real input), OURS, OPEN. Base
+`2e78e27f`. UI only: no perf gate (nothing in the world's drawing changed); no server change.
+
+- **Each is a CIFMessageBox (READ).** Every builder below creates its box with CIFMessageBox's
+  class, `push 0xee95a0` before `gwnd::FUN_00ba20b0` (`DAT_00ee95a0`, round 932's READ), so each
+  carries the CIFDragableArea its Create (`c:0x63e380`) adds:
+  - the COS naming box, `c:0x7a43a4` in `0x7a4350` (mode 4, purpose 6);
+  - the stall's title and greeting boxes, `c:0x6ba880` in `0x6ba7d0` (purposes 0 and 1);
+  - Add friend, `c:0x5a719c` in `0x5a7160` (purpose 4); Add block, `c:0x58561e` / `c:0x585641`
+    in `0x5855e0` (purpose 7);
+  - the guild's founding name, `c:0x6f77dd` in `CIF_NPCTalk::0x6f77c0` (purpose 2); the grant
+    name, `c:0x5b6563` / `c:0x5b66ce` in `0x5b63e0` (purpose 3);
+  - the transport's terminate question: the request queue `0x77f0a0` calls `CMessageBoxManager`
+    `0x6ec5d0` (`push 0xee95a0` at `c:0x6ec6dc`; purpose 0xd through `0x644c90`);
+  - MsgBoxSimple: `GInterface::0x788270` (`push 0xee95a0` at `c:0x7882dd`, then mode 9), the
+    generic question and notice every `PartyMatchConfirm` builds -- the guild's expel question
+    and notice among them, and the job guild's questions (`0x6f8cb0` ends in `0x788270`).
+- **Now** each of `HudCosBox`'s six builders (`build_name_input`, `build_friend_add_input`,
+  `build_stall_input`, `build_grant_name_input`, `build_guild_name_input`, `build_clean_confirm`)
+  and `PartyMatchConfirm.build` end with `add_drag_strip()`. The boxes built on them drag with
+  them: the rename and custom title boxes (OURS, on the naming box), Add block (on Add friend),
+  `AcademyMsgBox`, `JobConfirmBox`, and every caller's `PartyMatchConfirm` (the OURS boxes on that
+  shell too: the stall network's questions and notice, the bot window's question). A second
+  `add_drag_strip()` raises the strip back to the box's last child, so `AcademyMsgBox` (which
+  adds its text after `build`) and `JobConfirmBox` (one line added) keep it on top.
+- **Nothing under the band.** Every edit and button sits at y 66 or lower in each purpose (the
+  constants in `HudCosBox`, READ by rounds 795-895); the suite checks each shape's strip rect
+  against every shown button, line edit and text edit.
+- **Test** `client/scripts/ui/hud/msgbox_drag932_test.gd` (round 932's suite, extended; Media.pk2
+  for the layouts; 1280 x 1024 view): 16 more shapes -- the naming box (306 x 151), rename, custom
+  title, Add friend (the name filled in), Add block, stall title (280 x 144) and greeting
+  (420 x 144), grant name (360 x 170), guild name (280 x 144), the terminate question (388 x 144),
+  the generic question (360 x 151), a resized one (360 x 160), the expel question (280 x 144), the
+  notice (style 0), the academy's two-line question and the job guild's question. Each: the strip
+  at (10, 0, w - 21, 34), the top child, nothing under it; dragged by the band (unclamped, 30 past
+  the right edge and back); a body drag does not move it; the edit boxes keep the keyboard through
+  the drags and typed keys go into the edit (OK hands the typed text); Yes / No / OK / Cancel
+  answer where the box was dragged and close it; the next box opens at its point again.
+  494 checks pass. NEGATIVE: with this round's eight `add_drag_strip()` lines removed the suite
+  fails 15 checks (one per new shape; the academy box already called it).
+- **Live, real input on the render box** (a lane server with prod's flags and the COS table;
+  1280 x 1024; frames in `/var/tmp/r937s-box/` there):
+  - The stall's title box (run `qa`, `qu`): A opens the Action window, a right click on Stall
+    (1009) opens `StallTitleInput` at (500, 440) with the keyboard in its edit (col 17, the default
+    title); `hit:640,457` lists `StallTitleInput/DragStrip(STOP)` on top; `drag:640,457,340,257`
+    -> "StallTitleInput: dragged to (200.0, 240.0)"; the edit still has the focus and `type:QA`
+    puts the caret at col 19 (the edit now at (218, 310)); Confirm clicked at its new place
+    (293, 356) opens the stall window titled "[<name>]'s stall.QA" (`s1_title` .. `s4_title_ok`).
+    Dragged to (800, 740), its Cancel clicked there (981, 856) closes it; Stall again opens the new
+    box back at (500, 440); dragged again, `type:QA2` -> col 20, Confirm opens the stall
+    (`u1_title` .. `u7_title_ok`).
+  - The notice (run `qa`): F outside a town (`/tp` to the grassland south of Jangan) opens
+    `StallNetworkNotice` (MsgBoxSimple style 0, "Stall network can only be used in town.") at
+    (460, 436); `hit:640,453` lists its `DragStrip(STOP)`; dragged to (760, 736); its Confirm
+    clicked there (940, 847) closes it; F again opens it at (460, 436) (Confirm at (640, 547))
+    (`n1_notice` .. `n4_notice_again`).
+  - The transport's terminate question (run `qt`): the character joins the traders at the
+    doctor (round 805's steps; its two `JobConfirmBox` questions are answered through the box),
+    wears the trader suit, right-clicks the trade horse scroll (2130: "cos: vehicle summoned"
+    COS_T_HORSE1) and presses PgUp: `COSCleanConfirm` opens at (446, 440) with
+    `DragStrip(STOP)` on top; "COSCleanConfirm: dragged to (846.0, 240.0)"; its No clicked there
+    (1076, 351) closes it and the horse stays; PgUp again opens a new box back at (446, 440);
+    dragged to (146, 740) and back up to (746, 240), its Yes clicked there (896, 351): the horse
+    and its portrait are gone (`t1_terminate` .. `t7_terminated`).
+- Gates: `remote_godot.sh check` (1231 scripts, ALL LOAD) and `tests` on the lane's own
+  RENDER_DIR: 473 suites, 0 failing.
+
+OPEN:
+- **A box dragged under the chat or the system message list cannot be clicked there**
+  (MEASURED): `HudChat` and `HudSystemMessage` are added to the UI after `HudPanels` and the COS
+  manager, so they sit above every box and window those host. With the terminate question dragged
+  to (146, 740), `hit:376,851` lists `HudChat(STOP)` before the box's No; in an earlier run, with
+  it at (746, 740) and six lines in the system list, a click on its No (976, 851) went to
+  `HudSystemMessage`'s list and the box stayed. The box still drags back out by its band. The
+  windows `HudPanels` hosts sit under the same two panels (INFERRED from the order they are
+  added in `_try_initialize_pk2_ui`; not measured). What the original does with a message box
+  over its chat window was not read.
+- Not changed: `StoreMessageBox` (the store, storage and stall money / count / price boxes; its
+  own `Control`, not a `PartyMatchBox`) is a CIFMessageBox in the original too (modes 2, 3, 5, 6)
+  and would need the same check and strip.
+
 ## Nine-hundred-and-thirty-sixth round: teleport rules by hour, a region read, and the server name as a live setting (server only, OURS)
 
 A filter asked for three more parts. The first refuses teleports to or from a place, optionally only
