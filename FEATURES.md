@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.741** and changes on `dev`, updated 2026-12-17.
+Client **v0.1.742** and changes on `dev`, updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -20,7 +20,7 @@ Client **v0.1.741** and changes on `dev`, updated 2026-12-17.
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 1 | 1 |  | 8 | 10 |
-| [UI / HUD](#ui--hud) | 18 | 3 |  | 1 | 22 |
+| [UI / HUD](#ui--hud) | 19 | 3 |  | 1 | 23 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
@@ -28,7 +28,7 @@ Client **v0.1.741** and changes on `dev`, updated 2026-12-17.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 8 | 1 |  |  | 9 |
-| **All** | 227 | 22 | 1 | 16 | 266 |
+| **All** | 228 | 22 | 1 | 16 | 267 |
 
 ## Biggest gaps
 
@@ -302,10 +302,11 @@ Explore Forgotten World and check which events are still missing.
 
 ## UI / HUD
 
-Customize your hotbars and track quests, buffs and party members.
+Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs and party members.
 
 | Feature | Status | Notes |
 |---|---|---|
+| High-DPI scaling | ✅ Supported | Choose UI Scale in the Video tab to enlarge menus, chat and the HUD on modern displays. Only sizes that fit your window are shown. |
 | Hotbar | ✅ Supported | Switch between four pages with F1–F4. Use skills, items or gear from a slot. |
 | Drag to hotbar | ✅ Supported | Drag skills, actions and items onto a bar, then swap or clear slots. |
 | Additional quick slot bars | ✅ Supported | Move, rotate, collapse or make extra bars transparent. Use Space or Alt with number keys. |

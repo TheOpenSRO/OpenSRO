@@ -10981,6 +10981,9 @@ func _step_monster_plate_scale() -> void:
 			continue
 		if ob.get_node_or_null("JobMark") != null or ob.get_node_or_null("JobTitle") != null:
 			_layout_job_decor(op, ob)
+		else:
+			# Guild emblems also need the new pixel size on untitled players.
+			_layout_guild_line(op, ob)
 		if _plate_batch != null and _plate_batch.has(op):
 			_plate_batch.reshape(op)
 	# Round 797: a COS's owner line keeps its screen-pixel gap.

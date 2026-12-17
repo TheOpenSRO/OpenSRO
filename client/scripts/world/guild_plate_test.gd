@@ -106,7 +106,21 @@ func _crest_check(world: Node, plate: Label3D, body: Node3D) -> void:
 		world.call("_fit_crest_sprite", g, union, 1)
 		_check(is_equal_approx(crest.offset.x - union.offset.x, 16.0) and crest.offset.y == union.offset.y and crest.pixel_size == union.pixel_size,
 			"guild and union share one continuous badge")
-		union.free()
+		union.name = "UnionCrest"
+		g.add_child(union)
+		# A player without a title or job mark still needs both sprites
+		# resized when the viewport, UI scale or field of view changes.
+		world._other_bodies[123] = body
+		world._monster_plate_basis = Vector3.ZERO
+		var original_scale := root.content_scale_factor
+		root.content_scale_factor = original_scale * 2.0
+		world.call("_step_monster_plate_scale")
+		_check(is_equal_approx(crest.pixel_size * 16, plate.pixel_size * side)
+			and is_equal_approx(g.pixel_size, plate.pixel_size)
+			and is_equal_approx(union.pixel_size, crest.pixel_size),
+			"an untitled player's badge follows the current plate scale")
+		root.content_scale_factor = original_scale
+		world._other_bodies.erase(123)
 	world.call("_apply_guild_line", plate, body, {"guild_name": "Verizon", "nickname": ""}, UserSpawnNet.JOB_STATE_NONE, false, false)
 	var plain := body.get_node_or_null("GuildLine") as Label3D
 	_check(plain != null and plain.get_node_or_null("GuildCrest") == null, "a guild with no crest has none")
