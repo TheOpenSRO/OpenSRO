@@ -92,6 +92,7 @@ var pet_info: HudPetMiniInfo
 var clean_box: HudCosBox
 var _item_lookup: Callable
 var _last_screen := Vector2.ZERO
+var quick_bars: HudExtQuickSlots
 
 func _init(builder: UiBuilder = null) -> void:
 	_builder = builder
@@ -367,7 +368,7 @@ func make_current(uid: int) -> void:
 			o.status.set_current(other_uid == uid)
 		if o.command != null:
 			o.command.visible = other_uid == uid
-	_place_strips()
+	place_strips()
 	if window != null and window.visible:
 		window.show_cos(e.data, HudCosWindow.PAGE_KEEP)
 
@@ -411,7 +412,7 @@ func _layout() -> void:
 			continue
 		e.status.position = HudCosStatus.slot_position(int(screen.x), i)
 		i += 1
-	_place_strips()
+	place_strips()
 
 func _underbar_origin() -> Vector2:
 	var c := _p("underbar_origin")
@@ -420,12 +421,44 @@ func _underbar_origin() -> Vector2:
 	var s := _screen_size()
 	return Vector2(floorf((s.x - UNDERBAR_WIDTH) / 2.0), s.y - UNDERBAR_FROM_BOTTOM)
 
-func _place_strips() -> void:
+func place_strips() -> void:
+	if _order.is_empty():
+		return
 	var origin := _underbar_origin()
+	var occupied: Array[Rect2] = []
+	if is_instance_valid(quick_bars):
+		for bar: HudExtQuickSlot in quick_bars.bars:
+			if bar.is_visible_in_tree():
+				occupied.append(bar.occupied_rect())
 	for uid in _order:
 		var e: Entry = _entries[uid]
 		if e.command != null:
 			e.command.place(origin)
+			if not occupied.is_empty():
+				e.command.position = clear_of_bars(e.command.get_rect(), occupied, _screen_size())
+
+## Prefer the usual position. Move above stacked rows and try the sides
+## of tall bars when necessary. Never change the player's saved positions.
+static func clear_of_bars(strip: Rect2, bars: Array[Rect2], screen: Vector2) -> Vector2:
+	var xs := [strip.position.x]
+	for bar in bars:
+		xs.append(bar.end.x + HudExtQuickSlots.GAP)
+		xs.append(bar.position.x - strip.size.x - HudExtQuickSlots.GAP)
+	for x: float in xs:
+		if x < 0 or x + strip.size.x > screen.x:
+			continue
+		var candidate := Rect2(Vector2(x, strip.position.y), strip.size)
+		# Each move clears at least one bar, even if the bars are unordered.
+		for step in bars.size() + 1:
+			var y := candidate.position.y
+			for bar in bars:
+				if candidate.intersects(bar):
+					candidate.position.y = bar.position.y - strip.size.y - HudExtQuickSlots.GAP
+			if candidate.position.y < 0:
+				break
+			if candidate.position.y == y:
+				return candidate.position
+	return strip.position
 
 func _process(_delta: float) -> void:
 	if not visible:

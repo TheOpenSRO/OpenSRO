@@ -82,7 +82,7 @@ func _layout_rules() -> void:
 		and v["label"] == Rect2(14, 209, 52, 20), "the vertical footer: 23 under the slots, arrows 2 in (got %s)" % [v])
 	var h: Dictionary = ExtQuickSlotLayout.footer_rects(false, 76, 209)
 	_check(h["band"] == Rect2(209, 0, 23, 76) and h["prev"] == Rect2(209, 2, 20, 12) and h["next"] == Rect2(209, 62, 20, 12)
-		and h["label"] == Rect2(209, 14, 20, 48), "the horizontal footer: 23 right of the slots, arrows turned (got %s)" % [h])
+		and h["label"] == Rect2(209, 0, 20, 76), "the horizontal footer: 23 right of the slots, arrows turned (got %s)" % [h])
 
 func _footer_image() -> void:
 	var F = load(FIXTURE)
@@ -372,9 +372,25 @@ func _bars() -> void:
 	_check(bar1.control(20) == null and _local(bar1, hf.get_node("PagePrev")) == Rect2(209, 2, 20, 12)
 		and _local(bar1, hf.get_node("Band")) == Rect2(209, 0, 23, 76),
 		"horizontal: the footer right of the slots, the arrows turned, no END cap")
+	_check(bar1.occupied_rect().end.x == bar1.position.x + 232, "occupied area includes the pager")
 	bar1.toggle_open()
+	_check(bar1.occupied_rect() == bar1.get_rect(), "collapsing frees the occupied area beyond the grip")
 	_check(not hf.visible and not bar1.slot_node(1, 0).visible, "collapsed, the footer goes with the boards")
 	bar1.toggle_open()
+
+	bar1.two_lines = false
+	bar1.apply()
+	await process_frame
+	var single := bar1.footer()
+	var upper := _local(bar1, single.get_node("PagePrev"))
+	var lower := _local(bar1, single.get_node("PageNext"))
+	var label := _local(bar1, single.get_node("PageLabel"))
+	_check(is_equal_approx(label.get_center().y, (upper.end.y + lower.position.y) / 2.0),
+		"single row: F5 stays centered after the font minimum size is applied")
+	_check((single.get_node("PageLabel") as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		"the centered label leaves both arrows clickable")
+	bar1.two_lines = true
+	bar1.apply()
 
 	# --- OURS: the count row ---
 	bar1.toggle_option()

@@ -170,7 +170,10 @@ static func footer_rects(vertical: bool, across: float, slot_end: float) -> Dict
 		"band": Rect2(slot_end, 0, FOOTER_LENGTH, across),
 		"prev": Rect2(slot_end, ARROW_INSET, arrow_long, arrow_short),
 		"next": Rect2(slot_end, across - span, arrow_long, arrow_short),
-		"label": Rect2(slot_end, span, arrow_long, across - 2 * span),
+		# Center the line over the full height. The one-row gap is shorter
+		# than the font minimum, so a Label starting at span grows down
+		# over the lower arrow. The label ignores pointer input.
+		"label": Rect2(slot_end, 0, arrow_long, across),
 	}
 
 ## The header art's lines along the bar's axis (MEASURED, all four
