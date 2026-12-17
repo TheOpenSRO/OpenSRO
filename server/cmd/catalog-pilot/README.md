@@ -94,8 +94,9 @@ fingerprint check at startup. Rebuild both packs after any input update.
   the extension ID rule. The client still takes stack limits from the
   server. Use the first pack for the server baseline export.
 - The text adapter combines the official parts and removes their numeric
-  row ID for the existing client. Legacy object and equipment names fill
-  absent keys only.
+  row ID for the existing client. Legacy object names, equipment names and UI
+  labels fill absent keys only. Custom shop tabs can use these labels
+  even when the official UI tables omit their keys.
 - Art and sound use a file type allowlist. New paths must be absent from
   **every** official base. The pack reader shares names across volumes,
   so two different payloads for one missing path stop the build.

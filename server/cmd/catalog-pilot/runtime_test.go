@@ -67,6 +67,8 @@ func TestRuntimePack(t *testing.T) {
 			}
 		}
 		if dir == old {
+			files = append(files, pk2test.File("textuisystem.txt",
+				"1\ttextuisystem\tOld\n0\tDisabled\tSkip\n1\tCustomTab\t\tAccessories\t\n1\tCustomTab\tDuplicate"))
 			files = append(files, pk2test.File("textdataname.txt", "legacy.txt"), pk2test.File("legacy.txt", "1\tExtra\tLegacy"))
 		} else {
 			files = append(files, pk2test.File("textdataname.txt", "\xff\xfe"))
@@ -102,12 +104,22 @@ func TestRuntimePack(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pack.Close()
+	// Keep the official label and append the first active legacy row
+	// for each absent UI key, preserving blank language columns.
+	ui, err := pack.ReadFile(textDir + "textuisystem.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantUI := "1\ttextuisystem\tHello\r\n1\tCustomTab\t\tAccessories\t\r\n"
+	if got, err := decode(ui); err != nil || got != wantUI {
+		t.Fatalf("merged UI rows = %q, want %q, error %v", got, wantUI, err)
+	}
 	for _, name := range []string{"shared.ddj", "common.ddj", "extra.exe", "area.nvm", textDir + "characterdata.txt", prefix + "ids.csv"} {
 		if _, err := pack.Stat(name); err == nil {
 			t.Errorf("unexpected %s", name)
 		}
 	}
-	for name, want := range map[string]string{"extra.ddj": "art", textDir + "itemdata.txt": "itemdata_1.txt\r\nitemdata_opensro_extensions.txt", textDir + "itemdata_opensro_extensions.txt": "1\t1048578\tCODE\t", textDir + "textuisystem.txt": "1\ttextuisystem\tHello", textDir + "textdata_opensro_extensions.txt": "1\tExtra\tLegacy"} {
+	for name, want := range map[string]string{"extra.ddj": "art", textDir + "itemdata.txt": "itemdata_1.txt\r\nitemdata_opensro_extensions.txt", textDir + "itemdata_opensro_extensions.txt": "1\t1048578\tCODE\t", textDir + "textdata_opensro_extensions.txt": "1\tExtra\tLegacy"} {
 		b, err := pack.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
