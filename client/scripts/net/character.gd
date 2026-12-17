@@ -36,12 +36,18 @@ const DEFAULT_SCALE := 0x22
 ## The gender string of a listed body, for the screens that still pick a
 ## preview by it: the two China fighters' ids name their sex; any other body
 ## is drawn as its sex's China fighter until round 683's appearance builder.
-## Europe's ids are 14875-14900 (MEASURED), men first.
+## Europe has thirteen men then thirteen women in chargen.csv.
+## Recognise both the iSRO IDs and those on older servers.
+static func european_model_index(ref_obj_id: int) -> int:
+	for first in [14717, 14875]:
+		if ref_obj_id >= first and ref_obj_id < first + 26:
+			return ref_obj_id - first
+	return -1
+
 static func gender_of_model(ref_obj_id: int) -> String:
-	if ref_obj_id >= 14875 and ref_obj_id <= 14887:
-		return GENDER_EUROPE_MAN
-	if ref_obj_id >= 14888 and ref_obj_id <= 14900:
-		return GENDER_EUROPE_WOMAN
+	var eu := european_model_index(ref_obj_id)
+	if eu >= 0:
+		return GENDER_EUROPE_MAN if eu < 13 else GENDER_EUROPE_WOMAN
 	if ref_obj_id >= 1920 and ref_obj_id <= 1932:
 		return GENDER_CHINA_WOMAN
 	return GENDER_CHINA_MAN

@@ -23,7 +23,7 @@ class_name UserSpawnNet
 ##
 ## Which class a record is: FUN_008a6bd0 asks the RefObjID's TypeID. This
 ## reader has no characterdata, so it takes the 52 creatable Figures' ids --
-## 1907-1932 and 14875-14900 (MEASURED, CharacterNet.gender_of_model) -- as
+## 1907-1932 and 14717-14742 (legacy 14875-14900) (MEASURED, CharacterNet.gender_of_model) -- as
 ## the players (OURS); anything else is read as an NPC (NpcSpawnNet).
 
 const JOB_STATE_NONE := 4
@@ -177,7 +177,7 @@ class Types:
 ## Whether a RefObjID is a player body (the 52 creatable Figures, OURS: see
 ## the header).
 static func is_player_ref(ref_id: int) -> bool:
-	return (ref_id >= 1907 and ref_id <= 1932) or (ref_id >= 14875 and ref_id <= 14900)
+	return (ref_id >= 1907 and ref_id <= 1932) or CharacterNet.european_model_index(ref_id) >= 0
 
 ## The RefObjID at r's position, without moving it; -1 when cut short.
 static func peek_ref(r: NpcSpawnNet.Reader) -> int:

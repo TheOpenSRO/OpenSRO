@@ -199,6 +199,11 @@ func _test_guild_record() -> void:
 	_check(plain != null and plain.guild_name == "" and plain.guild_id == 0 and plain.nickname == "", "a plain one has no guild")
 
 func _init() -> void:
+	for first in [14717, 14875]:
+		_check(not UserSpawnNet.is_player_ref(first - 1) and not UserSpawnNet.is_player_ref(first + 26), "NPCs outside the EU model range")
+		for i in 26:
+			var gender := CharacterNet.GENDER_EUROPE_MAN if i < 13 else CharacterNet.GENDER_EUROPE_WOMAN
+			_check(UserSpawnNet.is_player_ref(first + i) and CharacterNet.gender_of_model(first + i) == gender, "EU model %d" % (first + i))
 	_test_records()
 	_test_guild_record()
 	_test_avatars()

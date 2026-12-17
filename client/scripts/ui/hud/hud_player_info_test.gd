@@ -44,7 +44,7 @@ func _layout() -> String:
 	body += _control("GDR_PMI_PICTURE", "CIFStaticWithPictureClip", "15,7,48,48")
 	var circles := ["7,13", "4,28", "7,43", "17,54", "31,60"]
 	for i in range(5):
-		body += _control("GDR_PMI_CIRCLE%d" % i, "CIFStatic", circles[i] + ",8,8")
+		body += _control("GDR_PMI_CIRCLE%d" % i, "CIFStatic", circles[i] + ",8,8", HudPlayerInfo.BERSERK_ART + ".ddj")
 	body += _control("GDR_PMI_TXT_MP", "CIFStatic", "79,42,124,12")
 	body += _control("GDR_PMI_TXT_HP", "CIFStatic", "79,26,124,12")
 	body += _control("GDR_PMI_TXT_LEVEL", "CIFStatic", "168,7,37,15")
@@ -58,6 +58,9 @@ func _builder() -> UiBuilder:
 	var builder := UiBuilder.new(null, null)
 	var cache: Dictionary = builder.get("_layout_cache")
 	cache["resinfo\\ifplayerminiinfo.txt"] = UiLayoutParser.parse(_layout())
+	for family in ["", "_02"]:
+		for suffix in ["", "_burn", "_face", "_glow", "_button", "_button_focus", "_button_press"]:
+			builder._texture_cache[HudPlayerInfo.BERSERK_ART + family + suffix + ".ddj"] = GradientTexture2D.new()
 	return builder
 
 func _visible(pmi: Node, control_name: String) -> bool:
@@ -127,6 +130,13 @@ func _initialize() -> void:
 	_check(_shown_circles(pmi) == [0, 1, 2, 3, 4], "five orbs: all shown (got %s)" % [_shown_circles(pmi)])
 	_check(_visible(pmi, "GDR_PMI_BTN_JAHWAN"), "five orbs: the ready circle shows")
 	_check(pmi.hwan_ready(), "five orbs: ready")
+
+	var art := HudPlayerInfo.BERSERK_ART
+	pmi.set_berserk_title(1)
+	_check(pmi.hwan_ready() and pmi._circles[0].texture == pmi._builder.load_texture(art + "_02.ddj")
+		and pmi._btn_jahwan.texture_normal == pmi._builder.load_texture(art + "_02_button.ddj"), "a title swaps the gauge without losing charges")
+	pmi.set_berserk_title(0)
+	_check(pmi.hwan_ready() and pmi._circles[4].texture == pmi._builder.load_texture(art + ".ddj"), "removing the title restores red")
 
 	# --- The ready circle's click is the berserk request.
 	var pressed := [0]

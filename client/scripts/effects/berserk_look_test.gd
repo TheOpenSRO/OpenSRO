@@ -42,6 +42,8 @@ func _table() -> PackedByteArray:
 	t += _row("SYSTEM_CH_HWANMODE", "ACT_L", "AT_LOOP", "fx\\", "keep_s.efp", "Bip01 L UpperArm", "SCT_CHAR_SCALE,1.1,1000", "none")
 	t += _row("SYSTEM_CH_HWANMODE", "DEACT", "AT_ONE_FOLLOW", "fx\\", "gone.efp", "none", "none", "p\\off.wav")
 	t += _row("SYSTEM_CH_HWAN2MODE", "ACT_L", "AT_LOOP", "fx\\", "other.efp", "Bip01", "SCT_MAT,1,2,3,4,5,6,700", "none")
+	t += _row("SYSTEM_CH_HWAN2MODE", "ACT_L", "AT_LOOP", "fx\\", "big.efp", "Bip01", "SCT_CHAR_SCALE,1.2,1000", "none")
+	t += _row("SYSTEM_CH_HWAN2MODE", "DEACT", "AT_ONE_FOLLOW", "fx\\", "blue_end.efp", "none", "none", "none")
 	t += "#section\tskillaniset2\r\n"
 	t += _row("SYSTEM_CH_HWANMODE", "ACT_L", "AT_LOOP", "fx\\", "wrong_section.efp", "Bip01", "none", "none")
 	return _utf16(t)
@@ -129,7 +131,7 @@ func _pulse_checks() -> void:
 		and is_zero_approx(bl.flash_alpha(-0.1)), "the flash: up to 128/255 in 0.2 s, down in 0.5 s")
 
 func _body_checks() -> void:
-	bl.set_rows(bl.parse_rows(_table()))
+	bl.set_rows(bl.parse_rows(_table()), bl.parse_rows(_table(), bl.BLUE_EFFECT_ID))
 	bl.effect_factory = func(path: String):
 		made.append(path)
 		return null
@@ -241,6 +243,23 @@ func _body_checks() -> void:
 	bl.tick(0.1)
 	BodyPulse.tick(0.1)
 	_check(bl.count() == 0, "a freed body's look is dropped")
+	# Title selection belongs to the wearer, even if the packet came late.
+	made.clear()
+	heard.clear()
+	bl.start(own, true, true, 1)
+	bl.start(other, true, false, 0)
+	_check(made == ["fx\\other.efp", "fx\\big.efp", "fx\\keep.efp", "fx\\keep_s.efp"], "blue and red loops coexist")
+	bl.tick(1.0)
+	_check(skel.scale.is_equal_approx(Vector3.ONE * 2.4) and (other.get_child(0) as Skeleton3D).scale.is_equal_approx(Vector3.ONE * 2.2), "each body uses its own size")
+	made.clear()
+	bl.start(other, false, false, 255)
+	bl.start(other, false, false, 2)
+	_check(made == ["fx\\other.efp", "fx\\big.efp"] and heard.is_empty(), "a late title switches once without replaying the burst")
+	bl.end(other, false)
+	_check(made.back() == "fx\\blue_end.efp", "the end effect matches the active colour")
+	bl.drop(own)
+	bl.drop(other)
+	_check(skel.scale.is_equal_approx(Vector3.ONE * 2.0), "removing blue restores the original scale")
 	own.free()
 	other.free()
 	# The static seams hold lambdas bound to this script: let go of them

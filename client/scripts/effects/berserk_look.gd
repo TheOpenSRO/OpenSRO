@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## What a character looks and sounds like while berserk (round 651): the red
-## pulse on its body, the 10 % growth, the kept fire on its spine, arms, hand
+## or blue pulse on its body, its growth and the kept effects on its spine, arms, hand
 ## and calves, the burst and the sound when it starts, the burst and the sound
 ## when it ends, and -- for this client's own player only -- the white flash
 ## over the screen. Every body that is berserk carries it, this player's and
@@ -18,8 +18,8 @@ extends RefCounted
 ## object's hwan level (+0x764) is 0. The client's name table at 0x00ec73f8
 ## maps 0x80000000 to L"SYSTEM_CH_HWANMODE", and that id's rows are
 ## skilleffect.txt's `#section skilleffectset` rows of the same name
-## (EFFECT_ID). A hwan level above 0 uses SYSTEM_CH_HWAN2MODE instead; the
-## server has no hwan level, so that branch is OPEN here.
+## (EFFECT_ID). A title level above zero selects SYSTEM_CH_HWAN2MODE.
+## The same title byte is reported on spawn and by TitleNet updates.
 ##
 ## THE ROWS (MEASURED on the box's Media.pk2, and read by `parse_rows`, never
 ## hard-coded here): one ACT_S AT_ONE_FOLLOW row (system_hwan_motion.efp at
@@ -82,6 +82,7 @@ extends RefCounted
 ## follow (round 620); BodyPulse takes a piece put on mid-berserk.
 
 const EFFECT_ID := "SYSTEM_CH_HWANMODE"
+const BLUE_EFFECT_ID := "SYSTEM_CH_HWAN2MODE"
 const SKILLEFFECT_PATH := "server_dep\\silkroad\\textdata\\skilleffect.txt"
 const SECTION := "skilleffectset"
 ## The SCT_ script flags (READ, the name table at 0x00ec7378).
@@ -108,6 +109,7 @@ const C_SND_BEGIN := 26
 const C_SND_END := 27
 
 static var _rows: Array = []
+static var _blue_rows: Array = []
 static var _loaded := false
 static var _particles: Pk2Reader = null
 ## Test seams: Callable(path) -> EfpEffect or null; Callable(path, pos).
@@ -124,6 +126,11 @@ static var _clock := 0.0
 ## A row with no effect file still counts for its script and sounds.
 static func parse_rows(bytes: PackedByteArray, id: String = EFFECT_ID) -> Array:
 	var out: Array = []
+	_read_rows(bytes, {id: out})
+	return out
+
+## Read both modes in one pass over the skill table.
+static func _read_rows(bytes: PackedByteArray, groups: Dictionary) -> void:
 	var in_section := false
 	var col := {"act": C_ACT, "path": C_PATH, "name": C_NAME, "bone": C_BONE, "offset": C_OFFSET,
 		"script": C_SCRIPT, "begin": C_SND_BEGIN, "end": C_SND_END}
@@ -145,7 +152,10 @@ static func parse_rows(bytes: PackedByteArray, id: String = EFFECT_ID) -> Array:
 					col[names[h]] = at
 			continue
 		var cols := line.split("\t")
-		if cols.size() <= C_ANI or cols[C_ID].strip_edges() != id:
+		if cols.size() <= C_ANI:
+			continue
+		var id := cols[C_ID].strip_edges()
+		if not groups.has(id):
 			continue
 		var ani_name := cols[C_ANI].strip_edges()
 		if not SkillAudio.ANI_TYPES.has(ani_name):
@@ -159,7 +169,7 @@ static func parse_rows(bytes: PackedByteArray, id: String = EFFECT_ID) -> Array:
 			var dir: String = cell.call("path")
 			path = ("" if dir.to_lower() == "none" else dir) + obj
 		var bone: String = cell.call("bone")
-		out.append({
+		groups[id].append({
 			"ani": int(SkillAudio.ANI_TYPES[ani_name]),
 			"act": SkillEffects.ACT_TYPES.find(cell.call("act")),
 			"path": path,
@@ -169,7 +179,6 @@ static func parse_rows(bytes: PackedByteArray, id: String = EFFECT_ID) -> Array:
 			"snd_begin": SkillAudio._sound_path(cell.call("begin")),
 			"snd_end": SkillAudio._sound_path(cell.call("end")),
 		})
-	return out
 
 ## A Script cell -> {} for "none", else {"flag": SCT_MAT, "c1", "c2": Color,
 ## "ms": int} or {"flag": SCT_CHAR_SCALE, "scale": float, "secs": float}. The
@@ -217,13 +226,16 @@ static func set_archive(particles: Pk2Reader) -> void:
 static func warm() -> void:
 	if _loaded:
 		return
-	_loaded = true
-	set_rows(parse_rows(AudioBank.read_table("media", SKILLEFFECT_PATH)))
+	var red: Array = []
+	var blue: Array = []
+	_read_rows(AudioBank.read_table("media", SKILLEFFECT_PATH), {EFFECT_ID: red, BLUE_EFFECT_ID: blue})
+	set_rows(red, blue)
 
 ## Test seam, and warm's end.
-static func set_rows(rows: Array) -> void:
+static func set_rows(rows: Array, blue: Array = []) -> void:
 	_loaded = true
 	_rows = rows
+	_blue_rows = blue
 	var scripts := PackedStringArray()
 	for r in _rows:
 		if not (r["script"] as Dictionary).is_empty():
@@ -257,9 +269,9 @@ static func _play_sound(path: String, host: Node3D) -> void:
 
 ## Plays `ani`'s rows on `host`: their effects (kept when AT_LOOP) and their
 ## SndBegin. Returns the effects started.
-static func _play(ani: int, host: Node3D, own: bool, sounds: bool) -> Array:
+static func _play(mode_rows: Array, ani: int, host: Node3D, own: bool, sounds: bool) -> Array:
 	var started: Array = []
-	for r in _rows:
+	for r in mode_rows:
 		if int(r["ani"]) != ani:
 			continue
 		if sounds:
@@ -279,8 +291,8 @@ static func _play(ani: int, host: Node3D, own: bool, sounds: bool) -> Array:
 	return started
 
 ## The script of `flag` among `ani`'s rows, or {}.
-static func _script(ani: int, flag: int) -> Dictionary:
-	for r in _rows:
+static func _script(mode_rows: Array, ani: int, flag: int) -> Dictionary:
+	for r in mode_rows:
 		if int(r["ani"]) == ani and int((r["script"] as Dictionary).get("flag", 0)) == flag:
 			return r["script"]
 	return {}
@@ -289,23 +301,29 @@ static func _script(ani: int, flag: int) -> Dictionary:
 ## spawn's arg 1): no burst, no sound. `own`: this client's player (the
 ## effects may use the reserved particle share). A body already berserk keeps
 ## its look. Returns the state (tests, logs).
-static func start(host: Node3D, instant: bool = false, own: bool = false) -> Dictionary:
+static func start(host: Node3D, instant: bool = false, own: bool = false, title_level: int = 0) -> Dictionary:
 	if not _valid(host):
 		return {}
 	warm()
 	var key := host.get_instance_id()
-	if _looks.has(key) and not bool(_looks[key]["ending"]):
-		return _looks[key]
+	var blue := title_level > 0 and not _blue_rows.is_empty()
+	var mode_rows := _blue_rows if blue else _rows
+	if active(host):
+		if _looks[key]["blue"] == blue:
+			return _looks[key]
+		# A title update after spawn can arrive after the body mode.
+		drop(host)
+		instant = true
 	if _looks.has(key):
 		_restore(_looks[key])
-	var mat := _script(SkillAudio.ACT_L, SCT_MAT)
-	var grow := _script(SkillAudio.ACT_L, SCT_CHAR_SCALE)
-	var look := {"host": host, "own": own, "t0": _clock, "loops": [],
+	var mat := _script(mode_rows, SkillAudio.ACT_L, SCT_MAT)
+	var grow := _script(mode_rows, SkillAudio.ACT_L, SCT_CHAR_SCALE)
+	var look := {"host": host, "blue": blue, "rows": mode_rows, "own": own, "t0": _clock, "loops": [],
 		"mat": mat, "grow": grow, "scale": 1.0, "scale_from": 1.0, "scale_to": 1.0,
 		"scale_t0": _clock, "scale_secs": 0.0, "ending": false}
 	if not instant:
-		_play(SkillAudio.ACT_S, host, own, true)
-	look["loops"] = _play(SkillAudio.ACT_L, host, own, not instant)
+		_play(mode_rows, SkillAudio.ACT_S, host, own, true)
+	look["loops"] = _play(mode_rows, SkillAudio.ACT_L, host, own, not instant)
 	if not grow.is_empty():
 		look["scale_to"] = float(grow["scale"])
 		look["scale_secs"] = float(grow["secs"])
@@ -339,7 +357,7 @@ static func stop(host: Node3D) -> bool:
 	look["scale_to"] = 1.0
 	look["scale_t0"] = _clock
 	if _valid(host):
-		_play(SkillAudio.DEACT, host, bool(look["own"]), true)
+		_play(look["rows"], SkillAudio.DEACT, host, bool(look["own"]), true)
 	print("BERSERK look off %s" % host.name)
 	_update(look)
 	return true

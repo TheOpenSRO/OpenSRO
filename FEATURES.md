@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.736** and changes on `dev`, updated 2026-12-17.
+Client **v0.1.737** and changes on `dev`, updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -158,7 +158,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Resurrection scroll | ✅ Supported | Revive using a scroll from your bag or hotbar. |
 | Duels | ✅ Supported | Challenge, accept and fight 1v1 |
 | PK / murder / PvP cape | ✅ Supported | Pick a cape color from the Action window to join Free PvP. |
-| Berserk | ✅ Supported | Fill five orbs by defeating monsters, then press Tab to enter Berserk mode. |
+| Berserk | ✅ Supported | Fill five orbs by defeating monsters, then press Tab. A character title unlocks blue Berserk. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
 | Stealth, detection, transforms, traps | ❌ Not yet | These skill types do nothing yet |
 
@@ -344,7 +344,7 @@ Adjust lighting, animations and spell effects.
 | Trees, foliage and map objects | ✅ Supported | Animated scenery includes trees, foliage and buildings. |
 | Placed object effects | ✅ Supported | See fountain spray, waterfall mist and other effects across the world. |
 | Fade-in of characters | ✅ Supported | Players and monsters fade in over two seconds. |
-| Berserk look | ✅ Supported | Berserk aura, colour and sounds |
+| Berserk look | ✅ Supported | Red and blue Berserk have distinct auras, sounds and orb colors. |
 | Camera shake | ✅ Supported | Heavy skills can shake the camera on impact. |
 | Cloth and hair (Dynamic Animation) | ✅ Supported | Turn on animated hair, robes, wings, capes and flags in Video settings. |
 | Worn item effects | ✅ Supported | See glowing talismans, spinning ornaments and moving wings. |

@@ -321,12 +321,9 @@ func _set_bar(gauge: TextureProgressBar, label: Label, current: int, maximum: in
 #     body-mode end (0x30BF kind 4 value 0) does not touch it.
 #
 # The base 60 s agrees with the server's own berserk.Duration (60 s,
-# recovered from the server binary independently). The Hwan-level art swap
-# (FUN_007b5f40, pmi_jahwan_02*.ddj when the byte at player+0x764 is not 0;
-# INFERRED to be _CHAR.HwanLevel, as its setter 0x009ca930 builds the Hwan
-# title through the hwanleveldata table) is not driven: this server has no
-# Hwan level. The blue orbs of a high-level European screenshot are that
-# art, not the race.
+# recovered from the server binary independently).
+# FUN_007b5f40 selects the blue pmi_jahwan_02 family for a nonzero
+# title byte. TitleNet provides that byte at entry and on later updates.
 # ---------------------------------------------------------------------------
 
 const BERSERK_ORBS := 5
@@ -334,7 +331,8 @@ const BERSERK_ORBS := 5
 ## Max/Orbs). set_berserk takes that scale; the display works in charges.
 const BERSERK_MAX := 100
 
-const HWAN_BURN_DDJ := "interface\\playerminiinfo\\pmi_jahwan_burn.ddj"
+const BERSERK_ART := "interface\\playerminiinfo\\pmi_jahwan"
+const HWAN_BURN_DDJ := BERSERK_ART + "_burn.ddj"
 const HWAN_BURN_FRAME := Vector2i(16, 28)
 const HWAN_BURN_FRAMES := 12
 const HWAN_BURN_FRAME_SEC := 0.05
@@ -369,7 +367,42 @@ var _hwan_time_bonus_until_ms := 0
 ## Timer 2's period, fixed when the display starts (drain_period_seconds).
 var _drain_period := HWAN_DISPLAY_BASE_SEC / float(BERSERK_ORBS)
 
+var _blue_berserk := false
+
+## Swap artwork in place. Changing a title must never refill the gauge,
+## restart its timer, or replace the ready button and its input handler.
+func set_berserk_title(level: int) -> void:
+	var blue := level > 0
+	if _builder == null or _blue_berserk == blue:
+		return
+	var base := BERSERK_ART + ("_02" if blue else "")
+	var art := {}
+	for suffix in ["", "_burn", "_face", "_glow", "_button", "_button_focus", "_button_press"]:
+		var tex := _builder.load_texture(base + suffix + ".ddj")
+		if tex == null:
+			# Keep the complete red set on archives without the blue art.
+			return
+		art[suffix] = tex
+	_blue_berserk = blue
+	for orb in _circles:
+		if orb is TextureRect:
+			orb.texture = art[""]
+	for slot in _burns:
+		var rect := _burn_rect(slot)
+		if rect != null and rect.texture is AtlasTexture:
+			(rect.texture as AtlasTexture).atlas = art["_burn"]
+	if _hwan_face is TextureRect:
+		(_hwan_face as TextureRect).texture = art["_face"]
+	if _hwan_glow is TextureRect:
+		(_hwan_glow as TextureRect).texture = art["_glow"]
+	if _btn_jahwan is TextureButton:
+		var button := _btn_jahwan as TextureButton
+		button.texture_normal = art["_button"]
+		button.texture_hover = art["_button_focus"]
+		button.texture_pressed = art["_button_press"]
+
 func _setup_hwan(root: Control) -> void:
+	_blue_berserk = false
 	_circles.clear()
 	_burns.clear()
 	_burn_frame.clear()
@@ -593,11 +626,13 @@ func reset_hwan_display() -> void:
 		if fx != null and fx.visible and fx.modulate.a >= 1.0 and not _fades.has(fx):
 			_fade(fx, 1.0, 0.0, HWAN_FACE_FADE_SEC, true)
 
+static func _burn_rect(slot: Control) -> TextureRect:
+	if slot is TextureRect:
+		return slot as TextureRect
+	return slot.get_node_or_null("Flame") as TextureRect
+
 func _show_burn_frame(i: int) -> void:
-	var slot := _burns[i] as Control
-	var rect := slot as TextureRect
-	if rect == null:
-		rect = slot.get_node_or_null("Flame") as TextureRect
+	var rect := _burn_rect(_burns[i])
 	if rect == null or not (rect.texture is AtlasTexture):
 		return
 	var atlas := rect.texture as AtlasTexture

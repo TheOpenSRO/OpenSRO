@@ -10639,6 +10639,13 @@ func _on_plate_colours_changed(uid: int) -> void:
 			if shadow != null:
 				shadow.modulate = Color(0.0, 0.0, 0.0, c.a)
 
+func _sync_own_berserk_title(uid: int) -> void:
+	var level := NetClient.titles.level_of(uid)
+	if _hud_player_info != null:
+		_hud_player_info.set_berserk_title(level)
+	if BerserkLook.active(player):
+		BerserkLook.start(player, true, true, level)
+
 ## Round 838: uid's title text (TitleNet.text_for): the hwanleveldata row's
 ## key by race, the text table's line.
 func _hwan_title_text(uid: int, europe: bool) -> String:
@@ -10674,6 +10681,7 @@ func _hwan_levels() -> Dictionary:
 func _on_title_changed(uid: int) -> void:
 	print("World3D: title of %d: level %d '%s'" % [uid, NetClient.titles.level_of(uid), NetClient.titles.custom_of(uid)])
 	if NetClient.own_character_id >= 0 and uid == (NetClient.own_character_id & 0xffffffff):
+		_sync_own_berserk_title(uid)
 		_refresh_player_name_plate()
 		return
 	for id in _other_bodies:
@@ -10682,6 +10690,8 @@ func _on_title_changed(uid: int) -> void:
 		var node: Node3D = _other_bodies[id]
 		if node == null or not is_instance_valid(node):
 			continue
+		if BerserkLook.active(node):
+			BerserkLook.start(node, true, false, NetClient.titles.level_of(uid))
 		var plate := node.get_node_or_null("Name") as Label3D
 		if plate == null:
 			continue
@@ -10693,6 +10703,8 @@ func _on_title_changed(uid: int) -> void:
 ## signal is connected or before the id is known).
 func _own_plate_colours_told() -> void:
 	var own := _own_id()
+	if own >= 0:
+		_sync_own_berserk_title(own)
 	# Round 838: or the own title (0x30DF), which a plate built before the id
 	# came could not look up.
 	if own >= 0 and (NetClient.service.plate_colours.has(own & 0xffffffff) or NetClient.titles.level_of(own) > 0):
@@ -39028,7 +39040,7 @@ func _berserk_apply(object_id: int, value: int, instant: bool) -> void:
 	if not mine:
 		_crowd_wake_node(body)
 	if value == 1:
-		BerserkLook.start(body, instant, mine)
+		BerserkLook.start(body, instant, mine, NetClient.titles.level_of(object_id))
 		if mine and not instant:
 			_berserk_flash_t = 0.0
 	else:

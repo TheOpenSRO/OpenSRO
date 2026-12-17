@@ -185,3 +185,7 @@ OpenSRO draws white throughout.
 - Client: `effects/berserk_look.gd` (BerserkLook) draws all of the above on
   any body whose body mode is 1; `World3D._berserk_apply`; NetClient keeps
   `body_modes` (WorldNet.note_body_mode) so a body built later takes it.
+- The title byte in TitleNet selects red (zero) or blue (nonzero) per
+  body, including late title updates. The same byte selects the player's
+  gauge artwork. A title change does not replay the activation sound,
+  reset the gauge or consume any charges.
