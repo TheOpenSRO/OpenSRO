@@ -141,6 +141,12 @@ func _test_gm_forwarding_and_unknown() -> void:
 	c.submit("/tp -300 -880")
 	_check(_calls.get("gm") == "tp -300 -880", "a GM command is forwarded to the server verbatim (no slash)")
 	_check(_logged.is_empty(), "forwarding a GM command prints nothing locally (the server replies)")
+	for alias in ["/berserk", "/hwan"]:
+		_reset()
+		c.submit(alias + " 5")
+		_check(_calls.get("gm") == "hwan 5", alias + " uses the existing orb command")
+	_check(c.gm_help_line().contains("/berserk") and not c.gm_help_line().contains("/hwan"),
+		"GM help uses the player-facing command")
 	# Every GM word the server's help line names is forwarded -- /heal was
 	# missing from the list once and silently became "unknown command".
 	for word in ["tp", "goto", "give", "item", "gold", "level", "heal", "spawn", "kill", "durability", "sp"]:

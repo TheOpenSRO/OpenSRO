@@ -56,6 +56,13 @@ var _strings: Dictionary = {}
 static func parse(data: PackedByteArray, lang_col: int = COL_ENGLISH, keep_first: bool = true) -> UiTextTable:
 	var _pp := ParseProfile.t0()
 	var _out: UiTextTable = _pp_parse(data, lang_col, keep_first)
+	if lang_col == COL_ENGLISH:
+		# Text only. Keep the archive keys and names such as Hwang intact.
+		var term := RegEx.create_from_string(r"(?i)\bhwan\b")
+		for key in _out._strings:
+			var value: String = _out._strings[key]
+			if value.findn("hwan") >= 0:
+				_out._strings[key] = term.sub(value, "Berserk", true)
 	ParseProfile.add("text.ui_table", _pp)
 	return _out
 

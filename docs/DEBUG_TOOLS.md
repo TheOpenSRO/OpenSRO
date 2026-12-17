@@ -106,7 +106,7 @@ and changes nothing.
 | `/damage <n> [id]` | Deals *n* damage to the monster you have selected (or the monster with that id, as `/spawnunique` prints it), as your blow (round 657; a test tool, not a retail command). If it dies it is a GM kill (no rewards), and a unique's death names you when you dealt the most. |
 | `/durability <slot> <n>` | Sets a worn item's durability. Slots: 0 helm, 1 mail, 2 shoulder, 3 gauntlet, 4 pants, 5 boots, 6 weapon, 7 shield, 8 job suit. |
 | `/sp <n>` | Adds skill points (a negative number takes them away). |
-| `/hwan <0-5>` | Sets the berserk orbs held (round 629; a test tool, not a retail command). Five light the ready circle. |
+| `/berserk <0-5>` | Sets the berserk orbs held (round 629; a test tool, not a retail command). Five light the ready circle. |
 | `/guildlevel <1-5>` | Raises your own guild to that level through the normal level-up, crediting you the guild points it needs and taking no gold (round 814; a test tool, not a retail command). It never lowers a level. |
 | `/notice <text>` | Sends a GM notice to every player (round 634): a pink "(Notice):" line in every chat tab and the notice banner at the top of the screen for 7 seconds. The command is ours; the line and banner are the game's. Since round 906 the text is at most 512 bytes of UTF-8 (OURS), the same rule as the control API's notices (docs/CONTROL_API.md). |
 | `/invsize [1-96\|default]` | Shows or sets your bag's size in slots (round 633; a test tool, not a retail command). The bag shows 32 slots a page, up to three pages, and locks the slots of the last page past the size. `default` goes back to the server's `-inventory-size` (96 unless the operator set another). Refused below a slot that holds an item. |
@@ -178,7 +178,7 @@ code to its id when you hover it in a window.
 
 **Testing berserk:** `/give 23944 5` gives five *Energy of life* scrolls (1st
 degree; 23945-23947 are the 2nd-4th). Right-click one in the bag: its icon
-appears on the buff bar by your HP bar. Left-click that icon, press *Hwan
+appears on the buff bar by your HP bar. Left-click that icon, press *Berserk
 regeneration fill(1)* in the window that opens, and all five orbs fill; then
 press Tab. While the scroll's hour runs your berserk also lasts 5 s longer
 (8/11/14 s for the higher degrees) -- until you use the fill, which ends it, as

@@ -41,7 +41,8 @@ class_name ItemTooltipBubble
 ##   - font 3 (name, seal, set, advanced elixir) is the same face emboldened:
 ##     the same 9-row cap height with 2-px stems against 1-px (MEASURED); the
 ##     client's own bold face (weight 600) is not loaded here, so it is drawn
-##     with FontVariation's embolden (OURS, measured to give 2-px stems).
+##     with FontVariation's embolden. Grayscale coverage lets us keep
+##     small counters open with a lighter stroke.
 ##
 ## The placement: READ in round 848 (place()), agreeing with round 731's
 ## measurement -- right of the hovered slot, top aligned with it, x 346 after
@@ -65,7 +66,7 @@ const SHADOW := Color(0, 0, 0)
 ## FontVariation embolden for font 3: FreeType widens each glyph by
 ## embolden x size x 4 / 64 px (READ, TextServerAdvanced::_ensure_glyph), so
 ## 1.4 at 12 px is 1.05 px -- one more pixel of stem (OURS).
-const BOLD_EMBOLDEN := 1.4
+const BOLD_EMBOLDEN := 1.05
 
 var _builder: UiBuilder
 var _font: Font

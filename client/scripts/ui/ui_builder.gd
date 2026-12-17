@@ -1732,13 +1732,10 @@ func _new_font(data: PackedByteArray) -> FontFile:
 	font.data = data
 	if font.get_face_count() == 0:
 		return null
-	# The reference client's text is aliased: every glyph pixel in the
-	# reference screenshots is one luminance level (measured, round in
-	# docs/rounds/ui.md). GDI drew it at integer pixel positions with the
-	# face's own hints. These are Godot's settings for that same look; the
-	# aliasing is measured, the hinting/subpixel choice is the analog of
-	# GDI's behaviour, not a value read from the binary.
-	font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	# Keep edge coverage from the font rasterizer. At 12 px the one-bit
+	# raster loses the curves in (+14), especially on emboldened tooltips.
+	# Normal hinting and integer placement keep the HUD aligned.
+	font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	font.hinting = TextServer.HINTING_NORMAL
 	font.force_autohinter = false
 	font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
@@ -1828,21 +1825,16 @@ func font_at(_index: int) -> FontFile:
 ## each set bit stored as an opaque texel (READ) -- and drawn 1:1, since it
 ## never scales its UI. So a glyph pixel is the text colour or nothing.
 ##
-## `apply_ui_theme` gives a UI root that look for everything under it:
+## OpenSRO retains the original sizes and uses grayscale coverage for
+## curved strokes. `apply_ui_theme` sets up the controls under a UI root:
 ##   - a Theme whose default font is the client's face at FontIndex 0's
 ##     12 px, so a Label, Button, LineEdit or RichTextLabel made in code
 ##     without a font of its own no longer falls back to Godot's anti-aliased
 ##     default font at 16 px;
 ##   - `crisp_text` on every text node that enters the root, now or later:
-##     the glyph texture is sampled NEAREST. The window rasterises glyphs at
-##     the UI scale (ClientSettings.apply_ui_scale), but a glyph still lands
-##     at a fractional pixel position, and at a scale like 1.95 its texel is
-##     1.017 px (FreeType takes a whole pixel size: 12 x 1.95 = 23.4 -> 23).
-##     A LINEAR filter turns that into a 2-3 px ramp on 60-70 % of text
-##     pixels (measured at 1.95, and still 33-43 % at a whole 2.0, from
-##     half-pixel placements); NEAREST keeps every pixel one level at every
-##     scale measured (1.0 to 2.5, round 672). The UI's ART keeps its
-##     linear filter: only text nodes are switched.
+##     sample each rasterized glyph with NEAREST so a fractional UI
+##     scale doesn't blur the edges a second time. Artwork retains its
+##     linear filter.
 func apply_ui_theme(root: Control) -> void:
 	if root == null:
 		return
@@ -1910,8 +1902,7 @@ static func is_text_node(n: Node) -> bool:
 		return true
 	return n is CanvasItem and n.has_meta(TEXT_NODE_META)
 
-## The one switch: a text node's glyph textures are sampled NEAREST, so a
-## glyph pixel is drawn whole or not at all (see apply_ui_theme for why).
+## Preserve each glyph texel's coverage without blending adjacent texels.
 static func crisp_text(ci: CanvasItem) -> void:
 	if ci != null:
 		ci.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

@@ -142,12 +142,8 @@ static func seasonal_shown() -> String:
 ## Font oversampling -- rasterising glyphs at the scaled size -- is on at
 ## EVERY scale (round 672). Off, a glyph is rasterised at its 1x size and
 ## magnified by the scale, and that is the soft text players saw at 1.25,
-## 1.5 and 1.95. Measured on the render box, 3840x2160, the HUD's name,
-## level and HP/MP numbers, the chat and the character window: with the old
-## whole-number-only rule 84-97 % of text pixels were part-covered at 1.25,
-## 1.5 and 1.95 (edges 3-6 px wide); oversampled and drawn unfiltered
-## (UiBuilder.crisp_text) every text pixel is one level at every scale, as
-## at 1.0 -- docs/WORLD_ISSUES.md round 672 has the table.
+## 1.5 and 1.95. Rasterize at the final size and preserve the font's
+## grayscale edges with NEAREST sampling (UiBuilder.crisp_text).
 ##
 ## The window owns the value: on every viewport update -- a resize, a
 ## content-scale change -- it sets the text server's oversampling to its

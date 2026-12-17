@@ -29600,8 +29600,11 @@ func _on_gm_command_result(result: GmNet.Result) -> void:
 		if _console != null:
 			_log_system(_console.gm_help_line())
 	if result.text != "":
-		_log_system(result.text)
-		print("GM REPLY: %s" % result.text)
+		var reply := result.text
+		if reply.begins_with("GM: /tp ") or reply.begins_with("usage: /hwan "):
+			reply = reply.replace("/hwan ", "/berserk ")
+		_log_system(reply)
+		print("GM REPLY: %s" % reply)
 	if result.new_level > 0:
 		_on_level_up(result.new_level, result.stat_points)
 	if result.has_pos or result.zone != "":
@@ -39969,7 +39972,7 @@ func _on_hwan_count(count: int, source: int) -> void:
 	var in_view: bool = source != 0 and body != null and is_instance_valid(body)
 	var r: Dictionary = _hud_player_info.hwan_count_told(count, in_view)
 	var fly := int(r["fly"])
-	print("World3D: hwan count %d from %d (%s): %s" % [count, source, "in view" if in_view else "no body",
+	print("World3D: Berserk orb count %d from %d (%s): %s" % [count, source, "in view" if in_view else "no body",
 		"%d violet orb(s)" % fly if fly > 0 else "shown now"])
 	if bool(r["reset"]):
 		var dropped := _exp_orbs.drop_kind(ExpOrbs.KIND_HWAN)

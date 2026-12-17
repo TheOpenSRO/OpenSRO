@@ -24,6 +24,10 @@ func _init() -> void:
 	_check(table.get_text("NON_EXISTENT") == "NON_EXISTENT", "fallback to token itself")
 	_check(table.get_text("NON_EXISTENT", "Default") == "Default", "fallback to custom default")
 
+	var names := UiTextTable.parse(_row16("UIIT_STT_HWANMODE", "Hwan mode, HWAN orbs, Hwang").to_utf16_buffer())
+	_check(names.get_text("UIIT_STT_HWANMODE") == "Berserk mode, Berserk orbs, Hwang",
+		"Berserk replaces only the English term and preserves the archive key")
+
 	# The real file's shape, which the fixed-column reader got wrong. Two
 	# rows for the same token, of different widths, where the conventional
 	# English column holds the "0" filler in the wider one -- taken

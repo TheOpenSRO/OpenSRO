@@ -61,6 +61,9 @@ func submit(line: String) -> bool:
 	var args: PackedStringArray = parts.slice(1)
 
 	match cmd:
+		"berserk":
+			# Keep the established wire command and existing GM filter rules.
+			_call("forward_gm", ["hwan" if args.is_empty() else "hwan " + " ".join(args)])
 		"help":
 			_log(help_line())
 			if args.is_empty():
@@ -215,7 +218,7 @@ func help_line() -> String:
 
 ## The GM one-liner, shown to a GM in chat on enter-world and in the tooltip.
 func gm_help_line() -> String:
-	return "GM tools: /tp /give /item /avatar /level /spawn /spawnunique /heal /gold /silk /durability /sp /kill /damage /goto /hwan /notice /invsize /speed /hurt /afflict /hour /ban /block /unblock /blockinfo /chatban /tradeban /jobexp /jobweek /guildlevel -- type /help"
+	return "GM tools: /tp /give /item /avatar /level /spawn /spawnunique /heal /gold /silk /durability /sp /kill /damage /goto /berserk /notice /invsize /speed /hurt /afflict /hour /ban /block /unblock /blockinfo /chatban /tradeban /jobexp /jobweek /guildlevel -- type /help"
 
 func _whisper(args: PackedStringArray) -> void:
 	if args.size() < 2:

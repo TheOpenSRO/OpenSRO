@@ -1,13 +1,13 @@
 extends SceneTree
 
-## Round 672: every in-game text node is drawn in the client's own aliased
+## Round 672: every in-game text node is drawn in the client's own hinted
 ## face at its 12 px and sampled NEAREST, and the window's font oversampling
 ## is on at every UI scale, fractional ones included.
 ##
 ## What it guards against, each measured on the render box in round 672
 ## (docs/WORLD_ISSUES.md): text rasterised at 1x and magnified at a
 ## fractional scale (84-97 % of text pixels part-covered at 1.25/1.5/1.95),
-## a Control made in code falling back to Godot's anti-aliased default font,
+## a Control made in code falling back to Godot's default font,
 ## and a glyph texture magnified by a linear filter (60-70 % part-covered
 ## even when oversampled).
 ##
@@ -48,7 +48,11 @@ func _run() -> void:
 	_check(font != null and font != ThemeDB.fallback_font,
 		"a UI font of its own, distinct from Godot's default (UiBuilder.use_font_data)")
 	if font != null:
-		_check(font.antialiasing == TextServer.FONT_ANTIALIASING_NONE, "the UI font is aliased, as GGO_BITMAP glyphs are")
+		_check(font.antialiasing == TextServer.FONT_ANTIALIASING_GRAY,
+			"small UI text keeps grayscale edge coverage for curved strokes like (+14)")
+		_check(font.hinting == TextServer.HINTING_NORMAL and
+			font.subpixel_positioning == TextServer.SUBPIXEL_POSITIONING_DISABLED,
+			"UI text keeps whole-pixel placement and normal hinting")
 
 	var root := Control.new()
 	root.name = "UI"
