@@ -113,6 +113,68 @@ static func cull_radius(skeleton: Skeleton3D, floor_radius: float) -> float:
 			r = maxf(r, box.get_endpoint(i).length())
 	return r
 
+const PICK_BOUNDS := &"monster_pick_bounds"
+
+## Round 963, OURS. A bind pose can lie flat or be centred on the origin.
+## Death Karra's top bone is at 1.1 there, but its idle mesh is at 7..33.
+## Measure the drawn skin once at assembly, on a detached copy of the
+## bones. The template keeps its original pose and shares no mutable state
+## with the measurement. Use the assembler's retained CPU arrays so there
+## is no readback from the render thread.
+static func pick_bounds(model: SkinnedBsrAssembler.AssembledCharacter) -> AABB:
+	if model == null or model.skeleton == null or model.idle_animation == null:
+		return AABB()
+	var skel := model.skeleton
+	var pose := _clone_skeleton(skel)
+	Skeleton3DBuilder.apply_ban_pose_at(pose, model.idle_animation, 0.0, true)
+	var bounds := AABB()
+	var first := true
+	for node in skel.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.skin == null or mi.mesh == null or not mi.mesh.has_meta(BmsReader.KEPT_ARRAYS_META):
+			continue
+		var arrays: Array = mi.mesh.get_meta(BmsReader.KEPT_ARRAYS_META)
+		if arrays[Mesh.ARRAY_BONES] == null or arrays[Mesh.ARRAY_WEIGHTS] == null:
+			continue
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		if bones.size() != verts.size() * 4 or weights.size() != bones.size():
+			continue
+		var palette: Array[Transform3D] = []
+		for i in mi.skin.get_bind_count():
+			var bone := mi.skin.get_bind_bone(i)
+			if bone < 0 or bone >= pose.get_bone_count():
+				break
+			palette.append(pose.get_bone_global_pose(bone) * mi.skin.get_bind_pose(i))
+		if palette.size() != mi.skin.get_bind_count():
+			continue
+		for i in verts.size():
+			var point := Vector3.ZERO
+			var total := 0.0
+			for j in range(4 * i, 4 * i + 4):
+				if weights[j] > 0.0 and bones[j] >= 0 and bones[j] < palette.size():
+					point += (palette[bones[j]] * verts[i]) * weights[j]
+					total += weights[j]
+			if total <= 0.0:
+				continue
+			point /= total
+			bounds = AABB(point, Vector3.ZERO) if first else bounds.expand(point)
+			first = false
+	pose.free()
+	# OURS: keep the existing capsule unless the skin extends more than
+	# half its height above it or starts above its midpoint.
+	var old := label_height(skel)
+	if not bounds.has_volume() or not bounds.is_finite() or bounds.end.y <= 0.0:
+		return AABB()
+	if bounds.end.y <= old * 1.5 and bounds.position.y <= old * 0.5:
+		return AABB()
+	# Burrowing monsters can extend well below the terrain.
+	if bounds.position.y < 0.0:
+		bounds.size.y = bounds.end.y
+		bounds.position.y = 0.0
+	return bounds
+
 ## One template per species model. `assemble` is called once per model path
 ## (a Callable taking the path and returning an AssembledCharacter or null);
 ## a model that failed is remembered as failed and not tried again.
@@ -253,6 +315,10 @@ class Templates:
 
 	func label_height_of(model: String) -> float:
 		return float(_label_heights.get(model, 0.0))
+
+	func pick_bounds_of(model: String) -> AABB:
+		var template: SkinnedBsrAssembler.AssembledCharacter = _by_model.get(model)
+		return template.get_meta(PICK_BOUNDS, AABB()) if template != null else AABB()
 
 	func radius_of(model: String) -> float:
 		return float(_radii.get(model, 1.0))

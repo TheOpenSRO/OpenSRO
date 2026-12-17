@@ -7483,6 +7483,61 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-third round: clicking flying monsters and hunting near old drops
+
+**MEASURED.** Death Karra and Dark Karra share a model. Its highest
+bind bone is at 1.1. The capsule used for hover, selection and double
+click was 2 high at the feet. In the idle pose the skinned vertices
+range from 7.4 to 33.0 above the ground. The walking pose measured 6.3
+to 31.7. The ray through the body missed from every side.
+
+**OURS.** Measure the skin once per assembled template. Pose a detached
+copy of the bones at the start of the idle clip and transform the retained
+CPU vertices with their bone weights. Keep the existing capsule unless
+the visible top exceeds 1.5 times its old target height or the mesh starts
+above its midpoint. Use the measured body for the collider, label clearance
+and culling. A long airborne body gets a horizontal capsule. Ground bodies
+stay centred over their feet even with a long tail. The collider is static
+relative to the body, so individual moving wings and tails can extend past
+it. No change to attack reach, job restrictions or the view window.
+
+**Checks.** The roster scan found 284 distinct model paths. Two were a
+guard tower and a quest teleport without character skeletons. Of the 282
+assembled models, 22 met the rule. All 22 gave the sword, selection and
+the same double-click ID from four sides. A separate replay with both
+Karras, giant Death Karra, coelacanth, desert snake, raven, Rocky,
+Edimmu and a Mangyang control gave 4/36 hits before and 36/36 after.
+Empty space below the floating Karras stayed clear. The synthetic test
+uses a lifted skin and verifies the template pose is unchanged.
+
+**oBot.** The bot already targets by ID. The zone's ground list can
+include drops far outside the local view. A pending pick-up has priority
+over hunting, even between retries. oBot 0.2.6 checks the same 3 by 3
+message blocks as the cursor, relinquishes a drop outside them and
+reconsiders it on return. Replayed encoded monster and ground lists
+through the embedded bot with the same hunting area. With two distant
+drops, 0.2.5 attempted a pick-up for either Karra. With 0.2.6 both
+replays attacked the nearby monster. Both versions picked up a local
+drop first.
+
+**Performance.** Forward+ at 1280 by 720 against 70cea11e, median
+of three runs per build per scene, 22,000 frames each.
+
+```text
+jangan  frame ms   base 1.08  head 1.07  (-0.0)  SAME
+jangan  entry ms   base 8713  head 8678  (-35.0)  SAME
+jangan  freeze ms  base 2935  head 2912  (-23.0)  SAME
+jangan  hitches    base 5  head 4  (-1.0)  SAME
+reeds   frame ms   base 0.94  head 1.02  (+0.1)  SAME
+reeds   entry ms   base 6579  head 6427  (-152.0)  SAME
+reeds   freeze ms  base 1592  head 1619  (+27.0)  SAME
+reeds   hitches    base 2  head 2  (+0.0)  SAME
+cross   frame ms   base 1.13  head 1.13  (+0.0)  SAME
+cross   entry ms   base 9122  head 9101  (-21.0)  SAME
+cross   freeze ms  base 2834  head 2841  (+7.0)  SAME
+cross   hitches    base 4  head 5  (+1.0)  SAME
+```
+
 ## Nine-hundred-and-sixty-second round: the lower road through the Karakoram arch
 
 **MEASURED.** In 92/131 at local (567.7, 1102) terrain is 559.27,
