@@ -314,7 +314,7 @@ func _cases() -> Array:
 			"@yes", "yes"],
 		["job guild question (on the generic box)", func() -> PartyMatchBox:
 			var x := JobConfirmBox.new()
-			return x if x.build_sml(b, "<sml2>Qa job question</sml2>") else null,
+			return x if x.build_sml(b, "<sml2>Qa job question<br>Qa fee</sml2>") else null,
 			"@no", "no"],
 	]
 
@@ -354,6 +354,12 @@ func _one(what: String, make: Callable, button_name: String, want: String, i: in
 	var box := await _open(make)
 	if not _check(box != null, "%s: builds from the layout" % what):
 		return
+	if box is JobConfirmBox:
+		var job := box as JobConfirmBox
+		_check(job.sml.max_scroll() == 0 and job.size.y > PartyMatchConfirm.SIZE.y,
+			"job confirmation fits both lines including the fee")
+		_check(job.sml.get_global_rect().end.y <= job._find_button(true).get_global_rect().position.y,
+			"job confirmation buttons are below the fee")
 	var home := box.position
 	if not _check_strip(box, what):
 		box.queue_free()

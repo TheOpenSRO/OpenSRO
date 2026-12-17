@@ -14,23 +14,8 @@ class_name JobConfirmBox
 ## box (PartyMatchConfirm, ifmessagebox's MsgBoxSimple, Yes / No); kinds 4
 ## and 5's own geometry and button words were not read.
 
-func build_sml(builder: UiBuilder, sml: String) -> bool:
-	if not build(builder, ""):
+func build_sml(builder: UiBuilder, markup: String) -> bool:
+	if not build_formatted(builder, markup):
 		return false
 	name = "JobConfirmBox"
-	var plain := get_node_or_null("Message") as Label
-	var rich := PmlText.new()
-	rich.name = "Sml"
-	rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if plain != null:
-		rich.position = plain.position
-		rich.size = plain.size
-		plain.visible = false
-	add_child(rich)
-	rich.setup(builder.font_at(0) if builder != null else null, UiBuilder.FONT_SIZES[0], Color.WHITE)
-	rich.set_markup(sml)
-	# Round 937: the strip (made by build) back on top of the text added
-	# here. READ: 0x6f8cb0 opens these through GInterface 0x788270, a
-	# CIFMessageBox (PartyMatchConfirm.build).
-	add_drag_strip()
 	return true

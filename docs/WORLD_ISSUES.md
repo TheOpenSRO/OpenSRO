@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-seventy-third round — job alias and pickup pet controls
+
+**MEASURED** The newer layouts contain both variants. Reading the two
+alias edits together covered Check. The client selects the base branch
+for both windows, so the extra pickup layout from round 972 is no longer
+needed. With the earlier pack, the Windows client resources passed input
+tests for three pickup categories and both alias modes. A simulated
+availability reply enabled Confirm. Editing the name required a new
+check and a stale reply left Confirm disabled.
+
+**OURS** The change dialog keeps its background inset at both heights.
+Job and academy confirmations share the formatted question sizing.
+A rendered two-line change question showed the complete fee above the
+buttons. No alias was saved during testing.
+
 ## Nine-hundred-and-seventy-second round — pickup pet settings
 
 **MEASURED** The multi-mode setup layout places exclusion labels and

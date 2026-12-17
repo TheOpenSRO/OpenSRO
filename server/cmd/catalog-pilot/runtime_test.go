@@ -161,32 +161,3 @@ func TestTranslationPlaceholders(t *testing.T) {
 		t.Fatalf("%q: %v", got, err)
 	}
 }
-
-func TestPetSetup(t *testing.T) {
-	const key = "resinfo/ifcossetup.txt"
-	const layout = "GDR_COS_SETUP_ONOFF_RADIOBTN:CIFRadioButton\n" +
-		"GDR_COS_SETUP_SCOPE_RADIOBTN:CIFRadioButton\n" +
-		"GDR_COS_SETUP_TARGET_CHECKBOX_1:CIFCheckBox\nGDR_COS_SETUP_TARGET_STA_1:CIFStatic\n" +
-		"GDR_COS_SETUP_TARGET_CHECKBOX_2:CIFCheckBox\nGDR_COS_SETUP_TARGET_STA_2:CIFStatic\n" +
-		"GDR_COS_SETUP_TARGET_CHECKBOX_3:CIFCheckBox\nGDR_COS_SETUP_TARGET_STA_3:CIFStatic\n" +
-		"GDR_COS_SETUP_OK_BTN:CIFButton\nGDR_COS_SETUP_CANCEL_BTN:CIFButton\n"
-	build := func(s string) error {
-		_, err := assetfs.WritePack(filepath.Join(t.TempDir(), "test.pk3"), assetfs.DefaultPolicy(), 0, true, func(w *assetfs.PackWriter) error {
-			return writePetSetup(w, memory{key: s})
-		})
-		return err
-	}
-	if err := build(layout); err != nil {
-		t.Fatal(err)
-	}
-	for name, bad := range map[string]string{
-		"missing category":       strings.Replace(layout, "TARGET_CHECKBOX_1", "TARGET_CHECKBOX_4", 1),
-		"duplicate label":        layout + "GDR_COS_SETUP_TARGET_STA_3:CIFStatic\n",
-		"overlapping exclusions": layout + "GDR_COS_SETUP_EXCEPT_TARGET_STA_1:CIFStatic\n",
-		"auto move":              layout + "GDR_COS_SETUP_AUTO_MOVE_RADIOBTN:CIFRadioButton\n",
-	} {
-		if err := build(bad); err == nil {
-			t.Errorf("accepted %s", name)
-		}
-	}
-}
