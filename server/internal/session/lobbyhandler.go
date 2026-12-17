@@ -8,6 +8,7 @@ package session
 import (
 	"context"
 	"errors"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"log/slog"
 	"math/rand"
 	"sort"
@@ -483,11 +484,11 @@ func (d *LobbyDeps) chosenKit(items []refdata.Creatable, race int) []equipment.K
 	switch {
 	case weapon.IsBow():
 		if a, ok := d.Catalogue.Ammo(refdata.AmmoArrowCode); ok {
-			kit = append(kit, equipment.KitPiece{Slot: equipment.SlotShield, ItemID: a.ID, Quantity: ammoQuantity(a.MaxStack)})
+			kit = append(kit, equipment.KitPiece{Slot: equipment.SlotShield, ItemID: a.ID, Quantity: ammoQuantity(settings.StackPolicy().Limit(a.TypeID1, a.TypeID2, a.TypeID3, a.TypeID4, a.MaxStack))})
 		}
 	case weapon.IsCrossbow():
 		if a, ok := d.Catalogue.Ammo(refdata.AmmoBoltCode); ok {
-			kit = append(kit, equipment.KitPiece{Slot: equipment.SlotShield, ItemID: a.ID, Quantity: ammoQuantity(a.MaxStack)})
+			kit = append(kit, equipment.KitPiece{Slot: equipment.SlotShield, ItemID: a.ID, Quantity: ammoQuantity(settings.StackPolicy().Limit(a.TypeID1, a.TypeID2, a.TypeID3, a.TypeID4, a.MaxStack))})
 		}
 	case !weapon.TwoHanded:
 		if s, ok := d.Catalogue.Shield(race); ok {

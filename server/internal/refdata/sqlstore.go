@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 
 	"errors"
 	_ "github.com/jackc/pgx/v5/stdlib" // driver registration ("pgx")
@@ -581,7 +582,7 @@ func (s *SQLStore) GetItem(ctx context.Context, id int64) (*Item, error) {
 		return nil, fmt.Errorf("refdata: querying item %d: %w", id, ErrItemNotFound)
 	}
 	cp := *it
-	return &cp, nil
+	return cp.withStackSize(), nil
 }
 
 // queryItem reads one item row.
@@ -640,7 +641,7 @@ func (s *SQLStore) queryItem(ctx context.Context, id int64) (*Item, error) {
 	it.ReinforceRate1, it.ReinforceRate2, it.ReinforceRate3 = uint32(rr[0]), uint32(rr[1]), uint32(rr[2])
 	it.CooltimeGroup = uint32(cg)
 	it.Param1, it.Param5, it.Param6 = uint32(p1), uint32(p5), uint32(p6)
-	return &it, nil
+	return it.withStackSize(), nil
 }
 
 // GetItemByCode looks up one item by its CodeName (round 632 review), the
@@ -674,9 +675,11 @@ func (s *SQLStore) ListAll(ctx context.Context) ([]*Item, error) {
 	if err != nil {
 		return nil, err
 	}
+	policy := settings.StackPolicy()
 	out := make([]*Item, len(t.rows))
 	for i, it := range t.rows {
 		cp := *it
+		cp.MaxStack = cp.limit(policy)
 		out[i] = &cp
 	}
 	return out, nil

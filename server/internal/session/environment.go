@@ -22,6 +22,7 @@ type environment struct {
 	weather climate.Weather
 	seasons byte
 	buttons settings.Buttons
+	stacks  *stackSnapshot
 }
 
 func (e environment) changes(old environment) []*proto.Packet {
@@ -32,6 +33,9 @@ func (e environment) changes(old environment) []*proto.Packet {
 	}
 	if fresh || old.seasons != e.seasons || old.buttons != e.buttons {
 		out = append(out, &proto.Packet{Opcode: opPresentation, Data: append([]byte{e.seasons}, e.buttons[:]...)})
+	}
+	if e.stacks != nil && (fresh || old.stacks != e.stacks) {
+		out = append(out, e.stacks.packets...)
 	}
 	return out
 }
@@ -65,10 +69,11 @@ func regionalWeather(engine *climate.Engine, region uint16, enabled, snow bool) 
 // RunEnvironment owns the climate clock and the last delivery per session.
 // Keep cycling behind the operator switch. Re-enabling joins the current
 // regional weather. The schedule follows server time even with no admin UI.
-func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine) {
+func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine, items StackCatalogue) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	var snow holidaySnow
+	var stacks *stackSnapshot
 	sent := make(map[*gateway.Session]environment)
 	for {
 		select {
@@ -77,6 +82,11 @@ func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine)
 		case now := <-tick.C:
 			engine.Tick(now)
 			cfg := settings.Get()
+			if items != nil && (stacks == nil || stacks.policy != cfg.StackSizes) {
+				if rows, err := items.ListAll(ctx); err == nil && settings.StackPolicy() == cfg.StackSizes {
+					stacks = &stackSnapshot{cfg.StackSizes, stackPackets(rows)}
+				}
+			}
 			mask := cfg.SeasonalDecorations.Mask(now)
 			snowing := snow.active(now, mask&1 != 0)
 			next := make(map[*gateway.Session]environment, len(sent))
@@ -86,7 +96,7 @@ func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine)
 				}
 				rid, _, _ := regionLocalOf(ent.Zone, ent.Pos)
 				w := regionalWeather(engine, rid, cfg.WeatherEnabled, snowing)
-				cur := environment{ent.Arrival, rid, w, mask, cfg.MinimapButtons}
+				cur := environment{ent.Arrival, rid, w, mask, cfg.MinimapButtons, stacks}
 				old := sent[ent.Session]
 				if ps := cur.changes(old); len(ps) > 0 {
 					if err := ent.Session.SendBatch(ps...); err != nil {

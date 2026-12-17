@@ -246,6 +246,7 @@ the boot values (`server/README.md`).
 | `control_enabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-enabled-routes` (round 924): the groups that are off by default turned on (`items.take`, `guilds.manage`, `unions.manage`), read at every request. `control_disabled_routes` wins. Naming a group that is on by default changes nothing. An unknown name is refused |
 | `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
 | `rules` | array of rule objects; `[]` or `null` = none | at most 256 rules | `-rules-file` (round 934; env `OPENSRO_RULES_FILE`): a JSON file holding the same array. Skills, items or actions refused only where a rule's scope holds; see "Scoped rules (round 934)". Read at every request a rule can refuse |
+| `stack_sizes` | object, default `{}` | 1 to 32767 items per slot | Live limits for categories of stackable items. Each update replaces the object. Omitted categories keep their individual server limits. See [Stack sizes](#stack-sizes). |
 | `weather_enabled` | boolean | default `true` | Show the current regional weather. `false` clears rain and snow immediately on receipt. See [climate tables](protocol/weather.md) for `-climate-dir`. |
 | `seasonal_decorations` | array of up to four objects | default `[]` | Each `set` may occur once. Omitted sets are off. The server evaluates the schedule even when the panel is closed. |
 | `minimap_buttons` | object | distinct integers 1 through 12 | Default `{"macro":1,"chest":2,"server_menu":3,"quests":4,"letters":5}`. Send all five keys. Slots run left to right, then down. Hidden icons keep their slots. |
@@ -1572,3 +1573,30 @@ curl -sS -H "$H" -X PUT    -d '{"text":"Raid in {time}","until":1797452842}' htt
   list. The welcome is sent on world entry.
 - **The 512-byte notice limit** (OURS) applies to the GM `/notice` too, since both use one rule.
 - **Token rotation** needs a restart.
+
+## Stack sizes
+
+**OURS.** An admin can send `{"stack_sizes":{"hp_potions":5000,"arrows":2500}}`
+to the settings route. To keep the arrow setting and remove the potion
+override, send `{"stack_sizes":{"arrows":2500}}`. Send `{"stack_sizes":null}`
+to restore all defaults. With a control state file the settings persist.
+OpenFilter is optional. Neither a patch nor a reset rewrites the item table.
+
+Available keys are `hp_potions`, `mp_potions`, `recovery`, `cures`, `scrolls`,
+`arrows`, `bolts`, `crates`, `fireworks`, `trade_goods`, `quest_items`,
+`elixirs`, `stones`, `tablets`, `materials`, `elements`, `alchemy_other`,
+`tickets`, `consumables` and `summons`. Only already stackable 3/3 items
+participate. TypeID3 and TypeID4 select the category. The upper limit for
+an override fits a positive signed 16-bit purchase count. A larger
+existing baseline remains valid when there is no override.
+
+Reducing a limit leaves held quantities intact. A stack at or above its
+new limit cannot receive more. A split may create a stack up to the new
+limit. The new limit applies to fresh placements and merges.
+
+The server sends the resolved limits at world entry and after a change
+on the next environment tick. Packet `0x38f1` starts with a zero-based
+part number and total part count (two little-endian u16s), followed by up
+to 640 pairs of item ID (u32) and limit (u16). The parts are sent as a
+single ordered batch. Missing IDs have limit one. The client replaces
+its lookup only on a complete snapshot and clears it on disconnect.

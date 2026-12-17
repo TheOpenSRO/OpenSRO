@@ -49,6 +49,9 @@ func TestFieldsCoverSettings(t *testing.T) {
 			raw = `[{"set":"summer","mode":"on"}]`
 		case map[string]int:
 			raw = `{"chest":1,"letters":5,"macro":2,"quests":4,"server_menu":3}`
+			if f.name == "stack_sizes" {
+				raw = `{"arrows":300}`
+			}
 		case string:
 			raw = `"banner"`
 		case []string:

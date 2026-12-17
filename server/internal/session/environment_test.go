@@ -12,7 +12,7 @@ import (
 )
 
 func TestEnvironmentDelivery(t *testing.T) {
-	cur := environment{1, 7, climate.Weather{Kind: 3, Amount: 8}, 5, settings.Buttons{1, 2, 4, 8, 12}}
+	cur := environment{1, 7, climate.Weather{Kind: 3, Amount: 8}, 5, settings.Buttons{1, 2, 4, 8, 12}, nil}
 	first := cur.changes(environment{})
 	if len(first) != 2 || first[0].Opcode != 0x3809 || !bytes.Equal(first[0].Data, []byte{3, 8}) || first[1].Opcode != 0x38f0 || !bytes.Equal(first[1].Data, []byte{5, 1, 2, 4, 8, 12}) {
 		t.Fatal(first)

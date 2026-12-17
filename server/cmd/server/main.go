@@ -3195,7 +3195,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	go session.RunEnvironment(ctx, hub, climates)
+	go session.RunEnvironment(ctx, hub, climates, refItems)
 	srv := &gateway.Server{
 		Addr:           *addr,
 		Logger:         logger,

@@ -93,6 +93,7 @@ const (
 // or Update.
 type Settings struct {
 	WeatherEnabled      bool
+	StackSizes          StackSizes
 	SeasonalDecorations Seasons
 	MinimapButtons      Buttons
 	// Rates are the gain multipliers (internal/rates).
@@ -328,7 +329,7 @@ func (s Settings) Validate() error {
 		routeListOK(s.ControlDisabledRoutes),
 		routeListOKAs("control enabled routes", s.ControlEnabledRoutes),
 		rulesOK(s.Rules),
-		s.SeasonalDecorations.validate(), s.MinimapButtons.validate(),
+		s.SeasonalDecorations.validate(), s.MinimapButtons.validate(), s.StackSizes.validate(),
 		serverNameOK(s.ServerName),
 	)
 	return errors.Join(errs...)

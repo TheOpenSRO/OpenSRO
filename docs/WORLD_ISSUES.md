@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-fifth round: stack limits by category
+
+**OURS.** The server starts with its existing per-item baselines and
+applies optional stack_sizes rules to copies of stackable item rows.
+Preserve the original quantity when lowering a limit. An ordered snapshot
+supplies the resulting limits to cached client items. Equipment and unique
+items stay outside this policy. See [Stack sizes](CONTROL_API.md#stack-sizes).
+
+**Checks.** Live changes, reset, a split after a reduction, unchanged
+inventory totals, multipart snapshots, an invalid packet and disconnect.
+The optional baseline export checked targets by ID, code and limit. Both
+starter ammunition rows retained their previous limits after renumbering.
+
 ## Nine-hundred-and-sixty-fourth round: offline catalog rehearsal
 
 **OURS.** [catalog-pilot](../server/cmd/catalog-pilot/README.md) joins
