@@ -5740,6 +5740,22 @@ func _qa_clock_for_shot(shot_name: String) -> void:
 	_sun_shadow_snap()
 	print("QA CLOCK %s: pinned at %02d:%02d -> sky phase %.4f" % [shot_name, at.x, at.y, clock.phase(Time.get_ticks_msec())])
 
+var _weather: WorldWeather
+
+## The server supplies the local region's weather. No archive reads or
+## particle batches until a wet weather type actually emits.
+func _apply_weather(kind: int, intensity: int) -> void:
+	if _weather == null:
+		if kind == WorldWeather.CLEAR and intensity == 0:
+			return
+		_weather = WorldWeather.new()
+		_weather.name = "Weather"
+		_weather.ground_at = _navmesh_height_at
+		_weather.texture_for = func(path: String) -> Texture2D:
+			return _sun_texture(path, _open_map_pk2_if_set())
+		add_child(_weather)
+	_weather.set_weather(kind, intensity)
+
 ## Opens the real Map.pk2 -- OPENSRO_MAP_PK2_PATH if set, else a real
 ## "pk2/Map.pk2" next to the running executable (see Pk2Config) -- or
 ## returns null if neither resolves or the open fails. Map.pk2 is a separate
