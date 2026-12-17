@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-fourth round: offline catalog rehearsal
+
+**OURS.** [catalog-pilot](../server/cmd/catalog-pilot/README.md) joins
+legacy codes to official IDs and stages missing rows under a reserved
+range in a private PK3. It keeps the old stack limits in a separate
+proposal and records missing references. Runtime lookups are unchanged.
+
+**MEASURED.** Both bases export 52 playable bodies and 52 starter items.
+Of these, 26 bodies and 29 items change numbers. Both starter ammunition
+rows have lower stack limits in the official set. The region table has
+21 or 22 fields. In the latter a server group precedes AreaName. Reading
+the shifted battlefield column gives 103 towns on each side with two
+disagreements among shared regions. The exporter refuses mixed widths.
+
+**OPEN.** Reconcile the unresolved links, alternative skill lists and
+gameplay rules on disposable data before any live migration. No assets,
+generated tables or player records belong in version control.
+
 ## Nine-hundred-and-sixty-third round: clicking flying monsters and hunting near old drops
 
 **MEASURED.** Death Karra and Dark Karra share a model. Its highest

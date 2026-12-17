@@ -3003,21 +3003,28 @@ func exportRegions(out string, paths []string) error {
 		return fmt.Errorf("reading %s: %w", paths[0], err)
 	}
 	recs := make([][]string, 0, len(rows))
+	// MEASURED: the 22-field layout inserts a server group before AreaName.
+	// Never guess the flag from a numeric-looking neighbour or mix layouts.
+	width := 0
 	for i, cols := range rows {
-		if len(cols) <= rrBattlefield {
-			return fmt.Errorf("%s: row %d has %d fields, fewer than the %d the export reads: %.60q",
-				paths[0], i+1, len(cols), rrBattlefield+1, strings.Join(cols, "\t"))
+		if width == 0 {
+			width = len(cols)
 		}
+		if len(cols) != width || (width != 21 && width != 22) {
+			return fmt.Errorf("%s: row %d: expected a uniform 21- or 22-field region table, got %d fields", paths[0], i+1, len(cols))
+		}
+		offset := width - 21
 		for j := range cols {
 			cols[j] = strings.TrimSpace(cols[j])
 		}
 		if _, err := strconv.Atoi(cols[rrID]); err != nil {
 			return fmt.Errorf("%s: row %d: wRegionID %q is not a number", paths[0], i+1, cols[rrID])
 		}
-		if _, err := strconv.Atoi(cols[rrBattlefield]); err != nil {
-			return fmt.Errorf("%s: row %d: IsBattleField %q is not a number", paths[0], i+1, cols[rrBattlefield])
+		flag := cols[rrBattlefield+offset]
+		if flag != "0" && flag != "1" {
+			return fmt.Errorf("%s: row %d: invalid IsBattleField %q", paths[0], i+1, flag)
 		}
-		recs = append(recs, []string{cols[rrID], cols[rrContinent], cols[rrArea], cols[rrBattlefield]})
+		recs = append(recs, []string{cols[rrID], cols[rrContinent], cols[rrArea+offset], flag})
 	}
 	f, err := os.Create(out)
 	if err != nil {
