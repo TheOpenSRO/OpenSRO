@@ -17,9 +17,9 @@ func TestControl945BerserkReadUnseeded(t *testing.T) {
 	w := startDeadWorldFixture(t)
 	ctx := context.Background()
 	zerk := berserk.NewTracker()
-	prevZerk := controlZerk.Load()
-	SetControlBerserk(zerk)
-	t.Cleanup(func() { controlZerk.Store(prevZerk) })
+	prevZerk := playerBerserk.Load()
+	SetBerserkTracker(zerk)
+	t.Cleanup(func() { SetBerserkTracker(prevZerk) })
 	// Aria entered with four orbs stored and has not earned, spent or asked
 	// for any since: the tracker has not seen her.
 	if err := w.chars.SetHwanCount(ctx, w.aria, 4); err != nil {

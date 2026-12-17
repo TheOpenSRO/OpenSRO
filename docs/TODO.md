@@ -3361,14 +3361,6 @@ player's screen flashes white (alpha 128/255 in 0.2 s, back in 0.5 s). An arriva
 zone change, relog) is told who is berserk (`sendBodyModesInView`), and a body built later takes
 it from NetClient's `body_modes`. Left:
 
-- **The berserk move speed (and the defence cut): OPEN, the value.** READ: SetBodyMode(1) applies
-  the `_RefHWANLevel` row of the PC's byte `+0x1c58` -- `'SPDU'` v sets params 23/24's scale slot to
-  v % (undone to 100), `'DABR'` v takes v off params 174-177 -- and republishes the speed. The
-  values are DB rows that neither Media.pk2 nor the box's server package carries. With a value,
-  the change is: scale the run speed by v/100 on activation and back at the end, through the buff
-  book's speed packet (as `/speed` does), and cut 174-177 in the damage pipeline.
-- **The hwan level (`+0x764` client, `+0x1c58` server)**: `SYSTEM_CH_HWAN2MODE` (blue, x1.2) and the
-  party link mode (`SYSTEM_CH_HWAN2LINK*`, extra byte 1) are not drawn; OpenSRO has no hwan level.
 - **skillaniset2's SYSTEM_CH_HWANMODE row**: DamageEfp `hiteffect\hit_4_hwan.efp` and the weapon trail
   (160, 200/255/255/255, ONE, `mirage_texture_hwan.ddj`) while berserk -- where the client swaps
   them in is not traced; OpenSRO draws neither.

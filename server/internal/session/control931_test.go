@@ -38,9 +38,9 @@ func TestControl931LiveFields(t *testing.T) {
 	ctx := context.Background()
 
 	zerk := berserk.NewTracker()
-	prevZerk := controlZerk.Load()
-	SetControlBerserk(zerk)
-	t.Cleanup(func() { controlZerk.Store(prevZerk) })
+	prevZerk := playerBerserk.Load()
+	SetBerserkTracker(zerk)
+	t.Cleanup(func() { SetBerserkTracker(prevZerk) })
 	zerk.SetCharges(w.aria, berserk.Orbs)
 	if !zerk.Activate(w.aria) {
 		t.Fatal("Aria could not go berserk")

@@ -423,6 +423,7 @@ type Books struct {
 	base float64
 	// gmSpeed is the GM console's /speed multiplier per owner (OURS).
 	gmSpeed map[int64]float64
+	berserk func(int64) bool
 	// links are each caster's link records (linkEntry), by caster.
 	links map[int64][]linkEntry
 	// stats is each owner's stat sums (round 785, stats.go), a snapshot
@@ -460,6 +461,10 @@ func (b *Books) speedLocked(ownerID int64, bk *book) uint32 {
 	}
 	if g, ok := b.gmSpeed[ownerID]; ok {
 		f *= g
+	}
+	// SPDU 200 is slot 3, applied after ordinary speed contributions.
+	if b.berserk != nil && b.berserk(ownerID) {
+		f *= 2
 	}
 	return uint32(math.Round(b.base * f))
 }
@@ -1229,4 +1234,12 @@ func Contributes(recs ...Record) bool {
 		}
 	}
 	return false
+}
+
+// SetBerserkSource supplies the player's body mode separately from the
+// dispellable buffs. Monsters have no such source.
+func (b *Books) SetBerserkSource(active func(int64) bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.berserk = active
 }

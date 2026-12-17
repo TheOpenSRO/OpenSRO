@@ -356,8 +356,7 @@ func (t *motionTracker) runAgain(characterID int64) {
 
 // motionSpeed is the speed characterID's legs move at now: the walk speed
 // while its run flag is cleared, else its run speed (the buff book's, a GM's
-// /speed included). OURS, disclosed: the walk is the base PlayerWalkSpeed
-// (param 23, characterdata column 46); no buff OpenSRO models changes it.
+// /speed included). Berserk scales both gaits on foot.
 func motionSpeed(characterID int64) float64 {
 	// Round 795: a rider takes its COS's walk and run (s:0x4aa410, READ).
 	if walk, run, riding := riderSpeeds(characterID); riding {
@@ -367,7 +366,7 @@ func motionSpeed(characterID int64) float64 {
 		return run
 	}
 	if motions.walkingMode(characterID) {
-		return PlayerWalkSpeed
+		return footWalkSpeed(characterID)
 	}
 	return float64(buffBooks.RunSpeed(characterID))
 }

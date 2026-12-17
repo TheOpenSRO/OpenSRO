@@ -187,6 +187,10 @@ func applyPlayerTaken(characterID int64, magical bool, dmg int) int {
 		p += 2
 	}
 	f := buffFactor(characterID, p)
+	// DABR is a negative contribution to the same damage-taken slot as dara.
+	if berserkActive(characterID) {
+		f *= float64(100-berserkAbsorption(hwanLevelOf(characterID))) / 100
+	}
 	// Round 881: a dissociation on the defender, params 180 / 181, which the
 	// mitigation multiplies in right after the attacker's 178 / 179
 	// (s:0x40e793 / s:0x40eb45; statuseffect's effects.go).

@@ -607,13 +607,17 @@ static func encode_motion_request(value: int) -> PackedByteArray:
 ## body_modes): a kind-4 value 1 marks the character berserk, any other kind-4
 ## value clears it, and other kinds change nothing. Returns whether it was a
 ## body mode.
-static func note_body_mode(modes: Dictionary, change: StateChange) -> bool:
+static func note_body_mode(modes: Dictionary, change: StateChange, linked: Dictionary = {}) -> bool:
 	if change == null or change.kind != STATE_KIND_BODY_MODE:
 		return false
 	if change.value == 1:
 		modes[change.object_id] = 1
 	else:
 		modes.erase(change.object_id)
+	if change.value == 1 and change.extra == 1:
+		linked[change.object_id] = true
+	else:
+		linked.erase(change.object_id)
 	return true
 
 ## Decodes an OP_STATE_CHANGE payload, or null when it is short.

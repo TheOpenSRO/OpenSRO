@@ -211,8 +211,7 @@ const (
 	// SetBodyMode's fifth argument grants it a base of 0.3 (float at
 	// 0x00b45b8c) and clears it otherwise -- but every call site in the
 	// binary passes 0 there bar one, so the plain multiplier is 2.0 and 2.3
-	// is the special case. Nothing here models that stat yet, so it is left
-	// out rather than folded in at a guessed rate.
+	// is the party link (0x52af9b).
 	//
 	// The damage pipeline additionally reads params 128-131, 178, 180, 187,
 	// 188 and 259, and none of the three functions that establish a
@@ -343,6 +342,7 @@ type Tracker struct {
 	mu          sync.Mutex
 	charges     map[int64]int
 	activeUntil map[int64]time.Time
+	linked      map[int64]bool
 	// durationBonus is each character's timed contribution to param 60, the
 	// berserk duration's base (see DurationBonus).
 	durationBonus map[int64]timedBonus
@@ -378,7 +378,7 @@ type timedBonus struct {
 }
 
 func NewTracker() *Tracker {
-	return &Tracker{charges: map[int64]int{}, activeUntil: map[int64]time.Time{},
+	return &Tracker{charges: map[int64]int{}, activeUntil: map[int64]time.Time{}, linked: map[int64]bool{},
 		durationBonus: map[int64]timedBonus{}, turns: map[int64]*sync.Mutex{}}
 }
 
@@ -609,6 +609,7 @@ func (t *Tracker) Activate(characterID int64) bool {
 	if b, ok := t.durationBonus[characterID]; ok && now.Before(b.until) {
 		d += time.Duration(b.seconds) * time.Second
 	}
+	delete(t.linked, characterID)
 	t.activeUntil[characterID] = now.Add(d)
 	t.mu.Unlock()
 	// The handler's AddHwanCount(-5) (round 860): 0x304E {4, 0, 0}.
@@ -640,6 +641,7 @@ func (t *Tracker) End(characterID int64) bool {
 		return false
 	}
 	delete(t.activeUntil, characterID)
+	delete(t.linked, characterID)
 	return true
 }
 
@@ -659,8 +661,13 @@ func (t *Tracker) Active(characterID int64) bool {
 // first and boost second match the game; one that boosted the raw roll would
 // scale the defence away too.
 func (t *Tracker) Boost(characterID int64, damage int) int {
-	if !t.Active(characterID) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !time.Now().Before(t.activeUntil[characterID]) {
 		return damage
+	}
+	if t.linked[characterID] {
+		return damage * 23 / 10
 	}
 	return damage * DamageNumerator / DamageDenominator
 }
@@ -671,6 +678,7 @@ func (t *Tracker) Forget(characterID int64) {
 	defer t.mu.Unlock()
 	delete(t.charges, characterID)
 	delete(t.activeUntil, characterID)
+	delete(t.linked, characterID)
 	// A RUNNING durationBonus is kept: it is a timed job, which the engine
 	// keeps across a relog (its jobs carry __time32_t stamps), and its own
 	// timer (SetDurationBonus) deletes it when it runs out. An expired one

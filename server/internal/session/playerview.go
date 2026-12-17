@@ -263,6 +263,10 @@ func buildPlayerSpawn(d viewDeps, e world.Entity, now time.Time) (playerSpawn, b
 		return playerSpawn{}, false
 	}
 	after := buffStateFrames(cur.CharacterID, now)
+	// The spawn carries the mode but has no space for the link byte.
+	if d.zerk != nil && d.zerk.Linked(cur.CharacterID) {
+		after = append(after, gateway.MustFrame(linkPacket(cur.CharacterID, true)))
+	}
 	// Round 843 (OURS): a model switcher's items, with their own ids.
 	after = append(after, switchedWornFrames(d, cur.CharacterID)...)
 	if f := characterStatusFrame(cur.CharacterID); f != nil {

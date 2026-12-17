@@ -10,20 +10,10 @@ package session
 
 import (
 	"context"
-	"sync/atomic"
 	"time"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
 )
-
-// controlZerk is the berserk tracker the reads take the orbs and a running
-// berserk from (SetControlBerserk); nil leaves them out.
-var controlZerk atomic.Pointer[berserk.Tracker]
-
-// SetControlBerserk installs the berserk tracker the control API reads
-// (cmd/server).
-func SetControlBerserk(t *berserk.Tracker) { controlZerk.Store(t) }
 
 // jobSuitOf is characterID's job state as the game reads it (jobStateNow:
 // the cache every suit change sets, else the worn suit, read once and
@@ -32,7 +22,7 @@ func jobSuitOf(characterID int64) byte { return jobStateNow(context.Background()
 
 // liveFields931 adds the round's world state to lv.
 func liveFields931(lv *control.LiveCharacter, characterID int64, now time.Time) {
-	if t := controlZerk.Load(); t != nil {
+	if t := playerBerserk.Load(); t != nil {
 		// Round 945: a character the tracker has not seeded yet reads its
 		// stored count (control fills it in); before, it read 0.
 		n, seen := t.Peek(characterID)
@@ -72,7 +62,7 @@ func playerFields931(p *control.Player, characterID int64) {
 	p.HwanLevel = int(hwanLevelOf(characterID))
 	p.JobSuit = control.JobSuitName(jobSuitOf(characterID))
 	p.PKState = control.PKStateName(pkStateOf(characterID))
-	if t := controlZerk.Load(); t != nil {
+	if t := playerBerserk.Load(); t != nil {
 		p.Berserk = t.Active(characterID)
 	}
 }

@@ -182,6 +182,7 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 		// The body-mode change, as the engine's SetBodyMode broadcasts it:
 		// on now, and off when the berserk runs out (round 629's review).
 		broadcastBodyMode(hub, characterID, 1)
+		sendFootSpeed(hub, characterID)
 		scheduleBerserkEnd(hub, zerk, characterID)
 	}
 	return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
@@ -222,10 +223,11 @@ func scheduleBerserkEnd(hub *world.Hub, zerk *berserk.Tracker, characterID int64
 	time.AfterFunc(berserkEndDelay(until), func() {
 		release := zerk.Turn(characterID)
 		defer release()
-		if !zerk.ActiveUntil(characterID).Equal(until) {
+		if !zerk.Finish(characterID, until) {
 			return
 		}
 		broadcastBodyMode(hub, characterID, 0)
+		sendFootSpeed(hub, characterID)
 	})
 }
 
@@ -263,6 +265,7 @@ func endBerserk(hub *world.Hub, zerk *berserk.Tracker, characterID int64) {
 	defer release()
 	if zerk.End(characterID) {
 		broadcastBodyMode(hub, characterID, 0)
+		sendFootSpeed(hub, characterID)
 	}
 }
 

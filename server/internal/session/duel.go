@@ -435,6 +435,9 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	// the duel's blow is the plain attack's, physical.
 	if !blow.Blocked {
 		damage = applyPlayerTaken(opponent.CharacterID, false, damage)
+		if z := playerBerserk.Load(); z != nil {
+			damage = z.Boost(characterID, damage)
+		}
 	}
 
 	// The store's died flag is not read (round 551): the duel's kill is

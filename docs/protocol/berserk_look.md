@@ -142,7 +142,7 @@ OpenSRO draws white throughout.
 
 - Damage: x2 after mitigation (`berserk.DamageNumerator`, recovered
   2026-09-15; `Formula_MitigatePhysicalDamage` `GetParam(189) + 2.0`). Applied
-  by `performAttack` to basic attacks and skills.
+  to ordinary attacks and skills. A party link changes this to x2.3.
 - Duration: 60 s plus param 195 (`berserk.Duration`).
 - **Death does not end it (READ, round 651's review):** `GObjPC_OnDeath`
   (`0x4e6980`) and `SetLifeState` (`0x4a9c80`) call no SetBodyMode; the end
@@ -157,7 +157,7 @@ OpenSRO draws white throughout.
   running berserk on a zone change (`endBerserk`) and the mover's client drops
   its own look silently on that arrival -- no DEACT burst or sound, since the
   original meets it with a rebuilt object (`BerserkLook.end(host, true)`).
-- **Speed: OPEN (the magnitude).** `CGObjChar::SetBodyMode` (`0x4a9fc0`),
+- **Speed and absorption.** `CGObjChar::SetBodyMode` (`0x4a9fc0`),
   entering mode 1 on a PC, looks up the `_RefHWANLevel` row of the byte at
   `+0x1c58` (`GObjPC::FUN_004ac7d0`) and applies each `{tag, value}` entry
   (`FUN_004ab030` -> `FUN_004aaf80`, then the speed republish at vtable
@@ -168,12 +168,33 @@ OpenSRO draws white throughout.
   - `'DABR'` value v: `SetParam(174..177, slot 2, ctx 3, -v)` -- params
     `'dara'` writes, reduced by v while berserk.
 
-  Both values are `_RefHWANLevel` DB rows. Neither Media.pk2
-  (`hwanleveldata.txt` is titles only, re-checked) nor the server package on
-  the box (`/opt/sro-files/server/y0gi_Easy_vPLUS`, no database) carries
-  them, and the client moves by the speed the server sends. So OpenSRO
-  applies no berserk speed change and no DABR; the mechanism above is what a
-  found value plugs into.
+  MEASURED on the supplied server's `_RefHWANLevel.csv`. All levels have
+  SPDU 200. Level 0 has no absorption. Levels 1 through 6 absorb 10, 15,
+  20, 25, 30 and 35 percent respectively. Levels 7 through 255 use 15
+  percent in this server's extended title table. These last rows are
+  specific to this dataset. OpenSRO sends the resulting foot speeds on
+  0x30D0 and in newly visible players' records. A mount keeps its own gait.
+
+### Combined Berserk
+
+READ on the supplied game server at 0x52aebe through 0x52afaf. Both
+party sharing bits are required. Another member must be in the same
+world, both players must be in mode 1 with nonzero titles, and the
+three-dimensional separation must be at most 200 game units (20 m,
+0xb45d68 and 0x486db0). Two eligible members suffice. The link follows
+each player's own proximity to a partner.
+
+The mode update passes duration zero, slot 0xff and the link byte.
+The existing timer stays in force. SetBodyMode at 0x4aa13a sets
+param 189 to 0.3 during the link and clears it on separation. The
+resulting multiplier is 2.3 instead of 2, regardless of title rank.
+The linked effect uses the archive's start burst and seven persistent
+effects with a rose-to-white pulse. Leaving the link restores blue
+without restarting the five-orb display.
+
+OURS. OpenSRO rechecks active players every 200 ms. A newly visible
+linked player gets a mode update after spawn because the spawn has
+no separate link byte.
 
 ## OpenSRO (round 651)
 

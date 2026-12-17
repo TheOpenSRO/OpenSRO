@@ -2,6 +2,8 @@ package session
 
 import (
 	"context"
+	"encoding/binary"
+	"math"
 	"testing"
 	"time"
 
@@ -42,6 +44,9 @@ func TestBerserkBroadcastsBodyModeOnAndOff(t *testing.T) {
 	berserkEndDelay = func(time.Time) time.Duration { return 50 * time.Millisecond }
 	t.Cleanup(func() { berserkEndDelay = old })
 	zerk := berserk.NewTracker()
+	oldTracker := playerBerserk.Load()
+	SetBerserkTracker(zerk)
+	t.Cleanup(func() { SetBerserkTracker(oldTracker) })
 	f := startDeadWorldFixtureWith(t, func(chars character.Store, hub *world.Hub) gateway.Handler {
 		return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 			if p.Opcode != OpBerserk {
@@ -65,12 +70,16 @@ func TestBerserkBroadcastsBodyModeOnAndOff(t *testing.T) {
 	}
 	f.send(t, f.connA, OpBerserk, (&CharacterNameRequest{Name: "Aria"}).Encode())
 	expect("Aria", f.read(t, f.connA, f.rA), 1)
+	f.expectBerserkSpeed(t, f.read(t, f.connA, f.rA), 2)
 	if p := f.read(t, f.connA, f.rA); p.Opcode != OpBerserkResult {
-		t.Fatalf("Aria's second packet is %#04x, want the berserk result", p.Opcode)
+		t.Fatalf("Aria's next packet is %#04x, want the berserk result", p.Opcode)
 	}
 	expect("Bram", f.read(t, f.connB, f.rB), 1)
+	f.expectBerserkSpeed(t, f.read(t, f.connB, f.rB), 2)
 	expect("Aria", f.read(t, f.connA, f.rA), 0)
+	f.expectBerserkSpeed(t, f.read(t, f.connA, f.rA), 1)
 	expect("Bram", f.read(t, f.connB, f.rB), 0)
+	f.expectBerserkSpeed(t, f.read(t, f.connB, f.rB), 1)
 }
 
 // berserkFixture is a two-player world whose zone change and revive end a
@@ -82,6 +91,9 @@ func berserkFixture(t *testing.T, delay time.Duration) (*deadWorldFixture, *bers
 	berserkEndDelay = func(time.Time) time.Duration { return delay }
 	t.Cleanup(func() { berserkEndDelay = old })
 	zerk := berserk.NewTracker()
+	oldTracker := playerBerserk.Load()
+	SetBerserkTracker(zerk)
+	t.Cleanup(func() { SetBerserkTracker(oldTracker) })
 	f := startDeadWorldFixtureZerk(t, zerk, func(chars character.Store, hub *world.Hub) gateway.Handler {
 		return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 			if p.Opcode != OpBerserk {
@@ -109,15 +121,17 @@ func (f *deadWorldFixture) expectBodyMode(t *testing.T, who string, p *proto.Pac
 	}
 }
 
-// goBerserk sends Aria's activation and reads its three packets.
+// goBerserk sends Aria's activation and reads its mode, speed and reply.
 func (f *deadWorldFixture) goBerserk(t *testing.T) {
 	t.Helper()
 	f.send(t, f.connA, OpBerserk, (&CharacterNameRequest{Name: "Aria"}).Encode())
 	f.expectBodyMode(t, "Aria", f.read(t, f.connA, f.rA), 1)
+	f.expectBerserkSpeed(t, f.read(t, f.connA, f.rA), 2)
 	if p := f.read(t, f.connA, f.rA); p.Opcode != OpBerserkResult {
-		t.Fatalf("Aria's second packet is %#04x, want the berserk result", p.Opcode)
+		t.Fatalf("Aria's next packet is %#04x, want the berserk result", p.Opcode)
 	}
 	f.expectBodyMode(t, "Bram", f.read(t, f.connB, f.rB), 1)
+	f.expectBerserkSpeed(t, f.read(t, f.connB, f.rB), 2)
 }
 
 // A second activation while berserk is refused before the orbs are looked at
@@ -157,6 +171,7 @@ func TestReviveEndsBerserk(t *testing.T) {
 	// SetLifeState before SetBodyMode; life909_test.go).
 	expectLifeState(t, "Aria", readWithLife(t, f.connA, f.rA), f.aria, LifeValueAlive)
 	f.expectBodyMode(t, "Aria", f.read(t, f.connA, f.rA), 0)
+	f.expectBerserkSpeed(t, f.read(t, f.connA, f.rA), 1)
 	if p := f.read(t, f.connA, f.rA); p.Opcode != OpReviveResult {
 		t.Fatalf("Aria's packet after the body mode is %#04x, want OpReviveResult", p.Opcode)
 	}
@@ -165,6 +180,7 @@ func TestReviveEndsBerserk(t *testing.T) {
 	}
 	expectLifeState(t, "Bram", readWithLife(t, f.connB, f.rB), f.aria, LifeValueAlive)
 	f.expectBodyMode(t, "Bram", f.read(t, f.connB, f.rB), 0)
+	f.expectBerserkSpeed(t, f.read(t, f.connB, f.rB), 1)
 	if zerk.Active(f.aria) {
 		t.Fatal("still berserk after the revive")
 	}
@@ -186,6 +202,7 @@ func TestZoneChangeEndsBerserk(t *testing.T) {
 		t.Fatalf("Aria got %#04x, want OpChangeZoneResult", p.Opcode)
 	}
 	f.expectBodyMode(t, "Aria", f.read(t, f.connA, f.rA), 0)
+	f.expectBerserkSpeed(t, f.read(t, f.connA, f.rA), 1)
 	expectPlayerDespawn(t, f.connB, f.rB, f.aria)
 	if zerk.Active(f.aria) {
 		t.Fatal("still berserk after the zone change")
@@ -193,5 +210,14 @@ func TestZoneChangeEndsBerserk(t *testing.T) {
 	time.Sleep(500 * time.Millisecond)
 	if !f.nothing(t, f.connA, f.rA) || !f.nothing(t, f.connB, f.rB) {
 		t.Error("the ended activation's timer still pushed an end")
+	}
+}
+
+func (f *deadWorldFixture) expectBerserkSpeed(t *testing.T, p *proto.Packet, factor float32) {
+	t.Helper()
+	if p.Opcode != OpSpeedChange || len(p.Data) != 12 || int64(binary.LittleEndian.Uint32(p.Data)) != f.aria ||
+		math.Float32frombits(binary.LittleEndian.Uint32(p.Data[4:])) != factor*PlayerWalkSpeed ||
+		math.Float32frombits(binary.LittleEndian.Uint32(p.Data[8:])) != factor*PlayerRunSpeed {
+		t.Fatalf("want Aria's walk and run x%f, got %#04x %x", factor, p.Opcode, p.Data)
 	}
 }

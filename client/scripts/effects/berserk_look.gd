@@ -83,6 +83,8 @@ extends RefCounted
 
 const EFFECT_ID := "SYSTEM_CH_HWANMODE"
 const BLUE_EFFECT_ID := "SYSTEM_CH_HWAN2MODE"
+const LINK_ID := "SYSTEM_CH_HWAN2LINKMODE"
+const LINK_START := "SYSTEM_CH_HWAN2LINK_START"
 const SKILLEFFECT_PATH := "server_dep\\silkroad\\textdata\\skilleffect.txt"
 const SECTION := "skilleffectset"
 ## The SCT_ script flags (READ, the name table at 0x00ec7378).
@@ -110,6 +112,8 @@ const C_SND_END := 27
 
 static var _rows: Array = []
 static var _blue_rows: Array = []
+static var _link_rows: Array = []
+static var _link_start: Array = []
 static var _loaded := false
 static var _particles: Pk2Reader = null
 ## Test seams: Callable(path) -> EfpEffect or null; Callable(path, pos).
@@ -228,14 +232,19 @@ static func warm() -> void:
 		return
 	var red: Array = []
 	var blue: Array = []
-	_read_rows(AudioBank.read_table("media", SKILLEFFECT_PATH), {EFFECT_ID: red, BLUE_EFFECT_ID: blue})
-	set_rows(red, blue)
+	var link: Array = []
+	var burst: Array = []
+	_read_rows(AudioBank.read_table("media", SKILLEFFECT_PATH), {
+		EFFECT_ID: red, BLUE_EFFECT_ID: blue, LINK_ID: link, LINK_START: burst})
+	set_rows(red, blue, link, burst)
 
 ## Test seam, and warm's end.
-static func set_rows(rows: Array, blue: Array = []) -> void:
+static func set_rows(rows: Array, blue: Array = [], link: Array = [], burst: Array = []) -> void:
 	_loaded = true
 	_rows = rows
 	_blue_rows = blue
+	_link_rows = link
+	_link_start = burst
 	var scripts := PackedStringArray()
 	for r in _rows:
 		if not (r["script"] as Dictionary).is_empty():
@@ -301,15 +310,17 @@ static func _script(mode_rows: Array, ani: int, flag: int) -> Dictionary:
 ## spawn's arg 1): no burst, no sound. `own`: this client's player (the
 ## effects may use the reserved particle share). A body already berserk keeps
 ## its look. Returns the state (tests, logs).
-static func start(host: Node3D, instant: bool = false, own: bool = false, title_level: int = 0) -> Dictionary:
+static func start(host: Node3D, instant: bool = false, own: bool = false, title_level: int = 0, linked: bool = false) -> Dictionary:
 	if not _valid(host):
 		return {}
 	warm()
 	var key := host.get_instance_id()
 	var blue := title_level > 0 and not _blue_rows.is_empty()
-	var mode_rows := _blue_rows if blue else _rows
+	linked = linked and not _link_rows.is_empty()
+	var mode_rows := _link_rows if linked else (_blue_rows if blue else _rows)
+	var burst := linked and not instant
 	if active(host):
-		if _looks[key]["blue"] == blue:
+		if _looks[key]["linked"] == linked and (linked or _looks[key]["blue"] == blue):
 			return _looks[key]
 		# A title update after spawn can arrive after the body mode.
 		drop(host)
@@ -318,10 +329,12 @@ static func start(host: Node3D, instant: bool = false, own: bool = false, title_
 		_restore(_looks[key])
 	var mat := _script(mode_rows, SkillAudio.ACT_L, SCT_MAT)
 	var grow := _script(mode_rows, SkillAudio.ACT_L, SCT_CHAR_SCALE)
-	var look := {"host": host, "blue": blue, "rows": mode_rows, "own": own, "t0": _clock, "loops": [],
+	var look := {"host": host, "blue": blue, "linked": linked, "rows": mode_rows, "own": own, "t0": _clock, "loops": [],
 		"mat": mat, "grow": grow, "scale": 1.0, "scale_from": 1.0, "scale_to": 1.0,
 		"scale_t0": _clock, "scale_secs": 0.0, "ending": false}
-	if not instant:
+	if burst:
+		_play(_link_start, SkillAudio.SHOT, host, own, true)
+	elif not instant:
 		_play(mode_rows, SkillAudio.ACT_S, host, own, true)
 	look["loops"] = _play(mode_rows, SkillAudio.ACT_L, host, own, not instant)
 	if not grow.is_empty():

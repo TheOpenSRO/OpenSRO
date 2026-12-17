@@ -353,7 +353,7 @@ func ownerSpeeds(characterID int64) (run, current float64, running bool) {
 	if running {
 		return run, run, true
 	}
-	return run, PlayerWalkSpeed, false
+	return run, footWalkSpeed(characterID), false
 }
 
 // sendCOSSpeed is a COS's 0x30D0 {u32 uid, f32 walk, f32 run} (the speed

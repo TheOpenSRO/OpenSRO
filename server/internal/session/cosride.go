@@ -153,14 +153,21 @@ func dismountCOS(owner int64, o *cosObj, released bool) {
 	bumpPlayerState(owner)
 	hub := cosWorld.depsNow().hub
 	// The rider's own speeds, told with 0x30D0 (s:0x4aa410).
-	speed := binary.LittleEndian.AppendUint32(nil, uint32(owner))
-	speed = binary.LittleEndian.AppendUint32(speed, math.Float32bits(PlayerWalkSpeed))
-	speed = binary.LittleEndian.AppendUint32(speed, math.Float32bits(float32(buffBooks.RunSpeed(owner))))
-	sendAboutPlayerPacket(hub, owner, true, OpSpeedChange, speed)
+	sendFootSpeed(hub, owner)
 	if !released && kind == cos.KindRide {
 		releaseCOS(context.Background(), o, releaseDelete)
 	}
 	sendAboutPlayerPacket(hub, owner, true, cos.OpCOSRideAck, cos.RideAck(uint32(owner), false, o.uid))
+}
+
+func sendFootSpeed(hub *world.Hub, owner int64) {
+	if hub == nil || riderMount(owner) != nil {
+		return
+	}
+	speed := binary.LittleEndian.AppendUint32(nil, uint32(owner))
+	speed = binary.LittleEndian.AppendUint32(speed, math.Float32bits(float32(footWalkSpeed(owner))))
+	speed = binary.LittleEndian.AppendUint32(speed, math.Float32bits(float32(buffBooks.RunSpeed(owner))))
+	sendAboutPlayerPacket(hub, owner, true, OpSpeedChange, speed)
 }
 
 // handleRide is 0x70CB.

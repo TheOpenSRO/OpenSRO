@@ -10644,7 +10644,7 @@ func _sync_own_berserk_title(uid: int) -> void:
 	if _hud_player_info != null:
 		_hud_player_info.set_berserk_title(level)
 	if BerserkLook.active(player):
-		BerserkLook.start(player, true, true, level)
+		BerserkLook.start(player, true, true, level, NetClient.linked_berserk.has(uid))
 
 ## Round 838: uid's title text (TitleNet.text_for): the hwanleveldata row's
 ## key by race, the text table's line.
@@ -10691,7 +10691,7 @@ func _on_title_changed(uid: int) -> void:
 		if node == null or not is_instance_valid(node):
 			continue
 		if BerserkLook.active(node):
-			BerserkLook.start(node, true, false, NetClient.titles.level_of(uid))
+			BerserkLook.start(node, true, false, NetClient.titles.level_of(uid), NetClient.linked_berserk.has(uid))
 		var plate := node.get_node_or_null("Name") as Label3D
 		if plate == null:
 			continue
@@ -37244,9 +37244,8 @@ func _own_walk_speed() -> float:
 	if mount_walk > 0.0:
 		return mount_walk
 	var row: Array = _speeds_by_code.get(_player_body, [])
-	if row.size() == 2 and float(row[0]) > 0.0:
-		return float(row[0])
-	return WALK_SPEED_FALLBACK
+	var walk := float(row[0]) if row.size() == 2 and float(row[0]) > 0.0 else WALK_SPEED_FALLBACK
+	return walk * (2.0 if NetClient.own_body_mode == 1 else 1.0)
 
 ## A walker's speed when its body has no characterdata row: the server's
 ## PlayerWalkSpeed (16, characterdata column 46 on all 52 creatable bodies,
@@ -38055,7 +38054,7 @@ func _apply_other_walk_mode(character_id: int, walking: bool) -> void:
 		var row: Array = _speeds_by_code.get(String(gait.get("body", "")), [])
 		if row.size() == 2 and float(row[0]) > 0.0:
 			walk = float(row[0])
-		_other_walking[character_id] = walk
+		_other_walking[character_id] = walk * (2.0 if NetClient.body_modes.has(character_id) else 1.0)
 	else:
 		_other_walking.erase(character_id)
 	var leg = _other_legs.get(character_id)
@@ -39007,8 +39006,8 @@ func _on_body_mode(change: WorldNet.StateChange) -> void:
 		print("World3D: untouchable (body mode %d) -- screen flash" % change.value)
 	if mine and change.value == 1 and _hud_player_info != null:
 		var was_running := _hud_player_info.hwan_display_active()
-		_hud_player_info.set_hwan(0, true)
 		if not was_running:
+			_hud_player_info.set_hwan(0, true)
 			print("World3D: berserk display started: drain step %.3f s (bonus %d s), %.3f s in all" % [
 				_hud_player_info.drain_period(), _hud_player_info.hwan_time_bonus(),
 				_hud_player_info.drain_period() * HudPlayerInfo.BERSERK_ORBS])
@@ -39040,8 +39039,10 @@ func _berserk_apply(object_id: int, value: int, instant: bool) -> void:
 	if not mine:
 		_crowd_wake_node(body)
 	if value == 1:
-		BerserkLook.start(body, instant, mine, NetClient.titles.level_of(object_id))
-		if mine and not instant:
+		var was_active := BerserkLook.active(body)
+		BerserkLook.start(body, instant, mine, NetClient.titles.level_of(object_id),
+				NetClient.linked_berserk.has(object_id))
+		if mine and not instant and not was_active:
 			_berserk_flash_t = 0.0
 	else:
 		# The server ends a running berserk with a zone change (endBerserk)
@@ -43571,6 +43572,11 @@ func _on_speed_changed(d: Dictionary) -> void:
 	var id := _other_by_uid(uid)
 	if id >= 0 and run > 0.0:
 		_other_speeds[id] = run
+		var walk := float(d.get("walk", 0.0))
+		if walk > 0.0 and _other_walking.has(id):
+			_other_walking[id] = walk
+		if _other_legs.has(id):
+			_other_legs[id]["speed"] = _other_speed(id)
 
 ## A COS's HP (0x3057's flag 1): its owner's windows.
 func _on_cos_hp(uid: int, hp: int) -> void:

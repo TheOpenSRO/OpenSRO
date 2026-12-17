@@ -276,7 +276,7 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 		RunFlag:       runFlagOf(e.CharacterID), // 1 the mover's constructor default (INFERRED); 0 after a Walk (round 781)
 		Life:          byte(e.Life),
 		Motion:        motions.state(e.CharacterID, now),
-		Walk:          PlayerWalkSpeed,
+		Walk:          float32(footWalkSpeed(e.CharacterID)),
 		Run:           float32(buffBooks.RunSpeed(e.CharacterID)),
 		Param140:      pcParam140,
 		Name:          e.Name,
