@@ -7491,12 +7491,10 @@ label only their 12 px gap let the font minimum push F5 onto the lower
 arrow. Centering over the full height leaves the glyphs in the gap.
 Both arrows still receive clicks. Verified F5 to F6 and back.
 
-OURS. The pet commands used the same fixed anchor whether a movable
-bar occupied it or not. Include each visible bar's boards and pager in
-its bounds. On summon, drag, resize, collapse or a layout change, try
-above any intersecting rows, then beside them if necessary. Leave saved
-positions alone. With two rows at y 919 and 970 the growth pet's strip
-moved from y 984 to 879, then back to 984 when the obstruction moved.
+CORRECTION. The pet and mount commands stay at their fixed lower-right
+anchor. Movable bars can be positioned above the commands with their
+own handles. The 734 build that moved the commands was cancelled before
+publication. The 735 client keeps the original placement code.
 
 MEASURED. Both optional store switches occupy the same 132×48 control
 area at (567, 775) on the centered Item Mall. Hide both by name when

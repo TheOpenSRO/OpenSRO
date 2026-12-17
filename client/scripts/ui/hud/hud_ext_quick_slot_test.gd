@@ -372,9 +372,7 @@ func _bars() -> void:
 	_check(bar1.control(20) == null and _local(bar1, hf.get_node("PagePrev")) == Rect2(209, 2, 20, 12)
 		and _local(bar1, hf.get_node("Band")) == Rect2(209, 0, 23, 76),
 		"horizontal: the footer right of the slots, the arrows turned, no END cap")
-	_check(bar1.occupied_rect().end.x == bar1.position.x + 232, "occupied area includes the pager")
 	bar1.toggle_open()
-	_check(bar1.occupied_rect() == bar1.get_rect(), "collapsing frees the occupied area beyond the grip")
 	_check(not hf.visible and not bar1.slot_node(1, 0).visible, "collapsed, the footer goes with the boards")
 	bar1.toggle_open()
 

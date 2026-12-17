@@ -610,22 +610,6 @@ func _arrow_button(art: String, turned: bool, at: Vector2) -> TextureButton:
 
 # --- OURS: the page footer of the extra bars ---------------------------------
 
-## The window rect alone is only the grip. Include the boards, end cap
-## and pager so other controls can stay clear of the whole expanded bar.
-func occupied_rect() -> Rect2:
-	var area := get_rect()
-	if open:
-		for child in _nodes.values():
-			var part := child as Control
-			if part != null and part.visible:
-				var r := part.get_rect()
-				r.position += position
-				area = area.merge(r)
-		if _footer != null:
-			var band := _footer.get_node("Band") as Control
-			area = area.merge(Rect2(position + band.position, band.size))
-	return area
-
 ## The footer (OURS, ExtQuickSlotLayout.footer_rects): the backing composed
 ## from the header art, the two arrows and the page label "F5".. in the
 ## client's font 0, white. On a horizontal bar it covers the slot area's END

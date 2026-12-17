@@ -21,8 +21,6 @@ class_name HudExtQuickSlots
 ## its quick-slot tables (World3D: icons, tips, counts).
 signal slots_created(indices: Array)
 
-signal layout_changed
-
 const GAP := 4
 
 var settings_path := ClientSettings.PATH
@@ -68,9 +66,6 @@ func _make_bar(index: int, page_count: int) -> HudExtQuickSlot:
 	eb.changed.connect(func() -> void: ExtQuickSlotSettings.save_options(eb.bar_index, eb.options(), settings_path))
 	eb.moved.connect(func() -> void: ExtQuickSlotSettings.save_position(eb.bar_index, eb.position, settings_path))
 	eb.counts_requested.connect(func(b: int, p: int) -> void: set_counts.call_deferred(b, p))
-	eb.item_rect_changed.connect(layout_changed.emit)
-	eb.visibility_changed.connect(layout_changed.emit)
-	eb.changed.connect(layout_changed.emit)
 	bars.append(eb)
 	return eb
 
@@ -119,7 +114,6 @@ func set_counts(count: int, page_count: int) -> void:
 	for b in bars:
 		(b as HudExtQuickSlot).counts = [extra_bars, pages]
 	print("HudExtQuickSlots: now %d extra bar(s) of %d page(s)" % [extra_bars, pages])
-	layout_changed.emit()
 	if not created.is_empty():
 		slots_created.emit(created)
 

@@ -44023,9 +44023,6 @@ var _cos_level_exp := {}
 
 func _hud_cos_setup() -> void:
 	_hud_cos = HudCos.new(_ui_builder)
-	if _hud_ext_slots != null:
-		_hud_cos.quick_bars = _hud_ext_slots
-		_hud_ext_slots.layout_changed.connect(_hud_cos.place_strips)
 	ui_control.add_child(_hud_cos)
 	if _media_pk2 != null:
 		var e := ObjectLoader.find_file(_media_pk2, LevelDataReader.TABLE_PATH)
