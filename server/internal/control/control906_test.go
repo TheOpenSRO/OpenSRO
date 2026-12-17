@@ -257,7 +257,7 @@ func TestControl906Auth(t *testing.T) {
 		t.Fatalf("unknown path without a token: %d %v", code, m)
 	}
 	code, m := f.do("GET", "/v1/status", "")
-	if code != 200 || m["version"] != "v0.0.0-test" || m["players_online"] != 3.0 || m["capacity"] != 1000.0 ||
+	if code != 200 || m["version"] != "v0.0.0-test" || m["players_online"] != 3.0 || m["capacity"] != 10000.0 ||
 		m["inspection"] != false || m["uptime_seconds"].(float64) < 89 {
 		t.Fatalf("status %d %v", code, m)
 	}

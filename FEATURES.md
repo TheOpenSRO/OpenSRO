@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.738** and changes on `dev`, updated 2026-12-17.
+Client **v0.1.739** and changes on `dev`, updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -28,7 +28,7 @@ Client **v0.1.738** and changes on `dev`, updated 2026-12-17.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 8 | 1 |  |  | 9 |
-| **All** | **227** | **22** | **1** | **16** | **266** |
+| **All** | 227 | 22 | 1 | 16 | 266 |
 
 ## Biggest gaps
 
@@ -84,7 +84,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Instanced dungeons | 🟡 Partial | Forgotten World has private instances. Several other dungeons remain closed. |
 | Town teleport gates | ✅ Supported | Choose a destination at the gate and pay the fare. |
 | Teleport NPCs (ferries, tunnels) | ✅ Supported | Talk to an NPC to take a ferry, boat or tunnel. |
-| Return scroll | ✅ Supported | Cast bar, then back to the recall point designated at a town NPC |
+| Return scroll | ✅ Supported | Use a scroll to return to your chosen town. |
 | Reverse return scroll | ✅ Supported | Return to your last recall point, your death location or a spot on the world map. |
 | Arrival guard | ✅ Supported | Stay hidden while loading and protected for six seconds after arrival. |
 | Saved position on logout | ✅ Supported | Servers can save your logout position. Recall and death points are always saved. |
@@ -105,7 +105,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC facing | 🟡 Partial | Most NPCs face the original direction. 27 still use a fallback. |
 | NPC talk window | ✅ Supported | Talk to NPCs to see their services. |
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
-| Storage (warehouse) | ✅ Supported | Per-account items and gold with deposit fee |
+| Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
 | Quests | 🟡 Partial | Pick up 564 of 696 quests, including party quests. Timed and job quests are missing. |
 | Guild manager NPC | 🟡 Partial | Manage members, storage and guild upgrades. War rewards are missing. |
@@ -156,8 +156,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Death and resurrection | ✅ Supported | Revive in town or on the spot through level 10. |
 | Resurrection skill | ✅ Supported | Accept or decline another player’s resurrection spell. |
 | Resurrection scroll | ✅ Supported | Revive using a scroll from your bag or hotbar. |
-| Duels | ✅ Supported | Challenge, accept and fight 1v1 |
-| PK / murder / PvP cape | ✅ Supported | Pick a cape color from the Action window to join Free PvP. |
+| PK / murder / Cape PvP | ✅ Supported | Pick a cape color from the Action window to join Free PvP. |
 | Berserk | ✅ Supported | Fill five orbs and press Tab for double speed and damage. A title unlocks blue Berserk and damage absorption. |
 | Combined Berserk | ✅ Supported | Two players in blue Berserk within 20 m deal 2.3× damage when the party shares EXP and items. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
@@ -210,7 +209,7 @@ Equip, enhance and customize your gear.
 | Composite items | 🟡 Partial | Only Energy of Life scrolls work so far. |
 | Avatars | ✅ Supported | Equip hats, outfits, attachments and flags over your gear. |
 | Avatar magic options | ✅ Supported | Ask the blacksmith to add free blue bonuses to avatar gear. |
-| Devil's Spirit | ✅ Supported | Awaken Devil’s Spirit to use its skills and bonuses until it expires. |
+| Devil’s Spirit and Angel’s Spirit | ✅ Supported | Equip an awakened Spirit and use its skill from the avatar tab. |
 
 ## Economy
 
@@ -235,7 +234,7 @@ Find a party, start a guild or train apprentices.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Chat channels | ✅ Supported | All, whisper, party, guild, union and global chat |
+| Chat channels | ✅ Supported | All, whisper, party, guild, union, academy and global chat |
 | GM notices | ✅ Supported | Notice banners from GMs |
 | Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. |
 | Party | ✅ Supported | Invite or remove members. Your party survives a disconnect. |
@@ -256,7 +255,7 @@ Find a party, start a guild or train apprentices.
 | Friends list | ✅ Supported | Add friends by name and see who is online. |
 | Mail / letters | ✅ Supported | Send, read, reply to and delete letters, even when the recipient is offline. |
 | Block list | ✅ Supported | Block whispers from up to 20 players. |
-| Academy | ✅ Supported | Start an academy at level 60, recruit apprentices and earn honor points. |
+| Academy | ✅ Supported | Start an academy at level 60, recruit apprentices, post notices and earn honor points. |
 | Emotes | ✅ Supported | Seven retail emotes from the action window |
 
 ## Job / trade
@@ -345,7 +344,7 @@ Adjust lighting, animations and spell effects.
 | Trees, foliage and map objects | ✅ Supported | Animated scenery includes trees, foliage and buildings. |
 | Placed object effects | ✅ Supported | See fountain spray, waterfall mist and other effects across the world. |
 | Fade-in of characters | ✅ Supported | Players and monsters fade in over two seconds. |
-| Berserk look | ✅ Supported | See red, blue and combined Berserk in action. |
+| Berserk look | ✅ Supported | Your name and guild rise with your character during Berserk. |
 | Camera shake | ✅ Supported | Heavy skills can shake the camera on impact. |
 | Cloth and hair (Dynamic Animation) | ✅ Supported | Turn on animated hair, robes, wings, capes and flags in Video settings. |
 | Worn item effects | ✅ Supported | See glowing talismans, spinning ornaments and moving wings. |
@@ -403,7 +402,7 @@ Run a server and manage players, rewards and rules.
 | Postgres persistence | ✅ Supported | Save characters, gear, skills, quests, storage, guilds and friends. |
 | Docker Compose setup | ✅ Supported | Start the server and database with one command. |
 | Server auto-update | ✅ Supported | Check for updates automatically and roll back if the new server fails to start. |
-| Max players | ✅ Supported | Set a player cap. The default is 1,000. |
+| Max players | ✅ Supported | Defaults to 10,000 players. Adjust the player limit in OpenFilter or with `-max-players`. |
 | Rates | ✅ Supported | Tune EXP, SP, party rewards, gold, drops and Berserk gain up to 1,000×. |
 | Server rules | ✅ Supported | Set level requirements, cooldowns, job limits and other gameplay rules. |
 | Control API | ✅ Supported | Connect optional tools such as OpenFilter to manage a running server. |
@@ -414,7 +413,7 @@ Run a server and manage players, rewards and rules.
 | GM commands | ✅ Supported | Teleport, give items, level, spawn, notices and more |
 | GM kick and ban commands | ✅ Supported | Kick a player or block and unblock accounts. |
 | Original client in the world | ❌ Not yet | Original clients can reach character selection only. |
-| Crowd performance | 🔧 In progress | Large crowds are being optimized. The 1,000-player target is still unverified. |
+| Crowd performance | 🔧 In progress | Large-crowd performance is still being tested. |
 
 ## Plugins & customization
 

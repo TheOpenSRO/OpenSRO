@@ -319,6 +319,10 @@ static func start(host: Node3D, instant: bool = false, own: bool = false, title_
 	linked = linked and not _link_rows.is_empty()
 	var mode_rows := _link_rows if linked else (_blue_rows if blue else _rows)
 	var burst := linked and not instant
+	# A link can start or end halfway through a growth animation.
+	# Keep the live size when replacing the effect on this body.
+	var previous := scale_of(host)
+	var previous_secs := float(_looks[key]["scale_secs"]) if _looks.has(key) else 0.0
 	if active(host):
 		if _looks[key]["linked"] == linked and (linked or _looks[key]["blue"] == blue):
 			return _looks[key]
@@ -330,8 +334,8 @@ static func start(host: Node3D, instant: bool = false, own: bool = false, title_
 	var mat := _script(mode_rows, SkillAudio.ACT_L, SCT_MAT)
 	var grow := _script(mode_rows, SkillAudio.ACT_L, SCT_CHAR_SCALE)
 	var look := {"host": host, "blue": blue, "linked": linked, "rows": mode_rows, "own": own, "t0": _clock, "loops": [],
-		"mat": mat, "grow": grow, "scale": 1.0, "scale_from": 1.0, "scale_to": 1.0,
-		"scale_t0": _clock, "scale_secs": 0.0, "ending": false}
+		"mat": mat, "grow": grow, "scale": previous, "scale_from": previous, "scale_to": 1.0,
+		"scale_t0": _clock, "scale_secs": previous_secs, "ending": false}
 	if burst:
 		_play(_link_start, SkillAudio.SHOT, host, own, true)
 	elif not instant:
@@ -427,14 +431,17 @@ static func clear() -> void:
 	_looks.clear()
 
 ## Advances every look by `delta` seconds. World3D calls it every frame.
-static func tick(delta: float) -> void:
+static func tick(delta: float, size_changed: Callable = Callable()) -> void:
 	_clock += maxf(delta, 0.0)
 	for key in _looks.keys():
 		var look: Dictionary = _looks[key]
 		if not _valid(look["host"]):
 			_looks.erase(key)
 			continue
+		var before := float(look["scale"])
 		_update(look)
+		if before != float(look["scale"]) and size_changed.is_valid():
+			size_changed.call(look["host"], look["scale"])
 		if bool(look["ending"]) and float(look["scale"]) == 1.0:
 			_restore(look)
 			_looks.erase(key)

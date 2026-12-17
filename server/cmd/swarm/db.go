@@ -217,6 +217,7 @@ var cleanupRefs = []ownerRef{
 	{inventory.DefaultTable, "character_id", false},
 	{storage.LegacyWarehouseTable, "character_id", false},
 	{"character_skills", "character_id", false},
+	{"character_granted_skill_cooldowns", "character_id", false},
 	{"character_skill_points", "character_id", false},
 	{"character_mastery_levels", "character_id", false},
 	{"character_quests", "character_id", false},

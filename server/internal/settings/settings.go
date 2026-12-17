@@ -39,7 +39,7 @@ import (
 // Defaults and bounds. Each default is today's behaviour.
 const (
 	// DefaultMaxPlayers is the capacity's default (OURS, round 679).
-	DefaultMaxPlayers = 1000
+	DefaultMaxPlayers = 10000
 	// MaxMaxPlayers is the status packet's u16.
 	MaxMaxPlayers = 65535
 

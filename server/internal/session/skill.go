@@ -1015,7 +1015,13 @@ func useSkillHandler(
 			}
 		}
 
-		lastUsed, everUsed, err := skills.LastUsed(ctx, characterID, req.SkillID)
+		// Check and record the same timer. An awake spirit authorizes
+		// only this cast and must never put its ability in the skill book.
+		lastUse, recordUse := skills.LastUsed, skills.RecordUse
+		if spiritGranted {
+			lastUse, recordUse = skills.LastGrantedUse, skills.RecordGrantedUse
+		}
+		lastUsed, everUsed, err := lastUse(ctx, characterID, req.SkillID)
 		if err != nil {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "lookup failed"}).Encode()})
 		}
@@ -1352,7 +1358,7 @@ func useSkillHandler(
 			}
 		}
 
-		if err := skills.RecordUse(ctx, characterID, req.SkillID, now); err != nil {
+		if err := recordUse(ctx, characterID, req.SkillID, now); err != nil {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "recording use failed"}).Encode()})
 		}
 		// Arm the group with this row's ReuseDelay, as FUN_0064c700 files the

@@ -76,6 +76,11 @@ var ErrMasteryCapped = errors.New("skill: mastery at level cap")
 // trained levels (the skill economy: points are earned from mob kills and
 // spent raising masteries, which is what unlocks skills in the skill window).
 type Store interface {
+	// Item-granted skills have cooldowns but no learned skill row. A timer
+	// belongs to the character and skill, even across gear swaps and logins.
+	LastGrantedUse(ctx context.Context, characterID, skillID int64) (time.Time, bool, error)
+	RecordGrantedUse(ctx context.Context, characterID, skillID int64, usedAt time.Time) error
+
 	// Learn adds skillID to characterID's known skills. Returns
 	// ErrAlreadyKnown if already known.
 	Learn(ctx context.Context, characterID, skillID int64) error

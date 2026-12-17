@@ -17,7 +17,7 @@ func TestDefaultIsTodaysBehaviour(t *testing.T) {
 	if d.Rates != rates.Default() {
 		t.Errorf("rates %+v, want the engine's 1x", d.Rates)
 	}
-	if d.MaxPlayers != 1000 || d.Inspection || d.MaxUsersPerIP != 0 {
+	if d.MaxPlayers != 10000 || d.Inspection || d.MaxUsersPerIP != 0 {
 		t.Errorf("capacity %d inspection %v per-ip %d", d.MaxPlayers, d.Inspection, d.MaxUsersPerIP)
 	}
 	if d.GlobalChatMinLevel != 0 || d.ExchangeMinLevel != 0 || d.StallMinLevel != 0 || d.PartyMatchMinLevel != 0 {

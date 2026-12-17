@@ -792,6 +792,9 @@ func TestStallNetEventItem(t *testing.T) {
 		t.Fatalf("0xB463 % x", got)
 	}
 	f.next(t, "B", OpInventoryListResult)
+	// Rewards are delivered buyer first. Wait for the seller’s update too
+	// before reading both bags from the database.
+	f.next(t, "A", OpInventoryListResult)
 	if count(f.ariaID) != 1 || count(f.bramID) != 6 {
 		t.Fatalf("event items: Aria %d, Bram %d", count(f.ariaID), count(f.bramID))
 	}

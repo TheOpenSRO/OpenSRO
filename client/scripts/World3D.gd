@@ -10185,7 +10185,13 @@ func _refresh_player_name_plate() -> void:
 	_plate_alias = NetClient.job_alias
 	if js >= 1 and js <= 3 and _plate_alias != "":
 		who = _plate_alias
+	# A title or guild update can rebuild the plate mid-growth. The
+	# skeleton bounds already include the current size in that case.
+	if _player_skeleton != null and _player_skeleton.has_meta(BerserkLook.SCALE_META):
+		var base: Vector3 = _player_skeleton.get_meta(BerserkLook.SCALE_META)
+		top *= absf(base.y / _player_skeleton.scale.y)
 	var plate := _name_plate(job_plate_text(who, js), top)
+	_init_character_plate(player, plate)
 	# Round 811: the original's plate (_retail_plate_look), white (c:0x9cfd50).
 	# Round 838 (OURS): a Name Color scroll's colour instead.
 	_retail_plate_look(plate, _plate_name_colour(_own_id()))
@@ -11632,6 +11638,7 @@ func _add_other_plate_now(node: Node3D, char_name: String, top: float) -> void:
 	var job: Dictionary = NetClient.user_jobs.get(int(node.get_meta("character_id", -1)), {})
 	var js := int(job.get("state", UserSpawnNet.JOB_STATE_NONE))
 	var plate := _name_plate(job_plate_text(char_name, js), top, not batched)
+	_init_character_plate(node, plate)
 	# Round 811: the original's plate; a batched one's box is the batch's.
 	# Round 838 (OURS): a Name Color scroll's colour instead of the white.
 	_retail_plate_look(plate, _plate_name_colour(int(node.get_meta("character_id", -1))), not batched)
@@ -25028,7 +25035,7 @@ func _physics_process(delta: float) -> void:
 	_tick_skill_cooldowns(delta)
 	if FrameSplit.on:
 		FrameSplit.add("pt_skill", Time.get_ticks_usec() - fs_t)
-	BerserkLook.tick(delta)
+	BerserkLook.tick(delta, _berserk_plate_height)
 	BodyPulse.tick(delta)
 	# Monsters and other players fading into existence (round 676): the
 	# frame's steps' time, stepped once in _process (round 748, item 4: a
@@ -27401,10 +27408,11 @@ func _replace_plate_and_click(node: Node3D, top: float) -> void:
 			# move with it.
 			var rid := int(node.get_meta("character_id", -1))
 			var y := top * (1.0 + NAME_PLATE_CLEARANCE_FRACTION)
+			c.set_meta(PLATE_REST_Y, y)
 			if rid >= 0 and _rider_plate_y.has(rid):
 				_rider_plate_y[rid] = y
 			else:
-				_set_plate_y(node, c as Label3D, y)
+				_set_plate_y(node, c as Label3D, y * BerserkLook.scale_of(node))
 		elif c is StaticBody3D and String(c.name) == "PlayerClickBody":
 			for cs in c.get_children():
 				if cs is CollisionShape3D and (cs as CollisionShape3D).shape is CapsuleShape3D:
@@ -39050,7 +39058,8 @@ func _berserk_apply(object_id: int, value: int, instant: bool) -> void:
 		# arrival with a rebuilt object (a teleport is a re-entry, INFERRED),
 		# so no end burst or hwanreturn.wav plays on it (round 651's review):
 		# the mover's own look goes silently (BerserkLook.end).
-		BerserkLook.end(body, mine and _arrival_pending)
+		if BerserkLook.end(body, mine and _arrival_pending):
+			_berserk_plate_height(body, BerserkLook.scale_of(body))
 	if mine:
 		_audio_set_hwan(value == 1)
 	elif _other_gaits.has(object_id):
@@ -43028,12 +43037,29 @@ func _raise_rider_plate(rider: int, mount: Node3D, on: bool) -> void:
 	var y := plate.position.y
 	if on:
 		if not _rider_plate_y.has(rider):
-			_rider_plate_y[rider] = y
+			_rider_plate_y[rider] = float(plate.get_meta(PLATE_REST_Y, y))
 		y = maxf(_cos_plate_height(mount) + COS_RIDER_PLATE_RAISE, _cos_seat_height(mount) + COS_SEATED_PLATE)
 	elif _rider_plate_y.has(rider):
-		y = float(_rider_plate_y[rider])
+		y = float(_rider_plate_y[rider]) * BerserkLook.scale_of(root)
 		_rider_plate_y.erase(rider)
 	_set_plate_y(root, plate, y)
+
+const PLATE_REST_Y := &"character_plate_rest_y"
+
+func _init_character_plate(host: Node3D, plate: Label3D) -> void:
+	plate.set_meta(PLATE_REST_Y, plate.position.y)
+	plate.position.y *= BerserkLook.scale_of(host)
+
+## Follow the skeleton's interpolation, including the last shrinking frame.
+## Mounted plates keep their seat anchor until the rider dismounts.
+func _berserk_plate_height(host: Node3D, size: float) -> void:
+	var plate := host.get_node_or_null("Name") as Label3D
+	if plate == null or not plate.has_meta(PLATE_REST_Y):
+		return
+	var uid := _own_id() if host == player else int(host.get_meta("character_id", -1))
+	if _rider_plate_y.has(uid):
+		return
+	_set_plate_y(host, plate, float(plate.get_meta(PLATE_REST_Y)) * size)
 
 ## Round 808: a plate's height, with the job mark and title beside it. On
 ## another player they are the body's children, not the plate's

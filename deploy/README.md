@@ -1516,7 +1516,7 @@ fake one (`server/README.md`).
 
 The percentages come from the archive's text table (`UIO_STT_SERVER_35` / `UIO_STT_SERVER_75`, 35
 and 97 in the English column), as retail's do. `-max-players` (env `OPENSRO_MAX_PLAYERS`, 1-65535,
-default 1000) is the capacity; a login is refused with retail's "The server is full, please try
+default 10000) is the capacity; a login is refused with retail's "The server is full, please try
 again later." once that many characters are in the world (characters that have entered the world,
 not accounts at character select). Under `-inspection` every login is refused with retail's "Cannot
 connect to the server because the server is now in inspection." The `-gm-accounts` names are let
@@ -2567,7 +2567,7 @@ re-seeds their gear, level and spot. `down` deletes them.
   whose north edge is the deck's railing line (97/168 local z 960), radius 85 x sqrt(n/1000) by
   default (`-radius`). Where the deck was measured flat: x 946..1031, z 953..1418; a larger disc
   reaches ground not measured.
-- **Capacity.** Bots count against `-max-players` (default 1000; `OPENSRO_MAX_PLAYERS`). `up`
+- **Capacity.** Bots count against `-max-players` (default 10000; `OPENSRO_MAX_PLAYERS`). `up`
   reads the server's status first and runs no more bots than there is room for, warning when it
   cuts `-n`; a full server turns non-GM logins away (GM accounts still log in). `-headroom N`
   keeps N slots free. 10,000 bots need the server's maximum raised to at least 10,000 first.

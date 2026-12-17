@@ -19,6 +19,12 @@ CREATE TABLE IF NOT EXISTS character_skills (
 	last_used_at TIMESTAMPTZ,
 	PRIMARY KEY (character_id, skill_id)
 );
+CREATE TABLE IF NOT EXISTS character_granted_skill_cooldowns (
+ character_id BIGINT NOT NULL,
+ skill_id BIGINT NOT NULL,
+ last_used_at TIMESTAMPTZ NOT NULL,
+ PRIMARY KEY (character_id, skill_id)
+);
 CREATE TABLE IF NOT EXISTS character_skill_points (
 	character_id BIGINT PRIMARY KEY,
 	points       INTEGER NOT NULL DEFAULT 0
@@ -86,7 +92,7 @@ func (s *SQLStore) Close() error {
 // this Postgres instance. Not for production use.
 func (s *SQLStore) TruncateForTest(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx,
-		`TRUNCATE TABLE character_skills, character_skill_points, character_mastery_levels`)
+		`TRUNCATE TABLE character_skills, character_granted_skill_cooldowns, character_skill_points, character_mastery_levels`)
 	return err
 }
 
@@ -309,4 +315,19 @@ func (s *SQLStore) RaiseMastery(ctx context.Context, characterID, masteryID int6
 
 func isUniqueConstraintErr(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "duplicate key value violates unique constraint")
+}
+
+func (s *SQLStore) LastGrantedUse(ctx context.Context, characterID, skillID int64) (time.Time, bool, error) {
+	var t time.Time
+	err := s.db.QueryRowContext(ctx, `SELECT last_used_at FROM character_granted_skill_cooldowns WHERE character_id=$1 AND skill_id=$2`, characterID, skillID).Scan(&t)
+	if err == sql.ErrNoRows {
+		return time.Time{}, false, nil
+	}
+	return t, err == nil, err
+}
+
+func (s *SQLStore) RecordGrantedUse(ctx context.Context, characterID, skillID int64, usedAt time.Time) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO character_granted_skill_cooldowns (character_id,skill_id,last_used_at)
+ VALUES ($1,$2,$3) ON CONFLICT (character_id,skill_id) DO UPDATE SET last_used_at=EXCLUDED.last_used_at`, characterID, skillID, usedAt)
+	return err
 }

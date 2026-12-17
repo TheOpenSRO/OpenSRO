@@ -177,3 +177,46 @@ func TestSQLAddSkillExpCarriesTheRemainder(t *testing.T) {
 		t.Errorf("SkillPoints = %d,%v; want 2", pts, err)
 	}
 }
+
+func TestGrantedSkillCooldown(t *testing.T) {
+	ctx := context.Background()
+	check := func(t *testing.T, s Store) {
+		t.Helper()
+		for _, id := range []int64{31146, 34163} {
+			if _, used, err := s.LastGrantedUse(ctx, 1, id); err != nil || used {
+				t.Fatalf("new grant %d: used=%t err=%v", id, used, err)
+			}
+			for _, when := range []int64{100, 200} {
+				now := time.Unix(when, 0)
+				if err := s.RecordGrantedUse(ctx, 1, id, now); err != nil {
+					t.Fatal(err)
+				}
+				if got, used, err := s.LastGrantedUse(ctx, 1, id); err != nil || !used || !got.Equal(now) {
+					t.Fatalf("timer %d: got %v, %t, %v", id, got, used, err)
+				}
+			}
+			if _, used, err := s.LastGrantedUse(ctx, 2, id); err != nil || used {
+				t.Fatalf("other character: used=%t err=%v", used, err)
+			}
+			if known, err := s.Knows(ctx, 1, id); err != nil || known {
+				t.Fatalf("grant learned: %t, %v", known, err)
+			}
+			if _, used, err := s.LastUsed(ctx, 1, id); used || (err != nil && !errors.Is(err, ErrNotKnown)) {
+				t.Fatalf("skill book cooldown: %v", err)
+			}
+		}
+	}
+	t.Run("memory", func(t *testing.T) { check(t, NewMemStore()) })
+	t.Run("postgres", func(t *testing.T) {
+		s := openTestSQLStore(t)
+		check(t, s)
+		second, err := OpenSQLStore(testDSN())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer second.Close()
+		if got, used, err := second.LastGrantedUse(ctx, 1, 31146); err != nil || !used || got.Unix() != 200 {
+			t.Fatalf("reopened timer: %v %t %v", got, used, err)
+		}
+	})
+}

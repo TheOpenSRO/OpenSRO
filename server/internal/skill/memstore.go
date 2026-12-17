@@ -12,6 +12,7 @@ import (
 // without a database (see cmd/server's -in-memory). Nothing is persisted.
 type MemStore struct {
 	mu        sync.RWMutex
+	granted   map[[2]int64]time.Time
 	known     map[int64]map[int64]bool      // characterID -> skillID -> known
 	lastUsed  map[int64]map[int64]time.Time // characterID -> skillID -> when
 	points    map[int64]int                 // characterID -> unspent skill points
@@ -22,6 +23,7 @@ type MemStore struct {
 // NewMemStore returns an empty MemStore.
 func NewMemStore() *MemStore {
 	return &MemStore{
+		granted:   make(map[[2]int64]time.Time),
 		known:     make(map[int64]map[int64]bool),
 		lastUsed:  make(map[int64]map[int64]time.Time),
 		points:    make(map[int64]int),
@@ -150,4 +152,18 @@ func (m *MemStore) RaiseMastery(_ context.Context, characterID, masteryID int64,
 	m.points[characterID] -= cost
 	m.masteries[characterID][masteryID] = current + 1
 	return current + 1, nil
+}
+
+func (m *MemStore) LastGrantedUse(_ context.Context, characterID, skillID int64) (time.Time, bool, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	t, ok := m.granted[[2]int64{characterID, skillID}]
+	return t, ok, nil
+}
+
+func (m *MemStore) RecordGrantedUse(_ context.Context, characterID, skillID int64, usedAt time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.granted[[2]int64{characterID, skillID}] = usedAt
+	return nil
 }

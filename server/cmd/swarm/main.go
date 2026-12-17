@@ -37,7 +37,7 @@
 // ^prefix[0-9]{4}$.
 //
 // Bots are never GMs: the tool sends no GM command and changes no server
-// setting. A server counts them against -max-players (default 1000; a full
+// setting. A server counts them against -max-players (default 10000; a full
 // server turns non-GM logins away).
 package main
 

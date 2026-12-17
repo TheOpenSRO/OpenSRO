@@ -302,7 +302,7 @@ func TestControl906RealServer(t *testing.T) {
 	b.wait("the welcome", chat906(session.ChatNotice, "Welcome, Bram906!"))
 
 	m := s.must("GET", "/v1/status", "")
-	if m["players_online"] != 2.0 || m["accounts_online"] != 2.0 || m["capacity"] != 1000.0 {
+	if m["players_online"] != 2.0 || m["accounts_online"] != 2.0 || m["capacity"] != 10000.0 {
 		t.Fatalf("status %v", m)
 	}
 	m = s.must("GET", "/v1/players", "")
