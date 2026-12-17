@@ -64,6 +64,13 @@ func build_alias(builder: UiBuilder, modify_mode: bool, npc_uid: int, current_al
 	if not build_shell(builder, SIZE_MODIFY if modify else SIZE_CREATE, cap, "Change alias" if modify else "Create alias", LAYOUT):
 		return false
 	if modify:
+		# The background in Create is sized for the shorter dialog.
+		var bg := node("GDR_JOB_ALIAS_BG")
+		if bg != null:
+			var rect: Rect2 = bg.get_meta(UiBuilder.AUTHORED_RECT_META, bg.get_rect())
+			rect.size.y += SIZE_MODIFY.y - SIZE_CREATE.y
+			bg.set_meta(UiBuilder.AUTHORED_RECT_META, rect)
+			bg.size = rect.size
 		var layout: UiLayoutParser.LayoutDef = builder.load_layout(LAYOUT)
 		if layout != null and layout.sections.has("AliasModify"):
 			var extra := builder.build_section(layout, "AliasModify")

@@ -15,6 +15,11 @@ class_name PartyMatchConfirm
 const SIZE := Vector2(360, 151)
 const LAYOUT := "resinfo\\ifmessagebox.txt"
 
+## Shared MsgBoxSimple metrics for formatted questions (0x6413a0).
+const LINE_PITCH := 23
+const TEXT_MARGIN := Vector2(0x3c, 0x7a)
+var sml: PmlText
+
 signal confirmed
 ## No pressed (round 839: the avatar stall's question goes on either way).
 signal declined
@@ -94,3 +99,54 @@ func _find_button(ok: bool) -> BaseButton:
 	if buttons.size() < 2:
 		return buttons[0] if buttons.size() == 1 and ok else null
 	return buttons[0] if ok else buttons[1]
+
+
+## Measure the markup before building the frame so the buttons and
+## background follow extra lines, including an alias change fee.
+func build_formatted(builder: UiBuilder, markup: String, caption_key: String = "UIIT_STT_CONFIRM_BOX") -> bool:
+	sml = PmlText.new()
+	sml.name = "Sml"
+	sml.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sml.base_align = PmlText.TAG_CENTER
+	sml.setup(builder.font_at(0) if builder != null else null, UiBuilder.FONT_SIZES[0], Color.WHITE)
+	var lines := text_lines(markup)
+	var widest := 0.0
+	for l in lines:
+		widest = maxf(widest, sml.text_width(plain(l), 0))
+	var text_size := Vector2(ceilf(widest), LINE_PITCH * lines.size())
+	var box := Vector2(maxf(SIZE.x - TEXT_MARGIN.x, text_size.x), maxf(SIZE.y - TEXT_MARGIN.y, text_size.y)) + TEXT_MARGIN
+	# Round 895: the shell is built at the text's size, so its frame's edges
+	# are laid out for it (a frame built small and stretched afterwards kept
+	# its first height's edges: the rebirth question's seven lines).
+	if not build(builder, "", box, caption_key):
+		sml.free()
+		sml = null
+		return false
+	var plain := get_node_or_null("Message") as Label
+	if plain != null:
+		plain.visible = false
+	add_child(sml)
+	# build() already centred the buttons. Preserve their bottom margin.
+	for ok in [true, false]:
+		var b := _find_button(ok)
+		if b != null:
+			b.position.y += box.y - SIZE.y
+			b.set_meta(UiBuilder.AUTHORED_RECT_META, Rect2(b.position, b.size))
+	sml.position = Vector2(30, 65)
+	sml.size = Vector2(box.x - 60, box.y - 122)
+	sml.set_markup(markup)
+	# Round 909: a CIFMessageBox drags by its top band (PartyMatchBox's
+	# add_drag_strip has the READ) -- the rebirth question among them.
+	add_drag_strip()
+	return true
+
+## The text's lines as 0x643250 breaks them: at `<br>` (and a newline).
+static func text_lines(markup: String) -> Array:
+	var s := markup.replace("<sml2>", "").replace("</sml2>", "").replace("\n", "<br>")
+	return Array(s.split("<br>"))
+
+## A line without its tags.
+static func plain(line: String) -> String:
+	var re := RegEx.new()
+	re.compile("<[^>]*>")
+	return re.sub(line, "", true)

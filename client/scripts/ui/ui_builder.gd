@@ -87,6 +87,10 @@ static func parse_define_txt(data: PackedByteArray) -> PackedStringArray:
 ## the normal controls. Build just the features these windows implement.
 ## An empty list selects the base layout, including its #else branches.
 const LAYOUT_FEATURES := {
+	# Separate alias check and three pickup categories. The other modes
+	# reuse the same space for different edits, labels and controls.
+	"resinfo\\ifjobalias.txt": [],
+	"resinfo\\ifcossetup.txt": [],
 	"resinfo\\ifequipment.txt": ["APPLY_AVATAR_SYSTEM", "AVATAR_SPECIAL_ITEM"],
 	"resinfo\\ifplayerinfo_trijob2.txt": ["APPLY_MENTOR_SYSTEM"],
 	"resinfo\\ifextquickslot.txt": [],
