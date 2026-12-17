@@ -259,6 +259,7 @@ func _test_world3d_objects_laps_are_exhaustive() -> void:
 		"_objects_job": _body_of(src, "\nfunc _objects_job("),
 		"_objects_prepare": _body_of(src, "\nstatic func _objects_prepare("),
 		"_objects_commit": _body_of(src, "\nfunc _objects_commit("),
+		"_place_map_objects": _body_of(src, "\nfunc _place_map_objects("),
 		"_load_object_template": _body_of(src, "\nfunc _load_object_template("),
 		"_cell_prepare": _body_of(src, "\nstatic func _cell_prepare("),
 		"region_placements": _body_of(src, "\nstatic func region_placements("),
@@ -275,7 +276,7 @@ func _test_world3d_objects_laps_are_exhaustive() -> void:
 	_check(got_prepare == OBJECTS_PREPARE_LAPS,
 		"_objects_prepare's laps, in order, are %s (got %s)" % [str(OBJECTS_PREPARE_LAPS), str(got_prepare)])
 	var got_commit := _laps_in(bodies["_objects_commit"], main_lap) + _laps_in(bodies["_load_object_template"], main_lap) \
-		+ _laps_in(bodies["_objects_commit"], main_phase)
+		+ _laps_in(bodies["_place_map_objects"], main_phase)
 	_check(got_commit == OBJECTS_COMMIT_LAPS,
 		"the commit's laps -- _objects_commit's textures, _load_object_template's templates, the loop's place -- are %s (got %s)" % [
 			str(OBJECTS_COMMIT_LAPS), str(got_commit)])

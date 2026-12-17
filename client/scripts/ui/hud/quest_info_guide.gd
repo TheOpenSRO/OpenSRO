@@ -11,9 +11,7 @@ class_name QuestInfoGuide
 ## - **Place:** it lives in CAlramGuideMgrWnd (GDR 158), anchored at
 ##   (screen width - 6, 180) (FUN_0079f030, 0x79f2a3..0x79f2b6); each icon
 ##   sits 42 px further left, the first 42 px left of the anchor; every 4
-##   icons a new row 44 px lower (FUN_0065c430). This client has no other
-##   alarm icon, so it is always the first. INFERRED: the 42 px is the
-##   icon's left edge from the anchor.
+##   icons a new row 44 px lower (FUN_0065c430). OURS uses MinimapButtons.
 ## - **When:** only at a level-up (Client_ApplyExpAndLevelUp ->
 ##   FUN_00798f60(1) -> FUN_00940210(newLevel, race, out, 40)), shown when
 ##   that count is above 0 and removed when it is 0 (QuestHud.on_level_up).
@@ -27,9 +25,6 @@ signal clicked
 const FRAMES := ["icon\\etc\\qstinfoic_1.ddj", "icon\\etc\\qstinfoic_2.ddj"]
 const FRAME_MS := 500
 const ICON_SIZE := Vector2(40, 40)
-const ANCHOR_RIGHT_INSET := 6.0
-const ANCHOR_Y := 180.0
-const STEP_X := 42.0
 
 var _frames: Array = []
 ## Seconds into the current frame (round 785's client review, finding 13: a
@@ -51,15 +46,6 @@ func _init(builder: UiBuilder = null) -> void:
 			_frames.append(builder.load_texture(p))
 	if not _frames.is_empty():
 		texture = _frames[0]
-
-## The first slot of the alarm column for a screen of `view` size.
-static func slot_position(view: Vector2, index: int = 0) -> Vector2:
-	var col := index % 4
-	var row := index / 4
-	return Vector2(view.x - ANCHOR_RIGHT_INSET - STEP_X * float(col + 1), ANCHOR_Y + 44.0 * float(row))
-
-func place(view: Vector2) -> void:
-	position = slot_position(view)
 
 func _process(delta: float) -> void:
 	if not visible or _frames.size() < 2:

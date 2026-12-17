@@ -60,3 +60,56 @@ hits, natural clearing and immediate off. A separate 1280 × 720 render
 check with a fixed camera and the runtime archive showed both rain and
 snow on Forward+ and Compatibility. Clearing each effect restored the
 baseline frame pixel for pixel.
+
+## Server clock and regions
+
+READ at s:0x656ad0, 0x656ba0, 0x656c80 and 0x656df0 through 0x656f30.
+Every climate has one current state, a target and a return state. Start at
+the initial kind and amount, drawing 50 through 200 if the amount is zero.
+Static climates stay there. For changing climates divide 12,600,000 ms by
+Division (bounded to 1 through 60) for the time between rolls. A draw of
+1 through 100 chooses snow first, then rain, then clear. Add a draw from
+zero through the respective variance to the selected amount, or use 150
+through 200 for clear. Clamp the base duration to 30,000 through 1,800,000
+ms and add the duration variance draw. The underlying draws use 15 bits.
+
+Every three seconds move one tenth of the original distance, rounded
+down to a whole amount with a minimum step of one. Between different
+kinds the distance is the sum of both amounts. Reach zero before
+switching. Once the duration has elapsed and the target has been
+reached, return to the initial state.
+
+OURS. Each server process rolls once at its first tick and advances all
+climates every second, even with no players. This keeps clients in the
+same climate synchronized within the process. Independent processes
+have independent random streams. Turning weather off sends clear with
+amount zero. Turning it back on resumes the current climate. A region
+without a profile stays clear. On entry, region change or a weather
+change, the server sends 0x3809.
+
+## Operator data
+
+Pass -climate-dir a directory containing two UTF-8, comma-separated
+tables of integers, with these headers in order. Use the corresponding
+columns from your own _RefClimate and _RefRegion data. Use wRegionID
+as RegionID. A signed 16-bit region and its unsigned equivalent name
+the same region. Every mapped climate must exist.
+
+    climates.csv
+    ID,InitialWeather,InitialAmount,ChangeWeather,Division,Duration,DurationVariance,Snowfall,SnowfallVariance,ProbSnow,Rainfall,RainfallVariance,ProbRain
+
+    regions.csv
+    RegionID,Climate
+
+ChangeWeather is 0 or 1. Durations are milliseconds. Amounts, including
+variance, fit one byte. Probabilities are percentages and sum to at most
+100. Missing or invalid tables in a configured directory stop startup.
+
+## World presentation
+
+OURS. 0x38F0 is an independent six-byte snapshot on world entry and
+change. The low four bits of the first byte enable Christmas, Halloween,
+summer and China open beta respectively. The remaining bytes give the
+one-based slots for Macro, Chest, Server Menu, Quests and Letters. A
+client retains the last valid snapshot until disconnect. See
+[the control API](../CONTROL_API.md) for the settings and time windows.

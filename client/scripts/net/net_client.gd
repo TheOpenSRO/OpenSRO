@@ -639,6 +639,7 @@ var titles := TitleNet.new()
 ## The game clock (round 786, GameClock): kept here so it outlives a scene
 ## change, as retail keeps it in its CGame config object.
 var game_clock := GameClock.new()
+var environment := WorldEnvironmentNet.new()
 ## Opcodes another module answers (round 711's hook for the party-match
 ## lane): opcode -> Callable(data: PackedByteArray). Checked before the
 ## "unhandled" warning, after every opcode this file routes itself.
@@ -1235,6 +1236,7 @@ func connect_to_server(host: String, port: int, use_tls: bool = false) -> void:
 	_held_barrier = false
 	body_modes.clear()
 	_reset_free_pvp()
+	environment.reset()
 	party.reset_connection()
 	# A new connection waits for its own 0x3020 (round 786).
 	game_clock.reset()
@@ -1338,6 +1340,7 @@ func disconnect_from_server() -> void:
 	_held_barrier = false
 	body_modes.clear()
 	_reset_free_pvp()
+	environment.reset()
 	party.reset_connection()
 	_forget_session_lists()
 	_list_watch.answered()
@@ -2272,6 +2275,8 @@ func _init() -> void:
 	for op in AcademyNet.SERVER_OPCODES:
 		register_handler(op, func(data: PackedByteArray) -> void: academy.handle(op, data))
 	academy.own_name = func() -> String: return current_character_name
+	register_handler(WorldEnvironmentNet.OP_WEATHER, environment.receive_weather)
+	register_handler(WorldEnvironmentNet.OP_PRESENTATION, environment.receive_presentation)
 	# The game clock (round 786, GameClock): 0x3020 at world entry, 0x3027
 	# when an operator sets the hour.
 	for op in [GameClock.OP_POSITION, GameClock.OP_UPDATE]:

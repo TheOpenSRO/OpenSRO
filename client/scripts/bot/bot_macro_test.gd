@@ -735,19 +735,19 @@ func _test_icon() -> void:
 	if icon == null:
 		_teardown()
 		return
-	var chest_at := ItemChestIcon.slot_position(Vector2(root.size))
-	_check(icon.global_position == MacroIcon.slot_position(Vector2(root.size)) and icon.global_position == chest_at - Vector2(42, 0),
+	var chest_at := MinimapButtons.slot_position(Vector2(root.size), 2)
+	_check(icon.global_position == MinimapButtons.slot_position(Vector2(root.size), 1) and icon.global_position == chest_at - Vector2(43, 0),
 		"it sits in the alarm column beside the chest, no slot between (%s, the chest %s)" % [icon.global_position, chest_at])
 	_check(HelpTips.tip_text(icon) == BotWindow.macro_title(_builder) and icon.tooltip_text == "",
 		"its help is the window's title, in the game's bubble")
-	# The letter alarm beside the quest guide moves past it.
+	# The quest guide cannot displace the alarm.
 	var qg := Control.new()
 	qg.name = "QuestInfoGuide"
 	root.add_child(qg)
 	_panels.call("set_letter_alarm", true)
 	var alarm := _panels.get("letter_alarm") as Control
-	_check(alarm != null and alarm.global_position == QuestInfoGuide.slot_position(Vector2(root.size), 3),
-		"the letter alarm, beside a quest guide, takes the next slot past the Macro icon")
+	_check(alarm != null and alarm.global_position == MinimapButtons.slot_position(Vector2(root.size), 5),
+		"the letter alarm keeps its reserved slot")
 	_panels.call("set_letter_alarm", false)
 	root.remove_child(qg)
 	qg.free()

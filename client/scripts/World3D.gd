@@ -1930,11 +1930,23 @@ func _submit_efp_pass() -> void:
 	if EfpDisplayPass.active != null and is_instance_valid(camera_3d):
 		EfpDisplayPass.active.submit(camera_3d)
 
+func _on_presentation(sets: Array, ids: PackedByteArray) -> void:
+	_apply_seasonal_sets(sets)
+	if _hud_panels != null:
+		MinimapButtons.for_host(_hud_panels).configure(ids)
+
 func _ready() -> void:
 	# Round 786: the bodies here move on physics ticks, so the effects on them
 	# are placed once a tick (EfpEffect.tick_gate, its _process).
 	EfpEffect.gate_ticks(true)
 	_setup_efp_pass()
+	var snapshot: WorldEnvironmentNet = NetClient.environment
+	snapshot.weather_changed.connect(_apply_weather)
+	snapshot.presentation_changed.connect(_on_presentation)
+	if not snapshot.weather.is_empty():
+		_apply_weather(snapshot.weather[0], snapshot.weather[1])
+	if not snapshot.slots.is_empty():
+		_on_presentation(snapshot.sets, snapshot.slots)
 	# Round 808's follow-up: footprints in sand and snow (Footprints).
 	_footprints = Footprints.new()
 	_footprints.name = "Footprints"
@@ -2412,7 +2424,7 @@ func _ready() -> void:
 ## showing above and right of it. The scene's Hide UI button stays clear of
 ## it (hud_click_routing_test.gd). Static so the suite can place a minimap
 ## exactly where the world does (round 531).
-const MINIMAP_RIGHT_INSET := 0x81
+const MINIMAP_RIGHT_INSET := MinimapButtons.FRAME_INSET
 static func place_minimap(minimap: Control) -> void:
 	minimap.anchors_preset = Control.PRESET_TOP_RIGHT
 	minimap.anchor_left = 1.0
@@ -2756,6 +2768,8 @@ func _try_initialize_pk2_ui() -> void:
 	# (_on_shop_buy_result); the store's status line stays quiet for them.
 	_hud_panels.mapped_buy_reasons = GUILD_GOODS_REASONS
 	ui_control.add_child(_hud_panels)
+	if not NetClient.environment.slots.is_empty():
+		MinimapButtons.for_host(_hud_panels).configure(NetClient.environment.slots)
 	_hud_panels.connect_net()
 	_job_setup()
 	_academy_setup()

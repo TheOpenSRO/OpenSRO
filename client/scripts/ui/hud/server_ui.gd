@@ -12,10 +12,7 @@ class_name ServerUi
 ## the windows are HudPanels' children, as every other window, so they drag,
 ## raise on a click and keep their order the same way.
 ##
-## - The button is a 40x40 icon in the main screen's alarm column (the quest
-##   guide's, the chest's and the Macro icon's column, QuestInfoGuide), slot
-##   4: the second row's first, under the quest guide, a place no other icon
-##   takes. Its art is the archive's interface\ifcommon\gopro\ guide art
+## - The server_menu action in MinimapButtons uses the archive guide art
 ##   (ICON_ART), the folder of the chest's and the Macro's icons.
 ## - The menu opens in a window of its own (ServerWindow.build_menu) and a
 ##   pick closes it.
@@ -26,7 +23,6 @@ class_name ServerUi
 const ICON_NODE := "ServerMenuIcon"
 const HUD_NODE := "ServerHudLines"
 const ICON_SIZE := Vector2(40, 40)
-const ICON_SLOT := 4
 ## The menu's icon: the first of these the archive has, else the Action
 ## window's icon below. menu_guide_1 is a 40x40 house in the alarm icons'
 ## frame, beside chest_guide_ and macro_guide_ in that folder; that it is a
@@ -72,7 +68,6 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_view_resized)
 
 func _on_view_resized() -> void:
-	place_icon()
 	place_hud()
 
 func _exit_tree() -> void:
@@ -101,8 +96,7 @@ func _sync_menu() -> void:
 		icon = _make_icon()
 		host.add_child(icon)
 	icon.visible = true
-	place_icon()
-	call_deferred("place_icon")
+	MinimapButtons.for_host(host).register("server_menu", icon)
 	if menu_window != null:
 		menu_window.set_entries(entries)
 
@@ -134,15 +128,6 @@ func _make_icon() -> TextureButton:
 	b.mouse_entered.connect(func() -> void: b.self_modulate = MacroIcon.HOVER)
 	b.mouse_exited.connect(func() -> void: b.self_modulate = Color.WHITE)
 	return b
-
-## The icon's place, from the screen's size (as the Macro icon's).
-func place_icon() -> void:
-	if icon == null or not icon.is_inside_tree():
-		return
-	icon.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	icon.size = ICON_SIZE
-	var origin := host.get_global_transform().origin
-	icon.position = QuestInfoGuide.slot_position(icon.get_viewport_rect().size, ICON_SLOT) - origin
 
 ## The icon's click: the menu opens, or closes when it is open.
 func toggle_menu() -> void:

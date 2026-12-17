@@ -116,13 +116,13 @@ func _run() -> void:
 	w.attach_net(net)
 	var icon := ItemChestIcon.new(builder)
 	host.add_child(icon)
-	ItemChestIcon.place(icon)
+	MinimapButtons.for_host(host).register("chest", icon)
 	icon.bind(w, host)
 	await process_frame
 	_check(icon.art_source == "vplus" and icon.texture_normal != null and icon.texture_normal.get_size() == Vector2(40, 40),
 		"the icon is vPlus's chesticon (PNG inside the .ddj), 40 x 40 (got %s)" % icon.art_source)
-	_check(icon.position == Vector2(1280 - 90, 180) and icon.size == Vector2(40, 40),
-		"the icon sits in the alarm column's second slot, (w - 90, 180) (got %s)" % icon.position)
+	_check(icon.position == Vector2(1280 - 63, 180) and icon.size == Vector2(40, 40),
+		"the icon sits in the alarm column's second slot, (w - 63, 180) (got %s)" % icon.position)
 	_check(icon.tooltip_text == "Chest", "its tooltip is VPLUS_UI_CHEST_CAPTION_TEXT")
 	# A receipt with the window closed: the line, and the icon pulses.
 	net.chest_received.emit(MallNet.decode_chest_received(_u32(1001) + _u32(2)))
@@ -256,10 +256,10 @@ func _run() -> void:
 			"at UI scale %s centred in the %s view" % [k, view])
 		var icon2 := ItemChestIcon.new(builder)
 		host.add_child(icon2)
-		ItemChestIcon.place(icon2)
+		MinimapButtons.for_host(host).register("chest", icon2)
 		await process_frame
-		_check(icon2.position == ItemChestIcon.slot_position(host.size) and icon2.size == Vector2(40, 40),
-			"at UI scale %s the icon is at %s (got %s)" % [k, ItemChestIcon.slot_position(host.size), icon2.position])
+		_check(icon2.position == MinimapButtons.slot_position(host.size, 2) and icon2.size == Vector2(40, 40),
+			"at UI scale %s the icon is at %s (got %s)" % [k, MinimapButtons.slot_position(host.size, 2), icon2.position])
 		icon2.queue_free()
 		w2.queue_free()
 		await process_frame

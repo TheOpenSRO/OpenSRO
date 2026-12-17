@@ -92,6 +92,9 @@ const (
 // Settings is one immutable snapshot. Get returns a copy; change it with Set
 // or Update.
 type Settings struct {
+	WeatherEnabled      bool
+	SeasonalDecorations Seasons
+	MinimapButtons      Buttons
 	// Rates are the gain multipliers (internal/rates).
 	Rates rates.Rates
 
@@ -203,6 +206,8 @@ type Settings struct {
 func Default() Settings {
 	return Settings{
 		Rates:               rates.Default(),
+		WeatherEnabled:      true,
+		MinimapButtons:      Buttons{1, 2, 3, 4, 5},
 		MaxPlayers:          DefaultMaxPlayers,
 		PartyCreateMinLevel: DefaultPartyCreateMinLevel,
 		LogoutSeconds:       DefaultLogoutSeconds,
@@ -323,6 +328,7 @@ func (s Settings) Validate() error {
 		routeListOK(s.ControlDisabledRoutes),
 		routeListOKAs("control enabled routes", s.ControlEnabledRoutes),
 		rulesOK(s.Rules),
+		s.SeasonalDecorations.validate(), s.MinimapButtons.validate(),
 		serverNameOK(s.ServerName),
 	)
 	return errors.Join(errs...)

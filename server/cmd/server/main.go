@@ -25,6 +25,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/clientpacks"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/climate"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/duel"
@@ -1043,6 +1044,7 @@ func main() {
 			"server does: a monster's leg and a player's 0x7021 leg end at the first wall, a wall-stopped player "+
 			"leg ends with a 0xB023 to the window, and a wandering monster reverses from a wall 30 ahead. Without "+
 			"it movers keep straight legs. A configured directory that does not open is fatal.")
+	climateDir := flag.String("climate-dir", os.Getenv("OPENSRO_CLIMATE_DIR"), "Directory with climates.csv and regions.csv for regional weather. Empty keeps the skies clear.")
 	regionsCSV := flag.String("regions-csv", os.Getenv("OPENSRO_REGIONS_CSV"),
 		"path to the game's region table as CSV (env OPENSRO_REGIONS_CSV; from cmd/export-refdata -mode regions "+
 			"on a client's own server_dep\\silkroad\\textdata\\refregion.txt, round 674). Its IsBattleField 0 regions "+
@@ -2025,6 +2027,14 @@ func main() {
 	manaTracker := mana.NewTracker()
 
 	hub := world.NewHub()
+	climates, err := climate.Load(*climateDir)
+	if err != nil {
+		logger.Error("climate tables", "err", err)
+		os.Exit(1)
+	}
+	if *climateDir == "" {
+		logger.Info("no climate tables (-climate-dir / OPENSRO_CLIMATE_DIR): weather stays clear")
+	}
 	// Round 860: every change of a character's berserk count is told to its
 	// client as 0x304E kind 4 (retail's AddHwanCount), so a kill's rise flies
 	// as violet orbs out of the victim.
@@ -3185,6 +3195,7 @@ func main() {
 		os.Exit(1)
 	}
 
+	go session.RunEnvironment(ctx, hub, climates)
 	srv := &gateway.Server{
 		Addr:           *addr,
 		Logger:         logger,

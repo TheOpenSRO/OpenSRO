@@ -42,6 +42,13 @@ func TestFieldsCoverSettings(t *testing.T) {
 			raw = "7"
 		case bool:
 			raw = "true"
+			if f.name == "weather_enabled" {
+				raw = "false"
+			}
+		case []Decoration:
+			raw = `[{"set":"summer","mode":"on"}]`
+		case map[string]int:
+			raw = `{"chest":1,"letters":5,"macro":2,"quests":4,"server_menu":3}`
 		case string:
 			raw = `"banner"`
 		case []string:

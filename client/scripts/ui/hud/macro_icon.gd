@@ -18,10 +18,7 @@ class_name MacroIcon
 ## icon is the right one): the clock is drawn as large as the chest's frame
 ## -- the 32x32 art across the whole 40x40 slot (the chest's art is 40x40
 ## with its glow around a smaller frame) -- and sits beside the chest with
-## no empty slot between (the column's slot 2; the letter alarm then takes
-## slot 3, HudPanels.set_letter_alarm). That game draws it to the right of
-## the chest; here the rightmost slot is the quest guide's and the letter
-## alarm's (READ, QuestInfoGuide), so it is the left. The archive has one
+## no empty slot between by default (MinimapButtons). The archive has one
 ## picture of it (`_0`; the chest has `chest_guide_1` and `_2`), so the
 ## mouse's effects are drawn (OURS): brighter under the mouse, darker while
 ## pressed, as the chest icon's own focus and press art are.
@@ -31,9 +28,6 @@ signal clicked
 const ART := "interface\\ifcommon\\gopro\\macro_guide_0.ddj"
 const FALLBACK := "icon\\action\\icon_cha_auto_attack.ddj"
 const ICON_SIZE := Vector2(40, 40)
-## The alarm column's slot: 0 is the quest guide's, 1 the chest's, 2 the
-## letter alarm's while the quest guide shows (HudPanels.set_letter_alarm).
-const SLOT := 2
 const GLOW_MS := 500
 const GLOW := Color(1.6, 1.45, 1.0)
 const HOVER := Color(1.25, 1.2, 1.1)
@@ -79,24 +73,6 @@ func mouse_look() -> Color:
 	if is_hovered():
 		return HOVER
 	return Color.WHITE
-
-func _ready() -> void:
-	place()
-	get_viewport().size_changed.connect(place)
-
-## Where the icon goes on a `view`-sized screen.
-static func slot_position(view: Vector2) -> Vector2:
-	return QuestInfoGuide.slot_position(view, SLOT)
-
-## Placed from the screen's size, as the chest icon (HudPanels may itself be
-## zero-sized under its layer).
-func place() -> void:
-	if not is_inside_tree():
-		return
-	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	size = ICON_SIZE
-	var origin := (get_parent() as CanvasItem).get_global_transform().origin if get_parent() is CanvasItem else Vector2.ZERO
-	position = slot_position(get_viewport_rect().size) - origin
 
 func _process(delta: float) -> void:
 	advance_seconds(delta)

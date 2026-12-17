@@ -302,8 +302,8 @@ func _run() -> void:
 	nc.emit_signal("letter_arrived", _letter("Eli", _date(26, 1, 5, 8, 0), 0))
 	_check(bool(panels.call("letter_alarm_shown")), "a letter with the pane down: the alarm")
 	var alarm := panels.get("letter_alarm") as LetterAlarmGuide
-	_check(alarm != null and alarm.size == Vector2(40, 40) and alarm.global_position == QuestInfoGuide.slot_position(panels.get_viewport_rect().size, 0),
-		"the alarm: 40 x 40 in the alarm column's first slot (%s %s)" % [alarm.size if alarm else Vector2(), alarm.global_position if alarm else Vector2()])
+	_check(alarm != null and alarm.size == Vector2(40, 40) and alarm.global_position == MinimapButtons.slot_position(panels.get_viewport_rect().size, 5),
+		"the alarm: 40 x 40 in the alarm grid's fifth slot (%s %s)" % [alarm.size if alarm else Vector2(), alarm.global_position if alarm else Vector2()])
 	panels.call("open_letters_from_alarm")
 	await process_frame
 	_check(window.visible and window.is_community_view() and lp.pane().is_visible_in_tree() and not bool(panels.call("letter_alarm_shown")),

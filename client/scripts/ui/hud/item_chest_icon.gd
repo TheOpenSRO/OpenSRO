@@ -13,15 +13,7 @@ class_name ItemChestIcon
 ## `_hover` / `_press` (40 x 40 PNG), then the retail item icon
 ## `icon\item\etc\e050618_treasurebox.ddj` (OURS choice).
 ##
-## **Place (OURS, on the client's own grid):** retail's alarm column
-## (CAlramGuideMgrWnd) is anchored at (screen width - 6, 180) with one 40 x 40
-## icon every 42 px to the left (READ, QuestInfoGuide: 0x79f2a3..0x79f2b6,
-## 0x65c430), just under the minimap's opaque art (rows 0..171, World3D.
-## place_minimap). MaxiGuard places its own extra icons the same way
-## (`maxiguard\menu\extraicons.json`: 40 x 40 at xpaddingright 46 / 88,
-## ypaddingtop 176, MEASURED). How vPlus places its chest icon is in its
-## packed DLL and not read. The chest takes the column's **second** slot,
-## (width - 90, 180), so the quest-information icon keeps the first.
+## Placement follows the chest ID in MinimapButtons.
 ##
 ## **Alert (OURS):** while something new waits in the chest (0x00D6 heard
 ## with the window closed) the icon pulses -- its art and a brightened copy
@@ -36,11 +28,6 @@ const MAXIGUARD := ["maxiguard\\icon\\chest\\icon_default.png", "maxiguard\\icon
 	"maxiguard\\icon\\chest\\icon_press.png", ""]
 const FALLBACK := "icon\\item\\etc\\e050618_treasurebox.ddj"
 const ICON_SIZE := Vector2(40, 40)
-## The alarm column's anchor (READ) and the slot this icon takes (OURS).
-const ANCHOR_RIGHT_INSET := 6.0
-const ANCHOR_Y := 180.0
-const STEP_X := 42.0
-const SLOT := 1
 const BLINK_MS := 500
 const GLOW := Color(1.6, 1.45, 1.0)
 const TOOLTIP := ["VPLUS_UI_CHEST_CAPTION_TEXT", "Chest"]
@@ -81,25 +68,6 @@ func bind(chest: ItemChestWindow, parent: Node) -> void:
 func _on_pressed() -> void:
 	if window != null:
 		window.toggle(host)
-
-## Anchored to the top-right corner of a full-screen parent: the alarm
-## column's slot SLOT, (width - 6 - 42 (SLOT + 1), 180), 40 x 40, in UI units.
-static func place(icon: Control) -> void:
-	icon.anchor_left = 1.0
-	icon.anchor_right = 1.0
-	icon.anchor_top = 0.0
-	icon.anchor_bottom = 0.0
-	icon.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	icon.grow_vertical = Control.GROW_DIRECTION_END
-	var x := -ANCHOR_RIGHT_INSET - STEP_X * float(SLOT + 1)
-	icon.offset_left = x
-	icon.offset_right = x + ICON_SIZE.x
-	icon.offset_top = ANCHOR_Y
-	icon.offset_bottom = ANCHOR_Y + ICON_SIZE.y
-
-## Where `place` puts it on a `view`-sized screen.
-static func slot_position(view: Vector2) -> Vector2:
-	return Vector2(view.x - ANCHOR_RIGHT_INSET - STEP_X * float(SLOT + 1), ANCHOR_Y)
 
 func _load_art(builder: UiBuilder) -> void:
 	var sets := [["vplus", VPLUS], ["maxiguard", MAXIGUARD]]
