@@ -70,11 +70,11 @@ func _init() -> void:
 	var lvl := StatsNet.decode_result(_server_payload_full(500, 94, 140, 2, 130, 470, 14))
 	_check(lvl.level == 2, "level decoded (got %d)" % lvl.level)
 	_check(lvl.exp == 130 and lvl.exp_to_next == 470, "exp/exp_to_next decoded (got %d/%d)" % [lvl.exp, lvl.exp_to_next])
-	_check(lvl.skill_points == 14, "skill points decoded (got %d)" % lvl.skill_points)
+	_check(lvl.has_progress and lvl.skill_points == 14, "skill points decoded (got %d)" % lvl.skill_points)
 	_check(abs(lvl.exp_percent() - (130.0 / 470.0 * 100.0)) < 0.01, "exp_percent computes the gauge fill (got %.2f)" % lvl.exp_percent())
 	# An old 24-byte result still decodes, with the new fields at defaults.
 	var old := StatsNet.decode_result(_server_payload("", 1, 2, 3, 0, 0))
-	_check(old.error == "" and old.level == 1 and old.exp_to_next == 0, "an old 24-byte result decodes with default level/exp")
+	_check(old.error == "" and not old.has_progress and old.level == 1 and old.exp_to_next == 0, "an old 24-byte result decodes with default level/exp")
 
 	# The request is one length-prefixed name and nothing after it, which is
 	# the shape every name-only request on this protocol takes.

@@ -198,6 +198,11 @@ func _confirm_checks(builder: UiBuilder, mall: FakeMall, data: MallData) -> void
 	var v700 := (box.rows[700] as Control).find_child(MallConfirmBuy.R_VALUE, true, false) as LineEdit
 	_check(v1 != null and v1.text == str(two_bit.package.costs[2]), "silk row shows the price x 1 (got %s)" % (v1.text if v1 else "-"))
 	_check(v700 != null and v700.text == "50", "space row shows the free slots")
+	st["free"] = 49
+	panels.emit_signal("bag_changed")
+	_check(v700.text == "49" and box.count == 1, "the single purchase shows the new space in place")
+	st["free"] = 50
+	panels.emit_signal("bag_changed")
 	var buy := box.node(MallConfirmBuy.C_BUY) as Control
 	var cancel := box.node(MallConfirmBuy.C_CANCEL) as Control
 	_check(_rect(buy).position == Vector2(62, box.size.y - 40) and _rect(cancel).position == Vector2(185, box.size.y - 40),
@@ -377,6 +382,11 @@ func _message_checks(builder: UiBuilder, mall: FakeMall, data: MallData) -> void
 	_check(box.list_first == 1 and not rows.get_child(0).visible and rows.get_child(3).visible, "the slider runs 0..n - 3")
 	_check(box.text_of(MallMessageBox.A_TOTAL) == str(sum) and box.text_of(MallMessageBox.A_SPACE) == "50",
 		"the total %d and the free slots" % sum)
+	st["free"] = 49
+	panels.emit_signal("bag_changed")
+	_check(box.text_of(MallMessageBox.A_SPACE) == "49" and box.list_first == 1, "the worn purchase shows the new space in place")
+	st["free"] = 50
+	panels.emit_signal("bag_changed")
 	var vp := box.get_viewport_rect().size
 	_check(box.global_position == Vector2(int(vp.x) / 2 - 184, int(vp.y) / 2 - 174), "centred (got %s)" % str(box.global_position))
 	box.press_buy()
@@ -409,6 +419,11 @@ func _message_checks(builder: UiBuilder, mall: FakeMall, data: MallData) -> void
 	_check(box.size == Vector2(376, 272) and _title(box) == "Buy All", "ID 306: 376 x 272, 'Buy All'")
 	_check(box.text_of(MallMessageBox.Z_COUNT) == "3" and box.text_of(MallMessageBox.Z_TOTAL) == str(box.total)
 		and box.text_of(MallMessageBox.Z_SPACE) == "50", "count, total, space")
+	st["free"] = 49
+	panels.emit_signal("bag_changed")
+	_check(box.text_of(MallMessageBox.Z_SPACE) == "49", "the reserved purchase shows the new space in place")
+	st["free"] = 50
+	panels.emit_signal("bag_changed")
 	_check(_label(box.node("GDR_ITEMMALL_CONFIRM_ZZIM_LUMP_BUY_STA_TEXT")).begins_with("Will you buy items"), "the question")
 	box.press_buy()
 	_check(mall.lumps.size() == 1 and not _gone(box), "Buy: the lump starts, the box stays")

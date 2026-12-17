@@ -7483,7 +7483,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
-## Nine-hundred-and-fifty-fifth round: item cooldowns in the bag (client only)
+## Nine-hundred-and-fifty-fifth round: live window updates and item cooldowns (client only)
 
 **Inventory.** Round 826 left the bag's sweep open. Its slot reading
 (0x67cfb0 and 0x67cbf0) gives item slots the delay sweep. The figures at
@@ -7516,6 +7516,32 @@ still missing. Clientless oBot plays under the server's bot policy. The
 summary counts the updated rows across all 19 areas. Removed the next
 release marks on 25 rows already shipped by v0.1.717. Item cooldowns
 remain partial until the outstanding special kinds are supported.
+
+**Live window updates (OURS).** A successful Item Chest claim (0x00D3)
+reports the number taken. The following 0x00D1 replaces the chest list,
+not the bag. Before the fix, Take and Take All emptied a three-entry
+chest but the open inventory stayed empty with all 96 slots free. Only
+after reopening it did all three stacks appear.
+
+A non-empty claim now requests one inventory list, including a partial
+Take All and a reply after the chest closes. Both lists and moves update
+the slots and capacity before notifying the chest, alchemy, mall purchase
+dialogs and Magic POP. A refusal preserves the last bag and instance
+details. No polling or change to the server.
+
+Trade, stall and mall transactions refresh the purse as well as the bag.
+The warehouse, inventory, Stall Network and Magic POP use the carried
+balance from stats and warehouse transfers. Character progress updates
+the open skill board and mall. Old stats replies without the progress
+fields leave the skill state alone.
+
+**Checked.** On the same private server with the same clicks, the open
+bag showed one stack after Take and all three after Take All. The counts
+went from 96 to 95 to 93, one bag reply per click. Repeated after world
+re-entry. A skill point and gold change also updated the displayed totals
+without reopening either window. The combined client passed all 478
+suites, including empty and refused claims, capacity changes, moves,
+empty lists, warehouse transfers and the three mall purchase dialogs.
 
 ## Nine-hundred-and-fifty-fourth round: the Macro window lists the character's skills before the bot is started (client only, OURS)
 

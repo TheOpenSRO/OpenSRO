@@ -443,9 +443,9 @@ func _mirror_cells() -> void:
 		_tip(icon, ref, i)
 		if count != null:
 			count.text = str(int(it[1])) if ref >= 0 and _shows_count(ref, int(it[1])) else ""
-	_set_gold()
+	refresh_gold()
 
-func _set_gold() -> void:
+func refresh_gold() -> void:
 	var money := node("GDR_CHACHA_STA_MONEY") as Control
 	if money == null or _builder == null or not gold_of.is_valid():
 		return

@@ -203,6 +203,8 @@ func build_box(builder: UiBuilder, hud_panels, mall, box_kind: int, what: Array,
 		total += (g as MallData.Good).package.silk_price()
 	var last: MallData.Package = (goods[-1] as MallData.Good).package if not goods.is_empty() else null
 	points = int(last.costs.get(MallData.PAY_POINT, 0)) if last != null else 0
+	if box_kind == Kind.WORN or box_kind == Kind.RESERVED:
+		hud_panels.connect("bag_changed", refresh_inventory)
 	match box_kind:
 		Kind.WORN:
 			_fill_all_buy(builder)
@@ -272,7 +274,7 @@ func _fill_all_buy(builder: UiBuilder) -> void:
 			if next != null:
 				next.pressed.connect(func() -> void: scroll_list(list_first + 1))
 	_put(A_TOTAL, "%d" % total)
-	_put(A_SPACE, "%d" % free_slots())
+	refresh_inventory()
 	_put(A_POINT, "%d" % points)
 	_wire(A_BUY, press_buy)
 	_wire(A_CANCEL, request_close)
@@ -334,7 +336,7 @@ func list_names() -> Array:
 func _fill_all_buy_zzim() -> void:
 	_put(Z_COUNT, "%d" % goods.size())
 	_put(Z_TOTAL, "%d" % total)
-	_put(Z_SPACE, "%d" % free_slots())
+	refresh_inventory()
 	_put(Z_POINT, "%d" % points)
 	_wire(Z_BUY, press_buy)
 	_wire(Z_CANCEL, request_close)
@@ -401,6 +403,9 @@ func press_ok() -> void:
 	_close_now()
 
 # --- the lumps -----------------------------------------------------------------
+
+func refresh_inventory() -> void:
+	_put(A_SPACE if kind == Kind.WORN else Z_SPACE, "%d" % free_slots())
 
 func free_slots() -> int:
 	if _free_slots.is_valid():

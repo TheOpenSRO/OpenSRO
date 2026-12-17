@@ -147,6 +147,7 @@ func _initialize() -> void:
 	_capacity_checks()
 	await _seal_edge_checks(panels)
 	_cooldown_checks(panels, builder)
+	_refresh_checks(panels)
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)
@@ -292,6 +293,41 @@ func _page_checks(panels: Control, builder: UiBuilder) -> void:
 	panels.call("select_bag_page", 2)
 	_check(int(panels.call("bag_page")) == 1, "a page the size does not have cannot be selected")
 	net.set("last_inventory_capacity", 0)
+
+func _refresh_checks(panels: Control) -> void:
+	var net := root.get_node("NetClient")
+	var changes: Array = []
+	panels.connect("bag_changed", func() -> void: changes.append(panels.call("free_bag_slots")))
+	var snapshot := InventoryNet.ListResult.new()
+	snapshot.capacity = 64
+	snapshot.durabilities.append(InventoryNet.Durability.new())
+	net.call("_remember_bag", snapshot)
+	panels.call("_on_inventory_list_result", [_slot(0, 601, 1)], "")
+	_check(changes == [63], "other windows see the updated capacity and slots together")
+	var refused := InventoryNet.ListResult.new()
+	refused.error = "busy"
+	net.call("_remember_bag", refused)
+	panels.call("_on_inventory_list_result", [], refused.error)
+	_check(changes == [63] and panels.call("free_bag_slots") == 63 and net.get("last_inventory_durabilities").size() == 1,
+		"a refused refresh keeps the bag and its item details")
+	panels.call("_on_inventory_move_result", [_slot(2, 601, 1)], "")
+	panels.call("_on_inventory_list_result", [], "")
+	_check(changes == [63, 63, 64], "moves and successful empty lists update the same views")
+	net.set("last_inventory_capacity", 0)
+	net.call("_remember_bag", InventoryNet.ListResult.new())
+
+	panels.call("open", "skill")
+	var stats := StatsNet.Stats.new()
+	stats.has_progress = true
+	stats.level = 12
+	stats.skill_points = 31
+	panels.call("_apply_stats", stats)
+	_check(panels.get("_skill_points") == 31 and panels.get("_skill_char_level") == 12
+		and panels.call("mall_player_level") == 12, "skill and mall views follow character progress")
+	panels.call("_apply_stats", StatsNet.Stats.new())
+	_check(panels.get("_skill_points") == 31 and panels.get("_skill_char_level") == 12,
+		"an older stats payload leaves skill progress intact")
+	panels.call("close", "skill")
 
 func _cooldown_checks(panels: Control, builder: UiBuilder) -> void:
 	var textures: Dictionary = builder.get("_texture_cache")
@@ -511,6 +547,15 @@ func _gold_checks(panels: Control) -> void:
 	_check(label != null and label.text == "1,500,000,000"
 		and label.get_theme_color("font_color") == Color8(0xB8, 0xBB, 0xFF),
 		"a purse of 1,500,000,000 is drawn in 0xB8BBFF")
+	var balances: Array = []
+	panels.connect("carried_gold_changed", func() -> void: balances.append(panels.call("carried_gold")))
+	var stats := StatsNet.Stats.new()
+	stats.gold = 1234
+	panels.call("_apply_stats", stats)
+	_check(label.text == "1,234" and panels.get("_storage_carried") == 1234,
+		"a stats update changes the warehouse deposit limit and the bag")
+	panels.call("_on_storage_gold_result", true, "", 234, 1000)
+	_check(label.text == "234" and balances == [1234, 234], "a warehouse transfer updates open purse views")
 
 func _backdrop_checks(panels: Control) -> void:
 	if not panels.has_method("_show_equipment_backdrops"):
