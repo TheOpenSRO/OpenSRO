@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.721** plus what is merged on `dev`; updated 2026-12-16.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.722** plus what is merged on `dev`; updated 2026-12-16.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -9,7 +9,7 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 16 |  |  |  | 16 |
-| [World & movement](#world--movement) | 18 | 4 |  | 1 | 23 |
+| [World & movement](#world--movement) | 20 | 3 |  |  | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 15 | 2 |  |  | 17 |
 | [Combat](#combat) | 15 | 2 |  | 1 | 18 |
@@ -27,7 +27,7 @@ What OpenSRO (server and client) handles today, what works in part, and what is 
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 8 | 1 |  |  | 9 |
-| **All** | **212** | **23** | **1** | **17** | **253** |
+| **All** | **214** | **22** | **1** | **16** | **253** |
 
 ## Biggest gaps
 
@@ -90,9 +90,9 @@ The whole retail world streamed from your own Map.pk2, with click-to-walk travel
 | Minimap | ✅ Supported | NPC, monster, player, party, quest NPC and unique signs; no pet or horse sign |
 | World map | 🟡 Partial | Map, dungeon floors and city icons; guide list and sign tooltips missing |
 | Time of day | ✅ Supported | Server clock and retail's day/night cycle: sky, light, fog, sun, moon and lens flare; lit windows, lanterns, street lights and night-only fires turn on from 20:00:01 to 03:59:59 game time, as retail; optional darker nights (Night Darkness) |
-| Weather (rain, snow) | ❌ Not yet | No weather system yet |
+| Weather (rain, snow) | ✅ Supported | Regional rain and snow come and go automatically. OpenFilter can switch weather off |
 | Fog and water | ✅ Supported | Retail fog planes; animated water with reflection option |
-| Seasonal decorations | 🟡 Partial | Christmas, Halloween and others available but off by default |
+| Seasonal decorations | ✅ Supported | OpenFilter can turn Christmas, Halloween, summer and China open beta decorations on or off and schedule each set |
 
 ## NPCs
 
