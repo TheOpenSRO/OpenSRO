@@ -124,8 +124,17 @@ to everyone in the process. Turning weather off takes priority. Regional
 cycles continue and resume between flurries or when Christmas ends.
 
 MEASURED. In effectenvsnd.txt, some town sections include alternate
-carol or Halloween filenames in comments beside the normal track. OURS
-uses these cues if the corresponding set is active and the track exists.
-A carol takes priority when both are active. Without a cue or playable
-file the ordinary town track stays selected. Changes use the usual music
-fade, retain the ambient beds and respect mute and higher priority music.
+carol or Halloween filenames in comments beside the normal track. The
+Christmas cues name tracks 01 and 04. Music.pk2 contains four numbered
+event_carol files, 01 through 04. The comments give no rotation order.
+
+OURS. During Christmas, start with the town's cue when present, otherwise
+the first available carol. Play the numbered files in order and wrap at
+the end. Keep the current song across town and outdoor field boundaries.
+Choose those areas by their usual music and the two desert areas, since
+the region table also labels caves and arenas as fields. Leave dungeon,
+boss and arena music alone. Higher priority music and mute still win.
+Skip files that fail to decode. If no carol is playable or Christmas is
+off, use the Halloween cue when active and available, then the usual
+area music. Event changes use the normal music fade without restarting
+ambient sounds.
