@@ -69,6 +69,41 @@ stops the export. Extensions retain their original limit in the staged
 rows. OpenFilter category overrides apply at runtime and stay out of the
 baseline. Run the export in isolation until the remaining checks pass.
 
+## Private mixed-mode client test
+
+The optional second pass needs a full rehearsal, the original inputs and
+a fresh staging directory. Use the same pack flags as in the first pass.
+
+```sh
+go run ./cmd/catalog-pilot -legacy "$OLD" -official "$NEW" -assets -legacy-packs \
+    -runtime-from "$PRIVATE/trial/private-catalog.pk3" -out "$PRIVATE/runtime"
+```
+
+This targets the official layout with a split item list, a blank object
+name index and indexed text tables with an extra numeric row ID. It
+verifies both sets of input fingerprints and writes a **different** pack
+named `private-runtime.pk3`. Only this second file belongs in a private,
+isolated test client's archive folder with `assets.source` set to `mixed`.
+Keep the test client disconnected from any server with legacy IDs.
+Switch back to `pk2` before changing the base archives. The client has no
+fingerprint check at startup. Rebuild both packs after any input update.
+
+- The official item list retains its order. The last part adds only missing
+  codes after checking every staged field against the legacy catalog and
+  the extension ID rule. The client still takes stack limits from the
+  server. Use the first pack for the server baseline export.
+- The text adapter combines the official parts and removes their numeric
+  row ID for the existing client. Legacy object and equipment names fill
+  absent keys only.
+- Art and sound use a file type allowlist. New paths must be absent from
+  **every** official base. The pack reader shares names across volumes,
+  so two different payloads for one missing path stop the build.
+- This is a client catalog test. It does not migrate characters, skills,
+  travel, navigation, saved state or gameplay parameters. A successful
+  load does not establish that all linked assets exist or render.
+
+Both packs contain private data. Never publish either one.
+
 ## Before a cutover
 
 Compare the actual exported IDs and codes with the server tables. This

@@ -1,5 +1,5 @@
 // Command catalog-pilot stages a private, offline catalog migration rehearsal.
-// No database connections, live overrides or player-facing output.
+// No database connections or writes into either installation.
 package main
 
 import (
@@ -39,18 +39,23 @@ func (t *table) write(p *assetfs.PackWriter, name string) error {
 func main() {
 	legacy := flag.String("legacy", "", "old five-volume directory (read only)")
 	official := flag.String("official", "", "new five-volume directory (read only)")
+	runtimeFrom := flag.String("runtime-from", "", "build a private mixed-mode test pack from a full rehearsal")
 	check := flag.String("verify", "", "verify a staged pack against the current inputs, using the same flags")
 	dest := flag.String("out", "", "a NEW private staging directory outside both installs")
 	layers := flag.Bool("legacy-packs", false, "include the installed legacy pack indexes in the ID rehearsal")
 	assets := flag.Bool("assets", false, "also inventory all volumes and store the old differences privately")
 	flag.Parse()
-	if *legacy == "" || *official == "" || (*dest == "") == (*check == "") || flag.NArg() != 0 {
+	if *legacy == "" || *official == "" || (*dest == "") == (*check == "") || (*runtimeFrom != "" && (*check != "" || !*assets)) || flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
 	var err error
 	if *check != "" {
 		err = verify(*legacy, *official, *check, *assets, *layers)
+	} else if *runtimeFrom != "" {
+		if err = newStage(*legacy, *official, *dest); err == nil {
+			err = runtimePack(*legacy, *official, *dest, *runtimeFrom, *layers)
+		}
 	} else {
 		err = run(*legacy, *official, *dest, *assets, *layers)
 	}
@@ -60,7 +65,7 @@ func main() {
 	}
 }
 
-func run(legacy, official, dest string, assets, layers bool) error {
+func newStage(legacy, official, dest string) error {
 	// Resolve even a symlinked parent before creating anything.
 	parent, err := filepath.EvalSymlinks(filepath.Dir(filepath.Clean(dest)))
 	if err != nil {
@@ -88,7 +93,11 @@ func run(legacy, official, dest string, assets, layers bool) error {
 			}
 		}
 	}
-	if err := os.Mkdir(dest, 0700); err != nil {
+	return os.Mkdir(dest, 0700)
+}
+
+func run(legacy, official, dest string, assets, layers bool) error {
+	if err := newStage(legacy, official, dest); err != nil {
 		return err
 	}
 	pins, packs, fs, err := inputs(legacy, official, assets, layers)

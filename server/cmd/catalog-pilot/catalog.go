@@ -27,9 +27,11 @@ type schema struct {
 	check       []int // zero-based identity-sensitive fields from export-refdata
 }
 
+var itemSchema = schema{"itemdata", 160, 2, []int{9, 10, 11, 12, 14, 32, 33, 34, 35, 36, 37, 38, 39, 57, 61}}
+
 var schemas = []schema{
 	{"characterdata", 104, 2, []int{9, 10, 11, 12, 14, species.ColLevel}},
-	{"itemdata", 160, 2, []int{9, 10, 11, 12, 14, 32, 33, 34, 35, 36, 37, 38, 39, 57, 61}},
+	itemSchema,
 	{"teleportbuilding", 58, 2, []int{9, 10, 11, 12, 41, 43, 44, 45}},
 	{"teleportdata", 13, 2, []int{5, 6, 7, 8, 12}},
 	{"skilldata", 118, 3, []int{7, 34, 35, 36, 37, 50, 51}},
