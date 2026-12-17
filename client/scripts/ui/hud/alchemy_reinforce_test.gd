@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_rules()
 	_wire()
 	_window()
+	_advanced()
 	if _failures == 0:
 		print("ALL PASS")
 	else:
@@ -197,6 +198,8 @@ func _builder() -> UiBuilder:
 			["UIIT_MSG_ALCHEMY_CANCELED_COMPOUND", "tt cancelled"]]:
 		rows.append("1\t%s\t\t\t\t\t\t\t%s" % pair)
 	var builder := UiBuilder.new(null, UiTextTable.parse(("\n".join(rows)).to_utf16_buffer()))
+	var layouts: Dictionary = builder.get("_layout_cache")
+	layouts[PartyMatchConfirm.LAYOUT] = UiLayoutParser.parse(MsgBoxFixture.ifmessagebox())
 	var cache = builder.get("_twodt_cache")
 	cache["res_ui\\nifenchantwnd.2dt"] = load(READER_PATH).parse(_enchant())
 	return builder
@@ -273,4 +276,55 @@ func _window() -> void:
 	_check(not w.is_busy() and w.is_awaiting() and not w.offer_item(_elixir(), null), "after the gauge, still locked until the reply")
 	w.tick(7000.0)
 	_check(not w.is_awaiting() and not w.is_busy(), "no reply in 10 s ends the attempt")
+	w.queue_free()
+
+func _advanced() -> void:
+	AlchemyWindow.reset_tab_mode()
+	var w := AlchemyWindow.new(_builder())
+	root.add_child(w)
+	_check(w.build_alchemy(), "advanced window builds")
+	var starts: Array = []
+	var lines: Array = []
+	w.start_requested.connect(func(op: int, s: Array) -> void: starts.append([op, s]))
+	w.message.connect(func(t: String) -> void: lines.append(t))
+	var sword := _sword()
+	sword["seal"] = true
+	sword["plus"] = 14
+	var upper := _elixir(3)
+	upper["tids"] = [3, 3, 10, 4]
+	upper["item_class"] = 2
+	upper["rarity"] = 1
+	_check(w.offer_item(sword, null), "advanced target")
+	_check(not w.offer_item(upper, null), "wrong degree rejected")
+	upper["item_class"] = 1
+	_check(not w.offer_item(upper, null), "regular recipe refused on a seal")
+	upper["rarity"] = 2
+	_check(w.offer_item(_elixir(), null) and w.offer_item(_powder(), null), "regular powder loaded")
+	_check(w.offer_item(upper, null) and w.loaded(2) == null, "advanced recipe clears the powder")
+	w.press_action()
+	_check(starts.is_empty() and w._asking_upper(), "no request until confirmed")
+	if not w._asking_upper():
+		w.queue_free()
+		return
+	w._upper_question._find_button(false).pressed.emit()
+	_check(starts.is_empty() and not w.is_busy(), "No spends nothing")
+	w.press_action()
+	w.bag_changed(func(i: int) -> Dictionary: return sword.duplicate() if i == 0 else {})
+	_check(not w._asking_upper() and not w.is_busy() and starts.is_empty(), "removed ingredient cancels confirmation")
+	_check(w.offer_item(upper, null), "advanced recipe reloaded")
+	w.press_action()
+	w.take_out(0)
+	_check(w.loaded(0) != null, "target locked during confirmation")
+	w._upper_question._find_button(true).pressed.emit()
+	_check(starts == [[8, [0, 3]]], "Yes sends only target and advanced recipe")
+	var r := AlchemyNet.Result.new()
+	r.ok = true
+	r.success = true
+	r.record = ItemInstance.new()
+	r.record.opt_level = 14
+	r.record.adv_elixir = 2
+	w.apply_result(r)
+	_check(lines.back() == "tt success [16]", "success shows the combined plus")
+	w.tick(800)
+	_check(int(w.loaded(0)["plus"]) == 16 and not w.offer_item(upper, null), "binding prevents repeat")
 	w.queue_free()

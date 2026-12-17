@@ -32,6 +32,9 @@ const MESSAGES := {
 	# Round 789: a devil's spirit whose Param2 (ref +0x2b8) is 0 (READ
 	# c:0x578bb0..0x578c11, AVATAR_ALCHEMY_RESEARCH.md 2).
 	0xe: "UIIT_STT_NASRUN_EVENTNASRUN_NOT_UPGRADE",
+	# Local checks before the one-use question.
+	0xf: "UIIT_MSG_REINFORCERR_ALREADY_DONE",
+	0x10: "UIIT_MSG_REINFORCERR_RECIPE_LEVEL_MISMATCH",
 }
 
 ## The outcome bits 0x59eb20 tests (READ): 0x10 success, 0x20 failure (with
@@ -113,8 +116,15 @@ static func validate(slot: int, it: Dictionary, slots: Array, options: MagicOpti
 	if slot == SLOT_STUFF:
 		if not (is_recipe(it) or is_stone(it)):
 			return 9
-		if is_elixir(it) and not elixir_suits(it, tgt):
+		if (is_elixir(it) or is_upper_elixir(it)) and not elixir_suits(it, tgt):
 			return 0xa
+		if is_upper_elixir(it):
+			if int(tgt.get("advanced", 0)) != 0:
+				return 0xf
+			if int(it.get("item_class", 0)) != degree(tgt):
+				return 0x10
+			if int(it.get("rarity", 0)) != (2 if tgt.get("seal", false) else 1):
+				return 0xa
 		if is_stone(it):
 			if int(it.get("param1", 0)) != degree(tgt):
 				return 0xc
@@ -218,7 +228,7 @@ static func outcome(r: AlchemyNet.Result, old_plus: int, old_durability: int) ->
 		return OUT_BREAKDOWN
 	var bits := OUT_FAIL
 	if r.record != null:
-		if r.record.opt_level != old_plus:
+		if r.record.effective_plus() != old_plus:
 			bits |= OUT_PLUS
 		if r.record.durability != old_durability:
 			bits |= OUT_DURABILITY

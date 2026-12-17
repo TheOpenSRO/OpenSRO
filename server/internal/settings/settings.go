@@ -138,7 +138,7 @@ type Settings struct {
 	LogoutSeconds      int
 	LogoutTradeSeconds int
 
-	// MaxPlus is the highest plus an elixir can reach: an item at it is
+	// MaxPlus caps the base enhancement. Only regular reinforcement is
 	// refused by the reinforce slot (0x540f, READ). 0..250, default 250.
 	MaxPlus int
 

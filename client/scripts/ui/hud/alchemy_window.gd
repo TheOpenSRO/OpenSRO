@@ -267,6 +267,7 @@ func _wire() -> void:
 ## set, the mode's activate, and its help refreshed (0x59c810, the PML --
 ## not built). The tab look and the pane were switched by the click itself.
 func select_mode(mode: int) -> void:
+	_dismiss_upper()
 	if mode < 0 or mode >= MODE_TABS.size() or mode == tab_mode:
 		return
 	tab_mode = mode
@@ -296,6 +297,7 @@ func show_alchemy_view() -> void:
 ## (0x59dc70), the socket pane shown and reset (0x593630, 0x592a60(0)), the
 ## caption UIIT_CTL_SOCKET_TAP_TITLE, +0x7a0 set.
 func show_socket_view() -> void:
+	_dismiss_upper()
 	var socket := _at([ID_SOCKET])
 	if _socket_view and socket != null and socket.visible:
 		return
@@ -405,7 +407,6 @@ func _tooltips(root: Control, table: Dictionary) -> void:
 #     slots are cleared and the caption is back, at the wrap the effect hides.
 # Round 789: the devil's spirit (Nasrun) refusal, message 0xe, is built (its
 # ref +0x2b8 is itemdata's Param2, ItemTableReader.COL_PARAM2). Not built: the
-# advanced elixir's confirm box (the server refuses op 8), the
 # stone's option-change lines (0x594f40, 29 KB, not read), the effect on a
 # drag back onto the bag (Alt+click takes an item out).
 
@@ -449,6 +450,7 @@ var _showing := false
 var _sent_plus := 0
 var _sent_durability := 0
 var _sent_elixir := true
+var _upper_question: PartyMatchConfirm
 ## A request is out and its reply has not come (OURS, round 768's review F7):
 ## the slots and the action stay locked until it does -- this server answers
 ## 4 s after the request, a second after the gauge frees the window.
@@ -500,6 +502,7 @@ func _wire_reinforce() -> void:
 
 ## 0x5757a0: every slot emptied and closed, then the target's opened.
 func reset_slots() -> void:
+	_dismiss_upper()
 	_slots = [null, null, null]
 	_open = [true, false, false]
 	_refresh_slots()
@@ -554,7 +557,7 @@ func _reinforce_mode() -> bool:
 ## 0x59dca0 -> 0x57a490): refused while busy; the slot is picked from the
 ## item's kind; a refusal writes its line. True when it went in.
 func offer_item(it: Dictionary, icon: Texture2D) -> bool:
-	if _busy or _showing or _awaiting or not _reinforce_mode():
+	if _busy or _showing or _awaiting or _asking_upper() or not _reinforce_mode():
 		return false
 	return _place(it, icon)
 
@@ -579,8 +582,7 @@ func _place(it: Dictionary, icon: Texture2D) -> bool:
 	if slot == AlchemyReinforce.SLOT_TARGET:
 		_open[AlchemyReinforce.SLOT_STUFF] = true
 	elif slot == AlchemyReinforce.SLOT_STUFF:
-		_open[AlchemyReinforce.SLOT_POWDER] = AlchemyReinforce.is_elixir(copy) or AlchemyReinforce.is_magic_cube(copy) \
-			or AlchemyReinforce.is_upper_elixir(copy)
+		_open[AlchemyReinforce.SLOT_POWDER] = AlchemyReinforce.is_elixir(copy) or AlchemyReinforce.is_magic_cube(copy)
 		# A stone over an elixir closes the powder slot and takes its powder
 		# out (review F5: the request names only open slots, as the client's
 		# skips the slots on the `nothing` art).
@@ -599,7 +601,7 @@ func _on_slot_input(i: int, e: InputEvent) -> void:
 	take_out(i)
 
 func take_out(i: int) -> void:
-	if _busy or _showing or _awaiting or _slots[i] == null:
+	if _busy or _showing or _awaiting or _asking_upper() or _slots[i] == null:
 		return
 	if i == AlchemyReinforce.SLOT_TARGET:
 		reset_slots()
@@ -630,6 +632,9 @@ func bag_changed(lookup: Callable) -> void:
 		if it == null:
 			continue
 		var now: Dictionary = lookup.call(int(it["bag"]))
+		if _asking_upper() and (now.get("item_id") != it["item_id"] or now.get("plus") != it.get("plus")
+				or now.get("advanced") != it.get("advanced") or now.get("durability") != it.get("durability")):
+			_dismiss_upper()
 		if now.is_empty() or int(now["item_id"]) != int(it["item_id"]):
 			if i == AlchemyReinforce.SLOT_TARGET:
 				reset_slots()
@@ -654,8 +659,40 @@ func press_action() -> void:
 			action.disabled = true
 		cancel_requested.emit()
 		return
-	if _showing or _awaiting or not AlchemyReinforce.action_enabled(_slots):
+	if _showing or _awaiting or _asking_upper() or not AlchemyReinforce.action_enabled(_slots):
 		return
+	if AlchemyReinforce.is_upper_elixir(_slots[AlchemyReinforce.SLOT_STUFF]):
+		var box := PartyMatchConfirm.new()
+		var warning := _builder.resolve_text("UIIT_STT_SPECIAL_ENCHANT_WARNING")
+		if warning.is_empty() or warning == "UIIT_STT_SPECIAL_ENCHANT_WARNING":
+			warning = "Use this advanced elixir? Each item can use only one."
+		if not box.build_formatted(_builder, warning):
+			box.queue_free()
+			return
+		_upper_question = box
+		add_child(box)
+		box.set_as_top_level(true)
+		box.centre_on(get_viewport_rect().size)
+		box.confirmed.connect(_confirm_upper.bind(box), CONNECT_ONE_SHOT)
+		return
+	_start_attempt()
+
+func _asking_upper() -> bool:
+	return is_instance_valid(_upper_question) and not _upper_question.is_queued_for_deletion()
+
+func _dismiss_upper() -> void:
+	if _asking_upper():
+		_upper_question.close()
+	_upper_question = null
+
+func _confirm_upper(box: PartyMatchConfirm) -> void:
+	if box != _upper_question or not _asking_upper() or not _reinforce_mode():
+		return
+	_upper_question = null
+	_start_attempt()
+
+func _start_attempt() -> void:
+	var action := _at([ID_ALCHEMY, ID_ACTION]) as BaseButton
 	var target: Dictionary = _slots[AlchemyReinforce.SLOT_TARGET]
 	var stuff: Dictionary = _slots[AlchemyReinforce.SLOT_STUFF]
 	_busy = true
@@ -815,11 +852,12 @@ func apply_result(r: AlchemyNet.Result) -> void:
 	var new_plus := _sent_plus
 	var new_dur := _sent_durability
 	if r.record != null:
-		new_plus = r.record.opt_level
+		new_plus = r.record.effective_plus()
 		new_dur = r.record.durability
 		var target: Variant = _slots[AlchemyReinforce.SLOT_TARGET]
 		if target != null:
 			(target as Dictionary)["plus"] = new_plus
+			(target as Dictionary)["advanced"] = r.record.adv_elixir
 			(target as Dictionary)["durability"] = new_dur
 	_showing = true
 	var action := _at([ID_ALCHEMY, ID_ACTION]) as BaseButton

@@ -233,7 +233,7 @@ the boot values (`server/README.md`).
 | `party_create_min_level` | integer | 0-255 | `-party-create-min-level` |
 | `global_chat_delay_seconds`, `exchange_delay_seconds`, `stall_delay_seconds` | integer seconds | 0-86400 | the `-...-delay-seconds` flags |
 | `logout_seconds`, `logout_trade_seconds` | integer seconds | 0-255 | `-logout-seconds`, `-logout-trade-seconds` |
-| `max_plus` | integer | 0-250 | `-max-plus` |
+| `max_plus` | integer | 0-250 | `-max-plus` caps the base. An advanced elixir can add +1 or +2 |
 | `level_cap` | integer, 0 = the level table's own | 0-255 | `-level-cap` |
 | `welcome_text` | string, `{name}` substituted | 0-512 bytes | `-welcome-text` |
 | `welcome_as` | `"notice"` or `"banner"` | | `-welcome-as` |

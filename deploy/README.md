@@ -1783,7 +1783,7 @@ countdown, new in round 904, defaults to the original's 5 seconds.
 | `-stall-delay-seconds` | `OPENSRO_STALL_DELAY_SECONDS` | 0 | 0-86400 | seconds between two stalls opened (OURS) |
 | `-logout-seconds` | `OPENSRO_LOGOUT_SECONDS` | 5 | 0-255 | the Exit / Restart countdown (READ default) |
 | `-logout-trade-seconds` | `OPENSRO_LOGOUT_TRADE_SECONDS` | 60 | 0-255 | the countdown with trade goods on the transport (READ default) |
-| `-max-plus` | `OPENSRO_MAX_PLUS` | 250 | 0-250 | highest plus an elixir reaches (READ default, the engine's; it can only be lowered) |
+| `-max-plus` | `OPENSRO_MAX_PLUS` | 250 | 0-250 | highest base enhancement. A single advanced elixir adds +1 or +2 separately |
 | `-level-cap` | `OPENSRO_LEVEL_CAP` | 0 (the table's) | 0-255 | level EXP stops at; the EXP is held just below the next level (OURS) |
 | `-max-players`, `-inspection`, `-max-users-per-ip` | as in "Logging in" | | | in the registry too; the first two are read live by the server list's status and the login, the per-IP limit at every login (round 906) |
 | `-welcome-text` | `OPENSRO_WELCOME_TEXT` | empty (none) | 0-512 bytes | a line each character gets on entering the world; `{name}` is its name (OURS, round 906) |

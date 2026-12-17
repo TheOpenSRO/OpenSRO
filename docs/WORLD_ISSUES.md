@@ -7483,6 +7483,17 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-first round — advanced elixirs
+
+MEASURED. The window sent op 8 and the server rejected it before loading
+either item. The matching recipe and equipment were both present. READ.
+Op 8 has a separate one-use binding, already handled by the inventory
+record, stats and glow. OURS. Implement the two grades, check compatibility,
+ask before spending, and report the combined plus. See
+`docs/protocol/alchemy.md`. The session tests cover a capped weapon, a
+second attempt and an advanced elixir used before ordinary reinforcement.
+The window test checks the confirmation buttons and the final displayed +16.
+
 ## Nine-hundred-and-seventy-sixth round — launcher-managed updates
 
 **MEASURED** A private development client with the unstamped version
