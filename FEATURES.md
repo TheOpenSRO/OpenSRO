@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.722** plus what is merged on `dev`; updated 2026-12-16.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.723** plus what is merged on `dev`; updated 2026-12-16.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -90,9 +90,9 @@ The whole retail world streamed from your own Map.pk2, with click-to-walk travel
 | Minimap | ✅ Supported | NPC, monster, player, party, quest NPC and unique signs; no pet or horse sign |
 | World map | 🟡 Partial | Map, dungeon floors and city icons; guide list and sign tooltips missing |
 | Time of day | ✅ Supported | Server clock and retail's day/night cycle: sky, light, fog, sun, moon and lens flare; lit windows, lanterns, street lights and night-only fires turn on from 20:00:01 to 03:59:59 game time, as retail; optional darker nights (Night Darkness) |
-| Weather (rain, snow) | ✅ Supported | Regional rain and snow come and go automatically. OpenFilter can switch weather off |
+| Weather (rain, snow) | ✅ Supported | Regional rain and snow, Christmas flurries and an OpenFilter weather switch |
 | Fog and water | ✅ Supported | Retail fog planes; animated water with reflection option |
-| Seasonal decorations | ✅ Supported | OpenFilter can turn Christmas, Halloween, summer and China open beta decorations on or off and schedule each set |
+| Seasonal decorations | ✅ Supported | OpenFilter can turn Christmas, Halloween, summer and China open beta decorations on or off and schedule each set. Towns with seasonal music switch tracks |
 
 ## NPCs
 

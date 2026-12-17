@@ -1932,6 +1932,9 @@ func _submit_efp_pass() -> void:
 
 func _on_presentation(sets: Array, ids: PackedByteArray) -> void:
 	_apply_seasonal_sets(sets)
+	var music := _audio_music()
+	if music != null:
+		music.set_seasons(sets)
 	if _hud_panels != null:
 		MinimapButtons.for_host(_hud_panels).configure(ids)
 
@@ -2143,6 +2146,7 @@ func _ready() -> void:
 	var entry_music := _audio_music()
 	if entry_music != null:
 		entry_music.enter_loading("world entry")
+		entry_music.set_seasons(snapshot.sets)
 	# OPENSRO_QA_RECONNECT (round 558): number this process's world entries
 	# through the environment -- never a static, statics are what a reconnect
 	# run measures. The count arms the QA ENTRY / QA TEXPROBE prints and is
@@ -17979,6 +17983,13 @@ static func _objects_prepare(job: Dictionary) -> void:
 		deduped = deduped + forced
 		(job["log"] as Array).append(["out", "World3D: %s -- %d force_addobject object(s) (%s)" % [
 			mapo2_path, forced.size(), ", ".join(PackedStringArray(forced.map(func(p): return String(p["path"]).get_file())))]])
+	# Some towns carry entire event layers only in the matching .o.
+	# Supplement before filtering so a live switch also reaches those rows.
+	var seasonal_ids: Dictionary = job.get("seasonal_ids", {})
+	if not coords.is_empty() and not seasonal_ids.is_empty():
+		var added := SeasonalObjects.supplement(AssetSource.read_bytes(mapo_path, map_archive), coords, seasonal_ids, deduped)
+		if added > 0:
+			(job["log"] as Array).append(["out", "World3D: %s added %d seasonal placements" % [mapo_path, added]])
 	# Seasonal event decorations left out (round 583, SeasonalObjects): before
 	# the model loop, so their models and textures are never even read. Each
 	# piece carries its own collision (_objects_commit), so not placing it

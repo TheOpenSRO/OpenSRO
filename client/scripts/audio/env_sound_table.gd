@@ -39,6 +39,8 @@ class Entry:
 class Zone:
 	var name: String = ""
 	var bgm: String = ""
+	## Alternate town tracks in the comments next to the normal BGM.
+	var event_tracks := {}
 	## -1 = loop for ever.
 	var repeat: int = -1
 	var day: Array = []
@@ -53,7 +55,17 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 	var zone: Zone = null
 	var want_bgm := false
 	var list_index := -1
-	for line in SoundTable.text_lines(bytes):
+	for line in SoundTable.text_lines(bytes, true):
+		if line.begins_with("//"):
+			# OURS. Read only named seasonal alternatives in the BGM
+			# section. The normal parser still ignores commented lines.
+			if zone != null and list_index < 0:
+				var alternative := String(_quoted(line)[0]).to_lower()
+				if alternative.match("event_carol_??.ogg"):
+					zone.event_tracks["christmas"] = alternative
+				elif alternative == "halloween_bgm.ogg":
+					zone.event_tracks["halloween"] = alternative
+			continue
 		if want_bgm:
 			want_bgm = false
 			var quoted := _quoted(line)

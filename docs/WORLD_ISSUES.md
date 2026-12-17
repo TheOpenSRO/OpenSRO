@@ -7483,6 +7483,52 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifty-ninth round: the missing Christmas tree
+
+**MEASURED.** The previous test cell had Christmas placements in .o2,
+but central Jangan has all 26 only in .o. The server switch worked while
+the client had no records to turn on. In the populated 1001 .o layout we
+found 517 seasonal keys already in .o2 with the same type and position,
+and 80 Christmas, 135 Halloween, 107 summer and 102 open beta keys missing
+from .o2. See [the layout](protocol/MAPO_FORMAT.md).
+
+**OURS.** Supplement seasonal keys before filtering. A complete .o2
+record always wins. Preserve ordinary scenery. Read town-specific
+alternate track names from the sound table and change just the music on
+an event switch. The same music selection works on entry and after a
+zone change. The server gives mapped outdoor regions intermittent
+Christmas snow. The switch to clear skies takes precedence.
+
+**OPEN.** The five minutes out of thirty and amount of 10 are choices.
+The original event's precise timing is unverified. The tested archive
+names a Halloween track it lacks. Without the named file, a town keeps
+its usual track. No track is guessed from unrelated event music.
+
+**Checks.** A real town cell gained 26 Christmas pieces, 38 Halloween,
+31 summer and 30 open beta. The visible tree had eight mesh nodes.
+Loading all four at once cost 137 ms cold. Two headless clients through
+OpenFilter showed the tree, played the town carol and saw snow. Clearing
+weather kept the tree and carol. Turning Christmas off restored town music
+and regional rain. Both clients saw the tree, snow and carol on re-entry.
+
+**Performance.** Three runs per view and side at 40,000 frames against
+v0.1.722 with the events off.
+
+```
+jangan  frame ms   base 0.99  head 0.99  (+0.0)  SAME
+jangan  entry ms   base 8462  head 8463  (+1.0)  SAME
+jangan  freeze ms  base 2834  head 2851  (+17.0)  SAME
+jangan  hitches    base 5  head 5  (+0.0)  SAME
+reeds   frame ms   base 0.87  head 0.87  (+0.0)  SAME
+reeds   entry ms   base 6209  head 6191  (-18.0)  SAME
+reeds   freeze ms  base 1571  head 1531  (-40.0)  SAME
+reeds   hitches    base 2  head 2  (+0.0)  SAME
+cross   frame ms   base 1.05  head 1.05  (+0.0)  SAME
+cross   entry ms   base 8979  head 8889  (-90.0)  SAME
+cross   freeze ms  base 2781  head 2770  (-11.0)  SAME
+cross   hitches    base 5  head 5  (+0.0)  SAME
+```
+
 ## Nine-hundred-and-fifty-eighth round: regional weather, seasonal scenery and the buttons under South
 
 **READ.** Weather travels in 0x3809 as kind and amount. Regions share

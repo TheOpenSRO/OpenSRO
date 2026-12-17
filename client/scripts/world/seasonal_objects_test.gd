@@ -148,6 +148,7 @@ func _test_prepare_hides() -> void:
 		ids.append(p["type_id"])
 	_check(ids == [1, 2, 3, 4] and not _log_text(job).contains("seasonal"),
 		"all four enabled: everything is placed and nothing is logged (got %s)" % str(ids))
+	_test_supplement(S, map_path, data_path)
 	OS.set_environment("OPENSRO_SEASONAL", saved)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(map_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(data_path))
@@ -233,7 +234,7 @@ func _object_index() -> ObjidxReader.Table:
 ## A real-shaped `.o2` (MapO2Reader) for 97/168: sector 0's list 1 holds
 ## the five records, each owned by 97/168 (0x61a8) with its own uid, the
 ## last a second listing of the Christmas tree's key (the same object, as a
-## second sector lists it). The world reads no `.o` since round 643.
+## second sector lists it).
 func _build_mapo2(only_seasonal := false) -> PackedByteArray:
 	var buf := PackedByteArray()
 	buf.append_array((MapO2Reader.MAGIC + "1001").to_ascii_buffer())
@@ -323,3 +324,44 @@ func _finish() -> void:
 	else:
 		print("FAILURES: %d" % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+## A matching .o has an ordinary wall, a duplicate of the .o2 tree,
+## a new tree and a skipped tree. Only the new tree can join the scene.
+func _test_supplement(S: GDScript, map_path: String, data_path: String) -> void:
+	var bytes := "JMXVMAPO1001".to_ascii_buffer()
+	for field in 144:
+		var count := 4 if field == 2 else 0
+		var start := bytes.size()
+		bytes.resize(start + 2 + count * 28)
+		bytes.encode_u16(start, count)
+		for i in count:
+			var at := start + 2 + i * 28
+			bytes.encode_u32(at, 1 if i == 0 else 2)
+			bytes.encode_float(at + 4, 27.5)
+			bytes.encode_float(at + 18, 1.5)
+			bytes.encode_u16(at + 22, [10, 2, 15, 16][i])
+			if i == 3:
+				bytes[at + 27] = 1
+	var out := []
+	_check(SeasonalObjects.supplement(bytes.slice(0, bytes.size() - 1), {"x": 97, "y": 168}, {2:"christmas"}, out) == 0 and out.is_empty(),
+		"truncated legacy map cannot leak a partial set")
+	_write_pk2(map_path, {"97\\168.o2": _build_mapo2(), "97\\168.o": bytes})
+	var w := _fixture(S, map_path, data_path)
+	w.call("_apply_seasonal_sets", [])
+	w._object_templates = ObjectTemplateCache.new(func(_path: String) -> Node3D: return Node3D.new())
+	var job: Dictionary = w.call("_objects_job", "97\\168.o", Vector3.ZERO, "_97_168")
+	w.call("_objects_prepare", job)
+	var rows: Array = job["seasonal_records"]
+	_check(rows.size() == 3 and job["placements"].size() == 2, "only missing seasonal keys supplement .o2")
+	w.call("_objects_commit", job)
+	var held: Dictionary = w._placed_objects
+	var key := (97 << 24) | (168 << 16) | 15
+	_check(not held.has(key), "supplement stays hidden by default")
+	w.call("_apply_seasonal_sets", ["christmas"])
+	_check(held.has(key) and held.size() == 4 and held[key]["node"].position.x == 27.5 and rows.back()["rotation"] == 1.5,
+		"the original local transform reaches a live addition")
+	w.call("_apply_seasonal_sets", [])
+	_check(not held.has(key) and held.size() == 2, "off removes both trees")
+	w._object_templates.free_all()
+	w.free()

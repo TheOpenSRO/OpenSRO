@@ -135,7 +135,7 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 ## per byte, so a CP949 byte pair survives as two characters and the ASCII
 ## structure is untouched: no CP949 trail byte is a space, tab, '/', '"',
 ## '<' or '~').
-static func text_lines(bytes: PackedByteArray) -> PackedStringArray:
+static func text_lines(bytes: PackedByteArray, keep_comment_lines := false) -> PackedStringArray:
 	var text := latin1(bytes)
 	# `/* ... */` blocks, which may span lines.
 	var start := text.find("/*")
@@ -146,6 +146,9 @@ static func text_lines(bytes: PackedByteArray) -> PackedStringArray:
 	var out := PackedStringArray()
 	for raw in text.split("\n"):
 		var line: String = raw
+		if keep_comment_lines and line.strip_edges().begins_with("//"):
+			out.append(line.strip_edges())
+			continue
 		var cut := line.find("//")
 		if cut >= 0:
 			line = line.substr(0, cut)
