@@ -8,6 +8,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
 // A worn weapon deals its own damage until it breaks; at 0 durability it
@@ -83,6 +84,15 @@ func TestWearWeaponLosesOnePoint(t *testing.T) {
 	wearRand = alwaysHitRand{}
 	defer func() { wearRand = orig }()
 
+	if !settings.Get().DurabilityEnabled {
+		t.Fatal("wear must default on")
+	}
+	withSettings(t, func(s *settings.Settings) { s.DurabilityEnabled = false })
+	wearWeapon(ctx, eq, 1, 1)
+	if rollWear(1) || wearArmour(ctx, eq, 1) || wearShield(ctx, eq, 1) || wornDurability(ctx, t, eq, equipment.SlotWeapon) != 2 {
+		t.Fatal("wear allowed with durability off")
+	}
+	withSettings(t, func(s *settings.Settings) { s.DurabilityEnabled = true })
 	wearWeapon(ctx, eq, 1, 1)
 	if d := wornDurability(ctx, t, eq, equipment.SlotWeapon); d != 1 {
 		t.Errorf("after one wear: %d, want 1", d)

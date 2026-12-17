@@ -141,6 +141,7 @@ func decodeStrict(raw json.RawMessage, v any) error {
 }
 
 var fields = []field{
+	boolField("durability_enabled", func(s *Settings) *bool { return &s.DurabilityEnabled }),
 	boolField("weather_enabled", func(s *Settings) *bool { return &s.WeatherEnabled }), seasonsField, buttonsField, stacksField,
 	floatField("exp_rate", func(s *Settings) *float64 { return &s.Rates.Exp }),
 	floatField("party_exp_rate", func(s *Settings) *float64 { return &s.Rates.PartyExp }),

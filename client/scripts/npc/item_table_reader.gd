@@ -954,7 +954,18 @@ static func _int_at(cols: PackedStringArray, col: int) -> int:
 	if col >= cols.size():
 		return 0
 	var text := cols[col].strip_edges()
-	return int(text) if text.is_valid_int() else 0
+	if text.is_valid_int():
+		return int(text)
+	# Some tables write whole-number equipment stats as decimals. Match
+	# native tables.rs and truncate at the decimal point only for these stats.
+	if col == COL_DURABILITY or col == COL_DURABILITY_MAX or (col >= COL_PHYS_ATK_MIN and col <= COL_CRITICAL_UPPER):
+		var dot := text.find(".")
+		if dot > 0 and dot + 1 < text.length() and text.left(dot).is_valid_int():
+			for i in range(dot + 1, text.length()):
+				if text.unicode_at(i) < 48 or text.unicode_at(i) > 57:
+					return 0
+			return int(text.left(dot))
+	return 0
 
 ## A float column (armour defence values are written like "2.5"), or 0.
 static func _float_at(cols: PackedStringArray, col: int) -> float:

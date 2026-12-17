@@ -164,6 +164,25 @@ func _init() -> void:
 			"round 731's columns parse on a short row (crit upper %d, atk upper %s, %d increments)" % [
 				sword.critical_upper, str(sword.phys_atk_upper), sword.plus_incs.size()])
 
+	# Fixed-point stats in both readers, including the upper quality bounds.
+	var decimals := w.duplicate()
+	decimals[57] = "99.0"
+	decimals[63] = " 63.0 "
+	decimals[64] = "78.5"
+	for i in range(95, 118):
+		decimals[i] = "42.00" if i % 2 == 0 else "33.75"
+	var d: ItemTableReader.Item = ItemTableReader.parse("\t".join(decimals).to_utf16_buffer()).get(3632)
+	_check(d.durability == 63 and d.durability_max == 78 and d.max_stack == 1, "decimal durability, strict stack limit")
+	_check(d.phys_atk == Vector2i(33, 33) and d.phys_atk_upper == Vector2i(42, 42)
+		and d.mag_atk == Vector2i(42, 42) and d.mag_atk_upper == Vector2i(33, 33), "decimal attack ranges")
+	_check(d.phys_reinforce == Vector2i(33, 33) and d.phys_reinforce_upper == Vector2i(42, 42)
+		and d.mag_reinforce == Vector2i(33, 33) and d.mag_reinforce_upper == Vector2i(42, 42), "decimal reinforcement ranges")
+	_check(d.attack_rate == 33 and d.attack_rate_upper == 42 and d.critical == 42 and d.critical_upper == 33
+		and d.plus_incs[ItemTableReader.PLUS_INC_PA] == 33.75, "hit and critical, preserving fractional plus increments")
+	for malformed in ["4.2x", "9.2.3", "5.+3", "2.", "1e2"]:
+		decimals[95] = malformed
+		_check(ItemTableReader._int_at(decimals, 95) == 0, "malformed stat rejected: " + malformed)
+
 	# A bow's range is 180 (retail ITEM_CH_BOW_01_A_DEF, column 94); a row cut
 	# short before column 94 has no range at all, 0, not a neighbour's value.
 	var bow_cols := w.duplicate()

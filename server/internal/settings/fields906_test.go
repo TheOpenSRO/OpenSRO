@@ -42,7 +42,7 @@ func TestFieldsCoverSettings(t *testing.T) {
 			raw = "7"
 		case bool:
 			raw = "true"
-			if f.name == "weather_enabled" {
+			if f.name == "weather_enabled" || f.name == "durability_enabled" {
 				raw = "false"
 			}
 		case []Decoration:

@@ -135,19 +135,20 @@ func RepairHandlerWithBag(chars character.Store, eq equipment.Store, inv invento
 			itemID     int64
 			variance   uint64
 			durability int
+			params     []uint64
 			set        func(d int) error
 		}
 		var list []mendable
 		for _, e := range worn {
 			e := e
-			list = append(list, mendable{int(e.Slot), e.ItemID, e.Variance, e.Durability,
+			list = append(list, mendable{int(e.Slot), e.ItemID, e.Variance, e.Durability, e.MagParams,
 				func(d int) error { return eq.SetDurability(ctx, characterID, e.Slot, d) }})
 		}
 		if inv != nil {
 			if bag, err := inv.List(ctx, characterID); err == nil {
 				for _, b := range bag {
 					b := b
-					list = append(list, mendable{RepairBagSlotBase + b.Index, b.ItemID, b.Variance, b.Durability,
+					list = append(list, mendable{RepairBagSlotBase + b.Index, b.ItemID, b.Variance, b.Durability, b.MagParams,
 						func(d int) error { return inv.SetDurability(ctx, characterID, b.Index, d) }})
 				}
 			}
@@ -167,7 +168,7 @@ func RepairHandlerWithBag(chars character.Store, eq equipment.Store, inv invento
 			if err != nil || item == nil || item.DurabilityMax <= 0 {
 				continue
 			}
-			max := durability.MaxDurability(item.DurabilityMin, item.DurabilityMax, e.variance)
+			max := itemMaxDurability(item.DurabilityMin, item.DurabilityMax, e.variance, e.params)
 			// Round 829: a broken item pays its restore fee first, then is
 			// mended as from 1 (HandleRepairRequest's item[100] branch:
 			// `if (gold < cost) -> 0x1c07; gold -= cost;`, and FUN_00496e60
@@ -293,6 +294,7 @@ func useRepairHammer(ctx context.Context, sess *gateway.Session, eq equipment.St
 		itemID     int64
 		variance   uint64
 		durability int
+		params     []uint64
 		set        func(d int) error
 	}
 	var list []mendable
@@ -302,7 +304,7 @@ func useRepairHammer(ctx context.Context, sess *gateway.Session, eq equipment.St
 	}
 	for _, e := range worn {
 		e := e
-		list = append(list, mendable{int(e.Slot), e.ItemID, e.Variance, e.Durability,
+		list = append(list, mendable{int(e.Slot), e.ItemID, e.Variance, e.Durability, e.MagParams,
 			func(d int) error { return eq.SetDurability(ctx, characterID, e.Slot, d) }})
 	}
 	bag, err := inv.List(ctx, characterID)
@@ -311,7 +313,7 @@ func useRepairHammer(ctx context.Context, sess *gateway.Session, eq equipment.St
 	}
 	for _, b := range bag {
 		b := b
-		list = append(list, mendable{RepairBagSlotBase + b.Index, b.ItemID, b.Variance, b.Durability,
+		list = append(list, mendable{RepairBagSlotBase + b.Index, b.ItemID, b.Variance, b.Durability, b.MagParams,
 			func(d int) error { return inv.SetDurability(ctx, characterID, b.Index, d) }})
 	}
 	type mendedItem struct{ slot, durability int }
@@ -325,7 +327,7 @@ func useRepairHammer(ctx context.Context, sess *gateway.Session, eq equipment.St
 		if err != nil || ref == nil || ref.TypeID2 != equipment.TypeEquipment || ref.DurabilityMax <= 0 {
 			continue
 		}
-		max := durability.MaxDurability(ref.DurabilityMin, ref.DurabilityMax, e.variance)
+		max := itemMaxDurability(ref.DurabilityMin, ref.DurabilityMax, e.variance, e.params)
 		if e.durability == max {
 			continue
 		}

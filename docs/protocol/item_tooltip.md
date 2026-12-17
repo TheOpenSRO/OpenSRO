@@ -229,3 +229,14 @@ Lane A first. Lane B can run in parallel; A consumes B's fields when they land.
 - **Hiding.** The leave message, and (CIF) the bubble's own render: `vslot_013` (`0x776bb0`) hides
   it while the cursor is inside its rect.
 - OpenSRO: `HelpTips` (`client/scripts/ui/help_tips.gd`) and `ItemTooltipBubble.place`.
+
+## Decimal stat fields and maximum durability (round 982)
+
+Both readers accept integer and decimal forms of durability, attack, attack rate,
+critical and weapon reinforcement bounds. The whole-number fields truncate the
+fraction. A missing or malformed value keeps its previous fallback. The stat
+block still skips zero values, including magical attack on physical-only weapons.
+
+When the server supplies a durability maximum it takes precedence over the local
+estimate. For other item previews, apply the durability modifiers to the rolled base,
+then show the quality of the base roll separately.

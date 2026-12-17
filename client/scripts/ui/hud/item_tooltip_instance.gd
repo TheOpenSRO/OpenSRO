@@ -131,12 +131,34 @@ static func fields(item: ItemTableReader.Item, inst: Object) -> Dictionary:
 	# Durability: the max built with no plus term, the percent q / 0.31.
 	if item.durability > 0 and Q.group_for(kind, "durability") >= 0:
 		var dq: int = q.call("durability")
-		s["dur_max"] = Q.int_stat(item.durability, maxi(item.durability_max, item.durability), dq, 0.0, 0)
+		var base := roundi(lerpf(float(item.durability), float(maxi(item.durability_max, item.durability)), dq / 31.0))
+		s["dur_max"] = _durability_max(base, inst)
 		s["dur_q"] = Q.durability_pct(dq)
 		out["durability_cur"] = int(inst.get("durability"))
 	out["stats"] = s
 	out["magic_options"] = blue_lines(inst, item.item_class)
 	return out
+
+## Sites without a server maximum (e.g. a listed item) use the same
+## adjustments as alchemy.MaxDurability. Only the base roll sets the percent.
+static func _durability_max(base: int, inst: Object) -> int:
+	var table := MagicOptionTable.shared
+	if table == null:
+		return base
+	var pct := 0
+	for i in int(inst.call("option_count")):
+		var row := table.row(int(inst.call("option_id", i)))
+		if row == null:
+			continue
+		match row.code:
+			"MATTR_DUR", "MATTR_DUR_SET":
+				pct += int(inst.call("option_value", i))
+			"MATTR_DEC_MAXDUR":
+				pct -= int(inst.call("option_value", i))
+			"MATTR_NOT_REPARABLE":
+				if row.ranges.size() > 1:
+					pct += row.ranges[1]
+	return maxi(1, base + roundi(base * pct / 100.0))
 
 ## Round 789: an avatar's or devil's spirit's instance fields: the plus, the
 ## period word (a devil's spirit's: activated << 31 | seconds left, READ
@@ -209,6 +231,6 @@ static func blue_lines(inst: Object, item_class: int = 0) -> Array:
 		# row + blue_pct is the fallback.
 		var pct: int = int(table.option_pct(id, value, item_class)) if table.has_method("option_pct") \
 			else int(_magic.blue_pct(row, value))
-		var line: String = _magic.format_line(String(row.code), value, pct, text if text is Callable else Callable())
+		var line: String = _magic.format_line(String(row.code), value, pct, text) if text is Callable and text.is_valid() else ""
 		lines.append(line if line != "" else "%s %d" % [row.code, value])
 	return lines

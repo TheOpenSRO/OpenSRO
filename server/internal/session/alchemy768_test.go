@@ -15,6 +15,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -384,6 +385,15 @@ func TestAlchemyFlawIsSaved(t *testing.T) {
 	sw := f.slot(alcSword)
 	inst := sw.Instance()
 	inst.OptLevel = 5
+	if err := f.inv.SetInstance(f.ctx, f.charID, sw.Index, inst); err != nil {
+		t.Fatal(err)
+	}
+	withSettings(t, func(s *settings.Settings) { s.DurabilityEnabled = false })
+	f.rng.vals = []int{99, 50, 0}
+	if r := f.start(AlchemyOpReinforce, alcSword, alcElixir); !r.OK || r.Success || r.Destroyed || len(f.slot(alcSword).MagParams) != 0 || f.slot(alcSword).OptLevel != 0 {
+		t.Fatalf("protected failure: %+v", r)
+	}
+	withSettings(t, func(s *settings.Settings) { s.DurabilityEnabled = true })
 	if err := f.inv.SetInstance(f.ctx, f.charID, sw.Index, inst); err != nil {
 		t.Fatal(err)
 	}

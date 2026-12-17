@@ -56,7 +56,6 @@ import (
 	"strings"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
@@ -381,7 +380,7 @@ func planWeaponType(ctx context.Context, items ItemLookup, byCode itemByCode, t 
 		row.TypeID4 != t.typeID4 || row.ItemClass != tgtIt.ItemClass {
 		return refuseSwitch(0, "There is no weapon of that type for that item.")
 	}
-	inst.Durability = scaledDurability(inst.Variance, inst.Durability, tgtIt, row)
+	inst.Durability = scaledDurability(inst, tgtIt, row)
 	if inst.Model != 0 {
 		inst.Model = remappedModel(ctx, items, byCode, inst.Model, row.CodeName)
 	}
@@ -389,14 +388,15 @@ func planWeaponType(ctx context.Context, items ItemLookup, byCode itemByCode, t 
 }
 
 // scaledDurability keeps the durability's share of its maximum on the new
-// row (both maxima from the same variance, durability.MaxDurability),
+// row (same variance and durability options),
 // rounded; untracked and broken stay what they are.
-func scaledDurability(variance uint64, dur int, from, to *refdata.Item) int {
+func scaledDurability(inst inventory.Instance, from, to *refdata.Item) int {
+	dur := inst.Durability
 	if dur <= 0 {
 		return dur
 	}
-	oldMax := durability.MaxDurability(from.DurabilityMin, from.DurabilityMax, variance)
-	newMax := durability.MaxDurability(to.DurabilityMin, to.DurabilityMax, variance)
+	oldMax := itemMaxDurability(from.DurabilityMin, from.DurabilityMax, inst.Variance, inst.MagParams)
+	newMax := itemMaxDurability(to.DurabilityMin, to.DurabilityMax, inst.Variance, inst.MagParams)
 	if oldMax <= 0 || newMax <= 0 {
 		return dur
 	}

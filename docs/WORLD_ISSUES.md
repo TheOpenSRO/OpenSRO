@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-second round — equipment stats and durability
+
+MEASURED. The native and script item readers rejected decimal text in
+whole-number fields. Zero hid attack, attack rate, critical and reinforcement
+lines and erased durability quality. The affected fields were columns 63–64
+and the integer fields in 95–117. Both readers now accept fixed-point text
+in these columns and truncate to the existing integer representation. IDs,
+flags and counts remain strict. The fractional increments retain their precision.
+
+A second cause of incorrect durability was a maximum computed without options.
+Use the same bonuses and flaws as alchemy for snapshots, repairs and weapon
+type changes. The client uses the server maximum when supplied and computes
+the adjusted maximum for listed gear. The quality percent describes the roll.
+
+OURS. The live durability_enabled setting defaults to true. Off skips the
+attacker and defender wear rolls and new reinforcement flaws. It neither
+repairs equipment nor protects against item destruction. The control API
+exposes the setting to optional panels.
+
 ## Nine-hundred-and-eighty-first round — advanced elixirs
 
 MEASURED. The window sent op 8 and the server rejected it before loading

@@ -287,7 +287,7 @@ static func _stats(lines: Array, item: ItemTableReader.Item, ctx: Dictionary, t:
 	var dur: Array = instance.get("durability", [])
 	var dur_l := item.durability
 	if dur_l > 0 or dur.size() == 2:
-		var mx: int = int(given.get("dur_max", int(dur[1]) if dur.size() == 2 else dur_l))
+		var mx: int = int(dur[1]) if dur.size() == 2 else int(given.get("dur_max", dur_l))
 		var cur: int = int(dur[0]) if dur.size() == 2 else int(instance.get("durability_cur", mx))
 		var body := "%s %d/%d" % [t.call("PARAM_DUR", "Durability"), cur, mx]
 		var known := given.has("dur_q") or not bool(instance.get("unknown_variance", false))

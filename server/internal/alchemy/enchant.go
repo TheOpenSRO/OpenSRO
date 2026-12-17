@@ -115,6 +115,8 @@ type Target struct {
 	// Cash is the TypeID word's bit 0 (IsCashItem, gs 0x483890): a cash item
 	// is never destroyed by a failed reinforce.
 	Cash bool
+	// ProtectDurability skips the flaw and its Solid charge, without changing the destruction roll.
+	ProtectDurability bool
 	// MaxOptions is itemdata column 158 (ref +0x53c), the base option cap.
 	MaxOptions int
 
@@ -248,7 +250,7 @@ func Reinforce(t *Target, elixir [3]uint32, powder *[3]uint32, paramBonus int, o
 			if !t.Cash {
 				flags |= failDestroy
 			}
-		} else {
+		} else if !t.ProtectDurability {
 			flags |= failFlaw
 		}
 	}

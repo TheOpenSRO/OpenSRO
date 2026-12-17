@@ -333,7 +333,7 @@ func itemInfoFor(ctx context.Context, items ItemLookup, slot int, itemID int64, 
 	} else if dur == durability.Untracked {
 		dur = 0
 		if item.DurabilityMax > 0 {
-			dur = durability.MaxDurability(item.DurabilityMin, item.DurabilityMax, inst.Variance)
+			dur = itemMaxDurability(item.DurabilityMin, item.DurabilityMax, inst.Variance, inst.MagParams)
 		}
 	}
 	if dur < 0 {
