@@ -18,6 +18,8 @@ extends SceneTree
 ##   and before the model loop (its model is never read), keeps
 ##   arabia_fouad, and logs `hid N seasonal placement(s) (...)`; with
 ##   OPENSRO_SEASONAL=christmas only the Christmas piece comes back.
+## - an active server selection wins while a cell is prepared, after
+##   commit, and when a neighbour loads and takes over a shared object.
 ##
 ## Everything is reached through load() and call(), so on a tree without
 ## round 583 the suite FAILS instead of failing to parse.
@@ -106,7 +108,7 @@ func _test_prepare_hides() -> void:
 		return
 	var map_path := "user://opensro_r583_seasonal_map.pk2"
 	var data_path := "user://opensro_r583_seasonal_data.pk2"
-	_write_pk2(map_path, {"97\\168.o2": _build_mapo2()})
+	_write_pk2(map_path, {"97\\168.o2": _build_mapo2(), "98\\168.o2": _build_mapo2(true)})
 	_write_pk2(data_path, {"prim\\none.txt": "x".to_ascii_buffer()})
 
 	var saved := OS.get_environment("OPENSRO_SEASONAL")
@@ -137,6 +139,8 @@ func _test_prepare_hides() -> void:
 	_check(ids == [1, 2, 4], "OPENSRO_SEASONAL=christmas brings back only the Christmas piece (got %s)" % str(ids))
 	_check(job.get("seasonal_hid", {}) == {"halloween": 1}, "and still hides the Halloween one (got %s)" % str(job.get("seasonal_hid")))
 
+	_test_server_selection(S, map_path, data_path)
+
 	OS.set_environment("OPENSRO_SEASONAL", "christmas,halloween,obt,summer")
 	job = _prepare(S, map_path, data_path)
 	ids = []
@@ -148,13 +152,60 @@ func _test_prepare_hides() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(map_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(data_path))
 
-## A fresh world per run: the hidden set is built once per world.
-func _prepare(S: GDScript, map_path: String, data_path: String) -> Dictionary:
+func _fixture(S: GDScript, map_path: String, data_path: String) -> Node:
 	var w: Node = S.new()
 	w._map_pk2 = Pk2Reader.open(map_path)
 	w._data_pk2 = Pk2Reader.open(data_path)
 	w._object_index_cache = _object_index()
 	w._object_index_load_attempted = true
+	return w
+
+## Run the two halves separately so an update falls between prepare and
+## commit. Synthetic models carry a body like the live decorations do.
+func _test_server_selection(S: GDScript, map_path: String, data_path: String) -> void:
+	var w := _fixture(S, map_path, data_path)
+	w._object_templates = ObjectTemplateCache.new(func(_path: String) -> Node3D:
+		var node := Node3D.new()
+		node.add_child(StaticBody3D.new())
+		return node)
+	var first: Dictionary = w.call("_objects_job", "97\\168.o", Vector3.ZERO, "_97_168")
+	w.call("_objects_prepare", first)
+	var records: Array = first["seasonal_records"]
+	_check(records.size() == 2, "one record per seasonal key, including the hidden piece")
+	var tree: int = records[0]["key"]
+	var display: int = records[1]["key"]
+	w.call("_apply_seasonal_sets", ["halloween"])
+	_check(first["seasonal_hidden"] == {3: "halloween"}, "an in-flight job keeps its snapshot")
+	w.call("_objects_commit", first)
+	var held: Dictionary = w._placed_objects
+	_check(held.size() == 3 and not held.has(tree) and held.has(display),
+		"commit places the new selection even when prepare saw a different one")
+	var original: Node3D = held[display]["node"]
+	_check(original.position == records[1]["position"] and original.get_child(0) is StaticBody3D,
+		"the added decoration uses its authored transform and collision")
+	w.call("_apply_seasonal_sets", ["christmas", "halloween"])
+	w.call("_apply_seasonal_sets", ["halloween", "christmas"])
+	_check(held.size() == 4 and held[display]["node"] == original, "unchanged set keeps the same instance")
+	w.call("_apply_seasonal_sets", [])
+	_check(held.size() == 2 and original.get_parent() == null and original.is_queued_for_deletion(),
+		"an empty server selection overrides local Christmas and removes the entire model")
+	var second: Dictionary = w.call("_objects_job", "98\\168.o", Vector3(0, 0, 1920), "_neighbour")
+	w.call("_objects_prepare", second)
+	_check(second["placements"].is_empty(), "future regions can have all their objects hidden")
+	w.call("_objects_commit", second)
+	w.call("_apply_seasonal_sets", ["christmas"])
+	_check(held.size() == 3 and held[tree]["listers"].size() == 2, "two regions share a single live addition")
+	w.call("_release_region_objects", "_97_168")
+	_check(held[tree]["holder"] == "_neighbour", "a shared decoration survives its first region unloading")
+	w.call("_release_region_objects", "_neighbour")
+	w.call("_apply_seasonal_sets", ["halloween"])
+	_check(w._seasonal_cells.is_empty() and held.is_empty(), "updates cannot resurrect unloaded objects")
+	w._object_templates.free_all()
+	w.free()
+
+## A fresh world for each local selection.
+func _prepare(S: GDScript, map_path: String, data_path: String) -> Dictionary:
+	var w := _fixture(S, map_path, data_path)
 	var job: Dictionary = w.call("_objects_job", "97\\168.o", Vector3.ZERO, "_97_168")
 	w.call("_objects_prepare", job)
 	w.free()
@@ -179,16 +230,18 @@ func _object_index() -> ObjidxReader.Table:
 	table.entries = entries
 	return table
 
-## A real-shaped `.o` (objects_prepare_test.gd's layout).
 ## A real-shaped `.o2` (MapO2Reader) for 97/168: sector 0's list 1 holds
 ## the five records, each owned by 97/168 (0x61a8) with its own uid, the
 ## last a second listing of the Christmas tree's key (the same object, as a
 ## second sector lists it). The world reads no `.o` since round 643.
-func _build_mapo2() -> PackedByteArray:
+func _build_mapo2(only_seasonal := false) -> PackedByteArray:
 	var buf := PackedByteArray()
 	buf.append_array((MapO2Reader.MAGIC + "1001").to_ascii_buffer())
 	var records := [[1, Vector3(100, 0, 100), 1], [2, Vector3(200, 0, 100), 2], [3, Vector3(300, 0, 300), 3],
 			[4, Vector3(400, 0, 400), 4], [2, Vector3(200, 0, 100), 2]]
+	if only_seasonal:
+		# A neighbour listing just the two shared decorations in their owner's frame.
+		records = [records[1], records[2]]
 	for sector in range(MapO2Reader.SECTORS_PER_SIDE * MapO2Reader.SECTORS_PER_SIDE):
 		for field in range(MapO2Reader.FIELDS_PER_SECTOR):
 			var count := records.size() if sector == 0 and field == 2 else 0

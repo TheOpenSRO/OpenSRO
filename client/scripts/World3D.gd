@@ -4741,8 +4741,15 @@ static func _load_object_collision(
 var _object_index_cache: ObjidxReader.Table = null
 var _object_index_load_attempted := false
 ## The seasonal event pieces this world leaves out (round 583): type id ->
-## set name, built once per object index by _seasonal_hidden_for.
+## set name, replaced when the server changes the selection.
 var _seasonal_hidden: Dictionary = {}
+var _seasonal_ids: Dictionary = {}
+## Null until this world receives its first server selection. An empty
+## selection is authoritative too, and overrides the offline settings.
+var _seasonal_enabled: Variant = null
+## Region suffix -> path and seasonal placements only. Ordinary scenery
+## never needs rebuilding when a schedule changes.
+var _seasonal_cells := {}
 var _seasonal_hidden_table: ObjidxReader.Table = null
 
 func _load_object_index() -> ObjidxReader.Table:
@@ -6744,6 +6751,7 @@ func _clear_region_grid() -> void:
 	# take the new zone's objects in with the old zone's stale ones.
 	_placed_objects.clear()
 	_object_containers.clear()
+	_seasonal_cells.clear()
 	# The town gates' bindings go with them (round 650, _bind_region_gates).
 	_gate_bindings.clear()
 	_map_animations.reset()
@@ -7109,6 +7117,7 @@ func _maybe_stream_regions() -> void:
 func _release_region_objects(suffix: String) -> Dictionary:
 	var own_container = _object_containers.get(suffix)
 	_object_containers.erase(suffix)
+	_seasonal_cells.erase(suffix)
 	var moved := 0
 	var dropped := 0
 	for key in _placed_objects.keys():
@@ -17945,7 +17954,8 @@ static func _objects_prepare(job: Dictionary) -> void:
 	# piece carries its own collision (_objects_commit), so not placing it
 	# removes that too; no region's `.nvm` references a seasonal id, so
 	# navigation is unchanged.
-	var seasonal := SeasonalObjects.filter(deduped, job.get("seasonal_hidden", {}))
+	var seasonal := SeasonalObjects.filter(deduped, job.get("seasonal_hidden", {}), job.get("seasonal_ids", {}))
+	job["seasonal_records"] = seasonal["seasonal"]
 	deduped = seasonal["kept"]
 	job["seasonal_hid"] = seasonal["hid"]
 	if int(seasonal["total"]) > 0:
@@ -17959,7 +17969,7 @@ static func _objects_prepare(job: Dictionary) -> void:
 	var placements: Array = deduped
 	sw = _job_lap(job, "own", sw)
 
-	if placements.is_empty():
+	if placements.is_empty() and (job["seasonal_records"] as Array).is_empty():
 		job["error"] = "World3D: no real objects parsed from %s" % mapo_path
 		job["prepared"] = true
 		return
@@ -18108,6 +18118,7 @@ func _objects_job(mapo_path: String, world_offset: Vector3, node_suffix: String)
 		"data_pk2": _open_pk2_if_set(),
 		"object_index": table,
 		"seasonal_hidden": _seasonal_hidden_for(table),
+		"seasonal_ids": _seasonal_ids,
 		"force_rows": _force_rows_for(coords, table),
 		"heightmaps": heightmaps,
 		"new_heightmaps": {},
@@ -18149,18 +18160,59 @@ func _force_rows_for(coords: Dictionary, table: ObjidxReader.Table) -> Array:
 	var rows := ForceAddObjectReader.rows_for(_force_add_objects, int(coords["x"]), int(coords["y"]))
 	return ForceAddObjectReader.placements(rows, table)
 
-## The seasonal event pieces to leave out of this world's regions (round
-## 583): type id -> set name over the object index's own paths
-## (SeasonalObjects.hidden_ids), minus the sets OPENSRO_SEASONAL and the
-## settings file show again. Built once per index, on the main thread; the
-## jobs share the one Dictionary read-only.
+## The jobs share the index and their selection read-only.
 func _seasonal_hidden_for(table: ObjidxReader.Table) -> Dictionary:
 	if table == null:
 		return {}
 	if _seasonal_hidden_table != table:
-		_seasonal_hidden = SeasonalObjects.hidden_ids(table, SeasonalObjects.enabled_from_environment())
+		_seasonal_ids = SeasonalObjects.hidden_ids(table, {})
+		var enabled: Dictionary = _seasonal_enabled if _seasonal_enabled != null else SeasonalObjects.enabled_from_environment()
+		_seasonal_hidden = SeasonalObjects.hidden_for(_seasonal_ids, enabled)
 		_seasonal_hidden_table = table
 	return _seasonal_hidden
+
+## The operator's current sets, including transitions while the player is
+## already in town. Use the same object cache, ownership and animation
+## path as a cell streaming in. Unchanged decorations keep their clocks.
+func _apply_seasonal_sets(sets: Array) -> void:
+	var enabled := {}
+	for event in sets:
+		if SeasonalObjects.RULES.has(event):
+			enabled[event] = true
+	if enabled == _seasonal_enabled:
+		return
+	_seasonal_enabled = enabled
+	var before := _seasonal_hidden
+	_seasonal_hidden = SeasonalObjects.hidden_for(_seasonal_ids, enabled)
+	if before == _seasonal_hidden:
+		return
+	for suffix in _seasonal_cells:
+		var cell: Dictionary = _seasonal_cells[suffix]
+		var container: Node3D = _object_containers[suffix]
+		var additions := []
+		for placement in cell["records"]:
+			var id: int = placement["type_id"]
+			if before.has(id) == _seasonal_hidden.has(id):
+				continue
+			if not _seasonal_hidden.has(id):
+				additions.append(placement)
+				continue
+			# A neighbouring region can list the same piece. Remove
+			# its shared instance only once, including its collision.
+			var key: int = placement["key"]
+			var held: Dictionary = _placed_objects.get(key, {})
+			if not held.is_empty():
+				_placed_objects.erase(key)
+				if not is_instance_valid(held["node"]):
+					continue
+				var node: Node3D = held["node"]
+				_map_animations.drop_under(node)
+				node.get_parent().remove_child(node)
+				node.queue_free()
+		if not additions.is_empty():
+			_place_map_objects(container, suffix, cell["path"], _seasonal_hidden_table, additions)
+	if _ground_markers != null:
+		_ground_markers.objects_changed()
 
 ## A streamed cell's whole prepare, on its WorkerThreadPool task (round 566):
 ## the terrain (_terrain_prepare), then the objects (_objects_prepare) over
@@ -18239,6 +18291,21 @@ func _objects_commit(job: Dictionary) -> void:
 	if _ground_markers != null:
 		_ground_markers.objects_changed()
 
+	var records: Array = job.get("seasonal_records", [])
+	if not records.is_empty():
+		_seasonal_cells[node_suffix] = {"path": mapo_path, "records": records}
+		# A worker may have prepared another selection. Reconcile it
+		# here, on the main thread, before anything reaches the scene.
+		if not is_same(job["seasonal_hidden"], _seasonal_hidden):
+			placements = SeasonalObjects.filter(placements, _seasonal_hidden)["kept"]
+			for p in records:
+				if job["seasonal_hidden"].has(p["type_id"]) and not _seasonal_hidden.has(p["type_id"]):
+					placements.append(p)
+	_place_map_objects(container, node_suffix, mapo_path, table, placements, job, sw)
+
+func _place_map_objects(container: Node3D, node_suffix: String, mapo_path: String,
+		table: ObjidxReader.Table, placements: Array, job: Dictionary = {}, sw: int = 0) -> void:
+	var live := job.is_empty()
 	var loaded := 0
 	var skipped_unresolved := 0
 	# A real region repeats the same handful of real object types across
@@ -18261,7 +18328,7 @@ func _objects_commit(job: Dictionary) -> void:
 	var shared_here := 0 # keys another loaded region had already placed
 	var models_here := {} # distinct model paths this region placed
 	var reused_here := 0 # of those, how many another region had already built
-	_prepared_models = job["models"]
+	_prepared_models = job.get("models", {})
 	_templates_unprepared = 0
 	# `templates` is lapped inside _load_object_template, one lap per build;
 	# `place` is the rest of this loop -- the container, the duplicate, the
@@ -18311,6 +18378,8 @@ func _objects_commit(job: Dictionary) -> void:
 		# match it against placement coordinates by hand -- see
 		# _qa_look_report, which reads these names straight back.
 		node.name = "Obj_%s_%d" % [model_path.get_file().get_basename(), loaded]
+		if live:
+			node.name = String(node.name) + "_k%d" % key
 		container.add_child(node)
 		# Round 645: its clip starts at t = 0 now, as a sector's objects do
 		# in retail; object.ifo flag bit 0 keeps it running at any range.
@@ -18331,7 +18400,11 @@ func _objects_commit(job: Dictionary) -> void:
 		loaded += 1
 		if key >= 0:
 			_placed_objects[key] = {"node": node, "holder": node_suffix, "listers": {node_suffix: true}}
+		if live and _water_reflection_on:
+			WaterReflection.mark_reflected(node)
 	_prepared_models = {}
+	if live:
+		return
 	# Retail's reflection draws the scenery too (round 628 review).
 	if _water_reflection_on:
 		WaterReflection.mark_reflected(container)

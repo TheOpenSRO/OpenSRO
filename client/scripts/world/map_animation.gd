@@ -759,15 +759,14 @@ class Driver:
 			if not is_instance_valid(o.player) or not is_instance_valid(o.root):
 				_remove(o)
 
-	## A region streaming out (round 647): drops every object under
-	## `container` -- what World3D._release_region_objects did not hand to
-	## a region still loaded, and which goes with the container -- and any
-	## already freed. Returns how many were dropped.
+	## Drop a streamed-out region's remaining objects or a single
+	## decoration, including the root itself. Remove any freed entries
+	## too. Returns the number dropped.
 	func drop_under(container: Node) -> int:
 		var dropped := 0
 		for o in objects():
 			var gone: bool = not is_instance_valid(o.player) or not is_instance_valid(o.root)
-			if gone or (is_instance_valid(container) and container.is_ancestor_of(o.root)):
+			if gone or (is_instance_valid(container) and (container == o.root or container.is_ancestor_of(o.root))):
 				_remove(o)
 				dropped += 1
 		return dropped
