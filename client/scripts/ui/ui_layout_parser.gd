@@ -103,6 +103,8 @@ static func parse(data: Variant, honor_ifdef: bool = false,
 	for line in lines:
 		var trimmed := line.strip_edges()
 		if honor_ifdef and trimmed.begins_with("#"):
+			# A directive can end with a comment naming its feature.
+			trimmed = trimmed.get_slice("//", 0).strip_edges()
 			if trimmed.begins_with("#ifdef ") or trimmed.begins_with("#ifndef "):
 				var negate := trimmed.begins_with("#ifndef")
 				var symbol := trimmed.substr(trimmed.find(" ")).strip_edges()

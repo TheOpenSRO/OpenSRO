@@ -76,12 +76,12 @@ Section = Create,"0,0,0,0","0"
 	var guarded := """
 Section = Create,"0,0,0,0","0"
 {
-#ifdef FEATURE_A
+#ifdef FEATURE_A // optional
 	GDR_A:CIFStatic
 	{
 		ID=INTEGER,"1"
 	}
-#else
+#else // FEATURE_A
 	GDR_B:CIFStatic
 	{
 		ID=INTEGER,"2"
@@ -103,6 +103,16 @@ Section = Create,"0,0,0,0","0"
 	# window built so far relies on).
 	var both := UiLayoutParser.parse(guarded).get_section("Create")
 	_check(both.controls.size() == 4, "ifdef off: both branches + always + C read (got %d)" % both.controls.size())
+
+	# Newer archives guard additional party and quick-slot controls.
+	for path in ["ifparty", "ifpartyslot", "ifpartymatchreqjoin", "ifextquickslot", "ifextquickslotoption"]:
+		var file := "resinfo/%s.txt" % path
+		var normal := UiBuilder.parse_layout(file, guarded).get_section("Create")
+		_check(normal.controls.size() == 2 and normal.control_by_name.has("GDR_B"),
+			"%s builds the base controls once" % path)
+		var override := UiBuilder.parse_layout(file, guarded, PackedStringArray(["FEATURE_A"]), true).get_section("Create")
+		_check(override.controls.size() == 2 and override.control_by_name.has("GDR_A"),
+			"%s accepts an explicit feature selection" % path)
 
 	# Nothing defined: #else of A, and C skipped.
 	var none := UiLayoutParser.parse(guarded, true, PackedStringArray()).get_section("Create")

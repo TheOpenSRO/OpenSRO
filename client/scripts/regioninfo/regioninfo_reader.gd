@@ -175,7 +175,11 @@ static func parse(data: PackedByteArray) -> ParsedTable:
 			zone.name_key = _to_hex(zone.name_bytes)
 			table.zones.append(zone)
 			current = table.zones.size() - 1
-			continue
+			# Compact tables put y, x, ALL/RECT and the bounds on the
+			# header itself. Older tables put claims on subsequent lines.
+			if fields.size() < 5:
+				continue
+			fields = fields.slice(2)
 		if current < 0 or fields.size() < 3:
 			continue
 		var y_text: String = fields[0].get_string_from_ascii()

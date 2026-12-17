@@ -242,7 +242,10 @@ const WORN := {100: "5,86", 101: "5,129", 102: "141,86", 103: "141,129", 104: "5
 	106: "12,12", 107: "134,12", 108: "141,308", 109: "5,215", 110: "141,215", 111: "5,258", 112: "141,258"}
 
 func _equipment() -> String:
-	var body := ""
+	# An unsupported slot on top of the boots must not eat the click.
+	var body := "#ifdef ADD_TRADE_EQUIP_INVENTORY\n"
+	body += _control("GDR_EQUIPMENT_SLOT_170", "CIFSlotWithHelp", WORN[105] + ",32,32", "", 170)
+	body += "#endif\n"
 	for id in WORN:
 		body += _control("GDR_EQUIPMENT_SLOT_%d" % id, "CIFSlotWithHelp", WORN[id] + ",32,32", "", id)
 	body += _control("GDR_EQ_FRAME", "CIFFrame", "0,0,178,355", "", 4)
@@ -258,7 +261,7 @@ func _builder() -> UiBuilder:
 	var key := "%s%s%s" % ["resinfo\\ifmainpopup.txt", char(1), char(2).join(PackedStringArray(["APPLY_MENTOR_SYSTEM"]))]
 	cache[key] = UiLayoutParser.parse(_mainpopup(), true, PackedStringArray(["APPLY_MENTOR_SYSTEM"]))
 	cache["resinfo\\ifinventory.txt"] = UiLayoutParser.parse(_inventory())
-	cache["resinfo\\ifequipment.txt"] = UiLayoutParser.parse(_equipment())
+	cache["resinfo\\ifequipment.txt"] = UiBuilder.parse_layout("resinfo\\ifequipment.txt", _equipment())
 	cache["resinfo\\ifparty.txt"] = UiLayoutParser.parse(_layout(_control("GDR_PARTY_FRAMEL", "CIFFrame", "0,0,364,303", "", 1)))
 	cache["resinfo\\ifstorageroom.txt"] = UiLayoutParser.parse(_layout(_control("GDR_STORAGE_BG_CTRL", "CIFSubFrame", "9,38,236,241", "", 4)))
 	for other in ["ifplayerinfo_trijob2", "ifskill", "ifaction", "ifapprenticeship"]:

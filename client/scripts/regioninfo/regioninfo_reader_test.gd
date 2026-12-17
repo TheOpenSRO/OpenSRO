@@ -36,6 +36,14 @@ func _initialize() -> void:
 	var name_a := PackedByteArray([0xc0, 0xe5])
 	var name_b := PackedByteArray([0xb5, 0xb7, 0xc8, 0xb2])
 
+	var compact := _line(["#FIELD", "Outside", "22", "31", "ALL", "0", "0", "0", "0"])
+	compact.append_array(_line(["#TOWN", name_a, "22", "31", "RECT", "100", "100", "300", "300"]))
+	compact.append_array(_line(["#TOWN", "Market", "23", "31", "ALL", "0", "0", "0", "0"]))
+	var flat := RegioninfoReader.parse(compact)
+	_check(flat != null and flat.zone_for_position(31, 23, 80, 80) == 2, "inline whole-town claim")
+	_check(flat != null and flat.zone_for_position(31, 22, 150, 150) == 1, "inline town rectangle beats the field")
+	_check(flat != null and flat.zone_for_position(31, 22, 400, 400) == 0, "outside the rectangle stays a field")
+
 	var data := PackedByteArray()
 	data.append_array(_line(["\t", "", ""]))                      # padding line
 	data.append_array(_line(["#TOWN", name_a, "", ""]))
