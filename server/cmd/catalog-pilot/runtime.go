@@ -19,7 +19,7 @@ import (
 
 // A rehearsal is never itself mounted. Recheck both archive sets and
 // materialize only the entries the existing mixed-mode readers can use.
-func runtimePack(legacy, official, dest, trial string, layers, gameplay bool, introPrefix string) error {
+func runtimePack(legacy, official, dest, trial string, layers, gameplay bool, introPrefix, questDir string) error {
 	if err := verify(legacy, official, trial, true, layers); err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func runtimePack(legacy, official, dest, trial string, layers, gameplay bool, in
 		if err := runtimeItems(w, pilot, src, media); err != nil {
 			return err
 		}
-		if err := runtimeText(w, src, media); err != nil {
+		if err := runtimeText(w, src, media, questDir); err != nil {
 			return err
 		}
 		if introPrefix != "" {
@@ -71,6 +71,9 @@ func runtimePack(legacy, official, dest, trial string, layers, gameplay bool, in
 			}
 		}
 		if gameplay {
+			if err := writeQuestLayout(w, overlay{src}); err != nil {
+				return err
+			}
 			if err := writeGlow(w, overlay{src}, overlay{media}); err != nil {
 				return err
 			}

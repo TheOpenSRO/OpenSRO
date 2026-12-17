@@ -102,7 +102,7 @@ func TestRuntimePack(t *testing.T) {
 	if err := run(old, next, stage, true, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := runtimePack(old, next, dest, filepath.Join(stage, "private-catalog.pk3"), false, false, ""); err != nil {
+	if err := runtimePack(old, next, dest, filepath.Join(stage, "private-catalog.pk3"), false, false, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	pack, err := assetfs.OpenArchive(filepath.Join(dest, "private-runtime.pk3"), nil)

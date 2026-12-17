@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-seventy-first round — quest descriptions and closing NPC stores
+
+**MEASURED** A line break inside a translation could cut off every
+language column after it. The key still existed, so checking the list
+of keys missed the empty NPC page. The private pack now preserves the
+complete record and uses the full quest detail layout. A render check
+covered the dialogue, title, objective, reward, paper and scroll range.
+
+**READ** A select request during a store interaction is refused while
+the previous interaction is still active. The client cleared its server
+flag before the reply, so closing the shop sent no end request and later
+clicks were refused. The current server interaction now survives a
+pending or refused selection. Tests cover the end request for the
+original NPC and a subsequent selection after store and storage closes.
+
 ## Nine-hundred-and-seventieth round — title sequences, gear effects and quest labels
 
 **MEASURED** The private pack now accepts an optional prefix for old

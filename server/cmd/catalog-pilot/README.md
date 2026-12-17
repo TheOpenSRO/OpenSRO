@@ -98,6 +98,9 @@ fingerprint check at startup. Rebuild both packs after any input update.
   `NULL` leave the client's own fallback available. Legacy object names,
   equipment names, UI labels and quest text fill absent keys. NPC greetings
   and the quest index both use the merged speech and title file.
+  Indexed files with CRLF record endings can contain LF inside language
+  fields. The builder folds those breaks to spaces before splitting the
+  columns. Explicit markup such as `<br>` still controls line breaks.
 - To enable old title sequences, add `-intro-prefix legacy_` to the
   runtime command. Only direct text files in `script/intro/` are copied.
   A conflicting output path stops the build. Select a sequence with the
@@ -154,6 +157,15 @@ ambiguous groups. Review the three files generated alongside this pack.
   An old number can point to an unrelated active skill after conversion.
 - `summons.csv` records changed command blocks. Only the model references
   in the summon tuples may change in the database. Spawn counts stay local.
+
+The gameplay pack also includes the complete quest detail layout, with
+the paper, title and drag area. To use the English reward descriptions
+paired with the server, add `-quest-dir "$PRIVATE/staged/quests"` to the
+gameplay build, pointing at the matching server quest CSV directory.
+For single monster collection objectives the builder also updates the
+quantity when the journal and description both specify the same old
+count. Other languages and quest progression stay unchanged. A change
+to these CSVs requires a fresh runtime build.
 
 ### Disposable PostgreSQL restore
 

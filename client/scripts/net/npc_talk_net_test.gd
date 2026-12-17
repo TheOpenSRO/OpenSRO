@@ -145,7 +145,37 @@ func _test_menus() -> void:
 	_check(_keys(NpcServiceReader.services_from_ids(PackedByteArray([1, 3]))) == ["storage", "honor_rank"],
 		"a keeper with no tab group (NPC_WC_WAREHOUSE_M): no store line")
 
+func _test_reselect() -> void:
+	var client := root.get_node("NetClient")
+	var connected: bool = client.get("_connected")
+	var world = load("res://scripts/World3D.gd").new()
+	var other := Node3D.new()
+	other.set_meta("npc_uid", 42)
+	client.set("_connected", true)
+	for panel in ["store", "storage"]:
+		var sent: Array = []
+		var net := NpcTalkNet.new()
+		net.send = func(op: int, payload: PackedByteArray) -> void: sent.append([op, payload.decode_u32(0)])
+		net.entity = 17
+		world._npc_talk = net
+		world._talk_server = true
+		world._talk_shop_def = {"greeting": "hello"}
+		world._open_talk(other)
+		net.handle(PackedByteArray([2, 3, 0]), NpcTalkNet.OP_SELECT_RESULT)
+		_check(world._talk_shop_def.has("greeting"), "a refused selection keeps the current shop definition")
+		world._on_npc_window_hidden(panel)
+		_check(sent == [[NpcTalkNet.OP_SELECT, 42], [NpcTalkNet.OP_END, 17]], "%s still ends the original interaction after a refused click" % panel)
+		net.handle(PackedByteArray([1]), NpcTalkNet.OP_END_RESULT)
+		net.select(42)
+		net.handle(PackedByteArray([1,42,0,0,0,0,1,1,0]), NpcTalkNet.OP_SELECT_RESULT)
+		_check(net.entity == 42, "another NPC can be selected after closing %s" % panel)
+	client.set("_connected", connected)
+	other.free()
+	world.free()
+
 func _initialize() -> void:
+	await process_frame
+	_test_reselect()
 	_test_codecs()
 	_test_state()
 	_test_menus()
