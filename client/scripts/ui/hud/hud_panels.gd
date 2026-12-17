@@ -1483,7 +1483,8 @@ func alchemy_item(slot: int) -> Dictionary:
 	var inst := _item_instance("bag", slot) as ItemInstance
 	return {"bag": slot, "item_id": item_id, "tids": Array(item.type_ids), "item_class": item.item_class,
 		"param1": item.param1, "param2": item.param2, "param5": item.param5, "desc1": item.desc1, "desc4": item.desc4,
-		"code": item.code_name, "plus": inst.opt_level if inst != null else 0,
+		"code": item.code_name, "plus": inst.effective_plus() if inst != null else 0,
+		"advanced": inst.adv_elixir if inst != null else 0, "rarity": item.rarity,
 		"durability": inst.durability if inst != null else 0, "seal": is_seal_item(item_id),
 		# Round 843: the slot's state effects (ItemStateEdge) from the record.
 		"_row": item, "_inst": inst}

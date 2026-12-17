@@ -544,7 +544,7 @@ u8 1, u8 2, u8 success, u8 slot (13..111),
   (0xB151's).
 - The wait: 4 s, the top of the READ window.
 - Params 172 and 173 (the stone and reinforce bonuses) are 0: OpenSRO has no source of either.
-- The magic cube and the advanced elixir are refused (0x5410).
+- The magic cube is refused (0x5410). Advanced elixirs use op 8 from round 981.
 - A loaded item that changed while the attempt waited cancels it (retail holds the item objects).
 - The bag is listed again after each reply.
 - The client's stone checks use the server's own rule: a stone that would be refused after a won
@@ -568,4 +568,21 @@ u8 1, u8 2, u8 success, u8 slot (13..111),
 - Retail's packet for the spent stack counts; whether the server plays an effect on the character.
 - The stone's option-change lines (0x594f40, `ALCHEMY_APPEND_ATTR` and friends).
 - How a dropped stone's OptLevel (its assimilation %) is set.
-- UpperReinforce (table 51), the avatar enchant, sockets, manufacture and decomposition.
+- UpperReinforce table 51's exact internals, the avatar enchant, sockets, manufacture and decomposition.
+
+## Round 981 — advanced elixirs
+
+READ. Op 8 answers on the reinforcement channel. The one-use warning is
+`UIIT_STT_SPECIAL_ENCHANT_WARNING`. The duplicate refusal is 0x5426. The
+equipment record carries this bonus in a type-2 binding separate from OptLevel.
+
+MEASURED. The 192 recipes (3/3/10/4) cover twelve degrees, four equipment
+groups, two seal states and two grades. ItemClass gives the recipe degree.
+Param1 and Param5 identify the compatible equipment families. Rarity 1 is
+regular and 2 sealed. Equipment rarity 2 or 6 means sealed.
+
+OURS. The grade suffix before the degree gives A (+1) or B (+2). A matching
+pair succeeds without a roll or powder, changes only the binding, and spends
+one recipe in the same transaction. MaxPlus caps OptLevel. At a cap of 14
+the maximum displayed plus with a B is 16. A subsequent ordinary attempt
+uses the base level for both the cap and the roll.

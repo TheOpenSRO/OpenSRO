@@ -93,7 +93,7 @@ func defineRuleFlags() *ruleFlags {
 	f.logoutTradeSeconds = num("logout-trade-seconds", envLogoutTradeSeconds, settings.DefaultLogoutTradeSeconds,
 		"the logout countdown with trade goods on the transport, 0-255 (READ default 60)")
 	f.maxPlus = num("max-plus", envMaxPlus, settings.DefaultMaxPlus,
-		"the highest plus an elixir can reach, 0-250 (READ default 250, the engine's)")
+		"maximum base plus, 0-250 (default 250). Advanced elixirs add a separate bonus")
 	f.levelCap = num("level-cap", envLevelCap, 0,
 		"the level EXP stops at, the EXP held just below the next level as at the table's last; 0 is the table's own (OURS, default 0)")
 	f.welcomeText = flag.String("welcome-text", os.Getenv(envWelcomeText),

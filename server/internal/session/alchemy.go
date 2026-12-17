@@ -8,7 +8,7 @@ package session
 // READ (gs): the requests 0x7150/0x7151 reach GObjPC_HandleAlchemyReinforceMsg
 // (0x506e20 / 0x506ee0, one body): `u8 action`; 2 starts, anything else
 // cancels. A start carries `u8 op` (3 elixir, 4 magic or bless stone, 5
-// attribute stone; 7 avatar and 8 advanced elixir are not built), `u8 n` and
+// attribute stone, 7 avatar, 8 advanced elixir), `u8 n` and
 // n inventory slots, each 13..111 (the bag, after the 13 equipment slots).
 // FUN_00507cf0 checks the slots (0x5414 out of range, 3 empty), wants the
 // first to be equipment (0x5408), and hands each to the operation's loader,
@@ -37,7 +37,7 @@ package session
 // OURS, each disclosed where it is made: the 4 s wait (no per-character
 // 1-second job here; the top of the READ window); params 172 and 173, the
 // stone and reinforce bonuses, are 0 (OpenSRO has no source of either); the
-// magic cube and the advanced elixir are refused as not this operation's
+// magic cube is refused as not this operation's
 // stuff; a slot whose item changed while the operation waited cancels it; a
 // second start while one waits is dropped unanswered (the client never sends
 // one); an operation whose character left the world in the wait is dropped
@@ -367,7 +367,7 @@ func (a *alchemist) handle(ctx context.Context, sess *gateway.Session, p *proto.
 		return refuse(RuleErrScoped, "a scoped rule")
 	}
 	switch req.Op {
-	case AlchemyOpReinforce, AlchemyOpMagic, AlchemyOpAttr:
+	case AlchemyOpReinforce, AlchemyOpMagic, AlchemyOpAttr, AlchemyOpUpper:
 	case AlchemyOpAvatar:
 		// Round 789: op 7, the avatar enchant, is dead in this build: its
 		// _BlessItem never has an option name and ends in 2, nothing spent
@@ -453,6 +453,10 @@ func alchemyLoadSlot(op int, it *refdata.Item, s *inventory.Slot) (int, int) {
 		}
 		if itemKind(it, 3, 3, 10, 2) {
 			return alchemySlotPowder, alchemy.Success
+		}
+	case AlchemyOpUpper:
+		if itemKind(it, 3, 3, 10, 4) {
+			return alchemySlotStuff, alchemy.Success
 		}
 	case AlchemyOpMagic:
 		if itemKind(it, 3, 3, 11, 1) || itemKind(it, 3, 3, 11, 7) {
@@ -572,10 +576,20 @@ func (a *alchemist) run(sess *gateway.Session, charID int64, job *alchemyJob) {
 		return
 	}
 	t := a.alchemyTarget(target)
+	var bonus uint8
 	var spend []*alchemyLoaded // what the attempt uses up
 	res := &AlchemyResult{OK: true, Slot: target.bag + AlchemyFirstBagSlot}
 	destroyed := false
 	switch job.op {
+	case AlchemyOpUpper:
+		var code int
+		bonus, code = advancedBonus(target.item, stuff.item, t.Degree(), target.slot)
+		if code != alchemy.Success {
+			refuse(code, "advanced elixir")
+			return
+		}
+		res.Success = true
+		spend = append(spend, stuff)
 	case AlchemyOpReinforce:
 		if !elixirSuits(stuff.item, t.TypeID3) {
 			refuse(alchemy.ErrRecipeMismatch, "the elixir is not for this kind")
@@ -630,10 +644,14 @@ func (a *alchemist) run(sess *gateway.Session, charID int64, job *alchemyJob) {
 		res.Success = true
 		spend = append(spend, stuff)
 	}
-	if !destroyed {
+	inst := target.slot.Instance()
+	if job.op == AlchemyOpUpper {
+		// This binding changes only the bonus, even on a model-switched item.
+		inst.AdvElixir = bonus
+	} else if !destroyed {
 		a.clampDurability(t, target.item)
+		inst = alchemyInstance(target.slot, t)
 	}
-	inst := alchemyInstance(target.slot, t)
 	err = txn.For(a.Inv).Run(ctx, func(ctx context.Context) error {
 		now, err := a.Inv.List(ctx, charID)
 		if err != nil {

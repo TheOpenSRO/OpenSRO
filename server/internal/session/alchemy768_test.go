@@ -43,6 +43,7 @@ func (s *alcScript) Intn(n int) int {
 }
 
 type alchemyFixture struct {
+	items  *refdata.MemStore
 	t      *testing.T
 	ctx    context.Context
 	inv    inventory.Store
@@ -76,6 +77,7 @@ func newAlchemyFixture(t *testing.T, opts *magicopt.Table) *alchemyFixture {
 	}
 	f.charID = c.ID
 	items := refdata.NewMemStore()
+	f.items = items
 	if err := items.ImportItems(f.ctx, []refdata.Item{
 		{ID: alcSword, MaxStack: 1, TypeID1: 3, TypeID2: 1, TypeID3: 6, TypeID4: 2, ItemClass: 1, MaxMagicOptions: 9,
 			DurabilityMin: 20, DurabilityMax: 30, CanUse: true, CanPick: true},
