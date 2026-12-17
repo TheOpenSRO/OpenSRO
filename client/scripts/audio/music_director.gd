@@ -37,6 +37,12 @@ const REGIONINFO_PATH := RegioninfoReader.ENGLISH_PATH
 
 var music := ZoneMusic.new()
 var _seasons := []
+## OURS. A Christmas playlist spans adjacent towns and fields. Keep
+## the last known music area across gaps in the region table, as SetArea
+## keeps playing there. A load or world exit clears that association.
+var _bgm_zone: EnvSoundTable.Zone
+var _carols := []
+var _carols_loaded := false
 var ambient := AmbientBeds.new()
 ## The area SetArea last took ("" = none).
 var area := ""
@@ -76,6 +82,7 @@ func _ready() -> void:
 	_bgm_player.name = "BGM"
 	_bgm_player.bus = AudioOptions.BUS_BGM
 	add_child(_bgm_player)
+	_bgm_player.finished.connect(_on_track_finished)
 
 ## Every decode task is waited for before this node goes (round 754): Godot
 ## 4.7 frees a finished but never-waited task's Callable at its pool's
@@ -127,25 +134,72 @@ func set_seasons(sets: Array) -> void:
 	if _seasons == sets:
 		return
 	_seasons = sets.duplicate()
-	if area.is_empty():
+	if _bgm_zone == null:
 		return
-	var zone: EnvSoundTable.Zone = env_table().get(area)
-	if zone == null:
-		return
-	var selected := _area_track(zone)
+	var selected := _area_track(_bgm_zone)
 	if selected == music.zone_bgm:
 		return
 	var outcome := music.enter_area(true, selected)
 	_drain_commands()
 	print("AUDIO bgm: %s -> %s (%s)" % [area, selected, outcome])
 
+## The region file labels caves and arenas FIELD too. Use the normal
+## town/field music families plus the two desert tracks instead. The
+## survival colosseum borrows a town track but has its own event.
+static func christmas_area(zone: EnvSoundTable.Zone) -> bool:
+	if zone.name == "Survival_Colosseum":
+		return false
+	var parts := zone.bgm.to_lower().get_basename().split("_")
+	return zone.event_tracks.has("christmas") or "town" in parts or "field" in parts \
+		or zone.name in ["Arabia_Desert", "Phantom_Desert"]
+
+static func carol_files(paths: Array) -> Array:
+	var tracks := []
+	var pattern := RegEx.create_from_string(r"^event_carol_[0-9]{2}\.ogg$")
+	for path: String in paths:
+		if pattern.search(path) != null:
+			tracks.append(path)
+	tracks.sort()
+	return tracks
+
 func _area_track(zone: EnvSoundTable.Zone) -> String:
-	for event in ["christmas", "halloween"]:
-		if event in _seasons and zone.event_tracks.has(event):
-			var path: String = zone.event_tracks[event]
-			if AudioBank.is_cached(path, true) or AudioBank.has_file(path):
-				return path
+	if "christmas" in _seasons and christmas_area(zone):
+		if not _carols_loaded:
+			_carols = carol_files(AudioBank.music_files())
+			_carols_loaded = true
+		if not _carols.is_empty():
+			if music.zone_bgm in _carols:
+				return music.zone_bgm
+			var first: String = zone.event_tracks.get("christmas", "")
+			return first if first in _carols else _carols[0]
+	if "halloween" in _seasons and zone.event_tracks.has("halloween"):
+		var path: String = zone.event_tracks.halloween
+		if AudioBank.is_cached(path, true) or AudioBank.has_file(path):
+			return path
 	return zone.bgm
+
+func _on_track_finished() -> void:
+	if music.state != ZoneMusic.State.PLAYING or music.active_level >= 0 or music.muted:
+		return
+	if music.sounding != music.zone_bgm or music.sounding not in _carols:
+		return
+	_next_carol(music.sounding, false)
+	_drain_commands()
+
+## A finished stream needs no fade. Skip damaged files for this world,
+## falling back to the area's normal selection if none decode.
+func _next_carol(current: String, failed: bool) -> void:
+	var i := _carols.find(current)
+	if i < 0 or _bgm_zone == null or "christmas" not in _seasons:
+		return
+	if failed:
+		_carols.remove_at(i)
+	else:
+		i += 1
+	music.stop()
+	var next: String = _area_track(_bgm_zone) if _carols.is_empty() else _carols[i % _carols.size()]
+	music.enter_area(true, next)
+	print("AUDIO bgm: %s -> %s (playlist)" % [area, next])
 
 ## SetArea (vslot_026, READ): nothing when unchanged; else stop the ambient,
 ## take the zone's record, play its music (ZoneMusic decides) and start the
@@ -160,6 +214,7 @@ func set_area(zone_name: String) -> void:
 	var night := AmbientBeds.is_night(game_hour)
 	var selected := _area_track(zone) if zone != null else ""
 	if zone != null:
+		_bgm_zone = zone
 		_prefetch_zone(zone, night, selected)
 	var track_before := music.track
 	var outcome := music.enter_area(zone != null, selected)
@@ -197,6 +252,7 @@ func enter_loading(reason: String = "") -> void:
 	music.enter_loading()
 	_stop_ambient()
 	area = ""
+	_bgm_zone = null
 	_drain_commands()
 	if was != "":
 		print("AUDIO bgm: loading (%s) -- %s stops, the loading screen is silent" % [reason, was])
@@ -206,8 +262,11 @@ func enter_loading(reason: String = "") -> void:
 ## (OURS: retail's world -> title path goes through CPSQuit, not read here).
 func leave_world() -> void:
 	_seasons.clear()
+	_carols.clear()
+	_carols_loaded = false
 	_stop_ambient()
 	area = ""
+	_bgm_zone = null
 
 ## CPSTitle::OnCreate pushes option.txt's IntroBGM at level 0 (0x86be78,
 ## READ); server select, character select and character create touch
@@ -301,21 +360,28 @@ func _drain_commands() -> void:
 	while not music.commands.is_empty():
 		var cmd: Array = music.commands.pop_front()
 		if cmd[0] == "stop":
+			_waiting_track = ""
 			_bgm_player.stop()
 			_bgm_player.stream = null
 			_report_in = -1.0
 		else:
-			if not AudioBank.is_cached(cmd[1], true):
+			var carol: bool = cmd[1] in _carols and music.active_level < 0 and "christmas" in _seasons
+			if not AudioBank.is_cached(cmd[1], not carol):
 				# Not decoded yet: stop the old track (its fade is over) and
 				# start this one when its worker decode finishes.
 				_bgm_player.stop()
 				_bgm_player.stream = null
 				_waiting_track = cmd[1]
-				if _tasks.is_empty(): # else _poll_tasks queues it if a running task lacks it
-					_add_task(AudioBank.prefetch([cmd[1]], []), cmd[1])
+				if _tasks.is_empty(): # else _poll_tasks retries after the running decodes
+					var path: String = cmd[1]
+					var task := AudioBank.prefetch([], [path]) if carol else AudioBank.prefetch([path], [])
+					_add_task(task, path)
 				continue
 			_waiting_track = ""
-			var stream := AudioBank.looping(cmd[1])
+			var stream := AudioBank.stream(cmd[1]) if carol else AudioBank.looping(cmd[1])
+			if stream == null and carol:
+				_next_carol(cmd[1], true)
+				continue
 			if stream == null:
 				print("AUDIO bgm: %s is not in Music.pk2 -- silence (retail's streamer goes idle the same way)" % cmd[1])
 				_bgm_player.stop()
@@ -326,6 +392,9 @@ func _drain_commands() -> void:
 			if is_inside_tree():
 				_bgm_player.play()
 			_report_in = 1.0
+			if carol and _carols.size() > 1:
+				var next: String = _carols[(_carols.find(cmd[1]) + 1) % _carols.size()]
+				_add_task(AudioBank.prefetch([], [next]), next)
 
 func _start_beds() -> void:
 	var options := _options()
@@ -386,8 +455,8 @@ func _stop_env_players() -> void:
 ## follow-up). Before it, the first zone decoded them on the frame that
 ## entered it (50 ms measured at Jangan on the box).
 func _prefetch_zone(zone: EnvSoundTable.Zone, night: bool, selected: String) -> void:
-	var looped: Array = [selected]
-	var plain: Array = []
+	var looped: Array = [] if selected in _carols else [selected]
+	var plain: Array = [selected] if selected in _carols else []
 	for e in zone.list_for(night):
 		var path: String = EnvSoundTable.ENV_PREFIX + e.file
 		if e.a == 0:
@@ -417,13 +486,14 @@ func _poll_tasks() -> void:
 				t["label"], (Time.get_ticks_usec() - int(t["t0"])) / 1000, AudioBank.cache_summary()])
 	if not done or not _tasks.is_empty():
 		return
-	if _waiting_track != "" and not AudioBank.is_cached(_waiting_track, true):
-		_add_task(AudioBank.prefetch([_waiting_track], []), _waiting_track)
-		return
-	if _waiting_track != "" and _waiting_track == music.sounding:
-		music.commands.append(["start", _waiting_track])
-		_drain_commands()
-	_waiting_track = ""
+	if _waiting_track != "":
+		var pending := _waiting_track
+		_waiting_track = ""
+		if pending == music.sounding:
+			music.commands.append(["start", pending])
+			_drain_commands()
+			if not _tasks.is_empty():
+				return
 	if _beds_waiting:
 		_beds_waiting = false
 		_start_beds()

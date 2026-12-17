@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixtieth round: Christmas carols beyond town
+
+**MEASURED.** Music.pk2 holds four numbered carols. The comments in
+effectenvsnd.txt name only 01 and 04, both for towns. Following just
+those cues left two recordings unused, looped one song and switched to
+ordinary music outside town.
+
+**OURS.** Use the town cue to start a playlist. Play the numbered
+carols in sequence, including in the fields. Keep the same stream
+across the gate. A test with the real files advanced through 01, 02,
+03, 04 and back to 01 by seeking near each end. Track 02 kept its
+position leaving Jangan. Turning Christmas off in the field restored
+Jangan_Field.ogg. Donwhang Cave kept its dungeon music and returning
+to Donwhang started 04.
+
+**OPEN.** The original order and individual song titles are unverified.
+
 ## Nine-hundred-and-fifty-ninth round: the missing Christmas tree
 
 **MEASURED.** The previous test cell had Christmas placements in .o2,

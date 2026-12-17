@@ -195,6 +195,22 @@ static func _store(key: String, s: AudioStream) -> void:
 	_sizes[key] = size
 	_lock.unlock()
 
+## Root music files, including a layered archive's additions. Cached
+## non-looping streams are also usable without an open archive.
+static func music_files() -> Array:
+	var paths := {}
+	var archive := _archive("music")
+	if archive != null:
+		for entry in archive.read_dir():
+			if not entry.is_dir and is_music_path(normalise(entry.name)):
+				paths[normalise(entry.name)] = true
+	_lock.lock()
+	for key in _cache:
+		if not key.begins_with("loop:") and is_music_path(key) and _cache[key] != null:
+			paths[key] = true
+	_lock.unlock()
+	return paths.keys()
+
 ## A table file's bytes from Media.pk2 or Data.pk2 (the sound tables,
 ## regioninfo.txt, option.txt), or empty with one log line.
 static func read_table(archive_name: String, path: String) -> PackedByteArray:
