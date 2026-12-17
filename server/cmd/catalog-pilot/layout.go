@@ -13,6 +13,8 @@ import (
 // tables use codes or their own local keys. Only the columns identified
 // below point directly at the object and skill catalogs.
 var codeTables = []string{
+	// Quest IDs stay paired with the server. Reward items use code names.
+	"questdata", "questcontentsdata", "refqusetreward", "refquestrewarditems",
 	"effectsound", "effectenvsnd",
 	"skilleffect", "charactervisualchange", "skillgroup", "skillmasterydata",
 	"hwanleveldata", "leveldata", "itemeffect", "refsetitemgroup",

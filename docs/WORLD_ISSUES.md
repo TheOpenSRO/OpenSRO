@@ -7483,6 +7483,30 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-seventieth round — title sequences, gear effects and quest labels
+
+**MEASURED** The private pack now accepts an optional prefix for old
+login scripts. The camera tests checked the keyframes and final clamp
+for ten scripts. Existing titles remain selectable. The command reader
+still runs world time and effect creation only.
+
+**MEASURED** Some weapon variants had neither a glow profile nor seal
+rows. The gameplay pack adds missing codes with distinct profile numbers.
+A switched weapon now draws the mesh's glow and all four particles from
+the underlying item. The quest reader had followed a missing speech
+index and treated a list of files as quest definitions. Its new index
+points to the merged text and the definitions match the server.
+Translation placeholders no longer take the place of the Gold Time prompt.
+
+**MEASURED** A looping wing effect needs up to 443 live particles when
+successive cycles overlap. At 300, later emitters lost the wing shapes.
+Looping skill auras now get up to 512 within the same global budget.
+The worker bounds include this limit. Ordinary effects retain their cap.
+
+Help uses the base guide layout so the optional map button stays out of
+the document area. The bundled history lists twenty recent releases
+and survives a build without tags.
+
 ## Nine-hundred-and-sixty-ninth round: overlapping controls and town detection
 
 **MEASURED** Optional controls in newer layouts cover equipment slots,

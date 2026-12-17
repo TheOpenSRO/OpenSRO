@@ -77,6 +77,13 @@ func joinText(src source, list []string, shifted bool, seen map[string]bool) (st
 			if len(f) < 2 || f[1] == "" || seen[f[1]] {
 				continue
 			}
+			// An untranslated field can contain a literal NULL. Both
+			// language readers would select it as a Latin translation.
+			for j := 3; j < len(f); j++ {
+				if strings.EqualFold(strings.TrimSpace(f[j]), "NULL") {
+					f[j] = ""
+				}
+			}
 			seen[f[1]] = true
 			out.WriteString(strings.Join(f, "\t") + "\r\n")
 		}
@@ -127,15 +134,27 @@ func runtimeText(w *assetfs.PackWriter, src, media *assetfs.View) error {
 		if text == "" {
 			return fmt.Errorf("no rows for %s", root)
 		}
-		if root == "textuisystem" {
-			// Legacy menus and shop tabs can reference UI labels absent
+		if root == "textuisystem" || strings.HasPrefix(root, "textquest_") {
+			// Legacy menus and quests can reference labels absent
 			// from every official part. Keep the official row on conflicts.
-			extra, err := joinText(overlay{src}, []string{root + ".txt"}, false, seen)
+			fallbacks := []string{root + ".txt"}
+			if root == "textquest_speech&name" {
+				// Some older catalogs add local quests to the NPC greeting file.
+				const alias = "textquest_speechname.txt"
+				missing, err := absent(src, textDir+alias)
+				if err != nil {
+					return err
+				}
+				if !missing {
+					fallbacks = append(fallbacks, alias)
+				}
+			}
+			extra, err := joinText(overlay{src}, fallbacks, false, seen)
 			if err != nil {
 				return err
 			}
 			text += extra
-			fmt.Printf("UI keys: %d including %d fallbacks\n", len(seen), strings.Count(extra, "\n"))
+			fmt.Printf("%s keys: %d including %d fallbacks\n", root, len(seen), strings.Count(extra, "\n"))
 		}
 		if root == "textquest_speech&name" {
 			root = "textquest_speechname"
@@ -143,6 +162,12 @@ func runtimeText(w *assetfs.PackWriter, src, media *assetfs.View) error {
 		if err := addText(w, root+".txt", text); err != nil {
 			return err
 		}
+	}
+	// QuestTables follows this index, while NPC greetings read the
+	// flattened speech file directly. Point both at the same rows.
+	const quests = "textquest_otherstring.txt\r\ntextquest_queststring.txt\r\ntextquest_speechname.txt\r\n"
+	if err := addText(w, "textquest.txt", quests); err != nil {
+		return err
 	}
 	// Add only absent keys after both official tables, including custom names.
 	list, err := parts(overlay{src}, "textdataname.txt")

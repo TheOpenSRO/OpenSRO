@@ -1317,6 +1317,8 @@ static func attach_aura(owner_key: String, token: int, skill_id: int, host: Node
 			fx.free()
 			continue
 		fx.loop = kept_act(int(r["act"]))
+		if fx.loop and fx.sim != null:
+			fx.sim.particle_limit = EfpSim.MAX_AURA_PARTICLES
 		fx.static_host = int(r["act"]) == AT_STOP
 		fx.reserved = own_body != null and host == own_body
 		fx.end_fade_ms = end_fade_ms_of(r)

@@ -69,6 +69,12 @@ func TestRuntimePack(t *testing.T) {
 		if dir == old {
 			files = append(files, pk2test.File("textuisystem.txt",
 				"1\ttextuisystem\tOld\n0\tDisabled\tSkip\n1\tCustomTab\t\tAccessories\t\n1\tCustomTab\tDuplicate"))
+			for _, root := range textRoots {
+				if strings.HasPrefix(root, "textquest_") {
+					files = append(files, pk2test.File(root+".txt", "1\tLocalQuest\t\tTitle"))
+				}
+			}
+			files = append(files, pk2test.File("textquest_speechname.txt", "1\tLocalQuest\t\tDuplicate\n1\tAliasOnly\t\tExtra"))
 			files = append(files, pk2test.File("textdataname.txt", "legacy.txt"), pk2test.File("legacy.txt", "1\tExtra\tLegacy"))
 		} else {
 			files = append(files, pk2test.File("textdataname.txt", "\xff\xfe"))
@@ -96,7 +102,7 @@ func TestRuntimePack(t *testing.T) {
 	if err := run(old, next, stage, true, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := runtimePack(old, next, dest, filepath.Join(stage, "private-catalog.pk3"), false, false); err != nil {
+	if err := runtimePack(old, next, dest, filepath.Join(stage, "private-catalog.pk3"), false, false, ""); err != nil {
 		t.Fatal(err)
 	}
 	pack, err := assetfs.OpenArchive(filepath.Join(dest, "private-runtime.pk3"), nil)
@@ -114,6 +120,23 @@ func TestRuntimePack(t *testing.T) {
 	if got, err := decode(ui); err != nil || got != wantUI {
 		t.Fatalf("merged UI rows = %q, want %q, error %v", got, wantUI, err)
 	}
+	idx, err := parts(overlay{pack.View}, "textquest.txt")
+	if err != nil || len(idx) != 3 || idx[2] != "textquest_speechname.txt" {
+		t.Fatalf("quest index %v: %v", idx, err)
+	}
+	for _, part := range idx {
+		b, err := pack.ReadFile(textDir + part)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "\tHello\r\n1\tLocalQuest\t\tTitle\r\n"
+		if part == idx[2] {
+			want += "1\tAliasOnly\t\tExtra\r\n"
+		}
+		if text, err := decode(b); err != nil || !strings.HasSuffix(text, want) {
+			t.Fatalf("quest part %s = %q: %v", part, text, err)
+		}
+	}
 	for _, name := range []string{"shared.ddj", "common.ddj", "extra.exe", "area.nvm", textDir + "characterdata.txt", prefix + "ids.csv"} {
 		if _, err := pack.Stat(name); err == nil {
 			t.Errorf("unexpected %s", name)
@@ -128,5 +151,13 @@ func TestRuntimePack(t *testing.T) {
 		if err != nil || !strings.HasPrefix(got, want) {
 			t.Errorf("%s = %q %v", name, got, err)
 		}
+	}
+}
+
+func TestTranslationPlaceholders(t *testing.T) {
+	src := memory{"ui.txt": "1\t99\tNULL\tOriginal\tNULL\t0\t null \tNull Island\t\n1\t100\tPause\tOriginal\t0\tNULL"}
+	got, err := joinText(src, []string{"ui.txt"}, true, map[string]bool{})
+	if err != nil || got != "1\tNULL\tOriginal\t\t0\t\tNull Island\t\r\n1\tPause\tOriginal\t0\t\r\n" {
+		t.Fatalf("%q: %v", got, err)
 	}
 }

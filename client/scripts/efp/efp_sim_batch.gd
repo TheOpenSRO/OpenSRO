@@ -255,10 +255,10 @@ static func run(all: Array, delta: float) -> void:
 		var s: EfpSim = (effects[i] as EfpEffect).sim
 		j.limits[i] = EfpSim.limit_for(s.reserved)
 		# Until the effect publishes its own (Job._step): all of its
-		# particles may die, and it may fill up to MAX_PARTICLES.
+		# particles may die, and it may fill up to its own limit.
 		var c := s.particles.size()
 		j.least[i] = -c
-		j.most[i] = EfpSim.MAX_PARTICLES - c
+		j.most[i] = s.particle_limit - c
 		s.begin_deferred(j, i)
 	var helpers := mini(MAX_HELPERS, n - 1)
 	var group := WorkerThreadPool.add_group_task(j.help, helpers, helpers, true, "OpenSRO effect sims")

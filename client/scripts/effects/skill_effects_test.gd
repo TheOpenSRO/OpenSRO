@@ -168,6 +168,7 @@ func _run() -> void:
 
 	# An equipment change frees the skeleton: the aura stays and moves to the new one.
 	var aura0: Array = se.attach_aura("character:1", 5, 90, caster)
+	_check((aura0[0] as EfpEffect).sim.particle_limit == EfpSim.MAX_AURA_PARTICLES, "a looping skill aura gets room for overlapping emitters")
 	skel.free()
 	var skel2 := _skeleton(Vector3(7, 1, 2))
 	caster.add_child(skel2)
