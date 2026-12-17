@@ -7,10 +7,12 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/alchemy"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/magicopt"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 )
@@ -190,16 +192,26 @@ func TestRepairHandlerMendsTheBag(t *testing.T) {
 	inv := inventory.NewMemStore(items)
 	inv.SetDurabilityLookup(items)
 	eq := equipment.NewMemStore(inv)
+	prev := magicOptions.Load()
+	t.Cleanup(func() { SetMagicOptions(prev) })
+	SetMagicOptions(magicopt.New([]*magicopt.Row{{ID: 7, Code: "MATTR_DUR", Tag: alchemy.TagDur, Level: 1}}))
 	// Bag 0 worn as the weapon, bag 1 and 2 two spare swords left in the bag.
 	for i := 0; i < 3; i++ {
 		if err := inv.AddItem(ctx, c.ID, 100, 1); err != nil {
 			t.Fatalf("add: %v", err)
 		}
+		if err := inv.SetInstance(ctx, c.ID, i, inventory.Instance{Durability: 150, MagParams: []uint64{inventory.MagParam(7, 200)}}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := eq.Equip(ctx, c.ID, equipment.SlotWeapon, 0); err != nil {
 		t.Fatalf("equip: %v", err)
 	}
-	_ = eq.SetDurability(ctx, c.ID, equipment.SlotWeapon, 10)
+	// 150 is already above the base of 62 but still below the boosted 186.
+	worn, _ := eq.Get(ctx, c.ID)
+	if ds := equipmentDurabilities(ctx, worn, items); len(ds) != 1 || ds[0].MaxDurability != 186 || ds[0].Durability != 150 {
+		t.Fatalf("boosted maximum: %+v", ds)
+	}
 	bag, _ := inv.List(ctx, c.ID)
 	var spare []int
 	for _, b := range bag {
@@ -248,6 +260,9 @@ func TestRepairHandlerMendsTheBag(t *testing.T) {
 	}
 	sawBag := false
 	for _, d := range res.Durabilities {
+		if d.MaxDurability != 186 || d.Durability != 186 {
+			t.Errorf("wrong boosted repair: %+v", d)
+		}
 		if d.Slot == RepairBagSlotBase+spare[1] && d.Durability == d.MaxDurability {
 			sawBag = true
 		}
@@ -255,8 +270,8 @@ func TestRepairHandlerMendsTheBag(t *testing.T) {
 	if !sawBag {
 		t.Errorf("the reply does not report bag slot %d mended: %+v", spare[1], res.Durabilities)
 	}
-	worn, _ := eq.Get(ctx, c.ID)
-	if worn[0].Durability <= 10 {
+	worn, _ = eq.Get(ctx, c.ID)
+	if worn[0].Durability != 186 {
 		t.Errorf("the weapon was not mended: %d", worn[0].Durability)
 	}
 }

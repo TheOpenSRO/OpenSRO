@@ -492,14 +492,20 @@ func (a *alchemist) alchemyTarget(l *alchemyLoaded) *alchemy.Target {
 		Cash: it.CashItem, MaxOptions: it.MaxMagicOptions,
 		OptLevel: int(s.OptLevel), Variance: s.Variance, Durability: s.Durability,
 	}
-	for _, p := range s.MagParams {
+	t.Options = alchemyOptions(s.MagParams, a.Options)
+	return t
+}
+
+func alchemyOptions(params []uint64, table *magicopt.Table) []alchemy.Option {
+	var opts []alchemy.Option
+	for _, p := range params {
 		o := alchemy.Option{ID: inventory.MagParamOption(p), Value: inventory.MagParamValue(p)}
-		if r := a.Options.ByID(o.ID); r != nil {
+		if r := table.ByID(o.ID); r != nil {
 			o.Tag = r.Tag
 		}
-		t.Options = append(t.Options, o)
+		opts = append(opts, o)
 	}
-	return t
+	return opts
 }
 
 // alchemyInstance is the target written back.
@@ -611,6 +617,7 @@ func (a *alchemist) run(sess *gateway.Session, charID int64, job *alchemyJob) {
 			tiers := powder.item.ReinforceRates()
 			powderTiers = &tiers
 		}
+		t.ProtectDurability = !settings.Get().DurabilityEnabled
 		r := alchemy.Reinforce(t, stuff.item.ReinforceRates(), powderTiers, 0, a.Options, alchemyRand)
 		res.Success, res.Destroyed, destroyed = r.Success, r.Destroyed, r.Destroyed
 		spend = append(spend, stuff)

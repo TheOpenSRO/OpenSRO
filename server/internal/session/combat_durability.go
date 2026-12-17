@@ -10,6 +10,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -68,6 +69,9 @@ func (defaultCombatRand) Intn(n int) int {
 
 // rollWear is durability.RollLoss with the QA accelerant folded in.
 func rollWear(rate int) bool {
+	if !settings.Get().DurabilityEnabled {
+		return false
+	}
 	if durabilityAlwaysLose {
 		return rate > 0
 	}
@@ -78,6 +82,9 @@ func rollWear(rate int) bool {
 // not already broken, persisting the new value. It returns whether the item
 // just broke, and logs the change so a QA server run can measure it.
 func wearOneSlot(ctx context.Context, eq equipment.Store, characterID int64, slot equipment.Slot) bool {
+	if !settings.Get().DurabilityEnabled {
+		return false
+	}
 	worn, err := eq.Get(ctx, characterID)
 	if err != nil {
 		return false

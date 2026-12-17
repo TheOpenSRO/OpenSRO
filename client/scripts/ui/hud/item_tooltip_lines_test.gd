@@ -19,6 +19,7 @@ func _check(cond: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	_lines_tests()
+	_durability_options()
 	_cos_scroll_tests()
 	_sml2_tests()
 	_type_name_tests()
@@ -430,3 +431,21 @@ func _bubble_tests() -> void:
 	b.hide_bubble()
 	_check(not b.visible and b.shown_lines().is_empty(), "hidden")
 	holder.queue_free()
+
+func _durability_options() -> void:
+	var old := MagicOptionTable.shared
+	var rows := "1\t4\tMATTR_DUR\t+\t1\t0\t0\t0\t0\t0\t0\n1\t5\tMATTR_DEC_MAXDUR\t-\t1\t0\t0\t0\t0\t0\t0"
+	MagicOptionTable.shared = MagicOptionTable.new().load(rows.to_utf16_buffer())
+	var it := ItemInstance.new()
+	it.variance = 31
+	it.durability = 170
+	it.mag_params.append((200 << 32) | 4)
+	var fields := ItemTooltipInstance.fields(_spear(), it)
+	_check(fields.stats.dur_max == 309, "listed gear includes blue durability")
+	it.mag_params.append((10 << 32) | 5)
+	fields = ItemTooltipInstance.fields(_spear(), it)
+	_check(fields.stats.dur_max == 299, "durability bonuses and flaws combine before rounding")
+	fields["durability"] = [170, 301]
+	_check(_find(L.compose(_spear(), {"instance": fields}), "Durability")["text"] == "Durability 170/301 (+99%)",
+		"server maximum wins and quality still describes the roll")
+	MagicOptionTable.shared = old

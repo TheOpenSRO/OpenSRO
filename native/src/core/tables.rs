@@ -874,10 +874,19 @@ pub fn cooltime_of(cols: &[&str]) -> (i64, i64) {
     (0, 0)
 }
 
-/// `_int_at`: 0 past the row's end or for a field that does not strip to an integer.
+/// Whole-number equipment stats can be written as fixed-point decimals.
+/// Match ItemTableReader._int_at: truncate only these columns. Keep IDs,
+/// flags, counts and parameters strict, and leave the float columns alone.
 fn int_at(cols: &[&str], col: usize) -> i64 {
     match cols.get(col).map(|c| strip(c)) {
         Some(t) if is_valid_int(t) => to_int(t),
+        Some(t) if matches!(col, ITEM_COL_DURABILITY | 64 | 95..=117) => {
+            match t.split_once('.') {
+                Some((whole, frac)) if is_valid_int(whole) && !frac.is_empty()
+                    && frac.bytes().all(is_digit) => to_int(whole),
+                _ => 0,
+            }
+        }
         _ => 0,
     }
 }
@@ -1350,6 +1359,31 @@ mod tests {
         assert_eq!(p.regions, vec![25000, 25257]);
         assert_eq!((p.x[0], p.y[0], p.z[0]), (1002.5, -3.0, 1020.0));
         assert_eq!((p.x[1].to_bits(), p.y[1].to_bits(), p.z[1].to_bits()), (1.0f64.to_bits(), 0.0f64.to_bits(), (-0.0f64).to_bits()));
+    }
+
+    #[test]
+    fn decimal_equipment_stats() {
+        let mut cols = vec!["0"; 160];
+        cols[..4].copy_from_slice(&["1", "42", "ITEM_TEST", "Test"]);
+        cols[57] = "99.0";
+        cols[63] = " 63.0 ";
+        cols[64] = "78.5";
+        for (n, col) in cols.iter_mut().enumerate().take(118).skip(95) {
+            *col = if n % 2 == 0 { "42.00" } else { "33.75" };
+        }
+        let it = items(&utf16(&cols.join("\t"))).unwrap();
+        assert_eq!(it.max_stacks, [1]);
+        assert_eq!(it.durabilities, [63]);
+        assert_eq!(it.ext_ints[3], 78);
+        assert_eq!(it.attacks, [33, 33, 42, 42, 33, 33, 33, 33]);
+        assert_eq!(it.attack_rates, [33]);
+        assert_eq!(it.criticals, [42]);
+        assert_eq!(&it.ext_ints[7..], &[42, 42, 33, 33, 42, 42, 42, 42, 42, 33]);
+        assert_eq!(it.ext_floats[11], 33.75);
+        for bad in ["4.2x", "9.2.3", "5.+3", "2.", "1e2"] {
+            cols[95] = bad;
+            assert_eq!(int_at(&cols, 95), 0);
+        }
     }
 
     #[test]

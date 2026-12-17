@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/alchemy"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
@@ -59,8 +60,7 @@ func decodeDurabilityBlock(rest []byte) []DurabilitySnapshot {
 }
 
 // inventoryDurabilities builds the block for a bag: one entry per tracked
-// slot, its current durability and the max its variance and reference range
-// give (durability.MaxDurability). An item without a range is skipped.
+// slot, current durability and option-adjusted maximum. Skip items without a range.
 func inventoryDurabilities(ctx context.Context, slots []inventory.Slot, items ItemLookup) []DurabilitySnapshot {
 	if items == nil {
 		return nil
@@ -77,7 +77,7 @@ func inventoryDurabilities(ctx context.Context, slots []inventory.Slot, items It
 		out = append(out, DurabilitySnapshot{
 			Slot:          sl.Index,
 			Durability:    sl.Durability,
-			MaxDurability: durability.MaxDurability(item.DurabilityMin, item.DurabilityMax, sl.Variance),
+			MaxDurability: itemMaxDurability(item.DurabilityMin, item.DurabilityMax, sl.Variance, sl.MagParams),
 		})
 	}
 	return out
@@ -100,8 +100,19 @@ func equipmentDurabilities(ctx context.Context, worn []equipment.Equipped, items
 		out = append(out, DurabilitySnapshot{
 			Slot:          int(e.Slot),
 			Durability:    e.Durability,
-			MaxDurability: durability.MaxDurability(item.DurabilityMin, item.DurabilityMax, e.Variance),
+			MaxDurability: itemMaxDurability(item.DurabilityMin, item.DurabilityMax, e.Variance, e.MagParams),
 		})
 	}
 	return out
+}
+
+// itemMaxDurability uses the same bonuses and flaws as an alchemy attempt.
+// Repairs and the reported maximum must agree even above the base range.
+func itemMaxDurability(lo, hi float64, variance uint64, params []uint64) int {
+	base := durability.MaxDurability(lo, hi, variance)
+	if base <= 0 || len(params) == 0 {
+		return base
+	}
+	table := magicOptions.Load()
+	return alchemy.MaxDurability(base, alchemyOptions(params, table), table)
 }

@@ -93,6 +93,7 @@ const (
 // or Update.
 type Settings struct {
 	WeatherEnabled      bool
+	DurabilityEnabled   bool // Ordinary equipment wear and failed-reinforcement durability flaws.
 	StackSizes          StackSizes
 	SeasonalDecorations Seasons
 	MinimapButtons      Buttons
@@ -208,6 +209,7 @@ func Default() Settings {
 	return Settings{
 		Rates:               rates.Default(),
 		WeatherEnabled:      true,
+		DurabilityEnabled:   true,
 		MinimapButtons:      Buttons{1, 2, 3, 4, 5},
 		MaxPlayers:          DefaultMaxPlayers,
 		PartyCreateMinLevel: DefaultPartyCreateMinLevel,
