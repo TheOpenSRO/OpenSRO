@@ -111,26 +111,32 @@ const WEAPON_TOKENS := {
 ## Basic_Group (SKILL_CH_SWORD_BASE). OpenSRO's OpAttackResult names no skill,
 ## so the client resolves it the same way from the weapon in hand.
 const BASE_ATTACK_SKILL := {
-	1: 1,  # SKILL_PUNCH_01
-	2: 2, 3: 2,  # SKILL_CH_SWORD_BASE_01
-	4: 40, 5: 40,  # SKILL_CH_SPEAR_BASE_01
-	6: 70,  # SKILL_CH_BOW_BASE_01
-	7: 8419,  # SKILL_EU_SWORD_BASE_01
-	8: 8420,  # SKILL_EU_TSWORD_BASE_01
-	9: 8421,  # SKILL_EU_AXE_BASE_01
-	10: 10625,  # SKILL_EU_WAND_WARLOCK_BASE_01
-	11: 9944,  # SKILL_EU_STAFF_BASE_01
-	12: 9354,  # SKILL_EU_CROSSBOW_BASE_01
-	13: 9355,  # SKILL_EU_DAGGER_BASE_01
-	14: 11162,  # SKILL_EU_HARP_BASE_01
-	15: 11526,  # SKILL_EU_WAND_CLERIC_BASE_01
+	1: [1, "SKILL_PUNCH_01"],
+	2: [2, "SKILL_CH_SWORD_BASE_01"],
+	3: [2, "SKILL_CH_SWORD_BASE_01"],
+	4: [40, "SKILL_CH_SPEAR_BASE_01"],
+	5: [40, "SKILL_CH_SPEAR_BASE_01"],
+	6: [70, "SKILL_CH_BOW_BASE_01"],
+	7: [8419, "SKILL_EU_SWORD_BASE_01"],
+	8: [8420, "SKILL_EU_TSWORD_BASE_01"],
+	9: [8421, "SKILL_EU_AXE_BASE_01"],
+	10: [10625, "SKILL_EU_WAND_WARLOCK_BASE_01"],
+	11: [9944, "SKILL_EU_STAFF_BASE_01"],
+	12: [9354, "SKILL_EU_CROSSBOW_BASE_01"],
+	13: [9355, "SKILL_EU_DAGGER_BASE_01"],
+	14: [11162, "SKILL_EU_HARP_BASE_01"],
+	15: [11526, "SKILL_EU_WAND_CLERIC_BASE_01"],
 }
 ## The TypeID4 the engine reports for an empty hand (baseattack.go).
 const BARE_HAND_TYPE_ID4 := 1
 
 ## The plain swing's skill id for a weapon TypeID4 (0 = no weapon), or 0.
-static func base_attack_skill(type_id4: int) -> int:
-	return int(BASE_ATTACK_SKILL.get(type_id4 if type_id4 != 0 else BARE_HAND_TYPE_ID4, 0))
+static func base_attack_skill(type_id4: int, catalog: Dictionary = {}) -> int:
+	var entry: Array = BASE_ATTACK_SKILL.get(type_id4 if type_id4 != 0 else BARE_HAND_TYPE_ID4, [])
+	if entry.is_empty():
+		return 0
+	# Without a catalog, keep the legacy test and preview behavior.
+	return int(entry[0]) if catalog.is_empty() else int(catalog.get(entry[1], 0))
 
 ## The weapon token for the item in slot 6: `type_id4` of it, or PUNCH with
 ## no weapon (`has_weapon` false). An unnamed TypeID4 gives "".

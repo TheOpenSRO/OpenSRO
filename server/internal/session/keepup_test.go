@@ -556,3 +556,24 @@ func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+func TestBaseAttackFollowsCodeWhenIDsMove(t *testing.T) {
+	ctx := context.Background()
+	store := refdata.NewMemStore()
+	const weapon = 12
+	old := combat.BaseAttackSkillFor(weapon)
+	moved := int64(700000)
+	code := combat.BaseAttackCode(weapon)
+	if err := store.ImportSkills(ctx, []refdata.Skill{{ID: old, BasicCode: "OTHER"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := resolveBaseAttack(ctx, store, weapon); ok || combat.IsBaseAttack(old, "OTHER") {
+		t.Fatal("recycled number accepted")
+	}
+	if err := store.ImportSkills(ctx, []refdata.Skill{{ID: moved, BasicCode: code}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := resolveBaseAttack(ctx, store, weapon); !ok || got.ID != moved || !combat.IsBaseAttack(moved, code) {
+		t.Fatalf("moved attack: %+v, %t", got, ok)
+	}
+}

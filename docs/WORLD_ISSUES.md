@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-seventh round: private gameplay catalog rehearsal
+
+**MEASURED** Moving a weapon's default attack left its old numeric ID
+assigned to an unrelated spell. A plain swing could use the wrong skill
+and the learned-skill check could reject the intended attack. The server
+and client now resolve the weapon's attack by skill code. Synthetic tests
+cover a moved attack, an unrelated row at the old ID and missing entries.
+
+**OURS** The optional gameplay rehearsal stages a matching client pack,
+server CSVs and a mapping for an isolated database restore. It preserves
+the enabled roster, skill progression and shop rules, separates ambiguous
+skill groups and keeps travel points within the wire width. The navigation
+exporter can read a mixed archive directory. See
+[the operator guide](../server/cmd/catalog-pilot/README.md).
+
+**OPEN** Missing links and orphaned inventory rows require review before
+cutover. Private packs stay outside the repository and release artifacts.
+
 ## Nine-hundred-and-sixty-sixth round: isolated mixed archive rehearsal
 
 **OURS.** [catalog-pilot](../server/cmd/catalog-pilot/README.md) can now

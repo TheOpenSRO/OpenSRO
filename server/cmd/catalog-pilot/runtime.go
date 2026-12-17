@@ -19,7 +19,7 @@ import (
 
 // A rehearsal is never itself mounted. Recheck both archive sets and
 // materialize only the entries the existing mixed-mode readers can use.
-func runtimePack(legacy, official, dest, trial string, layers bool) error {
+func runtimePack(legacy, official, dest, trial string, layers, gameplay bool) error {
 	if err := verify(legacy, official, trial, true, layers); err != nil {
 		return err
 	}
@@ -64,6 +64,11 @@ func runtimePack(legacy, official, dest, trial string, layers bool) error {
 		}
 		if err := runtimeText(w, src, media); err != nil {
 			return err
+		}
+		if gameplay {
+			if err := gameplayTables(w, overlay{src}, overlay{media}, dest); err != nil {
+				return err
+			}
 		}
 		if err := runtimeArt(w, pilot, src, base); err != nil {
 			return err
@@ -170,6 +175,9 @@ func runtimeItems(w *assetfs.PackWriter, pilot *assetfs.FS, src, media *assetfs.
 }
 
 func art(key string) bool {
+	if key == "vplus/vfont.ttf" {
+		return true
+	} // UiBuilder fallback when no system face is available.
 	switch path.Ext(key) {
 	case ".ddj", ".dds", ".bsr", ".bms", ".bmt", ".bsk", ".ban", ".efp", ".wav", ".ogg", ".png", ".bmp", ".tga":
 		return true

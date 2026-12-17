@@ -26,7 +26,7 @@ class_name SkillAudio
 ##      SkillAudio.context_of(obj: Object) -> the same, for the current skill
 ##    "code"/"group" are "-" when the skill is unknown or 0, exactly as retail
 ##    hands a handler L"-". A plain swing's skill is the weapon's base attack
-##    (CombatAudio.base_attack_skill). Monsters: OpenSRO's server names no
+##    (SkillAudio.base_attack_skill). Monsters: OpenSRO's server names no
 ##    monster attack skill, so nothing records one and a monster's context is
 ##    "-" (OPEN until the server sends it).
 ##
@@ -117,6 +117,7 @@ const E_SND_END := 27
 const E_MOV := 14
 
 # The tables, loaded once on first use from Media.pk2 (set_tables in tests).
+static var _attack_ids: Dictionary = {}
 static var _skills: Dictionary = {}          # id -> PackedStringArray [code, group, original]
 static var _effects: Dictionary = {}         # SkillEffectID -> Array of [ani_type, start_event, path]
 static var _loaded := false
@@ -297,6 +298,22 @@ static func wait_pending() -> void:
 		PoolWait.task(_warm_task)
 		_warm_task = -1
 
+static func _attack_index(skills: Dictionary) -> Dictionary:
+	var ids: Dictionary = {}
+	for id in skills:
+		var fields = skills[id]
+		if fields.size() > 0:
+			var code := str(fields[0])
+			if code.ends_with("_BASE_01") or code == "SKILL_PUNCH_01":
+				ids[code] = mini(int(id), int(ids.get(code, id)))
+	return ids
+
+static func base_attack_skill(type_id4: int) -> int:
+	warm()
+	if _attack_ids.is_empty() and not _skills.is_empty():
+		return 0
+	return CombatAudio.base_attack_skill(type_id4, _attack_ids)
+
 static func _warm_now() -> void:
 	if _loaded:
 		return
@@ -309,6 +326,7 @@ static func _warm_now() -> void:
 	for path in SkillDataReader.all_tables(AudioBank._archive("media")):
 		parse_skills(AudioBank.read_table("media", path), skills)
 	_skills = skills
+	_attack_ids = _attack_index(skills)
 	_effects = parse_effect_sounds(AudioBank.read_table("media", SKILLEFFECT_PATH))
 	var rows := 0
 	for k in _effects:
@@ -319,6 +337,7 @@ static func _warm_now() -> void:
 ## Test seam: use these tables instead of the archive's.
 static func set_tables(skills: Dictionary, effects: Dictionary) -> void:
 	_skills = skills
+	_attack_ids = _attack_index(skills)
 	_effects = effects
 	_loaded = true
 	_current.clear()

@@ -20,42 +20,53 @@ package combat
 //	SKILL_EU_DAGGER_BASE_01    (13)  1000 ms      SKILL_EU_HARP_BASE_01      (14) 2000 ms
 //	SKILL_EU_WAND_CLERIC_BASE  (15)  1666 ms
 //
-// Only the IDS are kept here (structural: which row is a weapon type's base
-// attack); the delay itself is read from the imported skill table at run time
-// so it stays the operator's data, not a constant.
+// Basic_Code identifies an attack across catalogs. Legacy numbers only
+// apply when the store lacks skill codes.
+var baseAttacks = [...]struct {
+	legacy int64
+	code   string
+}{
+	1:  {1, "SKILL_PUNCH_01"},
+	2:  {2, "SKILL_CH_SWORD_BASE_01"},
+	3:  {2, "SKILL_CH_SWORD_BASE_01"},
+	4:  {40, "SKILL_CH_SPEAR_BASE_01"},
+	5:  {40, "SKILL_CH_SPEAR_BASE_01"},
+	6:  {70, "SKILL_CH_BOW_BASE_01"},
+	7:  {8419, "SKILL_EU_SWORD_BASE_01"},
+	8:  {8420, "SKILL_EU_TSWORD_BASE_01"},
+	9:  {8421, "SKILL_EU_AXE_BASE_01"},
+	10: {10625, "SKILL_EU_WAND_WARLOCK_BASE_01"},
+	11: {9944, "SKILL_EU_STAFF_BASE_01"},
+	12: {9354, "SKILL_EU_CROSSBOW_BASE_01"},
+	13: {9355, "SKILL_EU_DAGGER_BASE_01"},
+	14: {11162, "SKILL_EU_HARP_BASE_01"},
+	15: {11526, "SKILL_EU_WAND_CLERIC_BASE_01"},
+}
 
-// BaseAttackSkillFor is the skilldata id of the plain attack a weapon type
-// (itemdata TypeID4; 1 = bare hand) performs, or 0 for a type with none.
+// BaseAttackSkillFor returns the legacy number for an uncoded table.
 func BaseAttackSkillFor(typeID4 int) int64 {
-	switch typeID4 {
-	case 1:
-		return 1 // SKILL_PUNCH_01
-	case 2, 3:
-		return 2 // SKILL_CH_SWORD_BASE_01 (sword and blade)
-	case 4, 5:
-		return 40 // SKILL_CH_SPEAR_BASE_01 (spear and glaive)
-	case 6:
-		return 70 // SKILL_CH_BOW_BASE_01
-	case 7:
-		return 8419 // SKILL_EU_SWORD_BASE_01
-	case 8:
-		return 8420 // SKILL_EU_TSWORD_BASE_01
-	case 9:
-		return 8421 // SKILL_EU_AXE_BASE_01
-	case 10:
-		return 10625 // SKILL_EU_WAND_WARLOCK_BASE_01 (dark staff)
-	case 11:
-		return 9944 // SKILL_EU_STAFF_BASE_01 (two-handed staff)
-	case 12:
-		return 9354 // SKILL_EU_CROSSBOW_BASE_01
-	case 13:
-		return 9355 // SKILL_EU_DAGGER_BASE_01
-	case 14:
-		return 11162 // SKILL_EU_HARP_BASE_01
-	case 15:
-		return 11526 // SKILL_EU_WAND_CLERIC_BASE_01 (cleric rod)
+	if typeID4 < 1 || typeID4 >= len(baseAttacks) {
+		return 0
 	}
-	return 0
+	return baseAttacks[typeID4].legacy
+}
+
+// BaseAttackCode is the weapon's default attack key in the active catalog.
+func BaseAttackCode(typeID4 int) string {
+	if typeID4 < 1 || typeID4 >= len(baseAttacks) {
+		return ""
+	}
+	return baseAttacks[typeID4].code
+}
+
+// IsBaseAttack rejects a recycled numeric ID when a code is present.
+func IsBaseAttack(id int64, code string) bool {
+	for _, entry := range baseAttacks[1:] {
+		if code == entry.code || (code == "" && id == entry.legacy) {
+			return true
+		}
+	}
+	return false
 }
 
 // BareHandTypeID4 is the weapon type the engine reports for an empty hand:

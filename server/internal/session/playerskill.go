@@ -20,19 +20,6 @@ import (
 // the learn check's rules applied to a held skill, and the cast and the skill
 // state both apply it; a skill that fails is dropped (purgeUnholdable).
 
-// baseAttackSkills is every weapon type's base attack (combat.BaseAttackSkillFor,
-// READ from SkillGlobal::PostLoadSkillTable): the only rows with a ReqLearn_SP of
-// 0 a player holds -- `_RefCharDefault_Skill` gives each race its own.
-var baseAttackSkills = func() map[int64]bool {
-	out := map[int64]bool{}
-	for t := 1; t <= 15; t++ {
-		if id := combat.BaseAttackSkillFor(t); id != 0 {
-			out[id] = true
-		}
-	}
-	return out
-}()
-
 // playerHoldRefusal is why a character of the given Country may not hold or cast
 // ref, or "" when it may: the learn check's race clause (0x3405), its held
 // mastery (0x3401) and, for a row with no mastery, its ReqLearn_SP (0x3409:
@@ -58,7 +45,7 @@ func playerHoldRefusal(ref *refdata.Skill, country int) string {
 	// shape is refused here (OURS: one held from before the fix stays castable
 	// and MasteryLevel1 is not re-checked at cast); the learn gate refuses both
 	// (0x3409).
-	if ref.ReqLearnSP <= 0 && ref.Mastery1 == 0 && !baseAttackSkills[ref.ID] {
+	if ref.ReqLearnSP <= 0 && ref.Mastery1 == 0 && !combat.IsBaseAttack(ref.ID, ref.BasicCode) {
 		return "not a player skill"
 	}
 	return ""

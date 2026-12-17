@@ -1707,7 +1707,7 @@ var _combat_faces: Dictionary = {}
 ## SkillEffectReader.ANI_TYPES), SKILL_EU_SWORD_BASE's ANI_ATTACK1..2, a bow's
 ## ANI_ATTACK1 alone (MEASURED in the box's table). -1 when there is no row.
 func _plain_swing_type() -> int:
-	var skill := CombatAudio.base_attack_skill(maxi(_player_weapon_type_id4(), 0))
+	var skill := SkillAudio.base_attack_skill(maxi(_player_weapon_type_id4(), 0))
 	if skill == 0:
 		return -1
 	return _shot_clip_type(String(SkillAudio.context_for(skill)["code"]))
@@ -35556,10 +35556,10 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		_pending_skill_hit_code = ""
 		_pending_skill_id = 0
 	# The skill this blow carries, for its sounds: the cast's, or the weapon's
-	# base attack for a plain swing (CombatAudio.base_attack_skill), recorded
+	# base attack for a plain swing (SkillAudio.base_attack_skill), recorded
 	# as the player's current skill for the animation-fired sounds.
 	var blow_skill := cast_skill if cast_skill != 0 else \
-		CombatAudio.base_attack_skill(maxi(_player_weapon_type_id4(), 0))
+		SkillAudio.base_attack_skill(maxi(_player_weapon_type_id4(), 0))
 	if cast_skill == 0:
 		SkillAudio.set_current(player, blow_skill)
 	var blow_audio := {"skill": blow_skill, "cast": cast_skill != 0,

@@ -134,8 +134,8 @@ func PlayerRows(byID map[int64]*refdata.Skill) map[int64]bool {
 			walk(id, 0)
 		}
 	}
-	for t := 1; t <= 15; t++ {
-		if id := combat.BaseAttackSkillFor(t); id != 0 {
+	for id, sk := range byID {
+		if combat.IsBaseAttack(id, sk.BasicCode) {
 			walk(id, 0)
 		}
 	}
