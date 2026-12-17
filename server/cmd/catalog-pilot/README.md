@@ -167,6 +167,13 @@ quantity when the journal and description both specify the same old
 count. Other languages and quest progression stay unchanged. A change
 to these CSVs requires a fresh runtime build.
 
+The builder restores the map and guide section headers from the split
+indexes. Floor scales come from the draw dimensions and tile counts
+when both axes agree. The quest guide keeps enabled entries and fills
+gaps from enabled legacy rows. With `-quest-dir`, remaining kill and
+gather objectives can use exact monster codes with active map entries.
+No coordinates are inferred for unlisted targets.
+
 ### Disposable PostgreSQL restore
 
 Use a dedicated local cluster without network listeners. Restore a sanitized

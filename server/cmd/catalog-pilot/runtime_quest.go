@@ -29,13 +29,9 @@ func writeQuestLayout(w *assetfs.PackWriter, src source) error {
 
 // Use the English reward descriptions paired with the gameplay catalog.
 // The older quest tables carry English at index 9, the joined rows at 8.
-func questEnglish(src source, dir string) (map[string]string, error) {
-	if dir == "" {
+func questEnglish(src source, catalog *quest.Catalog) (map[string]string, error) {
+	if catalog == nil {
 		return nil, nil
-	}
-	catalog, err := quest.LoadDir(dir)
-	if err != nil {
-		return nil, err
 	}
 	old := map[string]string{}
 	for _, part := range []string{"textquest_otherstring.txt", "textquest_speech&name.txt"} {

@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-seventy-fourth round — quest locations in split map tables
+
+**MEASURED** The split files omit the section tags. Without them the
+guide read no quests, and the floor rows went through the local map
+reader. Restoring the headers brought the markers back. Fractional
+floor scales rounded to zero still left the map blank under the sign.
+Both grid axes give the same scale on all 27 floors. Render checks
+covered field markers, floor tiles and masks, and a separate field grid.
+
+**OURS** Keep enabled guide entries, supplement with active legacy
+locations, then use exact mission targets with active monster records
+when there is no entry. The client now opens the indicated field grid
+and positions the sign and focus from its origin. Of 696 definitions,
+389 have guide entries, 381 displayed markers and 331 showed areas in
+the running-objective check. Eight guide entries have no active
+monster location. Return NPCs use the existing quest state separately.
+
 ## Nine-hundred-and-seventy-third round — job alias and pickup pet controls
 
 **MEASURED** The newer layouts contain both variants. Reading the two

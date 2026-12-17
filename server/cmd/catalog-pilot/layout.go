@@ -88,28 +88,5 @@ func writeLayout(w *assetfs.PackWriter, src, official source, p *plan) error {
 			return err
 		}
 	}
-	// The world map reader takes a single table with section markers.
-	// Keep the official contents, concatenating the parts in index order.
-	for _, name := range []string{"worldmap_mapinfo", "worldmapguidedata"} {
-		list, err := parts(official, name+".txt")
-		if err != nil {
-			return err
-		}
-		var b strings.Builder
-		for _, part := range list {
-			raw, err := official.ReadPath(textDir + part)
-			if err != nil {
-				return err
-			}
-			text, err := decode(raw)
-			if err != nil {
-				return err
-			}
-			b.WriteString(strings.TrimRight(text, "\r\n") + "\r\n")
-		}
-		if err := addText(w, name+".txt", b.String()); err != nil {
-			return err
-		}
-	}
 	return nil
 }

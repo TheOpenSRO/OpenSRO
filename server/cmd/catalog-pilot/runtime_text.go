@@ -8,6 +8,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
 )
 
 func addText(w *assetfs.PackWriter, name, text string) error {
@@ -111,8 +112,8 @@ var textRoots = []string{
 	"textquest_queststring", "textquest_speech&name", "textquest_otherstring",
 }
 
-func runtimeText(w *assetfs.PackWriter, src, media *assetfs.View, questDir string) error {
-	english, err := questEnglish(overlay{src}, questDir)
+func runtimeText(w *assetfs.PackWriter, src, media *assetfs.View, catalog *quest.Catalog) error {
+	english, err := questEnglish(overlay{src}, catalog)
 	if err != nil {
 		return err
 	}
