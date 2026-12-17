@@ -173,11 +173,22 @@ func _test_spirit() -> void:
 	var lines := PackedStringArray()
 	for mask in [2561, 516, 1850]:
 		var cols := row(mask, 3, 0, 0, mask, 512, 2, 60, code).split("\t")
+		if mask == 1850:
+			cols[10] = "AVATARL_MALL_TEST"
 		cols[18] = "avatar_nasrun2"
 		cols[19] = "man%d.bsr" % mask
 		cols[20] = "woman%d.bsr" % mask
 		lines.append("\t".join(cols))
 	a.visual_change = CharacterVisualChange.from_text("\n".join(lines))
+	var skills := {1: PackedStringArray([code, "GROUP", "0"]), 2: PackedStringArray(["SKILL_OTHER", "GROUP", "0"])}
+	SkillAudio.link_spirits(skills, a.visual_change)
+	var fx := {"GROUP": [{"ani": SkillAudio.READY, "event": 0}],
+		"AVATARL_MALL_TEST": [{"ani": SkillAudio.ACT_L, "event": 0}]}
+	var audio := {"AVATARL_MALL_TEST": [[SkillAudio.DEACT, 0, "end.wav", ""]]}
+	_check(SkillEffects.rows_in(skills, fx, 1, SkillAudio.READY).size() == 1, "keep the ordinary Spirit cast")
+	_check(SkillEffects.rows_in(skills, fx, 1, SkillAudio.ACT_L).size() == 1, "use the suit's literal StrPram2 for the loop")
+	_check(SkillEffects.rows_in(skills, fx, 2, SkillAudio.ACT_L).is_empty(), "a shared group does not inherit the Spirit aura")
+	_check(SkillAudio.sounds_in(skills, audio, 1, SkillAudio.DEACT) == PackedStringArray(["end.wav"]), "Spirit end sound with no skill sound rows")
 	_check(a.visual_change.spirit_group("SKILL_OTHER") == "", "ordinary skills do not transform")
 	_check(a.visual_change.spirit_group(code) == "avatar_nasrun2", "the table selects the stance")
 	a._items[10] = {"models": PackedStringArray(["blade.bsr"]), "type_ids": PackedInt32Array([3, 1, 6, 3]), "code": "SWORD"}

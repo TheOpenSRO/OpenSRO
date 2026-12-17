@@ -55,6 +55,7 @@ const COL_ATTACH_TYPE := 4
 const COL_PRAM1 := 5
 const COL_PRAM2 := 6
 const COL_STR_PRAM1 := 9
+const COL_STR_PRAM2 := 10
 const COL_SLOT := 13
 const COL_OVERLAP := 14
 const COL_GROUP := 15
@@ -93,6 +94,7 @@ class Row:
 	var pram1: int = 0
 	var pram2: int = 0
 	var str_pram1: String = ""
+	var str_pram2: String = ""
 	var slot: int = 0
 	var overlap: int = 0
 	var group: int = 0
@@ -155,6 +157,7 @@ func parse_into(data) -> void:
 		r.pram1 = _num(cols[COL_PRAM1])
 		r.pram2 = _num(cols[COL_PRAM2])
 		r.str_pram1 = _str(cols[COL_STR_PRAM1])
+		r.str_pram2 = _str(cols[COL_STR_PRAM2])
 		r.slot = _num(cols[COL_SLOT])
 		r.overlap = _num(cols[COL_OVERLAP])
 		r.group = _num(cols[COL_GROUP])
@@ -183,8 +186,19 @@ func parse_into(data) -> void:
 					_add_attach[code] = r
 
 ## The hat, shoulders and suit are separate attachments for one buff.
+func has_spirit(skill: String) -> bool:
+	return _spirits.has(skill)
+
 func spirit_rows(skill: String) -> Array:
 	return _spirits.get(skill.to_upper(), [])
+
+## StrPram2 on the suit piece is the decoration key. Preserve its exact
+## spelling, including AVATARL on the yellow Angel of Mercy.
+func spirit_effect(skill: String) -> String:
+	for piece in spirit_rows(skill):
+		if piece.str_pram2 != "":
+			return piece.str_pram2
+	return ""
 
 func spirit_group(skill: String) -> String:
 	var pieces := spirit_rows(skill)

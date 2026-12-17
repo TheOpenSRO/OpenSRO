@@ -121,6 +121,9 @@ static var effect_factory: Callable = Callable()
 static var sound_player: Callable = Callable()
 ## host instance id -> the look's state (see _new_look).
 static var _looks: Dictionary = {}
+## Spirits and Berserk both set SCT_CHAR_SCALE on the same skeleton. Keep
+## independent lifetimes but apply only one absolute size to its rest pose.
+static var _spirit_sizes: Dictionary = {}
 static var _clock := 0.0
 
 # --- the table (pure) ------------------------------------------------------------
@@ -321,7 +324,7 @@ static func start(host: Node3D, instant: bool = false, own: bool = false, title_
 	var burst := linked and not instant
 	# A link can start or end halfway through a growth animation.
 	# Keep the live size when replacing the effect on this body.
-	var previous := scale_of(host)
+	var previous := _size_in(_looks, key)
 	var previous_secs := float(_looks[key]["scale_secs"]) if _looks.has(key) else 0.0
 	if active(host):
 		if _looks[key]["linked"] == linked and (linked or _looks[key]["blue"] == blue):
@@ -415,10 +418,39 @@ static func tint_of(host: Node3D):
 		return null
 	return BodyPulse.colour_of(host)
 
-## `host`'s current size factor (1.0 without the look).
+static func _size_in(book: Dictionary, key: int) -> float:
+	return float(book[key]["scale"]) if book.has(key) else 1.0
+
+## Scale and nameplate height use the larger active target, so starting a
+## second 1.2x effect never multiplies the first one to 1.44x.
 static func scale_of(host: Node3D) -> float:
-	var look: Dictionary = _looks.get(host.get_instance_id(), {}) if host != null and is_instance_valid(host) else {}
-	return float(look["scale"]) if not look.is_empty() else 1.0
+	if not _valid(host):
+		return 1.0
+	var key := host.get_instance_id()
+	return maxf(_size_in(_looks, key), _size_in(_spirit_sizes, key))
+
+static func spirit_start(host: Node3D, token: int, grow: Dictionary) -> void:
+	if not _valid(host) or grow.get("flag", 0) != SCT_CHAR_SCALE:
+		return
+	var key := host.get_instance_id()
+	var old: Dictionary = _spirit_sizes.get(key, {})
+	if not old.is_empty() and not old["ending"] and old["token"] == token:
+		return
+	var previous := _size_in(_spirit_sizes, key)
+	_spirit_sizes[key] = {"host": host, "token": token, "ending": false,
+		"scale": previous, "scale_from": previous, "scale_to": grow["scale"],
+		"scale_secs": grow["secs"], "scale_t0": _clock}
+
+static func spirit_end(host: Node3D, token: int) -> void:
+	if not _valid(host):
+		return
+	var size: Dictionary = _spirit_sizes.get(host.get_instance_id(), {})
+	if size.is_empty() or size["token"] != token or size["ending"]:
+		return
+	size["ending"] = true
+	size["scale_from"] = size["scale"]
+	size["scale_to"] = 1.0
+	size["scale_t0"] = _clock
 
 ## How many bodies wear or are leaving the look (tests).
 static func count() -> int:
@@ -426,6 +458,9 @@ static func count() -> int:
 
 ## Forgets every look without drawing anything (a world unload).
 static func clear() -> void:
+	for size in _spirit_sizes.values():
+		_restore_size(size["host"])
+	_spirit_sizes.clear()
 	for key in _looks.keys():
 		_restore(_looks[key])
 	_looks.clear()
@@ -433,18 +468,27 @@ static func clear() -> void:
 ## Advances every look by `delta` seconds. World3D calls it every frame.
 static func tick(delta: float, size_changed: Callable = Callable()) -> void:
 	_clock += maxf(delta, 0.0)
-	for key in _looks.keys():
-		var look: Dictionary = _looks[key]
+	_tick_sizes(_looks, size_changed)
+	_tick_sizes(_spirit_sizes, size_changed)
+
+static func _tick_sizes(book: Dictionary, size_changed: Callable) -> void:
+	for key in book.keys():
+		var look: Dictionary = book[key]
 		if not _valid(look["host"]):
-			_looks.erase(key)
+			book.erase(key)
 			continue
-		var before := float(look["scale"])
+		var host: Node3D = look["host"]
+		var before := scale_of(host)
 		_update(look)
-		if before != float(look["scale"]) and size_changed.is_valid():
-			size_changed.call(look["host"], look["scale"])
+		var after := scale_of(host)
+		if before != after and size_changed.is_valid():
+			size_changed.call(host, after)
 		if bool(look["ending"]) and float(look["scale"]) == 1.0:
-			_restore(look)
-			_looks.erase(key)
+			book.erase(key)
+			if look.has("loops"):
+				_restore(look)
+			elif not _looks.has(key):
+				_restore_size(host)
 
 static func _update(look: Dictionary) -> void:
 	var host: Node3D = look["host"]
@@ -457,7 +501,7 @@ static func _update(look: Dictionary) -> void:
 		if not skel.has_meta(SCALE_META):
 			skel.set_meta(SCALE_META, skel.scale)
 		var base: Vector3 = skel.get_meta(SCALE_META)
-		skel.scale = base * float(look["scale"])
+		skel.scale = base * scale_of(host)
 
 ## Berserk's colour ends (+0x4c, CIDecoSkill::FUN_00a53dd0 for a row with
 ## SCT_MAT): the body's pulse slot goes off, whoever set it last -- once per
@@ -477,6 +521,10 @@ static func _restore(look: Dictionary) -> void:
 	look["loops"] = []
 	_restore_materials(look)
 	var host = look["host"]
+	if _valid(host) and not _spirit_sizes.has(host.get_instance_id()):
+		_restore_size(host)
+
+static func _restore_size(host) -> void:
 	if host != null and is_instance_valid(host):
 		var skel := SkillEffects.skeleton_of(host)
 		if skel != null and skel.has_meta(SCALE_META):

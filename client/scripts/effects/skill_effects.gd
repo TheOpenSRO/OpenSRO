@@ -292,6 +292,8 @@ static func parse_rows(bytes: PackedByteArray) -> Dictionary:
 			"obj2": _obj2(_cell(cols, int(col["obj2"]))),
 			"mat": parse_mat(_cell(cols, int(col["script"]))) if script & SCT_MAT != 0 else {},
 		}
+		if script == SCT_NAMES["SCT_CHAR_SCALE"]:
+			row["size_script"] = _cell(cols, int(col["script"]))
 		if not out.has(id):
 			out[id] = []
 		(out[id] as Array).append(row)

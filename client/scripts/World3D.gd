@@ -36664,7 +36664,17 @@ func _fx_on_buff_started(start: SkillNet.BuffStart) -> void:
 	_deco_archive()
 	# A re-sent start of a buff whose aura already draws on this body keeps it
 	# (round 646, SkillEffects.ensure_aura).
-	SkillEffects.ensure_aura(_fx_owner_key(owner_id, kind), start.token, start.skill_id, body, remaining)
+	_ensure_buff_aura(_fx_owner_key(owner_id, kind), start, body, remaining)
+
+## Replayed buffs restore their loops and scale without casting again.
+func _ensure_buff_aura(key: String, start: SkillNet.BuffStart, body: Node3D, remaining: int) -> void:
+	SkillEffects.ensure_aura(key, start.token, start.skill_id, body, remaining)
+	if SkillAudio.spirit_effect(start.skill_id) == "":
+		return
+	for row in SkillEffects.rows_for(start.skill_id, SkillAudio.ACT_L):
+		if row.has("size_script"):
+			BerserkLook.spirit_start(body, start.token, BerserkLook.parse_script(row["size_script"]))
+			break
 
 ## Round 646: every buff NetClient holds for `key` (BuffRoster, the server's
 ## word since the last entry or zone change) is in the target window's book,
@@ -36694,7 +36704,7 @@ func _fx_resync_owner(key: String, why: String) -> int:
 		if body == null:
 			continue
 		var remaining := start.remaining_ms if start.remaining_ms > 0 else start.duration_ms
-		SkillEffects.ensure_aura(key, start.token, start.skill_id, body, remaining)
+		_ensure_buff_aura(key, start, body, remaining)
 		n += 1
 	print("EFFECTS resync %s (%s): %d buff(s) held, %d on a drawn body" % [key, why, starts.size(), n])
 	return n
@@ -36733,8 +36743,15 @@ func _replay_held_buffs(why: String) -> void:
 ## OpBuffEnd: each ended token's aura ends at once.
 func _fx_on_buff_ended(ended: SkillNet.BuffEnd) -> void:
 	var key := _fx_owner_key(ended.owner_id, ended.owner_kind)
+	var held: Dictionary = _fx_owner_buffs.get(key, {})
 	for t in ended.tokens:
 		SkillEffects.detach_aura(key, int(t))
+		var skill_id := int(held.get(int(t), 0))
+		if skill_id > 0 and SkillAudio.spirit_effect(skill_id) != "":
+			var body := _fx_owner_body(ended.owner_id, ended.owner_kind)
+			if body != null:
+				BerserkLook.spirit_end(body, int(t))
+				SkillAudio.play_phase(skill_id, SkillAudio.DEACT, -1, body, "Spirit ended")
 	_forget_owner_buffs(key, ended.tokens)
 
 # --- The protection walls (round 640) -------------------------------------

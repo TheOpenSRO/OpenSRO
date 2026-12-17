@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.740** and changes on `dev`, updated 2026-12-17.
+Client **v0.1.741** and changes on `dev`, updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -209,7 +209,7 @@ Equip, enhance and customize your gear.
 | Composite items | 🟡 Partial | Only Energy of Life scrolls work so far. |
 | Avatars | ✅ Supported | Equip hats, outfits, attachments and flags over your gear. |
 | Avatar magic options | ✅ Supported | Ask the blacksmith to add free blue bonuses to avatar gear. |
-| Devil’s Spirit and Angel’s Spirit | ✅ Supported | Activate an awakened Spirit from the avatar tab to transform your outfit and stance. |
+| Devil’s Spirit and Angel’s Spirit | ✅ Supported | Transform with an awakened Spirit for a new outfit, stance and glowing aura. |
 
 ## Economy
 

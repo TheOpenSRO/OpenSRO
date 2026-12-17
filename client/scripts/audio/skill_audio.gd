@@ -261,11 +261,29 @@ static func effect_rows_in(skills: Dictionary, effects: Dictionary, skill_id: in
 	if link_text.is_valid_int() and int(link_text) != 0 and skills.has(int(link_text)):
 		id = int(link_text)
 	var row: PackedStringArray = skills[id]
-	if effects.has(row[1]):
-		return effects[row[1]]
-	if effects.has(row[0]):
-		return effects[row[0]]
-	return []
+	var key := row[1] if effects.has(row[1]) else row[0]
+	var cast: Array = effects.get(key, [])
+	if row.size() > 3 and row[3] != key and effects.has(row[3]):
+		return cast + effects[row[3]]
+	return cast
+
+## A Spirit has two sets of phases. Keep READY/SHOT under the original
+## skill key and look up ACT_S, ACT_L and DEACT under its avatar key.
+## Both sound and graphics use this table, including when preloading.
+static func link_spirits(skills: Dictionary, visuals: CharacterVisualChange) -> void:
+	for id in skills:
+		var row: PackedStringArray = skills[id]
+		if row.size() != 3 or not visuals.has_spirit(row[0]):
+			continue
+		var key := visuals.spirit_effect(row[0])
+		if key != "":
+			row.append(key)
+			skills[id] = row
+
+static func spirit_effect(skill_id: int) -> String:
+	warm()
+	var row: PackedStringArray = _skills.get(skill_id, PackedStringArray())
+	return row[3] if row.size() > 3 else ""
 
 # --- the loaded tables -------------------------------------------------------
 
@@ -325,6 +343,7 @@ static func _warm_now() -> void:
 	# Every part the archive's skilldata.txt names (round 746).
 	for path in SkillDataReader.all_tables(AudioBank._archive("media")):
 		parse_skills(AudioBank.read_table("media", path), skills)
+	link_spirits(skills, CharacterVisualChange.from_archive(AudioBank._archive("media")))
 	_skills = skills
 	_attack_ids = _attack_index(skills)
 	_effects = parse_effect_sounds(AudioBank.read_table("media", SKILLEFFECT_PATH))
