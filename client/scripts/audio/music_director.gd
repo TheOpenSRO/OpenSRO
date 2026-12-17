@@ -36,6 +36,7 @@ class_name MusicDirector
 const REGIONINFO_PATH := RegioninfoReader.ENGLISH_PATH
 
 var music := ZoneMusic.new()
+var _seasons := []
 var ambient := AmbientBeds.new()
 ## The area SetArea last took ("" = none).
 var area := ""
@@ -120,6 +121,32 @@ func zone_at(region_x: int, region_y: int, local_x: float, local_z: float) -> St
 func set_area_at(region_x: int, region_y: int, local_x: float, local_z: float) -> void:
 	set_area(zone_at(region_x, region_y, local_x, local_z))
 
+## Re-evaluate just the soundtrack on a live event change. Ambient
+## beds keep their clocks and higher-priority scripts still win.
+func set_seasons(sets: Array) -> void:
+	if _seasons == sets:
+		return
+	_seasons = sets.duplicate()
+	if area.is_empty():
+		return
+	var zone: EnvSoundTable.Zone = env_table().get(area)
+	if zone == null:
+		return
+	var selected := _area_track(zone)
+	if selected == music.zone_bgm:
+		return
+	var outcome := music.enter_area(true, selected)
+	_drain_commands()
+	print("AUDIO bgm: %s -> %s (%s)" % [area, selected, outcome])
+
+func _area_track(zone: EnvSoundTable.Zone) -> String:
+	for event in ["christmas", "halloween"]:
+		if event in _seasons and zone.event_tracks.has(event):
+			var path: String = zone.event_tracks[event]
+			if AudioBank.is_cached(path, true) or AudioBank.has_file(path):
+				return path
+	return zone.bgm
+
 ## SetArea (vslot_026, READ): nothing when unchanged; else stop the ambient,
 ## take the zone's record, play its music (ZoneMusic decides) and start the
 ## day or night list.
@@ -131,18 +158,19 @@ func set_area(zone_name: String) -> void:
 	_stop_ambient()
 	var zone: EnvSoundTable.Zone = env_table().get(zone_name) if zone_name != "" else null
 	var night := AmbientBeds.is_night(game_hour)
+	var selected := _area_track(zone) if zone != null else ""
 	if zone != null:
-		_prefetch_zone(zone, night)
+		_prefetch_zone(zone, night, selected)
 	var track_before := music.track
-	var outcome := music.enter_area(zone != null, zone.bgm if zone != null else "")
+	var outcome := music.enter_area(zone != null, selected)
 	_drain_commands()
 	match outcome:
 		"start", "fade":
-			print("AUDIO bgm: %s -> %s (%s)" % [zone_name, zone.bgm, "start" if outcome == "start" else "fade out %s over %.1f s, then start" % [track_before, ZoneMusic.FADE_STEPS * ZoneMusic.FADE_STEP_SECONDS]])
+			print("AUDIO bgm: %s -> %s (%s)" % [zone_name, selected, "start" if outcome == "start" else "fade out %s over %.1f s, then start" % [track_before, ZoneMusic.FADE_STEPS * ZoneMusic.FADE_STEP_SECONDS]])
 		"same":
-			print("AUDIO area: %s -> %s: same track %s keeps playing" % [previous if previous != "" else "-", zone_name, zone.bgm])
+			print("AUDIO area: %s -> %s: same track %s keeps playing" % [previous if previous != "" else "-", zone_name, selected])
 		"held":
-			print("AUDIO area: %s: its track %s waits (%s)" % [zone_name, zone.bgm, "BGM muted" if music.muted else "override level %d playing" % music.active_level])
+			print("AUDIO area: %s: its track %s waits (%s)" % [zone_name, selected, "BGM muted" if music.muted else "override level %d playing" % music.active_level])
 		"unknown":
 			print("AUDIO area: %s has no sound record -- the music keeps playing%s" % [
 				zone_name if zone_name != "" else "(none)", (" (%s)" % music.sounding) if music.sounding != "" else ""])
@@ -177,6 +205,7 @@ func enter_loading(reason: String = "") -> void:
 ## forgotten; the music keeps playing until the title screen pushes its own
 ## (OURS: retail's world -> title path goes through CPSQuit, not read here).
 func leave_world() -> void:
+	_seasons.clear()
 	_stop_ambient()
 	area = ""
 
@@ -356,8 +385,8 @@ func _stop_env_players() -> void:
 ## A zone's track, beds and one-shots, decoded on a worker (review
 ## follow-up). Before it, the first zone decoded them on the frame that
 ## entered it (50 ms measured at Jangan on the box).
-func _prefetch_zone(zone: EnvSoundTable.Zone, night: bool) -> void:
-	var looped: Array = [zone.bgm]
+func _prefetch_zone(zone: EnvSoundTable.Zone, night: bool, selected: String) -> void:
+	var looped: Array = [selected]
 	var plain: Array = []
 	for e in zone.list_for(night):
 		var path: String = EnvSoundTable.ENV_PREFIX + e.file

@@ -290,3 +290,20 @@ confirmed present in a real `Data.pk2` at both pk2 root and `navmesh\`:
 (the largest populated samples found in this environment) — only 19 region folders exist here,
 `0`, `1`, `100`-`116`, a small subset of a full world map. Extracted directly from a real
 `Map.pk2` (1.5GB) via this project's own `server/internal/pk2` reader, not any external tool.
+
+## Seasonal supplements (round 959)
+
+MEASURED. Some towns contain many more event objects in the matching
+.o than in .o2. In the populated 1001 layout used by these layers the
+12-byte header is followed by 36 sectors with four counted lists each.
+Each list starts with a little-endian u16 count and has 28 bytes per
+record. Count words and empty lists account for the variable gap before
+the first model. The third and fourth lists carry all seasonal records
+found in this layout. Use the u32 type at offset 0, xyz floats at 4,
+8 and 12, yaw at 18 and the local u16 uid at 22. The owner is the file's
+region. The shared keys agree with .o2 on model and position.
+
+OURS. Keep .o2 authoritative and add only missing seasonal keys from
+the matching .o before the worker filters by event. Ignore a truncated
+or different layout as a whole. The ordinary scenery path stays intact.
+The chosen set can still change between prepare and commit.

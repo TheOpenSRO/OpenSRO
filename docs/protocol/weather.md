@@ -113,3 +113,19 @@ summer and China open beta respectively. The remaining bytes give the
 one-based slots for Macro, Chest, Server Menu, Quests and Letters. A
 client retains the last valid snapshot until disconnect. See
 [the control API](../CONTROL_API.md) for the settings and time windows.
+
+## Christmas and town music (round 959)
+
+OURS. With weather enabled, activating Christmas brings five minutes of
+snow, repeated every thirty minutes in mapped outdoor regions. These
+intervals and the amount of 10 are OpenSRO choices. The clock starts
+on the first active server tick, including after a restart, and applies
+to everyone in the process. Turning weather off takes priority. Regional
+cycles continue and resume between flurries or when Christmas ends.
+
+MEASURED. In effectenvsnd.txt, some town sections include alternate
+carol or Halloween filenames in comments beside the normal track. OURS
+uses these cues if the corresponding set is active and the track exists.
+A carol takes priority when both are active. Without a cue or playable
+file the ordinary town track stays selected. Changes use the usual music
+fade, retain the ambient beds and respect mute and higher priority music.

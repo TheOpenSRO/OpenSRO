@@ -36,12 +36,39 @@ func (e environment) changes(old environment) []*proto.Packet {
 	return out
 }
 
+// The event brings intermittent snow. OURS: the timing and amount are
+// server choices. Start once per activation, independently of logins,
+// weather toggles and other events. Regional weather keeps running.
+type holidaySnow struct{ started time.Time }
+
+func (h *holidaySnow) active(now time.Time, christmas bool) bool {
+	if !christmas {
+		h.started = time.Time{}
+		return false
+	}
+	if h.started.IsZero() {
+		h.started = now
+	}
+	return now.Sub(h.started)%(30*time.Minute) < 5*time.Minute
+}
+
+func regionalWeather(engine *climate.Engine, region uint16, enabled, snow bool) climate.Weather {
+	if !enabled {
+		return climate.Weather{Kind: climate.Clear}
+	}
+	if snow && region&0x8000 == 0 && engine.HasRegion(region) {
+		return climate.Weather{Kind: climate.Snow, Amount: 10}
+	}
+	return engine.At(region)
+}
+
 // RunEnvironment owns the climate clock and the last delivery per session.
 // Keep cycling behind the operator switch. Re-enabling joins the current
 // regional weather. The schedule follows server time even with no admin UI.
 func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
+	var snow holidaySnow
 	sent := make(map[*gateway.Session]environment)
 	for {
 		select {
@@ -51,16 +78,14 @@ func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine)
 			engine.Tick(now)
 			cfg := settings.Get()
 			mask := cfg.SeasonalDecorations.Mask(now)
+			snowing := snow.active(now, mask&1 != 0)
 			next := make(map[*gateway.Session]environment, len(sent))
 			for _, ent := range allEntitiesAnywhere(hub) {
 				if ent.Held || ent.Session == nil {
 					continue
 				}
 				rid, _, _ := regionLocalOf(ent.Zone, ent.Pos)
-				w := climate.Weather{Kind: climate.Clear}
-				if cfg.WeatherEnabled {
-					w = engine.At(rid)
-				}
+				w := regionalWeather(engine, rid, cfg.WeatherEnabled, snowing)
 				cur := environment{ent.Arrival, rid, w, mask, cfg.MinimapButtons}
 				old := sent[ent.Session]
 				if ps := cur.changes(old); len(ps) > 0 {

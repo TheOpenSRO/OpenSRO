@@ -129,3 +129,47 @@ static func log_line(mapo_path: String, result: Dictionary) -> String:
 		parts.append("%s %d" % [s, int(hid.get(s, 0))])
 	return "World3D: %s -- hid %d seasonal placement(s) (%s)" % [
 		mapo_path, int(result["total"]), ", ".join(parts)]
+
+## MEASURED in the map archive. The populated .o files with event pieces
+## carry 36 sectors of four counted lists, 28 bytes per record. The region
+## owning the local uid is the file itself. Only supplement the seasonal
+## layers. Ordinary scenery and any keys already present belong to .o2.
+static func supplement(data: PackedByteArray, coords: Dictionary, ids: Dictionary, placements: Array) -> int:
+	if coords.is_empty() or ids.is_empty() or data.size() < 12 + 144 * 2:
+		return 0
+	if data.slice(0, 12).get_string_from_ascii() != "JMXVMAPO1001":
+		return 0
+	var owner := (int(coords.x) << 8) | int(coords.y)
+	var extra := []
+	var seen := {}
+	var off := 12
+	for field in 144:
+		if off + 2 > data.size():
+			return 0
+		var count := data.decode_u16(off)
+		off += 2
+		var end := off + count * 28
+		if end > data.size():
+			return 0
+		if field % 4 >= 2:
+			for at in range(off, end, 28):
+				var id := data.decode_u32(at)
+				if not ids.has(id) or (data[at + 27] & 1) != 0:
+					continue
+				if seen.is_empty():
+					for old in placements:
+						seen[old.get("key", -1)] = true
+				var key := (owner << 16) | data.decode_u16(at + 22)
+				if seen.has(key):
+					continue
+				var pos := Vector3(data.decode_float(at + 4), data.decode_float(at + 8), data.decode_float(at + 12))
+				var yaw := data.decode_float(at + 18)
+				if not pos.is_finite() or not is_finite(yaw):
+					continue
+				seen[key] = true
+				extra.append({"key": key, "type_id": id, "position": pos, "rotation": yaw, "list": field % 4 - 1})
+		off = end
+	if off != data.size():
+		return 0
+	placements.append_array(extra)
+	return extra.size()
