@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.727** plus what is merged on `dev`; updated 2026-12-17.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.728** plus what is merged on `dev`; updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -185,7 +185,7 @@ Retail items with real stats, blues, alchemy and potions.
 | Feature | Status | Notes |
 |---|---|---|
 | Inventory window | ✅ Supported | 96-slot bag over pages; drag, move and swap |
-| Stacking, merging, splitting | ✅ Supported | Retail stack sizes; Shift+click opens the split box |
+| Stacking, merging, splitting | ✅ Supported | OpenFilter can set limits by category. With no overrides the server keeps its per-item limits. Shift+click opens the split box |
 | Equipment and paper doll | ✅ Supported | 13 worn slots with live 3D preview; others see your gear; drop an item anywhere on the equipment window and it goes to its own slot (a ring to the empty ring slot first), as in the original |
 | Item requirements | ✅ Supported | Level, race, gender and mastery checked; unmet shown in red |
 | Item tooltips | ✅ Supported | Retail tooltip with white stats %, blues, plus, durability, requirements |
