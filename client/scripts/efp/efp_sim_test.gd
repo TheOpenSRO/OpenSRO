@@ -266,6 +266,14 @@ func _commands() -> void:
 
 func _caps() -> void:
 	S.live_total = 0
+	var aura = _sim(_node(100, "NormalTimeLoop", _emit(0, 10, 1, 1000, 443.0)))
+	aura.particle_limit = S.MAX_AURA_PARTICLES
+	_check(aura.growth_bounds(0.05).y >= 443, "worker growth bounds allow a full wing cycle")
+	aura.step()
+	_check(aura.particles.size() == 443 and aura.dropped == 0, "a dense aura fits without losing its last layers")
+	aura.step()
+	_check(aura.particles.size() == S.MAX_AURA_PARTICLES and aura.dropped > 0, "looping auras still have a hard limit")
+	aura.clear()
 	var big = _sim(_node(100, "NormalTimeLoop", _emit(0, 10, 1, 100000, 1000.0)))
 	big.step()
 	_check(big.particles.size() == S.MAX_PARTICLES and big.dropped > 0,

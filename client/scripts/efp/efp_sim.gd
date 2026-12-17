@@ -241,7 +241,7 @@ class_name EfpSim
 ## particles.
 ##
 ## == Caps (OURS) ==
-## MAX_PARTICLES per effect. Across all live effects, MAX_TOTAL - RESERVE
+## MAX_PARTICLES per effect, MAX_AURA_PARTICLES for looping skill auras. Across all live effects, MAX_TOTAL - RESERVE
 ## for everyone else's effects and the full MAX_TOTAL for `reserved` ones
 ## (the local player's casts, hits and level-up), so a crowd's auras cannot
 ## starve the player's own effects. A refused spawn is counted in `dropped`
@@ -258,6 +258,9 @@ class_name EfpSim
 const FRAME_SEC := 0.05 ## READ: 50 ms, see the header
 const MAX_STEPS_PER_ADVANCE := 10 ## OURS: a long hitch catches up at most 0.5 s
 const MAX_PARTICLES := 300 ## OURS
+## Overlapping generations of a wing aura reach 443 live particles.
+## Leave room for its next pair of wings while keeping the global cap.
+const MAX_AURA_PARTICLES := 512
 const MAX_TOTAL := 2000 ## OURS: ~7 us a particle-frame in GDScript (MEASURED), so <= ~14 ms a 50 ms frame
 const RESERVE := 600 ## OURS: of MAX_TOTAL, kept for reserved (own) effects
 const MAX_KEYS := 100000 ## OURS: bound on one command's scheduling loop
@@ -431,6 +434,9 @@ var dropped := 0 ## spawns refused by a cap
 var spawned := 0
 ## The local player's own effect: may use the RESERVE share of MAX_TOTAL.
 var reserved := false
+## SkillEffects raises this only for its persistent auras. Native equipment
+## masters and ordinary bursts retain the default per-effect limit.
+var particle_limit := MAX_PARTICLES
 ## The kept flag (+0x49; AT_LOOP): the root node's particles are
 ## revived at age 0 instead of dying (READ, see "Dying, and the kept effect").
 var keep := false
@@ -693,7 +699,7 @@ func end_deferred() -> void:
 ##   unchanged until after the emission) spawns at most its node's `fan`; in
 ##   each later step every surviving emitter may, and every particle spawned
 ##   so far adds at most `fan_child` more;
-## - the count never passes MAX_PARTICLES.
+## - the count never passes particle_limit.
 func growth_bounds(delta: float) -> Vector2i:
 	var steps := 0
 	var a := _acc + maxf(delta, 0.0)
@@ -705,7 +711,7 @@ func growth_bounds(delta: float) -> Vector2i:
 	var c := particles.size()
 	var dying := _dying_n
 	var least := -dying if steps == 1 else -c
-	var most := MAX_PARTICLES - c
+	var most := particle_limit - c
 	var fan := template.fan
 	if fan.size() != template.tpls.size():
 		return Vector2i(least, most)
@@ -1128,12 +1134,12 @@ func _emit(e: Emitter) -> void:
 	var n := emit_spawns(tp, _owner_age(e), e)
 	for k in range(n):
 		# Round 763's review, L3 (OURS, the same state): once the effect holds
-		# MAX_PARTICLES every remaining spawn of this emission is refused for
+		# particle_limit every remaining spawn of this emission is refused for
 		# that alone (no death comes in between), each giving 1.0 back -- so all
 		# at once, not one by one (a corrupt emission count would otherwise
 		# loop for seconds). Exact: acc holds an f32 value, so maxf(acc - rest,
 		# 0) is the repeated maxf(acc - 1, 0). Mirrored in native efp_sim.rs.
-		if particles.size() >= MAX_PARTICLES:
+		if particles.size() >= particle_limit:
 			var rest := n - k
 			dropped += rest
 			e.acc = maxf(e.acc - float(rest), 0.0)
@@ -1203,7 +1209,7 @@ static func _unlink(p: Particle) -> void:
 
 ## Whether one more particle fits the caps (see the header).
 func can_spawn() -> bool:
-	if particles.size() >= MAX_PARTICLES:
+	if particles.size() >= particle_limit:
 		return false
 	if _deferred:
 		if _live_delta < _sure_below:

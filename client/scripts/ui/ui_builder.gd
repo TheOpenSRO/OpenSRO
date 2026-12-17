@@ -91,6 +91,7 @@ const LAYOUT_FEATURES := {
 	"resinfo\\ifplayerinfo_trijob2.txt": ["APPLY_MENTOR_SYSTEM"],
 	"resinfo\\ifextquickslot.txt": [],
 	"resinfo\\ifextquickslotoption.txt": [],
+	"resinfo\\ifgameguide.txt": [],
 	"resinfo\\ifparty.txt": [],
 	"resinfo\\ifpartyslot.txt": [],
 	"resinfo\\ifpartymatchreqjoin.txt": [],

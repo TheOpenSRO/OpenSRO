@@ -94,9 +94,15 @@ fingerprint check at startup. Rebuild both packs after any input update.
   the extension ID rule. The client still takes stack limits from the
   server. Use the first pack for the server baseline export.
 - The text adapter combines the official parts and removes their numeric
-  row ID for the existing client. Legacy object names, equipment names and UI
-  labels fill absent keys only. Custom shop tabs can use these labels
-  even when the official UI tables omit their keys.
+  row ID for the existing client. Empty translation markers such as
+  `NULL` leave the client's own fallback available. Legacy object names,
+  equipment names, UI labels and quest text fill absent keys. NPC greetings
+  and the quest index both use the merged speech and title file.
+- To enable old title sequences, add `-intro-prefix legacy_` to the
+  runtime command. Only direct text files in `script/intro/` are copied.
+  A conflicting output path stops the build. Select a sequence with the
+  prefixed name in the server's `-login-intro` setting. Omitting the option
+  leaves the title files alone.
 - Art and sound use a file type allowlist. New paths must be absent from
   **every** official base. The pack reader shares names across volumes,
   so two different payloads for one missing path stop the build.
@@ -132,7 +138,11 @@ The client can display additional official items. Do not bulk import its
 item table over the server baseline.
 
 The gameplay pack keeps the existing skill pages, combat data, effects,
-sound tables, progression, shops, character roster and routes. It takes
+sound tables, progression, shops, quests, character roster and routes.
+Quest IDs stay in the server's numbering. Effect tables retain the
+official rows and add missing weapon and shield codes. Each imported
+glow profile gets a separate number to preserve its thresholds, and
+each imported seal retains all its particle layers. The builder takes
 shared IDs from the official base by code and assigns extensions to absent
 codes. A split or merged skill family gets a separate group for each
 source family to preserve prerequisites. The offline report still flags

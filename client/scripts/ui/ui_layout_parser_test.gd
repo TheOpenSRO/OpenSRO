@@ -104,8 +104,8 @@ Section = Create,"0,0,0,0","0"
 	var both := UiLayoutParser.parse(guarded).get_section("Create")
 	_check(both.controls.size() == 4, "ifdef off: both branches + always + C read (got %d)" % both.controls.size())
 
-	# Newer archives guard additional party and quick-slot controls.
-	for path in ["ifparty", "ifpartyslot", "ifpartymatchreqjoin", "ifextquickslot", "ifextquickslotoption"]:
+	# Newer archives guard additional Help, party and quick-slot controls.
+	for path in ["ifgameguide", "ifparty", "ifpartyslot", "ifpartymatchreqjoin", "ifextquickslot", "ifextquickslotoption"]:
 		var file := "resinfo/%s.txt" % path
 		var normal := UiBuilder.parse_layout(file, guarded).get_section("Create")
 		_check(normal.controls.size() == 2 and normal.control_by_name.has("GDR_B"),
