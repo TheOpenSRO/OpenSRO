@@ -7,6 +7,7 @@ package session
 import (
 	"math"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -88,6 +89,25 @@ func sprintDestination(from, target world.Position, radii, limit float64) world.
 		return world.Position{X: target.X - ux*radii, Y: target.Y, Z: target.Z - uz*radii}
 	}
 	return world.Position{X: from.X + ux*limit, Y: from.Y + uy*limit, Z: from.Z + uz*limit}
+}
+
+// sprintTarget is the point a sprint at monster m is measured to (round 956,
+// OURS). A field monster's Y is its nest's 0 unless the record says it is
+// the surface the monster stands on (combat.Monster.HasHeight); the client
+// stands such a body on its own ground. Taken as a height, that 0 made the
+// line from a caster on high ground point almost straight down: the 3-D
+// distance was the caster's own height, beyond every sprint's limit, and
+// sprintDestination's far branch put the caster the limit's length DOWN that
+// line (a player's report at the bandits' den, ground about 1,386: a sprint
+// from a roof at wire height 1,514 was sent to 1,274, 240 lower and 2
+// units aside, through the roof). A monster without a height of its own is
+// taken at the caster's.
+func sprintTarget(from world.Position, m *combat.Monster) world.Position {
+	y := m.Y
+	if !m.HasHeight {
+		y = from.Y
+	}
+	return world.Position{X: m.X, Y: y, Z: m.Z}
 }
 
 // sprintLandingOnSurface puts a sprint's landing on the walkable surface

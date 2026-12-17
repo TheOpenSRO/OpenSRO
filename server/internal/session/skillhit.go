@@ -361,7 +361,7 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 	// the same context the blow resolves in, and EngageSkill applies it
 	// (0x593540) before Skill_ApplyEffectsAndNotify.
 	if limit, ok := sprintLimit(castRow); ok {
-		dest := sprintDestination(attacker.Pos, world.Position{X: primary.X, Y: primary.Y, Z: primary.Z},
+		dest := sprintDestination(attacker.Pos, sprintTarget(attacker.Pos, &primary),
 			float64(combat.PlayerBCRadius+primary.BCRadius), limit)
 		dest = sprintLandingOnSurface(attacker.Zone, dest)
 		landing, region, ix, iy, iz := truncatedLanding(attacker.Zone, dest)
