@@ -158,6 +158,10 @@ ambiguous groups. Review the three files generated alongside this pack.
 - `summons.csv` records changed command blocks. Only the model references
   in the summon tuples may change in the database. Spawn counts stay local.
 
+The gameplay pack uses the three-category pickup pet layout from the
+legacy Media archive. The builder rejects layouts with overlapping
+exclusion or auto-move controls. The pickup flags remain unchanged.
+
 The gameplay pack also includes the complete quest detail layout, with
 the paper, title and drag area. To use the English reward descriptions
 paired with the server, add `-quest-dir "$PRIVATE/staged/quests"` to the

@@ -71,6 +71,9 @@ func runtimePack(legacy, official, dest, trial string, layers, gameplay bool, in
 			}
 		}
 		if gameplay {
+			if err := writePetSetup(w, overlay{src}); err != nil {
+				return err
+			}
 			if err := writeQuestLayout(w, overlay{src}); err != nil {
 				return err
 			}
