@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
 )
 
 // A rehearsal is never itself mounted. Recheck both archive sets and
@@ -57,12 +58,19 @@ func runtimePack(legacy, official, dest, trial string, layers, gameplay bool, in
 	if !layers && len(src.Layers()) != 1 {
 		return fmt.Errorf("use a base-only legacy directory or rehearse with -legacy-packs")
 	}
+	var quests *quest.Catalog
+	if questDir != "" {
+		quests, err = quest.LoadDir(questDir)
+		if err != nil {
+			return err
+		}
+	}
 	out := filepath.Join(dest, "private-runtime.pk3")
 	res, err := assetfs.WritePack(out, assetfs.DefaultPolicy(), 0, true, func(w *assetfs.PackWriter) error {
 		if err := runtimeItems(w, pilot, src, media); err != nil {
 			return err
 		}
-		if err := runtimeText(w, src, media, questDir); err != nil {
+		if err := runtimeText(w, src, media, quests); err != nil {
 			return err
 		}
 		if introPrefix != "" {
@@ -71,6 +79,9 @@ func runtimePack(legacy, official, dest, trial string, layers, gameplay bool, in
 			}
 		}
 		if gameplay {
+			if err := writeMaps(w, overlay{src}, overlay{media}, quests); err != nil {
+				return err
+			}
 			if err := writeQuestLayout(w, overlay{src}); err != nil {
 				return err
 			}

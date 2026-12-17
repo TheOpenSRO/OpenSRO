@@ -2673,12 +2673,12 @@ func _focus_named(area: String, rx: int, ry: int, px: int, py: int) -> void:
 	if mp.map_id > 2000:
 		if _mode != MODE_DUNGEON or _dungeon_map == null or _dungeon_map.id != mp.map_id:
 			show_dungeon(mp.map_id)
-	elif mp.map_id == 0:
-		var world := _table.world()
-		if world == null:
+	else:
+		var world := _table.by_id(mp.map_id)
+		if not _quest_world(world):
 			return
 		_show_map(world)
-		at = Vector2((rx - world.region_left) * 32 + px, (world.region_top - ry) * 32 + py)
+		at = _quest_pixel(world, Vector2i(rx, ry), Vector2i(px, py))
 	_scroll_to_point(at, mp.map_id)
 
 func _scroll_to_point(at: Vector2, map_id: int) -> void:
@@ -2688,18 +2688,25 @@ func _scroll_to_point(at: Vector2, map_id: int) -> void:
 	_refresh_tiles()
 	_place_marker()
 
-## 0x619ae0: a 32x32 sign on map `area` -- the world's at (x - left) * 32 +
-## px, (top - y) * 32 + py, another's at (px, py).
+## The main grid and separate field grids each have their own origin.
+## A dungeon already supplies absolute pixels in its floor.
+static func _quest_world(info: WorldmapInfoReader.MapInfo) -> bool:
+	return info != null and info.type == WorldmapInfoReader.TYPE_WORLD and info.is_tiled()
+
+static func _quest_pixel(world: WorldmapInfoReader.MapInfo, region: Vector2i, pos: Vector2i) -> Vector2:
+	var step := Vector2i(maxi(world.regions_per_tile.x, 1), maxi(world.regions_per_tile.y, 1))
+	var offset := Vector2(region.x - world.region_left, world.region_top - region.y)
+	return offset * Vector2(world.texture_size) / Vector2(step) + Vector2(pos)
+
+## 0x619ae0: a 32x32 sign at the same point the map focuses on.
 func _add_quest_sign(ddj: String, region: Vector2i, pos: Vector2i, area: String, text: String) -> void:
 	var mp := quest_guide.map_named(area) if quest_guide != null else null
 	if mp == null or _table == null:
 		return
 	var at := Vector2(pos)
-	if mp.map_id == 0:
-		var world := _table.world()
-		if world == null:
-			return
-		at = Vector2((region.x - world.region_left) * 32 + pos.x, (world.region_top - region.y) * 32 + pos.y)
+	var world := _table.by_id(mp.map_id)
+	if _quest_world(world):
+		at = _quest_pixel(world, region, pos)
 	var sign := TextureRect.new()
 	sign.name = "QuestSign%d" % _quest_sign_layer.get_child_count()
 	sign.texture = _builder.load_texture(ddj)
@@ -2785,10 +2792,9 @@ func _refresh_quest_marks() -> void:
 		id = _dungeon_map.id
 		tile = Vector2.ONE * _dungeon_map.tile_side()
 	elif _current != null:
-		# Round 850 (READ): 0x61e700 and 0x61e890 draw in mode 0 (+0x97d0,
-		# the world map) and mode 2 (a floor) only; a local map (mode 1)
-		# shows no quest mark, whatever its id.
-		if _mode == MODE_WORLD:
+		# Secondary field grids use the local navigation buttons but
+		# carry world markers. Town images still hide the marks.
+		if _mode == MODE_WORLD or _quest_world(_current):
 			id = _current.id
 		tile = Vector2(_current.texture_size)
 	for c in _quest_area_layer.get_children():

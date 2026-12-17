@@ -39,7 +39,7 @@ func (t *table) write(p *assetfs.PackWriter, name string) error {
 func main() {
 	legacy := flag.String("legacy", "", "old five-volume directory (read only)")
 	official := flag.String("official", "", "new five-volume directory (read only)")
-	questDir := flag.String("quest-dir", "", "match English quest descriptions to this gameplay rehearsal quest CSV directory")
+	questDir := flag.String("quest-dir", "", "match quest descriptions and map objectives to this gameplay rehearsal quest CSV directory")
 	introPrefix := flag.String("intro-prefix", "", "copy legacy intro scripts under this prefix in a private runtime pack")
 	gameplay := flag.Bool("gameplay", false, "also prepare remapped gameplay tables and a database rehearsal map for an isolated client")
 	runtimeFrom := flag.String("runtime-from", "", "build a private mixed-mode test pack from a full rehearsal")

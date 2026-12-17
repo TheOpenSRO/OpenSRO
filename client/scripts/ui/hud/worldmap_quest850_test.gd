@@ -56,6 +56,19 @@ func _run() -> void:
 # --- The ground click's rule (0x793a84..0x793ad8), no archive -------------------
 
 func _rule() -> void:
+	var field := WorldmapInfoReader.MapInfo.new()
+	field.id = 42
+	field.type = WorldmapInfoReader.TYPE_WORLD
+	field.addr = "test_grid_"
+	field.region_left = 20
+	field.region_top = 90
+	field.regions_per_tile = Vector2i(4, 4)
+	field.texture_size = Vector2i(128, 128)
+	_check(HudWorldmap._quest_world(field), "a separate field grid can show quest marks")
+	_check(HudWorldmap._quest_pixel(field, Vector2i(23, 82), Vector2i(5, 7)) == Vector2(101, 263),
+		"the second grid has its own origin and includes the in-region offset")
+	field.type = 1
+	_check(not HudWorldmap._quest_world(field), "a town stays out of the field overlay")
 	var wm := HudWorldmap.new()
 	# A quest's map (or a press on the map) left auto-move off and the flag set.
 	wm._auto = false

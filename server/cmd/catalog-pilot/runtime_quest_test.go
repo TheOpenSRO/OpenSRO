@@ -35,7 +35,11 @@ func TestQuestLabels(t *testing.T) {
 		"textquest_otherstring.txt": "1\tDESC" + strings.Repeat("\t", 8) + "<sml2>Collect 20 stones<br>Reward 20 coins",
 		"textquest_speech&name.txt": "1\tPROGRESS" + strings.Repeat("\t", 8) + "Collect 20 stones (%d)",
 	}
-	labels, err := questEnglish(src, dir)
+	catalog, err := quest.LoadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels, err := questEnglish(src, catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
