@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.725** plus what is merged on `dev`; updated 2026-12-17.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.726** plus what is merged on `dev`; updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -78,7 +78,7 @@ The whole retail world streamed from your own Map.pk2, with click-to-walk travel
 | Trace (follow a player) | ✅ Supported | From the action window, a hotbar slot or the right-click player menu. Follows as the original server does: runs to just short of the player and keeps up, and stops when they die or move out of range, or when you sit, are stunned, trade, mount or click to walk |
 | Walk/run toggle and sitting | ✅ Supported | Walk/run, sit and stand through the action window and keys; a click while seated stands up first, as retail |
 | Movement animation | ✅ Supported | Retail blending: a run starts from its first frame and fades in, a stop lets the stride finish, 5 s battle stance, idle fidgets for players and NPCs, footprints in sand and snow |
-| Collision | 🟡 Partial | Terrain and buildings use the map's navigation mesh. Walks stop at walls and wandering monsters turn back. The client supports compound buildings and [closed doors in Forgotten World](docs/release_notes/v0.1.652.md). Server collision coverage remains incomplete. |
+| Collision | 🟡 Partial | Terrain and buildings use the map's navigation mesh. Walks stop at walls and wandering monsters turn back. A movement correction keeps you on the [road under the Karakoram arch](docs/release_notes/v0.1.726.md). The client supports compound buildings and [closed doors in Forgotten World](docs/release_notes/v0.1.652.md). Server collision coverage remains incomplete. |
 | Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | All Qin-Shi floors and Donwhang Cave load, with dungeon minimaps |
 | Instanced dungeons | 🟡 Partial | [Forgotten World](#events--special) creates private instances. Job Temple, Pharaoh's Tomb and the Medusa rooms remain closed. |
 | Town teleport gates | ✅ Supported | Destinations listed in the gate's talk box; fee charged |
