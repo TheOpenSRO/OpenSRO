@@ -78,6 +78,7 @@ var gender := ""
 var race := -1
 var body := ""
 var scale := DEFAULT_SCALE
+var spirit_skill := "" # active buff, independent of the equipped Spirit item
 var worn: Dictionary = {}
 var pluses: Dictionary = {}
 var own: Dictionary = {}
@@ -280,6 +281,7 @@ func copy() -> CharacterLook:
 	l.race = race
 	l.body = body
 	l.scale = scale
+	l.spirit_skill = spirit_skill
 	l.worn = worn.duplicate()
 	l.pluses = pluses.duplicate()
 	l.own = own.duplicate()
@@ -366,6 +368,8 @@ func items(drawable: Callable = Callable(), log_misses: bool = false) -> Array:
 		if o > 0 and o != id:
 			item["fx"] = o
 		out.append(item)
+	if spirit_skill != "":
+		out.append({"spirit_skill": spirit_skill})
 	return out
 
 ## The key a body's templates are asked for under (World3D's crowd kinds,
@@ -375,6 +379,8 @@ func kind(body_key: String) -> String:
 	var k := "%s|%s|%s" % [body_key, str(worn), str(pluses)]
 	if not own.is_empty():
 		k += "|fx" + str(own)
+	if spirit_skill != "":
+		k += "|spirit:" + spirit_skill
 	return k
 
 ## One line for the logs.

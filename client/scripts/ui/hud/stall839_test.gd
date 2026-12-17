@@ -147,6 +147,9 @@ func _run() -> void:
 		"0xB0B3: the visitor's window, its greeting and title")
 	_check((w.node("GDR_BTN_TRADINGSTATE") as BaseButton).disabled and (w.node("GDR_BTN_OWNERMSG") as BaseButton).disabled,
 		"a visitor's buttons off")
+	var caption := display.get_node("StallSlot4/Body/GDR_STALLSLOT_NAME") as Control
+	var title := caption as Label if caption is Label else caption.get_node_or_null("Text") as Label
+	_check(title != null and title.clip_text and title.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "long names stay inside the stall row")
 	var icon4 := display.get_node("StallSlot4/Body/GDR_STALLSLOT_ICON/ItemIcon") as TextureRect
 	_check(icon4 != null and is_equal_approx(icon4.self_modulate.a, 128.0 / 255.0) and icon4.modulate == Color.WHITE,
 		"modifying: a visitor's icons at alpha 0x80 (the icon's own, not its effects', round 843)")

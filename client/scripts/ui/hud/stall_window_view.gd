@@ -250,6 +250,8 @@ static func _draw_slots(panels, window: HudWindow, builder: UiBuilder, c: StallC
 			var nl := builder.set_static_text(name_n, panels.item_name(e.item.ref_item_id)) if name_n != null else null
 			if nl != null:
 				nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				nl.clip_text = true
+				nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			var al := builder.set_static_text(amount, "%d %s" % [e.count, unit]) if amount != null else null
 			if al != null:
 				al.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

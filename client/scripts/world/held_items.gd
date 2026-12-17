@@ -47,7 +47,7 @@ class_name HeldItems
 ##   (Condition_SkillCodeName / Condition_Skill slots 4/5, 0x4e92f0 /
 ##   0x4e8e20) sets / clears bit 0 of +0x768, "the weapon stays hidden": the
 ##   states' leave then keeps it hidden, and Rush shows it for its length.
-##   OpenSRO models no skill visual change (`weapon_hidden_by_change` false).
+##   Spirit looks omit held models in CharacterAppearance._resolve_wears.
 ## - op 1, a skill decoration (0xa4d660, 0xa534d0, 0xa53610, 0xa53dd0,
 ##   0xa54f00, 0xa557f0) by a byte of its skill data: not modelled (OPEN).
 ## - op 2, every animation started through CCObjCharacter slot 3/4 (slot 7,

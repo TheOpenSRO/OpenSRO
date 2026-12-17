@@ -357,7 +357,7 @@ func _build_store_money(opts: Dictionary) -> bool:
 	var name1 := _text("UIIT_STT_DEPOSITMONEY", "Deposit") if deposit else _text("UIIT_STT_WITHDRAWMONEY", "Taken")
 	if exchange:
 		name1 = _text("UIIT_STT_AMOUNT_MONEY", "Amount")
-	_static_text(_root.get_node_or_null("GDR_MBS_STATIC_NAME1"), name1)
+	_money_caption(name1)
 	# 8, 9 and 2 by the purpose; 4, "Unit" (+0x88c), by both openers right
 	# after 0x63bc80(2) (0x6b28a8..0x6b28b3, READ round 726 review). Round
 	# 834, purpose 8 (exchange_boxes.md C): 8 and 9 by the purpose, 11 (the
@@ -372,6 +372,7 @@ func _build_store_money(opts: Dictionary) -> bool:
 		if n != null:
 			n.visible = false
 	_count_edit = _root.get_node_or_null("GDR_MBS_EDIT_AMOUNT") as LineEdit
+	_fit_amount_unit()
 	if _count_edit != null:
 		# The purpose strips the edit's own art (message_box.md): the ClientRect
 		# insets stay, the picture goes.
@@ -421,7 +422,7 @@ func _build_exchange_item(opts: Dictionary) -> bool:
 		return false
 	add_child(_root)
 	_icon(_root.get_node_or_null("GDR_MBS_STATIC_ICON"), opts.get("icon"))
-	_static_text(_root.get_node_or_null("GDR_MBS_STATIC_NAME1"), String(opts.get("name", "")))
+	_money_caption(String(opts.get("name", "")))
 	_static_text(_root.get_node_or_null("GDR_MBS_STATIC_PRICE"), "")
 	var stack := int(opts.get("stack", 0))
 	var hide_list := ["GDR_MBS_BTN_MILEAGEINPUT", "GDR_MBS_EDIT_MILEAGE", "GDR_MBS_STATIC_MILEAGE", "GDR_MBS_STATIC_NAME2"]
@@ -432,6 +433,7 @@ func _build_exchange_item(opts: Dictionary) -> bool:
 		if n != null:
 			n.visible = false
 	_count_edit = _root.get_node_or_null("GDR_MBS_EDIT_AMOUNT") as LineEdit
+	_fit_amount_unit()
 	min_count = 0
 	if stack > 0:
 		max_count = stack
@@ -484,7 +486,7 @@ func _build_stall(opts: Dictionary) -> bool:
 		return false
 	add_child(_root)
 	_icon(_root.get_node_or_null("GDR_MBS_STATIC_ICON"), opts.get("icon"))
-	_static_text(_root.get_node_or_null("GDR_MBS_STATIC_NAME1"), String(opts.get("name", "")))
+	_money_caption(String(opts.get("name", "")))
 	for hidden in ["GDR_MBS_STATIC_NAME2", "GDR_MBS_STATIC_PRICE"]:
 		var n := _root.get_node_or_null(hidden) as CanvasItem
 		if n != null:
@@ -494,6 +496,7 @@ func _build_stall(opts: Dictionary) -> bool:
 	max_count = stack
 	count = stack
 	_count_edit = _root.get_node_or_null("GDR_MBS_EDIT_AMOUNT") as LineEdit
+	_fit_amount_unit()
 	_wire_count(_count_edit)
 	if buy and _count_edit != null:
 		_readonly(_count_edit)
@@ -634,6 +637,30 @@ func _place(n: Control, r: Rect2) -> void:
 	n.custom_minimum_size = Vector2.ZERO
 	n.position = r.position
 	n.size = r.size
+
+## The iSRO money dialog uses NAME for the field called NAME1 in the older layout.
+func _money_caption(text: String) -> void:
+	var field := _root.get_node_or_null("GDR_MBS_STATIC_NAME1") as Control
+	if field == null:
+		field = _root.get_node_or_null("GDR_MBS_STATIC_NAME") as Control
+	if field == null:
+		return
+	var caption := _builder.set_static_text(field, text)
+	if caption != null:
+		caption.clip_text = true
+		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+func _fit_amount_unit() -> void:
+	var unit := _root.get_node_or_null("GDR_MBS_STATIC_AMOUNT") as Control
+	var ok := _root.get_node_or_null("GDR_MBS_BTN_OK") as Control
+	if _count_edit == null or unit == null or ok == null or not unit.visible:
+		return
+	var left := _count_edit.position.x + _count_edit.size.x + 2.0
+	if unit.position.x < left and ok.position.x > left:
+		var rect := Rect2(left, unit.position.y, ok.position.x - left, unit.size.y)
+		unit.set_meta(UiBuilder.AUTHORED_RECT_META, rect)
+		unit.position = rect.position
+		unit.size = rect.size
 
 func _static_text(n: Node, text: String) -> void:
 	if n is Control and _builder != null:

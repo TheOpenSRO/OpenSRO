@@ -69,7 +69,7 @@ func _packet(op: int, data: PackedByteArray) -> Packet:
 	p.data = data
 	return p
 
-## Round 824: a guild with a crest gets its 16 x 16 quad 20 px left of the
+## Draw the 16 x 16 source at one em, four logical pixels from the
 ## line's text item (FUN_009dea30 0x9df370..; World3D._fit_guild_crest).
 func _crest_check(world: Node, plate: Label3D, body: Node3D) -> void:
 	var nc = root.get_node_or_null("NetClient")
@@ -96,10 +96,17 @@ func _crest_check(world: Node, plate: Label3D, body: Node3D) -> void:
 		var fk := FontOversampling.factor()
 		var font: Font = g.font if g.font != null else ThemeDB.fallback_font
 		var text_w := font.get_string_size(g.text, HORIZONTAL_ALIGNMENT_LEFT, -1, g.font_size).x
-		var cx := crest.offset.x * fk
-		var want := -text_w * 0.5 - 1.0 * fk - 12.0 * fk
-		_check(is_equal_approx(cx, want) and is_equal_approx(crest.pixel_size, g.pixel_size * fk),
-			"its centre 12 px left of the item's left edge (-(w+2)/2): %.2f, want %.2f" % [cx, want])
+		var side := float(g.font_size)
+		var cx := crest.offset.x * crest.pixel_size / g.pixel_size
+		var want := -text_w * 0.5 - 5.0 * fk - side * 0.5
+		_check(is_equal_approx(cx, want) and is_equal_approx(crest.pixel_size * 16, g.pixel_size * side),
+			"crest matches the guild font and keeps the text gap")
+		var union := Sprite3D.new()
+		union.texture = crest.texture
+		world.call("_fit_crest_sprite", g, union, 1)
+		_check(is_equal_approx(crest.offset.x - union.offset.x, 16.0) and crest.offset.y == union.offset.y and crest.pixel_size == union.pixel_size,
+			"guild and union share one continuous badge")
+		union.free()
 	world.call("_apply_guild_line", plate, body, {"guild_name": "Verizon", "nickname": ""}, UserSpawnNet.JOB_STATE_NONE, false, false)
 	var plain := body.get_node_or_null("GuildLine") as Label3D
 	_check(plain != null and plain.get_node_or_null("GuildCrest") == null, "a guild with no crest has none")

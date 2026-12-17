@@ -167,7 +167,37 @@ func _test_default_wear() -> void:
 	_check(dw.wear_for(CharCatalog.RACE_CHINA, false, [], false, 0x023E).is_empty(), "a dress's Slot covers mail and pants: none (FUN_00a5e010)")
 	_check(dw.wear_for(CharCatalog.RACE_CHINA, false, [], false, 0x0A01).size() == 2, "a hat's covers neither: both")
 
+func _test_spirit() -> void:
+	var a := CharacterAppearance.new()
+	var code := "SKILL_MALL_NASRUN_ECCENTRICDEMON_01"
+	var lines := PackedStringArray()
+	for mask in [2561, 516, 1850]:
+		var cols := row(mask, 3, 0, 0, mask, 512, 2, 60, code).split("\t")
+		cols[18] = "avatar_nasrun2"
+		cols[19] = "man%d.bsr" % mask
+		cols[20] = "woman%d.bsr" % mask
+		lines.append("\t".join(cols))
+	a.visual_change = CharacterVisualChange.from_text("\n".join(lines))
+	_check(a.visual_change.spirit_group("SKILL_OTHER") == "", "ordinary skills do not transform")
+	_check(a.visual_change.spirit_group(code) == "avatar_nasrun2", "the table selects the stance")
+	a._items[10] = {"models": PackedStringArray(["blade.bsr"]), "type_ids": PackedInt32Array([3, 1, 6, 3]), "code": "SWORD"}
+	var look := CharacterLook.new()
+	look.worn[6] = 10
+	var original := look.kind("test")
+	look.spirit_skill = code
+	_check(look.copy().kind("test") == look.kind("test") and original != look.kind("test"), "transformed looks have their own templates")
+	for woman in [false, true]:
+		var result := a._resolve_wears(look.items(), woman, false)
+		_check(result[0].size() == 3 and result[1] == 3 and result[2] == "avatar_nasrun2", "three pieces hide the weapon but keep its combat kind")
+		var prefix := "woman" if woman else "man"
+		for piece in result[0]:
+			_check(piece["models"][0] == prefix + str(piece["vis_slot"]) + ".bsr", "each piece uses its own model for this body")
+	look.spirit_skill = ""
+	var normal := a._resolve_wears(look.items(), false, false)
+	_check(normal[0].size() == 1 and normal[0][0]["id"] == 10 and normal[2] == "" and look.kind("test") == original, "expiry restores the ordinary equipment")
+
 func _init() -> void:
+	_test_spirit()
 	_test_table()
 	_test_arbitration()
 	_test_appearance()

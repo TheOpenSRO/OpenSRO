@@ -1386,6 +1386,7 @@ func _other_look(character_id: int) -> CharacterLook:
 	var look: CharacterLook = _other_looks.get(character_id)
 	if look == null:
 		look = CharacterLook.new()
+		look.spirit_skill = _active_spirit(character_id)
 		_other_looks[character_id] = look
 	return look
 
@@ -10444,8 +10445,7 @@ func _job_plate_decor(label: Label3D, holder: Node3D, job_state: int, job_level:
 ##   GUILD_LINE_COLOUR; all recoloured when the own line or the union
 ##   changes (_recolour_guild_lines, the original's FUN_009a4450);
 ## - the option byte that also gates it (FUN_004f9d00()+0x10) is OPEN: on;
-## - round 824: the crest drawn left of it (_fit_guild_crest; the entry's
-##   guild texture +0x34 -- the union's +0x38 is OPEN, no unions).
+## - the guild and union crests sit together left of the guild text.
 const GUILD_LINE_RAISE_PX := 20.0
 ## Round 823, OURS: the guild line has no box (retail's has one; see above).
 const GUILD_LINE_BOX := false
@@ -10512,7 +10512,7 @@ func _apply_guild_line(label: Label3D, holder: Node3D, line: Dictionary, job_sta
 		s.render_priority = g.render_priority
 		s.layers = OverlayView.BIT
 		g.add_child(s)
-	# Round 844: the union's crest (+0x38), 36 px left of the guild text.
+	# The union crest is the left half of the combined badge.
 	var ucrest := NetClient.crest_cache.union_texture_for(String(line.get("guild_name", "")))
 	if ucrest != null:
 		var us := Sprite3D.new()
@@ -10541,29 +10541,16 @@ func _layout_guild_line(label: Label3D, holder: Node3D) -> void:
 	_fit_monster_name_box(g)
 	_fit_guild_crest(g)
 
-## Round 824: the guild's crest beside its line. READ (GlobalDataManager::
-## FUN_009dea30, 0x9df370..0x9df4ad): with the crest cache entry's guild
-## texture (+0x34) set, a 16 x 16 quad (0xe1b8e0 = 16.0) whose left edge is
-## the guild text item's left less 20.0 (0xe1b830) and whose top is the item's
-## top (both from FUN_008b2d30, the item's top-left; 0x9df390). The item is
-## drawn centred on its point (FUN_008b4d90: x - w/2, y - h/2), w the text's
-## width + 2 and h 14 (round 817: the box fills 1 px around the item). In the
-## line's font pixels (y up): the item's left is -(text + 2)/2, its top 1 px
-## under the box's (NamePlates.box_rect). The union's crest (+0x38, 36 px
-## left) is OPEN: OpenSRO has no unions.
-const GUILD_CREST_PX := 16.0
-const GUILD_CREST_LEFT_PX := 20.0
+## Retail uses two 16 px quads starting 36 and 20 px left of the
+## text item (0x9df370, 0x9df4ad). On our unboxed guild line fit each
+## texture to one em. Keep the four pixel gap and no seam between halves.
+const CREST_GAP := 4.0
 
 func _fit_guild_crest(g: Label3D) -> void:
-	# Round 844: the union's crest, the same quad 36 px left (0x9df4ad..
-	# 0x9df5ea: 0xde3048 = 36.0 in place of 20.0).
-	for pair in [["GuildCrest", GUILD_CREST_LEFT_PX], ["UnionCrest", UNION_CREST_LEFT_PX]]:
-		_fit_crest_sprite(g, g.get_node_or_null(String(pair[0])) as Sprite3D, float(pair[1]))
+	_fit_crest_sprite(g, g.get_node_or_null("GuildCrest") as Sprite3D, 0)
+	_fit_crest_sprite(g, g.get_node_or_null("UnionCrest") as Sprite3D, 1)
 
-## Round 844: UnionCrest's offset (READ: 0xde3048 = 36.0).
-const UNION_CREST_LEFT_PX := 36.0
-
-func _fit_crest_sprite(g: Label3D, s: Sprite3D, left_px: float) -> void:
+func _fit_crest_sprite(g: Label3D, s: Sprite3D, index: int) -> void:
 	if s == null:
 		return
 	var fk := _plate_fk(g)
@@ -10572,11 +10559,13 @@ func _fit_crest_sprite(g: Label3D, s: Sprite3D, left_px: float) -> void:
 	var r := NamePlates.box_rect(g)
 	var item_left := g.offset.x - text_w * 0.5 - 1.0 * fk
 	var item_top := r.position.y + r.size.y * 0.5 - NamePlates.BOX_OVER_CELL_PX * fk
-	var centre := Vector2(item_left - (left_px - GUILD_CREST_PX * 0.5) * fk,
-		item_top - GUILD_CREST_PX * 0.5 * fk)
-	# The 16 texels at 16 font pixels: the sprite's pixel is fk of the line's.
-	s.pixel_size = g.pixel_size * fk
-	s.offset = centre / fk
+	var side := float(g.font_size)
+	var centre := Vector2(item_left - CREST_GAP * fk - side * (index + 0.5),
+		item_top - (NamePlates.BOX_HEIGHT_PX * 0.5 - NamePlates.BOX_OVER_CELL_PX) * fk)
+	var scale_px := side / s.texture.get_width()
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	s.pixel_size = g.pixel_size * scale_px
+	s.offset = centre / scale_px
 	s.visible = g.text != ""
 
 ## A guild's crest came, changed or went (CrestCache.changed): every line of
@@ -13730,9 +13719,14 @@ func _hinted_animation_path(paths: Array, action_type: int) -> String:
 				return path
 	return ""
 
-## The animation group the weapon in a set of equipped items selects on a
-## body (BodyAnimations.group_for_weapon: the client's switch, the fortress
-## weapon by the body's race).
+## Spirit stances take precedence over the equipped weapon.
+func _look_group(look: CharacterLook, body: String) -> String:
+	if look.spirit_skill != "" and _appearance != null and _appearance.visual_change != null:
+		var group := _appearance.visual_change.spirit_group(look.spirit_skill)
+		if group != "":
+			return group
+	return _weapon_group_for(look.worn, body)
+
 func _weapon_group_for(equipped: Dictionary, body: String = "") -> String:
 	var weapon_id: int = int(equipped.get(EquipmentNet.SLOT_WEAPON, 0))
 	if weapon_id == 0:
@@ -13938,6 +13932,7 @@ func _apply_player_equipment_visual(equipped: Dictionary) -> void:
 	# the look (_player_look, CharacterLook.from_equipment).
 	_player_models_last = CharacterLook.models_of(NetClient.last_equipment_instances)
 	var look := _player_look(equipped)
+	look.spirit_skill = _active_spirit(_own_id())
 	equipped = look.worn
 	var gender := DEFAULT_GENDER
 	var ref_obj_id := 0
@@ -14016,7 +14011,7 @@ func _apply_player_equipment_visual(equipped: Dictionary) -> void:
 	_player_scale = scale
 	_apply_player_race()
 	var group_before := _player_anim_group()
-	_player_weapon_group = _weapon_group_for(equipped, body)
+	_player_weapon_group = _look_group(look, body)
 	# Round 831 (READ, RefreshAnimationGroup 0xa5bd10): a new group leaves and
 	# re-enters the live states, and the idle replays its loop from its first
 	# frame even when the new group's clip is the one already playing (the
@@ -14093,7 +14088,7 @@ func _refresh_paper_doll(look: CharacterLook, body: String) -> void:
 	# posed every physics frame by _tick_idle_animations, and the doll's
 	# SubViewport (UPDATE_ALWAYS) shows it. A stale entry from a previous
 	# equipment change is dropped there when its skeleton is freed.
-	var idle := _body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _weapon_group_for(look.worn, body))
+	var idle := _body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _look_group(look, body))
 	if idle != null and _frame_count(idle) > 1:
 		Skeleton3DBuilder.apply_ban_pose_at(doll_skeleton, idle, 0.0, true)
 		_animated.append([doll_skeleton, idle, _frame_count(idle), 0.0, true, _idle_anim_time, null])
@@ -14118,12 +14113,12 @@ func _refresh_player_portrait(skel: Skeleton3D, look: CharacterLook, body: Strin
 	# particle effects do not -- a duplicated EfpEffect has no simulation,
 	# and a picture rendered once would hold one still frame of them (OURS).
 	EquipGlow.strip_particles(copy)
-	var pose := _body_animation_for(body, PlayerPortrait.ANI_POSE, _weapon_group_for(look.worn, body))
+	var pose := _body_animation_for(body, PlayerPortrait.ANI_POSE, _look_group(look, body))
 	_hud_player_info.set_portrait(copy, pose)
 	var p := _hud_player_info.portrait()
 	var view := _hud_player_info.portrait_view()
 	print("World3D: portrait dressed (%s, pose %s, %d us, %d material(s) left as they were; buffer %s for a picture of %s screen pixels)" % [
-		body, _body_animation_path(body, PlayerPortrait.ANI_POSE, _weapon_group_for(look.worn, body)),
+		body, _body_animation_path(body, PlayerPortrait.ANI_POSE, _look_group(look, body)),
 		p.last_build_usec if p != null else -1, p.unmapped_materials if p != null else -1,
 		p.size if p != null else Vector2i.ZERO,
 		ViewportPixels.physical_size(view) if view != null and view.is_inside_tree() else Vector2i.ZERO])
@@ -26666,7 +26661,7 @@ func _ghost_other_now(character_id: int) -> void:
 			_ghost_refused[character_id] = true
 			_page_unwait(character_id)
 		return
-	var group := _weapon_group_for(look.worn, body)
+	var group := _look_group(look, body)
 	var moving := bool(_ghost_moving.get(character_id, false))
 	var action := BsrReader.AnimationEntry.TYPE_STAND
 	if _other_seated.has(character_id):
@@ -27248,7 +27243,7 @@ func _dress_other(character_id: int) -> void:
 		# in the bind pose, arms out, which no character in the game does.
 		body = String(skeleton.get_meta("body", body))
 		node.set_meta("body", body)
-		var group := _weapon_group_for(equipped, body)
+		var group := _look_group(look, body)
 		# Seated while they waited (a Seated tail, a 0x30bf): the sitting
 		# loop without the sit-down clip, as _spawn_result_others seats a
 		# body drawn at once (round 607).
@@ -27412,7 +27407,7 @@ func _replace_plate_and_click(node: Node3D, top: float) -> void:
 			if rid >= 0 and _rider_plate_y.has(rid):
 				_rider_plate_y[rid] = y
 			else:
-				_set_plate_y(node, c as Label3D, y * BerserkLook.scale_of(node))
+				_set_plate_y(node, c as Label3D, _unmounted_plate_y(node, y, BerserkLook.scale_of(node)))
 		elif c is StaticBody3D and String(c.name) == "PlayerClickBody":
 			for cs in c.get_children():
 				if cs is CollisionShape3D and (cs as CollisionShape3D).shape is CapsuleShape3D:
@@ -27679,7 +27674,7 @@ func _redress_other(character_id: int) -> void:
 	# only if it is one of the ten.
 	CharacterBlobs.refresh_detail(node)
 	body = String(skeleton.get_meta("body", body))
-	var group := _weapon_group_for(equipped, body)
+	var group := _look_group(look, body)
 	var moving := bool(gait.get("moving", false))
 	var sitting := bool(gait.get("sitting", false))
 	var regrouped := group != String(gait.get("group", "")) or body != String(gait.get("body", ""))
@@ -27725,6 +27720,7 @@ func _redress_other(character_id: int) -> void:
 			_set_other_gait(character_id, true)
 	node.remove_meta(CharacterLight.META_VALUE)
 	_light_character(node)
+	_berserk_plate_height(node, BerserkLook.scale_of(node))
 
 ## Round 831: every clip entry of `old` in _animated (its loop, a one-shot
 ## and the loop it resumes) now drives `fresh`, its clip, phase and start
@@ -28994,7 +28990,7 @@ func _skin_preview_body(ref_obj_id: int, scale: int, keep_gear: bool) -> Skeleto
 	var skel := _build_assembled_character(look, body)
 	if skel == null:
 		return null
-	var idle := _body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _weapon_group_for(look.worn, body))
+	var idle := _body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _look_group(look, body))
 	if idle != null and _frame_count(idle) > 1:
 		Skeleton3DBuilder.apply_ban_pose_at(skel, idle, 0.0, true)
 		_animated.append([skel, idle, _frame_count(idle), 0.0, true, _idle_anim_time, null])
@@ -38598,11 +38594,33 @@ func _qa_pelvis_height() -> String:
 	var at := _player_skeleton.global_transform * _player_skeleton.get_bone_global_pose(bone)
 	return "%.2f" % (at.origin.y - player.global_position.y)
 
-## A buff began (OpBuffStart, round 617). Only its run speed is applied here
-## -- the icon is round 618's buff bar and the aura round 619's -- and only
-## for this player (SelfCast.claims_start). runSpeed is the owner's new run
-## speed in the units _move_speed moves by (characterdata Speed2, the same
-## number the server moves the character by); 0 means unchanged.
+## Use the live roster for a fresh spawn, a replay or a token replacement.
+## Equipping a Spirit alone does not transform its wearer.
+func _active_spirit(uid: int) -> String:
+	if uid <= 0 or _appearance == null or _appearance.visual_change == null:
+		return ""
+	var key := _fx_owner_key(uid, SkillNet.OWNER_CHARACTER)
+	for buff in NetClient.buff_roster.starts_of(key, Time.get_ticks_msec()):
+		var code := _skill_basic_code(buff.skill_id)
+		if _appearance.visual_change.spirit_group(code) != "":
+			return code
+	return ""
+
+func _refresh_spirit(uid: int) -> void:
+	var own := uid == _own_id()
+	var look: CharacterLook = _player_look_last if own else _other_looks.get(uid)
+	if look == null:
+		return
+	var skill := _active_spirit(uid)
+	if skill == look.spirit_skill:
+		return
+	if own:
+		_apply_player_equipment_visual(_player_equipped_last)
+	else:
+		look.spirit_skill = skill
+		_redress_other(uid)
+
+## OpBuffStart updates speed, the active outfit and the visible effects.
 func _on_buff_started(start: SkillNet.BuffStart) -> void:
 	_sync_own_id()
 	var mine := _self_cast.claims_start(start.owner_id, start.owner_kind, start.skill_id, start.token, _other_bodies, Time.get_ticks_msec())
@@ -38613,6 +38631,8 @@ func _on_buff_started(start: SkillNet.BuffStart) -> void:
 	elif start.owner_kind == SkillNet.OWNER_CHARACTER:
 		_note_other_speed(start.owner_id, start.run_speed)
 	_target_buff_book.start(_fx_owner_key(start.owner_id, start.owner_kind), start.token, start.skill_id)
+	if start.owner_kind == SkillNet.OWNER_CHARACTER:
+		_refresh_spirit(start.owner_id)
 	_fx_on_buff_started(start)
 
 ## Buffs ended (OpBuffEnd, round 617): this player's run speed, as for a start.
@@ -38627,6 +38647,8 @@ func _on_buff_ended(ended: SkillNet.BuffEnd) -> void:
 		_note_other_speed(ended.owner_id, ended.run_speed)
 	_target_buff_book.end(_fx_owner_key(ended.owner_id, ended.owner_kind), ended.tokens)
 	_fx_on_buff_ended(ended)
+	if ended.owner_kind == SkillNet.OWNER_CHARACTER:
+		_refresh_spirit(ended.owner_id)
 
 ## OpSelfId arrived (round 617's review): this player's own id, for the buff
 ## and move handlers and the sit state alike.
@@ -41681,7 +41703,7 @@ func _exchange_portraits(partner_id: int) -> void:
 		return
 	var light: Array = _portrait_zone_light if _portrait_zone_light.size() == 2 else []
 	if _player_skeleton != null and is_instance_valid(_player_skeleton):
-		var group := _weapon_group_for(_player_look_last.worn, _player_body)
+		var group := _look_group(_player_look_last, _player_body)
 		_hud_panels.set_exchange_portrait(true, _exchange_body_copy(_player_skeleton),
 			_body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_STAND, group), light)
 	var node = _other_bodies.get(partner_id)
@@ -41703,7 +41725,7 @@ func _exchange_portraits(partner_id: int) -> void:
 		var built := _build_assembled_character(look, body)
 		if built != null:
 			_hud_panels.set_exchange_portrait(false, built,
-				_body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _weapon_group_for(look.worn, body)), light)
+				_body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _look_group(look, body)), light)
 
 ## A copy of a dressed body for a picture, as the player block's portrait
 ## takes one (_refresh_player_portrait): its cloth back on its own skin and
@@ -43040,7 +43062,7 @@ func _raise_rider_plate(rider: int, mount: Node3D, on: bool) -> void:
 			_rider_plate_y[rider] = float(plate.get_meta(PLATE_REST_Y, y))
 		y = maxf(_cos_plate_height(mount) + COS_RIDER_PLATE_RAISE, _cos_seat_height(mount) + COS_SEATED_PLATE)
 	elif _rider_plate_y.has(rider):
-		y = float(_rider_plate_y[rider]) * BerserkLook.scale_of(root)
+		y = _unmounted_plate_y(root, float(_rider_plate_y[rider]), BerserkLook.scale_of(root))
 		_rider_plate_y.erase(rider)
 	_set_plate_y(root, plate, y)
 
@@ -43048,7 +43070,14 @@ const PLATE_REST_Y := &"character_plate_rest_y"
 
 func _init_character_plate(host: Node3D, plate: Label3D) -> void:
 	plate.set_meta(PLATE_REST_Y, plate.position.y)
-	plate.position.y *= BerserkLook.scale_of(host)
+	plate.position.y = _unmounted_plate_y(host, plate.position.y, BerserkLook.scale_of(host))
+
+## The floating Spirit idle rises above the skeleton's bind-pose bounds.
+## Reserve room for its highest frame without bobbing the text every frame.
+func _unmounted_plate_y(host: Node3D, rest: float, size: float) -> float:
+	var look: CharacterLook = _player_look_last if host == player else _other_looks.get(int(host.get_meta("character_id", -1)))
+	var floating := look != null and look.spirit_skill != ""
+	return rest * size * (1.32 if floating else 1.0)
 
 ## Follow the skeleton's interpolation, including the last shrinking frame.
 ## Mounted plates keep their seat anchor until the rider dismounts.
@@ -43059,7 +43088,7 @@ func _berserk_plate_height(host: Node3D, size: float) -> void:
 	var uid := _own_id() if host == player else int(host.get_meta("character_id", -1))
 	if _rider_plate_y.has(uid):
 		return
-	_set_plate_y(host, plate, float(plate.get_meta(PLATE_REST_Y)) * size)
+	_set_plate_y(host, plate, _unmounted_plate_y(host, float(plate.get_meta(PLATE_REST_Y)), size))
 
 ## Round 808: a plate's height, with the job mark and title beside it. On
 ## another player they are the body's children, not the plate's

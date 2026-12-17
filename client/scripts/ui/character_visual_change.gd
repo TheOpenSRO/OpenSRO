@@ -43,8 +43,8 @@ class_name CharacterVisualChange
 ## ConditionID-1 row (none MEASURED among the armour the table names, but a
 ## cash or bionic word has none) is kept as a visual that covers nothing, as
 ## this client drew it before -- whether retail draws it is OPEN; the
-## ConditionID 3/5/7 rows are not attached (their triggers are OPEN, 6.2's
-## OPEN list); the animation group (6.5) is not applied.
+## Spirit skill rows (condition 3) supply their own animation group.
+## Other skill/state conditions and conditions 5/7 remain open.
 
 const PATH := "server_dep\\silkroad\\textdata\\charactervisualchange.txt"
 
@@ -107,6 +107,7 @@ class Row:
 
 ## Every Service-1 row in file order.
 var rows: Array[Row] = []
+var _spirits := {}      # active skill code -> all matching model rows
 var _items := {}        # TypeID word -> first ConditionID-1 row
 var _avatars := {}      # "word|param7" -> first ConditionID-2 row
 var _add_attach := {}   # item code name (upper case) -> first ConditionID-4 row
@@ -170,10 +171,24 @@ func parse_into(data) -> void:
 				var key := "%d|%d" % [r.pram1, r.pram2]
 				if not _avatars.has(key):
 					_avatars[key] = r
+			CONDITION_SKILL:
+				var skill := r.str_pram1.to_upper()
+				if skill.begins_with("SKILL_") and r.animation.begins_with("avatar_nasrun") and (r.bsr_man != "" or r.bsr_woman != ""):
+					if not _spirits.has(skill):
+						_spirits[skill] = []
+					_spirits[skill].append(r)
 			CONDITION_ADD_ATTACH:
 				var code := r.str_pram1.to_upper()
 				if code != "" and not _add_attach.has(code):
 					_add_attach[code] = r
+
+## The hat, shoulders and suit are separate attachments for one buff.
+func spirit_rows(skill: String) -> Array:
+	return _spirits.get(skill.to_upper(), [])
+
+func spirit_group(skill: String) -> String:
+	var pieces := spirit_rows(skill)
+	return "" if pieces.is_empty() else pieces[0].animation
 
 static func _num(t: String) -> int:
 	t = t.strip_edges()
@@ -274,4 +289,7 @@ func visual_for(word: int, param7: int) -> Dictionary:
 		if is_avatar_word(word):
 			return {}
 		return {"priority": UNLISTED_PRIORITY, "slot": 0, "overlap": 0, "group": 0, "row": null}
+	return visual_of_row(r)
+
+static func visual_of_row(r: Row) -> Dictionary:
 	return {"priority": r.priority, "slot": r.slot, "overlap": r.overlap, "group": r.group, "row": r}

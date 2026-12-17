@@ -58,7 +58,7 @@ class_name CharacterAppearance
 ## charactervisualchange arbitration -- an avatar is drawn only when a
 ## ConditionID-2 row matches its TypeID word and Param7, its Slot mask hides
 ## the armour (and lower-ranked avatars) it covers, a flag is hidden under an
-## attachment, a devil's spirit draws nothing -- and the default wear is
+## attachment, a Spirit draws only during its active skill -- and the default wear is
 ## decided from what is drawn. The same rule serves every body built here:
 ## the world's own player and others, the paper doll, the select screen.
 ## The world's slot -> item maps keep avatars under OURS keys,
@@ -678,7 +678,7 @@ func build(ref_obj_id: int, scale: int = DEFAULT_SCALE, items: Array = []) -> Bo
 	var resolved := _resolve_wears(items, body.is_woman, true)
 	var wears: Array = resolved[0]
 	body.weapon_kind = int(resolved[1])
-	body.weapon_group = BodyAnimations.group_for_weapon(body.weapon_kind, body_race(body))
+	body.weapon_group = resolved[2] if resolved[2] != "" else BodyAnimations.group_for_weapon(body.weapon_kind, body_race(body))
 	for wear in wears:
 		var drawn := PackedStringArray()
 		var blocks: Array = []
@@ -720,13 +720,26 @@ func build(ref_obj_id: int, scale: int = DEFAULT_SCALE, items: Array = []) -> Bo
 
 ## The worn entries a build of `items` makes (build's own rule): one visual
 ## per slot, the later replacing the earlier, in slot order, then the avatars
-## on top; and the held weapon's TypeID4 (0 for none). `warn` logs an id no
+## on top, the held weapon's TypeID4 and the Spirit stance. `warn` logs an id no
 ## table holds (build), not a look-ahead's (template_paths).
 func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 	var by_slot := {}
 	var avatars: Array = []
 	var weapon_kind := 0
+	var spirit_group := ""
 	for raw in items:
+		if raw is Dictionary and raw.has("spirit_skill"):
+			if visual_change != null:
+				for row in visual_change.spirit_rows(raw["spirit_skill"]):
+					var piece: CharacterVisualChange.Row = row
+					var path := piece.bsr_woman if woman else piece.bsr_man
+					if path == "":
+						continue
+					spirit_group = piece.animation
+					avatars.append({"slot": SLOT_AVATAR, "skill_row": piece,
+						"id": 0, "plus": 0, "code": "", "type_ids": PackedInt32Array(),
+						"models": PackedStringArray([path]), "nodes": []})
+			continue
 		var id := int(raw["id"]) if raw is Dictionary else int(raw)
 		var plus := int(raw.get("plus", 0)) if raw is Dictionary else 0
 		if id == 0:
@@ -754,13 +767,18 @@ func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 			by_slot[slot] = wear
 		if slot == SLOT_WEAPON:
 			weapon_kind = (info["type_ids"] as PackedInt32Array)[3]
+	# CCObjCharacter 0xa5bcd0 hides both held items in avatar_nasrun groups.
+	# Keep the underlying weapon kind for combat and restore the items on expiry.
+	if spirit_group != "":
+		by_slot.erase(SLOT_WEAPON)
+		by_slot.erase(SLOT_SHIELD)
 	var order: Array = by_slot.keys()
 	order.sort()
 	var wears: Array = []
 	for slot in order:
 		wears.append(by_slot[slot])
 	wears.append_array(avatars)
-	return [arbitrate_wears(wears), weapon_kind]
+	return [arbitrate_wears(wears), weapon_kind, spirit_group]
 
 ## Round 843 (OURS): the code names a worn weapon or shield's glow type and
 ## its effects (the seal's and the +8 sparkle) are looked up by, [glow, fx].
@@ -813,7 +831,7 @@ func arbitrate_wears(wears: Array) -> Array:
 	var kept: Array = []
 	var visuals: Array = []
 	for w in wears:
-		var v := visual_change.visual_for(int(w.get("word", 0)), int(w.get("param7", 0)))
+		var v := CharacterVisualChange.visual_of_row(w["skill_row"]) if w.has("skill_row") else visual_change.visual_for(int(w.get("word", 0)), int(w.get("param7", 0)))
 		if v.is_empty() or (int(w["slot"]) == SLOT_AVATAR and v.get("row") == null):
 			continue
 		w["vis_slot"] = int(v["slot"])
@@ -945,7 +963,7 @@ func far_recipe(ref_obj_id: int, scale: int, items: Array) -> FarRecipe:
 	r.bsr_path = bsr_path
 	r.skeleton = skel
 	r.weapon_kind = int(resolved[1])
-	r.weapon_group = BodyAnimations.group_for_weapon(r.weapon_kind, race)
+	r.weapon_group = resolved[2] if resolved[2] != "" else BodyAnimations.group_for_weapon(r.weapon_kind, race)
 	r.layout_key = "%s|%d" % [tmpl.parsed.skeleton_path if tmpl.parsed != null else bsr_path, skel.get_bone_count()]
 	# What build() hangs, in its order: [template node, glow material by mesh].
 	var hung: Array = []
@@ -1412,7 +1430,7 @@ func template_paths(ref_obj_id: int, items: Array) -> Array:
 		for d in default_wear.wear_for(race_of(ref_obj_id), woman, worn, default_wear_flag, avatar_cover_mask(resolved[0])):
 			if not paths.has(String(d["path"])):
 				paths.append(String(d["path"]))
-	return [paths, efps, BodyAnimations.group_for_weapon(int(resolved[1]), race_of(ref_obj_id))]
+	return [paths, efps, resolved[2] if resolved[2] != "" else BodyAnimations.group_for_weapon(int(resolved[1]), race_of(ref_obj_id))]
 
 ## The item template key of `item_path` on a body template (_item_instance's).
 static func _item_key(tmpl: SkinnedBsrAssembler.AssembledCharacter, body_bsr: String, item_path: String) -> String:
