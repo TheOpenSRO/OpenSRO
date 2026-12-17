@@ -181,7 +181,7 @@ func clampDelay(d time.Duration) time.Duration {
 }
 
 // baseAttackOf is the weapon-in-hand's plain attack: its skilldata row, via
-// combat.BaseAttackSkillFor on the equipped, unbroken weapon's TypeID4 (bare
+// combat.BaseAttackCode on the equipped, unbroken weapon's TypeID4 (bare
 // hand otherwise), the way SkillGlobal's default-attack table resolves it.
 // Nothing when the reference store cannot look skills up.
 func baseAttackOf(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) (*refdata.Skill, bool) {
@@ -200,15 +200,24 @@ func baseAttackOf(ctx context.Context, characterID int64, eq equipment.Store, it
 			}
 		}
 	}
-	baseID := combat.BaseAttackSkillFor(typeID4)
-	if baseID == 0 {
+	return resolveBaseAttack(ctx, skillRef, typeID4)
+}
+
+func resolveBaseAttack(ctx context.Context, store SkillRefStore, typeID4 int) (*refdata.Skill, bool) {
+	code := combat.BaseAttackCode(typeID4)
+	if code == "" {
 		return nil, false
 	}
-	ref, err := skillRef.GetSkill(ctx, baseID)
-	if err != nil || ref == nil {
+	if lookup, ok := store.(skillByCode); ok {
+		if row, err := lookup.GetSkillByCode(ctx, code); err == nil && row != nil && row.BasicCode == code {
+			return row, true
+		}
+	}
+	row, err := store.GetSkill(ctx, combat.BaseAttackSkillFor(typeID4))
+	if err != nil || row == nil || (row.BasicCode != "" && row.BasicCode != code) {
 		return nil, false
 	}
-	return ref, true
+	return row, true
 }
 
 // plainSwing is what one plain attack hands performAttack: the flat and

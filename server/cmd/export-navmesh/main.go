@@ -9,6 +9,7 @@
 //
 // Usage:
 //
+//	export-navmesh -archives DIR -out DIR
 //	export-navmesh -data Data.pk2 [-map Map.pk2] [-media Media.pk2] -out DIR
 package main
 
@@ -25,30 +26,61 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/objidx"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/pk2"
 )
 
 func main() {
+	archives := flag.String("archives", "", "client folder containing Data, Map and Media plus optional packs (mixed mode, no loose files)")
 	dataPath := flag.String("data", "", "the client's Data.pk2")
 	mapPath := flag.String("map", "", "the client's Map.pk2 (its object.ifo is the index the client resolves navmesh objects with; Data.pk2's navmesh\\object.ifo without it)")
 	mediaPath := flag.String("media", "", "the client's Media.pk2 (its characterdata names the runtime structures' models: structures.gob)")
 	out := flag.String("out", "", "the directory to write (created)")
 	flag.Parse()
-	if *dataPath == "" || *out == "" {
+	if *out == "" || (*archives == "" && *dataPath == "") || (*archives != "" && (*dataPath != "" || *mediaPath != "" || *mapPath != "")) {
 		flag.Usage()
 		os.Exit(2)
 	}
-	data, err := pk2.Open(*dataPath)
-	if err != nil {
-		log.Fatal(err)
+	var set *assetfs.FS
+	var err error
+	if *archives != "" {
+		set, err = assetfs.Open(*archives, assetfs.Options{NoCustom: true, Strict: true})
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer set.Close()
 	}
+	var singles []*assetfs.FS
+	defer func() {
+		for _, a := range singles {
+			a.Close()
+		}
+	}()
+	open := func(volume, path string) *assetfs.View {
+		if set != nil {
+			v, err := set.In(volume)
+			if err != nil {
+				log.Fatal(err)
+			}
+			return v
+		}
+		if path == "" {
+			return nil
+		}
+		a, err := assetfs.OpenArchive(path, nil)
+		if err != nil {
+			log.Fatal(err)
+		}
+		singles = append(singles, a)
+		return a.View
+	}
+	data, m, media := open("Data", *dataPath), open("Map", *mapPath), open("Media", *mediaPath)
 	if err := os.MkdirAll(filepath.Join(*out, navmesh.NvmSubdir), 0o755); err != nil {
 		log.Fatal(err)
 	}
 
 	// The terrain navigation meshes, copied as they are.
 	nvm, bytes := 0, int64(0)
-	err = data.Walk(func(path string, e pk2.Entry) error {
+	err = data.Walk(func(e assetfs.Info) error {
+		path := e.Path
 		if e.IsDir {
 			return nil
 		}
@@ -56,7 +88,7 @@ func main() {
 		if !strings.HasPrefix(low, `navmesh\nv_`) || !strings.HasSuffix(low, ".nvm") {
 			return nil
 		}
-		b, err := data.ReadFile(e)
+		b, err := data.ReadFile(path)
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
@@ -75,17 +107,13 @@ func main() {
 	// The object index: Map.pk2's own, as the client prefers it.
 	var ifo []byte
 	source := ""
-	if *mapPath != "" {
-		m, err := pk2.Open(*mapPath)
-		if err != nil {
-			log.Fatal(err)
-		}
-		if ifo, err = m.ReadPath("object.ifo"); err == nil {
-			source = "Map.pk2 object.ifo"
+	if m != nil {
+		if ifo, err = m.ReadFile("object.ifo"); err == nil {
+			source = "Map object.ifo"
 		}
 	}
 	if ifo == nil {
-		if ifo, err = data.ReadPath(`navmesh\object.ifo`); err != nil {
+		if ifo, err = data.ReadFile(`navmesh\object.ifo`); err != nil {
 			log.Fatal("no object index: ", err)
 		}
 		source = `Data.pk2 navmesh\object.ifo`
@@ -95,7 +123,7 @@ func main() {
 		log.Fatal(err)
 	}
 	read := func(p string) []byte {
-		b, err := data.ReadPath(p)
+		b, err := data.ReadFile(p)
 		if err != nil {
 			return nil
 		}
@@ -138,8 +166,8 @@ func main() {
 	}
 	fmt.Printf("export-navmesh: %d .nvm files (%d MB), %d of %d objects with a navigation mesh from %s (%d without, %d unreadable) -> %s\n",
 		nvm, bytes>>20, len(objs), len(table.Entries), source, none, bad, *out)
-	if *mediaPath != "" {
-		exportStructures(*mediaPath, read, *out)
+	if media != nil {
+		exportStructures(media, read, *out)
 	}
 }
 
@@ -156,19 +184,15 @@ const (
 
 // exportStructures writes structures.gob: each STRUCTURE_* row's model's
 // navigation mesh (navmesh.CollisionPath of "res\" + the model) by codename.
-func exportStructures(mediaPath string, read func(string) []byte, out string) {
-	media, err := pk2.Open(mediaPath)
-	if err != nil {
-		log.Fatal(err)
-	}
-	idx, err := media.ReadPath(characterDataIndex)
+func exportStructures(media *assetfs.View, read func(string) []byte, out string) {
+	idx, err := media.ReadFile(characterDataIndex)
 	if err != nil {
 		log.Fatal(err)
 	}
 	st := map[string]*navmesh.CollisionMesh{}
 	rows := 0
 	for _, part := range assetfs.IndexNames(idx) {
-		raw, err := media.ReadPath(`server_dep\silkroad\textdata\` + part)
+		raw, err := media.ReadFile(`server_dep\silkroad\textdata\` + part)
 		if err != nil {
 			continue
 		}

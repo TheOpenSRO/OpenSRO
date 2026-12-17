@@ -39,13 +39,14 @@ func (t *table) write(p *assetfs.PackWriter, name string) error {
 func main() {
 	legacy := flag.String("legacy", "", "old five-volume directory (read only)")
 	official := flag.String("official", "", "new five-volume directory (read only)")
+	gameplay := flag.Bool("gameplay", false, "also prepare remapped gameplay tables and a database rehearsal map for an isolated client")
 	runtimeFrom := flag.String("runtime-from", "", "build a private mixed-mode test pack from a full rehearsal")
 	check := flag.String("verify", "", "verify a staged pack against the current inputs, using the same flags")
 	dest := flag.String("out", "", "a NEW private staging directory outside both installs")
 	layers := flag.Bool("legacy-packs", false, "include the installed legacy pack indexes in the ID rehearsal")
 	assets := flag.Bool("assets", false, "also inventory all volumes and store the old differences privately")
 	flag.Parse()
-	if *legacy == "" || *official == "" || (*dest == "") == (*check == "") || (*runtimeFrom != "" && (*check != "" || !*assets)) || flag.NArg() != 0 {
+	if *legacy == "" || *official == "" || (*dest == "") == (*check == "") || (*runtimeFrom != "" && (*check != "" || !*assets)) || (*gameplay && *runtimeFrom == "") || flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -54,7 +55,7 @@ func main() {
 		err = verify(*legacy, *official, *check, *assets, *layers)
 	} else if *runtimeFrom != "" {
 		if err = newStage(*legacy, *official, *dest); err == nil {
-			err = runtimePack(*legacy, *official, *dest, *runtimeFrom, *layers)
+			err = runtimePack(*legacy, *official, *dest, *runtimeFrom, *layers, *gameplay)
 		}
 	} else {
 		err = run(*legacy, *official, *dest, *assets, *layers)

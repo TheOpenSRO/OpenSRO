@@ -21,6 +21,10 @@ const textDir = "server_dep/silkroad/textdata/"
 // an input which enters this band. Never use these numbers as instance IDs.
 const extensionBase = 1 << 20
 
+// TeleportUse carries two uint16 point IDs. Buildings are objects and use
+// the wider object range, even when used as an appointed return gate.
+const pointBase = 1 << 15
+
 type schema struct {
 	name        string
 	width, code int
@@ -110,6 +114,12 @@ func read(src source, s schema) (catalog, error) {
 				continue
 			}
 			id, err := strconv.Atoi(f[1])
+			if s.name == "teleportdata" {
+				f[s.code] = strings.TrimSpace(f[s.code])
+				if id >= pointBase {
+					return c, fmt.Errorf("%s:%d point in reserved range", name, n+1)
+				}
+			}
 			code := f[s.code]
 			if err != nil || id <= 0 || id >= extensionBase || strings.TrimSpace(code) == "" || f[0] != "1" {
 				return c, fmt.Errorf("%s:%d invalid active identity or reserved ID", name, n+1)
@@ -184,6 +194,9 @@ func planFor(old, new map[string]catalog) (*plan, error) {
 			if to == 0 {
 				kind = "extension"
 				to = extensionBase + id
+				if s.name == "teleportdata" {
+					to = pointBase + id
+				}
 			} else {
 				if to == id {
 					kind = "same"

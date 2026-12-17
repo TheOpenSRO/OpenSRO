@@ -44,7 +44,8 @@ source fields, including Service.
   target item IDs. The running game ignores these files.
 - `extensions/*.csv` contains headerless, staged rows for absent codes in
   source column order. The provisional extension ID is 1,048,576 plus the
-  old ID in its namespace. Each input must fit below that boundary.
+  old ID in its namespace. Travel points use 32,768 plus the old ID to fit
+  their unsigned 16-bit fields. Each input must fit below its boundary.
   This makes assignments stable across repeated runs of the same source
   even when the official catalog grows. Confirm all storage and wire widths
   before adopting this range.
@@ -98,11 +99,80 @@ fingerprint check at startup. Rebuild both packs after any input update.
 - Art and sound use a file type allowlist. New paths must be absent from
   **every** official base. The pack reader shares names across volumes,
   so two different payloads for one missing path stop the build.
-- This is a client catalog test. It does not migrate characters, skills,
+- Without `-gameplay` this is a client catalog test. It does not migrate characters, skills,
   travel, navigation, saved state or gameplay parameters. A successful
   load does not establish that all linked assets exist or render.
 
 Both packs contain private data. Never publish either one.
+
+## Isolated gameplay rehearsal
+
+Use a new output directory. Start in the server directory. The server
+source directory must contain a clean set of the supported CSV exports.
+Keep the launcher, client profile, data directory and network listener
+separate from any existing game. Use loopback for both client and server.
+
+```sh
+umask 077
+TOOL="$PWD/cmd/catalog-pilot"
+go run ./cmd/catalog-pilot -legacy "$OLD" -official "$NEW" -assets -legacy-packs \
+    -runtime-from "$PRIVATE/trial/private-catalog.pk3" -gameplay -out "$PRIVATE/game"
+python3 -B "$TOOL/stage_data.py" "$SERVER_CSV" "$PRIVATE/game" "$PRIVATE/server"
+# Use a separate folder containing the exact official PK2s with only
+# the new private-runtime.pk3 beside them.
+go run ./cmd/export-navmesh -archives "$TEST_ARCHIVES" -out "$PRIVATE/server/navmesh"
+```
+
+Use Python 3.9 or later. Run `python3 -B -m unittest` in the tool directory
+to check the staging rules. Unknown files, unknown references outside the
+reported gaps and stale source codes in checked tables stop staging.
+The server keeps its enabled item set, gameplay values and stack policy.
+The client can display additional official items. Do not bulk import its
+item table over the server baseline.
+
+The gameplay pack keeps the existing skill pages, combat data, effects,
+sound tables, progression, shops, character roster and routes. It takes
+shared IDs from the official base by code and assigns extensions to absent
+codes. A split or merged skill family gets a separate group for each
+source family to preserve prerequisites. The offline report still flags
+ambiguous groups. Review the three files generated alongside this pack.
+
+- `catalog-ids.csv` is the mapping for this build, including isolated groups.
+  Never substitute an older offline report.
+- `missing-links.csv` records fields zeroed during the rehearsal.
+  An old number can point to an unrelated active skill after conversion.
+- `summons.csv` records changed command blocks. Only the model references
+  in the summon tuples may change in the database. Spawn counts stay local.
+
+### Disposable PostgreSQL restore
+
+Use a dedicated local cluster without network listeners. Restore a sanitized
+snapshot into a fresh database named `opensro_rehearsal`. Preserve sequence
+high-water marks, including the shared item serial sequence. Keep a clean
+restore for rollback. Stop every process using the copy. Set PGHOST to the
+private Unix socket directory and PGPORT to that cluster's port. Check the
+data directory and identity before running the transaction.
+
+```sh
+cd "$PRIVATE/game"
+psql -X -d opensro_rehearsal -c 'SHOW data_directory'
+psql -X -d opensro_rehearsal -f "$TOOL/rehearse.sql"
+```
+
+The SQL file is a separate operator step. It checks the complete item and
+skill identity sets and uses temporary disjoint IDs for permutations. The
+`catalog_trial` schema records the mapping, audit and gaps and prevents
+reapplication. Missing skill chains become zero. Unrecognized inventory
+items receive placeholders above the catalog range so the rows survive
+review. These placeholders cannot be used as real items. Never run this
+script against an active shard.
+
+Check every projected row against the clean restore, including quantities,
+ownership, gear, skills and unchanged fields. Review both gap reports.
+Start a private server only with matching staged CSVs, navigation and
+database. Test creation, travel, combat and reconnects. Roll back by
+stopping the test server and restoring the clean snapshot and its matching
+files together. Reapplying a map to converted data cannot undo the changes.
 
 ## Before a cutover
 

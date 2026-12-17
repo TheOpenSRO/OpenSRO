@@ -33,6 +33,8 @@ func _initialize() -> void:
 	_check(ca.base_attack_skill(2) == 2 and ca.base_attack_skill(3) == 2, "sword and blade swing with skill 2")
 	_check(ca.base_attack_skill(0) == 1, "an empty hand swings with skill 1 (TypeID4 1)")
 	_check(ca.base_attack_skill(6) == 70 and ca.base_attack_skill(99) == 0, "a bow swings with 70; an unnamed type with none")
+	_check(ca.base_attack_skill(12, {"SKILL_EU_CROSSBOW_BASE_01": 789}) == 789, "crossbow follows the active catalog")
+	_check(ca.base_attack_skill(12, {"OTHER": 9354}) == 0, "a recycled id cannot stand in for the attack")
 
 	# A plain hit by a player: the skill group first, then the weapon key.
 	var hit: PackedStringArray = ca.hit_keys(false, "PLAYER", false, "TEST_SWING_BASE", "TEST_SWING_BASE_01", "TESTWPN")
