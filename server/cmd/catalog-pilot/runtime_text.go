@@ -127,6 +127,16 @@ func runtimeText(w *assetfs.PackWriter, src, media *assetfs.View) error {
 		if text == "" {
 			return fmt.Errorf("no rows for %s", root)
 		}
+		if root == "textuisystem" {
+			// Legacy menus and shop tabs can reference UI labels absent
+			// from every official part. Keep the official row on conflicts.
+			extra, err := joinText(overlay{src}, []string{root + ".txt"}, false, seen)
+			if err != nil {
+				return err
+			}
+			text += extra
+			fmt.Printf("UI keys: %d including %d fallbacks\n", len(seen), strings.Count(extra, "\n"))
+		}
 		if root == "textquest_speech&name" {
 			root = "textquest_speechname"
 		}

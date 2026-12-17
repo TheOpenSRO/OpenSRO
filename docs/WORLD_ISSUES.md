@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-eighth round: item mall labels in mixed archives
+
+**MEASURED** Custom shop tabs showed their UI keys when the converted
+menu referenced labels absent from the official text parts. The private
+pack builder now appends missing UI labels from the legacy table after
+processing all official parts. The regression test checks official
+precedence, disabled rows, duplicate keys and empty language columns.
+
 ## Nine-hundred-and-sixty-seventh round: private gameplay catalog rehearsal
 
 **MEASURED** Moving a weapon's default attack left its old numeric ID
