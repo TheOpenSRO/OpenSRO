@@ -81,6 +81,10 @@ func _run() -> void:
 	if w == null:
 		return
 	_check(mall.active and panels.call("item_mall_open"), "open")
+	for id in ["GDR_RENEWAL_ITEM_SILKMALL_BTN", "GDR_RENEWAL_ITEM_PREMIUMMALL_BTN"]:
+		var switcher := mall.node(id)
+		_check(switcher == null or not switcher.visible, "no secondary mall switch: " + id)
+	_check(mall.node("GDR_RENEWAL_ITEM_MALL_MAIN_BTN").is_visible_in_tree(), "main page button stays visible")
 	var silk := w.find_child("GDR_ITEM_MALL_MYINFO_SILK", true, false) as Control
 	var gift := w.find_child("GDR_ITEM_MALL_MYINFO_GIFT_SILK", true, false) as Control
 	_check(_text(silk) == "939" and _text(gift) == "3731", "the info block's silk and gift silk (got %s / %s)" % [_text(silk), _text(gift)])

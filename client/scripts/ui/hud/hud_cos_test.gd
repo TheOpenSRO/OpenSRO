@@ -240,6 +240,15 @@ func _rule_tests() -> void:
 		and HudCosCommand.commands_for(4) == [5], "buttons per kind")
 	_check(HudCosCommand.piece_offsets(3) == [[0, 4], [33, 35], [64, 66], [95, 97], [126, 128], [157, 159]],
 		"pieces advance 33, 31, ... 34; slots at +4 on the first, +2 after (got %s)" % str(HudCosCommand.piece_offsets(3)))
+	var strip := Rect2(579, 672, 192, 36)
+	var bars: Array[Rect2] = [Rect2(400, 592, 424, 40), Rect2(400, 643, 404, 40)]
+	_check(HudCos.clear_of_bars(strip, bars, Vector2(1024, 768)) == Vector2(579, 552),
+		"the pet commands clear both stacked bars, including the upper row")
+	bars = [Rect2(600, 0, 40, 700)]
+	_check(HudCos.clear_of_bars(strip, bars, Vector2(1024, 768)) == Vector2(644, 672),
+		"the pet commands fit beside a vertical bar touching the top")
+	bars.clear()
+	_check(HudCos.clear_of_bars(strip, bars, Vector2(1024, 768)) == strip.position, "free strip keeps its anchor")
 	_check(HudCosCommand.strip_origin(Vector2(112, 700), 6) == Vector2(579, 672), "strip at bar x + 653 - 31 n, bar y - 28")
 	var st := {"kind": 3, "settings": 1, "rideable": false}
 	_check(HudCosCommand.icon_path(0, st) == "icon\\action\\cos_cmd_coswindow.ddj"
@@ -338,6 +347,30 @@ func _manager_tests() -> void:
 		"the gauges: HP / MaxHP (column 59), HGP / 10000")
 	_check(cos.pet_info.visible and cos.pet_info.uid == 2 and cos.pet_info.level_label.text == "Lv. 7"
 		and cos.pet_info.name_label.text == "No name", "the growth pet's strip: \"No name\", \"Lv. 7\"")
+	# The saved position stays fixed. Changing the viewport or hiding the
+	# obstructing row should bring the strip back to its usual anchor.
+	var layout := HudExtQuickSlots.new()
+	root.add_child(layout)
+	var quick_bar := HudExtQuickSlot.new()
+	layout.add_child(quick_bar)
+	layout.bars.append(quick_bar)
+	quick_bar.position = Vector2(400, 660)
+	quick_bar.size = Vector2(425, 40)
+	cos.quick_bars = layout
+	cos.place_strips()
+	_check(cos.command_of(3).position.y == 620, "summoned rabbit commands clear the bar")
+	cos.providers["screen_height"] = func() -> int: return 900
+	cos._process(0.0)
+	_check(cos.command_of(3).position.y == 804, "resize restores the strip at the new anchor")
+	cos.providers["screen_height"] = func() -> int: return 768
+	cos._process(0.0)
+	_check(cos.command_of(3).position.y == 620 and quick_bar.position == Vector2(400, 660),
+		"shrinking the viewport restores clearance without moving the bar")
+	quick_bar.hide()
+	cos.place_strips()
+	_check(cos.command_of(3).position.y == 672, "a hidden bar reserves no space")
+	cos.quick_bars = null
+	layout.queue_free()
 	# W: next in summon order, wrapping.
 	cos.switch_next()
 	_check(cos.current_uid() == 1 and cos.command_of(1).visible and not cos.command_of(3).visible, "W wraps to the first")

@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-third round — quick slots, pet commands and Item Mall
+
+MEASURED on a 1920×1080 client. The single horizontal row has a 40 px
+footer with arrows at y 2 and 26, each 12 px tall. Giving the page
+label only their 12 px gap let the font minimum push F5 onto the lower
+arrow. Centering over the full height leaves the glyphs in the gap.
+Both arrows still receive clicks. Verified F5 to F6 and back.
+
+OURS. The pet commands used the same fixed anchor whether a movable
+bar occupied it or not. Include each visible bar's boards and pager in
+its bounds. On summon, drag, resize, collapse or a layout change, try
+above any intersecting rows, then beside them if necessary. Leave saved
+positions alone. With two rows at y 919 and 970 the growth pet's strip
+moved from y 984 to 879, then back to 984 when the obstruction moved.
+
+MEASURED. Both optional store switches occupy the same 132×48 control
+area at (567, 775) on the centered Item Mall. Hide both by name when
+present. Buy silk, Main Page, categories and the purchase controls remain.
+
 ## Nine-hundred-and-eighty-second round — equipment stats and durability
 
 MEASURED. The native and script item readers rejected decimal text in
