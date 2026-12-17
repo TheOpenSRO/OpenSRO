@@ -175,12 +175,20 @@ func _run() -> void:
 	w.take_all_button().pressed.emit()
 	_check(net.takes == [511, 0], "Take sends 0x00D2 {511}, Take All {0} (got %s)" % [net.takes])
 	var n_lines := lines.size()
+	var claims: Array = []
+	w.items_taken.connect(func() -> void: claims.append(true))
 	net.chest_take_result.emit(MallNet.decode_chest_take(PackedByteArray([1, 1, 0])))
-	_check(net.lists == 1 and lines.size() == n_lines, "a take's success asks nothing (the server sends a fresh 0x00D1) and prints nothing")
+	_check(claims.size() == 1 and net.lists == 1 and lines.size() == n_lines,
+		"Take asks for the bag once and waits for the server's chest list")
+	net.chest_take_result.emit(MallNet.decode_chest_take(PackedByteArray([1, 3, 0])))
+	_check(claims.size() == 2, "Take All requests one bag for the whole batch")
+	net.chest_take_result.emit(MallNet.decode_chest_take(PackedByteArray([1, 0, 0])))
+	net.chest_take_result.emit(MallNet.decode_chest_take(PackedByteArray([1])))
 	net.chest_take_result.emit(MallNet.decode_chest_take(PackedByteArray([2, 0x07, 0x18])))
 	_check(lines.size() == n_lines + 1 and lines.back() == "Inventory is full, cannot claim anymore items.", "0x1807 prints VPLUS_MSG_CHEST_INVENTORY_FULL_ERROR")
 	net.chest_take_result.emit(MallNet.decode_chest_take(PackedByteArray([2, 0x09, 0x18])))
 	_check(lines.size() == n_lines + 1, "0x1809 (no such entry) prints nothing")
+	_check(claims.size() == 2, "empty, malformed and refused claims leave the bag alone")
 	# The entry gone from a new list drops the selection.
 	net.chest_list.emit(MallNet.decode_chest_list(_list_bytes(5, t0)))
 	_check(w.selected_entry == 0 and w.take_button().disabled and w.page == 0, "a list without the entry clears the selection")
@@ -201,6 +209,8 @@ func _run() -> void:
 	# The X.
 	(w.get_node("CloseButton") as BaseButton).pressed.emit()
 	_check(not w.is_open(), "the X closes it")
+	net.chest_take_result.emit({"ok": true, "value": 1})
+	_check(claims.size() == 3, "a reply after closing the chest still updates the bag")
 	# The layout at UI scale 1.0 and 1.5: UI units the same, pixels scaled.
 	var want := {
 		"ChestRoot/InnerFrame": Rect2(8, 60, 689, 291),

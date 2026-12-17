@@ -120,6 +120,8 @@ signal message(text: String)
 ## The chest has something new the player has not looked at (the icon blinks).
 signal alert_changed(on: bool)
 signal opened
+## A non-empty claim changes the bag even if the player already closed the chest.
+signal items_taken
 
 ## NetClient, or a stand-in a test gives.
 var net = null
@@ -587,7 +589,8 @@ func on_log(list: Array) -> void:
 	redraw()
 
 ## 0x00D3 (server internal/mall/chest.go): {1, items taken} or {2, code}, and
-## the server sends a fresh 0x00D1 after either, so nothing is asked here.
+## the server sends the chest list (0x00D1) after either. It does not
+## send the new bag slots. Ask the HUD to fetch those once per claim.
 ## 0x1807 (the bag is full; a take-all that took some answers 1) prints
 ## VPLUS_MSG_CHEST_INVENTORY_FULL_ERROR; any other code the client's own line
 ## for it where it has one (ErrorText: 0x1834 STORAGE_OPERATION_BLOCKED,
@@ -598,7 +601,8 @@ func on_take_result(result: Dictionary) -> void:
 	if result.is_empty():
 		return
 	if bool(result.get("ok", false)):
-		refresh_inventory()
+		if int(result.get("value", 0)) > 0:
+			items_taken.emit()
 		return
 	var code := int(result.get("value", 0))
 	if code == CODE_BAG_FULL:

@@ -146,6 +146,8 @@ func _initialize() -> void:
 	await _doll_pixel_checks(panels)
 	_capacity_checks()
 	await _seal_edge_checks(panels)
+	_cooldown_checks(panels, builder)
+	_refresh_checks(panels)
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)
@@ -290,6 +292,98 @@ func _page_checks(panels: Control, builder: UiBuilder) -> void:
 		"an item's id resolves on any page (slot 0 -> 1, slot 37 -> 2, empty slot 5 -> -1)")
 	panels.call("select_bag_page", 2)
 	_check(int(panels.call("bag_page")) == 1, "a page the size does not have cannot be selected")
+	net.set("last_inventory_capacity", 0)
+
+func _refresh_checks(panels: Control) -> void:
+	var net := root.get_node("NetClient")
+	var changes: Array = []
+	panels.connect("bag_changed", func() -> void: changes.append(panels.call("free_bag_slots")))
+	var snapshot := InventoryNet.ListResult.new()
+	snapshot.capacity = 64
+	snapshot.durabilities.append(InventoryNet.Durability.new())
+	net.call("_remember_bag", snapshot)
+	panels.call("_on_inventory_list_result", [_slot(0, 601, 1)], "")
+	_check(changes == [63], "other windows see the updated capacity and slots together")
+	var refused := InventoryNet.ListResult.new()
+	refused.error = "busy"
+	net.call("_remember_bag", refused)
+	panels.call("_on_inventory_list_result", [], refused.error)
+	_check(changes == [63] and panels.call("free_bag_slots") == 63 and net.get("last_inventory_durabilities").size() == 1,
+		"a refused refresh keeps the bag and its item details")
+	panels.call("_on_inventory_move_result", [_slot(2, 601, 1)], "")
+	panels.call("_on_inventory_list_result", [], "")
+	_check(changes == [63, 63, 64], "moves and successful empty lists update the same views")
+	net.set("last_inventory_capacity", 0)
+	net.call("_remember_bag", InventoryNet.ListResult.new())
+
+	panels.call("open", "skill")
+	var stats := StatsNet.Stats.new()
+	stats.has_progress = true
+	stats.level = 12
+	stats.skill_points = 31
+	panels.call("_apply_stats", stats)
+	_check(panels.get("_skill_points") == 31 and panels.get("_skill_char_level") == 12
+		and panels.call("mall_player_level") == 12, "skill and mall views follow character progress")
+	panels.call("_apply_stats", StatsNet.Stats.new())
+	_check(panels.get("_skill_points") == 31 and panels.get("_skill_char_level") == 12,
+		"an older stats payload leaves skill progress intact")
+	panels.call("close", "skill")
+
+func _cooldown_checks(panels: Control, builder: UiBuilder) -> void:
+	var textures: Dictionary = builder.get("_texture_cache")
+	textures[SkillDelayOverlay.DELAY_DDJ] = _texture(256, 256)
+	var timers := ItemCooldowns.new()
+	panels.set("item_cooldowns", timers)
+	var known: Dictionary = panels.get("_items")
+	for id in [601, 602, 603, 604, 605]:
+		var item := ItemTableReader.Item.new()
+		item.id = id
+		item.type_ids = PackedInt32Array([3, 3, 1, 2 if id == 603 else 1])
+		if id >= 604:
+			item.type_ids = PackedInt32Array([3, 3, 3, 1])
+			item.cool_group = 42
+			item.cool_ms = 2000
+		known[id] = item
+	var net := root.get_node("NetClient")
+	net.set("last_inventory_capacity", 40)
+	var window: Control = panels.call("open", "inventory")
+	var grid := window.call("node", "GDR_INVENTORY_LATTICE") as Control
+	var a := grid.get_child(0) as Control
+	var b := grid.get_child(1) as Control
+	var c := grid.get_child(2) as Control
+	panels.call("select_bag_page", 0)
+	panels.call("_fill_inventory_grid", [_slot(0, 601, 7), _slot(1, 602, 3), _slot(2, 603, 1),
+		_slot(32, 603, 1), _slot(33, 604, 4), _slot(34, 605, 5)])
+	timers.arm("k1", 1000)
+	timers.arm("g42", 2000)
+	timers.tick(500)
+	panels.call("apply_bag_cooldowns")
+	var sweep := SkillDelayOverlay.shown(a)
+	_check(sweep.size() == 3 and sweep[0] == "delay" and sweep[1] == SkillCooldowns.delay_frame(0.5)
+		and SkillDelayOverlay.shown(b) == sweep and SkillDelayOverlay.shown(c).is_empty(),
+		"two HP stacks share the hotbar sweep, MP stays clear")
+	var over := a.get_node_or_null(SkillDelayOverlay.NODE) as TextureRect
+	var icon := a.get_node("ItemIcon") as TextureRect
+	var count := a.get_node("CountLabel") as Label
+	_check(over != null and over.get_rect() == icon.get_rect() and over.mouse_filter == Control.MOUSE_FILTER_IGNORE
+		and icon.get_index() < over.get_index() and over.get_index() < count.get_index()
+		and count.text == "7" and not a.has_node(CoolTimeText.NODE), "sweep fits the icon under the count and takes no mouse input")
+	panels.call("select_bag_page", 1)
+	sweep = SkillDelayOverlay.shown(b)
+	_check(SkillDelayOverlay.shown(a).is_empty() and sweep.size() == 3 and sweep[1] == SkillCooldowns.delay_frame(0.75)
+		and SkillDelayOverlay.shown(c) == sweep, "page turn drops the old sweep and shows both items sharing a cooldown group")
+	timers.clear_group(42)
+	panels.call("apply_bag_cooldowns")
+	_check(SkillDelayOverlay.shown(b).is_empty() and SkillDelayOverlay.shown(c).is_empty(), "timer reset clears both slots")
+	panels.call("select_bag_page", 0)
+	panels.call("_fill_inventory_grid", [_slot(2, 601, 6)])
+	_check(SkillDelayOverlay.shown(a).is_empty() and SkillDelayOverlay.shown(b).is_empty()
+		and not SkillDelayOverlay.shown(c).is_empty(), "the timer follows the moved stack after a refill")
+	panels.call("close", "inventory")
+	timers.tick(500)
+	panels.call("apply_bag_cooldowns")
+	panels.call("open", "inventory")
+	_check(SkillDelayOverlay.shown(c).is_empty(), "a timer that expired while closed leaves no sweep or charge flash on reopen")
 	net.set("last_inventory_capacity", 0)
 
 ## The seal star (ItemSealEdge): a Rarity 2 or 6 item (0x8ba600) in a bag
@@ -453,6 +547,15 @@ func _gold_checks(panels: Control) -> void:
 	_check(label != null and label.text == "1,500,000,000"
 		and label.get_theme_color("font_color") == Color8(0xB8, 0xBB, 0xFF),
 		"a purse of 1,500,000,000 is drawn in 0xB8BBFF")
+	var balances: Array = []
+	panels.connect("carried_gold_changed", func() -> void: balances.append(panels.call("carried_gold")))
+	var stats := StatsNet.Stats.new()
+	stats.gold = 1234
+	panels.call("_apply_stats", stats)
+	_check(label.text == "1,234" and panels.get("_storage_carried") == 1234,
+		"a stats update changes the warehouse deposit limit and the bag")
+	panels.call("_on_storage_gold_result", true, "", 234, 1000)
+	_check(label.text == "234" and balances == [1234, 234], "a warehouse transfer updates open purse views")
 
 func _backdrop_checks(panels: Control) -> void:
 	if not panels.has_method("_show_equipment_backdrops"):

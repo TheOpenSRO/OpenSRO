@@ -2915,7 +2915,8 @@ func _try_initialize_pk2_ui() -> void:
 	# A server refusal the panels hear about (a mastery raise) goes to the system window (round 639).
 	_hud_panels.system_notice.connect(_log_system)
 	# Round 869: the Dimension hole's re-use check asks this player's timers.
-	_hud_panels.item_reuse_left = func(key: String) -> int: return _item_cooldowns.left_ms(key)
+	_hud_panels.item_reuse_left = _item_cooldowns.left_ms
+	_hud_panels.item_cooldowns = _item_cooldowns
 	# Round 837 (OURS): the server's big notice, across the screen.
 	var big := HudBigNotice.new()
 	big.setup(_ui_builder)
@@ -17660,7 +17661,10 @@ func _tick_item_cooldowns(ms: int) -> void:
 	if _item_cooldowns.count() == 0 and not _item_cooldown_shown:
 		return
 	_item_cooldown_shown = _item_cooldowns.count() > 0
-	if _hud_underbar == null or _hud_panels == null:
+	if _hud_panels == null:
+		return
+	_hud_panels.apply_bag_cooldowns()
+	if _hud_underbar == null:
 		return
 	for slot in _quickslot_items:
 		var id := int(_quickslot_items[slot]["item"])
@@ -30681,9 +30685,7 @@ func _gacha_connect() -> void:
 		NetClient.gacha_announce.connect(_on_gacha_announce)
 		NetClient.inventory_list_result.connect(func(s: Array, e: String) -> void:
 			if e == "" and not _gacha_coupon_slots.is_empty():
-				_on_gacha_exchanged(s)
-			if _gacha_window != null:
-				_gacha_window.call_deferred("on_bag_changed"))
+				_on_gacha_exchanged(s))
 
 ## 0xB046 {1, 0x11}: the select window (c:0x746be0).
 func _open_gacha_select() -> void:
@@ -30745,7 +30747,10 @@ func _on_gacha_start(kind: GachaTables.Kind) -> void:
 		# cards go in by (GachaWindow).
 		_gacha_window.size_of = func() -> int: return _hud_panels.bag_size() if _hud_panels != null else 0
 		_gacha_window.max_pages = HudPanels.BAG_MAX_PAGES
-		_gacha_window.gold_of = func() -> int: return int(_hud_panels._stats.gold) if _hud_panels != null and _hud_panels._stats != null else 0
+		if _hud_panels != null:
+			_gacha_window.gold_of = _hud_panels.carried_gold
+			_hud_panels.bag_changed.connect(_gacha_window.on_bag_changed)
+			_hud_panels.carried_gold_changed.connect(_gacha_window.refresh_gold)
 		_gacha_window.slot_fx = func(icon: Control, ref: int, bag_slot: int) -> void:
 			if _hud_panels != null:
 				_hud_panels._set_item_slot_fx(icon, ref, _hud_panels._item_instance("bag", bag_slot) if bag_slot >= 0 else null)
@@ -39659,9 +39664,6 @@ func _on_world_stats(stats: StatsNet.Stats) -> void:
 	# Round 874: the max level, which a death can leave above the level.
 	_player_max_level = stats.max_level if stats.has_max_level else stats.level
 	_orb_level = stats.level
-	if _hud_panels != null:
-		# Round 837: the item mall's info block shows it.
-		_hud_panels.player_level = stats.level
 	if _hud_player_info != null:
 		_hud_player_info.set_character(NetClient.current_character_name, stats.level)
 		if take_hp:

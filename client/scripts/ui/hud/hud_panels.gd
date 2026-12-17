@@ -4183,12 +4183,11 @@ var _storage_stored := 0
 func _on_storage_gold_result(ok: bool, reason: String, carried: int, stored: int) -> void:
 	if not ok and reason != "":
 		push_warning("HudPanels: warehouse gold: %s" % reason)
-	_storage_carried = carried
 	_storage_stored = stored
+	_apply_carried_gold(carried)
 	_update_storage_gold_labels()
 
-## Reflects the two balances in the warehouse window (its stored-gold line),
-## and the bag window (carried gold).
+## The warehouse's own balance stays separate from the carried purse.
 func _update_storage_gold_labels() -> void:
 	var window: HudWindow = _windows.get("storage")
 	if window != null:
@@ -4197,12 +4196,6 @@ func _update_storage_gold_labels() -> void:
 		# keeps its authored "Gold" (UIIT_STT_GOLD) after it. It used to be
 		# written over the "Gold" (round 630 review).
 		_set_money_text(window, "GDR_STORAGE_STA_MONEY", _storage_stored)
-	# Keep the bag's gold line and cached stats in step with the purse.
-	if _stats != null:
-		_stats.gold = _storage_carried
-	var inventory: HudWindow = _windows.get("inventory")
-	if inventory != null:
-		_set_money_text(inventory, "GDR_INVENTORY_STA_MONEY", _storage_carried)
 
 ## Writes a purse amount where the client does. READ: the amount is its own
 ## static -- ifinventory's GDR_INVENTORY_STA_MONEY (0,305 176x28 over
@@ -4695,6 +4688,7 @@ func _build_item_chest() -> void:
 	item_chest.free_slots = free_bag_slots
 	item_chest.item_name = item_name
 	item_chest.message.connect(func(t: String) -> void: system_notice.emit(t))
+	item_chest.items_taken.connect(_request_bag)
 	item_chest.attach_net()
 	item_chest_icon = ItemChestIcon.new(_builder)
 	add_child(item_chest_icon)
@@ -5110,9 +5104,17 @@ func exchange_code_message(code: int) -> void:
 		exchange_banner.emit(text)
 	exchange_system_line.emit(text, HudSystemMessage.TYPE_GAME)
 
+func _request_bag(refresh_gold := false) -> void:
+	var who := NetClient.current_character_name
+	if who == "" or not NetClient.is_connected_to_server():
+		return
+	NetClient.list_inventory(who)
+	if refresh_gold:
+		NetClient.character_stats(who)
+
 func refresh_bag_after_exchange() -> void:
-	if NetClient.current_character_name != "" and NetClient.is_connected_to_server():
-		NetClient.list_inventory(NetClient.current_character_name)
+	# A trade, stall sale or mall purchase can also change carried gold.
+	_request_bag(true)
 
 func redraw_bag() -> void:
 	if is_open("inventory"):
@@ -7421,6 +7423,30 @@ var _bag_size := 0
 var _bag_page := 0
 ## The bag as the server last sent it, redrawn on a page change.
 var _bag_slots: Array = []
+## Both lists and moves replace the whole bag. Notify other views only
+## after slots, capacity and the visible inventory page agree.
+signal bag_changed
+
+## The hotbar owns no separate clock. Both views read World3D's timers.
+var item_cooldowns: ItemCooldowns
+## Resolve only the current page on a refill, never the item table per tick.
+var _bag_timer_keys: Dictionary[TextureRect, String] = {}
+
+## Item slots show the delay over the icon and under the count. Numbers
+## belong to quick slots and the charged flash belongs to skills (round 826).
+func apply_bag_cooldowns() -> void:
+	if item_cooldowns == null or _bag_timer_keys.is_empty() or not is_open("inventory"):
+		return
+	for icon in _bag_timer_keys:
+		var frame := SkillCooldowns.delay_frame(item_cooldowns.ratio(_bag_timer_keys[icon]))
+		var cell := icon.get_parent() as Control
+		var over := cell.get_node_or_null(SkillDelayOverlay.NODE) as TextureRect
+		if frame < 0:
+			if over != null:
+				over.hide()
+		elif over == null or not over.visible or over.get_meta("frame", -1) != frame:
+			SkillDelayOverlay.apply(cell, _builder.load_texture, frame, -1, BAG_SLOT_ICON, icon)
+
 
 ## The number of pages a bag of `size` slots has (0x6b6620's arithmetic).
 static func bag_pages(size: int) -> int:
@@ -7537,6 +7563,11 @@ func select_bag_page(page: int) -> void:
 	_draw_bag_page()
 	print("HudPanels: bag page %d of %d (size %d)" % [page + 1, bag_pages(_bag_size_shown()), _bag_size])
 
+func _on_inventory_list_result(slots: Array, error: String) -> void:
+	# A refusal has no snapshot. A successful empty list really clears it.
+	if error == "":
+		_fill_inventory_grid(slots)
+
 ## Fills the inventory window's authored slot grid with the icons of what
 ## the character is carrying: the shown page's 32 slots (see above).
 ##
@@ -7545,11 +7576,6 @@ func select_bag_page(page: int) -> void:
 ## cell, each with a named "ItemIcon" child.
 func _fill_inventory_grid(slots: Array) -> void:
 	_bag_slots = slots
-	if item_chest != null and item_chest.is_open():
-		item_chest.refresh_inventory()
-	# Round 768: the alchemy window's copies follow the bag.
-	if alchemy_window() != null:
-		_alchemy.bag_changed(alchemy_item)
 	# A held bag item whose slot no longer holds it (spent, moved, sold by
 	# another path): let go rather than drop from a slot that changed.
 	if held_icon != null and held_icon.kind() == "bag" \
@@ -7558,8 +7584,13 @@ func _fill_inventory_grid(slots: Array) -> void:
 	var capacity := int(NetClient.last_inventory_capacity) if NetClient != null else 0
 	if capacity > 0 and capacity != _bag_size:
 		set_bag_size(capacity)
-		return
-	_draw_bag_page()
+	else:
+		_draw_bag_page()
+	if item_chest != null and item_chest.is_open():
+		item_chest.refresh_inventory()
+	if alchemy_window() != null:
+		_alchemy.bag_changed(alchemy_item)
+	bag_changed.emit()
 
 func _draw_bag_page() -> void:
 	var window: HudWindow = _windows.get("inventory")
@@ -7568,6 +7599,7 @@ func _draw_bag_page() -> void:
 	var grid := window.node("GDR_INVENTORY_LATTICE") as Control
 	if grid == null:
 		return
+	_bag_timer_keys.clear()
 	var base := _bag_page * BAG_PAGE_SLOTS
 	var size := _bag_size_shown()
 	var block: Texture2D = null
@@ -7575,6 +7607,8 @@ func _draw_bag_page() -> void:
 		var cell := grid.get_child(i)
 		var icon := cell.get_node_or_null("ItemIcon") as TextureRect
 		var locked := base + i >= size
+		# A cell is reused when a stack moves, runs out or changes page.
+		SkillDelayOverlay.apply(cell, Callable(), -1, -1, Rect2())
 		if icon != null:
 			_place_bag_icon(icon)
 			icon.texture = null
@@ -7634,6 +7668,11 @@ func _draw_bag_page() -> void:
 			icon.set_meta("inv_slot", index)
 			icon.set_meta("inv_item_id", int(item_id))
 			icon.set_meta("inv_qty", qty)
+			var item := item_row(int(item_id))
+			if item != null:
+				var key := ItemCooldowns.key_of(int(item_id), item.type_ids, item.cool_group, item.cool_ms)
+				if key != "":
+					_bag_timer_keys[icon] = key
 			# The slot the held icon came from stays dimmed across a page turn.
 			if held_icon != null and held_icon.kind() == "bag" and int(held_icon.payload.get("slot", -1)) == index:
 				held_icon.retarget_source(icon)
@@ -7644,6 +7683,7 @@ func _draw_bag_page() -> void:
 		var count_label := cell.get_node_or_null("CountLabel") as Label
 		if count_label != null and _shows_count(int(item_id), qty):
 			count_label.text = str(qty)
+	apply_bag_cooldowns()
 
 ## Whether a bag-type slot shows this stack's count (round 728): the original
 ## draws it for an expendable, a stack of 1 included (ItemCountLabel.shows_count,
@@ -9842,8 +9882,7 @@ func connect_net() -> void:
 	# The inventory's authored presentation is its lattice grid
 	# (GDR_INVENTORY_LATTICE), filled with item icons -- the same as the real
 	# client.
-	NetClient.inventory_list_result.connect(func(slots: Array, _e: String) -> void:
-		_fill_inventory_grid(slots))
+	NetClient.inventory_list_result.connect(_on_inventory_list_result)
 	NetClient.alchemy_result.connect(_on_alchemy_result)
 	# A drag's outcome comes back as the whole bag (see _drop_bag_item).
 	NetClient.inventory_move_result.connect(_on_inventory_move_result)
@@ -10184,20 +10223,39 @@ func _apply_stats(stats: StatsNet.Stats) -> void:
 			push_warning("HudPanels: character stats refused: %s" % stats.error)
 		return
 	_stats = stats
-	if stall_network != null:
-		stall_network.gold_changed(int(stats.gold))
-
-	var inventory: HudWindow = _windows.get("inventory")
-	if inventory != null:
-		var gold := _set_money_text(inventory, "GDR_INVENTORY_STA_MONEY", stats.gold)
-		if gold != null:
-			# The number on the authored gold row, so a render's log can be
-			# held against the frame (and against the server's own value).
-			print("HudPanels: inventory gold readout %s (server gold %d)" % [gold.text, stats.gold])
+	_apply_carried_gold(stats.gold)
+	# Level and SP also change outside the skill window (e.g. rewards).
+	# Older replies without these fields must not reset a known total.
+	if stats.has_progress:
+		if player_level != stats.level:
+			player_level = stats.level
+			if item_mall != null and item_mall.active:
+				item_mall.refresh_info()
+		if _skill_points != stats.skill_points or _skill_char_level != stats.level:
+			_skill_points = stats.skill_points
+			_skill_char_level = stats.level
+			if is_open("skill") or skill_withdrawal_open():
+				_refill_skill()
 
 	var character: HudWindow = _windows.get("character")
 	if character != null:
 		_fill_character_window(character, stats)
+
+## Warehouse transfers and character stats both supply a purse balance.
+signal carried_gold_changed
+
+func _apply_carried_gold(amount: int) -> void:
+	_storage_carried = amount
+	if _stats != null:
+		_stats.gold = amount
+	if stall_network != null:
+		stall_network.gold_changed(amount)
+	var inventory: HudWindow = _windows.get("inventory")
+	if inventory != null:
+		var gold := _set_money_text(inventory, "GDR_INVENTORY_STA_MONEY", amount)
+		if gold != null:
+			print("HudPanels: inventory gold readout %s (server gold %d)" % [gold.text, amount])
+	carried_gold_changed.emit()
 
 var _stats: StatsNet.Stats = null
 var _stat_buttons_wired := false
@@ -10426,6 +10484,7 @@ func _populate(panel_id: String) -> void:
 	# only when a warehouse first opens.
 	if panel_id == "inventory":
 		wire_bag_money_button()
+		apply_bag_cooldowns()
 	# Every one of these requests is addressed by character name, which is
 	# also what identifies the session server-side, so there is nothing to
 	# ask for before a character is chosen.
@@ -10538,7 +10597,7 @@ func stall_network_window() -> StallNetworkWindow:
 
 ## The carried gold (the network window's gold line, c:0x6becb0).
 func carried_gold() -> int:
-	return int(_stats.gold) if _stats != null else 0
+	return int(_stats.gold) if _stats != null else _storage_carried
 
 ## 0x8bd0e0 on a record's item (round 829's repair test, RepairQuote).
 func stall_network_repairable(it) -> bool:

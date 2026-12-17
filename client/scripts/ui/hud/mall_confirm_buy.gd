@@ -190,6 +190,7 @@ func build_box(builder: UiBuilder, hud_panels, mall, what: MallData.Good, opts: 
 	cap = quantity_cap()
 	# +0x7f8 starts at the bit-16 Cost (0x7e812f), else 0 (the ctor).
 	points = int(good.package.costs.get(MallData.PAY_POINT, 0)) if (good.package.devices & MallData.PAY_POINT) != 0 else 0
+	hud_panels.connect("bag_changed", refresh_inventory)
 	space = free_slots()
 	_build_rows(builder)
 	edit = node(C_EDIT) as LineEdit
@@ -348,6 +349,10 @@ func row_value(index: int) -> int:
 		SPACE_ROW:
 			return space
 	return 0
+
+func refresh_inventory() -> void:
+	space = free_slots()
+	refresh_rows()
 
 func refresh_rows() -> void:
 	for index in rows:

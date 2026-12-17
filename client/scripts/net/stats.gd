@@ -35,6 +35,7 @@ class Stats:
 	var exp: int = 0
 	var exp_to_next: int = 0
 	var skill_points: int = 0
+	var has_progress := false  # Older replies omit the level and SP together.
 	## Mana. max_mp is the game's own base curve (100 * 1.02^(level-1),
 	## recovered from the server binary); mp equals it until something
 	## spends mana. 0 from a server too old to send the pair.
@@ -108,6 +109,7 @@ static func decode_result(data: PackedByteArray) -> Stats:
 	stats.phys_defense = data.decode_s32(offset + 20)
 	# The level/exp/SP tail is appended; an older 24-byte result omits it.
 	if offset + 48 <= data.size():
+		stats.has_progress = true
 		stats.level = data.decode_s32(offset + 24)
 		stats.exp = data.decode_s64(offset + 28)
 		stats.exp_to_next = data.decode_s64(offset + 36)

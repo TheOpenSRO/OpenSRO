@@ -1723,6 +1723,14 @@ var _zone_spot_retry := ""
 func revive(option: int) -> void:
 	_send(WorldNet.OP_REVIVE, WorldNet.encode_revive(option))
 
+func _remember_bag(r: InventoryNet.ListResult) -> void:
+	if r.error != "":
+		return
+	last_inventory_durabilities = r.durabilities
+	last_inventory_instances = _note_instances("bag", r.instances)
+	if r.capacity > 0:
+		last_inventory_capacity = r.capacity
+
 func list_inventory(char_name: String) -> void:
 	_send(InventoryNet.OP_LIST, InventoryNet.encode_list_request(char_name))
 
@@ -3241,10 +3249,7 @@ func _dispatch(p: Packet) -> void:
 			print("NetClient: scroll cancel refused (code %d)" % UseItemNet.decode_cancel_result(p.data))
 		InventoryNet.OP_LIST_RESULT:
 			var r := InventoryNet.decode_list_result(p.data)
-			last_inventory_durabilities = r.durabilities
-			last_inventory_instances = _note_instances("bag", r.instances)
-			if r.capacity > 0:
-				last_inventory_capacity = r.capacity
+			_remember_bag(r)
 			if _qa_bag_list_delay_ms > 0 and Engine.get_main_loop() is SceneTree:
 				# QA only (round 830): the bag list a moment after the worn
 				# list, as over a real network.
@@ -3256,10 +3261,7 @@ func _dispatch(p: Packet) -> void:
 				inventory_list_result.emit(r.slots, r.error)
 		InventoryNet.OP_MOVE_RESULT:
 			var r := InventoryNet.decode_list_result(p.data)
-			last_inventory_durabilities = r.durabilities
-			last_inventory_instances = _note_instances("bag", r.instances)
-			if r.capacity > 0:
-				last_inventory_capacity = r.capacity
+			_remember_bag(r)
 			inventory_move_result.emit(r.slots, r.error)
 		StatsNet.OP_STATS_RESULT:
 			last_stats_reply_requested = _stats_requests_pending > 0
