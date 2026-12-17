@@ -158,7 +158,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Resurrection scroll | ✅ Supported | Revive using a scroll from your bag or hotbar. |
 | Duels | ✅ Supported | Challenge, accept and fight 1v1 |
 | PK / murder / PvP cape | ✅ Supported | Pick a cape color from the Action window to join Free PvP. |
-| Berserk (Hwan) | ✅ Supported | Fill Hwan orbs from kills and enter Berserk mode. |
+| Berserk | ✅ Supported | Fill five orbs by defeating monsters, then press Tab to enter Berserk mode. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
 | Stealth, detection, transforms, traps | ❌ Not yet | These skill types do nothing yet |
 
@@ -311,7 +311,7 @@ Customize your hotbars and track quests, buffs and party members.
 | Additional quick slot bars | ✅ Supported | Move, rotate, collapse or make extra bars transparent. Use Space or Alt with number keys. |
 | Saved hotbar | 🟡 Partial | Each character’s layout is saved on this PC only. |
 | Character window | ✅ Supported | Review combat stats and spend points on Strength or Intelligence. |
-| Player info (HP/MP/Hwan) | ✅ Supported | Live HP/MP bars and Hwan orbs |
+| Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Track remaining time and right-click to cancel eligible buffs. |
 | Target window with buffs | ✅ Supported | Target's HP, rank and buff/debuff icons |
 | Quest window | 🟡 Partial | Track objectives and locate quest areas on the map. Some counts and timers are missing. |
@@ -403,7 +403,7 @@ Run a server and manage players, rewards and rules.
 | Docker Compose setup | ✅ Supported | Start the server and database with one command. |
 | Server auto-update | ✅ Supported | Check for updates automatically and roll back if the new server fails to start. |
 | Max players | ✅ Supported | Set a player cap. The default is 1,000. |
-| Rates | ✅ Supported | Tune EXP, SP, party rewards, gold, drops and Hwan rates up to 1,000×. |
+| Rates | ✅ Supported | Tune EXP, SP, party rewards, gold, drops and Berserk gain up to 1,000×. |
 | Server rules | ✅ Supported | Set level requirements, cooldowns, job limits and other gameplay rules. |
 | Control API | ✅ Supported | Connect optional tools such as OpenFilter to manage a running server. |
 | Control API grants and game events | ✅ Supported | Send players messages, items and currency. Track milestones such as level-ups and unique kills. |
