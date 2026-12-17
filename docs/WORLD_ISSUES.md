@@ -7483,6 +7483,40 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifty-sixth round: a sprint from high ground no longer sends the caster down through what it stands on (server, OURS)
+
+**The report.** "check the bot, it just clipped me through a building, it should never be able
+to do that". The macro was hunting at the bandits' den south-west of Jangan.
+
+**Read from the player's client log.** The character had walked up onto the den's building
+(`on object cj_thiefvill_01_01 at 1514.4`) after a monster there. The macro cast the Warrior's
+sprint (skill 8499) at a monster 25 away, and the server's move for it was `SKILL move:
+character 12 skill 8499 to (-15609.0, 1276.5, 10279.0) (wire height 1274.0)`, from
+`(-15608.7, 1516.9, 10280.9)`: 2 units aside and 240 down. The client slid the character
+there, through the roof, and stood it on the ground inside. The same cast a little earlier on
+open ground was sent 240 under the terrain too (wire height 1146.0 from 1386.5) and the client
+put the character back on the ground, which is why nobody saw it. The macro did not ask for
+any of this: it used a skill, and any player's sprint from there did the same.
+
+**Cause (server, `performSkillAttack`).** `sprintDestination` was given the monster's position
+with its Y, and a field monster's Y is its nest's 0 unless the record carries a height
+(`combat.Monster.HasHeight`, round 879). On ground far from 0 the 3-D line to the monster then
+points almost straight down, its length is beyond the sprint's limit, and the far branch moves
+the caster the limit's length down that line. Near sea level the fault is a few units and was
+never noticed.
+
+**Fix.** `sprintTarget` (skillmove.go): a monster without a height of its own is taken at the
+caster's height, so the sprint's line is level; one that carries its surface's height keeps
+it. The landing is still put on the nearest walkable surface where the server has a mesh
+(`sprintLandingOnSurface`). `sprint956_test.go` shows the old fall and the level landing.
+
+**Not known.** Why `sprintLandingOnSurface` left the landing at 1,274, which is no surface
+there (the ground is at wire 1,384): whether the server had no mesh at that point was not
+looked into. Not done: a guard in the client against a skill move that ends under the ground.
+
+QA: `go build ./...`, `go vet ./internal/session/`, `go test ./...` in `server`: all pass (109 packages ok, none failing).
+Not run against a client.
+
 ## Nine-hundred-and-fifty-fifth round: live window updates and item cooldowns (client only)
 
 **Inventory.** Round 826 left the bag's sweep open. Its slot reading
