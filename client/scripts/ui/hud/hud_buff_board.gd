@@ -17,7 +17,8 @@ class_name HudBuffBoard
 ## ((i % 8) * 23, (i / 8) * 27); the second list -- a skill with `bbuf`
 ## (READ: the add 0x8048c0 routes it there when its param_4 is 0, and the
 ## 0xB0BD handler passes 0, asm 0x8a5cbc..0x8a5cc6) -- starts below the main
-## list's rows plus 2 px. A list counts as at least one row even when empty.
+## list's rows plus 2 px. It also holds this player's abnormal states
+## (0x805ea0). A list counts as at least one row even when empty.
 ## Entries are appended in arrival order (0x803ec0 inserts before the head
 ## sentinel). No cap.
 ##
@@ -182,7 +183,7 @@ class Buff:
 	var tick := 0
 	var alpha := 0xFF
 	var tick_accum_ms := 0.0
-	## 5 for an item grant (a composite item's used-item limit), 0xb the
+	## 2 for an abnormal state, 5 for an item grant (a composite item's used-item limit), 0xb the
 	## safe trade (round 802), 0 for a skill buff.
 	var kind := 0
 
@@ -287,7 +288,49 @@ func connect_net(net: Object) -> bool:
 		wired = true
 	if net.has_signal("buff_ended"):
 		net.connect("buff_ended", on_buff_ended)
+	if net.has_signal("object_status"):
+		net.connect("object_status", _on_object_status)
+		net.connect("self_id_received", _restore_abnormal)
+		net.connect("change_zone_result", _on_zone_result)
+		_restore_abnormal(net.get("own_character_id"))
 	return wired
+
+## READ 0x7836d0 -> 0x805ea0 -> 0x804cf0. Kind 2 uses the second
+## list. The mask identifies each slot, not the selected target.
+## OURS: reserve tokens below every negated u32 item id. OpObjectStatus
+## carries grades but no expiry times, so these slots have no timer.
+const KIND_ABNORMAL := 2
+const ABNORMAL_TOKEN_BASE := -0x100000000
+
+func _on_object_status(st: StatusNet.ObjectStatus) -> void:
+	if st != null and bool(is_self.call(st.owner_id, st.owner_kind)):
+		_sync_abnormal(st.mask, st.levels)
+
+## The packet can precede either the board or OpSelfId.
+func _restore_abnormal(id: int) -> void:
+	var held: Dictionary = _net.get("character_states")
+	var st: StatusNet.ObjectStatus = held.get(id)
+	if st == null:
+		_sync_abnormal(0, {})
+	else:
+		_on_object_status(st)
+
+func _on_zone_result(result: WorldNet.ChangeZoneResult) -> void:
+	if result.ok:
+		_sync_abnormal(0, {})
+
+func _sync_abnormal(mask: int, levels: Dictionary) -> void:
+	# Refresh surviving slots in place. New bits append in low-to-high
+	# order alongside bbuf skills. A cure removes only the missing bits.
+	for bit in 32:
+		var token := ABNORMAL_TOKEN_BASE - bit
+		if mask & (1 << bit) == 0:
+			var old: Buff = _by_token.get(token)
+			if old != null:
+				_remove(old)
+		elif StatusNet.STATES.has(bit):
+			var tip := StatusNet.tooltip(bit, int(levels.get(bit, 0)), _text)
+			add_state_entry(KIND_ABNORMAL, token, StatusNet.icon_path(bit), tip)
 
 ## Builds the catalog's index now (World3D calls it as the world is built),
 ## so no buff arrival parses a shard.
@@ -648,8 +691,8 @@ func add_state_entry(kind: int, token: int, icon: String, tooltip: String) -> Bu
 	b.total_ms = -1
 	b.elapsed_ms = 0.0
 	b.info = {"icon": icon, "tooltip": tooltip}
-	b.main_list = true
-	_main.append(b)
+	b.main_list = kind != KIND_ABNORMAL
+	(_main if b.main_list else _second).append(b)
 	_by_token[token] = b
 	b.slot = _make_slot(b)
 	add_child(b.slot)
@@ -828,6 +871,8 @@ func tooltip_for(token: int) -> String:
 		if left >= 0:
 			aca.append(remain_line(left, _unit_texts()))
 		return "\n".join(aca)
+	if b.kind == KIND_ABNORMAL:
+		return String(b.info.tooltip)
 	if b.kind == KIND_SAFE_TRADE:
 		var item_lines := PackedStringArray([String(b.info.get("tooltip", ""))])
 		if b.total_ms >= 0:

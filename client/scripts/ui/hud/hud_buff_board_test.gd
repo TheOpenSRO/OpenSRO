@@ -474,6 +474,73 @@ func _test_qa_and_net() -> void:
 	net.free()
 	board.free()
 
+## Send real flag-4 packets through NetClient without selecting a target.
+func _status(net: Node, id: int, mask: int, kind: int = 0, grade: int = 0) -> void:
+	var data := PackedByteArray()
+	data.resize(16)
+	data[0] = kind
+	data.encode_s64(1, id)
+	data[11] = StatusNet.FLAG_ABNORMAL
+	data.encode_u32(12, mask)
+	for bit in 32:
+		if mask & StatusNet.LEVEL_BITS & (1 << bit):
+			data.append(grade)
+	net.call("_dispatch", Packet.new(StatusNet.OP_OBJECT_STATUS, data))
+
+func _test_own_status() -> void:
+	var made := _board([_row(1), _row(2, ["bbuf"])])
+	var board: HudBuffBoard = made[0]
+	var net: Node = (load("res://scripts/net/net_client.gd") as GDScript).new()
+	board.is_self = func(id: int, kind: int) -> bool:
+		return kind == SkillNet.OWNER_CHARACTER and id == net.get("own_character_id")
+	board.connect_net(net)
+	const FIRST := HudBuffBoard.ABNORMAL_TOKEN_BASE
+	const POISON := 1 << 4
+	const BURN := 1 << 3
+	const BLEED := 1 << 11
+	_status(net, 42, POISON)
+	_check(board.buff_count(false) == 0, "before OpSelfId a stranger's mask is not assumed to be ours")
+	var sid := PackedByteArray()
+	sid.resize(8)
+	sid.encode_s64(0, 42)
+	net.call("_dispatch", Packet.new(SkillNet.OP_SELF_ID, sid))
+	var poison := board.buff(FIRST - 4)
+	_check(poison != null and poison.slot.position == Vector2(0, 29), "late id replays poison on row two, even with no buffs")
+	if poison != null:
+		_check(poison.info.icon == StatusNet.icon_path(4) and not poison.slot.gauge.visible, "the state uses its own icon without an invented timer")
+		board.on_slot_right_click(poison.token)
+		_check(made[1].is_empty(), "right-click cannot cancel poison")
+	_status(net, 42, 0, SkillNet.OWNER_MONSTER)
+	_status(net, 43, BURN)
+	_check(board.buff_count(false) == 1 and board.buff(FIRST - 4) == poison, "another player and a monster with our id cannot change our statuses")
+	board.add_buff(42, 2, 77, 10000, 10000)
+	for i in 9:
+		board.add_buff(42, 1, 100 + i, 10000, 10000)
+	_status(net, 42, POISON | BURN | BLEED | (1 << 12), 0, 3)
+	_check(board.buff_count(false) == 4 and board.buff(FIRST - 4) == poison, "survivors keep their slots, unsupported bits stay hidden")
+	_check(board.buff(FIRST - 3).slot.position == Vector2(46, 56), "burn follows poison and bbuf below two main rows")
+	var bleeding := board.buff(FIRST - 11)
+	_check(bleeding.slot.position == Vector2(69, 56) and board.tooltip_for(bleeding.token).contains("PARAM_BLOOD 3"), "low bits first, grade shown in tooltip")
+	_status(net, 42, BLEED, 0, 5)
+	_check(board.buff_count(false) == 2 and board.buff(FIRST - 11) == bleeding and bleeding.slot.position == Vector2(23, 56), "cure removes and compacts immediately")
+	_check(board.tooltip_for(bleeding.token).contains("PARAM_BLOOD 5") and made[2].is_empty(), "grade updates in place and removal is silent")
+	_status(net, 42, 0)
+	_check(board.buff_count(false) == 1 and board.buff(77) != null and board.buff_count() == 9, "clearing all states leaves both skill lists alone")
+	_status(net, 42, (1 << 1) | (1 << 5))
+	board.free()
+	board = _board([])[0]
+	board.is_self = func(id: int, kind: int) -> bool: return kind == 0 and id == 42
+	board.connect_net(net)
+	_check(board.buff_count(false) == 2 and board.buff(FIRST - 1) != null and board.buff(FIRST - 5) != null, "a newly built board replays held frostbite and zombie")
+	var zone := WorldNet.ChangeZoneResult.new()
+	net.change_zone_result.emit(zone)
+	_check(board.buff_count(false) == 2, "refused transfer keeps the current states")
+	zone.ok = true
+	net.change_zone_result.emit(zone)
+	_check(board.buff_count(false) == 0, "successful transfer drops old states")
+	board.free()
+	net.free()
+
 func _initialize() -> void:
 	var watchdog := create_timer(60.0)
 	watchdog.timeout.connect(func() -> void:
@@ -490,6 +557,7 @@ func _initialize() -> void:
 	_test_world_owner()
 	await _test_threaded_index()
 	_test_qa_and_net()
+	_test_own_status()
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)
