@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/binary"
+	"reflect"
 	"testing"
 	"time"
 
@@ -43,6 +44,13 @@ func switcherRows() []refdata.Item {
 		tool(61247, "ITEM_MODEL_05", 3),
 		tool(61253, "ITEM_MODEL_11", 3),
 		tool(61258, "ITEM_MODEL_16", 3),
+		tool(90117, "ITEM_MODEL_17", 3),
+		tool(90118, "ITEM_MODEL_18", 3),
+		tool(90121, "ITEM_MODEL_21", 3),
+		gear(90211, "ITEM_CH_SWORD_11_A_RARE_ACTIVE", "", 6, 2, 2, 31, 124, 151),
+		gear(90217, "ITEM_CH_SWORD_11_SET_A_RARE_SWITCH17", "", 6, 2, 2, 31, 128, 157),
+		gear(90218, "ITEM_CH_SHIELD_11_SET_A_RARE_SWITCH18", "", 4, 1, 2, 31, 91, 111),
+		gear(90221, "ITEM_CH_SWORD_11_SET_A_RARE_SWITCH21", "", 6, 2, 2, 31, 128, 157),
 		gear(3637, "ITEM_CH_M_HEAVY_01_BA_A_DEF", "ITEM_CH_W_HEAVY_01_BA_A_DEF", 3, 3, 1, 1, 48, 59),
 		gear(3646, "ITEM_CH_W_HEAVY_01_BA_A_DEF", "ITEM_CH_M_HEAVY_01_BA_A_DEF", 3, 3, 0, 1, 48, 59),
 		gear(11665, "ITEM_EU_M_HEAVY_11_HA_A", "ITEM_EU_W_HEAVY_11_HA_A", 11, 1, 1, 31, 91, 136),
@@ -333,6 +341,33 @@ func TestWeaponTypeSwitcher(t *testing.T) {
 
 // A model switcher: degree 11 weapons and shields only; the item keeps its
 // row; the Default switcher takes the model off; refusals keep the tool.
+func TestHigherModelSwitchers(t *testing.T) {
+	for _, tc := range []struct{ tool, target, model int64 }{
+		{90117, 90211, 90217}, {90117, 101, 90217}, {90118, 281, 90218}, {90121, 25611, 90221},
+	} {
+		h := newSwitchHarness(t, tc.tool, tc.target, 61253, 4045)
+		if res, _ := h.use(tc.tool, 4045); res.Error == "" || !h.has(tc.tool) {
+			t.Fatalf("ineligible base consumed scroll %d", tc.tool)
+		}
+		_, before := h.slotOf(tc.target)
+		res, _ := h.use(tc.tool, tc.target)
+		_, after := h.slotOf(tc.target)
+		if res.Error != "" || after.Model != tc.model || h.has(tc.tool) {
+			t.Fatalf("tool %d, target %d: %v, model %d", tc.tool, tc.target, res, after.Model)
+		}
+		after.Model = before.Model
+		if !reflect.DeepEqual(before, after) {
+			t.Fatalf("tool %d changed the underlying equipment", tc.tool)
+		}
+		if res, _ := h.use(61253, tc.target); res.Error != "" {
+			t.Fatalf("could not restore original model: %v", res)
+		}
+		if _, restored := h.slotOf(tc.target); !reflect.DeepEqual(before, restored) {
+			t.Fatalf("default did not restore the original instance")
+		}
+	}
+}
+
 func TestModelSwitcher(t *testing.T) {
 	h := newSwitchHarness(t, 61258, 61247, 61253, 101, 4045, 281, 3637)
 	if res, _ := h.use(61253, 101); res.Error == "" || !h.has(61253) {
@@ -437,6 +472,9 @@ func TestSwitchToolOf(t *testing.T) {
 		"ITEM_EU_DARKSTAFF_SWITCHER":     switchWeaponType,
 		"ITEM_CH_SHIELD_SWITCHER":        switchUnsupported,
 		"ITEM_MODEL_16":                  switchModel,
+		"ITEM_MODEL_19":                  switchUnsupported,
+		"ITEM_MODEL_20":                  switchUnsupported,
+		"ITEM_MODEL_22":                  switchUnsupported,
 		"ITEM_MODELSWITCHER_05":          switchUnsupported,
 		"ITEM_WEAPON_UNLOCK":             switchUnsupported,
 		"ITEM_UPGRADESTONE_SET":          switchUnsupported,

@@ -98,7 +98,15 @@ A weapon already of the type is refused. The two shield switchers are not sold a
 | CH sword, blade, spear, glaive (TBLADE), bow | 2, 3, 4, 5, 6 |
 | EU sword, two-handed sword, axe, dark staff, two-handed staff, crossbow, dagger, harp, staff | 7, 8, 9, 10, 11, 12, 13, 14, 15 |
 
-### The model switchers (`ITEM_MODEL_01..16`)
+### The model switchers (`ITEM_MODEL_01..18` and `ITEM_MODEL_21`)
+
+Round 980 adds optional D17, D18 and D21 scrolls. The server prefers the
+equipment's exact display row. For these three degrees only, plain and sealed
+D11 A-grade items can also use their own weapon or shield family's set A
+display row when no exact row exists. Type IDs must match. The D11 reset
+still restores the original appearance. See the optional setup in
+[the catalog tool](../../server/cmd/catalog-pilot/README.md).
+
 
 "Model Switchers change the visual appearance of your desired item ... All model switchers are
 VISUAL modifications ONLY! ... Model Switchers can ONLY be used on Degree 11 items!"

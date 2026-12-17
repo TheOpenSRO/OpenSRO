@@ -214,3 +214,27 @@ Test a restored database with the same client and server reference data.
 Require an explicit resolution for unknown records, preserve item instances,
 owners, quantities and progression, and rehearse rollback. The pack has
 no distribution clearance and must never be served to players.
+
+## Optional weapon and shield model scrolls
+
+For an existing gameplay pack with the complete D17, D18 and D21 model families,
+run the following from this directory with the corresponding server mall table.
+
+```sh
+python3 -B model_scrolls.py "$PRIVATE/game/private-runtime.pk3" "$SERVER/mall.csv" "$PRIVATE/model-scrolls"
+```
+
+The output contains private game tables. Keep it local. Install the new
+`zz_model_scrolls.pk3` alongside the runtime pack, with the same base archives.
+Rebuild the overlay whenever the source catalog changes. Verify that the underlying
+model files, including both hands and the alternate harp, are available.
+The generator checks table references only. Each scroll uses the D16 prices.
+
+Back up the database and mall table. Test on a restored copy with the intended
+server before deployment. The optional transaction in `model_scrolls.sql`
+inserts exactly three items using the D16 row as the template. The reserved
+IDs in this overlay are 1900017, 1900018 and 1900021. Check for collisions
+with any additional packs. Run once with `psql -X -f model_scrolls.sql` on
+the selected database during maintenance, install the matching output
+`mall.csv`, and restart the server. Keep the database, shop and client
+tables together on rollback.

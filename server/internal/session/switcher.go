@@ -122,17 +122,20 @@ var weaponTypeIDs = map[string]int{
 	"EU_CROSSBOW": 12, "EU_DAGGER": 13, "EU_HARP": 14, "EU_STAFF": 15,
 }
 
-// The model switchers' degrees: ITEM_MODEL_01..16 (the mall's; ITEM_MODEL_11
+// The model switchers' degrees: ITEM_MODEL_01..18 and 21 (ITEM_MODEL_11
 // is "Model Switcher (Default [D11])").
 const (
 	modelDegreeMin     = 1
-	modelDegreeMax     = 16
+	modelDegreeMax     = 18
 	modelDegreeDefault = 11
 )
 
 var (
-	modelToolCode  = regexp.MustCompile(`^ITEM_MODEL_(\d\d)$`)
-	weaponToolCode = regexp.MustCompile(`^ITEM_(CH|EU)_([A-Z]+)_SWITCHER$`)
+	// Only the plain and sealed A-grade bases share their weapon family's
+	// Egyptian display row when a higher degree has no dedicated twin.
+	sharedModelBase = regexp.MustCompile(`^(ITEM_(?:CH|EU)_[A-Z]+_11)_A(?:_RARE)?$`)
+	modelToolCode   = regexp.MustCompile(`^ITEM_MODEL_(\d\d)$`)
+	weaponToolCode  = regexp.MustCompile(`^ITEM_(CH|EU)_([A-Z]+)_SWITCHER$`)
 	// egyACode is an "Egy A" weapon's code: a degree-11 Egyptian set A row,
 	// sealed or not (MEASURED: the 32 rows whose description key is
 	// SN_ITEM_EGYA_TT_DESC are exactly these over the 14 weapons and the 2
@@ -155,7 +158,7 @@ func switchToolOf(code string) switchTool {
 	}
 	if m := modelToolCode.FindStringSubmatch(code); m != nil {
 		n, _ := strconv.Atoi(m[1])
-		if n >= modelDegreeMin && n <= modelDegreeMax {
+		if (n >= modelDegreeMin && n <= modelDegreeMax) || n == 21 {
 			return switchTool{kind: switchModel, degree: n}
 		}
 		return switchTool{kind: switchUnsupported}
@@ -446,6 +449,11 @@ func planModel(ctx context.Context, items ItemLookup, byCode itemByCode, t switc
 	row, err := byCode.GetItemByCode(ctx, tgtIt.CodeName+suffix)
 	if (err != nil || row == nil) && strings.HasSuffix(tgtIt.CodeName, "_ACTIVE") {
 		row, err = byCode.GetItemByCode(ctx, strings.TrimSuffix(tgtIt.CodeName, "_ACTIVE")+suffix)
+	}
+	if (err != nil || row == nil) && (t.degree == 17 || t.degree == 18 || t.degree == 21) {
+		if base := sharedModelBase.FindStringSubmatch(strings.TrimSuffix(tgtIt.CodeName, "_ACTIVE")); base != nil {
+			row, err = byCode.GetItemByCode(ctx, base[1]+"_SET_A_RARE"+suffix)
+		}
 	}
 	if err != nil || row == nil || !sameTypeIDs(row, tgtIt) {
 		return refuseSwitch(0, fmt.Sprintf("That item has no model of degree %d.", t.degree))
