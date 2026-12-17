@@ -200,8 +200,8 @@ func TestAlchemyRules(t *testing.T) {
 	}
 }
 
-// A tab keeps the store's 30 cells and counts the rest.
-func TestTabCap(t *testing.T) {
+// Every page shares one ordered tab on the wire.
+func TestTabPages(t *testing.T) {
 	d, err := Parse([]byte(`{"name":"N","model":"M","lines":[{"label":"L","tabs":[{"label":"T","rules":[{"prefix":"X_"}]}]}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -211,10 +211,14 @@ func TestTabCap(t *testing.T) {
 		items = append(items, item(int64(i), fmt.Sprintf("X_%02d", i), [4]int{3, 3, 1, 1}, 0))
 	}
 	s := d.Resolve(items)
-	if n := len(s.Lines[0].Tabs[0].ItemIDs); n != MaxGoodsPerTab || s.Lines[0].Tabs[0].Dropped != 5 {
+	if n := len(s.Lines[0].Tabs[0].ItemIDs); n != 35 || s.Lines[0].Tabs[0].Dropped != 0 {
 		t.Fatalf("kept %d dropped %d", n, s.Lines[0].Tabs[0].Dropped)
 	}
-	if !strings.Contains(s.Summary(), "(+5 dropped)") {
+	_, decoded, err := Decode(s.Encode(123))
+	if err != nil || !reflect.DeepEqual(decoded.Lines, s.Lines) || !s.Goods()[35] || decoded.Lines[0].Tabs[0].ItemIDs[GoodsPerPage] != 31 {
+		t.Fatalf("second page lost: %v", err)
+	}
+	if strings.Contains(s.Summary(), "dropped") {
 		t.Fatalf("summary %q", s.Summary())
 	}
 }
@@ -332,7 +336,7 @@ func avatarItem(id int64, code string, typ [4]int, gender int) *refdata.Item {
 // Round 789: the avatar lines split by gender (the rule's "gender", the row's
 // ReqGender) and kind; the hat, dress and attachment tabs take the item mall
 // family only; the devil's spirit and flag tabs every row of their kind; a
-// tab keeps its first 30 and counts the rest.
+// tab also includes the goods beyond the first page.
 func TestAvatarRules(t *testing.T) {
 	d, err := Builtin()
 	if err != nil {
@@ -366,9 +370,8 @@ func TestAvatarRules(t *testing.T) {
 	if want := []uint32{105}; !reflect.DeepEqual(got(8, 3), want) {
 		t.Fatalf("men's devil's spirits %v", got(8, 3))
 	}
-	// Round 929: newest first, so the 30 highest ids are listed and the
-	// oldest six (101 and 200..204) are the dropped ones.
-	if n := len(got(9, 0)); n != MaxGoodsPerTab || s.Lines[9].Tabs[0].Dropped != 6 || got(9, 0)[0] != 234 || got(9, 0)[n-1] != 205 {
+	// The first page stays newest first and the last six remain available.
+	if n := len(got(9, 0)); n != 36 || s.Lines[9].Tabs[0].Dropped != 0 || got(9, 0)[0] != 234 || got(9, 0)[GoodsPerPage-1] != 205 || got(9, 0)[n-1] != 101 {
 		t.Fatalf("women's hats: %d listed, %d dropped, first %d", n, s.Lines[9].Tabs[0].Dropped, got(9, 0)[0])
 	}
 	if want := []uint32{106}; !reflect.DeepEqual(got(9, 3), want) {
@@ -385,7 +388,7 @@ func TestAvatarRules(t *testing.T) {
 // Round 929: an avatar a pack adds (a dress with no hat of its set, at an id
 // past the table's) is on the dress tab of its gender: the hat, dress and
 // attachment tabs list newest first. A rule without "newest" keeps the
-// lowest ids first (TestTabCap), and the set lines still need a set.
+// lowest ids first (TestTabPages), and the set lines still need a set.
 func TestAvatarTabsNewestFirst(t *testing.T) {
 	d, err := Builtin()
 	if err != nil {
@@ -409,7 +412,7 @@ func TestAvatarTabsNewestFirst(t *testing.T) {
 	if want := []uint32{9004, 9002, 439, 438}; !reflect.DeepEqual(women.ItemIDs[:4], want) {
 		t.Fatalf("women's dresses start %v, want %v", women.ItemIDs[:4], want)
 	}
-	if len(men.ItemIDs) != MaxGoodsPerTab || men.Dropped != 12 || men.ItemIDs[MaxGoodsPerTab-1] != 312 {
+	if len(men.ItemIDs) != 42 || men.Dropped != 0 || men.ItemIDs[GoodsPerPage-1] != 312 || men.ItemIDs[41] != 300 {
 		t.Fatalf("men's dresses: %d listed (last %d), %d dropped", len(men.ItemIDs), men.ItemIDs[len(men.ItemIDs)-1], men.Dropped)
 	}
 	for _, tb := range append(s.Lines[11].Tabs, s.Lines[12].Tabs...) {
@@ -423,8 +426,7 @@ func TestAvatarTabsNewestFirst(t *testing.T) {
 // without HAT, ATTACH and DRESS (PIRATE_HAT_2 joins PIRATE_2; ANGEL_WING, an
 // attachment, joins ANGEL_WING_DRESS); a set needs a dress and one more piece;
 // newest set first, each hat, dress, attachment; a set is never split across
-// tabs, the next tab goes on where the last stopped, and what the line's last
-// tab cannot take is counted there.
+// tabs. The last tab continues onto extra pages.
 func TestAvatarSetRules(t *testing.T) {
 	d, err := Builtin()
 	if err != nil {
@@ -442,7 +444,7 @@ func TestAvatarSetRules(t *testing.T) {
 		avatarItem(900, "ITEM_MALL_AVATAR_M_OPENSRO_AKATSUKI", [4]int{3, 1, 13, 2}, 1),
 		avatarItem(901, "ITEM_MALL_AVATAR_M_OPENSRO_AKATSUKI_HAT", [4]int{3, 1, 13, 1}, 1),
 	}
-	// 60 three-piece women's sets: 10 a tab, 40 on the line, 20 left over.
+	// 60 three-piece sets, with 20 continuing beyond the first pages.
 	for i := 0; i < 60; i++ {
 		for k, word := range []string{"_HAT", "", "_ATTACH"} {
 			items = append(items, avatarItem(int64(1000+3*i+k), fmt.Sprintf("ITEM_MALL_AVATAR_W_SET%02d%s", i, word), [4]int{3, 1, 13, k + 1}, 0))
@@ -463,7 +465,7 @@ func TestAvatarSetRules(t *testing.T) {
 	}
 	all := map[uint32]bool{}
 	for i, tb := range women.Tabs {
-		if len(tb.ItemIDs) != MaxGoodsPerTab {
+		if len(tb.ItemIDs) != []int{30, 30, 30, 92}[i] || tb.Dropped != 0 {
 			t.Fatalf("women's tab %d: %d goods", i+1, len(tb.ItemIDs))
 		}
 		for _, id := range tb.ItemIDs {
@@ -476,7 +478,7 @@ func TestAvatarSetRules(t *testing.T) {
 	if first := women.Tabs[0].ItemIDs[:3]; !reflect.DeepEqual(first, []uint32{1177, 1178, 1179}) {
 		t.Fatalf("women's first set %v, want the newest (SET59)", first)
 	}
-	if women.Tabs[3].Dropped != 20*3+2 {
-		t.Fatalf("women's last tab dropped %d, want 62 (20 sets left and the PIRATE_2 set)", women.Tabs[3].Dropped)
+	if len(all) != 60*3+2 {
+		t.Fatalf("expected all 60 sets and the two-piece set, got %d goods", len(all))
 	}
 }

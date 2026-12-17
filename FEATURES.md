@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.729** plus what is merged on `dev`; updated 2026-12-17.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.730** plus what is merged on `dev`; updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -103,7 +103,7 @@ Retail NPCs in their retail spots, with talk menus, shops, storage and quests.
 | NPC spawns and models | ✅ Supported | Every retail NPC position spawned with its own model; props such as the storage keepers' chests stand still beside them, as in the original |
 | NPC facing | 🟡 Partial | 230 of 257 NPCs face their retail direction; 27 use a fallback |
 | NPC talk window | ✅ Supported | Retail talk box titled with the NPC's name and service lines |
-| NPC shops | ✅ Supported | Retail goods and prices; buy, sell, buyback, Ctrl+click quick-sell |
+| NPC shops | ✅ Supported | Shop tabs show 30 goods per page with prices, purchases, sales, buyback and Ctrl+click quick-sell |
 | Storage (warehouse) | ✅ Supported | Per-account items and gold with deposit fee |
 | Repair NPCs | ✅ Supported | The original's flow: Repair All shows the cost in its own Yes/No box and mends worn gear and bag items alike; Repair turns the cursor into a hammer that mends the item you click; broken items pay their revive fee; each repaired item flashes and plays the repair sound |
 | Quests | 🟡 Partial | 564 of 696 quests reachable, NPC quest marks; the original's talk pages (Accept/Refuse, OK closes the talk, the reward's "Quest completed." notice), party-only quests and their refusals; timed and job quests missing |

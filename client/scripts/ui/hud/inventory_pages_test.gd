@@ -473,7 +473,7 @@ func _store_seal_checks(panels: Control, items: Dictionary) -> void:
 	lat.name = "GDR_STORE_LAT"
 	store.panel_root.add_child(lat)
 	store.add_child(store.panel_root)
-	for i in range(4):
+	for i in range(30):
 		var cell := Control.new()
 		var icon := TextureRect.new()
 		icon.name = "ItemIcon"
@@ -491,6 +491,51 @@ func _store_seal_checks(panels: Control, items: Dictionary) -> void:
 		"the store's seal goods show the star; a normal good and an empty cell do not")
 	panels.call("_fill_shop_grid", PackedStringArray(["ITEM_SEAL_TEST_503"]))
 	_check(not good.call(0) and not good.call(2), "a tab without them hides it")
+	# Use the actual store arrows and a short final page.
+	var builder: UiBuilder = panels.get("_builder")
+	var spin := builder._build_spin(UiLayoutParser.ControlDef.new())
+	spin.name = "GDR_STORE_SPIN_PAGE"
+	store.panel_root.add_child(spin)
+	var tab := ShopReader.Tab.new()
+	for i in 60:
+		tab.item_codes.append("ITEM_SEAL_TEST_503")
+	tab.item_codes[30] = "ITEM_SEAL_TEST_501"
+	tab.item_codes.append("ITEM_SEAL_TEST_502")
+	var single := ShopReader.Tab.new()
+	single.item_codes.append("ITEM_SEAL_TEST_503")
+	panels.set("_shop_tabs", [tab, single])
+	panels.call("_select_shop_tab", 0)
+	var left := spin.get_node("Left") as TextureButton
+	var right := spin.get_node("Right") as TextureButton
+	var number := spin.get_node("Value") as Label
+	var first := lat.get_child(0).get_node("ItemIcon")
+	var second := lat.get_child(1).get_node("ItemIcon")
+	left.pressed.emit()
+	_check(number.text == "1" and first.get_meta("shop_item_id") == 503, "the first page stops at one")
+	right.pressed.emit()
+	_check(number.text == "2" and first.get_meta("shop_item_id") == 501 and good.call(0),
+		"page two starts with good 31 including its seal and buy target")
+	panels.call("_on_shop_list_result", [{"item_id": 501, "price": 42}], "")
+	var tip: Dictionary = first.get_meta("item_tip")
+	_check(number.text == "2" and tip.slot == 30 and tip.price == 42, "price refresh preserves page and listed instance")
+	right.pressed.emit()
+	right.pressed.emit()
+	_check(number.text == "3" and first.get_meta("shop_item_id") == 502 and not second.has_meta("shop_item_id") \
+		and not second.has_meta("item_tip"), "last page stops and clears empty cells")
+	left.pressed.emit()
+	_check(number.text == "2" and second.has_meta("shop_item_id"), "previous restores the full page")
+	panels.call("_select_shop_tab", 1)
+	right.pressed.emit()
+	_check(number.text == "1" and not second.has_meta("shop_item_id"), "switching tabs resets both range and page")
+	tab.item_codes.resize(60)
+	panels.call("_select_shop_tab", 0)
+	right.pressed.emit()
+	right.pressed.emit()
+	_check(number.text == "2" and spin.get_signal_connection_list("spin_changed").size() == 1,
+		"an exact multiple of 30 has no empty page and reuses the one listener")
+	panels.set("_shop_tabs", [])
+	panels.call("_select_shop_tab", 0)
+	_check(number.text == "1" and not first.has_meta("shop_item_id"), "an empty shop clears the old page")
 	if had != null:
 		windows["store"] = had
 	else:

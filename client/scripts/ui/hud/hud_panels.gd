@@ -2670,6 +2670,9 @@ const SHOP_TAB_CAPTION := Color(1, 1, 1)
 
 var _shop_tabs: Array = []      # of ShopReader.Tab
 var _shop_selected := 0
+const SHOP_PAGE_SLOTS := 30
+const SHOP_PRICE_BATCH := 500
+var _shop_page := 0
 ## item id -> price, from the server catalogue (its own disclosed formula --
 ## there is no real NPC price table; see docs/GROUNDING_AUDIT.md). Requested
 ## once and cached.
@@ -2734,8 +2737,10 @@ func open_shop(npc_name: String, tabs: Array, npc_code: String = "") -> void:
 	# a single frame.
 	if NetClient.is_connected_to_server():
 		var ids := _shop_item_ids()
-		if not ids.is_empty():
-			NetClient.list_shop(ids)
+		# Each list reply updates the same price cache. Respect shopListMaxIDs
+		# even when a server supplies several long tabs in one shop.
+		for first in range(0, ids.size(), SHOP_PRICE_BATCH):
+			NetClient.list_shop(ids.slice(first, first + SHOP_PRICE_BATCH))
 		var who := NetClient.current_character_name
 		if who != "":
 			NetClient.character_stats(who)
@@ -2869,6 +2874,7 @@ func _lattice_takes_clicks(window: HudWindow, slot_prefix: String) -> void:
 ## Selects a tab: marks it (the `on` texture) and fills the grid with its goods.
 func _select_shop_tab(index: int) -> void:
 	_shop_selected = index
+	_shop_page = 0
 	var window: HudWindow = _windows.get("store")
 	if window == null:
 		return
@@ -2880,8 +2886,17 @@ func _select_shop_tab(index: int) -> void:
 			if child is TextureButton:
 				var selected: bool = (child as Node).name == "ShopTab%d" % index
 				(child as TextureButton).texture_normal = on if selected else off
-	if index >= 0 and index < _shop_tabs.size():
-		_fill_shop_grid((_shop_tabs[index] as ShopReader.Tab).item_codes)
+	_refresh_shop_page()
+
+func _refresh_shop_page() -> void:
+	var codes := PackedStringArray()
+	if _shop_selected >= 0 and _shop_selected < _shop_tabs.size():
+		codes = (_shop_tabs[_shop_selected] as ShopReader.Tab).item_codes
+	_fill_shop_grid(codes)
+
+func _on_shop_page_changed(value: int) -> void:
+	_shop_page = value
+	_refresh_shop_page()
 
 ## Wires the store's two authored repair buttons -- GDR_STORE_BTN_REPAIR
 ## (the selected worn slot) and GDR_STORE_BTN_REPAIRALL (everything worn) --
@@ -3236,28 +3251,37 @@ func _repair_slot_icon(key: int) -> Control:
 			return c as Control
 	return null
 
-## Fills the store's 6x5 grid (GDR_STORE_LAT) with the icons of the goods, in
-## the tab's own order. One page for now -- our NPCs' tabs each fit the 30
-## cells; the authored page spinner (paging past 30) is Stage 2.
+## The store reuses its 30 cells. Keep the index into the full tab for
+## listed equipment, since two pages can show different instances in one cell.
 func _fill_shop_grid(codes: PackedStringArray) -> void:
 	var window: HudWindow = _windows.get("store")
 	if window == null:
 		return
+	var last_page := maxi(0, codes.size() - 1) / SHOP_PAGE_SLOTS
+	_shop_page = clampi(_shop_page, 0, last_page)
+	var spin := window.node("GDR_STORE_SPIN_PAGE") as Control
+	if spin != null and spin.has_signal("spin_changed"):
+		if not spin.is_connected("spin_changed", _on_shop_page_changed):
+			spin.connect("spin_changed", _on_shop_page_changed)
+		spin.set_meta("value", _shop_page)
+		UiBuilder.set_spin_range(spin, 0, last_page)
+	var first := _shop_page * SHOP_PAGE_SLOTS
 	var grid := window.node("GDR_STORE_LAT") as Control
 	if grid == null:
 		return
 	_load_items()
-	var cells := grid.get_child_count()
+	var cells := mini(SHOP_PAGE_SLOTS, grid.get_child_count())
 	for ci in range(cells):
 		var cell := grid.get_child(ci)
 		var icon := cell.get_node_or_null("ItemIcon") as TextureRect
 		if icon == null:
 			continue
-		var item: ItemTableReader.Item = _items_by_code.get(codes[ci]) if ci < codes.size() else null
+		var slot := first + ci
+		var item: ItemTableReader.Item = _items_by_code.get(codes[slot]) if slot < codes.size() else null
 		if item != null and item.icon_path != "" and _builder != null:
 			icon.texture = _builder.load_texture(item.icon_path)
 			_set_item_seal_edge(icon, item.id)
-			_set_item_tip(icon, item.id, "store", ci, -1, -1, int(_shop_prices.get(item.id, -1)))
+			_set_item_tip(icon, item.id, "store", slot, -1, -1, int(_shop_prices.get(item.id, -1)))
 			icon.mouse_filter = Control.MOUSE_FILTER_STOP
 			icon.set_meta("shop_item_id", item.id)
 			# Click to buy. Wired once per cell (the cells persist across tab
@@ -3429,8 +3453,8 @@ func _on_shop_list_result(entries: Array, error: String) -> void:
 		_shop_prices[e.item_id] = e.price
 	# The catalogue arrived after the grid was drawn, so redraw the open tab to
 	# fold prices into the tooltips.
-	if _windows.has("store") and _shop_selected >= 0 and _shop_selected < _shop_tabs.size():
-		_fill_shop_grid((_shop_tabs[_shop_selected] as ShopReader.Tab).item_codes)
+	if _windows.has("store"):
+		_refresh_shop_page()
 
 func _on_shop_buy_result(ok: bool, reason: String) -> void:
 	print("HudPanels: buy result ok=%s %s" % [ok, reason])
@@ -3803,12 +3827,13 @@ func qa_buy_shop_cell(cell: int) -> String:
 	if not _windows.has("store") or _shop_selected < 0 or _shop_selected >= _shop_tabs.size():
 		return "no store open"
 	var codes: PackedStringArray = (_shop_tabs[_shop_selected] as ShopReader.Tab).item_codes
-	if cell < 0 or cell >= codes.size():
+	var slot := _shop_page * SHOP_PAGE_SLOTS + cell
+	if cell < 0 or cell >= SHOP_PAGE_SLOTS or slot >= codes.size():
 		return "no good in cell %d" % cell
 	_load_items()
-	var item: ItemTableReader.Item = _items_by_code.get(codes[cell])
+	var item: ItemTableReader.Item = _items_by_code.get(codes[slot])
 	if item == null:
-		return "cell %d: %s not in the item table" % [cell, codes[cell]]
+		return "cell %d: %s not in the item table" % [cell, codes[slot]]
 	_do_buy(item.id, 1)
 	return "item %d %s '%s' at listed price %d" % [item.id, item.code_name, item.display_name(_object_names),
 		int(_shop_prices.get(item.id, -1))]

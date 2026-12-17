@@ -67,8 +67,7 @@ ItemClass. Nothing else is listed. The vocabulary is READ:
   event and GM copies.
 
 **The window (OURS, in the retail vendors' shape -- READ from refshoptab.txt):** the store builds at
-most four tabs (`x = 16` stepping 56 while `x < 240`, READ) and shows 30 goods a tab (the 6 x 5
-lattice; OpenSRO has no page spin yet), so the goods are cut into eight store lines:
+most four tabs (`x = 16` stepping 56 while `x < 240`, READ) and shows 30 goods per page in the 6 x 5 lattice. The first eight lines are grouped by category.
 
 | # | Store line (talk window) | Tabs (goods, MEASURED on the box's archive) | Shaped after |
 |---|---|---|---|
@@ -85,17 +84,21 @@ lattice; OpenSRO has no page spin yet), so the goods are cut into eight store li
 
 **Round 789: the avatar lines (OURS).** The user: "an Avatars tab on the Test Items NPC". The archive
 has **1,381** avatar ids (1,355 of 3/1/13 and 26 of 3/1/14, MEASURED: per gender about 260 hats, 227
-dresses, 170 attachments, 20 flags and 13 devil's spirits), far past a tab's 30 goods and its four
-tabs a line, and the client has no page spin. So three lines, split by gender (a new rule field,
+dresses, 170 attachments, 20 flags and 13 devil's spirits), more than a single page can hold. Three lines group the goods by gender (a new rule field,
 `"gender"`, the row's ReqGender, itemdata column 58) and by kind:
 
 | # | Store line | Tabs |
 |---|---|---|
-| 9 | Purchase Avatars (Men) | Hat · Dress · Attachment (`UIIT_STT_SILKMALL_HAT/_DRESS/_ATTACH`, the grant window's own keys, READ) -- each 30 of the item mall family (the newest 30 by id since round 929, below; the first 30 before) (`ITEM_MALL_AVATAR_`, 64..93 rows per kind and gender, MEASURED) · Devil's Spirit (all 13) |
+| 9 | Purchase Avatars (Men) | Hat · Dress · Attachment (`UIIT_STT_SILKMALL_HAT/_DRESS/_ATTACH`, the grant window's own keys, READ) -- all matching item mall rows, newest first (`ITEM_MALL_AVATAR_`, 64..93 rows per kind and gender, MEASURED) · Devil's Spirit (all 13) |
 | 10 | Purchase Avatars (Women) | the same for women |
 | 11 | Purchase Avatar Flags and Devil's Spirit Extensions | Flag (Men) 20 · Flag (Women) 20 · Extension (3/3/13/16, the Nasrun extension) |
 
-The boot log's `(+n dropped)` counts what a tab leaves out; every other avatar is one `/give` away.
+Round 979 uses the existing 16-bit goods count in each tab. The client displays 30 goods
+per page. The arrows on GDR_STORE_SPIN_PAGE move within the active tab. A new tab opens
+on page one. A price update keeps the current page. A listed item's tooltip uses its index
+in the full tab. The server sends the full list once when the NPC is selected and checks
+that the definition fits in a packet. Older clients display only the first page.
+
 **Avatars and devil's spirits are sold plain** (round 789, OURS): +0, no blue options, a devil's spirit
 not awakened -- not the +12 full-blue of the other equipment -- so the blacksmith's grant and the
 awakening have something to do (`testShopInstance`). The extension tab's label and the "Devil's
@@ -106,13 +109,9 @@ to the item npc including the akatsuki one". Two more lines, **Purchase Avatar S
 (`Rule.Sets`): the item mall avatars of that gender, grouped by code name with its `HAT`, `ATTACH`
 and `DRESS` words taken out (`_M_PIRATE_HAT_2` joins `_M_PIRATE_2`; `_M_ANGEL_WING`, an attachment,
 joins `_M_ANGEL_WING_DRESS`). A set is a group with a dress and one more piece; sets are listed
-newest first (by their highest id), each hat, dress, attachment, and never split across tabs (a tab
-ends where the next set does not fit, the line's next tab goes on from there; what the last tab
-cannot take is its `(+n dropped)`). On the box's archive plus `z_akatsuki.pk3` (MEASURED, the round
-789 export, 15,342 rows): the first set on both lines is the Akatsuki robe and straw hat (78901 +
-78903, 78902 + 78904), then 2015_NEW_ARABIA, ADMIRAL_2017, 2016_REDHOOD, 2015_FOX ...; about 40 sets
-a gender are listed and 122 items a gender are left to `/give`. An archive without the pack simply
-starts at its own newest set.
+newest first (by their highest id), each hat, dress, attachment. When the next set
+does not fit the first page, it starts the next tab. The last tab can span multiple pages.
+A set always stays in one tab.
 
 **Round 929: the hat, dress and attachment tabs list newest first (OURS).** A user-made avatar pack
 added four dresses (one for each body) at ids past the retail table's, with no hat of their set. By id from
@@ -120,8 +119,8 @@ the lowest, the six tabs kept the oldest 30 rows of 64..93 and the pack's dresse
 dropped ones, and a lone dress is not a set, so the Test Items NPC sold none of them (MEASURED, the
 lane server's boot log: `9/2:UIIT_STT_SILKMALL_DRESS=30(+64 dropped)`, the four ids not in its 30).
 A rule may now say `"newest": true` (`Rule.Newest`): its matches by id from the highest. The six
-tabs say it, so what was added last is listed and the oldest rows are left to `/give`, as on the set
-lines. Test: `TestAvatarTabsNewestFirst`; `TestAvatarRules` now expects the highest ids.
+tabs use it so new items stay on the first page. Older rows follow on subsequent pages.
+The tests `TestAvatarTabsNewestFirst` and `TestAvatarRules` check this order.
 
 The Seal of Nova tabs are labelled with the retail vendors' own keys (`SN_TAB_WEAPON`,
 `SN_TAB_SHIELD`, `SN_TAB_ACCESSORY`, `SN_TAB_HEAVYARMOR[_EU]`, `SN_TAB_LIGHTARMOR[_EU]`,
