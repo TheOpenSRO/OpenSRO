@@ -445,7 +445,15 @@ class Item:
 	var name_strid: String
 	## MaxStack (column 57): how many fit in one inventory slot. 1 for
 	## equipment; a large cap for stackable consumables/materials.
-	var max_stack: int = 1
+	## Before a snapshot (offline tools or older servers), use the row.
+	## Replace the entire dictionary so cached items see live changes too.
+	static var server_limits: Dictionary = {}
+	static var limits_ready := false
+	var max_stack: int = 1:
+		get:
+			if limits_ready and id > 0:
+				return int(server_limits.get(id, 1))
+			return max_stack
 	## SellPrice (column 31): the NPC buy-back price, for the sell estimate.
 	var sell_price: int = 0
 	## KeepingFee (column 30, READ): the warehouse deposit fee a unit.

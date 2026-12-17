@@ -12,6 +12,19 @@ func _initialize() -> void:
 
 func run() -> void:
 	var state := WorldEnvironmentNet.new()
+	var item := ItemTableReader.Item.new()
+	item.id = 7
+	item.max_stack = 42
+	state.receive_stacks(PackedByteArray([0, 0, 2, 0, 7, 0, 0, 0, 136, 19]))
+	check(item.max_stack == 42, "incomplete snapshot stays private")
+	state.receive_stacks(PackedByteArray([1, 0, 2, 0, 9, 0, 0, 0, 10, 0]))
+	check(item.max_stack == 5000, "server limit replaces archive on cached item")
+	state.receive_stacks(PackedByteArray([0, 0, 1, 0, 7, 0, 0, 0, 0, 0]))
+	check(item.max_stack == 5000, "invalid replacement ignored")
+	state.receive_stacks(PackedByteArray([0, 0, 1, 0]))
+	check(item.max_stack == 1, "new snapshot clears old limits")
+	state.reset()
+	check(item.max_stack == 42, "disconnected player forgets server policy")
 	state.receive_weather(PackedByteArray([2, 127]))
 	state.receive_weather(PackedByteArray([4, 8]))
 	state.receive_weather(PackedByteArray([3]))

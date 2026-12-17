@@ -2275,6 +2275,7 @@ func _init() -> void:
 	for op in AcademyNet.SERVER_OPCODES:
 		register_handler(op, func(data: PackedByteArray) -> void: academy.handle(op, data))
 	academy.own_name = func() -> String: return current_character_name
+	register_handler(WorldEnvironmentNet.OP_STACKS, environment.receive_stacks)
 	register_handler(WorldEnvironmentNet.OP_WEATHER, environment.receive_weather)
 	register_handler(WorldEnvironmentNet.OP_PRESENTATION, environment.receive_presentation)
 	# The game clock (round 786, GameClock): 0x3020 at world entry, 0x3027

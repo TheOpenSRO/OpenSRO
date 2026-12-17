@@ -58,6 +58,17 @@ source fields, including Service.
   distinct legacy payload. Identical names in separate volumes stay
   distinct in the index. Official-only paths have no legacy blob.
 
+## Exporting the existing baseline
+
+After verifying a private pack, pass `-stack-baseline "$PRIVATE/trial/private-catalog.pk3"`
+to `export-refdata` in items, chargen and mall modes with the full official
+item index. This restores the old per-item limits for matched codes with
+different caps. The exporter checks the proposed ID, code and current
+official limit before accepting the baseline. A missing or changed row
+stops the export. Extensions retain their original limit in the staged
+rows. OpenFilter category overrides apply at runtime and stay out of the
+baseline. Run the export in isolation until the remaining checks pass.
+
 ## Before a cutover
 
 Compare the actual exported IDs and codes with the server tables. This

@@ -3,6 +3,7 @@ package mall
 import (
 	"encoding/binary"
 	"errors"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
 // The buy on the retail wire (item_mall_wire.md §1, §3; READ):
@@ -308,7 +309,8 @@ func oneStackRule(pk *Package, qty int) uint16 {
 	}
 	switch {
 	case sc.Item.Expendable(), sc.Item.TypeID[1] == 1:
-		if qty > sc.Item.MaxStack {
+		t := sc.Item.TypeID
+		if qty > settings.StackPolicy().Limit(t[0], t[1], t[2], t[3], sc.Item.MaxStack) {
 			return CodeFail
 		}
 		return 0

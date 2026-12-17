@@ -59,6 +59,17 @@ func (m *MemStore) SplitItem(ctx context.Context, characterID int64, from, to, c
 	if count <= 0 || count >= src.Quantity {
 		return ErrSplitCount
 	}
+	// A pre-existing stack may exceed a newly lowered cap. Moving it
+	// intact is allowed. A split creates a new stack at the current limit.
+	if m.maxStacks != nil {
+		limit, err := m.maxStacks.GetMaxStack(ctx, src.ItemID)
+		if err != nil {
+			return err
+		}
+		if limit > 0 && count > limit {
+			return ErrSplitCount
+		}
+	}
 	m.journalLocked(ctx, characterID)
 	part := *src
 	part.serial = 0 // the new stack is a new identity
@@ -112,6 +123,15 @@ func (s *SQLStore) SplitItem(ctx context.Context, characterID int64, from, to, c
 	}
 	if count <= 0 || count >= qty {
 		return ErrSplitCount
+	}
+	if s.maxStacks != nil {
+		limit, err := s.maxStacks.GetMaxStack(ctx, itemID)
+		if err != nil {
+			return err
+		}
+		if limit > 0 && count > limit {
+			return ErrSplitCount
+		}
 	}
 	if _, err := tx.ExecContext(ctx,
 		s.q(`UPDATE %s SET quantity = quantity - $1 WHERE character_id = $2 AND slot = $3`),

@@ -530,6 +530,7 @@ func main() {
 	questDecompDir = flag.String("decomp-dir", "", "with -mode quests: a decompilation of SR_GameServer.exe (funcs_*.c, the project's Ghidra dump) to read the compiled CQNO_* quests' setup from")
 	mode := flag.String("mode", "items", "which reference table the input files are: items, skills, npcpos, teleport, monsters, cos, npcs, regions, chargen or magicoptions")
 	encExe := flag.String("enc-exe", "", "the operator's own sro_client.exe: its key tables decrypt the ENC skill tables (SkillData_<n>ENC.txt, the files retail's skilldataenc.txt names; round 785, enc.go)")
+	stackPack := flag.String("stack-baseline", "", "private catalog-pilot pack for items, chargen and mall exports")
 	var archFlags assetfs.InputFlags
 	archFlags.Register(flag.CommandLine)
 	flag.Parse()
@@ -550,6 +551,16 @@ func main() {
 	if inputArgs, err = inputs.Expand(flag.Args()); err != nil {
 		fmt.Fprintf(os.Stderr, "export-refdata: %v\n", err)
 		os.Exit(1)
+	}
+	if *stackPack != "" {
+		if *mode != "items" && *mode != "chargen" && *mode != "mall" {
+			fmt.Fprintln(os.Stderr, "-stack-baseline requires items, chargen or mall")
+			os.Exit(2)
+		}
+		if err := prepareStacks(*stackPack, inputArgs); err != nil {
+			fmt.Fprintln(os.Stderr, "-stack-baseline:", err)
+			os.Exit(1)
+		}
 	}
 	if *encExe != "" {
 		k, err := loadEncKeys(*encExe)
@@ -2306,6 +2317,11 @@ func readTable(path string) ([][]string, error) {
 			continue
 		}
 		out = append(out, strings.Split(line, "\t"))
+	}
+	if preservedStacks != nil && itemPart(path) {
+		if err := applyStacks(out, preservedStacks, nil); err != nil {
+			return nil, err
+		}
 	}
 	return out, sc.Err()
 }

@@ -3,6 +3,7 @@ package refdata
 import (
 	"context"
 	"fmt"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"sort"
 	"sync"
 )
@@ -53,7 +54,7 @@ func (m *MemStore) GetItem(_ context.Context, id int64) (*Item, error) {
 		return nil, fmt.Errorf("refdata: querying item %d: %w", id, ErrItemNotFound)
 	}
 	cp := it
-	return &cp, nil
+	return cp.withStackSize(), nil
 }
 
 // GetItemByCode returns the item whose CodeName is code (round 632 review:
@@ -72,16 +73,18 @@ func (m *MemStore) GetItemByCode(_ context.Context, code string) (*Item, error) 
 	if best == nil || code == "" {
 		return nil, fmt.Errorf("refdata: querying item %q: %w", code, ErrItemNotFound)
 	}
-	return best, nil
+	return best.withStackSize(), nil
 }
 
 // ListAll returns every imported item, ordered by ID.
 func (m *MemStore) ListAll(_ context.Context) ([]*Item, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	policy := settings.StackPolicy()
 	out := make([]*Item, 0, len(m.items))
 	for _, it := range m.items {
 		cp := it
+		cp.MaxStack = cp.limit(policy)
 		out = append(out, &cp)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -105,7 +108,7 @@ func (m *MemStore) GetMaxStack(_ context.Context, itemID int64) (int, error) {
 		// error. See the comment there.
 		return 0, nil
 	}
-	return it.MaxStack, nil
+	return it.limit(settings.StackPolicy()), nil
 }
 
 // ImportSkills upserts every skill in skills by ID.
