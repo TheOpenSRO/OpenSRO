@@ -92,7 +92,7 @@ extends Node3D
 ## mesh (MapmTerrainBuilder.surface_faces) -- instead of the heightfield
 ## (TerrainCollision). OPENSRO_SEASONAL (round 583) is a comma list of the
 ## seasonal event decoration sets to draw -- christmas, halloween, obt,
-## summer -- which are otherwise left out of every region (SeasonalObjects;
+## summer, newyear -- which are otherwise left out of every region (SeasonalObjects;
 ## the settings file's `[world]` `seasonal="..."`, quoted, adds to it). Any variable left unset is skipped gracefully (a printed hint, not an error)
 ## -- this scene works fine with none of them set, same as always.
 ##

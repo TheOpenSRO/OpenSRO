@@ -22,6 +22,14 @@ func TestSeasonWindows(t *testing.T) {
 			t.Errorf("%ds got %d want %d", sec, got, want)
 		}
 	}
+	if err := apply("seasonal_decorations", `[{"set":"newyear","mode":"scheduled","start":"2028-01-01T00:00:00Z","end":"2028-01-01T00:00:10Z"},{"set":"christmas","mode":"on"},{"set":"summer","mode":"on"},{"set":"halloween","mode":"on"},{"set":"obt","mode":"on"}]`); err != nil {
+		t.Fatal(err)
+	}
+	for sec, want := range map[int]byte{-1: 15, 0: 31, 9: 31, 10: 15} {
+		if got := s.SeasonalDecorations.Mask(time.Date(2028, 1, 1, 0, 0, sec, 0, time.UTC)); got != want {
+			t.Errorf("newyear %ds got %d want %d", sec, got, want)
+		}
+	}
 	before := s
 	for _, bad := range []string{`[null]`, `[{}]`, `[{"set":"autumn","mode":"off"}]`, `[{"set":"obt","mode":"auto"}]`, `[{"set":"obt","mode":"on"},{"set":"obt","mode":"off"}]`, `[{"set":"christmas","mode":"scheduled"}]`, `[{"set":"summer","mode":"on","unknown":true}]`, `[{"set":"halloween","mode":"scheduled","start":"2028-01-01T01:00:00Z","end":"2028-01-01T00:00:00Z"}]`} {
 		if apply("seasonal_decorations", bad) == nil || s != before {

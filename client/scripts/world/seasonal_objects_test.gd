@@ -8,11 +8,10 @@ extends SceneTree
 ##   godot4 --headless --path client --script res://scripts/world/seasonal_objects_test.gd
 ##
 ## Held to account:
-## - each of the four folder rules matches its own paths, whatever the case,
+## - each of the five folder rules matches its own paths, whatever the case,
 ##   and nothing else: `arabia_fouad` (id 3297, between two Halloween ids),
-##   `alex_burner` (Alexandria, in none of the four folders), the Jangan gate
-##   and wall, and the event sets the user did not choose (the new-year
-##   piece, the season door) are ordinary objects;
+##   `alex_burner` (Alexandria, in none of the five folders), the Jangan gate
+##   and wall, and the season door are ordinary objects;
 ## - OPENSRO_SEASONAL's comma list shows again exactly the sets it names;
 ## - World3D._objects_prepare drops a hidden piece after the de-duplication
 ##   and before the model loop (its model is never read), keeps
@@ -63,7 +62,8 @@ func _test_classifier(C: GDScript) -> void:
 		"res\\bldg\\north africa\\alexandria\\alex_burner02.bsr": "",
 		"res\\bldg\\china\\jangan01\\cj_jang_gate.bsr": "",
 		"res\\bldg\\china\\jangan_enter\\cj_s.bsr": "",
-		"res\\etc\\newyearday\\newyearday_01.bsr": "",
+		"res\\etc\\newyearday\\newyearday_01.bsr": "newyear",
+		"RES\\ETC\\NEWYEARDAY\\NEWYEARDAY_AREA_02.BSR": "newyear",
 		"res\\etc\\seasonevent_door.bsr": "",
 		"res\\dun\\tower\\defence\\event_area_rockevent.bsr": "",
 	}
@@ -77,7 +77,7 @@ func _test_classifier(C: GDScript) -> void:
 	var paths := ["res\\bldg\\china\\jangan_enter\\cj_s.bsr", "res\\etc\\x_mas\\x_mas_tree01.bsr",
 		"res\\etc\\halloween\\halloween_display04.bsr", "res\\npc\\npc\\arabia_fouad.bsr",
 		"res\\etc\\halloween\\halloween_display02.bsr", "res\\etc\\obt\\obt_event_jang.bsr",
-		"res\\etc\\summer_event\\sum_event_jang.bsr"]
+		"res\\etc\\summer_event\\sum_event_jang.bsr", "res\\etc\\newyearday\\newyearday_02.bsr"]
 	for id in range(paths.size()):
 		var e := ObjidxReader.Entry.new()
 		e.type_id = id
@@ -85,10 +85,10 @@ func _test_classifier(C: GDScript) -> void:
 		entries.append(e)
 	table.entries = entries
 	var hidden: Dictionary = C.call("hidden_ids", table, {})
-	_check(hidden == {1: "christmas", 2: "halloween", 4: "halloween", 5: "obt", 6: "summer"},
-		"all four sets hidden by default; the building and arabia_fouad (between two Halloween ids) are not (got %s)" % str(hidden))
+	_check(hidden == {1: "christmas", 2: "halloween", 4: "halloween", 5: "obt", 6: "summer", 7: "newyear"},
+		"all five sets hidden by default; the building and arabia_fouad (between two Halloween ids) are not (got %s)" % str(hidden))
 	hidden = C.call("hidden_ids", table, {"halloween": true, "summer": true})
-	_check(hidden == {1: "christmas", 5: "obt"}, "an enabled set is not hidden (got %s)" % str(hidden))
+	_check(hidden == {1: "christmas", 5: "obt", 7: "newyear"}, "an enabled set is not hidden (got %s)" % str(hidden))
 
 func _test_enabled_list(C: GDScript) -> void:
 	_check((C.call("parse_enabled", "") as Dictionary).is_empty(), "an empty list shows nothing again")
@@ -96,7 +96,7 @@ func _test_enabled_list(C: GDScript) -> void:
 	_check(C.call("parse_enabled", " Halloween , obt,,summer ") == {"halloween": true, "obt": true, "summer": true},
 		"case and spaces ignored, empty items skipped")
 	_check(C.call("parse_enabled", "christmas,easter,xmas") == {"christmas": true}, "an unknown name is ignored")
-	_check((C.call("parse_enabled", "christmas,halloween,obt,summer") as Dictionary).size() == 4, "all four")
+	_check((C.call("parse_enabled", "christmas,halloween,obt,summer,newyear") as Dictionary).size() == 5, "all five")
 
 ## World3D's prepare over a synthetic `97\168.o2` (round 643; a `.o` until then): a wall, a Christmas tree,
 ## a Halloween display, arabia_fouad and a repeat of the Christmas tree (the
@@ -126,7 +126,7 @@ func _test_prepare_hides() -> void:
 	_check(job.get("seasonal_hid", {}) == {"christmas": 1, "halloween": 1},
 		"the job counts what it hid, per set (got %s)" % str(job.get("seasonal_hid")))
 	var text := _log_text(job)
-	_check(text.contains("World3D: 97\\168.o2 -- hid 2 seasonal placement(s) (christmas 1, halloween 1, obt 0, summer 0)"),
+	_check(text.contains("World3D: 97\\168.o2 -- hid 2 seasonal placement(s) (christmas 1, halloween 1, obt 0, summer 0, newyear 0)"),
 		"the job logs the hidden count per set (got %s)" % text)
 	_check(text.contains("4 object(s) from 5 record(s) of lists 1 and 2 (1 listed again by another sector"),
 		"the second listing of one key was merged before the filter (got %s)" % text)
@@ -141,13 +141,13 @@ func _test_prepare_hides() -> void:
 
 	_test_server_selection(S, map_path, data_path)
 
-	OS.set_environment("OPENSRO_SEASONAL", "christmas,halloween,obt,summer")
+	OS.set_environment("OPENSRO_SEASONAL", "christmas,halloween,obt,summer,newyear")
 	job = _prepare(S, map_path, data_path)
 	ids = []
 	for p in job.get("placements", []):
 		ids.append(p["type_id"])
 	_check(ids == [1, 2, 3, 4] and not _log_text(job).contains("seasonal"),
-		"all four enabled: everything is placed and nothing is logged (got %s)" % str(ids))
+		"all five enabled: everything is placed and nothing is logged (got %s)" % str(ids))
 	_test_supplement(S, map_path, data_path)
 	OS.set_environment("OPENSRO_SEASONAL", saved)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(map_path))

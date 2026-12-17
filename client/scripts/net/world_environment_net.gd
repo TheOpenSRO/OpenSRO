@@ -6,7 +6,7 @@ class_name WorldEnvironmentNet
 const OP_STACKS := 0x38f1
 const OP_WEATHER := 0x3809
 const OP_PRESENTATION := 0x38f0
-const SEASONS := ["christmas", "halloween", "summer", "obt"]
+const SEASONS := ["christmas", "halloween", "summer", "obt", "newyear"]
 
 signal weather_changed(kind: int, amount: int)
 signal presentation_changed(sets: Array, ids: PackedByteArray)

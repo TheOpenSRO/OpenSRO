@@ -10,7 +10,7 @@ import (
 
 // Fixed arrays keep published Settings snapshots comparable and immutable.
 // Order is also the wire order for the world presentation message.
-var seasonNames = [...]string{"christmas", "halloween", "summer", "obt"}
+var seasonNames = [...]string{"christmas", "halloween", "summer", "obt", "newyear"}
 var buttonNames = [...]string{"macro", "chest", "server_menu", "quests", "letters"}
 
 type Decoration struct {
@@ -111,7 +111,7 @@ var seasonsField = field{"seasonal_decorations", func(s *Settings) any {
 		return err
 	}
 	if ds == nil || dec.More() || len(ds) > len(seasonNames) {
-		return errors.New("expected an array of up to four decoration sets")
+		return fmt.Errorf("expected an array of up to %d decoration sets", len(seasonNames))
 	}
 	var next Seasons
 	for i, d := range ds {
