@@ -124,11 +124,11 @@ var knownActions = map[string]bool{ActionResetForgottenWorld: true}
 // SHOP_MAX_TABS).
 const MaxTabs = 4
 
-// MaxGoodsPerTab is what one tab shows: the store's 6 x 5 lattice
-// (GDR_STORE_SLOT_100..129, READ). The client has no page spin yet, so a
-// tab's goods past 30 would never be seen; Resolve keeps the first 30 and
-// reports the rest.
-const MaxGoodsPerTab = 30
+// GoodsPerPage is the store's 6 x 5 lattice (GDR_STORE_SLOT_100..129).
+// A tab spans pages. Its count in OpNpcShopDef is a uint16. The complete
+// definition must also fit one packet (checked at server startup).
+const GoodsPerPage = 30
+const MaxGoodsPerTab = 1<<16 - 1
 
 // Rule picks items: every condition given must hold. Empty / zero means "any".
 type Rule struct {
@@ -156,14 +156,8 @@ type Rule struct {
 	// not fit, the tab ends there and the line's next tab with the same rule
 	// goes on from it.
 	Sets bool `json:"sets"`
-	// Newest lists the rule's items newest first, by id from the highest
-	// (round 929, OURS). The avatar hat, dress and attachment tabs match 64..93
-	// item mall rows a gender and keep 30, and by the usual order (lowest id
-	// first) those were always the oldest: an avatar a pack adds takes an id
-	// past the retail table's and was never listed -- a dress with no hat of
-	// its set is not on the set lines either. Newest first, the tab lists
-	// what was added last and leaves the oldest rows to /give, as the set
-	// lines do.
+	// Newest lists the rule's items by descending id. This keeps added
+	// avatar rows on the first page even when a tab spans several pages.
 	Newest bool `json:"newest"`
 }
 
@@ -395,10 +389,17 @@ func (d *Definition) Resolve(items []*refdata.Item) *Shop {
 	for _, l := range d.Lines {
 		rl := ResolvedLine{Label: l.Label}
 		// A set rule's sets, where the line's tabs have got to in them, and
-		// the last tab that used the rule (it counts the sets left over).
+		// the last matching tab, which continues onto additional pages.
 		sets := map[string][][]*refdata.Item{}
 		next := map[string]int{}
 		lastTab := map[string]int{}
+		for ti, t := range l.Tabs {
+			for _, r := range t.Rules {
+				if r.Sets {
+					lastTab[r.key()] = ti
+				}
+			}
+		}
 		for ti, t := range l.Tabs {
 			rt := ResolvedTab{Label: t.Label}
 			seen := map[int64]bool{}
@@ -408,8 +409,13 @@ func (d *Definition) Resolve(items []*refdata.Item) *Shop {
 					if _, ok := sets[key]; !ok {
 						sets[key] = r.groupSets(sorted)
 					}
-					next[key] = fillSets(&rt, seen, sets[key], next[key])
-					lastTab[key] = ti
+					// Keep the original first page of each repeated set tab.
+					// Remaining sets stay together on the last tab.
+					limit := GoodsPerPage
+					if lastTab[key] == ti {
+						limit = MaxGoodsPerTab
+					}
+					next[key] = fillSets(&rt, seen, sets[key], next[key], limit)
 					continue
 				}
 				order := sorted
@@ -502,7 +508,7 @@ func (r Rule) groupSets(sorted []*refdata.Item) [][]*refdata.Item {
 // fillSets adds whole sets to rt from groups[from:] while they fit and
 // returns where it stopped. A set larger than a whole tab is counted as
 // dropped and passed over.
-func fillSets(rt *ResolvedTab, seen map[int64]bool, groups [][]*refdata.Item, from int) int {
+func fillSets(rt *ResolvedTab, seen map[int64]bool, groups [][]*refdata.Item, from, limit int) int {
 	i := from
 	for ; i < len(groups); i++ {
 		var ids []uint32
@@ -515,7 +521,7 @@ func fillSets(rt *ResolvedTab, seen map[int64]bool, groups [][]*refdata.Item, fr
 			rt.Dropped += len(ids)
 			continue
 		}
-		if len(rt.ItemIDs)+len(ids) > MaxGoodsPerTab {
+		if len(rt.ItemIDs)+len(ids) > limit {
 			break
 		}
 		for _, it := range groups[i] {

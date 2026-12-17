@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
@@ -37,6 +38,10 @@ func resolveTestItemsNPC(ctx context.Context, logger *slog.Logger, items interfa
 	if shop.Empty() {
 		logger.Error("-test-items-npc: no item matches the definition's rules (no item reference data, or one "+
 			"exported before the CodeName column, round 497); no Test Items NPC", "items", len(all))
+		return nil
+	}
+	if size := len(shop.Encode(0)); size > proto.MaxPayload {
+		logger.Error("-test-items-npc: shop definition exceeds one packet", "size", size, "limit", proto.MaxPayload)
 		return nil
 	}
 	logger.Info("Test Items NPC resolved (round 783, OURS): line/tab label=goods", "items", len(all),
