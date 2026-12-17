@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-seventy-fifth round — Lunar New Year decorations
+
+**MEASURED** Layer 11 is Lunar New Year. Its five model paths under
+`res/etc/newyearday` were visible as ordinary scenery. The same town
+cell with 38 summer decorations has 45 New Year placements after
+deduplication. The map probe now hides all 45 by default and with
+summer alone. Enabling New Year leaves summer hidden.
+
+**OURS** Append bit 4 to the presentation mask for `newyear`, using
+the existing server clock, independent schedule and live scene toggle.
+Old clients reject presentation masks with unknown bits, so upgrade
+clients before enabling the new set. No weather, music or gate changes.
+
 ## Nine-hundred-and-seventy-fourth round — quest locations in split map tables
 
 **MEASURED** The split files omit the section tags. Without them the

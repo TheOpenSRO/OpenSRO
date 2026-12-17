@@ -31,9 +31,13 @@ func run() -> void:
 	check(state.weather == PackedByteArray([2, 127]), "weather accepts only a known type and one amount")
 	state.receive_presentation(PackedByteArray([13, 2, 1, 12, 4, 6]))
 	check(state.sets == ["christmas", "summer", "obt"], "independent flags")
-	for bad in [[0], [16, 1, 2, 3, 4, 5], [0, 2, 2, 3, 4, 5], [0, 0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 13]]:
+	for bad in [[0], [32, 1, 2, 3, 4, 5], [0, 2, 2, 3, 4, 5], [0, 0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 13]]:
 		state.receive_presentation(PackedByteArray(bad))
 		check(state.slots == PackedByteArray([2, 1, 12, 4, 6]) and state.sets.size() == 3, "atomic invalid update")
+	state.receive_presentation(PackedByteArray([16, 2, 1, 12, 4, 6]))
+	check(state.sets == ["newyear"], "Lunar New Year is independent of summer")
+	state.receive_presentation(PackedByteArray([31, 2, 1, 12, 4, 6]))
+	check(state.sets == WorldEnvironmentNet.SEASONS, "all five event flags")
 	var host := Control.new()
 	root.add_child(host)
 	host.position = Vector2(11, 26)

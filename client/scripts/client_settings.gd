@@ -40,8 +40,8 @@ const KEY_CAMERA_VIEW := "camera_view"
 
 const SECTION_WORLD := "world"
 ## Which seasonal event decoration sets are drawn (round 583;
-## SeasonalObjects): a comma list of "christmas", "halloween", "obt" and
-## "summer". Empty, the default, hides all four. Read once per world scene,
+## SeasonalObjects): a comma list of "christmas", "halloween", "obt",
+## "summer" and "newyear". Empty hides all sets. Read once per world scene,
 ## when it builds its first region's objects, so a change shows after the
 ## next login or restart; no window writes it yet -- a tester edits the
 ## file, or sets OPENSRO_SEASONAL, which adds to it. In the file the value

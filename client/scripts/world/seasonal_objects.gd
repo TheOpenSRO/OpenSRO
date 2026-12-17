@@ -3,7 +3,7 @@ class_name SeasonalObjects
 
 ## The seasonal event decorations this client leaves out of the world
 ## (round 583): Christmas, Halloween, the China open-beta (OBT) event set
-## and the summer festival set, each hidden by default and each
+## the summer festival and Lunar New Year, each hidden by default and each
 ## re-enableable on its own. A server selection (including an empty
 ## one) takes precedence over the local settings for its world.
 ##
@@ -39,7 +39,9 @@ class_name SeasonalObjects
 ## `compound\struct\etc\x_mas\` compound), halloween 3287-3296 and 3298
 ## (11), obt 3268-3283, 3285, 3286 (18), summer 2095-2109 (15).
 
-static var SETS := ["christmas", "halloween", "obt", "summer"]
+## Layer 11 is Lunar New Year. Its five models can be placed directly
+## in .o2, including the lanterns around town portals.
+static var SETS := ["christmas", "halloween", "obt", "summer", "newyear"]
 
 ## Each set's rule: a substring of the lowercased object.ifo path.
 const RULES := {
@@ -47,11 +49,12 @@ const RULES := {
 	"halloween": "res\\etc\\halloween\\",
 	"obt": "res\\etc\\obt\\obt_event",
 	"summer": "res\\etc\\summer_event\\",
+	"newyear": "res\\etc\\newyearday\\",
 }
 
 ## The environment variable that shows sets again: a comma list of set
 ## names, e.g. `OPENSRO_SEASONAL=christmas,halloween`. Empty (the default)
-## hides all four.
+## hides all sets.
 const ENV := "OPENSRO_SEASONAL"
 
 ## The set a model path belongs to, or "" for an ordinary object.
@@ -121,7 +124,7 @@ static func hidden_for(all_ids: Dictionary, enabled: Dictionary) -> Dictionary:
 	return hidden
 
 ## The job log line: `World3D: <r>.o -- hid N seasonal placement(s)
-## (christmas a, halloween b, obt c, summer d)`.
+## (christmas a, halloween b, obt c, summer d, newyear e)`.
 static func log_line(mapo_path: String, result: Dictionary) -> String:
 	var hid: Dictionary = result["hid"]
 	var parts := PackedStringArray()

@@ -248,12 +248,12 @@ the boot values (`server/README.md`).
 | `rules` | array of rule objects; `[]` or `null` = none | at most 256 rules | `-rules-file` (round 934; env `OPENSRO_RULES_FILE`): a JSON file holding the same array. Skills, items or actions refused only where a rule's scope holds; see "Scoped rules (round 934)". Read at every request a rule can refuse |
 | `stack_sizes` | object, default `{}` | 1 to 32767 items per slot | Live limits for categories of stackable items. Each update replaces the object. Omitted categories keep their individual server limits. See [Stack sizes](#stack-sizes). |
 | `weather_enabled` | boolean | default `true` | Show the current regional weather. `false` clears rain and snow immediately on receipt. See [climate tables](protocol/weather.md) for `-climate-dir`. |
-| `seasonal_decorations` | array of up to four objects | default `[]` | Each `set` may occur once. Omitted sets are off. The server evaluates the schedule even when the panel is closed. |
+| `seasonal_decorations` | array of up to five objects | default `[]` | Each `set` may occur once. Omitted sets are off. The server evaluates the schedule even when the panel is closed. |
 | `minimap_buttons` | object | distinct integers 1 through 12 | Default `{"macro":1,"chest":2,"server_menu":3,"quests":4,"letters":5}`. Send all five keys. Slots run left to right, then down. Hidden icons keep their slots. |
 | `server_name` | string | 1-64 bytes of UTF-8 text, no control character, no space at either end | `-retail-shard-name` (env `OPENSRO_RETAIL_SHARD_NAME`, default `OpenSRO`; round 936): the server's name. The retail front door's server list (0xA101) names it at **every list**, so a client sees a change the next time it opens the list; the API's message uses it as the default whisper sender. A bad boot value stops the server (exit 2) |
 
 The three world settings reach connected clients on the next one-second
-tick. A decoration has a `set` (`christmas`, `halloween`, `summer` or `obt`)
+tick. A decoration has a `set` (`christmas`, `halloween`, `summer`, `obt` or `newyear`)
 and a `mode` (`on`, `off` or `scheduled`). A schedule requires RFC 3339
 `start` and `end` timestamps with offsets. It includes the start and
 excludes the end. An on or off entry may keep the pair for later. Each
