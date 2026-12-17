@@ -46,6 +46,21 @@ func parts(src source, root string) ([]string, error) {
 	return list, nil
 }
 
+// Indexed translations use CRLF between records and bare LF for line
+// breaks inside a field. Both client readers expect one line per key.
+// Fold embedded breaks to spaces, preserving columns and explicit markup.
+// Legacy tables and LF-only exports already have one record per line.
+func textRecords(text string, indexed bool) []string {
+	if indexed && strings.Contains(text, "\r\n") {
+		rows := strings.Split(text, "\r\n")
+		for i, row := range rows {
+			rows[i] = strings.ReplaceAll(row, "\n", " ")
+		}
+		return rows
+	}
+	return strings.Split(text, "\n")
+}
+
 // The newer parts put a numeric row ID before the key. Keep all language
 // fields, including empty ones, in the order expected by UiTextTable.
 func joinText(src source, list []string, shifted bool, seen map[string]bool) (string, error) {
@@ -59,7 +74,7 @@ func joinText(src source, list []string, shifted bool, seen map[string]bool) (st
 		if err != nil {
 			return "", err
 		}
-		for i, line := range strings.Split(text, "\n") {
+		for i, line := range textRecords(text, shifted) {
 			f := strings.Split(strings.TrimSuffix(line, "\r"), "\t")
 			if f[0] != "1" {
 				continue
@@ -96,7 +111,11 @@ var textRoots = []string{
 	"textquest_queststring", "textquest_speech&name", "textquest_otherstring",
 }
 
-func runtimeText(w *assetfs.PackWriter, src, media *assetfs.View) error {
+func runtimeText(w *assetfs.PackWriter, src, media *assetfs.View, questDir string) error {
+	english, err := questEnglish(overlay{src}, questDir)
+	if err != nil {
+		return err
+	}
 	names := map[string]bool{}
 	raw, err := media.ReadFile(textDir + "textdataname.txt")
 	if err != nil {
@@ -154,6 +173,9 @@ func runtimeText(w *assetfs.PackWriter, src, media *assetfs.View) error {
 				return err
 			}
 			text += extra
+			if strings.HasPrefix(root, "textquest_") && len(english) > 0 {
+				text = applyQuestEnglish(text, english)
+			}
 			fmt.Printf("%s keys: %d including %d fallbacks\n", root, len(seen), strings.Count(extra, "\n"))
 		}
 		if root == "textquest_speech&name" {

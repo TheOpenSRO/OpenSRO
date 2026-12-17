@@ -30440,6 +30440,7 @@ func _npc_talk_net() -> NpcTalkNet:
 	# The refusals: the client shows nothing for a refused select (round
 	# 701's reading of 0x88b200); the open's and end's codes are logged.
 	_npc_talk.select_refused.connect(func(code: int) -> void:
+		_talk_select_node = null
 		print("NPC select refused, code %d" % code))
 	_npc_talk.open_refused.connect(func(code: int) -> void:
 		print("NPC open refused, code 0x%x" % code))
@@ -31007,8 +31008,6 @@ var _npc_hide_silent := 0
 ## talk approach's arrival): the name, greeting and lines, the ring under an
 ## NPC.
 func _open_talk(node: Node) -> void:
-	_talk_server = false
-	_talk_shop_def = {}
 	# Talking supersedes an attack still walking into reach: the attack would
 	# otherwise go out behind the talk window.
 	_drop_pending_attack()
@@ -31017,11 +31016,16 @@ func _open_talk(node: Node) -> void:
 	# window (_on_npc_selected). Nothing opens before the reply, as in the
 	# original.
 	if _is_server_npc(node):
+		# Selection may be refused while a shop or warehouse is open.
+		# Keep its owner and shop definition until the next successful
+		# selection, so closing it still sends the end request.
 		_talk_select_node = weakref(node)
 		_npc_talk_net().select(int(node.get_meta("npc_uid")))
 		return
-	# A client-placed teleport gate, or no server: the set is built here
-	# (_client_talk_ids, OURS).
+	# A local gate must not take over a server interaction either.
+	if _talk_server and _hud_panels != null and (_hud_panels.is_open("store") or _hud_panels.is_open("storage")):
+		return
+	_talk_server = false
 	_show_talk(node, _client_talk_ids(str(node.get_meta("npc_code")) if node.has_meta("npc_code") else ""))
 
 ## Opens the talk window for `node` with interaction-id set `ids`: the name,
