@@ -113,6 +113,33 @@ func _deck_over_pier() -> BmsReader.CollisionMesh:
 	cm.internal_edges.append(_cedge(4, 6, 2, 3, 0x04))
 	return cm
 
+## The lower strip here is a road with entrances at both ends. The high
+## walk has solid sides, as at Karakoram Entrance.
+func _arch_crossing(region: NvmReader.ParsedRegion) -> void:
+	var mesh := _deck_over_pier()
+	for i in range(8):
+		mesh.vertices[i].position.y = 640.0 if i < 4 else 17.0
+	mesh.outline_edges[1].flags = 3
+	mesh.outline_edges[3].flags = 3
+	mesh.outline_edges[5].flags = 0
+	mesh.outline_edges[7].flags = 0
+	var g := NavGraph.build(region, _placed_list(NavGraph.place(mesh, 0, Vector3(100, 0, 200), 0)))
+	var s := g.correction_surface(134, 250, 0, Vector3(134, 0, 250))
+	_check(s.object_index == 0 and s.height == 17, "recover the road from a terrain correction")
+	for x in [96, 134]:
+		var pos := Vector3(x, 0, 250)
+		var step := g.step_tracked(pos, Vector2(230 - 2 * x, 0), s.object_index, false)
+		_check(not step.blocked and step.position.y == 17 and step.position.x == 230 - x,
+			"a fresh order crosses under the arch from x=%d" % x)
+	var stale := g.step_tracked(Vector3(134, 0, 250), Vector2(-8, 0), NavGraph.ON_TERRAIN, false)
+	_check(not stale.blocked and stale.position.y == 17, "recover stale terrain on the first step")
+	var upper := g.step_tracked(Vector3(115, 640, 250), Vector2(25, 0), 0, false)
+	_check(upper.blocked and upper.position.y == 640, "the high walk keeps its wall")
+	var side := g.step_tracked(Vector3(115, 17, 250), Vector2(0, 20), 0, false)
+	_check(side.blocked and side.position.y == 17, "the lower road keeps its side wall")
+	_check(g.surface_at(115, 239.999, 0).is_terrain, "no pickup outside the lower wall")
+	_check(g.surface_at(115, 220, 0).is_terrain, "no pickup onto the high span alone")
+
 func _bridge_over_its_own_pier(region: NvmReader.ParsedRegion) -> void:
 	var placed := NavGraph.place(_deck_over_pier(), 0, Vector3(100.0, 0.0, 200.0), 0.0)
 	# The loader's slots: every edge naming the cell, outline list first.
@@ -656,6 +683,7 @@ func _initialize() -> void:
 	_check(landing > NavGraph.SURFACE_REACH_UP,
 		"landing_height_at comes to rest on top of it instead (got %.2f)" % landing)
 
+	_arch_crossing(region)
 	_bridge_over_its_own_pier(region)
 	_correction_on_a_deck(region)
 	_buried_footprint(region)

@@ -122,6 +122,7 @@ func (p *Placed) cellCount() int { return len(p.Cells) / 3 }
 
 // Graph is one region's walkable surface (NavGraph, the field case).
 type Graph struct {
+	passages        []passage
 	Region          *Region
 	Objects         map[int]*Placed
 	objectTiles     map[int][]int
@@ -133,6 +134,9 @@ func Build(r *Region, placed []*Placed) *Graph {
 	g := &Graph{Region: r, Objects: map[int]*Placed{}, objectTiles: map[int][]int{}}
 	for _, p := range placed {
 		g.Objects[p.Index] = p
+		if cells := passageCells(p); len(cells) > 0 {
+			g.passages = append(g.passages, passage{p, cells})
+		}
 		if p.Min.X > p.Max.X {
 			continue
 		}
@@ -217,7 +221,8 @@ type Surface struct {
 // found replaced the terrain however far below it lay, and a wall stop 0.01
 // outside such a footprint (within a long cell's 0.0001 barycentric
 // tolerance) settled the next leg on it: every way out blocked (0x02).
-// OURS kept: a surface more than SurfaceReachUp above refY is not stood on.
+// OURS kept: a surface more than SurfaceReachUp above refY is not stood on
+// except on a low through passage beneath a wall (round 962, passageAt).
 func (g *Graph) SurfaceAt(x, z, refY float64) Surface {
 	best := Surface{Height: g.Region.TerrainHeight(x, z), Object: OnTerrain}
 	gap := math.Abs(best.Height - refY)
@@ -237,6 +242,11 @@ func (g *Graph) SurfaceAt(x, z, refY float64) Surface {
 				found, gap = true, d
 				best = Surface{h, oi}
 			}
+		}
+	}
+	if !found && len(g.passages) > 0 {
+		if s, ok := g.passageAt(x, z, refY, best.Height); ok {
+			return s
 		}
 	}
 	if !found && best.Height > refY+SurfaceReachUp {
@@ -290,10 +300,20 @@ type event struct {
 func (g *Graph) StepTracked(from V3, motion V2, on int, slide bool) StepResult {
 	res := StepResult{Entered: -1, Exited: -1}
 	pos := from
+	floorY := math.NaN()
 	if on != OnTerrain {
-		p, ok := g.Objects[on]
-		if !ok || math.IsNaN(surfaceNear(p, pos.X, pos.Z, pos.Y)) {
+		if p, ok := g.Objects[on]; ok {
+			floorY = surfaceNear(p, pos.X, pos.Z, pos.Y)
+		}
+		if math.IsNaN(floorY) {
 			on = OnTerrain
+		}
+	}
+	// A new order may carry only the resolved object index. Recover
+	// its height too, before the cell walk checks the starting level.
+	if len(g.passages) > 0 && (on == OnTerrain || math.Abs(floorY-pos.Y) > SurfaceReachUp) {
+		if s, ok := g.passageAt(pos.X, pos.Z, pos.Y, g.Region.TerrainHeight(pos.X, pos.Z)); ok && (on == OnTerrain || s.Object == on) {
+			on, pos.Y = s.Object, s.Height
 		}
 	}
 	remaining := motion

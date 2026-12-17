@@ -423,6 +423,9 @@ static func build(
 	graph.region = parsed
 	for placed in placed_objects:
 		graph.objects[placed.object_index] = placed
+		var passages := _passage_cells(placed)
+		if not passages.is_empty():
+			graph._passages[placed.object_index] = passages
 		if placed.bounds_min.x > placed.bounds_max.x:
 			continue # placed from an empty mesh; nothing to index
 		var col0 := clampi(int(floorf(placed.bounds_min.x / TILE_SIZE)), 0, NvmReader.TILE_MAP_SIDE - 1)
@@ -629,11 +632,120 @@ func heights_at(x: float, z: float) -> PackedFloat32Array:
 				out.append(h)
 	return out
 
+## Round 962, OURS. At Karakoram the road under the arch has open ends,
+## a deck up to 25 above terrain and a second, walled walk 623 higher.
+## A correction on the ramp can resolve to terrain and then the upper
+## wall blocks the road in plan. Index just the lower through passages
+## at field build time. A closed footprint or an isolated upper bridge
+## is not a replacement for terrain.
+const PASSAGE_REACH := 30.0
+var _passages: Dictionary = {} # object index -> lower cells
+
+static func _passage_cells(p: PlacedObject) -> PackedInt32Array:
+	var result := PackedInt32Array()
+	var doors := PackedInt32Array()
+	var walls := PackedInt32Array()
+	for e in range(p.edge_flags.size()):
+		if not p.edge_outline[e]:
+			break
+		var flags := p.edge_flags[e]
+		if flags & EDGE_IGNORED_FROM_OUTSIDE:
+			continue
+		if flags & EDGE_BLOCKS_FROM_OUTSIDE:
+			walls.append(e)
+		elif not (flags & EDGE_BLOCKS_FROM_INSIDE):
+			doors.append(e)
+	if doors.size() < 2 or walls.is_empty():
+		return result
+	var seen := PackedByteArray()
+	seen.resize(p.cell_edges.size())
+	for door in doors:
+		var first := maxi(p.edge_cell_from[door], p.edge_cell_to[door])
+		if seen[first]:
+			continue
+		seen[first] = 1
+		var cells := PackedInt32Array([first])
+		var openings := 0
+		var i := 0
+		while i < cells.size():
+			var cell := cells[i]
+			i += 1
+			for e in p.cell_edges[cell]:
+				if p.edge_flags[e] & (EDGE_BLOCKS_FROM_INSIDE | EDGE_BLOCKS_FROM_OUTSIDE):
+					continue
+				if p.edge_outline[e]:
+					if not (p.edge_flags[e] & EDGE_IGNORED_FROM_OUTSIDE):
+						openings += 1
+					continue
+				var other := p.edge_cell_to[e] if p.edge_cell_from[e] == cell else p.edge_cell_from[e]
+				if other >= 0 and not seen[other]:
+					seen[other] = 1
+					cells.append(other)
+		if openings >= 2 and _under_wall(p, cells, walls):
+			result.append_array(cells)
+	return result
+
+## Require a wall above the entire component so that a road winding
+## up to its own parapet cannot qualify. A wall can span a narrow road
+## off-centre: check both its midpoint and crossings of interior edges.
+static func _under_wall(p: PlacedObject, cells: PackedInt32Array, walls: PackedInt32Array) -> bool:
+	var vertices := p.vertices
+	var indices := p.cells
+	var high := -INF
+	for c in cells:
+		for k in range(3):
+			high = maxf(high, vertices[indices[c * 3 + k]].y)
+	for e in walls:
+		var v := vertices[p.edge_v0[e]]
+		var w := vertices[p.edge_v1[e]]
+		if minf(v.y, w.y) <= high + PASSAGE_REACH:
+			continue
+		var mid := (v + w) * 0.5
+		for c in cells:
+			var i := c * 3
+			if not is_nan(_triangle_height(vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]], mid.x, mid.z)):
+				return true
+			for j in p.cell_edges[c]:
+				if p.edge_outline[j] or p.edge_cell_from[j] != c or p.edge_flags[j] & (EDGE_BLOCKS_FROM_INSIDE | EDGE_BLOCKS_FROM_OUTSIDE):
+					continue
+				if _segment_hit(p.edges[2 * e], p.edges[2 * e + 1], p.edges[2 * j], p.edges[2 * j + 1]) != null:
+					return true
+	return false
+
+## Recover a terrain footing only. Keep the nearest real floor, including
+## the upper walk, when one is already known. Never lift to a high span.
+func _passage_at(x: float, z: float, y: float, ground: float) -> Surface:
+	if absf(y - ground) > SURFACE_REACH_UP:
+		return null
+	var best: Surface = null
+	for oi in _passages:
+		var p: PlacedObject = objects[oi]
+		if x < p.bounds_min.x or x > p.bounds_max.x or z < p.bounds_min.y or z > p.bounds_max.y:
+			continue
+		for c in _passages[oi]:
+			var i: int = c * 3
+			var a := p.vertices[p.cells[i]]
+			var b := p.vertices[p.cells[i + 1]]
+			var d := p.vertices[p.cells[i + 2]]
+			# No barycentric slack across a side wall (round 857).
+			if _triangle_margin(a, b, d, x, z) < 0.0:
+				continue
+			var h := _plane_height(a, b, d, x, z)
+			if is_nan(h) or h < ground or h > ground + PASSAGE_REACH:
+				continue
+			if best == null or h < best.height:
+				best = Surface.new()
+				best.height = h
+				best.is_terrain = false
+				best.object_index = oi
+	return best
+
 ## The real surface underfoot at a region-local point, choosing between them
 ## the way a character standing at `reference_y` would: in the field the
 ## surface nearest that height (round 857, below), never one more than
 ## SURFACE_REACH_UP above it, so a real bridge passing overhead is not
-## mistaken for the ground.
+## mistaken for the ground. The one field exception is a low through
+## passage beneath a wall (round 962, _passage_at).
 ##
 ## This is a point query for settling what a *placed* character stands on
 ## (after a teleport, a landing or a region change); a walking character's
@@ -688,6 +800,10 @@ func surface_at(x: float, z: float, reference_y: float) -> Surface:
 			best.height = h
 			best.is_terrain = false
 			best.object_index = oi
+	if not found and not _passages.is_empty():
+		var passage := _passage_at(x, z, reference_y, best.height)
+		if passage != null:
+			return passage
 	if not found and not dungeon and best.height > reference_y + SURFACE_REACH_UP:
 		# Terrain itself is out of reach above; nothing sensible to stand on.
 		best.height = minf(best.height, reference_y)
@@ -884,8 +1000,19 @@ func step_tracked(from: Vector3, motion: Vector2, standing_on: int, slide: bool 
 	# A footing that no longer exists under the mover -- a stale index after a
 	# region change, or a surface walked off through a gap in its outline --
 	# is the terrain.
-	if on != ON_TERRAIN and (not objects.has(on) or is_nan(_surface_near(objects[on], pos.x, pos.z, pos.y))):
-		on = ON_TERRAIN
+	var floor_y := NAN
+	if on != ON_TERRAIN:
+		if objects.has(on):
+			floor_y = _surface_near(objects[on], pos.x, pos.z, pos.y)
+		if is_nan(floor_y):
+			on = ON_TERRAIN
+	# A correction may leave a terrain footing, or a recovered index
+	# with the old terrain height. The cell walk needs both together.
+	if not _passages.is_empty() and (on == ON_TERRAIN or (_passages.has(on) and absf(floor_y - pos.y) > SURFACE_REACH_UP)):
+		var passage := _passage_at(pos.x, pos.z, pos.y, NvmCollision.terrain_height(region, pos.x, pos.z))
+		if passage != null and (on == ON_TERRAIN or on == passage.object_index):
+			on = passage.object_index
+			pos.y = passage.height
 	# In a dungeon there is no terrain to be on: the room under the mover at
 	# its height (round 773).
 	if dungeon and on == ON_TERRAIN:
