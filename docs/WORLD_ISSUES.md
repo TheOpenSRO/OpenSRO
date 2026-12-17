@@ -7483,6 +7483,15 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-seventy-second round — pickup pet settings
+
+**MEASURED** The multi-mode setup layout places exclusion labels and
+auto-move controls over the pickup categories. The private gameplay
+pack now uses the three-category layout. A render and mouse input test
+confirmed that clearing Gold, Equipment and Other items individually
+from mask 7 sends 6, 5 and 3. Cancel restores the saved flags. Enabling
+pickup and grab-all together with all three categories sends 199.
+
 ## Nine-hundred-and-seventy-first round — quest descriptions and closing NPC stores
 
 **MEASURED** A line break inside a translation could cut off every
