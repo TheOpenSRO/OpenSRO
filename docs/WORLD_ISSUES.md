@@ -7483,6 +7483,49 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifty-seventh round: keep the player's attack playing through an ordinary hit (client only)
+
+**READ.** State 11 enters on a damaging hit without clearing the attack.
+The reaction and the attack can occupy the one-shot list together
+(see docs/protocol/combat_presentation.md). The reaction starts at full
+weight and fades out over 200 ms. Restarting it must not restart the
+attack's events.
+
+**Implementation.** The wall clock guarded only plain swings. A skill's
+READY, WAIT and SHOT clips had no protection and a reaction took over
+the clip slot even as the effect continued. The local player now marks a
+swing or skill phase when it starts. A normal hit during it goes directly
+into ClipMixer as a separate one-shot. The primary clip keeps its start,
+sound keys and repeat flag. Down damage and death retain their own paths.
+No change to server timing, damage, skill effects or movement.
+
+**MEASURED.** Controlled incoming monster strikes with a 1,133 ms
+attack clip. Before, each of the three phases lost its primary clip
+when struck in the first 70 ms. After, the reaction played in each
+phase and the outgoing clip continued. A second blow during the shot
+left its serial unchanged through the follow-through, then the clip
+ended normally. The regression suite also covers the downed and dead
+states, an ordinary swing and a hit outside an attack. All 478 suites
+passed. All 1,240 scripts and 9 scenes loaded.
+
+**Performance.** Three runs per side at 40,000 frames per view against
+v0.1.719 (the same client tree as v0.1.720). Medians from the client logs.
+
+```
+jangan  frame ms   base 1.09  head 1.07  (-0.0)  SAME
+jangan  entry ms   base 9167  head 8875  (-292.0)  SAME
+jangan  freeze ms  base 2931  head 2960  (+29.0)  SAME
+jangan  hitches    base 5  head 5  (+0.0)  SAME
+reeds   frame ms   base 0.93  head 0.93  (+0.0)  SAME
+reeds   entry ms   base 6526  head 6484  (-42.0)  SAME
+reeds   freeze ms  base 1700  head 1623  (-77.0)  SAME
+reeds   hitches    base 2  head 2  (+0.0)  SAME
+cross   frame ms   base 1.47  head 1.22  (-0.2)  SAME
+cross   entry ms   base 9825  head 9994  (+169.0)  SAME
+cross   freeze ms  base 3071  head 3247  (+176.0)  SAME
+cross   hitches    base 6  head 6  (+0.0)  SAME
+```
+
 ## Nine-hundred-and-fifty-sixth round: a sprint from high ground no longer sends the caster down through what it stands on (server, OURS)
 
 **The report.** "check the bot, it just clipped me through a building, it should never be able
