@@ -24191,7 +24191,7 @@ func _qa_click_half_height(body: Node3D, collider_name: String) -> float:
 	if body.has_node(collider_name):
 		for child in body.get_node(collider_name).get_children():
 			if child is CollisionShape3D and (child as CollisionShape3D).shape is CapsuleShape3D:
-				return ((child as CollisionShape3D).shape as CapsuleShape3D).height * 0.5
+				return (child as CollisionShape3D).position.y
 	return 5.0
 
 func _qa_rig_report() -> void:
@@ -33167,6 +33167,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	# Round 809: the template of its model AND material slot (TextureType).
 	var template_key := _monster_template_key(monster)
 	var label_height := 2.0 * PLAYER_SCALE_RATIO
+	var pick := AABB()
 	# Round 805: an NPC thief or hunter has no model; it is a creatable body,
 	# dressed (_dress_job_mob, JobMobDress).
 	var dressed: Dictionary = _dress_job_mob(monster) if monster_model == "" else {}
@@ -33194,8 +33195,13 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 			if class_scale != 1.0:
 				monster_skeleton.scale *= class_scale
 				label_height *= class_scale
+			if dressed.is_empty():
+				pick = _monster_templates.pick_bounds_of(template_key)
+				if pick.has_volume():
+					pick = Transform3D(Basis.from_scale(BodyMirror.SCALE * class_scale), Vector3.ZERO) * pick
+					label_height = maxf(label_height, pick.end.y * 1.15)
 			var radius := float(dressed["radius"]) if not dressed.is_empty() else _monster_templates.radius_of(template_key)
-			monster_skeleton.set_meta(MonsterDraw.META_RADIUS, radius * class_scale)
+			monster_skeleton.set_meta(MonsterDraw.META_RADIUS, maxf(radius * class_scale, label_height))
 			# Round 794: a unique's LOD factor is 0 (an exact CICMonster of
 			# rarity 3 or 8, GlobalDataManager::FUN_009c4aa0), so its cloth
 			# runs at any distance (ClothDriver).
@@ -33225,7 +33231,8 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	# real assembled skeleton's own bone bounds rather than reusing the
 	# capsule-calibrated label offset, which would float the label wildly
 	# too high (or low) above a real model of very different real size.
-	# (MonsterDraw.label_height, once per template since round 655.)
+	# (MonsterDraw.label_height, raised to clear a displaced idle mesh
+	# by the same fraction since round 963.)
 	if monster_skeleton != null:
 		BodyMirror.apply(monster_skeleton)
 		body.add_child(monster_skeleton)
@@ -33264,7 +33271,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	# front is the same -Z (CharacterAppearance.Body): keyed by its body.
 	var drawn_model := monster_model if dressed.is_empty() else String(dressed.get("model", ""))
 	body.set_meta("model", drawn_model if monster_skeleton != null else "")
-	body.add_child(_monster_collider(label_height))
+	body.add_child(_monster_collider(label_height, pick))
 	LatencyProbe.lap("plate+collider")
 
 	if _qa_split != null and not _qa_split_off.is_empty():
@@ -33390,8 +33397,14 @@ func _assemble_monster_model(model: String) -> SkinnedBsrAssembler.AssembledChar
 	# clips (CCompChar::FUN_00c2b930). The horses, the unicorn and the trade
 	# horses and camels are type 6 (cos\c_horse1.bsr: a .bsk, two .bms, six
 	# clips; MEASURED), and were refused here and drawn as a capsule.
-	return SkinnedBsrAssembler.assemble_from_archive(_data_pk2, MonsterDraw.model_of_key(model), true, false,
+	var made := SkinnedBsrAssembler.assemble_from_archive(_data_pk2, MonsterDraw.model_of_key(model), true, false,
 		MonsterDraw.slot_of_key(model), true)
+	# Cache only on this detached template. Effects and dressed bodies
+	# use their own assemblers, and a pet keeps its own click target.
+	var pick := MonsterDraw.pick_bounds(made)
+	if pick.has_volume():
+		made.set_meta(MonsterDraw.PICK_BOUNDS, pick)
+	return made
 
 ## Round 809: a body's own particle effects (BodyFx).
 var _body_fx := BodyFx.new()
@@ -34337,7 +34350,7 @@ func _drop_click_body(body: Node3D, free: bool = true) -> void:
 ## A click-target collider for a monster: a capsule as tall as the model,
 ## on the monster layer only, so a ray can pick it out for an attack while
 ## it neither blocks movement nor catches the ground-snap ray.
-func _monster_collider(height: float) -> StaticBody3D:
+func _monster_collider(height: float, pick: AABB = AABB()) -> StaticBody3D:
 	var shape := CapsuleShape3D.new()
 	shape.height = maxf(height, 1.0)
 	shape.radius = maxf(height * 0.3, 1.0)
@@ -34348,6 +34361,20 @@ func _monster_collider(height: float) -> StaticBody3D:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	cs.position = Vector3(0.0, shape.height * 0.5, 0.0)
+	if pick.has_volume():
+		# The same solid serves hover, selection and double-click. Fit the
+		# floating body along its length, leaving the ground below clear.
+		var along_z := pick.position.y > 0.0 and pick.size.z > pick.size.y
+		var length := pick.size.z if along_z else pick.size.y
+		var width := minf(pick.size.x, pick.size.y if along_z else pick.size.z)
+		shape.radius = maxf(1.0, minf(width * 0.5, length * 0.5))
+		shape.height = maxf(length, 2.0 * shape.radius)
+		cs.position = pick.get_center()
+		if pick.position.y == 0.0:
+			# A ground creature's tail can run far behind its feet.
+			cs.position = Vector3(0.0, shape.height * 0.5, 0.0)
+		if along_z:
+			cs.rotation.x = PI * 0.5
 	sb.add_child(cs)
 	return sb
 

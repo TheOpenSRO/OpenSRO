@@ -56,6 +56,7 @@ func _initialize() -> void:
 	var world := _make_world()
 	if world != null:
 		_stub_net()
+		await _test_flying_pick(world)
 		await _test_cache_and_budget(world)
 		await _test_region_gate(world)
 		await _test_no_list_pulls(world)
@@ -73,6 +74,48 @@ func _initialize() -> void:
 	else:
 		print("%d FAILURES" % _failures)
 		quit(1)
+
+## A flat bind pose lifted into the air by its idle clip. As in a real
+## assembled body, the four influences per vertex are retained on the mesh.
+func _test_flying_pick(world: Node) -> void:
+	var skel := Skeleton3D.new()
+	skel.add_bone("b1")
+	var mi := MeshInstance3D.new()
+	mi.skin = Skin.new()
+	mi.skin.add_bind(0, Transform3D.IDENTITY)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-6, -4, -15), Vector3(6, 4, 15), Vector3(0, 2, 0)])
+	arrays[Mesh.ARRAY_BONES] = PackedInt32Array([0,0,0,0, 0,0,0,0, 0,0,0,0])
+	arrays[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array([1,0,0,0, 1,0,0,0, 1,0,0,0])
+	mi.mesh = ArrayMesh.new()
+	mi.mesh.set_meta(BmsReader.KEPT_ARRAYS_META, arrays)
+	skel.add_child(mi)
+	var model := SkinnedBsrAssembler.AssembledCharacter.new()
+	model.skeleton = skel
+	_check(not MonsterDraw.pick_bounds(model).has_volume(), "without an idle clip keep the ordinary target")
+	model.idle_animation = _synthetic_clip()
+	model.idle_animation.bones[0].keyframes[0].position = Vector3.UP * 20.0
+	var bounds := MonsterDraw.pick_bounds(model)
+	_check(bounds.get_center().is_equal_approx(Vector3.UP * 20.0) and bounds.size.is_equal_approx(Vector3(12, 8, 30)),
+		"the skin in its idle pose locates the flying target")
+	_check(skel.get_bone_pose_position(0) == Vector3.ZERO, "measuring the idle pose leaves the template untouched")
+	var holder := Node3D.new()
+	holder.set_meta("monster_id", 9901)
+	holder.add_child(world.call("_monster_collider", 1.0, bounds))
+	world.add_child(holder)
+	var cam: Camera3D = world.get("camera_3d")
+	var before := cam.global_transform
+	cam.global_position = Vector3(100, 20, 0)
+	cam.look_at(Vector3(0, 20, 0))
+	await physics_frame
+	var middle := cam.unproject_position(Vector3(0, 20, 0))
+	_check(world.call("_hover_kind_at", middle) == "attack", "a flying monster shows the sword cursor")
+	_check(world.call("_monster_at", middle) == 9901, "the click ray hits the same monster")
+	_check(world.call("_monster_at", cam.unproject_position(Vector3(0, 1, 0))) == -1, "empty ground below stays clickable")
+	cam.global_transform = before
+	holder.free()
+	skel.free()
 
 func _make_world() -> Node:
 	var sub := GDScript.new()
