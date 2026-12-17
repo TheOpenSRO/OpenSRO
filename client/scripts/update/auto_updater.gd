@@ -83,7 +83,16 @@ static func request_headers(with_token: bool, extra: Array[String] = []) -> Pack
 static func should_retry_without_token(sent_token: bool, response_code: int) -> bool:
 	return sent_token and (response_code == 401 or response_code == 403)
 
+## A launcher-managed installation pins a matching client and asset pack.
+## Its local override.cfg opts out of public releases before any request.
+static func managed_install() -> bool:
+	return ProjectSettings.get_setting("opensro/updates/managed", false) == true
+
 func check_for_update() -> void:
+	if managed_install():
+		print("OpenSRO: launcher manages updates, skipping public releases")
+		up_to_date.emit()
+		return
 	var err := _check_request.request(releases_url(), _auth_headers())
 	if err != OK:
 		check_failed.emit("could not start request: %s" % err)

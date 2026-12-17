@@ -14,6 +14,21 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _init() -> void:
+	var key := "opensro/updates/managed"
+	var previous: Variant = ProjectSettings.get_setting(key, null)
+	ProjectSettings.set_setting(key, null)
+	_check(not AutoUpdater.managed_install(), "normal installs check public releases")
+	ProjectSettings.set_setting(key, true)
+	var updater := AutoUpdater.new()
+	var done := []
+	updater.up_to_date.connect(func(): done.append(true))
+	# No HTTPRequest nodes are built before _ready. A managed install
+	# must continue to Login without consulting the network.
+	updater.check_for_update()
+	_check(done == [true], "managed install continues exactly once")
+	updater.free()
+	ProjectSettings.set_setting(key, previous)
+
 	_check(UpdateChecker.parse_version("v1.2.3") == [1, 2, 3], "parses a real vMAJOR.MINOR.PATCH tag")
 	_check(UpdateChecker.parse_version("1.2.3") == [1, 2, 3], "parses without a leading v too")
 	_check(UpdateChecker.parse_version("v1.2") == [], "rejects a tag with too few components")

@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-seventy-sixth round — launcher-managed updates
+
+**MEASURED** A private development client with the unstamped version
+offered a public release. Installing it replaced the private client,
+and the automatic relaunch lost the launcher-owned gateway.
+
+**OURS** A launcher that manages the client and asset versions together
+can set `updates/managed=true` under `[opensro]` in that installation's
+`override.cfg`. The client then proceeds to Login without a release
+request. Other installations retain the normal update check. The update
+test covers both the default and the managed path without HTTP nodes.
+
 ## Nine-hundred-and-seventy-fifth round — Lunar New Year decorations
 
 **MEASURED** Layer 11 is Lunar New Year. Its five model paths under
