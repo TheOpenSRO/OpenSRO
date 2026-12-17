@@ -4,7 +4,8 @@ class_name SeasonalObjects
 ## The seasonal event decorations this client leaves out of the world
 ## (round 583): Christmas, Halloween, the China open-beta (OBT) event set
 ## and the summer festival set, each hidden by default and each
-## re-enableable on its own.
+## re-enableable on its own. A server selection (including an empty
+## one) takes precedence over the local settings for its world.
 ##
 ## THE CHOICE IS OURS, NOT THE RETAIL CLIENT'S. No switch for them was
 ## found in the client's `.o2` loader (FUN_00a361b0, MapCallBack.cpp). It
@@ -92,20 +93,32 @@ static func hidden_ids(table: ObjidxReader.Table, enabled: Dictionary) -> Dictio
 			out[e.type_id] = s
 	return out
 
-## Splits placements into those kept and a per-set count of those hidden.
-## Returns {"kept": Array, "hid": {set: count}, "total": int}.
-static func filter(placements: Array, hidden: Dictionary) -> Dictionary:
-	if hidden.is_empty():
-		return {"kept": placements, "hid": {}, "total": 0}
+## Keep the seasonal records too, including the hidden ones. A change
+## while this region is loaded needs their original keys and transforms.
+static func filter(placements: Array, hidden: Dictionary, all_ids: Dictionary = {}) -> Dictionary:
+	if hidden.is_empty() and all_ids.is_empty():
+		return {"kept": placements, "hid": {}, "total": 0, "seasonal": []}
 	var kept: Array = []
+	var seasonal: Array = []
 	var hid := {}
 	for p in placements:
-		var s: String = hidden.get(p["type_id"], "")
+		var id: int = p["type_id"]
+		if all_ids.has(id):
+			seasonal.append(p)
+		var s: String = hidden.get(id, "")
 		if s == "":
 			kept.append(p)
 		else:
 			hid[s] = int(hid.get(s, 0)) + 1
-	return {"kept": kept, "hid": hid, "total": placements.size() - kept.size()}
+	return {"kept": kept, "hid": hid, "total": placements.size() - kept.size(), "seasonal": seasonal}
+
+## A new, immutable job snapshot. Workers may still hold the old one.
+static func hidden_for(all_ids: Dictionary, enabled: Dictionary) -> Dictionary:
+	var hidden := {}
+	for id in all_ids:
+		if not enabled.has(all_ids[id]):
+			hidden[id] = all_ids[id]
+	return hidden
 
 ## The job log line: `World3D: <r>.o -- hid N seasonal placement(s)
 ## (christmas a, halloween b, obt c, summer d)`.
