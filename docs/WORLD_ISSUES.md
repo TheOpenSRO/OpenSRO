@@ -7483,6 +7483,62 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-second round: the lower road through the Karakoram arch
+
+**MEASURED.** In 92/131 at local (567.7, 1102) terrain is 559.27,
+the road is 575.96 and its visible surface is 576.15. The same object
+carries a walled walk at 1199.45. Entering the ramp in one order
+worked. Settling a new move at terrain height inside the ramp missed
+the entrance edge. The terrain walk then hit the upper wall in plan.
+From x = 686 at z = 1042 the westbound stop was x = 567.17. From
+x = 195 at z = 970 the eastbound stop was x = 279.65.
+
+**OURS.** Keep the nearest floor rule from round 857. When it leaves
+the mover on terrain, recover a low through passage on the same mesh
+as an overhead wall. At field build time follow two-way internal edges
+from open entrances. Require a second opening and an overlapping
+blocking outline more than 30 above the whole connected floor. At
+placement or on a stale step, require the point inside the road, no
+slack through the sides, within 12 of terrain and a road 0 to 30 above
+terrain. Carry its index and height together into the cell walk on both
+client and server. The ordinary reach, the upper walk's walls, dungeon
+movement and landings from above keep their rules. No asset changes.
+
+**Checks.** Scanned 6,178 loaded region graphs and 47,940 placed meshes
+(including neighbour references). Another 101 region files report
+truncation and all have zero objects in the header. Two models
+qualified, oas_kk_enter01
+and st_egyptent. The second also has a low road over terrain. In
+109/187, 876 of 929 sampled points on it matched the visible surface
+within one unit. At the remaining 53 along x = 76 the authored walk
+surface was up to 5.3 higher. Kept the mesh heights. The false wall
+was reproduced at the arch, not independently confirmed at the second
+model.
+
+Across 92/131 and 23/39, 16 starts at 11 offsets in both directions
+with terrain-height starts gave 238 blocked orders out of 704 before
+and zero after. All six loaded-world correction replays crossed,
+including the two stops above. Paired regression tests keep the side
+walls, sealed footprints and high span separate.
+
+**Performance.** Forward+ at 1280 by 720 against 20d8def7, median
+of three runs per build per scene, 22,000 frames each.
+
+```text
+jangan  frame ms   base 1.10  head 1.09  (-0.0)  SAME
+jangan  entry ms   base 9443  head 8816  (-627.0)  SAME
+jangan  freeze ms  base 3384  head 2979  (-405.0)  SAME
+jangan  hitches    base 5  head 5  (+0.0)  SAME
+reeds   frame ms   base 0.89  head 0.89  (+0.0)  SAME
+reeds   entry ms   base 6326  head 6385  (+59.0)  SAME
+reeds   freeze ms  base 1581  head 1544  (-37.0)  SAME
+reeds   hitches    base 2  head 2  (+0.0)  SAME
+cross   frame ms   base 1.07  head 1.07  (+0.0)  SAME
+cross   entry ms   base 8915  head 8967  (+52.0)  SAME
+cross   freeze ms  base 2774  head 2817  (+43.0)  SAME
+cross   hitches    base 5  head 5  (+0.0)  SAME
+```
+
 ## Nine-hundred-and-sixty-first round: negative effects below the player's buffs
 
 **Cause.** A target's status display already read abnormal states.
