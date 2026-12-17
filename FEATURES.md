@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.731** plus what is merged on `dev`; updated 2026-12-17.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.732** plus what is merged on `dev`; updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -193,7 +193,7 @@ Retail items with real stats, blues, alchemy and potions.
 | Drop items on the ground | ✅ Supported | Put a bag item down on the ground (after the original's "anyone will be able to grab it" question) or drop gold with the bag's gold button; anyone nearby can pick it up at once. Worn items and items marked as not droppable are refused with the original's messages; nothing drops when you die |
 | Durability and broken items | ✅ Supported | Gear wears in combat; broken gear gives no stats; a broken item's slot shows the original's red box and a worn-out one (6 points or fewer) its pulsing warning; the gear figure under the top-right corner shows the worn-out pieces yellow and the broken ones red; the break and warning sounds play |
 | Alchemy +N (elixirs) | ✅ Supported | Retail success rates, lucky powder, failure and destroy rules |
-| Alchemy window | 🟡 Partial | Reinforce and stones work; advanced elixir, other tabs, sockets missing |
+| Alchemy window | 🟡 Partial | Reinforcement, advanced elixirs and stones work. Other tabs and sockets are incomplete |
 | Magic options (blues) | ✅ Supported | Drop with blues, apply when worn, shown in tooltips |
 | Sockets | ❌ Not yet | No socket system yet |
 | Seal of Star/Moon/Sun/Nova items | ✅ Supported | Seal items usable; the original's spinning star drawn round their icons in every window that holds items: bag, equipment, storage, NPC shop and buy-back, exchange, your stall and others' stalls, the stall network, pet bags, alchemy, quick slots and the icon on the cursor |
