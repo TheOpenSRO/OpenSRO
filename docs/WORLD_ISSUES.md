@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-ninth round: overlapping controls and town detection
+
+**MEASURED** Optional controls in newer layouts cover equipment slots,
+the avatar switch, party buttons and quick slot backgrounds. A second
+caption also occupies the Honor Point row. The affected layouts now
+select their supported features. Explicit feature selections still take
+precedence. Tests cover annotated directives, clicks on worn gear, the
+avatar switch and the single honor caption.
+
+**MEASURED** Compact region tables put a claim on the zone header. The
+reader skipped that claim and Stall Network refused entry in town. The
+reader now accepts inline and separate claims and keeps rectangle
+precedence over whole regions. Tests cover both sides of a town boundary.
+
 ## Nine-hundred-and-sixty-eighth round: item mall labels in mixed archives
 
 **MEASURED** Custom shop tabs showed their UI keys when the converted

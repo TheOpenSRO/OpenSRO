@@ -83,11 +83,31 @@ static func parse_define_txt(data: PackedByteArray) -> PackedStringArray:
 		token += String.chr(b)
 	return out
 
+## Some archive versions stack optional controls at the same positions as
+## the normal controls. Build just the features these windows implement.
+## An empty list selects the base layout, including its #else branches.
+const LAYOUT_FEATURES := {
+	"resinfo\\ifequipment.txt": ["APPLY_AVATAR_SYSTEM", "AVATAR_SPECIAL_ITEM"],
+	"resinfo\\ifplayerinfo_trijob2.txt": ["APPLY_MENTOR_SYSTEM"],
+	"resinfo\\ifextquickslot.txt": [],
+	"resinfo\\ifextquickslotoption.txt": [],
+	"resinfo\\ifparty.txt": [],
+	"resinfo\\ifpartyslot.txt": [],
+	"resinfo\\ifpartymatchreqjoin.txt": [],
+}
+
+static func parse_layout(path: String, data: Variant, defines: PackedStringArray = PackedStringArray(),
+		honor_ifdef: bool = false) -> UiLayoutParser.LayoutDef:
+	if not honor_ifdef:
+		var key := path.replace("/", "\\").to_lower()
+		if LAYOUT_FEATURES.has(key):
+			return UiLayoutParser.parse(data, true, PackedStringArray(LAYOUT_FEATURES[key]))
+	return UiLayoutParser.parse(data, honor_ifdef, defines)
+
 ## Loads and caches a layout file from Media.pk2 by its archive path
 ## (e.g. "resinfo\\ifinventory.txt"). Returns null if it isn't there.
-## Loads and parses a layout. `defines` selects `#ifdef` branches (see
-## UiLayoutParser.parse); passing any turns preprocessing on. The cache key
-## includes the defines so the same file can be read both ways.
+## An explicit honor_ifdef uses the caller’s defines in place of the defaults.
+## The cache key includes the defines so the same file can be read both ways.
 func load_layout(layout_path: String, defines: PackedStringArray = PackedStringArray(),
 		honor_ifdef: bool = false) -> UiLayoutParser.LayoutDef:
 	var cache_key := layout_path
@@ -101,7 +121,7 @@ func load_layout(layout_path: String, defines: PackedStringArray = PackedStringA
 	if entry == null:
 		push_warning("UiBuilder: layout %s not in Media.pk2" % layout_path)
 		return null
-	var layout := UiLayoutParser.parse(_media_pk2.read_file(entry), honor_ifdef, defines)
+	var layout := parse_layout(layout_path, _media_pk2.read_file(entry), defines, honor_ifdef)
 	_layout_cache[cache_key] = layout
 	return layout
 

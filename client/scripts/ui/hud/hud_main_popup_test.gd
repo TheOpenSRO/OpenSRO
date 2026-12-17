@@ -134,7 +134,13 @@ const WORN_RECTS := {
 }
 
 func _equipment() -> String:
-	var body := _control("GDR_AVATAR_SLOT_01", "CIFSlotWithHelp", "5,86,32,32", "", 113)
+	var body := "#ifdef RELIC_EQUIPMENT_SYSTEM\n"
+	body += _control("GDR_EQ_BTN_CHANGE_RELIC_SLOT", "CIFButton", "1,305,40,40", "", 16)
+	body += "#endif\n#ifdef APPLY_AVATAR_SYSTEM\n#ifdef AVATAR_SPECIAL_ITEM\n"
+	body += _control("GDR_AVATAR_SLOT_05", "CIFSlotWithHelp", "5,129,32,32", "", 117)
+	body += "#endif\n"
+	body += _control("GDR_AVATAR_SLOT_01", "CIFSlotWithHelp", "5,86,32,32", "", 113)
+	body += "#endif\n"
 	for id in WORN_RECTS:
 		body += _control("GDR_EQUIPMENT_SLOT_%d" % id, "CIFSlotWithHelp", WORN_RECTS[id], "", id)
 	body += _control("GDR_EQ_BTN_CHANGE_EQUIP_SLOT", "CIFButton", "1,305,40,40", "", 14)
@@ -144,7 +150,12 @@ func _equipment() -> String:
 
 ## ifplayerinfo_trijob2.txt's rows the stats fill, and its frame.
 func _playerinfo() -> String:
-	return _layout(_control("GDR_PI_JOB_ALIAS", "CIFStatic", "147,273,99,15", "", 70)
+	return _layout("#ifdef OPTIONAL_GUILD_POINTS\n"
+		+ _control("GDR_PI_TEXT_GUILD_POINT", "CIFStatic", "10,10,80,15", "", 60, "Honor")
+		+ "#endif\n#ifdef APPLY_MENTOR_SYSTEM\n"
+		+ _control("GDR_PI_TEXT_HONOR_STATIC", "CIFStatic", "10,20,80,15", "", 50, "Honor")
+		+ "#endif\n"
+		+ _control("GDR_PI_JOB_ALIAS", "CIFStatic", "147,273,99,15", "", 70)
 		+ _control("GDR_PI_TEXT_PHYATT_DAT", "CIFStatic", "75,171,98,15", "", 34)
 		+ _control("GDR_PI_TEXT_HIT_DAT", "CIFStatic", "75,233,98,15", "", 37)
 		+ _control("GDR_PI_TEXT_PARRY_DAT", "CIFStatic", "263,233,98,15", "", 45)
@@ -177,8 +188,8 @@ func _builder() -> UiBuilder:
 	cache["resinfo\\ifinventory.txt"] = UiLayoutParser.parse(_inventory())
 	# ifstorageroom.txt's inner frame, for the warehouse the bag pairs with.
 	cache["resinfo\\ifstorageroom.txt"] = UiLayoutParser.parse(_single("GDR_STORAGE_BG_CTRL", "9,38,236,241"))
-	cache["resinfo\\ifequipment.txt"] = UiLayoutParser.parse(_equipment())
-	cache["resinfo\\ifplayerinfo_trijob2.txt"] = UiLayoutParser.parse(_playerinfo())
+	cache["resinfo\\ifequipment.txt"] = UiBuilder.parse_layout("resinfo\\ifequipment.txt", _equipment())
+	cache["resinfo\\ifplayerinfo_trijob2.txt"] = UiBuilder.parse_layout("resinfo\\ifplayerinfo_trijob2.txt", _playerinfo())
 	cache["resinfo\\ifskill.txt"] = UiLayoutParser.parse(_single("GDR_SKILL_FRAME", "0,0,364,333"))
 	cache["resinfo\\ifaction.txt"] = UiLayoutParser.parse(_single("GDR_ACTION_BG_CTRL", "0,0,364,117"))
 	cache["resinfo\\ifparty.txt"] = UiLayoutParser.parse(_single("GDR_PARTY_FRAMEL", "0,0,364,303"))
@@ -259,6 +270,10 @@ func _popup_checks(panels_script: GDScript) -> void:
 			_check(false, "%s opens the same window as inventory (got %s)" % [id, w])
 	_check(same, "inventory, equipment, character, skill, action, party and academy are one window")
 	var window := first
+	_check(window.call("node", "GDR_PI_TEXT_GUILD_POINT") == null and window.call("node", "GDR_PI_TEXT_HONOR_STATIC") != null,
+		"only the academy Honor caption is built")
+	_check(window.call("node", "GDR_EQ_BTN_CHANGE_RELIC_SLOT") == null and window.call("node", "GDR_AVATAR_SLOT_05") != null,
+		"the avatar controls include the special slot without an overlapping relic button")
 	await process_frame
 	await process_frame
 
