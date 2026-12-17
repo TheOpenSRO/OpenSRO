@@ -70,3 +70,41 @@ func TestExportRegionsRefusesABrokenRow(t *testing.T) {
 		t.Error("a file that is not refregion.txt was exported")
 	}
 }
+
+func TestExportRegionsServerGroupLayout(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "refregion.txt"), filepath.Join(dir, "regions.csv")
+	legacy := refregionRow("100", "1", "2", "CONT", "TOWN", "0")
+	group := strings.Replace(legacy, "TOWN", "GROUP\tTOWN", 1)
+	field := strings.Replace(refregionRow("101", "2", "2", "CONT", "FIELD", "1"), "FIELD", "GROUP\tFIELD", 1)
+	for _, tc := range []struct {
+		text   string
+		reject bool
+	}{
+		{group + "\n" + field, false},
+		{legacy + "\n" + field, true},
+		{group + "\textra", true},
+		{strings.Replace(group, "TOWN\t0", "TOWN\t2", 1), true},
+	} {
+		if err := os.WriteFile(in, utf16le(tc.text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		err := exportRegions(out, []string{in})
+		if tc.reject {
+			if err == nil {
+				t.Fatalf("accepted %q", tc.text)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		tab, err := safezone.Load(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r, ok := tab.SafeAt(100); !ok || r.Area != "TOWN" || r.Continent != "CONT" || tab.SafeCount() != 1 || tab.Len() != 2 {
+			t.Fatalf("bad export %+v", r)
+		}
+	}
+}
