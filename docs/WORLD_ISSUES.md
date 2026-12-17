@@ -7483,6 +7483,60 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-fifty-eighth round: regional weather, seasonal scenery and the buttons under South
+
+**READ.** Weather travels in 0x3809 as kind and amount. Regions share
+a climate. The climate selects the odds, amount, interval and duration.
+The server steps toward the target every three seconds. A changed kind
+goes through zero. The client interpolates changes over five seconds.
+See [weather](protocol/weather.md) for the rules and operator tables.
+
+**OURS.** A changing climate rolls on the first server tick. Its clock
+continues when the administrator clears the sky. The control API supplies
+independent on, off and scheduled settings for each decoration set and
+one-based slots for the five minimap actions. The world caches seasonal
+placements so a changed selection also reaches loaded and in-flight cells.
+The 0x38F0 snapshot reserves slots even for actions hidden at the time.
+
+**MEASURED.** The S on the frame covers columns 62 through 66. The
+three-pixel gap between 40-pixel icons has its centre at 64.5 in the
+frame. Both columns stayed aligned in two window sizes at three scales.
+A loaded town cell gained eleven decorations across four sets and kept
+all ordinary objects. The first switch took about 24 ms and a warm
+switch about 3 ms. The render checks showed rain and snow on Forward+
+and Compatibility. Clearing them restored the baseline image.
+
+**OPEN.** The lightning blend and snow drift are approximations. Special
+weather override triggers are unresolved. Each server process runs its
+own random sequence. The first model decode can cost a frame.
+
+**Checks.** All 1,245 scripts and nine scenes loaded. Of 480 suites, two
+source checks needed follow-up. The effect gate again starts before the
+world subscriptions. The loading test follows the placement helper split
+out for live changes. Both passed on rerun. Two clients saw the same
+weather switch, changed slots, start and expiry of a scheduled set and
+a reset. Both clients could open the relocated chest and re-enter the world
+through OpenFilter. Settings persisted across a server restart. An invalid end
+time rejected the entire patch.
+
+**Performance.** Three runs per side and view, 40,000 frames each,
+against v0.1.721. This measures the normal world with no active storm.
+
+```
+jangan  frame ms   base 1.18  head 1.19  (+0.0)  SAME
+jangan  entry ms   base 9007  head 9369  (+362.0)  SAME
+jangan  freeze ms  base 3004  head 3052  (+48.0)  SAME
+jangan  hitches    base 5  head 5  (+0.0)  SAME
+reeds   frame ms   base 0.91  head 0.91  (+0.0)  SAME
+reeds   entry ms   base 6524  head 6392  (-132.0)  SAME
+reeds   freeze ms  base 1671  head 1490  (-181.0)  SAME
+reeds   hitches    base 2  head 2  (+0.0)  SAME
+cross   frame ms   base 1.18  head 1.22  (+0.0)  SAME
+cross   entry ms   base 9321  head 9352  (+31.0)  SAME
+cross   freeze ms  base 2903  head 2919  (+16.0)  SAME
+cross   hitches    base 5  head 5  (+0.0)  SAME
+```
+
 ## Nine-hundred-and-fifty-seventh round: keep the player's attack playing through an ordinary hit (client only)
 
 **READ.** State 11 enters on a damaging hit without clearing the attack.

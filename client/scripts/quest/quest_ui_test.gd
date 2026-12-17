@@ -90,8 +90,8 @@ func _test_pages(t: QuestTables) -> void:
 	hud.free()
 
 func _test_guide() -> void:
-	_check(QuestInfoGuide.slot_position(Vector2(1152, 648)) == Vector2(1104, 180), "the guide's slot: 42 left of (W - 6, 180)")
-	_check(QuestInfoGuide.slot_position(Vector2(1152, 648), 4) == Vector2(1104, 224), "the fifth alarm icon starts a row 44 lower")
+	_check(MinimapButtons.slot_position(Vector2(1152, 648), 4) == Vector2(1089, 224), "the guide defaults to the second row on the right")
+	_check(MinimapButtons.slot_position(Vector2(1152, 648), 5) == Vector2(1046, 268), "the fifth alarm icon starts a row 44 lower")
 	var g := QuestInfoGuide.new(null)
 	_check(g.size == Vector2(40, 40) and not g.visible, "40x40, hidden until a level-up")
 	g.advance(499)

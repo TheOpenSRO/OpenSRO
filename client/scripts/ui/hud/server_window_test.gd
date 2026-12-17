@@ -166,7 +166,7 @@ func _test_hud() -> void:
 	net.handle_menu(menu_bytes([["events", "Events"], ["rank", "Rankings"], ["title", "Titles"]]))
 	await _frames()
 	_check(ui.icon != null and ui.icon.visible and ui.icon.texture_normal != null and ui.icon.get_meta("art", "") == ServerUi.ICON_ART[0], "a menu: the icon (art %s)" % str(ui.icon.get_meta("art", "")) if ui.icon != null else "no icon")
-	_check(ui.icon.get_global_rect().position == QuestInfoGuide.slot_position(Vector2(1280, 720), ServerUi.ICON_SLOT), "the icon's slot (%s)" % str(ui.icon.get_global_rect()))
+	_check(ui.icon.get_global_rect().position == MinimapButtons.slot_position(Vector2(1280, 720), 3), "the icon's slot (%s)" % str(ui.icon.get_global_rect()))
 	ui.icon.pressed.emit()
 	await _frames()
 	var mw := ui.menu_window

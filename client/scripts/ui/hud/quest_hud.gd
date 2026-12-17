@@ -392,7 +392,7 @@ func on_level_up(new_level: int) -> void:
 		guide = QuestInfoGuide.new(builder)
 		panels.add_child(guide)
 		guide.clicked.connect(_on_guide_clicked)
-	guide.place(panels.get_viewport_rect().size if panels.is_inside_tree() else Vector2(1152, 648))
+	MinimapButtons.for_host(panels).register("quests", guide)
 	guide.visible = not unlocked.is_empty()
 	print("QuestHud: level %d unlocks %d quest(s) for country %d -- guide icon %s" % [
 		new_level, unlocked.size(), country, "shown" if guide.visible else "hidden"])

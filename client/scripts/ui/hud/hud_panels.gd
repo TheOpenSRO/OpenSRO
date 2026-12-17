@@ -4693,18 +4693,7 @@ func _build_item_chest() -> void:
 	item_chest_icon = ItemChestIcon.new(_builder)
 	add_child(item_chest_icon)
 	item_chest_icon.bind(item_chest, self)
-	# Placed from the screen's size, not anchored: HudPanels itself can be
-	# zero-sized under its layer, which put an anchored icon off screen.
-	_place_chest_icon()
-	if is_inside_tree():
-		get_viewport().size_changed.connect(_place_chest_icon)
-
-func _place_chest_icon() -> void:
-	if item_chest_icon == null or not is_inside_tree():
-		return
-	item_chest_icon.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	item_chest_icon.size = ItemChestIcon.ICON_SIZE
-	item_chest_icon.position = ItemChestIcon.slot_position(get_viewport_rect().size) - get_global_transform().origin
+	MinimapButtons.for_host(self).register("chest", item_chest_icon)
 
 ## Free bag slots, read the way first_empty_bag_slot reads the bag.
 func free_bag_slots() -> int:
@@ -5726,7 +5715,7 @@ func _ensure_macro_icon() -> void:
 		add_child(macro_icon)
 	macro_icon.bot = bot_builtin
 	macro_icon.visible = true
-	macro_icon.place()
+	MinimapButtons.for_host(self).register("macro", macro_icon)
 
 ## Round 922 (OURS): the character's acquired skills for the Macro window's
 ## Configure Auto-Skills, in the skill window's order: each skill of the
@@ -11496,8 +11485,6 @@ func chat_block(add: bool, who: String) -> void:
 	else:
 		b.pc_remove(who, true)
 
-## The letter alarm in the alarm column: the first slot, or the third while
-## the quest guide holds the first (the chest icon keeps the second, OURS).
 func set_letter_alarm(on: bool) -> void:
 	if not on:
 		if letter_alarm != null:
@@ -11507,14 +11494,7 @@ func set_letter_alarm(on: bool) -> void:
 		letter_alarm = LetterAlarmGuide.new(_builder)
 		letter_alarm.clicked.connect(open_letters_from_alarm)
 		add_child(letter_alarm)
-	var slot := 0
-	var qg := get_tree().root.find_child("QuestInfoGuide", true, false) as Control if is_inside_tree() else null
-	if qg != null and qg.visible:
-		slot = 2
-		# Round 925: the Macro icon holds slot 2, beside the chest.
-		if macro_icon != null and macro_icon.visible:
-			slot = 3
-	letter_alarm.position = QuestInfoGuide.slot_position(get_viewport_rect().size, slot) - get_global_transform().origin
+	MinimapButtons.for_host(self).register("letters", letter_alarm)
 	letter_alarm.visible = true
 
 func letter_alarm_shown() -> bool:

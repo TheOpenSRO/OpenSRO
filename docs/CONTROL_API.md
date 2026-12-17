@@ -246,7 +246,25 @@ the boot values (`server/README.md`).
 | `control_enabled_routes` | array of route group names; `[]` = none | the groups `GET /v1/capabilities` lists | `-control-enabled-routes` (round 924): the groups that are off by default turned on (`items.take`, `guilds.manage`, `unions.manage`), read at every request. `control_disabled_routes` wins. Naming a group that is on by default changes nothing. An unknown name is refused |
 | `max_jobs_per_ip`, `max_jobs_per_device` | integer, 0 = off | 0-65535 | `-max-jobs-per-ip`, `-max-jobs-per-device` (round 913): how many characters from one address (the PROXY-v2 real one behind a proxy) or one device may wear a job suit at once. GM accounts are exempt (the user's decision). Read when a suit goes on |
 | `rules` | array of rule objects; `[]` or `null` = none | at most 256 rules | `-rules-file` (round 934; env `OPENSRO_RULES_FILE`): a JSON file holding the same array. Skills, items or actions refused only where a rule's scope holds; see "Scoped rules (round 934)". Read at every request a rule can refuse |
+| `weather_enabled` | boolean | default `true` | Show the current regional weather. `false` clears rain and snow immediately on receipt. See [climate tables](protocol/weather.md) for `-climate-dir`. |
+| `seasonal_decorations` | array of up to four objects | default `[]` | Each `set` may occur once. Omitted sets are off. The server evaluates the schedule even when the panel is closed. |
+| `minimap_buttons` | object | distinct integers 1 through 12 | Default `{"macro":1,"chest":2,"server_menu":3,"quests":4,"letters":5}`. Send all five keys. Slots run left to right, then down. Hidden icons keep their slots. |
 | `server_name` | string | 1-64 bytes of UTF-8 text, no control character, no space at either end | `-retail-shard-name` (env `OPENSRO_RETAIL_SHARD_NAME`, default `OpenSRO`; round 936): the server's name. The retail front door's server list (0xA101) names it at **every list**, so a client sees a change the next time it opens the list; the API's message uses it as the default whisper sender. A bad boot value stops the server (exit 2) |
+
+The three world settings reach connected clients on the next one-second
+tick. A decoration has a `set` (`christmas`, `halloween`, `summer` or `obt`)
+and a `mode` (`on`, `off` or `scheduled`). A schedule requires RFC 3339
+`start` and `end` timestamps with offsets. It includes the start and
+excludes the end. An on or off entry may keep the pair for later. Each
+PATCH replaces the full array. For example, this turns on summer and
+schedules Christmas for one week.
+
+```json
+{"seasonal_decorations":[
+  {"set":"summer","mode":"on"},
+  {"set":"christmas","mode":"scheduled","start":"2027-12-24T00:00:00Z","end":"2027-12-31T00:00:00Z"}
+]}
+```
 
 The answer shows a list in its canonical form: a decimal id as a number string (`"7001"`), a code
 name in capitals, a job kind by its name (`"thief"`), each once, in the order given. The state
