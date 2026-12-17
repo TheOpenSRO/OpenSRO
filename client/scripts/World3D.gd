@@ -1530,6 +1530,9 @@ var _player_anim_time := 0.0
 ## has run its frames.
 var _player_one_shot: BanReader.ParsedAnimation = null
 var _player_one_shot_start := 0.0
+## The current primary clip is a swing or a skill phase. A normal hit
+## may share the mixer with it, but must not take its clock or sound keys.
+var _player_attack_clip := false
 ## The monster the last attack was sent at, so its swing and the player's
 ## reaction to it can be played when the result comes back.
 var _last_attack_target := -1
@@ -14369,6 +14372,7 @@ func _play_player_once(anim: BanReader.ParsedAnimation, fade_in_ms: float = Clip
 		_player_pickup_clip = null
 		print("PICKUP MOTION: self ms=%d t=%.3f -- another clip takes its place: state 10 ends" % [Time.get_ticks_msec(), _player_anim_time])
 	_player_one_shot = anim
+	_player_attack_clip = false
 	# Round 894: the clip's clock stands at its first frame while it fades in
 	# (ClipMixer, READ 0xc749a0), so its own time -- the sounds' keys, its
 	# end -- starts when the fade-in is over.
@@ -14379,6 +14383,13 @@ func _play_player_once(anim: BanReader.ParsedAnimation, fade_in_ms: float = Clip
 	# clip passes ClipMixer.SKILL_IN_MS / SKILL_OUT_MS (round 894, READ).
 	_player_shot_fades = Vector2(fade_in_ms, fade_out_ms)
 	return anim.duration_seconds() + fade_in_ms / 1000.0
+
+## Plain swings and skill phases use the same one-shot layer and fades.
+func _play_player_attack(anim: BanReader.ParsedAnimation) -> float:
+	var seconds := _play_player_once(anim, ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS)
+	if seconds > 0.0:
+		_player_attack_clip = true
+	return seconds
 
 ## skilleffect.txt's skillaniset rows, from the one shared parse.
 func _skill_anisets() -> Dictionary:
@@ -16104,8 +16115,7 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 		if entry != null:
 			var swing := _body_animation_for(_player_body, entry.action_type, _player_weapon_group)
 			if swing != null:
-				_player_swing_until = Time.get_ticks_msec() + int(_play_player_once(swing,
-					ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS) * 1000.0)
+				_play_player_attack(swing)
 			var hit_ms := entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
 			# Round 894: after the clip's 200 ms fade-in (ClipMixer.SKILL_IN_MS).
 			lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms > 0 else 0.0
@@ -16858,10 +16868,10 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 		action_type, e["group"], _body_animation_path(body, action_type, String(e["group"])), " looping" if loop else ""])
 	if bool(e["own"]):
 		_last_combat_time = _player_anim_time
-		_play_player_once(anim, ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS)
+		var started := _play_player_attack(anim)
 		# Only the clip the decoration started repeats (finding 4): a refused
 		# start (a held die pose) leaves the held clip alone.
-		if _player_one_shot == anim:
+		if started > 0.0:
 			_player_one_shot_loop = loop
 			e["own_clip"] = anim
 	else:
@@ -35358,8 +35368,7 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 			# Round 894: a plain swing is its weapon's base attack skill's
 			# decoration, its SHOT clip faded in over 200 ms with the clock
 			# standing (ClipMixer.SKILL_IN_MS, READ).
-			swing_seconds = _play_player_once(swing, ClipMixer.SKILL_IN_MS, ClipMixer.SKILL_OUT_MS)
-			_player_swing_until = Time.get_ticks_msec() + int(swing_seconds * 1000.0)
+			swing_seconds = _play_player_attack(swing)
 		var hit_ms := swing_entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
 		# Round 894: the blow lands at the clip's first hit event, 200 ms of
 		# fade-in later than its key time (READ, ClipMixer.SKILL_IN_MS) --
@@ -35818,28 +35827,23 @@ func _play_player_struck() -> void:
 	if _player_dead:
 		_play_player_death_pose()
 		return
-	# Round 785: a hit does not cut the player's own swing (_swing_runs).
-	if _swing_runs(_player_swing_until):
+	# READ: state 11 clears no attack state. The mixer adds a distinct
+	# one-shot for the reaction, restarting only that clip on another hit
+	# (0xa59b10, 0xc554e0). The cast's own keys still drive its effects.
+	var hit_type := PlayerKnock.hit_clip(_own_knocked_down(), BsrReader.AnimationEntry.TYPE_HIT)
+	var hit := _body_animation_for(_player_body, hit_type, _player_weapon_group)
+	if hit == null or _player_one_shot_hold:
 		return
-	# Round 894: a blow on a downed player plays 64 ANI_DOWN_DAMAGE (PlayerKnock).
-	var hit := _body_animation_for(_player_body, PlayerKnock.hit_clip(_own_knocked_down(), BsrReader.AnimationEntry.TYPE_HIT), _player_weapon_group)
-	if hit != null:
-		_play_player_once(hit)
+	if hit_type == BsrReader.AnimationEntry.TYPE_HIT and _player_one_shot != null and _player_attack_clip:
+		if _frame_count(hit) > 1 and hit != _player_one_shot:
+			_player_mixer.play_once(hit, ClipMixer.SNAP_IN_MS, ClipMixer.SHOT_OUT_MS)
+		return
+	_play_player_once(hit)
 
-## Round 785: the msec the player's swing clip ends (_on_attack_result), and
-## each monster's (monster id -> msec, _draw_monster_strike).
-var _player_swing_until := 0
+## Monsters use the crowd animation path. Keep their existing swing
+## guard (round 785), independent of the player's mixer.
 var _monster_swing_until: Dictionary = {}
 
-## Whether a swing clip ending at `until` (msec) still plays. A hit reaction
-## does not replace it (OURS on an INFERENCE: retail shows a blow's number and
-## reaction at its SHOT clip's own hit events -- FUN_00a59970 counts an event
-## only while the deco's clip is the one playing -- so a swing cut by the
-## attacker's own hit reaction would never show its blow, and in retail every
-## blow of an exchange shows; the hit state 0xb itself enters from any state,
-## its masks at 0xec6190 are 0, READ). Before round 785 the reaction replaced
-## the swing: a monster struck as it swung lost its swing and shout sounds
-## (MEASURED: 5 swing sounds for 14 Mangyang and Yeoha swings on the box).
 func _swing_runs(until: int) -> bool:
 	return Time.get_ticks_msec() < until
 

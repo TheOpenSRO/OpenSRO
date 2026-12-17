@@ -156,9 +156,15 @@ Client (`World3D.gd`, `audio_anim/anim_sounds.gd`, `world/combat_facing.gd`):
   fired every frame (MEASURED: a struck monster's moan 20 times a second; the
   user's log, "+59 since the last line"). Fixed (`_tick_idle_animations`).
 
-OPEN: the +0x78 field gating the deco's turn; whether a hit reaction cuts the
-caster's own swing clip in retail (state 0xb has no mask, `0xec6190`, but the
-deco's clip may sit on another layer); the hitcount ddj decoration (OpenSRO
+**Hit during an attack (READ).** State 11 has no clear mask (0xec6190,
+0x9c9920). Its entry (0xa59b10) plays the reaction once with no fade-in
+and 200 ms out. The mixer (0xc554e0, 0xc53dc0, 0xc54200) looks up the same
+clip and keeps distinct one-shots together. The attack continues and
+its events still count (0xa59970). The local player keeps the attack
+as the primary clip and mixes the reaction alongside it. Death and
+knockdown are separate transitions.
+
+OPEN: the +0x78 field gating the deco's turn; the hitcount ddj decoration (OpenSRO
 draws a text number); the blocking/critical labels; what paces a monster's
 swings in the engine.
 

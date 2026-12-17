@@ -143,7 +143,7 @@ Retail auto-attack, skills, statuses and berserk; PvP: duels, job PvP, guild war
 | Feature | Status | Notes |
 |---|---|---|
 | Auto-attack | ✅ Supported | One click fights to the death; server-checked weapon reach |
-| Skill attacks | ✅ Supported | Retail skill damage and cast animations; chains play link by link |
+| Skill attacks | ✅ Supported | Skill damage and cast animations follow the original. Chains play link by link. An ordinary hit lets your attack animation finish. |
 | Self and party buffs | ✅ Supported | Buff bar with timers, right-click cancel; debuffs shown on monsters |
 | Status effects | ✅ Supported | Freeze, burn, poison, shock, stun, sleep, root, fear, bleed, curses and more |
 | Imbues and passives | ✅ Supported | Imbues add elemental damage; passive skills apply their stats |

@@ -56,6 +56,7 @@ func _initialize() -> void:
 			_setup_player(world)
 			_test_other_slide(world)
 			_test_slide_limit(world)
+			_test_attack_overlap(world)
 			_test_one_shots(world)
 			_test_zone_change_states(world)
 			_test_monster_states(world)
@@ -330,15 +331,67 @@ func _test_slide_limit(world: Node) -> void:
 
 # --- 4: one-shots under a cast's WAIT hold ----------------------------------------
 
+## A hit during the wind-up, hold or release adds a reaction. It must
+## never replace the primary clip or move its events to another clock.
+func _test_attack_overlap(world: Node) -> void:
+	var mixer: ClipMixer = world.get("_player_mixer")
+	var e := {"own": true, "body": "TESTBODY", "group": "default", "code": "TEST_BOLT_A"}
+	for phase in [SkillDeco.READY, SkillDeco.WAIT, SkillDeco.SHOT]:
+		var wait: bool = phase == SkillDeco.WAIT
+		var clip := _wait_clip if wait else _shot_clip
+		world.set("_player_anim_time", 2.0 + phase)
+		world.call("_deco_play_clip", e, phase, 91 if wait else 26, wait)
+		world.call("_mix_player", null, -1)
+		var serial := mixer.serial_of(clip)
+		var start: float = world.get("_player_one_shot_start")
+		mixer.step(70.0)
+		world.call("_play_player_struck")
+		world.call("_mix_player", null, -1)
+		_check(mixer.time_ms(_hit_clip) == 0.0 and world.get("_player_one_shot") == clip
+			and world.get("_player_one_shot_loop") == wait and world.get("_player_one_shot_start") == start,
+			"phase %d keeps its own clock and loop through a hit during fade-in" % phase)
+		mixer.step(300.0)
+		var t := mixer.time_ms(clip)
+		world.call("_play_player_struck")
+		world.call("_mix_player", null, -1)
+		_check(serial != 0 and mixer.serial_of(clip) == serial and t > 0.0 and mixer.time_ms(clip) == t
+			and mixer.time_ms(_hit_clip) == 0.0, "another hit restarts only the reaction in phase %d" % phase)
+		mixer.step(100.0)
+		_check(mixer.time_ms(clip) > t, "the attack continues after the second blow")
+		world.call("_deco_stop_clip", e)
+	world.call("_play_player_attack", _shot_clip)
+	world.call("_play_player_struck")
+	_check(world.get("_player_one_shot") == _shot_clip, "a plain swing keeps its clip too")
+	var knock: PlayerKnock = world.get("_knock")
+	knock.knock_down(OWN, 0)
+	var down := _anim(400)
+	(world.get("anims") as Dictionary)[PlayerKnock.ANI_DOWN_DAMAGE] = down
+	world.call("_play_player_struck")
+	_check(world.get("_player_one_shot") == down, "a downed character still plays down damage")
+	knock.forget(OWN)
+	world.call("_play_player_attack", _shot_clip)
+	world.set("_player_dead", true)
+	world.call("_play_player_struck")
+	_check(world.get("_player_one_shot") == _die_clip and world.get("_player_one_shot_hold"),
+		"death still takes over a swing")
+	world.set("_player_dead", false)
+	world.set("_player_one_shot_hold", false)
+	world.set("_player_one_shot", null)
+	world.call("_play_player_struck")
+	_check(world.get("_player_one_shot") == _hit_clip, "outside the attack, a hit plays normally")
+	world.set("_player_one_shot", null)
+	world.call("_mix_player", null, -1)
+	mixer.clear()
+
 func _test_one_shots(world: Node) -> void:
 	var player: Node3D = world.get("player")
-	# (a) a hit reaction during the hold plays once.
+	# (a) Explicitly replacing a clip must not transfer its repeat flag.
 	world.call("_start_deco", player, 160, null, "test bolt", {"due_ms": -1, "code": "TEST_BOLT_A_01"})
 	_check(world.get("_player_one_shot") == _wait_clip and bool(world.get("_player_one_shot_loop")),
 		"the cast's WAIT clip repeats while it holds")
 	world.call("_play_player_once", _hit_clip)
 	_check(world.get("_player_one_shot") == _hit_clip and not bool(world.get("_player_one_shot_loop")),
-		"a hit reaction during the hold plays once (finding 4)")
+		"a replacement one-shot during the hold plays once (finding 4)")
 	world.call("_end_deco", player, "test", false)
 	# (b) the die clip during the hold: once, and held through the cast's end.
 	world.call("_start_deco", player, 160, null, "test bolt", {"due_ms": -1, "code": "TEST_BOLT_A_01"})
