@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-sixth round: isolated mixed archive rehearsal
+
+**OURS.** [catalog-pilot](../server/cmd/catalog-pilot/README.md) can now
+build a separate private runtime pack. Official items stay in place. An
+extra part holds the renumbered additions. Text tables are joined in
+index order and adapted for the existing client. An art or sound path
+must be absent across all five official volumes.
+
+**MEASURED.** The exported client read 24,975 items, including 3,446
+extensions. The two exporter runs agreed on every official row. The
+baseline pass retained 833 prior stack limits. Only ten Media indexes
+were shadowed. No other volume lost a path.
+
+**OPEN.** Some legacy name and art references remain unresolved. Verify
+dependent gameplay tables and stored IDs before connecting a client.
+
 ## Nine-hundred-and-sixty-fifth round: stack limits by category
 
 **OURS.** The server starts with its existing per-item baselines and
