@@ -1,6 +1,6 @@
 # Current Features Supported
 
-What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.724** plus what is merged on `dev`; updated 2026-12-16.
+What OpenSRO (server and client) handles today, what works in part, and what is not built yet. Client **v0.1.725** plus what is merged on `dev`; updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -144,7 +144,7 @@ Retail auto-attack, skills, statuses and berserk; PvP: duels, job PvP, guild war
 |---|---|---|
 | Auto-attack | ✅ Supported | One click fights to the death; server-checked weapon reach |
 | Skill attacks | ✅ Supported | Skill damage and cast animations follow the original. Chains play link by link. An ordinary hit lets your attack animation finish. |
-| Self and party buffs | ✅ Supported | Buff bar with timers, right-click cancel; debuffs shown on monsters |
+| Self and party buffs | ✅ Supported | Timed buffs with right-click cancellation where allowed. Your negative statuses appear below your buffs without selecting yourself. Target status icons remain visible |
 | Status effects | ✅ Supported | Freeze, burn, poison, shock, stun, sleep, root, fear, bleed, curses and more |
 | Imbues and passives | ✅ Supported | Imbues add elemental damage; passive skills apply their stats |
 | Passive skills | ✅ Supported | Passives apply their stats |

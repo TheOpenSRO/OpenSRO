@@ -7483,6 +7483,28 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-sixty-first round: negative effects below the player's buffs
+
+**Cause.** A target's status display already read abnormal states.
+The local buff board only handled skill and special-purpose entries,
+so selecting yourself was the only way to see your own status icons.
+
+**READ.** The original sends kind 2 to the lower list. See
+[the buff board](protocol/magic_state_board.md) for the update path.
+
+**OURS.** Feed the local character's status packets to the board. Use
+the same icons and grades as the target. Keep other players and monsters
+out of the list, including a monster sharing the player's ID. Tests send
+packets before and after self identification, exercise wrapping, a grade
+refresh, partial and complete cures and both outcomes of a zone change.
+There is no timer in the status packet.
+
+**MEASURED.** In a headless world with no target selected, test packets
+showed frostbite, burn, poison, zombie and bleed from the local archive
+at x = 220, 243, 266, 289, 312 and y = 39. Each icon had a texture and
+a localized tooltip. A partial clear left zombie alone and a final
+clear restored the prior board.
+
 ## Nine-hundred-and-sixtieth round: Christmas carols beyond town
 
 **MEASURED.** Music.pk2 holds four numbered carols. The comments in

@@ -65,7 +65,7 @@ The labels are:
 - The other kinds are these: kind 2 (abnormal states) `UI_PARAM::AbnormalState_IconAndLabelForMask`;
   kinds 6/7/8/9/11/12 fixed files (`icon\etc\icon_trade_timer.ddj`,
   `icon\skill\etc\tc_reserve_buff.ddj`, `vietnam_condition_*.ddj`, …); kinds 3/4/5 an item's
-  `+0x15c` with `_off.ddj`; kinds 10/13/14 item or table strings. None of these is built here.
+  `+0x15c` with `_off.ddj`; kinds 10/13/14 item or table strings. See below for kind 2.
 
 **The files** (MEASURED, Media.pk2 on the box; the DDS headers of all 622 `icon\skill\` files):
 
@@ -174,6 +174,26 @@ them 1:1 with the canvas's linear filter, which matches at UI scale 1. They are 
 - **A full gauge shows 18 coloured pixels, not 20, in retail too** (round 616-618 integration). The fill texture `s_stateodd_time_gauge.ddj` is opaque only in its first 18 columns and first 2 rows (`83e6ff` over `00cdff`); columns 18-19 and rows 2-3 are alpha 0 (MEASURED, every texel dumped). The back `s_stateodd_time.ddj` is black and opaque in rows 0-2, transparent in row 3. Since 0x653140 moves x and u together, value 1.0 draws the whole texture and the last two columns show the back. The live frames' 18 is therefore right, not a bug.
 - There is no blink, threshold or colour change.
 - For a normal buff the client never removes the icon by itself. When the time runs out it waits for the server's end, 0xB072 in retail and `OpBuffEnd` here. Only the special skill id `0xc0000000` removes itself.
+
+## The player's own abnormal states (round 961)
+
+**READ.** The update at 0x7836d0 walks the mask from low to high and
+calls 0x805ea0 for each state. That function updates a known entry in
+place or supplies kind 2 and a zero list selector to 0x804cf0. Zero
+selects the second list (+0x37c). New entries append, cleared entries
+are erased and the caller lays the board out again (0x7ffc10). They
+share the lower grid with second-list skills. With zero to eight main
+icons, the first lower slot starts at local (0,29). The right-click
+path examines only the main list. The kind-2 tooltip at 0x800a10 uses
+the same label and category lookup as the target viewer.
+
+**OURS.** The board listens for the local character's OpObjectStatus,
+independent of selection. A held mask can precede the board or the
+local character ID. Replay it in either case. A successful transfer
+clears the old view. A refused transfer keeps it. Use the existing
+StatusNet icon and tooltip mapping. The message supplies a mask and
+selected grades but no duration. Leave the timer hidden and remove
+the icon on the authoritative clear.
 
 ## The end (0x804b30, then 0x8068f0, 0x8065d0 and the slot's timer 0x806790)
 
