@@ -16597,9 +16597,18 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		# server sends the act after them, bounded at 5 s, skill_buffs.md).
 		var t: Array = SkillEffects._timings.get(sc.skill_id, [0, 0])
 		var holder := {"sc": null, "landed": {}, "what": what}
-		var e := _start_deco(body, sc.skill_id, target, what,
-			{"due_ms": maxi(int(t[0]) + int(t[1]), 0) + OTHER_CAST_ACT_GRACE_MS, "hits": 0,
-			"on_hit": _other_cast_hit.bind(holder)})
+		# Sprint's move can arrive just ahead of CAST_START. Keep the shot
+		# already in flight instead of starting a second clip and trail.
+		var e := _deco_on(body)
+		if e.get("move_start", false) and e["skill"] == sc.skill_id and _skill_slides.has(body.get_instance_id()):
+			e.erase("move_start")
+			e["target"] = target
+			e["hits"] = 0
+			e["on_hit"] = _other_cast_hit.bind(holder)
+		else:
+			e = _start_deco(body, sc.skill_id, target, what,
+				{"due_ms": maxi(int(t[0]) + int(t[1]), 0) + OTHER_CAST_ACT_GRACE_MS, "hits": 0,
+				"on_hit": _other_cast_hit.bind(holder)})
 		if not e.is_empty():
 			e["holder"] = holder
 		print("SKILL cast handled: %s of skill %d started on its body, target %s" % [what, sc.skill_id,
@@ -16624,7 +16633,10 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		# Hits whose groups already fired land now.
 		for h in int(e["hits_done"]):
 			_other_cast_hit(h, holder)
-		_shot_deco(body)
+		# FUN_00a53090 leaves a moving cast's WAIT alone until arrival.
+		var slide: Dictionary = _skill_slides.get(body.get_instance_id(), {})
+		if slide.get("skill", -1) != sc.skill_id:
+			_shot_deco(body)
 	elif sc.hits != null:
 		_land_other_hits(sc, 0, 255, what)
 	SkillAudio.play_phase(sc.skill_id, SkillAudio.ACT_S, -1, body, what)
@@ -16933,7 +16945,7 @@ func _run_deco(e: Dictionary, actions: Array) -> void:
 					var flies: bool = SkillEffects.group_dmg_flies(skill, phase, ev) and target != null and target != caster
 					if flies:
 						arrive = _deco_land_hit.bind(e, h)
-				var fx := SkillEffects.play_phase(skill, phase, ev, caster, target, e["what"], arrive)
+				var fx := SkillEffects.play_phase(skill, phase, ev, caster, target, e["what"], arrive, e)
 				# The kept (AT_LOOP) effects of every phase stay until the
 				# decoration ends (READ, the effects lane: FUN_00a534d0).
 				for f in fx:
@@ -38838,8 +38850,8 @@ func _apply_buff_run_speed(run_speed: int, why: String) -> void:
 ## 20.0 @0xd88108): the caster turns to face the point (FUN_009c4260) and
 ## FUN_00a50f70 slides it there each frame at 500 units a second, on the
 ## ground, measuring only the horizontal distance (FUN_009ed850), leaving an
-## afterimage of the body every 20 units (FUN_00a55ac0); its arrival ends the
-## cast (FUN_00a50a00: the WAIT clip and its effect stop). The body plays
+## stationary copy of the current effect after each 20 units (FUN_00a55ac0).
+## Arrival ends a held WAIT, while a SHOT continues. Ghost Walk plays
 ## the skill's WAIT clip the whole way (ANI_SKILL_7 in DEFAULT for Ghost
 ## Walk) with its WAIT effect (lightning_bobeop_move_a.efp).
 func _on_skill_moved(moved: SkillNet.SkillMove) -> void:
@@ -38862,9 +38874,11 @@ func _on_skill_moved(moved: SkillNet.SkillMove) -> void:
 		var from := body.global_position
 		_face_toward(body, to)
 		if _deco_on(body).is_empty():
-			_start_deco(body, moved.skill_id, null, "player %d's move" % moved.character_id, {"due_ms": -1})
+			var entry := _start_deco(body, moved.skill_id, null, "player %d's move" % moved.character_id, {"due_ms": -1})
+			if not entry.is_empty():
+				entry["move_start"] = true
 		_start_skill_slide(body, to, _skill_move_speed(moved.skill_id), SKILL_MOVE_IMAGE_STEP, "skill %d" % moved.skill_id,
-			_other_skill_move_arrived.bind(moved.character_id, body, to))
+			_other_skill_move_arrived.bind(moved.character_id, body, to, moved.skill_id), moved.skill_id)
 		print("SKILL move handled: player %d slides from (%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f), %.1f units, by skill %d" % [
 			moved.character_id, from.x, from.y, from.z, to.x, to.y, to.z, from.distance_to(to), moved.skill_id])
 		return
@@ -38900,7 +38914,7 @@ func _on_skill_moved(moved: SkillNet.SkillMove) -> void:
 	# Relocate ended one); do not send it back.
 	_note_position_sent()
 	_start_skill_slide(player, to, _skill_move_speed(moved.skill_id), SKILL_MOVE_IMAGE_STEP, "skill %d" % moved.skill_id,
-		_own_skill_move_arrived.bind(to, moved.skill_id))
+		_own_skill_move_arrived.bind(to, moved.skill_id), moved.skill_id)
 	print("SKILL move handled: this player %s from (%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f), %.1f units, by skill %d" % [
 		"slides at %.0f u/s" % _skill_move_speed(moved.skill_id) if _skill_move_speed(moved.skill_id) > 0.0 else "is put (tel2)",
 		from.x, from.y, from.z, to.x, to.y, to.z, from.distance_to(to), moved.skill_id])
@@ -38929,17 +38943,25 @@ func _own_skill_move_arrived(to: Vector3, skill_id: int) -> void:
 	player.position = settled["to"]
 	player.velocity = Vector3.ZERO
 	_note_position_sent()
-	_end_deco(player, "the move arrived", true)
+	_finish_slide_cast(player, skill_id)
 	print("SKILL move: this player arrived at (%.1f, %.1f, %.1f) by skill %d, footing %s" % [
 		player.position.x, player.position.y, player.position.z, skill_id, settled["footing"]])
 
 ## Another player's skill move reached its point: the walk takes the body
 ## again there (it settles on its target, _step_other_bodies).
-func _other_skill_move_arrived(character_id: int, body: Node3D, to: Vector3) -> void:
+func _other_skill_move_arrived(character_id: int, body: Node3D, to: Vector3, skill_id: int) -> void:
 	if _other_bodies.get(character_id) == body:
 		_other_body_targets[character_id] = to
 		_other_awake[character_id] = true
-	_end_deco(body, "the move arrived", true)
+	_finish_slide_cast(body, skill_id)
+
+## FUN_00a50f70 calls FUN_00a50a00 only with the WAIT hold (+0xc5).
+## Sprint Assault has a SHOT only. Its hit event and recovery outlive a
+## short dash, and a newer cast must never be ended by the previous move.
+func _finish_slide_cast(body: Node3D, skill_id: int) -> void:
+	var e := _deco_on(body)
+	if e.get("skill", -1) == skill_id and (e["deco"] as SkillDeco).held_wait:
+		_end_deco(body, "the move arrived", true)
 
 ## Turns a body to face a point (FUN_009c4260 with the move's heading).
 func _face_toward(body: Node3D, to: Vector3) -> void:
@@ -38966,7 +38988,7 @@ const SKILL_SLIDE_GRACE_S := 1.0
 ## height following the ground), leaving an afterimage every `image_step`
 ## units (0: none); `on_arrive` runs when it gets there.
 func _start_skill_slide(body: Node3D, to: Vector3, speed: float, image_step: float, why: String,
-		on_arrive: Callable = Callable()) -> void:
+		on_arrive: Callable = Callable(), skill_id := 0) -> void:
 	if body == null or not is_instance_valid(body):
 		return
 	var key := body.get_instance_id()
@@ -38980,7 +39002,7 @@ func _start_skill_slide(body: Node3D, to: Vector3, speed: float, image_step: flo
 	var from := body.global_position
 	var flat_len := Vector2(to.x - from.x, to.z - from.z).length()
 	var s := {"body": body, "from": from, "to": to, "speed": maxf(speed, 1.0),
-		"image_step": image_step, "images": 0, "t": 0.0,
+		"image_step": image_step, "images": 0, "t": 0.0, "skill": skill_id,
 		"limit": flat_len / maxf(speed, 1.0) + SKILL_SLIDE_GRACE_S, "why": why, "on_arrive": on_arrive}
 	_skill_slides[key] = s
 	# A turn still running from a swing would fight the slide's heading
@@ -39029,16 +39051,18 @@ func _tick_skill_slides(delta: float) -> void:
 			_has_move_target = false
 		else:
 			_other_moved(b)
-		if float(s["image_step"]) > 0.0:
-			# Every image_step units of the way actually covered from the start
-			# (READ, FUN_00a50f70: every 20 units), not of the steps taken: a
-			# body held back leaves none.
+		var spacing := float(s["image_step"])
+		if spacing > 0.0:
+			# FUN_00a50f70 subtracts one interval only when strictly
+			# past it. Keep the remainder, never stack copies on a slow
+			# frame. Count actual progress so a pinned body emits none.
 			var from: Vector3 = s["from"]
 			var covered := Vector2(next.x - from.x, next.z - from.z).length()
-			var due := int(floorf(covered / float(s["image_step"])))
-			while int(s["images"]) < due:
+			if covered > (int(s["images"]) + 1) * spacing:
 				s["images"] = int(s["images"]) + 1
-				_skill_afterimage(b)
+				var cast := _deco_on(b)
+				if cast.get("skill", -1) == s["skill"]:
+					SkillEffects.leave_trail(b, cast)
 
 func _finish_skill_slide(s: Dictionary, arrived: bool) -> void:
 	var body = s["body"]
@@ -39062,40 +39086,6 @@ func _ground_y_at(at: Vector3) -> Variant:
 	var local := group.to_local(at)
 	var surface := graph.surface_at(local.x, local.z, local.y)
 	return group.to_global(Vector3(local.x, surface.height, local.z)).y
-
-## An afterimage of `body` where it stands (READ: FUN_00a50f70 makes one every
-## 20 units of a skill move, FUN_00a55ac0 posing a new object as the body
-## stands). How long it stays and how it fades were not read (OPEN): here a
-## still copy of the posed skeleton and its meshes, half transparent, fading
-## out over AFTERIMAGE_SECONDS (OURS).
-const AFTERIMAGE_SECONDS := 0.5
-const AFTERIMAGE_START_ALPHA := 0.5
-func _skill_afterimage(body: Node3D) -> void:
-	var skel := SkillEffects.skeleton_of(body)
-	if skel == null or not skel.is_inside_tree():
-		return
-	var copy := skel.duplicate(0) as Skeleton3D
-	if copy == null:
-		return
-	for i in skel.get_bone_count():
-		copy.set_bone_pose_position(i, skel.get_bone_pose_position(i))
-		copy.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i))
-		copy.set_bone_pose_scale(i, skel.get_bone_pose_scale(i))
-	var parent := body.get_parent()
-	if parent == null:
-		copy.free()
-		return
-	parent.add_child(copy)
-	copy.global_transform = skel.global_transform
-	var geoms: Array = copy.find_children("*", "GeometryInstance3D", true, false)
-	for g in geoms:
-		(g as GeometryInstance3D).transparency = 1.0 - AFTERIMAGE_START_ALPHA
-		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var tween := create_tween()
-	tween.set_parallel(true)
-	for g in geoms:
-		tween.tween_property(g, "transparency", 1.0, AFTERIMAGE_SECONDS)
-	tween.chain().tween_callback(copy.queue_free)
 
 ## Puts the walk's footing (_nav_footing) at a skill-move landing at once, so
 ## the player stands on the graph there rather than at the packet's height

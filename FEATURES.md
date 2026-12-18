@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.750** and changes on `dev`, updated 2026-12-18.
+Client **v0.1.751** and changes on `dev`, updated 2026-12-18.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -172,7 +172,7 @@ Build a Chinese or European character with skill points.
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
 | Chinese masteries | ✅ Supported | Learn all seven masteries. Summon a Pacheon hawk to boost accuracy or attack your target. |
-| European masteries | 🟡 Partial | Reflect attacks, share damage, redirect aggro and support your party with songs and blessings. Some pet interactions are missing. |
+| European masteries | 🟡 Partial | Rush enemies with Sprint Assault, reflect attacks, share damage, redirect aggro and support your party with songs and blessings. Some pet interactions are missing. |
 | Skill tooltips | ✅ Supported | Retail blue tooltip window |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See cooldowns count down on your hotbars and in the skill window. |

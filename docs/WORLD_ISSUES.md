@@ -7483,6 +7483,43 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-first round — Sprint Assault and Ghost Walk
+
+READ — The cast dispatchers keep the most recent effect row at +0x17c.
+FUN_00a50f70 accumulates horizontal travel and subtracts one interval
+when strictly past the threshold, at most once per moving frame. The
+last step ends the slide. FUN_00a55ac0 passes the row to FUN_00a557f0
+and sets the new object's position and heading. For a particle resource
+the stationary object's update in FUN_00a55c10 runs it to extinction.
+The animation call in FUN_00a55ac0 is conditional on a model resource.
+
+READ — Sprint Assault uses the SHOT phase with a loop at event zero
+and a bare damage row at event one. Ghost Walk holds a WAIT phase.
+On arrival FUN_00a50f70 calls FUN_00a50a00 only for the hold at +0xc5.
+The rush can finish moving before the strike's animation event.
+
+OURS — Replace the half-second skeleton copies with stationary
+one-shot instances of the current effect. Preserve the moving loop on
+the body. Use actual horizontal progress to avoid leaving marks while
+pinned. Keep the shot when a cast message follows the same move.
+Exercise both players, the quality option, a long frame, exact spacing,
+a bare hit marker and a stationary body in client_review785_test.gd.
+
+MEASURED — On an assembled warrior the sprint clip lasts 1,000 ms
+and has a hit event at 278 ms of clip time. A fixed 60 Hz render of
+the archived effect showed a fading red trail. Ten stationary marks
+and the attached effect all expired after release without leaving
+extra nodes. All 480 client suites passed.
+
+Performance against d5716b53 at 1280×720, Forward+, one run of 30,000
+frames per build and site. Values show the base and this round.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.00 → 0.99 | 8395 → 8583 | 2772 → 2800 | 5 → 5 |
+| Reeds | 0.89 → 0.89 | 6315 → 6208 | 1505 → 1461 | 2 → 2 |
+| Region crossing | 1.14 → 1.17 | 9192 → 9026 | 2815 → 2786 | 5 → 5 |
+
 ## Nine-hundred-and-ninetieth round — Floor tracking and concealed players
 
 MEASURED — Some gates have both an underpass and open approaches to

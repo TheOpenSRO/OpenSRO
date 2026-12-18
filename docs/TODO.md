@@ -3442,8 +3442,8 @@ Still open, by the files each would add:
 - **The flight of AT_MOV_\* rows** (projectiles): round 785 flies them from the caster's StartBone
   to the target's TargetBone at the mean of MovTypeSpeed's last two values (INFERRED), the DMG
   row's hit landing on arrival. Still OPEN: the mover itself (MOV_UPR's arc, MOV_ROUND,
-  MOV_PIERCE, the first value), and the Act Option column (Ghost Walk's READY row carries
-  `true,0,0,10,1000,false`; the afterimages' look and life are OURS).
+  MOV_PIERCE, the first value). Round 809 covers option movers. Round 991 follows the separate
+  skill slide path for Sprint Assault and Ghost Walk, including the effect and its lifetime.
 - **The skill phase clips -- DONE (round 785, SkillDeco).** The note below is round 620's.
   Retail advances READY → WAIT → SHOT on each phase clip's end, and
   fires StartEvent ≥ 1 on the clip's animation events (IDecoSkill `FUN_00a534d0` and

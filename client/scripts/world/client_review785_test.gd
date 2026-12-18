@@ -56,6 +56,8 @@ func _initialize() -> void:
 			_setup_player(world)
 			_test_other_slide(world)
 			_test_slide_limit(world)
+			_test_sprint_trail(world)
+			_test_remote_sprint(world)
 			_test_attack_overlap(world)
 			_test_one_shots(world)
 			_test_zone_change_states(world)
@@ -143,9 +145,12 @@ func _tables() -> void:
 	var sd := _skill_row(114, "TEST_GHOST_A_01", "TEST_GHOST_A")
 	sd += _skill_row(150, "TEST_SELFHEAL_A_01", "TEST_SELFHEAL_A")
 	sd += _skill_row(160, "TEST_BOLT_A_01", "TEST_BOLT_A")
+	sd += _skill_row(170, "TEST_SPRINT_A_01", "TEST_SPRINT_A")
 	SkillAudio.set_tables(SkillAudio.parse_skills(_utf16(sd)), {})
 	var text := "#section skilleffectset\r\n"
 	text += _row("TEST_GHOST_A", "WAIT", 0, "AT_LOOP", "move_wait.efp")
+	text += _row("TEST_SPRINT_A", "SHOT", 0, "AT_LOOP", "sprint.efp")
+	text += _row("TEST_SPRINT_A", "SHOT", 1, "AT_ONE_FOLLOW", "none").replace("FALSE", "TRUE")
 	text += _row("PARAM_BU", "ACT_L", 0, "AT_LOOP", "status_burn.efp")
 	text += _row("PARAM_FB", "ACT_L", 0, "AT_LOOP", "status_frostbite.efp")
 	text += _row("PARAM_FZ", "ACT_L", 0, "AT_LOOP", "icing_on.efp")
@@ -192,7 +197,6 @@ func _make_world() -> Node:
 	var sub := GDScript.new()
 	sub.source_code = "\n".join(PackedStringArray([
 		"extends \"res://scripts/World3D.gd\"",
-		"var images := {}",
 		"var anims := {}",
 		"var own_results: Array = []",
 		"var strikes: Array = []",
@@ -206,10 +210,9 @@ func _make_world() -> Node:
 		"\tpass",
 		"func _skill_anisets() -> Dictionary:",
 		"\treturn {\"TEST_GHOST_A\": {\"ready\": [], \"wait\": [32], \"shot\": [], \"group\": \"DEFAULT\"},",
+		"\t\t\"TEST_SPRINT_A\": {\"ready\": [], \"wait\": [], \"shot\": [26], \"group\": \"default\"},",
 		"\t\t\"TEST_SELFHEAL_A\": {\"ready\": [], \"wait\": [91], \"shot\": [26], \"group\": \"default\"},",
 		"\t\t\"TEST_BOLT_A\": {\"ready\": [], \"wait\": [91], \"shot\": [26], \"group\": \"default\"}}",
-		"func _skill_afterimage(body: Node3D) -> void:",
-		"\timages[body.get_instance_id()] = int(images.get(body.get_instance_id(), 0)) + 1",
 		"func _body_animation_for(_body: String, action_type: int, _group: String = \"default\") -> BanReader.ParsedAnimation:",
 		"\treturn anims.get(action_type)",
 		"func _body_animation_path(_body: String, action_type: int, _group: String) -> String:",
@@ -304,7 +307,7 @@ func _test_other_slide(world: Node) -> void:
 	_check(arrived_at >= 0 and arrived_at <= 13 and at.distance_to(Vector3(100, 0, 0)) < 0.01,
 		"another player's 100-unit slide arrives in 0.2 s at 500 u/s and stays there (frame %d, at %s; finding 1)" % [arrived_at, str(at)])
 	_check(_deco_phase(world, other) == -1, "its arrival ends the cast (no WAIT left holding)")
-	var n := int((world.get("images") as Dictionary).get(other.get_instance_id(), 0))
+	var n := _made_named("move_wait.efp").size() - 1
 	_check(n >= 4 and n <= 5, "an afterimage every 20 units covered: %d for 100 units (READ, FUN_00a50f70)" % n)
 	_check(Vector3((world.get("_other_body_targets") as Dictionary)[5151]).distance_to(Vector3(100, 0, 0)) < 0.01,
 		"the walk's target is the slide's end")
@@ -317,17 +320,94 @@ func _test_other_slide(world: Node) -> void:
 func _test_slide_limit(world: Node) -> void:
 	var pinned := Node3D.new()
 	world.add_child(pinned)
+	_made.clear()
+	world.call("_start_deco", pinned, 114, null, "pinned", {"due_ms": -1})
 	var done := [0]
-	world.call("_start_skill_slide", pinned, Vector3(100, 0, 0), 500.0, 20.0, "pinned", func() -> void: done[0] += 1)
+	var on_arrive := func() -> void: done[0] += 1
+	world.call("_start_skill_slide", pinned, Vector3(100, 0, 0), 500.0, 20.0, "pinned", on_arrive, 114)
 	var t := 0.0
 	while t < 3.0 and done[0] == 0:
 		pinned.position = Vector3.ZERO
 		world.call("_tick_skill_slides", 1.0 / 60.0)
 		t += 1.0 / 60.0
 	_check(done[0] == 1 and t <= 1.3, "a slide held back ends at its limit (%.2f s for a 0.2 s slide; finding 1)" % t)
-	var n := int((world.get("images") as Dictionary).get(pinned.get_instance_id(), 0))
+	var n := _made_named("move_wait.efp").size() - 1
 	_check(n == 0, "and leaves no afterimage for ground it never covered (got %d)" % n)
+	world.call("_end_deco", pinned, "test")
 	pinned.free()
+
+## A SHOT-only move leaves the row's stationary particle, never a second
+## body. A later bare hit marker replaces that row, and a short dash must
+## not cut off the attack. Also exercise a frame covering several intervals.
+func _test_sprint_trail(world: Node) -> void:
+	var player: Node3D = world.get("player")
+	var original := player.global_transform
+	player.global_position = Vector3.ZERO
+	_made.clear()
+	var cast: Dictionary = world.call("_start_deco", player, 170, null, "sprint", {"no_clip": true})
+	var to := Vector3(160, 0, 0)
+	world.call("_start_skill_slide", player, to, 500.0, 20.0, "sprint", Callable(), 170)
+	world.call("_tick_skill_slides", 0.04)
+	_check(_made.size() == 1, "no mark at exactly 20 units")
+	world.call("_tick_skill_slides", 0.1)
+	var marks := _made_named("sprint.efp")
+	_check(marks.size() == 2, "one moving effect and one mark after a long frame")
+	if marks.size() == 2:
+		var mark: EfpEffect = marks[1]
+		_check(marks[0].loop and not marks[0].static_host and not mark.loop and mark.static_host, "only the attached effect loops")
+		_check(mark.reserved and mark.placed_at().distance_to(Vector3(70,0,0)) < 0.01, "mark at the caster's feet")
+		world.call("_tick_skill_slides", 0.01)
+		mark.step_pre(0.01)
+		_check(mark.placed_at().distance_to(Vector3(70,0,0)) < 0.01, "mark stays behind")
+		_check(_made.size() == 3, "spacing remainder carried to the next frame")
+	var before := _made.size()
+	var quality := SkillEffects.quality
+	SkillEffects.quality = SkillEffects.EFFECTS_NONE
+	world.call("_tick_skill_slides", 0.03)
+	SkillEffects.quality = quality
+	_check(_made.size() == before, "effect quality applies to the trail")
+	world.call("_run_deco", cast, [["group", SkillDeco.SHOT, 1]])
+	world.call("_tick_skill_slides", 0.06)
+	_check(_made.size() == before, "a bare hit event stops the trail")
+	world.call("_tick_skill_slides", 0.2)
+	world.call("_finish_slide_cast", player, 170)
+	_check(_deco_phase(world, player) == SkillDeco.SHOT, "a short dash leaves the strike playing")
+	world.call("_end_deco", player, "test")
+	player.global_transform = original
+
+## A move and cast start for the same rush are two packets for one clip.
+func _test_remote_sprint(world: Node) -> void:
+	var other := Node3D.new()
+	var skel := Skeleton3D.new()
+	skel.add_bone("Bip01")
+	other.add_child(skel)
+	world.add_child(other)
+	var id := 5152
+	other.set_meta("character_id", id)
+	(world.get("_other_bodies") as Dictionary)[id] = other
+	(world.get("_other_gaits") as Dictionary)[id] = {"moving": false, "skeleton": skel, "body": "TESTBODY", "group": "default"}
+	_made.clear()
+	var mv := SkillNet.SkillMove.new()
+	mv.character_id = id
+	mv.skill_id = 170
+	mv.x = 60
+	world.call("_on_skill_moved", mv)
+	var sc := SkillNet.SkillCast.new()
+	sc.caster_id = id
+	sc.caster_kind = SkillNet.OWNER_CHARACTER
+	sc.skill_id = mv.skill_id
+	sc.phase = SkillNet.CAST_START
+	world.call("_on_skill_cast", sc)
+	_check(_made_named("sprint.efp").size() == 1, "move and cast share one effect")
+	world.call("_tick_skill_slides", 0.05)
+	world.call("_tick_skill_slides", 0.05)
+	world.call("_tick_skill_slides", 0.05)
+	_check(_made_named("sprint.efp").size() == 3 and _deco_phase(world, other) == SkillDeco.SHOT,
+		"the observer sees both trail marks and the ongoing strike")
+	world.call("_end_deco", other, "test")
+	for key in ["_other_bodies", "_other_body_targets", "_other_gaits", "_other_awake"]:
+		(world.get(key) as Dictionary).erase(id)
+	other.free()
 
 # --- 4: one-shots under a cast's WAIT hold ----------------------------------------
 

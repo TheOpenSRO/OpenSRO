@@ -648,6 +648,27 @@ static func rotate_basis(rotate: int) -> Basis:
 	# FUN_0043cda0: rows (c,0,s) (0,1,0) (-s,0,c)
 	return Basis(Vector3(c, 0, sn), Vector3(0, 1, 0), Vector3(-sn, 0, c))
 
+## The slide makes a stationary instance of the current effect at the
+## caster's feet and heading (FUN_00a50f70 -> FUN_00a55ac0 -> FUN_00a557f0).
+## The moving loop stays attached. Each mark plays its own particle graph
+## once, including its authored colour and extinction, without replaying
+## the phase's sound, hit, shake or other events.
+static func leave_trail(caster: Node3D, cast: Dictionary) -> void:
+	var row: Dictionary = cast.get("last_effect", {})
+	if int(row.get("kind", -1)) != KIND_EFP:
+		return
+	var target = cast.get("target")
+	if not is_instance_valid(target):
+		target = null
+	if not wants_effect(caster, target, caster):
+		return
+	var fx := _make(String(row["path"]))
+	if fx == null:
+		return
+	fx.reserved = caster == own_body
+	fx.static_host = true
+	attach(fx, caster, "none", Vector3.ZERO)
+
 ## Plays `skill_id`'s effects of one phase now. Returns the effects started.
 ## READY / WAIT AT_LOOP rows loop (EfpEffect.loop) until the caller stops
 ## them -- SkillDeco's "stop_loops" at SHOT -- or READY_LOOP_MAX (OURS
@@ -655,11 +676,16 @@ static func rotate_basis(rotate: int) -> Basis:
 ## row carries the DMG event, calls `on_arrive` once it lands (the first such
 ## row of the group only).
 static func play_phase(skill_id: int, ani_type: int, start_event: int, caster: Node3D,
-		target: Node3D = null, what: String = "", on_arrive: Callable = Callable()) -> Array:
+		target: Node3D = null, what: String = "", on_arrive: Callable = Callable(),
+		cast: Dictionary = {}) -> Array:
 	var started: Array = []
 	var arrive := on_arrive
 	warm()
 	for r in rows_in(SkillAudio._skills, _rows, skill_id, ani_type, start_event, true):
+		# Both event dispatchers set +0x17c before inspecting the row.
+		# A later hit marker with no art also replaces the previous row.
+		if not cast.is_empty():
+			cast["last_effect"] = r
 		var act := int(r["act"])
 		if not has_effect(r):
 			_shake_at_play(r, caster)
