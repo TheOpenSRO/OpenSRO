@@ -669,9 +669,8 @@ static func set_in_force(o: VideoOptions) -> void:
 ## The brightness pass's node, a child of the root window so it covers every
 ## scene, the login screen included, as retail's gamma ramp covers the screen.
 const BRIGHTNESS_LAYER := "VideoBrightness"
-## Above the UI: the world scene's UI CanvasLayer is layer 1 (the default)
-## and no script makes one higher (round 694, a grep of the scripts).
-const BRIGHTNESS_LAYER_INDEX := 120
+## The display ramp covers the finished frame, including the loading art.
+const BRIGHTNESS_LAYER_INDEX := 123
 const BRIGHTNESS_SHADER := """
 shader_type canvas_item;
 // Round 694: retail's gamma ramp (SWorld::vslot_043 case 0), out =

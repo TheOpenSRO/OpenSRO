@@ -56,8 +56,8 @@ class_name MsgBoxOrder
 ## - Then the pass (`run_pass`): the windows `keep_on_top` names (World3D's
 ##   notice, warning and quest-info banners and Help window, HudPanels' System
 ##   window) are moved to their parents' ends in the READ order, the System
-##   window with HudPanels when it is shown; then the nodes `keep_over_boxes`
-##   names (the loading screen, OURS: it covers the interface as before).
+##   window with HudPanels when it is shown. LoadingScreen has its own
+##   canvas above the whole HUD, independent of this pass.
 ##   `watch` runs it (deferred, once a frame at most) whenever the children of
 ##   the UI root or of HudPanels change order: every opener here ends in a
 ##   move_to_front (the window, HudPanels or HudCos), so this is the opener's
@@ -80,8 +80,6 @@ const KEEP_ID := "msgbox_keep_id"
 ## The node whose child a keep-on-top window's branch is (KEEP_ON_TOP raises
 ## the branch too while the window is shown).
 const KEEP_BRANCH_ROOT := "msgbox_keep_branch_root"
-## Kept over every box (OURS: the loading screen).
-const OVER_BOXES := "msgbox_over"
 
 const GDR_SYSTEM := 0x62
 const GDR_GAMEGUIDE := 0x20
@@ -182,19 +180,6 @@ static func keep_on_top(node: Control, id: int, branch_root: Node = null) -> voi
 			MsgBoxOrder.request_pass(node))
 	request_pass(node)
 
-## Keeps `node` over every box (OURS): top_level, moved to its parent's end
-## by each pass.
-static func keep_over_boxes(node: Control) -> void:
-	if node == null:
-		return
-	if not node.top_level:
-		var at := node.global_position if node.is_inside_tree() else node.position
-		node.top_level = true
-		if node.is_inside_tree():
-			node.global_position = at
-	node.add_to_group(OVER_BOXES)
-	request_pass(node)
-
 ## Runs the pass whenever `node`'s children change order (an opener's
 ## move_to_front, a window or box added or freed).
 static func watch(node: Node) -> void:
@@ -251,8 +236,6 @@ static func run_pass(tree: SceneTree) -> Array:
 				var branch := _child_of(root, n)
 				if branch != null and branch != n:
 					steps.append(branch)
-	for n in tree.get_nodes_in_group(OVER_BOXES):
-		steps.append(n)
 	# The last occurrence of each node decides its place: per parent, the
 	# nodes in the order they end up at its end.
 	var tails := {}

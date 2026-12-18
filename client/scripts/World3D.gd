@@ -2418,10 +2418,6 @@ func _ready() -> void:
 	_load_initial_region_neighborhood()
 	_try_initialize_pk2_ui()
 	_try_load_cursors()
-	# The HUD was just added to ui_control AFTER the screen, and CanvasItem
-	# draw order is child order: back over it before the drain shows it.
-	if _loading_screen != null:
-		_loading_screen.cover_siblings()
 	# Round 786: the world entry's loading-done report goes when this drain
 	# is over (ArrivalGuard; the server holds the character until it).
 	_ready_report.arm("world entry")
@@ -7558,9 +7554,7 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 	# both routes). Out of the tree there is nothing left to load for.
 	var frames_awaited := frames_already_awaited
 	if _loading_screen == null:
-		_loading_screen = LoadingScreen.new(_loading_backdrop(-1), _open_media_pk2_if_set())
-		ui_control.add_child(_loading_screen)
-		MsgBoxOrder.keep_over_boxes(_loading_screen)
+		_mount_loading_screen(-1)
 	# The gauge counts the centre cell the caller built before this drain
 	# (the + 1), and one frame is drawn before the first batch, so the centre
 	# cell stays a frame of its own. Until round 562 that frame was the
@@ -7901,13 +7895,15 @@ func _grid_loaded_line(region_started_ms: int, frames_awaited: int) -> String:
 func _show_loading_screen(region_id: int = -1) -> int:
 	if _loading_screen != null or not _should_show_loading_screen():
 		return 0
-	_loading_screen = LoadingScreen.new(_loading_backdrop(region_id), _open_media_pk2_if_set())
-	ui_control.add_child(_loading_screen)
-	# Round 942 (OURS): the loading screen covers the message boxes too, as
-	# it did before they were lifted over the windows (MsgBoxOrder).
-	MsgBoxOrder.keep_over_boxes(_loading_screen)
+	_mount_loading_screen(region_id)
 	await get_tree().process_frame
 	return 1
+
+## Both entry paths and teleports cover the entire viewport immediately,
+## even with a hidden HUD or a tooltip on a separate canvas.
+func _mount_loading_screen(region_id: int) -> void:
+	_loading_screen = LoadingScreen.new(_loading_backdrop(region_id), _open_media_pk2_if_set())
+	_loading_screen.present(self)
 
 ## CPSMission+0xe0, the loading screen's mode (READ, LoadingBackdrop): 0 for
 ## the world's first entry (OnCreate sets it), 1 once this player has died

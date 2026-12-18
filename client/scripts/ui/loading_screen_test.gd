@@ -3,23 +3,8 @@ extends SceneTree
 ## The loading screen before the centre cell (round 562), run headless:
 ##   godot4 --headless --path client --script res://scripts/ui/loading_screen_test.gd
 ##
-## Three things World3D relies on since round 562, each checked on the
-## screen itself rather than on a picture:
-##   (1) a screen handed the Media.pk2 the world already holds reads its
-##       backdrop through THAT handle and opens no reader of its own;
-##   (2) `cover_siblings` puts a screen created before the HUD back over the
-##       HUD's later siblings (CanvasItem draw order is child order);
-##   (3) World3D._ready puts the screen up before the centre cell, covers
-##       the HUD before the drain, and every screen World3D builds is given
-##       the held handle. _ready cannot run here (it needs the scene, a
-##       server and the archives), so this reads the script's own source --
-##       the same order the box run's log confirms (`LoadingScreen: up at
-##       frame` before the centre cell's `ground textures for` line).
-##
-## NEGATIVE (fails before round 562): LoadingScreen had a one-argument
-## _init and no cover_siblings, media_source or media_open_ms; World3D._ready
-## had no _show_loading_screen call ahead of _load_initial_region_neighborhood
-## and built every screen with a bare `LoadingScreen.new()`.
+## Check the shared media handle, sizing and paint rules, immediate
+## coverage of every HUD layer, and the order of World3D's load.
 
 var _failures := 0
 
@@ -72,7 +57,7 @@ func _initialize() -> void:
 	await process_frame
 	_check(root.is_inside_tree(), "the probe: after one frame the root is in the tree")
 	var complete := true
-	for name in ["cover_siblings", "media_source", "media_open_ms"]:
+	for name in ["present", "media_source", "media_open_ms"]:
 		var has := _declares(LoadingScreen, name)
 		_check(has, "LoadingScreen declares %s" % name)
 		complete = complete and has
@@ -80,9 +65,9 @@ func _initialize() -> void:
 	if complete:
 		_test_reused_handle()
 		_test_no_handle()
-		_test_cover_siblings()
+		_test_loading_layer()
 	else:
-		print("FAIL LoadingScreen lacks round 562's members -- its runtime checks skipped rather than errored")
+		print("FAIL LoadingScreen lacks required members -- its runtime checks skipped rather than errored")
 		_failures += 1
 	_test_world3d_order()
 	_finish()
@@ -174,32 +159,35 @@ func _test_no_handle() -> void:
 	root.remove_child(bare)
 	bare.free()
 
-func _test_cover_siblings() -> void:
-	var ui := Control.new()
-	root.add_child(ui)
-	var early := LoadingScreen.new(LoadingScreen.DEFAULT_BACKDROP, StubMedia.new())
-	ui.add_child(early)
-	# The HUD World3D builds after the screen: later siblings of it.
-	var minimap := Control.new()
-	var underbar := Control.new()
-	ui.add_child(minimap)
-	ui.add_child(underbar)
-	_check(early.get_index() < underbar.get_index(),
-		"the premise: a HUD added after the screen is a later sibling (screen %d, underbar %d)" % [
-			early.get_index(), underbar.get_index()])
-	early.cover_siblings()
-	_check(early.get_index() == ui.get_child_count() - 1,
-		"cover_siblings makes the screen the last child, drawn over the HUD (index %d of %d)" % [
-			early.get_index(), ui.get_child_count()])
-	_check(minimap.get_index() < early.get_index() and underbar.get_index() < early.get_index(),
-		"the HUD's controls all come before the screen after cover_siblings")
-	_check(ui.get_child_count() == 3, "cover_siblings moves, never adds or removes (%d children)" % ui.get_child_count())
-	# Without a parent it is a no-op rather than an error.
-	var loose := LoadingScreen.new()
-	loose.cover_siblings()
-	loose.free()
-	root.remove_child(ui)
-	ui.free()
+func _test_loading_layer() -> void:
+	var world := Node.new()
+	root.add_child(world)
+	var ui := CanvasLayer.new()
+	world.add_child(ui)
+	var screen := LoadingScreen.new(LoadingScreen.DEFAULT_BACKDROP, StubMedia.new())
+	screen.present(world)
+	var layer := screen.get_parent() as CanvasLayer
+	_check(layer != null and layer.layer > maxi(ui.layer, maxi(ComboList.LAYER, HelpTips.LAYER)),
+		"the first loading frame covers even the popup layers")
+	_check(layer != null and layer.layer < VideoOptions.BRIGHTNESS_LAYER_INDEX,
+		"display brightness still covers the loading screen")
+	var icon := Control.new()
+	icon.z_index = 4096
+	ui.add_child(icon)
+	_check(icon.get_canvas() != screen.get_canvas(), "HUD z order cannot raise a held item above the loading art")
+	ui.hide()
+	_check(screen.is_visible_in_tree() and screen.get_global_rect() == root.get_visible_rect(),
+		"the screen covers the viewport even when the HUD is hidden")
+	screen.free()
+	_check(not ui.visible, "lifting the screen preserves the player's hidden HUD")
+	ui.show()
+	var next := LoadingScreen.new(LoadingScreen.DEFAULT_BACKDROP, StubMedia.new())
+	next.present(world)
+	_check(next.get_parent() == layer and layer.get_child_count() == 1,
+		"repeated teleports reuse one world layer")
+	next.free()
+	_check(icon.is_visible_in_tree(), "the HUD is still visible at arrival")
+	world.free()
 
 func _test_world3d_order() -> void:
 	var S := load("res://scripts/World3D.gd") as GDScript
@@ -223,14 +211,11 @@ func _test_world3d_order() -> void:
 	var show := body.find("await _show_loading_screen()")
 	var centre := body.find("_load_initial_region_neighborhood()")
 	var hud := body.find("_try_initialize_pk2_ui()")
-	var cover := body.find(".cover_siblings()")
 	var drain := body.find("_drain_initial_load(")
 	_check(centre >= 0 and drain >= 0 and hud >= 0, "_ready builds the centre cell, the HUD and drains")
 	_check(show >= 0 and show < centre,
 		"_ready puts the loading screen up before the centre cell (screen at %d, centre at %d)" % [show, centre])
-	_check(cover >= 0 and hud < cover and cover < drain,
-		"_ready covers the HUD with the screen after building it and before the drain (hud %d, cover %d, drain %d)" % [
-			hud, cover, drain])
+	_check(show < hud and hud < drain, "the HUD is built under the screen before draining")
 	# Every screen World3D builds is given the archive it already holds.
 	var builds := 0
 	var with_handle := 0
@@ -242,7 +227,7 @@ func _test_world3d_order() -> void:
 		if construction.find("_open_media_pk2_if_set()") >= 0:
 			with_handle += 1
 		at = src.find("LoadingScreen.new(", at + 1)
-	_check(builds >= 2 and with_handle == builds,
+	_check(builds == 1 and with_handle == builds,
 		"every LoadingScreen World3D builds is given _open_media_pk2_if_set() (%d of %d)" % [with_handle, builds])
 	_test_world3d_round785(src)
 

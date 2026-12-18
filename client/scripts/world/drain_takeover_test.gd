@@ -41,6 +41,7 @@ func _alone(sub: GDScript) -> void:
 	var world := _make_world(sub)
 	world.set("_load_queue", [1, 2, 3, 4, 5])
 	world.call("_drain_initial_load", 0)
+	_check_screen(world)
 	for _i in range(12):
 		await process_frame
 	_check(world.get("_built") == 5 and world.get("_lifts") == 1 and world.get("_reports") == 1 and world.get("_stops") == 0,
@@ -55,17 +56,19 @@ func _alone(sub: GDScript) -> void:
 ## refilled, as _reload_zone_assets does).
 func _takeover(sub: GDScript, after: int) -> void:
 	var world := _make_world(sub)
+	world.call("_show_loading_screen")
+	_check_screen(world)
 	var screen: Node = world.get("_loading_screen")
 	world.set("_load_queue", [1, 2, 3, 4, 5])
 	world.call("_drain_initial_load", 0)
 	for _i in range(after):
 		await process_frame
-	# The first drain may have finished by now (it needs 5 frames for 5
-	# cells): the zone change then puts a screen of its own up first, as
-	# _show_loading_screen does when none is up.
+	# A teleport takes over the entry screen or opens a new one immediately.
 	var first_done: bool = world.get("_lifts") == 1
-	if world.get("_loading_screen") == null:
-		world.call("_put_screen_up")
+	world.call("_show_loading_screen", 25000)
+	_check_screen(world)
+	if not first_done:
+		_check(world.get("_loading_screen") == screen, "overlapping loads share one screen")
 	world.set("_load_queue", [11, 12, 13])
 	world.call("_drain_initial_load", 0)
 	for _i in range(12):
@@ -81,12 +84,17 @@ func _takeover(sub: GDScript, after: int) -> void:
 	world.queue_free()
 	await process_frame
 
+func _check_screen(world: Node) -> void:
+	var screen := world.get("_loading_screen") as LoadingScreen
+	var canvas := screen.get_parent() as CanvasLayer if screen != null else null
+	_check(canvas != null and canvas.layer > HelpTips.LAYER and screen.is_visible_in_tree(),
+		"the first frame already covers the HUD and popup layers")
+
 func _make_world(sub: GDScript) -> Node:
 	var scene := load("res://scenes/World3D.tscn") as PackedScene
 	var world: Node = scene.instantiate()
 	world.set_script(sub)
 	root.add_child(world)
-	world.call("_put_screen_up")
 	return world
 
 ## World3D.gd with everything but the drain quiet: cells "build" by leaving
@@ -136,9 +144,6 @@ func _quiet_world_script() -> GDScript:
 		"\tif stop and is_inside_tree():",
 		"\t\t_stops += 1",
 		"\treturn stop",
-		"func _put_screen_up() -> void:",
-		"\t_loading_screen = LoadingScreen.new()",
-		"\tadd_child(_loading_screen)",
 		""]))
 	if sub.reload() != OK or not sub.can_instantiate():
 		return null

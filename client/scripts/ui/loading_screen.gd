@@ -5,8 +5,8 @@ extends Control
 ## is not a black, frozen window. Real backdrop art (loading_default.ddj) from
 ## the player's own Media.pk2, with the client's loading_form, gauge_loading
 ## and nowloading art over it (round 848, below); the gauge fills as region
-## cells stream in. Added as the top child of the HUD Control
-## (so it renders over everything) and freed when the load is done.
+## cells stream in. Its own canvas covers the world and HUD through the
+## final repaint. The world frees the screen as soon as the load finishes.
 ##
 ## Since round 562 World3D puts it up BEFORE the centre cell is built and
 ## before the HUD exists (World3D._ready -> _show_loading_screen; until then
@@ -15,9 +15,7 @@ extends Control
 ## last -- round 561's baseline: `cell 97/168 built in 5373 ms at frame 13`
 ## with no screen before it; round 562's runs: the screen at frame 13, the
 ## centre cell at 14, measured on the frames as well as in the log). The
-## HUD is then added to the same parent after the screen, and CanvasItem draw
-## order is child order, so the caller moves the screen back over the HUD
-## with `cover_siblings()` once the HUD is built. The same round lets the
+## HUD can be built underneath the loading layer. The same round lets the
 ## caller hand in the Media.pk2 it already holds: until then every screen --
 ## every login and every teleport -- opened a reader of its own through
 ## FrontEndUi.open_media(). `_ready` prints which it did and what it cost.
@@ -256,15 +254,20 @@ func _relayout(screen: Vector2) -> void:
 		_nowloading.size = n.size
 	_draw_fill()
 
-## Puts this screen over every sibling added after it. CanvasItem draw order
-## is child order, so a screen put up before the HUD is built (World3D._ready
-## since round 562) would otherwise be drawn under the minimap, underbar,
-## panels and chat that ui_control gains after it. No-op without a parent.
-func cover_siblings() -> void:
-	var parent := get_parent()
-	if parent == null:
-		return
-	parent.move_child(self, parent.get_child_count() - 1)
+## Above item tooltips and held icons (HUD z up to 4096), message boxes,
+## dropdowns, the bot label and help tips (layers 120 and 121). Only the
+## display brightness pass belongs above the loading art. A separate canvas
+## also keeps HUD scale, visibility and deferred window raises out of it.
+const LAYER := 122
+
+func present(world: Node) -> void:
+	var canvas := world.get_node_or_null("LoadingOverlay") as CanvasLayer
+	if canvas == null:
+		canvas = CanvasLayer.new()
+		canvas.name = "LoadingOverlay"
+		canvas.layer = LAYER
+		world.add_child(canvas)
+	canvas.add_child(self)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _fill_item.is_valid():

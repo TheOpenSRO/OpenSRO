@@ -946,13 +946,11 @@ func _test_keep_on_top() -> void:
 	_check(_tail(_ui, 3) == ["HudNotice", "HudWarning", "HudQuestInfo"], "942: the banners are still last (%s)" % _order(h))
 
 	# 7. The loading screen (OURS) covers the boxes.
-	var loading := _stop_rect("LoadingScreen", Rect2(0, 0, 1280, 1024))
-	_ui.add_child(loading)
-	MsgBoxOrder.keep_over_boxes(loading)
+	var loading := LoadingScreen.new()
+	loading.present(_ui)
 	var lbox := await _question(panels, "QaUnderLoading")
 	var l_pt := lbox.get_global_rect().get_center()
-	_check(_picked(l_pt) == loading, "942: a box opened during the loading screen is under it (%s)" % _path_of(_picked(l_pt)))
-	_check(_tail(_ui, 1) == ["LoadingScreen"], "942: the loading screen stays last (%s)" % _order(h))
+	_check(_within(loading, _picked(l_pt)), "a box opened while loading stays under the screen (%s)" % _path_of(_picked(l_pt)))
 	loading.queue_free()
 	await process_frame
 	await process_frame

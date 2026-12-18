@@ -7483,6 +7483,38 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-sixth round — Loading screens cover the HUD immediately
+
+READ — Moving a loading screen to the end of the HUD's child list
+left higher z indices and separate popup canvases above it. Held icons,
+item details, dropdowns and help bubbles could draw over the backdrop.
+
+OURS — Entry, teleport and the fallback load share one overlay canvas
+per world. It covers all HUD layers from creation through the last
+repaint. Display brightness applies to the completed frame. The HUD
+keeps its own visibility and no window ordering pass is needed to
+raise the loading screen.
+
+MEASURED — In a 1280×720 zone load, four of five colored markers
+remained visible on the previous client's first, middle and forced
+final frames. The new client covered all five on each frame. All five
+returned at the lift. An 800×900 run with a hidden HUD and increased
+brightness also covered both popup layers and kept the HUD hidden.
+Tests cover clicks on boxes opened during loading, repeated teleports,
+and a zone change taking over an unfinished load.
+
+A full nine-cell entry into Jangan kept the loading screen up until
+frame 16, then showed the game HUD. All 480 client suites passed.
+
+Performance against f1e6d440 at 1280×720, Forward+, one 30,000-frame
+run per build and site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 0.92 → 0.93 | 8022 → 7965 | 2630 → 2577 | 5 → 4 |
+| Reeds | 0.86 → 0.87 | 5897 → 5906 | 1359 → 1386 | 2 → 2 |
+| Region crossing | 1.06 → 1.07 | 8636 → 8617 | 2588 → 2597 | 5 → 6 |
+
 ## Nine-hundred-and-ninety-fifth round — Overhead status effects
 
 READ — Stun uses the overhead attachment (*) and a vertical offset of
