@@ -10221,8 +10221,8 @@ func _refresh_player_name_plate() -> void:
 	if mount != null and is_instance_valid(mount):
 		_raise_rider_plate(own, mount, true)
 
-## `swept` (round 673's review): whether the plate follows the 300-from-the-
-## player rule (NamePlates.Sweep), which owns its `visible`. A ground item's
+## `swept` (round 673's review): whether the plate follows the owner
+## visibility checks (NamePlates.Sweep), which owns its `visible`. A ground item's
 ## plate has its own rule -- shown only while hovered or Z is held
 ## (GroundItems.update_labels, round 608) -- so it is made unswept: the sweep
 ## setting `visible` every frame showed every item name in range.
@@ -10254,8 +10254,7 @@ func _name_plate(text: String, above: float, swept: bool = true) -> Label3D:
 	# Drawn after the bloom, as retail's 2D names (OverlayView, round 702).
 	label.layers = OverlayView.BIT
 	label.add_to_group("name_plates")
-	# Shown while its owner is within NamePlates.RANGE of the player (READ),
-	# from any camera angle; hidden until the sweep first measures it.
+	# Hidden until the sweep first tests the owner against the world.
 	if swept:
 		_plate_sweep.add(label)
 	return label
@@ -11097,15 +11096,11 @@ const NAME_PLATE_COLOUR := Color(1.0, 0.94, 0.72)
 const NPC_NAME_COLOUR := Color(1.0, 1.0, 1.0)
 const NAME_PLATE_OUTLINE := 8
 const NAME_PLATE_OUTLINE_COLOUR := Color(0.0, 0.0, 0.0, 0.85)
-## How near an entity has to be TO THE PLAYER before its name shows, in world
-## units: retail's 300 (READ, NamePlates.RANGE; round 673). Until round 673
-## this was 80 from the CAMERA with a fade over the last tenth -- a project
-## choice that hid a monster's name when the camera pitched or zoomed away
-## from it. The debug panel's slider changes it live (set_name_plate_range).
-const NAME_PLATE_RANGE := NamePlates.RANGE
+## Names follow their visible owners unless the player requests a shorter range.
+const NAME_PLATE_RANGE := NamePlates.AUTO
 var _name_plate_range := NAME_PLATE_RANGE
-## Every name plate, tested against the player a share a frame (NamePlates.Sweep).
-var _plate_sweep := NamePlates.Sweep.new()
+var _plate_sweep := NamePlates.Sweep.new(NAME_PLATE_RANGE)
+var _plate_sight := NamePlates.Sight.new()
 
 ## No bar over a monster's head (round 673). The red bar this client drew
 ## there since 2026-08 was ours (its colours and size "a disclosed choice"),
@@ -11553,7 +11548,7 @@ func _monster_text_height(monster_id: int) -> float:
 ## for every plate already in the scene (re-tested on the next frame) and
 ## every one made from now on.
 func set_name_plate_range(distance: float) -> void:
-	_name_plate_range = maxf(distance, 0.0)
+	_name_plate_range = NamePlates.AUTO if distance < 0.0 else distance
 	_plate_sweep.reach = _name_plate_range
 	_plate_sweep.retest_all()
 	if _plate_batch != null:
@@ -25603,11 +25598,14 @@ func _physics_step(delta: float) -> void:
 	# rendered frame, with every step's time (round 664, MonsterCrowd.TickGate).
 	var idle_delta := _idle_tick_gate.take(Engine.get_process_frames(), delta)
 	if idle_delta >= 0.0:
-		# Name plates within 300 of the player (round 673, NamePlates): a
-		# share of them each rendered frame.
+		# One camera and physics snapshot for the entire overhead display.
 		split_sw = Time.get_ticks_usec()
 		if player != null and player.is_inside_tree():
-			_plate_sweep.step(player.global_position)
+			_plate_sight.begin(get_viewport().get_camera_3d(), other_entities, _character_range)
+			_plate_sweep.step(player.global_position, _plate_sight)
+			if _plate_batch != null and plate_batch_on:
+				_plate_batch.update_sight(_plate_sight)
+			_update_ground_labels(_plate_sight)
 			_step_monster_plate_scale()
 			_step_selected_plate()
 		if FrameSplit.on:
@@ -29316,7 +29314,7 @@ func _console_set_ui_scale(percent: int) -> String:
 ## /names (round 848, OURS): how near a name plate shows, as the debug
 ## panel's slider set it, remembered. Returns the range applied.
 func _console_set_name_range(v: float) -> float:
-	var distance := clampf(v, 0.0, 400.0)
+	var distance := clampf(v, NamePlates.AUTO, 400.0)
 	set_name_plate_range(distance)
 	ClientSettings.set_value(ClientSettings.SECTION_UI, ClientSettings.KEY_NAME_PLATE_RANGE, distance)
 	return distance
@@ -38581,10 +38579,12 @@ func _apply_key_holds() -> void:
 	if changed and _qa_input_armed:
 		_qa_probe_hidden_pick()
 		_qa_probe_hidden_render(hiding)
+
+func _update_ground_labels(sight: NamePlates.Sight = null) -> void:
 	if _ground_items != null and player != null:
 		var near := _key_input != null and _key_input.is_held("item_names")
 		var shown := _ground_items.update_labels(player.global_position,
-			ITEM_NAME_RADIUS if near else -1.0, _hovered_ground_item)
+			ITEM_NAME_RADIUS if near else -1.0, _hovered_ground_item, sight)
 		if near != _item_names_near:
 			_item_names_near = near
 			print("KEYS: Z %s -- %d of %d dropped item name(s) shown" % [

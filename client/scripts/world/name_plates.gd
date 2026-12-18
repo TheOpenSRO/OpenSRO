@@ -1,8 +1,8 @@
 extends RefCounted
 class_name NamePlates
 
-## When a name plate shows (round 673). The rule is retail's, READ from
-## sro_client.exe; the schedule that applies it is ours. Kept apart from
+## Original distance rule (round 673) and automatic visibility (round 993).
+## The default now follows the visible model. Kept apart from
 ## World3D so a headless test can hold both to account.
 ##
 ## READ: a character's name is drawn by CICharactor's name pass,
@@ -33,6 +33,9 @@ class_name NamePlates
 ## FUN_009edd60's object, and flag bits +0xd4 & 2 and +0x464 & 2); and the
 ## global byte 0xec4b58 that the overlay pass is drawn under. docs/TODO.md.
 const RANGE := 300.0
+## Follow the visible model by default. Positive values opt into a shorter
+## player-centred radius (300 for the original cutoff). Zero hides names.
+const AUTO := -1.0
 
 ## Round 811: the box behind a character's name. READ: every CICharactor's
 ## name setter (vtable slot 29, GlobalDataManager::FUN_009cbb90 -- players,
@@ -142,17 +145,74 @@ static func _u32(d: PackedByteArray, at: int) -> int:
 ## Whether a plate on an owner at `owner` shows with the player at `player`:
 ## strictly nearer than `within` (0x9d0ac3 returns at 300 itself).
 static func shown(owner: Vector3, player: Vector3, within: float = RANGE) -> bool:
-	return owner.distance_squared_to(player) < within * within
+	return within < 0.0 or owner.distance_squared_to(player) < within * within
+
+## READ: FUN_009d20d0 checks the model draw flag (+0xbc, FUN_009c4aa0)
+## before FUN_009d0a80 draws the whole screen-space plate. OURS: the overlay
+## viewport has no world depth. Test the owner against visible scenery from
+## the camera, preserving the whole label when a body peeks around a corner.
+## Layer 1 is terrain and scenery. Actor pick shapes and invisible navigation
+## walls must never mask names. Use the glow pass's alpha test for leaf cards.
+class Sight:
+	var _space: PhysicsDirectSpaceState3D
+	var _camera: Camera3D
+	var _characters: Node3D
+	var _reach_squared: float
+	var _eye: Vector3
+	var _right: Vector3
+	var _seen := {}
+
+	func begin(camera: Camera3D, characters: Node3D, character_range: float) -> void:
+		_seen.clear()
+		_space = null
+		if camera == null or not camera.is_inside_tree():
+			return
+		_camera = camera
+		_characters = characters
+		_reach_squared = character_range * character_range
+		var view := camera.get_camera_transform()
+		_eye = view.origin
+		_right = view.basis.x
+		_space = camera.get_world_3d().direct_space_state
+
+	func allows(body: Node3D, height: float) -> bool:
+		if not body.is_visible_in_tree():
+			return false
+		if _space == null:
+			return true
+		# Name, guild, job and owner lines share one result this frame.
+		if not _seen.has(body):
+			_seen[body] = _visible(body, maxf(1.0, height))
+		return _seen[body]
+
+	func _visible(body: Node3D, height: float) -> bool:
+		var feet := body.global_position
+		if _reach_squared > 0.0 and _characters != null and _characters.is_ancestor_of(body) \
+				and _eye.distance_squared_to(feet) >= _reach_squared:
+			return false
+		var up := Vector3.UP * height
+		var head := feet + up * 0.82
+		var middle := feet + up * 0.48
+		if not _camera.is_position_in_frustum(head) and not _camera.is_position_in_frustum(middle):
+			return false
+		if _clear(head) or _clear(middle):
+			return true
+		var shoulder := feet + up * 0.65
+		var side := _right * (height * 0.11)
+		return _clear(shoulder - side) or _clear(shoulder + side) or _clear(feet + up * 0.12)
+
+	func _clear(point: Vector3) -> bool:
+		return AmbientParticles.occluder(_space, _eye, point, 1).is_empty()
 
 ## How many frames a full pass over the plates is spread across. OURS: retail
 ## measures every object every frame; a GDScript pass over a crowd's 2,500
 ## plates is not free, so each frame tests a sixth of them -- every plate is
 ## re-tested within 6 frames (0.1 s at 60 fps), while a body running at the
-## fastest gait moves a few units, at a boundary 300 units away.
+## fastest gait moves a few units.
 const SWEEP_FRAMES := 6
 ## Plates tested a frame whatever SWEEP_FRAMES gives, so a small set is
 ## tested every frame.
-const MIN_PER_FRAME := 32
+const MIN_PER_FRAME := 128
 
 ## The plates and the round-robin that tests them. A plate is the Label3D;
 ## its owner is the node it hangs from (the body, the NPC's holder, the
@@ -167,6 +227,9 @@ class Sweep:
 	## The distance a plate shows within (RANGE; the debug panel's slider
 	## changes it, World3D.set_name_plate_range).
 	var reach := RANGE
+
+	func _init(distance: float = RANGE) -> void:
+		reach = distance
 
 	## Starts tracking `label`, hidden until its first test.
 	func add(label: Node3D) -> void:
@@ -200,14 +263,14 @@ class Sweep:
 	## is dropped; one with no owner in the tree (not hung yet, or its owner
 	## out of the scene for a while) waits as fresh. Returns how many plates
 	## were tested.
-	func step(player: Vector3) -> int:
+	func step(player: Vector3, sight: Sight = null) -> int:
 		var tested := 0
 		if not _fresh.is_empty():
 			var waiting: Array = []
 			for label in _fresh:
 				if not is_instance_valid(label):
 					continue
-				if not _test(label, player):
+				if not _test(label, player, sight):
 					waiting.append(label)
 					continue
 				tested += 1
@@ -224,7 +287,7 @@ class Sweep:
 				_cursor = 0
 			var label = _plates[_cursor]
 			var valid := is_instance_valid(label)
-			if not valid or not _test(label, player):
+			if not valid or not _test(label, player, sight):
 				# Freed: dropped. Out of the tree: back to waiting.
 				if valid:
 					_fresh.append(label)
@@ -236,13 +299,18 @@ class Sweep:
 			i += 1
 		return tested
 
-	## Sets `label`'s visibility by its owner's distance; false when it has no
+	## Shows a plate with its visible owner inside the chosen radius; false when it has no
 	## owner in the tree to measure.
-	func _test(label: Node3D, player: Vector3) -> bool:
+	func _test(label: Node3D, player: Vector3, sight: Sight) -> bool:
 		var owner := label.get_parent() as Node3D
 		if owner == null or not owner.is_inside_tree():
 			return false
-		var near := NamePlates.shown(owner.global_position, player, reach)
+		var seen := sight == null or sight.allows(owner, label.position.y)
+		if sight != null and owner.has_meta(QuestMarks.HEIGHT_META):
+			var mark := owner.get_node_or_null(QuestMarks.MARK_NODE) as Node3D
+			if mark != null and mark.visible != seen:
+				mark.visible = seen
+		var near := seen and NamePlates.shown(owner.global_position, player, reach)
 		if label.visible != near:
 			label.visible = near
 		return true

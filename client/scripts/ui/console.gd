@@ -164,8 +164,11 @@ func submit(line: String) -> bool:
 					_log(said)
 		"names":
 			# Round 848 (OURS): the debug panel's name range, for everyone.
-			if args.size() != 1 or not String(args[0]).is_valid_float():
-				_log("Usage: /names <0 to 400> (how near a name plate shows)")
+			if args.size() == 1 and String(args[0]).to_lower() == "auto":
+				_call("set_name_range", [NamePlates.AUTO], null)
+				_log("Names follow visible characters.")
+			elif args.size() != 1 or not String(args[0]).is_valid_float() or float(args[0]) < 0.0:
+				_log("Usage: /names <auto or 0 to 400>")
 			else:
 				var range_set := float(_call("set_name_range", [float(args[0])], -1.0))
 				if range_set >= 0.0:
@@ -211,7 +214,7 @@ func submit(line: String) -> bool:
 
 ## The one-line help. The client commands always; the GM line only for a GM.
 func help_line() -> String:
-	var base := "Commands: /help /where /log /copy /fps /entities /wire on|off /cam free|orbit /errors /unstuck /groundprobe /layer <path> /w <name> <msg> /grantname <name> /uiscale <%> /names <n> /duel <name>"
+	var base := "Commands: /help /where /log /copy /fps /entities /wire on|off /cam free|orbit /errors /unstuck /groundprobe /layer <path> /w <name> <msg> /grantname <name> /uiscale <%> /names <auto|n> /duel <name>"
 	if is_gm:
 		return base + "\n" + gm_help_line()
 	return base

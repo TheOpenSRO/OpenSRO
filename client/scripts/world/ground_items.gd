@@ -124,7 +124,7 @@ func nearest_within(pos: Vector3, radius: float) -> int:
 ## frame). `near_radius` is that radius while Z is held, else negative;
 ## `hovered` is the item under the mouse, or -1. Every other name is hidden:
 ## until round 608 they all showed, always.
-func update_labels(player_pos: Vector3, near_radius: float, hovered: int) -> int:
+func update_labels(player_pos: Vector3, near_radius: float, hovered: int, sight: NamePlates.Sight = null) -> int:
 	var shown := 0
 	for id in _nodes:
 		var body := _nodes[id] as Node3D
@@ -133,6 +133,8 @@ func update_labels(player_pos: Vector3, near_radius: float, hovered: int) -> int
 			continue
 		var on := int(id) == hovered \
 			or (near_radius > 0.0 and body.global_position.distance_to(player_pos) < near_radius)
+		if on and sight != null:
+			on = sight.allows(body, label.position.y)
 		if label.visible != on:
 			label.visible = on
 		if on:

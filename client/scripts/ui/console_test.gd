@@ -42,7 +42,7 @@ func _host() -> Dictionary:
 		"forward_gm": func(line: String) -> void: _calls["gm"] = line,
 		"duel": func(verb: String, arg: String) -> void: _calls["duel"] = [verb, arg],
 		"set_ui_scale": func(p: int) -> String: _calls["ui_scale"] = p; return "UI scale %d%%." % p,
-		"set_name_range": func(v: float) -> float: _calls["names"] = v; return clampf(v, 0.0, 400.0),
+		"set_name_range": func(v: float) -> float: _calls["names"] = v; return clampf(v, NamePlates.AUTO, 400.0),
 	}
 
 func _test_non_slash_is_not_handled() -> void:
@@ -189,6 +189,9 @@ func _test_round848_commands() -> void:
 	_reset()
 	c.submit("/names 150")
 	_check(_calls.get("names") == 150.0 and _joined().contains("Names shown within 150."), "/names 150 sets the name range (%s)" % _joined())
+	_reset()
+	c.submit("/names auto")
+	_check(_calls.get("names") == NamePlates.AUTO, "/names auto follows the visible model")
 	_reset()
 	c.submit("/names")
 	_check(not _calls.has("names") and _joined().contains("Usage: /names"), "/names alone prints its usage")

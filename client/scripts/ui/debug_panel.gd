@@ -114,13 +114,13 @@ func _build_slider_row() -> HBoxContainer:
 	row.add_child(_label("Names within"))
 	_range_slider = HSlider.new()
 	_range_slider.min_value = 0.0
-	_range_slider.max_value = 400.0
+	_range_slider.max_value = 405.0  # last stop returns to automatic range
 	_range_slider.step = 5.0
-	_range_slider.value = _world._name_plate_range
+	_range_slider.value = _range_slider.max_value if _world._name_plate_range < 0.0 else _world._name_plate_range
 	_range_slider.custom_minimum_size.x = 110.0
 	_range_slider.value_changed.connect(_on_range_changed)
 	row.add_child(_range_slider)
-	_range_value = _label("%d" % int(_world._name_plate_range))
+	_range_value = _label(_range_text(_world._name_plate_range))
 	row.add_child(_range_value)
 	row.add_child(_label("  UI scale"))
 	_scale_slider = HSlider.new()
@@ -322,9 +322,9 @@ static func diagnostics_for(world: Node3D, build_line: String = "") -> String:
 	else:
 		lines.append("region: not streamed in yet")
 	var arm: SpringArm3D = world.camera_arm
-	lines.append("camera yaw %.0f pitch %.0f dist %.0f | gender %s | body %s scale 0x%02x | weapon group %s | names within %d" % [
+	lines.append("camera yaw %.0f pitch %.0f dist %.0f | gender %s | body %s scale 0x%02x | weapon group %s | name range %s" % [
 		arm.rotation_degrees.y, arm.rotation_degrees.x, arm.spring_length,
-		world._player_gender, world._player_body, world._player_scale, world._player_weapon_group, int(world._name_plate_range)])
+		world._player_gender, world._player_body, world._player_scale, world._player_weapon_group, _range_text(world._name_plate_range)])
 	# Round 848: the last combat line, which the retired Monsters tab showed.
 	if String(world._combat_line) != "":
 		lines.append("last combat line: %s" % world._combat_line)
@@ -483,9 +483,14 @@ func _run_ground_probe() -> void:
 func _open_log_folder() -> void:
 	OS.shell_open(ProjectSettings.globalize_path("user://logs"))
 
+static func _range_text(value: float) -> String:
+	return "Auto" if value < 0.0 else str(int(value))
+
 func _on_range_changed(value: float) -> void:
+	if value == _range_slider.max_value:
+		value = NamePlates.AUTO
 	_world.set_name_plate_range(value)
-	_range_value.text = "%d" % int(value)
+	_range_value.text = _range_text(value)
 	ClientSettings.set_value(ClientSettings.SECTION_UI, ClientSettings.KEY_NAME_PLATE_RANGE, value)
 
 ## The slider fires on every step of a drag, and a scale change re-measures

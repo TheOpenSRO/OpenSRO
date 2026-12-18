@@ -7483,6 +7483,52 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-third round — Names at a gate and across the plaza
+
+READ — FUN_009c4aa0 tests the transformed model bounds and updates
++0xbc. FUN_009d20d0 checks that flag before the overhead pass in
+FUN_009d0a80. Names and decorations are drawn in screen space. The
+ordinary range check there returns at 300 world units from the player
+unless +0xf0 is set. Round 673 describes that measurement in detail.
+The flag alone does not establish how every obstruction was handled.
+
+OURS — Default to following visible owners, including beyond 300.
+A saved shorter range still applies. /names auto restores the default.
+The camera tests head and body points against scenery and terrain,
+with shoulder and leg samples for partial cover. The alpha test for
+glows lets rays pass through holes in foliage. Ignore pick volumes and
+invisible movement boundaries. A visible body keeps its whole label.
+These samples approximate a silhouette and can miss very narrow gaps.
+
+Use the same visibility test for the player name batch, ordinary plates,
+titles, guild lines, job marks, NPC quest markers and eligible loot
+labels. A blocked batch anchor stays hidden across movement and rebuilds.
+Preserve the separate hover and Z rules for drops. Apply Character Sight
+Range to bodies in its subtree, leaving region NPCs on their own range.
+Above 128 plates the existing six-frame sweep bounds the work.
+
+MEASURED — Through the south wall of Jangan, 161 lines of sight at
+five-unit spacing in each direction, with a 400-unit separation.
+The same 31 positions showed the name from each side, in three groups
+at the openings. All 130 remaining positions hid it in either direction.
+
+In the rendered plaza the two guards at player distances 362.8 and
+364.4 were both named with a clean profile. A saved 150-unit limit hid
+both from the same camera position. Inside the gate a partially visible
+guard retained the full plate while the pillar hid the other guard's
+body and plate. Long-range labels can overlap in a crowded view.
+All 480 client suites passed, including the wall, partial-cover, range,
+hidden-owner, navigation boundary and batch rebuild checks.
+
+Performance against 20193a1a at 1280×720, Forward+, one 30,000-frame
+run per build and site using the same existing render profile.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.04 → 1.07 | 8489 → 8465 | 2752 → 2701 | 5 → 5 |
+| Reeds | 0.93 → 0.92 | 6229 → 6303 | 1468 → 1457 | 2 → 2 |
+| Region crossing | 1.21 → 1.23 | 9080 → 9046 | 2724 → 2724 | 6 → 6 |
+
 ## Nine-hundred-and-ninety-second round — Ghost Walk and the next step
 
 READ — The ground skill path in FUN_0081ba10 calls FUN_009ec660 at

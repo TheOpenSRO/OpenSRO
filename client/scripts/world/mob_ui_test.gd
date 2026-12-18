@@ -12,7 +12,7 @@ extends SceneTree
 ## It holds the world to:
 ## - no bar over a monster's head (the user: "a legacy healthbar above mobs
 ##   that needs removed");
-## - the name plate shown by its owner's distance from the PLAYER, 300 (READ,
+## - the visible name plate, with optional radius from the PLAYER (READ,
 ##   NamePlates), never cut by its distance from the camera -- a monster 73
 ##   from the player lost its name looking straight down (round 673's render);
 ## - a monster of a species the round-533 table did not list turning to its
@@ -220,22 +220,22 @@ func _test_monster(world: Node) -> void:
 func _test_plates(world: Node, sweep, player: Node3D, label: Label3D, far_label: Label3D) -> void:
 	sweep.step(player.global_position)
 	_check(label.visible, "the name of a monster 72 from the player shows")
-	_check(not far_label.visible, "the name of one 340 away does not")
+	_check(far_label.visible, "automatic range keeps a visible monster named at 340")
 	# Wherever the camera is: put it 2,000 units up, looking straight down.
 	var cam := world.get_viewport().get_camera_3d()
 	if cam != null:
 		cam.global_position = Vector3(0.0, 2000.0, 0.0)
 	for i in range(10):
 		sweep.step(player.global_position)
-	_check(label.visible and not far_label.visible, "and neither changes with the camera 2,000 units away")
+	_check(label.visible and far_label.visible, "and neither changes with the camera 2,000 units away")
 	player.global_position = Vector3(200.0, 0.0, 200.0)
 	for i in range(10):
 		sweep.step(player.global_position)
-	_check(far_label.visible, "the far monster's name shows once the player comes within 300")
+	_check(far_label.visible, "the far monster stays named as the player approaches")
 	world.call("set_name_plate_range", 50.0)
 	sweep.step(player.global_position)
 	_check(not far_label.visible, "the debug slider's range applies at once (63 > 50)")
-	world.call("set_name_plate_range", 300.0)
+	world.call("set_name_plate_range", NamePlates.AUTO)
 	player.global_position = Vector3.ZERO
 
 func _test_party_mark_rescale(world: Node, label: Label3D) -> void:

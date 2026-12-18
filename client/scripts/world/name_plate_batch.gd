@@ -25,7 +25,7 @@ class_name NamePlateBatch
 ## the vertex's plate slot (UV2.x), not the instance's MODEL_MATRIX[3]. So a
 ## plate moves by a texel write, and a standing crowd writes nothing.
 ##
-## **The 300 rule** (NamePlates, READ round 673) is applied in the vertex
+## A manual radius (300 for the original rule) is applied in the vertex
 ## shader: a plate whose owner is not strictly within `range` of the player
 ## (uniform) collapses to a point. It is exact every frame, where the Sweep
 ## re-tests a sixth of the plates a frame.
@@ -60,6 +60,7 @@ class Plate:
 	## the chunk's mesh yet (its slot may still hold another plate's), so its
 	## anchor stays hidden until the rebuild.
 	var pending := false
+	var obscured := false
 
 class Chunk:
 	var mesh := RID()
@@ -79,6 +80,7 @@ var _shader_code := ""
 var _shaders := {}         # msdf bool -> Shader
 var _materials := {}       # surface key -> material RID
 var _plates := {}          # Label3D -> Plate
+var _checking_sight := false
 var _by_slot: Array = []   # slot -> Plate or null
 var _free: Array[int] = []
 var _chunks: Array = []    # Chunk
@@ -147,7 +149,7 @@ static func shader_code(msdf: bool, filter: int) -> String:
 	c += "\tint plate_slot = int(UV2.x + 0.5);\n"
 	c += "\tvec4 plate_a = texelFetch(plate_anchors, ivec2(plate_slot %% %d, plate_slot / %d), 0);\n" % [ANCHOR_W, ANCHOR_W]
 	c += "\tvec3 plate_point = plate_a.xyz + vec3(0.0, plate_a.w, 0.0);\n"
-	c += "\tif (plate_a.w < -1.0e8 || distance(plate_a.xyz, plate_player) >= plate_range) { VERTEX = vec3(0.0); }\n"
+	c += "\tif (plate_a.w < -1.0e8 || (plate_range >= 0.0 && distance(plate_a.xyz, plate_player) >= plate_range)) { VERTEX = vec3(0.0); }\n"
 	c += "\tif (!OUTPUT_IS_SRGB) {\n\t\tCOLOR.rgb = mix(pow((COLOR.rgb + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), COLOR.rgb * (1.0 / 12.92), lessThan(COLOR.rgb, vec3(0.04045)));\n\t}\n"
 	c += "\tUV=UV*uv1_scale.xy+uv1_offset.xy;\n"
 	c += "\tMODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(plate_point, 1.0));\n"
@@ -231,6 +233,7 @@ func add(label: Label3D, owner: Node3D) -> bool:
 	_shape(p)
 	label.visible = false
 	p.pending = true
+	p.obscured = _checking_sight
 	_write_anchor(p)
 	_mark(p.slot)
 	stats["plates"] = _plates.size()
@@ -312,9 +315,29 @@ func _hide_slot(slot: int) -> void:
 	_anchors[slot * 4 + 3] = HIDDEN
 	_anchor_dirty = true
 
+## A hidden anchor suppresses all glyphs and the backing box. Keep that
+## decision through movement uploads, pending chunk builds and V toggles.
+var _sight_cursor := 0
+
+func update_sight(sight: NamePlates.Sight) -> void:
+	_checking_sight = true
+	var n := _by_slot.size()
+	var share := mini(n, maxi(NamePlates.MIN_PER_FRAME, ceili(float(n) / NamePlates.SWEEP_FRAMES)))
+	for i in share:
+		if _sight_cursor >= n:
+			_sight_cursor = 0
+		var p: Plate = _by_slot[_sight_cursor]
+		_sight_cursor += 1
+		if p == null or not is_instance_valid(p.label) or not is_instance_valid(p.owner):
+			continue
+		var blocked := not p.owner.is_inside_tree() or not sight.allows(p.owner, p.label.position.y)
+		if p.obscured != blocked:
+			p.obscured = blocked
+			_write_anchor(p)
+
 func _write_anchor(p: Plate) -> void:
 	var o := p.slot * 4
-	if p.pending or not is_instance_valid(p.owner) or not p.owner.is_inside_tree() or not p.owner.is_visible_in_tree() or _held.has(p.label):
+	if p.pending or p.obscured or not is_instance_valid(p.owner) or not p.owner.is_inside_tree() or not p.owner.is_visible_in_tree() or _held.has(p.label):
 		if _anchors[o + 3] != HIDDEN:
 			_anchors[o + 3] = HIDDEN
 			_anchor_dirty = true

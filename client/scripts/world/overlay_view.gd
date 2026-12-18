@@ -16,8 +16,8 @@ class_name OverlayView
 ## size of the window, sharing the world, renders that layer alone through a
 ## camera that copies the main one every frame, and this layer shows it above
 ## the bloom (layer 0: RetailBloom is -1, the world's UI 1). They are all
-## drawn with no depth test, so leaving the scene's depth behind changes
-## nothing about what hides them. Their colours go through a linear tone map
+## drawn with no depth test. NamePlates.Sight checks the body against the
+## scenery before showing its whole plate. Their colours go through a linear tone map
 ## here (the original draws text colours as they are; under the world's
 ## Filmic they were lifted). The lens-flare sun sprite stays in the 3D view:
 ## it is depth-tested against the scene and is bloomed (OURS, disclosed).

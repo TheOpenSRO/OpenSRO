@@ -368,11 +368,11 @@ func update(frame_ms: float, camera: Camera3D, space: PhysicsDirectSpaceState3D)
 ## trimesh does not (OURS, the closest the ray comes to the depth test --
 ## its opaque texels then do not hide a glow either). Round 720 found
 ## Jangan's glow hidden from 150 units by a bare tree's leaf cards.
-static func occluder(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
+static func occluder(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, mask: int = OCCLUDER_MASK) -> Dictionary:
 	var exclude: Array[RID] = []
 	last_passed.clear()
 	for _i in range(MAX_PASS_THROUGH + 1):
-		var q := PhysicsRayQueryParameters3D.create(from, to, OCCLUDER_MASK, exclude)
+		var q := PhysicsRayQueryParameters3D.create(from, to, mask, exclude)
 		var hit := space.intersect_ray(q)
 		if hit.is_empty() or not _alpha_tested(hit.get("collider")):
 			return hit

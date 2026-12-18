@@ -31,6 +31,7 @@ func _initialize() -> void:
 	_test_box()
 	await _test_sweep()
 	await _test_many()
+	await _test_sight()
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)
@@ -188,4 +189,72 @@ func _test_many() -> void:
 		"every one of 1,200 plates is re-tested within %d steps (%d shown, %d left after)" % [NamePlates.SWEEP_FRAMES, shown_before, still])
 	_check(per <= int(ceil(1200.0 / NamePlates.SWEEP_FRAMES)) + 1, "a step tests about a sixth of them (%d)" % per)
 	holder.free()
+	await process_frame
+
+func _test_sight() -> void:
+	var scene := Node3D.new()
+	root.add_child(scene)
+	var camera := Camera3D.new()
+	camera.position.y = 10.0
+	scene.add_child(camera)
+	var actors := Node3D.new()
+	scene.add_child(actors)
+	var pair := _owner_with_plate(actors, Vector3(0, 0, -350))
+	var actor: Node3D = pair[0]
+	var label: Label3D = pair[1]
+	var guild := Label3D.new()
+	guild.position = label.position
+	actor.add_child(guild)
+	var npc := _owner_with_plate(scene, Vector3(30, 0, -350))
+	var npc_body: Node3D = npc[0]
+	var npc_label: Label3D = npc[1]
+	npc_body.set_meta(QuestMarks.HEIGHT_META, 18.0)
+	var mark := Node3D.new()
+	mark.name = QuestMarks.MARK_NODE
+	npc_body.add_child(mark)
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(0, 10, -50)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(30, 60, 2)
+	shape.shape = box
+	wall.add_child(shape)
+	scene.add_child(wall)
+	var sweep := NamePlates.Sweep.new(NamePlates.AUTO)
+	sweep.add(guild)
+	sweep.add(npc_label)
+	var batch := NamePlateBatch.new()
+	batch.set_range(NamePlates.AUTO)
+	batch.add(label, actor)
+	var sight := NamePlates.Sight.new()
+	await physics_frame
+	await physics_frame
+	sight.begin(camera, actors, 0.0)
+	sweep.step(Vector3.ZERO, sight)
+	batch.update_sight(sight)
+	batch.flush_all(Vector3.ZERO)
+	batch.moved(label)
+	_check(not guild.visible and batch._anchors[3] < -1.0e8, "a wall hides the guild and batched name through rebuild and movement")
+	_check(not npc_label.visible and not mark.visible, "a solid wall hides the NPC name and quest marker")
+	wall.position.y = -20.0
+	await physics_frame
+	await physics_frame
+	sight.begin(camera, actors, 0.0)
+	sweep.step(Vector3.ZERO, sight)
+	batch.update_sight(sight)
+	_check(guild.visible and batch._anchors[3] == 18.0 and npc_label.visible and mark.visible,
+		"a visible head restores the entire overhead display beyond 300")
+	wall.position.y = 10.0
+	wall.collision_layer = 16
+	await physics_frame
+	await physics_frame
+	sight.begin(camera, actors, 300.0)
+	sweep.step(Vector3.ZERO, sight)
+	batch.update_sight(sight)
+	_check(not guild.visible and batch._anchors[3] < -1.0e8, "Character Sight Range also hides distant player names")
+	_check(npc_label.visible and mark.visible, "NPCs ignore character range and invisible navigation walls")
+	actor.hide()
+	sight.begin(camera, actors, 0.0)
+	_check(not sight.allows(actor, 18.0), "hiding a body also hides its name")
+	scene.free()
 	await process_frame
