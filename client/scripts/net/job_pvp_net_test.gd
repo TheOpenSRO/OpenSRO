@@ -54,6 +54,12 @@ func _initialize() -> void:
 	var summoned := st.duplicate()
 	summoned[13] |= 16
 	_check(JobPvpNet.decode_struck(summoned)["independent"] and not d["independent"], "a summon hit has no owner swing")
+	_check(not JobPvpNet.decode_struck(summoned)["hawk"], "legacy independent damage is immediate")
+	summoned[13] |= 32
+	_check(JobPvpNet.decode_struck(summoned)["hawk"], "the hawk bit identifies its own animation")
+	summoned[13] = 128
+	_check(not JobPvpNet.decode_struck(summoned)["hawk"] and JobPvpNet.decode_struck(summoned)["damage"] == 30,
+		"an unknown bit leaves an ordinary player's damage intact")
 	var od := JobPvpNet.decode_struck(own)
 	_check(od["own"] and od["exp_lost"] == 2400, "the struck player's copy: the exp lost")
 	_check(JobPvpNet.decode_struck(PackedByteArray([1, 2, 3])).is_empty(), "a short OpPlayerStruck")

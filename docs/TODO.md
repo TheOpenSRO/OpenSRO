@@ -292,10 +292,8 @@ Find all the effects this applies to and what exact times they trigger."
 
 ## Round 785 follow-ups (the skills, server side; docs/protocol/skill_census.md)
 
-- [ ] **Ammunition (`cnsm`, 386 player rows)**: READ (skill_attack.md "Ammunition"): the worn
-      slot-7 item's TypeID3/4 and count, 0x300e, spent `cnsm[2] x mc[1]` after the blow, 0x3201.
-      OpenSRO keeps no count on a worn item (the kit puts arrows in the bag). Needs a quantity on
-      the worn ammo slot, then the gate and the spend.
+- [x] **Ammunition (`cnsm`)**. Round 838 added slot 7 stack counts, cast checks and
+      consumption in `session/ammo.go`. The round 997 attack census supplies arrows or bolts.
 - [x] **Hate retarget**: built in round 894 -- every blow credits the struck monster's own threat
       table (per hit, chopped, `tant`/`tnt2`/p187, minus `dtnt`) and the BATTLE tick retargets by
       the tactics row's rule (`session/monsterai.go`; docs/WORLD_ISSUES.md, round 894).
@@ -303,13 +301,16 @@ Find all the effects this applies to and what exact times they trigger."
       `session/monsterknock.go`): an AI-cast row's `efr` area, `ko`/`kb` on a player and the
       action block on `OpMonsterAttacked` (the AI lane's `monsterStrike`); READ shapes in
       skill_targets.md / skill_attack.md.
-- [ ] **Stealth, detection, transforms, summons, traps** (`hide` 47, `dttp` 36, `msch` 12, `summ`
-      24, `trap` 25): body modes 6/7 on the wire, spawned objects. skill_support.md has the reads.
-- [ ] **Defensive links** (`dmgr`, `lkdr`, `lkdd`, `lkag`, `abnb`, `lkdh`): act on blows a
-      character takes (FUN_005a0b80); need the monster-strike path's hook.
-- [ ] **Weapon-scaled heals** (`mwhh`/`mwmh`/`mwhs`, Formula_WeaponAvgDamagePercent), the `eshp`
-      group aura, ~~the resurrection's EXP return~~ (round 874) and the `rmut` buff, the `defp`
-      cap, `pdmg`.
+- [x] **Stealth, detection, transforms, summons, traps**. See skill_support.md for
+      visibility, traps, disguise and attack hawks. The first hawk attack delay still
+      needs measurement.
+- [x] **Defensive links**. Player and monster attacks pass through `session/defense.go`.
+      Round 997 corrected the guard masks and physical and magical shares.
+- [x] **Weapon-scaled heals and drain** (`mwhh`, `mwmh`, `mwhs`) and resurrection EXP return.
+- [x] **Recovery aura**. The group aura picks the lowest HP percentage each pulse.
+      Direct and periodic pure damage (`pdmg`) also resolve.
+- [ ] **Remaining effects** include the chain heal's lowest-HP choice, the
+      `rmut` transformation after resurrection and the `defp` cap.
 - [x] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
       (skillhit.go: a blocked hit is kind 2, 0 damage); `performAttack` (the combat lane) keeps it.
       DONE: `performAttack` resolves its hits through `castContext.strike` (round 785's review),
@@ -2059,9 +2060,8 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
       file for pet names, aliases and a guild function); which of the two retail AbuseFilter
       copies is unmodified. OURS: Windows-1252 for the code page on both sides; the no-file
       charset `[0-9A-Za-z_]` (retail refuses nothing without the file).
-- [ ] **Ammunition**: a bow's arrows and a crossbow's bolts go into the bag (OURS), 250 of them
-      (READ `_AddNewChar`, round 692; was one full stack): the equipment slot has no quantity and
-      ammunition is not modelled (session/skill.go).
+- [x] **Ammunition**. Worn arrow and bolt stacks have quantities as of round 838.
+      See `session/ammo.go`.
 - [ ] **The purge removes the characters row only**: the bag, worn items, skills, quests and guild
       rows of a purged character stay, as `Store.Delete` always left them.
 - [ ] **Europe in the world**: bodies are drawn as the China default until lane W (RefObjID + scale on

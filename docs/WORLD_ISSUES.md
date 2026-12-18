@@ -7483,6 +7483,51 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-seventh round — Skill gates, monster threat and pet combat
+
+READ — A cast with both weapon bytes unused skips the durability check.
+An equipment list takes precedence over the two bytes (0x58d480).
+A Bicheon down attack requires knockdown and contact within the two
+collision radii. A Bard's dance needs active music both to start and
+to continue (0x58dff4, 0x58429c). Listeners need no song of their own.
+
+READ — Taunts and reductions use the caster's weapon averages and
+stat ratios (0x411000, 0x411080), with a separate truncation per term.
+A reduction may target an ally (0x593d7a). No-damage casts can change
+the monster's target without giving kill credit. Guard masks default
+missing attack categories to both. Physical and magical attacks use
+the corresponding share (0x5889f6, 0x58f7ea, 0x58f80e).
+
+READ — Attack hawks settle damage on attack (0x582750). The client
+flies the hawk to its target, holds for five seconds and returns.
+Stun interrupts a growth pet and leaves the owner alone. Vehicles
+are immune. PvP totals appear at the first damage marker or projectile
+arrival. Knock and lethal results remain immediate. PlayerStruck bit
+32 identifies a hawk without changing packet length.
+
+OURS / OPEN — Active hawks poll every 100 ms. Initial attack latency
+and individual pet resistances still need measurement. Pet stun uses
+level. Both offensive models have a 342 ms event in a 933 ms clip.
+At 60 Hz each bird displayed one contact at 350 ms.
+
+MEASURED — 4,920 learnable ranks across all 13 masteries matched the
+skill grid. The server parsed 6,189 records. The attack census exercised
+1,923 direct attack ranks against monsters with ammunition and the
+required knockdown state. It skips reuse and equipment checks, which
+have separate tests. Two-client cases covered party music, threat,
+down attacks, growth pets and transports. All 480 client suites passed.
+Of 9,880 matched damage markers, all fit their clips. Ignore surplus
+keys beyond a clip's duration, even on a slow frame.
+
+Performance against 7f6d464b at 1280×720, Forward+, one 30,000-frame
+run per build and site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 0.95 → 1.00 | 7976 → 8438 | 2592 → 2646 | 5 → 5 |
+| Reeds | 0.89 → 0.90 | 5889 → 6004 | 1375 → 1386 | 2 → 2 |
+| Region crossing | 1.15 → 1.10 | 8866 → 8839 | 2640 → 2617 | 6 → 5 |
+
 ## Nine-hundred-and-ninety-sixth round — Loading screens cover the HUD immediately
 
 READ — Moving a loading screen to the end of the HUD's child list

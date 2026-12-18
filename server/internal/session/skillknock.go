@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -117,4 +118,16 @@ func rollKnock(chance int, casterID int64, kind combat.ChanceKind) bool {
 	damageRollMu.Lock()
 	defer damageRollMu.Unlock()
 	return combat.RollChanceTracked(chance, damageRollNG, chanceMemory, casterID, kind)
+}
+
+// READ 0x58d18c..0x58d1aa: reqc bit 1 requires motion state 8. The
+// separate da percentage can also occur on skills that work standing.
+func requiresKnockdown(row *refdata.Skill) bool {
+	return row.HasParams() && row.Runs().Value("reqc", 0)&1 != 0
+}
+
+// Tick_UseSkill 0x4ae776..0x4ae7b4 uses just the two radii for a down
+// attack. No weapon range or passive adds to it.
+func downAttackInReach(from world.Position, x, z float64, radius int) bool {
+	return combat.InReach(math.Hypot(from.X-x, from.Z-z), float64(combat.PlayerBCRadius+radius))
 }

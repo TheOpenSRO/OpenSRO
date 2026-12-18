@@ -119,12 +119,18 @@ review).
 
 READ (`FUN_005a0b80`, per hit): `dmgr` reflects a share of a hit to an attacker in range; `lkdr`
 redirects part of a hit to the linked caster; `lkdd` (Damage Divide) spreads a share over the
-party; `lkag` moves aggro; `abnb` applies the link skill's states to the attacker. All act on blows
-a CHARACTER takes -- from monsters (the AI lane's blow) or other players (no PvP). **OPEN** in
-OpenSRO.
+party; `lkag` moves aggro; `abnb` applies the link skill's states to the attacker. OpenSRO handles
+these links in `session/defense.go` for monster and PvP attacks. Guard
+selects the physical or magical share per hit. The melee/ranged and
+physical/magical masks each default to both when absent. A full redirect
+goes directly to the guard. The `lkdh` share restores HP and MP up to
+the skill cap.
+
 
 ## Stealth (`hide` 47), detection (`dttp` 36, `dtt` 9), transforms (`msch` 12), summons (`summ` 24), traps (`trap` 25)
 
-READ in part (hide: body mode 6 rogue stealth / 7 wizard invisible, speed -hide[2], broken by
-`skc` on a hit); the rest OPEN. **Not implemented** (OPEN): they need body modes on the wire,
-spawned objects (summons, traps) and the AI's stealth filter.
+The server filters visibility and targeting, tracks disguise state, and resolves
+area traps. Attack hawks use the owner's PvP eligibility, check the target
+again on attack and use the target's own defense. Both offensive models
+have a 342 ms contact event. The server settles damage at attack time
+(0x582750). The client uses the animation for presentation.

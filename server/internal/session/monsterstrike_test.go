@@ -268,6 +268,16 @@ func startStrikeZone(t *testing.T, extra ...func(chars character.Store, hub *wor
 	handle := gateway.Chain(handlers...)
 	addr, cleanup := startTestServer(t, handle)
 	t.Cleanup(cleanup)
+	// This test gateway has no disconnect hook. Remove all three entries
+	// from the cross-zone presence index before the next fixture reuses
+	// the character IDs, including Cyra in the other zone.
+	t.Cleanup(func() {
+		for _, id := range ids {
+			if e, ok := hub.EntityByCharacterID(id); ok {
+				hub.Leave(e.Session)
+			}
+		}
+	})
 
 	join := func(user, pass, name string) *strikeClient {
 		conn := dialTestServer(t, addr)

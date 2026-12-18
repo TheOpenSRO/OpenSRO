@@ -212,3 +212,19 @@ func TestBardRecoveryLink(t *testing.T) {
 		t.Fatalf("cap paid %d", mp)
 	}
 }
+
+func TestGuardTypeSelectors(t *testing.T) {
+	for _, tc := range []struct {
+		mask, percent     int32
+		physical, magical bool
+	}{
+		{4, 29, true, false}, {8, 33, false, true}, {12, 20, true, true},
+		{1, 40, true, true}, {2, 40, true, true}, {3, 40, true, true},
+		{5, 40, true, false}, {10, 40, false, true}, {8, 100, true, true},
+	} {
+		kinds := guardTypes(tc.mask, tc.percent)
+		if kinds.IsPhysical() != tc.physical || kinds.IsMagical() != tc.magical {
+			t.Errorf("guard %+v selected %d", tc, kinds)
+		}
+	}
+}

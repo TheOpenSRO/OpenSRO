@@ -594,6 +594,19 @@ func skillInReach(
 	characterID, target int64,
 	skillRange int,
 ) bool {
+	return castInReach(ctx, sess, eq, items, hub, monsters, characterID, target, skillRange, false)
+}
+
+func castInReach(
+	ctx context.Context,
+	sess *gateway.Session,
+	eq equipment.Store,
+	items combat.ItemLookup,
+	hub *world.Hub,
+	monsters *combat.Hub,
+	characterID, target int64,
+	skillRange int, downOnly bool,
+) bool {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
 	monsters = monstersFor(sess, monsters)
@@ -611,6 +624,9 @@ func skillInReach(
 	if attacker.Zone != m.Zone {
 		// Not a reach question, exactly as for a plain swing.
 		return true
+	}
+	if downOnly {
+		return downAttackInReach(attacker.Pos, m.X, m.Z, m.BCRadius)
 	}
 	dist := math.Hypot(attacker.Pos.X-m.X, attacker.Pos.Z-m.Z)
 	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius,

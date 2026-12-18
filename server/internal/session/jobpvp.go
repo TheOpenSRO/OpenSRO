@@ -44,7 +44,7 @@ import (
 //	OpPlayerStruck 0x0118 (the zone, the attacker too: his target
 //	             window's HP; OURS): u32 attacker, u8 kind (0 character,
 //	             2 COS), u32 target, i32 damage, u8 flags (1 crit, 2 blocked,
-//	             4 died, 8 knock, 16 independent hit), i32 hp, i32 max hp; the struck character's own
+//	             4 died, 8 knock, 16 independent hit, 32 hawk), i32 hp, i32 max hp; the struck character's own
 //	             copy adds i64 the character exp its death cost. With bit 8
 //              both copies end in PlayerKnock and u32 hold in ms.
 //
@@ -74,6 +74,13 @@ type pvpTarget struct {
 	char  int64        // the character struck (0 for a COS)
 	owner world.Entity // the character, or the COS's owner
 	cos   *cosObj
+}
+
+func (t pvpTarget) hawkTarget() int64 {
+	if t.cos != nil {
+		return int64(t.uid)
+	}
+	return t.char
 }
 
 // resolvePvPTarget finds the target of kind and id in the attacker's zone.
@@ -241,6 +248,7 @@ type pvpHit struct {
 	critical    bool
 	blocked     bool
 	independent bool // no owner swing or matching AttackResult
+	hawk        bool // display the number at the summon animation event
 	// Roll per hit. Only move the victim once payment and damage succeed.
 	kind uint8
 	dist float64
@@ -518,6 +526,9 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 	var flags byte
 	if len(hits) > 0 && hits[0].independent {
 		flags |= 16
+		if hits[0].hawk {
+			flags |= 32
+		}
 	}
 	if out.knock.Kind != 0 {
 		flags |= 8
@@ -654,7 +665,7 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 	}
 	breakHideOnAttack(d.hub, characterID)
 	o := pvpApply(ctx, d, attacker, t, hits)
-	queueHawk(d, attacker, t.char, true, t.cos == nil && !o.died)
+	queueHawk(d, attacker, t.hawkTarget(), true, !o.died)
 	wearWeapon(ctx, d.eq, characterID, sw.hits)
 	hp := 0
 	if c, err := d.chars.GetByID(ctx, characterID); err == nil && c != nil {
@@ -961,7 +972,7 @@ func performSkillAttackPvP(ctx context.Context, d combatDeps, sess *gateway.Sess
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: r}).Encode()})
 	}
 	o := pvpApply(ctx, d, attacker, t, hits)
-	queueHawk(d, attacker, t.char, true, t.cos == nil && !o.died)
+	queueHawk(d, attacker, t.hawkTarget(), true, !o.died)
 	hp := 0
 	if c, err := d.chars.GetByID(ctx, characterID); err == nil && c != nil {
 		hp = c.HP
@@ -969,7 +980,7 @@ func performSkillAttackPvP(ctx context.Context, d combatDeps, sess *gateway.Sess
 	if terms.pureDamage > 0 {
 		restoreFromDamage(ctx, d, attacker, row, o.total)
 	}
-	if !o.died && !o.blocked && t.cos == nil {
+	if !o.died && !o.blocked {
 		playerStates(ctx, d, characterID, t, row)
 		if it := imbueFor(ctx, d.skills, characterID, row); it != nil {
 			playerStates(ctx, d, characterID, t, it.row)

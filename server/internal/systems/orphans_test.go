@@ -250,7 +250,6 @@ var baseline = map[string]string{
 	"SetSecurity":         "internal/gateway/gateway.go",
 	"SetsWorn":            "internal/equipment/itemset.go",
 	"StrForMaxRatio":      "internal/combat/statratio.go",
-	"StrLevelDamageRatio": "internal/combat/statratio.go",
 	"TruncateForTest":     "internal/equipment/sqlstore.go",
 	"UnpackTag":           "internal/combat/paramtags.go",
 	"UseSkillHandler":     "internal/session/skill.go",

@@ -16,7 +16,7 @@ package session
 //     hate += hit damage                                 ; s:0x5903ef
 //     tant (skill+0x3c8), else tnt2 (+0x3cc):
 //     hate = chop(hate x (1 + v[1]/100)) + v[0]          ; s:0x590402..0x5904d3
-//     pwtt (+0x3c0), mwtt (+0x3c4): + a weapon term each ; s:0x5904d6..0x590531 (OPEN, below)
+//     pwtt (+0x3c0), mwtt (+0x3c4): + a weapon term each ; s:0x5904d6..0x590531
 //     hate = chop(hate x (1 + attacker p187/100))        ; s:0x590534..0x590586
 //
 //     The multiplications run on the x87 with the rounding control forced to
@@ -34,20 +34,21 @@ package session
 //     (command 2, the monster's OnAttacked) only when the damage, the hate or
 //     the percent is non-zero -- a fully blocked blow tells the AI nothing.
 //
-// OPEN, not modelled, each disclosed: the pwtt/mwtt weapon terms (s:0x411000
-// / s:0x411080, a percent of the wielder's weapon damage scaled by a
-// Str-/Int-level ratio) and the two terms the record subtracts after dtnt
-// (skill+0x3d4 / +0x3d8, the same two formulae); the link-skill actor's share
-// FUN_005a03a0 takes off the hate first; and the record's attacker under dtnt,
-// which is param_3+0x14 when that is set. The record is delivered to the AI by
-// noteBlow (monsterai.go), which credits it on the monster's own threat table
-// (ai.ThreatTable, round 894); until round 894 a per-monster table was kept
-// here that nothing read.
+//     A reduction can name an ally (+0x14, s:0x593d7a). Weapon threat
+//     is calculated from the caster's weapon even then. The AI receives
+//     the record through noteBlow. Positive hate can be shared by a link.
 
 import (
+	"context"
 	"math"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 // hateTerm is one chopped multiply of the hate loop: chop(uint32(h) x (1 +
@@ -82,7 +83,7 @@ func skillHate(c *castContext, hits []ActionHit) int {
 		if hasTant {
 			h = int(int32(hateTerm(h, float64(uint32(int32(tant1)))) + tant))
 		}
-		h = hateTerm(h, threat)
+		h = hateTerm(h+c.weaponHate.perHit, threat)
 	}
 	return h
 }
@@ -116,5 +117,106 @@ func (c *castContext) blowRecordFor(o targetOutcome) blowRecord {
 		r.hate -= v
 		r.pct -= v1
 	}
+	r.hate -= c.weaponHate.reduction
 	return r
+}
+
+// READ 0x411000, 0x411080. Physical and magical contributions are
+// truncated independently. The average and stat ratio pass through
+// single-precision temporaries before multiplying by the percentage.
+type weaponThreat struct{ perHit, reduction int }
+
+func castWeaponThreat(ctx context.Context, d combatDeps, id int64, row *refdata.Skill, str, intel, level int) weaponThreat {
+	if !row.HasParams() || d.eq == nil || d.items == nil {
+		return weaponThreat{}
+	}
+	r := row.Runs()
+	p, m := r.Value("pwtt", 0), r.Value("mwtt", 0)
+	dp, dm := r.Value("pwdt", 0), r.Value("mwdt", 0)
+	if p == 0 && m == 0 && dp == 0 && dm == 0 {
+		return weaponThreat{}
+	}
+	worn, err := countedWorn(ctx, d.eq, id)
+	if err != nil {
+		return weaponThreat{}
+	}
+	for _, e := range worn {
+		if e.Slot != equipment.SlotWeapon || durability.IsBroken(e.Durability) {
+			continue
+		}
+		item, err := d.items.GetItem(ctx, e.ItemID)
+		if err != nil || item == nil {
+			break
+		}
+		inst := weaponInstance(e)
+		pl, ph := combat.WeaponPhysicalBounds(item, inst)
+		ml, mh := combat.WeaponMagicBounds(item, inst)
+		term := func(lo, hi, ratio float64, pct int32) int {
+			if pct <= 0 {
+				return 0
+			}
+			avg := float32((float64(float32(lo)) + float64(float32(hi))) * 0.5)
+			return int(float64(avg) * float64(float32(ratio)) * float64(pct) / 100)
+		}
+		phys, mag := combat.StrLevelDamageRatio(str, level), combat.IntLevelDamageRatio(intel, level)
+		return weaponThreat{perHit: term(pl, ph, phys, p) + term(ml, mh, mag, m), reduction: term(pl, ph, phys, dp) + term(ml, mh, mag, dm)}
+	}
+	return weaponThreat{}
+}
+
+func hasThreatAction(row *refdata.Skill) bool {
+	if !row.HasParams() || row.ActionKind != 0 {
+		return false
+	}
+	r := row.Runs()
+	return r.Has("dtnt") || r.Has("pwtt") || r.Has("mwtt") || r.Has("pwdt") || r.Has("mwdt")
+}
+
+// A taunt or a threat reduction has one application but no damaging
+// strike. Never invent a damage packet, hit credit, or PvP victim.
+func castThreat(ctx context.Context, d combatDeps, caster, friend world.Entity, primary int64, row *refdata.Skill, reach int) {
+	if d.monsters == nil || d.chars == nil || caster.Life != world.LifeAlive {
+		return
+	}
+	c := castContext{casterID: caster.CharacterID, row: row}
+	if ch, err := d.chars.GetByID(ctx, c.casterID); err == nil && ch != nil {
+		c.weaponHate = castWeaponThreat(ctx, d, c.casterID, row, ch.TotalStr(), ch.TotalInt(), ch.Level)
+	}
+	rec := c.blowRecordFor(targetOutcome{hits: []ActionHit{{Kind: HitKindDamage}}})
+	if !rec.posted() {
+		return
+	}
+	origin := caster
+	if friendlyTargeted(row) {
+		if friend.CharacterID == 0 || friend.Zone != caster.Zone || friend.Life != world.LifeAlive {
+			return
+		}
+		origin = friend
+		rec.attacker = friend.CharacterID
+	} else if row.TargetRequired {
+		m, ok := d.monsters.Get(primary)
+		if !ok || m.HP <= 0 || m.Zone != caster.Zone || !uniqueBuildAllows(caster.CharacterID, m) {
+			return
+		}
+		for _, tg := range collectSkillTargets(row, caster, m, d.monsters, reach) {
+			other, live := d.monsters.Get(tg.ID)
+			if !live || other.HP <= 0 || other.Zone != caster.Zone {
+				continue
+			}
+			if kind := jobMobKind(other.CodeName); kind != 0 && jobs.MonsterAttackCode(jobStateNow(ctx, caster.CharacterID), kind) != 0 {
+				continue
+			}
+			noteBlow(d.monsters, tg.ID, caster.CharacterID, rec)
+		}
+		return
+	}
+	v, ok := efrRun(row)
+	if !ok || (v[1] != 1 && v[1] != 2) || v[5]&efrObjects == 0 {
+		return
+	}
+	for _, tg := range hostileCircle(d, origin, caster, v, float64(v[2]), efrObjects) {
+		if !tg.player {
+			noteBlow(d.monsters, tg.ID, caster.CharacterID, rec)
+		}
+	}
 }

@@ -1331,15 +1331,26 @@ static func _aura_key(owner_key: String, token: int) -> String:
 static func _is_hawk(skill_id: int, row: Dictionary) -> bool:
 	return int(row["act"]) == AT_ONE_FOLLOW and String(SkillAudio.context_for(skill_id)["group"]).begins_with("SKILL_CH_BOW_CALL_")
 
-static func hawk_strike(owner: Node3D, skill_id: int, target: Node3D) -> void:
-	if not _valid(owner) or not _valid(target):
-		return
+static func _hawk(owner: Node3D, skill_id: int) -> PacheonHawk:
+	if not _valid(owner):
+		return null
 	for aura in _auras.values():
-		if aura.get("host") == owner and int(aura["skill"]) == skill_id:
+		if aura.get("host") == owner and (skill_id == 0 or int(aura["skill"]) == skill_id):
 			for model in _alive_models(aura):
-				if model is PacheonHawk:
-					model.strike(target)
-					return
+				if model is PacheonHawk and not model.is_queued_for_deletion():
+					return model
+	return null
+
+static func hawk_strike(owner: Node3D, skill_id: int, target: Node3D, standing: Callable = Callable()) -> void:
+	var bird := _hawk(owner, skill_id)
+	if bird != null and _valid(target):
+		bird.strike(target, standing)
+
+## PlayerStruck carries no skill id. Only the owner's active hawk with
+## this exact target can take the pending visual.
+static func hawk_contact(owner: Node3D, target: Node3D, show: Callable, skill_id: int = 0) -> bool:
+	var bird := _hawk(owner, skill_id)
+	return bird != null and _valid(target) and bird.on_contact(target, show)
 
 ## Starts `skill_id`'s ACT_L AT_LOOP effects on `host` as the aura of buff
 ## `token`, kept until detach_aura -- or, given the buff's `remaining_ms`

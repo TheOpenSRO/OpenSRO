@@ -71,6 +71,7 @@ type castContext struct {
 	str, int   int
 	critBase   int
 	drainBonus int
+	weaponHate weaponThreat
 	imbue      *imbueTerms
 	kindIn     combat.KindInput
 	now        time.Time
@@ -100,6 +101,7 @@ func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker 
 	if pct, ok := c.rowValue("mwhs", 0); ok && pct != 0 {
 		c.drainBonus = int(weaponRecoveryBase(ctx, d, casterID) * float64(pct) / 100)
 	}
+	c.weaponHate = castWeaponThreat(ctx, d, casterID, row, c.str, c.int, c.level)
 	c.kindIn = combat.KindInput{AttackerIsPC: true}
 	if _, t4, known := equippedWeaponType(ctx, casterID, d.eq, d.items); known {
 		c.kindIn.WeaponTypeID4 = t4

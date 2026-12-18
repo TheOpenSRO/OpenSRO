@@ -194,6 +194,10 @@ static func parse_row(cols: PackedStringArray) -> Dictionary:
 	# Round 640: whether the row is an 'onff' toggle (client +0x58), and its
 	# Basic_Code (col 3) for the skilleffect rows the walls' DefenseEfp is on.
 	info["onff"] = codes.has("onff")
+	# A "da" damage bonus alone does not require a knockdown (s:0x58d196).
+	var reqc: PackedInt64Array = w["values"].get("reqc", PackedInt64Array())
+	if not reqc.is_empty() and (reqc[0] & 1) != 0:
+		info["requires_down"] = true
 	# A protection wall ('pw', client +0x90): its caster is rooted while it
 	# stands (round 640, OURS -- World3D._wall_root).
 	info["pw"] = codes.has("pw")

@@ -107,9 +107,10 @@ type cosAction struct {
 	swing    bool
 	target   int64
 	// pvpKind: the swing's target is player-side (round 899, cospvp.go).
-	pvpKind byte
-	dropTgt bool
-	corpse  bool
+	pvpKind     byte
+	dropTgt     bool
+	stunExpired bool
+	corpse      bool
 	// leash: the owner steps farther from its transport past the leash
 	// (round 801, transportLeashed).
 	leash bool
@@ -234,6 +235,17 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 			w.mu.Unlock()
 			acts = append(acts, a)
 			continue
+		}
+		// A stun holds movement and attacks, not hunger, regeneration or
+		// the relationship to the owner. Resume the same order at expiry.
+		if !o.stunUntil.IsZero() {
+			if o.stunUntil.After(now) {
+				w.mu.Unlock()
+				acts = append(acts, a)
+				continue
+			}
+			o.stunUntil = time.Time{}
+			a.stunExpired = true
 		}
 		var leg *cosFollowStep
 		switch {
@@ -410,6 +422,18 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 	}
 	if a.speed > 0 {
 		sendCOSSpeed(o, o.row.WalkSpeed, a.speed)
+	}
+	if a.stunExpired {
+		sendPetStatus(o, now)
+	}
+	// A hit can land between the decision above and its dispatch.
+	if a.swing || a.moveTo != nil {
+		w.mu.Lock()
+		held := o.dead || o.stunUntil.After(now)
+		w.mu.Unlock()
+		if held {
+			return
+		}
 	}
 	if a.warp || a.stop {
 		sendCOSStop(o)

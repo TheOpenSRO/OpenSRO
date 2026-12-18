@@ -13,6 +13,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -783,19 +784,9 @@ func useSkillHandler(
 		// so leaves 0, which combat.AttackType reads as physical -- the
 		// behaviour those invented skills already had.
 		var attackType combat.AttackType
-		// The skill's two required-weapon codes. A catalog skill has no real
-		// row and leaves 0, which combat.SkillAllowsWeapon reads as "unknown"
-		// and permits -- 0 is invalid in the real table, so it can only mean an
-		// export predating the columns.
-		var reqWeapon1, reqWeapon2 int
-		// How many entries the skill puts in the list at CRefSkill+0x3a0. The
-		// weapon gate applies ONLY when this is zero -- see below.
 		// The skill's own Action_Range. Zero means "use the weapon's", which is
 		// exactly what combat.EffectiveRange does with it.
 		var skillRange int
-		var reqCastList int
-		var reqCastReqs []combat.CastRequirement
-		var reqCastAll bool
 		// noCombat: the engine resolves no blow at all for this skill, and
 		// zeroDmg: it resolves one whose damage is zero. The first is a strict
 		// subset of the second and OpenSRO treats them the same way today; see
@@ -867,10 +858,6 @@ func useSkillHandler(
 			damageBonus, damagePercent = skillDamageBonus(ref)
 			hits = ref.HitsFor()
 			attackType = combat.AttackType(ref.AttackType)
-			reqWeapon1, reqWeapon2 = ref.ReqCastWeapon1, ref.ReqCastWeapon2
-			reqCastList = ref.ReqCastListCount
-			reqCastReqs = combat.ParseCastRequirements(ref.ReqCastList)
-			reqCastAll = ref.ReqCastAll
 			noCombat = ref.NoCombatParam
 			zeroDmg = ref.ZeroDamage && !(ref.ActionKind == 0 && ref.TargetRequired && ref.Runs().Value("pdmg", 0) > 0)
 			// The engine takes the higher of the skill's TWO mastery slots;
@@ -920,100 +907,8 @@ func useSkillHandler(
 			}
 		}
 
-		// THE WEAPON GATE, recovered from FUN_0058d480: a skill names up to two
-		// weapon type codes and the engine refuses the cast with error 0x300d
-		// when the equipped weapon matches neither.
-		//
-		// CONFIRMED FROM THE OTHER BINARY 2026-09-16: the client names 0x300d
-		// `UIIT_SKILL_USE_FAIL_WRONGWEAPON` (docs/protocol/error_codes.md).
-		// This was named "the weapon gate" from the server alone; the client
-		// agrees without having been consulted. See combat.SkillAllowsWeapon
-		// for the codes and how they were confirmed.
-		//
-		// A lookup failure permits the cast rather than refusing it. Reference
-		// data is brought by the operator, so on a deployment that has imported
-		// none of it -- which is every fresh one -- refusing here would mean
-		// nobody could use a skill at all, the same reasoning attackerDamage
-		// already applies to an unknown weapon.
-		// CORRECTED 2026-09-16. The gate shipped two versions ago applied the
-		// ReqCastWeapon bytes to every skill that carries them. The engine does
-		// not: FUN_0058d480 opens with
-		//
-		//	if (skill[0x3a0] == 0) { ...the weapon check... }
-		//	else                   { ...a different check entirely... }
-		//
-		// and `+0x3a0` is a five-slot list filled by the skill's 'reqi'
-		// parameter. So a skill with a list never has its weapon bytes
-		// consulted. 1,094 real skills carry 'reqi' and **517 of them also
-		// carry a weapon requirement the engine ignores** -- OpenSRO was
-		// refusing casts the game allows.
-		//
-		// What the other branch checks is not recovered, so this does not model
-		// it. Declining to apply a check the engine would not apply is the
-		// faithful half of the answer; the other half is still open.
-		if reqCastList == 0 {
-			// The ordinary branch: the skill's two weapon bytes.
-			if reqWeapon1 != 0 || reqWeapon2 != 0 {
-				t3, t4, known := equippedWeaponType(ctx, characterID, eq, items)
-				if known && !combat.SkillAllowsWeapon(reqWeapon1, reqWeapon2, t3, t4) {
-					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "wrong weapon for this skill"}).Encode()})
-				}
-				// SERVICEABILITY, the other half of the cast requirement
-				// (2026-09-21). A cast requirement wants the item present AND
-				// NOT BROKEN: Skill_CheckCastRequirement (0x0058d480) returns
-				// 0x300f when vtable slot 372, 399 or 400 answers 0, and the
-				// client names 0x300f UIIT_SKILL_USE_FAIL_BROKEN_WEAPON -- see
-				// docs/protocol/igobj_vtable.md, which reads those three as
-				// serviceability predicates.
-				//
-				// OpenSRO already dropped a broken item's STATS (the combat
-				// sums skip it, matching the engine dropping its ParamKeeper
-				// entry) but still let the cast through, so a broken weapon
-				// cost you its damage and nothing else. It now refuses.
-				//
-				// CORRECTED round 486: it is ONE flag, not three predicates.
-				// CGObjPC's slots 372 (0x004ec5a0), 399 (0x004ec5d0) and 400
-				// (0x004ec600) each fetch one storage slot -- the weapon (6),
-				// the shield (7), an armour part through DAT_00c63f44 -- and
-				// answer `item == 0 || item+0x190 == 0` (4ec5bb / 4ec5eb /
-				// 4ec631 `cmp [eax+0x190],ecx ; sete`). +0x190 is the flag
-				// GItemEquip::SetBrokenFlag (0x00495980) sets at durability < 1,
-				// so durability.IsBroken is the whole test, not a collapse.
-				// Only this branch can FAIL at slot 372 for a shipped skill. The
-				// reqi branch below reaches it too (58d527, after a weapon
-				// match), but its TID getters already read a broken item as an
-				// empty slot, so its calls (0x5d0, 0x63c, 0x640) can only fail
-				// on a weapon or shield entry whose TypeID4 is 0 -- which no
-				// shipped record has (combat.CastRequirement's measurement:
-				// weapon values 2-15, shield 1-2).
-				//
-				// ORDER, disclosed: the engine runs slot 372 after the type
-				// match whatever its result (58d6fe sets 0x300d, 58d719 then
-				// calls +0x5d0 and returns 0x300f), and a broken weapon's TID
-				// reads 0 -- bare hand. So a broken weapon of the WRONG kind is
-				// 0x300f there and "wrong weapon" here. Both refuse the cast.
-				// A lookup failure permits the cast, the same choice every
-				// other gate here makes.
-				if broken, ok := weaponIsBroken(ctx, characterID, eq); ok && broken {
-					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "your weapon is broken"}).Encode()})
-				}
-			}
-		} else if len(reqCastReqs) > 0 {
-			// The OTHER branch, recovered 2026-09-16. When the skill carries a
-			// 'reqi' list the engine ignores the weapon bytes entirely and walks
-			// the list instead, matching each record's (TypeID3, TypeID4) against
-			// what the character is wearing. See combat.SkillAllowsEquipment.
-			//
-			// The previous tick made this case cast-anything, which was the
-			// faithful half of an unfinished answer; this is the rest of it.
-			//
-			// A broken item satisfies nothing here and the refusal is 0x300d,
-			// not 0x300f: the engine's getters read it as an empty slot (see
-			// equippedTypes), so it never reaches the serviceability calls.
-			worn, known := equippedTypes(ctx, characterID, eq, items)
-			if known && !combat.SkillAllowsEquipment(reqCastReqs, reqCastAll, worn) {
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "wrong equipment for this skill"}).Encode()})
-			}
+		if refusal := castEquipmentRefusal(ctx, characterID, eq, items, castRow); refusal != "" {
+			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: refusal}).Encode()})
 		}
 
 		// Check and record the same timer. An awake spirit authorizes
@@ -1030,6 +925,10 @@ func useSkillHandler(
 		// READ 0x58df6e: hide kinds 1 and 2 cannot start in battle.
 		if castRow != nil && castRow.Hide && !castRow.Trap && inBattle(characterID, now) && buffSpec(castRow, characterID).Sight.Hide != 0 {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "UIIT_STT_SKILLUSE_FAIL_CANT_BATTLE_STATE"}).Encode()})
+		}
+		// READ 0x58dff4: before cooldown or costs, after a toggle-off.
+		if danceNeedsMusic(castRow) && !hasMusic(characterID) {
+			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: musicRefusal}).Encode()})
 		}
 		if everUsed && cooldown > 0 {
 			readyAt := lastUsed.Add(cooldown)
@@ -1186,6 +1085,7 @@ func useSkillHandler(
 		// client draws a cast instead of the next swing).
 		pvpKeepUp.cancel(characterID)
 		pvpDeps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
+		downOnly := requiresKnockdown(castRow)
 		if !friendly && (req.Target() == TargetCharacter || (req.Target() == TargetEntity && isCOSUID(req.TargetMonsterID))) {
 			caster, inWorld := sessionEntity(hub, sess)
 			if !inWorld {
@@ -1196,17 +1096,27 @@ func useSkillHandler(
 				kind = PvPTargetCOS
 			}
 			t, ok := resolvePvPTarget(hub, caster, kind, req.TargetMonsterID)
-			if !ok || t.downRefuses(castRow) {
+			if !ok || t.downRefuses(castRow) || (downOnly && (t.cos != nil || !playerKnockedDown(t.char, now))) {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: invalidTargetRefusal}).Encode()})
 			}
 			if code := pvpRefusal(ctx, pvpDeps, caster, t); code != 0 {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: pvpRefusalText(code)}).Encode()})
 			}
-			if !pvpInReach(ctx, pvpDeps, caster, t, skillRange) {
+			inReach := false
+			if downOnly {
+				pos := pvpTargetPos(t, now)
+				inReach = downAttackInReach(caster.Pos, pos.X, pos.Z, combat.PlayerBCRadius)
+			} else {
+				inReach = pvpInReach(ctx, pvpDeps, caster, t, skillRange)
+			}
+			if !inReach {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "too far away"}).Encode()})
 			}
 			pvp = &t
 		} else if !friendly && req.Target() == TargetEntity {
+			if downOnly && !knockedDown(req.TargetMonsterID, now) {
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: invalidTargetRefusal}).Encode()})
+			}
 			// A job's monster (round 802): vslot_394's monster branch.
 			if m, ok := monsters.Get(req.TargetMonsterID); ok {
 				if !uniqueBuildAllows(characterID, m) {
@@ -1323,13 +1233,14 @@ func useSkillHandler(
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: refusal}).Encode()})
 			}
 		}
-		if pvp == nil && statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) && (noCombat || zeroDmg) {
+		threatCast := pvp == nil && !isBuff && !isGround && zeroDmg && hasThreatAction(castRow)
+		if pvp == nil && (noCombat || zeroDmg) && (statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) || (threatCast && !selfTarget && !friendly)) {
 			if refusal := statusCastRefusal(ctx, sess, eq, items, hub, monsters, characterID, req.TargetMonsterID, skillRange); refusal != "" {
 				keepUp.Cancel(characterID)
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: refusal}).Encode()})
 			}
 		}
-		if pvp == nil && !isBuff && !isGround && !selfTarget && !friendly && !debuff && !noCombat && !zeroDmg && !skillInReach(ctx, sess, eq, items, hub, monsters, characterID, req.TargetMonsterID, skillRange) {
+		if pvp == nil && !isBuff && !isGround && !selfTarget && !friendly && !debuff && !noCombat && !zeroDmg && !castInReach(ctx, sess, eq, items, hub, monsters, characterID, req.TargetMonsterID, skillRange, downOnly) {
 			keepUp.Cancel(characterID)
 			res := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: "too far away"})
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()})
@@ -1585,6 +1496,11 @@ func useSkillHandler(
 					res.PlayerHP = int32(hp)
 				}
 			}
+			if threatCast && res.Error == "" {
+				if caster, live := sessionEntity(hub, sess); live {
+					castThreat(ctx, deps, caster, friendTarget, req.TargetMonsterID, castRow, skillRange)
+				}
+			}
 			if err := sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()}); err != nil {
 				return err
 			}
@@ -1600,11 +1516,13 @@ func useSkillHandler(
 					}
 				}
 			} else if statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) {
-				if pvp != nil && pvp.cos == nil {
+				// A standalone stun also reaches a growth pet. Hostility
+				// and the battle timer belong to the two owners.
+				if pvp != nil && (pvp.cos == nil || (pvp.cos.kind == cos.KindGrowth && castRow.Runs().Has("st"))) {
 					if caster, in := sessionEntity(hub, sess); in {
 						pkBlow(ctx, hub, caster, pvp.owner)
 						markBattle(hub, characterID, now)
-						markBattle(hub, pvp.char, now)
+						markBattle(hub, pvp.owner.CharacterID, now)
 						if !playerLink {
 							playerStates(ctx, deps, characterID, *pvp, castRow)
 						}
@@ -2246,6 +2164,46 @@ func RaiseMasteryHandler(chars character.Store, store skill.Store) gateway.Handl
 	}
 }
 
+// castEquipmentRefusal matches Skill_CheckCastRequirement (0x58d480).
+// A reqi list replaces both weapon bytes. Broken items read as empty in
+// that branch, so a failed match reports 0x300d, not 0x300f. Old exports
+// with only a list count still skip the weapon bytes.
+func castEquipmentRefusal(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup, row *refdata.Skill) string {
+	if row == nil {
+		return ""
+	}
+	if row.ReqCastListCount > 0 {
+		reqs := combat.ParseCastRequirements(row.ReqCastList)
+		if len(reqs) > 0 {
+			worn, known := equippedTypes(ctx, characterID, eq, items)
+			if known && !combat.SkillAllowsEquipment(reqs, row.ReqCastAll, worn) {
+				return "wrong equipment for this skill"
+			}
+		}
+		return ""
+	}
+
+	// READ 0x58d6aa..0x58d6c0 jumps straight to success for two unused
+	// bytes, skipping even the durability check. Zeroes are old exports.
+	a, b := row.ReqCastWeapon1, row.ReqCastWeapon2
+	if (a == combat.ReqWeaponUnused && b == combat.ReqWeaponUnused) || (a == 0 && b == 0) {
+		return ""
+	}
+	equipped, err := eq.Get(ctx, characterID)
+	if err != nil {
+		return "" // unknown gear, retain the old compatibility rule
+	}
+	// READ 0x58d719..0x58d731: a broken weapon overrides even a wrong
+	// type. Use the same equipment snapshot for both checks.
+	if wornBroken(equipped, equipment.SlotWeapon) {
+		return "your weapon is broken"
+	}
+	if t3, t4, known := wornWeaponType(ctx, equipped, items); known && !combat.SkillAllowsWeapon(a, b, t3, t4) {
+		return "wrong weapon for this skill"
+	}
+	return ""
+}
+
 // equippedWeaponType returns the TypeID3/TypeID4 of the weapon characterID has
 // equipped, and whether the answer is trustworthy enough to refuse a cast on.
 //
@@ -2260,23 +2218,15 @@ func RaiseMasteryHandler(chars character.Store, store skill.Store) gateway.Handl
 // indistinguishable from an empty hand by value alone. Treating that as bare
 // hand would refuse every weapon-requiring skill to a character holding a
 // perfectly good sword, on a deployment whose only fault is an old import.
-// weaponIsBroken reports whether the worn weapon sits at zero durability, and
-// whether the answer is trustworthy. It is the serviceability half of the cast
-// requirement -- see the call site for the recovery. It is CGObjPC slot 372
-// (0x004ec5a0): the weapon slot's item+0x190 broken flag, nothing more.
-func weaponIsBroken(ctx context.Context, characterID int64, eq equipment.Store) (broken, known bool) {
-	equipped, err := eq.Get(ctx, characterID)
-	if err != nil {
-		return false, false
-	}
-	return wornBroken(equipped, equipment.SlotWeapon), true
-}
-
 func equippedWeaponType(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) (typeID3, typeID4 int, known bool) {
 	equipped, err := eq.Get(ctx, characterID)
 	if err != nil {
 		return 0, 0, false
 	}
+	return wornWeaponType(ctx, equipped, items)
+}
+
+func wornWeaponType(ctx context.Context, equipped []equipment.Equipped, items combat.ItemLookup) (typeID3, typeID4 int, known bool) {
 	for _, e := range equipped {
 		if e.Slot != equipment.SlotWeapon {
 			continue
@@ -2335,7 +2285,7 @@ func equippedTypes(ctx context.Context, characterID int64, eq equipment.Store, i
 		// range Untracked (-1), never 0. The third, vslot 284, is unread, so
 		// an item answering it at durability 0 would be read as broken here
 		// and not by the engine -- a disclosed gap, the same one
-		// weaponIsBroken and the stat removal carry. So a broken
+		// the weapon gate and stat removal carry. So a broken
 		// item's TID matches no entry with a TypeID4, and the walk ends in
 		// 0x300d (58d695, UIIT_SKILL_USE_FAIL_WRONGWEAPON) exactly as for an
 		// empty slot. Skipping it before the lookup is that: an empty slot

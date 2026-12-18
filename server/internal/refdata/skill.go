@@ -127,8 +127,8 @@ type Skill struct {
 	// different path. 1,094 real skills carry 'reqi', and 517 of them also carry
 	// a weapon requirement the engine therefore never applies.
 	//
-	// What the list HOLDS is not recovered, so OpenSRO does not model the other
-	// branch -- it simply declines to apply a check the engine would not.
+	// A count without the records is an older export. Current exports also
+	// provide the entries checked by the cast and running buff gates.
 	ReqCastListCount int
 
 	// ReqCastList is the same list's records, packed as `kind:value;kind:value`

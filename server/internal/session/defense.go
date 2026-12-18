@@ -64,6 +64,18 @@ type response struct {
 	party             []protectedShare
 }
 
+// READ 0x5889f6: the parser expands selectors that specify only
+// physical/magical (4/8) or only attack class (1/2) to cover the other
+// axis. The damage pass reads the physical subtotal at +0x28 and the
+// magical subtotal at +0x24 (0x58f7ea, 0x58f80e). Either class selects
+// that same subtotal. A 100% link takes the total instead (0x5a0fab).
+func guardTypes(mask, percent int32) combat.AttackType {
+	if percent == 100 || mask == 1 || mask == 2 || mask == 3 {
+		return combat.AttackPhysical | combat.AttackMagical
+	}
+	return combat.AttackType(mask) & (combat.AttackPhysical | combat.AttackMagical)
+}
+
 // READ 0x5a0b80. An active reflection takes precedence over the
 // two-handed passive. The reflect distance is strict. Damage Divide
 // requires EXP auto-share and excludes the victim (0x5a11cd, 0xb45c68).
@@ -112,11 +124,11 @@ func defenseFor(ctx context.Context, d combatDeps, id int64, from world.Position
 		if g, yes := r.Values("lkdr"); yes && len(g) >= 2 && g[1] > 0 && g[1] <= 100 {
 			if caster, yes := protectiveCaster(d.hub, rec, r); yes && eligible(caster) {
 				share := protectedShare{receiver: caster, percent: int(g[1])}
-				// The compact rows carry only the physical / magical selector.
-				if g[0]&4 != 0 {
+				types := guardTypes(g[0], g[1])
+				if types&combat.AttackPhysical != 0 {
 					v.physical = share
 				}
-				if g[0]&8 != 0 {
+				if types&combat.AttackMagical != 0 {
 					v.magical = share
 				}
 			}
@@ -247,7 +259,9 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 	if v.reflected > 0 && source.uid != 0 {
 		settlePvP(ctx, d, v.owner, uint32(target.char), source, []pvpHit{{damage: v.reflected, independent: true}})
 	}
-	if v.stun != nil && source.kind == PvPTargetCharacter {
+	if v.stun != nil && source.cos != nil {
+		stunPet(target.char, source.cos, v.stun, time.Now())
+	} else if v.stun != nil && source.kind == PvPTargetCharacter {
 		sd := strikeDeps{chars: d.chars, hub: d.hub, eq: d.eq, items: d.items, mp: d.mp, potions: d.potions}
 		statusFX.applyStateToPlayer(ctx, sd, target.char, false, v.stun.ID, v.stun.StatusParams, attacker.CharacterID, v.stun)
 	}

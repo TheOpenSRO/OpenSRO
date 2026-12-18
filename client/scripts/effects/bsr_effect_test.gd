@@ -249,23 +249,64 @@ func _hawk(caster: Node3D, target: Node3D) -> void:
 	BsrEffect.tick(10.0)
 	caster.position.x += 12
 	bird._process(0)
-	_check(BsrEffect.live_count() == 1 and bird.global_position.is_equal_approx(caster.global_position),
+	var home := caster.global_position + Vector3.UP
+	_check(BsrEffect.live_count() == 1 and bird.global_position.is_equal_approx(home),
 		"one looping summon still follows after the usual timeout")
+	target.global_position = caster.global_position + Vector3.FORWARD * 110.0
 	SkillEffects.hawk_strike(caster, 271, target)
-	bird._process(0)
+	var hits := [0]
+	var show := func() -> void: hits[0] += 1
+	_check(not SkillEffects.hawk_contact(caster, caster, show), "another victim cannot consume this strike")
+	_check(SkillEffects.hawk_contact(caster, target, show), "the damage display waits for attack event 1")
+	bird._process(0.5)
+	_check(is_equal_approx(home.distance_to(bird.global_position), 50.0), "the flight advances 100 units per second")
+	bird._process(0.51)
+	var goal := target.global_position + Vector3.BACK * 10.0 + Vector3.UP * 9.0
+	_check(bird.global_position.is_equal_approx(goal), "the dive clip starts ten units short of the victim")
+	BsrEffect.tick(0.341)
+	bird._process(0.341)
+	_check(hits[0] == 0, "no number before the attack event")
+	BsrEffect.tick(0.002)
+	bird._process(0.002)
+	_check(hits[0] == 1 and not SkillEffects.hawk_contact(caster, target, show), "the event lands once, late packets display immediately")
 	BsrEffect.tick(0.3)
-	bird._process(0)
-	_check(bird.global_position.is_equal_approx(target.global_position), "the bird dives to the target")
+	bird._process(0.3)
 	caster.position.z += 10
-	BsrEffect.tick(0.31)
-	bird._process(0)
-	_check(bird.global_position.is_equal_approx(caster.global_position), "returns to the moving owner")
+	target.position.z -= 5
+	bird._process(0.1)
+	_check(bird.global_position.is_equal_approx(goal + Vector3.FORWARD * 5.0), "after the attack the hawk follows the target")
+	bird._process(4.91)
+	bird._process(2.0)
+	_check(bird.global_position.is_equal_approx(caster.global_position + Vector3.UP), "after five seconds the bird returns to the moving owner")
+	target.position.z -= 600
+	SkillEffects.hawk_strike(caster, 271, target)
+	bird._process(0.01)
+	_check(bird._state == PacheonHawk.State.ATTACK, "an approach over 500 units snaps to the attack point")
+	_check(SkillEffects.hawk_contact(caster, target, show), "another dive can arm a fresh contact")
+	target.set_meta("death_begun", true)
+	bird._process(0.01)
+	_check(hits[0] == 1 and bird._state == PacheonHawk.State.RETURN, "a dead victim cannot receive a stale hit")
+	target.remove_meta("death_begun")
+	var living := [true]
+	SkillEffects.hawk_strike(caster, 271, target, func() -> bool: return living[0])
+	_check(SkillEffects.hawk_contact(caster, target, show), "a new target can be followed")
+	living[0] = false
+	bird._process(0.1)
+	_check(hits[0] == 1 and bird._state == PacheonHawk.State.RETURN, "a player killed during flight does not take a stale hit")
+	var leaving := _body(0.0)
+	get_root().add_child(leaving)
+	SkillEffects.hawk_strike(caster, 271, leaving)
+	_check(SkillEffects.hawk_contact(caster, leaving, show), "a visible target can receive a contact")
+	leaving.free()
+	bird._process(0.1)
+	_check(hits[0] == 1 and bird._state == PacheonHawk.State.RETURN, "despawn cancels the pending visual safely")
 	SkillEffects.detach_aura("pc", 7)
 	await process_frame
 	_check(not is_instance_valid(bird), "ending the buff removes the bird")
 
 func _bird(p: String) -> SkinnedBsrAssembler.AssembledCharacter:
 	var a := _model(p)
+	a.parsed.animation_entry_for(2, "default").events.append(PackedInt32Array([342, 1, 0, 0]))
 	var e := BsrReader.AnimationEntry.new()
 	e.action_type = 0
 	e.path = "t\\idle.ban"

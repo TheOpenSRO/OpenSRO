@@ -317,6 +317,12 @@ func _test_catalog() -> void:
 	_check(row["id"] == 7001 and row["level"] == 4 and row["icon"] == "skill\\china\\y.ddj", "row: id, level, icon")
 	_check(row["bbuf"] and row["nbuf"] and not row["cbuf"] and not row["lnks"], "row: bbuf and nbuf set, cbuf and lnks not")
 	_check(not row["onff"], "row: no 'onff', not a toggle")
+	for v in [_word("da"), 150]:
+		cols.append(str(v))
+	_check(not SkillBuffCatalog.parse_row(cols).get("requires_down", false), "da alone uses normal range")
+	for v in [_word("reqc"), 1]:
+		cols.append(str(v))
+	_check(SkillBuffCatalog.parse_row(cols).get("requires_down", false), "reqc bit 1 requires the target down")
 	# Round 640: a toggle's row -- Fire Wall - Tower lv1's block, 'onff'
 	# 5000,58 then 'pw' 11,1159,0,17 (the retail row's values, typed here).
 	var wall_cols := PackedStringArray()

@@ -302,6 +302,8 @@ func _test_decode_monster_left() -> void:
 ## (18) against a Gyo (10), a bow (180) against a Yeoha (11), bare hands,
 ## and the exactly-10 hole round 488 fixed.
 func _test_approach_band() -> void:
+	_check(CombatNet.approach_band(4, 6, 18.0, true) == Vector2(0, 10),
+		"a down attack walks to the target and releases at the combined radii")
 	var cases := [
 		[4, 6, 6.0, Vector2(14.0, 16.0)],
 		[4, 6, 3.0, Vector2(13.0, 13.0)],

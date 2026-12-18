@@ -344,8 +344,8 @@ class LootDropped:
 ## computes a band of the same shape, with the skill's Range, ONLY for a skill
 ## that needs a target: a row with Target_Required 0, or a land-targeted one,
 ## goes straight to the cast with no band, no reach test and no walk
-## (skill_tick_approaches). Its modifiers for the rest -- reqc bit 1, the
-## weapon-range +0x250 param, CBRA/WIRU, the Myopia cut
+## (skill_tick_approaches). Its remaining modifiers -- the
+## weapon-range +0x250 param and the Myopia cut
 ## (docs/protocol/auto_command.md, "The skill tick") -- are not applied by
 ## OpenSRO's skillInReach either, and the client mirrors the server. The
 ## server decides: firstSwingInReach and skillInReach (session/keepup.go)
@@ -384,8 +384,12 @@ const REACH_LONG_FACTOR := 0.7
 ##
 ## At exactly 10 the one `if (10 < r)` guards both adds, so stop and reach
 ## are the bare BC sum (round 488) -- the server's ApproachBand after that fix.
-static func approach_band(caster_bc: int, target_bc: int, range_units: float) -> Vector2:
+static func approach_band(caster_bc: int, target_bc: int, range_units: float, requires_down: bool = false) -> Vector2:
 	var base := float(caster_bc + target_bc)
+	# Tick_UseSkill 0x4ae776..0x4ae7b4: aim at the fallen target,
+	# release on contact with its radius. Weapon reach adds nothing.
+	if requires_down:
+		return Vector2(0.0, base)
 	var reach := base + range_units
 	var stop: float
 	if range_units > REACH_LONG_BAND:

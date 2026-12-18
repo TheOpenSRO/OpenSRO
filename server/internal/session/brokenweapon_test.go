@@ -11,26 +11,15 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 )
 
-// The serviceability half of a skill's cast requirement.
-//
-// Skill_CheckCastRequirement (0x0058d480) returns 0x300f when vtable slot 372,
-// 399 or 400 answers 0, and the client names 0x300f
-// UIIT_SKILL_USE_FAIL_BROKEN_WEAPON -- so a cast requirement wants the item
-// present AND not broken (docs/protocol/igobj_vtable.md). OpenSRO already
-// dropped a broken item's STATS and still let the cast through; weaponIsBroken
-// is what closes that, and this pins its contract.
-//
-// COVERAGE BOUNDARY, stated rather than implied: the gate that calls this lives
-// inside UseSkillHandler, and every end-to-end test of that handler opens a
-// Postgres store. This covers the helper the gate depends on, not the socket
-// round trip.
+// Check the complete cast gate against a real equipment store. Durability
+// can reject a weapon requirement, but an unrestricted skill skips the slot.
 func TestWeaponIsBroken(t *testing.T) {
 	ctx := context.Background()
 	items := refdata.NewMemStore()
 	if err := items.ImportItems(ctx, []refdata.Item{
 		{ID: 100, MaxStack: 1, DurabilityMin: 62, DurabilityMax: 76,
 			TypeID1: equipment.TypeItem, TypeID2: equipment.TypeEquipment,
-			Country: equipment.CountryChina},
+			TypeID3: combat.WeaponTypeIDCategory, TypeID4: 2, Country: equipment.CountryChina},
 	}); err != nil {
 		t.Fatalf("import: %v", err)
 	}
@@ -38,14 +27,15 @@ func TestWeaponIsBroken(t *testing.T) {
 	inv.SetDurabilityLookup(items)
 	eq := equipment.NewMemStore(inv)
 
-	// An empty hand is not a broken weapon, and the answer is trustworthy.
-	// A skill with no weapon requirement never reaches here, but one that has
-	// a requirement and an empty hand must not be refused for BREAKAGE -- the
-	// type check is what refuses that, with its own message.
-	broken, known := weaponIsBroken(ctx, 1, eq)
-	if !known || broken {
-		t.Errorf("empty hand: got broken=%v known=%v, want false/true", broken, known)
+	require := func(first, second int, want string) {
+		t.Helper()
+		row := &refdata.Skill{ReqCastWeapon1: first, ReqCastWeapon2: second}
+		if got := castEquipmentRefusal(ctx, 1, eq, items, row); got != want {
+			t.Fatalf("weapon bytes %d/%d: got %q, want %q", first, second, got, want)
+		}
 	}
+	require(2, 255, "wrong weapon for this skill")
+	require(1, 255, "")
 
 	if err := inv.AddItem(ctx, 1, 100, 1); err != nil {
 		t.Fatalf("add: %v", err)
@@ -54,18 +44,19 @@ func TestWeaponIsBroken(t *testing.T) {
 		t.Fatalf("equip: %v", err)
 	}
 
-	if broken, known = weaponIsBroken(ctx, 1, eq); !known || broken {
-		t.Errorf("whole weapon: got broken=%v known=%v, want false/true", broken, known)
-	}
+	require(2, 255, "")
+	require(3, 2, "")
+	require(3, 255, "wrong weapon for this skill")
 
 	// Zero is the engine's break point: durability.IsBroken is `== 0`, the
 	// same condition that strips the item's stats.
 	if err := eq.SetDurability(ctx, 1, equipment.SlotWeapon, 0); err != nil {
 		t.Fatalf("break: %v", err)
 	}
-	if broken, known = weaponIsBroken(ctx, 1, eq); !known || !broken {
-		t.Errorf("broken weapon: got broken=%v known=%v, want true/true", broken, known)
-	}
+	require(255, 255, "")
+	require(0, 0, "")
+	require(2, 255, "your weapon is broken")
+	require(3, 255, "your weapon is broken")
 
 	// Repaired to any positive value and the cast is allowed again -- a point
 	// of durability is enough, because the condition is equality with zero and
@@ -73,9 +64,7 @@ func TestWeaponIsBroken(t *testing.T) {
 	if err := eq.SetDurability(ctx, 1, equipment.SlotWeapon, 1); err != nil {
 		t.Fatalf("repair: %v", err)
 	}
-	if broken, known = weaponIsBroken(ctx, 1, eq); !known || broken {
-		t.Errorf("repaired to 1: got broken=%v known=%v, want false/true", broken, known)
-	}
+	require(2, 255, "")
 }
 
 // A broken item satisfies NO entry of a skill's 'reqi' list, and the refusal is
@@ -141,7 +130,20 @@ func TestReqiBrokenWeaponSatisfiesNothing(t *testing.T) {
 
 	// A staff skill with the staff broken: refused, as with no staff at all.
 	wear(1, 200, equipment.SlotWeapon)
+	// A list supersedes the weapon bytes, including an incompatible pair.
+	row := &refdata.Skill{ReqCastListCount: 2, ReqCastList: "6:15;4:1", ReqCastWeapon1: 2, ReqCastWeapon2: 255}
+	if got := castEquipmentRefusal(ctx, 1, eq, items, row); got != "" {
+		t.Fatal(got)
+	}
+	row.ReqCastAll = true
+	if got := castEquipmentRefusal(ctx, 1, eq, items, row); got != "wrong equipment for this skill" {
+		t.Fatalf("missing shield: %q", got)
+	}
+	row.ReqCastAll = false
 	setDur(1, equipment.SlotWeapon, durability.Broken)
+	if got := castEquipmentRefusal(ctx, 1, eq, items, row); got != "wrong equipment for this skill" {
+		t.Fatalf("broken listed staff: %q", got)
+	}
 	if allows(1, []combat.CastRequirement{staffReq}, false) {
 		t.Error("broken staff on a staff skill: allowed, want refused (the getter reads TID 0)")
 	}

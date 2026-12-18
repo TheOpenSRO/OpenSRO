@@ -212,8 +212,12 @@ func _enter(p: int, now_ms: int) -> void:
 		if not info.is_empty():
 			_pending.append(["clip", p, t, false])
 			_clip_ms = CLIP_IN_MS + maxi(int(info.get("ms", 0)), 0)
+			# A late frame may span both the end and an invalid key.
+			# MEASURED: a 733 ms crossbow clip has keys at 62 and 1013,
+			# with damage on the first. Never play beyond the actual clip.
 			for ev in (info.get("events", []) as Array):
-				_events.append(CLIP_IN_MS + int(ev))
+				if int(ev) <= _clip_ms - CLIP_IN_MS:
+					_events.append(CLIP_IN_MS + int(ev))
 			_events.sort()
 	if p == WAIT and t >= 0:
 		held_wait = true

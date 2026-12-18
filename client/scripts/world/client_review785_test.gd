@@ -66,6 +66,7 @@ func _initialize() -> void:
 			_test_late_knock(world)
 			_test_result_routing(world)
 			_test_act_shoots_own(world)
+			_test_pvp_contact(world)
 			_test_faces(world)
 			await _test_late_strike(world)
 			_test_dungeon_signs(world)
@@ -202,6 +203,10 @@ func _make_world() -> Node:
 		"var anims := {}",
 		"var own_results: Array = []",
 		"var strikes: Array = []",
+		"var numbers: Array = []",
+		"var markers: Array = []",
+		"func _damage_text(_body: Node3D, _art: int, amount: int, _player: bool, _own: bool, _character: bool = true) -> void:",
+		"\tnumbers.append(amount)",
 		"func _ready() -> void:",
 		"\tpass",
 		"func _physics_process(_delta: float) -> void:",
@@ -220,7 +225,7 @@ func _make_world() -> Node:
 		"func _body_animation_path(_body: String, action_type: int, _group: String) -> String:",
 		"\treturn \"t%d.ban\" % action_type",
 		"func _deco_clip_info(_body: String, _group: String, _action_type: int) -> Dictionary:",
-		"\treturn {\"ms\": 1000, \"events\": []}",
+		"\treturn {\"ms\": 1000, \"events\": markers}",
 		"func _own_skill_result(_result: CombatNet.AttackResult, skill: int, code: String) -> void:",
 		"\town_results.append([skill, code])",
 		"func _show_own_strike(attacked: CombatNet.MonsterAttacked, write_hp: bool = true) -> void:",
@@ -762,6 +767,33 @@ func _test_act_shoots_own(world: Node) -> void:
 	world.call("_end_deco", player, "test", false)
 	world.set("_fx_self_cast", {})
 	world.set("_player_one_shot", null)
+
+func _test_pvp_contact(world: Node) -> void:
+	var player: Node3D = world.get("player")
+	var other := Node3D.new()
+	world.add_child(other)
+	(world.get("_other_bodies") as Dictionary)[715] = other
+	world.set("_pvp_target", {"id": 715, "kind": JobPvpNet.TARGET_CHARACTER, "skill": 170})
+	world.set("_fx_self_cast", {"skill": 170, "code": "TEST_SPRINT_A_01", "character": 715,
+		"ground": false, "acted": false, "begun": false, "act_after_ms": 0})
+	var numbers: Array = world.get("numbers")
+	numbers.clear()
+	world.set("markers", [310])
+	var reply := CombatNet.AttackResult.new()
+	reply.monster_damage = 75
+	world.call("_on_pvp_result", reply)
+	world.call("_tick_decos", 0.509)
+	_check(numbers.is_empty(), "PvP attack result waits for the weapon marker")
+	world.call("_tick_decos", 0.002)
+	_check(numbers == [75], "PvP shows the damage at the bare hit marker")
+	world.call("_tick_decos", 1.0)
+	_check(numbers == [75], "ending the decoration does not repeat the damage")
+	world.set("markers", [])
+	world.call("_end_deco", player, "test", false)
+	world.set("_player_one_shot", null)
+	world.set("_pvp_last", {})
+	(world.get("_other_bodies") as Dictionary).erase(715)
+	other.free()
 
 # --- 11: the swing's turn yields -------------------------------------------------
 

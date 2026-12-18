@@ -69,6 +69,8 @@ type cosObj struct {
 	// PvPTargetCOS (round 899, cospvp.go).
 	targetKind byte
 	nextSwing  time.Time
+	stunUntil  time.Time
+	stunLevel  byte
 	pick       int64 // an ability pet's ground item
 	dead       bool
 	// Round 851 (cosfollow.go): FOLLOW (true) or IDLE; a pet's slot of
@@ -299,6 +301,9 @@ func cosSpawnFrames(owner int64, now time.Time) []*gateway.Frame {
 	for _, o := range cosWorld.owned(owner) {
 		data := append(cosWorld.spawnRecord(o, now), cosSpawnTypeKnown)
 		out = append(out, gateway.MustFrame(&proto.Packet{Opcode: npcspawn.OpSingleSpawn, Data: data}))
+		if st := petStatus(o, now); st.Mask != 0 {
+			out = append(out, gateway.MustFrame(&proto.Packet{Opcode: OpObjectStatus, Data: st.Encode()}))
+		}
 	}
 	return out
 }

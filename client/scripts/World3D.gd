@@ -11186,6 +11186,8 @@ func _state_body_of(key: String) -> Node3D:
 	var parts := key.split(":")
 	if parts.size() != 2 or not parts[1].is_valid_int():
 		return null
+	if parts[0] == "cos":
+		return _fx_owner_body(int(parts[1]), SkillNet.OWNER_COS)
 	var kind := SkillNet.OWNER_MONSTER if parts[0] == "monster" else SkillNet.OWNER_CHARACTER
 	return _fx_owner_body(int(parts[1]), kind)
 
@@ -11270,11 +11272,7 @@ func _state_look_resync(key: String) -> void:
 	var st: Dictionary = _abnormal_states.get(key, {})
 	if st.is_empty():
 		return
-	var parts := key.split(":")
-	if parts.size() != 2 or not parts[1].is_valid_int():
-		return
-	var kind := SkillNet.OWNER_MONSTER if parts[0] == "monster" else SkillNet.OWNER_CHARACTER
-	var body := _fx_owner_body(int(parts[1]), kind)
+	var body := _state_body_of(key)
 	if body == null:
 		return
 	_state_looks.erase(key)
@@ -16046,6 +16044,11 @@ func _pvp_body(kind: int, id: int) -> Node3D:
 	var b = _cos_bodies.get(id) if kind == JobPvpNet.TARGET_COS else _other_bodies.get(id)
 	return b as Node3D if b != null and is_instance_valid(b) else null
 
+func _requires_down(skill_id: int) -> bool:
+	if skill_id == 0 or _hud_buff_board == null or _hud_buff_board.catalog == null:
+		return false
+	return bool(_hud_buff_board.catalog.info(skill_id).get("requires_down", false))
+
 ## The reach band at a player-side target as the server measures it
 ## (jobpvp.go pvpInReach): the player's BCRadius and the target's (a COS
 ## row's own), and the skill's Range or the weapon's.
@@ -16060,7 +16063,7 @@ func _pvp_band(kind: int, id: int, skill_id: int) -> Vector2:
 		if row != null:
 			target_bc = int(row.bc)
 	return CombatNet.approach_band(caster_bc, target_bc, CombatNet.effective_range(
-		int(skill.get("range", 0)), _equipped_weapon_range(), int(skill.get("range_bonus", 0))))
+		int(skill.get("range", 0)), _equipped_weapon_range(), int(skill.get("range_bonus", 0))), _requires_down(skill_id))
 
 ## Attacks a player or a COS: walks into reach, then sends the plain swing
 ## (skill 0) or the cast.
@@ -16197,8 +16200,6 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 	var body := _pvp_body(kind, id)
 	var lands_after := 0.0
 	if skill_id != 0:
-		if kind == JobPvpNet.TARGET_CHARACTER:
-			_fx_self_cast_accepted()
 		_arm_skill_cooldown(skill_id)
 		_pvp_target = {}
 	else:
@@ -16215,7 +16216,7 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 				_play_player_attack(swing)
 			var hit_ms := entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
 			# Round 894: after the clip's 200 ms fade-in (ClipMixer.SKILL_IN_MS).
-			lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms > 0 else 0.0
+			lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms >= 0 else 0.0
 	if body != null:
 		var dir := Vector2(body.position.x, body.position.z) - Vector2(player.position.x, player.position.z)
 		if not dir.is_zero_approx():
@@ -16232,9 +16233,9 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 	# The knock arrived in OpPlayerStruck. A hit clip would hide the fall.
 	var fell := bool(t.get("fell", false))
 	t.erase("fell")
-	_after(lands_after, func() -> void:
+	var show := func() -> void:
 		var b = body_ref.get_ref() if body_ref != null else null
-		if b == null or not is_instance_valid(b):
+		if b == null or not is_instance_valid(b) or _pvp_body(kind, id) != b:
 			return
 		if dmg > 0:
 			_damage_text(b, _number_art(crit), dmg, true, true)
@@ -16246,7 +16247,39 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 			# 1, FUN_00a49290) -- the winner sees the body go down.
 			_fall_other(id, "this player's killing blow")
 		elif not fell:
-			_play_other_hit(id))
+			_play_other_hit(id)
+	if skill_id != 0 and kind == JobPvpNet.TARGET_CHARACTER:
+		# The PvP reply carries one total, even for a multi-hit cast.
+		# Present it once at the first damage event or projectile arrival,
+		# including weapon-only rows. Never delay a death or a knock.
+		var arm: bool = not killed and not fell and int(_fx_self_cast.get("skill", 0)) == skill_id \
+			and int(_fx_self_cast.get("character", -1)) == id and not _fx_self_cast.get("begun", false)
+		if arm:
+			_fx_self_cast["on_hit"] = func(h: int) -> void:
+				if h == 0 and not _other_dead.has(id):
+					show.call()
+		_fx_self_cast_accepted()
+		if arm:
+			return
+	_after(lands_after, show)
+
+## Players can remain in the scene after death. Do not keep following or
+## play a queued contact after a different blow killed the target.
+func _hawk_player_alive(id: int) -> bool:
+	return not _player_dead if id == _own_id() else not _other_dead.has(id)
+
+## The strike already changed HP. Only the floating number waits for a
+## hawk's contact frame. Lethal blows show immediately with the death.
+func _pvp_strike_number(d: Dictionary, body: Node3D) -> void:
+	var art := _number_art(bool(d["critical"]))
+	var amount := int(d["damage"])
+	if bool(d.get("hawk", false)) and not bool(d["died"]):
+		var show := _damage_text.bind(body, art, amount, true, false)
+		var attacker := int(d["attacker"])
+		var owner := player if attacker == (_own_id() & 0xffffffff) else _other_bodies.get(_other_by_uid(attacker)) as Node3D
+		if SkillEffects.hawk_contact(owner, body, show):
+			return
+	_damage_text(body, art, amount, true, false)
 
 ## OpPlayerStruck (round 802): a blow on a player or a COS in the zone. This
 ## player's own blows are drawn by their result (_on_pvp_result); its copy
@@ -16292,7 +16325,7 @@ func _on_player_struck(d: Dictionary) -> void:
 		if _hud_panels != null:
 			_hud_panels.set_character_vitals(int(d["hp"]), max_hp, 1)
 		if int(d["damage"]) > 0:
-			_damage_text(player, _number_art(bool(d["critical"])), int(d["damage"]), true, false)
+			_pvp_strike_number(d, player)
 		elif bool(d["blocked"]):
 			_damage_text(player, DamageText.Art.BLOCK, 0, true, false)
 		print("World3D: struck by player %d for %d (HP %d)%s" % [attacker, int(d["damage"]), int(d["hp"]),
@@ -16310,7 +16343,7 @@ func _on_player_struck(d: Dictionary) -> void:
 		var cb: Node3D = _cos_bodies.get(target)
 		if cb != null and is_instance_valid(cb):
 			if int(d["damage"]) > 0:
-				_damage_text(cb, _number_art(bool(d["critical"])), int(d["damage"]), true, false)
+				_pvp_strike_number(d, cb)
 			_cos_play(target, BsrReader.AnimationEntry.TYPE_HIT)
 		return
 	var victim := _other_by_uid(target)
@@ -16318,7 +16351,7 @@ func _on_player_struck(d: Dictionary) -> void:
 		return
 	var vb = _other_bodies.get(victim)
 	if vb != null and is_instance_valid(vb) and int(d["damage"]) > 0:
-		_damage_text(vb, _number_art(bool(d["critical"])), int(d["damage"]), true, false)
+		_pvp_strike_number(d, vb)
 	if bool(d["died"]):
 		# Round 909: the killing blow fells them.
 		_fall_other(victim, "player %d's killing blow" % attacker)
@@ -16545,15 +16578,21 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 	var target: Node3D = null
 	match sc.target_type:
 		SkillNet.TARGET_ENTITY:
-			target = _fx_monster_body(sc.target_id)
+			# A pet or transport uses its own object id, including on a hawk dive.
+			target = _pvp_body(JobPvpNet.TARGET_COS, sc.target_id) if JobPvpNet.is_cos_uid(sc.target_id) else _fx_monster_body(sc.target_id)
 		SkillNet.TARGET_CHARACTER:
 			target = _fx_owner_body(sc.target_id, SkillNet.OWNER_CHARACTER)
 	if sc.phase == SkillNet.CAST_SUMMON:
 		# A hawk strikes independently. Never restart the archer's cast,
 		# cooldown or buff. PvP damage arrives through PlayerStruck.
 		if sc.hits == null:
-			SkillEffects.hawk_strike(body, sc.skill_id, target)
+			var standing := _hawk_player_alive.bind(sc.target_id) if sc.target_type == SkillNet.TARGET_CHARACTER else Callable()
+			SkillEffects.hawk_strike(body, sc.skill_id, target, standing)
 		else:
+			var primary := sc.hits.target(sc.target_id, SkillNet.OWNER_MONSTER)
+			if primary != null and primary.hits.size() == 1 and not primary.hits[0].died:
+				if SkillEffects.hawk_contact(body, target, _land_other_hits.bind(sc, 0, 255, "hawk"), sc.skill_id):
+					return
 			_land_other_hits(sc, 0, 255, "hawk")
 		return
 	if body == player:
@@ -17230,7 +17269,7 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 	var caster_bc := int(_bc_radius_by_code.get(body_code, CombatNet.PLAYER_BC_RADIUS))
 	var weapon_range := _equipped_weapon_range()
 	return {"band": CombatNet.approach_band(caster_bc, int(_bc_radius_by_code[species]),
-		CombatNet.effective_range(skill_range, weapon_range, range_bonus))}
+		CombatNet.effective_range(skill_range, weapon_range, range_bonus), _requires_down(skill_id))}
 
 ## The weapon in hand's Range (itemdata col 94, ItemTableReader.Item.attack_range),
 ## as session/keepup.go's equippedWeaponRange reads it: 0 with no weapon, and 0
@@ -35737,7 +35776,7 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		# fade-in later than its key time (READ, ClipMixer.SKILL_IN_MS) --
 		# MEASURED on the sword, its bar falls about 0.5 s after the attack's
 		# message, where this client showed it at 0.2 s.
-		lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms > 0 else 0.0
+		lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms >= 0 else 0.0
 	# Round 786: each hit of the swing draws its own number at its own hit
 	# event (FUN_00a49290 per entry, READ); the later hits' offsets from the
 	# first.
@@ -36816,6 +36855,8 @@ func _fx_monster_body(monster_id: int) -> Node3D:
 ## character is its drawn body in _other_bodies; a monster (ownerKind 1) is
 ## its body in _monster_bodies, whatever its id.
 func _fx_owner_body(owner_id: int, owner_kind: int) -> Node3D:
+	if owner_kind == SkillNet.OWNER_COS:
+		return _pvp_body(JobPvpNet.TARGET_COS, owner_id)
 	if owner_kind == SkillNet.OWNER_MONSTER:
 		return _fx_monster_body(owner_id)
 	if _buff_owner_is_self(owner_id, owner_kind):
@@ -36836,7 +36877,9 @@ func _fx_owner_body(owner_id: int, owner_kind: int) -> Node3D:
 	return body if body != null and is_instance_valid(body) else null
 
 static func _fx_owner_key(owner_id: int, owner_kind: int) -> String:
-	return "%s:%d" % ["monster" if owner_kind == 1 else "character", owner_id]
+	if owner_kind == SkillNet.OWNER_COS:
+		return "cos:%d" % owner_id
+	return "%s:%d" % ["monster" if owner_kind == SkillNet.OWNER_MONSTER else "character", owner_id]
 
 ## OpBuffStart (from _on_buff_started, after the owner is settled): the
 ## skill's ACT_L aura on the owner's body, kept by token. When it answers this
@@ -37100,6 +37143,8 @@ func _fx_self_cast_begin(why: String) -> void:
 		if body != null and is_instance_valid(body):
 			on = body
 	var opts := {"code": String(_fx_self_cast.get("code", ""))}
+	if _fx_self_cast.has("on_hit"):
+		opts["on_hit"] = _fx_self_cast["on_hit"]
 	if bool(_fx_self_cast["ground"]):
 		# Ghost Walk's WAIT holds through the move; the move's arrival ends
 		# the decoration (READ, FUN_00a50f70 -> FUN_00a50a00).
@@ -42272,6 +42317,11 @@ func _star_height_of(body: Node3D) -> float:
 	var rec: SoundTable.CharacterInfo = null
 	if body.has_meta("monster_id"):
 		rec = _monster_char_record(_monster_code_of(int(body.get_meta("monster_id"))))
+	elif body.has_meta("cos_rec") and _cos_table != null:
+		var pet := body.get_meta("cos_rec") as CosSpawnNet.Record
+		var row := _cos_table.row(pet.ref_id) if pet != null else null
+		if row != null:
+			rec = _monster_char_record(row.code)
 	else:
 		var code := _player_body if body == player else String(body.get_meta("body", ""))
 		var svc := AudioService.instance()
@@ -42942,6 +42992,8 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 	_light_character(body)
 	_appear_fades.start(body)
 	_cos_summon_fx(rec.uid)
+	if rec.life != 2:
+		_state_look_resync(_fx_owner_key(rec.uid, SkillNet.OWNER_COS))
 	if rec.life == 2:
 		_cos_play(rec.uid, BsrReader.AnimationEntry.TYPE_DIE, true)
 	elif rec.has_dest:
@@ -42973,6 +43025,9 @@ func _cos_label(body: Node3D, rec: CosSpawnNet.Record) -> void:
 
 func _cos_free_body(uid: int) -> void:
 	var body: Node3D = _cos_bodies.get(uid)
+	var key := _fx_owner_key(uid, SkillNet.OWNER_COS)
+	if _abnormal_states.has(key):
+		_drop_state_look(key, body)
 	_cos_bodies.erase(uid)
 	_cos_assembled.erase(uid)
 	_cos_motion.erase(uid)
@@ -42991,6 +43046,7 @@ func _on_cos_despawned(uid: int) -> void:
 		if int(_riders[rider]) == uid:
 			_cos_unseat(int(rider))
 	_cos_free_body(uid)
+	_abnormal_states.erase(_fx_owner_key(uid, SkillNet.OWNER_COS))
 
 ## Drops every skeleton entry the idle ticker drives for skel.
 func _unanimate(skel: Skeleton3D) -> void:
@@ -43840,6 +43896,11 @@ func _on_speed_changed(d: Dictionary) -> void:
 
 ## A COS's HP (0x3057's flag 1): its owner's windows.
 func _on_cos_hp(uid: int, hp: int) -> void:
+	if hp <= 0:
+		var key := _fx_owner_key(uid, SkillNet.OWNER_COS)
+		if _abnormal_states.has(key):
+			_drop_state_look(key, _cos_bodies.get(uid))
+			_abnormal_states.erase(key)
 	# Round 805's QA reads a pet potion's heal off this line.
 	if NetClient.cos_own.has(uid):
 		print("World3D: own COS %d HP %d" % [uid, hp])

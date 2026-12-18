@@ -11,10 +11,25 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
-// MEASURED: both offensive birds have 933 ms attack clips. OURS: the
-// dive reaches the target at the midpoint. The independent attack clock
-// starts on takeoff, so flight time never lengthens the interval.
-const hawkContact = 933 * time.Millisecond / 2
+// A summon follows the object marked by its owner. READ 0x582750
+// requires a living character object, excluding fortress structures
+// (slots 0x18, 0x3e0, 0xf8). A COS has its own UID and defence, but its
+// owner's PvP relation. Check both before announcing a dive and on impact.
+func hawkPlayerTarget(ctx context.Context, d combatDeps, caster world.Entity, target int64, ref *refdata.Skill) (pvpTarget, bool) {
+	kind := PvPTargetCharacter
+	if isCOSUID(target) {
+		kind = PvPTargetCOS
+	}
+	t, ok := resolvePvPTarget(d.hub, caster, kind, target)
+	if !ok || t.owner.CharacterID == caster.CharacterID || t.downRefuses(ref) {
+		return pvpTarget{}, false
+	}
+	_, _, allowed := delayedOpponents(ctx, d, caster.CharacterID, t.owner.CharacterID)
+	if !allowed || !pvpInReach(ctx, d, caster, t, 0) {
+		return pvpTarget{}, false
+	}
+	return t, true
+}
 
 // Only direct swings and skill primaries mark the target (0x582750).
 // OURS: one timer per active attacker with pending work, instead of polling
@@ -44,29 +59,33 @@ func queueHawk(d combatDeps, owner world.Entity, target int64, player, alive boo
 		}
 		msg := SkillCast{CasterID: id, CasterKind: OwnerCharacter, SkillID: ref.ID, CastID: nextCastID(), Phase: CastPhaseSummon, TargetType: TargetEntity, TargetID: victim}
 		var arrival uint64
+		var ownerID int64
 		if pvp {
-			t, in := resolvePvPTarget(d.hub, caster, PvPTargetCharacter, victim)
-			if !in || t.owner.Life != world.LifeAlive {
+			t, in := hawkPlayerTarget(context.Background(), d, caster, victim, ref)
+			if !in {
 				return
 			}
-			arrival = t.owner.Arrival
-			msg.TargetType = TargetCharacter
+			ownerID, arrival = t.owner.CharacterID, t.owner.Arrival
+			if t.cos == nil {
+				msg.TargetType = TargetCharacter
+			}
 		} else if m, in := d.monsters.Get(victim); !in || m.Zone != caster.Zone || m.HP <= 0 {
 			return
 		}
-		sendCast(zoneOf(d.hub, id), msg)
-		time.AfterFunc(hawkContact, func() {
-			current, in := d.hub.EntityByCharacterID(id)
-			if !in || current.Life != world.LifeAlive || current.Zone != owner.Zone || current.Arrival != owner.Arrival || !hasBuffToken(id, token) {
+		// READ 0x582750 stamps the attack and settles its damage in this
+		// same update. The flight and contact event belong to the client.
+		// A dismissal before launch still cancels the queued attack.
+		current, in := d.hub.EntityByCharacterID(id)
+		if !in || current.Life != world.LifeAlive || current.Zone != owner.Zone || current.Arrival != owner.Arrival || !hasBuffToken(id, token) {
+			return
+		}
+		if pvp {
+			if e, in := d.hub.EntityByCharacterID(ownerID); !in || e.Arrival != arrival {
 				return
 			}
-			if pvp {
-				if e, in := d.hub.EntityByCharacterID(victim); !in || e.Arrival != arrival {
-					return
-				}
-			}
-			hawkStrike(d, current, ref, victim, pvp, msg.CastID)
-		})
+		}
+		sendCast(zoneOf(d.hub, id), msg)
+		hawkStrike(d, current, ref, victim, pvp, msg.CastID)
 	})
 }
 
@@ -106,9 +125,23 @@ func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target in
 		return
 	}
 	if player {
-		t, ok := resolvePvPTarget(d.hub, caster, PvPTargetCharacter, target)
-		_, _, allowed := delayedOpponents(ctx, d, id, target)
-		if !ok || !allowed || t.downRefuses(ref) || !pvpInReach(ctx, d, caster, t, 0) {
+		t, ok := hawkPlayerTarget(ctx, d, caster, target, ref)
+		if !ok {
+			return
+		}
+		if t.cos != nil {
+			// The same COS mitigation as pvpStrike. Never borrow the
+			// owner's equipment, buffs, absorption or HP.
+			cosWorld.mu.Lock()
+			r := t.cos.row
+			live := cosWorld.byUID[t.uid] == t.cos && !t.cos.dead && t.cos.rec.HP > 0
+			cosWorld.mu.Unlock()
+			if !live {
+				return
+			}
+			armor := hawkDefence{flat: r.Defense(), pct: float64(r.Level), factor: 1}
+			dmg := hawkDamage(ref, armor, armor, 1)
+			pvpApply(ctx, d, caster, t, []pvpHit{{damage: dmg, independent: true, hawk: true}})
 			return
 		}
 		def, err := d.chars.GetByID(ctx, target)
@@ -137,7 +170,7 @@ func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target in
 			mag.factor = buffFactor(target, buff.ParamDefenderMult+2) * absorb
 		}
 		dmg := hawkDamage(ref, phys, mag, statusFX.takenFactor(target))
-		pvpApply(ctx, d, caster, t, []pvpHit{{damage: dmg, independent: true}})
+		pvpApply(ctx, d, caster, t, []pvpHit{{damage: dmg, independent: true, hawk: true}})
 		return
 	}
 	m, ok := d.monsters.Get(target)

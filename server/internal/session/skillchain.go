@@ -192,6 +192,9 @@ func playChain(sess *gateway.Session, d combatDeps, casterID, target int64, head
 // skillInReach's approach band (combat.ApproachBand on the link's Range, or
 // the weapon's) from where the caster stands now to where the monster is.
 func chainLinkInReach(ctx context.Context, d combatDeps, casterID int64, caster world.Entity, m combat.Monster, link *refdata.Skill) bool {
+	if requiresKnockdown(link) {
+		return knockedDown(m.ID, time.Now()) && downAttackInReach(caster.Pos, m.X, m.Z, m.BCRadius)
+	}
 	dist := math.Hypot(caster.Pos.X-m.X, caster.Pos.Z-m.Z)
 	weapon := equippedWeaponRange(ctx, casterID, d.eq, d.items)
 	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius,

@@ -61,9 +61,6 @@ func TestHawk988Hit(t *testing.T) {
 	if err != nil || start.Phase != CastPhaseSummon || start.Action != nil || start.TargetID != p {
 		t.Fatalf("takeoff %+v %v", start, err)
 	}
-	if m, _ := w.monsters.Get(p); m.HP != int(ar.MonsterRemainingHP) {
-		t.Fatal("landed at takeoff")
-	}
 	hit, err := DecodeSkillCast(w.next(t, OpSkillCast).Data)
 	if err == nil && start.CastID != hit.CastID {
 		t.Fatal("lost flight id")
@@ -156,24 +153,20 @@ func TestHawk988PvP(t *testing.T) {
 				break
 			}
 		}
-		if c.expect(t, OpPlayerStruck).Data[13]&16 == 0 {
-			t.Fatal("hawk strike would replay the owner's swing")
+		if c.expect(t, OpPlayerStruck).Data[13]&48 != 48 {
+			t.Fatal("hawk strike needs both independent and hawk flags")
 		}
 	}
 }
 
-func TestHawk988CancelInFlight(t *testing.T) {
+func TestHawk988CancelBeforeLaunch(t *testing.T) {
 	row := testHawk988()
 	w := startR785World(t, row)
 	w.cast(t, &UseSkillRequest{SkillID: row.ID, TargetType: TargetNone, HasTargetType: true})
 	id := w.spawn(8, 0, 100000)
 	ar := w.cast(t, &UseSkillRequest{SkillID: r785AoE, TargetMonsterID: id})
-	start, err := DecodeSkillCast(w.next(t, OpSkillCast).Data)
-	if err != nil || start.Phase != CastPhaseSummon || start.Action != nil {
-		t.Fatal(start, err)
-	}
 	buffBooks.EndAll(w.aria)
-	time.Sleep(hawkContact + 2*buffPoll)
+	time.Sleep(2 * buffPoll)
 	if m, _ := w.monsters.Get(id); m.HP != int(ar.MonsterRemainingHP) {
 		t.Fatal("dismissed hawk still hit")
 	}

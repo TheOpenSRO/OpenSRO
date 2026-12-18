@@ -312,11 +312,15 @@ func (s *statusRuntime) applyToCharacter(ctx context.Context, d strikeDeps, mons
 // Player spells use the same resist and replacement rules as monster
 // blows. A pet does not share its owner's abnormal states.
 func playerStates(ctx context.Context, d combatDeps, id int64, t pvpTarget, row *refdata.Skill) {
-	if t.cos != nil || row == nil || row.StatusParams == "" || t.char == id {
+	if row == nil || row.StatusParams == "" || t.char == id {
 		return
 	}
 	caster, in := d.hub.EntityByCharacterID(id)
 	if !in || caster.Life != world.LifeAlive || caster.Zone != t.owner.Zone {
+		return
+	}
+	if t.cos != nil {
+		stunPet(id, t.cos, row, time.Now())
 		return
 	}
 	sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}

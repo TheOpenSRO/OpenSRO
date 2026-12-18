@@ -192,16 +192,31 @@ func WeaponMagicBounds(item *refdata.Item, inst Instance) (float64, float64) {
 	if item == nil {
 		return 0, 0
 	}
-	stat := func(lo, hi float64, group int) float64 {
-		if !inst.Tracked || hi <= lo {
-			return lo
-		}
-		return durability.WhiteStat(lo, hi, inst.Variance, group)
+	return weaponBounds(item.MagAttackMin, item.MagAttackMinHi, item.MagAttackMax, item.MagAttackMaxHi,
+		item.PlusIncMagAtk, inst, durability.WeaponMagDamageGroup)
+}
+
+// WeaponPhysicalBounds is the unrounded pair before STR reinforcement
+// used by both physical attack damage and weapon-scaled threat.
+func WeaponPhysicalBounds(item *refdata.Item, inst Instance) (float64, float64) {
+	if item == nil {
+		return 0, 0
 	}
-	plus := float64(inst.Plus)
-	magMin := stat(item.MagAttackMin, item.MagAttackMinHi, durability.WeaponMagDamageGroup) + item.PlusIncMagAtk*plus
-	magMax := stat(item.MagAttackMax, item.MagAttackMaxHi, durability.WeaponMagDamageGroup) + item.PlusIncMagAtk*plus
-	return magMin, magMax
+	return weaponBounds(item.PhysAttackMin, item.PhysAttackMinHi, item.PhysAttackMax, item.PhysAttackMaxHi,
+		item.PlusIncPhysAtk, inst, durability.WeaponPhysDamageGroup)
+}
+
+func weaponBounds(lo, loHi, hi, hiHi, inc float64, inst Instance, group int) (float64, float64) {
+	if inst.Tracked {
+		if loHi > lo {
+			lo = durability.WhiteStat(lo, loHi, inst.Variance, group)
+		}
+		if hiHi > hi {
+			hi = durability.WhiteStat(hi, hiHi, inst.Variance, group)
+		}
+	}
+	plus := float64(inst.Plus) * inc
+	return lo + plus, hi + plus
 }
 
 func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackType) (min, max int) {
@@ -219,9 +234,7 @@ func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackTy
 	// Char_BuildAggregateStats 0x495d60: field = L + q*(U-L) + Inc*plus, a
 	// float). The reinforce pairs below take no plus term (their increments
 	// are a synthesized 0).
-	plus := float64(inst.Plus)
-	physMin := stat(item.PhysAttackMin, item.PhysAttackMinHi, durability.WeaponPhysDamageGroup) + item.PlusIncPhysAtk*plus
-	physMax := stat(item.PhysAttackMax, item.PhysAttackMaxHi, durability.WeaponPhysDamageGroup) + item.PlusIncPhysAtk*plus
+	physMin, physMax := WeaponPhysicalBounds(item, inst)
 	magMin, magMax := WeaponMagicBounds(item, inst)
 	rPhysMin := stat(item.ReinforcePhysMin, item.ReinforcePhysMinHi, durability.WeaponPhysReinforceGroup)
 	rPhysMax := stat(item.ReinforcePhysMax, item.ReinforcePhysMaxHi, durability.WeaponPhysReinforceGroup)

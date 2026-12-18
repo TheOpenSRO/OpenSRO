@@ -17,6 +17,7 @@ func _check(cond: bool, msg: String) -> void:
 func _initialize() -> void:
 	_test_plan()
 	_test_timeline()
+	_test_late_key()
 	_test_wait_hold()
 	_test_no_clips()
 	_test_hits()
@@ -66,6 +67,16 @@ func _kinds(actions: Array) -> Array:
 	return out
 
 ## The phases on the clips' own time, the groups on their events.
+func _test_late_key() -> void:
+	var info := func(_t: int) -> Dictionary: return {"ms": 733, "events": [62, 1013]}
+	var plan := SkillDeco.plan({"group": "bow", "shot": [26]}, 0)
+	var d := SkillDeco.new(9, plan, info, 0, -1)
+	d.tick(0)
+	_check(d.tick(261).is_empty(), "the weapon's first key waits through its 200 ms fade-in")
+	var actions := _kinds(d.tick(1400))
+	_check(actions.count("group:2:1") == 1 and not actions.has("group:2:2") and actions.has("end"),
+		"a long frame fires the valid key once and cannot fire an event past the clip end")
+
 func _test_timeline() -> void:
 	var D: GDScript = load("res://scripts/effects/skill_deco.gd")
 	if D == null:

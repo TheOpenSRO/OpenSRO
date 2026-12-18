@@ -33,6 +33,9 @@ func _bytes(a: Array) -> PackedByteArray:
 	return out
 
 func _init() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
 	var exists := ResourceLoader.exists(STATUS_PATH)
 	_check(exists, "status_net.gd exists (the 0x3057 abnormal-state decoder)")
 	var S = load(STATUS_PATH) if exists else null
@@ -44,6 +47,18 @@ func _init() -> void:
 		_check(st.mask == 0x4010, "mask 0x4010 (got 0x%x)" % st.mask)
 		_check(st.levels.size() == 1 and int(st.levels.get(14, -1)) == 3,
 			"one level byte, for stun (bit 14), none for poison (bit 4) -- 0x9d2220's 0x17fefc0")
+		var pet := _bytes([2, 1, 0, 0, 0x7e, 0, 0, 0, 0, 0, 0, 4, 0, 0x40, 0, 0, 3])
+		var ps = S.decode_object_status(pet)
+		_check(ps.error == "" and ps.owner_kind == SkillNet.OWNER_COS and ps.owner_id == 0x7e000001
+			and ps.mask == 0x4000 and int(ps.levels.get(14, -1)) == 3, "COS stun carries the pet uid and level")
+		var world = load("res://scripts/World3D.gd").new()
+		var body := Node3D.new()
+		world._cos_bodies[ps.owner_id] = body
+		var key: String = world._fx_owner_key(ps.owner_id, ps.owner_kind)
+		_check(key == "cos:%d" % ps.owner_id and world._state_body_of(key) == body,
+			"a stunned pet uses its own effect body")
+		world.free()
+		body.free()
 		# Every elemental bit carries none, every other applied one does.
 		var lv_bits := int(S.LEVEL_BITS)
 		_check(lv_bits == 0x17fefc0, "LEVEL_BITS is 0x9d2220's 0x17fefc0")

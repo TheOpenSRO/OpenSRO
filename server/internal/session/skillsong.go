@@ -1,10 +1,37 @@
 package session
 
 import (
+	"time"
+
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"time"
 )
+
+// READ 0x58dff4..0x58e005 and 0x5843df..0x584402: a dance checks
+// the performer's music bit before casting and again while active.
+// Listener copies of a dance do not check their own books.
+const musicRefusal = "UIIT_STT_SKILL_USE_FAIL_MUSICAL_RANGE"
+
+func danceNeedsMusic(row *refdata.Skill) bool {
+	return row.HasParams() && row.Runs().Value("reqc", 0)&0x20 != 0
+}
+
+// The bit is set by class 1 in any byte of scls (0x58429c, 0x59de00).
+// Read active records so a cancelled song cannot leave the bit set.
+func hasMusic(id int64) bool {
+	for _, rec := range buffBooks.Active(id) {
+		if !rec.Efr2 {
+			continue
+		}
+		v := uint32(rowOf(false, id, rec.SkillID).Runs().Value("scls", 0))
+		for ; v != 0; v >>= 8 {
+			if byte(v) == 1 {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // Timed movement songs choose the party once. Toggle songs follow the
 // performer, so their listeners must be reconciled throughout the cast.
@@ -84,6 +111,18 @@ func (s *performance) update(d combatDeps, now time.Time) bool {
 	id := s.caster.CharacterID
 	caster, ok := d.hub.EntityByCharacterID(id)
 	playing := ok && caster.Arrival == s.caster.Arrival && caster.Life == world.LifeAlive && hasBuffToken(id, s.token)
+	if playing && danceNeedsMusic(s.ref) {
+		l := buffLock(id)
+		l.Lock()
+		if !hasMusic(id) {
+			ended, sp := buffBooks.EndToken(id, s.token)
+			if len(ended) > 0 {
+				broadcastBuffEnd(zoneOf(d.hub, id), id, ended, sp)
+			}
+			playing = false // clear listener copies in this same update
+		}
+		l.Unlock()
+	}
 	near := map[int64]bool{}
 	if playing {
 		if p, in := d.parties.Get(id); in {

@@ -35,6 +35,7 @@ const OP_SKILL_CAST := 0x00FA     # server -> client (the zone, not the caster)
 ## follow-up): whose id ownerId is.
 const OWNER_CHARACTER := 0
 const OWNER_MONSTER := 1
+const OWNER_COS := 2
 
 ## OpUseSkill's targetType suffix (round 617, §4.0 of the contract): what the
 ## cast is aimed at. 0 nothing / the caster itself, 1 an entity (the

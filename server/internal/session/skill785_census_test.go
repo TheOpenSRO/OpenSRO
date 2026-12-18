@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
@@ -96,16 +97,28 @@ func TestR785EveryPlayerAttackRow(t *testing.T) {
 		}
 		chars.SetGender(ctx, c.ID, gender)
 		chars.SetLeveling(ctx, c.ID, 100, 0, 0, 500, 500)
-		items := stubCombatItems{}
+		items := ammo838Items()
 		inv := inventory.NewMemStore(items)
 		eq := equipment.NewMemStore(inv)
 		skills := skill.NewMemStore()
 		var mine []refdata.Skill
+		ammo := int64(ammo838Arrow)
+		if eu {
+			ammo = ammo838Bolt
+		}
+		count := 0
 		for _, r := range attack {
 			if strings.HasPrefix(r.BasicCode, "SKILL_EU_") == eu {
 				mine = append(mine, r)
+				count += ammoSpend(&r)
 				skills.Learn(ctx, c.ID, r.ID)
 			}
+		}
+		// Supply a quiver for every ranged row, including multi-hit casts.
+		if count > 0 {
+			items[ammo].MaxStack = count
+			kit := ammo838World{healWorld: healWorld{aria: c.ID}, inv: inv, eq: eq}
+			kit.wear(t, ammo, count)
 		}
 		hub := world.NewHub()
 		monsters := combat.NewHub()
@@ -132,6 +145,9 @@ func TestR785EveryPlayerAttackRow(t *testing.T) {
 			me, _ = hub.EntityByCharacterID(c.ID) // a sprint or a knock may have moved things
 			p := monsters.Spawn(me.Zone, "Dummy", me.Pos.X+2, me.Pos.Y, me.Pos.Z, 10000000, 0, 0, 0)
 			n := monsters.Spawn(me.Zone, "Dummy", me.Pos.X+5, me.Pos.Y, me.Pos.Z+3, 10000000, 0, 0, 0)
+			if requiresKnockdown(&r) {
+				setKnock(p.ID, knockState{down: true, until: time.Now().Add(5 * time.Second)})
+			}
 			mp.Refill(c.ID, 1000000)
 			w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: r.ID, TargetMonsterID: p.ID}).Encode())
 			ar, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
@@ -139,6 +155,8 @@ func TestR785EveryPlayerAttackRow(t *testing.T) {
 				t.Fatalf("row %d %s: %v", r.ID, r.BasicCode, err)
 			}
 			pm, pok := monsters.Get(p.ID)
+			forgetKnock(p.ID)
+			forgetKnock(n.ID)
 			monsters.Remove(p.ID)
 			monsters.Remove(n.ID)
 			if ar.Error == "target not found" && refused[ar.Error] == 0 {
