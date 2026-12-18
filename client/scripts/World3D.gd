@@ -1390,6 +1390,14 @@ func _other_look(character_id: int) -> CharacterLook:
 		_other_looks[character_id] = look
 	return look
 
+## A Rogue takes only the public model and clothes. Keep equipment updates,
+## identity, job and combat data on the real player during the disguise.
+func _visible_look(uid: int, base_look: CharacterLook) -> CharacterLook:
+	var snap := NetClient.buff_roster.disguise_of(uid)
+	if snap == null:
+		return base_look
+	return CharacterLook.from_spawn(snap, _body_key_for(snap.ref_obj_id, snap.gender))
+
 ## Another player's worn map (slot -> the drawn RefItemID), {} when unknown.
 func _other_worn(character_id: int) -> Dictionary:
 	var look: CharacterLook = _other_looks.get(character_id)
@@ -13960,6 +13968,10 @@ func _apply_player_equipment_visual(equipped: Dictionary) -> void:
 	look.scale = scale
 	look.body = body
 	_player_look_last = look
+	look = _visible_look(_own_id(), look)
+	body = look.body
+	scale = look.scale
+	equipped = look.worn
 
 	# Worth a log line: "the character renders bare" has had two different
 	# causes so far -- the server not dressing them, and the client not
@@ -16192,6 +16204,9 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 	var dmg := result.monster_damage
 	var crit := result.player_critical
 	var killed := result.monster_died
+	# The knock arrived in OpPlayerStruck. A hit clip would hide the fall.
+	var fell := bool(t.get("fell", false))
+	t.erase("fell")
 	_after(lands_after, func() -> void:
 		var b = body_ref.get_ref() if body_ref != null else null
 		if b == null or not is_instance_valid(b):
@@ -16205,12 +16220,12 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 			# Round 909: the killing blow fells them (the death bit's state
 			# 1, FUN_00a49290) -- the winner sees the body go down.
 			_fall_other(id, "this player's killing blow")
-		else:
+		elif not fell:
 			_play_other_hit(id))
 
 ## OpPlayerStruck (round 802): a blow on a player or a COS in the zone. This
 ## player's own blows are drawn by their result (_on_pvp_result); its copy
-## only paints the target window. A blow on this player: the HUD's HP, the
+## also paints the target window and applies a knock. A blow on this player: the HUD's HP, the
 ## hit reaction, and a death's line and dead state. On another: its number,
 ## its reaction, and the striker's swing (OURS: no swing message exists;
 ## the striker's attack clip once).
@@ -16223,7 +16238,13 @@ func _on_player_struck(d: Dictionary) -> void:
 		_set_target_hp(int(d["hp"]), int(d["max_hp"]))
 	if bool(d["died"]):
 		_cos_targets_died(JobPvpNet.TARGET_COS if on_cos else JobPvpNet.TARGET_CHARACTER, target)
+	var k: CombatNet.StrikeKnock = d.get("knock")
+	var fell := k != null and k.kind == PlayerKnock.KIND_KNOCKDOWN
 	if mine:
+		if k != null:
+			_apply_player_knock(k, _other_by_uid(target), false, "player %d" % attacker, int(d["hold_ms"]))
+			if fell and int(_pvp_last.get("id", -1)) == target:
+				_pvp_last["fell"] = true
 		return
 	# Round 899: a pet's blow names the pet (cospvp.go): it swings.
 	if _cos_bodies.has(attacker):
@@ -16254,8 +16275,10 @@ func _on_player_struck(d: Dictionary) -> void:
 			_combat_line = _death_line(int(d["exp_lost"]))
 			if MonsterStrikes.leaves_dead(true, int(d["hp"])):
 				_enter_dead_state(int(d["exp_lost"]))
-		if int(d["damage"]) > 0 or _player_dead:
+		if (int(d["damage"]) > 0 or _player_dead) and not fell:
 			_play_player_struck()
+		if k != null:
+			_apply_player_knock(k, _own_id(), true, "player %d" % attacker, int(d["hold_ms"]))
 		return
 	if on_cos:
 		var cb: Node3D = _cos_bodies.get(target)
@@ -16273,8 +16296,10 @@ func _on_player_struck(d: Dictionary) -> void:
 	if bool(d["died"]):
 		# Round 909: the killing blow fells them.
 		_fall_other(victim, "player %d's killing blow" % attacker)
-	elif int(d["damage"]) > 0:
+	elif int(d["damage"]) > 0 and not fell:
 		_play_other_hit(victim)
+	if k != null:
+		_apply_player_knock(k, victim, false, "player %d" % attacker, int(d["hold_ms"]))
 
 ## 0x34D5 (UI_SAFETRADE c:0x891080): the board's safe-trade entry up or
 ## down, the grant's banner, the limit's system line.
@@ -26560,10 +26585,11 @@ func _other_template_ready(character_id: int) -> bool:
 	if args == null or not is_instance_valid(node):
 		return true
 	var kind: String = (args as Dictionary).get("kind", "")
-	var look := _other_look(character_id)
+	var look := _visible_look(character_id, _other_look(character_id))
+	var visible_body := look.body if look.body != "" else String((node as Node).get_meta("body", ""))
 	if kind == "":
 		# Round 843: a model switcher's own ids make another kind.
-		kind = look.kind(String((node as Node).get_meta("body", "")))
+		kind = look.kind(visible_body)
 		args["kind"] = kind
 	# Round 762: the kind's own state, looked at again only when something
 	# it can use arrived (CharacterAppearance.kind_ready); its spec worked out
@@ -26572,7 +26598,7 @@ func _other_template_ready(character_id: int) -> bool:
 	if state >= 0:
 		return state == 1
 	var kt := Time.get_ticks_usec() if FrameSplit.on else 0
-	var ref := _other_build_ref(String((node as Node).get_meta("body", "")))
+	var ref := _other_build_ref(visible_body)
 	if ref < 0:
 		return true
 	var ok := _appearance.kind_ready_look(kind, look, ref, _item_drawable)
@@ -26642,7 +26668,9 @@ func _ghost_other_now(character_id: int) -> void:
 	var body := String(node.get_meta("body", ""))
 	if _body_assets(body).is_empty():
 		body = String(GENDER_BODY_CODE[DEFAULT_GENDER])
-	var look := _other_look(character_id)
+	var look := _visible_look(character_id, _other_look(character_id))
+	if look.body != "":
+		body = look.body
 	var ref := _other_build_ref(body)
 	if ref < 0:
 		if old == null:
@@ -27214,10 +27242,10 @@ func _dress_other(character_id: int) -> void:
 	var page_held := ghost != null and _crowd_gpu.is_held(node)
 	var held_ghost := node.has_meta(GHOST_HOLDER_META)
 	node.remove_meta(GHOST_HOLDER_META)
-	var look := _other_look(character_id)
+	var look := _visible_look(character_id, _other_look(character_id))
 	var equipped: Dictionary = look.worn
 	var scale: int = look.scale
-	var body := String(node.get_meta("body", ""))
+	var body := look.body if look.body != "" else String(node.get_meta("body", ""))
 	var char_name := String(node.get_meta("character_name", ""))
 	# QA (round 748): where a slow dressing goes (FrameSplit's probe only).
 	var dt := DressTimer.new() if FrameSplit.on else null
@@ -27648,9 +27676,9 @@ func _redress_other(character_id: int) -> void:
 	var gait: Dictionary = _other_gaits.get(character_id, {})
 	if node == null or not is_instance_valid(node) or gait.is_empty():
 		return
-	var look := _other_look(character_id)
+	var look := _visible_look(character_id, _other_look(character_id))
 	var equipped: Dictionary = look.worn
-	var body := String(gait.get("body", node.get_meta("body", "")))
+	var body := look.body if look.body != "" else String(node.get_meta("body", ""))
 	var scale := look.scale
 	var skeleton := _build_assembled_character(look, body)
 	if skeleton == null:
@@ -34144,6 +34172,7 @@ func _forget_monster(monster_id: int, fade: bool = false) -> void:
 	_monster_build_queued.erase(monster_id)
 	_monster_server_pos.erase(monster_id)
 	_monster_swing_until.erase(monster_id)
+	_monster_hit_at.erase(monster_id)
 
 ## A body leaving the world fades out (round 677, AppearFade.Fades.start_out;
 ## READ: a despawn makes a 1.5 s CIDecoDisappear, docs/protocol/appear_fade.md)
@@ -35857,7 +35886,7 @@ func _on_monster_attacked(attacked: CombatNet.MonsterAttacked) -> void:
 		_draw_monster_strike_on_cos(attacked)
 		return
 	var claim := MonsterStrikes.CLAIM_NONE
-	if not _other_bodies.has(attacked.target_character_id):
+	if not attacked.secondary and not _other_bodies.has(attacked.target_character_id):
 		claim = MonsterStrikes.claim(_strike_waits, attacked)
 	# A blow with no counter result to pair with -- the monster's own swing,
 	# from a server with -monster-battle (round 546) -- is this player's when
@@ -36012,6 +36041,7 @@ func _play_player_struck() -> void:
 ## Monsters use the crowd animation path. Keep their existing swing
 ## guard (round 785), independent of the player's mixer.
 var _monster_swing_until: Dictionary = {}
+var _monster_hit_at: Dictionary = {}
 
 func _swing_runs(until: int) -> bool:
 	return Time.get_ticks_msec() < until
@@ -36174,6 +36204,11 @@ func _on_revive_result(result: WorldNet.ReviveResult) -> void:
 ## of _draw_monster_strike for a blow on a COS.
 func _play_monster_swing(attacked: CombatNet.MonsterAttacked, target: Node3D) -> float:
 	var monster := attacked.monster_id
+	# Extra victims arrive in order after the primary. Use its hit event,
+	# preserving the original swing, sounds and facing. A distant chain
+	# with no visible caster lands immediately.
+	if attacked.secondary:
+		return maxi(0, int(_monster_hit_at.get(monster, 0)) - Time.get_ticks_msec()) / 1000.0
 	var strike_after := 0.0
 	var body = _monster_bodies.get(monster)
 	if body != null and is_instance_valid(body) and not _dying_until.has(monster):
@@ -36191,6 +36226,7 @@ func _play_monster_swing(attacked: CombatNet.MonsterAttacked, target: Node3D) ->
 		var clip_seconds := _play_monster_action(monster, clip_type, false, MONSTER_SWING_LEAD)
 		_monster_swing_until[monster] = Time.get_ticks_msec() + int(clip_seconds * 1000.0)
 		strike_after = _monster_strike_seconds(monster, clip_type)
+		_monster_hit_at[monster] = Time.get_ticks_msec() + roundi(strike_after * 1000.0)
 		# Round 809: the swing is a skill decoration, as every cast is (READ,
 		# FUN_00a54f00 from 0xB070 -- the monster's swing is that message,
 		# combat_presentation.md): its SHOT effect groups fire at the clip's
@@ -38628,13 +38664,13 @@ func _active_spirit(uid: int) -> String:
 			return code
 	return ""
 
-func _refresh_spirit(uid: int) -> void:
+func _refresh_spirit(uid: int, outfit_changed: bool = false) -> void:
 	var own := uid == _own_id()
 	var look: CharacterLook = _player_look_last if own else _other_looks.get(uid)
 	if look == null:
 		return
 	var skill := _active_spirit(uid)
-	if skill == look.spirit_skill:
+	if not outfit_changed and skill == look.spirit_skill:
 		return
 	if own:
 		_apply_player_equipment_visual(_player_equipped_last)
@@ -38654,7 +38690,7 @@ func _on_buff_started(start: SkillNet.BuffStart) -> void:
 		_note_other_speed(start.owner_id, start.run_speed)
 	_target_buff_book.start(_fx_owner_key(start.owner_id, start.owner_kind), start.token, start.skill_id)
 	if start.owner_kind == SkillNet.OWNER_CHARACTER:
-		_refresh_spirit(start.owner_id)
+		_refresh_spirit(start.owner_id, start.disguise != null)
 	_fx_on_buff_started(start)
 
 ## Buffs ended (OpBuffEnd, round 617): this player's run speed, as for a start.
@@ -38670,7 +38706,7 @@ func _on_buff_ended(ended: SkillNet.BuffEnd) -> void:
 	_target_buff_book.end(_fx_owner_key(ended.owner_id, ended.owner_kind), ended.tokens)
 	_fx_on_buff_ended(ended)
 	if ended.owner_kind == SkillNet.OWNER_CHARACTER:
-		_refresh_spirit(ended.owner_id)
+		_refresh_spirit(ended.owner_id, ended.disguise_ended)
 
 ## OpSelfId arrived (round 617's review): this player's own id, for the buff
 ## and move handlers and the sit state alike.
@@ -44631,8 +44667,11 @@ static func _knock_clip_name(clip: BanReader.ParsedAnimation) -> String:
 ## lock); a knockdown puts it there, lays it down -- 62 over the lying loop 63
 ## -- and stands it up on the client's own timer (_step_player_knocks).
 func _land_player_knock(attacked: CombatNet.MonsterAttacked, on_self: bool) -> void:
-	var k: CombatNet.StrikeKnock = attacked.knock
-	var id := _own_id() if on_self else attacked.target_character_id
+	_apply_player_knock(attacked.knock, _own_id() if on_self else attacked.target_character_id, on_self,
+		"monster %d" % attacked.monster_id, PlayerKnock.KO_RECOVER_MS + PlayerKnock.STAND_SLACK_MS, attacked.monster_id)
+
+## Both PvP and monster hits share the same body, slide, fall and stand-up.
+func _apply_player_knock(k: CombatNet.StrikeKnock, id: int, on_self: bool, source: String, hold_ms: int, probe_monster := -1) -> void:
 	var found = player if on_self else _other_bodies.get(id)
 	if k == null or found == null or not is_instance_valid(found):
 		return
@@ -44641,7 +44680,7 @@ func _land_player_knock(attacked: CombatNet.MonsterAttacked, on_self: bool) -> v
 	var to := _region_point_world(k.region, k.point, from.y)
 	var who := "the player" if on_self else "character %d" % id
 	var tag := ""
-	if on_self and _qa_knock_probe:
+	if on_self and _qa_knock_probe and probe_monster >= 0:
 		_qa_knock_n += 1
 		tag = "k%d_%s" % [_qa_knock_n, "back" if k.kind == PlayerKnock.KIND_KNOCKBACK else "down"]
 		_qa_knock_snap(tag + "_0before")
@@ -44659,10 +44698,10 @@ func _land_player_knock(attacked: CombatNet.MonsterAttacked, on_self: bool) -> v
 			_other_legs.erase(id)
 		_start_skill_slide(body, to, KNOCKBACK_SPEED, 0.0, "knockback",
 			_settle_pushed_player.bind(to) if on_self else _other_knocked_back.bind(id, body, to))
-		print("KNOCK back %s by monster %d: from (%.1f, %.1f) to (%.1f, %.1f), sliding at %.0f u/s" % [who,
-			attacked.monster_id, from.x, from.z, to.x, to.z, KNOCKBACK_SPEED])
+		print("KNOCK back %s by %s: from (%.1f, %.1f) to (%.1f, %.1f), sliding at %.0f u/s" % [who,
+			source, from.x, from.z, to.x, to.z, KNOCKBACK_SPEED])
 		return
-	if not _knock.knock_down(id, Time.get_ticks_msec()):
+	if not _knock.knock_down(id, Time.get_ticks_msec(), hold_ms):
 		return
 	# A slide still running (an earlier knockback) ends where it is.
 	if _skill_slides.has(body.get_instance_id()):
@@ -44673,9 +44712,9 @@ func _land_player_knock(attacked: CombatNet.MonsterAttacked, on_self: bool) -> v
 		_put_other_down(id, to)
 	var fall := _knock_clip(id, on_self, PlayerKnock.ANI_DOWN)
 	var lying := _knock_clip(id, on_self, PlayerKnock.ANI_DOWN_RM)
-	print("KNOCK down %s by monster %d: put from (%.1f, %.1f) to (%.1f, %.1f); clip %d %s over the lying loop %d %s; stand-up in %d ms" % [
-		who, attacked.monster_id, from.x, from.z, to.x, to.z, PlayerKnock.ANI_DOWN, _knock_clip_name(fall),
-		PlayerKnock.ANI_DOWN_RM, _knock_clip_name(lying), PlayerKnock.KO_RECOVER_MS + PlayerKnock.STAND_SLACK_MS])
+	print("KNOCK down %s by %s: put from (%.1f, %.1f) to (%.1f, %.1f); clip %d %s over the lying loop %d %s; stand-up in %d ms" % [
+		who, source, from.x, from.z, to.x, to.z, PlayerKnock.ANI_DOWN, _knock_clip_name(fall),
+		PlayerKnock.ANI_DOWN_RM, _knock_clip_name(lying), hold_ms])
 	if on_self:
 		if fall != null:
 			_play_player_once(fall)
@@ -44685,7 +44724,7 @@ func _land_player_knock(attacked: CombatNet.MonsterAttacked, on_self: bool) -> v
 			_play_once(_other_gaits[id]["skeleton"], fall)
 	if tag != "":
 		_after(0.4, _qa_knock_snap.bind(tag + "_1fall"))
-		_after(1.0, _qa_knock_try.bind(attacked.monster_id))
+		_after(1.0, _qa_knock_try.bind(probe_monster))
 		_after(2.2, _qa_knock_snap.bind(tag + "_2lying"))
 		_after(3.8, _qa_knock_snap.bind(tag + "_3up"))
 		_after(5.0, _qa_knock_snap.bind(tag + "_4stood"))

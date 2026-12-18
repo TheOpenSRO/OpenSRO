@@ -27,19 +27,33 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 const (
-	skPartyBuff = 8101 // SYNTHETIC id; the MEASURED shape of 20 retail rows: kind 3, TR 1, Party only (no Self, no Ally)
-	skAllyBuff  = 8102 // SYNTHETIC id; the MEASURED shape of 72 retail rows: kind 3, TR 1, Ally + Party (no Self)
-	skAllyBuff2 = 8103 // SYNTHETIC: skAllyBuff's level 2, the same group
+	skCopyLook  = 985001 // synthetic Rogue copy
+	skIllusion  = 985002 // synthetic Warlock self buff
+	skPartyBuff = 8101   // SYNTHETIC id; the MEASURED shape of 20 retail rows: kind 3, TR 1, Party only (no Self, no Ally)
+	skAllyBuff  = 8102   // SYNTHETIC id; the MEASURED shape of 72 retail rows: kind 3, TR 1, Ally + Party (no Self)
+	skAllyBuff2 = 8103   // SYNTHETIC: skAllyBuff's level 2, the same group
 )
 
-type friendSkillRef struct{}
+type friendSkillRef struct{ extra map[int64]*refdata.Skill }
 
-func (friendSkillRef) GetSkill(ctx context.Context, id int64) (*refdata.Skill, error) {
+func (f friendSkillRef) GetSkill(ctx context.Context, id int64) (*refdata.Skill, error) {
+	if s := f.extra[id]; s != nil {
+		return s, nil
+	}
 	switch id {
+	case skCopyLook, skIllusion:
+		kind := int32(2)
+		if id == skIllusion {
+			kind = 3
+		}
+		return &refdata.Skill{ID: id, GroupID: id, BasicLevel: 1, ReqLearnSP: 1, ActionKind: 3, Activity: 2, TargetRequired: kind == 2,
+			TargetAlly: kind == 2, TargetParty: kind == 2, DuraMs: 30000, SkcEnd: 2, NoCombatParam: true, ZeroDamage: true,
+			ParamWords: []int32{3, skillparam.WordOf("msch"), kind, 30}}, nil
 	case skHealA1:
 		r, _ := healSkillRef{}.GetSkill(ctx, id)
 		r.TargetHealHP = 369 // (heal 369, 0, 0, 0): skillparam.TargetHealAmounts
@@ -74,7 +88,7 @@ type friendWorld struct {
 	bram    *friendClient
 }
 
-func startFriendWorld(t *testing.T) *friendWorld {
+func startFriendWorld(t *testing.T, extra ...*refdata.Skill) *friendWorld {
 	t.Helper()
 	ctx := context.Background()
 	// The act is announced after the row's prep + cast; the tests take it at
@@ -97,8 +111,15 @@ func startFriendWorld(t *testing.T) *friendWorld {
 	inv := inventory.NewMemStore(items)
 	eq := equipment.NewMemStore(inv)
 	skills := skill.NewMemStore()
-	for _, id := range []int64{skHealA1, skPartyBuff, skAllyBuff, skAllyBuff2, skGrassWalkA1, skSmashA1} {
+	for _, id := range []int64{skHealA1, skPartyBuff, skAllyBuff, skAllyBuff2, skGrassWalkA1, skSmashA1, skCopyLook, skIllusion} {
 		if err := skills.Learn(ctx, aria.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ref := friendSkillRef{extra: make(map[int64]*refdata.Skill)}
+	for _, row := range extra {
+		ref.extra[row.ID] = row
+		if err := skills.Learn(ctx, aria.ID, row.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,7 +130,7 @@ func startFriendWorld(t *testing.T) *friendWorld {
 	handle := gateway.Chain(
 		LoginHandler(accounts),
 		WorldHandler(chars, eq, hub),
-		UseSkillHandler(chars, eq, items, skills, hub, monsters, quest.NewMemStore(), inv, friendSkillRef{}, nil, mana.NewTracker(), parties),
+		UseSkillHandler(chars, eq, items, skills, hub, monsters, quest.NewMemStore(), inv, ref, nil, mana.NewTracker(), parties),
 		BuffHandler(chars, hub),
 	)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

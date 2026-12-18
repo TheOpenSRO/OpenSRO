@@ -57,7 +57,8 @@ type Monster struct {
 	// point walked from the nest; CGObj::EnterWorld s:0x485360 resolves the
 	// height). Without it Y is the nest's 0 in the field and the client
 	// stands the body on its terrain, as before.
-	HasHeight bool
+	HasHeight   bool
+	UniqueBuild UniqueBuild
 	// BCRadius is the species' collision radius (characterdata col 50), the
 	// monster's half of the attack-distance rule's base -- see ApproachBand.
 	BCRadius int
@@ -930,8 +931,9 @@ func (h *Hub) Spawn(zone, name string, x, y, z float64, maxHP, defense, attack i
 // Species names a kind of monster both ways the game's tables do: the
 // display name and the code name characterdata keys the row by.
 type Species struct {
-	Name     string
-	CodeName string
+	Name        string
+	CodeName    string
+	UniqueBuild UniqueBuild
 	// RefObjID is the species' numeric characterdata id -- see
 	// Monster.RefObjID, which this populates.
 	RefObjID int64
@@ -1135,6 +1137,14 @@ type MonsterSkill struct {
 	// Knock is the row's 'ko' / 'kb' / 'da' and ActionDuration (round 894,
 	// SkillKnock): the knockdown and knockback a swing rolls on its target.
 	Knock SkillKnock
+	// Area is the row's offensive 'efr' collector for players.
+	Area SkillArea
+}
+
+// SkillArea is the shape, radius, target cap and per-target falloff of a
+// hostile skill. A zero kind leaves the swing single-target.
+type SkillArea struct {
+	Kind, Radius, Limit, Falloff int
 }
 
 // SpawnSpecies is Spawn with the species' code name carried along, so the
@@ -1225,7 +1235,7 @@ func (h *Hub) SpawnHatched(zone string, species Species, x, y, z float64, maxHP,
 		GoldReward: goldReward, GoldMin: species.GoldMin, GoldMax: species.GoldMax, ExpReward: ExpFor(maxHP), SPReward: SPFor(maxHP), ExpToGive: species.ExpToGive, HasExpToGive: species.HasExpToGive, Knockdown: species.Knockdown, KORecoverMs: species.KORecoverMs, HasKnockdown: species.HasKnockdown,
 		WalkSpeed: species.WalkSpeed, RunSpeed: species.RunSpeed, Skills: species.Skills, HomeX: hatch.HomeX, HomeZ: hatch.HomeZ, DestX: x, DestZ: z,
 		Party: hatch.Party, Tactics: hatch.Tactics, Summon: species.Summon, Triggers: species.Triggers, Leader: hatch.Leader,
-		HasHeight: hatch.HasHeight, Body: byte(rand.Intn(32768))}
+		UniqueBuild: species.UniqueBuild, HasHeight: hatch.HasHeight, Body: byte(rand.Intn(32768))}
 	// The hatch heading. Nest_Hatch (0x005607b0) rolls a random one only for
 	// a species of the roster's TypeID shape whose rarity is not 3: `cmp
 	// [edi+0x89],3` at 0x5609b6, whose `jne` at 0x5609bd jumps to the rand()
@@ -1782,3 +1792,13 @@ func CapDamage(damage int) int {
 	}
 	return damage
 }
+
+// UniqueBuild is set only for paired field-unique rotations. A zero
+// value leaves the monster available to all characters.
+type UniqueBuild uint8
+
+const (
+	UniqueAny UniqueBuild = iota
+	UniqueSTR
+	UniqueINT
+)

@@ -59,18 +59,19 @@ type targetOutcome struct {
 
 // castContext is one cast's (or one periodic pulse's) resolution state.
 type castContext struct {
-	ctx      context.Context
-	d        combatDeps
-	casterID int64
-	attacker world.Entity
-	row      *refdata.Skill
-	terms    skillBlowTerms
-	level    int
-	str, int int
-	critBase int
-	imbue    *imbueTerms
-	kindIn   combat.KindInput
-	now      time.Time
+	ctx        context.Context
+	d          combatDeps
+	casterID   int64
+	attacker   world.Entity
+	row        *refdata.Skill
+	terms      skillBlowTerms
+	level      int
+	str, int   int
+	critBase   int
+	drainBonus int
+	imbue      *imbueTerms
+	kindIn     combat.KindInput
+	now        time.Time
 }
 
 func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker world.Entity, row *refdata.Skill, terms skillBlowTerms) *castContext {
@@ -93,6 +94,9 @@ func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker 
 			cr0, cr1 = int(r.Value("cr", 0)), int(r.Value("cr", 1))
 		}
 		c.critBase = combat.EvadedChance(p12+int(math.Round(float64(p12)*float64(cr1)/100))+cr0, monsterEvasion)
+	}
+	if pct, ok := c.rowValue("mwhs", 0); ok && pct != 0 {
+		c.drainBonus = int(weaponRecoveryBase(ctx, d, casterID) * float64(pct) / 100)
 	}
 	c.kindIn = combat.KindInput{AttackerIsPC: true}
 	if _, t4, known := equippedWeaponType(ctx, casterID, d.eq, d.items); known {
@@ -125,7 +129,7 @@ func (c *castContext) rowValue(code string, i int) (int, bool) {
 func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	d := c.d
 	m, ok := d.monsters.Get(tg.ID)
-	if !ok || m.HP <= 0 || m.Zone != c.attacker.Zone {
+	if !ok || m.HP <= 0 || m.Zone != c.attacker.Zone || !uniqueBuildAllows(c.casterID, m) {
 		return targetOutcome{}, nil
 	}
 	out := targetOutcome{before: m, blocked: true, ok: true}
@@ -154,7 +158,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		if c.d.zerk != nil && c.d.zerk.Active(c.casterID) {
 			h.Flags |= 4 // the attacker in HWAN (body mode 1), READ
 		}
-		base, err := attackerDamageOf(c.ctx, c.casterID, c.str, c.int, d.eq, d.items, c.terms.attackType, c.level, m.Level, parry)
+		base, err := attackerDamageWithAccuracy(c.ctx, c.casterID, c.str, c.int, d.eq, d.items, c.terms.attackType, c.level, m.Level, parry, getvAccuracy(c.casterID, c.row))
 		if err != nil {
 			return targetOutcome{}, err
 		}
@@ -606,8 +610,8 @@ func applyMonsterTaken(id int64, magical bool, dmg int) int {
 }
 
 // lfstDamage is Formula_SkillDamageCappedByHP (0x40f750, READ): D =
-// lfst[0] + the caster's getv BSHP variable (+ the 'mwhs' weapon term, OPEN:
-// not added); when the target out-levels the caster D loses 2.5 % a level
+// lfst[0] + the caster's getv BSHP variable + the 'mwhs' weapon term.
+// when the target out-levels the caster D loses 2.5 % a level
 // (0xb45e50), floored at trunc(D x 0.1); then trunc(share x D / 100), or
 // what HP the target has left when D reaches it. The caster heals by it.
 func (c *castContext) lfstDamage(m combat.Monster, taken, share int) (int, bool) {
@@ -615,7 +619,7 @@ func (c *castContext) lfstDamage(m combat.Monster, taken, share int) (int, bool)
 	if !ok {
 		return 0, false
 	}
-	d0 := v + passiveVar(c.casterID, "BSHP")
+	d0 := v + passiveVar(c.casterID, "BSHP") + c.drainBonus
 	d := d0
 	if diff := m.Level - c.level; diff > 0 {
 		d = int(float64(d) * (1 - 2.5*float64(diff)/100))

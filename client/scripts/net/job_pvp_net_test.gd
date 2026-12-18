@@ -54,6 +54,24 @@ func _initialize() -> void:
 	var od := JobPvpNet.decode_struck(own)
 	_check(od["own"] and od["exp_lost"] == 2400, "the struck player's copy: the exp lost")
 	_check(JobPvpNet.decode_struck(PackedByteArray([1, 2, 3])).is_empty(), "a short OpPlayerStruck")
+	# Knock suffix after ordinary 22 bytes, or 30 for the victim.
+	for victim in [false, true]:
+		var blow := st.duplicate()
+		blow[13] = 8
+		blow[14] = 25
+		if victim:
+			blow.resize(30)
+		blow.append_array(PackedByteArray([4, 10, 2, 18, 0, 0, 0, 253, 255, 255, 255, 60, 0, 0, 0, 48, 17, 0, 0]))
+		var down := JobPvpNet.decode_struck(blow)
+		var knock: CombatNet.StrikeKnock = down.get("knock")
+		_check(knock != null and knock.kind == 4 and knock.region == 522 and knock.point == Vector3(18, -3, 60)
+			and down["own"] == victim and down["exp_lost"] == 0 and down["hold_ms"] == 4400, "PvP knockdown, victim copy %s" % victim)
+		var poses := PlayerKnock.new()
+		_check(poses.knock_down(2, 200, int(down["hold_ms"])) and poses.due_at(2) == 4600, "the PvP hold includes action time")
+		blow[blow.size() - 19] = 5
+		_check(JobPvpNet.decode_struck(blow)["knock"].kind == 5, "PvP knockback")
+		blow.resize(blow.size() - 1)
+		_check(JobPvpNet.decode_struck(blow).is_empty(), "refuse a truncated PvP knock")
 	# 0x34D5.
 	var g := JobPvpNet.decode_safe_trade(PackedByteArray([1, 0x50, 3, 8]))
 	_check(g["status"] and g["code"] == JobPvpNet.SAFE_GRANTED and g["count"] == 3 and g["num"] == 8, "0x34D5 granted")

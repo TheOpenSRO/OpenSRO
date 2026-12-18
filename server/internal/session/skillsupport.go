@@ -158,7 +158,7 @@ func supportTargets(hub *world.Hub, parties *party.Hub, row *refdata.Skill, cast
 // with the percent terms, FUN_005a0850 / 0x59431b..0x594438, READ): v0 +
 // trunc(MaxHP x v1/100) and v2 + trunc(MaxMP x v3/100), a chain's v0 and v2
 // scaled by the target's share, then x (1 + p170/100) and (1 + p171/100).
-func healAmounts(ctx context.Context, d combatDeps, row *refdata.Skill, t charTarget, chain bool) (hp, mp int) {
+func healAmounts(ctx context.Context, d combatDeps, row *refdata.Skill, t charTarget, chain bool, bonus healBonus) (hp, mp int) {
 	c, err := d.chars.GetByID(ctx, t.e.CharacterID)
 	if err != nil || c == nil {
 		return 0, 0
@@ -170,37 +170,44 @@ func healAmounts(ctx context.Context, d combatDeps, row *refdata.Skill, t charTa
 		v0 = int(math.Round(float64(v0) * float64(t.share) / 100))
 		v2 = int(math.Round(float64(v2) * float64(t.share) / 100))
 	}
-	hp = v0 + c.MaxHP()*v(1)/100
-	mp = v2 + c.MaxMP()*v(3)/100
+	hp = v0 + c.MaxHP()*(v(1)+bonus.pct)/100
+	mp = v2 + c.MaxMP()*(v(3)+bonus.pct)/100
 	if tot, ok := buffTotal(c.ID, buff.ParamHealHP); ok {
 		hp = int(float64(hp) * (1 + tot.Apply(0)/100))
 	}
 	if tot, ok := buffTotal(c.ID, buff.ParamHealMP); ok {
 		mp = int(float64(mp) * (1 + tot.Apply(0)/100))
 	}
-	return hp, mp
+	return hp + bonus.hp, mp + bonus.mp
 }
 
-// applySupport runs a support cast's effects on its characters: the 'efr'
-// heal of an action-kind-0 row (rows without 'efr' keep the single-target
-// heal columns, round 503 / 622), and the cures. It returns the caster's HP
-// when the cast healed it (-1 otherwise).
+// Instant heals use the raw parameters when available. The precomputed
+// columns are a fallback for exports without a heal run.
+func instantHeal(row *refdata.Skill) bool {
+	if row == nil || row.ActionKind != 0 || !row.HasParams() {
+		return false
+	}
+	r := row.Runs()
+	return r.Has("heal") && !r.Has("resu")
+}
+
+// applySupport returns the caster's HP when healed or -1 otherwise.
 func applySupport(ctx context.Context, d combatDeps, characterID int64, row *refdata.Skill, named *world.Entity) int {
 	if row == nil || !row.HasParams() {
 		return -1
 	}
-	r := row.Runs()
+
 	caster, ok := d.hub.EntityByCharacterID(characterID)
 	if !ok {
 		return -1
 	}
-	_, hasEfr := efrRun(row)
-	heals := row.ActionKind == 0 && r.Has("heal") && hasEfr && !r.Has("resu")
+	heals := instantHeal(row)
 	cure, cures := cureRuleOf(row)
 	if !heals && !cures {
 		return -1
 	}
 	targets := supportTargets(d.hub, d.parties, row, caster, named, false)
+	bonus := casterHealing(ctx, d, characterID, row)
 	casterHP := -1
 	chain := false
 	if v, ok := efrRun(row); ok && v[1] == 6 {
@@ -208,7 +215,7 @@ func applySupport(ctx context.Context, d combatDeps, characterID int64, row *ref
 	}
 	for _, t := range targets {
 		if heals {
-			hp, mp := healAmounts(ctx, d, row, t, chain)
+			hp, mp := healAmounts(ctx, d, row, t, chain, bonus)
 			if got := healCharacter(ctx, d.hub, d.chars, d.eq, d.items, d.skills, d.mp, t.e, hp, mp); got >= 0 && t.e.CharacterID == characterID {
 				casterHP = got
 			}

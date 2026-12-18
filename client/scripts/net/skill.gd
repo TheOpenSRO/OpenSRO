@@ -125,6 +125,9 @@ class BuffStart:
 	var owner_kind: int = OWNER_CHARACTER
 	var owner_kind_sent: bool = false
 
+	## A snapshot of the public appearance, with no identity or position.
+	var disguise: WorldNet.EntitySnapshot
+
 const BUFF_START_SIZE := 40
 
 ## Decodes an OpBuffStart payload; null when it is short.
@@ -141,12 +144,17 @@ static func decode_buff_start(data: PackedByteArray) -> BuffStart:
 	if data.size() >= BUFF_START_SIZE + 1:
 		b.owner_kind = data[BUFF_START_SIZE]
 		b.owner_kind_sent = true
+	if data.size() > BUFF_START_SIZE + 1 and b.owner_kind == OWNER_CHARACTER:
+		var snap := WorldNet.decode_entity_entered(data.slice(BUFF_START_SIZE + 1))
+		if snap != null and snap.has_model and snap.character_id == 0 and snap.char_name.is_empty():
+			b.disguise = snap
 	return b
 
 ## OpBuffEnd: buffs ended on an owner -- {i64 ownerId, u8 count,
 ## count x u32 token, u32 runSpeed (the owner's new, 0 = unchanged),
 ## u8 ownerKind (trailing, as OpBuffStart's)}.
 class BuffEnd:
+	var disguise_ended := false # local, set by BuffRoster before delivery
 	var owner_id: int
 	var tokens: Array[int] = []
 	var run_speed: int

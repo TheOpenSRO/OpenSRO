@@ -77,10 +77,16 @@ type Contribution struct {
 
 // Spec is what starting a buff needs from the skill row.
 type Spec struct {
-	SkillID  int64
-	GroupID  int64
-	Level    int
-	CasterID int64
+	Sight    Sight
+	HideSlow int
+	// Transform is msch's kind. Disguise is the immutable public outfit
+	// copied at cast time for kind 2. It lives only as long as this token.
+	Transform int
+	Disguise  string
+	SkillID   int64
+	GroupID   int64
+	Level     int
+	CasterID  int64
 	// DuraMs is 'dura' value[0]; 0 or less is a buff with no duration (a
 	// toggle or a summon -- their own end rules are OPEN), which lasts until
 	// it is cancelled or cleared.
@@ -144,13 +150,18 @@ type Spec struct {
 
 // Record is one active buff.
 type Record struct {
-	Token    uint32
-	OwnerID  int64
-	CasterID int64
-	SkillID  int64
-	GroupID  int64
-	Level    int
-	Start    time.Time
+	Sight Sight
+	// Transform is msch's kind. Disguise is the immutable public outfit
+	// copied at cast time for kind 2. It lives only as long as this token.
+	Transform int
+	Disguise  string
+	Token     uint32
+	OwnerID   int64
+	CasterID  int64
+	SkillID   int64
+	GroupID   int64
+	Level     int
+	Start     time.Time
 	// Dura is 0 for a buff with no duration.
 	Dura time.Duration
 	Cbuf bool
@@ -430,6 +441,7 @@ type Books struct {
 	// refreshed under mu whenever its records change and read without mu:
 	// a stat is read inside callbacks that run under mu (HitWall's).
 	stats sync.Map
+	sight sync.Map // owner -> Sight
 }
 
 // NewBooks returns an empty set of books whose owners run at baseRunSpeed.
@@ -926,6 +938,8 @@ func (b *Books) Start(ownerID int64, spec Spec, now time.Time) (rec Record, ende
 	}
 
 	rec = Record{
+		Sight:     spec.Sight,
+		Transform: spec.Transform, Disguise: spec.Disguise,
 		Token:         b.NextToken(),
 		OwnerID:       ownerID,
 		CasterID:      spec.CasterID,
@@ -991,6 +1005,9 @@ func (b *Books) Start(ownerID int64, spec Spec, now time.Time) (rec Record, ende
 	case spec.HasHst3:
 		rec.Contributions = append(rec.Contributions, speedPair(spec.Hst3)...)
 	}
+	if spec.Sight.Hide != 0 && spec.HideSlow != 0 {
+		rec.Contributions = append(rec.Contributions, speedPair(-spec.HideSlow)...)
+	}
 	bk.records = append(bk.records, rec)
 	b.refreshStatsLocked(ownerID, bk)
 	if rec.LinkSource {
@@ -1046,7 +1063,7 @@ func categoryPair(rowOverlap uint32, hasRow bool, recOverlap uint32) bool {
 // a caller passing no row.
 func (b *Books) EndCategory(ownerID int64, mask uint8, rowOverlap uint32, hasRow bool) ([]Record, Speed) {
 	return b.endWhere(ownerID, func(r Record) bool {
-		return r.Activity != 0 && r.SelfCast() &&
+		return r.Activity != 0 && (r.SelfCast() || r.Sight.Hide != 0) &&
 			(r.SkcEnd&mask != 0 || categoryPair(rowOverlap, hasRow, r.ActionOverlap))
 	})
 }
@@ -1169,6 +1186,7 @@ func (b *Books) EndAll(ownerID int64) ([]Record, Speed) {
 	before := b.speedLocked(ownerID, bk)
 	delete(b.books, ownerID)
 	b.stats.Delete(ownerID)
+	b.sight.Delete(ownerID)
 	for _, r := range bk.records {
 		b.unlinkLocked(r)
 	}

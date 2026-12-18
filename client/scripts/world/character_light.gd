@@ -114,7 +114,7 @@ func visit(body: Node3D) -> void:
 	var point: DofReader.Light = null
 	if not pair.is_empty() and pair[0] != null and pair[0].dungeon:
 		var group: Node3D = pair[1]
-		var dof: DofReader.Dof = group.get_meta(&"dungeon_dof", null)
+		var dof: DofReader.Dof = group.get_meta(&"dungeon_dof") if group.has_meta(&"dungeon_dof") else null
 		if dof != null:
 			var local := group.to_local(pos)
 			var floor_hit = pair[0].surface_at(local.x, local.z, local.y)

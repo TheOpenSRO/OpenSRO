@@ -197,7 +197,7 @@ func sendIfKnown(sess *gateway.Session, recipient, owner int64, fs ...*gateway.F
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock() // a recovered panic must not leave the view locked
-	if _, ok := v.known[owner]; ok && v.open {
+	if _, ok := v.known[owner]; ok && v.open && buffBooks.CanSee(recipient, owner) {
 		_ = sess.SendFrames(fs...)
 	}
 }
@@ -344,7 +344,7 @@ func spawnPlayersTo(d viewDeps, viewer world.Entity, others []world.Entity) {
 	now := time.Now()
 	var built []playerSpawn
 	for _, o := range want {
-		if !d.hub.Sees(viewer.Session.ID(), o.Session.ID()) {
+		if !buffBooks.CanSee(viewer.CharacterID, o.CharacterID) || !d.hub.Sees(viewer.Session.ID(), o.Session.ID()) {
 			continue
 		}
 		if s, ok := buildPlayerSpawn(d, o, now); ok {
@@ -364,7 +364,7 @@ func spawnPlayersTo(d viewDeps, viewer world.Entity, others []world.Entity) {
 		if _, held := v.known[s.e.CharacterID]; held {
 			continue
 		}
-		if !d.hub.Sees(viewer.Session.ID(), s.e.Session.ID()) {
+		if !buffBooks.CanSee(viewer.CharacterID, s.e.CharacterID) || !d.hub.Sees(viewer.Session.ID(), s.e.Session.ID()) {
 			continue
 		}
 		s, ok := s.fresh(d)
@@ -436,7 +436,7 @@ func spawnPlayerToOthersAs(d viewDeps, mover world.Entity, recips []world.Entity
 		stop := func() bool {
 			v.mu.Lock()
 			defer v.mu.Unlock()
-			if at, held := v.known[mover.CharacterID]; v.open && (!held || (again && at != spawn.e.Arrival)) && d.hub.Sees(r.Session.ID(), mover.Session.ID()) {
+			if at, held := v.known[mover.CharacterID]; v.open && (!held || (again && at != spawn.e.Arrival)) && buffBooks.CanSee(r.CharacterID, mover.CharacterID) && d.hub.Sees(r.Session.ID(), mover.Session.ID()) {
 				if spawn.version != playerStateVersion(mover.CharacterID) {
 					if spawn, ok = spawn.fresh(d); !ok {
 						return true
@@ -484,7 +484,7 @@ func despawnPlayersFrom(d viewDeps, viewer world.Entity, others []world.Entity) 
 		if _, held := v.known[o.CharacterID]; !held {
 			continue
 		}
-		if o.Session != nil && d.hub.Sees(viewer.Session.ID(), o.Session.ID()) {
+		if o.Session != nil && buffBooks.CanSee(viewer.CharacterID, o.CharacterID) && d.hub.Sees(viewer.Session.ID(), o.Session.ID()) {
 			if cur, ok := d.hub.EntityBySession(o.Session.ID()); ok && cur.CharacterID == o.CharacterID {
 				continue
 			}
@@ -552,7 +552,7 @@ func stillSees(hub *world.Hub, r, gone world.Entity) bool {
 	if !ok || cur.CharacterID != gone.CharacterID {
 		return false
 	}
-	return hub.Sees(r.Session.ID(), gone.Session.ID())
+	return buffBooks.CanSee(r.CharacterID, gone.CharacterID) && hub.Sees(r.Session.ID(), gone.Session.ID())
 }
 
 // arrivePlayer opens arrived's view (its client has just had its result) and

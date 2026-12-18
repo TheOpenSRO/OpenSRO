@@ -156,6 +156,9 @@ const (
 
 // BuffStart is the OpBuffStart payload.
 type BuffStart struct {
+	// Optional suffix after OwnerKind. Unnamed EntitySnapshot.EncodeEntered
+	// with only a visual model, scale, gender, worn slots and pluses.
+	Disguise    string
 	OwnerID     int64
 	SkillID     int64
 	Token       uint32
@@ -172,19 +175,28 @@ func (r *BuffStart) Encode() []byte {
 	out = append(out, encodeInt64(r.DurationMs)...)
 	out = append(out, encodeInt64(r.RemainingMs)...)
 	out = binary.LittleEndian.AppendUint32(out, r.RunSpeed)
-	return append(out, r.OwnerKind)
+	return append(append(out, r.OwnerKind), r.Disguise...)
 }
 
 func DecodeBuffStart(data []byte) (*BuffStart, error) {
-	if len(data) != 40 && len(data) != 41 {
+	if len(data) < 40 {
 		return nil, fmt.Errorf("session: decoding BuffStart: %d bytes, want 41", len(data))
 	}
 	le := binary.LittleEndian
 	kind := OwnerCharacter
-	if len(data) == 41 {
+	if len(data) >= 41 {
 		kind = data[40]
 	}
+	var disguise string
+	if len(data) > 41 {
+		snap, err := DecodeEntityEntered(data[41:])
+		if err != nil || !snap.HasModel || snap.CharacterID != 0 || snap.Name != "" || kind != OwnerCharacter {
+			return nil, fmt.Errorf("session: invalid disguise")
+		}
+		disguise = string(data[41:])
+	}
 	return &BuffStart{
+		Disguise:    disguise,
 		OwnerKind:   kind,
 		OwnerID:     int64(le.Uint64(data[0:])),
 		SkillID:     int64(le.Uint64(data[8:])),
@@ -332,9 +344,11 @@ func buffSpec(ref *refdata.Skill, casterID int64) buff.Spec {
 	}
 	// Round 640: the toggle's drain and the protection wall (walls.go).
 	wallSpec(&s, ref)
+	sightSpec(&s, ref)
 	// Round 785: the row's stat writes (buff/stats.go), from its raw Param
 	// block; an export before the Params column carries none.
 	if ref.HasParams() {
+		s.Transform = int(ref.Runs().Value("msch", 0))
 		s.Stats = buff.StatContributions(ref.Runs(), ref.ActionKind, ref.Activity)
 		// Round 881: the row's state resists ('real').
 		s.Resists = buff.StateResists(ref.Runs())
@@ -395,7 +409,7 @@ func sendAboutOwner(to []world.Entity, owner int64, op uint16, data []byte) {
 
 // buffStartPacket is rec as OpBuffStart at now.
 func buffStartPacket(rec buff.Record, now time.Time, runSpeed uint32) []byte {
-	msg := &BuffStart{OwnerID: rec.OwnerID, SkillID: rec.SkillID, Token: rec.Token,
+	msg := &BuffStart{Disguise: rec.Disguise, OwnerID: rec.OwnerID, SkillID: rec.SkillID, Token: rec.Token,
 		DurationMs: -1, RemainingMs: -1, RunSpeed: runSpeed, OwnerKind: OwnerCharacter}
 	if rec.Timed() {
 		msg.DurationMs = rec.Dura.Milliseconds()
@@ -419,6 +433,7 @@ func speedField(sp buff.Speed) uint32 {
 func broadcastBuffEnd(to []world.Entity, ownerID int64, ended []buff.Record, sp buff.Speed) {
 	// A wall's end stands its owner (round 640, walls.go).
 	wallsEnded(ownerID, ended)
+	refreshSight(ownerID, ended...)
 	// Round 785: a record whose stats end moves the owner's stats.
 	if statsEnded(ended) {
 		defer pushOwnerStats(ownerID)
@@ -453,7 +468,13 @@ func startCasterBuffLocked(zone []world.Entity, ref *refdata.Skill, casterID int
 // tells zone (the owner's). The caller holds ownerID's buff lock. Round 622:
 // the owner is the named character for a friendly Target_Required 1 row.
 func startCasterBuffOn(zone []world.Entity, ref *refdata.Skill, casterID, ownerID int64, now time.Time) startOutcome {
-	rec, ended, refused, sp := buffBooks.Start(ownerID, buffSpec(ref, casterID), now)
+	return startBuffWithLook(zone, ref, casterID, ownerID, now, "")
+}
+
+func startBuffWithLook(zone []world.Entity, ref *refdata.Skill, casterID, ownerID int64, now time.Time, disguise string) startOutcome {
+	spec := buffSpec(ref, casterID)
+	spec.Disguise = disguise
+	rec, ended, refused, sp := buffBooks.Start(ownerID, spec, now)
 	if refused == buff.RefusedEngage {
 		return startNoEngage
 	}
@@ -463,12 +484,21 @@ func startCasterBuffOn(zone []world.Entity, ref *refdata.Skill, casterID, ownerI
 	// Both packets carry the speed the one operation left: the end's and the
 	// start's agree, whichever the client applies last.
 	broadcastBuffEnd(zone, ownerID, ended, sp)
+	refreshSight(rec.OwnerID, rec)
 	sendAboutOwner(zone, ownerID, OpBuffStart, buffStartPacket(rec, now, speedField(sp)))
 	wallStarted(ownerID, rec, now)
 	// Round 785: the row behind the record (skillrows.go), for the imbue and
 	// the periodic effects.
 	rememberRow(false, ownerID, ref)
-	startPeriodic(false, ownerID, casterID, ref, rec, now)
+	if d, ok := skillDeps(); ok && pulsMs(ref) > 0 {
+		for _, e := range zone {
+			if e.CharacterID == ownerID {
+				d.hub = d.hub.For(e.Session)
+				startPeriodic(d, false, ownerID, casterID, ref, rec)
+				break
+			}
+		}
+	}
 	if len(rec.Stats) > 0 || statsEnded(ended) {
 		pushOwnerStats(ownerID)
 	}

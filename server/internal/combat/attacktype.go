@@ -185,6 +185,25 @@ func WeaponAttackRate(item *refdata.Item, inst Instance) float64 {
 	return rate * (1 + inst.HitRatePct/100)
 }
 
+// WeaponMagicBounds keeps both floats unrounded for the average in
+// Formula_WeaponAvgDamagePercent (0x411080). The magical pair is inferred
+// from its INT scaling. Reinforcement is a separate character term.
+func WeaponMagicBounds(item *refdata.Item, inst Instance) (float64, float64) {
+	if item == nil {
+		return 0, 0
+	}
+	stat := func(lo, hi float64, group int) float64 {
+		if !inst.Tracked || hi <= lo {
+			return lo
+		}
+		return durability.WhiteStat(lo, hi, inst.Variance, group)
+	}
+	plus := float64(inst.Plus)
+	magMin := stat(item.MagAttackMin, item.MagAttackMinHi, durability.WeaponMagDamageGroup) + item.PlusIncMagAtk*plus
+	magMax := stat(item.MagAttackMax, item.MagAttackMaxHi, durability.WeaponMagDamageGroup) + item.PlusIncMagAtk*plus
+	return magMin, magMax
+}
+
 func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackType) (min, max int) {
 	if item == nil {
 		return 0, 0
@@ -203,8 +222,7 @@ func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackTy
 	plus := float64(inst.Plus)
 	physMin := stat(item.PhysAttackMin, item.PhysAttackMinHi, durability.WeaponPhysDamageGroup) + item.PlusIncPhysAtk*plus
 	physMax := stat(item.PhysAttackMax, item.PhysAttackMaxHi, durability.WeaponPhysDamageGroup) + item.PlusIncPhysAtk*plus
-	magMin := stat(item.MagAttackMin, item.MagAttackMinHi, durability.WeaponMagDamageGroup) + item.PlusIncMagAtk*plus
-	magMax := stat(item.MagAttackMax, item.MagAttackMaxHi, durability.WeaponMagDamageGroup) + item.PlusIncMagAtk*plus
+	magMin, magMax := WeaponMagicBounds(item, inst)
 	rPhysMin := stat(item.ReinforcePhysMin, item.ReinforcePhysMinHi, durability.WeaponPhysReinforceGroup)
 	rPhysMax := stat(item.ReinforcePhysMax, item.ReinforcePhysMaxHi, durability.WeaponPhysReinforceGroup)
 	rMagMin := stat(item.ReinforceMagMin, item.ReinforceMagMinHi, durability.WeaponMagReinforceGroup)

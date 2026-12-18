@@ -861,7 +861,7 @@ func useSkillHandler(
 			castRow = ref
 			skillRange = ref.Range
 			cooldown = time.Duration(ref.ReuseDelayMs) * time.Millisecond
-			mpCost = ref.ConsumeMP
+			mpCost = passiveSkillCost(characterID, ref)
 			hpCost = ref.ConsumeHP
 			damageBonus, damagePercent = skillDamageBonus(ref)
 			hits = ref.HitsFor()
@@ -1026,6 +1026,10 @@ func useSkillHandler(
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "lookup failed"}).Encode()})
 		}
 		now := time.Now()
+		// READ 0x58df6e: hide kinds 1 and 2 cannot start in battle.
+		if castRow != nil && castRow.Hide && !castRow.Trap && inBattle(characterID, now) && buffSpec(castRow, characterID).Sight.Hide != 0 {
+			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "UIIT_STT_SKILLUSE_FAIL_CANT_BATTLE_STATE"}).Encode()})
+		}
 		if everUsed && cooldown > 0 {
 			readyAt := lastUsed.Add(cooldown)
 			if now.Before(readyAt) {
@@ -1143,11 +1147,7 @@ func useSkillHandler(
 		// monster field is ignored. Retail's skill tick clears the action
 		// context's target vector for a Target_Required 0 row (0x4ae6f0,
 		// auto_command.md) and the targets then come from the row's 'efr'
-		// collector around the caster -- which OpenSRO does not build
-		// (skillparam.EfrKind*; OPEN): the 23 class rows of that shape that
-		// carry 'att' (SKILL_EU_BARD_BATTLAA_EXPLOSION_A/B, 'efr' kind 1,
-		// radius 80, five targets -- MEASURED) resolve no blow here. A
-		// Target_Required 1 row with no friendly group needs its target and
+		// collector around the caster. A Target_Required 1 row with no friendly group needs its target and
 		// is refused before anything is spent (OURS text); a friendly one
 		// was, until round 622, put on the caster; it is now refused below
 		// (friendlyTargetRefusal), as the retail client refuses it.
@@ -1164,6 +1164,15 @@ func useSkillHandler(
 		// named at a character would be player-versus-player, which OpenSRO
 		// does not model: refused with the same text (OURS).
 		friendly := friendlyTargeted(castRow)
+		kind, limit := transformParams(castRow)
+		copyLook := kind == 2
+		var outfit string
+		if kind != 0 && (berserkActive(characterID) || zerk != nil && zerk.Active(characterID)) {
+			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "Cannot transform during Berserk."}).Encode()})
+		}
+		if copyLook && !friendly || kind == 3 && req.Target() != TargetNone {
+			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: invalidTargetRefusal}).Encode()})
+		}
 		var friendTarget world.Entity
 		// Round 802 (jobpvp.go): a hostile row at a character, or at a COS
 		// uid, is job PvP -- its target resolved and vslot_394 asked here,
@@ -1183,7 +1192,7 @@ func useSkillHandler(
 				kind = PvPTargetCOS
 			}
 			t, ok := resolvePvPTarget(hub, caster, kind, req.TargetMonsterID)
-			if !ok {
+			if !ok || t.downRefuses(castRow) {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: invalidTargetRefusal}).Encode()})
 			}
 			if code := pvpRefusal(ctx, pvpDeps, caster, t); code != 0 {
@@ -1196,6 +1205,9 @@ func useSkillHandler(
 		} else if !friendly && req.Target() == TargetEntity {
 			// A job's monster (round 802): vslot_394's monster branch.
 			if m, ok := monsters.Get(req.TargetMonsterID); ok {
+				if !uniqueBuildAllows(characterID, m) {
+					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: uniqueBuildRefusal(m)}).Encode()})
+				}
 				if code := jobs.MonsterAttackCode(jobStateNow(ctx, characterID), jobMobKind(m.CodeName)); code != 0 {
 					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: pvpRefusalText(code)}).Encode()})
 				}
@@ -1223,10 +1235,22 @@ func useSkillHandler(
 		// taken for a buff that is then refused.
 		// A friendly buff's book is its target's (round 622).
 		buffOwner := characterID
-		if friendly {
+		// For a Rogue the target supplies a look, the caster owns the buff.
+		if friendly && !copyLook {
 			buffOwner = friendTarget.CharacterID
 		}
+		var recipients []charTarget
+		var spread bool
+		if isBuff && (castRow.HasDttp || castRow.Hide) {
+			caster, live := sessionEntity(hub, sess)
+			defer func() {
+				if live && spread {
+					spreadSight(hub, parties, caster, castRow, now)
+				}
+			}()
+		}
 		if isBuff {
+			defer func() { spreadRecovery(hub, recipients, castRow, characterID, now) }()
 			l := buffLock(buffOwner)
 			l.Lock()
 			defer l.Unlock()
@@ -1261,6 +1285,16 @@ func useSkillHandler(
 			if !characterInReach(ctx, eq, items, caster, friendTarget, skillRange) {
 				keepUp.Cancel(characterID)
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "too far away"}).Encode()})
+			}
+		}
+		if copyLook {
+			if refusal := disguiseRefusal(ctx, characterID, friendTarget, limit); refusal != "" {
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: refusal}).Encode()})
+			}
+			var err error
+			outfit, err = disguiseSnapshot(ctx, chars, eq, friendTarget.CharacterID)
+			if err != nil {
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: invalidTargetRefusal}).Encode()})
 			}
 		}
 		// A cast that resolves no blow but carries states for a monster (a
@@ -1415,49 +1449,8 @@ func useSkillHandler(
 		// which is the order the engine checks them in (EngageSkill 0x593540:
 		// the costs first, the heal later, in Skill_ApplyEffectsAndNotify).
 		// What the skill does INSTEAD of a blow is modelled for one case only:
-		// a flat SELF-HEAL (round 503). A row whose refdata SelfHealHP /
-		// SelfHealMP is non-zero -- the exporter writes them only for the shape
-		// skillparam.SelfHealAmounts proves exact: action kind 0,
-		// Target_Required 0, a flat 'heal' with no 'efr'/'nmh'/'mwhh'/'mwmh'/
-		// 'HLRU' -- restores that much to the caster, as the engine's empty-
-		// target branch does (0x5942ad-0x5942f3 -> Skill_ApplyHealToObject
-		// 0x5a0850 on the caster). The scale 1 + p170/100 is exactly 1 here:
-		// p170/p171 have one writer, the 'rhru' buff, and there is no buff
-		// system. HP lands capped at the maximum, as the engine's setter clamps
-		// it (GObjChar::FUN_004a66f0: `cmp edi,GetMaxHP` via vtbl +0x110; the
-		// MP setter 0x4a6790 the same against +0x114), and only on a LIVING
-		// caster (0x5942c0 vtbl+0xf8 GetLifeState == 1; the pool adjust
-		// 0x4a87d0 tests it again). Two disclosed gaps: ApplyHPMPDelta
-		// (0x4a86a0) first scales the amounts by (1 - p143/100) and
-		// (1 - p144/100), the panic/combustion states OpenSRO does not model;
-		// and buffs, status effects and heals on others remain unbuilt.
-		//
-		// WHO IS HEALED, stated exactly (round 507). This heals the caster
-		// whatever req.TargetMonsterID names. The engine heals the caster only
-		// when the use context's target vector is EMPTY (0x594293-0x5942ab);
-		// with a non-empty one it heals each living target instead
-		// (0x59459f-0x59463c), not the caster. On the path a player's cast
-		// takes, those agree: Tick_UseSkill phase 0 (0x4ae6f0-0x4ae717) clears
-		// the action context's target vector for every Target_Required 0 row
-		// of Basic_Activity 2 -- the clear sits behind `cmp byte [edi+0x65],2
-		// ; jne` (0x4ae6e6) -- before phase 2 posts the 0x7070 command.
-		// SelfHealAmounts passes only Target_Required 0 rows, and all 57 it
-		// selects (the 49 SKILL_CH_WATER_SELFHEAL and 8
-		// SKILL_EU_BARD_RECOVERA_ABNORMALTIME rows) are Activity 2 (round 511,
-		// re-measured). Not read: whether the 0x7070 consumer can put a target
-		// back into the vector for such a row. If it can, a targeted self-heal
-		// is a divergence.
-		//
-		// The MP half reaches the pool (mana.Tracker) but not the client at
-		// once: AttackResult has no MP field, so the HUD's MP bar moves on the
-		// next OpCharacterStatsResult (a stats request, or the push regen.go
-		// sends when a regen tick restores HP or MP).
-		//
-		// PlayerHP carries the caster's real HP on every such cast. It is what
-		// the client paints the health bar from, and it was left at its zero
-		// value here, so every buff or other non-damaging cast emptied the bar
-		// -- the same defect performAttack's seed fixed for swings. A lookup
-		// failure leaves it 0, as performAttack does.
+		// Legacy exports can supply flat heal columns. Rows with raw
+		// heal parameters use applySupport once for the whole cast.
 		//
 		// The gauge rides along unchanged so the HUD orbs do not blink to zero
 		// on a cast that simply is not an attack.
@@ -1478,8 +1471,21 @@ func useSkillHandler(
 		// character, never a monster to strike. Its buff starts on the target
 		// (startBuffOnLocked) and its heal lands on the target
 		// (healCharacter, the TargetHealHP/MP columns).
+		deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
+		if selfTarget && castRow != nil && !castRow.TargetRequired && castRow.ActionKind == 0 && castRow.Runs().Has("att") {
+			if v, ok := efrRun(castRow); ok && v[1] == 1 && uint32(v[5])&efrObjects != 0 {
+				if origin, in := sessionEntity(hub, sess); in {
+					if first, found := circleVictim(deps, origin, float64(v[2])); found {
+						aimed := *req
+						aimed.TargetMonsterID = first.ID
+						return performSkillAttack(ctx, deps, sess, characterID, castRow, &aimed,
+							skillBlowTerms{damageBonus: damageBonus, damagePercent: damagePercent, masteryPercent: masteryPercent, hits: hits, attackType: attackType}, nil)
+					}
+				}
+			}
+		}
 		if debuff {
-			return castMonsterDebuff(ctx, sess, combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}, characterID, req, castRow, now)
+			return castMonsterDebuff(ctx, sess, deps, characterID, req, castRow, now)
 		}
 		if isBuff || isGround || selfTarget || friendly || noCombat || zeroDmg {
 			res := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID})
@@ -1494,7 +1500,7 @@ func useSkillHandler(
 			}
 			if owned, err := chars.GetByID(ctx, characterID); err == nil && owned != nil {
 				res.PlayerHP = int32(owned.HP)
-				if castRow != nil && owned.HP > 0 {
+				if castRow != nil && owned.HP > 0 && !instantHeal(castRow) {
 					if castRow.SelfHealHP > 0 {
 						if hp, err := chars.Heal(ctx, characterID, statusFX.recovered(characterID, castRow.SelfHealHP, false), owned.MaxHP()); err == nil {
 							res.PlayerHP = int32(hp)
@@ -1514,10 +1520,22 @@ func useSkillHandler(
 			// can hand back what the cast took (round 616's review; the
 			// re-use timer is not re-armed, disclosed) and answer a refusal.
 			done := true
-			if isBuff && friendly {
+			if isBuff && copyLook {
+				done = startBuffWithLook(zoneOf(hub, characterID), castRow, characterID, characterID, now, outfit) != startFailed
+			} else if isBuff && friendly {
 				done = startBuffOnLocked(hub, castRow, characterID, friendTarget.CharacterID, now) != startFailed
 			} else if isBuff {
-				done = startCasterBuffLocked(zoneOf(hub, characterID), castRow, characterID, now) != startFailed
+				started := startCasterBuffLocked(zoneOf(hub, characterID), castRow, characterID, now)
+				if started == startDone && castRow.Trap {
+					armTrap(deps, characterID, castRow, now)
+				}
+				done = started != startFailed
+				if _, ok := efrRun(castRow); ok && started == startDone && pulsMs(castRow) > 0 && castRow.Runs().Has("heal") {
+					if caster, ok := hub.EntityByCharacterID(characterID); ok {
+						recipients = supportTargets(hub, parties, castRow, caster, nil, false)
+					}
+				}
+				spread = started == startDone
 			}
 			if isGround && done {
 				done = moveBySkill(sess, hub, chars, req.SkillID, groundDest, now)
@@ -1538,12 +1556,12 @@ func useSkillHandler(
 				if friendly {
 					named = &friendTarget
 				}
-				noteSkillDeps(combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions})
-				if hp := applySupport(ctx, combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, skills: skills, mp: mp, parties: parties}, characterID, castRow, named); hp >= 0 {
+				noteSkillDeps(deps)
+				if hp := applySupport(ctx, deps, characterID, castRow, named); hp >= 0 {
 					res.PlayerHP = int32(hp)
 				}
 			}
-			if friendly && (castRow.TargetHealHP > 0 || castRow.TargetHealMP > 0) {
+			if friendly && !instantHeal(castRow) && (castRow.TargetHealHP > 0 || castRow.TargetHealMP > 0) {
 				if hp := healCharacter(ctx, hub, chars, eq, items, skills, mp, friendTarget, castRow.TargetHealHP, castRow.TargetHealMP); hp >= 0 && friendTarget.CharacterID == characterID {
 					res.PlayerHP = int32(hp)
 				}
@@ -1583,7 +1601,7 @@ func useSkillHandler(
 		// landed (round 622's review: a refusal after the costs is the
 		// requester's alone, as retail's 0xB070 result 2 is).
 		var blow blowReport
-		deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
+
 		if pvp != nil {
 			// Round 802: the cast on a player or a COS (jobpvp.go): its
 			// primary target only, no chain, no hand-off (OURS).

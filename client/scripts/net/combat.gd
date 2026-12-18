@@ -71,6 +71,8 @@ class MonsterAttacked:
 	## burn, bleeding) -- the server's StrikeStatusTick, OURS. No monster
 	## attack is drawn for it.
 	var status_tick: bool
+	## A further victim of the same swing.
+	var secondary: bool
 	## The target's HP after the blow -- after a death, the HP it was put
 	## back on its feet with (character.RespawnFraction), as PlayerHP is.
 	var target_hp: int
@@ -762,6 +764,7 @@ const STRIKE_CRITICAL := 0x01
 const STRIKE_BLOCKED := 0x02
 const STRIKE_TARGET_DIED := 0x04
 const STRIKE_STATUS_TICK := 0x08
+const STRIKE_SECONDARY := 0x10
 
 ## Decodes an OpMonsterAttacked payload, or null when it is shorter than 33
 ## bytes. Past the 33rd, only round 640's wall suffix is read.
@@ -777,6 +780,7 @@ static func decode_monster_attacked(data: PackedByteArray) -> MonsterAttacked:
 	m.blocked = (flags & STRIKE_BLOCKED) != 0
 	m.target_died = (flags & STRIKE_TARGET_DIED) != 0
 	m.status_tick = (flags & STRIKE_STATUS_TICK) != 0
+	m.secondary = (flags & STRIKE_SECONDARY) != 0
 	m.target_hp = data.decode_s32(21)
 	m.death_exp_lost = data.decode_s64(25)
 	# Round 640: the wall suffix, only when the blow met one.

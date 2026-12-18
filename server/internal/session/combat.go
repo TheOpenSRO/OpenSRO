@@ -165,6 +165,12 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 			Gauge: int32(zerk.Gauge(characterID)), Active: zerk.Active(characterID), Code: BerserkErrProtected,
 		}).Encode()})
 	}
+	// READ 0x515b30: modes 1 through 4 of msch block Berserk.
+	if transformActive(characterID) || buffBooks.Sight(characterID).Hide != 0 {
+		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
+			Gauge: int32(zerk.Gauge(characterID)), Active: zerk.Active(characterID), Code: 5,
+		}).Encode()})
+	}
 	// Round 940: a scoped rule refuses an activation the gauge would make
 	// (scopedrules940.go); the orbs are kept.
 	if zerk.Charges(characterID) >= berserk.Orbs && !zerk.Active(characterID) &&
@@ -1168,6 +1174,10 @@ func combatHandler(
 			if deadBySession(hub, sess) {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: deadRefusal}).Encode()})
 			}
+			// A downed body cannot begin a new swing (KNOCKDOWN action mask).
+			if playerKnockedDown(characterID, time.Now()) {
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: knockedDownRefusal, MonsterID: req.TargetMonsterID, TargetType: req.TargetKind, HasTargetType: req.TargetKind != 0}).Encode()})
+			}
 			// Round 860 (scrollhold.go): held by the scroll state -- retail's
 			// 0x7074 refused {3, 0x4004}, silent; here the silent end.
 			if scrollHolds(sess) {
@@ -1194,6 +1204,9 @@ func combatHandler(
 			// trader or hunter does not hit an NPC hunter, a thief an NPC
 			// thief, a player out of a job neither.
 			if m, ok := monsters.Get(req.TargetMonsterID); ok {
+				if !uniqueBuildAllows(characterID, m) {
+					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: uniqueBuildRefusal(m), MonsterID: m.ID}).Encode()})
+				}
 				if code := jobs.MonsterAttackCode(jobStateNow(ctx, characterID), jobMobKind(m.CodeName)); code != 0 {
 					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: pvpRefusalText(code), MonsterID: req.TargetMonsterID}).Encode()})
 				}
@@ -1424,6 +1437,7 @@ func performAttack(
 	if r := spendAmmo(ctx, sess, chars, eq, inv, items, characterID, baseRow); r != "" {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: r, MonsterID: targetMonsterID}).Encode()})
 	}
+	breakHideOnAttack(hub, characterID)
 	swingAction := &ActionBlock{Target: uint32(monster.ID), TargetKind: ActionTargetMonster, HitCount: uint8(cc.terms.hits)}
 	// The blow, with the players watching the monster before it and after it
 	// (damageMonsterWatched, round 656's review), booked to the attacker on
@@ -1663,6 +1677,10 @@ func swingWait(ctx context.Context, characterID int64, eq equipment.Store, items
 // attackerDamageOf is attackerDamage for a blow whose damage-type mask is
 // known -- `att` value[0] off the skill being used. See combat.AttackType.
 func attackerDamageOf(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry float64) (int, error) {
+	return attackerDamageWithAccuracy(ctx, characterID, str, intel, eq, items, atk, attackerLevel, defenderLevel, defenderParry, 0)
+}
+
+func attackerDamageWithAccuracy(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry, accuracy float64) (int, error) {
 	equipped, err := countedWorn(ctx, eq, characterID)
 	if err != nil {
 		return 0, fmt.Errorf("reading equipment: %w", err)
@@ -1717,7 +1735,7 @@ func attackerDamageOf(ctx context.Context, characterID int64, str, intel int, eq
 			// Round 785: the buffs' param-11 entries ('hr', 'thrd').
 			hra := combat.CharacterRate(attackerLevel, attackRateStat(characterID, combat.WeaponAttackRate(item, weaponInstance(e))))
 			centre := combat.DamageCentrePercent(hra, defenderParry, attackerLevel, defenderLevel)
-			return rollCentred(min, max, centre), nil
+			return rollCentred(min, max, centre+accuracy), nil
 		}
 		return rollDamage(min, max), nil
 	}

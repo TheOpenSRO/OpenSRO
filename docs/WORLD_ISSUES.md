@@ -7483,6 +7483,45 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-fifth round — Combat and skills
+
+MEASURED on the compatibility skill tables. Sky Blade Force has two
+records at Bicheon 110 in the same skill group and level. The first costs
+20,012 SP and asks for group 324 at 18. The second is its automatic hit.
+Reading the latter last used to replace the first and hide Add. The
+Godot reader now selects the learnable head in either order. The same
+collision affected 63 levels across four masteries in these tables.
+
+READ. The physical and magical rolls at 0x40dce0 and 0x40dff0 apply
+DGHR/E2AH to the roll position, then scale damage by the weapon or
+school passive. The MP multipliers are in 0x586700. Gear changes already
+rebuild passive variables. Recovery and drain now include the caster's
+weapon term (0x411080, see skill_support.md).
+
+READ. The concealment check (0x59e130) uses a mask and rank. A marked
+target can be seen by everyone. Personal detection only changes its
+owner's view. Tactics bit 0x200 enables monster detection. OURS applies
+area reveals at cast time. INFERRED direct damage breaks concealment for
+the skc bit 8 rows. Disguise (msch 2) is a visual copy. Its optional
+BuffStart suffix holds only the visible look, including switched models.
+Illusion (msch 3) has no corresponding model change in the apply switch.
+
+MEASURED on the staged catalog. 4,682 offensive monster skills use
+circles, lines or chains. The AI now collects nearby players and checks
+each arrival before landing hits. OURS orders ties by ID and marks
+secondary strikes so one swing plays once. PvP uses the same player
+knock and landing as monster blows, with the hold sent after the knock.
+Wizard traps poll the selector-3 radius at the buff interval, then
+consume their token and use the selector-1 radius and falloff. The
+polling interval and the link distance check are OpenSRO choices.
+
+Seven pairs of field bosses have distinct nests and one active boss
+per hive. OURS admits the stronger base stat to its respective boss
+and a balanced build to either. Unpaired monsters are unaffected.
+
+OPEN. Player-triggered traps, additional summon behaviour and some
+passive modifiers remain. Client and server should be upgraded together.
+
 ## Nine-hundred-and-eighty-fourth round — Flame Mountain lighting
 
 MEASURED with the iSRO files in Flame Mountain block 31. The room BSR

@@ -261,6 +261,9 @@ func (t *motionTracker) state(characterID int64, now time.Time) byte {
 // (stand, what a blow asks for). It returns the value to broadcast, or false
 // when the engine would do nothing.
 func (t *motionTracker) request(characterID int64, req byte, now time.Time) (byte, bool) {
+	if playerKnockedDown(characterID, now) {
+		return 0, false
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	e := t.entryLocked(characterID, now)
@@ -411,6 +414,9 @@ func (t *motionTracker) moved(characterID int64, now time.Time) (accepted, leftS
 // movedUnrooted is moved without the wall's root (round 646): a warp's own
 // landing (walls.go warpLandingAdmits) is taken while the wall stands.
 func (t *motionTracker) movedUnrooted(characterID int64, now time.Time) (accepted, leftSit bool) {
+	if playerKnockedDown(characterID, now) {
+		return false, false
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	e := t.entryLocked(characterID, now)
@@ -526,6 +532,8 @@ func standOnHit(hub *world.Hub, characterID int64, damage int) {
 	if hub == nil || damage <= 0 {
 		return
 	}
+	// INFERRED: on the hiding rows skc has 2 (skill) and 8 (hit).
+	breakHide(hub, characterID, 8)
 	now := time.Now()
 	if motions.state(characterID, now) != MotionSit {
 		return

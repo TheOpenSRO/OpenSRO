@@ -246,6 +246,19 @@ func _test_world_strikes(world_script: GDScript) -> void:
 		"as the blow lands the push draws it: the monster turns to the player, +X (front %s)" % str(_front(body)))
 	_check(not waits.has(7), "and the wait is done")
 
+	# The next target of the same swing takes its hit without turning the
+	# attacker a second time. A chain outside the view can lack a primary.
+	var extra := _push_for(r1, 55)
+	extra.secondary = true
+	var impact: Dictionary = world.get("_monster_hit_at")
+	impact[7] = Time.get_ticks_msec() + 1000
+	var remaining: float = world.call("_play_monster_swing", extra, other)
+	_check(remaining > 0.0 and remaining <= 1.0, "an extra hit waits for the primary impact")
+	impact.erase(7)
+	world.call("_on_monster_attacked", extra)
+	world.call("_step_combat_faces", 1.0)
+	_check(_front(body).is_equal_approx(Vector3(1, 0, 0)), "an area hit keeps the monster facing its primary")
+
 	# No push by the time the blow lands (lands_after 0 settles at once).
 	body.rotation.y = 0.0
 	var r2 := _result(15, 73)

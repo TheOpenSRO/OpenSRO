@@ -199,7 +199,7 @@ func (s *statusRuntime) applyToMonster(d combatDeps, characterID int64, castRow 
 		return 0
 	}
 	m, ok := d.monsters.Get(monsterID)
-	if !ok || m.HP <= 0 {
+	if !ok || m.HP <= 0 || !uniqueBuildAllows(characterID, m) {
 		return 0
 	}
 	// Only in the caster's own zone (round 659's review, H2): the cast paths
@@ -857,7 +857,7 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 // and a kill is credited from the damage call's own died result.
 func (s *statusRuntime) dealMonsterTick(ctx context.Context, d combatDeps, mt monsterTick) error {
 	m, ok := monsterOf(d.monsters, mt.id)
-	if !ok {
+	if !ok || (!mt.tick.SourceIsMonster && !uniqueBuildAllows(mt.tick.SourceID, m)) {
 		return nil
 	}
 	dmg := mt.tick.Damage

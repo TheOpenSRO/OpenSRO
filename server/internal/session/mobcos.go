@@ -124,10 +124,10 @@ func (a *monsterAI) cosCandidates(ctx context.Context, b *brain, cands []ai.Cand
 }
 
 // runCOSStrike is runStrike's blow on a COS.
-func (a *monsterAI) runCOSStrike(id int64, job strikeJob) {
+func (a *monsterAI) runCOSStrike(id int64, job strikeJob) bool {
 	o := cosWorld.get(uint32(job.target))
 	if o == nil {
-		return
+		return false
 	}
 	cosWorld.mu.Lock()
 	dead := o.dead || o.rec.HP <= 0
@@ -135,7 +135,7 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) {
 	cosWorld.mu.Unlock()
 	if dead {
 		a.tracef("ai: monster %d swing at COS %d dropped: it is dead", id, job.target)
-		return
+		return false
 	}
 	swung := job.m
 	if job.skill.ID != 0 {
@@ -181,4 +181,5 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) {
 	msg.SkillID = strikeSkillID(job.m, job.skill)
 	a.emit(monsterPush{zone: job.m.Zone, cell: combat.CellOf(job.m.Zone, job.m.X, job.m.Z), id: id,
 		packet: &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}}, nil)
+	return true
 }

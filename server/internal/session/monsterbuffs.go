@@ -100,7 +100,7 @@ func startMonsterDebuff(d combatDeps, ref *refdata.Skill, casterID int64, m comb
 			sendMonsterPush(e.Session, p)
 		}
 	}
-	startPeriodic(true, m.ID, casterID, ref, rec, now)
+	startPeriodic(d, true, m.ID, casterID, ref, rec)
 	return true
 }
 
@@ -156,7 +156,7 @@ func castMonsterDebuff(ctx context.Context, sess *gateway.Session, d combatDeps,
 	action := &ActionBlock{Target: uint32(m.ID), TargetKind: ActionTargetMonster, HitCount: 1}
 	for _, t := range collectSkillTargets(castRow, caster, m, d.monsters, equippedWeaponRange(ctx, characterID, d.eq, d.items)) {
 		mm, alive := d.monsters.Get(t.ID)
-		if !alive || mm.HP <= 0 {
+		if !alive || mm.HP <= 0 || !uniqueBuildAllows(characterID, mm) {
 			continue
 		}
 		if !startMonsterDebuff(d, castRow, characterID, mm, now) {

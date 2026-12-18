@@ -322,7 +322,7 @@ func friendlyTargetRefusal(hub *world.Hub, parties *party.Hub, ref *refdata.Skil
 		target = caster
 	} else {
 		t, ok := hub.EntityByCharacterID(targetID)
-		if !ok || t.Zone != caster.Zone {
+		if !ok || t.Zone != caster.Zone || !buffBooks.CanSee(caster.CharacterID, targetID) {
 			return world.Entity{}, invalidTargetRefusal
 		}
 		target = t

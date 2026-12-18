@@ -365,6 +365,7 @@ func (b *Books) ParamTotals(ownerID int64) map[int]Totals {
 
 // refreshStatsLocked recomputes ownerID's snapshot from bk. Called with mu.
 func (b *Books) refreshStatsLocked(ownerID int64, bk *book) {
+	b.refreshSightLocked(ownerID, bk)
 	if bk == nil || len(bk.records) == 0 {
 		b.stats.Delete(ownerID)
 		return

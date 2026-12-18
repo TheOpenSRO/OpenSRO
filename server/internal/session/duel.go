@@ -377,6 +377,9 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	if deadBySession(hub, sess) {
 		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: deadRefusal}).Encode()})
 	}
+	if !buffBooks.CanSee(characterID, opponent.CharacterID) {
+		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: invalidTargetRefusal}).Encode()})
+	}
 	if deadCharacter(hub, opponent.CharacterID) {
 		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: "your opponent is dead"}).Encode()})
 	}
@@ -447,6 +450,7 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	// on equal (combat.CanPaySkillHealth) -- from one a monster is killing
 	// this instant. Round 550 read the flag, and a duel against an opponent
 	// alive at 0 could never end.
+	breakHideOnAttack(hub, characterID)
 	hp, _, err := chars.ApplyDamage(ctx, opponent.CharacterID, damage)
 	if err != nil {
 		return fmt.Errorf("duel: applying damage: %w", err)

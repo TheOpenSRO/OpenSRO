@@ -135,6 +135,25 @@ func _test_roster() -> void:
 	if script == null:
 		return
 	var r = script.new()
+	# An identity-free appearance follows the ordinary 41-byte header.
+	var copied := _start_bytes(BRAM, 8123, 50, 9000, 9000)
+	var outfit := PackedByteArray()
+	outfit.resize(32) # empty name, no worn slots, empty gender, heading, model
+	outfit.encode_u32(27, 123)
+	outfit[31] = 65
+	copied.append_array(outfit)
+	r.start(_decode(copied), 1000)
+	var snap: WorldNet.EntitySnapshot = r.disguise_of(BRAM)
+	_check(snap != null and snap.ref_obj_id == 123 and snap.scale == 65, "the caster carries a copied appearance")
+	_check(r.all_starts(1100)[0].disguise == snap, "a late observer gets the same outfit")
+	var end := SkillNet.BuffEnd.new()
+	end.owner_id = BRAM
+	end.tokens.append(49)
+	r.end(end)
+	_check(not end.disguise_ended and r.disguise_of(BRAM) == snap, "an old token cannot drop the new outfit")
+	end.tokens.append(50)
+	r.end(end)
+	_check(end.disguise_ended and r.disguise_of(BRAM) == null, "the outfit ends with the right token")
 	r.start(_decode(_start_bytes(BRAM, GRASS, 7, 355462, 300000)), 1000)
 	r.start(_decode(_start_bytes(BRAM, WALL, 8, -1, -1)), 1000)
 	r.start(_decode(_start_bytes(OWN, GRASS, 9, 355462, 100)), 1000)

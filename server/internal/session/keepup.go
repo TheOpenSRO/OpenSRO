@@ -405,7 +405,7 @@ func armKeepUp(
 	}
 	keepUp.Arm(characterID, target, first, func() (time.Duration, bool) {
 		m, ok := deps.monsters.Get(target)
-		if !ok || m.HP <= 0 {
+		if !ok || m.HP <= 0 || !uniqueBuildAllows(characterID, m) {
 			return 0, false
 		}
 		// A dead attacker's keep-up is over (round 549): markDead cancels it

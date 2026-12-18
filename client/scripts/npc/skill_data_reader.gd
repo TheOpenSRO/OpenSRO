@@ -407,6 +407,16 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 				_int_at(cols, S_TARGET_REQUIRED), _int_at(cols, S_TARGET_LAND), target_groups(cols)]
 			if by_base.has(base_id):
 				var existing: BaseSkill = by_base[base_id]
+				# A chained attack can share its group and level with the
+				# learnable head. Never let its free follow-up replace the
+				# head's id, prerequisites, cost or presentation.
+				if level >= 1 and sp <= 0 and existing._levels.has(level) and int(existing._levels[level][2]) > 0:
+					continue
+				if level == 1 and sp > 0 and existing._levels.has(1) and int(existing._levels[1][2]) <= 0:
+					existing.group_row = row
+					existing.ui_column = _int_at(cols, S_UI_COLUMN) if cols.size() > S_UI_COLUMN else -1
+					existing.icon_path = cols[S_ICON].strip_edges().replace("/", "\\")
+					existing.name_code = cols[S_NAME].strip_edges()
 				existing.max_level = maxi(existing.max_level, level)
 				if req > 0:
 					existing.min_req_mastery_level = mini(existing.min_req_mastery_level, req) \

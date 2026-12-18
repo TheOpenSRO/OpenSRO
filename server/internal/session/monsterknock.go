@@ -211,15 +211,19 @@ func playerKnockable(characterID int64, now time.Time) bool {
 // of playerLevel (READ order: the knockback only when no knockdown landed):
 // the kind landed (0 for none), how far it pushes and how long it holds.
 func rollPlayerKnock(skill combat.MonsterSkill, playerLevel int, roll func(chance int, kind combat.ChanceKind) bool) (kind uint8, dist float64, hold time.Duration) {
-	k := skill.Knock
+	return rollKnockOnPlayer(skill.Knock, playerLevel, chanceMobKnockdown, chanceMobKnockback, roll)
+}
+
+// The rule is shared by both kinds of attacker, with separate roll history.
+func rollKnockOnPlayer(k combat.SkillKnock, playerLevel int, down, back combat.ChanceKind, roll func(int, combat.ChanceKind) bool) (kind uint8, dist float64, hold time.Duration) {
 	if k.HasKO && playerKnockdownFlags&1 != 0 {
-		if roll(knockdownChance(k.KO[0], k.KO[1], playerLevel), chanceMobKnockdown) {
+		if roll(knockdownChance(k.KO[0], k.KO[1], playerLevel), down) {
 			ms := playerKORecoverMs + k.ActionDurationMs
 			return HitKindKnockdown, knockdownPush, time.Duration(ms)*time.Millisecond + knockdownSlack
 		}
 	}
 	if k.HasKB && playerKnockdownFlags&2 != 0 {
-		if roll(k.KB[0], chanceMobKnockback) {
+		if roll(k.KB[0], back) {
 			return HitKindKnockback, float64(k.KB[1]), knockbackHold
 		}
 	}
@@ -267,21 +271,44 @@ func knockPlayer(deps strikeDeps, monster combat.Monster, skill combat.MonsterSk
 	if kind == 0 {
 		return PlayerKnock{}
 	}
-	dest := pushAlong(world.Position{X: monster.X, Y: monster.Y, Z: monster.Z}, e.Pos, dist)
-	// The landing as a monster's knock takes it (skillhit.go place): the
-	// truncated region-local point, which is also what the wire carries.
-	// OPEN: whether the engine clips the push against the navmesh.
-	landing, region, ix, iy, iz := truncatedLanding(e.Zone, dest)
-	r, ok := deps.hub.Relocate(e.Session, landing, world.MoveRelocate, 0)
-	if !ok {
-		return PlayerKnock{}
+	k, landing := landPlayerKnock(deps.hub, e, world.Position{X: monster.X, Y: monster.Y, Z: monster.Z}, kind, dist, hold, now)
+	if k.Kind == 0 {
+		return k
 	}
-	afterRelocate(e.Session, r, false, nil)
-	cancelActions(characterID)
-	setPlayerKnock(characterID, playerDown{until: now.Add(hold), down: kind == HitKindKnockdown}, now)
 	slog.Info("monster knock", "monster", monster.ID, "skill", skill.ID, "character_id", characterID,
 		"kind", map[uint8]string{HitKindKnockdown: "knockdown", HitKindKnockback: "knockback"}[kind],
 		"from_x", e.Pos.X, "from_z", e.Pos.Z, "to_x", landing.X, "to_z", landing.Z,
 		"hold_ms", hold.Milliseconds(), "qa_percent", qaKnockPercent)
-	return PlayerKnock{Kind: kind, Region: region, X: ix, Y: iy, Z: iz}
+	return k
+}
+
+// landPlayerKnock ends the walk and action and returns the exact point the
+// server took. Both monster and PvP blows use the same region-local wire.
+func landPlayerKnock(hub *world.Hub, e world.Entity, from world.Position, kind uint8, dist float64, hold time.Duration, now time.Time) (PlayerKnock, world.Position) {
+	dest := pushAlong(from, e.Pos, dist)
+	// OURS: a push cannot cross a wall or closed instance door. OPEN whether
+	// the engine clips the same way. Use the walk's actual ground on slopes.
+	if y, ok := world.LegGround(e); ok {
+		dest.Y = y
+	}
+	if w, ok := navWalk(e.Zone, e.Pos.X, dest.Y, e.Pos.Z, dest.X, dest.Z); ok && w.Blocked {
+		dest = world.Position{X: w.X, Y: w.Y, Z: w.Z}
+	}
+	if gw := instanceOf(hub); gw != nil {
+		if x, z, blocked := gw.DoorStop(e.Pos.X, e.Pos.Z, dest.X, dest.Z); blocked {
+			dest.X, dest.Z = x, z
+		}
+	}
+	if y, ok := navGround(e.Zone, e.Pos, dest.X, dest.Z); ok {
+		dest.Y = y
+	}
+	landing, region, ix, iy, iz := truncatedLanding(e.Zone, dest)
+	r, ok := hub.Relocate(e.Session, landing, world.MoveRelocate, 0)
+	if !ok {
+		return PlayerKnock{}, world.Position{}
+	}
+	setPlayerKnock(e.CharacterID, playerDown{until: now.Add(hold), down: kind == HitKindKnockdown}, now)
+	cancelActions(e.CharacterID)
+	afterRelocate(e.Session, r, false, nil)
+	return PlayerKnock{Kind: kind, Region: region, X: ix, Y: iy, Z: iz}, landing
 }

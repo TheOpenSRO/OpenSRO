@@ -58,6 +58,9 @@ const (
 	// damage tick (status.go) -- the client draws no monster attack for it.
 	// Retail's message for a death by a tick is not read (OPEN).
 	StrikeStatusTick uint8 = 0x08
+	// An extra target of the same swing. Draw the hit without replaying
+	// the caster's clip or turning the monster away from its target.
+	StrikeSecondary uint8 = 0x10
 )
 
 // MonsterAttacked is the OpMonsterAttacked payload: monster MonsterID struck
@@ -76,6 +79,7 @@ type MonsterAttacked struct {
 	// StatusTick marks a state's damage tick rather than a blow
 	// (StrikeStatusTick).
 	StatusTick   bool
+	Secondary    bool
 	TargetHP     int32
 	DeathExpLost int64
 	// Wall is the blow's meeting with the target's protection wall (round
@@ -152,6 +156,9 @@ func (m *MonsterAttacked) Encode() []byte {
 	}
 	if m.StatusTick {
 		flags |= StrikeStatusTick
+	}
+	if m.Secondary {
+		flags |= StrikeSecondary
 	}
 	out[20] = flags
 	binary.LittleEndian.PutUint32(out[21:25], uint32(m.TargetHP))
@@ -233,6 +240,7 @@ func DecodeMonsterAttacked(data []byte) (*MonsterAttacked, error) {
 		Blocked:           flags&StrikeBlocked != 0,
 		TargetDied:        flags&StrikeTargetDied != 0,
 		StatusTick:        flags&StrikeStatusTick != 0,
+		Secondary:         flags&StrikeSecondary != 0,
 		TargetHP:          int32(binary.LittleEndian.Uint32(data[21:25])),
 		DeathExpLost:      int64(binary.LittleEndian.Uint64(data[25:33])),
 		Wall:              wallFrom(data[33:]),
@@ -429,6 +437,12 @@ func (o monsterStrikeOutcome) message(monsterID, targetID int64) *MonsterAttacke
 // The zero value -- performAttack's counter, and a monster with no skill list
 // -- is the primary range, monster.AttackMin/AttackMax, as before.
 func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster, skill combat.MonsterSkill, characterID int64, playerLevel int) (monsterStrikeOutcome, error) {
+	return monsterStrikeWithShare(ctx, deps, monster, skill, characterID, playerLevel, 100)
+}
+
+// READ 0x58f590: apply the collector's share to each resolved hit
+// individually, before adding the damage of a multi-hit swing.
+func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat.Monster, skill combat.MonsterSkill, characterID int64, playerLevel, share int) (monsterStrikeOutcome, error) {
 	chars, eq, items := deps.chars, deps.eq, deps.items
 	// Round 800: a blow taken is the battle state (jobsuit.go).
 	markBattle(deps.hub, characterID, time.Now())
@@ -556,7 +570,7 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 				critChance, 0,
 				monster.Level, playerLevel, monster.ID, characterID)
 			wallCrit = b.Critical
-			return b.Damage
+			return areaShare(b.Damage, share)
 		})
 		if ok {
 			out.wall = WallInfo{Absorbed: hit.Absorbed, Broke: hit.Broke, Critical: wallCrit,
@@ -588,10 +602,9 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 		critChance, blockChance,
 		monster.Level, playerLevel, monster.ID, characterID)
 	incoming := counter.Damage
-	// The defender's damage-taken multiplier (round 838, applyPlayerTaken):
-	// a monster's blow is physical here, p174.
+	// Use the same damage type as the defence calculation above.
 	if !counter.Blocked {
-		incoming = applyPlayerTaken(characterID, false, incoming)
+		incoming = areaShare(applyPlayerTaken(characterID, magical, incoming), share)
 	}
 	out.critical = counter.Critical
 	out.blocked = counter.Blocked
@@ -609,7 +622,7 @@ func monsterStrike(ctx context.Context, deps strikeDeps, monster combat.Monster,
 				monster.Level, playerLevel, monster.ID, characterID)
 			d := b.Damage
 			if !b.Blocked {
-				d = applyPlayerTaken(characterID, false, d)
+				d = areaShare(applyPlayerTaken(characterID, magical, d), share)
 			}
 			incoming += d
 			out.critical = out.critical || b.Critical
@@ -713,6 +726,7 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 		return monsterStrikeOutcome{dropped: true}, nil
 	}
 	out.died = true
+	forgetPlayerKnock(characterID)
 	// Where she fell is her death point (round 778, scroll.go): the death
 	// path's GObjPC::FUN_004e0330 (from CGObjPC vslot_306, 0x529b10), which
 	// the reverse return scroll's option 3 sends her back to. Before the

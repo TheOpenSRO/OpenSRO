@@ -1687,6 +1687,7 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	// stat or skill reset a scroll left for this login run before the
 	// character is placed.
 	owned = serviceAtEntry(ctx, chars, owned)
+	owned.CacheBaseStats()
 	// Round 838 (titlescroll.go): the title cached before the character is
 	// placed, so its spawn record carries it.
 	titleAtEntry(ctx, chars, owned.ID)

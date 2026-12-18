@@ -16,6 +16,10 @@ var baseStats sync.Map // int64 -> [2]int
 
 func noteBaseStats(id int64, str, intel int) { baseStats.Store(id, [2]int{str, intel}) }
 
+// CacheBaseStats seeds the combat cache from the chosen character on
+// world entry. The account list path need not have called GetByID.
+func (c *Character) CacheBaseStats() { noteBaseStats(c.ID, c.Str, c.Int) }
+
 // BaseStats is the character's base Str and Int as last seen by a store; ok is
 // false when no store has read or written the row in this process.
 func BaseStats(id int64) (str, intel int, ok bool) {

@@ -29,6 +29,15 @@ var _owners: Dictionary = {}
 ## carried for it (round 646's review): the owner's current run speed, which
 ## a /speed-only OpBuffEnd (no tokens) at world entry carries too.
 var _speeds: Dictionary = {}
+# A copied outfit is frozen for the buff's lifetime. Keep the real equipment
+# in the ordinary spawn and equipment stream so the latest look comes back.
+var _disguises: Dictionary = {}
+
+func disguise_of(uid: int) -> WorldNet.EntitySnapshot:
+	if _disguises.is_empty():
+		return null
+	var bs: SkillNet.BuffStart = _disguises.get(key_of(uid, SkillNet.OWNER_CHARACTER))
+	return bs.disguise if bs != null else null
 
 static func key_of(owner_id: int, owner_kind: int) -> String:
 	return "%s:%d" % ["monster" if owner_kind == SkillNet.OWNER_MONSTER else "character", owner_id]
@@ -38,6 +47,8 @@ func start(bs: SkillNet.BuffStart, now_ms: int) -> void:
 	if bs == null or bs.token == 0:
 		return
 	var key := key_of(bs.owner_id, bs.owner_kind)
+	if bs.disguise != null:
+		_disguises[key] = bs
 	if bs.run_speed > 0:
 		_speeds[key] = bs.run_speed
 	var m: Dictionary = _owners.get(key, {})
@@ -49,6 +60,10 @@ func end(be: SkillNet.BuffEnd) -> void:
 	if be == null:
 		return
 	var key := key_of(be.owner_id, be.owner_kind)
+	var current: SkillNet.BuffStart = _disguises.get(key)
+	if current != null and be.tokens.has(current.token):
+		_disguises.erase(key)
+		be.disguise_ended = true
 	if be.run_speed > 0:
 		_speeds[key] = be.run_speed
 	var m: Dictionary = _owners.get(key, {})
@@ -62,10 +77,12 @@ func end(be: SkillNet.BuffEnd) -> void:
 func drop(key: String) -> void:
 	_owners.erase(key)
 	_speeds.erase(key)
+	_disguises.erase(key)
 
 func clear() -> void:
 	_owners.clear()
 	_speeds.clear()
+	_disguises.clear()
 
 ## The owner's run speed as the last packet that set one said; 0 when none
 ## did since the roster started over.
@@ -95,6 +112,7 @@ func starts_of(key: String, now_ms: int) -> Array:
 		bs.owner_id = src.owner_id
 		bs.skill_id = src.skill_id
 		bs.token = src.token
+		bs.disguise = src.disguise
 		bs.duration_ms = src.duration_ms
 		bs.run_speed = src.run_speed
 		bs.owner_kind = src.owner_kind

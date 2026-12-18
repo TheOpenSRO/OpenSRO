@@ -49,11 +49,12 @@ const STAND_UP_FADE_MS := 200.0
 var _due := {}
 
 ## Starts id's knockdown at now_ms: down until KO_RECOVER_MS + STAND_SLACK_MS
-## later. A body already down is not knocked again (READ: the mask) -- false.
-func knock_down(id: int, now_ms: int) -> bool:
+## later. PvP sends the server hold as hits arrive before the action ends.
+## A body already down is not knocked again (READ: the mask) -- false.
+func knock_down(id: int, now_ms: int, hold_ms := KO_RECOVER_MS + STAND_SLACK_MS) -> bool:
 	if _due.has(id):
 		return false
-	_due[id] = now_ms + KO_RECOVER_MS + STAND_SLACK_MS
+	_due[id] = now_ms + hold_ms
 	return true
 
 ## Whether id lies knocked down (until its stand-up runs, `stand_ups`).

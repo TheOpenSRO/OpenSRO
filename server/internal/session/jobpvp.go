@@ -22,6 +22,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -43,13 +44,14 @@ import (
 //	OpPlayerStruck 0x0118 (the zone, the attacker too: his target
 //	             window's HP; OURS): u32 attacker, u8 kind (0 character,
 //	             2 COS), u32 target, i32 damage, u8 flags (1 crit, 2 blocked,
-//	             4 died), i32 hp, i32 max hp; the struck character's own
-//	             copy adds i64 the character exp its death cost
+//	             4 died, 8 knock), i32 hp, i32 max hp; the struck character's own
+//	             copy adds i64 the character exp its death cost. With bit 8
+//              both copies end in PlayerKnock and u32 hold in ms.
 //
 // OURS, disclosed: a hostile skill strikes its primary target only (an area
 // row's other targets, players or monsters, are not collected against a
-// player); knockdown, knockback, the imbue's add, 'da' / 'atca' and the
-// skill's states do not apply to a player or a COS; the swing repeats on the
+// player); a COS cannot be knocked. The imbue's add, 'atca' and the skill's
+// states do not apply to a player or a COS; the swing repeats on the
 // base attack's re-use delay while the target is alive and in reach (the
 // engine's keep-up, as for a monster). Round 897: two cape enemies fight
 // (freepvp.go), and with -player-killing on any other pair may be a murder
@@ -79,7 +81,7 @@ func resolvePvPTarget(hub *world.Hub, attacker world.Entity, kind byte, id int64
 	switch kind {
 	case PvPTargetCharacter:
 		e, ok := hub.EntityByCharacterID(id)
-		if !ok || e.Zone != attacker.Zone {
+		if !ok || e.Zone != attacker.Zone || !buffBooks.CanSee(attacker.CharacterID, id) {
 			return pvpTarget{}, false
 		}
 		return pvpTarget{kind: kind, uid: uint32(id), char: id, owner: e}, true
@@ -218,11 +220,21 @@ func pvpInReach(ctx context.Context, d combatDeps, attacker world.Entity, t pvpT
 	return combat.InReach(dist, reach)
 }
 
+// READ FUN_0058d7a0: a skill with no 'da' is refused on a downed
+// character before the cast pays its costs. A COS is a separate target.
+func (t pvpTarget) downRefuses(row *refdata.Skill) bool {
+	return t.cos == nil && playerKnockedDown(t.char, time.Now()) && species.KnockOf(row).Da == 0
+}
+
 // pvpHit is one hit of a blow on a player-side target.
 type pvpHit struct {
 	damage   int
 	critical bool
 	blocked  bool
+	// Roll per hit. Only move the victim once payment and damage succeed.
+	kind uint8
+	dist float64
+	hold time.Duration
 }
 
 // pvpStrike resolves every hit of a cast (or a swing: row the base attack)
@@ -232,6 +244,7 @@ type pvpHit struct {
 func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *refdata.Skill, terms skillBlowTerms, t pvpTarget) ([]pvpHit, error) {
 	c := newCastContext(ctx, d, attacker.CharacterID, attacker, row, terms)
 	magical := terms.attackType.IsMagical() && !terms.attackType.IsPhysical()
+	targetHP := 0
 	defLevel, def, block, parry := 0, 0, 0, 0.0
 	defPct := 0.0
 	critEvade := 0.0
@@ -249,6 +262,7 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 		str, intel := 0, 0
 		if c, cerr := d.chars.GetByID(ctx, t.char); cerr == nil && c != nil {
 			str, intel = c.TotalStr(), c.TotalInt()
+			targetHP = c.HP
 		}
 		if magical {
 			def, err = defenderMagArmor(ctx, t.char, intel, d.eq, d.items)
@@ -281,9 +295,12 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 	if t.cos != nil {
 		defenderID = int64(t.uid)
 	}
+	k := species.KnockOf(row)
+	downAttack := t.cos == nil && k.Da != 0 && playerKnockedDown(t.char, c.now)
+	canKnock := t.cos == nil && k.Knocks() && playerKnockable(t.char, c.now)
 	var out []pvpHit
 	for i := 0; i < c.terms.hits; i++ {
-		base, err := attackerDamageOf(ctx, attacker.CharacterID, c.str, c.int, d.eq, d.items, terms.attackType, c.level, defLevel, parry)
+		base, err := attackerDamageWithAccuracy(ctx, attacker.CharacterID, c.str, c.int, d.eq, d.items, terms.attackType, c.level, defLevel, parry, getvAccuracy(attacker.CharacterID, row))
 		if err != nil {
 			return nil, err
 		}
@@ -302,12 +319,28 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 			if d.zerk != nil && terms.damagePercent != combat.SkillPercentZero {
 				dmg = d.zerk.Boost(attacker.CharacterID, dmg)
 			}
+			if downAttack {
+				// READ 0x58f81a: the down-attack percentage after mitigation.
+				dmg = dmg * k.Da / 100
+			}
 			if dmg < 1 {
 				dmg = 1
 			}
 			h.damage = dmg
+			targetHP -= dmg
+			if canKnock && targetHP > 0 {
+				h.kind, h.dist, h.hold = rollKnockOnPlayer(k, defLevel, chanceKnockdown, chanceKnockback, func(chance int, kind combat.ChanceKind) bool {
+					if qaKnockPercent >= 0 {
+						chance = qaKnockPercent
+					}
+					return rollKnock(chance, attacker.CharacterID, kind)
+				})
+			}
 		}
 		out = append(out, h)
+		if h.kind != 0 {
+			break // later hits are void, as in castContext.strike
+		}
 	}
 	return out, nil
 }
@@ -328,6 +361,8 @@ type pvpOutcome struct {
 	died     bool
 	critical bool
 	blocked  bool
+	knock    PlayerKnock
+	hold     time.Duration
 	expLost  int64 // a character victim's death penalty
 }
 
@@ -394,6 +429,15 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 		if c, err := d.chars.GetByID(ctx, t.char); err == nil && c != nil {
 			out.maxHP = c.MaxHP()
 		}
+		if err == nil && hp > 0 && len(hits) != 0 {
+			h := hits[len(hits)-1]
+			if h.kind != 0 && !h.blocked && playerKnockable(t.char, time.Now()) {
+				if e, ok := d.hub.EntityByCharacterID(t.char); ok && e.Session != nil && e.Zone == attacker.Zone && e.Life != world.LifeDead {
+					out.knock, _ = landPlayerKnock(d.hub, e, attacker.Pos, h.kind, h.dist, h.hold, time.Now())
+					out.hold = h.hold
+				}
+			}
+		}
 		standOnHit(d.hub, t.char, out.total)
 		if hp == 0 && out.total > 0 {
 			sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
@@ -445,6 +489,9 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 		}
 	}
 	var flags byte
+	if out.knock.Kind != 0 {
+		flags |= 8
+	}
 	if out.critical {
 		flags |= 1
 	}
@@ -465,14 +512,22 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 	msg = append(msg, flags)
 	msg = binary.LittleEndian.AppendUint32(msg, uint32(int32(out.hp)))
 	msg = binary.LittleEndian.AppendUint32(msg, uint32(int32(out.maxHP)))
-	pkt := &proto.Packet{Opcode: OpPlayerStruck, Data: msg}
+	// OURS: PvP damage is delivered immediately. Include the server hold
+	// (action duration plus the recovery) so all viewers get up together.
+	withKnock := func(data []byte) []byte {
+		if out.knock.Kind == 0 {
+			return data
+		}
+		return binary.LittleEndian.AppendUint32(out.knock.appendTo(data), uint32(out.hold.Milliseconds()))
+	}
+	pkt := &proto.Packet{Opcode: OpPlayerStruck, Data: withKnock(msg)}
 	for _, e := range d.hub.EntitiesInZone(attacker.Zone) {
 		if e.Session == nil {
 			continue
 		}
 		if t.cos == nil && e.CharacterID == t.char {
 			own := binary.LittleEndian.AppendUint64(append([]byte(nil), msg...), uint64(out.expLost))
-			e.Session.Send(&proto.Packet{Opcode: OpPlayerStruck, Data: own})
+			e.Session.Send(&proto.Packet{Opcode: OpPlayerStruck, Data: withKnock(own)})
 			continue
 		}
 		e.Session.Send(pkt)
@@ -512,6 +567,10 @@ func handlePvPAttack(ctx context.Context, sess *gateway.Session, d combatDeps, c
 	if !ok {
 		return refuse("target not found")
 	}
+	if t.downRefuses(nil) {
+		pvpKeepUp.cancel(characterID)
+		return refuse(invalidTargetRefusal)
+	}
 	if code := pvpRefusal(ctx, d, attacker, t); code != 0 {
 		pvpKeepUp.cancel(characterID)
 		return refuse(pvpRefusalText(code))
@@ -548,6 +607,7 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: r, MonsterID: int64(t.uid),
 			TargetType: t.kind, HasTargetType: true}).Encode()})
 	}
+	breakHideOnAttack(d.hub, characterID)
 	o := pvpApply(ctx, d, attacker, t, hits)
 	wearWeapon(ctx, d.eq, characterID, sw.hits)
 	hp := 0
@@ -614,7 +674,7 @@ func (k *pvpKeep) arm(sess *gateway.Session, d combatDeps, characterID int64, ki
 			return
 		}
 		t, ok := resolvePvPTarget(d.hub, attacker, kind, id)
-		if !ok || pvpRefusal(ctx, d, attacker, t) != 0 || !pvpInReach(ctx, d, attacker, t, 0) {
+		if !ok || playerKnockedDown(characterID, time.Now()) || t.downRefuses(nil) || pvpRefusal(ctx, d, attacker, t) != 0 || !pvpInReach(ctx, d, attacker, t, 0) {
 			k.cancel(characterID)
 			return
 		}

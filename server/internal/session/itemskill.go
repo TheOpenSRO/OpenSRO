@@ -260,6 +260,7 @@ func startSkillJobLocked(ctx context.Context, hub *world.Hub, ref *refdata.Skill
 	}
 	zone := zoneOf(hub, characterID)
 	broadcastBuffEnd(zone, characterID, ended, sp)
+	refreshSight(rec.OwnerID, rec)
 	sendAboutOwner(zone, characterID, OpBuffStart, buffStartPacket(rec, now, speedField(sp)))
 	if len(rec.Stats) > 0 {
 		pushOwnerStats(characterID)

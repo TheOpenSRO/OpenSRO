@@ -38,14 +38,7 @@ func efrRun(ref *refdata.Skill) ([]int32, bool) {
 	if ref == nil || !ref.HasParams() {
 		return nil, false
 	}
-	var out []int32
-	found := false
-	for _, v := range ref.Runs().All(skillparam.Code("efr")) {
-		if len(v) >= 6 && v[0] == 1 {
-			out, found = v, true
-		}
-	}
-	return out, found
+	return ref.Runs().TargetEffect()
 }
 
 // efrShares returns the falloff sequence after the primary: b starts at
@@ -94,7 +87,7 @@ func collectSkillTargets(castRow *refdata.Skill, caster world.Entity, primary co
 	ppos := world.Position{X: primary.X, Y: primary.Y, Z: primary.Z}
 	var cands []combat.Monster
 	for _, m := range monsters.InZone(caster.Zone) {
-		if m.ID == primary.ID || m.HP <= 0 {
+		if m.ID == primary.ID || m.HP <= 0 || !uniqueBuildAllows(caster.CharacterID, m) {
 			continue
 		}
 		cands = append(cands, m)
@@ -139,18 +132,7 @@ func collectSkillTargets(castRow *refdata.Skill, caster world.Entity, primary co
 		// scaled to Action_Range (the weapon's when 0). Kind 4 (0x58b870): aim
 		// = primary - caster in full. Skill_WithinLine (0x58af60) from the
 		// caster.
-		ax, ay, az := ppos.X-cpos.X, ppos.Y-cpos.Y, ppos.Z-cpos.Z
-		if kind == skillparam.EfrKindLineCaster {
-			ay = 0
-			l := math.Hypot(ax, az)
-			length := float64(castRow.Range)
-			if length == 0 {
-				length = float64(weaponRange)
-			}
-			if l > 0 {
-				ax, az = ax/l*length, az/l*length
-			}
-		}
+		ax, ay, az := lineAim(kind, cpos, ppos, castRow.Range, weaponRange)
 		byDistance(cpos)
 		for _, m := range cands {
 			if dist3(mpos(m), cpos) > efrCellRadius+float64(m.BCRadius) {
@@ -192,6 +174,24 @@ func collectSkillTargets(castRow *refdata.Skill, caster world.Entity, primary co
 		}
 	}
 	return out
+}
+
+// lineAim is shared by player and monster casts. Kind 3 uses a horizontal
+// ray of the skill's range, kind 4 the full vector to the primary.
+func lineAim(kind int, cpos, ppos world.Position, actionRange, weaponRange int) (float64, float64, float64) {
+	ax, ay, az := ppos.X-cpos.X, ppos.Y-cpos.Y, ppos.Z-cpos.Z
+	if kind == skillparam.EfrKindLineCaster {
+		ay = 0
+		l := math.Hypot(ax, az)
+		length := float64(actionRange)
+		if length == 0 {
+			length = float64(weaponRange)
+		}
+		if l > 0 {
+			ax, az = ax/l*length, az/l*length
+		}
+	}
+	return ax, ay, az
 }
 
 // withinLine is Skill_WithinLine (0x58af60, READ): d is the horizontal

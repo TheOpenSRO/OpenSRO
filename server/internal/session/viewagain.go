@@ -181,7 +181,7 @@ func respawnKnownPlayers(v *playerView, viewer world.Entity, now time.Time) int 
 	}
 	byCell := map[combat.Cell][]playerSpawn{}
 	for _, s := range built {
-		if _, held := v.known[s.e.CharacterID]; !held {
+		if _, held := v.known[s.e.CharacterID]; !held || !buffBooks.CanSee(viewer.CharacterID, s.e.CharacterID) {
 			continue // despawned since: its client no longer holds it
 		}
 		s, ok := s.fresh(d)

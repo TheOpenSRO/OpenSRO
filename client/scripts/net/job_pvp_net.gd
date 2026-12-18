@@ -154,7 +154,19 @@ static func decode_struck(data: PackedByteArray) -> Dictionary:
 		"exp_lost": 0,
 		"own": false,
 	}
-	if data.size() >= 30:
+	# Both copies may end in the same knock. Only the victim has an
+	# exp field before that suffix, even on a nonlethal blow.
+	var end := data.size()
+	if flags & 8 != 0:
+		end -= CombatNet.STRIKE_KNOCK_SIZE + 4
+		if (end != 22 and end != 30) or d["died"] or d["cos"] or d["blocked"]:
+			return {}
+		var k := CombatNet.decode_strike_knock(data, end)
+		if k == null:
+			return {}
+		d["knock"] = k
+		d["hold_ms"] = data.decode_u32(end + CombatNet.STRIKE_KNOCK_SIZE)
+	if end >= 30:
 		d["exp_lost"] = data.decode_s64(22)
 		d["own"] = true
 	return d

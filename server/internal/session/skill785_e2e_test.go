@@ -83,12 +83,13 @@ func (r r785Ref) GetSkill(_ context.Context, id int64) (*refdata.Skill, error) {
 
 type r785World struct {
 	healWorld
+	chars    *character.MemStore
 	hub      *world.Hub
 	monsters *combat.Hub
 	me       world.Entity
 }
 
-func startR785World(t *testing.T) *r785World {
+func startR785World(t *testing.T, extra ...*refdata.Skill) *r785World {
 	t.Helper()
 	ctx := context.Background()
 	accounts := account.NewMemStore()
@@ -103,6 +104,9 @@ func startR785World(t *testing.T) *r785World {
 	eq := equipment.NewMemStore(inv)
 	skills := skill.NewMemStore()
 	rows := r785Rows()
+	for _, row := range extra {
+		rows[row.ID] = row
+	}
 	for id := range rows {
 		if err := skills.Learn(ctx, c.ID, id); err != nil {
 			t.Fatal(err)
@@ -128,7 +132,7 @@ func startR785World(t *testing.T) *r785World {
 	t.Cleanup(cancel)
 	conn := dialTestServer(t, addr)
 	t.Cleanup(func() { conn.Close() })
-	w := &r785World{healWorld: healWorld{aria: c.ID, mp: mp, skills: skills, conn: conn, r: bufio.NewReader(conn)}, hub: hub, monsters: monsters}
+	w := &r785World{chars: chars, healWorld: healWorld{aria: c.ID, mp: mp, skills: skills, conn: conn, r: bufio.NewReader(conn)}, hub: hub, monsters: monsters}
 	w.send(t, OpLogin, (&LoginRequest{Username: "alice", Password: "hunter2"}).Encode())
 	if lr, err := DecodeLoginResult(w.next(t, OpLoginResult).Data); err != nil || !lr.OK {
 		t.Fatalf("login: %v %+v", err, lr)

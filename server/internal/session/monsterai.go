@@ -553,6 +553,7 @@ type brain struct {
 // strikeJob is one swing handed to a monster's strike worker: the monster as
 // the tick saw it and the character it swings at.
 type strikeJob struct {
+	extra  []monsterVictim
 	m      combat.Monster
 	target int64
 	// skill is the attack skill the swing fires (round 554): the brain's
@@ -1242,7 +1243,7 @@ func (a *monsterAI) seatEntity(b *brain, id int64) (world.Entity, bool) {
 	if !ok || e.Zone != b.m.Zone || e.Life == world.LifeDead || e.Held {
 		return e, false
 	}
-	if _, no := a.untouchable[id]; no {
+	if _, no := a.untouchable[id]; no || concealedFromMob(b.m, id) {
 		return e, false
 	}
 	return e, jobMobMayTarget(b.m.CodeName, id)
@@ -1597,7 +1598,7 @@ func (a *monsterAI) acquire(b *brain) bool {
 					continue
 				}
 				// Round 786: not an untouchable player (FUN_00540de0, READ).
-				if _, no := a.untouchable[e.CharacterID]; no {
+				if _, no := a.untouchable[e.CharacterID]; no || concealedFromMob(b.m, e.CharacterID) {
 					continue
 				}
 				// Round 802: an NPC thief or hunter scans by job
@@ -1667,7 +1668,7 @@ func (a *monsterAI) battleTick(b *brain) {
 	// or in body mode 2 -- fails AITactics_IsValidTarget (0x540e2f, READ) and
 	// takes the same 0x23 exit.
 	_, protected := a.untouchable[b.target]
-	if ok && !jobMobMayTarget(b.m.CodeName, b.target) {
+	if ok && (concealedFromMob(b.m, b.target) || !jobMobMayTarget(b.m.CodeName, b.target)) {
 		protected = true // its job changed under the fight (round 802)
 	}
 	if !ok || e.Zone != b.m.Zone || killed || e.Life == world.LifeDead || e.Held || protected {
@@ -1813,7 +1814,7 @@ func (a *monsterAI) battleTick(b *brain) {
 	// on actionUntil above; round 812 held it for the action time alone).
 	b.actionUntil = a.now.Add(time.Duration(b.swungReuseMs) * time.Millisecond)
 	b.hasArmed = false
-	a.queueStrike(b, e.CharacterID, sk)
+	a.queueStrike(b, e, sk)
 }
 
 // swingHold is how long, in ms, a swing of sk blocks the monster's AI before
@@ -1959,11 +1960,11 @@ func (a *monsterAI) chase(b *brain, target world.Position, dist, stop float64) {
 // tick step 6), so a stop queued on the same pass reaches the zone before the
 // blow. No swing is made unless the runtime holds every store the blow reads
 // (MonsterAIConfig): the character, equipment and item stores.
-func (a *monsterAI) queueStrike(b *brain, target int64, skill combat.MonsterSkill) {
+func (a *monsterAI) queueStrike(b *brain, target world.Entity, skill combat.MonsterSkill) {
 	if a.deps.chars == nil || a.deps.eq == nil || a.deps.items == nil {
 		return
 	}
-	a.handoffs = append(a.handoffs, strikeHandoff{b: b, job: strikeJob{m: b.m, target: target, skill: skill}})
+	a.handoffs = append(a.handoffs, strikeHandoff{b: b, job: strikeJob{m: b.m, target: target.CharacterID, skill: skill, extra: a.monsterAreaTargets(b.m, skill, target)}})
 }
 
 // handStrike hands a swing to the monster's strike worker, started on its
@@ -2037,11 +2038,24 @@ func (a *monsterAI) runStrike(id int64, job strikeJob) {
 			logger.Error("ai: strike panicked, swing dropped", "monster", id, "target", job.target, "panic", r, "stack", string(debug.Stack()))
 		}
 	}()
+	if !a.runStrikeTarget(id, job, monsterVictim{id: job.target, share: 100}) {
+		return
+	}
+	for _, victim := range job.extra {
+		a.runStrikeTarget(id, job, victim)
+	}
+}
+
+// runStrikeTarget reports whether a strike was delivered. Dropping the
+// primary cancels the swing. A missing bystander loses only its own hit.
+func (a *monsterAI) runStrikeTarget(id int64, job strikeJob, victim monsterVictim) bool {
 	ctx := context.Background()
 	// Round 804 (mobcos.go): a swing at a COS.
-	if isCOSUID(job.target) {
-		a.runCOSStrike(id, job)
-		return
+	if isCOSUID(victim.id) {
+		return a.runCOSStrike(id, job)
+	}
+	if concealedFromMob(job.m, victim.id) {
+		return false
 	}
 	// One world-hub read for the dead check and the level. A swing handed
 	// over before its target died -- another monster's kill, or this one's
@@ -2049,54 +2063,65 @@ func (a *monsterAI) runStrike(id int64, job strikeJob) {
 	// the engine's IsValidTarget refuses a life state other than 1 on every
 	// update, and a blow on a dead character would charge the death penalty
 	// twice (round 549). Nothing is pushed.
+	secondary := victim.id != job.target
+	var recipient *gateway.Session
 	level, inWorld := 0, false
 	if a.world != nil {
-		if e, ok := a.world.EntityByCharacterID(job.target); ok {
+		if e, ok := a.world.EntityByCharacterID(victim.id); ok {
+			if secondary {
+				if e.Zone != job.m.Zone || e.Arrival != victim.arrival || !jobMobMayTarget(job.m.CodeName, victim.id) {
+					return false
+				}
+				recipient = e.Session
+			}
 			if e.Life == world.LifeDead {
-				a.tracef("ai: monster %d swing at %d dropped: the target is dead", id, job.target)
-				return
+				a.tracef("ai: monster %d swing at %d dropped: the target is dead", id, victim.id)
+				return false
 			}
 			// Round 786 (arrival.go): a swing handed over before its target
 			// became untouchable lands nothing -- the engine's CanAttack
 			// refuses a target in body mode 2 (0x529254) and a PC out of
 			// the world has no object to hit (READ).
-			if e.Held || untouchable(a.world, job.target, time.Now()) {
-				a.tracef("ai: monster %d swing at %d dropped: the target is untouchable", id, job.target)
-				arrivalInfo("monster swing dropped: target untouchable", "monster", id, "character_id", job.target)
-				return
+			if e.Held || untouchable(a.world, victim.id, time.Now()) {
+				a.tracef("ai: monster %d swing at %d dropped: the target is untouchable", id, victim.id)
+				arrivalInfo("monster swing dropped: target untouchable", "monster", id, "character_id", victim.id)
+				return false
 			}
 			// Round 894: nor one at a target knocked down meanwhile, unless
 			// its skill has 'da' (downedTargetWaits).
-			if downedTargetWaits(job.target, job.skill, time.Now()) {
-				a.tracef("ai: monster %d swing at %d dropped: the target is knocked down", id, job.target)
-				return
+			if downedTargetWaits(victim.id, job.skill, time.Now()) {
+				a.tracef("ai: monster %d swing at %d dropped: the target is knocked down", id, victim.id)
+				return false
 			}
 			level, inWorld = e.Level, true
 		}
 	}
 	if !inWorld {
-		if c, err := a.deps.chars.GetByID(ctx, job.target); err == nil && c != nil {
+		if secondary {
+			return false
+		}
+		if c, err := a.deps.chars.GetByID(ctx, victim.id); err == nil && c != nil {
 			level = c.Level
 		}
 	}
-	out, err := monsterStrike(ctx, a.deps, job.m, job.skill, job.target, level)
+	out, err := monsterStrikeWithShare(ctx, a.deps, job.m, job.skill, victim.id, level, victim.share)
 	if err != nil {
 		if a.logger != nil {
-			a.logger.Warn("ai: strike failed", "monster", id, "target", job.target, "err", err)
+			a.logger.Warn("ai: strike failed", "monster", id, "target", victim.id, "err", err)
 		}
-		return
+		return false
 	}
 	if out.dropped {
 		// The blow left the target at 0 but lost the kill under her kill
 		// lock (round 550; killLock since round 551) -- another kill landed
 		// between the dead check above and the read-back, and she is dead or
 		// respawned already: this blow goes unreported, and nothing is pushed.
-		a.tracef("ai: monster %d swing at %d dropped: another blow's kill got there first", id, job.target)
-		return
+		a.tracef("ai: monster %d swing at %d dropped: another blow's kill got there first", id, victim.id)
+		return false
 	}
-	a.tracef("ai: monster %d strike %d for %d (HP %d)%s%s", id, job.target, out.damage, out.hp,
+	a.tracef("ai: monster %d strike %d for %d (HP %d)%s%s", id, victim.id, out.damage, out.hp,
 		map[bool]string{true: " blocked", false: ""}[out.blocked], map[bool]string{true: " killed", false: ""}[out.died])
-	if out.died {
+	if out.died && !secondary {
 		// Only while the brain is there to drain it (battleTick). A worker
 		// finishing after the tick dropped the brain -- the monster killed by
 		// the player inside the worker's window -- would otherwise leave an
@@ -2108,21 +2133,30 @@ func (a *monsterAI) runStrike(id int64, job strikeJob) {
 		}
 		a.mu.Unlock()
 	}
-	msg := out.message(id, job.target)
+	msg := out.message(id, victim.id)
+	msg.Secondary = secondary
 	// Round 785: the blow names the skill it swung (strikeSkillID).
 	msg.SkillID = strikeSkillID(job.m, job.skill)
-	a.emit(monsterPush{zone: job.m.Zone, cell: combat.CellOf(job.m.Zone, job.m.X, job.m.Z), id: id,
-		packet: &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}}, nil)
+	push := monsterPush{zone: job.m.Zone, cell: combat.CellOf(job.m.Zone, job.m.X, job.m.Z), id: id,
+		packet: &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}}
+	if secondary {
+		// A chain can reach a player outside the monster's message
+		// window. The victim always needs its HP and death report.
+		push.id = 0
+		push.also = []*gateway.Session{recipient}
+	}
+	a.emit(push, nil)
 	// Round 640: a blow that broke the target's wall ends it now, after the
 	// push that reports the blow (walls.go endBrokenWall).
 	if out.wall.Broke {
-		endBrokenWall(a.world, job.target)
+		endBrokenWall(a.world, victim.id)
 	}
 	// Flag off, a kill respawned her: to the return point, after the push
 	// (round 665, returnAfterKill).
 	if out.died {
-		returnAfterKill(ctx, a.deps.chars, a.deps.eq, a.world, job.target)
+		returnAfterKill(ctx, a.deps.chars, a.deps.eq, a.world, victim.id)
 	}
+	return true
 }
 
 // heldKey names one keep-up as the release test sees it: the monster it is

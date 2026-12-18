@@ -419,6 +419,11 @@ func _test_decode_monster_attacked() -> void:
 	_check(m != null and m.damage == 200 and m.target_hp == 76, "OpMonsterAttacked: 200 damage, 76 HP after it")
 	_check(m != null and m.critical and not m.blocked and m.target_died, "OpMonsterAttacked: flags 0x05 are critical and died, not blocked")
 	_check(m != null and m.death_exp_lost == 25900, "OpMonsterAttacked: 25900 experience lost")
+	var extra := data.duplicate()
+	extra[20] |= CombatNet.STRIKE_SECONDARY
+	var victim := CombatNet.decode_monster_attacked(extra)
+	_check(not m.secondary and victim.secondary and victim.critical and victim.target_died and not victim.status_tick,
+		"a second target shares the swing and keeps its own hit flags")
 	# A blocked blow: bit 1 alone, 0 damage.
 	var blocked := data.duplicate()
 	blocked.encode_s32(16, 0)

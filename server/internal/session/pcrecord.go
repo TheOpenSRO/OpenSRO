@@ -329,6 +329,9 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 	if d.zerk != nil && d.zerk.Active(e.CharacterID) {
 		r.BodyMode = bodyModeBerserk
 	}
+	if mode := buffBooks.Sight(e.CharacterID).BodyMode(); mode != 0 {
+		r.BodyMode = mode
+	}
 	// Round 786: the arrival's protection is body mode 2 in the record, the
 	// live chardata[3] the engine's record writer reads (0x4a9b70): a player
 	// who comes into view during it is spawned untouchable.

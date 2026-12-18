@@ -60,32 +60,40 @@ func pulsMs(ref *refdata.Skill) int {
 }
 
 // startPeriodic schedules a record's periodic acts, when its row has any.
-func startPeriodic(monster bool, ownerID, casterID int64, ref *refdata.Skill, rec buff.Record, now time.Time) {
+func startPeriodic(d combatDeps, monster bool, ownerID, casterID int64, ref *refdata.Skill, rec buff.Record) {
 	interval := pulsMs(ref)
 	if interval <= 0 || !rec.Timed() || ref == nil || !ref.HasParams() {
 		return
 	}
 	r := ref.Runs()
 	switch {
-	case !monster && r.Has("heal") && !r.Has("eshp"):
-		hp, mp := hotAmounts(ownerID, casterID, ref)
+	case !monster && r.Has("heal") && r.Has("eshp"):
+		for _, v := range r.All("efr") {
+			if len(v) >= 6 && v[0] == 2 && v[1] == 1 && v[5] == 5 {
+				radius := float64(v[2])
+				runPeriodic(d, false, ownerID, rec.Token, interval, func(d combatDeps) bool { return recoveryPulse(d, ownerID, ref, radius) })
+				return
+			}
+		}
+	case !monster && r.Has("heal"):
+		hp, mp := hotAmounts(d, ownerID, casterID, ref)
 		if hp <= 0 && mp <= 0 {
 			return
 		}
-		schedulePeriodic(monster, ownerID, rec.Token, interval, func(d combatDeps) bool {
+		runPeriodic(d, monster, ownerID, rec.Token, interval, func(d combatDeps) bool {
 			return hotTick(d, ownerID, hp, mp)
 		})
 	case monster && r.Has("lnks") && r.Has("att"):
 		reach := float64(r.Value("lnks", 1))
 		token := rec.Token
-		schedulePeriodic(monster, ownerID, rec.Token, interval, func(d combatDeps) bool {
+		runPeriodic(d, monster, ownerID, rec.Token, interval, func(d combatDeps) bool {
 			return linkedBlowTick(d, casterID, ownerID, token, ref, reach)
 		})
 	}
 }
 
-// schedulePeriodic runs act every interval while the record lives.
-func schedulePeriodic(monster bool, ownerID int64, token uint32, interval int, act func(combatDeps) bool) {
+// Pin the world at engage. Another cast may be inside a different instance.
+func runPeriodic(d combatDeps, monster bool, ownerID int64, token uint32, interval int, act func(combatDeps) bool) {
 	var tick func()
 	tick = func() {
 		active := buffBooks.Active
@@ -101,8 +109,7 @@ func schedulePeriodic(monster bool, ownerID int64, token uint32, interval int, a
 		if !alive {
 			return
 		}
-		d, ok := skillDeps()
-		if ok && !act(d) {
+		if !act(d) {
 			return
 		}
 		time.AfterFunc(time.Duration(interval)*time.Millisecond, tick)
@@ -110,29 +117,10 @@ func schedulePeriodic(monster bool, ownerID int64, token uint32, interval int, a
 	time.AfterFunc(time.Duration(interval)*time.Millisecond, tick)
 }
 
-// hotAmounts is FUN_005a09f0's computation (READ): v0 + trunc(MaxHP x
-// v1/100), v2 + trunc(MaxMP x v3/100), scaled by the owner's p170/p171
-// ('rhru'). The 'mwhh'/'mwmh' weapon terms are OPEN (not added).
-func hotAmounts(ownerID, casterID int64, ref *refdata.Skill) (hp, mp int) {
-	d, ok := skillDeps()
-	if !ok {
-		return 0, 0
-	}
-	c, err := d.chars.GetByID(context.Background(), ownerID)
-	if err != nil || c == nil {
-		return 0, 0
-	}
-	r := ref.Runs()
-	v := func(i int) int { return int(r.Value("heal", i)) }
-	hp = v(0) + c.MaxHP()*v(1)/100
-	mp = v(2) + c.MaxMP()*v(3)/100
-	if t, ok := buffTotal(ownerID, buff.ParamHealHP); ok {
-		hp = int(float64(hp) * (1 + t.Apply(0)/100))
-	}
-	if t, ok := buffTotal(ownerID, buff.ParamHealMP); ok {
-		mp = int(float64(mp) * (1 + t.Apply(0)/100))
-	}
-	return hp, mp
+// Snapshot the two amounts at engage (0x5a09f0), including the weapon.
+func hotAmounts(d combatDeps, ownerID, casterID int64, ref *refdata.Skill) (hp, mp int) {
+	ctx := context.Background()
+	return healAmounts(ctx, d, ref, charTarget{e: world.Entity{CharacterID: ownerID}}, false, casterHealing(ctx, d, casterID, ref))
 }
 
 // hotTick heals the owner once; false ends the schedule (the owner is gone).
@@ -148,7 +136,6 @@ func hotTick(d combatDeps, ownerID int64, hp, mp int) bool {
 // linkedBlowTick is one pulse of a linked blow from casterID to monster
 // ownerID, the record token's; false ends the schedule.
 func linkedBlowTick(d combatDeps, casterID, monsterID int64, token uint32, ref *refdata.Skill, reach float64) bool {
-	ctx := context.Background()
 	m, ok := d.monsters.Get(monsterID)
 	if !ok || m.HP <= 0 {
 		return false
@@ -162,16 +149,33 @@ func linkedBlowTick(d combatDeps, casterID, monsterID int64, token uint32, ref *
 		endMonsterRecord(d, m, token)
 		return false
 	}
+	return periodicBlow(d, caster, ref, []skillTarget{{ID: m.ID, Share: 100}})
+}
+
+// periodicBlow shares hit resolution, status rolls, rewards and the action
+// packet between a linked pulse and a triggered area attack.
+func periodicBlow(d combatDeps, caster world.Entity, ref *refdata.Skill, targets []skillTarget) bool {
+	ctx := context.Background()
+	casterID := caster.CharacterID
 	flat, pct := skillDamageBonus(ref)
 	terms := skillBlowTerms{damageBonus: flat, damagePercent: pct, hits: ref.HitsFor(),
 		attackType: combat.AttackType(ref.AttackType), masteryPercent: skillMasteryPercent(ctx, d.skills, casterID, ref)}
 	cc := newCastContext(ctx, d, casterID, caster, ref, terms)
-	o, err := cc.strike(skillTarget{ID: m.ID, Share: 100})
-	if err != nil || !o.ok {
+	var outcomes []targetOutcome
+	for _, tg := range targets {
+		o, err := cc.strike(tg)
+		if err != nil {
+			return false
+		}
+		if o.ok {
+			outcomes = append(outcomes, o)
+		}
+	}
+	if len(outcomes) == 0 {
 		return false
 	}
+	m := outcomes[0].before
 	action := &ActionBlock{Target: uint32(m.ID), TargetKind: ActionTargetMonster, HitCount: uint8(cc.terms.hits)}
-	outcomes := []targetOutcome{o}
 	cc.apply(outcomes, action)
 	sess := caster.Session
 	levelUps, kills, err := payKills(ctx, d, casterID, outcomes, nil)

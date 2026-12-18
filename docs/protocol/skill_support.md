@@ -18,14 +18,16 @@ counts are player rows of the ENC export (6,115).
 - **any other `efr`, no `resu`** (0x59461b): every living target gets the unscaled run (the party
   heal: `SKILL_EU_CLERIC_HEALA_GROUP_A [1 1 250 8 0 5]` -> the party collector, radius 250).
 - `getv HLRU` adds the caster's passive variable (`setv HLRU`) to v1 and v3 (0x59425e, 0x5a0330).
-- `mwhh` / `mwmh` add `Formula_WeaponAvgDamagePercent(caster, value)` (FUN_005a09f0). **OPEN in
-  OpenSRO** (not added).
+- `mwhh` / `mwmh` add `Formula_WeaponAvgDamagePercent(caster, value)` (FUN_005a09f0). Round 985
+  uses the equipped, unbroken weapon's magical bounds (INFERRED from INT scaling),
+  with variance and plus, averaged before rounding. Add the weapon term after the
+  target's recovery multiplier. See also the Warlock's `mwhs` drain.
 
 The amounts: `hp = v0 + trunc(MaxHP x v1/100)`, `mp = v2 + trunc(MaxMP x v3/100)`, x `(1 +
 p170/100)` / `(1 + p171/100)` (`rhru`).
 
-OpenSRO: `applySupport` heals the `efr` rows' characters (`supportTargets`: kinds 5, 6, 1, 2 over
-characters, the party from `party.Hub`); rows without `efr` keep the single-target columns.
+OpenSRO: `applySupport` heals the instant rows' characters (`supportTargets`: kinds 5, 6, 1, 2 over
+characters, the party from `party.Hub`); the precomputed columns only serve older rows without a heal run.
 
 ## Heal over time (action kind 3 with `heal` and `puls`)
 
@@ -34,7 +36,10 @@ builds a per-target record when the row has `heal` and no `eshp`; `FUN_005a09f0`
 amounts once; each `puls` ms `ApplyHPMPDelta(owner, hp, mp, 0x40)` (sab.c ~845). The first heal
 one interval after the engage (INFERRED). OpenSRO: `startPeriodic` / `hotTick`.
 
-Group auras with `eshp` (RECOVERYA_GROUP: each puls heals the lowest-HP% party member): **OPEN**.
+Group auras with `eshp` (RECOVERYA_GROUP) pick the living party member with the
+lowest HP percentage inside the selector-2 radius at each pulse. OURS uses the
+caster first on ties. Group cycles instead create one timed record per party
+member in range at engage. A weapon change does not recalculate those records.
 
 ## Cures (`curl` / `curt` / `rcur` 67 rows; `cura` 0)
 

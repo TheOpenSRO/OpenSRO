@@ -286,7 +286,7 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 				d.logger.Info("cos: target", "cos", o.uid, "monster", o.target, "found", ok, "hp", m.HP, "zone", m.Zone, "own_zone", o.zone,
 					"dist", cosDistance(pos, world.Position{X: m.X, Y: m.Y, Z: m.Z}), "reach", float64(o.row.BCRadius+m.BCRadius)+cosAttackRange(o.row))
 			}
-			if !ok || m.HP <= 0 || m.Zone != o.zone {
+			if !ok || m.HP <= 0 || m.Zone != o.zone || !uniqueBuildAllows(o.owner, m) {
 				a.dropTgt, o.target = true, 0
 				break
 			}
@@ -666,6 +666,9 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 	cosWorld.mu.Lock()
 	row, owner, hgp, level := o.row, o.owner, o.rec.HGP, o.rec.Level
 	cosWorld.mu.Unlock()
+	if !uniqueBuildAllows(owner, m) {
+		return
+	}
 	lo, hi := 1, 1
 	var sk combat.MonsterSkill
 	if s, ok := cosAttack(row); ok {

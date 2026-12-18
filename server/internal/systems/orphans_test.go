@@ -165,9 +165,6 @@ var knownOrphans = map[string]string{
 	"SingleSpawn": "round 708: the retail 0x3015 payload (record + spawn-type byte). OpenSRO's NPCs are all in the " +
 		"world before any player, so a player always meets them in a group spawn and the server never sends this " +
 		"(docs/protocol/npc_spawn.md); kept with its golden test so both sides hold the layout.",
-	"EncodeEntered": "round 737: OpEntityEntered is no longer sent -- the players in view arrive as retail's " +
-		"0x3015 / group spawns (docs/protocol/pc_spawn.md) -- but the client still decodes the payload from an " +
-		"older server, and the golden tests that pin it for client/scripts/net/world_test.gd encode it with this.",
 	"HeadingOf": "round 708: the client's heading of a spawn's angle (FUN_009c3a70 + FUN_009c40b0), the READ " +
 		"chain written down and tested end to end (TestWireAngleRoundTrip, TestCardinalAngles); the server sends " +
 		"the angle, the client applies it.",
@@ -247,7 +244,6 @@ var baseline = map[string]string{
 	"EquipmentHandler":    "internal/session/equipment.go",
 	"EquippedIn":          "internal/session/world.go",
 	"IntForMaxRatio":      "internal/combat/statratio.go",
-	"IntLevelDamageRatio": "internal/combat/statratio.go",
 	"NewPacketChecksum":   "internal/proto/security.go",
 	"NewRollingByte":      "internal/proto/security.go",
 	"NewTestSession":      "internal/gateway/gateway.go",

@@ -737,7 +737,7 @@ func TestRound786EveryRelocationGoesThroughWarpVia(t *testing.T) {
 		"Enter":          {"enterOwned", "enterAdopted"}, // round 869 lane W2: a hand-off in holds as a warp does (handoff.go)
 		"EnterHeld":      {"enterOwned", "enterAdopted"},
 		"Release":        {"releaseArrival"},
-		"Relocate":       {"handleUnstuck", "moveBySkill"},
+		"Relocate":       {"handleUnstuck", "moveBySkill", "landPlayerKnock"}, // Same-zone displacement. A knock never grants arrival protection.
 		"warpTo":         {"handleChangeZone"},
 		"warpHome": {"returnAfterKill:death: respawn after a kill", "returnToPoint:death: return point", "complete:return scroll",
 			"skillReset:skill reset scroll", // round 838, servicescroll.go

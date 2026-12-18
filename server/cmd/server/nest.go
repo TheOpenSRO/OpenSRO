@@ -383,6 +383,7 @@ func fullMapSlots(npcs spawn.Table, table *species.Table, lookup species.SkillLo
 		}
 		return nest.SpeciesInfo{Rarity: row.Rarity, CodeName: row.CodeName}, true
 	}, session.ServedDungeon)
+	joined, variants := pairUniqueRotations(joined, table, db, &jr)
 	rep := fullMapReport{join: jr}
 	specs := map[int64]monsterSpec{}
 	hives := map[int64]*nest.Hive{}
@@ -469,9 +470,15 @@ func fullMapSlots(npcs spawn.Table, table *species.Table, lookup species.SkillLo
 			if j.Rotation {
 				// A unique's spot (round 661): its skills, selector and
 				// triggers, its nest's direction, its rotation window.
+				variant := variants[row.ID]
+				data.species.UniqueBuild = variant.build
 				u := uniques[row.ID]
 				if u == nil {
-					u = buildUniqueAI(row, t, db, lookup, minions)
+					selector := t
+					if variant.selector != nil && nest.SummonKindFor(t.ID) == nest.SummonNone && len(db.AISkills[t.ID]) == 0 {
+						selector = variant.selector
+					}
+					u = buildUniqueAI(row, selector, db, lookup, minions)
 					uniques[row.ID] = u
 				}
 				applyUniqueAI(data, u)

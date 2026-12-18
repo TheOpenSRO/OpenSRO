@@ -832,6 +832,17 @@ type SkillRow struct {
 	CritAdd, CritPct int
 	// Knock is the row's knock params (round 894, KnockOf).
 	Knock combat.SkillKnock
+	Area  combat.SkillArea
+}
+
+// MonsterSkill builds the same swing for regular draws and unique triggers.
+func (sr SkillRow) MonsterSkill(id int64) combat.MonsterSkill {
+	return combat.MonsterSkill{
+		ID: id, ReuseMs: sr.ReuseMs, Range: sr.Range,
+		AttMin: sr.AttMin, AttMax: sr.AttMax, AttPercent: sr.AttPercent, AttType: sr.AttType,
+		Hits: sr.Hits, Chance: sr.Chance, Status: sr.Status, ActionMs: sr.ActionMs, HoldMs: sr.HoldMs,
+		CritAdd: sr.CritAdd, CritPct: sr.CritPct, Knock: sr.Knock, Area: sr.Area,
+	}
 }
 
 // SkillLookup resolves a skilldata id; ok is false for an id the table does
@@ -848,8 +859,16 @@ func RefdataLookup(get func(id int64) (*refdata.Skill, error)) SkillLookup {
 			return SkillRow{}, false
 		}
 		cr0, cr1 := 0, 0
+		var area combat.SkillArea
 		if sk.HasParams() {
 			r := sk.Runs()
+			// READ 0x58cb70: only selector 1, bit 8 for hostile players.
+			// Selectors 2 and 3 describe buffs. The last selector 1 wins.
+			if sk.Offensive {
+				if v, ok := r.TargetEffect(); ok && v[5]&8 != 0 {
+					area = combat.SkillArea{Kind: int(v[1]), Radius: int(v[2]), Limit: int(v[3]), Falloff: int(v[4])}
+				}
+			}
 			cr0, cr1 = int(r.Value("cr", 0)), int(r.Value("cr", 1))
 		}
 		return SkillRow{
@@ -861,7 +880,7 @@ func RefdataLookup(get func(id int64) (*refdata.Skill, error)) SkillLookup {
 			ActionMs: sk.PreparingTimeMs + sk.CastingTimeMs + sk.ActionDurationMs,
 			HoldMs:   holdMs(sk),
 			CritAdd:  cr0, CritPct: cr1,
-			Knock: KnockOf(sk),
+			Knock: KnockOf(sk), Area: area,
 		}, true
 	}
 }
@@ -913,7 +932,7 @@ func (r Row) Attacks(lookup SkillLookup) Attacks {
 		if !sr.ChanceKnown {
 			a.WholeList = false
 		}
-		ms := combat.MonsterSkill{ID: id, ReuseMs: sr.ReuseMs, Range: sr.Range, AttMin: sr.AttMin, AttMax: sr.AttMax, AttPercent: sr.AttPercent, AttType: sr.AttType, Hits: sr.Hits, Chance: sr.Chance, Status: sr.Status, ActionMs: sr.ActionMs, HoldMs: sr.HoldMs, CritAdd: sr.CritAdd, CritPct: sr.CritPct, Knock: sr.Knock}
+		ms := sr.MonsterSkill(id)
 		if k == 0 {
 			a.Primary, a.HasPrimary = ms, true
 		}

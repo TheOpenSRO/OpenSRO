@@ -107,3 +107,16 @@ func (r Runs) GetvValue(sub Code) ([]int32, bool) {
 	}
 	return nil, false
 }
+
+// TargetEffect returns the last selector-1 efr run, the collector used by
+// both player and monster casts (READ 0x585a3e, field +0x28c).
+func (r Runs) TargetEffect() ([]int32, bool) {
+	var out []int32
+	found := false
+	for _, v := range r.All("efr") {
+		if len(v) >= 6 && v[0] == 1 {
+			out, found = v, true
+		}
+	}
+	return out, found
+}

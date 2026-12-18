@@ -58,6 +58,7 @@ func _skill(base_id: String, level: String, mastery: String, req_ml: String,
 func _init() -> void:
 	_test_groups()
 	_test_skills()
+	_test_chain_head()
 	_test_level_range_and_targeting()
 	_test_europe()
 	if _failures == 0:
@@ -218,3 +219,21 @@ func _test_europe() -> void:
 		nums.append(SkillDataReader._table_number(String(p)))
 	_check(nums == [1000, 5000, 9000, 10000, 12000, 15000, 22000, 25000, 30000, 35000],
 		"all_tables is both lists once each in numeric order (got %s)" % str(nums))
+
+func _test_chain_head() -> void:
+	var head := _skill("791", "1", "257", "110", "4", "head.ddj", "SN_SKILL_CH_HEAD").split("\t")
+	head[SkillDataReader.S_REQ_SP] = "33"
+	head[SkillDataReader.S_REQ_SKILL_1] = "712"
+	head[SkillDataReader.S_REQ_SKILL_LEVEL_1] = "8"
+	var part := _skill("791", "1", "257", "110", "4", "part.ddj", "SN_SKILL_CH_PART").split("\t")
+	part[SkillDataReader.S_UNIQUE_ID] = "79201"
+	part[SkillDataReader.S_REQ_SP] = "0"
+	var a := ("\t".join(head) + "\n").to_utf16_buffer()
+	var b := ("\t".join(part) + "\n").to_utf16_buffer()
+	for files in [[a, b], [b, a], [a, b, a, b]]:
+		var grid := SkillDataReader.parse_skills(files, PackedInt32Array([257]))
+		var s: SkillDataReader.BaseSkill = grid["257:4"][0]
+		_check(s.first_level_id == 79101 and s.level_ids[0] == 79101 and s.level_sp[0] == 33, "learn the head in either file order")
+		_check(s.level_prereqs[0] == [[712, 8]] and s.icon_path == "head.ddj" and s.basic_code == "SKILL_CH_HEAD_01", "only the head supplies prerequisites and visuals")
+		var view := SkillBoard.slot_view(0, 1, 110, s.level_ids, s.level_reqs, s.level_sp, true, 33)
+		_check(view.button == SkillBoard.Btn.ADD and view.target_id == 79101, "mastery 110 can add the chain")

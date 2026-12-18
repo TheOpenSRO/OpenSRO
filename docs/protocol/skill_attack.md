@@ -140,7 +140,7 @@ rows (China bows (4,1,1), Europe crossbows (4,2,1) and (4,2,3)).
 | chains, link by link | implemented: every link resolved at its own time offset, reach-tested (OURS) and cancelled with the keep-up |
 | plain swings | resolved per hit by the same path (`castContext.strike` / `apply` on the base attack row, round 785 review): the monster's debuffs, the buffs, `getv`, berserk, the imbue; a magical swing does not crit |
 | hate (`tant`, `tnt2`, p187, `dtnt`) | per hit, chopped (round 894); posted as the blow's record and credited on the monster's own `ai.ThreatTable` by the AI tick, which retargets by the row's rule (round 894); `pwtt`/`mwtt` and the link-skill share OPEN |
-| `lfst` HP drain | implemented (`lfstDamage`; the `mwhs` term OPEN) |
+| `lfst` HP drain | implemented (`lfstDamage`; weapon scaling added in round 985) |
 | hitFlags | 1 / 2 (critical), `|4` in HWAN; 0x10 on a debuff's effect-only hit |
 | void hits | kind 8 after the target fell in the cast |
 | ammunition | OPEN: OpenSRO keeps no count on the worn slot-7 item (docs/TODO.md) |

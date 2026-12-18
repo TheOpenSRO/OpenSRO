@@ -15,7 +15,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | area / line / chain targets | `efr` 1,880 | primary only | collectors 1/2/3/4/6 at monsters with cap and falloff; 5/6/1/2 over characters for heals and cures |
 | mastery scaling | `getv` MAAT 4,043 | every row with a mastery slot | only rows with `getv MAAT`, both slots weighed (0x59e770) |
 | buff / passive stats | `defp` `defr` `hr` `er` `cr` `br` `hpi` `mpi` `apau` `apru` `dru` `odar` `ru` `dcri` `stri` `inti` `pm*` `rhru` ...: 980 learnable rows carry one (MEASURED) | records kept, only the run speed read | written into the defence, parry, block, crit, hit rate, weapon bounds, range, max HP/MP, damage % of the blow; passives (744 rows) apply while known |
-| passive variables | `setv` 540 / `getv` keys | none | E1SA/E2SA/E2AA/CBAT/DGHR multiply the blows that read them |
+| passive variables | `setv` 540 / `getv` keys | none | weapon and spell damage, accuracy, recovery and mana passives |
 | knockdown / knockback | `ko` 111, `kb` 253, `da` 403 | none | hit kinds 4/5 with the move and the hold; `da` on a downed target |
 | state bonus | `atca` 171 | none | x1.5 on a matching state |
 | imbues | the `*_GIGONGTA_*` rows | a buff with no effect | their magical add on every hit of skills and plain swings, their states, the lightning chain |
@@ -29,14 +29,14 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | HP drain | `lfst` 43 | a plain blow | the drain formula; the caster heals |
 | abnormal states | 23 codes | done (round 659) | statusBits in the hit record |
 | ammunition | `cnsm` 386 | none | **OPEN** (no count on the worn item) |
-| stealth / detection / transforms / summons / traps | `hide` 47, `dttp` 36, `msch` 12, `summ` 24, `trap` 25 | recast rules only | **OPEN** |
+| stealth / detection / transforms / summons / traps | `hide` 47, `dttp` 36, `msch` 12, `summ` 24, `trap` 25 | recast rules only | round 985 adds concealment, detection, player disguise and monster-triggered traps. Summons remain open |
 | defensive links | `dmgr` 21, `lkdr` 26, `lkdd` 20, `lkag` 12, `abnb` 9, `lkdh` 18 | none | **OPEN** (they act on blows a character takes) |
 
 ## Every code
 
 | code | CH | EU | status |
 |---|---:|---:|---|
-| `getv` | 2027 | 2016 | done: MAAT gates the mastery scale; DGHR/CBAT/E1SA/E2SA/E2AA x passive setv; HLRU and the rest open |
+| `getv` | 2027 | 2016 | done: MAAT gates the mastery scale; round 985 adds school multipliers, DGAT, DGHR/E2AH accuracy, HLRU and mana costs. Other keys remain open |
 | `att` | 2028 | 1501 | done: per target, per hit (skillhit.go); the imbue's value[4] add |
 | `efr` | 823 | 1057 | done: kinds 1/2/3/4/6 at monsters, 5/6/1/2 over characters for heals and cures; kind 7 (monster casters) open |
 | `mc` | 91 | 1489 | done: every hit its own blow and its own hit record |
@@ -47,7 +47,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `da` | 57 | 346 | done: x da[0]/100 on a knocked-down target |
 | `cnsm` | 269 | 117 | open: no ammunition count in OpenSRO |
 | `bu` | 98 | 262 | done (round 659): burn on monsters |
-| `heal` | 122 | 182 | done: flat self/target (rounds 503/622), efr party/chain heals, heal over time (puls); mwhh/mwmh open |
+| `heal` | 122 | 182 | done: flat self/target (rounds 503/622), efr party/chain heals, heal over time (puls); weapon scaling and recovery auras added in round 985 |
 | `tant` | 116 | 177 | part: as tnt2; p187 written by a kind-3 row |
 | `lnks` | 15 | 269 | part: the linked blow of a monster debuff each puls; the recast links (round 636); lkdr/lkdd open |
 | `defp` | 159 | 98 | done: p5/p6 flat (the v2 cap open) |
@@ -68,8 +68,8 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `onff` | 55 | 61 | done (round 640) |
 | `ko` | 68 | 43 | done: hit kind 4, 20 units, (KO_RecoverTime + ActionDuration) + 0.5 s hold |
 | `dru` | 42 | 67 | done: p128..131 on a skill's hit |
-| `mwhh` | 0 | 106 | open |
-| `skc` | 0 | 95 | part: the category end (round 636); break-on-hit open |
+| `mwhh` | 0 | 106 | weapon HP term |
+| `skc` | 0 | 95 | part: the category end (round 636); direct hits break concealment where flagged |
 | `cr` | 83 | 10 | done: a passive's p12; an attack row's crit term |
 | `reqc` | 57 | 34 | open (a cast requirement not read) |
 | `hr` | 79 | 8 | done: p11 |
@@ -87,17 +87,17 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `reqn` | 0 | 64 | done (2026-09-16) |
 | `pw` | 55 | 0 | done (round 640) |
 | `resu` | 28 | 24 | done: the 0x3080 offer and the revive; the EXP return open |
-| `hide` | 0 | 47 | open (body mode 6/7) |
-| `eshp` | 18 | 27 | part: the chain's lowest-HP pick open; the group aura open |
-| `mwmh` | 0 | 44 | open |
+| `hide` | 0 | 47 | visibility, mode 6/7 and speed |
+| `eshp` | 18 | 27 | part: the chain's lowest-HP pick open; the group aura picks the lowest HP percentage |
+| `mwmh` | 0 | 44 | weapon MP term |
 | `ds` | 0 | 43 | done (round 659) |
 | `lfst` | 0 | 43 | open (HP drain) |
-| `mwhs` | 0 | 43 | open (with lfst) |
+| `mwhs` | 0 | 43 | weapon term on life drain |
 | `er` | 41 | 0 | done: p9 |
 | `rt` | 0 | 41 | done (round 659) |
 | `hste` | 27 | 11 | done (round 616) |
 | `odar` | 3 | 35 | done: p174..177 multiplier |
-| `dttp` | 18 | 18 | done: the recast rule (636); detection open |
+| `dttp` | 18 | 18 | done: recast rule and targeted detection |
 | `cssr` | 23 | 11 | done (round 659) |
 | `pola` | 24 | 10 | open |
 | `pmdp` | 0 | 32 | done: p5/p6 percent |
@@ -112,7 +112,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `mwdt` | 0 | 26 | open |
 | `pwtt` | 0 | 26 | open |
 | `dmgt` | 0 | 25 | open |
-| `trap` | 0 | 25 | open (the recast rule only) |
+| `trap` | 0 | 25 | trigger and damage circles against monsters |
 | `irgc` | 24 | 0 | part: written (p25/26); regeneration reads none |
 | `summ` | 24 | 0 | open |
 | `bgra` | 23 | 0 | part: written (p27..32) |
@@ -129,7 +129,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `se` | 0 | 14 | done (round 659) |
 | `cshp` | 0 | 12 | done (round 659) |
 | `lkag` | 0 | 12 | open |
-| `msch` | 0 | 12 | part: the sit gate (607) |
+| `msch` | 0 | 12 | sit gate, Berserk exclusion and Rogue disguise |
 | `my` | 0 | 12 | done (round 659) |
 | `terd` | 12 | 0 | done: p9 debuff |
 | `hst2` | 0 | 11 | done (round 616) |
@@ -140,7 +140,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `ca` | 0 | 9 | done (round 659) |
 | `dcri` | 0 | 9 | done: p57 |
 | `dn` | 9 | 0 | done (round 659) |
-| `dtt` | 0 | 9 | done: the recast rule (636) |
+| `dtt` | 0 | 9 | done: the recast rule and personal detection |
 | `inti` | 0 | 9 | done: p2 |
 | `stri` | 0 | 9 | done: p1 |
 | `thrd` | 9 | 0 | done: p11 debuff |

@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.744** and changes on `dev`, updated 2026-12-17.
+Client **v0.1.745** and changes on `dev`, updated 2026-12-17.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -11,8 +11,8 @@ Client **v0.1.744** and changes on `dev`, updated 2026-12-17.
 | [Account & login](#account--login) | 16 |  |  |  | 16 |
 | [World & movement](#world--movement) | 20 | 3 |  |  | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
-| [Monsters](#monsters) | 15 | 2 |  |  | 17 |
-| [Combat](#combat) | 15 | 2 |  | 1 | 18 |
+| [Monsters](#monsters) | 16 | 1 |  |  | 17 |
+| [Combat](#combat) | 17 | 1 |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
 | [Items](#items) | 21 | 3 |  | 1 | 25 |
 | [Economy](#economy) | 9 |  |  | 1 | 10 |
@@ -28,7 +28,7 @@ Client **v0.1.744** and changes on `dev`, updated 2026-12-17.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 8 | 1 |  |  | 9 |
-| **All** | 228 | 22 | 1 | 16 | 267 |
+| **All** | 231 | 20 | 1 | 15 | 267 |
 
 ## Biggest gaps
 
@@ -126,8 +126,8 @@ Hunt field monsters, party mobs and uniques.
 | Aggro on sight | ✅ Supported | Aggressive monsters attack nearby players. Their detection range is approximate. |
 | Linked aggro | ✅ Supported | Nearby monsters can join the fight when a party member attacks. |
 | Threat / hate retarget | ✅ Supported | Monsters can switch to the player dealing the most damage. |
-| Monster skills | 🟡 Partial | Monsters cast skills and inflict status effects. Area attacks on players are missing. |
-| Field uniques | ✅ Supported | Hunt Tiger Girl, Uruchi, Isyutaru, Yarkan, Shaitan, Cerberus and Ivy. |
+| Monster skills | ✅ Supported | Dodge monster attacks that hit players in circles, lines and chains. |
+| Field uniques | ✅ Supported | Hunt STR and INT versions of seven field bosses. Your higher base stat determines which you can attack. Equal stats qualify for both. |
 | Unique rotation | ✅ Supported | Uniques return at different spawn points within their usual time windows. |
 | Unique notices | ✅ Supported | See when a unique appears and who defeats it. |
 | Unique minimap sign | ✅ Supported | Uniques show their own sign on the minimap |
@@ -149,10 +149,10 @@ Fight monsters, challenge other players and unleash Berserk.
 | Status effects | ✅ Supported | Freeze, burn, poison, shock, stun, sleep, root, fear, bleed, curses and more |
 | Imbues and passives | ✅ Supported | Add elemental damage with imbues and improve your stats with passives. |
 | Passive skills | ✅ Supported | Passives apply their stats |
-| Heals | 🟡 Partial | Use flat, percentage and area heals. Weapon-scaled cleric heals are missing. |
+| Heals | ✅ Supported | Heal one ally or a party, restore mana and keep heals ticking. Your weapon boosts recovery. |
 | Critical, block, evade | ✅ Supported | Players and monsters can land critical hits, block attacks and evade blows. |
 | Damage numbers | ✅ Supported | See damage, critical hits, blocks and resists as they happen. |
-| Knockdown and knockback | 🟡 Partial | Knock monsters down or push them back. These effects are missing in PvP. |
+| Knockdown and knockback | ✅ Supported | Push enemies back or knock them down and follow up with a down attack, including in PvP. |
 | Death and resurrection | ✅ Supported | Revive in town or on the spot through level 10. |
 | Resurrection skill | ✅ Supported | Accept or decline another player’s resurrection spell. |
 | Resurrection scroll | ✅ Supported | Revive using a scroll from your bag or hotbar. |
@@ -160,7 +160,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Berserk | ✅ Supported | Fill five orbs and press Tab for double speed and damage. A title unlocks blue Berserk and damage absorption. |
 | Combined Berserk | ✅ Supported | Two players in blue Berserk within 20 m deal 2.3× damage when the party shares EXP and items. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
-| Stealth, detection, transforms, traps | ❌ Not yet | These skill types do nothing yet |
+| Stealth, detection, transforms, traps | 🟡 Partial | Hide or reveal players, copy an outfit and set traps for monsters. Traps don’t trigger on players yet. |
 
 ## Skills & masteries
 
@@ -172,7 +172,7 @@ Build a Chinese or European character with skill points.
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
 | Chinese masteries | ✅ Supported | All seven Chinese masteries learnable and castable |
-| European masteries | 🟡 Partial | Learn European skills. Stances, stealth and weapon-scaled healing are incomplete. |
+| European masteries | 🟡 Partial | Weapon passives, Rogue disguises and Cleric recovery work. Some passive effects still need work. |
 | Skill tooltips | ✅ Supported | Retail blue tooltip window |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See cooldowns count down on your hotbars and in the skill window. |

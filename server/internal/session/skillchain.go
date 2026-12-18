@@ -207,7 +207,7 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 		return false
 	}
 	m, ok := d.monsters.Get(target)
-	if !ok || m.HP <= 0 || m.Zone != caster.Zone {
+	if !ok || m.HP <= 0 || m.Zone != caster.Zone || !uniqueBuildAllows(casterID, m) {
 		return false
 	}
 	// The link's reach (round 785 review): measured as the head's was

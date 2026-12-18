@@ -7,7 +7,7 @@ package session
 // on such a row), and its 'setv' runs file (key, value) variables in the
 // book's map at +0x244 (FUN_005a02e0, READ) that other rows' 'getv' read
 // (FUN_005a0330): the weapon roll FUN_0040dce0 multiplies a blow whose row
-// carries getv DGHR, CBAT, E1SA, E2SA or E2AA (the first present) by
+// carries getv DGAT, CBAT, E1SA, E2SA or E2AA (the first present) by
 // (1 + value/100) -- e.g. a Europe sword base attack's 'getv E1SA' and the
 // shield passive's 'setv E1SA 4'.
 //
@@ -146,25 +146,53 @@ func passiveVar(characterID int64, key skillparam.Code) int {
 	return passiveOf(characterID).vars[key]
 }
 
-// getvDamageKeys are the keys FUN_0040dce0 multiplies a blow by, the first
-// present on the row winning (READ).
-var getvDamageKeys = []skillparam.Code{"DGHR", "CBAT", "E1SA", "E2SA", "E2AA"}
+// READ 0x40dce0, 0x40dff0. A dagger or dual axe hit-rate bonus
+// shifts the roll within its bounds. It cannot raise the maximum.
+func getvAccuracy(id int64, row *refdata.Skill) float64 {
+	if !row.HasParams() {
+		return 0
+	}
+	r := row.Runs()
+	for _, k := range []skillparam.Code{"DGHR", "E2AH"} {
+		if _, ok := r.GetvValue(k); ok {
+			return float64(passiveVar(id, k))
+		}
+	}
+	return 0
+}
 
-// applyGetvDamage multiplies dmg by (1 + v/100) for the first of the
-// row's getv damage keys a passive of the caster sets.
-func applyGetvDamage(characterID int64, row *refdata.Skill, dmg int) int {
-	if row == nil || !row.HasParams() || dmg <= 0 {
+// A physical skill takes its first matching weapon passive, while the
+// magical path tests each school independently (READ 0x40dff0).
+func applyGetvDamage(id int64, row *refdata.Skill, dmg int) int {
+	if !row.HasParams() || dmg <= 0 {
 		return dmg
 	}
 	r := row.Runs()
-	for _, k := range getvDamageKeys {
-		if _, ok := r.GetvValue(k); !ok {
-			continue
+	for _, k := range []skillparam.Code{"DGAT", "CBAT", "E1SA", "E2SA", "E2AA"} {
+		if _, ok := r.GetvValue(k); ok {
+			return dmg * (100 + passiveVar(id, k)) / 100
 		}
-		if v := passiveVar(characterID, k); v != 0 {
-			return int(float64(dmg) * (1 + float64(v)/100))
+	}
+	for _, k := range []skillparam.Code{"EAAT", "COAT", "FIAT", "LIAT", "DTAT", "BLAT", "MUAT", "HLAT"} {
+		if _, ok := r.GetvValue(k); ok {
+			dmg = dmg * (100 + passiveVar(id, k)) / 100
 		}
-		return dmg
 	}
 	return dmg
+}
+
+// READ 0x586700 uses the remaining percentage of the current cost
+// (truncated). The same amount is checked, spent and refunded.
+func passiveSkillCost(id int64, row *refdata.Skill) int {
+	cost := row.ConsumeMP
+	if !row.HasParams() || cost <= 0 {
+		return cost
+	}
+	r := row.Runs()
+	for _, k := range []skillparam.Code{"WIMD", "BDMD", "HLMD"} {
+		if _, ok := r.GetvValue(k); ok {
+			cost = cost * max(0, 100-passiveVar(id, k)) / 100
+		}
+	}
+	return cost
 }
