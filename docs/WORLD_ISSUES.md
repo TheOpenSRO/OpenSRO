@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-sixth round — Damage numbers on resizable windows
+
+READ. The sprite scales at 0xa465a0 use width / 1600 and height / 1200.
+A plain 24 x 40 digit covers 28.8 x 36 pixels at 1920 x 1080. Using height
+for both axes (round 909) reduced the width to 21.6.
+
+OURS. Each hit uses the display mode at creation, even in a smaller window.
+The camera still positions the anchor. See docs/protocol/damage_text.md.
+
+MEASURED. Forward+ renders using hitcount art produced byte-identical
+crops of normal and critical digits at 1920 x 1080, 960 x 1080 and
+1280 x 720 on a 1080p display, at both 100% and 125% UI scale.
+On a 1024 x 768 display the full and 800 x 768 crops also matched.
+The damage text suite checks old and new hits across both resize steps.
+
 ## Nine-hundred-and-eighty-fifth round — Combat and skills
 
 MEASURED on the compatibility skill tables. Sky Blade Force has two

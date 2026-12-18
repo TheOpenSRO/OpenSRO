@@ -11504,13 +11504,12 @@ func _damage_text(body: Node3D, art: int, amount: int, on_player: bool, by_me: b
 	# screen, so a frame crop can be aimed at it. Off in real play.
 	if _qa_attacking or _qa_damage_text:
 		var sp = number.screen_point()
-		# Round 909: and the sprites' scale (x, y) in this view -- equal
-		# axes at any window size (DamageText.sprite_scale).
 		var view := get_viewport().get_visible_rect().size
-		var k := DamageText.sprite_scale(view, art)
+		var k := number.draw_scale()
+		var digit: Vector2 = DamageText.DIGIT_SIZE[1 if art == DamageText.Art.CRITICAL else 0] * k
 		print("World3D: FLOAT %d art %d over %s at screen %s view %dx%d scale %.4f,%.4f digit %.1fx%.1f" % [amount, art, body.name,
 			"%.0f,%.0f" % [(sp as Vector2).x, (sp as Vector2).y] if sp != null else "off-screen",
-			int(view.x), int(view.y), k.x, k.y, 24.0 * k.x, 40.0 * k.y])
+			int(view.x), int(view.y), k.x, k.y, digit.x, digit.y])
 
 ## The number of one hit-block entry (SkillHits.Hit) on `body`.
 func _damage_text_of_hit(body: Node3D, hit: SkillHits.Hit, on_player: bool, by_me: bool) -> void:

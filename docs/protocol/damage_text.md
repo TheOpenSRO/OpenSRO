@@ -86,13 +86,16 @@ is the width and `+0x28` the height (READ: the centring at funcs_010 68080, `w/2
 window's shape: x and y scale differently off 4:3 (at 1280 x 720 a plain digit would be 19 x 24
 pixels). Its window takes only the adapter's listed modes, never a free resize.
 
-**OpenSRO differs on purpose (round 909, OURS, the user's request).** This client's window can
-be dragged to any shape, and the numbers squashed with it. Both axes now scale by `height /
-1200` (`DamageText.sprite_scale`), so a number keeps its own 24:40 shape at any window size; the
-height follows the camera's vertical field of view, so a number keeps its size against the
-bodies it floats over. At a 4:3 window this is the original's size exactly (width / 1600 ==
-height / 1200). A plain digit is 20.5 x 34.1 pixels at 1280 x 1024, 21.6 x 36 at 1920 x 1080 and
-12 x 20 at 1600 x 600.
+**Resizable windows (round 986, OURS).** At each hit, take the active display's mode
+as the original full-screen width and height. Apply the two scales above to both sprite
+sizes and offsets. Divide by the UI scale in canvas coordinates so the final pixel sizes
+stay the same. The rise uses the display height, independent of the art multiplier.
+The projected world anchor still follows the viewport.
+
+At 1920 x 1080, normal digits are 28.8 x 36 pixels with a 26.4 pixel advance. Critical
+digits are 43.2 x 54 with a 39.6 pixel advance. These sizes hold in a 960 x 1080
+window on that display. At a 1024 x 768 display mode the two scales are both 0.64.
+Round 909 used height / 1200 for both axes, which left widescreen digits too narrow.
 
 | sprite | size (ref px) | place | source |
 |---|---|---|---|

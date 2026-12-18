@@ -38,6 +38,7 @@ func _initialize() -> void:
 			print("FAIL the suite never reported (a script error stopped it)")
 			quit(1))
 		await _test_world_glue(world_script)
+		_test_resize()
 		await _test_swing_numbers(world_script)
 		_test_hit_offsets(world_script)
 	if _failures == 0:
@@ -99,21 +100,38 @@ func _test_layout() -> void:
 	_check(_approx(DamageText.ART_SCALE[DamageText.Art.BLOCK], 2.0) and _approx(DamageText.ART_SCALE[DamageText.Art.NUMBER], 1.0),
 		"the words of a block or a resist draw at scale 2.0, the rest at 1.0")
 
-## Round 909 (OURS, the user's request): a number keeps its own shape at any
-## window size -- both axes by height / 1200 -- and the original's size at a
-## 4:3 view, where its width / 1600 and height / 1200 agree.
+## The display mode supplies the layout, independent of the window rectangle.
 func _test_aspect() -> void:
-	for view in [Vector2(1280, 1024), Vector2(1920, 1080), Vector2(960, 1080), Vector2(1600, 600), Vector2(640, 1000)]:
-		var k := DamageText.sprite_scale(view, DamageText.Art.NUMBER)
-		var digit := Vector2(24.0 * k.x, 40.0 * k.y)
-		_check(_approx(k.x, k.y) and _approx(digit.x / digit.y, 0.6),
-			"%dx%d: a digit keeps 24:40 (%.2f x %.2f)" % [int(view.x), int(view.y), digit.x, digit.y])
-		_check(_approx(k.y, view.y / 1200.0), "%dx%d: its scale is the height's (%.4f)" % [int(view.x), int(view.y), k.y])
+	var mode := Vector2(1920, 1080)
+	for ui in [1.0, 1.25, 1.5, 2.0]:
+		var k := DamageText.sprite_scale(mode, DamageText.Art.NUMBER, ui) * float(ui)
+		var digits := DamageText.sprites_of(DamageText.Art.NUMBER, 88)
+		var step: Vector2 = (digits[1].pos - digits[0].pos) * k
+		_check((k * digits[0].size).is_equal_approx(Vector2(28.8, 36)) and _approx(step.x, 26.4),
+			"1080p at %.2f UI scale: full width and spacing" % ui)
+		var crit := DamageText.sprite_scale(mode, DamageText.Art.CRITICAL, ui) * float(ui)
+		_check((crit * DamageText.DIGIT_SIZE[1]).is_equal_approx(Vector2(43.2, 54)),
+			"1080p at %.2f UI scale: critical digit size" % ui)
+	for art in [DamageText.Art.BLOCK, DamageText.Art.RESIST]:
+		_check(DamageText.sprite_scale(mode, art).is_equal_approx(Vector2(2.4, 1.8)),
+			"block and resist keep their double scale")
 	var four3 := DamageText.sprite_scale(Vector2(1024, 768), DamageText.Art.NUMBER)
-	_check(_approx(four3.x, 1024.0 / 1600.0) and _approx(four3.y, 768.0 / 1200.0),
-		"at 4:3 the same as the original's width / 1600 and height / 1200 (%s)" % four3)
-	var wide := DamageText.sprite_scale(Vector2(1600, 600), DamageText.Art.BLOCK)
-	_check(_approx(wide.x, 1.0) and _approx(wide.y, 1.0), "a block word at 2.0 in a 1600 x 600 view: 1.0 both ways (%s)" % wide)
+	_check(four3.is_equal_approx(Vector2(0.64, 0.64)), "4:3 display keeps equal axes")
+
+func _test_resize() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1920, 1080)
+	root.add_child(view)
+	var first := DamageText.create(Vector3.ZERO, DamageText.Art.NUMBER, 88, Color.WHITE)
+	view.add_child(first)
+	var start := first.draw_scale()
+	for size in [Vector2i(960, 1080), Vector2i(1280, 720)]:
+		view.size = size
+		var next := DamageText.create(Vector3.ZERO, DamageText.Art.NUMBER, 88, Color.WHITE)
+		view.add_child(next)
+		_check(first.draw_scale().is_equal_approx(start) and next.draw_scale().is_equal_approx(start),
+			"existing and new hits retain their scale after a resize to %s" % size)
+	view.free()
 
 func _test_motion() -> void:
 	_check(_approx(DamageText.rise_at(0.0), 0.0) and _approx(DamageText.rise_at(0.5), 25.0)

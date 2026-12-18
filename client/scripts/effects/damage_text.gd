@@ -45,8 +45,8 @@ class_name DamageText
 ##
 ## **The layout (READ),** in a 1600 x 1200 reference screen
 ## (0xde54c8 = 1600.0, 0xde54c0 = 1200.0 -- CIDamageText::vslot_009 scales
-## x by width / 1600 and y by height / 1200; round 909, OURS: both by height
-## / 1200 here, sprite_scale): a sprite is centred on the
+## x by width / 1600 and y by height / 1200; round 986, OURS: use the display
+## mode even when windowed, see sprite_scale): a sprite is centred on the
 ## anchor (FUN_00a62340: -w/2, -h/2). Digits 24 x 40 advancing 22, a
 ## critical's 36 x 60 advancing 33 (0xec5c78), the row centred
 ## (x -= ((n - 1) / 2 - i) * advance, 0xa47b7d..0xa47b96). The words (0xec5c48):
@@ -126,6 +126,7 @@ var _art_kind := Art.NUMBER
 var _damage := 0
 var _down := false
 var _t := 0.0
+var _display_size := Vector2(REF_WIDTH, REF_HEIGHT)
 
 ## Loads the art through `read(path) -> Texture2D or null` (a Media.pk2 lookup
 ## by World3D), once.
@@ -210,20 +211,15 @@ static func sprites_of(art: int, damage: int) -> Array:
 		out.append({"file": "hitcount_%d" % d, "pos": pos, "size": ds, "digit": d})
 	return out
 
-## The screen pixels one reference pixel of a sprite takes in a view of
-## `view` (x, y). READ (CIDamageText::vslot_009 0xa465a0): the original scales
-## x by width / 1600 and y by height / 1200 -- the same factor at 4:3 (1024 x
-## 768, 1600 x 1200), 6.7 % narrower at 5:4 (1280 x 1024), and a third wider
-## at 16:9 (1920 x 1080). Its window takes one of the adapter's modes and is
-## never resized freely. Round 909, OURS (the user's request: a number keeps
-## its own aspect at any window size): both axes by height / 1200, the factor
-## the rise already uses and the one the world's bodies follow (the camera
-## keeps its vertical field of view), so a number keeps its size against the
-## body it hangs over and its shape at any width.
-static func sprite_scale(view: Vector2, art: int) -> Vector2:
+## READ (CIDamageText::vslot_009, 0xa465a0): the two axes use the display
+## mode's width / 1600 and height / 1200. Convert to canvas units once so
+## Godot applying its UI scale brings the sprites back to those pixel sizes.
+static func sprite_scale(mode: Vector2, art: int, ui_scale: float = 1.0) -> Vector2:
 	var art_scale: float = ART_SCALE[art]
-	var k := art_scale * view.y / REF_HEIGHT
-	return Vector2(k, k)
+	return mode / Vector2(REF_WIDTH, REF_HEIGHT) * (art_scale / ui_scale)
+
+func draw_scale() -> Vector2:
+	return sprite_scale(_display_size, _art_kind, get_window().content_scale_factor)
 
 ## READ: the rise at `t` seconds, reference pixels (the +0x180 track).
 static func rise_at(t: float) -> float:
@@ -271,7 +267,12 @@ func screen_point() -> Variant:
 	return cam.unproject_position(_anchor)
 
 func _ready() -> void:
-	z_index = 0
+	# OURS: keep this hit at the active monitor's full-screen proportions
+	# throughout its flight. Only the projected anchor follows the window.
+	if DisplayServer.get_name() != "headless":
+		var mode := DisplayServer.screen_get_size(get_window().current_screen)
+		if mode.x > 0 and mode.y > 0:
+			_display_size = Vector2(mode)
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -284,13 +285,12 @@ func _draw() -> void:
 	var p = screen_point()
 	if p == null:
 		return
-	var view := get_viewport_rect().size
-	var k := sprite_scale(view, _art_kind)
+	var k := draw_scale()
 	var sx := k.x
 	var sy := k.y
 	# vslot_009: the rise is scaled by height / 1200 alone (not by the art's
 	# scale); upward is -y (the arena's goes down).
-	var rise := rise_at(_t) * view.y / REF_HEIGHT * (1.0 if _down else -1.0)
+	var rise := rise_at(_t) * (sy / float(ART_SCALE[_art_kind])) * (1.0 if _down else -1.0)
 	var a := alpha_at(_t)
 	if a <= 0.0:
 		return
