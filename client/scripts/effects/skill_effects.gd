@@ -120,9 +120,10 @@ class_name SkillEffects
 ## is not zero). Rotate turns the effect in its own frame after the
 ## placement: 1-360 about Y by that many degrees (FUN_0043cda0), 361-720
 ## about X by value - 360 (FUN_009ecc10), above 720 about Z by value - 720
-## (FUN_00a4d820) -- 284 effect rows (MEASURED). "*" (flags 3: the body's
-## turn and a height) and "#..." (flags 6: another object's bone) and a
-## missing bone put it at the skeleton's origin, turned with the body (OPEN). The effect is a child of the body and re-finds its skeleton
+## (FUN_00a4d820) -- 284 effect rows (MEASURED). "*" (flags 3) adds the
+## character's height before scaling (AuraModel.star_offset). "#" places
+## the offset in the bone's frame (EfpEffect.follow_bone_point). The
+## effect is a child of the body and re-finds its skeleton
 ## each frame (EfpEffect.follow_host), so a skeleton rebuilt by an equipment
 ## change keeps its auras, and an aura attached before the skeleton exists
 ## finds it when it comes.
@@ -871,10 +872,10 @@ const FLIGHT_MAX_S := 5.0
 ## rule, EfpEffect._place: the skeleton's frame, the bone's origin).
 static func bone_point(body: Node3D, bone: String, offset: Vector3) -> Vector3:
 	var skel := skeleton_of(body)
-	if skel == null or not skel.is_inside_tree():
-		return body.global_transform * offset
-	var at := offset
 	var b := bone.strip_edges()
+	var at := AuraModel.star_offset(body, offset) if b == "*" else offset
+	if skel == null or not skel.is_inside_tree():
+		return body.global_transform * at
 	if b.begins_with("#") and b.length() > 1:
 		# Round 838 (READ, EfpEffect.follow_bone_point): the offset in the
 		# bone's frame.

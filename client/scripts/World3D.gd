@@ -2115,6 +2115,8 @@ func _ready() -> void:
 	SkillEffects.set_archive(_open_particles_pk2_if_set())
 	SkillEffects.warm_async()
 	SkillEffects.own_body = player
+	# Status effects can arrive before the first guild mark update.
+	AuraModel.star_height_of = _star_height_of
 	SkillEffects.shake_hook = _on_skill_shake
 	# Round 746's review, finding 4: the player's own weapon is the one whose
 	# world-axis effects simulate on their own (EquipFx.prefer_root). Deferred:
@@ -42209,10 +42211,6 @@ var _war_mark_row := {}
 
 ## FUN_009ddb00 over every body this client draws, the own player too.
 func _update_war_marks() -> void:
-	# Round 898: the Free PvP marks need `*`'s height too, with or without a
-	# war mark row.
-	if not AuraModel.star_height_of.is_valid():
-		AuraModel.star_height_of = func(host: Node3D) -> float: return _star_height_of(host)
 	if _war_mark_row.is_empty():
 		_war_mark_row = GuildWarMark.row()
 		if _war_mark_row.is_empty():

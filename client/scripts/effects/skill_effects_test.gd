@@ -98,6 +98,7 @@ func _run() -> void:
 	text += _row("TEST_IMBUE_A", "WAIT", 0, "AT_LOOP", "skill\\china\\", "wait.efp", "none", "0,0,0")
 	text += _row("TEST_BOLT_A", "SHOT", 1, "AT_MOV_1TAR", "skill\\china\\", "bolt.efp", "none", "0,9,-14", true, "MOV_STRAIGHT,0,200,200")
 	text += _row("PARAM_TEST", "ACT_L", 0, "AT_LOOP", "battle\\", "status.efp", "Bip01", "0,0,0")
+	text += _row("PARAM_STUN", "ACT_L", 0, "AT_LOOP", "battle\\", "status.efp", "*", "0,5,0")
 	text += _row("TEST_STUN_A", "SHOT", 1, "AT_STOP", "monster\\", "stun.efp", "none", "0,0,0")
 	# Round 838: a buff whose aura is a model on the bone and an effect at a
 	# '#' bone (the archive's horn scrolls' shape, synthetic here).
@@ -133,6 +134,7 @@ func _run() -> void:
 	se.reset()
 	se.set_rows(rows, {90: [500, 1000], 3: [0, 411]})
 	se.effect_factory = _effect
+	_test_overhead()
 	var fx: Array = se.play_phase(90, SkillAudio.ACT_S, -1, caster, caster, "test")
 	_check(fx.size() == 1 and (fx[0] as Node).get_parent() == caster, "the effect is a child of the body, not of its skeleton")
 	_check(fx.size() == 1 and (fx[0] as EfpEffect).placed_at().is_equal_approx(Vector3(3, 4, 5)),
@@ -330,6 +332,39 @@ func _let_go(fx) -> bool:
 		if not is_instance_valid(e) or e.is_queued_for_deletion():
 			return true
 	return false
+
+func _test_overhead() -> void:
+	var host := Node3D.new()
+	host.position = Vector3(8, -40, 27)
+	get_root().add_child(host)
+	AuraModel.star_height_of = func(body: Node3D) -> float:
+		return GuildWarMark.star_height(float(body.get_meta("size")))
+	host.set_meta("size", 2.0)
+	var started: Array = se.play_named("PARAM_STUN", SkillAudio.ACT_L, host, "character:7", -14)
+	_check(started.size() == 1, "stun starts one status effect")
+	if not started.is_empty():
+		var fx := started[0] as EfpEffect
+		_check(fx.placed_at().is_equal_approx(host.position + Vector3.UP * 25.0),
+			"stun clears the player before the skeleton arrives")
+		var sk := _skeleton(Vector3.ZERO)
+		host.add_child(sk)
+		host.position.x += 10
+		sk.position.y = 3
+		sk.scale = Vector3.ONE * 1.25
+		fx._process(0.0)
+		_check(fx.placed_at().is_equal_approx(sk.global_transform * (Vector3.UP * 25.0)),
+			"stun follows the moving player's current height and scale")
+		host.set_meta("size", 2.4)
+		sk.scale = Vector3.ONE * 3.0
+		fx._process(0.0)
+		var top := sk.global_transform * (Vector3.UP * 29.0)
+		_check(fx.placed_at().is_equal_approx(top) and se.bone_point(host, "*", Vector3.UP * 5).is_equal_approx(top),
+			"the sustained effect and point lookup both clear a giant monster")
+		_check(se.bone_point(host, "none", Vector3.ZERO).is_equal_approx(sk.global_position),
+			"ordinary ground effects remain at the feet")
+		se.detach_aura("character:7", -14)
+	AuraModel.star_height_of = Callable()
+	host.free()
 
 func _bone_turns() -> void:
 	var body := Node3D.new()

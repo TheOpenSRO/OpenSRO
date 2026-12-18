@@ -7483,6 +7483,33 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-fifth round — Overhead status effects
+
+READ — Stun uses the overhead attachment (*) and a vertical offset of
+five units. Particle effects applied only the offset, so the stars
+appeared near the feet. Model effects already included actor height.
+
+OURS — Particles, models and skill attachment points now share the
+scaled height calculation. Register the height lookup when skill
+effects initialize so the first stun uses it too.
+
+MEASURED — Regression tests caught the low placement on the previous
+client. In a local scene the stun stars appeared above the player,
+an Akeru and a Mangyang, then disappeared when the status cleared.
+A second scene confirmed placement on a remote player and a giant
+Akeru at three times its normal scale.
+
+All 480 client suites passed.
+
+Performance against a5f65914 at 1280×720, Forward+, one 30,000-frame
+run per build and site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 0.93 → 0.93 | 7903 → 7974 | 2541 → 2552 | 5 → 4 |
+| Reeds | 0.86 → 0.86 | 5902 → 5889 | 1360 → 1361 | 2 → 2 |
+| Region crossing | 1.06 → 1.05 | 8502 → 8594 | 2548 → 2538 | 5 → 6 |
+
 ## Nine-hundred-and-ninety-fourth round — Knockback over uneven terrain
 
 READ — The skill hit handler uses kind 5 for a slide and kind 4 for

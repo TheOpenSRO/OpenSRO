@@ -1095,7 +1095,7 @@ static func file_scale_of(f: EfpReader.EfpFile) -> float:
 
 func follow_host(host: Node3D, bone: String, offset: Vector3) -> void:
 	_follow_host = host
-	_follow_bone_name = bone
+	_follow_bone_name = bone.strip_edges()
 	_follow_offset = offset
 	_follow_skel = null
 	_place()
@@ -1175,7 +1175,11 @@ func _place(step_due: bool = false) -> bool:
 		mskel = SkillEffects.skeleton_of(mount)
 		if mskel != null and not mskel.is_inside_tree():
 			mskel = null
-	if mount != null and _no_bone() and _follow_offset == Vector3.ZERO:
+	if _follow_bone_name == "*":
+		# The rider's overhead point, even if the row has zero offset.
+		var frame := skel.global_transform if skel != null and skel.is_inside_tree() else _follow_host.global_transform
+		placed = frame * Transform3D(follow_basis, AuraModel.star_offset(_follow_host, _follow_offset))
+	elif mount != null and _no_bone() and _follow_offset == Vector3.ZERO:
 		# Round 796 (READ, see `mounts`): the mount's frame, at its feet.
 		placed = (mskel.global_transform if mskel != null else mount.global_transform) * Transform3D(follow_basis, Vector3.ZERO)
 	elif mskel != null and _follow_bone < 0 and not _no_bone() and _mount_bone_of(mskel) >= 0:

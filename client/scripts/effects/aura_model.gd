@@ -69,6 +69,14 @@ static var effect_factory: Callable = Callable()
 ## Unset, `*` stays at the skeleton's origin as before.
 static var star_height_of: Callable = Callable()
 
+## READ, IDecoSkill::FUN_00a4a680 flags 3 and FUN_009c7780. Models,
+## particles and point lookups all use the same local height. The current
+## skeleton transform scales that height and the authored offset together.
+static func star_offset(body: Node3D, local_offset: Vector3) -> Vector3:
+	if star_height_of.is_valid():
+		local_offset.y += float(star_height_of.call(body))
+	return local_offset
+
 var path := ""
 var host: Node3D = null
 var bone := ""
@@ -214,25 +222,16 @@ func _place() -> void:
 	if host == null or not is_instance_valid(host) or not is_inside_tree():
 		return
 	var skel := _skeleton()
-	if skel != null and skel.is_inside_tree():
-		var g := skel.global_transform
-		if _bone >= 0:
-			var pose := skel.get_bone_global_pose(_bone)
-			global_transform = Transform3D(g.basis * pose.basis.orthonormalized(), g * (pose.origin + offset))
-		elif bone == "*" and star_height_of.is_valid():
-			# Round 860 (READ, IDecoSkill::FUN_00a4a680 flags 3 and
-			# FUN_009c7780): the body's turn, the offset and the body's
-			# height, both at the body's scale (the skeleton's frame has it).
-			global_transform = g * Transform3D(Basis.IDENTITY, offset + Vector3(0, float(star_height_of.call(host)), 0))
-		else:
-			global_transform = g * Transform3D(Basis.IDENTITY, offset)
-	elif host.is_inside_tree():
-		var lift := Vector3.ZERO
-		if bone == "*" and star_height_of.is_valid():
-			lift = Vector3(0, float(star_height_of.call(host)), 0)
-		global_transform = host.global_transform * Transform3D(Basis.IDENTITY, offset + lift)
-	else:
+	var has_skeleton := skel != null and skel.is_inside_tree()
+	if not has_skeleton and not host.is_inside_tree():
 		return
+	var frame := skel.global_transform if has_skeleton else host.global_transform
+	if has_skeleton and _bone >= 0:
+		var pose := skel.get_bone_global_pose(_bone)
+		global_transform = Transform3D(frame.basis * pose.basis.orthonormalized(), frame * (pose.origin + offset))
+	else:
+		var at := star_offset(host, offset) if bone == "*" else offset
+		global_transform = frame * Transform3D(Basis.IDENTITY, at)
 
 ## The buff ended: the model goes.
 func release() -> void:
