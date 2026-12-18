@@ -77,12 +77,14 @@ type Contribution struct {
 
 // Spec is what starting a buff needs from the skill row.
 type Spec struct {
-	Sight    Sight
-	HideSlow int
+	SummonInterval time.Duration
+	Sight          Sight
+	HideSlow       int
 	// Transform is msch's kind. Disguise is the immutable public outfit
 	// copied at cast time for kind 2. It lives only as long as this token.
 	Transform int
 	Disguise  string
+	OnHit     ResponseMask
 	SkillID   int64
 	GroupID   int64
 	Level     int
@@ -150,11 +152,13 @@ type Spec struct {
 
 // Record is one active buff.
 type Record struct {
-	Sight Sight
+	summon *summonState
+	Sight  Sight
 	// Transform is msch's kind. Disguise is the immutable public outfit
 	// copied at cast time for kind 2. It lives only as long as this token.
 	Transform int
 	Disguise  string
+	OnHit     ResponseMask
 	Token     uint32
 	OwnerID   int64
 	CasterID  int64
@@ -938,9 +942,10 @@ func (b *Books) Start(ownerID int64, spec Spec, now time.Time) (rec Record, ende
 	}
 
 	rec = Record{
-		Sight:     spec.Sight,
-		Transform: spec.Transform, Disguise: spec.Disguise,
+		Sight: spec.Sight,
+		OnHit: spec.OnHit, Transform: spec.Transform, Disguise: spec.Disguise,
 		Token:         b.NextToken(),
+		summon:        newSummon(spec.SummonInterval),
 		OwnerID:       ownerID,
 		CasterID:      spec.CasterID,
 		SkillID:       spec.SkillID,
@@ -1260,4 +1265,29 @@ func (b *Books) SetBerserkSource(active func(int64) bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.berserk = active
+}
+
+// ResponseMask selects just the callbacks a record has on a hit.
+type ResponseMask uint8
+
+const (
+	Incoming ResponseMask = 1 << iota
+	HateLink
+	RecoveryLink
+)
+
+// Responses copies only matching records, keeping ordinary swings allocation
+// free when no response is active. No character store access under the lock.
+func (b *Books) Responses(ownerID int64, mask ResponseMask, now time.Time) []Record {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []Record
+	if bk := b.books[ownerID]; bk != nil {
+		for _, r := range bk.records {
+			if r.OnHit&mask != 0 && !r.Expired(now) {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
 }

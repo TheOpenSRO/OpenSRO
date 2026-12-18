@@ -132,7 +132,8 @@ func collectSkillTargets(castRow *refdata.Skill, caster world.Entity, primary co
 		// scaled to Action_Range (the weapon's when 0). Kind 4 (0x58b870): aim
 		// = primary - caster in full. Skill_WithinLine (0x58af60) from the
 		// caster.
-		ax, ay, az := lineAim(kind, cpos, ppos, castRow.Range, weaponRange)
+		reach := passiveRange(caster.CharacterID, castRow, func() int { return weaponRange })
+		ax, ay, az := lineAim(kind, cpos, ppos, reach, weaponRange)
 		byDistance(cpos)
 		for _, m := range cands {
 			if dist3(mpos(m), cpos) > efrCellRadius+float64(m.BCRadius) {

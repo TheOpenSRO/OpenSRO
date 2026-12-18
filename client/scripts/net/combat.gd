@@ -402,8 +402,9 @@ static func approach_band(caster_bc: int, target_bc: int, range_units: float) ->
 ## The range a blow uses: the skill's own Range (skilldata col 21, CRefSkill
 ## +0x92) when it has one, else the weapon's (itemdata col 94, param 33; 0
 ## unarmed or broken). combat.EffectiveRange.
-static func effective_range(skill_range: int, weapon_range: int) -> float:
-	return float(skill_range) if skill_range != 0 else float(weapon_range)
+static func effective_range(skill_range: int, weapon_range: int, bonus: int = 0) -> float:
+	# Apply passives after resolving a zero range to the weapon.
+	return float((skill_range if skill_range != 0 else weapon_range) + bonus)
 
 ## Action_IsTargetWithinReach (0x004ad4a0): the truncated distance against the
 ## truncated reach plus the slack. combat.InReach.

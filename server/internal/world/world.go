@@ -547,9 +547,21 @@ func (h *Hub) ViewOfCharacter(characterID int64) []Entity {
 	if !ok {
 		return nil
 	}
+	return h.viewAtLocked(e.Cell)
+}
+
+// ViewAt snapshots the visibility window of a stationary point, such as a
+// placed trap. Its caster may have crossed a block boundary since casting.
+func (h *Hub) ViewAt(zone string, pos Position) []Entity {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.viewAtLocked(CellOf(zone, pos))
+}
+
+func (h *Hub) viewAtLocked(cell combat.Cell) []Entity {
 	now := h.clock()
 	var out []Entity
-	h.forWindowLocked(e.Cell, func(o *Entity) { out = append(out, outLocked(o, now)) })
+	h.forWindowLocked(cell, func(o *Entity) { out = append(out, outLocked(o, now)) })
 	return out
 }
 

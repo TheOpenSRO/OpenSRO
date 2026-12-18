@@ -205,8 +205,14 @@ class Ramp:
 		delta = target - start
 
 	## FUN_009d4e80: one frame of `dt` seconds. Returns the alpha.
-	func step(dt: float) -> int:
+	func step(dt: float, body_mode: int = 0) -> int:
 		if done:
+			# READ CICPlayer::vslot_009 (0x9d8d30), 0x9cdc90: a camera
+			# ramp takes priority, then concealment draws at 0x50. Keep
+			# the camera's own alpha intact so revealing needs no reset.
+			# OURS: a camera-hidden model stays hidden at the top.
+			if body_mode == 6 or body_mode == 7:
+				return mini(alpha, 0x50)
 			return alpha
 		t += FADE_RATE * dt
 		if t >= 1.0:

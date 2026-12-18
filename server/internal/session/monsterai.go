@@ -654,7 +654,7 @@ func newMonsterAI(hub *world.Hub, monsters *combat.Hub, logger *slog.Logger, cfg
 	a := &monsterAI{
 		struck:     map[int64]struckEvent{},
 		kills:      map[int64]struct{}{},
-		deps:       strikeDeps{chars: cfg.Chars, eq: cfg.Equipment, items: cfg.Items, mp: cfg.Mana, hub: hub, potions: cfg.Potions},
+		deps:       strikeDeps{retaliation: &combatDeps{monsters: monsters, parties: cfg.Parties}, chars: cfg.Chars, eq: cfg.Equipment, items: cfg.Items, mp: cfg.Mana, hub: hub, potions: cfg.Potions},
 		brains:     map[int64]*brain{},
 		asleep:     map[int64]brainMemory{},
 		rng:        rng,
@@ -730,6 +730,10 @@ func noteBlow(monsters *combat.Hub, monsterID, by int64, rec blowRecord) {
 	if a == nil || monsters == nil || monsters != a.monsters {
 		return
 	}
+	var transfer blowRecord
+	if rec.attacker == by && rec.hate > 0 && !rec.dotTick {
+		transfer = transferHate(a.world, &rec)
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	moving := false
@@ -741,7 +745,13 @@ func noteBlow(monsters *combat.Hub, monsterID, by int64, rec blowRecord) {
 	}
 	ev := a.struck[monsterID]
 	if len(ev.blows) < maxBlowsPerTick {
+		if len(ev.blows)+1 == maxBlowsPerTick {
+			rec.hate += transfer.hate
+		}
 		ev.blows = append(ev.blows, rec)
+		if transfer.posted() && len(ev.blows) < maxBlowsPerTick {
+			ev.blows = append(ev.blows, transfer)
+		}
 	}
 	ev.wasMoving = ev.wasMoving || moving
 	a.struck[monsterID] = ev

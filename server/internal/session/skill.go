@@ -859,8 +859,8 @@ func useSkillHandler(
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: refusal}).Encode()})
 			}
 			castRow = ref
-			skillRange = ref.Range
-			cooldown = time.Duration(ref.ReuseDelayMs) * time.Millisecond
+			skillRange = passiveRange(characterID, ref, func() int { return equippedWeaponRange(ctx, characterID, eq, items) })
+			cooldown = skillReuse(ref)
 			mpCost = passiveSkillCost(characterID, ref)
 			hpCost = ref.ConsumeHP
 			damageBonus, damagePercent = skillDamageBonus(ref)
@@ -871,7 +871,7 @@ func useSkillHandler(
 			reqCastReqs = combat.ParseCastRequirements(ref.ReqCastList)
 			reqCastAll = ref.ReqCastAll
 			noCombat = ref.NoCombatParam
-			zeroDmg = ref.ZeroDamage
+			zeroDmg = ref.ZeroDamage && !(ref.ActionKind == 0 && ref.TargetRequired && ref.Runs().Value("pdmg", 0) > 0)
 			// The engine takes the higher of the skill's TWO mastery slots;
 			// refdata carries only the first (see refdata.Skill.Mastery1), so
 			// the second is reported as unoccupied and contributes the engine's
@@ -1250,7 +1250,12 @@ func useSkillHandler(
 			}()
 		}
 		if isBuff {
-			defer func() { spreadRecovery(hub, recipients, castRow, characterID, now) }()
+			defer func() {
+				spreadRecovery(hub, recipients, castRow, characterID, now)
+				if spread && castRow.Efr2 {
+					startSong(pvpDeps, characterID, castRow, now)
+				}
+			}()
 			l := buffLock(buffOwner)
 			l.Lock()
 			defer l.Unlock()
@@ -1325,6 +1330,7 @@ func useSkillHandler(
 			res := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: "too far away"})
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()})
 		}
+		opener := stealthAttackBonus(characterID, castRow)
 		// THE CATEGORY END (round 636, corrected by its review; buffs.go
 		// endCategoryOnSkillUse): once every refusal above has passed. READ:
 		// the gate runs at request time (0x4acc40, 0x4aced4); the skill
@@ -1406,7 +1412,7 @@ func useSkillHandler(
 		// the real rows that is ReuseDelay for all 2,371 grouped rows with a
 		// ReuseDelay.
 		if g := skillCooldownGroup(castRow); g != 0 {
-			skillGroupCooldowns.Arm(characterID, g, time.Duration(castRow.ReuseDelayMs)*time.Millisecond, now)
+			skillGroupCooldowns.Arm(characterID, g, cooldown, now)
 		}
 		// A cast is a new action: whatever the character was auto-attacking
 		// stops here (the actor's queue rule -- a second action ends the
@@ -1479,7 +1485,7 @@ func useSkillHandler(
 						aimed := *req
 						aimed.TargetMonsterID = first.ID
 						return performSkillAttack(ctx, deps, sess, characterID, castRow, &aimed,
-							skillBlowTerms{damageBonus: damageBonus, damagePercent: damagePercent, masteryPercent: masteryPercent, hits: hits, attackType: attackType}, nil)
+							skillBlowTerms{opener: opener, damageBonus: damageBonus, damagePercent: damagePercent, masteryPercent: masteryPercent, hits: hits, attackType: attackType}, nil)
 					}
 				}
 			}
@@ -1487,7 +1493,8 @@ func useSkillHandler(
 		if debuff {
 			return castMonsterDebuff(ctx, sess, deps, characterID, req, castRow, now)
 		}
-		if isBuff || isGround || selfTarget || friendly || noCombat || zeroDmg {
+		playerLink := pvp != nil && pvp.cos == nil && startsMonsterDebuff(castRow) && castRow.Lnks && castRow.Runs().Has("att") && pulsMs(castRow) > 0
+		if isBuff || isGround || selfTarget || friendly || noCombat || zeroDmg || playerLink {
 			res := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID})
 			if selfTarget || friendly {
 				res.MonsterID = 0 // no monster: the field is ignored for a targetType 0 cast and names a character for type 3
@@ -1520,7 +1527,12 @@ func useSkillHandler(
 			// can hand back what the cast took (round 616's review; the
 			// re-use timer is not re-armed, disclosed) and answer a refusal.
 			done := true
-			if isBuff && copyLook {
+			if playerLink {
+				l := buffLock(pvp.char)
+				l.Lock()
+				done = startBuffOnLocked(hub, castRow, characterID, pvp.char, now) == startDone
+				l.Unlock()
+			} else if isBuff && copyLook {
 				done = startBuffWithLook(zoneOf(hub, characterID), castRow, characterID, characterID, now, outfit) != startFailed
 			} else if isBuff && friendly {
 				done = startBuffOnLocked(hub, castRow, characterID, friendTarget.CharacterID, now) != startFailed
@@ -1530,7 +1542,7 @@ func useSkillHandler(
 					armTrap(deps, characterID, castRow, now)
 				}
 				done = started != startFailed
-				if _, ok := efrRun(castRow); ok && started == startDone && pulsMs(castRow) > 0 && castRow.Runs().Has("heal") {
+				if _, ok := efrRun(castRow); ok && started == startDone && ((pulsMs(castRow) > 0 && castRow.Runs().Has("heal")) || isMarch(castRow)) {
 					if caster, ok := hub.EntityByCharacterID(characterID); ok {
 						recipients = supportTargets(hub, parties, castRow, caster, nil, false)
 					}
@@ -1574,8 +1586,31 @@ func useSkillHandler(
 			announceCastWith(hub, characterID, req, castRow, res.Action)
 			// A cast at a monster that resolves no blow -- a zero-damage stun,
 			// a debuff -- still lands its states (round 659, status.go).
-			if pvp == nil && statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) {
-				statusFX.applyToMonster(combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}, characterID, castRow, req.TargetMonsterID, now)
+			if selfTarget && castRow.HasParams() && castRow.ActionKind == 0 && castRow.Runs().Has("ps") {
+				if v, ok := efrRun(castRow); ok && v[1] == 1 {
+					if caster, live := sessionEntity(hub, sess); live {
+						detonate(deps, caster, castRow, hostileCircle(deps, caster, caster, v, float64(v[2]), v[5]))
+					}
+				}
+			} else if statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) {
+				if pvp != nil && pvp.cos == nil {
+					if caster, in := sessionEntity(hub, sess); in {
+						pkBlow(ctx, hub, caster, pvp.owner)
+						markBattle(hub, characterID, now)
+						markBattle(hub, pvp.char, now)
+						if !playerLink {
+							playerStates(ctx, deps, characterID, *pvp, castRow)
+						}
+					}
+				} else if pvp != nil {
+					return nil
+				} else if caster, live := sessionEntity(hub, sess); live && monsters != nil {
+					if first, ok := monsters.Get(req.TargetMonsterID); ok && first.HP > 0 && first.Zone == caster.Zone {
+						for _, tg := range collectSkillTargets(castRow, caster, first, monsters, skillRange) {
+							statusFX.applyToMonster(deps, characterID, castRow, tg.ID, now)
+						}
+					}
+				}
 			}
 			return nil
 		}
@@ -1601,15 +1636,18 @@ func useSkillHandler(
 		// landed (round 622's review: a refusal after the costs is the
 		// requester's alone, as retail's 0xB070 result 2 is).
 		var blow blowReport
-
+		terms := skillBlowTerms{opener: opener, damageBonus: damageBonus, damagePercent: damagePercent, masteryPercent: masteryPercent, hits: hits, attackType: attackType}
+		if castRow.HasParams() {
+			terms.pureDamage = int(castRow.Runs().Value("pdmg", 0))
+		}
 		if pvp != nil {
 			// Round 802: the cast on a player or a COS (jobpvp.go): its
 			// primary target only, no chain, no hand-off (OURS).
 			return performSkillAttackPvP(ctx, deps, sess, characterID, castRow, req,
-				skillBlowTerms{damageBonus: damageBonus, damagePercent: damagePercent, masteryPercent: masteryPercent, hits: hits, attackType: attackType}, *pvp)
+				terms, *pvp)
 		}
 		if err := performSkillAttack(ctx, deps, sess, characterID, castRow, req,
-			skillBlowTerms{damageBonus: damageBonus, damagePercent: damagePercent, masteryPercent: masteryPercent, hits: hits, attackType: attackType}, &blow); err != nil {
+			terms, &blow); err != nil {
 			return err
 		}
 		// CHAINS (round 785, skillchain.go): the server walks the head's
@@ -1666,6 +1704,17 @@ func echoed(req *UseSkillRequest, res *AttackResult) *AttackResult {
 		res.SkillID = req.SkillID
 	}
 	return res
+}
+
+// READ 0x64c700 at the default action speed. Zero-delay chain links
+// have no timer. An active skill with a positive delay cannot be ready
+// before the complete preparation, cast and action interval has elapsed.
+func skillReuse(row *refdata.Skill) time.Duration {
+	delay := row.ReuseDelayMs
+	if delay > 0 && row.Activity == 2 && row.ActionDurationMs > 0 {
+		delay = max(delay, row.PreparingTimeMs+row.CastingTimeMs+row.ActionDurationMs)
+	}
+	return time.Duration(delay) * time.Millisecond
 }
 
 // skillCooldownGroup is the cooldown group whose shared timer a cast of ref

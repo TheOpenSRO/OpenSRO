@@ -1,0 +1,378 @@
+package session
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+)
+
+// A link resolves in its owner's world. It must not send damage or hate
+// through a teleport, to a corpse, or outside the row's lnks reach.
+func protectiveCaster(h *world.Hub, rec buff.Record, r skillparam.Runs) (world.Entity, bool) {
+	if h == nil || rec.CasterID == rec.OwnerID {
+		return world.Entity{}, false
+	}
+	owner, ok := h.EntityByCharacterID(rec.OwnerID)
+	if !ok || owner.Life != world.LifeAlive {
+		return world.Entity{}, false
+	}
+	caster, ok := h.EntityByCharacterID(rec.CasterID)
+	reach := float64(r.Value("lnks", 1))
+	return caster, ok && caster.Life == world.LifeAlive && caster.Zone == owner.Zone && (reach <= 0 || dist3(caster.Pos, owner.Pos) <= reach)
+}
+
+// READ 0x5a03a0. Transfer the percentage of positive hate, never damage
+// credit (which still belongs to the player who swung).
+func transferHate(h *world.Hub, rec *blowRecord) blowRecord {
+	for _, b := range buffBooks.Responses(rec.attacker, buff.HateLink, time.Now()) {
+		r := rowOf(false, b.OwnerID, b.SkillID).Runs()
+		pct := int(r.Value("lkag", 0))
+		if pct <= 0 || pct > 100 {
+			continue
+		}
+		if caster, ok := protectiveCaster(h, b, r); ok {
+			share := rec.hate * pct / 100
+			rec.hate -= share
+			return blowRecord{attacker: caster.CharacterID, hate: share}
+		}
+	}
+	return blowRecord{}
+}
+
+type protectedShare struct {
+	receiver world.Entity
+	percent  int
+	amount   int
+}
+
+type response struct {
+	owner             world.Entity
+	reflect           []int32
+	reflected         int
+	stun              *refdata.Skill
+	physical, magical protectedShare
+	divide            int
+	party             []protectedShare
+}
+
+// READ 0x5a0b80. An active reflection takes precedence over the
+// two-handed passive. The reflect distance is strict. Damage Divide
+// requires EXP auto-share and excludes the victim (0x5a11cd, 0xb45c68).
+func defenseFor(ctx context.Context, d combatDeps, id int64, from world.Position, attacker *world.Entity) response {
+	var v response
+	if d.hub == nil {
+		return v
+	}
+	records := buffBooks.Responses(id, buff.Incoming, time.Now())
+	passive := passiveOf(id).reflect
+	if len(records) == 0 && passive == nil {
+		return v
+	}
+	e, ok := d.hub.EntityByCharacterID(id)
+	if !ok || e.Life != world.LifeAlive {
+		return v
+	}
+	v.owner = e
+	distance := dist3(e.Pos, from)
+	v.reflect, _ = passive.Runs().Values("dmgr")
+	eligible := func(other world.Entity) bool {
+		if other.CharacterID == id || e.Zone != other.Zone || other.Life != world.LifeAlive || attackerUntouchable(d.hub, other.CharacterID) {
+			return false
+		}
+		// OURS: a link cannot bypass PvP restrictions on a bystander.
+		if attacker != nil {
+			_, _, eligible := delayedOpponents(ctx, d, attacker.CharacterID, other.CharacterID)
+			return eligible
+		}
+		return true
+	}
+	for _, rec := range records {
+		row := rowOf(false, id, rec.SkillID)
+		if row == nil {
+			continue
+		}
+		r := row.Runs()
+		if m, yes := r.Values("dmgr"); yes {
+			v.reflect = m
+		}
+		if r.Has("abnb") && distance < float64(r.Value("abnb", 0)) {
+			if _, linked := protectiveCaster(d.hub, rec, r); linked {
+				v.stun = row
+			}
+		}
+		if g, yes := r.Values("lkdr"); yes && len(g) >= 2 && g[1] > 0 && g[1] <= 100 {
+			if caster, yes := protectiveCaster(d.hub, rec, r); yes && eligible(caster) {
+				share := protectedShare{receiver: caster, percent: int(g[1])}
+				// The compact rows carry only the physical / magical selector.
+				if g[0]&4 != 0 {
+					v.physical = share
+				}
+				if g[0]&8 != 0 {
+					v.magical = share
+				}
+			}
+		}
+		if pct := int(r.Value("lkdd", 0)); pct > 0 && pct <= 100 && d.parties != nil {
+			if p, yes := d.parties.Get(id); yes && p.Flags.ExpShare() && p.Has(rec.CasterID) {
+				if rec.CasterID != id {
+					if _, valid := protectiveCaster(d.hub, rec, r); !valid {
+						continue
+					}
+				}
+				v.divide = pct
+				v.party = nil
+				for _, m := range p.Members {
+					if member, in := d.hub.EntityByCharacterID(m.CharacterID); in && dist3(e.Pos, member.Pos) <= 1000 && eligible(member) {
+						v.party = append(v.party, protectedShare{receiver: member})
+					}
+				}
+			}
+		}
+	}
+	if len(v.reflect) < 4 || distance >= float64(v.reflect[3]) {
+		v.reflect = nil
+	}
+	return v
+}
+
+// Damage returns use the full incoming amount, then the matching guard
+// takes its share, then the party divides the remainder. Per-hit truncation
+// and an unpaid party remainder follow 0x5a0f98..0x5a13fe.
+func (v *response) hit(amount int, magical bool) int {
+	if amount <= 0 {
+		return amount
+	}
+	guard := &v.physical
+	index := 1
+	if magical {
+		guard = &v.magical
+		index = 2
+	}
+	if v.reflect != nil && v.reflect[index] > 0 {
+		damageRollMu.Lock()
+		returnHit := combat.RollChance(int(v.reflect[0]), damageRollNG)
+		damageRollMu.Unlock()
+		if returnHit {
+			v.reflected += amount * int(v.reflect[index]) / 100
+		}
+	}
+	if guard.percent != 0 {
+		n := amount * guard.percent / 100
+		guard.amount += n
+		amount -= n
+	}
+	if len(v.party) > 0 {
+		keep := amount * (100 - v.divide) / 100
+		each := (amount - keep) / len(v.party)
+		if each > 0 {
+			for i := range v.party {
+				v.party[i].amount += each
+			}
+			amount = keep
+		}
+	}
+	return amount
+}
+
+func (v *response) settleShares(apply func(world.Entity, int) bool) int {
+	unpaid := 0
+	settle := func(s protectedShare) {
+		if s.amount > 0 && !apply(s.receiver, s.amount) {
+			unpaid += s.amount
+		}
+	}
+	// A guard can also receive a party share. Settle the combined
+	// amount once so a death cannot be followed by a second hit.
+	physical, magical := v.physical, v.magical
+	for _, m := range v.party {
+		if m.receiver.CharacterID == physical.receiver.CharacterID {
+			physical.amount += m.amount
+		} else if m.receiver.CharacterID == magical.receiver.CharacterID {
+			magical.amount += m.amount
+		} else {
+			settle(m)
+		}
+	}
+	if physical.receiver.CharacterID == magical.receiver.CharacterID {
+		physical.amount += magical.amount
+	} else {
+		settle(magical)
+	}
+	settle(physical)
+	return unpaid
+}
+
+func pcTarget(e world.Entity) pvpTarget {
+	return pvpTarget{kind: PvPTargetCharacter, uid: uint32(e.CharacterID), char: e.CharacterID, owner: e}
+}
+
+func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, striker uint32, target pvpTarget, hits []pvpHit) {
+	// The owner takes battle credit for a pet, but the pet itself
+	// determines range and receives any return.
+	source := pcTarget(attacker)
+	if striker != source.uid {
+		source, _ = resolvePvPTarget(d.hub, attacker, PvPTargetCOS, int64(striker))
+		if source.owner.CharacterID != attacker.CharacterID {
+			source = pvpTarget{}
+		}
+	}
+	v := defenseFor(ctx, d, target.char, pvpTargetPos(source, time.Now()), &attacker)
+	if v.owner.CharacterID == 0 {
+		return
+	}
+	struck := false
+	for i, h := range hits {
+		if h.blocked || h.damage <= 0 {
+			continue
+		}
+		struck = true
+		hits[i].damage = v.hit(h.damage, h.magical)
+	}
+	if !struck {
+		return
+	}
+	v.settleShares(func(member world.Entity, amount int) bool {
+		settlePvP(ctx, d, attacker, striker, pcTarget(member), []pvpHit{{damage: amount, independent: true}})
+		return true
+	})
+	if v.reflected > 0 && source.uid != 0 {
+		settlePvP(ctx, d, v.owner, uint32(target.char), source, []pvpHit{{damage: v.reflected, independent: true}})
+	}
+	if v.stun != nil && source.kind == PvPTargetCharacter {
+		sd := strikeDeps{chars: d.chars, hub: d.hub, eq: d.eq, items: d.items, mp: d.mp, potions: d.potions}
+		statusFX.applyStateToPlayer(ctx, sd, target.char, false, v.stun.ID, v.stun.StatusParams, attacker.CharacterID, v.stun)
+	}
+}
+
+func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monster, magical bool, hits *StrikeHits, total int) int {
+	if sd.hub == nil {
+		return total
+	}
+	var d combatDeps
+	if sd.retaliation != nil {
+		d = *sd.retaliation
+	}
+	d.hub, d.chars, d.eq, d.items, d.mp, d.potions = sd.hub, sd.chars, sd.eq, sd.items, sd.mp, sd.potions
+	v := defenseFor(ctx, d, id, world.Position{X: m.X, Y: m.Y, Z: m.Z}, nil)
+	if v.owner.CharacterID == 0 {
+		return total
+	}
+	// Account for every hit, including any beyond the wire block's cap.
+	rest := total
+	for i := 0; i < int(hits.N); i++ {
+		hit := &hits.Blows[i]
+		rest -= int(hit.Damage)
+		hit.Damage = int32(v.hit(int(hit.Damage), magical))
+	}
+	final := v.hit(rest, magical)
+	for _, h := range hits.List() {
+		final += int(h.Damage)
+	}
+	unpaid := v.settleShares(func(member world.Entity, amount int) bool {
+		return landSharedMonsterDamage(ctx, sd, m, member, amount)
+	})
+	if unpaid > 0 && hits.N > 0 {
+		hits.Blows[0].Damage += int32(unpaid)
+	}
+	if d.monsters != nil && (v.stun != nil || v.reflected > 0) {
+		// AI workers hold the instance's monster and party hubs. The common
+		// reward stores are the same ones used for periodic skill kills.
+		if d.skills == nil {
+			if full, ok := skillDeps(); ok && full.chars == d.chars {
+				d.skills, d.quests, d.inv, d.zerk, d.ground, d.dropSrc = full.skills, full.quests, full.inv, full.zerk, full.ground, full.dropSrc
+				if w := instanceOf(d.hub); w != nil {
+					d.ground = w.Ground
+				}
+			}
+		}
+		if v.reflected > 0 {
+			if sd.counterReturn != nil {
+				// The swing's result must arrive before its counter's
+				// reflected HP/death, or it restores stale HP on screen.
+				*sd.counterReturn = v.reflected
+			} else {
+				returnToMonster(ctx, d, id, m.ID, v.reflected)
+			}
+		}
+		if v.stun != nil {
+			statusFX.applyToMonster(d, id, v.stun, m.ID, time.Now())
+		}
+	}
+	return final + unpaid
+}
+
+func returnToMonster(ctx context.Context, d combatDeps, id, monsterID int64, damage int) {
+	tick := statuseffect.Tick{Code: "dmgr", Damage: damage, Source: statuseffect.SourceKept, SourceID: id}
+	if err := statusFX.dealMonsterTick(ctx, d, monsterTick{id: monsterID, tick: tick}); err != nil {
+		slog.Warn("combat: settling reflected hit", "monster", monsterID, "err", err)
+	}
+}
+
+// Apply already mitigated damage once. Tick presentation conveys the
+// health/death transition without making the monster swing a second time.
+func landSharedMonsterDamage(ctx context.Context, d strikeDeps, m combat.Monster, e world.Entity, amount int) bool {
+	id := e.CharacterID
+	hp, _, err := d.chars.ApplyDamage(ctx, id, amount)
+	if err != nil {
+		return false
+	}
+	out := monsterStrikeOutcome{damage: amount, hp: hp}
+	metrics.Damage("player", "monster", amount)
+	markBattle(d.hub, id, time.Now())
+	standOnHit(d.hub, id, amount)
+	if hp == 0 {
+		out, err = finishMonsterKill(ctx, d, m, id, out)
+		if err != nil || out.dropped {
+			return true
+		}
+		releaseTargetsOf(id)
+	}
+	msg := out.message(m.ID, id)
+	msg.StatusTick = true
+	p := &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}
+	for _, other := range d.hub.ViewOfCharacter(id) {
+		if other.Session != nil {
+			sendMonsterPush(other.Session, p)
+		}
+	}
+	if out.died {
+		returnAfterKill(ctx, d.chars, d.eq, d.hub, id)
+	}
+	return true
+}
+
+// READ 0x593bea, 0x5a04a0. For each struck target, the attacker's
+// active recovery links divide damage before the HP / MP percentages.
+// The maximum applies to each pool independently. Bard rows grant MP.
+func recoverLinks(ctx context.Context, d combatDeps, dealer int64, damage int) {
+	if damage <= 1 || d.hub == nil || d.chars == nil {
+		return
+	}
+	links := buffBooks.Responses(dealer, buff.RecoveryLink, time.Now())
+	if len(links) == 0 {
+		return
+	}
+	share := damage / len(links)
+	for _, rec := range links {
+		r := rowOf(false, dealer, rec.SkillID).Runs()
+		cap := int(r.Value("lkdh", 2))
+		caster, ok := protectiveCaster(d.hub, rec, r)
+		if !ok || cap <= 0 {
+			continue
+		}
+		hp := min(cap, share*int(r.Value("lkdh", 0))/100)
+		mp := min(cap, share*int(r.Value("lkdh", 1))/100)
+		if hp > 0 || mp > 0 {
+			healCharacter(ctx, d.hub, d.chars, d.eq, d.items, d.skills, d.mp, caster, hp, mp)
+		}
+	}
+}

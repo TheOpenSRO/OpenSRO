@@ -219,7 +219,7 @@ static func parse_row(cols: PackedStringArray) -> Dictionary:
 	# (SkillCooldowns' header).
 	info["prep"] = _int_col(cols, 11)
 	info["cast"] = _int_col(cols, 12)
-	info["reuse"] = _int_col(cols, 14)
+	info["reuse"] = SkillDataReader.reuse_ms(cols)
 	info["cooldown_group"] = (_int_col(cols, 18) >> 24) & 0xff
 	return info
 

@@ -61,7 +61,6 @@ var knownOrphans = map[string]string{
 		"settings.PartyCreateMinLevel, whose default it is, through session.canCreateParty; cmd/swarm's test still uses it.",
 	// Round 897: the job-PvP refusal with murder off, the form the round
 	// 802-844 tables test; the server calls AttackCodeWith.
-	"AttackCode": "round 897: jobs.AttackCodeWith with Murder{} -- the job-PvP tables' form; session/jobpvp.go calls AttackCodeWith.",
 	// Round 872: the Test Items NPC's action lines (OpNpcActionDef) and
 	// request (OpNpcAction): the Godot client decodes the one and sends the
 	// other, so in Go only the golden-bytes tests use these two.
@@ -237,7 +236,6 @@ var baseline = map[string]string{
 	"BonusTier":           "internal/equipment/itemset.go",
 	"CanDeclareWar":       "internal/guild/war.go",
 	"CanRequestAlliance":  "internal/guild/alliance.go",
-	"CapDamage":           "internal/combat/combat.go",
 	"CombatHandler":       "internal/session/combat.go",
 	"DefaultWearFamily":   "internal/equipment/defaultwear.go",
 	"DeriveSeed":          "internal/proto/security.go",

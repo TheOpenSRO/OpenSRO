@@ -149,6 +149,7 @@ static func decode_struck(data: PackedByteArray) -> Dictionary:
 		"critical": flags & 1 != 0,
 		"blocked": flags & 2 != 0,
 		"died": flags & 4 != 0,
+		"independent": flags & 16 != 0,
 		"hp": data.decode_s32(14),
 		"max_hp": data.decode_s32(18),
 		"exp_lost": 0,

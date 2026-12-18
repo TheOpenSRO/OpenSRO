@@ -436,9 +436,8 @@ func togglePass(ctx context.Context, hub *world.Hub, chars character.Store, deps
 // MP -= cost (vslot 0x308(0, cost, 4)); stamp now }` -- a pool equal to the
 // cost pays it and stays at 0. Between the test and the take, a row with
 // 'BDMD' (+0x554) scales the cost by (1 - v/100) with v from the entry
-// FUN_005a0330 finds in the caster's book map (0x58528a..0x5852cb); OpenSRO
-// keeps no such entries (the passives that file them are not modelled), so
-// the cost is onff[1] (OPEN). The owner's bar is pushed afterwards, as regen
+// FUN_005a0330 finds in the caster's book map (0x58528a..0x5852cb); the gate
+// still tests the undiscounted cost. The owner's bar is pushed afterwards, as regen
 // pushes it.
 func drainOwner(ctx context.Context, hub *world.Hub, chars character.Store, deps RegenDeps, ownerID int64, now time.Time) {
 	if deps.Mana == nil || chars == nil {
@@ -460,10 +459,14 @@ func drainOwner(ctx context.Context, hub *world.Hub, chars character.Store, deps
 	l := buffLock(ownerID)
 	l.Lock()
 	for _, r := range buffBooks.DueDrains(ownerID, now) {
-		if left, ok := deps.Mana.Spend(ownerID, maxMP, r.OnffMP); ok {
+		cost := r.OnffMP
+		if row := rowOf(false, ownerID, r.SkillID); row.HasParams() {
+			cost = cost * max(0, 100-skillVar(ownerID, row.Runs(), "BDMD")) / 100
+		}
+		if left, ok := deps.Mana.SpendIfAtLeast(ownerID, maxMP, r.OnffMP, cost); ok {
 			buffBooks.Drained(ownerID, r.Token, now)
 			drained = true
-			slog.Info("toggle: drain", "character_id", ownerID, "skill", r.SkillID, "mp", r.OnffMP, "left", left)
+			slog.Info("toggle: drain", "character_id", ownerID, "skill", r.SkillID, "mp", cost, "left", left)
 			continue
 		}
 		slog.Info("toggle: MP short of the drain, ended", "character_id", ownerID, "skill", r.SkillID, "mp", r.OnffMP,

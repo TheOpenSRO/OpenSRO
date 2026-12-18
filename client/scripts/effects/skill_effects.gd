@@ -262,7 +262,10 @@ static func parse_rows(bytes: PackedByteArray) -> Dictionary:
 		# (READ: every row reaches the shake test, a sound's and a none's
 		# too; rows_in leaves these out unless asked).
 		# Round 856: and a row of no effect for its colour (SCT_MAT).
-		if kind != KIND_EFP and kind != KIND_BSR and script & (SHAKE_FLAGS | SCT_MAT) == 0:
+		# A hit marker may have no artwork at all, or name WEAPON
+		# instead of a resource. Its timing still belongs to the group.
+		var damage := _cell(cols, int(col["dmg"])).to_upper() == "TRUE"
+		if not damage and kind != KIND_EFP and kind != KIND_BSR and script & (SHAKE_FLAGS | SCT_MAT) == 0:
 			continue
 		var dir := cols[int(col["path"])].strip_edges()
 		if dir.to_lower() == "none":
@@ -276,7 +279,7 @@ static func parse_rows(bytes: PackedByteArray) -> Dictionary:
 			"path": dir + obj,
 			"bone": cols[int(col["bone"])].strip_edges() if cols.size() > int(col["bone"]) else "none",
 			"offset": parse_offset(cols[int(col["offset"])] if cols.size() > int(col["offset"]) else ""),
-			"dmg": _cell(cols, int(col["dmg"])).to_upper() == "TRUE",
+			"dmg": damage,
 			"mov": parse_mov(_cell(cols, int(col["mov"]))),
 			"tbone": _cell(cols, int(col["tbone"])),
 			"toffset": parse_offset(_cell(cols, int(col["toffset"]))),
@@ -437,8 +440,8 @@ static func rows_in(skills: Dictionary, rows: Dictionary, skill_id: int, ani_typ
 			out.append(r)
 	return out
 
-## Whether a row makes an effect (.efp or .bsr); round 826 keeps the others
-## for their shakes alone (`bare`).
+## Whether a row makes an effect (.efp or .bsr). Bare rows can still
+## trigger a hit, a shake or a material change.
 static func has_effect(r: Dictionary) -> bool:
 	var k := int(r.get("kind", KIND_EFP))
 	return k == KIND_EFP or k == KIND_BSR
@@ -533,9 +536,9 @@ static func set_rows(rows: Dictionary, timings: Dictionary = {}) -> void:
 	_timings = timings
 	_loaded = true
 
-static func rows_for(skill_id: int, ani_type: int, start_event: int = -1) -> Array:
+static func rows_for(skill_id: int, ani_type: int, start_event: int = -1, bare := false) -> Array:
 	warm()
-	return rows_in(SkillAudio._skills, _rows, skill_id, ani_type, start_event)
+	return rows_in(SkillAudio._skills, _rows, skill_id, ani_type, start_event, bare)
 
 ## Every .efp path a skill's rows name (ObjName2 included, round 809).
 static func paths_for(skill_id: int) -> PackedStringArray:
@@ -658,10 +661,14 @@ static func play_phase(skill_id: int, ani_type: int, start_event: int, caster: N
 	warm()
 	for r in rows_in(SkillAudio._skills, _rows, skill_id, ani_type, start_event, true):
 		var act := int(r["act"])
-		# Round 826: a row of no effect (a sound's, a none's) is kept for its
-		# shake alone (READ: such a row reaches the shake test).
 		if not has_effect(r):
 			_shake_at_play(r, caster)
+			# In particular, a spear throw's WEAPON marker has a flight
+			# speed but no .efp. Let its hit travel even without a model.
+			if arrive.is_valid() and bool(r.get("dmg", false)) and (act >= AT_MOV_1TAR or is_target_mover(r)) \
+					and _valid(caster) and _valid(target) and target != caster:
+				_fly_row(null, caster, target, target, r, arrive, "", is_target_mover(r), true)
+				arrive = Callable()
 			continue
 		var host := host_for(act, caster, target)
 		if not _valid(host):
@@ -686,6 +693,8 @@ static func play_phase(skill_id: int, ani_type: int, start_event: int, caster: N
 		# Round 809: a .bsr object (BsrEffect), never in the returned list
 		# (its life is its clip's or its mover's).
 		if int(r.get("kind", KIND_EFP)) == KIND_BSR:
+			if ani_type == SkillAudio.ACT_L and _is_hawk(skill_id, r):
+				continue # BuffStart attaches the persistent model.
 			var carries_b: Callable = arrive if bool(r.get("dmg", false)) else Callable()
 			if drop:
 				_fly_row(null, caster, target, host, r, carries_b, String(r["path"]), true)
@@ -703,6 +712,11 @@ static func play_phase(skill_id: int, ani_type: int, start_event: int, caster: N
 			# READ: no effect made skips the shake for AT_STOP..AT_LOOP.
 			if act > AT_LOOP:
 				_shake_at_play(r, caster)
+			# The group already reserved the hit for this projectile.
+			# A missing particle file must not discard it.
+			if flies and arrive.is_valid() and bool(r.get("dmg", false)):
+				_fly_row(null, caster, target, host, r, arrive, "", drop, true)
+				arrive = Callable()
 			continue
 		_shake_at_play(r, caster)
 		if fx.draw_count() == 0 and fx.sim != null and fx.sim.template != null \
@@ -792,7 +806,7 @@ static func _shake_at_play(r: Dictionary, caster: Node3D) -> void:
 ## by any of its rows (INFERRED from the shape: the per-row flag is read,
 ## the per-group byte is what the fire tests).
 static func group_dmg(skill_id: int, ani_type: int, start_event: int) -> bool:
-	for r in rows_for(skill_id, ani_type, start_event):
+	for r in rows_for(skill_id, ani_type, start_event, true):
 		if bool(r.get("dmg", false)):
 			return true
 	return false
@@ -800,7 +814,7 @@ static func group_dmg(skill_id: int, ani_type: int, start_event: int) -> bool:
 ## Whether the group's DMG row is a projectile (its hit lands on arrival) --
 ## an AT_TARGET mover's too (round 826, is_target_mover).
 static func group_dmg_flies(skill_id: int, ani_type: int, start_event: int) -> bool:
-	for r in rows_for(skill_id, ani_type, start_event):
+	for r in rows_for(skill_id, ani_type, start_event, true):
 		if bool(r.get("dmg", false)) and (int(r["act"]) >= AT_MOV_1TAR or is_target_mover(r)):
 			return true
 	return false
@@ -809,8 +823,9 @@ static func group_dmg_flies(skill_id: int, ani_type: int, start_event: int) -> b
 ## groups the phase can fire.
 static func last_event(skill_id: int, ani_type: int) -> int:
 	var n := 0
-	for r in rows_for(skill_id, ani_type, -1):
-		n = maxi(n, int(r["event"]))
+	for r in rows_for(skill_id, ani_type, -1, true):
+		if has_effect(r) or bool(r.get("dmg", false)):
+			n = maxi(n, int(r["event"]))
 	return n
 
 ## An effect with no drawn node is still worth running only if a child file
@@ -1284,6 +1299,21 @@ static func _release_models(models: Array) -> void:
 static func _aura_key(owner_key: String, token: int) -> String:
 	return "%s|%d" % [owner_key, token]
 
+## AT_ONE_FOLLOW is normally a one-shot, but bow summons are held by
+## the buff. Key on the skill group, never a numeric skill or model id.
+static func _is_hawk(skill_id: int, row: Dictionary) -> bool:
+	return int(row["act"]) == AT_ONE_FOLLOW and String(SkillAudio.context_for(skill_id)["group"]).begins_with("SKILL_CH_BOW_CALL_")
+
+static func hawk_strike(owner: Node3D, skill_id: int, target: Node3D) -> void:
+	if not _valid(owner) or not _valid(target):
+		return
+	for aura in _auras.values():
+		if aura.get("host") == owner and int(aura["skill"]) == skill_id:
+			for model in _alive_models(aura):
+				if model is PacheonHawk:
+					model.strike(target)
+					return
+
 ## Starts `skill_id`'s ACT_L AT_LOOP effects on `host` as the aura of buff
 ## `token`, kept until detach_aura -- or, given the buff's `remaining_ms`
 ## (> 0), until AURA_GRACE_MS past it (OURS). A second start for the same
@@ -1305,7 +1335,11 @@ static func attach_aura(owner_key: String, token: int, skill_id: int, host: Node
 		# and the archive's mall visuals, MEASURED) are models kept on the
 		# bone until the buff ends (AuraModel; round 809 drew none).
 		if int(r.get("kind", KIND_EFP)) == KIND_BSR:
-			if kept_act(int(r["act"])):
+			if _is_hawk(skill_id, r):
+				var bird := PacheonHawk.summon(r, host)
+				if bird != null:
+					models.append(bird)
+			elif kept_act(int(r["act"])):
 				var m := AuraModel.spawn(String(r["path"]), host, String(r["bone"]), r["offset"])
 				if m != null:
 					models.append(m)

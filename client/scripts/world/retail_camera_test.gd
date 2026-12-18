@@ -212,6 +212,18 @@ func _test_world(world: Node) -> void:
 	_check(int((world.get("_self_fade") as RetailCamera.Ramp).alpha) == 255 and mi.material_override == mat,
 		"close in from above the model does not fade (no distance test)")
 
+	# The camera and the player's concealment share one material fade.
+	var net := root.get_node("NetClient")
+	var fade := world.get("_self_fade_model") as RetailCamera.ModelFade
+	for mode in [6, 7]:
+		net.set("own_body_mode", mode)
+		_steps(world, 1)
+		_check(fade.alpha == 80 and mi.material_override != mat,
+			"concealment %d fades the player's model to 80/255" % mode)
+		net.set("own_body_mode", 0)
+		_steps(world, 1)
+		_check(mi.material_override == mat, "revealing immediately restores the original material")
+
 	# Looking up 55 degrees from 150: pulled to the look-up limit, then cut by the ground.
 	for i in 30:
 		world.call("_camera_wheel", -1.0)

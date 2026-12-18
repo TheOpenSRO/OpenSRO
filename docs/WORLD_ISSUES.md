@@ -7483,6 +7483,64 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-eighth round — Summons, party defense and skill timing
+
+MEASURED — The mixed skill tables agree on the 4,920 learnable ranks in
+527 groups across 13 masteries after correcting one Lightning requirement
+from 10 to 110. Two unused Water copies of Cleric rows stay out of the
+tree. Checked rank prerequisites, SP, cast times and 20,462 animation
+lookups across 52 bodies. Preserve the 54 damage markers without effect
+resources, including weapon flight. The skill parser consumed all 6,189
+Chinese and European rows, including all repeated passive keys.
+
+READ — A summon keeps its own target and attack clock (0x582750).
+The two offensive hawks use the summon damage terms (0x40f1b0 and
+0x40f3d0), while the other three grant accuracy. Give each hawk the
+lifetime of its buff. Separate takeoff and impact from the owner's cast.
+The owner's hidden body fades to 80/255 opacity (0x9d8d30).
+
+READ — The incoming blow checks active and passive reflection, guard
+links, EXP party division and retaliatory stun (0x5a0b80). A hate link
+moves aggro without moving kill credit (0x5a03a0). Recovery links return
+HP and MP per target (0x5a04a0). Settle secondary hits once, without
+starting another chain of returns. The Bard sustain gate checks full MP
+before the discount (0x585253). The interruption roll at 0x5a160a looks
+up MUCR and DSER. The separate DSCR slot is not read there.
+
+READ — Apply weapon passives before target defense, read range after
+choosing skill or weapon reach and take the hidden attack bonus before
+revealing the Rogue. Use the caster's passives for timed buffs and party
+stats. A bomb chooses a nonzero byte of its fuse in seconds and adds the
+caster's damage bonus (0x5931d2–0x59351f). Dispel cancels the explosion.
+The action timer at default speed includes preparation, cast and action
+duration (0x64c700). This extends 57 Cold and Lightning ranks. Zero-delay
+chain links remain untimed.
+
+OURS — Music and dances reconcile party membership and distance every
+half second. Traps check the placement for a trigger and share one damage
+cap and falloff sequence between players and monsters. Unattended hits
+cannot initiate a murder. Linked player attacks recheck combat eligibility.
+Hawk contact is halfway through the measured 933 ms clip. Dismissing the
+bird cancels a pending hit. Update both endpoints for summon casts and the
+independent-hit flag on player damage.
+
+INFERRED — Guard type 4 selects physical and 8 selects magical damage.
+OPEN — Hawk flight path and first attack delay, pet stun, hawks targeting
+pets or transports, and the exact contact frame of each weapon animation.
+A weapon-only marker schedules the hit without inventing a projectile model.
+
+QA — Synthetic two-client fights cover the hawk, traps, delayed explosions
+and broken Warlock links. Party tests cover entry, exit, recast safety and
+MP costs. Checked all five hawk models. Performance against fd8f36b9 at
+1280×720, Forward+, one run of 42,000 frames per build and site. Values
+show the base and this round. All twelve measurements passed the gate.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.01 → 0.99 | 8354 → 8286 | 2732 → 2752 | 5 → 5 |
+| Reeds | 0.87 → 0.87 | 6193 → 6055 | 1500 → 1421 | 2 → 2 |
+| Crossing | 1.07 → 1.09 | 9072 → 9092 | 2819 → 2849 | 5 → 5 |
+
 ## Nine-hundred-and-eighty-seventh round — Zone music after the asset change
 
 MEASURED. The compatibility sound table has 59 English keys. None match

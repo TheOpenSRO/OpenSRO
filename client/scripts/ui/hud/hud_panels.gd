@@ -8697,6 +8697,7 @@ var _skill_catalog_loaded := false
 ## TargetType_Land col 24). Built from _skill_grid. The id is the one a cast
 ## sends, so World3D can decide the approach before it sends (skill_reach).
 var _skill_reach_by_id: Dictionary = {}
+var _skill_range_passives: Array = []
 
 ## The player's skill state as the server reports it: skill points, and each
 ## mastery's trained level. Empty until the server sends it (set_skill_state),
@@ -8893,6 +8894,8 @@ func _load_skill_catalog_for(race: int) -> void:
 	for key in grid:
 		for entry in grid[key]:
 			var bs: SkillDataReader.BaseSkill = entry
+			if bs.activity == 0 and not bs.range_vars.is_empty():
+				_skill_range_passives.append(bs)
 			# Per level, not the level-1 range_val: the server measures a cast
 			# with that level's own row (session/skill.go, ref.Range), and the
 			# four SKILL_CH_BOW_SPECIAL skills' Range rises 2 a level.
@@ -8901,6 +8904,7 @@ func _load_skill_catalog_for(race: int) -> void:
 				if level_id > 0:
 					_skill_reach_by_id[level_id] = {
 						"range": int(bs.level_range[i]),
+						"range_keys": bs.range_vars.get(level_id) if bs.activity != 0 else null,
 						"approach": CombatNet.skill_tick_approaches(
 							int(bs.level_target_required[i]), int(bs.level_target_land[i])),
 						# The two columns themselves (round 617): SelfCast.plan
@@ -8934,7 +8938,11 @@ func _load_skill_catalog_for(race: int) -> void:
 ## the window ever being opened.
 func skill_reach(skill_id: int) -> Dictionary:
 	_load_skill_catalog()
-	return _skill_reach_by_id.get(skill_id, {})
+	var reach: Dictionary = _skill_reach_by_id.get(skill_id, {})
+	if reach.get("range_keys") != null:
+		var bonus := SkillDataReader.range_bonus(reach["range_keys"], _skill_range_passives, _skill_known)
+		return reach.merged({"range_bonus": bonus})
+	return reach
 
 ## The server's skill state -- skill points and per-mastery levels. Refills the
 ## open window so learnable skills light up (their real icon instead of the grey

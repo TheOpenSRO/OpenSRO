@@ -1,0 +1,164 @@
+package session
+
+import (
+	"context"
+	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+)
+
+// MEASURED: both offensive birds have 933 ms attack clips. OURS: the
+// dive reaches the target at the midpoint. The independent attack clock
+// starts on takeoff, so flight time never lengthens the interval.
+const hawkContact = 933 * time.Millisecond / 2
+
+// Only direct swings and skill primaries mark the target (0x582750).
+// OURS: one timer per active attacker with pending work, instead of polling
+// every idle summon. No world lookup or task allocation for ordinary buffs.
+func queueHawk(d combatDeps, owner world.Entity, target int64, player, alive bool) {
+	if !alive {
+		target = 0
+	}
+	id := owner.CharacterID
+	books := buffBooks
+	token, wait := books.MarkSummon(id, target, player, time.Now())
+	if token == 0 {
+		return
+	}
+	time.AfterFunc(max(buffPoll, wait), func() {
+		skill, victim, pvp := books.TakeSummon(id, token, time.Now())
+		if victim == 0 {
+			return
+		}
+		caster, ok := d.hub.EntityByCharacterID(id)
+		if !ok || caster.Arrival != owner.Arrival || caster.Zone != owner.Zone || caster.Life != world.LifeAlive {
+			return
+		}
+		ref := rowOf(false, id, skill)
+		if ref == nil {
+			return
+		}
+		msg := SkillCast{CasterID: id, CasterKind: OwnerCharacter, SkillID: ref.ID, CastID: nextCastID(), Phase: CastPhaseSummon, TargetType: TargetEntity, TargetID: victim}
+		var arrival uint64
+		if pvp {
+			t, in := resolvePvPTarget(d.hub, caster, PvPTargetCharacter, victim)
+			if !in || t.owner.Life != world.LifeAlive {
+				return
+			}
+			arrival = t.owner.Arrival
+			msg.TargetType = TargetCharacter
+		} else if m, in := d.monsters.Get(victim); !in || m.Zone != caster.Zone || m.HP <= 0 {
+			return
+		}
+		sendAboutOwner(zoneOf(d.hub, id), id, OpSkillCast, msg.Encode())
+		time.AfterFunc(hawkContact, func() {
+			current, in := d.hub.EntityByCharacterID(id)
+			if !in || current.Life != world.LifeAlive || current.Zone != owner.Zone || current.Arrival != owner.Arrival || !hasBuffToken(id, token) {
+				return
+			}
+			if pvp {
+				if e, in := d.hub.EntityByCharacterID(victim); !in || e.Arrival != arrival {
+					return
+				}
+			}
+			hawkStrike(d, current, ref, victim, pvp, msg.CastID)
+		})
+	})
+}
+
+// READ at 0x40f1b0 and 0x40f3d0. Each side uses the summon amount
+// scaled by the required mastery, not weapon attack. Both stat-ratio
+// results are discarded (fstp st(0) at 0x40f2a8 and 0x40f4cb). The
+// defender's 174/176 multiplier precedes the low-damage roll, 180/181
+// comes after it, then truncation. Keep the fractions until that point.
+type hawkDefence struct {
+	flat        int
+	pct, factor float64
+}
+
+func hawkDamage(row *refdata.Skill, phys, mag hawkDefence, taken float64) int {
+	r := row.Runs()
+	part := func(raw int32, def hawkDefence) int {
+		if raw <= 0 {
+			return 0
+		}
+		base := float64(raw) * (1 + float64(row.MasteryLevel1)/100)
+		dmg := max(0, base/(1+def.pct/100)-float64(def.flat)) * def.factor
+		if dmg < base*combat.FloorBandThreshold {
+			// Like combat.ApplyFloorBand, but rounded only after dissociation.
+			frac := float64(rollDamage(0, combat.FloorBandRandMax)) / combat.FloorBandRandMax
+			dmg = 1 + (base*combat.FloorBandScale/100-1)*frac
+		}
+		return combat.CapDamage(int(dmg * taken))
+	}
+	return max(1, part(r.Value("summ", 3), phys)+part(r.Value("summ", 4), mag))
+}
+
+func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target int64, player bool, castID uint32) {
+	ctx := context.Background()
+	id := caster.CharacterID
+	ch, err := d.chars.GetByID(ctx, id)
+	if err != nil || ch == nil || ch.HP <= 0 {
+		return
+	}
+	if player {
+		t, ok := resolvePvPTarget(d.hub, caster, PvPTargetCharacter, target)
+		_, _, allowed := delayedOpponents(ctx, d, id, target)
+		if !ok || !allowed || t.downRefuses(ref) || !pvpInReach(ctx, d, caster, t, 0) {
+			return
+		}
+		def, err := d.chars.GetByID(ctx, target)
+		if err != nil || def == nil || def.HP <= 0 {
+			return
+		}
+		var phys, mag hawkDefence
+		absorb := 1.0
+		if berserkActive(target) {
+			absorb -= float64(berserkAbsorption(hwanLevelOf(target))) / 100
+		}
+		if ref.Runs().Value("summ", 3) > 0 {
+			phys.flat, err = defenderArmor(ctx, target, def.TotalStr(), d.eq, d.items)
+			if err != nil {
+				return
+			}
+			phys.pct = playerMitigationPercent(ctx, target, d.eq, d.items, false)
+			phys.factor = buffFactor(target, buff.ParamDefenderMult) * absorb
+		}
+		if ref.Runs().Value("summ", 4) > 0 {
+			mag.flat, err = defenderMagArmor(ctx, target, def.TotalInt(), d.eq, d.items)
+			if err != nil {
+				return
+			}
+			mag.pct = playerMitigationPercent(ctx, target, d.eq, d.items, true)
+			mag.factor = buffFactor(target, buff.ParamDefenderMult+2) * absorb
+		}
+		dmg := hawkDamage(ref, phys, mag, statusFX.takenFactor(target))
+		pvpApply(ctx, d, caster, t, []pvpHit{{damage: dmg, independent: true}})
+		return
+	}
+	m, ok := d.monsters.Get(target)
+	if !ok || m.HP <= 0 || m.Zone != caster.Zone || !uniqueBuildAllows(id, m) || !skillInReach(ctx, caster.Session, d.eq, d.items, d.hub, d.monsters, id, target, 0) {
+		return
+	}
+	if kind := jobMobKind(m.CodeName); kind != 0 && jobs.MonsterAttackCode(jobStateNow(ctx, id), kind) != 0 {
+		return
+	}
+	dmg, fixed := combat.FixedDamagePerHit(combat.KindEventMob, m.CodeName)
+	if !fixed {
+		flat, pct := monsterDefence(m)
+		stats := monsterBooks.ParamTotals(target)
+		phys := hawkDefence{flat, float64(pct), stats[buff.ParamDefenderMult].Factor()}
+		mag := hawkDefence{flat, float64(pct), stats[buff.ParamDefenderMult+2].Factor()}
+		dmg = hawkDamage(ref, phys, mag, 1)
+	}
+	hit := ActionHit{Kind: HitKindDamage, Flags: HitFlagNormal, Damage: uint32(dmg)}
+	if dmg >= m.HP {
+		hit.Kind |= HitDied
+	}
+	cc := &castContext{ctx: ctx, d: d, casterID: id, attacker: caster, row: ref, terms: skillBlowTerms{hits: 1}, now: time.Now()}
+	finishPeriodicBlow(cc, []targetOutcome{{before: m, ok: true, total: dmg, hits: []ActionHit{hit}}}, CastPhaseSummon, castID)
+}

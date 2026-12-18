@@ -183,6 +183,12 @@ func (h *Holder) Step(nowMs uint32, curHP int, caster CasterLookup) (ticks []Tic
 			continue
 		}
 		if Expired(nowMs, r.StartMs, r.DurationMs) {
+			// A bomb fires exactly on natural expiry. Dispel and replacement
+			// discard the old fuse with its record.
+			if i == SlotTimeBomb && r.TickValue > 0 {
+				ticks = append(ticks, Tick{Code: r.Code, Damage: r.TickValue, Source: r.source(caster, false), SourceID: r.SourceID, SourceIsMonster: r.SourceIsMonster})
+				hp -= r.TickValue
+			}
 			if i == SlotFreeze {
 				// Freeze's removal leaves the motion state FROZEN for 1.5 s
 				// (AbnormalState_Apply00 mode 2: vslot 0x55c(10, 0, 1.5), the

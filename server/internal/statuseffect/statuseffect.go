@@ -76,6 +76,7 @@ const (
 	SlotDissociation = 20 // 'csit'
 	SlotPanic        = 21 // 'cshp'
 	SlotCombustion   = 22 // 'csmp'
+	SlotTimeBomb     = 24 // 'tb'
 )
 
 // TickIntervalMs is the period the three damaging states check against their

@@ -51,6 +51,9 @@ func _initialize() -> void:
 		and not d["critical"] and d["hp"] == 0 and d["max_hp"] == 500 and not d["own"], "OpPlayerStruck")
 	var own := st.duplicate()
 	own.append_array(PackedByteArray([0x60, 0x09, 0, 0, 0, 0, 0, 0]))
+	var summoned := st.duplicate()
+	summoned[13] |= 16
+	_check(JobPvpNet.decode_struck(summoned)["independent"] and not d["independent"], "a summon hit has no owner swing")
 	var od := JobPvpNet.decode_struck(own)
 	_check(od["own"] and od["exp_lost"] == 2400, "the struck player's copy: the exp lost")
 	_check(JobPvpNet.decode_struck(PackedByteArray([1, 2, 3])).is_empty(), "a short OpPlayerStruck")

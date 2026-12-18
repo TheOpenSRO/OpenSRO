@@ -1446,6 +1446,7 @@ func performAttack(
 	// apply also tells the nests of a kill (round 660), the AI of a struck
 	// survivor (round 537), and lands the imbue's states.
 	cc.apply(outcomes, swingAction)
+	queueHawk(deps, attacker, monster.ID, false, outcomes[0].ok && !outcomes[0].died)
 	primary := outcomes[0]
 	if !primary.ok {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "target not found", MonsterID: targetMonsterID}).Encode()})
@@ -1522,7 +1523,11 @@ func performAttack(
 		// outcome is the zone push below. No skill is named: the counter rolls
 		// the monster's primary range, the col-83 skill's (round 554's draw is
 		// BATTLE's, under -monster-battle, which this branch is not).
-		out, err := monsterStrike(ctx, strikeDeps{chars: chars, eq: eq, items: items, mp: mp, hub: hub, potions: potions}, monster, combat.MonsterSkill{}, characterID, playerLevel)
+		var reflected int
+		out, err := monsterStrike(ctx, strikeDeps{counterReturn: &reflected, retaliation: &deps, chars: chars, eq: eq, items: items, mp: mp, hub: hub, potions: potions}, monster, combat.MonsterSkill{}, characterID, playerLevel)
+		if reflected > 0 {
+			defer returnToMonster(ctx, deps, characterID, monster.ID, reflected)
+		}
 		if err != nil {
 			return err
 		}

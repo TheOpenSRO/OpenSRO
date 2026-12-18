@@ -245,6 +245,9 @@ class BaseSkill:
 	## skills this reader keeps, it differs from range_val only on the four
 	## SKILL_CH_BOW_SPECIAL skills (see S_RANGE).
 	var level_range: PackedInt32Array = PackedInt32Array()
+	## Level id -> range variable keys. Active levels read the keys,
+	## passive levels supply their learned amounts.
+	var range_vars: Dictionary = {}
 	## ReqCast_Weapon1/2 of level 1 (skilldata columns 50/51, round 691): the
 	## TypeID4s the skill is cast with; 255 or 0 = no requirement in that slot.
 	var req_weapon_1: int = 255
@@ -396,6 +399,11 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 			var level := _int_at(cols, S_LEVEL)
 			var req := _int_at(cols, S_REQ_MASTERY_LEVEL)
 			var unique_id := _int_at(cols, S_UNIQUE_ID)
+			# The compatibility export remaps 36791 into the extension
+			# range after merging the two plain copies. Both copies now
+			# say 10. The encoded row and the server agree on 110.
+			if unique_id == (1 << 20) + 36791 and req == 10 and cols[S_BASIC_CODE] == "SKILL_CH_LIGHT_SAINTA_ABNORMAL_A_01":
+				req = 110
 			var sp := _int_at(cols, S_REQ_SP)
 			var mp := _int_at(cols, S_CONSUME_MP)
 			var prereqs: Array = []
@@ -404,7 +412,7 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 				if g > 0:
 					prereqs.append([g, _int_at(cols, pair[1])])
 			var level_info: Array = [unique_id, req, sp, mp, prereqs, _int_at(cols, S_RANGE),
-				_int_at(cols, S_TARGET_REQUIRED), _int_at(cols, S_TARGET_LAND), target_groups(cols)]
+				_int_at(cols, S_TARGET_REQUIRED), _int_at(cols, S_TARGET_LAND), target_groups(cols), _range_vars(cols)]
 			if by_base.has(base_id):
 				var existing: BaseSkill = by_base[base_id]
 				# A chained attack can share its group and level with the
@@ -443,7 +451,7 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 			var bs: BaseSkill = by_base[base_id]
 			if bs.cast_time_ms == 0 and bs.cooldown_ms == 0 and bs.range_val == 0 and bs.desc_code == "":
 				bs.cast_time_ms = _int_at(cols, S_CAST_TIME)
-				bs.cooldown_ms = _int_at(cols, S_REUSE_DELAY)
+				bs.cooldown_ms = reuse_ms(cols)
 				bs.range_val = _int_at(cols, S_RANGE)
 				bs.desc_code = cols[S_TOOLTIP_DESC].strip_edges() if cols.size() > S_TOOLTIP_DESC else ""
 				bs.basic_code = cols[S_BASIC_CODE].strip_edges() if cols.size() > S_BASIC_CODE else ""
@@ -452,7 +460,7 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 				bs.req_weapon_1 = _int_at(cols, S_REQ_WEAPON_1)
 				bs.req_weapon_2 = _int_at(cols, S_REQ_WEAPON_2)
 				bs.cast_time_ms = _int_at(cols, S_CAST_TIME)
-				bs.cooldown_ms = _int_at(cols, S_REUSE_DELAY)
+				bs.cooldown_ms = reuse_ms(cols)
 				bs.range_val = _int_at(cols, S_RANGE)
 				bs.desc_code = cols[S_TOOLTIP_DESC].strip_edges() if cols.size() > S_TOOLTIP_DESC else ""
 				bs.basic_code = cols[S_BASIC_CODE].strip_edges() if cols.size() > S_BASIC_CODE else ""
@@ -528,6 +536,42 @@ static func _finalize_levels(s: BaseSkill) -> void:
 			s.level_target_land[int(lv) - 1] = int(info[7])
 		if info.size() > 8:
 			s.level_target_groups[int(lv) - 1] = int(info[8])
+		if info.size() > 9 and info[9] != null:
+			s.range_vars[int(info[0])] = info[9]
+
+## getv may appear several times on one skill. Read only the two range
+## keys, in the Param block, without stopping at the first unrelated getv.
+static func _range_vars(cols: PackedStringArray) -> Variant:
+	const GETV := "1734702198"
+	const SETV := "1936028790"
+	const CBRA := "1128419905"
+	const WIRU := "1464422997"
+	if not cols.has(CBRA) and not cols.has(WIRU):
+		return null
+	var vars := {}
+	var end := mini(cols.size(), SkillBuffCatalog.PARAM_BLOCK_COLUMN + SkillBuffCatalog.PARAM_BLOCK_MAX_WORDS)
+	for i in range(SkillBuffCatalog.PARAM_BLOCK_COLUMN + 1, end):
+		if cols[i] != CBRA and cols[i] != WIRU:
+			continue
+		if cols[i - 1] == GETV:
+			vars[cols[i]] = 0
+		elif cols[i - 1] == SETV and i + 1 < end:
+			vars[cols[i]] = _int_at(cols, i + 1)
+	return vars if not vars.is_empty() else null
+
+## As in session.passiveRange, only the highest learned rank per passive
+## contributes. Read the current known set so a withdrawal takes effect too.
+static func range_bonus(keys: Dictionary, passives: Array, known: Dictionary) -> int:
+	var bonus := 0
+	for passive: BaseSkill in passives:
+		for i in range(passive.level_ids.size() - 1, -1, -1):
+			var id := int(passive.level_ids[i])
+			if known.has(id):
+				var values: Dictionary = passive.range_vars.get(id, {})
+				for key in keys:
+					bonus += int(values.get(key, 0))
+				break
+	return bonus
 
 ## The target-group bits of level_target_groups.
 const TARGET_BIT_ANIMAL := 1
@@ -545,6 +589,14 @@ static func target_groups(cols: PackedStringArray) -> int:
 		if _int_at(cols, int(pair[0])) != 0:
 			bits |= int(pair[1])
 	return bits
+
+# Match the server's action timer. A zero delay means an untimed link.
+static func reuse_ms(cols: PackedStringArray) -> int:
+	var delay := _int_at(cols, S_REUSE_DELAY)
+	var duration := _int_at(cols, 13)
+	if delay > 0 and duration > 0 and _int_at(cols, S_ACTIVITY) == 2:
+		return maxi(delay, _int_at(cols, 11) + _int_at(cols, S_CAST_TIME) + duration)
+	return delay
 
 static func _int_at(cols: PackedStringArray, col: int) -> int:
 	if col >= cols.size():

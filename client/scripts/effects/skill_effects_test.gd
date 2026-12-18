@@ -83,6 +83,7 @@ func _run() -> void:
 	sd += _skill_row(5, "TEST_STUN_A_01", "TEST_STUN_A", 0)
 	sd += _skill_row(91, "TEST_WINGS_A_01", "TEST_WINGS_A", 0)
 	sd += _skill_row(92, "TEST_HALO_A_01", "TEST_HALO_A", 0)
+	sd += _skill_row(93, "TEST_BARE_01", "TEST_BARE", 0)
 	skills = SkillAudio.parse_skills(_utf16(sd))
 	var header := "//SkillName11\tSkillEffectID\tAniType\tStartEvent\tDMG Event\tDamageType\tScale\tID\tAttach\tTrade\tKill\tCreateCnt\tFade\tActType\tMovTypeSpeed\tParam\tAct Option\tObj Path\tObjName\tStartBone\tStartOffset\tTargetBone\tTargetOffset\tObjName2\tRotate\tScript\tSndBegin\tSndEnd\r\n"
 	var text := "#section characterInfo\r\n" + _row("TEST_IMBUE_A", "ACT_L", 0, "AT_LOOP", "x\\", "wrong.efp", "none", "0,0,0")
@@ -91,6 +92,8 @@ func _run() -> void:
 	text += _row("TEST_IMBUE_A", "ACT_L", 0, "AT_LOOP", "skill\\china\\", "keep.efp", "Bip01 R Finger2", "0,0,0")
 	text += _row("TEST_IMBUE_A", "READY", 0, "AT_LOOP", "skill\\china\\", "charge.efp", "none", "0,0,4")
 	text += _row("TEST_IMBUE_A", "SHOT", 1, "AT_ONE_FOLLOW", "none", "none", "none", "0,0,0")
+	text += _row("TEST_BARE", "SHOT", 1, "AT_ONE_FOLLOW", "none", "none", "none", "0,0,0", true)
+	text += _row("TEST_BARE", "SHOT", 2, "AT_MOV_1TAR", "none", "WEAPON", "none", "0,0,0", true, "MOV_STRAIGHT,0,400,400")
 	text += _row("TEST_SMASH_A", "SHOT", 1, "AT_DMG_POS", "hiteffect\\", "hit.efp", "none", "0,10,-13", true)
 	text += _row("TEST_IMBUE_A", "WAIT", 0, "AT_LOOP", "skill\\china\\", "wait.efp", "none", "0,0,0")
 	text += _row("TEST_BOLT_A", "SHOT", 1, "AT_MOV_1TAR", "skill\\china\\", "bolt.efp", "none", "0,9,-14", true, "MOV_STRAIGHT,0,200,200")
@@ -205,6 +208,24 @@ func _run() -> void:
 	_check(se.flight_count() == 1 and not arrived[0], "... 200 u/s: 20 units after 0.1 s")
 	se.step_flights(1.0)
 	_check(se.flight_count() == 0 and arrived[0], "... and lands its hit on arrival")
+	_check(se.group_dmg(93, SkillAudio.SHOT, 1) and not se.group_dmg_flies(93, SkillAudio.SHOT, 1),
+		"a bare hit is due at its animation event")
+	_check(se.last_event(93, SkillAudio.SHOT) == 2 and se.group_dmg_flies(93, SkillAudio.SHOT, 2),
+		"a thrown weapon has its own damage group")
+	var throws := [0]
+	se.play_phase(93, SkillAudio.SHOT, 2, caster, target, "throw", func() -> void: throws[0] += 1)
+	se.step_flights(0.1)
+	_check(se.flight_count() == 1 and throws[0] == 0, "the throw is still in flight at 100 ms")
+	se.step_flights(0.2)
+	se.step_flights(0.2)
+	_check(se.flight_count() == 0 and throws[0] == 1, "the weapon lands one hit at the target")
+	se.effect_factory = func(_path: String) -> EfpEffect: return null
+	var missing := [0]
+	se.play_phase(4, SkillAudio.SHOT, 1, caster, target, "missing", func() -> void: missing[0] += 1)
+	se.effect_factory = _effect
+	_check(se.flight_count() == 1 and missing[0] == 0, "a missing particle still leaves a hit in flight")
+	se.step_flights(1.0)
+	_check(se.flight_count() == 0 and missing[0] == 1, "an unloaded projectile still lands once")
 	var gone_target := Node3D.new()
 	get_root().add_child(gone_target)
 	var landed := [false]

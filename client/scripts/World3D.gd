@@ -889,7 +889,7 @@ func _place_camera(delta: float) -> void:
 			dist = _camera_hit
 	camera_3d.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, dist))
 	_self_fade.set_hidden(RetailCamera.fades(pitch))
-	_self_fade_model.apply(_player_skeleton, _self_fade.step(delta))
+	_self_fade_model.apply(_player_skeleton, _self_fade.step(delta, NetClient.own_body_mode))
 
 ## One `QA CAMERA` line (round 778, at each QA SHOT): the arm's pitch, the
 ## zoom asked for and in force, the collision ray's cut, the look-at height,
@@ -16024,9 +16024,7 @@ func _pvp_body(kind: int, id: int) -> Node3D:
 ## (jobpvp.go pvpInReach): the player's BCRadius and the target's (a COS
 ## row's own), and the skill's Range or the weapon's.
 func _pvp_band(kind: int, id: int, skill_id: int) -> Vector2:
-	var skill_range := 0
-	if skill_id != 0 and _hud_panels != null:
-		skill_range = int((_hud_panels.skill_reach(skill_id) as Dictionary).get("range", 0))
+	var skill: Dictionary = _hud_panels.skill_reach(skill_id) if skill_id != 0 and _hud_panels != null else {}
 	var body_code: String = _player_body if _player_body != "" else String(GENDER_BODY_CODE[DEFAULT_GENDER])
 	var caster_bc := int(_bc_radius_by_code.get(body_code, CombatNet.PLAYER_BC_RADIUS))
 	var target_bc := CombatNet.PLAYER_BC_RADIUS
@@ -16035,7 +16033,8 @@ func _pvp_band(kind: int, id: int, skill_id: int) -> Vector2:
 		var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
 		if row != null:
 			target_bc = int(row.bc)
-	return CombatNet.approach_band(caster_bc, target_bc, CombatNet.effective_range(skill_range, _equipped_weapon_range()))
+	return CombatNet.approach_band(caster_bc, target_bc, CombatNet.effective_range(
+		int(skill.get("range", 0)), _equipped_weapon_range(), int(skill.get("range_bonus", 0))))
 
 ## Attacks a player or a COS: walks into reach, then sends the plain swing
 ## (skill 0) or the cast.
@@ -16239,17 +16238,18 @@ func _on_player_struck(d: Dictionary) -> void:
 		_cos_targets_died(JobPvpNet.TARGET_COS if on_cos else JobPvpNet.TARGET_CHARACTER, target)
 	var k: CombatNet.StrikeKnock = d.get("knock")
 	var fell := k != null and k.kind == PlayerKnock.KIND_KNOCKDOWN
-	if mine:
+	var independent := bool(d.get("independent", false))
+	if mine and not independent:
 		if k != null:
 			_apply_player_knock(k, _other_by_uid(target), false, "player %d" % attacker, int(d["hold_ms"]))
 			if fell and int(_pvp_last.get("id", -1)) == target:
 				_pvp_last["fell"] = true
 		return
 	# Round 899: a pet's blow names the pet (cospvp.go): it swings.
-	if _cos_bodies.has(attacker):
+	if not independent and _cos_bodies.has(attacker):
 		_cos_play(attacker, BsrReader.AnimationEntry.TYPE_ATTACK)
 	var striker := _other_by_uid(attacker)
-	if striker >= 0:
+	if striker >= 0 and not independent:
 		var gait: Dictionary = _other_gaits.get(striker, {})
 		if not gait.is_empty() and is_instance_valid(gait["skeleton"]):
 			var clip := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_ATTACK, gait["group"])
@@ -16381,7 +16381,7 @@ func _friend_band(skill_id: int) -> Dictionary:
 	var body_code: String = _player_body if _player_body != "" else String(GENDER_BODY_CODE[DEFAULT_GENDER])
 	var caster_bc := int(_bc_radius_by_code.get(body_code, CombatNet.PLAYER_BC_RADIUS))
 	return {"band": CombatNet.approach_band(caster_bc, CombatNet.PLAYER_BC_RADIUS,
-		CombatNet.effective_range(int(skill["range"]), _equipped_weapon_range()))}
+		CombatNet.effective_range(int(skill["range"]), _equipped_weapon_range(), int(skill.get("range_bonus", 0))))}
 
 ## Casts a friendly skill at a selected player (round 622): walks into the
 ## skill's reach first when the player is out of it -- the skill tick's
@@ -16520,6 +16520,14 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 			target = _fx_monster_body(sc.target_id)
 		SkillNet.TARGET_CHARACTER:
 			target = _fx_owner_body(sc.target_id, SkillNet.OWNER_CHARACTER)
+	if sc.phase == SkillNet.CAST_SUMMON:
+		# A hawk strikes independently. Never restart the archer's cast,
+		# cooldown or buff. PvP damage arrives through PlayerStruck.
+		if sc.hits == null:
+			SkillEffects.hawk_strike(body, sc.skill_id, target)
+		else:
+			_land_other_hits(sc, 0, 255, "hawk")
+		return
 	if body == player:
 		if _own_cast_echo(sc.skill_id):
 			print("SKILL cast handled: caster %s is this player -- its own client drew it" % _fx_owner_key(sc.caster_id, sc.caster_kind))
@@ -17156,6 +17164,7 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 ## {"why": reason} when a piece is unknown.
 func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 	var skill_range := 0
+	var range_bonus := 0
 	if skill_id != 0:
 		var skill: Dictionary = _hud_panels.skill_reach(skill_id) if _hud_panels != null else {}
 		if skill.is_empty():
@@ -17163,6 +17172,7 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 		if not bool(skill["approach"]):
 			return {"no_walk": "Target_Required 0 or a land target (skilldata cols 22/24)"}
 		skill_range = int(skill["range"])
+		range_bonus = int(skill.get("range_bonus", 0))
 	var snap = _monster_snapshots.get(monster_id)
 	if snap == null:
 		return {"why": "not in the monster list"}
@@ -17179,7 +17189,7 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 	var caster_bc := int(_bc_radius_by_code.get(body_code, CombatNet.PLAYER_BC_RADIUS))
 	var weapon_range := _equipped_weapon_range()
 	return {"band": CombatNet.approach_band(caster_bc, int(_bc_radius_by_code[species]),
-		CombatNet.effective_range(skill_range, weapon_range))}
+		CombatNet.effective_range(skill_range, weapon_range, range_bonus))}
 
 ## The weapon in hand's Range (itemdata col 94, ItemTableReader.Item.attack_range),
 ## as session/keepup.go's equippedWeaponRange reads it: 0 with no weapon, and 0

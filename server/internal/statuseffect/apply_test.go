@@ -83,10 +83,41 @@ func TestNonElementalStun(t *testing.T) {
 	}
 }
 
-// 'tb' is not applied (its block is unread; 'csmp' is from round 881),
-// and a code that is no state is ignored.
-func TestUnreadStatesAreNotApplied(t *testing.T) {
-	for _, code := range []string{"tb", "att", "puls"} {
+func TestTimeBomb988(t *testing.T) {
+	var h Holder
+	for _, packed := range []int{0, 0x04000400, 0x07030500} {
+		r, ok := Resolve(Run{Code: "tb", Values: []int{packed, 100, 8, 125}}, Target{}, 40, always)
+		if packed == 0 {
+			if ok {
+				t.Fatal("empty fuse")
+			}
+			continue
+		}
+		if !ok || (packed == 0x04000400 && r.DurationMs != 4000) || (packed != 0x04000400 && r.DurationMs != 3000 && r.DurationMs != 5000 && r.DurationMs != 7000) {
+			t.Fatal(r)
+		}
+		r.SourceID = 12
+		h.Put(r)
+		end := r.StartMs + r.DurationMs
+		if ticks, _ := h.Step(end-1, 400, nil); len(ticks) != 0 {
+			t.Fatal("early")
+		}
+		if ticks, changed := h.Step(end+1, 400, nil); !changed || len(ticks) != 1 || ticks[0].Damage != 125 || ticks[0].SourceID != 12 {
+			t.Fatal(ticks)
+		}
+		if ticks, _ := h.Step(end+2, 400, nil); len(ticks) != 0 {
+			t.Fatal("twice")
+		}
+		h.Put(r)
+		h.EndAll()
+		if ticks, _ := h.Step(end+3, 400, nil); len(ticks) != 0 {
+			t.Fatal("dispelled bomb fired")
+		}
+	}
+}
+
+func TestNonStatesAreNotApplied(t *testing.T) {
+	for _, code := range []string{"att", "puls"} {
 		if _, ok := Resolve(Run{Code: code, Values: []int{10000, 100, 1, 5}}, Target{}, 0, always); ok {
 			t.Errorf("%q landed", code)
 		}

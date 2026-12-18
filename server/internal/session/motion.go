@@ -534,6 +534,7 @@ func standOnHit(hub *world.Hub, characterID int64, damage int) {
 	}
 	// INFERRED: on the hiding rows skc has 2 (skill) and 8 (hit).
 	breakHide(hub, characterID, 8)
+	interruptSong(hub, characterID)
 	now := time.Now()
 	if motions.state(characterID, now) != MotionSit {
 		return

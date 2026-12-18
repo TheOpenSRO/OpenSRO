@@ -193,8 +193,9 @@ func playChain(sess *gateway.Session, d combatDeps, casterID, target int64, head
 // the weapon's) from where the caster stands now to where the monster is.
 func chainLinkInReach(ctx context.Context, d combatDeps, casterID int64, caster world.Entity, m combat.Monster, link *refdata.Skill) bool {
 	dist := math.Hypot(caster.Pos.X-m.X, caster.Pos.Z-m.Z)
+	weapon := equippedWeaponRange(ctx, casterID, d.eq, d.items)
 	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius,
-		combat.EffectiveRange(link.Range, equippedWeaponRange(ctx, casterID, d.eq, d.items)))
+		combat.EffectiveRange(passiveRange(casterID, link, func() int { return weapon }), weapon))
 	return combat.InReach(dist, reach)
 }
 
@@ -221,7 +222,7 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	now := time.Now()
 	if link.ReuseDelayMs > 0 && d.skills != nil {
 		if last, ever, err := d.skills.LastUsed(ctx, casterID, link.ID); err == nil && ever &&
-			now.Before(last.Add(time.Duration(link.ReuseDelayMs)*time.Millisecond)) {
+			now.Before(last.Add(skillReuse(link))) {
 			return false
 		}
 		_ = d.skills.RecordUse(ctx, casterID, link.ID, now)

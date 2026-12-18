@@ -348,10 +348,24 @@ func buffSpec(ref *refdata.Skill, casterID int64) buff.Spec {
 	// Round 785: the row's stat writes (buff/stats.go), from its raw Param
 	// block; an export before the Params column carries none.
 	if ref.HasParams() {
-		s.Transform = int(ref.Runs().Value("msch", 0))
-		s.Stats = buff.StatContributions(ref.Runs(), ref.ActionKind, ref.Activity)
+		runs := ref.Runs()
+		if runs.Has("dmgr") || runs.Has("lkdd") || runs.Has("lkdr") || runs.Has("abnb") {
+			s.OnHit |= buff.Incoming
+		}
+		if runs.Has("lkag") {
+			s.OnHit |= buff.HateLink
+		}
+		if runs.Has("lkdh") {
+			s.OnHit |= buff.RecoveryLink
+		}
+		s.Transform = int(runs.Value("msch", 0))
+		if r := runs; r.Value("summ", 2) > 0 && (r.Value("summ", 3) > 0 || r.Value("summ", 4) > 0) {
+			s.SummonInterval = time.Duration(r.Value("summ", 2)) * time.Millisecond
+		}
+		s.Stats = buff.StatContributions(runs, ref.ActionKind, ref.Activity)
 		// Round 881: the row's state resists ('real').
-		s.Resists = buff.StateResists(ref.Runs())
+		s.Resists = buff.StateResists(runs)
+		passiveBuff(&s, runs)
 	}
 	return s
 }
@@ -474,6 +488,13 @@ func startCasterBuffOn(zone []world.Entity, ref *refdata.Skill, casterID, ownerI
 func startBuffWithLook(zone []world.Entity, ref *refdata.Skill, casterID, ownerID int64, now time.Time, disguise string) startOutcome {
 	spec := buffSpec(ref, casterID)
 	spec.Disguise = disguise
+	// An attached song drains only its performer. The listener's record
+	// lasts until it leaves the area or this particular performance ends.
+	if ownerID != casterID && spec.Efr2 && spec.HasOnff {
+		spec.HasOnff = false
+		spec.OnffMs = 0
+		spec.OnffMP = 0
+	}
 	rec, ended, refused, sp := buffBooks.Start(ownerID, spec, now)
 	if refused == buff.RefusedEngage {
 		return startNoEngage

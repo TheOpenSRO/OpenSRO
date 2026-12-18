@@ -297,12 +297,14 @@ func SetMonsterStrikePush(on bool) { monsterStrikePush.Store(on) }
 // potion queue a death empties. hub nil means no dead state can be kept, so a
 // kill respawns as with the flag off; cmd/server passes both.
 type strikeDeps struct {
-	chars   character.Store
-	eq      equipment.Store
-	items   combat.ItemLookup
-	mp      *mana.Tracker
-	hub     *world.Hub
-	potions *PotionQueue
+	retaliation   *combatDeps
+	counterReturn *int // synchronous counter only: publish reflection after the attack result
+	chars         character.Store
+	eq            equipment.Store
+	items         combat.ItemLookup
+	mp            *mana.Tracker
+	hub           *world.Hub
+	potions       *PotionQueue
 }
 
 // monsterStrikeOutcome is what one counterattack did to its target: the
@@ -646,6 +648,9 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 		out.hp, out.damage = hp, incoming
 		return out, nil
 	}
+	if incoming > 0 {
+		incoming = defendMonster(ctx, deps, characterID, monster, magical, &out.hits, incoming)
+	}
 	// The counterattack wears the defender's gear: a blocked hit the
 	// shield, any other hit one armour piece.
 	broke := false
@@ -697,6 +702,10 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	// penalty, flag on or off. The lock is held through the death below, so
 	// the second of two racing kills reads the first's life state 2 or its
 	// RespawnHP, never the pool between the two.
+	return finishMonsterKill(ctx, deps, monster, characterID, out)
+}
+
+func finishMonsterKill(ctx context.Context, deps strikeDeps, monster combat.Monster, characterID int64, out monsterStrikeOutcome) (monsterStrikeOutcome, error) {
 	// Round 802: an NPC thief's or hunter's kill of a player in a job is a
 	// job death (ResolveDeathCause s:0x4e6590, cause 1).
 	if kind := jobMobKind(monster.CodeName); kind != 0 && jobs.JobDeathByMonster(jobStateNow(ctx, characterID), kind) {

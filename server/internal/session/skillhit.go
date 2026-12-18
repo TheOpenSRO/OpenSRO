@@ -27,6 +27,8 @@ import (
 // skillBlowTerms are the cast's damage terms, resolved by the handler from
 // the row exactly as before round 785.
 type skillBlowTerms struct {
+	opener         int
+	pureDamage     int
 	damageBonus    int
 	damagePercent  int
 	masteryPercent int
@@ -163,6 +165,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 			return targetOutcome{}, err
 		}
 		base = combat.ApplyMasteryScale(base, c.terms.masteryPercent)
+		base = applyGetvDamage(c.casterID, c.row, base)
 		// Round 838: a player's p188 (a devil's spirit skill's 'msid') is
 		// the chance to skip the monster's defence: Combat_ResolveDamage
 		// rolls trunc(p188) for a PC hitting a non-PC (0x58eddb..0x58ee35)
@@ -173,7 +176,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		if ignoreDefenceRoll(c.casterID) {
 			hitDef, hitDefPct = 0, 0
 		}
-		blow := resolveBlow(base+bonus, float64(hitDefPct), hitDef, c.critBase, blockChance, c.level, m.Level, c.casterID, m.ID)
+		blow := resolveBlow(base+bonus+c.terms.opener, float64(hitDefPct), hitDef, c.critBase, blockChance, c.level, m.Level, c.casterID, m.ID)
 		dmg := 0
 		switch {
 		case blow.Blocked:
@@ -184,6 +187,9 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		case fixed:
 			out.blocked = false
 			dmg = perHitFixed
+		case c.terms.pureDamage > 0:
+			out.blocked = false
+			dmg = areaShare(combat.SkillLevelPenalty(c.terms.pureDamage, c.level, m.Level), tg.Share)
 		default:
 			out.blocked = false
 			if tg.Role != 1 || magical {
@@ -194,8 +200,6 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 				// Round 838: against a unique (class 3) the attacker's
 				// 'umdu' percent joins them (applyBuffDamageVs).
 				dmg = applyBuffDamageVs(c.casterID, magical, m.Rarity == combat.RarityUnique, dmg)
-				// A passive's variable on the row's getv key (passives.go).
-				dmg = applyGetvDamage(c.casterID, c.row, dmg)
 				dmg = applyMonsterTaken(m.ID, magical, dmg)
 				if c.d.zerk != nil && c.terms.damagePercent != combat.SkillPercentZero {
 					dmg = c.d.zerk.Boost(c.casterID, dmg)
@@ -306,6 +310,7 @@ func (c *castContext) apply(outcomes []targetOutcome, action *ActionBlock) {
 			o.ok = false
 			continue
 		}
+		recoverLinks(c.ctx, d, c.casterID, o.total)
 		if o.died {
 			noteMonsterKilled(d.hub, d.parties, o.killHits, o.updated)
 		} else {
@@ -412,10 +417,14 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 		return refuse(r)
 	}
 	cc.apply(outcomes, action)
+	queueHawk(d, attacker, primaryID, false, outcomes[0].before.ID == primaryID && outcomes[0].ok && !outcomes[0].died)
 	if report != nil && outcomes[0].before.ID == primaryID {
 		report.Landed, report.Blocked = true, outcomes[0].blocked
 	}
 	wearWeapon(ctx, eq, characterID, cc.terms.hits)
+	if cc.terms.pureDamage > 0 && len(outcomes) > 0 && outcomes[0].ok {
+		restoreFromDamage(ctx, d, attacker, castRow, min(outcomes[0].before.HP, outcomes[0].total))
+	}
 	if drained := drainedBy(outcomes); drained > 0 {
 		if e, ok := hub.EntityByCharacterID(characterID); ok {
 			healCharacter(ctx, hub, chars, eq, items, d.skills, d.mp, e, drained, 0)
@@ -444,7 +453,11 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 	// (off under -monster-battle, where the AI tick strikes).
 	var strike *MonsterAttacked
 	if !first.died && first.ok && !monsterBattle.Load() && monsters.CounterattackReady(first.before.ID, time.Now()) && monsterMayAct(first.before.ID) {
-		out, err := monsterStrike(ctx, strikeDeps{chars: chars, eq: eq, items: items, mp: d.mp, hub: hub, potions: d.potions}, first.updated, combat.MonsterSkill{}, characterID, cc.level)
+		var reflected int
+		out, err := monsterStrike(ctx, strikeDeps{counterReturn: &reflected, retaliation: &d, chars: chars, eq: eq, items: items, mp: d.mp, hub: hub, potions: d.potions}, first.updated, combat.MonsterSkill{}, characterID, cc.level)
+		if reflected > 0 {
+			defer returnToMonster(ctx, d, characterID, first.before.ID, reflected)
+		}
 		if err != nil {
 			return err
 		}
@@ -652,4 +665,20 @@ func monsterStat(id int64, param int, base int) int {
 		return base
 	}
 	return int(math.Round(t.Apply(float64(base))))
+}
+
+// READ 0x5939e5..0x593a52: dmgt[0,1] recover HP and MP from damage
+// actually inflicted. Only the MP component occurs on the Bard rows.
+func restoreFromDamage(ctx context.Context, d combatDeps, caster world.Entity, row *refdata.Skill, damage int) {
+	if damage <= 0 || !row.HasParams() {
+		return
+	}
+	v, ok := row.Runs().Values("dmgt")
+	if !ok || len(v) < 2 {
+		return
+	}
+	hp, mp := damage*int(v[0])/100, damage*int(v[1])/100
+	if hp > 0 || mp > 0 {
+		healCharacter(ctx, d.hub, d.chars, d.eq, d.items, d.skills, d.mp, caster, hp, mp)
+	}
 }

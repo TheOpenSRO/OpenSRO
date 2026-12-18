@@ -44,7 +44,7 @@ import (
 //	OpPlayerStruck 0x0118 (the zone, the attacker too: his target
 //	             window's HP; OURS): u32 attacker, u8 kind (0 character,
 //	             2 COS), u32 target, i32 damage, u8 flags (1 crit, 2 blocked,
-//	             4 died, 8 knock), i32 hp, i32 max hp; the struck character's own
+//	             4 died, 8 knock, 16 independent hit), i32 hp, i32 max hp; the struck character's own
 //	             copy adds i64 the character exp its death cost. With bit 8
 //              both copies end in PlayerKnock and u32 hold in ms.
 //
@@ -147,9 +147,17 @@ func pvpRefusal(ctx context.Context, d combatDeps, attacker world.Entity, t pvpT
 	if !own && refuseScopedAction(ctx, attacker.Session, settings.RuleActionPK, ScopedPKKey, "", attacker, t.owner) {
 		return jobs.ErrPKProhibited
 	}
+	return playerAttackCode(ctx, d, attacker, t, true)
+}
+
+func playerAttackCode(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTarget, direct bool) uint16 {
+	own := t.owner.CharacterID == attacker.CharacterID
 	// Round 844 (lane V): two guilds at war fight (guildwar.go). Round 897:
 	// the cape and the murder half (pk.go).
-	m := jobs.Murder{On: playerKilling.Load(), Holds: pkHolds(attacker.CharacterID, t.owner.CharacterID)}
+	// A delayed hit may continue a murder already recorded for this pair.
+	// Dropping a cape cannot turn a pending pulse or a summon into a new PK.
+	holds := pkHolds(attacker.CharacterID, t.owner.CharacterID)
+	m := jobs.Murder{On: playerKilling.Load() && (direct || holds), Holds: holds}
 	return jobs.AttackCodeWith(pvpFighter(ctx, d, attacker), pvpFighter(ctx, d, t.owner), own, false,
 		!own && guildsHostile(ctx, attacker.CharacterID, t.owner.CharacterID), m)
 }
@@ -228,9 +236,11 @@ func (t pvpTarget) downRefuses(row *refdata.Skill) bool {
 
 // pvpHit is one hit of a blow on a player-side target.
 type pvpHit struct {
-	damage   int
-	critical bool
-	blocked  bool
+	magical     bool
+	damage      int
+	critical    bool
+	blocked     bool
+	independent bool // no owner swing or matching AttackResult
 	// Roll per hit. Only move the victim once payment and damage succeed.
 	kind uint8
 	dist float64
@@ -305,12 +315,12 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 			return nil, err
 		}
 		base = combat.ApplyMasteryScale(base, terms.masteryPercent)
-		blow := resolveBlow(base+bonus, defPct, def, critChance, blockChance, c.level, defLevel, attacker.CharacterID, defenderID)
-		h := pvpHit{critical: blow.Critical, blocked: blow.Blocked}
+		base = applyGetvDamage(attacker.CharacterID, row, base)
+		blow := resolveBlow(base+bonus+terms.opener, defPct, def, critChance, blockChance, c.level, defLevel, attacker.CharacterID, defenderID)
+		h := pvpHit{magical: magical, critical: blow.Critical, blocked: blow.Blocked}
 		if !blow.Blocked {
 			dmg := combat.ApplySkillPercent(blow.Damage, terms.damagePercent)
 			dmg = applyBuffDamage(attacker.CharacterID, magical, dmg)
-			dmg = applyGetvDamage(attacker.CharacterID, row, dmg)
 			// A player defender's damage-taken multiplier (round 838,
 			// applyPlayerTaken), where skillhit.go applies a monster's.
 			if t.cos == nil {
@@ -325,6 +335,10 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 			}
 			if dmg < 1 {
 				dmg = 1
+			}
+			if terms.pureDamage > 0 {
+				dmg = combat.SkillLevelPenalty(terms.pureDamage, c.level, defLevel)
+				h.critical = false
 			}
 			h.damage = dmg
 			targetHP -= dmg
@@ -376,6 +390,22 @@ func pvpApply(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTar
 // it is -- the battle, the PK books and the death count against the owner,
 // as s:0x4e6590 takes a COS killer's owner.
 func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, striker uint32, t pvpTarget, hits []pvpHit) pvpOutcome {
+	// Round 897 (pk.go): the relation maps and the assaulter state; a COS's
+	// blow counts against its owner.
+	pkBlow(ctx, d.hub, attacker, t.owner)
+	if t.cos == nil && len(hits) > 0 {
+		defendPlayer(ctx, d, attacker, striker, t, hits)
+	}
+	out := settlePvP(ctx, d, attacker, striker, t, hits)
+	if striker == uint32(attacker.CharacterID) {
+		recoverLinks(ctx, d, attacker.CharacterID, out.total)
+	}
+	return out
+}
+
+// Secondary damage goes directly to settlement. It cannot recursively
+// reflect, split, or trigger another defender's status response.
+func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker uint32, t pvpTarget, hits []pvpHit) pvpOutcome {
 	var out pvpOutcome
 	out.blocked = true
 	for _, h := range hits {
@@ -387,9 +417,6 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 	// Both sides enter the battle state (round 800, jobsuit.go).
 	markBattle(d.hub, attacker.CharacterID, now)
 	markBattle(d.hub, t.owner.CharacterID, now)
-	// Round 897 (pk.go): the relation maps and the assaulter state; a COS's
-	// blow counts against its owner.
-	pkBlow(ctx, d.hub, attacker, t.owner)
 	if t.cos != nil {
 		cosWorld.mu.Lock()
 		before := t.cos.rec.HP
@@ -439,7 +466,7 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 			}
 		}
 		standOnHit(d.hub, t.char, out.total)
-		if hp == 0 && out.total > 0 {
+		if err == nil && hp == 0 && out.total > 0 {
 			sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
 			// ResolveDeathCause's order (s:0x4e6590): cape enemies (2,
 			// s:0x4eb320(1), no party test; round 897), a job death (1), a
@@ -489,6 +516,9 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 		}
 	}
 	var flags byte
+	if len(hits) > 0 && hits[0].independent {
+		flags |= 16
+	}
 	if out.knock.Kind != 0 {
 		flags |= 8
 	}
@@ -609,6 +639,7 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 	}
 	breakHideOnAttack(d.hub, characterID)
 	o := pvpApply(ctx, d, attacker, t, hits)
+	queueHawk(d, attacker, t.char, true, t.cos == nil && !o.died)
 	wearWeapon(ctx, d.eq, characterID, sw.hits)
 	hp := 0
 	if c, err := d.chars.GetByID(ctx, characterID); err == nil && c != nil {
@@ -915,9 +946,19 @@ func performSkillAttackPvP(ctx context.Context, d combatDeps, sess *gateway.Sess
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: r}).Encode()})
 	}
 	o := pvpApply(ctx, d, attacker, t, hits)
+	queueHawk(d, attacker, t.char, true, t.cos == nil && !o.died)
 	hp := 0
 	if c, err := d.chars.GetByID(ctx, characterID); err == nil && c != nil {
 		hp = c.HP
+	}
+	if terms.pureDamage > 0 {
+		restoreFromDamage(ctx, d, attacker, row, o.total)
+	}
+	if !o.died && !o.blocked && t.cos == nil {
+		playerStates(ctx, d, characterID, t, row)
+		if it := imbueFor(ctx, d.skills, characterID, row); it != nil {
+			playerStates(ctx, d, characterID, t, it.row)
+		}
 	}
 	res := pvpResult(t, o, hp, terms.hits, row)
 	if err := sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, res).Encode()}); err != nil {

@@ -41,6 +41,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -211,7 +212,9 @@ func (s *statusRuntime) applyToMonster(d combatDeps, characterID int64, castRow 
 	}
 	// A monster resists nothing: characterdata cols 61-66 read 0 on every
 	// row (MEASURED), so the resist arrays stay zero.
-	recs := statuseffect.ResolveAll(runs, statuseffect.Target{Level: m.Level}, s.ms(now), statusRoller(characterID))
+	target := statuseffect.Target{Level: m.Level}
+	applyStatusPassives(characterID, castRow, runs, &target)
+	recs := statuseffect.ResolveAll(runs, target, s.ms(now), statusRoller(characterID))
 	if len(recs) == 0 {
 		return 0
 	}
@@ -303,10 +306,28 @@ func pushMonsterStatus(hub *world.Hub, monsters *combat.Hub, m combat.Monster, m
 // the HIT RECORD's blocked flag -- `[ebp+5] = 2` after the block roll at
 // 0x58f0ef -- so a blocked blow applies nothing, which monsterStrike keeps).
 func (s *statusRuntime) applyToCharacter(ctx context.Context, d strikeDeps, monster combat.Monster, skill combat.MonsterSkill, characterID int64) {
-	if skill.Status == "" || d.chars == nil {
+	s.applyStateToPlayer(ctx, d, monster.ID, true, skill.ID, skill.Status, characterID, nil)
+}
+
+// Player spells use the same resist and replacement rules as monster
+// blows. A pet does not share its owner's abnormal states.
+func playerStates(ctx context.Context, d combatDeps, id int64, t pvpTarget, row *refdata.Skill) {
+	if t.cos != nil || row == nil || row.StatusParams == "" || t.char == id {
 		return
 	}
-	runs := statuseffect.ParseRuns(skill.Status)
+	caster, in := d.hub.EntityByCharacterID(id)
+	if !in || caster.Life != world.LifeAlive || caster.Zone != t.owner.Zone {
+		return
+	}
+	sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
+	statusFX.applyStateToPlayer(ctx, sd, id, false, row.ID, row.StatusParams, t.char, row)
+}
+
+func (s *statusRuntime) applyStateToPlayer(ctx context.Context, d strikeDeps, source int64, fromMonster bool, skillID int64, status string, characterID int64, row *refdata.Skill) {
+	if status == "" || d.chars == nil {
+		return
+	}
+	runs := statuseffect.ParseRuns(status)
 	if len(runs) == 0 || deadCharacter(d.hub, characterID) {
 		return
 	}
@@ -318,9 +339,12 @@ func (s *statusRuntime) applyToCharacter(ctx context.Context, d strikeDeps, mons
 	// and its worn items' (resist.go).
 	now := time.Now()
 	target := statusTargetOf(ctx, characterID, c.Level, d.eq, d.items)
-	recs := statuseffect.ResolveAll(runs, target, s.ms(now), statusRoller(monster.ID))
+	if row != nil {
+		applyStatusPassives(source, row, runs, &target)
+	}
+	recs := statuseffect.ResolveAll(runs, target, s.ms(now), statusRoller(source))
 	if statusResistTrace {
-		slog.Info("status: roll", "character_id", characterID, "monster", monster.ID, "skill", skill.ID, "runs", skill.Status,
+		slog.Info("status: roll", "character_id", characterID, "source", source, "skill", skillID, "runs", status,
 			"landed", codesOf(recs), "resist", target.Resist, "percent", target.ResistPercent, "flat", target.ResistFlat, "disease", target.Disease)
 	}
 	if len(recs) == 0 {
@@ -337,7 +361,7 @@ func (s *statusRuntime) applyToCharacter(ctx context.Context, d strikeDeps, mons
 	statsChanged := false
 	var drains []int
 	for _, r := range recs {
-		r.SourceID, r.SourceIsMonster = monster.ID, true
+		r.SourceID, r.SourceIsMonster = source, fromMonster
 		h.Put(r)
 		switch r.Slot {
 		case statuseffect.SlotPanic, statuseffect.SlotCombustion:
@@ -369,7 +393,7 @@ func (s *statusRuntime) applyToCharacter(ctx context.Context, d strikeDeps, mons
 	if (msg.Mask&^before)&queueClearingStates != 0 {
 		cancelActions(characterID)
 	}
-	s.tracef("status: character %d took %v from monster %d (mask %#x)", characterID, codesOf(recs), monster.ID, msg.Mask)
+	s.tracef("status: character %d took %v from %d (mask %#x)", characterID, codesOf(recs), source, msg.Mask)
 	if e, ok := entityOf(d.hub, characterID); ok {
 		broadcastStatus(d.hub, e.Zone, msg)
 	}
@@ -917,6 +941,23 @@ func (s *statusRuntime) dealCharacterTick(ctx context.Context, d strikeDeps, st 
 	if d.chars == nil || deadCharacter(d.hub, ct.id) {
 		return true
 	}
+	// Preserve the source on delayed PvP damage. Recheck the relationship
+	// before charging damage, without sending a fresh refusal on every tick.
+	var cd combatDeps
+	var source, victim world.Entity
+	player := ct.tick.SourceID != 0 && !ct.tick.SourceIsMonster
+	if player {
+		var ok bool
+		cd, ok = skillDeps()
+		if !ok || d.hub == nil {
+			return false
+		}
+		cd.hub = hubOfChar(d.hub, ct.id)
+		source, victim, ok = delayedOpponents(ctx, cd, ct.tick.SourceID, ct.id)
+		if !ok {
+			return false
+		}
+	}
 	// Round 881: a panic's or a combustion's tick takes MP, never HP
 	// (ConsumeHpMp(0, amount, 2), statuseffect's effects.go).
 	if ct.tick.DrainMP > 0 {
@@ -950,6 +991,10 @@ func (s *statusRuntime) dealCharacterTick(ctx context.Context, d strikeDeps, st 
 		if dmg = min(dmg, c.HP-1); dmg <= 0 {
 			return false
 		}
+	}
+	if player {
+		out := settlePvP(ctx, cd, source, uint32(source.CharacterID), pcTarget(victim), []pvpHit{{damage: dmg, independent: true}})
+		return out.died
 	}
 	left, _, err := d.chars.ApplyDamage(ctx, ct.id, dmg)
 	if err != nil {
@@ -1312,4 +1357,31 @@ func entityOf(hub *world.Hub, characterID int64) (world.Entity, bool) {
 		return world.Entity{}, false
 	}
 	return hub.EntityByCharacterID(characterID)
+}
+
+// READ: RPTU extends the effective poison strength after resistance,
+// RPDU adds to its tick. runs is private to this application.
+func applyStatusPassives(casterID int64, row *refdata.Skill, runs []statuseffect.Run, target *statuseffect.Target) {
+	for _, r := range runs {
+		if r.Code == "tb" && len(r.Values) >= 4 && row.HasParams() {
+			r.Values[3] += skillVar(casterID, row.Runs(), "TRAA")
+		}
+		if r.Code == "ps" && len(r.Values) >= 3 && row.HasParams() {
+			p := row.Runs()
+			target.PoisonStrength = skillVar(casterID, p, "RPTU")
+			r.Values[2] += skillVar(casterID, p, "RPDU")
+		}
+	}
+}
+
+// Delayed player hits must still be legal at tick time. Do not disclose
+// the position of a hidden target by initiating a new attack or pursuit.
+func delayedOpponents(ctx context.Context, d combatDeps, attacker, target int64) (world.Entity, world.Entity, bool) {
+	a, ok := d.hub.EntityByCharacterID(attacker)
+	v, in := d.hub.EntityByCharacterID(target)
+	if !ok || !in || a.Life != world.LifeAlive || v.Life != world.LifeAlive || v.Zone != a.Zone || attackerUntouchable(d.hub, target) {
+		return a, v, false
+	}
+	_, blocked := scopedAction(ctx, settings.RuleActionPK, a, v)
+	return a, v, !blocked && playerAttackCode(ctx, d, a, pcTarget(v), false) == 0
 }

@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.747** and changes on `dev`, updated 2026-12-18.
+Client **v0.1.748** and changes on `dev`, updated 2026-12-18.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -12,7 +12,7 @@ Client **v0.1.747** and changes on `dev`, updated 2026-12-18.
 | [World & movement](#world--movement) | 20 | 3 |  |  | 23 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 16 | 1 |  |  | 17 |
-| [Combat](#combat) | 17 | 1 |  |  | 18 |
+| [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
 | [Items](#items) | 21 | 3 |  | 1 | 25 |
 | [Economy](#economy) | 9 |  |  | 1 | 10 |
@@ -28,7 +28,7 @@ Client **v0.1.747** and changes on `dev`, updated 2026-12-18.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 8 | 1 |  |  | 9 |
-| **All** | 231 | 20 | 1 | 15 | 267 |
+| **All** | 232 | 19 | 1 | 15 | 267 |
 
 ## Biggest gaps
 
@@ -145,10 +145,10 @@ Fight monsters, challenge other players and unleash Berserk.
 |---|---|---|
 | Auto-attack | ✅ Supported | Click once to keep attacking while your target is in reach. |
 | Skill attacks | ✅ Supported | Chain attacks play through each hit. Normal incoming damage no longer cuts off your swing. |
-| Self and party buffs | ✅ Supported | Track party buffs and your own debuffs beside your portrait. |
-| Status effects | ✅ Supported | Freeze, burn, poison, shock, stun, sleep, root, fear, bleed, curses and more |
+| Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
+| Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Plant a delayed bomb or keep dealing damage with a Warlock link. |
 | Imbues and passives | ✅ Supported | Add elemental damage with imbues and improve your stats with passives. |
-| Passive skills | ✅ Supported | Passives apply their stats |
+| Passive skills | ✅ Supported | Boost range, damage, recovery and defenses as you learn new ranks. |
 | Heals | ✅ Supported | Heal one ally or a party, restore mana and keep heals ticking. Your weapon boosts recovery. |
 | Critical, block, evade | ✅ Supported | Players and monsters can land critical hits, block attacks and evade blows. |
 | Damage numbers | ✅ Supported | See damage, critical hits, blocks and resists as they happen. |
@@ -160,7 +160,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Berserk | ✅ Supported | Fill five orbs and press Tab for double speed and damage. A title unlocks blue Berserk and damage absorption. |
 | Combined Berserk | ✅ Supported | Two players in blue Berserk within 20 m deal 2.3× damage when the party shares EXP and items. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
-| Stealth, detection, transforms, traps | 🟡 Partial | Hide or reveal players, copy an outfit and set traps for monsters. Traps don’t trigger on players yet. |
+| Stealth, detection, transforms, traps | ✅ Supported | Fade into stealth, reveal hidden players, copy an outfit or set traps for monsters and opposing players. |
 
 ## Skills & masteries
 
@@ -171,8 +171,8 @@ Build a Chinese or European character with skill points.
 | Skill window | ✅ Supported | Retail layout with weapon/force tabs, mastery tabs and practice box |
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
-| Chinese masteries | ✅ Supported | All seven Chinese masteries learnable and castable |
-| European masteries | 🟡 Partial | Weapon passives, Rogue disguises and Cleric recovery work. Some passive effects still need work. |
+| Chinese masteries | ✅ Supported | Learn all seven masteries. Summon a Pacheon hawk to boost accuracy or attack your target. |
+| European masteries | 🟡 Partial | Reflect attacks, share damage, redirect aggro and support your party with songs and blessings. Some pet interactions are missing. |
 | Skill tooltips | ✅ Supported | Retail blue tooltip window |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See cooldowns count down on your hotbars and in the skill window. |

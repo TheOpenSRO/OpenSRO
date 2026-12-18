@@ -56,9 +56,20 @@ func _skill(base_id: String, level: String, mastery: String, req_ml: String,
 	return "\t".join(cols)
 
 func _init() -> void:
+	var timed := _skill("1", "1", "257", "1", "1", "x", "SN_A").split("\t")
+	timed[8] = "2"
+	timed[11] = "500"
+	timed[12] = "800"
+	timed[13] = "900"
+	timed[14] = "1500"
+	_check(SkillDataReader.reuse_ms(timed) == 2200, "active skill timer includes the whole cast")
+	timed[14] = "0"
+	_check(SkillDataReader.reuse_ms(timed) == 0, "untimed links stay ready")
 	_test_groups()
 	_test_skills()
 	_test_chain_head()
+	_test_extension_requirement()
+	_test_range_passives()
 	_test_level_range_and_targeting()
 	_test_europe()
 	if _failures == 0:
@@ -237,3 +248,40 @@ func _test_chain_head() -> void:
 		_check(s.level_prereqs[0] == [[712, 8]] and s.icon_path == "head.ddj" and s.basic_code == "SKILL_CH_HEAD_01", "only the head supplies prerequisites and visuals")
 		var view := SkillBoard.slot_view(0, 1, 110, s.level_ids, s.level_reqs, s.level_sp, true, 33)
 		_check(view.button == SkillBoard.Btn.ADD and view.target_id == 79101, "mastery 110 can add the chain")
+
+func _test_extension_requirement() -> void:
+	var cols := _skill("32", "1", "274", "10", "6", "icon.ddj", "SN_SKILL_CH_LIGHT_SAINTA_ABNORMAL_A").split("\t")
+	cols[SkillDataReader.S_UNIQUE_ID] = str((1 << 20) + 36791)
+	for pair in [[10, 110], [75, 75]]:
+		cols[SkillDataReader.S_REQ_MASTERY_LEVEL] = str(pair[0])
+		var grid := SkillDataReader.parse_skills(["\t".join(cols).to_utf16_buffer()], PackedInt32Array([274]))
+		var s: SkillDataReader.BaseSkill = grid["274:6"][0]
+		_check(s.level_reqs[0] == pair[1] and s.min_req_mastery_level == pair[1],
+			"the remapped Lightning requirement follows the server and preserves a custom limit")
+
+func _test_range_passives() -> void:
+	var rows := PackedStringArray()
+	for i in [1, 2, 3]:
+		var cols := _skill(str(i), "1", "515", "1", "0", "icon.ddj", "SN_SKILL_EU_RANGE").split("\t")
+		var words := ["1936028790", "1128419905", "10"] if i == 1 else [
+			"1734702198", "123", "1734702198", "1128419905" if i == 2 else "1464422997"]
+		for j in words.size():
+			cols[SkillBuffCatalog.PARAM_BLOCK_COLUMN + j] = words[j]
+		rows.append("\t".join(cols))
+		if i == 1:
+			cols[SkillDataReader.S_LEVEL] = "2"
+			cols[SkillDataReader.S_UNIQUE_ID] = "102"
+			cols[SkillBuffCatalog.PARAM_BLOCK_COLUMN + 2] = "20"
+			rows.append("\t".join(cols))
+	var grid := SkillDataReader.parse_skills(["\n".join(rows).to_utf16_buffer()], PackedInt32Array([515]))
+	var skills: Array = grid["515:0"]
+	var passive: SkillDataReader.BaseSkill = skills[0]
+	var known := {101: true, 102: true}
+	var bonus := SkillDataReader.range_bonus(skills[1].range_vars[201], [passive], known)
+	_check(CombatNet.effective_range(0, 180, bonus) == 200 and CombatNet.effective_range(150, 180, bonus) == 170,
+		"highest learned range passive follows the weapon fallback or explicit skill range")
+	_check(SkillDataReader.range_bonus(skills[2].range_vars[301], [passive], known) == 0,
+		"crossbow range leaves wizard spells unchanged")
+	known.erase(102)
+	_check(SkillDataReader.range_bonus(skills[1].range_vars[201], [passive], known) == 10,
+		"withdrawing the top rank immediately reduces range")

@@ -51,6 +51,7 @@ const TARGET_CHARACTER := 3
 ## OpSkillCast's phases.
 const CAST_START := 0
 const CAST_ACT := 1
+const CAST_SUMMON := 2
 
 ## Encodes an OpLearnSkill request.
 static func encode_learn(character_name: String, skill_id: int) -> PackedByteArray:
@@ -203,7 +204,7 @@ static func decode_skill_move(data: PackedByteArray) -> SkillMove:
 	return m
 
 ## OpSkillCast (round 622): {i64 casterId, u8 casterKind (0 character,
-## 1 monster), i64 skillId, u32 castId, u8 phase (0 start, 1 act),
+## 1 monster), i64 skillId, u32 castId, u8 phase (0 start, 1 act, 2 summon),
 ## u8 targetType (0 none, 1 monster, 2 ground, 3 character), i64 targetId,
 ## f32 x, f32 y, f32 z} -- 43 bytes. castId pairs a start with its act; the
 ## point is the ground target for targetType 2.

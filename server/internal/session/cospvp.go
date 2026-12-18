@@ -215,7 +215,7 @@ func cosBlowOnPlayerSide(ctx context.Context, cd combatDeps, o *cosObj, t pvpTar
 	}
 	blow := resolveBlow(base, defPct, def, combat.EvadedChance(crit, critEvade), combat.EvadedChance(block, monsterEvasion),
 		level, defLevel, int64(o.uid), defID)
-	h := pvpHit{critical: blow.Critical, blocked: blow.Blocked}
+	h := pvpHit{magical: magical, critical: blow.Critical, blocked: blow.Blocked}
 	if !blow.Blocked {
 		dmg := blow.Damage
 		if t.cos == nil {

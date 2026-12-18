@@ -101,6 +101,7 @@ func _run() -> void:
 	var sd := _skill_row(268, "MSKILL_T_PILLAR", "MSKILL_T_PILLAR")
 	sd += _skill_row(269, "MSKILL_T_STAR", "MSKILL_T_STAR")
 	sd += _skill_row(270, "MSKILL_T_BOLT", "MSKILL_T_BOLT")
+	sd += _skill_row(271, "SKILL_CH_BOW_CALL_TEST_01", "SKILL_CH_BOW_CALL_TEST")
 	skills = SkillAudio.parse_skills(_utf16(sd))
 	var header := "//SkillName11\tSkillEffectID\tAniType\tStartEvent\tDMG Event\tDamageType\tScale\tID\tAttach\tTrade\tKill\tCreateCnt\tFade\tActType\tMovTypeSpeed\tParam\tAct Option\tObj Path\tObjName\tStartBone\tStartOffset\tTargetBone\tTargetOffset\tObjName2\tRotate\tScript\tSndBegin\tSndEnd\r\n"
 	var text := "#section skilleffectset\r\n" + header
@@ -110,6 +111,8 @@ func _run() -> void:
 	text += _row("MSKILL_T_BOLT", "AT_MOV_1TAR", "skill\\china\\", "bolt.efp", "MOV_STRAIGHT,0,200,200",
 		"false,0,0,0,0,false", "0,0", "monster\\bolt_hit.efp")
 	text += _row("MSKILL_T_BOLT", "AT_ONE_FOLLOW", "none", "swing.wav", "MOV_NONE,0,0,0", "false,0,0,0,0,false", "0,0", "none")
+	text += _row("SKILL_CH_BOW_CALL_TEST", "AT_ONE_FOLLOW", "res\\t\\", "bird.bsr", "MOV_NONE,0,0,0",
+		"false,0,0,0,0,false", "0,0", "none").replace("SHOT", "ACT_L")
 	rows = SkillEffects.parse_rows(_utf16(text))
 
 	# The parse.
@@ -218,6 +221,7 @@ func _run() -> void:
 	SkillEffects.tick(0.25)
 	_check(BsrEffect.live_count() == 0, "gone when its one-shot ends")
 
+	await _hawk(caster, target)
 	SkillEffects.reset()
 	BsrEffect.reset()
 	BsrEffect.assembler = Callable()
@@ -226,6 +230,52 @@ func _run() -> void:
 	await process_frame
 	print("bsr_effect_test: %s (%d failure(s))" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(0 if _failures == 0 else 1)
+
+## A bow summon uses its type 0 loop between type 2 dives. A second
+## acknowledgement of the same buff must not duplicate its model.
+func _hawk(caster: Node3D, target: Node3D) -> void:
+	BsrEffect.assembler = _bird
+	SkillEffects.ensure_aura("pc", 7, 271, caster, 60000)
+	SkillEffects.ensure_aura("pc", 7, 271, caster, 60000)
+	var bird := caster.get_node_or_null("PacheonHawk") as PacheonHawk
+	_check(bird != null, "bow AT_ONE_FOLLOW model attached to the caster")
+	if bird == null:
+		return
+	for i in 20:
+		await process_frame
+		if bird.model != null:
+			break
+	bird.set_process(false)
+	BsrEffect.tick(10.0)
+	caster.position.x += 12
+	bird._process(0)
+	_check(BsrEffect.live_count() == 1 and bird.global_position.is_equal_approx(caster.global_position),
+		"one looping summon still follows after the usual timeout")
+	SkillEffects.hawk_strike(caster, 271, target)
+	bird._process(0)
+	BsrEffect.tick(0.3)
+	bird._process(0)
+	_check(bird.global_position.is_equal_approx(target.global_position), "the bird dives to the target")
+	caster.position.z += 10
+	BsrEffect.tick(0.31)
+	bird._process(0)
+	_check(bird.global_position.is_equal_approx(caster.global_position), "returns to the moving owner")
+	SkillEffects.detach_aura("pc", 7)
+	await process_frame
+	_check(not is_instance_valid(bird), "ending the buff removes the bird")
+
+func _bird(p: String) -> SkinnedBsrAssembler.AssembledCharacter:
+	var a := _model(p)
+	var e := BsrReader.AnimationEntry.new()
+	e.action_type = 0
+	e.path = "t\\idle.ban"
+	a.parsed.animation_groups["default"].append(e)
+	var anim := BanReader.ParsedAnimation.new()
+	anim.duration_ms = 900
+	anim.cyclic = true
+	anim.key_times = PackedInt32Array([0, 900])
+	a.animation_cache[e.path] = anim
+	return a
 
 ## The distinct alphas of `fxs` still alive, sorted.
 func _alphas(fxs: Array) -> Array:

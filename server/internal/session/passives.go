@@ -43,7 +43,8 @@ import (
 const passiveTTL = 30 * time.Second
 
 type passiveState struct {
-	totals map[int]buff.Totals
+	reflect *refdata.Skill
+	totals  map[int]buff.Totals
 	// resists are the passives' state and elemental resists, each with the
 	// 'reqi' list that gates it (round 881, resist.go).
 	resists []passiveResist
@@ -125,6 +126,9 @@ func computePassives(ctx context.Context, skills skill.Store, ref SkillRefStore,
 		if !counts {
 			continue
 		}
+		if r.Has("dmgr") {
+			st.reflect = row
+		}
 		stats = append(stats, cs...)
 		for _, v := range r.All("setv") {
 			if len(v) >= 2 {
@@ -195,4 +199,80 @@ func passiveSkillCost(id int64, row *refdata.Skill) int {
 		}
 	}
 	return cost
+}
+
+// Only the skills that consume this particular variable get the bonus.
+// This is also used for effects cast on somebody else: read the caster's
+// book, never the recipient's.
+func skillVar(id int64, runs skillparam.Runs, code skillparam.Code) int {
+	if _, ok := runs.GetvValue(code); !ok {
+		return 0
+	}
+	return passiveVar(id, code)
+}
+
+// READ: first choose the explicit skill range or the equipped weapon's
+// range, then add CBRA and WIRU. The zero sentinel still means "weapon"
+// on an unmodified cast.
+func passiveRange(id int64, row *refdata.Skill, weapon func() int) int {
+	if row == nil {
+		return 0
+	}
+	if !row.HasParams() {
+		return row.Range
+	}
+	r := row.Runs()
+	bonus := skillVar(id, r, "CBRA") + skillVar(id, r, "WIRU")
+	if bonus == 0 {
+		return row.Range
+	}
+	if row.Range != 0 {
+		return row.Range + bonus
+	}
+	return weapon() + bonus
+}
+
+// READ SkillAction_Buff 0x5830b0 and ApplySkillParamsToChar. Extend the
+// instance, never the shared reference row. This keeps client timers,
+// subsequent pulses and server expiry on the same duration.
+func passiveBuff(s *buff.Spec, r skillparam.Runs) {
+	id := s.CasterID
+	if !r.Has("getv") {
+		return
+	}
+	if s.DuraMs > 0 {
+		extra := skillVar(id, r, "RPBU") + skillVar(id, r, "STDU")
+		if extra == 0 {
+			extra = (s.DuraMs*skillVar(id, r, "DTDR") + 50) / 100
+		}
+		s.DuraMs += extra
+	}
+	if s.Sight.Hide == 1 {
+		s.HideSlow -= skillVar(id, r, "STSP")
+	}
+	for i := range s.Stats {
+		c := &s.Stats[i]
+		if c.Slot != skillparam.SlotBase {
+			continue
+		}
+		switch c.Param {
+		case buff.ParamPhysDefFlat:
+			c.Value += float64(skillVar(id, r, "HLBP"))
+		case buff.ParamMagDefFlat:
+			c.Value += float64(skillVar(id, r, "HLSM"))
+		case buff.ParamStr:
+			c.Value += float64(skillVar(id, r, "HLFS"))
+		case buff.ParamInt:
+			c.Value += float64(skillVar(id, r, "HLMI"))
+		}
+	}
+}
+
+// The hidden attack bonus is a flat addition to the physical roll (flag
+// 8). Snapshot the opener before the skill cancels stealth.
+func stealthAttackBonus(id int64, row *refdata.Skill) int {
+	if !row.HasParams() || buffBooks.Sight(id).Hide != 1 {
+		return 0
+	}
+	return skillVar(id, row.Runs(), "DGAA")
 }

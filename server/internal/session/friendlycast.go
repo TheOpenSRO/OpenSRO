@@ -46,7 +46,7 @@ const TargetCharacter uint8 = 3
 // the caster's own (whose client drew the cast when it sent it):
 //
 //	{i64 casterId, u8 casterKind (0 character, 1 monster), i64 skillId,
-//	 u32 castId, u8 phase (0 start, 1 act), u8 targetType (0 none, 1 monster,
+//	 u32 castId, u8 phase (0 start, 1 act, 2 summon), u8 targetType (0 none, 1 monster,
 //	 2 ground, 3 character), i64 targetId, f32 x, f32 y, f32 z}
 //
 // 43 bytes. castId pairs a start with its act (a server-wide counter that
@@ -58,8 +58,9 @@ const OpSkillCast uint16 = 0x00FA
 
 // The OpSkillCast phases.
 const (
-	CastPhaseStart uint8 = 0
-	CastPhaseAct   uint8 = 1
+	CastPhaseStart  uint8 = 0
+	CastPhaseAct    uint8 = 1
+	CastPhaseSummon uint8 = 2 // a summon strike, no recast on its owner
 )
 
 // SkillCast is the OpSkillCast payload.

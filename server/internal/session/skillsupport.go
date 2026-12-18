@@ -51,6 +51,9 @@ func supportTargets(hub *world.Hub, parties *party.Hub, row *refdata.Skill, cast
 		return []charTarget{{e: caster, share: 100}}
 	}
 	kind, radius, maxN, falloff, flags := int(v[1]), float64(v[2]), int(v[3]), int(v[4]), uint32(v[5])
+	if isMarch(row) {
+		radius += float64(songRangeBonus(caster.CharacterID, row))
+	}
 	if kind != 5 && kind != 6 && (flags == 4 || flags == 5) {
 		kind = 5
 	}

@@ -184,14 +184,20 @@ func (t *Tracker) currentLocked(characterID int64, maxMP int) int {
 // remaining MP and whether the cost was paid. A cost of zero or less always
 // succeeds and takes nothing.
 func (t *Tracker) Spend(characterID int64, maxMP, cost int) (remaining int, ok bool) {
+	return t.SpendIfAtLeast(characterID, maxMP, cost, cost)
+}
+
+// SpendIfAtLeast checks the undiscounted sustain threshold and charges
+// the effective cost under one lock. Never let a discount bypass the gate.
+func (t *Tracker) SpendIfAtLeast(characterID int64, maxMP, threshold, cost int) (remaining int, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	cur := t.currentLocked(characterID, maxMP)
+	if cur < threshold || cur < cost {
+		return cur, false
+	}
 	if cost <= 0 {
 		return cur, true
-	}
-	if cur < cost {
-		return cur, false
 	}
 	cur -= cost
 	t.current[characterID] = cur

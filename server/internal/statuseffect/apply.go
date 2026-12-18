@@ -1,6 +1,7 @@
 package statuseffect
 
 import (
+	"math/rand/v2"
 	"strconv"
 	"strings"
 )
@@ -132,19 +133,13 @@ func IsElemental(code string) bool {
 	return false
 }
 
-// Applied reports whether OpenSRO applies a code at all: every state the
-// table names except 'tb' (its block's computation is unread). 'csmp' is
-// applied from round 881 (its applier, s:0x4a54a0, is read: effects.go).
-func Applied(code string) bool {
-	s, ok := StateByCode(code)
-	if !ok {
-		return false
-	}
-	return s.Code != "tb"
-}
+// Applied reports whether this is a status run.
+func Applied(code string) bool { _, ok := StateByCode(code); return ok }
 
 // Target is what the roll needs to know about whoever the run lands on.
 type Target struct {
+	// RPTU increases poison strength after percentage resistance.
+	PoisonStrength int
 	// Level is the target's level, which the non-elemental overshoot reads
 	// (GetLevel, vslot 0x124).
 	Level int
@@ -229,7 +224,7 @@ type Record struct {
 // test; the non-elemental one after the duration and chance are computed).
 func Resolve(run Run, t Target, nowMs uint32, roll Roller) (Record, bool) {
 	st, ok := StateByCode(run.Code)
-	if !ok || !Applied(run.Code) {
+	if !ok {
 		return Record{}, false
 	}
 	slot := SlotForBit(st.Bit)
@@ -240,7 +235,11 @@ func Resolve(run Run, t Target, nowMs uint32, roll Roller) (Record, bool) {
 		if roll == nil || !roll(run.Value(1)+t.Disease, st.Kind) {
 			return Record{}, false
 		}
-		strength, lands := ElementalStrength(run.Value(0), t.ResistPercent[st.Bit], t.ResistFlat[st.Bit])
+		flat := t.ResistFlat[st.Bit]
+		if slot == SlotPoison {
+			flat -= t.PoisonStrength
+		}
+		strength, lands := ElementalStrength(run.Value(0), t.ResistPercent[st.Bit], flat)
 		if !lands {
 			return Record{}, false
 		}
@@ -262,7 +261,26 @@ func Resolve(run Run, t Target, nowMs uint32, roll Roller) (Record, bool) {
 		reach++
 	}
 	d := LevelOvershoot(t.Level, reach)
-	dur := NonElementalDurationMs(run.Value(0), d)
+	var dur int
+	if slot == SlotTimeBomb {
+		// READ 0x5931d2..0x59351f. Non-zero bytes are choices in seconds,
+		// including duplicates. Level resistance changes chance, not the fuse.
+		var choices [4]int
+		n := 0
+		for packed := uint32(run.Value(0)); packed != 0; packed >>= 8 {
+			if sec := int(packed & 255); sec > 0 {
+				choices[n] = sec
+				n++
+			}
+		}
+		if n == 0 || run.Value(3) <= 0 {
+			return Record{}, false
+		}
+		dur = 1000 * choices[rand.IntN(n)]
+		rec.TickValue = run.Value(3)
+	} else {
+		dur = NonElementalDurationMs(run.Value(0), d)
+	}
 	chance := NonElementalChance(run.Value(1), d)
 	if cat, ok := ResistCategory(st.Bit); ok {
 		chance = ResistedChance(chance, run.Value(2), t.Resist[cat], t.Disease)
