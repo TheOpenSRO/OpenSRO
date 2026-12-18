@@ -342,6 +342,13 @@ also spawned again in place to everyone who holds it, so its owner line follows 
 The spawn record carries the job type and level always and the alias as the
 name while a suit is worn.
 
+OURS (round 989) — On successful completion, follow the equipment message
+with a single player record (0x3015) for observers who still hold this
+arrival. Reuse the spawn visibility and version checks. Only the name
+visible in the new state goes on the wire. The observer updates the existing
+body, including its plate and any active target window. No zone notice,
+departure, extra opcode or change to the suit countdown.
+
 The client (READ): the plate is `"*" + name` in job mode with the 16 x 16
 `com_job_*` icon beside it, the guild line hidden; the strip bar is a yellow
 `0xFFFFEE1F` quad 48 x 2 px at (x - 24, y + 10) shrinking 4.8 px a second;

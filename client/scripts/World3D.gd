@@ -6121,6 +6121,7 @@ func _load_dungeon(rid: int) -> bool:
 	# Rooms and their objects cast no shadow, as the field's placed objects
 	# (_load_object_template); the templates already carry it.
 	_grid.add_nav_graph(rx, ry, built.graph, built.group)
+	_retry_other_heights()
 	_dungeon = built
 	_dungeon_block = -1
 	_apply_dungeon_environment()
@@ -8311,6 +8312,7 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 	_move_sync.placed(player.position)
 	_other_legs.clear()
 	_other_heights_pending.clear()
+	_other_heights_waiting.clear()
 	# The monsters of the old zone are left behind, and so is any attack
 	# still walking toward one of them -- with the walk, whose target is a
 	# spot in the old zone's coordinates.
@@ -8492,6 +8494,7 @@ func _replace_others_for_arrival(others: Array, seated: Array) -> void:
 		_hud_minimap.clear_others()
 	_other_legs.clear() # round 749
 	_other_heights_pending.clear()
+	_other_heights_waiting.clear()
 	_other_gaits.clear()
 	_other_hint_by_skel.clear()
 	_other_settled.clear()
@@ -11636,6 +11639,7 @@ func _add_other_plate_now(node: Node3D, char_name: String, top: float) -> void:
 	# Round 800: the spawn's job state ("*" and the mark).
 	var job: Dictionary = NetClient.user_jobs.get(int(node.get_meta("character_id", -1)), {})
 	var js := int(job.get("state", UserSpawnNet.JOB_STATE_NONE))
+	node.set_meta("plate_job", js)
 	var plate := _name_plate(job_plate_text(char_name, js), top, not batched)
 	_init_character_plate(node, plate)
 	# Round 811: the original's plate; a batched one's box is the batch's.
@@ -11653,6 +11657,27 @@ func _add_other_plate_now(node: Node3D, char_name: String, top: float) -> void:
 	_job_plate_decor(plate, node, js, int(job.get("level", 0)), _other_is_europe(node), true)
 	# Round 814: its guild line over the name.
 	_apply_guild_line(plate, node, NetClient.user_guilds.get(int(node.get_meta("character_id", -1)), {}), js, false, true)
+
+## A completed suit change sends the visible identity in a fresh record
+## for the same body. Keep the skeleton, plate anchor and selection intact.
+func _refresh_other_identity(node: Node3D, id: int, char_name: String) -> void:
+	var job: Dictionary = NetClient.user_jobs.get(id, {})
+	var js := int(job.get("state", UserSpawnNet.JOB_STATE_NONE))
+	if char_name == String(node.get_meta("character_name", "")) and js == int(node.get_meta("plate_job", UserSpawnNet.JOB_STATE_NONE)):
+		return
+	node.set_meta("character_name", char_name)
+	node.set_meta("plate_job", js)
+	var plate := node.get_node_or_null("Name") as Label3D
+	if plate != null:
+		plate.text = job_plate_text(char_name, js)
+		_colour_enemy_plate(node, _enemy_name_of(id, js))
+		_job_plate_decor(plate, node, js, int(job.get("level", 0)), _other_is_europe(node), true)
+		_apply_guild_line(plate, node, NetClient.user_guilds.get(id, {}), js, false, true)
+		_fit_monster_name_box(plate)
+		if _plate_batch != null and _plate_batch.has(plate):
+			_plate_batch.reshape(plate)
+	if _selected_character == id:
+		_show_character_target(id, char_name)
 
 ## Whether another player's body (its "body" meta) is a European one.
 func _other_is_europe(node: Node) -> bool:
@@ -13304,6 +13329,7 @@ func _terrain_commit(job: Dictionary) -> float:
 	if graph != null:
 		var coords: Dictionary = job["coords"]
 		_grid.add_nav_graph(int(coords["x"]), int(coords["y"]), graph, terrain_group)
+		_retry_other_heights()
 	_print_job_log(job["nav_log"])
 	_load_timings.lap("terrain", "graph", sw)
 
@@ -15680,6 +15706,9 @@ func _select_character(character_id: int, char_name: String) -> void:
 	_selected_character = character_id
 	# The ring under them (round 698; FUN_00778650: a player's is texture 2).
 	_markers().attach("player:%d" % character_id, GroundMarkers.Kind.PLAYER)
+	_show_character_target(character_id, char_name)
+
+func _show_character_target(character_id: int, char_name: String) -> void:
 	var race := -1
 	var body = _other_bodies.get(character_id)
 	if body != null and is_instance_valid(body) and (body as Node).has_meta("body"):
@@ -26250,10 +26279,13 @@ func _spawn_or_update_other(character_id: int, char_name: String, pos: Vector3, 
 	# pluses and body; a model switcher's own ids from the 0x3038s since.
 	var look := _other_look(character_id)
 	look.spawned(equipped, pluses, scale, body, not _other_bodies.has(character_id))
+	# Even a stationary arrival can carry the height of its last region.
+	_other_heights_pending[character_id] = true
 	if pluses is Dictionary:
 		_forget_other_kind(character_id)
 		_reglow_other(character_id, pluses)
 	if _other_bodies.has(character_id):
+		_refresh_other_identity(_other_bodies[character_id], character_id, char_name)
 		# Sets the real interpolation *target* only -- see
 		# _other_body_targets' own doc comment for why this replaced a
 		# direct position snap.
@@ -28066,6 +28098,7 @@ func _other_stop_at(id: int, at: Vector3, h: float) -> void:
 	_other_awake[id] = true
 	var off := Vector2(at.x - body.position.x, at.z - body.position.z).length()
 	if not OtherWalk.stop_walks(body.position, at):
+		_other_heights_pending[id] = true
 		body.position = at
 		_other_body_targets[id] = at
 		_set_other_gait(id, false)
@@ -28227,7 +28260,8 @@ func _step_other_legs(delta: float) -> void:
 		if standing == null or not is_instance_valid(standing) or _other_legs.has(id):
 			continue
 		budget -= 1
-		asks.append([0, id, standing, (standing as Node3D).position, null, Vector2.ZERO])
+		# A repeated spawn may still be easing towards the new point.
+		asks.append([0, id, standing, _other_body_targets[id], null, Vector2.ZERO])
 	var stepped: Array = []
 	for id in _other_legs.keys():
 		var body = _other_bodies.get(id)
@@ -28283,11 +28317,13 @@ func _step_other_legs(delta: float) -> void:
 				break
 		if found < 0:
 			ask_index[i] = -1
+			if int(asks[i][0]) == 0 or bool(asks[i][4]["done"]):
+				_other_heights_waiting[asks[i][1]] = true
 			ask_height[i] = _terrain_hit_height(point)
 		else:
-			# A dungeon's floors stack: the point's own height picks one.
+			# The feet distinguish stacked rooms and the road under a gate.
 			ask_index[i] = _height_batch.add(regions[found][0], regions[found][1], local.x, local.z,
-				local.y if (regions[found][0] as NavGraph).dungeon else NAN)
+				local.y)
 	if _height_batch.size() > 0:
 		_height_batch.resolve()
 	for i in range(asks.size()):
@@ -28309,9 +28345,11 @@ func _step_other_legs(delta: float) -> void:
 		var ground0 := ask_height[i]
 		if is_nan(ground0) or ground0 == spot.y:
 			continue
+		var at_target := standing.position == spot
 		spot.y = ground0
-		standing.position = spot
 		_other_body_targets[a[1]] = spot
+		if at_target:
+			standing.position = spot
 		_other_awake[a[1]] = true
 		_other_moved(standing)
 	# The legs.
@@ -28359,6 +28397,13 @@ func _other_moved(body: Node3D) -> void:
 ## Round 749's merge: other players whose arrival found the frame's height
 ## budget spent (id -> true), resolved first the next frame (_step_other_legs).
 var _other_heights_pending := {}
+## A spawn can precede its map. Park misses until a graph arrives so an
+## unloaded region cannot consume the walking budget every frame.
+var _other_heights_waiting := {}
+
+func _retry_other_heights() -> void:
+	_other_heights_pending.merge(_other_heights_waiting)
+	_other_heights_waiting.clear()
 
 ## Another player left (0x3016, a group despawn's every id). Round 762: taken
 ## at once while the frame's DEPART_BUDGET_USEC lasts, else queued and taken
@@ -28393,6 +28438,7 @@ func _on_entity_left_now(character_id: int) -> void:
 		_hud_minimap.drop_other(character_id)
 	_other_legs.erase(character_id)
 	_other_heights_pending.erase(character_id)
+	_other_heights_waiting.erase(character_id)
 	_other_speeds.erase(character_id)
 	_other_walking.erase(character_id)
 	if _arrival_pending:
@@ -32818,15 +32864,16 @@ func _stand_in_floor_rids() -> Array:
 ## position carried through the region group's to_local/to_global, the
 ## click-target and zone-entry placement pattern. NAN when no loaded region
 ## covers the point, so the caller can fall back to the terrain ray.
-## landing_height_at is the HIGHEST surface, so a body under an overpass is
-## drawn on top of it -- the limit the NPC path shares.
-func _navmesh_height_at(pos: Vector3) -> float:
+## Moving bodies and pets have a reference height even in the field.
+func _navmesh_height_at(pos: Vector3, body := false) -> float:
 	var pair := _nav_graph_for(pos)
 	if pair.is_empty():
 		return NAN
 	var group: Node3D = pair[1]
 	var local := group.to_local(pos)
-	return group.to_global(Vector3(local.x, (pair[0] as NavGraph).landing_height_at(local.x, local.z, local.y), local.z)).y
+	var graph: NavGraph = pair[0]
+	var y := graph.body_height_at(local.x, local.z, local.y) if body else graph.landing_height_at(local.x, local.z, local.y)
+	return group.to_global(Vector3(local.x, y, local.z)).y
 
 ## Round 879: the walkable surface nearest `ref_y` at pos's x/z (the
 ## region's NavGraph.surface_at, READ c:0x403dd0's rule: the terrain, then an
@@ -32878,7 +32925,7 @@ func _moving_monster_height_at(pos: Vector3) -> float:
 ## _moving_monster_height_at, but NAN when neither the navmesh nor the
 ## terrain ray has an answer (_terrain_hit_height).
 func _moving_monster_hit_height(pos: Vector3) -> float:
-	var nav := _navmesh_height_at(pos)
+	var nav := _navmesh_height_at(pos, true)
 	if is_nan(nav):
 		return _terrain_hit_height(pos)
 	return nav

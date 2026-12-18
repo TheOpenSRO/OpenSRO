@@ -35,6 +35,7 @@ func _initialize() -> void:
 		await process_frame
 		await physics_frame
 		_test_line(world)
+		_test_suit_change(world)
 		world.queue_free()
 		await process_frame
 	print("guild_plate_test: %s (%d failure(s))" % ["PASS" if _failures == 0 else "FAIL", _failures])
@@ -236,3 +237,39 @@ func _test_line(world: Node) -> void:
 	_check(body.get_node_or_null("GuildLine") == null, "no guild, no line")
 	_crest_check(world, plate, body)
 	body.queue_free()
+
+func _test_suit_change(world: Node) -> void:
+	var nc := root.get_node("NetClient")
+	var body := Node3D.new()
+	world.add_child(body)
+	body.set_meta("character_id", 777)
+	body.set_meta("character_name", "Aria")
+	nc.user_guilds[777] = {"guild_name": "Oak", "nickname": "Ace"}
+	var target := HudTarget.new()
+	world.add_child(target)
+	target._player = Control.new()
+	target._job_player = Control.new()
+	for part in [target._player, target._job_player]:
+		target.add_child(part)
+		var name_label := Label.new()
+		name_label.name = "GDR_TWP_TEXT_NAME" if part == target._player else "GDR_TWJP_JOB_ALIAS"
+		part.add_child(name_label)
+	world._hud_target = target
+	world._selected_character = 777
+	world._other_bodies[777] = body
+	world._add_other_plate(body, "Aria", 20)
+	var plate := body.get_node("Name") as Label3D
+	nc.user_jobs[777] = {"state": 1, "level": 1}
+	world._spawn_or_update_other(777, "Ari", body.position)
+	_check(target._job_player.visible and target._name.text == "*Ari", "selected player switches to the job target")
+	_check(plate.text == "*Ari" and not body.has_node("GuildLine"), "suiting up replaces the name and hides the guild")
+	nc.user_jobs[777] = {"state": UserSpawnNet.JOB_STATE_NONE}
+	world._spawn_or_update_other(777, "Aria", body.position)
+	_check(target._player.visible and not target._job_player.visible and target._name.text == "Aria", "selected player returns to the normal target")
+	var guild := body.get_node_or_null("GuildLine") as Label3D
+	_check(plate.text == "Aria" and body.get_meta("character_name") == "Aria" and guild != null and guild.text == "[Oak * Ace]",
+		"taking off a suit restores the same body's name, guild and grant name")
+	world._other_bodies.erase(777)
+	nc.user_jobs.erase(777)
+	nc.user_guilds.erase(777)
+	body.free()

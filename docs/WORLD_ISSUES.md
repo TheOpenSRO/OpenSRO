@@ -7483,6 +7483,44 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-ninth round — Gates, arrivals and job suits
+
+MEASURED — At Jangan's south gate the ground is at -0.399 and the
+battlement at 218.374. A pet or remote player walking through the opening
+took the highest surface. Headless walks in both directions at the south,
+east and west gates found 2,629 differences of more than one unit against
+tracked movement in 10,016 steps. The new lookup had zero. The plaza,
+west bridge and Karakoram passage kept their expected heights.
+
+OURS — A wall with pass-under edges and no doors onto its walk, or an
+object with a lower through road, can have a floor far above the feet.
+Limit the climb on these objects while keeping the low road available.
+Leave open-ended decks, ice, dungeon rooms and unreferenced placements
+alone. Pass the feet through the region transform for pets, moving
+monsters and the remote-player batch. Resolve stationary arrivals and
+short stops on that same budget. Retry missing regions on graph commit.
+
+OURS — After the suit change completes, refresh the player's visible
+record for current observers. The original equipment messages carry no
+replacement name. A repeated record updates the existing label, job mark,
+title, guild line, crest, colours and selected target. Reuse the visibility
+and arrival checks on the server. Upgrade both ends for this change.
+
+QA — Two test sessions covered equipping and removing a suit. Client tests
+covered a selected target, a delayed map load and a threaded mixture of
+upper and lower walkers. Replayed both server records through the client.
+Ran the pet and remote player loops together in both directions through
+all three south gate openings on real map data. Checked a stationary
+arrival before the plaza loaded. Performance against 2564ab8f at 1280×720,
+Forward+, one run of 30,000 frames per build and site. Values show the
+base and this round.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 0.93 → 0.94 | 8173 → 8287 | 2736 → 2732 | 5 → 5 |
+| Reeds | 0.87 → 0.87 | 6462 → 6095 | 1566 → 1466 | 2 → 2 |
+| Region crossing | 1.07 → 1.07 | 8881 → 8945 | 2779 → 2787 | 4 → 5 |
+
 ## Nine-hundred-and-eighty-eighth round — Summons, party defense and skill timing
 
 MEASURED — The mixed skill tables agree on the 4,920 learnable ranks in

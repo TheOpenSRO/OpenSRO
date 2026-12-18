@@ -53,6 +53,7 @@ func _initialize() -> void:
 		await _test_stand_in_floors(world)
 		await _test_grid_vertices(world)
 		await _test_fair_share(world)
+		_test_standing_player(world)
 		root.remove_child(world)
 		world.free()
 	_test_ground_items()
@@ -446,3 +447,23 @@ func _test_ground_items() -> void:
 	_check(not items.is_pending(4) and (items.get_node("GroundItem_4") as Node3D).position.y == -50.0,
 		"an item whose ray hits when it is listed never waits")
 	items.free()
+
+## An idle player can reach the client before the destination region does.
+func _test_standing_player(world: Node) -> void:
+	world._other_build_defer += 1
+	world._spawn_or_update_other(555, "Aria", Vector3(100, 90, 110))
+	var body: Node3D = world._other_bodies[555]
+	world._step_other_legs(0.016)
+	_check(world._other_heights_waiting.has(555), "an arrival before its graph waits for a commit")
+	var region := NvmReader.ParsedRegion.new()
+	region.heights.resize(NvmReader.HEIGHT_COUNT)
+	region.heights.fill(-12.0)
+	var group := Node3D.new()
+	world.add_child(group)
+	group.position.y = -10
+	world._grid.add_nav_graph(1, 1, NavGraph.build(region, []), group)
+	world._retry_other_heights()
+	world._step_other_legs(0.016)
+	_check(body.position == Vector3(100, -22, 110) and world._other_body_targets[555] == body.position,
+		"the standing player and interpolation target settle without a movement packet")
+	_check(is_equal_approx(world._cos_ground(Vector3(100, 10, 110)), -22), "a pet uses the same local floor")

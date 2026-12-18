@@ -1,7 +1,7 @@
 extends RefCounted
 class_name HeightBatch
 
-## Round 757: the walkable graph's landing height (NavGraph.landing_height_at)
+## Round 757: the walkable graph's footing height (NavGraph.body_height_at)
 ## for many points at once, spread over WorkerThreadPool's threads.
 ##
 ## **Why.** Every other player on a leg (OtherWalk, round 749) takes the ground
@@ -14,7 +14,7 @@ class_name HeightBatch
 ## **What runs where.** The main thread finds each point's region (a Node's
 ## transform) and hands over plain data: the graph (RefCounted, read only once
 ## built), the point in the region's space and the region's transform. A task
-## reads only that: NavGraph.landing_height_at and NvmCollision.terrain_height
+## reads only that: NavGraph.body_height_at and NvmCollision.terrain_height
 ## walk the graph's own arrays and dictionaries, which nothing writes once the
 ## region is committed. Each point's height is written to its own index of
 ## `out`. The main thread applies the heights (Node3D.position), as before. No
@@ -35,7 +35,7 @@ class_name HeightBatch
 ## Engine-independent: nothing here works around a 4.2.2 bug.
 ##
 ## **No RenderingServer call off the main thread** (round 760): a helper runs
-## NavGraph.landing_height_at alone, which reads arrays and dictionaries, so the
+## NavGraph.body_height_at alone, which reads arrays and dictionaries, so the
 ## main thread's waits here (the spin in `work_and_wait`, `reap`, `reap_all`)
 ## cannot meet Godot 4.7.2's queued RenderingServer calls (PoolWait's header);
 ## they stay plain waits, marked `pool-wait: resource-free` for
@@ -59,7 +59,7 @@ class Job:
 	var lx := PackedFloat32Array()
 	var lz := PackedFloat32Array()
 	## The point's own height, region space, or NAN (a dungeon's floors stack:
-	## NavGraph.landing_height_at's reference, round 773).
+	## NavGraph.body_height_at's reference, round 773).
 	var ly := PackedFloat32Array()
 	var out: Array = []
 	var n := 0
@@ -116,7 +116,7 @@ class Job:
 		var g: NavGraph = graphs[i]
 		var x := lx[i]
 		var z := lz[i]
-		var h := g.landing_height_at(x, z, ly[i])
+		var h := g.body_height_at(x, z, ly[i])
 		var xf: Transform3D = xfs[i]
 		out[i] = (xf * Vector3(x, h, z)).y
 

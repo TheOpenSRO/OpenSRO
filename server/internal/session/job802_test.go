@@ -56,6 +56,8 @@ func TestRound802JobPvP(t *testing.T) {
 			jobStates.Delete(id)
 			jobRecs.Delete(id)
 			pvpKeepUp.cancel(id)
+			battleStates.Delete(id)
+			battleTold.Delete(id)
 		}
 	})
 	jobStates.Store(a.ID, jobs.StateNone)
@@ -173,6 +175,8 @@ func TestRound802COSTarget(t *testing.T) {
 			jobStates.Delete(id)
 			jobRecs.Delete(id)
 			pvpKeepUp.cancel(id)
+			battleStates.Delete(id)
+			battleTold.Delete(id)
 		}
 	})
 	jobStates.Store(a.ID, jobs.StateThief)

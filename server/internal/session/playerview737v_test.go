@@ -244,7 +244,7 @@ func TestAZoneNoticeGoesOnlyWithItsSpawnOrDespawn(t *testing.T) {
 		}
 	}()
 	recips := []world.Entity{{Session: noView, CharacterID: 300}, {Session: holder, CharacterID: 301}}
-	spawnPlayerToOthersAs(d, ea, recips, true, zoneNoticeFrame(zoneNoticeEntered, ea))
+	spawnPlayerToOthersAs(d, ea, recips, spawnArrival, zoneNoticeFrame(zoneNoticeEntered, ea))
 	hv.mu.Lock()
 	delete(hv.known, f.aria) // holds nothing now: no despawn, so no notice
 	hv.mu.Unlock()

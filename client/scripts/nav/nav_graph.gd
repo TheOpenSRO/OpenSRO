@@ -221,6 +221,8 @@ class PlacedObject:
 	## The "event"/"EVENT" marker (see the class comment): the terrain and the
 	## other objects keep blocking a mover who stands on this object.
 	var terrain_collides: bool = false
+	## A walk above an underpass. Only a body already up there takes it.
+	var over_passage := false
 	var bounds_min: Vector2 = Vector2.INF
 	var bounds_max: Vector2 = -Vector2.INF
 
@@ -423,9 +425,10 @@ static func build(
 	graph.region = parsed
 	for placed in placed_objects:
 		graph.objects[placed.object_index] = placed
-		var passages := _passage_cells(placed)
+		var passages := _index_passage(placed)
 		if not passages.is_empty():
 			graph._passages[placed.object_index] = passages
+			placed.over_passage = true
 		if placed.bounds_min.x > placed.bounds_max.x:
 			continue # placed from an empty mesh; nothing to index
 		var col0 := clampi(int(floorf(placed.bounds_min.x / TILE_SIZE)), 0, NvmReader.TILE_MAP_SIDE - 1)
@@ -641,20 +644,26 @@ func heights_at(x: float, z: float) -> PackedFloat32Array:
 const PASSAGE_REACH := 30.0
 var _passages: Dictionary = {} # object index -> lower cells
 
-static func _passage_cells(p: PlacedObject) -> PackedInt32Array:
+static func _index_passage(p: PlacedObject) -> PackedInt32Array:
 	var result := PackedInt32Array()
 	var doors := PackedInt32Array()
 	var walls := PackedInt32Array()
+	var pass_under := false
 	for e in range(p.edge_flags.size()):
 		if not p.edge_outline[e]:
 			break
 		var flags := p.edge_flags[e]
 		if flags & EDGE_IGNORED_FROM_OUTSIDE:
+			pass_under = true
 			continue
 		if flags & EDGE_BLOCKS_FROM_OUTSIDE:
 			walls.append(e)
 		elif not (flags & EDGE_BLOCKS_FROM_INSIDE):
 			doors.append(e)
+	# The town gates have walls and edges ignored by a walker outside,
+	# but no entrance onto the roof. An open-ended bridge can also have
+	# ignored sides, so leave its deck available even with a stale spawn y.
+	p.over_passage = pass_under and doors.is_empty()
 	if doors.size() < 2 or walls.is_empty():
 		return result
 	var seen := PackedByteArray()
@@ -911,7 +920,20 @@ func height_at(x: float, z: float, reference_y: float) -> float:
 func landing_height_at(x: float, z: float, reference_y: float = NAN) -> float:
 	if dungeon:
 		return _dungeon_height_at(x, z, reference_y)
+	return _field_height_at(x, z, INF)
+
+## Footing for visible bodies. At a covered crossing, take the road unless
+## the current feet reach the upper walk. Keep a low passage deck even on
+## a terrain-height correction (see _passage_at). A placement without feet
+## still uses landing_height_at, as do NPCs and effects.
+func body_height_at(x: float, z: float, reference_y: float) -> float:
+	if dungeon or is_nan(reference_y):
+		return landing_height_at(x, z, reference_y)
+	return _field_height_at(x, z, reference_y + SURFACE_REACH_UP)
+
+func _field_height_at(x: float, z: float, reach: float) -> float:
 	var best := NvmCollision.terrain_height(region, x, z)
+	var passage_limit := maxf(reach, best + PASSAGE_REACH)
 	for oi in objects_at(x, z):
 		var placed: PlacedObject = objects[oi]
 		if x < placed.bounds_min.x or x > placed.bounds_max.x:
@@ -921,6 +943,7 @@ func landing_height_at(x: float, z: float, reference_y: float = NAN) -> float:
 		# Round 757: the object's arrays read once, not three times a triangle
 		# (each member read takes a reference on the shared array: slower alone,
 		# and contended when HeightBatch runs this on several threads at once).
+		var limit := passage_limit if placed.over_passage else INF
 		var verts := placed.vertices
 		var cells := placed.cells
 		var last := cells.size() - 1
@@ -931,7 +954,7 @@ func landing_height_at(x: float, z: float, reference_y: float = NAN) -> float:
 			var c: Vector3 = verts[cells[i + 2]]
 			i += 3
 			var h := _triangle_height(a, b, c, x, z)
-			if not is_nan(h) and h > best:
+			if not is_nan(h) and h > best and h <= limit:
 				best = h
 	return best
 

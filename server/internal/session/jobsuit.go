@@ -334,6 +334,7 @@ func finishJobChange(sess *gateway.Session, d suitDeps, characterID int64, ch *j
 		setJobState(ctx, characterID, byte(item.TypeID4))
 		_ = sendWornList(ctx, sess, d.store, d.items, characterID)
 		broadcastWorn(ctx, d.hub, d.store, d.items, characterID, equipment.SlotJobSuit)
+		refreshSuitIdentity(d, e)
 		return
 	}
 	if code := suitTakeOffCode(ctx, d, e, now); code != 0 && code != suitErrPending {
@@ -352,6 +353,20 @@ func finishJobChange(sess *gateway.Session, d suitDeps, characterID int64, ch *j
 	safeTradeLose(ctx, characterID)
 	_ = sendWornList(ctx, sess, d.store, d.items, characterID)
 	broadcastUnworn(d.hub, characterID, equipment.SlotJobSuit, removed)
+	refreshSuitIdentity(d, e)
+}
+
+// OURS: equipment changes alone cannot replace an alias with a name the
+// observer has never seen. Reuse the ordinary visible record, including its
+// guild block and job state, without a departure or zone notice.
+func refreshSuitIdentity(d suitDeps, e world.Entity) {
+	v, _ := viewFor(e.Session, e.CharacterID)
+	if v == nil {
+		return
+	}
+	deps := v.deps
+	deps.eq = d.store
+	spawnPlayerToOthersAs(deps, e, d.hub.ViewOfCharacter(e.CharacterID), refreshKnown, nil)
 }
 
 // setJobState is FUN_004e0b20: chardata+0xf, then every owned COS tells the

@@ -124,6 +124,8 @@ func _arch_crossing(region: NvmReader.ParsedRegion) -> void:
 	mesh.outline_edges[5].flags = 0
 	mesh.outline_edges[7].flags = 0
 	var g := NavGraph.build(region, _placed_list(NavGraph.place(mesh, 0, Vector3(100, 0, 200), 0)))
+	_check(g.body_height_at(115, 250, 0) == 17 and g.body_height_at(115, 250, 640) == 640,
+		"remote bodies keep the low through road and the upper walk distinct")
 	var s := g.correction_surface(134, 250, 0, Vector3(134, 0, 250))
 	_check(s.object_index == 0 and s.height == 17, "recover the road from a terrain correction")
 	for x in [96, 134]:
@@ -692,6 +694,22 @@ func _initialize() -> void:
 	_check(landing > NavGraph.SURFACE_REACH_UP,
 		"landing_height_at comes to rest on top of it instead (got %.2f)" % landing)
 
+	_check(is_equal_approx(g_deck.body_height_at(110, 239, 0), landing), "low arrival still lands on a raised plaza")
+	var gate := _ramp(0, 80, 30)
+	for e in [0, 2]:
+		gate.outline_edges[e].flags = NavGraph.EDGE_IGNORED_FROM_OUTSIDE
+	var covered := NavGraph.build(region, _placed_list(NavGraph.place(gate, 0, Vector3(100, 200, 200), 0)))
+	var batch := HeightBatch.new()
+	var xf := Transform3D(Basis.IDENTITY, Vector3(0, -40, 0))
+	for i in range(32):
+		batch.add(covered, xf, 114, 201 + i * 2, 199 if i % 2 else 1)
+	batch.resolve()
+	var correct := batch.last_threaded
+	for i in range(32):
+		correct = correct and is_equal_approx(batch.out[i], 160 if i % 2 else -40)
+	HeightBatch.reap_all()
+	_check(correct, "under a gate and above it in one threaded world-space batch")
+	_check(covered.landing_height_at(114, 222) == 200, "placements without a reference still take the roof")
 	_arch_crossing(region)
 	_bridge_over_its_own_pier(region)
 	_correction_on_a_deck(region)

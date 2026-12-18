@@ -404,17 +404,38 @@ func spawnPlayersTo(d viewDeps, viewer world.Entity, others []world.Entity) {
 // states, and records it known there. The record is built once, before any
 // recipient's lock, and rebuilt only if mover's state moved meanwhile.
 func spawnPlayerToOthers(d viewDeps, mover world.Entity, recips []world.Entity) {
-	spawnPlayerToOthersAs(d, mover, recips, false, nil)
+	spawnPlayerToOthersAs(d, mover, recips, spawnMissing, nil)
 }
 
-// spawnPlayerToOthersAs is spawnPlayerToOthers; with again, a recipient that
+type spawnAudience uint8
+
+const (
+	spawnMissing spawnAudience = iota
+	spawnArrival
+	refreshKnown
+)
+
+// A suit refresh is only for an observer holding this exact arrival.
+// It cannot introduce a body or bring a departed player back into view.
+func (a spawnAudience) wants(held bool, previous, arrival uint64) bool {
+	switch a {
+	case refreshKnown:
+		return held && previous == arrival
+	case spawnArrival:
+		return !held || previous != arrival
+	default:
+		return !held
+	}
+}
+
+// spawnPlayerToOthersAs is spawnPlayerToOthers; with spawnArrival, a recipient that
 // holds mover from an EARLIER arrival (its known entry names another
 // world.Entity.Arrival) is sent the spawn too: the same character on a new
 // session, whose client draws it where it now is. One that holds this very
 // arrival -- its own crossing spawned it a moment ago -- is not sent it twice.
 // A non-nil notice (the arrival's OpPlayerZoneNotice) goes ahead of the spawn
 // to each recipient sent it, and to no other (round 737's verification, N5).
-func spawnPlayerToOthersAs(d viewDeps, mover world.Entity, recips []world.Entity, again bool, notice *gateway.Frame) {
+func spawnPlayerToOthersAs(d viewDeps, mover world.Entity, recips []world.Entity, audience spawnAudience, notice *gateway.Frame) {
 	if len(recips) == 0 {
 		return
 	}
@@ -436,7 +457,7 @@ func spawnPlayerToOthersAs(d viewDeps, mover world.Entity, recips []world.Entity
 		stop := func() bool {
 			v.mu.Lock()
 			defer v.mu.Unlock()
-			if at, held := v.known[mover.CharacterID]; v.open && (!held || (again && at != spawn.e.Arrival)) && buffBooks.CanSee(r.CharacterID, mover.CharacterID) && d.hub.Sees(r.Session.ID(), mover.Session.ID()) {
+			if at, held := v.known[mover.CharacterID]; v.open && audience.wants(held, at, spawn.e.Arrival) && buffBooks.CanSee(r.CharacterID, mover.CharacterID) && d.hub.Sees(r.Session.ID(), mover.Session.ID()) {
 				if spawn.version != playerStateVersion(mover.CharacterID) {
 					if spawn, ok = spawn.fresh(d); !ok {
 						return true
@@ -591,7 +612,7 @@ func arrivePlayer(d viewDeps, arrived world.Entity) {
 	compositeArrived(d.ctx, arrived)
 	others := othersInView(d.hub, arrived)
 	spawnPlayersTo(d, arrived, others)
-	spawnPlayerToOthersAs(d, arrived, others, true, zoneNoticeFrame(zoneNoticeEntered, arrived))
+	spawnPlayerToOthersAs(d, arrived, others, spawnArrival, zoneNoticeFrame(zoneNoticeEntered, arrived))
 	// Round 865 (academylive.go): its academy, right after its own spawn
 	// (0x3C81), and its fellow members see it arrive.
 	academyArrived(d.ctx, arrived)
