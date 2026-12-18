@@ -259,10 +259,11 @@ func stripStart(characterID int64) []byte {
 func beginJobChange(sess *gateway.Session, d suitDeps, characterID int64, wear bool, invSlot int) {
 	ch := &jobChange{wear: wear, invSlot: invSlot}
 	jobChanges.mu.Lock()
+	// Publish the timer and the change together. A hit can cancel it immediately.
+	ch.timer = time.AfterFunc(jobChangeSeconds*time.Second, func() { finishJobChange(sess, d, characterID, ch) })
 	jobChanges.m[characterID] = ch
 	jobChanges.mu.Unlock()
 	sendAboutPlayerPacket(d.hub, characterID, true, OpStripStart, stripStart(characterID))
-	ch.timer = time.AfterFunc(jobChangeSeconds*time.Second, func() { finishJobChange(sess, d, characterID, ch) })
 }
 
 // cancelJobChange is FUN_004e0c60(PC, 0) with time left: the change is

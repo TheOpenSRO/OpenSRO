@@ -211,10 +211,11 @@ func FreePvPHandler(hub *world.Hub) gateway.Handler {
 func beginCapeChange(hub *world.Hub, characterID int64, cape byte) {
 	ch := &capeChange{cape: cape}
 	capes.mu.Lock()
+	// Publish the timer and the change together. A hit can cancel it immediately.
+	ch.timer = time.AfterFunc(capeChangeWait, func() { finishCapeChange(hub, characterID, ch) })
 	capes.pending[characterID] = ch
 	capes.mu.Unlock()
 	sendAboutPlayerPacket(hub, characterID, true, OpStripStart, capeStripStart(characterID))
-	ch.timer = time.AfterFunc(capeChangeWait, func() { finishCapeChange(hub, characterID, ch) })
 }
 
 // finishCapeChange is the job's end (s:0x4f0e90): the cape is worn and told.
