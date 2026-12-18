@@ -32792,7 +32792,7 @@ func _navmesh_height_at(pos: Vector3) -> float:
 	return group.to_global(Vector3(local.x, (pair[0] as NavGraph).landing_height_at(local.x, local.z, local.y), local.z)).y
 
 ## Round 879: the walkable surface nearest `ref_y` at pos's x/z (the
-## region's NavGraph.height_at, READ c:0x403dd0's rule: the terrain, then an
+## region's NavGraph.surface_at, READ c:0x403dd0's rule: the terrain, then an
 ## object cell only when strictly nearer), carried through the region group as
 ## _navmesh_height_at is; NAN when no loaded region covers the point.
 func _navmesh_surface_near(pos: Vector3, ref_y: float) -> float:
@@ -32801,7 +32801,9 @@ func _navmesh_surface_near(pos: Vector3, ref_y: float) -> float:
 		return NAN
 	var group: Node3D = pair[1]
 	var local := group.to_local(Vector3(pos.x, ref_y, pos.z))
-	return group.to_global(Vector3(local.x, (pair[0] as NavGraph).height_at(local.x, local.z, local.y), local.z)).y
+	# A stale server height can be below a hillside (Lord Yarkan).
+	var surface := (pair[0] as NavGraph).surface_at(local.x, local.z, local.y, true)
+	return group.to_global(Vector3(local.x, surface.height, local.z)).y
 
 ## Round 879: the height a monster's body is drawn at, NAN for a miss. A
 ## monster whose record names its surface (CombatNet.MonsterSnapshot.

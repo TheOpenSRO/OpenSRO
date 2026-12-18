@@ -212,6 +212,15 @@ func _bridge_over_its_own_pier(region: NvmReader.ParsedRegion) -> void:
 func _correction_on_a_deck(region: NvmReader.ParsedRegion) -> void:
 	var g := NavGraph.build(region, _placed_list(NavGraph.place(_deck_over_pier(), 0, Vector3(100.0, 0.0, 200.0), 0.0)))
 	var at := Vector2(115.0, 220.0)
+	var below := -NavGraph.SURFACE_REACH_UP - 3.0
+	var spawn := g.surface_at(at.x, at.y, below, true)
+	_check(spawn.is_terrain and is_zero_approx(spawn.height),
+		"a monster below terrain lands on the ground under an overhead deck")
+	_check(is_equal_approx(g.surface_at(at.x, at.y, below).height, below),
+		"ordinary movement still respects the step limit")
+	var drop := g.surface_at(at.x, at.y, 40.0, true)
+	_check(drop.object_index == 0 and is_equal_approx(drop.height, 40.0),
+		"a drop at deck height stays on its deck")
 	var on_deck := g.correction_surface(at.x, at.y, 0.0, Vector3(115.0, 40.0, 215.0))
 	_check(on_deck.object_index == 0 and absf(on_deck.height - 40.0) < 0.01,
 		"a correction near a rider on the deck, with the server's height under it, stays on the deck (y %.2f, on %d)" % [on_deck.height, on_deck.object_index])

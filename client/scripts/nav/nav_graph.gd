@@ -765,7 +765,9 @@ func _passage_at(x: float, z: float, y: float, ground: float) -> Surface:
 ## every way out blocked (0x02). OURS kept: a surface more than
 ## SURFACE_REACH_UP above `reference_y` is not stood on. A dungeon keeps the
 ## highest room surface in reach (its own resolve is not read).
-func surface_at(x: float, z: float, reference_y: float) -> Surface:
+## A spawn or a drop has no step to climb. Keep any matched object or
+## passage, but let bare terrain catch it even if its height was too low.
+func surface_at(x: float, z: float, reference_y: float, placement := false) -> Surface:
 	var best := Surface.new()
 	# A dungeon has no terrain: off every room the height stays the mover's.
 	best.height = reference_y if dungeon else NvmCollision.terrain_height(region, x, z)
@@ -804,7 +806,7 @@ func surface_at(x: float, z: float, reference_y: float) -> Surface:
 		var passage := _passage_at(x, z, reference_y, best.height)
 		if passage != null:
 			return passage
-	if not found and not dungeon and best.height > reference_y + SURFACE_REACH_UP:
+	if not placement and not found and not dungeon and best.height > reference_y + SURFACE_REACH_UP:
 		# Terrain itself is out of reach above; nothing sensible to stand on.
 		best.height = minf(best.height, reference_y)
 	return best
