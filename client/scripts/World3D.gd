@@ -3762,7 +3762,7 @@ func _audio_music() -> MusicDirector:
 	return svc.music if svc != null else null
 
 ## Tells the music which zone the player stands in (round 612): the region
-## and region-local position, resolved by the English regioninfo.txt in
+## and region-local position, resolved by the root regioninfo.txt in
 ## MusicDirector. Not while the loading screen is up -- it is silent, and the
 ## first world frame starts the music (READ). Retail asks every frame and does
 ## nothing when the name is unchanged; this asks with the zone label, every
@@ -37998,7 +37998,7 @@ func _qa_net_control(kind: String, arg: String) -> Control:
 	return c if c != null and c.is_visible_in_tree() else null
 
 ## Round 840: the stall network's town test (CRegionManagerBody slot 23,
-## c:0x414560): the claim of the English regioninfo.txt (the music's table)
+## c:0x414560): the claim of the root regioninfo.txt (the music's table)
 ## at the player's region-local position is #TOWN. OURS: with no table (no
 ## Data.pk2) the test passes and the server decides.
 func _stall_network_in_town() -> bool:

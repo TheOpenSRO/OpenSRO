@@ -223,6 +223,20 @@ static func read_table(archive_name: String, path: String) -> PackedByteArray:
 		return PackedByteArray()
 	return archive.read_file(entry)
 
+## The compatibility pack may supply sectioned sound records while Data
+## uses the compact table's zone names. Keep the pack and the matching
+## base records available together, without changing normal asset priority.
+static func read_env_zones() -> Dictionary:
+	var path := EnvSoundTable.PATH
+	var bytes := read_table("media", path)
+	var base := PackedByteArray()
+	var media := _archive("media") as LayeredArchive
+	if media != null:
+		var entry := media.find_in_bases(path)
+		if entry != null and not entry.is_dir:
+			base = media.read_file(entry)
+	return EnvSoundTable.parse(bytes, base)
+
 ## Whether the archive a path would be read from holds it (round 678: the
 ## front-end theme's title music is checked before it replaces IntroBGM).
 static func has_file(path: String) -> bool:

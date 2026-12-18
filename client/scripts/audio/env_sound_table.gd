@@ -49,13 +49,81 @@ class Zone:
 	func list_for(night_time: bool) -> Array:
 		return night if night_time else day
 
-## Parses effectenvsnd.txt's bytes: zone name -> Zone.
-static func parse(bytes: PackedByteArray) -> Dictionary:
-	var zones: Dictionary = {}
+## CP949 keys shared by the compact region and sound tables. Only the
+## seasonal metadata needs a bridge to the sectioned pack's English names.
+const EVENT_NAMES := {
+	"c0e5bec8": "Jangan",
+	"b5b7c8b2": "Donwhang",
+	"c8a3c5ba": "Hotan",
+	"c4dcbdbac5bac6bcb3ebc7c3": "Constantinople",
+	"bbe7b8b6b8a3c4adc6ae": "Samarkand",
+	"becbb7babbeab5e5b8aebec6": "Alexandria",
+	"b9d9b1d7b4d9b5e5": "Baghdad",
+}
+
+## Only fill missing compact keys when the visible file is sectioned.
+## A custom compact table remains a complete replacement.
+static func parse(bytes: PackedByteArray, base: PackedByteArray = PackedByteArray()) -> Dictionary:
+	var lines := SoundTable.text_lines(bytes, true)
+	var sectioned := false
+	for line in lines:
+		if line.begins_with("<1>"):
+			sectioned = true
+			break
+	if not sectioned:
+		return _compact(lines)
+	var zones := _sections(lines)
+	if not base.is_empty() and base != bytes:
+		var extra := _compact(SoundTable.text_lines(base))
+		for hex_key: String in EVENT_NAMES:
+			var key := hex_key.hex_decode().get_string_from_ascii()
+			var legacy: Zone = zones.get(EVENT_NAMES[hex_key])
+			if legacy != null and extra.has(key):
+				extra[key].event_tracks = legacy.event_tracks.duplicate()
+		zones.merge(extra, false)
+	return zones
+
+## MEASURED. One tab-separated row per sound. Column 1 is the same raw
+## name as regioninfo.txt, including spaces. 0 begins a track, 1 and 2
+## carry the day and night sounds. A repeated track replaces the record.
+static func _compact(lines: PackedStringArray) -> Dictionary:
+	var zones := {}
+	for line in lines:
+		if line.begins_with("//"):
+			continue
+		var fields := line.split("\t")
+		if fields.size() != 4 or fields[0].is_empty():
+			continue
+		var file := String(_quoted(fields[2])[0])
+		if file.is_empty():
+			continue
+		var key := fields[0]
+		match fields[1]:
+			"0":
+				var zone := Zone.new()
+				zone.name = key
+				zone.bgm = file
+				zones[key] = zone
+			"1", "2":
+				var zone: Zone = zones.get(key)
+				if zone != null:
+					zone.list_for(fields[1] == "2").append(_entry(file, fields[3]))
+	return zones
+
+static func _entry(file: String, interval: String) -> Entry:
+	var entry := Entry.new()
+	entry.file = file
+	var span := interval.split("~")
+	entry.a = SoundTable._atoi(span[0]) if span.size() > 0 else 0
+	entry.b = SoundTable._atoi(span[1]) if span.size() > 1 else entry.a
+	return entry
+
+static func _sections(lines: PackedStringArray) -> Dictionary:
+	var zones := {}
 	var zone: Zone = null
 	var want_bgm := false
 	var list_index := -1
-	for line in SoundTable.text_lines(bytes, true):
+	for line in lines:
 		if line.begins_with("//"):
 			# OURS. Read only named seasonal alternatives in the BGM
 			# section. The normal parser still ignores commented lines.
@@ -102,13 +170,8 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 				var quoted := _quoted(line)
 				if quoted[0] == "":
 					continue
-				var entry := Entry.new()
-				entry.file = quoted[0]
 				var rest := _tokens(quoted[1])
-				var span: PackedStringArray = rest[0].split("~") if rest.size() > 0 else PackedStringArray()
-				entry.a = SoundTable._atoi(span[0]) if span.size() > 0 else 0
-				entry.b = SoundTable._atoi(span[1]) if span.size() > 1 else entry.a
-				(zone.day if list_index == 0 else zone.night).append(entry)
+				zone.list_for(list_index == 1).append(_entry(quoted[0], rest[0] if rest.size() > 0 else ""))
 			_:
 				pass
 	return zones

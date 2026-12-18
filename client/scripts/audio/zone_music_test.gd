@@ -29,6 +29,7 @@ func _initialize() -> void:
 		_ambient(ab)
 	if et != null:
 		_env_table(et)
+		_compact_table(et)
 	_finish()
 
 func _cmds(m) -> Array:
@@ -164,6 +165,28 @@ func _env_table(et: GDScript) -> void:
 	var opt := "//IntroBGM = \"old.ogg\"\r\nIntroName = \"x\"\r\nIntroBGM = \"title_theme.ogg\"\r\n"
 	_check(et.parse_intro_bgm(opt.to_ascii_buffer()) == "title_theme.ogg", "option.txt's live IntroBGM line is read, the commented one is not")
 	_check(et.parse_intro_bgm("//IntroBGM = \"a.ogg\"\r\n".to_ascii_buffer()) == "", "no live IntroBGM line: none")
+
+func _compact_table(et: GDScript) -> void:
+	var local := "c0e5bec8".hex_decode()
+	var key := local.get_string_from_ascii()
+	var rows := PackedByteArray()
+	for tail in ["0\t\"town.ogg\"\t0~0", "1\t\"day bed.wav\"\t0~0", "2\t\"owl.wav\"\t7~19"]:
+		rows.append_array(local)
+		rows.append_array(_ascii("\t" + tail + "\r\n"))
+	rows.append_array(_ascii("Zone With Spaces\t0\t\"cave.ogg\"\t0\r\nPlain\t0\t\"base.ogg\"\t0~0\r\n"))
+	var zones: Dictionary = et.parse(rows)
+	var town = zones.get(key)
+	_check(town != null and town.bgm == "town.ogg" and town.repeat == -1, "compact music uses the original region bytes")
+	if town != null:
+		_check(town.day.size() == 1 and town.day[0].file == "day bed.wav" and town.day[0].a == 0, "compact day bed")
+		_check(town.night.size() == 1 and town.night[0].a == 7 and town.night[0].b == 19, "compact night interval")
+	_check(zones.has("Zone With Spaces"), "a tab separates the entire area name")
+	var pack := _ascii("<1>\tJangan\n// \"event_carol_04.ogg\"\n\"english.ogg\"\n<1>\tPlain\n\"custom.ogg\"\n")
+	var merged: Dictionary = et.parse(pack, rows)
+	_check(merged.has(key) and merged[key].bgm == "town.ogg" and merged[key].event_tracks.get("christmas") == "event_carol_04.ogg",
+		"compact music keeps the sectioned town's seasonal override")
+	_check(merged.Jangan.bgm == "english.ogg" and merged.Plain.bgm == "custom.ogg", "exact pack keys win")
+	_check(et.parse(_ascii("Other\t0\t\"music.ogg\"\t0~0\n"), rows).size() == 1, "a compact replacement remains authoritative")
 
 func _finish() -> void:
 	if _failures == 0:

@@ -14,7 +14,8 @@ class_name RegioninfoReader
 
 ## The two copies of the table (round 612). SHADER_PATH is the 15-zone
 ## Korean table the zone label reads (see the top comment). ENGLISH_PATH is
-## Data.pk2's ROOT `regioninfo.txt`, 65 sections with ASCII English names
+## Data.pk2's ROOT `regioninfo.txt`. Compact tables have inline claims and
+## CP949 keys. Older tables have 65 sections with ASCII English names
 ## (MEASURED: md5-identical to Media.pk2 server_dep\silkroad\textdata\
 ## regioninfo.txt; same `#TOWN name` / `y x ALL|RECT` layout, a third
 ## group-name column this parser ignores) -- the names effectenvsnd.txt keys

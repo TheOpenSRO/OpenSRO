@@ -8,7 +8,7 @@ class_name MusicDirector
 ##
 ##   Audio.music.set_area_at(region_x, region_y, local_x, local_z)
 ##       the player's position, every few ticks (World3D) -- resolves the zone
-##       name in the English regioninfo.txt (RECT first, then ALL) and calls
+##       name in regioninfo.txt (RECT first, then ALL) and calls
 ##   Audio.music.set_area(zone_name)          SetArea (vslot_026)
 ##   Audio.music.enter_loading(reason)        the loading screen: silence
 ##   Audio.music.play_intro()                 the title screen's IntroBGM
@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 
 # --- the zone -----------------------------------------------------------------
 
-## The zone at a region-local position, from the English regioninfo.txt,
+## The zone at a region-local position, from regioninfo.txt,
 ## or "" when no row claims it.
 func zone_at(region_x: int, region_y: int, local_x: float, local_z: float) -> String:
 	var table := _region_table()
@@ -151,7 +151,7 @@ static func christmas_area(zone: EnvSoundTable.Zone) -> bool:
 		return false
 	var parts := zone.bgm.to_lower().get_basename().split("_")
 	return zone.event_tracks.has("christmas") or "town" in parts or "field" in parts \
-		or zone.name in ["Arabia_Desert", "Phantom_Desert"]
+		or zone.name in ["Arabia_Desert", "Phantom_Desert"] or zone.bgm.to_lower() == "arabia_desert.ogg"
 
 static func carol_files(paths: Array) -> Array:
 	var tracks := []
@@ -326,10 +326,8 @@ func apply_mutes(options: AudioOptions) -> void:
 func env_table() -> Dictionary:
 	if not _env_loaded:
 		_env_loaded = true
-		var bytes := AudioBank.read_table("media", EnvSoundTable.PATH)
-		if not bytes.is_empty():
-			_env_table = EnvSoundTable.parse(bytes)
-			print("AUDIO: effectenvsnd %d zones" % _env_table.size())
+		_env_table = AudioBank.read_env_zones()
+		print("AUDIO: effectenvsnd %d zones" % _env_table.size())
 	return _env_table
 
 ## Test seam.

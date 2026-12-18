@@ -67,7 +67,7 @@ func _initialize() -> void:
 
 ## Round 612: the zone music tables against each other and a few places.
 func _probe_zones() -> void:
-	var env := EnvSoundTable.parse(AudioBank.read_table("media", EnvSoundTable.PATH))
+	var env := AudioBank.read_env_zones()
 	var ri := RegioninfoReader.parse(AudioBank.read_table("data", RegioninfoReader.ENGLISH_PATH))
 	var names := {}
 	if ri != null:

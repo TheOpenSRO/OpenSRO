@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-seventh round — Zone music after the asset change
+
+MEASURED. The compatibility sound table has 59 English keys. None match
+the 84 distinct keys in the compact region file. Entering the world after
+the loading screen left the BGM player idle even with the bus unmuted.
+
+Read the compact sound table under a sectioned pack for the missing keys.
+Keep pack overrides, including the town event cues. No region boundaries
+or player settings change. See SOUND_FORMAT.md.
+
+QA. Captured nonzero audio on the BGM bus on entry to the field, followed
+by the fade to town. Verified 44 and 80 on the slider, mute, unmute and
+switching carols on and off. With and without the pack, 3,390 positional
+claims across 54 area names resolved to 29 tracks, all decodable.
+Areas without a sound record keep the previous track.
+
 ## Nine-hundred-and-eighty-sixth round — Damage numbers on resizable windows
 
 READ. The sprite scales at 0xa465a0 use width / 1600 and height / 1200.

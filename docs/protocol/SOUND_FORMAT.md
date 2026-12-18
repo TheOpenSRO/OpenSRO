@@ -138,6 +138,19 @@ autoload: `Audio.music`). World3D calls `Audio.music.set_area_at(region_x, regio
 local_z)` every tenth tick and `enter_loading(reason)` on world entry and on a zone change;
 Login calls `play_intro()`.
 
+### Compact effectenvsnd.txt (round 987)
+
+MEASURED. The iSRO table has 782 tab-separated rows. Each holds the raw
+CP949 zone key used in regioninfo.txt, a type, a quoted filename and an
+interval. Split on tabs to preserve spaces in both keys and filenames.
+Type 0 starts a zone with its looping track. Types 1 and 2 add day and
+night sounds respectively, with the same interval rules as below.
+
+OURS. If a sectioned pack covers a compact base table, retain exact pack
+keys and fill missing keys from the base. Seven town keys also inherit
+seasonal alternatives from their English counterparts. A compact pack
+remains a complete replacement.
+
 ### effectenvsnd.txt (READ; second half of `CGEffSoundBody::vslot_008`, 0xa75020)
 
 `Media.pk2 server_dep\silkroad\textdata\effectenvsnd.txt`, 24,458 bytes, CP949, CRLF.
