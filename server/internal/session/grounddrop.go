@@ -129,10 +129,7 @@ func spawnForZone(hub *world.Hub, it grounditem.Item) {
 		return
 	}
 	snap := snapshotOf(it, time.Now())
-	pkt := &proto.Packet{Opcode: OpGroundItemSpawned, Data: snap.EncodeSpawned()}
-	for _, e := range hub.EntitiesInZone(it.Zone) {
-		e.Session.Send(pkt)
-	}
+	broadcastGroundSpawn(hub, it.Zone, snap)
 }
 
 // dropEntity is the dropping character's world entity, or a refusal code.

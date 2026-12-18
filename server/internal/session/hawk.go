@@ -54,7 +54,7 @@ func queueHawk(d combatDeps, owner world.Entity, target int64, player, alive boo
 		} else if m, in := d.monsters.Get(victim); !in || m.Zone != caster.Zone || m.HP <= 0 {
 			return
 		}
-		sendAboutOwner(zoneOf(d.hub, id), id, OpSkillCast, msg.Encode())
+		sendCast(zoneOf(d.hub, id), msg)
 		time.AfterFunc(hawkContact, func() {
 			current, in := d.hub.EntityByCharacterID(id)
 			if !in || current.Life != world.LifeAlive || current.Zone != owner.Zone || current.Arrival != owner.Arrival || !hasBuffToken(id, token) {

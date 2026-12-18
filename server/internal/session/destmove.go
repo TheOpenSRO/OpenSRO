@@ -338,7 +338,7 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 	// Jangan's west bridge (deck 82-107 over a river bed at 6-57) seeded the
 	// walk on the river bed under it, whose wall ended the leg there and put
 	// the rider under the bridge (MEASURED, round 822). Standing, the height
-	// is the stored one (a taken claim's: the client's own).
+	// is the stored one (a checked claim's walked height).
 	if navWorld.Load() != nil {
 		order.SrcY, order.HasSrcY = e.Pos.Y, true
 		if y, ok := world.LegGround(e); ok {
@@ -397,9 +397,21 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		if order.HasSrcY {
 			fromY = order.SrcY
 		}
-		if w, ok := navWalk(e.Zone, e.Pos.X, fromY, e.Pos.Z, x, z); ok && w.Blocked {
-			order.Dest = world.Position{X: w.X, Y: w.Y, Z: w.Z}
-			order.Wall = true
+		if walked, ok := navWalk(e.Zone, e.Pos.X, fromY, e.Pos.Z, x, z); ok {
+			// A field server with navigation must have checked the entire
+			// route. Even a clear path ends on the server's chosen floor.
+			if !walked.Checked || math.IsNaN(walked.Y) {
+				correctMover(sess, hub, "unmapped")
+				return nil
+			}
+			order.Dest.Y = walked.Y
+			if walked.Blocked {
+				order.Dest.X, order.Dest.Z, order.Wall = walked.X, walked.Z, true
+			}
+			order.Asked.Y = walked.Y
+			echo := *m
+			echo.LocalY = int16(math.Round(walked.Y))
+			m = &echo
 		}
 		// Round 869 (OURS, game_worlds.md 14 item 9) and 879: a leg into a
 		// closed trigger door of the layer ends at the door's outline, as at

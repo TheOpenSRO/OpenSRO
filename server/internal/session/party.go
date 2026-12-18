@@ -161,7 +161,7 @@ func (d PartyDeps) reachTarget(caller world.Entity, target uint32) (world.Entity
 		return world.Entity{}, party.CodeWrongType
 	}
 	t, ok := d.Hub.EntityByCharacterID(int64(target))
-	if !ok || t.Zone != caller.Zone {
+	if !ok || t.Zone != caller.Zone || !buffBooks.CanSee(caller.CharacterID, t.CharacterID) {
 		return world.Entity{}, party.CodeNotFound
 	}
 	dx, dy, dz := t.Pos.X-caller.Pos.X, t.Pos.Y-caller.Pos.Y, t.Pos.Z-caller.Pos.Z
@@ -432,7 +432,9 @@ func (d PartyDeps) announceFormed(ctx context.Context, p *party.Party) {
 	sendParty(leader.Session, party.OpInfo, party.EncodeInfo(&party.Info{PartyID: p.ID, Leader: p.LeaderJID(), Flags: p.Flags, Members: []party.Record{lrec}}))
 	sendParty(joiner.Session, party.OpJoinAck, party.EncodeOKID(joiner.JID()))
 	jrec := d.fullRecord(ctx, joiner)
-	sendParty(leader.Session, party.OpEvent, party.EncodeJoined(&jrec))
+	joined := partyForViewer(jrec, leader.CharacterID, joiner.CharacterID)
+	sendParty(leader.Session, party.OpEvent, party.EncodeJoined(&joined))
+	lrec = partyForViewer(lrec, joiner.CharacterID, leader.CharacterID)
 	sendParty(joiner.Session, party.OpInfo, party.EncodeInfo(&party.Info{PartyID: p.ID, Leader: p.LeaderJID(), Flags: p.Flags, Members: []party.Record{lrec, jrec}}))
 }
 
@@ -465,10 +467,11 @@ func (d PartyDeps) announceJoined(ctx context.Context, p *party.Party, joiner pa
 			recs[i] = d.fullRecord(ctx, m)
 		}
 	}
-	msg := party.EncodeJoined(&jrec)
-	for _, m := range p.Members {
+	for i, m := range p.Members {
 		if m.CharacterID != joiner.CharacterID {
-			sendParty(m.Session, party.OpEvent, msg)
+			recs[i] = partyForViewer(recs[i], joiner.CharacterID, m.CharacterID)
+			joined := partyForViewer(jrec, m.CharacterID, joiner.CharacterID)
+			sendParty(m.Session, party.OpEvent, party.EncodeJoined(&joined))
 		}
 	}
 	sendParty(joiner.Session, party.OpInfo, party.EncodeInfo(&party.Info{PartyID: p.ID, Leader: p.LeaderJID(), Flags: p.Flags, Members: recs}))
@@ -573,6 +576,16 @@ func PartyDisconnectHandler(d PartyDeps) func(sess *gateway.Session) {
 	}
 }
 
+// Keep the social roster, but never put a concealed member's live
+// position or vitals in a join snapshot or a change packet. The mask
+// controls serialization. The shared sample stays intact for detectors.
+func partyForViewer(r party.Record, viewer, subject int64) party.Record {
+	if !buffBooks.CanSee(viewer, subject) {
+		r.Mask &^= party.MaskPosition | party.MaskHPMP
+	}
+	return r
+}
+
 // fullRecord is a member's record with every field (mask 0xff), as the
 // GameServer builds it from the character (READ, GS 0x5bae80), and remembers
 // it as what the members last heard. A member whose zone has no region frame
@@ -595,6 +608,7 @@ type memberSample struct {
 	hasPos               bool
 	fullMask             byte
 	slowAt               time.Time
+	hiddenFrom           map[int64]bool
 }
 
 // partySlowRefresh is how often a member's guild and masteries are read
@@ -834,10 +848,9 @@ func (d PartyDeps) sendPartyUpdates(ctx context.Context) {
 			// What the members now hold: the new fields, with the HP/MP byte
 			// the update formula left (unchanged unless it was sent).
 			cur.rec.HPMP = u.HPMP
-			partyRecords.replace(m.CharacterID, cur)
-			if u.Mask == 0 {
-				continue
-			}
+			// A detector can expire or a member reappear without taking a
+			// single step. Track recipients so the next visible sample
+			// restores their position and vitals even on a stationary tick.
 			// The sample read stores; a kick, leave or dissolution may have
 			// happened meanwhile. Send only while the member is still in this
 			// party, and only to who is in it now, so no kind 6 follows a kind
@@ -846,12 +859,25 @@ func (d PartyDeps) sendPartyUpdates(ctx context.Context) {
 			if !in || live.ID != p.ID {
 				continue
 			}
-			msg := party.EncodeUpdate(m.JID(), &u)
 			for _, o := range live.Members {
-				if o.CharacterID != m.CharacterID {
-					sendParty(o.Session, party.OpEvent, msg)
+				if o.CharacterID == m.CharacterID {
+					continue
+				}
+				change := u
+				if !buffBooks.CanSee(o.CharacterID, m.CharacterID) {
+					if cur.hiddenFrom == nil {
+						cur.hiddenFrom = make(map[int64]bool)
+					}
+					cur.hiddenFrom[o.CharacterID] = true
+					change.Mask &^= party.MaskPosition | party.MaskHPMP
+				} else if prev.hiddenFrom[o.CharacterID] {
+					change.Mask |= cur.fullMask & (party.MaskPosition | party.MaskHPMP)
+				}
+				if change.Mask != 0 {
+					sendParty(o.Session, party.OpEvent, party.EncodeUpdate(m.JID(), &change))
 				}
 			}
+			partyRecords.replace(m.CharacterID, cur)
 		}
 	}
 }

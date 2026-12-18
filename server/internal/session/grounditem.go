@@ -377,10 +377,7 @@ func dropKillLoot(ground *grounditem.Hub, hub *world.Hub, monster combat.Monster
 			// the killing blow lands there rather than as this packet comes
 			// in (GroundItemSnapshot.DropperID).
 			snap.DropperID = monster.ID
-			pkt := &proto.Packet{Opcode: OpGroundItemSpawned, Data: snap.EncodeSpawned()}
-			for _, e := range hub.EntitiesInZone(monster.Zone) {
-				e.Session.Send(pkt)
-			}
+			broadcastGroundSpawn(hub, monster.Zone, snap)
 		}
 	}
 	return out
@@ -527,7 +524,7 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 			now := time.Now()
 			res := &GroundItemListResult{}
 			for _, it := range ground.InZone(entity.Zone) {
-				res.Items = append(res.Items, snapshotOf(it, now))
+				res.Items = append(res.Items, snapshotOf(it, now).forViewer(entity.CharacterID))
 			}
 			return sess.Send(&proto.Packet{Opcode: OpGroundItemListResult, Data: res.Encode()})
 
@@ -761,6 +758,26 @@ func PickUpMotionAngle(px, pz, ix, iz float64) byte {
 	return byte(int32(deg / 360.0 * 255.0))
 }
 
+// A reserved item remains visible and reserved even if its owner is
+// hidden. A non-player ID prevents a UI from treating it as free loot.
+func (s GroundItemSnapshot) forViewer(viewer int64) GroundItemSnapshot {
+	if s.OwnerID != 0 && !buffBooks.CanSee(viewer, s.OwnerID) {
+		s.OwnerID = -1
+	}
+	return s
+}
+
+func broadcastGroundSpawn(hub *world.Hub, zone string, s GroundItemSnapshot) {
+	pkt := &proto.Packet{Opcode: OpGroundItemSpawned, Data: s.EncodeSpawned()}
+	for _, e := range hub.EntitiesInZone(zone) {
+		if masked := s.forViewer(e.CharacterID); masked.OwnerID != s.OwnerID {
+			e.Session.Send(&proto.Packet{Opcode: OpGroundItemSpawned, Data: masked.EncodeSpawned()})
+		} else {
+			e.Session.Send(pkt)
+		}
+	}
+}
+
 // broadcastPickUpMotion sends 0x3036 for the picker to its zone, the picker
 // included (INFERRED: the engine's region broadcast, GObjPC::FUN_00484d90,
 // was not traced to its receivers; the picker is in its own region).
@@ -768,8 +785,20 @@ func broadcastPickUpMotion(hub *world.Hub, zone string, pickerID int64, px, pz f
 	m := &PickUpMotion{ObjectID: uint32(pickerID), Angle: PickUpMotionAngle(px, pz, float64(it.X), float64(it.Z))}
 	pkt := &proto.Packet{Opcode: OpPickUpMotion, Data: m.Encode()}
 	slog.Info("pick-up motion", "character_id", pickerID, "ground_item", it.ID, "angle", m.Angle)
+	owner := pickerID
+	if isCOSUID(pickerID) {
+		o := cosWorld.get(uint32(pickerID))
+		if o == nil {
+			return
+		}
+		cosWorld.mu.Lock()
+		owner = o.owner
+		cosWorld.mu.Unlock()
+	}
 	for _, e := range hub.EntitiesInZone(zone) {
-		e.Session.Send(pkt)
+		if buffBooks.CanSee(e.CharacterID, owner) {
+			e.Session.Send(pkt)
+		}
 	}
 }
 
@@ -779,6 +808,12 @@ func broadcastGroundRemoval(hub *world.Hub, it grounditem.Item, picker int64) {
 	removed := &GroundItemRemoved{ID: it.ID, Reason: GroundItemRemovedPicked, PickerID: picker}
 	pkt := &proto.Packet{Opcode: OpGroundItemRemoved, Data: removed.Encode()}
 	for _, e := range hub.EntitiesInZone(it.Zone) {
+		if picker != 0 && !buffBooks.CanSee(e.CharacterID, picker) {
+			anon := *removed
+			anon.PickerID = 0
+			e.Session.Send(&proto.Packet{Opcode: OpGroundItemRemoved, Data: anon.Encode()})
+			continue
+		}
 		e.Session.Send(pkt)
 	}
 }

@@ -506,6 +506,10 @@ func (d *StallDeps) netSearch(ctx context.Context, sess *gateway.Session, data [
 	}
 	var recs [][]byte
 	for _, k := range keys[start:end] {
+		// The search cache can predate a seller becoming hidden.
+		if !buffBooks.CanSee(me.CharacterID, k.owner) {
+			continue
+		}
 		if r, ok := d.netRecord(ctx, k); ok {
 			recs = append(recs, r)
 		}
@@ -519,7 +523,7 @@ func (d *StallDeps) netSearch(ctx context.Context, sess *gateway.Session, data [
 func (d *StallDeps) netMatches(ctx context.Context, searcher int64, group uint32, degree byte) []stallNetKey {
 	var keys []stallNetKey
 	for _, s := range d.Stalls.Network() {
-		if s.Owner.CharacterID == searcher {
+		if s.Owner.CharacterID == searcher || !buffBooks.CanSee(searcher, s.Owner.CharacterID) {
 			continue
 		}
 		for i, l := range s.Slots {
@@ -591,6 +595,10 @@ func (d *StallDeps) netBuy(ctx context.Context, sess *gateway.Session, data []by
 		return
 	}
 	owner, slot := int64(req.Owner), int(req.Slot)
+	if !buffBooks.CanSee(me.CharacterID, owner) {
+		fail(StallNetErrGone)
+		return
+	}
 	code := uint16(1)
 	var l stall.Listing
 	found := d.Stalls.Do(owner, func(s *stall.Stall) {

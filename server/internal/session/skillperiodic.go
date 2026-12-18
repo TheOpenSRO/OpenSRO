@@ -234,7 +234,7 @@ func finishPeriodicBlow(cc *castContext, outcomes []targetOutcome, phase byte, c
 		Phase: phase, TargetType: TargetEntity, TargetID: m.ID, Action: action}
 	p := &proto.Packet{Opcode: OpSkillCast, Data: msg.Encode()}
 	for _, e := range outcomes[0].watchers {
-		if e.Session != nil {
+		if e.Session != nil && buffBooks.CanSee(e.CharacterID, casterID) {
 			sendMonsterPush(e.Session, p)
 		}
 	}

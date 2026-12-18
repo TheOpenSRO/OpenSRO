@@ -899,7 +899,7 @@ func pushMonsterStrike(sess *gateway.Session, others []world.Entity, msg *Monste
 		_ = sess.Send(p)
 	}
 	for _, e := range others {
-		if e.Session == nil || e.Session == sess {
+		if e.Session == nil || e.Session == sess || !buffBooks.CanSee(e.CharacterID, msg.TargetCharacterID) {
 			continue
 		}
 		_ = e.Session.Send(p)

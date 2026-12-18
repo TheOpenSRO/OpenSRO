@@ -262,6 +262,11 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	// A new observer can arrive halfway across a bridge. The straight
+	// interpolation between the leg endpoints isn't the walked floor.
+	if y, ok := world.LegGround(e); ok {
+		e.Pos.Y = y
+	}
 	r := pcspawn.Record{
 		// Round 838 (titlescroll.go): the title byte, _CHAR.HwanLevel (READ:
 		// the client's slot 27 0x9dbcc0 hands it to FUN_009ca930, the title).

@@ -27981,6 +27981,7 @@ var _body_plan_spent := 0
 func _plan_body_leg(leg: Dictionary, from: Vector3) -> void:
 	leg.erase("on")
 	leg.erase("graph")
+	leg.erase("floor_y")
 	if bool(leg.get("run", false)):
 		leg["walled"] = true
 		leg.erase("plan")
@@ -28001,6 +28002,9 @@ func _plan_body_leg(leg: Dictionary, from: Vector3) -> void:
 		Transform3D.IDENTITY if pair.is_empty() else (pair[1] as Node3D).global_transform, from, Vector2(dest.x, dest.z))
 	var kind := int(p["kind"])
 	leg["walled"] = kind == BodyWalk.FRAMES
+	if p.has("on"):
+		leg["on"] = p["on"]
+		leg["graph"] = pair[0]
 	if kind == BodyWalk.STOP:
 		var stop: Vector2 = p["stop"]
 		leg["dest"] = Vector3(stop.x, dest.y, stop.y)
@@ -28287,7 +28291,11 @@ func _step_other_legs(delta: float) -> void:
 		var xz := Vector2(at.x, at.z)
 		var done := bool(r["done"])
 		var entry := [1, id, body, at, r, xz, leg, -1]
-		if done and budget <= 0:
+		if leg.has("floor_y"):
+			at.y = leg["floor_y"]
+			entry[3] = at
+			leg["h_xz"] = xz
+		elif done and budget <= 0:
 			_other_heights_pending[id] = true
 		elif budget > 0 and (done or MonsterMotion.needs_height(leg["h_xz"], xz)):
 			budget -= 1
@@ -28322,8 +28330,9 @@ func _step_other_legs(delta: float) -> void:
 			ask_height[i] = _terrain_hit_height(point)
 		else:
 			# The feet distinguish stacked rooms and the road under a gate.
-			ask_index[i] = _height_batch.add(regions[found][0], regions[found][1], local.x, local.z,
-				local.y)
+			var graph: NavGraph = regions[found][0]
+			var on := BodyWalk.footing(asks[i][6], graph) if int(asks[i][0]) == 1 else NavGraph.UNKNOWN_FLOOR
+			ask_index[i] = _height_batch.add(graph, regions[found][1], local.x, local.z, local.y, on)
 	if _height_batch.size() > 0:
 		_height_batch.resolve()
 	for i in range(asks.size()):
@@ -32865,14 +32874,14 @@ func _stand_in_floor_rids() -> Array:
 ## click-target and zone-entry placement pattern. NAN when no loaded region
 ## covers the point, so the caller can fall back to the terrain ray.
 ## Moving bodies and pets have a reference height even in the field.
-func _navmesh_height_at(pos: Vector3, body := false) -> float:
+func _navmesh_height_at(pos: Vector3, body := false, leg: Dictionary = {}) -> float:
 	var pair := _nav_graph_for(pos)
 	if pair.is_empty():
 		return NAN
 	var group: Node3D = pair[1]
 	var local := group.to_local(pos)
 	var graph: NavGraph = pair[0]
-	var y := graph.body_height_at(local.x, local.z, local.y) if body else graph.landing_height_at(local.x, local.z, local.y)
+	var y := graph.body_height_at(local.x, local.z, local.y, BodyWalk.footing(leg, graph)) if body else graph.landing_height_at(local.x, local.z, local.y)
 	return group.to_global(Vector3(local.x, y, local.z)).y
 
 ## Round 879: the walkable surface nearest `ref_y` at pos's x/z (the
@@ -32908,7 +32917,7 @@ func _monster_ground_hit(monster_id: int, pos: Vector3, moving: bool) -> float:
 		var ref: float = pos.y if moving else float(snap.y)
 		var near := _navmesh_surface_near(pos, ref)
 		return ref if is_nan(near) else near
-	return _moving_monster_hit_height(pos) if moving else _terrain_hit_height(pos)
+	return _moving_monster_hit_height(pos, _monster_motion.get(monster_id, {})) if moving else _terrain_hit_height(pos)
 
 ## A moving monster's height (round 557): the navmesh first, the terrain ray
 ## where no loaded region covers the point. Before this round a walking body
@@ -32924,8 +32933,8 @@ func _moving_monster_height_at(pos: Vector3) -> float:
 
 ## _moving_monster_height_at, but NAN when neither the navmesh nor the
 ## terrain ray has an answer (_terrain_hit_height).
-func _moving_monster_hit_height(pos: Vector3) -> float:
-	var nav := _navmesh_height_at(pos, true)
+func _moving_monster_hit_height(pos: Vector3, leg: Dictionary = {}) -> float:
+	var nav := _navmesh_height_at(pos, true, leg)
 	if is_nan(nav):
 		return _terrain_hit_height(pos)
 	return nav
@@ -35218,6 +35227,12 @@ func _plan_monster_leg(state: Dictionary, body: Node3D) -> void:
 	var leg_dest: Vector2 = state["dest"]
 	var leg := {"run": false, "dest": Vector3(leg_dest.x, body.position.y, leg_dest.y)}
 	_plan_body_leg(leg, body.position)
+	state.erase("floor_y")
+	state.erase("graph")
+	state.erase("on")
+	if leg.has("on"):
+		state["on"] = leg["on"]
+		state["graph"] = leg["graph"]
 	state["walled"] = bool(leg["walled"])
 	if leg.has("plan"):
 		state["plan"] = true
@@ -35385,6 +35400,10 @@ func _step_monster_bodies(delta: float, budget: int = MonsterMotion.MAX_HEIGHT_R
 			# (BodyWalk, _apply_monster_leg).
 			if bool(state.get("walled", false)):
 				pos = _body_walk_step(state, (body as Node3D).position, pos)
+				if state.has("floor_y"):
+					(body as Node3D).position.y = state["floor_y"]
+					state["h_xz"] = pos
+					_monster_height_found(monster_id, state["floor_y"])
 				if bool(state.get("blocked", false)):
 					state["dest"] = pos
 			state["pos"] = pos
@@ -43237,8 +43256,8 @@ func _cos_ground_missed(uid: int, ground: float) -> void:
 ## the navmesh, then the terrain ray). Round 795 took the terrain ray alone,
 ## which sees only the terrain layer, so a pet on Jangan's paved square ran
 ## under the paving. NAN when neither answers.
-func _cos_ground(at: Vector3) -> float:
-	return _moving_monster_hit_height(at)
+func _cos_ground(at: Vector3, leg: Dictionary = {}) -> float:
+	return _moving_monster_hit_height(at, leg)
 
 ## Round 796: the yaw a COS's front takes off its heading. A COS model is
 ## authored facing -Z like every monster's (MonsterMotion.MODEL_FRONT, round
@@ -43445,7 +43464,7 @@ func _cos_step(delta: float) -> void:
 			at.x = walked.x
 			at.z = walked.y
 			walled = bool(st.get("blocked", false))
-		var y := _cos_ground(Vector3(at.x, body.position.y, at.z))
+		var y: float = st["floor_y"] if st.has("floor_y") else _cos_ground(Vector3(at.x, body.position.y, at.z), st)
 		body.position = Vector3(at.x, body.position.y if is_nan(y) else y, at.z)
 		var rec: CosSpawnNet.Record = _cos_recs.get(uid)
 		if walled or arrived:

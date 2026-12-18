@@ -1030,7 +1030,7 @@ func (s *statusRuntime) dealCharacterTick(ctx context.Context, d strikeDeps, st 
 	p := &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}
 	if e, ok := entityOf(d.hub, ct.id); ok {
 		for _, o := range d.hub.ViewOfCharacter(e.CharacterID) {
-			if o.Session != nil {
+			if o.Session != nil && buffBooks.CanSee(o.CharacterID, ct.id) {
 				sendMonsterPush(o.Session, p)
 			}
 		}

@@ -93,7 +93,7 @@ func resolvePvPTarget(hub *world.Hub, attacker world.Entity, kind byte, id int64
 		cosWorld.mu.Lock()
 		owner, zone, dead := o.owner, o.zone, o.dead
 		cosWorld.mu.Unlock()
-		if dead || zone != attacker.Zone {
+		if dead || zone != attacker.Zone || !buffBooks.CanSee(attacker.CharacterID, owner) {
 			return pvpTarget{}, false
 		}
 		e, ok := hub.EntityByCharacterID(owner)
@@ -552,12 +552,27 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 	}
 	pkt := &proto.Packet{Opcode: OpPlayerStruck, Data: withKnock(msg)}
 	for _, e := range d.hub.EntitiesInZone(attacker.Zone) {
-		if e.Session == nil {
+		if e.Session == nil || !buffBooks.CanSee(e.CharacterID, t.owner.CharacterID) {
+			continue
+		}
+		// A hit can outlive the attacker's visibility. Only the victim
+		// still needs that result, with the source removed.
+		visible := buffBooks.CanSee(e.CharacterID, attacker.CharacterID)
+		if !visible && e.CharacterID != t.owner.CharacterID {
 			continue
 		}
 		if t.cos == nil && e.CharacterID == t.char {
 			own := binary.LittleEndian.AppendUint64(append([]byte(nil), msg...), uint64(out.expLost))
+			if !visible {
+				clear(own[:4])
+			}
 			e.Session.Send(&proto.Packet{Opcode: OpPlayerStruck, Data: withKnock(own)})
+			continue
+		}
+		if !visible {
+			own := append([]byte(nil), pkt.Data...)
+			clear(own[:4])
+			e.Session.Send(&proto.Packet{Opcode: OpPlayerStruck, Data: own})
 			continue
 		}
 		e.Session.Send(pkt)

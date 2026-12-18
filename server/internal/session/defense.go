@@ -340,7 +340,7 @@ func landSharedMonsterDamage(ctx context.Context, d strikeDeps, m combat.Monster
 	msg.StatusTick = true
 	p := &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}
 	for _, other := range d.hub.ViewOfCharacter(id) {
-		if other.Session != nil {
+		if other.Session != nil && buffBooks.CanSee(other.CharacterID, id) {
 			sendMonsterPush(other.Session, p)
 		}
 	}

@@ -149,6 +149,25 @@ func (w *World) Height(ox, oy int, x, z, refY float64) float64 {
 	return g.SurfaceAt(lx, lz, refY).Height
 }
 
+// ArrivalHeight resolves a saved or server-named position. SurfaceAt
+// can keep a low reference under a hill while walking. An arrival which
+// resolves to terrain must actually stand on it, even with a stale save.
+func (w *World) ArrivalHeight(ox, oy int, x, z, refY float64) float64 {
+	rid, lx, lz := toLocal(x, z, ox, oy)
+	g := w.Graph(rid)
+	if g == nil {
+		return math.NaN()
+	}
+	if math.IsNaN(refY) {
+		return g.LandingHeightAt(lx, lz)
+	}
+	s := g.SurfaceAt(lx, lz, refY)
+	if s.Object == OnTerrain {
+		return g.Region.TerrainHeight(lx, lz)
+	}
+	return s.Height
+}
+
 // WalkResult is where a walk ended.
 type WalkResult struct {
 	X, Y, Z float64

@@ -543,7 +543,7 @@ func (d *StallDeps) enter(ctx context.Context, sess *gateway.Session, data []byt
 		return
 	}
 	target, ok := d.Hub.EntityByCharacterID(int64(uid))
-	if !ok || target.Zone != me.Zone || target.Session == nil || !d.Hub.Sees(sess.ID(), target.Session.ID()) {
+	if !ok || !buffBooks.CanSee(me.CharacterID, target.CharacterID) || target.Zone != me.Zone || target.Session == nil || !d.Hub.Sees(sess.ID(), target.Session.ID()) {
 		fail(0)
 		return
 	}

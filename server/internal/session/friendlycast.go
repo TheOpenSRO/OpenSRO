@@ -198,6 +198,35 @@ func castAfter(d time.Duration, f func()) {
 	h(d, f)
 }
 
+// A cast has two subjects. The caster may be in the viewer's window
+// while its target is concealed. Check both phases independently so a
+// delayed act cannot restore a target which has since vanished.
+func sendCast(to []world.Entity, msg SkillCast) {
+	target := msg.TargetID
+	switch msg.TargetType {
+	case PvPTargetCOS:
+		o := cosWorld.get(uint32(target))
+		if o == nil {
+			return
+		}
+		target = o.owner
+	case TargetCharacter:
+	default:
+		// Monster IDs and character IDs overlap.
+		target = 0
+	}
+	if target != 0 {
+		visible := make([]world.Entity, 0, len(to))
+		for _, e := range to {
+			if buffBooks.CanSee(e.CharacterID, target) {
+				visible = append(visible, e)
+			}
+		}
+		to = visible
+	}
+	sendAboutOwner(to, msg.CasterID, OpSkillCast, msg.Encode())
+}
+
 // announceCastWith is announceCast carrying the cast's action block (round
 // 785): the act carries all of it; the start carries only a move (retail's
 // 0xB070 carries the move block at the start, FUN_0059e8f0).
@@ -208,7 +237,7 @@ func announceCastWith(hub *world.Hub, casterID int64, req *UseSkillRequest, ref 
 	msg := SkillCast{CasterID: casterID, CasterKind: OwnerCharacter, SkillID: req.SkillID,
 		CastID: nextCastID(), Phase: CastPhaseStart, TargetType: req.Target()}
 	switch msg.TargetType {
-	case TargetEntity, TargetCharacter:
+	case TargetEntity, TargetCharacter, PvPTargetCOS:
 		msg.TargetID = req.TargetMonsterID
 	case TargetGround:
 		msg.X, msg.Y, msg.Z = req.X, req.Y, req.Z
@@ -223,7 +252,7 @@ func announceCastWith(hub *world.Hub, casterID int64, req *UseSkillRequest, ref 
 		move.Flags &^= ActionFlagDamage
 		msg.Action = &move
 	}
-	sendAboutOwner(othersInZone(hub, casterID), casterID, OpSkillCast, msg.Encode())
+	sendCast(othersInZone(hub, casterID), msg)
 	act := msg
 	act.Phase = CastPhaseAct
 	act.Action = action
@@ -237,7 +266,7 @@ func announceCastWith(hub *world.Hub, casterID int64, req *UseSkillRequest, ref 
 		if !ok || now.Life != world.LifeAlive || now.Arrival != started.Arrival || now.Zone != started.Zone {
 			return
 		}
-		sendAboutOwner(othersInZone(hub, casterID), casterID, OpSkillCast, act.Encode())
+		sendCast(othersInZone(hub, casterID), act)
 	}
 	if d := castActDelay(ref); d > 0 {
 		castAfter(d, send)

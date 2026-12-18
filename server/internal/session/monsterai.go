@@ -573,10 +573,11 @@ type strikeHandoff struct {
 // and the cell of the monster it is about (round 656: the cell picks
 // its recipients, deliver).
 type monsterPush struct {
-	zone   string
-	cell   combat.Cell
-	id     int64 // the monster (round 656's second review: mayShowLeg)
-	packet *proto.Packet
+	subject int64 // player struck, or owner of the struck companion
+	zone    string
+	cell    combat.Cell
+	id      int64 // the monster (round 656's second review: mayShowLeg)
+	packet  *proto.Packet
 	// also is sessions that get the push besides the cell's watchers at the
 	// send: a town removal's watchers as they were at the removal (round
 	// 674's review, safezone.go).
@@ -2147,7 +2148,7 @@ func (a *monsterAI) runStrikeTarget(id int64, job strikeJob, victim monsterVicti
 	msg.Secondary = secondary
 	// Round 785: the blow names the skill it swung (strikeSkillID).
 	msg.SkillID = strikeSkillID(job.m, job.skill)
-	push := monsterPush{zone: job.m.Zone, cell: combat.CellOf(job.m.Zone, job.m.X, job.m.Z), id: id,
+	push := monsterPush{subject: victim.id, zone: job.m.Zone, cell: combat.CellOf(job.m.Zone, job.m.X, job.m.Z), id: id,
 		packet: &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}}
 	if secondary {
 		// A chain can reach a player outside the monster's message
@@ -2632,7 +2633,9 @@ func (a *monsterAI) deliver(p monsterPush, buf []*gateway.Session) []*gateway.Se
 	}
 	buf = unionSessions(buf, p.also)
 	for _, sess := range buf {
-		a.sendUnderWireLock(sess, p.packet)
+		if a.canShowStrike(sess, p) {
+			a.sendUnderWireLock(sess, p.packet)
+		}
 	}
 	return buf
 }
@@ -2654,13 +2657,25 @@ func unionSessions(buf, also []*gateway.Session) []*gateway.Session {
 	return buf
 }
 
+// Check at delivery. An enqueued strike may be older than the hide.
+func (a *monsterAI) canShowStrike(sess *gateway.Session, p monsterPush) bool {
+	if p.subject == 0 {
+		return true
+	}
+	if a.world == nil || sess == nil {
+		return false
+	}
+	e, ok := a.world.EntityBySession(sess.ID())
+	return ok && buffBooks.CanSee(e.CharacterID, p.subject)
+}
+
 // sendIfShown is sendUnderWireLock for a push about monster p.id, sent only
 // when mayShowLeg allows it at the send. A push with no id is sent as it is.
 func (a *monsterAI) sendIfShown(v *monsterAOI, sess *gateway.Session, p monsterPush) {
 	l := a.wireLock(sess)
 	l.Lock()
 	defer l.Unlock()
-	if p.id != 0 && !v.mayShowLeg(sess.ID(), p.id) {
+	if (p.id != 0 && !v.mayShowLeg(sess.ID(), p.id)) || !a.canShowStrike(sess, p) {
 		return
 	}
 	_ = sess.Send(p.packet)

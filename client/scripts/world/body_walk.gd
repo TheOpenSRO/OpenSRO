@@ -72,12 +72,21 @@ static func plan(graph: NavGraph, xf: Transform3D, from: Vector3, dest: Vector2)
 		return {"kind": CLEAR}
 	var on := graph.surface_at(lf.x, lf.z, lf.y).object_index
 	var r := graph.step_tracked(lf, motion, on, false)
-	if not r.blocked:
-		return {"kind": CLEAR}
-	if r.cancelled:
+	# A single surface can be sampled cheaply. Entering or leaving any
+	# object needs the walk's actual transitions, even on a clear leg.
+	if r.cancelled or r.entered >= 0 or r.exited >= 0 or r.standing_on != on:
 		return {"kind": FRAMES}
+	if not r.blocked:
+		return {"kind": CLEAR, "on": on}
 	var w := xf * r.position
-	return {"kind": STOP, "stop": Vector2(w.x, w.z)}
+	return {"kind": STOP, "stop": Vector2(w.x, w.z), "on": on}
+
+## A floor index belongs to one region. A streamed replacement or a
+## pending plan has no usable index until the next walk.
+static func footing(leg: Dictionary, graph: NavGraph) -> int:
+	if leg.get("graph") != graph:
+		return NavGraph.UNKNOWN_FLOOR
+	return int(leg.get("on", NavGraph.UNKNOWN_FLOOR))
 
 ## Whether the straight leg meets a wall (plan's answer is not CLEAR).
 static func meets_wall(graph: NavGraph, xf: Transform3D, from: Vector3, dest: Vector2) -> bool:
@@ -90,6 +99,7 @@ static func meets_wall(graph: NavGraph, xf: Transform3D, from: Vector3, dest: Ve
 ## the step (the leg is then over). Returns where the body stands (x, z).
 ## graph null: the straight step.
 static func step(track: Dictionary, graph: NavGraph, xf: Transform3D, from: Vector3, next: Vector2) -> Vector2:
+	track.erase("floor_y")
 	track["blocked"] = false
 	if graph == null or next == Vector2(from.x, from.z):
 		return next
@@ -111,6 +121,8 @@ static func step(track: Dictionary, graph: NavGraph, xf: Transform3D, from: Vect
 	track["graph"] = graph
 	var w := xf * r.position
 	track["at"] = w
+	if graph.dungeon or (r.position.x >= 0 and r.position.z >= 0 and r.position.x <= REGION_SPAN and r.position.z <= REGION_SPAN):
+		track["floor_y"] = w.y
 	if r.blocked:
 		track["blocked"] = true
 	return Vector2(w.x, w.z)

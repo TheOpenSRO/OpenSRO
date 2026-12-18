@@ -31,6 +31,8 @@ extends SceneTree
 ##     [--ghost=fx,fz:tx,tz:D]   resolve a ground-cast landing (GhostWalk) from
 ##                               one point toward another with reach D
 ##
+## Use --region=all to check observed body heights at crossings across the map.
+##
 ## Coordinates are the region's own local ones (0..1920), the same as QA_AT.
 
 const NAVMESH_PATH_FORMAT := "navmesh\\nv_%04x.nvm"
@@ -130,23 +132,6 @@ func _init() -> void:
 		printerr("could not open ", pk2_path)
 		quit(1)
 		return
-	var rp := region_text.split("/")
-	if rp.size() != 2:
-		printerr("--region wants x/y")
-		quit(2)
-		return
-	var key: int = (int(rp[0]) << 8) | int(rp[1])
-	var nvm_bytes := AssetSource.read_bytes(NAVMESH_PATH_FORMAT % key, archive)
-	if nvm_bytes.is_empty():
-		printerr("no navmesh at ", NAVMESH_PATH_FORMAT % key)
-		quit(1)
-		return
-	var region := NvmReader.parse(nvm_bytes)
-	if region == null:
-		printerr("could not parse the navmesh")
-		quit(1)
-		return
-
 	var table: ObjidxReader.Table = null
 	if map_path != "":
 		var map_archive := Pk2Reader.open(map_path)
@@ -165,6 +150,26 @@ func _init() -> void:
 
 	_archive = archive
 	_table = table
+	if region_text == "all":
+		_check_floors()
+		return
+	var rp := region_text.split("/")
+	if rp.size() != 2:
+		printerr("--region wants x/y")
+		quit(2)
+		return
+	var key: int = (int(rp[0]) << 8) | int(rp[1])
+	var nvm_bytes := AssetSource.read_bytes(NAVMESH_PATH_FORMAT % key, archive)
+	if nvm_bytes.is_empty():
+		printerr("no navmesh at ", NAVMESH_PATH_FORMAT % key)
+		quit(1)
+		return
+	var region := NvmReader.parse(nvm_bytes)
+	if region == null:
+		printerr("could not parse the navmesh")
+		quit(1)
+		return
+
 	var built := _build(key, region)
 	var placed: Array[NavGraph.PlacedObject] = built["placed"]
 	var names: Dictionary = built["names"]
@@ -687,3 +692,122 @@ func _name(names: Dictionary, footing: int) -> String:
 	if footing == NavGraph.ON_TERRAIN:
 		return "terrain"
 	return "%s[%d]" % [names.get(footing, "?"), footing]
+
+## --region=all. Classify each distinct collision mesh once, then build
+## complete graphs (including linked spans) only in candidate regions.
+## No region list or game data is required in the source tree.
+var _crossings := {}
+var _checked_steps := 0
+var _wrong_steps := 0
+var _lines := 0
+
+func _has_crossing(bytes: PackedByteArray) -> bool:
+	if bytes.size() < 14:
+		return false
+	var off := 14
+	for i in range(bytes.decode_u16(12)):
+		if off + 32 > bytes.size():
+			return false
+		var rid := bytes.decode_u32(off)
+		off += 32 + bytes.decode_u16(off + 30) * 6
+		if not _crossings.has(rid):
+			_crossings[rid] = false
+			var entry = _table.lookup(rid)
+			if entry == null or entry.path.is_empty():
+				continue
+			if not _cache.has(rid):
+				_cache[rid] = _object_collision(_archive, entry.path)
+			var mesh: BmsReader.CollisionMesh = _cache[rid]
+			if mesh != null:
+				var p := NavGraph.place(mesh, 0, Vector3.ZERO, 0.0)
+				_crossings[rid] = not NavGraph._index_passage(p).is_empty() or p.over_passage
+		if _crossings[rid]:
+			return true
+	return false
+
+func _check_floors() -> void:
+	var regions := 0
+	var objects := 0
+	var failed := 0
+	for key in range(65536):
+		var bytes := AssetSource.read_bytes(NAVMESH_PATH_FORMAT % key, _archive)
+		if not _has_crossing(bytes):
+			continue
+		var built := _build(key)
+		if built.is_empty():
+			printerr("Cannot load region ", key)
+			failed += 1
+			continue
+		regions += 1
+		var graph: NavGraph = built.graph
+		for oi in graph.objects:
+			var p: NavGraph.PlacedObject = graph.objects[oi]
+			if p.over_passage:
+				objects += 1
+				_check_crossing(key, graph, p)
+		_graphs.clear()
+	print("Floor check: regions=", regions, " objects=", objects, " approaches=", _lines,
+		" steps=", _checked_steps, " mismatches=", _wrong_steps, " failed regions=", failed)
+	quit(1 if failed or _wrong_steps or not _checked_steps else 0)
+
+## Approach each opening at three points along its width. Start outside
+## the object and take the inward normal, including ignored underpasses.
+func _check_crossing(key: int, graph: NavGraph, p: NavGraph.PlacedObject) -> void:
+	for e in range(p.edge_flags.size()):
+		if not p.edge_outline[e]:
+			break
+		var flag := p.edge_flags[e]
+		if not (flag & NavGraph.EDGE_IGNORED_FROM_OUTSIDE) and (flag & (NavGraph.EDGE_BLOCKS_FROM_INSIDE | NavGraph.EDGE_BLOCKS_FROM_OUTSIDE)):
+			continue
+		var a := p.edges[2 * e]
+		var b := p.edges[2 * e + 1]
+		if a.distance_to(b) < 1:
+			continue
+		var d := (b - a).normalized().orthogonal()
+		if (p.edge_inside[e] - a).dot(d) < 0:
+			d = -d
+		for j in range(3):
+			var start := a.lerp(b, (j + 0.5) / 3.0) - 8 * d
+			if not _inside_region(start) or not _inside_region(start + 12 * d):
+				continue
+			if is_nan(NavGraph.surface_height_of(p, start.x, start.y)):
+				_check_approach(key, graph, start, d)
+
+func _inside_region(p: Vector2) -> bool:
+	return p.x >= 0 and p.y >= 0 and p.x <= 1920 and p.y <= 1920
+
+## Compare the observed body's fast path and tracked frames to the
+## controlled player's no-slide walk. Stop at walls and region boundaries.
+func _check_approach(key: int, graph: NavGraph, start: Vector2, d: Vector2) -> void:
+	var cell := graph.cell_index_at(start.x, start.y)
+	if cell < 0 or cell >= graph.region.walkable_cell_count:
+		return
+	var ground := NvmCollision.terrain_height(graph.region, start.x, start.y)
+	var s := graph.surface_at(start.x, start.y, ground)
+	var own := Vector3(start.x, s.height, start.y)
+	var on := s.object_index
+	var seen := own
+	var leg := {}
+	var plan := BodyWalk.plan(graph, Transform3D.IDENTITY, own, start + 56 * d)
+	_lines += 1
+	for frame in range(14):
+		var pos := Vector2(own.x, own.z)
+		var dest := pos + 4 * d
+		if not _inside_region(dest):
+			break
+		var r := graph.step_tracked(own, dest - pos, on, false)
+		if r.blocked or r.cancelled:
+			break
+		var drawn := dest
+		if plan.kind == BodyWalk.FRAMES:
+			drawn = BodyWalk.step(leg, graph, Transform3D.IDENTITY, seen, dest)
+		var y: float = leg.floor_y if leg.has("floor_y") else graph.body_height_at(
+			drawn.x, drawn.y, seen.y, plan.get("on", NavGraph.UNKNOWN_FLOOR))
+		seen = Vector3(drawn.x, y, drawn.y)
+		own = r.position
+		on = r.standing_on
+		_checked_steps += 1
+		if not seen.is_finite() or own.distance_to(seen) > 1:
+			_wrong_steps += 1
+			if _wrong_steps <= 25:
+				printerr("Wrong floor in ", key, " from ", start, " frame ", frame, " expected ", own, " saw ", seen)

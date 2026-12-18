@@ -130,6 +130,7 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) bool {
 		return false
 	}
 	cosWorld.mu.Lock()
+	owner := o.owner
 	dead := o.dead || o.rec.HP <= 0
 	row := o.row
 	cosWorld.mu.Unlock()
@@ -179,7 +180,7 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) bool {
 		map[bool]string{true: " killed", false: ""}[out.died])
 	msg := out.message(id, job.target)
 	msg.SkillID = strikeSkillID(job.m, job.skill)
-	a.emit(monsterPush{zone: job.m.Zone, cell: combat.CellOf(job.m.Zone, job.m.X, job.m.Z), id: id,
+	a.emit(monsterPush{subject: owner, zone: job.m.Zone, cell: combat.CellOf(job.m.Zone, job.m.X, job.m.Z), id: id,
 		packet: &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}}, nil)
 	return true
 }

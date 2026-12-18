@@ -1746,6 +1746,7 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	// Closed until the result is out (round 737's review, F3): nothing
 	// about another player reaches the client before it, and arrivePlayer
 	// spawns whoever is in view when it opens.
+	pos.Y = SurfaceNear(bucket, pos.X, pos.Y, pos.Z)
 	closePlayerView(owned.ID, sess, viewDeps{ctx: ctx, hub: hub, eq: eq, chars: chars, zerk: zerk})
 	invalidateLook(owned.ID) // what it wears is read afresh at each entry
 	// Held out of the world until the client's loading-done report (round
@@ -1978,6 +1979,7 @@ func warpVia(ctx context.Context, sess *gateway.Session, eq equipment.Store, cha
 // instance's when it crosses. The client hears the ordinary zone change
 // (OpChangeZoneResult with the region label), never a world id.
 func warpAcross(ctx context.Context, sess *gateway.Session, eq equipment.Store, chars character.Store, from, to *world.Hub, zerk *berserk.Tracker, zone, bucket string, pos world.Position, frame, via string) (moved bool, err error) {
+	pos.Y = SurfaceNear(bucket, pos.X, pos.Y, pos.Z)
 	// Round 869 lane W2: the open world on another process is a hand-off
 	// there (handoff.go); the client hears the same zone change from it.
 	if from != to && openWorldElsewhere(to) {
@@ -2224,7 +2226,11 @@ func handleMove(sess *gateway.Session, p *proto.Packet, hub *world.Hub, chars ch
 		return nil
 	}
 	bound := claimBound(self.CharacterID, req.Relocated, now)
-	bound.Unreached = !bound.Trust && claimUnreached(self, pos)
+	if !bound.Trust {
+		var reached bool
+		pos, reached = resolveClaim(self, pos)
+		bound.Unreached = !reached
+	}
 	moved, admitted, ok := hub.Claim(sess, pos, kind, heading, bound)
 	if !ok {
 		return nil // not in the world yet (no OpEnterWorld) -- ignore
@@ -2266,7 +2272,8 @@ func handleMove(sess *gateway.Session, p *proto.Packet, hub *world.Hub, chars ch
 	// players in view that hold the mover -- not to the mover, whose client
 	// is already there. A block crossing spawns and despawns both ways, as
 	// before (round 737, playerview.go).
-	stopRelay(sess, moved, false)
+	// Correct the mover too when its reported floor differed materially.
+	stopRelay(sess, moved, math.Abs(entity.Pos.Y-float64(req.Y)) > claimReachSlack)
 	// A walk-in zone the reported walk crossed (round 773, walkin.go).
 	walkInClaimed(hub, entity, req.Relocated)
 	// Under -persist-position the walk is saved at most once every

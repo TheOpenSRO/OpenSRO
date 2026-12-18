@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.749** and changes on `dev`, updated 2026-12-18.
+Client **v0.1.750** and changes on `dev`, updated 2026-12-18.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -73,7 +73,7 @@ Explore the world on foot, by mount or through teleport gates.
 |---|---|---|
 | Terrain, objects and region streaming | ✅ Supported | Travel between regions without loading screens. |
 | Click-to-walk | ✅ Supported | Click the ground to walk to that spot. |
-| Other players' movement | ✅ Supported | See other players walk, run, ride and stop smoothly. |
+| Other players' movement | ✅ Supported | Watch players and pets cross bridges or walk beneath them. The server checks routes and heights on mapped outdoor paths. |
 | Sky-click run | ✅ Supported | Click the sky to keep running in that direction. |
 | Keyboard (arrow keys) movement | ✅ Supported | Use the arrow keys to run and turn. |
 | Trace (follow a player) | ✅ Supported | Follow another player from the right-click menu, Actions or a hotbar. |
@@ -160,7 +160,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Berserk | ✅ Supported | Fill five orbs and press Tab for double speed and damage. A title unlocks blue Berserk and damage absorption. |
 | Combined Berserk | ✅ Supported | Two players in blue Berserk within 20 m deal 2.3× damage when the party shares EXP and items. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
-| Stealth, detection, transforms, traps | ✅ Supported | Fade into stealth, reveal hidden players, copy an outfit or set traps for monsters and opposing players. |
+| Stealth, detection, transforms, traps | ✅ Supported | Go invisible, detect hidden players, copy an outfit or set traps. The server hides your movement from players who can’t detect you. |
 
 ## Skills & masteries
 

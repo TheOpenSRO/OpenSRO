@@ -345,7 +345,7 @@ func (d *ExchangeDeps) request(sess *gateway.Session, data []byte) {
 		return
 	}
 	target, ok := d.Hub.EntityByCharacterID(int64(tid))
-	if !ok || target.Zone != me.Zone {
+	if !ok || !buffBooks.CanSee(me.CharacterID, target.CharacterID) || target.Zone != me.Zone {
 		fail(ExchangeErrTarget)
 		return
 	}

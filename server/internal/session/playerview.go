@@ -190,7 +190,7 @@ func sendIfKnown(sess *gateway.Session, recipient, owner int64, fs ...*gateway.F
 	}
 	v, other := viewFor(sess, recipient)
 	if v == nil {
-		if !other {
+		if !other && buffBooks.CanSee(recipient, owner) {
 			_ = sess.SendFrames(fs...)
 		}
 		return

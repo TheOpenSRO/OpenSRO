@@ -7483,6 +7483,46 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninetieth round — Floor tracking and concealed players
+
+MEASURED — Some gates have both an underpass and open approaches to
+an upper walk. A single test for a closed roof misses these and their
+linked sections. The headless walk probe now accepts `--region=all` with
+the local Data and Map archives. It found 290 placements in 224 regions.
+It compared the observed body's path against the controlled character's
+tracked walk on 3,642 approaches. All 46,113 sampled steps agreed within
+one unit. This checks opening approaches up to the first wall or region
+edge. It does not cover every walk or prove agreement with the server.
+
+OURS — Carry the object's index or terrain along each leg. Retire the
+index when the graph changes. When a step crosses between surfaces,
+take its walked height directly. At arrivals resolve from the feet
+where a crossing actually covers the point. Retain the highest surface
+lookup for ordinary landings.
+
+OURS — On mapped field routes the server walks from its own floor,
+sets the destination and echo height, checks stops and corrects the
+mover as well as observers. A gap in field coverage refuses a walk.
+Server-named relocations can cross an obstruction. Dungeon walks and
+servers without navigation retain the existing movement bounds. The
+explicit operator option to trust position reports remains available.
+
+OURS — Apply the same sight rules to companion targets, trace, nearby
+interactions, cast targets, delayed blows, loot and party sampling.
+Concealment removes the body and companions. A public item can still
+disappear without identifying its picker. Social membership and chat
+remain available. Party records omit position and vitals for concealed
+members and restore them on reveal even if the member hasn't moved.
+
+Performance against 6b4296f1 at 1280×720, Forward+, one run of 30,000
+frames per build and site. Values show the base and this round.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.05 → 1.06 | 8595 → 8625 | 2939 → 2892 | 4 → 5 |
+| Reeds | 0.91 → 0.94 | 6439 → 6707 | 1540 → 1580 | 2 → 2 |
+| Region crossing | 1.27 → 1.25 | 9547 → 9384 | 3002 → 2906 | 5 → 6 |
+
 ## Nine-hundred-and-eighty-ninth round — Gates, arrivals and job suits
 
 MEASURED — At Jangan's south gate the ground is at -0.399 and the

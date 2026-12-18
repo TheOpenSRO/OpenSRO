@@ -149,6 +149,7 @@ const MAX_SUBSTEPS := 8
 
 ## `standing_on` value for the terrain.
 const ON_TERRAIN := -1
+const UNKNOWN_FLOOR := -2
 
 ## How many edges a cell of an object keeps, and how many of them the
 ## in-object walk tests. READ: the deserializer (`RTNavMeshObj::FUN_004489b0`)
@@ -423,12 +424,15 @@ static func build(
 ) -> NavGraph:
 	var graph := NavGraph.new()
 	graph.region = parsed
+	var covered: Array[PlacedObject] = []
 	for placed in placed_objects:
 		graph.objects[placed.object_index] = placed
 		var passages := _index_passage(placed)
 		if not passages.is_empty():
 			graph._passages[placed.object_index] = passages
 			placed.over_passage = true
+		if placed.over_passage:
+			covered.append(placed)
 		if placed.bounds_min.x > placed.bounds_max.x:
 			continue # placed from an empty mesh; nothing to index
 		var col0 := clampi(int(floorf(placed.bounds_min.x / TILE_SIZE)), 0, NvmReader.TILE_MAP_SIDE - 1)
@@ -443,6 +447,17 @@ static func build(
 				var bucket: PackedInt32Array = graph._object_tiles[key]
 				bucket.append(placed.object_index)
 				graph._object_tiles[key] = bucket
+	# Linked spans may live in separate meshes. An arrival on any part
+	# needs the same height-aware placement as the covered span itself.
+	while not covered.is_empty():
+		var part: PlacedObject = covered.pop_back()
+		if part.object_index < 0 or part.object_index >= parsed.objects.size():
+			continue
+		for edge in parsed.objects[part.object_index].linked_edges:
+			var other: PlacedObject = graph.objects.get(edge.other_object_index)
+			if other != null and not other.over_passage:
+				other.over_passage = true
+				covered.append(other)
 	# The real client tests every edge it crosses; which list an edge lives in
 	# does not decide whether it blocks (see NvmCollision), so both are walked.
 	for edge in parsed.internal_edges:
@@ -643,7 +658,6 @@ func heights_at(x: float, z: float) -> PackedFloat32Array:
 ## is not a replacement for terrain.
 const PASSAGE_REACH := 30.0
 var _passages: Dictionary = {} # object index -> lower cells
-
 static func _index_passage(p: PlacedObject) -> PackedInt32Array:
 	var result := PackedInt32Array()
 	var doors := PackedInt32Array()
@@ -660,10 +674,9 @@ static func _index_passage(p: PlacedObject) -> PackedInt32Array:
 			walls.append(e)
 		elif not (flags & EDGE_BLOCKS_FROM_INSIDE):
 			doors.append(e)
-	# The town gates have walls and edges ignored by a walker outside,
-	# but no entrance onto the roof. An open-ended bridge can also have
-	# ignored sides, so leave its deck available even with a stale spawn y.
-	p.over_passage = pass_under and doors.is_empty()
+	# A bridge or fortress can have both a path underneath and open
+	# approaches to its upper walk. Carry the actual footing on both.
+	p.over_passage = pass_under
 	if doors.size() < 2 or walls.is_empty():
 		return result
 	var seen := PackedByteArray()
@@ -920,20 +933,23 @@ func height_at(x: float, z: float, reference_y: float) -> float:
 func landing_height_at(x: float, z: float, reference_y: float = NAN) -> float:
 	if dungeon:
 		return _dungeon_height_at(x, z, reference_y)
-	return _field_height_at(x, z, INF)
+	return _field_height_at(x, z, NAN)
 
-## Footing for visible bodies. At a covered crossing, take the road unless
-## the current feet reach the upper walk. Keep a low passage deck even on
-## a terrain-height correction (see _passage_at). A placement without feet
-## still uses landing_height_at, as do NPCs and effects.
-func body_height_at(x: float, z: float, reference_y: float) -> float:
+## A planned leg that stays on one surface reads only that surface.
+## A new arrival or missing plan resolves from the feet at a crossing.
+func body_height_at(x: float, z: float, reference_y: float, on := UNKNOWN_FLOOR) -> float:
+	if on == ON_TERRAIN and not dungeon:
+		return NvmCollision.terrain_height(region, x, z)
+	if on >= 0 and objects.has(on):
+		var y := _surface_near(objects[on], x, z, reference_y)
+		if not is_nan(y):
+			return y
 	if dungeon or is_nan(reference_y):
 		return landing_height_at(x, z, reference_y)
-	return _field_height_at(x, z, reference_y + SURFACE_REACH_UP)
+	return _field_height_at(x, z, reference_y)
 
-func _field_height_at(x: float, z: float, reach: float) -> float:
+func _field_height_at(x: float, z: float, reference_y: float) -> float:
 	var best := NvmCollision.terrain_height(region, x, z)
-	var passage_limit := maxf(reach, best + PASSAGE_REACH)
 	for oi in objects_at(x, z):
 		var placed: PlacedObject = objects[oi]
 		if x < placed.bounds_min.x or x > placed.bounds_max.x:
@@ -943,7 +959,6 @@ func _field_height_at(x: float, z: float, reach: float) -> float:
 		# Round 757: the object's arrays read once, not three times a triangle
 		# (each member read takes a reference on the shared array: slower alone,
 		# and contended when HeightBatch runs this on several threads at once).
-		var limit := passage_limit if placed.over_passage else INF
 		var verts := placed.vertices
 		var cells := placed.cells
 		var last := cells.size() - 1
@@ -954,7 +969,13 @@ func _field_height_at(x: float, z: float, reach: float) -> float:
 			var c: Vector3 = verts[cells[i + 2]]
 			i += 3
 			var h := _triangle_height(a, b, c, x, z)
-			if not is_nan(h) and h > best and h <= limit:
+			if is_nan(h):
+				continue
+			# Only an actual triangle overhead changes the point lookup.
+			# Ordinary plazas and unreferenced landings keep the top deck.
+			if placed.over_passage and not is_nan(reference_y):
+				return surface_at(x, z, reference_y, true).height
+			if h > best:
 				best = h
 	return best
 
@@ -1651,11 +1672,13 @@ static func surface_height_of(placed: PlacedObject, x: float, z: float) -> float
 ## NAN where the object has no cell there.
 static func _surface_near(placed: PlacedObject, x: float, z: float, reference_y: float) -> float:
 	var best := NAN
+	var cells := placed.cells
+	var verts := placed.vertices
 	var i := 0
-	while i + 2 <= placed.cells.size() - 1:
-		var a: Vector3 = placed.vertices[placed.cells[i]]
-		var b: Vector3 = placed.vertices[placed.cells[i + 1]]
-		var c: Vector3 = placed.vertices[placed.cells[i + 2]]
+	while i + 2 <= cells.size() - 1:
+		var a: Vector3 = verts[cells[i]]
+		var b: Vector3 = verts[cells[i + 1]]
+		var c: Vector3 = verts[cells[i + 2]]
 		i += 3
 		var h := _triangle_height(a, b, c, x, z)
 		if is_nan(h):

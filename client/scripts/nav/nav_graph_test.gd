@@ -710,6 +710,22 @@ func _initialize() -> void:
 	HeightBatch.reap_all()
 	_check(correct, "under a gate and above it in one threaded world-space batch")
 	_check(covered.landing_height_at(114, 222) == 200, "placements without a reference still take the roof")
+	# A bridge has an open approach at each end and ignored sides.
+	var span := _ramp(0, 100, 30)
+	for e in [1, 3]:
+		span.outline_edges[e].flags = NavGraph.EDGE_IGNORED_FROM_OUTSIDE
+	var mixed := NavGraph.build(region, _placed_list(NavGraph.place(span, 0, Vector3(100, 80, 200), 0)))
+	_check(mixed.body_height_at(115, 240, 0) == 0 and mixed.body_height_at(115, 240, 80) == 80,
+		"an open upper walk also lets a lower body pass under its sides")
+	for y in [0, 80]:
+		var start := Vector3(115 if y else 90, y, 240)
+		var finish := Vector2(115, 255 if y else 240)
+		var track := {}
+		var plan := BodyWalk.plan(mixed, Transform3D.IDENTITY, start, finish)
+		BodyWalk.step(track, mixed, Transform3D.IDENTITY, start, finish)
+		_check(plan.get("on", -2) == (0 if y else NavGraph.ON_TERRAIN) and track.get("floor_y", -1) == y, "carry footing at y=%d" % y)
+		BodyWalk.step(track, null, Transform3D.IDENTITY, start, finish)
+		_check(not track.has("floor_y"), "a missing graph cannot reuse the old floor")
 	_arch_crossing(region)
 	_bridge_over_its_own_pier(region)
 	_correction_on_a_deck(region)

@@ -52,8 +52,12 @@ func SetNavmesh(w *navmesh.World) {
 // inside or beyond a building.
 func navRunWall(zone string, from world.Position, dirX, dirZ, length float64) (world.Position, bool, bool) {
 	r, ok := navWalk(zone, from.X, from.Y, from.Z, from.X+dirX*length, from.Z+dirZ*length)
-	if !ok || math.IsNaN(r.Y) {
+	if !ok {
 		return world.Position{}, false, false
+	}
+	if !r.Checked || math.IsNaN(r.Y) {
+		// Never grant an unverified stretch of a heading run.
+		return from, true, true
 	}
 	return world.Position{X: r.X, Y: r.Y, Z: r.Z}, r.Blocked, true
 }
@@ -112,7 +116,7 @@ func navArrivalHeight(zone string, pos world.Position) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	y := w.Height(ox, oy, pos.X, pos.Z, pos.Y)
+	y := w.ArrivalHeight(ox, oy, pos.X, pos.Z, pos.Y)
 	if math.IsNaN(y) {
 		return 0, false
 	}
@@ -212,25 +216,32 @@ const claimReachSlack = 0.5
 // allowance can take anyway.
 const claimWalkLimit = 1200.0
 
-// claimUnreached is whether a client's claim that e stands at pos lies past a
-// wall from where the server has e (round 857): the server walks there on its
-// own mesh, from e's walked height (world.LegGround) or its stored one, and a
-// wall that stops the walk more than claimReachSlack short refuses the claim
-// (world.Bound.Unreached; the caller corrects the client). Without a mesh, or
-// with nothing to walk, false.
-func claimUnreached(e world.Entity, pos world.Position) bool {
-	if math.Hypot(pos.X-e.Pos.X, pos.Z-e.Pos.Z) > claimWalkLimit {
-		return false // the claim's allowance refuses it, or a named point takes it
+// resolveClaim walks from the server's own position and floor. The same
+// result decides both reach and height, including a stop with no movement.
+// An authorised long relocation resolves at its destination. Unmapped
+// dungeons and servers without navigation keep the existing bounds.
+func resolveClaim(e world.Entity, pos world.Position) (world.Position, bool) {
+	if navWorld.Load() == nil {
+		return pos, true
 	}
-	y := e.Pos.Y
+	if _, dungeon := dungeonOf(e.Zone); dungeon {
+		return pos, true
+	}
+	from := e.Pos
 	if wy, ok := world.LegGround(e); ok {
-		y = wy
+		from.Y = wy
 	}
-	r, ok := navWalk(e.Zone, e.Pos.X, y, e.Pos.Z, pos.X, pos.Z)
-	if !ok || !r.Checked || !r.Blocked {
-		return false
+	if math.Hypot(pos.X-from.X, pos.Z-from.Z) <= claimWalkLimit {
+		r, ok := navWalk(e.Zone, from.X, from.Y, from.Z, pos.X, pos.Z)
+		if ok && r.Checked && !math.IsNaN(r.Y) {
+			if !r.Blocked || math.Hypot(r.X-pos.X, r.Z-pos.Z) <= claimReachSlack {
+				return world.Position{X: r.X, Y: r.Y, Z: r.Z}, true
+			}
+		}
 	}
-	return math.Hypot(r.X-pos.X, r.Z-pos.Z) > claimReachSlack
+	// Only a server-named landing may bypass an unreachable path.
+	pos.Y = SurfaceNear(e.Zone, pos.X, from.Y, pos.Z)
+	return pos, false
 }
 
 // navBlocked is the wander's probe (READ, ai.PickWanderLeg's note: the
