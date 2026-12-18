@@ -174,7 +174,7 @@ func (g gmAfflict) Afflict(characterID int64, code string, values []int) (uint32
 	for _, r := range recs {
 		h.Put(r)
 	}
-	msg := &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: characterID, Mask: h.Mask(), Levels: h.Levels()}
+	msg := characterStatus(characterID, h)
 	statusFX.mu.Unlock()
 	broadcastStatus(g.hub, "", msg)
 	return msg.Mask, nil

@@ -392,7 +392,7 @@ func characterInReach(ctx context.Context, eq equipment.Store, items combat.Item
 	}
 	dist := math.Hypot(caster.Pos.X-target.Pos.X, caster.Pos.Z-target.Pos.Z)
 	_, reach := combat.ApproachBand(combat.PlayerBCRadius, combat.PlayerBCRadius,
-		combat.EffectiveRange(skillRange, equippedWeaponRange(ctx, caster.CharacterID, eq, items)))
+		statusFX.playerRange(caster.CharacterID, combat.EffectiveRange(skillRange, equippedWeaponRange(ctx, caster.CharacterID, eq, items))))
 	return combat.InReach(dist, reach)
 }
 

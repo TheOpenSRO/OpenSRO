@@ -22,7 +22,7 @@ import "math"
 //	                                                   ; the caster's active-effect map
 //	                                                   ; (pc+0xa30), whose +4 is added
 //	range *= 1 - param183/100                          ; the Myopia (short-sight) state's
-//	                                                   ; percent (status_effects.md); 0 here
+//	                                                   ; percent (status_effects.md), by caller
 //	reach  = base + g(range)                           ; action+0x18
 //	stop   = base + f(range)                           ; action+0x14, where the
 //	                                                   ; approach walks to

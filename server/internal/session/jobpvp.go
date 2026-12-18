@@ -231,7 +231,7 @@ func pvpInReach(ctx context.Context, d combatDeps, attacker world.Entity, t pvpT
 		cosWorld.mu.Unlock()
 	}
 	_, reach := combat.ApproachBand(combat.PlayerBCRadius, tbc,
-		combat.EffectiveRange(skillRange, equippedWeaponRange(ctx, attacker.CharacterID, d.eq, d.items)))
+		statusFX.playerRange(attacker.CharacterID, combat.EffectiveRange(skillRange, equippedWeaponRange(ctx, attacker.CharacterID, d.eq, d.items))))
 	return combat.InReach(dist, reach)
 }
 
@@ -332,7 +332,7 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 			// A player defender's damage-taken multiplier (round 838,
 			// applyPlayerTaken), where skillhit.go applies a monster's.
 			if t.cos == nil {
-				dmg = applyPlayerTaken(t.char, magical, dmg)
+				dmg = applyPlayerTakenFrom(t.char, magical, dmg, 1, terms.attackType)
 			}
 			if d.zerk != nil && terms.damagePercent != combat.SkillPercentZero {
 				dmg = d.zerk.Boost(attacker.CharacterID, dmg)
@@ -401,10 +401,11 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 	// Round 897 (pk.go): the relation maps and the assaulter state; a COS's
 	// blow counts against its owner.
 	pkBlow(ctx, d.hub, attacker, t.owner)
-	if t.cos == nil && len(hits) > 0 {
-		defendPlayer(ctx, d, attacker, striker, t, hits)
-	}
+	drained := t.cos == nil && len(hits) > 0 && defendPlayer(ctx, d, attacker, striker, t, hits)
 	out := settlePvP(ctx, d, attacker, striker, t, hits)
+	if drained && !out.died {
+		pushStats(ctx, strikeDeps{hub: d.hub, chars: d.chars, mp: d.mp, eq: d.eq, items: d.items}, RegenDeps{Skills: d.skills}, t.char)
+	}
 	if striker == uint32(attacker.CharacterID) {
 		recoverLinks(ctx, d, attacker.CharacterID, out.total)
 	}

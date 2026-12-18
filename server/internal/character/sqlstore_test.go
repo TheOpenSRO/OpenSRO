@@ -227,6 +227,14 @@ func TestSQLStoreHPOperations(t *testing.T) {
 	if list[0].HP != StartingMaxHP {
 		t.Fatalf("got HP %d after reset, want %d", list[0].HP, StartingMaxHP)
 	}
+	// A temporary health bonus ended. A zero heal clamps the stored HP,
+	// and a second clamp to a higher cap cannot raise it.
+	if h, err := store.Heal(ctx, c.ID, 0, 40); err != nil || h != 40 {
+		t.Fatalf("clamp HP: got %d, %v", h, err)
+	}
+	if h, err := store.Heal(ctx, c.ID, 0, StartingMaxHP); err != nil || h != 40 {
+		t.Fatalf("clamp raised HP: got %d, %v", h, err)
+	}
 }
 
 func TestSQLStoreApplyDamageNonexistentCharacter(t *testing.T) {

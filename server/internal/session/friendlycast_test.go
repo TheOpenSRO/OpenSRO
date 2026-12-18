@@ -132,6 +132,7 @@ func startFriendWorld(t *testing.T, extra ...*refdata.Skill) *friendWorld {
 		WorldHandler(chars, eq, hub),
 		UseSkillHandler(chars, eq, items, skills, hub, monsters, quest.NewMemStore(), inv, ref, nil, mana.NewTracker(), parties),
 		BuffHandler(chars, hub),
+		PartyHandler(PartyDeps{Chars: chars, Hub: hub, Parties: parties, Skills: skills}),
 	)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

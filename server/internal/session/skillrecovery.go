@@ -80,36 +80,47 @@ func recoveryPulse(d combatDeps, id int64, row *refdata.Skill, radius float64) b
 	if !ok || caster.Life != world.LifeAlive {
 		return false
 	}
-	ids := []int64{id}
-	if d.parties != nil {
-		if p, in := d.parties.Get(id); in {
-			for _, m := range p.Members {
-				if m.CharacterID != id {
-					ids = append(ids, m.CharacterID)
-				}
-			}
-		}
-	}
 	ctx := context.Background()
-	var target world.Entity
-	var got, maxHP int64 = 1, 1
-	for _, member := range ids {
-		e, ok := d.hub.EntityByCharacterID(member)
-		if !ok || e.Life != world.LifeAlive || e.Zone != caster.Zone || dist3(e.Pos, caster.Pos) > radius {
-			continue
-		}
-		c, err := d.chars.GetByID(ctx, member)
-		if err != nil || c == nil || c.HP <= 0 {
-			continue
-		}
-		hp, limit := int64(c.HP), int64(c.MaxHP())
-		if hp*maxHP < got*limit {
-			target, got, maxHP = e, hp, limit
-		}
-	}
+	target := lowestPartyHP(ctx, d, caster, radius, true)
 	if target.CharacterID != 0 {
 		hp, mp := healAmounts(ctx, d, row, charTarget{e: target}, false, casterHealing(ctx, d, id, row))
 		healCharacter(ctx, d.hub, d.chars, d.eq, d.items, d.skills, d.mp, target, hp, mp)
 	}
 	return true
+}
+
+// SkillTargets_Chain (0x58c170) orders the party by current HP / max HP
+// (0x58c0e0) and takes the first member in the caster's 3-D radius.
+// A party contains at most eight players. Never read the whole zone's HP.
+func lowestPartyHP(ctx context.Context, d combatDeps, caster world.Entity, radius float64, self bool) world.Entity {
+	var best world.Entity
+	var hp, limit int64
+	consider := func(e world.Entity) {
+		if e.Life != world.LifeAlive || e.Zone != caster.Zone || dist3(e.Pos, caster.Pos) > radius {
+			return
+		}
+		c, err := d.chars.GetByID(ctx, e.CharacterID)
+		if err != nil || c == nil || c.HP <= 0 {
+			return
+		}
+		cur, cap := int64(c.HP), int64(c.MaxHP())
+		if cap > 0 && (best.CharacterID == 0 || cur*limit < hp*cap) {
+			best, hp, limit = e, cur, cap
+		}
+	}
+	if self {
+		consider(caster)
+	}
+	if d.parties != nil {
+		if party, ok := d.parties.Get(caster.CharacterID); ok {
+			for _, member := range party.Members {
+				if member.CharacterID != caster.CharacterID {
+					if e, present := d.hub.EntityByCharacterID(member.CharacterID); present {
+						consider(e)
+					}
+				}
+			}
+		}
+	}
+	return best
 }

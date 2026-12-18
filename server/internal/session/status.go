@@ -69,10 +69,19 @@ const ObjectStatusFlagMask = 0x4
 
 // ObjectStatus is OpObjectStatus's payload.
 type ObjectStatus struct {
-	OwnerKind uint8
-	OwnerID   int64
-	Mask      uint32
-	Levels    []byte
+	OwnerKind     uint8
+	OwnerID       int64
+	Mask          uint32
+	Levels        []byte
+	MyopiaPercent uint8 // OpenSRO: optional after the levels for afflicted players
+}
+
+func characterStatus(id int64, h *statuseffect.Holder) *ObjectStatus {
+	return &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: id, Mask: h.Mask(), Levels: h.Levels(), MyopiaPercent: myopiaPercent(h)}
+}
+
+func (m *ObjectStatus) hasMyopia() bool {
+	return m.OwnerKind == OwnerCharacter && m.Mask&statuseffect.MaskForSlot(statuseffect.SlotMyopia) != 0
 }
 
 // Encode writes the payload (little-endian, as every OpenSRO message).
@@ -82,7 +91,11 @@ func (m *ObjectStatus) Encode() []byte {
 	out = binary.LittleEndian.AppendUint16(out, 0)
 	out = append(out, ObjectStatusFlagMask)
 	out = binary.LittleEndian.AppendUint32(out, m.Mask)
-	return append(out, m.Levels...)
+	out = append(out, m.Levels...)
+	if m.hasMyopia() {
+		out = append(out, m.MyopiaPercent)
+	}
+	return out
 }
 
 // DecodeObjectStatus reads a payload, taking one level byte per set bit the
@@ -112,6 +125,9 @@ func DecodeObjectStatus(data []byte) (*ObjectStatus, error) {
 		}
 		m.Levels = append(m.Levels, rest[0])
 		rest = rest[1:]
+	}
+	if m.hasMyopia() && len(rest) > 0 {
+		m.MyopiaPercent = min(100, rest[0])
 	}
 	return m, nil
 }
@@ -212,7 +228,14 @@ func (s *statusRuntime) applyToMonster(d combatDeps, characterID int64, castRow 
 	}
 	// A monster resists nothing: characterdata cols 61-66 read 0 on every
 	// row (MEASURED), so the resist arrays stay zero.
+	// READ 0x5906e6: param 169 belongs to the target. A monster with
+	// disease has the same bonus to subsequent status rolls as a player.
 	target := statuseffect.Target{Level: m.Level}
+	s.mu.Lock()
+	if h := s.mobs[monsterID]; h != nil {
+		target.Disease = h.Disease()
+	}
+	s.mu.Unlock()
 	applyStatusPassives(characterID, castRow, runs, &target)
 	recs := statuseffect.ResolveAll(runs, target, s.ms(now), statusRoller(characterID))
 	if len(recs) == 0 {
@@ -370,12 +393,10 @@ func (s *statusRuntime) applyStateToPlayer(ctx context.Context, d strikeDeps, so
 		switch r.Slot {
 		case statuseffect.SlotPanic, statuseffect.SlotCombustion:
 			drains = append(drains, r.Slot)
-			statsChanged = true
-		case statuseffect.SlotDark:
-			statsChanged = true
 		}
+		statsChanged = statsChanged || statuseffect.MaskForSlot(r.Slot)&statMovingStates != 0
 	}
-	msg := &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: characterID, Mask: h.Mask(), Levels: h.Levels()}
+	msg := characterStatus(characterID, h)
 	stopped := !h.CanMove()
 	s.mu.Unlock()
 	// Round 881: a panic's or a combustion's drain is worked from the max as
@@ -441,6 +462,34 @@ func (s *statusRuntime) monsterState(id int64) (move, act bool, speed int) {
 	return h.CanMove(), h.CanActAt(s.ms(time.Now())), h.SpeedPercent()
 }
 
+// READ 0x5919c0: Myopia copies value[3] to record+0x3c. The
+// applier at 0x4a4c60 publishes this as param 183. Tick_Attack and
+// Tick_UseSkill scale the range before ApproachBand adds the radii.
+// Two books share levels but have different range penalties.
+func myopiaPercent(h *statuseffect.Holder) uint8 {
+	if h != nil {
+		if r, ok := h.Get(statuseffect.SlotMyopia); ok {
+			return uint8(min(100, max(0, r.Value3)))
+		}
+	}
+	return 0
+}
+
+func (s *statusRuntime) playerRange(id int64, reach float64) float64 {
+	if reach == 0 {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return reach * float64(100-myopiaPercent(s.pcs[id])) / 100
+}
+
+func (s *statusRuntime) monsterRange(id int64, reach float64) float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return reach * float64(100-myopiaPercent(s.mobs[id])) / 100
+}
+
 // monsterMask is monsterID's abnormal-state mask (round 785: 'atca' tests
 // it, target+0xd34, READ).
 func (s *statusRuntime) monsterMask(id int64) uint32 {
@@ -501,21 +550,23 @@ func (s *statusRuntime) cursedDefenceExact(characterID int64, def float64, magic
 		bleed, curse = h.DefenceCut(), h.CurseCut(magical)
 	}
 	s.mu.Unlock()
-	def -= float64(bleed)
-	if def < 0 {
-		def = 0
-	}
-	def -= float64(statuseffect.CurseCutOf(curse, int(def)))
-	if def < 0 {
-		def = 0
-	}
-	return def
+	return defenceAfterCurses(def, bleed, curse)
 }
 
-// statMovingStates are the states whose landing or end changes a number the
-// character window shows (round 881): darkness (the attack rate), panic and
-// combustion (the max HP and MP).
-const statMovingStates = 1<<statuseffect.SlotDark | 1<<statuseffect.SlotPanic | 1<<statuseffect.SlotCombustion
+func defenceAfterCurses(def float64, bleed, curse int) float64 {
+	def = max(0, def-float64(bleed))
+	return max(0, def-float64(statuseffect.CurseCutOf(curse, int(def))))
+}
+
+// statMovingStates is a client mask. Electric shock has wire bit 2
+// but server slot 3. Refresh the panel on application, expiry and cure.
+var statMovingStates = statuseffect.MaskForSlot(statuseffect.SlotElectricShock) |
+	statuseffect.MaskForSlot(statuseffect.SlotBleeding) |
+	statuseffect.MaskForSlot(statuseffect.SlotDecay) |
+	statuseffect.MaskForSlot(statuseffect.SlotWeakness) |
+	statuseffect.MaskForSlot(statuseffect.SlotDark) |
+	statuseffect.MaskForSlot(statuseffect.SlotPanic) |
+	statuseffect.MaskForSlot(statuseffect.SlotCombustion)
 
 // statusResistTrace (OPENSRO_STATUS_RESIST_TRACE, QA only) logs every state
 // roll on a character with the resists it was rolled against.
@@ -616,14 +667,22 @@ func (s *statusRuntime) recovered(characterID int64, amount int, mp bool) int {
 	return statuseffect.Recovered(amount, cut)
 }
 
-// monsterDefenceCut is the flat defence bleeding takes off monsterID.
-func (s *statusRuntime) monsterDefenceCut(id int64) int {
+// parryAfterShock scales the complete param 9, including the innate
+// character rate and equipment (READ 0x4a4850, abnormal scale slot).
+func (s *statusRuntime) parryAfterShock(id int64, rate float64) float64 {
+	s.holderRead(id, func(h *statuseffect.Holder) { rate = h.ParryRate(rate) })
+	return rate
+}
+
+// monsterDealtFactor is the physical and magical multiplier of the
+// attacking monster, including Powerless (params 178/179).
+func (s *statusRuntime) monsterDealtFactor(id int64) float64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if h := s.mobs[id]; h != nil {
-		return h.DefenceCut()
+		return h.DealtFactor()
 	}
-	return 0
+	return 1
 }
 
 // forgetMonster ends a monster's states: its death ends them (the object is
@@ -812,7 +871,7 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 			statIDs = append(statIDs, id)
 		}
 		if changed {
-			pushes = append(pushes, statusPush{zone: p.e.Zone, msg: &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: id, Mask: h.Mask(), Levels: h.Levels()}})
+			pushes = append(pushes, statusPush{zone: p.e.Zone, msg: characterStatus(id, h)})
 		}
 		if h.Idle(nowMs) {
 			delete(s.pcs, id)
@@ -1201,7 +1260,7 @@ func characterStatusFrame(id int64) *gateway.Frame {
 	statusFX.mu.Lock()
 	var msg *ObjectStatus
 	if h := statusFX.pcs[id]; h != nil && !h.Empty() {
-		msg = &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: id, Mask: h.Mask(), Levels: h.Levels()}
+		msg = characterStatus(id, h)
 	}
 	statusFX.mu.Unlock()
 	if msg == nil {
@@ -1250,7 +1309,7 @@ func statusPacketsOfList(hub *world.Hub, listed []combat.Monster, zone string) [
 	for id, h := range statusFX.pcs {
 		if !h.Empty() {
 			ids = append(ids, id)
-			msgs[id] = &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: id, Mask: h.Mask(), Levels: h.Levels()}
+			msgs[id] = characterStatus(id, h)
 		}
 	}
 	statusFX.mu.Unlock()

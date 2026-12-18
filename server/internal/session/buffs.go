@@ -349,7 +349,7 @@ func buffSpec(ref *refdata.Skill, casterID int64) buff.Spec {
 	// block; an export before the Params column carries none.
 	if ref.HasParams() {
 		runs := ref.Runs()
-		if runs.Has("dmgr") || runs.Has("lkdd") || runs.Has("lkdr") || runs.Has("abnb") {
+		if runs.Has("dgmp") || runs.Has("dmgr") || runs.Has("lkdd") || runs.Has("lkdr") || runs.Has("abnb") {
 			s.OnHit |= buff.Incoming
 		}
 		if runs.Has("lkag") {
@@ -448,6 +448,7 @@ func broadcastBuffEnd(to []world.Entity, ownerID int64, ended []buff.Record, sp 
 	// A wall's end stands its owner (round 640, walls.go).
 	wallsEnded(ownerID, ended)
 	refreshSight(ownerID, ended...)
+	endResurrectionMutation(ownerID, ended)
 	// Round 785: a record whose stats end moves the owner's stats.
 	if statsEnded(ended) {
 		defer pushOwnerStats(ownerID)
@@ -488,6 +489,14 @@ func startCasterBuffOn(zone []world.Entity, ref *refdata.Skill, casterID, ownerI
 func startBuffWithLook(zone []world.Entity, ref *refdata.Skill, casterID, ownerID int64, now time.Time, disguise string) startOutcome {
 	spec := buffSpec(ref, casterID)
 	spec.Disguise = disguise
+	if !limitBuffStats(ownerID, ref, &spec) {
+		return startFailed
+	}
+	if trade, ok := ref.Runs().Values("spda"); ok {
+		if d, ready := skillDeps(); ready {
+			shieldTrade(context.Background(), d, ownerID, trade, &spec)
+		}
+	}
 	// An attached song drains only its performer. The listener's record
 	// lasts until it leaves the area or this particular performance ends.
 	if ownerID != casterID && spec.Efr2 && spec.HasOnff {

@@ -23,6 +23,9 @@ func sightSpec(s *buff.Spec, row *refdata.Skill) {
 		if v, ok := r.Values("hide"); !row.Trap && ok && len(v) >= 3 {
 			s.Sight.Hide, s.Sight.Rank, s.HideSlow = uint32(v[0]), uint32(v[1]), int(v[2])
 		}
+		if v, ok := r.Values("pola"); ok && len(v) >= 2 {
+			s.Sight.CalmMask, s.Sight.CalmLevel = uint32(v[0]), uint32(v[1])
+		}
 		if v, ok := r.Values("dtt"); ok && len(v) >= 2 {
 			s.Dtt = true
 			s.Sight.Detect, s.Sight.DetectRank = uint32(v[0]), uint32(v[1])
@@ -36,6 +39,27 @@ func sightSpec(s *buff.Spec, row *refdata.Skill) {
 // READ 0x540de0. Tactics flag 0x200 lets a monster target both hidden modes.
 func concealedFromMob(m combat.Monster, id int64) bool {
 	return (m.Tactics == nil || m.Tactics.Flags&0x200 == 0) && buffBooks.Sight(id).Hide != 0
+}
+
+// READ CGObjMob::vslot_356 (0x5298c0). The party nibble does
+// not change the class test. Noise is not invisibility. It prevents
+// unsolicited attacks without erasing an existing threat record.
+func quietForMob(m combat.Monster, id int64) bool {
+	s := buffBooks.Sight(id)
+	if s.CalmMask == 0 || m.Level > int(s.CalmLevel) {
+		return false
+	}
+	switch m.Rarity & 15 {
+	case 0:
+		return s.CalmMask&1 != 0
+	case 1:
+		return s.CalmMask&2 != 0
+	case 3:
+		return s.CalmMask&4 != 0
+	case 6:
+		return s.CalmMask&8 != 0
+	}
+	return false
 }
 
 // A change in a target's hide or reveal affects every viewer. Personal

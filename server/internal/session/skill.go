@@ -1478,7 +1478,7 @@ func useSkillHandler(
 			// Round 785 (skillsupport.go): a resurrection offers the revive;
 			// an 'efr' heal spreads over its characters; cures run on them.
 			if friendly && rowHasResu(castRow) {
-				if !offerResurrection(ctx, combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, skills: skills, mp: mp, parties: parties}, characterID, castRow, friendTarget) {
+				if !offerResurrection(ctx, chars, skillRef, characterID, castRow, friendTarget) {
 					res.Error = invalidTargetRefusal
 				}
 			} else if selfTarget || friendly {

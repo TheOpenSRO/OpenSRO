@@ -198,7 +198,7 @@ func chainLinkInReach(ctx context.Context, d combatDeps, casterID int64, caster 
 	dist := math.Hypot(caster.Pos.X-m.X, caster.Pos.Z-m.Z)
 	weapon := equippedWeaponRange(ctx, casterID, d.eq, d.items)
 	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius,
-		combat.EffectiveRange(passiveRange(casterID, link, func() int { return weapon }), weapon))
+		statusFX.playerRange(casterID, combat.EffectiveRange(passiveRange(casterID, link, func() int { return weapon }), weapon)))
 	return combat.InReach(dist, reach)
 }
 
@@ -230,12 +230,13 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 		}
 		_ = d.skills.RecordUse(ctx, casterID, link.ID, now)
 	}
-	if refusal := skillCostRefusal(ctx, d.chars, d.mp, casterID, link.ConsumeHP, link.ConsumeMP); refusal != "" {
+	mpCost := passiveSkillCost(casterID, link)
+	if refusal := skillCostRefusal(ctx, d.chars, d.mp, casterID, link.ConsumeHP, mpCost); refusal != "" {
 		return false
 	}
-	if link.ConsumeMP > 0 && d.mp != nil {
+	if mpCost > 0 && d.mp != nil {
 		if c, err := d.chars.GetByID(ctx, casterID); err == nil && c != nil {
-			if _, ok := d.mp.Spend(casterID, c.MaxMP(), link.ConsumeMP); !ok {
+			if _, ok := d.mp.Spend(casterID, c.MaxMP(), mpCost); !ok {
 				return false
 			}
 		}

@@ -390,13 +390,8 @@ func (s *SQLStore) ApplyDamage(ctx context.Context, characterID int64, amount in
 
 // Heal implements Store.
 func (s *SQLStore) Heal(ctx context.Context, characterID int64, amount, maxHP int) (int, error) {
-	if amount <= 0 {
-		c, err := s.GetByID(ctx, characterID)
-		if err != nil {
-			return 0, err
-		}
-		return c.HP, nil
-	}
+	// Zero is also used to clamp HP when the active maximum falls.
+	amount = max(0, amount)
 	var hp int
 	err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
 		`UPDATE characters SET hp = LEAST(hp + $1, $2) WHERE id = $3 RETURNING hp`,

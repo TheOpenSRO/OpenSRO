@@ -64,6 +64,7 @@ const (
 	SlotElectricShock = 3 // mask 0x4 -- the client's bit 2
 	SlotPoison        = 4
 	SlotZombie        = 5 // its applier pointer is the shared 3-byte `return 0`
+	SlotMyopia        = 10
 	SlotBleeding      = 11
 	// SlotDecay and SlotWeakness are the defence curses, 'cspd' and 'csmd'
 	// (round 875, READ: the OR sites s:0x592b85 / s:0x592d8e).

@@ -169,24 +169,39 @@ func applyBuffDamageVs(characterID int64, magical, unique bool, dmg int) int {
 	return out
 }
 
+// READ 0x410bb0: SelectDaraParamForDamageType. Class A wins
+// if both bits are set. Legacy rows without a class retain A.
+func absorptionParam(magical bool, attack combat.AttackType) int {
+	p := buff.ParamDefenderMult
+	if magical {
+		p += 2
+	}
+	if attack&combat.AttackClassA == 0 && attack&combat.AttackClassB != 0 {
+		p++
+	}
+	return p
+}
+
 // applyPlayerTaken is a player defender's damage-taken multiplier (round
-// 838): p174 (physical) or p176 (magical), which 'odar' writes at slot 2 --
+// 838): p174/175 (physical) or p176/177 (magical), which 'odar' writes at slot 2 --
 // the damage absorption scrolls' 15,10 and 15,20 make it x0.9 and x0.8 -- and
 // a worn avatar's 'dara' too (avatarstats.go). READ:
 // Formula_MitigatePhysicalDamage (0x40e450) multiplies the mitigated blow by
 // the DEFENDER's Formulae::SelectDaraParamForDamageType value when it is not
 // 0, right after the attacker's damage percent (p128/129) and before the
 // level advantage; the defender is any object, a player as a monster
-// (applyMonsterTaken). Truncated, at least 1, as applyMonsterTaken does.
+// (monsterDefence). Truncated, at least 1, as scaleMonsterHit does.
 func applyPlayerTaken(characterID int64, magical bool, dmg int) int {
+	return applyPlayerTakenFrom(characterID, magical, dmg, 1, 0)
+}
+
+// Keep a monster's Powerless multiplier and the defender's damage
+// modifiers together until the final truncation of each hit.
+func applyPlayerTakenFrom(characterID int64, magical bool, dmg int, dealt float64, attack combat.AttackType) int {
 	if dmg <= 0 {
 		return dmg
 	}
-	p := buff.ParamDefenderMult
-	if magical {
-		p += 2
-	}
-	f := buffFactor(characterID, p)
+	f := dealt * buffFactor(characterID, absorptionParam(magical, attack))
 	// DABR is a negative contribution to the same damage-taken slot as dara.
 	if berserkActive(characterID) {
 		f *= float64(100-berserkAbsorption(hwanLevelOf(characterID))) / 100
@@ -329,7 +344,7 @@ func pushOwnerStats(ownerID int64) {
 	if !ok {
 		return
 	}
-	e, in := d.hub.EntityByCharacterID(ownerID)
+	e, in := hubOfChar(d.hub, ownerID).EntityByCharacterID(ownerID)
 	if !in || e.Session == nil {
 		return
 	}

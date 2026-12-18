@@ -154,7 +154,16 @@ Retail's 0x3057 is the HP/MP/abnormal update (`sro_client.exe` `0x8a9e30`): u32 
 flag 1 u32 HP, flag 2 u32 MP, flag 8 u16, **flag 4 u32 mask** (`0x9cd5e0` stores it at `+0x2c4`
 and diffs it), **then one u8 level per set bit with `(1<<b) & 0x17fefc0`, low bit first**
 (`MsgStreamBuffer::FUN_009d2220`). OpenSRO's `OpObjectStatus 0x3057` carries that block after
-its own head (u8 owner kind, i64 id -- OURS), flag 4 only. The client (`StatusNet`) keeps each
+its own head (u8 owner kind, i64 id -- OURS), flag 4 only.
+
+Round 998 adds an optional u8 after the levels for characters with Myopia
+(bit 10). It carries the range reduction percentage from the active record.
+Different books share status levels with different penalties. Older senders
+omit it and older receivers ignore the tail. Both the server and the walking
+client scale weapon or skill range, including passive bonuses, before adding
+body radii. Monster attacks use the same rule (0x5919c0, 0x4a4c60).
+
+The client (`StatusNet`) keeps each
 object's mask and the target window's buff viewer adds one icon per bit after the skill buffs,
 in the second list (`0x699480` -> `0x7fd2e0`), icon and label from `0x7fdab0`, tooltip from
 `0x7fc260` kind 2: the text of `PARAM_<label>`, ` <level><UIIT_STT_GRADE>`, then the category's

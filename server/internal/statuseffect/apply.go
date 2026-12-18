@@ -46,7 +46,7 @@ import (
 // The sleep block, 0x590f06..0x5910f9, is NonElementalDurationMs and
 // NonElementalChance (round 277) and then, READ this round, the same dice:
 // `mov ecx,0x7000000; lea edx,[esi+0xa30]; call 0x5a1a20` with the chance in
-// EAX, after three terms OpenSRO holds as zero -- a lookup in the target's
+// EAX, after three terms -- a lookup in the target's
 // effect map (0x59de50, what the target's own buffs take off the chance), its
 // percent cut, and the disease bonus. record+0x18 = (byte)value[2], the
 // state's level, which is the byte the client's 0x3057 carries for every
@@ -65,11 +65,8 @@ import (
 // answers for, else the caster's level / 10); none of the table's 777 'sl'
 // rows has a 0 there (MEASURED), so it is not modelled.
 //
-// OPEN, and not modelled: the stun block's own guards (`[esp+0x13]`,
-// `[esp+0x43]`, and its skip when the call's fifth argument is set); the
-// incubation block ('tb', +0x474), which has neither the 2.5 nor the 0.5 --
-// it is NOT applied (14 rows carry it, MEASURED: ten ranks of one Warlock
-// skill and four skills of two uniques).
+// OPEN: the stun block's skip for a non-null fifth argument
+// (0x591e7c). Incubation ('tb', +0x474) uses a packed fuse below.
 
 // Run is one status run off a skill's Param block: its code and the values
 // after the code word.
@@ -297,7 +294,7 @@ func Resolve(run Run, t Target, nowMs uint32, roll Roller) (Record, bool) {
 		rec.CurseCut = run.Value(3)
 	}
 	switch slot {
-	case SlotDark, SlotDisease, SlotPowerless, SlotDissociation:
+	case SlotMyopia, SlotDark, SlotDisease, SlotPowerless, SlotDissociation:
 		rec.Value3 = run.Value(3)
 	case SlotPanic, SlotCombustion:
 		rec.Value3, rec.Value4, rec.Value5 = run.Value(3), run.Value(4), run.Value(5)

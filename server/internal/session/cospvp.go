@@ -219,7 +219,7 @@ func cosBlowOnPlayerSide(ctx context.Context, cd combatDeps, o *cosObj, t pvpTar
 	if !blow.Blocked {
 		dmg := blow.Damage
 		if t.cos == nil {
-			dmg = applyPlayerTaken(t.char, magical, dmg)
+			dmg = applyPlayerTakenFrom(t.char, magical, dmg, 1, at)
 		}
 		if dmg < 1 {
 			dmg = 1

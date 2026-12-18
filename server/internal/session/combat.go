@@ -1390,7 +1390,7 @@ func performAttack(
 	// as it resolves any cast (skill_attack.md "One hit"), so its hits run
 	// through the cast's own per-hit resolution (castContext.strike, with the
 	// base attack row): the monster's debuffs (monsterDefence, its block and
-	// parry through monsterStat, applyMonsterTaken), the attacker's buffs and
+	// parry through monsterDefence), the attacker's buffs and
 	// passives (applyBuffDamage, applyGetvDamage on the row's getv keys),
 	// berserk on each hit, the fixed damage kinds, and the running imbue's
 	// add, its states (castContext.apply) and its extra targets (role 1,
@@ -1844,7 +1844,7 @@ func playerEra(ctx context.Context, characterID int64, level int, eq equipment.S
 	if err != nil {
 		return 0
 	}
-	return combat.CharacterRate(level, parry)
+	return statusFX.parryAfterShock(characterID, combat.CharacterRate(level, parry))
 }
 
 // critWithSkill is the critical chance of a blow, before the defender's
@@ -1964,18 +1964,26 @@ func defenderArmor(ctx context.Context, characterID int64, str int, eq equipment
 // (round 880): the float sum, the buffs' param-5 entries, then the states that
 // cut it (statusRuntime.cursedDefenceExact).
 func defenderArmorExact(ctx context.Context, characterID int64, str int, eq equipment.Store, items combat.ItemLookup) (float64, error) {
-	v, err := defenderDefenceExact(ctx, characterID, eq, items, func(it *refdata.Item) (float64, float64, float64) {
+	v, err := defenderArmorBase(ctx, characterID, str, eq, items)
+	return statusFX.cursedDefenceExact(characterID, buffStat(characterID, buff.ParamPhysDefFlat, v), false), err
+}
+
+func defenderArmorBase(ctx context.Context, characterID int64, str int, eq equipment.Store, items combat.ItemLookup) (float64, error) {
+	return defenderDefenceExact(ctx, characterID, eq, items, func(it *refdata.Item) (float64, float64, float64) {
 		return it.PhysDefenseMin, it.PhysDefenseMax, it.PlusIncPhysDef
 	}, durability.ArmourPhysDefenseGroup, durability.ShieldPhysDefenseGroup, str, false)
-	return statusFX.cursedDefenceExact(characterID, buffStat(characterID, buff.ParamPhysDefFlat, v), false), err
 }
 
 // defenderMagicArmorExact is defenderArmorExact's magical twin (param 6).
 func defenderMagicArmorExact(ctx context.Context, characterID int64, intel int, eq equipment.Store, items combat.ItemLookup) (float64, error) {
-	v, err := defenderDefenceExact(ctx, characterID, eq, items, func(it *refdata.Item) (float64, float64, float64) {
+	v, err := defenderMagicArmorBase(ctx, characterID, intel, eq, items)
+	return statusFX.cursedDefenceExact(characterID, buffStat(characterID, buff.ParamMagDefFlat, v), true), err
+}
+
+func defenderMagicArmorBase(ctx context.Context, characterID int64, intel int, eq equipment.Store, items combat.ItemLookup) (float64, error) {
+	return defenderDefenceExact(ctx, characterID, eq, items, func(it *refdata.Item) (float64, float64, float64) {
 		return it.MagDefenseMin, it.MagDefenseMax, it.PlusIncMagDef
 	}, durability.ArmourMagDefenseGroup, durability.ShieldMagDefenseGroup, intel, true)
-	return statusFX.cursedDefenceExact(characterID, buffStat(characterID, buff.ParamMagDefFlat, v), true), err
 }
 
 // defenderDefence is the shared walk behind defenderArmor and its magical
@@ -2362,6 +2370,7 @@ func grantKill(ctx context.Context, d combatDeps, characterID int64, monster com
 		releaseTurn := zerk.Turn(characterID)
 		if gained := zerk.EarnOnKill(characterID, berserk.Kill{
 			KillerLevel: killerLevel, VictimLevel: monster.Level,
+			GainPercent:     min(1000, buffStatInt(characterID, buff.ParamBerserkGain, 0)),
 			VictimIsMonster: true, VictimRarity: monster.Rarity, Source: uint32(monster.ID),
 		}); gained > 0 {
 			// The engine's count is a character-row column, so a gain has

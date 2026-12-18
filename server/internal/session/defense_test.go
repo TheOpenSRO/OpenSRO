@@ -136,7 +136,7 @@ func TestGuardMultiHit(t *testing.T) {
 	hits.add(StrikeHit{Damage: 10})
 	hits.add(StrikeHit{Blocked: true})
 	hits.add(StrikeHit{Damage: 10})
-	got := defendMonster(ctx, sd, z.ariaChar, *m, false, &hits, 20)
+	got, _ := defendMonster(ctx, sd, z.ariaChar, *m, false, &hits, 20)
 	after, _ := d.chars.GetByID(ctx, z.bramChar)
 	if got != 16 || hits.Blows[0].Damage != 8 || hits.Blows[2].Damage != 8 || before.HP-after.HP != 4 {
 		t.Fatalf("two separate 29%% guards: %d, %v, HP lost %d", got, hits.List(), before.HP-after.HP)
@@ -157,7 +157,7 @@ func TestReflectedKillPaysOnce(t *testing.T) {
 	e, _ := d.hub.EntityByCharacterID(z.ariaChar)
 	m := z.monsters.SpawnSpecies("jangan", strikeMangyang, e.Pos.X, e.Pos.Y, e.Pos.Z, 10, 0, 0, 77)
 	for range 2 {
-		got := defendMonster(ctx, sd, z.ariaChar, *m, false, &StrikeHits{}, 10)
+		got, _ := defendMonster(ctx, sd, z.ariaChar, *m, false, &StrikeHits{}, 10)
 		if got != 10 {
 			t.Fatalf("reflection reduced the blow %d", got)
 		}

@@ -84,7 +84,8 @@ func imbueHit(ctx context.Context, d combatDeps, characterID int64, it *imbueTer
 	if !atk.Known() {
 		atk = combat.AttackMagical
 	}
-	base, err := attackerDamageOf(ctx, characterID, str, intel, d.eq, d.items, atk, level, m.Level, combat.MonsterParryRate(m))
+	defender := monsterDefence(m)
+	base, err := attackerDamageOf(ctx, characterID, str, intel, d.eq, d.items, atk, level, m.Level, defender.parry)
 	if err != nil {
 		return 0
 	}
@@ -93,8 +94,9 @@ func imbueHit(ctx context.Context, d combatDeps, characterID int64, it *imbueTer
 	if lo, hi := attValue(it.row, 2), attValue(it.row, 3); hi > 0 {
 		flat = rollDamage(lo, hi)
 	}
-	def := m.Defense - statusFX.monsterDefenceCut(m.ID)
-	blow := resolveBlow(base+flat, float64(m.DefensePercent), def, 0, 0, level, m.Level, characterID, m.ID)
+	def, pct, factor := defender.armour(true, atk)
+	blow := resolveBlow(base+flat, float64(pct), def, 0, 0, level, m.Level, characterID, m.ID)
 	dmg := combat.ApplySkillPercent(blow.Damage, attValue(it.row, 1))
+	dmg = scaleMonsterHit(dmg, factor*defender.taken)
 	return int(math.Round(float64(dmg) * float64(it.scale) / 100))
 }

@@ -189,7 +189,15 @@ func applyGetvDamage(id int64, row *refdata.Skill, dmg int) int {
 // (truncated). The same amount is checked, spent and refunded.
 func passiveSkillCost(id int64, row *refdata.Skill) int {
 	cost := row.ConsumeMP
-	if !row.HasParams() || cost <= 0 {
+	if cost <= 0 {
+		return cost
+	}
+	// READ 0x58d8f0, 0x5830b0 and 0x586700. The Bard's MP dance
+	// changes p141 before the caster's own getv discount. Both truncate.
+	if v, ok := buffTotal(id, buff.ParamSkillMP); ok {
+		cost = int(float64(cost) * max(0, v.Apply(100)) / 100)
+	}
+	if !row.HasParams() {
 		return cost
 	}
 	r := row.Runs()

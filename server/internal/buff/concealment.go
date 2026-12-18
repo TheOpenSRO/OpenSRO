@@ -8,6 +8,8 @@ type Sight struct {
 	Hide, Rank         uint32
 	Detect, DetectRank uint32
 	Reveal, RevealRank uint32
+	// Noise and Harmony only affect an idle monster's scan.
+	CalmMask, CalmLevel uint32
 }
 
 func (s Sight) BodyMode() byte {
@@ -44,6 +46,10 @@ func (b *Books) refreshSightLocked(id int64, bk *book) {
 	var s Sight
 	if bk != nil {
 		for _, r := range bk.records {
+			// READ 0x4ab240 merges active pola records, using the
+			// union of ranks and the highest of their level limits.
+			s.CalmMask |= r.Sight.CalmMask
+			s.CalmLevel = max(s.CalmLevel, r.Sight.CalmLevel)
 			if r.Sight.Hide != 0 {
 				s.Hide, s.Rank = r.Sight.Hide, r.Sight.Rank
 			}

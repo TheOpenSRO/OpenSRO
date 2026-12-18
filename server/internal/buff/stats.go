@@ -16,6 +16,8 @@ package buff
 // 136..139, a missing 'cr'; round 785's read).
 
 import (
+	"slices"
+
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
 )
 
@@ -46,6 +48,8 @@ const (
 	ParamDamageMagA   = 130
 	ParamDamageMagB   = 131
 	ParamBlockByType  = 136 // 136..139, the block bonus by damage type
+	ParamBerserkGain  = 184 // hwir, 0 means no modifier
+	ParamSkillMP      = 141 // remaining cost, base 100
 	ParamHealHP       = 170
 	ParamHealMP       = 171
 	ParamAttackerMult = 178 // 178 physical, 179 magical: x on the attacker's blow
@@ -65,6 +69,15 @@ const (
 // damage-type bit (4 physical, 8 magical) and its axis bit (1, 2) pick one
 // of four consecutive params from base. A mask may name several.
 func typeSelect(base int, mask int32) []int {
+	// The skill parser completes a single axis before the stat writes
+	// (br 0x58774f, dru2 0x588151, odar 0x588c12). In particular,
+	// odar 12 covers both classes of both damage types.
+	switch mask {
+	case 4, 8, 12:
+		mask |= 3
+	case 1, 2, 3:
+		mask |= 12
+	}
 	var out []int
 	for ti, t := range []int32{4, 8} {
 		for ai, a := range []int32{1, 2} {
@@ -127,7 +140,7 @@ func StatContributions(r skillparam.Runs, actionKind, activity int) []Contributi
 	base, pct, mult := skillparam.SlotBase, skillparam.SlotPct, skillparam.SlotMult
 	if v, ok := r.Values("defp"); ok {
 		// p5/p6 slot 0 = v0/v1 (+ the context's +0x34/+0x38, 0 for a
-		// skill's own cast). v2's cap is OPEN and not applied.
+		// skill's own cast). The recipient's cap is applied at engagement.
 		add(ParamPhysDefFlat, base, val(v, 0))
 		add(ParamMagDefFlat, base, val(v, 1))
 	}
@@ -255,6 +268,12 @@ func StatContributions(r skillparam.Runs, actionKind, activity int) []Contributi
 		add(ParamPhysDefFlat, pct, -val(v, 1))
 		add(ParamMagDefFlat, pct, -val(v, 2))
 	}
+	if v, ok := r.Values("hwir"); ok {
+		add(ParamBerserkGain, base, val(v, 0))
+	}
+	if v, ok := r.Values("dcmp"); ok {
+		add(ParamSkillMP, base, -val(v, 0))
+	}
 	if v, ok := r.Values("rhru"); ok {
 		add(ParamHealHP, base, val(v, 0))
 		add(ParamHealMP, base, val(v, 1))
@@ -370,8 +389,36 @@ func (b *Books) refreshStatsLocked(ownerID int64, bk *book) {
 		b.stats.Delete(ownerID)
 		return
 	}
+	out := sumRecords(bk.records, nil)
+	if len(out) == 0 {
+		b.stats.Delete(ownerID)
+		return
+	}
+	b.stats.Store(ownerID, out)
+}
+
+// StatsBeforeStart previews the recipient's active contributions after the
+// recast rule ends displaced records and before Start adds the new one.
+// The caller holds the recipient's buff lock. Do not let recasting a capped
+// blessing count its own prior grant toward the next ceiling.
+func (b *Books) StatsBeforeStart(ownerID int64, spec Spec) map[int]Totals {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	bk := b.books[ownerID]
+	if gateApplies(spec) && bk != nil {
+		if ends, _ := overlapLocked(bk, ownerID, spec); len(ends) != 0 {
+			return sumRecords(bk.records, ends)
+		}
+	}
+	return b.ParamTotals(ownerID)
+}
+
+func sumRecords(records []Record, skip []int) map[int]Totals {
 	out := map[int]Totals{}
-	for _, r := range bk.records {
+	for i, r := range records {
+		if slices.Contains(skip, i) {
+			continue
+		}
 		for _, c := range r.Stats {
 			t, seen := out[c.Param]
 			if !seen {
@@ -389,9 +436,5 @@ func (b *Books) refreshStatsLocked(ownerID int64, bk *book) {
 			out[c.Param] = t
 		}
 	}
-	if len(out) == 0 {
-		b.stats.Delete(ownerID)
-		return
-	}
-	b.stats.Store(ownerID, out)
+	return out
 }

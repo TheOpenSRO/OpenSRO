@@ -28,6 +28,9 @@ p170/100)` / `(1 + p171/100)` (`rhru`).
 
 OpenSRO: `applySupport` heals the instant rows' characters (`supportTargets`: kinds 5, 6, 1, 2 over
 characters, the party from `party.Hub`); the precomputed columns only serve older rows without a heal run.
+Untargeted Division chains with `eshp` select the living party member in range
+with the lowest fraction of HP remaining, including the caster. Compare fractions
+before rounding. A named primary still starts its own chain (0x58c170, 0x58c0e0).
 
 ## Heal over time (action kind 3 with `heal` and `puls`)
 
@@ -77,15 +80,17 @@ dropped silently. The answer (handler 0x80 -> 0x5157f0 -> 0x46f2d0) is matched b
 uid. The "yes" re-tests that the PC is dead. Only the answer and the timeout remove a request; a
 revive or a logout does not.
 
-OpenSRO: a `resu` row's friendly target must be DEAD (every other friendly row's alive); the
-offer is retail's 0x3080 kind 4/8 (the party lane's opcode); "yes" revives in place with the row's
-amounts (`reviveWith` + the row's heal, `sendRevived`). OpenSRO keeps the offer and the party
-invitation in separate tables, so an answer is the **invitation's first** and the offer's only
-when no invitation is pending (the client ignores kinds 4/8, so an answer must never be taken by
-an offer it never drew). An offer lives 30 s (READ above); an expired one is absent. It is also
-cleared when its target revives by any path or logs out. That early clear is OURS and has
-retail's effect: a late "yes" there finds the PC alive and does nothing. **OPEN**: the EXP return (OpenSRO keeps no
-per-death EXP record), the `rmut` buff, the 0.5 factor (`[target+0x30]+0xc == 2`).
+OpenSRO keeps one offer per dead player for 30 seconds. Another cast cannot
+replace it. The client answers the visible party invitation first if present.
+On acceptance the server checks life state, revives in place and returns a
+fraction of the recorded EXP loss. Revival and logout clear stale offers.
+
+Round 998 implements the linked `rmut` buff after healing (0x46cd07–0x46cd37).
+Resolve the same book and rank by code when imported skill IDs changed. Only
+a timed `msch` kind 4 qualifies. The activation and loop use the linked skill’s
+effects. It excludes Berserk and retains the player model. When the buff ends,
+`chcr` and `cmcr` cap current HP and MP against the restored maxima. Neither
+can refill a depleted pool (0x582f97–0x583059). Still open is the 0.5 factor (`[target+0x30]+0xc == 2`).
 
 ## Debuffs on monsters (action kind 3, Target_Required 1, hostile groups)
 

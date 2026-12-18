@@ -204,6 +204,17 @@ func (t *Tracker) SpendIfAtLeast(characterID int64, maxMP, threshold, cost int) 
 	return cur, true
 }
 
+// Drain spends up to cost, atomically. Unlike a cast, Snow Shield can
+// consume the last of a partial pool and pass the shortfall back to HP.
+func (t *Tracker) Drain(characterID int64, maxMP, cost int) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	cur := t.currentLocked(characterID, maxMP)
+	spent := min(cur, max(0, cost))
+	t.current[characterID] = cur - spent
+	return spent
+}
+
 // Restore adds amount back to the pool, never above maxMP, returning the new
 // value. What a mana potion does, and what a regeneration tick does.
 func (t *Tracker) Restore(characterID int64, maxMP, amount int) int {

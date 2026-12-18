@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
@@ -209,13 +210,20 @@ func applySupport(ctx context.Context, d combatDeps, characterID int64, row *ref
 	if !heals && !cures {
 		return -1
 	}
+	v, spread := efrRun(row)
+	chain := spread && v[1] == 6
+	// A Cleric's untargeted division heal picks its primary first.
+	// Chinese chains also carry eshp, but keep the chosen primary.
+	if heals && chain && named == nil && row.Runs().Has("eshp") && (v[5] == 4 || v[5] == 5) {
+		primary := lowestPartyHP(ctx, d, caster, float64(v[2]), v[5]&efrSelf != 0)
+		if primary.CharacterID == 0 {
+			return -1
+		}
+		named = &primary
+	}
 	targets := supportTargets(d.hub, d.parties, row, caster, named, false)
 	bonus := casterHealing(ctx, d, characterID, row)
 	casterHP := -1
-	chain := false
-	if v, ok := efrRun(row); ok && v[1] == 6 {
-		chain = true
-	}
 	for _, t := range targets {
 		if heals {
 			hp, mp := healAmounts(ctx, d, row, t, chain, bonus)
@@ -273,10 +281,15 @@ func (s *statusRuntime) cureCharacter(hub *world.Hub, id int64, rule statuseffec
 		}
 		rand.New(rand.NewSource(damageRollNG.Int63())).Shuffle(len(c), func(i, j int) { c[i], c[j] = c[j], c[i] })
 	})
-	msg := &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: id, Mask: h.Mask(), Levels: h.Levels()}
+	msg := characterStatus(id, h)
+	d, st := s.sdeps, s.stats
 	s.mu.Unlock()
 	if msg.Mask != before {
 		broadcastStatus(hub, "", msg)
+		if (before&^msg.Mask)&statMovingStates != 0 {
+			d.hub = hub
+			pushStats(context.Background(), d, st, id)
+		}
 	}
 }
 
@@ -302,13 +315,14 @@ func rowHasResu(row *refdata.Skill) bool {
 // Round 785 review: an offer lives until its answer, its 30 s, the target's
 // revive by any path, or its logout -- whichever comes first -- and an
 // expired one is absent. The 0x3080 answer is the party invitation's first
-// (handlePartyAnswer; the client ignores kinds 4/8, so a leftover offer must
-// never take an answer meant for an invitation).
+// (handlePartyAnswer; a leftover offer must never take an answer meant
+// for an invitation).
 
 // resurrectOfferTimeout is how long an offer waits for its answer.
 const resurrectOfferTimeout = 30 * time.Second
 
 type resurrectOffer struct {
+	mutation *refdata.Skill
 	casterID int64
 	row      *refdata.Skill
 	expires  time.Time
@@ -333,8 +347,8 @@ func dropResurrectOffer(characterID int64) {
 
 // offerResurrection sends target the offer; false when the row's level cap
 // refuses the target.
-func offerResurrection(ctx context.Context, d combatDeps, casterID int64, row *refdata.Skill, target world.Entity) bool {
-	c, err := d.chars.GetByID(ctx, target.CharacterID)
+func offerResurrection(ctx context.Context, chars character.Store, refs SkillRefStore, casterID int64, row *refdata.Skill, target world.Entity) bool {
+	c, err := chars.GetByID(ctx, target.CharacterID)
 	if err != nil || c == nil || target.Session == nil {
 		return false
 	}
@@ -342,14 +356,22 @@ func offerResurrection(ctx context.Context, d combatDeps, casterID int64, row *r
 		return false
 	}
 	kind := byte(4)
+	var mutation *refdata.Skill
 	if row.Runs().Has("rmut") {
 		kind = 8
+		mutation = resurrectionMutation(ctx, refs, row)
 	}
 	resurrectOffers.Lock()
+	// An answer carries no skill or sender. Keep the first pending
+	// question or a second cast could silently change its type (0x46f420).
+	if old, ok := resurrectOffers.m[target.CharacterID]; ok && time.Now().Before(old.expires) {
+		resurrectOffers.Unlock()
+		return true
+	}
 	resurrectOffers.seq++
 	seq, id := resurrectOffers.seq, target.CharacterID
 	exp := resurrectionExp(deathLossOf(id), int(row.Runs().Value("resu", 1)))
-	resurrectOffers.m[id] = resurrectOffer{casterID: casterID, row: row, expires: time.Now().Add(resurrectOfferTimeout), seq: seq, exp: exp}
+	resurrectOffers.m[id] = resurrectOffer{casterID: casterID, row: row, mutation: mutation, expires: time.Now().Add(resurrectOfferTimeout), seq: seq, exp: exp}
 	resurrectOffers.Unlock()
 	// The timeout frees the entry (a newer offer is left alone).
 	time.AfterFunc(resurrectOfferTimeout, func() {
@@ -434,5 +456,22 @@ func takeResurrection(ctx context.Context, sess *gateway.Session, characterID in
 	}
 	_ = sendRevived(ctx, sess, c, mpNow, RegenDeps{Equipment: d.eq, Items: d.items, Skills: d.skills, Mana: d.mp})
 	tellExpReturned(sess, hub, characterID, ret)
+	if o.mutation != nil {
+		// The answer applies the linked skill to the revived player's
+		// own book after the heal (0x46cd02..0x46cd37).
+		l := buffLock(characterID)
+		l.Lock()
+		if e, ok := hub.EntityByCharacterID(characterID); ok && e.Session == sess && e.Life == world.LifeAlive {
+			zone := zoneOf(hub, characterID)
+			if startCasterBuffLocked(zone, o.mutation, characterID, time.Now()) == startDone {
+				// The revived player never requested a cast. Send only the
+				// activation (ACT_S and sound) after the token carrying ACT_L.
+				// Late observers get just the continuing aura.
+				sendCast(zone, SkillCast{CasterID: characterID, CasterKind: OwnerCharacter, SkillID: o.mutation.ID,
+					CastID: nextCastID(), Phase: CastPhaseAct, TargetType: TargetNone})
+			}
+		}
+		l.Unlock()
+	}
 	return true
 }

@@ -7483,6 +7483,62 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-eighth round — party healing, shields and monster curses
+
+**Cleric.** READ 0x58c170 and 0x58c0e0. Choose a living party member by
+lowest HP fraction within the initial radius of an untargeted Division heal.
+Keep the chosen primary of a targeted chain. READ 0x594f69–0x5950d7 and
+0x59520c–0x59532e. Apply the passive grant before the blessing cap, using
+each recipient stat separately. Exclude any displaced blessing from the cap.
+
+**Revival.** MEASURED all seven numeric links in the imported resurrection
+books had moved. Use the matching timed effect by code and rank. READ
+0x46cd07–0x46cd37 and 0x582f97–0x583059. Acceptance starts the buff after
+the heal. It excludes Berserk and ends with limits on current HP and MP.
+Keep the original body and play the activation and loop. The first five
+ranks last 120 seconds each and the other two last five seconds each.
+
+**Defense.** READ 0x5a13fa–0x5a14d6. Snow Shield redirects each hit after
+guard and party sharing. Truncate the MP cost at 1.5 per point and convert
+any unpaid cost back to damage. READ 0x5950dd–0x5951d2. Bicheon uses
+the equipped shield's physical defense including its enhancement and roll.
+Normalize single-axis absorption, block and damage selectors at application.
+
+**States.** READ 0x5919c0, 0x4a4c60, 0x4ad8e0 and 0x4ae590. Myopia
+scales reach before the body radii. OURS sends the exact percentage as an
+optional status byte since two books share levels. Apply monster curses to
+outgoing and incoming damage, physical and magical defense, resistance and
+parry. Refresh affected character stats on application and removal.
+
+**Other skills.** READ 0x4ab240 and 0x5298c0. Check the Noise and Harmony
+class flags and level ceiling on idle acquisition. Preserve existing threat.
+READ 0x58d8f0, 0x5830b0 and 0x586700. Apply Bard mana savings before
+skill-specific discounts. READ 0x410880. Include the equipped Warlock
+passive in the Berserk orb roll.
+
+**Checks.** Two-character tests cover party heal selection, blessing recasts,
+revival acceptance, refusal and expiry, and the health and mana after a
+series of guarded and unguarded hits. Data checks with synthetic characters
+cover 15 Division, 44 blessing, 7 resurrection, 45 absorption, 56 shield,
+34 Noise and Harmony, 7 mana dance and 12 Myopia ranks. They isolate the
+effects by waiving equipment, cost and cooldown requirements where needed.
+The attack census accepted 1,923 rows. The client checks bow and skill
+reach during Myopia and after a cure. The attack fixture restores its
+passive source so the next test cannot inherit its defense bonus.
+
+**Open.** Monsters still share one base armor value for the two defense
+calculations. The modifiers are separate. Rogue disguise capture and hunting
+effects remain under review.
+
+Performance against 2d419b64 at 1280×720, Forward+, one 30,000-frame
+run per build and site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.02 → 1.02 | 8352 → 8033 | 2707 → 2636 | 4 → 5 |
+| Reeds | 0.90 → 0.87 | 6041 → 6073 | 1392 → 1400 | 2 → 2 |
+| Region crossing | 1.08 → 1.22 | 8775 → 8699 | 2608 → 2586 | 6 → 6 |
+
 ## Nine-hundred-and-ninety-seventh round — Skill gates, monster threat and pet combat
 
 READ — A cast with both weapon bytes unused skips the durability check.

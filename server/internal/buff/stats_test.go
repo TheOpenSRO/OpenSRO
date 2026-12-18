@@ -53,3 +53,24 @@ func TestParamTotals(t *testing.T) {
 		t.Fatal("an ended buff still counts")
 	}
 }
+
+func TestAbsorptionMaskDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		mask int32
+		bits int
+	}{
+		{0, 0}, {4, 3}, {8, 12}, {12, 15}, {1, 5}, {2, 10}, {3, 15}, {5, 1}, {6, 2}, {9, 4}, {10, 8}, {15, 15},
+	} {
+		cs := StatContributions(runsOf(code("odar", tc.mask, 25)), 3, 2)
+		got := 0
+		for _, c := range cs {
+			if c.Param < ParamDefenderMult || c.Param > ParamDefenderMult+3 || c.Value != -25 {
+				t.Fatalf("mask %d: %+v", tc.mask, c)
+			}
+			got |= 1 << (c.Param - ParamDefenderMult)
+		}
+		if got != tc.bits {
+			t.Errorf("odar %d wrote %04b, want %04b", tc.mask, got, tc.bits)
+		}
+	}
+}

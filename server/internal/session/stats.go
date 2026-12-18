@@ -320,7 +320,7 @@ func characterRates(ctx context.Context, level int, characterID int64, eq equipm
 	if pct := statusFX.hitRatePercent(characterID); pct != 0 {
 		weaponRate *= 1 + float64(pct)/100
 	}
-	return int(combat.CharacterRate(level, weaponRate)), int(combat.CharacterRate(level, era)), nil
+	return int(combat.CharacterRate(level, weaponRate)), int(statusFX.parryAfterShock(characterID, combat.CharacterRate(level, era))), nil
 }
 
 // buildCharacterStats fills a CharacterStatsResult for owned from every

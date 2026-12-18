@@ -710,15 +710,15 @@ func BonusOf(characterID int64) Bonus {
 	bonusMu.RLock()
 	live := liveBonus
 	bonusMu.RUnlock()
-	b := gearBonusOf(characterID)
+	b := GearBonusOf(characterID)
 	if live != nil && characterID != 0 {
 		b = b.add(live(characterID))
 	}
 	return b
 }
 
-// gearBonusOf is the cached part of BonusOf.
-func gearBonusOf(characterID int64) Bonus {
+// GearBonusOf is the cached equipment component of BonusOf, without live buffs.
+func GearBonusOf(characterID int64) Bonus {
 	bonusMu.RLock()
 	b, ok := bonusCache[characterID]
 	src, gen, epoch := bonusSource, bonusGen[characterID], bonusEpoch
@@ -807,8 +807,8 @@ type Store interface {
 	RespawnHP(ctx context.Context, characterID int64) error
 
 	// Heal raises characterID's HP by amount, never above maxHP, returning
-	// the resulting HP. Used by consumables; a non-positive amount is a
-	// no-op that still reports the current HP.
+	// the resulting HP. Used by consumables; a non-positive amount only clamps HP
+	// to the supplied maximum.
 	Heal(ctx context.Context, characterID int64, amount, maxHP int) (int, error)
 
 	// SetLeveling writes characterID's level, current-level exp progress,

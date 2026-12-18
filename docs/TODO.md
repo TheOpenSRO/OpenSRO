@@ -309,8 +309,11 @@ Find all the effects this applies to and what exact times they trigger."
 - [x] **Weapon-scaled heals and drain** (`mwhh`, `mwmh`, `mwhs`) and resurrection EXP return.
 - [x] **Recovery aura**. The group aura picks the lowest HP percentage each pulse.
       Direct and periodic pure damage (`pdmg`) also resolve.
-- [ ] **Remaining effects** include the chain heal's lowest-HP choice, the
-      `rmut` transformation after resurrection and the `defp` cap.
+- [x] **Cleric effects** (round 998). Untargeted chain heals start with the lowest
+      HP percentage. Resurrection applies the linked timed buff. Blessing caps use
+      the recipient’s defense, strength and intelligence.
+- [ ] **Rogue disguise and hunting**. Verify the remaining `mcap`, `hitm` and
+      `hntp` effects against their callers before marking them complete.
 - [x] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
       (skillhit.go: a blocked hit is kind 2, 0 damage); `performAttack` (the combat lane) keeps it.
       DONE: `performAttack` resolves its hits through `castContext.strike` (round 785's review),

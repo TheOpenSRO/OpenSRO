@@ -565,6 +565,7 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	// computes it once a cast before its target loop (READ s:0x58e5f0), and
 	// shared by the wall and the target.
 	critChance := monsterCritChance(monster, skill, playerEvadeCrit(ctx, characterID, eq))
+	dealt := statusFX.monsterDealtFactor(monster.ID)
 	var wallCrit bool
 	if buffBooks.HoldsWall(characterID) {
 		hit, ok := buffBooks.HitWall(characterID, monsterBlowType(ctx, monster, skill), func(w buff.Wall) int {
@@ -572,7 +573,7 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 				critChance, 0,
 				monster.Level, playerLevel, monster.ID, characterID)
 			wallCrit = b.Critical
-			return areaShare(b.Damage, share)
+			return areaShare(scaleMonsterHit(b.Damage, dealt), share)
 		})
 		if ok {
 			out.wall = WallInfo{Absorbed: hit.Absorbed, Broke: hit.Broke, Critical: wallCrit,
@@ -606,7 +607,7 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	incoming := counter.Damage
 	// Use the same damage type as the defence calculation above.
 	if !counter.Blocked {
-		incoming = areaShare(applyPlayerTaken(characterID, magical, incoming), share)
+		incoming = areaShare(applyPlayerTakenFrom(characterID, magical, incoming, dealt, at), share)
 	}
 	out.critical = counter.Critical
 	out.blocked = counter.Blocked
@@ -624,7 +625,7 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 				monster.Level, playerLevel, monster.ID, characterID)
 			d := b.Damage
 			if !b.Blocked {
-				d = areaShare(applyPlayerTaken(characterID, magical, d), share)
+				d = areaShare(applyPlayerTakenFrom(characterID, magical, d, dealt, at), share)
 			}
 			incoming += d
 			out.critical = out.critical || b.Critical
@@ -648,8 +649,9 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 		out.hp, out.damage = hp, incoming
 		return out, nil
 	}
+	var drained bool
 	if incoming > 0 {
-		incoming = defendMonster(ctx, deps, characterID, monster, magical, &out.hits, incoming)
+		incoming, drained = defendMonster(ctx, deps, characterID, monster, magical, &out.hits, incoming)
 	}
 	// The counterattack wears the defender's gear: a blocked hit the
 	// shield, any other hit one armour piece.
@@ -671,6 +673,13 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 		return monsterStrikeOutcome{}, fmt.Errorf("combat: applying counterattack: %w", err)
 	}
 	out.damage = incoming
+	if drained && hp > 0 {
+		var stats RegenDeps
+		if d, ok := skillDeps(); ok && d.chars == deps.chars {
+			stats.Skills = d.skills
+		}
+		pushStats(ctx, deps, stats, characterID)
+	}
 	if incoming > 0 {
 		metrics.Damage("player", "monster", incoming)
 	}

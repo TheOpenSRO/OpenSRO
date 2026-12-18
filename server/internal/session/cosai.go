@@ -705,17 +705,19 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 	if hgp < cos.HGPLow {
 		base /= 2
 	}
-	flat, pct := monsterDefence(m)
+	defender := monsterDefence(m)
+	at := combat.AttackType(sk.AttType)
+	flat, pct, factor := defender.armour(!at.IsPhysical(), at)
 	// Round 894: the monster blocks the pet's blow as it blocks a player's
 	// (monsterBlockChance: p10 and the bonus by the blow's type, through its
 	// book; a COS publishes no evade-block, INFERRED as a monster's), and
 	// the pet's critical takes its skill's 'cr', physical blows only.
 	crit := 0
-	if sk.ID == 0 || combat.AttackType(sk.AttType).IsPhysical() {
+	if sk.ID == 0 || at.IsPhysical() {
 		crit = critWithSkill(row.Critical(), sk.CritAdd, sk.CritPct)
 	}
-	blow := resolveBlow(base, float64(pct), flat, crit, monsterBlockChance(m, combat.AttackType(sk.AttType), monsterEvasion), level, m.Level, int64(o.uid), m.ID)
-	dmg := blow.Damage
+	blow := resolveBlow(base, float64(pct), flat, crit, monsterBlockChance(m, at, monsterEvasion), level, m.Level, int64(o.uid), m.ID)
+	dmg := scaleMonsterHit(blow.Damage, factor*defender.taken)
 	if dmg <= 0 {
 		return
 	}

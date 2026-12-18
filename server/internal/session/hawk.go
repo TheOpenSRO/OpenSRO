@@ -182,11 +182,12 @@ func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target in
 	}
 	dmg, fixed := combat.FixedDamagePerHit(combat.KindEventMob, m.CodeName)
 	if !fixed {
-		flat, pct := monsterDefence(m)
-		stats := monsterBooks.ParamTotals(target)
-		phys := hawkDefence{flat, float64(pct), stats[buff.ParamDefenderMult].Factor()}
-		mag := hawkDefence{flat, float64(pct), stats[buff.ParamDefenderMult+2].Factor()}
-		dmg = hawkDamage(ref, phys, mag, 1)
+		defender := monsterDefence(m)
+		flat, pct, factor := defender.armour(false, combat.AttackClassA)
+		phys := hawkDefence{flat, float64(pct), factor}
+		flat, pct, factor = defender.armour(true, combat.AttackClassA)
+		mag := hawkDefence{flat, float64(pct), factor}
+		dmg = hawkDamage(ref, phys, mag, defender.taken)
 	}
 	hit := ActionHit{Kind: HitKindDamage, Flags: HitFlagNormal, Damage: uint32(dmg)}
 	if dmg >= m.HP {

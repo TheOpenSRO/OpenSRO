@@ -38,6 +38,15 @@ package statuseffect
 // strictly more than this many ms.
 const DrainIntervalMs = 2000
 
+// ParryRate applies the abnormal scale to the whole rate, separately
+// from equipment and buff percentages. See ElectricShockParryPercent.
+func (h *Holder) ParryRate(rate float64) float64 {
+	if r := h.recs[SlotElectricShock]; r != nil {
+		return rate * float64(r.ParryPercent) / ParryPercentNeutral
+	}
+	return rate
+}
+
 // HitRatePercent is the percent entry darkness adds to the owner's attack
 // rate (param 11): -value[3], 0 without one.
 func (h *Holder) HitRatePercent() int {

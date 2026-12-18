@@ -11141,13 +11141,20 @@ func _replay_character_states() -> void:
 	for id in NetClient.character_states:
 		_on_object_status(NetClient.character_states[id])
 
+## Apply Myopia to the skill or weapon and its passive bonus before
+## adding the two bodies' radii, matching the server's reach check.
+func _own_effective_range(skill_range: int, weapon_range: int, bonus: int) -> float:
+	var key := _fx_owner_key(_own_id(), SkillNet.OWNER_CHARACTER)
+	var states: Dictionary = _abnormal_states.get(key, {})
+	return CombatNet.effective_range(skill_range, weapon_range, bonus) * float(100 - int(states.get("myopia", 0))) / 100.0
+
 func _on_object_status(st: StatusNet.ObjectStatus) -> void:
 	var key := _fx_owner_key(st.owner_id, st.owner_kind)
 	var old_mask := int((_abnormal_states.get(key, {}) as Dictionary).get("mask", 0))
 	if st.mask == 0:
 		_abnormal_states.erase(key)
 	else:
-		_abnormal_states[key] = {"mask": st.mask, "levels": st.levels}
+		_abnormal_states[key] = {"mask": st.mask, "levels": st.levels, "myopia": st.myopia_percent}
 	var labels := PackedStringArray()
 	for bit in StatusNet.drawn_bits(st.mask):
 		labels.append(StatusNet.label(bit))
@@ -16062,7 +16069,7 @@ func _pvp_band(kind: int, id: int, skill_id: int) -> Vector2:
 		var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
 		if row != null:
 			target_bc = int(row.bc)
-	return CombatNet.approach_band(caster_bc, target_bc, CombatNet.effective_range(
+	return CombatNet.approach_band(caster_bc, target_bc, _own_effective_range(
 		int(skill.get("range", 0)), _equipped_weapon_range(), int(skill.get("range_bonus", 0))), _requires_down(skill_id))
 
 ## Attacks a player or a COS: walks into reach, then sends the plain swing
@@ -16441,7 +16448,7 @@ func _friend_band(skill_id: int) -> Dictionary:
 	var body_code: String = _player_body if _player_body != "" else String(GENDER_BODY_CODE[DEFAULT_GENDER])
 	var caster_bc := int(_bc_radius_by_code.get(body_code, CombatNet.PLAYER_BC_RADIUS))
 	return {"band": CombatNet.approach_band(caster_bc, CombatNet.PLAYER_BC_RADIUS,
-		CombatNet.effective_range(int(skill["range"]), _equipped_weapon_range(), int(skill.get("range_bonus", 0))))}
+		_own_effective_range(int(skill["range"]), _equipped_weapon_range(), int(skill.get("range_bonus", 0))))}
 
 ## Casts a friendly skill at a selected player (round 622): walks into the
 ## skill's reach first when the player is out of it -- the skill tick's
@@ -17269,7 +17276,7 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 	var caster_bc := int(_bc_radius_by_code.get(body_code, CombatNet.PLAYER_BC_RADIUS))
 	var weapon_range := _equipped_weapon_range()
 	return {"band": CombatNet.approach_band(caster_bc, int(_bc_radius_by_code[species]),
-		CombatNet.effective_range(skill_range, weapon_range, range_bonus), _requires_down(skill_id))}
+		_own_effective_range(skill_range, weapon_range, range_bonus), _requires_down(skill_id))}
 
 ## The weapon in hand's Range (itemdata col 94, ItemTableReader.Item.attack_range),
 ## as session/keepup.go's equippedWeaponRange reads it: 0 with no weapon, and 0

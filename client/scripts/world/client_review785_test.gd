@@ -54,6 +54,7 @@ func _initialize() -> void:
 			_net.set("current_character_name", "Aria")
 			world.call("_sync_own_id")
 			_setup_player(world)
+			_test_myopia(world)
 			_test_other_slide(world)
 			_test_slide_limit(world)
 			_test_ghost_walk_recovery(world)
@@ -874,3 +875,17 @@ func _test_dungeon_signs(world: Node) -> void:
 	world.set("_dungeon", null)
 	world.set("_hud_minimap", null)
 	mm.free()
+
+func _test_myopia(world: Node) -> void:
+	var data := PackedByteArray([0,0,0,0,0,0,0,0,0,0,0,4,0,4,0,0,9])
+	data.encode_u64(1, OWN)
+	var st := StatusNet.decode_object_status(data)
+	_check(st.myopia_percent == 0, "older status packets have no range penalty")
+	data.append(53)
+	st = StatusNet.decode_object_status(data)
+	world.call("_on_object_status", st)
+	_check(world.call("_own_effective_range", 0, 180, 20) == 94.0, "Myopia includes the bow passive")
+	_check(world.call("_own_effective_range", 100, 180, 0) == 47.0, "Myopia uses the skill reach")
+	st.mask = 0
+	world.call("_on_object_status", st)
+	_check(world.call("_own_effective_range", 0, 180, 20) == 200.0, "cure restores reach")

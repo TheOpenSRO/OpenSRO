@@ -7,6 +7,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
@@ -55,13 +56,16 @@ type protectedShare struct {
 }
 
 type response struct {
-	owner             world.Entity
-	reflect           []int32
-	reflected         int
-	stun              *refdata.Skill
-	physical, magical protectedShare
-	divide            int
-	party             []protectedShare
+	owner              world.Entity
+	reflect            []int32
+	reflected          int
+	stun               *refdata.Skill
+	physical, magical  protectedShare
+	divide             int
+	party              []protectedShare
+	snowPercent, maxMP int
+	mana               *mana.Tracker
+	drained            bool
 }
 
 // READ 0x5889f6: the parser expands selectors that specify only
@@ -113,6 +117,11 @@ func defenseFor(ctx context.Context, d combatDeps, id int64, from world.Position
 			continue
 		}
 		r := row.Runs()
+		if pct := int(r.Value("dgmp", 0)); pct > 0 && d.mp != nil && d.chars != nil {
+			if c, err := d.chars.GetByID(ctx, id); err == nil && c != nil {
+				v.snowPercent, v.maxMP, v.mana = min(pct, 100), c.MaxMP(), d.mp
+			}
+		}
 		if m, yes := r.Values("dmgr"); yes {
 			v.reflect = m
 		}
@@ -192,6 +201,18 @@ func (v *response) hit(amount int, magical bool) int {
 			amount = keep
 		}
 	}
+	// READ 0x5a13fa..0x5a14d6. After guard and party division,
+	// Snow Shield converts damage to MP at 1.5 (0xb45d78). Truncate
+	// both the cost and the unpaid part converted back to damage.
+	if v.snowPercent > 0 {
+		absorbed := amount * v.snowPercent / 100
+		cost := absorbed * 3 / 2
+		if cost > 0 {
+			spent := v.mana.Drain(v.owner.CharacterID, v.maxMP, cost)
+			v.drained = v.drained || spent > 0
+			amount = amount - absorbed + (cost-spent)*2/3
+		}
+	}
 	return amount
 }
 
@@ -227,7 +248,7 @@ func pcTarget(e world.Entity) pvpTarget {
 	return pvpTarget{kind: PvPTargetCharacter, uid: uint32(e.CharacterID), char: e.CharacterID, owner: e}
 }
 
-func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, striker uint32, target pvpTarget, hits []pvpHit) {
+func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, striker uint32, target pvpTarget, hits []pvpHit) bool {
 	// The owner takes battle credit for a pet, but the pet itself
 	// determines range and receives any return.
 	source := pcTarget(attacker)
@@ -239,7 +260,7 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 	}
 	v := defenseFor(ctx, d, target.char, pvpTargetPos(source, time.Now()), &attacker)
 	if v.owner.CharacterID == 0 {
-		return
+		return false
 	}
 	struck := false
 	for i, h := range hits {
@@ -250,7 +271,7 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 		hits[i].damage = v.hit(h.damage, h.magical)
 	}
 	if !struck {
-		return
+		return false
 	}
 	v.settleShares(func(member world.Entity, amount int) bool {
 		settlePvP(ctx, d, attacker, striker, pcTarget(member), []pvpHit{{damage: amount, independent: true}})
@@ -265,11 +286,12 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 		sd := strikeDeps{chars: d.chars, hub: d.hub, eq: d.eq, items: d.items, mp: d.mp, potions: d.potions}
 		statusFX.applyStateToPlayer(ctx, sd, target.char, false, v.stun.ID, v.stun.StatusParams, attacker.CharacterID, v.stun)
 	}
+	return v.drained
 }
 
-func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monster, magical bool, hits *StrikeHits, total int) int {
+func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monster, magical bool, hits *StrikeHits, total int) (int, bool) {
 	if sd.hub == nil {
-		return total
+		return total, false
 	}
 	var d combatDeps
 	if sd.retaliation != nil {
@@ -278,7 +300,7 @@ func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monste
 	d.hub, d.chars, d.eq, d.items, d.mp, d.potions = sd.hub, sd.chars, sd.eq, sd.items, sd.mp, sd.potions
 	v := defenseFor(ctx, d, id, world.Position{X: m.X, Y: m.Y, Z: m.Z}, nil)
 	if v.owner.CharacterID == 0 {
-		return total
+		return total, false
 	}
 	// Account for every hit, including any beyond the wire block's cap.
 	rest := total
@@ -321,7 +343,7 @@ func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monste
 			statusFX.applyToMonster(d, id, v.stun, m.ID, time.Now())
 		}
 	}
-	return final + unpaid
+	return final + unpaid, v.drained
 }
 
 func returnToMonster(ctx context.Context, d combatDeps, id, monsterID int64, damage int) {

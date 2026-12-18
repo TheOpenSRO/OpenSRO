@@ -1609,7 +1609,7 @@ func (a *monsterAI) acquire(b *brain) bool {
 					continue
 				}
 				// Round 786: not an untouchable player (FUN_00540de0, READ).
-				if _, no := a.untouchable[e.CharacterID]; no || concealedFromMob(b.m, e.CharacterID) {
+				if _, no := a.untouchable[e.CharacterID]; no || concealedFromMob(b.m, e.CharacterID) || quietForMob(b.m, e.CharacterID) {
 					continue
 				}
 				// Round 802: an NPC thief or hunter scans by job
@@ -1757,7 +1757,8 @@ func (a *monsterAI) battleTick(b *brain) {
 	// exactly 10, the rule's own hole, so stop = reach = 10 and it is in
 	// reach at int(dist) <= 12; a Yeoha that drew MSKILL_CH_YEOHA_ATTACK03
 	// (range 100) is in reach from 100 + 11 + 4 + 2 units and walks nowhere.
-	stop, reach := combat.ApproachBand(b.m.BCRadius, combat.PlayerBCRadius, combat.EffectiveRange(sk.Range, 0))
+	skillRange := statusFX.monsterRange(b.id, combat.EffectiveRange(sk.Range, 0))
+	stop, reach := combat.ApproachBand(b.m.BCRadius, combat.PlayerBCRadius, skillRange)
 	if b.backingOff {
 		if b.m.Moving {
 			return

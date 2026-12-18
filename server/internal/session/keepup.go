@@ -322,9 +322,9 @@ func equippedWeaponRange(ctx context.Context, characterID int64, eq equipment.St
 // weapon's Range, with the +2 slack. The separation is taken in the ground
 // plane; the engine's is the same region-aware distance every other test
 // uses, and both stand on the ground.
-func keepUpInReach(attacker world.Position, m combat.Monster, weaponRange int) bool {
+func keepUpInReach(attacker world.Position, m combat.Monster, weaponRange float64) bool {
 	dist := math.Hypot(attacker.X-m.X, attacker.Z-m.Z)
-	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius, combat.EffectiveRange(0, weaponRange))
+	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius, weaponRange)
 	return combat.InReach(dist, reach)
 }
 
@@ -414,7 +414,7 @@ func armKeepUp(
 		if !ok || attacker.Zone != m.Zone || attacker.Life == world.LifeDead {
 			return 0, false
 		}
-		if !keepUpInReach(attacker.Pos, m, equippedWeaponRange(ctx, characterID, deps.eq, deps.items)) {
+		if !keepUpInReach(attacker.Pos, m, statusFX.playerRange(characterID, float64(equippedWeaponRange(ctx, characterID, deps.eq, deps.items)))) {
 			// The engine would walk here. See the package comment. The
 			// monster AI's trace names the end (round 537): with the AI on,
 			// a keep-up that ends this way releases the monster it held.
@@ -558,7 +558,7 @@ func firstSwingInReach(
 		// answer than "too far away".
 		return true
 	}
-	weaponRange := equippedWeaponRange(ctx, characterID, eq, items)
+	weaponRange := statusFX.playerRange(characterID, float64(equippedWeaponRange(ctx, characterID, eq, items)))
 	if keepUpInReach(attacker.Pos, m, weaponRange) {
 		return true
 	}
@@ -566,7 +566,7 @@ func firstSwingInReach(
 	// can tell a monster the client drew elsewhere from a player the server
 	// holds elsewhere.
 	if rt := monsterAIRuntime.Load(); rt != nil {
-		_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius, combat.EffectiveRange(0, weaponRange))
+		_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius, weaponRange)
 		rt.tracef("reach: %d refused on monster %d: attacker (%.1f,%.1f) monster (%.1f,%.1f)%s dist %.1f reach %d+%d",
 			characterID, target, attacker.Pos.X, attacker.Pos.Z, m.X, m.Z,
 			map[bool]string{true: " walking", false: ""}[m.Moving],
@@ -630,6 +630,6 @@ func castInReach(
 	}
 	dist := math.Hypot(attacker.Pos.X-m.X, attacker.Pos.Z-m.Z)
 	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius,
-		combat.EffectiveRange(skillRange, equippedWeaponRange(ctx, characterID, eq, items)))
+		statusFX.playerRange(characterID, combat.EffectiveRange(skillRange, equippedWeaponRange(ctx, characterID, eq, items))))
 	return combat.InReach(dist, reach)
 }

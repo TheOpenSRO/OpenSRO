@@ -78,10 +78,8 @@ const (
 	// 8% -- a much higher target earns no bonus; only a much lower one
 	// decays, 0.25% per level past a five-level gap, to a 0.25% floor.
 	//
-	// Param 184 (registry: default 0, max 1000, no tag recovered) is the
-	// engine's own gain modifier; OpenSRO publishes no source for it, so it
-	// is 0 here and the branch is inert -- carried as Kill.GainPercent so a
-	// buff that sets it can reach it. The rarity values are characterdata
+	// Param 184 (default 0, max 1000) is the engine's own gain modifier.
+	// The Warlock's hwir passive supplies it. Rarity values are characterdata
 	// column 15's (0 normal, 1 champion, 3/8 unique, 4 giant, 5 titan, 6
 	// elite), the same field combat.Monster.Rarity carries.
 	GainBasePercent      = 8.0
@@ -264,8 +262,7 @@ type Kill struct {
 	// read when VictimIsMonster.
 	VictimRarity int
 	// GainPercent is the killer's param 184, the engine's own modifier
-	// (chance = chance * GainPercent / 100 when non-zero). OpenSRO has no
-	// source for it yet; pass 0.
+	// (chance = chance * GainPercent / 100 when non-zero).
 	GainPercent int
 	// Source is the victim's uid (round 860): the 0x304E kind 4 a gain
 	// sends names it (the killing blow's AddHwanCount, s:0x593b97), so the

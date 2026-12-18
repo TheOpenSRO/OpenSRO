@@ -6,7 +6,7 @@ learn cost, the base attacks, and every chain link they reach -- 2,944 China, 3,
 (MEASURED). Counts are rows carrying the code at least once (statistics; no row is reproduced).
 Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows locally).
 
-## Mechanics through round 997
+## Mechanics through round 998
 
 | mechanic | codes (rows CH+EU) | before round 785 | now |
 |---|---|---|---|
@@ -24,7 +24,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | debuffs on monsters | kind-3 hostile Target_Required 1 rows: 170 learnable (MEASURED) | not started | records on the monster (ownerKind 1), their stats in the blow, the linked blow each `puls` |
 | heals | `heal` 304 | flat self / one target | + `efr` party and chain heals, heal over time |
 | cures | `curl`/`curt`/`rcur` 67 | none | Holder.Cure, broadcast |
-| resurrection | `resu` 52 | none | the 0x3080 offer and the revive |
+| resurrection | `resu` 52 | none | the 0x3080 offer, revive, EXP recovery and linked buff |
 | hate | `tant` 293, `tnt2` 548 | none | per-hit threat, weapon terms, retargeting and damage-free taunts |
 | HP drain | `lfst` 43 | a plain blow | the drain formula; the caster heals |
 | abnormal states | 23 codes | done (round 659) | statusBits in the hit record |
@@ -36,7 +36,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 
 | code | CH | EU | status |
 |---|---:|---:|---|
-| `getv` | 2027 | 2016 | done: MAAT gates the mastery scale; round 985 adds school multipliers, DGAT, DGHR/E2AH accuracy, HLRU and mana costs. Other keys remain open |
+| `getv` | 2027 | 2016 | mastery, damage, accuracy, recovery, range, cost and buff passives. Some keys remain open |
 | `att` | 2028 | 1501 | done: per target, per hit (skillhit.go); the imbue's value[4] add |
 | `efr` | 823 | 1057 | done: kinds 1/2/3/4/6 at monsters, 5/6/1/2 over characters for heals and cures; kind 7 (monster casters) open |
 | `mc` | 91 | 1489 | done: every hit its own blow and its own hit record |
@@ -50,7 +50,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `heal` | 122 | 182 | single, party and chain healing, including periodic recovery |
 | `tant` | 116 | 177 | per-hit threat with the caster modifier |
 | `lnks` | 15 | 269 | linked skills, recast limits and defensive links |
-| `defp` | 159 | 98 | done: p5/p6 flat (the v2 cap open) |
+| `defp` | 159 | 98 | flat physical and magical defense with individual blessing caps |
 | `kb` | 84 | 169 | done: hit kind 5, kb[1] units, 2 s hold |
 | `fb` | 193 | 48 | done (round 659) |
 | `st` | 83 | 153 | done (round 659) |
@@ -69,15 +69,15 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `ko` | 68 | 43 | done: hit kind 4, 20 units, (KO_RecoverTime + ActionDuration) + 0.5 s hold |
 | `dru` | 42 | 67 | done: p128..131 on a skill's hit |
 | `mwhh` | 0 | 106 | weapon-scaled HP recovery |
-| `skc` | 0 | 95 | part: the category end (round 636); direct hits break concealment where flagged |
+| `skc` | 0 | 95 | category end and flagged direct hit concealment breaks |
 | `cr` | 83 | 10 | done: a passive's p12; an attack row's crit term |
 | `reqc` | 57 | 34 | bit 1 requires knockdown, bit 32 requires music |
 | `hr` | 79 | 8 | done: p11 |
 | `ovl2` | 0 | 80 | done (round 636) |
 | `efta` | 0 | 73 | done: the spawn's creator byte (646) |
 | `pdmg` | 0 | 71 | direct and periodic pure damage |
-| `real` | 2 | 66 | open (state immunity tokens) |
-| `reat` | 2 | 66 | part: written (p145..150), the status lane reads none |
+| `real` | 2 | 66 | immunity records checked on application |
+| `reat` | 2 | 66 | flat elemental resistance |
 | `curl` | 40 | 27 | done: Holder.Cure |
 | `curt` | 40 | 27 | done: Holder.Cure |
 | `rcur` | 40 | 27 | done: Holder.Cure |
@@ -86,36 +86,36 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `ps` | 0 | 64 | done (round 659) |
 | `reqn` | 0 | 64 | done (2026-09-16) |
 | `pw` | 55 | 0 | done (round 640) |
-| `resu` | 28 | 24 | done: the 0x3080 offer and the revive; the EXP return open |
+| `resu` | 28 | 24 | revive in place with HP, MP and partial EXP recovery |
 | `hide` | 0 | 47 | server visibility and owner presentation |
-| `eshp` | 18 | 27 | part: the chain's lowest-HP pick open; the group aura picks the lowest HP percentage |
+| `eshp` | 18 | 27 | lowest HP percentage for untargeted party chains and recovery pulses |
 | `mwmh` | 0 | 44 | weapon-scaled MP recovery |
 | `ds` | 0 | 43 | done (round 659) |
-| `lfst` | 0 | 43 | open (HP drain) |
+| `lfst` | 0 | 43 | drain and caster recovery |
 | `mwhs` | 0 | 43 | weapon-scaled drain bonus |
 | `er` | 41 | 0 | done: p9 |
 | `rt` | 0 | 41 | done (round 659) |
 | `hste` | 27 | 11 | done (round 616) |
-| `odar` | 3 | 35 | done: p174..177 multiplier |
+| `odar` | 3 | 35 | physical and magical absorption by distance class |
 | `dttp` | 18 | 18 | detection and recast rules |
 | `cssr` | 23 | 11 | done (round 659) |
-| `pola` | 24 | 10 | open |
+| `pola` | 24 | 10 | level and monster class limits for idle aggression |
 | `pmdp` | 0 | 32 | done: p5/p6 percent |
 | `csit` | 22 | 9 | done (round 659) |
 | `pmhp` | 0 | 31 | done: p3 debuff |
 | `hpi` | 12 | 17 | done: p3 |
-| `dgmp` | 28 | 0 | open |
-| `spda` | 28 | 0 | open |
+| `dgmp` | 28 | 0 | Snow Shield spends mana per hit after guard and division |
+| `spda` | 28 | 0 | convert shield defense into physical attack |
 | `scls` | 0 | 27 | class 1 supplies music to Bard dances |
 | `dtnt` | 0 | 26 | flat and percentage reduction for the caster or selected ally |
 | `lkdr` | 0 | 26 | physical and magical guards |
 | `mwdt` | 0 | 26 | magical weapon threat reduction per target |
 | `pwtt` | 0 | 26 | physical weapon threat per hit |
-| `dmgt` | 0 | 25 | open |
+| `dmgt` | 0 | 25 | HP and MP recovery from damage |
 | `trap` | 0 | 25 | trigger, target limit and shared falloff |
-| `irgc` | 24 | 0 | part: written (p25/26); regeneration reads none |
+| `irgc` | 24 | 0 | HP and MP regeneration |
 | `summ` | 24 | 0 | Pacheon hawks with their own attack clock |
-| `bgra` | 23 | 0 | part: written (p27..32) |
+| `bgra` | 23 | 0 | percentage elemental resistance before flat resistance |
 | `cspd` | 6 | 15 | done (round 659) |
 | `dmgr` | 0 | 21 | active and passive damage reflection |
 | `tel3` | 0 | 21 | done: the sprint to the target |
@@ -129,8 +129,8 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `se` | 0 | 14 | done (round 659) |
 | `cshp` | 0 | 12 | done (round 659) |
 | `lkag` | 0 | 12 | threat transfer without kill credit |
-| `msch` | 0 | 12 | sit gate, Berserk exclusion and Rogue disguise |
-| `my` | 0 | 12 | done (round 659) |
+| `msch` | 0 | 12 | sit gate, Berserk exclusion, disguise and resurrection state |
+| `my` | 0 | 12 | reduce attack and cast range before adding body radii |
 | `terd` | 12 | 0 | done: p9 debuff |
 | `hst2` | 0 | 11 | done (round 616) |
 | `mpi` | 11 | 0 | done: p4 |
@@ -141,13 +141,13 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `dcri` | 0 | 9 | done: p57 |
 | `dn` | 9 | 0 | done (round 659) |
 | `dtt` | 0 | 9 | done: the recast rule and personal detection |
-| `inti` | 0 | 9 | done: p2 |
-| `stri` | 0 | 9 | done: p1 |
+| `inti` | 0 | 9 | intelligence with a recipient stat cap |
+| `stri` | 0 | 9 | strength with a recipient stat cap |
 | `thrd` | 9 | 0 | done: p11 debuff |
 | `rhru` | 0 | 8 | done: p170/171 |
-| `dcmp` | 0 | 7 | open |
+| `dcmp` | 0 | 7 | party mana discount before skill-specific reductions |
 | `hitm` | 0 | 7 | open |
 | `hntp` | 0 | 7 | open |
-| `rmut` | 0 | 7 | kind 8 offer, transformation open |
+| `rmut` | 0 | 7 | kind 8 offer, timed resurrection buff and end limits |
 | `tel2` | 0 | 7 | done: Teleport |
-| `hwir` | 0 | 4 | open |
+| `hwir` | 0 | 4 | weapon-dependent Berserk orb chance |

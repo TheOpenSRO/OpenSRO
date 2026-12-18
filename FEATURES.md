@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.757** and changes on `dev`, updated 2026-12-18.
+Client **v0.1.758** and changes on `dev`, updated 2026-12-18.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -171,8 +171,8 @@ Build a Chinese or European character with skill points.
 | Skill window | ✅ Supported | Retail layout with weapon/force tabs, mastery tabs and practice box |
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
-| Chinese masteries | ✅ Supported | Learn all seven masteries. Dash with Ghost Walk and click ahead to keep moving after the pause. Summon a Pacheon hawk to boost accuracy or attack your target. |
-| European masteries | 🟡 Partial | Taunt enemies, share damage, lower an ally’s aggro or dance to a Bard’s music. Pet interactions are partially supported. |
+| Chinese masteries | ✅ Supported | Learn all seven masteries. Dash with Ghost Walk and click ahead to keep moving after the pause. Summon a Pacheon hawk or use Snow Shield to absorb damage with MP. |
+| European masteries | 🟡 Partial | Taunt enemies, share damage or dance to a Bard’s music. Clerics can chain heals and revive allies with temporary protection. Some pet interactions are still missing. |
 | Skill tooltips | ✅ Supported | Retail blue tooltip window |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See cooldowns count down on your hotbars and in the skill window. |

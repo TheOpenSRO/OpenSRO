@@ -90,6 +90,7 @@ type r785World struct {
 }
 
 func startR785World(t *testing.T, extra ...*refdata.Skill) *r785World {
+	forgetR786Passives(t)
 	t.Helper()
 	ctx := context.Background()
 	accounts := account.NewMemStore()

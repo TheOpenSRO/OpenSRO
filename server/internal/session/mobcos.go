@@ -155,10 +155,7 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) bool {
 			row.Block(), job.m.Level, row.Level, job.m.ID, job.target)
 		out.critical, out.blocked = blow.Critical, blow.Blocked
 		if !blow.Blocked {
-			out.damage = blow.Damage
-			if out.damage < 1 {
-				out.damage = 1
-			}
+			out.damage = scaleMonsterHit(max(1, blow.Damage), statusFX.monsterDealtFactor(job.m.ID))
 		}
 	}
 	if out.damage > 0 {

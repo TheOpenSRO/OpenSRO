@@ -138,15 +138,16 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	}
 	out := targetOutcome{before: m, blocked: true, ok: true}
 	bonus := combat.SkillLevelPenalty(c.terms.damageBonus, c.level, m.Level)
-	def, defPct := monsterDefence(m)
+	defender := monsterDefence(m)
 	// The monster's own block and parry through its debuffs (p10, p9 on its
 	// book: Water Cancel's 'terd', ...); the block with the bonus the
 	// blow's type selects (round 894, monsterBlockChance).
 	blockChance := monsterBlockChance(m, c.terms.attackType, playerEvadeBlock(c.ctx, c.casterID, d.eq))
-	parry := float64(monsterStat(m.ID, buff.ParamParry, int(combat.MonsterParryRate(m))))
+	parry := defender.parry
 	c.kindIn.TargetCodeName = m.CodeName
 	perHitFixed, fixed := combat.FixedDamagePerHit(combat.SelectDamageKind(c.kindIn), m.CodeName)
 	magical := c.terms.attackType.IsMagical() && !c.terms.attackType.IsPhysical()
+	def, defPct, factor := defender.armour(magical, c.terms.attackType)
 	daPct, hasDa := c.rowValue("da", 0)
 	atcaMask, hasAtca := c.rowValue("atca", 0)
 	atcaPct, _ := c.rowValue("atca", 1)
@@ -202,7 +203,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 				// Round 838: against a unique (class 3) the attacker's
 				// 'umdu' percent joins them (applyBuffDamageVs).
 				dmg = applyBuffDamageVs(c.casterID, magical, m.Rarity == combat.RarityUnique, dmg)
-				dmg = applyMonsterTaken(m.ID, magical, dmg)
+				dmg = scaleMonsterHit(dmg, factor*defender.taken)
 				if c.d.zerk != nil && c.terms.damagePercent != combat.SkillPercentZero {
 					dmg = c.d.zerk.Boost(c.casterID, dmg)
 				}
@@ -591,37 +592,49 @@ func announceOutcomes(ctx context.Context, d combatDeps, sess *gateway.Session, 
 	return nil
 }
 
-// monsterDefence is a monster's flat and percent defence with its debuffs
-// (params 5 and 7 on its own book, monsterbuffs.go) and bleeding's cut.
-func monsterDefence(m combat.Monster) (flat, pct int) {
-	flat = m.Defense - statusFX.monsterDefenceCut(m.ID)
-	pct = m.DefensePercent
-	all := monsterBooks.ParamTotals(m.ID)
-	if t, ok := all[buff.ParamPhysDefFlat]; ok {
-		flat = int(math.Round(t.Apply(float64(flat))))
-	}
-	if t, ok := all[buff.ParamPhysDefPct]; ok {
-		pct = int(math.Round(t.Apply(float64(pct))))
-	}
-	return flat, pct
+// A monster has one base armour value in combat.Monster. Keep its
+// modifiers separate for physical and magical damage. The same snapshot
+// feeds all hits, including the two components of a hawk strike.
+type monsterDefender struct {
+	base, pct, bleed, decay, weakness int
+	parry, taken                      float64
+	stats                             map[int]buff.Totals
 }
 
-// applyMonsterTaken is the target's damage-taken multiplier, p174 (physical)
-// or p176 (magical), its debuffs' 'odar' (READ: the defender's 174..177).
-func applyMonsterTaken(id int64, magical bool, dmg int) int {
-	p := buff.ParamDefenderMult
-	if magical {
-		p += 2
+func monsterDefence(m combat.Monster) monsterDefender {
+	stats := monsterBooks.ParamTotals(m.ID)
+	d := monsterDefender{base: m.Defense, pct: m.DefensePercent, stats: stats,
+		parry: stats[buff.ParamParry].Apply(combat.MonsterParryRate(m)), taken: 1}
+	statusFX.mu.Lock()
+	if h := statusFX.mobs[m.ID]; h != nil {
+		d.bleed = h.DefenceCut()
+		d.decay, d.weakness = h.CurseCut(false), h.CurseCut(true)
+		d.parry = h.ParryRate(d.parry)
+		d.taken = h.TakenFactor()
 	}
-	t, ok := monsterBooks.ParamTotals(id)[p]
-	if !ok || dmg <= 0 {
+	statusFX.mu.Unlock()
+	return d
+}
+
+// READ: Decay and Weakness use params 5 and 6 respectively. As for
+// characters the cut is capped at 70% after bleeding. The book's
+// absorption (174..177) is separate from Dissociation (180/181).
+func (d monsterDefender) armour(magical bool, attack combat.AttackType) (flat, pct int, factor float64) {
+	p, curse := 0, d.decay
+	if magical {
+		p, curse = 1, d.weakness
+	}
+	raw := d.stats[buff.ParamPhysDefFlat+p].Apply(float64(d.base))
+	flat = int(math.Round(defenceAfterCurses(raw, d.bleed, curse)))
+	pct = int(math.Round(d.stats[buff.ParamPhysDefPct+p].Apply(float64(d.pct))))
+	return flat, pct, d.stats[absorptionParam(magical, attack)].Factor()
+}
+
+func scaleMonsterHit(dmg int, factor float64) int {
+	if dmg <= 0 || factor == 1 {
 		return dmg
 	}
-	out := int(float64(dmg) * t.Factor())
-	if out < 1 {
-		out = 1
-	}
-	return out
+	return max(1, int(float64(dmg)*factor))
 }
 
 // lfstDamage is Formula_SkillDamageCappedByHP (0x40f750, READ): D =
