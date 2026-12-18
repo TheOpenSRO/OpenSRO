@@ -307,12 +307,24 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		moveRefused(who, "malformed", "bytes", len(data))
 		return nil // a kind other than 0 or 1 is refused
 	}
+	// A request sent exactly at expiry can arrive slightly early due to
+	// jitter. Wait at most 25 ms on this connection before sampling the
+	// character's position and life. No hub or character lock is held.
+	left := ghostWalkRemaining(sess, time.Now())
+	if left > 0 && left <= 25*time.Millisecond {
+		time.Sleep(left)
+		left = 0
+	}
 	e, ok := hub.EntityBySession(sess.ID())
 	if !ok || e.Life == world.LifeDead {
 		if ok {
 			moveRefused(who, "dead", "x", e.Pos.X, "z", e.Pos.Z)
 		}
 		return nil
+	}
+	if left > 0 {
+		moveRefused(who, "ghost_walk")
+		return sess.Send(&proto.Packet{Opcode: OpMovementStop, Data: encodeMoveStop(e)})
 	}
 	// Round 800: a movement request cancels a pending suit change
 	// (GObjPC::FUN_004b0ea0 s:0x4b0fe4 -> FUN_004e0c60(PC, 0)).
@@ -519,6 +531,9 @@ func handleMovementStopRequest(sess *gateway.Session, p *proto.Packet, hub *worl
 
 // arrowStop is a stop request's body (u16 angle) for sess's character.
 func arrowStop(sess *gateway.Session, data []byte, hub *world.Hub) error {
+	if ghostWalkRemaining(sess, time.Now()) > 0 {
+		return nil
+	}
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
 	if len(data) < 2 {
@@ -562,6 +577,9 @@ func handleMovementTurnRequest(sess *gateway.Session, p *proto.Packet, hub *worl
 
 // arrowTurn is a turn request's body (u16 angle) for sess's character.
 func arrowTurn(sess *gateway.Session, data []byte, hub *world.Hub) error {
+	if ghostWalkRemaining(sess, time.Now()) > 0 {
+		return nil
+	}
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
 	if len(data) < 2 {

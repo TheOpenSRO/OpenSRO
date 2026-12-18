@@ -2151,6 +2151,11 @@ func handleMove(sess *gateway.Session, p *proto.Packet, hub *world.Hub, chars ch
 	if deadBySession(hub, sess) {
 		return nil
 	}
+	// During Ghost Walk the skill already placed the character. Even a
+	// legacy position flagged as a relocation cannot replace that landing.
+	if ghostWalkRemaining(sess, time.Now()) > 0 {
+		return nil
+	}
 	// Round 860 (scrollhold.go): held by the scroll state, a walked position
 	// or a stop is refused and the mover told where it stands; a placement
 	// (relocated) passes, as the server named it.

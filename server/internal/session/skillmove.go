@@ -6,11 +6,29 @@ package session
 
 import (
 	"math"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
+
+// Ghost Walk shares the original client's movement timer (+0x48,
+// 0x81c572 -> 0x9eb130). OURS: enforce it on the session, counting from
+// request receipt, so the slide and server processing consume the window.
+// Only a successful 'tele' arms it. A new session has no previous deadline.
+const ghostWalkUntil = "movement.ghostWalkUntil"
+const ghostWalkWindow = 500 * time.Millisecond
+
+func ghostWalkRemaining(sess *gateway.Session, now time.Time) time.Duration {
+	v, ok := sess.Get(ghostWalkUntil)
+	if !ok {
+		return 0
+	}
+	until, _ := v.(time.Time)
+	return max(0, until.Sub(now))
+}
 
 // groundMove is the move a 'tele' or 'tel2' row makes toward a ground point:
 // its distance limit (value[1], world units) and the action flag it sets

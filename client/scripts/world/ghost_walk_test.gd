@@ -287,6 +287,9 @@ func _clear_in_flight() -> void:
 
 ## Picks `point` with Ghost Walk from `from`; returns the point sent, or null.
 func _ghost_cast(world: Node, from: Vector3, point: Vector3) -> Variant:
+	# Each geometry case is a separate cast. The fixture disables physics,
+	# so tick the previous request to its movement deadline explicitly.
+	world.call("_step_ghost_walk", world.get("_ghost_walk_until_ms"), false)
 	var player: Node3D = world.get("player")
 	player.global_position = from
 	world.set("_nav_footing_pos", Vector3.INF)
@@ -307,6 +310,10 @@ func _test_world_landing(world: Node) -> void:
 	_check(sent != null and sent.x == WALL_X - 1.0 and sent.z == 200.0,
 		"a pick behind a wall lands at the wall, truncated to (99, 200) (sent %s)" % str(sent))
 	_check(sent != null and is_equal_approx(sent.y, TERRAIN_Y), "at the ground's height, 10 (sent y %s)" % (str(sent.y) if sent != null else "-"))
+	var early := _fresh_socket()
+	world.call("_cast_skill", 114, "SKILL_CH_LIGHTNING_GYEONGGONG_B_01")
+	_check(_ground_sends(early).is_empty(), "a second key press during recovery sends no ground cast")
+	_clear_in_flight()
 	# Open ground, within reach: the point itself, on the ground (not the 40
 	# the pick came back with).
 	sent = _ghost_cast(world, from, Vector3(50, 40, 120))

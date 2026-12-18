@@ -390,7 +390,8 @@ func TestGhostWalkClampsToTele1(t *testing.T) {
 			if math.Abs(now.Pos.X-float64(mv.X)) > 1e-3 || math.Abs(now.Pos.Z-float64(mv.Z)) > 1e-3 {
 				t.Fatalf("the hub holds %+v, the move said %+v", now.Pos, mv)
 			}
-			// Put her back for the next case.
+			// Independent cast for the next distance, outside the move gate.
+			e.Session.Set(ghostWalkUntil, time.Time{})
 			w.hub.Relocate(e.Session, from, world.MoveRelocate, 0)
 		})
 	}
@@ -934,4 +935,50 @@ func TestGMSpeedPrunedOnLogout(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("the multiplier outlived the logout")
+}
+
+// Exercise a cast and immediate movement through the real connection. The
+// synthetic row has no reuse delay, so the movement gate is tested alone.
+func TestGhostWalkMovementWindow(t *testing.T) {
+	w := startBuffWorld(t)
+	e, _ := w.hub.EntityByCharacterID(w.aria)
+	req := &UseSkillRequest{SkillID: skGhostWalkB1, TargetType: TargetGround, HasTargetType: true, X: float32(e.Pos.X + 50), Y: float32(e.Pos.Y), Z: float32(e.Pos.Z)}
+	before := time.Now()
+	if ar := w.cast(t, req); ar.Error != "" {
+		t.Fatal(ar.Error)
+	}
+	w.expect(t, OpSkillMove)
+	v, _ := e.Session.Get(ghostWalkUntil)
+	until, ok := v.(time.Time)
+	if !ok || until.Before(before.Add(500*time.Millisecond)) || until.After(time.Now().Add(500*time.Millisecond)) {
+		t.Fatalf("unexpected deadline %v", v)
+	}
+	if ghostWalkRemaining(e.Session, until.Add(-time.Millisecond)) != time.Millisecond || ghostWalkRemaining(e.Session, until) != 0 {
+		t.Fatal("deadline boundary")
+	}
+	landed, _ := w.hub.EntityByCharacterID(w.aria)
+	walk := clickTo(landed.Pos.X+80, landed.Pos.Y, landed.Pos.Z)
+	w.write(t, OpMove, (&MoveRequest{X: req.X + 10, Y: req.Y, Z: req.Z, Relocated: true}).Encode())
+	w.write(t, OpMovementTurnRequest, []byte{0x80, 0x41})
+	w.write(t, OpMovementStopRequest, []byte{0x80, 0x42})
+	for _, data := range [][]byte{walk, {0, 1, 0, 0}} {
+		w.write(t, proto.OpMovementRequest, data)
+		w.expect(t, OpMovementStop)
+	}
+	if ar := w.cast(t, req); ar.Error != silentRefusal {
+		t.Fatalf("second ground cast during movement hold: %+v", ar)
+	}
+	if now, _ := w.hub.EntityByCharacterID(w.aria); now.Move != nil || now.Pos != landed.Pos || now.Heading != landed.Heading {
+		t.Fatal("left the landing during the movement hold")
+	}
+	if ar := w.cast(t, &UseSkillRequest{SkillID: skGrassWalkA1}); ar.Error != "" {
+		t.Fatalf("unrelated cast blocked: %v", ar.Error)
+	}
+	// Simulate a slightly early arrival. The leg must not start early.
+	time.Sleep(time.Until(until) - 15*time.Millisecond)
+	w.write(t, proto.OpMovementRequest, walk)
+	w.expect(t, proto.OpMovementResponse)
+	if moved, _ := w.hub.EntityByCharacterID(w.aria); moved.Move == nil || moved.Move.Start.Before(until) {
+		t.Fatal("the queued movement must start at or after expiry")
+	}
 }

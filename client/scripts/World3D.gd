@@ -15457,6 +15457,8 @@ func _send_self_cast(skill_id: int, basic_code: String, target_type: int, point:
 	var monster_field := 0
 	if target_type == SkillNet.TARGET_NONE and _last_attack_target > 0:
 		monster_field = _last_attack_target
+	if target_type == SkillNet.TARGET_GROUND and _skill_move_speed(skill_id) > 0.0:
+		_begin_ghost_walk(Time.get_ticks_msec())
 	NetClient.use_skill(NetClient.current_character_name, skill_id, monster_field, target_type, point)
 
 ## Casts a 'tele' / 'tel2' row (Ghost Walk, the Europe Teleports) at the point
@@ -15472,6 +15474,8 @@ func _send_self_cast(skill_id: int, basic_code: String, target_type: int, point:
 ## navmesh, as before (the server has none), and the point it settles on is
 ## sent.
 func _cast_at_cursor(skill_id: int, basic_code: String) -> void:
+	if _ghost_walk_until_ms != 0:
+		return
 	if _player_dead:
 		print("World3D: skill %d while dead -- not sent" % skill_id)
 		return
@@ -16068,6 +16072,7 @@ func _pvp_band(kind: int, id: int, skill_id: int) -> Vector2:
 ## Attacks a player or a COS: walks into reach, then sends the plain swing
 ## (skill 0) or the cast.
 func _attack_pvp(kind: int, id: int, skill_id: int = 0, basic_code: String = "", retries: int = 0) -> void:
+	_ghost_walk_click = Vector3.INF
 	# Round 894: not while knocked down (PlayerKnock).
 	if _knock_holds("an attack on %d" % id):
 		return
@@ -16417,6 +16422,7 @@ func _friend_band(skill_id: int) -> Dictionary:
 ## phase 1 walk (MoveTowardObject), done here because OpenSRO's server does
 ## not walk players, as for a monster (_attack_monster) -- then sends it.
 func _cast_on_character(skill_id: int, basic_code: String, character_id: int) -> void:
+	_ghost_walk_click = Vector3.INF
 	# Round 894: not while knocked down (PlayerKnock).
 	if _knock_holds("skill %d at %d" % [skill_id, character_id]):
 		return
@@ -17133,6 +17139,7 @@ var _ground_landing: GhostWalk.Landing = null
 ## the catalog does not know, no archive at all -- the request goes out at once
 ## and the server judges the distance, as before; the log says which.
 func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = "") -> void:
+	_ghost_walk_click = Vector3.INF
 	# Round 894: not while knocked down (PlayerKnock).
 	if _knock_holds("an attack on monster %d" % monster_id):
 		return
@@ -17440,7 +17447,7 @@ func _rewalk_after_keepup_refusal(result: CombatNet.AttackResult) -> bool:
 ## on every OpMove (session/world.go), so a move sent after the attack would
 ## end the swings it had just started.
 func _flush_position() -> void:
-	if not NetClient.is_connected_to_server():
+	if _ghost_walk_until_ms != 0 or not NetClient.is_connected_to_server():
 		return
 	# Not while seated (round 607): the server would take it as walking off
 	# and stand the character. A seated body has not moved, so a swing from
@@ -25352,6 +25359,8 @@ func _physics_step(delta: float) -> void:
 	# moves.
 	var locked := typing or _player_dead or _motion_locked() or seated_walk or (_has_move_target and _wall_root() != 0) \
 		or _own_slide_active() or _scroll_hold()
+	if _ghost_walk_until_ms != 0:
+		_step_ghost_walk(Time.get_ticks_msec(), locked)
 	if locked:
 		_has_move_target = false
 		_pending_attack = {}
@@ -25361,17 +25370,22 @@ func _physics_step(delta: float) -> void:
 	if _scroll_hold():
 		_pending_pvp = {}
 		_pending_pickup_id = -1
+	# Hold movement only. An attack in reach can still fire, while an
+	# approach waits until the same instant as a ground click.
+	var recovering := _ghost_walk_until_ms != 0
+	if recovering:
+		_has_move_target = false
 	# A talk approach's arrival (round 701): the walk ended last tick.
-	_step_talk_approach(locked)
+	_step_talk_approach(locked or recovering)
 	# Round 832: the trace's walker, every 100 ms.
-	_step_trace(locked)
+	_step_trace(locked or recovering)
 	# The QA walk (round 808): held while seated or in the transition, as a
 	# click's walk is.
-	var qa_walking := _qa_walk != "" and not _player_dead and not _sit.sitting and not _motion_locked()
+	var qa_walking := _qa_walk != "" and not recovering and not _player_dead and not _sit.sitting and not _motion_locked()
 	var pp := Time.get_ticks_usec() if FrameSplit.on else 0
 	# Round 653's follow-up: an approach whose move a wall ended is re-issued
 	# here on the next tick (_step_move_order).
-	if _has_move_target or not _pending_attack.is_empty() or not _pending_friend_cast.is_empty():
+	if not recovering and (_has_move_target or not _pending_attack.is_empty() or not _pending_friend_cast.is_empty()):
 		_step_move_order(delta)
 	elif qa_walking:
 		# OPENSRO_QA_WALK: walk on a fixed world heading (its own path; no
@@ -25511,7 +25525,7 @@ func _physics_step(delta: float) -> void:
 	# knockback, a skill's move) -- the server has it at the slide's end
 	# already, and a placement from half way (MEASURED: a knockback's, put
 	# back 17 units short) moved it there.
-	if not _sit.sitting and not _motion_locked() and not _own_slide_active():
+	if not _sit.sitting and not _motion_locked() and not _own_slide_active() and not recovering:
 		_sync_move_order()
 		# Round 832: a trace's walk asks for the run after its 0x7021, as the
 		# server's walker posts 0x704f [03] after its move (0x4b0490).
@@ -32118,7 +32132,7 @@ func _move_by_pick_ray(from: Vector3, dir: Vector3, space: PhysicsDirectSpaceSta
 ## A walk to `point` as retail's destination record sends it: FUN_009ec570's
 ## tail and FUN_009ec6b0's (the talk approach, round 701) both store the point
 ## and run the click filter FUN_009ec240. The caller has placed the ring.
-## Returns "walk" or "ignore" (the filter sent nothing).
+## Returns "walk", "queued" during Ghost Walk, "stand" or "ignore".
 func _issue_walk(point: Vector3) -> String:
 	# Round 808: no walk is ordered from the seat (_stand_instead; the click
 	# paths stop before this, the QA click does not).
@@ -32126,6 +32140,9 @@ func _issue_walk(point: Vector3) -> String:
 		return "stand"
 	if _own_move_blocked():
 		return "ignore"
+	if _ghost_walk_until_ms != 0:
+		_ghost_walk_click = point
+		return "queued"
 	# Round 904: a walk ordered while the logout countdown runs cancels it
 	# first (c:0x78f9be: 0x7006, then the move -- MEASURED in that order).
 	if NetClient.logout.counting():
@@ -32261,6 +32278,8 @@ func _own_move_blocked() -> bool:
 ## started -- "keep" -- when the player is moving and the heading is within 5
 ## degrees of its facing (FUN_0078f8d0, READ; SkyRun.click_rule).
 func _start_heading_run(dir: Vector3) -> String:
+	if _ghost_walk_until_ms != 0:
+		return "ignore"
 	if _stand_instead("a heading run"):
 		return "stand"
 	if _own_move_blocked():
@@ -32360,6 +32379,28 @@ var _turn_sent := NAN
 var _arrow_resend_ms := -1.0
 var _move_send_block_ms := 0.0
 
+## Ghost Walk uses the navigation record's +0x48 timer. The ground sender
+## starts it after requesting the cast (0x81c561..0x81c572, FUN_009eb130).
+## Use elapsed time from the request, including latency and the slide, even
+## across delayed physics frames. Neither the reply nor arrival restarts it.
+var _ghost_walk_until_ms := 0
+var _ghost_walk_click := Vector3.INF
+
+func _begin_ghost_walk(now_ms: int) -> void:
+	_ghost_walk_until_ms = now_ms + int(MOVE_SEND_BLOCK_MS)
+	_ghost_walk_click = Vector3.INF
+
+## FUN_009ec570 overwrites one destination. FUN_009ec240 leaves it
+## pending while blocked and FUN_009ec380 retries it as the timer expires.
+func _step_ghost_walk(now_ms: int, locked: bool) -> void:
+	if now_ms < _ghost_walk_until_ms or _own_slide_active():
+		return
+	_ghost_walk_until_ms = 0
+	var point := _ghost_walk_click
+	_ghost_walk_click = Vector3.INF
+	if point != Vector3.INF and not locked and not _sit.sitting and _wall_root() == 0:
+		_issue_walk(point)
+
 ## A new world entry, a zone change, a death: no turn held, nothing sent yet.
 func _arrow_reset() -> void:
 	_turn_keys = 0
@@ -32367,6 +32408,8 @@ func _arrow_reset() -> void:
 	_turn_sent = NAN
 	_arrow_resend_ms = -1.0
 	_move_send_block_ms = 0.0
+	_ghost_walk_until_ms = 0
+	_ghost_walk_click = Vector3.INF
 	_arrow_wait = ""
 	_arrow_stop_superseded = false
 	_own_settle = Vector3.INF
@@ -32401,7 +32444,7 @@ func _arrow_facing() -> float:
 ## or getting up, acting, picking up; the +0x48 block).
 func _arrow_send_allowed() -> bool:
 	# Round 860: and not while the scroll holds (_scroll_hold).
-	return not _player_dead and not _sit.sitting and not _motion_locked() and _move_send_block_ms <= 0.0 \
+	return not _player_dead and not _sit.sitting and not _motion_locked() and _move_send_block_ms <= 0.0 and _ghost_walk_until_ms == 0 \
 		and _player_pickup_clip == null and not _scroll_hold() and NetClient.is_connected_to_server()
 
 ## Round 846: the Up key's stop. READ (sro_client.exe): the press only sends

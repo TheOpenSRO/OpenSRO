@@ -391,6 +391,9 @@ func _clear_in_flight() -> void:
 		_net.set("_attack_types_in_flight", [] as Array[int])
 
 func _ghost_cast(world: Node, from: Vector3, point: Vector3) -> Array:
+	# Each geometry case is a separate cast. The fixture disables physics,
+	# so tick the previous request to its movement deadline explicitly.
+	world.call("_step_ghost_walk", world.get("_ghost_walk_until_ms"), false)
 	var player: Node3D = world.get("player")
 	player.global_position = from
 	world.set("_nav_footing_pos", Vector3.INF)

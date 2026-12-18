@@ -7483,6 +7483,59 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-second round — Ghost Walk and the next step
+
+READ — The ground skill path in FUN_0081ba10 calls FUN_009ec660 at
+0x81c561 and FUN_009eb130 at 0x81c572 on the same navigation record.
+The latter writes 500 to +0x48. FUN_009ec570 stores one destination
+and sets +0x1c. FUN_009ec240 leaves it pending while +0x48 is nonzero.
+FUN_009ec380 subtracts each frame's milliseconds, saturates at zero
+and retries the pending point in that same update. The heading, stop
+and turn senders check +0x48 too. The 2,000 ms timer in FUN_00a51320
+belongs to the skill decoration. Its slot 5 callback ends the decoration.
+FUN_00a50f70 ends a held WAIT on arrival without rearming navigation.
+
+MEASURED — The 19 Ghost Walk rows have zero preparation, casting
+and action duration, with reaches from 100 to 245 units. At 500 units/s
+on level ground those limits give 200 and 490 ms of travel. Before
+network and frame time that leaves 300 and 10 ms respectively.
+
+OURS — Arm the deadline at the local Ghost Walk request. The slide
+finishes even if its reply came late. A queued click goes through the
+normal destination filter once both conditions hold. Death and zone
+entry discard it. Direct attacks and buffs keep their own rules.
+The server mirrors the 500 ms window from receipt on a successful
+ground slide. It refuses early movement, position claims and further
+ground casts. A move order that reaches the server up to 25 ms early
+due to jitter waits out the difference. This enforcement is ours.
+Neither Sprint Assault nor the European Teleport starts this hold.
+
+MEASURED — A headless Godot scene with a synthetic skill row used
+the self-cast sender, injected movement replies, the real slide and
+a queued click. At 50, 100, 210 and 245 units the landing pauses
+were 414, 303, 83 and 0 ms. The first walk orders became eligible
+520, 517, 511 and 504 ms after the request, respectively. With 76 ms
+of simulated reply delay the 100 and 245 unit moves resumed at 517
+and 580 ms. The latter finished its slide with no extra wait. These
+are local physics ticks, not measurements of a live network session.
+
+MEASURED — All 480 client suites passed after advancing the disabled
+physics clock between independent landing fixtures. The server built,
+session vet passed and 111 Go packages passed tests. Focused race
+tests covered early movement, stop, turn, relocation, a second ground
+cast, a self buff and the first legal leg.
+
+Performance against 9ccba7b8 at 1280×720, Forward+, 30,000 frames per
+run. The initial Jangan measurement flagged entry (8,635 → 9,645 ms)
+and freeze (2,773 → 3,557 ms). The table uses the median of three
+paired runs there and one pair at each other site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.06 → 1.07 | 8666 → 8809 | 2883 → 2902 | 4 → 5 |
+| Reeds | 0.93 → 0.93 | 6401 → 6413 | 1476 → 1494 | 2 → 2 |
+| Region crossing | 1.21 → 1.22 | 9085 → 9211 | 2765 → 2807 | 6 → 6 |
+
 ## Nine-hundred-and-ninety-first round — Sprint Assault and Ghost Walk
 
 READ — The cast dispatchers keep the most recent effect row at +0x17c.

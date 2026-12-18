@@ -648,9 +648,20 @@ float `0xde4800`):
 So a spin in place reaches the server in 45° steps at the key repeats and exactly at the release
 (the user's "the server picks it up only a fraction of the time, or when it stops").
 
-**The block.** `FUN_009eb130` sets `+0x48 = 500` from the attack/skill sender (`0x791f96`,
-`0x7920c5`) and near `0x81c5b0`; the record's update counts it down. INFERRED: no `0x7021` /
-`0x7023` / `0x7024` for 500 ms after an action request.
+**The block (READ, round 992).** `FUN_009eb130` writes 500 to the navigation
+record's `+0x48` from the attack sender and from the skill sender. For a
+ground skill such as Ghost Walk the call at `0x81c561` dispatches the point
+through `FUN_009ec660`. The call at `0x81c572` arms that same record's
+timer. `FUN_009ebd10`, `FUN_009eb6e0` and `FUN_009eb470` check it before
+sending `0x7021`, `0x7023` or `0x7024`. A ground click during that window
+overwrites the point (`FUN_009ec570`). The filter `FUN_009ec240` returns
+with the pending flag at `+0x1c` still set. Each frame `FUN_009ec380`
+decrements the timer in milliseconds, clamps at zero and retries that point.
+
+OpenSRO applies this to Ghost Walk at the request. The walk also waits for
+any remaining slide. The server checks the same interval from receipt
+on successful Ghost Walk casts (OURS). The regular skill reuse timer
+is separate.
 
 **Riding.** The two go out as `0x70C5 {u32 COS uid, u8 3 | 4, u16 angle}` (READ client side).
 

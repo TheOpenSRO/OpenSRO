@@ -56,6 +56,7 @@ func _initialize() -> void:
 			_setup_player(world)
 			_test_other_slide(world)
 			_test_slide_limit(world)
+			_test_ghost_walk_recovery(world)
 			_test_sprint_trail(world)
 			_test_remote_sprint(world)
 			_test_attack_overlap(world)
@@ -335,6 +336,47 @@ func _test_slide_limit(world: Node) -> void:
 	_check(n == 0, "and leaves no afterimage for ground it never covered (got %d)" % n)
 	world.call("_end_deco", pinned, "test")
 	pinned.free()
+
+## The 500 ms gate begins on the ground request. Advance its clock and
+## the actual slide independently to include latency without sleeping.
+func _test_ghost_walk_recovery(world: Node) -> void:
+	var player: Node3D = world.get("player")
+	var original := player.global_transform
+	var last := Vector3(350, 0, 0)
+	_check(world.get("_ghost_walk_until_ms") == 0, "another player's slide never gates this player")
+	var before := Time.get_ticks_msec()
+	world.call("_send_self_cast", 114, "TEST_GHOST_A_01", SkillNet.TARGET_GROUND, Vector3(100, 0, 0))
+	var until := int(world.get("_ghost_walk_until_ms"))
+	_check(until >= before + 500 and until <= Time.get_ticks_msec() + 500, "ground request starts a 500 ms gate")
+	world.set("_fx_self_cast", {})
+	for distance in [100, 245]:
+		player.global_position = Vector3.ZERO
+		world.call("_begin_ghost_walk", 1000)
+		var to := Vector3(distance, 0, 0)
+		world.call("_start_skill_slide", player, to, 500.0, 20.0, "Ghost Walk", Callable(), 114)
+		_check(world.call("_issue_walk", Vector3(300, 0, 0)) == "queued", "click saved in flight")
+		world.call("_tick_skill_slides", 0.2)
+		world.call("_step_ghost_walk", 1200, false)
+		_check(world.call("_issue_walk", last) == "queued", "latest ground click replaces the first")
+		_check(world.call("_start_heading_run", Vector3.RIGHT) == "ignore", "no early heading run")
+		world.call("_step_ghost_walk", 1499, false)
+		_check(not world.get("_has_move_target"), "no movement at 499 ms")
+		world.call("_step_ghost_walk", 1500, false)
+		if distance == 245:
+			_check(not world.get("_has_move_target"), "a late slide keeps its remaining travel")
+			world.call("_tick_skill_slides", 0.30)
+			world.call("_step_ghost_walk", 1550, false)
+		_check(player.global_position == to and world.get("_has_move_target") and world.get("_move_target") == last,
+			"walk from landing as soon as both timer and slide end")
+		_check(world.get("_ghost_walk_click") == Vector3.INF, "click consumed once")
+		world.set("_has_move_target", false)
+		world.set("_player_move_order", false)
+	world.call("_begin_ghost_walk", 2000)
+	world.call("_issue_walk", last)
+	world.call("_arrow_reset")
+	_check(world.get("_ghost_walk_click") == Vector3.INF and world.get("_ghost_walk_until_ms") == 0,
+		"death or zone reset discards the destination and timer")
+	player.global_transform = original
 
 ## A SHOT-only move leaves the row's stationary particle, never a second
 ## body. A later bare hit marker replaces that row, and a short dash must

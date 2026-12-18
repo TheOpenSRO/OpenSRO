@@ -697,6 +697,7 @@ func useSkillHandler(
 			return nil
 		}
 
+		requestedAt := time.Now()
 		req, err := DecodeUseSkillRequest(p.Data)
 		if err != nil {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "malformed request"}).Encode()})
@@ -1116,6 +1117,9 @@ func useSkillHandler(
 		var groundDest world.Position
 		var groundAction *ActionBlock
 		if isGround {
+			if ghostWalkRemaining(sess, requestedAt) > 0 {
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: silentRefusal}).Encode()})
+			}
 			if req.Target() != TargetGround || !movesCaster || !castRow.TargetLand {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: groundRefusal}).Encode()})
 			}
@@ -1551,6 +1555,9 @@ func useSkillHandler(
 			}
 			if isGround && done {
 				done = moveBySkill(sess, hub, chars, req.SkillID, groundDest, now)
+				if done && moveFlag == ActionFlagMove {
+					sess.Set(ghostWalkUntil, requestedAt.Add(ghostWalkWindow))
+				}
 				res.Action = groundAction
 			}
 			if !done {
