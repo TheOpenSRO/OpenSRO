@@ -8,6 +8,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 )
 
 func searchNames(t *testing.T, s Searcher, q string, limit, offset int) (string, int) {
@@ -67,10 +69,9 @@ func TestRound923SearchMem(t *testing.T) {
 func TestRound923SearchSQL(t *testing.T) {
 	s := openTestSQLStore(t)
 	ctx := context.Background()
-	// The account store's table (the columns the search reads; the rest
-	// have defaults there).
-	if _, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS accounts (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL UNIQUE,
-		password_hash BYTEA NOT NULL)`); err != nil {
+	// This may be the first test to create accounts when the account
+	// package is cached. Other stores share this test database.
+	if _, err := account.NewSQLStore(s.db); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec(`TRUNCATE TABLE accounts RESTART IDENTITY CASCADE`); err != nil {
