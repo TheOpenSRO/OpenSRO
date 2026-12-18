@@ -742,6 +742,21 @@ func _test_material_review(OL, archive: Pk2Reader, layer_for: Callable, base_mod
 	_check(OL.add_front_pass(single_mi) == null and parent.get_child_count() == 3,
 		"integration (negative): a single-pass material gets no twin")
 	parent.free()
+	# Flame Mountain uses MTRL and UV2 light maps together. The base and
+	# light-mapped instances can share the same blend and cull settings.
+	var lm := ImageTexture.create_from_image(Image.create(2, 2, false, Image.FORMAT_RGB8))
+	var base_shader := m.shader
+	var base_texture: Texture2D = two.get_shader_parameter("albedo_texture")
+	OL._commit_lightmap(two, lm)
+	_check(two.get_shader_parameter("lightmap_texture") == lm and front.get_shader_parameter("lightmap_texture") == lm
+			and two.shader.code.contains("#define MOD_LIGHTMAP") and front.shader.code.contains("#define MOD_LIGHTMAP"),
+		"MTRL keeps the UV2 light map on both passes")
+	_check(two.get_shader_parameter("albedo_texture") == base_texture and two.get_shader_parameter("alpha_func") == 7
+			and front.shader.code.contains("cull_back") and two.shader != front.shader,
+		"MTRL light maps preserve the material texture, alpha test and culling")
+	_check(m.shader == base_shader and not m.shader.code.contains("#define MOD_LIGHTMAP")
+			and OL.appear_fade_shader(two.shader).code.contains("#define MOD_LIGHTMAP"),
+		"MTRL uses separate shader variants and keeps the light map on a fade twin")
 	# Integration review: the stage ops the census uses are all evaluated,
 	# and an op outside them is reported as drawn MODULATE.
 	for ops in [[9, 2], [20, 15], [5, 5], [2, 2]]:

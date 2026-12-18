@@ -7483,6 +7483,48 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-eighty-fourth round — Flame Mountain lighting
+
+MEASURED with the iSRO files in Flame Mountain block 31. The room BSR
+listed 53 light-mapped meshes and four without light maps. Before the
+fix its MTRL passes used none of those maps. Afterward the running
+client reported 54 light-mapped passes and four plain ones. The block
+ambient was 30/255 in all three channels. Raising the screen brightness
+could only brighten the fog and the flat surfaces together.
+
+The MTRL shader now keeps the material's alpha test and blend while
+sampling the baked RGB on UV2, including on a second face pass. The
+second stage uses MODULATE2X as in CObjRendererVS::FUN_00bf1250.
+Using the object's colour for this combination's diffuse input is an
+OpenSRO approximation checked against the supplied Flame Cow King view.
+
+The same block has 103 point lights. Pain and the boss selected UP_7
+and UP_25 in the live test. CharacterLight checks each body's own
+block and picks the closest point in three dimensions. The vertex
+shader adds its ambient and attenuated diffuse terms. The check runs
+on the existing character visits. See docs/protocol/dungeon.md for
+coordinates and limitations. The player brightness setting is unchanged.
+
+Godot 4.8 passed object_light, object_loader, dungeon, appear_fade,
+night_light, body_pulse855 and player_portrait. Tested a four-character fight at 3840×2160 on Forward+.
+
+A separate headless check loaded all 19 room models used by the 45
+blocks in Flame Mountain. Every rendered surface with UV2 had a bound
+light map. The Flame Captain rooms (blocks 0 and 30) and the Flame Cow
+King room (31) each used the MTRL light map on 54 passes.
+
+Performance gate against 7759ca9c, 1280×720 Forward+, one paired
+18,000-frame run per view, native readers off. Each cell goes from
+the baseline to the updated client. The 3,000-frame baseline at Jangan
+ended before enough frame samples were available.
+
+| View | Frame (ms) | Entry (ms) | Longest frame (ms) | Frames over 100 ms |
+| --- | --- | --- | --- | --- |
+| flame | 2.06 → 2.34 | 14061 → 14191 | 6343 → 6323 | 5 → 5 |
+| jangan | 1.07 → 1.11 | 8801 → 8741 | 2879 → 2915 | 5 → 5 |
+| reeds | 0.93 → 0.93 | 6442 → 6512 | 1521 → 1516 | 2 → 2 |
+| cross | 1.20 → 1.21 | 9287 → 9362 | 2901 → 2910 | 6 → 4 |
+
 ## Nine-hundred-and-eighty-third round — quick slots, pet commands and Item Mall
 
 MEASURED on a 1920×1080 client. The single horizontal row has a 40 px

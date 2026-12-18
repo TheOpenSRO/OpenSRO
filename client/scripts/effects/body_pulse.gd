@@ -270,7 +270,8 @@ static func _at_level(orig: Material, mi: Node) -> Material:
 	var n := mi.get_parent()
 	while n != null:
 		if n.has_meta(CharacterLight.META_VALUE):
-			return ObjectLight.with_object_color(orig, float(n.get_meta(CharacterLight.META_VALUE)))
+			var point: DofReader.Light = n.get_meta(CharacterLight.META_POINT) if n.has_meta(CharacterLight.META_POINT) else null
+			return ObjectLight.with_object_color(orig, float(n.get_meta(CharacterLight.META_VALUE)), point)
 		n = n.get_parent()
 	return orig
 

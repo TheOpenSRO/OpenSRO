@@ -136,10 +136,18 @@ triangle's span), and the pass paints the empty pixels with the fog colour (the 
   stage 1 MODULATE. This is by the mesh's flag, not the region: 1,133 field building meshes carry
   light maps too (Jangan, Donwhang, Hotan, ...; MEASURED), and they are light-mapped in the field.
   The rooms' warm spots are baked here.
+  Some surfaces have both an MTRL override and a light map. In that case the
+  material controls stage 0 and the baked texture uses UV2 on stage 1.
+  OpenSRO uses the object's colour for the diffuse input on these surfaces
+  to avoid dimming baked highlights twice. This is a visual approximation.
+  An explicit MULTITEX still takes precedence on stage 1.
 - **Block lights** (the 15-float records): only game objects get one -- each character the nearest
   light of its block, no range test (`vslot_009` 0xc6ac70) -- through the point-light shader term
-  `c13 + max(0, N.L) / (a0 + a1 d + a2 d^2) x c14`, c13 = Ambient / 1.67. Not drawn here (OPEN):
-  the tomb's attenuations (8-10, 0.008-0.01, 1.5) leave only the ambient tint.
+  `c13 + max(0, N.L) / (a0 + a1 d + a2 d^2) x c14`, c13 = Ambient / 1.67. OpenSRO checks the nearest
+  light during CharacterLight visits. It evaluates attenuation in world
+  coordinates and shares each material copy by base, level and light.
+  The body may keep the last light until its next visit. Distant crowd
+  instances still use the shared crowd shader without individual points.
 - **Effects.** Every room and object `.bsr` plays its `ambient` particle set (teleport_effects.md):
   the portals (`system\system_dungeonpotal.efp` on the rooms the walk-ins stand in), flames,
   lanterns, crystals, the cave's sunbeams. MEASURED: every one of the served dungeons' objects is
@@ -214,8 +222,8 @@ dungeon whose blocks list nothing (the tomb's B6, B2, B1) keeps every mesh drawn
 draws the current block's alone; not decided); `OPENSRO_QA_DUNGEON_ALL_BLOCKS=1` keeps every mesh
 anywhere (QA, the A/B).
 
-Not drawn: the block lights on characters; the flag-4 water sheets are drawn as the objects they
-are (their `.bsr` meshes), not as the original's animated quads (OPEN); an entrance block's field.
+The flag-4 water sheets still use their `.bsr` meshes. Drawing them as animated
+quads and drawing the field beyond an entrance block remain open.
 
 ### Walking between rooms (round 778, READ)
 

@@ -31,6 +31,7 @@ func _initialize() -> void:
 	_mod_shader()
 	_portrait()
 	_character_light()
+	_point_light()
 	_night_lit()
 	if _failures == 0:
 		print("ALL PASS")
@@ -276,3 +277,19 @@ func _night_lit() -> void:
 	var od0 := Vector3(0.35, 0.35, 0.4)
 	_check(ObjectLight.night_lit_pixel(t, od0, false).is_equal_approx(Vector3(0.42, 0.28, 0.16)), "by day: 2 x texture x oD0")
 	_check(ObjectLight.night_lit_pixel(t, od0, true).is_equal_approx(t), "at night: the texture itself")
+
+func _point_light() -> void:
+	var a := DofReader.Light.new()
+	a.values = PackedFloat32Array([0, 10, 1, 1, 0, 0, 0.334, 0, 0, 0, 0, 0, 1, 2, 3])
+	var b := DofReader.Light.new()
+	b.values = PackedFloat32Array([0, 0, 3, 0, 1, 0, 0, 0.334, 0, 0, 0, 0, 2, 3, 4])
+	_check(CharacterLight.nearest_light([a, b], Vector3.ZERO) == b, "point light uses height and distance")
+	_check(CharacterLight.nearest_light([], Vector3.ZERO) == null, "no point light in an empty block")
+	var base := ObjectLoader._build_object_material(_layer(0x140), null)
+	var red := ObjectLight.with_object_color(base, 0.6, a) as ShaderMaterial
+	var green := ObjectLight.with_object_color(red, 0.6, b) as ShaderMaterial
+	_check(red != green and red == ObjectLight.with_object_color(green, 0.6, a), "copies shared per light")
+	_check(red.get_shader_parameter("dungeon_point") == Vector4(0, 10, -1, 1)
+			and (red.get_shader_parameter("dungeon_ambient") as Vector3).is_equal_approx(Vector3(0.2, 0, 0))
+			and green.get_shader_parameter("dungeon_attenuation") == Vector3(2, 3, 4), "point light coordinates and coefficients")
+	_check(ObjectLight.with_object_color(red, 0.6) == base, "leaving a lit block restores the ordinary material")

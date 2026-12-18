@@ -35,6 +35,7 @@ class_name CharacterLight
 const SHADOW_META := &"opensro_shadow_map"
 ## Per-body memory.
 const META_VALUE := &"opensro_obj_color"
+const META_POINT := &"opensro_dungeon_point"
 const META_POS := &"opensro_obj_color_at"
 const META_MESHES := &"opensro_obj_color_meshes"
 const META_VISITS := &"opensro_obj_color_visits"
@@ -105,14 +106,28 @@ func visit(body: Node3D) -> void:
 	# No loaded region under it yet (a body placed while its region builds):
 	# left as it is and visited again, not drawn at the original's "no region"
 	# 1.0 -- the original always has the region a character stands in.
-	if lookup.is_valid() and (lookup.call(pos) as Array).is_empty():
+	var pair: Array = lookup.call(pos) if lookup.is_valid() else []
+	if lookup.is_valid() and pair.is_empty():
 		return
 	body.set_meta(META_POS, pos)
-	var value := color_at(pos)
+	var value := color_at_pair(pos, pair)
+	var point: DofReader.Light = null
+	if not pair.is_empty() and pair[0] != null and pair[0].dungeon:
+		var group: Node3D = pair[1]
+		var dof: DofReader.Dof = group.get_meta(&"dungeon_dof", null)
+		if dof != null:
+			var local := group.to_local(pos)
+			var floor_hit = pair[0].surface_at(local.x, local.z, local.y)
+			var b: int = dof.block_at(local, 5.0) if floor_hit.is_terrain else floor_hit.object_index
+			if b >= 0 and b < dof.blocks.size():
+				point = nearest_light(dof.blocks[b].lights, local)
+	var old: DofReader.Light = body.get_meta(META_POINT) if body.has_meta(META_POINT) else null
 	if _qa_value >= 0.0:
 		value = _qa_value
-	if had and not rescan and is_equal_approx(float(body.get_meta(META_VALUE)), value):
+	if had and not rescan and old == point and is_equal_approx(float(body.get_meta(META_VALUE)), value):
 		return
+	if old != point:
+		body.set_meta(META_POINT, point)
 	body.set_meta(META_VALUE, value)
 	set_on(body, value, rescan or not had)
 	if on_value.is_valid():
@@ -125,6 +140,17 @@ func visit(body: Node3D) -> void:
 			if is_instance_valid(m) and (m as MeshInstance3D).material_override != null and (m as MeshInstance3D).material_override.has_meta(ObjectLight.VARIANT_BASE_META):
 				copies += 1
 		print("QA CHARLIGHT %s at %s: %s; %d of %d meshes on a copy" % [body.name, str(pos), describe(pos), copies, meshes.size()])
+
+## CRTDunBlock::vslot_009 uses 3D distance, with no range cutoff.
+static func nearest_light(lights: Array, pos: Vector3) -> DofReader.Light:
+	var nearest: DofReader.Light = null
+	var best := INF
+	for light: DofReader.Light in lights:
+		var d := pos.distance_squared_to(light.position())
+		if d < best:
+			nearest = light
+			best = d
+	return nearest
 
 ## The object colour at a world position (ObjectLight.character_color).
 func color_at(pos: Vector3) -> float:
@@ -171,6 +197,7 @@ static var on_value: Callable = Callable()
 ## when `rescan`): each object material, override or surface override, swapped
 ## for its copy at that level.
 static func set_on(body: Node3D, value: float, rescan: bool = true) -> void:
+	var point: DofReader.Light = body.get_meta(META_POINT) if body.has_meta(META_POINT) else null
 	var changed := false
 	var meshes: Array = body.get_meta(META_MESHES, [])
 	if rescan or meshes.is_empty():
@@ -185,7 +212,7 @@ static func set_on(body: Node3D, value: float, rescan: bool = true) -> void:
 		if mi.has_meta(PULSE_META):
 			continue
 		if ObjectLight.is_object_material(mi.material_override):
-			var want := ObjectLight.with_object_color(mi.material_override, value)
+			var want := ObjectLight.with_object_color(mi.material_override, value, point)
 			if want != mi.material_override:
 				mi.material_override = want
 				changed = true
@@ -194,7 +221,7 @@ static func set_on(body: Node3D, value: float, rescan: bool = true) -> void:
 		for i in mi.get_surface_override_material_count():
 			var sm := mi.get_surface_override_material(i)
 			if ObjectLight.is_object_material(sm):
-				var want_s := ObjectLight.with_object_color(sm, value)
+				var want_s := ObjectLight.with_object_color(sm, value, point)
 				if want_s != sm:
 					mi.set_surface_override_material(i, want_s)
 					changed = true

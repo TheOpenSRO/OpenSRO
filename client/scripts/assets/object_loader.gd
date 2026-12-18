@@ -467,17 +467,29 @@ static func _decode_lightmap(archive: Pk2Reader, path: String, mesh_name: String
 ## material's 2X flag 0x1000 cleared (0xbf14a1) -- and stage 1 MODULATE2X
 ## (the object's +0x260, 5, set by ResourceMgr::FUN_00c32e50 at 0xc331a1)
 ## of the light map, both clamped; with no material texture stage 0 is
-## SELECTARG2 (the lit colour) and stage 1 MODULATE. An MTRL mod's own
-## material is left as it is (OURS: none of the light-mapped pieces
-## MEASURED carries one).
+## SELECTARG2 (the lit colour) and stage 1 MODULATE. An MTRL mod owns stage 0 but can still
+## have a light map on stage 1 (Flame Mountain). Keep its test, blend,
+## depth and culling rules on both passes.
 static func _commit_lightmap(mat: Material, lightmap: Texture2D) -> void:
 	var sm := mat as ShaderMaterial
-	if lightmap == null or sm == null or sm.shader == null or not sm.shader.has_meta(OBJECT_SHADER_KIND_META):
+	if lightmap == null or sm == null or sm.shader == null:
+		return
+	if sm.shader.has_meta(MOD_SHADER_KEY_META):
+		_bind_mod_lightmap(sm, lightmap)
+		if sm.has_meta(FRONT_PASS_META):
+			_bind_mod_lightmap(sm.get_meta(FRONT_PASS_META), lightmap)
+		return
+	if not sm.shader.has_meta(OBJECT_SHADER_KIND_META):
 		return
 	var textured := sm.get_shader_parameter("albedo_texture") != null
 	sm.shader = object_shader(String(sm.shader.get_meta(OBJECT_SHADER_KIND_META)), false, true)
 	sm.set_shader_parameter("lightmap_texture", lightmap)
 	sm.set_shader_parameter("lightmap_textured", textured)
+
+static func _bind_mod_lightmap(sm: ShaderMaterial, lightmap: Texture2D) -> void:
+	var k: Array = sm.shader.get_meta(MOD_SHADER_KEY_META)
+	sm.shader = _mod_shader(String(k[0]), String(k[1]), bool(k[2]), false, true)
+	sm.set_shader_parameter("lightmap_texture", lightmap)
 
 ## The piece's trimesh from the prepared faces -- `create_trimesh_shape()`'s
 ## shape without reading the mesh back (Mesh::create_trimesh_shape, 4.2:
@@ -722,7 +734,7 @@ static func appear_fade_shader(shader: Shader) -> Shader:
 		return object_shader(String(shader.get_meta(OBJECT_SHADER_KIND_META)), true)
 	if shader.has_meta(MOD_SHADER_KEY_META):
 		var k: Array = shader.get_meta(MOD_SHADER_KEY_META)
-		return _mod_shader(String(k[0]), String(k[1]), bool(k[2]), true)
+		return _mod_shader(String(k[0]), String(k[1]), bool(k[2]), true, bool(k[3]))
 	return null
 
 ## Every MTRL mod shader made so far, not counting fade twins (AppearFade
@@ -1010,8 +1022,10 @@ const DISPLAY_BLEND_ADD := """if (!OUTPUT_IS_SRGB && blend_color == 0 && blend_a
 		ALPHA = 1.0;
 	}"""
 
-static func _mod_shader(cull: String, godot_blend: String, zwrite: bool, fade: bool = false) -> Shader:
+static func _mod_shader(cull: String, godot_blend: String, zwrite: bool, fade: bool = false, lightmap: bool = false) -> Shader:
 	var key := "%s/%s/%s" % [cull, godot_blend, zwrite]
+	if lightmap:
+		key += "/lightmap"
 	if fade:
 		key += "/fade"
 	_static_lock.lock()
@@ -1065,6 +1079,9 @@ uniform int alpha_arg2 = 0;
 uniform int blend_color = 0;
 uniform int blend_alpha = 0;
 %s
+#ifdef MOD_LIGHTMAP
+uniform sampler2D lightmap_texture : hint_default_white, filter_linear, repeat_disable;
+#endif
 // A MULTITEX mod's second texture on stage 1 (round 786; as the object
 // shader's MULTITEX variant -- not named here: CrowdGpu.twin_code tells an
 // object shader by its include's name): multitex_op -1 for none, 1 blended by
@@ -1168,7 +1185,14 @@ void fragment() {
 	}
 	Split c = cop(color_op, carg(color_arg1, tex), carg(color_arg2, tex), aarg(color_arg1, tex));
 	float a = clamp(aop(alpha_op, aarg(alpha_arg1, tex), aarg(alpha_arg2, tex), tex.a), 0.0, 1.0);
+#ifdef MOD_LIGHTMAP
+	// OURS: for baked MTRL surfaces use the object's own colour as the
+	// diffuse input. Applying the room's dark ambient as well crushes the
+	// baked highlights. A MULTITEX override still owns stage 1.
+	vec3 lit = c.lit * (multitex_op < 0 ? object_color : srr_od0);
+#else
 	vec3 lit = c.lit * srr_od0;
+#endif
 	vec3 stage = clamp(lit + c.unlit, vec3(0.0), vec3(1.0));
 	// Stage 1 (round 786, READ CRTModMultiTex): the second texture over the
 	// stage-0 colour by its alpha or the factor's; ALPHAOP DISABLE keeps
@@ -1182,6 +1206,11 @@ void fragment() {
 		}
 		stage = mix(stage, t1.rgb, multitex_op == 1 ? t1.a : multitex_factor);
 	}
+#ifdef MOD_LIGHTMAP
+	else {
+		stage = clamp(2.0 * stage * texture(lightmap_texture, UV2).rgb, vec3(0.0), vec3(1.0));
+	}
+#endif
 	if (blend_color == 1) {
 		stage *= stage;
 	} else if (blend_color == 2) {
@@ -1200,7 +1229,7 @@ void fragment() {
 	%s
 	%s
 }
-""" % [", ".join(modes), TexAni.SHADER_UNIFORMS + TexAni.SHADER_VARYING, ("uniform float appear_alpha = 1.0;\n" if fade else "") + (DISPLAY_BLEND_UNIFORMS if twin else ""),
+""" % [", ".join(modes), ("#define MOD_LIGHTMAP\n" if lightmap else "") + TexAni.SHADER_UNIFORMS + TexAni.SHADER_VARYING, ("uniform float appear_alpha = 1.0;\n" if fade else "") + (DISPLAY_BLEND_UNIFORMS if twin else ""),
 		# The tone map is undone on what is drawn over (opaque, mix): a
 		# multiplying or adding blend's source is a factor, not a colour
 		# shown (OURS, ObjectLight).
@@ -1211,7 +1240,7 @@ void fragment() {
 	# vertex colour call them).
 	shader.code = code.replace("\nstruct Split {", ShaderColour.DECODE_FN + ObjectLight.SHADER_FN + (WorldFog.SHADER_FN if blended else "") + (DISPLAY_BLEND_FN if twin else "")
 		+ "\nvoid vertex() {\n\t" + ObjectLight.OD0_LINE + "\n\t" + TexAni.SHADER_LINE + "\n}\n" + "\nstruct Split {")
-	shader.set_meta(MOD_SHADER_KEY_META, [cull, godot_blend, zwrite])
+	shader.set_meta(MOD_SHADER_KEY_META, [cull, godot_blend, zwrite, lightmap])
 	_static_lock.lock()
 	if _mod_shaders.has(key):
 		shader = _mod_shaders[key] # another thread built it first: one shader per key

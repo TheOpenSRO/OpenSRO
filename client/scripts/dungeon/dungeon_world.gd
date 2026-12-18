@@ -166,6 +166,7 @@ static func build(data: Pk2Reader, rid: int, instance: Callable = Callable(), wi
 	built.group = Node3D.new()
 	built.group.name = "Dungeon_%d" % rid
 	built.group.scale.z = -1.0
+	built.group.set_meta(&"dungeon_dof", dof)
 	var placed: Array[NavGraph.PlacedObject] = []
 	var nav_cache := {}
 	# The steps the progress counts (above): a walkable mesh per room, the

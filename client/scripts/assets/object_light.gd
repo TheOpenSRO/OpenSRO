@@ -266,25 +266,37 @@ static func object_color_at(m: Material, value: float) -> float:
 ## `m` (or the material it copies) drawn at object colour `value`: the base
 ## itself at 0.6, else one shared copy per base and level with
 ## `object_color` set (OURS method for the READ value).
-static func with_object_color(m: Material, value: float) -> Material:
+static func with_object_color(m: Material, value: float, point: DofReader.Light = null) -> Material:
 	var base := base_of(m)
-	if base == null or absf(value - OBJECT_COLOR) < 0.5 / VARIANT_STEPS:
+	if base == null or (point == null and absf(value - OBJECT_COLOR) < 0.5 / VARIANT_STEPS):
 		return base
 	var level := int(roundf(value * VARIANT_STEPS))
 	var key := base.get_instance_id()
 	var per: Dictionary = _variants.get(key, {})
-	var ref: WeakRef = per.get(level)
+	var variant: Variant = level if point == null else [level, point.get_instance_id()]
+	var ref: WeakRef = per.get(variant)
 	var copy: Material = ref.get_ref() as Material if ref != null else null
 	if copy == null:
 		copy = copy_material(base as ShaderMaterial)
 		(copy as ShaderMaterial).set_shader_parameter(OBJECT_COLOR_PARAM, Vector3.ONE * (float(level) / VARIANT_STEPS))
 		copy.set_meta(VARIANT_BASE_META, base)
-		per[level] = weakref(copy)
+		if point != null:
+			_set_point(copy as ShaderMaterial, point)
+		per[variant] = weakref(copy)
 		_variants[key] = per
 		_variant_inserts += 1
 		if _variant_inserts % 512 == 0:
 			_prune_variants()
 	return copy
+
+## D3DLIGHT9 values in dungeon coordinates, mirrored into world space.
+## CObjRendererVS uploads c13 divided by 1.67 (docs/protocol/dungeon.md).
+static func _set_point(sm: ShaderMaterial, point: DofReader.Light) -> void:
+	var v := point.values
+	sm.set_shader_parameter("dungeon_point", Vector4(v[0], v[1], -v[2], 1.0))
+	sm.set_shader_parameter("dungeon_diffuse", Vector3(v[3], v[4], v[5]))
+	sm.set_shader_parameter("dungeon_ambient", Vector3(v[6], v[7], v[8]) / 1.67)
+	sm.set_shader_parameter("dungeon_attenuation", Vector3(v[12], v[13], v[14]))
 
 ## A new material on `src`'s shader with each of its parameters set again
 ## by name, its priority and its metadata. Not Resource.duplicate(): MEASURED
@@ -322,7 +334,7 @@ static func shade(texel: float, material_diffuse: float, object: float, ambient:
 
 ## The vertex colour's line in the generated shaders (PlayerPortrait
 ## replaces it with its own light).
-const OD0_LINE := "srr_od0 = srr_obj_od0(MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb, object_color, object_tint);"
+const OD0_LINE := "srr_od0 = srr_obj_od0(MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb, object_color, object_tint); if (dungeon_point.w > 0.0) { srr_od0 = min(vec3(1.0), srr_od0 + srr_point_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb)); }"
 
 ## The shared GLSL of the generated shaders (the .gdshaderinc carries the
 ## same text; object_light_test.gd holds the two equal). Needs
@@ -343,6 +355,21 @@ uniform vec3 object_color = vec3(0.6);
 // BerserkLook's pulse (READ: CObjRendererVS::FUN_00c27180 puts the colour in
 // place of both the material's and the object's): w 1 while it runs.
 uniform vec4 object_tint = vec4(0.0);
+// Dungeon actors use the nearest light of their block. A zero w leaves
+// field meshes, the dungeon scenery and the portrait on their usual path.
+uniform vec4 dungeon_point = vec4(0.0);
+uniform vec3 dungeon_ambient = vec3(0.0);
+uniform vec3 dungeon_diffuse = vec3(0.0);
+uniform vec3 dungeon_attenuation = vec3(0.0);
+vec3 srr_point_light(vec3 pos, vec3 n, vec3 material) {
+	vec3 delta = dungeon_point.xyz - pos;
+	float d2 = dot(delta, delta);
+	float d = sqrt(d2);
+	float atten = dot(dungeon_attenuation, vec3(1.0, d, d2));
+	float facing = max(dot(n, delta), 0.0);
+	float scale = d > 0.0 && atten > 0.0 ? facing / (d * atten) : 0.0;
+	return dungeon_ambient + material * dungeon_diffuse * scale;
+}
 varying vec3 srr_od0;
 // oD0 = saturate(object x La + max(0, N.L) x material x Ld) (ObjectLight).
 vec3 srr_obj_od0(vec3 srr_n, vec3 srr_material, vec3 srr_object, vec4 srr_tint) {
