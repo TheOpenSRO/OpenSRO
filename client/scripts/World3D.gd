@@ -17701,16 +17701,51 @@ func _region_point_world(region: int, local: Vector3, _fallback_y: float) -> Vec
 	var w := DestMoveNet.world_of_local(region, local.x, local.z, frame)
 	return Vector3(w.x, NetClient.scene_y(local.y), w.y)
 
-## Puts a body at a point at once (a knockdown's point).
+## A monster hit carries the server's landing x/z but its OLD y (session
+## knockDestination). In the field this can be zero. Keep following the
+## walkable surface through the last step, including when the death clip
+## started before the knock landed. A missing cell keeps the current height
+## and retries with the same footing rule when the terrain streams in.
+const PUSH_HEIGHT_PENDING := &"push_height_pending"
+
+func _push_height(id: int, at: Vector3) -> float:
+	var snap = _monster_snapshots.get(id)
+	# An instance can have several decks. Wait for its graph if absent.
+	if snap != null and snap.has_height:
+		return _navmesh_surface_near(at, at.y)
+	return _moving_monster_hit_height(at)
+
+func _place_after_hit(body: Node3D, to: Vector3) -> void:
+	var id := int(body.get_meta("monster_id", -1))
+	if id >= 0:
+		if _monster_bodies.get(id) != body:
+			return
+		to.y = body.global_position.y
+		var height := _push_height(id, to)
+		to.y = _book_monster_height(id, height, to.y)
+		if is_nan(height):
+			body.set_meta(PUSH_HEIGHT_PENDING, true)
+		var snap = _monster_snapshots.get(id)
+		if snap != null:
+			snap.x = to.x
+			snap.z = to.z
+		_monster_server_pos.erase(id)
+	body.global_position = to
+	_other_moved(body)
+
+## A knockdown takes precedence over a slide still in progress.
 func _put_body(body: Node3D, to: Vector3) -> void:
 	if body == player:
 		_settle_pushed_player(to)
 		return
+	var key := body.get_instance_id()
+	if _skill_slides.has(key):
+		_finish_skill_slide(_skill_slides[key], false)
 	for id in _monster_bodies:
 		if _monster_bodies[id] == body:
 			_stop_monster_motion(int(id))
 			break
-	body.global_position = to
+	_place_after_hit(body, to)
 
 # --- Skill re-use (round 785, SkillCooldowns) ------------------------------------
 
@@ -33012,6 +33047,9 @@ func _monster_height_found(monster_id: int, height: float) -> void:
 		return
 	var frames: int = Engine.get_physics_frames() - int(_monster_heights_pending[monster_id])
 	_monster_heights_pending.erase(monster_id)
+	var body = _monster_bodies.get(monster_id)
+	if is_instance_valid(body) and body.has_meta(PUSH_HEIGHT_PENDING):
+		body.remove_meta(PUSH_HEIGHT_PENDING)
 	# Per monster, so only with the monster log on (round 655).
 	if not _mob_logging():
 		return
@@ -35504,7 +35542,8 @@ func _step_monster_bodies(delta: float, budget: int = MonsterMotion.MAX_HEIGHT_R
 		var monster_id: int = stepped[i][2]
 		var retry := _monster_heights_pending.has(monster_id)
 		var started := Time.get_ticks_usec()
-		var height := _monster_ground_hit(monster_id, body.position, state != null)
+		var pushed := retry and state == null and body.has_meta(PUSH_HEIGHT_PENDING)
+		var height := _push_height(monster_id, body.position) if pushed else _monster_ground_hit(monster_id, body.position, state != null)
 		if retry:
 			retry_spent += Time.get_ticks_usec() - started
 			retried += 1
@@ -39086,8 +39125,13 @@ func _tick_skill_slides(delta: float) -> void:
 			continue
 		var move := flat.normalized() * step
 		var next := Vector3(here.x + move.x, here.y, here.z + move.y)
-		var y = _ground_y_at(next)
-		next.y = float(y) if y != null else lerpf(here.y, to.y, step / maxf(flat.length(), 0.001))
+		if b.has_meta("monster_id"):
+			var ground := _push_height(int(b.get_meta("monster_id")), next)
+			if not is_nan(ground):
+				next.y = ground
+		else:
+			var y = _ground_y_at(next)
+			next.y = float(y) if y != null else lerpf(here.y, to.y, step / maxf(flat.length(), 0.001))
 		b.global_position = next
 		if b == player:
 			player.velocity = Vector3.ZERO
@@ -39112,9 +39156,10 @@ func _finish_skill_slide(s: Dictionary, arrived: bool) -> void:
 	if body != null and is_instance_valid(body):
 		_skill_slides.erase((body as Node3D).get_instance_id())
 		if arrived:
-			(body as Node3D).global_position = s["to"]
-			if body != player:
-				_other_moved(body)
+			if body == player:
+				player.global_position = s["to"]
+			else:
+				_place_after_hit(body, s["to"])
 	var cb: Callable = s["on_arrive"]
 	if arrived and cb.is_valid():
 		cb.call()

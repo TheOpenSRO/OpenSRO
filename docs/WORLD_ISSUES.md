@@ -7483,6 +7483,44 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-fourth round — Knockback over uneven terrain
+
+READ — The skill hit handler uses kind 5 for a slide and kind 4 for
+an immediate knockdown (FUN_00a49290 and FUN_009e0550, round 785).
+On this server castContext.place and knockDestination move a monster in
+x/z and pack its old height. That can be zero for field monsters. The
+client sampled the ground during a slide but put the body at the raw
+packet height on the last frame. A knockdown did the same immediately.
+A later hit key can reach the body after another blow started its death.
+
+OURS — Keep the server's x/z. Resolve the landing from the preceding
+body height on the same walkable surfaces a moving monster uses. Keep
+the last height across a missing cell and retry when it arrives. Update
+the target coordinates and retire the pre-push reach correction. A new
+knockdown cancels an unfinished slide. No changes to damage, knock
+chance, player footing, death animation or corpse lifetime.
+
+MEASURED — The first two kills after a reverse return had a knockback
+and a knockdown. Later kills reproduced the same issue without a map
+change. Three replays with the desert navigation graph and Akeru's
+2.4-second death clip put the body 39.98, 45.28 and 32.70 world units
+above the surface before this change. All three now match the ground at
+the held pose and the start of the fade. A rendered run also matched at
+three samples during the 1.5-second fade.
+
+All 480 client suites passed. Tests cover the last step of a push, an
+interrupted slide on a deck, a late knock after death and a region
+loaded after the landing.
+
+Performance against b0ff92ee at 1280×720, Forward+, one 30,000-frame
+run per build and site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.06 → 1.06 | 8454 → 8450 | 2740 → 2758 | 6 → 5 |
+| Reeds | 0.92 → 0.92 | 6173 → 6214 | 1432 → 1430 | 2 → 2 |
+| Region crossing | 1.21 → 1.23 | 8987 → 9215 | 2714 → 2791 | 6 → 6 |
+
 ## Nine-hundred-and-ninety-third round — Names at a gate and across the plaza
 
 READ — FUN_009c4aa0 tests the transformed model bounds and updates

@@ -397,6 +397,7 @@ func _initialize() -> void:
 			quit(1))
 		await process_frame
 		_test_world_height(world_script)
+		_test_pushed_monster(world_script)
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)
@@ -493,6 +494,41 @@ func _test_world_height(world_script: GDScript) -> void:
 		"outside every loaded region the navmesh has no answer, and the terrain ray's turn comes (got %s)" % str(outside))
 	body.free()
 	root.remove_child(group)
+	group.free()
+	world.free()
+
+## A field hit can carry y=0 over a slope or through a raised crossing.
+func _test_pushed_monster(world_script: GDScript) -> void:
+	var world: Node = world_script.new()
+	var group := Node3D.new()
+	group.position = Vector3(-12000, -42, 23040)
+	root.add_child(group)
+	var decks: Array[NavGraph.PlacedObject] = [_deck(40.0, Vector3(100, 50, 200))]
+	var graph := NavGraph.build(_flat_region(0.0), decks)
+	(world.get("_grid") as RegionGridState).add_nav_graph(0, 0, graph, group)
+	var body := Node3D.new()
+	body.set_meta("monster_id", 7)
+	root.add_child(body)
+	var snap := _snapshot(7, 0, 0)
+	world.get("_monster_bodies")[7] = body
+	world.get("_monster_snapshots")[7] = snap
+	body.position = group.to_global(Vector3(10, 0, 20))
+	var to := group.to_global(Vector3(60, 42, 20))
+	world.call("_start_skill_slide", body, to, 250.0, 0.0, "knockback")
+	world.call("_tick_skill_slides", 0.1)
+	_check(body.position.y == -42.0, "a push follows the ground before arrival")
+	world.call("_tick_skill_slides", 0.11)
+	_check(body.position == Vector3(to.x, -42, to.z) and snap.x == to.x and snap.z == to.z,
+		"the last step keeps the server x/z without jumping to zero")
+	body.position = group.to_global(Vector3(110, 50, 220))
+	snap.has_height = true
+	snap.y = 8
+	world.call("_start_skill_slide", body, to, 250.0, 0.0, "knockback")
+	var down := group.to_global(Vector3(130, 0, 220))
+	world.call("_put_body", body, down)
+	world.call("_tick_skill_slides", 1.0)
+	_check(body.position == Vector3(down.x, 8, down.z), "a knockdown on a deck supersedes an unfinished push")
+	body.free()
 	group.free()
 	world.free()
 

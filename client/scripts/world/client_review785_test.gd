@@ -63,6 +63,7 @@ func _initialize() -> void:
 			_test_one_shots(world)
 			_test_zone_change_states(world)
 			_test_monster_states(world)
+			_test_late_knock(world)
 			_test_result_routing(world)
 			_test_act_shoots_own(world)
 			_test_faces(world)
@@ -579,6 +580,33 @@ func _status(world: Node, id: int, mask: int) -> void:
 	st.owner_id = id
 	st.mask = mask
 	world.call("_on_object_status", st)
+
+## The normal blow can start death before an earlier skill's hit key.
+func _test_late_knock(world: Node) -> void:
+	var id := 782
+	var mob: Node3D = _mob(world, id)[0]
+	mob.set_meta("monster_id", id)
+	mob.position = Vector3(4000, -37, 4000)
+	world.call("_begin_monster_death", id)
+	world.call("_start_skill_slide", mob, Vector3(4050, 0, 4000), 250.0, 0.0, "knockback")
+	world.call("_tick_skill_slides", 0.1)
+	_check(mob.position.y == -37, "a late knock cannot lift a corpse while the map loads")
+	world.call("_tick_skill_slides", 0.15)
+	_check(mob.position == Vector3(4050, -37, 4000) and world.get("_monster_heights_pending").has(id),
+		"a missing landing keeps the last height and books a retry")
+	var group := Node3D.new()
+	group.position = Vector3(4000, -40, 4000)
+	world.add_child(group)
+	var region := NvmReader.ParsedRegion.new()
+	region.heights.resize(NvmReader.HEIGHT_COUNT)
+	region.heights.fill(0.0)
+	var graph := NavGraph.build(region, [])
+	(world.get("_grid") as RegionGridState).add_nav_graph(4, 4, graph, group)
+	world.call("_step_monster_bodies", 0.02)
+	_check(mob.position == Vector3(4050, -40, 4000) and not world.get("_monster_heights_pending").has(id),
+		"a stationary corpse settles when the landing loads")
+	world.call("_forget_monster", id)
+	group.free()
 
 func _test_monster_states(world: Node) -> void:
 	var speeds: Dictionary = world.get("_clip_speeds")
