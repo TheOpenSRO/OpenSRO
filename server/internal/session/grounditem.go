@@ -73,6 +73,12 @@ type GroundItemSnapshot struct {
 	// alive on the client: the killing blow, not the kill's packet, lets a
 	// kill's gold onto the ground (docs/protocol/ground_items.md).
 	DropperID int64
+	// Lying (round 1008) marks an item that was on the ground already when
+	// it came into the viewer's window (groundaoi.go), not one dropped now:
+	// the client shows it as the list would, with no drop sound and no wait
+	// for a monster's death. OURS framing: one byte, 1, after the dropper's
+	// id (which is then always written, 0 for none).
+	Lying bool
 }
 
 func snapshotOf(it grounditem.Item, now time.Time) GroundItemSnapshot {
@@ -86,11 +92,16 @@ func snapshotOf(it grounditem.Item, now time.Time) GroundItemSnapshot {
 
 // EncodeSpawned is OpGroundItemSpawned's payload: the snapshot, then its
 // Creator as one length-prefixed string (round 805), then -- for a kill's
-// drop only -- the dropper monster's id as an i64 (round 893).
+// drop only -- the dropper monster's id as an i64 (round 893). An item that
+// comes into view where it already lay (round 1008, Lying) carries the id, 0
+// for none, and then one byte, 1.
 func (s *GroundItemSnapshot) EncodeSpawned() []byte {
 	out := append(s.Encode(), encodeStrings(s.Creator)...)
-	if s.DropperID != 0 {
+	if s.DropperID != 0 || s.Lying {
 		out = append(out, encodeInt64(s.DropperID)...)
+	}
+	if s.Lying {
+		out = append(out, 1)
 	}
 	return out
 }
@@ -110,9 +121,11 @@ func DecodeGroundItemSpawned(data []byte) (*GroundItemSnapshot, error) {
 		}
 		s.Creator = f[0]
 		if len(more) > 0 {
-			if s.DropperID, _, err = decodeInt64(more); err != nil {
+			var tail []byte
+			if s.DropperID, tail, err = decodeInt64(more); err != nil {
 				return nil, fmt.Errorf("session: decoding GroundItemSpawned: dropper: %w", err)
 			}
+			s.Lying = len(tail) > 0 && tail[0] == 1
 		}
 	}
 	return s, nil
@@ -508,9 +521,65 @@ func samePartyFunc(parties *party.Hub) func(a, b int64) bool {
 	}
 }
 
+// groundItemListBudget is the most bytes of items a list answer carries: a
+// frame's payload (proto.MaxPayload) less room for the count.
+const groundItemListBudget = proto.MaxPayload - 16
+
+// groundItemListFor is the answer to viewer's OpGroundItemList over the items
+// of its zone (in id order). The whole list when it fits one frame; else the
+// items nearest the viewer, as many as fit, still in id order (OURS). Under
+// -full-map a zone is the whole world, and a busy world holds more items
+// than a frame does: the answer was then refused by the frame writer and the
+// asking session closed.
+func groundItemListFor(items []grounditem.Item, viewer world.Entity, now time.Time) *GroundItemListResult {
+	res := &GroundItemListResult{Items: make([]GroundItemSnapshot, 0, len(items))}
+	size := 0
+	sizes := make([]int, 0, len(items))
+	for _, it := range items {
+		snap := snapshotOf(it, now).forViewer(viewer.CharacterID)
+		n := len(snap.Encode()) + len(encodeStrings(snap.Creator))
+		res.Items, sizes, size = append(res.Items, snap), append(sizes, n), size+n
+	}
+	if size <= groundItemListBudget {
+		return res
+	}
+	// Too many for a frame: the nearest first.
+	order := make([]int, len(res.Items))
+	for i := range order {
+		order[i] = i
+	}
+	far := func(i int) float64 {
+		dx, dz := float64(res.Items[i].X)-viewer.Pos.X, float64(res.Items[i].Z)-viewer.Pos.Z
+		return dx*dx + dz*dz
+	}
+	sort.Slice(order, func(a, b int) bool {
+		da, db := far(order[a]), far(order[b])
+		if da != db {
+			return da < db
+		}
+		return order[a] < order[b]
+	})
+	keep, used := make([]bool, len(res.Items)), 0
+	for _, i := range order {
+		if used+sizes[i] > groundItemListBudget {
+			break
+		}
+		keep[i], used = true, used+sizes[i]
+	}
+	kept := res.Items[:0]
+	for i, snap := range res.Items {
+		if keep[i] {
+			kept = append(kept, snap)
+		}
+	}
+	res.Items = kept
+	return res
+}
+
 // GroundItemHandler returns a gateway.Handler implementing OpGroundItemList
 // and OpPickUp.
 func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem.Hub, inv inventory.Store, parties *party.Hub) gateway.Handler {
+	bindGround(hub, ground)
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		// Round 869: the session's own world (gameworlds.go).
 		hub := hub.For(sess)
@@ -521,12 +590,7 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 			if !ok || ground == nil {
 				return sess.Send(&proto.Packet{Opcode: OpGroundItemListResult, Data: (&GroundItemListResult{}).Encode()})
 			}
-			now := time.Now()
-			res := &GroundItemListResult{}
-			for _, it := range ground.InZone(entity.Zone) {
-				res.Items = append(res.Items, snapshotOf(it, now).forViewer(entity.CharacterID))
-			}
-			return sess.Send(&proto.Packet{Opcode: OpGroundItemListResult, Data: res.Encode()})
+			return sendGroundItemList(sess, hub, ground, entity)
 
 		case OpPickUp:
 			req, err := DecodePickUpRequest(p.Data)
@@ -751,20 +815,26 @@ func (s GroundItemSnapshot) forViewer(viewer int64) GroundItemSnapshot {
 	return s
 }
 
+// broadcastGroundSpawn tells the players whose window holds the item that it
+// appeared (round 1008, groundaoi.go; the whole zone before), each with the
+// owner it may be shown.
 func broadcastGroundSpawn(hub *world.Hub, zone string, s GroundItemSnapshot) {
 	pkt := &proto.Packet{Opcode: OpGroundItemSpawned, Data: s.EncodeSpawned()}
-	for _, e := range hub.EntitiesInZone(zone) {
+	to, v, cell := groundWatchers(hub, zone, float64(s.X), float64(s.Z))
+	for _, e := range to {
+		p := pkt
 		if masked := s.forViewer(e.CharacterID); masked.OwnerID != s.OwnerID {
-			e.Session.Send(&proto.Packet{Opcode: OpGroundItemSpawned, Data: masked.EncodeSpawned()})
-		} else {
-			e.Session.Send(pkt)
+			p = &proto.Packet{Opcode: OpGroundItemSpawned, Data: masked.EncodeSpawned()}
 		}
+		sendGroundNews(v, cell, e.Session, p, true)
 	}
 }
 
-// broadcastPickUpMotion sends 0x3036 for the picker to its zone, the picker
-// included (INFERRED: the engine's region broadcast, GObjPC::FUN_00484d90,
-// was not traced to its receivers; the picker is in its own region).
+// broadcastPickUpMotion sends 0x3036 for the picker to the players whose
+// window holds the cell it stands in (round 1008; its zone before), the
+// picker included (INFERRED: the engine's region broadcast,
+// GObjPC::FUN_00484d90, was not traced to its receivers; the picker is in
+// its own region).
 func broadcastPickUpMotion(hub *world.Hub, zone string, pickerID int64, px, pz float64, it grounditem.Item) {
 	m := &PickUpMotion{ObjectID: uint32(pickerID), Angle: PickUpMotionAngle(px, pz, float64(it.X), float64(it.Z))}
 	pkt := &proto.Packet{Opcode: OpPickUpMotion, Data: m.Encode()}
@@ -779,26 +849,28 @@ func broadcastPickUpMotion(hub *world.Hub, zone string, pickerID int64, px, pz f
 		owner = o.owner
 		cosWorld.mu.Unlock()
 	}
-	for _, e := range hub.EntitiesInZone(zone) {
+	to, v, cell := groundWatchers(hub, zone, px, pz)
+	for _, e := range to {
 		if buffBooks.CanSee(e.CharacterID, owner) {
-			e.Session.Send(pkt)
+			sendGroundNews(v, cell, e.Session, pkt, false)
 		}
 	}
 }
 
-// broadcastGroundRemoval tells its zone the item was picked (by picker; 0
-// when the picker is not known).
+// broadcastGroundRemoval tells the players whose window holds the item that
+// it was picked (by picker; 0 when the picker is not known).
 func broadcastGroundRemoval(hub *world.Hub, it grounditem.Item, picker int64) {
 	removed := &GroundItemRemoved{ID: it.ID, Reason: GroundItemRemovedPicked, PickerID: picker}
 	pkt := &proto.Packet{Opcode: OpGroundItemRemoved, Data: removed.Encode()}
-	for _, e := range hub.EntitiesInZone(it.Zone) {
+	to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
+	for _, e := range to {
 		if picker != 0 && !buffBooks.CanSee(e.CharacterID, picker) {
 			anon := *removed
 			anon.PickerID = 0
-			e.Session.Send(&proto.Packet{Opcode: OpGroundItemRemoved, Data: anon.Encode()})
+			sendGroundNews(v, cell, e.Session, &proto.Packet{Opcode: OpGroundItemRemoved, Data: anon.Encode()}, false)
 			continue
 		}
-		e.Session.Send(pkt)
+		sendGroundNews(v, cell, e.Session, pkt, false)
 	}
 }
 
@@ -857,9 +929,11 @@ func applyPickup(ctx context.Context, runner txn.Runner, chars character.Store, 
 }
 
 // RunGroundItemSweep releases expired ownerships and removes items past
-// their lifetime once a second, telling each zone, until ctx is done. It is
-// the tick CGItem::Update gets from the engine's object loop.
+// their lifetime once a second, telling the players whose window holds each
+// item (round 1008; each zone before), until ctx is done. It is the tick
+// CGItem::Update gets from the engine's object loop.
 func RunGroundItemSweep(ctx context.Context, ground *grounditem.Hub, hub *world.Hub) {
+	bindGround(hub, ground)
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -870,14 +944,16 @@ func RunGroundItemSweep(ctx context.Context, ground *grounditem.Hub, hub *world.
 			start := time.Now()
 			for _, it := range ground.ReleaseOwnerships() {
 				pkt := &proto.Packet{Opcode: OpGroundItemOwnerReleased, Data: (&GroundItemOwnerReleased{ID: it.ID}).Encode()}
-				for _, e := range hub.EntitiesInZone(it.Zone) {
-					e.Session.Send(pkt)
+				to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
+				for _, e := range to {
+					sendGroundNews(v, cell, e.Session, pkt, false)
 				}
 			}
 			for _, it := range ground.Expire() {
 				pkt := &proto.Packet{Opcode: OpGroundItemRemoved, Data: (&GroundItemRemoved{ID: it.ID, Reason: GroundItemRemovedExpired}).Encode()}
-				for _, e := range hub.EntitiesInZone(it.Zone) {
-					e.Session.Send(pkt)
+				to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
+				for _, e := range to {
+					sendGroundNews(v, cell, e.Session, pkt, false)
 				}
 			}
 			loopGroundItems.Tick(start)

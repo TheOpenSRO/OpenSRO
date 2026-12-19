@@ -413,14 +413,32 @@ Server `internal/session/grounditem.go`, client `scripts/net/ground_items.gd`:
 
 | op | dir | payload |
 |---|---|---|
-| `OpGroundItemList 0x006a` | c→s | (empty) -- what lies in my zone |
+| `OpGroundItemList 0x006a` | c→s | (empty) -- what lies in my window (round 1008; my zone before) |
 | `OpGroundItemListResult 0x006b` | s→c | u16 count, then snapshots, then (round 805) one creator string per snapshot, in order |
-| `OpGroundItemSpawned 0x006c` | s→zone | one snapshot, then (round 805) its creator string, then (round 893) for a kill's drop only: s64 the dropper monster's id |
-| `OpGroundItemRemoved 0x006d` | s→zone | s64 id, s64 reason (0 picked / 1 expired), s64 picker |
-| `OpGroundItemOwnerReleased 0x006e` | s→zone | s64 id (the real 0x304D) |
+| `OpGroundItemSpawned 0x006c` | s→window | one snapshot, then (round 805) its creator string, then (round 893) for a kill's drop only: s64 the dropper monster's id; for an item coming into view where it lay (round 1008): that s64 (0 for none), then u8 1 |
+| `OpGroundItemRemoved 0x006d` | s→window | s64 id, s64 reason (0 picked / 1 expired / 2 out of view, round 1008), s64 picker |
+| `OpGroundItemOwnerReleased 0x006e` | s→window | s64 id (the real 0x304D) |
 | `OpPickUp 0x006f` | c→s | name string, s64 ground id |
 | `OpPickUpResult 0x0079` | s→c | s64 code (0 or an Err*), s64 ground id, s64 item id, u32 qty, u8 gold |
-| `OpPickUpMotion 0x3036` | s→zone | u32 the picker's id, u8 angle -- **retail's own** (round 785, "The pick-up motion") |
+| `OpPickUpMotion 0x3036` | s→window | u32 the picker's id, u8 angle -- **retail's own** (round 785, "The pick-up motion") |
+
+**Who is told (round 1008).** Until round 1008 every row marked s→window went
+to every player of the item's zone, and under `-full-map` a zone is the whole
+world: a crowd hunting cost packets that grew with the square of the players
+(MEASURED, `docs/SWARM_HUNT.md`). Now an item's news goes to the players whose
+window holds the item's cell -- the monsters' window, the 3 x 3 message blocks
+of 320 units around the block the player's view is centred on
+(`session/aoi.go`, `session/groundaoi.go`); the pick-up motion goes to the
+window of the cell the picker stands in. The list names the window's items. A
+view that moves is sent the items of the cells it gained, each as an
+`OpGroundItemSpawned` with the trailing byte 1 (the client shows it as the list
+would: no drop sound, no wait for a dying monster), and an
+`OpGroundItemRemoved` with reason 2 for each item of the cells it lost (the
+item is still on the ground; the client drops it as it drops an expired one).
+OURS: that framing. INFERRED: that an item coming into view is not a fresh drop
+to the client (the spawn trailer's source byte above is a drop's). Who may pick
+an item, and the owner a viewer is shown, did not change. A server with no
+area-of-interest runtime (a unit test) still tells the zone.
 
 A snapshot is: s64 id, s64 item id, u32 quantity, u8 gold, f32 x/y/z, s64 owner
 (0 = free). A creator string (round 805) is a u16 length and UTF-8 bytes: the

@@ -2,7 +2,10 @@
 
 package main
 
-import "os"
+import (
+	"os"
+	"os/exec"
+)
 
 // probe reports whether pid exists. Windows has no signal 0: opening the
 // process is the probe.
@@ -23,3 +26,12 @@ func terminate(pid int) error {
 	}
 	return p.Kill()
 }
+
+// kill ends pid at once, as terminate does here.
+func kill(pid int) error { return terminate(pid) }
+
+// ownGroup does nothing on Windows.
+func ownGroup(*exec.Cmd) {}
+
+// raiseFiles has nothing to lift on Windows (0: no limit known).
+func raiseFiles() uint64 { return 0 }

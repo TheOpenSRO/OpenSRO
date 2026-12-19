@@ -96,6 +96,15 @@ func lookFor(seed int64, i int) look {
 	return l
 }
 
+// asChina is the look as a Chinese character of the same sex, figure, height
+// and volume, with the first Chinese weapon and set.
+func (l look) asChina() look {
+	from, to := bodies[[2]int{l.Race, l.Sex}], bodies[[2]int{character.RaceChina, l.Sex}]
+	set := chinaSets[l.Sex][0]
+	return look{Race: character.RaceChina, Sex: l.Sex, RefObjID: to[0] + (l.RefObjID-from[0])%(to[1]-to[0]+1), Scale: l.Scale,
+		Chest: set[0], Legs: set[1], Feet: set[2], Weapon: chinaWeapons[0]}
+}
+
 // createRequest is the 0x7007 create for a look.
 func (l look) createRequest(name string) *session.LobbyRequest {
 	return &session.LobbyRequest{Action: session.LobbyCreate, Name: name, RefObjID: l.RefObjID, Scale: l.Scale,

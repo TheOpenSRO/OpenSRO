@@ -35033,6 +35033,13 @@ func _qa_ground_drops(spec: String) -> void:
 func _on_ground_item_spawned(snap: GroundItemsNet.Snapshot) -> void:
 	if _ground_items == null:
 		return
+	# Round 1008: an item that already lay there when it came into view is
+	# shown as the list shows one -- no drop sound, no wait for a monster's
+	# death. One still held for its monster's death stays held.
+	if snap.lying:
+		if not _drop_hold.is_held(snap.id):
+			_ground_items.spawn(snap)
+		return
 	# Round 893: a kill's gold and loot wait for the monster's death to begin
 	# here -- for the killer, the blow landing a swing after the result came
 	# back (DropHold: READ CIItem::vslot_009 c:0x9e13c0). Before, the gold lay
@@ -35123,7 +35130,8 @@ func _on_ground_item_removed(removed: GroundItemsNet.Removed) -> void:
 	if _pending_pickup_id == removed.id:
 		_pending_pickup_id = -1
 	print("World3D: ground item %d gone (%s)" % [removed.id,
-		"picked by %d" % removed.picker_id if removed.reason == GroundItemsNet.REMOVED_PICKED else "expired"])
+		"picked by %d" % removed.picker_id if removed.reason == GroundItemsNet.REMOVED_PICKED
+		else ("out of view" if removed.reason == GroundItemsNet.REMOVED_LEFT else "expired")])
 
 func _on_ground_item_owner_released(ground_id: int) -> void:
 	_pet_pickup.owner_released(ground_id)

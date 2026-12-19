@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
 )
 
@@ -47,16 +48,17 @@ func ensureCharacter(ctx context.Context, c *conn, db *sql.DB, prefix, name stri
 	if ok {
 		return ch, false, nil
 	}
-	if err := c.send(session.OpLobby, lk.createRequest(name).Encode()); err != nil {
+	res, err := createAs(c, name, lk)
+	if err != nil {
 		return ch, false, err
 	}
-	data, err := c.await(session.OpLobbyResult, 15*time.Second)
-	if err != nil {
-		return ch, false, fmt.Errorf("create: %w", err)
-	}
-	res, err := session.DecodeLobbyResult(data)
-	if err != nil {
-		return ch, false, fmt.Errorf("create: %w", err)
+	// A server whose creatable catalogue numbers Europe's bodies and kit
+	// differently refuses a Europe look: the bot is made a Chinese one of
+	// the same sex instead, whose ids every catalogue holds.
+	if !res.OK && res.Code != session.LobbyErrNameExists && lk.Race == character.RaceEurope {
+		if res, err = createAs(c, name, lk.asChina()); err != nil {
+			return ch, false, err
+		}
 	}
 	if !res.OK && res.Code != session.LobbyErrNameExists {
 		return ch, false, fmt.Errorf("create refused: code 0x%x (is the server's -chargen-csv loaded?)", res.Code)
@@ -65,6 +67,22 @@ func ensureCharacter(ctx context.Context, c *conn, db *sql.DB, prefix, name stri
 		return ch, false, fmt.Errorf("the created character is not in the database: %v", err)
 	}
 	return ch, true, nil
+}
+
+// createAs sends the 0x7007 create for lk and reads the answer.
+func createAs(c *conn, name string, lk look) (*session.LobbyResult, error) {
+	if err := c.send(session.OpLobby, lk.createRequest(name).Encode()); err != nil {
+		return nil, err
+	}
+	data, err := c.await(session.OpLobbyResult, 15*time.Second)
+	if err != nil {
+		return nil, fmt.Errorf("create: %w", err)
+	}
+	res, err := session.DecodeLobbyResult(data)
+	if err != nil {
+		return nil, fmt.Errorf("create: %w", err)
+	}
+	return res, nil
 }
 
 // startWorld sends Start (0x7001) and reads the entry and the character's own
