@@ -327,19 +327,23 @@ func StateResists(r skillparam.Runs) []StateResist {
 	return out
 }
 
-// StateResistsOf lists the 'real' entries of ownerID's running records.
-func (b *Books) StateResistsOf(ownerID int64) []StateResist {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	bk := b.books[ownerID]
-	if bk == nil {
-		return nil
+// A recast or expiry must not split an incoming hit between the old
+// 'real' entries and new elemental stats. Publish both in one snapshot.
+type statSnapshot struct {
+	totals   map[int]Totals
+	resists  []StateResist
+	wallMask uint32
+}
+
+// ResistSnapshot returns the owner's 'real' entries, stats and wall mask. As
+// with ParamTotals, callers must treat both results as read-only.
+func (b *Books) ResistSnapshot(ownerID int64) ([]StateResist, map[int]Totals, uint32) {
+	v, ok := b.stats.Load(ownerID)
+	if !ok {
+		return nil, nil, 0
 	}
-	var out []StateResist
-	for _, r := range bk.records {
-		out = append(out, r.Resists...)
-	}
-	return out
+	s := v.(*statSnapshot)
+	return s.resists, s.totals, s.wallMask
 }
 
 // Totals is one param's sum over an owner's records.
@@ -375,11 +379,8 @@ func (t Totals) Factor() float64 {
 // lock: the snapshot is refreshed whenever the records change
 // (refreshStatsLocked), so a stat can be read from inside a book operation.
 func (b *Books) ParamTotals(ownerID int64) map[int]Totals {
-	v, ok := b.stats.Load(ownerID)
-	if !ok {
-		return nil
-	}
-	return v.(map[int]Totals)
+	_, totals, _ := b.ResistSnapshot(ownerID)
+	return totals
 }
 
 // refreshStatsLocked recomputes ownerID's snapshot from bk. Called with mu.
@@ -390,11 +391,22 @@ func (b *Books) refreshStatsLocked(ownerID int64, bk *book) {
 		return
 	}
 	out := sumRecords(bk.records, nil)
-	if len(out) == 0 {
-		b.stats.Delete(ownerID)
-		return
+	var resists []StateResist
+	var wallMask uint32
+	for _, r := range bk.records {
+		if r.Token == bk.wallHolder {
+			wallMask = r.Wall.Mask
+		}
+		resists = append(resists, r.Resists...)
 	}
-	b.stats.Store(ownerID, out)
+	if len(out) == 0 {
+		if len(resists) == 0 && wallMask == 0 {
+			b.stats.Delete(ownerID)
+			return
+		}
+		out = nil
+	}
+	b.stats.Store(ownerID, &statSnapshot{totals: out, resists: resists, wallMask: wallMask})
 }
 
 // StatsBeforeStart previews the recipient's active contributions after the

@@ -1,5 +1,7 @@
 package statuseffect
 
+import "slices"
+
 // Holder is one object's states: the engine's fixed array of 32 records, one
 // per applier slot (pc+0xc, stride 0x70). A new state in a slot REPLACES the
 // one there -- every block fetches its record with 0x5aa450(cl = slot), the
@@ -18,9 +20,19 @@ type Holder struct {
 // records that landed, in block order. The row's 'puls' becomes bleeding's
 // tick interval.
 func ResolveAll(runs []Run, t Target, nowMs uint32, roll Roller) []Record {
+	// READ 0x58ee49..0x58ee66 passes the target's pw to 0x590680 even
+	// when the blow penetrates. A magic wall suppresses all other runs
+	// unless the skill also carries stun (0x5906ff..0x59073d). Either
+	// wall skips the stun itself before the roll (0x591e71..0x591e81).
+	if t.WallMask&8 != 0 && !slices.ContainsFunc(runs, func(r Run) bool { return r.Code == "st" }) {
+		return nil
+	}
 	puls, hasPuls := PulsMs(runs)
 	var out []Record
 	for _, r := range runs {
+		if t.WallMask != 0 && r.Code == "st" {
+			continue
+		}
 		rec, ok := Resolve(r, t, nowMs, roll)
 		if !ok {
 			continue

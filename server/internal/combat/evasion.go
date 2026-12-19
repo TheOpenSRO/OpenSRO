@@ -1,7 +1,5 @@
 package combat
 
-import "math"
-
 // The evasion divisor that opposes the game's two chance rolls.
 //
 // Both rolls in Combat_ResolveDamage are divided by the OPPOSING party's
@@ -41,9 +39,7 @@ func EvadedChance(chance int, evadePercent float64) int {
 	if evadePercent <= 0 {
 		return chance
 	}
-	out := int(math.Round(float64(chance) / (1 + evadePercent/100)))
-	if out < 0 {
-		return 0
-	}
-	return out
+	// Combat_ResolveDamage 0x58eb10..0x58ebaf converts with truncation.
+	// Scale first so an integral quotient like 33 / 1.1 stays integral.
+	return int(float64(chance) * 100 / (100 + evadePercent))
 }

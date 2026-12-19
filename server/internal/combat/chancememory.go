@@ -33,19 +33,9 @@ import (
 // the base chance, and every success spends 100 of it. A long dry streak becomes
 // progressively more likely to break, and the long-run rate is unchanged.
 //
-// SCOPING, and the part that is grounded versus the part that is not. The
-// accumulator lives in a map keyed by `(objectId & 0xFFFFFF) | tag<<24`, built
-// at the call site as `and ecx,0xffffff` then `or ecx,<tag>000000`. Seven
-// distinct tags appear in the binary, six of them ASCII: 'B', 'C', 'D', 'E',
-// 'H', 'M'. So the engine keeps SEPARATE accumulators per actor AND per kind of
-// roll -- that separation is what is recovered, and this file reproduces it.
-//
-// Only one tag has a use-site behind it: the call inside Combat_ResolveDamage
-// that passes 0x43 ('C'). The letters for the other kinds are NOT identified, so
-// the constants below are named for what they gate in OpenSRO rather than for
-// a letter this project cannot pin. ChanceCritical carries its citation;
-// ChanceBlock is a separate accumulator because the engine separates kinds, not
-// because 'B' was proven to mean block.
+// In Combat_ResolveDamage both player weapon rolls use the caster's
+// +0xa30 map. The low 24 bits come from the skill row, with a separate
+// high byte for critical ('C', 0x58ed76) and block ('B', 0x58f0c1).
 
 // ChanceKind identifies which accumulator a roll uses. Rolls of different kinds
 // never share a streak.
@@ -56,9 +46,7 @@ const (
 	// is 0x43 ('C'), read off the call site inside Combat_ResolveDamage.
 	ChanceCritical ChanceKind = iota + 1
 
-	// ChanceBlock is the blocking accumulator. Separate from ChanceCritical
-	// because the engine keys accumulators per kind; which of its six ASCII
-	// tags denotes blocking is not recovered.
+	// ChanceBlock is the independent blocking accumulator (tag 0x42).
 	ChanceBlock
 
 	// ChanceIgnoreDefence is the roll of a player's p188 (a devil's spirit
@@ -162,12 +150,10 @@ func RollChanceTracked(chance int, r *rand.Rand, t *ChanceTracker, actorID int64
 	return success
 }
 
-// ChanceMemory binds a tracker to the two actors in one blow. A nil pointer, or
-// a nil Tracker inside it, means memoryless rolls.
-//
-// The block roll belongs to the DEFENDER and the critical roll to the ATTACKER,
-// which is why both ids are carried: a player's critical streak and the
-// monster's blocking streak are separate accumulators on separate actors.
+// ChanceMemory binds the two roll keys of one blow. A nil pointer or nil
+// Tracker means memoryless rolls. Creature attacks use actor IDs in the
+// shared tracker. Player weapons use the skill ID for both keys within
+// the caster's own tracker, separated by ChanceKind.
 type ChanceMemory struct {
 	Tracker    *ChanceTracker
 	AttackerID int64

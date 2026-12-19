@@ -1743,6 +1743,7 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	// NPC window forgets what it sent this session and spawns it whole again
 	// on its next tick, even when the character re-enters where it left.
 	forgetNPCWindow(sess.ID())
+	sess.Set(weaponRollsKey, nil) // a new character login starts fresh streaks
 	// Closed until the result is out (round 737's review, F3): nothing
 	// about another player reaches the client before it, and arrivePlayer
 	// spawns whoever is in view when it opens.

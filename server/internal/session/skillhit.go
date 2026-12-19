@@ -77,6 +77,32 @@ type castContext struct {
 	now            time.Time
 }
 
+const weaponRollsKey = "combat.weaponRolls"
+
+// weaponBlow shares a pair of streaks across targets of the same attack.
+// Only server-resolved skill rows can add keys (zero for a rowless swing).
+// Keep the tracker on the session so it dies with this login.
+func (c *castContext) weaponBlow(base, percent, flat float64, crit, block, level int, mods combat.HitModifiers) combat.Blow {
+	damageRollMu.Lock()
+	defer damageRollMu.Unlock()
+	var mem *combat.ChanceMemory
+	if sess := c.attacker.Session; sess != nil {
+		v, _ := sess.Get(weaponRollsKey)
+		tracker, _ := v.(*combat.ChanceTracker)
+		if tracker == nil {
+			tracker = combat.NewChanceTracker()
+			sess.Set(weaponRollsKey, tracker)
+		}
+		var key int64
+		if c.row != nil {
+			key = int64(c.row.ID) & 0xffffff
+		}
+		mem = &combat.ChanceMemory{Tracker: tracker, AttackerID: key, DefenderID: key}
+	}
+	return combat.ResolveModifiedBlow(base+float64(c.terms.opener), c.terms.damagePercent,
+		percent, flat, crit, block, c.level, level, damageRollNG, mem, mods)
+}
+
 func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker world.Entity, row *refdata.Skill, terms skillBlowTerms) *castContext {
 	c := &castContext{ctx: ctx, d: d, casterID: casterID, attacker: attacker, row: row, terms: terms, now: time.Now()}
 	if ch, err := d.chars.GetByID(ctx, casterID); err == nil && ch != nil {
@@ -86,10 +112,8 @@ func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker 
 	if c.terms.hits < 1 {
 		c.terms.hits = 1
 	}
-	// The critical exists for a physical blow only (att value[0] & 4; READ:
-	// magic never crits): round(p12) + round(p12 x cr[1]/100) + cr[0], the
-	// row's own 'cr' (a monster has no evade-critical: param 57 is not
-	// published, combat.monsterEvasion).
+	// Compute the attacker's critical chance once. Only a player target
+	// can oppose it with p57. Pure magic never rolls a critical.
 	if c.terms.attackType.IsPhysical() || !c.terms.attackType.Known() {
 		p12 := attackerCritical(ctx, casterID, d.eq, d.items)
 		cr0, cr1 := 0, 0
@@ -97,7 +121,7 @@ func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker 
 			r := row.Runs()
 			cr0, cr1 = int(r.Value("cr", 0)), int(r.Value("cr", 1))
 		}
-		c.critBase = combat.EvadedChance(p12+int(math.Round(float64(p12)*float64(cr1)/100))+cr0, monsterEvasion)
+		c.critBase = critWithSkill(p12, cr0, cr1)
 	}
 	if pct, ok := c.rowValue("mwhs", 0); ok && pct != 0 {
 		c.drainBonus = int(weaponRecoveryBase(ctx, d, casterID) * float64(pct) / 100)
@@ -179,7 +203,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 			hitDef, hitDefPct = 0, 0
 		}
 		mods := c.modifiers(magical, m.Rarity == combat.RarityUnique, c.terms.attackType, factor, defender.taken)
-		blow := resolveModifiedBlow(base+float64(c.terms.opener), c.terms.damagePercent, hitDefPct, hitDef, c.critBase, blockChance, c.level, m.Level, c.casterID, m.ID, mods)
+		blow := c.weaponBlow(base, hitDefPct, hitDef, c.critBase, blockChance, m.Level, mods)
 		dmg := 0
 		switch {
 		case blow.Blocked:
@@ -672,13 +696,13 @@ func drainedBy(outcomes []targetOutcome) int {
 	return n
 }
 
-// monsterStat is a monster's stat base through its book's entries.
+// monsterStat returns a monster's whole-percent chance after its book entries.
 func monsterStat(id int64, param int, base int) int {
 	t, ok := monsterBooks.ParamTotals(id)[param]
 	if !ok {
 		return base
 	}
-	return int(math.Round(t.Apply(float64(base))))
+	return int(t.Apply(float64(base)))
 }
 
 // READ 0x5939e5..0x593a52: dmgt[0,1] recover HP and MP from damage

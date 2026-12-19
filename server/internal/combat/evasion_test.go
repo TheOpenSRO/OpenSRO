@@ -14,8 +14,8 @@ func TestEvadedChance(t *testing.T) {
 		// The recovered divisor, chance / (1 + evade/100).
 		{"evade 100 halves it", 30, 100, 15},
 		{"evade 50", 30, 50, 20},
-		// Rounded, because the roll takes whole percent (ChanceRollSides).
-		{"rounds to nearest", 25, 30, 19}, // 25/1.3 = 19.23
+		{"fraction is discarded", 15, 100, 7},
+		{"exact quotient", 33, 10, 30},
 		// A chance of zero stays zero however it is opposed -- every Jangan
 		// species has Block 0, so this is the shipped roster's real case.
 		{"zero chance", 0, 250, 0},

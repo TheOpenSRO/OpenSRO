@@ -235,12 +235,9 @@ func Expired(nowMs, startMs uint32, durationMs uint32) bool {
 
 // The non-elemental states -- read 2026-09-20 (round 277).
 //
-// The eleven-plus blocks after the six elemental ones in
-// Combat_ApplyStatusEffects work the other way round. They store **no chance**
-// (`mov WORD PTR [ebx+0x1a],0x0` in all 17 of them), so the elemental
-// `chance x unit` duration cannot apply; instead the block computes the
-// duration AND the chance from two authored values, both scaled down by how
-// far the target's level is above the status's reach.
+// All seventeen non-elemental blocks scale the chance down by how far
+// the target's level exceeds the state's reach. Sixteen also scale the
+// duration. Incubation uses a packed fuse instead (Resolve).
 //
 // Read as assembly, because the decompiler drops the whole FPU chain into
 // argument-less `FUN_009fbb40()` (the ftol helper) -- the sleep block at
@@ -248,8 +245,8 @@ func Expired(nowMs, startMs uint32, durationMs uint32) bool {
 // check:
 //
 //	d   = max(GetLevel() - 10*(value2 + bonus), 0)     ; the OVERSHOOT
-//	dur = max(ftol(value0 * (1 - 0.025*d)), ftol(0.5 * value0))   -> record+0xc
-//	chn = max(ftol(value1 * (1 - 0.05*d)),  ftol(0.1 * value1))   -> rolled, not stored
+//	dur = max(ftol(value0 * (1 - 2.5*d/100)), ftol(0.5 * value0))   -> record+0xc
+//	chn = max(ftol(value1 * (1 - 5*d/100)),  ftol(0.1 * value1))   -> rolled, not stored
 //	record+0x18 = (byte)value2                        ; the status level
 //
 // So value0 is the duration in milliseconds and value1 the chance, each with
@@ -260,13 +257,11 @@ const (
 	// (`lea edi,[eax+eax*4]` then `add edi,edi`).
 	LevelReachPerStatusLevel = 10
 
-	// The falloffs, as fractions per level of overshoot, and the floors they
-	// stop at. 0.025 is the engine's 2.5 divided by its 100; 0.05 is its 5*d
-	// divided by the same 100.
-	DurationFalloffPerLevel = 0.025
-	DurationFloorRatio      = 0.5
-	ChanceFalloffPerLevel   = 0.05
-	ChanceFloorRatio        = 0.1
+	// Falloffs in percentage points per level and floors as fractions.
+	DurationFalloffPercent = 2.5
+	DurationFloorRatio     = 0.5
+	ChanceFalloffPercent   = 5
+	ChanceFloorRatio       = 0.1
 )
 
 // LevelOvershoot is how far a target's level exceeds a status's reach, floored
@@ -285,7 +280,9 @@ func scaleWithFloor(value int, overshoot int, falloff, floor float64) int {
 	if value <= 0 {
 		return 0
 	}
-	scaled := int(float64(value) * (1 - falloff*float64(overshoot)))
+	// READ 0x590f4a..0x590fb8. Multiply before dividing by 100. Using a
+	// pre-divided rate drops an extra point on some integer boundaries.
+	scaled := int(float64(value) * (1 - falloff*float64(overshoot)/100))
 	if f := int(floor * float64(value)); scaled < f {
 		return f
 	}
@@ -295,13 +292,13 @@ func scaleWithFloor(value int, overshoot int, falloff, floor float64) int {
 // NonElementalDurationMs is the state's lifetime: value0, down 2.5% a level of
 // overshoot, never below half.
 func NonElementalDurationMs(value0, overshoot int) int {
-	return scaleWithFloor(value0, overshoot, DurationFalloffPerLevel, DurationFloorRatio)
+	return scaleWithFloor(value0, overshoot, DurationFalloffPercent, DurationFloorRatio)
 }
 
 // NonElementalChance is the value the block rolls against: value1, down 5% a
 // level of overshoot, never below a tenth. It is NOT stored on the record.
 func NonElementalChance(value1, overshoot int) int {
-	return scaleWithFloor(value1, overshoot, ChanceFalloffPerLevel, ChanceFloorRatio)
+	return scaleWithFloor(value1, overshoot, ChanceFalloffPercent, ChanceFloorRatio)
 }
 
 // The whole state vocabulary -- read 2026-09-20 (round 278).

@@ -40,6 +40,8 @@ func _run() -> void:
 	member.jid = 88
 	net.party.in_party = true
 	net.party.members.append(member)
+	_check(choose.call() == 2 and not w._cos_pick_wants(near, opt), "free-for-all keeps reserved loot private")
+	net.party.flags = PartyNet.FLAG_ITEM_SHARE
 	_check(choose.call() == 1 and w._cos_pick_wants(near, CosNet.PICK_GOLD), "party loot is available")
 	var row := ItemTableReader.Item.new()
 	row.type_ids = PackedInt32Array([3, 3, 9])

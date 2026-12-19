@@ -122,24 +122,39 @@ func passiveReqsHold(reqs []combat.CastRequirement, all bool, worn []wornKind) b
 	return gearReqsHold(reqs, all, gearOf(worn...))
 }
 
-// statusTargetOf is what a state's roll needs of characterID: its level,
-// its elemental resist params, its per-state resist records and its disease.
-func statusTargetOf(ctx context.Context, characterID int64, level int, eq equipment.Store, items combat.ItemLookup) statuseffect.Target {
-	t := statuseffect.Target{Level: level}
-	file := func(rs []buff.StateResist) {
-		for _, r := range rs {
-			for _, cat := range statuseffect.ResistCategoriesOfMask(r.Mask) {
-				t.Resist[cat].File(r.Level, r.Prob)
-			}
+func fileResists(t *statuseffect.Target, rs []buff.StateResist) {
+	for _, r := range rs {
+		for _, cat := range statuseffect.ResistCategoriesOfMask(r.Mask) {
+			t.Resist[cat].File(r.Level, r.Prob)
 		}
 	}
-	// The running buffs (and the worn avatars' params).
-	file(buffBooks.StateResistsOf(characterID))
-	totals := mergeTotals(buffBooks.ParamTotals(characterID), avatarTotals(characterID))
+}
+
+// Both characters and monsters have active records. Only characters
+// contribute avatar stats, equipment options and learned passives.
+func buffResists(t *statuseffect.Target, books *buff.Books, ownerID int64, avatar map[int]buff.Totals) {
+	resists, stats, wall := books.ResistSnapshot(ownerID)
+	t.WallMask = wall
+	fileResists(t, resists)
+	totals := mergeTotals(stats, avatar)
 	for bit := 0; bit < buff.ElementalStates; bit++ {
 		t.ResistPercent[bit] = int(totals[buff.ParamResistPercent+bit].Flat)
 		t.ResistFlat[bit] = int(totals[buff.ParamResistFlat+bit].Flat)
 	}
+}
+
+func clampResists(t *statuseffect.Target) {
+	for bit := range t.ResistPercent {
+		t.ResistPercent[bit] = max(0, min(t.ResistPercent[bit], statuseffect.MaxResistPercent))
+		t.ResistFlat[bit] = max(0, t.ResistFlat[bit])
+	}
+}
+
+// statusTargetOf is what a state's roll needs of characterID: its level,
+// its elemental resist params, its per-state resist records and its disease.
+func statusTargetOf(ctx context.Context, characterID int64, level int, eq equipment.Store, items combat.ItemLookup) statuseffect.Target {
+	t := statuseffect.Target{Level: level}
+	buffResists(&t, buffBooks, characterID, avatarTotals(characterID))
 	// The worn items: their types for the passives' lists (every unbroken
 	// item, whether or not its own requirement lets it count: the list's
 	// getters ask only for the broken flag, gearreqs.go), and the options of
@@ -175,16 +190,13 @@ func statusTargetOf(ctx context.Context, characterID int64, level int, eq equipm
 		if !passiveReqsHold(pr.reqs, pr.all, worn) {
 			continue
 		}
-		file(pr.resists)
+		fileResists(&t, pr.resists)
 		for bit := 0; bit < buff.ElementalStates; bit++ {
 			t.ResistPercent[bit] += pr.percent[bit]
 			t.ResistFlat[bit] += pr.flat[bit]
 		}
 	}
-	for bit := range t.ResistPercent {
-		t.ResistPercent[bit] = max(0, min(t.ResistPercent[bit], statuseffect.MaxResistPercent))
-		t.ResistFlat[bit] = max(0, t.ResistFlat[bit])
-	}
+	clampResists(&t)
 	t.Disease = statusFX.diseaseOf(characterID)
 	return t
 }

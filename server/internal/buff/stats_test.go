@@ -74,3 +74,42 @@ func TestAbsorptionMaskDefaults(t *testing.T) {
 		}
 	}
 }
+
+// One hit can read both halves of a blessing while a new cast replaces it.
+// Every snapshot must agree, including snapshots held across a recast.
+func TestResistSnapshotDuringRecast(t *testing.T) {
+	b := NewBooks(0)
+	const owner = 4
+	cast := func(prob int32) {
+		runs := runsOf(code("real", 64, prob, 8), code("bgra", 1, prob))
+		_, _, refused, _ := b.Start(owner, Spec{GroupID: 7, CasterID: 5, Level: 8, TargetRequired: true,
+			Stats: StatContributions(runs, 3, 2), Resists: StateResists(runs)}, time.Unix(1, 0))
+		if refused != NotRefused {
+			t.Errorf("recast refused: %v", refused)
+		}
+	}
+	cast(30)
+	first, stats, _ := b.ResistSnapshot(owner)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 256; i++ {
+			cast(40 + int32(i%2))
+		}
+	}()
+	for i := 0; i < 256; i++ {
+		rs, totals, _ := b.ResistSnapshot(owner)
+		if len(rs) != 1 || rs[0].Prob != int(totals[ParamResistPercent].Flat) {
+			t.Errorf("mixed snapshot: %+v and %+v", rs, totals)
+			break
+		}
+	}
+	<-done
+	if len(first) != 1 || first[0].Prob != 30 || stats[ParamResistPercent].Flat != 30 {
+		t.Fatalf("old snapshot changed: %v %v", first, stats)
+	}
+	b.EndAll(owner)
+	if rs, totals, _ := b.ResistSnapshot(owner); rs != nil || totals != nil {
+		t.Fatal("removed buff still contributes")
+	}
+}

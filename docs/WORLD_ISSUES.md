@@ -7483,6 +7483,56 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1002 — Party loot, combat rolls and interrupted attacks
+
+**Pickup.** READ 0x4d5510, 0x4eaca0. Pet gold uses the owner's
+position. Item Auto Share rotates from the pet. The owner's turn
+keeps a tradable item in that pet. Another member's turn checks
+inventory space, then their active pickup pet. Both manual pickup
+and pet scans skip reserved drops without Item Auto Share.
+A two-session test covers the split, rotation, bag updates, bound
+items, expiry, a full inventory and retrying a refused drop.
+
+**PvP.** MEASURED Chinese sword hits of 5–7, a 14 critical and
+blocks with a shield, 7–8 without it. European one-handed sword
+hits included 459, 464 and 466 and a block against the shield.
+TestWeaponPvPObservedHits exercises those observations with synthetic
+gear. The small sample does not establish rates or European endpoints.
+READ 0x58ed76 and 0x58f0c1. Critical and block streaks follow each
+attack skill on the caster. Roll critical before block. Preserve
+applicable block bonuses when the shield is missing or broken.
+
+**Status and timing.** READ 0x590680, 0x591e7c and 0x64c700.
+Check active resistance and wall effects together. Respect caster
+level, unranked slow and stun, and slow or frostbite during recovery.
+Stop attacks under stun, sleep and freeze. Walk chain links in order
+and resume eligible automatic attacks after recovery, including after
+zero-damage casts. Store cooldowns for implicit attacks independently
+of learned skills. Initial damage can still precede the visible impact.
+PvP chains still resolve only their primary skill. The special fortress
+rank calculation remains open.
+
+Run the focused server regressions from server/ with a private test database
+and OPENSRO_TEST_POSTGRES_DSN set for the SQL cooldown test.
+
+    go test ./internal/session -run 'Test(GrabPetPartyDistribution|WeaponPvP|WeaponStreaks|WeaponChance|StatusThrough|StatusCaster|MonsterResistRecords|ResistStacks|Action.*1002|AutomaticReuseSQL1002)'
+
+The optional TestR785EveryPlayerAttackRow census accepted 1,923
+targeted attack rows, with 792 striking multiple targets and 160
+striking more than once. It uses the exported skill table via
+OPENSRO_SKILLS_CSV and disables weapon and cooldown gates. The
+separate timing tests exercise those gates. The review fixture now
+clears its +50 defense passive before other tests reuse its IDs.
+
+Performance against 6077f0b8 at 1280×720, Forward+, one 30,000-frame
+run per build and site. The performance gate rated every metric SAME.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 0.94 → 0.93 | 8400 → 8380 | 2763 → 2789 | 5 → 5 |
+| Reeds | 0.87 → 0.96 | 6521 → 6198 | 1523 → 1483 | 2 → 2 |
+| Region crossing | 1.18 → 1.13 | 9016 → 9548 | 2728 → 3057 | 5 → 5 |
+
 ## Round 1001 — Berserk portrait, pickup orders and character stats
 
 **Portrait.** READ in the mini info layout, the 220×80 glow uses a

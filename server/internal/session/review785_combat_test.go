@@ -210,6 +210,9 @@ func reviewRows() map[int64]*refdata.Skill {
 }
 
 func startReviewSkillWorld(t *testing.T) *r785World {
+	// These rows include a +50 physical defense passive. Restore the source
+	// and clear its cached character IDs before another world reuses them.
+	forgetR786Passives(t)
 	t.Helper()
 	ctx := context.Background()
 	accounts := account.NewMemStore()

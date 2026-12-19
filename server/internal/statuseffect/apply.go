@@ -18,7 +18,7 @@ import (
 //	mov eax,[p+4]            ; value[1]
 //	add eax,edi              ; + the target's param 169 (the disease gate, 0 unless diseased)
 //	mov ecx,0x1000000        ; kind << 24, the dice key
-//	lea edx,[esi+0xa30]      ; the TARGET's accumulator map
+//	lea edx,[esi+0xa30]      ; the caster's accumulator map
 //	call 0x5a1a20            ; GObjPC::RollChance -- the chance-memory dice
 //	je  skip
 //	GetParam(27) -> resist%  ; >= 100: skip
@@ -29,7 +29,7 @@ import (
 //
 // So value[1] is the percent chance the state lands, rolled through the same
 // chance-memory dice as a critical (FUN_00599cc0, combat.RollChanceTracked),
-// keyed by the state's kind on the TARGET. It is not a level: round 249 read
+// keyed by the state's kind on the caster. It is not a level: round 249 read
 // it as one, and round 276 then called record+0x1a "the chance" -- that field
 // is value[0] after resistance, the STRENGTH, and it is what the duration
 // multiplies. The real rows agree (MEASURED, 33,698 skilldata rows):
@@ -60,13 +60,10 @@ import (
 // record, the halving loop every one of the seventeen blocks carries out of
 // line, e.g. s:0x59133f for sleep) and the disease bonus below.
 //
-// The slow block alone takes its level from the CASTER when the run's
-// value[2] is 0 (s:0x59130b..0x5913a6: vslot 0x654 for a caster vslot 0x3d0
-// answers for, else the caster's level / 10); none of the table's 777 'sl'
-// rows has a 0 there (MEASURED), so it is not modelled.
+// OPEN: special casters identified by vslot 0x3d0 supply their own
+// zero-rank slow/stun level through vslot 0x654.
 //
-// OPEN: the stun block's skip for a non-null fifth argument
-// (0x591e7c). Incubation ('tb', +0x474) uses a packed fuse below.
+// ResolveAll checks a protection wall before rolling individual runs.
 
 // Run is one status run off a skill's Param block: its code and the values
 // after the code word.
@@ -135,6 +132,10 @@ func Applied(code string) bool { _, ok := StateByCode(code); return ok }
 
 // Target is what the roll needs to know about whoever the run lands on.
 type Target struct {
+	// CasterLevel supplies an unranked slow or stun's level.
+	CasterLevel int
+	// WallMask is the active protection wall's pw[0] (zero without a wall).
+	WallMask uint32
 	// RPTU increases poison strength after percentage resistance.
 	PoisonStrength int
 	// Level is the target's level, which the non-elemental overshoot reads
@@ -143,8 +144,8 @@ type Target struct {
 	// ResistPercent and ResistFlat are the target's params 27..32 and
 	// 145..150 for an elemental state, indexed by the state's CLIENT BIT
 	// (0 freezing, 1 frostbite, 2 electric shock, 3 burn, 4 poison, 5 zombie:
-	// param 27 + bit, the bit a 'bgra' / 'reat' mask names). Zero for every
-	// monster (characterdata cols 61-66 are 0 on every row, MEASURED).
+	// param 27 + bit, the bit a 'bgra' / 'reat' mask names). Monsters have
+	// zero innate resistance but can receive contributions from buffs.
 	ResistPercent [6]int
 	ResistFlat    [6]int
 	// Resist is the target's record for each non-elemental state
@@ -253,7 +254,14 @@ func Resolve(run Run, t Target, nowMs uint32, roll Roller) (Record, bool) {
 		}
 		return rec, true
 	}
-	reach := run.Value(2)
+	// READ 0x59130b..0x59153b and 0x591e87..0x59208b. Unranked slow
+	// and stun use the caster's level for reach and the stored rank. The
+	// resist halving loop still compares the row's original value[2].
+	rank := run.Value(2)
+	if rank == 0 && (slot == SlotSlow || slot == SlotStun) {
+		rank = t.CasterLevel / LevelReachPerStatusLevel
+	}
+	reach := rank
 	if t.Disease != 0 {
 		reach++
 	}
@@ -289,7 +297,7 @@ func Resolve(run Run, t Target, nowMs uint32, roll Roller) (Record, bool) {
 		return Record{}, false
 	}
 	rec.DurationMs = uint32(dur)
-	rec.Level = run.Value(2) & 0xff
+	rec.Level = rank & 0xff
 	if slot == SlotDecay || slot == SlotWeakness {
 		rec.CurseCut = run.Value(3)
 	}

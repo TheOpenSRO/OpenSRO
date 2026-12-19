@@ -49,7 +49,7 @@ import (
 // Round 256 built the hand-off, but the exporter wrote a literal 0 into
 // AutoAttackType until round 502, so on a real export it never fired.
 //
-// Four things OpenSRO cannot do the engine's way, and does not pretend to:
+// Movement differences:
 //
 //   - The engine WALKS the attacker back into reach (phase 1's
 //     MoveTowardObject). OpenSRO's server does not move players, so a
@@ -60,27 +60,6 @@ import (
 //     move (0x7074 with the cancel byte). OpenSRO's client has no such
 //     packet, so a position update (OpMove, only ever sent for a real move)
 //     cancels the run. That mapping is this project's, not read.
-//   - The engine runs a chain skill (Basic_ChainCode, +0x68, non-zero) link
-//     by link: phase 3 re-enters phase 2 with the next link's row, and only
-//     the LAST link's AutoAttackType decides the hand-off. OpenSRO resolves
-//     only the row the player cast and does not walk the chain, so a row with
-//     a non-zero Basic_ChainCode does not hand off at all rather than hand off
-//     on its own timing. See skillHandsOff. Re-measured in round 507 on the
-//     6,981 player rows (Basic_Code SKILL_*): 1,246 carry a non-zero
-//     Basic_ChainCode, 582 of them true heads (no other row names them) and
-//     664 intermediate links. A head's AutoAttackType always equals its final
-//     link's (463 type 1, 49 type 2, 70 type 0), so the departure costs the
-//     hand-off on exactly the 463 type-1 true heads.
-//   - The engine's phase-3 test does not look at damage. It reads only
-//     AutoAttackType (`*(char*)(ref+0x90) == '\x01'`), the target
-//     (FUN_0048db90, then IGObj slots 62, 6 and 63) and the queue depth
-//     (`+0xc == 1`). OpenSRO's useSkillHandler (skill.go) returns early for
-//     a row that resolves no blow or a zero-damage blow (NoCombatParam /
-//     ZeroDamage), and that return comes before the hand-off. So a
-//     zero-damage row does not hand off even when its AutoAttackType is 1.
-//     On the 33,632 real rows this affects five player rows: type 1, no
-//     chain, ZeroDamage 1, SKILL_EU_WARRIOR_DUALA_STUN_A_01..05 (ids
-//     9245-9249). The engine hands off after them.
 type autoAttack struct {
 	mu   sync.Mutex
 	runs map[int64]*autoRun
@@ -399,9 +378,8 @@ func armKeepUp(
 	if !ok || base.ReuseDelayMs <= 0 {
 		return
 	}
-	every := time.Duration(base.ReuseDelayMs) * time.Millisecond
 	if first <= 0 {
-		first = every
+		first = skillReuse(base)
 	}
 	keepUp.Arm(characterID, target, first, func() (time.Duration, bool) {
 		m, ok := deps.monsters.Get(target)
@@ -431,22 +409,19 @@ func armKeepUp(
 			_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusedTooFar, MonsterID: target}).Encode()})
 			return 0, false
 		}
+		// A weapon swap changes the timer and ammunition as well as the damage.
+		base, ok := baseAttackOf(ctx, characterID, deps.eq, deps.items)
+		if !ok || base.ReuseDelayMs <= 0 || !statusFX.characterCanAct(characterID) || playerKnockedDown(characterID, time.Now()) {
+			return 0, false
+		}
 		// The ammunition (round 838, ammo.go): Tick_Attack's phase 1 tests
 		// it on every swing (mask 0x24), and a refusal ends the attack.
 		if refusal := ammoRefusal(ctx, deps.chars, deps.eq, deps.items, characterID, base); refusal != "" {
 			_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusal, MonsterID: target}).Encode()})
 			return 0, false
 		}
-		now := time.Now()
-		if deps.skills != nil {
-			if last, ever, err := deps.skills.LastUsed(ctx, characterID, base.ID); err == nil && ever {
-				if wait := every - now.Sub(last); wait > 0 {
-					// A manual click landed in between: fall back into step
-					// with the cooldown rather than swinging twice.
-					return wait, true
-				}
-			}
-			_ = deps.skills.RecordUse(ctx, characterID, base.ID, now)
+		if wait := automaticWait(ctx, characterID, base, deps.skills, time.Now()); wait > 0 {
+			return wait, true
 		}
 		// The swing's damage terms are re-read on EVERY repeat, as
 		// PrepareAction (0x4ad030) re-resolves the context's skill on every
@@ -461,7 +436,7 @@ func armKeepUp(
 		if m, ok := deps.monsters.Get(target); !ok || m.HP <= 0 {
 			return 0, false
 		}
-		return every, true
+		return skillReuse(base), true
 	})
 }
 
@@ -480,8 +455,7 @@ func armKeepUp(
 // link's wait by what is left of `+0x28`, and on the link where `+0x28` runs
 // out it adds the remainder to `+0x2c`. So a chain's final link waits up to
 // 500 ms longer. A standalone row (`+0x68` == 0) never reaches that
-// bookkeeping, so the term is 0 for every row OpenSRO hands off
-// (skillHandsOff refuses every row with a non-zero `+0x68`). Re-read in round
+// bookkeeping. chainTiming handles the carry for a chain. Re-read in round
 // 507 against the review's reading: both release paths write `+0x28 = 500`
 // and `+0x2c = 0`, phase 0 writes `+0x2c = 0` before its gate, and phase 2
 // adds to `+0x2c` only on the link that exhausts `+0x28` -- the budget that
@@ -497,26 +471,24 @@ func handOffDelay(ref *refdata.Skill) time.Duration {
 // (AutoAttackType, skilldata col 19) on the row that was cast. Exactly 1: the
 // 322 real rows carrying 2 do not hand off, as the engine's `== '\x01'` says.
 //
-// A row with a non-zero BasicChainCode does not hand off either. That is a
-// DEPARTURE, disclosed in the package comment: the engine plays the chain link
-// by link and tests the last link's byte after the last link's duration;
-// OpenSRO does not walk the chain, so handing off after the cast row's own
-// timing would start the swings early, mid-chain. "Chain head" in this
-// project's older text meant any such row; 582 of the 1,246 player rows that
-// carry one are true heads and 664 are intermediate links (round 507).
-//
-// Of the 1,034 player rows that pass this test and the damage gate in the
-// next paragraph, 571 stand alone and 463 are some chain's FINAL link, which
-// the engine plays as the last step of its head's chain (phase 3 loads it by
-// the previous link's +0x68). Whether a player can cast a final link by its
-// own id was not read; a cast that names one hands off here.
-//
-// This test is not the only gate. useSkillHandler (skill.go) returns early
-// for a row whose blow is absent or zero (NoCombatParam / ZeroDamage), before
-// it calls this function. The engine's test never looks at damage, so that
-// early return is a further departure, also disclosed in the package comment.
+// A chain head or intermediate row must wait for its final link.
 func skillHandsOff(ref *refdata.Skill) bool {
 	return ref != nil && ref.AutoAttackType == 1 && ref.BasicChainCode == 0
+}
+
+// Tick_UseSkill phase 3 checks the attack type, not damage. Recheck
+// the action generation in case the cast was interrupted during resolution.
+func handOffAttack(sess *gateway.Session, d combatDeps, id, target int64, row *refdata.Skill, pvp *pvpTarget, gen uint64) {
+	if !skillHandsOff(row) || !chainCurrent(id, gen) {
+		return
+	}
+	if pvp != nil {
+		pvpKeepUp.arm(sess, d, id, pvp.kind, int64(pvp.uid), handOffDelay(row))
+	} else if d.monsters != nil {
+		if m, ok := d.monsters.Get(target); ok && m.HP > 0 {
+			armKeepUp(sess, d, id, target, handOffDelay(row))
+		}
+	}
 }
 
 // firstSwingInReach is the reach gate on a manual OpAttack click.

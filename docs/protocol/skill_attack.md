@@ -8,14 +8,16 @@ hit, the chain, the imbue and the ammunition -- READ from `SR_GameServer.exe` in
 ## One hit, in the engine's order (READ)
 
 1. **Critical** (damaging rows, RollChance tag 0x43): hitFlags 2 on a hit, else 1. The chance exists
-   only for a physical blow (`att` value[0] & 4): `round(p12) + round(p12 x cr[1]/100) + cr[0]`
-   (the attacking row's own `cr`), divided by `1 + target p57/100`. **Magic never crits.**
+   only for a physical blow (`att` value[0] & 4): `p + trunc(p x cr[1]/100) + cr[0]`
+   where `p = trunc(p12)`. Divide by `1 + target p57/100` and truncate. **Magic never crits.**
 2. hitFlags `|= 4` when the attacker is in HWAN (body mode 1); `|= 8` when the action's
    `[ctx+0xc] & 0x10` (OPEN).
 3. Ignore-defence (PC on a non-PC, chance p188, tag 0x4d): `|= 0x20`.
 4. Walls: kinds 7 / 8 (`skill_buffs.md`).
-5. **Block** (damaging rows without `ck`, tag 0x42): chance `target p10 + p136..139 by type`, divided
-   by `1 + attacker p56/100`; kind 2, no damage (unless the target's +0xd2c, OPEN).
+5. **Block** (damaging rows without `ck`, tag 0x42): chance `trunc(target p10) + trunc(p136..139 by type)`, divided
+   by `1 + attacker p56/100` and truncated. Kind 2, no damage (unless the target's +0xd2c, OPEN).
+   Both streaks use the caster's map keyed by the low 24 bits of the skill ID plus their tag
+   (0x58ed76 and 0x58f0c1). A block does not undo the critical roll.
 6. `ck` instant kill (tag 0x48) -> kind 0x86; no player row carries `ck` (MEASURED).
 7. **Damage**: mitigation; `da`; `pdmg` or `lfst`; `atca`; the area share; a damaging row's 0 -> 1.
    A zero-damage row with states keeps 0 and sets hitFlags `|= 0x10` (effect only).

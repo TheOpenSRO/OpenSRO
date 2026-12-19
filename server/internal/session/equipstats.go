@@ -156,17 +156,9 @@ func SetEquipBonusSource(eq equipment.Store) {
 	})
 }
 
-// wornOptionSum is one option summed over every worn, unbroken item except
-// the one in `except` (-1 for none): the other items' entries of a param a
-// 'cri' / 'bri' option writes (each item's own entry is round(its white
-// value) + v, and a non-weapon's critical / a non-shield's block white value
-// is 0; INFERRED for the white values of other kinds, review F7).
-func wornOptionSum(ctx context.Context, characterID int64, eq equipment.Store, tag uint32, except equipment.Slot) int {
-	if eq == nil || magicOptions.Load() == nil {
-		return 0
-	}
-	worn, err := countedWorn(ctx, eq, characterID)
-	if err != nil {
+// wornOptionSum adds the other worn items' entries of the same stat.
+func wornOptionSum(worn []equipment.Equipped, tag uint32, except equipment.Slot) int {
+	if magicOptions.Load() == nil {
 		return 0
 	}
 	n := 0

@@ -219,18 +219,22 @@ func (s *statusRuntime) applyToMonster(d combatDeps, characterID int64, castRow 
 	if !ok || m.HP <= 0 || !uniqueBuildAllows(characterID, m) {
 		return 0
 	}
+	target := statuseffect.Target{Level: m.Level}
 	// Only in the caster's own zone (round 659's review, H2): the cast paths
 	// test reach and zone before here; this is the last guard.
 	if d.hub != nil {
-		if e, in := d.hub.EntityByCharacterID(characterID); !in || e.Zone != m.Zone {
+		e, in := d.hub.EntityByCharacterID(characterID)
+		if !in || e.Zone != m.Zone {
 			return 0
 		}
+		target.CasterLevel = e.Level
 	}
-	// A monster resists nothing: characterdata cols 61-66 read 0 on every
-	// row (MEASURED), so the resist arrays stay zero.
+	// A monster starts with zero innate resistance. ApplySkillParamsToChar
+	// (0x594ac0) can still grant resistance through its active records.
+	buffResists(&target, monsterBooks.b, monsterKey(monsterID), nil)
+	clampResists(&target)
 	// READ 0x5906e6: param 169 belongs to the target. A monster with
 	// disease has the same bonus to subsequent status rolls as a player.
-	target := statuseffect.Target{Level: m.Level}
 	s.mu.Lock()
 	if h := s.mobs[monsterID]; h != nil {
 		target.Disease = h.Disease()
@@ -329,7 +333,7 @@ func pushMonsterStatus(hub *world.Hub, monsters *combat.Hub, m combat.Monster, m
 // the HIT RECORD's blocked flag -- `[ebp+5] = 2` after the block roll at
 // 0x58f0ef -- so a blocked blow applies nothing, which monsterStrike keeps).
 func (s *statusRuntime) applyToCharacter(ctx context.Context, d strikeDeps, monster combat.Monster, skill combat.MonsterSkill, characterID int64) {
-	s.applyStateToPlayer(ctx, d, monster.ID, true, skill.ID, skill.Status, characterID, nil)
+	s.applyStateToPlayer(ctx, d, monster.ID, monster.Level, true, skill.ID, skill.Status, characterID, nil)
 }
 
 // Player spells use the same resist and replacement rules as monster
@@ -343,14 +347,14 @@ func playerStates(ctx context.Context, d combatDeps, id int64, t pvpTarget, row 
 		return
 	}
 	if t.cos != nil {
-		stunPet(id, t.cos, row, time.Now())
+		stunPet(id, caster.Level, t.cos, row, time.Now())
 		return
 	}
 	sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
-	statusFX.applyStateToPlayer(ctx, sd, id, false, row.ID, row.StatusParams, t.char, row)
+	statusFX.applyStateToPlayer(ctx, sd, id, caster.Level, false, row.ID, row.StatusParams, t.char, row)
 }
 
-func (s *statusRuntime) applyStateToPlayer(ctx context.Context, d strikeDeps, source int64, fromMonster bool, skillID int64, status string, characterID int64, row *refdata.Skill) {
+func (s *statusRuntime) applyStateToPlayer(ctx context.Context, d strikeDeps, source int64, sourceLevel int, fromMonster bool, skillID int64, status string, characterID int64, row *refdata.Skill) {
 	if status == "" || d.chars == nil {
 		return
 	}
@@ -366,6 +370,7 @@ func (s *statusRuntime) applyStateToPlayer(ctx context.Context, d strikeDeps, so
 	// and its worn items' (resist.go).
 	now := time.Now()
 	target := statusTargetOf(ctx, characterID, c.Level, d.eq, d.items)
+	target.CasterLevel = sourceLevel
 	if row != nil {
 		applyStatusPassives(source, row, runs, &target)
 	}

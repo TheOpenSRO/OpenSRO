@@ -237,35 +237,26 @@ per-id map and, for a non-zero `+0x8f`, in the group map too. The `+0x2c` map is
 also the one `ItemCooldowns::IsReady` (`0x64c040`) reads for item cooltime
 groups: skills and items share it (round 504).
 
-## What OpenSRO does with it (v0.1.406)
+## How OpenSRO handles automatic attacks
 
-`server/internal/session/keepup.go`: after an accepted plain swing the server
-repeats it every `ReuseDelay` of the base attack; a cast with
-`AutoAttackType` 1 arms the same run after `PreparingTime + CastingTime +
-ActionDuration`; any new cast, a zone change, a disconnect, the player's death,
-the target's death and a **move** end it. Four departures are stated in the
-code:
+The server checks the base attack for the current weapon on every swing.
+An accepted type-1 skill against a living hostile target resumes plain
+attacks after preparation, casting and action duration. This includes
+zero-damage stuns. A second click on that target cannot skip the wait.
+Monster chains play in order and only the final link can hand off.
+Player and pet targets currently resolve the primary skill only.
 
-- The server cannot walk the player back into reach, so a repeat that is out
-  of reach ends the run. The reach test itself is the engine's.
-- The retail client's explicit cancel on a move click is stood in for by the
-  position update, which OpenSRO's client only sends for a real move.
-- A row with a non-zero `ChainCode` does not hand off at all. OpenSRO does
-  not play the links, and the engine tests the LAST link's byte after the last
-  link's duration. (Older text here called every such row a "chain head"; round
-  507 counted them: of the 1,246 player rows with a non-zero `ChainCode`, 582
-  are true heads that no other row names and 664 are intermediate links. A
-  head's `AutoAttackType` always equals its final link's -- 463 type 1, 49
-  type 2, 70 type 0 -- so this departure costs the hand-off on the 463 type-1
-  true heads.)
-- A zero-damage row does not hand off. Phase 3 tests only `+0x90 == 1`, the
-  target and the queue depth, and never looks at damage. But OpenSRO's cast
-  handler (`useSkillHandler`, `session/skill.go`) returns early for a row with
-  `NoCombatParam` or `ZeroDamage`, and that return comes before the hand-off.
-  On the real rows this affects five player rows:
-  `SKILL_EU_WARRIOR_DUALA_STUN_A_01..05` (ids 9245-9249), which are type 1
-  with no chain and `ZeroDamage` 1. Retail hands off after them. OpenSRO does
-  not.
+The cooldown starts when the skill is accepted. Frostbite doubles its
+active interval and Slow adds a quarter to it. Frostbite takes precedence.
+Any additional fixed cooldown stays unchanged. Implicit attacks and chain
+links have their own timers even without an entry in the learned skill list.
+
+Moving, changing zones, dying, disconnecting or starting a different action
+ends the run. A move update stands in for the explicit cancel packet.
+An out-of-reach repeat ends the run and the client handles the approach.
+Freeze, sleep and stun interrupt an action. The server also blocks new
+attacks during these motion states, including the thaw. Root allows an
+in-range attack.
 
 **Round 502: the hand-off did not fire until then.** `cmd/export-refdata`
 wrote a literal `"0"` into both `AutoAttackType` and `Basic_ChainCode`, so every
@@ -276,19 +267,14 @@ corrected: phase 3 waits `+0x74 + +0x78`, and `+0x74` has `PreparingTime`
 server sums all three. The `+0x2c` term is the chain carry described under
 phase 2. The release zeroes it, phase 0 zeroes it again, and only a chain
 link's bookkeeping adds to it. A standalone row never reaches that bookkeeping,
-so the term is 0 for every row OpenSRO hands off.
+so the term is 0 for standalone skills.
 
 Measured on the 33,632 real rows: column 19 is 1 on 28,702, 0 on 4,608 and 2
 on 322. Of the 6,981 player rows (`Basic_Code` `SKILL_*`), 2,051 carry 1.
 1,012 of those carry a non-zero column 9 (463 true heads and 549 intermediate
-links; round 507) and 1,039 do not. Of the 1,039, 1,034 pass the hand-off test
-and the damage gate: **571 standalone castable rows**, which now hand off when
-cast, and **463 final links** (named by another row's column 9), which the
-engine plays as the last step of a head's chain. Whether a player can cast a
-final link by its own id was not read; OpenSRO hands off after one if a cast
-names it. The other five are the zero-damage stun rows
-`SKILL_EU_WARRIOR_DUALA_STUN_A_01..05` (ids 9245-9249, `ZeroDamage` 1), which
-the fourth departure above stops. 177 of the 1,034, all standalone, have a
+links; round 507) and 1,039 do not. The 1,039 include 571 standalone attacks,
+463 final chain links and five zero-damage stuns. All qualify for the
+type-1 hand-off on a surviving hostile target. 177 of the 1,034 damaging rows, all standalone, have a
 non-zero `PreparingTime`, so their wait grows. The 322 type-2 rows (all
 `SKILL_*`) do not hand off, because the test is `== 1`. It takes effect after a
 re-export of the skill CSV.

@@ -426,9 +426,20 @@ transform (ICharactor::FUN_009d05d0), plays the rider's "cart" group (0 `cart_st
 - The ability pet's pick is the CLIENT's: every frame, the nearest eligible ground item within 500 of
   the pet (squared 250000.0) is asked for with 0x70C5 command 8, one request out per pet; eligible by the
   flags 0x80 on, 0x40 every owner, 1 gold, 2 equipment, 4 the rest; never trade goods. The server runs
-  the pet there, takes it within 10.0 (gives up past 1000.0) and routes it: gold to the owner's purse,
+  the pet there and takes it within 10.0 (gives up past 1000.0). Solo, gold goes to the owner's purse,
   a quest, untradeable or undroppable item to the owner's bag, anything else to the pet's bag (0x18b4
   full, 0x18b5 the owner's full).
+- READ (round 1002). With Item Auto Share, the owner's gold credit
+  (0x4eaca0) uses the ordinary split at 0x5bc7f0, measured from the owner.
+  Tradable and droppable items enter the ordinary rotation measured from
+  the pet (0x4d5652, 0x4d569c). Bound items bypass the rotation.
+  On the owner's turn the pet keeps the item (0x4d56d0). For another
+  member, check for a free inventory slot first (0x4d570c), then try
+  that member's summoned ability pet. With neither available, leave
+  the drop on the ground (0x1807). Party item notices skip the recipient.
+- OURS (round 1002). Check the Item Auto Share bit for both manual and
+  pet pickup candidates. A shared player delivery refreshes the recipient's
+  bag. A shared pet delivery reports only the new quantity in each slot.
 - OURS (round 1001). Even with 0x40, skip a known reservation for another
   player until it releases. Honor party access and the bound quest item
   exclusion. With 0x40 off, public loot remains excluded.

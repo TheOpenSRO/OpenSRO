@@ -3,6 +3,8 @@ package session
 import (
 	"math"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
+
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -134,4 +136,23 @@ func sendItemNotice(hub *world.Hub, p *party.Party, recipient int64, n party.Ite
 			e.Session.Send(pkt)
 		}
 	}
+}
+
+func pickupGoldShares(hub *world.Hub, p *party.Party, owner world.Entity, qty int32) []goldShare {
+	if p == nil {
+		return []goldShare{{owner.CharacterID, int64(qty)}}
+	}
+	return splitGold(hub, p, owner, int64(qty))
+}
+
+func notifyItemShare(hub *world.Hub, p *party.Party, recipient int64, it grounditem.Item) {
+	if p == nil || it.Gold {
+		return
+	}
+	class, amount := party.ItemNoticeOther, uint64(1)
+	if it.Expendable {
+		class, amount = party.ItemNoticeExpendable, uint64(it.Quantity)
+	}
+	sendItemNotice(hub, p, recipient, party.ItemNotice{RecipientJID: party.JIDOf(recipient),
+		RefItemID: uint32(it.ItemID), Class: class, Amount: amount})
 }

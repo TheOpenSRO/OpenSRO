@@ -159,8 +159,7 @@ func moveCancelsActions(characterID int64) {
 }
 
 // playChain schedules head's links against target. sess is the caster's.
-func playChain(sess *gateway.Session, d combatDeps, casterID, target int64, head *refdata.Skill, links []*refdata.Skill) {
-	gen := nextChain(casterID)
+func playChain(sess *gateway.Session, d combatDeps, casterID, target int64, head *refdata.Skill, links []*refdata.Skill, gen uint64) {
 	if len(links) == 0 {
 		return
 	}
@@ -168,24 +167,28 @@ func playChain(sess *gateway.Session, d combatDeps, casterID, target int64, head
 	posts, handOff := chainTiming(rows)
 	start := time.Now()
 	started, _ := d.hub.EntityByCharacterID(casterID)
-	for i, link := range links {
-		i, link := i, link
-		last := i == len(links)-1
-		time.AfterFunc(time.Until(start.Add(time.Duration(posts[i])*time.Millisecond)), func() {
-			if !chainCurrent(casterID, gen) {
+	// Multiple links can be due at the same instant while the budget
+	// lasts. Schedule one at a time in table order, with absolute deadlines
+	// so the time spent resolving a link does not accumulate as drift.
+	var schedule func(int)
+	schedule = func(i int) {
+		delay := time.Until(start.Add(time.Duration(posts[i]) * time.Millisecond))
+		time.AfterFunc(delay, func() {
+			if !chainCurrent(casterID, gen) || !playLink(sess, d, casterID, target, links[i], started) || !chainCurrent(casterID, gen) {
 				return
 			}
-			if !playLink(sess, d, casterID, target, link, started) {
-				cancelChain(casterID) // the gate refused: the action ends (0x4aeb1c)
+			if i+1 < len(links) {
+				schedule(i + 1)
 				return
 			}
-			if last && link.AutoAttackType == 1 {
+			if skillHandsOff(links[i]) {
 				if m, ok := d.monsters.Get(target); ok && m.HP > 0 {
 					armKeepUp(sess, d, casterID, target, time.Duration(handOff-posts[i])*time.Millisecond)
 				}
 			}
 		})
 	}
+	schedule(0)
 }
 
 // chainLinkInReach is the reach test a link runs before its blow:
@@ -207,7 +210,7 @@ func chainLinkInReach(ctx context.Context, d combatDeps, casterID int64, caster 
 func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link *refdata.Skill, started world.Entity) bool {
 	ctx := context.Background()
 	caster, ok := d.hub.EntityByCharacterID(casterID)
-	if !ok || caster.Life != world.LifeAlive || caster.Zone != started.Zone || caster.Arrival != started.Arrival {
+	if !ok || caster.Life != world.LifeAlive || caster.Zone != started.Zone || caster.Arrival != started.Arrival || !statusFX.characterCanAct(casterID) || playerKnockedDown(casterID, time.Now()) {
 		return false
 	}
 	m, ok := d.monsters.Get(target)
@@ -222,16 +225,11 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	}
 	// The link's own gate (mask 0x91): its re-use timer, its costs. No link
 	// costs anything (MEASURED); 97 carry a ReuseDelay of their own.
-	now := time.Now()
-	if link.ReuseDelayMs > 0 && d.skills != nil {
-		if last, ever, err := d.skills.LastUsed(ctx, casterID, link.ID); err == nil && ever &&
-			now.Before(last.Add(skillReuse(link))) {
-			return false
-		}
-		_ = d.skills.RecordUse(ctx, casterID, link.ID, now)
-	}
 	mpCost := passiveSkillCost(casterID, link)
 	if refusal := skillCostRefusal(ctx, d.chars, d.mp, casterID, link.ConsumeHP, mpCost); refusal != "" {
+		return false
+	}
+	if automaticWait(ctx, casterID, link, d.skills, time.Now()) > 0 {
 		return false
 	}
 	if mpCost > 0 && d.mp != nil {

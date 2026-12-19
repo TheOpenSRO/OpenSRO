@@ -1180,7 +1180,7 @@ func combatHandler(
 			}
 			// Round 860 (scrollhold.go): held by the scroll state -- retail's
 			// 0x7074 refused {3, 0x4004}, silent; here the silent end.
-			if scrollHolds(sess) {
+			if scrollHolds(sess) || !statusFX.characterCanAct(characterID) {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: silentRefusal, MonsterID: req.TargetMonsterID}).Encode()})
 			}
 			// Round 832: the attack is pushed, and Push drops a running trace
@@ -1199,6 +1199,7 @@ func combatHandler(
 			// Round 802 (jobpvp.go): a player or a COS target.
 			if req.TargetKind == PvPTargetCharacter || req.TargetKind == PvPTargetCOS {
 				keepUp.Cancel(characterID)
+				cancelChain(characterID)
 				deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
 				return handlePvPAttack(ctx, sess, deps, characterID, req.TargetKind, req.TargetMonsterID)
 			}
@@ -1266,11 +1267,12 @@ func combatHandler(
 			// target the keep-up already swings at changes nothing (the
 			// 0x7074 handler refuses a duplicate of the running attack,
 			// 0x4004).
+			if cur, running := keepUp.Target(characterID); running && cur == req.TargetMonsterID {
+				return nil // a re-click must not shorten a pending skill hand-off
+			}
 			if wait := swingWait(ctx, characterID, eq, items, skills, time.Now()); wait > 0 {
-				if cur, running := keepUp.Target(characterID); !running || cur != req.TargetMonsterID {
-					deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
-					armKeepUp(sess, deps, characterID, req.TargetMonsterID, wait)
-				}
+				deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
+				armKeepUp(sess, deps, characterID, req.TargetMonsterID, wait)
 				return nil
 			}
 			// The swing IS the weapon's base attack skill (PrepareAction
@@ -1672,14 +1674,7 @@ func swingWait(ctx context.Context, characterID int64, eq equipment.Store, items
 	if !ok || ref.ReuseDelayMs <= 0 {
 		return 0
 	}
-	last, ever, err := skills.LastUsed(ctx, characterID, ref.ID)
-	if err == nil && ever {
-		if left := time.Duration(ref.ReuseDelayMs)*time.Millisecond - now.Sub(last); left > 0 {
-			return left
-		}
-	}
-	_ = skills.RecordUse(ctx, characterID, ref.ID, now)
-	return 0
+	return automaticWait(ctx, characterID, ref, skills, now)
 }
 
 // attackerDamageOf is attackerDamage for a blow whose damage-type mask is
@@ -1897,12 +1892,12 @@ func playerEra(ctx context.Context, characterID int64, level int, eq equipment.S
 }
 
 // critWithSkill is the critical chance of a blow, before the defender's
-// evade-critical divides it: round(p12) + round(p12 x cr[1]/100) + cr[0],
+// evade-critical divides it: trunc(p12) + trunc(p12 x cr[1]/100) + cr[0],
 // the skill's own 'cr' (CRefSkill+0x244) -- READ, Combat_ResolveDamage
 // (s:0x58e5f0, resolve.c: computed once a cast, only when the 'att' mask
 // has the physical bit 4).
 func critWithSkill(p12, cr0, cr1 int) int {
-	return p12 + int(math.Round(float64(p12)*float64(cr1)/100)) + cr0
+	return p12 + p12*cr1/100 + cr0
 }
 
 // monsterCritChance is a monster's critical chance on a blow of skill at a
@@ -1921,7 +1916,7 @@ func monsterCritChance(m combat.Monster, skill combat.MonsterSkill, evadeCrit fl
 
 // monsterBlockChance is a monster's chance to block a blow of type att from
 // an attacker whose evade-block (p56) is attackerEvadeBlock (round 894):
-// round(p10) + round(the block bonus att selects) on the monster's own book,
+// trunc(p10) + trunc(the block bonus att selects) on the monster's own book,
 // divided by 1 + attackerEvadeBlock/100 -- READ, Combat_ResolveDamage
 // s:0x58f0de (resolve.c) with Formulae::SelectParamByDamageType_136_139
 // s:0x410c20. p10 is the species' col 76 (GObjMob_PublishStats s:0x4c3730,
@@ -2197,12 +2192,8 @@ func armourReinforce(ctx context.Context, worn []equipment.Equipped, items comba
 // The value this code uses -- the weapon's own Critical column, itemdata 116 --
 // is unchanged and was right throughout; only the citation improves.
 //
-// The divisor this chance faces is NOT this function's business -- the caller
-// applies it, because it depends on who the defender is. Against a monster it
-// is a grounded zero (GObjMob_PublishStats publishes params 0, 3-12, 23, 24,
-// 27-33 and 140, and 57 is not among them); in a duel the defender is a player
-// and the zero is merely disclosed. Round 406 found this comment claiming the
-// grounded reason for both. See combat.EvadedChance.
+// The caller applies evade-critical against a player target. Monsters
+// have no p57 entry (see combat.EvadedChance).
 //
 // No weapon, or a weapon with no reference data, means no critical rather than
 // a disclosed default: an unarmed attack has no weapon column to read.
@@ -2225,30 +2216,25 @@ func attackerCritical(ctx context.Context, characterID int64, eq equipment.Store
 		// Round 769: the weapon's critical is its instance's white stat,
 		// variance group 6 (durability.WeaponCriticalGroup, `mov esi,6` at
 		// 0x4965ce, into item+0x1dc), and a 'cri' option REPLACES the item's
-		// param-12 entry with round(that) + v (Stat_ApplyTaggedModifier
+		// param-12 entry with trunc(that) + v (Stat_ApplyTaggedModifier
 		// 0x498690; READ). No per-plus term (its increment is a synthesized
 		// 0). An Untracked row reads the low end, as before.
 		crit := item.CriticalMin
 		if e.Durability != durability.Untracked && item.CriticalMax > item.CriticalMin {
 			crit = durability.WhiteStat(item.CriticalMin, item.CriticalMax, e.Variance, durability.WeaponCriticalGroup)
 		}
-		// The other worn items' 'cri' options are entries of the same param
-		// (review F7).
-		// Round 785: the buffs' param-12 entries (a passive's 'cr').
-		return buffStatInt(characterID, buff.ParamCritical, int(math.Round(crit))+optionSum(optionsOf(e.MagParams), tagCri)+
-			wornOptionSum(ctx, characterID, eq, tagCri, equipment.SlotWeapon))
+		if v := optionSum(optionsOf(e.MagParams), tagCri); v != 0 {
+			crit = float64(int(crit) + v)
+		}
+		crit += float64(wornOptionSum(equipped, tagCri, equipment.SlotWeapon))
+		return int(buffStat(characterID, buff.ParamCritical, crit))
 	}
 	return 0
 }
 
-// defenderBlock is the player's chance to block a blow outright: the equipped
-// SHIELD's own block ratio, itemdata columns 74-75.
-//
-// REAL, and present on exactly the 500 shield rows in the real item table
-// (a starter shield reads 10~20); body armour carries the parry-family pair at
-// 68-69 instead, and the split is what the _RefObjItem order PD, ER, PAR, BR,
-// MD predicts. The lower end is used, matching how this project reads the
-// weapon's Critical column.
+// defenderBlock combines the shield's block ratio (itemdata 74-75),
+// other worn options and any applicable buffs. Only the shield's own
+// contribution is lost when the shield breaks or is removed.
 //
 // A BLOCKED HIT DEALS NOTHING. That is not a design choice here -- it is the
 // control flow of Combat_ResolveDamage: on a successful block the roll falls
@@ -2262,13 +2248,8 @@ func attackerCritical(ctx context.Context, characterID int64, eq equipment.Store
 // disassembly shows how the engine tells them apart -- a key byte in the high
 // bits of ECX, 'B' (0x42) for blocks against 'C' (0x43) for criticals, which is
 // also the key the bad-luck accumulator is filed under. So the two have
-// independent streak protection in the real game; OpenSRO models neither.
-//
-// As with attackerCritical, the divisor belongs to the caller: this block is
-// opposed by the ATTACKER's 'evbl', which is a grounded zero when a monster is
-// swinging (param 56 is absent from GObjMob_PublishStats' list) and a disclosed
-// zero in a duel. Round 406 found this comment claiming the former for both.
-// See combat.EvadedChance.
+// independent streak protection. The attacker's p56 opposes the total
+// (combat.EvadedChance).
 //
 // att is the blow's 'att' mask: it selects which of the block bonuses
 // 136..139 adds (buffedBlock, round 894).
@@ -2277,39 +2258,29 @@ func defenderBlock(ctx context.Context, characterID int64, eq equipment.Store, i
 	if err != nil {
 		return 0
 	}
+	base := float64(wornOptionSum(equipped, tagBri, equipment.SlotShield))
 	for _, e := range equipped {
-		if e.Slot != equipment.SlotShield {
+		if e.Slot != equipment.SlotShield || durability.IsBroken(e.Durability) {
 			continue
-		}
-		if durability.IsBroken(e.Durability) {
-			return 0 // a broken shield blocks nothing
 		}
 		item, err := items.GetItem(ctx, e.ItemID)
 		if err != nil || item == nil {
-			return 0
+			continue
 		}
-		// The shield's block rate is its instance's white stat, like every
-		// other equipment stat: the shield branch of Char_BuildAggregateStats
-		// (0x4967b0, `mov esi,3`) stores BR_L + q*(BR_U-BR_L) from the ref
-		// row's +0x1e0/+0x1e4 into item+0x1a4, the field Char_PublishCombatStats
-		// publishes as param 10 ('bri', the blocking rate the block roll
-		// reads). Until 2026-09-19 (round 245) this returned BlockRatioMin, the
-		// low end, "so a shield is never overstated" -- a choice made before
-		// instances carried a variance. An Untracked row still reads the low
-		// end. Rounded because RollChance takes whole percent.
-		// Round 769: a 'bri' option replaces the shield's param-10 entry with
-		// round(white) + v (Stat_ApplyTaggedModifier 0x498690; READ).
-		// The other worn items' 'bri' options are entries of the same param
-		// (review F7).
-		bri := optionSum(optionsOf(e.MagParams), tagBri) + wornOptionSum(ctx, characterID, eq, tagBri, equipment.SlotShield)
-		// Round 785: the buffs' param-10 entries; round 894: the 'br'
-		// bonus the blow's type selects (p136..139, buffedBlock).
-		if e.Durability == durability.Untracked {
-			return buffedBlock(characterID, int(math.Round(item.BlockRatioMin))+bri, att)
+		// Char_BuildAggregateStats (0x4967b0) stores group 3 at
+		// item+0x1a4. Only 'bri' replaces that fractional white stat
+		// with its integer part plus the option (0x49889c).
+		block := item.BlockRatioMin
+		if e.Durability != durability.Untracked && item.BlockRatioMax > block {
+			block = durability.WhiteStat(block, item.BlockRatioMax, e.Variance, durability.ShieldBlockGroup)
 		}
-		return buffedBlock(characterID, int(math.Round(durability.WhiteStat(item.BlockRatioMin, item.BlockRatioMax, e.Variance, durability.ShieldBlockGroup)))+bri, att)
+		if v := optionSum(optionsOf(e.MagParams), tagBri); v != 0 {
+			block = float64(int(block) + v)
+		}
+		base += block
+		break
 	}
-	return 0
+	return buffedBlock(characterID, base, att)
 }
 
 // monsterEvasion is a monster's 'evcr' or 'evbl'. GROUNDED: the engine's own
@@ -2352,23 +2323,10 @@ func resolveBlow(base int, mitigationPercent float64, flat, critChance, blockCha
 		&combat.ChanceMemory{Tracker: chanceMemory, AttackerID: attackerID, DefenderID: defenderID})
 }
 
-// chanceMemory holds the engine's per-actor bad-luck accumulators for every
-// blow this package resolves -- see combat.ChanceTracker. It is package-level
-// for the same reason damageRollNG is: the streak belongs to the actor across
-// fights, not to one request.
-//
-// Monster ids and character ids share this key space, and CAN collide -- a
-// character id comes from the characters table while a monster id comes from
-// combat.Hub's own counter, so nothing stops both from being 7. The collision is
-// harmless rather than prevented: a shared key would merge two actors' streaks
-// of the same kind, which costs a little fidelity and cannot produce a wrong
-// damage number, and separating the spaces would mean threading an actor-kind
-// through every call site for no gameplay difference. Written down because the
-// next reader will notice it and should not have to re-derive that it is safe.
-//
-// A monster's streak is dropped when it dies (the engine's accumulator lives on
-// the object, so it cannot outlive one); a character's persists across fights,
-// which is what the engine does.
+// chanceMemory holds creature and other actor-based rolls across fights.
+// Those rolls still share a key space for monster and character IDs.
+// Player weapon crit and block instead use the caster's per-skill tracker
+// in castContext.weaponBlow, isolated by login.
 var chanceMemory = combat.NewChanceTracker()
 
 // blowReport is what performAttack tells a cast about its blow.

@@ -143,7 +143,8 @@ monster from acting for those 1.5 s (`Holder.CanActAt`). INFERRED:
   its tick taking over once frostbite lets go; 100.0 (`0xb45e10`) on removal. Each then republishes
 the speed at once (vslots `0x4e8`/`0x4ec`); OpenSRO restarts a moving monster's leg at the new
 speed on the next AI tick. Both also write
-  param 140 (200.0 / 125.0, unnamed; not modelled). `Holder.SpeedPercent`.
+  param 140 (200.0 / 125.0), applied to the active part of player skill and attack cooldowns
+  (`actiontiming.go`). `Holder.SpeedPercent`.
 - **Root** (`0x4a4a50`) stops a moving object (`0x4c0`/`0x4b0`) and nothing else.
 - **Fear** (`0x4a4bd0`) sends the object's AI message 0x14 with the source -- what the AI does with
   it is OPEN; OpenSRO shows fear and does nothing else with it.
@@ -499,8 +500,8 @@ decompiler collapses the whole FPU chain into argument-less `FUN_009fbb40()` cal
 is the `ftol` helper:
 
 	d   = max(GetLevel() - 10*(value[2] + bonus), 0)                  ; the OVERSHOOT
-	dur = max(ftol(value[0] * (1 - 0.025*d)), ftol(0.5 * value[0]))   -> record+0xc
-	chn = max(ftol(value[1] * (1 - 0.05*d)),  ftol(0.1 * value[1]))   -> rolled, not stored
+	dur = max(ftol(value[0] * (1 - 2.5*d/100)), ftol(0.5 * value[0]))   -> record+0xc
+	chn = max(ftol(value[1] * (1 - 5*d/100)),  ftol(0.1 * value[1]))   -> rolled, not stored
 	record+0x18 = (byte)value[2]                                      ; the status level
 
 The FPU stack balances to empty across that run, which is the reading's own check: every
@@ -515,16 +516,20 @@ over, against the duration's 20): a badly over-levelled target is hard to afflic
 afflicted keeps the state for half its authored time. `statuseffect.NonElementalDurationMs`,
 `NonElementalChance`, `LevelOvershoot`.
 
-**How far the shape reaches.** Fingerprinting every block in the function by its constants:
-sixteen of the seventeen non-elemental blocks -- skill fields `+0x430` through `+0x470` --
-have exactly one level term, one `2.5`, one `0.5`, one `0.1` and five `ftol`s. Two of them
-(`+0x438`, `+0x450`) prefix an extra iterative term with an `imul`, unread. The last,
-`+0x474`, has no level term and neither `2.5` nor `0.5`: a different computation, unread.
+**Operation order.** Multiply the level difference by 2.5 or 5 before dividing by 100
+(READ `0x590f4a..0x590fb8`). Dividing the rate first can drop a point during truncation.
+For example, 14 levels above reach, a 4000 ms state with 100% base chance lasts 2600 ms
+and rolls 30% before resistance.
 
-**And there are six status fields this page never listed**: `+0x460`, `+0x464`, `+0x468`,
-`+0x46c`, `+0x470` and `+0x474` all guard a status block of this family. Which skill codes
-and which states they are is **not** read -- the elemental blocks could be identified by
-their resist `GetParam` calls and these have none, so nothing here names them.
+**Which states use these rules.** Sixteen fields (`+0x430` through `+0x470`) scale both
+duration and chance. Incubation (`+0x474`) scales chance only. Its duration is a random
+choice among the nonzero bytes of value[0], in seconds (READ `0x5931da..0x59351f`).
+
+For slow and stun with value[2] zero, player and monster casters supply a rank equal to
+their level divided by ten, rounded down (READ `0x59130b..0x59153b` and
+`0x591e87..0x59208b`). Use that rank in the reach calculation and in the stored level
+byte. The resistance calculation still compares the authored value[2]. Disease extends
+reach without raising the stored level.
 
 ### How long a state lasts -- READ (round 276, 2026-09-20)
 

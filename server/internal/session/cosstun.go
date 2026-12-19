@@ -11,7 +11,7 @@ import (
 // READ Combat_ApplyStatusEffects (0x5906c0) rejects vehicles (slot 0x34).
 // The "st" block feeds slot 14 on the actual striker, including the
 // defender's short-range response at 0x5a0b80. Do not stun its owner.
-func stunPet(source int64, pet *cosObj, row *refdata.Skill, now time.Time) {
+func stunPet(source int64, sourceLevel int, pet *cosObj, row *refdata.Skill, now time.Time) {
 	if pet == nil || row == nil || row.StatusParams == "" {
 		return
 	}
@@ -26,7 +26,7 @@ func stunPet(source int64, pet *cosObj, row *refdata.Skill, now time.Time) {
 		if run.Code != "st" {
 			continue
 		}
-		r, ok := statuseffect.Resolve(run, statuseffect.Target{Level: level}, statusFX.ms(now), statusRoller(source))
+		r, ok := statuseffect.Resolve(run, statuseffect.Target{Level: level, CasterLevel: sourceLevel}, statusFX.ms(now), statusRoller(source))
 		if !ok {
 			return
 		}

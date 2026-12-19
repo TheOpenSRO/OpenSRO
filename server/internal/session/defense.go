@@ -281,10 +281,10 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 		settlePvP(ctx, d, v.owner, uint32(target.char), source, []pvpHit{{damage: v.reflected, independent: true}})
 	}
 	if v.stun != nil && source.cos != nil {
-		stunPet(target.char, source.cos, v.stun, time.Now())
+		stunPet(target.char, v.owner.Level, source.cos, v.stun, time.Now())
 	} else if v.stun != nil && source.kind == PvPTargetCharacter {
 		sd := strikeDeps{chars: d.chars, hub: d.hub, eq: d.eq, items: d.items, mp: d.mp, potions: d.potions}
-		statusFX.applyStateToPlayer(ctx, sd, target.char, false, v.stun.ID, v.stun.StatusParams, attacker.CharacterID, v.stun)
+		statusFX.applyStateToPlayer(ctx, sd, target.char, v.owner.Level, false, v.stun.ID, v.stun.StatusParams, attacker.CharacterID, v.stun)
 	}
 	return v.drained
 }

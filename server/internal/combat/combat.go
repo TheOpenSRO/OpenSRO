@@ -1528,6 +1528,9 @@ func NeutralModifiers() HitModifiers {
 // 3021..3559 (a critical 7008); its 76 % skill never cleared 5 % of its
 // base before the decay and landed floor-band amounts (13..689).
 func ResolveModifiedBlow(base float64, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, r *rand.Rand, mem *ChanceMemory, mods HitModifiers) Blow {
+	// The critical roll spends its chance even when a subsequent block
+	// cancels the hit. Only a landed hit reports a critical.
+	critical := mem.roll(critChance, r, mem.attacker(), ChanceCritical)
 	if mem.roll(blockChance, r, mem.defender(), ChanceBlock) {
 		return Blow{Blocked: true}
 	}
@@ -1541,7 +1544,7 @@ func ResolveModifiedBlow(base float64, percent int, mitigationPercent float64, f
 	d = ApplySkillPercent(d, percent)
 	d *= mods.Power
 	var out Blow
-	if mem.roll(critChance, r, mem.attacker(), ChanceCritical) {
+	if critical {
 		d *= CriticalMultiplier
 		out.Critical = true
 	}

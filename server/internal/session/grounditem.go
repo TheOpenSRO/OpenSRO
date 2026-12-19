@@ -593,10 +593,7 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 			pickedQty := it.Quantity
 			var shares []goldShare
 			if it.Gold {
-				shares = []goldShare{{characterID, int64(it.Quantity)}}
-				if sharing != nil {
-					shares = splitGold(hub, sharing, entity, int64(it.Quantity))
-				}
+				shares = pickupGoldShares(hub, sharing, entity, it.Quantity)
 			} else if sharing != nil && !it.OwnerOnly() {
 				recipient = roundRobinRecipient(hub, parties, sharing, entity)
 			}
@@ -616,13 +613,6 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 				}
 			}
 			addErr := applyPickup(ctx, runner, chars, inv, it, key, recipient, shares)
-			if addErr != nil && !errors.Is(addErr, txn.ErrAlreadyApplied) && !pickupRefusal(addErr) {
-				// An error that does not say whether the commit happened:
-				// the ledger does.
-				if done, err := runner.Applied(ctx, key); err == nil && done {
-					addErr = nil
-				}
-			}
 			switch {
 			case addErr == nil:
 			case errors.Is(addErr, txn.ErrAlreadyApplied):
@@ -675,14 +665,10 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 			// when the item is not gold, slot 31 CGObj::IsGold at
 			// 0x5262a1-0x5262aa, 0x5263c8-0x5263dd). The gold split sends
 			// none (FUN_005bc7f0 never calls 0x5bdc80, round 712's review).
-			if sharing != nil && !it.Gold {
-				class, amount := party.ItemNoticeOther, uint64(1)
-				if it.Expendable {
-					class, amount = party.ItemNoticeExpendable, uint64(it.Quantity)
-				}
-				sendItemNotice(hub, sharing, recipient, party.ItemNotice{RecipientJID: party.JIDOf(recipient),
-					RefItemID: uint32(it.ItemID), Class: class, Amount: amount})
+			if recipient != characterID {
+				sendPickupCredit(hub, recipient, it, pickedQty)
 			}
+			notifyItemShare(hub, sharing, recipient, it)
 			// The pick-up clip, for everyone in the zone (0x3036, round 785).
 			broadcastPickUpMotion(hub, entity.Zone, characterID, entity.Pos.X, entity.Pos.Z, it)
 			broadcastGroundRemoval(hub, it, characterID)
@@ -838,7 +824,7 @@ func pickupRefusal(err error) bool {
 // or the item to its recipient. txn.ErrAlreadyApplied means the key was
 // claimed before -- the item was granted already -- and nothing changed.
 func applyPickup(ctx context.Context, runner txn.Runner, chars character.Store, inv inventory.Store, it grounditem.Item, key string, recipient int64, shares []goldShare) error {
-	return runner.Run(ctx, func(ctx context.Context) error {
+	err := runner.Run(ctx, func(ctx context.Context) error {
 		if err := txn.Claim(ctx, key); err != nil {
 			return err
 		}
@@ -861,6 +847,13 @@ func applyPickup(ctx context.Context, runner txn.Runner, chars character.Store, 
 		}
 		return inv.AddItem(ctx, recipient, it.ItemID, int(it.Quantity))
 	})
+	// A lost commit reply is not permission to hand the drop out again.
+	if err != nil && !errors.Is(err, txn.ErrAlreadyApplied) && !pickupRefusal(err) {
+		if done, checkErr := runner.Applied(ctx, key); checkErr == nil && done {
+			return nil
+		}
+	}
+	return err
 }
 
 // RunGroundItemSweep releases expired ownerships and removes items past
@@ -898,4 +891,13 @@ func sharesByCharacter(shares []goldShare) []goldShare {
 	out := append([]goldShare(nil), shares...)
 	sort.Slice(out, func(i, j int) bool { return out[i].characterID < out[j].characterID })
 	return out
+}
+
+// The recipient's client refreshes its bag on the credit. Party notices
+// only reach the other members and do not update inventory.
+func sendPickupCredit(hub *world.Hub, id int64, it grounditem.Item, qty int32) {
+	if e, ok := hub.EntityByCharacterID(id); ok && e.Session != nil {
+		out := PickUpResult{GroundItemID: it.ID, ItemID: it.ItemID, Quantity: qty, Gold: it.Gold}
+		_ = e.Session.Send(&proto.Packet{Opcode: OpPickUpResult, Data: out.Encode()})
+	}
 }

@@ -286,3 +286,66 @@ func TestMaskLevelsAndWhatTheyStop(t *testing.T) {
 		t.Errorf("rooted: move %v act %v; want no move, but acting", root.CanMove(), root.CanAct())
 	}
 }
+
+// Each rank normally covers ten target levels. The last step before a
+// floor and the integer boundaries in between expose early division.
+func TestStatusFalloffAtIntegerBoundaries(t *testing.T) {
+	for _, tc := range []struct{ over, duration, chance int }{
+		{0, 4000, 100}, {7, 3300, 65}, {12, 2800, 40},
+		{14, 2600, 30}, {17, 2300, 15}, {18, 2200, 10},
+		{19, 2100, 10}, {20, 2000, 10}, {50, 2000, 10},
+	} {
+		roll := recorder{answer: true}
+		r, ok := Resolve(Run{Code: "se", Values: []int{4000, 100, 8}}, Target{Level: 80 + tc.over}, 0, roll.roll)
+		if !ok || int(r.DurationMs) != tc.duration || len(roll.chances) != 1 || roll.chances[0] != tc.chance {
+			t.Errorf("%d levels over: got %d ms, rolls %v, want %d ms at %d%%", tc.over, r.DurationMs, roll.chances, tc.duration, tc.chance)
+		}
+	}
+}
+
+func TestUnrankedSlowAndStun(t *testing.T) {
+	for _, tc := range []struct {
+		code                                      string
+		authored, disease, rank, duration, chance int
+	}{
+		{"st", 0, 0, 10, 3000, 30},
+		{"sl", 0, 0, 10, 3000, 30},
+		// Disease increases reach without raising the stored rank.
+		{"st", 0, 12, 10, 4000, 92},
+		// An explicit rank 10 halves a rank 8 resist twice. A derived
+		// rank 10 in the cases above leaves its full 20 points intact.
+		{"sl", 10, 0, 10, 3000, 45},
+		{"st", 11, 0, 11, 4000, 98},
+		{"se", 0, 0, 0, 2000, -10},
+	} {
+		target := Target{CasterLevel: 109, Level: 110, Disease: tc.disease}
+		st, _ := StateByCode(tc.code)
+		cat, _ := ResistCategory(st.Bit)
+		target.Resist[cat].File(8, 20)
+		roll := recorder{answer: true}
+		r, ok := Resolve(Run{Code: tc.code, Values: []int{4000, 100, tc.authored}}, target, 0, roll.roll)
+		if !ok || r.Level != tc.rank || int(r.DurationMs) != tc.duration || len(roll.chances) != 1 || roll.chances[0] != tc.chance {
+			t.Errorf("%+v: got rank %d, %d ms, rolls %v", tc, r.Level, r.DurationMs, roll.chances)
+		}
+	}
+}
+
+func TestProtectionWallSkipsDice(t *testing.T) {
+	for _, tc := range []struct {
+		wall   uint32
+		states string
+		rolls  int
+	}{
+		{7, "st:4000,100,11", 0},
+		{7, "ps:30,100,8;se:4000,100,11", 2},
+		{11, "ps:30,100,8;se:4000,100,11", 0},
+		{11, "ps:30,100,8;st:4000,100,11", 1},
+		{0, "ps:30,100,8;st:4000,100,11", 2},
+	} {
+		dice := recorder{answer: true}
+		got := ResolveAll(ParseRuns(tc.states), Target{WallMask: tc.wall}, 0, dice.roll)
+		if len(got) != tc.rolls || len(dice.kinds) != tc.rolls {
+			t.Errorf("wall %d on %s: got %d effects, rolls %v, want %d", tc.wall, tc.states, len(got), dice.kinds, tc.rolls)
+		}
+	}
+}

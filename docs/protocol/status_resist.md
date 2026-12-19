@@ -191,16 +191,23 @@ another weapon (READ).
 - The states of section 3: `attackRateStat`, `applyBuffDamageVs`, `applyPlayerTaken`,
   `character.Bonus.HPScale / MPScale`, `statusRuntime.recovered`, the MP drain and the burn's
   param 8 in `dealCharacterTick`.
+- `buff.Books.ResistSnapshot` publishes the active records' `real` entries and stat
+  contributions together. Recasting or removing a buff changes both parts in one update.
+  Monsters start with zero innate resistance and use their own active records.
+- Slow and stun with zero authored rank use the caster's level for reach and the stored
+  rank. See `status_effects.md` for the calculation.
+- Both protection walls skip the stun roll even when the blow penetrates the wall.
+  Fire Wall also skips the other status rolls unless the same skill carries stun.
+  Crystal Wall lets those rolls proceed. READ `0x58ee49..0x58ee66` stores the wall's
+  `pw` pointer before checking absorption. The calls at `0x58f429`, `0x58f713`,
+  `0x58fad5` and `0x58feda` pass it to `0x590680`. The general guard is at
+  `0x5906ff..0x590751` and the separate stun guard at `0x591e71..0x591e81`.
 
 OURS / OPEN:
 
-- A monster resists nothing (its characterdata resist columns are 0 on every row, MEASURED) and a
-  monster's own darkness, powerless or dissociation -- a player's curse on it -- changes nothing
-  yet (one player row carries `cssr`).
 - Round 882: a passive's other params follow its list too, and an active buff whose `reqi` list
   fails after an equipment move ends (`skill_gear.md`).
-- The slow block's level from the caster when value[2] is 0 (no row has it) and the stun block's
-  own guards are not built; **`tb` (incubation) is still not applied** -- its block is unread,
-  and 14 rows carry it.
+- Special casters identified through vslot `0x3d0` use vslot `0x654` to supply a rank.
+  This path remains open.
 - Whether the engine lowers a pool that stands above a max a panic has just cut is not read;
   OpenSRO lowers the HP to the new max.

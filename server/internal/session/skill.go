@@ -698,7 +698,7 @@ func useSkillHandler(
 		}
 		// Round 860 (scrollhold.go): held by the scroll state -- retail's
 		// 0x7074 refused {3, 0x4004}, silent; here the silent end.
-		if scrollHolds(sess) {
+		if scrollHolds(sess) || !statusFX.characterCanAct(characterID) {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: silentRefusal}).Encode()})
 		}
 		// Round 786 (arrival.go): no skill while untouchable. READ on the
@@ -892,21 +892,8 @@ func useSkillHandler(
 		if danceNeedsMusic(castRow) && !hasMusic(characterID) {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: musicRefusal}).Encode()})
 		}
-		if everUsed && cooldown > 0 {
-			readyAt := lastUsed.Add(cooldown)
-			if now.Before(readyAt) {
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "skill on cooldown"}).Encode()})
-			}
-		}
-		// THE SHARED TIMER (round 504). A row with a cooldown group waits on
-		// the group, not only on itself: SkillCooldowns::IsReady (0x64c1a0)
-		// answers from the group map for a non-zero CRefSkill+0x8f, so casting
-		// Smash A (group 2) puts Smash D (group 2) on cooldown too. The per-id
-		// check above is kept; for a grouped row it never refuses where this
-		// one would not, since every cast in the group re-arms the group. It
-		// runs before the HP/MP costs, as the per-id check does, so a refused
-		// cast costs nothing. See skillCooldownGroup for the rows it covers.
-		if g := skillCooldownGroup(castRow); g != 0 && !skillGroupCooldowns.Ready(characterID, g, now) {
+		// Check both the individual and shared timers before spending resources.
+		if skillWait(characterID, castRow, cooldown, lastUsed, everUsed, now) > 0 {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "skill on cooldown"}).Encode()})
 		}
 
@@ -1061,9 +1048,6 @@ func useSkillHandler(
 		// uid, is job PvP -- its target resolved and vslot_394 asked here,
 		// before anything is spent.
 		var pvp *pvpTarget
-		// A cast ends the swing repeated at a player or a COS (OURS: the
-		// client draws a cast instead of the next swing).
-		pvpKeepUp.cancel(characterID)
 		pvpDeps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
 		downOnly := requiresKnockdown(castRow)
 		if !friendly && (req.Target() == TargetCharacter || (req.Target() == TargetEntity && isCOSUID(req.TargetMonsterID))) {
@@ -1301,19 +1285,7 @@ func useSkillHandler(
 		if err := recordUse(ctx, characterID, req.SkillID, now); err != nil {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "recording use failed"}).Encode()})
 		}
-		// Arm the group with this row's ReuseDelay, as FUN_0064c700 files the
-		// new timer under the +0x8f byte. The engine's delay is ReuseDelay
-		// (+0x7c) for a row that is not active with a duration; for one that
-		// is (+0x65 == 2, +0x78 != 0) it is p140/100 * t + max(0, ReuseDelay -
-		// t), t = +0x74 + +0x78 -- PreparingTime + CastingTime (added at
-		// load) + ActionDuration. p140 defaults to 100
-		// (docs/protocol/param_registry.md) and the divisor is the double
-		// 100.0 at .rdata 0xb45af0, so the delay is max(ReuseDelay, t), and on
-		// the real rows that is ReuseDelay for all 2,371 grouped rows with a
-		// ReuseDelay.
-		if g := skillCooldownGroup(castRow); g != 0 {
-			skillGroupCooldowns.Arm(characterID, g, cooldown, now)
-		}
+		armSkillReuse(characterID, castRow, cooldown, now)
 		// A cast is a new action: whatever the character was auto-attacking
 		// stops here (the actor's queue rule -- a second action ends the
 		// keep-up), and the plain swings resume only through the hand-off at
@@ -1329,8 +1301,9 @@ func useSkillHandler(
 		// retail skilldata). Whether the retail CLIENT re-sends an attack
 		// after such a cast is its own business (round 617).
 		keepUp.Cancel(characterID)
-		// Round 785 (skillchain.go): a chain still playing yields to it.
-		nextChain(characterID)
+		pvpKeepUp.cancel(characterID)
+		// A chain still playing yields to the accepted action.
+		gen := nextChain(characterID)
 
 		// NO DAMAGE, and this is the engine's own answer rather than a choice.
 		// Combat_ResolveDamage (0x0058e5f0) reaches it two ways, and OpenSRO
@@ -1361,12 +1334,7 @@ func useSkillHandler(
 		// The gauge rides along unchanged so the HUD orbs do not blink to zero
 		// on a cast that simply is not an attack.
 		//
-		// This return also skips the keep-up hand-off at the end of the
-		// handler. The engine's hand-off test does not look at damage, so
-		// skipping it here is a DISCLOSED DEPARTURE (keepup.go's package
-		// comment). On the real rows it affects the five type-1, no-chain,
-		// ZeroDamage rows SKILL_EU_WARRIOR_DUALA_STUN_A_01..05 (ids
-		// 9245-9249): retail hands off after them, and OpenSRO does not.
+		// A targeted type-1 stun still hands off to plain swings below.
 		//
 		// A CASTER BUFF and a GROUND CAST (round 616) end here too, whatever
 		// their damage columns say: SkillAction_Buff resolves no blow when it
@@ -1525,6 +1493,9 @@ func useSkillHandler(
 					}
 				}
 			}
+			if selected && !isBuff && !isGround && !selfTarget && !friendly {
+				handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, pvp, gen)
+			}
 			return nil
 		}
 
@@ -1555,9 +1526,9 @@ func useSkillHandler(
 		}
 		if pvp != nil {
 			// Round 802: the cast on a player or a COS (jobpvp.go): its
-			// primary target only, no chain, no hand-off (OURS).
+			// primary target only, no chain (OURS).
 			return performSkillAttackPvP(ctx, deps, sess, characterID, castRow, req,
-				terms, *pvp)
+				terms, *pvp, gen)
 		}
 		if err := performSkillAttack(ctx, deps, sess, characterID, castRow, req,
 			terms, &blow); err != nil {
@@ -1572,19 +1543,10 @@ func useSkillHandler(
 				}
 				return nil
 			})
-			playChain(sess, deps, characterID, req.TargetMonsterID, castRow, links)
+			playChain(sess, deps, characterID, req.TargetMonsterID, castRow, links, gen)
 		}
-		// The skill tick's hand-off (round 256, keepup.go): a row with
-		// AutoAttackType 1 and no Basic_ChainCode leaves a plain attack
-		// running against the same target once its PreparingTime +
-		// CastingTime + ActionDuration has played (round 502). A zero-damage
-		// row never gets here (the early return above).
-		// TestSkillCastHandsOffToPlainSwings drives it through this handler.
-		if skillHandsOff(castRow) {
-			if m, ok := monsters.Get(req.TargetMonsterID); ok && m.HP > 0 {
-				deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
-				armKeepUp(sess, deps, characterID, req.TargetMonsterID, handOffDelay(castRow))
-			}
+		if blow.Landed {
+			handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, nil, gen)
 		}
 		return nil
 	}

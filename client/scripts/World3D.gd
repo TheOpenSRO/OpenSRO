@@ -44353,7 +44353,9 @@ func _pickup_owner_allows(snap: GroundItemsNet.Snapshot) -> bool:
 	if snap.owner_id == _own_id():
 		return true
 	var party = NetClient.party
-	if party == null or not party.in_party or party.member(snap.owner_id) == null:
+	if party == null or not party.in_party or (party.flags & PartyNet.FLAG_ITEM_SHARE) == 0:
+		return false
+	if party.member(snap.owner_id) == null:
 		return false
 	# Same bound quest items and exemption as grounditem.OwnerOnlyPick.
 	var row: ItemTableReader.Item = _item_rows.get(snap.item_id)

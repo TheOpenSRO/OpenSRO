@@ -548,10 +548,37 @@ func cosGroundItem(ground *grounditem.Hub, id int64) (grounditem.Item, bool) {
 	return ground.Get(id)
 }
 
-// cosPick is the pet's take of item (GObjPC::FUN_004d4f60 type 0x11 ->
-// FUN_004d5510's routing, READ): gold to the owner's purse; a quest item, an
-// untradeable or an undroppable one to the owner's bag; anything else to the
-// pet's own bag. The owner is the picker the ground's rules ask about.
+// A different member receives a shared drop in their character bag if
+// it has a free slot (even for a stackable item), otherwise in their
+// summoned grab pet (READ 0x4d570c). Do not hold the world lock across IO.
+func partyPickupPet(ctx context.Context, inv inventory.Store, recipient int64, zone string, now time.Time) (*cosObj, int64, error) {
+	slots, err := inv.List(ctx, recipient)
+	if err != nil {
+		return nil, 0, err
+	}
+	limit := inventory.PlacementCapacityOf(ctx, inv, recipient)
+	free := limit
+	for _, slot := range slots {
+		if slot.Index >= 0 && slot.Index < limit {
+			free--
+		}
+	}
+	if free > 0 {
+		return nil, 0, nil
+	}
+	cosWorld.mu.Lock()
+	defer cosWorld.mu.Unlock()
+	for _, pet := range cosWorld.byOwner[recipient] {
+		if pet.kind == cos.KindAbility && pet.zone == zone && !pet.dead && cos.RentSecondsLeft(pet.rec.RentEnd, now) > 0 {
+			return pet, pet.rec.ID, nil
+		}
+	}
+	return nil, 0, inventory.ErrNoRoom
+}
+
+// The owner's purse handles gold. Bound items go to the owner. For
+// tradable items the party rotates from the pet's position, with the
+// collecting pet keeping its owner's turn (READ 0x4d5510).
 func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now time.Time) {
 	cosWorld.mu.Lock()
 	// A Follow can cancel the request between decision and dispatch.
@@ -586,21 +613,41 @@ func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now 
 		fail(uint16(code))
 		return
 	}
-	// A specialty good is never a pet's to take (round 801): it may sit in
-	// a transport only (the PC bag's CanStoreThisItem refuses it,
-	// s:0x4bc070; the pet route's own handling of a good, FUN_004d5510, was
-	// not read -- the refusal's code is CANT_BE_STORED's, INFERRED).
+	// A specialty good can only enter a transport (0x4bc070).
+	ownerBag := it.OwnerOnly()
 	if !it.Gold {
-		if ref, err := d.items.GetItem(ctx, it.ItemID); err == nil && isSpecialtyItem(ref) {
+		ref, err := d.items.GetItem(ctx, it.ItemID)
+		if err == nil && isSpecialtyItem(ref) {
 			cd.ground.Release(it.ID)
 			fail(tradeErrCantStore)
 			return
 		}
+		ownerBag = ownerBag || err != nil || ref == nil || !ref.CanTrade || !ref.CanDrop
 	}
-	toOwner := it.Gold || it.OwnerOnly()
-	if !toOwner {
-		if ref, err := d.items.GetItem(ctx, it.ItemID); err != nil || ref == nil || !ref.CanTrade || !ref.CanDrop {
-			toOwner = true
+	sharing := itemSharePartyOf(cd.parties, owner)
+	recipient, bagPet := owner, o
+	var shares []goldShare
+	if it.Gold {
+		shares = pickupGoldShares(cd.hub, sharing, e, it.Quantity)
+		bagPet = nil
+	} else if ownerBag {
+		bagPet = nil
+	} else if sharing != nil {
+		anchor := e
+		anchor.Pos = pos
+		recipient = roundRobinRecipient(cd.hub, cd.parties, sharing, anchor)
+		if recipient != owner {
+			var routeErr error
+			bagPet, recID, routeErr = partyPickupPet(ctx, cd.inv, recipient, zone, now)
+			if routeErr != nil {
+				cd.ground.Release(it.ID)
+				if errors.Is(routeErr, inventory.ErrNoRoom) {
+					fail(0x1807)
+				} else {
+					fail(cosPickBusy)
+				}
+				return
+			}
 		}
 	}
 	if !it.Gold && it.Instance == nil {
@@ -611,22 +658,27 @@ func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now 
 	key := pickupLedgerKey(it)
 	var before []inventory.Slot
 	var err error
-	if toOwner {
-		var shares []goldShare
-		if it.Gold {
-			shares = []goldShare{{owner, int64(it.Quantity)}}
-		}
-		err = applyPickup(ctx, txn.For(cd.chars, cd.inv), cd.chars, cd.inv, it, key, owner, shares)
+	if bagPet == nil {
+		err = applyPickup(ctx, txn.For(cd.chars, cd.inv), cd.chars, cd.inv, it, key, recipient, shares)
 	} else {
 		before, err = d.bags.List(ctx, recID)
 		if err == nil {
 			err = applyPickup(ctx, txn.For(cd.chars, d.bags), cd.chars, d.bags, it, key, recID, nil)
 		}
 	}
+	if errors.Is(err, txn.ErrAlreadyApplied) {
+		if gone, ok := cd.ground.Remove(it.ID); ok {
+			broadcastGroundRemoval(cd.hub, gone, 0)
+		}
+		fail(cosPickBusy)
+		return
+	}
 	if err != nil {
 		cd.ground.Release(it.ID)
 		switch {
-		case errors.Is(err, inventory.ErrNoRoom) && toOwner:
+		case errors.Is(err, inventory.ErrNoRoom) && recipient != owner:
+			fail(0x1807)
+		case errors.Is(err, inventory.ErrNoRoom) && bagPet == nil:
 			fail(0x18b5) // COSPETERR_CANT_PICKITEM2: the owner's bag is full
 		case errors.Is(err, inventory.ErrNoRoom):
 			fail(0x18b4) // COSPETERR_CANT_PICKITEM1: the pet's bag is full
@@ -638,31 +690,31 @@ func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now 
 	cd.ground.Remove(it.ID)
 	metrics.ItemPicked("pet", it.Gold)
 	e, inWorld := cd.hub.EntityByCharacterID(owner)
-	if toOwner {
-		if inWorld && e.Session != nil {
-			if it.Gold {
-				tellGold(ctx, cd.chars, cd.hub, owner, false)
+	if bagPet == nil {
+		qty := it.Quantity
+		if it.Gold {
+			for _, g := range shares {
+				tellGold(ctx, cd.chars, cd.hub, g.characterID, sharing != nil)
 			}
-			_ = e.Session.Send(&proto.Packet{Opcode: OpPickUpResult, Data: (&PickUpResult{GroundItemID: it.ID,
-				ItemID: it.ItemID, Quantity: it.Quantity, Gold: it.Gold}).Encode()})
+			qty = int32(shares[0].amount)
 		}
+		sendPickupCredit(cd.hub, recipient, it, qty)
 		sendToCOSOwner(o, cos.OpCOSCommandAck, pickOK(o.uid, itemUID))
 	} else {
 		// A grant can fill an existing stack and start another one.
-		// Announce only the slots that gained this item.
 		changes := cosPickedSlots(ctx, d, recID, it.ItemID, before)
 		for _, item := range changes {
-			out := binary.LittleEndian.AppendUint32([]byte{itemOpOK, 0x11}, o.uid)
+			out := binary.LittleEndian.AppendUint32([]byte{itemOpOK, 0x11}, bagPet.uid)
 			out = append(out, item.Slot)
 			out = append(out, item.Record...)
-			sendToCOSOwner(o, OpItemMoveResult, out)
+			sendToCOSOwner(bagPet, OpItemMoveResult, out)
 		}
-		if len(changes) == 0 {
-			// The grant committed. A concurrent move or failed re-read
-			// must not strand the owner's pending request.
+		if bagPet != o || len(changes) == 0 {
+			// The collecting pet received no slot update to finish its order.
 			sendToCOSOwner(o, cos.OpCOSCommandAck, pickOK(o.uid, itemUID))
 		}
 	}
+	notifyItemShare(cd.hub, sharing, recipient, it)
 	if inWorld {
 		broadcastPickUpMotion(cd.hub, e.Zone, int64(o.uid), pos.X, pos.Z, it)
 	}

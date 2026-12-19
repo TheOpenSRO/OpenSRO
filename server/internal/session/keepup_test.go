@@ -390,10 +390,8 @@ func TestFirstSwingIsGatedByReach(t *testing.T) {
 // Tick_UseSkill (0x4ae590) phase 3 takes from +0x74 + +0x78, with +0x70
 // folded into +0x74 at load (SkillGlobal::PostLoadSkillTable 0x5893e0).
 //
-// And the two refusals that sit in front of it: a row with a non-zero
-// Basic_ChainCode (OpenSRO does not play the links, keepup.go's package
-// comment) and a ZeroDamage row (useSkillHandler's no-blow early return comes
-// before the hand-off) must leave nothing running.
+// An unresolved chain never hands off early. A standalone zero-damage
+// stun still hands off after its action interval.
 func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 	ctx := context.Background()
 	accounts := account.NewMemStore()
@@ -439,6 +437,7 @@ func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 		LoginHandler(accounts),
 		WorldHandler(chars, eq, hub),
 		UseSkillHandler(chars, eq, ref, skills, hub, monsters, quests, inv, ref, nil, nil, nil),
+		CombatHandler(chars, eq, ref, hub, monsters, quests, inv, skills, nil, nil, nil),
 	)
 	addr, cleanup := startTestServer(t, handle)
 	defer cleanup()
@@ -516,7 +515,8 @@ func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 	}
 	noHandOff("a row with BasicChainCode 52", chained, chainedTarget.ID, 985)
 
-	// REFUSAL 2: a ZeroDamage row resolves no blow and does not hand off.
+	// A ZeroDamage row resolves no blow; phase 3 still follows.
+	stunAt := time.Now()
 	if ar := cast(53, zeroTarget.ID); ar.MonsterDamage != 0 {
 		t.Fatalf("zero-damage cast: %+v; want no damage", ar)
 	} else if ar.MonsterRemainingHP != 1000 {
@@ -524,13 +524,19 @@ func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 		// as it is, not the zero value, which the client applies to its bar.
 		t.Errorf("zero-damage cast reports MonsterRemainingHP %d; want the monster's unchanged 1000", ar.MonsterRemainingHP)
 	}
-	noHandOff("a ZeroDamage row", zeroDamage, zeroTarget.ID, 1000)
+	afterStun := resultFor(zeroTarget.ID, "the first plain swing after a zero-damage skill")
+	keepUp.Cancel(c.ID)
+	if time.Since(stunAt) < handOffDelay(zeroDamage) || afterStun.Error != "" || afterStun.MonsterDamage != 15 || afterStun.MonsterRemainingHP != 985 {
+		t.Fatalf("wrong or premature swing after a zero-damage skill: %+v", afterStun)
+	}
 
 	// THE HAND-OFF: the cast hits once, then plain swings follow on their own.
 	sent := time.Now()
 	if ar := cast(50, target.ID); ar.MonsterDamage != 15 || ar.MonsterRemainingHP != 30 {
 		t.Fatalf("hand-off cast: %+v; want 15 damage leaving 30", ar)
 	}
+	// Clicking the same target during recovery cannot start the swing early.
+	write(OpAttack, (&AttackRequest{CharacterName: "Aria", TargetMonsterID: target.ID}).Encode())
 	first := resultFor(target.ID, "a plain swing after the type-1 cast (no hand-off?)")
 	// 100 + 100 + 100: PreparingTime counts, so a wait of CastingTime +
 	// ActionDuration alone (200 ms, round 256's sum) would fail here.

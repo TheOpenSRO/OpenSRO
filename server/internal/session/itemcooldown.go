@@ -121,14 +121,13 @@ func (t *itemCooldownTracker) ArmItem(characterID, itemID int64, key uint32, d t
 // the group map alone, which is what a skill's cooldown group reads.
 // Items go through ReadyItem.
 func (t *itemCooldownTracker) Ready(characterID int64, group uint32, now time.Time) bool {
+	return t.remaining(characterID, group, now) == 0
+}
+
+func (t *itemCooldownTracker) remaining(characterID int64, group uint32, now time.Time) time.Duration {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if m := t.until[characterID]; m != nil {
-		if until, ok := m[group]; ok && now.Before(until) {
-			return false
-		}
-	}
-	return true
+	return max(0, t.until[characterID][group].Sub(now))
 }
 
 // Arm starts the group's timer for d from now.

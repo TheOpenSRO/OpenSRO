@@ -72,12 +72,13 @@ func cosFixtureTable(t *testing.T) *species.Table {
 }
 
 type cosRig struct {
-	t      *testing.T
-	inv    *inventory.MemStore
-	store  *cos.MemStore
-	conn   net.Conn
-	r      *bufio.Reader
-	charID int64
+	accounts *account.MemStore
+	t        *testing.T
+	inv      *inventory.MemStore
+	store    *cos.MemStore
+	conn     net.Conn
+	r        *bufio.Reader
+	charID   int64
 }
 
 // resetCOSWorld empties the process-wide COS registry between tests.
@@ -116,6 +117,7 @@ func newCOSRig(t *testing.T, level int) *cosRig {
 	hub := world.NewHub()
 	rig := &cosRig{t: t, inv: inventory.NewMemStore(items), store: cos.NewMemStore()}
 	accounts := account.NewMemStore()
+	rig.accounts = accounts
 	if _, err := accounts.Register(ctx, "alice", "pw"); err != nil {
 		t.Fatal(err)
 	}
