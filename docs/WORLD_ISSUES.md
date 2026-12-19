@@ -7513,16 +7513,35 @@ round's crowd plays. Method, tables and the commands: `docs/SWARM_HUNT.md`.
   busy server closed one on every release above the half: 33,375 closed by the end of the
   1,000-hunter step. Every connection may now stay idle. After: none closed, the average statement
   0.31 ms where it was 0.41, server CPU 3.74 cores where it was 4.13. `poolidle1008_test.go`.
-- [ ] **OPEN, the limit: ground items are told to the whole world.** A drop, a pick-up, its
-  motion, the owner's release and an expiry go to every session of the zone. Packets out grow with
-  the square of the crowd: 2,485 a second at 100 hunters, 200,604 at 1,000, of which 97 % is
-  ground-item news; writing it is nearly half of the server's CPU. The remedy is the monsters'
-  own: send to the sessions whose window holds the item's cell, and give a moving view the items
-  of the cells it gains and loses.
-- [ ] **OPEN: the potion pass is serial** (0.8 ms a drinking character; a second's period is
-  passed at about 1,200), **and a hunter costs twenty SQL statements a second** (the character and
-  its worn gear read on every blow and stats push; at 2,000 hunters handlers queue for the pool's
-  32 connections).
+- [x] **The limit was: ground items were told to the whole world.** A drop, a pick-up, its
+  motion, the owner's release and an expiry went to every session of the zone. Packets out grew
+  with the square of the crowd: 2,485 a second at 100 hunters, 200,604 at 1,000, of which 97 % was
+  ground-item news; writing it was nearly half of the server's CPU. **Fixed the monsters' way
+  (`session/groundaoi.go`):** the news of an item goes to the sessions whose window holds its cell
+  (the pick-up motion: the picker's cell), `OpGroundItemList` names the window's items, and a view
+  that moves is sent the items of the cells it gains and the removal of those in the cells it
+  loses (`monsterAOI.reconcile`). OURS: an item coming into view is an `OpGroundItemSpawned` with
+  a trailing byte 1, shown by the client as the list shows one (no drop sound, no wait for a
+  dying monster), and the removal of one going out of view carries reason 2. INFERRED: that such
+  an item is not a fresh drop to the client. Unchanged: who may pick an item, the owner a viewer
+  is shown, and a server with no area-of-interest runtime, which still tells the zone. A send
+  about an item is ordered for each session against the list and the view's enters, so a removal
+  cannot arrive before an older message that still showed the item. MEASURED (same machine, seed
+  and bots): at 1,000 hunters 6,998 packets a second where there were 201,123 and 1.88 cores where
+  there were 3.74; at 2,000 hunters 16,745 where there were 349,726, 3.66 cores where there were
+  6.21, a click answered in 0.13 ms median and 1.97 ms p99 where it was 144 ms and 987 ms; 3,000
+  hunters all stay in the world at 5.38 cores, 0.15 ms median, 12.6 ms p99. No session closed at
+  any step. `groundaoi1008_test.go`; the client's `drop_hold893_test.gd`. NOT MEASURED: a crowd
+  that walks (these bots fight where they stand), and no real client was watched walking into and
+  out of range of an item.
+- [ ] **OPEN, now the first limit: the potion pass is serial** (0.8 ms a drinking character; a
+  second's period is passed at about 1,200). With the items' window it takes 3.0 s at 2,000
+  hunters and 10 s at 3,000: potions land late, deaths rise and kills per hunter fall from 3.65 a
+  minute at 1,000 to 3.18 at 2,000 and 2.57 at 3,000. Its order is documented and tested
+  (`TestPotionQueueTickStuckInAStoreCallHoldsUpNoOtherDrink`), so it was not changed here. **And a
+  hunter costs twenty SQL statements a second** (the character and its worn gear read on every
+  blow and stats push): 38,400 a second at 2,000 hunters, where handlers waited 818 s of the 120 s
+  for one of the pool's 32 connections.
 - [ ] **OPEN: fleet bots do not walk.** Above level 10 a bot that has read its last resurrection
   scroll is revived in town and stays there; one out of potions stops drinking.
 

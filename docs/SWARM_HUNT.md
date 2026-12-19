@@ -35,8 +35,8 @@ of a full world (`-full-map`, monster AI, aggro and battle on, 67,273 monsters).
 logged in at 50 a second, 30 s to settle, then 120 s measured from the server's `/metrics` and the
 fleet's own counters. Levels 1-100, seed 7.
 
-Three builds, the same seed, bots and spots: v0.1.766, v0.1.767, and v0.1.767 with this round's two
-fixes.
+Four builds, the same seed, bots and spots: v0.1.766, v0.1.767, v0.1.767 with this round's first
+two fixes, and that with the ground items' window ("+ item window", the third fix below).
 
 | build | bots | in world | server CPU (cores) | RSS MB | goroutines | packets out /s | MB out /s | DB queries /s | DB avg ms | probe p50 ms | probe p99 ms | probe max ms | worst loop (p99 <= ms) | loop overruns | sessions the server closed | bot drops | kills /bot/min | deaths | fleet CPU (cores) | fleet pass avg ms | fleet late passes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -53,6 +53,9 @@ fixes.
 | v0.1.767 | 3000 | 2758 | 6.00 | 1675 | 8965 | 267814 | 9.09 | 27548 | 0.73 | 810.26 | 2014.82 | 2014.82 | mover >10000 | 346 | 5321 | 5617 | 0.67 | 2321 | 8.47 | 49.24 | 11142 |
 | v0.1.767 + fixes | 1000 | 1000 | 3.74 | 1021 | 3245 | 201123 | 6.45 | 20059 | 0.31 | 0.14 | 8.58 | 8.58 | potions 1000 | 26 | 0 | 0 | 3.57 | 420 | 1.66 | 13.77 | 0 |
 | v0.1.767 + fixes | 2000 | 2000 | 6.21 | 1471 | 6679 | 349726 | 11.10 | 27835 | 0.73 | 144.11 | 987.37 | 987.37 | potions >10000 | 648 | 0 | 0 | 1.47 | 1980 | 8.51 | 55.22 | 10555 |
+| + item window | 1000 | 1000 | 1.88 | 1001 | 3145 | 6998 | 0.37 | 20497 | 0.30 | 0.13 | 2.55 | 2.55 | potions 1000 | 17 | 0 | 0 | 3.65 | 395 | 0.14 | 0.83 | 0 |
+| + item window | 2000 | 2000 | 3.66 | 1262 | 6359 | 16745 | 0.81 | 38397 | 0.34 | 0.13 | 1.97 | 1.97 | potions >10000 | 178 | 0 | 0 | 3.18 | 1158 | 0.32 | 0.95 | 0 |
+| + item window | 3000 | 3000 | 5.38 | 1504 | 9417 | 29183 | 1.29 | 53366 | 0.35 | 0.15 | 12.63 | 12.63 | potions >10000 | 570 | 0 | 0 | 2.57 | 2567 | 0.52 | 1.59 | 0 |
 
 The loops and the handlers (a handler's time includes its waits for a lock, a database connection and a full send queue, so its "cores" column is handler-seconds a second, not CPU):
 
@@ -71,6 +74,9 @@ The loops and the handlers (a handler's time includes its waits for a lock, a da
 | v0.1.767 | 3000 | 985.914 | 0.965 | 26.074 | - | 83287.044 | 20172.562 | 578.420 | 5000.000 | 1040.646 | 253.875 | 57.40 | 10.49 |
 | v0.1.767 + fixes | 1000 | 37.233 | 0.372 | 1.980 | 646.707 | 57.456 | 27.838 | 3.097 | 50.000 | 1.967 | 0.927 | 2.03 | 10.49 |
 | v0.1.767 + fixes | 2000 | 525.185 | 1.001 | 16.915 | 84969.246 | 20652.015 | 2156.646 | 286.077 | 2500.000 | 474.426 | 176.308 | 16.33 | 10.49 |
+| + item window | 1000 | 31.308 | 0.313 | 1.851 | 614.811 | 55.613 | 21.982 | 2.884 | 50.000 | 1.873 | 0.844 | 0.46 | 0.92 |
+| + item window | 2000 | 60.534 | 0.605 | 4.321 | 3022.988 | 486.342 | 62.711 | 5.234 | 100.000 | 6.874 | 3.890 | 0.71 | 0.92 |
+| + item window | 3000 | 88.215 | 0.883 | 7.703 | 10076.634 | 2677.330 | 98.286 | 8.278 | 100.000 | 17.509 | 11.880 | 1.63 | 0.92 |
 
 Columns: "sessions the server closed" are handler errors (the ground-item list, below); "bot drops"
 is what the fleet saw. "worst loop" is the slowest periodic loop and the histogram bucket its 99th
@@ -112,10 +118,12 @@ ten times the bots, sixty-five times the packets.
 
 ## The limit, and why
 
-Both builds are comfortable to 500 bots, hold 1,000, and fail at 2,000 (the probe's median answer
-goes from 0.15 ms to about 100 ms, its p99 over 1 s; kills per bot fall by more than half).
+v0.1.766 and v0.1.767 are comfortable to 500 bots, hold 1,000, and fail at 2,000 (the probe's
+median answer goes from 0.15 ms to about 100 ms, its p99 over 1 s; kills per bot fall by more than
+half). With the ground items' window (fixed below) the server answers at 3,000 as it does at 100,
+and what gives first is the potion pass.
 
-**Ground items are told to the whole world.** A drop, a pick-up, the pick-up motion, the end of an
+**Ground items were told to the whole world (fixed in this round, below).** A drop, a pick-up, the pick-up motion, the end of an
 owner's 30 s and an expiry each go to every session of the item's zone, and under `-full-map`
 that is everyone. Packets out per second, v0.1.767:
 
@@ -130,22 +138,36 @@ Twice the bots, four times the packets: at 1,000 bots 97 % of what the server se
 news for players who cannot see the item, and writing it is nearly half of the server's CPU. Every
 other message grows in step with the crowd.
 
-Not fixed in this round (it changes what a client is told, and needs the view's enter and leave
-for items): send these five messages only to the sessions whose window holds the item's cell, as
-monsters already are (`monsterAOI.watchers`), send a session the items of the cells its window
-gains and take away those it loses (`monsterAOI.reconcile`), and answer the list with the window's
-items.
+The same four messages with the items' window, per second:
+
+| bots | all packets out | item appeared (0x006c) | item gone (0x006d) | pick-up motion (0x3036) | owner released (0x006e) | everything else |
+|---|---|---|---|---|---|---|
+| 1,000 | 6,998 | 123 | 115 | 87 | 12 | 6,661 |
+| 2,000 | 16,745 | 316 | 298 | 204 | 34 | 15,893 |
+| 3,000 | 29,183 | 498 | 471 | 294 | 57 | 27,863 |
+
+At 1,000 bots the server sends 6,998 packets a second where it sent 201,123, and uses 1.88 cores
+where it used 3.74; at 2,000, 16,745 where it sent 349,726, 3.66 cores where it used 6.21, and the
+probe's median answer is 0.13 ms where it was 144 ms (p99 1.97 ms where it was 987 ms). The bots'
+own cost fell with it: the fleet used 0.32 cores for 2,000 bots where it used 8.5, so from this
+build on the bot side no longer competes with the server on the shared machine.
 
 **The potion pass is one after another.** `potionQueueTick` steps each drinking character in turn,
 with two store reads and a stats build each (about 0.8 ms): 23 ms a pass at 100 bots, 185 ms at
 500, 794 ms at 1,000. Its period is one second, so from about 1,200 characters with a potion
 running the pass is late and potions land late. Not changed: its order is documented and tested.
+With the items' window this is the first thing to give: the pass takes 0.6 s at 1,000 bots, 3.0 s
+at 2,000 and 10 s at 3,000, so a potion's later steps land seconds late, bots die more (1,158
+deaths in the 120 s at 2,000, 2,567 at 3,000) and kills per bot fall from 3.65 a minute at 1,000
+to 3.18 at 2,000 and 2.57 at 3,000. The server still answers a click in 0.15 ms at 3,000.
 
 **Twenty SQL statements a bot a second.** At 1,000 bots 19,800 statements a second: 7,600 reads of
 `equipment_slots` and 6,600 of `characters` (each blow and each stats push reads the character and
 what it wears). The stores pool (32 connections) had 308,000 waits for a connection by the end of
 that step. `OPENSRO_PG_MAX_CONNS` raises the pool; a cache of the worn gear would remove most of
-the reads.
+the reads. Not changed. With the items' window: 38,400 statements a second at 2,000 bots and
+53,400 at 3,000, still 0.35 ms each, but handlers spent 818 s of the 120 s at 2,000 waiting for one
+of the 32 connections (3,128 s at 3,000).
 
 ## Fixed in this round
 
@@ -158,6 +180,16 @@ the reads.
   connections idle, so a busy server closed one on every release above the half and opened another
   a moment later: 33,375 connections closed by the end of the 1,000-bot step. Every connection may
   now stay idle; a quiet pool still shrinks after five minutes. After, at 1,000 bots: none closed, the average statement 0.31 ms where it was 0.41, the time spent waiting for a connection halved (55 s where it was 111 s in the 120 s), server CPU 3.74 cores where it was 4.13, the potion pass late 26 times where it was 165. At 2,000 bots the pool itself is a wall: handlers wait for one of its 32 connections about 600 at a time.
+- **Ground-item news goes to the players who can see the item.** An item's appearing, its
+  removal, the pick-up motion and the owner's release went to every session of the zone. They now
+  go to the sessions whose window holds the item's cell -- the monsters' window, 3 x 3 blocks of
+  320 units -- and the list names the window's items. A player who walks is sent the items of the
+  cells its window gains (marked as lying there already, so the client shows them without the drop
+  sound) and the removal of those in the cells it loses. Who may pick an item and the owner a
+  viewer is shown are unchanged. `docs/protocol/ground_items.md`, "Who is told";
+  `server/internal/session/groundaoi.go`. After: the tables above. Not measured: a crowd that
+  walks. These bots fight where they stand, so the enter and leave messages a walking player is
+  owed were exercised by the unit tests, not by this load.
 
 ## Running it
 
