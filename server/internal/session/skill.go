@@ -823,7 +823,10 @@ func useSkillHandler(
 			hits = ref.HitsFor()
 			attackType = combat.AttackType(ref.AttackType)
 			noCombat = ref.NoCombatParam
-			zeroDmg = ref.ZeroDamage && !(ref.ActionKind == 0 && ref.TargetRequired && ref.Runs().Value("pdmg", 0) > 0)
+			// Combat_ResolveDamage checks lfst at 0x58f4b5 before pdmg.
+			// A drain has no att descriptor, so ZeroDamage describes the
+			// ordinary weapon component only. It still needs reach and timing.
+			zeroDmg = ref.ZeroDamage && !isLifeDrain(ref) && !(ref.ActionKind == 0 && ref.TargetRequired && ref.Runs().Value("pdmg", 0) > 0)
 			// The engine takes the higher of the skill's TWO mastery slots;
 			// refdata carries only the first (see refdata.Skill.Mastery1), so
 			// the second is reported as unoccupied and contributes the engine's
@@ -1438,7 +1441,7 @@ func useSkillHandler(
 						detonate(deps, caster, castRow, hostileCircle(deps, caster, caster, v, float64(v[2]), v[5]))
 					}
 				}
-			} else if statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) {
+			} else if statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) || (playerLink && !scorn) {
 				// A standalone stun also reaches a growth pet. Hostility
 				// and the battle timer belong to the two owners.
 				if pvp != nil && (pvp.cos == nil || (pvp.cos.kind == cos.KindGrowth && castRow.Runs().Has("st"))) {
@@ -1449,13 +1452,32 @@ func useSkillHandler(
 						if !playerLink {
 							playerStates(ctx, deps, characterID, *pvp, castRow)
 						}
+						if !scorn {
+							cc := castContext{ctx: ctx, d: deps, attacker: caster, casterID: characterID, row: castRow, now: now}
+							for _, target := range cc.collectArea(castRow, playerAreaTarget(*pvp, now), skillRange)[1:] {
+								if target.opponent != nil {
+									cc.areaDebuff(*target.opponent, playerLink)
+								} else if playerLink {
+									if m, ok := monsters.Get(target.ID); ok && startMonsterDebuff(deps, castRow, characterID, m, now) {
+										noteStruck(monsters, m.ID, characterID)
+									}
+								} else {
+									statusFX.applyToMonster(deps, characterID, castRow, target.ID, now)
+								}
+							}
+						}
 					}
 				} else if pvp != nil {
 					return nil
 				} else if caster, live := sessionEntity(hub, sess); live && monsters != nil {
 					if first, ok := monsters.Get(req.TargetMonsterID); ok && first.HP > 0 && first.Zone == caster.Zone {
-						for _, tg := range collectSkillTargets(castRow, caster, first, monsters, skillRange) {
-							statusFX.applyToMonster(deps, characterID, castRow, tg.ID, now)
+						cc := castContext{ctx: ctx, d: deps, attacker: caster, casterID: characterID, row: castRow, now: now}
+						for _, tg := range cc.collectArea(castRow, monsterAreaTarget(first), skillRange) {
+							if tg.opponent != nil {
+								cc.areaDebuff(*tg.opponent, false)
+							} else {
+								statusFX.applyToMonster(deps, characterID, castRow, tg.ID, now)
+							}
 						}
 					}
 				}

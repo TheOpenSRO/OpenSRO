@@ -219,8 +219,6 @@ class SkillCast:
 	var caster_kind: int
 	var skill_id: int
 	var cast_id: int
-	## Client-local PlayerStruck summary for this action.
-	var contact := {}
 	var phase: int
 	var target_type: int
 	var target_id: int

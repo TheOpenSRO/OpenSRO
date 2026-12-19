@@ -154,7 +154,12 @@ func castMonsterDebuff(ctx context.Context, sess *gateway.Session, d combatDeps,
 	}
 	linked := castRow.HasParams() && castRow.Runs().Has("lnks") && castRow.Runs().Has("att")
 	action := &ActionBlock{Target: uint32(m.ID), TargetKind: ActionTargetMonster, HitCount: 1}
-	for _, t := range collectSkillTargets(castRow, caster, m, d.monsters, equippedWeaponRange(ctx, characterID, d.eq, d.items)) {
+	cc := castContext{ctx: ctx, d: d, attacker: caster, casterID: characterID, row: castRow, now: now}
+	for _, t := range cc.collectArea(castRow, monsterAreaTarget(m), equippedWeaponRange(ctx, characterID, d.eq, d.items)) {
+		if t.opponent != nil {
+			cc.areaDebuff(*t.opponent, linked)
+			continue
+		}
 		mm, alive := d.monsters.Get(t.ID)
 		if !alive || mm.HP <= 0 || !uniqueBuildAllows(characterID, mm) {
 			continue

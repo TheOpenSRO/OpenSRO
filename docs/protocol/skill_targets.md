@@ -18,7 +18,7 @@ The value vocabulary (value[1] kind, [2] radius, [3] cap, [4] falloff, [5] flags
 ## Shared machinery (kinds 1-4 and 6)
 
 - Candidates come from the cells within **300.0** (.rdata 0xb45c40) of the CASTER.
-- Two lists per cell: the PC list (always walked) and the object list (monsters), walked only when
+- Two lists per cell: the PC list (always walked) and the object list (monsters and pets), walked only when
   **value[5] & 0x10**.
 - PC list: skip the primary and the dead; bit **1** adds the caster, bit **8** hostile PCs on an
   offensive row (`FUN_00589d20`, `FUN_005a1ad0`), bit **4** the caster's party (`FUN_005a1b70`),
@@ -61,12 +61,17 @@ half zeroed. Heals with a kind-6 chain scale `v0`/`v2` by the share too (0x59431
 | (4, 24) line to the target | 115 |
 | (6, 24) chain | 99 |
 
-## OpenSRO (round 785)
+## OpenSRO (round 1004)
 
-- `collectSkillTargets` builds the list for every player cast at a monster: kinds 1, 2, 3, 4, 6
-  over the zone's monsters (the object list, bit 0x10); the PC list adds nobody to an attack (no
-  player-versus-player outside duels, OURS).
-- Order: retail adds in cell and list order; OpenSRO adds the **nearest first** (OURS stand-in).
-- The share scales each hit (`areaShare`), the cap and falloff are retail's.
-- Party heals and buffs (kind 5, kind 6 with v5 4/5) are in `skillsupport.go`.
-- OPEN: kind 7 (monster casters), the PC-target branches (PvP).
+- The primary takes the first slot at 100%. Direct attacks and combo links use
+  one cap and one falloff sequence across monsters, hostile players and eligible
+  pets for kinds 1, 2, 3, 4 and 6. Each link selects its own targets.
+- READ 0x5a1b51 and 0x5293a0. Skip mounted riders and pickup pets. A mount
+  can take a hit. An incidental hit cannot start a new player killing dispute.
+- OURS. Use nearest first with object type and ID as tie breakers. The original
+  walks cell lists for kinds 1–4. Keep the type even when two IDs coincide.
+  Check hostility, visibility, party and protection before spending a slot,
+  and recheck secondary player targets before applying the hit.
+- READ 0x58c225. A lightning imbue can add a role 1 target only when the
+  attack still has just its primary. The chain limit includes the primary.
+- Party heals and buffs use `skillsupport.go`. Kind 7 belongs to monster casters.

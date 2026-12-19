@@ -91,7 +91,9 @@ result animation on the client.
 For a character victim, OpPlayerStruck bit 0x40 pairs the HP summary
 with the next skill action for that attacker and victim. The action
 gives individual damage, critical and block results. Bit 0x10 still
-identifies an independent hit, including follow-up skills. A hidden
+identifies an independent hit, including secondaries and follow-up skills.
+Both bits can be set. Match each summary to its victim in the action.
+Skip padding and apply death or knockdown at the last actual contact. A hidden
 attacker has neither a source ID nor a pending skill indicator in the
 victim's summary. Plain attacks carry the hit block in the attacker's
 result. Observers of plain attacks and damage to pets retain the total.

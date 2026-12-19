@@ -27,7 +27,7 @@ import (
 // Job PvP (round 802; docs/protocol/jobs.md "Job PvP"). A player in a job
 // suit attacks an opposed player -- a trader or hunter a thief, a thief a
 // trader or hunter -- or that player's COS (the transport): the plain attack
-// and the single-target offensive skills. READ in SR_GameServer.exe for the
+// and offensive skills. READ in SR_GameServer.exe for the
 // rules (CGObjPC::vslot_394, the caravan rule, the death cause, the job
 // death and the kill credit; jobs/pvp.go has each); the blow is the cast's
 // own pipeline with the defender's side a player's (its armour, parry, block
@@ -46,9 +46,7 @@ import (
 //	             copy adds i64 the character exp its death cost. With bit 8
 //              both copies end in PlayerKnock and u32 hold in ms.
 //
-// OURS, disclosed: a hostile skill strikes its primary target only (an area
-// row's other targets, players or monsters, are not collected against a
-// player). A COS cannot be knocked. The swing repeats on the
+// Area casts share the collector in skilltargets.go. A COS cannot be knocked. The swing repeats on the
 // base attack's re-use delay while the target is alive and in reach (the
 // engine's keep-up, as for a monster). Round 897: two cape enemies fight
 // (freepvp.go), and with -player-killing on any other pair may be a murder
@@ -248,14 +246,18 @@ func (t pvpTarget) downRefuses(row *refdata.Skill) bool {
 
 // pvpHit is one hit of a blow on a player-side target.
 type pvpHit struct {
-	magical      bool
-	imbued       bool // magic supplied by an imbue on a physical hit
-	damage       int
-	critical     bool
-	blocked      bool
-	skillContact bool // character attack followed by an action block
-	independent  bool // no owner swing or matching AttackResult
-	hawk         bool // display the number at the summon animation event
+	magical bool
+	imbued  bool // magic supplied by an imbue on a physical hit
+	damage  int
+	// READ 0x58fae1..0x58fb36. Guard and reflection use the raw components,
+	// before imbue scaling, status bonus and area share change the total.
+	componentsKnown         bool
+	physicalPart, magicPart int
+	critical                bool
+	blocked                 bool
+	skillContact            bool // character attack followed by an action block
+	independent             bool // no owner swing or matching AttackResult
+	hawk                    bool // display the number at the summon animation event
 	// Roll per hit. Only move the victim once payment and damage succeed.
 	kind uint8
 	dist float64
@@ -268,6 +270,11 @@ type pvpHit struct {
 // share); the rest is OURS (the package comment).
 func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *refdata.Skill, terms skillBlowTerms, t pvpTarget) ([]pvpHit, error) {
 	c := newCastContext(ctx, d, attacker.CharacterID, attacker, row, terms)
+	return c.strikePlayer(t, skillTarget{ID: int64(t.uid), Share: 100})
+}
+
+func (c *castContext) strikePlayer(t pvpTarget, tg skillTarget) ([]pvpHit, error) {
+	ctx, d, attacker, row, terms := c.ctx, c.d, c.attacker, c.row, c.terms
 	magical := terms.attackType.IsMagical() && !terms.attackType.IsPhysical()
 	targetHP := 0
 	defLevel, def, block, parry := 0, 0.0, 0, 0.0
@@ -277,6 +284,7 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 	if t.cos != nil {
 		cosWorld.mu.Lock()
 		r := t.cos.combatStatsLocked()
+		targetHP = t.cos.rec.HP
 		cosWorld.mu.Unlock()
 		armor := r.defenses.For(magical)
 		imbueArmor = r.defenses.Magical
@@ -322,7 +330,7 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 	blockChance := combat.EvadedChance(block, playerEvadeBlock(ctx, attacker.CharacterID, d.eq))
 	k := species.KnockOf(row)
 	downAttack := t.cos == nil && k.Da != 0 && playerKnockedDown(t.char, c.now)
-	canKnock := t.cos == nil && k.Knocks() && playerKnockable(t.char, c.now)
+	canKnock := tg.Role == 0 && t.cos == nil && k.Knocks() && playerKnockable(t.char, c.now)
 	atcaPct := 0
 	if mask, ok := c.rowValue("atca", 0); ok && t.cos == nil && statusFX.characterMask(t.char)&uint32(mask) != 0 {
 		atcaPct, _ = c.rowValue("atca", 1)
@@ -337,6 +345,7 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 	}
 	var out []pvpHit
 	knownHP := targetHP > 0
+	drain := isLifeDrain(row)
 	for i := 0; i < c.terms.hits; i++ {
 		base, err := c.primaryRoll(defLevel, parry)
 		if err != nil {
@@ -344,21 +353,36 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 		}
 		mods := c.modifiers(magical, false, terms.attackType, absorb, taken)
 		blow := c.weaponBlow(base, defPct, def, critChance, blockChance, defLevel, mods)
-		h := pvpHit{magical: magical, critical: blow.Critical, blocked: blow.Blocked}
+		h := pvpHit{magical: magical, componentsKnown: true, critical: blow.Critical, blocked: blow.Blocked}
 		if !blow.Blocked {
 			dmg := blow.Damage
+			if tg.Role == 1 && !magical {
+				dmg = 0
+				h.critical = false
+			}
 			down := 0
 			if downAttack {
 				down = k.Da
 				dmg = dmg * down / 100
 			}
-			if c.imbue != nil && terms.pureDamage == 0 {
+			if !drain && terms.pureDamage == 0 {
+				if magical {
+					h.magicPart = dmg
+				} else {
+					h.physicalPart = dmg
+				}
+			}
+			if c.imbue != nil && !drain && terms.pureDamage == 0 {
 				add, err := c.imbueHit(defLevel, parry, imbueArmor, false, false, imbueAbsorb, taken)
 				if err != nil {
 					return nil, err
 				}
+				if down != 0 {
+					add = add * down / 100
+				}
+				h.magicPart += add
 				h.imbued = add > 0
-				dmg += c.scaleImbue(add, down)
+				dmg += c.scaleImbue(add, 0)
 			}
 			if atcaPct != 0 {
 				dmg = int(math.Round(float64(dmg) * (1 + float64(atcaPct)/100)))
@@ -369,6 +393,12 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 			if terms.pureDamage > 0 {
 				dmg = combat.SkillLevelPenalty(terms.pureDamage, c.level, defLevel)
 				h.critical = false
+			}
+			if drain {
+				dmg, _ = c.drainDamage(defLevel, targetHP, tg.Share)
+				h.critical = false
+			} else {
+				dmg = areaShare(dmg, tg.Share)
 			}
 			h.damage = dmg
 			targetHP -= dmg
@@ -636,6 +666,14 @@ func pvpResult(t pvpTarget, o pvpOutcome, playerHP int, hits []pvpHit) *AttackRe
 		ttype = PvPTargetCOS
 	}
 	action := &ActionBlock{Target: t.uid, TargetKind: kind, HitCount: uint8(len(hits))}
+	appendPlayerHits(action, t, o, hits)
+	return &AttackResult{MonsterID: int64(t.uid), MonsterDamage: int32(o.total), MonsterRemainingHP: int32(o.hp),
+		MonsterDied: o.died, PlayerCritical: o.critical, PlayerHP: int32(playerHP), Action: action,
+		TargetType: ttype, HasTargetType: true}
+}
+
+func appendPlayerHits(action *ActionBlock, t pvpTarget, o pvpOutcome, hits []pvpHit) {
+	kind := ActionTargetCharacter
 	// A knock or lethal hit may have stopped the roll before the row's
 	// advertised hit count. The final hit owns the death transition.
 	if t.cos == nil && len(hits) != 0 {
@@ -652,11 +690,9 @@ func pvpResult(t pvpTarget, o pvpOutcome, playerHP int, hits []pvpHit) *AttackRe
 			}
 			target.Hits = append(target.Hits, one)
 		}
-		action.Targets = []ActionTarget{target}
+		action.Targets = append(action.Targets, target)
+		action.HitCount = max(action.HitCount, uint8(len(hits)))
 	}
-	return &AttackResult{MonsterID: int64(t.uid), MonsterDamage: int32(o.total), MonsterRemainingHP: int32(o.hp),
-		MonsterDied: o.died, PlayerCritical: o.critical, PlayerHP: int32(playerHP), Action: action,
-		TargetType: ttype, HasTargetType: true}
 }
 
 // handlePvPAttack is OpAttack at a character or a COS.
@@ -710,7 +746,8 @@ func handlePvPAttack(ctx context.Context, sess *gateway.Session, d combatDeps, c
 // pvpSwing is one plain swing at t, returning whether to continue.
 func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characterID int64, attacker world.Entity, t pvpTarget, row *refdata.Skill, run *autoRun) (bool, error) {
 	sw := plainSwingFor(row)
-	hits, err := pvpStrike(ctx, d, attacker, row, skillBlowTerms{damageBonus: sw.flat, damagePercent: sw.percent, hits: sw.hits, attackType: sw.atk}, t)
+	cc := newCastContext(ctx, d, characterID, attacker, row, skillBlowTerms{damageBonus: sw.flat, damagePercent: sw.percent, hits: sw.hits, attackType: sw.atk})
+	roll, err := cc.rollArea(playerAreaTarget(t, cc.now), true)
 	if err != nil {
 		return false, sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "damage calculation failed"}).Encode()})
 	}
@@ -724,22 +761,22 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 			TargetType: t.kind, HasTargetType: true}).Encode()})
 	}
 	breakHideOnAttack(d.hub, characterID)
-	o := pvpApply(ctx, d, attacker, t, hits)
-	if !o.died && !o.blocked {
-		if it := imbueFor(ctx, d.skills, characterID, row); it != nil {
-			playerStates(ctx, d, characterID, t, it.row)
-		}
-	}
+	o := cc.landOpponent(roll.players[0], false, false)
 	queueHawk(d, attacker, t.hawkTarget(), true, !o.died)
 	wearWeapon(ctx, d.eq, characterID, sw.hits)
 	hp := 0
 	if c, err := d.chars.GetByID(ctx, characterID); err == nil && c != nil {
 		hp = c.HP
 	}
-	if err := sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: pvpResult(t, o, hp, hits).Encode()}); err != nil {
+	res := pvpResult(t, o, hp, roll.players[0].hits)
+	updates, err := cc.finishPlayerArea(sess, roll, res, true)
+	if err != nil {
 		return false, err
 	}
-	return !o.died, nil
+	if err := sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()}); err != nil {
+		return false, err
+	}
+	return !o.died, updates.send()
 }
 
 // Use the same generation-checked loop as monster attacks. A finishing
@@ -1028,7 +1065,7 @@ func performSkillAttackPvP(ctx context.Context, d combatDeps, sess *gateway.Sess
 	if !ok {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: notInWorldRefusal}).Encode()})
 	}
-	res, refusal := pvpSkillBlow(ctx, d, sess, attacker, t, row, terms, false)
+	res, updates, refusal := pvpSkillBlow(ctx, d, sess, attacker, t, row, terms, false)
 	if refusal != "" {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: refusal}).Encode()})
 	}
@@ -1036,6 +1073,9 @@ func performSkillAttackPvP(ctx context.Context, d combatDeps, sess *gateway.Sess
 		return err
 	}
 	announceCastWith(d.hub, characterID, req, row, res.Action)
+	if err := updates.send(); err != nil {
+		return err
+	}
 	if !res.MonsterDied {
 		if links := chainLinks(ctx, row, skillRef); len(links) > 0 {
 			playPvPChain(sess, d, attacker, t, row, links, gen, posted)
@@ -1049,30 +1089,22 @@ func performSkillAttackPvP(ctx context.Context, d combatDeps, sess *gateway.Sess
 // Use the head's full damage and settlement path for each follow-up.
 // Only the head answers a request. The link's PlayerStruck is independent
 // so the caster displays it without waiting for a second AttackResult.
-func pvpSkillBlow(ctx context.Context, d combatDeps, sess *gateway.Session, attacker world.Entity, t pvpTarget, row *refdata.Skill, terms skillBlowTerms, link bool) (*AttackResult, string) {
+func pvpSkillBlow(ctx context.Context, d combatDeps, sess *gateway.Session, attacker world.Entity, t pvpTarget, row *refdata.Skill, terms skillBlowTerms, link bool) (*AttackResult, areaUpdates, string) {
 	characterID := attacker.CharacterID
-	hits, err := pvpStrike(ctx, d, attacker, row, terms, t)
+	cc := newCastContext(ctx, d, characterID, attacker, row, terms)
+	roll, err := cc.rollArea(playerAreaTarget(t, cc.now), false)
 	if err != nil {
-		return nil, "damage calculation failed"
+		return nil, nil, "damage calculation failed"
 	}
 	if r := spendAmmo(ctx, sess, d.chars, d.eq, d.inv, d.items, characterID, row); r != "" {
-		return nil, r
+		return nil, nil, r
 	}
-	for i := range hits {
-		hits[i].independent = link
-		hits[i].skillContact = t.cos == nil
-	}
-	o := pvpApply(ctx, d, attacker, t, hits)
+	hits := roll.players[0].hits
+	o := cc.landOpponent(roll.players[0], link, true)
 	queueHawk(d, attacker, t.hawkTarget(), true, !o.died)
 	wearWeapon(ctx, d.eq, characterID, len(hits))
 	if terms.pureDamage > 0 {
 		restoreFromDamage(ctx, d, attacker, row, o.total)
-	}
-	if !o.died && !o.blocked {
-		playerStates(ctx, d, characterID, t, row)
-		if it := imbueFor(ctx, d.skills, characterID, row); it != nil {
-			playerStates(ctx, d, characterID, t, it.row)
-		}
 	}
 	hp := 0
 	if !link {
@@ -1080,7 +1112,12 @@ func pvpSkillBlow(ctx context.Context, d combatDeps, sess *gateway.Session, atta
 			hp = c.HP
 		}
 	}
-	return pvpResult(t, o, hp, hits), ""
+	res := pvpResult(t, o, hp, hits)
+	updates, err := cc.finishPlayerArea(sess, roll, res, false)
+	if err != nil {
+		return nil, nil, "settling area attack failed"
+	}
+	return res, updates, ""
 }
 
 // Player and pet chains stay on the original target. Re-resolve both
@@ -1102,7 +1139,7 @@ func playPvPChain(sess *gateway.Session, d combatDeps, started world.Entity, tar
 		if !chainCurrent(id, gen) {
 			return false
 		}
-		res, refusal := pvpSkillBlow(ctx, d, sess, caster, t, link, terms, true)
+		res, updates, refusal := pvpSkillBlow(ctx, d, sess, caster, t, link, terms, true)
 		if refusal != "" {
 			return false
 		}
@@ -1123,7 +1160,7 @@ func playPvPChain(sess *gateway.Session, d combatDeps, started world.Entity, tar
 		sendCast(view, msg)
 		msg.Phase, msg.Action = CastPhaseAct, res.Action
 		sendCast(view, msg)
-		return !res.MonsterDied
+		return updates.send() == nil && !res.MonsterDied
 	}, func(wait time.Duration) {
 		pvpKeepUp.arm(sess, d, id, target.kind, int64(target.uid), wait)
 	})

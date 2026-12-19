@@ -1417,25 +1417,11 @@ func performAttack(
 	deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
 	cc := newCastContext(ctx, deps, characterID, attacker, baseRow, skillBlowTerms{damageBonus: damageBonus, damagePercent: damagePercent,
 		masteryPercent: masteryPercent, hits: hits, attackType: attackType})
-	targets := []skillTarget{{ID: monster.ID, Share: 100}}
-	if cc.imbue != nil {
-		for _, t := range collectSkillTargets(cc.imbue.row, attacker, monster, monsters, 0)[1:] {
-			if t.ID != monster.ID {
-				t.Role = 1
-				targets = append(targets, t)
-			}
-		}
+	roll, err := cc.rollArea(monsterAreaTarget(monster), true)
+	if err != nil {
+		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "damage calculation failed", MonsterID: targetMonsterID}).Encode()})
 	}
-	var outcomes []targetOutcome
-	for _, tg := range targets {
-		o, err := cc.strike(tg)
-		if err != nil {
-			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "damage calculation failed", MonsterID: targetMonsterID}).Encode()})
-		}
-		if o.ok {
-			outcomes = append(outcomes, o)
-		}
-	}
+	outcomes := roll.monsters
 	if len(outcomes) == 0 || outcomes[0].before.ID != monster.ID {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "target not found", MonsterID: targetMonsterID}).Encode()})
 	}
@@ -1456,6 +1442,9 @@ func performAttack(
 	// apply also tells the nests of a kill (round 660), the AI of a struck
 	// survivor (round 537), and lands the imbue's states.
 	cc.apply(outcomes, swingAction)
+	if outcomes[0].ok {
+		cc.landSecondary(roll.players, nil)
+	}
 	queueHawk(deps, attacker, monster.ID, false, outcomes[0].ok && !outcomes[0].died)
 	primary := outcomes[0]
 	if !primary.ok {

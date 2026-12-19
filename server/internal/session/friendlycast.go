@@ -226,7 +226,47 @@ func sendCast(to []world.Entity, msg SkillCast) {
 		}
 		to = visible
 	}
-	sendAboutOwner(to, msg.CasterID, OpSkillCast, msg.Encode())
+	// A detector can hit someone its observers cannot see. Filter the
+	// action itself as well as the primary and the strike summaries.
+	if msg.Action != nil {
+		var all []world.Entity
+		for _, viewer := range to {
+			visible := visibleHits(viewer.CharacterID, msg.Action)
+			if visible == msg.Action {
+				all = append(all, viewer)
+				continue
+			}
+			filtered := msg
+			filtered.Action = visible
+			sendAboutOwner([]world.Entity{viewer}, msg.CasterID, OpSkillCast, filtered.Encode())
+		}
+		to = all
+	}
+	if len(to) > 0 {
+		sendAboutOwner(to, msg.CasterID, OpSkillCast, msg.Encode())
+	}
+}
+
+func visibleHits(viewer int64, a *ActionBlock) *ActionBlock {
+	var copyBlock *ActionBlock
+	for i, t := range a.Targets {
+		if t.Kind == ActionTargetCharacter && !buffBooks.CanSee(viewer, int64(t.UID)) {
+			if copyBlock == nil {
+				b := *a
+				b.Targets = append([]ActionTarget(nil), a.Targets[:i]...)
+				copyBlock = &b
+			}
+		} else if copyBlock != nil {
+			copyBlock.Targets = append(copyBlock.Targets, t)
+		}
+	}
+	if copyBlock == nil {
+		return a
+	}
+	if len(copyBlock.Targets) == 0 {
+		copyBlock.Flags &^= ActionFlagDamage
+	}
+	return copyBlock
 }
 
 // announceCastWith is announceCast carrying the cast's action block (round

@@ -654,10 +654,13 @@ min(killer, victim) level of character exp.
   attacker, u8 kind (0 character, 2 COS), u32 target, i32 damage, u8 flags (1
   critical, 2 blocked, 4 died), i32 hp, i32 max hp`; the struck character's
   own copy adds `i64` the character exp the death cost.
-- OURS, disclosed: a hostile skill strikes its primary target only; knockdown,
-  knockback, the imbue's add and the skill's states do not reach a player or a
-  COS; the swing repeats at the base attack's re-use delay while the target
-  lives and stays in reach, ending at a move, a cast, a death or a refusal.
+- OURS. Each character hit by a hostile skill gets a summary. Flag 0x40
+  pairs the summary with the individual hits in the action. Flag 0x10 marks
+  a secondary or follow-up hit. Both flags can be set together. Pet damage
+  uses the total. Hidden characters are filtered per observer.
+- See [skill targets](skill_targets.md) for shared area limits, mounts and
+  lightning jumps. The server checks each secondary independently. A neutral
+  bystander cannot become a new murder target through an area attack.
 
 ### The client (READ)
 

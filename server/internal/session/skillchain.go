@@ -247,16 +247,11 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	terms := chainTerms(ctx, d, casterID, link)
 	cc := newCastContext(ctx, d, casterID, caster, link, terms)
 	action := &ActionBlock{Target: uint32(m.ID), TargetKind: ActionTargetMonster, HitCount: uint8(cc.terms.hits)}
-	var outcomes []targetOutcome
-	for _, tg := range collectSkillTargets(link, caster, m, d.monsters, equippedWeaponRange(ctx, casterID, d.eq, d.items)) {
-		o, err := cc.strike(tg)
-		if err != nil {
-			return false
-		}
-		if o.ok {
-			outcomes = append(outcomes, o)
-		}
+	roll, err := cc.rollArea(monsterAreaTarget(m), false)
+	if err != nil {
+		return false
 	}
+	outcomes := roll.monsters
 	if len(outcomes) == 0 {
 		return false
 	}
@@ -268,6 +263,10 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 		return false
 	}
 	cc.apply(outcomes, action)
+	if !outcomes[0].ok {
+		return false
+	}
+	cc.landSecondary(roll.players, action)
 	wearWeapon(ctx, d.eq, casterID, cc.terms.hits)
 	levelUps, kills, err := payKills(ctx, d, casterID, outcomes, nil)
 	if err != nil {
@@ -278,9 +277,9 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	msg := SkillCast{CasterID: casterID, CasterKind: OwnerCharacter, SkillID: link.ID, CastID: nextCastID(),
 		Phase: CastPhaseStart, TargetType: TargetEntity, TargetID: m.ID}
 	view := zoneOf(d.hub, casterID)
-	sendAboutOwner(view, casterID, OpSkillCast, msg.Encode())
+	sendCast(view, msg)
 	msg.Phase, msg.Action = CastPhaseAct, action
-	sendAboutOwner(view, casterID, OpSkillCast, msg.Encode())
+	sendCast(view, msg)
 	if sess != nil {
 		for _, lu := range levelUps {
 			announceLevelUp(d.hub, casterID, lu)

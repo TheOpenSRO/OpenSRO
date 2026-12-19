@@ -94,6 +94,10 @@ var target_kind := 1
 var flags := 0
 var hit_count := 0
 var targets: Array = []
+## Client-local PlayerStruck summaries keyed by player or pet UID. Monster
+## IDs occupy a separate space even when the numbers coincide.
+var contacts := {}
+var world_seq := -1
 ## The caster's move (flags & 0x0A): region and region-local point.
 var move_region := -1
 var move_point := Vector3.ZERO

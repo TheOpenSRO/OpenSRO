@@ -76,6 +76,13 @@ func _initialize() -> void:
 	_check(two.blocked and two.hp == 20 and not two.critical and not two.died, "middle block keeps HP")
 	_check(three.damage == 20 and three.died and three.hp == 0 and three.has("knock"), "only the last hit applies death or knock")
 	_check(JobPvpNet.at_contact(summary, block, 3).is_empty() and summary.damage == 30, "extra events do not duplicate hits")
+	var pad := SkillHits.Hit.new()
+	pad.kind = SkillHits.KIND_ABSORBED
+	struck_target.hits.append(pad)
+	block.hit_count = 4
+	three = JobPvpNet.at_contact(summary, block, 2)
+	_check(three.died and three.has("knock") and JobPvpNet.at_contact(summary, block, 3).is_empty(),
+		"an early death or knock stays on its real hit when other victims get more hits")
 	var own := st.duplicate()
 	own.append_array(PackedByteArray([0x60, 0x09, 0, 0, 0, 0, 0, 0]))
 	var summoned := st.duplicate()

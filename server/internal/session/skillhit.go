@@ -115,7 +115,7 @@ func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker 
 	}
 	// Compute the attacker's critical chance once. Only a player target
 	// can oppose it with p57. Pure magic never rolls a critical.
-	if c.terms.attackType.IsPhysical() || !c.terms.attackType.Known() {
+	if !isLifeDrain(row) && (c.terms.attackType.IsPhysical() || !c.terms.attackType.Known()) {
 		p12 := attackerCritical(ctx, casterID, d.eq, d.items)
 		cr0, cr1 := 0, 0
 		if row != nil && row.HasParams() {
@@ -416,30 +416,11 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 
 	cc := newCastContext(ctx, d, characterID, attacker, castRow, terms)
 	action.HitCount = uint8(cc.terms.hits)
-	targets := collectSkillTargets(castRow, attacker, primary, monsters, equippedWeaponRange(ctx, characterID, eq, items))
-	// The imbue's 'efr' collects again (role 1, READ 0x586b33..0x586b8f).
-	if cc.imbue != nil {
-		seen := map[int64]bool{}
-		for _, t := range targets {
-			seen[t.ID] = true
-		}
-		for _, t := range collectSkillTargets(cc.imbue.row, attacker, primary, monsters, 0)[1:] {
-			if !seen[t.ID] {
-				t.Role = 1
-				targets = append(targets, t)
-			}
-		}
+	roll, err := cc.rollArea(monsterAreaTarget(primary), false)
+	if err != nil {
+		return refuse("damage calculation failed")
 	}
-	var outcomes []targetOutcome
-	for _, tg := range targets {
-		o, err := cc.strike(tg)
-		if err != nil {
-			return refuse("damage calculation failed")
-		}
-		if o.ok {
-			outcomes = append(outcomes, o)
-		}
-	}
+	outcomes := roll.monsters
 	if len(outcomes) == 0 {
 		return refuse("target not found")
 	}
@@ -450,6 +431,10 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 		return refuse(r)
 	}
 	cc.apply(outcomes, action)
+	var playerDrain int
+	if outcomes[0].ok {
+		playerDrain = cc.landSecondary(roll.players, action)
+	}
 	queueHawk(d, attacker, primaryID, false, outcomes[0].before.ID == primaryID && outcomes[0].ok && !outcomes[0].died)
 	if report != nil && outcomes[0].before.ID == primaryID {
 		report.Landed, report.Blocked = true, outcomes[0].blocked
@@ -458,9 +443,11 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 	if cc.terms.pureDamage > 0 && len(outcomes) > 0 && outcomes[0].ok {
 		restoreFromDamage(ctx, d, attacker, castRow, min(outcomes[0].before.HP, outcomes[0].total))
 	}
-	if drained := drainedBy(outcomes); drained > 0 {
+	if drained := drainedBy(outcomes) + playerDrain; drained > 0 {
 		if e, ok := hub.EntityByCharacterID(characterID); ok {
-			healCharacter(ctx, hub, chars, eq, items, d.skills, d.mp, e, drained, 0)
+			if hp := healCharacter(ctx, hub, chars, eq, items, d.skills, d.mp, e, drained, 0); hp >= 0 {
+				playerHPNow = hp
+			}
 		}
 	}
 
@@ -527,10 +514,10 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 			sendExpGainTo(sess, *k.exp)
 		}
 	}
+	announceCastWith(hub, characterID, req, castRow, action)
 	if err := announceOutcomes(ctx, d, sess, characterID, outcomes, kills, true); err != nil {
 		return err
 	}
-	announceCastWith(hub, characterID, req, castRow, action)
 	if strike != nil {
 		var others []world.Entity
 		for _, e := range first.watchers {
@@ -668,26 +655,38 @@ func scaleMonsterHit(dmg int, factor float64) int {
 	return max(1, int(float64(dmg)*factor))
 }
 
-// lfstDamage is Formula_SkillDamageCappedByHP (0x40f750, READ): D =
+// The targeted Warlock rows are ordinary hostile actions. Keep friendly,
+// ground, passive and unrelated status-only skills on their existing paths.
+func isLifeDrain(row *refdata.Skill) bool {
+	return row != nil && row.ZeroDamage && !row.NoCombatParam && row.ActionKind == 0 &&
+		row.TargetRequired && !row.TargetLand && !row.TargetSelf && !row.TargetAlly && !row.TargetParty &&
+		row.Runs().Value("lfst", 0) > 0
+}
+
+func (c *castContext) lfstDamage(m combat.Monster, taken, share int) (int, bool) {
+	return c.drainDamage(m.Level, m.HP-taken, share)
+}
+
+// drainDamage is Formula_SkillDamageCappedByHP (0x40f750, READ): D =
 // lfst[0] + the caster's getv BSHP variable + the 'mwhs' weapon term.
 // when the target out-levels the caster D loses 2.5 % a level
 // (0xb45e50), floored at trunc(D x 0.1); then trunc(share x D / 100), or
-// what HP the target has left when D reaches it. The caster heals by it.
-func (c *castContext) lfstDamage(m combat.Monster, taken, share int) (int, bool) {
+// what HP the target has left when D exceeds it. Equality still takes
+// the area share (READ 0x40f80f..0x40f81f).
+func (c *castContext) drainDamage(level, left, share int) (int, bool) {
 	v, ok := c.rowValue("lfst", 0)
 	if !ok {
 		return 0, false
 	}
 	d0 := v + passiveVar(c.casterID, "BSHP") + c.drainBonus
 	d := d0
-	if diff := m.Level - c.level; diff > 0 {
+	if diff := level - c.level; diff > 0 {
 		d = int(float64(d) * (1 - 2.5*float64(diff)/100))
 		if floor := int(float64(d0) * 0.1); d < floor {
 			d = floor
 		}
 	}
-	left := m.HP - taken
-	if d >= left {
+	if d > left {
 		return max(left, 0), true
 	}
 	return d * share / 100, true

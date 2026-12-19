@@ -109,7 +109,8 @@ func (b *ActionBlock) encode(out []byte) []byte {
 				if i < len(t.Hits) {
 					h = t.Hits[i]
 				} else {
-					h = ActionHit{Kind: HitKindDamage, Flags: HitFlagNormal}
+					// A knock or a lethal hit stopped this target's row.
+					h = ActionHit{Kind: HitKindAbsorbed}
 				}
 				out = h.encode(out)
 			}

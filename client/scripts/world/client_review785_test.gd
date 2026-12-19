@@ -68,6 +68,7 @@ func _initialize() -> void:
 			_test_result_routing(world)
 			_test_act_shoots_own(world)
 			_test_pvp_contact(world)
+			await _test_mixed_area(world)
 			_test_faces(world)
 			await _test_late_strike(world)
 			_test_dungeon_signs(world)
@@ -206,6 +207,9 @@ func _make_world() -> Node:
 		"var strikes: Array = []",
 		"var numbers: Array = []",
 		"var markers: Array = []",
+		"var target_hp: Array = []",
+		"func _set_target_hp(hp: int, _max_hp: int) -> void:",
+		"\ttarget_hp.append(hp)",
 		"func _damage_text(_body: Node3D, _art: int, amount: int, _player: bool, _own: bool, _character: bool = true) -> void:",
 		"\tnumbers.append(amount)",
 		"func _ready() -> void:",
@@ -227,7 +231,9 @@ func _make_world() -> Node:
 		"\treturn \"t%d.ban\" % action_type",
 		"func _deco_clip_info(_body: String, _group: String, _action_type: int) -> Dictionary:",
 		"\treturn {\"ms\": 1000, \"events\": markers}",
-		"func _own_skill_result(_result: CombatNet.AttackResult, skill: int, code: String) -> void:",
+		"func _own_skill_result(result: CombatNet.AttackResult, skill: int, code: String) -> void:",
+		"\tif skill == 170:",
+		"\t\tsuper._own_skill_result(result, skill, code)",
 		"\town_results.append([skill, code])",
 		"func _show_own_strike(attacked: CombatNet.MonsterAttacked, write_hp: bool = true) -> void:",
 		"\tstrikes.append([attacked.target_hp, write_hp])",
@@ -795,6 +801,141 @@ func _test_pvp_contact(world: Node) -> void:
 	world.set("_pvp_last", {})
 	(world.get("_other_bodies") as Dictionary).erase(715)
 	other.free()
+
+func _mixed_hits(primary: int, pet: bool) -> SkillHits:
+	var block := SkillHits.new()
+	block.skill_id = 170
+	block.flags = SkillHits.FLAG_DAMAGE
+	block.target_kind = SkillNet.OWNER_CHARACTER
+	block.target_id = primary
+	block.hit_count = 2
+	for row in [[715, SkillNet.OWNER_CHARACTER, 11, 12], [716, SkillNet.OWNER_CHARACTER, 21, 22],
+			[715, SkillNet.OWNER_MONSTER, 31, 32]]:
+		if pet and row[0] == 715 and row[1] == SkillNet.OWNER_CHARACTER:
+			continue
+		var victim := SkillHits.Target.new()
+		victim.id = row[0]
+		victim.id_kind = row[1]
+		for i in [2, 3]:
+			var hit := SkillHits.Hit.new()
+			hit.damage = row[i]
+			victim.hits.append(hit)
+		block.targets.append(victim)
+	return SkillHits.decode(SkillHits.encode(block), 0)
+
+func _area_summary(world: Node, attacker: int, id: int) -> void:
+	world.call("_on_player_struck", {"attacker": attacker, "target": id, "cos": false, "died": false,
+		"independent": id == 716, "skill_contact": true, "hp": 57, "max_hp": 100, "damage": 43,
+		"blocked": false, "critical": false, "exp_lost": 0})
+
+func _test_mixed_area(world: Node) -> void:
+	var numbers: Array = world.get("numbers")
+	var bodies: Dictionary = world.get("_other_bodies")
+	for id in [715, 716]:
+		bodies[id] = Node3D.new()
+		world.add_child(bodies[id])
+		world.get("_other_uids").add(id)
+	var monster := Node3D.new()
+	world.add_child(monster)
+	world.get("_monster_bodies")[715] = monster
+	var transport := Node3D.new()
+	world.add_child(transport)
+	const PET := 0x7e000022
+	world.get("_cos_bodies")[PET] = transport
+	world.set("markers", [310])
+	world.set("_selected_character", 716)
+	var hp: Array = world.get("target_hp")
+	numbers.clear()
+	hp.clear()
+	var attack := CombatNet.AttackResult.new()
+	attack.monster_id = 715
+	attack.monster_damage = 63
+	attack.monster_remaining_hp = 37
+	attack.hits = _mixed_hits(715, false)
+	attack.hits.target_kind = SkillNet.OWNER_MONSTER
+	_area_summary(world, OWN, 715)
+	_area_summary(world, OWN, 716)
+	world.call("_on_attack_result", attack)
+	world.call("_tick_decos", 0.511)
+	_check(hp == [79] and numbers == [11, 21, 31], "monster primary lands every first hit and updates the selected player's HP: %s / %s" % [hp, numbers])
+	world.call("_tick_decos", 1.0)
+	_check(hp == [79, 57] and numbers == [11, 21, 31, 12, 22, 32], "final HP after the last contact: %s / %s" % [hp, numbers])
+	world.call("_end_deco", world.get("player"), "test")
+	for primary in [715, PET]:
+		var pet: bool = primary == PET
+		var kind := JobPvpNet.TARGET_COS if pet else JobPvpNet.TARGET_CHARACTER
+		var result := CombatNet.AttackResult.new()
+		result.target_type = kind
+		result.monster_id = primary
+		result.monster_damage = 55 if pet else 23
+		result.hits = _mixed_hits(primary, pet)
+		world.set("_pvp_target", {"id": primary, "kind": kind, "skill": 170})
+		numbers.clear()
+		if pet:
+			world.call("_on_player_struck", {"attacker": OWN, "target": PET, "cos": true,
+				"died": false, "critical": false, "damage": 55})
+		else:
+			_area_summary(world, OWN, 715)
+		_area_summary(world, OWN, 716)
+		world.call("_on_attack_result", result)
+		_check(result.hits.contacts.has(716) and world.get("_pvp_contacts").is_empty(),
+			"all character summaries bound before the attack, primary %d" % primary)
+		world.call("_tick_decos", 0.509)
+		_check(numbers.is_empty(), "area attack waits for the first hit marker")
+		world.call("_tick_decos", 0.002)
+		_check(numbers == ([21, 31, 55] if pet else [11, 21, 31]), "each first hit lands once, including a same-ID monster: %s" % [numbers])
+		world.call("_tick_decos", 1.0)
+		_check(numbers == ([21, 31, 55, 22, 32] if pet else [11, 21, 31, 12, 22, 32]),
+			"remaining hits on the cast's clock, with only one pet total: %s" % [numbers])
+		world.call("_end_deco", world.get("player"), "test")
+		# A late action delivers its victims exactly once without clearing
+		# the new target or taking over the newer animation.
+		numbers.clear()
+		world.set("_pvp_target", {"id": 719, "kind": JobPvpNet.TARGET_CHARACTER, "skill": 171})
+		result.hits = _mixed_hits(primary, pet)
+		if pet:
+			world.call("_on_player_struck", {"attacker": OWN, "target": PET, "cos": true,
+				"died": false, "critical": false, "damage": 55})
+		else:
+			_area_summary(world, OWN, 715)
+		_area_summary(world, OWN, 716)
+		world.call("_on_attack_result", result)
+		_check(world.get("_pvp_target").id == 719 and numbers == ([21, 31, 55, 22, 32] if pet else [11, 21, 31, 12, 22, 32]),
+			"retarget keeps the next attack and settles all late hits: %s" % [numbers])
+		world.set("_pvp_target", {})
+	# An observer without either primary body still sees secondary hits.
+	numbers.clear()
+	var act := SkillNet.SkillCast.new()
+	act.skill_id = 170
+	act.caster_id = 900
+	act.caster_kind = SkillNet.OWNER_CHARACTER
+	act.target_type = SkillNet.TARGET_ENTITY
+	act.target_id = 901
+	act.phase = SkillNet.CAST_ACT
+	act.hits = _mixed_hits(901, false)
+	act.hits.target_kind = SkillNet.OWNER_MONSTER
+	_area_summary(world, 900, 715)
+	_area_summary(world, 900, 716)
+	world.call("_on_skill_cast", act)
+	_check(act.hits.contacts.size() == 2 and numbers == [11, 21, 31, 12, 22, 32],
+		"an unseen caster and primary still deliver all visible hits: %s" % [numbers])
+	# No cast is delivered when the primary is hidden. A secondary
+	# victim must still hear its summary, and no paired hit can repeat.
+	numbers.clear()
+	_area_summary(world, 902, 716)
+	await create_timer(1.1).timeout
+	_check(numbers == [43] and world.get("_pvp_contacts").is_empty(), "hidden primary fallback lands once: %s" % [numbers])
+	world.set("_selected_character", -1)
+	world.set("markers", [])
+	world.set("_player_one_shot", null)
+	world.get("_monster_bodies").erase(715)
+	world.get("_cos_bodies").erase(PET)
+	for id in [715, 716]:
+		world.get("_other_uids").remove(id)
+		bodies[id].free()
+		bodies.erase(id)
+	monster.free()
+	transport.free()
 
 # --- 11: the swing's turn yields -------------------------------------------------
 

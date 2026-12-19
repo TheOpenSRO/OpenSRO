@@ -80,12 +80,14 @@ type friendClient struct {
 }
 
 type friendWorld struct {
-	chars   *character.MemStore
-	hub     *world.Hub
-	parties *party.Hub
-	monster int64
-	aria    *friendClient
-	bram    *friendClient
+	monsters   *combat.Hub
+	enterExtra func(string) *friendClient
+	chars      *character.MemStore
+	hub        *world.Hub
+	parties    *party.Hub
+	monster    int64
+	aria       *friendClient
+	bram       *friendClient
 }
 
 func startFriendWorld(t *testing.T, extra ...*refdata.Skill) *friendWorld {
@@ -159,6 +161,18 @@ func startFriendWorld(t *testing.T, extra ...*refdata.Skill) *friendWorld {
 			t.Fatalf("enter world %s: %v %+v", name, err, ewr)
 		}
 		return c
+	}
+	w.monsters = monsters
+	w.enterExtra = func(name string) *friendClient {
+		account, err := accounts.Add(name, "local-test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ch, err := chars.Create(ctx, account.ID, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return enter(name, "local-test", name, ch.ID)
 	}
 	w.aria = enter("alice", "hunter2", "Aria", aria.ID)
 	w.bram = enter("bob", "hunter3", "Bram", bram.ID)

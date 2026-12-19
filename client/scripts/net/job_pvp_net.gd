@@ -181,11 +181,18 @@ static func at_contact(total: Dictionary, hits: SkillHits, index: int) -> Dictio
 	if target == null or index < 0 or index >= target.hits.size():
 		return {}
 	var hit: SkillHits.Hit = target.hits[index]
+	# Rows have a common width. A victim who fell early can have
+	# trailing empty slots while the cast keeps hitting other targets.
+	if hit.kind == SkillHits.KIND_ABSORBED:
+		return {}
 	var d := total.duplicate()
 	d["damage"] = hit.damage
 	d["critical"] = hit.critical()
 	d["blocked"] = hit.blocked()
-	if index + 1 < target.hits.size():
+	var last := target.hits.size() - 1
+	while last > index and target.hits[last].kind == SkillHits.KIND_ABSORBED:
+		last -= 1
+	if index < last:
 		d["hp"] = int(total["hp"]) + hits.damage_from(target.id, target.id_kind, index + 1)
 		d["died"] = false
 		d.erase("knock")

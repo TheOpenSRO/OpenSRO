@@ -6,11 +6,17 @@ package session
 // collector.
 
 import (
+	"context"
 	"math"
 	"sort"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skillparam"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -56,125 +62,228 @@ func (s *efrShares) take() int {
 	return b
 }
 
-// collectSkillTargets is the cast's target list: the primary first (share
-// 100; the action prep pushes it, GObjPC::FUN_0048d690 0x48d8de), then what
-// the row's collector adds. weaponRange is the caster's weapon range, the
-// line's length for a kind-3 row with no Action_Range (FUN_004ac890).
-//
-// OpenSRO has no player-versus-player outside duels, so the PC list (bits 1,
-// 2, 4, 8) adds nobody to an attack (OURS); the object list (bit 0x10) is the
-// zone's monsters. Retail adds in cell and list order; OpenSRO adds the
-// nearest first (OURS stand-in, deterministic).
-func collectSkillTargets(castRow *refdata.Skill, caster world.Entity, primary combat.Monster, monsters *combat.Hub, weaponRange int) []skillTarget {
-	out := []skillTarget{{ID: primary.ID, Share: 100}}
-	v, ok := efrRun(castRow)
-	if !ok || monsters == nil {
-		return out
+// A character and monster may have the same numeric ID. Keep the object
+// type through selection, deduplication, hit resolution and replication.
+type areaKey struct {
+	id   int64
+	kind byte // 0 monster, PvPTargetCharacter or PvPTargetCOS
+}
+type areaTarget struct {
+	skillTarget
+	pos      world.Position
+	bc       float64
+	opponent *pvpTarget
+}
+
+func (t areaTarget) key() areaKey {
+	if t.opponent != nil {
+		return areaKey{t.ID, t.opponent.kind}
 	}
-	kind, radius, maxN, falloff, flags := int(v[1]), float64(v[2]), int(v[3]), int(v[4]), uint32(v[5])
-	if kind != 5 && kind != 6 && (flags == 4 || flags == 5) {
-		kind = 5 // 0x58cb70 forces the party collector
-	}
-	if flags&efrObjects == 0 {
-		return out // only the PC list is walked: no monster joins
-	}
-	full := func() bool { return maxN != 0 && len(out) >= maxN }
-	if full() {
-		return out
-	}
-	casterBC := float64(combat.PlayerBCRadius)
-	cpos := caster.Pos
-	ppos := world.Position{X: primary.X, Y: primary.Y, Z: primary.Z}
-	var cands []combat.Monster
-	for _, m := range monsters.InZone(caster.Zone) {
-		if m.ID == primary.ID || m.HP <= 0 || !uniqueBuildAllows(caster.CharacterID, m) {
-			continue
-		}
-		cands = append(cands, m)
-	}
-	mpos := func(m combat.Monster) world.Position { return world.Position{X: m.X, Y: m.Y, Z: m.Z} }
-	byDistance := func(centre world.Position) {
-		sort.Slice(cands, func(i, j int) bool {
-			di, dj := dist3(mpos(cands[i]), centre), dist3(mpos(cands[j]), centre)
-			if di != dj {
-				return di < dj
-			}
-			return cands[i].ID < cands[j].ID
-		})
-	}
-	shares := newEfrShares(falloff)
-	add := func(m combat.Monster) {
-		out = append(out, skillTarget{ID: m.ID, Share: shares.take()})
-	}
-	switch kind {
-	case skillparam.EfrKindAreaCaster, skillparam.EfrKindAreaTarget:
-		// Kind 1 (0x58a020): within casterBC + v2 + tBC of the caster, 3-D.
-		// Kind 2 (0x58a7c0): the same circle around the primary -- with the
-		// CASTER's BC (0x58a81c..0x58a834, READ).
-		centre := cpos
-		if kind == skillparam.EfrKindAreaTarget {
-			centre = ppos
-		}
-		byDistance(centre)
-		for _, m := range cands {
-			if dist3(mpos(m), cpos) > efrCellRadius+float64(m.BCRadius) {
-				continue // not in the caster's cells
-			}
-			if dist3(mpos(m), centre) <= casterBC+radius+float64(m.BCRadius) {
-				add(m)
-				if full() {
-					break
-				}
-			}
-		}
-	case skillparam.EfrKindLineCaster, skillparam.EfrKindLineTarget:
-		// Kind 3 (0x58b160): aim = primary - caster, y = 0, normalised and
-		// scaled to Action_Range (the weapon's when 0). Kind 4 (0x58b870): aim
-		// = primary - caster in full. Skill_WithinLine (0x58af60) from the
-		// caster.
-		reach := passiveRange(caster.CharacterID, castRow, func() int { return weaponRange })
-		ax, ay, az := lineAim(kind, cpos, ppos, reach, weaponRange)
-		byDistance(cpos)
-		for _, m := range cands {
-			if dist3(mpos(m), cpos) > efrCellRadius+float64(m.BCRadius) {
-				continue
-			}
-			if withinLine(cpos, ax, ay, az, mpos(m), casterBC, float64(m.BCRadius), radius) {
-				add(m)
-				if full() {
-					break
-				}
-			}
-		}
-	case skillparam.EfrKindChain:
-		// Kind 6 (0x58c170): candidates within R = min(v2 (v3+1), 450) of the
-		// caster; then v3 - 1 times the candidate nearest the PRIMARY within
-		// v2 (3-D), distances always measured to the primary.
-		r := radius * float64(maxN+1)
-		if r > efrChainCap {
-			r = efrChainCap
-		}
-		var pool []combat.Monster
-		for _, m := range cands {
-			if dist3(mpos(m), cpos) <= r {
-				pool = append(pool, m)
-			}
-		}
-		for n := 0; n < maxN-1 && len(pool) > 0; n++ {
-			best, bestD := -1, 10000.0 // 0xb46138
-			for i, m := range pool {
-				if d := dist3(mpos(m), ppos); d <= radius && d < bestD {
-					best, bestD = i, d
-				}
-			}
-			if best < 0 {
-				break
-			}
-			add(pool[best])
-			pool = append(pool[:best], pool[best+1:]...)
-		}
+	return areaKey{id: t.ID}
+}
+func monsterAreaTarget(m combat.Monster) areaTarget {
+	return areaTarget{skillTarget: skillTarget{ID: m.ID, Share: 100}, pos: world.Position{X: m.X, Y: m.Y, Z: m.Z}, bc: float64(m.BCRadius)}
+}
+func playerAreaTarget(t pvpTarget, now time.Time) areaTarget {
+	return areaTarget{skillTarget: skillTarget{ID: int64(t.uid), Share: 100}, pos: pvpTargetPos(t, now), bc: float64(combat.PlayerBCRadius), opponent: &t}
+}
+
+// The monster-only callers (threat, monster debuffs) share the geometry
+// with direct attacks. Only a cast with a world hub can add players.
+func collectSkillTargets(row *refdata.Skill, caster world.Entity, primary combat.Monster, monsters *combat.Hub, weaponRange int) []skillTarget {
+	cc := castContext{ctx: context.Background(), casterID: caster.CharacterID, attacker: caster, d: combatDeps{monsters: monsters}, now: time.Now()}
+	targets := cc.collectArea(row, monsterAreaTarget(primary), weaponRange)
+	out := make([]skillTarget, len(targets))
+	for i, t := range targets {
+		out[i] = t.skillTarget
 	}
 	return out
+}
+
+// Test hostility as an area, even when the clicked opponent was an
+// intentional murder target. A bystander must never start a new PK.
+func (c *castContext) areaEnemy(t pvpTarget) bool {
+	e := t.owner
+	if e.CharacterID == c.casterID || e.Held || e.Zone != c.attacker.Zone || e.Life != world.LifeAlive ||
+		!buffBooks.CanSee(c.casterID, e.CharacterID) || attackerUntouchable(c.d.hub, e.CharacterID) ||
+		t.downRefuses(c.row) || (c.row != nil && requiresKnockdown(c.row) && (t.cos != nil || !playerKnockedDown(t.char, c.now))) {
+		return false
+	}
+	if _, blocked := scopedAction(c.ctx, settings.RuleActionPK, c.attacker, e); blocked {
+		return false
+	}
+	a, b := pvpFighter(c.ctx, c.d, c.attacker), pvpFighter(c.ctx, c.d, e)
+	war := guildsHostile(c.ctx, c.casterID, e.CharacterID)
+	code := jobs.AttackCode(a, b, false, true, war)
+	if code != jobs.SilentRefusal {
+		return code == 0
+	}
+	// 0x5293a0: an existing hostile relation can continue, but a
+	// neutral area caster cannot accidentally join an assault.
+	if !playerKilling.Load() || !pkHolds(c.casterID, e.CharacterID) ||
+		(pkStateOf(c.casterID) == pvp.StateNeutral && pkStateOf(e.CharacterID) == pvp.StateAssaulter) {
+		return false
+	}
+	return jobs.AttackCodeWith(a, b, false, false, war, jobs.Murder{On: true, Holds: true}) == 0
+}
+
+// READ 0x58cb70. All eligible kinds use one target budget and one falloff
+// series. OURS: nearest first with deterministic ties, as for traps.
+func (c *castContext) collectArea(row *refdata.Skill, first areaTarget, weaponRange int) []areaTarget {
+	out := []areaTarget{first}
+	// Scorn's permitted primary is already in the list.
+	if c.d.hub != nil && buffBooks.ForcedTarget(c.casterID, c.now) != 0 {
+		return out
+	}
+	v, ok := efrRun(row)
+	if !ok || len(v) < 6 {
+		return out
+	}
+	kind, radius, limit, flags := int(v[1]), float64(v[2]), int(v[3]), uint32(v[5])
+	if limit == 1 || limit < 0 || radius < 0 || flags&(efrObjects|efrHostile) == 0 {
+		return out
+	}
+	home, centre := c.attacker.Pos, c.attacker.Pos
+	var ax, ay, az float64
+	switch kind {
+	case skillparam.EfrKindAreaCaster:
+	case skillparam.EfrKindAreaTarget:
+		centre = first.pos
+	case skillparam.EfrKindLineCaster, skillparam.EfrKindLineTarget:
+		reach := passiveRange(c.casterID, row, func() int { return weaponRange })
+		ax, ay, az = lineAim(kind, home, first.pos, reach, weaponRange)
+	case skillparam.EfrKindChain:
+		if limit == 0 {
+			return out
+		}
+		centre = first.pos
+	default:
+		return out
+	}
+	const bc = float64(combat.PlayerBCRadius)
+	poolRadius := math.Min(radius*float64(limit+1), efrChainCap)
+	type candidate struct {
+		target   areaTarget
+		distance float64
+	}
+	var candidates []candidate
+	consider := func(t areaTarget) {
+		if t.key() == first.key() {
+			return
+		}
+		dist := dist3(t.pos, centre)
+		from := dist3(t.pos, home)
+		if kind == skillparam.EfrKindChain {
+			if from > poolRadius || dist > radius {
+				return
+			}
+		} else {
+			if from > efrCellRadius+t.bc {
+				return
+			}
+			if kind == skillparam.EfrKindLineCaster || kind == skillparam.EfrKindLineTarget {
+				if !withinLine(home, ax, ay, az, t.pos, bc, t.bc, radius) {
+					return
+				}
+			} else if dist > bc+radius+t.bc {
+				return
+			}
+		}
+		candidates = append(candidates, candidate{t, dist})
+	}
+	if flags&efrObjects != 0 && c.d.monsters != nil {
+		cell := world.CellOf(c.attacker.Zone, home)
+		for _, m := range c.d.monsters.InWindow(nil, cell, combat.CellsWithin(efrChainCap)) {
+			if m.HP <= 0 || m.CodeName == "MOB_AUTOMOB" || !uniqueBuildAllows(c.casterID, m) {
+				continue
+			}
+			if k := jobMobKind(m.CodeName); k != 0 && jobs.MonsterAttackCode(jobStateNow(c.ctx, c.casterID), k) != 0 {
+				continue
+			}
+			consider(monsterAreaTarget(m))
+		}
+	}
+	if flags&(efrHostile|efrObjects) != 0 && c.d.hub != nil {
+		for _, e := range c.d.hub.ViewAt(c.attacker.Zone, home) {
+			if e.CharacterID == c.casterID || e.Life != world.LifeAlive || e.Held {
+				continue
+			}
+			// 0x5a1b51 skips a mounted character. Its vehicle is
+			// eligible in the object list, unlike an ability pet.
+			if flags&efrHostile != 0 && riderMount(e.CharacterID) == nil {
+				consider(playerAreaTarget(pvpTarget{kind: PvPTargetCharacter, uid: uint32(e.CharacterID), char: e.CharacterID, owner: e}, c.now))
+			}
+			if flags&efrObjects != 0 {
+				for _, o := range cosWorld.owned(e.CharacterID) {
+					cosWorld.mu.Lock()
+					live := !o.dead && o.kind != cos.KindAbility && o.zone == e.Zone && o.rec.HP > 0
+					uid, bc := o.uid, o.row.BCRadius
+					cosWorld.mu.Unlock()
+					if live {
+						pet := playerAreaTarget(pvpTarget{kind: PvPTargetCOS, uid: uid, cos: o, owner: e}, c.now)
+						pet.bc = float64(bc)
+						consider(pet)
+					}
+				}
+			}
+		}
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		a, b := candidates[i], candidates[j]
+		if a.distance != b.distance {
+			return a.distance < b.distance
+		}
+		if a.target.key().kind != b.target.key().kind {
+			return a.target.key().kind < b.target.key().kind
+		}
+		return a.target.ID < b.target.ID
+	})
+	shares := newEfrShares(int(v[4]))
+	for _, cand := range candidates {
+		if len(out) >= 255 || limit > 0 && len(out) >= limit {
+			break
+		}
+		t := cand.target
+		if t.opponent != nil && !c.areaEnemy(*t.opponent) {
+			continue
+		}
+		t.Share = shares.take()
+		out = append(out, t)
+	}
+	return out
+}
+
+// The imbue runs a second collector (0x586b33). Overlaps receive the
+// main skill and its imbue once. The other targets receive just the imbue.
+func (c *castContext) attackArea(first areaTarget, basic bool) []areaTarget {
+	targets := []areaTarget{first}
+	if !basic {
+		if _, ok := efrRun(c.row); ok {
+			targets = c.collectArea(c.row, first, equippedWeaponRange(c.ctx, c.casterID, c.d.eq, c.d.items))
+		}
+	}
+	if c.imbue == nil {
+		return targets
+	}
+	// READ 0x58c225: the lightning chain only starts with a single
+	// target in the existing vector. Its cap includes that first target.
+	if v, ok := efrRun(c.imbue.row); ok && len(v) > 1 && v[1] == skillparam.EfrKindChain && len(targets) > 1 {
+		return targets
+	}
+	seen := make(map[areaKey]bool, len(targets))
+	for _, t := range targets {
+		seen[t.key()] = true
+	}
+	for _, t := range c.collectArea(c.imbue.row, first, 0)[1:] {
+		if len(targets) >= 255 {
+			break
+		}
+		if !seen[t.key()] {
+			t.Role = 1
+			targets = append(targets, t)
+		}
+	}
+	return targets
 }
 
 // lineAim is shared by player and monster casts. Kind 3 uses a horizontal

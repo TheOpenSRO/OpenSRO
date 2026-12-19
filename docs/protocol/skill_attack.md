@@ -99,10 +99,24 @@ and plain swings -- carries its row (0x59b480 -> ctx+0x78). Per hit of a blow wh
 - `hit.total += round((phys + mag) x blowAtt.value[4] / 100)`;
 - the imbue's own states are applied (cold `fz`/`fb`, fire `bu`, lightning `es`);
 - an imbue with `efr` collects extra targets a second time (role 1, their physical half zeroed):
-  the lightning imbue's `efr 1 6 35 2 80 24` chains 2 more.
+  the lightning imbue's `efr 1 6 35 2 80 24` adds one target at 20% only if
+  the main attack has a single target (READ 0x58c225).
 
 China rows carry att value[4] = att value[1] (Smash A 143/143, sword base 60/60); Europe rows mostly
 0, so a Europe blow takes no imbue damage (MEASURED). The imbue ends by its `dura`.
+
+## Life Drain and mixed attacks
+
+- MEASURED. All 43 positive `lfst` rows carry the zero damage flag. They
+  use the drain formula in place of a normal hit. When drain exceeds
+  remaining HP it takes that HP. Equality still applies the area share.
+  Sum settled damage from all victims once for the caster's healing.
+- READ 0x58fae1–0x58fb36 and 0x5a0b80–0x5a13fe. Keep the physical and
+  magical components before area scaling. Roll reflection once, then
+  truncate each return separately. Each partial guard redirects its own
+  component up to the remaining total. A full guard takes the remainder.
+  Divide the balance among party members once. Pure damage and Life Drain
+  skip this pass when both components are zero.
 
 ## Chains (READ, the skill tick 0x4ae590, the SERVER's own CGCharAutoCommandActor)
 

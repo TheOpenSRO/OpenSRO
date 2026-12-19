@@ -165,32 +165,43 @@ func defenseFor(ctx context.Context, d combatDeps, id int64, from world.Position
 	return v
 }
 
-// Damage returns use the full incoming amount, then the matching guard
-// takes its share, then the party divides the remainder. Per-hit truncation
-// and an unpaid party remainder follow 0x5a0f98..0x5a13fe.
-func (v *response) hit(amount int, magical bool) int {
-	if amount <= 0 {
+// READ 0x5a0fab..0x5a1193. A full link takes the whole hit. A partial
+// link uses its own component but cannot redirect more than remains.
+func (s *protectedShare) redirect(amount, component int) int {
+	if s.percent <= 0 || amount <= 0 {
 		return amount
 	}
-	guard := &v.physical
-	index := 1
-	if magical {
-		guard = &v.magical
-		index = 2
+	n := amount
+	if s.percent < 100 {
+		n = min(amount, component*s.percent/100)
 	}
-	if v.reflect != nil && v.reflect[index] > 0 {
+	s.amount += n
+	return amount - n
+}
+
+func (v *response) hit(amount int, magical bool) int {
+	if magical {
+		return v.hitParts(amount, 0, amount)
+	}
+	return v.hitParts(amount, amount, 0)
+}
+
+// READ 0x5a0b80..0x5a13fe. One reflection roll, two independently
+// truncated returns. Divide the remainder once after both guards.
+func (v *response) hitParts(amount, physical, magical int) int {
+	if amount <= 0 || (physical == 0 && magical == 0) {
+		return amount
+	}
+	if v.reflect != nil && ((physical > 0 && v.reflect[1] > 0) || (magical > 0 && v.reflect[2] > 0)) {
 		damageRollMu.Lock()
 		returnHit := combat.RollChance(int(v.reflect[0]), damageRollNG)
 		damageRollMu.Unlock()
 		if returnHit {
-			v.reflected += amount * int(v.reflect[index]) / 100
+			v.reflected += physical*int(v.reflect[1])/100 + magical*int(v.reflect[2])/100
 		}
 	}
-	if guard.percent != 0 {
-		n := amount * guard.percent / 100
-		guard.amount += n
-		amount -= n
-	}
+	amount = v.physical.redirect(amount, physical)
+	amount = v.magical.redirect(amount, magical)
 	if len(v.party) > 0 {
 		keep := amount * (100 - v.divide) / 100
 		each := (amount - keep) / len(v.party)
@@ -267,8 +278,15 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 		if h.blocked || h.damage <= 0 {
 			continue
 		}
+		if h.componentsKnown {
+			if h.physicalPart == 0 && h.magicPart == 0 {
+				continue // READ 0x5a0b9d: pure damage and life drain bypass this pass.
+			}
+			hits[i].damage = v.hitParts(h.damage, h.physicalPart, h.magicPart)
+		} else {
+			hits[i].damage = v.hit(h.damage, h.magical)
+		}
 		struck = true
-		hits[i].damage = v.hit(h.damage, h.magical)
 	}
 	if !struck {
 		return false

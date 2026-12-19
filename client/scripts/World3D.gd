@@ -16185,8 +16185,11 @@ func _release_pending_pvp() -> void:
 func _is_pvp_reply(result: CombatNet.AttackResult) -> bool:
 	# A released blow can arrive after the next click. The character
 	# damage block is unambiguous even if the selection has changed.
-	if result.target_type == JobPvpNet.TARGET_CHARACTER and result.hits != null and result.hits.target(result.monster_id, SkillNet.OWNER_CHARACTER) != null:
-		return true
+	if result.hits != null:
+		if JobPvpNet.is_cos_uid(result.monster_id):
+			return true
+		if result.target_type == JobPvpNet.TARGET_CHARACTER and result.hits.target(result.monster_id, SkillNet.OWNER_CHARACTER) != null:
+			return true
 	var t := _pvp_target
 	if t.is_empty():
 		# A late reply (_pvp_last) -- unless a friendly cast at a player
@@ -16206,17 +16209,17 @@ func _is_pvp_reply(result: CombatNet.AttackResult) -> bool:
 ## reaction at the swing's hit event.
 func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 	var t := _pvp_target
-	if result.target_type == JobPvpNet.TARGET_CHARACTER and result.hits != null and result.hits.has_skill_id():
+	if result.hits != null and result.hits.has_skill_id():
 		var requested := t if not t.is_empty() else _pvp_last
 		var different := result.monster_id != int(requested.get("id", -1))
 		var superseded := not t.is_empty() and int(t.get("skill", 0)) != result.hits.skill_id
-		if different or superseded:
+		if different or superseded or (t.is_empty() and _pending_skill_id != 0):
 			# The hit still lands, but must not replace a newer animation
 			# or clear a new target. Do not resurrect an old zone's hit.
-			var prior := _take_pvp_contact(_own_id(), result.monster_id)
-			if not prior.is_empty():
+			_bind_action_contacts(_own_id(), result.hits)
+			if not result.hits.contacts.is_empty():
 				for h in result.hits.hit_count:
-					_pvp_contact_hit(h, prior, result.hits)
+					_pvp_result_hit(h, result.hits)
 			return
 	if t.is_empty():
 		# A late reply to an attack already over: a refusal says nothing
@@ -16276,12 +16279,13 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 		" CRIT" if result.player_critical else "", result.monster_remaining_hp, ", died" if result.monster_died else ""])
 	if result.monster_died:
 		_pvp_target = {}
-	if kind == JobPvpNet.TARGET_CHARACTER and result.hits != null and result.hits.target(id, SkillNet.OWNER_CHARACTER) != null:
-		var total := _take_pvp_contact(_own_id(), id)
-		if total.is_empty():
-			total = {"attacker": _own_id(), "target": id, "cos": false, "max_hp": 0, "hp": result.monster_remaining_hp,
+	if result.hits != null and not result.hits.targets.is_empty():
+		_bind_action_contacts(_own_id(), result.hits)
+		if not result.hits.contacts.has(id):
+			result.hits.contacts[id] = {"attacker": _own_id(), "target": id, "cos": kind == JobPvpNet.TARGET_COS,
+				"max_hp": 0, "hp": result.monster_remaining_hp, "damage": result.monster_damage, "critical": result.player_critical,
 				"died": result.monster_died, "exp_lost": 0, "independent": false}
-		var contact := _pvp_contact_hit.bind(total, result.hits)
+		var contact := _pvp_result_hit.bind(result.hits)
 		if skill_id != 0:
 			if not _release_windup(skill_id, result.hits.hit_count, contact):
 				_start_deco(player, skill_id, body, "own PvP skill", {"hits": result.hits.hit_count, "on_hit": contact})
@@ -16379,7 +16383,7 @@ func _on_player_struck(d: Dictionary) -> void:
 		d["target_seq"] = _pvp_target_seq
 	if bool(d["died"]):
 		_cos_targets_died(JobPvpNet.TARGET_COS if on_cos else JobPvpNet.TARGET_CHARACTER, target)
-	if not on_cos and (bool(d.get("skill_contact", false)) or (mine and not independent)):
+	if bool(d.get("skill_contact", false)) or (mine and not independent):
 		var key := Vector2i(attacker, target)
 		_pvp_contacts[key] = d
 		# If a caster goes out of view before its action can be sent, the
@@ -16390,8 +16394,6 @@ func _on_player_struck(d: Dictionary) -> void:
 			if is_same(_pvp_contacts.get(key), d):
 				_pvp_contacts.erase(key)
 				_land_player_strike(d, mine and not independent))
-		return
-	if mine and not independent:
 		return
 	var delay := 0.0
 	if not independent and _cos_bodies.has(attacker):
@@ -16418,10 +16420,40 @@ func _take_pvp_contact(attacker: int, target: int) -> Dictionary:
 	_pvp_contacts.erase(key)
 	return d
 
-func _pvp_contact_hit(h: int, total: Dictionary, hits: SkillHits) -> void:
-	var d := JobPvpNet.at_contact(total, hits, h)
-	if not d.is_empty():
-		_land_player_strike(d, false)
+## Bind before starting the animation. A later cast may already have
+## arrived for the same victims by the time a projectile lands.
+func _bind_action_contacts(attacker: int, hits: SkillHits) -> void:
+	hits.world_seq = _pvp_world_seq
+	# A pet has a reserved UID, one summary and no entry in the hit
+	# block. Only the attacker's result waits for that summary.
+	if attacker == _own_id() and JobPvpNet.is_cos_uid(hits.target_id):
+		var pet := _take_pvp_contact(attacker, hits.target_id)
+		if not pet.is_empty():
+			hits.contacts[hits.target_id] = pet
+	for target: SkillHits.Target in hits.targets:
+		if target.id_kind == SkillNet.OWNER_CHARACTER:
+			var summary := _take_pvp_contact(attacker, target.id)
+			if not summary.is_empty():
+				hits.contacts[target.id] = summary
+		elif target.id_kind == SkillNet.OWNER_MONSTER:
+			# The same monster can be struck by a player-targeted skill.
+			# Its HP push should not play a second hit reaction.
+			_own_hit_until[target.id] = Time.get_ticks_msec() + OWN_CAST_HIT_GUARD_MS
+			if _target_dies(target):
+				MonsterBodies.hold_for_kill(_dying_until, target.id, _idle_anim_time, 8.0,
+					_monster_action_seconds(target.id, BsrReader.AnimationEntry.TYPE_DIE))
+				_stop_monster_motion(target.id)
+
+func _pvp_result_hit(h: int, hits: SkillHits) -> void:
+	if hits.world_seq != _pvp_world_seq:
+		return
+	var skill := hits.skill_id
+	var code := String(SkillAudio.context_for(skill)["code"]) if skill > 0 else ""
+	var blow := {"skill": skill, "cast": true, "hwan": false}
+	for pair in hits.hits_at(h):
+		_land_skill_hit(pair[0], pair[1], h, hits, skill, code, blow, "own PvP attack")
+	if h == 0 and JobPvpNet.is_cos_uid(hits.target_id) and hits.contacts.has(hits.target_id):
+		_land_player_strike(hits.contacts[hits.target_id], false)
 
 func _land_player_strike(d: Dictionary, summary_only: bool) -> void:
 	if d.get("world_seq", _pvp_world_seq) != _pvp_world_seq:
@@ -16716,12 +16748,8 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		if int(windup.get("windup", -1)) == sc.cast_id:
 			_end_deco(body, "cast interrupted")
 		return
-	if sc.phase == SkillNet.CAST_ACT and sc.target_type == SkillNet.TARGET_CHARACTER and sc.hits != null and sc.hits.target(sc.target_id, SkillNet.OWNER_CHARACTER) != null:
-		var total := _take_pvp_contact(sc.caster_id, sc.target_id)
-		if not total.is_empty():
-			# Keep the summary with this cast even when another attack
-			# starts before the first projectile arrives.
-			sc.contact = total
+	if sc.phase == SkillNet.CAST_ACT and sc.caster_kind == SkillNet.OWNER_CHARACTER and sc.hits != null:
+		_bind_action_contacts(sc.caster_id, sc.hits)
 	if sc.phase == SkillNet.CAST_SUMMON:
 		# A hawk strikes independently. Never restart the archer's cast,
 		# cooldown or buff. PvP damage arrives through PlayerStruck.
@@ -16742,7 +16770,7 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 			if not windup.is_empty():
 				windup["windup"] = sc.cast_id
 			return
-		if sc.contact.is_empty() and _own_cast_echo(sc.skill_id):
+		if (sc.hits == null or sc.hits.contacts.is_empty()) and _own_cast_echo(sc.skill_id):
 			print("SKILL cast handled: caster %s is this player -- its own client drew it" % _fx_owner_key(sc.caster_id, sc.caster_kind))
 			return
 		# A chain link the server engaged after this player's cast (round
@@ -16763,6 +16791,10 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 			_land_other_hits(sc, 0, 255, what)
 			print("SKILL cast handled: %s (not in view) of skill %d acts on %s (%d ACT effect(s))" % [
 				_fx_owner_key(sc.caster_id, sc.caster_kind), sc.skill_id, _describe_fx_target(sc), n0])
+		elif sc.phase == SkillNet.CAST_ACT and sc.hits != null:
+			# A secondary victim can be on screen even when both the
+			# caster and the primary target are out of view.
+			_land_other_hits(sc, 0, 255, what)
 		else:
 			print("SKILL cast handled: caster %s is not in view -- nothing drawn" % _fx_owner_key(sc.caster_id, sc.caster_kind))
 		return
@@ -16882,9 +16914,6 @@ func _land_other_hits(sc: SkillNet.SkillCast, first: int, last: int, what: Strin
 	var own := sc.caster_kind == SkillNet.OWNER_CHARACTER and _buff_owner_is_self(sc.caster_id, sc.caster_kind)
 	var blow := {"skill": sc.skill_id, "cast": true, "critical": false, "hwan": false} if own else {}
 	for h in range(first, mini(last, sc.hits.hit_count - 1) + 1):
-		if not sc.contact.is_empty():
-			_pvp_contact_hit(h, sc.contact, sc.hits)
-			continue
 		for pair in sc.hits.hits_at(h):
 			_land_skill_hit(pair[0], pair[1], h, sc.hits, sc.skill_id, code, blow, what)
 
@@ -17719,28 +17748,15 @@ func _own_skill_result(result: CombatNet.AttackResult, skill: int, code: String)
 		result.player_damage_taken, result.player_hp])
 	if monster != -1 and (result.monster_damage > 0 or result.monster_died):
 		_record_monster_hp(monster, result.monster_remaining_hp)
-	if monster != -1 and result.monster_died:
+	if monster != -1 and result.monster_died and (hits == null or hits.target(monster, SkillNet.OWNER_MONSTER) == null):
 		# Held until its death plays at the landing hit (OURS bound: 8 s; the
 		# hold restarts at the death, _begin_monster_death).
 		MonsterBodies.hold_for_kill(_dying_until, monster, _idle_anim_time, 8.0,
 			_monster_action_seconds(monster, BsrReader.AnimationEntry.TYPE_DIE))
 		_stop_monster_motion(monster)
-	if hits != null:
-		for t in hits.targets:
-			var tt: SkillHits.Target = t
-			if tt.id_kind == SkillNet.OWNER_MONSTER and int(tt.id) != monster:
-				var last: SkillHits.Hit = tt.hits[-1] if not tt.hits.is_empty() else null
-				if last != null and _target_dies(tt):
-					MonsterBodies.hold_for_kill(_dying_until, int(tt.id), _idle_anim_time, 8.0,
-						_monster_action_seconds(int(tt.id), BsrReader.AnimationEntry.TYPE_DIE))
-					_stop_monster_motion(int(tt.id))
-	# The zone's OpMonsterDamaged for these targets plays no flinch of its own
-	# for a while: the hits land at the decoration's events (OURS bound).
 	_own_hit_until[monster] = Time.get_ticks_msec() + OWN_CAST_HIT_GUARD_MS
 	if hits != null:
-		for t in hits.targets:
-			if (t as SkillHits.Target).id_kind == SkillNet.OWNER_MONSTER:
-				_own_hit_until[int((t as SkillHits.Target).id)] = Time.get_ticks_msec() + OWN_CAST_HIT_GUARD_MS
+		_bind_action_contacts(_own_id(), hits)
 	var target := _fx_monster_body(monster)
 	# The caster turns to its target while it casts, at CombatFacing's rate
 	# (the combat lane's READ: retail's skill deco turns its caster every
@@ -17825,7 +17841,17 @@ func _own_skill_hit(h: int, result: CombatNet.AttackResult, skill: int, code: St
 ## see _own_skill_hit). `who` names the cast for the log.
 func _land_skill_hit(t: SkillHits.Target, hit: SkillHits.Hit, h: int, hits: SkillHits, skill: int, code: String,
 		blow: Dictionary, who: String) -> void:
+	if hits.world_seq >= 0 and hits.world_seq != _pvp_world_seq:
+		return
 	var id := int(t.id)
+	if t.id_kind == SkillNet.OWNER_CHARACTER and hits.world_seq >= 0:
+		# Only a paired summary owns this character's reaction. A missing
+		# summary may already have landed via the visibility timeout.
+		if hits.contacts.has(id):
+			var d := JobPvpNet.at_contact(hits.contacts[id], hits, h)
+			if not d.is_empty():
+				_land_player_strike(d, false)
+		return
 	var body: Node3D = null
 	var height := 2.0 * PLAYER_SCALE_RATIO
 	if t.id_kind == SkillNet.OWNER_MONSTER:
@@ -17839,7 +17865,7 @@ func _land_skill_hit(t: SkillHits.Target, hit: SkillHits.Hit, h: int, hits: Skil
 	if body == null:
 		return
 	if t.id_kind == SkillNet.OWNER_MONSTER:
-		if hit.hurts() and not blow.is_empty() and id == hits.target_id:
+		if hit.hurts() and not blow.is_empty() and id == hits.target_id and hits.target_kind == t.id_kind:
 			# This player's own target: the bar falls hit by hit -- what is
 			# left after this one is the result's final HP (recorded by
 			# _own_skill_result) plus every later hit's damage. Another

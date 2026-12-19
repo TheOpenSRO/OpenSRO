@@ -7483,6 +7483,43 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1004 — PvP area attacks and Life Drain
+
+**Selection.** READ [skill targets](protocol/skill_targets.md). The server
+shares the target limit and damage falloff across monsters, hostile players
+and eligible pets, starting with the chosen target. Each combo link checks
+its own targets. A lightning imbue adds at most one enemy. OURS keeps
+nearest-first selection for circles and lines. The original walks cell lists.
+
+**Damage and display.** READ [skill attacks](protocol/skill_attack.md).
+Life Drain has its own damage calculation and heals once across victims.
+Guards and reflection use the physical and magical parts of a hit separately.
+Each visible player gets individual skill contacts. Pet and plain attack
+observer summaries still carry totals. A monster and player can share a
+numeric ID without sharing contacts.
+
+**Checks.** Multiplayer tests with a player or a monster selected dealt
+100, 65 and 42 damage while skipping neutral and party characters. Tests
+also cover mounts, pickup pets, visibility, changing hostility, lightning,
+drain caps and mixed guards. Controlled level 110 rolls cover two-handed
+swords, crossbows, wizard spells, spear nukes and imbued bows. They do
+not measure live damage distributions.
+
+MEASURED. An offline sweep of target selection and rolls covered 854
+direct area rows, 365 area links and 16 area drains, with 4,277 targets.
+Another 49 imbue rows passed their jump checks. The separate attack sweep
+accepted 1,923 rows. These checks isolate skill behavior from equipment
+requirements and player inputs. Special event PvP rules remain open.
+
+Performance against 3abe8aa7 at 1280×720, Forward+, one 30,000-frame
+run per build and site. The gate rated all metrics SAME.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 0.92 → 0.98 | 7938 → 8239 | 2649 → 2668 | 4 → 5 |
+| Reeds | 0.98 → 0.91 | 6065 → 6075 | 1475 → 1464 | 2 → 2 |
+| Cross | 1.19 → 1.13 | 8949 → 8961 | 2699 → 2740 | 5 → 5 |
+
 ## Round 1003 — Cast release, PvP chains and status recovery
 
 **Timing.** READ [attack timing](protocol/impact_timing.md). Direct attacks
