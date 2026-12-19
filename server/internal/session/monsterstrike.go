@@ -339,37 +339,66 @@ type monsterStrikeOutcome struct {
 	knock PlayerKnock
 }
 
-// killLocks holds one mutex per character a blow has ever left at 0 HP: the
-// kill arbiter (round 551). A blow whose damage leaves the pool at 0 takes the
-// character's lock and, under it, reads her back (fallen): alive and still at
-// 0, it is THE kill and completes the death -- the penalty, then markDead or
-// RespawnHP (monsterStrike), the duel's ResetHP (handleDuelAttack) -- before
-// it releases; dead already, or above 0 again, it lost to another kill and is
-// dropped. revivePlayer holds the same lock across its compare-and-swap 2 -> 1
-// and its pool writes, so no blow can read "alive at 0" between a revive's
-// state and its pools. Two kills racing each other therefore charge ONE death
-// penalty under either flag: with -player-dead-state on the loser finds life
-// state 2, off it finds the winner's RespawnHP already written.
-//
-// Round 550 arbitrated on character.Store.ApplyDamage's transition flag
-// instead (died only for the blow that took the pool from above 0 to 0), and
-// that left a living character at 0 HP unkillable: an HP-cost cast lands its
-// caster at exactly 0 -- the engine's own gate passes on equal, `cmp
-// eax,[esp+0x10]; jge` at 0x58e28c/0x58e290 in SR_GameServer.exe
-// (combat.CanPaySkillHealth) -- and every later blow then read (0, false) and
-// was dropped, for ever (the batch-18 review's blocking note). The lock tells
-// the two apart by reading the character, not the write.
-//
-// OWN DESIGN: the engine has no such lock -- its blows and revives run on one
-// game-object queue. Entries are never removed: one mutex per character ever
-// taken to 0 or regenerated (round 607: the regen tick takes it too) in the
-// process's life, a few dozen bytes each.
+// A character's HP debits may run concurrently. Revives, regeneration
+// and death settlement take the exclusive side of the same lock.
+// The store orders simultaneous hits. Publish the transition to zero
+// before releasing the read lock, so a hit which merely found zero
+// cannot claim the death while the winning store call is returning.
+type lifeGuard struct {
+	sync.RWMutex
+	lethal atomic.Bool
+}
+
 var killLocks sync.Map
 
-// killLock is characterID's kill lock (killLocks).
-func killLock(characterID int64) *sync.Mutex {
-	l, _ := killLocks.LoadOrStore(characterID, new(sync.Mutex))
-	return l.(*sync.Mutex)
+func killLock(id int64) *lifeGuard {
+	if l, ok := killLocks.Load(id); ok {
+		return l.(*lifeGuard)
+	}
+	l, _ := killLocks.LoadOrStore(id, new(lifeGuard))
+	return l.(*lifeGuard)
+}
+
+func (l *lifeGuard) debit(ctx context.Context, chars character.Store, hub *world.Hub, id int64, damage int) (hp int, emptied, dropped bool, err error) {
+	// An in-progress instant respawn must not take a second hit from
+	// a worker that arrived during death settlement.
+	if l.lethal.Load() {
+		return 0, false, true, nil
+	}
+	l.RLock()
+	defer l.RUnlock()
+	if l.lethal.Load() || deadCharacter(hub, id) {
+		return 0, false, true, nil
+	}
+	hp, emptied, err = chars.ApplyDamage(ctx, id, damage)
+	if err == nil && emptied && damage > 0 {
+		l.lethal.Store(true)
+	}
+	return hp, emptied, false, err
+}
+
+// applyBlow owns the transition and its consequences. No session-global
+// cause is left behind if the victim was healed or another hit won.
+// A skill can spend the caster's last HP without killing them. When
+// no debit owns zero, the first damaging hit still finishes that life.
+func applyBlow(ctx context.Context, chars character.Store, hub *world.Hub, id int64, damage int, onKill func(*character.Character) error) (hp int, dropped bool, err error) {
+	l := killLock(id)
+	hp, emptied, dropped, err := l.debit(ctx, chars, hub, id, damage)
+	if err != nil || dropped || hp > 0 || damage <= 0 {
+		return hp, dropped, err
+	}
+	l.Lock()
+	defer l.Unlock()
+	if emptied {
+		defer l.lethal.Store(false)
+	} else if l.lethal.Load() {
+		return 0, true, nil
+	}
+	c, err := fallen(ctx, chars, hub, id)
+	if err != nil || c == nil {
+		return 0, true, err
+	}
+	return 0, false, onKill(c)
 }
 
 // fallen decides, under characterID's kill lock (the caller holds it), whether
@@ -453,20 +482,22 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	// or status effects. A mounted character's equipment never protects the mount.
 	if mount := riderMount(characterID); mount != nil {
 		cosWorld.mu.Lock()
-		row, uid, alive := mount.combatStatsLocked(), mount.uid, !mount.dead && mount.rec.HP > 0
+		row, uid, alive := mount.combatStatsLocked(), mount.uid, mount.liveLocked()
 		cosWorld.mu.Unlock()
-		if alive {
-			out = monsterBlowOnCOS(monster, skill, row, int64(uid), share)
-			if out.damage > 0 {
-				cosTakeDamage(mount, out.damage)
-			}
-			hp, _, err := chars.ApplyDamage(ctx, characterID, 0)
-			if err != nil {
-				return monsterStrikeOutcome{}, fmt.Errorf("combat: reading the rider: %w", err)
-			}
-			out.hp = hp
-			return out, nil
+		// Never redirect a stale mount hit onto its rider during dismount.
+		if !alive {
+			return monsterStrikeOutcome{dropped: true}, nil
 		}
+		out = monsterBlowOnCOS(monster, skill, row, int64(uid), share)
+		if _, _, _, ok := cosTakeDamageBy(mount, out.damage, 0); !ok {
+			return monsterStrikeOutcome{dropped: true}, nil
+		}
+		hp, _, err := chars.ApplyDamage(ctx, characterID, 0)
+		if err != nil {
+			return monsterStrikeOutcome{}, fmt.Errorf("combat: reading the rider: %w", err)
+		}
+		out.hp = hp
+		return out, nil
 	}
 	// Round 875: a skill whose 'att' mask is magical only (0x8 without 0x4)
 	// takes the magical formula: magic defence (param 6, the armour's MDInt
@@ -630,15 +661,18 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	if broke {
 		clampHP(ctx, deps.chars, characterID) // round 769's review F2
 	}
-	// The store's died flag (the transition from above 0 to 0) is not the
-	// arbiter here -- round 551, killLock's comment: it cannot tell a
-	// character alive at 0 (an HP-cost cast's caster) from one another blow
-	// is killing this instant.
-	hp, _, err := chars.ApplyDamage(ctx, characterID, incoming)
-	if err != nil {
-		return monsterStrikeOutcome{}, fmt.Errorf("combat: applying counterattack: %w", err)
-	}
 	out.damage = incoming
+	out, err = landMonsterBlow(ctx, deps, monster, characterID, out)
+	if err != nil || out.dropped {
+		return out, err
+	}
+	if incoming > 0 {
+		metrics.Damage("player", "monster", incoming)
+	}
+	if out.died {
+		return out, nil
+	}
+	hp := out.hp
 	if drained && hp > 0 {
 		var stats RegenDeps
 		if d, ok := skillDeps(); ok && d.chars == deps.chars {
@@ -646,72 +680,49 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 		}
 		pushStats(ctx, deps, stats, characterID)
 	}
-	if incoming > 0 {
-		metrics.Damage("player", "monster", incoming)
-	}
 	// Round 894: the skill's knockdown or knockback (monsterknock.go), rolled
 	// before the sitter stands -- a seated target is not knocked (READ).
 	out.knock = knockPlayer(deps, monster, skill, characterID, playerLevel, hp, counter.Blocked)
 	// A blow that lands stands a sitter up (Combat_ApplyActionEffects'
 	// FUN_004b1480(0) at 0x593aec; round 607, motion.go).
 	standOnHit(deps.hub, characterID, incoming)
-	if hp > 0 || incoming == 0 {
-		// Health left; or a blow that landed nothing -- blocked, or a zero
-		// roll -- which kills nobody whatever pool it found and is reported
-		// as it is, at the HP it found.
-		out.hp = hp
-		// The skill's states land on a living target (round 659, status.go);
-		// a blocked blow applies none.
-		if hp > 0 {
-			statusFX.hitCharacter(deps.hub, characterID, magical && counter.Damage > 0)
-			if !counter.Blocked {
-				statusFX.applyToCharacter(ctx, deps, monster, skill, characterID)
-			}
+	if hp > 0 {
+		statusFX.hitCharacter(deps.hub, characterID, magical && counter.Damage > 0)
+		if !counter.Blocked {
+			statusFX.applyToCharacter(ctx, deps, monster, skill, characterID)
 		}
-		return out, nil
 	}
-	// The blow's damage left the pool at 0. Whether it is THE kill is decided
-	// under her kill lock (killLock, round 551): alive and still at 0 when
-	// read back, it is; already in the dead state, or already respawned or
-	// revived above 0, another kill got there first and this blow landed
-	// nothing -- dropped, nothing reported (the roll and the wear above
-	// stand, as before). So a character a cast has left alive at exactly 0
-	// dies to the next blow, and two kills racing each other charge ONE death
-	// penalty, flag on or off. The lock is held through the death below, so
-	// the second of two racing kills reads the first's life state 2 or its
-	// RespawnHP, never the pool between the two.
-	return finishMonsterKill(ctx, deps, monster, characterID, out)
+	return out, nil
 }
 
-func finishMonsterKill(ctx context.Context, deps strikeDeps, monster combat.Monster, characterID int64, out monsterStrikeOutcome) (monsterStrikeOutcome, error) {
-	// Round 802: an NPC thief's or hunter's kill of a player in a job is a
-	// job death (ResolveDeathCause s:0x4e6590, cause 1).
-	if kind := jobMobKind(monster.CodeName); kind != 0 && jobs.JobDeathByMonster(jobStateNow(ctx, characterID), kind) {
-		setDeathCause(characterID, deathCause{job: true, killerLevel: monster.Level})
-	} else if kind == jobs.MobNPCThief {
-		// Round 874: a thief NPC's kill outside a job halves the penalty
-		// (leveldata.DeathPenaltyThiefFactor, the killer's slot 0x3b4).
-		setDeathCause(characterID, deathCause{thief: true, killerLevel: monster.Level})
-	}
-	return finishKill(ctx, deps, characterID, out)
-}
-
-// finishKill decides and completes a death: a blow or a state's damage tick
-// (status.go) has left characterID's pool at 0, and out is what it did so
-// far. monsterStrike's tail moved here unchanged in round 659 so the
-// damage-over-time kill takes the same lock, penalty and death.
-func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out monsterStrikeOutcome) (monsterStrikeOutcome, error) {
-	chars, mp := deps.chars, deps.mp
-	l := killLock(characterID)
-	l.Lock()
-	defer l.Unlock()
-	c, err := fallen(ctx, chars, deps.hub, characterID)
+// Resolve the penalty only for the successful killing blow (0x4e6590).
+func landMonsterBlow(ctx context.Context, deps strikeDeps, monster combat.Monster, characterID int64, out monsterStrikeOutcome) (monsterStrikeOutcome, error) {
+	hp, dropped, err := applyBlow(ctx, deps.chars, deps.hub, characterID, out.damage, func(c *character.Character) error {
+		cause := deathCause{killerLevel: monster.Level}
+		if kind := jobMobKind(monster.CodeName); kind != 0 {
+			cause.job = jobs.JobDeathByMonster(jobStateNow(ctx, characterID), kind)
+			cause.thief = !cause.job && kind == jobs.MobNPCThief
+		}
+		standOnHit(deps.hub, characterID, out.damage)
+		var e error
+		out, e = finishKill(ctx, deps, c, cause, out)
+		return e
+	})
 	if err != nil {
-		return monsterStrikeOutcome{}, fmt.Errorf("combat: reading the fallen character: %w", err)
+		return monsterStrikeOutcome{}, fmt.Errorf("combat: applying counterattack: %w", err)
 	}
-	if c == nil {
+	if dropped {
 		return monsterStrikeOutcome{dropped: true}, nil
 	}
+	if !out.died {
+		out.hp = hp
+	}
+	return out, nil
+}
+
+// finishKill runs under the victim's exclusive life lock.
+func finishKill(ctx context.Context, deps strikeDeps, c *character.Character, cause deathCause, out monsterStrikeOutcome) (monsterStrikeOutcome, error) {
+	chars, mp, characterID := deps.chars, deps.mp, c.ID
 	out.died = true
 	forgetPlayerKnock(characterID)
 	// Where she fell is her death point (round 778, scroll.go): the death
@@ -736,7 +747,6 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 	// victim carries no PK penalty points; round 897 reaches the other
 	// three (pk.go). See leveldata.DeathPenaltyExp for them and for why
 	// the reduction stat is left out.
-	cause, hasCause := takeDeathCause(characterID)
 	// Round 864: this death's loss replaces the last one's (0 until the
 	// penalty below says otherwise; resurrectfill.go). Round 874: the
 	// original clears its record (pc+0x1ce0) at every revive
@@ -748,15 +758,15 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 	// points is flagged in any death but a war's -- x100 by a player, x300 by
 	// a monster, and SP besides; the tail then lowers his counters.
 	pkCause := pvp.CauseMonster
-	if hasCause && cause.byPlayer {
+	if cause.byPlayer {
 		pkCause = pvp.CausePK
 		if cause.war {
 			pkCause = pvp.CauseWar
 		}
 	}
 	flagged := pvp.Flagged(pkCause, pkCountersOf(characterID).Penalty)
-	noteCapeDeath(characterID, hasCause && cause.cape)
-	if levelTable != nil && hasCause && cause.job {
+	noteCapeDeath(characterID, cause.cape)
+	if levelTable != nil && cause.job {
 		// A job death (round 802, jobpvp.go): the cause-1 handler's penalty
 		// instead of GObjPC_OnDeath's.
 		unlock := character.LockLeveling(characterID)
@@ -765,7 +775,7 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 		}
 		out.deathExpLost = jobDeathPenalty(ctx, chars, deps.hub, mp, c, cause.killerLevel)
 		unlock()
-	} else if hasCause && cause.cape {
+	} else if cause.cape {
 		// Round 897: a cape enemy's kill (cause 2) costs nothing -- no exp,
 		// no SP, no counters (s:0x4e6ec0 dispatches it to no penalty).
 	} else if levelTable != nil {
@@ -782,7 +792,7 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 		if flagged {
 			mult = leveldata.DeathPenaltyKilledByMonsterFlagged
 		}
-		if hasCause && cause.byPlayer {
+		if cause.byPlayer {
 			mult = leveldata.DeathPenaltyKilledByPlayer
 			if flagged {
 				mult = leveldata.DeathPenaltyKilledByPlayerFlagged
@@ -790,7 +800,7 @@ func finishKill(ctx context.Context, deps strikeDeps, characterID int64, out mon
 		}
 		// Round 874: capped at the level's share (leveldata.DeathPenaltyExpBy)
 		// and halved for a thief NPC's kill.
-		loss, ok := levelTable.DeathPenaltyExp(c.Level, mult, hasCause && cause.thief && !cause.byPlayer)
+		loss, ok := levelTable.DeathPenaltyExp(c.Level, mult, cause.thief && !cause.byPlayer)
 		if ok && loss > 0 {
 			// GObjPC_GainExpAndLevel(-loss) (slot 0x170): the loss can take
 			// a level away (round 874, loseExp).

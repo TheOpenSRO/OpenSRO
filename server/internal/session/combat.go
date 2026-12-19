@@ -1398,8 +1398,7 @@ func performAttack(
 	// kill notice names its killer from it (round 657, AnnounceUniqueKill).
 	// apply also tells the nests of a kill (round 660), the AI of a struck
 	// survivor (round 537), and lands the imbue's states.
-	cc.apply(outcomes, swingAction)
-	if outcomes[0].ok {
+	if cc.applyAttack(outcomes, swingAction) {
 		cc.landSecondary(roll.players, nil)
 	}
 	queueHawk(deps, attacker, monster.ID, false, outcomes[0].ok && !outcomes[0].died)

@@ -15,10 +15,10 @@ import (
 // before the blow as well as after it, so a death reaches a view that moved
 // off the monster in between. A path that calls the monster hub itself
 // announces to the after-watchers only and leaves ghosts. This fails on any
-// call of combat.Hub.ApplyDamage (id, amount) or ApplyDamageFrom (id,
-// attacker, amount; round 657's damage list) -- the character stores'
+// call of combat.Hub.ApplyDamage, ApplyDamageFrom or ApplyRolledDamage.
+// The character stores'
 // ApplyDamage takes a context first, three arguments, and is told apart by
-// its first argument being `ctx` -- anywhere but inside damageMonsterWatched
+// its first argument being `ctx` -- anywhere but inside damageRollWatched
 // in aoi.go and the GM's /kill and /damage (internal/gm/gm.go, whose
 // announcement in session/gm.go reads the before-watchers itself). Rounds 659
 // (status-effect ticks) and 660 add monster damage: call damageMonsterWatched
@@ -56,7 +56,7 @@ func TestMonsterDamageGoesThroughDamageMonsterWatched(t *testing.T) {
 					return true
 				}
 				monsterHub := (sel.Sel.Name == "ApplyDamage" && len(call.Args) == 2) ||
-					(sel.Sel.Name == "ApplyDamageFrom" && len(call.Args) == 3)
+					((sel.Sel.Name == "ApplyDamageFrom" || sel.Sel.Name == "ApplyRolledDamage") && len(call.Args) == 3)
 				if id, isIdent := firstArg(call).(*ast.Ident); isIdent && id.Name == "ctx" {
 					monsterHub = false // a character store's
 				}
@@ -64,9 +64,9 @@ func TestMonsterDamageGoesThroughDamageMonsterWatched(t *testing.T) {
 					return true
 				}
 				found++
-				inWatched := rel == aoiFile && fn != nil && fn.Name.Name == "damageMonsterWatched"
+				inWatched := rel == aoiFile && fn != nil && fn.Name.Name == "damageRollWatched"
 				if !inWatched && rel != gmFile {
-					t.Errorf("%s: the monster hub's %s outside damageMonsterWatched -- call damageMonsterWatched so the death reaches the watchers before the blow too",
+					t.Errorf("%s: the monster hub's %s outside damageRollWatched -- call damageMonsterWatched so the death reaches the watchers before the blow too",
 						fset.Position(call.Pos()), sel.Sel.Name)
 				}
 				return true

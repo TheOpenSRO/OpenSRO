@@ -179,6 +179,11 @@ type Hub struct {
 	// periodic pass's work list (round 749).
 	moving map[uint64]*Entity
 	clock  func() time.Time
+	// A periodic interest index must include sessions admitted since its
+	// snapshot. Keep the latest arrivals here. A burst larger than the
+	// history simply uses ordinary zone lookups until the index catches up.
+	recent     [64]arrival
+	nextRecent int
 	// passHold is how long the last AdvanceMovers held the write lock, in
 	// nanoseconds (round 749's review, F7: measured by world's tests).
 	passHold atomic.Int64
@@ -526,10 +531,12 @@ func (h *Hub) SetHeading(sess *gateway.Session, heading float64) bool {
 func (h *Hub) EntitiesInZone(zone string) []Entity {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
+	return h.entitiesInZoneLocked(zone)
+}
 
+func (h *Hub) entitiesInZoneLocked(zone string) []Entity {
 	now := h.clock()
-	// Sized up front (under -single-frame the zone is the whole world, and
-	// every blow on a monster asks for it twice: monsterWatchers).
+	// Under -single-frame a zone can be the whole world.
 	out := make([]Entity, 0, len(h.byZone[zone]))
 	for _, e := range h.byZone[zone] {
 		out = append(out, outLocked(e, now))
@@ -589,12 +596,55 @@ func (h *Hub) Sees(a, b uint64) bool {
 // For periodic jobs that act on every online character rather than on one
 // zone. Passive regeneration is the first (internal/mana).
 func (h *Hub) AllEntities() []Entity {
+	out, _ := h.SnapshotWithArrival()
+	return out
+}
+
+// SnapshotWithArrival pairs the roster with an arrival watermark. Any
+// session added after this snapshot has a strictly higher Entity.Arrival.
+func (h *Hub) SnapshotWithArrival() ([]Entity, uint64) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	now := h.clock()
 	out := make([]Entity, 0, len(h.bySession))
 	for _, e := range h.bySession {
 		out = append(out, outLocked(e, now))
+	}
+	return out, arrivalSeq.Load()
+}
+
+type arrival struct {
+	sessionID, seq uint64
+}
+
+// ZoneCandidates snapshots the sessions selected by an interest index,
+// plus current arrivals too recent for that index. Callers must check the
+// window for each candidate. When history no longer covers through, the
+// whole zone is a safe superset. Both paths include held players and use
+// current leg positions, just like EntitiesInZone.
+func (h *Hub) ZoneCandidates(zone string, sessionIDs []uint64, through uint64) []Entity {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.recent[h.nextRecent].seq > through {
+		return h.entitiesInZoneLocked(zone)
+	}
+	now := h.clock()
+	out := make([]Entity, 0, len(sessionIDs))
+	for _, id := range sessionIDs {
+		if e := h.bySession[id]; e != nil && e.Zone == zone && e.Arrival <= through {
+			out = append(out, outLocked(e, now))
+		}
+	}
+	// Newer residents are taken only from history. Match the arrival, not
+	// just the session ID, to discard departures and repeated transfers.
+	for n := 1; n < len(h.recent); n++ {
+		a := h.recent[(h.nextRecent+len(h.recent)-n)%len(h.recent)]
+		if a.seq <= through {
+			break
+		}
+		if e := h.bySession[a.sessionID]; e != nil && e.Zone == zone && e.Arrival == a.seq {
+			out = append(out, outLocked(e, now))
+		}
 	}
 	return out
 }
@@ -658,6 +708,8 @@ func (h *Hub) FindByName(name string) (Entity, bool) {
 // Caller must hold h.mu for writing.
 func (h *Hub) insertLocked(e *Entity) {
 	id := e.Session.ID()
+	h.recent[h.nextRecent] = arrival{id, e.Arrival}
+	h.nextRecent = (h.nextRecent + 1) % len(h.recent)
 	e.Cell = CellOf(e.Zone, e.Pos)
 	h.bySession[id] = e
 	if h.byZone[e.Zone] == nil {

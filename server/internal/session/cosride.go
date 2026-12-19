@@ -119,7 +119,14 @@ func mountCOS(ctx context.Context, sess *gateway.Session, owner int64, o *cosObj
 	// Round 832: the mount (0x4ec640) calls slot 426 first, which empties
 	// the action queue (READ): a running trace ends.
 	cancelActions(owner)
+	// The cart can be killed while the ride request is being checked.
+	o.settleMu.Lock()
+	defer o.settleMu.Unlock()
 	cosWorld.mu.Lock()
+	if !o.liveLocked() {
+		cosWorld.mu.Unlock()
+		return refuse(cos.ErrRideNotFound)
+	}
 	o.ridden, o.moving, o.pos, o.heading = true, false, e.Pos, e.Heading
 	cosWorld.mu.Unlock()
 	riders.Store(owner, o)
@@ -132,12 +139,13 @@ func mountCOS(ctx context.Context, sess *gateway.Session, owner int64, o *cosObj
 // dismount inside a release, which settles the COS itself; otherwise a ride
 // is done with and released (deleted) here.
 func dismountCOS(owner int64, o *cosObj, released bool) {
-	if riderMount(owner) != o {
+	if !riders.CompareAndDelete(owner, o) {
 		return
 	}
-	riders.Delete(owner)
 	now := time.Now()
+	cosWorld.mu.Lock()
 	pos := o.pos
+	cosWorld.mu.Unlock()
 	if e, ok := cosOwnerEntity(owner); ok {
 		pos = e.Pos
 		if e.Move != nil {
@@ -194,68 +202,64 @@ func handleRide(ctx context.Context, sess *gateway.Session, characterID int64, d
 	return nil
 }
 
-// cosTakeDamage is a blow on o: its HP down, its owner told, and at 0 its
-// death -- a ride's or transport's release with its record deleted, its rider
-// dismounted (CGObjCOS_Cart's die slots s:0x52a000 / 0x52d1b0 ->
-// PC_ReleaseCOS(kind 1), READ), a pet's corpse (s:0x529f70, kind 8).
-func cosTakeDamage(o *cosObj, dmg int) { cosTakeDamageBy(o, dmg, 0) }
-
-// cosTakeDamageBy is cosTakeDamage with the killing player (0: a monster):
-// a transport's non-goods drop to its killer (round 802, FUN_004c3f60's
-// owner reservation).
-func cosTakeDamageBy(o *cosObj, dmg int, killer int64) {
+// cosTakeDamageBy settles a blow once, including the owner update, pet
+// corpse or cart release (s:0x529f70, 0x52a000). A block still needs
+// a live target and an HP snapshot. Only the killing blow owns the death.
+func cosTakeDamageBy(o *cosObj, dmg int, killer int64) (hp, maxHP int, died, ok bool) {
+	o.settleMu.Lock()
+	defer o.settleMu.Unlock()
 	cosWorld.mu.Lock()
-	if o.dead {
+	if !o.liveLocked() || dmg < 0 {
 		cosWorld.mu.Unlock()
-		return
+		return 0, 0, false, false
 	}
-	o.rec.HP -= dmg
-	if o.rec.HP < 0 {
-		o.rec.HP = 0
+	hp, maxHP = max(0, o.rec.HP-dmg), o.row.MaxHP
+	o.rec.HP = hp
+	if hp == 0 {
+		now := time.Now()
+		o.pos = o.at(now)
+		o.dead, o.moving, o.target, o.pick = true, false, 0, 0
+		o.legStart = now
+		o.rec.State = 0
 	}
-	hp, kind := o.rec.HP, o.kind
 	cosWorld.mu.Unlock()
-	sendCOSHP(o, hp)
-	if hp > 0 {
-		return
+	if dmg > 0 {
+		sendCOSHP(o, hp)
 	}
-	ctx := context.Background()
-	if cos.IsPetKind(kind) {
-		cosDied(ctx, o)
-		return
+	if hp == 0 {
+		ctx := context.Background()
+		if cos.IsPetKind(o.kind) {
+			cosDied(ctx, o, killer != 0)
+		} else {
+			// A transport drops its goods before release. Only non-goods
+			// reserve the drop for a killing player (0 means monster).
+			dropTransportGoods(ctx, o, killer)
+			releaseCOSLocked(ctx, o, releaseDelete)
+		}
 	}
-	// A transport's death drops its goods (round 801, COS slot 398 ->
-	// FUN_004c3f60), anything else reserved for its killing player (round
-	// 802; a monster owns nothing).
-	dropTransportGoods(ctx, o, killer)
-	releaseCOS(ctx, o, releaseDelete)
+	return hp, maxHP, hp == 0, true
 }
 
-// cosDied is a pet's death: it lies dead (life 2, its 0x3057-equivalent
-// through the HP push) until its corpse is cleared, and its record says dead
-// (PC_ReleaseCOS(uid, 8, 1): the item's state 4, 0x30C9 type 1 to the owner).
-func cosDied(ctx context.Context, o *cosObj) {
-	// A growth pet's EXP loss (GObjCOS_Pet::FUN_004d6c80, READ): by its
-	// level's threshold and unit; counted as a monster's kill (OPEN: a
-	// player's kill of a COS is not told apart here), its owner's murderer
-	// state round 897's (pk.go).
+// cosDied runs under settleMu. Save the corpse and EXP loss together.
+func cosDied(ctx context.Context, o *cosObj, byPlayer bool) {
 	cosWorld.mu.Lock()
-	growth, level, owner := o.kind == cos.KindGrowth, o.rec.Level, o.owner
+	level, owner, itemID := o.rec.Level, o.owner, o.itemID
 	cosWorld.mu.Unlock()
-	if growth && levelTable != nil {
+	// GObjCOS_Pet::FUN_004d6c80 (READ). Loss floors at zero EXP.
+	if o.kind == cos.KindGrowth && levelTable != nil {
 		next, _ := levelTable.ExpToNext(level)
 		unit, _ := levelTable.ExpUnit(level)
-		if loss := cos.DeathExpLoss(next, unit, false, pkStateOf(owner) == pvp.StateMurderer); loss > 0 {
-			cosGainExp(ctx, o, -loss, 0, 0)
+		loss := cos.DeathExpLoss(next, unit, byPlayer, pkStateOf(owner) == pvp.StateMurderer)
+		cosWorld.mu.Lock()
+		loss = min(loss, o.rec.Exp)
+		o.rec.Exp -= loss
+		cosWorld.mu.Unlock()
+		if loss > 0 {
+			sendToCOSOwner(o, cos.OpCOSUpdate, cos.ExpUpdate(o.uid, -loss, 0))
 		}
 	}
 	cosWorld.mu.Lock()
-	o.dead, o.moving, o.target, o.pick = true, false, 0, 0
-	o.legStart = time.Now()
 	rec := o.rec
-	rec.State = 0
-	o.rec.State = 0
-	owner, itemID := o.owner, o.itemID
 	cosWorld.mu.Unlock()
 	d := cosWorld.depsNow()
 	if d.store != nil {

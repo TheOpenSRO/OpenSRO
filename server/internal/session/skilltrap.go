@@ -234,7 +234,7 @@ func detonate(d combatDeps, origin world.Entity, row *refdata.Skill, victims []t
 			hits[i].damage = areaShare(hits[i].damage, v.Share)
 		}
 		out := pvpApply(ctx, d, caster, t, hits)
-		if !out.died && !out.blocked {
+		if !out.dropped && !out.died && !out.blocked {
 			playerStates(ctx, d, caster.CharacterID, t, row)
 		}
 	}

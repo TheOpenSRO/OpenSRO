@@ -51,6 +51,9 @@ func (c *castContext) landSecondary(rolls []playerRoll, action *ActionBlock) (dr
 		}
 		r.target = t
 		o := c.landOpponent(r, true, action != nil)
+		if o.dropped {
+			continue
+		}
 		if isLifeDrain(c.row) {
 			drained += o.total
 		}
@@ -67,7 +70,7 @@ func (c *castContext) landOpponent(r playerRoll, independent, skill bool) pvpOut
 		r.hits[i].skillContact = skill && r.target.cos == nil
 	}
 	o := pvpApply(c.ctx, c.d, c.attacker, r.target, r.hits)
-	if !o.died && !o.blocked {
+	if !o.dropped && !o.died && !o.blocked {
 		if skill && !r.imbueOnly {
 			playerStates(c.ctx, c.d, c.casterID, r.target, c.row)
 		}

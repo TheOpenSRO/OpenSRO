@@ -135,6 +135,8 @@ type monsterAOI struct {
 	mu sync.RWMutex
 	// views is each player's view cell, by session id.
 	views map[uint64]*aoiView
+	// through is the last arrival included in the reconciled roster.
+	through uint64
 	// watchers is, for each cell some window holds, the views whose window
 	// holds it: the recipients of a message about a monster in that cell.
 	// Rebuilt under mu whenever a view moves (rebuildLocked).
@@ -314,7 +316,7 @@ type viewEvents struct {
 // every body and asks for the new zone's list, World3D._on_change_zone_result). A
 // view whose session has left the world is dropped.
 func (v *monsterAOI) reconcile() {
-	ents := v.world.AllEntities()
+	ents, through := v.world.SnapshotWithArrival()
 	var owed []viewEvents
 	v.mu.Lock()
 	present := make(map[uint64]struct{}, len(ents))
@@ -364,6 +366,7 @@ func (v *monsterAOI) reconcile() {
 	if moved {
 		v.rebuildLocked()
 	}
+	v.through = through
 	v.mu.Unlock()
 	for _, ev := range owed {
 		v.deliverViewEvents(ev)
@@ -574,32 +577,41 @@ func monsterWireLock(sess *gateway.Session) *sync.Mutex {
 	return l
 }
 
-// viewCellOf is where e's window is centred: its view under the runtime, else
-// -- the runtime off, or a player it has not seen yet -- the cell e stands
-// in.
-func viewCellOf(v *monsterAOI, e world.Entity) combat.Cell {
-	if v != nil && e.Session != nil {
-		if c, ok := v.viewCell(e.Session.ID()); ok {
-			return c
-		}
-	}
-	return combat.CellOf(e.Zone, e.Pos.X, e.Pos.Z)
-}
-
-// monsterWatchers is every entity in m's zone whose window holds m's cell:
-// the recipients of a message about m sent from a request path (the damage,
-// the death and the counter's blow in performAttack, the GM /kill, the spawn
-// push). It reads the zone's entities and filters them, where the AI tick
-// reads the runtime's watcher index instead (monsterAI.deliver).
+// monsterWatchers follows the reconciled view even when a player has
+// physically crossed a cell line. A player without a view uses its current
+// position. The before/after union on a hit must include both kinds.
 func monsterWatchers(hub *world.Hub, monsters *combat.Hub, m combat.Monster) []world.Entity {
 	if hub == nil {
 		return nil
 	}
-	v := aoiFor(monsters)
 	cell := combat.CellOf(m.Zone, m.X, m.Z)
-	var out []world.Entity
-	for _, e := range hub.EntitiesInZone(m.Zone) {
-		if viewCellOf(v, e).Near(cell, AOIRadius) {
+	v := aoiFor(monsters)
+	var candidates []world.Entity
+	if v != nil {
+		// Pin one view generation across the lookup. Reconcile snapshots
+		// the world before taking v.mu. No sends under either lock.
+		v.mu.RLock()
+		defer v.mu.RUnlock()
+	}
+	if v != nil && v.world == hub {
+		views := v.watchers[cell]
+		ids := make([]uint64, len(views))
+		for i, view := range views {
+			ids[i] = view.sess.ID()
+		}
+		candidates = hub.ZoneCandidates(m.Zone, ids, v.through)
+	} else {
+		candidates = hub.EntitiesInZone(m.Zone)
+	}
+	out := candidates[:0]
+	for _, e := range candidates {
+		centre := world.CellOf(e.Zone, e.Pos)
+		if v != nil && e.Session != nil {
+			if view := v.views[e.Session.ID()]; view != nil {
+				centre = view.cell
+			}
+		}
+		if centre.Near(cell, AOIRadius) {
 			out = append(out, e)
 		}
 	}
@@ -658,11 +670,15 @@ func unionWatchers(a, b []world.Entity) []world.Entity {
 // hands the list back in hits: the unique kill notice names its killer from
 // it (round 657, AnnounceUniqueKill).
 func damageMonsterWatched(hub *world.Hub, monsters *combat.Hub, id, attacker int64, amount int) (updated combat.Monster, died, ok bool, watchers []world.Entity, hits []combat.Hit) {
+	return damageRollWatched(hub, monsters, id, attacker, func(int) int { return amount })
+}
+
+func damageRollWatched(hub *world.Hub, monsters *combat.Hub, id, attacker int64, settle func(int) int) (updated combat.Monster, died, ok bool, watchers []world.Entity, hits []combat.Hit) {
 	var before []world.Entity
 	if m, alive := monsters.Get(id); alive {
 		before = monsterWatchers(hub, monsters, m)
 	}
-	updated, died, ok, hits = monsters.ApplyDamageFrom(id, attacker, amount)
+	updated, died, ok, hits = monsters.ApplyRolledDamage(id, attacker, settle)
 	if !ok {
 		return updated, died, ok, nil, nil
 	}

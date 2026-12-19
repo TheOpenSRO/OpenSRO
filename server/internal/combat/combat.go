@@ -1281,6 +1281,13 @@ func (h *Hub) ApplyDamage(id int64, amount int) (monster Monster, died bool, ok 
 // blow the whole list comes back, in first-hit order, and the hub forgets it
 // with the monster; on any other blow the list is nil.
 func (h *Hub) ApplyDamageFrom(id, attacker int64, amount int) (monster Monster, died bool, ok bool, hits []Hit) {
+	return h.ApplyRolledDamage(id, attacker, func(int) int { return amount })
+}
+
+// ApplyRolledDamage settles the pre-rolled hits against the HP at impact.
+// The callback runs once under the monster lock if the target still exists.
+// It must only do arithmetic on the prepared roll, with no other locks or I/O.
+func (h *Hub) ApplyRolledDamage(id, attacker int64, settle func(hp int) int) (monster Monster, died bool, ok bool, hits []Hit) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -1289,6 +1296,7 @@ func (h *Hub) ApplyDamageFrom(id, attacker int64, amount int) (monster Monster, 
 		return Monster{}, false, false, nil
 	}
 
+	amount := settle(m.HP)
 	if attacker != 0 && amount > 0 {
 		list := h.hits[id]
 		found := false

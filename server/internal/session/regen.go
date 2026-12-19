@@ -88,11 +88,8 @@ func regenPass(ctx context.Context, hub *world.Hub, chars character.Store, deps 
 // left at 0 -- though MP still comes back (OURS: the engine has no such
 // window), and a dead character gets nothing (read: the life test comes first).
 //
-// The window is NARROWED, NOT CLOSED: the blow's own write is not under the
-// lock, so a blow that lands between this tick's read and its Heal can still be
-// covered by the heal -- fallen() then finds her above 0 and the kill is not
-// taken, as with a potion step in the same gap (fallen's own note). She stays
-// killable by the next blow.
+// Combat HP debits take the shared side of the lock. A hit can no
+// longer empty the HP pool between a regen tick's read and heal.
 //
 // The stats push -- a TCP write that can block -- goes out after the lock is
 // released.

@@ -139,14 +139,11 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) bool {
 		return false
 	}
 	out := monsterBlowOnCOS(job.m, job.skill, row, job.target, 100)
-	if out.damage > 0 {
-		// No killing player: a transport's goods drop unowned (s:0x4c3f60).
-		cosTakeDamageBy(o, out.damage, 0)
+	var ok bool
+	out.hp, _, out.died, ok = cosTakeDamageBy(o, out.damage, 0)
+	if !ok {
+		return false
 	}
-	cosWorld.mu.Lock()
-	out.hp = max(0, o.rec.HP)
-	out.died = o.dead || o.rec.HP <= 0
-	cosWorld.mu.Unlock()
 	if out.died {
 		a.mu.Lock()
 		if _, live := a.brains[id]; live {

@@ -1129,16 +1129,12 @@ func (s *statusRuntime) dealCharacterTick(ctx context.Context, d strikeDeps, st 
 		out := settlePvP(ctx, cd, source, uint32(source.CharacterID), pcTarget(victim), []pvpHit{{damage: dmg, independent: true}})
 		return out.died
 	}
-	left, _, err := d.chars.ApplyDamage(ctx, ct.id, dmg)
-	if err != nil {
-		return false
-	}
-	s.tracef("status: character %d %s tick %d (HP %d)", ct.id, ct.tick.Code, dmg, left)
-	if left > 0 {
+	out, err := landMonsterBlow(ctx, d, combat.Monster{}, ct.id, monsterStrikeOutcome{damage: dmg})
+	if err == nil && !out.dropped && !out.died {
+		s.tracef("status: character %d %s tick %d (HP %d)", ct.id, ct.tick.Code, dmg, out.hp)
 		pushStats(ctx, d, st, ct.id)
 		return false
 	}
-	out, err := finishKill(ctx, d, ct.id, monsterStrikeOutcome{damage: dmg})
 	if err != nil {
 		if s.logger != nil {
 			s.logger.Warn("status: a character's death by a tick", "character_id", ct.id, "err", err)

@@ -47,17 +47,22 @@ type skillTarget struct {
 
 // targetOutcome is what one target took.
 type targetOutcome struct {
-	before   combat.Monster
-	updated  combat.Monster
-	died     bool
-	magicHit bool // primary magic or an imbue contributed to hit+0x24
-	blocked  bool // every hit blocked: no state lands (0x5906c0)
-	drained  int  // what an 'lfst' row's hits heal its caster
-	total    int
-	watchers []world.Entity
-	killHits []combat.Hit
-	hits     []ActionHit
-	ok       bool
+	before     combat.Monster
+	imbueOnly  bool
+	knock      *pendingMonsterKnock
+	drainPower int
+	share      int
+	hasDrain   bool
+	updated    combat.Monster
+	died       bool
+	magicHit   bool // primary magic or an imbue contributed to hit+0x24
+	blocked    bool // every hit blocked: no state lands (0x5906c0)
+	drained    int  // what an 'lfst' row's hits heal its caster
+	total      int
+	watchers   []world.Entity
+	killHits   []combat.Hit
+	hits       []ActionHit
+	ok         bool
 }
 
 // castContext is one cast's (or one periodic pulse's) resolution state.
@@ -172,7 +177,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	if !ok || m.HP <= 0 || m.Zone != c.attacker.Zone || !uniqueBuildAllows(c.casterID, m) {
 		return targetOutcome{}, nil
 	}
-	out := targetOutcome{before: m, blocked: true, ok: true}
+	out := targetOutcome{before: m, blocked: true, ok: true, imbueOnly: tg.Role == 1, share: tg.Share}
 	defender := monsterDefence(m)
 	// The monster's own block and parry through its debuffs (p10, p9 on its
 	// book: Water Cancel's 'terd', ...); the block with the bonus the
@@ -188,6 +193,11 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	atcaPct, _ := c.rowValue("atca", 1)
 	flags, recoverMs := knockFlags(m)
 	direct := c.skipsWeaponRoll()
+	// Cache the unscaled HP drain before settlement. Reading the caster's
+	// passives requires a separate lock.
+	if !fixed && c.terms.pureDamage <= 0 {
+		out.drainPower, out.hasDrain = c.drainPower(m.Level)
+	}
 	cum, fell := 0, false
 	for i := 0; i < c.terms.hits; i++ {
 		h := ActionHit{Kind: HitKindDamage, Flags: HitFlagNormal}
@@ -232,7 +242,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 			dmg = perHitFixed
 		case direct && c.terms.pureDamage <= 0:
 			out.blocked = false
-			dmg, _ = c.lfstDamage(m, cum, tg.Share)
+			dmg = drainShare(out.drainPower, m.HP-cum, tg.Share)
 			out.drained += dmg
 		case c.terms.pureDamage > 0:
 			out.blocked = false
@@ -273,9 +283,9 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 			}
 			// 'lfst', the HP drain, replaces the whole computation
 			// (Formula_SkillDamageCappedByHP 0x40f750, READ).
-			if d, ok := c.lfstDamage(m, cum, tg.Share); ok {
-				dmg = d
-				out.drained += d
+			if out.hasDrain {
+				dmg = drainShare(out.drainPower, m.HP-cum, tg.Share)
+				out.drained += dmg
 			}
 		}
 		h.Damage = uint32(dmg)
@@ -285,7 +295,8 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 			fell = true
 		} else if h.Kind != HitKindBlocked && tg.Role == 0 {
 			// Knockdown, then knockback (READ 0x58fef0..0x590350).
-			if c.knock(&h, m, flags, recoverMs) {
+			out.knock = c.knock(i, m, flags, recoverMs)
+			if out.knock != nil {
 				fell = true
 			}
 		}
@@ -295,10 +306,17 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	return out, nil
 }
 
-// knock rolls the row's 'ko' then 'kb' on a target at pos and, on a hit,
-// fills h's kind and position and holds the monster. It returns whether the
-// target was knocked.
-func (c *castContext) knock(h *ActionHit, m combat.Monster, flags, recoverMs int) bool {
+// A roll can still fail its ammunition gate or lose its target. Only a
+// surviving hit can actually move the monster and start the hold.
+type pendingMonsterKnock struct {
+	hit      int
+	kind     uint8
+	distance float64
+	state    knockState
+}
+
+// Roll knockdown before knockback and reserve the winning hit index.
+func (c *castContext) knock(i int, m combat.Monster, flags, recoverMs int) *pendingMonsterKnock {
 	if ko0, ok := c.rowValue("ko", 0); ok && flags&1 != 0 && !knockedDown(m.ID, c.now) {
 		ko1, _ := c.rowValue("ko", 1)
 		if rollKnock(knockdownChance(ko0, ko1, m.Level), c.casterID, chanceKnockdown) {
@@ -306,26 +324,24 @@ func (c *castContext) knock(h *ActionHit, m combat.Monster, flags, recoverMs int
 			if c.row != nil {
 				ms += c.row.ActionDurationMs
 			}
-			c.place(h, m, HitKindKnockdown, knockdownPush, knockState{until: c.now.Add(time.Duration(ms)*time.Millisecond + knockdownSlack), down: true})
-			return true
+			return &pendingMonsterKnock{i, HitKindKnockdown, knockdownPush, knockState{until: c.now.Add(time.Duration(ms)*time.Millisecond + knockdownSlack), down: true}}
 		}
 	}
 	if kb0, ok := c.rowValue("kb", 0); ok && flags&2 != 0 {
 		if rollKnock(kb0, c.casterID, chanceKnockback) {
 			kb1, _ := c.rowValue("kb", 1)
-			c.place(h, m, HitKindKnockback, float64(kb1), knockState{until: c.now.Add(knockbackHold)})
-			return true
+			return &pendingMonsterKnock{i, HitKindKnockback, float64(kb1), knockState{until: c.now.Add(knockbackHold)}}
 		}
 	}
-	return false
+	return nil
 }
 
 func (c *castContext) place(h *ActionHit, m combat.Monster, kind uint8, dist float64, k knockState) {
 	dest := knockDestination(c.attacker.Pos, m, dist)
 	landing, region, ix, iy, iz := truncatedLanding(m.Zone, dest)
-	h.Kind = h.Kind&HitDied | kind
-	h.Region, h.X, h.Y, h.Z = region, ix, iy, iz
 	if placeMonster(c.d.monsters, m.ID, landing.X, landing.Z) {
+		h.Kind = h.Kind&HitDied | kind
+		h.Region, h.X, h.Y, h.Z = region, ix, iy, iz
 		setKnock(m.ID, k)
 	}
 }
@@ -348,13 +364,54 @@ func placeMonster(monsters *combat.Hub, id int64, x, z float64) bool {
 	return ok
 }
 
+// settle is called with the hub lock held. Monster HP only decreases in
+// a spawn's lifetime. Keep each roll through the killing hit, then void
+// the remaining contacts (0x5905ef) before the hub books contribution.
+func (o *targetOutcome) settle(hp int) int {
+	if hp == o.before.HP {
+		return o.total
+	}
+	o.before.HP = hp
+	o.total, o.drained = 0, 0
+	for i := range o.hits {
+		h := &o.hits[i]
+		if o.total >= hp {
+			*h = ActionHit{Kind: HitKindAbsorbed}
+			continue
+		}
+		if h.Kind == HitKindBlocked || h.Kind == HitKindAbsorbed {
+			continue
+		}
+		if o.hasDrain {
+			h.Damage = uint32(drainShare(o.drainPower, hp-o.total, o.share))
+			o.drained += int(h.Damage)
+		}
+		o.total += int(h.Damage)
+		if o.total >= hp {
+			h.Kind |= HitDied
+		}
+	}
+	return o.total
+}
+
+// applyAttack requires the selected monster to be present at impact. A
+// missing primary must not leave an unreported kill on a secondary.
+func (c *castContext) applyAttack(outcomes []targetOutcome, action *ActionBlock) bool {
+	c.apply(outcomes[:1], action)
+	if !outcomes[0].ok {
+		return false
+	}
+	c.apply(outcomes[1:], action)
+	return true
+}
+
 // apply lands each outcome's damage and states and files its target entry.
 func (c *castContext) apply(outcomes []targetOutcome, action *ActionBlock) {
 	d := c.d
 	for i := range outcomes {
 		o := &outcomes[i]
 		var ok bool
-		o.updated, o.died, ok, o.watchers, o.killHits = damageMonsterWatched(d.hub, d.monsters, o.before.ID, c.casterID, o.total)
+		o.updated, o.died, ok, o.watchers, o.killHits = damageRollWatched(d.hub, d.monsters, o.before.ID, c.casterID, o.settle)
 		if !ok {
 			o.ok = false
 			continue
@@ -363,16 +420,22 @@ func (c *castContext) apply(outcomes []targetOutcome, action *ActionBlock) {
 		if o.died {
 			noteMonsterKilled(d.hub, d.parties, o.killHits, o.updated)
 		} else {
+			if k := o.knock; k != nil {
+				c.place(&o.hits[k.hit], o.updated, k.kind, k.distance, k.state)
+			}
 			// The blow's record for the AI: damage and hate (round 894,
 			// skillhate.go's blowRecordFor; credited on the monster's threat
 			// table by the AI tick).
 			noteBlow(d.monsters, o.before.ID, c.casterID, c.blowRecordFor(*o))
 			statusFX.hitMonster(d, o.updated, o.magicHit)
 			if !o.blocked {
-				// Combat_ApplyStatusEffects runs inside the hit, so its bits
-				// ride the hit record (hit+8, READ 0x58f72d); the imbue's own
-				// states land too (its row, OR'd into the target entry).
-				bits := statusFX.applyToMonster(d, c.casterID, c.row, o.before.ID, c.now)
+				// Combat_ApplyStatusEffects writes the state bits at hit+8
+				// (READ 0x58f72d). As on players, an extra target reached
+				// only by the imbue receives only the imbue's states.
+				var bits uint32
+				if !o.imbueOnly {
+					bits = statusFX.applyToMonster(d, c.casterID, c.row, o.before.ID, c.now)
+				}
 				if c.imbue != nil {
 					bits |= statusFX.applyToMonster(d, c.casterID, c.imbue.row, o.before.ID, c.now)
 				}
@@ -447,11 +510,10 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 	if r := spendAmmo(ctx, sess, chars, eq, d.inv, items, characterID, castRow); r != "" {
 		return refuse(r)
 	}
-	cc.apply(outcomes, action)
-	var playerDrain int
-	if outcomes[0].ok {
-		playerDrain = cc.landSecondary(roll.players, action)
+	if !cc.applyAttack(outcomes, action) {
+		return refuse("target not found")
 	}
+	playerDrain := cc.landSecondary(roll.players, action)
 	queueHawk(d, attacker, primaryID, false, outcomes[0].before.ID == primaryID && outcomes[0].ok && !outcomes[0].died)
 	if report != nil && outcomes[0].before.ID == primaryID {
 		report.Landed, report.Blocked = true, outcomes[0].blocked
@@ -680,10 +742,6 @@ func isLifeDrain(row *refdata.Skill) bool {
 		row.Runs().Value("lfst", 0) > 0
 }
 
-func (c *castContext) lfstDamage(m combat.Monster, taken, share int) (int, bool) {
-	return c.drainDamage(m.Level, m.HP-taken, share)
-}
-
 // drainDamage is Formula_SkillDamageCappedByHP (0x40f750, READ): D =
 // lfst[0] + the caster's getv BSHP variable + the 'mwhs' weapon term.
 // when the target out-levels the caster D loses 2.5 % a level
@@ -691,6 +749,11 @@ func (c *castContext) lfstDamage(m combat.Monster, taken, share int) (int, bool)
 // what HP the target has left when D exceeds it. Equality still takes
 // the area share (READ 0x40f80f..0x40f81f).
 func (c *castContext) drainDamage(level, left, share int) (int, bool) {
+	d, ok := c.drainPower(level)
+	return drainShare(d, left, share), ok
+}
+
+func (c *castContext) drainPower(level int) (int, bool) {
 	v, ok := c.rowValue("lfst", 0)
 	if !ok {
 		return 0, false
@@ -703,10 +766,14 @@ func (c *castContext) drainDamage(level, left, share int) (int, bool) {
 			d = floor
 		}
 	}
+	return d, true
+}
+
+func drainShare(d, left, share int) int {
 	if d > left {
-		return max(left, 0), true
+		return max(left, 0)
 	}
-	return d * share / 100, true
+	return d * share / 100
 }
 
 // drainedBy sums what a cast's 'lfst' hits took.

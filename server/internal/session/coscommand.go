@@ -172,8 +172,16 @@ func handleCOSTerminate(ctx context.Context, sess *gateway.Session, owner int64,
 	}
 	// A transport's goods fall to the ground first, unowned (round 801:
 	// the handler calls slot 398 with killer 0, s:0x511e00).
+	o.settleMu.Lock()
+	defer o.settleMu.Unlock()
+	cosWorld.mu.Lock()
+	live := o.liveLocked()
+	cosWorld.mu.Unlock()
+	if !live {
+		return cosReply(sess, cos.OpCOSTermAck, cos.ErrCOSTerminateNotFound)
+	}
 	dropTransportGoods(ctx, o, 0)
-	releaseCOS(ctx, o, releaseDelete)
+	releaseCOSLocked(ctx, o, releaseDelete)
 	return sess.Send(&proto.Packet{Opcode: cos.OpCOSTermAck, Data: []byte{1}})
 }
 
@@ -267,14 +275,11 @@ func handleCOSSetting(ctx context.Context, sess *gateway.Session, owner int64, d
 	if ok {
 		o.rec.PetOption = value
 	}
-	rec := o.rec
 	cosWorld.mu.Unlock()
 	if !ok {
 		return cosReply(sess, cos.OpCOSSettingAck, 3)
 	}
-	if d := cosWorld.depsNow(); d.store != nil {
-		_ = d.store.Save(ctx, rec)
-	}
+	cosSave(ctx, o)
 	out := binary.LittleEndian.AppendUint32([]byte{1}, uid)
 	out = append(out, kind)
 	out = binary.LittleEndian.AppendUint32(out, value)

@@ -2494,9 +2494,10 @@ re-read in `srv.asm` for this round):**
        milliseconds between the tick's validity test and `monsterStrike` -- the same class of
        window as the flag-off counter's. A swing whose target another kill emptied inside that
        window lands nothing and pushes nothing (round 550), decided since round 551 under the
-       character's kill lock (`session.killLock`, `fallen`): a blow whose damage leaves the pool
-       at 0 reads her back under the lock, and only the one that finds her alive (not in life
-       state 2) and still at 0 is the kill, so ONE of two racing kills charges the death penalty
+       character's kill lock. Since round 1007, `session.applyBlow` reserves the death for
+       the hit that emptied a positive HP pool. A later hit cannot claim it while the first
+       write returns. The winner checks life state and HP again under the exclusive lock.
+       Only one of two racing hits charges the death penalty
        (`TestTwoKillsChargeOneDeathPenalty`, `TestTwoSwingsOnACharacterAliveAtZeroChargeOnePenalty`,
        deterministic interleavings) and a character a cast has left ALIVE at 0 -- an HP-cost
        skill's caster, the engine's gate passing on HP == cost (`skill_use_gate.md`, row 14) --
@@ -2768,11 +2769,11 @@ swing under `-monster-battle` alike, both through `monsterStrike` -- leaves the 
 
 - **life state 2** (`world.LifeDead`) in `world.Hub`'s entity, with the time of death, set by
   `session.markDead` through `Hub.SetLifeState`, a compare-and-swap from 1 to 2. Which of two
-  racing kills gets there is decided a step earlier, under the character's kill lock (round 551,
-  `session.killLock`): a blow whose damage leaves the pool at 0 reads her back under the lock,
-  and only the one that finds her alive and still at 0 is the kill -- the other lands nothing
-  and pushes nothing -- so the death penalty is charged ONCE per kill, flag on or off, and a
-  living character at 0 (an HP-cost cast's caster) still dies to the next blow. `revivePlayer`
+  racing hits gets there is decided under the character's kill lock (rounds 551 and 1007,
+  `session.killLock`). HP writes take its shared side. The hit that reduces positive HP
+  to zero publishes that fact before releasing the lock. The exclusive side waits for all
+  pending damage writes, then checks that the target is alive and still at zero. If a skill
+  cost left the caster alive at zero, the next damaging hit can still kill them. `revivePlayer`
   takes the same lock across its compare-and-swap and its pools, so no blow reads "alive at 0"
   between the two. Round 550 had the store decide (`character.Store.ApplyDamage`'s died, the
   transition from above 0 to 0), which left a character alive at 0 unkillable; until round 550 a

@@ -47,20 +47,20 @@ func cosKillExp(ctx context.Context, d combatDeps, m combat.Monster, a killAward
 	}
 }
 
-// cosGainExp is OffsetExpPoint (s:0x4d6370) for a positive gain, or a loss
-// (a negative delta, floored at 0, no de-level).
+// cosGainExp is OffsetExpPoint (s:0x4d6370) for a positive gain.
+// A pet may have died or been dismissed since the kill was awarded.
 func cosGainExp(ctx context.Context, o *cosObj, delta int64, source uint32, ownerLevel int) {
+	o.settleMu.Lock()
+	defer o.settleMu.Unlock()
 	var newRefs []uint32
 	cosWorld.mu.Lock()
+	if !o.liveLocked() || delta <= 0 {
+		cosWorld.mu.Unlock()
+		return
+	}
 	level, exp := o.rec.Level, o.rec.Exp
 	next, _ := levelTable.ExpToNext(level)
-	switch {
-	case delta < 0:
-		if exp+delta < 0 {
-			delta = -exp
-		}
-		exp += delta
-	case cos.PetLevelsUp(level, ownerLevel) && level < cos.PetMaxLevel:
+	if cos.PetLevelsUp(level, ownerLevel) && level < cos.PetMaxLevel {
 		exp += delta
 		for next > 0 && exp >= next && level < cos.PetMaxLevel {
 			row, ok := cosRowByCode(o.row.DescStrID)
@@ -76,7 +76,7 @@ func cosGainExp(ctx context.Context, o *cosObj, delta int64, source uint32, owne
 			newRefs = append(newRefs, uint32(row.ID))
 			next, _ = levelTable.ExpToNext(level)
 		}
-	default:
+	} else {
 		// The clamp: held at the threshold less one, the delta recomputed.
 		if next > 0 && exp+delta >= next {
 			delta = next - 1 - exp
@@ -99,7 +99,7 @@ func cosGainExp(ctx context.Context, o *cosObj, delta int64, source uint32, owne
 	if len(newRefs) > 0 {
 		bumpPlayerState(o.owner)
 	}
-	cosSave(ctx, o)
+	cosSaveLocked(ctx, o)
 }
 
 func uint32LE(v uint32) []byte { return []byte{byte(v), byte(v >> 8), byte(v >> 16), byte(v >> 24)} }

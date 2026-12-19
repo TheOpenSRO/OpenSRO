@@ -7483,6 +7483,33 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1007 — Simultaneous attacks, pet deaths and nearby combat updates
+
+READ. The [death rules](protocol/pvp.md#4-death-in-pvp) depend on the
+killer (0x4e6590). Growth pet EXP loss also depends on who killed the pet
+(0x4d6c80). A [multi-hit attack](protocol/skill_attack.md) marks contacts
+after the killing hit as void (0x5905ef).
+
+OURS. A second hit could find HP already at zero and apply its own death
+penalty before the killing hit returned. The server now keeps the cause
+with the HP change. A caster who spent exactly their remaining HP still
+dies to the next damaging hit. Each pet or transport orders its own
+damage, rewards, saves and removal. Expired targets cannot be hit twice.
+
+Monster damage, Life Drain and contribution now use HP at impact. Losing
+the selected target cancels the remaining targets of that attack. Knockback
+waits for ammo and a successful hit. Enemies reached only by the imbue get
+only its effects. Combat updates use the same view cells as monster AI,
+include new arrivals and fall back to a zone scan during large arrival bursts.
+
+MEASURED. TestLethalBlowOwnsCreditAndPenalty reproduced the wrong EXP
+loss in both orders on the previous build. Both orders passed ten runs
+after the fix. With 32 attackers the transport test produced one death
+and one drop. BenchmarkMonsterWatchers with eight nearby observers in a
+zone of 2,048 reduced allocation per lookup from 577,760 to 2,368 bytes.
+This measures recipient selection alone. Server capacity remains unmeasured
+by this test.
+
 ## Round 1006 — Skill statistics, active effects and tooltip layout
 
 READ. The [skill tooltip](protocol/skill_tooltip.md) and the active

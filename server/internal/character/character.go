@@ -779,22 +779,10 @@ type Store interface {
 	// reports (0, false): the pool write is a no-op, made under the store's
 	// own lock or in one UPDATE (round 550).
 	//
-	// died is a fact about the write, not the verdict on a death (round
-	// 551). Round 550 had the kill paths read it as the verdict -- two blows
-	// racing each other would report one transition between them -- and that
-	// made a character ALIVE at 0 unkillable: an HP-cost cast lands its
-	// caster at exactly 0 (the engine's gate passes on equal,
-	// combat.CanPaySkillHealth), the pool is then already at 0 for every
-	// later blow, and each read (0, false) and landed nothing, for ever
-	// (session/skill.go pays the cost through this method and does not
-	// treat its transition as a death). The kill is decided one layer up,
-	// by session's per-character kill lock (session/monsterstrike.go
-	// killLock, fallen): a blow whose damage leaves the pool at 0 reads the
-	// character back under it -- alive and still at 0, it is THE kill;
-	// already dead, or already respawned or revived, it lost. So this method
-	// promises only the arithmetic: HP after the call, and whether this call
-	// emptied the pool. Nothing in session reads died today; tests pin it
-	// (TestApplyDamageOnACharacterAtZeroReportsNoDeath).
+	// A positive-to-zero transition distinguishes the killing blow from
+	// simultaneous attacks. A skill may also spend the caster's last HP
+	// without killing them. Session checks that case under the victim's
+	// life lock when a subsequent damaging attack finds zero.
 	ApplyDamage(ctx context.Context, characterID int64, amount int) (remainingHP int, died bool, err error)
 
 	// ResetHP restores characterID's HP to MaxHP. Used on a LEVEL-UP, where

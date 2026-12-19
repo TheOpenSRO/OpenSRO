@@ -153,10 +153,7 @@ func TestADeadPlayerStaysDeadUnasked(t *testing.T) {
 	deadStateForTest(t, true)
 	f := startDeadWorldFixture(t)
 	ctx := context.Background()
-	if _, _, err := f.chars.ApplyDamage(ctx, f.aria, 1<<30); err != nil {
-		t.Fatal(err)
-	}
-	out, err := finishKill(ctx, strikeDeps{chars: f.chars, hub: f.hub}, f.aria, monsterStrikeOutcome{damage: 1 << 30})
+	out, err := landMonsterBlow(ctx, strikeDeps{chars: f.chars, hub: f.hub}, combat.Monster{}, f.aria, monsterStrikeOutcome{damage: 1 << 30})
 	if err != nil || !out.died {
 		t.Fatalf("setup: the kill %+v (err %v)", out, err)
 	}
@@ -241,10 +238,7 @@ func TestOptionOneChargesNoSecondPenalty(t *testing.T) {
 	}
 	f.hub.SetLevel(f.aria, 11)
 	f.goDonwhang(t)
-	if _, _, err := f.chars.ApplyDamage(ctx, f.aria, 1<<30); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := finishKill(ctx, strikeDeps{chars: f.chars, hub: f.hub}, f.aria, monsterStrikeOutcome{damage: 1 << 30}); err != nil || out.deathExpLost != loss {
+	if out, err := landMonsterBlow(ctx, strikeDeps{chars: f.chars, hub: f.hub}, combat.Monster{}, f.aria, monsterStrikeOutcome{damage: 1 << 30}); err != nil || out.deathExpLost != loss {
 		t.Fatalf("setup: the kill %+v (err %v), want a penalty of %d", out, err, loss)
 	}
 	f.send(t, f.connA, OpRevive, []byte{1})

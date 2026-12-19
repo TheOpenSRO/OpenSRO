@@ -128,7 +128,13 @@ func useCOSConsumable(ctx context.Context, sess *gateway.Session, inv inventory.
 			// FUN_0049aa70 came out below 1: result 2, nothing spent.
 			return cosRefusal(sess, 2, "that cannot be used")
 		}
+		o.settleMu.Lock()
+		defer o.settleMu.Unlock()
 		cosWorld.mu.Lock()
+		if !o.liveLocked() {
+			cosWorld.mu.Unlock()
+			return cosRefusal(sess, cos.ErrPetCantUseItem, "the pet is dead")
+		}
 		o.rec.HP = min(o.row.MaxHP, o.rec.HP+hp)
 		hpNow := o.rec.HP
 		cosWorld.mu.Unlock()

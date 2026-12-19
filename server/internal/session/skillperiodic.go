@@ -292,8 +292,8 @@ func linkedPlayerTick(d combatDeps, origin world.Entity, id int64, token uint32,
 		return false
 	}
 	out := pvpApply(ctx, d, caster, t, hits)
-	if !out.died && !out.blocked {
+	if !out.dropped && !out.died && !out.blocked {
 		playerStates(ctx, d, caster.CharacterID, t, row)
 	}
-	return !out.died
+	return !out.dropped && !out.died
 }

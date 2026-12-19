@@ -1126,8 +1126,19 @@ func (u serviceUse) petLevel(ctx context.Context) error {
 	if pet == nil {
 		return u.fail("Summon the pet you want to level up first.")
 	}
-	target := min(c.Level, cos.PetMaxLevel)
+	return u.raisePetLevel(ctx, pet, min(c.Level, cos.PetMaxLevel))
+}
+
+func (u serviceUse) raisePetLevel(ctx context.Context, pet *cosObj, target int) error {
+	// Keep the pet live through the debit and mutation. Never hold the
+	// registry while spending an item or talking to the client.
+	pet.settleMu.Lock()
+	defer pet.settleMu.Unlock()
 	cosWorld.mu.Lock()
+	if !pet.liveLocked() {
+		cosWorld.mu.Unlock()
+		return u.fail("Summon the pet you want to level up first.")
+	}
 	level, exp, row := pet.rec.Level, pet.rec.Exp, pet.row
 	cosWorld.mu.Unlock()
 	if level >= target {
@@ -1174,7 +1185,7 @@ func (u serviceUse) petLevel(ctx context.Context) error {
 		sendAboutCOS(pet, cos.OpCOSLevelUp, uint32LE(uid))
 	}
 	bumpPlayerState(u.cid)
-	cosSave(ctx, pet)
+	cosSaveLocked(ctx, pet)
 	return nil
 }
 

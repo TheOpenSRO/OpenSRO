@@ -262,8 +262,7 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 		_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: r, MonsterID: m.ID}).Encode()})
 		return false
 	}
-	cc.apply(outcomes, action)
-	if !outcomes[0].ok {
+	if !cc.applyAttack(outcomes, action) {
 		return false
 	}
 	cc.landSecondary(roll.players, action)

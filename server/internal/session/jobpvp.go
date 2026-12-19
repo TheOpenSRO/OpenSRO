@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"math"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
@@ -425,6 +424,7 @@ func (c *castContext) strikePlayer(t pvpTarget, tg skillTarget) ([]pvpHit, error
 
 // pvpOutcome is what a blow did.
 type pvpOutcome struct {
+	dropped  bool // superseded or rejected damage must not produce a hit
 	total    int
 	hp       int
 	maxHP    int
@@ -451,6 +451,9 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 	pkBlow(ctx, d.hub, attacker, t.owner)
 	drained := t.cos == nil && len(hits) > 0 && defendPlayer(ctx, d, attacker, striker, t, hits)
 	out := settlePvP(ctx, d, attacker, striker, t, hits)
+	if out.dropped {
+		return out
+	}
 	if t.cos == nil && out.hp > 0 && len(hits) > 0 {
 		magic := false
 		for _, h := range hits {
@@ -487,16 +490,12 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 	markBattle(d.hub, attacker.CharacterID, now)
 	markBattle(d.hub, t.owner.CharacterID, now)
 	if t.cos != nil {
-		cosWorld.mu.Lock()
-		before := t.cos.rec.HP
-		out.maxHP = t.cos.row.MaxHP
-		cosWorld.mu.Unlock()
-		if out.total > 0 {
-			cosTakeDamageBy(t.cos, out.total, attacker.CharacterID)
+		var ok bool
+		out.hp, out.maxHP, out.died, ok = cosTakeDamageBy(t.cos, out.total, attacker.CharacterID)
+		if !ok {
+			return pvpOutcome{dropped: true}
 		}
-		out.hp = before - out.total
-		if out.hp <= 0 {
-			out.hp, out.died = 0, true
+		if out.died {
 			// A transport killed by an opposed player is a job kill of its
 			// owner for the job exp (INFERRED: the kill credit's victim is
 			// the COS's owner, s:0x4e1f60; the character bonus needs a PC
@@ -515,17 +514,36 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 			}
 		}
 	} else {
-		hp, _, err := d.chars.ApplyDamage(ctx, t.char, out.total)
-		if err == nil {
-			out.hp = hp
-			if out.total > 0 {
-				metrics.Damage("player", "pvp", out.total)
-			}
+		var cape, job, war, pk, flagged bool
+		hp, dropped, err := applyBlow(ctx, d.chars, d.hub, t.char, out.total, func(c *character.Character) error {
+			sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
+			// ResolveDeathCause's order (s:0x4e6590): cape enemies (2,
+			// s:0x4eb320(1), no party test; round 897), a job death (1), a
+			// war death (5, round 844), else a PK death (3).
+			cape = pvp.CapeEnemies(capeOf(attacker.CharacterID), capeOf(t.char))
+			killerSuit := jobStateNow(ctx, attacker.CharacterID) != jobs.StateNone
+			job = !cape && jobs.JobDeathByPlayer(killerSuit, jobStateNow(ctx, attacker.CharacterID), jobStateNow(ctx, t.char))
+			war = !cape && !job && guildsHostile(ctx, attacker.CharacterID, t.char)
+			pk = !cape && !job && !war
+			// A murderer victim (OnDeath's flag, read before the death's
+			// tail lowers the penalty).
+			flagged = pk && pkCountersOf(t.char).Penalty >= 1
+			cause := deathCause{job: job, killerLevel: attacker.Level, byPlayer: true, war: war, cape: cape}
+			standOnHit(d.hub, t.char, out.total)
+			res, err := finishKill(ctx, sd, c, cause, monsterStrikeOutcome{damage: out.total})
+			out.died, out.hp, out.expLost = res.died, res.hp, res.deathExpLost
+			return err
+		})
+		if err != nil || dropped {
+			return pvpOutcome{dropped: true}
+		}
+		if out.total > 0 {
+			metrics.Damage("player", "pvp", out.total)
 		}
 		if c, err := d.chars.GetByID(ctx, t.char); err == nil && c != nil {
 			out.maxHP = c.MaxHP()
 		}
-		if err == nil && hp > 0 && len(hits) != 0 {
+		if hp > 0 && len(hits) != 0 {
 			h := hits[len(hits)-1]
 			if h.kind != 0 && !h.blocked && playerKnockable(t.char, time.Now()) {
 				if e, ok := d.hub.EntityByCharacterID(t.char); ok && e.Session != nil && e.Zone == attacker.Zone && e.Life != world.LifeDead {
@@ -534,54 +552,36 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 				}
 			}
 		}
-		standOnHit(d.hub, t.char, out.total)
-		if err == nil && hp == 0 && out.total > 0 {
-			sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
-			// ResolveDeathCause's order (s:0x4e6590): cape enemies (2,
-			// s:0x4eb320(1), no party test; round 897), a job death (1), a
-			// war death (5, round 844), else a PK death (3).
-			cape := pvp.CapeEnemies(capeOf(attacker.CharacterID), capeOf(t.char))
-			killerSuit := jobStateNow(ctx, attacker.CharacterID) != jobs.StateNone
-			job := !cape && jobs.JobDeathByPlayer(killerSuit, jobStateNow(ctx, attacker.CharacterID), jobStateNow(ctx, t.char))
-			war := !cape && !job && guildsHostile(ctx, attacker.CharacterID, t.char)
-			pk := !cape && !job && !war
-			// A murderer victim (OnDeath's flag, read before the death's
-			// tail lowers the penalty).
-			flagged := pk && pkCountersOf(t.char).Penalty >= 1
-			setDeathCause(t.char, deathCause{job: job, killerLevel: attacker.Level, byPlayer: true, war: war, cape: cape})
-			res, err := finishKill(ctx, sd, t.char, monsterStrikeOutcome{hp: 0})
-			if err == nil && res.died {
-				out.died = true
-				out.expLost = res.deathExpLost
-				// Left dead at 0, or (-player-dead-state off) respawned: the
-				// HP the push reports either way (MonsterStrikes.leaves_dead).
-				out.hp = res.hp
-				if job {
-					jobKillCredit(ctx, d, attacker, t.owner, true)
-				}
-				if war {
-					guildWarKill(ctx, attacker, t.owner, t.owner.Level, false)
-				}
-				if pk {
-					pkKillCredit(ctx, d, attacker, t.owner, flagged)
-				}
-				// Round 921: the kill in the event feed, by the cause
-				// settled above (events921.go).
-				kind := PvPKillMurder
-				switch {
-				case cape:
-					kind = PvPKillFreePvP
-				case job:
-					kind = PvPKillJob
-				case war:
-					kind = PvPKillWar
-				}
-				victim := t.owner
-				if v, ok := entityOf(d.hub, t.char); ok {
-					victim = v
-				}
-				publishPvPKill(attacker, victim, kind, flagged)
+		if !out.died {
+			out.hp = hp
+			standOnHit(d.hub, t.char, out.total)
+		} else {
+			if job {
+				jobKillCredit(ctx, d, attacker, t.owner, true)
 			}
+			if war {
+				guildWarKill(ctx, attacker, t.owner, t.owner.Level, false)
+			}
+			if pk {
+				pkKillCredit(ctx, d, attacker, t.owner, flagged)
+			}
+			// Round 921: the kill in the event feed, by the cause
+			// settled above (events921.go).
+			kind := PvPKillMurder
+			switch {
+			case cape:
+				kind = PvPKillFreePvP
+			case job:
+				kind = PvPKillJob
+			case war:
+				kind = PvPKillWar
+			}
+			victim := t.owner
+			if v, ok := entityOf(d.hub, t.char); ok {
+				victim = v
+			}
+			publishPvPKill(attacker, victim, kind, flagged)
+
 		}
 	}
 	var flags byte
@@ -767,6 +767,9 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 	}
 	breakHideOnAttack(d.hub, characterID)
 	o := cc.landOpponent(roll.players[0], false, false)
+	if o.dropped {
+		return false, sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: invalidTargetRefusal, MonsterID: int64(t.uid), TargetType: t.kind, HasTargetType: true}).Encode()})
+	}
 	queueHawk(d, attacker, t.hawkTarget(), true, !o.died)
 	wearWeapon(ctx, d.eq, characterID, cc.terms.hits)
 	hp := 0
@@ -877,20 +880,6 @@ type deathCause struct {
 	// cape is cause 2 (round 897): killed by a cape enemy, which costs
 	// nothing (the dispatcher s:0x4e6ec0 runs no penalty for it).
 	cape bool
-}
-
-var deathCauses sync.Map // int64 -> deathCause
-
-// setDeathCause names the cause of the death about to be settled.
-func setDeathCause(victim int64, c deathCause) { deathCauses.Store(victim, c) }
-
-// takeDeathCause is the cause set for victim, if any.
-func takeDeathCause(victim int64) (deathCause, bool) {
-	v, ok := deathCauses.LoadAndDelete(victim)
-	if !ok {
-		return deathCause{}, false
-	}
-	return v.(deathCause), true
 }
 
 // jobDeathPenalty is the cause-1 handler (s:0x4e6820): the job exp falls by
@@ -1106,6 +1095,9 @@ func pvpSkillBlow(ctx context.Context, d combatDeps, sess *gateway.Session, atta
 	}
 	hits := roll.players[0].hits
 	o := cc.landOpponent(roll.players[0], link, true)
+	if o.dropped {
+		return nil, nil, invalidTargetRefusal
+	}
 	queueHawk(d, attacker, t.hawkTarget(), true, !o.died)
 	wearWeapon(ctx, d.eq, characterID, len(hits))
 	if terms.pureDamage > 0 {

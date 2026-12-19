@@ -398,8 +398,11 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 	o := a.o
 	switch {
 	case a.corpse:
-		cosVanish(o)
-		w.remove(o)
+		o.settleMu.Lock()
+		if w.remove(o) {
+			cosVanish(o)
+		}
+		o.settleMu.Unlock()
 		return
 	case a.starve:
 		// HGP 0: slot 219 (INFERRED: the pet is put away, not killed).
@@ -431,7 +434,14 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 		cosSave(ctx, o)
 	}
 	if a.hp >= 0 {
-		sendCOSHP(o, a.hp)
+		o.settleMu.Lock()
+		w.mu.Lock()
+		current := o.liveLocked() && o.rec.HP == a.hp
+		w.mu.Unlock()
+		if current {
+			sendCOSHP(o, a.hp)
+		}
+		o.settleMu.Unlock()
 	}
 	if a.speed > 0 {
 		sendCOSSpeed(o, o.row.WalkSpeed, a.speed)
@@ -473,14 +483,23 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 
 // cosSave writes o's record.
 func cosSave(ctx context.Context, o *cosObj) {
+	o.settleMu.Lock()
+	defer o.settleMu.Unlock()
+	cosSaveLocked(ctx, o)
+}
+
+// Caller holds o.settleMu. A delayed tick must not save a dismissed pet.
+func cosSaveLocked(ctx context.Context, o *cosObj) {
 	d := cosWorld.depsNow()
 	if d.store == nil {
 		return
 	}
 	cosWorld.mu.Lock()
-	rec := o.rec
+	rec, live := o.rec, o.liveLocked()
 	cosWorld.mu.Unlock()
-	_ = d.store.Save(ctx, rec)
+	if live {
+		_ = d.store.Save(ctx, rec)
+	}
 }
 
 // sendCOSMove is the 0xB021 of o's leg to dest, to everyone who holds its

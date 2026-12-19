@@ -291,10 +291,18 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 	if !struck {
 		return false
 	}
-	v.settleShares(func(member world.Entity, amount int) bool {
-		settlePvP(ctx, d, attacker, striker, pcTarget(member), []pvpHit{{damage: amount, independent: true}})
-		return true
+	unpaid := v.settleShares(func(member world.Entity, amount int) bool {
+		return !settlePvP(ctx, d, attacker, striker, pcTarget(member), []pvpHit{{damage: amount, independent: true}}).dropped
 	})
+	// As with a monster blow, an unavailable guard cannot absorb damage.
+	if unpaid > 0 {
+		for i, h := range hits {
+			if !h.blocked {
+				hits[i].damage += unpaid
+				break
+			}
+		}
+	}
 	if v.reflected > 0 && source.uid != 0 {
 		settlePvP(ctx, d, v.owner, uint32(target.char), source, []pvpHit{{damage: v.reflected, independent: true}})
 	}
@@ -375,20 +383,16 @@ func returnToMonster(ctx context.Context, d combatDeps, id, monsterID int64, dam
 // health/death transition without making the monster swing a second time.
 func landSharedMonsterDamage(ctx context.Context, d strikeDeps, m combat.Monster, e world.Entity, amount int) bool {
 	id := e.CharacterID
-	hp, _, err := d.chars.ApplyDamage(ctx, id, amount)
-	if err != nil {
+	out, err := landMonsterBlow(ctx, d, m, id, monsterStrikeOutcome{damage: amount})
+	if err != nil || out.dropped {
 		return false
 	}
-	out := monsterStrikeOutcome{damage: amount, hp: hp}
 	metrics.Damage("player", "monster", amount)
 	markBattle(d.hub, id, time.Now())
-	standOnHit(d.hub, id, amount)
-	if hp == 0 {
-		out, err = finishMonsterKill(ctx, d, m, id, out)
-		if err != nil || out.dropped {
-			return true
-		}
+	if out.died {
 		releaseTargetsOf(id)
+	} else {
+		standOnHit(d.hub, id, amount)
 	}
 	msg := out.message(m.ID, id)
 	msg.StatusTick = true

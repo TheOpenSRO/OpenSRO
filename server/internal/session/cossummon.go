@@ -432,6 +432,23 @@ const (
 
 // releaseCOS takes o out of the world and settles its record.
 func releaseCOS(ctx context.Context, o *cosObj, kind releaseKind) {
+	o.settleMu.Lock()
+	defer o.settleMu.Unlock()
+	cosWorld.mu.Lock()
+	current, dead := cosWorld.byUID[o.uid] == o, o.dead
+	cosWorld.mu.Unlock()
+	if !current || dead {
+		// A corpse has already been saved. Never overwrite a revival.
+		if current && kind == releaseLeave {
+			cosWorld.remove(o)
+		}
+		return
+	}
+	releaseCOSLocked(ctx, o, kind)
+}
+
+// Caller holds o.settleMu. A killed transport reaches this after dropping its bag.
+func releaseCOSLocked(ctx context.Context, o *cosObj, kind releaseKind) {
 	d := cosWorld.depsNow()
 	cosWorld.mu.Lock()
 	ridden := o.ridden

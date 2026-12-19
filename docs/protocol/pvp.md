@@ -498,7 +498,10 @@ target he held in his map without having become pink (INFERRED).
 - summon a ride: 0x1876 MURDERER_CANT_SUMMON_VEHICLE (round 897 READ
   CGItemExpendable::vslot_307 s:0x49bf1a: the summoned row's TypeID4 1; a
   transport, TypeID4 2, is not refused);
-- a growth pet's death costs ×300 / 6 % for a murderer owner (s:0x4d6c80);
+- for a murderer owner's growth pet, the EXP loss factors are ×300 / 6 %
+  on a monster kill and ×100 / 2 % on a player kill (s:0x4d6c80).
+  Other owners use ×100 / 2 % and ×20 / 0.4 % respectively. See
+  `cos.DeathExpLoss` for the level cap and rounding.
 - a resurrection scroll gives a murderer half its EXP back (s:0x49ff20);
 - wear job items: JOBITEM_WEAR_ERR_CHAO is the client's only (round 897: the
   server has no use of 0x18a1; vslot_302's 0x18a3 is the fortress test);
@@ -524,6 +527,12 @@ OPEN: whether guards or NPCs react to murderers (no code path found).
 | **3** | any other player kill (PK) |
 | 1 | a monster kill when the victim's job is hunted |
 | 4 | any other monster kill |
+
+OURS (round 1007). The hit that empties a positive HP pool owns the
+death cause. Concurrent hits wait for the pending HP writes before
+settling a death. They cannot replace the killer by finding zero first.
+When a skill spends the last HP without killing the caster, the next
+damaging hit can still settle the death.
 
 ### 4.2 What each costs (READ dispatcher s:0x4e6ec0, table s:0x4e6f14)
 

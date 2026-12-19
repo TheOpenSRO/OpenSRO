@@ -42,6 +42,10 @@ const cosUIDBase uint32 = 0x7e000000
 
 // cosObj is one COS in the world. Its fields are guarded by cosWorld.mu.
 type cosObj struct {
+	// Take settleMu before cosWorld.mu. Keep one object's damage, release
+	// and record writes ordered without holding the registry across I/O.
+	settleMu sync.Mutex
+
 	uid    uint32
 	owner  int64 // character id
 	rec    cos.Record
@@ -81,6 +85,11 @@ type cosObj struct {
 	slot      int
 	hasSlot   bool
 	runSpeed  float64
+}
+
+// liveLocked also rejects a delayed hit or reward after dismissal.
+func (o *cosObj) liveLocked() bool {
+	return cosWorld.byUID[o.uid] == o && !o.dead && o.rec.HP > 0
 }
 
 // at is where o stands at now.

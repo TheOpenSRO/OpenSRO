@@ -74,13 +74,13 @@ func TestCureRule(t *testing.T) {
 // TestLfstDamage: the drain's level penalty and its cap at the HP left.
 func TestLfstDamage(t *testing.T) {
 	c := &castContext{level: 10, row: &refdata.Skill{ParamWords: words(0, run("lfst", 200))}}
-	if d, ok := c.lfstDamage(combat.Monster{Level: 10, HP: 1000}, 0, 100); !ok || d != 200 {
+	if d, ok := c.drainDamage(10, 1000, 100); !ok || d != 200 {
 		t.Fatalf("%d %v", d, ok)
 	}
-	if d, _ := c.lfstDamage(combat.Monster{Level: 14, HP: 1000}, 0, 100); d != 180 {
+	if d, _ := c.drainDamage(14, 1000, 100); d != 180 {
 		t.Fatalf("4 levels over: %d", d)
 	}
-	if d, _ := c.lfstDamage(combat.Monster{Level: 10, HP: 150}, 0, 100); d != 150 {
+	if d, _ := c.drainDamage(10, 150, 100); d != 150 {
 		t.Fatalf("capped: %d", d)
 	}
 }
