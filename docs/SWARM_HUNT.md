@@ -96,6 +96,20 @@ gone: about a tenth of the server's CPU at 1,000 hunters, and it grew with the s
 crowd. Answer times and the highest step held are the same for both builds, because something
 larger limits both (next section).
 
+### The server on a machine of its own
+
+v0.1.767 on a 10-core Apple M4 with its Postgres, behind the connection filter, the bots on another
+machine over the local network. 120 s a step, levels 1-100, nobody else online. No probe ran here.
+
+| bots | in world | server CPU (cores) | heap MB | packets out /s | SQL statements /s | SQL avg ms | kills /bot/min | sessions the server closed | bot drops | potion pass avg ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 50 | 50 | 0.28 | 370 | 760 | 1,004 | 0.22 | 3.57 | 0 | 0 | 18 |
+| 200 | 200 | 0.60 | 514 | 8,830 | 4,153 | 0.21 | 3.62 | 0 | 0 | 47 |
+| 500 | 500 | 0.95 | 583 | 49,700 | 10,008 | 0.24 | 3.42 | 0 | 0 | 92 |
+
+Logins took 8-14 ms at the median and 59 ms at the worst. The same growth of the packets shows:
+ten times the bots, sixty-five times the packets.
+
 ## The limit, and why
 
 Both builds are comfortable to 500 bots, hold 1,000, and fail at 2,000 (the probe's median answer
