@@ -526,16 +526,11 @@ func (s *statusRuntime) addHeld(insistent map[int64]struct{}, hasBrain func(id i
 	knocks.Unlock()
 }
 
-// cursedDefence is a character's flat defence after the states on it (round
+// cursedDefenceExact is a character's flat defence after the states on it (round
 // 875): bleeding's flat cut (Holder.DefenceCut, both defences), then a decay
 // (physical) or a weakness (magical) takes its value[3] off -- but never more
 // than 70 % of the defence there is (round 880, statuseffect.CurseCutOf).
-func (s *statusRuntime) cursedDefence(characterID int64, def int, magical bool) int {
-	return int(s.cursedDefenceExact(characterID, float64(def), magical))
-}
-
-// cursedDefenceExact is cursedDefence on the unrounded defence a blow takes
-// off (round 880). The curse's size is worked from the truncated defence, as
+// The curse's size is worked from the truncated defence, as
 // the applier's is (s:0x4a51ce, statuseffect.CurseCutOf), and comes off the
 // float.
 //

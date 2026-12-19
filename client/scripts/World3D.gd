@@ -1833,7 +1833,14 @@ var _ground_items: GroundItems = null
 ## Round 893: a kill's drops waiting for the killing blow (DropHold).
 var _drop_hold := DropHold.new()
 ## A ground item we clicked but were too far from: picked again on arrival.
-var _pending_pickup_id := -1
+var _pending_pickup_id := -1:
+	set(value):
+		_pending_pickup_id = value
+		_pickup_inflight = false
+		_pickup_inflight_since_ms = -1
+		_pickup_arrived = false
+## A short walk can end before the first range verdict arrives.
+var _pickup_arrived := false
 ## True between sending a pick-up and its reply. Without it the walk-arrival
 ## branch can send a duplicate request for an id the server has already
 ## granted, and the duplicate comes back as a refusal.
@@ -8203,6 +8210,7 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 		# Round 795: the COS in view start over (the server sends its own
 		# again with their 0x30C8; the mount is found again by its uid).
 		_cos_clear()
+		_pending_pickup_id = -1
 		# A zone change or a teleport lets go of the icon on the cursor
 		# (round 652's review; OURS -- retail's handling is not read).
 		if _hud_panels != null:
@@ -18957,12 +18965,20 @@ func _end_blocked_click_walk(graph: NavGraph, step: NavGraph.StepResult) -> void
 ## A walk up to a ground item we were too far from is over: ask again from
 ## where it ended; the server is the judge of the 10 units.
 func _ask_pickup_after_walk() -> void:
-	if _pending_pickup_id != -1 and not _pickup_inflight and NetClient.is_connected_to_server():
-		_pickup_inflight = true
-		# Round 749: where the walk ended goes first, so the server measures
-		# the 10 units from there (a wall that stopped it short).
-		_flush_position()
-		NetClient.pick_up(NetClient.current_character_name, _pending_pickup_id)
+	if _pending_pickup_id == -1:
+		return
+	if _pickup_inflight:
+		_pickup_arrived = true
+		return
+	_pickup_arrived = false
+	if not NetClient.is_connected_to_server():
+		_pending_pickup_id = -1
+		return
+	_pickup_inflight = true
+	_pickup_inflight_since_ms = Time.get_ticks_msec()
+	# Round 749: send the final position before the one arrival attempt.
+	_flush_position()
+	NetClient.pick_up(NetClient.current_character_name, _pending_pickup_id)
 
 ## When a blocked approach was last logged (it is re-issued every tick).
 var _approach_block_logged_ms := -100000
@@ -34784,6 +34800,8 @@ func _on_ground_item_list_result(items: Array, error: String) -> void:
 		items = items.filter(func(it) -> bool: return not _drop_hold.is_held((it as GroundItemsNet.Snapshot).id))
 	_ground_items.apply_list(items)
 	_pet_pickup.reconcile(_ground_items)
+	if _pending_pickup_id != -1 and not _ground_items.has(_pending_pickup_id):
+		_pending_pickup_id = -1
 	print("World3D: %d item(s) on the ground in this zone (%d with no ground under them yet)" % [
 		_ground_items.count(), _ground_items.pending_count()])
 
@@ -34914,10 +34932,19 @@ func _on_ground_item_owner_released(ground_id: int) -> void:
 ## arrival branch of the movement code asks again); anything else ends it.
 ## A success refreshes what changed hands: the bag, or the gold on the stats.
 func _on_pick_up_result(result: GroundItemsNet.PickUpResult) -> void:
-	_pickup_inflight = false
+	# The pet's gold and owner-bag deliveries use this same message. Always
+	# credit them below, but only the matching order can finish our walk.
+	if result.ground_id == _pending_pickup_id:
+		_pickup_inflight = false
+		if result.code != GroundItemsNet.ERR_TOO_FAR:
+			_pending_pickup_id = -1
+		elif _pickup_arrived:
+			_ask_pickup_after_walk()
+		elif not _has_move_target:
+			# A blocked or completed arrival gets no further retries.
+			_pending_pickup_id = -1
 	match result.code:
 		0:
-			_pending_pickup_id = -1
 			# The item's own name in the chat line, never its id (a name the
 			# table cannot give falls to the code name, see _item_label_for_line).
 			var what: String
@@ -34951,10 +34978,8 @@ func _on_pick_up_result(result: GroundItemsNet.PickUpResult) -> void:
 		GroundItemsNet.ERR_REFUSED:
 			# Round 862: held by a return scroll's cast -- no line (MEASURED:
 			# the pick-up is refused and nothing is shown).
-			_pending_pickup_id = -1
 			print("World3D: pick of ground item %d refused (0x4004, shown nowhere)" % result.ground_id)
 		_:
-			_pending_pickup_id = -1
 			print("World3D: cannot pick up ground item %d (server code 0x%x)" % [result.ground_id, result.code])
 			# ...and SAY so. A refusal used to go to the log file only, so a
 			# player saw the item stay on the ground with no reason given and
@@ -38792,11 +38817,8 @@ func _show_bodies(bodies: Dictionary, shown: bool, others: bool = false) -> int:
 ## player, in 3-D, as 0x9e18f0 searches (read); then this client's pick path
 ## (_pick_up_ground_item): a walk into the server's 10-unit reach and its
 ## pick request. Retail sends 0x7074 [01 02 01 <uid>] and leaves the approach
-## to its server (inferred: the G path has no movement code); this server
-## does not walk players. Retail's own refusals before sending (the item
-## already taken, +0x258 == -1; client state 10; a UI lock; an owner that is
-## neither the player nor a party member, 0x1812) are not all made here: the
-## server makes the owner one and answers with the same 0x1812 line.
+## to its server (inferred: the G path has no movement code). Skip known
+## ownership refusals during selection. The server still decides each pick.
 func _key_pick_up_nearest() -> String:
 	if _player_dead:
 		return "dead: nothing picked"
@@ -38805,7 +38827,7 @@ func _key_pick_up_nearest() -> String:
 	if _pickup_inflight and _pickup_inflight_since_ms >= 0 \
 			and Time.get_ticks_msec() - _pickup_inflight_since_ms < PICKUP_PENDING_MS:
 		return "a pick is still pending"
-	var ground_id := _ground_items.nearest_within(player.global_position, PICKUP_SEARCH_RADIUS)
+	var ground_id := _ground_items.nearest_within(player.global_position, PICKUP_SEARCH_RADIUS, _pickup_owner_allows)
 	# Round 826 (READ, 0x793d1f): after the search, G does nothing while the
 	# player is in state 10 (`[player+0x65c] >> 10 & 1`) -- one item a clip.
 	if _player_pickup_clip != null:
@@ -44321,6 +44343,26 @@ func _cos_pick_scan() -> void:
 		if best >= 0:
 			NetClient.send_cos_pick(int(uid), best)
 
+## A reservation belongs to its owner and, for shareable drops, their
+## party. A masked owner (-1) is reserved until the release event.
+func _pickup_owner_allows(snap: GroundItemsNet.Snapshot) -> bool:
+	if snap.owner_id == 0:
+		return true
+	if snap.owner_id < 0:
+		return false
+	if snap.owner_id == _own_id():
+		return true
+	var party = NetClient.party
+	if party == null or not party.in_party or party.member(snap.owner_id) == null:
+		return false
+	# Same bound quest items and exemption as grounditem.OwnerOnlyPick.
+	var row: ItemTableReader.Item = _item_rows.get(snap.item_id)
+	if row == null:
+		return true
+	var types := row.type_ids
+	return not (types.size() >= 3 and types[0] == 3 and types[1] == 3 and types[2] == 9
+		and row.code_name != "" and not row.code_name.begins_with("ITEM_QNO_RM_ARCHEMY"))
+
 ## Whether the grab settings take snap (c:0x8af7f0).
 func _cos_pick_wants(snap: GroundItemsNet.Snapshot, opt: int) -> bool:
 	var t := PackedInt32Array()
@@ -44330,12 +44372,10 @@ func _cos_pick_wants(snap: GroundItemsNet.Snapshot, opt: int) -> bool:
 	# Trade goods are never listed (c:0x8af420).
 	if t.size() >= 3 and t[0] == 3 and t[1] == 3 and t[2] == 8:
 		return false
-	if (opt & CosNet.PICK_ALL) == 0:
-		var own := _own_id()
-		var mine := snap.owner_id != 0 and own >= 0 and (snap.owner_id == own or \
-			(NetClient.party != null and NetClient.party.in_party and NetClient.party.member(snap.owner_id) != null))
-		if not mine:
-			return false
+	if snap.owner_id == 0 and (opt & CosNet.PICK_ALL) == 0:
+		return false
+	if not _pickup_owner_allows(snap):
+		return false
 	if snap.gold:
 		return (opt & CosNet.PICK_GOLD) != 0
 	if t.size() >= 2 and t[0] == 3 and t[1] == 1:

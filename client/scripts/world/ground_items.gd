@@ -106,12 +106,12 @@ func position_of(ground_id: int) -> Vector3:
 ## The id of the item nearest to pos strictly closer than `radius`, in 3-D,
 ## or -1: G's search (0x9e18f0 keeps an item when `50 > dist` and the
 ## running minimum makes the nearest win, read; World3D passes the 50.0).
-func nearest_within(pos: Vector3, radius: float) -> int:
+func nearest_within(pos: Vector3, radius: float, eligible := Callable()) -> int:
 	var best := -1
 	var best_d := radius
 	for id in _nodes:
 		var d: float = (_nodes[id] as Node3D).global_position.distance_to(pos)
-		if d < best_d:
+		if d < best_d and (not eligible.is_valid() or eligible.call(_items[id])):
 			best_d = d
 			best = id
 	return best

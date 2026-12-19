@@ -218,11 +218,6 @@ func weaponBounds(lo, loHi, hi, hiHi, inc float64, inst Instance, group int) (fl
 	return lo + plus, hi + plus
 }
 
-func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackType) (min, max int) {
-	lo, hi := WeaponRangeExact(item, inst, str, intel, atk)
-	return int(lo), int(hi)
-}
-
 // WeaponRangeExact supplies the unrounded params 13..16. A measured
 // reinforced maximum of 74.689 displays as 74. A 6096.541 maximum
 // displays as 6096 but can yield a larger hit than a roll capped at 6096.

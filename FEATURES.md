@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.760** and changes on `dev`, updated 2026-12-18.
+Client **v0.1.761** and changes on `dev`, updated 2026-12-18.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -190,7 +190,7 @@ Equip, enhance and customize your gear.
 | Equipment and paper doll | ✅ Supported | Try on equipment in a live 3D preview. Other players see changes immediately. |
 | Item requirements | ✅ Supported | Unmet level, race, gender and mastery requirements appear in red. |
 | Item tooltips | ✅ Supported | Compare base stats, enhancements, blue options, durability and requirements. |
-| Pick up drops | ✅ Supported | Click dropped items or gold to collect them. |
+| Pick up drops | ✅ Supported | Click a drop or press G to collect the nearest available item or gold. |
 | Drop items on the ground | ✅ Supported | Confirm before dropping an item from your bag. |
 | Durability and broken items | ✅ Supported | Broken gear loses its bonuses until repaired. |
 | Alchemy +N (elixirs) | ✅ Supported | Enhance gear with elixirs and lucky powder. Failed attempts can destroy it. |
@@ -311,7 +311,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Drag to hotbar | ✅ Supported | Drag skills, actions and items onto a bar, then swap or clear slots. |
 | Additional quick slot bars | ✅ Supported | Move, rotate, collapse or make extra bars transparent. Use Space or Alt with number keys. |
 | Saved hotbar | 🟡 Partial | Each character’s layout is saved on this PC only. |
-| Character window | ✅ Supported | Review combat stats and spend points on Strength or Intelligence. |
+| Character window | ✅ Supported | See how buffs change your combat stats and spend points on Strength or Intelligence. |
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Track remaining time and right-click to cancel eligible buffs. |
 | Target window with buffs | ✅ Supported | Target's HP, rank and buff/debuff icons |

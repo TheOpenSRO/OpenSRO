@@ -7483,6 +7483,37 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1001 — Berserk portrait, pickup orders and character stats
+
+**Portrait.** READ in the mini info layout, the 220×80 glow uses a
+fraction of a 256×128 sheet. Changing the title replaced the cropped
+texture with the full sheet. Keep the layout's crop for both colors.
+The 48×48 face overlay still uses the whole image.
+
+**Pickup.** A pet delivering gold to the player uses the same reply
+as a manual pickup. Only the matching ground ID can complete the
+pending walk. A late range refusal and an early arrival now trigger
+the same single follow-up as the reverse order. A blocked follow-up
+ends the request. G and pickup pets skip reserved items, including
+bound quest drops, while keeping party and ownership release rules.
+The server checks the active character and zone inside the current
+world. No change to party loot distribution.
+
+**Stats.** Send weapon bounds and attack rating with the same buffs
+as the damage roll. Apply defense modifiers before truncating. In a
+fixed-gear test, physical attack moves from 100 to 115, magical attack
+from 30 to 37, attack rating from 35 to 55 and magical defense from
+11 to 14. All four return to their base values on removal.
+
+Performance against 4bbf132c at 1280×720, Forward+, one 30,000-frame
+run per build and site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.18 → 1.00 | 8388 → 8486 | 2695 → 2686 | 5 → 4 |
+| Reeds | 0.88 → 0.89 | 6024 → 6017 | 1467 → 1439 | 2 → 2 |
+| Region crossing | 1.09 → 1.09 | 8943 → 8729 | 2773 → 2662 | 5 → 5 |
+
 ## One-thousandth round — pickup pets and combat precision
 
 **Pickup range.** The client checked the distance from a pet standing

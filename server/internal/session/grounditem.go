@@ -536,17 +536,15 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 			reply := func(r *PickUpResult) error {
 				return sess.Send(&proto.Packet{Opcode: OpPickUpResult, Data: r.Encode()})
 			}
+			// Use the character actually present in this world. Another
+			// character on the account cannot act through this position.
 			characterID, errStr := resolveCharacterID(ctx, sess, chars, req.CharacterName)
-			if errStr != "" {
-				return reply(&PickUpResult{Code: grounditem.ErrCannotPick, GroundItemID: req.GroundItemID})
-			}
-			// Round 832: retail's pick-up is a 0x7074 kind-2 action, and Push
-			// drops a running trace for it, silently (trace.go).
-			dropTraceFor(characterID)
 			entity, ok := hub.EntityBySession(sess.ID())
-			if !ok || ground == nil || inv == nil {
+			if errStr != "" || !ok || entity.CharacterID != characterID || ground == nil || inv == nil {
 				return reply(&PickUpResult{Code: grounditem.ErrCannotPick, GroundItemID: req.GroundItemID})
 			}
+			// A pick-up takes the place of a running trace (round 832).
+			dropTraceFor(characterID)
 			// A dead character picks nothing up (round 549, deadstate.go).
 			// OWN DESIGN, disclosed: the retail pick-up handler (dispatch
 			// 0x034, a vtable thunk through slot 0x608) was not read for a
@@ -562,9 +560,9 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 			// mismatch. The rule in internal/grounditem stays the engine's;
 			// this call site feeds it the item's own y until the server has
 			// terrain heights of its own.
-			var probe grounditem.Item
-			if cur, ok := ground.Get(req.GroundItemID); ok {
-				probe = cur
+			probe, found := ground.Get(req.GroundItemID)
+			if !found || probe.Zone != entity.Zone {
+				return reply(&PickUpResult{Code: grounditem.ErrNotThere, GroundItemID: req.GroundItemID})
 			}
 			it, code := ground.PickCheck(req.GroundItemID, characterID,
 				float32(entity.Pos.X), probe.Y, float32(entity.Pos.Z), samePartyFunc(parties))

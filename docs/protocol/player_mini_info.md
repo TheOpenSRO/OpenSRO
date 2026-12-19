@@ -145,6 +145,9 @@ A left press anywhere else on the block is `vslot_030` (0x007b4be0), selecting t
 - **Hwan level art**, `FUN_007b5f40` (READ): when the byte at `player+0x764` is not 0 the orbs,
   flames, button, face and glow swap to `pmi_jahwan_02*.ddj` (blue). INFERRED: that byte is
   `_CHAR.HwanLevel` -- its setter 0x009ca930 builds the Hwan title through `hwanleveldata`.
+  READ in the mini info layout, the face uses the whole 48×48 image. The glow spans
+  220×80 at (−4, −3). Its bottom-right UV is (0.859375, 0.625), so it samples only
+  the top-left 220×80 of the 256×128 sheet. Both families keep that crop when swapped.
 - The server's berserk lasts 60 s (`internal/berserk.Duration`, recovered from the server
   binary); the client's 60 s display base agrees with it.
 

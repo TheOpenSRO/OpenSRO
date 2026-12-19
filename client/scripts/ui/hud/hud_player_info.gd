@@ -391,15 +391,25 @@ func set_berserk_title(level: int) -> void:
 		var rect := _burn_rect(slot)
 		if rect != null and rect.texture is AtlasTexture:
 			(rect.texture as AtlasTexture).atlas = art["_burn"]
-	if _hwan_face is TextureRect:
-		(_hwan_face as TextureRect).texture = art["_face"]
-	if _hwan_glow is TextureRect:
-		(_hwan_glow as TextureRect).texture = art["_glow"]
+	_swap_berserk_overlay(_hwan_face, art["_face"])
+	_swap_berserk_overlay(_hwan_glow, art["_glow"])
 	if _btn_jahwan is TextureButton:
 		var button := _btn_jahwan as TextureButton
 		button.texture_normal = art["_button"]
 		button.texture_hover = art["_button_focus"]
 		button.texture_pressed = art["_button_press"]
+
+# UiBuilder makes a separate AtlasTexture for each cropped control. Keep
+# its layout UVs when swapping families. The glow uses only 220x80 of
+# its 256x128 sheet, while the face uses the whole texture.
+static func _swap_berserk_overlay(overlay: CanvasItem, art: Texture2D) -> void:
+	var rect := overlay as TextureRect
+	if rect == null:
+		return
+	if rect.texture is AtlasTexture:
+		(rect.texture as AtlasTexture).atlas = art
+	else:
+		rect.texture = art
 
 func _setup_hwan(root: Control) -> void:
 	_blue_berserk = false

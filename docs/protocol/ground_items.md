@@ -374,6 +374,13 @@ range to 10.0 (`0xb45b44`), `MoveTowardObject` while beyond it, stops
 (`0x4ad780` -> `0x4b03f0`) once inside, then posts the 0x7034 pick. OpenSRO's
 client walks itself (the arrival asks again, `_ask_pickup_after_walk`).
 
+OURS (round 1001). G skips known ownership refusals while finding the
+nearest drop. A pet delivery to the owner can also send `OpPickUpResult`.
+Only a result for the current ground ID can finish the manual order.
+When the walk ends before the first reply, wait for it and retry once
+only if it says the original position was too far away. The server
+checks the active character, world and zone before granting the drop.
+
 The client (`sro_client.exe`): `FUN_008a78b0`, registered for 0x3036 at
 `0x87065b`, reads the id and the byte, finds the object (`0x9c3220`), skips it
 when `FUN_009ce930` answers non-zero (its `+0x2ac`: a ridden transport,

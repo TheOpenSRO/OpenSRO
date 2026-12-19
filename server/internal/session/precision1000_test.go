@@ -41,7 +41,7 @@ func TestShieldReinforcement1000(t *testing.T) {
 func TestWeaponPrecision1000(t *testing.T) {
 	w := &refdata.Item{PhysAttackMin: 2354, PhysAttackMax: 2878, PlusIncPhysAtk: 73.8, ReinforcePhysMin: 3581, ReinforcePhysMax: 4377}
 	inst := combat.Instance{Tracked: true, Plus: 12}
-	a, b := combat.WeaponRange(w, inst, 533, 206, combat.AttackPhysical)
+	a, b := panelWeaponRange(0, w, inst, 533, 206, combat.AttackPhysical)
 	if a != 5148 || b != 6096 {
 		t.Fatalf("panel bounds %d..%d", a, b)
 	}
@@ -56,7 +56,7 @@ func TestWeaponPrecision1000(t *testing.T) {
 	if got.Damage != 15608 {
 		t.Errorf("maximum damage %+v", got)
 	}
-	_, m := combat.WeaponRange(&refdata.Item{MagAttackMax: 28, ReinforceMagMax: 591}, combat.NoInstance, 79, 79, combat.AttackMagical)
+	_, m := panelWeaponRange(0, &refdata.Item{MagAttackMax: 28, ReinforceMagMax: 591}, combat.NoInstance, 79, 79, combat.AttackMagical)
 	if m != 74 {
 		t.Errorf("magical panel %d", m)
 	}

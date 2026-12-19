@@ -429,6 +429,9 @@ transform (ICharactor::FUN_009d05d0), plays the rider's "cart" group (0 `cart_st
   the pet there, takes it within 10.0 (gives up past 1000.0) and routes it: gold to the owner's purse,
   a quest, untradeable or undroppable item to the owner's bag, anything else to the pet's bag (0x18b4
   full, 0x18b5 the owner's full).
+- OURS (round 1001). Even with 0x40, skip a known reservation for another
+  player until it releases. Honor party access and the bound quest item
+  exclusion. With 0x40 off, public loot remains excluded.
 - OURS (round 1000). The client uses horizontal distance for the 500-unit scan. A monster
   drop can report zero height on elevated terrain. The server checks the pet's approach,
   world, ownership, storage and item eligibility. Travel invalidates the old request even

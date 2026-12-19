@@ -65,9 +65,9 @@ periodic effect.
 | 5 / 6 | `defenderArmor` / `defenderMagicArmor` |
 | 9 | `defenderParryRate` |
 | 10 + 136 | `defenderBlock` (`buffedBlock`; a monster's blow is physical: p136) |
-| 11 | the attack rate in `attackerDamageOf` |
+| 11 | `attackRateStat` for combat and both character panels |
 | 12 | `attackerCritical` |
-| 13..16 | the weapon's bounds in `attackerDamageOf` (`buffedWeaponRange`) |
+| 13..16 | `effectiveWeaponRange` for combat and both character panels |
 | 33 | `equippedWeaponRange` |
 | 1, 2, 3, 4, 57 | `character.BonusOf` (a live, uncached part: `buffBonus`) |
 | 128..131, 178/179 | a skill's hits (`applyBuffDamage`, skillhit.go) |

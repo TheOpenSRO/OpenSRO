@@ -130,6 +130,23 @@ func TestGroundDropAndPickUpFlow(t *testing.T) {
 		t.Fatalf("enter world failed: err=%v result=%+v", err, ewr)
 	}
 
+	// The same coordinates in a different zone are not in reach.
+	other := ground.Drop("elsewhere", grounditem.GoldItemID, 10, true, 0, 0, 0, c.ID)
+	wrong, err := DecodePickUpResult(send(OpPickUp, (&PickUpRequest{CharacterName: c.Name, GroundItemID: other.ID}).Encode()).Data)
+	if err != nil || wrong.Code != grounditem.ErrNotThere || wrong.GroundItemID != other.ID {
+		t.Fatalf("different zone: %+v, %v", wrong, err)
+	}
+	if _, ok := ground.Get(other.ID); !ok {
+		t.Fatal("different zone lost its drop")
+	}
+	if _, err := chars.Create(ctx, 1, "Aster"); err != nil {
+		t.Fatal(err)
+	}
+	wrong, err = DecodePickUpResult(send(OpPickUp, (&PickUpRequest{CharacterName: "Aster", GroundItemID: other.ID}).Encode()).Data)
+	if err != nil || wrong.Code != grounditem.ErrCannotPick {
+		t.Fatalf("other character: %+v, %v", wrong, err)
+	}
+
 	// Walk into reach for the kill. The first swing is gated by the same
 	// reach test the keep-up repeats use (playtest 2026-09-20, item 2), so a
 	// character standing 50 units off can no longer hit anything -- which is

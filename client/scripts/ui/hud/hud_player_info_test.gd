@@ -51,16 +51,21 @@ func _layout() -> String:
 	body += _control("GDR_PMI_TXT_ID", "CIFStatic", "71,4,93,15")
 	body += _control("GDR_PMI_GAUGE_MP", "CIFGauge", "79,41,124,12")
 	body += _control("GDR_PMI_GAUGE_HP", "CIFGauge", "79,25,124,12")
-	body += _control("GDR_PMI_HWAN_EFF_GLOW", "CIFStatic", "-4,-3,220,80")
+	body += _control("GDR_PMI_HWAN_EFF_GLOW", "CIFStatic", "-4,-3,220,80", HudPlayerInfo.BERSERK_ART + "_glow.ddj")
 	return "Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n" + body + "}\n"
 
 func _builder() -> UiBuilder:
 	var builder := UiBuilder.new(null, null)
 	var cache: Dictionary = builder.get("_layout_cache")
 	cache["resinfo\\ifplayerminiinfo.txt"] = UiLayoutParser.parse(_layout())
+	cache[HudPlayerInfo.LAYOUT_PATH].get_section().control_by_name["GDR_PMI_HWAN_EFF_GLOW"].uv_rb = Vector2(0.859375, 0.625)
 	for family in ["", "_02"]:
 		for suffix in ["", "_burn", "_face", "_glow", "_button", "_button_focus", "_button_press"]:
-			builder._texture_cache[HudPlayerInfo.BERSERK_ART + family + suffix + ".ddj"] = GradientTexture2D.new()
+			var tex := GradientTexture2D.new()
+			if suffix == "_glow":
+				tex.width = 256
+				tex.height = 128
+			builder._texture_cache[HudPlayerInfo.BERSERK_ART + family + suffix + ".ddj"] = tex
 	return builder
 
 func _visible(pmi: Node, control_name: String) -> bool:
@@ -133,9 +138,15 @@ func _initialize() -> void:
 
 	var art := HudPlayerInfo.BERSERK_ART
 	pmi.set_berserk_title(1)
+	_check(pmi._hwan_glow.texture is AtlasTexture and pmi._hwan_glow.texture.region == Rect2(0, 0, 220, 80)
+		and pmi._hwan_glow.texture.atlas == pmi._builder.load_texture(art + "_02_glow.ddj"),
+		"the blue glow keeps its authored crop after the title changes")
 	_check(pmi.hwan_ready() and pmi._circles[0].texture == pmi._builder.load_texture(art + "_02.ddj")
 		and pmi._btn_jahwan.texture_normal == pmi._builder.load_texture(art + "_02_button.ddj"), "a title swaps the gauge without losing charges")
 	pmi.set_berserk_title(0)
+	_check(pmi._hwan_glow.texture is AtlasTexture and pmi._hwan_glow.texture.region == Rect2(0, 0, 220, 80)
+		and pmi._hwan_glow.texture.atlas == pmi._builder.load_texture(art + "_glow.ddj"),
+		"the red glow keeps its authored crop after the title changes")
 	_check(pmi.hwan_ready() and pmi._circles[4].texture == pmi._builder.load_texture(art + ".ddj"), "removing the title restores red")
 
 	# --- The ready circle's click is the berserk request.

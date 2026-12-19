@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
@@ -35,7 +34,7 @@ const (
 // has rows this server can state and rows it cannot. Stated: level, exp and
 // exp-to-next (the real leveldata curve), Str/Int and the unspent stat points,
 // HP/MaxHP and MP/MaxMP (the game's own formulas), the physical and magical
-// attack RANGES (combat.WeaponRange, the engine's own parameter graph), and
+// attack RANGES (combat.WeaponRangeExact, the engine's own parameter graph), and
 // the two defence sums combat already fights with. Physical/magical BALANCE
 // needs no field: the client computes it from Str/Int and the level (round
 // 629 read the formula in both CIFPlayerInfo and CIFPlayerMiniInfo). HIT RATE
@@ -52,7 +51,7 @@ type CharacterStatsResult struct {
 	HP    int32
 	MaxHP int32
 
-	// PhysAttack is the equipped weapon's PhysAttackMax, or the unarmed
+	// PhysAttack is the buffed upper physical bound, or the unarmed
 	// damage when nothing is equipped. PhysDefense sums each worn armour
 	// piece's physical defence through its instance's variance.
 	PhysAttack  int32
@@ -83,7 +82,7 @@ type CharacterStatsResult struct {
 
 	// The attack ROWS are ranges, as the client's own "%d ~ %d" draws them:
 	// PhysAttackMin..PhysAttack and MagAttackMin..MagAttackMax, both from
-	// combat.WeaponRange -- the weapon's columns plus the Str (physical) or
+	// effectiveWeaponRange -- the buffed bounds with the Str (physical) or
 	// Int (magical) reinforce term the engine's parameter graph assigns.
 	// Unarmed: the physical pair is the unarmed damage, the magical pair 0.
 	// MagDefense is the worn armour's magic defence exactly as PhysDefense
@@ -106,9 +105,8 @@ type CharacterStatsResult struct {
 	// stats block both windows draw), built by CGObjPC::vslot_334 (0x4ebe30)
 	// from params 11 and 9. They are the numbers combat already places blows
 	// with: combat.CharacterRate(level, the worn weapon instance's attack
-	// rate) and CharacterRate(level, defenderParryRate), rounded
-	// (characterRates, which also discloses what retail adds and this does
-	// not: buffs, masteries and the per-plus increments).
+	// rate) and CharacterRate(level, defenderParryRate), truncated after
+	// buffs and status effects.
 	HitRate   int32
 	ParryRate int32
 
@@ -227,9 +225,15 @@ func DecodeSpendStatPointsRequest(data []byte) (*SpendStatPointsRequest, error) 
 	return &SpendStatPointsRequest{Name: fields[0], Str: rest[0], Int: rest[1]}, nil
 }
 
+// panelWeaponRange truncates only after the last weapon modifier.
+func panelWeaponRange(id int64, item *refdata.Item, inst combat.Instance, str, intel int, atk combat.AttackType) (int, int) {
+	lo, hi := effectiveWeaponRange(id, item, inst, str, intel, atk)
+	return int(lo), int(hi)
+}
+
 // weaponRanges is what the character panel's two attack rows show: the
 // physical and magical damage ranges of the equipped weapon for this
-// character, through the same combat.WeaponRange a real blow uses. With no
+// character, through the same effectiveWeaponRange a real blow uses. With no
 // weapon (or one nobody has stats for) the physical pair is the unarmed
 // damage and the magical pair is zero -- exactly what a swing would do.
 func weaponRanges(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup) (pMin, pMax, mMin, mMax int, err error) {
@@ -253,8 +257,9 @@ func weaponRanges(ctx context.Context, characterID int64, str, intel int, eq equ
 		if err != nil {
 			return 0, 0, 0, 0, fmt.Errorf("looking up weapon stats: %w", err)
 		}
-		pMin, pMax = combat.WeaponRange(item, weaponInstance(e), str, intel, combat.AttackPhysical)
-		mMin, mMax = combat.WeaponRange(item, weaponInstance(e), str, intel, combat.AttackMagical)
+		inst := weaponInstance(e)
+		pMin, pMax = panelWeaponRange(characterID, item, inst, str, intel, combat.AttackPhysical)
+		mMin, mMax = panelWeaponRange(characterID, item, inst, str, intel, combat.AttackMagical)
 		return pMin, pMax, mMin, mMax, nil
 	}
 	return unarmedDamage, unarmedDamage, 0, 0, nil
@@ -269,12 +274,8 @@ func weaponRanges(ctx context.Context, characterID int64, str, intel int, eq equ
 // Round 875: intel is the wearer's total Intellect, scaled by the body
 // armour's MDInt (armourReinforce).
 func defenderMagicArmor(ctx context.Context, characterID int64, intel int, eq equipment.Store, items combat.ItemLookup) (int, error) {
-	v, err := defenderDefence(ctx, characterID, eq, items, func(it *refdata.Item) (float64, float64, float64) {
-		return it.MagDefenseMin, it.MagDefenseMax, it.PlusIncMagDef
-	}, durability.ArmourMagDefenseGroup, durability.ShieldMagDefenseGroup, intel, true)
-	// Round 785: the buffs' param-6 entries (buffstats.go).
-	// Round 875: then the states that cut it (statusRuntime.cursedDefence).
-	return statusFX.cursedDefence(characterID, buffStatInt(characterID, buff.ParamMagDefFlat, v), true), err
+	v, err := defenderMagicArmorExact(ctx, characterID, intel, eq, items)
+	return int(v), err
 }
 
 // characterRates is the character's attack rate and parry rate as combat uses
@@ -282,16 +283,7 @@ func defenderMagicArmor(ctx context.Context, characterID int64, intel int, eq eq
 // level plus the worn weapon's own attack rate (combat.WeaponAttackRate: the
 // instance's variance group 3, param 11's item term), and the same over the
 // body armour's parry (defenderParryRate: each piece's variance group 5,
-// param 9's), each rounded for the panel's "%d". An unarmed character's
-// weapon term is 0, which CharacterRate takes as it is; so is a BROKEN
-// weapon's, as combat swings it bare-fisted (attackerDamageOf) and the
-// publisher zeroes a broken item's params.
-//
-// DISCLOSED, what retail adds and this does not: params 11 and 9 also take
-// buffs and masteries, which OpenSRO's params carry no term for here, so a
-// buffed character reads lower than on a retail panel. Each item's per-plus
-// increment (columns 115 and 70) and its 'hr' / 'er' option do count since
-// round 769 (combat.WeaponAttackRate, armourParry).
+// param 9's). Apply buffs and status effects before truncating.
 func characterRates(ctx context.Context, level int, characterID int64, eq equipment.Store, items combat.ItemLookup) (hit, parry int, err error) {
 	equipped, err := countedWorn(ctx, eq, characterID)
 	if err != nil {
@@ -316,10 +308,7 @@ func characterRates(ctx context.Context, level int, characterID int64, eq equipm
 	}
 	// Truncated, not rounded (round 875, MEASURED: a parry of 617.6 and an
 	// attack rate of 524.8 read 617 and 524 on the character window).
-	// Round 881: the attack rate with a darkness's cut (attackRateStat).
-	if pct := statusFX.hitRatePercent(characterID); pct != 0 {
-		weaponRate *= 1 + float64(pct)/100
-	}
+	weaponRate = attackRateStat(characterID, weaponRate)
 	return int(combat.CharacterRate(level, weaponRate)), int(statusFX.parryAfterShock(characterID, combat.CharacterRate(level, era))), nil
 }
 

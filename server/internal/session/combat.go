@@ -1727,6 +1727,14 @@ func (c *castContext) primaryRoll(level int, parry float64) (float64, error) {
 	return c.rollAttack(c.row, c.terms.attackType, r, level, parry)
 }
 
+// effectiveWeaponRange is shared by the character rows and the damage
+// roll. Preserve fractions through equipment, reinforcement and buffs.
+// Skill and mastery modifiers belong to the subsequent attack only.
+func effectiveWeaponRange(characterID int64, item *refdata.Item, inst combat.Instance, str, intel int, atk combat.AttackType) (float64, float64) {
+	lo, hi := combat.WeaponRangeExact(item, inst, str, intel, atk)
+	return buffedWeaponRange(characterID, atk, lo, hi)
+}
+
 func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry float64, r attackRoll) (float64, error) {
 	equipped, err := countedWorn(ctx, eq, characterID)
 	if err != nil {
@@ -1753,13 +1761,7 @@ func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, 
 		if err != nil {
 			return 0, fmt.Errorf("looking up weapon stats: %w", err)
 		}
-		// One selection, in one place: combat.WeaponRangeExact. The rule -- which
-		// stat scales which half, and when the magical columns are used -- is
-		// recovered there from the engine's own parameter graph, together with
-		// what is deliberately not done and why.
-		min, max := combat.WeaponRangeExact(item, weaponInstance(e), str, intel, atk)
-		// Round 785: the buffs' weapon-bound entries ('apau', 'apru', 'tpad').
-		min, max = buffedWeaponRange(characterID, atk, min, max)
+		min, max := effectiveWeaponRange(characterID, item, weaponInstance(e), str, intel, atk)
 		scale := combat.MasteryDamageScale(r.mastery)
 		min = (min + float64(r.low)) * scale
 		max = (max + float64(r.high)) * scale
@@ -1999,12 +2001,8 @@ func armourParry(e equipment.Equipped, it *refdata.Item) float64 {
 // which adds Str x the body armour's PDStr scale (armourReinforce) -- READ,
 // MEASURED; 0 leaves the term out.
 func defenderArmor(ctx context.Context, characterID int64, str int, eq equipment.Store, items combat.ItemLookup) (int, error) {
-	v, err := defenderDefence(ctx, characterID, eq, items, func(it *refdata.Item) (float64, float64, float64) {
-		return it.PhysDefenseMin, it.PhysDefenseMax, it.PlusIncPhysDef
-	}, durability.ArmourPhysDefenseGroup, durability.ShieldPhysDefenseGroup, str, false)
-	// Round 785: the buffs' param-5 entries ('defp', 'defr', ...; buffstats.go).
-	// Round 875: then the states that cut it (statusRuntime.cursedDefence).
-	return statusFX.cursedDefence(characterID, buffStatInt(characterID, buff.ParamPhysDefFlat, v), false), err
+	v, err := defenderArmorExact(ctx, characterID, str, eq, items)
+	return int(v), err
 }
 
 // defenderArmorExact is defenderArmor unrounded, for a blow's own arithmetic
@@ -2033,10 +2031,10 @@ func defenderMagicArmorBase(ctx context.Context, characterID int64, intel int, e
 	}, durability.ArmourMagDefenseGroup, durability.ShieldMagDefenseGroup, intel, true)
 }
 
-// defenderDefence is the shared walk behind defenderArmor and its magical
+// defenderDefenceExact is the shared walk behind defenderArmor and its magical
 // twin: the worn armour and shield, each piece's range through its instance's
 // variance group (armourGroup for the six armour slots, shieldGroup for the
-// shield), summed and rounded once at the end (the engine keeps floats and
+// shield), summed before buffs and truncated only for display (the engine keeps floats and
 // OpenSRO's wire field is an int32).
 //
 // Round 769: each piece also adds its per-plus increment (rangeOf's third
@@ -2047,13 +2045,8 @@ func defenderMagicArmorBase(ctx context.Context, characterID int64, intel int, e
 // scaled by the six body slots' PDStr (MDInt) -- armourReinforce. The total is
 // TRUNCATED, not rounded (MEASURED: a magic defence of 3205.99 reads 3205 on
 // the character window, a parry of 617.6 reads 617).
-func defenderDefence(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup, rangeOf func(*refdata.Item) (float64, float64, float64), armourGroup, shieldGroup int, stat int, magical bool) (int, error) {
-	total, err := defenderDefenceExact(ctx, characterID, eq, items, rangeOf, armourGroup, shieldGroup, stat, magical)
-	return int(total), err
-}
-
-// defenderDefenceExact is defenderDefence before the truncation: the sum the
-// engine keeps in param 5 / 6 as a float and takes off a blow unrounded
+//
+// The engine keeps the sum in param 5 / 6 as a float and takes off a blow unrounded
 // (round 880; MEASURED: a defence of 2602.86 leaves a 152 % blow of base
 // 6969 behind an absorption of 119.8 % at 862, where the truncated 2602
 // would leave 864).
