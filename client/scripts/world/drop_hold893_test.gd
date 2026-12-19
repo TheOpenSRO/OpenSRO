@@ -56,6 +56,13 @@ func _wire() -> void:
 	_check(named != null and named.creator == "Merchy" and named.dropper_id == 12, "the dropper after a creator")
 	var plain := GroundItemsNet.decode_snapshot(_payload(7, "", null))
 	_check(plain != null and plain.dropper_id == 0, "a drop with no dropper (a player's, round 805's payload)")
+	# Round 1008: an item that came into view where it lay -- the dropper's
+	# id (0), then one byte, 1.
+	var lay := _payload(9, "Merchy", 0)
+	lay.append(1)
+	var lying := GroundItemsNet.decode_snapshot(lay)
+	_check(lying != null and lying.lying and lying.dropper_id == 0 and lying.creator == "Merchy", "an item lying there already")
+	_check(s != null and not s.lying and plain != null and not plain.lying, "a drop is not lying there already")
 	var cut := _payload(8, "", 99)
 	cut.resize(cut.size() - 3)
 	var short := GroundItemsNet.decode_snapshot(cut)

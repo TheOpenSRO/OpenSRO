@@ -6,11 +6,13 @@ class_name GroundItemsNet
 ## the rules behind it are the engine's, read off SR_GameServer.exe: a pick
 ## within 10 world units, the owner's 30 s window (then anyone), a same-party
 ## picker allowed. See docs/protocol/ground_items.md.
-const OP_LIST := 0x006a            # client -> server: what lies in my zone
+## Since round 1008 the server tells an item's news to the players whose
+## window holds it (the monsters' 3 x 3 blocks), not to the whole zone.
+const OP_LIST := 0x006a            # client -> server: what lies around me
 const OP_LIST_RESULT := 0x006b     # server -> client
-const OP_SPAWNED := 0x006c         # server -> zone: one item appeared
-const OP_REMOVED := 0x006d         # server -> zone: one item is gone
-const OP_OWNER_RELEASED := 0x006e  # server -> zone: its 30 s window passed
+const OP_SPAWNED := 0x006c         # server -> window: one item appeared
+const OP_REMOVED := 0x006d         # server -> window: one item is gone
+const OP_OWNER_RELEASED := 0x006e  # server -> window: its 30 s window passed
 const OP_PICK_UP := 0x006f         # client -> server
 const OP_PICK_UP_RESULT := 0x0079  # server -> client
 ## Retail's own opcode and payload (round 785): u32 the picker's id, u8 the
@@ -24,6 +26,9 @@ const OP_PICK_UP_MOTION := 0x3036  # server -> zone
 ## Why an item left the ground (Removed.reason).
 const REMOVED_PICKED := 0
 const REMOVED_EXPIRED := 1
+## Round 1008: still on the ground, but no longer in this player's window
+## (session.GroundItemRemovedLeft).
+const REMOVED_LEFT := 2
 
 ## The server's refusal codes, the engine's own (GObjPC::CheckCanPickUp).
 ## 3 is the function's opening result, left standing when the id resolves to
@@ -59,6 +64,9 @@ class Snapshot:
 	## The monster whose kill left it (round 893), 0 for any other drop
 	## (session.GroundItemSnapshot.DropperID; DropHold).
 	var dropper_id := 0
+	## Round 1008: it was lying there already when it came into this player's
+	## window, so it is not a fresh drop (session.GroundItemSnapshot.Lying).
+	var lying := false
 
 class ListResult:
 	var items: Array[Snapshot] = []
@@ -135,7 +143,9 @@ static func _decode_snapshot(data: PackedByteArray, offset: int) -> Array:
 
 ## OpGroundItemSpawned: the snapshot, then (round 805) its creator as a u16
 ## length and UTF-8 bytes; a payload without it leaves creator "". Then, for a
-## kill's drop only (round 893), the dropper monster's id as an i64.
+## kill's drop only (round 893), the dropper monster's id as an i64. An item
+## that comes into view where it already lay (round 1008) carries that id, 0
+## for none, and then one byte, 1.
 static func decode_snapshot(data: PackedByteArray) -> Snapshot:
 	var decoded := _decode_snapshot(data, 0)
 	var s: Snapshot = decoded[0]
@@ -145,6 +155,8 @@ static func decode_snapshot(data: PackedByteArray) -> Snapshot:
 			s.creator = named[0]
 			if int(named[1]) + 8 <= data.size():
 				s.dropper_id = data.decode_s64(int(named[1]))
+				if int(named[1]) + 9 <= data.size():
+					s.lying = data.decode_u8(int(named[1]) + 8) == 1
 	return s
 
 ## A u16-length string at offset: [text, next offset], or ["", -1] when it

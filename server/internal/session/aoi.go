@@ -318,6 +318,7 @@ type viewEvents struct {
 func (v *monsterAOI) reconcile() {
 	ents, through := v.world.SnapshotWithArrival()
 	var owed []viewEvents
+	var groundOwed []groundViewMove
 	v.mu.Lock()
 	present := make(map[uint64]struct{}, len(ents))
 	moved := false
@@ -344,6 +345,7 @@ func (v *monsterAOI) reconcile() {
 			continue
 		}
 		gained, lost := windowDiff(old, cell, AOIRadius)
+		groundOwed = append(groundOwed, groundViewMove{sess: e.Session, viewer: e.CharacterID, gained: gained, lost: lost})
 		ev := viewEvents{sess: e.Session}
 		ev.enters = v.monsters.IDsInCells(nil, gained)
 		view.markPending(ev.enters)
@@ -371,6 +373,9 @@ func (v *monsterAOI) reconcile() {
 	for _, ev := range owed {
 		v.deliverViewEvents(ev)
 	}
+	// The ground items of the cells each window gained and lost (round
+	// 1008, groundaoi.go).
+	v.deliverGroundMoves(groundOwed)
 	// The NPCs' spawns and despawns (round 708, npcworld.go) ride this tick:
 	// the same entities, the same window.
 	if w := npcWorldFor(v.world); w != nil {

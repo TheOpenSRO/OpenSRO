@@ -399,6 +399,21 @@ func (h *Hub) InZone(zone string) []Item {
 	return out
 }
 
+// Where lists the items keep accepts, oldest first. keep runs under the hub's
+// lock: it must only look at the item.
+func (h *Hub) Where(keep func(Item) bool) []Item {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var out []Item
+	for _, it := range h.items {
+		if keep(*it) {
+			out = append(out, *it)
+		}
+	}
+	sortByID(out)
+	return out
+}
+
 // PickCheck is everything CheckCanPickUp decides before an item changes
 // hands, in the engine's order (GObjPC::CheckCanPickUp, 0x004a9050): the
 // item must still be there (ErrNotThere, 3), its CanPick must answer yes
