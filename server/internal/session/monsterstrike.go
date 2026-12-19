@@ -886,7 +886,7 @@ func (out *monsterStrikeOutcome) monsterHits(m combat.Monster, sk combat.Monster
 		if i > 0 {
 			raw = rollAgain()
 		}
-		hit := resolveModifiedBlow(raw, sk.AttPercent, armor.Percent, armor.Flat, crit, block, m.Level, level, m.ID, target, mods)
+		hit := resolveModifiedBlow(float64(raw), sk.AttPercent, armor.Percent, armor.Flat, crit, block, m.Level, level, m.ID, target, mods)
 		if !hit.Blocked {
 			hit.Damage = combat.MonsterFinalDamage(areaShare(hit.Damage, share), m.Party, m.Rarity)
 			sum.Blocked = false

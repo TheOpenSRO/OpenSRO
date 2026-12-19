@@ -1685,7 +1685,9 @@ func swingWait(ctx context.Context, characterID int64, eq equipment.Store, items
 // attackerDamageOf is attackerDamage for a blow whose damage-type mask is
 // known -- `att` value[0] off the skill being used. See combat.AttackType.
 func attackerDamageOf(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry float64) (int, error) {
-	return attackerDamageRoll(ctx, characterID, str, intel, eq, items, atk, attackerLevel, defenderLevel, defenderParry, attackRoll{})
+	v, err := attackerDamageRoll(ctx, characterID, str, intel, eq, items, atk, attackerLevel, defenderLevel, defenderParry, attackRoll{})
+	// Only legacy integer callers round here. Casts retain the exact roll.
+	return int(math.Round(v)), err
 }
 
 // READ 0x40db50..0x40dff0: add the skill bounds to the corresponding
@@ -1708,7 +1710,7 @@ func (r attackRoll) unarmed() int {
 	return rollDamage(lo, hi)
 }
 
-func (c *castContext) rollAttack(row *refdata.Skill, atk combat.AttackType, r attackRoll, level int, parry float64) (int, error) {
+func (c *castContext) rollAttack(row *refdata.Skill, atk combat.AttackType, r attackRoll, level int, parry float64) (float64, error) {
 	r.accuracy = getvAccuracy(c.casterID, row)
 	base, err := attackerDamageRoll(c.ctx, c.casterID, c.str, c.int, c.d.eq, c.d.items, atk, c.level, level, parry, r)
 	if err != nil {
@@ -1717,7 +1719,7 @@ func (c *castContext) rollAttack(row *refdata.Skill, atk combat.AttackType, r at
 	return applyGetvDamage(c.casterID, row, base), nil
 }
 
-func (c *castContext) primaryRoll(level int, parry float64) (int, error) {
+func (c *castContext) primaryRoll(level int, parry float64) (float64, error) {
 	r := attackRoll{low: c.terms.damageBonus, high: c.terms.damageBonus, mastery: c.terms.masteryPercent}
 	if c.row != nil && c.row.AttackPercent > 0 && !c.row.ZeroDamage && !c.row.NoCombatParam {
 		r.high = max(r.low, c.row.DamageMax)
@@ -1725,7 +1727,7 @@ func (c *castContext) primaryRoll(level int, parry float64) (int, error) {
 	return c.rollAttack(c.row, c.terms.attackType, r, level, parry)
 }
 
-func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry float64, r attackRoll) (int, error) {
+func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry float64, r attackRoll) (float64, error) {
 	equipped, err := countedWorn(ctx, eq, characterID)
 	if err != nil {
 		return 0, fmt.Errorf("reading equipment: %w", err)
@@ -1737,7 +1739,7 @@ func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, 
 		}
 		if durability.IsBroken(e.Durability) {
 			// A broken weapon carries none of its attack; you swing bare-fisted.
-			return r.unarmed(), nil
+			return float64(r.unarmed()), nil
 		}
 		item, err := items.GetItem(ctx, e.ItemID)
 		if errors.Is(err, refdata.ErrItemNotFound) {
@@ -1746,19 +1748,21 @@ func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, 
 			// the operator, so on a deployment that has imported none of
 			// it -- which is every fresh one -- refusing here would mean
 			// nobody could fight at all.
-			return r.unarmed(), nil
+			return float64(r.unarmed()), nil
 		}
 		if err != nil {
 			return 0, fmt.Errorf("looking up weapon stats: %w", err)
 		}
-		// One selection, in one place: combat.WeaponRange. The rule -- which
+		// One selection, in one place: combat.WeaponRangeExact. The rule -- which
 		// stat scales which half, and when the magical columns are used -- is
 		// recovered there from the engine's own parameter graph, together with
 		// what is deliberately not done and why.
-		min, max := combat.WeaponRange(item, weaponInstance(e), str, intel, atk)
+		min, max := combat.WeaponRangeExact(item, weaponInstance(e), str, intel, atk)
 		// Round 785: the buffs' weapon-bound entries ('apau', 'apru', 'tpad').
 		min, max = buffedWeaponRange(characterID, atk, min, max)
-		min, max = r.bounds(min, max)
+		scale := combat.MasteryDamageScale(r.mastery)
+		min = (min + float64(r.low)) * scale
+		max = (max + float64(r.high)) * scale
 		// WHERE in that range the blow lands is the engine's centre-biased
 		// roll: the attacker's attack rate against the defender's parry rate,
 		// plus the level term, clamped to [10 %, 90 %] and then given a
@@ -1781,11 +1785,13 @@ func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, 
 			// Round 785: the buffs' param-11 entries ('hr', 'thrd').
 			hra := combat.CharacterRate(attackerLevel, attackRateStat(characterID, combat.WeaponAttackRate(item, weaponInstance(e))))
 			centre := combat.DamageCentrePercent(hra, defenderParry, attackerLevel, defenderLevel)
-			return rollCentred(min, max, centre+r.accuracy), nil
+			damageRollMu.Lock()
+			defer damageRollMu.Unlock()
+			return combat.RollCentredExact(min, max, centre+r.accuracy, damageRollNG), nil
 		}
-		return rollDamage(min, max), nil
+		return float64(rollDamage(int(min), int(max))), nil
 	}
-	return r.unarmed(), nil
+	return float64(r.unarmed()), nil
 }
 
 // weaponInstance is the worn weapon's per-instance part for combat.WeaponRange:
@@ -2116,8 +2122,8 @@ var nakedReinforce = map[equipment.Slot][2]float64{
 	equipment.SlotBoots:         {3.0, 4.9},
 }
 
-// armourReinforce is param 50 (physical) or 51 (magical): the sum over the six
-// body slots of the worn piece's reinforce -- PDStr (MDInt) through the
+// armourReinforce is param 50 (physical) or 51 (magical): the shield plus the sum
+// over the six body slots of the worn piece's reinforce -- PDStr (MDInt) through the
 // instance's variance group 1 (2), in tenths of a percent, so /10 -- or the
 // slot's naked default when nothing that counts is worn there. Param 21 = Str
 // x p50 / 100 is added to param 5 (22 = Int x p51 / 100 to param 6).
@@ -2132,9 +2138,9 @@ var nakedReinforce = map[equipment.Slot][2]float64{
 // 533 reads phy def 3182 (1989.1 + 533 x 2.239 = 3182.5) and mag def 3205
 // (2602.2 + 206 x 2.931 = 3205.99).
 //
-// A broken piece publishes nothing, so its slot keeps the default. The
-// shield publishes into params 58/59 (s:0x497e50), which nothing here reads
-// (OPEN).
+// The shield publishes into params 58/59 (0x497e50). MEASURED at
+// 79 STR/INT, equipping a shield with 2/3.2 flat and 4.2/7.1 percent
+// reinforcement moved 23/32 to 28/41. Broken or absent shields add zero.
 func armourReinforce(ctx context.Context, worn []equipment.Equipped, items combat.ItemLookup, magical bool) float64 {
 	k, group := 0, durability.ArmourPDStrGroup
 	if magical {
@@ -2145,7 +2151,7 @@ func armourReinforce(ctx context.Context, worn []equipment.Equipped, items comba
 		slot[s] = d[k]
 	}
 	for _, e := range worn {
-		if _, body := nakedReinforce[e.Slot]; !body || durability.IsBroken(e.Durability) {
+		if _, body := nakedReinforce[e.Slot]; (!body && e.Slot != equipment.SlotShield) || durability.IsBroken(e.Durability) {
 			continue
 		}
 		it, err := items.GetItem(ctx, e.ItemID)
@@ -2337,7 +2343,7 @@ func playerEvadeCrit(_ context.Context, characterID int64, _ equipment.Store) fl
 
 // All participants draw from the same synchronized roll stream. The
 // attacker's critical and defender's block keep independent streaks.
-func resolveModifiedBlow(base, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, attackerID, defenderID int64, mods combat.HitModifiers) combat.Blow {
+func resolveModifiedBlow(base float64, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, attackerID, defenderID int64, mods combat.HitModifiers) combat.Blow {
 	damageRollMu.Lock()
 	defer damageRollMu.Unlock()
 	return combat.ResolveModifiedBlow(base, percent, mitigationPercent, flat, critChance, blockChance,

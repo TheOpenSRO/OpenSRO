@@ -149,6 +149,12 @@ func DamageCentrePercent(hra, era float64, attackerLevel, defenderLevel int) flo
 // distribution has no maximum to take, and the deterministic analogue of "no
 // randomness" is the point the distribution is built around.
 func RollCentred(lo, hi int, centrePercent float64, r *rand.Rand) int {
+	return int(math.Round(RollCentredExact(float64(lo), float64(hi), centrePercent, r)))
+}
+
+// RollCentredExact keeps fractional weapon bounds and the interpolation
+// through mitigation (0x40dce0). The integer helper serves creature rows.
+func RollCentredExact(lo, hi, centrePercent float64, r *rand.Rand) float64 {
 	if hi < lo {
 		lo, hi = hi, lo
 	}
@@ -167,5 +173,5 @@ func RollCentred(lo, hi int, centrePercent float64, r *rand.Rand) int {
 	if pct > 100 {
 		pct = 100
 	}
-	return lo + int(math.Round(pct/100*float64(hi-lo)))
+	return lo + pct/100*(hi-lo)
 }

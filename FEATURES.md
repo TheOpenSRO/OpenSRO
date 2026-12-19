@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.759** and changes on `dev`, updated 2026-12-18.
+Client **v0.1.760** and changes on `dev`, updated 2026-12-18.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -277,7 +277,7 @@ Travel faster and bring a companion to fight or collect loot.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Ability (pickup) pets | ✅ Supported | Choose what your pet collects. Gold goes to you and items go into the pet’s bag. |
+| Ability (pickup) pets | ✅ Supported | Choose what your pet collects. It retries interrupted pickups and keeps collecting in dungeons. |
 | Growth and fellow pets | ✅ Supported | Name and feed your companion, fight together and level it up. |
 | Horses and rides | ✅ Supported | Ride horses, tigers, beetles, ostriches and other mounts. |
 | Pet controls | ✅ Supported | Manage pet commands, inventory, feeding, potions and revival. |

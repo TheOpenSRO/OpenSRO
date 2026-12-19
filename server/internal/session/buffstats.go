@@ -321,12 +321,12 @@ func blockBonusParamOf(att combat.AttackType) (int, bool) {
 
 // buffedWeaponRange applies the buffs' params 13/14 (physical) or 15/16
 // (magical) to a rolled weapon's bounds.
-func buffedWeaponRange(characterID int64, atk combat.AttackType, min, max int) (int, int) {
+func buffedWeaponRange(characterID int64, atk combat.AttackType, min, max float64) (float64, float64) {
 	lo, hi := buff.ParamPhysAtkMin, buff.ParamPhysAtkMax
 	if !atk.IsPhysical() && atk.IsMagical() {
 		lo, hi = buff.ParamMagAtkMin, buff.ParamMagAtkMax
 	}
-	return buffStatInt(characterID, lo, min), buffStatInt(characterID, hi, max)
+	return buffStat(characterID, lo, min), buffStat(characterID, hi, max)
 }
 
 // statsEnded reports whether any of recs wrote a stat.

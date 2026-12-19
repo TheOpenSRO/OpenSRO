@@ -104,6 +104,7 @@ type cosAction struct {
 	pickNow  bool
 	pickFail uint16
 	pickItem uint32
+	pickHub  *world.Hub
 	swing    bool
 	target   int64
 	// pvpKind: the swing's target is player-side (round 899, cospvp.go).
@@ -135,7 +136,11 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 	}
 	w.mu.Unlock()
 	for _, o := range objs {
-		owner, ok := d.hub.EntityByCharacterID(o.owner)
+		ownerHub := d.hub
+		if o.kind == cos.KindAbility {
+			ownerHub = world.HubOf(d.hub, o.owner)
+		}
+		owner, ok := ownerHub.EntityByCharacterID(o.owner)
 		if !ok {
 			continue
 		}
@@ -251,8 +256,9 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 		switch {
 		case o.pick != 0:
 			a.pickItem = uint32(o.pick)
-			it, ok := cosGroundItem(cd.ground, o.pick)
-			if !ok {
+			a.pickHub = ownerHub
+			it, ok := cosGroundItem(petGround(ownerHub, cd.ground), o.pick)
+			if !ok || owner.Arrival != o.pickArrival || it.Zone != o.zone {
 				a.pickFail, o.pick = cosPickBusy, 0
 				break
 			}
@@ -341,10 +347,17 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 			was := o.heading
 			if end, ok := startCOSLeg(o, pos, leg.dir, leg.length, now); ok {
 				a.moveTo = &end
-			} else if math.Abs(math.Remainder(o.heading-was, 2*math.Pi)) > cosTurnShown {
-				// Turned toward a wall it cannot step through: it stands,
-				// facing the way it tried (OURS: retail's refused step).
-				a.stop = true
+			} else {
+				// A blocked straight approach must finish the request too.
+				// Otherwise one wall holds every later pick until item decay.
+				if a.pickItem != 0 {
+					a.pickFail, o.pick = cosPickBusy, 0
+				}
+				if math.Abs(math.Remainder(o.heading-was, 2*math.Pi)) > cosTurnShown {
+					// Turned toward a wall it cannot step through: it stands,
+					// facing the way it tried (OURS: retail's refused step).
+					a.stop = true
+				}
 			}
 		}
 		w.mu.Unlock()
@@ -445,6 +458,8 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 		sendToCOSOwner(o, cos.OpCOSCommandAck, pickFail(o.uid, a.pickItem, a.pickFail))
 	}
 	if a.pickNow {
+		cd.hub = a.pickHub
+		cd.ground = petGround(cd.hub, cd.ground)
 		cosPick(ctx, cd, o, a.pickItem, now)
 	}
 	if a.swing {
@@ -516,6 +531,15 @@ func sendCOSHP(o *cosObj, hp int) {
 	sendAboutCOS(o, OpObjectStatus, out)
 }
 
+// A cast in another world may have installed that world's combat deps.
+// Only a bare hub without a world uses the fallback ground store.
+func petGround(h *world.Hub, fallback *grounditem.Hub) *grounditem.Hub {
+	if w := unitOf(h); w != nil {
+		return w.Ground
+	}
+	return fallback
+}
+
 // cosGroundItem is the ground item id, ok false when it is gone.
 func cosGroundItem(ground *grounditem.Hub, id int64) (grounditem.Item, bool) {
 	if ground == nil {
@@ -530,20 +554,28 @@ func cosGroundItem(ground *grounditem.Hub, id int64) (grounditem.Item, bool) {
 // pet's own bag. The owner is the picker the ground's rules ask about.
 func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now time.Time) {
 	cosWorld.mu.Lock()
+	// A Follow can cancel the request between decision and dispatch.
+	// Never pick the cancelled item or clear its replacement.
+	if o.pick != int64(itemUID) {
+		cosWorld.mu.Unlock()
+		return
+	}
+	arrival := o.pickArrival
 	o.pick = 0
 	o.nextSwing = now.Add(cosPickDwell)
-	pos, owner, recID := o.pos, o.owner, o.rec.ID
+	pos, owner, recID, zone := o.pos, o.owner, o.rec.ID, o.zone
 	cosWorld.mu.Unlock()
 	fail := func(code uint16) {
 		sendToCOSOwner(o, cos.OpCOSCommandAck, pickFail(o.uid, itemUID, code))
 	}
 	d := cosWorld.depsNow()
-	if cd.ground == nil || d.bags == nil {
+	e, present := cd.hub.EntityByCharacterID(owner)
+	if !present || e.Arrival != arrival || e.Zone != zone || cd.ground == nil || d.bags == nil {
 		fail(cosPickBusy)
 		return
 	}
 	probe, ok := cd.ground.Get(int64(itemUID))
-	if !ok {
+	if !ok || probe.Zone != zone || math.Hypot(float64(probe.X)-pos.X, float64(probe.Z)-pos.Z) > cosPickReach {
 		fail(cosPickBusy)
 		return
 	}
@@ -577,6 +609,7 @@ func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now 
 		}
 	}
 	key := pickupLedgerKey(it)
+	var before []inventory.Slot
 	var err error
 	if toOwner {
 		var shares []goldShare
@@ -585,7 +618,10 @@ func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now 
 		}
 		err = applyPickup(ctx, txn.For(cd.chars, cd.inv), cd.chars, cd.inv, it, key, owner, shares)
 	} else {
-		err = applyPickup(ctx, txn.For(cd.chars, d.bags), cd.chars, d.bags, it, key, recID, nil)
+		before, err = d.bags.List(ctx, recID)
+		if err == nil {
+			err = applyPickup(ctx, txn.For(cd.chars, d.bags), cd.chars, d.bags, it, key, recID, nil)
+		}
 	}
 	if err != nil {
 		cd.ground.Release(it.ID)
@@ -601,7 +637,7 @@ func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now 
 	}
 	cd.ground.Remove(it.ID)
 	metrics.ItemPicked("pet", it.Gold)
-	e, inWorld := cosOwnerEntity(owner)
+	e, inWorld := cd.hub.EntityByCharacterID(owner)
 	if toOwner {
 		if inWorld && e.Session != nil {
 			if it.Gold {
@@ -611,13 +647,21 @@ func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now 
 				ItemID: it.ItemID, Quantity: it.Quantity, Gold: it.Gold}).Encode()})
 		}
 		sendToCOSOwner(o, cos.OpCOSCommandAck, pickOK(o.uid, itemUID))
-	} else if slot, rec, ok := cosBagSlotOf(ctx, recID, it.ItemID); ok {
-		// 0xB034 type 0x11: u32 pet, u8 slot, the item record (c:0x87bc36).
-		out := []byte{itemOpOK, 0x11}
-		out = binary.LittleEndian.AppendUint32(out, o.uid)
-		out = append(out, byte(slot))
-		out = append(out, rec...)
-		sendToCOSOwner(o, OpItemMoveResult, out)
+	} else {
+		// A grant can fill an existing stack and start another one.
+		// Announce only the slots that gained this item.
+		changes := cosPickedSlots(ctx, d, recID, it.ItemID, before)
+		for _, item := range changes {
+			out := binary.LittleEndian.AppendUint32([]byte{itemOpOK, 0x11}, o.uid)
+			out = append(out, item.Slot)
+			out = append(out, item.Record...)
+			sendToCOSOwner(o, OpItemMoveResult, out)
+		}
+		if len(changes) == 0 {
+			// The grant committed. A concurrent move or failed re-read
+			// must not strand the owner's pending request.
+			sendToCOSOwner(o, cos.OpCOSCommandAck, pickOK(o.uid, itemUID))
+		}
 	}
 	if inWorld {
 		broadcastPickUpMotion(cd.hub, e.Zone, int64(o.uid), pos.X, pos.Z, it)
@@ -625,15 +669,26 @@ func cosPick(ctx context.Context, cd combatDeps, o *cosObj, itemUID uint32, now 
 	broadcastGroundRemoval(cd.hub, it, owner)
 }
 
-// cosBagSlotOf is where itemID now sits in COS cosID's bag (the last slot
-// holding it), with its record.
-func cosBagSlotOf(ctx context.Context, cosID, itemID int64) (int, []byte, bool) {
-	for _, di := range cosBagItems(ctx, cosID) {
-		if int64(binary.LittleEndian.Uint32(di.Record[4:])) == itemID {
-			return int(di.Slot), di.Record, true
+func cosPickedSlots(ctx context.Context, d cosDeps, recID, itemID int64, before []inventory.Slot) []cos.DataItem {
+	after, err := d.bags.List(ctx, recID)
+	if err != nil {
+		return nil
+	}
+	counts := make(map[int]int)
+	for _, sl := range before {
+		if sl.ItemID == itemID {
+			counts[sl.Index] = sl.Quantity
 		}
 	}
-	return -1, nil, false
+	var changed []inventory.Slot
+	for _, sl := range after {
+		if sl.ItemID == itemID && sl.Quantity > counts[sl.Index] {
+			// BAG_PICK adds to the client's stack (0x87eb50 case 0x11).
+			sl.Quantity -= counts[sl.Index]
+			changed = append(changed, sl)
+		}
+	}
+	return cosBagRecords(ctx, d, changed)
 }
 
 // cosAttack is the row's col-83 skill as the monsters' table reads it.

@@ -345,7 +345,7 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 			return nil, err
 		}
 		mods := c.modifiers(magical, false, terms.attackType, absorb, taken)
-		blow := resolveModifiedBlow(base+terms.opener, terms.damagePercent, defPct, def, critChance, blockChance, c.level, defLevel, attacker.CharacterID, defenderID, mods)
+		blow := resolveModifiedBlow(base+float64(terms.opener), terms.damagePercent, defPct, def, critChance, blockChance, c.level, defLevel, attacker.CharacterID, defenderID, mods)
 		h := pvpHit{magical: magical, critical: blow.Critical, blocked: blow.Blocked}
 		if !blow.Blocked {
 			dmg := blow.Damage

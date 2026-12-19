@@ -461,11 +461,11 @@ func TestReinforceDamage(t *testing.T) {
 		name      string
 		str       int
 		reinforce float64
-		want      int
+		want      float64
 	}{
-		{"copper sword min at 20 Str", 20, 306, 6},  // 6.12
-		{"copper sword max at 20 Str", 20, 342, 7},  // 6.84, rounds up
-		{"the engine's innate floor", 100, 306, 31}, // 30.6
+		{"copper sword min at 20 Str", 20, 306, 6.12},
+		{"copper sword max at 20 Str", 20, 342, 6.84},
+		{"the engine's innate floor", 100, 306, 30.6},
 		{"no strength", 0, 306, 0},
 		{"no reinforce column", 20, 0, 0},
 		{"an export predating the columns", 20, 0, 0},
@@ -473,19 +473,9 @@ func TestReinforceDamage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := ReinforceDamage(tc.str, tc.reinforce); got != tc.want {
-				t.Errorf("ReinforceDamage(%d, %v) = %d, want %d", tc.str, tc.reinforce, got, tc.want)
+				t.Errorf("ReinforceDamage(%d, %v) = %g, want %g", tc.str, tc.reinforce, got, tc.want)
 			}
 		})
-	}
-}
-
-// TestReinforceDamageRounds guards the specific decision that it rounds rather
-// than truncates. The engine carries the whole chain in floats and rounds once
-// at the end, so truncating here would bias every blow down: 6.84 is a 7, not
-// a 6.
-func TestReinforceDamageRounds(t *testing.T) {
-	if got := ReinforceDamage(20, 342); got == 6 {
-		t.Fatal("ReinforceDamage truncated 6.84 to 6; the engine rounds")
 	}
 }
 

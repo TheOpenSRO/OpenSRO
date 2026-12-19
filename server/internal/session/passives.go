@@ -167,19 +167,19 @@ func getvAccuracy(id int64, row *refdata.Skill) float64 {
 
 // A physical skill takes its first matching weapon passive, while the
 // magical path tests each school independently (READ 0x40dff0).
-func applyGetvDamage(id int64, row *refdata.Skill, dmg int) int {
+func applyGetvDamage(id int64, row *refdata.Skill, dmg float64) float64 {
 	if !row.HasParams() || dmg <= 0 {
 		return dmg
 	}
 	r := row.Runs()
 	for _, k := range []skillparam.Code{"DGAT", "CBAT", "E1SA", "E2SA", "E2AA"} {
 		if _, ok := r.GetvValue(k); ok {
-			return dmg * (100 + passiveVar(id, k)) / 100
+			return dmg * float64(100+passiveVar(id, k)) / 100
 		}
 	}
 	for _, k := range []skillparam.Code{"EAAT", "COAT", "FIAT", "LIAT", "DTAT", "BLAT", "MUAT", "HLAT"} {
 		if _, ok := r.GetvValue(k); ok {
-			dmg = dmg * (100 + passiveVar(id, k)) / 100
+			dmg = dmg * float64(100+passiveVar(id, k)) / 100
 		}
 	}
 	return dmg

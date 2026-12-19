@@ -7483,6 +7483,45 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousandth round — pickup pets and combat precision
+
+**Pickup range.** The client checked the distance from a pet standing
+on terrain to the drop's reported height, which can be zero. MEASURED
+in a replay of 24 drops placed within 60 units on high terrain. The old
+distance test rejected all 24. Using the ground plane accepted all 24.
+Keep the 500-unit radius and existing item, owner and party settings.
+
+**Pickup lifecycle.** READ 0x8af960. A refused request could leave an
+item marked indefinitely. OURS retries temporary refusals with a delay
+and accepts another target in the meantime. Ignore stale replies and
+match removals by ground ID. The server answers interrupted and blocked
+approaches. Resolve the owner's world and reject pre-transfer requests.
+Report the change in every affected bag slot for copies and split stacks.
+
+**Damage.** MEASURED normal and critical sword and two-handed hits.
+Keep the weapon bounds and accuracy roll fractional until damage
+resolution. At a 217% skill percentage the maximum observed normal
+hit was 15608. Rounding the two weapon terms separately yielded
+15609. The fractional calculation reproduces 15608. Equipping a
+shield changed 23/32 defense to 28/41. Add the intact shield's
+reinforcement to the six body slots using its own data and variance.
+See docs/protocol/damage_pipeline.md for the arithmetic.
+
+**Checks.** Client tests cover height, radius, filtering, retries,
+stale replies, ground removal and world changes. Server tests include
+a wall, a full bag, duplicate equipment, stack overflow and equal
+ground IDs in different worlds. Combat tests check fractional weapon
+bounds, maximum damage and normal, perfect and broken shields.
+
+Performance against 3e3a342f at 1280×720, Forward+, one 30,000-frame
+run per build and site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.02 → 1.01 | 8350 → 8324 | 2725 → 2706 | 5 → 5 |
+| Reeds | 0.89 → 0.98 | 6107 → 6705 | 1406 → 1701 | 2 → 2 |
+| Region crossing | 1.14 → 1.16 | 9038 → 8849 | 2698 → 2690 | 5 → 5 |
+
 ## Nine-hundred-and-ninety-ninth round — weapon hits, creature defenses and Rogue targeting
 
 **Damage.** READ 0x40db50, 0x40dc10, 0x40dce0 and 0x40dff0.

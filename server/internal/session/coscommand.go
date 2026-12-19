@@ -121,7 +121,7 @@ func handleCOSCommand(sess *gateway.Session, owner int64, e world.Entity, data [
 		cosWorld.mu.Lock()
 		kind, dead, busy := o.kind, o.dead, o.pick != 0 && o.pick != int64(item)
 		if kind == cos.KindAbility && !dead && !busy {
-			o.pick, o.target = int64(item), 0
+			o.pick, o.pickArrival, o.target = int64(item), e.Arrival, 0
 		}
 		cosWorld.mu.Unlock()
 		if kind != cos.KindAbility {
@@ -133,8 +133,13 @@ func handleCOSCommand(sess *gateway.Session, owner int64, e world.Entity, data [
 		}
 	case cos.CommandFollow:
 		cosWorld.mu.Lock()
+		pending := o.pick
 		o.target, o.pick = 0, 0
 		cosWorld.mu.Unlock()
+		// OURS: following cancels the command the owner's client is waiting on.
+		if pending != 0 {
+			return sess.Send(&proto.Packet{Opcode: cos.OpCOSCommandAck, Data: pickFail(o.uid, uint32(pending), cosPickBusy)})
+		}
 	}
 	return nil
 }

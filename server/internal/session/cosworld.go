@@ -67,12 +67,13 @@ type cosObj struct {
 	target   int64 // a growth pet's monster (or player-side target, targetKind)
 	// targetKind is 0 for a monster target, else PvPTargetCharacter or
 	// PvPTargetCOS (round 899, cospvp.go).
-	targetKind byte
-	nextSwing  time.Time
-	stunUntil  time.Time
-	stunLevel  byte
-	pick       int64 // an ability pet's ground item
-	dead       bool
+	targetKind  byte
+	nextSwing   time.Time
+	stunUntil   time.Time
+	stunLevel   byte
+	pick        int64  // an ability pet's ground item
+	pickArrival uint64 // the command expires on transfer, even when the new drop has the same ID
+	dead        bool
 	// Round 851 (cosfollow.go): FOLLOW (true) or IDLE; a pet's slot of
 	// eight round its owner (hasSlot); a pet's run speed matched to its
 	// owner's (0: the row's).
@@ -290,7 +291,7 @@ func cosOwnerEntity(owner int64) (world.Entity, bool) {
 	if hub == nil {
 		return world.Entity{}, false
 	}
-	return hub.EntityByCharacterID(owner)
+	return world.HubOf(hub, owner).EntityByCharacterID(owner)
 }
 
 // cosSpawnFrames are the single spawns (0x3015) of owner's COS, for a client
@@ -338,7 +339,7 @@ func cosDespawnFrames(owner int64) []*gateway.Frame {
 // sendAboutCOS sends one packet about o to every client that holds o's
 // owner, the owner's own included.
 func sendAboutCOS(o *cosObj, op uint16, data []byte) {
-	sendAboutPlayerPacket(cosWorld.depsNow().hub, o.owner, true, op, data)
+	sendAboutPlayerPacket(world.HubOf(cosWorld.depsNow().hub, o.owner), o.owner, true, op, data)
 }
 
 // sendToCOSOwner sends one packet to o's owner only.

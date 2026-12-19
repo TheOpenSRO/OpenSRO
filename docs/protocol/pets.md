@@ -428,8 +428,16 @@ transform (ICharactor::FUN_009d05d0), plays the rider's "cart" group (0 `cart_st
   flags 0x80 on, 0x40 every owner, 1 gold, 2 equipment, 4 the rest; never trade goods. The server runs
   the pet there, takes it within 10.0 (gives up past 1000.0) and routes it: gold to the owner's purse,
   a quest, untradeable or undroppable item to the owner's bag, anything else to the pet's bag (0x18b4
-  full, 0x18b5 the owner's full). A refused item is not asked for again (the client's reply handler
-  compares a byte with u16 codes, c:0x8af960: READ).
+  full, 0x18b5 the owner's full).
+- OURS (round 1000). The client uses horizontal distance for the 500-unit scan. A monster
+  drop can report zero height on elevated terrain. The server checks the pet's approach,
+  world, ownership, storage and item eligibility. Travel invalidates the old request even
+  when a new instance reuses the same ground ID.
+- READ 0x8af960 compares a byte with 16-bit codes, which leaves refused drops marked.
+  OURS lets the pet try other items and retry a busy drop after 1.25 seconds. Bag and
+  ownership refusals wait five seconds. An ownership release wakes the drop immediately.
+  A ten-second timeout recovers an order if its reply is lost. A successful pickup clears
+  on ground removal. Bag updates carry the quantity added to each affected slot.
 - The growth pet attacks what its owner's client names: its owner's offensive action in attack mode
   (PetOption 1) while it has no target; its blow is its row's col-83 skill, halved below 30 % HGP.
 - Every kill its owner is paid for pays the growth pet the reward recomputed at the pet's level;

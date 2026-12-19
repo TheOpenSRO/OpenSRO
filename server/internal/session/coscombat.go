@@ -76,7 +76,7 @@ func (p petAttack) strike(level int, parry float64, armor combat.Mitigation, blo
 	}
 	hits := make([]pvpHit, max(1, sk.Hits))
 	for i := range hits {
-		b := resolveModifiedBlow(p.roll(level, parry), sk.AttPercent, armor.Percent, armor.Flat, combat.EvadedChance(crit, critEvade), block, p.stats.level, level, p.actor, target, mods)
+		b := resolveModifiedBlow(float64(p.roll(level, parry)), sk.AttPercent, armor.Percent, armor.Flat, combat.EvadedChance(crit, critEvade), block, p.stats.level, level, p.actor, target, mods)
 		hits[i] = pvpHit{magical: mods.Magical, critical: b.Critical, blocked: b.Blocked, damage: b.Damage}
 	}
 	return hits

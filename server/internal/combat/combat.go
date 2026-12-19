@@ -610,13 +610,13 @@ const ReinforcePercentScale = 10
 // id, which is why a literal-id search of the dump finds no reader for these
 // two params and finding none proves nothing.
 //
-// Rounded rather than truncated: the engine carries the whole chain in floats
-// and rounds once at the end, so truncating here would bias every blow down.
-func ReinforceDamage(str int, reinforceTenths float64) int {
+// Keep the fractional contribution through the roll. Only the panel
+// truncates the final bounds, after adding the weapon and its plus.
+func ReinforceDamage(str int, reinforceTenths float64) float64 {
 	if str <= 0 || reinforceTenths <= 0 {
 		return 0
 	}
-	return int(math.Round(float64(str) * reinforceTenths / (ReinforcePercentScale * 100)))
+	return float64(str) * reinforceTenths / (ReinforcePercentScale * 100)
 }
 
 // RollDamage picks a blow's damage uniformly in [min, max], the way the game
@@ -1527,14 +1527,14 @@ func NeutralModifiers() HitModifiers {
 // of 6969..8038 landed 572..688 per hit, and after a decay of 2000 flat
 // 3021..3559 (a critical 7008); its 76 % skill never cleared 5 % of its
 // base before the decay and landed floor-band amounts (13..689).
-func ResolveModifiedBlow(base, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, r *rand.Rand, mem *ChanceMemory, mods HitModifiers) Blow {
+func ResolveModifiedBlow(base float64, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, r *rand.Rand, mem *ChanceMemory, mods HitModifiers) Blow {
 	if mem.roll(blockChance, r, mem.defender(), ChanceBlock) {
 		return Blow{Blocked: true}
 	}
 	if mitigationPercent < 0 {
 		mitigationPercent = 0
 	}
-	d := float64(base)/(1+mitigationPercent/100) - flat
+	d := base/(1+mitigationPercent/100) - flat
 	if d < 0 {
 		d = 0
 	}
@@ -1549,8 +1549,8 @@ func ResolveModifiedBlow(base, percent int, mitigationPercent float64, flat floa
 		d *= LevelAdvantage(attackerLevel, defenderLevel)
 	}
 	d *= mods.Balance
-	if percent != SkillPercentZero && base > 0 && d < float64(base)*FloorBandThreshold {
-		v := float64(base) * FloorBandScale / 100
+	if percent != SkillPercentZero && base > 0 && d < base*FloorBandThreshold {
+		v := base * FloorBandScale / 100
 		if mods.Magical {
 			v = max(1, math.Trunc(v))
 		}

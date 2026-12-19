@@ -225,6 +225,21 @@ This is separate from the floor of 1 that `Combat_ResolveDamage` applies later
 (see `combat.MitigateDamage`) — that one catches a zero; this one reshapes the
 whole low end.
 
+## Weapon and shield precision (round 1000)
+
+**MEASURED.** The character panel truncates the combined bounds after
+reinforcement. With a two-handed weapon the bounds 5148.273 and 6096.541
+display as 5148 and 6096. With the same inputs a 217% hit can reach 15608.
+Using the displayed upper bound for the roll gives 15607. Rounding both
+terms separately gives 15609. Keep the fractional bounds and interpolated
+roll through mitigation. The integer fallback remains for rows without
+accuracy or parry data.
+
+**MEASURED.** At 79 STR and INT, a shield with 2.0 and 3.2 flat defense
+and 4.2% and 7.1% reinforcement changes 23/32 to 28/41. Include the
+shield's own reinforcement in addition to the six body slots. A broken
+shield contributes nothing. The table determines each shield's values.
+
 ## From weapon range to damage in OpenSRO (round 999)
 
 1. Add each end of the skill's `att` range to the corresponding weapon

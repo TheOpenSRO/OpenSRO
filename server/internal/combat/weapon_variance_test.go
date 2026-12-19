@@ -54,7 +54,7 @@ func TestWeaponRangeReadsTheInstance(t *testing.T) {
 		t.Errorf("full physical reinforce group with 100 Str: got %d~%d, want 60~80", min, max)
 	}
 	min, max = WeaponRange(w, NoInstance, 100, 0, AttackPhysical)
-	if min != 20+ReinforceDamage(100, 306) || max != 30+ReinforceDamage(100, 342) {
+	if min != 20+int(ReinforceDamage(100, 306)) || max != 30+int(ReinforceDamage(100, 342)) {
 		t.Errorf("lo reinforce with 100 Str: got %d~%d", min, max)
 	}
 	// Group 16 of 31 on the physical damage: 20 + 16/31*6 = 23.1 -> 23,

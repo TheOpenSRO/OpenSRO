@@ -389,6 +389,10 @@ func cosBagItems(ctx context.Context, cosID int64) []cos.DataItem {
 	if err != nil {
 		return nil
 	}
+	return cosBagRecords(ctx, d, slots)
+}
+
+func cosBagRecords(ctx context.Context, d cosDeps, slots []inventory.Slot) []cos.DataItem {
 	now := time.Now()
 	var out []cos.DataItem
 	for _, sl := range slots {

@@ -329,6 +329,6 @@ func TestR785Passive(t *testing.T) {
 	}
 	row := &refdata.Skill{ParamWords: []int32{0, skillparamWord("getv"), skillparamWord("E1SA")}}
 	if got := applyGetvDamage(w.aria, row, 100); got != 110 {
-		t.Fatalf("getv E1SA: %d", got)
+		t.Fatalf("getv E1SA: %g", got)
 	}
 }

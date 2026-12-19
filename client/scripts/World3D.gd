@@ -34783,6 +34783,7 @@ func _on_ground_item_list_result(items: Array, error: String) -> void:
 	if _drop_hold.count() > 0:
 		items = items.filter(func(it) -> bool: return not _drop_hold.is_held((it as GroundItemsNet.Snapshot).id))
 	_ground_items.apply_list(items)
+	_pet_pickup.reconcile(_ground_items)
 	print("World3D: %d item(s) on the ground in this zone (%d with no ground under them yet)" % [
 		_ground_items.count(), _ground_items.pending_count()])
 
@@ -34887,6 +34888,7 @@ func _show_ground_item(snap: GroundItemsNet.Snapshot) -> void:
 			NetClient.pick_up(NetClient.current_character_name, snap.id)
 
 func _on_ground_item_removed(removed: GroundItemsNet.Removed) -> void:
+	_pet_pickup.removed(removed.id)
 	if _ground_items == null:
 		return
 	# Gone before its monster's death showed it (round 893): it never lay here.
@@ -34904,6 +34906,7 @@ func _on_ground_item_removed(removed: GroundItemsNet.Removed) -> void:
 		"picked by %d" % removed.picker_id if removed.reason == GroundItemsNet.REMOVED_PICKED else "expired"])
 
 func _on_ground_item_owner_released(ground_id: int) -> void:
+	_pet_pickup.owner_released(ground_id)
 	if _ground_items != null:
 		_ground_items.release_owner(ground_id)
 
@@ -43977,6 +43980,7 @@ func _on_cos_command_result(d: Dictionary) -> void:
 
 ## A world entry or zone change: the COS in view start over.
 func _cos_clear() -> void:
+	_pet_pickup.clear()
 	for rider in _riders.keys():
 		if int(rider) != _own_id():
 			_cos_unseat(int(rider))
@@ -44219,34 +44223,23 @@ func _qa_cos_step() -> void:
 #     eligible ground item within 500 of the pet (squared 250000.0,
 #     .rdata 0xddeff8) -- mine unless "grab all" (0x40), gold / equipment /
 #     other by bits 1 / 2 / 4, never trade goods (3/3/8) -- is asked for with
-#     0x70C5 {pet, 8, item}, one request out per pet at a time. A refused item
-#     keeps its "requested" mark (the reply handler c:0x8af960 compares a
-#     byte with u16 codes, so its retry branches never run: READ), and is not
-#     asked for again.
+#     0x70C5 {pet, 8, item}, one request out per pet at a time.
+#     OURS: retry transient refusals and release interrupted orders.
 #   - A growth pet in attack mode (PetOption 1) takes the target of its
 #     owner's own offensive action on a monster when it has none (c:0x8a6311
 #     on 0xB070; OURS: at the action's send), and forgets it when the target
 #     is gone or the attack is refused.
 
-## pet uid -> the item asked for (0: none out).
-var _cos_pick_out := {}
-## ground item id -> true once asked for (CDropItemManager's flag 2).
-var _cos_pick_asked := {}
+var _pet_pickup := PetPickup.new()
 ## pet uid -> the monster it was sent at.
 var _cos_attack_target := {}
 ## Round 899: the kind of a pet's target when it is player-side
 ## (JobPvpNet.TARGET_CHARACTER / TARGET_COS); absent for a monster.
 var _cos_attack_kind := {}
 
-## The pick scan's radius (READ: 250000.0 squared, 0xddeff8).
-const COS_PICK_RADIUS := 500.0
-
 func _cos_connect_ai() -> void:
 	NetClient.own_offensive.connect(_on_own_offensive)
 	NetClient.cos_command_result.connect(_on_cos_pick_or_attack_result)
-	NetClient.cos_bag_op.connect(func(d: Dictionary) -> void:
-		if bool(d.get("ok", false)) and int(d.get("type", 0)) == CosNet.BAG_PICK:
-			_cos_pick_out.erase(int(d.get("cos", 0))))
 	NetClient.ride_refused_action.connect(func() -> void:
 		if _ui_text_table != null:
 			_log_system(_ui_text_table.get_text("UIIT_MSG_SKILL_USE_FAIL_CANT_USESKILL_IN_RIDESTATE", "")))
@@ -44305,9 +44298,8 @@ func _on_cos_pick_or_attack_result(d: Dictionary) -> void:
 	var uid := int(d.get("cos", 0))
 	match int(d.get("type", 0)):
 		CosNet.COMMAND_PICK:
-			_cos_pick_out.erase(uid)
-			if bool(d.get("ok", false)):
-				_cos_pick_asked.erase(int(d.get("item", 0)))
+			if not bool(d.get("ok", false)):
+				_pet_pickup.refused(uid, int(d.get("item", 0)), int(d.get("code", 0)), Time.get_ticks_msec())
 		CosNet.COMMAND_ATTACK:
 			if not bool(d.get("ok", false)):
 				_cos_attack_target.erase(uid)
@@ -44315,40 +44307,22 @@ func _on_cos_pick_or_attack_result(d: Dictionary) -> void:
 
 ## One frame of the pick scan.
 func _cos_pick_scan() -> void:
-	if _ground_items == null or NetClient.cos_own.is_empty():
+	if _ground_items == null or NetClient.cos_own.is_empty() or _player_dead:
 		return
 	_sync_own_id()
 	for uid in NetClient.cos_own:
 		var d: CosNet.Data = NetClient.cos_own[uid]
 		if d.kind != CosNet.KIND_ABILITY or (d.pet_option & CosNet.PICK_ON) == 0:
 			continue
-		if int(_cos_pick_out.get(int(uid), 0)) != 0 or _player_dead:
-			continue
 		var body: Node3D = _cos_bodies.get(int(uid))
 		if body == null:
 			continue
-		var at := body.global_position
-		var best := -1
-		var best_d := COS_PICK_RADIUS * COS_PICK_RADIUS
-		for gid in _ground_items.ids():
-			if _cos_pick_asked.has(gid):
-				continue
-			var snap: GroundItemsNet.Snapshot = _ground_items.snapshot(gid)
-			if snap == null:
-				continue
-			if not _cos_pick_wants(d.pet_option, snap):
-				continue
-			var dd := at.distance_squared_to(Vector3(snap.x, snap.y, snap.z))
-			if dd <= best_d:
-				best_d = dd
-				best = gid
+		var best := _pet_pickup.next(int(uid), body.global_position, _ground_items, _cos_pick_wants.bind(d.pet_option), Time.get_ticks_msec())
 		if best >= 0:
-			_cos_pick_asked[best] = true
-			_cos_pick_out[int(uid)] = best
 			NetClient.send_cos_pick(int(uid), best)
 
 ## Whether the grab settings take snap (c:0x8af7f0).
-func _cos_pick_wants(opt: int, snap: GroundItemsNet.Snapshot) -> bool:
+func _cos_pick_wants(snap: GroundItemsNet.Snapshot, opt: int) -> bool:
 	var t := PackedInt32Array()
 	var row = _item_rows.get(snap.item_id)
 	if row != null:
@@ -44447,7 +44421,7 @@ func _on_cos_update_hud(u: CosNet.Update) -> void:
 		_hud_cos.remove_cos(u.uid)
 		_cos_attack_target.erase(u.uid)
 		_cos_attack_kind.erase(u.uid)
-		_cos_pick_out.erase(u.uid)
+		_pet_pickup.cancel(u.uid)
 		return
 	_hud_cos.apply_update(u)
 	if u.type == CosNet.UPDATE_NAME and _cos_recs.has(u.uid):

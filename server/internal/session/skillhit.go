@@ -179,7 +179,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 			hitDef, hitDefPct = 0, 0
 		}
 		mods := c.modifiers(magical, m.Rarity == combat.RarityUnique, c.terms.attackType, factor, defender.taken)
-		blow := resolveModifiedBlow(base+c.terms.opener, c.terms.damagePercent, hitDefPct, hitDef, c.critBase, blockChance, c.level, m.Level, c.casterID, m.ID, mods)
+		blow := resolveModifiedBlow(base+float64(c.terms.opener), c.terms.damagePercent, hitDefPct, hitDef, c.critBase, blockChance, c.level, m.Level, c.casterID, m.ID, mods)
 		dmg := 0
 		switch {
 		case blow.Blocked:

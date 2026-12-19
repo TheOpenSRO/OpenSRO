@@ -1355,8 +1355,8 @@ func TestWeaponRangeScalesMagicalDamageWithIntellect(t *testing.T) {
 	pMin, pMax := combat.WeaponRange(w, combat.NoInstance, str, intel, combat.AttackPhysical)
 	mMin, mMax := combat.WeaponRange(w, combat.NoInstance, str, intel, combat.AttackMagical)
 
-	wantPhys := 10 + combat.ReinforceDamage(str, 1000)
-	wantMag := 10 + combat.ReinforceDamage(intel, 1000)
+	wantPhys := 10 + int(combat.ReinforceDamage(str, 1000))
+	wantMag := 10 + int(combat.ReinforceDamage(intel, 1000))
 	if wantPhys == wantMag {
 		t.Fatal("test is not discriminating: pick str and intel that differ")
 	}

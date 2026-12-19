@@ -1,7 +1,6 @@
 package combat
 
 import (
-	"math"
 	"strconv"
 	"strings"
 
@@ -220,6 +219,14 @@ func weaponBounds(lo, loHi, hi, hiHi, inc float64, inst Instance, group int) (fl
 }
 
 func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackType) (min, max int) {
+	lo, hi := WeaponRangeExact(item, inst, str, intel, atk)
+	return int(lo), int(hi)
+}
+
+// WeaponRangeExact supplies the unrounded params 13..16. A measured
+// reinforced maximum of 74.689 displays as 74. A 6096.541 maximum
+// displays as 6096 but can yield a larger hit than a roll capped at 6096.
+func WeaponRangeExact(item *refdata.Item, inst Instance, str, intel int, atk AttackType) (min, max float64) {
 	if item == nil {
 		return 0, 0
 	}
@@ -241,8 +248,8 @@ func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackTy
 	rMagMin := stat(item.ReinforceMagMin, item.ReinforceMagMinHi, durability.WeaponMagReinforceGroup)
 	rMagMax := stat(item.ReinforceMagMax, item.ReinforceMagMaxHi, durability.WeaponMagReinforceGroup)
 
-	min = int(math.Round(physMin)) + ReinforceDamage(str, rPhysMin)
-	max = int(math.Round(physMax)) + ReinforceDamage(str, rPhysMax)
+	min = physMin + ReinforceDamage(str, rPhysMin)
+	max = physMax + ReinforceDamage(str, rPhysMax)
 
 	switch {
 	// A MAGICAL blow reads the magical columns and nothing else, even when the
@@ -276,8 +283,8 @@ func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackTy
 	// nothing. Measured: all 574 physical-only items carry no magical
 	// reinforce, no exceptions.
 	case atk.IsMagical():
-		min = int(math.Round(magMin)) + ReinforceDamage(intel, rMagMin)
-		max = int(math.Round(magMax)) + ReinforceDamage(intel, rMagMax)
+		min = magMin + ReinforceDamage(intel, rMagMin)
+		max = magMax + ReinforceDamage(intel, rMagMax)
 
 	// A blow with no known mask on a weapon that has no physical damage: 448 of
 	// 1,582 real attack-carrying items are magical-only, and reading only the
@@ -297,8 +304,8 @@ func WeaponRange(item *refdata.Item, inst Instance, str, intel int, atk AttackTy
 	// column. plainSwingOf falls back to AttackPhysical for those, and a
 	// magical-only weapon would otherwise land every such swing on the floor.
 	case max <= 0 && item.MagAttackMax > 0:
-		min = int(math.Round(magMin)) + ReinforceDamage(intel, rMagMin)
-		max = int(math.Round(magMax)) + ReinforceDamage(intel, rMagMax)
+		min = magMin + ReinforceDamage(intel, rMagMin)
+		max = magMax + ReinforceDamage(intel, rMagMax)
 	}
 	return min, max
 }
