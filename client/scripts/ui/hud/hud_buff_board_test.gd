@@ -151,7 +151,9 @@ func _test_right_click() -> void:
 		_check(ok is TextureButton, "its Yes is the layout's button, not a Godot Button")
 		ok.pressed.emit()
 		_check(sent == [[4, 24]], "its OK sends cancel(skill 4, token 24)")
-		box.free()
+		# Let the deferred MsgBoxOrder callbacks see a valid, closing box.
+		box.hide()
+		box.queue_free()
 	board.set("_builder", null)
 	sent.clear()
 
@@ -278,6 +280,22 @@ func _test_tooltip() -> void:
 		"the slot's own tooltip (Control.get_tooltip -> _get_tooltip) is that text")
 	board.add_buff(-1, 1, 52, -1, -1)
 	_check(board.tooltip_for(52) == "SN_X_1 Lv 3", "untimed: no time line")
+	# A received skill need not be in this player's skill tree. Resolve
+	# the exact per-level id, and only refresh the owner's time each tick.
+	var active := _row(2, [], 4)
+	active.effect_words = PackedInt64Array([0, _word("hste"), 37])
+	board.catalog.set_row(active)
+	board.add_buff(-1, 2, 53, 30000, 12000)
+	var slot := board.buff(53).slot
+	var rows := HelpTips.rows_of(slot, Vector2.ZERO)
+	_check(rows.size() == 3 and rows[0].text == "SN_X_2 Lv 4" and String(rows[1].text).contains("37")
+		and rows[2].text == "Remaining time 12Second", "buff hover: level, matching effect, time remaining")
+	board.advance(1000.0)
+	_check(board.tooltip_for(53).ends_with("Remaining time 11Second"), "hover tracks the current time")
+	var viewer := HudTargetBuffs.new(null, board.catalog)
+	var other := viewer.tooltip_for(2)
+	_check(other.contains("37") and not other.contains("Remaining"), "target and party use the effect without the owner's timer")
+	viewer.free()
 	board.free()
 
 func _test_catalog() -> void:
@@ -301,6 +319,10 @@ func _test_catalog() -> void:
 	_check(not Array(SkillBuffCatalog.walk(long)["codes"]).has("cbuf"), "the walk stops after 49 words (index 1..0x31)")
 	var bad := SkillBuffCatalog.walk(PackedInt64Array([_word("dura"), 5, 12345]))
 	_check(not bad["complete"], "a word that is no code ends the walk incomplete")
+	var repeated := SkillBuffCatalog.walk(PackedInt64Array([_word("setv"), 1, 2, 3, _word("setv"), 4, 5]))
+	_check(repeated["values"]["setv"] == PackedInt64Array([1, 2, 3])
+		and repeated.runs == [PackedInt64Array([1, 2, 3]), PackedInt64Array([4, 5, 0])],
+		"walk preserves repeated effects and restores trailing zeros")
 	# A synthetic row: 69 leading columns, then the block.
 	var cols := PackedStringArray()
 	cols.resize(69)
@@ -317,6 +339,8 @@ func _test_catalog() -> void:
 	_check(row["id"] == 7001 and row["level"] == 4 and row["icon"] == "skill\\china\\y.ddj", "row: id, level, icon")
 	_check(row["bbuf"] and row["nbuf"] and not row["cbuf"] and not row["lnks"], "row: bbuf and nbuf set, cbuf and lnks not")
 	_check(not row["onff"], "row: no 'onff', not a toggle")
+	_check(row.effect_words == PackedInt64Array([_word("dura"), 30000, _word("bbuf"), _word("nbuf")]),
+		"per-level tooltip block retained without trailing zeros")
 	for v in [_word("da"), 150]:
 		cols.append(str(v))
 	_check(not SkillBuffCatalog.parse_row(cols).get("requires_down", false), "da alone uses normal range")

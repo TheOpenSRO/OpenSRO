@@ -217,7 +217,8 @@ premium never shows here; that was wrong.
      list without `SN_SKILL_MALL_PRE_APRU_4W`.
   2. The description (the row's `+0x15c` code, resolved) plus `"\n\n"`, when it is not empty.
   3. The skill's parameter text from 0x96e480(7, ...) (the damage, range and similar lines the
-     skill window's tooltip builds). **Not built by OpenSRO (OPEN).**
+     skill window's tooltip builds). The target and party viewers use the skill ID from the
+     active buff to resolve the exact rank, including skills outside the local player's tree.
   4. A remaining-time line only when the entry's `+0x28` is non-zero. 0x7fb0f0 zeroes it and
      0x7fd020 never writes it, so **a target's buff has no time line**.
   5. `"%s : %s"`, `UIIT_STT_TARGETTING` and the entry's name, when the name is not empty. Only

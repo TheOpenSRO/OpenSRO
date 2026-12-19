@@ -3430,24 +3430,22 @@ func _on_gold_time(g: CompositeNet.GoldTime) -> void:
 	var icon := _hud_panels.item_icon_path(g.ref_id) if _hud_panels != null else ""
 	# Round 864: with its gauge (c:0x805a40 case 3: the ref's Param1).
 	var total_s := _hud_panels.item_param1(g.ref_id) if _hud_panels != null else 0
-	var b := _hud_buff_board.add_gold_time(GOLD_TIME_TOKEN, icon, gold_time_tooltip(g), total_s * 1000, g.period_left * 1000)
+	var title := _hud_panels.item_name(g.ref_id) if _hud_panels != null else ""
+	var b := _hud_buff_board.add_gold_time(GOLD_TIME_TOKEN, icon, title if title != "" else "Gold Time",
+		total_s * 1000, g.period_left * 1000, _gold_time_balance(g))
 	print("QA GOLDTIME: item %d period %d s prev %d s today %d s paused %s icon '%s' at %s" % [g.ref_id, g.period_left,
 		g.prev, g.today, str(g.paused), icon, str(b.slot.global_position) if b != null and b.slot != null else "-"])
 
-## The tooltip's lines: the item's name, the period left (the board's own
-## remaining line) and "<remain> (<Previous day> h m s + <Today> h m s)".
-func gold_time_tooltip(g: CompositeNet.GoldTime) -> String:
-	var name := _hud_panels.item_name(g.ref_id) if _hud_panels != null else ""
-	var units := {"remain": _resolve_any_text("UIIT_STT_REMAIN_TIME", "Remain time"), "day": _resolve_any_text("PARAM_DAY", "Day"),
+## The server spends the daily balance only in combat. The board separately
+## counts down the premium period, even when the balance is paused.
+func _gold_time_balance(g: CompositeNet.GoldTime) -> String:
+	var units := {"remain": _resolve_any_text("UIIT_STT_REMAIN_TIME", "Remain time"),
 		"hour": _resolve_any_text("PARAM_HOUR", "Hour"), "minute": _resolve_any_text("PARAM_MINUTE", "Minute"),
 		"second": _resolve_any_text("PARAM_SECOND", "Second")}
 	var hms := func(sec: int) -> String:
 		return "%d%s %d%s %d%s" % [sec / 3600, units["hour"], (sec % 3600) / 60, units["minute"], sec % 60, units["second"]]
-	var lines := PackedStringArray([name if name != "" else "Gold Time"])
-	lines.append(HudBuffBoard.remain_line(g.period_left * 1000, units))
-	lines.append("%s (%s %s + %s %s)" % [units["remain"], _resolve_any_text("PARAM_PREVIOUS_DAY", "Previous day"), hms.call(g.prev),
-		_resolve_any_text("PARAM_TODAY", "Today"), hms.call(g.today)])
-	return "\n".join(lines)
+	return "%s (%s %s + %s %s)" % [units["remain"], _resolve_any_text("PARAM_PREVIOUS_DAY", "Previous day"), hms.call(g.prev),
+		_resolve_any_text("PARAM_TODAY", "Today"), hms.call(g.today)]
 
 func _on_gold_time_clicked(_token: int) -> void:
 	if _gold_time == null or _hud_buff_board == null:
@@ -15209,19 +15207,34 @@ func _restore_hotbar() -> void:
 	_refresh_quickslot_seals()
 	_refresh_quickslot_counts()
 
-## A quick slot's hover help: a skill's tooltip read at hover time (round
-## 786), on any slot node -- the bottom bar's, and since round 788 the
-## Additional Quick Slot's and the extra bars' (HudExtQuickSlots).
+## Use the current binding on every bar, including the additional slots.
 func _wire_quickslot_tip(qs: int) -> void:
 	if _hud_underbar == null or _hud_panels == null:
 		return
 	var slot_node := _hud_underbar.slot_node(qs)
-	if slot_node == null:
-		return
-	var rows := func() -> Array:
-		var bound: Dictionary = _quickslot_skills.get(qs, {})
-		return _hud_panels.quickslot_skill_tip_lines(int(bound.get("id", 0))) if not bound.is_empty() else []
-	_hud_panels.set_bubble_tip(slot_node, rows, SkillTooltipLines.WRAP_WIDTH)
+	if slot_node != null:
+		_hud_panels.set_bubble_tip(slot_node, _quickslot_tip_lines.bind(qs), SkillTooltipLines.WRAP_WIDTH)
+
+func _quickslot_tip_lines(qs: int) -> Array:
+	if _quickslot_skills.has(qs):
+		return _hud_panels.quickslot_skill_tip_lines(int(_quickslot_skills[qs]["id"]))
+	if _quickslot_items.has(qs):
+		var item: Dictionary = _quickslot_items[qs]
+		return _hud_panels.item_tip_lines(int(item["item"]), "bag", int(item.get("slot", -1)))
+	if not _quickslot_actions.has(qs):
+		return []
+	var id := int(_quickslot_actions[qs])
+	# The Action window updates its help for sit/stand, run/walk and key bindings.
+	if _hud_panels.action_pane != null:
+		var button: Control = _hud_panels.action_pane.slots.get(id)
+		if is_instance_valid(button):
+			return HelpTips.rows_of(button, Vector2.ZERO)
+	if _ui_builder == null:
+		return []
+	if id == ActionCommands.MACRO:
+		return HelpTips.text_rows(BotWindow.macro_title(_ui_builder))
+	var entry := ActionWndData.find(ActionWndData.load_from(_ui_builder.media_archive()), id)
+	return HelpTips.text_rows(_ui_builder.resolve_text(entry.text_key)) if entry != null else []
 
 ## A quick slot's icon from the quick-slot tables (a skill's, an item's or an
 ## action's), or null.

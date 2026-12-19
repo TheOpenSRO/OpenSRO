@@ -62,7 +62,7 @@ class_name HudBuffBoard
 ## modelled.
 ##
 ## THE TOOLTIP (READ, 0x800a10, kind 1): "%s %s %d" -- the skill's name,
-## UIIT_STT_LEVEL_LV, its level; the description; and, for a timed buff,
+## UIIT_STT_LEVEL_LV, its level; the description, effects and, for a timed buff,
 ## the remaining time: under 60 s "%s %d%s" (UIIT_STT_REMAIN_TIME, seconds,
 ## PARAM_SECOND), under an hour "%s %d%s %d%s" (minutes PARAM_MINUTE,
 ## seconds PARAM_SECOND), otherwise "%s: %d%s %d%s %d%s" (days PARAM_DAY,
@@ -572,24 +572,23 @@ const KIND_SAFE_TRADE := 0xb
 
 ## Round 838: the premium Gold Time (FUN_00777f20(3, ...) -> FUN_00805a40
 ## case 3, from 0x3206); its tooltip (0x800a10's kind 3) is the item's name,
-## the period left and the gold time (previous day + today), composed by the
-## caller. Main list, as kind 0xb (INFERRED).
+## the period left and the gold time (previous day + today).
+## Main list, as kind 0xb (INFERRED).
 ## Round 864: it HAS a gauge (READ c:0x805a40 case 3: total = the 0x3206
 ## ref's Param1 (ref+0x2b4) x 1000, elapsed = total - period left x 1000;
 ## MEASURED: a full gauge under the icon at the use, as under the other two).
 ## `total_ms` < 0 keeps the round-838 gaugeless entry.
 const KIND_GOLD_TIME := 3
 
-func add_gold_time(token: int, icon: String, tooltip: String, total_ms: int = -1, remaining_ms: int = -1) -> Buff:
+func add_gold_time(token: int, icon: String, tooltip: String, total_ms: int = -1, remaining_ms: int = -1,
+		balance: String = "") -> Buff:
 	var b := add_state_entry(KIND_GOLD_TIME, token, icon, tooltip)
-	b.info = {"icon": icon, "tooltip": tooltip}
-	b.total_ms = total_ms if total_ms > 0 else -1
-	b.elapsed_ms = 0.0
-	if b.total_ms > 0 and remaining_ms >= 0:
-		b.elapsed_ms = float(clampi(b.total_ms - remaining_ms, 0, b.total_ms))
+	b.info["balance"] = balance
+	b.total_ms = total_ms if total_ms > 0 else remaining_ms
+	b.elapsed_ms = float(b.total_ms - remaining_ms) if remaining_ms >= 0 else 0.0
 	if b.slot != null:
 		b.slot.gauge.value = b.gauge_value()
-		b.slot.gauge.visible = b.total_ms > 0
+		b.slot.gauge.visible = total_ms > 0
 	return b
 
 ## Round 865: the academy's exp buffs (FUN_00777f20(7 / 8, ...), academy.md
@@ -858,8 +857,11 @@ func tooltip_for(token: int) -> String:
 		comp_lines.append_array(b.info.get("fill_lines", PackedStringArray()))
 		return "\n".join(comp_lines)
 	if b.kind == KIND_GOLD_TIME:
-		# The caller composes every line, the period left among them.
-		return String(b.info.get("tooltip", ""))
+		var title := String(b.info.get("tooltip", ""))
+		var balance := String(b.info.get("balance", ""))
+		if balance == "":
+			return title
+		return "\n".join([title, remain_line(b.remaining_ms(), _unit_texts()), balance])
 	if b.kind == KIND_WORLD_GROUP:
 		if world_group_tooltip.is_valid():
 			return "\n".join(world_group_tooltip.call(int(b.info.get("group", 0)), b.remaining_ms()))
@@ -887,9 +889,9 @@ func tooltip_for(token: int) -> String:
 		lines.append(skill_name)
 	else:
 		lines.append("%s %s %d" % [skill_name, _text("UIIT_STT_LEVEL_LV"), int(b.info.get("level", 0))])
-	var desc: String = catalog.text_of(String(b.info.get("desc_code", ""))) if catalog != null else ""
-	if desc != "":
-		lines.append(desc)
+	var body := catalog.tooltip_body(b.skill_id, _text) if catalog != null else ""
+	if body != "":
+		lines.append(body)
 	if b.total_ms >= 0:
 		lines.append(remain_line(b.remaining_ms(), _unit_texts()))
 	return "\n".join(lines)

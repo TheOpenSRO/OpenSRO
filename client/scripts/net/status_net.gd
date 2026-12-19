@@ -112,13 +112,8 @@ static func label(bit: int) -> String:
 static func category(bit: int) -> String:
 	return String(STATES[bit][2]) if STATES.has(bit) else ""
 
-## The tooltip 0x7fc260 builds for an abnormal slot (kind 2), READ in part:
-## the text of "PARAM_" + the label, then " <level><UIIT_STT_GRADE>" when the
-## slot carries a level, then a line with the category's text and
-## UIIT_STT_MACROPOTION_ABNORMAL. OPEN: the description line it adds after
-## (a DE_UIIT_MSG_STATE_SKILL_CURSING_ text whose full key was not read).
-## `text` resolves a token (UI text tables); a token it cannot resolve is
-## shown as the token.
+## READ: 0x7fc260 kind 2 uses the state's label for both its name and
+## explanation. The status mask supplies grades but no power or timer.
 static func tooltip(bit: int, level: int, text: Callable) -> String:
 	if not STATES.has(bit):
 		return ""
@@ -126,5 +121,10 @@ static func tooltip(bit: int, level: int, text: Callable) -> String:
 		return String(text.call(token)) if text.is_valid() else token
 	var head: String = t.call("PARAM_" + label(bit))
 	if level != 0:
-		head += " %d%s" % [level, t.call("UIIT_STT_GRADE")]
-	return "%s\n%s %s" % [head, t.call(category(bit)), t.call("UIIT_STT_MACROPOTION_ABNORMAL")]
+		head += " %d %s" % [level, t.call("UIIT_STT_GRADE")]
+	var lines := "%s\n%s %s" % [head, t.call(category(bit)), t.call("UIIT_STT_MACROPOTION_ABNORMAL")]
+	var key := "DE_UIIT_MSG_STATE_SKILL_CURSING_" + label(bit)
+	var desc := String(t.call(key))
+	if desc != "" and desc != key:
+		lines += "\n\n" + desc
+	return lines

@@ -84,9 +84,11 @@ func _run() -> void:
 			and String(S.category(4)) == "PARAM_WEAKLY" and String(S.category(9)) == "PARAM_CURSING",
 			"categories as 0x7fdab0 gives them")
 		var tt := String(S.tooltip(14, 3, func(t: String) -> String: return "<%s>" % t))
-		_check(tt == "<PARAM_STUN> 3<UIIT_STT_GRADE>\n<PARAM_ETC> <UIIT_STT_MACROPOTION_ABNORMAL>",
+		_check(tt == "<PARAM_STUN> 3 <UIIT_STT_GRADE>\n<PARAM_ETC> <UIIT_STT_MACROPOTION_ABNORMAL>\n\n<DE_UIIT_MSG_STATE_SKILL_CURSING_STUN>",
 			"tooltip (0x7fc260 kind 2): got '%s'" % tt.c_escape())
-		_check(not String(S.tooltip(4, 0, Callable())).contains("GRADE"), "no level, no grade")
+		var poison := String(S.tooltip(4, 0, Callable()))
+		_check(not poison.contains("GRADE"), "no level, no grade")
+		_check(not poison.contains("DE_UIIT"), "missing description omitted")
 
 	# --- The viewer: abnormal icons after the skill buffs, in the second list. ---
 	var Viewer = load(VIEWER_PATH) if ResourceLoader.exists(VIEWER_PATH) else null
@@ -104,7 +106,7 @@ func _run() -> void:
 		_check(v.count(true) == 0 and v.count(false) == 2, "abnormal icons go to the second list (0x7fd2e0)")
 		_check(v.slot_of(Viewer.abnormal_id(4)).position == Vector2(0, 2)
 			and v.slot_of(Viewer.abnormal_id(14)).position == Vector2(23, 2), "laid out as any second-list icon")
-		_check(String(v.tooltip_for(Viewer.abnormal_id(14))).begins_with("PARAM_STUN 3UIIT_STT_GRADE"),
+		_check(String(v.tooltip_for(Viewer.abnormal_id(14))).begins_with("PARAM_STUN 3 UIIT_STT_GRADE"),
 			"the slot's tooltip is the abnormal one (got '%s')" % String(v.tooltip_for(Viewer.abnormal_id(14))).c_escape())
 		# The per-second diff: the stun ends, the poison stays in its slot.
 		var kept = v.slot_of(Viewer.abnormal_id(4))

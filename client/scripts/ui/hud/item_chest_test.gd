@@ -109,6 +109,7 @@ func _run() -> void:
 	await process_frame
 	var w := ItemChestWindow.new(builder)
 	var net := FakeNet.new()
+	w.item_tip = func(cell: Control, id: int): cell.set_meta("test_item", id)
 	w.free_slots = func() -> int: return 60
 	w.item_name = func(id: int) -> String: return "Item%d" % id
 	var lines: Array = []
@@ -160,7 +161,11 @@ func _run() -> void:
 	_check(w.row_control(0).tooltip_text.begins_with(_day(t0)) and w.row_control(0).tooltip_text.length() == 16, "the full stamp is the row's tooltip")
 	(w.page_buttons()[1] as BaseButton).pressed.emit()
 	_check(w.page == 1 and w.page_text() == "2" and w.row_texts(0)[0] == "11", "the right arrow: page 2 starts at 11")
+	var name_cell := w.row_control(0).get_node("Cell1") as Label
+	_check(name_cell.get_meta("test_item") == 1010 and name_cell.mouse_filter == Control.MOUSE_FILTER_PASS,
+		"the item name updates its hover on page change without blocking row clicks")
 	w.set_page(5)
+	_check(w.row_control(3).get_node("Cell1").get_meta("test_item") == -1, "an empty row clears its previous item")
 	_check(w.page == 2 and w.row_texts(2)[0] == "23" and w.row_texts(3) == ["", "", "", "", ""], "the last page has 3 rows")
 	(w.page_buttons()[0] as BaseButton).pressed.emit()
 	_check(w.page == 1, "the left arrow")

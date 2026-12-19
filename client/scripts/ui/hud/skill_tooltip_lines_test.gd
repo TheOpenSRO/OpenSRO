@@ -67,7 +67,24 @@ func _texts(lines: Array) -> PackedStringArray:
 		out.append(String(l["text"]))
 	return out
 
+func _gear_tests() -> void:
+	var s := _skill()
+	var rank := SkillDataReader.SkillEffect.new()
+	s.level_effects.append(rank)
+	var ctx := {"gear_matches": func(kind: int, value: int): return kind == 6 and value == 2}
+	rank.words = _params(["reqi", 6, 2, "reqi", 6, 3])
+	var gear := SkillTooltipLines.gear_row(s, 1, ctx, _t)
+	_check(gear.text == "Required Item: Sword / Blade" and gear.color == SkillTooltipLines.BEIGE,
+		"either listed weapon satisfies the requirement")
+	rank.words = _params(["reqi", 10, 0, "reqi", 6, 2, "reqn"])
+	gear = SkillTooltipLines.gear_row(s, 1, ctx, _t)
+	_check(gear.text == "Essential Item: Light Armor + Sword" and gear.color == SkillTooltipLines.RED,
+		"the full armor set and weapon are both required")
+	_check(SkillTooltipLines.gear_row(s, 1, {}, _t).color == SkillTooltipLines.BEIGE,
+		"no missing gear warning before equipment arrives")
+
 func _initialize() -> void:
+	_gear_tests()
 	var s := _skill()
 	# A skill not learned, in the skill window (kind 0x49): level 1's record
 	# and the acquisition conditions, all met.
@@ -122,7 +139,7 @@ func _initialize() -> void:
 	var pt := _texts(L.compose(p, 1, _ctx(0, false, 0, 0, 0)))
 	_check(pt[2] == "Passive" and pt[3] == "Used weapon: Sword", "Passive for Basic_Activity 0; \"%%s: %%s\" for one weapon (got %s)" % str(pt))
 	p.req_weapon_1 = L.NO_WEAPON
-	_check(L.requirement_rows(p, 1, Callable(self, "_t")).is_empty(), "no MP and no weapon (0xff): no requirement rows")
+	_check(L.fixed_cost_rows(p, 1, _t).is_empty() and L.gear_row(p, 1, {}, _t).is_empty(), "no MP and no weapon (0xff): no requirement rows")
 	var bare := func(_k: String, f: String) -> String: return f
 	_check(L.weapon_row(7, L.NO_WEAPON, bare) == "Used weapon: One-handed Sword",
 		"a Europe weapon falls back to the reader's words when the table lacks the key")
@@ -132,6 +149,7 @@ func _initialize() -> void:
 	nh["mastery_held"] = false
 	_check(not _texts(L.compose(s, 1, nh)).has("Acquisition condition"), "NEGATIVE: an unheld mastery's skill lists no conditions")
 
+	_effects_checks()
 	_bubble_checks()
 	_panel_checks()
 	if _failures == 0:
@@ -195,3 +213,77 @@ func _panel_checks() -> void:
 	c.free()
 	s.free()
 	p.free()
+
+func _params(words: Array) -> PackedInt64Array:
+	var params := PackedInt64Array()
+	for word in words:
+		if word is String:
+			var packed := 0
+			for ch in word.to_ascii_buffer():
+				packed = packed * 256 + ch
+			params.append(packed)
+		else:
+			params.append(word)
+	return params
+
+func _rank_data(id: int, level: int, next: int, sp: int, words: Array) -> PackedByteArray:
+	var cols := PackedStringArray()
+	cols.resize(119)
+	cols.fill("0")
+	cols[SkillDataReader.S_BASIC_CODE] = "SKILL_CH_TEST"
+	cols[SkillDataReader.S_BASE_ID] = "1"
+	cols[SkillDataReader.S_UNIQUE_ID] = str(id)
+	cols[SkillDataReader.S_MASTERY] = "2"
+	cols[SkillDataReader.S_GROUP_ROW] = "3"
+	cols[SkillDataReader.S_LEVEL] = str(level)
+	cols[SkillDataReader.S_REQ_SP] = str(sp)
+	cols[SkillDataReader.S_CHAIN_CODE] = str(next)
+	cols[SkillDataReader.S_CAST_TIME] = "500"
+	cols[SkillDataReader.S_REUSE_DELAY] = str(level * 1000)
+	cols[SkillDataReader.S_RANGE] = str(level * 75)
+	cols[SkillDataReader.S_CONSUME_HP] = "9"
+	cols[SkillDataReader.S_CONSUME_MP_RATIO] = "5"
+	var params := _params(words)
+	for i in params.size():
+		cols[SkillBuffCatalog.PARAM_BLOCK_COLUMN + i] = str(params[i])
+	return ("\t".join(cols) + "\n").to_utf16_buffer()
+
+func _effects_checks() -> void:
+	# The free link comes first, points back at the head and carries a
+	# status. Neither order nor a cycle should lose the head or double it.
+	var files := [
+		_rank_data(3, 2, 2, 0, ["att", 4, 125, 111, 143, 0, "st", 2500, 35, 3]),
+		_rank_data(1, 1, 0, 1, ["att", 8, 110, 48, 63, 0, "bu", 28, 40, 2]),
+		_rank_data(2, 2, 3, 2, ["att", 4, 100, 100, 120, 0, "mc", 2, 2, "efr", 1, 2, 55, 3, 0, 0]),
+	]
+	var grid := SkillDataReader.parse_skills(files, PackedInt32Array([2]))
+	var s: SkillDataReader.BaseSkill = grid["2:3"][0]
+	var ctx := _ctx(1, true, 1, 3, 0)
+	var first := _texts(L.compose(s, 1, ctx))
+	_check("Mag. atk. pwr. 48~63 (110%)" in first and "Burn Probability 40% (Effect 28, Lv 2)" in first,
+		"the learned rank shows magical attack and elemental power, chance and level")
+	_check(first.find("Mag. atk. pwr. 48~63 (110%)") < first.find("Next level condition"),
+		"effects precede learn conditions")
+	var second := _texts(L.compose(s, 2, {}))
+	_check("Phy. atk. pwr. 105~131 (112%)" in second and "3 hits" in second,
+		"quick slots use integer averages across linked attacks and sum their hits")
+	_check("Front range Radius 5.5m (Simultaneous attack 3)" in second and "Stun Lv 3 (Probability 35%, 2.5 sec)" in second,
+		"area and follow-up stun survive a truncated zero tail")
+	_check("Consumed HP: 9" in second and "Consumed MP: 5%" in second and "Attack distance 15.0m" in second
+		and "Casting time 0.5 sec" in second and "Reuse time 2 sec" in second,
+		"fixed and ratio costs, range and action times use the selected rank")
+	var words := _params(["dura", 60000, "hpi", 17, 0, "setv", "HLFS", 4, 0, "setv", "HLMI", 8, 0, "dru", 3])
+	var live := _texts(L.effect_words(words))
+	_check(live == PackedStringArray(["Maximum HP +17", "Str +4", "Int +8", "Physical damage +3%"]),
+		"live effects omit base duration, preserve repeated parameters and restore trailing zero fields")
+	var timed := _texts(L.effect_words(words, {"duration": true, "text": func(k, f): return "Zeit" if k == "PARAM_DURA" else f}))
+	_check(timed[0] == "Zeit 60 sec", "the duration label uses the text provider")
+	var english := {"PARAM_DURA": "Continuous hours", "PARAM_SECOND": "Second", "UIIT_STT_COUNT": "Time/times"}
+	var normalize := {"duration": true, "text": func(k, f): return english.get(k, f)}
+	_check(_texts(L.effect_words(_params(["dura", 15000, "mc", 2, 3]), normalize)) == PackedStringArray(["Duration 15 sec", "3 hits"]),
+		"English duration and count units remain legible")
+	var bomb := _texts(L.effect_words(_params(["tb", 0x04030904, 75, 2, 250])))
+	_check("Hidden Lv 2 (Probability 75%, 4/9/3 sec)" in bomb and "Trap damage 250" in bomb,
+		"packed fuse choices decode as seconds, with a separate damage row")
+	_check(L.effect_words(_params(["bad", "att", 8, 100, 1, 2, 0])).is_empty(),
+		"a malformed stream stops at the first unknown code")

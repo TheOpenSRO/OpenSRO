@@ -7483,6 +7483,40 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1006 — Skill statistics, active effects and tooltip layout
+
+READ. The [skill tooltip](protocol/skill_tooltip.md) and the active
+effect viewer both request the effect block. The skill window also asks
+for learning conditions. Personal effects show remaining time. Party
+and target effects omit the timer. The [item bubble](protocol/item_tooltip.md)
+measures text after line breaking. The old client code here omitted the
+effect block and measured whole item paragraphs as a single line.
+
+OURS. The skill window and hotbars read the level actually displayed.
+Damage ranges and coefficients describe the skill before the server
+resolves a hit. Successive attacks average the damage fields and sum
+the hit counts. Timed effects share the same stat formatter. A short
+cache holds the description and modifiers of the hovered buff while
+its timer continues to run. Abnormal status icons add the localized
+explanation. Gold Time counts down its expiry separately from the
+daily combat allowance reported by the server.
+
+Hotbar items use the bound bag slot. Actions use the Action window's
+current label when available. Item Chest names show reference stats
+while the rest of the row retains the date. Wide paragraphs wrap and
+reflow as the viewport changes. Very tall boxes scroll while the
+pointer stays over the source.
+
+QA. With the compatibility overlay, 4,921 skill levels on both boards
+produced effect rows, including 805 with gear lists. No unexpanded
+format tokens were found. Render checks included a multi-hit attack,
+a magic attack with two status chances, matching speed on a skill and
+its active buff, and a Forgotten World portal at ten source rows and
+thirteen displayed rows. Synthetic resize tests cover 1024 by 768,
+960 by 540 and 512 by 384 logical units, long words, both ends of a
+scrollable list and all four edges. Coverage checks establish the
+presence of rows. They do not verify each value against combat.
+
 ## Round 1005 — Normal attack mastery and zero-damage hits
 
 **Mastery.** READ [automatic attacks](protocol/auto_command.md). First

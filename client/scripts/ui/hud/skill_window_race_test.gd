@@ -172,8 +172,44 @@ func _initialize() -> void:
 	_check(_ids(r.get("_masteries")).size() == 6 and int(r.get("_skill_race")) == MasteryReader.RACE_EUROPE,
 		"set_skill_race(Europe) lays out the six Europe masteries")
 
+	for fixture in [w, w2, w3, p, q, r]:
+		fixture.free()
 	_mastery_name_checks(script)
+	_skill_hover_checks(script)
 	_finish()
+
+func _skill_hover_checks(script: GDScript) -> void:
+	var p := _panels(script)
+	var mastery: MasteryReader.Mastery = p.get("_mastery_table")[0]
+	var group := SkillDataReader.SkillGroup.new()
+	group.mastery_id = mastery.id
+	group.row = 1
+	var skill := SkillDataReader.BaseSkill.new()
+	skill.mastery_id = mastery.id
+	skill.max_level = 2
+	skill.name_code = "Test"
+	skill.level_ids = PackedInt64Array([81, 97])
+	skill.level_sp = PackedInt32Array([1, 3])
+	skill.level_mp = PackedInt32Array([22, 44])
+	for amount in [13, 31]:
+		var rank := SkillDataReader.SkillEffect.new()
+		rank.hp = amount
+		skill.level_effects.append(rank)
+	p.set("_skill_groups", {mastery.id: [group]})
+	p.set("_skill_grid", {"%d:1" % mastery.id: [skill]})
+	p.call("set_skill_state", 10, {mastery.id: 5}, 30, {81: true})
+	var rows: Array = p.call("_skill_rows_model", mastery)
+	var slot: Dictionary = rows[0].slots[skill.column]
+	var first := ItemTooltipLines.as_text(slot.tip.call())
+	_check(first.contains("HP: 13") and first.contains("MP: 22") and not first.contains("HP: 31"),
+		"skill icon shows the learned rank")
+	_check(slot.button_tooltip == "Consumed HP: 31\nConsumed MP: 44", "upgrade button costs are for the next rank")
+	p.call("set_skill_state", 10, {mastery.id: 5}, 30, {81: true, 97: true})
+	_check(ItemTooltipLines.as_text(slot.tip.call()).contains("HP: 31"), "hover reads the new skill state")
+	var quick := ItemTooltipLines.as_text(p.call("quickslot_skill_tip_lines", 81))
+	_check(quick.contains("HP: 13") and not quick.contains("HP: 31") and not quick.contains("Next level"),
+		"quickslot uses its own per-level id without learn conditions")
+	p.free()
 
 ## Round 786, REGRESSION GUARD ("sorcery -> cold force"): the China window's
 ## mastery tabs and header, with the real mastery name codes and a joined
@@ -228,6 +264,7 @@ func _mastery_name_checks(script: GDScript) -> void:
 	var icon: Node = view.find_child("GDR_SKILLBOARD_ICON", true, false) if view != null else null
 	var tip: Array = z.call("bubble_tip_lines", icon) if icon is Control else []
 	_check(not tip.is_empty() and String(tip[0]["text"]) == "Cold", "the mastery icon's help is in the bubble, its first row the name (got %s)" % str(tip))
+	w.free()
 	z.free()
 
 func _finish() -> void:

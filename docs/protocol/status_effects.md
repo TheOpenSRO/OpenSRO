@@ -198,13 +198,15 @@ body radii. Monster attacks use the same rule (0x5919c0, 0x4a4c60).
 The client (`StatusNet`) keeps each
 object's mask and the target window's buff viewer adds one icon per bit after the skill buffs,
 in the second list (`0x699480` -> `0x7fd2e0`), icon and label from `0x7fdab0`, tooltip from
-`0x7fc260` kind 2: the text of `PARAM_<label>`, ` <level><UIIT_STT_GRADE>`, then the category's
-text and `UIIT_STT_MACROPOTION_ABNORMAL`. OPEN on the client: the body effect `0x9cd5e0` attaches
+`0x7fc260` kind 2. The title uses `PARAM_<label>` and adds ` <level> <UIIT_STT_GRADE>` for
+a nonzero grade. The category and `UIIT_STT_MACROPOTION_ABNORMAL` come next, followed by
+a blank line and `DE_UIIT_MSG_STATE_SKILL_CURSING_<label>` when the translation exists.
+The player's own [buff bar](magic_state_board.md) shares the same text.
+OPEN on the client: the body effect `0x9cd5e0` attaches
 per bit (a skill object from the `PARAM_<label>` lookup, `0xa950a0` -> `0xa54020`), the colour
 tints (freeze sets `+0xbd` and animation state 9; frostbite/slow set the animation speed `+0xc0`;
 electric shock, burn, poison, zombie, dark and stun lerp the body colour over 1000 ms through
-`vtable +0x48`), the buff bar's own abnormal icons (`UI_STATE::0x7836d0`), and the tooltip's
-description line.
+`vtable +0x48`).
 
 ### How a state's look ends (round 847)
 

@@ -129,6 +129,8 @@ var net = null
 var free_slots: Callable = Callable()
 ## An item's display name, `func(ref_id: int) -> String`. Default: HudPanels.
 var item_name: Callable = Callable()
+## The chest carries a reference item ID only. The date stays on the row.
+var item_tip: Callable
 
 var tab := TAB_CHEST
 var page := 0
@@ -486,15 +488,21 @@ func redraw() -> void:
 		var cells: Array = ["", "", "", "", ""]
 		var tip := ""
 		var entry_id := 0
+		var item_id := -1
 		if i < list.size():
 			var e: Dictionary = list[i]
 			var when := int(e.get("date", 0)) if tab == TAB_CHEST else int(e.get("taken", 0))
-			cells = [str(i + 1), _name_of(int(e.get("item", 0))), str(int(e.get("count", 0))),
+			item_id = int(e.get("item", 0))
+			cells = [str(i + 1), _name_of(item_id), str(int(e.get("count", 0))),
 				str(e.get("from", "")), format_day(when)]
 			tip = format_stamp(when)
 			entry_id = int(e.get("entry", 0)) if tab == TAB_CHEST else 0
 		for c in cells.size():
 			(row.get_node("Cell%d" % c) as Label).text = cells[c]
+		if item_tip.is_valid():
+			var name_cell := row.get_node("Cell1") as Label
+			name_cell.mouse_filter = Control.MOUSE_FILTER_PASS
+			item_tip.call(name_cell, item_id)
 		(row.get_node("Cell4") as Label).tooltip_text = tip
 		row.tooltip_text = tip
 		row.set_meta("entry", entry_id)

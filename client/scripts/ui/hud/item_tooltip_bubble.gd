@@ -74,7 +74,20 @@ var _bold: Font
 var _size := UiBuilder.FONT_SIZES[0]
 var _tex := {}
 var _fill := FILL_FALLBACK
+# OURS. Give item descriptions room for a sentence, while keeping short
+# stat lines and the original single-line style at their natural width.
+const ITEM_WRAP := 320.0
+const GUTTER := 4.0
+const SCROLL_STEP := 3
+var _original: Array = []
 var _lines: Array = []
+var _anchor := Rect2()
+var _view := Rect2()
+var _preferred := 0.0
+var _offset := 0
+var _capacity := 0
+var _tracks_source := false
+var _canvas_anchor := false
 var _labels: Array[Label] = []
 var _icon: TextureRect
 ## Round 786: a sign on more than one row (the skill tooltip's condition
@@ -96,6 +109,7 @@ func _init(builder: UiBuilder = null) -> void:
 	z_index = 4000
 	z_as_relative = false
 	visible = false
+	set_process_input(false)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	self_modulate = Color(1, 1, 1, WINDOW_ALPHA)
 	_font = builder.font_at(0) if builder != null else null
@@ -133,6 +147,7 @@ func _load_frame() -> void:
 	c = corner.duplicate() as Image
 	c.flip_y()
 	_tex["bl"] = ImageTexture.create_from_image(c)
+	c = c.duplicate() as Image
 	c.flip_x()
 	_tex["br"] = ImageTexture.create_from_image(c)
 	_tex["l"] = ImageTexture.create_from_image(edge)
@@ -161,24 +176,57 @@ func icon_indent() -> float:
 
 ## Shows `lines` (ItemTooltipLines.compose) beside `anchor`, a rect in this
 ## canvas's coordinates (the hovered slot's), for `from`.
-## `wrap_width` > 0 breaks a row wider than it at its spaces (wrapped(); the
-## skill tooltip's description, round 786); 0 keeps every row whole, as the
-## item tooltip has always drawn them.
+## Width is a preference in HUD units. A resized or scaled viewport
+## can narrow the box, or give a tall description room for fewer breaks.
 func show_lines(lines: Array, anchor: Rect2, from: Control = null, wrap_width: float = 0.0) -> void:
-	if wrap_width > 0.0:
-		lines = wrapped(lines, wrap_width)
-	_lines = lines
-	source = from
 	if lines.is_empty():
 		hide_bubble()
 		return
-	_line_height = LINE_HEIGHT if lines.size() != 1 else LINE_HEIGHT_SINGLE
-	var width := 0.0
+	if not visible or from != source or from == null:
+		_offset = 0
+	_original = lines
+	source = from
+	_anchor = anchor
+	_preferred = wrap_width if wrap_width > 0.0 else ITEM_WRAP
+	_tracks_source = from != null and from.is_inside_tree()
+	_canvas_anchor = _tracks_source and anchor == HelpTips.canvas_rect(from) and anchor != from.get_global_rect()
+	_layout()
+
+func _layout() -> void:
+	_view = _view_rect()
+	var available := _view.size - Vector2.ONE * (FRAME * 2 + GUTTER * 2)
+	var side := floorf(maxf(_anchor.position.x - _view.position.x, _view.end.x - _anchor.end.x) - FRAME * 2 - GUTTER)
+	var above_below := maxf(_anchor.position.y - _view.position.y, _view.end.y - _anchor.end.y)
+	# A wide control (e.g. a table row) can leave little room on either
+	# side. Prefer the space above or below it in that case.
+	var stack := side < minf(_preferred, 200.0) and above_below >= 3 * LINE_HEIGHT + FRAME * 2 + GUTTER
+	var limit := maxf(1.0, floorf(available.x if stack or side < 48 else minf(side, available.x)))
+	var height := minf(available.y, above_below - FRAME * 2 - GUTTER) if stack else available.y
+	_capacity = maxi(1, floori(height / LINE_HEIGHT))
+	var width := minf(_preferred, limit)
+	_lines = wrapped(_original, width)
+	# Widen a long list of stats before paging it, without stretching
+	# paragraphs across an ultrawide display.
+	var wider := minf(limit, maxf(ITEM_WRAP, width * 1.5))
+	if _lines.size() > _capacity and wider > width:
+		_lines = wrapped(_original, wider)
+	_offset = clampi(_offset, 0, maxi(0, _lines.size() - _capacity))
+	_line_height = LINE_HEIGHT if _lines.size() != 1 else LINE_HEIGHT_SINGLE
+	# Keep the frame fixed while scrolling, including on the last page.
+	var widest := 0.0
+	for row in _lines:
+		widest = maxf(widest, text_width(row) + (icon_indent() if row.get("icon", false) else 0.0))
+	size = Vector2(ceilf(widest), mini(_lines.size(), _capacity) * _line_height) + Vector2.ONE * (FRAME * 2)
+	position = place(_anchor, size, _view)
+	visible = true
+	set_process_input(_lines.size() > _capacity)
+	_paint_rows()
+
+func _paint_rows() -> void:
+	var lines := _lines.slice(_offset, _offset + _capacity)
 	var signs := 0
 	for i in lines.size():
 		var l: Dictionary = lines[i]
-		var w := text_width(l) + (icon_indent() if l.get("icon", false) else 0.0)
-		width = maxf(width, w)
 		var label: Label
 		if i < _labels.size():
 			label = _labels[i]
@@ -214,10 +262,27 @@ func show_lines(lines: Array, anchor: Rect2, from: Control = null, wrap_width: f
 	_icon.visible = _icon.visible and signs > 0
 	for k in range(maxi(signs - 1, 0), _icons.size()):
 		_icons[k].visible = false
-	size = Vector2(ceilf(width) + FRAME * 2, lines.size() * _line_height + FRAME * 2)
-	position = place(anchor, size, _view_rect())
-	visible = true
 	queue_redraw()
+
+# Keep the cursor on the source. The bubble itself ignores mouse events.
+func _input(event: InputEvent) -> void:
+	if not visible or _lines.size() <= _capacity or not event.is_pressed():
+		return
+	var step := 0
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			step = SCROLL_STEP
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			step = -SCROLL_STEP
+	elif event is InputEventKey:
+		if event.keycode == KEY_PAGEDOWN:
+			step = maxi(1, _capacity - 1)
+		elif event.keycode == KEY_PAGEUP:
+			step = -maxi(1, _capacity - 1)
+	if step != 0:
+		get_viewport().set_input_as_handled()
+		_offset = clampi(_offset + step, 0, _lines.size() - _capacity)
+		_paint_rows()
 
 ## The n-th row sign: _icon, then the pool.
 func _sign_for(n: int) -> TextureRect:
@@ -227,56 +292,61 @@ func _sign_for(n: int) -> TextureRect:
 		_icons.append(_new_icon("RowSign%d" % (_icons.size() + 1)))
 	return _icons[n - 1]
 
-## `lines` with every row wider than `width` (its text, plus the sign's
-## indent) broken at spaces into rows that fit, each continuation in the row's
-## own colour and face, without the sign. A single word wider than `width`
-## stays whole. (Round 786: the help box's text box is given 200 before every
-## help is built -- CIFSlotWithHelp::vslot_048 0x686db0 calls its slot
-## 0x54(200, 1), READ -- INFERRED to be a wrap width; a skill's description is
-## one long row in the archive.)
+## Shape using the same face as the labels. Prefer word boundaries,
+## falling back to grapheme boundaries for long names and unspaced text.
+## A continuation keeps the colour and weight, without repeating a sign.
 func wrapped(lines: Array, width: float) -> Array:
 	var out: Array = []
+	var ts := TextServerManager.get_primary_interface()
+	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE | TextServer.BREAK_TRIM_EDGE_SPACES
 	for line in lines:
 		var l: Dictionary = line
 		var indent := icon_indent() if l.get("icon", false) else 0.0
-		if text_width(l) + indent <= width or not String(l["text"]).contains(" "):
+		var text := String(l["text"]).replace("\\n", "\n")
+		if width <= 0 or (not text.contains("\n") and text_width(l) + indent <= width):
 			out.append(l)
 			continue
-		var words := String(l["text"]).split(" ")
-		var row := ""
+		var face := _bold if l.get("bold", false) else _font
 		var first := true
-		for w in words:
-			var trial := w if row == "" else row + " " + w
-			var probe := l.duplicate()
-			probe["text"] = trial
-			if row != "" and text_width(probe) + (indent if first else 0.0) > width:
-				var done := l.duplicate()
-				done["text"] = row
-				done["icon"] = l.get("icon", false) and first
-				out.append(done)
+		for part in text.replace("\r", "").split("\n"):
+			var shaped := ts.create_shaped_text()
+			ts.shaped_text_add_string(shaped, part, face.get_rids(), _size, face.get_opentype_features())
+			var breaks := ts.shaped_text_get_line_breaks(shaped, maxf(1.0, width - indent - 1.0), 0, flags)
+			ts.free_rid(shaped)
+			if breaks.is_empty():
+				breaks = PackedInt32Array([0, part.length()])
+			for i in range(0, breaks.size(), 2):
+				var row := l.duplicate()
+				row["text"] = part.substr(breaks[i], breaks[i + 1] - breaks[i])
+				row["icon"] = first and l.get("icon", false)
+				out.append(row)
 				first = false
-				row = w
-			else:
-				row = trial
-		var tail := l.duplicate()
-		tail["text"] = row
-		tail["icon"] = l.get("icon", false) and first
-		out.append(tail)
 	return out
 
 func hide_bubble() -> void:
+	set_process_input(false)
+	_original = []
 	visible = false
 	source = null
 
 ## A slot hidden or freed under the mouse sends no mouse_exited in 4.2, so
 ## the bubble checks its source itself.
 func _process(_delta: float) -> void:
-	if visible and source != null and (not is_instance_valid(source) or not source.is_visible_in_tree()):
+	if not visible:
+		return
+	if _tracks_source and (not is_instance_valid(source) or not source.is_visible_in_tree()):
 		hide_bubble()
+		return
+	var anchor := _anchor
+	if _tracks_source:
+		anchor = HelpTips.canvas_rect(source) if _canvas_anchor else source.get_global_rect()
+	if _view != _view_rect() or anchor != _anchor:
+		_anchor = anchor
+		_layout()
 	# CIFHelperBubbleWindow::vslot_013 (0x776bb0, READ round 848): the
 	# bubble hides itself while the cursor is inside its window rect (the
 	# frame is drawn outside that rect). HelpTips does this itself.
-	elif visible and hide_under_cursor and is_inside_tree():
+	if visible and hide_under_cursor and is_inside_tree():
 		var inner := Rect2(position + Vector2(FRAME, FRAME), size - Vector2(FRAME, FRAME) * 2.0)
 		if inner.has_point(get_viewport().get_mouse_position()):
 			hide_bubble()
@@ -298,7 +368,7 @@ func _view_rect() -> Rect2:
 ## drawn outside it: x = anchor right + 8, or anchor left - width - 8 when
 ## anchor left + anchor width + width + 0x14 > the screen's width; y = anchor
 ## top + 8, or the screen's height - height - 0xf when anchor top + 8 + height
-## >= the screen's height - 0xf. Nothing clamps the left or the top. With the
+## >= the screen's height - 0xf. OURS clamps all four edges. With the
 ## frame outside: the box touches the anchor's right edge, top aligned with
 ## it (round 731's measurement, x 346 after a slot ending at 345); it flips
 ## when its right edge would come within 4 px of the screen's; and a low one
@@ -306,18 +376,27 @@ func _view_rect() -> Rect2:
 ## (The style word +0x204 == 1 instead puts the window at the anchor's
 ## top-left less 40 in y; no OpenSRO control sets it.)
 static func place(anchor: Rect2, box: Vector2, view: Rect2) -> Vector2:
-	var inner := box - Vector2(FRAME, FRAME) * 2.0
-	var x := anchor.position.x + anchor.size.x + FRAME
-	if anchor.position.x + anchor.size.x + inner.x + 0x14 > view.end.x:
-		x = anchor.position.x - inner.x - FRAME
-	var y := anchor.position.y + FRAME
-	if y + inner.y >= view.end.y - 0xf:
-		y = view.end.y - inner.y - 0xf
-	return (Vector2(x, y) - Vector2(FRAME, FRAME)).round()
+	var x := anchor.end.x
+	var y := minf(anchor.position.y, view.end.y - box.y - 7.0)
+	if x + box.x + GUTTER > view.end.x:
+		if anchor.position.x - box.x >= view.position.x:
+			x = anchor.position.x - box.x
+		elif x + box.x > view.end.x:
+			x = anchor.position.x
+			y = anchor.end.y if anchor.end.y + box.y <= view.end.y else anchor.position.y - box.y
+	return Vector2(x, y).round().clamp(view.position.ceil(), (view.end - box).floor().max(view.position.ceil()))
 
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
+	_draw_frame(w, h)
+	if _lines.size() > _capacity:
+		var track := h - FRAME * 2
+		var thumb := maxf(6.0, track * _capacity / _lines.size())
+		var y := FRAME + (track - thumb) * _offset / (_lines.size() - _capacity)
+		draw_rect(Rect2(w - FRAME + 1, y, 2, thumb), Color.WHITE)
+
+func _draw_frame(w: float, h: float) -> void:
 	if _tex.is_empty():
 		draw_rect(Rect2(Vector2.ZERO, size), _fill)
 		return

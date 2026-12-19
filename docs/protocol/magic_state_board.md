@@ -185,7 +185,8 @@ are erased and the caller lays the board out again (0x7ffc10). They
 share the lower grid with second-list skills. With zero to eight main
 icons, the first lower slot starts at local (0,29). The right-click
 path examines only the main list. The kind-2 tooltip at 0x800a10 uses
-the same label and category lookup as the target viewer.
+the same label, grade, category and description lookup as the target viewer.
+The description key is `DE_UIIT_MSG_STATE_SKILL_CURSING_` followed by the label.
 
 **OURS.** The board listens for the local character's OpObjectStatus,
 independent of selection. A held mask can precede the board or the
@@ -229,8 +230,10 @@ The tooltip's lines are, in order:
    - Each is compared at its full length (the first against 0x19 characters, the rest through 0x47ec20 / 0x47ea60 with their own lengths), which is equality (READ). OpenSRO compares for equality.
 2. `"(%s)"` with `UIIT_TOOLTIP_OPERATION_STOP` ("Not affected"), in colour 0xffff4a4a, when the slot's `+0x36c` is set. What sets that byte is OPEN, so OpenSRO does not draw this line.
 3. The description (`+0x15c`, resolved).
-4. `"%s : %s"`, which is `UIIT_STT_TARGETTING` ("Target ") and a name, when entry `+0x44` is non-zero. OPEN, not drawn.
-5. When total ≠ −1, a time line, where r = total − elapsed in ms:
+4. The effect lines from `0x96e480` mode 7. The skill ID supplied at buff start identifies
+   the rank. The board shares the skill formatter and adds its own live countdown below.
+5. `"%s : %s"`, which is `UIIT_STT_TARGETTING` ("Target ") and a name, when entry `+0x44` is non-zero. OPEN, not drawn.
+6. When total ≠ −1, a time line, where r = total − elapsed in ms:
    - r < 60 000 (or negative): `"%s %d%s"`, which is `UIIT_STT_REMAIN_TIME`, r / 1000, `PARAM_SECOND`. For example "Remaining time 45Second".
    - r < 3 600 000: `"%s %d%s %d%s"`, which is REMAIN_TIME, r / 60000, `PARAM_MINUTE`, (r % 60000) / 1000, `PARAM_SECOND`.
    - Otherwise: `"%s: %d%s %d%s %d%s"`, which is REMAIN_TIME, r / 86400000, `PARAM_DAY`, (r % 86400000) / 3600000, `PARAM_HOUR`, (r % 86400000 % 3600000) / 60000, `PARAM_MINUTE`. Only this form has the colon.

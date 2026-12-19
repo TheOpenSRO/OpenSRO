@@ -240,3 +240,21 @@ block still skips zero values, including magical attack on physical-only weapons
 When the server supplies a durability maximum it takes precedence over the local
 estimate. For other item previews, apply the durability modifiers to the rolled base,
 then show the quality of the base roll separately.
+
+## Keeping tooltips on screen (round 1006)
+
+READ. The primary and secondary text boxes start at 200 units
+(`0x686db0`, `0x685f20`). The text parser handles both newlines and
+literal backslash-n breaks, and the Latin line breaker prefers spaces
+(`0x64e930`, `0x8b3ef0`). The window then takes the widest resulting row.
+
+OURS. Skill and general help start at 200 HUD units. Items start at 320
+to keep ordinary equipment rows together. The available space beside the
+control can reduce either width. Wide controls can put the box above or
+below them instead. Text shaping uses the actual font and weight, breaks
+long tokens at graphemes and keeps the sign on the first line.
+
+The frame stays within the logical viewport and reflows on resize. A tall
+list gets a wider layout first. If it still needs more height, the mouse
+wheel and Page Up or Page Down scroll whole lines while the pointer stays
+on the source. The right border shows the current scroll position.

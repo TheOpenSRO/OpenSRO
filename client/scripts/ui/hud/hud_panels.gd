@@ -4713,6 +4713,7 @@ func _build_item_chest() -> void:
 	item_chest = ItemChestWindow.new(_builder)
 	item_chest.free_slots = free_bag_slots
 	item_chest.item_name = item_name
+	item_chest.item_tip = _set_item_tip
 	item_chest.message.connect(func(t: String) -> void: system_notice.emit(t))
 	item_chest.items_taken.connect(_request_bag)
 	item_chest.attach_net()
@@ -9202,14 +9203,14 @@ func _skill_rows_model(mastery: MasteryReader.Mastery) -> Array:
 
 ## The ADD / UP button's help: retail fills it with the target level's
 ## PARAM_REQ_HP / PARAM_REQ_MP lines when they are not 0 (READ, 0x6a12ba..
-## 0x6a147e); the HP costs are not parsed here, so only the MP line is.
+## 0x6a147e). The icon still describes the learned level.
 func _skill_button_tooltip(s: SkillDataReader.BaseSkill, target_id: int, which: int) -> String:
 	if which != SkillBoard.Btn.ADD and which != SkillBoard.Btn.UP:
 		return ""
 	var i := s.level_ids.find(target_id)
-	if i < 0 or i >= s.level_mp.size() or s.level_mp[i] <= 0:
+	if i < 0:
 		return ""
-	return SkillPracticeBox._format(_resolve_ui("PARAM_REQ_MP", "Consumed MP: %d"), [s.level_mp[i]])
+	return "\n".join(SkillTooltipLines.fixed_cost_rows(s, i + 1, _resolve_ui))
 
 ## A name code through the UI table, then the skill table; "" when neither
 ## knows it.
@@ -9500,6 +9501,18 @@ func _skill_learned_level(s: SkillDataReader.BaseSkill) -> int:
 			break
 	return lvl
 
+## A hover hint only. The server checks the worn items again when casting.
+func _skill_gear_matches(kind: int, value: int) -> bool:
+	var slots := [6 if kind == 6 else 7] if kind in [4, 6] else range(6)
+	for slot in slots:
+		var types := worn_item_types(slot)
+		if types.size() < 4 or types[1] != 1 or types[2] != kind or (value != 0 and types[3] != value):
+			return false
+		var dur := _durability_of("worn", slot)
+		if not dur.is_empty() and dur[1] > 0 and dur[0] == 0:
+			return false
+	return true
+
 ## **A skill's tooltip rows** (round 786; SkillTooltipLines has the reading,
 ## docs/protocol/skill_tooltip.md): the record a slot holds -- the learned
 ## level, or level 1 for a skill not learned -- composed as UI_SILKMALL
@@ -9537,6 +9550,8 @@ func skill_tip_lines(s: SkillDataReader.BaseSkill, learned: int, in_window: bool
 		"skill_name_of": name_of,
 		"skill_level_of": level_of,
 	}
+	if equipment_known:
+		ctx["gear_matches"] = _skill_gear_matches
 	return SkillTooltipLines.compose(s, maxi(learned, 1), ctx)
 
 ## A quick slot's skill tooltip (the bar's slot holding per-level skill id

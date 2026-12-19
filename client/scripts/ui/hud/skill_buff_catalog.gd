@@ -146,10 +146,13 @@ static func code_of(word: int) -> String:
 ## walk passed, in order, "complete": false when a word was no code the
 ## client's parser knows (the walk learned nothing past it)}.
 ## The walk also returns "values": code -> PackedInt64Array of the run's
-## values (the words after the code word), first occurrence kept.
+## values (the words after the code word), first occurrence kept. The
+## formatter also needs "runs" parallel to "codes": all occurrences,
+## including repeated modifiers, with any trimmed trailing zeros restored.
 static func walk(words: PackedInt64Array) -> Dictionary:
 	var codes := PackedStringArray()
 	var values := {}
+	var runs: Array[PackedInt64Array] = []
 	var i := 0
 	while i < words.size() and i < PARAM_BLOCK_MAX_WORDS:
 		if words[i] == 0:
@@ -158,14 +161,18 @@ static func walk(words: PackedInt64Array) -> Dictionary:
 		var c := code_of(words[i])
 		var run: int = int(RUN.get(c, 0))
 		if run < 1:
-			return {"codes": codes, "values": values, "complete": false, "stopped": c}
+			return {"codes": codes, "values": values, "runs": runs, "complete": false, "stopped": c}
 		codes.append(c)
+		var args := words.slice(i + 1, mini(i + run, words.size()))
+		if args.size() < run - 1:
+			args.resize(run - 1)
 		if not values.has(c):
-			values[c] = words.slice(i + 1, mini(i + run, words.size()))
+			values[c] = args
+		runs.append(args)
 		if c in TERMINATORS:
-			return {"codes": codes, "values": values, "complete": true}
+			return {"codes": codes, "values": values, "runs": runs, "complete": true}
 		i += run
-	return {"codes": codes, "values": values, "complete": true}
+	return {"codes": codes, "values": values, "runs": runs, "complete": true}
 
 ## One skilldata row, split on tabs, as the buff bar uses it; {} when the row
 ## carries no id.
@@ -175,10 +182,7 @@ static func parse_row(cols: PackedStringArray) -> Dictionary:
 	var id_text := cols[COL_ID].strip_edges()
 	if not id_text.is_valid_int():
 		return {}
-	var words := PackedInt64Array()
-	for c in range(PARAM_BLOCK_COLUMN, mini(cols.size(), PARAM_BLOCK_COLUMN + PARAM_BLOCK_MAX_WORDS)):
-		var t := cols[c].strip_edges()
-		words.append(int(t) if t.is_valid_int() else 0)
+	var words := SkillDataReader.tooltip_words(cols)
 	var w := walk(words)
 	var codes: PackedStringArray = w["codes"]
 	var info := {
@@ -189,6 +193,10 @@ static func parse_row(cols: PackedStringArray) -> Dictionary:
 		"desc_code": cols[COL_DESC].strip_edges(),
 		"walk_complete": bool(w["complete"]),
 	}
+	# A received buff can be outside the local skill tree. Keep its own
+	# per-level block, including any zero prefix, without the row padding.
+	if not words.is_empty():
+		info["effect_words"] = words
 	for tag in BUFF_TAGS:
 		info[tag] = codes.has(tag)
 	# Round 640: whether the row is an 'onff' toggle (client +0x58), and its
@@ -329,6 +337,7 @@ func finish_loading() -> void:
 
 ## Test and QA seam: a row without an archive.
 func set_row(info: Dictionary) -> void:
+	_tip_id = -1
 	_rows[int(info["id"])] = info
 
 ## The row for a per-level skill id; {} when the data has none (or the index
@@ -371,6 +380,7 @@ func names() -> UiTextTable:
 
 ## Test seam: resolve names through this table.
 func set_names(table: UiTextTable) -> void:
+	_tip_id = -1
 	_names = table
 	_names_loaded = true
 
@@ -388,3 +398,31 @@ func text_of(code: String) -> String:
 			var s2 := (o as UiTextTable).get_text(code)
 			return s2 if s2 != code else ""
 	return ""
+
+## READ: the skill's description and effect text (0x96e480 mode 7)
+## below the active-state title. HelpTips polls the hovered slot every
+## frame. Cache just that body, never the live timer or a control.
+var _tip_id := -1
+var _tip_body := ""
+
+func tooltip_body(skill_id: int, text: Callable) -> String:
+	if skill_id == _tip_id:
+		return _tip_body
+	var row := info(skill_id)
+	if row.is_empty():
+		return ""
+	var parts := PackedStringArray()
+	var desc := text_of(String(row.get("desc_code", "")))
+	if desc != "":
+		parts.append(ItemTooltipLines.as_text(ItemTooltipLines.sml2_rows(desc, ItemTooltipLines.WHITE)))
+	var words: PackedInt64Array = row.get("effect_words", PackedInt64Array())
+	if not words.is_empty():
+		var resolve := func(key: String, fallback: String) -> String:
+			var result := String(text.call(key))
+			return result if result != "" and result != key else fallback
+		var effects := SkillTooltipLines.effect_words(words, {"text": resolve})
+		if not effects.is_empty():
+			parts.append(ItemTooltipLines.as_text(effects))
+	_tip_id = skill_id
+	_tip_body = "\n\n".join(parts)
+	return _tip_body

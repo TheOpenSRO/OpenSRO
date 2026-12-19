@@ -124,6 +124,7 @@ const S_LEVEL := 7
 ## 0x67a970 tests the record's byte +0x61 -- the byte after the level at
 ## +0x60, INFERRED to be this column).
 const S_ACTIVITY := 8
+const S_CHAIN_CODE := 9
 # Cast timing / cost / range, verified against SMASH_A (see the skilldata-columns
 # note): all in ms except Range. CastTime/ReuseDelay are constant per skill;
 # ReqSP and ConsumeMP rise per level. Range varies by level in five skills
@@ -181,7 +182,10 @@ const S_REQ_SP := 46              # SP to learn this level
 # refdata.Skill.ReqCastWeapon1/2 and combat.SkillAllowsWeapon).
 const S_REQ_WEAPON_1 := 50
 const S_REQ_WEAPON_2 := 51
+const S_CONSUME_HP := 52
 const S_CONSUME_MP := 53
+const S_CONSUME_HP_RATIO := 54
+const S_CONSUME_MP_RATIO := 55
 const S_GROUP_ROW := 59
 ## Column 60: the skill's place in its group's row (round 781). READ: the
 ## board puts a skill in group record+0xf8 at slot record+0xfc (0x69bbe1..
@@ -204,6 +208,27 @@ class SkillGroup:
 	var name_code: String
 	## The group's pack icon, `skillgroup\china\pack_*.ddj`, drawn at the row's left.
 	var icon_path: String
+
+## Keep raw values by rank. Only a hovered slot needs to decode the params.
+class SkillEffect:
+	var hp: int
+	var hp_ratio: int
+	var mp_ratio: int
+	var cast_ms: int
+	var reuse_ms: int
+	var next_id: int
+	var words: PackedInt64Array
+	var followups: Array[PackedInt64Array] = []
+
+static func tooltip_words(cols: PackedStringArray) -> PackedInt64Array:
+	var start := SkillBuffCatalog.PARAM_BLOCK_COLUMN
+	var stop := mini(cols.size(), start + SkillBuffCatalog.PARAM_BLOCK_MAX_WORDS)
+	while stop > start and (cols[stop - 1] == "0" or cols[stop - 1] == ""):
+		stop -= 1
+	var words := PackedInt64Array()
+	for i in range(start, stop):
+		words.append(_int_at(cols, i))
+	return words
 
 ## One skill in a group -- a column in that group's row. A skill spans several
 ## levels; this is the skill itself, with the span the archive gives it.
@@ -236,6 +261,7 @@ class BaseSkill:
 	var level_sp: PackedInt32Array = PackedInt32Array()
 	## MP each level costs to cast, aligned with level_ids (skilldata Consume_MP).
 	var level_mp: PackedInt32Array = PackedInt32Array()
+	var level_effects: Array[SkillEffect] = []
 	## Each level's learn prerequisites, aligned with level_ids: an Array of
 	## [group_id, level] pairs (skilldata ReqLearn_Skill1..3 / SkillLevel1..3),
 	## empty when the level needs nothing but its mastery level and SP.
@@ -376,6 +402,7 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 		want[mid] = true
 	# base_id -> BaseSkill, so a skill's many level rows collapse to one entry.
 	var by_base: Dictionary = {}
+	var effects := {}
 	for data in datas:
 		if data == null or (data is PackedByteArray and data.is_empty()):
 			continue
@@ -390,6 +417,18 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 			var mastery := _int_at(cols, S_MASTERY)
 			if not want.has(mastery):
 				continue
+			# Gather even the free follow-ups; they share the learned rank
+			# and may occur before or after its row in different files.
+			var unique_id := _int_at(cols, S_UNIQUE_ID)
+			var effect := SkillEffect.new()
+			effect.next_id = _int_at(cols, S_CHAIN_CODE)
+			effect.words = tooltip_words(cols)
+			effect.hp = _int_at(cols, S_CONSUME_HP)
+			effect.hp_ratio = _int_at(cols, S_CONSUME_HP_RATIO)
+			effect.mp_ratio = _int_at(cols, S_CONSUME_MP_RATIO)
+			effect.cast_ms = _int_at(cols, S_CAST_TIME)
+			effect.reuse_ms = reuse_ms(cols)
+			effects[unique_id] = effect
 			var row := _int_at(cols, S_GROUP_ROW)
 			if row < 0 or row >= 250:
 				continue
@@ -398,7 +437,6 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 				continue
 			var level := _int_at(cols, S_LEVEL)
 			var req := _int_at(cols, S_REQ_MASTERY_LEVEL)
-			var unique_id := _int_at(cols, S_UNIQUE_ID)
 			# The compatibility export remaps 36791 into the extension
 			# range after merging the two plain copies. Both copies now
 			# say 10. The encoded row and the server agree on 110.
@@ -474,6 +512,18 @@ static func parse_skills(datas: Array, mastery_ids: PackedInt32Array) -> Diction
 	for entry in bases:
 		var s: BaseSkill = entry
 		_finalize_levels(s)
+		for id in s.level_ids:
+			var head: SkillEffect = effects.get(id)
+			s.level_effects.append(head)
+			if head == null or head.next_id <= 0:
+				continue
+			var seen := {id: true}
+			var next := head.next_id
+			while next > 0 and effects.has(next) and not seen.has(next):
+				seen[next] = true
+				var link: SkillEffect = effects[next]
+				head.followups.append(link.words)
+				next = link.next_id
 		var key := "%d:%d" % [s.mastery_id, s.group_row]
 		if not grid.has(key):
 			grid[key] = []

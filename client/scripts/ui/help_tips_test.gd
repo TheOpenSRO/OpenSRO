@@ -22,6 +22,9 @@ class TipByOverride extends Control:
 		return "from _get_tooltip"
 
 func _initialize() -> void:
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = root.size
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_check(float(ProjectSettings.get_setting("gui/timers/tooltip_delay_sec", 0.5)) >= 1e5,
 		"Godot's own tooltip popup is held off (gui/timers/tooltip_delay_sec)")
 	HelpTips.archive_fallback = false

@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.765** and changes on `dev`, updated 2026-12-19.
+Client **v0.1.766** and changes on `dev`, updated 2026-12-19.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -173,7 +173,7 @@ Build a Chinese or European character with skill points.
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
 | Chinese masteries | ✅ Supported | Learn all seven masteries. Dash with Ghost Walk and click ahead to keep moving after the pause. Summon a Pacheon hawk or use Snow Shield to absorb damage with MP. |
 | European masteries | 🟡 Partial | Force enemies to target your Rogue with Scorn, share damage or chain heals. Rogue mask creation and some pet interactions are still missing. |
-| Skill tooltips | ✅ Supported | Retail blue tooltip window |
+| Skill tooltips | ✅ Supported | See damage, effects, costs and equipment requirements for each skill level. |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See cooldowns count down on your hotbars and in the skill window. |
 | Buffs kept over relog | ✅ Supported | Item buffs pause while offline. Cast buffs end when you log out. |
@@ -189,7 +189,7 @@ Equip, enhance and customize your gear.
 | Stacking, merging, splitting | ✅ Supported | Merge or split stacks. Servers can set different limits by item category. |
 | Equipment and paper doll | ✅ Supported | Try on equipment in a live 3D preview. Other players see changes immediately. |
 | Item requirements | ✅ Supported | Unmet level, race, gender and mastery requirements appear in red. |
-| Item tooltips | ✅ Supported | Compare base stats, enhancements, blue options, durability and requirements. |
+| Item tooltips | ✅ Supported | Check stats, enhancements, blue options and durability. Scroll long tooltips with the mouse wheel. |
 | Pick up drops | ✅ Supported | Click a drop or press G to collect the nearest available item or gold. |
 | Drop items on the ground | ✅ Supported | Confirm before dropping an item from your bag. |
 | Durability and broken items | ✅ Supported | Broken gear loses its bonuses until repaired. |
@@ -313,8 +313,8 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Saved hotbar | 🟡 Partial | Each character’s layout is saved on this PC only. |
 | Character window | ✅ Supported | See how buffs change your combat stats and spend points on Strength or Intelligence. |
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
-| Buff bar | ✅ Supported | Track remaining time and right-click to cancel eligible buffs. |
-| Target window with buffs | ✅ Supported | Target's HP, rank and buff/debuff icons |
+| Buff bar | ✅ Supported | Hover for bonuses and time left. Right-click to cancel eligible buffs. |
+| Target window with buffs | ✅ Supported | See the target’s HP and rank. Hover over status icons for details. |
 | Quest window | 🟡 Partial | Track objectives and locate quest areas on the map. Some counts and timers are missing. |
 | System message window and banners | ✅ Supported | System messages, notice banners and area names |
 | Action window | ✅ Supported | Sit, switch movement modes, use emotes or start a trade. |

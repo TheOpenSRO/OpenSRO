@@ -72,8 +72,7 @@ class_name HudTargetBuffs
 ## or "%s\n\n" for twelve mall/fortress name codes (NAME_ONLY_CODES; the buff
 ## bar's list less SN_SKILL_MALL_PRE_APRU_4W); then the description plus
 ## "\n\n" when it is not empty; then the skill's parameter lines from
-## 0x96e480(7) -- NOT built here (OPEN: that is the skill window's parameter
-## text, which OpenSRO does not generate). No remaining-time line: the
+## 0x96e480(7), shared with the buff bar. No remaining-time line: the
 ## entry's +0x28 stays 0 (0x7fb0f0) for a skill buff. A type-3 entry adds
 ## "%s : %s" (UIIT_STT_TARGETTING, its name); none are sent.
 ## OURS: the trailing blank lines are trimmed, so the help bubble (HelpTips,
@@ -350,9 +349,8 @@ func tooltip_for(skill_id: int) -> String:
 		text = "%s\n\n" % skill_name
 	else:
 		text = "%s Lv %d\n\n" % [skill_name, int(info.get("level", 0))]
-	var desc: String = catalog.text_of(String(info.get("desc_code", ""))) if catalog != null else ""
-	if desc != "":
-		text += desc + "\n\n"
+	if catalog != null:
+		text += catalog.tooltip_body(skill_id, _ui_text)
 	return text.strip_edges(false, true)
 
 ## A UI text lookup for the abnormal tooltip (tests replace ui_text).

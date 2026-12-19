@@ -40,6 +40,10 @@ func _init() -> void:
 	_check(g != null and g.slot != null and g.slot.gauge.visible and is_equal_approx(g.gauge_value(), 1.0),
 		"the Gold Time icon shows a full gauge")
 	_check(board.tooltip_for(-0x3206) == "Expert Package Service", "its tooltip is the caller's lines only")
+	board.add_gold_time(-0x3206, "", "Service", total, 73000, "Daily balance")
+	board.advance(2000.0)
+	_check(board.tooltip_for(-0x3206) == "Service\nRemaining time 1Minute 11Second\nDaily balance",
+		"the period follows the gauge while the daily balance waits for the server")
 	# NEGATIVE: no total keeps the round-838 gaugeless entry.
 	var g2 := board.add_gold_time(-0x3207, "", "x")
 	_check(g2 != null and not g2.slot.gauge.visible, "no total: no gauge")

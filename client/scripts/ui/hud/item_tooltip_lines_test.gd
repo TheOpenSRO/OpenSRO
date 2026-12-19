@@ -18,6 +18,9 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _initialize() -> void:
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = root.size
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_lines_tests()
 	_durability_options()
 	_cos_scroll_tests()
@@ -25,6 +28,8 @@ func _initialize() -> void:
 	_type_name_tests()
 	await process_frame
 	_bubble_tests()
+	await _overflow_tests()
+	_bar_tests()
 	await process_frame
 	if _failures == 0:
 		print("ALL PASS")
@@ -426,8 +431,8 @@ func _bubble_tests() -> void:
 		"a box whose right edge lands exactly 4 px in stays right of the slot")
 	_check(ItemTooltipBubble.place(Rect2(1000, 50, 32, 32), Vector2(245, 30), Rect2(0, 0, 1280, 720)) == Vector2(755, 50),
 		"one pixel wider flips it left")
-	_check(ItemTooltipBubble.place(Rect2(10, 50, 32, 32), Vector2(1300, 30), Rect2(0, 0, 1280, 720)).x == 10 - 1300,
-		"nothing clamps the left (READ)")
+	_check(ItemTooltipBubble.place(Rect2(10, 50, 32, 32), Vector2(1300, 30), Rect2(0, 0, 1280, 720)).x == 0,
+		"a box wider than the viewport is pinned left as a last resort")
 	b.hide_bubble()
 	_check(not b.visible and b.shown_lines().is_empty(), "hidden")
 	holder.queue_free()
@@ -449,3 +454,86 @@ func _durability_options() -> void:
 	_check(_find(L.compose(_spear(), {"instance": fields}), "Durability")["text"] == "Durability 170/301 (+99%)",
 		"server maximum wins and quality still describes the roll")
 	MagicOptionTable.shared = old
+
+func _overflow_tests() -> void:
+	var b := ItemTooltipBubble.new()
+	root.add_child(b)
+	b.hide_under_cursor = false
+	var hole := _item([3, 3, 12, 7], "Dimension Hole (Togui Village)")
+	hole.code_name = "ITEM_ETC_TELEPORT_HOLE_TOGUI_35_50_LEVEL_1"
+	hole.param1 = 1
+	hole.param3 = 35
+	hole.param4 = 50
+	var desc := "A party can enter the Forgotten World through this portal. ".repeat(5).strip_edges()
+	var lines := L.compose(hole, {"description": desc})
+	var slot := Control.new()
+	root.add_child(slot)
+	slot.size = Vector2(32, 32)
+	for screen in [Vector2i(1024, 768), Vector2i(960, 540), Vector2i(512, 384)]:
+		root.content_scale_size = screen
+		await process_frame
+		var view := b.get_viewport_rect()
+		_check(view.size == Vector2(screen), "logical viewport at %s" % screen)
+		for corner in [Vector2.ZERO, (view.size - slot.size) * 0.5, view.size - slot.size]:
+			slot.position = corner
+			if not b.visible:
+				b.show_lines(lines, slot.get_global_rect(), slot)
+			b._process(0)
+			var intact := view.encloses(b.get_rect()) and not b.get_rect().intersects(slot.get_rect())
+			for row in b.shown_lines():
+				intact = intact and b.text_width(row) + (b.icon_indent() if row.get("icon", false) else 0.0) <= b.size.x - 16
+			var words := " ".join(_texts(b.shown_lines())).replace(" ", "")
+			_check(intact and words.contains(desc.replace(" ", "")), "readable portal at %s in %s" % [corner, view.size])
+	var token := "ABCDEFGHIJK".repeat(15)
+	var parts := b.wrapped([{"text":token + "\\nEnd", "bold":true, "icon":true, "color":Color.CYAN}], 96)
+	var ok: bool = parts[0].icon and parts[-1].text == "End" and "".join(_texts(parts)) == token + "End"
+	for i in parts.size():
+		ok = ok and parts[i].bold and parts[i].color == Color.CYAN and parts[i].icon == (i == 0)
+		ok = ok and b.text_width(parts[i]) + (b.icon_indent() if i == 0 else 0.0) <= 96
+	_check(ok, "unbroken words split without losing letters, repeating signs or changing style")
+	var tall := HelpTips.text_rows("Top\n" + "middle\n".repeat(50) + "Bottom")
+	b.show_lines(tall, Rect2(0, 32, 512, 16))
+	var box := b.get_rect()
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_PAGEDOWN
+	for i in 5:
+		b._input(key)
+	var visible := b.find_children("*", "Label", false, false).filter(func(l): return l.visible)
+	_check(visible[-1].text == "Bottom" and box == b.get_rect() and b.get_viewport_rect().encloses(box),
+		"the last row stays accessible below a wide control")
+	var wheel := InputEventMouseButton.new()
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	for i in 20:
+		b._input(wheel)
+	_check(visible[0].text == "Top", "wheel scrolls back to the first row")
+	b.free()
+	slot.free()
+
+func _bar_tests() -> void:
+	var w = load("res://scripts/World3D.gd").new()
+	var p = load("res://scripts/ui/hud/hud_panels.gd").new()
+	w._hud_panels = p
+	_check(w._quickslot_tip_lines(8).is_empty(), "no hover on an unbound slot")
+	var item := _spear()
+	p._items[item.id] = item
+	var lookups := []
+	p.item_instance_lookup = func(where: String, slot: int, id: int):
+		lookups.append([where, slot, id])
+		return {}
+	w._quickslot_items[8] = {"item":item.id, "slot":16}
+	var tip: Array = w._quickslot_tip_lines(8)
+	_check(lookups == [["bag", 16, item.id]] and tip == p.item_tip_lines(item.id, "bag", 16),
+		"item shortcuts use the exact inventory slot and instance")
+	w._quickslot_items.clear()
+	var button := Control.new()
+	p.action_pane = HudActionPane.new(null, null, [])
+	p.action_pane.slots[1000] = button
+	w._quickslot_actions[8] = 1000
+	for title in ["Sit", "Stand"]:
+		button.tooltip_text = title
+		_check(w._quickslot_tip_lines(8)[0].text == title, "action shortcut updates to " + title)
+	button.free()
+	p.free()
+	w.free()

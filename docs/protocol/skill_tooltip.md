@@ -99,22 +99,38 @@ seven China `*_PASSIVE_A_01` rows, 1 on buffs, 2 on attacks), `+0xd8` / `+0xdc` 
 (50 / 51), `+0x124` the name (62) and `+0x15c` the description (64: one 0x1c-byte string apart),
 `+0x820` / `+0x83c` / `+0x858` the level's mastery level / SP / MP (36 / 46 / 53).
 
-**What OpenSRO draws (`SkillTooltipLines`, `ItemTooltipBubble`, `HudPanels.set_bubble_tip`):**
-rows 1, 2, 3 (MP and the weapons), 5 (its `<sml2>` markup as rows, `ItemTooltipLines.sml2_rows`),
-6, and 8 with the mastery, prerequisite and SP conditions. Every help on the skill window (the
-slots, the ADD / UP buttons, the group icons, the mastery icon, LEVEL UP) and every quick slot
-holding a skill goes to the bubble; no `tooltip_text` is left on them. A row wider than 200 px is
-broken at spaces (INFERRED from `0x54(200, 1)`). The condition header's sign is drawn with the
-name's `com_itemsign.ddj`.
+## 3. Skill and active effect details (round 1006)
 
-**OPEN:**
-- Row 4 (the required item) and row 7 (the effect text: attack power, reach, the param rows of
-  `0x960b50`): SkillDataReader does not parse those columns or params.
-- The HP cost and the two ratio costs of row 3; the Str / Int conditions (0 on player skills).
+READ. The skill window and quick slots use the effect block built by
+`0x96e480`. The active icon handler at `0x800a10` uses the same block after
+the description. For a chain, the attack row uses the integer mean of the
+linked attack records and counts hits across the sequence. Elemental effects
+carry chance and power. Timed states such as stun carry grade, chance and duration.
+
+`SkillDataReader` retains a compact parameter block for each level and follows
+the chain by ID across shards. `SkillBuffCatalog` indexes received effects by
+their own level ID so a player can inspect a skill outside their skill tree.
+`SkillTooltipLines` uses `skill_effect_text.gd` for both. Fixed and percentage
+costs, reach, cast time, reuse time and equipment requirements belong to the
+skill. Only the skill window adds the learn or upgrade conditions. Active icons
+use white text and show a live countdown only for the local character.
+
+OURS. We show base skill values. The server computes final damage against the
+target. The additional cast and reuse times use the stored rank. The equipment
+hint follows [the server gear checks](skill_gear.md) for the weapon, shield and
+full armor sets found on player skills. A slash separates alternatives and a
+plus joins requirements that all have to hold. Before the equipment snapshot
+arrives the hint stays neutral. The server remains authoritative.
+
+The HUD bubble also handles hotbar items and actions. See
+[item tooltips](item_tooltip.md) for placement and wrapping.
+
+**Open questions**
+
+- Some parameter words control other skills or execution internally. They
+  have no independent numeric row. The formatter stops on an unknown code.
+- The Str and Int learn conditions are zero on the player skills checked.
 - Which static the condition header's sign is (`+0x7e8`, tinted by the row's colour at `0x7771e0`)
   and its art; whether the text box breaks `"\n "` into an empty row and a `" "` row (drawn so).
 - The mastery icon's and LEVEL UP's help: retail's builders for those were not read; the bubble
   shows round 781's text (the name and explanation; OURS for LEVEL UP).
-- The buff bar's and the target window's buff icons still use Godot's own tooltip (`_get_tooltip`);
-  their retail help (`0x800a10`) is a separate builder.
-- A quick slot holding an item shows no help yet (retail: `0x686c50` through the same bubble).

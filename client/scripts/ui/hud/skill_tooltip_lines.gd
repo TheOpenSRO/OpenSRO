@@ -25,11 +25,11 @@ class_name SkillTooltipLines
 ##       two weapon names (+0xd8 / +0xdc, 0xff = none), the names from
 ##       PARAM_WEAPON_* (2-6) and UIO_NEWCHAR_STT_EU_* (7-15)
 ##   the required-item line (0x96d7e0, UIIT_STT_EU_REQUIRE_ITEM / _ESSENTIAL_
-##       ITEM), beige or red by the equipped item           -- OPEN here
+##       ITEM), beige or red by the equipped item
 ##   the description: +0x15c's text when +0x170 (its length) is not 0; white
 ##   " " -- a blank row; white                         0x67ad81..0x67ad8e
 ##   the effect text 0x96e480 bit 2 fills (attack power, reach, the params'
-##       lines through ICPlayer 0x960b50); beige          -- OPEN here
+##       lines through ICPlayer 0x960b50); beige
 ##   then, unless the slot's kind or content kind is 0x19 (the quick slot):
 ##     a level-1 skill not yet learned whose mastery is held:
 ##       PARAM_CONDITION_OF_LEARN (white, a sign: 0x7771e0), then the level's
@@ -56,6 +56,7 @@ class_name SkillTooltipLines
 ## (64: the name's 0x1c-byte string and one more after it), +0x820 / +0x83c /
 ## +0x858 the mastery level / SP / MP of the level (36 / 46 / 53).
 
+const Effects := preload("res://scripts/ui/hud/skill_effect_text.gd")
 const WHITE := ItemTooltipLines.WHITE
 const BEIGE := ItemTooltipLines.BEIGE
 const RED := ItemTooltipLines.RED
@@ -103,8 +104,11 @@ static func compose(s: SkillDataReader.BaseSkill, level: int, ctx: Dictionary) -
 	_add(lines, "%s %s %d" % [name_of(s, names), lv_word, level], WHITE, true, true)
 	_add(lines, " ", WHITE, true)
 	_add(lines, t.call("PARAM_PASSIVE_SKILL", "Passive") if s.activity == 0 else t.call("PARAM_ACTIVE_SKILL", "Active"), BEIGE)
-	for row in requirement_rows(s, level, t):
+	for row in fixed_cost_rows(s, level, t):
 		_add(lines, row, BEIGE)
+	var gear := gear_row(s, level, ctx, t)
+	if not gear.is_empty():
+		lines.append(gear)
 	var desc := s.description(names)
 	if desc != "":
 		for row in ItemTooltipLines.sml2_rows(desc, WHITE):
@@ -112,6 +116,7 @@ static func compose(s: SkillDataReader.BaseSkill, level: int, ctx: Dictionary) -
 			r["icon"] = false
 			lines.append(r)
 	_add(lines, " ", WHITE)
+	lines.append_array(effect_rows(s, level, ctx))
 	if not bool(ctx.get("conditions", false)):
 		return lines
 	var learned := int(ctx.get("learned", 0))
@@ -138,17 +143,84 @@ static func name_of(s: SkillDataReader.BaseSkill, names: UiTextTable) -> String:
 		return s.basic_code
 	return nm
 
-## 0x96d7e0's rows for one level: the MP cost, then the weapon line. The HP
-## cost and the two ratio costs are not parsed by SkillDataReader (OPEN).
-static func requirement_rows(s: SkillDataReader.BaseSkill, level: int, t: Callable) -> PackedStringArray:
+static func _rank(s: SkillDataReader.BaseSkill, level: int) -> SkillDataReader.SkillEffect:
+	return s.level_effects[level - 1] if level >= 1 and level <= s.level_effects.size() else null
+
+## Slots show the selected rank, including cast details. A live buff needs
+## only the effects, as the buff bar supplies its own remaining time.
+static func effect_rows(s: SkillDataReader.BaseSkill, level: int, ctx: Dictionary = {}) -> Array:
+	var rank := _rank(s, level)
+	if rank == null:
+		return []
+	var effects := Effects.new(ctx)
+	effects.describe(rank.words, true, rank.followups)
+	effects.cast_details(rank.cast_ms, rank.reuse_ms, _at(s.level_range, level))
+	return _effect_lines(effects.rows)
+
+static func effect_words(words: PackedInt64Array, ctx: Dictionary = {}) -> Array:
+	var effects := Effects.new(ctx)
+	effects.describe(words, bool(ctx.get("duration", false)))
+	return _effect_lines(effects.rows)
+
+static func _effect_lines(rows: PackedStringArray) -> Array:
+	var out: Array = []
+	for row in rows:
+		_add(out, row, BEIGE)
+	return out
+
+## 0x96d7e0: fixed costs before ratios, then weapon types.
+static func fixed_cost_rows(s: SkillDataReader.BaseSkill, level: int, t: Callable) -> PackedStringArray:
 	var out := PackedStringArray()
+	var rank := _rank(s, level)
+	if rank != null and rank.hp > 0:
+		out.append(_fmt(t.call("PARAM_REQ_HP", "Consumed HP: %d"), rank.hp))
 	var mp := _at(s.level_mp, level)
 	if mp > 0:
 		out.append(_fmt(t.call("PARAM_REQ_MP", "Consumed MP: %d"), mp))
-	var w := weapon_row(s.req_weapon_1, s.req_weapon_2, t)
-	if w != "":
-		out.append(w)
+	if rank != null and rank.hp_ratio > 0:
+		out.append(_fmt(t.call("PARAM_REQ_HP_RATIO", "Consumed HP: %d%%"), rank.hp_ratio))
+	if rank != null and rank.mp_ratio > 0:
+		out.append(_fmt(t.call("PARAM_REQ_MP_RATIO", "Consumed MP: %d%%"), rank.mp_ratio))
 	return out
+
+## The list replaces the two weapon bytes when present (skill_gear.md).
+## Unknown equipment on login must not turn the requirement red.
+static func gear_row(s: SkillDataReader.BaseSkill, level: int, ctx: Dictionary, t: Callable) -> Dictionary:
+	var rank := _rank(s, level)
+	var names := PackedStringArray()
+	var accepts: Callable = ctx.get("gear_matches", Callable())
+	var checks: Array[bool] = []
+	var need_all := false
+	if rank != null:
+		var data := SkillBuffCatalog.walk(rank.words)
+		need_all = data.codes.has("reqn")
+		for i in data.codes.size():
+			if data.codes[i] != "reqi":
+				continue
+			var pair: PackedInt64Array = data.runs[i]
+			var label := ""
+			match pair[0]:
+				6: label = weapon_name(pair[1], t)
+				4: label = t.call("UIIT_STT_SHIELD", "Shield")
+				9: label = t.call("UIO_NEWCHAR_STT_EU_ROBE", "Robe")
+				10: label = t.call("UIO_NEWCHAR_STT_EU_LIGHT_ARMOR", "Light Armor")
+				11: label = t.call("UIO_NEWCHAR_STT_EU_HEAVY_ARMOR", "Heavy Armor")
+			if label != "":
+				names.append(label)
+				if accepts.is_valid():
+					checks.append(accepts.call(pair[0], pair[1]))
+	var text := ""
+	var ok := true
+	if names.is_empty():
+		text = weapon_row(s.req_weapon_1, s.req_weapon_2, t)
+		if text == "":
+			return {}
+	else:
+		var title: String = t.call("UIIT_STT_EU_ESSENTIAL_ITEM", "Essential Item") if need_all else t.call("UIIT_STT_EU_REQUIRE_ITEM", "Required Item")
+		text = "%s: %s" % [title, (" + " if need_all else " / ").join(names)]
+		if not checks.is_empty():
+			ok = not checks.has(false) if need_all else checks.has(true)
+	return {"text": text, "color": BEIGE if ok else RED, "icon": false, "bold": false}
 
 ## "%s: %s" / "%s: %s, %s" (READ, 0x96d7e0 after 0x96dc60); "" when the first
 ## weapon is none.
@@ -197,7 +269,7 @@ static func _at(values, level: int) -> int:
 
 ## A one-argument printf of the client's "%d" texts.
 static func _fmt(fmt: String, value: int) -> String:
-	return fmt.replace("%d", str(value)) if fmt.contains("%d") else "%s %d" % [fmt, value]
+	return fmt.replace("%d", str(value)).replace("%%", "%") if fmt.contains("%d") else "%s %d" % [fmt, value]
 
 static func _add(lines: Array, text: String, colour: Color, bold: bool = false, icon: bool = false) -> void:
 	lines.append({"text": text, "color": colour, "bold": bold, "icon": icon})
