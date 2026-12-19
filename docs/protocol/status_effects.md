@@ -149,6 +149,29 @@ speed on the next AI tick. Both also write
 - **Fear** (`0x4a4bd0`) sends the object's AI message 0x14 with the source -- what the AI does with
   it is OPEN; OpenSRO shows fear and does nothing else with it.
 
+### Direct hits and recovery (round 1003)
+
+READ. A hit can end control effects already on the target.
+
+- The magical damage subtotal lives at `hit+0x24` (`0x58f186`). This includes
+  an imbue's contribution (`0x58f43c`, `0x58fae8`). A nonzero subtotal clears
+  root, bit 7, at `0x58f491..0x58f4ac` and `0x58fb3d..0x58fb58`.
+- After the damage call at `0x593bce`, `0x593bef..0x593c57` checks for
+  incubation, bit 24. Without it, the target wakes from sleep and gets
+  one 25% chance to recover from stun. The roll uses the defender's
+  `+0xa30` and chance kind 16. Inflicting stun uses the caster and kind 15.
+- The new states are installed afterwards. At `0x593c8f` the call to
+  `0x593ed0` walks the pending records and calls `0x4a4270` on each.
+  A skill can therefore inflict a fresh stun without immediately breaking it.
+- Natural expiry of incubation clears sleep and root and gives the same
+  stun recovery roll (`0x4a4444..0x4a4509`). Removing the bomb early skips
+  detonation.
+
+OURS. The direct damage rule runs once per surviving player or monster
+taking positive damage from a blow, before applying any new states.
+Blocked blows and periodic status damage do not trigger it. Whether all
+zero-damage and fully absorbed skills should act alike remains open.
+
 ### The wire (round 659)
 
 Retail's 0x3057 is the HP/MP/abnormal update (`sro_client.exe` `0x8a9e30`): u32 id, u16, u8 flags;

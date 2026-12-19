@@ -7483,6 +7483,45 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1003 — Cast release, PvP chains and status recovery
+
+**Timing.** READ [attack timing](protocol/impact_timing.md). Direct attacks
+wait for preparation and casting. Instant attacks still resolve immediately.
+A timed skill rechecks the caster, target, equipment and resources, then
+spends HP and MP at release. TestAttackWindup covers a completing attack,
+cancellation and a disappearing target. TestPvPAttackWindup covers both
+clients, including an opponent losing hostile status during preparation.
+
+**Chains and hit display.** The follow-up clock starts at acceptance.
+Each link checks identity, visibility, reach and combat legality. Character
+victims receive per-hit damage, critical and block information paired with
+the final HP summary. Pet damage and observers of plain attacks still use
+the total. PvP area targeting beyond the primary target remains open.
+
+**Status recovery.** READ [status effects](protocol/status_effects.md).
+Direct hits clear sleep and roll 25% for stun recovery. Magic damage,
+including imbues, clears root. Incubation protects sleep and stun until
+detonation. The new status on a hit survives that hit. Fully absorbed
+hits and fortress flag casting still need separate checks.
+
+**Checks.** MEASURED on a shielded target, spear hits included 14, 16,
+17 and a 32 critical. Glaive hits included 16, 17, 18 and 20. Both
+weapons saw blocks. TestWeaponPvPObservedHits checks these values with
+synthetic builds. These samples do not establish rates or endpoints.
+The action census accepted all 1,923 rows in three runs with cast timing,
+equipment gates, reuse and automatic follow-ups isolated. Separate checks
+covered 582 chain starters and 1,246 distinct follow-ups. None of those
+follow-ups has a windup.
+
+Performance against c14ff957 at 1280×720, Forward+, one 30,000-frame
+run per build and site. The gate rated all metrics SAME.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.05 → 1.01 | 8527 → 8937 | 2740 → 3019 | 5 → 5 |
+| Reeds | 0.90 → 0.89 | 6707 → 6195 | 1564 → 1489 | 2 → 2 |
+| Cross | 1.24 → 1.29 | 9118 → 9620 | 2785 → 2927 | 4 → 6 |
+
 ## Round 1002 — Party loot, combat rolls and interrupted attacks
 
 **Pickup.** READ 0x4d5510, 0x4eaca0. Pet gold uses the owner's

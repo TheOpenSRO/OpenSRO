@@ -67,6 +67,12 @@ func TestR785EveryPlayerAttackRow(t *testing.T) {
 	for i := range attack {
 		attack[i].ReqCastWeapon1, attack[i].ReqCastWeapon2, attack[i].ReqCastListCount = 255, 255, 0
 		attack[i].ReuseDelayMs, attack[i].CooldownGroup = 0, 0
+		// This census checks the action block, not real-time scheduling.
+		// Exercise windups separately in the release timing tests.
+		attack[i].PreparingTimeMs, attack[i].CastingTimeMs = 0, 0
+		// Without the windup some chain links would run immediately and
+		// spend the next row’s bolts. Test only the requested action.
+		attack[i].BasicChainCode, attack[i].AutoAttackType = 0, 0
 	}
 	ref = refdata.NewMemStore()
 	all := append([]refdata.Skill(nil), rows...)
@@ -194,4 +200,7 @@ func TestR785EveryPlayerAttackRow(t *testing.T) {
 	}
 	t.Logf("%d attack rows: %d accepted (%d struck more than one target, %d more than one hit, %d knocked), refused %v",
 		len(attack), accepted, multi, multiHit, knocked, refused)
+	if accepted != len(attack) || accepted == 0 {
+		t.Fatalf("expected every attack row to reach its action, refused %v", refused)
+	}
 }

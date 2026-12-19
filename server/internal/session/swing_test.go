@@ -36,7 +36,7 @@ func (s itemsAndSkills) GetSkill(_ context.Context, id int64) (*refdata.Skill, e
 
 // TestSwingWaitIsTheBaseSkillsReuseDelay: a sword swings every 1200 ms
 // (SKILL_CH_SWORD_BASE_01's ReuseDelay), a bare hand every 1500 (SKILL_PUNCH_01),
-// a click inside the delay is dropped, and a store that cannot look skills up
+// a click inside the delay waits, and a store that cannot look skills up
 // imposes no gate.
 func TestSwingWaitIsTheBaseSkillsReuseDelay(t *testing.T) {
 	ctx := context.Background()
@@ -47,16 +47,19 @@ func TestSwingWaitIsTheBaseSkillsReuseDelay(t *testing.T) {
 	skills := skill.NewMemStore()
 	t0 := time.Date(2026, 9, 19, 16, 0, 0, 0, time.UTC)
 
-	// ready: no wait left (round 785: swingWait returns the rest of the
-	// delay instead of refusing).
+	// Use the production cooldown gate with a synthetic clock.
+	wait := func(ctx context.Context, id int64, eq equipment.Store, items combat.ItemLookup, skills skill.Store, now time.Time) time.Duration {
+		base, _ := baseAttackOf(ctx, id, eq, items)
+		return automaticWait(ctx, id, base, skills, now)
+	}
 	ready := func(ctx context.Context, id int64, eq equipment.Store, items combat.ItemLookup, skills skill.Store, now time.Time) bool {
-		return swingWait(ctx, id, eq, items, skills, now) == 0
+		return wait(ctx, id, eq, items, skills, now) == 0
 	}
 	sword := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: 50}}}
 	if !ready(ctx, 1, sword, ref, skills, t0) {
 		t.Fatal("the first swing is ready")
 	}
-	if w := swingWait(ctx, 1, sword, ref, skills, t0.Add(1100*time.Millisecond)); w != 100*time.Millisecond {
+	if w := wait(ctx, 1, sword, ref, skills, t0.Add(1100*time.Millisecond)); w != 100*time.Millisecond {
 		t.Errorf("a swing 1100 ms into the sword's 1200 ms waits %v, want the 100 ms left", w)
 	}
 	if ready(ctx, 1, sword, ref, skills, t0.Add(1199*time.Millisecond)) {

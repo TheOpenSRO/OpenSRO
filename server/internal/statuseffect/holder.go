@@ -181,6 +181,36 @@ const (
 // CasterLookup answers for a record's caster.
 type CasterLookup func(sourceID int64, isMonster bool) CasterState
 
+// BreakOnHit handles the states present *before* this blow adds its own
+// records. The magical subtotal clears root (0x58f491, 0x58fb3d) even
+// during incubation. Once per target, damage wakes sleep and can end
+// stun unless the target is incubating a bomb (0x593bef..0x593c88).
+func (h *Holder) BreakOnHit(magic bool, roll Roller) bool {
+	if h == nil {
+		return false
+	}
+	changed := magic && h.Holds(SlotRoot)
+	if changed {
+		h.recs[SlotRoot] = nil
+	}
+	if h.Holds(SlotTimeBomb) {
+		return changed
+	}
+	return h.wake(roll) || changed
+}
+
+// The target's own chance memory uses tag 16 for stun recovery, distinct
+// from tag 15 on the caster when inflicting a stun.
+func (h *Holder) wake(roll Roller) bool {
+	changed := h.Holds(SlotSleep)
+	h.recs[SlotSleep] = nil
+	if h.Holds(SlotStun) && roll != nil && roll(25, 16) {
+		h.recs[SlotStun] = nil
+		changed = true
+	}
+	return changed
+}
+
 // Step is one pass of AbnormalState_UpdateOwnerClear (0x4a4390) at nowMs over
 // an owner whose current HP is curHP: an expired state is removed FIRST (the
 // engine's order -- no last tick for it), then each live one is given its
@@ -189,6 +219,12 @@ type CasterLookup func(sourceID int64, isMonster bool) CasterState
 // curHP less the ticks before it in this pass. caster may be nil (every
 // caster gone).
 func (h *Holder) Step(nowMs uint32, curHP int, caster CasterLookup) (ticks []Tick, changed bool) {
+	return h.StepWithRoll(nowMs, curHP, caster, nil)
+}
+
+// StepWithRoll also uses the owner's dice when an expiring bomb can
+// release a stun. A nil roller leaves stun alone.
+func (h *Holder) StepWithRoll(nowMs uint32, curHP int, caster CasterLookup, roll Roller) (ticks []Tick, changed bool) {
 	hp := curHP
 	for i, r := range h.recs {
 		if r == nil {
@@ -200,6 +236,13 @@ func (h *Holder) Step(nowMs uint32, curHP int, caster CasterLookup) (ticks []Tic
 			if i == SlotTimeBomb && r.TickValue > 0 {
 				ticks = append(ticks, Tick{Code: r.Code, Damage: r.TickValue, Source: r.source(caster, false), SourceID: r.SourceID, SourceIsMonster: r.SourceIsMonster})
 				hp -= r.TickValue
+			}
+			// Natural detonation clears root and sleep and gives stun its
+			// recovery roll even if it survives the bomb (0x4a4444..0x4a4509).
+			// Replacement and cures never enter this expiry path.
+			if i == SlotTimeBomb {
+				h.recs[SlotRoot] = nil
+				h.wake(roll)
 			}
 			if i == SlotFreeze {
 				// Freeze's removal leaves the motion state FROZEN for 1.5 s

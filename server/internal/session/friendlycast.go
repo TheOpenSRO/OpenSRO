@@ -58,6 +58,7 @@ const OpSkillCast uint16 = 0x00FA
 
 // The OpSkillCast phases.
 const (
+	CastPhaseCancel uint8 = 3
 	CastPhaseStart  uint8 = 0
 	CastPhaseAct    uint8 = 1
 	CastPhaseSummon uint8 = 2 // a summon strike, no recast on its owner
@@ -152,11 +153,8 @@ const castActMax = 5 * time.Second
 // The retail server posts the cast (0xB070) when its skill tick enters phase
 // 2 and the action (0xB071) when the context builder engages it, which waits
 // CastingTime -- the server's +0x74 already holds PreparingTime + CastingTime
-// (SkillGlobal::PostLoadSkillTable, auto_command.md). OpenSRO resolves the
-// cast itself at once (its blow, heal or buff land when the request is
-// accepted), so only the announcement waits: an observer sees the cast's
-// READY and WAIT run for the row's own time before its SHOT and ACT, as the
-// retail client draws them. A catalog skill (no row) acts at once.
+// (SkillGlobal::PostLoadSkillTable, auto_command.md). Direct attacks wait
+// for release on the server. For buffs and heals the delay is visual.
 func castActDelay(ref *refdata.Skill) time.Duration {
 	if ref == nil {
 		return 0
@@ -203,7 +201,11 @@ func castAfter(d time.Duration, f func()) {
 // delayed act cannot restore a target which has since vanished.
 func sendCast(to []world.Entity, msg SkillCast) {
 	target := msg.TargetID
-	switch msg.TargetType {
+	kind := msg.TargetType
+	if kind == TargetEntity && isCOSUID(target) {
+		kind = PvPTargetCOS
+	}
+	switch kind {
 	case PvPTargetCOS:
 		o := cosWorld.get(uint32(target))
 		if o == nil {
@@ -232,6 +234,12 @@ func sendCast(to []world.Entity, msg SkillCast) {
 // 0xB070 carries the move block at the start, FUN_0059e8f0).
 func announceCastWith(hub *world.Hub, casterID int64, req *UseSkillRequest, ref *refdata.Skill, action *ActionBlock) {
 	if hub == nil {
+		return
+	}
+	if req.started != nil {
+		act := *req.started
+		act.Phase, act.Action = CastPhaseAct, action
+		sendCast(othersInZone(hub, casterID), act)
 		return
 	}
 	msg := SkillCast{CasterID: casterID, CasterKind: OwnerCharacter, SkillID: req.SkillID,

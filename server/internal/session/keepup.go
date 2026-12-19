@@ -15,6 +15,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
@@ -82,6 +83,24 @@ func newAutoAttack() *autoAttack { return &autoAttack{runs: map[int64]*autoRun{}
 // target. swing fires after `first`, then again after whatever delay it
 // returns, until it returns false or the run is cancelled or replaced.
 func (a *autoAttack) Arm(characterID, target int64, first time.Duration, swing func() (time.Duration, bool)) {
+	a.armRun(characterID, target, first, func(_ *autoRun) (time.Duration, bool) { return swing() })
+}
+
+// A replacement can arrive while a timer callback is querying equipment
+// or resolving damage. Recheck this run before committing the blow.
+func (r *autoRun) stopped() bool {
+	if r == nil {
+		return false
+	} // synchronous click
+	select {
+	case <-r.stop:
+		return true
+	default:
+		return false
+	}
+}
+
+func (a *autoAttack) armRun(characterID, target int64, first time.Duration, swing func(*autoRun) (time.Duration, bool)) {
 	a.mu.Lock()
 	if old, ok := a.runs[characterID]; ok {
 		close(old.stop)
@@ -90,7 +109,7 @@ func (a *autoAttack) Arm(characterID, target int64, first time.Duration, swing f
 	run := &autoRun{seq: a.seq, target: target, stop: make(chan struct{})}
 	a.runs[characterID] = run
 	a.mu.Unlock()
-	go a.loop(characterID, run, first, swing)
+	go a.loop(characterID, run, first, func() (time.Duration, bool) { return swing(run) })
 }
 
 // Cancel ends the character's run, if any.
@@ -246,9 +265,14 @@ type plainSwing struct {
 // field not read -- OPEN). Monsters block from round 894 (cmd/server's
 // combatSpeciesOf hands col 76 to combat).
 func plainSwingOf(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) plainSwing {
+	ref, _ := baseAttackOf(ctx, characterID, eq, items)
+	return plainSwingFor(ref)
+}
+
+// Use the very row whose timing and ammunition just passed validation.
+func plainSwingFor(ref *refdata.Skill) plainSwing {
 	sw := plainSwing{hits: 1, atk: combat.AttackPhysical}
-	ref, ok := baseAttackOf(ctx, characterID, eq, items)
-	if !ok {
+	if ref == nil {
 		return sw
 	}
 	sw.hits = ref.HitsFor()
@@ -381,7 +405,12 @@ func armKeepUp(
 	if first <= 0 {
 		first = skillReuse(base)
 	}
-	keepUp.Arm(characterID, target, first, func() (time.Duration, bool) {
+	armMonsterSwing(sess, deps, characterID, target, first, nil)
+}
+
+func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target int64, first time.Duration, pending *swingWindup) {
+	ctx := context.Background()
+	keepUp.armRun(characterID, target, first, func(run *autoRun) (time.Duration, bool) {
 		m, ok := deps.monsters.Get(target)
 		if !ok || m.HP <= 0 || !uniqueBuildAllows(characterID, m) || !canFocus(characterID, false, target, time.Now()) {
 			return 0, false
@@ -389,10 +418,10 @@ func armKeepUp(
 		// A dead attacker's keep-up is over (round 549): markDead cancels it
 		// at the kill, and this closes the window of a repeat already due.
 		attacker, ok := deps.hub.EntityBySession(sess.ID())
-		if !ok || attacker.Zone != m.Zone || attacker.Life == world.LifeDead {
+		if !ok || attacker.CharacterID != characterID || attacker.Zone != m.Zone || attacker.Life == world.LifeDead || scrollHolds(sess) || attackerUntouchable(deps.hub, characterID) {
 			return 0, false
 		}
-		if !keepUpInReach(attacker.Pos, m, statusFX.playerRange(characterID, float64(equippedWeaponRange(ctx, characterID, deps.eq, deps.items)))) {
+		if pending == nil && !keepUpInReach(attacker.Pos, m, statusFX.playerRange(characterID, float64(equippedWeaponRange(ctx, characterID, deps.eq, deps.items)))) {
 			// The engine would walk here. See the package comment. The
 			// monster AI's trace names the end (round 537): with the AI on,
 			// a keep-up that ends this way releases the monster it held.
@@ -411,7 +440,10 @@ func armKeepUp(
 		}
 		// A weapon swap changes the timer and ammunition as well as the damage.
 		base, ok := baseAttackOf(ctx, characterID, deps.eq, deps.items)
-		if !ok || base.ReuseDelayMs <= 0 || !statusFX.characterCanAct(characterID) || playerKnockedDown(characterID, time.Now()) {
+		if run.stopped() || !ok || (pending == nil && base.ReuseDelayMs <= 0) || !statusFX.characterCanAct(characterID) || playerKnockedDown(characterID, time.Now()) {
+			return 0, false
+		}
+		if pending != nil && (!pending.valid(base, attacker, 0, world.Position{X: m.X, Y: m.Y, Z: m.Z}) || jobs.MonsterAttackCode(jobStateNow(ctx, characterID), jobMobKind(m.CodeName)) != 0) {
 			return 0, false
 		}
 		// The ammunition (round 838, ammo.go): Tick_Attack's phase 1 tests
@@ -420,8 +452,12 @@ func armKeepUp(
 			_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusal, MonsterID: target}).Encode()})
 			return 0, false
 		}
-		if wait := automaticWait(ctx, characterID, base, deps.skills, time.Now()); wait > 0 {
-			return wait, true
+		if pending == nil {
+			var wait time.Duration
+			wait, pending = startSwing(ctx, characterID, base, deps.skills, attacker.Arrival, 0)
+			if wait > 0 {
+				return wait, true
+			}
 		}
 		// The swing's damage terms are re-read on EVERY repeat, as
 		// PrepareAction (0x4ad030) re-resolves the context's skill on every
@@ -429,12 +465,17 @@ func armKeepUp(
 		// share on the next one. The same run carries the hand-off from an
 		// AutoAttackType-1 cast, so those swings are the base skill's too.
 		// masteryPercent stays 0 -- see performAttack.
-		sw := plainSwingOf(ctx, characterID, deps.eq, deps.items)
-		if err := performAttack(ctx, sess, deps.chars, deps.eq, deps.items, deps.hub, deps.monsters, deps.quests, deps.inv, deps.skills, deps.zerk, deps.mp, deps.parties, deps.ground, deps.dropSrc, deps.potions, characterID, target, sw.flat, sw.percent, 0, sw.hits, sw.atk, nil); err != nil {
+		sw := plainSwingFor(base)
+		if err := performAttack(ctx, sess, deps.chars, deps.eq, deps.items, deps.hub, deps.monsters, deps.quests, deps.inv, deps.skills, deps.zerk, deps.mp, deps.parties, deps.ground, deps.dropSrc, deps.potions, characterID, target, base, run, sw.flat, sw.percent, 0, sw.hits, sw.atk, nil); err != nil {
 			return 0, false
 		}
 		if m, ok := deps.monsters.Get(target); !ok || m.HP <= 0 {
 			return 0, false
+		}
+		if pending != nil {
+			next := time.Until(pending.next)
+			pending = nil
+			return next, base.ReuseDelayMs > 0
 		}
 		return skillReuse(base), true
 	})

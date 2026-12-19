@@ -207,7 +207,12 @@ OURS / OPEN:
 
 - Round 882: a passive's other params follow its list too, and an active buff whose `reqi` list
   fails after an equipment move ends (`skill_gear.md`).
-- Special casters identified through vslot `0x3d0` use vslot `0x654` to supply a rank.
-  This path remains open.
+- READ (round 1003). Zero-rank slow and stun check vslot `0x3d0` at
+  `0x59131c` and `0x591e94`. The check at `0x482970` selects a fortress
+  flag. Its vslot `0x654` (table `0xaefda4`, function `0x4ccd20`) returns
+  the byte at backing record +0x48, or zero without a record. MEASURED.
+  Only one stun and no slow in the skill table use rank zero. The flag
+  caster path remains open until these objects can cast skills. Ordinary
+  casters keep their level-based fallback.
 - Whether the engine lowers a pool that stands above a max a panic has just cut is not read;
   OpenSRO lowers the HP to the new max.

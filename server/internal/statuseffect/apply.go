@@ -60,8 +60,8 @@ import (
 // record, the halving loop every one of the seventeen blocks carries out of
 // line, e.g. s:0x59133f for sleep) and the disease bonus below.
 //
-// OPEN: special casters identified by vslot 0x3d0 supply their own
-// zero-rank slow/stun level through vslot 0x654.
+// A fortress flag (vslot 0x3d0) has its own zero-rank slow/stun
+// rule. See docs/protocol/status_resist.md for the separate caster path.
 //
 // ResolveAll checks a protection wall before rolling individual runs.
 

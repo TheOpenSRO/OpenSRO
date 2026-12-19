@@ -27,6 +27,7 @@ func _initialize() -> void:
 	if ok:
 		_test_player_faces_its_target(world_script)
 		_test_keepup_refusal_walks_back(world_script)
+		_test_cast_release(world_script)
 		# The clip tick wants its skeleton in the tree, which a node added in
 		# _initialize is only after a frame (monster_strikes_test's pattern).
 		var watchdog := create_timer(60.0)
@@ -149,4 +150,44 @@ func _test_keepup_refusal_walks_back(world_script: GDScript) -> void:
 	_check(not bool(world.call("_rewalk_after_keepup_refusal", _refusal(7))), "nor for a dying monster")
 	body.free()
 	player.free()
+	world.free()
+
+func _test_cast_release(world_script: GDScript) -> void:
+	var world: Node = world_script.new()
+	var caster := CharacterBody3D.new()
+	world.set("player", caster)
+	var hits := []
+	var hit := func(h: int) -> void:
+		hits.append(h)
+	var entry := {"deco": SkillDeco.new(42, {}, func(_t: int) -> Dictionary: return {}, 0),
+		"caster": caster, "target": null, "skill": 42, "code": "test", "windup": 17,
+		"own": true, "loops": [], "on_hit": Callable(), "on_end": Callable(),
+		"hits": 0, "hits_done": 2, "what": "test"}
+	world.get("_decos")[caster.get_instance_id()] = entry
+	world.call("_deco_land_hit", entry, 0)
+	_check(hits.is_empty() and not world.call("_release_windup", 41, 2, hit), "another skill cannot release this windup")
+	_check(world.call("_release_windup", 42, 2, hit) and hits == [0], "only a hit already arrived lands on release")
+	world.call("_deco_land_hit", entry, 1)
+	_check(hits == [0, 1] and not world.call("_release_windup", 42, 2, hit), "the flying hit lands once at contact")
+	var summary := {"attacker": 93, "target": 94, "cos": false, "died": false, "skill_contact": true}
+	world.call("_on_player_struck", summary)
+	_check(world.call("_take_pvp_contact", 92, 94).is_empty() and is_same(world.call("_take_pvp_contact", 93, 94), summary),
+		"a PvP summary belongs to its attacker and victim")
+	world.call("_on_player_struck", summary)
+	var result := CombatNet.AttackResult.new()
+	result.target_type = JobPvpNet.TARGET_CHARACTER
+	result.monster_id = 94
+	result.hits = SkillHits.new()
+	result.hits.skill_id = 42
+	var enemy := SkillHits.Target.new()
+	enemy.id = 94
+	enemy.id_kind = SkillNet.OWNER_CHARACTER
+	result.hits.targets = [enemy]
+	world.set("_pvp_target", {"id": 95, "kind": JobPvpNet.TARGET_CHARACTER, "skill": 43})
+	_check(world.call("_is_pvp_reply", result), "a late PvP hit is still a PvP result after retargeting")
+	world.call("_on_pvp_result", result)
+	_check(world.get("_pvp_target").id == 95, "a late PvP hit leaves a newer target in place")
+	world.call("_clear_pvp_contacts")
+	_check(world.call("_take_pvp_contact", 93, 94).is_empty(), "a zone change discards pending contacts")
+	caster.free()
 	world.free()

@@ -53,6 +53,7 @@ const TARGET_CHARACTER := 3
 const CAST_START := 0
 const CAST_ACT := 1
 const CAST_SUMMON := 2
+const CAST_CANCEL := 3
 
 ## Encodes an OpLearnSkill request.
 static func encode_learn(character_name: String, skill_id: int) -> PackedByteArray:
@@ -218,6 +219,8 @@ class SkillCast:
 	var caster_kind: int
 	var skill_id: int
 	var cast_id: int
+	## Client-local PlayerStruck summary for this action.
+	var contact := {}
 	var phase: int
 	var target_type: int
 	var target_id: int

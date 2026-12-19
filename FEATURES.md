@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.762** and changes on `dev`, updated 2026-12-19.
+Client **v0.1.763** and changes on `dev`, updated 2026-12-19.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -144,7 +144,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Feature | Status | Notes |
 |---|---|---|
 | Auto-attack | ✅ Supported | Click once to keep attacking while your target is in reach. |
-| Skill attacks | ✅ Supported | Chain attacks play through each hit. Normal incoming damage no longer cuts off your swing. |
+| Skill attacks | ✅ Supported | Combos follow through in PvE and PvP. See each hit, critical and block as it lands. |
 | Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
 | Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Plant a delayed bomb or keep dealing damage with a Warlock link. |
 | Imbues and passives | ✅ Supported | Add elemental damage to weapon hits in PvE and PvP. Passives improve your stats. |

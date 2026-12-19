@@ -344,9 +344,8 @@ type State struct {
 }
 
 // States are the twenty-three the skill table can apply, in field order.
-// Bits 12, 15 and 23 are absent: 15 (disease, DISEASE) exists as a state but
-// no skill block applies it -- it is the gate param 169 the applier reads
-// first -- and 12 and 23 have no block at all.
+// Bits 12 and 23 have no block. Chance kind 16 belongs to the target's
+// stun recovery roll (0x593c36), so disease at bit 15 uses kind 17.
 var States = []State{
 	{"fz", 0x30c, 1, 0, "freeze", "FZ"},
 	{"fb", 0x310, 2, 1, "frostbite", "FB"},

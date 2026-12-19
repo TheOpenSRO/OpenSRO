@@ -49,6 +49,33 @@ func _initialize() -> void:
 	var d := JobPvpNet.decode_struck(st)
 	_check(d["attacker"] == 1 and not d["cos"] and d["target"] == 2 and d["damage"] == 30 and d["died"]
 		and not d["critical"] and d["hp"] == 0 and d["max_hp"] == 500 and not d["own"], "OpPlayerStruck")
+	var flagged := st.duplicate()
+	flagged[13] |= 64
+	var summary := JobPvpNet.decode_struck(flagged)
+	_check(summary.skill_contact and not d.skill_contact, "only a paired skill waits for its action")
+	var block := SkillHits.new()
+	var struck_target := SkillHits.Target.new()
+	struck_target.id_kind = SkillNet.OWNER_CHARACTER
+	struck_target.id = 2
+	block.targets = [struck_target]
+	block.hit_count = 3
+	var first := SkillHits.Hit.new()
+	first.damage = 10
+	first.flags = 2
+	var miss := SkillHits.Hit.new()
+	miss.kind = SkillHits.KIND_BLOCK
+	var last := SkillHits.Hit.new()
+	last.damage = 20
+	last.died = true
+	struck_target.hits = [first, miss, last]
+	summary.knock = CombatNet.StrikeKnock.new()
+	var one := JobPvpNet.at_contact(summary, block, 0)
+	var two := JobPvpNet.at_contact(summary, block, 1)
+	var three := JobPvpNet.at_contact(summary, block, 2)
+	_check(one.critical and one.damage == 10 and one.hp == 20 and not one.died and not one.has("knock"), "critical lands separately")
+	_check(two.blocked and two.hp == 20 and not two.critical and not two.died, "middle block keeps HP")
+	_check(three.damage == 20 and three.died and three.hp == 0 and three.has("knock"), "only the last hit applies death or knock")
+	_check(JobPvpNet.at_contact(summary, block, 3).is_empty() and summary.damage == 30, "extra events do not duplicate hits")
 	var own := st.duplicate()
 	own.append_array(PackedByteArray([0x60, 0x09, 0, 0, 0, 0, 0, 0]))
 	var summoned := st.duplicate()

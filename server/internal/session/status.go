@@ -143,6 +143,10 @@ type statusRuntime struct {
 	mu   sync.Mutex
 	mobs map[int64]*statuseffect.Holder
 	pcs  map[int64]*statuseffect.Holder
+	// A monster's death clears chanceMemory under its numeric ID. Keep
+	// recovery independent so it cannot reset the streak of a player
+	// with that ID. Within this tracker, monsters use monsterKey.
+	recovery *combat.ChanceTracker
 	// cdeps are what a kill by a tick pays through (grantKill, announceKill),
 	// rebound by every player cast that lands a state; sdeps what a
 	// character's death by a tick goes through (finishKill), rebound by every
@@ -169,7 +173,7 @@ type statusRuntime struct {
 }
 
 func newStatusRuntime() *statusRuntime {
-	return &statusRuntime{mobs: map[int64]*statuseffect.Holder{}, pcs: map[int64]*statuseffect.Holder{}, legPct: map[int64]int{}, mobDeps: map[int64]combatDeps{}, epoch: time.Now()}
+	return &statusRuntime{recovery: combat.NewChanceTracker(), mobs: map[int64]*statuseffect.Holder{}, pcs: map[int64]*statuseffect.Holder{}, legPct: map[int64]int{}, mobDeps: map[int64]combatDeps{}, epoch: time.Now()}
 }
 
 // statusFX is the process's runtime, package-level like buffBooks and
@@ -192,17 +196,47 @@ func (s *statusRuntime) ms(t time.Time) uint32 {
 // and the key is `kind << 24` with no id bits. So a caster keeps one streak
 // per state across all its targets.
 func statusRoller(casterID int64) statuseffect.Roller {
+	return statusDice(chanceMemory, casterID)
+}
+
+func statusDice(memory *combat.ChanceTracker, ownerID int64) statuseffect.Roller {
 	return func(chance, kind int) bool {
 		damageRollMu.Lock()
 		defer damageRollMu.Unlock()
 		// Round 881: the chance may be negative after the target's resist,
 		// and the dice clamp and still roll it (combat.RollChanceClamped).
-		return combat.RollChanceClamped(chance, damageRollNG, chanceMemory, casterID, combat.ChanceStatus(kind))
+		return combat.RollChanceClamped(chance, damageRollNG, memory, ownerID, combat.ChanceStatus(kind))
 	}
 }
 
-// applyToMonster lands castRow's status runs on monsterID, cast by
-// characterID, and tells the zone when the mask changed.
+// Run these only on successful direct damage, once per target, before
+// applying the blow's new states. A periodic status tick is not a blow.
+func (s *statusRuntime) hitCharacter(hub *world.Hub, id int64, magic bool) {
+	s.mu.Lock()
+	h := s.pcs[id]
+	if !h.BreakOnHit(magic, statusDice(s.recovery, id)) {
+		s.mu.Unlock()
+		return
+	}
+	msg := characterStatus(id, h)
+	s.mu.Unlock()
+	if e, ok := entityOf(hub, id); ok {
+		broadcastStatus(hub, e.Zone, msg)
+	}
+}
+
+func (s *statusRuntime) hitMonster(d combatDeps, m combat.Monster, magic bool) {
+	s.mu.Lock()
+	h := s.mobs[m.ID]
+	if !h.BreakOnHit(magic, statusDice(s.recovery, monsterKey(m.ID))) {
+		s.mu.Unlock()
+		return
+	}
+	msg := &ObjectStatus{OwnerKind: OwnerMonster, OwnerID: m.ID, Mask: h.Mask(), Levels: h.Levels()}
+	s.mu.Unlock()
+	pushMonsterStatus(d.hub, d.monsters, m, msg)
+}
+
 // applyToMonster lands castRow's status runs on monsterID, cast by
 // characterID, and tells the zone when the mask changed. It returns the bits
 // of the states that landed (round 785: the hit record's statusBits,
@@ -685,6 +719,13 @@ func (s *statusRuntime) monsterDealtFactor(id int64) float64 {
 	return 1
 }
 
+// Skip a tracker sweep for defenders that never rolled recovery.
+func (s *statusRuntime) forgetRecovery(key int64) {
+	if _, ok := s.recovery.Accumulated(key, combat.ChanceStatus(16)); ok {
+		s.recovery.Forget(key)
+	}
+}
+
 // forgetMonster ends a monster's states: its death ends them (the object is
 // gone; a respawn is a new monster with a new id -- cmd/server
 // maintainMonster), so nothing is sent.
@@ -693,6 +734,7 @@ func (s *statusRuntime) forgetMonster(id int64) {
 	delete(s.mobs, id)
 	delete(s.legPct, id)
 	delete(s.mobDeps, id)
+	s.forgetRecovery(monsterKey(id))
 	s.mu.Unlock()
 	// Round 785: its knock, its debuffs and their rows go with it.
 	forgetKnock(id)
@@ -826,13 +868,14 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 		if !ok || m.HP <= 0 {
 			delete(s.mobs, id)
 			delete(s.mobDeps, id)
+			s.forgetRecovery(monsterKey(id))
 			continue
 		}
 		stepCaster := caster
 		if md != nil {
 			stepCaster = casterLookup(md.hub, md.monsters)
 		}
-		ticks, changed := h.Step(nowMs, m.HP, stepCaster)
+		ticks, changed := h.StepWithRoll(nowMs, m.HP, stepCaster, statusDice(s.recovery, monsterKey(id)))
 		for _, t := range ticks {
 			mticks = append(mticks, monsterTick{zone: m.Zone, id: id, tick: t, deps: md})
 		}
@@ -860,10 +903,11 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 				pushes = append(pushes, statusPush{zone: p.e.Zone, msg: &ObjectStatus{OwnerKind: OwnerCharacter, OwnerID: id}})
 			}
 			delete(s.pcs, id)
+			s.forgetRecovery(id)
 			continue
 		}
 		before := h.Mask()
-		ticks, changed := h.Step(nowMs, p.hp, caster)
+		ticks, changed := h.StepWithRoll(nowMs, p.hp, caster, statusDice(s.recovery, id))
 		for _, t := range ticks {
 			cticks = append(cticks, characterTick{id: id, tick: t})
 		}
@@ -1136,6 +1180,7 @@ func (s *statusRuntime) endCharacter(hub *world.Hub, characterID int64) {
 	s.mu.Lock()
 	h := s.pcs[characterID]
 	delete(s.pcs, characterID)
+	s.forgetRecovery(characterID)
 	s.mu.Unlock()
 	if h == nil || h.Empty() {
 		return

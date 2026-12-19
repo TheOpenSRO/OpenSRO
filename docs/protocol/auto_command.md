@@ -243,8 +243,19 @@ The server checks the base attack for the current weapon on every swing.
 An accepted type-1 skill against a living hostile target resumes plain
 attacks after preparation, casting and action duration. This includes
 zero-damage stuns. A second click on that target cannot skip the wait.
-Monster chains play in order and only the final link can hand off.
-Player and pet targets currently resolve the primary skill only.
+Chains use the same post times against monsters, players and pets. Count
+the head's preparation and casting time once from the accepted action.
+Only the final link can hand off. MEASURED across 582 learnable chain
+heads, the 1,246 distinct follow-ups have no preparation, casting time
+or HP/MP cost. Of those, 97 have a reuse delay and 463 are final links
+that resume automatic attacks.
+
+OURS. Each PvP link stays on its primary target. It rechecks both
+arrivals, visibility, PvP permission, knockdown and range. An expired
+cape cannot start a murder. An independent PlayerStruck tells the
+caster and victim about the hit. The server sends both clients the
+link's SkillCast start and act under a new cast ID. Only the head
+receives an AttackResult.
 
 The cooldown starts when the skill is accepted. Frostbite doubles its
 active interval and Slow adds a quarter to it. Frostbite takes precedence.

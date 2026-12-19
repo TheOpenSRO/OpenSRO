@@ -227,6 +227,8 @@ func TestWeaponPvPObservedHits(t *testing.T) {
 		shield, european bool
 		observed         []int
 	}{
+		{"Spear", true, false, []int{14, 16, 17}},
+		{"Glaive", true, false, []int{16, 17, 18, 20}},
 		{"Chinese sword", false, false, []int{7, 8}},
 		{"Chinese sword against shield", true, false, []int{5, 6, 7}},
 		{"European sword against shield", true, true, []int{459, 464, 466}},
@@ -234,6 +236,15 @@ func TestWeaponPvPObservedHits(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			level, str, intel, percent := 39, 79, 79, 60
 			weapon := refdata.Item{ID: 1, TypeID3: combat.WeaponTypeIDCategory, TypeID4: combat.WeaponCHSword, PhysAttackMin: 39, PhysAttackMax: 43, CriticalMin: 3, HitRateMin: 24, HitRateMax: 24}
+			count, critical := 2, 14
+			switch tc.name {
+			case "Spear":
+				weapon.TypeID4, weapon.PhysAttackMin, weapon.PhysAttackMax = combat.WeaponCHSpear, 40, 48
+				percent, count, critical = 117, 1, 32
+			case "Glaive":
+				weapon.TypeID4, weapon.PhysAttackMin, weapon.PhysAttackMax = combat.WeaponCHTBlade, 43, 52
+				percent, count, critical = 117, 1, 0
+			}
 			if tc.european {
 				level, str, intel, percent = 109, 526, 199, 123
 				weapon.TypeID4 = combat.WeaponEUSword
@@ -260,10 +271,10 @@ func TestWeaponPvPObservedHits(t *testing.T) {
 			target := pcTarget(world.Entity{CharacterID: b, Level: 41, Session: gateway.NewTestSession(2)})
 			row := &refdata.Skill{ID: 123, ParamWords: words(0, run("att", 5, percent, 0, 0, 0))}
 			normal := map[int]bool{}
-			crit14, blocked := false, false
+			seenCrit, blocked := false, false
 			for i := 0; i < 2000; i++ {
-				hits, err := pvpStrike(context.Background(), d, attacker, row, skillBlowTerms{hits: 2, attackType: 5, damagePercent: percent}, target)
-				if err != nil || len(hits) != 2 {
+				hits, err := pvpStrike(context.Background(), d, attacker, row, skillBlowTerms{hits: count, attackType: 5, damagePercent: percent}, target)
+				if err != nil || len(hits) != count {
 					t.Fatal(err, hits)
 				}
 				for _, h := range hits {
@@ -271,7 +282,7 @@ func TestWeaponPvPObservedHits(t *testing.T) {
 					case h.blocked:
 						blocked = true
 					case h.critical:
-						crit14 = crit14 || h.damage == 14
+						seenCrit = seenCrit || h.damage == critical
 					default:
 						normal[h.damage] = true
 					}
@@ -282,8 +293,8 @@ func TestWeaponPvPObservedHits(t *testing.T) {
 					t.Errorf("missing observed hit %d", v)
 				}
 			}
-			if blocked != tc.shield || (!tc.european && len(normal) != len(tc.observed)) || (tc.shield && !tc.european && !crit14) {
-				t.Errorf("normal=%v critical 14=%v block=%v", normal, crit14, blocked)
+			if blocked != tc.shield || (count == 2 && !tc.european && len(normal) != len(tc.observed)) || (tc.shield && !tc.european && critical != 0 && !seenCrit) {
+				t.Errorf("normal=%v critical %d=%v block=%v", normal, critical, seenCrit, blocked)
 			}
 		})
 	}

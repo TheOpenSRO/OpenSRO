@@ -403,7 +403,13 @@ func TestStatusZeroDamageCastNeedsReachAndZone(t *testing.T) {
 	if ar := w.cast(t, &UseSkillRequest{SkillID: skStunZero2, TargetMonsterID: away.ID}); ar.Error != "target not found" || held(fx, away.ID) {
 		t.Errorf("a zero-damage stun at a monster in another zone: %q, stunned %v; want refused, no state", ar.Error, held(fx, away.ID))
 	}
-	if ar := w.cast(t, &UseSkillRequest{SkillID: skStunZero3, TargetMonsterID: near.ID}); ar.Error != "" || !held(fx, near.ID) {
+	ar := w.cast(t, &UseSkillRequest{SkillID: skStunZero3, TargetMonsterID: near.ID})
+	if ar.Error == "" {
+		// Standalone casts send their result before installing the state.
+		// Wait for the mask so a fast reader cannot race the application.
+		w.expect(t, OpObjectStatus)
+	}
+	if ar.Error != "" || !held(fx, near.ID) {
 		t.Errorf("the control, a zero-damage stun in reach: %q, stunned %v", ar.Error, held(fx, near.ID))
 	}
 }

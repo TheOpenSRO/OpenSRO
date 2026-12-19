@@ -1241,7 +1241,8 @@ func combatHandler(
 			// The ammunition (round 838, ammo.go): a bow's or a crossbow's
 			// base attack carries `cnsm`, and Tick_Attack's phase 0 tests it
 			// (mask 0x64) before the reach.
-			if base, ok := baseAttackOf(ctx, characterID, eq, items); ok {
+			base, _ := baseAttackOf(ctx, characterID, eq, items)
+			if base != nil {
 				if refusal := ammoRefusal(ctx, chars, eq, items, characterID, base); refusal != "" {
 					keepUp.Cancel(characterID)
 					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusal, MonsterID: req.TargetMonsterID}).Encode()})
@@ -1270,17 +1271,18 @@ func combatHandler(
 			if cur, running := keepUp.Target(characterID); running && cur == req.TargetMonsterID {
 				return nil // a re-click must not shorten a pending skill hand-off
 			}
-			if wait := swingWait(ctx, characterID, eq, items, skills, time.Now()); wait > 0 {
-				deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
-				armKeepUp(sess, deps, characterID, req.TargetMonsterID, wait)
+			deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
+			attacker, _ := hub.EntityBySession(sess.ID())
+			if wait, pending := startSwing(ctx, characterID, base, skills, attacker.Arrival, 0); wait > 0 {
+				armMonsterSwing(sess, deps, characterID, req.TargetMonsterID, wait, pending)
 				return nil
 			}
 			// The swing IS the weapon's base attack skill (PrepareAction
 			// 0x4ad030 writes DefaultAttackSkillID into the action context),
 			// so its damage is that row's `att` share, hit count and mask --
 			// see plainSwingOf. masteryPercent stays 0: see performAttack.
-			sw := plainSwingOf(ctx, characterID, eq, items)
-			if err := performAttack(ctx, sess, chars, eq, items, hub, monsters, quests, inv, skills, zerk, mp, parties, ground, dropSrc, potions, characterID, req.TargetMonsterID, sw.flat, sw.percent, 0, sw.hits, sw.atk, nil); err != nil {
+			sw := plainSwingFor(base)
+			if err := performAttack(ctx, sess, chars, eq, items, hub, monsters, quests, inv, skills, zerk, mp, parties, ground, dropSrc, potions, characterID, req.TargetMonsterID, base, nil, sw.flat, sw.percent, 0, sw.hits, sw.atk, nil); err != nil {
 				return err
 			}
 			// One click is the whole fight: the server repeats the swing on
@@ -1288,7 +1290,6 @@ func combatHandler(
 			// 256, keepup.go). A target the swing could not find arms
 			// nothing; the first repeat would only find the same.
 			if m, ok := monsters.Get(req.TargetMonsterID); ok && m.HP > 0 {
-				deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
 				armKeepUp(sess, deps, characterID, req.TargetMonsterID, 0)
 			}
 			return nil
@@ -1328,6 +1329,8 @@ func performAttack(
 	// (round 549); nil leaves nothing to empty.
 	potions *PotionQueue,
 	characterID, targetMonsterID int64,
+	baseRow *refdata.Skill,
+	run *autoRun,
 	damageBonus int,
 	damagePercent int,
 	// masteryPercent is stage 1 of the engine's damage pipeline: the weapon
@@ -1412,7 +1415,6 @@ func performAttack(
 	// each (the primary's OpMonsterDamaged or kill below, the extra targets'
 	// through announceOutcomes, the attacker excluded).
 	deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
-	baseRow, _ := baseAttackOf(ctx, characterID, eq, items)
 	cc := newCastContext(ctx, deps, characterID, attacker, baseRow, skillBlowTerms{damageBonus: damageBonus, damagePercent: damagePercent,
 		masteryPercent: masteryPercent, hits: hits, attackType: attackType})
 	targets := []skillTarget{{ID: monster.ID, Share: 100}}
@@ -1439,6 +1441,9 @@ func performAttack(
 	}
 	// The ammunition (round 838, ammo.go): the swing is its base attack
 	// skill's cast, which spends after its blows resolve and before they land.
+	if run.stopped() {
+		return nil
+	}
 	if r := spendAmmo(ctx, sess, chars, eq, inv, items, characterID, baseRow); r != "" {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: r, MonsterID: targetMonsterID}).Encode()})
 	}
@@ -1654,27 +1659,6 @@ func attackerDamage(ctx context.Context, characterID int64, str int, eq equipmen
 	// A caller with no skill in hand is swinging a weapon, which is physical.
 	// No defender, so no centre: the uniform roll, as before round 378.
 	return attackerDamageOf(ctx, characterID, str, 0, eq, items, combat.AttackPhysical, 0, 0, 0)
-}
-
-// swingWait is the plain attack's cadence gate: the equipped weapon type's
-// base attack skill (combat.BaseAttackSkillFor -- SKILL_CH_SWORD_BASE_01 for
-// a sword, SKILL_PUNCH_01 bare-handed) has a ReuseDelay in the imported skill
-// table, and a swing inside it must wait out the rest of it. It returns that
-// rest, or 0 when the swing may go now -- and then records the swing against
-// that skill id. Without reference data for the skill (or a store that cannot
-// look skills up) there is no gate, as before. Round 785: the wait used to be
-// a refusal (swingReady) that dropped the click with no reply, and the player
-// stood still; the caller now arms the swing for when the delay ends, as the
-// engine's phase 1 waits on its cooldown gate.
-func swingWait(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup, skills skill.Store, now time.Time) time.Duration {
-	if skills == nil {
-		return 0
-	}
-	ref, ok := baseAttackOf(ctx, characterID, eq, items)
-	if !ok || ref.ReuseDelayMs <= 0 {
-		return 0
-	}
-	return automaticWait(ctx, characterID, ref, skills, now)
 }
 
 // attackerDamageOf is attackerDamage for a blow whose damage-type mask is

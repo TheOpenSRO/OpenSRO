@@ -150,6 +150,7 @@ static func decode_struck(data: PackedByteArray) -> Dictionary:
 		"blocked": flags & 2 != 0,
 		"died": flags & 4 != 0,
 		"independent": flags & 16 != 0,
+		"skill_contact": flags & 64 != 0,
 		"hawk": flags & 48 == 48,
 		"hp": data.decode_s32(14),
 		"max_hp": data.decode_s32(18),
@@ -171,6 +172,23 @@ static func decode_struck(data: PackedByteArray) -> Dictionary:
 	if end >= 30:
 		d["exp_lost"] = data.decode_s64(22)
 		d["own"] = true
+	return d
+
+## PlayerStruck carries the final HP. Walk the action block one hit at a
+## time. Only the last contact can knock the victim down or end the fight.
+static func at_contact(total: Dictionary, hits: SkillHits, index: int) -> Dictionary:
+	var target := hits.target(int(total["target"]), SkillNet.OWNER_CHARACTER)
+	if target == null or index < 0 or index >= target.hits.size():
+		return {}
+	var hit: SkillHits.Hit = target.hits[index]
+	var d := total.duplicate()
+	d["damage"] = hit.damage
+	d["critical"] = hit.critical()
+	d["blocked"] = hit.blocked()
+	if index + 1 < target.hits.size():
+		d["hp"] = int(total["hp"]) + hits.damage_from(target.id, target.id_kind, index + 1)
+		d["died"] = false
+		d.erase("knock")
 	return d
 
 ## 0x34D5: {} when short.

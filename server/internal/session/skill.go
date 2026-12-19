@@ -260,6 +260,8 @@ func DecodeLearnSkillResult(data []byte) (*LearnSkillResult, error) {
 // is an entity target with the target in TargetMonsterID, exactly what it
 // meant before. Read the effective value through Target.
 type UseSkillRequest struct {
+	// Server-local correlation of an accepted windup with its release.
+	started         *SkillCast
 	CharacterName   string
 	SkillID         int64
 	TargetMonsterID int64
@@ -1237,48 +1239,13 @@ func useSkillHandler(
 			}
 		}
 
-		// Pay the skill's real HEALTH cost first. The engine checks health
-		// before mana -- 0058e292 returns UIIT_SKILL_USE_FAIL_NOTENOUGHHP and
-		// 0058e2b1 returns ..._NOTENOUGHMP, in that order -- and doing the same
-		// here means a cast short on health never spends mana on the way to
-		// being refused. refdata.Skill.ConsumeHP was exported and stored but
-		// never read until 2026-09-16; these 8 skills were free to cast.
-		//
-		// The gate passes on EQUAL (`cmp eax,[esp+0x10]` at 0x58e28c, `jge`
-		// at 0x58e290, SR_GameServer.exe -- combat.CanPaySkillHealth), so a
-		// cast whose cost is the caster's whole pool is allowed and lands her
-		// at exactly 0, ALIVE: life state 1 (the dead gate above still passes),
-		// no penalty, no respawn -- the payment's died flag (the store's
-		// transition to 0) is not a death and is not read. What the engine
-		// does with a pool its own cost emptied was not recovered
-		// (EngageSkill's slot 0x308 spends it; no OnDeath call was traced
-		// from there -- disclosed). What OpenSRO guarantees instead: she
-		// stays killable -- the next monster or duel blow whose damage lands
-		// on her is her death (killLock, monsterstrike.go, round 551).
-		if hpCost > 0 {
-			hp, _, err := chars.ApplyDamage(ctx, characterID, 0)
-			if err != nil {
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "lookup failed"}).Encode()})
-			}
-			if !combat.CanPaySkillHealth(hp, hpCost) {
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "not enough health"}).Encode()})
-			}
-			if _, _, err := chars.ApplyDamage(ctx, characterID, hpCost); err != nil {
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "spending health failed"}).Encode()})
-			}
-		}
-
-		// Pay the skill's real mana cost. Checked after the cooldown gate so a
-		// skill that is not ready does not drain anything, and before the use
-		// is recorded so a refused cast costs neither mana nor the cooldown.
-		if mp != nil && mpCost > 0 {
-			owned, err := chars.GetByID(ctx, characterID)
-			if err != nil {
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "lookup failed"}).Encode()})
-			}
-			maxMP := owned.MaxMP()
-			if _, ok := mp.Spend(characterID, maxMP, mpCost); !ok {
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "not enough mana"}).Encode()})
+		// Timed direct attacks reserve the cooldown here. Recheck their
+		// target and costs before spending at release (impact_timing.md).
+		delayed := !isBuff && !isGround && !selfTarget && !friendly && !debuff && !noCombat && !zeroDmg &&
+			castRow != nil && (castRow.ActionKind == 0 || castRow.ActionKind == 1) && castActDelay(castRow) > 0
+		if !delayed {
+			if reason := payCastCosts(ctx, chars, mp, characterID, hpCost, mpCost); reason != "" {
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: reason}).Encode()})
 			}
 		}
 
@@ -1519,36 +1486,15 @@ func useSkillHandler(
 		// (OpSkillCast, round 622) with the block -- only when the blow
 		// landed (round 622's review: a refusal after the costs is the
 		// requester's alone, as retail's 0xB070 result 2 is).
-		var blow blowReport
 		terms := skillBlowTerms{opener: opener, damageBonus: damageBonus, damagePercent: damagePercent, masteryPercent: masteryPercent, hits: hits, attackType: attackType}
 		if castRow.HasParams() {
 			terms.pureDamage = int(castRow.Runs().Value("pdmg", 0))
 		}
-		if pvp != nil {
-			// Round 802: the cast on a player or a COS (jobpvp.go): its
-			// primary target only, no chain (OURS).
-			return performSkillAttackPvP(ctx, deps, sess, characterID, castRow, req,
-				terms, *pvp, gen)
+		if delayed {
+			beginAttackCast(deps, blockCaster, req, castRow, terms, pvp, gen, skillRef, now, hpCost, mpCost)
+			return nil
 		}
-		if err := performSkillAttack(ctx, deps, sess, characterID, castRow, req,
-			terms, &blow); err != nil {
-			return err
-		}
-		// CHAINS (round 785, skillchain.go): the server walks the head's
-		// Basic_ChainCode itself and plays every link at its own time.
-		if blow.Landed && castRow != nil && castRow.BasicChainCode != 0 {
-			links := chainLinks(castRow, func(id int64) *refdata.Skill {
-				if r, err := skillRef.GetSkill(ctx, id); err == nil {
-					return r
-				}
-				return nil
-			})
-			playChain(sess, deps, characterID, req.TargetMonsterID, castRow, links, gen)
-		}
-		if blow.Landed {
-			handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, nil, gen)
-		}
-		return nil
+		return releaseAttackCast(ctx, deps, sess, characterID, req, castRow, terms, pvp, gen, skillRef, now)
 	}
 }
 
@@ -2310,4 +2256,61 @@ func skillCostRefusal(ctx context.Context, chars character.Store, mp *mana.Track
 		}
 	}
 	return ""
+}
+
+// Health is checked first. Paying exactly the remaining HP leaves the
+// caster alive at zero, as before. A failed MP payment refunds the HP.
+func payCastCosts(ctx context.Context, chars character.Store, mp *mana.Tracker, characterID int64, hpCost, mpCost int) string {
+	if hpCost > 0 {
+		hp, _, err := chars.ApplyDamage(ctx, characterID, 0)
+		if err != nil {
+			return "lookup failed"
+		}
+		if !combat.CanPaySkillHealth(hp, hpCost) {
+			return "not enough health"
+		}
+		if _, _, err := chars.ApplyDamage(ctx, characterID, hpCost); err != nil {
+			return "spending health failed"
+		}
+	}
+
+	// Pay the skill's real mana cost. Checked after the cooldown gate so a
+	// skill that is not ready does not drain anything, and before the use
+	// is recorded so a refused cast costs neither mana nor the cooldown.
+	if mp != nil && mpCost > 0 {
+		owned, err := chars.GetByID(ctx, characterID)
+		if err != nil {
+			refundSkillCosts(ctx, chars, mp, characterID, hpCost, 0)
+			return "lookup failed"
+		}
+		maxMP := owned.MaxMP()
+		if _, ok := mp.Spend(characterID, maxMP, mpCost); !ok {
+			refundSkillCosts(ctx, chars, mp, characterID, hpCost, 0)
+			return "not enough mana"
+		}
+	}
+
+	return ""
+}
+
+func releaseAttackCast(ctx context.Context, deps combatDeps, sess *gateway.Session, characterID int64, req *UseSkillRequest, castRow *refdata.Skill, terms skillBlowTerms, pvp *pvpTarget, gen uint64, skillRef SkillRefStore, now time.Time) error {
+	var blow blowReport
+	if pvp != nil {
+		return performSkillAttackPvP(ctx, deps, sess, characterID, castRow, req,
+			terms, *pvp, gen, skillRef, now)
+	}
+	if err := performSkillAttack(ctx, deps, sess, characterID, castRow, req,
+		terms, &blow); err != nil {
+		return err
+	}
+	// CHAINS (round 785, skillchain.go): the server walks the head's
+	// Basic_ChainCode itself and plays every link at its own time.
+	if blow.Landed && castRow != nil && castRow.BasicChainCode != 0 {
+		links := chainLinks(ctx, castRow, skillRef)
+		playChain(sess, deps, characterID, req.TargetMonsterID, castRow, links, gen, now)
+	}
+	if blow.Landed {
+		handOffReleased(sess, deps, characterID, req, castRow, nil, gen, now)
+	}
+	return nil
 }

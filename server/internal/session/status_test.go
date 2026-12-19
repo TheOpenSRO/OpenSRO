@@ -34,6 +34,7 @@ func statusFXForTest(t *testing.T) *statusRuntime {
 func (s *statusRuntime) resetForTest() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.recovery = combat.NewChanceTracker()
 	s.mobs = map[int64]*statuseffect.Holder{}
 	s.pcs = map[int64]*statuseffect.Holder{}
 	s.legPct = map[int64]int{}
@@ -161,6 +162,9 @@ func TestStatusStunnedMonsterDoesNotCounter(t *testing.T) {
 	}
 	h := &statuseffect.Holder{}
 	h.Put(stun)
+	// A pending bomb keeps the stun in place through the hit. Otherwise
+	// the defender can recover just before it counters.
+	h.Put(statuseffect.Record{Slot: statuseffect.SlotTimeBomb, DurationMs: 60000, StartMs: stun.StartMs})
 	fx.mu.Lock()
 	fx.mobs[k.ID] = h
 	fx.mu.Unlock()

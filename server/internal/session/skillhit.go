@@ -50,6 +50,7 @@ type targetOutcome struct {
 	before   combat.Monster
 	updated  combat.Monster
 	died     bool
+	magicHit bool // primary magic or an imbue contributed to hit+0x24
 	blocked  bool // every hit blocked: no state lands (0x5906c0)
 	drained  int  // what an 'lfst' row's hits heal its caster
 	total    int
@@ -231,12 +232,16 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 				down = daPct
 				dmg = dmg * daPct / 100
 			}
+			if magical && dmg > 0 {
+				out.magicHit = true
+			}
 			if c.imbue != nil {
 				flat, pct, factor := defender.armour(true, c.terms.attackType)
 				add, err := c.imbueHit(m.Level, parry, combat.Mitigation{Flat: flat, Percent: pct}, m.Rarity == combat.RarityUnique, bypass, factor, defender.taken)
 				if err != nil {
 					return targetOutcome{}, err
 				}
+				out.magicHit = out.magicHit || add > 0
 				dmg += c.scaleImbue(add, down)
 			}
 			// 'atca' against a matching state (READ funcs_004.c:35017).
@@ -344,6 +349,9 @@ func (c *castContext) apply(outcomes []targetOutcome, action *ActionBlock) {
 			// table by the AI tick).
 			noteBlow(d.monsters, o.before.ID, c.casterID, c.blowRecordFor(*o))
 			if !o.blocked {
+				if o.total > 0 {
+					statusFX.hitMonster(d, o.updated, o.magicHit)
+				}
 				// Combat_ApplyStatusEffects runs inside the hit, so its bits
 				// ride the hit record (hit+8, READ 0x58f72d); the imbue's own
 				// states land too (its row, OR'd into the target entry).

@@ -655,6 +655,9 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 		// The skill's states land on a living target (round 659, status.go);
 		// a blocked blow applies none.
 		if hp > 0 && !counter.Blocked {
+			if incoming > 0 {
+				statusFX.hitCharacter(deps.hub, characterID, magical)
+			}
 			statusFX.applyToCharacter(ctx, deps, monster, skill, characterID)
 		}
 		return out, nil
