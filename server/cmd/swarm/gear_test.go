@@ -170,3 +170,21 @@ func TestLooksMixRacesAndPassTheLobbyRules(t *testing.T) {
 		t.Errorf("races and sexes: %v", races)
 	}
 }
+
+// A Europe look falls back to a Chinese one of the same sex, figure and
+// size, with ids every creatable catalogue holds.
+func TestAEuropeLookHasAChineseFallback(t *testing.T) {
+	for i := 0; i < 400; i++ {
+		lk := lookFor(1, i)
+		ch := lk.asChina()
+		span := bodies[[2]int{character.RaceChina, lk.Sex}]
+		if ch.Race != character.RaceChina || ch.Sex != lk.Sex || ch.Scale != lk.Scale || ch.RefObjID < span[0] || ch.RefObjID > span[1] ||
+			ch.Weapon != chinaWeapons[0] || ch.Chest != chinaSets[lk.Sex][0][0] {
+			t.Fatalf("bot %d: %+v became %+v", i, lk, ch)
+		}
+		from := bodies[[2]int{lk.Race, lk.Sex}]
+		if ch.RefObjID-span[0] != lk.RefObjID-from[0] {
+			t.Fatalf("bot %d: figure %d became figure %d", i, lk.RefObjID-from[0], ch.RefObjID-span[0])
+		}
+	}
+}

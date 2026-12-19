@@ -2,6 +2,7 @@
 // it away again.
 //
 //	swarm up     -addr HOST:PORT -pg DSN [-n 1000] [-prefix swarm] [-rate 20] [-walk 10] [-probe]
+//	swarm up     -hunt -data DIR -obot PATH -addr HOST:PORT -pg DSN [-n 1000] [-levels LO-HI] [-seed 1]
 //	swarm probe  -addr HOST:PORT -pg DSN [-prefix probe] [-probe-region 98/171]
 //	swarm status [-prefix swarm] [-addr HOST:PORT] [-pg DSN]
 //	swarm down   -pg DSN [-prefix swarm]
@@ -25,6 +26,29 @@
 // (-state) rewritten every 5 s. It runs until SIGINT or SIGTERM (`swarm down`
 // sends the latter), then logs every bot out. With -probe it also runs the
 // latency probe (below) as -probe-prefix0000.
+//
+// up -hunt makes a crowd that trains instead (hunt.go). Each bot gets a
+// level spread over -levels (the order fixed by -seed); a training spot read
+// from the server's own data directory (-data: the placed monsters joined
+// with their nests, hunt_spots.go) whose monster is within three levels
+// under and two over the bot's, ordinary field monsters only, on ground the
+// navmesh walks, at most -per-spot bots a spot while another has room; one
+// of eight builds (hunt_build.go) with its stat points spent, its masteries
+// at the level's cap and every skill row they allow learnt from the
+// database's skills table; the best plain gear of its level on every slot
+// and ammunition for a bow or a crossbow (hunt_gear.go); -potions health and
+// as many mana potions of its level's grade, return scrolls and
+// -revive-scrolls resurrection scrolls; and the auto-potion setting the
+// server stores. All of it is written to Postgres the way the server stores
+// it, the character standing at its spot. The bots are then played by oBot,
+// not by this tool: up writes one oBot profile a bot (no password in it)
+// under -profiles, with WHERE.txt listing each bot's level, build, region
+// and minimap position, and starts -fleet-procs `obot fleet` processes
+// (-obot is the binary) that log the bots in at -rate a second and hunt. The
+// fleets' totals (in the world, kills, deaths, potions, logins, drops) are
+// in the summary line and the state file. -no-fleet seeds and writes the
+// profiles only. down stops the fleets, removes the profiles and deletes the
+// accounts as below.
 //
 // probe logs one bot (prefix0000, default prefix "probe") in somewhere quiet
 // and times the server's answer to a click four times a second (probe.go):
@@ -80,6 +104,7 @@ type config struct {
 	summaryEvery            time.Duration
 	probe                   bool
 	probeCfg                probeConfig
+	hunt                    huntConfig
 }
 
 // stats are the run's counters.
@@ -204,6 +229,8 @@ type stateFile struct {
 	CPUSeconds  float64        `json:"cpu_seconds"`
 	RSSMB       float64        `json:"rss_mb"`
 	Goroutines  int            `json:"goroutines"`
+	// Hunt is set by `up -hunt` (hunt.go).
+	Hunt *huntState `json:"hunt,omitempty"`
 }
 
 func defaultState(prefix string) string {
@@ -309,6 +336,9 @@ func up(cfg config) error {
 	}
 	if cfg.rate <= 0 {
 		return fmt.Errorf("-rate must be positive")
+	}
+	if cfg.hunt.on {
+		return huntUp(cfg)
 	}
 	if cfg.probe {
 		if err := checkPrefix(cfg.probeCfg.prefix); err != nil {
@@ -470,6 +500,9 @@ func status(cfg config) error {
 		running := !st.Stopped && alive(st.PID)
 		fmt.Printf("swarm %s: process %d %s, state written %s ago\n", st.Prefix, st.PID, map[bool]string{true: "running", false: "not running"}[running], time.Since(st.Updated).Round(time.Second))
 		fmt.Printf("  bots %d: connected %d, online (in the world) %d, walkers %d\n", st.Bots, st.Connected, st.InWorld, st.Walkers)
+		if st.Hunt != nil {
+			huntStatus(st)
+		}
 		fmt.Printf("  entries %d, creates %d, seeded %d, drops %d, reconnects %d\n", st.Entries, st.Creates, st.Seeded, st.Drops, st.Reconnects)
 		fmt.Printf("  clicks %d, echoed %d, unanswered %d, corrected %d\n", st.Clicks, st.Echoes, st.NoEcho, st.Corrections)
 		fmt.Printf("  party-match entries listed %d (checks %d, renewed %d, relisted %d), join requests accepted %d, invitations accepted %d\n",
@@ -510,7 +543,8 @@ func down(cfg config) error {
 	if err := checkPrefix(cfg.prefix); err != nil {
 		return err
 	}
-	if st, err := readState(cfg.state); err == nil && alive(st.PID) && !st.Stopped {
+	st, stErr := readState(cfg.state)
+	if err := stErr; err == nil && alive(st.PID) && !st.Stopped {
 		log.Printf("stopping the running swarm (pid %d)", st.PID)
 		if err := terminate(st.PID); err != nil {
 			return fmt.Errorf("signalling pid %d: %w", st.PID, err)
@@ -525,6 +559,11 @@ func down(cfg config) error {
 		// The server's disconnect bookkeeping (the position and guild-point
 		// saves) runs as each connection closes: let it finish first.
 		time.Sleep(3 * time.Second)
+	}
+	if stErr == nil && st.Hunt != nil {
+		huntDown(st, cfg.prefix)
+	} else if err := removeProfiles(defaultProfiles(cfg.prefix), cfg.prefix); err != nil {
+		log.Printf("profiles: %v", err)
 	}
 	db, err := openDB(cfg.pg)
 	if err != nil {
@@ -573,6 +612,7 @@ func items(cfg config) error {
 func usage() {
 	fmt.Fprintf(os.Stderr, `usage:
   swarm up     -addr HOST:PORT -pg DSN [-n 1000] [-prefix swarm] [-rate 20] [-walk 10] [-probe]
+  swarm up     -hunt -addr HOST:PORT -pg DSN -data DIR -obot PATH [-n 1000] [-levels LO-HI] [-per-spot 2] [-potions 500] [-fleet-procs 1]
   swarm probe  -addr HOST:PORT -pg DSN [-prefix probe] [-probe-region 98/171 -probe-x 960 -probe-z 960]
   swarm status [-prefix swarm] [-addr HOST:PORT] [-pg DSN]
   swarm down   -pg DSN [-prefix swarm]
@@ -614,6 +654,21 @@ func main() {
 	fs.DurationVar(&pc.spike, "probe-spike", 200*time.Millisecond, "probe: a round trip over this is logged on its own line")
 	fs.DurationVar(&pc.report, "probe-report", 10*time.Second, "probe: how often p50 / p99 / max are logged")
 	fs.DurationVar(&pc.timeout, "probe-timeout", 5*time.Second, "probe: a click with no echo within this is logged as lost")
+	hc := &cfg.hunt
+	fs.BoolVar(&hc.on, "hunt", false, "up: the hunting swarm: bots with a level, a build, gear and potions, saved at a training spot and played by `obot fleet`")
+	fs.StringVar(&hc.data, "data", os.Getenv("SWARM_DATA"), "up -hunt: the server's data directory: npcpos.csv, monsters.csv, nestdb, chargen.csv, chardefaults and navmesh, as the server's own flags name them (env SWARM_DATA)")
+	fs.StringVar(&hc.levels, "levels", "", "up -hunt: the bots' levels, LO-HI, spread evenly (default: every level the spots support)")
+	fs.IntVar(&hc.maxLevel, "max-level", 110, "up -hunt: no bot is above this level")
+	fs.IntVar(&hc.perSpot, "per-spot", 2, "up -hunt: bots at one spot (one nest) while another spot near the level has room")
+	fs.IntVar(&hc.potions, "potions", 500, "up -hunt: health potions and mana potions in a bot's bag, each")
+	fs.IntVar(&hc.scrolls, "revive-scrolls", 10, "up -hunt: resurrection scrolls in a bot's bag (0: none; the bot is then revived at its return point)")
+	fs.StringVar(&hc.loot, "loot", "gold", "up -hunt: what a bot picks up: gold, all or none")
+	fs.StringVar(&hc.profiles, "profiles", "", "up -hunt: where the bots' oBot profiles are written (default $TMPDIR/opensro-swarm-PREFIX-hunt)")
+	fs.StringVar(&hc.obot, "obot", os.Getenv("SWARM_OBOT"), "up -hunt: the obot program that plays the bots (env SWARM_OBOT)")
+	fs.IntVar(&hc.fleetProcs, "fleet-procs", 1, "up -hunt: how many `obot fleet` processes share the bots")
+	fs.IntVar(&hc.stepMs, "fleet-step-ms", 50, "up -hunt: how often a fleet steps each bot, milliseconds")
+	fs.BoolVar(&hc.noFleet, "no-fleet", false, "up -hunt: seed the bots and write the profiles, start no fleet")
+	fs.BoolVar(&hc.noNav, "no-nav", false, "up -hunt: do not test the spots for walkable ground")
 	switch cmd {
 	case "up", "down", "status", "items", "probe":
 	default:
