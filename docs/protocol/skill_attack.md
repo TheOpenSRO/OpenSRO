@@ -107,6 +107,10 @@ China rows carry att value[4] = att value[1] (Smash A 143/143, sword base 60/60)
 
 ## Life Drain and mixed attacks
 
+- READ 0x58e79f, 0x58ed71 and 0x58f0b6. Without `att` or `ck`, the
+  direct Life Drain and pure damage formulas skip the weapon critical
+  and shield block rolls. Neither advances the weapon's chance counters.
+
 - MEASURED. All 43 positive `lfst` rows carry the zero damage flag. They
   use the drain formula in place of a normal hit. When drain exceeds
   remaining HP it takes that HP. Equality still applies the area share.

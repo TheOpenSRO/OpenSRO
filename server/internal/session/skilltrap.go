@@ -200,6 +200,11 @@ func hostileCircle(d combatDeps, origin, caster world.Entity, v []int32, radius 
 	return candidates
 }
 
+// A caster-centred frost, poison or fear has no weapon blow to roll.
+func statusOnlyArea(row *refdata.Skill) bool {
+	return row.StatusParams != "" && !row.Runs().Has("att") && (hostileEffect(row) || row.Runs().Has("ps"))
+}
+
 func detonate(d combatDeps, origin world.Entity, row *refdata.Skill, victims []trapTarget) {
 	ctx := context.Background()
 	var monsters []skillTarget
@@ -216,8 +221,8 @@ func detonate(d combatDeps, origin world.Entity, row *refdata.Skill, victims []t
 		if !ok || !trapEnemy(ctx, d, origin, caster, t.owner) {
 			continue
 		}
-		if !row.Runs().Has("att") && row.Runs().Has("ps") {
-			playerStates(ctx, d, caster.CharacterID, t, row)
+		if statusOnlyArea(row) {
+			effectOnPlayer(ctx, d, caster.CharacterID, t, row)
 			continue
 		}
 		hits, err := pvpStrike(ctx, d, origin, row, periodicTerms(ctx, d, origin.CharacterID, row), t)
@@ -234,10 +239,10 @@ func detonate(d combatDeps, origin world.Entity, row *refdata.Skill, victims []t
 		}
 	}
 	if len(monsters) > 0 {
-		if !row.Runs().Has("att") && row.Runs().Has("ps") {
+		if statusOnlyArea(row) {
 			now := time.Now()
 			for _, m := range monsters {
-				statusFX.applyToMonster(d, origin.CharacterID, row, m.ID, now)
+				effectOnMonster(d, origin.CharacterID, row, m.ID, now)
 			}
 			return
 		}

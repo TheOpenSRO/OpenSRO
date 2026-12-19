@@ -269,6 +269,19 @@ func plainSwingOf(ctx context.Context, characterID int64, eq equipment.Store, it
 	return plainSwingFor(ref)
 }
 
+// PrepareAction (0x4ad030) resolves the weapon's base skill on every swing.
+// Its getv MAAT scales the weapon roll before mitigation (0x59e770).
+// Older exports without parameters cannot distinguish these rows from
+// other attacks with a mastery slot, so preserve their unscaled swings.
+func plainSwingTerms(ctx context.Context, skills skill.Store, id int64, row *refdata.Skill) skillBlowTerms {
+	sw := plainSwingFor(row)
+	terms := skillBlowTerms{damageBonus: sw.flat, damagePercent: sw.percent, hits: sw.hits, attackType: sw.atk}
+	if row.HasParams() {
+		terms.masteryPercent = skillMasteryPercent(ctx, skills, id, row)
+	}
+	return terms
+}
+
 // Use the very row whose timing and ammunition just passed validation.
 func plainSwingFor(ref *refdata.Skill) plainSwing {
 	sw := plainSwing{hits: 1, atk: combat.AttackPhysical}
@@ -464,9 +477,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 		// pass: a weapon swapped between swings deals its own base skill's
 		// share on the next one. The same run carries the hand-off from an
 		// AutoAttackType-1 cast, so those swings are the base skill's too.
-		// masteryPercent stays 0 -- see performAttack.
-		sw := plainSwingFor(base)
-		if err := performAttack(ctx, sess, deps.chars, deps.eq, deps.items, deps.hub, deps.monsters, deps.quests, deps.inv, deps.skills, deps.zerk, deps.mp, deps.parties, deps.ground, deps.dropSrc, deps.potions, characterID, target, base, run, sw.flat, sw.percent, 0, sw.hits, sw.atk, nil); err != nil {
+		if err := performAttack(ctx, sess, deps.chars, deps.eq, deps.items, deps.hub, deps.monsters, deps.quests, deps.inv, deps.skills, deps.zerk, deps.mp, deps.parties, deps.ground, deps.dropSrc, deps.potions, characterID, target, base, run); err != nil {
 			return 0, false
 		}
 		if m, ok := deps.monsters.Get(target); !ok || m.HP <= 0 {

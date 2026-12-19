@@ -334,18 +334,25 @@ reads the weapon-in-hand's base row (see "The damage of a plain swing") and
 passes its `att` percentage and flat range, its `mc` hit count and its mask. The
 click's swing reads it once. The keep-up reads it again on every repeat, as
 `PrepareAction` re-resolves the row on every pass. The repeats after an
-`AutoAttackType`-1 hand-off are the same swing. Three things are still
-not the engine's:
+`AutoAttackType`-1 hand-off are the same swing.
 
-- Mastery. Every plain swing passes mastery 0. The engine applies the caster's
-  mastery to the rows that carry `getv MAAT` (the CH swings and the EU staff and
-  wand swings), and OpenSRO does not export that flag. See `docs/TODO.md`.
+Both PvE and PvP use `plainSwingTerms` when resolving a swing. READ
+0x4ad030 selects the weapon's base skill. The row's `getv MAAT` enables
+mastery at 0x59e770. Apply the higher mastery slot before mitigation on
+Chinese sword, spear and bow rows and European staff and rod rows. The
+other base rows, including the European two-handed sword, have no MAAT.
+Older exports without parameters retain the unscaled swing.
+
+MEASURED. A level 109 character with Cleric mastery 101 hit a regular
+Mangyang for 8,045 and 8,247 with a light staff. A two-handed sword on
+the same character dealt 18,583. The seeded test checks attainable
+values. Critical rates and the likelihood of each roll remain unmeasured.
+
 - The empty hand's roll. The punch's 150% scales `session.unarmedDamage`, a
   disclosed 5. What the engine rolls with no weapon (params 190/191 from the
   equipment aggregate) is not read.
-- Defence. A magical swing (staff, wands, harp) is mitigated by the monster's
-  one `Defense` value, as a magical skill already is. OpenSRO models no
-  separate magical defence for monsters.
+
+Monster defence follows the physical or magical component of the swing.
 
 A skill-less blow remains the fallback when there is no base row to read: a
 store that cannot look skills up, or a weapon type the table does not list. A

@@ -80,6 +80,16 @@ type castContext struct {
 
 const weaponRollsKey = "combat.weaponRolls"
 
+// READ 0x58e79f, 0x58ed71 and 0x58f0b6. Without an attack
+// descriptor, Life Drain and pure damage skip the weapon dice entirely.
+func (c *castContext) skipsWeaponRoll() bool {
+	if c.row == nil || (c.terms.pureDamage <= 0 && !isLifeDrain(c.row)) {
+		return false
+	}
+	r := c.row.Runs()
+	return !r.Has("att") && !r.Has("ck")
+}
+
 // weaponBlow shares a pair of streaks across targets of the same attack.
 // Only server-resolved skill rows can add keys (zero for a rowless swing).
 // Keep the tracker on the session so it dies with this login.
@@ -177,6 +187,7 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	atcaMask, hasAtca := c.rowValue("atca", 0)
 	atcaPct, _ := c.rowValue("atca", 1)
 	flags, recoverMs := knockFlags(m)
+	direct := c.skipsWeaponRoll()
 	cum, fell := 0, false
 	for i := 0; i < c.terms.hits; i++ {
 		h := ActionHit{Kind: HitKindDamage, Flags: HitFlagNormal}
@@ -188,23 +199,27 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		if c.d.zerk != nil && c.d.zerk.Active(c.casterID) {
 			h.Flags |= 4 // the attacker in HWAN (body mode 1), READ
 		}
-		base, err := c.primaryRoll(m.Level, parry)
-		if err != nil {
-			return targetOutcome{}, err
+		var blow combat.Blow
+		var bypass bool
+		if !direct {
+			base, err := c.primaryRoll(m.Level, parry)
+			if err != nil {
+				return targetOutcome{}, err
+			}
+			// Round 838: a player's p188 (a devil's spirit skill's 'msid') is
+			// the chance to skip the monster's defence: Combat_ResolveDamage
+			// rolls trunc(p188) for a PC hitting a non-PC (0x58eddb..0x58ee35)
+			// and sets hit flag 0x20, on which Formula_Mitigate* skips d / (1 +
+			// p7/100) - p5 (0x40e4f7, READ). OURS: the 0x20 is not sent (the
+			// client's reading of it is INFERRED).
+			hitDef, hitDefPct := def, defPct
+			bypass = ignoreDefenceRoll(c.casterID)
+			if bypass {
+				hitDef, hitDefPct = 0, 0
+			}
+			mods := c.modifiers(magical, m.Rarity == combat.RarityUnique, c.terms.attackType, factor, defender.taken)
+			blow = c.weaponBlow(base, hitDefPct, hitDef, c.critBase, blockChance, m.Level, mods)
 		}
-		// Round 838: a player's p188 (a devil's spirit skill's 'msid') is
-		// the chance to skip the monster's defence: Combat_ResolveDamage
-		// rolls trunc(p188) for a PC hitting a non-PC (0x58eddb..0x58ee35)
-		// and sets hit flag 0x20, on which Formula_Mitigate* skips d / (1 +
-		// p7/100) - p5 (0x40e4f7, READ). OURS: the 0x20 is not sent (the
-		// client's reading of it is INFERRED).
-		hitDef, hitDefPct := def, defPct
-		bypass := ignoreDefenceRoll(c.casterID)
-		if bypass {
-			hitDef, hitDefPct = 0, 0
-		}
-		mods := c.modifiers(magical, m.Rarity == combat.RarityUnique, c.terms.attackType, factor, defender.taken)
-		blow := c.weaponBlow(base, hitDefPct, hitDef, c.critBase, blockChance, m.Level, mods)
 		dmg := 0
 		switch {
 		case blow.Blocked:
@@ -215,6 +230,10 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		case fixed:
 			out.blocked = false
 			dmg = perHitFixed
+		case direct && c.terms.pureDamage <= 0:
+			out.blocked = false
+			dmg, _ = c.lfstDamage(m, cum, tg.Share)
+			out.drained += dmg
 		case c.terms.pureDamage > 0:
 			out.blocked = false
 			dmg = areaShare(combat.SkillLevelPenalty(c.terms.pureDamage, c.level, m.Level), tg.Share)
@@ -348,10 +367,8 @@ func (c *castContext) apply(outcomes []targetOutcome, action *ActionBlock) {
 			// skillhate.go's blowRecordFor; credited on the monster's threat
 			// table by the AI tick).
 			noteBlow(d.monsters, o.before.ID, c.casterID, c.blowRecordFor(*o))
+			statusFX.hitMonster(d, o.updated, o.magicHit)
 			if !o.blocked {
-				if o.total > 0 {
-					statusFX.hitMonster(d, o.updated, o.magicHit)
-				}
 				// Combat_ApplyStatusEffects runs inside the hit, so its bits
 				// ride the hit record (hit+8, READ 0x58f72d); the imbue's own
 				// states land too (its row, OR'd into the target entry).

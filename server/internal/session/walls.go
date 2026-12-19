@@ -307,6 +307,9 @@ func SetMonsterSkillRefs(s SkillRefStore) { monsterSkillRefs = s }
 // taken as physical, the reading combat.AttackType already gives a 0 (OURS,
 // as it is there).
 func monsterBlowType(ctx context.Context, monster combat.Monster, skill combat.MonsterSkill) uint32 {
+	if t := combat.AttackType(skill.AttType); t.Known() {
+		return uint32(t)
+	}
 	id := skill.ID
 	if id == 0 {
 		for _, s := range monster.Skills {

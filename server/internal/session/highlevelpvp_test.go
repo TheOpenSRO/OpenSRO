@@ -103,4 +103,18 @@ func TestHighLevelPvPDamage(t *testing.T) {
 	check("imbued bow", combat.WeaponCHBow, 6, 3510+1575, false, false)
 	gear.worn[b] = append(gear.worn[b], equipment.Equipped{Slot: equipment.SlotShield, ItemID: 4, Durability: 60})
 	check("shield blocks both components", combat.WeaponCHBow, 6, 0, false, true)
+
+	// These two formulas have no weapon descriptor. Even a guaranteed
+	// shield block cannot absorb them or advance the critical streak.
+	for _, pure := range []int{0, 37} {
+		row := lifeDrainRow()
+		row.ParamWords = words(0, run("lfst", 37))
+		if pure > 0 {
+			row.ParamWords = words(0, run("pdmg", pure))
+		}
+		got, err := pvpStrike(ctx, d, caster, row, skillBlowTerms{hits: 1, pureDamage: pure}, victim)
+		if err != nil || len(got) != 1 || got[0].blocked || got[0].critical || got[0].damage != 37 || got[0].magicPart != 0 {
+			t.Fatalf("pure %d got %+v %v", pure, got, err)
+		}
+	}
 }

@@ -7483,6 +7483,44 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1005 — Normal attack mastery and zero-damage hits
+
+**Mastery.** READ [automatic attacks](protocol/auto_command.md). First
+swings, repeats and player attacks used to pass zero for mastery.
+The weapon's base skill now uses the same MAAT test as a skill cast.
+Rows without MAAT keep their existing damage. Old exports without
+the parameter column also keep the existing calculation.
+
+MEASURED. A level 109 character with Cleric mastery 101 used a light
+staff against a level 1 Mangyang. Regular hits were 8,045 and 8,247.
+A champion took 7,681. The old calculation capped the regular hit at
+4,099. The corrected calculation reaches 8,247 and reproduces all
+three hits. The same character's +12 two-handed sword hit for 18,583,
+matching its existing upper bound. These observations establish
+attainable hits for these builds, not critical rates or probabilities.
+
+**Recovery.** READ [status effects](protocol/status_effects.md).
+A hostile action checks sleep and stun once per target, including
+ordinary shield blocks, absorbed blows and resisted states. Use the
+magical component before guard redirection to break root. Life Drain
+and pure damage without a weapon descriptor bypass shield block
+and weapon critical rolls. A blocked hit cannot inflict fresh states.
+An awake sitter starts standing even if a hit costs no HP.
+
+**Area effects.** The caster-centred status path used to look only for
+poison. It now also handles 22 Chinese cold ranks and four Wizard fear
+ranks. TestContactStatusArea checks that two nearby enemies wake and
+receive the new effect without losing HP. A distant enemy stays asleep.
+
+**Checks.** MEASURED. A local cast sweep accepted all 413 offensive
+rows marked zero damage, including 43 drains, 48 pure damage skills,
+26 taunts and 296 other status skills. All 91 direct formulas dealt
+damage. The other 322 left target HP unchanged. Wake checks excluded
+14 rows that can put the target back to sleep. A separate pass accepted
+1,923 regular attacks. These tests isolate the casts from equipment
+gates, cooldowns, windups and automatic follow-ups. Full wall absorption
+was checked against a monster attack and full guard with three players.
+
 ## Round 1004 — PvP area attacks and Life Drain
 
 **Selection.** READ [skill targets](protocol/skill_targets.md). The server

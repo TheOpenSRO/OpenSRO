@@ -1435,7 +1435,7 @@ func useSkillHandler(
 			announceCastWith(hub, characterID, req, castRow, res.Action)
 			// A cast at a monster that resolves no blow -- a zero-damage stun,
 			// a debuff -- still lands its states (round 659, status.go).
-			if selfTarget && castRow.HasParams() && castRow.ActionKind == 0 && castRow.Runs().Has("ps") {
+			if selfTarget && castRow.HasParams() && castRow.ActionKind == 0 && statusOnlyArea(castRow) {
 				if v, ok := efrRun(castRow); ok && v[1] == 1 {
 					if caster, live := sessionEntity(hub, sess); live {
 						detonate(deps, caster, castRow, hostileCircle(deps, caster, caster, v, float64(v[2]), v[5]))
@@ -1450,7 +1450,7 @@ func useSkillHandler(
 						markBattle(hub, characterID, now)
 						markBattle(hub, pvp.owner.CharacterID, now)
 						if !playerLink {
-							playerStates(ctx, deps, characterID, *pvp, castRow)
+							effectOnPlayer(ctx, deps, characterID, *pvp, castRow)
 						}
 						if !scorn {
 							cc := castContext{ctx: ctx, d: deps, attacker: caster, casterID: characterID, row: castRow, now: now}
@@ -1462,7 +1462,7 @@ func useSkillHandler(
 										noteStruck(monsters, m.ID, characterID)
 									}
 								} else {
-									statusFX.applyToMonster(deps, characterID, castRow, target.ID, now)
+									effectOnMonster(deps, characterID, castRow, target.ID, now)
 								}
 							}
 						}
@@ -1476,7 +1476,7 @@ func useSkillHandler(
 							if tg.opponent != nil {
 								cc.areaDebuff(*tg.opponent, false)
 							} else {
-								statusFX.applyToMonster(deps, characterID, castRow, tg.ID, now)
+								effectOnMonster(deps, characterID, castRow, tg.ID, now)
 							}
 						}
 					}

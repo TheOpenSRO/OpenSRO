@@ -517,6 +517,10 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 			// A zero-damage skill's states still land (round 659): this is
 			// MSKILL_CH_WATERGHOST_ATTACK02's poison.
 			if hp > 0 {
+				if skill.Status != "" {
+					standOnHit(deps.hub, characterID, 0)
+					statusFX.hitCharacter(deps.hub, characterID, false)
+				}
 				statusFX.applyToCharacter(ctx, deps, monster, skill, characterID)
 			}
 			return out, nil
@@ -585,6 +589,10 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 				return monsterStrikeOutcome{}, fmt.Errorf("combat: reading the walled target: %w", err)
 			}
 			out.hp = hp
+			if hp > 0 {
+				standOnHit(deps.hub, characterID, 0)
+				statusFX.hitCharacter(deps.hub, characterID, false)
+			}
 			out.critical = wallCrit
 			slog.Info("wall: took a blow", "character_id", characterID, "monster", monster.ID, "damage", hit.Damage,
 				"wall", hit.HP, "max", hit.Max, "critical", wallCrit, "caster hp", hp)
@@ -654,11 +662,11 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 		out.hp = hp
 		// The skill's states land on a living target (round 659, status.go);
 		// a blocked blow applies none.
-		if hp > 0 && !counter.Blocked {
-			if incoming > 0 {
-				statusFX.hitCharacter(deps.hub, characterID, magical)
+		if hp > 0 {
+			statusFX.hitCharacter(deps.hub, characterID, magical && counter.Damage > 0)
+			if !counter.Blocked {
+				statusFX.applyToCharacter(ctx, deps, monster, skill, characterID)
 			}
-			statusFX.applyToCharacter(ctx, deps, monster, skill, characterID)
 		}
 		return out, nil
 	}

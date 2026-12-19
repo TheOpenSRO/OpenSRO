@@ -346,13 +346,17 @@ func (c *castContext) strikePlayer(t pvpTarget, tg skillTarget) ([]pvpHit, error
 	var out []pvpHit
 	knownHP := targetHP > 0
 	drain := isLifeDrain(row)
+	direct := c.skipsWeaponRoll()
 	for i := 0; i < c.terms.hits; i++ {
-		base, err := c.primaryRoll(defLevel, parry)
-		if err != nil {
-			return nil, err
+		var blow combat.Blow
+		if !direct {
+			base, err := c.primaryRoll(defLevel, parry)
+			if err != nil {
+				return nil, err
+			}
+			mods := c.modifiers(magical, false, terms.attackType, absorb, taken)
+			blow = c.weaponBlow(base, defPct, def, critChance, blockChance, defLevel, mods)
 		}
-		mods := c.modifiers(magical, false, terms.attackType, absorb, taken)
-		blow := c.weaponBlow(base, defPct, def, critChance, blockChance, defLevel, mods)
 		h := pvpHit{magical: magical, componentsKnown: true, critical: blow.Critical, blocked: blow.Blocked}
 		if !blow.Blocked {
 			dmg := blow.Damage
@@ -447,10 +451,12 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 	pkBlow(ctx, d.hub, attacker, t.owner)
 	drained := t.cos == nil && len(hits) > 0 && defendPlayer(ctx, d, attacker, striker, t, hits)
 	out := settlePvP(ctx, d, attacker, striker, t, hits)
-	if t.cos == nil && out.hp > 0 && out.total > 0 {
+	if t.cos == nil && out.hp > 0 && len(hits) > 0 {
 		magic := false
 		for _, h := range hits {
-			if !h.blocked && h.damage > 0 && (h.magical || h.imbued) {
+			// Use the component before guard redirection. A nominally
+			// magical pure-damage skill has no magical component.
+			if !h.blocked && (h.magicPart > 0 || (!h.componentsKnown && (h.magical || h.imbued))) {
 				magic = true
 				break
 			}
@@ -745,8 +751,7 @@ func handlePvPAttack(ctx context.Context, sess *gateway.Session, d combatDeps, c
 
 // pvpSwing is one plain swing at t, returning whether to continue.
 func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characterID int64, attacker world.Entity, t pvpTarget, row *refdata.Skill, run *autoRun) (bool, error) {
-	sw := plainSwingFor(row)
-	cc := newCastContext(ctx, d, characterID, attacker, row, skillBlowTerms{damageBonus: sw.flat, damagePercent: sw.percent, hits: sw.hits, attackType: sw.atk})
+	cc := newCastContext(ctx, d, characterID, attacker, row, plainSwingTerms(ctx, d.skills, characterID, row))
 	roll, err := cc.rollArea(playerAreaTarget(t, cc.now), true)
 	if err != nil {
 		return false, sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "damage calculation failed"}).Encode()})
@@ -763,7 +768,7 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 	breakHideOnAttack(d.hub, characterID)
 	o := cc.landOpponent(roll.players[0], false, false)
 	queueHawk(d, attacker, t.hawkTarget(), true, !o.died)
-	wearWeapon(ctx, d.eq, characterID, sw.hits)
+	wearWeapon(ctx, d.eq, characterID, cc.terms.hits)
 	hp := 0
 	if c, err := d.chars.GetByID(ctx, characterID); err == nil && c != nil {
 		hp = c.HP

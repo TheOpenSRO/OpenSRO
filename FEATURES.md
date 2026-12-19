@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.764** and changes on `dev`, updated 2026-12-19.
+Client **v0.1.765** and changes on `dev`, updated 2026-12-19.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -143,7 +143,7 @@ Fight monsters, challenge other players and unleash Berserk.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Auto-attack | ✅ Supported | Click once to keep attacking while your target is in reach. |
+| Auto-attack | ✅ Supported | Click once to keep attacking. Weapon mastery boosts normal attacks on Chinese weapons, staffs and rods. |
 | Skill attacks | ✅ Supported | Area attacks and combos can hit enemy players and monsters together. |
 | Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
 | Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Plant a delayed bomb or keep dealing damage with a Warlock link. |

@@ -155,7 +155,7 @@ func (c *castContext) areaDebuff(t pvpTarget, linked bool) {
 		if c.row.StatusParams == "" {
 			return
 		}
-		playerStates(c.ctx, c.d, c.casterID, t, c.row)
+		effectOnPlayer(c.ctx, c.d, c.casterID, t, c.row)
 	}
 	pkBlow(c.ctx, c.d.hub, c.attacker, t.owner)
 	markBattle(c.d.hub, c.casterID, c.now)

@@ -106,8 +106,7 @@ func TestMoveWhileSeated(t *testing.T) {
 	}
 }
 
-// A landed blow stands a sitter through the transition; a blow that landed
-// nothing and a blow on a standing character change nothing.
+// A blocked blow also starts the stand transition.
 func TestStandOnHit(t *testing.T) {
 	const id = 605013
 	t.Cleanup(func() { motions.clear(id) })
@@ -121,10 +120,6 @@ func TestStandOnHit(t *testing.T) {
 	}
 	motions.request(id, MotionSit, t0)
 	standOnHit(hub, id, 0)
-	if s := motions.state(id, time.Now()); s != MotionSit {
-		t.Fatalf("a blow that landed nothing stood the sitter up (state %#x)", s)
-	}
-	standOnHit(hub, id, 25)
 	now := time.Now()
 	if s := motions.state(id, now); s != MotionChangeMotion {
 		t.Fatalf("a landed blow on a sitter left state %#x, want CHANGEMOTION", s)

@@ -167,10 +167,18 @@ READ. A hit can end control effects already on the target.
   stun recovery roll (`0x4a4444..0x4a4509`). Removing the bomb early skips
   detonation.
 
-OURS. The direct damage rule runs once per surviving player or monster
-taking positive damage from a blow, before applying any new states.
-Blocked blows and periodic status damage do not trigger it. Whether all
-zero-damage and fully absorbed skills should act alike remains open.
+READ 0x5939d8, 0x593ac9 and 0x593bef. The recovery check belongs to
+each offensive target record, even with zero HP loss. A shield block
+or a fully absorbing wall skips the weapon's new states and leaves
+root intact. A guard redirects damage after the magical subtotal, so
+the original target can lose root even if the guard takes everything.
+Life Drain and pure damage without a weapon component also leave root
+in place.
+
+Hostile action kind 0 includes standalone status attacks even when the
+target resists. Starting a kind 3 link is a buff operation. Its later
+attacks resolve separately. Ordinary poison or burn ticks do not trigger
+the direct hit recovery rule.
 
 ### The wire (round 659)
 

@@ -209,8 +209,9 @@ func statusDice(memory *combat.ChanceTracker, ownerID int64) statuseffect.Roller
 	}
 }
 
-// Run these only on successful direct damage, once per target, before
-// applying the blow's new states. A periodic status tick is not a blow.
+// An offensive action gets one recovery check per target, even when it
+// deals no damage (READ 0x593ac9..0x593c8f). Do this before adding any
+// new states. Ordinary status ticks and starting a buff are not attacks.
 func (s *statusRuntime) hitCharacter(hub *world.Hub, id int64, magic bool) {
 	s.mu.Lock()
 	h := s.pcs[id]
@@ -316,6 +317,31 @@ func (s *statusRuntime) applyToMonster(d combatDeps, characterID int64, castRow 
 	}
 	pushMonsterStatus(d.hub, d.monsters, m, msg)
 	return applied
+}
+
+// An effect-only attack reaches the same recovery pass as a weapon hit.
+// A link starts a buff instead. Its later attack pulses resolve normally.
+func hostileEffect(row *refdata.Skill) bool {
+	return row != nil && row.ActionKind == 0 && row.Offensive && !row.NoCombatParam
+}
+
+func effectOnPlayer(ctx context.Context, d combatDeps, caster int64, target pvpTarget, row *refdata.Skill) {
+	if target.cos == nil && hostileEffect(row) {
+		standOnHit(d.hub, target.char, 0)
+		statusFX.hitCharacter(d.hub, target.char, false)
+	}
+	playerStates(ctx, d, caster, target, row)
+}
+
+func effectOnMonster(d combatDeps, caster int64, row *refdata.Skill, id int64, now time.Time) {
+	m, ok := d.monsters.Get(id)
+	if !ok || m.HP <= 0 {
+		return
+	}
+	if hostileEffect(row) {
+		statusFX.hitMonster(d, m, false)
+	}
+	statusFX.applyToMonster(d, caster, row, id, now)
 }
 
 // statusCastAtMonster reports whether a cast lands states on a monster

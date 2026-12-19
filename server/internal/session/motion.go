@@ -62,6 +62,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/statuseffect"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -525,18 +526,19 @@ func broadcastMotion(hub *world.Hub, e world.Entity, value byte) {
 	sendAboutPlayerPacket(hub, e.CharacterID, true, OpStateChange, msg)
 }
 
-// standOnHit is Combat_ApplyActionEffects' FUN_004b1480(0) for a sitter: a
-// blow that landed damage on characterID stands it up through the transition,
-// and the zone hears it. Nothing happens unless it is sitting.
+// READ 0x593ad3..0x593aec. Stand a seated target on contact even
+// at zero damage, unless asleep. Damage-only effects stay separate.
 func standOnHit(hub *world.Hub, characterID int64, damage int) {
-	if hub == nil || damage <= 0 {
+	if hub == nil {
 		return
 	}
-	// INFERRED: on the hiding rows skc has 2 (skill) and 8 (hit).
-	breakHide(hub, characterID, 8)
-	interruptSong(hub, characterID)
+	if damage > 0 {
+		// INFERRED: on the hiding rows skc has 2 (skill) and 8 (hit).
+		breakHide(hub, characterID, 8)
+		interruptSong(hub, characterID)
+	}
 	now := time.Now()
-	if motions.state(characterID, now) != MotionSit {
+	if motions.state(characterID, now) != MotionSit || statusFX.characterMask(characterID)&(1<<statuseffect.SlotSleep) != 0 {
 		return
 	}
 	value, ok := motions.request(characterID, MotionStand, now)

@@ -58,7 +58,7 @@ func TestStatusBreakFromPlayer(t *testing.T) {
 	}
 	check(0xc0)
 	pvpApply(ctx, d, from, target, []pvpHit{{blocked: true, magical: true}})
-	check(0xc0)
+	check(0x80)
 	pvpApply(ctx, d, from, target, []pvpHit{{damage: 1}})
 	check(0x80)
 	pvpApply(ctx, d, from, target, []pvpHit{{damage: 2, imbued: true}})
@@ -104,7 +104,7 @@ func TestStatusBreakRollBelongsToDefender(t *testing.T) {
 		damageRollMu.Unlock()
 	})
 	kind := combat.ChanceStatus(16)
-	pvpApply(ctx, d, from, target, []pvpHit{{damage: 1}, {damage: 1}})
+	pvpApply(ctx, d, from, target, []pvpHit{{blocked: true}, {blocked: true}})
 	first, ok := statusFX.recovery.Accumulated(target.char, kind)
 	if !ok || (first != -50 && first != 50) {
 		t.Fatalf("expected one recovery roll on defender, got %d, %v", first, ok)

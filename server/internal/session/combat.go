@@ -1277,12 +1277,7 @@ func combatHandler(
 				armMonsterSwing(sess, deps, characterID, req.TargetMonsterID, wait, pending)
 				return nil
 			}
-			// The swing IS the weapon's base attack skill (PrepareAction
-			// 0x4ad030 writes DefaultAttackSkillID into the action context),
-			// so its damage is that row's `att` share, hit count and mask --
-			// see plainSwingOf. masteryPercent stays 0: see performAttack.
-			sw := plainSwingFor(base)
-			if err := performAttack(ctx, sess, chars, eq, items, hub, monsters, quests, inv, skills, zerk, mp, parties, ground, dropSrc, potions, characterID, req.TargetMonsterID, base, nil, sw.flat, sw.percent, 0, sw.hits, sw.atk, nil); err != nil {
+			if err := performAttack(ctx, sess, chars, eq, items, hub, monsters, quests, inv, skills, zerk, mp, parties, ground, dropSrc, potions, characterID, req.TargetMonsterID, base, nil); err != nil {
 				return err
 			}
 			// One click is the whole fight: the server repeats the swing on
@@ -1302,13 +1297,8 @@ func combatHandler(
 	}
 }
 
-// performAttack computes damage (the attacker's base weapon/unarmed damage
-// plus damageBonus -- a skill's flat damage, which for a plain OpAttack is the
-// weapon's base attack skill's and 0 on every real base row -- see
-// plainSwingOf), applies it to the target monster, resolves the monster's
-// counterattack, sends OpAttackResult to sess, grants gold on a kill, and
-// broadcasts to everyone else in the zone. Shared by CombatHandler and
-// skill.UseHandler so both attack paths behave identically.
+// performAttack resolves the first and repeated swings against a monster
+// with the weapon's current base attack.
 func performAttack(
 	ctx context.Context,
 	sess *gateway.Session,
@@ -1331,38 +1321,6 @@ func performAttack(
 	characterID, targetMonsterID int64,
 	baseRow *refdata.Skill,
 	run *autoRun,
-	damageBonus int,
-	damagePercent int,
-	// masteryPercent is stage 1 of the engine's damage pipeline: the weapon
-	// roll is scaled by `1 + masteryPercent/100` BEFORE mitigation. See
-	// combat.MasteryDamageScale.
-	//
-	// A plain swing passes 0, and that is OpenSRO's limit, NOT the engine's
-	// answer for every weapon. The swing is the weapon's base attack skill
-	// (PrepareAction 0x4ad030, see plainSwingOf), and
-	// Skill_GetRequiredMasteryLevel (0x59e770) returns a mastery level for
-	// any row whose CRefSkill+0x574 is non-zero -- 0 only when there is no
-	// row or +0x574 is 0. The one writer of +0x574 is the row's own
-	// `getv MAAT` parameter (SkillGlobal::RefSkill_ParseParams 0x587630).
-	// On the retail rows the CH sword/spear/bow base attacks and the EU
-	// staff and both wand base attacks carry it; SKILL_PUNCH_01 and the
-	// other EU base attacks do not. refdata does not export MAAT, so the two
-	// cannot be told apart here and every plain swing takes 0 (disclosed;
-	// docs/TODO.md).
-	masteryPercent int,
-	hits int,
-	// attackType is the skill's `att` value[0]: which half of the blow
-	// exists. A plain OpAttack passes its base attack skill's mask, or
-	// combat.AttackPhysical with no base row (plainSwingOf). See
-	// combat.AttackType.
-	attackType combat.AttackType,
-	// landed, when not nil, is set once the blow is applied to the monster
-	// (round 622's review): a cast refused here after its costs ("target not
-	// found", a damage failure) is not announced to the zone. Its Blocked
-	// says every hit was blocked (round 659's review): a blocked hit applies
-	// no state (Combat_ApplyStatusEffects' `cmp [edi+5],2` on the hit
-	// record's blocked flag, 0x5906c0).
-	landed *blowReport,
 ) error {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
@@ -1404,7 +1362,7 @@ func performAttack(
 	// add, its states (castContext.apply) and its extra targets (role 1,
 	// 'efr' collected again, 0x586b33). Every term the swing had before is
 	// one of strike's: the level penalty on the skill's flat damage, the
-	// mastery scale (0 for a swing, see masteryPercent), the share
+	// base row's mastery scale, the share
 	// percentage after mitigation, the multi-hit loop with each hit rolled on
 	// its own. One difference is the engine's and now OpenSRO's: a magical
 	// swing (a staff's) no longer crits (magic never crits, READ).
@@ -1415,8 +1373,7 @@ func performAttack(
 	// each (the primary's OpMonsterDamaged or kill below, the extra targets'
 	// through announceOutcomes, the attacker excluded).
 	deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
-	cc := newCastContext(ctx, deps, characterID, attacker, baseRow, skillBlowTerms{damageBonus: damageBonus, damagePercent: damagePercent,
-		masteryPercent: masteryPercent, hits: hits, attackType: attackType})
+	cc := newCastContext(ctx, deps, characterID, attacker, baseRow, plainSwingTerms(ctx, skills, characterID, baseRow))
 	roll, err := cc.rollArea(monsterAreaTarget(monster), true)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "damage calculation failed", MonsterID: targetMonsterID}).Encode()})
@@ -1455,11 +1412,8 @@ func performAttack(
 	for _, h := range primary.hits {
 		playerCrit = playerCrit || h.Flags&HitFlagCritical != 0
 	}
-	if landed != nil {
-		landed.Landed, landed.Blocked = true, primary.blocked
-	}
 	// A landed blow wears the weapon: one roll at rate = hits (2% a hit).
-	wearWeapon(ctx, eq, characterID, hits)
+	wearWeapon(ctx, eq, characterID, cc.terms.hits)
 	extras := outcomes[1:]
 
 	// PlayerHP is SEEDED with the truth before any branch runs.
@@ -2302,7 +2256,7 @@ func resolveBlow(base int, mitigationPercent float64, flat, critChance, blockCha
 // in castContext.weaponBlow, isolated by login.
 var chanceMemory = combat.NewChanceTracker()
 
-// blowReport is what performAttack tells a cast about its blow.
+// blowReport records the outcome of a skill cast.
 type blowReport struct {
 	Landed  bool // the blow reached the monster
 	Blocked bool // and the monster blocked every hit of it

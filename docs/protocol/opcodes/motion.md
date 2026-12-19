@@ -226,8 +226,8 @@ every body.
   positions), so an accepted move less than 0.5 s old counts as walking; the
   0x30bf id is the character id in the u32; a dead character's request is
   dropped; the unread request gates (slot `0x5a0`, `+0xc20`, `chardata+0xe`)
-  are not modelled; "a blow that landed damage" stands in for the unread
-  `+0x10` and status-`0x40` tests; a zone change stands the character
+  are not modelled. READ 0x593ad3–0x593aec. A hostile contact stands a
+  sitter even at zero damage unless asleep. A zone change stands the character
   (inferred from re-creation, not read); the refusal text for `0x3009`; the
   results' `Seated` tail (the retail spawn packet's motion field was not
   read); a character alive at HP 0 (being killed, or an HP-cost caster)

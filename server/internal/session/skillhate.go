@@ -206,6 +206,9 @@ func castThreat(ctx context.Context, d combatDeps, caster, friend world.Entity, 
 			if kind := jobMobKind(other.CodeName); kind != 0 && jobs.MonsterAttackCode(jobStateNow(ctx, caster.CharacterID), kind) != 0 {
 				continue
 			}
+			if hostileEffect(row) && row.StatusParams == "" {
+				statusFX.hitMonster(d, other, false)
+			}
 			noteBlow(d.monsters, tg.ID, caster.CharacterID, rec)
 		}
 		return
@@ -216,6 +219,11 @@ func castThreat(ctx context.Context, d combatDeps, caster, friend world.Entity, 
 	}
 	for _, tg := range hostileCircle(d, origin, caster, v, float64(v[2]), efrObjects) {
 		if !tg.player {
+			if hostileEffect(row) && row.StatusParams == "" {
+				if m, ok := d.monsters.Get(tg.ID); ok && m.HP > 0 {
+					statusFX.hitMonster(d, m, false)
+				}
+			}
 			noteBlow(d.monsters, tg.ID, caster.CharacterID, rec)
 		}
 	}
