@@ -130,3 +130,26 @@ func ScaleMonsterAttack(v int, f float32) int {
 // 838). Class 8 (the tomb generals) keeps its own row's HP as 3 does but is
 // not a unique there.
 const RarityUnique = 3
+
+// MonsterFinalDamage is a second, distinct adjustment after area falloff
+// (0x58fcf1..0x58fd52, 0x5874d0). It never applies to pet attackers.
+// The factor is stored as a float32 and each hit is truncated separately.
+func MonsterFinalDamage(damage int, party bool, rank int) int {
+	if damage <= 0 {
+		return 0
+	}
+	f := float32(1)
+	if party {
+		f = 1.3
+	}
+	switch rank {
+	case 0, 1, 3, 8:
+	case 4, 5, 6:
+		f *= 1.5
+	case 7:
+		f *= 1.8
+	default:
+		return damage
+	}
+	return max(1, int(float64(damage)*float64(f)))
+}

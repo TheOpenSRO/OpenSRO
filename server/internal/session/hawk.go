@@ -95,7 +95,7 @@ func queueHawk(d combatDeps, owner world.Entity, target int64, player, alive boo
 // defender's 174/176 multiplier precedes the low-damage roll, 180/181
 // comes after it, then truncation. Keep the fractions until that point.
 type hawkDefence struct {
-	flat        int
+	flat        float64
 	pct, factor float64
 }
 
@@ -106,7 +106,7 @@ func hawkDamage(row *refdata.Skill, phys, mag hawkDefence, taken float64) int {
 			return 0
 		}
 		base := float64(raw) * (1 + float64(row.MasteryLevel1)/100)
-		dmg := max(0, base/(1+def.pct/100)-float64(def.flat)) * def.factor
+		dmg := max(0, base/(1+def.pct/100)-def.flat) * def.factor
 		if dmg < base*combat.FloorBandThreshold {
 			// Like combat.ApplyFloorBand, but rounded only after dissociation.
 			frac := float64(rollDamage(0, combat.FloorBandRandMax)) / combat.FloorBandRandMax
@@ -133,14 +133,16 @@ func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target in
 			// The same COS mitigation as pvpStrike. Never borrow the
 			// owner's equipment, buffs, absorption or HP.
 			cosWorld.mu.Lock()
-			r := t.cos.row
+			r := t.cos.combatStatsLocked()
 			live := cosWorld.byUID[t.uid] == t.cos && !t.cos.dead && t.cos.rec.HP > 0
 			cosWorld.mu.Unlock()
 			if !live {
 				return
 			}
-			armor := hawkDefence{flat: r.Defense(), pct: float64(r.Level), factor: 1}
-			dmg := hawkDamage(ref, armor, armor, 1)
+			armor := r.defenses
+			phys := hawkDefence{armor.Physical.Flat, armor.Physical.Percent, 1}
+			mag := hawkDefence{armor.Magical.Flat, armor.Magical.Percent, 1}
+			dmg := hawkDamage(ref, phys, mag, 1)
 			pvpApply(ctx, d, caster, t, []pvpHit{{damage: dmg, independent: true, hawk: true}})
 			return
 		}
@@ -154,7 +156,7 @@ func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target in
 			absorb -= float64(berserkAbsorption(hwanLevelOf(target))) / 100
 		}
 		if ref.Runs().Value("summ", 3) > 0 {
-			phys.flat, err = defenderArmor(ctx, target, def.TotalStr(), d.eq, d.items)
+			phys.flat, err = defenderArmorExact(ctx, target, def.TotalStr(), d.eq, d.items)
 			if err != nil {
 				return
 			}
@@ -162,7 +164,7 @@ func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target in
 			phys.factor = buffFactor(target, buff.ParamDefenderMult) * absorb
 		}
 		if ref.Runs().Value("summ", 4) > 0 {
-			mag.flat, err = defenderMagArmor(ctx, target, def.TotalInt(), d.eq, d.items)
+			mag.flat, err = defenderMagicArmorExact(ctx, target, def.TotalInt(), d.eq, d.items)
 			if err != nil {
 				return
 			}
@@ -184,9 +186,9 @@ func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target in
 	if !fixed {
 		defender := monsterDefence(m)
 		flat, pct, factor := defender.armour(false, combat.AttackClassA)
-		phys := hawkDefence{flat, float64(pct), factor}
+		phys := hawkDefence{flat, pct, factor}
 		flat, pct, factor = defender.armour(true, combat.AttackClassA)
-		mag := hawkDefence{flat, float64(pct), factor}
+		mag := hawkDefence{flat, pct, factor}
 		dmg = hawkDamage(ref, phys, mag, defender.taken)
 	}
 	hit := ActionHit{Kind: HitKindDamage, Flags: HitFlagNormal, Damage: uint32(dmg)}

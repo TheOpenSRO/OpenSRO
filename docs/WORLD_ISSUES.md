@@ -7483,6 +7483,64 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Nine-hundred-and-ninety-ninth round — weapon hits, creature defenses and Rogue targeting
+
+**Damage.** READ 0x40db50, 0x40dc10, 0x40dce0 and 0x40dff0.
+Combine the weapon and skill bounds, scale both by mastery and roll
+once per hit. The separate level penalty belongs to pure damage.
+READ 0x40e450, 0x40e830, 0x410a00, 0x410ab0 and 0x4ef470. Apply
+close or ranged power, absorption, critical and level terms before
+the attacker's STR or INT balance at the highest level reached.
+Check the low damage band before the final outgoing and incoming
+multipliers. The magical band truncates its upper endpoint.
+
+**Imbues.** READ 0x58f93e–0x58fb39 and 0x410bb0. On an unblocked
+hit, use magical defenses for the imbue and the base attack's
+distance class for absorption. Round down the two downed-target
+contributions separately. Player and pet targets now take the
+additional damage. Include defense buffs and curses on magical hits.
+
+**Creature stats.** READ 0x4c3730. Carry flat and percentage defenses
+for each damage type all the way to the spawned creature. MEASURED
+7,581 of 7,604 monsters and 7,157 of 7,272 pet and transport rows
+have different flat defenses. At least one percentage differs from
+level in 524 and 4 rows respectively. Preserve zero values. OURS
+keeps an estimate for legacy spawns without data. READ 0x4d5d50,
+0x4d60a0 and 0x59b480. Hunger halves flat defense, accuracy and
+parry for growth pets. A mounted target uses the mount's defenses.
+READ 0x58fcf1–0x58fd52 and 0x5874d0. Apply the party or rank
+factor to each monster hit after area sharing.
+
+**Rogues.** READ 0x593540, 0x5299e0, 0x52b040 and 0x58cc70. Check
+Scorn's forced target for attacks, targeted skills and following.
+The second book collects nearby hostile players. READ 0x5830b0
+and 0x584a46. Check range and world for tracking links. OURS
+ends links at concealment. Only the affected player can receive
+the optional focus ID and only for a caster they already know.
+
+**Checks.** Synthetic sessions exercise balance, mastery, defense
+selection, blocks, multiple hits, imbues, pet hunger and Scorn.
+Data checks exercised 1,923 attack rows, including 792 hitting
+multiple targets, 160 hitting multiple times and 260 knocking.
+All 14 Scorn and hunting ranks and 10 mask ranks were checked.
+Equipment, cooldowns and costs were waived as needed to isolate
+attacks. Rejected mask attempts preserved MP and cooldowns.
+
+**Open.** READ 0x58d7a0 and 0x593f50. Mask capture needs a corpse.
+The server retires monsters on death and now rejects invalid attempts
+before charging the caster. Corpse selection, form storage and item
+creation remain open. No new tracking marker or off-screen location
+updates. The hungry pet's outgoing damage reduction remains an estimate.
+
+Performance against 509eb423 at 1280×720, Forward+, one 30,000-frame
+run per build and site.
+
+| Site | Frame ms | Entry ms | Longest freeze ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.42 → 1.43 | 9643 → 8862 | 3015 → 2728 | 4 → 5 |
+| Reeds | 1.04 → 1.05 | 6449 → 6932 | 1509 → 1750 | 3 → 2 |
+| Region crossing | 1.35 → 1.25 | 9288 → 8983 | 2744 → 2719 | 5 → 5 |
+
 ## Nine-hundred-and-ninety-eighth round — party healing, shields and monster curses
 
 **Cleric.** READ 0x58c170 and 0x58c0e0. Choose a living party member by

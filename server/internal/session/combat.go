@@ -1193,6 +1193,9 @@ func combatHandler(
 			if attackerUntouchable(hub, characterID) {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: untouchableRefusal, MonsterID: req.TargetMonsterID}).Encode()})
 			}
+			if !canFocus(characterID, req.TargetKind == PvPTargetCharacter, req.TargetMonsterID, time.Now()) {
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: invalidTargetRefusal, MonsterID: req.TargetMonsterID, TargetType: req.TargetKind, HasTargetType: req.TargetKind != 0}).Encode()})
+			}
 			// Round 802 (jobpvp.go): a player or a COS target.
 			if req.TargetKind == PvPTargetCharacter || req.TargetKind == PvPTargetCOS {
 				keepUp.Cancel(characterID)
@@ -1391,7 +1394,7 @@ func performAttack(
 	// through the cast's own per-hit resolution (castContext.strike, with the
 	// base attack row): the monster's debuffs (monsterDefence, its block and
 	// parry through monsterDefence), the attacker's buffs and
-	// passives (applyBuffDamage, applyGetvDamage on the row's getv keys),
+	// passives (outgoingModifiers, applyGetvDamage on the row's getv keys),
 	// berserk on each hit, the fixed damage kinds, and the running imbue's
 	// add, its states (castContext.apply) and its extra targets (role 1,
 	// 'efr' collected again, 0x586b33). Every term the swing had before is
@@ -1682,10 +1685,47 @@ func swingWait(ctx context.Context, characterID int64, eq equipment.Store, items
 // attackerDamageOf is attackerDamage for a blow whose damage-type mask is
 // known -- `att` value[0] off the skill being used. See combat.AttackType.
 func attackerDamageOf(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry float64) (int, error) {
-	return attackerDamageWithAccuracy(ctx, characterID, str, intel, eq, items, atk, attackerLevel, defenderLevel, defenderParry, 0)
+	return attackerDamageRoll(ctx, characterID, str, intel, eq, items, atk, attackerLevel, defenderLevel, defenderParry, attackRoll{})
 }
 
-func attackerDamageWithAccuracy(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry, accuracy float64) (int, error) {
+// READ 0x40db50..0x40dff0: add the skill bounds to the corresponding
+// weapon bounds, scale both by mastery and then make one roll per hit.
+// The separate level penalty (0x40f5f0) is for pdmg, not these bounds.
+type attackRoll struct {
+	low, high, mastery int
+	accuracy           float64
+}
+
+func (r attackRoll) bounds(lo, hi int) (int, int) {
+	return combat.ApplyMasteryScale(lo+r.low, r.mastery), combat.ApplyMasteryScale(hi+r.high, r.mastery)
+}
+
+func (r attackRoll) unarmed() int {
+	lo, hi := r.bounds(unarmedDamage, unarmedDamage)
+	if lo == hi {
+		return lo
+	}
+	return rollDamage(lo, hi)
+}
+
+func (c *castContext) rollAttack(row *refdata.Skill, atk combat.AttackType, r attackRoll, level int, parry float64) (int, error) {
+	r.accuracy = getvAccuracy(c.casterID, row)
+	base, err := attackerDamageRoll(c.ctx, c.casterID, c.str, c.int, c.d.eq, c.d.items, atk, c.level, level, parry, r)
+	if err != nil {
+		return 0, err
+	}
+	return applyGetvDamage(c.casterID, row, base), nil
+}
+
+func (c *castContext) primaryRoll(level int, parry float64) (int, error) {
+	r := attackRoll{low: c.terms.damageBonus, high: c.terms.damageBonus, mastery: c.terms.masteryPercent}
+	if c.row != nil && c.row.AttackPercent > 0 && !c.row.ZeroDamage && !c.row.NoCombatParam {
+		r.high = max(r.low, c.row.DamageMax)
+	}
+	return c.rollAttack(c.row, c.terms.attackType, r, level, parry)
+}
+
+func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry float64, r attackRoll) (int, error) {
 	equipped, err := countedWorn(ctx, eq, characterID)
 	if err != nil {
 		return 0, fmt.Errorf("reading equipment: %w", err)
@@ -1697,7 +1737,7 @@ func attackerDamageWithAccuracy(ctx context.Context, characterID int64, str, int
 		}
 		if durability.IsBroken(e.Durability) {
 			// A broken weapon carries none of its attack; you swing bare-fisted.
-			return unarmedDamage, nil
+			return r.unarmed(), nil
 		}
 		item, err := items.GetItem(ctx, e.ItemID)
 		if errors.Is(err, refdata.ErrItemNotFound) {
@@ -1706,7 +1746,7 @@ func attackerDamageWithAccuracy(ctx context.Context, characterID int64, str, int
 			// the operator, so on a deployment that has imported none of
 			// it -- which is every fresh one -- refusing here would mean
 			// nobody could fight at all.
-			return unarmedDamage, nil
+			return r.unarmed(), nil
 		}
 		if err != nil {
 			return 0, fmt.Errorf("looking up weapon stats: %w", err)
@@ -1718,6 +1758,7 @@ func attackerDamageWithAccuracy(ctx context.Context, characterID int64, str, int
 		min, max := combat.WeaponRange(item, weaponInstance(e), str, intel, atk)
 		// Round 785: the buffs' weapon-bound entries ('apau', 'apru', 'tpad').
 		min, max = buffedWeaponRange(characterID, atk, min, max)
+		min, max = r.bounds(min, max)
 		// WHERE in that range the blow lands is the engine's centre-biased
 		// roll: the attacker's attack rate against the defender's parry rate,
 		// plus the level term, clamped to [10 %, 90 %] and then given a
@@ -1740,11 +1781,11 @@ func attackerDamageWithAccuracy(ctx context.Context, characterID int64, str, int
 			// Round 785: the buffs' param-11 entries ('hr', 'thrd').
 			hra := combat.CharacterRate(attackerLevel, attackRateStat(characterID, combat.WeaponAttackRate(item, weaponInstance(e))))
 			centre := combat.DamageCentrePercent(hra, defenderParry, attackerLevel, defenderLevel)
-			return rollCentred(min, max, centre+accuracy), nil
+			return rollCentred(min, max, centre+r.accuracy), nil
 		}
 		return rollDamage(min, max), nil
 	}
-	return unarmedDamage, nil
+	return r.unarmed(), nil
 }
 
 // weaponInstance is the worn weapon's per-instance part for combat.WeaponRange:
@@ -2294,17 +2335,14 @@ func playerEvadeCrit(_ context.Context, characterID int64, _ equipment.Store) fl
 	return float64(character.BonusOf(characterID).EvadeCrit)
 }
 
-// resolveBlow is combat.ResolveBlow under the SAME lock as every other roll in
-// this package -- it takes two chance rolls, and rand.Rand is not safe for
-// concurrent use.
-// resolveSkillBlow is resolveBlow with a skill's damage percentage
-// (combat.ResolveSkillBlow): a monster's skill blow, round 875.
-func resolveSkillBlow(base, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, attackerID, defenderID int64) combat.Blow {
+// All participants draw from the same synchronized roll stream. The
+// attacker's critical and defender's block keep independent streaks.
+func resolveModifiedBlow(base, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, attackerID, defenderID int64, mods combat.HitModifiers) combat.Blow {
 	damageRollMu.Lock()
 	defer damageRollMu.Unlock()
-	return combat.ResolveSkillBlow(base, percent, mitigationPercent, flat, critChance, blockChance,
+	return combat.ResolveModifiedBlow(base, percent, mitigationPercent, flat, critChance, blockChance,
 		attackerLevel, defenderLevel, damageRollNG,
-		&combat.ChanceMemory{Tracker: chanceMemory, AttackerID: attackerID, DefenderID: defenderID})
+		&combat.ChanceMemory{Tracker: chanceMemory, AttackerID: attackerID, DefenderID: defenderID}, mods)
 }
 
 func resolveBlow(base int, mitigationPercent float64, flat, critChance, blockChance, attackerLevel, defenderLevel int, attackerID, defenderID int64) combat.Blow {

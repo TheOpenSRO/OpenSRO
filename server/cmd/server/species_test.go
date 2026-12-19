@@ -95,6 +95,33 @@ func exportAndLoad(t *testing.T, chars, names, gold [][]string) *species.Table {
 	return tab
 }
 
+// The hand roster supplies only flat physical defense. rosterAsTables
+// writes a real zero for magical defense and the level into both rates.
+func expectedTableRoster() []monsterSpec {
+	want := append([]monsterSpec(nil), monsterSpecs...)
+	for i, s := range want {
+		want[i].Defenses = &combat.Defenses{
+			Physical: combat.Mitigation{Flat: float64(s.Defense), Percent: float64(s.Level)},
+			Magical:  combat.Mitigation{Percent: float64(s.Level)},
+		}
+	}
+	return want
+}
+
+func TestSpeciesTableDistinctDefenses(t *testing.T) {
+	chars, names, gold, lookup := rosterAsTables(monsterSpecs)
+	copy(chars[0][species.ColParams:], []string{"0", "23", "31", "49"})
+	specs := append([]monsterSpec(nil), monsterSpecs...)
+	overlaySpeciesTable(specs, exportAndLoad(t, chars, names, gold), lookup)
+	want := combat.Defenses{
+		Physical: combat.Mitigation{Percent: 31},
+		Magical:  combat.Mitigation{Flat: 23, Percent: 49},
+	}
+	if got := specs[0].Defenses; got == nil || *got != want {
+		t.Fatalf("table defenses %+v, want %+v", got, want)
+	}
+}
+
 // TestSpeciesTableRederivesTheRoster: the roster's eleven species, written out
 // as client tables and taken back through the export, the CSV and the loader,
 // come back EXACTLY as monsterSpecs has them -- every species number, and the
@@ -112,9 +139,10 @@ func TestSpeciesTableRederivesTheRoster(t *testing.T) {
 		t.Fatalf("overlay %d, missing %v, changed %v, kept %v", ov.Overlaid, ov.Missing, ov.Changed, ov.Kept)
 	}
 	specs = expless(specs)
+	wantRoster := expectedTableRoster()
 	for i := range specs {
-		if !reflect.DeepEqual(specs[i], monsterSpecs[i]) {
-			t.Errorf("%s re-derived as\n  %+v\nwant\n  %+v", monsterSpecs[i].Name, specs[i], monsterSpecs[i])
+		if !reflect.DeepEqual(specs[i], wantRoster[i]) {
+			t.Errorf("%s re-derived as\n  %+v\nwant\n  %+v", monsterSpecs[i].Name, specs[i], wantRoster[i])
 		}
 	}
 	// Each _CLON whose parent is on the roster took its model from that Org
@@ -164,7 +192,7 @@ func TestSpeciesTableKeepsWhatItCannotSupply(t *testing.T) {
 	if !strings.HasSuffix(ov.Kept[0], ": name,gold,attacks") {
 		t.Errorf("kept %q", ov.Kept[0])
 	}
-	if !reflect.DeepEqual(expless(specs), monsterSpecs) {
+	if !reflect.DeepEqual(expless(specs), expectedTableRoster()) {
 		t.Error("a kept field changed")
 	}
 }

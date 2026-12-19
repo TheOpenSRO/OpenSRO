@@ -20,7 +20,7 @@ func TestResolveSkillBlowMeasured(t *testing.T) {
 		// Heavy (3182.49) under a decay of 2000: the 76 % skill landed 1510.
 		{"heavy decayed 76%", 76, 1182.49, 1510},
 	} {
-		b := ResolveSkillBlow(6969, tc.percent, 119.8, tc.flat, 0, 0, 104, 110, nil, nil)
+		b := ResolveModifiedBlow(6969, tc.percent, 119.8, tc.flat, 0, 0, 104, 110, nil, nil, NeutralModifiers())
 		if b.Damage != tc.want || b.Critical || b.Blocked {
 			t.Errorf("%s: %+v, want %d", tc.name, b, tc.want)
 		}
@@ -31,7 +31,7 @@ func TestResolveSkillBlowMeasured(t *testing.T) {
 // rand (stage 16): on heavy (3182.49) the 76 % skill never clears it and
 // landed 13..689 across 22 hits. A nil rand takes the top of the band.
 func TestResolveSkillBlowFloorBand(t *testing.T) {
-	b := ResolveSkillBlow(6969, 76, 119.8, 3182.49, 0, 0, 104, 110, nil, nil)
+	b := ResolveModifiedBlow(6969, 76, 119.8, 3182.49, 0, 0, 104, 110, nil, nil, NeutralModifiers())
 	if b.Damage != 696 {
 		t.Errorf("band top %d, want 696 (1 + 695.9)", b.Damage)
 	}
@@ -43,12 +43,12 @@ func TestResolveSkillBlowFloorBand(t *testing.T) {
 func TestResolveSkillBlowPercentBeforeBand(t *testing.T) {
 	// base 1000, nothing absorbed, flat 920 -> 80 (8 %), x 50 % = 40 (4 %):
 	// the band, top 1 + 99 = 100.
-	if b := ResolveSkillBlow(1000, 50, 0, 920, 0, 0, 0, 0, nil, nil); b.Damage != 100 {
+	if b := ResolveModifiedBlow(1000, 50, 0, 920, 0, 0, 0, 0, nil, nil, NeutralModifiers()); b.Damage != 100 {
 		t.Errorf("got %d, want the band's 100", b.Damage)
 	}
 	// And a critical doubles after the percentage: 1000 - 400 = 600 x 50 %
 	// = 300, x 2 = 600.
-	if b := ResolveSkillBlow(1000, 50, 0, 400, 100, 0, 0, 0, nil, nil); b.Damage != 600 || !b.Critical {
+	if b := ResolveModifiedBlow(1000, 50, 0, 400, 100, 0, 0, 0, nil, nil, NeutralModifiers()); b.Damage != 600 || !b.Critical {
 		t.Errorf("got %+v, want a 600 critical", b)
 	}
 }

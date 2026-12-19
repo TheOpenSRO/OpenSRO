@@ -81,18 +81,23 @@ func TestMonsterCurses998(t *testing.T) {
 		}
 		return int(result.Action.Targets[0].Hits[0].Damage)
 	}
+	// 505 raw, 100 defense. At level 1 the two balances are 36/48
+	// and 20/32. Truncate only after the final damage multiplier.
 	a, b := cast(phys), cast(mag)
+	if a != 303 || b != 253 {
+		t.Fatalf("baseline %d/%d", a, b)
+	}
 	cast(curse)
-	if p, q := cast(phys), cast(mag); p != a+70 || q != b {
+	if p, q := cast(phys), cast(mag); p != 356 || q != b {
 		t.Fatalf("decay: %d/%d -> %d/%d", a, b, p, q)
 	}
 	d := combatDeps{hub: w.hub, monsters: w.monsters, chars: w.chars}
 	fx.applyToMonster(d, w.aria, &refdata.Skill{StatusParams: "csmd:60000,100,9,25"}, m.ID, time.Now())
-	if p, q := cast(phys), cast(mag); p != a+70 || q != b+25 {
+	if p, q := cast(phys), cast(mag); p != 356 || q != 268 {
 		t.Fatalf("both cuts: %d/%d -> %d/%d", a, b, p, q)
 	}
 	fx.applyToMonster(d, w.aria, &refdata.Skill{StatusParams: "csit:60000,100,9,35"}, m.ID, time.Now())
-	if p, q := cast(phys), cast(mag); p != int(float64(a+70)*1.35) || q != int(float64(b+25)*1.35) {
+	if p, q := cast(phys), cast(mag); p != 480 || q != 362 {
 		t.Fatalf("dissociation: %d/%d -> %d/%d", a, b, p, q)
 	}
 	fx.forgetMonster(m.ID)

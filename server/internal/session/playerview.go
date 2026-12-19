@@ -184,22 +184,25 @@ func forgetPlayerView(characterID int64, sess *gateway.Session) {
 // when it holds owner's body. A session with no view at all hears it (the
 // unit tests' sessions); a closed view, or one for another session, does not.
 // The check and the send are one step under the view's lock.
-func sendIfKnown(sess *gateway.Session, recipient, owner int64, fs ...*gateway.Frame) {
+func sendIfKnown(sess *gateway.Session, recipient, owner int64, fs ...*gateway.Frame) bool {
 	if sess == nil {
-		return
+		return false
 	}
 	v, other := viewFor(sess, recipient)
 	if v == nil {
 		if !other && buffBooks.CanSee(recipient, owner) {
 			_ = sess.SendFrames(fs...)
+			return true
 		}
-		return
+		return false
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock() // a recovered panic must not leave the view locked
 	if _, ok := v.known[owner]; ok && v.open && buffBooks.CanSee(recipient, owner) {
 		_ = sess.SendFrames(fs...)
+		return true
 	}
+	return false
 }
 
 // sendAboutPlayer sends fs to every client that holds owner's body -- the

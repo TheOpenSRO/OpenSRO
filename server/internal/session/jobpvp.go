@@ -11,8 +11,6 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/charmsg"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
@@ -50,8 +48,7 @@ import (
 //
 // OURS, disclosed: a hostile skill strikes its primary target only (an area
 // row's other targets, players or monsters, are not collected against a
-// player); a COS cannot be knocked. The imbue's add, 'atca' and the skill's
-// states do not apply to a player or a COS; the swing repeats on the
+// player). A COS cannot be knocked. The swing repeats on the
 // base attack's re-use delay while the target is alive and in reach (the
 // engine's keep-up, as for a monster). Round 897: two cape enemies fight
 // (freepvp.go), and with -player-killing on any other pair may be a murder
@@ -263,15 +260,18 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 	c := newCastContext(ctx, d, attacker.CharacterID, attacker, row, terms)
 	magical := terms.attackType.IsMagical() && !terms.attackType.IsPhysical()
 	targetHP := 0
-	defLevel, def, block, parry := 0, 0, 0, 0.0
+	defLevel, def, block, parry := 0, 0.0, 0, 0.0
+	var imbueArmor combat.Mitigation
 	defPct := 0.0
 	critEvade := 0.0
 	if t.cos != nil {
 		cosWorld.mu.Lock()
-		r := t.cos.row
+		r := t.cos.combatStatsLocked()
 		cosWorld.mu.Unlock()
-		defLevel, def, defPct, block = r.Level, r.Defense(), float64(r.Level), r.Block()
-		parry = cosParryRate(r) // round 894: its col 75, not MonsterRate
+		armor := r.defenses.For(magical)
+		imbueArmor = r.defenses.Magical
+		defLevel, def, defPct, block = r.level, armor.Flat, armor.Percent, r.block
+		parry = r.parry // round 894: its col 75, not MonsterRate
 		critEvade = monsterEvasion
 	} else {
 		defLevel = t.owner.Level
@@ -283,14 +283,25 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 			targetHP = c.HP
 		}
 		if magical {
-			def, err = defenderMagArmor(ctx, t.char, intel, d.eq, d.items)
+			def, err = defenderMagicArmorExact(ctx, t.char, intel, d.eq, d.items)
 		} else {
-			def, err = defenderArmor(ctx, t.char, str, d.eq, d.items)
+			def, err = defenderArmorExact(ctx, t.char, str, d.eq, d.items)
 		}
 		if err != nil {
 			return nil, err
 		}
 		defPct = playerMitigationPercent(ctx, t.char, d.eq, d.items, magical)
+		if c.imbue != nil {
+			if magical {
+				imbueArmor = combat.Mitigation{Flat: def, Percent: defPct}
+			} else {
+				imbueArmor.Flat, err = defenderMagicArmorExact(ctx, t.char, intel, d.eq, d.items)
+				if err != nil {
+					return nil, err
+				}
+				imbueArmor.Percent = playerMitigationPercent(ctx, t.char, d.eq, d.items, true)
+			}
+		}
 		block = defenderBlock(ctx, t.char, d.eq, d.items, terms.attackType)
 		// Round 894: the defender's whole parry rate, 10 + level + armour
 		// (playerEra); the armour term alone was taken as the rate.
@@ -308,7 +319,6 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 		critChance = combat.EvadedChance(p12+int(math.Round(float64(p12)*float64(cr1)/100))+cr0, critEvade)
 	}
 	blockChance := combat.EvadedChance(block, playerEvadeBlock(ctx, attacker.CharacterID, d.eq))
-	bonus := combat.SkillLevelPenalty(terms.damageBonus, c.level, defLevel)
 	defenderID := t.char
 	if t.cos != nil {
 		defenderID = int64(t.uid)
@@ -316,30 +326,43 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 	k := species.KnockOf(row)
 	downAttack := t.cos == nil && k.Da != 0 && playerKnockedDown(t.char, c.now)
 	canKnock := t.cos == nil && k.Knocks() && playerKnockable(t.char, c.now)
+	atcaPct := 0
+	if mask, ok := c.rowValue("atca", 0); ok && t.cos == nil && statusFX.characterMask(t.char)&uint32(mask) != 0 {
+		atcaPct, _ = c.rowValue("atca", 1)
+	}
+	absorb, imbueAbsorb, taken := 1.0, 1.0, 1.0
+	if t.cos == nil {
+		absorb = playerAbsorption(t.char, magical, terms.attackType)
+		if c.imbue != nil {
+			imbueAbsorb = playerAbsorption(t.char, true, terms.attackType)
+		}
+		taken = statusFX.takenFactor(t.char)
+	}
 	var out []pvpHit
 	for i := 0; i < c.terms.hits; i++ {
-		base, err := attackerDamageWithAccuracy(ctx, attacker.CharacterID, c.str, c.int, d.eq, d.items, terms.attackType, c.level, defLevel, parry, getvAccuracy(attacker.CharacterID, row))
+		base, err := c.primaryRoll(defLevel, parry)
 		if err != nil {
 			return nil, err
 		}
-		base = combat.ApplyMasteryScale(base, terms.masteryPercent)
-		base = applyGetvDamage(attacker.CharacterID, row, base)
-		blow := resolveBlow(base+bonus+terms.opener, defPct, def, critChance, blockChance, c.level, defLevel, attacker.CharacterID, defenderID)
+		mods := c.modifiers(magical, false, terms.attackType, absorb, taken)
+		blow := resolveModifiedBlow(base+terms.opener, terms.damagePercent, defPct, def, critChance, blockChance, c.level, defLevel, attacker.CharacterID, defenderID, mods)
 		h := pvpHit{magical: magical, critical: blow.Critical, blocked: blow.Blocked}
 		if !blow.Blocked {
-			dmg := combat.ApplySkillPercent(blow.Damage, terms.damagePercent)
-			dmg = applyBuffDamage(attacker.CharacterID, magical, dmg)
-			// A player defender's damage-taken multiplier (round 838,
-			// applyPlayerTaken), where skillhit.go applies a monster's.
-			if t.cos == nil {
-				dmg = applyPlayerTakenFrom(t.char, magical, dmg, 1, terms.attackType)
-			}
-			if d.zerk != nil && terms.damagePercent != combat.SkillPercentZero {
-				dmg = d.zerk.Boost(attacker.CharacterID, dmg)
-			}
+			dmg := blow.Damage
+			down := 0
 			if downAttack {
-				// READ 0x58f81a: the down-attack percentage after mitigation.
-				dmg = dmg * k.Da / 100
+				down = k.Da
+				dmg = dmg * down / 100
+			}
+			if c.imbue != nil && terms.pureDamage == 0 {
+				add, err := c.imbueHit(defLevel, parry, imbueArmor, false, false, imbueAbsorb, taken)
+				if err != nil {
+					return nil, err
+				}
+				dmg += c.scaleImbue(add, down)
+			}
+			if atcaPct != 0 {
+				dmg = int(math.Round(float64(dmg) * (1 + float64(atcaPct)/100)))
 			}
 			if dmg < 1 {
 				dmg = 1
@@ -365,14 +388,6 @@ func pvpStrike(ctx context.Context, d combatDeps, attacker world.Entity, row *re
 		}
 	}
 	return out, nil
-}
-
-// defenderMagArmor is defenderArmor's magical half (the items' MagDefense
-// and their white groups, the buffs' param 6 not modelled: OURS).
-func defenderMagArmor(ctx context.Context, characterID int64, intel int, eq equipment.Store, items combat.ItemLookup) (int, error) {
-	return defenderDefence(ctx, characterID, eq, items, func(it *refdata.Item) (float64, float64, float64) {
-		return it.MagDefenseMin, it.MagDefenseMax, it.PlusIncMagDef
-	}, durability.ArmourMagDefenseGroup, durability.ShieldMagDefenseGroup, intel, true)
 }
 
 // pvpOutcome is what a blow did.
@@ -666,6 +681,11 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 	}
 	breakHideOnAttack(d.hub, characterID)
 	o := pvpApply(ctx, d, attacker, t, hits)
+	if !o.died && !o.blocked {
+		if it := imbueFor(ctx, d.skills, characterID, row); it != nil {
+			playerStates(ctx, d, characterID, t, it.row)
+		}
+	}
 	queueHawk(d, attacker, t.hawkTarget(), true, !o.died)
 	wearWeapon(ctx, d.eq, characterID, sw.hits)
 	hp := 0
@@ -732,7 +752,7 @@ func (k *pvpKeep) arm(sess *gateway.Session, d combatDeps, characterID int64, ki
 			return
 		}
 		t, ok := resolvePvPTarget(d.hub, attacker, kind, id)
-		if !ok || playerKnockedDown(characterID, time.Now()) || t.downRefuses(nil) || pvpRefusal(ctx, d, attacker, t) != 0 || !pvpInReach(ctx, d, attacker, t, 0) {
+		if !ok || !canFocus(characterID, t.cos == nil, t.char, time.Now()) || playerKnockedDown(characterID, time.Now()) || t.downRefuses(nil) || pvpRefusal(ctx, d, attacker, t) != 0 || !pvpInReach(ctx, d, attacker, t, 0) {
 			k.cancel(characterID)
 			return
 		}

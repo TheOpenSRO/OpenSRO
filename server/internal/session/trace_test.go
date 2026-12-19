@@ -186,3 +186,18 @@ func TestTraceDropAndOtherKinds(t *testing.T) {
 func encodeTraceRequest(target uint32) []byte {
 	return binary.LittleEndian.AppendUint32([]byte{actionStart, actionTrace, 1}, target)
 }
+
+func TestScorn999Trace(t *testing.T) {
+	f := traceFixture(t)
+	t.Cleanup(func() { buffBooks.EndAll(f.aria); dropTraceFor(f.aria) })
+	start := func() { f.send(t, f.connA, OpCharacterActionRequest, encodeTraceRequest(uint32(f.bram))) }
+	start()
+	expectResults(t, "follow before Scorn", actionResults(t, f.connA, f.rA, 1, time.Second), started)
+	row := rogueRow999(999280, "hitm", 200)
+	if _, _, why, _ := buffBooks.Start(f.aria, buffSpec(row, 999281), time.Now()); why != 0 {
+		t.Fatal(why)
+	}
+	expectResults(t, "old follow ends", actionResults(t, f.connA, f.rA, 1, time.Second), ended)
+	start()
+	expectResults(t, "wrong follow is refused", actionResults(t, f.connA, f.rA, 1, time.Second), ActionResult{Result: ActionResultError, Code: ActionErrRefused})
+}

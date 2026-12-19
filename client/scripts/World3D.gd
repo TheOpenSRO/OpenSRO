@@ -38903,6 +38903,10 @@ func _on_buff_started(start: SkillNet.BuffStart) -> void:
 	var mine := _self_cast.claims_start(start.owner_id, start.owner_kind, start.skill_id, start.token, _other_bodies, Time.get_ticks_msec())
 	print("BUFF start handled: owner %d is %s" % [start.owner_id, "this player" if mine else "someone else"])
 	if mine:
+		if start.focus_id > 0 and start.owner_id == _own_id():
+			var forced: Node3D = _other_bodies.get(start.focus_id)
+			if is_instance_valid(forced):
+				_select_character(start.focus_id, String(forced.get_meta("character_name", "")))
 		_apply_buff_run_speed(start.run_speed, "OpBuffStart skill %d token %d" % [start.skill_id, start.token])
 		_refresh_stat_panel("own buff started")
 	elif start.owner_kind == SkillNet.OWNER_CHARACTER:

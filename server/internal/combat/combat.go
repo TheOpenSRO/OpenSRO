@@ -97,37 +97,7 @@ type Monster struct {
 	Moving       bool
 	MaxHP        int
 	HP           int
-	// Defense is the monster's flat absorption, and it is REAL: characterdata
-	// col 71, which GObjMob_PublishStats publishes into ParamKeeper param 5 --
-	// exactly the term Formula_MitigatePhysicalDamage subtracts. See
-	// cmd/server's monsterSpec, which carries it per species.
-	Defense int
-	// DefensePercent is the monster's own mitigation percentage, and it is
-	// REAL: characterdata columns 73 and 74 hold the physical and magical
-	// reduction, and the server reads them as ParamKeeper params 7 and 8 and
-	// applies them as a percentage -- see MitigateDamage.
-	//
-	// Hub.Spawn passes the monster's LEVEL here, because the two columns equal
-	// the level. That used to rest on four hand-checked rows (Mangyang 1, Gyo
-	// 5, Yeoha 10, Bandit Archer 12), which is the sample size that has misread
-	// a characterdata column twice before. MEASURED 2026-09-16 across the whole
-	// table instead:
-	//
-	//	7,495 MOB_ rows with a level     -> 99.45% have BOTH columns == level
-	//	41 diverge
-	//
-	// so the rule is real rather than a coincidence of four rows, but it is NOT
-	// universal. The 41 exceptions are bosses, uniques and quest clones --
-	// MOB_EU_KERBEROS is level 110 with 24, MOB_TQ_WHITESNAKE level 110 with
-	// 105, the MOB_QT_*_CLON quest spawns give the two columns DIFFERENT values
-	// (level 29 with 29 and 54) -- which is exactly the population where a
-	// designer would hand-tune mitigation away from the level.
-	//
-	// All 11 species this server currently spawns were checked individually and
-	// every one holds the equality, so passing the level is correct today. It
-	// stops being correct the moment a boss or a quest clone is added: those
-	// need the real columns carried on Species, not the level.
-	DefensePercent int
+	Defenses     Defenses // physical and magical, copied at spawn
 	// Attack is the disclosed flat counter-damage, kept only as a fallback.
 	Attack int
 	// AttackMin/AttackMax are REAL: a monster attacks with a SKILL, not a
@@ -441,18 +411,14 @@ const SkillPercentZero = -1
 // `(raw*p)/(1+m) - flat` against `(raw/(1+m) - flat)*p`. The first scales the
 // defence away, so a 200% skill paid only half the armour it should. It is the
 // same mistake, and the same fix, as the berserk multiplier's ordering.
-func ApplySkillPercent(damage, percent int) int {
+func ApplySkillPercent(damage float64, percent int) float64 {
 	if percent == SkillPercentZero {
-		return 1
+		return 0
 	}
-	if percent <= 0 || percent == 100 {
+	if percent <= 0 {
 		return damage
 	}
-	out := int(math.Round(float64(damage) * float64(percent) / 100))
-	if out < 1 {
-		out = 1
-	}
-	return out
+	return damage * float64(percent) / 100
 }
 
 // LevelAdvantagePerLevel and LevelAdvantageCap are the real level-difference
@@ -578,12 +544,9 @@ func ApplyLevelAdvantage(damage, attackerLevel, defenderLevel int) int {
 // out-levels the attacker. Applied backwards it would penalise the wrong side,
 // which is why nothing was wired until this was proven rather than inferred.
 //
-// WHERE IT APPLIES. The engine keeps three damage accumulators on the record
-// at `ebp` and this result is ADDed into +0x20 (58f522, 58fbd1), while the
-// mitigated weapon blow lands in +0x28 (physical) and +0x24 (magical). So the
-// term scales the skill's OWN flat damage contribution, not the weapon blow --
-// which is OpenSRO's `damageBonus`, the half that joins the roll before
-// mitigation.
+// READ 0x587630 and 0x58fb91..0x58fbd1. This accumulator is the
+// separate pdmg descriptor at +0x234. The normal attack bounds at
+// +0x230 instead join the weapon roll before defense.
 const (
 	SkillLevelPenaltyPerLevel     = 0.025
 	SkillLevelPenaltyFloorPercent = 10
@@ -931,6 +894,7 @@ func (h *Hub) Spawn(zone, name string, x, y, z float64, maxHP, defense, attack i
 // Species names a kind of monster both ways the game's tables do: the
 // display name and the code name characterdata keys the row by.
 type Species struct {
+	Defenses    *Defenses // immutable row values, nil for legacy spawns
 	Name        string
 	CodeName    string
 	UniqueBuild UniqueBuild
@@ -1231,7 +1195,7 @@ func (h *Hub) SpawnHatched(zone string, species Species, x, y, z float64, maxHP,
 	defer h.mu.Unlock()
 
 	id := h.nextID.Add(1)
-	m := &Monster{ID: id, Name: species.Name, CodeName: species.CodeName, RefObjID: species.RefObjID, Level: species.Level, Rarity: species.Rarity, BCRadius: species.BCRadius, AttackReuseMs: species.AttackReuseMs, AttackRange: species.AttackRange, Critical: species.Critical, Block: species.Block, HitRate: species.HitRate, ParryRate: species.ParryRate, Zone: zone, X: x, Y: y, Z: z, MaxHP: maxHP, HP: maxHP, Defense: defense, DefensePercent: species.Level, Attack: attack, AttackMin: species.AttackMin, AttackMax: species.AttackMax,
+	m := &Monster{ID: id, Name: species.Name, CodeName: species.CodeName, RefObjID: species.RefObjID, Level: species.Level, Rarity: species.Rarity, BCRadius: species.BCRadius, AttackReuseMs: species.AttackReuseMs, AttackRange: species.AttackRange, Critical: species.Critical, Block: species.Block, HitRate: species.HitRate, ParryRate: species.ParryRate, Zone: zone, X: x, Y: y, Z: z, MaxHP: maxHP, HP: maxHP, Defenses: species.defenses(defense), Attack: attack, AttackMin: species.AttackMin, AttackMax: species.AttackMax,
 		GoldReward: goldReward, GoldMin: species.GoldMin, GoldMax: species.GoldMax, ExpReward: ExpFor(maxHP), SPReward: SPFor(maxHP), ExpToGive: species.ExpToGive, HasExpToGive: species.HasExpToGive, Knockdown: species.Knockdown, KORecoverMs: species.KORecoverMs, HasKnockdown: species.HasKnockdown,
 		WalkSpeed: species.WalkSpeed, RunSpeed: species.RunSpeed, Skills: species.Skills, HomeX: hatch.HomeX, HomeZ: hatch.HomeZ, DestX: x, DestZ: z,
 		Party: hatch.Party, Tactics: hatch.Tactics, Summon: species.Summon, Triggers: species.Triggers, Leader: hatch.Leader,
@@ -1532,7 +1496,23 @@ func ResolveBlow(base int, mitigationPercent float64, flat, critChance, blockCha
 	return out
 }
 
-// ResolveSkillBlow is ResolveBlow for a blow that carries a skill's damage
+// HitModifiers keeps the two sides of the floor band separate. Applying
+// protection after the floor can reduce a hit the floor just rescued.
+// READ 0x40e5a4..0x40e793, 0x40e921..0x40eb45.
+type HitModifiers struct {
+	Power   float64 // attack bonuses, absorption and Berserk
+	Balance float64 // player STR or INT against highest level
+	Final   float64 // outgoing and incoming damage multipliers
+	Magical bool
+}
+
+func NeutralModifiers() HitModifiers {
+	return HitModifiers{Power: 1, Balance: 1, Final: 1}
+}
+
+// ResolveModifiedBlow retains fractional damage until the final conversion.
+//
+// A skill carries a damage
 // percentage, applied where the engine applies it: after the mitigation and its
 // clamp at 0 and BEFORE the critical, the level term and the floor band
 // (Formula_MitigatePhysicalDamage stage 6, s:0x40e56e; the magical twin
@@ -1547,7 +1527,7 @@ func ResolveBlow(base int, mitigationPercent float64, flat, critChance, blockCha
 // of 6969..8038 landed 572..688 per hit, and after a decay of 2000 flat
 // 3021..3559 (a critical 7008); its 76 % skill never cleared 5 % of its
 // base before the decay and landed floor-band amounts (13..689).
-func ResolveSkillBlow(base, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, r *rand.Rand, mem *ChanceMemory) Blow {
+func ResolveModifiedBlow(base, percent int, mitigationPercent float64, flat float64, critChance, blockChance, attackerLevel, defenderLevel int, r *rand.Rand, mem *ChanceMemory, mods HitModifiers) Blow {
 	if mem.roll(blockChance, r, mem.defender(), ChanceBlock) {
 		return Blow{Blocked: true}
 	}
@@ -1558,12 +1538,8 @@ func ResolveSkillBlow(base, percent int, mitigationPercent float64, flat float64
 	if d < 0 {
 		d = 0
 	}
-	switch {
-	case percent == SkillPercentZero:
-		d = 0
-	case percent > 0:
-		d = d * float64(percent) / 100
-	}
+	d = ApplySkillPercent(d, percent)
+	d *= mods.Power
 	var out Blow
 	if mem.roll(critChance, r, mem.attacker(), ChanceCritical) {
 		d *= CriticalMultiplier
@@ -1572,8 +1548,12 @@ func ResolveSkillBlow(base, percent int, mitigationPercent float64, flat float64
 	if attackerLevel > 0 && defenderLevel > 0 {
 		d *= LevelAdvantage(attackerLevel, defenderLevel)
 	}
-	if base > 0 && d < float64(base)*FloorBandThreshold {
+	d *= mods.Balance
+	if percent != SkillPercentZero && base > 0 && d < float64(base)*FloorBandThreshold {
 		v := float64(base) * FloorBandScale / 100
+		if mods.Magical {
+			v = max(1, math.Trunc(v))
+		}
 		if v <= 0 {
 			v = 1
 		}
@@ -1583,6 +1563,7 @@ func ResolveSkillBlow(base, percent int, mitigationPercent float64, flat float64
 		}
 		d = 1 + (v-1)*frac
 	}
+	d *= mods.Final
 	if d > MaxDamage {
 		d = MaxDamage
 	}

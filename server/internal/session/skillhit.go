@@ -61,25 +61,26 @@ type targetOutcome struct {
 
 // castContext is one cast's (or one periodic pulse's) resolution state.
 type castContext struct {
-	ctx        context.Context
-	d          combatDeps
-	casterID   int64
-	attacker   world.Entity
-	row        *refdata.Skill
-	terms      skillBlowTerms
-	level      int
-	str, int   int
-	critBase   int
-	drainBonus int
-	weaponHate weaponThreat
-	imbue      *imbueTerms
-	kindIn     combat.KindInput
-	now        time.Time
+	ctx            context.Context
+	d              combatDeps
+	casterID       int64
+	attacker       world.Entity
+	row            *refdata.Skill
+	terms          skillBlowTerms
+	level, highest int
+	str, int       int
+	critBase       int
+	drainBonus     int
+	weaponHate     weaponThreat
+	imbue          *imbueTerms
+	kindIn         combat.KindInput
+	now            time.Time
 }
 
 func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker world.Entity, row *refdata.Skill, terms skillBlowTerms) *castContext {
 	c := &castContext{ctx: ctx, d: d, casterID: casterID, attacker: attacker, row: row, terms: terms, now: time.Now()}
 	if ch, err := d.chars.GetByID(ctx, casterID); err == nil && ch != nil {
+		c.highest = ch.HighestLevel()
 		c.level, c.str, c.int = ch.Level, ch.TotalStr(), ch.TotalInt()
 	}
 	if c.terms.hits < 1 {
@@ -137,7 +138,6 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		return targetOutcome{}, nil
 	}
 	out := targetOutcome{before: m, blocked: true, ok: true}
-	bonus := combat.SkillLevelPenalty(c.terms.damageBonus, c.level, m.Level)
 	defender := monsterDefence(m)
 	// The monster's own block and parry through its debuffs (p10, p9 on its
 	// book: Water Cancel's 'terd', ...); the block with the bonus the
@@ -163,12 +163,10 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		if c.d.zerk != nil && c.d.zerk.Active(c.casterID) {
 			h.Flags |= 4 // the attacker in HWAN (body mode 1), READ
 		}
-		base, err := attackerDamageWithAccuracy(c.ctx, c.casterID, c.str, c.int, d.eq, d.items, c.terms.attackType, c.level, m.Level, parry, getvAccuracy(c.casterID, c.row))
+		base, err := c.primaryRoll(m.Level, parry)
 		if err != nil {
 			return targetOutcome{}, err
 		}
-		base = combat.ApplyMasteryScale(base, c.terms.masteryPercent)
-		base = applyGetvDamage(c.casterID, c.row, base)
 		// Round 838: a player's p188 (a devil's spirit skill's 'msid') is
 		// the chance to skip the monster's defence: Combat_ResolveDamage
 		// rolls trunc(p188) for a PC hitting a non-PC (0x58eddb..0x58ee35)
@@ -176,10 +174,12 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		// p7/100) - p5 (0x40e4f7, READ). OURS: the 0x20 is not sent (the
 		// client's reading of it is INFERRED).
 		hitDef, hitDefPct := def, defPct
-		if ignoreDefenceRoll(c.casterID) {
+		bypass := ignoreDefenceRoll(c.casterID)
+		if bypass {
 			hitDef, hitDefPct = 0, 0
 		}
-		blow := resolveBlow(base+bonus+c.terms.opener, float64(hitDefPct), hitDef, c.critBase, blockChance, c.level, m.Level, c.casterID, m.ID)
+		mods := c.modifiers(magical, m.Rarity == combat.RarityUnique, c.terms.attackType, factor, defender.taken)
+		blow := resolveModifiedBlow(base+c.terms.opener, c.terms.damagePercent, hitDefPct, hitDef, c.critBase, blockChance, c.level, m.Level, c.casterID, m.ID, mods)
 		dmg := 0
 		switch {
 		case blow.Blocked:
@@ -196,27 +196,25 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		default:
 			out.blocked = false
 			if tg.Role != 1 || magical {
-				dmg = combat.ApplySkillPercent(blow.Damage, c.terms.damagePercent)
-				// The attacker's damage percent and debuffed multiplier
-				// (p128..131, p178/179), the target's multiplier (p174..177),
-				// inside the mitigation's tail (READ 0x40e5a4, 0x40e75b).
-				// Round 838: against a unique (class 3) the attacker's
-				// 'umdu' percent joins them (applyBuffDamageVs).
-				dmg = applyBuffDamageVs(c.casterID, magical, m.Rarity == combat.RarityUnique, dmg)
-				dmg = scaleMonsterHit(dmg, factor*defender.taken)
-				if c.d.zerk != nil && c.terms.damagePercent != combat.SkillPercentZero {
-					dmg = c.d.zerk.Boost(c.casterID, dmg)
-				}
+				dmg = blow.Damage
 			}
 			if blow.Critical {
 				h.Flags = h.Flags&^HitFlagNormal | HitFlagCritical
 			}
 			// 'da' on a knocked-down target (READ 0x58f81a..0x58f8ca).
+			down := 0
 			if hasDa && knockedDown(m.ID, c.now) {
+				down = daPct
 				dmg = dmg * daPct / 100
 			}
-			// The imbue's add (READ 0x58f28d..0x58f491).
-			dmg += imbueHit(c.ctx, d, c.casterID, c.imbue, m, c.str, c.int, c.level)
+			if c.imbue != nil {
+				flat, pct, factor := defender.armour(true, c.terms.attackType)
+				add, err := c.imbueHit(m.Level, parry, combat.Mitigation{Flat: flat, Percent: pct}, m.Rarity == combat.RarityUnique, bypass, factor, defender.taken)
+				if err != nil {
+					return targetOutcome{}, err
+				}
+				dmg += c.scaleImbue(add, down)
+			}
 			// 'atca' against a matching state (READ funcs_004.c:35017).
 			if hasAtca && uint32(atcaMask)&statusFX.monsterMask(m.ID) != 0 {
 				dmg = int(math.Round(float64(dmg) * (1 + float64(atcaPct)/100)))
@@ -592,18 +590,18 @@ func announceOutcomes(ctx context.Context, d combatDeps, sess *gateway.Session, 
 	return nil
 }
 
-// A monster has one base armour value in combat.Monster. Keep its
-// modifiers separate for physical and magical damage. The same snapshot
-// feeds all hits, including the two components of a hawk strike.
+// Snapshot both defenses and their modifiers together for all hits,
+// including both damage components of a hawk strike.
 type monsterDefender struct {
-	base, pct, bleed, decay, weakness int
-	parry, taken                      float64
-	stats                             map[int]buff.Totals
+	base                   combat.Defenses
+	bleed, decay, weakness int
+	parry, taken           float64
+	stats                  map[int]buff.Totals
 }
 
 func monsterDefence(m combat.Monster) monsterDefender {
 	stats := monsterBooks.ParamTotals(m.ID)
-	d := monsterDefender{base: m.Defense, pct: m.DefensePercent, stats: stats,
+	d := monsterDefender{base: m.Defenses, stats: stats,
 		parry: stats[buff.ParamParry].Apply(combat.MonsterParryRate(m)), taken: 1}
 	statusFX.mu.Lock()
 	if h := statusFX.mobs[m.ID]; h != nil {
@@ -619,14 +617,15 @@ func monsterDefence(m combat.Monster) monsterDefender {
 // READ: Decay and Weakness use params 5 and 6 respectively. As for
 // characters the cut is capped at 70% after bleeding. The book's
 // absorption (174..177) is separate from Dissociation (180/181).
-func (d monsterDefender) armour(magical bool, attack combat.AttackType) (flat, pct int, factor float64) {
+func (d monsterDefender) armour(magical bool, attack combat.AttackType) (flat, pct, factor float64) {
 	p, curse := 0, d.decay
 	if magical {
 		p, curse = 1, d.weakness
 	}
-	raw := d.stats[buff.ParamPhysDefFlat+p].Apply(float64(d.base))
-	flat = int(math.Round(defenceAfterCurses(raw, d.bleed, curse)))
-	pct = int(math.Round(d.stats[buff.ParamPhysDefPct+p].Apply(float64(d.pct))))
+	base := d.base.For(magical)
+	raw := d.stats[buff.ParamPhysDefFlat+p].Apply(base.Flat)
+	flat = defenceAfterCurses(raw, d.bleed, curse)
+	pct = d.stats[buff.ParamPhysDefPct+p].Apply(base.Percent)
 	return flat, pct, d.stats[absorptionParam(magical, attack)].Factor()
 }
 

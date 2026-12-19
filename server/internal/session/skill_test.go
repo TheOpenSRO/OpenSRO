@@ -160,7 +160,7 @@ func TestSkillFullFlow(t *testing.T) {
 	hub := world.NewHub()
 	monsters := combat.NewHub()
 	// Skill 1 ("Power Strike") is +15 damage. 30 (weapon) + 15 (skill) - 10
-	// (defense) = 35 net damage.
+	// (defense) = 35 before physical balance.
 	monster := monsters.Spawn("jangan", "Mangyang", 0, 0, 0, 100, 10, 5, 500)
 
 	quests, err := quest.OpenSQLStore(inventoryTestDSN())
@@ -246,14 +246,14 @@ func TestSkillFullFlow(t *testing.T) {
 		t.Fatalf("got %+v, want OK=false reason='already known'", lr)
 	}
 
-	// Use the skill: 30 (weapon) + 15 (skill bonus) - 10 (defense) = 35 damage.
+	// Use the skill: 30 (weapon) + 15 (skill bonus) - 10 (defense) = 35 before balance, truncated to 26.
 	resp = send(OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: 1, TargetMonsterID: monster.ID}).Encode())
 	ar, err = DecodeAttackResult(resp.Data)
 	if err != nil {
 		t.Fatalf("DecodeAttackResult: %v", err)
 	}
-	if ar.Error != "" || ar.MonsterDamage != 35 {
-		t.Fatalf("got %+v, want damage=35 (30 weapon + 15 skill - 10 defense)", ar)
+	if ar.Error != "" || ar.MonsterDamage != 26 {
+		t.Fatalf("got %+v, want damage=26 (30 weapon + 15 skill - 10 defense, then physical balance)", ar)
 	}
 
 	// Using it again immediately should hit the cooldown.
@@ -293,9 +293,9 @@ func TestSkillFullFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeAttackResult: %v", err)
 	}
-	want := 30 + DisclosedSkillDamagePerLevel - 10
+	want := (30 + DisclosedSkillDamagePerLevel - 10) * 3 / 4
 	if ar.Error != "" || int(ar.MonsterDamage) != want {
-		t.Fatalf("got %+v, want a real-skill cast for %d damage (30 weapon + %d skill - 10 defense)", ar, want, DisclosedSkillDamagePerLevel)
+		t.Fatalf("got %+v, want a real-skill cast for %d damage (30 weapon + %d skill - 10 defense, then physical balance)", ar, want, DisclosedSkillDamagePerLevel)
 	}
 	// Immediately again: the real ReuseDelay (500ms) keeps it on cooldown.
 	resp = send(OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: 999, TargetMonsterID: monster.ID}).Encode())
@@ -326,11 +326,11 @@ func TestSkillFullFlow(t *testing.T) {
 //
 // The engine's order is mitigate, clamp at zero, then multiply by the skill's
 // percentage (Formula_MitigatePhysicalDamage 0040e450; see
-// combat.ApplySkillPercent). With a 30-damage weapon, a 200% skill and a
+// combat.ResolveModifiedBlow). With a 30-damage weapon, a 200% skill and a
 // monster carrying 10 flat defence:
 //
-//	correct:  (30 - 10) * 2 = 40
-//	wrong:    (30 * 2) - 10 = 50
+//	correct:  (30 - 10) * 2 * 0.75 = 30
+//	wrong:    ((30 * 2) - 10) * 0.75 = 37.5
 //
 // This code produced 50 until 2026-09-15, because the percentage was folded
 // into the raw roll before mitigation.
@@ -425,12 +425,12 @@ func TestSkillPercentageAppliesAfterMitigation(t *testing.T) {
 	if ar.Error != "" {
 		t.Fatalf("skill cast failed: %s", ar.Error)
 	}
-	const wantCorrect, wantWrongOrder = 40, 50
+	const wantCorrect, wantWrongOrder = 30, 37
 	if ar.MonsterDamage == wantWrongOrder {
 		t.Fatalf("skill damage %d: the percentage was applied BEFORE mitigation", ar.MonsterDamage)
 	}
 	if ar.MonsterDamage != wantCorrect {
-		t.Fatalf("skill damage = %d, want %d ((30 - 10) * 2)", ar.MonsterDamage, wantCorrect)
+		t.Fatalf("skill damage = %d, want %d ((30 - 10) * 2 * 0.75)", ar.MonsterDamage, wantCorrect)
 	}
 }
 

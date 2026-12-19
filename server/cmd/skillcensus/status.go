@@ -66,8 +66,8 @@ var Status = map[skillparam.Code]string{
 	"dtnt": "flat and percentage reduction for the caster or selected ally", "lkdr": "physical and magical guards", "mwdt": "magical weapon threat reduction per target", "pwtt": "physical weapon threat per hit", "dmgt": "HP and MP recovery from damage",
 	"trap": "trigger, target limit and shared falloff", "summ": "Pacheon hawks with their own attack clock", "bgra": "percentage elemental resistance before flat resistance",
 	"dmgr": "active and passive damage reflection", "tel3": "done: the sprint to the target", "tele": "done: Ghost Walk", "tel2": "done: Teleport",
-	"lkdd": "party damage division after guard", "lkdh": "linked HP and MP recovery", "lkag": "threat transfer without kill credit", "msch": "sit gate, Berserk exclusion, disguise and resurrection state", "mcap": "open",
+	"lkdd": "party damage division after guard", "lkdh": "linked HP and MP recovery", "lkag": "threat transfer without kill credit", "msch": "sit gate, Berserk exclusion, disguise and resurrection state", "mcap": "reject invalid targets before costs, corpse capture open",
 	"terd": "done: p9 debuff", "thrd": "done: p11 debuff", "abnb": "retaliatory stun including attacking growth pets", "dcri": "done: p57",
 	"inti": "intelligence with a recipient stat cap", "stri": "strength with a recipient stat cap", "rhru": "done: p170/171", "dcmp": "party mana discount before skill-specific reductions",
-	"hitm": "open", "hntp": "open", "rmut": "kind 8 offer, timed resurrection buff and end limits", "hwir": "weapon-dependent Berserk orb chance",
+	"hitm": "Scorn forces focus, including hostile area targets", "hntp": "tracking link with range and visibility checks, map marker open", "rmut": "kind 8 offer, timed resurrection buff and end limits", "hwir": "weapon-dependent Berserk orb chance",
 }

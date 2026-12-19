@@ -79,6 +79,12 @@ or percent is non-zero. A DoT tick posts none. OpenSRO: `session.skillHate` / `b
 
 ## The imbue (READ 0x58f28d..0x58f491)
 
+Round 999 follows the additional hit through 0x58f93e–0x58fb39.
+An unblocked weapon hit against a monster, character or pet can add
+magical damage. Use the primary attack's close or ranged class for
+absorption (0x40e99b–0x40e9b1, 0x410bb0). See the
+[damage pipeline](damage_pipeline.md) for mastery, defense and balance.
+
 An imbue is an action-kind-3 row with Basic_Activity 1 and `att` (the `*_GIGONGTA_*` Forces).
 EngageSkill files its record at book+0x1e4, and every action dispatched while it runs -- skills
 and plain swings -- carries its row (0x59b480 -> ctx+0x78). Per hit of a blow whose row has

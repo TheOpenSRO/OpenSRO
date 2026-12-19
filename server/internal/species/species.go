@@ -96,14 +96,14 @@ const (
 	//
 	//	71 param 5   the flat physical absorption (Formula_MitigatePhysicalDamage
 	//	             fetches param 5 as the flat term) -- READ; monsterSpec.Defense
-	//	72 param 6   its magical counterpart -- INFERRED from the pair
+	//	72 param 6   flat magical absorption (0x40e830, READ)
 	//	73 param 7   the physical percentage reduction (the same formula divides
 	//	             by 1 + param 7 / 100) -- READ; equals the level (col 57)
 	//	             on 7,088 of this table's 7,604 species, 93.2 % (MEASURED,
 	//	             round 654's review; the 516 others are mostly rarity 3/8,
 	//	             whose col 57 reads 110). Round 380's 99.45 % was over a
 	//	             different set, the 7,495 MOB_-prefixed rows.
-	//	74 param 8   its magical counterpart -- INFERRED
+	//	74 param 8   magical percentage reduction (0x40e830, READ)
 	//	75 param 9   tag 'era' -- READ tag; "evasion" is a READING of the tag
 	//	76 param 10  tag 'bri' -- the block chance (combat.Monster.Block)
 	//	77 param 11  tag 'hra' -- READ tag; "hit rate" is a reading
@@ -612,6 +612,14 @@ type Row struct {
 
 // Defense is col 71, the flat physical absorption (param 5, READ).
 func (r Row) Defense() int { return r.Params[0] }
+
+// Defenses pairs flat and percentage columns for monsters and COS alike.
+func (r Row) Defenses() combat.Defenses {
+	return combat.Defenses{
+		Physical: combat.Mitigation{Flat: float64(r.Params[0]), Percent: float64(r.Params[2])},
+		Magical:  combat.Mitigation{Flat: float64(r.Params[1]), Percent: float64(r.Params[3])},
+	}
+}
 
 // Block is col 76, tag 'bri' (param 10).
 func (r Row) Block() int { return r.Params[5] }

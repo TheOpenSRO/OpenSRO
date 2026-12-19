@@ -129,6 +129,8 @@ class BuffStart:
 
 	## A snapshot of the public appearance, with no identity or position.
 	var disguise: WorldNet.EntitySnapshot
+	## A fresh Scorn on this player can force a visible character target.
+	var focus_id: int = 0
 
 const BUFF_START_SIZE := 40
 
@@ -146,7 +148,9 @@ static func decode_buff_start(data: PackedByteArray) -> BuffStart:
 	if data.size() >= BUFF_START_SIZE + 1:
 		b.owner_kind = data[BUFF_START_SIZE]
 		b.owner_kind_sent = true
-	if data.size() > BUFF_START_SIZE + 1 and b.owner_kind == OWNER_CHARACTER:
+	if data.size() == BUFF_START_SIZE + 9 and b.owner_kind == OWNER_CHARACTER:
+		b.focus_id = data.decode_s64(BUFF_START_SIZE + 1)
+	elif data.size() > BUFF_START_SIZE + 1 and b.owner_kind == OWNER_CHARACTER:
 		var snap := WorldNet.decode_entity_entered(data.slice(BUFF_START_SIZE + 1))
 		if snap != null and snap.has_model and snap.character_id == 0 and snap.char_name.is_empty():
 			b.disguise = snap

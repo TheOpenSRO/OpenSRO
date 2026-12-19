@@ -669,6 +669,20 @@ func (t *Tracker) Boost(characterID int64, damage int) int {
 	return damage * DamageNumerator / DamageDenominator
 }
 
+// DamageFactor gives the multiplier before the critical and floor rolls.
+// Retain the fraction for a linked party until final damage is truncated.
+func (t *Tracker) DamageFactor(characterID int64) float64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !time.Now().Before(t.activeUntil[characterID]) {
+		return 1
+	}
+	if t.linked[characterID] {
+		return 2.3
+	}
+	return float64(DamageNumerator) / DamageDenominator
+}
+
 // Forget drops a character's state (on disconnect).
 func (t *Tracker) Forget(characterID int64) {
 	t.mu.Lock()

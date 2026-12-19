@@ -77,6 +77,11 @@ type Contribution struct {
 
 // Spec is what starting a buff needs from the skill row.
 type Spec struct {
+	// Scorn restricts the recipient's direct targets. Both Rogue links
+	// carry a distance limit independent of their initial cast range.
+	Scorn      bool
+	RogueRange int
+
 	SummonInterval time.Duration
 	Sight          Sight
 	HideSlow       int
@@ -152,6 +157,11 @@ type Spec struct {
 
 // Record is one active buff.
 type Record struct {
+	// Scorn restricts the recipient's direct targets. Both Rogue links
+	// carry a distance limit independent of their initial cast range.
+	Scorn      bool
+	RogueRange int
+
 	summon *summonState
 	Sight  Sight
 	// Transform is msch's kind. Disguise is the immutable public outfit
@@ -942,6 +952,7 @@ func (b *Books) Start(ownerID int64, spec Spec, now time.Time) (rec Record, ende
 	}
 
 	rec = Record{
+		Scorn: spec.Scorn, RogueRange: spec.RogueRange,
 		Sight: spec.Sight,
 		OnHit: spec.OnHit, Transform: spec.Transform, Disguise: spec.Disguise,
 		Token:         b.NextToken(),
@@ -1073,20 +1084,48 @@ func (b *Books) EndCategory(ownerID int64, mask uint8, rowOverlap uint32, hasRow
 	})
 }
 
+// ForcedTarget is the character allowed by an active Scorn. An expired
+// record cannot deny actions while waiting for the next removal pass.
+func (b *Books) ForcedTarget(id int64, now time.Time) int64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if bk := b.books[id]; bk != nil {
+		for _, r := range bk.records {
+			if r.Scorn && !r.Expired(now) {
+				return r.CasterID
+			}
+		}
+	}
+	return 0
+}
+
 // DueOwners returns the owners with a record past its end at now.
 func (b *Books) DueOwners(now time.Time) []int64 {
+	owners, _ := b.DueAndLinks(now)
+	return owners
+}
+
+// DueAndLinks snapshots range-limited links during the existing expiry scan.
+// The caller checks the world outside the book lock and ends by token.
+func (b *Books) DueAndLinks(now time.Time) ([]int64, []Record) {
+	var links []Record
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var out []int64
 	for owner, bk := range b.books {
+		due := false
 		for _, r := range bk.records {
 			if r.Expired(now) {
-				out = append(out, owner)
-				break
+				due = true
+			} else if r.RogueRange > 0 && r.LinkSource {
+				links = append(links, r)
 			}
 		}
+		if due {
+			out = append(out, owner)
+		}
 	}
-	return out
+	return out, links
 }
 
 // ExpireOwner ends every record of ownerID past its end at now.

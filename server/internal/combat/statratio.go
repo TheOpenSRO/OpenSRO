@@ -37,10 +37,8 @@ import "math"
 // else, so this is a player-only term -- a monster's swing is unaffected. The
 // level is `GetMaxLevel` (vtable slot 74), not the current level.
 //
-// NOT WIRED INTO THE DAMAGE PATH YET, deliberately. The mitigation function
-// accumulates several multipliers into `[esp+0x24]` and this pass read one of
-// them; wiring a partial accumulator is the mistake this ledger keeps
-// recording. The formulas are exact and tested; the ordering is the open part.
+// For a player blow use the highest level (vslot 74) and the current
+// aggregate stat after the level advantage, before the floor band.
 const (
 	// StatRatioClamp is the upper bound both ratios are clamped to,
 	// `.rdata 0x00b45d90` read as a float32.

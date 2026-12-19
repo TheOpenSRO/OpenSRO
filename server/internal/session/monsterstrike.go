@@ -449,6 +449,25 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	// Round 800: a blow taken is the battle state (jobsuit.go).
 	markBattle(deps.hub, characterID, time.Now())
 	var out monsterStrikeOutcome
+	// READ 0x59b480. Retarget before reading the victim's armor, walls
+	// or status effects. A mounted character's equipment never protects the mount.
+	if mount := riderMount(characterID); mount != nil {
+		cosWorld.mu.Lock()
+		row, uid, alive := mount.combatStatsLocked(), mount.uid, !mount.dead && mount.rec.HP > 0
+		cosWorld.mu.Unlock()
+		if alive {
+			out = monsterBlowOnCOS(monster, skill, row, int64(uid), share)
+			if out.damage > 0 {
+				cosTakeDamage(mount, out.damage)
+			}
+			hp, _, err := chars.ApplyDamage(ctx, characterID, 0)
+			if err != nil {
+				return monsterStrikeOutcome{}, fmt.Errorf("combat: reading the rider: %w", err)
+			}
+			out.hp = hp
+			return out, nil
+		}
+	}
 	// Round 875: a skill whose 'att' mask is magical only (0x8 without 0x4)
 	// takes the magical formula: magic defence (param 6, the armour's MDInt
 	// x Int) and the accessories' magical absorption (param 8), and it cannot
@@ -518,25 +537,6 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 		// place in the range (rollAgain, below).
 		rollAgain = func() int { return monsterBlow(swung, playerLevel, era) }
 	}
-	// The player's side of the SAME mitigation the monster gets, through
-	// the same function -- percentage term first, then the flat absorb.
-	// The player's percentage is ZERO, and that is recovered rather than
-	// a simplification: a player's ParamKeeper param 7 has exactly three
-	// writers, and none of them can make it non-zero here.
-	//
-	//   GObjMob_PublishStats     mobs only (characterdata col 73)
-	//   Char_PublishCombatStats  from a field no item column populates --
-	//                            a census of all 21,560 item rows finds
-	//                            no percentage-reduction column at all
-	//   the skill-effect applier only through the skill param code 'ar',
-	//                            which appears on ZERO of 29,342 skill
-	//                            rows (the one numeric hit is a skill id)
-	//
-	// So the asymmetry this code already had -- monsters carry a
-	// percentage, players do not -- is the game's own. Written as an
-	// explicit 0 through combat.MitigateDamage rather than as a bare
-	// subtraction, so the zero carries its citation instead of being a
-	// coincidence that happens to compute the same number.
 	// A blocked blow deals NOTHING, and the whole damage pipeline is
 	// skipped rather than reduced to zero -- which is exactly what the
 	// real resolve function does: a successful block jumps past every
@@ -596,59 +596,17 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	}
 	// Round 875: the skill's 'att' percentage applies after the mitigation and
 	// before the critical, the level term and the floor band
-	// (combat.ResolveSkillBlow).
+	// (combat.ResolveModifiedBlow).
 	mitigation := playerMitigationPercent(ctx, characterID, eq, items, magical)
 	// The player's block with the bonus the blow's type selects (p136..139,
 	// round 894; the zero skill's mask is unknown and keeps p136).
 	blockChance := combat.EvadedChance(defenderBlock(ctx, characterID, eq, items, at), monsterEvasion)
-	counter := resolveSkillBlow(raw, skill.AttPercent, mitigation, armor,
-		critChance, blockChance,
-		monster.Level, playerLevel, monster.ID, characterID)
+	mods := combat.NeutralModifiers()
+	mods.Magical = magical
+	mods.Power = playerAbsorption(characterID, magical, at)
+	mods.Final = dealt * statusFX.takenFactor(characterID)
+	counter := out.monsterHits(monster, skill, characterID, playerLevel, raw, rollAgain, combat.Mitigation{Flat: armor, Percent: mitigation}, critChance, blockChance, mods, share)
 	incoming := counter.Damage
-	// Use the same damage type as the defence calculation above.
-	if !counter.Blocked {
-		incoming = areaShare(applyPlayerTakenFrom(characterID, magical, incoming, dealt, at), share)
-	}
-	out.critical = counter.Critical
-	out.blocked = counter.Blocked
-	// Round 880: a skill whose 'mc' count is above 1 lands that many blows a
-	// swing, each resolved on its own -- its own place in the range, its own
-	// critical and its own block (combat.MonsterSkill.Hits; READ, the loop of
-	// Combat_ResolveDamage s:0x58e5f0; MEASURED, two numbers a swing). The
-	// swing's damage is their sum, it is blocked only when every blow was, and
-	// the push lists the blows (MonsterAttacked.Hits).
-	if skill.ID != 0 && skill.Hits > 1 {
-		out.hits.add(StrikeHit{Damage: int32(incoming), Critical: counter.Critical, Blocked: counter.Blocked})
-		for i := 1; i < skill.Hits; i++ {
-			b := resolveSkillBlow(rollAgain(), skill.AttPercent, mitigation, armor,
-				critChance, blockChance,
-				monster.Level, playerLevel, monster.ID, characterID)
-			d := b.Damage
-			if !b.Blocked {
-				d = areaShare(applyPlayerTakenFrom(characterID, magical, d, dealt, at), share)
-			}
-			incoming += d
-			out.critical = out.critical || b.Critical
-			out.blocked = out.blocked && b.Blocked
-			out.hits.add(StrikeHit{Damage: int32(d), Critical: b.Critical, Blocked: b.Blocked})
-		}
-		// The first blow's record stands for the swing below: blocked when
-		// all were, its damage the sum.
-		counter.Blocked, counter.Damage = out.blocked, incoming
-	}
-	// A rider's blow lands on its mount (round 795: a single-target blow at
-	// a riding PC is retargeted to the ridden COS, s:0x59b480, READ): the
-	// rider keeps its HP and wears nothing; the mount loses the damage and,
-	// at 0, dies and throws its rider (cosTakeDamage).
-	if mount := riderMount(characterID); mount != nil && incoming > 0 && !counter.Blocked {
-		cosTakeDamage(mount, incoming)
-		hp, _, err := chars.ApplyDamage(ctx, characterID, 0)
-		if err != nil {
-			return monsterStrikeOutcome{}, fmt.Errorf("combat: reading the rider: %w", err)
-		}
-		out.hp, out.damage = hp, incoming
-		return out, nil
-	}
 	var drained bool
 	if incoming > 0 {
 		incoming, drained = defendMonster(ctx, deps, characterID, monster, magical, &out.hits, incoming)
@@ -913,4 +871,32 @@ func pushMonsterStrike(sess *gateway.Session, others []world.Entity, msg *Monste
 		}
 		_ = e.Session.Send(p)
 	}
+}
+
+// Each mc hit has its own roll, block, critical and area share (0x58e5f0).
+// Sum every hit even if only the first ones fit in the wire block. Keep
+// the same order for characters, mounts, transports and combat pets.
+func (out *monsterStrikeOutcome) monsterHits(m combat.Monster, sk combat.MonsterSkill, target int64, level, raw int, rollAgain func() int, armor combat.Mitigation, crit, block int, mods combat.HitModifiers, share int) combat.Blow {
+	n := 1
+	if sk.ID != 0 && sk.Hits > 1 {
+		n = sk.Hits
+	}
+	sum := combat.Blow{Blocked: true}
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			raw = rollAgain()
+		}
+		hit := resolveModifiedBlow(raw, sk.AttPercent, armor.Percent, armor.Flat, crit, block, m.Level, level, m.ID, target, mods)
+		if !hit.Blocked {
+			hit.Damage = combat.MonsterFinalDamage(areaShare(hit.Damage, share), m.Party, m.Rarity)
+			sum.Blocked = false
+			sum.Damage += hit.Damage
+		}
+		sum.Critical = sum.Critical || hit.Critical
+		if n > 1 {
+			out.hits.add(StrikeHit{Damage: int32(hit.Damage), Critical: hit.Critical, Blocked: hit.Blocked})
+		}
+	}
+	out.critical, out.blocked = sum.Critical, sum.Blocked
+	return sum
 }

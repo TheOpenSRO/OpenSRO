@@ -9,7 +9,6 @@ package session
 
 import (
 	"context"
-	"math"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
@@ -71,32 +70,35 @@ func imbueFor(ctx context.Context, skills skill.Store, characterID int64, blowRo
 	return &imbueTerms{row: row, mastery: combat.ClampMasteryPercent(p1, p2), scale: scale}
 }
 
-// imbueHit is the imbue's add to one hit on m: the imbue row's own blow --
-// its magical half, the weapon's magical roll scaled by the clamped mastery,
-// the row's flat range, mitigated, at its own 'att' percent, with no
-// critical (magic never crits, READ) and no block (the hit's own block
-// decided) -- then round(x * blowAtt.value[4] / 100).
-func imbueHit(ctx context.Context, d combatDeps, characterID int64, it *imbueTerms, m combat.Monster, str, intel, level int) int {
-	if it == nil {
-		return 0
-	}
+// READ 0x58f93e..0x58fb39. The extra magical component rolls its own
+// attack, sharing the primary blow's block decision and defense bypass.
+// Its own type selects the attack bonuses, the original weapon class
+// selects the defender's absorption (0x40e99b..0x40e9b1).
+func (c *castContext) imbueHit(level int, parry float64, armor combat.Mitigation, unique, bypass bool, absorb, taken float64) (int, error) {
+	it := c.imbue
 	atk := combat.AttackType(attValue(it.row, 0))
 	if !atk.Known() {
 		atk = combat.AttackMagical
 	}
-	defender := monsterDefence(m)
-	base, err := attackerDamageOf(ctx, characterID, str, intel, d.eq, d.items, atk, level, m.Level, defender.parry)
+	r := attackRoll{low: attValue(it.row, 2), high: attValue(it.row, 3), mastery: it.mastery}
+	base, err := c.rollAttack(it.row, atk, r, level, parry)
 	if err != nil {
-		return 0
+		return 0, err
 	}
-	base = combat.ApplyMasteryScale(base, it.mastery)
-	flat := 0
-	if lo, hi := attValue(it.row, 2), attValue(it.row, 3); hi > 0 {
-		flat = rollDamage(lo, hi)
+	if bypass {
+		armor = combat.Mitigation{}
 	}
-	def, pct, factor := defender.armour(true, atk)
-	blow := resolveBlow(base+flat, float64(pct), def, 0, 0, level, m.Level, characterID, m.ID)
-	dmg := combat.ApplySkillPercent(blow.Damage, attValue(it.row, 1))
-	dmg = scaleMonsterHit(dmg, factor*defender.taken)
-	return int(math.Round(float64(dmg) * float64(it.scale) / 100))
+	// Neither a second block nor a magical critical can occur.
+	mods := c.modifiers(true, unique, atk, absorb, taken)
+	hit := resolveModifiedBlow(base, attValue(it.row, 1), armor.Percent, armor.Flat, 0, 0, c.level, level, c.casterID, 0, mods)
+	return hit.Damage, nil
+}
+
+// The downed-target bonus applies separately before the final att[4]
+// scaling. The integer conversion at 0x58fb21 truncates.
+func (c *castContext) scaleImbue(dmg, down int) int {
+	if down != 0 {
+		dmg = dmg * down / 100
+	}
+	return dmg * c.imbue.scale / 100
 }

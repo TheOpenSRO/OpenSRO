@@ -111,11 +111,17 @@ func buffFactor(characterID int64, param int) float64 {
 // buffDamagePercent is the attacker's damage-percent params (128..131,
 // 'dru'/'dru2', Formula_Mitigate* 0x40e5a4 / 0x40e94a, READ): physical
 // blows read 128 or 129 by the type's second axis, magical 130 or 131.
-// OpenSRO's blows carry axis 1 (128 / 130).
-func buffDamagePercent(characterID int64, magical bool) float64 {
+// A classless add (including a magical imbue) reads neither selector.
+func buffDamagePercent(characterID int64, magical bool, attack combat.AttackType) float64 {
 	p := buff.ParamDamagePhysA
 	if magical {
 		p = buff.ParamDamageMagA
+	}
+	if attack&combat.AttackClassA == 0 {
+		if attack&combat.AttackClassB == 0 {
+			return 0
+		}
+		p++
 	}
 	t, ok := buffTotal(characterID, p)
 	if !ok {
@@ -124,49 +130,54 @@ func buffDamagePercent(characterID int64, magical bool) float64 {
 	return t.Apply(0)
 }
 
-// applyBuffDamage scales a mitigated blow by the attacker's damage percent
-// and its debuffed multiplier (p178/179, 'pmdg'), as the mitigation's tail
-// does (0x40e5a4, 0x40e75b, READ).
-func applyBuffDamage(characterID int64, magical bool, dmg int) int {
-	return applyBuffDamageVs(characterID, magical, false, dmg)
-}
-
-// applyBuffDamageVs is applyBuffDamage against a monster: unique names a
+// In outgoingModifiers, unique names a
 // class-3 (unique) defender, against which the attacker's p259 ('umdu', the
 // devil's spirit stone; round 838) adds its percent of the same blow D:
 // Formula_MitigatePhysicalDamage (0x40e450) tests IsMonster and
 // GetMonsterClass == 3 (0x40e5ba..0x40e5de, READ) and computes
 // (1 + p128/100) D + (p259/100) D, the magical twin (0x40e830) with p130 --
 // so one factor 1 + (p128 + p259)/100. Rarity 8 does not qualify.
-func applyBuffDamageVs(characterID int64, magical, unique bool, dmg int) int {
-	if dmg <= 0 {
-		return dmg
-	}
-	pct := buffDamagePercent(characterID, magical)
+func outgoingModifiers(characterID int64, magical, unique bool, attack combat.AttackType) combat.HitModifiers {
+	mods := combat.NeutralModifiers()
+	mods.Magical = magical
+	pct := buffDamagePercent(characterID, magical, attack)
 	if unique {
 		u := uniqueDamagePercent(characterID)
 		pct += u
 		if umduTrace && u != 0 {
-			slog.Info("combat: umdu against a unique", "character_id", characterID, "umdu_pct", u, "damage_pct", pct, "blow", dmg)
+			slog.Info("combat: umdu against a unique", "character_id", characterID, "umdu_pct", u, "damage_pct", pct)
 		}
 	}
-	f := 1 + pct/100
+	mods.Power = 1 + pct/100
 	mp := buff.ParamAttackerMult
 	if magical {
 		mp++
 	}
-	f *= buffFactor(characterID, mp)
+	mods.Final = buffFactor(characterID, mp)
 	// Round 881: a powerless on the attacker is one more multiplier entry
 	// of params 178 / 179 (statuseffect's effects.go).
-	f *= statusFX.dealtFactor(characterID)
-	if f == 1 {
-		return dmg
+	mods.Final *= statusFX.dealtFactor(characterID)
+	return mods
+}
+
+// Use current stats against the highest attained level, even after a
+// death costs a level (0x410a00 / 0x410ab0). The stat scale was confirmed
+// by the character creation defaults in round 692.
+func (c *castContext) modifiers(magical, unique bool, attack combat.AttackType, absorb, taken float64) combat.HitModifiers {
+	m := outgoingModifiers(c.casterID, magical, unique, attack)
+	if c.highest > 0 {
+		if magical {
+			m.Balance = combat.IntLevelDamageRatio(c.int, c.highest)
+		} else {
+			m.Balance = combat.StrLevelDamageRatio(c.str, c.highest)
+		}
 	}
-	out := int(float64(dmg) * f)
-	if out < 1 {
-		out = 1
+	m.Power *= absorb
+	m.Final *= taken
+	if c.d.zerk != nil {
+		m.Power *= c.d.zerk.DamageFactor(c.casterID)
 	}
-	return out
+	return m
 }
 
 // READ 0x410bb0: SelectDaraParamForDamageType. Class A wins
@@ -201,23 +212,16 @@ func applyPlayerTakenFrom(characterID int64, magical bool, dmg int, dealt float6
 	if dmg <= 0 {
 		return dmg
 	}
-	f := dealt * buffFactor(characterID, absorptionParam(magical, attack))
+	return scaleMonsterHit(dmg, dealt*playerAbsorption(characterID, magical, attack)*statusFX.takenFactor(characterID))
+}
+
+func playerAbsorption(characterID int64, magical bool, attack combat.AttackType) float64 {
+	f := buffFactor(characterID, absorptionParam(magical, attack))
 	// DABR is a negative contribution to the same damage-taken slot as dara.
 	if berserkActive(characterID) {
 		f *= float64(100-berserkAbsorption(hwanLevelOf(characterID))) / 100
 	}
-	// Round 881: a dissociation on the defender, params 180 / 181, which the
-	// mitigation multiplies in right after the attacker's 178 / 179
-	// (s:0x40e793 / s:0x40eb45; statuseffect's effects.go).
-	f *= statusFX.takenFactor(characterID)
-	if f == 1 {
-		return dmg
-	}
-	out := int(float64(dmg) * f)
-	if out < 1 {
-		out = 1
-	}
-	return out
+	return f
 }
 
 // umduTrace (OPENSRO_UMDU_TRACE, QA only) logs each blow the umdu term

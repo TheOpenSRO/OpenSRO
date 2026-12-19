@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"math/rand"
 	"sort"
 	"time"
 
@@ -529,42 +528,9 @@ func learnPrerequisiteFailure(ctx context.Context, skillRef SkillRefStore, ref *
 // the clearly-labeled stand-in for that case.
 const DisclosedSkillDamagePerLevel = 4
 
-// skillDamageBonus is the extra damage a skill adds on top of a plain weapon
-// swing. **This is real now**, recovered rather than invented.
-//
-// A skill's damage lives in its own 'att' parameter in skilldata. Parameters
-// are (code, values...) runs in the row's Param block, where the code is a C
-// multi-character literal stored as a big-endian integer; the server's own
-// parameter parser reads 'att' (0x00617474) as a fixed six-word run, which is
-// how the layout is known. The values are (type, percent, min, max, percent),
-// and reading a skill across its levels makes the meaning plain: for
-// SKILL_CH_SWORD_SMASH_A levels 1-5 the percent holds at 143 while min/max
-// climb 15-18, 18-22, 21-26, 25-30, 29-35. A plain swing
-// (SKILL_CH_SWORD_BASE_01) is 60 percent with no flat damage -- exactly what a
-// basic attack should be.
-//
-// So a cast deals `percent` of the weapon's damage plus a flat roll in
-// [min, max]. Since the caller already applies the plain weapon damage, what is
-// returned here is the DIFFERENCE the skill makes: the percentage's surplus (or
-// deficit, for a sub-100% skill like a basic swing) plus the flat roll.
-//
-// Falls back to the disclosed per-level bonus when the skill has no 'att'
-// (most skills are buffs, heals or passives) or when the reference data
-// predates the damage columns.
-// skillDamageBonus splits a skill's damage into the two halves the engine
-// keeps on OPPOSITE SIDES of mitigation: a flat term that joins the weapon roll
-// before it, and a percentage that scales the blow after it.
-//
-// The attack descriptor the engine carries at +0x230 has exactly these three
-// fields -- percentage at +4, flat minimum at +8, flat maximum at +0xc -- and
-// they are the same three this project reads out of skilldata's 'att'
-// parameter. FUN_0040db50 adds +0x8/+0xc to the rolled damage bound;
-// Formula_MitigatePhysicalDamage multiplies by +0x4 only after dividing by the
-// defender's reduction, subtracting its flat absorb and clamping at zero. See
-// combat.ApplySkillPercent.
-//
-// A skill with no real row falls back to the disclosed per-level bonus, which
-// is flat and therefore has no percentage half.
+// skillDamageBonus returns the lower bound and post-mitigation multiplier.
+// The upper bound stays on the row. Each hit rolls the combined weapon
+// and skill bounds once (0x40db50, 0x40dc10, 0x40dce0, 0x40dff0).
 func skillDamageBonus(ref *refdata.Skill) (flat, percent int) {
 	// A skill the engine resolves no blow for has no damage to split. This is
 	// NOT the disclosed fallback: refdata.Skill.NoCombatParam is a real answer
@@ -584,11 +550,7 @@ func skillDamageBonus(ref *refdata.Skill) (flat, percent int) {
 	if ref.AttackPercent <= 0 {
 		return disclosedSkillDamageBonus(ref), 0
 	}
-	flat = ref.DamageMin
-	if ref.DamageMax > ref.DamageMin {
-		flat += rand.Intn(ref.DamageMax - ref.DamageMin + 1)
-	}
-	return flat, ref.AttackPercent
+	return ref.DamageMin, ref.AttackPercent
 }
 
 // disclosedSkillDamageBonus is the own-design fallback: a bonus scaled by the
@@ -1063,11 +1025,29 @@ func useSkillHandler(
 		// spent, as the retail skill tick refuses in phase 0 (PrepareAction
 		// case 4 -> FUN_0058cc70) before its approach walk. A character
 		// target passes the rest of FUN_0058d7a0 (Self for oneself, the same
-		// party for a Party-only row) or is refused 0x3006. A hostile row
-		// named at a character would be player-versus-player, which OpenSRO
-		// does not model: refused with the same text (OURS).
+		// party for a Party-only row) or is refused 0x3006.
+		//
+		// A targeted skill checks the selected object before spending
+		// resources (0x58cc70). Self and ground casts have no such target.
+		scorn := castRow != nil && castRow.Lnks && castRow.Runs().Has("hitm")
+		playerTarget := req.Target() == TargetCharacter
+		selected := playerTarget || req.Target() == TargetEntity
+		if scorn && !playerTarget || selected && !canFocus(characterID, playerTarget, req.TargetMonsterID, now) {
+			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: invalidTargetRefusal}).Encode()})
+		}
 		friendly := friendlyTargeted(castRow)
-		kind, limit := transformParams(castRow)
+		kind, limit, capture := transformParams(castRow)
+		// READ 0x58d7a0 and 0x593f50: mcap needs a monster corpse.
+		// OURS: the hub removes monsters at death, so no live entity
+		// or retired ID is a valid corpse. Refuse before the PvP and
+		// zero-damage paths can charge the caster for an empty result.
+		if capture {
+			reason := invalidTargetRefusal
+			if req.Target() == TargetNone {
+				reason = noTargetRefusal
+			}
+			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: reason}).Encode()})
+		}
 		copyLook := kind == 2
 		var outfit string
 		if kind != 0 && (berserkActive(characterID) || zerk != nil && zerk.Active(characterID)) {
@@ -1111,6 +1091,11 @@ func useSkillHandler(
 			}
 			if !inReach {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "too far away"}).Encode()})
+			}
+			if scorn {
+				if why := buffBooks.CheckOverlap(t.char, buffSpec(castRow, characterID)); why != buff.NotRefused {
+					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: refusalText(why)}).Encode()})
+				}
 			}
 			pvp = &t
 		} else if !friendly && req.Target() == TargetEntity {
@@ -1408,7 +1393,7 @@ func useSkillHandler(
 		if debuff {
 			return castMonsterDebuff(ctx, sess, deps, characterID, req, castRow, now)
 		}
-		playerLink := pvp != nil && pvp.cos == nil && startsMonsterDebuff(castRow) && castRow.Lnks && castRow.Runs().Has("att") && pulsMs(castRow) > 0
+		playerLink := pvp != nil && pvp.cos == nil && startsMonsterDebuff(castRow) && castRow.Lnks && (scorn || castRow.Runs().Has("att") && pulsMs(castRow) > 0)
 		if isBuff || isGround || selfTarget || friendly || noCombat || zeroDmg || playerLink {
 			res := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID})
 			if selfTarget || friendly {
@@ -1447,6 +1432,9 @@ func useSkillHandler(
 				l.Lock()
 				done = startBuffOnLocked(hub, castRow, characterID, pvp.char, now) == startDone
 				l.Unlock()
+				if done && scorn {
+					spreadScorn(ctx, deps, characterID, pvp.owner, castRow, now)
+				}
 			} else if isBuff && copyLook {
 				done = startBuffWithLook(zoneOf(hub, characterID), castRow, characterID, characterID, now, outfit) != startFailed
 			} else if isBuff && friendly {

@@ -6,7 +6,7 @@ learn cost, the base attacks, and every chain link they reach -- 2,944 China, 3,
 (MEASURED). Counts are rows carrying the code at least once (statistics; no row is reproduced).
 Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows locally).
 
-## Mechanics through round 998
+## Mechanics through round 999
 
 | mechanic | codes (rows CH+EU) | before round 785 | now |
 |---|---|---|---|
@@ -134,7 +134,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `terd` | 12 | 0 | done: p9 debuff |
 | `hst2` | 0 | 11 | done (round 616) |
 | `mpi` | 11 | 0 | done: p4 |
-| `mcap` | 0 | 10 | open |
+| `mcap` | 0 | 10 | reject invalid targets before costs, corpse capture open |
 | `tb` | 0 | 10 | done (round 659) |
 | `abnb` | 0 | 9 | retaliatory stun including attacking growth pets |
 | `ca` | 0 | 9 | done (round 659) |
@@ -146,8 +146,8 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `thrd` | 9 | 0 | done: p11 debuff |
 | `rhru` | 0 | 8 | done: p170/171 |
 | `dcmp` | 0 | 7 | party mana discount before skill-specific reductions |
-| `hitm` | 0 | 7 | open |
-| `hntp` | 0 | 7 | open |
+| `hitm` | 0 | 7 | Scorn forces focus, including hostile area targets |
+| `hntp` | 0 | 7 | tracking link with range and visibility checks, map marker open |
 | `rmut` | 0 | 7 | kind 8 offer, timed resurrection buff and end limits |
 | `tel2` | 0 | 7 | done: Teleport |
 | `hwir` | 0 | 4 | weapon-dependent Berserk orb chance |

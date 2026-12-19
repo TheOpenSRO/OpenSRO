@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.758** and changes on `dev`, updated 2026-12-18.
+Client **v0.1.759** and changes on `dev`, updated 2026-12-18.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -147,7 +147,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Skill attacks | ✅ Supported | Chain attacks play through each hit. Normal incoming damage no longer cuts off your swing. |
 | Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
 | Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Plant a delayed bomb or keep dealing damage with a Warlock link. |
-| Imbues and passives | ✅ Supported | Add elemental damage with imbues and improve your stats with passives. |
+| Imbues and passives | ✅ Supported | Add elemental damage to weapon hits in PvE and PvP. Passives improve your stats. |
 | Passive skills | ✅ Supported | Boost range, damage, recovery and defenses as you learn new ranks. |
 | Heals | ✅ Supported | Heal one ally or a party, restore mana and keep heals ticking. Your weapon boosts recovery. |
 | Critical, block, evade | ✅ Supported | Players and monsters can land critical hits, block attacks and evade blows. |
@@ -172,7 +172,7 @@ Build a Chinese or European character with skill points.
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
 | Chinese masteries | ✅ Supported | Learn all seven masteries. Dash with Ghost Walk and click ahead to keep moving after the pause. Summon a Pacheon hawk or use Snow Shield to absorb damage with MP. |
-| European masteries | 🟡 Partial | Taunt enemies, share damage or dance to a Bard’s music. Clerics can chain heals and revive allies with temporary protection. Some pet interactions are still missing. |
+| European masteries | 🟡 Partial | Force enemies to target your Rogue with Scorn, share damage or chain heals. Rogue mask creation and some pet interactions are still missing. |
 | Skill tooltips | ✅ Supported | Retail blue tooltip window |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See cooldowns count down on your hotbars and in the skill window. |

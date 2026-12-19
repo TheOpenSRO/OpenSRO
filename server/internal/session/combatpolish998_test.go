@@ -24,6 +24,7 @@ func TestDivisionHeal998(t *testing.T) {
 	if _, err := w.parties.Form(party.Member{CharacterID: a}, party.Member{CharacterID: b}, 0); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { w.parties.Remove(a, 0) })
 	if err := w.chars.SetLeveling(ctx, b, 50, 0, 0, 100, 20); err != nil {
 		t.Fatal(err)
 	}

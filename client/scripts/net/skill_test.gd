@@ -175,7 +175,19 @@ func _test_decode_raise_result() -> void:
 	var fail := SkillNet.decode_raise_mastery_result(_build_raise_result("not enough skill points", 0, 0, 0))
 	_check(fail.error == "not enough skill points", "error round-trips")
 
+func _test_focus() -> void:
+	var data := PackedByteArray()
+	data.resize(41)
+	_check(SkillNet.decode_buff_start(data).focus_id == 0, "an ordinary start leaves selection alone")
+	data.resize(49)
+	data.encode_s64(41, 758)
+	var start := SkillNet.decode_buff_start(data)
+	_check(start.focus_id == 758 and start.disguise == null, "Scorn names the visible caster")
+	data[40] = SkillNet.OWNER_MONSTER
+	_check(SkillNet.decode_buff_start(data).focus_id == 0, "a monster buff cannot select a player")
+
 func _init() -> void:
+	_test_focus()
 	_test_encode_learn()
 	_test_encode_use()
 	_test_decode_learn_result_ok()

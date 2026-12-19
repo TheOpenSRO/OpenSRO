@@ -194,7 +194,7 @@ func dropTraceFor(characterID int64) {
 // tracer's 3 x 3 regions (FUN_00430ce0).
 func traceTargetValid(hub *world.Hub, tracer world.Entity, target int64) bool {
 	t, ok := hub.EntityByCharacterID(target)
-	if !ok || t.Life == world.LifeDead || !buffBooks.CanSee(tracer.CharacterID, target) {
+	if !ok || t.Life == world.LifeDead || !buffBooks.CanSee(tracer.CharacterID, target) || !canFocus(tracer.CharacterID, true, target, time.Now()) {
 		return false
 	}
 	a, _, _ := regionLocalOf(tracer.Zone, tracer.Pos)
@@ -291,7 +291,7 @@ func ActionHandler(hub *world.Hub) gateway.Handler {
 		// Round 940: a scoped rule refuses the trace where the tracer or the
 		// one traced stands (scopedrules940.go): the handler's {3, 0x4004},
 		// which the client shows nothing for, and a line.
-		if !buffBooks.CanSee(e.CharacterID, target) || refuseScopedTrace(ctx, sess, hub, e, target) {
+		if !canFocus(e.CharacterID, true, target, time.Now()) || !buffBooks.CanSee(e.CharacterID, target) || refuseScopedTrace(ctx, sess, hub, e, target) {
 			sendActionResult(sess, ActionResultError, 0, ActionErrRefused)
 			return nil
 		}

@@ -211,6 +211,7 @@ func TestR785AreaMultiHit(t *testing.T) {
 func TestR785Knockback(t *testing.T) {
 	w := startR785World(t)
 	p := w.spawn(10, 0, 100000)
+	defer forgetKnock(p)
 	before, _ := w.monsters.Get(p)
 	ar := w.cast(t, &UseSkillRequest{SkillID: r785Knock, TargetMonsterID: p})
 	h := ar.Action.Targets[0].Hits[0]

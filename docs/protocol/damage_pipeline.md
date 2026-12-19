@@ -169,25 +169,11 @@ See `docs/protocol/skill_fields.md`.
 `0x28c` is the one field still unnamed — `reqi` and `getv` are the codes the
 extractor cannot place, and one of them may own it.
 
-### What OpenSRO models of this
+### Scope
 
-**One.** `att` — its percentage, minimum and maximum — plus the mastery scale
-that multiplies the roll (stage 1). The other 36 are read by the engine and not
-by OpenSRO.
-
-That is a measurement of scope, not a defect list. Most of these have no source
-OpenSRO can reach: they are consumed as pointers into a Param stream this
-project reads only through the client's `skilldata_*.txt`, and
-`docs/protocol/skill_params.md` decodes the *meaning* of a subset. Recording the
-count matters because "OpenSRO implements the damage pipeline" and "OpenSRO
-implements one of the pipeline's 37 inputs" are very different claims, and until
-now nothing in this project could tell them apart.
-
-The ones worth wanting, because the pipeline pages already reference them:
-`pdmg` and `pdm2` (the physical damage params, stage 1's siblings), `da` (the
-conditional damage percentage, read ten times — more than any other field),
-`dtnt`/`tant`/`tnt2` (the target filters), and `lfst`, which selects the
-alternate damage formula `FUN_0040f750`.
+The table inventories reads from the original server. See
+[the skill census](skill_census.md) for implementation status by Param code.
+The following sections distinguish the weapon roll from the separate pure damage term.
 
 ## The constants
 
@@ -239,69 +225,37 @@ This is separate from the floor of 1 that `Combat_ResolveDamage` applies later
 (see `combat.MitigateDamage`) — that one catches a zero; this one reshapes the
 whole low end.
 
-## What this confirms that was already shipped
+## From weapon range to damage in OpenSRO (round 999)
 
-- **Stage 6 fixes the skill percentage's position**: after mitigation and after
-  the clamp at zero, which is exactly what `combat.ApplySkillPercent`'s comment
-  argues and what it implements.
-- **Stage 4** is `combat.MitigateDamage`, unchanged.
-- **Stage 13** is the berserk ×2, above.
+1. Add each end of the skill's `att` range to the corresponding weapon
+   value. Apply mastery to the two bounds before rolling each hit
+   (0x40db50, 0x40dc10, 0x40dce0 and 0x40dff0). Accuracy and parry
+   shift the centre of this roll. An imbue uses its own magical range.
+2. A block cancels the blow, including its imbue. Select physical or
+   magical defense. Creature rows supply two flat values and two
+   percentages (0x4c3730, params 5–8). Keep authored zeros. Only a
+   spawn without a row falls back to the old estimate.
+3. `combat.ResolveModifiedBlow` divides by the percentage factor, subtracts
+   flat defense, clamps at zero and applies the skill percentage. The
+   power factor includes the applicable close or ranged modifier,
+   unique target bonus, absorption and Berserk. Critical and level
+   advantage follow. Keep fractional defense through this calculation.
+4. At stage 15 use the attacking player's STR for physical damage or
+   INT for magical damage. With L equal to the highest level reached,
+   use (STR + 2L + 14) / (6 × (L + 7)) or INT / (4 × (L + 7)) respectively.
+   Cap at 1.2 (0x410a00, 0x410ab0 and 0x4ef470). A new level 1
+   character with 20 of each gets 0.75 physical and 0.625 magical.
+   Monsters and pets use a neutral factor.
+5. Test the low damage band after balance. Truncate the magical upper
+   endpoint. Apply final modifiers 178–181 after the band, including
+   Powerless and Dissociation. Resolve the imbue separately with magical
+   defenses and the original blow's distance class. Apply downed-target
+   bonuses separately before combining the two parts.
 
-## What is recovered but not wired
-
-Stages 2, 7, 8, 9, 10, 11, 12, 15 and 17. OpenSRO publishes no source for
-params 128/129, 178, 189 or 259, nor for `dara`, so most are unreachable rather
-than missing.
-
-**Stage 14 was already shipped** — `combat.LevelAdvantage`, with `FUN_0040fd60`
-read as `clamp((attackerLevel - defenderLevel) * 0.03, 0, 0.3)` and both
-constants cited. **Stage 16 is now shipped too**, as `combat.ApplyFloorBand`,
-wired into `combat.ResolveBlow` after the level term.
-
-**Stage 15** (the Str ratio) stays unwired, and the reason is now measured
-rather than procedural. Threading the Str through is trivial — it was done, it
-compiles, and it changes seven integration tests by exactly the predicted
-factor. The blocker is the INPUT.
-
-The ratio is calibrated against the engine's stat scale, and that scale is not
-readable: `GObjPC_InitStats` publishes `charData+0x74` into param 1, and that
-column comes from a table this project does not have (`_REFCHARGEN`). The one
-statement the binary does make about the scale is the ratio's own ceiling —
-solving `1.2 = (Str + 2L + 14) / (6*(L+7))` gives **Str = 5.2*L + 36.4**, the
-point past which more Str does nothing (`combat.StrForMaxRatio`).
-
-Against that, OpenSRO's stats are systematically low:
-
-| level | OpenSRO Str, all points invested | engine ceiling |
-|---|---|---|
-| 1 | 20 | 41.6 |
-| 20 | 96 | 140.4 |
-| 50 | 216 | 296.4 |
-
-So every OpenSRO character lands below 1.0 on a multiplier the engine designed
-to straddle 1. Wiring it would apply an exactly-recovered formula to a
-differently-scaled input and produce a flat ~25% damage cut that is an artifact
-of `character.StartingStr` — which is own design — rather than anything
-recovered. `combat.TestOpenSROStatScaleIsBelowTheEnginesCeiling` fails the day
-that stops being true, so the decision gets revisited deliberately instead of by
-drift.
-
-**Grounding `character.StartingStr` is the unblocker**, and the ledger already
-names where it lives: `_REFCHARGEN`.
-
-### OpenSRO's order against the engine's
-
-`combat.ResolveBlow` implements stages 4, 13, 14 and 16 and runs them in the
-engine's order: mitigate (4) -> critical/berserk (13) -> level gap (14) ->
-floor band (16). The skill percentage (stage 6) is applied by the caller, after
-mitigation, which is also where the engine puts it.
-
-One thing worth stating because it looks like a difference and is not: the
-engine folds berserk and critical into a **single** term at stage 13 —
-`t = attacker_p189 + 2.0`, then `t += t` on flag bit `0x2` — where OpenSRO
-applies two separate doublings. With param 189 at its default of 0 both give x2
-alone and x4 together, so the two agree.
-
+The same ordering applies to player targets. A monster hitting a ridden
+transport uses the transport's own defenses. Each monster hit receives
+its party or rank multiplier after area sharing. This covers ordinary
+weapon damage. Special damage records still have their own paths.
 
 ## A second level-difference term, in `Formulae.cpp` (2026-09-17)
 
@@ -449,19 +403,11 @@ read.
 
 ### Where the term applies
 
-The result is **added into `[ebp+0x20]`** (`58f522`, `58fbd1`), one of three
-accumulators on the damage record; the mitigated weapon blow lands in `+0x28`
-(physical) and `+0x24` (magical). So this scales the **skill's own flat damage
-contribution**, not the weapon blow — and it is not part of the mitigation
-chain at all.
-
-### Wired
-
-`combat.SkillLevelPenalty`, applied in `session.performAttack` to `damageBonus`
-— OpenSRO's name for exactly that half — before it joins the roll. The rate,
-the floor and the truncation (`__ftol2`, not rounding) are all from the
-disassembly; `TestSkillLevelPenaltyIsNotTheLevelAdvantage` fails if a later
-refactor collapses the two level terms into one.
+The separate damage accumulator at +0x20 receives the pure damage
+term (0x58f522, 0x58fbd1). `combat.SkillLevelPenalty` scales this
+`pdmg` contribution (+0x234) against monsters and players. The
+`att` range (+0x230) goes into the weapon bounds at stage 1. Earlier
+versions incorrectly penalized that range against higher-level targets.
 
 A consequence worth stating, since it is arithmetic on recovered constants
 rather than a further claim: `1 − 0.025·d` reaches the 10% floor at exactly
@@ -711,7 +657,7 @@ unless its bit is set), so a magical skill is mitigated by param 6 (magic defenc
 Value[1], the percentage, is stage 6 of either formula (`0x40e56e` / `0x40e8fd`): after the
 mitigation and its clamp, before the critical, the level term and the floor band. The critical
 roll needs the 0x4 bit (`0x58e80b`): a magical blow never crits. OpenSRO:
-`combat.ResolveSkillBlow` and `session.monsterStrike`; MEASURED numbers in WORLD_ISSUES
+`combat.ResolveModifiedBlow` and `session.monsterStrike`; MEASURED numbers in WORLD_ISSUES
 "Eight-hundred-and-seventy-fifth round".
 
 ## Round 880: the rank factor's operand, the blow count, the unrounded defence, the curse's cap

@@ -147,11 +147,11 @@ func cosStrikePlayerSide(ctx context.Context, cd combatDeps, o *cosObj, kind byt
 		}
 		return
 	}
-	h, err := cosBlowOnPlayerSide(ctx, cd, o, t)
-	if err != nil {
+	hits, err := cosBlowOnPlayerSide(ctx, cd, o, t)
+	if err != nil || len(hits) == 0 {
 		return
 	}
-	out := pvpApplyBy(ctx, cd, owner, o.uid, t, []pvpHit{h})
+	out := pvpApplyBy(ctx, cd, owner, o.uid, t, hits)
 	if cosTrace {
 		cosWorld.depsNow().logger.Info("cos: a pet struck a player-side target", "cos", o.uid, "kind", kind, "target", id,
 			"damage", out.total, "hp", out.hp, "died", out.died)
@@ -161,37 +161,25 @@ func cosStrikePlayerSide(ctx context.Context, cd combatDeps, o *cosObj, kind byt
 	}
 }
 
-// cosBlowOnPlayerSide resolves one blow of o on t.
-func cosBlowOnPlayerSide(ctx context.Context, cd combatDeps, o *cosObj, t pvpTarget) (pvpHit, error) {
-	cosWorld.mu.Lock()
-	row, hgp, level := o.row, o.rec.HGP, o.rec.Level
-	cosWorld.mu.Unlock()
-	lo, hi := 1, 1
-	var sk combat.MonsterSkill
-	if s, ok := cosAttack(row); ok {
-		lo, hi, sk = s.AttMin, s.AttMax, s
-	}
-	if hi < lo {
-		hi = lo
-	}
-	base := rollDamage(lo, hi)
-	if hgp < cos.HGPLow {
-		base /= 2
-	}
-	at := combat.AttackType(sk.AttType)
-	magical := sk.ID != 0 && at.IsMagical() && !at.IsPhysical()
-	crit := 0
-	if sk.ID == 0 || at.IsPhysical() {
-		crit = critWithSkill(row.Critical(), sk.CritAdd, sk.CritPct)
-	}
-	var def, block, defLevel int
+// cosBlowOnPlayerSide resolves each hit against a player or a COS.
+func cosBlowOnPlayerSide(ctx context.Context, cd combatDeps, o *cosObj, t pvpTarget) ([]pvpHit, error) {
+	pet := o.attackSnapshot()
+	at := combat.AttackType(pet.skill.AttType)
+	magical := !at.IsPhysical()
+	mods := combat.NeutralModifiers()
+	mods.Magical = magical
+	var parry float64
+	var block, defLevel int
+	var def float64
 	var defPct, critEvade float64
 	defID := t.char
 	if t.cos != nil {
 		cosWorld.mu.Lock()
-		r := t.cos.row
+		r := t.cos.combatStatsLocked()
 		cosWorld.mu.Unlock()
-		defLevel, def, defPct, block = r.Level, r.Defense(), float64(r.Level), r.Block()
+		armor := r.defenses.For(magical)
+		parry = r.parry
+		defLevel, def, defPct, block = r.level, armor.Flat, armor.Percent, r.block
 		critEvade = monsterEvasion
 		defID = int64(t.uid)
 	} else {
@@ -202,29 +190,22 @@ func cosBlowOnPlayerSide(ctx context.Context, cd combatDeps, o *cosObj, t pvpTar
 		}
 		var err error
 		if magical {
-			def, err = defenderMagArmor(ctx, t.char, intel, cd.eq, cd.items)
+			def, err = defenderMagicArmorExact(ctx, t.char, intel, cd.eq, cd.items)
 		} else {
-			def, err = defenderArmor(ctx, t.char, str, cd.eq, cd.items)
+			def, err = defenderArmorExact(ctx, t.char, str, cd.eq, cd.items)
 		}
 		if err != nil {
-			return pvpHit{}, err
+			return nil, err
 		}
 		defPct = playerMitigationPercent(ctx, t.char, cd.eq, cd.items, magical)
 		block = defenderBlock(ctx, t.char, cd.eq, cd.items, at)
 		critEvade = playerEvadeCrit(ctx, t.char, cd.eq)
 	}
-	blow := resolveBlow(base, defPct, def, combat.EvadedChance(crit, critEvade), combat.EvadedChance(block, monsterEvasion),
-		level, defLevel, int64(o.uid), defID)
-	h := pvpHit{magical: magical, critical: blow.Critical, blocked: blow.Blocked}
-	if !blow.Blocked {
-		dmg := blow.Damage
-		if t.cos == nil {
-			dmg = applyPlayerTakenFrom(t.char, magical, dmg, 1, at)
-		}
-		if dmg < 1 {
-			dmg = 1
-		}
-		h.damage = dmg
+	if t.cos == nil {
+		parry = playerEra(ctx, t.char, defLevel, cd.eq, cd.items)
+		mods.Power = playerAbsorption(t.char, magical, at)
+		mods.Final = statusFX.takenFactor(t.char)
 	}
-	return h, nil
+	return pet.strike(defLevel, parry, combat.Mitigation{Flat: def, Percent: defPct}, combat.EvadedChance(block, monsterEvasion), critEvade, defID, mods), nil
+
 }

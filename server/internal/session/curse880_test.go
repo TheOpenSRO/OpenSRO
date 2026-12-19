@@ -75,13 +75,13 @@ func TestDecayedBlowsMatchTheMeasuredOnes(t *testing.T) {
 			t.Fatal(err)
 		}
 		if tc.before > 0 {
-			if b := combat.ResolveSkillBlow(6969, tc.percent, pct, def, 0, 0, 104, 110, nil, nil); b.Damage != tc.before {
+			if b := combat.ResolveModifiedBlow(6969, tc.percent, pct, def, 0, 0, 104, 110, nil, nil, combat.NeutralModifiers()); b.Damage != tc.before {
 				t.Errorf("%s: the lowest blow %d, want the measured %d (defence %.2f)", tc.name, b.Damage, tc.before, def)
 			}
 		}
 		curse880(t, tc.id, "cspd", statuseffect.SlotDecay, 2000)
 		def, _ = defenderArmorExact(ctx, tc.id, 533, eq, items)
-		if b := combat.ResolveSkillBlow(6969, tc.percent, pct, def, 0, 0, 104, 110, nil, nil); tc.after > 0 && b.Damage != tc.after {
+		if b := combat.ResolveModifiedBlow(6969, tc.percent, pct, def, 0, 0, 104, 110, nil, nil, combat.NeutralModifiers()); tc.after > 0 && b.Damage != tc.after {
 			t.Errorf("%s: the lowest decayed blow %d, want the measured %d (defence left %.2f)", tc.name, b.Damage, tc.after, def)
 		}
 	}

@@ -81,7 +81,7 @@ type hatchData struct {
 func hatchDataOf(spec monsterSpec) *hatchData {
 	attack, gold := monsterStatsForLevel(spec.Level, spec.Rarity)
 	defense := spec.Defense
-	if defense < 1 {
+	if spec.Defenses == nil && defense < 1 {
 		defense = 1 + spec.Level/3
 	}
 	maxHP := spec.MaxHP

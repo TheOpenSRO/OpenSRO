@@ -502,10 +502,10 @@ func TestApplySkillPercentComesAfterMitigation(t *testing.T) {
 	const raw, flat, pct = 100, 20, 200
 
 	mitigated := MitigateDamage(raw, 0, flat)
-	correct := ApplySkillPercent(mitigated, pct)
+	correct := int(ApplySkillPercent(float64(mitigated), pct))
 
 	// The order this code used before 2026-09-15: scale first, mitigate after.
-	wrong := MitigateDamage(ApplySkillPercent(raw, pct), 0, flat)
+	wrong := MitigateDamage(int(ApplySkillPercent(raw, pct)), 0, flat)
 
 	if correct != 160 {
 		t.Errorf("mitigate-then-scale = %d, want 160", correct)
@@ -529,17 +529,20 @@ func TestApplySkillPercentComesAfterMitigation(t *testing.T) {
 func TestApplySkillPercentNeutralCases(t *testing.T) {
 	for _, pct := range []int{0, -2, 100} {
 		if got := ApplySkillPercent(57, pct); got != 57 {
-			t.Errorf("ApplySkillPercent(57, %d) = %d, want 57 unchanged", pct, got)
+			t.Errorf("ApplySkillPercent(57, %d) = %g, want 57 unchanged", pct, got)
 		}
 	}
 	// A sub-100 percentage really does reduce the blow -- the game's own basic
 	// swings are 60%.
 	if got := ApplySkillPercent(100, 60); got != 60 {
-		t.Errorf("a 60%% swing on a 100 blow = %d, want 60", got)
+		t.Errorf("a 60%% swing on a 100 blow = %g, want 60", got)
 	}
 	// It never rounds a real blow away to nothing.
-	if got := ApplySkillPercent(1, 1); got != 1 {
-		t.Errorf("ApplySkillPercent(1, 1) = %d, want the floor of 1", got)
+	if got := ApplySkillPercent(1, 1); got != 0.01 {
+		t.Errorf("premature rounding %g", got)
+	}
+	if got := ResolveModifiedBlow(1, 1, 0, 0, 0, 0, 1, 1, nil, nil, NeutralModifiers()).Damage; got != 1 {
+		t.Errorf("final damage = %d, want the floor of 1", got)
 	}
 }
 
@@ -854,12 +857,12 @@ func TestMasteryDamageScale(t *testing.T) {
 // multiply is unconditional once the attack descriptor exists, so zero makes
 // the mitigated blow zero, and Combat_ResolveDamage floors a computed zero at 1.
 func TestApplySkillPercentRealZeroIsTheFloor(t *testing.T) {
-	if got := ApplySkillPercent(500, SkillPercentZero); got != 1 {
-		t.Errorf("ApplySkillPercent(500, SkillPercentZero) = %d, want 1", got)
+	if got := ResolveModifiedBlow(500, SkillPercentZero, 0, 0, 0, 0, 1, 1, nil, nil, NeutralModifiers()).Damage; got != 1 {
+		t.Errorf("final damage for a zero percentage = %d, want 1", got)
 	}
 	// 0 still means "this blow carries no skill percentage" -- a plain attack.
 	if got := ApplySkillPercent(500, 0); got != 500 {
-		t.Errorf("ApplySkillPercent(500, 0) = %d, want 500 unchanged", got)
+		t.Errorf("ApplySkillPercent(500, 0) = %g, want 500 unchanged", got)
 	}
 	if SkillPercentZero >= 0 {
 		t.Error("SkillPercentZero must be negative: the engine reads the field unsigned, so no real percentage can collide with it")

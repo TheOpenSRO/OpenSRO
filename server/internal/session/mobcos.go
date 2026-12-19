@@ -132,32 +132,13 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) bool {
 	cosWorld.mu.Lock()
 	owner := o.owner
 	dead := o.dead || o.rec.HP <= 0
-	row := o.row
+	row := o.combatStatsLocked()
 	cosWorld.mu.Unlock()
 	if dead {
 		a.tracef("ai: monster %d swing at COS %d dropped: it is dead", id, job.target)
 		return false
 	}
-	swung := job.m
-	if job.skill.ID != 0 {
-		swung.AttackMin, swung.AttackMax = job.skill.AttMin, job.skill.AttMax
-	}
-	var out monsterStrikeOutcome
-	if swung.AttackMax > 0 || swung.Attack > 0 {
-		raw := job.m.Attack
-		if swung.AttackMax > 0 {
-			// Round 894: the COS's own parry rate, its row's col 75
-			// (cosParryRate) -- this passed MonsterRate(level) as an
-			// armour term, an era of 3L + 35.
-			raw = monsterBlow(swung, row.Level, cosParryRate(row))
-		}
-		blow := resolveBlow(raw, float64(row.Level), row.Defense(), monsterCritChance(job.m, job.skill, monsterEvasion),
-			row.Block(), job.m.Level, row.Level, job.m.ID, job.target)
-		out.critical, out.blocked = blow.Critical, blow.Blocked
-		if !blow.Blocked {
-			out.damage = scaleMonsterHit(max(1, blow.Damage), statusFX.monsterDealtFactor(job.m.ID))
-		}
-	}
+	out := monsterBlowOnCOS(job.m, job.skill, row, job.target, 100)
 	if out.damage > 0 {
 		// No killing player: a transport's goods drop unowned (s:0x4c3f60).
 		cosTakeDamageBy(o, out.damage, 0)
@@ -180,4 +161,31 @@ func (a *monsterAI) runCOSStrike(id int64, job strikeJob) bool {
 	a.emit(monsterPush{subject: owner, zone: job.m.Zone, cell: combat.CellOf(job.m.Zone, job.m.X, job.m.Z), id: id,
 		packet: &proto.Packet{Opcode: OpMonsterAttacked, Data: msg.Encode()}}, nil)
 	return true
+}
+
+// COS use the same stat publisher as monsters (slot 346, 0x4c3730).
+func monsterBlowOnCOS(m combat.Monster, sk combat.MonsterSkill, row cosCombatStats, target int64, share int) monsterStrikeOutcome {
+	var out monsterStrikeOutcome
+	if sk.ID != 0 {
+		if sk.AttMax <= 0 {
+			return out
+		} // A status-only cast cannot borrow the normal attack.
+		m.AttackMin, m.AttackMax = sk.AttMin, sk.AttMax
+	}
+	if m.AttackMax <= 0 && m.Attack <= 0 {
+		return out
+	}
+	roll := func() int {
+		if m.AttackMax <= 0 {
+			return m.Attack
+		}
+		return monsterBlow(m, row.level, row.parry)
+	}
+	armor := row.defenses.For(sk.ID != 0 && !combat.AttackType(sk.AttType).IsPhysical())
+	mods := combat.NeutralModifiers()
+	mods.Magical = sk.ID != 0 && !combat.AttackType(sk.AttType).IsPhysical()
+	mods.Final = statusFX.monsterDealtFactor(m.ID)
+	sum := out.monsterHits(m, sk, target, row.level, roll(), roll, armor, monsterCritChance(m, sk, monsterEvasion), combat.EvadedChance(row.block, monsterEvasion), mods, share)
+	out.damage = sum.Damage
+	return out
 }

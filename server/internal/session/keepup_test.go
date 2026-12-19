@@ -180,11 +180,11 @@ func TestOneClickKeepsAttackingUntilTheMonsterDies(t *testing.T) {
 	skills := skill.NewMemStore()
 	hub := world.NewHub()
 	monsters := combat.NewHub()
-	// 30 - 10 = 20 a hit; 60 HP is three hits. Attack 0 still counterattacks
+	// (30 - 10) x 0.75 = 15 a hit. 45 HP is three hits. Attack 0 still counterattacks
 	// for 1 (MitigateDamage's floor) after each swing the monster survives;
 	// nothing here asserts on the player's HP.
-	monster := monsters.Spawn("jangan", "Mangyang", 0, 0, 0, 60, 10, 0, 0)
-	spare := monsters.Spawn("jangan", "Mangyang", 3, 0, 0, 60, 10, 0, 0)
+	monster := monsters.Spawn("jangan", "Mangyang", 0, 0, 0, 45, 10, 0, 0)
+	spare := monsters.Spawn("jangan", "Mangyang", 3, 0, 0, 45, 10, 0, 0)
 
 	handle := gateway.Chain(
 		LoginHandler(accounts),
@@ -245,8 +245,8 @@ func TestOneClickKeepsAttackingUntilTheMonsterDies(t *testing.T) {
 		results = append(results, ar)
 	}
 	for i, ar := range results {
-		if ar.MonsterDamage != 20 || ar.MonsterRemainingHP != int32(60-20*(i+1)) {
-			t.Fatalf("swing %d: got %+v; want 20 damage leaving %d", i+1, ar, 60-20*(i+1))
+		if ar.MonsterDamage != 15 || ar.MonsterRemainingHP != int32(45-15*(i+1)) {
+			t.Fatalf("swing %d: got %+v; want 15 damage leaving %d", i+1, ar, 45-15*(i+1))
 		}
 	}
 	if !results[2].MonsterDied {
@@ -272,13 +272,13 @@ func TestOneClickKeepsAttackingUntilTheMonsterDies(t *testing.T) {
 	// the run before its first repeat, so only the click's own result arrives.
 	time.Sleep(80 * time.Millisecond)
 	write(OpAttack, (&AttackRequest{CharacterName: "Aria", TargetMonsterID: spare.ID}).Encode())
-	if ar := readAttackResult(); ar.Error != "" || ar.MonsterRemainingHP != 40 {
+	if ar := readAttackResult(); ar.Error != "" || ar.MonsterRemainingHP != 30 {
 		t.Fatalf("spare's first hit: %+v", ar)
 	}
 	write(OpMove, (&MoveRequest{X: 1, Y: 0, Z: 0}).Encode())
 	time.Sleep(250 * time.Millisecond)
-	if m, ok := monsters.Get(spare.ID); !ok || m.HP != 40 {
-		t.Fatalf("the spare took repeats after the move: HP %d (ok=%v), want 40", m.HP, ok)
+	if m, ok := monsters.Get(spare.ID); !ok || m.HP != 30 {
+		t.Fatalf("the spare took repeats after the move: HP %d (ok=%v), want 30", m.HP, ok)
 	}
 	if _, ok := keepUp.Target(c.ID); ok {
 		t.Fatal("a move should have cancelled the keep-up")
@@ -433,7 +433,7 @@ func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 	// One monster per case, so a stray swing shows on the monster it hit.
 	chainedTarget := monsters.Spawn("jangan", "Mangyang", 0, 0, 0, 1000, 10, 0, 0)
 	zeroTarget := monsters.Spawn("jangan", "Mangyang", 1, 0, 0, 1000, 10, 0, 0)
-	target := monsters.Spawn("jangan", "Mangyang", 2, 0, 0, 60, 10, 0, 0)
+	target := monsters.Spawn("jangan", "Mangyang", 2, 0, 0, 45, 10, 0, 0)
 
 	handle := gateway.Chain(
 		LoginHandler(accounts),
@@ -511,10 +511,10 @@ func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 
 	// REFUSAL 1: a row with a non-zero Basic_ChainCode resolves its own blow
 	// and does not hand off.
-	if ar := cast(51, chainedTarget.ID); ar.MonsterDamage != 20 || ar.MonsterRemainingHP != 980 {
-		t.Fatalf("BasicChainCode 52 cast: %+v; want 20 damage leaving 980", ar)
+	if ar := cast(51, chainedTarget.ID); ar.MonsterDamage != 15 || ar.MonsterRemainingHP != 985 {
+		t.Fatalf("BasicChainCode 52 cast: %+v; want 15 damage leaving 985", ar)
 	}
-	noHandOff("a row with BasicChainCode 52", chained, chainedTarget.ID, 980)
+	noHandOff("a row with BasicChainCode 52", chained, chainedTarget.ID, 985)
 
 	// REFUSAL 2: a ZeroDamage row resolves no blow and does not hand off.
 	if ar := cast(53, zeroTarget.ID); ar.MonsterDamage != 0 {
@@ -528,8 +528,8 @@ func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 
 	// THE HAND-OFF: the cast hits once, then plain swings follow on their own.
 	sent := time.Now()
-	if ar := cast(50, target.ID); ar.MonsterDamage != 20 || ar.MonsterRemainingHP != 40 {
-		t.Fatalf("hand-off cast: %+v; want 20 damage leaving 40", ar)
+	if ar := cast(50, target.ID); ar.MonsterDamage != 15 || ar.MonsterRemainingHP != 30 {
+		t.Fatalf("hand-off cast: %+v; want 15 damage leaving 30", ar)
 	}
 	first := resultFor(target.ID, "a plain swing after the type-1 cast (no hand-off?)")
 	// 100 + 100 + 100: PreparingTime counts, so a wait of CastingTime +
@@ -537,12 +537,12 @@ func TestSkillCastHandsOffToPlainSwings(t *testing.T) {
 	if waited, want := time.Since(sent), 300*time.Millisecond; waited < want {
 		t.Errorf("the first plain swing came %v after the cast; want at least PreparingTime + CastingTime + ActionDuration = %v", waited, want)
 	}
-	if first.Error != "" || first.MonsterDamage != 20 || first.MonsterRemainingHP != 20 {
-		t.Fatalf("first handed-off swing: %+v; want 20 damage leaving 20", first)
+	if first.Error != "" || first.MonsterDamage != 15 || first.MonsterRemainingHP != 15 {
+		t.Fatalf("first handed-off swing: %+v; want 15 damage leaving 15", first)
 	}
 	second := resultFor(target.ID, "the second handed-off swing")
-	if second.Error != "" || second.MonsterDamage != 20 || !second.MonsterDied {
-		t.Fatalf("second handed-off swing: %+v; want 20 damage, killing", second)
+	if second.Error != "" || second.MonsterDamage != 15 || !second.MonsterDied {
+		t.Fatalf("second handed-off swing: %+v; want 15 damage, killing", second)
 	}
 	// The run ended with the kill, as the plain keep-up's does.
 	deadline := time.Now().Add(time.Second)

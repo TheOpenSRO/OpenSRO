@@ -174,8 +174,8 @@ func plainSwingResults(t *testing.T, ref itemsAndSkills, eq fixedEquipment, mons
 // TestPlainOpAttackDealsTheBaseSkillsShare: through the real stack, a sword's
 // plain swing is SKILL_CH_SWORD_BASE_01 -- two hits of 60% of the mitigated
 // blow. The weapon rolls 30 (TestMain pins the roll to its maximum), the
-// monster's defence takes 10, and each hit is 60% of 20 = 12: 24 a swing,
-// where the skill-less swing before round 505 dealt 20.
+// monster takes off 10, and each hit deals 20 x 0.60 x 0.75 = 9,
+// including the starting character’s physical balance.
 func TestPlainOpAttackDealsTheBaseSkillsShare(t *testing.T) {
 	items := map[int64]*refdata.Item{100: {ID: 100, TypeID4: combat.WeaponCHSword, PhysAttackMax: 30, Range: 6}}
 	sword := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: 50}}}
@@ -184,35 +184,35 @@ func TestPlainOpAttackDealsTheBaseSkillsShare(t *testing.T) {
 	ref := itemsAndSkills{items: items, skills: map[int64]*refdata.Skill{
 		2: {ID: 2, ReuseDelayMs: 60000, AttackPercent: 60, HitCount: 2, AttackType: 5},
 	}}
-	if got := plainSwingResults(t, ref, sword, 1000, 10, 1)[0]; got.MonsterDamage != 24 {
-		t.Errorf("sword swing dealt %d; want 24 (2 hits x 60%% of 30-10)", got.MonsterDamage)
+	if got := plainSwingResults(t, ref, sword, 1000, 10, 1)[0]; got.MonsterDamage != 18 {
+		t.Errorf("sword swing dealt %d; want 18 (2 hits x 60%% of 30-10)", got.MonsterDamage)
 	}
 
-	// The keep-up's repeats are the same swing: at a 60 ms re-use a 48 HP
-	// monster dies to exactly two swings of 24.
+	// The keep-up's repeats are the same swing: at a 60 ms re-use a 36 HP
+	// monster dies to exactly two swings of 18.
 	ref.skills = map[int64]*refdata.Skill{
 		2: {ID: 2, ReuseDelayMs: 60, AttackPercent: 60, HitCount: 2, AttackType: 5},
 	}
-	res := plainSwingResults(t, ref, sword, 48, 10, 2)
-	if res[0].MonsterDamage != 24 || res[0].MonsterRemainingHP != 24 || res[0].MonsterDied {
-		t.Errorf("first swing: %+v; want 24 leaving 24", res[0])
+	res := plainSwingResults(t, ref, sword, 36, 10, 2)
+	if res[0].MonsterDamage != 18 || res[0].MonsterRemainingHP != 18 || res[0].MonsterDied {
+		t.Errorf("first swing: %+v; want 18 leaving 18", res[0])
 	}
-	if res[1].MonsterDamage != 24 || !res[1].MonsterDied {
-		t.Errorf("the keep-up's repeat: %+v; want the same 24, killing", res[1])
+	if res[1].MonsterDamage != 18 || !res[1].MonsterDied {
+		t.Errorf("the keep-up's repeat: %+v; want the same 18, killing", res[1])
 	}
 
-	// CONTROL: a base row with no `att` deals the plain 30 - 10 = 20, not
-	// 20 plus a disclosed per-level bonus.
+	// CONTROL: a base row with no `att` deals the plain (30 - 10) x 0.75 = 15, not
+	// 15 plus a disclosed per-level bonus.
 	ref.skills = map[int64]*refdata.Skill{2: {ID: 2, ReuseDelayMs: 60000, BasicLevel: 3}}
-	if got := plainSwingResults(t, ref, sword, 1000, 10, 1)[0]; got.MonsterDamage != 20 {
-		t.Errorf("row with no att dealt %d; want the plain 20", got.MonsterDamage)
+	if got := plainSwingResults(t, ref, sword, 1000, 10, 1)[0]; got.MonsterDamage != 15 {
+		t.Errorf("row with no att dealt %d; want the plain 15", got.MonsterDamage)
 	}
 }
 
 // TestPlainStaffSwingReadsTheMagicalColumns: a staff's base attack is
 // magical (SKILL_EU_STAFF_BASE_01, att type 10), so its plain swing reads the
 // weapon's MAGICAL damage columns and scales by 180%. The weapon here carries
-// both halves so the choice shows: the magical 50 - 10 = 40, at 180% = 72;
+// both halves so the choice shows: the magical 50 - 10 = 40, at 180% and 62.5% balance = 45;
 // the physical 30 would give 20 (the skill-less swing before round 505) or 36.
 func TestPlainStaffSwingReadsTheMagicalColumns(t *testing.T) {
 	items := map[int64]*refdata.Item{200: {ID: 200, TypeID4: combat.WeaponEUTStaff, PhysAttackMax: 30, MagAttackMax: 50, Range: 6}}
@@ -220,7 +220,7 @@ func TestPlainStaffSwingReadsTheMagicalColumns(t *testing.T) {
 	ref := itemsAndSkills{items: items, skills: map[int64]*refdata.Skill{
 		9944: {ID: 9944, ReuseDelayMs: 60000, AttackPercent: 180, HitCount: 1, AttackType: 10},
 	}}
-	if got := plainSwingResults(t, ref, staff, 1000, 10, 1)[0]; got.MonsterDamage != 72 {
-		t.Errorf("staff swing dealt %d; want 72 (180%% of the magical 50-10)", got.MonsterDamage)
+	if got := plainSwingResults(t, ref, staff, 1000, 10, 1)[0]; got.MonsterDamage != 45 {
+		t.Errorf("staff swing dealt %d; want 45 ((50 - 10) x 1.8 x 0.625)", got.MonsterDamage)
 	}
 }

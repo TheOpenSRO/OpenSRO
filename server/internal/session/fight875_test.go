@@ -55,7 +55,7 @@ func TestFight875DefenderSide(t *testing.T) {
 	// of its range: (8038 / 2.198 - 3182.49) x 1.52 = 721.6 -- MEASURED hits
 	// on this defender ran 572..688 (the centre-biased roll keeps most blows
 	// low). The engine carries the defence unrounded; this carries 3182.
-	b := combat.ResolveSkillBlow(8038, 152, pct, float64(phy), 0, 0, 104, 110, nil, nil)
+	b := combat.ResolveModifiedBlow(8038, 152, pct, float64(phy), 0, 0, 104, 110, nil, nil, combat.NeutralModifiers())
 	if b.Damage < 700 || b.Damage > 723 {
 		t.Errorf("the top 152 %% blow %d, want about 722", b.Damage)
 	}

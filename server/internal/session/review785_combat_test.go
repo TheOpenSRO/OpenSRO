@@ -162,21 +162,21 @@ func TestReview785PlainSwingReadsTheMonstersDebuffs(t *testing.T) {
 	ref := itemsAndSkills{items: items, skills: map[int64]*refdata.Skill{
 		2: {ID: 2, ReuseDelayMs: 60000, AttackPercent: 60, HitCount: 2, AttackType: 5},
 	}}
-	if got := reviewSwing(t, ref, sword, 1000, 10, nil); got.MonsterDamage != 24 {
-		t.Fatalf("control: %d, want 24", got.MonsterDamage)
+	if got := reviewSwing(t, ref, sword, 1000, 10, nil); got.MonsterDamage != 18 {
+		t.Fatalf("control: %d, want 18", got.MonsterDamage)
 	}
 	var debuffed int64
 	got := reviewSwing(t, ref, sword, 1000, 10, func(id int64) {
 		debuffed = id
-		spec := buff.Spec{SkillID: 990001, GroupID: 990001, CasterID: 4242, DuraMs: 60000,
+		spec := buff.Spec{SkillID: 990001, GroupID: 990001, CasterID: 4182, DuraMs: 60000,
 			Stats: []buff.Contribution{{Param: buff.ParamPhysDefFlat, Slot: skillparam.SlotBase, Value: -10}}}
 		if _, _, r, _ := monsterBooks.Start(id, spec, time.Now()); r != buff.NotRefused {
 			t.Fatalf("debuff refused: %v", r)
 		}
 	})
 	defer monsterBooks.EndAll(debuffed)
-	if got.MonsterDamage != 36 {
-		t.Fatalf("swing at a monster with no defence left: %d, want 36 (the debuff read)", got.MonsterDamage)
+	if got.MonsterDamage != 26 {
+		t.Fatalf("swing at a monster with no defence left: %d, want 26 (the debuff read)", got.MonsterDamage)
 	}
 	if got.Action == nil || len(got.Action.Targets) != 1 || len(got.Action.Targets[0].Hits) != 2 {
 		t.Fatalf("the swing's block %+v, want one target with two hits", got.Action)

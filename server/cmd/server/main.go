@@ -87,10 +87,11 @@ type monsterSpec struct {
 	// retail table 2026-09-19 for the roster; a spec without one cannot take
 	// real placements from -npcpos-csv and keeps its anchor.
 	RefObjID int64
-	Level    int // real level, from the client's characterdata (_RefObjChar col 57)
-	Rarity   int // real rank, from characterdata (_RefObjChar col 15); 0 = normal
-	MaxHP    int // real max HP, from characterdata (_RefObjChar col 59) -- see below
-	Defense  int // real flat absorption, from characterdata col 71 -- see below
+	Level    int              // real level, from the client's characterdata (_RefObjChar col 57)
+	Rarity   int              // real rank, from characterdata (_RefObjChar col 15); 0 = normal
+	MaxHP    int              // real max HP, from characterdata (_RefObjChar col 59) -- see below
+	Defense  int              // legacy physical defense for the built-in roster
+	Defenses *combat.Defenses // full values when a species table is loaded
 	// BCRadius is the species' collision radius, characterdata col 50, read
 	// from the retail table 2026-09-19 (round 247): Mangyang/Bigeye/Water
 	// Ghost 6, Gyo/Stone Ghost 10, Yeoha 11, Tomb Stone/Earth Ghost 4. It is
@@ -340,17 +341,8 @@ func rosterInstances(spec monsterSpec, logger *slog.Logger) []monsterSpec {
 // fights. (An older version of this comment said attack and gold "have no
 // identified real table"; they do, see combat.Monster.) MaxHP left in
 // 2026-09-14 (real, characterdata col 59) and DEFENCE left in 2026-09-15 --
-// both halves of it are real now:
-//
-//   - the flat absorption is characterdata col 71 (monsterSpec.Defense), and
-//   - the percentage reduction is col 73, which is the monster's own level
-//     (combat.Monster.DefensePercent).
-//
-// Those are the two terms of the game's own mitigation,
-// `damage / (1 + pct/100) - flat`, read straight out of
-// Formula_MitigatePhysicalDamage: it fetches param 5 (the flat) and param 7
-// (the percentage), and GObjMob_PublishStats publishes cols 71 and 73 into
-// exactly those two params.
+// a table-backed spawn uses all four defense columns. The small built-in
+// roster retains a shared flat value and level percentage without a table.
 //
 // The curve itself stays disclosed own design, as a fallback. Exp per kill is
 // real (leveldata col 5); SP still comes from combat.SPFor.
@@ -648,7 +640,7 @@ func combatSpeciesOf(spec monsterSpec) combat.Species {
 	if bc == 0 {
 		bc = combat.PlayerBCRadius
 	}
-	return combat.Species{Name: spec.Name, CodeName: spec.CodeName, RefObjID: spec.RefObjID, Level: spec.Level, Rarity: spec.Rarity, BCRadius: bc, AttackReuseMs: spec.AttackReuseMs, AttackRange: spec.AttackRange,
+	return combat.Species{Defenses: spec.Defenses, Name: spec.Name, CodeName: spec.CodeName, RefObjID: spec.RefObjID, Level: spec.Level, Rarity: spec.Rarity, BCRadius: bc, AttackReuseMs: spec.AttackReuseMs, AttackRange: spec.AttackRange,
 		AttackMin: spec.AttackMin, AttackMax: spec.AttackMax, Skills: spec.Skills,
 		GoldMin: spec.GoldMin, GoldMax: spec.GoldMax, Critical: spec.Critical, Block: spec.Block,
 		HitRate: spec.HitRate, ParryRate: spec.ParryRate,

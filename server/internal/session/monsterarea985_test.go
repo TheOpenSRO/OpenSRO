@@ -45,6 +45,8 @@ func areaPlayer(t *testing.T, f *battleFixture, name, zone string, x float64) in
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Like a normal world entry, seed the new character's combat stats.
+	c.CacheBaseStats()
 	sess := gateway.NewRemoteSession(uint64(210000+c.ID), &honorSink{}, nil)
 	f.hub.Enter(sess, c.ID, name, 1, zone, world.Position{X: x})
 	return c.ID

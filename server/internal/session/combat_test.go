@@ -222,9 +222,9 @@ func TestCombatFullFlow(t *testing.T) {
 
 	hub := world.NewHub()
 	monsters := combat.NewHub()
-	// 30 attack - 10 defense = 20 net damage/hit; 40 HP dies in 2 hits.
+	// (30 attack - 10 defense) x 75% physical balance = 15 per hit.
 	// Monster hits back for 15 whenever it survives a hit.
-	monster := monsters.Spawn("jangan", "Mangyang", 0, 0, 0, 40, 10, 15, 500)
+	monster := monsters.Spawn("jangan", "Mangyang", 0, 0, 0, 30, 10, 15, 500)
 
 	quests, err := quest.OpenSQLStore(inventoryTestDSN())
 	if err != nil {
@@ -264,21 +264,20 @@ func TestCombatFullFlow(t *testing.T) {
 		t.Fatalf("enter world failed: err=%v result=%+v", err, ewr)
 	}
 
-	// First hit: monster 40 -> 20 HP, survives, so it counterattacks for 15
-	// (player 100 -> 85 HP).
+	// First hit leaves 15 HP. The survivor counters once.
 	resp = send(OpAttack, (&AttackRequest{CharacterName: "Aria", TargetMonsterID: monster.ID}).Encode())
 	ar, err := DecodeAttackResult(resp.Data)
 	if err != nil {
 		t.Fatalf("DecodeAttackResult: %v", err)
 	}
-	if ar.Error != "" || ar.MonsterDamage != 20 || ar.MonsterRemainingHP != 20 || ar.MonsterDied {
-		t.Fatalf("first hit (monster side): got %+v, want damage=20 remaining=20 died=false", ar)
+	if ar.Error != "" || ar.MonsterDamage != 15 || ar.MonsterRemainingHP != 15 || ar.MonsterDied {
+		t.Fatalf("first hit (monster side): got %+v, want damage=15 remaining=15 died=false", ar)
 	}
 	if ar.PlayerDamageTaken != nakedBlow || ar.PlayerHP != int32(character.StartingMaxHP)-nakedBlow || ar.PlayerDied {
 		t.Fatalf("first hit (player side): got %+v, want damageTaken=%d hp=%d died=false", ar, nakedBlow, character.StartingMaxHP-nakedBlow)
 	}
 
-	// Second hit: monster 20 -> 0 HP, dies -- no counterattack, gold reward
+	// Second hit: monster 15 -> 0 HP, dies -- no counterattack, gold reward
 	// granted, player HP unchanged from before.
 	resp = send(OpAttack, (&AttackRequest{CharacterName: "Aria", TargetMonsterID: monster.ID}).Encode())
 	ar, err = DecodeAttackResult(resp.Data)
@@ -725,12 +724,8 @@ func TestMonsterListFlow(t *testing.T) {
 //
 // Level 11 monster against the level-1 starting character:
 //
-//	player's blow  30 attack, mitigated by the monster's own level as the
-//	               percentage (11) and its flat 10: round(30/1.11) - 10 = 17,
-//	               and NO level bonus, because the player is out-levelled.
-//	counterattack  15 flat, no armour, and the monster DOES out-level the
-//	               player -- by 10, which is exactly the cap: 15 * 1.30 = 19.5,
-//	               rounded to 20.
+// Player damage truncates (30 / 1.11 - 10) x 0.75 to 12.
+// The monster has a ten-level lead and counters for trunc((15 - 3.8) x 1.3).
 func TestLevelAdvantageAppliedInCombat(t *testing.T) {
 	ctx := context.Background()
 	accounts := account.NewMemStore()
@@ -815,8 +810,8 @@ func TestLevelAdvantageAppliedInCombat(t *testing.T) {
 	if ar.Error != "" {
 		t.Fatalf("attack refused: %s", ar.Error)
 	}
-	if ar.MonsterDamage != 17 {
-		t.Errorf("player's blow = %d, want 17 (out-levelled, so no bonus)", ar.MonsterDamage)
+	if ar.MonsterDamage != 12 {
+		t.Errorf("player's blow = %d, want 12 (75%% balance and no level bonus)", ar.MonsterDamage)
 	}
 	// Round 875: truncated as the engine truncates the finished blow; round
 	// 880: (15 - the naked 3.8) x 1.30 = 14.56.
@@ -1195,9 +1190,8 @@ func TestPlayerCriticalAppliedInCombat(t *testing.T) {
 	if !ar.PlayerCritical {
 		t.Fatalf("a weapon Critical of 100 must always crit, got %+v", ar)
 	}
-	if ar.MonsterDamage != 30*combat.CriticalMultiplier {
-		t.Errorf("blow = %d, want %d (30 doubled by the critical)",
-			ar.MonsterDamage, 30*combat.CriticalMultiplier)
+	if ar.MonsterDamage != 45 {
+		t.Errorf("blow = %d, want 45 (30 x critical x 75%% balance)", ar.MonsterDamage)
 	}
 }
 

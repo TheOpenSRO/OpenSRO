@@ -22,15 +22,12 @@ func transformActive(id int64) bool {
 	return false
 }
 
-func transformParams(row *refdata.Skill) (kind, limit int) {
-	if row == nil || !row.HasParams() {
-		return 0, 0
+func transformParams(row *refdata.Skill) (kind, limit int, capture bool) {
+	r := row.Runs()
+	if v, ok := r.Values("msch"); ok && len(v) >= 2 {
+		kind, limit = int(v[0]), int(v[1])
 	}
-	v, ok := row.Runs().Values("msch")
-	if ok && len(v) >= 2 {
-		return int(v[0]), int(v[1])
-	}
-	return 0, 0
+	return kind, limit, r.Has("mcap")
 }
 
 // READ s:0x58cc70, s:0x58ded4: the copy checks the target's level,

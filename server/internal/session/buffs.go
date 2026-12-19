@@ -156,6 +156,8 @@ const (
 
 // BuffStart is the OpBuffStart payload.
 type BuffStart struct {
+	// Optional i64 suffix on a newly forced target's own packet.
+	FocusID int64
 	// Optional suffix after OwnerKind. Unnamed EntitySnapshot.EncodeEntered
 	// with only a visual model, scale, gender, worn slots and pluses.
 	Disguise    string
@@ -175,7 +177,11 @@ func (r *BuffStart) Encode() []byte {
 	out = append(out, encodeInt64(r.DurationMs)...)
 	out = append(out, encodeInt64(r.RemainingMs)...)
 	out = binary.LittleEndian.AppendUint32(out, r.RunSpeed)
-	return append(append(out, r.OwnerKind), r.Disguise...)
+	out = append(out, r.OwnerKind)
+	if r.FocusID > 0 && r.OwnerKind == OwnerCharacter {
+		return append(out, encodeInt64(r.FocusID)...)
+	}
+	return append(out, r.Disguise...)
 }
 
 func DecodeBuffStart(data []byte) (*BuffStart, error) {
@@ -188,7 +194,13 @@ func DecodeBuffStart(data []byte) (*BuffStart, error) {
 		kind = data[40]
 	}
 	var disguise string
-	if len(data) > 41 {
+	var focus int64
+	if len(data) == 49 && kind == OwnerCharacter {
+		focus = int64(le.Uint64(data[41:]))
+		if focus <= 0 {
+			return nil, fmt.Errorf("session: invalid focus")
+		}
+	} else if len(data) > 41 {
 		snap, err := DecodeEntityEntered(data[41:])
 		if err != nil || !snap.HasModel || snap.CharacterID != 0 || snap.Name != "" || kind != OwnerCharacter {
 			return nil, fmt.Errorf("session: invalid disguise")
@@ -196,7 +208,7 @@ func DecodeBuffStart(data []byte) (*BuffStart, error) {
 		disguise = string(data[41:])
 	}
 	return &BuffStart{
-		Disguise:    disguise,
+		FocusID: focus, Disguise: disguise,
 		OwnerKind:   kind,
 		OwnerID:     int64(le.Uint64(data[0:])),
 		SkillID:     int64(le.Uint64(data[8:])),
@@ -349,6 +361,10 @@ func buffSpec(ref *refdata.Skill, casterID int64) buff.Spec {
 	// block; an export before the Params column carries none.
 	if ref.HasParams() {
 		runs := ref.Runs()
+		s.Scorn = runs.Has("hitm")
+		if s.Scorn || runs.Has("hntp") {
+			s.RogueRange = int(runs.Value("lnks", 1))
+		}
 		if runs.Has("dgmp") || runs.Has("dmgr") || runs.Has("lkdd") || runs.Has("lkdr") || runs.Has("abnb") {
 			s.OnHit |= buff.Incoming
 		}
@@ -404,6 +420,12 @@ func zoneOf(hub *world.Hub, characterID int64) []world.Entity {
 // (playerview.go, sendIfKnown -- so a buff or a cast never reaches a client
 // before the spawn that would carry it, nor after the despawn).
 func sendAboutOwner(to []world.Entity, owner int64, op uint16, data []byte) {
+	sendAboutOwnerWithFocus(to, owner, op, data, 0)
+}
+
+// READ 0x59af00 includes ctx+0x28 for hitm. OURS: only the forced
+// player gets the ID, while that player holds the caster's body.
+func sendAboutOwnerWithFocus(to []world.Entity, owner int64, op uint16, data []byte, focus int64) {
 	f, err := gateway.NewFrame(&proto.Packet{Opcode: op, Data: data})
 	if err != nil {
 		return
@@ -414,6 +436,12 @@ func sendAboutOwner(to []world.Entity, owner int64, op uint16, data []byte) {
 			continue
 		}
 		if e.CharacterID == owner {
+			if focus > 0 {
+				marked := gateway.MustFrame(&proto.Packet{Opcode: op, Data: append(data[:len(data):len(data)], encodeInt64(focus)...)})
+				if sendIfKnown(e.Session, owner, focus, marked) {
+					continue
+				}
+			}
 			_ = e.Session.SendFrames(f)
 			continue
 		}
@@ -515,7 +543,11 @@ func startBuffWithLook(zone []world.Entity, ref *refdata.Skill, casterID, ownerI
 	// start's agree, whichever the client applies last.
 	broadcastBuffEnd(zone, ownerID, ended, sp)
 	refreshSight(rec.OwnerID, rec)
-	sendAboutOwner(zone, ownerID, OpBuffStart, buffStartPacket(rec, now, speedField(sp)))
+	var focus int64
+	if rec.Scorn {
+		focus = casterID
+	}
+	sendAboutOwnerWithFocus(zone, ownerID, OpBuffStart, buffStartPacket(rec, now, speedField(sp)), focus)
 	wallStarted(ownerID, rec, now)
 	// Round 785: the row behind the record (skillrows.go), for the imbue and
 	// the periodic effects.
@@ -622,7 +654,11 @@ func endBuffsOf(hub *world.Hub, ownerID int64) {
 
 // expireBuffs is one pass of the ticker: every record past its end ends.
 func expireBuffs(hub *world.Hub, now time.Time) {
-	for _, owner := range buffBooks.DueOwners(now) {
+	owners, links := buffBooks.DueAndLinks(now)
+	for _, link := range links {
+		checkRogueLink(hub, link)
+	}
+	for _, owner := range owners {
 		l := buffLock(owner)
 		l.Lock()
 		ended, sp := buffBooks.ExpireOwner(owner, now)

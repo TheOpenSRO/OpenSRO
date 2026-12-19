@@ -41,6 +41,8 @@ func specFromRow(base monsterSpec, row species.Row, lookup species.SkillLookup) 
 		kept = append(kept, "name")
 	}
 	spec.Level, spec.Rarity, spec.MaxHP = row.Level, row.Rarity, row.MaxHP
+	defenses := row.Defenses()
+	spec.Defenses = &defenses
 	spec.Defense, spec.Block, spec.Critical = row.Defense(), row.Block(), row.Critical()
 	spec.HitRate, spec.ParryRate = row.HitRate(), row.ParryRate() // round 875
 	spec.BCRadius = row.BCRadius
@@ -134,7 +136,7 @@ func overlaySpeciesTable(specs []monsterSpec, t *species.Table, lookup species.S
 func gmSpeciesOf(spec monsterSpec) gm.Species {
 	attack, gold := monsterStatsForLevel(spec.Level, spec.Rarity)
 	defense := spec.Defense
-	if defense < 1 {
+	if spec.Defenses == nil && defense < 1 {
 		defense = 1 + spec.Level/3
 	}
 	maxHP := spec.MaxHP
