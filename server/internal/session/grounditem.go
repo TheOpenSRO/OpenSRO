@@ -508,6 +508,61 @@ func samePartyFunc(parties *party.Hub) func(a, b int64) bool {
 	}
 }
 
+// groundItemListBudget is the most bytes of items a list answer carries: a
+// frame's payload (proto.MaxPayload) less room for the count.
+const groundItemListBudget = proto.MaxPayload - 16
+
+// groundItemListFor is the answer to viewer's OpGroundItemList over the items
+// of its zone (in id order). The whole list when it fits one frame; else the
+// items nearest the viewer, as many as fit, still in id order (OURS). Under
+// -full-map a zone is the whole world, and a busy world holds more items
+// than a frame does: the answer was then refused by the frame writer and the
+// asking session closed.
+func groundItemListFor(items []grounditem.Item, viewer world.Entity, now time.Time) *GroundItemListResult {
+	res := &GroundItemListResult{Items: make([]GroundItemSnapshot, 0, len(items))}
+	size := 0
+	sizes := make([]int, 0, len(items))
+	for _, it := range items {
+		snap := snapshotOf(it, now).forViewer(viewer.CharacterID)
+		n := len(snap.Encode()) + len(encodeStrings(snap.Creator))
+		res.Items, sizes, size = append(res.Items, snap), append(sizes, n), size+n
+	}
+	if size <= groundItemListBudget {
+		return res
+	}
+	// Too many for a frame: the nearest first.
+	order := make([]int, len(res.Items))
+	for i := range order {
+		order[i] = i
+	}
+	far := func(i int) float64 {
+		dx, dz := float64(res.Items[i].X)-viewer.Pos.X, float64(res.Items[i].Z)-viewer.Pos.Z
+		return dx*dx + dz*dz
+	}
+	sort.Slice(order, func(a, b int) bool {
+		da, db := far(order[a]), far(order[b])
+		if da != db {
+			return da < db
+		}
+		return order[a] < order[b]
+	})
+	keep, used := make([]bool, len(res.Items)), 0
+	for _, i := range order {
+		if used+sizes[i] > groundItemListBudget {
+			break
+		}
+		keep[i], used = true, used+sizes[i]
+	}
+	kept := res.Items[:0]
+	for i, snap := range res.Items {
+		if keep[i] {
+			kept = append(kept, snap)
+		}
+	}
+	res.Items = kept
+	return res
+}
+
 // GroundItemHandler returns a gateway.Handler implementing OpGroundItemList
 // and OpPickUp.
 func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem.Hub, inv inventory.Store, parties *party.Hub) gateway.Handler {
@@ -521,11 +576,7 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 			if !ok || ground == nil {
 				return sess.Send(&proto.Packet{Opcode: OpGroundItemListResult, Data: (&GroundItemListResult{}).Encode()})
 			}
-			now := time.Now()
-			res := &GroundItemListResult{}
-			for _, it := range ground.InZone(entity.Zone) {
-				res.Items = append(res.Items, snapshotOf(it, now).forViewer(entity.CharacterID))
-			}
+			res := groundItemListFor(ground.InZone(entity.Zone), entity, time.Now())
 			return sess.Send(&proto.Packet{Opcode: OpGroundItemListResult, Data: res.Encode()})
 
 		case OpPickUp:

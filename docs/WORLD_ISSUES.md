@@ -7483,6 +7483,49 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-eighth round — a crowd of bots that train, and what the server carries
+
+The plaza swarm stands still; it says what a client can draw, not what the server can run. This
+round's crowd plays. Method, tables and the commands: `docs/SWARM_HUNT.md`.
+
+- [x] **`swarm up -hunt` (OURS).** Each bot gets a level over `-levels`, a training spot read from
+  the server's own monster and nest data that fits the level (ordinary field monsters, on ground
+  the navmesh walks, two bots a spot), one of eight builds with its stat points, masteries and
+  skills, plain gear of the level on every slot, ammunition, potions, return and resurrection
+  scrolls and the stored auto-potion setting, the character saved standing at its spot. All
+  written the way the server stores it; no GM command. The bots are played without a client by
+  oBot's new fleet runner (`obot fleet`), which the swarm starts and stops. `swarm down` removes
+  the profiles and every row. MEASURED: 40 bots, 150 s, 374 kills, no login failed, none dropped.
+- [x] **A Europe look the creatable catalogue refuses is created Chinese.** `look.go`'s Europe ids
+  are one catalogue's; on a catalogue that numbers them differently the lobby answered 0x403 and
+  the probe and the plaza crowd never entered.
+- [x] **MEASURED (2026-12-19, one 16-core machine holding server, Postgres and bots): the server
+  is comfortable to 500 hunters (1.4 cores), holds 1,000 (4.1 cores, click answered in 0.15 ms
+  median, under 5 ms p99) and fails at 2,000 (median over 100 ms, p99 about 1 s).** v0.1.766 and
+  v0.1.767 reach the same step. At 1,000 hunters v0.1.767 uses 4.13 cores where v0.1.766 uses
+  4.57: `monsterWatchers` went from 7.73 s of a 30 s profile to 0.07 s.
+- [x] **The ground-item list closed the session that asked.** The answer named every item of the
+  zone -- the whole world under `-full-map` -- and with a crowd hunting it passed a frame's 32,767
+  bytes: the frame writer refused it and the session closed (1,012 sessions in 120 s at 2,000
+  hunters). The answer is now the nearest items that fit one frame. After: none closed.
+  `grounditemlist1008_test.go`.
+- [x] **The database pool closed and reopened its connections.** It kept half of them idle, so a
+  busy server closed one on every release above the half: 33,375 closed by the end of the
+  1,000-hunter step. Every connection may now stay idle. After: none closed, the average statement
+  0.31 ms where it was 0.41, server CPU 3.74 cores where it was 4.13. `poolidle1008_test.go`.
+- [ ] **OPEN, the limit: ground items are told to the whole world.** A drop, a pick-up, its
+  motion, the owner's release and an expiry go to every session of the zone. Packets out grow with
+  the square of the crowd: 2,485 a second at 100 hunters, 200,604 at 1,000, of which 97 % is
+  ground-item news; writing it is nearly half of the server's CPU. The remedy is the monsters'
+  own: send to the sessions whose window holds the item's cell, and give a moving view the items
+  of the cells it gains and loses.
+- [ ] **OPEN: the potion pass is serial** (0.8 ms a drinking character; a second's period is
+  passed at about 1,200), **and a hunter costs twenty SQL statements a second** (the character and
+  its worn gear read on every blow and stats push; at 2,000 hunters handlers queue for the pool's
+  32 connections).
+- [ ] **OPEN: fleet bots do not walk.** Above level 10 a bot that has read its last resurrection
+  scroll is revived in town and stays there; one out of potions stops drinking.
+
 ## Round 1007 — Simultaneous attacks, pet deaths and nearby combat updates
 
 READ. The [death rules](protocol/pvp.md#4-death-in-pvp) depend on the

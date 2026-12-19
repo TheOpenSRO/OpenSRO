@@ -256,11 +256,12 @@ func OpenNamedPool(dsn string, maxConns int, name string) (*sql.DB, error) {
 	}
 	db := sql.OpenDB(metrics.WrapConnector(connector, name))
 	db.SetMaxOpenConns(maxConns)
-	idle := maxConns / 2
-	if idle < 2 {
-		idle = 2
-	}
-	db.SetMaxIdleConns(idle)
+	// Every connection may stay idle (round 1008). With half of them, a
+	// busy server whose use swung around the half closed a connection on
+	// every release above it and opened one again a moment later:
+	// thousands of connections a minute, each a new Postgres backend. A
+	// quiet pool still shrinks, by the idle time.
+	db.SetMaxIdleConns(maxConns)
 	db.SetConnMaxIdleTime(5 * time.Minute)
 	if err := db.Ping(); err != nil {
 		db.Close()
