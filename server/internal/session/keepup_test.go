@@ -583,3 +583,79 @@ func TestBaseAttackFollowsCodeWhenIDsMove(t *testing.T) {
 		t.Fatalf("moved attack: %+v, %t", got, ok)
 	}
 }
+
+// The primary HP or death push is the spectator's single hit reaction.
+// The accompanying base attack names the actor and carries no second hit.
+func TestBaseAttackSpectators(t *testing.T) {
+	for _, tc := range []struct {
+		weapon int
+		id     int64
+		code   string
+		lethal bool
+	}{
+		{12, 9354, "SKILL_EU_CROSSBOW_BASE_01", false},
+		{2, 2, "SKILL_CH_SWORD_BASE_01", true},
+		{13, 9355, "SKILL_EU_DAGGER_BASE_01", false},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			z := startStrikeZoneWithSkills(t, map[int64]*refdata.Skill{
+				tc.id: {ID: tc.id, BasicCode: tc.code, ReuseDelayMs: 2000, CastingTimeMs: 75},
+			})
+			ctx := context.Background()
+			z.items[102].TypeID4 = tc.weapon
+			if err := z.inv.AddItem(ctx, z.ariaChar, 102, 1); err != nil {
+				t.Fatal(err)
+			}
+			if err := z.eq.Equip(ctx, z.ariaChar, equipment.SlotWeapon, 0); err != nil {
+				t.Fatal(err)
+			}
+			hp, want := 100000, uint16(OpMonsterDamaged)
+			if tc.lethal {
+				hp, want = 1, OpMonsterDied
+			}
+			m := z.monsters.Spawn("jangan", "Dummy", z.aria.x+4, 0, z.aria.z, hp, 0, 0, 0)
+			z.aria.write(t, OpAttack, (&AttackRequest{CharacterName: "Aria", TargetMonsterID: m.ID}).Encode())
+			own, result := z.aria.readUntil(t, OpAttackResult, 3*time.Second)
+			if result == nil {
+				t.Fatal("no result", opcodesOf(own))
+			}
+			keepUp.Cancel(z.ariaChar)
+			ar, err := DecodeAttackResult(result.Data)
+			if err != nil || ar.Error != "" || ar.MonsterDamage <= 0 || ar.MonsterDied != tc.lethal {
+				t.Fatal(ar, err)
+			}
+			// The timed release runs independently of the request reader.
+			// Wait for the observer's outcome before checking either stream.
+			seen, outcome := z.bram.readUntil(t, want, 3*time.Second)
+			if outcome == nil {
+				t.Fatal("no spectator outcome", opcodesOf(seen))
+			}
+			own = append(own, z.aria.barrier(t)...)
+			for _, p := range append(own, z.cyra.barrier(t)...) {
+				if p.Opcode == OpSkillCast {
+					t.Fatal("unexpected cast for attacker or other zone")
+				}
+			}
+			var casts []*SkillCast
+			results := 0
+			for _, p := range append(seen, z.bram.barrier(t)...) {
+				switch p.Opcode {
+				case OpSkillCast:
+					sc, err := DecodeSkillCast(p.Data)
+					if err != nil || sc.SkillID != tc.id || sc.CasterKind != OwnerCharacter || sc.CasterID != z.ariaChar || sc.TargetType != TargetEntity || sc.TargetID != m.ID || sc.Action != nil || results > 0 {
+						t.Fatal(sc, err)
+					}
+					casts = append(casts, sc)
+				case OpMonsterDamaged, OpMonsterDied:
+					if p.Opcode != want {
+						t.Fatal(p.Opcode)
+					}
+					results++
+				}
+			}
+			if results != 1 || len(casts) != 2 || casts[0].Phase != CastPhaseStart || casts[1].Phase != CastPhaseAct || casts[0].CastID != casts[1].CastID {
+				t.Fatal(results, casts)
+			}
+		})
+	}
+}

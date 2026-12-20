@@ -1204,7 +1204,7 @@ func combatHandler(
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: invalidTargetRefusal, MonsterID: req.TargetMonsterID, TargetType: req.TargetKind, HasTargetType: req.TargetKind != 0}).Encode()})
 			}
 			if q := runningAttack(sess, characterID); q != nil {
-				return q.enqueue(handle, p, &AttackResult{Action: &ActionBlock{}, Error: silentRefusal, MonsterID: req.TargetMonsterID, TargetType: req.TargetKind, HasTargetType: req.TargetKind != 0})
+				return q.enqueue(handle, p, monsters, &AttackResult{Action: &ActionBlock{}, Error: silentRefusal, MonsterID: req.TargetMonsterID, TargetType: req.TargetKind, HasTargetType: req.TargetKind != 0})
 			}
 			// Round 802 (jobpvp.go): a player or a COS target.
 			if req.TargetKind == PvPTargetCharacter || req.TargetKind == PvPTargetCOS {
@@ -1570,6 +1570,18 @@ func performAttack(
 		if e.Session.ID() != sess.ID() {
 			others = append(others, e)
 		}
+	}
+
+	// The attacker's own result drives its weapon animation. Spectators
+	// know only the victim from the HP and death messages. Send the base
+	// row at release (the swing has already waited), with no hit block:
+	// the existing monster pushes remain the only reactions and numbers.
+	if baseRow != nil && baseRow.ID > 0 && len(others) != 0 {
+		msg := SkillCast{CasterID: characterID, CasterKind: OwnerCharacter, SkillID: baseRow.ID,
+			CastID: nextCastID(), Phase: CastPhaseStart, TargetType: TargetEntity, TargetID: targetMonsterID}
+		sendCast(others, msg)
+		msg.Phase = CastPhaseAct
+		sendCast(others, msg)
 	}
 
 	if monsterDied {

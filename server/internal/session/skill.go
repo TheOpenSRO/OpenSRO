@@ -1221,7 +1221,7 @@ func useSkillHandler(
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()})
 		}
 		if q := runningAttack(sess, characterID); q != nil {
-			return q.enqueue(handle, p, echoed(req, &AttackResult{Error: silentRefusal, MonsterID: req.TargetMonsterID}))
+			return q.enqueue(handle, p, monsters, echoed(req, &AttackResult{Error: silentRefusal, MonsterID: req.TargetMonsterID}))
 		}
 		opener := stealthAttackBonus(characterID, castRow)
 		// THE CATEGORY END (round 636, corrected by its review; buffs.go

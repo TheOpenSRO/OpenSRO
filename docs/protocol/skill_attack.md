@@ -143,7 +143,8 @@ recovery and replaces the hand-off to automatic swings. See the
 [queue rules](auto_command.md#how-an-action-arrives-the-0x7074-handler-0x4acc40).
 A duplicate of the running skill or an extra command while the slot is full is refused.
 The server repeats the normal request checks when the follow-up starts. Waiting alone
-costs no HP, MP, ammunition or reuse time.
+costs no HP, MP, ammunition or reuse time. A follow-up aimed at a monster that
+died or disappeared while waiting is refused before any costs are charged.
 
 OURS. A move can still interrupt a chain. A sit, death, an action cancel, disabling
 status, a zone change or leaving the world also ends the sequence, including its pending

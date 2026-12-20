@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -51,7 +52,7 @@ func runningAttack(sess *gateway.Session, id int64) *attackSequence {
 	return q
 }
 
-func (q *attackSequence) enqueue(handle gateway.Handler, p *proto.Packet, refused *AttackResult) error {
+func (q *attackSequence) enqueue(handle gateway.Handler, p *proto.Packet, monsters *combat.Hub, refused *AttackResult) error {
 	reply := &proto.Packet{Opcode: OpAttackResult, Data: refused.Encode()}
 	// 0x4acc40: a duplicate of the running skill is refused 0x4004.
 	if q.next != nil || refused.SkillID == q.skill {
@@ -63,6 +64,15 @@ func (q *attackSequence) enqueue(handle gateway.Handler, p *proto.Packet, refuse
 	packet := &proto.Packet{Opcode: p.Opcode, Data: append([]byte(nil), p.Data...)}
 	q.refuse = reply
 	q.next = func() {
+		// The preceding blow may have killed the next command's target.
+		// The normal reach gate leaves missing monsters to resolution,
+		// which runs after costs and reuse have already been charged.
+		if target := refused.MonsterID; monsters != nil && target > 0 && refused.EchoedTargetType() == TargetEntity && !isCOSUID(target) {
+			if m, ok := monsters.Get(target); !ok || m.HP <= 0 || m.Zone != q.from.Zone {
+				_ = q.from.Session.Send(reply)
+				return
+			}
+		}
 		if err := handle(context.Background(), q.from.Session, packet); err != nil {
 			_ = q.from.Session.Close()
 		}
