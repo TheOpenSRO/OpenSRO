@@ -1923,6 +1923,13 @@ func storage_gold(char_name: String, op: int, amount: int) -> void:
 var _attacks_in_flight: Array[Dictionary] = []
 
 func _remember_attack(skill: int, target: int, kind: int) -> void:
+	# The server keeps a single basic attack running. Re-clicks can be
+	# silent and a target switch can end a windup with no result. Keep
+	# only the latest plain request for legacy replies lacking a target.
+	if skill == 0:
+		var previous := _attack_index(0, 0, -1)
+		if previous >= 0:
+			_attacks_in_flight.remove_at(previous)
 	_attacks_in_flight.append({"skill": skill, "target": target, "kind": kind, "sent_ms": Time.get_ticks_msec()})
 
 ## A second command can require an approach before the server's start

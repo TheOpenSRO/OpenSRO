@@ -16776,9 +16776,12 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		SkillNet.TARGET_CHARACTER:
 			target = _fx_owner_body(sc.target_id, SkillNet.OWNER_CHARACTER)
 	if sc.phase == SkillNet.CAST_CANCEL:
+		if body == player and int(_plain_windup.get("windup", -1)) == sc.cast_id:
+			_plain_windup = {}
 		var windup := _deco_on(body)
 		if int(windup.get("windup", -1)) == sc.cast_id:
 			_combat_faces.erase(body.get_instance_id())
+			_stop_windup_clip(windup)
 			_end_deco(body, "cast interrupted")
 		return
 	if sc.phase == SkillNet.CAST_ACT and sc.caster_kind == SkillNet.OWNER_CHARACTER and sc.hits != null:
@@ -16797,6 +16800,17 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 			_land_other_hits(sc, 0, 255, "hawk")
 		return
 	if body == player:
+		# A timed basic attack starts on both screens. Its ordinary
+		# result settles this clip without charging a quickslot or
+		# treating an automatic repeat as a new skill.
+		if sc.phase == SkillNet.CAST_START and sc.target_type == SkillNet.TARGET_ENTITY \
+				and SkillAudio.is_base_attack(sc.skill_id):
+			_face_cast_target(player, target, sc.skill_id)
+			_plain_windup = _start_deco(player, sc.skill_id, target, "own basic attack", {"hits": 0})
+			if not _plain_windup.is_empty():
+				_plain_windup["windup"] = sc.cast_id
+				_plain_windup["windup_target"] = sc.target_id
+			return
 		# A second hotkey can be sent before the first start comes back.
 		# A direct windup belongs to its result, even after that second key.
 		var own_attack := _pending_skill_id == sc.skill_id or int(_pvp_target.get("skill", 0)) == sc.skill_id
@@ -16877,6 +16891,9 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 	if not e.is_empty() and int(e["skill"]) == sc.skill_id and e.has("holder") and int(e.get("windup", -1)) == sc.cast_id:
 		var holder: Dictionary = e["holder"]
 		holder["sc"] = sc
+		e.erase("windup")
+		if sc.target_type == SkillNet.TARGET_ENTITY and SkillAudio.is_base_attack(sc.skill_id):
+			e["swing_released"] = true
 		var n_hits := sc.hits.hit_count if sc.hits != null else 0
 		e["hits"] = maxi(int(e["hits"]), n_hits)
 		# Hits whose groups already fired land now.
@@ -16904,6 +16921,21 @@ func _face_cast_target(body: Node3D, target: Node3D, skill: int) -> void:
 	_face_while_striking(body, 0.0, func() -> Variant:
 		return _world_pos(target) if is_instance_valid(target) else null,
 		float(int(times[0]) + int(times[1])) / 1000.0 + 1.0)
+
+## A slow result can arrive after the animation finished or another
+## order replaced it. Retain the chosen clip and clock until settlement.
+var _plain_windup: Dictionary = {}
+
+func _take_plain_windup(monster: int) -> Dictionary:
+	if _plain_windup.is_empty() or int(_plain_windup["windup_target"]) != monster:
+		return {}
+	var started := _plain_windup
+	_plain_windup = {}
+	started.erase("windup")
+	started["swing_released"] = true
+	if is_same(started, _deco_on(player)):
+		_shot_deco(player)
+	return started
 
 func _is_winding_up(skill: int) -> bool:
 	var e := _deco_on(player)
@@ -17166,6 +17198,27 @@ func _shot_deco(caster: Node3D) -> void:
 		(e["deco"] as SkillDeco).shot()
 		_run_deco(e, (e["deco"] as SkillDeco).tick(int(_deco_clock_ms)))
 
+## MEASURED: the crossbow repeats at 1333 ms. Its first SHOT event
+## including the blend can be later. Preserve that visual event on its
+## original clock if a new animation takes the body. The result already
+## owns all damage and reactions. No hit callback travels with this flight.
+func _keep_released_projectile(e: Dictionary) -> void:
+	if not e.get("swing_released", false):
+		return
+	var wait := (e["deco"] as SkillDeco).first_shot_due(int(_deco_clock_ms))
+	var skill := int(e["skill"])
+	if wait < 0 or not SkillEffects.group_dmg_flies(skill, SkillAudio.SHOT, 1):
+		return
+	var from_body = e["caster"]
+	var to_body = e["target"]
+	_after(float(wait) / 1000.0, func() -> void:
+		if not is_instance_valid(from_body) or not is_instance_valid(to_body):
+			return
+		if not from_body.is_inside_tree() or not to_body.is_inside_tree():
+			return
+		SkillAudio.play_phase(skill, SkillAudio.SHOT, 1, from_body, "basic projectile")
+		SkillEffects.play_phase(skill, SkillAudio.SHOT, 1, from_body, to_body, "basic projectile"))
+
 ## Ends `caster`'s decoration at once (a refusal, a new cast, the end of a
 ## Ghost Walk's move): its loops and its looping clip stop. `land` lands the
 ## hits not yet shown (retail's end, FUN_00a50a00); a refusal does not.
@@ -17173,6 +17226,8 @@ func _end_deco(caster: Node3D, why: String, land: bool = false) -> void:
 	var e := _deco_on(caster)
 	if e.is_empty():
 		return
+	if land:
+		_keep_released_projectile(e)
 	var acts := (e["deco"] as SkillDeco).cancel()
 	if not land:
 		e["on_hit"] = Callable()
@@ -17291,13 +17346,41 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 		if started > 0.0:
 			_player_one_shot_loop = loop
 			e["own_clip"] = anim
+			e["own_start"] = _player_one_shot_start
+			if phase == SkillDeco.SHOT:
+				e["shot_start"] = _player_anim_time
 	else:
 		var skel = e["skel"]
 		if skel != null and is_instance_valid(skel):
-			_play_once(skel, anim, false, ClipMixer.SKILL_IN_MS / 1000.0)
+			if _play_once(skel, anim, false, ClipMixer.SKILL_IN_MS / 1000.0) > 0.0:
+				e["remote_once"] = _animated.back()
 			_mark_one_shot_loop(skel, loop)
 			# Round 808: a player's attack state arms its stance.
 			_arm_other_stance(int(e.get("character", -1)))
+
+## A shot-only clip can be interrupted before its hit. Resume the walk
+## under that exact one-shot. Never disturb a newer strike or held death.
+func _stop_windup_clip(e: Dictionary) -> void:
+	if not e.has("windup"):
+		return
+	if e.has("own_start") and _player_one_shot == e["own_clip"] and not _player_one_shot_hold \
+			and _player_one_shot_start == float(e["own_start"]):
+		_player_one_shot_loop = false
+		_player_one_shot = null
+	if not e.has("remote_once"):
+		return
+	var once: Array = e["remote_once"]
+	for i in _animated.size():
+		if not is_same(_animated[i], once):
+			continue
+		if is_instance_valid(once[0]):
+			_pose_fades.erase(once[0].get_instance_id())
+		if once[6] == null:
+			_animated.remove_at(i)
+		else:
+			_animated[i] = once[6]
+			_animated[i][5] = _idle_anim_time
+		return
 
 ## The decoration ended: a looping clip of its own stops (retail's end stops
 ## the WAIT and SHOT clips, vslot 0xb8 in FUN_00a50a00).
@@ -17329,8 +17412,10 @@ var _player_one_shot_loop := false
 ## (FUN_00a50a00). A Ghost Walk's slide is not a move order (its own walk
 ## waits, _own_slide_active) and is left alone.
 func _end_own_cast_for_move(why: String) -> void:
-	if _deco_on(player).is_empty() or _own_slide_active():
+	var active := _deco_on(player)
+	if active.is_empty() or _own_slide_active():
 		return
+	_stop_windup_clip(active)
 	_end_deco(player, why, true)
 
 ## Marks the clip entry of `skel` that is a one-shot as repeating (or not):
@@ -19098,6 +19183,7 @@ func _step_move_order(delta: float) -> void:
 ## A zone change or teleport was accepted (round 653's review): no walk or run
 ## goes on into the new zone. A heading run carried on there before.
 func _end_move_order_for_arrival() -> void:
+	_plain_windup = {}
 	_pending_skill_id = 0
 	_pending_skill_hit_code = ""
 	_has_move_target = false
@@ -36060,18 +36146,26 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	# that is when the monster's own hit reaction plays. Round 785: for a
 	# plain swing the clip is one of the base attack's skillaniset2 SHOT list
 	# at random, as retail picks it (_plain_swing_type).
-	var swing_type := _plain_swing_type()
+	var early := _take_plain_windup(result.monster_id)
+	var playing := early.has("shot_start")
+	var elapsed := maxf(_player_anim_time - float(early["shot_start"]), 0.0) if playing else 0.0
+	var swing_type := int((early["deco"] as SkillDeco).types[SkillDeco.SHOT]) if playing else _plain_swing_type()
 	if swing_type < 0:
 		swing_type = ATTACK_SEQUENCE[_attack_step % ATTACK_SEQUENCE.size()]
 		_attack_step += 1
-	var swing_entry := _body_animation_entry(_player_body, swing_type, _player_weapon_group)
+	var swing_group := String(early.get("group", _player_weapon_group))
+	var swing_entry := _body_animation_entry(_player_body, swing_type, swing_group)
 	if swing_entry == null:
-		swing_entry = _body_animation_entry(_player_body, BsrReader.AnimationEntry.TYPE_ATTACK, _player_weapon_group)
+		swing_entry = _body_animation_entry(_player_body, BsrReader.AnimationEntry.TYPE_ATTACK, swing_group)
 	var lands_after := 0.0
 	var swing_seconds := 0.0
 	if swing_entry != null:
-		var swing := _body_animation_for(_player_body, swing_entry.action_type, _player_weapon_group)
-		if swing != null:
+		var swing := _body_animation_for(_player_body, swing_entry.action_type, swing_group)
+		if playing:
+			# READ: a row without WAIT enters SHOT immediately. Count
+			# the fade and marker from the original start only once.
+			swing_seconds = maxf((early["own_clip"] as BanReader.ParsedAnimation).duration_seconds() + ClipMixer.SKILL_IN_MS / 1000.0 - elapsed, 0.0)
+		elif swing != null:
 			# Round 894: a plain swing is its weapon's base attack skill's
 			# decoration, its SHOT clip faded in over 200 ms with the clock
 			# standing (ClipMixer.SKILL_IN_MS, READ).
@@ -36081,14 +36175,14 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		# fade-in later than its key time (READ, ClipMixer.SKILL_IN_MS) --
 		# MEASURED on the sword, its bar falls about 0.5 s after the attack's
 		# message, where this client showed it at 0.2 s.
-		lands_after = (ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 if hit_ms >= 0 else 0.0
+		lands_after = maxf((ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 - elapsed, 0.0) if hit_ms >= 0 else 0.0
 	# Round 786: each hit of the swing draws its own number at its own hit
 	# event (FUN_00a49290 per entry, READ); the later hits' offsets from the
 	# first.
 	var swing_hit_offsets := _hit_event_offsets(swing_entry)
 	if _combat_trace:
 		print("COMBAT swing ms=%d type %d (%s) %.3f s, lands at %.3f s" % [Time.get_ticks_msec(), swing_type,
-			_body_animation_path(_player_body, swing_entry.action_type, _player_weapon_group) if swing_entry != null else "none",
+			_body_animation_path(_player_body, swing_entry.action_type, swing_group) if swing_entry != null else "none",
 			swing_seconds, lands_after])
 	# The monster this result is about. The server names it (AttackResult.
 	# MonsterID; NetClient fills it from the target the attack was sent at
@@ -36602,6 +36696,7 @@ func _enter_dead_state(exp_lost: int) -> void:
 	# A cast running on this player ends (round 785's client review, finding
 	# 4, OURS: the die clip is not to be looped or replaced by its WAIT; its
 	# hits land, as retail's end lands them, FUN_00a50a00).
+	_plain_windup = {}
 	_end_deco(player, "the player died", true)
 	_player_one_shot_loop = false
 	_has_move_target = false

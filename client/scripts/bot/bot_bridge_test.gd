@@ -377,7 +377,7 @@ func _test_decoders() -> void:
 	var with_kind := CombatNet.encode_attack(NAME, 77)
 	with_kind.append(1)
 	_check(CombatNet.decode_attack(with_kind).get("kind") == 1 and CombatNet.decode_attack(with_kind.slice(0, 9)).is_empty(), "OpAttack with a kind byte reads as such; a cut one does not")
-	_check(CombatNet.decode_monster_list(CombatNet.encode_monster_list()) == {"flags": 7} and CombatNet.decode_monster_list(PackedByteArray()) == {"flags": 0}
+	_check(CombatNet.decode_monster_list(CombatNet.encode_monster_list()) == {"flags": 15} and CombatNet.decode_monster_list(PackedByteArray()) == {"flags": 0}
 		and CombatNet.decode_monster_list(PackedByteArray([1, 2])).is_empty(), "OpMonsterList reads back")
 	_check(SkillNet.decode_use(SkillNet.encode_use(NAME, 5, 77, SkillNet.TARGET_ENTITY)) == {"name": NAME, "skill": 5, "target": 77, "target_type": 1}, "OpUseSkill reads back")
 	var ground := SkillNet.decode_use(SkillNet.encode_use(NAME, 5, 0, SkillNet.TARGET_GROUND, Vector3(1, 2, 3)))

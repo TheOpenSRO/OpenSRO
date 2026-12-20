@@ -67,6 +67,7 @@ func _initialize() -> void:
 			_test_late_knock(world)
 			_test_result_routing(world)
 			_test_quick_casts(world)
+			_test_plain_start(world)
 			_test_act_shoots_own(world)
 			_test_pvp_contact(world)
 			await _test_mixed_area(world)
@@ -152,8 +153,10 @@ func _tables() -> void:
 	sd += _skill_row(150, "TEST_SELFHEAL_A_01", "TEST_SELFHEAL_A")
 	sd += _skill_row(160, "TEST_BOLT_A_01", "TEST_BOLT_A")
 	sd += _skill_row(170, "TEST_SPRINT_A_01", "TEST_SPRINT_A")
+	sd += _skill_row(191, "SKILL_EU_CROSSBOW_BASE_01", "TEST_BASIC")
 	SkillAudio.set_tables(SkillAudio.parse_skills(_utf16(sd)), {})
 	var text := "#section skilleffectset\r\n"
+	text += _row("TEST_BASIC", "SHOT", 1, "AT_MOV_1TAR", "arrow.efp").replace("FALSE", "TRUE").replace("MOV_NONE,0,0,0", "MOV_STRAIGHT,0,400,400")
 	text += _row("TEST_GHOST_A", "WAIT", 0, "AT_LOOP", "move_wait.efp")
 	text += _row("TEST_SPRINT_A", "SHOT", 0, "AT_LOOP", "sprint.efp")
 	text += _row("TEST_SPRINT_A", "SHOT", 1, "AT_ONE_FOLLOW", "none").replace("FALSE", "TRUE")
@@ -208,6 +211,11 @@ func _make_world() -> Node:
 		"var strikes: Array = []",
 		"var numbers: Array = []",
 		"var markers: Array = []",
+		"var basic_entry: BsrReader.AnimationEntry",
+		"func _body_animation_entry(body: String, action_type: int, group: String) -> BsrReader.AnimationEntry:",
+		"\tif basic_entry != null and action_type == 26:",
+		"\t\treturn basic_entry",
+		"\treturn super._body_animation_entry(body, action_type, group)",
 		"var target_hp: Array = []",
 		"func _set_target_hp(hp: int, _max_hp: int) -> void:",
 		"\ttarget_hp.append(hp)",
@@ -224,6 +232,7 @@ func _make_world() -> Node:
 		"func _skill_anisets() -> Dictionary:",
 		"\treturn {\"TEST_GHOST_A\": {\"ready\": [], \"wait\": [32], \"shot\": [], \"group\": \"DEFAULT\"},",
 		"\t\t\"TEST_SPRINT_A\": {\"ready\": [], \"wait\": [], \"shot\": [26], \"group\": \"default\"},",
+		"\t\t\"TEST_BASIC\": {\"ready\": [], \"wait\": [], \"shot\": [26], \"group\": \"default\"},",
 		"\t\t\"TEST_SELFHEAL_A\": {\"ready\": [], \"wait\": [91], \"shot\": [26], \"group\": \"default\"},",
 		"\t\t\"TEST_BOLT_A\": {\"ready\": [], \"wait\": [91], \"shot\": [26], \"group\": \"default\"}}",
 		"func _body_animation_for(_body: String, action_type: int, _group: String = \"default\") -> BanReader.ParsedAnimation:",
@@ -828,6 +837,82 @@ func _test_quick_casts(world: Node) -> void:
 	faces.erase(player.get_instance_id())
 	_net.get("_attacks_in_flight").clear()
 	world.get("_monster_bodies").erase(610)
+	mob.free()
+
+func _test_plain_start(world: Node) -> void:
+	var player: Node3D = world.get("player")
+	var mob := Node3D.new()
+	world.add_child(mob)
+	mob.position = player.position + Vector3(0, 0, 50)
+	world.get("_monster_bodies")[711] = mob
+	var entry := BsrReader.AnimationEntry.new()
+	entry.action_type = 26
+	entry.events = [PackedInt32Array([600, T.EVENT_HIT])]
+	world.set("basic_entry", entry)
+	var gear: Dictionary = world.get("_player_equipped_last")
+	var kinds: Dictionary = world.get("_item_kinds")
+	var weapon = gear.get(EquipmentNet.SLOT_WEAPON)
+	gear[EquipmentNet.SLOT_WEAPON] = 10000
+	kinds[10000] = 12
+	_net.get("_attacks_in_flight").clear()
+	_net.call("_remember_attack", 160, 710, SkillNet.TARGET_ENTITY)
+	for j in 20:
+		_net.call("_remember_attack", 0, 711, SkillNet.TARGET_ENTITY)
+	_check(_net.get("_attacks_in_flight").size() == 2, "twenty clicks on a running attack keep one plain request and the skill")
+	_net.call("_remember_attack", 0, 712, SkillNet.TARGET_ENTITY)
+	_check(not _net.call("awaiting_attack", 0, 711, SkillNet.TARGET_ENTITY) and _net.call("awaiting_attack", 160, 710, SkillNet.TARGET_ENTITY),
+		"a new basic target replaces a silent one without consuming an earlier skill")
+	_net.get("_attacks_in_flight").clear()
+	var sc := SkillNet.SkillCast.new()
+	sc.caster_kind = SkillNet.OWNER_CHARACTER
+	sc.caster_id = OWN
+	sc.cast_id = 201
+	sc.phase = SkillNet.CAST_START
+	sc.target_type = SkillNet.TARGET_ENTITY
+	sc.target_id = 711
+	sc.skill_id = 191
+	world.set("markers", [600])
+	world.set("_player_anim_time", 5.0)
+	world.call("_on_skill_cast", sc)
+	var start: float = world.get("_player_one_shot_start")
+	_check(world.get("_player_one_shot") == _shot_clip and _deco_phase(world, player) == SkillDeco.SHOT,
+		"a timed basic with no WAIT starts its SHOT before the result")
+	_check(world.call("_take_plain_windup", 712).is_empty(), "another target cannot release that swing")
+	world.set("_player_anim_time", 5.55)
+	world.set("_pending_skill_id", 160)
+	world.set("_last_attack_target", 711)
+	var result := CombatNet.decode_attack_result(_attack_reply(711, 90, _tail(711, 90, 0)))
+	world.call("_on_attack_result", result)
+	_check(world.get("_plain_windup").is_empty() and world.get("_player_one_shot_start") == start
+		and world.get("_pending_skill_id") == 160, "the basic result keeps the animation clock and a newer skill")
+	world.set("_pending_skill_id", 0)
+	world.set("_last_attack_target", -1)
+	var count := SkillEffects.flight_count()
+	# A new start arrives just before the old clip's last tick.
+	world.set("_deco_clock_ms", float(world.get("_deco_clock_ms")) + 800.0)
+	sc.cast_id = 202
+	world.call("_on_skill_cast", sc)
+	_check(SkillEffects.flight_count() == count + 1, "replacing a confirmed basic at the marker still launches its arrow once")
+	sc.phase = SkillNet.CAST_CANCEL
+	sc.target_id = 0
+	sc.target_type = SkillNet.TARGET_NONE
+	sc.cast_id = 201
+	world.call("_on_skill_cast", sc)
+	_check(world.get("_player_one_shot") == _shot_clip, "an old cancel never stops the next swing")
+	sc.cast_id = 202
+	world.call("_on_skill_cast", sc)
+	_check(world.get("_player_one_shot") == null and world.get("_plain_windup").is_empty(),
+		"an interrupted basic stops immediately even when the target is gone")
+	_check(SkillEffects.flight_count() == count + 1, "cancelling the second swing never launches its arrow")
+	SkillEffects.step_flights(1.0)
+	world.set("markers", [])
+	if weapon == null:
+		gear.erase(EquipmentNet.SLOT_WEAPON)
+	else:
+		gear[EquipmentNet.SLOT_WEAPON] = weapon
+	kinds.erase(10000)
+	world.set("basic_entry", null)
+	world.get("_monster_bodies").erase(711)
 	mob.free()
 
 func _test_act_shoots_own(world: Node) -> void:
