@@ -813,7 +813,7 @@ func (k *pvpKeep) armSwing(sess *gateway.Session, d combatDeps, characterID int6
 	}
 	// Only the initial manual swing can start a deliberate murder.
 	direct := pending != nil && playerAttackCode(context.Background(), d, started, original, false) != 0
-	k.armRun(characterID, id, wait, func(run *autoRun) (time.Duration, bool) {
+	k.armRun(characterID, id, wait, nil, func(run *autoRun) (time.Duration, bool) {
 		ctx := context.Background()
 		attacker, ok := chainCaster(d, started)
 		if !ok || scrollHolds(sess) || attackerUntouchable(d.hub, characterID) {

@@ -592,14 +592,15 @@ func TestBaseAttackSpectators(t *testing.T) {
 		id     int64
 		code   string
 		lethal bool
+		windup int
 	}{
-		{12, 9354, "SKILL_EU_CROSSBOW_BASE_01", false},
-		{2, 2, "SKILL_CH_SWORD_BASE_01", true},
-		{13, 9355, "SKILL_EU_DAGGER_BASE_01", false},
+		{12, 9354, "SKILL_EU_CROSSBOW_BASE_01", false, 75},
+		{2, 2, "SKILL_CH_SWORD_BASE_01", true, 0},
+		{13, 9355, "SKILL_EU_DAGGER_BASE_01", false, 0},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			z := startStrikeZoneWithSkills(t, map[int64]*refdata.Skill{
-				tc.id: {ID: tc.id, BasicCode: tc.code, ReuseDelayMs: 2000, CastingTimeMs: 75},
+				tc.id: {ID: tc.id, BasicCode: tc.code, ReuseDelayMs: 2000, CastingTimeMs: tc.windup},
 			})
 			ctx := context.Background()
 			z.items[102].TypeID4 = tc.weapon
@@ -608,6 +609,11 @@ func TestBaseAttackSpectators(t *testing.T) {
 			}
 			if err := z.eq.Equip(ctx, z.ariaChar, equipment.SlotWeapon, 0); err != nil {
 				t.Fatal(err)
+			}
+			if tc.windup == 0 {
+				// An instant swing has no preparation, even for an opted-in actor.
+				z.aria.write(t, OpMonsterList, []byte{MonsterListFlagSwing})
+				z.aria.barrier(t)
 			}
 			hp, want := 100000, uint16(OpMonsterDamaged)
 			if tc.lethal {
