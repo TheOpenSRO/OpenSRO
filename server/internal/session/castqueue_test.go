@@ -204,3 +204,33 @@ func TestQueuedAttackLostTarget(t *testing.T) {
 		t.Fatal("spent cooldown after target died", ever, err)
 	}
 }
+
+// The last validation and damage settlement are separate transactions.
+// Another attacker can finish the monster between those two calls.
+func TestCastLosesTargetAtRelease(t *testing.T) {
+	w := startFriendWorld(t)
+	from, ok := w.hub.EntityByCharacterID(w.aria.id)
+	if !ok {
+		t.Fatal("caster missing")
+	}
+	start := SkillCast{CasterID: w.aria.id, CasterKind: OwnerCharacter, SkillID: skSmashA1, CastID: nextCastID(), Phase: CastPhaseStart, TargetType: TargetEntity, TargetID: w.monster}
+	req := &UseSkillRequest{CharacterName: "Aria", SkillID: skSmashA1, TargetMonsterID: w.monster, started: &start}
+	sendCast(zoneOf(w.hub, from.CharacterID), start)
+	for _, client := range []*friendClient{w.aria, w.bram} {
+		w.expectCast(t, client, CastPhaseStart)
+	}
+	w.monsters.Remove(w.monster)
+	d := combatDeps{hub: w.hub, monsters: w.monsters, chars: w.chars}
+	if err := performSkillAttack(context.Background(), d, from.Session, w.aria.id, nil, req, skillBlowTerms{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	refusal, err := DecodeAttackResult(w.aria.expect(t, OpAttackResult).Data)
+	if err != nil || refusal.Error != "target not found" || refusal.MonsterID != w.monster || refusal.SkillID != req.SkillID {
+		t.Fatal(refusal, err)
+	}
+	for _, client := range []*friendClient{w.aria, w.bram} {
+		if got := w.expectCast(t, client, CastPhaseCancel); got.CastID != start.CastID || got.TargetType != TargetNone || got.TargetID != 0 {
+			t.Fatal(got)
+		}
+	}
+}

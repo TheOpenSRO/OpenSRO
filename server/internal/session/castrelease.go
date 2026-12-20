@@ -11,6 +11,19 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
+// A target can vanish between the last windup check and settlement.
+// End a started cast on either refusal path. The cast ID identifies it
+// even when the target is no longer visible or a pet has despawned.
+func refuseAttackCast(hub *world.Hub, sess *gateway.Session, req *UseSkillRequest, reason string) error {
+	if req.started != nil {
+		stop := *req.started
+		stop.Phase, stop.TargetType, stop.TargetID = CastPhaseCancel, TargetNone, 0
+		sendCast(zoneOf(hub, stop.CasterID), stop)
+	}
+	result := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: reason})
+	return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: result.Encode()})
+}
+
 // READ 0x586afd and 0x585a34. The effective cast time includes preparation.
 // The client gets the windup immediately. Its AttackResult supplies the shot,
 // while spectators get the corresponding act. Projectile flight is visual.
@@ -38,10 +51,7 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 			if q := attackSequenceFor(from.Session, gen); q != nil {
 				defer q.discard()
 			}
-			stop := msg
-			stop.Phase = CastPhaseCancel
-			sendCast(zoneOf(d.hub, id), stop)
-			_ = from.Session.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: reason}).Encode()})
+			_ = refuseAttackCast(d.hub, from.Session, req, reason)
 		}
 		if !alive || scrollHolds(from.Session) || !chainCurrent(id, gen) || attackerUntouchable(d.hub, id) || !canFocus(id, req.Target() == TargetCharacter, req.TargetMonsterID, time.Now()) {
 			abort(silentRefusal)
