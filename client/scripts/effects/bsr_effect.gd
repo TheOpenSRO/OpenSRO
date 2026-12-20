@@ -87,7 +87,9 @@ static func _assemble(p: String) -> SkinnedBsrAssembler.AssembledCharacter:
 		return assembler.call(p)
 	if archive == null:
 		return null
-	var a := SkinnedBsrAssembler.assemble_from_archive(archive, p, true)
+	# A projectile can be an item with a skeleton. The crossbow arrow
+	# (type 5) has no clips and travels on the flight's own transform.
+	var a := SkinnedBsrAssembler.assemble_from_archive(archive, p, true, false, 0, true)
 	if a != null:
 		# Its clips read here, off the main thread, into the shared cache.
 		for t in [TYPE_FIRST, TYPE_TARGET]:

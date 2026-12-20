@@ -11,6 +11,19 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
+// A target can vanish between the last windup check and settlement.
+// End a started cast on either refusal path. The cast ID identifies it
+// even when the target is no longer visible or a pet has despawned.
+func refuseAttackCast(hub *world.Hub, sess *gateway.Session, req *UseSkillRequest, reason string) error {
+	if req.started != nil {
+		stop := *req.started
+		stop.Phase, stop.TargetType, stop.TargetID = CastPhaseCancel, TargetNone, 0
+		sendCast(zoneOf(hub, stop.CasterID), stop)
+	}
+	result := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: reason})
+	return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: result.Encode()})
+}
+
 // READ 0x586afd and 0x585a34. The effective cast time includes preparation.
 // The client gets the windup immediately. Its AttackResult supplies the shot,
 // while spectators get the corresponding act. Projectile flight is visual.
@@ -29,13 +42,16 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 		ctx := context.Background()
 		caster, alive := chainCaster(d, from)
 		if caster.Session != from.Session || caster.Arrival != from.Arrival || caster.Zone != from.Zone {
+			if q := attackSequenceFor(from.Session, gen); q != nil {
+				q.discard()
+			}
 			return
 		}
 		abort := func(reason string) {
-			stop := msg
-			stop.Phase = CastPhaseCancel
-			sendCast(zoneOf(d.hub, id), stop)
-			_ = from.Session.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: reason}).Encode()})
+			if q := attackSequenceFor(from.Session, gen); q != nil {
+				defer q.discard()
+			}
+			_ = refuseAttackCast(d.hub, from.Session, req, reason)
 		}
 		if !alive || scrollHolds(from.Session) || !chainCurrent(id, gen) || attackerUntouchable(d.hub, id) || !canFocus(id, req.Target() == TargetCharacter, req.TargetMonsterID, time.Now()) {
 			abort(silentRefusal)
@@ -73,7 +89,7 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 			}
 		}
 		if left := time.Until(end); left > 0 {
-			time.AfterFunc(min(left, 100*time.Millisecond), check)
+			from.Session.AfterDispatch(min(left, 100*time.Millisecond), check)
 			return
 		}
 		if !chainCurrent(id, gen) {
@@ -86,11 +102,14 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 		}
 		_ = releaseAttackCast(ctx, d, from.Session, id, req, row, terms, fresh, gen, refs, posted)
 	}
-	time.AfterFunc(min(time.Until(end), 100*time.Millisecond), check)
+	from.Session.AfterDispatch(min(time.Until(end), 100*time.Millisecond), check)
 }
 
 // An accepted windup has already elapsed by the time its result is sent.
 func handOffReleased(sess *gateway.Session, d combatDeps, id int64, req *UseSkillRequest, row *refdata.Skill, t *pvpTarget, gen uint64, posted time.Time) {
+	if q := attackSequenceFor(sess, gen); q != nil && q.next != nil {
+		return
+	}
 	if req.started == nil {
 		handOffAttack(sess, d, id, req.TargetMonsterID, row, t, gen)
 		return

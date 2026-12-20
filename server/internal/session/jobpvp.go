@@ -1057,11 +1057,11 @@ func performSkillAttackPvP(ctx context.Context, d combatDeps, sess *gateway.Sess
 	req *UseSkillRequest, terms skillBlowTerms, t pvpTarget, gen uint64, skillRef SkillRefStore, posted time.Time) error {
 	attacker, ok := d.hub.EntityBySession(sess.ID())
 	if !ok {
-		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: notInWorldRefusal}).Encode()})
+		return refuseAttackCast(d.hub, sess, req, notInWorldRefusal)
 	}
 	res, updates, refusal := pvpSkillBlow(ctx, d, sess, attacker, t, row, terms, false)
 	if refusal != "" {
-		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: refusal}).Encode()})
+		return refuseAttackCast(d.hub, sess, req, refusal)
 	}
 	if err := sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, res).Encode()}); err != nil {
 		return err
@@ -1122,7 +1122,7 @@ func pvpSkillBlow(ctx context.Context, d combatDeps, sess *gateway.Session, atta
 // nor may a teleport or a re-login turn a pending hit into a new attack.
 func playPvPChain(sess *gateway.Session, d combatDeps, started world.Entity, target pvpTarget, head *refdata.Skill, links []*refdata.Skill, gen uint64, posted time.Time) {
 	id := started.CharacterID
-	scheduleChain(id, gen, posted, head, links, func(link *refdata.Skill) bool {
+	scheduleChain(sess, id, gen, posted, head, links, func(link *refdata.Skill) bool {
 		ctx := context.Background()
 		caster, ok := chainCaster(d, started)
 		if !ok {

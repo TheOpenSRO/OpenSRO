@@ -281,9 +281,7 @@ func _ground_sends(buf: StreamPeerBuffer) -> Array:
 	return out
 
 func _clear_in_flight() -> void:
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	if "_attack_types_in_flight" in _net:
-		_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 
 ## Picks `point` with Ghost Walk from `from`; returns the point sent, or null.
 func _ghost_cast(world: Node, from: Vector3, point: Vector3) -> Variant:

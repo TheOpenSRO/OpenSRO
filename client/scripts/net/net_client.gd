@@ -1209,8 +1209,7 @@ func connect_to_server(host: String, port: int, use_tls: bool = false) -> void:
 	_tcp_peer = StreamPeerTCP.new()
 	_peer = null
 	_reader = PacketReader.new()
-	_attack_targets_in_flight.clear()
-	_attack_types_in_flight.clear()
+	_attacks_in_flight.clear()
 	own_character_id = -1
 	own_guild_line = {}
 	guild_data.clear()
@@ -1317,8 +1316,7 @@ func disconnect_from_server() -> void:
 	_connected = false
 	_tls_handshaking = false
 	_stats_requests_pending = 0
-	_attack_targets_in_flight.clear()
-	_attack_types_in_flight.clear()
+	_attacks_in_flight.clear()
 	_pending_learns.clear()
 	own_character_id = -1
 	own_guild_line = {}
@@ -1518,6 +1516,7 @@ var has_friend_list := false
 var last_block_list: Array = []
 
 func _forget_session_lists() -> void:
+	_attacks_in_flight.clear()
 	last_avatar_instances = {}
 	avatar_list_received = false
 	_item_op_kinds = []
@@ -1918,20 +1917,50 @@ func withdraw_from_storage(char_name: String, warehouse_slot: int, quantity: int
 func storage_gold(char_name: String, op: int, amount: int) -> void:
 	_send(StorageNet.OP_GOLD, StorageNet.encode_gold(char_name, op, amount))
 
-## Which monster each outstanding attack/skill was sent AT, oldest first. The
-## server answers every OpAttack and OpUseSkill with exactly one OpAttackResult
-## (refusals included) and now names the monster in it; this queue is the
-## fallback for a server that predates that field (monster_id 0), so the
-## client still attributes the blow to the monster it swung at rather than to
-## whatever it is targeting by the time the result lands. Pushed only when the
-## send actually went out, so the queue stays aligned with the replies.
-var _attack_targets_in_flight: Array[int] = []
-## The targetType of each request in _attack_targets_in_flight, in step with
-## it (round 617): a plain swing and an entity cast are SkillNet.TARGET_ENTITY,
-## a self-cast TARGET_NONE and a ground cast TARGET_GROUND. The reply is
-## tagged with it (CombatNet.AttackResult.target_type), so World3D can tell a
-## self-cast's reply from a blow on the monster it is targeting.
-var _attack_types_in_flight: Array[int] = []
+## Rapid input can put a refusal ahead of an earlier windup. Keep the
+## skill, target and kind together even when the server replies out of order.
+## Targets are 64-bit ids. Use FIFO only among requests matching the available fields.
+var _attacks_in_flight: Array[Dictionary] = []
+
+func _remember_attack(skill: int, target: int, kind: int) -> void:
+	_attacks_in_flight.append({"skill": skill, "target": target, "kind": kind, "sent_ms": Time.get_ticks_msec()})
+
+## A second command can require an approach before the server's start
+## packet for the first one gets here. Bound the wait on a missing reply.
+func awaiting_skill_start(window_ms: float) -> bool:
+	var now := Time.get_ticks_msec()
+	for a in _attacks_in_flight:
+		if a.skill != 0 and a.kind in [SkillNet.TARGET_ENTITY, SkillNet.TARGET_CHARACTER] and now - int(a.sent_ms) < window_ms:
+			return true
+	return false
+
+func _attack_index(skill: int, target: int, kind: int) -> int:
+	for i in _attacks_in_flight.size():
+		var a := _attacks_in_flight[i]
+		# A skill at a COS goes out as an entity cast. The PvP result
+		# can identify the same object more precisely as a COS.
+		var same_kind := kind < 0 or int(a.kind) == kind or (kind == JobPvpNet.TARGET_COS and int(a.kind) == SkillNet.TARGET_ENTITY)
+		if (skill < 0 or a.skill == skill) and (target == 0 or a.target == target) and same_kind:
+			return i
+	return -1
+
+func awaiting_attack(skill: int, target: int, kind: int) -> bool:
+	return _attack_index(skill, target, kind) >= 0
+
+func _match_attack(ar: CombatNet.AttackResult) -> void:
+	if _attacks_in_flight.is_empty():
+		return
+	var skill := ar.hits.skill_id if ar.hits != null and ar.hits.has_skill_id() else -1
+	var i := _attack_index(skill, ar.monster_id, ar.target_type if ar.target_type_echoed else -1)
+	if i < 0:
+		# An automatic follow-up has no outstanding input of its own.
+		return
+	var sent := _attacks_in_flight[i]
+	_attacks_in_flight.remove_at(i)
+	if not ar.target_type_echoed:
+		ar.target_type = sent.kind
+	if ar.monster_id == 0:
+		ar.monster_id = sent.target
 
 ## Round 795: an attack or skill refused because the player rides (READ
 ## c:0x81ba10: 0x3021 UIIT_MSG_SKILL_USE_FAIL_CANT_USESKILL_IN_RIDESTATE,
@@ -1951,8 +1980,7 @@ func attack(char_name: String, target_monster_id: int) -> void:
 		own_offensive.emit(target_monster_id)
 	if LatencyProbe.on:
 		LatencyProbe.attack_send(target_monster_id, Time.get_ticks_msec())
-	_attack_targets_in_flight.append(target_monster_id)
-	_attack_types_in_flight.append(SkillNet.TARGET_ENTITY)
+	_remember_attack(0, target_monster_id, SkillNet.TARGET_ENTITY)
 
 ## Round 802: a plain swing at another player (JobPvpNet.TARGET_CHARACTER,
 ## his character id) or at a COS (TARGET_COS, its uid). Round 899: an attack
@@ -1964,8 +1992,7 @@ func attack_player(char_name: String, target: int, kind: int) -> void:
 		ride_refused_action.emit()
 		return
 	_send(CombatNet.OP_ATTACK, JobPvpNet.encode_attack(char_name, target, kind))
-	_attack_targets_in_flight.append(target)
-	_attack_types_in_flight.append(kind)
+	_remember_attack(0, target, kind)
 
 func berserk(char_name: String) -> void:
 	_send(CombatNet.OP_BERSERK, CombatNet.encode_berserk(char_name))
@@ -2016,8 +2043,7 @@ func use_skill(char_name: String, skill_id: int, target_monster_id: int,
 		own_offensive.emit(target_monster_id)
 	if LatencyProbe.on and target_type == SkillNet.TARGET_ENTITY:
 		LatencyProbe.attack_send(target_monster_id, Time.get_ticks_msec())
-	_attack_targets_in_flight.append(target_monster_id)
-	_attack_types_in_flight.append(target_type)
+	_remember_attack(skill_id, target_monster_id, target_type)
 	match target_type:
 		SkillNet.TARGET_NONE:
 			print("CAST send: skill %d targetType 0 (self; monster field %d)" % [skill_id, target_monster_id])
@@ -3213,6 +3239,7 @@ func _dispatch(p: Packet) -> void:
 				_send(WorldNet.OP_CHANGE_ZONE, WorldNet.encode_change_zone(retry))
 				return
 			if zone_result.ok:
+				_attacks_in_flight.clear()
 				current_zone = zone_result.zone
 				# The new zone's buffs, this player's own included, follow
 				# this result (round 646; sendBuffsInView).
@@ -3547,19 +3574,7 @@ func _dispatch(p: Packet) -> void:
 			storage_gold_result.emit(r.ok, r.reason if r.error == "" else r.error, r.carried, r.stored)
 		CombatNet.OP_ATTACK_RESULT:
 			var ar := CombatNet.decode_attack_result(p.data)
-			# One reply per swing: consume the oldest sent target. The server's
-			# own id wins when it gave one; the queue only fills a 0.
-			var sent_at := -1
-			if not _attack_targets_in_flight.is_empty():
-				sent_at = _attack_targets_in_flight.pop_front()
-			# The server's own echo wins; the queue only fills a reply that
-			# carries none (an older server).
-			if not _attack_types_in_flight.is_empty():
-				var queued: int = _attack_types_in_flight.pop_front()
-				if not ar.target_type_echoed:
-					ar.target_type = queued
-			if ar.monster_id == 0 and sent_at != -1:
-				ar.monster_id = sent_at
+			_match_attack(ar)
 			attack_result.emit(ar)
 		CombatNet.OP_BERSERK_RESULT:
 			var br := CombatNet.decode_berserk_result(p.data)
@@ -4037,6 +4052,8 @@ func _dispatch(p: Packet) -> void:
 		TeleportNet.OP_RESULT:
 			var r := TeleportNet.decode_result(p.data)
 			if r != null:
+				if r.ok:
+					_attacks_in_flight.clear()
 				teleport_result.emit(r)
 		RecallNet.OP_DESIGNATE_RESULT:
 			var r := RecallNet.decode_result(p.data)

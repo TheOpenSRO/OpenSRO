@@ -22,6 +22,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -230,6 +231,11 @@ type strikeZone struct {
 // 542's GM /spawn test adds the GM console this way).
 func startStrikeZone(t *testing.T, extra ...func(chars character.Store, hub *world.Hub, monsters *combat.Hub) gateway.Handler) *strikeZone {
 	t.Helper()
+	return startStrikeZoneWithSkills(t, nil, extra...)
+}
+
+func startStrikeZoneWithSkills(t *testing.T, rows map[int64]*refdata.Skill, extra ...func(chars character.Store, hub *world.Hub, monsters *combat.Hub) gateway.Handler) *strikeZone {
+	t.Helper()
 	ctx := context.Background()
 	accounts := account.NewMemStore()
 	accounts.Add("alice", "hunter2")
@@ -257,10 +263,14 @@ func startStrikeZone(t *testing.T, extra ...func(chars character.Store, hub *wor
 	}
 	hub := world.NewHub()
 	monsters := combat.NewHub()
+	var refs combat.ItemLookup = items
+	if rows != nil {
+		refs = itemsAndSkills{items: items, skills: rows}
+	}
 	handlers := []gateway.Handler{
 		LoginHandler(accounts),
 		WorldHandler(chars, eq, hub),
-		CombatHandler(chars, eq, items, hub, monsters, quest.NewMemStore(), inv, skill.NewMemStore(), nil, nil, nil),
+		CombatHandler(chars, eq, refs, hub, monsters, quest.NewMemStore(), inv, skill.NewMemStore(), nil, nil, nil),
 	}
 	for _, build := range extra {
 		handlers = append(handlers, build(chars, hub, monsters))

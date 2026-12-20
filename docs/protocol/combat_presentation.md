@@ -265,3 +265,28 @@ OPEN: AT_MOV_SPLASH's own update (`0xa4c8f0`); the hawk mover (Script bit 4,
 CIDPHawk); the effect scale of Script 0x2000 (+0x94); an efp AT_TARGET row is
 still drawn following the target at its StartBone, where retail makes a
 CIDecoStopObj at the TargetBone point (round 809 left it as round 785 had it).
+
+## Rapid attacks and changing direction (round 1011)
+
+READ. The action handler and queue (`0x4acc40`, `0x4ad630`) let a command
+wait behind the executing skill. See [attack timing](skill_attack.md).
+The turn at `0xa503f0` follows the target during preparation.
+
+OURS. The client keeps the skill, target ID and target type of each outstanding
+request together. A later refusal may arrive before the first hit. Match the
+echoed fields and use send order among requests still indistinguishable.
+The active windup ends on release or a cancellation with its cast ID.
+Holding a second approach until release prevents an automatic step from
+interrupting the windup. A deliberate move can still interrupt it.
+
+An observer may still be drawing the last few steps of the caster's approach.
+Keep the turn until that movement finishes. A newer walk overrides it.
+For automatic swings at monsters the server sends the equipped weapon's
+base skill to observers at release. The existing monster updates carry
+damage and death once. OPEN. Observers still learn about these plain
+swings at release, so they cannot show the full preparation in advance.
+
+MEASURED. The normal arrow model used by Rogue crossbow skills has type 5,
+a skeleton and a mesh without animation clips. The effect loader accepts
+that object and the projectile flight supplies its motion. The optional
+archive case in `bsr_effect_test.gd` checks the mesh.

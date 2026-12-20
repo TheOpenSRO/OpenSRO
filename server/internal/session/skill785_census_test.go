@@ -70,6 +70,7 @@ func TestR785EveryPlayerAttackRow(t *testing.T) {
 		// This census checks the action block, not real-time scheduling.
 		// Exercise windups separately in the release timing tests.
 		attack[i].PreparingTimeMs, attack[i].CastingTimeMs = 0, 0
+		attack[i].ActionDurationMs = 0
 		// Without the windup some chain links would run immediately and
 		// spend the next row’s bolts. Test only the requested action.
 		attack[i].BasicChainCode, attack[i].AutoAttackType = 0, 0
