@@ -638,11 +638,14 @@ const MONSTER_RARITY_PARTY_BIT := 0x100
 ## (MONSTER_RARITY_BODY_BIT, the byte in bits 16..23).
 const MONSTER_LIST_FLAG_BODY := 0x04
 const MONSTER_RARITY_BODY_BIT := 0x200
+## Accept a timed basic attack's own start and cancellation. Its normal
+## attack result still supplies the damage (round 1012).
+const MONSTER_LIST_FLAG_SWING := 0x08
 
 ## Encodes an OpMonsterList request: the capability byte only -- the server
 ## resolves the requester's zone and window from world.Hub.
 static func encode_monster_list() -> PackedByteArray:
-	return PackedByteArray([MONSTER_LIST_FLAG_PAGED | MONSTER_LIST_FLAG_PARTY | MONSTER_LIST_FLAG_BODY])
+	return PackedByteArray([MONSTER_LIST_FLAG_PAGED | MONSTER_LIST_FLAG_PARTY | MONSTER_LIST_FLAG_BODY | MONSTER_LIST_FLAG_SWING])
 
 static func _decode_monster_snapshot(data: PackedByteArray, offset: int) -> Array:
 	if offset + 8 > data.size():

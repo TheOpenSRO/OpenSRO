@@ -178,6 +178,13 @@ func tick(now_ms: int) -> Array:
 		break
 	return out
 
+## Time left on a valid first SHOT marker. A replacement may take the
+## body before a confirmed projectile fires. Never revive a spent marker.
+func first_shot_due(now_ms: int) -> int:
+	if phase != SHOT or _next_event != 1 or _events.is_empty():
+		return -1
+	return next_due(now_ms)
+
 ## Time (ms from now) until the next thing this deco does by itself, or -1.
 func next_due(now_ms: int) -> int:
 	if phase >= DONE:

@@ -86,9 +86,10 @@ during settlement. The cancellation omits the target so a concealed
 or despawned victim cannot suppress it. The caster still gets one AttackResult
 for the request. On success that result releases the caster's animation,
 while phase 1 releases observers' animations. A link with no client
-request sends its start and act to the caster too. Basic attacks use
-the automatic attack loop for the server windup and their existing
-result animation on the client.
+request sends its start and act to the caster too. For timed basic attacks
+on monsters, the automatic attack loop announces the windup to nearby
+viewers and clients that request their own swing starts. The result
+settles the clip already playing. See [basic attack timing](combat_presentation.md#timed-basic-attacks-against-monsters-round-1012).
 
 For a character victim, OpPlayerStruck bit 0x40 pairs the HP summary
 with the next skill action for that attacker and victim. The action

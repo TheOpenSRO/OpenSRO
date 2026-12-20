@@ -145,13 +145,27 @@ a player's wall); 0x86 (`ck`'s instant kill) is not emitted -- no player row car
 running imbue's extra targets (role 1) since the round 785 review. The hits carry their kill bit,
 void hits and status bits as a cast's do (`castContext.strike` / `apply`).
 
-For a plain swing against a monster (round 1011, OURS), only the attacker
-gets that block. Observers who can see both the attacker and the monster
-receive `OpSkillCast` start and act together at release, using the equipped
-weapon's [default attack row](auto_command.md#the-default-attack-of-a-weapon).
-Neither phase carries a hit block. The monster damage or death message still
-provides the sole outcome for each observer. A missing base row produces no
-cast announcement.
+### Plain attacks on monsters (rounds 1011 and 1012)
+
+READ. A timed attack begins before damage (`0x586d61`). OURS uses
+the [default attack row](auto_command.md#the-default-attack-of-a-weapon)
+and the existing `OpSkillCast` phases. Only the attacker receives the
+hit block, on `OpAttackResult`. The monster damage or death message
+gives observers their sole outcome.
+
+- A timed swing sends START when the weapon begins preparing, after any
+  cooldown wait. The caster and the monster must both be in view.
+  Observers receive ACT with that cast ID at release. A viewer who came
+  into range during preparation receives START and ACT together.
+- An interrupted swing sends CANCEL to recipients of START who still see
+  the caster. CANCEL carries the original cast ID and no target. A viewer
+  who lost the monster but still holds the caster also clears the windup.
+- Bit 3 (`0x08`, `MonsterListFlagSwing`) of the optional `OpMonsterList`
+  request byte opts the attacker into timed START and CANCEL for this
+  session. Its ordinary attack result releases the swing. The attacker
+  never receives the observer ACT.
+- Instant swings still send START and ACT together to observers only.
+  A missing base row produces no cast announcement.
 
 ## Ghost Walk, Teleport and Sprint: the caster's move
 

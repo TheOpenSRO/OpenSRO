@@ -73,7 +73,9 @@ func _test_late_key() -> void:
 	var d := SkillDeco.new(9, plan, info, 0, -1)
 	d.tick(0)
 	_check(d.tick(261).is_empty(), "the weapon's first key waits through its 200 ms fade-in")
+	_check(d.first_shot_due(261) == 1, "an interrupted clip can pass its outstanding key to the flight")
 	var actions := _kinds(d.tick(1400))
+	_check(d.first_shot_due(1400) == -1, "a spent or invalid marker cannot launch another flight")
 	_check(actions.count("group:2:1") == 1 and not actions.has("group:2:2") and actions.has("end"),
 		"a long frame fires the valid key once and cannot fire an event past the clip end")
 

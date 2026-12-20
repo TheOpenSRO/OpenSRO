@@ -7483,6 +7483,36 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twelfth round — timed basic attacks
+
+- [x] **Preparation.** READ at `0x586d61` and `0xa534d0`. Timed basic
+  attacks on monsters begin their animation at windup. A row without a
+  WAIT clip enters SHOT immediately. OURS gives the caster an opt-in
+  start and cancellation via the monster list capability byte. The result
+  settles the original clip on its own clock. Observers see one start and
+  one release or cancellation. New viewers can join at release.
+- [x] **Crossbow.** MEASURED on one body, the three first hit markers,
+  including the blend, fell 71 to 80 ms after the next swing could start.
+  Keep the outstanding arrow of a released swing on its original clock.
+  It carries no damage callback. A cancelled windup stops its own clip
+  without disturbing a replacement. See [timed basic attacks](protocol/combat_presentation.md#timed-basic-attacks-against-monsters-round-1012).
+- [x] **Rapid input.** Repeated clicks on a running basic attack can be
+  silent. Keep one basic request alongside the separately matched skills.
+  MEASURED with 90 ms delay each way, ten clicks left up to nine requests
+  waiting before the change and one after. In the rendered run both views
+  saw seven skill hits, six completed basic shots and one cancelled basic
+  attack. The observer drew six arrow meshes for those six shots. Both
+  clients finished the walk at the same point with headings within 0.02°.
+
+MEASURED at 1280×720 with Forward+, one 40,000-frame run per view and build.
+Each pair gives v0.1.771 first and the combat changes second.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.29 → 1.28 | 9809 → 10144 | 3096 → 3203 | 4 → 5 |
+| Dunhuang reeds | 1.10 → 1.10 | 7436 → 7300 | 1717 → 1647 | 2 → 2 |
+| Region crossing | 1.50 → 1.48 | 10655 → 10905 | 3228 → 3352 | 6 → 6 |
+
 ## One-thousand-and-eleventh round — rapid attacks and shared cooldowns
 
 - [x] **One follow-up.** READ at `0x4ad630`, `0x4ae590` and `0x4acc40`.

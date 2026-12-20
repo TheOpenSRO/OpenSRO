@@ -326,6 +326,12 @@ static func _attack_index(skills: Dictionary) -> Dictionary:
 				ids[code] = mini(int(id), int(ids.get(code, id)))
 	return ids
 
+## Match the archive's base row even when an equipment update was
+## delivered between the swing and its animation.
+static func is_base_attack(skill_id: int) -> bool:
+	warm()
+	return skill_id > 0 and _attack_ids.find_key(skill_id) != null
+
 static func base_attack_skill(type_id4: int) -> int:
 	warm()
 	if _attack_ids.is_empty() and not _skills.is_empty():

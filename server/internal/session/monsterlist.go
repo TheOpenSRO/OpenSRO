@@ -47,6 +47,11 @@ const MonsterListFlagParty byte = 0x02
 // in the rarity word (MonsterRarityBodyBit); only such a session is sent it.
 const MonsterListFlagBody byte = 0x04
 
+// MonsterListFlagSwing opts the actor into START and CANCEL for timed
+// basic attacks on monsters. Its AttackResult remains the only release.
+const MonsterListFlagSwing byte = 0x08
+const monsterSwingKey = "session.monsterSwing"
+
 // monsterListPartyAsked reads MonsterListFlagParty off a request.
 func monsterListPartyAsked(data []byte) bool {
 	return len(data) >= 1 && data[0]&MonsterListFlagParty != 0
@@ -60,6 +65,9 @@ func noteMonsterListCaps(sess *gateway.Session, data []byte) {
 	}
 	if len(data) >= 1 && data[0]&MonsterListFlagBody != 0 {
 		sess.Set(monsterBodyKey, true)
+	}
+	if len(data) >= 1 && data[0]&MonsterListFlagSwing != 0 {
+		sess.Set(monsterSwingKey, true)
 	}
 }
 

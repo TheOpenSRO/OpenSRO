@@ -281,12 +281,35 @@ interrupting the windup. A deliberate move can still interrupt it.
 
 An observer may still be drawing the last few steps of the caster's approach.
 Keep the turn until that movement finishes. A newer walk overrides it.
-For automatic swings at monsters the server sends the equipped weapon's
-base skill to observers at release. The existing monster updates carry
-damage and death once. OPEN. Observers still learn about these plain
-swings at release, so they cannot show the full preparation in advance.
+Round 1011 sent observers the equipped weapon's base skill at release.
+Round 1012 moves the start of a timed swing earlier, as described below.
 
 MEASURED. The normal arrow model used by Rogue crossbow skills has type 5,
 a skeleton and a mesh without animation clips. The effect loader accepts
 that object and the projectile flight supplies its motion. The optional
 archive case in `bsr_effect_test.gd` checks the mesh.
+
+## Timed basic attacks against monsters (round 1012)
+
+READ. A skill with a SHOT clip and no READY or WAIT clip enters SHOT
+immediately. Its first event includes the 200 ms blend. See
+`SkillDeco` and the [cast phases](skill_hit_block.md).
+
+MEASURED. The EU crossbow base row has 553 ms of casting, 780 ms of
+action and a 1333 ms reuse delay. The three clips sampled on one body
+reached their first hit at 1404, 1410 and 1413 ms including the blend.
+Starting the next attack at its normal time could erase the previous
+shot's arrow before that event ran.
+
+OURS. An opted-in caster and nearby viewers start the animation when
+the server reserves the timed attack. The player uses the same SHOT
+clip and subtracts elapsed time from its hit delay when the result arrives.
+Observers receive the act and the usual HP or death update. If another
+animation replaces a released swing before its first projectile event,
+play that event on its original clock as long as both bodies remain.
+This effect has no damage callback. Cancelling before release schedules
+no projectile. Attacks without a windup keep their existing timing.
+
+Re-clicking a running basic attack can receive no response. The client
+keeps one outstanding basic target for older replies without IDs. It
+continues to track each skill request independently.
