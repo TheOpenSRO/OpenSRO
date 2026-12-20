@@ -225,6 +225,7 @@ func _run() -> void:
 	SkillEffects.reset()
 	BsrEffect.reset()
 	BsrEffect.assembler = Callable()
+	_check_arrow()
 	caster.queue_free()
 	target.queue_free()
 	await process_frame
@@ -385,3 +386,21 @@ func _headings() -> void:
 		_check(g.distance_to(front * 10.0) < 1e-3, "... an option at angle 0 goes straight ahead")
 		mob.free()
 		pc.free()
+
+## Optional real-archive check. A flight can report a hit and finish
+## normally even if the projectile itself never built a mesh.
+func _check_arrow() -> void:
+	var source := OS.get_environment("OPENSRO_PK2_PATH")
+	if source.is_empty():
+		return
+	var data := Pk2Reader.open(source)
+	var arrow := "res\\item\\china\\weapon\\cha_arrow_normal.bsr"
+	if data == null or ObjectLoader.find_file(data, arrow) == null:
+		return
+	BsrEffect.archive = data
+	var model := BsrEffect._assemble(arrow)
+	var mesh := model.skeleton.find_children("*", "MeshInstance3D", true, false) if model != null and model.skeleton != null else []
+	_check(not mesh.is_empty() and mesh[0].mesh != null, "a crossbow projectile builds its item mesh")
+	if model != null and model.skeleton != null:
+		model.skeleton.free()
+	BsrEffect.archive = null

@@ -66,6 +66,7 @@ func _initialize() -> void:
 			_test_monster_states(world)
 			_test_late_knock(world)
 			_test_result_routing(world)
+			_test_quick_casts(world)
 			_test_act_shoots_own(world)
 			_test_pvp_contact(world)
 			await _test_mixed_area(world)
@@ -732,9 +733,7 @@ func _test_result_routing(world: Node) -> void:
 	_net.connect("attack_result", handler)
 	_net.set("_peer", StreamPeerBuffer.new())
 	_net.set("_connected", true)
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	if "_attack_types_in_flight" in _net:
-		_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 	world.set("_pending_skill_id", 160)
 	world.set("_pending_skill_hit_code", "TEST_BOLT_A_01")
 	world.set("_last_attack_target", 555)
@@ -758,6 +757,78 @@ func _test_result_routing(world: Node) -> void:
 	world.set("_player_one_shot", null)
 
 # --- 10: a self cast's act shoots its own decoration only -------------------------
+
+func _test_quick_casts(world: Node) -> void:
+	var player: Node3D = world.get("player")
+	var mob := Node3D.new()
+	world.add_child(mob)
+	mob.position = player.position + Vector3(15, 0, 0)
+	world.get("_monster_bodies")[610] = mob
+	var faces: Dictionary = world.get("_combat_faces")
+	faces.erase(player.get_instance_id())
+	_net.get("_attacks_in_flight").clear()
+	_net.call("_remember_attack", 160, 610, SkillNet.TARGET_ENTITY)
+	_check(world.call("_hold_cast_approach"), "an approach waits for the first start packet during a round trip")
+	_net.get("_attacks_in_flight")[0]["sent_ms"] -= 1000
+	_check(not world.call("_hold_cast_approach"), "a missing start cannot leave an approach stuck")
+	_net.call("_remember_attack", 170, 620, SkillNet.TARGET_ENTITY)
+	world.set("_pending_skill_id", 170)
+	var sc := SkillNet.SkillCast.new()
+	sc.caster_kind = SkillNet.OWNER_CHARACTER
+	sc.caster_id = OWN
+	sc.cast_id = 997
+	sc.phase = SkillNet.CAST_START
+	sc.target_type = SkillNet.TARGET_ENTITY
+	sc.target_id = 610
+	sc.skill_id = 160
+	world.call("_on_skill_cast", sc)
+	_check(world.call("_is_winding_up", 160) and faces.has(player.get_instance_id()),
+		"a second key sent before the first start still lets the owner face the first target during preparation")
+	_net.call("_remember_attack", 180, 0, SkillNet.TARGET_GROUND)
+	var ground := CombatNet.AttackResult.new()
+	ground.target_type_echoed = true
+	ground.target_type = SkillNet.TARGET_GROUND
+	_net.call("_match_attack", ground)
+	_check(ground.monster_id == 0 and not _net.call("awaiting_attack", 180, 0, SkillNet.TARGET_GROUND),
+		"a ground reply with no skill leaves an outstanding monster attack in place")
+	var reply := CombatNet.AttackResult.new()
+	reply.error = "refused"
+	reply.hits = SkillHits.new()
+	reply.hits.skill_id = 170
+	_net.call("_match_attack", reply)
+	_check(reply.monster_id == 620 and _net.call("awaiting_attack", 160, 610, SkillNet.TARGET_ENTITY),
+		"the overtaking refusal consumes its own request and uses its own target")
+	world.call("_on_attack_result", reply)
+	_check(world.call("_is_winding_up", 160), "refusal of the next key leaves the shot running")
+	world.set("_pending_skill_id", 160)
+	reply.hits.skill_id = 160
+	reply.monster_id = 610
+	world.call("_on_attack_result", reply)
+	_check(world.call("_is_winding_up", 160), "refusal of a repeated key does not cancel the accepted windup")
+	var snap := CombatNet.MonsterSnapshot.new()
+	snap.x = player.position.x + 143.0
+	snap.z = player.position.z
+	world.get("_monster_snapshots")[610] = snap
+	world.set("_pending_attack", {"monster": 610, "skill": 170, "stop": 136.0, "reach": 190.0, "tight": true})
+	world.set("_has_move_target", false)
+	world.call("_step_pending_attack")
+	_check(not world.get("_has_move_target") and not world.get("_pending_attack").is_empty(),
+		"an extra approach step for a moving target cannot interrupt a windup")
+	sc.phase = SkillNet.CAST_CANCEL
+	world.call("_on_skill_cast", sc)
+	_check(not faces.has(player.get_instance_id()), "cancelling the shot stops its turn")
+	world.call("_step_pending_attack")
+	_check(world.get("_has_move_target"), "the deferred approach resumes when the cast ends")
+	world.set("_has_move_target", false)
+	world.set("_pending_attack", {})
+	world.get("_monster_snapshots").erase(610)
+	_check(not world.call("_is_winding_up", 160), "the server can still interrupt that exact cast")
+	world.set("_pending_skill_id", 0)
+	world.set("_player_one_shot", null)
+	faces.erase(player.get_instance_id())
+	_net.get("_attacks_in_flight").clear()
+	world.get("_monster_bodies").erase(610)
+	mob.free()
 
 func _test_act_shoots_own(world: Node) -> void:
 	var player: Node3D = world.get("player")
@@ -951,7 +1022,15 @@ func _test_faces(world: Node) -> void:
 	world.call("_step_combat_faces", 1.0 / 60.0)
 	_check(not faces.has(other.get_instance_id()) and is_equal_approx(other.rotation.y, PI / 2.0),
 		"a player walking a leg is not turned by its swing (finding 11; yaw %.3f)" % other.rotation.y)
+	# A stop that the observer is still drawing when the attack arrives
+	# must not permanently discard its turn.
+	world.call("_face_while_striking", other, 0.0, func() -> Variant: return Vector3(0, 0, 100), 2.0)
+	world.call("_step_combat_faces", 1.0 / 60.0)
+	_check(faces.has(other.get_instance_id()) and is_equal_approx(other.rotation.y, PI / 2.0),
+		"the observer defers facing while drawing the last part of an earlier approach")
 	(world.get("_other_legs") as Dictionary).erase(6161)
+	world.call("_step_combat_faces", 1.0 / 60.0)
+	_check(not is_equal_approx(other.rotation.y, PI / 2.0), "the observer turns to the target when the approach ends")
 	world.call("_face_while_striking", other, 0.0, func() -> Variant: return Vector3(0, 0, 100), 2.0)
 	world.call("_start_skill_slide", other, Vector3(50, 0, 0), 500.0, 0.0, "test slide")
 	_check(not faces.has(other.get_instance_id()), "a slide's start ends the swing's turn")

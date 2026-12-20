@@ -359,11 +359,9 @@ func _test_self_cast(world: Node) -> void:
 			"and it is targetType 0 with no monster (got %s)" % str(uses[0][1]))
 	_check((world.get("_decos") as Dictionary).is_empty(),
 		"nothing is drawn at the send (round 785: the cast is drawn when the server answers)")
-	var types: Array = _net.get("_attack_types_in_flight") if "_attack_types_in_flight" in _net else []
+	var types: Array = _net.get("_attacks_in_flight").map(func(a: Dictionary): return a.kind)
 	_check(types == [0], "the reply is expected as a self cast's (got %s)" % str(types))
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	if "_attack_types_in_flight" in _net:
-		_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 
 	# With a monster selected, the selection stays and is not re-shown as the
 	# cast's target; the monster field carries it for an older server.
@@ -375,9 +373,7 @@ func _test_self_cast(world: Node) -> void:
 		"with monster 555 selected it is still targetType 0 (got %s)" % (str(uses[0][1]) if uses.size() == 1 else "%d sends" % uses.size()))
 	_check(int(world.get("_last_attack_target")) == 555, "and the selection is kept")
 	_check(world.get("_pending_skill_hit_code") == "", "no hit effect is armed for the target")
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	if "_attack_types_in_flight" in _net:
-		_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 
 	# A skill that needs a target is still refused with none (the old rule).
 	world.set("_last_attack_target", -1)
@@ -402,9 +398,7 @@ func _test_cursor_cast(world: Node) -> void:
 	var what: String = world.call("_dispatch_left_click", Vector2(300, 200))
 	_check(what == "walk" and _uses(buf).size() == 1, "the next click walks and casts nothing (got %s)" % what)
 	world.set("_has_move_target", false)
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	if "_attack_types_in_flight" in _net:
-		_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 
 func _test_buffs_and_move(world: Node) -> void:
 	var now := Time.get_ticks_msec()
@@ -469,8 +463,7 @@ func _test_interleaved_replies(world: Node) -> void:
 	# 1. A server that echoes: the repeat says type 1 though the queue's head
 	# is the self cast's 0, and is drawn as a blow; the cast's reply says 0.
 	var buf := _fresh_socket()
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 	world.call("_cast_skill", 113, "SKILL_CH_LIGHTNING_GYEONGGONG_A_01")
 	_net.call("_dispatch", Packet.new(CombatNet.OP_ATTACK_RESULT, _attack_result_bytes("", 30, false, 90, 555, 1)))
 	_net.call("_dispatch", Packet.new(CombatNet.OP_ATTACK_RESULT, _attack_result_bytes("", 0, false, 90, 0, 0)))
@@ -487,8 +480,7 @@ func _test_interleaved_replies(world: Node) -> void:
 	# cast's 0. A repeat on which the monster killed the player carries no
 	# damage -- it must still be drawn, not swallowed as the cast's reply.
 	got.clear()
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 	world.call("_cast_skill", 113, "SKILL_CH_LIGHTNING_GYEONGGONG_A_01")
 	_net.call("_dispatch", Packet.new(CombatNet.OP_ATTACK_RESULT, _attack_result_bytes("", 0, true, 100, 555, -1)))
 	if got.size() == 1:
@@ -502,8 +494,7 @@ func _test_interleaved_replies(world: Node) -> void:
 	# echoes 0 with no damage even when a monster was selected -- a quiet
 	# accept, no swing, nothing refused.
 	got.clear()
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 	world.call("_cast_skill", 113, "SKILL_CH_LIGHTNING_GYEONGGONG_A_01")
 	_net.call("_dispatch", Packet.new(CombatNet.OP_ATTACK_RESULT, _attack_result_bytes("", 0, false, 100, 555, 0)))
 	if got.size() == 1:
@@ -514,8 +505,7 @@ func _test_interleaved_replies(world: Node) -> void:
 	else:
 		_check(false, "one reply dispatched (got %d)" % got.size())
 	_net.disconnect("attack_result", on_result)
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 
 ## Round 617's review: the own id from OpSelfId, and a monster's buff never
 ## moves this player's speed.

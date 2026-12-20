@@ -1755,6 +1755,12 @@ func _face_while_striking(node: Node3D, front: float, target: Callable, seconds:
 	_combat_faces[node.get_instance_id()] = {"node": node, "front": front, "target": target,
 		"until": Time.get_ticks_msec() + int(maxf(seconds, 0.25) * 1000.0),
 		"monster": own_monster if node != player else -1}
+	# A remote stop can still be catching up when the shot arrives.
+	# Only that particular leg predates the cast. A new walk wins.
+	if node != player and node.has_meta("character_id"):
+		var leg = _other_legs.get(int(node.get_meta("character_id")))
+		if leg != null:
+			_combat_faces[node.get_instance_id()]["approach"] = leg
 	_remote_turns.erase(node.get_instance_id())
 
 ## One physics step of every striking body's turn (CombatFacing.step: radians
@@ -1784,9 +1790,10 @@ func _step_combat_faces(delta: float) -> void:
 		elif int(f["monster"]) != -1 and (_monster_is_moving(int(f["monster"])) or _dying_until.has(int(f["monster"]))):
 			continue
 		elif int(f["monster"]) == -1 and n.has_meta("character_id") and _other_legs.has(int(n.get_meta("character_id"))):
-			# Another player walking a leg faces the way it walks (finding 11):
-			# the turn would fight the walk's heading.
-			_combat_faces.erase(id)
+			# Finish drawing the approach before facing the target. A walk
+			# ordered after the swing still cancels the turn (finding 11).
+			if not is_same(f.get("approach"), _other_legs[int(n.get_meta("character_id"))]):
+				_combat_faces.erase(id)
 			continue
 		var at = (f["target"] as Callable).call()
 		if at == null:
@@ -16156,6 +16163,8 @@ func _step_pending_pvp() -> bool:
 	if CombatNet.approach_releases(here.distance_to(at), stop, float(_pending_pvp["reach"]), tight):
 		_release_pending_pvp()
 		return true
+	if _hold_cast_approach():
+		return false
 	var point := CombatNet.approach_point(here, at, CombatNet.approach_aim(stop, tight, MOVE_TARGET_STOP_DISTANCE))
 	_move_target = Vector3(point.x, player.position.y, point.y)
 	_has_move_target = true
@@ -16231,11 +16240,16 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 		var requested := t if not t.is_empty() else _pvp_last
 		var different := result.monster_id != int(requested.get("id", -1))
 		var superseded := not t.is_empty() and int(t.get("skill", 0)) != result.hits.skill_id
+		if result.error != "" and _is_winding_up(result.hits.skill_id):
+			return
 		if different or superseded or (t.is_empty() and _pending_skill_id != 0):
 			# The hit still lands, but must not replace a newer animation
 			# or clear a new target. Do not resurrect an old zone's hit.
 			_bind_action_contacts(_own_id(), result.hits)
 			if not result.hits.contacts.is_empty():
+				if result.error == "" and int(_deco_on(player).get("windup_target", -1)) == result.monster_id \
+						and _release_windup(result.hits.skill_id, result.hits.hit_count, _pvp_result_hit.bind(result.hits)):
+					return
 				for h in result.hits.hit_count:
 					_pvp_result_hit(h, result.hits)
 			return
@@ -16764,6 +16778,7 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 	if sc.phase == SkillNet.CAST_CANCEL:
 		var windup := _deco_on(body)
 		if int(windup.get("windup", -1)) == sc.cast_id:
+			_combat_faces.erase(body.get_instance_id())
 			_end_deco(body, "cast interrupted")
 		return
 	if sc.phase == SkillNet.CAST_ACT and sc.caster_kind == SkillNet.OWNER_CHARACTER and sc.hits != null:
@@ -16782,11 +16797,17 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 			_land_other_hits(sc, 0, 255, "hawk")
 		return
 	if body == player:
-		if sc.phase == SkillNet.CAST_START and (_pending_skill_id == sc.skill_id or int(_pvp_target.get("skill", 0)) == sc.skill_id):
+		# A second hotkey can be sent before the first start comes back.
+		# A direct windup belongs to its result, even after that second key.
+		var own_attack := _pending_skill_id == sc.skill_id or int(_pvp_target.get("skill", 0)) == sc.skill_id
+		if sc.phase == SkillNet.CAST_START and (own_attack or (sc.target_type in [SkillNet.TARGET_ENTITY, SkillNet.TARGET_CHARACTER]
+				and NetClient.awaiting_attack(sc.skill_id, sc.target_id, sc.target_type))):
+			_face_cast_target(body, target, sc.skill_id)
 			_arm_skill_cooldown(sc.skill_id)
 			var windup := _start_deco(player, sc.skill_id, target, "own windup", {"due_ms": OTHER_CAST_ACT_GRACE_MS + 5000, "hits": 0})
 			if not windup.is_empty():
 				windup["windup"] = sc.cast_id
+				windup["windup_target"] = sc.target_id
 			return
 		if (sc.hits == null or sc.hits.contacts.is_empty()) and _own_cast_echo(sc.skill_id):
 			print("SKILL cast handled: caster %s is this player -- its own client drew it" % _fx_owner_key(sc.caster_id, sc.caster_kind))
@@ -16817,15 +16838,8 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 			print("SKILL cast handled: caster %s is not in view -- nothing drawn" % _fx_owner_key(sc.caster_id, sc.caster_kind))
 		return
 	if sc.phase == SkillNet.CAST_START:
-		if target != null and target != body and sc.caster_kind == SkillNet.OWNER_CHARACTER:
-			# Turned toward the target while it casts, at CombatFacing's rate
-			# (round 785; OURS: the angle is toward the target, retail's comes
-			# in the message).
-			var tm2: Array = SkillEffects._timings.get(sc.skill_id, [0, 0])
-			var tgt: Node3D = target
-			_face_while_striking(body, 0.0, func() -> Variant:
-				return _world_pos(tgt) if is_instance_valid(tgt) else null,
-				float(int(tm2[0]) + int(tm2[1])) / 1000.0 + 1.0)
+		if sc.caster_kind == SkillNet.OWNER_CHARACTER:
+			_face_cast_target(body, target, sc.skill_id)
 		# The act ends the WAIT hold; with no act, the row's PreparingTime +
 		# CastingTime and OTHER_CAST_ACT_GRACE_MS more (OURS bound: the
 		# server sends the act after them, bounded at 5 s, skill_buffs.md).
@@ -16879,6 +16893,17 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 	print("SKILL cast handled: %s of skill %d acts on %s (%d ACT effect(s)%s%s)" % [what, sc.skill_id,
 		_describe_fx_target(sc), n, ", its aura held by the buff's token" if buff_held else "",
 		", %d hit(s) on %d target(s)" % [sc.hits.hit_count, sc.hits.targets.size()] if sc.hits != null else ""])
+
+## Both views start turning at the start of the cast. CombatFacing uses
+## the same angular speed for the player and the observer. OURS keeps the
+## target through preparation, casting and one more second for the shot.
+func _face_cast_target(body: Node3D, target: Node3D, skill: int) -> void:
+	if target == null or target == body:
+		return
+	var times: Array = SkillEffects._timings.get(skill, [0, 0])
+	_face_while_striking(body, 0.0, func() -> Variant:
+		return _world_pos(target) if is_instance_valid(target) else null,
+		float(int(times[0]) + int(times[1])) / 1000.0 + 1.0)
 
 func _is_winding_up(skill: int) -> bool:
 	var e := _deco_on(player)
@@ -17533,12 +17558,28 @@ func _step_pending_attack() -> bool:
 	if CombatNet.approach_releases(here.distance_to(there), stop, float(_pending_attack["reach"]), tight):
 		_release_pending_attack()
 		return true
+	if _hold_cast_approach():
+		return false
 	var point := CombatNet.approach_point(here, there,
 		CombatNet.approach_aim(stop, tight, MOVE_TARGET_STOP_DISTANCE))
 	_move_target = Vector3(point.x, player.position.y, point.y)
 	_has_move_target = true
 	_move_heading_run = false
 	return false
+
+## A new move interrupts a preparing attack on the server. A second
+## quickslot can need a few extra steps just because the target moved.
+## Keep its approach pending until the first shot or cancellation. Explicit
+## walk clicks still drop the pending action and interrupt normally.
+func _hold_cast_approach() -> bool:
+	var active := _deco_on(player)
+	var winding := active.has("windup") and not active.has("holder")
+	# Cover the round trip before CAST_START with the existing movement
+	# guard. As soon as the answer arrives it owns the decision.
+	if not winding and not NetClient.awaiting_skill_start(MOVE_SEND_BLOCK_MS):
+		return false
+	_has_move_target = false
+	return true
 
 ## Drops an attack still walking into reach, and ends the walk that was for
 ## it -- for a click that does something else from where the player stands
@@ -19057,6 +19098,8 @@ func _step_move_order(delta: float) -> void:
 ## A zone change or teleport was accepted (round 653's review): no walk or run
 ## goes on into the new zone. A heading run carried on there before.
 func _end_move_order_for_arrival() -> void:
+	_pending_skill_id = 0
+	_pending_skill_hit_code = ""
 	_has_move_target = false
 	_move_heading_run = false
 	if player != null:
@@ -35909,6 +35952,8 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		if result.error != "":
 			print("CAST reply: self/ground cast (targetType %d, %s) refused: %s" % [result.target_type,
 				"echoed" if result.target_type_echoed else "from the request queue", result.error])
+			if result.hits != null and result.hits.has_skill_id() and result.hits.skill_id != int(_fx_self_cast.get("skill", 0)):
+				return
 			_fx_self_cast_refused()
 			if result.target_type == SkillNet.TARGET_CHARACTER:
 				_log_system(result.error)
@@ -35939,7 +35984,12 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		# The server's target test (round 622): a friendly skill at a monster.
 		if result.error == SelfCast.INVALID_TARGET_TEXT or result.error == SelfCast.NO_TARGET_TEXT:
 			_log_system(result.error)
-		if _pending_skill_id != 0 and _is_winding_up(_pending_skill_id):
+		# A refused extra key can overtake the active shot. Its explicit
+		# CAST_CANCEL ends an interrupted windup, never a duplicate's refusal.
+		if result.hits != null and result.hits.has_skill_id():
+			if result.hits.skill_id != _pending_skill_id or _is_winding_up(result.hits.skill_id):
+				return
+		elif _pending_skill_id != 0 and _is_winding_up(_pending_skill_id):
 			_end_deco(player, "refused attack")
 		_pending_skill_id = 0
 		_pending_skill_hit_code = ""

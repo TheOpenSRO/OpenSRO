@@ -314,9 +314,7 @@ func _fresh_socket() -> StreamPeerBuffer:
 	var buf := StreamPeerBuffer.new()
 	_net.set("_peer", buf)
 	_net.set("_connected", true)
-	_net.set("_attack_targets_in_flight", [] as Array[int])
-	if "_attack_types_in_flight" in _net:
-		_net.set("_attack_types_in_flight", [] as Array[int])
+	_net.get("_attacks_in_flight").clear()
 	return buf
 
 func _uses(buf: StreamPeerBuffer) -> Array:
