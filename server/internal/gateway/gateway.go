@@ -66,6 +66,11 @@ type Codec interface {
 // — e.g. "which account authenticated on this connection" — without gateway
 // itself knowing anything about accounts or characters.
 type Session struct {
+	// Scheduled handler continuations and incoming commands must see
+	// the same ordering, including the end of this connection.
+	dispatchMu    sync.Mutex
+	dispatchEnded bool
+
 	id   uint64
 	conn net.Conn
 	// codec is the wire's framing when it is not OpenSRO's own (nil).
@@ -1023,6 +1028,8 @@ var ErrHandlerPanic = errors.New("gateway: handler panicked")
 // A handler that panicked while holding a lock it takes without defer leaves
 // it held; the hub's locks are all released by defer.
 func (s *Server) dispatch(ctx context.Context, sess *Session, p *proto.Packet, logger *slog.Logger) (err error) {
+	sess.dispatchMu.Lock()
+	defer sess.dispatchMu.Unlock()
 	start := time.Now()
 	defer func() {
 		if r := recover(); r != nil {
@@ -1035,6 +1042,27 @@ func (s *Server) dispatch(ctx context.Context, sess *Session, p *proto.Packet, l
 		metrics.HandlerDone(p.Opcode, start, err != nil && !errors.Is(err, ErrEndSession), false)
 	}()
 	return s.Handle(ctx, sess, p)
+}
+
+// AfterDispatch resumes a handler after the delay without blocking packet
+// reads in the meantime. Only one handler runs for the session at a time.
+// A session that has begun disconnecting discards its continuations.
+func (s *Session) AfterDispatch(delay time.Duration, resume func()) {
+	time.AfterFunc(delay, func() {
+		s.dispatchMu.Lock()
+		defer s.dispatchMu.Unlock()
+		if s.dispatchEnded {
+			return
+		}
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error("handler continuation panic, closing session", "addr", s.RemoteAddr(), "panic", r, "stack", string(debug.Stack()))
+				metrics.Panic("handler")
+				_ = s.Close()
+			}
+		}()
+		resume()
+	})
 }
 
 // recoverSession, deferred, logs a panic of the session's what (its
@@ -1118,6 +1146,12 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 		}()
 	}
 
+	// Wait out a running continuation before disconnect bookkeeping.
+	defer func() {
+		sess.dispatchMu.Lock()
+		sess.dispatchEnded = true
+		sess.dispatchMu.Unlock()
+	}()
 	r := bufio.NewReader(countingReader{conn})
 	if sess.codec != nil {
 		if err := sess.codec.Start(sess); err != nil {

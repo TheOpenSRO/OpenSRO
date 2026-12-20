@@ -90,10 +90,9 @@ func chainTiming(rows []*refdata.Skill) (posts []int, handOff int) {
 	return posts, t
 }
 
-// chainGen is each caster's chain generation: a new cast ends a chain still
-// playing (OURS: retail queues the new action behind it, Push 0x4ad630;
-// OpenSRO resolves every cast at once, so the older chain yields). The
-// generations come from one process-wide sequence, so a caster's entry can
+// chainGen is each caster's action generation. An interruption invalidates
+// both the active chain and the follow-up waiting behind it (castqueue.go).
+// Generations come from one process-wide sequence, so a caster's entry can
 // be deleted (cancelChain) without a later chain reusing an old number.
 var chainGen = struct {
 	sync.Mutex
@@ -164,23 +163,40 @@ func moveCancelsActions(characterID int64) {
 // scheduleChain uses the same clock for monsters, characters and their
 // pets. The head's preparation and casting time are already in posts.
 // Absolute deadlines keep a slow lookup from shifting all following hits.
-func scheduleChain(casterID int64, gen uint64, posted time.Time, head *refdata.Skill, links []*refdata.Skill,
+func scheduleChain(sess *gateway.Session, casterID int64, gen uint64, posted time.Time, head *refdata.Skill, links []*refdata.Skill,
 	play func(*refdata.Skill) bool, finish func(time.Duration)) {
 	if head == nil || len(links) == 0 {
 		return
 	}
 	rows := append([]*refdata.Skill{head}, links...)
 	posts, handOff := chainTiming(rows)
+	q := attackSequenceFor(sess, gen)
+	if q != nil {
+		q.chain = true
+	}
 	var schedule func(int)
 	schedule = func(i int) {
 		delay := time.Until(posted.Add(time.Duration(posts[i]) * time.Millisecond))
-		time.AfterFunc(delay, func() {
+		sess.AfterDispatch(delay, func() {
 			if !chainCurrent(casterID, gen) || !play(links[i]) || !chainCurrent(casterID, gen) {
+				if q != nil {
+					q.discard()
+				}
 				return
 			}
 			if i+1 < len(links) {
 				schedule(i + 1)
-			} else if skillHandsOff(links[i]) {
+				return
+			}
+			if q != nil {
+				// The carry belongs only to an automatic hand-off. A queued
+				// command can start after the final link's own recovery.
+				q.finishAt(posted.Add(time.Duration(posts[i])*time.Millisecond + handOffDelay(links[i])))
+				if q.next != nil {
+					return
+				}
+			}
+			if skillHandsOff(links[i]) {
 				// Zero means a full swing to the repeat loops. When a deadline
 				// has passed let their ordinary minimum tick apply instead.
 				finish(clampDelay(time.Until(posted.Add(time.Duration(handOff) * time.Millisecond))))
@@ -195,7 +211,7 @@ func playChain(sess *gateway.Session, d combatDeps, casterID, target int64, head
 	if !ok {
 		return
 	}
-	scheduleChain(casterID, gen, posted, head, links, func(link *refdata.Skill) bool {
+	scheduleChain(sess, casterID, gen, posted, head, links, func(link *refdata.Skill) bool {
 		return playLink(sess, d, casterID, target, link, started)
 	}, func(wait time.Duration) {
 		if m, ok := d.monsters.Get(target); ok && m.HP > 0 {

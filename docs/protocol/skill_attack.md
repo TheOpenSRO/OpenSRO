@@ -137,10 +137,18 @@ phase 0), and the action ends (`FinishFront`). Death (vslot 306/307 -> `FUN_004a
 a new action does: `Push` queues the new action behind the chain. The retail client sends no move
 while an action runs.
 
-OpenSRO (OURS): its client can move mid-chain, so a chain ends on everything that ends the keep-up
-(`cancelActions`: a move, a sit, death, a zone change, the logout), on a new `OpAttack`, and on a
-new cast. Each link measures the skill band from where the caster stands (`chainLinkInReach`) and
-ends the chain when it is out of reach.
+OpenSRO (round 1011, `session/castqueue.go`) accepts one follow-up skill or plain attack
+while a direct attack runs. The new command waits for the last link to finish its own
+recovery and replaces the hand-off to automatic swings. See the
+[queue rules](auto_command.md#how-an-action-arrives-the-0x7074-handler-0x4acc40).
+A duplicate of the running skill or an extra command while the slot is full is refused.
+The server repeats the normal request checks when the follow-up starts. Waiting alone
+costs no HP, MP, ammunition or reuse time.
+
+OURS. A move can still interrupt a chain. A sit, death, an action cancel, disabling
+status, a zone change or leaving the world also ends the sequence, including its pending
+command. Each link measures reach again (`chainLinkInReach`). A stop that only reports
+where the approach ended leaves the cast intact.
 
 Timing: a 500 ms budget B starts with the action; a non-final link waits its ActionDuration less
 what is left of B (B is spent first); the next link posts after `max(CastingTime, wait)`; the

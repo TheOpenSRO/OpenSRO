@@ -1,0 +1,182 @@
+package session
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+)
+
+func TestRapidAttackCastOrder(t *testing.T) {
+	first, second := r785Rows()[r785Link], r785Rows()[r785Link]
+	first.ID, first.GroupID = 1003101, 1003101
+	first.PreparingTimeMs, first.CastingTimeMs, first.ActionDurationMs = 50, 130, 120
+	first.Activity, first.ActionKind = 2, 1
+	second.Activity, second.CastingTimeMs = 2, 70
+	w := chainFighters(t, first, second)
+	cast := func(id int64) {
+		req := &UseSkillRequest{CharacterName: "Aria", SkillID: id, TargetMonsterID: w.bram.id, TargetType: TargetCharacter, HasTargetType: true}
+		w.aria.send(t, OpUseSkill, req.Encode())
+	}
+	start := time.Now()
+	cast(first.ID)
+	a := w.expectCast(t, w.aria, CastPhaseStart)
+	b := w.expectCast(t, w.bram, CastPhaseStart)
+	if a.CastID != b.CastID || a.SkillID != first.ID {
+		t.Fatal(a, b)
+	}
+	cast(second.ID)
+	firstAct := w.expectCast(t, w.bram, CastPhaseAct)
+	if firstAct.CastID != a.CastID || firstAct.Action == nil {
+		t.Fatal(firstAct)
+	}
+	c := w.expectCast(t, w.bram, CastPhaseStart)
+	if c.SkillID != second.ID || c.CastID == a.CastID || time.Since(start) < 300*time.Millisecond {
+		t.Fatal(time.Since(start), c)
+	}
+	secondAct := w.expectCast(t, w.bram, CastPhaseAct)
+	if secondAct.CastID != c.CastID || secondAct.Action == nil {
+		t.Fatal(secondAct)
+	}
+	for _, id := range []int64{first.ID, second.ID} {
+		got, err := DecodeAttackResult(w.aria.expect(t, OpAttackResult).Data)
+		if err != nil || got.SkillID != id || got.Error != "" || got.MonsterDamage <= 0 {
+			t.Fatal(err, got)
+		}
+	}
+}
+
+// One click can wait behind the active shot. A third must neither
+// displace it nor be charged, and a move cancels both outstanding casts.
+func TestQueuedAttackCancellation(t *testing.T) {
+	for _, how := range []string{"move", "cancel", "action reset"} {
+		t.Run(how, func(t *testing.T) {
+			row := r785Rows()[r785Link]
+			row.Activity, row.CastingTimeMs, row.ActionDurationMs = 2, 400, 100
+			w := startR785World(t, row)
+			id := w.spawn(10, 0, 1000)
+			cast := func(skill int64) {
+				w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: skill, TargetMonsterID: id}).Encode())
+			}
+			refused := func(skill int64) {
+				t.Helper()
+				r, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+				if err != nil || r.Error != silentRefusal || r.SkillID != skill || r.MonsterID != id {
+					t.Fatal(skill, r, err)
+				}
+			}
+			cast(row.ID)
+			start, err := DecodeSkillCast(w.next(t, OpSkillCast).Data)
+			if err != nil || start.Phase != CastPhaseStart {
+				t.Fatal(err, start)
+			}
+			cast(r785AoE)
+			cast(r785Knock)
+			refused(r785Knock)
+			switch how {
+			case "move":
+				w.send(t, proto.OpMovementRequest, clickTo(w.me.Pos.X-40, 0, w.me.Pos.Z))
+			case "cancel":
+				w.send(t, OpCharacterActionRequest, []byte{actionCancel})
+			case "action reset":
+				cancelActions(w.aria)
+			}
+			stop, err := DecodeSkillCast(w.next(t, OpSkillCast).Data)
+			if err != nil || stop.Phase != CastPhaseCancel || stop.CastID != start.CastID {
+				t.Fatal(err, stop)
+			}
+			refused(row.ID)
+			refused(r785AoE)
+			if m, _ := w.monsters.Get(id); m.HP != 1000 {
+				t.Fatal(m)
+			}
+			for _, skill := range []int64{r785AoE, r785Knock} {
+				if _, ever, err := w.skills.LastUsed(context.Background(), w.aria, skill); err != nil || ever {
+					t.Fatal(skill, ever, err)
+				}
+			}
+		})
+	}
+}
+
+func TestQueuedAttackAfterChain(t *testing.T) {
+	head, link := r785Rows()[r785Head], r785Rows()[r785Link]
+	head.Activity, head.ActionDurationMs = 2, 675
+	link.Activity, link.ActionDurationMs, link.AutoAttackType = 2, 80, 1
+	w := startR785World(t, head, link)
+	id := w.spawn(8, 0, 100000)
+	started := time.Now()
+	w.cast(t, &UseSkillRequest{SkillID: head.ID, TargetMonsterID: id})
+	w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: r785AoE, TargetMonsterID: id}).Encode())
+	for _, phase := range []uint8{CastPhaseStart, CastPhaseAct} {
+		sc, err := DecodeSkillCast(w.next(t, OpSkillCast).Data)
+		if err != nil || sc.SkillID != link.ID || sc.Phase != phase {
+			t.Fatal(sc, err)
+		}
+	}
+	res, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || res.Error != "" || res.SkillID != r785AoE || time.Since(started) < 255*time.Millisecond {
+		t.Fatal(err, res, time.Since(started))
+	}
+	if _, active := keepUp.Target(w.aria); active {
+		t.Fatal("link armed a stale plain attack")
+	}
+}
+
+func TestBasicClickDuringShot(t *testing.T) {
+	row := r785Rows()[r785Link]
+	row.Activity, row.CastingTimeMs, row.ActionDurationMs = 2, 130, 120
+	w := startR785World(t, row)
+	id := w.spawn(4, 0, 10000)
+	started := time.Now()
+	w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: row.ID, TargetMonsterID: id}).Encode())
+	w.next(t, OpSkillCast)
+	w.send(t, OpAttack, (&AttackRequest{CharacterName: "Aria", TargetMonsterID: id}).Encode())
+	shot, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || shot.Error != "" || shot.SkillID != row.ID {
+		t.Fatal(err, shot)
+	}
+	plain, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || plain.Error != "" || plain.SkillID != 0 || time.Since(started) < 250*time.Millisecond {
+		t.Fatal(err, plain, time.Since(started))
+	}
+	keepUp.Cancel(w.aria)
+}
+
+func TestRapidRepeatOfRunningSkill(t *testing.T) {
+	row := r785Rows()[r785Link]
+	row.Activity, row.CastingTimeMs, row.ActionDurationMs = 2, 160, 40
+	w := startR785World(t, row)
+	id := w.spawn(7, 0, 1000)
+	req := &UseSkillRequest{CharacterName: "Aria", SkillID: row.ID, TargetMonsterID: id}
+	w.send(t, OpUseSkill, req.Encode())
+	w.next(t, OpSkillCast)
+	w.send(t, OpUseSkill, req.Encode())
+	repeat, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || repeat.Error != silentRefusal || repeat.SkillID != row.ID || repeat.MonsterID != id {
+		t.Fatal(repeat, err)
+	}
+	released, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || released.Error != "" || released.SkillID != row.ID || released.MonsterDamage == 0 {
+		t.Fatal(released, err)
+	}
+	time.Sleep(80 * time.Millisecond)
+	if next := w.cast(t, req); next.MonsterDamage == 0 {
+		t.Fatal(next)
+	}
+}
+
+func TestRapidAttackRefusalKeepsTarget(t *testing.T) {
+	for _, kind := range []uint8{TargetEntity, TargetCharacter, TargetNone, TargetGround} {
+		req := &UseSkillRequest{SkillID: 901101, TargetMonsterID: 33, HasTargetType: true, TargetType: kind}
+		got, err := DecodeAttackResult(echoed(req, &AttackResult{Error: "skill on cooldown"}).Encode())
+		want := int64(0)
+		if kind == TargetCharacter || kind == TargetEntity {
+			want = 33
+		}
+		if err != nil || got.SkillID != req.SkillID || got.MonsterID != want || got.EchoedTargetType() != kind {
+			t.Fatal(kind, got, err)
+		}
+	}
+}

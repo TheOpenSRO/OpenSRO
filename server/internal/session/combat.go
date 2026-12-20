@@ -531,13 +531,19 @@ func (r *AttackResult) Encode() []byte {
 	buf = append(buf, encodeInt64(r.SkillExpGained)...)
 	// Trailing again (round 640): the wall suffix, only when there is one,
 	// so every result without a wall is byte for byte what it was.
-	if r.Wall != (WallInfo{}) || r.Action != nil {
+	// Even a refusal must identify its request when another skill is
+	// winding up. The existing trailing skill ID follows an action block.
+	action := r.Action
+	if action == nil && r.SkillID != 0 && r.Error != "" {
+		action = &ActionBlock{}
+	}
+	if r.Wall != (WallInfo{}) || action != nil {
 		buf = append(buf, r.Wall.encode()...)
 	}
 	// Trailing again (round 785): the action block, after a wall suffix
 	// that is then always present.
-	if r.Action != nil {
-		buf = r.Action.encode(buf)
+	if action != nil {
+		buf = action.encode(buf)
 		// And the skill id after it (round 785 review): 0 = a plain swing.
 		buf = binary.LittleEndian.AppendUint32(buf, uint32(r.SkillID))
 	}
@@ -1149,7 +1155,8 @@ func combatHandler(
 	dropSrc DropSource,
 	potions *PotionQueue,
 ) gateway.Handler {
-	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
+	var handle gateway.Handler
+	handle = func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		// Round 869: the session's own world (gameworlds.go).
 		hub := hub.For(sess)
 		monsters := monstersFor(sess, monsters)
@@ -1195,6 +1202,9 @@ func combatHandler(
 			}
 			if !canFocus(characterID, req.TargetKind == PvPTargetCharacter, req.TargetMonsterID, time.Now()) {
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: invalidTargetRefusal, MonsterID: req.TargetMonsterID, TargetType: req.TargetKind, HasTargetType: req.TargetKind != 0}).Encode()})
+			}
+			if q := runningAttack(sess, characterID); q != nil {
+				return q.enqueue(handle, p, &AttackResult{Action: &ActionBlock{}, Error: silentRefusal, MonsterID: req.TargetMonsterID, TargetType: req.TargetKind, HasTargetType: req.TargetKind != 0})
 			}
 			// Round 802 (jobpvp.go): a player or a COS target.
 			if req.TargetKind == PvPTargetCharacter || req.TargetKind == PvPTargetCOS {
@@ -1255,9 +1265,7 @@ func combatHandler(
 				resyncMonster(sess, monsters, req.TargetMonsterID)
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusedTooFar, MonsterID: req.TargetMonsterID}).Encode()})
 			}
-			// A new attack ends a chain still posting links (round 785
-			// review, skillchain.go cancelChain; OURS: retail queues it
-			// behind the chain, OpenSRO resolves at once, as a new cast does).
+			// A click during an active attack already queued above.
 			cancelChain(characterID)
 			// A plain swing is the weapon's base attack skill, on that skill's
 			// own re-use delay (round 255). A click inside the delay is not
@@ -1295,6 +1303,7 @@ func combatHandler(
 			return nil
 		}
 	}
+	return handle
 }
 
 // performAttack resolves the first and repeated swings against a monster
