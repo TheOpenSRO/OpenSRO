@@ -360,6 +360,38 @@ func _initialize() -> void:
 				g.free()
 			template.free()
 
+		# The B4 snake uses its building's position and its own pick box.
+		var snake_points := [
+			_row(14, {0: 1, 1: 71, 2: "GATE_JINSI_04x01-bldg", 3: 900, 5: -32764, 12: 1}),
+			_row(14, {0: 1, 1: 79, 2: "GATE_JINSI_05x01", 4: "SN_B5", 5: -32765, 6: -260, 7: -28, 8: 370, 12: 1})]
+		var snake_rows := _table([_row(59, {0: 1, 1: 900, 2: "STORE_TQ_SNAKEGATE", 5: "SN_X",
+			41: -32764, 43: -520, 44: 4, 45: -200, 49: 30, 50: 50})])
+		var tomb := TeleportReader.new()
+		tomb.parse(_table(snake_points), _table([]), snake_rows)
+		world.set("_teleport_reader", tomb)
+		var floor4 := Node3D.new()
+		floor4.scale.z = -1
+		world.call("_bind_region_gates", 128, 4, floor4)
+		var snake := floor4.get_node_or_null("GatePick_STORE_TQ_SNAKEGATE") as Node3D
+		_check(snake != null and floor4.transform * snake.position == Vector3(-520, 4, 200)
+			and snake.get_meta("gate_point_id") == 71, "the snake's pick box follows the mirrored B4 group")
+		_check(snake != null and snake.get_meta("npc_name") == "Snake Gate"
+			and world.call("_teleport_place_name", "SN_ZONE_26005") == "Qin-Shi Tomb B5",
+			"an archive missing the labels still names the gate and destination")
+		_check(Array(world.call("_client_talk_ids", "STORE_TQ_SNAKEGATE")) == [8], "the snake offers teleport")
+		var trips := tomb.links_from(71)
+		_check(trips.size() == 1 and trips[0].to_id == 79 and trips[0].fee == 0 and tomb.place_token(79) == "SN_B5",
+			"the one destination is the archive's B5 landing")
+		_check(tomb.pickable_buildings(128, 3).is_empty() and tomb.links_from(79).is_empty(), "no reverse trip is invented")
+		floor4.free()
+		var custom := TeleportReader.new()
+		custom.parse(_table(snake_points), _table([_row(23, {0: 1, 1: 71, 2: 79, 3: 120})]), snake_rows)
+		var supplied := custom.links_from(71)
+		_check(supplied.size() == 1 and supplied[0].fee == 120, "an existing gate keeps its link and fee")
+		var missing := TeleportReader.new()
+		missing.parse(_table([snake_points[0]]), _table([]), snake_rows)
+		_check(missing.pickable_buildings(128, 4).is_empty(), "no dead click target without the landing")
+
 		# (e) Round 642: a teleport NPC. GATE_NPC_CH_FERRY's associated object
 		# is 2011, NPC_CH_FERRY's characterdata id (teleportdata column 3), and
 		# its link leaves for the far bank (3 -> 4, 500 gold). The ferry

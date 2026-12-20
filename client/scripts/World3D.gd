@@ -12293,7 +12293,7 @@ func _qa_feed_local_npcs() -> void:
 func _bind_region_gates(region_x: int, region_y: int, group: Node3D) -> void:
 	if _teleport_reader == null:
 		return
-	for building_v in _teleport_reader.buildings_in_region(region_x, region_y):
+	for building_v in _teleport_reader.pickable_buildings(region_x, region_y):
 		var building: TeleportReader.Building = building_v
 		var point := _teleport_reader.point_for_building(building.code)
 		if point == null:
@@ -12701,11 +12701,10 @@ static func _nearest_placed_object(containers: Array, spot: Vector3, radius: flo
 ## textdata_object, as an NPC's is; "" when the row has none ("xxx") or the
 ## table does not name it -- the talk window then shows "...".
 func _gate_display_name(building: TeleportReader.Building) -> String:
-	var names := _object_names()
-	if names == null or not names.has(building.name_strid):
-		return ""
-	var text := names.get_text(building.name_strid).strip_edges()
-	return "" if text == building.name_strid else text
+	var label := _teleport_place_name(building.name_strid)
+	if building.code == TeleportReader.SNAKE_GATE and label in ["", "0", "xxx"]:
+		return "Snake Gate"
+	return label
 
 ## Loads real terrain from a real Map.pk2 region .m file via MapmReader +
 ## MapmTerrainBuilder, replacing both the placeholder ground's visual mesh
@@ -29035,9 +29034,12 @@ func _teleport_cell_loaded(spot: Vector2) -> bool:
 ## never the token itself.
 func _teleport_place_name(token: String) -> String:
 	var names := _object_names()
-	if token == "" or names == null or not names.has(token):
-		return ""
-	var text := names.get_text(token).strip_edges()
+	var text := ""
+	if token != "" and names != null and names.has(token):
+		text = names.get_text(token).strip_edges()
+	# Some archives omit this floor from the object-name table.
+	if token == "SN_ZONE_26005" and text in ["", "0", "xxx", token]:
+		return "Qin-Shi Tomb B5"
 	return "" if text == token else text
 
 ## Lands a pending teleport arrival if its region is built, else holds the

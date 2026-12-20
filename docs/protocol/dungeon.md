@@ -293,7 +293,9 @@ OpenSRO (server `internal/teleport/walkin.go`, `session/walkin.go`; the export
 
 `internal/worldmap` (`DungeonZone`, `ParseDungeonZone`, `DungeonToWorld`), `session/dungeon.go`:
 a teleport serves a dungeon point whose WorldID is the open world's (1): every rid a WorldID-1
-link lands in is a served dungeon (on the box's export 0x8001..0x8007). Instanced worlds (the Job
+link lands in is a served dungeon. The B4 Snake Gate adds the B5 landing
+before that list is built (round 1010, [gate rules](teleport_network.md#the-qin-shi-tomb-snake-gate-round-1010)).
+A floor with only outgoing links can still have a map without a server entry. Instanced worlds (the Job
 temple, 60; Medusa / Solo / Zealot, 96..170) stay refused. Each served dungeon's entry (OURS) is
 the destination of the link from the open field, else the lowest-id point a link lands on: a zone
 change into it, /unstuck there and a saved place with no frame land there; GM `/goto dungeon/<rid>`

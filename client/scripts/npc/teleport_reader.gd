@@ -39,6 +39,8 @@ const TP_Z := 8
 const TP_RADIUS := 9
 const TP_INTERACTION7 := 10
 const TP_INTERACTION9 := 11
+const TP_WORLD := 12
+const SNAKE_GATE := "STORE_TQ_SNAKEGATE"
 
 ## teleportlink.txt: source and destination teleport ids, and the fee -- the
 ## word the server compares with gold (GObjPC::HandleTeleportUse 0x513590,
@@ -85,6 +87,7 @@ class Point:
 	## UIIT_CTL_TELEPORT_TO_RESURRECT_POS (NpcServiceReader.gate_services).
 	var interaction7: bool
 	var interaction9: bool
+	var world: int
 
 ## One directed link, in file order.
 class Link:
@@ -152,6 +155,7 @@ func parse(data: PackedByteArray, links: PackedByteArray, buildings: PackedByteA
 		p.radius = float(cols[TP_RADIUS].strip_edges())
 		p.interaction7 = _int_at(cols, TP_INTERACTION7) != 0
 		p.interaction9 = _int_at(cols, TP_INTERACTION9) != 0
+		p.world = _int_at(cols, TP_WORLD) if cols.size() > TP_WORLD else 0
 		_points_by_id[p.id] = p
 		_point_by_code[p.code.to_upper()] = p
 		# No two retail points name one object (round 575, measured over the
@@ -187,6 +191,40 @@ func parse(data: PackedByteArray, links: PackedByteArray, buildings: PackedByteA
 			b.bc_radius = float(cols[TB_BC_RADIUS].strip_edges())
 		_buildings.append(b)
 		_building_by_code[b.code.to_upper()] = b
+	_supplement_snake_gate()
+
+## Match server/internal/teleport's supplementSnakeGate. The snake is a
+## structure in B4, so reaching its position alone never sends a request.
+func _supplement_snake_gate() -> void:
+	var building := building_by_code(SNAKE_GATE)
+	var gate := point_for_building(SNAKE_GATE)
+	var landing := point_by_code("GATE_JINSI_05x01")
+	if building == null or gate == null or landing == null or _links_by_from.has(gate.id):
+		return
+	if gate.code != "GATE_JINSI_04x01-bldg" or (building.region & 0xffff) != 0x8004 or (gate.region & 0xffff) != 0x8004:
+		return
+	if (landing.region & 0xffff) != 0x8003 or gate.world not in [0, 1] or landing.world not in [0, 1]:
+		return
+	if landing.x == 0 and landing.y == 0 and landing.z == 0:
+		return
+	var link := Link.new()
+	link.from_id = gate.id
+	link.to_id = landing.id
+	_links_by_from[gate.id] = [link]
+	_link_count += 1
+
+## Field effect lookups stay field-only. In a dungeon bind only a gate
+## that offers an actual trip on this floor.
+func pickable_buildings(rx: int, ry: int) -> Array:
+	if rx < 128:
+		return buildings_in_region(rx, ry)
+	var out: Array = []
+	for b in _buildings:
+		if b.region_x == rx and b.region_y == ry:
+			var point := point_for_building(b.code)
+			if point != null and point.region == b.region and point.world in [0, 1] and _links_by_from.has(point.id):
+				out.append(b)
+	return out
 
 ## Every point in a world region (round 690; its review widened it from the
 ## id-7 town gates): the places a teleport, a return to the return point or a
