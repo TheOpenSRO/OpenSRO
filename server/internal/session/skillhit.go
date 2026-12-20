@@ -460,7 +460,7 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 	chars, eq, items, hub, monsters, zerk := d.chars, d.eq, d.items, d.hub, d.monsters, d.zerk
 	primaryID := req.TargetMonsterID
 	refuse := func(msg string) error {
-		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: msg, MonsterID: primaryID}).Encode()})
+		return refuseAttackCast(hub, sess, req, msg)
 	}
 	primary, ok := monsters.Get(primaryID)
 	if !ok {

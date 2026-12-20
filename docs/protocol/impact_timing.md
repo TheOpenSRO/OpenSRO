@@ -81,7 +81,9 @@ must count the elapsed windup toward the first link's deadline.
 For a timed direct skill, the caster and nearby observers receive
 OpSkillCast start with the same cast ID. The server checks the pending
 attack at intervals up to 100 ms and again at release. It sends phase
-3 with that ID on interruption. The caster still gets one AttackResult
+3 with that ID on interruption, even if the final blow loses its target
+during settlement. The cancellation omits the target so a concealed
+or despawned victim cannot suppress it. The caster still gets one AttackResult
 for the request. On success that result releases the caster's animation,
 while phase 1 releases observers' animations. A link with no client
 request sends its start and act to the caster too. Basic attacks use
