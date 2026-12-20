@@ -71,6 +71,7 @@ type autoRun struct {
 	seq    uint64
 	target int64
 	stop   chan struct{}
+	cast   *swingCast
 }
 
 // keepUp is the process-wide tracker: one run per character at most, the
@@ -83,7 +84,7 @@ func newAutoAttack() *autoAttack { return &autoAttack{runs: map[int64]*autoRun{}
 // target. swing fires after `first`, then again after whatever delay it
 // returns, until it returns false or the run is cancelled or replaced.
 func (a *autoAttack) Arm(characterID, target int64, first time.Duration, swing func() (time.Duration, bool)) {
-	a.armRun(characterID, target, first, func(_ *autoRun) (time.Duration, bool) { return swing() })
+	a.armRun(characterID, target, first, nil, func(_ *autoRun) (time.Duration, bool) { return swing() })
 }
 
 // A replacement can arrive while a timer callback is querying equipment
@@ -100,13 +101,13 @@ func (r *autoRun) stopped() bool {
 	}
 }
 
-func (a *autoAttack) armRun(characterID, target int64, first time.Duration, swing func(*autoRun) (time.Duration, bool)) {
+func (a *autoAttack) armRun(characterID, target int64, first time.Duration, cast *swingCast, swing func(*autoRun) (time.Duration, bool)) {
 	a.mu.Lock()
 	if old, ok := a.runs[characterID]; ok {
 		close(old.stop)
 	}
 	a.seq++
-	run := &autoRun{seq: a.seq, target: target, stop: make(chan struct{})}
+	run := &autoRun{seq: a.seq, target: target, stop: make(chan struct{}), cast: cast}
 	a.runs[characterID] = run
 	a.mu.Unlock()
 	go a.loop(characterID, run, first, func() (time.Duration, bool) { return swing(run) })
@@ -149,6 +150,7 @@ func (a *autoAttack) finish(characterID int64, seq uint64) {
 }
 
 func (a *autoAttack) loop(characterID int64, run *autoRun, first time.Duration, swing func() (time.Duration, bool)) {
+	defer run.cancelSwing()
 	timer := time.NewTimer(clampDelay(first))
 	defer timer.Stop()
 	for {
@@ -423,7 +425,8 @@ func armKeepUp(
 
 func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target int64, first time.Duration, pending *swingWindup) {
 	ctx := context.Background()
-	keepUp.armRun(characterID, target, first, func(run *autoRun) (time.Duration, bool) {
+	first, cast := beginSwingCast(sess, deps, characterID, target, first, pending)
+	keepUp.armRun(characterID, target, first, cast, func(run *autoRun) (time.Duration, bool) {
 		m, ok := deps.monsters.Get(target)
 		if !ok || m.HP <= 0 || !uniqueBuildAllows(characterID, m) || !canFocus(characterID, false, target, time.Now()) {
 			return 0, false
@@ -468,7 +471,11 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 		if pending == nil {
 			var wait time.Duration
 			wait, pending = startSwing(ctx, characterID, base, deps.skills, attacker.Arrival, 0)
+			if run.stopped() {
+				return 0, false
+			}
 			if wait > 0 {
+				wait, run.cast = beginSwingCast(sess, deps, characterID, target, wait, pending)
 				return wait, true
 			}
 		}
@@ -480,6 +487,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 		if err := performAttack(ctx, sess, deps.chars, deps.eq, deps.items, deps.hub, deps.monsters, deps.quests, deps.inv, deps.skills, deps.zerk, deps.mp, deps.parties, deps.ground, deps.dropSrc, deps.potions, characterID, target, base, run); err != nil {
 			return 0, false
 		}
+		run.cancelSwing() // performAttack can send a refusal and return nil
 		if m, ok := deps.monsters.Get(target); !ok || m.HP <= 0 {
 			return 0, false
 		}

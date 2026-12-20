@@ -1572,16 +1572,8 @@ func performAttack(
 		}
 	}
 
-	// The attacker's own result drives its weapon animation. Spectators
-	// know only the victim from the HP and death messages. Send the base
-	// row at release (the swing has already waited), with no hit block:
-	// the existing monster pushes remain the only reactions and numbers.
-	if baseRow != nil && baseRow.ID > 0 && len(others) != 0 {
-		msg := SkillCast{CasterID: characterID, CasterKind: OwnerCharacter, SkillID: baseRow.ID,
-			CastID: nextCastID(), Phase: CastPhaseStart, TargetType: TargetEntity, TargetID: targetMonsterID}
-		sendCast(others, msg)
-		msg.Phase = CastPhaseAct
-		sendCast(others, msg)
+	if baseRow != nil && baseRow.ID > 0 {
+		run.releaseSwing(sess, characterID, baseRow.ID, targetMonsterID, others)
 	}
 
 	if monsterDied {
