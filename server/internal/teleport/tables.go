@@ -302,11 +302,38 @@ func Read(points, links, buildings io.Reader) (*Table, error) {
 		if _, dup := t.linkByPair[pair]; dup {
 			return nil, fmt.Errorf("teleport: %s line %d: duplicate link %d -> %d", LinksFile, i+2, l.From, l.To)
 		}
-		t.linkByPair[pair] = len(t.Links)
-		t.linksFrom[l.From] = append(t.linksFrom[l.From], len(t.Links))
-		t.Links = append(t.Links, l)
+		t.addLink(l)
 	}
+	t.supplementSnakeGate()
 	return t, nil
+}
+
+func (t *Table) addLink(l Link) {
+	t.linkByPair[[2]int{l.From, l.To}] = len(t.Links)
+	t.linksFrom[l.From] = append(t.linksFrom[l.From], len(t.Links))
+	t.Links = append(t.Links, l)
+}
+
+// The Qin-Shi B4 snake and B5 landing exist in the tables without a
+// teleportlink row. OURS: supply a free gate route before dungeon entries
+// are indexed. An operator's own links take precedence. The regular gate
+// handler checks life, range, restrictions and scoped teleport rules.
+func (t *Table) supplementSnakeGate() {
+	from, ok := t.PointByBuildingCode("STORE_TQ_SNAKEGATE")
+	if !ok || from.Code != "GATE_JINSI_04x01-bldg" || from.Region&0xffff != 0x8004 ||
+		(from.WorldID != 0 && from.WorldID != MainWorld) || len(t.linksFrom[from.ID]) != 0 {
+		return
+	}
+	b, ok := t.BuildingByID(from.ObjectID)
+	if !ok || b.Region&0xffff != 0x8004 {
+		return
+	}
+	to, ok := t.pointByCode("GATE_JINSI_05x01")
+	if !ok || to.Region&0xffff != 0x8003 || (to.WorldID != 0 && to.WorldID != MainWorld) ||
+		(to.X == 0 && to.Y == 0 && to.Z == 0) {
+		return
+	}
+	t.addLink(Link{From: from.ID, To: to.ID})
 }
 
 // PointByID returns the point with that teleportdata id.

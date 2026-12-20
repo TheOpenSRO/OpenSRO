@@ -7483,6 +7483,34 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-tenth round — the Qin-Shi snake gate
+
+- [x] **B4 to B5.** MEASURED in the archive, the B4 snake has a building
+  and a teleport point but no outgoing link. The B5 point has coordinates.
+  The client also skipped dungeon buildings when binding click targets.
+  OURS supplies a free one-way trip when the gate has no links of its own.
+  Both ends must match the floor and world. Bind the building's box under
+  the dungeon group so it follows the same mirror as the model. Use the
+  ordinary gate menu, with readable names when the text table lacks them.
+- [x] **Entry rules.** The server registers B5 before spawning the dungeon.
+  The gate opens all day by default. An operator can restrict hours with
+  [a scoped rule](protocol/teleport_network.md#optional-timed-entry).
+  This covers travel to B5 only. The Medusa event and B6 are still open work.
+- [x] **Checks.** MEASURED with the game archives, a ray at the snake in
+  the B4 room opened the talk menu and choosing B5 requested its landing.
+  A separate server session using the exported tables arrived on B5 at
+  the landing with gold unchanged. Fixtures cover the wrong floor, distance,
+  destination, existing prices, a missing landing and a closed time window.
+
+MEASURED at 1280×720 with Forward+, one 40,000-frame run per view and build.
+Each pair gives v0.1.769 first and the gate change second.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.31 → 1.29 | 9708 → 10095 | 3093 → 3249 | 5 → 6 |
+| Dunhuang reeds | 1.10 → 1.08 | 7276 → 7282 | 1772 → 1771 | 2 → 2 |
+| Region crossing | 1.44 → 1.43 | 10554 → 10469 | 3179 → 3154 | 5 → 6 |
+
 ## One-thousand-and-ninth round — Qin-Shi lighting and dungeon map travel
 
 - [x] **Qin-Shi Tomb.** The rooms were losing their baked light to a second

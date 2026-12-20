@@ -1148,3 +1148,40 @@ region above 0):
 - Before round 690, a return there was lifted only to the bare terrain. The graph then refused a
   surface 12.19 above. That is the user's "clipped half way through the ground", and it is why other
   towns were fine.
+
+## The Qin-Shi Tomb snake gate (round 1010)
+
+MEASURED: the B4 building `STORE_TQ_SNAKEGATE` owns the point
+`GATE_JINSI_04x01-bldg`. Its position and pick box come from the building.
+The point itself has zero coordinates. The B5 landing `GATE_JINSI_05x01`
+has a position but no incoming link in the archive checked.
+
+OURS: when the snake has no outgoing links, the client and server join
+these records by code and object id. Both ends must be on the expected
+floors in the main world, and the landing must have a position. The gate
+uses the usual talk menu and one free, one-way link. No CSV edit is needed.
+A custom archive with its own gate links keeps its destinations and prices.
+
+The server includes this link when registering dungeon arrivals at boot.
+Normal gate checks still apply, including the player's floor, interaction
+range, and scoped rules. Without a rule the gate is open all day. This
+provides travel to B5 independently of a Medusa encounter. Take a return
+scroll to leave. There is no automatic B5-to-B6 progression.
+
+### Optional timed entry
+
+Operators can add this rule to their existing rules list (see
+[Teleport rules and hours](../CONTROL_API.md#teleport-rules-and-hours-round-936)).
+It refuses entry outside the first ten minutes of 04:00, 10:00, 16:00 and
+22:00 on the server's local clock. Keep any other rules when updating the list.
+
+```json
+{
+  "id": "snake-gate-hours",
+  "what": {"actions": ["teleport_gate"]},
+  "where": {"regions": [32772]},
+  "to": {"regions": [32771]},
+  "when": {"hours": [["04:10","10:00"],["10:10","16:00"],["16:10","22:00"],["22:10","04:00"]]},
+  "message": "The Snake Gate opens for ten minutes at 04:00, 10:00, 16:00 and 22:00 server time."
+}
+```
