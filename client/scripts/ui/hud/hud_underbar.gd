@@ -833,14 +833,13 @@ func set_slot_item(slot_index: int, icon: Texture2D, count: int = 0) -> void:
 		return
 	var node: Control = _slot_nodes[slot_index]
 	var icon_rect := node.get_node_or_null(ICON_NODE) as TextureRect
+	# A cleared or replaced binding can stop receiving cooldown updates.
+	# Retire its sweep and digits together, keeping count-only refreshes intact.
+	if icon == null or (icon_rect != null and icon_rect.texture != icon):
+		set_slot_cooldown(slot_index, -1, -1)
 	if icon_rect != null:
 		icon_rect.texture = icon
 	set_slot_count(slot_index, count if icon != null else 0)
-	# An emptied slot drops its re-use display (round 785).
-	if icon == null:
-		var over := node.get_node_or_null(DELAY_NODE) as Control
-		if over != null:
-			over.visible = false
 
 ## The count a quick slot draws, 0 for none.
 func set_slot_count(slot_index: int, count: int) -> void:
@@ -904,8 +903,7 @@ func apply_item_counts(quickslot_items: Dictionary, bag_slots: Array, shows: Cal
 ## in both) and draws one cell stretched over the slot's whole 32 x 32 (the
 ## slot's own rect, as the icon is). It sits under the count (round 786):
 ## 0x685e50 draws the overlays (0x67cfb0) before the count (0x67bd70), READ.
-const DELAY_NODE := SkillDelayOverlay.NODE
-
+##
 ## Round 826: `left_ms`, the time left, is drawn in figures after the sweep
 ## and before the count (CoolTimeText, READ: 0x67c920 for a quick slot).
 func set_slot_cooldown(slot_index: int, delay_frame: int, charge_frame: int, left_ms: int = 0) -> void:

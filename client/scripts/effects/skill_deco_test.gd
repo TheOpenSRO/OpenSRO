@@ -233,6 +233,21 @@ func _test_cooldowns() -> void:
 	_check(C.charge_frame(1.0) == 0 and C.charge_frame(0.0) == -1, "skill_charge.ddj's frame: ftol(15 - f * 15)")
 	c.arm(9, 0, 0)
 	_check(c.count() == 0, "a skill with no re-use time arms nothing")
+	# A different skill can start during the first skill's charged flash.
+	# All three slots share a group. The old tail must not hide the new sweep.
+	c.arm(3, 2, 3000)
+	c.arm(9, 0, 3000)
+	c.tick(3000)
+	c.tick(100)
+	c.arm(4, 2, 6000)
+	c.arm(10, 0, 2000)
+	c.tick(150)
+	for id in [3, 4, 5]:
+		_check(c.remaining_ms(id, 2) == 5850 and is_equal_approx(c.ratio(id, 2), 0.975) and c.flash(id, 2) == 0.0,
+			"skill %d uses the new group timer during the previous skill's flash" % id)
+	_check(is_equal_approx(c.flash(9, 0), 0.5), "an ungrouped ready flash keeps running")
+	c.tick(5850)
+	_check(c.remaining_ms(3, 2) == 0 and c.flash(3, 2) == 1.0, "the group flashes again when the new cooldown ends")
 
 ## StateLook.walk, as FUN_009cd5e0 walks a mask change (READ).
 func _test_state_walk() -> void:
