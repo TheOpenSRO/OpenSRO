@@ -673,7 +673,7 @@ func macro_note() -> String:
 
 ## OURS: selecting a training place saves a profile setting. It never
 ## starts the bot or interrupts a trip already under way.
-func set_training_place(point: Vector2i) -> String:
+func set_training_place(point: Vector2i, region: int = 0) -> String:
 	var block := _macro_block()
 	if block != "":
 		return block
@@ -691,7 +691,10 @@ func set_training_place(point: Vector2i) -> String:
 	var radius := float(MacroSpecs.RANGES[0])
 	if area is Dictionary and area.has("radius"):
 		radius = float(area.radius) / (10.0 if area.has("z") else 1.0)
-	MacroSpecs.set_at(fields, "hunt.area", {"x": point.x, "y": point.y, "radius": radius})
+	var circle := {"x": point.x, "y": point.y, "radius": radius}
+	if region:
+		circle = {"dungeon": region, "x": point.x, "z": point.y, "radius": radius * 10.0}
+	MacroSpecs.set_at(fields, "hunt.area", circle)
 	_macro_comments = _has_comments(text)
 	var why := macro_write(fields)
 	if why != "":
@@ -700,6 +703,8 @@ func set_training_place(point: Vector2i) -> String:
 	macro_ready = true
 	if is_profile_page():
 		_set_field(String(bot.editor_text))
+	if region:
+		return "Dungeon %d training saved for the next macro start at X %d, Z %d (radius %s m)." % [region, point.x, point.y, str(radius)]
 	return "Training place saved for the next macro start: X %d, Y %d (radius %s)." % [point.x, point.y, str(radius)]
 
 ## Writes `fields` as the profile: the library makes the text and gives its

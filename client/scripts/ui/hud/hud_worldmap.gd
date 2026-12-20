@@ -281,6 +281,8 @@ var _pressed_link := 0
 ## OURS: field maps use the minimap's units, including negative X.
 signal travel_requested(point: Vector2i)
 signal training_requested(point: Vector2i)
+## Dungeon picks are world X/Z, with the region bound at click time.
+signal dungeon_requested(region: int, point: Vector2i, training: bool)
 var _travel_popup: Control
 var _travel_press := Vector2.ZERO
 var _travel_click := false
@@ -1674,7 +1676,7 @@ static func clamp_scroll(at: Vector2, canvas: Vector2, viewport: Vector2) -> Vec
 ## both stay the viewport's, so neither walks the player.
 func _on_viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-		if not _teleport_select and not travel_requested.get_connections().is_empty():
+		if not _teleport_select and _action_region() >= 0:
 			_viewport.accept_event()
 			if event.pressed:
 				_travel_click = false
@@ -1729,18 +1731,46 @@ func _hide_travel_popup() -> void:
 		_travel_popup.queue_free()
 		_travel_popup = null
 
-## Inverse of MapInfo.pixel_for_world. Keep the place, not the mouse
-## position, so moving to the menu never changes the destination.
+## A field (0), the player's current dungeon floor, or no action (-1).
+## Browsing another floor must never send a point to the player's map.
+func _action_region() -> int:
+	if _mode == MODE_DUNGEON:
+		if _dungeon_map == null or not in_dungeon() or _dungeon_map.zone_code != _player_rid \
+				or _dungeon_map.floor_label() != _text(_player_floor_key) or dungeon_requested.get_connections().is_empty():
+			return -1
+		return _player_rid
+	if in_dungeon() or _current == null or travel_requested.get_connections().is_empty():
+		return -1
+	return 0
+
+func _map_action(region: int, point: Vector2i, training: bool) -> void:
+	_hide_travel_popup()
+	if _teleport_select or _action_region() != region:
+		return
+	if region != 0:
+		dungeon_requested.emit(region, point, training)
+	elif training:
+		training_requested.emit(point)
+	else:
+		travel_requested.emit(point)
+
 func _show_travel_popup(at: Vector2, right: bool) -> void:
-	if _teleport_select or _mode == MODE_DUNGEON or in_dungeon() or _current == null \
-			or travel_requested.get_connections().is_empty():
-		return
+	var region := _action_region()
 	var pixel := at - _canvas.position
-	var units := _current.units_per_pixel()
-	if units.x <= 0 or units.y <= 0 or not Rect2(Vector2.ZERO, _canvas.size).has_point(pixel):
+	if _teleport_select or region < 0 or not Rect2(Vector2.ZERO, _canvas.size).has_point(pixel):
 		return
-	var point := Vector2i(roundi(_current.world_min().x + pixel.x * units.x),
-		roundi(_current.world_max().y - pixel.y * units.y))
+	var units := _current.units_per_pixel() if region == 0 else _dungeon_map.units_per_pixel()
+	if units.x <= 0 or units.y <= 0:
+		return
+	var point: Vector2i
+	if region != 0:
+		# Invert the player's marker transform. Map down is positive world
+		# Z, already reflecting the dungeon's own north axis.
+		var origin := _dungeon_map.pixel_for_dungeon(Vector3.ZERO, region >> 8)
+		point = Vector2i(((pixel - origin) * units * 10.0).round())
+	else:
+		point = Vector2i(roundi(_current.world_min().x + pixel.x * units.x),
+			roundi(_current.world_max().y - pixel.y * units.y))
 	_mouse_turns_auto_off()
 	move_to_front()
 	_travel_popup = Control.new()
@@ -1749,19 +1779,15 @@ func _show_travel_popup(at: Vector2, right: bool) -> void:
 	_viewport.add_child(_travel_popup)
 	var go := _map_button("GoHere", "Go Here")
 	_travel_popup.add_child(go)
-	go.pressed.connect(func() -> void:
-		_hide_travel_popup()
-		travel_requested.emit(point))
-	var tip := "X %d, Y %d" % [point.x, point.y]
+	go.pressed.connect(_map_action.bind(region, point, false))
+	var tip := ("X %d, Z %d" if region else "X %d, Y %d") % [point.x, point.y]
 	HelpTips.set_tip(go, tip)
 	_travel_popup.size = go.size
 	if right:
 		var train := _map_button("SetTraining", "Set Training Place")
 		train.position.y = go.size.y
 		_travel_popup.add_child(train)
-		train.pressed.connect(func() -> void:
-			_hide_travel_popup()
-			training_requested.emit(point))
+		train.pressed.connect(_map_action.bind(region, point, true))
 		HelpTips.set_tip(train, "Set Auto-Hunt at %s for the next macro start" % tip)
 		_travel_popup.size.y += train.size.y
 	_travel_popup.position = (at + Vector2(6, 6)).clamp(Vector2.ZERO,

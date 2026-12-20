@@ -144,7 +144,8 @@ func _dof() -> void:
 	_check(b.neighbours == PackedInt32Array([7]) and b.visible == PackedInt32Array([7, 8]), "the neighbour and visible lists")
 	_check(b.objects.size() == 1 and (b.objects[0] as DofReader.Obj).path == "res\\dun\\lamp.bsr" \
 		and (b.objects[0] as DofReader.Obj).flags == 4 and is_equal_approx((b.objects[0] as DofReader.Obj).radius, 2.5),
-		"the object, its flag-4 extra word skipped")
+		"the object and radius")
+	_check(b.objects[0].water_color == 99, "a water sheet retains its texture factor")
 	_check(b.lights.size() == 1 and (b.lights[0] as DofReader.Light).position() == Vector3(0, 1, 2), "the light's position")
 	_check(d.links.size() == 1 and d.links[0] == PackedInt32Array([0]), "the links section")
 	_check(d.floor_name(0) == "DH_A01_FLOOR01" and d.room_names[0] == "DH_A01_F01_ROOM_01", "the floor and room names")

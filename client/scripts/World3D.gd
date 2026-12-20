@@ -2984,6 +2984,7 @@ func _try_initialize_pk2_ui() -> void:
 	if _hud_worldmap != null and NetClient.bot_builtin != null:
 		_hud_worldmap.travel_requested.connect(NetClient.bot_builtin.map_go_to)
 		_hud_worldmap.training_requested.connect(_hud_panels.set_map_training)
+		_hud_worldmap.dungeon_requested.connect(_dungeon_map_action)
 		NetClient.bot_builtin.map_notice.connect(_log_system)
 	# Round 899: and the Free PvP Status window (FreePvpUi.escape_close).
 	_hud_panels.free_pvp_ui = _free_pvp_ui
@@ -6101,6 +6102,14 @@ const DUNGEON_MINIMAP_FOLDER := {
 	0x800e: "egypt", 0x8010: "egypt", 0x8011: "fort_dungeon", 0x8012: "flame_dungeon",
 }
 
+func _dungeon_map_action(region: int, point: Vector2i, training: bool) -> void:
+	if _dungeon == null or _dungeon.rid != region or NetClient.bot_builtin == null:
+		return
+	if training:
+		_hud_panels.set_map_training(point, region)
+	else:
+		NetClient.bot_builtin.map_go_to(point, region)
+
 ## Builds dungeon `rid` (DungeonWorld.build): its rooms and objects under one
 ## group, its walkable graph, the indoor light, its NPCs. False when the
 ## archive names no dungeon for it (the placeholder ground stays).
@@ -6119,6 +6128,8 @@ func _load_dungeon(rid: int) -> bool:
 	ground_collision.disabled = true
 	var rx := (rid >> 8) & 0xFF
 	var ry := rid & 0xFF
+	if not built.water_sheets.is_empty():
+		DungeonWorld.bind_water(built, _load_real_water_animation(data))
 	built.group.name = "RealTerrain_%d_%d" % [rx, ry]
 	add_child(built.group)
 	# Rooms and their objects cast no shadow, as the field's placed objects
@@ -6515,14 +6526,9 @@ func _leave_dungeon() -> void:
 ## The indoor look (READ, the dungeon draw Map::FUN_00a255c0: no sky and no
 ## terrain in that path; the current block's light and fog). The light is
 ## the block's first colour (+0x6c, CRTDunBlock::vslot_006) as an ambient
-## (_apply_dungeon_block). The fog is the block's +0x70 record (vslot_005):
-## its colour, start, end and density go to D3DRS_FOGCOLOR / FOGSTART /
-## FOGEND / FOGDENSITY and the object shader's fog constants
-## (CObjRendererVS::FUN_00c31450), and the landscape step picks vertex fog
-## LINEAR when the world's region has bit 15 (WorldFog's header, 0xa276fc):
-## so linear from start to end in the fog colour, as WorldFog draws it.
-## Not drawn: the block's point lights (OPEN which reach an object) and the
-## rooms' light maps (Prim\LightMap\Dun, whose loader is OPEN).
+## (_apply_dungeon_block). WorldFog applies the block's exponential and
+## height fog. ObjectLoader binds room light maps, and CharacterLight
+## selects the nearest point light for a body.
 func _apply_dungeon_environment() -> void:
 	var env: Environment = world_environment.environment if world_environment != null else null
 	if _dungeon_saved.is_empty():

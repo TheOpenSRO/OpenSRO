@@ -314,8 +314,12 @@ func _build_row(page: Control, row: Dictionary, lx: float, fx: float, y: float, 
 			return {"radios": made[0], "choices": choices}
 		"area":
 			if _area_in_map_units():
-				var l := label(page, name + "Note", Rect2(fx, y + 3.0, right - fx, ROW_H * 2.0 - 4.0),
-					"Set in the map's own units (x and z): change it on the Profile page.")
+				var note := "Set in the map's own units (x and z). Change it on the Profile page."
+				var circle: Dictionary = MacroSpecs.get_at(fields, "hunt.area")
+				if circle.has("dungeon"):
+					note = "Dungeon %d, X %d, Z %d, radius %s m. Right-click the map to change it." % [
+						int(circle.dungeon), int(circle.x), int(circle.z), str(float(circle.radius) / 10.0)]
+				var l := label(page, name + "Note", Rect2(fx, y + 3.0, right - fx, ROW_H * 2.0 - 4.0), note)
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.clip_text = false
 				return {"kept": true}

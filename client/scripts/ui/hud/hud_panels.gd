@@ -5684,9 +5684,9 @@ func _ask_macro_skills() -> void:
 		NetClient.skill_state(who)
 
 ## Use the Macro editor's validation and save path without opening it.
-func set_map_training(point: Vector2i) -> void:
+func set_map_training(point: Vector2i, region: int = 0) -> void:
 	var window := _ensure_bot_window()
-	system_notice.emit(window.set_training_place(point) if window != null else "Macro is unavailable.")
+	system_notice.emit(window.set_training_place(point, region) if window != null else "Macro is unavailable.")
 
 func _ensure_bot_window() -> BotWindow:
 	if bot_builtin == null:

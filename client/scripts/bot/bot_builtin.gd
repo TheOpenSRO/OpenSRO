@@ -86,6 +86,8 @@ signal map_notice(text: String)
 ## An empty embedded profile gives a temporary run only Travel.
 var _map_only := false
 var _map_pending := ""
+var _map_region := 0
+var _map_point := Vector2i.ZERO
 var _map_sent := false
 
 ## What every host of a bot does: the server's verdict, the requests, the
@@ -385,7 +387,9 @@ const JOURNEY_GOING := "on the way"
 
 ## The normal handshake and server policy apply even to a single trip.
 ## While loading, the most recent click replaces the earlier one.
-func map_go_to(point: Vector2i) -> void:
+func map_go_to(point: Vector2i, region: int = 0) -> void:
+	_map_region = region
+	_map_point = point
 	_map_pending = "%d %d" % [point.x, point.y]
 	if state == State.OFF:
 		_map_only = true
@@ -393,14 +397,24 @@ func map_go_to(point: Vector2i) -> void:
 	if state == State.ON and files_read:
 		_send_map_order()
 	elif state != State.OFF:
-		map_notice.emit("Preparing to go to X %d, Y %d." % [point.x, point.y])
+		var label := "X %d, Z %d" if region else "X %d, Y %d"
+		map_notice.emit("Preparing to go to " + label % [point.x, point.y] + ".")
 
 func _send_map_order() -> void:
 	if _map_pending == "":
 		return
 	var target := _map_pending
 	_map_pending = ""
-	var result := go_to(target)
+	var result: String
+	if _map_region == 0:
+		result = go_to(target)
+	elif int(net._spawn_dungeon) != _map_region:
+		result = "error: the character left that dungeon"
+	elif not bot.has_method("go_to_dungeon"):
+		result = "error: dungeon travel needs oBot 0.2.8 or later"
+	else:
+		result = String(bot.go_to_dungeon(_map_region, _map_point.x, _map_point.y))
+		_take_journey()
 	_map_sent = not result.begins_with("error:")
 	map_notice.emit(result)
 	if _map_only and not _map_sent:

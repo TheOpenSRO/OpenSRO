@@ -564,12 +564,20 @@ coordinates on this page hold for it unchanged. What differs is on this section.
 
 ### Map actions (round 952, OURS)
 
-With the library present, click open ground on a field map to offer **Go Here**.
-Right-click to get both **Go Here** and **Set Training Place**. Left clicks on map
-links still open their maps. Neither action is available in a dungeon or while picking
-a return teleport. Both take the minimap X and Y of the point clicked, after scrolling.
+With the library present, left-click open ground on the field map or the current
+dungeon floor for **Go Here**. Right-click for both **Go Here** and **Set Training
+Place**. Left clicks on map links still open their maps. Actions stay hidden on
+other floors and while picking a return teleport. Field clicks use minimap X and Y.
 
-**Go Here** sends the usual place order to a running macro. With hunting on, its
+For dungeons (round 1009, oBot 0.2.8), the client inverts the player marker
+transform after scrolling. It checks the region again when the action runs.
+`go_to_dungeon(region, x, z)` uses the full region word and signed local world
+coordinates. oBot finds a walk through the room meshes. With teleports enabled,
+it can walk to a free portal on this map, wait for the server to relocate the
+character, then plan the next leg. Changing floors, using a gate that requires
+interaction and entering a scripted instance still need the player.
+
+**Go Here** sends a travel order to a running macro. In the field with hunting on, its
 session hunting circle follows that order. If the macro was off, the client asks the
 server about a built-in bot as usual, starts it with an empty profile, and sends the
 latest pending place once the game files are ready. The label reads **Map travel**.
@@ -577,7 +585,9 @@ The trip ends on arrival, failure or Stop and the client declares the bot off ag
 A bridge already in use or a refusal from the server blocks this trip too.
 
 **Set Training Place** saves Auto-Hunt with that centre for the next macro start.
-It keeps the configured radius (converting map units to minimap units) or uses 30.
+It keeps the configured radius or uses 30 metres. A dungeon `hunt.area` saves
+`dungeon`, `x`, `z` and `radius` in local units (10 per metre for distances).
+Hunting within the circle requires the matching region.
 It starts no trip and leaves the current run alone. It uses the Macro page's profile
 writer, which checks the new profile and rewrites TOML without comments. Finish any
 unsaved Profile edits and close the settings window before using it.
