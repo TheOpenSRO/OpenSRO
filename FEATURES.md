@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.770** and changes on `dev`, updated 2026-12-20.
+Client **v0.1.771** and changes on `dev`, updated 2026-12-20.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -143,8 +143,8 @@ Fight monsters, challenge other players and unleash Berserk.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Auto-attack | ✅ Supported | Click once to keep attacking. Weapon mastery boosts normal attacks on Chinese weapons, staffs and rods. |
-| Skill attacks | ✅ Supported | Area attacks and combos can hit enemy players and monsters together. |
+| Auto-attack | ✅ Supported | Click once to keep attacking. Nearby players see the swings against monsters. Weapon mastery boosts normal attacks on Chinese weapons, staffs and rods. |
+| Skill attacks | ✅ Supported | Queue one follow-up during an attack skill. Area attacks and combos can hit enemy players and monsters together. |
 | Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
 | Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Plant a delayed bomb or keep dealing damage with a Warlock link. |
 | Imbues and passives | ✅ Supported | Add elemental damage to weapon hits. Lightning can jump to a second enemy. |
@@ -175,7 +175,7 @@ Build a Chinese or European character with skill points.
 | European masteries | 🟡 Partial | Force enemies to target your Rogue with Scorn, share damage or chain heals. Rogue mask creation and some pet interactions are still missing. |
 | Skill tooltips | ✅ Supported | See damage, effects, costs and equipment requirements for each skill level. |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
-| Cooldown overlay | ✅ Supported | See cooldowns count down on your hotbars and in the skill window. |
+| Cooldown overlay | ✅ Supported | See shared cooldowns count down together on your hotbars and in the skill window. |
 | Buffs kept over relog | ✅ Supported | Item buffs pause while offline. Cast buffs end when you log out. |
 | Skill withdraw | ✅ Supported | Use a Resuscitation potion and gold to unlearn skills and recover 80% of the SP. |
 

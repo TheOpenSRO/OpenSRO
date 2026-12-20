@@ -7483,6 +7483,44 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-eleventh round — rapid attacks and shared cooldowns
+
+- [x] **One follow-up.** READ at `0x4ad630`, `0x4ae590` and `0x4acc40`.
+  Keep the active skill and one waiting attack through the final link's
+  recovery. Recheck the waiting request when it starts. A duplicate or
+  extra key can get its refusal before the first attack lands. Match each
+  result to its skill and target. A target lost during the damage check
+  ends that specific windup for everyone who saw it.
+- [x] **Facing and movement.** READ at `0xa503f0`. Turn during preparation.
+  OURS keeps the turn through the last part of an observer's approach.
+  Defer an automatic step for the next attack while a shot is winding up.
+  Before the start arrives, limit that wait to the 500 ms movement guard.
+  The player can still interrupt with a walk.
+- [x] **Other players.** The crossbow arrow was a type 5 item that the
+  effect loader rejected. Assemble its mesh and let the flight move it.
+  Send observers the weapon's base swing against a monster at release.
+  HP and death still travel once. OPEN. Full advance warning of the plain
+  swing is outside this change. See [combat presentation](protocol/combat_presentation.md).
+- [x] **Hotbar.** A new cooldown replaces a shared group's ready flash.
+  MEASURED with three Rogue crossbow skills, 150 ms into the new timer
+  the slots went from 0, 5850, 0 ms to 5850 ms each. Clicking any cooling
+  slot stops locally. Clearing or replacing a binding removes its timer.
+  Player and target panel anchors checked at widths 1024, 1280 and 1920.
+- [x] **Two clients.** MEASURED with the game archives, the observer drew
+  seven arrow flights for seven accepted shots. A separate run included
+  three walk commands, an interrupted shot, seven accepted skill hits and
+  six automatic swings. Both views agreed on the final position and heading.
+  The gateway tests cover leaving view, losing a target and disconnecting.
+
+MEASURED at 1280×720 with Forward+, one 40,000-frame run per view and build.
+Each pair gives v0.1.770 first and the combat changes second.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.26 → 1.23 | 9598 → 9499 | 3052 → 3039 | 5 → 5 |
+| Dunhuang reeds | 1.05 → 1.06 | 7205 → 7069 | 1656 → 1629 | 2 → 2 |
+| Region crossing | 1.45 → 1.44 | 10198 → 10508 | 3071 → 3339 | 6 → 5 |
+
 ## One-thousand-and-tenth round — the Qin-Shi snake gate
 
 - [x] **B4 to B5.** MEASURED in the archive, the B4 snake has a building
