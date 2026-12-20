@@ -68,6 +68,7 @@ class Built:
 	var rooms := 0
 	var rooms_without_nav := 0
 	var objects := 0
+	var water_sheets: Dictionary = {}
 	var missing := PackedStringArray()
 
 ## Round 887 (READ, Map::FUN_00a255c0 -- World3D._attach_dungeon_effects has
@@ -215,6 +216,8 @@ static func build(data: Pk2Reader, rid: int, instance: Callable = Callable(), wi
 					if on == null:
 						built.missing.append(ob.path)
 					else:
+						if ob.flags & 4 and ob.path.to_lower().replace("\\", "/").contains("/jinsi_cv/"):
+							built.water_sheets[on] = b.color_b if b.color_b != 0 else ob.water_color
 						on.set_meta(META_BLOCK, i)
 						on.position = ob.position
 						on.rotation = Vector3(ob.rotation.x, NavGraph.godot_yaw(ob.rotation.y), ob.rotation.z)
@@ -230,6 +233,44 @@ static func build(data: Pk2Reader, rid: int, instance: Callable = Callable(), wi
 	if progress.is_valid():
 		progress.call(1.0)
 	return built
+
+## Qin-Shi's flag-4 sheets have zero UVs. Project the animation onto
+## world X/Z at the field scale. OURS: the green sheet word is identical
+## on B4 and B5. The observed green and purple surfaces instead follow
+## their respective room fog colours. Blend strength is approximate.
+static func bind_water(built: Built, frames: Texture2D) -> void:
+	if frames == null:
+		return
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix;
+""" + ShaderColour.DECODE_FN + ObjectLight.SHADER_FN + """
+uniform sampler2D ripples : repeat_enable, filter_linear_mipmap;
+uniform vec3 tint;
+void vertex() {
+	UV = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz / 80.0;
+}
+void fragment() {
+	float peak = max(tint.r, max(tint.g, tint.b));
+	vec3 colour = mix(tint, vec3(peak), 0.17) * (0.74 + 0.2 * texture(ripples, UV).rgb);
+	ALBEDO = srr_obj_present(colour);
+	""" + ShaderColour.DECODE_ALBEDO + """
+	ALPHA = 0.84;
+}
+"""
+	var materials := {}
+	for node: Node3D in built.water_sheets:
+		var argb: int = built.water_sheets[node]
+		if not materials.has(argb):
+			var mat := ShaderMaterial.new()
+			mat.shader = shader
+			mat.render_priority = WorldFog.UNDER_PASS_PRIORITY
+			var tint := block_colour(argb)
+			mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+			mat.set_shader_parameter("ripples", frames)
+			materials[argb] = mat
+		for piece in node.find_children("*", "MeshInstance3D", true, false):
+			(piece as MeshInstance3D).material_override = materials[argb]
 
 ## The block (room) index under a dungeon-space point at about that height,
 ## or -1: the room whose walkable surface is nearest `y` there, else the

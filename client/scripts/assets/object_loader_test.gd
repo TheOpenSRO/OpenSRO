@@ -747,6 +747,21 @@ func _test_material_review(OL, archive: Pk2Reader, layer_for: Callable, base_mod
 	var lm := ImageTexture.create_from_image(Image.create(2, 2, false, Image.FORMAT_RGB8))
 	var base_shader := m.shader
 	var base_texture: Texture2D = two.get_shader_parameter("albedo_texture")
+	# Sharing an image and shader must not transfer a room's lighting to
+	# a field building or another dungeon.
+	for path in ["Prim\\LightMap\\Dun\\China\\Jinsi_CV\\Floor_03\\sample.ddj",
+			"prim/lightmap/dun/china/jinsi_cv/floor_01/test.ddj",
+			"prim/lightmap/dun/china/other/test.ddj", "prim/lightmap/field/test.ddj"]:
+		var room := ShaderMaterial.new()
+		room.shader = OL.object_shader("solid")
+		room.set_shader_parameter("albedo_texture", lm)
+		OL._commit_lightmap(room, lm, path)
+		var baked: Variant = room.get_shader_parameter("lightmap_diffuse")
+		var tomb: bool = "jinsi_cv" in path.to_lower()
+		_check((baked == 0.75 if tomb else baked == null or baked == -1.0)
+				and room.get_shader_parameter("lightmap_texture") == lm
+				and room.get_shader_parameter("lightmap_textured") == true,
+			"only Qin-Shi light maps override the room diffuse input: " + path)
 	OL._commit_lightmap(two, lm)
 	_check(two.get_shader_parameter("lightmap_texture") == lm and front.get_shader_parameter("lightmap_texture") == lm
 			and two.shader.code.contains("#define MOD_LIGHTMAP") and front.shader.code.contains("#define MOD_LIGHTMAP"),

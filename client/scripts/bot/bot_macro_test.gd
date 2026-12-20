@@ -499,6 +499,9 @@ func _test_training_place() -> void:
 	_panels.call("set_map_training", Vector2i(-32, 45))
 	_check(_saved() == {"hunt":{"area":{"x":-32,"y":45,"radius":50},"monsters":"Wolf"},"loot":{}},
 		"training place keeps settings and converts a world radius to minimap units")
+	_panels.call("set_map_training", Vector2i(-400, 810), 0x8005)
+	_check(_saved() == {"hunt":{"area":{"dungeon":0x8005,"x":-400,"z":810,"radius":500},"monsters":"Wolf"},"loot":{}},
+		"dungeon training scopes the circle to its region, in world units")
 	_check(not _b.is_busy() and not _win.visible, "setting a training place starts nothing")
 	var before := _disk()
 	_b.editor_loaded = true

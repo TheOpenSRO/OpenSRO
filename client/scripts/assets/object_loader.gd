@@ -379,7 +379,8 @@ static func _commit_node(node: Dictionary, texture_cache: Dictionary) -> Node3D:
 		if piece["material"] != null:
 			var godot_material := _commit_material(piece["material"], texture_cache)
 			if godot_material != null and piece.has("lightmap_key"):
-				_commit_lightmap(godot_material, texture_cache.get(piece["lightmap_key"], {}).get("texture"))
+				var key: String = piece["lightmap_key"]
+				_commit_lightmap(godot_material, texture_cache.get(key, {}).get("texture"), key)
 			if godot_material != null and (piece["material"] as Dictionary).has("multitex"):
 				_commit_multitex(godot_material, piece["material"]["multitex"], texture_cache)
 			if godot_material != null:
@@ -470,7 +471,7 @@ static func _decode_lightmap(archive: Pk2Reader, path: String, mesh_name: String
 ## SELECTARG2 (the lit colour) and stage 1 MODULATE. An MTRL mod owns stage 0 but can still
 ## have a light map on stage 1 (Flame Mountain). Keep its test, blend,
 ## depth and culling rules on both passes.
-static func _commit_lightmap(mat: Material, lightmap: Texture2D) -> void:
+static func _commit_lightmap(mat: Material, lightmap: Texture2D, path: String = "") -> void:
 	var sm := mat as ShaderMaterial
 	if lightmap == null or sm == null or sm.shader == null:
 		return
@@ -485,6 +486,11 @@ static func _commit_lightmap(mat: Material, lightmap: Texture2D) -> void:
 	sm.shader = object_shader(String(sm.shader.get_meta(OBJECT_SHADER_KIND_META)), false, true)
 	sm.set_shader_parameter("lightmap_texture", lightmap)
 	sm.set_shader_parameter("lightmap_textured", textured)
+	# OURS: Qin-Shi's baked maps already carry the room lighting. Using
+	# 0.6 times the block ambient again loses the pools of light, most
+	# visibly on B3-B5. One diffuse value fits all six floors (dungeon.md).
+	if path.to_lower().replace("\\", "/").begins_with("prim/lightmap/dun/china/jinsi_cv/"):
+		sm.set_shader_parameter("lightmap_diffuse", 0.75)
 
 static func _bind_mod_lightmap(sm: ShaderMaterial, lightmap: Texture2D) -> void:
 	var k: Array = sm.shader.get_meta(MOD_SHADER_KEY_META)

@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-ninth round — Qin-Shi lighting and dungeon map travel
+
+- [x] **Qin-Shi Tomb.** The rooms were losing their baked light to a second
+  ambient multiplier. Use a separate diffuse input and soften the brightest
+  highlights on Qin-Shi light maps only. Project animated water onto the
+  flag-4 sheets and tint it per room (OURS, `docs/protocol/dungeon.md`).
+  MEASURED across three sampled patches per floor on B1 through B6, the
+  mean absolute difference in luma from the original views fell from
+  40.9 to 4.4 on a scale of 255. Fog and colour remain approximate.
+- [x] **Map travel.** Go Here and Set Training Place now work on the player's
+  dungeon floor. Use the marker transform for signed local coordinates and
+  check the region before issuing the order. The training circle saves the
+  region too. oBot 0.2.8 follows linked room meshes and free walk-in portals
+  within the map. Interactions and changes of floor remain manual (OURS).
+- [x] **Checks.** MEASURED on all six floors, the client's tracked navigation
+  accepted 45 of 45 test walks covering 249 legs. The embedded bot reached
+  all 42 replay destinations in 249 movement requests. The B2 trip used
+  three portals with a new route after each relocation. These replays exercise movement and packet handling
+  independently of a player's session.
+
 ## One-thousand-and-eighth round — a crowd of bots that train, and what the server carries
 
 The plaza swarm stands still; it says what a client can draw, not what the server can run. This

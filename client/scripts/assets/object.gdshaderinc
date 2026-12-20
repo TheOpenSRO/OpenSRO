@@ -148,12 +148,21 @@ vec3 srr_obj_present(vec3 srr_v) {
 // MODULATE. The light maps are DXT1 with no mip levels (MEASURED).
 uniform sampler2D lightmap_texture : hint_default_white, filter_linear, repeat_disable;
 uniform bool lightmap_textured = true;
+// A baked room can supply its own diffuse input. Other light maps keep oD0.
+uniform float lightmap_diffuse = -1.0;
 vec3 srr_lightmapped(vec3 srr_tex, vec3 srr_lit, vec2 srr_uv2) {
 	vec3 srr_lm = texture(lightmap_texture, srr_uv2).rgb;
 	if (!lightmap_textured) {
 		return clamp(srr_lit * srr_lm, vec3(0.0), vec3(1.0));
 	}
-	return clamp(2.0 * clamp(srr_tex * srr_lit, vec3(0.0), vec3(1.0)) * srr_lm, vec3(0.0), vec3(1.0));
+	vec3 baked = 2.0 * clamp(srr_tex * srr_lit, vec3(0.0), vec3(1.0)) * srr_lm;
+	if (lightmap_diffuse >= 0.0) {
+		// OURS: retain the engraved detail in bright gold and jade floors.
+		float peak = max(baked.r, max(baked.g, baked.b));
+		vec3 level = mix(vec3(peak), baked, 0.35);
+		baked /= 1.0 + 0.72 * max(level - vec3(0.30), vec3(0.0));
+	}
+	return clamp(baked, vec3(0.0), vec3(1.0));
 }
 #endif
 
@@ -279,6 +288,11 @@ void vertex() {
 		srr_cg_objc >= 0.0 ? vec3(srr_cg_objc) : object_color, object_tint);
 #else
 	srr_od0 = srr_obj_od0(MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb, object_color, object_tint); if (dungeon_point.w > 0.0) { srr_od0 = min(vec3(1.0), srr_od0 + srr_point_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb)); }
+#endif
+#ifdef LIGHTMAP
+	if (lightmap_diffuse >= 0.0) {
+		srr_od0 = vec3(lightmap_diffuse);
+	}
 #endif
 	if (SRR_NIGHT_LIT) {
 		srr_od0 = vec3(1.0);

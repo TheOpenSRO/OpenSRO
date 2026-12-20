@@ -80,7 +80,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Walk/run toggle and sitting | ✅ Supported | Switch between running, walking and sitting. |
 | Movement animation | ✅ Supported | Walk and run animations ease into each other. |
 | Collision | 🟡 Partial | Walls and buildings block movement, but some routes still have collision issues. |
-| Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | All Qin-Shi floors and Donwhang Cave load, with dungeon minimaps |
+| Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | All six Qin-Shi floors and Donwhang Cave have dungeon minimaps. Qin-Shi rooms use baked lighting and animated pools. |
 | Instanced dungeons | 🟡 Partial | Forgotten World has private instances. Several other dungeons remain closed. |
 | Town teleport gates | ✅ Supported | Choose a destination at the gate and pay the fare. |
 | Teleport NPCs (ferries, tunnels) | ✅ Supported | Talk to an NPC to take a ferry, boat or tunnel. |
@@ -439,7 +439,7 @@ Automate hunting and town trips where the server allows it.
 |---|---|---|
 | External Bot | ✅ Supported | Run oBot without the game client on servers that allow it. |
 | Macro Bot | ✅ Supported | Set up automatic hunting, skills, potions, pickup, party play and trips to town. |
-| Map travel and training | ✅ Supported | Choose Go Here for one trip, even with the bot off. Right-click to set a training spot. |
+| Map travel and training | ✅ Supported | Left-click for Go Here or right-click to set a training spot, including on your current dungeon floor. Free walk-in portals work within a map. Change floors manually. |
 | Declared bots and the bot policy | ✅ Supported | Allow declared bots, limit them or allow only the built-in bot. Undeclared bots can go undetected. |
 | Bot bridge (a bot program beside the client) | ✅ Supported | Connect a local bot to the client when both the player and server allow it. |
 | Built-in bot (oBot inside the client) | ✅ Supported | Edit a hunting profile in game and track kills, EXP, gold, loot and deaths per hour. |

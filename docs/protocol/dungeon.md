@@ -141,6 +141,12 @@ triangle's span), and the pass paints the empty pixels with the fog colour (the 
   OpenSRO uses the object's colour for the diffuse input on these surfaces
   to avoid dimming baked highlights twice. This is a visual approximation.
   An explicit MULTITEX still takes precedence on stage 1.
+  In Qin-Shi Tomb, 1,316 room meshes with a second UV set across 98 distinct
+  room resources use baked lighting (MEASURED). Multiplying it by the block
+  ambient again darkened the floors, especially B3 and B6. On light maps
+  under `prim/lightmap/dun/china/jinsi_cv/`, OpenSRO uses 0.75 as the
+  diffuse input and rolls off highlights above 0.30 to preserve gold and
+  jade detail (round 1009, OURS). The block still lights actors as before.
 - **Block lights** (the 15-float records): only game objects get one -- each character the nearest
   light of its block, no range test (`vslot_009` 0xc6ac70) -- through the point-light shader term
   `c13 + max(0, N.L) / (a0 + a1 d + a2 d^2) x c14`, c13 = Ambient / 1.67. OpenSRO checks the nearest
@@ -222,8 +228,12 @@ dungeon whose blocks list nothing (the tomb's B6, B2, B1) keeps every mesh drawn
 draws the current block's alone; not decided); `OPENSRO_QA_DUNGEON_ALL_BLOCKS=1` keeps every mesh
 anywhere (QA, the A/B).
 
-The flag-4 water sheets still use their `.bsr` meshes. Drawing them as animated
-quads and drawing the field beyond an entrance block remain open.
+The flag-4 sheets still use their `.bsr` meshes. Qin-Shi's water meshes
+have zero UVs (MEASURED). DungeonWorld projects the animated field water
+onto world X/Z. The sheet colour word alone is identical in rooms with
+different pools, so the material uses the block tint when present (round
+1009, OURS). Other dungeons' water and the field beyond an entrance block
+remain open.
 
 ### Walking between rooms (round 778, READ)
 

@@ -155,6 +155,10 @@ class FakeGoer:
 	extends FakeBot
 	var asked: Array = []
 	var words := "no order"
+	func go_to_dungeon(region: int, x: float, z: float) -> String:
+		asked.append(["dungeon", region, x, z])
+		words = "on the way"
+		return "going to dungeon"
 	func go_to(x: float, y: float) -> String:
 		asked.append(["place", x, y])
 		words = "on the way"
@@ -360,6 +364,10 @@ func _test_map_trip() -> void:
 	_world.gait_speed = 90.0
 	_b.poll(_now + 4)
 	_check(_frames(goer.fed).size() == 3, "a matching speed from a buff is not repeated")
+	_net._spawn_dungeon = 0x8005
+	_b.map_go_to(Vector2i(-400, 810), 0x8005)
+	_check(goer.asked.pop_back() == ["dungeon", 0x8005, -400.0, 810.0], "a floor pick sends the region and world X/Z")
+	_net._spawn_dungeon = -1
 	buff.encode_u32(36, 75)
 	_b.tap(Packet.new(SkillNet.OP_BUFF_START, buff))
 	_b.poll(_now + 5)

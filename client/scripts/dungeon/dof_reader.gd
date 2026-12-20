@@ -34,6 +34,8 @@ class Obj:
 	var flags: int
 	var index: int
 	var radius: float
+	## Texture factor of a water sheet (flag 4).
+	var water_color := 0
 
 class Light:
 	var name: String
@@ -249,7 +251,7 @@ static func parse(data: PackedByteArray) -> Dof:
 			ob.index = r.u32()
 			ob.radius = r.f()
 			if ob.flags & 4:
-				r.u32()
+				ob.water_color = r.u32()
 			k.objects.append(ob)
 		var nl := r.u32()
 		if nl > 100000:

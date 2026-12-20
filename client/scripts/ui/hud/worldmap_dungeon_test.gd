@@ -436,7 +436,32 @@ func _run() -> void:
 	_check(_caption(window) == "Test Cave - Room A", "the caption names the player's room (got '%s')" % _caption(window))
 	_check(not bool(window.call("is_auto_move")), "and auto-move is off now: the floor turned it off")
 	_party_on_floor(window, 1)
+	var actions := []
+	window.connect("dungeon_requested", func(r: int, p: Vector2i, training: bool) -> void: actions.append([r, p, training]))
+	var canvas := window.find_child("MapCanvas", true, false) as Control
+	var viewport := canvas.get_parent()
+	var pick := Vector2(224, 192)
+	_click(window, pick)
+	var walk := viewport.get_node_or_null("TravelPopup/GoHere") as BaseButton
+	_check(walk != null and not viewport.has_node("TravelPopup/SetTraining"), "a dungeon left click offers Go Here")
+	if walk != null:
+		walk.pressed.emit()
+	await process_frame
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	right.position = canvas.position + pick
+	window.call("_on_viewport_input", right)
+	var train := viewport.get_node_or_null("TravelPopup/SetTraining") as BaseButton
+	_check(train != null and viewport.has_node("TravelPopup/GoHere"), "a dungeon right click offers both actions")
+	if train != null:
+		train.pressed.emit()
+	await process_frame
+	_check(actions == [[0x8001, Vector2i(-240, -480), false], [0x8001, Vector2i(-240, -480), true]],
+		"both clicks invert the floor marker with its region and world Z: %s" % str(actions))
 	window.call("update_player_dungeon", 0x8001, Vector3(1920, 10, 1920), Vector2(0, 1), "TEST_F2", "TEST_ROOM")
+	_click(window, pick)
+	_check(not viewport.has_node("TravelPopup"), "browsing another floor cannot move on this one")
 	_check(_dungeon_id(window) == 2001 and not marker.visible,
 		"with auto-move off the map stays; the player on 2F has no arrow on 1F (0x612920)")
 	_check(_caption(window) == "Test Cave", "and the caption names no room (got '%s')" % _caption(window))
