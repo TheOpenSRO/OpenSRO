@@ -119,6 +119,8 @@ func startR785World(t *testing.T, extra ...*refdata.Skill) *r785World {
 	handle := gateway.Chain(
 		LoginHandler(accounts),
 		WorldHandler(chars, eq, hub),
+		ActionHandler(hub),
+		CombatHandler(chars, eq, items, hub, monsters, quest.NewMemStore(), inv, skills, nil, mp, nil),
 		UseSkillHandler(chars, eq, items, skills, hub, monsters, quest.NewMemStore(), inv, r785Ref{rows}, nil, mp, nil),
 	)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

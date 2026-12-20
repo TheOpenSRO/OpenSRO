@@ -653,7 +653,8 @@ func useSkillHandler(
 ) gateway.Handler {
 	setPassiveSource(skills, skillRef)
 	noteSkillDeps(combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions})
-	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
+	var handle gateway.Handler
+	handle = func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		// Round 869: the session's own world (gameworlds.go).
 		hub := hub.For(sess)
 		monsters := monstersFor(sess, monsters)
@@ -1219,6 +1220,9 @@ func useSkillHandler(
 			res := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: "too far away"})
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()})
 		}
+		if q := runningAttack(sess, characterID); q != nil {
+			return q.enqueue(handle, p, echoed(req, &AttackResult{Error: silentRefusal, MonsterID: req.TargetMonsterID}))
+		}
 		opener := stealthAttackBonus(characterID, castRow)
 		// THE CATEGORY END (round 636, corrected by its review; buffs.go
 		// endCategoryOnSkillUse): once every refusal above has passed. READ:
@@ -1512,12 +1516,16 @@ func useSkillHandler(
 		if castRow.HasParams() {
 			terms.pureDamage = int(castRow.Runs().Value("pdmg", 0))
 		}
+		if delayed || castRow != nil && castRow.Activity == 2 && (castRow.ActionDurationMs > 0 || castRow.BasicChainCode != 0) {
+			sess.Set(attackQueueKey, &attackSequence{from: blockCaster, hub: hub, gen: gen, skill: castRow.ID})
+		}
 		if delayed {
 			beginAttackCast(deps, blockCaster, req, castRow, terms, pvp, gen, skillRef, now, hpCost, mpCost)
 			return nil
 		}
 		return releaseAttackCast(ctx, deps, sess, characterID, req, castRow, terms, pvp, gen, skillRef, now)
 	}
+	return handle
 }
 
 // refundSkillCosts gives back the HP and MP a cast took when what it was to
@@ -1545,6 +1553,9 @@ func echoed(req *UseSkillRequest, res *AttackResult) *AttackResult {
 	// action block, AttackResult.SkillID).
 	if req != nil {
 		res.SkillID = req.SkillID
+		if res.Error != "" && res.MonsterID == 0 && (req.Target() == TargetCharacter || req.Target() == TargetEntity) {
+			res.MonsterID = req.TargetMonsterID
+		}
 	}
 	return res
 }
@@ -2316,6 +2327,13 @@ func payCastCosts(ctx context.Context, chars character.Store, mp *mana.Tracker, 
 }
 
 func releaseAttackCast(ctx context.Context, deps combatDeps, sess *gateway.Session, characterID int64, req *UseSkillRequest, castRow *refdata.Skill, terms skillBlowTerms, pvp *pvpTarget, gen uint64, skillRef SkillRefStore, now time.Time) error {
+	if q := attackSequenceFor(sess, gen); q != nil {
+		defer func() {
+			if !q.chain {
+				q.finishAt(now.Add(handOffDelay(castRow)))
+			}
+		}()
+	}
 	var blow blowReport
 	if pvp != nil {
 		return performSkillAttackPvP(ctx, deps, sess, characterID, castRow, req,

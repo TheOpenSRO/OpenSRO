@@ -108,7 +108,7 @@ uses for its floats, here as i32 because retail writes i32.
 
 | message | where | when |
 |---|---|---|
-| `OpAttackResult` (0x0061, to the caster) | after the 59-byte EXP tail, the **wall suffix is always written** (13 bytes, all zero when there is no wall) and the ActionBlock follows | a skill cast that resolved a blow (one or many targets, one or many hits), a ground move, and a plain swing that hit (one target, the swing's hits) |
+| `OpAttackResult` (0x0061, to the caster) | after the 59-byte EXP tail, the **wall suffix is always written** (13 bytes, all zero when there is no wall) and the ActionBlock follows | a skill cast that resolved a blow (one or many targets, one or many hits), a ground move, a plain swing that hit, or a tagged refusal (empty block) |
 | `OpSkillCast` (0x00FA) phase 1 (act) | after the 43 bytes | every announced act whose cast resolved a blow or moved its caster |
 | `OpSkillCast` phase 0 (start) | after the 43 bytes, **only the move** (flags 8, no damage block) | a Ghost Walk / Teleport, as retail's 0xB070 carries the move at the start |
 
@@ -119,6 +119,12 @@ swing (the weapon's base attack). Chain links have no `OpAttackResult`; their `O
 already carries the link's id in its header. Without it, a keep-up swing's result that arrived
 while a cast was pending was drawn as the cast's answer, and the cast's own result as a plain
 swing. `OpSkillCast` does not append it.
+
+A refused skill (round 1011, OURS) also carries this id. An empty action block
+provides the same trailer when there was no blow. The result echoes the entity or
+character targeted, even for a refusal before the target lookup. A plain attack
+refused by the queue carries an empty block and id 0. A client can now distinguish
+a later request's immediate refusal from a hit that is still winding up.
 
 A decoder that stops before the suffix decodes what it did before: an `OpAttackResult` of 59
 bytes (no wall) or 72 (a wall) is unchanged; an ActionBlock is present when byte 72 is 0xAB. An
@@ -186,12 +192,12 @@ so the caster's client hears every link too (READ). The client sends only the he
 OpenSRO (`session/skillchain.go`): the head is answered as any cast is (its `OpAttackResult` with the
 block; observers its `OpSkillCast`). Every **later link** reaches the caster **and** its watchers as an
 `OpSkillCast` -- the start (phase 0) and then the act (phase 1), `casterId` the caster, `skillId` that
-link's id, `castId` a new one; the act carries the 0xAB block. No `OpAttackResult` answers a link, and
-`OpAttackResult` carries no skill id. A client draws an `OpSkillCast` naming itself only when its skill
-is not the one it sent (an echo of its own request is ignored). The links' damage and deaths also go
+link's id, `castId` a new one; the act carries the 0xAB block. Only the requested head gets an
+`OpAttackResult`. Each link plays on the caster too. The links' damage and deaths also go
 to every watcher, the caster included, as `OpMonsterDamaged` / `OpMonsterDied`.
 
 Timing (READ): a 500 ms budget is spent on the first durations; link i+1 posts `max(CastingTime,
 ActionDuration - budget used)` after link i; the last link's AutoAttackType decides the hand-off after
-its CastingTime + ActionDuration (+ the carried budget). A new cast by the same caster ends a chain
-still playing (OURS: retail queues it behind, `Push` 0x4ad630).
+its CastingTime + ActionDuration (+ the carried budget). When another command waits in the queue,
+it takes over after the final link's own recovery without the carried budget
+(`Push` 0x4ad630, [chains](skill_attack.md#chains-read-the-skill-tick-0x4ae590-the-servers-own-cgcharautocommandactor)).

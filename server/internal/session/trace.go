@@ -270,11 +270,11 @@ func ActionHandler(hub *world.Hub) gateway.Handler {
 		}
 		switch p.Data[0] {
 		case actionCancel:
-			traces.end(e.CharacterID)
+			cancelActions(e.CharacterID)
 			sendActionResult(sess, ActionResultEnded, 0, 0)
 			return nil
 		case actionRestart:
-			traces.end(e.CharacterID)
+			cancelActions(e.CharacterID)
 		}
 		if len(p.Data) < 2 {
 			return nil

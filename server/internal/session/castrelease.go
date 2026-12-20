@@ -29,9 +29,15 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 		ctx := context.Background()
 		caster, alive := chainCaster(d, from)
 		if caster.Session != from.Session || caster.Arrival != from.Arrival || caster.Zone != from.Zone {
+			if q := attackSequenceFor(from.Session, gen); q != nil {
+				q.discard()
+			}
 			return
 		}
 		abort := func(reason string) {
+			if q := attackSequenceFor(from.Session, gen); q != nil {
+				defer q.discard()
+			}
 			stop := msg
 			stop.Phase = CastPhaseCancel
 			sendCast(zoneOf(d.hub, id), stop)
@@ -73,7 +79,7 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 			}
 		}
 		if left := time.Until(end); left > 0 {
-			time.AfterFunc(min(left, 100*time.Millisecond), check)
+			from.Session.AfterDispatch(min(left, 100*time.Millisecond), check)
 			return
 		}
 		if !chainCurrent(id, gen) {
@@ -86,11 +92,14 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 		}
 		_ = releaseAttackCast(ctx, d, from.Session, id, req, row, terms, fresh, gen, refs, posted)
 	}
-	time.AfterFunc(min(time.Until(end), 100*time.Millisecond), check)
+	from.Session.AfterDispatch(min(time.Until(end), 100*time.Millisecond), check)
 }
 
 // An accepted windup has already elapsed by the time its result is sent.
 func handOffReleased(sess *gateway.Session, d combatDeps, id int64, req *UseSkillRequest, row *refdata.Skill, t *pvpTarget, gen uint64, posted time.Time) {
+	if q := attackSequenceFor(sess, gen); q != nil && q.next != nil {
+		return
+	}
 	if req.started == nil {
 		handOffAttack(sess, d, id, req.TargetMonsterID, row, t, gen)
 		return
