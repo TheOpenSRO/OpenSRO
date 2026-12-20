@@ -40,7 +40,11 @@ func arm(skill_id: int, group: int, reuse_ms: int) -> void:
 	if reuse_ms <= 0:
 		return
 	for i in range(_records.size() - 1, -1, -1):
-		if int(_records[i]["skill"]) == skill_id:
+		var old: Dictionary = _records[i]
+		# A new cast supersedes the previous ready flash across the group.
+		# Otherwise that flash masks the active timer for up to 500 ms,
+		# both on the bar and when checking whether another cast may start.
+		if int(old["skill"]) == skill_id or (group != 0 and int(old["group"]) == group and int(old["left"]) == 0):
 			_records.remove_at(i)
 	_records.append({"skill": skill_id, "group": group, "total": reuse_ms, "left": reuse_ms, "tail": TAIL_MS})
 

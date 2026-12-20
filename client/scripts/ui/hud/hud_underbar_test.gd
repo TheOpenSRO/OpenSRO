@@ -351,6 +351,19 @@ func _run() -> void:
 	var cat: AtlasTexture = dov.texture as AtlasTexture if dov != null else null
 	_check(cat != null and cat.region == Rect2(32, 16, 16, 16) and bar.call("slot_cooldown_cell", 1) == ["charge", 6],
 		"charge frame 6 is one 16-pixel cell of the 64 sheet, column 2 row 1 (got %s)" % (str(cat.region) if cat != null else "none"))
+	# A slot without a binding no longer receives timer updates from World3D.
+	bar.call("set_slot_cooldown", 1, 17, -1, 5200)
+	_check(bar.call("slot_cool_time", 1) == "5", "the cooling slot shows its remaining seconds")
+	bar.call("clear_slot", 1)
+	_check(bar.call("slot_cooldown_cell", 1).is_empty() and bar.call("slot_cool_time", 1) == "",
+		"clearing a slot removes both its sweep and its remaining seconds")
+	bar.call("set_slot_item", 1, potion_tex)
+	bar.call("set_slot_cooldown", 1, 17, -1, 5200)
+	bar.call("set_slot_item", 1, potion_tex, 4)
+	_check(bar.call("slot_cool_time", 1) == "5", "a count refresh keeps the current timer")
+	bar.call("set_slot_item", 1, ImageTexture.create_from_image(charge_img))
+	_check(bar.call("slot_cooldown_cell", 1).is_empty() and bar.call("slot_cool_time", 1) == "",
+		"a replacement icon does not inherit the previous binding's timer")
 	builder._texture_cache.erase("interface\\skill\\skill_delay.ddj")
 	builder._texture_cache.erase("interface\\skill\\skill_charge.ddj")
 	for qs in quick_items:
