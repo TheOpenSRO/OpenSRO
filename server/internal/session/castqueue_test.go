@@ -180,3 +180,27 @@ func TestRapidAttackRefusalKeepsTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestQueuedAttackLostTarget(t *testing.T) {
+	row := r785Rows()[r785Link]
+	row.Activity, row.CastingTimeMs, row.ActionDurationMs = 2, 120, 180
+	w := startR785World(t, row)
+	id := w.spawn(8, 0, 1)
+	for _, skill := range []int64{row.ID, r785AoE} {
+		w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: skill, TargetMonsterID: id}).Encode())
+		if skill == row.ID {
+			w.next(t, OpSkillCast)
+		}
+	}
+	hit, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || hit.Error != "" || !hit.MonsterDied || hit.SkillID != row.ID {
+		t.Fatal(hit, err)
+	}
+	refused, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || refused.Error == "" || refused.SkillID != r785AoE || refused.MonsterID != id {
+		t.Fatal(refused, err)
+	}
+	if _, ever, err := w.skills.LastUsed(context.Background(), w.aria, r785AoE); err != nil || ever {
+		t.Fatal("spent cooldown after target died", ever, err)
+	}
+}

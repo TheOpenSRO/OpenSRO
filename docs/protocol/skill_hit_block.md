@@ -145,6 +145,14 @@ a player's wall); 0x86 (`ck`'s instant kill) is not emitted -- no player row car
 running imbue's extra targets (role 1) since the round 785 review. The hits carry their kill bit,
 void hits and status bits as a cast's do (`castContext.strike` / `apply`).
 
+For a plain swing against a monster (round 1011, OURS), only the attacker
+gets that block. Observers who can see both the attacker and the monster
+receive `OpSkillCast` start and act together at release, using the equipped
+weapon's [default attack row](auto_command.md#the-default-attack-of-a-weapon).
+Neither phase carries a hit block. The monster damage or death message still
+provides the sole outcome for each observer. A missing base row produces no
+cast announcement.
+
 ## Ghost Walk, Teleport and Sprint: the caster's move
 
 READ, `FUN_005862e0` (asm 0x5862e0..0x5866ea), called from both context builders as
