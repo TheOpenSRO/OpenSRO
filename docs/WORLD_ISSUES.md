@@ -7483,6 +7483,35 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-sixteenth round — changing the next attack during a combo
+
+- [x] **Follow-up input.** READ at `0x4acc40` and `0x4ad630`. A new
+  [queued attack](protocol/skill_attack.md#chains-read-the-skill-tick-0x4ae590-the-servers-own-cgcharautocommandactor) replaces the waiting
+  command. The active skill finishes. A repeat of the running skill
+  leaves the waiting choice intact. OURS. A missing monster also leaves
+  it intact. Send one silent result for the displaced request with its
+  original skill and target. Only the command that starts pays its costs.
+- [x] **Automatic swings.** Use the [skill's original
+  deadline](protocol/auto_command.md#how-opensro-handles-automatic-attacks)
+  after an instant hit or stun. MEASURED in a PvP test with a 300 ms
+  recovery and 150 ms of simulated processing. The first plain swing
+  was reserved at 451 ms before the change and 301 ms after.
+  Over TCP against monsters, adding 150 ms to the skill store write
+  gave the same result in three runs each for a damaging skill and a
+  zero-damage stun. The initial skill reply still took about 150 ms.
+
+**MEASURED in OpenSRO.** A headless Godot client sent a three-hit
+combo and two follow-up requests over TCP with 90 ms added each way.
+The first result arrived at 184 ms in both runs. At 325 ms the client
+requested another skill on the same monster. At 450 ms it chose a
+different skill on a second monster. The follow-up started at 1717 ms
+in both runs, on the first monster before the change and on the second
+afterward. The displaced skill recorded no use. Separate runs changed
+only the target, changed the choice late in recovery, and pressed the
+last key ten extra times. All replies matched and each run started one
+follow-up. These timings cover the network client and server handlers.
+They exclude physical input and drawing.
+
 ## One-thousand-and-fifteenth round — attack timing and teleporting out of combat
 
 - [x] **Repeated hits.** Instant monster and PvP attacks now use the

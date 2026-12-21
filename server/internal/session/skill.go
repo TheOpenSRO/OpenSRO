@@ -1487,7 +1487,7 @@ func useSkillHandler(
 				}
 			}
 			if selected && !isBuff && !isGround && !selfTarget && !friendly {
-				handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, pvp, gen)
+				handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, pvp, gen, now)
 			}
 			return nil
 		}
@@ -2350,7 +2350,7 @@ func releaseAttackCast(ctx context.Context, deps combatDeps, sess *gateway.Sessi
 		playChain(sess, deps, characterID, req.TargetMonsterID, castRow, links, gen, now)
 	}
 	if blow.Landed {
-		handOffReleased(sess, deps, characterID, req, castRow, nil, gen, now)
+		handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, nil, gen, now)
 	}
 	return nil
 }

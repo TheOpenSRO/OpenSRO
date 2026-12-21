@@ -144,7 +144,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Feature | Status | Notes |
 |---|---|---|
 | Auto-attack | ✅ Supported | Click once to keep attacking. You and nearby players see timed attacks on monsters start as the weapon winds up. Weapon mastery boosts normal attacks on Chinese weapons, staffs and rods. |
-| Skill attacks | ✅ Supported | Queue one follow-up during an attack skill. Area attacks and combos can hit enemy players and monsters together. |
+| Skill attacks | ✅ Supported | Queue one follow-up during an attack skill and change it before it starts. Area attacks and combos can hit enemy players and monsters together. |
 | Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
 | Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Plant a delayed bomb or keep dealing damage with a Warlock link. |
 | Imbues and passives | ✅ Supported | Add elemental damage to weapon hits. Lightning can jump to a second enemy. |

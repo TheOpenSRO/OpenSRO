@@ -104,23 +104,3 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 	}
 	from.Session.AfterDispatch(min(time.Until(end), 100*time.Millisecond), check)
 }
-
-// An accepted windup has already elapsed by the time its result is sent.
-func handOffReleased(sess *gateway.Session, d combatDeps, id int64, req *UseSkillRequest, row *refdata.Skill, t *pvpTarget, gen uint64, posted time.Time) {
-	if q := attackSequenceFor(sess, gen); q != nil && q.next != nil {
-		return
-	}
-	if req.started == nil {
-		handOffAttack(sess, d, id, req.TargetMonsterID, row, t, gen)
-		return
-	}
-	if !skillHandsOff(row) || !chainCurrent(id, gen) {
-		return
-	}
-	wait := max(time.Until(posted.Add(handOffDelay(row))), time.Millisecond)
-	if t != nil {
-		pvpKeepUp.arm(sess, d, id, t.kind, int64(t.uid), wait)
-	} else if m, ok := d.monsters.Get(req.TargetMonsterID); ok && m.HP > 0 {
-		armKeepUp(sess, d, id, m.ID, wait)
-	}
-}

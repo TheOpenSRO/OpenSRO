@@ -559,17 +559,23 @@ func skillHandsOff(ref *refdata.Skill) bool {
 	return ref != nil && ref.AutoAttackType == 1 && ref.BasicChainCode == 0
 }
 
-// Tick_UseSkill phase 3 checks the attack type, not damage. Recheck
-// the action generation in case the cast was interrupted during resolution.
-func handOffAttack(sess *gateway.Session, d combatDeps, id, target int64, row *refdata.Skill, pvp *pvpTarget, gen uint64) {
+// Tick_UseSkill phase 3 runs from the post, including time spent
+// settling instant hits. A queued action takes priority over a plain
+// swing. Recheck the generation in case resolution was interrupted.
+func handOffAttack(sess *gateway.Session, d combatDeps, id, target int64, row *refdata.Skill, pvp *pvpTarget, gen uint64, posted time.Time) {
 	if !skillHandsOff(row) || !chainCurrent(id, gen) {
 		return
 	}
+	if q := attackSequenceFor(sess, gen); q != nil && q.next != nil {
+		return
+	}
+	// Zero tells the repeat loops to wait a full weapon interval.
+	wait := clampDelay(time.Until(posted.Add(handOffDelay(row))))
 	if pvp != nil {
-		pvpKeepUp.arm(sess, d, id, pvp.kind, int64(pvp.uid), handOffDelay(row))
+		pvpKeepUp.arm(sess, d, id, pvp.kind, int64(pvp.uid), wait)
 	} else if d.monsters != nil {
 		if m, ok := d.monsters.Get(target); ok && m.HP > 0 {
-			armKeepUp(sess, d, id, target, handOffDelay(row))
+			armKeepUp(sess, d, id, target, wait)
 		}
 	}
 }

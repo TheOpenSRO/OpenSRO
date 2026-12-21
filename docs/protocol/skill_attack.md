@@ -141,7 +141,11 @@ OpenSRO (round 1011, `session/castqueue.go`) accepts one follow-up skill or plai
 while a direct attack runs. The new command waits for the last link to finish its own
 recovery and replaces the hand-off to automatic swings. See the
 [queue rules](auto_command.md#how-an-action-arrives-the-0x7074-handler-0x4acc40).
-A duplicate of the running skill or an extra command while the slot is full is refused.
+A further accepted command replaces the waiting one (round 1016). The active
+skill continues. Repeating that active skill leaves the waiting command in place.
+OURS. The displaced request gets a silent result naming its skill and target,
+so the client can match replies even if the first attack has yet to land.
+Check for a missing or dead monster before replacing the waiting command.
 The server repeats the normal request checks when the follow-up starts. Waiting alone
 costs no HP, MP, ammunition or reuse time. A follow-up aimed at a monster that
 died or disappeared while waiting is refused before any costs are charged.
