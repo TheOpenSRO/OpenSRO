@@ -6,6 +6,7 @@
 #   native/build_obot.sh linux-release  # the release .so: linked by zig (cargo-zigbuild) against
 #                                       # glibc $GLIBC_FLOOR (2.28, the native readers' floor)
 #   native/build_obot.sh windows        # x86_64-pc-windows-gnu (mingw-w64) -> obot_godot.dll
+#   native/build_obot.sh macos          # macOS universal (arm64 + x86_64), zig -> libobot_godot.dylib
 #   native/build_obot.sh fetch          # only the checkout at the pin, checked (for the notices)
 #
 # oBot is another repository and none of its source is kept here. The checkout is
@@ -84,8 +85,8 @@ fetch() {
 
 kind="${1:-linux}"
 case "$kind" in
-  fetch|linux|linux-release|windows) ;;
-  *) echo "usage: $0 [linux|linux-release|windows|fetch]" >&2; exit 2 ;;
+  fetch|linux|linux-release|windows|macos) ;;
+  *) echo "usage: $0 [linux|linux-release|windows|macos|fetch]" >&2; exit 2 ;;
 esac
 fetch
 [ "$kind" = fetch ] && exit 0
@@ -102,5 +103,9 @@ case "$kind" in
   windows)
     "$cargo" build --release --locked --manifest-path "$manifest" -p obot-godot --target x86_64-pc-windows-gnu
     cp "$src/target/x86_64-pc-windows-gnu/release/obot_godot.dll" "$out/" ;;
+  macos)
+    # Apple silicon only, linked by zig, as native/build.sh macos.
+    "$cargo" zigbuild --release --locked --manifest-path "$manifest" -p obot-godot --target aarch64-apple-darwin
+    cp "$src/target/aarch64-apple-darwin/release/libobot_godot.dylib" "$out/" ;;
 esac
 ls -la "$out"

@@ -46,7 +46,7 @@ static func music_path() -> String:
 ## has no real "pk2" sibling folder -- harmless, since editor runs almost
 ## always set the env var instead for a specific test file.
 static func pk2_dir() -> String:
-	return OS.get_executable_path().get_base_dir().path_join("pk2")
+	return GameFolder.dir().path_join("pk2")
 
 ## Round 789 (OURS, asset packs; docs/protocol/asset_packs.md rule 5): which
 ## archive types are read, one setting -- `pk2` (only .pk2 archives, base and

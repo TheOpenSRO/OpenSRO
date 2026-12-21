@@ -17,3 +17,13 @@ reloadable = false
 [libraries]
 linux.x86_64 = "res://native_bin/libopensro_native.so"
 windows.x86_64 = "res://native_bin/opensro_native.dll"
+; Apple silicon only (native/build.sh macos). The export's engine binary is universal, so
+; on an Intel Mac the game starts without this library and reads in GDScript.
+macos = "res://native_bin/libopensro_native.dylib"
+
+; macOS: the built-in bot's library (client/scripts/bot/obot_library.gd) goes into the
+; bundle with the readers' library, so the export seals and signs it with the rest. It is
+; only copied: the engine loads nothing from this list.
+[dependencies]
+
+macos = { "res://native_bin/libobot_godot.dylib" : "Contents/Frameworks" }

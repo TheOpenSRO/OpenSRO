@@ -18,10 +18,10 @@ eyeballing, and the traps that have each cost this project hours.
 
 ## Downloading a pre-built client
 
-Every tagged release publishes ready-to-run Windows and Linux client builds under
-[GitHub Releases](../../releases) — no Godot install needed.
+Every tagged release publishes ready-to-run Windows, Linux and macOS (Apple silicon) client
+builds under [GitHub Releases](../../releases) — no Godot install needed.
 
-1. Download and unzip `opensro-windows.zip` (or `opensro-linux.zip`).
+1. Download and unzip `opensro-windows.zip` (or `opensro-linux.zip`, or `opensro-macos.zip`).
 2. Copy your own real Silkroad Online client's `*.pk2` files (`Data.pk2`, `Map.pk2`, `Media.pk2` —
    BYO game assets, see [docs/LEGAL.md](docs/LEGAL.md)) into the `pk2` folder sitting next to the
    executable. No environment variables or config editing needed — the client looks in that folder
@@ -35,6 +35,15 @@ Every tagged release publishes ready-to-run Windows and Linux client builds unde
    `client/scripts/update/auto_updater.gd`. At login, type the server's address (`host` or
    `host:port`, defaults to `127.0.0.1:15779`) into the "Server IP[:port]" field — useful for
    connecting to a friend's server on the same LAN instead of your own machine.
+
+**macOS (Apple silicon only).** `opensro-macos.zip` holds `OpenSRO.app` and a `pk2` folder beside
+it: your `*.pk2` files go into that folder, beside the app and not inside it (a `setting` folder
+goes in the same place). The app is signed ad hoc and is not notarized by Apple, so the first time
+macOS refuses to open it: open System Settings > Privacy & Security, scroll down and choose
+**Open Anyway**, once. macOS may run a freshly downloaded app from a hidden read-only copy of
+itself, where it finds neither your `pk2` folder nor room to update; moving `OpenSRO.app` out of
+its folder and back in with the Finder ends that. The game draws with Metal. It updates itself as
+on the other systems (the files inside `OpenSRO.app` are replaced). Intel Macs are not supported.
 
 **System requirements (from the Godot 4.8 client, round 888).** Windows 10 or later (64-bit), or
 a 64-bit Linux with glibc 2.34 or later (Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 or newer; the

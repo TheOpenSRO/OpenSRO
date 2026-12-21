@@ -41540,7 +41540,7 @@ func _crest_folders() -> PackedStringArray:
 	var media := Pk2Config.media_path()
 	if media != "":
 		out.append(media.get_base_dir())
-	out.append(OS.get_executable_path().get_base_dir())
+	out.append(GameFolder.dir())
 	return out
 
 func _crest_line(key: String) -> void:

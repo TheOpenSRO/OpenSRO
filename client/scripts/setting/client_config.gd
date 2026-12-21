@@ -122,7 +122,7 @@ static func setting_dir() -> String:
 	var env := OS.get_environment("OPENSRO_SETTING_DIR")
 	if env != "":
 		return env
-	return OS.get_executable_path().get_base_dir().path_join("setting")
+	return GameFolder.dir().path_join("setting")
 
 static func config_path() -> String:
 	return setting_dir().path_join(FILE_NAME)

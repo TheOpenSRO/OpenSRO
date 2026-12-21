@@ -858,7 +858,7 @@ remote_godot.sh script res://tools/arrival_bench.gd -- --pk2=<Data.pk2> --media=
   2.28. It must also export its entry symbol and be stripped. The symbol is `gdext_rust_init`
   (the native readers') unless a third argument names another: `obot_godot_init` for the
   built-in bot's library (round 915).
-- `check_release_zip.sh <zip> windows|linux [--run]`: the zip carries the exe, the `.pck`, the
+- `check_release_zip.sh <zip> windows|linux|macos [--run]`: the zip carries the exe, the `.pck`, the
   native readers' library and (round 915) the built-in bot's next to the exe, and
   `THIRD_PARTY_NOTICES.txt`, which must name oBot at the commit `native/obot.pin` pins; the
   `.pck` carries `opensro_native.gdextension` and `scripts/bot/obot_godot.gdextension.cfg`.
@@ -866,7 +866,7 @@ remote_godot.sh script res://tools/arrival_bench.gd -- --pk2=<Data.pk2> --media=
   ON`, `OBotLibrary: the built-in bot is here`, no extension error); with the bot's library
   renamed to `.off` (not one line about it, everything else as shipped); and with the readers'
   library renamed to `.off` (`native readers OFF`, the bot's library still loaded).
-- `check_release_zip_test.sh <zip> windows|linux` (round 915): that check's negatives. From a
+- `check_release_zip_test.sh <zip> windows|linux|macos` (round 915): that check's negatives. From a
   copy of a zip that passes it takes away, one at a time, the bot's library, its entry symbol
   (the readers' library under its name), its part of the notices, the pinned commit there, and
   its description in the `.pck`; each must fail the check with the words for it. The release

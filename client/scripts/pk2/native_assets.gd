@@ -100,12 +100,22 @@ static func available() -> bool:
 		print(status)
 	return _available and not force_gdscript
 
+const MACOS_LIBRARY := "libopensro_native.dylib"
+
 ## Where Godot looks for this platform's library: next to the executable in
 ## an exported game (Godot 4.2.2's OS::open_dynamic_library falls back to the
 ## executable's folder, os_windows.cpp:358-361 / os_unix.cpp:649-652), under
 ## res://native_bin/ when run from the project.
 static func library_path() -> String:
-	var file := "opensro_native.dll" if OS.get_name() == "Windows" else "libopensro_native.so"
+	var os_name := OS.get_name()
+	if os_name == "macOS":
+		# The macOS export puts the library in the bundle's Contents/Frameworks,
+		# beside Contents/MacOS, and the engine loads it from there (MEASURED on
+		# the 4.8 export: this line named that file in a running game's log).
+		if OS.has_feature("template"):
+			return OS.get_executable_path().get_base_dir().get_base_dir().path_join("Frameworks").path_join(MACOS_LIBRARY)
+		return ProjectSettings.globalize_path("res://native_bin/" + MACOS_LIBRARY)
+	var file := "opensro_native.dll" if os_name == "Windows" else "libopensro_native.so"
 	if OS.has_feature("template"):
 		return OS.get_executable_path().get_base_dir().path_join(file)
 	return ProjectSettings.globalize_path("res://native_bin/" + file)
