@@ -3,6 +3,7 @@ package charlock
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 )
 
@@ -37,6 +38,10 @@ type Service struct {
 	Store    Store
 	Required bool
 	Now      func() time.Time
+
+	// checks makes check one step per account (round 1021); accounts share a
+	// lock by id, so the set does not grow.
+	checks [64]sync.Mutex
 }
 
 func (s *Service) now() time.Time {
@@ -119,10 +124,19 @@ func (s *Service) Create(ctx context.Context, accountID int64, pin string) (Code
 
 // check is the PIN test both Verify and Remove make: locked, wrong (counted;
 // the MaxFailures-th locks), or right (the count goes back to 0).
+//
+// One check at a time per account (round 1021): reading the lock, comparing
+// the PIN and counting a wrong one are three steps, and the compare is slow
+// (bcrypt). Logins guessing at the same moment all read "not locked" and had
+// every guess compared, far past MaxFailures. This holds within one server
+// process, which is all that serves an account.
 func (s *Service) check(ctx context.Context, accountID int64, pin string) (Code, error) {
 	if !ValidPin(pin) {
 		return BadFormat, nil
 	}
+	mu := &s.checks[uint64(accountID)%uint64(len(s.checks))]
+	mu.Lock()
+	defer mu.Unlock()
 	rec, err := s.Store.Get(ctx, accountID)
 	if err != nil {
 		return Failed, err

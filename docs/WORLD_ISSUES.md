@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-first round — the PIN waits for Submit
+
+- [x] **The Character Lock window has a Submit button** (OURS, the user's request). The fourth
+  digit used to send the entry, so a right PIN opened the account the moment it was typed. Digits
+  now only edit the entry. Submit sends it, is lit only with 4 digits in and no request out, and
+  create asks for a Submit on each of its two entries. Keyboard digits still do not type.
+- [x] **Logins guessing at the same moment share the 5 tries.** The server read the lock, compared
+  the PIN and counted a wrong one as three steps. 40 wrong PINs sent at once were all compared, so
+  a right one among them would have opened the account however many were wrong. `Service.check` is
+  now one step per account: the same 40 get 5 compares, then the 30-minute lock
+  (`TestServiceGuessesAtOnceShareTheTries`, both stores). One wrong PIN at a time was counted
+  correctly before, and still is.
+- [x] Remove Pin no longer acts while a request is out. The window is 32 pixels taller and its
+  button captions are centred.
+- **QA:** a real client with real clicks on a server built from this branch: three digits and
+  Submit, nothing sent; a wrong PIN, sent on Submit, 4 left; the right PIN typed, nothing sent
+  until Submit; five wrong PINs, locked for 30 minutes, and the keypad off.
+- **OPEN:** the counter starts over after each 30-minute lock, so an attacker who already has the
+  account password gets 10 tries an hour; longer locks for repeat offences are not built.
+
 ## One-thousand-and-twentieth round — walking away in the middle of an attack
 
 - [x] **A move no longer cuts a skill short.** READ at 0x4acc40, 0x4b0ea0
