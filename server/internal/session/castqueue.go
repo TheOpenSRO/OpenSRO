@@ -109,17 +109,22 @@ func (q *attackSequence) discard() {
 }
 
 func (q *attackSequence) finishAt(end time.Time) {
-	sess := q.from.Session
 	q.ready = end
-	sess.AfterDispatch(time.Until(end), func() {
-		e, ok := q.hub.EntityBySession(sess.ID())
-		if !ok || e.Arrival != q.from.Arrival || e.Zone != q.from.Zone || e.Life != world.LifeAlive || runningAttack(sess, e.CharacterID) != q {
-			q.discard()
-			return
-		}
-		sess.Set(attackQueueKey, nil)
-		if q.next != nil {
-			q.next()
-		}
-	})
+	q.from.Session.AfterDispatch(time.Until(end), q.finish)
+}
+
+// Finish only the front action (0x4ad7a0 -> 0x4ad390). A missing target
+// ends that action. Interrupting the caster invalidates the whole queue.
+// Called under the session dispatch lock, just like the request handlers.
+func (q *attackSequence) finish() {
+	sess := q.from.Session
+	e, ok := q.hub.EntityBySession(sess.ID())
+	if !ok || e.Arrival != q.from.Arrival || e.Zone != q.from.Zone || e.Life != world.LifeAlive || runningAttack(sess, e.CharacterID) != q {
+		q.discard()
+		return
+	}
+	sess.Set(attackQueueKey, nil)
+	if q.next != nil {
+		q.next()
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 )
 
 func TestRapidAttackCastOrder(t *testing.T) {
@@ -214,6 +215,7 @@ func TestQueuedAttackLostTarget(t *testing.T) {
 // Another attacker can finish the monster between those two calls.
 func TestCastLosesTargetAtRelease(t *testing.T) {
 	w := startFriendWorld(t)
+	w.waitForPair(t)
 	from, ok := w.hub.EntityByCharacterID(w.aria.id)
 	if !ok {
 		t.Fatal("caster missing")
@@ -280,5 +282,99 @@ func TestReplaceQueuedAttack(t *testing.T) {
 	}
 	if mp, ok := w.mp.Peek(w.aria); !ok || mp != 17 {
 		t.Fatalf("MP after replacement = %d, want 17", mp)
+	}
+}
+
+// A kill stops the rest of the combo, not the command for a second monster.
+func TestQueuedAttackAfterMonsterKill(t *testing.T) {
+	for _, how := range []string{"head", "link", "windup", "basic", "move", "both dead"} {
+		t.Run(how, func(t *testing.T) {
+			head, link, next := r785Rows()[r785Head], r785Rows()[r785Link], r785Rows()[r785Knock]
+			head.Activity, head.ActionDurationMs = 2, 800
+			link.Activity, link.ActionDurationMs = 2, 190
+			next.Activity, next.ConsumeMP = 2, 3
+			hp := 1000
+			if how != "link" && how != "windup" {
+				hp = 1
+			}
+			if how == "windup" {
+				head.CastingTimeMs = 900
+			}
+			w := startR785World(t, head, link, next)
+			first, other := w.spawn(5, 0, hp), w.spawn(4, 0, 10000)
+			w.mp.Set(w.aria, 20)
+			send := func(skill, target int64) {
+				w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: skill, TargetMonsterID: target}).Encode())
+			}
+			read := func() *AttackResult {
+				t.Helper()
+				hit, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return hit
+			}
+			start := time.Now()
+			send(head.ID, first)
+			posts, _ := chainTiming([]*refdata.Skill{head, link})
+			earliest := time.Duration(posts[0]) * time.Millisecond
+			if how == "windup" {
+				w.next(t, OpSkillCast)
+				send(next.ID, other)
+				send(head.ID, first) // duplicate reply proves the second request was processed
+				if dup := read(); dup.Error != silentRefusal || dup.SkillID != head.ID {
+					t.Fatal(dup)
+				}
+				w.monsters.Remove(first)
+				if lost := read(); lost.Error != invalidTargetRefusal || lost.MonsterID != first {
+					t.Fatal(lost)
+				}
+				earliest = 0
+			} else {
+				if hit := read(); hit.Error != "" || hit.MonsterID != first || hit.MonsterDied != (how != "link") {
+					t.Fatal(hit)
+				}
+				if how == "link" {
+					m, _ := w.monsters.Get(first)
+					w.monsters.ApplyDamage(first, m.HP-1)
+					earliest += handOffDelay(link)
+				}
+				if how == "basic" {
+					w.send(t, OpAttack, (&AttackRequest{CharacterName: "Aria", TargetMonsterID: other}).Encode())
+				} else {
+					send(next.ID, other)
+				}
+				if how == "move" {
+					w.send(t, proto.OpMovementRequest, clickTo(w.me.Pos.X-40, 0, w.me.Pos.Z))
+				}
+				if how == "both dead" {
+					send(head.ID, first)
+					if dup := read(); dup.Error != silentRefusal || dup.SkillID != head.ID {
+						t.Fatal(dup)
+					}
+					w.monsters.Remove(other)
+				}
+			}
+			got := read()
+			elapsed := time.Since(start)
+			wantSkill, wantMP := next.ID, 17
+			if how == "basic" {
+				wantSkill, wantMP = 0, 20
+			}
+			if how == "move" || how == "both dead" {
+				if got.MonsterID != other || got.SkillID != next.ID || got.Error != silentRefusal || got.MonsterDamage != 0 {
+					t.Fatal(got)
+				}
+				wantMP = 20
+			} else if got.MonsterID != other || got.SkillID != wantSkill || got.Error != "" || got.MonsterDamage <= 0 || elapsed < earliest {
+				t.Fatalf("follow-up after %v (earliest %v): skill %d target %d damage %d error %q", elapsed, earliest, got.SkillID, got.MonsterID, got.MonsterDamage, got.Error)
+			}
+			if _, ok := w.monsters.Get(first); ok {
+				t.Fatal("first monster still alive")
+			}
+			if mp, ok := w.mp.Peek(w.aria); !ok || mp != wantMP {
+				t.Fatalf("MP after follow-up = %d, want %d", mp, wantMP)
+			}
+		})
 	}
 }

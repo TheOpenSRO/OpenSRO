@@ -160,11 +160,19 @@ func moveCancelsActions(characterID int64) {
 	cancelChain(characterID)
 }
 
+type linkResult uint8
+
+const (
+	linkStopped linkResult = iota
+	linkPosted
+	linkTargetGone
+)
+
 // scheduleChain uses the same clock for monsters, characters and their
 // pets. The head's preparation and casting time are already in posts.
 // Absolute deadlines keep a slow lookup from shifting all following hits.
 func scheduleChain(sess *gateway.Session, casterID int64, gen uint64, posted time.Time, head *refdata.Skill, links []*refdata.Skill,
-	play func(*refdata.Skill) bool, finish func(time.Duration)) {
+	play func(*refdata.Skill) linkResult, finish func(time.Duration)) {
 	if head == nil || len(links) == 0 {
 		return
 	}
@@ -178,7 +186,15 @@ func scheduleChain(sess *gateway.Session, casterID int64, gen uint64, posted tim
 	schedule = func(i int) {
 		delay := time.Until(posted.Add(time.Duration(posts[i]) * time.Millisecond))
 		sess.AfterDispatch(delay, func() {
-			if !chainCurrent(casterID, gen) || !play(links[i]) || !chainCurrent(casterID, gen) {
+			result := linkStopped
+			if chainCurrent(casterID, gen) {
+				result = play(links[i])
+			}
+			if result == linkTargetGone && q != nil {
+				q.finish() // also checks whether the caster was interrupted
+				return
+			}
+			if result != linkPosted || !chainCurrent(casterID, gen) {
 				if q != nil {
 					q.discard()
 				}
@@ -211,7 +227,7 @@ func playChain(sess *gateway.Session, d combatDeps, casterID, target int64, head
 	if !ok {
 		return
 	}
-	scheduleChain(sess, casterID, gen, posted, head, links, func(link *refdata.Skill) bool {
+	scheduleChain(sess, casterID, gen, posted, head, links, func(link *refdata.Skill) linkResult {
 		return playLink(sess, d, casterID, target, link, started)
 	}, func(wait time.Duration) {
 		if m, ok := d.monsters.Get(target); ok && m.HP > 0 {
@@ -239,53 +255,56 @@ func chainLinkInReach(ctx context.Context, d combatDeps, casterID int64, caster 
 	return combat.InReach(dist, reach)
 }
 
-// playLink resolves one link (its gate, its blow, its messages); false ends
-// the chain.
-func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link *refdata.Skill, started world.Entity) bool {
+// playLink resolves one link (its gate, its blow, its messages); a missing
+// target ends only this combo at the scheduled link boundary.
+func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link *refdata.Skill, started world.Entity) linkResult {
 	ctx := context.Background()
 	caster, ok := chainCaster(d, started)
 	if !ok {
-		return false
+		return linkStopped
 	}
 	m, ok := d.monsters.Get(target)
-	if !ok || m.HP <= 0 || m.Zone != caster.Zone || !uniqueBuildAllows(casterID, m) || !canFocus(casterID, false, target, time.Now()) {
-		return false
+	if !ok || m.HP <= 0 {
+		return linkTargetGone
+	}
+	if m.Zone != caster.Zone || !uniqueBuildAllows(casterID, m) || !canFocus(casterID, false, target, time.Now()) {
+		return linkStopped
 	}
 	// The link's reach (round 785 review): measured as the head's was
 	// (skillInReach's band on the link's own range, the weapon's without
 	// one). Out of reach the chain ends -- see chainLinkInReach.
 	if !chainLinkInReach(ctx, d, casterID, caster, m, link) {
-		return false
+		return linkStopped
 	}
 	if !payChainLink(ctx, d, casterID, link) {
-		return false
+		return linkStopped
 	}
 	terms := chainTerms(ctx, d, casterID, link)
 	cc := newCastContext(ctx, d, casterID, caster, link, terms)
 	action := &ActionBlock{Target: uint32(m.ID), TargetKind: ActionTargetMonster, HitCount: uint8(cc.terms.hits)}
 	roll, err := cc.rollArea(monsterAreaTarget(m), false)
 	if err != nil {
-		return false
+		return linkStopped
 	}
 	outcomes := roll.monsters
 	if len(outcomes) == 0 {
-		return false
+		return linkStopped
 	}
 	// A link carrying `cnsm` spends its own ammunition (round 838,
 	// ammo.go); it has no gate before (Tick_UseSkill's masks 0x17 / 0x91
 	// skip row 0x20), so an empty slot 7 ends the chain here, with no blow.
 	if r := spendAmmo(ctx, sess, d.chars, d.eq, d.inv, d.items, casterID, link); r != "" {
 		_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: r, MonsterID: m.ID}).Encode()})
-		return false
+		return linkStopped
 	}
 	if !cc.applyAttack(outcomes, action) {
-		return false
+		return linkStopped
 	}
 	cc.landSecondary(roll.players, action)
 	wearWeapon(ctx, d.eq, casterID, cc.terms.hits)
 	levelUps, kills, err := payKills(ctx, d, casterID, outcomes, nil)
 	if err != nil {
-		return false
+		return linkStopped
 	}
 	// The link's cast to the caster and its watchers: the start, then the
 	// act with the block (OURS wire, the decision above).
@@ -309,12 +328,9 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	// The damage and the deaths to every watcher, the caster included: no
 	// OpAttackResult answers a link.
 	_ = announceOutcomes(ctx, d, sess, casterID, outcomes, kills, false)
-	for _, o := range outcomes {
-		if o.died && o.before.ID == target {
-			return false // the chain's target fell: nothing left to strike
-		}
-	}
-	return true
+	// Even a killing hit was posted. Respect its recovery before the
+	// next command. A later link checks the victim before paying costs.
+	return linkPosted
 }
 
 // Gate 0x91 applies to the link itself. The current links cost neither HP

@@ -150,6 +150,13 @@ The server repeats the normal request checks when the follow-up starts. Waiting 
 costs no HP, MP, ammunition or reuse time. A follow-up aimed at a monster that
 died or disappeared while waiting is refused before any costs are charged.
 
+Round 1018. READ at `0x4ad7a0` and `0x4ad390`. When the next link
+cannot find its victim, only the front action ends. A link that killed
+its victim still reached phase 3. Its normal deadline applies even if the
+player chooses another target just after the kill. OURS. Losing a monster
+during windup sends the cancellation and refusal first, then runs the
+waiting request through the same checks as any new input.
+
 OURS. A move can still interrupt a chain. A sit, death, an action cancel, disabling
 status, a zone change or leaving the world also ends the sequence, including its pending
 command. Each link measures reach again (`chainLinkInReach`). A stop that only reports

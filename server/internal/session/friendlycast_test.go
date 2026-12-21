@@ -431,6 +431,7 @@ func TestHostileSkillAtAnOpposedJobLands(t *testing.T) {
 // target, start then act.
 func TestSelfCastIsAnnouncedToTheZone(t *testing.T) {
 	w := startFriendWorld(t)
+	w.waitForPair(t)
 	if ar := w.cast(t, &UseSkillRequest{SkillID: skGrassWalkA1, TargetType: TargetNone, HasTargetType: true}); ar.Error != "" {
 		t.Fatalf("Grass Walk refused: %q", ar.Error)
 	}

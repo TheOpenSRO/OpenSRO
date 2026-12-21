@@ -56,8 +56,13 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         working-directory: client
         run: |
-          sed -i "s/const CLIENT_VERSION := \"v0.0.0\"/const CLIENT_VERSION := \"${{ github.ref_name }}\"/" scripts/update/update_checker.gd
-          grep "CLIENT_VERSION" scripts/update/update_checker.gd
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          sed -i "s/const CLIENT_VERSION := \"v0.0.0\"/const CLIENT_VERSION := \"v$version\"/" scripts/update/update_checker.gd
+          grep -F "const CLIENT_VERSION := \"v$version\"" scripts/update/update_checker.gd
+          # Finder reads the bundle metadata. Set both fields before Godot signs it.
+          sed -i -e "s|^application/short_version=\"\"$|application/short_version=\"$version\"|" \
+                 -e "s|^application/version=\"\"$|application/version=\"$version\"|" export_presets.cfg
 
       # No update-check token is embedded any more (round 885): the repo is
       # public, so the Releases API and the assets need none, and an embedded
@@ -217,6 +222,20 @@ jobs:
           see docs/LEGAL.md in the source repository for why.
           EOF
           cd dist && zip -r opensro-macos.zip opensro-macos
+
+      - name: Verify the signed Mac bundle reports the release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: client
+        run: |
+          python3 - <<'PY'
+          import os, plistlib, zipfile
+          expected = os.environ["GITHUB_REF_NAME"][1:]
+          with zipfile.ZipFile("dist/opensro-macos.zip") as archive:
+              info = plistlib.loads(archive.read("opensro-macos/OpenSRO.app/Contents/Info.plist"))
+          for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+              if info.get(key) != expected:
+                  raise SystemExit(f"{key} is {info.get(key)!r}, expected {expected}")
+          PY
 
       # Both zips must carry their library where the exported game looks for
       # it (next to the executable; OS::open_dynamic_library falls back to the
