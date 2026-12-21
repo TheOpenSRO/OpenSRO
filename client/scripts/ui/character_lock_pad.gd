@@ -103,12 +103,19 @@ func begin_remove() -> void:
 	message = TEXT_REMOVE
 
 ## Locked until `until_unix`, shown in the local clock's hours and minutes.
-func open_locked(until_unix: int) -> void:
+func open_locked(until_unix: int, now_unix: int = int(Time.get_unix_time_from_system())) -> void:
 	mode = Mode.LOCKED
 	entry = ""
 	busy = false
 	locked_until_unix = until_unix
-	message = TEXT_LOCKED % clock_text(until_unix)
+	message = TEXT_LOCKED % until_text(until_unix, now_unix)
+
+## When the lock ends, as the message says it. A lock can last 24 hours (round
+## 1022), so an end on another local day than now is "HH:MM tomorrow".
+static func until_text(until_unix: int, now_unix: int) -> String:
+	var offset := _utc_offset_s()
+	var other_day := floori((until_unix + offset) / 86400.0) != floori((now_unix + offset) / 86400.0)
+	return clock_text(until_unix) + (" tomorrow" if other_day else "")
 
 static func clock_text(unix: int) -> String:
 	var t := Time.get_datetime_dict_from_unix_time(unix + _utc_offset_s())
@@ -212,7 +219,7 @@ func on_reply(code: int, attempts_left: int, locked_seconds: int, now_unix: int)
 		CharacterLockNet.CODE_WRONG_PIN:
 			message = TEXT_WRONG_ONE if attempts_left == 1 else TEXT_WRONG % attempts_left
 		CharacterLockNet.CODE_LOCKED:
-			open_locked(now_unix + maxi(locked_seconds, 0))
+			open_locked(now_unix + maxi(locked_seconds, 0), now_unix)
 		CharacterLockNet.CODE_PIN_EXISTS:
 			message = TEXT_EXISTS
 		CharacterLockNet.CODE_NO_PIN:
