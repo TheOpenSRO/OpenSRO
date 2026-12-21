@@ -165,7 +165,7 @@ type linkResult uint8
 const (
 	linkStopped linkResult = iota
 	linkPosted
-	linkTargetGone
+	linkTargetLost
 )
 
 // scheduleChain uses the same clock for monsters, characters and their
@@ -190,7 +190,7 @@ func scheduleChain(sess *gateway.Session, casterID int64, gen uint64, posted tim
 			if chainCurrent(casterID, gen) {
 				result = play(links[i])
 			}
-			if result == linkTargetGone && q != nil {
+			if result == linkTargetLost && q != nil {
 				q.finish() // also checks whether the caster was interrupted
 				return
 			}
@@ -255,7 +255,7 @@ func chainLinkInReach(ctx context.Context, d combatDeps, casterID int64, caster 
 	return combat.InReach(dist, reach)
 }
 
-// playLink resolves one link (its gate, its blow, its messages); a missing
+// playLink resolves one link (its gate, its blow, its messages); losing the
 // target ends only this combo at the scheduled link boundary.
 func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link *refdata.Skill, started world.Entity) linkResult {
 	ctx := context.Background()
@@ -265,16 +265,17 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	}
 	m, ok := d.monsters.Get(target)
 	if !ok || m.HP <= 0 {
-		return linkTargetGone
+		return linkTargetLost
 	}
 	if m.Zone != caster.Zone || !uniqueBuildAllows(casterID, m) || !canFocus(casterID, false, target, time.Now()) {
 		return linkStopped
 	}
 	// The link's reach (round 785 review): measured as the head's was
 	// (skillInReach's band on the link's own range, the weapon's without
-	// one). Out of reach the chain ends -- see chainLinkInReach.
+	// one). Losing reach ends this combo before costs. A waiting attack
+	// checks its own target and range when it starts.
 	if !chainLinkInReach(ctx, d, casterID, caster, m, link) {
-		return linkStopped
+		return linkTargetLost
 	}
 	if !payChainLink(ctx, d, casterID, link) {
 		return linkStopped

@@ -720,6 +720,8 @@ func GroundItemHandler(chars character.Store, hub *world.Hub, ground *grounditem
 			// The picker hears the result before the zone hears the removal,
 			// so its own reply is never preceded by the broadcast.
 			if err := reply(&PickUpResult{GroundItemID: it.ID, ItemID: it.ItemID, Quantity: pickedQty, Gold: it.Gold}); err != nil {
+				// The grant already committed. Other viewers still need the removal.
+				broadcastGroundRemoval(hub, it, characterID)
 				return err
 			}
 			// The distribution notice (0x3068, READ GS FUN_005bdc80 from
@@ -826,7 +828,7 @@ func broadcastGroundSpawn(hub *world.Hub, zone string, s GroundItemSnapshot) {
 		if masked := s.forViewer(e.CharacterID); masked.OwnerID != s.OwnerID {
 			p = &proto.Packet{Opcode: OpGroundItemSpawned, Data: masked.EncodeSpawned()}
 		}
-		sendGroundNews(v, cell, e.Session, p, true)
+		sendGroundNews(hub, v, cell, e.Session, p, s.ID)
 	}
 }
 
@@ -852,7 +854,7 @@ func broadcastPickUpMotion(hub *world.Hub, zone string, pickerID int64, px, pz f
 	to, v, cell := groundWatchers(hub, zone, px, pz)
 	for _, e := range to {
 		if buffBooks.CanSee(e.CharacterID, owner) {
-			sendGroundNews(v, cell, e.Session, pkt, false)
+			sendGroundNews(hub, v, cell, e.Session, pkt, it.ID)
 		}
 	}
 }
@@ -867,10 +869,10 @@ func broadcastGroundRemoval(hub *world.Hub, it grounditem.Item, picker int64) {
 		if picker != 0 && !buffBooks.CanSee(e.CharacterID, picker) {
 			anon := *removed
 			anon.PickerID = 0
-			sendGroundNews(v, cell, e.Session, &proto.Packet{Opcode: OpGroundItemRemoved, Data: anon.Encode()}, false)
+			sendGroundNews(hub, v, cell, e.Session, &proto.Packet{Opcode: OpGroundItemRemoved, Data: anon.Encode()}, it.ID)
 			continue
 		}
-		sendGroundNews(v, cell, e.Session, pkt, false)
+		sendGroundNews(hub, v, cell, e.Session, pkt, it.ID)
 	}
 }
 
@@ -942,21 +944,32 @@ func RunGroundItemSweep(ctx context.Context, ground *grounditem.Hub, hub *world.
 			return
 		case <-ticker.C:
 			start := time.Now()
-			for _, it := range ground.ReleaseOwnerships() {
-				pkt := &proto.Packet{Opcode: OpGroundItemOwnerReleased, Data: (&GroundItemOwnerReleased{ID: it.ID}).Encode()}
-				to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
-				for _, e := range to {
-					sendGroundNews(v, cell, e.Session, pkt, false)
-				}
-			}
-			for _, it := range ground.Expire() {
-				pkt := &proto.Packet{Opcode: OpGroundItemRemoved, Data: (&GroundItemRemoved{ID: it.ID, Reason: GroundItemRemovedExpired}).Encode()}
-				to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
-				for _, e := range to {
-					sendGroundNews(v, cell, e.Session, pkt, false)
+			sweepGround(ground, hub)
+			// Instance AI ticks pause when everyone leaves. Keep the drop
+			// clock running so re-entry cannot revive loot in an empty layer.
+			if w := unitOf(hub); w != nil && w.Open() {
+				for _, layer := range w.Mgr().Local() {
+					sweepGround(layer.Ground, layer.Hub)
 				}
 			}
 			loopGroundItems.Tick(start)
+		}
+	}
+}
+
+func sweepGround(ground *grounditem.Hub, hub *world.Hub) {
+	for _, it := range ground.ReleaseOwnerships() {
+		pkt := &proto.Packet{Opcode: OpGroundItemOwnerReleased, Data: (&GroundItemOwnerReleased{ID: it.ID}).Encode()}
+		to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
+		for _, e := range to {
+			sendGroundNews(hub, v, cell, e.Session, pkt, it.ID)
+		}
+	}
+	for _, it := range ground.Expire() {
+		pkt := &proto.Packet{Opcode: OpGroundItemRemoved, Data: (&GroundItemRemoved{ID: it.ID, Reason: GroundItemRemovedExpired}).Encode()}
+		to, v, cell := groundWatchers(hub, it.Zone, float64(it.X), float64(it.Z))
+		for _, e := range to {
+			sendGroundNews(hub, v, cell, e.Session, pkt, it.ID)
 		}
 	}
 }

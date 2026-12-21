@@ -188,6 +188,9 @@ class FakeWorld:
 				best = h
 		return Vector3.INF if is_nan(best) else Vector3(p.x, best, p.z)
 	func _drop_pending_attack() -> void: calls.append(["drop_attack"])
+	func _stop_own_walk() -> void:
+		_has_move_target = false
+		calls.append(["stop_walk"])
 	func _send_stop() -> void: calls.append(["send_stop"])
 	func _show_target(id: int) -> void: calls.append(["show_target", id])
 	func _ring_on_monster(id: int) -> void: calls.append(["ring", id])
@@ -675,7 +678,13 @@ func _test_requests() -> void:
 	w._monster_snapshots[77] = true
 	r = _ask(g, 0x0060, CombatNet.encode_attack(NAME, 77))
 	_done(r, [["show_target", 77], ["ring", 77], ["attack", 77]], [], "attack: the monster is selected and attacked as a click does")
+	w._pending_pickup_id = 31
+	w._has_move_target = true
 	_no(_ask(g, 0x0060, CombatNet.encode_attack(NAME, 78)), 0x0060, 3, "an attack on a monster not in view")
+	_check(w._pending_pickup_id == 31 and w._has_move_target, "a refused attack leaves the pickup alone")
+	r = _ask(g, 0x0060, CombatNet.encode_attack(NAME, 77))
+	_done(r, [["stop_walk"], ["send_stop"], ["show_target", 77], ["ring", 77], ["attack", 77]], [], "stop a walk to loot before attacking")
+	_check(w._pending_pickup_id == -1 and not w._has_move_target, "no arrival pickup after the attack")
 	_no(_ask(g, 0x0060, CombatNet.encode_attack("Bram", 77)), 0x0060, 3, "an attack in another character's name")
 	var pvp := CombatNet.encode_attack(NAME, 77)
 	pvp.append(1)
@@ -685,7 +694,9 @@ func _test_requests() -> void:
 	_hud.reach = {5: {"target_required": 0}, 6: {"target_required": 1}, 7: {"target_required": 1, "target_land": 1}}
 	r = _ask(g, 0x0072, SkillNet.encode_use(NAME, 5, 0, SkillNet.TARGET_NONE))
 	_check(r[0].size() == 1 and r[0][0][0] == "cast" and r[0][0][1] == 5 and r[3].is_empty(), "skill: a row with no target is cast on the character")
+	w._pending_pickup_id = 31
 	r = _ask(g, 0x0072, SkillNet.encode_use(NAME, 6, 77, SkillNet.TARGET_ENTITY))
+	_check(w._pending_pickup_id == -1, "a monster skill supersedes pickup without stopping a stationary character")
 	_done(r, [["show_target", 77], ["ring", 77], ["cast", 6, 77, -1]], [], "skill: a targeted row is cast at the monster, selected first")
 	_no(_ask(g, 0x0072, SkillNet.encode_use(NAME, 6, 79, SkillNet.TARGET_ENTITY)), 0x0072, 3, "a skill at a monster not in view")
 	_no(_ask(g, 0x0072, SkillNet.encode_use(NAME, 6, 0, SkillNet.TARGET_NONE)), 0x0072, 3, "a targeted skill with no target")

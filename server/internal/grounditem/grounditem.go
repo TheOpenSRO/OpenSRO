@@ -38,12 +38,9 @@
 // column 13, in milliseconds (refdata.Item.DecayTimeMs has the reading). The
 // engine accumulates the object's seconds from the moment it enters the world
 // in life-state 2 (CGObj::EnterWorld -> SetLifeState(2, 0xff, 0)) and removes
-// it once they pass that value (CGObj::Update, 0x484d10). Note the consequence
-// the data forces: most drops carry 10000 (ten seconds), SHORTER than the 30 s
-// ownership window, so an ordinary drop vanishes while still reserved for its
-// owner -- that is the game's rule, not a bug here. FallbackLifetime below is
-// used only for an item whose row has no DecayTime (an export predating the
-// column), and is disclosed as this project's own value.
+// it once they reach that value (CGObj::Update, 0x484d10). Round 893:
+// the exporter converts the short client values to the measured 180 s
+// server lifetime for ordinary drops. Longer lifetimes are preserved.
 package grounditem
 
 import (
@@ -218,6 +215,17 @@ func NewHub() *Hub {
 	return &Hub{items: make(map[int64]*Item), now: time.Now}
 }
 
+// NewLayer returns an independent ground for an instance using the same
+// item rules as the open world. No stacks are shared across layers.
+func (h *Hub) NewLayer() *Hub {
+	layer := NewHub()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	layer.rules = h.rules
+	layer.serial = h.serial
+	return layer
+}
+
 // DropRules is everything Drop needs to know about an item from its
 // reference row, answered by ONE lookup per drop. The zero value is what an
 // item the reference data does not know gets -- and what every drop gets
@@ -379,7 +387,7 @@ func (h *Hub) Get(id int64) (Item, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	it, ok := h.items[id]
-	if !ok {
+	if !ok || !h.now().Before(it.ExpiresAt) {
 		return Item{}, false
 	}
 	return *it, true
@@ -387,16 +395,7 @@ func (h *Hub) Get(id int64) (Item, bool) {
 
 // InZone lists what lies in a zone, oldest first.
 func (h *Hub) InZone(zone string) []Item {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	var out []Item
-	for _, it := range h.items {
-		if it.Zone == zone {
-			out = append(out, *it)
-		}
-	}
-	sortByID(out)
-	return out
+	return h.Where(func(it Item) bool { return it.Zone == zone })
 }
 
 // Where lists the items keep accepts, oldest first. keep runs under the hub's
@@ -404,9 +403,10 @@ func (h *Hub) InZone(zone string) []Item {
 func (h *Hub) Where(keep func(Item) bool) []Item {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	now := h.now()
 	var out []Item
 	for _, it := range h.items {
-		if keep(*it) {
+		if now.Before(it.ExpiresAt) && keep(*it) {
 			out = append(out, *it)
 		}
 	}
@@ -450,7 +450,10 @@ func (h *Hub) PickCheck(id int64, pickerID int64, px, py, pz float32, sameParty 
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	it, ok := h.items[id]
-	if !ok {
+	// The sweep owns the removal packet. Never grant an extra fraction
+	// of a second to a pickup between the deadline and that packet.
+	now := h.now()
+	if !ok || !now.Before(it.ExpiresAt) {
 		return Item{}, ErrNotThere
 	}
 	if it.noPick {
@@ -463,7 +466,7 @@ func (h *Hub) PickCheck(id int64, pickerID int64, px, py, pz float32, sameParty 
 	if it.busy {
 		return *it, ErrBusy
 	}
-	if owner := it.OwnerAt(h.now()); owner != 0 && owner != pickerID {
+	if owner := it.OwnerAt(now); owner != 0 && owner != pickerID {
 		// The TypeID 3/3/9 exclusion first (0x4a930d-0x4a9350), then the party
 		// test (0x4a9360); both refuse with 0x1812.
 		if it.ownerOnly || sameParty == nil || !sameParty(owner, pickerID) {
@@ -505,7 +508,7 @@ func (h *Hub) ReleaseOwnerships() []Item {
 	now := h.now()
 	var out []Item
 	for _, it := range h.items {
-		if it.Bound {
+		if it.Bound || !now.Before(it.ExpiresAt) {
 			continue
 		}
 		if it.OwnerID != 0 && !now.Before(it.DroppedAt.Add(OwnershipWindow)) {
