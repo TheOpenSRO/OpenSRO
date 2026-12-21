@@ -121,7 +121,19 @@ static func _key(factor: float) -> String:
 	return "%.3f" % factor
 
 static func _factor_of(window: Window) -> float:
-	return window.content_scale_factor if window != null else 1.0
+	if window == null:
+		return 1.0
+	return cursor_factor(window.content_scale_factor, OS.get_name(), DisplayServer.screen_get_scale(window.current_screen))
+
+## The factor the cursor's image is scaled by, for a UI scale. macOS draws a
+## custom cursor's image in points, so on a 2x screen every pixel of it covers
+## two: the image is made that much smaller and lands at the UI's own size
+## (MEASURED on a 4K screen at 2x with the UI at 200%: the cursor was twice the
+## size the same UI scale gives it elsewhere). Pure.
+static func cursor_factor(ui_scale: float, os_name: String, screen_scale: float) -> float:
+	if os_name == "macOS" and screen_scale > 0.0:
+		return ui_scale / screen_scale
+	return ui_scale
 
 ## The scaled texture and hotspot for an id at a factor ([ImageTexture,
 ## Vector2i]), made once per factor; [] when the id is not in the set.

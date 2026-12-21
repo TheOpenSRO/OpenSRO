@@ -37,6 +37,9 @@ ShutdownRelease="*res://scripts/shutdown_release.gd"
 ; Round 848: every hover help in the original's bubble (HelpTips, READ in
 ; its header) and no native right-click menu on a text input.
 NativeGuiGuard="*res://scripts/ui/help_tips.gd"
+; A trackpad's two-finger scroll and pinch as wheel steps (macOS sends them
+; as gestures, never as a wheel): scripts/ui/trackpad_wheel.gd.
+TrackpadWheel="*res://scripts/ui/trackpad_wheel.gd"
 
 [debug]
 

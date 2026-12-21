@@ -80,6 +80,12 @@ static func file() -> String:
 		var beside := OS.get_executable_path().get_base_dir().path_join(file_name)
 		if FileAccess.file_exists(beside):
 			return beside
+		# macOS: in the bundle's Contents/Frameworks, beside Contents/MacOS, where
+		# the engine looks too.
+		if OS.get_name() == "macOS":
+			var framework := OS.get_executable_path().get_base_dir().get_base_dir().path_join("Frameworks").path_join(file_name)
+			if FileAccess.file_exists(framework):
+				return framework
 	return ""
 
 ## Whether the built-in bot's library is loaded, loading it at the first
