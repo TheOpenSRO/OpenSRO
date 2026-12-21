@@ -47,7 +47,30 @@ func _init() -> void:
 
 	_check(UpdateChecker.asset_name_for_os("Windows") == "opensro-windows.zip", "real Windows asset name (got %s)" % UpdateChecker.asset_name_for_os("Windows"))
 	_check(UpdateChecker.asset_name_for_os("Linux") == "opensro-linux.zip", "real Linux asset name (got %s)" % UpdateChecker.asset_name_for_os("Linux"))
-	_check(UpdateChecker.asset_name_for_os("macOS") == "", "no real asset name for a platform this project doesn't build for")
+	_check(UpdateChecker.asset_name_for_os("macOS") == "opensro-macos.zip", "real macOS asset name (got %s)" % UpdateChecker.asset_name_for_os("macOS"))
+	_check(UpdateChecker.asset_name_for_os("Android") == "", "no real asset name for a platform this project doesn't build for")
+
+	# macOS: the game is an .app; the update goes into the bundle, its own
+	# files (the zip, the staging folder, the summary) beside it.
+	var mac_exe := "/Users/p/Games/OpenSRO/OpenSRO.app/Contents/MacOS/OpenSRO"
+	_check(AutoUpdater.bundle_of(mac_exe, "macOS") == "/Users/p/Games/OpenSRO/OpenSRO.app", "macOS: the bundle of the executable (got %s)" % AutoUpdater.bundle_of(mac_exe, "macOS"))
+	_check(AutoUpdater.bundle_of(mac_exe, "Linux") == "", "a path that looks like a bundle is not one on Linux")
+	_check(AutoUpdater.bundle_of("/Users/p/build/OpenSRO", "macOS") == "", "macOS: a bare executable has no bundle")
+	_check(AutoUpdater.bundle_of("/Users/p/x.app/Contents/Helpers/OpenSRO", "macOS") == "", "macOS: only Contents/MacOS is the bundle's executable folder")
+	_check(AutoUpdater.install_dir_for(mac_exe, "macOS") == "/Users/p/Games/OpenSRO/OpenSRO.app", "macOS: the update is installed into the bundle")
+	_check(AutoUpdater.work_dir_for(mac_exe, "macOS") == "/Users/p/Games/OpenSRO", "macOS: the update's own files go beside the bundle")
+	_check(AutoUpdater.install_dir_for("/opt/opensro/OpenSRO.x86_64", "Linux") == "/opt/opensro", "Linux: installed beside the executable")
+	_check(AutoUpdater.work_dir_for("/opt/opensro/OpenSRO.x86_64", "Linux") == "/opt/opensro", "Linux: the update's own files beside the executable")
+	_check(AutoUpdater.install_dir_for("C:/Games/OpenSRO/OpenSRO.exe", "Windows") == "C:/Games/OpenSRO", "Windows: installed beside the executable")
+	_check(AutoUpdater.exe_rel_for(mac_exe, "macOS") == "Contents/MacOS/OpenSRO", "macOS: the executable's path inside the bundle")
+	_check(AutoUpdater.exe_rel_for("/opt/opensro/OpenSRO.x86_64", "Linux") == "OpenSRO.x86_64", "Linux: the executable's own name")
+	_check(AutoUpdater.staged_app(PackedStringArray(["pk2", "OpenSRO.app"])) == "OpenSRO.app", "the one .app of an unpacked update")
+	_check(AutoUpdater.staged_app(PackedStringArray(["pk2"])) == "", "an unpacked update without an .app")
+	_check(AutoUpdater.staged_app(PackedStringArray(["A.app", "B.app"])) == "", "two .app folders: not guessed")
+	var mac_args := AutoUpdater.macos_relaunch_args(4242, "/Users/p/Games/Open SRO/OpenSRO.app")
+	_check(mac_args.size() == 5 and mac_args[3] == "4242" and mac_args[4] == "/Users/p/Games/Open SRO/OpenSRO.app", "macOS relaunch: the pid and the bundle are positional parameters")
+	_check(mac_args[1].contains("/usr/bin/open -n \"$2\"") and not mac_args[1].contains("Open SRO"), "macOS relaunch: opens the bundle, no path spliced into the script")
+	_check(UpdateInstaller.is_native_library("Contents/Frameworks/libopensro_native.dylib"), "the macOS readers' library is a native library to the installer")
 	# Round 704: the project and its repository are OpenSRO; old installs look
 	# for the old names and are not updated (the user's decision, 2026-10-03).
 	_check(AutoUpdater.RELEASES_API_URL == "https://api.github.com/repos/TheOpenSRO/OpenSRO/releases/latest",

@@ -49,7 +49,9 @@ if ! command -v rustup >/dev/null 2>&1; then
   "${dl[@]}" https://sh.rustup.rs \
     | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
 fi
-timeout 900 rustup toolchain install "$toolchain" --profile minimal --target x86_64-pc-windows-gnu
+# aarch64-apple-darwin: the macOS libraries (native/build.sh macos), linked by zig, which
+# carries what a macOS link needs: no Apple SDK is installed.
+timeout 900 rustup toolchain install "$toolchain" --profile minimal --target x86_64-pc-windows-gnu --target aarch64-apple-darwin
 rustup default "$toolchain"
 if [ -n "${GITHUB_PATH:-}" ]; then echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; fi
 

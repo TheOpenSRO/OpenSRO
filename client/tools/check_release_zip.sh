@@ -3,6 +3,7 @@
 # 915), where the exported game looks for them (round 668; native/README.md, "CI").
 #   client/tools/check_release_zip.sh dist/opensro-windows.zip windows
 #   client/tools/check_release_zip.sh dist/opensro-linux.zip linux [--run]
+#   client/tools/check_release_zip.sh dist/opensro-macos.zip macos
 #
 # Every zip must hold, in its one top-level folder: the executable, its .pck, the library
 # NEXT TO the executable (Godot exports a GDExtension library beside the executable,
@@ -40,24 +41,41 @@
 #   - with the bot's library renamed to .off (and the readers' library in place): the log
 #     holds NOTHING about it -- no OBotLibrary line, no line naming the library, no error --
 #     and every check of the as-shipped run for the native readers still passes.
+#
+# macos (Apple silicon): the game is OpenSRO.app in the zip's one folder, beside an empty pk2
+# folder and the notices. The executable is in Contents/MacOS, the .pck in
+# Contents/Resources, both libraries in Contents/Frameworks, where the engine's export puts
+# them (the bot's as a dependency of opensro_native.gdextension) before it seals and signs
+# the bundle. So more is asked: the executable is marked executable in the zip (a zip made
+# without the bit gives an app that does not start), and the bundle's seal
+# (Contents/_CodeSignature/CodeResources) lists the .pck and both libraries -- a file put
+# into the bundle after the export is not in it, and macOS then calls the app damaged. The
+# signature itself cannot be verified here (no Apple tool on a Linux runner). Nothing is run.
 # Exits 1 on any failure.
 set -euo pipefail
 zip="${1:?zip path}"
-kind="${2:?windows|linux}"
+kind="${2:?windows|linux|macos}"
 run="${3:-}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fail=0
 bad() { echo "FAIL $*"; fail=1; }
 
 case "$kind" in
-  windows) top=opensro-windows; exe=OpenSRO.exe; lib=opensro_native.dll; bot=obot_godot.dll; launcher=opensro-compatibility.bat ;;
-  linux) top=opensro-linux; exe=OpenSRO.x86_64; lib=libopensro_native.so; bot=libobot_godot.so; launcher=opensro-compatibility.sh ;;
-  *) echo "usage: $0 <zip> windows|linux [--run]" >&2; exit 2 ;;
+  windows) top=opensro-windows; exe=OpenSRO.exe; lib=opensro_native.dll; bot=obot_godot.dll; extra=opensro-compatibility.bat ;;
+  linux) top=opensro-linux; exe=OpenSRO.x86_64; lib=libopensro_native.so; bot=libobot_godot.so; extra=opensro-compatibility.sh ;;
+  macos) top=opensro-macos; app=OpenSRO.app/Contents; exe=$app/MacOS/OpenSRO; pck=$app/Resources/OpenSRO.pck
+    lib=$app/Frameworks/libopensro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib
+    extra="$app/Info.plist $app/_CodeSignature/CodeResources pk2/PUT_YOUR_PK2_FILES_HERE.txt"
+    where="inside OpenSRO.app (Contents/Frameworks)" ;;
+  *) echo "usage: $0 <zip> windows|linux|macos [--run]" >&2; exit 2 ;;
 esac
+pck="${pck:-OpenSRO.pck}"
+[ -n "${where:-}" ] || where="next to the game's executable"
 
 listing=$(unzip -Z1 "$zip")
-# The Compatibility launcher (round 693): the way in for a machine without Vulkan.
-for f in "$exe" OpenSRO.pck "$lib" "$bot" THIRD_PARTY_NOTICES.txt "$launcher"; do
+# $extra: the Compatibility launcher (round 693), the way in for a machine without Vulkan;
+# on macOS the bundle's own files and the empty pk2 folder beside it.
+for f in "$exe" "$pck" "$lib" "$bot" THIRD_PARTY_NOTICES.txt $extra; do
   grep -qx "$top/$f" <<< "$listing" || bad "$zip has no $top/$f"
 done
 echo "$zip: $(grep -c . <<< "$listing") entries"
@@ -66,13 +84,23 @@ tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/var/tmp}}/check_release_zip.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 unzip -q "$zip" -d "$tmp"
 dir="$tmp/$top"
-if [ -f "$dir/OpenSRO.pck" ]; then
-  pck=$(LC_ALL=C grep -aoE 'res://opensro_native\.gdextension|opensro_native\.gdextension|\.godot/extension_list\.cfg' "$dir/OpenSRO.pck" | sort -u || true)
-  grep -q 'opensro_native.gdextension' <<< "$pck" || bad "OpenSRO.pck does not carry opensro_native.gdextension"
-  grep -q 'extension_list.cfg' <<< "$pck" || bad "OpenSRO.pck does not carry .godot/extension_list.cfg"
+if [ "$kind" = macos ]; then
+  unzip -Z "$zip" "$top/$exe" 2>/dev/null | grep -q '^-rwx' || bad "$exe is not marked executable in the zip (the app would not start)"
+  [ "$(grep -c "^$top/[^/]*\.app/\$" <<< "$listing" || true)" = 1 ] || bad "$zip does not hold exactly one .app in $top/"
+  seal="$dir/$app/_CodeSignature/CodeResources"
+  if [ -f "$seal" ]; then
+    for f in Resources/OpenSRO.pck "Frameworks/${lib##*/}" "Frameworks/${bot##*/}"; do
+      grep -q "<key>$f</key>" "$seal" || bad "the bundle's seal does not list $f (put into the bundle after the export signed it?)"
+    done
+  fi
+fi
+if [ -f "$dir/$pck" ]; then
+  in_pck=$(LC_ALL=C grep -aoE 'res://opensro_native\.gdextension|opensro_native\.gdextension|\.godot/extension_list\.cfg' "$dir/$pck" | sort -u || true)
+  grep -q 'opensro_native.gdextension' <<< "$in_pck" || bad "OpenSRO.pck does not carry opensro_native.gdextension"
+  grep -q 'extension_list.cfg' <<< "$in_pck" || bad "OpenSRO.pck does not carry .godot/extension_list.cfg"
   # Round 915: the bot's library is described by a file the engine does not list
   # (OBotLibrary.CONFIG); it reaches the .pck only through the presets' include filter.
-  LC_ALL=C grep -aq 'scripts/bot/obot_godot\.gdextension\.cfg' "$dir/OpenSRO.pck" \
+  LC_ALL=C grep -aq 'scripts/bot/obot_godot\.gdextension\.cfg' "$dir/$pck" \
     || bad "OpenSRO.pck does not carry scripts/bot/obot_godot.gdextension.cfg (export_presets.cfg's include_filter)"
 fi
 # The engine in the zip against the library's floor (round 760).
@@ -113,7 +141,7 @@ fi
 if [ -f "$dir/THIRD_PARTY_NOTICES.txt" ]; then
   notices="$dir/THIRD_PARTY_NOTICES.txt"
   grep -q "^THE BUILT-IN BOT'S LIBRARY" "$notices" || bad "THIRD_PARTY_NOTICES.txt does not name the built-in bot's library"
-  grep -q "^$bot, next to the game's executable, is oBot" "$notices" || bad "THIRD_PARTY_NOTICES.txt does not say what $bot is"
+  grep -q "^${bot##*/}, $where, is oBot" "$notices" || bad "THIRD_PARTY_NOTICES.txt does not say what $bot is"
   if [ -n "$bot_pin" ] && ! grep -qE "^ +commit +$bot_pin\$" "$notices"; then
     bad "THIRD_PARTY_NOTICES.txt does not name oBot's pinned commit $bot_pin"
   fi

@@ -5,6 +5,7 @@
 # executable be told how to obtain the source; crates.io keeps every published version.
 #   native/third_party_notice.sh x86_64-pc-windows-gnu   [godot_licenses.txt] > THIRD_PARTY_NOTICES.txt
 #   native/third_party_notice.sh x86_64-unknown-linux-gnu [godot_licenses.txt] > THIRD_PARTY_NOTICES.txt
+#   native/third_party_notice.sh aarch64-apple-darwin     [godot_licenses.txt] > THIRD_PARTY_NOTICES.txt
 # Generated from Cargo.lock through `cargo tree`, so it cannot drift from what was built.
 # Then the full licence texts (round 668's review, L9):
 # - every crate's, through cargo-about (pinned 0.9.2, native/ci_toolchain.sh; native/about.toml);
@@ -25,8 +26,10 @@ command -v "$cargo" >/dev/null || cargo="$HOME/.cargo/bin/cargo"
 
 case "$target" in
   *windows*) lib="opensro_native.dll"; obot_lib="obot_godot.dll" ;;
+  *apple*) lib="libopensro_native.dylib"; obot_lib="libobot_godot.dylib"; where="inside OpenSRO.app (Contents/Frameworks)" ;;
   *) lib="libopensro_native.so"; obot_lib="libobot_godot.so" ;;
 esac
+[ -n "${where:-}" ] || where="next to the game's executable"
 obot="${OBOT_NOTICE:-}"
 if [ -z "$obot" ]; then
   obot=0
@@ -41,7 +44,7 @@ rows=$("$cargo" tree --locked --manifest-path "$here/Cargo.toml" -e normal,build
 cat <<EOF
 THIRD-PARTY NOTICES
 
-$lib, next to the game's executable, is OpenSRO's native asset reader (the source is
+$lib, $where, is OpenSRO's native asset reader (the source is
 the OpenSRO repository's native/ folder, MIT licence). It is built from the Rust crates
 below. Each line gives the crate, its licence, and where its exact source can be
 downloaded; https://crates.io/crates/<name>/<version> shows the same.
@@ -111,7 +114,7 @@ if [ "$obot" = 1 ]; then
   cat <<EOF
 THE BUILT-IN BOT'S LIBRARY
 
-$obot_lib, next to the game's executable, is oBot, the bot the game can run by itself
+$obot_lib, $where, is oBot, the bot the game can run by itself
 (the System menu's Bot row). oBot is a project of its own, under the MIT licence:
 
   repository  $obot_repo

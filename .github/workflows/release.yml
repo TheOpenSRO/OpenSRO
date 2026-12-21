@@ -1,6 +1,6 @@
 name: Release client
 
-# Builds downloadable client binaries (Windows + Linux) and attaches them to
+# Builds downloadable client binaries (Windows, Linux, macOS on Apple silicon) and attaches them to
 # a GitHub Release. Triggered by pushing a tag like "v0.1.0", or manually via
 # workflow_dispatch for a test build. Never bundles any real game data (see
 # docs/LEGAL.md) -- each build ships with an empty "pk2" folder next to the
@@ -96,11 +96,13 @@ jobs:
         run: bash native/ci_toolchain.sh
         timeout-minutes: 15
 
-      - name: Build the native readers (Linux .so, Windows .dll)
+      - name: Build the native readers (Linux .so, Windows .dll, macOS .dylib)
         run: |
           set -euo pipefail
           native/build.sh linux-release
           native/build.sh windows
+          native/build.sh macos
+          bash client/tools/check_native_library.sh client/native_bin/libopensro_native.dylib macos
           bash client/tools/check_native_library.sh client/native_bin/opensro_native.dll windows
           bash client/tools/check_native_library.sh client/native_bin/libopensro_native.so linux
 
@@ -116,12 +118,14 @@ jobs:
       # (client/scripts/bot/obot_library.gd). MEASURED on a 16-core host,
       # nothing of oBot built before, cargo's download cache warm: the fetch
       # 1.3 s, the Linux build 26 s, the Windows build 24 s.
-      - name: Build the built-in bot's library (oBot at the pin; Linux .so, Windows .dll)
+      - name: Build the built-in bot's library (oBot at the pin; Linux .so, Windows .dll, macOS .dylib)
         timeout-minutes: 15
         run: |
           set -euo pipefail
           native/build_obot.sh linux-release
           native/build_obot.sh windows
+          native/build_obot.sh macos
+          bash client/tools/check_native_library.sh client/native_bin/libobot_godot.dylib macos obot_godot_init
           bash client/tools/check_native_library.sh client/native_bin/obot_godot.dll windows obot_godot_init
           bash client/tools/check_native_library.sh client/native_bin/libobot_godot.so linux obot_godot_init
 
@@ -189,6 +193,31 @@ jobs:
           chmod +x dist/opensro-linux/OpenSRO.x86_64 dist/opensro-linux/opensro-compatibility.sh || true
           cd dist && zip -r opensro-linux.zip opensro-linux
 
+      # macOS, Apple silicon (round 1013). The game is OpenSRO.app; the pk2 and
+      # setting folders stay beside it (GameFolder). The engine's export puts
+      # both libraries into the bundle (opensro_native.gdextension: the readers'
+      # as its library, the bot's as a dependency), then seals the bundle and
+      # signs it ad hoc, here on Linux (MEASURED on a Mac: `codesign --verify
+      # --deep --strict` passes on the export as it comes out). So NOTHING is put
+      # into the .app after the export: the notices and the pk2 folder go beside
+      # it. Not notarized (no Apple developer account): a downloaded copy has to
+      # be allowed once in System Settings > Privacy & Security (README.md).
+      - name: Export macOS
+        working-directory: client
+        run: |
+          mkdir -p build/macos dist/opensro-macos/pk2
+          godot --headless --path . --export-release "macOS" build/macos/OpenSRO.zip
+          unzip -q build/macos/OpenSRO.zip -d dist/opensro-macos
+          cp ../README.md dist/opensro-macos/README.md || true
+          bash ../native/third_party_notice.sh aarch64-apple-darwin "${RUNNER_TEMP}/godot_licenses.txt" > dist/opensro-macos/THIRD_PARTY_NOTICES.txt
+          cat > dist/opensro-macos/pk2/PUT_YOUR_PK2_FILES_HERE.txt <<'EOF'
+          Copy your own real Silkroad Online client's *.pk2 files into this
+          folder (Data.pk2, Map.pk2, Media.pk2, at minimum) before running
+          the client. This project ships with no game data of its own --
+          see docs/LEGAL.md in the source repository for why.
+          EOF
+          cd dist && zip -r opensro-macos.zip opensro-macos
+
       # Both zips must carry their library where the exported game looks for
       # it (next to the executable; OS::open_dynamic_library falls back to the
       # executable's folder -- unchanged in 4.7.2 and 4.8), and the Linux build must
@@ -208,6 +237,10 @@ jobs:
           # bot's library taken out of a copy of these zips must fail it.
           bash tools/check_release_zip_test.sh dist/opensro-windows.zip windows
           bash tools/check_release_zip_test.sh dist/opensro-linux.zip linux
+          # Round 1013: the macOS zip, and the negatives of what is asked of it
+          # alone. It cannot be run here.
+          bash tools/check_release_zip.sh dist/opensro-macos.zip macos
+          bash tools/check_release_zip_test.sh dist/opensro-macos.zip macos
 
       # A test build (workflow_dispatch, no tag) keeps its zips for three days
       # so they can be downloaded and checked without publishing a release.
@@ -219,6 +252,7 @@ jobs:
           path: |
             client/dist/opensro-windows.zip
             client/dist/opensro-linux.zip
+            client/dist/opensro-macos.zip
           retention-days: 3
 
       # The release body is the tag's own annotation -- the human changelog
@@ -263,5 +297,6 @@ jobs:
           files: |
             client/dist/opensro-windows.zip
             client/dist/opensro-linux.zip
+            client/dist/opensro-macos.zip
           body_path: ${{ runner.temp }}/release_body.md
           generate_release_notes: true

@@ -104,8 +104,8 @@ case "$kind" in
     "$cargo" build --release --locked --manifest-path "$manifest" -p obot-godot --target x86_64-pc-windows-gnu
     cp "$src/target/x86_64-pc-windows-gnu/release/obot_godot.dll" "$out/" ;;
   macos)
-    # One universal library (arm64 + x86_64), linked by zig, as native/build.sh macos.
-    "$cargo" zigbuild --release --locked --manifest-path "$manifest" -p obot-godot --target universal2-apple-darwin
-    cp "$src/target/universal2-apple-darwin/release/libobot_godot.dylib" "$out/" ;;
+    # Apple silicon only, linked by zig, as native/build.sh macos.
+    "$cargo" zigbuild --release --locked --manifest-path "$manifest" -p obot-godot --target aarch64-apple-darwin
+    cp "$src/target/aarch64-apple-darwin/release/libobot_godot.dylib" "$out/" ;;
 esac
 ls -la "$out"

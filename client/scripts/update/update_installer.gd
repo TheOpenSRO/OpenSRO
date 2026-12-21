@@ -36,7 +36,7 @@ const CLEANUP_LIST := "opensro_update_cleanup.txt"
 ## process, printed into the new process's log by take_summary() and removed,
 ## so a tester's log of the first run after an update says what happened.
 const SUMMARY_FILE := "opensro_update.log"
-const NATIVE_LIBRARIES := ["opensro_native.dll", "libopensro_native.so"]
+const NATIVE_LIBRARIES := ["opensro_native.dll", "libopensro_native.so", "libopensro_native.dylib"]
 ## Names the updater itself makes; never installed, never overwritten.
 const OWN_FILES := ["opensro_update.zip", "opensro_update_relaunch.bat", CLEANUP_LIST, SUMMARY_FILE]
 const RETRIES := 5

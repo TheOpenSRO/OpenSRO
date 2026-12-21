@@ -4,17 +4,21 @@
 # a real zip, one at a time, and the check must then FAIL, and say why.
 #   client/tools/check_release_zip_test.sh dist/opensro-linux.zip linux
 #   client/tools/check_release_zip_test.sh dist/opensro-windows.zip windows
+#   client/tools/check_release_zip_test.sh dist/opensro-macos.zip macos
 # The zip given must pass as it is. Nothing is run (no --run): these are the static checks.
 # Exits 1 when the good zip fails, or when a damaged one passes or fails for another reason.
 set -euo pipefail
 zip="${1:?zip path}"
-kind="${2:?windows|linux}"
+kind="${2:?windows|linux|macos}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "$kind" in
   windows) top=opensro-windows; lib=opensro_native.dll; bot=obot_godot.dll ;;
   linux) top=opensro-linux; lib=libopensro_native.so; bot=libobot_godot.so ;;
-  *) echo "usage: $0 <zip> windows|linux" >&2; exit 2 ;;
+  macos) top=opensro-macos; app=OpenSRO.app/Contents; exe=$app/MacOS/OpenSRO; pck=$app/Resources/OpenSRO.pck
+    lib=$app/Frameworks/libopensro_native.dylib; bot=$app/Frameworks/libobot_godot.dylib ;;
+  *) echo "usage: $0 <zip> windows|linux|macos" >&2; exit 2 ;;
 esac
+pck="${pck:-OpenSRO.pck}"
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/var/tmp}}/check_release_zip_test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 fail=0
@@ -52,7 +56,7 @@ other_commit() {  # the notices of another build of oBot
   sed -i -E 's/^( +commit +)[0-9a-f]{40}$/\10000000000000000000000000000000000000000/' THIRD_PARTY_NOTICES.txt
 }
 no_description() {  # a .pck made without the presets' include filter: the name is not in it
-  LC_ALL=C sed -i 's#scripts/bot/obot_godot\.gdextension\.cfg#scripts/bot/xbot_godot.gdextension.cfg#g' OpenSRO.pck
+  LC_ALL=C sed -i 's#scripts/bot/obot_godot\.gdextension\.cfg#scripts/bot/xbot_godot.gdextension.cfg#g' "$pck"
 }
 
 negative "no $bot" "has no $top/$bot" rm "$bot"
@@ -60,6 +64,13 @@ negative "$bot with another entry symbol (the readers' library under its name)" 
 negative "notices without the bot's library" "does not name the built-in bot's library" cut_bot_notice
 negative "notices of another commit of oBot" "does not name oBot's pinned commit" other_commit
 negative "a .pck without the library's description" "does not carry scripts/bot/obot_godot.gdextension.cfg" no_description
+if [ "$kind" = macos ]; then
+  unsealed() {  # the bot's library as if it had been copied into the bundle after the export
+    sed -i 's#<key>Frameworks/libobot_godot\.dylib</key>#<key>Frameworks/libxbot_godot.dylib</key>#' "$app/_CodeSignature/CodeResources"
+  }
+  negative "an executable without its executable bit" "is not marked executable in the zip" chmod a-x "$exe"
+  negative "a bot's library the seal does not list" "the bundle's seal does not list Frameworks/libobot_godot.dylib" unsealed
+fi
 
 [ "$fail" = 0 ] && echo "ok  check_release_zip.sh's negatives ($kind)"
 exit "$fail"

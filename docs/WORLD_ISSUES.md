@@ -7483,6 +7483,64 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-thirteenth round — a macOS build in the release, and its self-update
+
+The user asked for a native macOS client, then for it to be built by the release and to update
+itself like the other two. Apple silicon only, by the user's choice.
+
+- **The export.** A third preset, `macOS` (`client/export_presets.cfg`): the game is
+  `OpenSRO.app`, drawn with Metal (Forward+). The player's `pk2` and `setting` folders stay
+  beside the app, not inside it: `GameFolder.dir()` is the folder that holds the `.app`, and
+  `Pk2Config`, `ClientConfig`, the front end's custom folder, the crest folders and the cursor
+  file all ask it.
+- **The libraries.** `native/build.sh macos` and `native/build_obot.sh macos` build
+  `libopensro_native.dylib` and `libobot_godot.dylib` for `aarch64-apple-darwin` on Linux, linked
+  by zig (cargo-zigbuild; no Apple SDK). The export puts both into `Contents/Frameworks` — the
+  readers' as the extension's library, the bot's as a `[dependencies]` entry of
+  `opensro_native.gdextension` — and then seals and signs the bundle ad hoc. The engine binary in
+  the bundle is the universal template: the preset refuses `arm64` alone while the project
+  imports no ETC2/ASTC textures, and `universal` passes. On an Intel Mac the game would start
+  without either library; that was never run and is not offered.
+- **MEASURED, signing.** With universal libraries the engine's own signing failed ("Can't
+  allocate signature load command") and the bundle's seal was invalid. With arm64-only
+  libraries the export as it comes off the Linux box passes `codesign --verify --deep --strict`
+  on a Mac (adhoc, hardened runtime, library validation off, 5 sealed files). So nothing is put
+  into the `.app` after the export; the notices and the `pk2` folder go beside it.
+- **Mac input.** The cursor is drawn at the UI's size on a 2x screen (`GameCursor.cursor_factor`
+  divides by the screen's scale on macOS: the system already doubles the image). Two-finger
+  scroll and pinch on a trackpad reach the game as wheel steps (`TrackpadWheel`, an autoload):
+  macOS sends them as pan and magnify gestures, which nothing listened to.
+- **The update.** `UpdateChecker.asset_name_for_os("macOS")` is `opensro-macos.zip`. The update
+  is installed INTO the bundle the game runs from (`AutoUpdater.bundle_of`, whatever the `.app`
+  was renamed to) from the zip's one `.app`; the downloaded zip, the staging folder and the
+  summary go beside the bundle; the new version is started with `open -n`.
+- **MEASURED, the update, on an M4 Mac (macOS 27), a local release endpoint
+  (`OPENSRO_QA_UPDATE_URL`, `OPENSRO_QA_UPDATE_ACCEPT=1`):** a v0.0.1 export downloaded
+  v0.0.2's zip, checked its SHA-256, replaced the nine files of the bundle (the running
+  executable and both loaded libraries moved aside first), exited 0, and the new client came up
+  by itself: its log says `OpenSRO version: v0.0.2`, both libraries loaded, the summary of the
+  update, and nothing was left behind (no `.old-update` file, no staging folder, no zip). The
+  bundle's `.pck` is byte for byte v0.0.2's, and the bundle still passes
+  `codesign --verify --deep --strict`.
+- **The release.** `release.yml` builds and checks the two libraries, exports, and publishes
+  `opensro-macos.zip` (`opensro-macos/OpenSRO.app`, an empty `pk2` folder, the README, the
+  notices). `check_native_library.sh` and `check_release_zip.sh` take `macos`: without Apple's
+  tools on a Linux runner they read the Mach-O header (64-bit, arm64, a dynamic library), the
+  library paths the file names, the entry symbol's name, the executable bit in the zip, and that
+  the bundle's seal lists the `.pck` and both libraries. `check_release_zip_test.sh macos` adds
+  two negatives (no executable bit; a library the seal does not list); all seven fail as asked.
+- **Tests.** `game_folder_test` 8, `trackpad_wheel_test` 12, `update_checker_test` 53 (20 of
+  them new: the bundle, the two folders, the relaunch arguments), `update_installer_test` 81.
+- **Run by the user:** logged in on the live server and played from the first build. The cursor
+  size, the trackpad zoom and the Bot row were fixed after that and have NOT been confirmed on
+  screen by anybody.
+- **NOT verified.** A copy downloaded with a browser: macOS quarantines it, asks for the app to be
+  allowed in System Settings > Privacy & Security, and may run it from a read-only copy of
+  itself until it is moved (README.md says so; none of that was run). The signature cannot be
+  verified on the Linux runner. An update of a quarantined copy. Intel Macs. Notarization (no
+  Apple developer account). The app's window title bar and Dock icon are the engine's defaults.
+  `override.cfg` is still read from inside the bundle.
+
 ## One-thousand-and-twelfth round — timed basic attacks
 
 - [x] **Preparation.** READ at `0x586d61` and `0xa534d0`. Timed basic

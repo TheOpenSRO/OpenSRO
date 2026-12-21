@@ -20,6 +20,14 @@ class_name AutoUpdater
 ## behaves like Windows (update_installer_test.gd), and the whole flow on Linux
 ## with a real exported build and a local release endpoint (round 668's
 ## WORLD_ISSUES entry). NOT tested: any of it on real Windows.
+##
+## macOS: the game is an app bundle, so the update is installed INTO the
+## bundle (the .app the running executable is in, whatever it was renamed
+## to), from the zip's one .app, and the update's own files -- the downloaded
+## zip, the staging folder, the summary -- go beside the bundle, where the
+## player's pk2 and setting folders are (GameFolder). The new version is then
+## started with `open`. Run on an Apple silicon Mac against a local release
+## endpoint (the round's WORLD_ISSUES entry).
 
 signal update_available(tag: String, download_url: String)
 signal up_to_date
@@ -160,10 +168,48 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 	_apply_update(zip_path)
 
 func _download_target_path() -> String:
-	return _exe_dir().path_join("opensro_update.zip")
+	return work_dir_for(OS.get_executable_path(), OS.get_name()).path_join("opensro_update.zip")
 
-func _exe_dir() -> String:
-	return OS.get_executable_path().get_base_dir()
+## The .app the executable is in ("<bundle>.app/Contents/MacOS/<exe>"), or ""
+## off macOS and for a bare executable.
+static func bundle_of(exe_path: String, os_name: String) -> String:
+	if os_name != "macOS":
+		return ""
+	var macos_dir := exe_path.get_base_dir()
+	var contents := macos_dir.get_base_dir()
+	var bundle := contents.get_base_dir()
+	if macos_dir.get_file() == "MacOS" and contents.get_file() == "Contents" and bundle.get_extension().to_lower() == "app":
+		return bundle
+	return ""
+
+## Where an update's files are installed: the bundle on macOS, otherwise the
+## executable's folder.
+static func install_dir_for(exe_path: String, os_name: String) -> String:
+	var bundle := bundle_of(exe_path, os_name)
+	return bundle if bundle != "" else exe_path.get_base_dir()
+
+## Where the update keeps its own files (the zip, the staging folder, the
+## summary): beside the bundle on macOS, otherwise the executable's folder.
+static func work_dir_for(exe_path: String, os_name: String) -> String:
+	var bundle := bundle_of(exe_path, os_name)
+	return bundle.get_base_dir() if bundle != "" else exe_path.get_base_dir()
+
+## The executable's path relative to install_dir_for.
+static func exe_rel_for(exe_path: String, os_name: String) -> String:
+	if bundle_of(exe_path, os_name) != "":
+		return "Contents/MacOS".path_join(exe_path.get_file())
+	return exe_path.get_file()
+
+## The one .app among an unpacked update's folders, or "" (none, or more
+## than one: not guessed).
+static func staged_app(dirs: PackedStringArray) -> String:
+	var found := ""
+	for d in dirs:
+		if d.get_extension().to_lower() == "app":
+			if found != "":
+				return ""
+			found = d
+	return found
 
 ## Extract into a staging folder next to the executable, install over the
 ## install (UpdateInstaller), then relaunch and quit -- or, if the executable
@@ -178,15 +224,16 @@ func _apply_update(zip_path: String) -> void:
 	# Read once, before anything is renamed: on Linux the path of a running
 	# executable follows a rename (/proc/self/exe).
 	var exe_path := OS.get_executable_path()
-	var install_dir := exe_path.get_base_dir()
-	var staging_dir := install_dir.path_join(STAGING_DIR)
+	var install_dir := install_dir_for(exe_path, OS.get_name())
+	var work_dir := work_dir_for(exe_path, OS.get_name())
+	var staging_dir := work_dir.path_join(STAGING_DIR)
 	remove_tree(staging_dir)
 
 	# Unpack and check every file whole BEFORE the install is touched
 	# (UpdateStager; the review's H1: a full disk staged truncated files and
 	# the installer then put them in place).
 	var stager := UpdateStager.new()
-	var staged := stager.stage(zip_path, staging_dir, install_dir)
+	var staged := stager.stage(zip_path, staging_dir, work_dir)
 	for line in stager.lines:
 		print("OpenSRO update: " + line)
 	if not staged.ok:
@@ -199,9 +246,19 @@ func _apply_update(zip_path: String) -> void:
 	var top_dirs := DirAccess.get_directories_at(staging_dir)
 	if top_dirs.size() == 1 and DirAccess.get_files_at(staging_dir).is_empty():
 		extracted_root = staging_dir.path_join(top_dirs[0])
+	# macOS: that folder holds the .app (and an empty pk2 folder, the notices);
+	# only the .app's files are installed, into the bundle this game runs from.
+	if bundle_of(exe_path, OS.get_name()) != "":
+		var app := staged_app(DirAccess.get_directories_at(extracted_root))
+		if app == "":
+			remove_tree(staging_dir)
+			DirAccess.remove_absolute(zip_path)
+			update_failed.emit("%s holds no .app, nothing was changed" % _pending_asset_name)
+			return
+		extracted_root = extracted_root.path_join(app)
 
 	var installer := UpdateInstaller.new()
-	var outcome := installer.install(extracted_root, install_dir, list_files(extracted_root), exe_path.get_file())
+	var outcome := installer.install(extracted_root, install_dir, list_files(extracted_root), exe_rel_for(exe_path, OS.get_name()))
 	for line in installer.lines:
 		print("OpenSRO update: " + line)
 	remove_tree(staging_dir)
@@ -210,7 +267,7 @@ func _apply_update(zip_path: String) -> void:
 	var summary := PackedStringArray(["%s -> %s: %s" % [UpdateChecker.CLIENT_VERSION, _pending_tag,
 		"installed" if outcome.ok else "NOT installed, kept %s (%s)" % [UpdateChecker.CLIENT_VERSION, outcome.reason]]])
 	summary.append_array(installer.lines)
-	installer.write_summary(install_dir, summary)
+	installer.write_summary(work_dir, summary)
 	if not outcome.ok:
 		update_failed.emit("could not install %s (%s); this version is unchanged" % [_pending_tag, outcome.reason])
 		return
@@ -234,6 +291,9 @@ func _relaunch(exe_path: String, install_dir: String) -> int:
 		f.store_string(windows_relaunch_script(pid, exe_path))
 		f.close()
 		return OS.create_process("cmd.exe", windows_relaunch_args(bat))
+	var bundle := bundle_of(exe_path, OS.get_name())
+	if bundle != "":
+		return OS.create_process("/bin/sh", macos_relaunch_args(pid, bundle))
 	return OS.create_process("/bin/sh", linux_relaunch_args(pid, exe_path))
 
 ## A batch file that polls until process `pid` is gone (at most RELAUNCH_POLLS
@@ -292,21 +352,29 @@ static func linux_relaunch_args(pid: int, exe_path: String) -> PackedStringArray
 	var script := "i=0; while kill -0 \"$1\" 2>/dev/null && [ \"$i\" -lt %d ]; do sleep 0.5; i=$((i+1)); done; cd \"$(dirname \"$2\")\" && exec \"$2\"" % RELAUNCH_POLLS
 	return PackedStringArray(["-c", script, "opensro-relaunch", str(pid), exe_path])
 
+## The same wait, then the bundle opened the way the Finder opens it (`open
+## -n`: a new instance, in front), since the files changed under the one that
+## just exited.
+static func macos_relaunch_args(pid: int, bundle: String) -> PackedStringArray:
+	var script := "i=0; while kill -0 \"$1\" 2>/dev/null && [ \"$i\" -lt %d ]; do sleep 0.5; i=$((i+1)); done; exec /usr/bin/open -n \"$2\"" % RELAUNCH_POLLS
+	return PackedStringArray(["-c", script, "opensro-relaunch", str(pid), bundle])
+
 ## At startup in an exported build: finish the last update's cleanup and put
 ## its summary into this log.
 static func after_update_startup() -> void:
 	if not OS.has_feature("template"):
 		return
-	var install_dir := OS.get_executable_path().get_base_dir()
+	var install_dir := install_dir_for(OS.get_executable_path(), OS.get_name())
+	var work_dir := work_dir_for(OS.get_executable_path(), OS.get_name())
 	var installer := UpdateInstaller.new()
-	for line in installer.take_summary(install_dir):
+	for line in installer.take_summary(work_dir):
 		print("OpenSRO update (last run): " + line)
 	for line in installer.cleanup(install_dir):
 		print("OpenSRO update: " + line)
 	var bat := install_dir.path_join(RELAUNCH_BAT)
 	if FileAccess.file_exists(bat):
 		DirAccess.remove_absolute(bat)
-	UpdateFs.new().remove_tree(install_dir.path_join(STAGING_DIR))
+	UpdateFs.new().remove_tree(work_dir.path_join(STAGING_DIR))
 
 ## Every file under root, relative to it, "/"-separated.
 static func list_files(root: String, prefix: String = "") -> PackedStringArray:

@@ -510,7 +510,10 @@ here is the pin, the build and the checks.
   obot_godot_init`, `check_release_zip.sh` and its negatives `check_release_zip_test.sh`
   (`client/tools/README.md`, "Release checks").
 - **Not shown.** The Windows DLL has not been run by us; `docs/NATIVE_ON_WINDOWS.md` has the
-  check. No library is built for macOS or arm64.
+  check. macOS (round 1013): `native/build_obot.sh macos` builds `libobot_godot.dylib` for Apple
+  silicon; the export puts it into the bundle's `Contents/Frameworks` itself, as a dependency
+  of `opensro_native.gdextension`, so the bundle's seal covers it. Run on an M4 Mac: the same
+  log line. No library is built for Intel Macs or for arm64 Windows or Linux.
 
 ## CI and the release (round 668)
 

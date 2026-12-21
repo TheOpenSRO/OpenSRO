@@ -61,15 +61,17 @@ static func is_newer_version(current_tag: String, latest_tag: String) -> bool:
 
 ## Real release asset filenames this project's own release.yml actually
 ## produces (see .github/workflows/release.yml) -- "" for a real platform
-## this project doesn't build for (e.g. macOS), so a caller can report
+## this project doesn't build for, so a caller can report
 ## "no update available for your platform" honestly instead of guessing a
-## filename that doesn't exist.
+## filename that doesn't exist. The macOS zip is Apple silicon only.
 static func asset_name_for_os(os_name: String) -> String:
 	match os_name:
 		"Windows":
 			return "opensro-windows.zip"
 		"Linux":
 			return "opensro-linux.zip"
+		"macOS":
+			return "opensro-macos.zip"
 		_:
 			return ""
 
