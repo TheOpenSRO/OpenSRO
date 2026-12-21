@@ -661,7 +661,9 @@ func _test_world_rewalk(world_script: GDScript) -> void:
 	var refused := CombatNet.AttackResult.new()
 	refused.error = CombatNet.REFUSED_TOO_FAR
 	refused.monster_id = 7
-	world.set("_released_attack", released.duplicate())
+	world.set("_last_attack_target", 7)
+	world.set("_pending_attack", released.duplicate())
+	world.call("_release_pending_attack")
 	world.call("_on_attack_result", refused)
 	var pending: Dictionary = world.get("_pending_attack")
 	_check(not pending.is_empty() and int(pending.get("monster", -1)) == 7,
@@ -671,6 +673,7 @@ func _test_world_rewalk(world_script: GDScript) -> void:
 	_check(bool(world.get("_has_move_target")), "the walk is under way")
 
 	world.set("_pending_attack", {})
+	world.set("_has_move_target", false)
 	var capped := released.duplicate()
 	capped["retries"] = CombatNet.APPROACH_RETRY_CAP
 	world.set("_released_attack", capped)
@@ -690,8 +693,7 @@ func _test_world_rewalk(world_script: GDScript) -> void:
 	_check((world.get("_pending_attack") as Dictionary).is_empty(), "a dying target is not walked to again")
 	(world.get("_dying_until") as Dictionary).erase(7)
 
-	# NEGATIVE (round 534; before it a refused skill walked and was cast
-	# again): a SKILL the walk released is not walked to again.
+	# A legacy refusal cannot confirm which skill was refused.
 	var skill_release := released.duplicate()
 	skill_release["skill"] = 50
 	skill_release["code"] = "SKILL_CH_SWORD_SMASH_A_01"
@@ -699,7 +701,7 @@ func _test_world_rewalk(world_script: GDScript) -> void:
 	world.set("_released_attack", skill_release)
 	world.call("_on_attack_result", refused)
 	_check((world.get("_pending_attack") as Dictionary).is_empty() and not bool(world.get("_has_move_target")),
-		"a too-far refusal of a skill does not walk again")
+		"an unnamed refusal of a skill does not walk again")
 	_check((world.get("_released_attack") as Dictionary).is_empty(), "and the result forgets it")
 
 	# NEGATIVE (round 534): a released swing the server dropped gets no reply,

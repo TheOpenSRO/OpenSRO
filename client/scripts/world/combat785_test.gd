@@ -28,6 +28,7 @@ func _initialize() -> void:
 		_test_player_faces_its_target(world_script)
 		_test_keepup_refusal_walks_back(world_script)
 		_test_cast_release(world_script)
+		_test_switched_attack(world_script)
 		# The clip tick wants its skeleton in the tree, which a node added in
 		# _initialize is only after a frame (monster_strikes_test's pattern).
 		var watchdog := create_timer(60.0)
@@ -133,6 +134,7 @@ func _test_keepup_refusal_walks_back(world_script: GDScript) -> void:
 	(world.get("_monster_bodies") as Dictionary)[7] = body
 	(world.get("_monster_snapshots") as Dictionary)[7] = snap
 	world.set("_last_attack_target", 7)
+	world.set("_follow_monster", 7)
 	_check(not bool(world.call("_rewalk_after_keepup_refusal", _refusal(9))),
 		"a refusal for another monster walks nowhere")
 	for n in range(CombatNet.APPROACH_RETRY_CAP):
@@ -191,3 +193,94 @@ func _test_cast_release(world_script: GDScript) -> void:
 	_check(world.call("_take_pvp_contact", 93, 94).is_empty(), "a zone change discards pending contacts")
 	caster.free()
 	world.free()
+
+func _test_switched_attack(world_script: GDScript) -> void:
+	var w: Node = world_script.new()
+	var player := CharacterBody3D.new()
+	w.set("player", player)
+	var body := Node3D.new()
+	body.position = Vector3(40, 0, 0)
+	var snap := CombatNet.MonsterSnapshot.new()
+	snap.monster_id = 8
+	snap.code_name = "TEST"
+	w.get("_bc_radius_by_code")["TEST"] = 6
+	snap.x = 40.0
+	w.get("_monster_bodies")[8] = body
+	w.get("_monster_snapshots")[8] = snap
+	w.set("_last_attack_target", 8)
+	var order := {"monster": 8, "skill": 0, "code": "", "stop": 10.0, "reach": 12.0, "retries": 1}
+	w.set("_pending_attack", order)
+	w.call("_release_pending_attack")
+	var old := _refusal(7)
+	old.hits = SkillHits.new()
+	old.hits.skill_id = 0
+	w.call("_on_attack_result", old)
+	_check(is_same(w.get("_released_attack"), order), "a late refusal leaves the new approach alone")
+	old.error = ""
+	w.call("_on_attack_result", old)
+	_check(is_same(w.get("_released_attack"), order), "a late hit leaves the new approach alone")
+	_check(w.get("_combat_faces").is_empty(), "a late swing cannot turn the player back to the previous monster")
+	w.call("_on_attack_result", _refusal(8))
+	var retry: Dictionary = w.get("_pending_attack")
+	_check(retry.get("retries", 0) == 2 and retry.get("tight", false), "the right refusal continues the original retry count")
+	w.call("_drop_pending_attack")
+	w.call("_on_attack_result", _refusal(8))
+	_check(w.get("_pending_attack").is_empty() and not w.get("_has_move_target"), "a late refusal after cancellation cannot restart the chase")
+	w.call("_send_attack", 8, 42, "test")
+	old.hits.skill_id = 42
+	old.error = CombatNet.REFUSED_TOO_FAR
+	w.call("_on_attack_result", old)
+	_check(w.get("_pending_skill_id") == 42, "the same skill on the previous monster cannot clear a new request")
+	w.call("_on_attack_result", _refusal(7))
+	_check(w.get("_pending_skill_id") == 42, "a legacy refusal naming another monster leaves the skill pending")
+	var cast := order.duplicate()
+	cast["skill"] = 42
+	w.set("_pending_attack", cast)
+	w.call("_release_pending_attack")
+	var plain := _refusal(8)
+	plain.hits = SkillHits.new()
+	plain.hits.skill_id = 0
+	w.call("_on_attack_result", plain)
+	_check(w.get("_pending_skill_id") == 42 and is_same(w.get("_released_attack"), cast), "a late repeat on the same target leaves the skill pending")
+	w.get("_monster_server_pos")[8] = [Vector2(50, 0), Time.get_ticks_msec()]
+	var refused := _refusal(8)
+	refused.hits = SkillHits.new()
+	refused.hits.skill_id = 42
+	w.call("_on_attack_result", refused)
+	retry = w.get("_pending_attack")
+	_check(retry.get("skill") == 42 and retry.get("retries") == 2 and retry.get("tight", false), "resume the unstarted skill inside the stop distance")
+	_check(w.get("_has_move_target") and snap.x == 50 and body.position.x == 50, "use the corrected monster position")
+	if not retry.is_empty():
+		var before: Vector3 = w.get("_move_target")
+		snap.x += 5.0
+		w.call("_step_pending_attack")
+		_check(w.get("_move_target").x > before.x, "re-aim as the monster retreats")
+		w.get("_dying_until")[8] = 1
+		w.call("_step_pending_attack")
+		_check(w.get("_pending_attack").is_empty() and not w.get("_has_move_target"), "drop the skill if its victim dies")
+		w.get("_dying_until").clear()
+	cast["started"] = true
+	w.set("_pending_attack", cast)
+	w.call("_release_pending_attack")
+	w.call("_on_attack_result", refused)
+	_check(w.get("_pending_attack").is_empty(), "never restart an accepted cast")
+	w.get("_other_bodies")[17] = body
+	w.set("_pending_pvp", {"id": 17, "kind": JobPvpNet.TARGET_CHARACTER, "skill": 0, "stop": 10.0, "reach": 12.0})
+	w.get("_decos")[player.get_instance_id()] = {"windup": 7, "skill": 123}
+	w.call("_step_pending_pvp")
+	_check(w.call("_approach_pending") and not w.get("_has_move_target"), "hold a player approach during a windup")
+	w.get("_decos").erase(player.get_instance_id())
+	w.call("_step_pending_pvp")
+	_check(w.get("_has_move_target"), "resume the player approach when the windup ends")
+	w.call("_begin_heading_run", 0.0)
+	_check(w.get("_pending_pvp").is_empty(), "a heading run cancels a pending player approach")
+	w.set("_has_move_target", false)
+	w.set("_pending_skill_id", 0)
+	w.set("_pvp_last", {"id": 17, "kind": JobPvpNet.TARGET_CHARACTER, "skill": 0})
+	var late := _refusal(17)
+	late.target_type = JobPvpNet.TARGET_CHARACTER
+	w.call("_on_pvp_result", late)
+	_check(w.get("_pending_pvp").is_empty(), "a cancelled PvP attack cannot restart on a late refusal")
+	body.free()
+	player.free()
+	w.free()

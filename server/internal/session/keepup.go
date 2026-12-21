@@ -367,6 +367,15 @@ func keepUpInReach(attacker world.Position, m combat.Monster, weaponRange float6
 // CombatNet.REFUSED_TOO_FAR).
 const refusedTooFar = "too far away"
 
+// Send the current leg before refusing a monster attack. Include the
+// action block even for a basic swing so its explicit zero skill ID
+// distinguishes it from a newer skill requested against the same target.
+func refuseMonsterRange(sess *gateway.Session, monsters *combat.Hub, target, skill int64) error {
+	resyncMonster(sess, monsters, target)
+	res := &AttackResult{Error: refusedTooFar, MonsterID: target, SkillID: skill, Action: &ActionBlock{}}
+	return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()})
+}
+
 // resyncMonster sends sess monster id's leg as the server has it now -- an
 // OpMonsterMoved from its current position to its destination, or a stop
 // where it stands (speed 0 for a monster that never walked: the client
@@ -477,8 +486,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 			// run used to end in silence and the player stood idle beside
 			// a monster still fighting it. The refusal names the monster,
 			// and the monster's own position goes first (resyncMonster).
-			resyncMonster(sess, deps.monsters, target)
-			_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusedTooFar, MonsterID: target}).Encode()})
+			_ = refuseMonsterRange(sess, deps.monsters, target, 0)
 			return 0, false
 		}
 		// A weapon swap changes the timer and ammunition as well as the damage.
