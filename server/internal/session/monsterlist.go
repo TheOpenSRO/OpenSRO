@@ -52,6 +52,11 @@ const MonsterListFlagBody byte = 0x04
 const MonsterListFlagSwing byte = 0x08
 const monsterSwingKey = "session.monsterSwing"
 
+// Player basic attacks pair PlayerStruck with an action for observers.
+// Older clients play a generic attack from PlayerStruck alone.
+const MonsterListFlagPvPSwing byte = 0x10
+const pvpSwingKey = "session.pvpSwing"
+
 // monsterListPartyAsked reads MonsterListFlagParty off a request.
 func monsterListPartyAsked(data []byte) bool {
 	return len(data) >= 1 && data[0]&MonsterListFlagParty != 0
@@ -68,6 +73,9 @@ func noteMonsterListCaps(sess *gateway.Session, data []byte) {
 	}
 	if len(data) >= 1 && data[0]&MonsterListFlagSwing != 0 {
 		sess.Set(monsterSwingKey, true)
+	}
+	if len(data) >= 1 && data[0]&MonsterListFlagPvPSwing != 0 {
+		sess.Set(pvpSwingKey, true)
 	}
 }
 

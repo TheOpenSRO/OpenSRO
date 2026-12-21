@@ -313,3 +313,19 @@ no projectile. Attacks without a windup keep their existing timing.
 Re-clicking a running basic attack can receive no response. The client
 keeps one outstanding basic target for older replies without IDs. It
 continues to track each skill request independently.
+
+## Basic attacks against players (round 1013)
+
+The [PvP cast messages](skill_hit_block.md#basic-attacks-on-players-round-1013)
+use the equipped base skill for both participants. A timed attack starts
+at preparation and an instant one starts at release. An early result
+waits for the animation event and a late result settles an event already
+seen. The result leaves a newer selection and a replacement clip alone.
+
+A single released PvP projectile owns one contact. If the next attack
+replaces its animation before launch, reserve that contact before ending
+the old decoration. Play the projectile on its original timer and land
+the contact on arrival. If either body leaves the tree before launch,
+settle the contact without a projectile. The world sequence check still
+discards hits from the previous zone. Monster damage retains its separate
+timers.

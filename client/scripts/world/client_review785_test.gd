@@ -68,6 +68,7 @@ func _initialize() -> void:
 			_test_result_routing(world)
 			_test_quick_casts(world)
 			_test_plain_start(world)
+			_test_pvp_basic(world)
 			_test_act_shoots_own(world)
 			_test_pvp_contact(world)
 			await _test_mixed_area(world)
@@ -154,6 +155,7 @@ func _tables() -> void:
 	sd += _skill_row(160, "TEST_BOLT_A_01", "TEST_BOLT_A")
 	sd += _skill_row(170, "TEST_SPRINT_A_01", "TEST_SPRINT_A")
 	sd += _skill_row(191, "SKILL_EU_CROSSBOW_BASE_01", "TEST_BASIC")
+	sd += _skill_row(192, "SKILL_CH_SWORD_BASE_01", "TEST_SPRINT_A")
 	SkillAudio.set_tables(SkillAudio.parse_skills(_utf16(sd)), {})
 	var text := "#section skilleffectset\r\n"
 	text += _row("TEST_BASIC", "SHOT", 1, "AT_MOV_1TAR", "arrow.efp").replace("FALSE", "TRUE").replace("MOV_NONE,0,0,0", "MOV_STRAIGHT,0,400,400")
@@ -914,6 +916,76 @@ func _test_plain_start(world: Node) -> void:
 	world.set("basic_entry", null)
 	world.get("_monster_bodies").erase(711)
 	mob.free()
+
+func _basic_reply() -> CombatNet.AttackResult:
+	var result := CombatNet.AttackResult.new()
+	result.monster_id = 715
+	result.target_type = SkillNet.TARGET_CHARACTER
+	result.target_type_echoed = true
+	result.hits = _mixed_hits(715, false)
+	result.hits.skill_id = 0
+	result.hits.targets.resize(1)
+	result.hits.targets[0].hits.resize(1)
+	result.hits.hit_count = 1
+	return result
+
+func _test_pvp_basic(world: Node) -> void:
+	_check((CombatNet.encode_monster_list()[0] & CombatNet.MONSTER_LIST_FLAG_PVP_SWING) != 0, "request timed PvP swings")
+	var other := Node3D.new()
+	world.add_child(other)
+	world.get("_other_bodies")[715] = other
+	world.get("_other_uids").add(715)
+	var numbers: Array = world.get("numbers")
+	var sc := SkillNet.SkillCast.new()
+	sc.caster_kind = SkillNet.OWNER_CHARACTER
+	sc.caster_id = OWN
+	sc.target_type = SkillNet.TARGET_CHARACTER
+	sc.target_id = 715
+	sc.skill_id = 192
+	sc.phase = SkillNet.CAST_START
+	world.set("markers", [310])
+	for delay in [0.2, 0.65]:
+		numbers.clear()
+		sc.cast_id += 1
+		world.set("_pvp_target", {"id": 715, "kind": JobPvpNet.TARGET_CHARACTER, "skill": 0})
+		world.call("_on_skill_cast", sc)
+		var start: float = world.get("_player_one_shot_start")
+		_check(world.get("_player_one_shot") == _shot_clip, "PvP basic starts before the reply")
+		_check(world.call("_take_plain_windup", 715).is_empty(), "same-ID monster cannot take a PvP swing")
+		world.call("_tick_decos", delay)
+		_check(numbers.is_empty(), "no damage before the server confirms the strike")
+		_area_summary(world, OWN, 715)
+		world.set("_pvp_target", {"id": 716, "kind": JobPvpNet.TARGET_CHARACTER, "skill": 170})
+		world.call("_on_attack_result", _basic_reply())
+		_check(world.get("_plain_windup").is_empty() and world.get("_player_one_shot_start") == start
+			and world.get("_pvp_target").id == 716, "PvP result keeps the clock and a newer target")
+		if delay < 0.51:
+			_check(numbers.is_empty(), "early result waits for the original marker")
+			world.call("_tick_decos", 0.311)
+		_check(numbers == [11], "PvP damage on the original marker or late confirmation: %s" % [numbers])
+		world.call("_tick_decos", 1.5)
+		_check(numbers == [11], "the end does not double the hit")
+	# A released crossbow shot can outlive the start of its replacement.
+	numbers.clear()
+	sc.skill_id = 191
+	sc.cast_id += 1
+	world.call("_on_skill_cast", sc)
+	_area_summary(world, OWN, 715)
+	world.call("_on_attack_result", _basic_reply())
+	world.set("_deco_clock_ms", float(world.get("_deco_clock_ms")) + 510.0)
+	sc.cast_id += 1
+	world.call("_on_skill_cast", sc)
+	_check(numbers.is_empty(), "the next swing cannot land the previous arrow before it flies")
+	SkillEffects.step_flights(1.0)
+	_check(numbers == [11], "one PvP contact on arrival of the preserved arrow: %s" % [numbers])
+	sc.phase = SkillNet.CAST_CANCEL
+	world.call("_on_skill_cast", sc)
+	world.set("_pvp_target", {})
+	world.set("_player_one_shot", null)
+	world.set("markers", [])
+	world.get("_other_uids").remove(715)
+	world.get("_other_bodies").erase(715)
+	other.free()
 
 func _test_act_shoots_own(world: Node) -> void:
 	var player: Node3D = world.get("player")

@@ -22,6 +22,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
@@ -557,4 +558,13 @@ func swapCastAfter(h func(time.Duration, func())) func(time.Duration, func()) {
 	prev := castAfterHook
 	castAfterHook = h
 	return prev
+}
+
+// EnterWorldResult precedes player spawns. Aria learns the newcomer
+// through a single spawn, Bram learns Aria through the initial group.
+// Wait for both before testing data conditional on mutual visibility.
+func (w *friendWorld) waitForPair(t *testing.T) {
+	t.Helper()
+	w.aria.expect(t, npcspawn.OpSingleSpawn)
+	w.bram.expect(t, npcspawn.OpGroupEnd)
 }

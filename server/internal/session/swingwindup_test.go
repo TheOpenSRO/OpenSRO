@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -123,8 +124,9 @@ func TestBaseWindupIdentity(t *testing.T) {
 	}
 }
 
-func TestBaseWindupPvP(t *testing.T) {
+func setupPvPSwing(t *testing.T) (*friendWorld, world.Entity, combatDeps) {
 	w := startFriendWorld(t)
+	w.waitForPair(t)
 	ctx := context.Background()
 	for _, id := range []int64{w.aria.id, w.bram.id} {
 		if err := w.chars.SetLeveling(ctx, id, 70, 0, 0, 120, 120); err != nil {
@@ -141,6 +143,16 @@ func TestBaseWindupPvP(t *testing.T) {
 	e := entity(t, w.hub, w.aria.id)
 	eq := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: 50}}}
 	d := combatDeps{hub: w.hub, chars: w.chars, items: timedSwingRef(), eq: eq, skills: skill.NewMemStore()}
+	return w, e, d
+}
+
+func TestBaseWindupPvP(t *testing.T) {
+	w, e, d := setupPvPSwing(t)
+	// Upgrading only the server must not give the previous client a
+	// second animation or turn its ordinary summary into a held contact.
+	noteMonsterListCaps(e.Session, []byte{MonsterListFlagSwing})
+	noteMonsterListCaps(entity(t, w.hub, w.bram.id).Session, []byte{MonsterListFlagSwing})
+	ctx := context.Background()
 	hp := func() int {
 		c, err := w.chars.GetByID(ctx, w.bram.id)
 		if err != nil {
@@ -162,4 +174,115 @@ func TestBaseWindupPvP(t *testing.T) {
 	if err != nil || hit.Error != "" || hit.MonsterID != w.bram.id || hit.TargetType != TargetCharacter || time.Since(start) < 300*time.Millisecond {
 		t.Fatalf("PvP swing after %v: %+v err=%v", time.Since(start), hit, err)
 	}
+	pvpKeepUp.cancel(w.aria.id)
+	summary := w.bram.expect(t, OpPlayerStruck).Data
+	if len(summary) != 30 || summary[13]&64 != 0 {
+		t.Fatalf("legacy victim needs a standalone summary: %x", summary)
+	}
+	w.aria.expectNone(t, OpSkillCast, 20*time.Millisecond)
+	w.bram.expectNone(t, OpSkillCast, 20*time.Millisecond)
+}
+
+func TestTimedPvPSwing(t *testing.T) {
+	w, actor, d := setupPvPSwing(t)
+	victim := entity(t, d.hub, w.bram.id)
+	for _, e := range []world.Entity{actor, victim} {
+		noteMonsterListCaps(e.Session, []byte{MonsterListFlagPvPSwing})
+	}
+	for i := 0; i < 10; i++ {
+		if err := handlePvPAttack(context.Background(), actor.Session, d, actor.CharacterID, PvPTargetCharacter, w.bram.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	phase := func(c *friendClient, want byte, id uint32) *SkillCast {
+		t.Helper()
+		cast, err := DecodeSkillCast(c.expect(t, OpSkillCast).Data)
+		if err != nil || cast.Phase != want || cast.CastID == 0 || id != 0 && cast.CastID != id || cast.SkillID != 2 || cast.CasterID != w.aria.id {
+			t.Fatalf("phase %d: %+v err=%v", want, cast, err)
+		}
+		return cast
+	}
+	first := phase(w.aria, CastPhaseStart, 0)
+	if first.TargetType != TargetCharacter || first.TargetID != w.bram.id || first.Action != nil {
+		t.Fatal(first)
+	}
+	phase(w.bram, CastPhaseStart, first.CastID)
+	summary := w.bram.expect(t, OpPlayerStruck).Data
+	if len(summary) != 30 || summary[13]&64 == 0 {
+		t.Fatalf("missing paired victim summary: %x", summary)
+	}
+	act := phase(w.bram, CastPhaseAct, first.CastID)
+	result, err := DecodeAttackResult(w.aria.expect(t, OpAttackResult).Data)
+	if err != nil || result.Error != "" || act.Action == nil || len(act.Action.Targets) != 1 || !reflect.DeepEqual(act.Action, result.Action) {
+		t.Fatalf("observer action %+v actor result %+v err=%v", act.Action, result, err)
+	}
+	next := phase(w.aria, CastPhaseStart, 0)
+	if next.CastID == first.CastID {
+		t.Fatal("repeat reused cast")
+	}
+	phase(w.bram, CastPhaseStart, next.CastID)
+	pvpKeepUp.cancel(w.aria.id)
+	for _, c := range []*friendClient{w.aria, w.bram} {
+		cancel := phase(c, CastPhaseCancel, next.CastID)
+		if cancel.TargetType != TargetNone || cancel.TargetID != 0 {
+			t.Fatal(cancel)
+		}
+	}
+	w.bram.expectNone(t, OpPlayerStruck, 350*time.Millisecond)
+}
+
+func TestTimedPvPSwingLateViewer(t *testing.T) {
+	w, actor, d := setupPvPSwing(t)
+	victim := entity(t, d.hub, w.bram.id)
+	noteMonsterListCaps(victim.Session, []byte{MonsterListFlagPvPSwing})
+	view := playerViewOf(w.bram.id)
+	view.mu.Lock()
+	delete(view.known, actor.CharacterID)
+	view.mu.Unlock()
+	if err := handlePvPAttack(context.Background(), actor.Session, d, actor.CharacterID, PvPTargetCharacter, w.bram.id); err != nil {
+		t.Fatal(err)
+	}
+	// START was synchronous. Reacquiring the caster cannot turn an
+	// ordinary summary into a contact that waits for a missing cast.
+	view.mu.Lock()
+	view.known[actor.CharacterID] = actor.Arrival
+	view.mu.Unlock()
+	summary := w.bram.expect(t, OpPlayerStruck).Data
+	pvpKeepUp.cancel(actor.CharacterID)
+	if len(summary) != 30 || summary[13]&64 != 0 {
+		t.Fatalf("late viewer needs a standalone summary: %x", summary)
+	}
+	w.bram.expectNone(t, OpSkillCast, 20*time.Millisecond)
+}
+
+func TestInstantPvPSwing(t *testing.T) {
+	w, actor, d := setupPvPSwing(t)
+	victim := entity(t, d.hub, w.bram.id)
+	noteMonsterListCaps(actor.Session, []byte{MonsterListFlagPvPSwing})
+	noteMonsterListCaps(victim.Session, []byte{MonsterListFlagPvPSwing})
+	d.items = swordRef(1200)
+	if err := handlePvPAttack(context.Background(), actor.Session, d, actor.CharacterID, PvPTargetCharacter, w.bram.id); err != nil {
+		t.Fatal(err)
+	}
+	pvpKeepUp.cancel(actor.CharacterID)
+	own, err := DecodeSkillCast(w.aria.expect(t, OpSkillCast).Data)
+	if err != nil || own.SkillID != 2 || own.Phase != CastPhaseStart {
+		t.Fatal(own, err)
+	}
+	start, err := DecodeSkillCast(w.bram.expect(t, OpSkillCast).Data)
+	if err != nil || *own != *start {
+		t.Fatal(start, err)
+	}
+	if summary := w.bram.expect(t, OpPlayerStruck).Data; len(summary) != 30 || summary[13]&64 == 0 {
+		t.Fatalf("missing paired victim summary: %x", summary)
+	}
+	act, err := DecodeSkillCast(w.bram.expect(t, OpSkillCast).Data)
+	if err != nil || act.CastID != own.CastID || act.Phase != CastPhaseAct || act.Action == nil {
+		t.Fatal(act, err)
+	}
+	hit, err := DecodeAttackResult(w.aria.expect(t, OpAttackResult).Data)
+	if err != nil || hit.SkillID != 0 || !reflect.DeepEqual(hit.Action, act.Action) {
+		t.Fatal(hit, err)
+	}
+	w.aria.expectNone(t, OpSkillCast, 20*time.Millisecond)
 }

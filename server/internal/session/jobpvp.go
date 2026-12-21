@@ -254,9 +254,10 @@ type pvpHit struct {
 	physicalPart, magicPart int
 	critical                bool
 	blocked                 bool
-	skillContact            bool // character attack followed by an action block
-	independent             bool // no owner swing or matching AttackResult
-	hawk                    bool // display the number at the summon animation event
+	swing                   *swingCast // first hit of a player basic attack
+	skillContact            bool       // character attack followed by an action block
+	independent             bool       // no owner swing or matching AttackResult
+	hawk                    bool       // display the number at the summon animation event
 	// Roll per hit. Only move the victim once payment and damage succeed.
 	kind uint8
 	dist float64
@@ -628,6 +629,22 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 		return binary.LittleEndian.AppendUint32(out.knock.appendTo(data), uint32(out.hold.Milliseconds()))
 	}
 	pkt := &proto.Packet{Opcode: OpPlayerStruck, Data: withKnock(msg)}
+	var release pvpRelease
+	if len(hits) > 0 && hits[0].swing != nil {
+		release.cast = hits[0].swing
+		if release.cast.started == nil {
+			release.start = release.cast.frame(CastPhaseStart)
+		}
+		act := release.cast.msg
+		act.Phase = CastPhaseAct
+		act.Action = pvpResult(t, out, 0, hits).Action
+		release.act = gateway.MustFrame(&proto.Packet{Opcode: OpSkillCast, Data: act.Encode()})
+		paired := append([]byte(nil), msg...)
+		paired[13] |= 64
+		release.summary = gateway.MustFrame(&proto.Packet{Opcode: OpPlayerStruck, Data: withKnock(paired)})
+		own := binary.LittleEndian.AppendUint64(paired, uint64(out.expLost))
+		release.victim = gateway.MustFrame(&proto.Packet{Opcode: OpPlayerStruck, Data: withKnock(own)})
+	}
 	for _, e := range d.hub.EntitiesInZone(attacker.Zone) {
 		if e.Session == nil || !buffBooks.CanSee(e.CharacterID, t.owner.CharacterID) {
 			continue
@@ -636,6 +653,9 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 		// still needs that result, with the source removed.
 		visible := buffBooks.CanSee(e.CharacterID, attacker.CharacterID)
 		if !visible && e.CharacterID != t.owner.CharacterID {
+			continue
+		}
+		if visible && release.send(e) {
 			continue
 		}
 		if t.cos == nil && e.CharacterID == t.char {
@@ -766,6 +786,15 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 			TargetType: t.kind, HasTargetType: true}).Encode()})
 	}
 	breakHideOnAttack(d.hub, characterID)
+	var instant *swingCast
+	if t.cos == nil && row != nil && row.ID > 0 && len(roll.players[0].hits) > 0 {
+		if run != nil && run.cast != nil {
+			roll.players[0].hits[0].swing = run.cast
+		} else if row.PreparingTimeMs+row.CastingTimeMs == 0 {
+			instant = newPvPSwing(d.hub, characterID, t.char, row.ID)
+			roll.players[0].hits[0].swing = instant
+		}
+	}
 	o := cc.landOpponent(roll.players[0], false, false)
 	if o.dropped {
 		return false, sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: invalidTargetRefusal, MonsterID: int64(t.uid), TargetType: t.kind, HasTargetType: true}).Encode()})
@@ -781,8 +810,20 @@ func pvpSwing(ctx context.Context, sess *gateway.Session, d combatDeps, characte
 	if err != nil {
 		return false, err
 	}
-	if err := sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()}); err != nil {
+	reply := &proto.Packet{Opcode: OpAttackResult, Data: res.Encode()}
+	if instant != nil && wantsPvPSwing(sess) {
+		err = sess.SendFrames(instant.frame(CastPhaseStart), gateway.MustFrame(reply))
+	} else {
+		err = sess.Send(reply)
+	}
+	if err != nil {
 		return false, err
+	}
+	if run != nil && run.cast != nil {
+		// The actor releases from AttackResult. End any observer holds
+		// that did not receive the strike (e.g. the target went hidden).
+		delete(run.cast.started, sess.ID())
+		run.cancelSwing()
 	}
 	return !o.died, updates.send()
 }
@@ -813,7 +854,8 @@ func (k *pvpKeep) armSwing(sess *gateway.Session, d combatDeps, characterID int6
 	}
 	// Only the initial manual swing can start a deliberate murder.
 	direct := pending != nil && playerAttackCode(context.Background(), d, started, original, false) != 0
-	k.armRun(characterID, id, wait, nil, func(run *autoRun) (time.Duration, bool) {
+	wait, cast := beginPvPSwing(d, started, original, wait, pending)
+	k.armRun(characterID, id, wait, cast, func(run *autoRun) (time.Duration, bool) {
 		ctx := context.Background()
 		attacker, ok := chainCaster(d, started)
 		if !ok || scrollHolds(sess) || attackerUntouchable(d.hub, characterID) {
@@ -840,6 +882,7 @@ func (k *pvpKeep) armSwing(sess *gateway.Session, d combatDeps, characterID int6
 			var wait time.Duration
 			wait, pending = startSwing(ctx, characterID, base, d.skills, attacker.Arrival, t.owner.Arrival)
 			if wait > 0 {
+				wait, run.cast = beginPvPSwing(d, attacker, t, wait, pending)
 				return wait, true
 			}
 		}

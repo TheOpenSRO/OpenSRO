@@ -26,6 +26,7 @@ func TestScorn999(t *testing.T) {
 	row := rogueRow999(999260, "hitm", 200)
 	row.ParamWords = words(3, run("dura", 3000), run("hitm"), run("efr", 1, 2, 100, 3, 0, 8), run("lnks", 16, 200, 1, 1))
 	w := startFriendWorld(t, row)
+	w.waitForPair(t)
 	a, b := w.aria.id, w.bram.id
 	ctx := context.Background()
 	primary, _ := w.hub.EntityByCharacterID(b)

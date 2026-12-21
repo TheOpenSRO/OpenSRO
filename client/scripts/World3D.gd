@@ -16230,6 +16230,25 @@ func _is_pvp_reply(result: CombatNet.AttackResult) -> bool:
 		return JobPvpNet.is_cos_uid(result.monster_id)
 	return result.target_type == JobPvpNet.TARGET_CHARACTER
 
+## Settle a timed basic on the same decoration as the observer. The
+## result names skill 0, while START names the equipped weapon's base row.
+## A replaced decoration may still have a hit, but cannot take the body
+## or the target back from a later command.
+func _settle_pvp_basic(result: CombatNet.AttackResult) -> void:
+	var started := _plain_windup
+	_plain_windup = {}
+	_last_combat_time = _player_anim_time
+	if result.monster_died and int(_pvp_target.get("id", -1)) == result.monster_id and int(_pvp_target.get("skill", 0)) == 0:
+		_pvp_target = {}
+	_bind_action_contacts(_own_id(), result.hits)
+	var contact := _pvp_result_hit.bind(result.hits)
+	if is_same(started, _deco_on(player)):
+		started["swing_released"] = true
+		if _release_windup(int(started["skill"]), result.hits.hit_count, contact):
+			return
+	for h in result.hits.hit_count:
+		contact.call(h)
+
 ## This player's PvP attack answered: a refusal (the general listener says
 ## why) ends it, or walks again once more for "too far away"; a blow plays
 ## the swing, faces the target, and draws its number and the target's
@@ -16237,6 +16256,10 @@ func _is_pvp_reply(result: CombatNet.AttackResult) -> bool:
 func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 	var t := _pvp_target
 	if result.hits != null and result.hits.has_skill_id():
+		if result.error == "" and result.hits.skill_id == 0 and result.target_type == SkillNet.TARGET_CHARACTER \
+				and _matches_plain_windup(result.monster_id, SkillNet.TARGET_CHARACTER):
+			_settle_pvp_basic(result)
+			return
 		var requested := t if not t.is_empty() else _pvp_last
 		var different := result.monster_id != int(requested.get("id", -1))
 		var superseded := not t.is_empty() and int(t.get("skill", 0)) != result.hits.skill_id
@@ -16803,13 +16826,14 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		# A timed basic attack starts on both screens. Its ordinary
 		# result settles this clip without charging a quickslot or
 		# treating an automatic repeat as a new skill.
-		if sc.phase == SkillNet.CAST_START and sc.target_type == SkillNet.TARGET_ENTITY \
+		if sc.phase == SkillNet.CAST_START and sc.target_type in [SkillNet.TARGET_ENTITY, SkillNet.TARGET_CHARACTER] \
 				and SkillAudio.is_base_attack(sc.skill_id):
 			_face_cast_target(player, target, sc.skill_id)
 			_plain_windup = _start_deco(player, sc.skill_id, target, "own basic attack", {"hits": 0})
 			if not _plain_windup.is_empty():
 				_plain_windup["windup"] = sc.cast_id
 				_plain_windup["windup_target"] = sc.target_id
+				_plain_windup["target_kind"] = sc.target_type
 			return
 		# A second hotkey can be sent before the first start comes back.
 		# A direct windup belongs to its result, even after that second key.
@@ -16892,7 +16916,7 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		var holder: Dictionary = e["holder"]
 		holder["sc"] = sc
 		e.erase("windup")
-		if sc.target_type == SkillNet.TARGET_ENTITY and SkillAudio.is_base_attack(sc.skill_id):
+		if sc.target_type in [SkillNet.TARGET_ENTITY, SkillNet.TARGET_CHARACTER] and SkillAudio.is_base_attack(sc.skill_id):
 			e["swing_released"] = true
 		var n_hits := sc.hits.hit_count if sc.hits != null else 0
 		e["hits"] = maxi(int(e["hits"]), n_hits)
@@ -16926,8 +16950,11 @@ func _face_cast_target(body: Node3D, target: Node3D, skill: int) -> void:
 ## order replaced it. Retain the chosen clip and clock until settlement.
 var _plain_windup: Dictionary = {}
 
+func _matches_plain_windup(target: int, kind: int) -> bool:
+	return not _plain_windup.is_empty() and int(_plain_windup["windup_target"]) == target and int(_plain_windup["target_kind"]) == kind
+
 func _take_plain_windup(monster: int) -> Dictionary:
-	if _plain_windup.is_empty() or int(_plain_windup["windup_target"]) != monster:
+	if not _matches_plain_windup(monster, SkillNet.TARGET_ENTITY):
 		return {}
 	var started := _plain_windup
 	_plain_windup = {}
@@ -17200,8 +17227,9 @@ func _shot_deco(caster: Node3D) -> void:
 
 ## MEASURED: the crossbow repeats at 1333 ms. Its first SHOT event
 ## including the blend can be later. Preserve that visual event on its
-## original clock if a new animation takes the body. The result already
-## owns all damage and reactions. No hit callback travels with this flight.
+## original clock if a new animation takes the body. PvE reactions use
+## their own timers. A paired PvP contact travels with the projectile,
+## so the end of the old decoration cannot land it before launch.
 func _keep_released_projectile(e: Dictionary) -> void:
 	if not e.get("swing_released", false):
 		return
@@ -17211,13 +17239,18 @@ func _keep_released_projectile(e: Dictionary) -> void:
 		return
 	var from_body = e["caster"]
 	var to_body = e["target"]
+	var arrive := Callable()
+	if int(e["hits"]) == 1 and int(e["hits_done"]) == 0 and (e["on_hit"] as Callable).is_valid():
+		e["hits_done"] = 1
+		arrive = _deco_land_hit.bind(e, 0)
 	_after(float(wait) / 1000.0, func() -> void:
-		if not is_instance_valid(from_body) or not is_instance_valid(to_body):
-			return
-		if not from_body.is_inside_tree() or not to_body.is_inside_tree():
+		if not is_instance_valid(from_body) or not is_instance_valid(to_body) \
+				or not from_body.is_inside_tree() or not to_body.is_inside_tree():
+			if arrive.is_valid():
+				arrive.call()
 			return
 		SkillAudio.play_phase(skill, SkillAudio.SHOT, 1, from_body, "basic projectile")
-		SkillEffects.play_phase(skill, SkillAudio.SHOT, 1, from_body, to_body, "basic projectile"))
+		SkillEffects.play_phase(skill, SkillAudio.SHOT, 1, from_body, to_body, "basic projectile", arrive))
 
 ## Ends `caster`'s decoration at once (a refusal, a new cast, the end of a
 ## Ghost Walk's move): its loops and its looping clip stop. `land` lands the

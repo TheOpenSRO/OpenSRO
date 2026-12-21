@@ -118,3 +118,75 @@ func (run *autoRun) cancelSwing() {
 		}
 	}
 }
+
+// A nil audience means an instant swing. Its START travels in the
+// same batch as the release, so there is no hold to cancel.
+func newPvPSwing(hub *world.Hub, owner, target, row int64) *swingCast {
+	return &swingCast{hub: hub, msg: SkillCast{
+		CasterID: owner, CasterKind: OwnerCharacter, SkillID: row,
+		CastID: nextCastID(), TargetType: TargetCharacter, TargetID: target,
+	}}
+}
+
+func wantsPvPSwing(sess *gateway.Session) bool {
+	opted, _ := sess.Get(pvpSwingKey)
+	return opted == true
+}
+
+// beginPvPSwing announces only an accepted windup against another player.
+// Pet targets have their own summary-only protocol. Do not spend the
+// cooldown waiting for a second timer after broadcasting START.
+func beginPvPSwing(d combatDeps, actor world.Entity, t pvpTarget, wait time.Duration, pending *swingWindup) (time.Duration, *swingCast) {
+	if pending == nil || pending.row <= 0 || t.cos != nil || actor.Arrival != pending.caster || t.owner.Arrival != pending.target {
+		return wait, nil
+	}
+	due := time.Now().Add(wait)
+	s := newPvPSwing(d.hub, actor.CharacterID, t.char, pending.row)
+	s.started = make(map[uint64]uint64)
+	start := s.frame(CastPhaseStart)
+	bumpPlayerState(actor.CharacterID)
+	for _, e := range zoneOf(d.hub, actor.CharacterID) {
+		if e.Session == nil || !buffBooks.CanSee(e.CharacterID, t.char) {
+			continue
+		}
+		if !wantsPvPSwing(e.Session) {
+			continue
+		}
+		if e.CharacterID == actor.CharacterID {
+			if e.Session == actor.Session && e.Session.SendFrames(start) == nil {
+				s.started[e.Session.ID()] = e.Arrival
+			}
+		} else if sendIfKnown(e.Session, e.CharacterID, actor.CharacterID, start) {
+			s.started[e.Session.ID()] = e.Arrival
+		}
+	}
+	return time.Until(due), s
+}
+
+// All observers share the encoded action and ordinary summary. Only
+// the victim's summary has the extra experience-loss suffix.
+type pvpRelease struct {
+	cast                        *swingCast
+	start, act, summary, victim *gateway.Frame
+}
+
+func (r *pvpRelease) send(e world.Entity) bool {
+	s := r.cast
+	if s == nil || e.CharacterID == s.msg.CasterID {
+		return false
+	}
+	summary := r.summary
+	if e.CharacterID == s.msg.TargetID {
+		summary = r.victim
+	}
+	if r.start != nil {
+		return wantsPvPSwing(e.Session) && sendIfKnown(e.Session, e.CharacterID, s.msg.CasterID, r.start, summary, r.act)
+	}
+	// A late viewer must not wait for an animation it never started.
+	at, ok := s.started[e.Session.ID()]
+	if !ok || at != e.Arrival || !sendIfKnown(e.Session, e.CharacterID, s.msg.CasterID, summary, r.act) {
+		return false
+	}
+	delete(s.started, e.Session.ID())
+	return true
+}

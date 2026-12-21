@@ -7483,6 +7483,55 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-thirteenth round — player basic attacks
+
+- [x] **Presentation.** OURS. The optional player swing capability uses
+  [the existing cast phases](protocol/skill_hit_block.md#basic-attacks-on-players-round-1013).
+  The caster keeps its own attack result. Viewers pair the strike
+  summary with the weapon's action. Late viewers and previous clients
+  retain standalone strikes. The first projectile of a released
+  single-hit attack can carry its contact past a replacement swing.
+- [x] **Rapid input.** MEASURED. Two rendered clients on an isolated
+  server with 90 ms added each way, a target selection followed by
+  ten attack clicks. The crossbow launched five arrows on each client
+  and the victim displayed the same five hits, totalling 537. Walking
+  cancelled the sixth preparation on both clients. The staff showed
+  three releases and a cancellation. The two wand users each landed
+  three attacks and cancelled the fourth. In the simultaneous melee
+  test the daggers landed four attacks (698 total) and the axes three
+  (1403 total). Each two-hit pair summed to the attacker's result.
+  No unmatched contacts or outstanding requests remained. These
+  were OpenSRO runs with scripted player clicks.
+- [x] **Weapon coverage.** MEASURED. A private server test exercised
+  the first two attacks after ten requests with each of the 15 weapon
+  types, using the staging catalog's basic attack timings. No early
+  release. Across 26 European character models, the 78 crossbow clips
+  reached the first marker at 1402–1413 ms including blend, after the
+  1333 ms reuse interval. The clip survey also included 27 Chinese
+  character models. Two hair-only records were excluded.
+- [x] **Scorn.** The test now waits for each player's spawn before
+  checking the visibility-dependent focus ID. 100 consecutive passes.
+  The prior failure was intermittent and the old test also passed
+  80 isolated runs.
+
+**Verification.** All 111 Go packages with tests passed, plus vet and
+focused race tests. Of 482 Godot suites, 480 passed together. The bot
+bridge expected the old flag byte and passed with the updated expectation.
+The buff persistence test missed the dressing deadline under load and
+passed alone. Both passed in a serial check alongside combat and client
+review. Rendered clients logged resource cleanup diagnostics at exit.
+
+**Performance.** Forward+ at 1280×720 against c4f9f801, one 16,000-frame
+run per build and view on the final client. All metrics within the gate's
+thresholds. The earlier 40,000-frame pass before the projectile contact
+change also passed all three views.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.29 → 1.28 | 9821 → 9830 | 3127 → 3488 | 4 → 5 |
+| Dunhuang reeds | 1.09 → 1.09 | 7190 → 7112 | 1667 → 1638 | 2 → 2 |
+| Region crossing | 1.52 → 1.49 | 10587 → 10474 | 3227 → 3165 | 5 → 5 |
+
 ## One-thousand-and-twelfth round — timed basic attacks
 
 - [x] **Preparation.** READ at `0x586d61` and `0xa534d0`. Timed basic
