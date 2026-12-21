@@ -483,6 +483,19 @@ func forgetJobMode(characterID int64) {
 	jobChanges.mu.Unlock()
 	jobStates.Delete(characterID)
 	jobWearLocks.Delete(characterID)
+	forgetBattle(characterID)
+}
+
+// The arrival and the next fight both start with a fresh battle flag.
+// Serialize with the tick so a delayed start from the old view cannot be
+// sent after the arrival or suppress the next start. Ordinary hits and
+// checks don't need to wait for broadcasts.
+var battleNoticeLocks [256]sync.Mutex
+
+func forgetBattle(characterID int64) {
+	lock := &battleNoticeLocks[uint8(characterID)]
+	lock.Lock()
+	defer lock.Unlock()
 	battleStates.Delete(characterID)
 	battleTold.Delete(characterID)
 }
@@ -524,6 +537,9 @@ func tellBattle(hub *world.Hub, characterID int64, on bool) {
 func battleTick(def *world.Hub, now time.Time) {
 	battleStates.Range(func(k, _ any) bool {
 		id := k.(int64)
+		lock := &battleNoticeLocks[uint8(id)]
+		lock.Lock()
+		defer lock.Unlock()
 		if !inBattle(id, now) {
 			return true
 		}
@@ -538,10 +554,15 @@ func battleTick(def *world.Hub, now time.Time) {
 	})
 	battleTold.Range(func(k, _ any) bool {
 		id := k.(int64)
+		lock := &battleNoticeLocks[uint8(id)]
+		lock.Lock()
+		defer lock.Unlock()
 		if inBattle(id, now) {
 			return true
 		}
-		battleTold.Delete(id)
+		if _, told := battleTold.LoadAndDelete(id); !told {
+			return true
+		}
 		if hub := hubOfChar(def, id); hub != nil {
 			tellBattle(hub, id, false)
 		}

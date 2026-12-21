@@ -107,7 +107,7 @@ func TestBaseWindupInterrupted(t *testing.T) {
 }
 
 func TestBaseWindupIdentity(t *testing.T) {
-	pending := swingWindup{row: 2, caster: 7, target: 10}
+	pending := swingReservation{row: 2, caster: 7, target: 10}
 	attacker := world.Entity{Arrival: 7, Zone: "jangan"}
 	row := &refdata.Skill{ID: 2}
 	here := attacker.Pos

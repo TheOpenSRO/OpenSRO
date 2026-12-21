@@ -19239,6 +19239,8 @@ func _step_move_order(delta: float) -> void:
 ## A zone change or teleport was accepted (round 653's review): no walk or run
 ## goes on into the new zone. A heading run carried on there before.
 func _end_move_order_for_arrival() -> void:
+	# A successful warp also ends the local five-second battle stance.
+	_last_combat_time = -INF
 	_plain_windup = {}
 	_pending_skill_id = 0
 	_pending_skill_hit_code = ""

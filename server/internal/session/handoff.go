@@ -390,6 +390,7 @@ func enterAdopted(ctx context.Context, sess *gateway.Session, owned *character.C
 	} else {
 		hub.Enter(sess, owned.ID, owned.Name, owned.Level, place.Bucket, pos)
 	}
+	forgetBattle(owned.ID)
 	noteArrivalLanding(owned.ID, place.Zone, pos)
 	noteWalkInArrival(hub, owned.ID, place.Bucket, pos)
 	hub.SetHeading(sess, heading)

@@ -29,7 +29,7 @@ func (s *swingCast) frame(phase byte) *gateway.Frame {
 // READ 0x586d61: a timed attack starts before its damage. OURS uses
 // the existing cast phases for presentation. Reserve no new cooldown,
 // and count fan-out time toward the release deadline.
-func beginSwingCast(sess *gateway.Session, d combatDeps, owner, target int64, wait time.Duration, pending *swingWindup) (time.Duration, *swingCast) {
+func beginSwingCast(sess *gateway.Session, d combatDeps, owner, target int64, wait time.Duration, pending *swingReservation) (time.Duration, *swingCast) {
 	if pending == nil || pending.row <= 0 { // cooldown only or no base row
 		return wait, nil
 	}
@@ -136,7 +136,7 @@ func wantsPvPSwing(sess *gateway.Session) bool {
 // beginPvPSwing announces only an accepted windup against another player.
 // Pet targets have their own summary-only protocol. Do not spend the
 // cooldown waiting for a second timer after broadcasting START.
-func beginPvPSwing(d combatDeps, actor world.Entity, t pvpTarget, wait time.Duration, pending *swingWindup) (time.Duration, *swingCast) {
+func beginPvPSwing(d combatDeps, actor world.Entity, t pvpTarget, wait time.Duration, pending *swingReservation) (time.Duration, *swingCast) {
 	if pending == nil || pending.row <= 0 || t.cos != nil || actor.Arrival != pending.caster || t.owner.Arrival != pending.target {
 		return wait, nil
 	}

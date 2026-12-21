@@ -1285,8 +1285,9 @@ func combatHandler(
 			}
 			deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
 			attacker, _ := hub.EntityBySession(sess.ID())
-			if wait, pending := startSwing(ctx, characterID, base, skills, attacker.Arrival, 0); wait > 0 {
-				armMonsterSwing(sess, deps, characterID, req.TargetMonsterID, wait, pending)
+			wait, reserved := startSwing(ctx, characterID, base, skills, attacker.Arrival, 0)
+			if wait > 0 {
+				armMonsterSwing(sess, deps, characterID, req.TargetMonsterID, wait, reserved)
 				return nil
 			}
 			if err := performAttack(ctx, sess, chars, eq, items, hub, monsters, quests, inv, skills, zerk, mp, parties, ground, dropSrc, potions, characterID, req.TargetMonsterID, base, nil); err != nil {
@@ -1296,8 +1297,8 @@ func combatHandler(
 			// the base attack's ReuseDelay until the target is dead (round
 			// 256, keepup.go). A target the swing could not find arms
 			// nothing; the first repeat would only find the same.
-			if m, ok := monsters.Get(req.TargetMonsterID); ok && m.HP > 0 {
-				armKeepUp(sess, deps, characterID, req.TargetMonsterID, 0)
+			if m, ok := monsters.Get(req.TargetMonsterID); reserved != nil && ok && m.HP > 0 {
+				armMonsterSwing(sess, deps, characterID, req.TargetMonsterID, time.Until(reserved.next), nil)
 			}
 			return nil
 		case OpMonsterList:

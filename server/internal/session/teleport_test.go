@@ -97,7 +97,7 @@ func newTeleportRig(t *testing.T, o teleportRigOpts) *teleportRig {
 	chars := character.NewMemStore()
 	eq := equipment.NewMemStore(inventory.NewMemStore(nil))
 	hub := world.NewHub()
-	handle := gateway.Chain(LoginHandler(accounts), WorldHandler(chars, eq, hub),
+	handle := gateway.Chain(LoginHandler(accounts), WorldHandler(chars, eq, hub), LogoutHandler(hub),
 		TeleportHandler(chars, eq, hub, o.network, gm.ParseAccounts(o.gms), o.free, nil, nil))
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

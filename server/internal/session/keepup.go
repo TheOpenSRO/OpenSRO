@@ -440,7 +440,7 @@ func armKeepUp(
 	armMonsterSwing(sess, deps, characterID, target, first, nil)
 }
 
-func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target int64, first time.Duration, pending *swingWindup) {
+func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target int64, first time.Duration, pending *swingReservation) {
 	ctx := context.Background()
 	first, cast := beginSwingCast(sess, deps, characterID, target, first, pending)
 	keepUp.armRun(characterID, target, first, cast, func(run *autoRun) (time.Duration, bool) {
@@ -517,12 +517,9 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 		if m, ok := deps.monsters.Get(target); !ok || m.HP <= 0 {
 			return 0, false
 		}
-		if pending != nil {
-			next := time.Until(pending.next)
-			pending = nil
-			return next, base.ReuseDelayMs > 0
-		}
-		return skillReuse(base), true
+		next := time.Until(pending.next)
+		pending = nil
+		return next, base.ReuseDelayMs > 0
 	})
 }
 

@@ -761,14 +761,15 @@ func handlePvPAttack(ctx context.Context, sess *gateway.Session, d combatDeps, c
 	if cur, running := pvpKeepUp.Target(characterID); running && cur == id {
 		return nil
 	}
-	if wait, pending := startSwing(ctx, characterID, base, d.skills, attacker.Arrival, t.owner.Arrival); wait > 0 {
-		pvpKeepUp.armSwing(sess, d, characterID, kind, id, wait, pending)
+	wait, reserved := startSwing(ctx, characterID, base, d.skills, attacker.Arrival, t.owner.Arrival)
+	if wait > 0 {
+		pvpKeepUp.armSwing(sess, d, characterID, kind, id, wait, reserved)
 		return nil
 	}
 	pvpKeepUp.cancel(characterID)
 	again, err := pvpSwing(ctx, sess, d, characterID, attacker, t, base, nil)
 	if again {
-		pvpKeepUp.arm(sess, d, characterID, kind, id, 0)
+		pvpKeepUp.armSwing(sess, d, characterID, kind, id, reserved.pvpRepeatDelay(), nil)
 	}
 	return err
 }
@@ -847,7 +848,7 @@ func (k *pvpKeep) arm(sess *gateway.Session, d combatDeps, characterID int64, ki
 	k.armSwing(sess, d, characterID, kind, id, wait, nil)
 }
 
-func (k *pvpKeep) armSwing(sess *gateway.Session, d combatDeps, characterID int64, kind byte, id int64, wait time.Duration, pending *swingWindup) {
+func (k *pvpKeep) armSwing(sess *gateway.Session, d combatDeps, characterID int64, kind byte, id int64, wait time.Duration, pending *swingReservation) {
 	started, ok := d.hub.EntityBySession(sess.ID())
 	if !ok || started.CharacterID != characterID {
 		return
@@ -899,13 +900,20 @@ func (k *pvpKeep) armSwing(sess *gateway.Session, d combatDeps, characterID int6
 		}
 		direct = false
 		again, _ := pvpSwing(ctx, sess, d, characterID, attacker, t, base, run)
-		if pending != nil {
-			next := time.Until(pending.next)
-			pending = nil
-			return next, again && base.ReuseDelayMs > 0
-		}
-		return swingDelay(ctx, characterID, d), again
+		next := pending.pvpRepeatDelay()
+		again = again && (pending == nil || base.ReuseDelayMs > 0)
+		pending = nil
+		return next, again
 	})
+}
+
+// Preserve the one-second fallback for an untimed PvP attack. A real
+// deadline can already have passed. The run's minimum tick handles that.
+func (s *swingReservation) pvpRepeatDelay() time.Duration {
+	if s == nil {
+		return time.Second
+	}
+	return time.Until(s.next)
 }
 
 // swingDelay is the base attack's re-use delay (1 s without a row).

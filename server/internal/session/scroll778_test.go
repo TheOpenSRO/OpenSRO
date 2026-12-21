@@ -416,6 +416,8 @@ func TestRound778OneScrollAtATime(t *testing.T) {
 // scroll.
 func TestRound778ReturnThenReverseToTheRecallPoint(t *testing.T) {
 	rig := newScrollRig(t, 60)
+	markBattle(rig.hub, rig.charID, time.Now())
+	t.Cleanup(func() { forgetBattle(rig.charID) })
 	rig.standAt(25000, 700, 400)
 	wantRegion, wantX, wantZ := rig.localOf()
 	res := rig.use(fixtureReturnScroll, 0, 0)
@@ -426,8 +428,14 @@ func TestRound778ReturnThenReverseToTheRecallPoint(t *testing.T) {
 	if err != nil || p.Region != wantRegion || !near778(p.X, wantX) || !near778(p.Z, wantZ) {
 		t.Fatalf("recall point %+v %v; want %d (%v, %v)", p, err, wantRegion, wantX, wantZ)
 	}
+	if !inBattle(rig.charID, time.Now()) {
+		t.Fatal("starting a scroll removed combat before arrival")
+	}
 	rig.fire()
 	home := rig.arrival()
+	if inBattle(rig.charID, time.Now()) {
+		t.Fatal("combat followed the return scroll home")
+	}
 	// The return point: Aria designated nothing, so her race's gate,
 	// STORE_CH_GATE -> GATE_CH (25000, 969, 1369).
 	if region, lx, lz := rig.localOf(); region != 25000 || !near778(lx, 969) || !near778(lz, 1369) {

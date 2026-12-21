@@ -266,6 +266,14 @@ caster and victim about the hit. The server sends both clients the
 link's SkillCast start and act under a new cast ID. Only the head
 receives an AttackResult.
 
+**Instant attacks (round 1015).** OpenSRO records the next deadline at
+the same time it reserves the swing. Both the first click and later
+repeats count work such as writing the reservation and resolving damage
+toward the interval. This matches the existing timing of attacks with a
+windup. A late callback still goes through the minimum tick and the full
+cooldown check. Each new swing gets a fresh deadline, so a stall cannot
+produce a burst of catch-up hits.
+
 The cooldown starts when the skill is accepted. Frostbite doubles its
 active interval and Slow adds a quarter to it. Frostbite takes precedence.
 Any additional fixed cooldown stays unchanged. Implicit attacks and chain

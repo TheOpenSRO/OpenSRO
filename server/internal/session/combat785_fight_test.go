@@ -37,6 +37,11 @@ func startFight(t *testing.T, ref itemsAndSkills, monsters *combat.Hub) *fightCo
 
 func startEquippedFight(t *testing.T, ref itemsAndSkills, monsters *combat.Hub, eq equipment.Store, inv inventory.Store) *fightConn {
 	t.Helper()
+	return startFightWithSkills(t, ref, monsters, eq, inv, skill.NewMemStore())
+}
+
+func startFightWithSkills(t *testing.T, ref itemsAndSkills, monsters *combat.Hub, eq equipment.Store, inv inventory.Store, skills skill.Store) *fightConn {
+	t.Helper()
 	ctx := context.Background()
 	accounts := account.NewMemStore()
 	accounts.Add("alice", "hunter2")
@@ -49,7 +54,7 @@ func startEquippedFight(t *testing.T, ref itemsAndSkills, monsters *combat.Hub, 
 	handle := gateway.Chain(
 		LoginHandler(accounts),
 		WorldHandler(chars, eq, hub),
-		CombatHandler(chars, eq, ref, hub, monsters, quest.NewMemStore(), inv, skill.NewMemStore(), nil, nil, nil),
+		CombatHandler(chars, eq, ref, hub, monsters, quest.NewMemStore(), inv, skills, nil, nil, nil),
 	)
 	addr, cleanup := startTestServer(t, handle)
 	t.Cleanup(cleanup)

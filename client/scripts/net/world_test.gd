@@ -184,12 +184,20 @@ func _test_encode_change_zone() -> void:
 	nc.set("_zone_spot_retry", "97/168")
 	nc.change_zone_result.connect(func(r): results.append(r))
 	# Unconnected, the resend itself only reports "not connected".
+	nc.own_battle_state = 1
+	nc.own_pvp_state = 2
+	nc.pk_daily = 3
 	var refused := _build_change_zone_result(false, "malformed request", "", 0, 0, 0)
 	nc._dispatch(Packet.new(WorldNet.OP_CHANGE_ZONE_RESULT, refused))
 	_check(results.is_empty() and String(nc.get("_zone_spot_retry")) == "",
 		"r764: an older server's 'malformed request' to a spotted change is not passed on (it is sent again plain)")
 	nc._dispatch(Packet.new(WorldNet.OP_CHANGE_ZONE_RESULT, refused))
 	_check(results.size() == 1, "r764: ... and a refusal with no spot pending is passed on")
+	_check(nc.own_battle_state == 1, "a refused warp keeps combat active")
+	var town := _build_change_zone_result(true, "", "jangan", 0, 0, 0)
+	nc._dispatch(Packet.new(WorldNet.OP_CHANGE_ZONE_RESULT, town))
+	_check(nc.own_battle_state == 0 and nc.own_pvp_state == 2 and nc.pk_daily == 3,
+		"arrival ends combat and preserves the player's PvP status and PK count")
 	nc.free()
 
 ## Hand-builds an OpChangeZoneResult payload matching

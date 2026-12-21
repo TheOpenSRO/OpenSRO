@@ -7483,6 +7483,63 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-fifteenth round — attack timing and teleporting out of combat
+
+- [x] **Repeated hits.** Instant monster and PvP attacks now use the
+  [deadline set at acceptance](protocol/auto_command.md#how-opensro-handles-automatic-attacks).
+  The first swing and later repeats include the time spent recording
+  the swing and applying damage. The next attack still checks the
+  target, weapon, ammunition and cooldown. Timed shots already used
+  this clock.
+- [x] **Battle state.** The [arrival](protocol/arrival_guard.md#combat-state-on-arrival-round-1015)
+  clears the shared combat lock and its previous notification. This covers
+  Exit, Restart, cape changes, taking off a job suit and the other checks
+  of `inBattle`. Keep PK counters, PvP status, cooldowns and arrival
+  protection. The client drops its battle flag and five-second stance on
+  a successful zone result.
+
+**Timing.** MEASURED on an isolated OpenSRO server. In a test with a
+300 ms cooldown and 150 ms added to each cooldown write, repeated hits
+were about 451 ms apart before and 301 ms after. A switch to another
+monster already fired on time, but the next hit used to slip. The test
+checks both that target and the following repeat.
+
+With ten rapid clicks for each of the 15 weapon types, the same simulated
+write delay and the catalog timings, the median improvement for the 11
+instant attacks was 150 ms. The four timed attacks changed by at most
+1 ms. The harness waited up to four seconds for each packet to accommodate
+the two-second weapons. These are example gaps between the first two
+results, in milliseconds.
+
+| Attack | Before | After |
+|---|---:|---:|
+| Chinese sword | 1351 | 1200 |
+| Chinese bow | 991 | 840 |
+| European daggers | 1151 | 1000 |
+| Crossbow | 1334 | 1333 |
+
+With PostgreSQL storing cooldowns locally and no artificial delay, 11
+sword repeats at 1200 ms took 13.2124 and 13.2120 seconds before, 13.2060
+and 13.2033 seconds after. The benefit depends on processing time.
+The change does not shorten the configured interval or the first windup.
+
+**Verification.** The gate and return scroll tests reproduced the stale
+lock before the change. The gate test covers refusal, both logout modes,
+a cape change, a second player and a new blow. The scroll tests cover
+starting, cancelling and arriving. The arrival tests exercise the
+protected loading phase and the six-second protection separately.
+The client passed the network, arrival, logout, combat and stance tests.
+The local macOS build uses v0.1.773 with the branch's game changes.
+
+**Performance.** Forward+ at 1280×720 against 3d59299d, one 16,000-frame
+run per view and build. All views passed the performance gate.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.39 → 1.37 | 11668 → 9809 | 4429 → 3136 | 5 → 5 |
+| Dunhuang reeds | 1.20 → 1.19 | 8321 → 7712 | 1783 → 1837 | 2 → 2 |
+| Region crossing | 1.63 → 1.63 | 11001 → 11196 | 3164 → 3421 | 5 → 6 |
+
 ## One-thousand-and-fourteenth round — broken weapons and camera collision
 
 - [x] **Basic attacks.** A broken weapon stays equipped and visible.

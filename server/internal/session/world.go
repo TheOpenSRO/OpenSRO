@@ -2021,6 +2021,9 @@ func warpAcross(ctx context.Context, sess *gateway.Session, eq equipment.Store, 
 		return true, sess.Send(&proto.Packet{Opcode: OpChangeZoneResult, Data: data})
 	}
 	cancelActions(old.CharacterID)
+	// A successful warp starts a fresh battle state, even within the
+	// same bucket. A refused gate or unfinished scroll never reaches here.
+	forgetBattle(old.CharacterID)
 	// Round 897 (freepvp.go; MEASURED): a warp leaves the cape 0 and drops a
 	// pending change -- the original's new world object.
 	dropCape(old.CharacterID)
