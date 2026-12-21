@@ -15,11 +15,14 @@ func _check(cond: bool, msg: String) -> void:
 		print("FAIL " + msg)
 		_failures += 1
 
-func _type(pad: CharacterLockPad, digits: String) -> String:
-	var last := ""
+func _press(pad: CharacterLockPad, digits: String) -> void:
 	for c in digits:
-		last = pad.press_cell(pad.layout.find(int(c)))
-	return last
+		pad.press_cell(pad.layout.find(int(c)))
+
+## The digits, then Submit; what it sends.
+func _type(pad: CharacterLockPad, digits: String) -> String:
+	_press(pad, digits)
+	return pad.submit()
 
 func _initialize() -> void:
 	_create()
@@ -40,9 +43,11 @@ func _create() -> void:
 	_check(pad.layout == [1, 2, 3, 4, 5, 6, 7, 8, 9, CharacterLockPad.KEY_CLEAR, 0, CharacterLockPad.KEY_BACK],
 		"create: the keypad in order, 1 2 3 / 4 5 6 / 7 8 9 / C 0 <")
 	_check(pad.message == CharacterLockPad.TEXT_CHOOSE, "create: asks to choose")
-	_check(_type(pad, "258") == CharacterLockPad.SUBMIT_NONE and pad.masked() == "***", "three digits: masked, nothing sent")
-	_check(_type(pad, "0") == CharacterLockPad.SUBMIT_NONE and pad.mode == CharacterLockPad.Mode.CONFIRM and pad.entry == "",
-		"the fourth digit asks for it again")
+	_check(_type(pad, "258") == CharacterLockPad.SUBMIT_NONE and pad.masked() == "***", "three digits: masked, Submit sends nothing")
+	_press(pad, "0")
+	_check(pad.mode == CharacterLockPad.Mode.CREATE and pad.entry == "2580" and pad.can_submit(), "the fourth digit alone does nothing")
+	_check(pad.submit() == CharacterLockPad.SUBMIT_NONE and pad.mode == CharacterLockPad.Mode.CONFIRM and pad.entry == "",
+		"Submit asks for it again")
 	_check(pad.message == CharacterLockPad.TEXT_CONFIRM, "confirm: asks for the same again")
 	_check(_type(pad, "2581") == CharacterLockPad.SUBMIT_NONE and pad.mode == CharacterLockPad.Mode.CREATE \
 		and pad.message == CharacterLockPad.TEXT_MISMATCH and pad.first == "" and pad.entry == "",
@@ -50,7 +55,10 @@ func _create() -> void:
 	_type(pad, "2580")
 	var kind := _type(pad, "2580")
 	_check(kind == CharacterLockPad.SUBMIT_CREATE and pad.pin() == "2580" and pad.busy, "the same twice: create 2580 is sent")
-	_check(pad.press_cell(0) == CharacterLockPad.SUBMIT_NONE and pad.pin() == "2580", "presses wait while the request is out")
+	pad.press_cell(0)
+	_check(pad.submit() == CharacterLockPad.SUBMIT_NONE and pad.pin() == "2580", "presses and Submit wait while the request is out")
+	pad.begin_remove()
+	_check(pad.busy and pad.mode == CharacterLockPad.Mode.CONFIRM, "so does Remove Pin")
 	pad.open_create(true)
 	_check(pad.message == CharacterLockPad.TEXT_REQUIRED, "create when the server requires one: says so")
 
@@ -90,14 +98,16 @@ func _keys() -> void:
 	_type(pad, "987")
 	pad.press_cell(CharacterLockPad.CELL_CLEAR)
 	_check(pad.entry == "" and pad.mode == CharacterLockPad.Mode.VERIFY, "C clears the entry")
-	_check(_type(pad, "1357") == CharacterLockPad.SUBMIT_VERIFY and pad.pin() == "1357", "verify: the fourth digit sends")
-	_check(pad.press_key(4) == CharacterLockPad.SUBMIT_NONE and pad.entry.length() == 4, "no fifth digit")
+	_press(pad, "1357")
+	_check(not pad.busy and pad.message == CharacterLockPad.TEXT_ENTER, "verify: four digits send nothing")
+	pad.press_key(4)
+	_check(pad.entry == "1357", "4 digits at most")
+	_check(pad.submit() == CharacterLockPad.SUBMIT_VERIFY and pad.pin() == "1357", "verify: Submit sends")
 	pad.busy = false
-	_check(pad.press_key(4) == CharacterLockPad.SUBMIT_NONE and pad.entry.length() == 4, "4 digits at most, even when not busy")
 	pad.entry = ""
 	pad.begin_remove()
 	_check(pad.mode == CharacterLockPad.Mode.REMOVE and pad.message == CharacterLockPad.TEXT_REMOVE, "Remove Pin asks for the PIN")
-	_check(_type(pad, "1357") == CharacterLockPad.SUBMIT_REMOVE, "remove: the fourth digit sends")
+	_check(_type(pad, "1357") == CharacterLockPad.SUBMIT_REMOVE, "remove: Submit sends")
 
 func _replies() -> void:
 	var pad := CharacterLockPad.new()
@@ -112,17 +122,20 @@ func _replies() -> void:
 	pad.on_reply(CharacterLockNet.CODE_LOCKED, 0, 1800, 1_000_000)
 	_check(pad.mode == CharacterLockPad.Mode.LOCKED and pad.locked_until_unix == 1_001_800 \
 		and pad.message == CharacterLockPad.TEXT_LOCKED % CharacterLockPad.clock_text(1_001_800), "locked: until when")
-	_check(pad.press_key(1) == CharacterLockPad.SUBMIT_NONE and pad.entry == "", "locked: the keypad does nothing")
+	pad.press_key(1)
+	_check(pad.entry == "" and not pad.can_submit(), "locked: the keypad does nothing")
 	pad.open_verify(RandomNumberGenerator.new())
 	_type(pad, "2580")
 	_check(pad.on_reply(CharacterLockNet.CODE_OK, 5, 0, 0), "right: done")
 	pad.open_create()
-	_type(pad, "11112222")
+	_type(pad, "1111")
+	_type(pad, "2222")
 	_type(pad, "1111")
 	_type(pad, "1111")
 	_check(pad.on_reply(CharacterLockNet.CODE_OK, 5, 0, 0) and pad.message == CharacterLockPad.TEXT_CREATED, "created")
 	pad.open_create()
-	_type(pad, "11111111")
+	_type(pad, "1111")
+	_type(pad, "1111")
 	pad.on_reply(CharacterLockNet.CODE_PIN_EXISTS, 5, 0, 0)
 	_check(pad.mode == CharacterLockPad.Mode.CREATE and pad.message == CharacterLockPad.TEXT_EXISTS, "create refused: back to create, says why")
 
@@ -139,9 +152,14 @@ func _window() -> void:
 	var cell_of := func(d: int) -> int: return w.pad.layout.find(d)
 	_check(w.tiles[CharacterLockPad.CELL_CLEAR].text == "C" and w.tiles[cell_of.call(5)].text == "5", "keys show their digits")
 	w.remember_box.button_pressed = true
+	_check(w.submit_button.disabled, "no digits: Submit is off")
 	for d in [2, 5, 8, 0]:
 		w.tiles[cell_of.call(d)].pressed.emit()
-	_check(sent.size() == 1 and sent[0] == ["verify", "2580", true], "four key presses send verify 2580 with remember (%s)" % str(sent))
+		_check(sent.is_empty(), "a key press sends nothing")
+	_check(not w.submit_button.disabled, "four digits: Submit lights")
+	w.submit_button.pressed.emit()
+	_check(sent.size() == 1 and sent[0] == ["verify", "2580", true], "Submit sends verify 2580 with remember (%s)" % str(sent))
+	_check(w.submit_button.disabled, "Submit is off while the request is out")
 	_check((w.get_node("Entry") as Label).text == "****", "the entry shows ****")
 	var reply := CharacterLockNet.decode_reply(CharacterLockNet.encode_reply(2, CharacterLockNet.CODE_WRONG_PIN, 1, 4, 0))
 	_check(not w.apply_reply(reply) and (w.get_node("Message") as Label).text == "Wrong pin code.\n4 attempts left.",

@@ -19,7 +19,8 @@ class_name CharacterLockWindow
 ## - each box a `com_blacksquare_` stretch window over `com_bg_tile_e`
 ##   inset 2, as ifcheckconfirmwnd.txt's GDR_GUILD_POSITION_GRANT_BLACKSQUARE
 ##   and _TILE_1;
-## - Remove Pin `com_button.ddj` (76x24, every ifmessagebox button);
+## - Remove Pin and Submit (round 1021, not in that picture) `com_button.ddj`
+##   (76x24, every ifmessagebox button);
 ## - the check box `com_checkbutton_off` with `com_checkbutton_on` drawn over
 ##   it when checked (UiBuilder.make_checkbox, ifcheckbox.txt);
 ## - the close button `com_windowclose.ddj`, the client's hardcoded
@@ -48,18 +49,20 @@ const KEY_BUTTON := "interface\\ifcommon\\com_red_button"
 const BACK_ICON := "interface\\ifcommon\\com_left_arrow.ddj"
 
 ## The geometry (OURS; see the header).
-const SIZE := Vector2(318, 294)
+const SIZE := Vector2(318, 326)
 const TILE := 40.0
 const GAP := 6.0
 const TILE_MARGIN := 5
-const LEFT := Rect2(24, 48, 120, 190)
-const PAD := Rect2(150, 48, 144, 190)
+const LEFT := Rect2(24, 48, 120, 222)
+const PAD := Rect2(150, 48, 144, 222)
 const ENTRY := Rect2(8, 8, 104, 26)      # in LEFT
-const MESSAGE := Rect2(8, 40, 104, 104)  # in LEFT
-const REMOVE := Rect2(22, 158, 76, 24)   # in LEFT
-const REMEMBER := Rect2(24, 244, 270, 26)
+const MESSAGE := Rect2(8, 40, 104, 136)  # in LEFT
+const REMOVE := Rect2(22, 190, 76, 24)   # in LEFT
+const SUBMIT := Rect2(34, 190, 76, 24)   # in PAD, under the keys
+const REMEMBER := Rect2(24, 276, 270, 26)
 const CAPTION := "Character Lock"
 const REMOVE_TEXT := "Remove Pin"
+const SUBMIT_TEXT := "Submit"
 const REMEMBER_TEXT := "Remember this PC and don't ask for pin"
 
 var pad := CharacterLockPad.new()
@@ -67,6 +70,7 @@ var _builder: UiBuilder = null
 var _entry: Label = null
 var _message: Label = null
 var _remove: BaseButton = null
+var submit_button: BaseButton = null
 var _remember_row: Control = null
 var remember_box: TextureButton = null
 ## Cell -> its Button.
@@ -111,6 +115,10 @@ func build(builder: UiBuilder) -> void:
 		var b := _tile(cell)
 		tiles.append(b)
 		add_child(b)
+	submit_button = _add(_control("CIFButton", "Submit", BUTTON, Rect2(PAD.position + SUBMIT.position, SUBMIT.size))) as BaseButton
+	if submit_button != null:
+		_builder.set_button_text(submit_button, SUBMIT_TEXT)
+		submit_button.pressed.connect(press_submit)
 
 	_remember_row = _box("RememberRow", REMEMBER)
 	var holder := Control.new()
@@ -134,6 +142,7 @@ func _control(type: String, node_name: String, ddj: String, rect: Rect2) -> UiLa
 	d.rect = Rect2i(rect)
 	d.font_color = Color(1, 0.996, 0.984, 0.847) if type == "CIFButton" else Color.WHITE
 	d.halign = 1
+	d.valign = 1 # round 1021: the captions stood against the button's top edge
 	return d
 
 func _add(d: UiLayoutParser.ControlDef) -> Control:
@@ -247,7 +256,9 @@ func refresh() -> void:
 	var has_pin := pad.mode in [CharacterLockPad.Mode.VERIFY, CharacterLockPad.Mode.REMOVE, CharacterLockPad.Mode.LOCKED]
 	if _remove != null:
 		_remove.visible = has_pin
-		_remove.disabled = pad.mode == CharacterLockPad.Mode.LOCKED
+		_remove.disabled = pad.busy or pad.mode == CharacterLockPad.Mode.LOCKED
+	if submit_button != null:
+		submit_button.disabled = not pad.can_submit()
 	var show_remember := pad.mode == CharacterLockPad.Mode.VERIFY
 	if _remember_row != null:
 		_remember_row.visible = show_remember
@@ -260,7 +271,11 @@ func refresh() -> void:
 # --- Input ----------------------------------------------------------------------
 
 func press_cell(cell: int) -> void:
-	var kind := pad.press_cell(cell)
+	pad.press_cell(cell)
+	refresh()
+
+func press_submit() -> void:
+	var kind := pad.submit()
 	if kind != CharacterLockPad.SUBMIT_NONE:
 		var remember := kind == CharacterLockPad.SUBMIT_VERIFY and remember_box != null and remember_box.button_pressed
 		submitted.emit(kind, pad.pin(), remember)

@@ -104,8 +104,10 @@ character_lock_devices (account_id BIGINT, token_hash BYTEA, added_at TIMESTAMPT
 - A device token is stored as its **SHA-256** (the token is 32 random bytes; there is nothing to
   search). The token itself is never stored or logged by the server.
 - A wrong entry is counted in one `UPDATE ... RETURNING` statement, so two sessions' wrong entries
-  cannot both read the same count. A check that started before another session's lock landed can
-  still finish; it can only let one more guess through, not reset the lock.
+  cannot both read the same count. Reading the
+  lock, comparing the PIN and counting are one step per account (`Service.check`, round 1021), so
+  any number of logins guessing at the same moment share the 5 tries. Before, each of them read
+  "not locked" and had its guess compared.
 - No foreign key to `accounts` (the store must not depend on the account store's migration order);
   `server/cmd/swarm`'s cleanup deletes both tables' rows by account id.
 
@@ -117,18 +119,19 @@ character_lock_devices (account_id BIGINT, token_hash BYTEA, added_at TIMESTAMPT
 - `client/scripts/ui/character_lock_pad.gd` (`CharacterLockPad`): the state machine -- create (in
   order; 4 digits, then the same 4 again; a mismatch starts over), verify (the ten digits shuffled
   into the digit cells each time the window opens, C and < fixed in the bottom corners; the
-  shuffle is seeded from the OS's random source), remove, locked. No OK button: the fourth digit
-  submits. C clears, < takes one digit off, nothing past 4 digits. The entry shows `*` per digit.
+  shuffle is seeded from the OS's random source), remove, locked. **Submit sends the
+  entry** (round 1021, the user's request; the fourth digit used to): it is lit only with 4 digits
+  in and no request out, and no digit sends anything. C clears, < takes one digit off, nothing past 4 digits. The entry shows `*` per digit.
 - **Keyboard digits do not type** (OURS). The shuffled pad defeats a recording of where the clicks
   land; typing on the keyboard would hand the PIN to a key logger, the other way PINs are stolen. So
   the window takes the pad only, in every mode, so the habit it teaches is one. Escape closes it.
 - `client/scripts/ui/character_lock_window.gd` (`CharacterLockWindow`): the window, built through
   `UiBuilder` from the archive's generic art -- `msgbox2_window_` frame, `com_bg_tile_b` body,
-  `com_blacksquare_` over `com_bg_tile_e` boxes, `com_button` (Remove Pin),
+  `com_blacksquare_` over `com_bg_tile_e` boxes, `com_button` (Remove Pin, Submit),
   `com_checkbutton_off/_on` (remember), `com_windowclose` -- and OURS keypad tiles made of
   `com_blu_button` (digits) and `com_red_button` (C, <) drawn square at 40x40 with their 5-pixel
   border kept, `<` as `com_left_arrow.ddj`. Every size and gap is OURS (the header lists them): a
-  reskin of the screenshot's proportions, 318 x 294.
+  reskin of the screenshot's proportions, 318 x 326.
 - `client/scripts/ui/character_lock_device.gd` (`CharacterLockDevice`): this PC's token per server
   (`host:port`), 32 random bytes as 64 hex characters, in `user://character_lock.cfg` -- not in
   `settings.cfg`, which a tester passes around and which by its own rule holds nothing secret.

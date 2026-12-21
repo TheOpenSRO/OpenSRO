@@ -276,6 +276,7 @@ func _qa_begin(mode: String) -> void:
 		for i in (2 if mode == "create" else 1):
 			for c in pin:
 				_qa_steps.append(c)
+			_qa_steps.append("submit")
 		_qa_steps.append("wait")
 	var delay := OS.get_environment("OPENSRO_QA_PIN_DELAY")
 	_qa_wait = delay.to_float() if delay.is_valid_float() else QA_PRESS_S
@@ -293,6 +294,10 @@ func _qa_tick(delta: float) -> void:
 	var step: String = _qa_steps.pop_front()
 	if step == "wait":
 		print("QA PIN: message \"%s\" at frame %d" % [window.pad.message.replace("\n", " "), Engine.get_frames_drawn()])
+		return
+	if step == "submit":
+		print("QA PIN: Submit, entry %s" % window.pad.masked())
+		window.press_submit()
 		return
 	if step == "remember":
 		window.remember_box.button_pressed = true

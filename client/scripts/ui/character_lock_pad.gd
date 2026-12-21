@@ -12,8 +12,10 @@ class_name CharacterLockPad
 ## their corners -- the user's request, "to make it harder to steal the pin":
 ## a recording of where the clicks landed does not give the digits.
 ##
-## There is no OK button (the screenshot has none): the fourth digit submits.
-## Create asks for the four digits twice; a mismatch starts over.
+## The Submit button sends the entry (round 1021, the user's request; the
+## screenshot has none, and until then the fourth digit sent it). No digit
+## sends anything, so nothing about the PIN shows before a try is spent on it.
+## Create asks for the four digits twice, a Submit each; a mismatch starts over.
 ##
 ## Keyboard digits do not type (OURS). The shuffle defeats a recording of the
 ## clicks; digits typed on the keyboard would hand the PIN to a key logger,
@@ -93,7 +95,7 @@ func open_verify(rng: RandomNumberGenerator) -> void:
 ## The Remove Pin button: the next four digits remove the PIN. The keypad
 ## keeps its order (it is already shuffled).
 func begin_remove() -> void:
-	if mode == Mode.LOCKED:
+	if busy or mode == Mode.LOCKED:
 		return
 	mode = Mode.REMOVE
 	entry = ""
@@ -140,27 +142,30 @@ static func shuffled(rng: RandomNumberGenerator) -> Array:
 func masked() -> String:
 	return "*".repeat(entry.length())
 
-## A press on cell `cell`. Returns what to send (SUBMIT_*), with the PIN in
-## `pin()` until the answer comes.
-func press_cell(cell: int) -> String:
-	if cell < 0 or cell >= layout.size():
-		return SUBMIT_NONE
-	return press_key(int(layout[cell]))
+## A press on cell `cell`. It only edits the entry; submit() sends it.
+func press_cell(cell: int) -> void:
+	if cell >= 0 and cell < layout.size():
+		press_key(int(layout[cell]))
 
-func press_key(key: int) -> String:
+func press_key(key: int) -> void:
 	if busy or mode == Mode.LOCKED:
-		return SUBMIT_NONE
+		return
 	if key == KEY_CLEAR:
 		entry = ""
-		return SUBMIT_NONE
-	if key == KEY_BACK:
-		if entry.length() > 0:
-			entry = entry.left(entry.length() - 1)
-		return SUBMIT_NONE
-	if key < 0 or key > 9 or entry.length() >= PIN_LENGTH:
-		return SUBMIT_NONE
-	entry += str(key)
-	if entry.length() < PIN_LENGTH:
+	elif key == KEY_BACK:
+		entry = entry.left(maxi(entry.length() - 1, 0))
+	elif key >= 0 and key <= 9 and entry.length() < PIN_LENGTH:
+		entry += str(key)
+
+## Whether Submit does anything now: all the digits are in and no request is
+## out.
+func can_submit() -> bool:
+	return not busy and mode != Mode.LOCKED and entry.length() == PIN_LENGTH
+
+## The Submit button. Returns what to send (SUBMIT_*), with the PIN in `pin()`
+## until the answer comes.
+func submit() -> String:
+	if not can_submit():
 		return SUBMIT_NONE
 	match mode:
 		Mode.CREATE:
