@@ -73,7 +73,8 @@ static func load_once() -> void:
 	if _pk2_dir == "":
 		_pk2_dir = Pk2Config.pk2_dir()
 	var override := OS.get_environment("OPENSRO_CLIENT_EXE")
-	var own := OS.get_executable_path()
+	# GameFolder: on macOS "beside the game" is beside OpenSRO.app, not inside it.
+	var own := GameFolder.dir().path_join(OS.get_executable_path().get_file())
 	var candidates := CursorSet.exe_candidates(Pk2Config.data_path(), own, override)
 	var r := CursorSet.load_first(candidates)
 	var how := ""

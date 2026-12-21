@@ -241,7 +241,7 @@ static func custom_dir() -> String:
 	var env := OS.get_environment("OPENSRO_CUSTOM_DIR")
 	if env != "":
 		return env
-	return OS.get_executable_path().get_base_dir().path_join("custom")
+	return GameFolder.dir().path_join("custom")
 
 ## custom/theme.json, or null (with why in `warnings` when it exists but is
 ## unusable).

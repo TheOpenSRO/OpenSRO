@@ -17,3 +17,5 @@ reloadable = false
 [libraries]
 linux.x86_64 = "res://native_bin/libopensro_native.so"
 windows.x86_64 = "res://native_bin/opensro_native.dll"
+; One universal library (arm64 + x86_64), native/build.sh macos.
+macos = "res://native_bin/libopensro_native.dylib"
