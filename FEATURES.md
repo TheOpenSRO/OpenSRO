@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.776** and changes on `dev`, updated 2026-12-21.
+Client **v0.1.777** and changes on `dev`, updated 2026-12-21.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -134,7 +134,7 @@ Hunt field monsters, party mobs and uniques.
 | Champions, giants, elites | ✅ Supported | Tougher monsters have more HP. Check their rank in the target window. |
 | Party monsters | ✅ Supported | Party monsters have ten times the HP and a party label. |
 | Dungeon monsters | 🟡 Partial | Some dungeons still need more monster spawns. |
-| Item and gold drops | ✅ Supported | The killer has 30 seconds to claim loot before anyone else can take it. |
+| Item and gold drops | ✅ Supported | Ordinary drops are reserved for 30 seconds and expire after three minutes, including in instances. |
 | EXP and SP rewards | ✅ Supported | Retail damage-share formulas with level-difference scaling |
 
 ## Combat
@@ -144,7 +144,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Feature | Status | Notes |
 |---|---|---|
 | Auto-attack | ✅ Supported | Click once to keep attacking. You and nearby players see timed attacks on monsters start as the weapon winds up. Weapon mastery boosts normal attacks on Chinese weapons, staffs and rods. |
-| Skill attacks | ✅ Supported | Queue one follow-up during an attack skill and change it before it starts. A queued attack on another monster survives a combo kill. Area attacks and combos can hit enemy players and monsters together. |
+| Skill attacks | ✅ Supported | Queue one follow-up during an attack skill and change it before it starts. A queued attack on another monster survives a combo kill or knockback out of reach. Area attacks and combos can hit enemy players and monsters together. |
 | Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
 | Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Plant a delayed bomb or keep dealing damage with a Warlock link. |
 | Imbues and passives | ✅ Supported | Add elemental damage to weapon hits. Lightning can jump to a second enemy. |
@@ -442,7 +442,7 @@ Automate hunting and town trips where the server allows it.
 | Map travel and training | ✅ Supported | Left-click for Go Here or right-click to set a training spot, including on your current dungeon floor. Free walk-in portals work within a map. Change floors manually. |
 | Declared bots and the bot policy | ✅ Supported | Allow declared bots, limit them or allow only the built-in bot. Undeclared bots can go undetected. |
 | Bot bridge (a bot program beside the client) | ✅ Supported | Connect a local bot to the client when both the player and server allow it. |
-| Built-in bot (oBot inside the client) | ✅ Supported | Edit a hunting profile in game and track kills, EXP, gold, loot and deaths per hour. |
+| Built-in bot (oBot inside the client) | ✅ Supported | Fight first and pick up one nearby drop between kills. Edit a hunting profile in game and track kills, EXP, gold, loot and deaths per hour. |
 
 ## Client platforms
 
