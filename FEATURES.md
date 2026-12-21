@@ -27,8 +27,8 @@ Client **v0.1.774** and changes on `dev`, updated 2026-12-21.
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
-| [Client platforms](#client-platforms) | 8 | 1 |  |  | 9 |
-| **All** | 232 | 19 | 1 | 15 | 267 |
+| [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
+| **All** | 233 | 18 | 1 | 15 | 267 |
 
 ## Biggest gaps
 
@@ -446,13 +446,13 @@ Automate hunting and town trips where the server allows it.
 
 ## Client platforms
 
-Play on Windows or Linux with your own game files.
+Play on Windows, Linux or macOS with your own game files.
 
 | Feature | Status | Notes |
 |---|---|---|
 | Windows | ✅ Supported | Download the 64-bit Windows build for Windows 10 or newer. |
 | Linux | ✅ Supported | Download the 64-bit Linux build for systems with glibc 2.34 or newer. |
-| macOS | 🟡 Partial | Some players use CrossOver. There’s no native Mac build. |
+| macOS | ✅ Supported | Download the native build for Apple silicon Macs. It draws with Metal and must be allowed once in Privacy & Security. Intel Macs aren’t supported. |
 | DirectX 12 renderer (Forward+) | ✅ Supported | The usual Windows renderer. Some Intel graphics start with Vulkan. |
 | Vulkan renderer (Forward+) | ✅ Supported | The default on Linux and an option on Windows. |
 | OpenGL renderer (Compatibility) | ✅ Supported | Use OpenGL if DirectX 12 and Vulkan are unavailable. |
