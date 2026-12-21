@@ -180,7 +180,7 @@ const NAVMESH_WALL_COLLISION_LAYER := 0b10000 # layer 5 only
 ##
 ## **Layer 5, the same bit the navmesh walls use**, because the player's
 ## body masks it (`collision_mask = 17` in World3D.tscn) and the camera arm
-## does not (`collision_mask = 1`). That is precisely what an NPC wants: it
+## does not (terrain and camera-blocking scenery only). That is precisely what an NPC wants: it
 ## stops you walking into it, and it does not shove the camera around every
 ## time you stand in a crowd of them. Putting them on the default layer 1
 ## instead would have made Jangan's square unusable to look at.
@@ -856,7 +856,7 @@ func _own_blow_shake(critical: bool) -> void:
 ##   RetailCamera.target_height of the distance (the collided one while the
 ##   ray cuts it short, as the original's +0x3f8);
 ## - a ray from 5 units out to the distance, on the arm's collision mask (the
-##   terrain and the objects; QA_FREE clears it), puts the camera 5 short of
+##   terrain and ObjectLoader.CAMERA_BLOCKER_LAYER; QA_FREE clears it), puts the camera 5 short of
 ##   what it hits;
 ## - the own model's fade follows the pitch (RetailCamera.Ramp).
 ## The arm's own spring is off (set where the pivot is made); this places the
@@ -2677,6 +2677,9 @@ func _try_initialize_pk2_ui() -> void:
 			# (round 786, ArrivalGuard.error_line).
 			# Round 802: a refusal the server names by its UIIT key (job
 			# PvP's, jobpvp.go pvpRefusalText) in the archive's words.
+			if result.error == BROKEN_WEAPON_KEY:
+				_show_broken_weapon()
+				return
 			var line := ArrivalGuard.error_line(result.error, _ui_text_table)
 			if result.error.begins_with("UIIT_"):
 				line = _resolve_any_text(result.error, result.error)
@@ -16138,6 +16141,9 @@ func _attack_pvp(kind: int, id: int, skill_id: int = 0, basic_code: String = "",
 	if _pvp_ground(kind, id) == null:
 		_log_system(SelfCast.INVALID_TARGET_TEXT)
 		return
+	if skill_id == 0 and _weapon_broken():
+		_show_broken_weapon()
+		return
 	var band := _pvp_band(kind, id, skill_id)
 	_pending_pvp = {"kind": kind, "id": id, "skill": skill_id, "code": basic_code, "retries": retries,
 		"stop": band.x, "reach": band.y}
@@ -17554,7 +17560,6 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 	if skill_id == 0 and _stand_instead("an attack on monster %d" % monster_id):
 		return
 	_drop_trace_for_action(skill_id, "an attack on monster %d" % monster_id)
-	LatencyProbe.attack_click(monster_id, Time.get_ticks_msec())
 	# A new attack replaces one still walking into reach, and the walk that was
 	# for it ends too: a self-cast pressed on the way (the no_walk path below)
 	# would otherwise go out while the character kept walking to the old stop
@@ -17562,6 +17567,10 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 	# A walk this attack needs is re-aimed by _step_pending_attack below; a
 	# ground walk with no attack pending is left alone.
 	_drop_pending_attack()
+	if skill_id == 0 and _weapon_broken():
+		_show_broken_weapon()
+		return
+	LatencyProbe.attack_click(monster_id, Time.get_ticks_msec())
 	var planned := _attack_band(monster_id, skill_id)
 	# Both send-at-once paths tell the server where the player stands first,
 	# as _release_pending_attack does. A walk just dropped above has usually
@@ -17635,6 +17644,23 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 	return {"band": CombatNet.approach_band(caster_bc, int(_bc_radius_by_code[species]),
 		_own_effective_range(skill_range, weapon_range, range_bonus), _requires_down(skill_id))}
 
+## Basic attacks stop before approaching. A broken weapon remains visible
+## in its slot. Skills keep their individual equipment requirements.
+const BROKEN_WEAPON_KEY := "UIIT_SKILL_USE_FAIL_BROKEN_WEAPON"
+
+func _show_broken_weapon() -> void:
+	var line := _resolve_any_text(BROKEN_WEAPON_KEY, "Cannot attack because the weapon is broken")
+	_show_banner("warning", line)
+	_log_system(line)
+
+func _weapon_broken() -> bool:
+	if int(_player_equipped_last.get(EquipmentNet.SLOT_WEAPON, 0)) == 0:
+		return false
+	for d in NetClient.last_equipment_durabilities:
+		if int(d.slot) == EquipmentNet.SLOT_WEAPON:
+			return int(d.current) == 0
+	return false
+
 ## The weapon in hand's Range (itemdata col 94, ItemTableReader.Item.attack_range),
 ## as session/keepup.go's equippedWeaponRange reads it: 0 with no weapon, and 0
 ## while the weapon is broken -- durability.IsBroken, current == 0, the value
@@ -17643,11 +17669,8 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 ## which only makes the walk stop closer than it had to.
 func _equipped_weapon_range() -> int:
 	var weapon_id := int(_player_equipped_last.get(EquipmentNet.SLOT_WEAPON, 0))
-	if weapon_id == 0:
+	if weapon_id == 0 or _weapon_broken():
 		return 0
-	for d in NetClient.last_equipment_durabilities:
-		if int(d.slot) == EquipmentNet.SLOT_WEAPON and int(d.current) == 0:
-			return 0
 	var row = _item_rows.get(weapon_id)
 	return int(row.attack_range) if row != null else 0
 
@@ -42293,6 +42316,9 @@ func _on_duel_attack_result(result: DuelNet.AttackResult) -> void:
 	if result == null:
 		return
 	if result.error != "":
+		if result.error == BROKEN_WEAPON_KEY:
+			_show_broken_weapon()
+			return
 		_log_system("Duel blow failed: %s" % result.error)
 	elif result.opponent_died:
 		_log_system("Hit for %d -- you won the duel!" % result.damage)

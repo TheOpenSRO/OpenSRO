@@ -11,9 +11,9 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
-// A worn weapon deals its own damage until it breaks; at 0 durability it
-// deals the unarmed damage, and comes back when repaired.
-func TestBrokenWeaponDealsUnarmed(t *testing.T) {
+// This checks the damage formula for skills that can still be cast.
+// The basic attack gate separately refuses a broken weapon.
+func TestBrokenWeaponContributesNoDamage(t *testing.T) {
 	ctx := context.Background()
 	items := refdata.NewMemStore()
 	if err := items.ImportItems(ctx, []refdata.Item{

@@ -7483,6 +7483,61 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-fourteenth round — broken weapons and camera collision
+
+- [x] **Basic attacks.** A broken weapon stays equipped and visible.
+  The client warns before walking into melee. The server refuses a swing
+  against monsters, players, companions and duel opponents. MEASURED with
+  a level 18 character and a +1 crossbow, the broken weapon remained
+  visible to both the wearer and an observer. The two durability values
+  were set between sessions. In the OpenSRO wire test, forcing wear on
+  the last working shot spent one of 34 bolts, stopped the repeat with
+  33 left and dealt no further damage. Emptying slot 6 allowed a punch.
+  See [default attacks](protocol/auto_command.md#the-default-attack-of-a-weapon).
+- [x] **Camera.** The reader skipped the optional mesh word after each
+  path. The camera now uses [the authored ray flag](protocol/BSR_FORMAT.md)
+  while movement and picking keep their previous collision masks. The
+  trunk can obscure the character. MEASURED with a fixed player in
+  Jangan, the left badge of the nameplate began at screen y=464 with
+  the tree clear and with its edge over the player.
+
+**Rendered check.** MEASURED in OpenSRO at 97/168, zoom 110, Forward+.
+With the camera at yaw 0, pitch −15°, the wall behind the maple now
+limits the eye uniformly through the middle of the sweep. Values are
+the eye distance in world units from the QA CAMERA log.
+
+| Local x, z | Yaw, pitch | Before | After |
+|---|---|---:|---:|
+| 160, 718 | 0°, −15° | 47.97 | 76.82 |
+| 164.335, 718 | 0°, −15° | 47.76 | 76.82 |
+| 168, 718 | 0°, −15° | 76.82 | 76.82 |
+| 164.335, 641.8 | 180°, −42° | 18.44 | 110.00 |
+| 164, 660 (wall) | 0°, −8° | 16.23 | 16.23 |
+| 164, 718 (ground) | 0°, +35° | 22.92 | 22.92 |
+
+**Continuous walk.** Starting at 148, 718 on heading 90°, yaw 0° and
+pitch −15°, we logged the camera distance at 89 matching positions.
+Only samples 13 through 24 changed by more than 0.01 units. The old
+camera moved in to 46.94 at the tree. The new camera stayed at 76.82
+for all 12 samples. The largest change between consecutive samples
+across the whole walk fell from 28.09 to 2.55 units.
+
+**Verification.** The Go build, vet, focused combat race tests and
+focused Godot tests passed. The full Go run failed only on
+`TestRound894AIWaitsOnADownedTarget`, which passed 15 consecutive
+isolated runs. The parallel Godot run passed 481 of 482 suites.
+`world/seated_spawn` then passed three isolated runs.
+
+**Performance.** Forward+ at 1280×720 against ce243e76, one 19,000-frame
+run per build and view before the duel warning text change. All frame
+times were within the gate's thresholds.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.32 → 1.28 | 9952 → 9354 | 3258 → 3031 | 5 → 4 |
+| Dunhuang reeds | 1.06 → 1.11 | 7158 → 7264 | 1648 → 1780 | 2 → 2 |
+| Region crossing | 1.58 → 1.48 | 13452 → 11612 | 5807 → 3780 | 5 → 5 |
+
 ## One-thousand-and-thirteenth round — player basic attacks
 
 - [x] **Presentation.** OURS. The optional player swing capability uses

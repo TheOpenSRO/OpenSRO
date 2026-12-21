@@ -557,6 +557,9 @@ func _test_round_625() -> void:
 	_check(obj != null, "r625: the tree parses")
 	if obj == null:
 		return
+	_check(obj.mesh_ray_enabled.get(obj.mesh_path.to_lower()) == true
+			and obj.mesh_ray_enabled.get(obj.sub_mesh_paths[0].to_lower()) == false,
+		"the trunk blocks camera rays and the leaf mesh does not")
 	_check(obj.object_type == BsrReader.TYPE_NATURE,
 		"r625: the section table chains with the per-mesh word, so the header is trusted -- type 4 (got %d)" % obj.object_type)
 	_check(obj.mesh_path == "prim\\mesh\\tre_synth_brn.bms" and obj.sub_mesh_paths.size() == 1

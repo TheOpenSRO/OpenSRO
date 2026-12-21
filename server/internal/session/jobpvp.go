@@ -744,7 +744,11 @@ func handlePvPAttack(ctx context.Context, sess *gateway.Session, d combatDeps, c
 		return refuse(pvpRefusalText(code))
 	}
 	// The ammunition (round 838, ammo.go): Tick_Attack's phase 0 gate.
-	base, _ := baseAttackOf(ctx, characterID, d.eq, d.items)
+	base, refusal := baseAttackOf(ctx, characterID, d.eq, d.items)
+	if refusal != "" {
+		pvpKeepUp.cancel(characterID)
+		return refuse(refusal)
+	}
 	if base != nil {
 		if r := ammoRefusal(ctx, d.chars, d.eq, d.items, characterID, base); r != "" {
 			pvpKeepUp.cancel(characterID)
@@ -862,14 +866,21 @@ func (k *pvpKeep) armSwing(sess *gateway.Session, d combatDeps, characterID int6
 			return 0, false
 		}
 		t, ok := resolvePvPTarget(d.hub, attacker, kind, id)
-		if !ok || !original.sameObject(t) || !canFocus(characterID, t.cos == nil, t.char, time.Now()) || t.downRefuses(nil) || (pending == nil && !pvpInReach(ctx, d, attacker, t, 0)) {
+		if !ok || !original.sameObject(t) || !canFocus(characterID, t.cos == nil, t.char, time.Now()) || t.downRefuses(nil) {
 			return 0, false
 		}
 		if pvpRefusal(ctx, d, attacker, t) != 0 || (!direct && playerAttackCode(ctx, d, attacker, t, false) != 0) {
 			return 0, false
 		}
-		base, _ := baseAttackOf(ctx, characterID, d.eq, d.items)
-		if run.stopped() || (pending != nil && !pending.valid(base, attacker, t.owner.Arrival, pvpTargetPos(t, time.Now()))) {
+		base, refusal := baseAttackOf(ctx, characterID, d.eq, d.items)
+		if run.stopped() {
+			return 0, false
+		}
+		if refusal != "" {
+			_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusal, MonsterID: id, TargetType: kind, HasTargetType: true}).Encode()})
+			return 0, false
+		}
+		if (pending == nil && !pvpInReach(ctx, d, attacker, t, 0)) || (pending != nil && !pending.valid(base, attacker, t.owner.Arrival, pvpTargetPos(t, time.Now()))) {
 			return 0, false
 		}
 		if base != nil {
@@ -899,7 +910,7 @@ func (k *pvpKeep) armSwing(sess *gateway.Session, d combatDeps, characterID int6
 
 // swingDelay is the base attack's re-use delay (1 s without a row).
 func swingDelay(ctx context.Context, characterID int64, d combatDeps) time.Duration {
-	if ref, ok := baseAttackOf(ctx, characterID, d.eq, d.items); ok && ref.ReuseDelayMs > 0 {
+	if ref, _ := baseAttackOf(ctx, characterID, d.eq, d.items); ref != nil && ref.ReuseDelayMs > 0 {
 		return skillReuse(ref)
 	}
 	return time.Second

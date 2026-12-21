@@ -245,8 +245,7 @@ func weaponRanges(ctx context.Context, characterID int64, str, intel int, eq equ
 		if e.Slot != equipment.SlotWeapon {
 			continue
 		}
-		// A broken weapon swings bare-fisted (attackerDamageOf); the panel
-		// shows that too (round 769's review F7).
+		// A broken weapon contributes no weapon stats to the panel.
 		if durability.IsBroken(e.Durability) {
 			break
 		}

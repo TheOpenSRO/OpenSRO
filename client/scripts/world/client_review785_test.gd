@@ -67,6 +67,7 @@ func _initialize() -> void:
 			_test_late_knock(world)
 			_test_result_routing(world)
 			_test_quick_casts(world)
+			_test_broken_basic(world)
 			_test_plain_start(world)
 			_test_pvp_basic(world)
 			_test_act_shoots_own(world)
@@ -840,6 +841,25 @@ func _test_quick_casts(world: Node) -> void:
 	_net.get("_attacks_in_flight").clear()
 	world.get("_monster_bodies").erase(610)
 	mob.free()
+
+func _test_broken_basic(world: Node) -> void:
+	var saved: Array = _net.get("last_equipment_durabilities")
+	var gear: Dictionary = world.get("_player_equipped_last")
+	var old := gear.duplicate()
+	var slot := EquipmentNet.SLOT_WEAPON
+	gear[slot] = 10000
+	for current in [-1, 1, 0]:
+		_net.set("last_equipment_durabilities", [{"slot": slot, "current": current}])
+		_check(world.call("_weapon_broken") == (current == 0), "weapon serviceability at %d" % current)
+	world.call("_attack_monster", 711)
+	_check(world.get("_pending_attack").is_empty() and not _net.call("awaiting_attack", 0, 711, SkillNet.TARGET_ENTITY)
+			and not world.get("_log_tail").is_empty() and world.get("_log_tail")[-1].contains("broken"),
+		"broken weapon warns before an approach or attack request")
+	_check(gear.get(slot) == 10000, "a refused swing leaves the weapon visible")
+	gear.erase(slot)
+	_check(not world.call("_weapon_broken"), "an empty slot permits punching")
+	gear.assign(old)
+	_net.set("last_equipment_durabilities", saved)
 
 func _test_plain_start(world: Node) -> void:
 	var player: Node3D = world.get("player")

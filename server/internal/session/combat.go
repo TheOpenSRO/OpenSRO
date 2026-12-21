@@ -1251,7 +1251,11 @@ func combatHandler(
 			// The ammunition (round 838, ammo.go): a bow's or a crossbow's
 			// base attack carries `cnsm`, and Tick_Attack's phase 0 tests it
 			// (mask 0x64) before the reach.
-			base, _ := baseAttackOf(ctx, characterID, eq, items)
+			base, refusal := baseAttackOf(ctx, characterID, eq, items)
+			if refusal != "" {
+				keepUp.Cancel(characterID)
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusal, MonsterID: req.TargetMonsterID}).Encode()})
+			}
 			if base != nil {
 				if refusal := ammoRefusal(ctx, chars, eq, items, characterID, base); refusal != "" {
 					keepUp.Cancel(characterID)
@@ -1680,7 +1684,7 @@ func attackerDamageRoll(ctx context.Context, characterID int64, str, intel int, 
 			continue
 		}
 		if durability.IsBroken(e.Durability) {
-			// A broken weapon carries none of its attack; you swing bare-fisted.
+			// An allowed skill gets no attack contribution from a broken weapon.
 			return float64(r.unarmed()), nil
 		}
 		item, err := items.GetItem(ctx, e.ItemID)

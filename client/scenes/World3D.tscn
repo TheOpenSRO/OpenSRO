@@ -74,7 +74,7 @@ position = Vector3(0, 14.34, 0)
 rotation_degrees = Vector3(-42, 180, 0)
 spring_length = 45.0
 margin = 5.0
-collision_mask = 1
+collision_mask = 1032
 shape = SubResource("SphereShape3D_cameraarm")
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraArm"]

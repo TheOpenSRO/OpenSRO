@@ -33,6 +33,9 @@ class_name ObjectLoader
 static var missing_count := 0
 static var missing_recent: Array[String] = []
 const MISSING_RECENT_KEPT := 12
+## Layer 11 augments the ordinary scenery layer for pieces that stop
+## CameraArm. Its mask also includes terrain (layer 4).
+const CAMERA_BLOCKER_LAYER := 1 << 10
 ## Guards the static state (missing_count/missing_recent, _mod_shaders): the
 ## scenery prepare and, since round 661, the monster templates run loader
 ## functions on WorkerThreadPool tasks beside the main thread (round 661's
@@ -245,7 +248,8 @@ static func _prepare_node(archive: Pk2Reader, path: String, known: Dictionary, p
 			continue
 
 		var arrays := BmsReader.to_arrays(mesh)
-		var piece := {"name": mesh.mesh_name, "arrays": arrays, "faces": _piece_faces(arrays), "material": null}
+		var piece := {"name": mesh.mesh_name, "arrays": arrays, "faces": _piece_faces(arrays), "material": null,
+			"camera_blocker": obj.mesh_ray_enabled.get(mesh_paths[i].to_lower(), true)}
 		# Round 774: a light-mapped piece (BmsReader.lightmap_path, READ) --
 		# its second texture coordinates and its light map, decoded here.
 		_prepare_lightmap(archive, bms_data, mesh, piece, known, prepared)
@@ -372,6 +376,8 @@ static func _commit_node(node: Dictionary, texture_cache: Dictionary) -> Node3D:
 		# object's own navigation mesh is not used instead.
 		if array_mesh.get_surface_count() > 0:
 			var body := StaticBody3D.new()
+			if piece.get("camera_blocker", true):
+				body.collision_layer |= CAMERA_BLOCKER_LAYER
 			var shape := CollisionShape3D.new()
 			shape.shape = _trimesh_shape(piece["faces"], array_mesh)
 			body.add_child(shape)

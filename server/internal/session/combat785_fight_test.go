@@ -31,6 +31,12 @@ type fightConn struct {
 
 func startFight(t *testing.T, ref itemsAndSkills, monsters *combat.Hub) *fightConn {
 	t.Helper()
+	eq := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: 50}}}
+	return startEquippedFight(t, ref, monsters, eq, inventory.NewMemStore(ref))
+}
+
+func startEquippedFight(t *testing.T, ref itemsAndSkills, monsters *combat.Hub, eq equipment.Store, inv inventory.Store) *fightConn {
+	t.Helper()
 	ctx := context.Background()
 	accounts := account.NewMemStore()
 	accounts.Add("alice", "hunter2")
@@ -39,12 +45,11 @@ func startFight(t *testing.T, ref itemsAndSkills, monsters *combat.Hub) *fightCo
 	if err != nil {
 		t.Fatalf("creating character: %v", err)
 	}
-	eq := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: 50}}}
 	hub := world.NewHub()
 	handle := gateway.Chain(
 		LoginHandler(accounts),
 		WorldHandler(chars, eq, hub),
-		CombatHandler(chars, eq, ref, hub, monsters, quest.NewMemStore(), inventory.NewMemStore(ref), skill.NewMemStore(), nil, nil, nil),
+		CombatHandler(chars, eq, ref, hub, monsters, quest.NewMemStore(), inv, skill.NewMemStore(), nil, nil, nil),
 	)
 	addr, cleanup := startTestServer(t, handle)
 	t.Cleanup(cleanup)
