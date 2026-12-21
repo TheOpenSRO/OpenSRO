@@ -74,10 +74,9 @@ func TestSwingWaitIsTheBaseSkillsReuseDelay(t *testing.T) {
 		t.Error("bare-handed: SKILL_PUNCH_01's 1500 ms")
 	}
 
-	// A broken sword swings bare-handed, on the punch's delay.
 	broken := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: durability.Broken}}}
-	if !ready(ctx, 3, broken, ref, skills, t0) || ready(ctx, 3, broken, ref, skills, t0.Add(1400*time.Millisecond)) {
-		t.Error("a broken weapon uses the bare hand's delay")
+	if row, why := baseAttackOf(ctx, 3, broken, ref); row != nil || why != refusedBrokenWeapon {
+		t.Errorf("broken sword selected a cooldown row %v, refusal %q", row, why)
 	}
 
 	// An item store without skill lookup (the tests' stubCombatItems) gates nothing.

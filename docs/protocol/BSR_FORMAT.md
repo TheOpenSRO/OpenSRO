@@ -256,6 +256,16 @@ ray test `FUN_00bd3c50` (a mesh is tested only when its word is non-zero; reache
 flag bit 0 when any mesh's word is 0). So it marks the meshes that take ray hits, and Load's
 `param_1[0xc4] = 1` means "has pickable meshes". A tree sways through its skeleton, as below.
 
+**Camera collision (round 1014).** READ. The constructor stores 1 at
+mesh +0x1f8 (`0xc1b697`). A file without the optional word keeps that default.
+The camera ray (`0x78def0`) tests scenery through `SWorld::vslot_030`.
+MEASURED. Both words on `tre_maple03` are zero. The trunk can pass between
+the viewer and the player without pulling the eye forward. Other trees
+have mixed flags. OpenSRO keeps every piece on the ordinary scenery layer
+and adds layer 11 only for a camera blocker. The camera also tests layer 4
+for terrain. A repeated mesh path shares one collider and blocks if any of
+its entries allows a hit. The fallback path scan keeps the default.
+
 ### How a map object animates (round 645, READ from sro_client.exe)
 
 A map object animates exactly as a character does, and only through its `.bsr`'s skeleton and

@@ -54,11 +54,10 @@ func TestPlainSwingIsTheBaseSkillsAtt(t *testing.T) {
 		t.Errorf("staff swing = %+v; want magical, 180%%, one hit (SKILL_EU_STAFF_BASE_01)", st)
 	}
 
-	// A broken weapon swings bare-handed: SKILL_PUNCH_01's 150%.
-	if got, want := plainSwingOf(ctx, 1, broken, ref), (plainSwing{percent: 150, hits: 1, atk: 5}); got != want {
-		t.Errorf("broken sword swing = %+v; want %+v (SKILL_PUNCH_01)", got, want)
+	// Only an empty slot selects the bare hand row.
+	if row, why := baseAttackOf(ctx, 1, broken, stubCombatItems{}); row != nil || why != refusedBrokenWeapon {
+		t.Errorf("missing skill catalog bypassed the broken weapon check: %v, %q", row, why)
 	}
-	// So does an empty hand.
 	if got := plainSwingOf(ctx, 1, fixedEquipment{}, ref); got.percent != 150 {
 		t.Errorf("bare-handed swing = %+v; want SKILL_PUNCH_01's 150%%", got)
 	}

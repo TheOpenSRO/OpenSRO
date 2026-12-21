@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"testing"
 	"time"
@@ -99,6 +100,55 @@ func TestLogoutRefusedInBattle(t *testing.T) {
 	if loggingOut(f.ariaID) {
 		t.Fatal("a refused request started a count")
 	}
+}
+
+// Exercise both system-menu requests and the actual gate. Only a completed
+// arrival clears the lock. The other player and the next fight are independent.
+func TestTeleportEndsBattleForLogout(t *testing.T) {
+	rig := newTeleportRig(t, teleportRigOpts{network: teleportFixture(t), level: 30, gold: 10000, observer: true})
+	withSettings(t, func(s *settings.Settings) { s.LogoutSeconds = 50 })
+	id, other := rig.players["Aria"].charID, rig.players["Bram"].charID
+	for _, who := range []int64{id, other} {
+		markBattle(rig.hub, who, time.Now())
+		t.Cleanup(func() { forgetBattle(who) })
+	}
+	battleTold.Store(id, struct{}{})
+	request := func(mode byte, want []byte) {
+		t.Helper()
+		got := rig.roundTrip("Aria", proto.OpLogoutRequest, []byte{mode})
+		if got.Opcode != proto.OpLogoutResponse || !bytes.Equal(got.Data, want) {
+			t.Fatalf("mode %d: got %#x %x, want %x", mode, got.Opcode, got.Data, want)
+		}
+	}
+	if res := rig.use(1, 65535); res.OK {
+		t.Fatal("invalid gate succeeded")
+	}
+	request(LogoutModeExit, encodeLogoutRefused(LogoutErrBattle))
+	if res := rig.use(1, 2); !res.OK {
+		t.Fatalf("gate refused: %+v", res)
+	}
+	rig.arrival()
+	if inBattle(id, time.Now()) || !inBattle(other, time.Now()) {
+		t.Fatal("arrival must clear only the traveler's combat state")
+	}
+	e, ok := rig.hub.EntityByCharacterID(id)
+	if !ok {
+		t.Fatal("traveler missing after warp")
+	}
+	if code, why := capeRefusalCode(context.Background(), e, 1, time.Now()); code != 0 {
+		t.Fatalf("cape change after landing: %s (%#x)", why, code)
+	}
+	if _, ok := battleTold.Load(id); ok {
+		t.Fatal("the next battle would have no start notification")
+	}
+	for _, mode := range []byte{LogoutModeExit, LogoutModeRestart} {
+		request(mode, EncodeLogoutStarted(50, mode))
+		if got := rig.roundTrip("Aria", OpLogoutCancel, nil); got.Opcode != OpLogoutCancelResponse || !bytes.Equal(got.Data, []byte{1}) {
+			t.Fatalf("cancel: %+v", got)
+		}
+	}
+	markBattle(rig.hub, id, time.Now())
+	request(LogoutModeRestart, encodeLogoutRefused(LogoutErrBattle))
 }
 
 // TestLogoutCancelsAnExchange: the count's start ends a running exchange

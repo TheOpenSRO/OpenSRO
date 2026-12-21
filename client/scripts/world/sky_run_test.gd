@@ -219,7 +219,10 @@ func _test_clicks(world: Node) -> void:
 	world.set("_has_move_target", true)
 	world.set("_move_heading_run", true)
 	player.velocity = Vector3(50.0, 0.0, 0.0)
+	world.set("_last_combat_time", world.get("_player_anim_time"))
 	world.call("_end_move_order_for_arrival")
+	_check(_num(world, "_player_anim_time") - _num(world, "_last_combat_time") >= 5.0,
+		"an arrival leaves the old battle stance behind")
 	var zsrc := (load("res://scripts/World3D.gd") as GDScript).source_code
 	var zbody := zsrc.substr(zsrc.find("func _on_change_zone_result"), 2500)
 	_check(not bool(world.get("_has_move_target")) and not _flag(world, "_move_heading_run") and player.velocity.x == 0.0

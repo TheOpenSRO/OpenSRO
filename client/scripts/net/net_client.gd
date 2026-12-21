@@ -3254,7 +3254,9 @@ func _dispatch(p: Packet) -> void:
 				body_modes.clear()
 				linked_berserk.clear()
 				own_body_mode = 0
-				# Round 898: a warp is a new world object; no cape (MEASURED).
+				# The new arrival has neither the old combat lock nor its cape.
+				# Keep the independent PvP status and PK counters.
+				own_battle_state = 0
 				_forget_own_cape()
 				# And its players, as spawns (round 737).
 				_start_user_view(zone_result.frame)

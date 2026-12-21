@@ -173,6 +173,15 @@ does `CastingTime += PreparingTime`, parses each row's params, links chain
 skills (`+0x5a4`/`+0x5a8`) and level neighbours within a group
 (`+0x59c`/`+0x5a0`), and keeps the `MOB_AUTOMOB` row at `0xc82628`.
 
+**Broken weapons (round 1014).** MEASURED. With a crossbow equipped and
+bolts available, a basic attack at 1/47 durability fires normally. At 0/47
+the weapon stays visible and both a double click and Auto Attack produce
+`UIIT_SKILL_USE_FAIL_BROKEN_WEAPON` (0x300f). Unequipping it permits the
+punch. The default skill lookup alone cannot establish whether an attack
+may start. OpenSRO checks slot 6 before starting an approach, and the
+server checks at selection and on every repeat and timed release. Skills
+retain their own equipment requirements.
+
 ## The damage of a plain swing
 
 A plain swing is not a skill-less blow. It is a cast of the default attack row
@@ -256,6 +265,14 @@ cape cannot start a murder. An independent PlayerStruck tells the
 caster and victim about the hit. The server sends both clients the
 link's SkillCast start and act under a new cast ID. Only the head
 receives an AttackResult.
+
+**Instant attacks (round 1015).** OpenSRO records the next deadline at
+the same time it reserves the swing. Both the first click and later
+repeats count work such as writing the reservation and resolving damage
+toward the interval. This matches the existing timing of attacks with a
+windup. A late callback still goes through the minimum tick and the full
+cooldown check. Each new swing gets a fresh deadline, so a stall cannot
+produce a burst of catch-up hits.
 
 The cooldown starts when the skill is accepted. Frostbite doubles its
 active interval and Slow adds a quarter to it. Frostbite takes precedence.

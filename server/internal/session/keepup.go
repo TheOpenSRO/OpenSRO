@@ -180,27 +180,44 @@ func clampDelay(d time.Duration) time.Duration {
 	return d
 }
 
-// baseAttackOf is the weapon-in-hand's plain attack: its skilldata row, via
-// combat.BaseAttackCode on the equipped, unbroken weapon's TypeID4 (bare
-// hand otherwise), the way SkillGlobal's default-attack table resolves it.
-// Nothing when the reference store cannot look skills up.
-func baseAttackOf(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) (*refdata.Skill, bool) {
-	skillRef, ok := items.(SkillRefStore)
-	if !ok {
-		return nil, false
+const refusedBrokenWeapon = "UIIT_SKILL_USE_FAIL_BROKEN_WEAPON"
+
+// A broken weapon is still in slot 6. Refuse before range and ammunition
+// checks, including on repeats and when a timed attack is about to land.
+func basicWeapon(ctx context.Context, characterID int64, eq equipment.Store) (int64, string) {
+	if eq == nil {
+		return 0, ""
 	}
-	typeID4 := combat.BareHandTypeID4
-	if equipped, err := eq.Get(ctx, characterID); err == nil {
-		for _, e := range equipped {
-			if e.Slot != equipment.SlotWeapon || durability.IsBroken(e.Durability) {
-				continue
+	worn, err := eq.Get(ctx, characterID)
+	if err != nil {
+		return 0, "equipment lookup failed"
+	}
+	for _, e := range worn {
+		if e.Slot == equipment.SlotWeapon {
+			if durability.IsBroken(e.Durability) {
+				return 0, refusedBrokenWeapon
 			}
-			if item, err := items.GetItem(ctx, e.ItemID); err == nil && item != nil && item.TypeID4 > 0 {
-				typeID4 = item.TypeID4
-			}
+			return e.ItemID, ""
 		}
 	}
-	return resolveBaseAttack(ctx, skillRef, typeID4)
+	return 0, ""
+}
+
+// A nil row without a refusal permits the legacy untimed attack.
+func baseAttackOf(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) (*refdata.Skill, string) {
+	weapon, refusal := basicWeapon(ctx, characterID, eq)
+	skillRef, ok := items.(SkillRefStore)
+	if refusal != "" || !ok {
+		return nil, refusal
+	}
+	typeID4 := combat.BareHandTypeID4
+	if weapon != 0 {
+		if item, err := items.GetItem(ctx, weapon); err == nil && item != nil && item.TypeID4 > 0 {
+			typeID4 = item.TypeID4
+		}
+	}
+	row, _ := resolveBaseAttack(ctx, skillRef, typeID4)
+	return row, ""
 }
 
 func resolveBaseAttack(ctx context.Context, store SkillRefStore, typeID4 int) (*refdata.Skill, bool) {
@@ -413,8 +430,8 @@ func armKeepUp(
 	first time.Duration,
 ) {
 	ctx := context.Background()
-	base, ok := baseAttackOf(ctx, characterID, deps.eq, deps.items)
-	if !ok || base.ReuseDelayMs <= 0 {
+	base, _ := baseAttackOf(ctx, characterID, deps.eq, deps.items)
+	if base == nil || base.ReuseDelayMs <= 0 {
 		return
 	}
 	if first <= 0 {
@@ -423,7 +440,7 @@ func armKeepUp(
 	armMonsterSwing(sess, deps, characterID, target, first, nil)
 }
 
-func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target int64, first time.Duration, pending *swingWindup) {
+func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target int64, first time.Duration, pending *swingReservation) {
 	ctx := context.Background()
 	first, cast := beginSwingCast(sess, deps, characterID, target, first, pending)
 	keepUp.armRun(characterID, target, first, cast, func(run *autoRun) (time.Duration, bool) {
@@ -435,6 +452,16 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 		// at the kill, and this closes the window of a repeat already due.
 		attacker, ok := deps.hub.EntityBySession(sess.ID())
 		if !ok || attacker.CharacterID != characterID || attacker.Zone != m.Zone || attacker.Life == world.LifeDead || scrollHolds(sess) || attackerUntouchable(deps.hub, characterID) {
+			return 0, false
+		}
+		// Check before reach. A weapon breaking also removes its range,
+		// and a "too far" reply would send the player walking into melee.
+		base, refusal := baseAttackOf(ctx, characterID, deps.eq, deps.items)
+		if run.stopped() {
+			return 0, false
+		}
+		if refusal != "" {
+			_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusal, MonsterID: target}).Encode()})
 			return 0, false
 		}
 		if pending == nil && !keepUpInReach(attacker.Pos, m, statusFX.playerRange(characterID, float64(equippedWeaponRange(ctx, characterID, deps.eq, deps.items)))) {
@@ -455,8 +482,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 			return 0, false
 		}
 		// A weapon swap changes the timer and ammunition as well as the damage.
-		base, ok := baseAttackOf(ctx, characterID, deps.eq, deps.items)
-		if run.stopped() || !ok || (pending == nil && base.ReuseDelayMs <= 0) || !statusFX.characterCanAct(characterID) || playerKnockedDown(characterID, time.Now()) {
+		if run.stopped() || base == nil || (pending == nil && base.ReuseDelayMs <= 0) || !statusFX.characterCanAct(characterID) || playerKnockedDown(characterID, time.Now()) {
 			return 0, false
 		}
 		if pending != nil && (!pending.valid(base, attacker, 0, world.Position{X: m.X, Y: m.Y, Z: m.Z}) || jobs.MonsterAttackCode(jobStateNow(ctx, characterID), jobMobKind(m.CodeName)) != 0) {
@@ -491,12 +517,9 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 		if m, ok := deps.monsters.Get(target); !ok || m.HP <= 0 {
 			return 0, false
 		}
-		if pending != nil {
-			next := time.Until(pending.next)
-			pending = nil
-			return next, base.ReuseDelayMs > 0
-		}
-		return skillReuse(base), true
+		next := time.Until(pending.next)
+		pending = nil
+		return next, base.ReuseDelayMs > 0
 	})
 }
 

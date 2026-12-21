@@ -167,6 +167,35 @@ gives observers their sole outcome.
 - Instant swings still send START and ACT together to observers only.
   A missing base row produces no cast announcement.
 
+### Basic attacks on players (round 1013)
+
+Bit 4 (`0x10`, `MonsterListFlagPvPSwing`) in the optional `OpMonsterList`
+request byte opts each session into player-targeted basic attack animations. The bit
+is independent of the monster swing capability. The acting player,
+the opponent and nearby viewers can run different client versions.
+
+* The first accepted windup and each repeat use a fresh cast ID.
+  START names the weapon's base skill and a character target. A wait
+  for cooldown expiry alone sends nothing.
+* The attacker gets the ordinary `OpPlayerStruck` and `OpAttackResult`.
+  Skill ID zero on the result settles the basic attack. Match the target
+  kind as well as the numeric ID, since a monster can have the same ID.
+* A viewer who got START and still holds the attacker receives
+  `OpPlayerStruck` with the skill contact bit (64) followed by ACT
+  in one send. Only the victim gets the experience loss suffix.
+  ACT carries the primary hits. Secondary outcomes keep their own
+  notifications. A legacy viewer or one who missed START gets the
+  standalone strike and plays the previous generic swing.
+* CANCEL ends just the matching windup and carries no target. A viewer
+  who loses sight of the opponent but still holds the actor gets CANCEL
+  instead of the hidden target's hits. A new world arrival cannot
+  inherit an old session's ACT.
+
+For an instant basic attack, a viewer gets START, the paired summary and
+ACT together at release. The attacker gets START and the attack result
+together after the usual summary. No additional timer or cooldown runs.
+Pet targets and attacks without a base skill retain their existing messages.
+
 ## Ghost Walk, Teleport and Sprint: the caster's move
 
 READ, `FUN_005862e0` (asm 0x5862e0..0x5866ea), called from both context builders as

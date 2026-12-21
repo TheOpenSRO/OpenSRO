@@ -130,6 +130,8 @@ func TestRound779ReturnScrollCast(t *testing.T) {
 // stays spent.
 func TestRound779CancelEndsTheCast(t *testing.T) {
 	rig := newScrollRig(t, 60)
+	markBattle(rig.hub, rig.charID, time.Now())
+	t.Cleanup(func() { forgetBattle(rig.charID) })
 	if res := rig.use(fixtureReverseScroll, ReverseOptionMap, 24); res.Error != "" {
 		t.Fatalf("use refused: %+v", res)
 	}
@@ -150,6 +152,9 @@ func TestRound779CancelEndsTheCast(t *testing.T) {
 	}
 	rig.fire()
 	rig.noArrival()
+	if !inBattle(rig.charID, time.Now()) {
+		t.Fatal("cancelling a scroll cleared combat without a warp")
+	}
 	if _, n := rig.slot(fixtureReverseScroll); n != 4 {
 		t.Fatalf("%d scrolls after the cancel, want 4 (spent at the use)", n)
 	}

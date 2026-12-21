@@ -519,7 +519,13 @@ func TestRound786EveryTeleportPathIsHeld(t *testing.T) {
 			guardOn(t, time.Hour, 0)
 			rig := newArrivalRig(t)
 			rig.bothIn()
+			id := rig.ids["Aria"]
+			markBattle(rig.hub, id, time.Now())
+			t.Cleanup(func() { forgetBattle(id) })
 			c.run(rig)
+			if inBattle(id, time.Now()) {
+				t.Fatalf("%s: still in combat after the warp", c.via)
+			}
 			if !heldInHub(rig.hub, rig.ids["Aria"]) {
 				t.Fatalf("%s: Aria not held after the arrival", c.via)
 			}

@@ -294,6 +294,10 @@ class ParsedObject:
 			p = material_by_word.get(0, "")
 		return p if p != "" else material_path
 	var sub_mesh_paths: Array[String] = []
+	## CPrimMesh +0x1f8 starts at 1 (0xc1b697). Slot 4 reads an override
+	## when OFF_FLAGS bit 0 is set. The object ray skips zero (0xbd3c50).
+	## Keys match the loader's case-insensitive merging of duplicate paths.
+	var mesh_ray_enabled: Dictionary = {}
 	var has_bounds: bool = false
 	var bounds_min: Vector3
 	var bounds_max: Vector3
@@ -629,6 +633,7 @@ static func _parse(data: PackedByteArray) -> ParsedObject:
 			built.material_by_word = material_words(data, _le_u32(data, OFF_PTR_MATERIAL))
 			var meshes: Array = sections["meshes"]
 			built.mesh_path = meshes[0]
+			built.mesh_ray_enabled = sections["mesh_ray_enabled"]
 			for i in range(1, meshes.size()):
 				built.sub_mesh_paths.append(meshes[i])
 			for path in sections["animations"]:
@@ -867,6 +872,7 @@ static func parse_sections(data: PackedByteArray):
 	return {
 		"materials": materials[0],
 		"meshes": meshes[0],
+		"mesh_ray_enabled": meshes[2],
 		"animations": animations,
 		"skeletons": skeletons,
 		"attach_bones": attach_bones,
@@ -1608,6 +1614,7 @@ static func _parse_character(data: PackedByteArray, name: String) -> ParsedObjec
 	obj.material_path = materials[0][0]
 	var mesh_paths: Array = meshes[0]
 	obj.mesh_path = mesh_paths[0]
+	obj.mesh_ray_enabled = meshes[2]
 	for i in range(1, mesh_paths.size()):
 		obj.sub_mesh_paths.append(mesh_paths[i])
 
@@ -1682,11 +1689,6 @@ static func _read_skeleton_list(data: PackedByteArray, off: int):
 		bones.append(bone)
 	return [paths, bones, off]
 
-## Reads a count-prefixed list of length-prefixed path strings at off, each
-## entry preceded by lead_bytes of unread per-entry data. Every path must
-## end with suffix, which is what turns "these bytes parsed" into "these
-## bytes are the list the header promised". Returns [paths, end_offset], or
-## null if the list doesn't parse or a path fails the suffix check.
 ## Bytes that follow each mesh path in the mesh section: 4 when the header's
 ## flag word (OFF_FLAGS) has FLAG_MESH_EXTRA_WORD set, else 0.
 static func mesh_trail_bytes(data: PackedByteArray) -> int:
@@ -1694,6 +1696,8 @@ static func mesh_trail_bytes(data: PackedByteArray) -> int:
 		return 0
 	return 4 if (_le_u32(data, OFF_FLAGS) & FLAG_MESH_EXTRA_WORD) != 0 else 0
 
+## Returns [paths, end_offset, mesh_ray_enabled] or null for an invalid
+## list. Only mesh paths can carry the optional four-byte trailer.
 static func _read_string_list(
 	data: PackedByteArray, off: int, suffix: String, lead_bytes: int, trail_bytes: int = 0
 ):
@@ -1704,6 +1708,7 @@ static func _read_string_list(
 	if count <= 0 or count > 1000:
 		return null
 	var paths: Array[String] = []
+	var mesh_ray_enabled := {}
 	for _i in range(count):
 		off += lead_bytes
 		var result = _read_len_prefixed_string(data, off)
@@ -1716,7 +1721,11 @@ static func _read_string_list(
 		off = result[1] + trail_bytes
 		if off > data.size():
 			return null
-	return [paths, off]
+		if trail_bytes == 4:
+			var key := path.to_lower()
+			# One collider represents every instance of this path.
+			mesh_ray_enabled[key] = _le_u32(data, off - 4) != 0 or mesh_ray_enabled.get(key, false)
+	return [paths, off, mesh_ray_enabled]
 
 ## Looks for the next plausible length-prefixed path string starting at or
 ## after off whose content ends with suffix (case-insensitive -- real

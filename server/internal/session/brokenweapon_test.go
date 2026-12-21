@@ -183,3 +183,91 @@ func TestReqiBrokenWeaponSatisfiesNothing(t *testing.T) {
 		t.Error("all-of staff/buckler with a broken buckler: allowed, want refused")
 	}
 }
+
+// Exercise the wire path with ammunition present. The last working shot
+// breaks the crossbow. Its repeat must stop before trying melee range.
+func TestBrokenCrossbowBasic(t *testing.T) {
+	ctx := context.Background()
+	items := ammo838Items()
+	items[100] = &refdata.Item{ID: 100, TypeID1: 3, TypeID2: 1, TypeID3: combat.WeaponTypeIDCategory,
+		TypeID4: combat.WeaponEUCrossbow, MaxStack: 1, PhysAttackMax: 30, Range: 180}
+	id := combat.BaseAttackSkillFor(combat.WeaponEUCrossbow)
+	row := ammo838Rows()[ammo838Single]
+	row.ID, row.BasicCode = id, combat.BaseAttackCode(combat.WeaponEUCrossbow)
+	row.ParamWords = words(1, run("att", 5, 100, 10, 10, 100), run("cnsm", 4, 2, 1))
+	row.Activity, row.CastingTimeMs, row.ReuseDelayMs = 2, 80, 250
+	ref := itemsAndSkills{items: items, skills: map[int64]*refdata.Skill{id: row, 1: {ID: 1}}}
+	inv := inventory.NewMemStore(items)
+	eq := equipment.NewMemStore(inv)
+	monsters := combat.NewHub()
+	m := monsters.Spawn("jangan", "Dummy", 60, 0, 0, 100000, 0, 0, 0)
+	f := startEquippedFight(t, ref, monsters, eq, inv)
+	defer keepUp.Cancel(f.id)
+	wear := func(slot equipment.Slot, item int64, n int) {
+		t.Helper()
+		if err := inv.AddItem(ctx, f.id, item, n); err != nil {
+			t.Fatal(err)
+		}
+		if err := eq.Equip(ctx, f.id, slot, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wear(equipment.SlotWeapon, 100, 1)
+	wear(equipment.SlotShield, ammo838Bolt, 34)
+	set := func(n int) {
+		t.Helper()
+		if err := eq.SetDurability(ctx, f.id, equipment.SlotWeapon, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refused := func(hp, bolts int) {
+		t.Helper()
+		ar, _, sync := f.result()
+		if ar.Error != "UIIT_SKILL_USE_FAIL_BROKEN_WEAPON" || ar.MonsterID != m.ID || ar.MonsterDamage != 0 || sync != nil {
+			t.Fatalf("broken weapon reply %+v, resync %+v", ar, sync)
+		}
+		if cur, _ := monsters.Get(m.ID); cur.HP != hp {
+			t.Fatalf("HP %d, want %d", cur.HP, hp)
+		}
+		worn, err := eq.Get(ctx, f.id)
+		if err != nil || len(worn) != 2 || worn[0].ItemID != 100 || worn[0].Durability != 0 || worn[1].Count() != bolts {
+			t.Fatalf("expected broken crossbow and %d bolts, got %+v (%v)", bolts, worn, err)
+		}
+	}
+	set(0)
+	f.attack(m.ID)
+	refused(100000, 34)
+	set(1)
+	orig := wearRand
+	wearRand = alwaysHitRand{}
+	defer func() { wearRand = orig }()
+	f.attack(m.ID)
+	ar, _, _ := f.result()
+	if ar.Error != "" || ar.MonsterDamage <= 0 {
+		t.Fatalf("last working shot %+v", ar)
+	}
+	refused(100000-int(ar.MonsterDamage), 33)
+	if err := eq.Unequip(ctx, f.id, equipment.SlotWeapon); err != nil {
+		t.Fatal(err)
+	}
+	near := monsters.Spawn("jangan", "Nearby", 2, 0, 0, 100000, 0, 0, 0)
+	f.attack(near.ID)
+	if ar, _, _ := f.result(); ar.Error != "" || ar.MonsterDamage <= 0 || ar.MonsterID != near.ID {
+		t.Fatalf("empty hand %+v", ar)
+	}
+}
+
+func TestBrokenWeaponPvP(t *testing.T) {
+	w, e, d := setupPvPSwing(t)
+	d.eq = fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: 0}}}
+	if err := handlePvPAttack(context.Background(), e.Session, d, e.CharacterID, PvPTargetCharacter, w.bram.id); err != nil {
+		t.Fatal(err)
+	}
+	ar, err := DecodeAttackResult(w.aria.expect(t, OpAttackResult).Data)
+	if err != nil || ar.Error != refusedBrokenWeapon || ar.TargetType != TargetCharacter || ar.MonsterID != w.bram.id || ar.MonsterDamage != 0 {
+		t.Fatalf("broken PvP swing %+v (%v)", ar, err)
+	}
+	if _, ok := pvpKeepUp.Target(e.CharacterID); ok {
+		t.Fatal("broken weapon armed a repeat")
+	}
+}

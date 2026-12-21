@@ -7483,6 +7483,167 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-fifteenth round — attack timing and teleporting out of combat
+
+- [x] **Repeated hits.** Instant monster and PvP attacks now use the
+  [deadline set at acceptance](protocol/auto_command.md#how-opensro-handles-automatic-attacks).
+  The first swing and later repeats include the time spent recording
+  the swing and applying damage. The next attack still checks the
+  target, weapon, ammunition and cooldown. Timed shots already used
+  this clock.
+- [x] **Battle state.** The [arrival](protocol/arrival_guard.md#combat-state-on-arrival-round-1015)
+  clears the shared combat lock and its previous notification. This covers
+  Exit, Restart, cape changes, taking off a job suit and the other checks
+  of `inBattle`. Keep PK counters, PvP status, cooldowns and arrival
+  protection. The client drops its battle flag and five-second stance on
+  a successful zone result.
+
+**Timing.** MEASURED on an isolated OpenSRO server. In a test with a
+300 ms cooldown and 150 ms added to each cooldown write, repeated hits
+were about 451 ms apart before and 301 ms after. A switch to another
+monster already fired on time, but the next hit used to slip. The test
+checks both that target and the following repeat.
+
+With ten rapid clicks for each of the 15 weapon types, the same simulated
+write delay and the catalog timings, the median improvement for the 11
+instant attacks was 150 ms. The four timed attacks changed by at most
+1 ms. The harness waited up to four seconds for each packet to accommodate
+the two-second weapons. These are example gaps between the first two
+results, in milliseconds.
+
+| Attack | Before | After |
+|---|---:|---:|
+| Chinese sword | 1351 | 1200 |
+| Chinese bow | 991 | 840 |
+| European daggers | 1151 | 1000 |
+| Crossbow | 1334 | 1333 |
+
+With PostgreSQL storing cooldowns locally and no artificial delay, 11
+sword repeats at 1200 ms took 13.2124 and 13.2120 seconds before, 13.2060
+and 13.2033 seconds after. The benefit depends on processing time.
+The change does not shorten the configured interval or the first windup.
+
+**Verification.** The gate and return scroll tests reproduced the stale
+lock before the change. The gate test covers refusal, both logout modes,
+a cape change, a second player and a new blow. The scroll tests cover
+starting, cancelling and arriving. The arrival tests exercise the
+protected loading phase and the six-second protection separately.
+The client passed the network, arrival, logout, combat and stance tests.
+The local macOS build uses v0.1.773 with the branch's game changes.
+
+**Performance.** Forward+ at 1280×720 against 3d59299d, one 16,000-frame
+run per view and build. All views passed the performance gate.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.39 → 1.37 | 11668 → 9809 | 4429 → 3136 | 5 → 5 |
+| Dunhuang reeds | 1.20 → 1.19 | 8321 → 7712 | 1783 → 1837 | 2 → 2 |
+| Region crossing | 1.63 → 1.63 | 11001 → 11196 | 3164 → 3421 | 5 → 6 |
+
+## One-thousand-and-fourteenth round — broken weapons and camera collision
+
+- [x] **Basic attacks.** A broken weapon stays equipped and visible.
+  The client warns before walking into melee. The server refuses a swing
+  against monsters, players, companions and duel opponents. MEASURED with
+  a level 18 character and a +1 crossbow, the broken weapon remained
+  visible to both the wearer and an observer. The two durability values
+  were set between sessions. In the OpenSRO wire test, forcing wear on
+  the last working shot spent one of 34 bolts, stopped the repeat with
+  33 left and dealt no further damage. Emptying slot 6 allowed a punch.
+  See [default attacks](protocol/auto_command.md#the-default-attack-of-a-weapon).
+- [x] **Camera.** The reader skipped the optional mesh word after each
+  path. The camera now uses [the authored ray flag](protocol/BSR_FORMAT.md)
+  while movement and picking keep their previous collision masks. The
+  trunk can obscure the character. MEASURED with a fixed player in
+  Jangan, the left badge of the nameplate began at screen y=464 with
+  the tree clear and with its edge over the player.
+
+**Rendered check.** MEASURED in OpenSRO at 97/168, zoom 110, Forward+.
+With the camera at yaw 0, pitch −15°, the wall behind the maple now
+limits the eye uniformly through the middle of the sweep. Values are
+the eye distance in world units from the QA CAMERA log.
+
+| Local x, z | Yaw, pitch | Before | After |
+|---|---|---:|---:|
+| 160, 718 | 0°, −15° | 47.97 | 76.82 |
+| 164.335, 718 | 0°, −15° | 47.76 | 76.82 |
+| 168, 718 | 0°, −15° | 76.82 | 76.82 |
+| 164.335, 641.8 | 180°, −42° | 18.44 | 110.00 |
+| 164, 660 (wall) | 0°, −8° | 16.23 | 16.23 |
+| 164, 718 (ground) | 0°, +35° | 22.92 | 22.92 |
+
+**Continuous walk.** Starting at 148, 718 on heading 90°, yaw 0° and
+pitch −15°, we logged the camera distance at 89 matching positions.
+Only samples 13 through 24 changed by more than 0.01 units. The old
+camera moved in to 46.94 at the tree. The new camera stayed at 76.82
+for all 12 samples. The largest change between consecutive samples
+across the whole walk fell from 28.09 to 2.55 units.
+
+**Verification.** The Go build, vet, focused combat race tests and
+focused Godot tests passed. The full Go run failed only on
+`TestRound894AIWaitsOnADownedTarget`, which passed 15 consecutive
+isolated runs. The parallel Godot run passed 481 of 482 suites.
+`world/seated_spawn` then passed three isolated runs.
+
+**Performance.** Forward+ at 1280×720 against ce243e76, one 19,000-frame
+run per build and view before the duel warning text change. All frame
+times were within the gate's thresholds.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.32 → 1.28 | 9952 → 9354 | 3258 → 3031 | 5 → 4 |
+| Dunhuang reeds | 1.06 → 1.11 | 7158 → 7264 | 1648 → 1780 | 2 → 2 |
+| Region crossing | 1.58 → 1.48 | 13452 → 11612 | 5807 → 3780 | 5 → 5 |
+
+## One-thousand-and-thirteenth round — player basic attacks
+
+- [x] **Presentation.** OURS. The optional player swing capability uses
+  [the existing cast phases](protocol/skill_hit_block.md#basic-attacks-on-players-round-1013).
+  The caster keeps its own attack result. Viewers pair the strike
+  summary with the weapon's action. Late viewers and previous clients
+  retain standalone strikes. The first projectile of a released
+  single-hit attack can carry its contact past a replacement swing.
+- [x] **Rapid input.** MEASURED. Two rendered clients on an isolated
+  server with 90 ms added each way, a target selection followed by
+  ten attack clicks. The crossbow launched five arrows on each client
+  and the victim displayed the same five hits, totalling 537. Walking
+  cancelled the sixth preparation on both clients. The staff showed
+  three releases and a cancellation. The two wand users each landed
+  three attacks and cancelled the fourth. In the simultaneous melee
+  test the daggers landed four attacks (698 total) and the axes three
+  (1403 total). Each two-hit pair summed to the attacker's result.
+  No unmatched contacts or outstanding requests remained. These
+  were OpenSRO runs with scripted player clicks.
+- [x] **Weapon coverage.** MEASURED. An isolated OpenSRO test exercised
+  the first two attacks after ten requests with each of the 15 weapon
+  types, using the staging catalog's basic attack timings. No early
+  release. Across 26 European character models, the 78 crossbow clips
+  reached the first marker at 1402–1413 ms including blend, after the
+  1333 ms reuse interval. The clip survey also included 27 Chinese
+  character models. Two hair-only records were excluded.
+- [x] **Scorn.** The test now waits for each player's spawn before
+  checking the visibility-dependent focus ID. 100 consecutive passes.
+  The prior failure was intermittent and the old test also passed
+  80 isolated runs.
+
+**Verification.** All 111 Go packages with tests passed, plus vet and
+focused race tests. Of 482 Godot suites, 480 passed together. The bot
+bridge expected the old flag byte and passed with the updated expectation.
+The buff persistence test missed the dressing deadline under load and
+passed alone. Both passed in a serial check alongside combat and client
+review. Rendered clients logged resource cleanup diagnostics at exit.
+
+**Performance.** Forward+ at 1280×720 against c4f9f801, one 16,000-frame
+run per build and view on the final client. All metrics within the gate's
+thresholds. The earlier 40,000-frame pass before the projectile contact
+change also passed all three views.
+
+| View | Frame (ms) | Entry (ms) | Longest freeze (ms) | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Jangan | 1.29 → 1.28 | 9821 → 9830 | 3127 → 3488 | 4 → 5 |
+| Dunhuang reeds | 1.09 → 1.09 | 7190 → 7112 | 1667 → 1638 | 2 → 2 |
+| Region crossing | 1.52 → 1.49 | 10587 → 10474 | 3227 → 3165 | 5 → 5 |
+
 ## One-thousand-and-thirteenth round — a macOS build in the release, and its self-update
 
 The user asked for a native macOS client, then for it to be built by the release and to update

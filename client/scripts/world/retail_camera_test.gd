@@ -41,7 +41,9 @@ func _initialize() -> void:
 	if world != null:
 		await physics_frame
 		await physics_frame
+		var mask: int = world.get("camera_arm").collision_mask
 		_test_world(world)
+		await _test_scenery(world, mask)
 		world.queue_free()
 	if _failures == 0:
 		print("ALL PASS")
@@ -168,6 +170,38 @@ func _make_world() -> Node:
 func _steps(world: Node, n: int) -> void:
 	for i in n:
 		world.call("_follow_with_camera", TICK)
+
+## Layer 1 still picks the near leaf. The camera must see through it
+## to the wall behind it, including when the player moves past its edge.
+func _test_scenery(world: Node, mask: int) -> void:
+	var arm: SpringArm3D = world.get("camera_arm")
+	var cam: Camera3D = world.get("camera_3d")
+	var player: CharacterBody3D = world.get("player")
+	var pieces := []
+	for z in [20.0, 40.0]:
+		var half := 3.0 if z == 20.0 else 30.0
+		var faces := PackedVector3Array([Vector3(-half, 0, z), Vector3(half, 0, z), Vector3(0, 60, z)])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = faces
+		var piece := {"name": "piece", "arrays": arrays, "faces": faces, "material": null}
+		if z == 20.0:
+			piece["camera_blocker"] = false
+		pieces.append(piece)
+	var scenery := ObjectLoader._commit_node({"name": "test", "kind": "bsr", "pieces": pieces}, {})
+	world.add_child(scenery)
+	await physics_frame
+	await physics_frame
+	arm.collision_mask = mask
+	arm.rotation_degrees = Vector3.ZERO
+	arm.spring_length = 80.0
+	var q := PhysicsRayQueryParameters3D.create(Vector3(0, 15, 0), Vector3(0, 15, 80), 1, [player.get_rid()])
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
+	_check(not hit.is_empty() and _near(hit.position.z, 20), "ordinary rays still hit the near mesh")
+	for x in [-6.0, 0.0, 6.0]:
+		player.global_position = Vector3(x, 0, 0)
+		_steps(world, 2)
+		_check(_near(cam.position.z, 35.0, 0.02), "wall keeps the camera at 35 across scenery (x=%s, eye=%s)" % [x, cam.position.z])
 
 func _test_world(world: Node) -> void:
 	var player: CharacterBody3D = world.get("player")

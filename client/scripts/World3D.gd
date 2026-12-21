@@ -180,7 +180,7 @@ const NAVMESH_WALL_COLLISION_LAYER := 0b10000 # layer 5 only
 ##
 ## **Layer 5, the same bit the navmesh walls use**, because the player's
 ## body masks it (`collision_mask = 17` in World3D.tscn) and the camera arm
-## does not (`collision_mask = 1`). That is precisely what an NPC wants: it
+## does not (terrain and camera-blocking scenery only). That is precisely what an NPC wants: it
 ## stops you walking into it, and it does not shove the camera around every
 ## time you stand in a crowd of them. Putting them on the default layer 1
 ## instead would have made Jangan's square unusable to look at.
@@ -856,7 +856,7 @@ func _own_blow_shake(critical: bool) -> void:
 ##   RetailCamera.target_height of the distance (the collided one while the
 ##   ray cuts it short, as the original's +0x3f8);
 ## - a ray from 5 units out to the distance, on the arm's collision mask (the
-##   terrain and the objects; QA_FREE clears it), puts the camera 5 short of
+##   terrain and ObjectLoader.CAMERA_BLOCKER_LAYER; QA_FREE clears it), puts the camera 5 short of
 ##   what it hits;
 ## - the own model's fade follows the pitch (RetailCamera.Ramp).
 ## The arm's own spring is off (set where the pivot is made); this places the
@@ -2677,6 +2677,9 @@ func _try_initialize_pk2_ui() -> void:
 			# (round 786, ArrivalGuard.error_line).
 			# Round 802: a refusal the server names by its UIIT key (job
 			# PvP's, jobpvp.go pvpRefusalText) in the archive's words.
+			if result.error == BROKEN_WEAPON_KEY:
+				_show_broken_weapon()
+				return
 			var line := ArrivalGuard.error_line(result.error, _ui_text_table)
 			if result.error.begins_with("UIIT_"):
 				line = _resolve_any_text(result.error, result.error)
@@ -16138,6 +16141,9 @@ func _attack_pvp(kind: int, id: int, skill_id: int = 0, basic_code: String = "",
 	if _pvp_ground(kind, id) == null:
 		_log_system(SelfCast.INVALID_TARGET_TEXT)
 		return
+	if skill_id == 0 and _weapon_broken():
+		_show_broken_weapon()
+		return
 	var band := _pvp_band(kind, id, skill_id)
 	_pending_pvp = {"kind": kind, "id": id, "skill": skill_id, "code": basic_code, "retries": retries,
 		"stop": band.x, "reach": band.y}
@@ -16230,6 +16236,25 @@ func _is_pvp_reply(result: CombatNet.AttackResult) -> bool:
 		return JobPvpNet.is_cos_uid(result.monster_id)
 	return result.target_type == JobPvpNet.TARGET_CHARACTER
 
+## Settle a timed basic on the same decoration as the observer. The
+## result names skill 0, while START names the equipped weapon's base row.
+## A replaced decoration may still have a hit, but cannot take the body
+## or the target back from a later command.
+func _settle_pvp_basic(result: CombatNet.AttackResult) -> void:
+	var started := _plain_windup
+	_plain_windup = {}
+	_last_combat_time = _player_anim_time
+	if result.monster_died and int(_pvp_target.get("id", -1)) == result.monster_id and int(_pvp_target.get("skill", 0)) == 0:
+		_pvp_target = {}
+	_bind_action_contacts(_own_id(), result.hits)
+	var contact := _pvp_result_hit.bind(result.hits)
+	if is_same(started, _deco_on(player)):
+		started["swing_released"] = true
+		if _release_windup(int(started["skill"]), result.hits.hit_count, contact):
+			return
+	for h in result.hits.hit_count:
+		contact.call(h)
+
 ## This player's PvP attack answered: a refusal (the general listener says
 ## why) ends it, or walks again once more for "too far away"; a blow plays
 ## the swing, faces the target, and draws its number and the target's
@@ -16237,6 +16262,10 @@ func _is_pvp_reply(result: CombatNet.AttackResult) -> bool:
 func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 	var t := _pvp_target
 	if result.hits != null and result.hits.has_skill_id():
+		if result.error == "" and result.hits.skill_id == 0 and result.target_type == SkillNet.TARGET_CHARACTER \
+				and _matches_plain_windup(result.monster_id, SkillNet.TARGET_CHARACTER):
+			_settle_pvp_basic(result)
+			return
 		var requested := t if not t.is_empty() else _pvp_last
 		var different := result.monster_id != int(requested.get("id", -1))
 		var superseded := not t.is_empty() and int(t.get("skill", 0)) != result.hits.skill_id
@@ -16803,13 +16832,14 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		# A timed basic attack starts on both screens. Its ordinary
 		# result settles this clip without charging a quickslot or
 		# treating an automatic repeat as a new skill.
-		if sc.phase == SkillNet.CAST_START and sc.target_type == SkillNet.TARGET_ENTITY \
+		if sc.phase == SkillNet.CAST_START and sc.target_type in [SkillNet.TARGET_ENTITY, SkillNet.TARGET_CHARACTER] \
 				and SkillAudio.is_base_attack(sc.skill_id):
 			_face_cast_target(player, target, sc.skill_id)
 			_plain_windup = _start_deco(player, sc.skill_id, target, "own basic attack", {"hits": 0})
 			if not _plain_windup.is_empty():
 				_plain_windup["windup"] = sc.cast_id
 				_plain_windup["windup_target"] = sc.target_id
+				_plain_windup["target_kind"] = sc.target_type
 			return
 		# A second hotkey can be sent before the first start comes back.
 		# A direct windup belongs to its result, even after that second key.
@@ -16892,7 +16922,7 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		var holder: Dictionary = e["holder"]
 		holder["sc"] = sc
 		e.erase("windup")
-		if sc.target_type == SkillNet.TARGET_ENTITY and SkillAudio.is_base_attack(sc.skill_id):
+		if sc.target_type in [SkillNet.TARGET_ENTITY, SkillNet.TARGET_CHARACTER] and SkillAudio.is_base_attack(sc.skill_id):
 			e["swing_released"] = true
 		var n_hits := sc.hits.hit_count if sc.hits != null else 0
 		e["hits"] = maxi(int(e["hits"]), n_hits)
@@ -16926,8 +16956,11 @@ func _face_cast_target(body: Node3D, target: Node3D, skill: int) -> void:
 ## order replaced it. Retain the chosen clip and clock until settlement.
 var _plain_windup: Dictionary = {}
 
+func _matches_plain_windup(target: int, kind: int) -> bool:
+	return not _plain_windup.is_empty() and int(_plain_windup["windup_target"]) == target and int(_plain_windup["target_kind"]) == kind
+
 func _take_plain_windup(monster: int) -> Dictionary:
-	if _plain_windup.is_empty() or int(_plain_windup["windup_target"]) != monster:
+	if not _matches_plain_windup(monster, SkillNet.TARGET_ENTITY):
 		return {}
 	var started := _plain_windup
 	_plain_windup = {}
@@ -17200,8 +17233,9 @@ func _shot_deco(caster: Node3D) -> void:
 
 ## MEASURED: the crossbow repeats at 1333 ms. Its first SHOT event
 ## including the blend can be later. Preserve that visual event on its
-## original clock if a new animation takes the body. The result already
-## owns all damage and reactions. No hit callback travels with this flight.
+## original clock if a new animation takes the body. PvE reactions use
+## their own timers. A paired PvP contact travels with the projectile,
+## so the end of the old decoration cannot land it before launch.
 func _keep_released_projectile(e: Dictionary) -> void:
 	if not e.get("swing_released", false):
 		return
@@ -17211,13 +17245,18 @@ func _keep_released_projectile(e: Dictionary) -> void:
 		return
 	var from_body = e["caster"]
 	var to_body = e["target"]
+	var arrive := Callable()
+	if int(e["hits"]) == 1 and int(e["hits_done"]) == 0 and (e["on_hit"] as Callable).is_valid():
+		e["hits_done"] = 1
+		arrive = _deco_land_hit.bind(e, 0)
 	_after(float(wait) / 1000.0, func() -> void:
-		if not is_instance_valid(from_body) or not is_instance_valid(to_body):
-			return
-		if not from_body.is_inside_tree() or not to_body.is_inside_tree():
+		if not is_instance_valid(from_body) or not is_instance_valid(to_body) \
+				or not from_body.is_inside_tree() or not to_body.is_inside_tree():
+			if arrive.is_valid():
+				arrive.call()
 			return
 		SkillAudio.play_phase(skill, SkillAudio.SHOT, 1, from_body, "basic projectile")
-		SkillEffects.play_phase(skill, SkillAudio.SHOT, 1, from_body, to_body, "basic projectile"))
+		SkillEffects.play_phase(skill, SkillAudio.SHOT, 1, from_body, to_body, "basic projectile", arrive))
 
 ## Ends `caster`'s decoration at once (a refusal, a new cast, the end of a
 ## Ghost Walk's move): its loops and its looping clip stop. `land` lands the
@@ -17521,7 +17560,6 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 	if skill_id == 0 and _stand_instead("an attack on monster %d" % monster_id):
 		return
 	_drop_trace_for_action(skill_id, "an attack on monster %d" % monster_id)
-	LatencyProbe.attack_click(monster_id, Time.get_ticks_msec())
 	# A new attack replaces one still walking into reach, and the walk that was
 	# for it ends too: a self-cast pressed on the way (the no_walk path below)
 	# would otherwise go out while the character kept walking to the old stop
@@ -17529,6 +17567,10 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 	# A walk this attack needs is re-aimed by _step_pending_attack below; a
 	# ground walk with no attack pending is left alone.
 	_drop_pending_attack()
+	if skill_id == 0 and _weapon_broken():
+		_show_broken_weapon()
+		return
+	LatencyProbe.attack_click(monster_id, Time.get_ticks_msec())
 	var planned := _attack_band(monster_id, skill_id)
 	# Both send-at-once paths tell the server where the player stands first,
 	# as _release_pending_attack does. A walk just dropped above has usually
@@ -17602,6 +17644,23 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 	return {"band": CombatNet.approach_band(caster_bc, int(_bc_radius_by_code[species]),
 		_own_effective_range(skill_range, weapon_range, range_bonus), _requires_down(skill_id))}
 
+## Basic attacks stop before approaching. A broken weapon remains visible
+## in its slot. Skills keep their individual equipment requirements.
+const BROKEN_WEAPON_KEY := "UIIT_SKILL_USE_FAIL_BROKEN_WEAPON"
+
+func _show_broken_weapon() -> void:
+	var line := _resolve_any_text(BROKEN_WEAPON_KEY, "Cannot attack because the weapon is broken")
+	_show_banner("warning", line)
+	_log_system(line)
+
+func _weapon_broken() -> bool:
+	if int(_player_equipped_last.get(EquipmentNet.SLOT_WEAPON, 0)) == 0:
+		return false
+	for d in NetClient.last_equipment_durabilities:
+		if int(d.slot) == EquipmentNet.SLOT_WEAPON:
+			return int(d.current) == 0
+	return false
+
 ## The weapon in hand's Range (itemdata col 94, ItemTableReader.Item.attack_range),
 ## as session/keepup.go's equippedWeaponRange reads it: 0 with no weapon, and 0
 ## while the weapon is broken -- durability.IsBroken, current == 0, the value
@@ -17610,11 +17669,8 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 ## which only makes the walk stop closer than it had to.
 func _equipped_weapon_range() -> int:
 	var weapon_id := int(_player_equipped_last.get(EquipmentNet.SLOT_WEAPON, 0))
-	if weapon_id == 0:
+	if weapon_id == 0 or _weapon_broken():
 		return 0
-	for d in NetClient.last_equipment_durabilities:
-		if int(d.slot) == EquipmentNet.SLOT_WEAPON and int(d.current) == 0:
-			return 0
 	var row = _item_rows.get(weapon_id)
 	return int(row.attack_range) if row != null else 0
 
@@ -19183,6 +19239,8 @@ func _step_move_order(delta: float) -> void:
 ## A zone change or teleport was accepted (round 653's review): no walk or run
 ## goes on into the new zone. A heading run carried on there before.
 func _end_move_order_for_arrival() -> void:
+	# A successful warp also ends the local five-second battle stance.
+	_last_combat_time = -INF
 	_plain_windup = {}
 	_pending_skill_id = 0
 	_pending_skill_hit_code = ""
@@ -42260,6 +42318,9 @@ func _on_duel_attack_result(result: DuelNet.AttackResult) -> void:
 	if result == null:
 		return
 	if result.error != "":
+		if result.error == BROKEN_WEAPON_KEY:
+			_show_broken_weapon()
+			return
 		_log_system("Duel blow failed: %s" % result.error)
 	elif result.opponent_died:
 		_log_system("Hit for %d -- you won the duel!" % result.damage)

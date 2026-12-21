@@ -107,6 +107,23 @@ So the own character is built behind the screen and is first drawn in the tick t
 screen and sends 0x3012 (READ order; "never drawn before" INFERRED). The client has no loading
 timeout (READ: only +0xe5 gates the step).
 
+## Combat state on arrival (round 1015)
+
+READ. The logout check at `0x50effa` reads the battle byte at character
+data +0xd. Setting it to 1 arms a 20-second count at PC+0x203c
+(`0x4e2915`). The player initializer zeroes this count at `0x4dea5f`
+and the cape at `0x4debe7`. The [cape](pvp.md) was observed to clear
+on teleport. INFERRED from the re-entry sequence above and the initializer,
+the new arrival begins outside battle. We did not time an original logout
+immediately after a teleport.
+
+OpenSRO clears the shared battle flag and its announcement record on a
+successful warp, including one within the same zone. The client clears
+its own battle flag and the five-second stance. Refusal, a scroll still
+casting, cancellation and ordinary movement leave the battle timer alone.
+A new blow can arm it again. PK history, PvP status, skill cooldowns and
+arrival protection have separate rules.
+
 ## Which paths re-enter
 
 Every warp goes through vtable +0x378 (`vslot_222`) and so through S3-S10 (READ, the call sites):

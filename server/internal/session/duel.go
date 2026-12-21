@@ -391,6 +391,10 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: untouchableRefusal}).Encode()})
 	}
 
+	if _, refusal := basicWeapon(ctx, characterID, eq); refusal != "" {
+		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: refusal}).Encode()})
+	}
+
 	// The attacker's Strength contributes to both ends of its damage range;
 	// a store that cannot answer drops the term rather than the attack.
 	attackerStr := 0
