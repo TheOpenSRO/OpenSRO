@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS character_locks (
 	failures     INTEGER NOT NULL DEFAULT 0,
 	locked_until TIMESTAMPTZ
 );
+ALTER TABLE character_locks ADD COLUMN IF NOT EXISTS locks INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS character_lock_devices (
 	account_id BIGINT NOT NULL,
 	token_hash BYTEA NOT NULL,
@@ -51,8 +52,8 @@ func (s *SQLStore) Get(ctx context.Context, accountID int64) (Record, error) {
 	var r Record
 	var until sql.NullTime
 	err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
-		`SELECT pin_hash, failures, locked_until FROM character_locks WHERE account_id = $1`, accountID).
-		Scan(&r.PinHash, &r.Failures, &until)
+		`SELECT pin_hash, failures, locks, locked_until FROM character_locks WHERE account_id = $1`, accountID).
+		Scan(&r.PinHash, &r.Failures, &r.Locks, &until)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Record{}, nil
 	}
@@ -125,6 +126,7 @@ func (s *SQLStore) RecordFailure(ctx context.Context, accountID int64, max int, 
 	err := txn.Conn(ctx, s.db).QueryRowContext(ctx,
 		`UPDATE character_locks SET
 			failures = CASE WHEN failures + 1 >= $2 THEN 0 ELSE failures + 1 END,
+			locks = CASE WHEN failures + 1 >= $2 THEN locks + 1 ELSE locks END,
 			locked_until = CASE WHEN failures + 1 >= $2 THEN $3 ELSE locked_until END
 		 WHERE account_id = $1 RETURNING failures, locked_until`, accountID, max, until).Scan(&failures, &locked)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -142,7 +144,7 @@ func (s *SQLStore) RecordFailure(ctx context.Context, accountID int64, max int, 
 // ResetFailures implements Store.
 func (s *SQLStore) ResetFailures(ctx context.Context, accountID int64) error {
 	if _, err := txn.Conn(ctx, s.db).ExecContext(ctx,
-		`UPDATE character_locks SET failures = 0 WHERE account_id = $1`, accountID); err != nil {
+		`UPDATE character_locks SET failures = 0, locks = 0 WHERE account_id = $1`, accountID); err != nil {
 		return fmt.Errorf("charlock: resetting the failures: %w", err)
 	}
 	return nil

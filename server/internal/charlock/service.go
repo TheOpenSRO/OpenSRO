@@ -123,7 +123,8 @@ func (s *Service) Create(ctx context.Context, accountID int64, pin string) (Code
 }
 
 // check is the PIN test both Verify and Remove make: locked, wrong (counted;
-// the MaxFailures-th locks), or right (the count goes back to 0).
+// the MaxFailures-th locks), or right (the counts go back to 0).
+// Each lock in a row lasts longer (LockTime, round 1022).
 //
 // One check at a time per account (round 1021): reading the lock, comparing
 // the PIN and counting a wrong one are three steps, and the compare is slow
@@ -149,7 +150,7 @@ func (s *Service) check(ctx context.Context, accountID int64, pin string) (Code,
 		return Locked, nil
 	}
 	if !PinMatches(rec.PinHash, pin) {
-		_, until, err := s.Store.RecordFailure(ctx, accountID, MaxFailures, now.Add(LockFor))
+		_, until, err := s.Store.RecordFailure(ctx, accountID, MaxFailures, now.Add(LockTime(rec.Locks)))
 		if err != nil {
 			return Failed, err
 		}
@@ -158,7 +159,7 @@ func (s *Service) check(ctx context.Context, accountID int64, pin string) (Code,
 		}
 		return WrongPin, nil
 	}
-	if rec.Failures > 0 {
+	if rec.Failures > 0 || rec.Locks > 0 {
 		if err := s.Store.ResetFailures(ctx, accountID); err != nil {
 			return Failed, err
 		}

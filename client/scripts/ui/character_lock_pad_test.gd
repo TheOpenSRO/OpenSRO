@@ -121,7 +121,13 @@ func _replies() -> void:
 	_type(pad, "0000")
 	pad.on_reply(CharacterLockNet.CODE_LOCKED, 0, 1800, 1_000_000)
 	_check(pad.mode == CharacterLockPad.Mode.LOCKED and pad.locked_until_unix == 1_001_800 \
-		and pad.message == CharacterLockPad.TEXT_LOCKED % CharacterLockPad.clock_text(1_001_800), "locked: until when")
+		and pad.message == CharacterLockPad.TEXT_LOCKED % CharacterLockPad.until_text(1_001_800, 1_000_000), "locked: until when")
+	# Noon local time, so the day does not turn within 2 hours.
+	var noon := 20 * 86400 + 43200 - CharacterLockPad._utc_offset_s()
+	_check(CharacterLockPad.until_text(noon + 7200, noon) == "14:00", "a lock that ends today: the time")
+	_check(CharacterLockPad.until_text(noon + 43200, noon) == "00:00 tomorrow", "one that ends at midnight or later: tomorrow")
+	pad.on_reply(CharacterLockNet.CODE_LOCKED, 0, 86400, noon)
+	_check(pad.message == "Too many wrong entries.\nLocked until 12:00 tomorrow.", "a 24-hour lock says tomorrow (%s)" % pad.message)
 	pad.press_key(1)
 	_check(pad.entry == "" and not pad.can_submit(), "locked: the keypad does nothing")
 	pad.open_verify(RandomNumberGenerator.new())

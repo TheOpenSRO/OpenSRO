@@ -88,6 +88,7 @@ func (m *MemStore) RecordFailure(_ context.Context, accountID int64, max int, un
 	if r.Failures >= max {
 		r.Failures = 0
 		r.LockedUntil = until
+		r.Locks++
 	}
 	return r.Failures, r.LockedUntil, nil
 }
@@ -97,7 +98,7 @@ func (m *MemStore) ResetFailures(_ context.Context, accountID int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if r := m.recs[accountID]; r != nil {
-		r.Failures = 0
+		r.Failures, r.Locks = 0, 0
 	}
 	return nil
 }

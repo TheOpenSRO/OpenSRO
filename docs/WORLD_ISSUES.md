@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-second round — PIN locks in a row last longer
+
+- [x] **30 minutes, then 2 hours, then 24 hours each** (OURS, the user's decision). The account's
+  row counts its locks in a row (`character_locks.locks`, added at boot, 0 for existing rows). Only
+  a right entry starts over; waiting a lock out does not. A guesser gets 15 tries in the first 2.5
+  hours, then 5 a day. Held by `TestServiceLocksInARowLastLonger` on both stores and
+  `TestSQLStoreAddsTheLocksColumn`.
+- [x] The window says "Locked until HH:MM tomorrow" when the lock ends on another local day.
+- A remembered PC still passes during a lock (round 788), so the owner is not shut out there.
+
 ## One-thousand-and-twenty-first round — the PIN waits for Submit
 
 - [x] **The Character Lock window has a Submit button** (OURS, the user's request). The fourth
@@ -7500,8 +7510,8 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **QA:** a real client with real clicks on a server built from this branch: three digits and
   Submit, nothing sent; a wrong PIN, sent on Submit, 4 left; the right PIN typed, nothing sent
   until Submit; five wrong PINs, locked for 30 minutes, and the keypad off.
-- **OPEN:** the counter starts over after each 30-minute lock, so an attacker who already has the
-  account password gets 10 tries an hour; longer locks for repeat offences are not built.
+- The counter starts over after each 30-minute lock, 10 tries an hour for someone who already has
+  the account password: closed by round 1022.
 
 ## One-thousand-and-twentieth round — walking away in the middle of an attack
 

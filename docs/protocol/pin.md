@@ -18,10 +18,11 @@ That addon's wire, storage and rules were not seen; everything below is OpenSRO'
 - **Optional**; the operator can require one (`-require-pin`, env `OPENSRO_REQUIRE_PIN`). Required
   and none set: the player must create one before starting, deleting or restoring.
 - **4 digits** (`charlock.PinLength`).
-- **Lockout**: the 5th wrong entry in a row (`MaxFailures`) locks the PIN for 30 minutes
-  (`LockFor`), for every login, kept in the database (a reconnect or a server restart does not end
-  it). A right entry resets the count. A wrong Remove counts on the same counter. While locked the
-  right PIN is refused too; at 30 minutes the lock ends and the count starts over.
+- **Lockout**: the 5th wrong entry in a row (`MaxFailures`) locks the PIN for every login, kept in
+  the database (a reconnect or a server restart does not end it). **Locks in a row last longer**
+  (`LockTime`, round 1022): 30 minutes, 2 hours, then 24 hours each. After a lock ends there are 5
+  fresh tries. Only a right entry starts the lengths over; time does not. A wrong Remove counts on
+  the same counter. While locked the right PIN is refused too.
 - **Remember this PC**: the client makes a random device token once per server and keeps it; a
   verify with the box ticked sends it, and the server keeps its hash in the account's list (at
   most 16, the newest; OURS bound). The next login's status request carries the token: a
@@ -52,7 +53,7 @@ digits, a device token outside 16..128 printable bytes, a payload too short), 6 
 7 the store failed. **flags**: 1 the account has a PIN, 2 the server requires one, 4 this session
 passes the gate, 8 locked. **attempts left** before the lock (0 while locked). **seconds locked**:
 what is left of the lock, rounded up -- a duration, not a time, so the two clocks need not agree;
-the client shows "Locked until HH:MM" on its own clock.
+the client shows "Locked until HH:MM" on its own clock, with "tomorrow" when that is another day.
 
 Golden bytes, held on both sides (`TestCharLockCodecs`, `character_lock_net_test.gd`): verify
 `1234`, remember, token `ab` is `04 00 31 32 33 34 01 02 00 61 62`; the reply "verify, locked, has a
@@ -93,7 +94,7 @@ at boot on the accounts' database (`characterLock` in `cmd/server/charlock.go`),
 
 ```
 character_locks        (account_id BIGINT PRIMARY KEY, pin_hash BYTEA, failures INTEGER,
-                        locked_until TIMESTAMPTZ)
+                        locked_until TIMESTAMPTZ, locks INTEGER)
 character_lock_devices (account_id BIGINT, token_hash BYTEA, added_at TIMESTAMPTZ,
                         PRIMARY KEY (account_id, token_hash))
 ```
@@ -154,4 +155,4 @@ character_lock_devices (account_id BIGINT, token_hash BYTEA, added_at TIMESTAMPT
   today (the merge note in `docs/rounds/r788p.md`).
 - No GM tool to clear a player's PIN or lock (an operator can `DELETE FROM character_locks WHERE
   account_id = ...`, which also needs the devices' rows removed).
-- The 30-minute lock and the 5 tries are constants, not flags.
+- The lock lengths and the 5 tries are constants, not flags.

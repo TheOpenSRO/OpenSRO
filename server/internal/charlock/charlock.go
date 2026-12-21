@@ -34,7 +34,7 @@ const (
 	PinLength = 4
 	// MaxFailures wrong entries in a row lock the PIN.
 	MaxFailures = 5
-	// LockFor is how long the lock lasts.
+	// LockFor is how long the first lock lasts; LockTime has the later ones.
 	LockFor = 30 * time.Minute
 	// MaxDevices is how many remembered PCs an account keeps; remembering
 	// one more forgets the oldest (OURS: a bound, so a client cannot grow
@@ -45,6 +45,15 @@ const (
 	MinTokenLen = 16
 	MaxTokenLen = 128
 )
+
+// lockTimes is how long each lock in a row lasts (round 1022, the user's
+// decision); every one after the last lasts as long as the last.
+var lockTimes = [...]time.Duration{LockFor, 2 * time.Hour, 24 * time.Hour}
+
+// LockTime is how long the next lock lasts after `locks` in a row.
+func LockTime(locks int) time.Duration {
+	return lockTimes[min(max(locks, 0), len(lockTimes)-1)]
+}
 
 // ErrPinExists is SetPin's answer for an account that already has a PIN.
 var ErrPinExists = errors.New("charlock: the account already has a PIN")
@@ -60,6 +69,9 @@ type Record struct {
 	// Failures counts wrong entries since the last right one or the last
 	// lock.
 	Failures int
+	// Locks counts the locks since the last right entry; the next one's
+	// length follows from it (LockTime).
+	Locks int
 	// LockedUntil is when the lock ends; zero when there is none. A time in
 	// the past is no lock.
 	LockedUntil time.Time
@@ -99,11 +111,11 @@ type Store interface {
 	// ErrNoPin when there is none.
 	ClearPin(ctx context.Context, accountID int64) error
 	// RecordFailure counts one wrong entry as one atomic step: the count
-	// grows by one, and when it reaches max it goes back to 0 and the PIN is
-	// locked until `until`. It returns the count and the lock end after it;
+	// grows by one, and when it reaches max it goes back to 0, the PIN is
+	// locked until `until` and Locks grows by one. It returns the count and the lock end after it;
 	// ErrNoPin when the account has no PIN.
 	RecordFailure(ctx context.Context, accountID int64, max int, until time.Time) (int, time.Time, error)
-	// ResetFailures sets the count back to 0 (a right entry).
+	// ResetFailures sets Failures and Locks back to 0 (a right entry).
 	ResetFailures(ctx context.Context, accountID int64) error
 	// RememberDevice adds a token hash to the account's list (a no-op when
 	// it is there), keeping at most MaxDevices, the newest.
