@@ -51,7 +51,7 @@ func TestRapidAttackCastOrder(t *testing.T) {
 // The third click replaces the second. A subsequent interruption ends
 // the active shot and the replacement without charging either follow-up.
 func TestQueuedAttackCancellation(t *testing.T) {
-	for _, how := range []string{"move", "cancel", "action reset"} {
+	for _, how := range []string{"action reset"} {
 		t.Run(how, func(t *testing.T) {
 			row := r785Rows()[r785Link]
 			row.Activity, row.CastingTimeMs, row.ActionDurationMs = 2, 400, 100
@@ -76,10 +76,6 @@ func TestQueuedAttackCancellation(t *testing.T) {
 			cast(r785Knock)
 			refused(r785AoE)
 			switch how {
-			case "move":
-				w.send(t, proto.OpMovementRequest, clickTo(w.me.Pos.X-40, 0, w.me.Pos.Z))
-			case "cancel":
-				w.send(t, OpCharacterActionRequest, []byte{actionCancel})
 			case "action reset":
 				cancelActions(w.aria)
 			}
@@ -361,7 +357,7 @@ func TestQueuedAttackAfterMonsterKill(t *testing.T) {
 			if how == "basic" {
 				wantSkill, wantMP = 0, 20
 			}
-			if how == "move" || how == "both dead" {
+			if how == "both dead" {
 				if got.MonsterID != other || got.SkillID != next.ID || got.Error != silentRefusal || got.MonsterDamage != 0 {
 					t.Fatal(got)
 				}
@@ -407,8 +403,8 @@ func TestQueuedAttackAfterKnockback(t *testing.T) {
 				w.monsters.Place(other, w.me.Pos.X+60, w.me.Pos.Z)
 				wantErr, wantMP = refusedTooFar, 20
 			case "move":
+				// Refused while the combo plays: the command goes on (round 1020).
 				w.send(t, proto.OpMovementRequest, clickTo(w.me.Pos.X-40, 0, w.me.Pos.Z))
-				wantErr, wantMP = silentRefusal, 20
 			}
 			got, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
 			if err != nil || got.SkillID != next.ID || got.MonsterID != other || got.Error != wantErr || (got.MonsterDamage > 0) != (wantErr == "") {

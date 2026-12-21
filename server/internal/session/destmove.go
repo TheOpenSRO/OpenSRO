@@ -341,6 +341,11 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		moveRefused(who, "trade", "x", e.Pos.X, "z", e.Pos.Z)
 		return nil
 	}
+	// Round 1020 (READ, slot 360): nobody walks out of a windup or a combo.
+	if attackHoldsMove(sess, e.CharacterID) {
+		moveRefused(who, "attack", "x", e.Pos.X, "z", e.Pos.Z)
+		return nil
+	}
 	// The walk speed while the run flag is cleared (round 781, motionSpeed).
 	order := world.MoveOrder{Speed: motionSpeed(e.CharacterID)}
 	// Round 822: the leg starts at the height the server's walk has the

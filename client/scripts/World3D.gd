@@ -16727,6 +16727,8 @@ func _step_pending_friend_cast() -> bool:
 	if CombatNet.approach_releases(here.distance_to(there), stop, float(_pending_friend_cast["reach"]), false):
 		_release_friend_cast()
 		return true
+	if _hold_cast_approach():
+		return false
 	var point := CombatNet.approach_point(here, there, CombatNet.approach_aim(stop, false, MOVE_TARGET_STOP_DISTANCE))
 	_move_target = Vector3(point.x, player.position.y, point.y)
 	_has_move_target = true
@@ -16735,6 +16737,7 @@ func _step_pending_friend_cast() -> bool:
 
 ## Sends the pending friendly cast from where the player stands.
 func _release_friend_cast() -> void:
+	_held_walk = {}
 	var c := _pending_friend_cast
 	_pending_friend_cast = {}
 	_has_move_target = false
@@ -17128,6 +17131,7 @@ func _deco_clip_info(body: String, group: String, action_type: int) -> Dictionar
 func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, opts: Dictionary = {}) -> Dictionary:
 	if caster == null or not is_instance_valid(caster):
 		return {}
+	var before := _deco_on(caster)
 	_end_deco(caster, "a new cast", true)
 	# The skill's Basic_Code: the caller's (the quick slot's), else the skill
 	# table's.
@@ -17183,6 +17187,8 @@ func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, op
 		"on_end": opts.get("on_end", Callable()), "what": what}
 	_decos[caster.get_instance_id()] = entry
 	if bool(entry["own"]):
+		if int(before.get("skill", skill_id)) != skill_id and before.has("own_clip"):
+			entry["link_of"] = [before["own_clip"], float(before.get("combo_from", before["own_start"]))]
 		SkillAudio.set_current(player, skill_id)
 	print("CAST ANIM: %s (skill %d, %s) -- group %s: READY %d, WAIT %d, SHOT %d (pick %d)%s" % [code, skill_id, what,
 		group, int(plan["ready"]), int(plan["wait"]), int(plan["shot"]), pick,
@@ -17392,6 +17398,9 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 			_player_one_shot_loop = loop
 			e["own_clip"] = anim
 			e["own_start"] = _player_one_shot_start
+			var link_of: Array = e.get("link_of", [])
+			if not link_of.is_empty() and link_of[0] == anim:
+				e["combo_from"] = link_of[1]
 			if phase == SkillDeco.SHOT:
 				e["shot_start"] = _player_anim_time
 	else:
@@ -17722,11 +17731,11 @@ func _step_pending_attack() -> bool:
 ## Keep its approach pending until the first shot or cancellation. Explicit
 ## walk clicks still drop the pending action and interrupt normally.
 func _hold_cast_approach() -> bool:
-	var active := _deco_on(player)
-	var winding := active.has("windup") and not active.has("holder")
+	# Round 1020: the whole action, as for a ground click. The server's queue
+	# starts the next command's walk only once the running one is over.
 	# Cover the round trip before CAST_START with the existing movement
 	# guard. As soon as the answer arrives it owns the decision.
-	if not winding and not NetClient.awaiting_skill_start(MOVE_SEND_BLOCK_MS):
+	if not _own_action_holds_walk(true) and not NetClient.awaiting_skill_start(MOVE_SEND_BLOCK_MS):
 		return false
 	_has_move_target = false
 	return true
@@ -17934,6 +17943,7 @@ func _flush_position() -> void:
 ## attack after this returns.
 func _send_attack(monster_id: int, skill_id: int, basic_code: String) -> void:
 	_released_attack = {}
+	_held_walk = {}
 	_follow_monster = monster_id
 	# Round 808: no arrow-key move for 500 ms after an action request (+0x48).
 	_move_send_block_ms = MOVE_SEND_BLOCK_MS
@@ -19274,6 +19284,7 @@ func _step_move_order(delta: float) -> void:
 ## A zone change or teleport was accepted (round 653's review): no walk or run
 ## goes on into the new zone. A heading run carried on there before.
 func _end_move_order_for_arrival() -> void:
+	_drop_held_walk()
 	# A successful warp also ends the local five-second battle stance.
 	_last_combat_time = -INF
 	_clear_attack_orders()
@@ -20172,6 +20183,7 @@ func _qa_click(x: float, z: float, rel: bool, deck: bool) -> String:
 			var grp: Node3D = pair[1]
 			var lp := grp.to_local(at)
 			at.y = grp.to_global(Vector3(lp.x, (pair[0] as NavGraph).landing_height_at(lp.x, lp.z), lp.z)).y
+	_cancel_action_for_click() # as a real click does first (_handle_click)
 	return "click at (%.1f, %.1f, %.1f) from (%.1f, %.1f): %s" % [at.x, at.y, at.z, player.position.x, player.position.z, _issue_walk(at)]
 
 var _qa_input_steps: Dictionary = {}
@@ -25879,6 +25891,7 @@ func _physics_step(delta: float) -> void:
 		or _own_slide_active() or _scroll_hold()
 	if _ghost_walk_until_ms != 0:
 		_step_ghost_walk(Time.get_ticks_msec(), locked)
+	_step_held_walk(locked)
 	if locked:
 		_has_move_target = false
 		_pending_attack = {}
@@ -31890,7 +31903,9 @@ func _step_talk_approach(locked: bool = false) -> void:
 		return
 	if bool(_talk_approach.get("resume", false)) and not _has_move_target and _wall_root() == 0:
 		_talk_approach["resume"] = false
-		_talk_approach["started"] = _issue_walk(_talk_approach["point"]) == "walk" and _has_move_target
+		var again := _issue_walk(_talk_approach["point"])
+		_talk_approach["started"] = again == "walk" and _has_move_target
+		_talk_approach["resume"] = again == "held"
 		return
 	if _has_move_target:
 		_talk_approach["started"] = true
@@ -32668,6 +32683,8 @@ func _issue_walk(point: Vector3) -> String:
 	if _ghost_walk_until_ms != 0:
 		_ghost_walk_click = point
 		return "queued"
+	if _own_action_holds_walk():
+		return _hold_walk({"point": point})
 	# Round 904: a walk ordered while the logout countdown runs cancels it
 	# first (c:0x78f9be: 0x7006, then the move -- MEASURED in that order).
 	if NetClient.logout.counting():
@@ -32725,6 +32742,104 @@ func _issue_walk(point: Vector3) -> String:
 	_move_heading_run = false
 	_end_own_cast_for_move("a walk order")
 	return "walk"
+
+# --- A walk ordered during an attack (round 1020) ----------------------------
+#
+# READ: the ground click (0x78f8d0) asks for the action's cancel (0x7074 [02])
+# and stores its destination (0x9ec570). The sender 0x9ec240 passes nothing on
+# while the player's state holds the acting bit (0x9eb140, mask 0x2476), and
+# 0x9ec380 tries again on every frame. MEASURED: a click during a swing, a
+# windup or a combo sends the cancel at once and the 0x7021 only after the
+# clip has played, 0.04 to 0.5 s after the server ended the action. Every blow
+# of the skill lands. With a second action queued no cancel is sent at all.
+#
+# A combo's clips can leave a gap between two links, where the server would
+# still refuse the walk (its slot 360) and say nothing. So a cancel it refused
+# also holds the walk until it reports the action over (0xB074 result 2).
+
+## The order waiting: {"point": Vector3}, {"heading": float}, {"item": a
+## ground item's id, for the walk to it} or {"arrow": true} (Up is held down).
+## One only: a later click replaces it, a new attack drops it (OURS).
+var _held_walk := {}
+## When the server refused the last cancel, 0 once it reported the action
+## over. OURS: the report counts as lost after ACTION_REPORT_MS.
+var _action_kept_ms := 0
+const ACTION_REPORT_MS := 6000
+
+func _own_action_holds_walk(approach := false) -> bool:
+	if _player_dead or _own_slide_active():
+		return false
+	var cast := _deco_on(player)
+	if not cast.is_empty():
+		if not _combo_clip_over(cast):
+			return true
+	elif not approach and _own_swing_plays():
+		return true
+	if _action_kept_ms != 0 and Time.get_ticks_msec() - _action_kept_ms < ACTION_REPORT_MS:
+		return true
+	# The attack is on its way and nothing has come back yet (+0x48, the
+	# 500 ms the attack sender 0x791d40 arms).
+	return _move_send_block_ms > 0.0 and (_pending_skill_id != 0 or not _released_attack.is_empty())
+
+## A combo's links share one clip and this client starts it again for each.
+## MEASURED: the walk goes 2.20 to 2.25 s after the first link,
+## which is that clip's length once, so the hold counts from there.
+func _combo_clip_over(cast: Dictionary) -> bool:
+	return cast.has("combo_from") \
+		and _player_anim_time >= float(cast["combo_from"]) + (cast["own_clip"] as BanReader.ParsedAnimation).duration_seconds()
+
+## A plain swing's clip is playing. MEASURED: the walk waits for
+## it. OURS: one that killed its target holds nothing, and the walk to
+## another target does not wait for one (_hold_cast_approach).
+func _own_swing_plays() -> bool:
+	return _player_attack_clip and _player_one_shot != null and not _dying_until.has(_last_attack_target)
+
+func _hold_walk(order: Dictionary) -> String:
+	_held_walk = order
+	# The click replaces an approach. What the server already has stays
+	# known (_released_attack), so its answer still finds its request.
+	_pending_attack = {}
+	_pending_friend_cast = {}
+	_pending_pvp = {}
+	_pending_pickup_id = -1
+	_follow_monster = -1
+	return "held"
+
+func _drop_held_walk() -> void:
+	_held_walk = {}
+	_action_kept_ms = 0
+
+## Each physics tick, before the walk's own step: 0x9ec380's retry.
+func _step_held_walk(locked: bool) -> void:
+	if _held_walk.is_empty():
+		return
+	if _player_dead or _sit.sitting or _wall_root() != 0:
+		_held_walk = {}
+		return
+	if locked or _own_action_holds_walk():
+		return
+	var order := _held_walk
+	_held_walk = {}
+	if order.has("point"):
+		_issue_walk(order["point"])
+	elif order.has("item"):
+		if _ground_items.position_of(int(order["item"])) != Vector3.INF:
+			_pick_up_ground_item(int(order["item"]))
+	elif order.has("arrow"):
+		_arrow_up(true)
+	else:
+		_begin_heading_run(float(order["heading"]))
+
+## The click's cancel for an attack (the trace's is _cancel_action_for_click).
+## A second action behind the running one makes the client busy: nothing goes
+## out and both play (READ 0x77c9b0; MEASURED).
+func _cancel_attack_for_click() -> void:
+	var active := _deco_on(player)
+	if (active.is_empty() and not _own_swing_plays()) or _player_dead:
+		return
+	if _pending_skill_id != 0 and _pending_skill_id != int(active.get("skill", 0)):
+		return
+	NetClient.action_cancel()
 
 ## Round 863: the destination the ground click's filter measures a click
 ## against (RemoteFacing.click_rule): the mover's, which is the server's echo
@@ -32814,6 +32929,8 @@ func _start_heading_run(dir: Vector3) -> String:
 	# degrees during a ground walk therefore starts a run.
 	if SkyRun.click_rule(_has_move_target and _move_heading_run, current, h) == "keep":
 		return "keep"
+	if _own_action_holds_walk():
+		return _hold_walk({"heading": h})
 	return _begin_heading_run(h)
 
 ## A heading run along `h` (the sky click's, and round 808's Up key's): the
@@ -32872,8 +32989,7 @@ func _begin_heading_run(h: float) -> String:
 #   - For 500 ms after an attack or skill request none of these go out (the
 #     record's +0x48, FUN_009eb130 called from the attack sender 0x791d40;
 #     INFERRED from the callers).
-# OURS: the cancel is local (this client has no 0x7074 [02] sender; the
-# server's keep-up ends at the run's 0x7021); the run's 500 ms re-plot
+# OURS: the run's 500 ms re-plot
 # (0x9eb8e0's steering) is not modelled beyond its 1-degree re-send; the keys
 # are let go when the window loses the focus or a text line takes the keyboard.
 # Seated (round 808's follow-up, the user: "A seated character in the original
@@ -32997,9 +33113,10 @@ var _own_settle := Vector3.INF
 ## Up: the run along the facing, or its stop.
 func _arrow_up(down: bool) -> String:
 	if down:
-		_arrow_cancel_action()
 		if _has_move_target and _move_heading_run:
 			return "already running"
+		if _arrow_cancel_action():
+			return _hold_walk({"arrow": true})
 		if not _arrow_send_allowed() or _own_move_blocked() or _wall_root() != 0:
 			return "refused (the move gate)"
 		var took := _begin_heading_run(_arrow_facing())
@@ -33007,6 +33124,8 @@ func _arrow_up(down: bool) -> String:
 		if _arrow_up_run:
 			_arrow_resend_ms = ARROW_RESEND_MS
 		return took
+	if _held_walk.has("arrow"):
+		_held_walk = {}
 	_arrow_resend_ms = -1.0
 	var was := _arrow_up_run
 	_arrow_up_run = false
@@ -33095,7 +33214,8 @@ func _arrow_wait_clear() -> void:
 ## Left / Right: the turn bit and the coarse send, or its release.
 func _arrow_turn(bit: int, down: bool) -> String:
 	if down:
-		_arrow_cancel_action()
+		if _arrow_cancel_action():
+			return "refused (an attack runs)"
 		if _has_move_target and not _move_heading_run:
 			return "ignored (a click walk is in progress)"
 		# Round 860 (OURS on this client, _scroll_hold): the server drops the
@@ -33129,10 +33249,17 @@ func _send_turn_if(h: float, threshold: float) -> String:
 		print("MOVE send t=%d ms=%d 0x7024 heading=%.4f wire=%d" % [_qa_move_tick + 1, Time.get_ticks_msec(), h, SkyRun.wire_angle(h)])
 	return "sent"
 
-## An arrow press ends an attack or cast in progress (OURS, locally).
-func _arrow_cancel_action() -> void:
+## An arrow press asks to cancel the attack in progress (READ, 0x78f7c0).
+## True while the action holds the player: the key repeats, so a held one
+## takes effect when it is over (round 1020).
+func _arrow_cancel_action() -> bool:
 	_drop_pending_attack()
+	if _own_action_holds_walk():
+		if _held_walk.is_empty() and _action_kept_ms == 0:
+			_cancel_attack_for_click()
+		return true
 	_end_own_cast_for_move("an arrow key")
+	return false
 
 ## The keys let go without their release events (the focus lost, typing):
 ## the turn stops, and an Up run stops as its release would.
@@ -35558,6 +35685,10 @@ func _pick_up_ground_item(ground_id: int) -> void:
 	var pick_root := _wall_root()
 	if pick_root != 0 and target != Vector3.INF and player.global_position.distance_to(target) > GroundItemsNet.PICK_RANGE:
 		_log_root("the walk to ground item %d" % ground_id, pick_root)
+	if pick_root == 0 and target != Vector3.INF and _own_action_holds_walk() \
+			and player.global_position.distance_to(target) > GroundItemsNet.PICK_RANGE:
+		_hold_walk({"item": ground_id})
+		return
 	if pick_root == 0 and target != Vector3.INF and player.global_position.distance_to(target) > GroundItemsNet.PICK_RANGE:
 		_move_target = target
 		_has_move_target = true
@@ -38212,7 +38343,22 @@ func _action_ui_blocked() -> bool:
 ## 0xB074 (FUN_00880b60, READ): the depth is stored; a result of 3 shows its
 ## code's line. The trace starts and ends with it here (OURS bookkeeping).
 func _on_action_result(result: int, depth: int, code: int) -> void:
-	_action_depth = depth
+	# An attack's own answers (round 1020) say nothing about a trace: OpenSRO
+	# reports a skill's end only to a client whose cancel it refused.
+	if _trace.is_empty() and _trace_sent < 0:
+		_action_depth = 0
+		if result == ActionNet.RESULT_ENDED:
+			_action_kept_ms = 0
+			if depth > 0 and not _held_walk.is_empty():
+				# The skill handed over to the plain attack: cancel that too.
+				# Its first swing plays, then the walk goes (MEASURED).
+				_action_kept_ms = Time.get_ticks_msec()
+				NetClient.action_cancel()
+		elif result == ActionNet.RESULT_ERROR and depth > 0:
+			_action_kept_ms = Time.get_ticks_msec()
+			return
+	else:
+		_action_depth = depth
 	match result:
 		ActionNet.RESULT_STARTED:
 			if _trace_sent >= 0:
@@ -38261,6 +38407,9 @@ func _stop_own_walk() -> void:
 ## runs (GI+0x620 not 0) and the client is not busy (below 2). The trace ends
 ## here at once; the click's own walk follows.
 func _cancel_action_for_click() -> void:
+	if _trace.is_empty():
+		_cancel_attack_for_click()
+		return
 	if _action_depth == 0 or _action_depth >= ActionNet.BUSY_DEPTH:
 		return
 	NetClient.action_cancel()

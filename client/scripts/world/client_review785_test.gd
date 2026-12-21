@@ -558,11 +558,16 @@ func _test_one_shots(world: Node) -> void:
 	world.set("_player_dead", false)
 	world.set("_player_one_shot_hold", false)
 	world.set("_player_one_shot", null)
-	# (d) a walk order ends the cast and its WAIT clip.
+	# (d) a walk order waits for the cast (round 1020), then stands no longer
+	# in its WAIT clip.
 	world.call("_start_deco", player, 160, null, "test bolt", {"due_ms": -1, "code": "TEST_BOLT_A_01"})
 	var r := String(world.call("_issue_walk", player.position + Vector3(200, 0, 0)))
-	_check(r == "walk" and _deco_phase(world, player) == -1 and world.get("_player_one_shot") == null,
-		"a click-walk during the hold ends the cast and its WAIT clip (%s; no glide in the WAIT pose)" % r)
+	_check(r == "held" and _deco_phase(world, player) != -1 and not bool(world.get("_has_move_target")),
+		"a click-walk during the hold waits for the cast (%s)" % r)
+	world.call("_end_deco", player, "test", true)
+	world.call("_step_held_walk", false)
+	_check(bool(world.get("_has_move_target")) and world.get("_player_one_shot") == null,
+		"and walks when it is over (no glide in the WAIT pose)")
 	world.set("_has_move_target", false)
 	world.set("_player_move_order", false)
 	player.velocity = Vector3.ZERO

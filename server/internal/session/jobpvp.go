@@ -758,7 +758,7 @@ func handlePvPAttack(ctx context.Context, sess *gateway.Session, d combatDeps, c
 	if !pvpInReach(ctx, d, attacker, t, 0) {
 		return refuse(refusedTooFar)
 	}
-	if cur, running := pvpKeepUp.Target(characterID); running && cur == id {
+	if pvpKeepUp.keepOn(characterID, id) {
 		return nil
 	}
 	wait, reserved := startSwing(ctx, characterID, base, d.skills, attacker.Arrival, t.owner.Arrival)

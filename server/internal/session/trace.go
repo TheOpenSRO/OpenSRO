@@ -270,8 +270,7 @@ func ActionHandler(hub *world.Hub) gateway.Handler {
 		}
 		switch p.Data[0] {
 		case actionCancel:
-			cancelActions(e.CharacterID)
-			sendActionResult(sess, ActionResultEnded, 0, 0)
+			cancelByPlayer(sess, e.CharacterID)
 			return nil
 		case actionRestart:
 			cancelActions(e.CharacterID)
