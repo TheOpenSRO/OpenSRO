@@ -201,8 +201,8 @@ items are 852 rows and 608 distinct ids. 599 of the ids (834 of the rows) carry
 `CanTrade = 0`; the other 9 ids (18 rows:
 `ITEM_QNO_RM_ARCHEMY_1..8` and `ITEM_QNO_RM_MEETROC_6_01`) carry 1. Every one
 carries DecayTime 180000 (three minutes). Gold (`ITEM_ETC_GOLD_01..03`) and the
-HP/MP potions carry `CanTrade = 1` and DecayTime 10000, so they are unaffected
--- and they vanish before the 30 s window ends anyway.
+HP/MP potions carry `CanTrade = 1`, so they can become public after the
+30 s reservation. The short client values are converted on export (below).
 
 The release has a second caller, `0x4e98b7`, in a job handler that asserts the
 item's `+0x150` is `-1` and chooses between it and `FUN_004901b0` on
@@ -227,6 +227,20 @@ DecayTime only its owner may pick it, party or not -- as in the engine.
   `grounditem.FallbackLifetime`, for an export without the column.
 - ~~**The drop's scatter around the corpse.**~~ **Read in round 785**: "Where
   a drop lands" below. OpenSRO's 2-unit disc (own design) is gone.
+
+## Expiry and leaving view (round 1019)
+
+READ at 0x6a3090, 0x48f9b0 and 0x484d10. Ownership release and removal
+are separate. The item uses the lifetime on its server row, measured from
+the drop. Walking away or gaining another viewer does not restart it.
+
+OURS. Each instance has its own stacks and uses the same item rules as
+the open world. At the deadline the item ceases to be listed or available
+for pickup. The one-second sweep sends the removal, including in layers
+whose monster simulation has paused. On a view change, reconcile the IDs
+shown to the session against the current ground. A removal may already
+have missed a departing viewer. Recheck delayed spawns under the same lock
+and scope the IDs to the current world.
 
 ## Where a drop lands (round 785)
 
@@ -304,9 +318,9 @@ A player puts a bag stack or gold down with the retail item operation
 owned by nobody that could pick it (owner -1), the owner-released message 6 ms
 later, then the answer. The dropper could pick it at once. A dropped stack
 went away 180 s after the drop, its `DecayTime` (180,000 for the gold piles,
-the potions and scrolls looked at). OpenSRO's export gives the three gold piles
-and `ITEM_ETC_HP_POTION_01` 10,000, so they go after 10 s here (OPEN, round
-893's WORLD_ISSUES entry). A gold drop of 1 spawned
+the potions and scrolls looked at). Since round 893, `groundDecayMs` maps the
+client table's 10,000, 20,000 and 40,000 ms to 180,000 ms on export.
+Longer item-specific lifetimes are preserved. A gold drop of 1 spawned
 `ITEM_ETC_GOLD_01` with no owner, then the purse's new total (0x304E, no
 line), then the answer. Neither drop printed a line. An item that cannot be
 dropped printed "the selected item is indisposable" (0x1838's line).

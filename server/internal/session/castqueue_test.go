@@ -378,3 +378,51 @@ func TestQueuedAttackAfterMonsterKill(t *testing.T) {
 		})
 	}
 }
+
+// A knockback puts the first monster beyond the next link's reach.
+// The command behind it has its own target and its own reach test.
+func TestQueuedAttackAfterKnockback(t *testing.T) {
+	for _, how := range []string{"other monster", "other retreats", "move"} {
+		t.Run(how, func(t *testing.T) {
+			head, link, next := r785Rows()[r785Knock], r785Rows()[r785Link], r785Rows()[r785Head]
+			head.Activity, head.BasicChainCode, head.ActionDurationMs = 2, link.ID, 750
+			link.Activity, link.Range, link.ConsumeMP = 2, 8, 7
+			next.Activity, next.BasicChainCode, next.Range, next.ConsumeMP = 2, 0, 8, 3
+			w := startR785World(t, head, link, next)
+			first, other := w.spawn(5, 0, 1000), w.spawn(9, 0, 1000)
+			defer forgetKnock(first)
+			w.mp.Set(w.aria, 20)
+			start := time.Now()
+			hit := w.cast(t, &UseSkillRequest{SkillID: head.ID, TargetMonsterID: first})
+			w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: next.ID, TargetMonsterID: other}).Encode())
+			wantErr, wantMP := "", 17
+			switch how {
+			case "other retreats":
+				// Wait for the duplicate reply so the request has passed
+				// its initial reach check before the other monster moves.
+				w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: head.ID, TargetMonsterID: first}).Encode())
+				if dup, err := DecodeAttackResult(w.next(t, OpAttackResult).Data); err != nil || dup.Error != silentRefusal || dup.SkillID != head.ID {
+					t.Fatal(dup, err)
+				}
+				w.monsters.Place(other, w.me.Pos.X+60, w.me.Pos.Z)
+				wantErr, wantMP = refusedTooFar, 20
+			case "move":
+				w.send(t, proto.OpMovementRequest, clickTo(w.me.Pos.X-40, 0, w.me.Pos.Z))
+				wantErr, wantMP = silentRefusal, 20
+			}
+			got, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+			if err != nil || got.SkillID != next.ID || got.MonsterID != other || got.Error != wantErr || (got.MonsterDamage > 0) != (wantErr == "") {
+				t.Fatalf("want %d on %d (%q), got %+v err=%v", next.ID, other, wantErr, got, err)
+			}
+			if elapsed := time.Since(start); elapsed < 250*time.Millisecond {
+				t.Fatalf("follow-up before the next link was due: %v", elapsed)
+			}
+			if m, ok := w.monsters.Get(first); !ok || m.X-w.me.Pos.X < 29 || m.HP != 1000-int(hit.MonsterDamage) {
+				t.Fatalf("expected only the knockback to land: %+v", m)
+			}
+			if mp, ok := w.mp.Peek(w.aria); !ok || mp != wantMP {
+				t.Fatalf("MP after follow-up = %d, want %d", mp, wantMP)
+			}
+		})
+	}
+}

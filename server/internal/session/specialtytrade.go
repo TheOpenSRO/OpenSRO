@@ -1005,6 +1005,7 @@ func pickGood(ctx context.Context, sess *gateway.Session, e world.Entity, it gro
 		_ = sess.Send(&proto.Packet{Opcode: OpItemMoveResult, Data: out})
 	}
 	if err := reply(&PickUpResult{GroundItemID: it.ID, ItemID: it.ItemID, Quantity: it.Quantity}); err != nil {
+		broadcastGroundRemoval(hub, it, e.CharacterID)
 		return err
 	}
 	broadcastPickUpMotion(hub, e.Zone, e.CharacterID, e.Pos.X, e.Pos.Z, it)

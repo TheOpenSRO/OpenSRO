@@ -490,3 +490,22 @@ func TestDropLooksUpRulesOnceOutsideTheLock(t *testing.T) {
 		t.Fatal("Drop deadlocked: it called the rules lookup while holding the hub's lock")
 	}
 }
+
+func TestExpiredDropBeforeSweep(t *testing.T) {
+	h, now := newTestHub(time.Unix(1000, 0))
+	h.SetRulesLookup(func(int64) DropRules { return DropRules{DecayTimeMs: 180000} })
+	it := h.Drop("jangan", 3, 1, true, 0, 0, 0, 42)
+	*now = it.DroppedAt.Add(180 * time.Second)
+	if _, code := h.PickCheck(it.ID, 42, 0, 0, 0, nil); code != ErrNotThere {
+		t.Errorf("pickup at expiry returned %d", code)
+	}
+	if len(h.InZone("jangan")) != 0 || len(h.Where(func(Item) bool { return true })) != 0 {
+		t.Error("expired item still listed")
+	}
+	if len(h.ReleaseOwnerships()) != 0 {
+		t.Error("expired item advertised as available")
+	}
+	if gone := h.Expire(); len(gone) != 1 || gone[0].ID != it.ID {
+		t.Error("lost expiry notification")
+	}
+}

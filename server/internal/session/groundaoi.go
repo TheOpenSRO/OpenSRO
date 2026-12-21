@@ -95,6 +95,30 @@ var groundWireMu sync.Mutex
 // groundWireKey is the session value the ground wire lock is kept under.
 const groundWireKey = "session.groundWire"
 
+// A move can leave a cell just as an item expires. By the time the
+// move is delivered the hub may already be empty, and the expiry broadcast
+// may already use the new watcher set. Remember what this client was shown
+// so a leave does not depend on the item still being on the ground.
+type groundWire struct {
+	sync.Mutex
+	world   *world.Hub
+	visible map[int64]combat.Cell
+}
+
+// Ground IDs are local to a world. Reject messages from a previous
+// layer and begin a fresh set even if a spawn beats the arrival list.
+// The caller holds the wire lock.
+func (w *groundWire) forWorld(sess *gateway.Session, hub *world.Hub) bool {
+	if current := sessionHub(sess); current != nil && current != hub {
+		return false
+	}
+	if w.world != hub {
+		clear(w.visible)
+		w.world = hub
+	}
+	return true
+}
+
 // groundWireLock is sess's ground wire lock, made on first use. It is held
 // while a ground-item list is built and sent, while a view move's items are
 // checked and sent (deliverGroundMoves), and around each send of an item's
@@ -103,20 +127,20 @@ const groundWireKey = "session.groundWire"
 // before a list or an enter that was built while the item still lay there.
 // It is its own lock, not the monsters' wire lock: a kill drops its items
 // from inside paths that may hold that one.
-func groundWireLock(sess *gateway.Session) *sync.Mutex {
+func groundWireLock(sess *gateway.Session) *groundWire {
 	if v, ok := sess.Get(groundWireKey); ok {
-		if l, ok := v.(*sync.Mutex); ok {
+		if l, ok := v.(*groundWire); ok {
 			return l
 		}
 	}
 	groundWireMu.Lock()
 	defer groundWireMu.Unlock()
 	if v, ok := sess.Get(groundWireKey); ok {
-		if l, ok := v.(*sync.Mutex); ok {
+		if l, ok := v.(*groundWire); ok {
 			return l
 		}
 	}
-	l := &sync.Mutex{}
+	l := &groundWire{visible: make(map[int64]combat.Cell)}
 	sess.Set(groundWireKey, l)
 	return l
 }
@@ -161,23 +185,36 @@ func groundWatchers(hub *world.Hub, zone string, x, z float64) (to []world.Entit
 }
 
 // sendGroundNews sends p, a message about a ground item in cell, to sess
-// under its ground wire lock. appearing is true for a message that puts the
-// item on the client's ground: it is dropped when the session's view has
-// moved off the cell since the watchers were read, since the leave for that
-// cell may already have been sent and nothing would take the item away
-// again. Every other message is harmless about an item the client does not
-// hold, and is always sent.
-func sendGroundNews(v *monsterAOI, cell combat.Cell, sess *gateway.Session, p *proto.Packet, appearing bool) {
+// under its ground wire lock. Recheck a spawn under that lock so a
+// delayed spawn cannot undo a removal. Only spawns and removals need id.
+func sendGroundNews(hub *world.Hub, v *monsterAOI, cell combat.Cell, sess *gateway.Session, p *proto.Packet, id int64) {
 	if sess == nil {
 		return
 	}
 	wire := groundWireLock(sess)
 	wire.Lock()
 	defer wire.Unlock()
-	if appearing && v != nil {
-		if vc, ok := v.viewCell(sess.ID()); ok && !vc.Near(cell, AOIRadius) {
+	if !wire.forWorld(sess, hub) {
+		return
+	}
+	switch p.Opcode {
+	case OpGroundItemSpawned:
+		if v != nil {
+			if vc, ok := v.viewCell(sess.ID()); ok && !vc.Near(cell, AOIRadius) {
+				return
+			}
+		}
+		if ground := groundOfWorld(hub); ground != nil {
+			if _, ok := ground.Get(id); !ok {
+				return
+			}
+		}
+		if _, shown := wire.visible[id]; shown {
 			return
 		}
+		wire.visible[id] = cell
+	case OpGroundItemRemoved:
+		delete(wire.visible, id)
 	}
 	_ = sess.Send(p)
 }
@@ -202,6 +239,9 @@ func sendGroundItemList(sess *gateway.Session, hub *world.Hub, ground *groundite
 	wire := groundWireLock(sess)
 	wire.Lock()
 	defer wire.Unlock()
+	if !wire.forWorld(sess, hub) {
+		return nil
+	}
 	var items []grounditem.Item
 	if v := aoiOfWorld(hub); v != nil {
 		cell, ok := v.viewCell(sess.ID())
@@ -213,15 +253,19 @@ func sendGroundItemList(sess *gateway.Session, hub *world.Hub, ground *groundite
 		items = ground.InZone(entity.Zone)
 	}
 	res := groundItemListFor(items, entity, time.Now())
+	clear(wire.visible)
+	for _, it := range res.Items {
+		wire.visible[it.ID] = combat.CellOf(entity.Zone, float64(it.X), float64(it.Z))
+	}
 	return sess.Send(&proto.Packet{Opcode: OpGroundItemListResult, Data: res.Encode()})
 }
 
 // groundViewMove is one view's move within a zone: the cells its window gained
-// and lost (reconcile).
+// (reconcile). The wire keeps the items of cells it lost.
 type groundViewMove struct {
-	sess         *gateway.Session
-	viewer       int64
-	gained, lost []combat.Cell
+	sess   *gateway.Session
+	viewer int64
+	gained []combat.Cell
 }
 
 // groundBatchMax is the most frames of one view move queued as one batch.
@@ -230,22 +274,19 @@ const groundBatchMax = 64
 // deliverGroundMoves sends each moved view the ground items of the cells its
 // window gained and the removal of those in the cells it lost, each only if
 // it is still true at the send: an item is sent only while it still lies
-// there and the view still holds its cell, a removal only while the view
-// does not. One pass over the hub serves every move of the tick.
+// there and the view still holds its cell. Remove previously shown items
+// that left view or disappeared. One scan serves all gains this tick.
 func (v *monsterAOI) deliverGroundMoves(moves []groundViewMove) {
 	if len(moves) == 0 {
 		return
 	}
 	ground := groundOfWorld(v.world)
-	if ground == nil || ground.Count() == 0 {
+	if ground == nil {
 		return
 	}
 	wanted := map[combat.Cell]struct{}{}
 	for _, mv := range moves {
 		for _, c := range mv.gained {
-			wanted[c] = struct{}{}
-		}
-		for _, c := range mv.lost {
 			wanted[c] = struct{}{}
 		}
 	}
@@ -257,9 +298,6 @@ func (v *monsterAOI) deliverGroundMoves(moves []groundViewMove) {
 		c := groundCellOf(it)
 		byCell[c] = append(byCell[c], it)
 	}
-	if len(byCell) == 0 {
-		return
-	}
 	for _, mv := range moves {
 		v.deliverGroundMove(ground, mv, byCell)
 	}
@@ -270,7 +308,7 @@ func (v *monsterAOI) deliverGroundMove(ground *grounditem.Hub, mv groundViewMove
 	wire.Lock()
 	defer wire.Unlock()
 	centre, ok := v.viewCell(mv.sess.ID())
-	if !ok {
+	if !ok || !wire.forWorld(mv.sess, v.world) {
 		return // it left the world: nothing is owed
 	}
 	var frames []*proto.Packet
@@ -282,16 +320,19 @@ func (v *monsterAOI) deliverGroundMove(ground *grounditem.Hub, mv groundViewMove
 		frames = frames[:0]
 		return err == nil
 	}
-	for _, c := range mv.lost {
+	for id, c := range wire.visible {
 		if centre.Near(c, AOIRadius) {
-			continue // back in the window since
-		}
-		for _, it := range byCell[c] {
-			frames = append(frames, &proto.Packet{Opcode: OpGroundItemRemoved,
-				Data: (&GroundItemRemoved{ID: it.ID, Reason: GroundItemRemovedLeft}).Encode()})
-			if !flush(false) {
-				return
+			// A rapid return may have restored the cell while the item
+			// was removed out of sight. Retain only stacks still there.
+			if _, there := ground.Get(id); there {
+				continue
 			}
+		}
+		frames = append(frames, &proto.Packet{Opcode: OpGroundItemRemoved,
+			Data: (&GroundItemRemoved{ID: id, Reason: GroundItemRemovedLeft}).Encode()})
+		delete(wire.visible, id)
+		if !flush(false) {
+			return
 		}
 	}
 	now := time.Now()
@@ -300,12 +341,16 @@ func (v *monsterAOI) deliverGroundMove(ground *grounditem.Hub, mv groundViewMove
 			continue // out of the window again
 		}
 		for _, seen := range byCell[c] {
+			if _, shown := wire.visible[seen.ID]; shown {
+				continue
+			}
 			it, there := ground.Get(seen.ID)
 			if !there {
 				continue // picked or expired since
 			}
 			snap := snapshotOf(it, now).forViewer(mv.viewer)
 			snap.Lying = true
+			wire.visible[it.ID] = c
 			frames = append(frames, &proto.Packet{Opcode: OpGroundItemSpawned, Data: snap.EncodeSpawned()})
 			if !flush(false) {
 				return

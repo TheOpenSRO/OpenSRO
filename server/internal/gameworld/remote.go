@@ -160,8 +160,14 @@ func (m *Manager) build(ref *WorldRef, in registry.Instance) *World {
 	m.mu.Lock()
 	hooks := m.hooks
 	m.mu.Unlock()
+	var ground *grounditem.Hub
+	if open := m.OpenWorld(); open != nil && open.Ground != nil {
+		ground = open.Ground.NewLayer()
+	} else {
+		ground = grounditem.NewHub()
+	}
 	w := &World{Ref: ref, ID: in.ID, Key: in.Key, Owner: in.Owner, Party: in.Party, Created: in.Created, Expires: in.Expires,
-		Hub: world.NewHub(), Monsters: combat.NewHubAt(base), Ground: grounditem.NewHub(), mgr: m, clock: m.clock,
+		Hub: world.NewHub(), Monsters: combat.NewHubAt(base), Ground: ground, mgr: m, clock: m.clock,
 		hooks: hooks, Logger: m.logger}
 	m.mu.Lock()
 	m.live[w.ID] = w

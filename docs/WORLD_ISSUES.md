@@ -7483,6 +7483,51 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-nineteenth round — combat before loot and ground item expiry
+
+- [x] **The next target after knockback.** READ at 0x4ae590. The later
+  links do not repeat the initial range check. OURS. Keep checking each
+  link here. If a monster moves beyond reach, end the combo at that link's
+  deadline. Check the queued command against its own target. A move by
+  the player still cancels both actions.
+- [x] **Drops.** READ at 0x6a3090, 0x48f9b0 and 0x484d10. Releasing
+  ownership and [expiry](protocol/ground_items.md#expiry-and-leaving-view-round-1019)
+  are separate. Preserve the 180 s ordinary lifetime measured in round
+  893. Instances inherit the item rules and continue to expire drops
+  when empty. Reject late pickup before the next sweep. Track what each
+  session saw in its current world so crossing a cell boundary cannot
+  hide a removal or bring a stale drop back.
+- [x] **Built-in bot.** OURS. oBot 0.2.9 takes a fight before a walk
+  to loot. After a kill it may pick one eligible drop at its feet.
+  A new monster attack or skill clears an unfinished pickup walk and
+  its arrival retry. The pet can fetch independently.
+
+**MEASURED in OpenSRO.** A Godot network replay with 90 ms added each
+way knocked a living monster from 5 to 30 units on hit two. The attack
+sent at 325 ms on a second monster at 9 units used to fail at 725 ms.
+It now starts at 725 ms and hits at 1,225 ms. Moving at 408 ms cancels it.
+A separate regression moves the second target away and checks its
+refusal and unchanged mana.
+
+On an isolated server oBot 0.2.8 picked up all 15 gold piles before
+its first attack. In 0.2.9 both the clientless bot and the embedded Godot
+library faced four monsters and 15 gold piles. Each attacked first,
+picked one pile after each of three kills and kept attacking the fourth.
+The embedded run sent the next attack 17 ms after each pickup request.
+All 12 remaining piles produced expiry messages 180,325–180,326 ms
+after spawn. This measured packet delivery through NetClient, excluding
+physical input and the visual fade. Bridge tests cover the pickup walk.
+
+Jangan performance check, three 40,000-frame runs per build at
+1280×720 with Forward+ and native readers off. Medians below.
+
+| Measure | Previous | Current | Verdict |
+| --- | ---: | ---: | --- |
+| Frame (ms) | 1.26 | 1.25 | Same |
+| Entry (ms) | 9,910 | 9,688 | Same |
+| Longest work frame (ms) | 3,138 | 3,145 | Same |
+| Frames over 100 ms | 4 | 5 | Same |
+
 ## One-thousand-and-eighteenth round — the next attack after a kill
 
 - [x] **Keep the next target.** READ at 0x4ae590, 0x4ad7a0 and

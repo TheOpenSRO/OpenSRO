@@ -345,7 +345,7 @@ func (v *monsterAOI) reconcile() {
 			continue
 		}
 		gained, lost := windowDiff(old, cell, AOIRadius)
-		groundOwed = append(groundOwed, groundViewMove{sess: e.Session, viewer: e.CharacterID, gained: gained, lost: lost})
+		groundOwed = append(groundOwed, groundViewMove{sess: e.Session, viewer: e.CharacterID, gained: gained})
 		ev := viewEvents{sess: e.Session}
 		ev.enters = v.monsters.IDsInCells(nil, gained)
 		view.markPending(ev.enters)

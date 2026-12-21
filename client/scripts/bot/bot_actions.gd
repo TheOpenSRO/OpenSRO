@@ -92,6 +92,13 @@ static func stop(w, _net, r: Dictionary) -> String:
 ## The monster becomes the client's selection, as a click's does (the target
 ## window and the ring), and is attacked.
 static func _select_monster(w, id: int) -> void:
+	# The hunt can now take over on the way to a drop. Clear the arrival
+	# retry before changing destination, even if the pickup reply is late.
+	if w._pending_pickup_id != -1:
+		w._pending_pickup_id = -1
+		if w._has_move_target:
+			w._stop_own_walk()
+			w._send_stop()
 	w._last_attack_target = id
 	w._show_target(id)
 	w._ring_on_monster(id)
