@@ -367,6 +367,15 @@ func keepUpInReach(attacker world.Position, m combat.Monster, weaponRange float6
 // CombatNet.REFUSED_TOO_FAR).
 const refusedTooFar = "too far away"
 
+// Send the current leg before refusing a monster attack. Include the
+// action block even for a basic swing so its explicit zero skill ID
+// distinguishes it from a newer skill requested against the same target.
+func refuseMonsterRange(sess *gateway.Session, monsters *combat.Hub, target, skill int64) error {
+	resyncMonster(sess, monsters, target)
+	res := &AttackResult{Error: refusedTooFar, MonsterID: target, SkillID: skill, Action: &ActionBlock{}}
+	return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()})
+}
+
 // resyncMonster sends sess monster id's leg as the server has it now -- an
 // OpMonsterMoved from its current position to its destination, or a stop
 // where it stands (speed 0 for a monster that never walked: the client
@@ -477,8 +486,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 			// run used to end in silence and the player stood idle beside
 			// a monster still fighting it. The refusal names the monster,
 			// and the monster's own position goes first (resyncMonster).
-			resyncMonster(sess, deps.monsters, target)
-			_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusedTooFar, MonsterID: target}).Encode()})
+			_ = refuseMonsterRange(sess, deps.monsters, target, 0)
 			return 0, false
 		}
 		// A weapon swap changes the timer and ammunition as well as the damage.
@@ -559,17 +567,23 @@ func skillHandsOff(ref *refdata.Skill) bool {
 	return ref != nil && ref.AutoAttackType == 1 && ref.BasicChainCode == 0
 }
 
-// Tick_UseSkill phase 3 checks the attack type, not damage. Recheck
-// the action generation in case the cast was interrupted during resolution.
-func handOffAttack(sess *gateway.Session, d combatDeps, id, target int64, row *refdata.Skill, pvp *pvpTarget, gen uint64) {
+// Tick_UseSkill phase 3 runs from the post, including time spent
+// settling instant hits. A queued action takes priority over a plain
+// swing. Recheck the generation in case resolution was interrupted.
+func handOffAttack(sess *gateway.Session, d combatDeps, id, target int64, row *refdata.Skill, pvp *pvpTarget, gen uint64, posted time.Time) {
 	if !skillHandsOff(row) || !chainCurrent(id, gen) {
 		return
 	}
+	if q := attackSequenceFor(sess, gen); q != nil && q.next != nil {
+		return
+	}
+	// Zero tells the repeat loops to wait a full weapon interval.
+	wait := clampDelay(time.Until(posted.Add(handOffDelay(row))))
 	if pvp != nil {
-		pvpKeepUp.arm(sess, d, id, pvp.kind, int64(pvp.uid), handOffDelay(row))
+		pvpKeepUp.arm(sess, d, id, pvp.kind, int64(pvp.uid), wait)
 	} else if d.monsters != nil {
 		if m, ok := d.monsters.Get(target); ok && m.HP > 0 {
-			armKeepUp(sess, d, id, target, handOffDelay(row))
+			armKeepUp(sess, d, id, target, wait)
 		}
 	}
 }

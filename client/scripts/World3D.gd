@@ -1633,6 +1633,7 @@ var _pending_skill_hit_code := ""
 ## The skill id of that cast (0 = none), consumed with it: the result's
 ## sounds key by it (round 614, CombatAudio / SkillAudio).
 var _pending_skill_id := 0
+var _pending_skill_monster := 0
 ## characterdata code name -> BCRadius (NpcTableReader.COL_BC_RADIUS, world
 ## units), for every row: the player's body (GENDER_BODY_CODE) and each
 ## monster's species (MonsterSnapshot.code_name) are the two halves of the
@@ -1656,6 +1657,9 @@ var _pending_attack: Dictionary = {}
 ## Emptied by anything the player does next -- another attack, a walk,
 ## typing, a zone change -- and by the result itself.
 var _released_attack: Dictionary = {}
+## A selection survives a ground click. Only the last attack order can
+## resume chasing after a server range refusal.
+var _follow_monster := -1
 ## The animation-clock time of the player's last combat action (attack or cast).
 ## While within COMBAT_STANCE_SECONDS of it, a standing player holds the battle
 ## stance (STAND_BATTLE) instead of the town idle -- the real fighters carry a
@@ -16137,7 +16141,6 @@ func _attack_pvp(kind: int, id: int, skill_id: int = 0, basic_code: String = "",
 		return
 	_drop_trace_for_action(skill_id, "an attack on %s %d" % ["COS" if kind == JobPvpNet.TARGET_COS else "player", id])
 	_drop_pending_attack()
-	_pending_pvp = {}
 	if _pvp_ground(kind, id) == null:
 		_log_system(SelfCast.INVALID_TARGET_TEXT)
 		return
@@ -16829,6 +16832,9 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 			_land_other_hits(sc, 0, 255, "hawk")
 		return
 	if body == player:
+		if sc.phase == SkillNet.CAST_START and sc.target_type == SkillNet.TARGET_ENTITY \
+				and sc.target_id == int(_released_attack.get("monster", -1)) and sc.skill_id == int(_released_attack.get("skill", -1)):
+			_released_attack["started"] = true
 		# A timed basic attack starts on both screens. Its ordinary
 		# result settles this clip without charging a quickslot or
 		# treating an automatic repeat as a new skill.
@@ -17445,12 +17451,13 @@ var _player_one_shot_loop := false
 ## cast it is casting (round 785's client review, finding 4). READ
 ## (auto_command.md): the retail client cancels its action on a move click
 ## (0x7074 command 2, `0x4ad320` clears the queue and stops the walk);
-## OpenSRO's protocol has no cancel message -- its server ends the action on
-## the move's position update, which this order sends (session/keepup.go) --
-## so nothing more is sent. Its hits land, as retail's end lands them
+## OpenSRO cancels a trace explicitly and ends attacks when the move
+## reaches the server. Its hits land, as retail's end lands them
 ## (FUN_00a50a00). A Ghost Walk's slide is not a move order (its own walk
 ## waits, _own_slide_active) and is left alone.
 func _end_own_cast_for_move(why: String) -> void:
+	if player != null:
+		_combat_faces.erase(player.get_instance_id())
 	var active := _deco_on(player)
 	if active.is_empty() or _own_slide_active():
 		return
@@ -17540,7 +17547,7 @@ var _ground_landing: GhostWalk.Landing = null
 ## When the band cannot be computed -- a species with no BCRadius row, a skill
 ## the catalog does not know, no archive at all -- the request goes out at once
 ## and the server judges the distance, as before; the log says which.
-func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = "") -> void:
+func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = "", retry: bool = false) -> void:
 	_ghost_walk_click = Vector3.INF
 	# Round 894: not while knocked down (PlayerKnock).
 	if _knock_holds("an attack on monster %d" % monster_id):
@@ -17570,6 +17577,8 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 	if skill_id == 0 and _weapon_broken():
 		_show_broken_weapon()
 		return
+	if not retry:
+		_keepup_rewalks = 0
 	LatencyProbe.attack_click(monster_id, Time.get_ticks_msec())
 	var planned := _attack_band(monster_id, skill_id)
 	# Both send-at-once paths tell the server where the player stands first,
@@ -17600,7 +17609,7 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 		return
 	var band: Vector2 = planned["band"]
 	_pending_attack = {"monster": monster_id, "skill": skill_id, "code": basic_code,
-		"stop": band.x, "reach": band.y, "tight": false, "retries": 0}
+		"stop": band.x, "reach": band.y, "tight": retry, "retries": 0}
 	if not _step_pending_attack() and not _pending_attack.is_empty():
 		var snap = _monster_snapshots.get(monster_id)
 		var gap := Vector2(player.position.x, player.position.z).distance_to(Vector2(snap.x, snap.z))
@@ -17728,22 +17737,24 @@ func _hold_cast_approach() -> bool:
 ## target's death. A click that starts a walk of its own replaces the move
 ## target instead and only clears _pending_attack.
 func _drop_pending_attack() -> void:
-	_released_attack = {}
-	if not _pending_friend_cast.is_empty():
-		_pending_friend_cast = {}
+	var walking := _approach_pending()
+	_clear_attack_orders()
+	if walking:
 		_has_move_target = false
-	# Round 802: a PvP attack's walk, and the attack itself (its keep-up's
-	# answers are no longer drawn as this player's).
-	_pvp_target = {}
-	if not _pending_pvp.is_empty():
-		_pending_pvp = {}
-		_has_move_target = false
-	if _pending_attack.is_empty():
-		return
+		player.velocity.x = 0.0
+		player.velocity.z = 0.0
+
+## A held approach needs another tick even when it has no destination yet.
+func _approach_pending() -> bool:
+	return not _pending_attack.is_empty() or not _pending_friend_cast.is_empty() or not _pending_pvp.is_empty()
+
+func _clear_attack_orders() -> void:
 	_pending_attack = {}
-	_has_move_target = false
-	player.velocity.x = 0.0
-	player.velocity.z = 0.0
+	_released_attack = {}
+	_follow_monster = -1
+	_pending_friend_cast = {}
+	_pending_pvp = {}
+	_pvp_target = {}
 
 ## Sends the pending attack from where the player stands: the walk ends, the
 ## position goes out first (_flush_position), then the request.
@@ -17766,34 +17777,47 @@ func _release_pending_attack() -> void:
 	# (_rewalk_after_refusal). Set after the send: _send_attack clears it.
 	_released_attack = attack
 
-## The approach walk's answer to a refused release. The server measures the
-## distance a round trip after the client did, and a target walking away has
-## gained v x that in between; the engine's phase 1 simply keeps walking while
-## the target is out of reach (docs/protocol/auto_command.md, "The attack
-## tick"). So a refusal as too far away for the plain swing the walk released
-## -- its target alive and not dying -- walks again, now releasing only inside
-## the stop distance, up to CombatNet.APPROACH_RETRY_CAP times. A skill is not
-## sent again (CombatNet.should_rewalk, round 534): its cast already played.
-## True when it walks again.
+## The previous target's result may arrive after a new order. A legacy
+## reply without an echoed target or skill can only match the fields it has.
+func _answers_release(result: CombatNet.AttackResult) -> bool:
+	if _released_attack.is_empty():
+		return false
+	if result.monster_id != 0 and result.monster_id != int(_released_attack["monster"]):
+		return false
+	return result.hits == null or not result.hits.has_skill_id() or result.hits.skill_id == int(_released_attack["skill"])
+
+func _clear_pending_skill() -> void:
+	_pending_skill_id = 0
+	_pending_skill_monster = 0
+	_pending_skill_hit_code = ""
+
+func _answers_pending_skill(result: CombatNet.AttackResult) -> bool:
+	if result.hits.skill_id != _pending_skill_id:
+		return false
+	return _pending_skill_monster == 0 or result.monster_id == 0 or result.monster_id == _pending_skill_monster
+
+## Re-approach only the action still selected. An old reply must never
+## restart movement after an explicit walk or turn a queued cast into two.
 func _rewalk_after_refusal(result: CombatNet.AttackResult) -> bool:
 	var released := _released_attack
 	_released_attack = {}
-	if released.is_empty() or not _pending_attack.is_empty():
-		return false
 	var monster_id := int(released["monster"])
-	if result.monster_id != 0 and result.monster_id != monster_id:
+	if _player_dead or _approach_pending() or _has_move_target or monster_id != _follow_monster or monster_id != _last_attack_target:
 		return false
 	var alive := _monster_snapshots.has(monster_id) and _monster_bodies.has(monster_id) \
 		and not _dying_until.has(monster_id)
 	var retries := int(released.get("retries", 0))
 	var skill_id := int(released.get("skill", 0))
-	if not CombatNet.should_rewalk(result.error, alive, retries, skill_id):
+	var confirmed: bool = skill_id > 0 and not released.get("started", false) and result.monster_id == monster_id \
+		and result.target_type == SkillNet.TARGET_ENTITY and result.hits != null and result.hits.skill_id == skill_id
+	if not CombatNet.should_rewalk(result.error, alive, retries, skill_id, confirmed):
 		if result.error == CombatNet.REFUSED_TOO_FAR and alive:
 			if skill_id != 0:
 				print("World3D: skill %d on monster %d refused as too far away -- not cast again" % [skill_id, monster_id])
 			else:
 				print("World3D: monster %d still too far away after %d walk(s) -- giving up" % [monster_id, retries])
 		return false
+	_snap_to_server_pos(monster_id)
 	var again := released.duplicate()
 	again["tight"] = true
 	again["retries"] = retries + 1
@@ -17860,7 +17884,7 @@ func _rewalk_after_keepup_refusal(result: CombatNet.AttackResult) -> bool:
 	var monster_id := result.monster_id
 	if result.error != CombatNet.REFUSED_TOO_FAR or monster_id == 0 or _player_dead:
 		return false
-	if monster_id != _last_attack_target or not _pending_attack.is_empty() or _has_move_target:
+	if monster_id != _follow_monster or monster_id != _last_attack_target or _approach_pending() or _has_move_target:
 		return false
 	if not _monster_snapshots.has(monster_id) or not _monster_bodies.has(monster_id) or _dying_until.has(monster_id):
 		return false
@@ -17868,10 +17892,11 @@ func _rewalk_after_keepup_refusal(result: CombatNet.AttackResult) -> bool:
 		print("World3D: monster %d out of reach again after %d walk(s) back -- not following it further" % [
 			monster_id, _keepup_rewalks])
 		return false
+	_snap_to_server_pos(monster_id)
 	_keepup_rewalks += 1
 	print("World3D: the keep-up lost monster %d out of reach -- walking back into reach (%d/%d)" % [
 		monster_id, _keepup_rewalks, CombatNet.APPROACH_RETRY_CAP])
-	_attack_monster(monster_id)
+	_attack_monster(monster_id, 0, "", true)
 	return true
 
 ## Tells the server where the player stands now, if that is not what it was
@@ -17899,9 +17924,7 @@ func _flush_position() -> void:
 	if _move_sync.flush(player.position) == "stop":
 		_send_stop()
 
-## Sends an attack request: a plain swing when skill_id is 0, else the cast --
-## whose animation, battle stance and hit effect are armed here, when the
-## request actually goes out, not when it was asked for.
+## Send a basic swing (skill_id 0) or a skill. Animation waits for the server.
 ##
 ## Any request forgets the attack the approach walk released before it
 ## (round 534): the next refusal answers this request, not that one. A swing
@@ -17911,6 +17934,7 @@ func _flush_position() -> void:
 ## attack after this returns.
 func _send_attack(monster_id: int, skill_id: int, basic_code: String) -> void:
 	_released_attack = {}
+	_follow_monster = monster_id
 	# Round 808: no arrow-key move for 500 ms after an action request (+0x48).
 	_move_send_block_ms = MOVE_SEND_BLOCK_MS
 	if skill_id == 0:
@@ -17922,6 +17946,7 @@ func _send_attack(monster_id: int, skill_id: int, basic_code: String) -> void:
 	_last_combat_time = _player_anim_time
 	_pending_skill_hit_code = basic_code
 	_pending_skill_id = skill_id
+	_pending_skill_monster = monster_id
 	SkillAudio.set_current(player, skill_id)
 	_fx_self_cast = {}
 	if OS.get_environment("OPENSRO_QA_HOTKEY") != "":
@@ -17935,9 +17960,12 @@ func _send_attack(monster_id: int, skill_id: int, basic_code: String) -> void:
 ## hit (_own_skill_hit): the damage number, the struck body's reaction or
 ## death, the DamageEfp and the hit sounds. Nothing of the plain swing plays.
 func _own_skill_result(result: CombatNet.AttackResult, skill: int, code: String) -> void:
-	_released_attack = {}
 	var monster: int = result.monster_id if result.monster_id != 0 else _last_attack_target
-	if not _is_winding_up(skill):
+	var active := _deco_on(player)
+	var winding := _is_winding_up(skill) and int(active.get("windup_target", monster)) == monster
+	var displaced := result.target_type == SkillNet.TARGET_ENTITY and (_has_move_target \
+		or (_follow_monster > 0 and _follow_monster != monster) or (active.has("windup") and not winding))
+	if not winding:
 		_arm_skill_cooldown(skill)
 	var hits := result.hits
 	var n_hits := hits.hit_count if hits != null and hits.hit_count > 0 else 1
@@ -17962,13 +17990,20 @@ func _own_skill_result(result: CombatNet.AttackResult, skill: int, code: String)
 	# (the combat lane's READ: retail's skill deco turns its caster every
 	# frame); for the row's PreparingTime + CastingTime and a second more
 	# (OURS bound).
-	if target != null:
+	if target != null and not displaced:
 		var tm: Array = SkillEffects._timings.get(skill, [0, 0])
 		_face_while_striking(player, 0.0, _monster_position_of.bind(monster),
 			float(int(tm[0]) + int(tm[1])) / 1000.0 + 1.0, monster)
 	var blow := {"skill": skill, "cast": true, "critical": result.player_critical, "hwan": result.berserk_active}
 	var contact := _own_skill_hit.bind(result, skill, code, monster, blow)
-	if not _release_windup(skill, n_hits, contact):
+	if winding:
+		_release_windup(skill, n_hits, contact)
+	elif displaced:
+		# The old cast no longer owns the player's clip. Settle its
+		# confirmed contacts without restarting the cast over the new one.
+		for h in n_hits:
+			contact.call(h)
+	else:
 		_start_deco(player, skill, target, "own cast at monster %d" % monster,
 			{"code": code, "hits": n_hits, "on_hit": contact})
 	if result.monster_died:
@@ -19207,7 +19242,7 @@ func _step_move_order(delta: float) -> void:
 		_step_pending_friend_cast()
 	if not _pending_pvp.is_empty():
 		_step_pending_pvp()
-	if _pending_attack.is_empty() and _pending_friend_cast.is_empty() and _pending_pvp.is_empty():
+	if not _approach_pending():
 		_approach_blocked_at = Vector3.INF
 	elif _has_move_target and _approach_blocked_at != Vector3.INF \
 			and Vector2(_move_target.x - _approach_blocked_at.x, _move_target.z - _approach_blocked_at.z).length() < APPROACH_BLOCKED_HOLD:
@@ -19241,9 +19276,9 @@ func _step_move_order(delta: float) -> void:
 func _end_move_order_for_arrival() -> void:
 	# A successful warp also ends the local five-second battle stance.
 	_last_combat_time = -INF
+	_clear_attack_orders()
 	_plain_windup = {}
-	_pending_skill_id = 0
-	_pending_skill_hit_code = ""
+	_clear_pending_skill()
 	_has_move_target = false
 	_move_heading_run = false
 	if player != null:
@@ -25849,6 +25884,7 @@ func _physics_step(delta: float) -> void:
 		_pending_attack = {}
 		_released_attack = {}
 		_pending_friend_cast = {}
+		_pending_pvp = {}
 	# Round 860: held by the scroll, nothing walks into reach either.
 	if _scroll_hold():
 		_pending_pvp = {}
@@ -25868,7 +25904,7 @@ func _physics_step(delta: float) -> void:
 	var pp := Time.get_ticks_usec() if FrameSplit.on else 0
 	# Round 653's follow-up: an approach whose move a wall ended is re-issued
 	# here on the next tick (_step_move_order).
-	if not recovering and (_has_move_target or not _pending_attack.is_empty() or not _pending_friend_cast.is_empty()):
+	if not recovering and (_has_move_target or _approach_pending()):
 		_step_move_order(delta)
 	elif qa_walking:
 		# OPENSRO_QA_WALK: walk on a fixed world heading (its own path; no
@@ -26244,7 +26280,7 @@ func _sync_move_order() -> void:
 				# can pass a wall corner the server's meets (MEASURED: 0.87
 				# units off over 150, from 0.01 off cj_luxury's wall).
 				# Approaches re-aim every tick and keep their point.
-				if _pending_attack.is_empty() and _pending_friend_cast.is_empty() and _pending_pvp.is_empty():
+				if not _approach_pending():
 					_move_target.x = sent.x
 					_move_target.z = sent.z
 				_move_sync.sent_destination(sent, now_ms)
@@ -32638,15 +32674,12 @@ func _issue_walk(point: Vector3) -> String:
 		NetClient.logout.cancel()
 	# Round 846: whether the walk in effect is an approach (its point re-aims
 	# every tick; the click below supersedes it rather than meeting its point).
-	var was_approach := not _pending_attack.is_empty() or not _pending_friend_cast.is_empty() \
-		or not _pending_pvp.is_empty() or _pending_pickup_id != -1
+	var was_approach := _approach_pending() or _pending_pickup_id != -1
 	# A click on the ground supersedes an attack that was walking into reach,
 	# and a friendly cast walking to its player (round 622's review) -- even
 	# one the filter below does not send (OURS: where retail drops a pending
 	# action on a click is not read).
-	_pending_attack = {}
-	_released_attack = {}
-	_pending_friend_cast = {}
+	_clear_attack_orders()
 	# And a walk to a ground item (round 653's review): its arrival or wall
 	# stop would ask for the item from wherever this walk ends.
 	_pending_pickup_id = -1
@@ -32789,9 +32822,7 @@ func _start_heading_run(dir: Vector3) -> String:
 func _begin_heading_run(h: float) -> String:
 	# The click supersedes an attack or friendly cast walking into reach, as
 	# a ground click does.
-	_pending_attack = {}
-	_released_attack = {}
-	_pending_friend_cast = {}
+	_clear_attack_orders()
 	# And a walk to a ground item (round 653's review): the run is the order
 	# now, so a wall that stops it must not ask for the item from there.
 	_pending_pickup_id = -1
@@ -35531,8 +35562,7 @@ func _pick_up_ground_item(ground_id: int) -> void:
 		_move_target = target
 		_has_move_target = true
 		_move_heading_run = false
-		_pending_attack = {}
-		_released_attack = {}
+		_clear_attack_orders()
 	else:
 		# Picked up from where the player stands: an attack still walking into
 		# reach ends here, with its walk.
@@ -36114,6 +36144,7 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 			_fx_self_cast_accepted()
 			NetClient.list_skills(NetClient.current_character_name)
 		return
+	var matches_target := _pending_skill_monster == 0 or result.monster_id == 0 or result.monster_id == _pending_skill_monster
 	if result.error != "":
 		_combat_line = "Attack failed: %s" % result.error
 		print("World3D: attack refused: %s" % result.error)
@@ -36130,21 +36161,27 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 			_log_system(result.error)
 		# A refused extra key can overtake the active shot. Its explicit
 		# CAST_CANCEL ends an interrupted windup, never a duplicate's refusal.
-		if result.hits != null and result.hits.has_skill_id():
-			if result.hits.skill_id != _pending_skill_id or _is_winding_up(result.hits.skill_id):
+		var named := result.hits != null and result.hits.has_skill_id()
+		if named and result.hits.skill_id != 0:
+			if not _answers_pending_skill(result) or _is_winding_up(result.hits.skill_id):
 				return
-		elif _pending_skill_id != 0 and _is_winding_up(_pending_skill_id):
+			if NetClient.awaiting_attack(result.hits.skill_id, result.monster_id, SkillNet.TARGET_ENTITY):
+				return
+		elif not named and not matches_target:
+			return
+		elif not named and _pending_skill_id != 0 and _is_winding_up(_pending_skill_id):
 			_end_deco(player, "refused attack")
-		_pending_skill_id = 0
-		_pending_skill_hit_code = ""
+		if not named or result.hits.skill_id != 0:
+			_clear_pending_skill()
 		# A refusal of a request the approach walk released is that walk's
 		# (_rewalk_after_refusal); any other is the keep-up's own (round 785).
-		var answers_release := not _released_attack.is_empty()
-		if result.error == CombatNet.REFUSED_TOO_FAR and result.monster_id != 0:
-			_snap_to_server_pos(result.monster_id)
-		if not _rewalk_after_refusal(result) and not answers_release:
+		if _answers_release(result):
+			_rewalk_after_refusal(result)
+		elif _released_attack.is_empty() and (not named or result.hits.skill_id == 0):
 			_rewalk_after_keepup_refusal(result)
 		return
+	if _answers_release(result):
+		_released_attack = {}
 	# Round 785: this player's cast at a monster is drawn by its decoration,
 	# with no plain swing. Round 785's client review, finding 7: a result
 	# that names the skill it answers (SkillHits.skill_id, the server lane's
@@ -36159,20 +36196,19 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 			_pending_skill_id])
 	if told and result.hits.skill_id != 0:
 		var answered := result.hits.skill_id
-		var answered_code := _pending_skill_hit_code if answered == _pending_skill_id else ""
+		var pending := _answers_pending_skill(result)
+		var answered_code := _pending_skill_hit_code if pending else ""
 		if answered_code == "" and not _fx_self_cast.is_empty() and int(_fx_self_cast["skill"]) == answered:
 			answered_code = String(_fx_self_cast.get("code", ""))
 			_fx_self_cast = {}
-		if answered == _pending_skill_id:
-			_pending_skill_id = 0
-			_pending_skill_hit_code = ""
+		if pending:
+			_clear_pending_skill()
 		_own_skill_result(result, answered, answered_code)
 		return
-	if not told and _pending_skill_id != 0:
+	if not told and matches_target and _pending_skill_id != 0:
 		var cast_id := _pending_skill_id
 		var cast_code := _pending_skill_hit_code
-		_pending_skill_id = 0
-		_pending_skill_hit_code = ""
+		_clear_pending_skill()
 		_own_skill_result(result, cast_id, cast_code)
 		return
 	# A self cast that dealt damage (a Target_Required 0 attack row, the spear
@@ -36185,7 +36221,6 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		_fx_self_cast = {}
 		_own_skill_result(result, self_id, self_code)
 		return
-	_released_attack = {}
 	# One line per exchange, so a render's log says what the fight did
 	# without reading it off a label. t is the animation clock the death
 	# hold and the "body removed" line read, so a kill can be timed against
@@ -36204,16 +36239,27 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	# that is when the monster's own hit reaction plays. Round 785: for a
 	# plain swing the clip is one of the base attack's skillaniset2 SHOT list
 	# at random, as retail picks it (_plain_swing_type).
+	# Honour an already started shot. A late instant blow still lands on
+	# its victim without starting another swing over the new order.
 	var early := _take_plain_windup(result.monster_id)
+	var current := result.monster_id == 0 or result.monster_id == _follow_monster
 	var playing := early.has("shot_start")
+	# Legacy servers can interleave an untagged keep-up blow with a
+	# self cast. It still plays, without taking back the chase or facing.
+	var repeat_during_self_cast := not told and not _fx_self_cast.is_empty() and _follow_monster < 0 and not _has_move_target
+	var animate := current or playing or repeat_during_self_cast
 	var elapsed := maxf(_player_anim_time - float(early["shot_start"]), 0.0) if playing else 0.0
-	var swing_type := int((early["deco"] as SkillDeco).types[SkillDeco.SHOT]) if playing else _plain_swing_type()
-	if swing_type < 0:
+	var swing_type := -1
+	if playing:
+		swing_type = int((early["deco"] as SkillDeco).types[SkillDeco.SHOT])
+	elif animate:
+		swing_type = _plain_swing_type()
+	if animate and swing_type < 0:
 		swing_type = ATTACK_SEQUENCE[_attack_step % ATTACK_SEQUENCE.size()]
 		_attack_step += 1
 	var swing_group := String(early.get("group", _player_weapon_group))
-	var swing_entry := _body_animation_entry(_player_body, swing_type, swing_group)
-	if swing_entry == null:
+	var swing_entry := _body_animation_entry(_player_body, swing_type, swing_group) if animate else null
+	if animate and swing_entry == null:
 		swing_entry = _body_animation_entry(_player_body, BsrReader.AnimationEntry.TYPE_ATTACK, swing_group)
 	var lands_after := 0.0
 	var swing_seconds := 0.0
@@ -36260,7 +36306,7 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	# Round 785: the player turns to face what it strikes while the swing
 	# plays (CombatFacing: retail's skill deco turns its caster every frame).
 	# A blow resets the walk-back count of the keep-up's refusals.
-	if monster != -1:
+	if current and monster != -1:
 		_face_while_striking(player, 0.0, _monster_position_of.bind(monster), swing_seconds, monster)
 		_keepup_rewalks = 0
 	# A skill cast (not a plain attack) plays that skill's own hit effect on the
@@ -36268,17 +36314,16 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	# inherit it.
 	# A result naming a plain swing (finding 7) leaves a cast still pending
 	# to its own answer.
-	var skill_hit_code := "" if told else _pending_skill_hit_code
-	var cast_skill := 0 if told else _pending_skill_id
-	if not told:
-		_pending_skill_hit_code = ""
-		_pending_skill_id = 0
+	var skill_hit_code := "" if told or not matches_target else _pending_skill_hit_code
+	var cast_skill := 0 if told or not matches_target else _pending_skill_id
+	if not told and matches_target:
+		_clear_pending_skill()
 	# The skill this blow carries, for its sounds: the cast's, or the weapon's
 	# base attack for a plain swing (SkillAudio.base_attack_skill), recorded
 	# as the player's current skill for the animation-fired sounds.
 	var blow_skill := cast_skill if cast_skill != 0 else \
 		SkillAudio.base_attack_skill(maxi(_player_weapon_type_id4(), 0))
-	if cast_skill == 0:
+	if cast_skill == 0 and current:
 		SkillAudio.set_current(player, blow_skill)
 	var blow_audio := {"skill": blow_skill, "cast": cast_skill != 0,
 		"critical": result.player_critical, "hwan": result.berserk_active}
@@ -36385,12 +36430,10 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	# No monster list here any more (round 655): the result carries the
 	# monster's health and death, applied as the blow lands, and a full list
 	# of a 500-monster view after every swing was the cost.
-	# OpUseSkill's response reuses this same OpAttackResult (see
-	# SkillNet's doc comment) -- refresh here too so a just-used skill's
-	# updated cooldown shows up in the Skills tab. Harmless no-op extra
-	# traffic for a plain (non-skill) attack, same tradeoff the quest
-	# refresh above already makes.
-	NetClient.list_skills(NetClient.current_character_name)
+	# Named skill replies refreshed their cooldowns above. Only an old
+	# server can leave the kind of this reply unknown.
+	if not told:
+		NetClient.list_skills(NetClient.current_character_name)
 
 # --- A monster's blow (round 540) -------------------------------------------
 #

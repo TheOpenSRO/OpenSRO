@@ -55,23 +55,39 @@ func runningAttack(sess *gateway.Session, id int64) *attackSequence {
 func (q *attackSequence) enqueue(handle gateway.Handler, p *proto.Packet, monsters *combat.Hub, refused *AttackResult) error {
 	reply := &proto.Packet{Opcode: OpAttackResult, Data: refused.Encode()}
 	// 0x4acc40: a duplicate of the running skill is refused 0x4004.
-	if q.next != nil || refused.SkillID == q.skill {
+	if refused.SkillID == q.skill {
 		return q.from.Session.Send(reply)
 	}
-	// A hand-off may already have been armed when the shot landed.
-	keepUp.Cancel(q.from.CharacterID)
-	pvpKeepUp.cancel(q.from.CharacterID)
+	// A missing monster normally fails at resolution, after costs. Check
+	// before replacing a valid choice and again after the preceding hit.
+	targetGone := func() bool {
+		target := refused.MonsterID
+		if monsters == nil || target <= 0 || refused.EchoedTargetType() != TargetEntity || isCOSUID(target) {
+			return false
+		}
+		m, ok := monsters.Get(target)
+		return !ok || m.HP <= 0 || m.Zone != q.from.Zone
+	}
+	if targetGone() {
+		return q.from.Session.Send(reply)
+	}
+	if q.next != nil {
+		// READ 0x4ad630: at depth two, remove the tail (0x4af560)
+		// before appending. OURS: settle the displaced request once.
+		if err := q.from.Session.Send(q.refuse); err != nil {
+			return err
+		}
+	} else {
+		// The shot may already have armed a plain swing.
+		keepUp.Cancel(q.from.CharacterID)
+		pvpKeepUp.cancel(q.from.CharacterID)
+	}
 	packet := &proto.Packet{Opcode: p.Opcode, Data: append([]byte(nil), p.Data...)}
 	q.refuse = reply
 	q.next = func() {
-		// The preceding blow may have killed the next command's target.
-		// The normal reach gate leaves missing monsters to resolution,
-		// which runs after costs and reuse have already been charged.
-		if target := refused.MonsterID; monsters != nil && target > 0 && refused.EchoedTargetType() == TargetEntity && !isCOSUID(target) {
-			if m, ok := monsters.Get(target); !ok || m.HP <= 0 || m.Zone != q.from.Zone {
-				_ = q.from.Session.Send(reply)
-				return
-			}
+		if targetGone() {
+			_ = q.from.Session.Send(reply)
+			return
 		}
 		if err := handle(context.Background(), q.from.Session, packet); err != nil {
 			_ = q.from.Session.Close()

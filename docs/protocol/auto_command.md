@@ -51,8 +51,11 @@ duplicate of the running attack/skill/pick-up is refused `0x4004`, and
 `Push` is where "a new action ends the old one" lives: an empty queue takes the
 action; a front TRACE is dropped for it; a front action in phase 5 or 1 is
 cleared for it; a front action in phase **2 or 3 keeps running and the new one
-queues behind it** -- and the keep-up ends itself when it sees depth 2. Phase 0
-or 4 refuses (busy).
+queues behind it**. READ at `0x4ad630`. When the depth is already two,
+`0x4af560` removes the last entry and `0x4af600` appends the new command.
+The front entry keeps its place and its phase clock. The duplicate check
+at `0x4acc40` runs before this replacement. A repeating attack ends when
+it sees the waiting command after its cooldown. Phase 0 or 4 refuses (busy).
 
 ## The attack tick (`0x4ad8e0`, kind 1)
 
@@ -251,7 +254,10 @@ groups: skills and items share it (round 504).
 The server checks the base attack for the current weapon on every swing.
 An accepted type-1 skill against a living hostile target resumes plain
 attacks after preparation, casting and action duration. This includes
-zero-damage stuns. A second click on that target cannot skip the wait.
+zero-damage stuns. Measure from the accepted skill, including time spent
+applying effects and recording use. Even an instant hit uses that deadline.
+The repeat loop still checks the weapon's cooldown. A second click on
+that target cannot skip the wait.
 Chains use the same post times against monsters, players and pets. Count
 the head's preparation and casting time once from the accepted action.
 Only the final link can hand off. MEASURED across 582 learnable chain

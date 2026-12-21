@@ -47,8 +47,8 @@ func TestRapidAttackCastOrder(t *testing.T) {
 	}
 }
 
-// One click can wait behind the active shot. A third must neither
-// displace it nor be charged, and a move cancels both outstanding casts.
+// The third click replaces the second. A subsequent interruption ends
+// the active shot and the replacement without charging either follow-up.
 func TestQueuedAttackCancellation(t *testing.T) {
 	for _, how := range []string{"move", "cancel", "action reset"} {
 		t.Run(how, func(t *testing.T) {
@@ -73,7 +73,7 @@ func TestQueuedAttackCancellation(t *testing.T) {
 			}
 			cast(r785AoE)
 			cast(r785Knock)
-			refused(r785Knock)
+			refused(r785AoE)
 			switch how {
 			case "move":
 				w.send(t, proto.OpMovementRequest, clickTo(w.me.Pos.X-40, 0, w.me.Pos.Z))
@@ -87,7 +87,7 @@ func TestQueuedAttackCancellation(t *testing.T) {
 				t.Fatal(err, stop)
 			}
 			refused(row.ID)
-			refused(r785AoE)
+			refused(r785Knock)
 			if m, _ := w.monsters.Get(id); m.HP != 1000 {
 				t.Fatal(m)
 			}
@@ -108,7 +108,12 @@ func TestQueuedAttackAfterChain(t *testing.T) {
 	id := w.spawn(8, 0, 100000)
 	started := time.Now()
 	w.cast(t, &UseSkillRequest{SkillID: head.ID, TargetMonsterID: id})
+	w.send(t, OpAttack, (&AttackRequest{CharacterName: "Aria", TargetMonsterID: id}).Encode())
 	w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: r785AoE, TargetMonsterID: id}).Encode())
+	plain, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+	if err != nil || plain.Error != silentRefusal || plain.SkillID != 0 || plain.MonsterID != id {
+		t.Fatal("superseded basic attack", plain, err)
+	}
 	for _, phase := range []uint8{CastPhaseStart, CastPhaseAct} {
 		sc, err := DecodeSkillCast(w.next(t, OpSkillCast).Data)
 		if err != nil || sc.SkillID != link.ID || sc.Phase != phase {
@@ -232,5 +237,48 @@ func TestCastLosesTargetAtRelease(t *testing.T) {
 		if got := w.expectCast(t, client, CastPhaseCancel); got.CastID != start.CastID || got.TargetType != TargetNone || got.TargetID != 0 {
 			t.Fatal(got)
 		}
+	}
+}
+
+// A new command can change both the queued skill and the target. Repeating
+// the running skill must still leave that choice alone.
+func TestReplaceQueuedAttack(t *testing.T) {
+	opener, skipped, last := r785Rows()[r785Link], r785Rows()[r785AoE], r785Rows()[r785Knock]
+	opener.Activity, opener.CastingTimeMs, opener.ActionDurationMs = 2, 180, 120
+	skipped.Activity, skipped.ConsumeMP = 2, 9
+	last.Activity, last.ConsumeMP = 2, 3
+	w := startR785World(t, opener, skipped, last)
+	first, other := w.spawn(6, 0, 10000), w.spawn(8, 0, 10000)
+	w.mp.Set(w.aria, 20)
+	cast := func(skill, target int64) {
+		w.send(t, OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: skill, TargetMonsterID: target}).Encode())
+	}
+	check := func(skill, target int64, reason string) {
+		t.Helper()
+		hit, err := DecodeAttackResult(w.next(t, OpAttackResult).Data)
+		if err != nil || hit.SkillID != skill || hit.MonsterID != target || hit.Error != reason {
+			t.Fatalf("want skill %d on %d (%q), got %+v err=%v", skill, target, reason, hit, err)
+		}
+	}
+	started := time.Now()
+	cast(opener.ID, first)
+	w.next(t, OpSkillCast)
+	cast(skipped.ID, first)
+	cast(last.ID, other)
+	cast(opener.ID, first)
+	cast(skipped.ID, other+1) // missing target
+	check(skipped.ID, first, silentRefusal)
+	check(opener.ID, first, silentRefusal)
+	check(skipped.ID, other+1, silentRefusal)
+	check(opener.ID, first, "")
+	check(last.ID, other, "")
+	if elapsed := time.Since(started); elapsed < handOffDelay(opener) {
+		t.Fatalf("early follow-up after %v", elapsed)
+	}
+	if _, used, err := w.skills.LastUsed(context.Background(), w.aria, skipped.ID); err != nil || used {
+		t.Fatal("skipped skill used", used, err)
+	}
+	if mp, ok := w.mp.Peek(w.aria); !ok || mp != 17 {
+		t.Fatalf("MP after replacement = %d, want 17", mp)
 	}
 }

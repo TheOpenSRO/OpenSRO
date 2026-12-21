@@ -7483,6 +7483,87 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-seventeenth round — switching targets and following a moving monster
+
+- [x] **Switching targets.** Match a reply to the monster and skill
+  the player sent. A late hit still lands on the old victim. It cannot
+  clear the new approach, turn the player back or start another swing
+  over the current one. Preserve a shot already playing and its contact
+  timing. Skip the skill-list request on a confirmed basic swing.
+- [x] **Moving targets.** READ at 0x4ad8e0 and 0x4aea39. The
+  [attack tick](protocol/auto_command.md) checks reach again as the
+  target moves. The [skill tick](protocol/skill_use_gate.md) checks
+  reach before spending. OURS. Send the monster's current position
+  before a range refusal and identify a basic swing with skill zero.
+  Resume the current approach inside its stop distance up to three
+  times. A skill needs an explicit matching refusal before it starts.
+  An interrupted cast, cooldown or missing target ends the attempt.
+- [x] **Movement.** A ground click or heading run drops the chase.
+  Selecting a monster alone cannot restart it on a late refusal.
+  A PvP approach held by a windup gets another tick when it ends.
+  Keep the existing movement interrupt on the server.
+
+**MEASURED in OpenSRO.** A headless Godot client and the Go session
+handlers exchanged TCP packets with 90 ms added each way. In separate
+runs with the same skill on two test monsters:
+
+- Switching at 73 ms kept the new request through the old refusal at
+  188 ms. The new skill started at 255 ms and hit at 580 ms.
+- Turning away at 72 ms kept the new heading through the refusal at
+  188 ms. The server recorded no skill use.
+- A monster drawn 5 units away was really 60 away. After the refusal
+  at 186 ms, the client sent a destination 52 units ahead. The server
+  walked there. One retry produced one start and one hit. The test
+  advanced the local body to the destination after a fixed wait.
+  These times include network delay and exclude drawing and physical input.
+
+**Performance** against `93cf0fa1` at 1280 × 720, Forward+, one
+16,000-frame run per view and build. All comparisons passed.
+
+```
+jangan  frame ms   base 1.42  head 1.28  (-0.1)  SAME
+jangan  entry ms   base 11095  head 10626  (-469.0)  SAME
+jangan  freeze ms  base 4011  head 4082  (+71.0)  SAME
+jangan  hitches    base 4  head 5  (+1.0)  SAME
+reeds   frame ms   base 1.11  head 1.06  (-0.1)  SAME
+reeds   entry ms   base 6917  head 7204  (+287.0)  SAME
+reeds   freeze ms  base 1612  head 1646  (+34.0)  SAME
+reeds   hitches    base 2  head 2  (+0.0)  SAME
+cross   frame ms   base 1.50  head 1.44  (-0.1)  SAME
+cross   entry ms   base 10426  head 10328  (-98.0)  SAME
+cross   freeze ms  base 3073  head 3061  (-12.0)  SAME
+cross   hitches    base 6  head 6  (+0.0)  SAME
+```
+
+## One-thousand-and-sixteenth round — changing the next attack during a combo
+
+- [x] **Follow-up input.** READ at `0x4acc40` and `0x4ad630`. A new
+  [queued attack](protocol/skill_attack.md#chains-read-the-skill-tick-0x4ae590-the-servers-own-cgcharautocommandactor) replaces the waiting
+  command. The active skill finishes. A repeat of the running skill
+  leaves the waiting choice intact. OURS. A missing monster also leaves
+  it intact. Send one silent result for the displaced request with its
+  original skill and target. Only the command that starts pays its costs.
+- [x] **Automatic swings.** Use the [skill's original
+  deadline](protocol/auto_command.md#how-opensro-handles-automatic-attacks)
+  after an instant hit or stun. MEASURED in a PvP test with a 300 ms
+  recovery and 150 ms of simulated processing. The first plain swing
+  was reserved at 451 ms before the change and 301 ms after.
+  Over TCP against monsters, adding 150 ms to the skill store write
+  gave the same result in three runs each for a damaging skill and a
+  zero-damage stun. The initial skill reply still took about 150 ms.
+
+**MEASURED in OpenSRO.** A headless Godot client sent a three-hit
+combo and two follow-up requests over TCP with 90 ms added each way.
+The first result arrived at 184 ms in both runs. At 325 ms the client
+requested another skill on the same monster. At 450 ms it chose a
+different skill on a second monster. The follow-up started at 1717 ms
+in both runs, on the first monster before the change and on the second
+afterward. The displaced skill recorded no use. Separate runs changed
+only the target, changed the choice late in recovery, and pressed the
+last key ten extra times. All replies matched and each run started one
+follow-up. These timings cover the network client and server handlers.
+They exclude physical input and drawing.
+
 ## One-thousand-and-fifteenth round — attack timing and teleporting out of combat
 
 - [x] **Repeated hits.** Instant monster and PvP attacks now use the

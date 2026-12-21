@@ -91,3 +91,32 @@ func TestInstantSwingCadence(t *testing.T) {
 		})
 	}
 }
+
+// The skill's recovery starts at acceptance. A hit that took time to
+// settle must not restart recovery before the first automatic swing.
+func TestInstantSkillHandOffCadence(t *testing.T) {
+	w, e, d := setupPvPSwing(t)
+	store := delayedSwingStore{skill.NewMemStore(), make(chan time.Time, 8)}
+	d.items, d.skills = swordRef(1200), store
+	row := r785Rows()[r785Link]
+	row.AutoAttackType, row.ActionDurationMs = 1, 300
+	posted := time.Now()
+	gen := nextChain(e.CharacterID)
+	target, ok := resolvePvPTarget(d.hub, e, PvPTargetCharacter, w.bram.id)
+	if !ok {
+		t.Fatal("missing player")
+	}
+	time.Sleep(150 * time.Millisecond)
+	handOffAttack(e.Session, d, e.CharacterID, w.bram.id, row, &target, gen, posted)
+	select {
+	case at := <-store.uses:
+		gap := at.Sub(posted)
+		t.Logf("first swing after %v", gap)
+		if gap < handOffDelay(row) || gap >= handOffDelay(row)+100*time.Millisecond {
+			t.Fatalf("first swing after %v, want %v without settlement time added", gap, handOffDelay(row))
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no swing after skill")
+	}
+	w.aria.expect(t, OpAttackResult)
+}

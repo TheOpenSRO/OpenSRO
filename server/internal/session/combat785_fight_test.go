@@ -182,7 +182,7 @@ func TestKeepUpOutOfReachIsReported(t *testing.T) {
 		monsters.StepCells(1, nil, nil)
 	}
 	ar, _, resync := f.result()
-	if ar.Error != "too far away" || ar.MonsterID != m.ID {
+	if ar.Error != "too far away" || ar.MonsterID != m.ID || ar.Action == nil || ar.SkillID != 0 {
 		t.Fatalf("the repeat out of reach: %+v, want \"too far away\" naming monster %d", ar, m.ID)
 	}
 	if resync == nil || resync.MonsterID != m.ID || resync.X != 400 || resync.DestX != 400 {

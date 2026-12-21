@@ -1202,23 +1202,20 @@ func useSkillHandler(
 		// and resolves no blow at the cast (SkillAction_Buff); it is measured
 		// as a status cast is.
 		debuff := startsMonsterDebuff(castRow) && req.Target() == TargetEntity && !isBuff && !friendly && pvp == nil
-		if debuff {
-			if refusal := statusCastRefusal(ctx, sess, eq, items, hub, monsters, characterID, req.TargetMonsterID, skillRange); refusal != "" {
-				keepUp.Cancel(characterID)
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: refusal}).Encode()})
-			}
-		}
 		threatCast := pvp == nil && !isBuff && !isGround && zeroDmg && hasThreatAction(castRow)
-		if pvp == nil && (noCombat || zeroDmg) && (statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) || (threatCast && !selfTarget && !friendly)) {
+		statusCast := pvp == nil && (noCombat || zeroDmg) && (statusCastAtMonster(castRow, isBuff, isGround, selfTarget, friendly) || (threatCast && !selfTarget && !friendly))
+		if debuff || statusCast {
 			if refusal := statusCastRefusal(ctx, sess, eq, items, hub, monsters, characterID, req.TargetMonsterID, skillRange); refusal != "" {
 				keepUp.Cancel(characterID)
+				if refusal == refusedTooFar {
+					return refuseMonsterRange(sess, monsters, req.TargetMonsterID, req.SkillID)
+				}
 				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: refusal}).Encode()})
 			}
 		}
 		if pvp == nil && !isBuff && !isGround && !selfTarget && !friendly && !debuff && !noCombat && !zeroDmg && !castInReach(ctx, sess, eq, items, hub, monsters, characterID, req.TargetMonsterID, skillRange, downOnly) {
 			keepUp.Cancel(characterID)
-			res := echoed(req, &AttackResult{MonsterID: req.TargetMonsterID, Error: "too far away"})
-			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: res.Encode()})
+			return refuseMonsterRange(sess, monsters, req.TargetMonsterID, req.SkillID)
 		}
 		if q := runningAttack(sess, characterID); q != nil {
 			return q.enqueue(handle, p, monsters, echoed(req, &AttackResult{Error: silentRefusal, MonsterID: req.TargetMonsterID}))
@@ -1487,7 +1484,7 @@ func useSkillHandler(
 				}
 			}
 			if selected && !isBuff && !isGround && !selfTarget && !friendly {
-				handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, pvp, gen)
+				handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, pvp, gen, now)
 			}
 			return nil
 		}
@@ -2350,7 +2347,7 @@ func releaseAttackCast(ctx context.Context, deps combatDeps, sess *gateway.Sessi
 		playChain(sess, deps, characterID, req.TargetMonsterID, castRow, links, gen, now)
 	}
 	if blow.Landed {
-		handOffReleased(sess, deps, characterID, req, castRow, nil, gen, now)
+		handOffAttack(sess, deps, characterID, req.TargetMonsterID, castRow, nil, gen, now)
 	}
 	return nil
 }

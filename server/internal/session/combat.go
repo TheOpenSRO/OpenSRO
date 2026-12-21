@@ -1266,8 +1266,7 @@ func combatHandler(
 				// Round 785: the refusal names its monster, and the requester
 				// is told where the server has that monster (resyncMonster),
 				// so its walk into reach aims at the server's position.
-				resyncMonster(sess, monsters, req.TargetMonsterID)
-				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusedTooFar, MonsterID: req.TargetMonsterID}).Encode()})
+				return refuseMonsterRange(sess, monsters, req.TargetMonsterID, 0)
 			}
 			// A click during an active attack already queued above.
 			cancelChain(characterID)

@@ -124,14 +124,29 @@ func TestSkillRefusedAsTooFarCostsNothing(t *testing.T) {
 	cast := func(skillID int64) *AttackResult {
 		t.Helper()
 		write(OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: skillID, TargetMonsterID: monster.ID}).Encode())
+		var position *MonsterMoved
 		for {
 			p := read("the cast's result")
+			if p.Opcode == OpMonsterMoved {
+				var err error
+				position, err = DecodeMonsterMoved(p.Data)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
 			if p.Opcode != OpAttackResult {
 				continue
 			}
 			ar, err := DecodeAttackResult(p.Data)
 			if err != nil {
 				t.Fatalf("DecodeAttackResult: %v", err)
+			}
+			if ar.Error == refusedTooFar {
+				if ar.MonsterID != monster.ID || ar.SkillID != skillID || position == nil || position.MonsterID != monster.ID || position.X != farX {
+					t.Errorf("range refusal must follow its target position and name the skill: %+v, %+v", position, ar)
+				}
+			} else if position != nil {
+				t.Errorf("unexpected position for %q: %+v", ar.Error, position)
 			}
 			return ar
 		}

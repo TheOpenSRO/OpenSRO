@@ -1136,7 +1136,7 @@ func performSkillAttackPvP(ctx context.Context, d combatDeps, sess *gateway.Sess
 		if links := chainLinks(ctx, row, skillRef); len(links) > 0 {
 			playPvPChain(sess, d, attacker, t, row, links, gen, posted)
 		} else {
-			handOffReleased(sess, d, characterID, req, row, &t, gen, posted)
+			handOffAttack(sess, d, characterID, req.TargetMonsterID, row, &t, gen, posted)
 		}
 	}
 	return nil
