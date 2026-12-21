@@ -2320,7 +2320,9 @@ is 1-3 s with a cap of 24 (EXTERNAL), so near them the per-minute count runs at 
 
 The release that carries rounds 653-666 changes the reference data, adds the shard's nest files
 and turns the monster world on. The final release review ran steps 1, 2 and 4 and checked step 7's boot lines on the render box (steps 0, 5 and 6 need opensro-01 and its Postgres, so they were not run there); do them in this order.
-`<server-host>` is opensro-01 (`opensro@192.168.5.25`); the checkout there is `~/opensro`, and
+`<server-host>` was opensro-01, the compose-run VM this section was written for (retired
+2026-12-15: the server and its Postgres now run on the Mac mini, see "On the Mac mini" below);
+the checkout there was `~/opensro`, and
 `~/opensro-data` is mounted into the server container as `/data`.
 
 0. **First, the host must be running this release's server.** Steps 6-7 pass `-full-map` and
@@ -2545,17 +2547,18 @@ pluses and seals picked from the database's own `items` table and written into
 a party-match entry and accepting every join request and invitation. It changes no server
 setting and makes no GM. Run it on another machine than the server (it is a client load of its
 own: at 10,000 it took about 6 cores, below). It needs the gateway and the server's Postgres;
-for opensro-01, tunnel Postgres first (it is pinned to the host's 127.0.0.1:5432):
+where Postgres is pinned to the host's 127.0.0.1:5432 (the Mac mini, which has held the database
+since 2026-12-15), tunnel it first:
 
 ```
-ssh -N -L 15432:127.0.0.1:5432 opensro@192.168.5.25 &
+ssh -N -L 15432:127.0.0.1:5432 <user>@<server-host> &
 cd server && go build -o /tmp/swarm ./cmd/swarm
 PG='postgres://postgres:postgres@127.0.0.1:15432/opensro?sslmode=disable'
 /tmp/swarm items  -pg "$PG" -n 5                       # read-only: the gear it would pick
-/tmp/swarm up     -addr 192.168.5.25:15779 -pg "$PG" -n 1000 -prefix swarm   # runs until stopped
-/tmp/swarm status -prefix swarm -addr 192.168.5.25:15779 -pg "$PG"
+/tmp/swarm up     -addr <server-host>:15779 -pg "$PG" -n 1000 -prefix swarm   # runs until stopped
+/tmp/swarm status -prefix swarm -addr <server-host>:15779 -pg "$PG"
 /tmp/swarm down   -prefix swarm -pg "$PG"              # logs them out, deletes every bot row
-/tmp/swarm probe  -addr 192.168.5.25:15779 -pg "$PG" -prefix probe   # the latency probe, below
+/tmp/swarm probe  -addr <server-host>:15779 -pg "$PG" -prefix probe   # the latency probe, below
 /tmp/swarm down   -prefix probe -pg "$PG"              # removes the probe's account
 ```
 
