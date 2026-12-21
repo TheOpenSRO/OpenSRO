@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.778** and changes on `dev`, updated 2026-12-21.
+Client **v0.1.779** and changes on `dev`, updated 2026-12-21.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -62,7 +62,7 @@ Create a character and pick a server.
 | Name checks | ✅ Supported | Character and guild names follow the server’s naming rules. |
 | Retail login, both ways | ✅ Supported | OpenSRO and the original game can each reach character selection on the other’s servers. |
 | Account bans | ✅ Supported | See the reason and expiry for temporary or permanent bans. |
-| Account PIN (Character Lock) | ✅ Supported | Protect character selection with a four-digit PIN and shuffled keypad. |
+| Account PIN (Character Lock) | ✅ Supported | Protect character selection with a four-digit PIN, a shuffled keypad and a 30-minute lock after five wrong entries. |
 | PC limit and device bans | ✅ Supported | Set account limits per PC or block a device. Device IDs are optional and can be spoofed. |
 
 ## World & movement
