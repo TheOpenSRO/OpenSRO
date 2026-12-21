@@ -663,6 +663,10 @@ any remaining slide. The server checks the same interval from receipt
 on successful Ghost Walk casts (OURS). The regular skill reuse timer
 is separate.
 
+An attack holds these walks as well, and the server drops a 0x7021 sent during its windup or
+between two links of a combo: see
+[walking away from an attack](../skill_attack.md#walking-away-from-an-attack-round-1020).
+
 **Riding.** The two go out as `0x70C5 {u32 COS uid, u8 3 | 4, u16 angle}` (READ client side).
 
 **The server.** Handler index `0x023` → `CGObjPC +0x5ec` = `GObjPC::FUN_004b12a0`: the angle, then

@@ -1279,7 +1279,7 @@ func combatHandler(
 			// target the keep-up already swings at changes nothing (the
 			// 0x7074 handler refuses a duplicate of the running attack,
 			// 0x4004).
-			if cur, running := keepUp.Target(characterID); running && cur == req.TargetMonsterID {
+			if keepUp.keepOn(characterID, req.TargetMonsterID) {
 				return nil // a re-click must not shorten a pending skill hand-off
 			}
 			deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}

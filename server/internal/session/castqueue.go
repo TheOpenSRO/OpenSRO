@@ -26,6 +26,9 @@ type attackSequence struct {
 	ready  time.Time
 	next   func()
 	refuse *proto.Packet
+	// kept: the player asked to cancel and was refused. Its client holds a
+	// walk back until the action is reported over.
+	kept bool
 }
 
 func attackSequenceFor(sess *gateway.Session, gen uint64) *attackSequence {
@@ -47,9 +50,74 @@ func runningAttack(sess *gateway.Session, id int64) *attackSequence {
 	// otherwise ready repeat must not lose to an overdue cleanup.
 	if q.next == nil && !q.ready.IsZero() && !time.Now().Before(q.ready) {
 		sess.Set(attackQueueKey, nil)
+		q.report()
 		return nil
 	}
 	return q
+}
+
+// report is the 0xB074 result 2 the skill tick sends as its action leaves
+// the queue (READ 0x4ad390), with what is left behind it. OURS: only for an
+// action whose cancel was refused. Nobody else waits for it.
+func (q *attackSequence) report() {
+	if !q.kept {
+		return
+	}
+	q.kept = false
+	depth := byte(0)
+	id := q.from.CharacterID
+	if _, on := keepUp.Target(id); on || q.next != nil {
+		depth = 1
+	} else if _, on := pvpKeepUp.Target(id); on {
+		depth = 1
+	}
+	sendActionResult(q.from.Session, ActionResultEnded, depth, 0)
+}
+
+// casting reports the part of the sequence a move cannot interrupt: the
+// windup, and a chain with a link still to post. ready is set when the
+// last blow is out, which leaves only that row's recovery.
+func (q *attackSequence) casting() bool { return q.ready.IsZero() }
+
+// attackHoldsMove is slot 360 of the move handlers (READ 0x4b0ea0 ->
+// 0x4ef880: the casting slot, or a chain link in the front action). The
+// request is dropped without a reply. A plain attack's own windup
+// occupies the same casting slot.
+func attackHoldsMove(sess *gateway.Session, id int64) bool {
+	if q := runningAttack(sess, id); q != nil && q.casting() {
+		return true
+	}
+	return keepUp.windingUp(id) || pvpKeepUp.windingUp(id)
+}
+
+// cancelByPlayer is 0x7074 [02] (READ 0x4acc40), the ground click's
+// request to stop fighting. With a second command waiting only that one is
+// dropped. A skill already executing or recovering refuses, and goes on to
+// its last link and its hand-off. Everything else ends, except a plain
+// shot already in the casting slot: 0x4ad320 empties the queue but not the
+// slot, so that shot still lands and no other follows.
+func cancelByPlayer(sess *gateway.Session, id int64) {
+	if q := runningAttack(sess, id); q != nil {
+		if q.next != nil {
+			refuse := q.refuse
+			q.next, q.refuse = nil, nil
+			_ = sess.Send(refuse)
+			sendActionResult(sess, ActionResultEnded, 1, 0)
+			return
+		}
+		q.kept = true
+		sendActionResult(sess, ActionResultError, 1, ActionErrRefused)
+		return
+	}
+	last := keepUp.endAfterWindup(id)
+	lastPvP := pvpKeepUp.endAfterWindup(id)
+	if last || lastPvP {
+		cancelChain(id)
+		traces.end(id)
+	} else {
+		cancelActions(id)
+	}
+	sendActionResult(sess, ActionResultEnded, 0, 0)
 }
 
 func (q *attackSequence) enqueue(handle gateway.Handler, p *proto.Packet, monsters *combat.Hub, refused *AttackResult) error {
@@ -106,6 +174,8 @@ func (q *attackSequence) discard() {
 			_ = sess.Send(q.refuse)
 		}
 	}
+	q.next = nil
+	q.report()
 }
 
 func (q *attackSequence) finishAt(end time.Time) {
@@ -124,6 +194,7 @@ func (q *attackSequence) finish() {
 		return
 	}
 	sess.Set(attackQueueKey, nil)
+	q.report()
 	if q.next != nil {
 		q.next()
 	}

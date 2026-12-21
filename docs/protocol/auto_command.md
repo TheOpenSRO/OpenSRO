@@ -286,7 +286,8 @@ Any additional fixed cooldown stays unchanged. Implicit attacks and chain
 links have their own timers even without an entry in the learned skill list.
 
 Moving, changing zones, dying, disconnecting or starting a different action
-ends the run. A move update stands in for the explicit cancel packet.
+ends the run. So does the player's cancel, though a shot already drawn is
+released first ([round 1020](skill_attack.md#walking-away-from-an-attack-round-1020)).
 An out-of-reach repeat ends the run and the client handles the approach.
 Freeze, sleep and stun interrupt an action. The server also blocks new
 attacks during these motion states, including the thaw. Root allows an

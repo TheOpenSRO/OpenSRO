@@ -7483,6 +7483,54 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twentieth round — walking away in the middle of an attack
+
+- [x] **A move no longer cuts a skill short.** READ at 0x4acc40, 0x4b0ea0
+  and 0x4ef880. A click during a skill used to end it: the blows still to
+  come were lost, mana and reuse time were spent. The server now refuses
+  the cancel, drops a 0x7021 during a windup or between two links of a
+  combo, and lets every blow land. This replaces the rule of rounds 1011
+  to 1019 that a move by the player cancels both actions.
+- [x] **The cancel.** With a second command waiting it takes that one
+  alone. A plain attack stops at once, and a shot already drawn is still
+  released.
+- [x] **The client holds the walk.** READ at 0x9ec240 and 0x9ec380.
+  The last point clicked is kept until the attack is over on screen, then
+  walked to. The same goes for the sky click, the walk to a drop, the walk
+  into reach of the next target and the Up key.
+  [Rules, measured times and what is OURS](protocol/skill_attack.md#walking-away-from-an-attack-round-1020).
+
+**MEASURED in OpenSRO.** Two clients on one server, clicks through the
+same path as the mouse, a sword and a target that survives. Seconds from
+the cast or swing to the walk.
+
+| Click | Before | Now | Target (MEASURED) |
+| --- | --- | ---: | ---: |
+| Single skill, after the hit | At once | 1.68 | 1.58 |
+| Combo, between two hits | At once, last hit lost | 2.28 | 2.20 |
+| Combo, in recovery | At once | 2.28 | 2.25 |
+| Plain swing | At once | 1.35 | 1.30 |
+
+The second client drew each walk as one straight leg with no step back.
+A rendered run with mouse clicks on the ground and a bow released the
+drawn shot, fired no other and then walked. Casting an imbue on the run
+does not stop it.
+
+With 90 ms added each way the walks still waited and still went, and all
+three hits of the combo landed. Eight oBots per server hunted the same
+field for 80 s, on the previous server and on this one: 7 and 8 monsters
+killed, 166 and 152 attacks refused.
+
+Jangan performance check, three 40,000-frame runs per build at
+1280×720 with Forward+ and native readers off. Medians below.
+
+| Measure | Previous | Current | Verdict |
+| --- | ---: | ---: | --- |
+| Frame (ms) | 1.25 | 1.25 | Same |
+| Entry (ms) | 9,491 | 10,068 | Same |
+| Longest work frame (ms) | 3,179 | 3,262 | Same |
+| Frames over 100 ms | 5 | 4 | Same |
+
 ## One-thousand-and-nineteenth round — combat before loot and ground item expiry
 
 - [x] **The next target after knockback.** READ at 0x4ae590. The later

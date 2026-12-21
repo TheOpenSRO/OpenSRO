@@ -157,8 +157,9 @@ player chooses another target just after the kill. OURS. Losing a monster
 during windup sends the cancellation and refusal first, then runs the
 waiting request through the same checks as any new input.
 
-OURS. A move can still interrupt a chain. A sit, death, an action cancel, disabling
-status, a zone change or leaving the world also ends the sequence, including its pending
+Neither a move nor the player's cancel interrupts a skill (round 1020, see
+[walking away](#walking-away-from-an-attack-round-1020)). A sit, death, disabling
+status, a zone change or leaving the world ends the sequence, including its pending
 command. Each link measures reach again (`chainLinkInReach`). A stop that only reports
 where the approach ended leaves the cast intact.
 
@@ -166,6 +167,56 @@ Timing: a 500 ms budget B starts with the action; a non-final link waits its Act
 what is left of B (B is spent first); the next link posts after `max(CastingTime, wait)`; the
 final link waits CastingTime + ActionDuration (+ the carried B when it hands off) and applies the
 hand-off. Each link is its own 0xB070 (CastingTime 0: with the damage block) -- a new cast id.
+
+## Walking away from an attack (round 1020)
+
+**The cancel, 0x7074 `[02]` (READ, `s:0x4acc40`).**
+
+| queue | what happens | answer |
+|---|---|---|
+| two or more commands | only the last one is removed (`0x4af560`) | `{2, depth left}` |
+| one, a skill in phase 3 or with a chain link current | nothing | `{3, 0x4004}` |
+| one, anything else | the queue is cleared (`0x4ad320`) | `{2, 0}` |
+
+`0x4ad320` leaves the casting slot alone, so a shot already drawn still lands.
+
+**The move (READ, `s:0x4b0ea0`, slot 360 `0x4ef880`).** 0x7021 is dropped without an
+answer while the casting slot is taken or a chain link is current. In the recovery of a
+skill's last link it is accepted.
+
+**The client (READ).** The ground click `c:0x78f8d0` sends the cancel when the queue depth is 1
+(`0x77c9b0`) and stores the point (`0x9ec570`). The sender `0x9ec240` holds the 0x7021 while the
+player's state has a bit of `0x2476`, and `0x9ec380` tries again every frame. So the player
+finishes the attack on screen, then walks to the last point clicked.
+
+**MEASURED**, from the cast or swing, sword, one click each:
+
+| click | cancel | blows | 0x7021 |
+|---|---|---|---|
+| single skill, in the cast | refused | lands, then one plain swing | 1.30 s after that swing |
+| single skill, in recovery | refused | landed | 1.58 s |
+| three-hit combo, between hits two and three | refused | all three land | 2.20 s |
+| three-hit combo, in recovery | refused | landed | 2.25 s |
+| plain swing | accepted | no further swing | 1.30 s |
+| skill with a second one waiting | not sent | both play | after the second |
+
+**OpenSRO.** The server follows the two READ rules above (`castqueue.go` `cancelByPlayer`,
+`attackHoldsMove`). OURS:
+
+- The original reports every action's end with 0xB074 result 2. OpenSRO reports it only to a
+  client whose cancel it refused, with depth 1 when another command or the plain attack
+  follows. The client then cancels the plain attack too.
+- An accepted move still ends the plain attack. The original's queue would walk the player
+  back to the target.
+- The client counts a combo from its first link, because it starts the shared clip again for
+  each one. The walk goes after one clip length, as measured.
+- A swing that killed its target holds no walk. Walking into reach of another target waits for
+  a skill, but not for a plain swing.
+- The hold also covers the walk to a dropped item and the Up key. Up held down starts its run
+  when the attack is over. Released before that, it is forgotten.
+- A new attack replaces the waiting walk.
+
+OPEN: a cancel refused by a target that outlives more than one plain swing.
 
 ## Ammunition `cnsm` (READ 0x58e32d..0x58e3c5, 0x585add..0x585ba3)
 

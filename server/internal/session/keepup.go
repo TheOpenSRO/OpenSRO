@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
@@ -58,9 +59,11 @@ import (
 //     reach test itself is the engine's (combat.InReach on the round-247
 //     band).
 //   - The retail client cancels a running action when the player clicks to
-//     move (0x7074 with the cancel byte). OpenSRO's client has no such
-//     packet, so a position update (OpMove, only ever sent for a real move)
-//     cancels the run. That mapping is this project's, not read.
+//     move (0x7074 with the cancel byte), and holds the walk until its own
+//     swing has played. OpenSRO's client does the same since round 1020
+//     (cancelByPlayer). An accepted move still ends the run by itself, for
+//     older clients and because the server cannot walk the player back
+//     into reach. That mapping is this project's, not read.
 type autoAttack struct {
 	mu   sync.Mutex
 	runs map[int64]*autoRun
@@ -72,6 +75,11 @@ type autoRun struct {
 	target int64
 	stop   chan struct{}
 	cast   *swingCast
+	// winding: a timed swing has started and its blow is still to come.
+	// last: the player cancelled during that windup, so it is the final one.
+	// The loop's goroutine reads and writes both beside the handlers.
+	winding atomic.Bool
+	last    atomic.Bool
 }
 
 // keepUp is the process-wide tracker: one run per character at most, the
@@ -108,6 +116,7 @@ func (a *autoAttack) armRun(characterID, target int64, first time.Duration, cast
 	}
 	a.seq++
 	run := &autoRun{seq: a.seq, target: target, stop: make(chan struct{}), cast: cast}
+	run.winding.Store(cast != nil)
 	a.runs[characterID] = run
 	a.mu.Unlock()
 	go a.loop(characterID, run, first, func() (time.Duration, bool) { return swing(run) })
@@ -121,6 +130,40 @@ func (a *autoAttack) Cancel(characterID int64) {
 		close(run.stop)
 		delete(a.runs, characterID)
 	}
+}
+
+// windingUp reports a plain attack in the casting slot (attackHoldsMove).
+func (a *autoAttack) windingUp(characterID int64) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	run, ok := a.runs[characterID]
+	return ok && run.winding.Load()
+}
+
+// endAfterWindup lets a shot already winding up land and stops the repeats
+// behind it. False when nothing is winding up: the caller cancels as usual.
+func (a *autoAttack) endAfterWindup(characterID int64) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	run, ok := a.runs[characterID]
+	if !ok || !run.winding.Load() {
+		return false
+	}
+	run.last.Store(true)
+	return true
+}
+
+// keepOn answers a click on the target already under attack: the run goes
+// on as it was, and one the player had just cancelled repeats again.
+func (a *autoAttack) keepOn(characterID, target int64) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	run, ok := a.runs[characterID]
+	if !ok || run.target != target {
+		return false
+	}
+	run.last.Store(false)
+	return true
 }
 
 // Target reports what the character is auto-attacking, if anything.
@@ -163,7 +206,8 @@ func (a *autoAttack) loop(characterID int64, run *autoRun, first time.Duration, 
 			return
 		}
 		next, again := swing()
-		if !again {
+		run.winding.Store(again && run.cast != nil)
+		if !again || (run.last.Load() && run.cast == nil) {
 			a.finish(characterID, run.seq)
 			return
 		}
