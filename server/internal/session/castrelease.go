@@ -81,7 +81,15 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 			fresh = &t
 		} else {
 			m, ok := d.monsters.Get(req.TargetMonsterID)
-			if !ok || m.HP <= 0 || !cosRegionsAdjacent(caster.Zone, caster.Pos, m.Zone, world.Position{X: m.X, Z: m.Z}) || !uniqueBuildAllows(id, m) ||
+			if !ok || m.HP <= 0 {
+				// Settle the old windup before starting the waiting command.
+				_ = refuseAttackCast(d.hub, from.Session, req, invalidTargetRefusal)
+				if q := attackSequenceFor(from.Session, gen); q != nil {
+					q.finish()
+				}
+				return
+			}
+			if !cosRegionsAdjacent(caster.Zone, caster.Pos, m.Zone, world.Position{X: m.X, Z: m.Z}) || !uniqueBuildAllows(id, m) ||
 				(requiresKnockdown(row) && !knockedDown(m.ID, time.Now())) ||
 				jobs.MonsterAttackCode(jobStateNow(ctx, id), jobMobKind(m.CodeName)) != 0 {
 				abort(invalidTargetRefusal)

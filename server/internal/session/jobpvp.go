@@ -1184,23 +1184,23 @@ func pvpSkillBlow(ctx context.Context, d combatDeps, sess *gateway.Session, atta
 // nor may a teleport or a re-login turn a pending hit into a new attack.
 func playPvPChain(sess *gateway.Session, d combatDeps, started world.Entity, target pvpTarget, head *refdata.Skill, links []*refdata.Skill, gen uint64, posted time.Time) {
 	id := started.CharacterID
-	scheduleChain(sess, id, gen, posted, head, links, func(link *refdata.Skill) bool {
+	scheduleChain(sess, id, gen, posted, head, links, func(link *refdata.Skill) linkResult {
 		ctx := context.Background()
 		caster, ok := chainCaster(d, started)
 		if !ok {
-			return false
+			return linkStopped
 		}
 		t, ok := pvpLinkTarget(ctx, d, caster, target, link)
 		if !ok || !chainCurrent(id, gen) || !payChainLink(ctx, d, id, link) {
-			return false
+			return linkStopped
 		}
 		terms := chainTerms(ctx, d, id, link)
 		if !chainCurrent(id, gen) {
-			return false
+			return linkStopped
 		}
 		res, updates, refusal := pvpSkillBlow(ctx, d, sess, caster, t, link, terms, true)
 		if refusal != "" {
-			return false
+			return linkStopped
 		}
 		msg := SkillCast{CasterID: id, CasterKind: OwnerCharacter, SkillID: link.ID, CastID: nextCastID(), Phase: CastPhaseStart, TargetType: TargetCharacter, TargetID: int64(t.uid)}
 		view := zoneOf(d.hub, id)
@@ -1219,7 +1219,10 @@ func playPvPChain(sess *gateway.Session, d combatDeps, started world.Entity, tar
 		sendCast(view, msg)
 		msg.Phase, msg.Action = CastPhaseAct, res.Action
 		sendCast(view, msg)
-		return updates.send() == nil && !res.MonsterDied
+		if updates.send() != nil || res.MonsterDied {
+			return linkStopped
+		}
+		return linkPosted
 	}, func(wait time.Duration) {
 		pvpKeepUp.arm(sess, d, id, target.kind, int64(target.uid), wait)
 	})

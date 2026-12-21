@@ -7483,6 +7483,37 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-eighteenth round — the next attack after a kill
+
+- [x] **Keep the next target.** READ at 0x4ae590, 0x4ad7a0 and
+  0x4ad390. When the target disappears, finish the front action.
+  A [combo](protocol/skill_attack.md#chains-read-the-skill-tick-0x4ae590-the-servers-own-cgcharautocommandactor)
+  that kills still owes the recovery of the hit that landed. Recheck
+  the queued attack on its own target. OURS. Use the same rule when a
+  monster disappears during windup. Moving, cancelling, dying or leaving
+  the zone still invalidates both actions.
+- [x] **Mac version.** Set the short version and build version from the
+  numeric release tag before signing. Check both in the finished archive
+  before publishing.
+
+**MEASURED in OpenSRO.** A headless Godot client sent a three-hit
+combo and a skill for another monster over TCP with 90 ms added each
+way. Times below are from the first request, in milliseconds. The
+last hit killed the first monster at 725 ms on the client. Its action
+duration was 993 ms. The second skill had a 500 ms windup.
+
+| Second request | Previous start / hit | New start / hit |
+| --- | --- | --- |
+| 325 ms, before the kill | Rejected at 725 | 1725 / 2216 |
+| 725 ms, on the kill | 908 / 1408 | 1717 / 2217 |
+
+The late request used to skip recovery. Both requests now wait for
+the same deadline. A separate move at 409 ms cancelled the queued
+skill without recording a use. These tests measure server processing
+and packet delivery, excluding physical input and drawing.
+A separate single-hit kill took 1525 ms from the kill result to the
+next hit before the change and 1524 ms after it.
+
 ## One-thousand-and-seventeenth round — switching targets and following a moving monster
 
 - [x] **Switching targets.** Match a reply to the monster and skill
