@@ -351,6 +351,17 @@ func _body(world: Node, id: int) -> Node3D:
 	var b = (world.get("_other_bodies") as Dictionary).get(id)
 	return b if b != null and is_instance_valid(b) else null
 
+## Pumps the dressing until no body waits. Round 1024: bounded by time, since
+## headless frames fly by. Returns the frames it took.
+func _dress(world: Node) -> int:
+	var frames := 0
+	var give_up := Time.get_ticks_msec() + 30000
+	while not (world.get("_other_build_args") as Dictionary).is_empty() and Time.get_ticks_msec() < give_up:
+		await process_frame
+		world.call("_pump_other_builds")
+		frames += 1
+	return frames
+
 func _book_tokens(world: Node, id: int) -> Array:
 	var out: Array = []
 	var book = world.get("_target_buff_book")
@@ -432,11 +443,7 @@ func _test_world() -> void:
 	# dressing (_dress_other -> _fx_resync_owner), so the check pumps the
 	# dressing -- this subclass's _process does not -- until Carl is dressed,
 	# and then asks for the aura.
-	var dress_frames := 0
-	while (world.get("_other_build_args") as Dictionary).has(CARL) and dress_frames < 120:
-		await process_frame
-		world.call("_pump_other_builds")
-		dress_frames += 1
+	var dress_frames := await _dress(world)
 	var carl := _body(world, CARL)
 	_check(not (world.get("_other_build_args") as Dictionary).has(CARL), "Carl's body is dressed (after %d frame(s))" % dress_frames)
 	_check(_live_on("grass_keep.efp", carl) == 1, "a body built after its owner's buff arrived takes the aura when it is dressed (got %d, dressed after %d frame(s))" % [_live_on("grass_keep.efp", carl), dress_frames])
@@ -448,6 +455,7 @@ func _test_world() -> void:
 	await process_frame
 	world.call("_spawn_or_update_other", BRAM, "Bram", Vector3(30, 0, 0))
 	_buff_start(BRAM, GRASS, 21, 355462, 280000)
+	await _dress(world)
 	var bram2 := _body(world, BRAM)
 	_check(bram2 != null and bram2 != bram and _live_on("grass_keep.efp", bram2) == 1,
 		"after a leave and a re-entry, the re-sent start draws on the new body")
@@ -476,6 +484,7 @@ func _test_world() -> void:
 		world.get("_target_buff_book").clear()
 		world.call("_spawn_result_others", [snap], [])
 	await process_frame
+	await _dress(world)
 	var new_bram := _body(world, BRAM)
 	_check(new_bram != null and new_bram != old_bram, "the arrival list replaced Bram's old body")
 	_check(_live_on("grass_keep.efp", new_bram) == 1,

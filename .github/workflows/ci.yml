@@ -37,7 +37,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.25"
-          cache-dependency-path: server/go.sum
+          # The runners are persistent: Go's caches stay on their disk. Saving
+          # them again took 129 to 144 s a run (MEASURED, round 1024).
+          cache: false
       - name: Build
         run: go build ./...
       - name: Vet
@@ -50,7 +52,8 @@ jobs:
         # internal/shop failing with a duplicate key on inventory slot 0:
         # its insert raced another package's, both having just been told
         # the slot was free.
-        run: go test ./... -v -p 1
+        # -count=1: every test runs, never a result kept on the runner.
+        run: go test ./... -v -p 1 -count=1
 
   client:
     name: Validate client (Godot)

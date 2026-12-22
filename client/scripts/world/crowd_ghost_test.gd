@@ -488,12 +488,12 @@ func _test_world(world: Node, app: CharacterAppearance) -> void:
 		"an equipment change draws the ghost in its new kind (Body1 shown again, no chest), its fade going on")
 	# A departure fades out on the GPU.
 	world.call("_on_entity_left", 605)
-	world.call("_depart_step")
+	_depart(world)
 	_check(crowd.is_ghost(n605) and _fading_rec(crowd, b605b.parts[0]), "a departing ghost fades out")
 	var wo: float = crowd._body_data[b605b.slot * CrowdGpu.FLOATS_PER_BODY + 17]
 	_check(wo < 0.0, "... its texel marked fading out (%.1f)" % wo)
 	_advance(world, crowd, 1.6)
-	world.call("_depart_step")
+	_depart(world)
 	_check(not is_instance_valid(n605) or not crowd.is_ghost(n605), "... and leaves the instances when its fade-out ends")
 	_test_merge757(world, crowd, kit)
 	_test_hold(world, crowd, kit)
@@ -540,7 +540,7 @@ func _test_hold(world: Node, crowd: CrowdGpu, kit: Dictionary) -> void:
 		"... marked held in their texel, their plate held (not drawn) and their click body on no layer, not dressed")
 	# A held ghost that leaves is gone at once (alpha 0).
 	world.call("_on_entity_left", 632)
-	world.call("_depart_step")
+	_depart(world)
 	_check(crowd.fade_elapsed(bodies.get(630)) == 0.0 and crowd._body_data[crowd.body_by_node(n630).slot * CrowdGpu.FLOATS_PER_BODY + 17] > 0.0,
 		"... (one leaving does not reveal the others)")
 	world.call("_hold_step")
@@ -561,9 +561,9 @@ func _test_hold(world: Node, crowd: CrowdGpu, kit: Dictionary) -> void:
 	for id in [630, 631, 633]:
 		builds.drop(id)
 		world.call("_on_entity_left", id)
-	world.call("_depart_step")
+	_depart(world)
 	_advance(world, crowd, 1.6)
-	world.call("_depart_step")
+	_depart(world)
 	world.set("_holds_on", false)
 
 ## Round 762: whether `node`'s plate and click body are there and held (the
@@ -617,9 +617,9 @@ func _test_stale_twins(world: Node, crowd: CrowdGpu, kit: Dictionary) -> void:
 	var n := _ghost(world, 620, Vector3(30, 0, -120), kit)
 	_advance(world, crowd, 2.1)
 	world.call("_on_entity_left", 620)
-	world.call("_depart_step")
+	_depart(world)
 	_advance(world, crowd, 1.6)
-	world.call("_depart_step")
+	_depart(world)
 	_check(not is_instance_valid(n) or not crowd.is_ghost(n), "the probe's ghost faded in, left and faded out")
 	# Every body of that kind gone: the other test bodies' kinds are the
 	# same, so take them off the instances too.
@@ -674,14 +674,21 @@ const FX_EFP := "system\\test_fx.efp"
 const OLD_PAGE_MS := 4000
 
 ## Bodies `ids` leave and their fade-outs run out.
+## The departures and the frees due now. Round 1024: a step takes a frame's
+## share, one at least, and every call here is in one frame: taken often
+## enough for all of them.
+func _depart(world: Node) -> void:
+	for i in 16:
+		world.call("_depart_step")
+
 func _leave_all(world: Node, crowd: CrowdGpu, ids: Array) -> void:
 	var builds: OtherCrowd.BuildQueue = world.get("_other_builds")
 	for id in ids:
 		builds.drop(id)
 		world.call("_on_entity_left", id)
-	world.call("_depart_step")
+	_depart(world)
 	_advance(world, crowd, 1.6)
-	world.call("_depart_step")
+	_depart(world)
 
 static func _fx_holder(n: Node) -> EfpEffect:
 	for c in n.get_children():

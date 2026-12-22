@@ -148,6 +148,11 @@ func _test(world: Node) -> void:
 	# Dara is dead when she comes into view (her spawn's life byte).
 	lives[44] = WorldNet.LIFE_DEAD
 	world.call("_spawn_result_others", [_snap(42, "Bram"), _snap(43, "Cleo"), _snap(44, "Dara")], [])
+	# Round 1024: the frame's build budget can leave a body for a later one.
+	var give_up := Time.get_ticks_msec() + 30000
+	while not (world.get("_other_build_args") as Dictionary).is_empty() and Time.get_ticks_msec() < give_up:
+		await process_frame
+		world.call("_pump_other_builds")
 	_check(_pose(world, 42) == stand, "Bram, alive, loops the stand clip (%s)" % _pose(world, 42))
 	_check(_pose(world, 44) == die + " held" and _dead(world, 44),
 		"Dara, dead on arrival, is drawn in her die clip, held (%s)" % _pose(world, 44))

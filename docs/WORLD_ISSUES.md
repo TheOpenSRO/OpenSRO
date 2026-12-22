@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-fourth round — a player who arrived in a busy frame
+
+- `OtherCrowd.BuildQueue.pump` cleared its list of new arrivals when the frame's build budget was
+  already spent. A queue resting beside a body that was not ready looks at new arrivals only, so
+  it forgot that player until something else woke it: they stayed a simplified body or were not
+  drawn. The queue now wakes (`other_crowd_test.gd` `_test_late_arrival`).
+- Found through suites that failed on a busy box. `buff_persist_test`, `other_death909_test`,
+  `seated_spawn_test`, `crowd_main_thread_test` and `crowd_ghost_test` also checked a body before its frame came, or
+  waited a number of frames, which headless pass in no time. They now wait for the dressing,
+  bounded by 30 s.
+- CI ran the client suites one at a time, 2,000 to 2,130 s in each of two jobs. They now run
+  through `run_suites.sh`, two fewer at once than the runner has cores. setup-go no longer saves
+  a cache these persistent runners keep anyway (129 to 144 s a run).
+
 ## One-thousand-and-twenty-third round — a combo is one motion
 
 - A combo started its animation again at each link, so its wind-up showed up to three times and

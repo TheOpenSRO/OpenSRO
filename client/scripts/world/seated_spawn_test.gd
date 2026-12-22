@@ -42,7 +42,7 @@ func _initialize() -> void:
 	_net = root.get_node_or_null("NetClient")
 	var world := _make_world()
 	if world != null:
-		_test_entry(world)
+		await _test_entry(world)
 		await _test_zone_change(world)
 		_test_stats_while_dead(world)
 		root.remove_child(world)
@@ -138,6 +138,10 @@ func _test_entry(world: Node) -> void:
 	var sitting := _clip(world, BsrReader.AnimationEntry.TYPE_SITTING)
 	var standing := _clip(world, BsrReader.AnimationEntry.TYPE_STAND)
 	world.call("_spawn_result_others", [_snap(42, "Bram"), _snap(43, "Cleo")], [42])
+	var give_up := Time.get_ticks_msec() + 30000
+	while not (world.get("_other_build_args") as Dictionary).is_empty() and Time.get_ticks_msec() < give_up:
+		await process_frame
+		world.call("_pump_other_builds")
 	_check((world.get("_other_gaits") as Dictionary).has(42), "Bram is spawned as an assembled body")
 	_check(_loop_of(world, 42) == sitting, "Bram, in the enter-world result's Seated tail, loops the sitting clip (type 14) (got %s)" % _name(_loop_of(world, 42)))
 	_check(bool((world.get("_other_gaits") as Dictionary)[42].get("sitting", false)), "and his gait is marked sitting")
@@ -162,10 +166,11 @@ func _test_zone_change(world: Node) -> void:
 	# (_pump_other_builds, round 739): on a loaded CI runner a body can land a
 	# frame or more later, which failed this check on and off (round 860).
 	# Wait for them, bounded, rather than assert on the same frame.
-	var waited := 0
-	while waited < 600 and not ((world.get("_other_gaits") as Dictionary).has(44) and (world.get("_other_gaits") as Dictionary).has(45)):
+	# Round 1024: by time, not frames: headless frames fly by.
+	var give_up := Time.get_ticks_msec() + 30000
+	while Time.get_ticks_msec() < give_up and not ((world.get("_other_gaits") as Dictionary).has(44) and (world.get("_other_gaits") as Dictionary).has(45)):
 		await process_frame
-		waited += 1
+		world.call("_pump_other_builds")
 	var gaits: Dictionary = world.get("_other_gaits")
 	_check(not gaits.has(42) and not gaits.has(43), "the old zone's bodies are gone")
 	_check(gaits.has(44) and gaits.has(45), "the new zone's players are spawned")

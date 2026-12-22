@@ -128,6 +128,28 @@ func _test_build_queue() -> void:
 		"a body dropped from the queue or freed is never dressed (got %s)" % str(order))
 	_check(q.frames >= 1 and q.built == 2, "the queue counts its frames and bodies (%d frames, %d built)" % [q.frames, q.built])
 	_free_all(bodies)
+	_test_late_arrival()
+
+## Round 1024: a queue resting beside a body not ready yet, and an arrival in
+## a frame whose budget is spent: the next frame dresses it.
+func _test_late_arrival() -> void:
+	var bodies := _bodies([Vector3(1, 0, 0), Vector3(2, 0, 0), Vector3(3, 0, 0)])
+	var order: Array = []
+	# One build takes the whole budget.
+	var build := func(id: int) -> void:
+		order.append(id)
+		OS.delay_msec(60)
+	var ready := func(id: int) -> bool: return id != 100
+	var q := OtherCrowd.BuildQueue.new()
+	q.budget_usec = 50000
+	q.queue(100)
+	q.queue(101)
+	q.pump(1, Vector3.ZERO, bodies, build, ready)
+	q.queue(102)
+	_check(q.pump(1, Vector3.ZERO, bodies, build, ready) == 0 and order == [101], "an arrival waits when the frame's budget is spent (got %s)" % str(order))
+	_check(q.pump(2, Vector3.ZERO, bodies, build, ready) == 1 and order == [101, 102], "and is dressed in the next frame (got %s)" % str(order))
+	_check(q.ids() == [100], "the body not ready still waits")
+	_free_all(bodies)
 
 ## Round 748: the readiness test (templates still being made off the main
 ## thread) and the budget that follows the frame.
