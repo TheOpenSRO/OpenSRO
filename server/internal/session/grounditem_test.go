@@ -193,8 +193,8 @@ func TestGroundDropAndPickUpFlow(t *testing.T) {
 	if goldItem == nil || potion == nil {
 		t.Fatalf("expected a gold pile and a potion, got gold=%+v potion=%+v", goldItem, potion)
 	}
-	if goldItem.Quantity != 10 || goldItem.ItemID != grounditem.GoldItemID || goldItem.OwnerID != c.ID {
-		t.Fatalf("gold pile = %+v, want 10 of item %d owned by %d", goldItem, grounditem.GoldItemID, c.ID)
+	if goldItem.Quantity != 10 || goldItem.ItemID != GoldPileItem(10) || goldItem.OwnerID != c.ID {
+		t.Fatalf("gold pile = %+v, want 10 of item %d owned by %d", goldItem, GoldPileItem(10), c.ID)
 	}
 	for _, s := range []*GroundItemSnapshot{goldItem, potion} {
 		// The engine's ring (round 785, grounditem.Scatter): 8 to 20 units

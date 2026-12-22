@@ -85,17 +85,20 @@ pass exactly: 8,966 / 378 / 3,108, confirming consistency):
 - **`_RefMonster_AssignedItemRndDrop`** (3,108 rows) — the real per-monster drop assignment:
   `Service`, `RefMonsterID`, `RefItemGroupID`, `ItemGroupCodeName128` (varchar(128) — a real
   symbolic name, not display text), `Overlap`, `DropAmountMin`, `DropAmountMax`, `DropRatio`
-  (real), `param1`, `param2` (both `int`, meaning unconfirmed). This is "which monster can drop
+  (real), `param1`, `param2` (both `int`, meaning unconfirmed). `Overlap` 1 gives each entry at most once.
+  `_RefMonster_AssignedItemDrop` names one item instead of a group and rolls differently; load it as a
+  group of one with `assigned` 1. This is "which monster can drop
   from which item group, how many, and at what rate."
 - **`_RefDropItemGroup`** (378 rows) — defines each item group as a named collection of items:
   `Service`, `RefItemGroupID`, `CodeName128` (varchar(129)), `RefItemID`, `SelectRatio` (real —
-  the item's weight within its group), `RefMagicGroupID` (a link to a real magic-option table,
-  not itself inspected yet). One row per (group, item) pair.
+  the item's weight within its group), `RefMagicGroupID` (`_RefMagicOptGroup.LinkID`: the options its gear
+  carries). One row per (group, item) pair.
 - **`_RefDropItemAssign`** (8,966 rows) — a real, simpler, separate table: `Service`, `RefItemID`,
   `Prob_Relative`, `Prob_Absolute`, `AssignedGroup`, `DropCount` (all `int`). The items every monster
   can drop by its level (round 1027, READ): [level_drops.md](level_drops.md).
 
-`import-refdata -drops-csv` / `-drop-groups-csv` load the first two, `cmd/server -drops-dir` the third
+`import-refdata -drops-csv` / `-drop-groups-csv` load the first two (optional last columns: `assigned`,
+`RefMagicGroupID`), `cmd/server -drops-dir` the third
 and its class tables. `server/internal/combat.LootTables` is only the placeholder for a server without them.
 
 ## Real magic-option (item random-stat) system — schema pulled, not yet implemented

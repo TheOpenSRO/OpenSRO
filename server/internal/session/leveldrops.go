@@ -7,6 +7,7 @@ package session
 
 import (
 	"context"
+	"log/slog"
 	"math"
 	"strings"
 	"sync/atomic"
@@ -15,6 +16,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/durability"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldrop"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 )
 
@@ -53,10 +55,7 @@ func levelKillDrops(ctx context.Context, t *leveldrop.Tables, src DropSource, mo
 		add(d)
 	}
 	limit, _ := leveldrop.Limits(m)
-	assigned, _ := realDrops(ctx, src, monster)
-	if room := max(0, limit-len(out)); len(assigned) > room {
-		assigned = assigned[:room]
-	}
+	assigned, _ := realDrops(ctx, src, monster, max(0, limit-len(out)))
 	out = append(append(out, assigned...), fgwKillLoot(ctx, monster)...)
 	r := settings.Get().Rates
 	for _, d := range t.Rounds(m, len(out), r.DropItem, r.Gold, dropRand) {
@@ -80,6 +79,47 @@ func levelDropInstance(ctx context.Context, itemID int64, plus int) inventory.In
 	}
 	inst.OptLevel = uint8(plus)
 	return inst
+}
+
+// groupDropInstance is a piece of gear out of a drop group (FUN_00724e30, READ,
+// round 1028): white stats as any drop's, no plus, and exactly its magic group's
+// options, none of them random. nil for anything but gear, and without the
+// operator's option file, when the pick-up rolls it as before.
+func groupDropInstance(ctx context.Context, e *refdata.DropGroupEntry) *inventory.Instance {
+	t := levelDrops.Load()
+	if t == nil {
+		return nil
+	}
+	options, loaded := t.Options(e.MagicGroupID)
+	dropOptions.RLock()
+	items := dropOptions.items
+	dropOptions.RUnlock()
+	if !loaded || items == nil {
+		return nil
+	}
+	it, err := items.GetItem(ctx, e.ItemID)
+	if err != nil || it == nil || !isEquipment(it) {
+		return nil
+	}
+	lookup, _ := items.(inventory.DurabilityLookup)
+	inst, err := inventory.FreshInstance(ctx, lookup, nil, e.ItemID)
+	if err != nil {
+		return nil
+	}
+	table := magicOptions.Load()
+	for _, o := range options {
+		row := table.ByID(o.ID)
+		if row == nil {
+			slog.Warn("a drop group's option is not in the magic option table", "option", o.ID, "magic_group", e.MagicGroupID)
+			continue
+		}
+		v := o.Value
+		if v == 0 {
+			v = row.Generate(dropRand)
+		}
+		inst.MagParams = append(inst.MagParams, inventory.MagParam(o.ID, v))
+	}
+	return &inst
 }
 
 // buildUniqueGear makes a unique's own piece (FUN_00725720 then FUN_00726020,

@@ -842,7 +842,25 @@ func parseSkillRow(f []string) (Skill, error) {
 	return sk, nil
 }
 
+// optionalLast reads r's records of n columns, or n+1 with the optional last
+// one; a missing last column comes back empty.
+func optionalLast(cr *csv.Reader, n int) ([]string, error) {
+	record, err := cr.Read()
+	if err != nil {
+		return nil, err
+	}
+	switch len(record) {
+	case n:
+		return append(record, ""), nil
+	case n + 1:
+		return record, nil
+	}
+	return nil, fmt.Errorf("%d columns, want %d or %d", len(record), n, n+1)
+}
+
 // monsterDropCSVColumns is the expected column order for LoadMonsterDropsCSV.
+// A seventh column, optional, is 1 for a row of _RefMonster_AssignedItemDrop
+// (MonsterDrop.Assigned).
 // See docs/protocol/refdata_schema.md and refdata.MonsterDrop's doc comment.
 var monsterDropCSVColumns = []string{
 	"RefMonsterID", "RefItemGroupID", "Overlap", "DropAmountMin", "DropAmountMax", "DropRatio",
@@ -853,12 +871,12 @@ var monsterDropCSVColumns = []string{
 // columns> FROM _RefMonster_AssignedItemRndDrop` export produces).
 func LoadMonsterDropsCSV(r io.Reader) ([]MonsterDrop, error) {
 	cr := csv.NewReader(r)
-	cr.FieldsPerRecord = len(monsterDropCSVColumns)
+	cr.FieldsPerRecord = -1
 
 	var drops []MonsterDrop
 	rowNum := 0
 	for {
-		record, err := cr.Read()
+		record, err := optionalLast(cr, len(monsterDropCSVColumns))
 		if err == io.EOF {
 			break
 		}
@@ -912,6 +930,7 @@ func parseMonsterDropRow(f []string) (MonsterDrop, error) {
 	d.DropAmountMin = parseInt(f[3])
 	d.DropAmountMax = parseInt(f[4])
 	d.DropRatio = parseFloat(f[5])
+	d.Assigned = f[6] != "" && parseBool(f[6])
 
 	if err != nil {
 		return MonsterDrop{}, err
@@ -920,7 +939,8 @@ func parseMonsterDropRow(f []string) (MonsterDrop, error) {
 }
 
 // dropGroupEntryCSVColumns is the expected column order for
-// LoadDropGroupEntriesCSV. See docs/protocol/refdata_schema.md and
+// LoadDropGroupEntriesCSV, with RefMagicGroupID as an optional fifth. See
+// docs/protocol/refdata_schema.md and
 // refdata.DropGroupEntry's doc comment.
 var dropGroupEntryCSVColumns = []string{
 	"RefItemGroupID", "CodeName128", "RefItemID", "SelectRatio",
@@ -931,12 +951,12 @@ var dropGroupEntryCSVColumns = []string{
 // `SELECT <those columns> FROM _RefDropItemGroup` export produces).
 func LoadDropGroupEntriesCSV(r io.Reader) ([]DropGroupEntry, error) {
 	cr := csv.NewReader(r)
-	cr.FieldsPerRecord = len(dropGroupEntryCSVColumns)
+	cr.FieldsPerRecord = -1
 
 	var entries []DropGroupEntry
 	rowNum := 0
 	for {
-		record, err := cr.Read()
+		record, err := optionalLast(cr, len(dropGroupEntryCSVColumns))
 		if err == io.EOF {
 			break
 		}
@@ -978,6 +998,9 @@ func parseDropGroupEntryRow(f []string) (DropGroupEntry, error) {
 	e.CodeName = f[1]
 	e.ItemID = parseInt64(f[2])
 	e.SelectRatio = parseFloat(f[3])
+	if f[4] != "" {
+		e.MagicGroupID = parseInt64(f[4])
+	}
 
 	if err != nil {
 		return DropGroupEntry{}, err

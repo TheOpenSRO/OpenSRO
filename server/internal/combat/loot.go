@@ -57,10 +57,7 @@ const (
 //
 // UPDATE 2026-09-15: the missing DATA is still missing, but the missing
 // ALGORITHM no longer is. CRefDropData__AddAssignedItemDrop has been read, and
-// refdata.RollAssignedDrop / refdata.SelectFromGroup now implement it exactly:
-// an attempt count picked in [DropAmountMin, DropAmountMax] with DropRatio
-// rolled independently per attempt against a per-million roll, and a cumulative
-// SelectRatio pick within the group. So the table below is the only thing still
+// refdata.RollAssignedDrop / refdata.RollGroupDrop now implement it exactly. So the table below is the only thing still
 // standing in for real data -- the machinery to consume that data faithfully is
 // written and tested.
 //

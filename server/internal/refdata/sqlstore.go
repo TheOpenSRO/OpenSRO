@@ -305,6 +305,11 @@ CREATE TABLE IF NOT EXISTS drop_group_entries (
 	select_ratio DOUBLE PRECISION NOT NULL,
 	PRIMARY KEY (group_id, item_id)
 );
+-- Round 1028: which of the two assignment tables a row is from, and the blue
+-- options of a group's gear. A row imported before them is a group row (the only
+-- kind there was) without options.
+ALTER TABLE monster_drops ADD COLUMN IF NOT EXISTS assigned BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE drop_group_entries ADD COLUMN IF NOT EXISTS magic_group_id BIGINT NOT NULL DEFAULT 0;
 `
 
 // SQLStore is this project's own item reference-data store, backed by
@@ -1031,11 +1036,12 @@ func (s *SQLStore) ImportMonsterDrops(ctx context.Context, drops []MonsterDrop) 
 
 	stmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO monster_drops (
-			monster_id, item_group_id, overlap, drop_amount_min, drop_amount_max, drop_ratio
-		) VALUES ($1,$2,$3,$4,$5,$6)
+			monster_id, item_group_id, overlap, drop_amount_min, drop_amount_max, drop_ratio, assigned
+		) VALUES ($1,$2,$3,$4,$5,$6,$7)
 		ON CONFLICT (monster_id, item_group_id) DO UPDATE SET
 			overlap=excluded.overlap, drop_amount_min=excluded.drop_amount_min,
-			drop_amount_max=excluded.drop_amount_max, drop_ratio=excluded.drop_ratio
+			drop_amount_max=excluded.drop_amount_max, drop_ratio=excluded.drop_ratio,
+			assigned=excluded.assigned
 	`)
 	if err != nil {
 		return fmt.Errorf("refdata: preparing insert: %w", err)
@@ -1044,7 +1050,7 @@ func (s *SQLStore) ImportMonsterDrops(ctx context.Context, drops []MonsterDrop) 
 
 	for _, d := range drops {
 		if _, err := stmt.ExecContext(ctx,
-			d.MonsterID, d.ItemGroupID, d.Overlap, d.DropAmountMin, d.DropAmountMax, d.DropRatio,
+			d.MonsterID, d.ItemGroupID, d.Overlap, d.DropAmountMin, d.DropAmountMax, d.DropRatio, d.Assigned,
 		); err != nil {
 			return fmt.Errorf("refdata: inserting monster drop (%d, %d): %w", d.MonsterID, d.ItemGroupID, err)
 		}
@@ -1056,7 +1062,7 @@ func (s *SQLStore) ImportMonsterDrops(ctx context.Context, drops []MonsterDrop) 
 // by item group ID.
 func (s *SQLStore) GetMonsterDrops(ctx context.Context, monsterID int64) ([]*MonsterDrop, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT monster_id, item_group_id, overlap, drop_amount_min, drop_amount_max, drop_ratio
+		SELECT monster_id, item_group_id, overlap, drop_amount_min, drop_amount_max, drop_ratio, assigned
 		FROM monster_drops WHERE monster_id = $1 ORDER BY item_group_id`, monsterID)
 	if err != nil {
 		return nil, fmt.Errorf("refdata: querying monster drops for %d: %w", monsterID, err)
@@ -1067,7 +1073,7 @@ func (s *SQLStore) GetMonsterDrops(ctx context.Context, monsterID int64) ([]*Mon
 	for rows.Next() {
 		var d MonsterDrop
 		if err := rows.Scan(
-			&d.MonsterID, &d.ItemGroupID, &d.Overlap, &d.DropAmountMin, &d.DropAmountMax, &d.DropRatio,
+			&d.MonsterID, &d.ItemGroupID, &d.Overlap, &d.DropAmountMin, &d.DropAmountMax, &d.DropRatio, &d.Assigned,
 		); err != nil {
 			return nil, fmt.Errorf("refdata: scanning monster drop: %w", err)
 		}
@@ -1093,10 +1099,11 @@ func (s *SQLStore) ImportDropGroupEntries(ctx context.Context, entries []DropGro
 	defer tx.Rollback()
 
 	stmt, err := tx.PrepareContext(ctx, `
-		INSERT INTO drop_group_entries (group_id, code_name, item_id, select_ratio)
-		VALUES ($1,$2,$3,$4)
+		INSERT INTO drop_group_entries (group_id, code_name, item_id, select_ratio, magic_group_id)
+		VALUES ($1,$2,$3,$4,$5)
 		ON CONFLICT (group_id, item_id) DO UPDATE SET
-			code_name=excluded.code_name, select_ratio=excluded.select_ratio
+			code_name=excluded.code_name, select_ratio=excluded.select_ratio,
+			magic_group_id=excluded.magic_group_id
 	`)
 	if err != nil {
 		return fmt.Errorf("refdata: preparing insert: %w", err)
@@ -1105,7 +1112,7 @@ func (s *SQLStore) ImportDropGroupEntries(ctx context.Context, entries []DropGro
 
 	for _, e := range entries {
 		if _, err := stmt.ExecContext(ctx,
-			e.GroupID, e.CodeName, e.ItemID, e.SelectRatio,
+			e.GroupID, e.CodeName, e.ItemID, e.SelectRatio, e.MagicGroupID,
 		); err != nil {
 			return fmt.Errorf("refdata: inserting drop group entry (%d, %d): %w", e.GroupID, e.ItemID, err)
 		}
@@ -1117,7 +1124,7 @@ func (s *SQLStore) ImportDropGroupEntries(ctx context.Context, entries []DropGro
 // ID.
 func (s *SQLStore) GetDropGroupEntries(ctx context.Context, groupID int64) ([]*DropGroupEntry, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT group_id, code_name, item_id, select_ratio
+		SELECT group_id, code_name, item_id, select_ratio, magic_group_id
 		FROM drop_group_entries WHERE group_id = $1 ORDER BY item_id`, groupID)
 	if err != nil {
 		return nil, fmt.Errorf("refdata: querying drop group entries for %d: %w", groupID, err)
@@ -1127,7 +1134,7 @@ func (s *SQLStore) GetDropGroupEntries(ctx context.Context, groupID int64) ([]*D
 	var out []*DropGroupEntry
 	for rows.Next() {
 		var e DropGroupEntry
-		if err := rows.Scan(&e.GroupID, &e.CodeName, &e.ItemID, &e.SelectRatio); err != nil {
+		if err := rows.Scan(&e.GroupID, &e.CodeName, &e.ItemID, &e.SelectRatio, &e.MagicGroupID); err != nil {
 			return nil, fmt.Errorf("refdata: scanning drop group entry: %w", err)
 		}
 		out = append(out, &e)

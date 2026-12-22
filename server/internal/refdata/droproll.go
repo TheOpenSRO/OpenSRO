@@ -13,7 +13,7 @@ import "math/rand"
 //	roll = (rand()<<15 | rand()) % 1000000       // [0, 999999]
 //	if (roll <= ratio * 1000000.0) { ... }
 //
-// The group picker in RefItemDrop::FUN_00724e30 uses the identical scale for
+// The group roll in RefItemDrop::FUN_00724e30 uses the identical scale for
 // SelectRatio, which is what establishes that both ratios are fractions on one
 // common scale rather than two differently-encoded numbers.
 const DropRollScale = 1000000
@@ -74,33 +74,44 @@ func (d MonsterDrop) RollAssignedDrop(rnd *rand.Rand) int {
 	return hits
 }
 
-// SelectFromGroup picks one entry from a drop group by cumulative SelectRatio
-// weight, the way RefItemDrop::FUN_00724e30 does: accumulate each entry's ratio
-// on the per-million scale and take the first whose running total reaches the
-// roll.
+// RollGroupDrop is one group row's kill (RefItemDrop::FUN_00724e30, READ,
+// round 1028): DropRatio is rolled once for the row, then a count in
+// [DropAmountMin, DropAmountMax] is drawn in full. Each draw takes an entry
+// evenly and keeps it with its SelectRatio; a miss draws again without using up
+// the count. Overlap takes a drawn entry off the list, so it comes once.
 //
-// Returns nil when the group is empty, or when the ratios sum to less than 1
-// and the roll falls past the last entry -- that is a real outcome in the
-// engine (a group need not be exhaustive), not an error to paper over.
+// OURS: entries that can never be kept (nil, or a SelectRatio of 0) are left out,
+// and a row stops when its list is empty, where the engine would divide by 0.
 //
 // rnd may be nil, in which case the global source is used.
-func SelectFromGroup(entries []*DropGroupEntry, rnd *rand.Rand) *DropGroupEntry {
-	if len(entries) == 0 {
-		return nil
-	}
+func (d MonsterDrop) RollGroupDrop(entries []*DropGroupEntry, rnd *rand.Rand) []*DropGroupEntry {
 	if rnd == nil {
 		rnd = rand.New(rand.NewSource(rand.Int63()))
 	}
-	roll := int64(rnd.Intn(DropRollScale))
-	var cumulative int64
+	if !rollBelow(rnd, d.DropRatio) {
+		return nil
+	}
+	lo, hi := max(0, min(d.DropAmountMin, d.DropAmountMax)), max(d.DropAmountMin, d.DropAmountMax)
+	if hi <= 0 {
+		return nil
+	}
+	left := make([]*DropGroupEntry, 0, len(entries))
 	for _, e := range entries {
-		if e == nil || e.SelectRatio <= 0 {
-			continue
-		}
-		cumulative += int64(e.SelectRatio*DropRollScale + 0.5) // engine ROUNDs
-		if cumulative >= roll {
-			return e
+		if e != nil && e.SelectRatio > 0 {
+			left = append(left, e)
 		}
 	}
-	return nil
+	var out []*DropGroupEntry
+	for n := lo + rnd.Intn(hi-lo+1); n > 0 && len(left) > 0; {
+		i := rnd.Intn(len(left))
+		if !rollBelow(rnd, left[i].SelectRatio) {
+			continue
+		}
+		out = append(out, left[i])
+		if d.Overlap {
+			left = append(left[:i], left[i+1:]...)
+		}
+		n--
+	}
+	return out
 }

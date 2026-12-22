@@ -83,10 +83,9 @@ func LifetimeFor(decayTimeMs int) time.Duration {
 	return time.Duration(decayTimeMs) * time.Millisecond
 }
 
-// GoldItemID is the reference item a pile of dropped gold is: ITEM_ETC_GOLD_03,
-// itemdata id 3, which FUN_009348f0 spawns with an amount rolled from the
-// level gold table (docs/RE_COMPLETION.md, "Gold -- data real, linkage
-// inferred"). Picking it up adds gold, not an item.
+// GoldItemID is the reference item of the largest pile of dropped gold:
+// ITEM_ETC_GOLD_03, itemdata id 3. The smaller two are 1 and 2
+// (session.GoldPileItem). Picking one up adds gold, not an item.
 const GoldItemID int64 = 3
 
 // The refusal codes the real client shows, from GObjPC::CheckCanPickUp
@@ -108,7 +107,7 @@ const (
 type Item struct {
 	ID       int64
 	Zone     string
-	ItemID   int64 // reference item id; GoldItemID for gold
+	ItemID   int64 // reference item id; 1 to 3 for gold, by the amount
 	Quantity int32 // stack size, or the gold amount
 	Gold     bool  // picks up as gold rather than as a bag item
 	X, Y, Z  float32

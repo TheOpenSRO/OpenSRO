@@ -166,6 +166,18 @@ func TestLoadMonsterDropsCSV(t *testing.T) {
 	}
 }
 
+// The columns round 1028 added are optional: a file without them reads as before.
+func TestTheDropCSVsTakeTheirOptionalLastColumn(t *testing.T) {
+	drops, err := LoadMonsterDropsCSV(strings.NewReader("1,50,0,1,1,0.5\n1,51,0,1,1,0.5,1\n"))
+	if err != nil || len(drops) != 2 || drops[0].Assigned || !drops[1].Assigned {
+		t.Errorf("drops %+v (%v), want only the second assigned", drops, err)
+	}
+	entries, err := LoadDropGroupEntriesCSV(strings.NewReader("50,G,500,0.7\n50,G,501,0.3,4\n"))
+	if err != nil || len(entries) != 2 || entries[0].MagicGroupID != 0 || entries[1].MagicGroupID != 4 {
+		t.Errorf("entries %+v (%v), want magic groups 0 and 4", entries, err)
+	}
+}
+
 func TestLoadMonsterDropsCSVEmpty(t *testing.T) {
 	drops, err := LoadMonsterDropsCSV(strings.NewReader(""))
 	if err != nil {
