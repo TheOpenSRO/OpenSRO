@@ -1750,6 +1750,11 @@ func (a *monsterAI) battleTick(b *brain) {
 		a.fireSummon(b)
 		return
 	}
+	// Round 1031: nor has a change of shape.
+	if sk.Shape != 0 {
+		a.changeShape(b, sk)
+		return
+	}
 	// The band is the attack-distance rule with the monster as the caster
 	// (combat.ApproachBand: Tick_Attack 0x4ad8e0 / Tick_UseSkill 0x4ae590,
 	// rounds 247/256/488): its BCRadius plus the player's, and the armed
@@ -1787,8 +1792,16 @@ func (a *monsterAI) battleTick(b *brain) {
 	}
 	// Round 812: standing too deep inside its target, it backs off first
 	// (READ 0x4b0490, BackOff).
-	if r := float64(b.m.BCRadius + combat.PlayerBCRadius); BackOff(dist, r, stop) {
-		mode := ai.MotionMode(ai.StateBattle, b.m.WalkSpeed, b.m.RunSpeed)
+	// Round 1031: one that cannot walk (Haroeris and Seth have no speed, and a
+	// radius of 120 and 150 a player easily stands inside) swings from where it
+	// is, as chase lets it; before, it tried to step back on every pass and
+	// never swung. INFERRED: the original's walk order at speed 0 is unread.
+	mode := ai.MotionMode(ai.StateBattle, b.m.WalkSpeed, b.m.RunSpeed)
+	canWalk := b.m.WalkSpeed > 0
+	if mode != 0 {
+		canWalk = b.m.RunSpeed > 0
+	}
+	if r := float64(b.m.BCRadius + combat.PlayerBCRadius); canWalk && BackOff(dist, r, stop) {
 		ux, uz := (e.Pos.X-b.m.X)/dist, (e.Pos.Z-b.m.Z)/dist
 		b.chaseAimed = false
 		b.backingOff = true
@@ -1906,6 +1919,15 @@ func (a *monsterAI) armSkill(b *brain, dist float64) (combat.MonsterSkill, bool)
 		b.armed, b.hasArmed = sk, true
 		b.armInterval(sk)
 		return sk, true
+	}
+	if b.m.Summon != nil && b.m.Summon.Kind == combat.SummonKindC {
+		i := a.drawInShape(b, dist)
+		if i < 0 {
+			return combat.MonsterSkill{}, false
+		}
+		b.armed, b.hasArmed = b.m.Skills[i], true
+		b.armInterval(b.armed)
+		return b.armed, true
 	}
 	choices := make([]ai.AttackSkill, len(b.m.Skills))
 	for i, s := range b.m.Skills {

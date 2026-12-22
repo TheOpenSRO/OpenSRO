@@ -36,6 +36,12 @@ A character is refused, on the teleport reply, for:
   `INS_TEMPLE_SETH_TELEPORT` then stands in Haroeris' room and takes everyone (s:0x67c6e0). Seth's way out
   leads to the hall.
 
+## The bosses
+
+Haroeris changes shape at 60 % HP, Seth at 70 % and again at 40 %: [monster_ai.md](monster_ai.md), "The
+bosses that change shape". Haroeris is loaded by the room's script, Seth hatches from a nest. Both have
+summoning skills whose helpers are counted 0 to 0 in the tables, so nothing appears.
+
 ## The notices, 0x300C
 
 | word | payload | text |
@@ -64,6 +70,5 @@ INFERRED: the rooms' uniques are announced when they appear, as field uniques ar
 ## OPEN
 
 - The temple reputation, and when 0x0C17 is sent. The server never sends it.
-- Haroeris' and Seth's summoning skills.
 - The 15 seconds of protection on entry, and where a failed entry puts a character.
 - The players inside, which the original's gate reply carries.

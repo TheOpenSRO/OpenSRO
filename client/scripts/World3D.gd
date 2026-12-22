@@ -2301,6 +2301,7 @@ func _ready() -> void:
 	NetClient.monster_damaged.connect(_on_monster_damaged)
 	NetClient.monster_died.connect(_on_monster_died)
 	NetClient.object_status.connect(_on_object_status)
+	NetClient.monster_shape.connect(_on_monster_shape)
 	_replay_character_states()
 	NetClient.level_up.connect(_on_level_up)
 	NetClient.exp_gained.connect(_on_exp_gained)
@@ -8363,6 +8364,8 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 	# one's target here; the list below refills it. And any body still
 	# queued or waiting for its region (round 655).
 	_monster_snapshots.clear()
+	_monster_shapes.clear()
+	_monster_shape_waits.clear()
 	_monster_build_queue.clear()
 	_monster_build_queued.clear()
 	_monster_deferred.clear()
@@ -33769,6 +33772,7 @@ func _monster_model_path(code_name: String, species_name: String) -> String:
 			_monster_org_by_code = centry.mob_org
 			_monster_texture_by_code = centry.mob_texture
 			_slope_tilt_by_code = centry.slope_tilt
+			_monster_shape_models = centry.shape_models
 			_monster_models_by_name = centry.mob_models_by_name
 			var through_org := 0
 			for code in _monster_org_by_code:
@@ -33782,6 +33786,76 @@ func _monster_model_path(code_name: String, species_name: String) -> String:
 		if by_code != "":
 			return by_code
 	return _monster_models_by_name.get(species_name.to_lower(), "")
+
+## Round 1031: code -> the model of each of its shapes (CharTables), and
+## monster id -> the shape the server said it stands in, kept until it is
+## forgotten. A monster not in here stands in its first.
+var _monster_shape_models: Dictionary = {}
+var _monster_shapes := {}
+## Monsters whose new shape's model is still being assembled: id -> true.
+var _monster_shape_waits := {}
+## True while a body is rebuilt in its new shape: it does not fade in.
+var _monster_reshaping := false
+
+## The model `monster` draws: its shape's, else its row's.
+func _monster_model_for(monster: CombatNet.MonsterSnapshot) -> String:
+	var first := _monster_model_path(monster.code_name, monster.monster_name)
+	var shape := int(_monster_shapes.get(monster.monster_id, 0))
+	if shape != 0 and _monster_shape_models.has(monster.code_name):
+		var model := NpcTableReader.shape_model(_monster_shape_models[monster.code_name], shape)
+		if model != "":
+			return model
+	return first
+
+## A monster took on another shape, or came into view in one (Haroeris and
+## Seth change as their HP falls). The change has no animation or effect of its
+## own (its skill's skillaniset row plays no clip and its effect row no file,
+## MEASURED), so the new body simply stands where the old one did, as
+## the original's does (READ, FUN_009d1ac0 -> FUN_009ca600: the model is
+## loaded over the old one, with no fade).
+func _on_monster_shape(msg: CombatNet.MonsterShape) -> void:
+	_monster_shapes[msg.monster_id] = msg.shape
+	print("World3D: monster %d stands in shape %d%s" % [msg.monster_id, msg.shape,
+		" (skill %d)" % msg.skill_id if msg.skill_id != 0 else ""])
+	_reshape_monster(msg.monster_id)
+
+## Rebuilds a drawn monster in the shape it stands in, once that shape's model
+## is assembled; one with no body yet is simply built in it later.
+func _reshape_monster(monster_id: int) -> void:
+	_monster_shape_waits.erase(monster_id)
+	var body = _monster_bodies.get(monster_id)
+	var snap: CombatNet.MonsterSnapshot = _monster_snapshots.get(monster_id)
+	if snap == null or body == null or not is_instance_valid(body) or _dying_until.has(monster_id):
+		return
+	var key := _monster_template_key(snap)
+	if key == String(body.get_meta("template_key", "")):
+		return
+	if not _monster_template_ready(key):
+		_monster_shape_waits[monster_id] = true
+		return
+	var old := body as Node3D
+	snap.x = old.position.x
+	snap.y = old.position.y
+	snap.z = old.position.z
+	var turned := old.rotation
+	_free_monster_body(monster_id, true)
+	_monster_reshaping = true
+	_build_monster_body(snap)
+	_monster_reshaping = false
+	var fresh = _monster_bodies.get(monster_id)
+	if fresh != null and is_instance_valid(fresh):
+		(fresh as Node3D).rotation = turned
+		print("World3D: monster %d redrawn as '%s'" % [monster_id, String((fresh as Node3D).get_meta("model", ""))])
+
+## Whether template `key` can be instanced now; when it is assembled off the
+## main thread and is not there yet, it is asked for.
+func _monster_template_ready(key: String) -> bool:
+	if key == "" or not _monster_async_wanted() or _monster_templates.has(key):
+		return true
+	if not _monster_assemble.is_valid() and _data_pk2 == null:
+		_data_pk2 = _open_pk2_if_set()
+	_monster_templates.request(key, _monster_assemble if _monster_assemble.is_valid() else _assemble_monster_model)
+	return false
 
 func _spawn_or_update_monster(monster: CombatNet.MonsterSnapshot) -> void:
 	# A new record says where the server has it now: a leg kept for a body not
@@ -34076,7 +34150,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	# Round 655: assembled once per model (MonsterDraw.Templates) and
 	# duplicated per body, as the NPCs are (_npc_model_cache).
 	var monster_skeleton: Skeleton3D = null
-	var monster_model := _monster_model_path(monster.code_name, monster.monster_name)
+	var monster_model := _monster_model_for(monster)
 	# Round 809: the template of its model AND material slot (TextureType).
 	var template_key := _monster_template_key(monster)
 	var label_height := 2.0 * PLAYER_SCALE_RATIO
@@ -34184,6 +34258,12 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	# front is the same -Z (CharacterAppearance.Body): keyed by its body.
 	var drawn_model := monster_model if dressed.is_empty() else String(dressed.get("model", ""))
 	body.set_meta("model", drawn_model if monster_skeleton != null else "")
+	# Round 1031: the shape it is drawn in, and its other shapes' models asked
+	# for now, so a change in the middle of a fight does not wait for one.
+	body.set_meta("template_key", template_key)
+	for other in _monster_shape_models.get(monster.code_name, PackedStringArray()):
+		if other != monster_model:
+			_monster_template_ready(MonsterDraw.template_key(other, MonsterDraw.slot_of_key(template_key)))
 	body.add_child(_monster_collider(label_height, pick))
 	LatencyProbe.lap("plate+collider")
 
@@ -34214,7 +34294,9 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	_monster_builds += 1
 	# It fades into existence over 2.0 s, as retail's spawn does (round 676,
 	# AppearFade: READ, CICharactor vslot 0x6c FUN_009d17e0 -> CIDecoAppear).
-	_appear_fades.start(body)
+	# A change of shape is no spawn (round 1031).
+	if not _monster_reshaping:
+		_appear_fades.start(body)
 	LatencyProbe.lap("fade")
 	# Its buffs' auras, if the zone told any (round 646, BuffRoster).
 	_fx_resync_owner(_fx_owner_key(monster.monster_id, SkillNet.OWNER_MONSTER), "its body was built")
@@ -34355,7 +34437,7 @@ func _on_clip_fx(owner: AnimSounds.Owner, skeleton: Object, set_key: String, ent
 ## Round 809: a monster's template key -- its model and the material slot
 ## its TextureType and rarity give (NpcTableReader.texture_slot, READ).
 func _monster_template_key(monster: CombatNet.MonsterSnapshot) -> String:
-	var model := _monster_model_path(monster.code_name, monster.monster_name)
+	var model := _monster_model_for(monster)
 	var tex := int(_monster_texture_by_code.get(monster.code_name, 0))
 	return MonsterDraw.template_key(model, NpcTableReader.texture_slot(tex, monster.rarity))
 
@@ -34895,6 +34977,8 @@ func _pump_monster_builds(budget_usec: int = MonsterDraw.BUILD_BUDGET_USEC) -> i
 		_monster_template_waiters.erase(model)
 		for monster_id in waiters.keys():
 			_queue_monster_build(monster_id)
+	for monster_id in _monster_shape_waits.keys():
+		_reshape_monster(monster_id)
 	# Round 1026: a monster waiting for its region may walk into a loaded one.
 	for monster_id in _monster_waiting_legs:
 		if _monster_deferred.has(monster_id) and _monster_snapshots.has(monster_id):
@@ -35033,6 +35117,8 @@ func _forget_monster(monster_id: int, fade: bool = false) -> void:
 	_release_held_drops(monster_id)
 	_free_monster_body(monster_id, false, fade)
 	_monster_snapshots.erase(monster_id)
+	_monster_shapes.erase(monster_id)
+	_monster_shape_waits.erase(monster_id)
 	_monster_deferred.erase(monster_id)
 	_monster_waiting_legs.erase(monster_id)
 	_monster_build_queued.erase(monster_id)

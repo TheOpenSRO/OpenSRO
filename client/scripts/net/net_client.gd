@@ -177,6 +177,8 @@ var _monster_list_pages: Array = []
 ## monsters sent right after a monster list. The server sends both only with
 ## its -monster-ai flag on (off by default).
 signal monster_moved(moved: CombatNet.MonsterMoved)
+## Round 1031: a monster stands in another of its shapes.
+signal monster_shape(shape: CombatNet.MonsterShape)
 signal monster_motion_list(entries: Array)
 ## OpenSRO's own monster pushes (CombatNet.OP_MONSTER_ATTACKED /
 ## OP_MONSTER_SPAWNED): one monster's blow on a player, sent to the whole zone
@@ -3588,6 +3590,10 @@ func _dispatch(p: Packet) -> void:
 		CombatNet.OP_BERSERK_RESULT:
 			var br := CombatNet.decode_berserk_result(p.data)
 			berserk_result.emit(br.activated, br.gauge, br.active, br.code)
+		CombatNet.OP_MONSTER_SHAPE:
+			var shape := CombatNet.decode_monster_shape(p.data)
+			if shape != null:
+				monster_shape.emit(shape)
 		CombatNet.OP_MONSTER_DAMAGED:
 			monster_damaged.emit(CombatNet.decode_monster_damaged(p.data))
 		CombatNet.OP_MONSTER_DIED:

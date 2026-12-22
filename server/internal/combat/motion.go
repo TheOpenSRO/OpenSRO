@@ -102,6 +102,19 @@ func (h *Hub) StopMotion(id int64) (Monster, bool) {
 	return *m, true
 }
 
+// SetShape puts a live monster in shape (Monster.Shape). ok is false when it
+// is gone.
+func (h *Hub) SetShape(id int64, shape uint8) (Monster, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	m, ok := h.byID[id]
+	if !ok {
+		return Monster{}, false
+	}
+	m.Shape = shape
+	return *m, true
+}
+
 // StepCells advances every moving monster whose cell awake answers true for
 // (nil: every monster) by dt seconds with MoverStep and clears Moving on
 // arrival, appending to dst and returning a CellChange for each one the step

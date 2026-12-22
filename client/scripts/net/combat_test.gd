@@ -628,6 +628,16 @@ func _init() -> void:
 	_test_skill_tick_approaches()
 	_test_approach_from_forty()
 
+	# Round 1031: a monster's shape (server internal/session/monstershape.go).
+	var shape_bytes := PackedByteArray()
+	shape_bytes.resize(13)
+	shape_bytes.encode_s64(0, 1073872904)
+	shape_bytes[8] = 5
+	shape_bytes.encode_u32(9, 31518)
+	var shape := CombatNet.decode_monster_shape(shape_bytes)
+	_check(shape != null and shape.monster_id == 1073872904 and shape.shape == 5 and shape.skill_id == 31518, "a shape message reads back")
+	_check(CombatNet.decode_monster_shape(shape_bytes.slice(0, 12)) == null, "a short shape message is refused")
+
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)

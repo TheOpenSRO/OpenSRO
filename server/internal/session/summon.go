@@ -82,6 +82,11 @@ func (a *monsterAI) armUniqueSkill(b *brain) (combat.MonsterSkill, bool) {
 			b.trigFired = make([]bool, len(b.m.Triggers))
 			b.trigLast = make([]time.Time, len(b.m.Triggers))
 		}
+		// Summon_C looks at the triggers of the shape it stands in only
+		// (CheckTriggers s:0x562a00), so another shape's timer does not run.
+		if !inShape(b, t.Skill) {
+			continue
+		}
 		fire := false
 		switch t.Type {
 		case 0: // HPBelow (0x5611d0): once a life
@@ -99,11 +104,71 @@ func (a *monsterAI) armUniqueSkill(b *brain) (combat.MonsterSkill, bool) {
 		}
 		if fire {
 			b.armed, b.hasArmed = t.Skill, true
+			b.armedSummon = t.Summon
 			a.tracef("ai: monster %d arms trigger skill %d (type %d, %d)", b.id, t.Skill.ID, t.Type, t.Data)
 			return t.Skill, true
 		}
 	}
 	return combat.MonsterSkill{}, false
+}
+
+// inShape reports whether sk is on the list of the shape b's monster stands
+// in: always, but for a Summon_C monster (round 1031, MonsterSkill.Form).
+func inShape(b *brain, sk combat.MonsterSkill) bool {
+	return b.m.Summon == nil || b.m.Summon.Kind != combat.SummonKindC || sk.Form == b.m.Shape
+}
+
+// drawInShape is Summon_C's draw (PickSkill s:0x562ac0, READ): evenly among
+// the skills of its shape that have an AI_AttackChance and reach the target
+// from here (Range + the two radii beyond the distance). It returns the index
+// in b.m.Skills, or -1 when the shape has none. OURS: when none reaches, the
+// draw is among them all, so the boss walks up to its target -- what the
+// original's failed swing does is not modelled (updateBattle).
+func (a *monsterAI) drawInShape(b *brain, dist float64) int {
+	var all, near []int
+	for i, s := range b.m.Skills {
+		if s.Chance == 0 || !inShape(b, s) {
+			continue
+		}
+		all = append(all, i)
+		if float64(s.Range+b.m.BCRadius+combat.PlayerBCRadius)-dist > 0 {
+			near = append(near, i)
+		}
+	}
+	if len(near) == 0 {
+		near = all
+	}
+	if len(near) == 0 {
+		return -1
+	}
+	return near[nest.RandDice(a.rng)()%len(near)]
+}
+
+// changeShape fires an armed 'msch' skill (round 1031): like a summon it has
+// no target and no reach. The monster stops, takes the shape for the rest of
+// its life and the players who see it are told, with the skill that did it.
+// The row's times are 0, so the next pick -- from the new shape's lists --
+// follows on the next pass.
+func (a *monsterAI) changeShape(b *brain, sk combat.MonsterSkill) {
+	if b.m.Moving {
+		if m, ok := a.monsters.StopMotion(b.id); ok {
+			b.m = m
+			a.queueStop(m)
+		}
+	}
+	b.lastSwing, b.swungReuseMs = a.now, sk.HoldMs
+	b.armed, b.hasArmed = combat.MonsterSkill{}, false
+	m, ok := a.monsters.SetShape(b.id, sk.Shape)
+	if !ok {
+		return
+	}
+	b.m = m
+	a.pending = append(a.pending, monsterPush{zone: m.Zone, cell: combat.CellOf(m.Zone, m.X, m.Z), id: m.ID,
+		packet: (&MonsterShape{MonsterID: m.ID, Shape: sk.Shape, SkillID: uint32(sk.ID)}).packet()})
+	if a.logger != nil {
+		a.logger.Info("monster changes shape", "monster", b.id, "name", m.Name, "shape", sk.Shape, "skill", sk.ID,
+			"hp", m.HP, "max_hp", m.MaxHP)
+	}
 }
 
 // fireSummon is BATTLE's step for an armed summon skill: on the action
@@ -173,8 +238,14 @@ func (a *monsterAI) spawnMinions(b *brain, ss *combat.SummonSkill) []int64 {
 		sp := t.Minion.Species
 		sp.Rarity = nest.ClampClassByLevel(nest.Class(t.Class), sp.Level).Rank()
 		x, z := b.m.X+p.DX, b.m.Z+p.DZ
-		m := a.monsters.SpawnHatched(b.m.Zone, sp, x, 0, z, t.Minion.MaxHP, t.Minion.Defense, t.Minion.Attack, t.Minion.Gold,
-			combat.Hatch{HomeX: x, HomeZ: z, Tactics: t.Minion.Tactics, Leader: b.id})
+		// A boss inside an instance stands at a height of its own (round
+		// 879); its minions stand on its floor.
+		y := 0.0
+		if b.m.HasHeight {
+			y = b.m.Y
+		}
+		m := a.monsters.SpawnHatched(b.m.Zone, sp, x, y, z, t.Minion.MaxHP, t.Minion.Defense, t.Minion.Attack, t.Minion.Gold,
+			combat.Hatch{HomeX: x, HomeZ: z, Tactics: t.Minion.Tactics, Leader: b.id, HasHeight: b.m.HasHeight})
 		ids = append(ids, m.ID)
 		a.minions = append(a.minions, m.ID)
 	}

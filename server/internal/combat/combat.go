@@ -196,6 +196,11 @@ type Monster struct {
 	// and Species.Triggers); nil for every other monster. Fixed at the spawn.
 	Summon   *SummonAI
 	Triggers []AITrigger
+	// Shape is the shape the monster has taken on (round 1031): 0 the one it
+	// hatched in, 5 the second, 6 the third. READ: s:0x4c26c0 stores it on
+	// the object when an 'msch' skill fires, and nothing takes it back while
+	// the monster lives. Hub.SetShape is its one writer.
+	Shape uint8
 	// Leader is the monster a summoned minion is bound to (the executor's
 	// command 0xb, which stores the unique's id at the minion's ctx+0x14c --
 	// CAIState slot 14, 0x5591b0; round 661), 0 for any other monster.
@@ -990,6 +995,10 @@ type SummonKind uint8
 const (
 	SummonKindA SummonKind = 1 // AI::CAISkill_Unique_Summon_A
 	SummonKindB SummonKind = 2 // AI::CAISkill_Unique_Summon_B
+	// SummonKindC is AI::CAISkill_Unique_Summon_C (round 1031): its Skills
+	// are empty; what it fights with is Species.Skills and Triggers, each
+	// skill used only in its own shape (MonsterSkill.Form).
+	SummonKindC SummonKind = 3
 )
 
 // SummonAI is a unique's summon selector (round 661). For SummonKindA,
@@ -1041,6 +1050,9 @@ type AITrigger struct {
 	Type   uint8
 	Data   int
 	Option int
+	// Summon is what the skill summons when its row carries 'ssou' and its
+	// selector is Summon_C (round 1031); nil otherwise.
+	Summon *SummonSkill
 }
 
 // MonsterSkill is one attack skill as the monster AI draws and fires it:
@@ -1057,7 +1069,11 @@ type AITrigger struct {
 // disclosed Attack). The 'att' percent (value [1]) is not applied to a
 // monster's blow, as it never has been (deferred, mob-monster-att-percent).
 type MonsterSkill struct {
-	ID             int64
+	ID int64
+	// Form is the shape the skill is used in under SummonKindC, and Shape the
+	// shape firing it gives the monster ('msch' 5 or 6); 0 for every other
+	// skill (round 1031, internal/nest FormOf and ShapeOf).
+	Form, Shape    uint8
 	ReuseMs, Range int
 	AttMin, AttMax int
 	// AttPercent and AttType are the skill's 'att' value[1] (the damage

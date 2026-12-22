@@ -72,6 +72,10 @@ func (c *minionCatalog) get(id int64) *combat.MinionSpec {
 //     (nest.SummonASlot; a taken slot drops it) or Summon_B's list;
 //   - else -> the attack list the draw reads.
 //
+// Summon_C (round 1031, 0x5628b0) files every skill and trigger in the list
+// of one shape (nest.FormOf); a trigger of its whose row summons carries the
+// tuples.
+//
 // Every tuple keeps the count its row gives (READ executor, round 661's
 // review): a 0..0 tuple spawns nothing -- 128 of the seven uniques' 130 --
 // and only Cerberus's two Ladon tuples summon.
@@ -85,6 +89,19 @@ func buildUniqueAI(row species.Row, tac *nest.TacticsRow, db *nest.DB, lookup sp
 		if _, dup := ai[r.SkillCode]; !dup {
 			ai[r.SkillCode] = r
 		}
+	}
+	tuplesOf := func(rows []nest.SummonTuple) (out []combat.SummonTuple) {
+		for _, t := range rows {
+			if t.RefObjID == 0 {
+				continue
+			}
+			if t.Max <= 0 {
+				u.zeroCount++ // READ: spawns nothing (n = min + rand % 1 = 0)
+			}
+			u.tuples++
+			out = append(out, combat.SummonTuple{RefObjID: t.RefObjID, Class: t.Class, Min: t.Min, Max: t.Max, Minion: minions.get(t.RefObjID)})
+		}
+		return out
 	}
 	var slots []combat.SummonSkill
 	if u.kind == nest.SummonA {
@@ -100,9 +117,16 @@ func buildUniqueAI(row species.Row, tac *nest.TacticsRow, db *nest.DB, lookup sp
 		}
 		ms := sr.MonsterSkill(id)
 		dbRow := db.Skills[id]
+		if dbRow != nil && u.kind == nest.SummonC {
+			ms.Form, ms.Shape = nest.FormOf(dbRow.AIType), dbRow.Shape
+		}
 		if dbRow != nil {
 			if r, ok := ai[dbRow.Code]; ok {
-				u.triggers = append(u.triggers, combat.AITrigger{Skill: ms, Type: r.Type, Data: r.Data, Option: r.Option})
+				tr := combat.AITrigger{Skill: ms, Type: r.Type, Data: r.Data, Option: r.Option}
+				if u.kind == nest.SummonC && dbRow.Summon {
+					tr.Summon = &combat.SummonSkill{Skill: ms, Tuples: tuplesOf(dbRow.Tuples)}
+				}
+				u.triggers = append(u.triggers, tr)
 				continue
 			}
 		}
@@ -114,18 +138,7 @@ func buildUniqueAI(row species.Row, tac *nest.TacticsRow, db *nest.DB, lookup sp
 					continue
 				}
 			}
-			ss := combat.SummonSkill{Skill: ms}
-			for _, t := range dbRow.Tuples {
-				if t.RefObjID == 0 {
-					continue
-				}
-				ct := combat.SummonTuple{RefObjID: t.RefObjID, Class: t.Class, Min: t.Min, Max: t.Max, Minion: minions.get(t.RefObjID)}
-				if t.Max <= 0 {
-					u.zeroCount++ // READ: spawns nothing (n = min + rand % 1 = 0)
-				}
-				u.tuples++
-				ss.Tuples = append(ss.Tuples, ct)
-			}
+			ss := combat.SummonSkill{Skill: ms, Tuples: tuplesOf(dbRow.Tuples)}
 			if k >= 0 {
 				slots[k] = ss
 			} else {
@@ -142,6 +155,8 @@ func buildUniqueAI(row species.Row, tac *nest.TacticsRow, db *nest.DB, lookup sp
 		if len(slots) > 0 {
 			u.summon = &combat.SummonAI{Kind: combat.SummonKindB, Skills: slots}
 		}
+	case nest.SummonC:
+		u.summon = &combat.SummonAI{Kind: combat.SummonKindC}
 	}
 	return u
 }

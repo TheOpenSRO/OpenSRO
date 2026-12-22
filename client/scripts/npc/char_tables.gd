@@ -60,6 +60,9 @@ class Entry:
 	## tilt's factors, for the monster and COS rows (NpcTableReader.
 	## parse_slope_tilt, SlopeTilt).
 	var slope_tilt := {}
+	## Round 1031: code -> the model of each shape, for the rows with several
+	## (NpcTableReader.parse_shape_models).
+	var shape_models := {}
 
 ## Every characterdata part `media` holds, as archive paths, in its index's
 ## order; the legacy list when the archive has no index.
@@ -206,6 +209,7 @@ static func read_entry(media: Pk2Reader) -> Entry:
 		e.mob_org = NpcTableReader.parse_org_codes(bytes, e.mob_org)
 		e.mob_texture = NpcTableReader.parse_texture_types(bytes, e.mob_texture)
 		e.slope_tilt = NpcTableReader.parse_slope_tilt(bytes, e.slope_tilt)
+		e.shape_models = NpcTableReader.parse_shape_models(bytes, e.shape_models)
 		if e.names != null:
 			e.npc_names = NpcTableReader.parse_names(bytes, e.names, e.npc_names)
 			e.mob_models_by_name = NpcTableReader.parse_models_by_name(bytes, e.names, e.mob_models_by_name)

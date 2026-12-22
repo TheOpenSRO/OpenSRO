@@ -268,6 +268,27 @@ class MonsterDamaged:
 	var remaining_hp: int
 
 ## One live monster, from decode_monster_list_result().
+## Round 1031: which shape a monster stands in (server
+## internal/session/monstershape.go): i64 monster id, u8 shape (5 the second,
+## 6 the third), u32 the skill that changed it just now, 0 when it came into
+## view so.
+const OP_MONSTER_SHAPE := 0x00CB
+
+class MonsterShape:
+	var monster_id: int = -1
+	var shape: int = 0
+	var skill_id: int = 0
+
+## null for a payload too short to be one.
+static func decode_monster_shape(data: PackedByteArray) -> MonsterShape:
+	if data.size() < 13:
+		return null
+	var m := MonsterShape.new()
+	m.monster_id = data.decode_s64(0)
+	m.shape = data[8]
+	m.skill_id = data.decode_u32(9)
+	return m
+
 class MonsterSnapshot:
 	var monster_id: int
 	var monster_name: String
