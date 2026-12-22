@@ -183,6 +183,26 @@ func (m *Manager) OpenEvent(ctx context.Context, id uint16, lifetime, emptyRemai
 	return m.build(ref, in, emptyRemain), nil
 }
 
+// ErrNotShared is an OpenShared of a world that has layers, or of world 1.
+var ErrNotShared = errors.New("gameworld: not a shared world")
+
+// OpenShared opens world id, a Type-0 world beside the open one (round 1029:
+// the Job Temple's hall): its one layer, on this process, with no end.
+func (m *Manager) OpenShared(ctx context.Context, id uint16) (*World, error) {
+	ref := m.ref.World(id)
+	if ref == nil {
+		return nil, fmt.Errorf("%w: %d", ErrUnknownWorld, id)
+	}
+	if ref.Instanced() || id == OpenWorldID {
+		return nil, fmt.Errorf("%w: %d %s", ErrNotShared, id, ref.Code)
+	}
+	in, err := m.reg.Open(ctx, registry.OpenRequest{World: id, Layers: 1, Layer: OpenLayer, Host: m.host})
+	if err != nil {
+		return nil, err
+	}
+	return m.build(ref, in, 0), nil
+}
+
 // Get is the live unit of an instance, nil for none.
 func (m *Manager) Get(id registry.InstanceID) *World {
 	m.mu.Lock()

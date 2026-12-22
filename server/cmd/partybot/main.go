@@ -1228,6 +1228,7 @@ func main() {
 	flag.StringVar(&fgw.pillar, "fgw-pillar", "MOB_GOD_PILLAR_TOGUI_61_70", "fgw: the band's dimension pillar")
 	flag.StringVar(&fgw.envyDrop, "fgw-envy", "MOB_GOD_PILLAR_ENVY_DROP_61_70", "fgw: the pillar's hole-dropping Envy")
 	flag.Float64Var(&fgw.fieldDX, "fgw-field-dx", -3000, "fgw: how far west of the town spawn a field point lies")
+	flag.IntVar(&fgw.gate, "fgw-gate", 19556, "fgw: INS_QUEST_TELEPORT's ID in the server's teleportbuilding.csv")
 	flag.IntVar(&fgw.level, "fgw-level", 65, "fgw: the two players' level")
 	flag.StringVar(&fgw.only, "fgw-only", "", "fgw: \"pillar\" runs the pillar step alone")
 	// Round 869 lane W2: -mode instload, the multi-process load test (instload.go).

@@ -149,7 +149,7 @@ c:0x56dfa0), single (0x3015) and in group spawns (0x3019):
 
 | field | measured | READ meaning |
 |---|---|---|
-| u32 RefObjID | 19556 | `INS_QUEST_TELEPORT` |
+| u32 RefObjID | 19556 in this data set; looked up by name ([job_temple.md](job_temple.md)) | `INS_QUEST_TELEPORT` |
 | u32 unique id | | |
 | u16 region, f32 x, y, z | the creator's town region | READ (round 871): 50 units before the creator (below) |
 | u16 angle | varies | READ s:0x5f8aa0: a random yaw, rand()/32767 x 360 deg |

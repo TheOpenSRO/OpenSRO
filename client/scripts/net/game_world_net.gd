@@ -36,6 +36,19 @@ const SNAKE_GATE_KEYS := {
 	WORD_SNAKE_GATE_CLOSE: "UIIT_TQ_F4_TELEPORT_CLOSE",
 }
 
+## {u16 0x0C17, u8 rooms, u8 minutes} / {u16 0x0C18, u8 rooms, u8 side} (round
+## 1029, READ c:0x8762ae and c:0x875d39): the Job Temple's rooms open in so many
+## minutes / have opened to a side. The rooms' names are zone names, a pair's
+## joined by "]/["; the text goes out as the banner and a type-0 system line.
+const WORD_TEMPLE_SOON := 0x0C17
+const WORD_TEMPLE_OPEN := 0x0C18
+const TEMPLE_ROOMS := {0: ["SN_ZONE_21837_2", "SN_ZONE_21836_2"], 1: ["SN_ZONE_21836_4"],
+	2: ["SN_ZONE_21835_3", "SN_ZONE_21835_5"]}
+const TEMPLE_SIDES := {1: ["UIIT_PAG_COMPANY_MERCHANT", "UIIT_PAG_COMPANY_HENTER"], 2: ["UIIT_PAG_COMPANY_THIEF"],
+	3: ["UIIT_STT_EGYPT_SHRINE_ENTRANCE_UNION_ALL"]}
+const TEMPLE_SOON_KEY := "UIIT_MSG_EGYPT_SHRINE_ENTRANCE_ALARM"
+const TEMPLE_OPEN_KEY := "UIIT_MSG_EGYPT_SHRINE_ENTRANCE_UNION_ALARM_01"
+
 ## 0x320C, the timed-job push (c:0x88dad0). Kind 0x0C: {u32 group, u32
 ## remaining seconds}; remaining > 0 -> c:0x778f90: the group's record from
 ## groupworld_config_forclient (c:0x9373b0); with one, FUN_00777f20(0xe, group,
@@ -118,6 +131,14 @@ static func decode_notice(data: PackedByteArray) -> Dictionary:
 	var word := data.decode_u16(0)
 	if word == WORD_INSTANCE_CLOSES:
 		return {"word": word, "minutes": int(data[2])}
+	if word == WORD_TEMPLE_SOON or word == WORD_TEMPLE_OPEN:
+		if data.size() != 4 or not TEMPLE_ROOMS.has(int(data[2])):
+			return {}
+		if word == WORD_TEMPLE_SOON:
+			return {"word": word, "rooms": int(data[2]), "minutes": int(data[3])}
+		if not TEMPLE_SIDES.has(int(data[3])):
+			return {}
+		return {"word": word, "rooms": int(data[2]), "side": int(data[3])}
 	if word == WORD_TRIGGER_MESSAGE:
 		if data.size() < 5:
 			return {}
@@ -130,7 +151,7 @@ static func decode_notice(data: PackedByteArray) -> Dictionary:
 ## Whether a 0x300C payload is one of the words above.
 static func is_world_notice(data: PackedByteArray) -> bool:
 	return data.size() >= 2 and data.decode_u16(0) in [WORD_INSTANCE_CLOSES, WORD_TRIGGER_MESSAGE,
-		WORD_SNAKE_GATE_OPEN, WORD_SNAKE_GATE_CLOSE]
+		WORD_SNAKE_GATE_OPEN, WORD_SNAKE_GATE_CLOSE, WORD_TEMPLE_SOON, WORD_TEMPLE_OPEN]
 
 ## The banner text and the system line text a notice shows ("" for none):
 ## {"banner": String, "line": String}. `text` resolves a key.
@@ -149,6 +170,17 @@ static func notice_texts(n: Dictionary, text: Callable) -> Dictionary:
 			out["banner"] = s
 		elif int(n["kind"]) == TRIGGER_SYSTEM_LINE:
 			out["line"] = s
+	elif n.has("rooms"):
+		var join := func(keys: Array, sep: String) -> String:
+			return sep.join(keys.map(func(k: String) -> String: return String(text.call(k))))
+		var rooms: String = join.call(TEMPLE_ROOMS[int(n["rooms"])], "]/[")
+		var s := String(text.call(TEMPLE_SOON_KEY if n.has("minutes") else TEMPLE_OPEN_KEY))
+		if n.has("minutes") and s.contains("%s") and s.contains("%d"):
+			s = s % [rooms, int(n["minutes"])]
+		elif n.has("side") and s.count("%s") == 2:
+			s = s % [join.call(TEMPLE_SIDES[int(n["side"])], " / "), rooms]
+		out["banner"] = s
+		out["line"] = s
 	elif SNAKE_GATE_KEYS.has(int(n["word"])):
 		var s := String(text.call(SNAKE_GATE_KEYS[int(n["word"])]))
 		out["banner"] = s

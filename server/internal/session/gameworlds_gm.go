@@ -53,6 +53,10 @@ func instanceCommand(ctx context.Context, sess *gateway.Session, line string) (g
 			if w.Open() {
 				continue
 			}
+			if !w.Ref.Instanced() {
+				fmt.Fprintf(&b, "%s %s members %d; ", w.ID, w.Ref.Code, len(w.Members()))
+				continue
+			}
 			fmt.Fprintf(&b, "%s %s key %d members %d left %s; ", w.ID, w.Ref.Code, w.Key, len(w.Members()),
 				w.Expires.Sub(w.Clock().Now()).Round(time.Second))
 		}
@@ -70,6 +74,9 @@ func instanceCommand(ctx context.Context, sess *gateway.Session, line string) (g
 			return gm.Result{Text: "no open instance"}, true
 		}
 		return gm.Result{Text: strings.TrimSpace(b.String())}, true
+	case "temple":
+		// Round 1029: the Job Temple's rooms (temple.go).
+		return templeCommand(ctx, f[2:]), true
 	case "qinshi":
 		// Round 1025: the Qin-Shi Tomb's event (qinshi_event.go).
 		return qinShiCommand(ctx, f[2:], time.Now()), true
@@ -85,6 +92,9 @@ func instanceCommand(ctx context.Context, sess *gateway.Session, line string) (g
 		if cur == nil {
 			return gm.Result{Refused: true, Text: "not in an instance"}, true
 		}
+		if !cur.Ref.Instanced() {
+			return gm.Result{Refused: true, Text: cur.Ref.Code + " is a shared world: it stays open"}, true
+		}
 		cur.CloseAsync(gameworld.CloseManual)
 		return gm.Result{Text: "closing " + cur.ID.String()}, true
 	case "age":
@@ -97,7 +107,7 @@ func instanceCommand(ctx context.Context, sess *gateway.Session, line string) (g
 				f = []string{f[0], f[1], f[3]}
 			}
 		}
-		if cur == nil || cur.Open() || len(f) != 3 {
+		if cur == nil || cur.Open() || !cur.Ref.Instanced() || len(f) != 3 {
 			return gm.Result{Refused: true, Text: "usage: /instance age [<world>.<layer>] <duration, e.g. 55m>"}, true
 		}
 		d, err := time.ParseDuration(f[2])

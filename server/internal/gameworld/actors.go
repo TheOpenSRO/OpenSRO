@@ -23,8 +23,11 @@ const ActorSpread = 20.0
 // ActorInit is the name the scripts' first triggers come from (READ).
 const ActorInit = "Initialize"
 
-// ActorStep is one step of an actor: Monster set for a wave, else a portal.
+// ActorStep is one step of an actor: Do set for an action, Monster for a wave,
+// else a portal.
 type ActorStep struct {
+	// Do is run once, on its own goroutine: it may open or close worlds.
+	Do      func()
 	Monster string
 	Count   int
 	Region  uint16
@@ -144,7 +147,10 @@ func (a *Actors) Process() {
 func (a *Actors) run(x *actor) {
 	for x.step < len(x.def.Steps) {
 		st := x.def.Steps[x.step]
-		if st.Monster == "" {
+		if st.Do != nil {
+			a.log(x, "action")
+			go st.Do()
+		} else if st.Monster == "" {
 			if !a.host.SpawnPortal(st) {
 				return
 			}
