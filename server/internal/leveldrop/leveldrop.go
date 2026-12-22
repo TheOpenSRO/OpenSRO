@@ -187,6 +187,7 @@ type Tables struct {
 	rules   map[string][]rule
 	elixirs []*Item
 	scroll  *Item
+	options map[int64][]Option
 
 	// Items is how many items the lists hold, Unknown the names no
 	// reference item has, Unclassed the ones no class takes.

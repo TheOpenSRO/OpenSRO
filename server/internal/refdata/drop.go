@@ -9,7 +9,13 @@ package refdata
 type MonsterDrop struct {
 	MonsterID   int64
 	ItemGroupID int64
-	Overlap     bool
+	// Overlap, on a group row: an entry is drawn at most once a kill (READ
+	// FUN_00724e30: the value 1 takes a drawn entry off the row's list).
+	Overlap bool
+	// Assigned is a row of _RefMonster_AssignedItemDrop (one item, rolled per
+	// attempt: RollAssignedDrop). Off, it is one of
+	// _RefMonster_AssignedItemRndDrop (a group: RollGroupDrop).
+	Assigned bool
 
 	// DropAmountMin/Max are NOT a stack size. They bound how many
 	// INDEPENDENT drop attempts this row makes, each rolled separately at
@@ -39,18 +45,17 @@ type MonsterDrop struct {
 
 // DropGroupEntry is this project's own curated subset of one real
 // _RefDropItemGroup row: one item's real relative weight within a drop
-// group. RefMagicGroupID (a link to a real magic-option table this project
-// hasn't inspected yet) is left out.
+// group.
 type DropGroupEntry struct {
 	GroupID  int64
 	CodeName string
 	ItemID   int64
 
-	// SelectRatio is the entry's weight in a CUMULATIVE pick across the
-	// group, on the same per-million scale as MonsterDrop.DropRatio: the
-	// engine accumulates `round(selectRatio * 1000000)` across entries and
-	// takes the first whose running total is not less than a per-million
-	// roll. So the ratios within one group are fractions meant to sum
-	// towards 1, not independent chances.
+	// SelectRatio is the entry's own chance, per million, once a draw has
+	// landed on it; a miss draws again (RollGroupDrop). So it works as a
+	// weight within the group.
 	SelectRatio float64
+	// MagicGroupID is the _RefMagicOptGroup link whose options a piece of
+	// gear from this entry carries (RefMagicGroupID; round 1028).
+	MagicGroupID int64
 }

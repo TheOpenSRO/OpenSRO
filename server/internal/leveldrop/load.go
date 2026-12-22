@@ -21,6 +21,7 @@ const (
 	ClassFile  = "dropclass.csv"    // Class,MonLevel,Prob1,Prob2,...
 	AssignFile = "dropassign.csv"   // CodeName,Weight,Absolute,Group,Count
 	RulesFile  = "droprules.csv"    // MonsterCodeName,Rarity,Command,Group,P1..P5,Option (optional file)
+	OptionFile = "dropoptions.csv"  // MagicGroup,OptionID,Value (optional file)
 )
 
 // The items a unique's extras name (READ, FUN_00725990 / FUN_00726020).
@@ -36,7 +37,7 @@ type Lookup func(ctx context.Context, code string) (*Item, error)
 
 // LoadDir reads the tables from dir.
 func LoadDir(ctx context.Context, dir string, find Lookup) (*Tables, error) {
-	t := &Tables{gold: map[int]gold{}, rules: map[string][]rule{}}
+	t := &Tables{gold: map[int]gold{}, rules: map[string][]rule{}, options: map[int64][]Option{}}
 	for c := range t.classes {
 		t.classes[c] = map[int][]threshold{}
 		for country := range t.lists[c] {
@@ -54,6 +55,7 @@ func LoadDir(ctx context.Context, dir string, find Lookup) (*Tables, error) {
 		{ClassFile, 3, false, t.addClass},
 		{AssignFile, 5, false, func(r row) error { return t.addItem(ctx, r, find) }},
 		{RulesFile, 9, true, t.addRule},
+		{OptionFile, 3, true, t.addOption},
 	} {
 		if err := readFile(filepath.Join(dir, f.name), f.required, f.row); err != nil {
 			if f.optional && errors.Is(err, os.ErrNotExist) {
@@ -254,6 +256,31 @@ func (t *Tables) addRule(r row) error {
 	t.rules[code] = append(t.rules[code], ru)
 	return nil
 }
+
+// Option is one fixed blue option of a drop group's gear: a _RefMagicOptGroup
+// row. A Value of 0 is rolled.
+type Option struct {
+	ID    uint16
+	Value uint32
+}
+
+func (t *Tables) addOption(r row) error {
+	id, v := r.int(1), r.num(2)
+	if id < 1 || id > 0xffff || v < 0 || v > 0xffffffff {
+		return fmt.Errorf("option %d with value %v", id, v)
+	}
+	g := int64(r.int(0))
+	t.options[g] = append(t.options[g], Option{ID: uint16(id), Value: uint32(v)})
+	return nil
+}
+
+// Options are a magic group's options, and whether any group was loaded.
+func (t *Tables) Options(group int64) ([]Option, bool) {
+	return t.options[group], len(t.options) > 0
+}
+
+// OptionGroups is how many magic groups the option file holds, for the log.
+func (t *Tables) OptionGroups() int { return len(t.options) }
 
 // Levels is how many monster levels a class table covers, for the log.
 func (t *Tables) Levels() int { return len(t.classes[Equip]) }

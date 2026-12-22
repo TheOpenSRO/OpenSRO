@@ -85,57 +85,57 @@ func TestRollAssignedDropEdges(t *testing.T) {
 	}
 }
 
-// TestSelectFromGroupIsCumulative checks the weighted pick: entries are chosen
-// in proportion to SelectRatio, and a group whose ratios do not reach 1 really
-// can select nothing.
-func TestSelectFromGroupIsCumulative(t *testing.T) {
+// A group row rolls its ratio once and then gives its whole count: three pieces
+// or none, never one or two.
+func TestAGroupRowGivesItsWholeCountOrNothing(t *testing.T) {
 	rnd := rand.New(rand.NewSource(7))
-	entries := []*DropGroupEntry{
-		{GroupID: 1, ItemID: 10, SelectRatio: 0.7},
-		{GroupID: 1, ItemID: 20, SelectRatio: 0.2},
-		{GroupID: 1, ItemID: 30, SelectRatio: 0.1},
-	}
-
-	const runs = 200000
+	d := MonsterDrop{DropAmountMin: 3, DropAmountMax: 3, DropRatio: 0.5}
+	// The ratios need not reach 1: a miss draws again.
+	entries := []*DropGroupEntry{nil, {ItemID: 9}, {ItemID: 10, SelectRatio: 0.35}, {ItemID: 20, SelectRatio: 0.1}, {ItemID: 30, SelectRatio: 0.05}}
+	const runs = 60000
 	counts := map[int64]int{}
+	hits := 0
 	for i := 0; i < runs; i++ {
-		if e := SelectFromGroup(entries, rnd); e != nil {
+		got := d.RollGroupDrop(entries, rnd)
+		if len(got) != 0 && len(got) != 3 {
+			t.Fatalf("a kill gave %d pieces, want 0 or 3", len(got))
+		}
+		if len(got) == 3 {
+			hits++
+		}
+		for _, e := range got {
 			counts[e.ItemID]++
 		}
 	}
-	for _, tc := range []struct {
-		item int64
-		want float64
-	}{{10, 0.7}, {20, 0.2}, {30, 0.1}} {
-		got := float64(counts[tc.item]) / runs
-		if math.Abs(got-tc.want) > 0.01 {
-			t.Errorf("item %d selected %.3f of the time, want ~%.2f", tc.item, got, tc.want)
+	if rate := float64(hits) / runs; math.Abs(rate-0.5) > 0.01 {
+		t.Errorf("the row hit %.3f of the time, want 0.5", rate)
+	}
+	for item, want := range map[int64]float64{9: 0, 10: 0.7, 20: 0.2, 30: 0.1} {
+		if got := float64(counts[item]) / float64(3*hits); math.Abs(got-want) > 0.01 {
+			t.Errorf("item %d is %.3f of the draws, want %.2f", item, got, want)
 		}
 	}
+}
 
-	// A group that does not sum to 1 leaves a real gap: nothing is selected
-	// roughly half the time here, which is the engine's behaviour and not an
-	// error condition.
-	sparse := []*DropGroupEntry{{GroupID: 2, ItemID: 99, SelectRatio: 0.5}}
-	var nils int
-	for i := 0; i < runs; i++ {
-		if SelectFromGroup(sparse, rnd) == nil {
-			nils++
+func TestAnOverlapGroupRowDrawsEachEntryOnce(t *testing.T) {
+	entries := []*DropGroupEntry{{ItemID: 1, SelectRatio: 0.9}, {ItemID: 2, SelectRatio: 0.05}, {ItemID: 3, SelectRatio: 0.05}}
+	for i := 0; i < 200; i++ {
+		// Five of three entries: the list runs out, and the row stops.
+		got := MonsterDrop{Overlap: true, DropAmountMin: 5, DropAmountMax: 5, DropRatio: 1}.RollGroupDrop(entries, nil)
+		seen := map[int64]bool{}
+		for _, e := range got {
+			seen[e.ItemID] = true
+		}
+		if len(got) != 3 || len(seen) != 3 {
+			t.Fatalf("drew %d pieces, %d different, want each of the 3 once", len(got), len(seen))
 		}
 	}
-	if rate := float64(nils) / runs; math.Abs(rate-0.5) > 0.01 {
-		t.Errorf("sparse group selected nothing %.3f of the time, want ~0.5", rate)
+	for name, d := range map[string]MonsterDrop{"no count": {DropRatio: 1}, "no ratio": {DropAmountMin: 1, DropAmountMax: 1, DropRatio: -1}} {
+		if got := d.RollGroupDrop(entries, nil); len(got) != 0 {
+			t.Errorf("%s: drew %d", name, len(got))
+		}
 	}
-
-	// Degenerate inputs.
-	if SelectFromGroup(nil, rnd) != nil {
-		t.Error("empty group should select nothing")
-	}
-	if SelectFromGroup([]*DropGroupEntry{nil, {SelectRatio: 0}}, rnd) != nil {
-		t.Error("a group of nil and zero-weight entries should select nothing")
-	}
-	// A nil source must not panic.
-	if SelectFromGroup(entries, nil) == nil {
-		t.Error("nil rand source with a full-weight group should still select")
+	if got := (MonsterDrop{DropAmountMin: 1, DropAmountMax: 1, DropRatio: 1}).RollGroupDrop(nil, nil); len(got) != 0 {
+		t.Error("an empty group gave something")
 	}
 }

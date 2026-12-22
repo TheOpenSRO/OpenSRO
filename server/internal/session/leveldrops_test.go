@@ -20,7 +20,7 @@ import (
 
 const testLevelSword int64 = 9001
 
-func useLevelDrops(t *testing.T, recover, equip string) *refdata.MemStore {
+func useLevelDrops(t *testing.T, recover, equip string, files ...string) *refdata.MemStore {
 	t.Helper()
 	ctx := context.Background()
 	ref := refdata.NewMemStore()
@@ -39,6 +39,11 @@ func useLevelDrops(t *testing.T, recover, equip string) *refdata.MemStore {
 		leveldrop.AssignFile: "CodeName,Weight,Absolute,Group,Count\nLV_SWORD,1,100,-1,1\nLV_POTION,1,100,1,1\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i+1 < len(files); i += 2 {
+		if err := os.WriteFile(filepath.Join(dir, files[i]), []byte(files[i+1]), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -80,7 +85,7 @@ func TestALevelDropReplacesTheStandInAndCarriesItsPlusIntoTheBag(t *testing.T) {
 
 	ground := grounditem.NewHub()
 	items := dropKillLoot(ground, nil, levelMob, 7, 0, drops)
-	if len(items) != 4 || !items[1].Gold || items[1].ItemID != grounditem.GoldItemID || items[1].Quantity != 10 {
+	if len(items) != 4 || !items[1].Gold || items[1].ItemID != 1 || items[1].Quantity != 10 {
 		t.Fatalf("on the ground: %+v", items)
 	}
 	sword := items[2]
@@ -159,5 +164,70 @@ func TestAUniquesPieceIsNotRepairableAndTougher(t *testing.T) {
 	}
 	if p := float64(kept) / n; p < 0.27 || p > 0.35 {
 		t.Errorf("%.3f of the pieces were kept, want 31 in 101", p)
+	}
+}
+
+// A drop group's gear carries exactly its magic group's options, no plus, and no
+// random option, and picks up as it lay.
+func TestADropGroupsGearCarriesItsGroupsOptions(t *testing.T) {
+	ctx := context.Background()
+	useLevelDrops(t, "0", "0", leveldrop.OptionFile, "MagicGroup,OptionID,Value\n4,11,6\n4,12,0\n4,99,3\n5,12,9\n")
+	tbl, err := magicopt.LoadCSV(strings.NewReader("11,MATTR_STR,1,1,7566450,65538,196608,0,0,weapon,+\n" +
+		"12,MATTR_INT,1,1,6909556,131074,0,0,0,weapon,+\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	SetMagicOptions(tbl)
+	t.Cleanup(func() { SetMagicOptions(nil) })
+	src := realDropStore(t,
+		[]refdata.MonsterDrop{{MonsterID: testMangyangRefObjID, ItemGroupID: testDropGroup, DropAmountMin: 2, DropAmountMax: 2, DropRatio: 1}},
+		[]refdata.DropGroupEntry{{GroupID: testDropGroup, ItemID: testLevelSword, SelectRatio: 1, MagicGroupID: 4}})
+	var gear []LootDrop
+	for _, d := range dropsForKill(ctx, src, levelMob) {
+		if !d.Gold {
+			gear = append(gear, d)
+		}
+	}
+	if len(gear) != 2 {
+		t.Fatalf("dropped %+v, want two swords", gear)
+	}
+	for _, d := range gear {
+		if d.Instance == nil || d.Instance.OptLevel != 0 || d.Instance.Durability < 60 || len(d.Instance.MagParams) != 2 ||
+			d.Instance.MagParams[0] != inventory.MagParam(11, 6) || d.Instance.MagParams[1] != inventory.MagParam(12, 2) {
+			t.Errorf("a sword came as %+v, want options 11 at 6 and 12 rolled at 2", d.Instance)
+		}
+	}
+}
+
+// The group rows go before the assigned ones, and an assigned row stops at the
+// room the kill has left.
+func TestAssignedDropsComeAfterTheGroupsAndStopAtTheRoom(t *testing.T) {
+	src := realDropStore(t,
+		[]refdata.MonsterDrop{
+			{MonsterID: 5, ItemGroupID: 1, Assigned: true, DropAmountMin: 6, DropAmountMax: 6, DropRatio: 1},
+			{MonsterID: 5, ItemGroupID: 2, DropAmountMin: 3, DropAmountMax: 3, DropRatio: 1}},
+		[]refdata.DropGroupEntry{{GroupID: 1, ItemID: 71, SelectRatio: 1}, {GroupID: 2, ItemID: 72, SelectRatio: 1}})
+	for _, tc := range []struct{ room, groups, all int }{{100, 3, 9}, {5, 3, 5}, {1, 3, 3}, {0, 0, 0}} {
+		got, ok := realDrops(context.Background(), src, combat.Monster{RefObjID: 5}, tc.room)
+		n := 0
+		for n < len(got) && got[n].ItemID == 72 {
+			n++
+		}
+		if !ok || n != tc.groups || len(got) != tc.all {
+			t.Errorf("room %d: %d group pieces first of %d, want %d of %d", tc.room, n, len(got), tc.groups, tc.all)
+		}
+	}
+}
+
+func TestAKillsGoldPileIsAsLargeAsItsAmount(t *testing.T) {
+	ground := grounditem.NewHub()
+	for amount, item := range map[int64]int64{1: 1, 999: 1, 1000: 2, 9999: 2, 10000: 3} {
+		flat := dropKillLoot(ground, nil, levelMob, 7, amount, nil)
+		rolled := dropKillLoot(ground, nil, levelMob, 7, 0, []LootDrop{{Quantity: int32(amount), Gold: true}})
+		for _, got := range [][]grounditem.Item{flat, rolled} {
+			if len(got) != 1 || got[0].ItemID != item || !got[0].Gold || int64(got[0].Quantity) != amount {
+				t.Errorf("%d gold lies as %+v, want item %d", amount, got, item)
+			}
+		}
 	}
 }

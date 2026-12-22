@@ -37,6 +37,6 @@ func loadLevelDrops(ctx context.Context, logger *slog.Logger, dir string, items 
 	}
 	session.SetLevelDrops(t)
 	logger.Info("by-level drop tables loaded: every monster drops by its level", "dir", dir, "levels", t.Levels(),
-		"items", t.Items, "unknown_items", t.Unknown, "unlisted_items", t.Unclassed, "monsters_with_rules", t.Rules())
+		"items", t.Items, "unknown_items", t.Unknown, "unlisted_items", t.Unclassed, "monsters_with_rules", t.Rules(), "option_groups", t.OptionGroups())
 	return nil
 }

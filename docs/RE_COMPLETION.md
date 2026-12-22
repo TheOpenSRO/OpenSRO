@@ -4409,6 +4409,9 @@ selects nothing sometimes — a real outcome, not an error.
 
 ### What shipped
 
+(Round 1028 corrects the group pick: `FUN_00724e30` is a second roll of its own, for group rows, and
+draws evenly and redraws on a miss. `docs/protocol/level_drops.md`, "Assigned drops".)
+
 `refdata.RollAssignedDrop` and `refdata.SelectFromGroup` implement the above
 exactly, with `DropRollScale = 1000000` as a named recovered constant, and the
 struct comments now carry the semantics instead of the column names. The tests

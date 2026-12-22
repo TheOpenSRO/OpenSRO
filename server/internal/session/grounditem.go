@@ -332,7 +332,7 @@ func DecodePickUpResult(data []byte) (*PickUpResult, error) {
 }
 
 // dropKillLoot turns a kill's rewards into ground items near the corpse --
-// the gold pile (ITEM_ETC_GOLD_03, the item FUN_009348f0 spawns) and whatever
+// the gold pile (GoldPileItem: its size follows the amount, READ FUN_00726900) and whatever
 // combat.LootTables rolled -- owned by the killer for the 30 s window, and
 // tells everyone in the zone. Returns what was dropped.
 //
@@ -382,11 +382,11 @@ func dropKillLoot(ground *grounditem.Hub, hub *world.Hub, monster combat.Monster
 		out = append(out, it)
 	}
 	if gold > 0 {
-		place(grounditem.GoldItemID, int32(gold), true, nil)
+		place(GoldPileItem(gold), int32(gold), true, nil)
 	}
 	for _, d := range drops {
 		if d.Gold {
-			place(grounditem.GoldItemID, d.Quantity, true, nil)
+			place(GoldPileItem(int64(d.Quantity)), d.Quantity, true, nil)
 			continue
 		}
 		place(d.ItemID, d.Quantity, false, d.Instance)
@@ -418,23 +418,26 @@ type DropSource interface {
 // there is no real data for this monster so the caller can fall back.
 //
 // This closes the gap combat/loot.go documented: the algorithm
-// (refdata.MonsterDrop.RollAssignedDrop / refdata.SelectFromGroup, recovered
-// from CRefDropData__AddAssignedItemDrop) and the loaders have existed since
+// (refdata.MonsterDrop.RollAssignedDrop, recovered from
+// CRefDropData__AddAssignedItemDrop) and the loaders have existed since
 // 2026-09-15, and the only thing missing was the numeric key -- which
 // cmd/server has carried as monsterSpec.RefObjID since 2026-09-19 and never
 // passed to combat.Monster. Nothing here re-derives the engine's arithmetic;
 // it calls the functions that already implement it.
 //
-// A row produces a COUNT of independent instances, not a stack: RollAssignedDrop
-// picks an attempt count in [DropAmountMin, DropAmountMax] and rolls DropRatio
-// afresh for each, and every success picks its own entry from the group. So the
-// group is re-selected per instance rather than once per row.
+// The rows are of two tables and roll differently (round 1028; docs/protocol/
+// level_drops.md, "Assigned drops"). A group row (FUN_00724e30) rolls its ratio
+// once and then gives its whole count; its gear carries the entry's magic group's
+// options. An Assigned row (FUN_00724a00) rolls the ratio for each attempt. Either
+// way each piece is its own stack of 1, and the plus is 0. The group rows go
+// first, and the kill's stacks stop at room: a group row begun below it is given
+// whole.
 //
 // ok=true WITH AN EMPTY RESULT IS A REAL OUTCOME and must not fall through: a
 // monster with real drop data that rolls nothing has dropped nothing. Falling
 // back there would pay out the own-design table on top of the real one, which
 // is how a kill would end up luckier than the engine ever makes it.
-func realDrops(ctx context.Context, src DropSource, monster combat.Monster) ([]LootDrop, bool) {
+func realDrops(ctx context.Context, src DropSource, monster combat.Monster, room int) ([]LootDrop, bool) {
 	if src == nil || monster.RefObjID == 0 {
 		return nil, false
 	}
@@ -443,24 +446,24 @@ func realDrops(ctx context.Context, src DropSource, monster combat.Monster) ([]L
 		return nil, false
 	}
 	var out []LootDrop
-	for _, row := range rows {
-		if row == nil {
-			continue
-		}
-		n := row.RollAssignedDrop(nil)
-		for i := 0; i < n; i++ {
+	for _, assigned := range []bool{false, true} {
+		for _, row := range rows {
+			if row == nil || row.Assigned != assigned || len(out) >= room {
+				continue
+			}
 			entries, err := src.GetDropGroupEntries(ctx, row.ItemGroupID)
 			if err != nil || len(entries) == 0 {
 				continue
 			}
-			// A group need not be exhaustive -- SelectFromGroup returns nil
-			// when the roll falls past the last entry, which is the engine's
-			// own behaviour, not an error.
-			e := refdata.SelectFromGroup(entries, nil)
-			if e == nil {
+			if !assigned {
+				for _, e := range row.RollGroupDrop(entries, nil) {
+					out = append(out, LootDrop{ItemID: e.ItemID, Quantity: 1, Instance: groupDropInstance(ctx, e)})
+				}
 				continue
 			}
-			out = append(out, LootDrop{ItemID: e.ItemID, Quantity: 1})
+			for n := min(row.RollAssignedDrop(nil), room-len(out)); n > 0; n-- {
+				out = append(out, LootDrop{ItemID: entries[0].ItemID, Quantity: 1})
+			}
 		}
 	}
 	return out, true
@@ -484,7 +487,7 @@ func dropsForKill(ctx context.Context, src DropSource, monster combat.Monster) [
 	// Round 869 lane W3 (fgw_pillar.go): a Forgotten World monster's assigned
 	// drops (the ENVY_DROP pillars' holes) come on top of its group drops.
 	fgw := fgwKillLoot(ctx, monster)
-	if d, ok := realDrops(ctx, src, monster); ok {
+	if d, ok := realDrops(ctx, src, monster, math.MaxInt); ok {
 		return append(d, fgw...)
 	}
 	if len(fgw) > 0 {

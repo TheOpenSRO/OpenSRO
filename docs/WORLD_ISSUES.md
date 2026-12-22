@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-eighth round — drop groups and gold piles
+
+Round 1027's two leftovers. READ: [level_drops.md](protocol/level_drops.md), "Assigned drops".
+
+- A drop group's gear (the Roc set, the rare shields and weapons) carries the group's own fixed blue
+  options, not random ones, and lies on the ground rolled. The +0 round 1027 doubted is right.
+- A group row rolls once and gives its whole count. It was rolled per piece, by the item rows' rule:
+  five tokens at a half chance came as two or three, and are now five or none. The average is the same.
+- `monster_drops.assigned` tells the two kinds of row apart, `drop_group_entries.magic_group_id` names
+  the options, and the operator's `dropoptions.csv` holds them.
+- A kill's gold lies as a small, middle or large pile: below 1,000, below 10,000, above. The client drew
+  the three already, for gold a player drops.
+
 ## One-thousand-and-twenty-seventh round — monsters drop by their level
 
 The user (2026-12-22) asked for the ordinary drops, after the drops assigned to single monsters were loaded.
@@ -7499,8 +7512,8 @@ The user (2026-12-22) asked for the ordinary drops, after the drops assigned to 
 - `drop_item_rate` had no effect until now. It scales these drops.
 - `monsters.csv` gets a `Country` column: whose gear a monster drops.
 - MEASURED, 40,000 simulated kills a monster: every class within the tables' chances.
-- [ ] **OPEN:** an assigned drop that is gear is still rolled at the pick-up, at +0.
-- [ ] **OPEN:** every gold pile is drawn as the large one; the server has three sizes.
+- [x] An assigned drop that is gear is still rolled at the pick-up, at +0 (round 1028).
+- [x] Every gold pile is drawn as the large one; the server has three sizes (round 1028).
 
 ## One-thousand-and-twenty-sixth round — a monster that jumped to a new spot soon after it appeared
 
