@@ -216,6 +216,12 @@ func LoadDir(dir string) (*Catalog, error) {
 			code, cnt, _ := strings.Cut(s, ":")
 			m.Deliver = append(m.Deliver, ItemCount{Code: code, Count: atoi(cnt)})
 		}
+		if q.DivideType == 4 && m.Type < 0 {
+			// Round 1033, OURS: the party's own mission of the one quest of
+			// divide type 4 is not read, and unread it could never be done. Its
+			// line repeats the mission before it, so it is left out.
+			continue
+		}
 		q.Missions = append(q.Missions, m)
 	}
 	nrows, err := readCSV(filepath.Join(dir, FileMenus), MenuColumns)

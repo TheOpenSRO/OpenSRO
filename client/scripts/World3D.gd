@@ -29320,6 +29320,10 @@ func _teleport_place_name(token: String) -> String:
 	# Some archives omit this floor from the object-name table.
 	if token == "SN_ZONE_26005" and text in ["", "0", "xxx", token]:
 		return "Qin-Shi Tomb B5"
+	# Round 1033: Roc's summit names a region id, as a layer's gate does.
+	if text == "" and token.is_valid_int():
+		var region := int(token)
+		return _zone_name_for_region((region >> 8) & 0xff, region & 0xff)
 	return "" if text == token else text
 
 ## Lands a pending teleport arrival if its region is built, else holds the
@@ -32021,7 +32025,7 @@ func _npc_greeting_text(code: String) -> String:
 		if s != "" and s != "xxx":
 			var resolved := _npc_text_table.get_text(s)
 			if resolved != "" and resolved != s:
-				return resolved
+				return _gate_greeting(code, resolved)
 			# Round 838: Magic POP's greetings (SN_TALK_CH_GACHA_*_1) are in
 			# textquest_queststring.txt (_resolve_any_text's SN_TALK_ branch).
 			if s.begins_with("SN_TALK_"):
@@ -32029,6 +32033,18 @@ func _npc_greeting_text(code: String) -> String:
 				if resolved != "":
 					return resolved
 	return ""
+
+## Roc's gate's greeting asks for the levels it takes (round 1033): the link's
+## lowest, and the highest there is. OURS: the link's own highest is not kept.
+const HIGHEST_LEVEL := 110
+func _gate_greeting(code: String, text: String) -> String:
+	if text.count("%d") != 2 or _teleport_reader == null:
+		return text
+	var point := _teleport_point_for_code(code)
+	for link: TeleportReader.Link in (_teleport_reader.links_from(point.id) if point != null else []):
+		if link.level_min > 0:
+			return text % [link.level_min, HIGHEST_LEVEL]
+	return text
 
 ## The talk window's lines (round 727): the interaction-id set `ids` -- the
 ## server's 0xB045 reply for an NPC, _client_talk_ids for a gate -- walked in

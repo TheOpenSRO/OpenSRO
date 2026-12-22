@@ -122,9 +122,11 @@ func QuoteFee(link Link, level int, isGM, freeFlag bool) (fee int64, waiver Waiv
 //     897 the character's real PvP state (session/pk.go; internal/duel's
 //     own-design duel sets none). No retail link carries type 3 (0 of the 1,460 slots,
 //     counted over /var/tmp/tables/teleportlink.txt, round 575);
-//   - types 4 and 5 refuse when D1 is non-zero: the inventory is not consulted
-//     here (the one retail link with them, GATE_RC_MOUNTAIN_GATE ->
-//     GATE_RC_ROC_GATE, names item 23973, ITEM_QNO_RM_MEETROC_6_01);
+//   - types 4 and 5 ask the caller, by holdsItem, whether the character holds
+//     the item (round 1033; the one retail link with them,
+//     GATE_RC_MOUNTAIN_GATE -> GATE_RC_ROC_GATE, names
+//     ITEM_QNO_RM_MEETROC_6_01). READ: type 5's post-pass then takes one of
+//     it (0x4eeb70, DelItem_EXT) -- the caller's to do once the entry stands;
 //   - type 6 refuses on (0, 0): OpenSRO has no job state (internal/jobs is
 //     parked).
 //
@@ -141,14 +143,13 @@ func QuoteFee(link Link, level int, isGM, freeFlag bool) (fee int64, waiver Waiv
 // CRefTeleLink, 0x30 bytes), not a parser this project has read, and the
 // retail table's three columns between the fee and the first triple are 0 in
 // all 292 rows. OpenSRO enforces the rules (mode 0) -- DISCLOSED, not read.
-// A type-5 rule with a non-zero D1 refuses here, so nothing reaches a
-// post-pass (with D1 0 the binary skips the arm and never calls FUN_004d9030,
-// 0x513be4).
+// With D1 0 the binary skips a type-5 arm and never calls FUN_004d9030
+// (0x513be4).
 //
 // Round 800: types 2, 6 and 7 read the job (jobState the worn suit's, 4
 // none; hasCart a transport out, CGObjPC::IHaveCart). Type 7's "slot 8's item
 // answers vslot 0x41c" is a thief's suit (TypeID4 2), job state 2.
-func CheckRestrictions(link Link, level int, pvp PvPState, jobState byte, hasCart bool) uint16 {
+func CheckRestrictions(link Link, level int, pvp PvPState, jobState byte, hasCart, holdsItem bool) uint16 {
 	for _, r := range link.Rules {
 		switch r.Type {
 		case 1:
@@ -166,7 +167,7 @@ func CheckRestrictions(link Link, level int, pvp PvPState, jobState byte, hasCar
 				return ErrPvPState
 			}
 		case 4, 5:
-			if r.D1 != 0 {
+			if r.D1 != 0 && !holdsItem {
 				return ErrRocItem
 			}
 		case 6:

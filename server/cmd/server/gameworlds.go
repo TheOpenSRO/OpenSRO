@@ -302,8 +302,12 @@ func (b *gameWorldBuild) pillarSummon(w *gameworld.World, pillar combat.Monster)
 		x, z := pillar.X+p.DX, pillar.Z+p.DZ
 		spec.Zone, spec.X, spec.Z = pillar.Zone, x, z
 		d := hatchDataOf(spec)
-		m := w.Monsters.SpawnHatched(pillar.Zone, d.species, x, pillar.Y, z, d.maxHP, d.defense, d.attack, d.gold,
-			combat.Hatch{HomeX: x, HomeZ: z})
+		h := combat.Hatch{HomeX: x, HomeZ: z}
+		if gameworld.IsSealStone(pillar.CodeName) {
+			// Round 1033: what Roc's stones bring hunts by its own tactics.
+			h.Tactics, h.HasHeight = combatTactics(b.db.OwnTactics(minion[p.Tuple].ID), actorRoam), true
+		}
+		m := w.Monsters.SpawnHatched(pillar.Zone, d.species, x, pillar.Y, z, d.maxHP, d.defense, d.attack, d.gold, h)
 		ids = append(ids, m.ID)
 	}
 	return ids

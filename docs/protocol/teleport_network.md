@@ -536,7 +536,8 @@ same directed table and adds nothing.
 
 "Roc Mountain" in the user's request is the airship network: Hotan's Karakoram docks (16, 17) to the
 Roc Mountain docks (18, 19). `GATE_RC_MOUNTAIN_GATE -> GATE_RC_ROC_GATE` is the Roc quest gate, not a
-route: its link needs `ITEM_QNO_RM_MEETROC_6_01`, and its destination is in world 40 (below).
+route: its link needs `ITEM_QNO_RM_MEETROC_6_01`, and its destination is in world 40 (round 1033:
+[roc.md](roc.md)).
 
 **Why the NPCs work, READ.**
 - `RefTeleport_ExtractData` (`0x6a7be0`) looks up the associated ref object and sets its `+0x190` to

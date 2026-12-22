@@ -297,7 +297,7 @@ Explore Forgotten World and check which events are still missing.
 | Jupiter temple | ❌ Not yet | Not yet |
 | Job temple | 🟡 Partial | Enter from level 105 with a job suit on. The rooms open twice a day, always to every job. Haroeris and Seth change shape and skills as they lose health. |
 | Pharaoh's tomb (King's Valley) | ✅ Supported | Enter from level 100 in a party of two to eight, without a job suit, twice a day for each difficulty. The party master picks beginner, intermediate or advanced. |
-| Legendary Roc | ❌ Not yet | The gate on Roc Mountain does not open. |
+| Legendary Roc | 🟡 Partial | The gate on Roc Mountain opens on Mondays at 15:30 server time for ten minutes, from level 80, with the key from the Roc quests. Break the seal stones, then fight Roc. His arrival scene is not shown yet. |
 | Holy Water Temple | 🟡 Partial | Walk there from the King's Valley gate and hunt its monsters. Its own quests are unverified. |
 | Alexandria | 🟡 Partial | Explore the town, meet NPCs and shop. Other content is unverified. |
 | Forgotten World | ✅ Supported | Open a Dimension Hole to enter Togui Village, Flame Mountain or the Wrecked Ship. |

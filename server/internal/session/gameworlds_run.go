@@ -659,6 +659,9 @@ type Portal struct {
 	// start; gate is that gate.
 	Dest *gameworld.StartPos
 	gate *fgwGate
+	// Out is a way out of World: back to the player's return point (round
+	// 1033, Roc's summit).
+	Out bool
 }
 
 var portals sync.Map // uid -> *Portal
@@ -765,6 +768,17 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 			func() (ruleDest, bool) { return destInWorld(pt.World.Ref.Code), true }, "", true); refused {
 			return RuleErrScoped
 		}
+	}
+	if pt.Out {
+		if err := sess.Send(&proto.Packet{Opcode: proto.OpTeleportUseAck, Data: teleportUseReply(true, 0)}); err != nil {
+			return 0
+		}
+		if err := returnFromInstance(ctx, sess, from, "instance way out"); err != nil {
+			if l := gameWorldDeps().Logger; l != nil {
+				l.Warn("instance way out failed after the accept", "character_id", e.CharacterID, "err", err)
+			}
+		}
+		return 0
 	}
 	// Round 1025: a scripted gate within its own layer moves the player there;
 	// nobody enters a world.

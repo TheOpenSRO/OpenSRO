@@ -57,6 +57,19 @@ const WORD_DIFFICULTY := 0x0C1B
 const DIFFICULTY_KEY := "UIIT_MSG_EGYPT_TOMB_ENTRANCE_CONDITION_ERROR_04"
 const DIFFICULTY_NAMES := {57: "SN_ZONE_21836_10", 58: "SN_ZONE_21836_11", 59: "SN_ZONE_21836_12"}
 
+## Legendary Roc's words (round 1033, READ c:0x874ea0): {u16 0x0C14, u8
+## minutes} until his frenzy -- 0 it begins, 255 he is in it still -- {u16
+## 0x0C15, u8 minutes} until he flies off, {u16 0x0C16, str key} a text key (the
+## gate opens, closes, the stones are broken). Banner and a type-0 system line.
+const WORD_ROC_FRENZY := 0x0C14
+const WORD_ROC_LEAVES := 0x0C15
+const WORD_ROC_TEXT := 0x0C16
+const ROC_FRENZY_KEY := "UIIT_MSG_QUEST_ROC_BERSERKER"
+const ROC_FRENZY_START_KEY := "UIIT_MSG_QUEST_ROC_BERSERKER_START"
+const ROC_FRENZY_AGAIN_KEY := "UIIT_MSG_QUEST_ROC_BERSERKER_AGAIN"
+const ROC_LEAVES_KEY := "UIIT_MSG_QUEST_ROC_BYEBYE"
+const ROC_IN_FRENZY := 255
+
 ## 0x320C, the timed-job push (c:0x88dad0). Kind 0x0C: {u32 group, u32
 ## remaining seconds}; remaining > 0 -> c:0x778f90: the group's record from
 ## groupworld_config_forclient (c:0x9373b0); with one, FUN_00777f20(0xe, group,
@@ -139,6 +152,12 @@ static func decode_notice(data: PackedByteArray) -> Dictionary:
 	var word := data.decode_u16(0)
 	if word == WORD_INSTANCE_CLOSES:
 		return {"word": word, "minutes": int(data[2])}
+	if word == WORD_ROC_FRENZY or word == WORD_ROC_LEAVES:
+		return {"word": word, "minutes": int(data[2])}
+	if word == WORD_ROC_TEXT:
+		if data.size() < 4 or data.size() < 4 + data.decode_u16(2):
+			return {}
+		return {"word": word, "text_key": data.slice(4, 4 + data.decode_u16(2)).get_string_from_ascii()}
 	if word == WORD_TEMPLE_SOON or word == WORD_TEMPLE_OPEN:
 		if data.size() != 4 or not TEMPLE_ROOMS.has(int(data[2])):
 			return {}
@@ -163,7 +182,8 @@ static func decode_notice(data: PackedByteArray) -> Dictionary:
 ## Whether a 0x300C payload is one of the words above.
 static func is_world_notice(data: PackedByteArray) -> bool:
 	return data.size() >= 2 and data.decode_u16(0) in [WORD_INSTANCE_CLOSES, WORD_TRIGGER_MESSAGE,
-		WORD_SNAKE_GATE_OPEN, WORD_SNAKE_GATE_CLOSE, WORD_TEMPLE_SOON, WORD_TEMPLE_OPEN, WORD_DIFFICULTY]
+		WORD_SNAKE_GATE_OPEN, WORD_SNAKE_GATE_CLOSE, WORD_TEMPLE_SOON, WORD_TEMPLE_OPEN, WORD_DIFFICULTY,
+		WORD_ROC_FRENZY, WORD_ROC_LEAVES, WORD_ROC_TEXT]
 
 ## The banner text and the system line text a notice shows ("" for none):
 ## {"banner": String, "line": String}. `text` resolves a key.
@@ -182,6 +202,10 @@ static func notice_texts(n: Dictionary, text: Callable) -> Dictionary:
 			out["banner"] = s
 		elif int(n["kind"]) == TRIGGER_SYSTEM_LINE:
 			out["line"] = s
+	elif int(n["word"]) in [WORD_ROC_FRENZY, WORD_ROC_LEAVES, WORD_ROC_TEXT]:
+		var s := roc_text(n, text)
+		out["banner"] = s
+		out["line"] = s
 	elif n.has("world"):
 		var s := String(text.call(DIFFICULTY_KEY))
 		out["line"] = s % String(text.call(DIFFICULTY_NAMES[int(n["world"])])) if s.count("%s") == 1 else s
@@ -201,6 +225,21 @@ static func notice_texts(n: Dictionary, text: Callable) -> Dictionary:
 		out["banner"] = s
 		out["line"] = s
 	return out
+
+## The text of one of Roc's words.
+static func roc_text(n: Dictionary, text: Callable) -> String:
+	if n.has("text_key"):
+		return String(text.call(String(n["text_key"])))
+	var minutes := int(n["minutes"])
+	var key := ROC_LEAVES_KEY
+	if int(n["word"]) == WORD_ROC_FRENZY:
+		if minutes == ROC_IN_FRENZY:
+			return String(text.call(ROC_FRENZY_AGAIN_KEY))
+		if minutes == 0:
+			return String(text.call(ROC_FRENZY_START_KEY))
+		key = ROC_FRENZY_KEY
+	var s := String(text.call(key))
+	return s % minutes if s.count("%d") == 1 else s
 
 ## A 0x300C payload (the tests; the server's twin).
 static func encode_notice_closes(minutes: int) -> PackedByteArray:

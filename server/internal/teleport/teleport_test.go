@@ -149,7 +149,7 @@ func TestCheckRestrictions(t *testing.T) {
 		{"(1,80,102) at 79 refuses", link(Rule{1, 80, 102}), 79, ErrLevelRange},
 		{"(2,0,0): no trade cart, passes", link(Rule{2, 0, 0}), 50, 0},
 		{"(7,0,0): no trade cart, passes", link(Rule{7, 0, 0}), 50, 0},
-		{"(4,23973,0): the item is not checked, refuses", link(Rule{4, 23973, 0}), 50, ErrRocItem},
+		{"(4,23973,0): the item is not held, refuses", link(Rule{4, 23973, 0}), 50, ErrRocItem},
 		{"(5,23973,0) refuses", link(Rule{5, 23973, 0}), 50, ErrRocItem},
 		{"(4,0,0): no item named, passes", link(Rule{4, 0, 0}), 50, 0},
 		{"(6,0,0): out of a job suit (state 4) passes", link(Rule{6, 0, 0}), 50, 0},
@@ -159,7 +159,7 @@ func TestCheckRestrictions(t *testing.T) {
 		{"the first failing rule's code wins", link(Rule{2, 0, 0}, Rule{1, 1, 110}, Rule{6, 0, 0}), 111, ErrLevelRange},
 	}
 	for _, c := range cases {
-		if got := CheckRestrictions(c.link, c.level, PvPNeutral, 4, false); got != c.want {
+		if got := CheckRestrictions(c.link, c.level, PvPNeutral, 4, false, false); got != c.want {
 			t.Errorf("%s: CheckRestrictions = %#x, want %#x", c.name, got, c.want)
 		}
 	}
@@ -179,7 +179,7 @@ func TestCheckRestrictions(t *testing.T) {
 		{"(7,0,0) a thief with a transport", Rule{7, 0, 0}, 2, true, ErrTradeCart},
 		{"(7,0,0) a thief without", Rule{7, 0, 0}, 2, false, 0},
 	} {
-		if got := CheckRestrictions(link(c.rule), 50, PvPNeutral, c.job, c.hasCart); got != c.want {
+		if got := CheckRestrictions(link(c.rule), 50, PvPNeutral, c.job, c.hasCart, false); got != c.want {
 			t.Errorf("%s: %#x, want %#x", c.name, got, c.want)
 		}
 	}
@@ -188,6 +188,20 @@ func TestCheckRestrictions(t *testing.T) {
 // Rule type 3 refuses iff D1 has the bit for the character's PvP state
 // (`shl edx,cl; test [esi+0x4],edx` at 0x513b51, cl the chardata's PvPSTATE
 // byte): D1 is a mask of barred states, not a switch.
+// Round 1033: types 4 and 5 pass a character that holds the item.
+func TestCheckRestrictionsHeldItem(t *testing.T) {
+	l := Link{Rules: []Rule{{4, 7, 0}, {5, 8, 0}, {1, 80, 255}, {6, 0, 0}}}
+	if got := CheckRestrictions(l, 110, PvPNeutral, 4, false, true); got != 0 {
+		t.Fatalf("holding it: %#x", got)
+	}
+	if got := CheckRestrictions(l, 79, PvPNeutral, 4, false, true); got != ErrLevelRange {
+		t.Fatalf("holding it at 79: %#x", got)
+	}
+	if got := CheckRestrictions(l, 110, PvPNeutral, 4, false, false); got != ErrRocItem {
+		t.Fatalf("without it: %#x", got)
+	}
+}
+
 func TestCheckRestrictionsPvPStateMask(t *testing.T) {
 	link := func(d1 int) Link { return Link{From: 1, To: 2, Rules: []Rule{{3, d1, 0}}} }
 	cases := []struct {
@@ -209,7 +223,7 @@ func TestCheckRestrictionsPvPStateMask(t *testing.T) {
 		{"D1 = 7 bars every state", 7, PvPAssaulter, ErrPvPState},
 	}
 	for _, c := range cases {
-		if got := CheckRestrictions(link(c.d1), 50, c.pvp, 4, false); got != c.want {
+		if got := CheckRestrictions(link(c.d1), 50, c.pvp, 4, false, false); got != c.want {
 			t.Errorf("%s: CheckRestrictions((3,%d,0), pvp %d) = %#x, want %#x", c.name, c.d1, c.pvp, got, c.want)
 		}
 	}

@@ -83,3 +83,23 @@ func TestHideUnspawnedQuestMonsters(t *testing.T) {
 		t.Fatal("playable flags")
 	}
 }
+
+// Round 1033: a divide-4 quest's mission of no known type is left out; another
+// quest's stays.
+func TestLoadDirDropsThePartyMission(t *testing.T) {
+	dir := t.TempDir()
+	mk := func(id int64, code string, divide int) *Quest {
+		return &Quest{ID: id, Code: code, Race: -1, StartNPCs: []string{"NPC_A"}, DivideType: divide,
+			Missions: []Mission{{Type: MissionKillMonster, Targets: []string{"MOB_A"}, Count: 1}, {Index: 1, Type: -1}}}
+	}
+	if err := WriteDir(dir, []*Quest{mk(1, "QNO_PARTY", 4), mk(2, "QNO_OTHER", 0)}); err != nil {
+		t.Fatal(err)
+	}
+	cat, err := LoadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, b := len(cat.ByCode["QNO_PARTY"].Missions), len(cat.ByCode["QNO_OTHER"].Missions); a != 1 || b != 2 {
+		t.Fatalf("%d and %d missions, want 1 and 2", a, b)
+	}
+}

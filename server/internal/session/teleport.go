@@ -282,7 +282,9 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	// is PvPSTATE_NEUTRAL here. It decides only rule type 3, which no retail
 	// link carries (0 of 1,460 slots, round 575) -- no current outcome turns
 	// on it.
-	if code := teleport.CheckRestrictions(link, c.Level, teleport.PvPState(pkStateOf(c.ID)), jobStateNow(ctx, c.ID), ownsTransport(c.ID)); code != 0 {
+	link = rocLink(link, dest)
+	if code := teleport.CheckRestrictions(link, c.Level, teleport.PvPState(pkStateOf(c.ID)), jobStateNow(ctx, c.ID), ownsTransport(c.ID),
+		holdsGateItem(ctx, c.ID, dest)); code != 0 {
 		return refuse(code, teleportRefusalReason(code), "gate", gateCode, "dest", dest.Code, "level", c.Level)
 	}
 	// A destination in another game world -- a fortress, tomb, arena or
@@ -294,6 +296,13 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	// before a short purse, since its charge is the compare.
 	shared := sharedWorldAt(dest)
 	party := partyWorldAt(dest)
+	// Round 1033: Roc's summit, while the mountain's gate is open (roc.go).
+	toRoc := isRocGate(dest)
+	if toRoc {
+		if shared = rocLayer(); shared == nil {
+			return refuse(0, rocClosedText(), "gate", gateCode, "dest", dest.Code)
+		}
+	}
 	if !inOpenWorld(dest) && shared == nil && party == nil {
 		return refuse(0, "that destination is an instanced area OpenSRO does not have yet", "gate", gateCode, "dest", dest.Code, "world", dest.WorldID)
 	}
@@ -310,7 +319,8 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	// its B5 (qinshi_event.go), under a world's own entry test.
 	event, at := snakeGateLayer(gateCode), gameworld.QinShiArrival5
 	if shared != nil {
-		// Round 1029: the Job Temple's hall, at the link's own point.
+		// Round 1029: the Job Temple's hall, at the link's own point; round
+		// 1033: Roc's summit.
 		event, at = shared, gameworld.StartPos{Region: uint16(dest.Region), X: float64(dest.X), Y: float64(dest.Y), Z: float64(dest.Z)}
 	}
 	if event != nil {
@@ -348,6 +358,14 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 		t.logger.Info("teleport", "account", username, "character", c.Name,
 			"gate", gateCode, "from", gatePoint.Code, "dest", dest.Code, "zone", zone, "frame", frame,
 			"x", pos.X, "z", pos.Z, "fee", fee, "waiver", waiver, "gm", isGM, "free_flag", t.free)
+	}
+	if toRoc {
+		takeRocKey(ctx, c.ID)
+		defer func() {
+			if event.Closed() || instanceOf(t.hub.For(sess)) != event {
+				giveRocKey(ctx, c.ID)
+			}
+		}()
 	}
 	// The receipt goes first: the client marks the OpChangeZoneResult that
 	// follows as this teleport's arrival (World3D._on_teleport_result).
