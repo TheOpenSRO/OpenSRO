@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.788** and changes on `dev`, updated 2026-12-22.
+Client **v0.1.789** and changes on `dev`, updated 2026-12-22.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -120,7 +120,7 @@ Hunt field monsters, party mobs and uniques.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Field spawns from nests | ✅ Supported | About 10,000 field spawn points placed from the game's nest data |
+| Field spawns from nests | ✅ Supported | Field monsters and uniques spawn from roughly 10,000 nests. The server checks for walls and places monsters on the walkable floor when navigation data is available. |
 | Respawn timing | ✅ Supported | Each nest's own retail respawn window |
 | Monster models and animations | ✅ Supported | Monsters idle, walk, attack and die with their original animations. |
 | Wander, chase and leash | ✅ Supported | Monsters roam, chase you and return home if pulled too far. |
