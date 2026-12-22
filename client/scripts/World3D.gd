@@ -813,6 +813,8 @@ func _follow_with_camera(delta: float) -> void:
 	_shake_clock_ms += maxf(delta, 0.0) * 1000.0
 	_camera_shake.step(int(_shake_clock_ms))
 	_camera_pivot.global_position = player.global_position + _camera_shake.offset()
+	if _scene != null:
+		return # the camera is the scene's
 	if _camera_view == CAMERA_VIEW_THIRD_PERSON:
 		_camera_pivot.rotation.y = player.rotation.y
 	_place_camera(delta)
@@ -8224,6 +8226,7 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 	var dead_at_arrival := _player_dead
 	var keep_server_point := arrival_keeps_server_point(teleport_arrival, requested, dead_at_arrival)
 	if result != null and result.ok:
+		_scene_abort("a zone change")
 		_clear_pvp_contacts()
 		# Round 838: an accepted skin change's body goes on with the warp.
 		_apply_skin_pending()
@@ -25647,6 +25650,8 @@ func _try_step_up(delta: float) -> void:
 ## gold dialog's amount. KeyInput runs no key while it holds, and
 ## _physics_process stops a click walk.
 func _is_typing() -> bool:
+	if _scene != null:
+		return true # a scene takes the keyboard from the world
 	if _hud_chat != null and _hud_chat.is_typing():
 		return true
 	if _hud_panels != null:
@@ -25753,6 +25758,7 @@ func _process(_delta: float) -> void:
 		return
 	# Round 878: the own walk's clock, read after this frame's ticks.
 	_walk_clock.frame(Time.get_ticks_usec())
+	_step_scene(_delta)
 	# Round 795: riders on their mounts' saddles, the mounts under them
 	# (round 813: a mount leaning with the ground before its rider is seated).
 	_cos_place_riders(_delta)
@@ -31216,9 +31222,58 @@ func _connect_game_world() -> void:
 	NetClient.teleport_use_ack.connect(_on_teleport_use_ack)
 	# Round 872 (OURS): the Forgotten World timer reset's answer.
 	NetClient.register_handler(GameWorldNet.OP_TIMERS_RESET, _on_timers_reset)
+	NetClient.register_handler(GameWorldNet.OP_SCRIPT_SCENE, _on_script_scene)
 	var roster: StructureSpawnNet.Roster = NetClient.structure_roster
 	for uid in roster.structures:
 		_on_structure_spawned(roster.structures[uid])
+
+# --- Round 1034: scenes (ScenePlayer, docs/protocol/scenes.md) ---------------
+
+## The scene playing, and its stage.
+var _scene: ScenePlayer = null
+var _scene_stage: SceneStage = null
+
+## OpScriptScene: the server names a script of Media.pk2's to play.
+func _on_script_scene(data: PackedByteArray) -> void:
+	var d := GameWorldNet.decode_script_scene(data)
+	if d.is_empty():
+		return
+	var commands := SceneStage.load_script(_media_pk2, String(d["script"]))
+	print("SCENE '%s' (%d s): %d command(s)" % [d["script"], int(d["seconds"]), commands.size()])
+	_scene_abort("another scene")
+	if commands.is_empty() or player == null or camera_3d == null:
+		return
+	_has_move_target = false
+	_camera_orbiting = false
+	_scene_stage = SceneStage.new(self)
+	_scene_stage.foresee(commands)
+	_scene = ScenePlayer.new(commands, _scene_stage)
+
+func _step_scene(delta: float) -> void:
+	if _scene != null and not _scene.step(delta):
+		_scene = null
+		_scene_stage = null
+
+## Ends a scene before its time (OURS: a zone change takes the player away).
+func _scene_abort(why: String) -> void:
+	if _scene == null:
+		return
+	print("SCENE cut short: %s" % why)
+	_scene.finish(false)
+	_scene = null
+	_scene_stage = null
+
+## The camera off the player's arm for a scene, and back.
+func _scene_camera_take() -> void:
+	if camera_3d.get_parent() == camera_arm:
+		camera_3d.reparent(self, true)
+		camera_3d.top_level = true
+
+func _scene_camera_back() -> void:
+	if camera_3d.get_parent() != camera_arm:
+		camera_3d.top_level = false
+		camera_3d.reparent(camera_arm, false)
+		camera_3d.make_current()
 
 func _on_structure_spawned(rec: StructureSpawnNet.Record) -> void:
 	_load_npc_tables()
@@ -39307,6 +39362,8 @@ var _key_input: KeyInput = null
 var _last_whisperer := ""
 ## Whether V's hide is on the bodies now (_apply_key_holds).
 var _objects_hidden := false
+## Whether a scene has the other players and the pets hidden (round 1034).
+var _scene_hid := false
 ## The ground item under the mouse, or -1. Its name shows: CIItem::vslot_010
 ## (0x9e15b0) draws the name when the item's +0xf0 is set (read); that +0xf0
 ## is "hovered or selected" is inferred.
@@ -39504,7 +39561,13 @@ func _on_key_held(action: String, _down: bool) -> void:
 ## name shows only while the mouse is on the item (GroundItems.update_labels).
 func _apply_key_holds() -> void:
 	var hiding := _key_input != null and _key_input.is_held("hide_objects")
-	var players_hidden := hiding and KeyMap.hides_under_v("other_player")
+	var scene_hides := _scene_stage != null and _scene_stage.hides_others
+	var players_hidden := scene_hides or (hiding and KeyMap.hides_under_v("other_player"))
+	if scene_hides != _scene_hid or scene_hides:
+		_scene_hid = scene_hides
+		_show_bodies(_cos_bodies, not scene_hides)
+		if not hiding:
+			_show_bodies(_other_bodies, not players_hidden, true)
 	if hiding or hiding != _objects_hidden:
 		var players := _show_bodies(_other_bodies, not players_hidden, true)
 		var monsters := _show_bodies(_monster_bodies, not (hiding and KeyMap.hides_under_v("monster")))

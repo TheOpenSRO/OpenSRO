@@ -210,6 +210,11 @@ func flushArrivalSends(characterID int64, sess *gateway.Session, late bool) {
 // and to the character itself (broadcastBodyMode), and body mode 0 at the
 // time's end unless something ended it first (endProtection).
 func startProtection(hub *world.Hub, characterID int64, sess *gateway.Session, why string) {
+	protectFor(hub, characterID, sess, why, protectionTime)
+}
+
+// protectFor is startProtection for a length of its own (a scene's, round 1034).
+func protectFor(hub *world.Hub, characterID int64, sess *gateway.Session, why string, length time.Duration) {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
 	arrivals.Lock()
@@ -223,11 +228,11 @@ func startProtection(hub *world.Hub, characterID int64, sess *gateway.Session, w
 	}
 	e.gen++
 	gen := e.gen
-	e.until = time.Now().Add(protectionTime)
-	e.timer = time.AfterFunc(protectionTime, func() { endProtectionGen(hub, characterID, gen, "expired") })
+	e.until = time.Now().Add(length)
+	e.timer = time.AfterFunc(length, func() { endProtectionGen(hub, characterID, gen, "expired") })
 	arrivals.Unlock()
 	broadcastBodyMode(hub, characterID, bodyModeInvincible)
-	arrivalInfo("protection started", "character_id", characterID, "after", why, "seconds", protectionTime.Seconds())
+	arrivalInfo("protection started", "character_id", characterID, "after", why, "seconds", length.Seconds())
 }
 
 // endProtectionGen ends characterID's protection gen (0: whichever runs), if

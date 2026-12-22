@@ -275,6 +275,18 @@ static func encode_timed_job_group(group: int, remaining_s: int) -> PackedByteAr
 	b.encode_s32(5, remaining_s)
 	return b
 
+## OpScriptScene 0x3CA2 (round 1034; READ c:0x8abcc0): {u16 n, n bytes the
+## script's name, u32 seconds}. The original reads the seconds and uses them
+## for nothing.
+const OP_SCRIPT_SCENE := 0x3ca2
+
+## Decodes OP_SCRIPT_SCENE: {} when malformed, else {"script", "seconds"}.
+static func decode_script_scene(data: PackedByteArray) -> Dictionary:
+	if data.size() < 6 or data.size() != 6 + data.decode_u16(0):
+		return {}
+	var n := data.decode_u16(0)
+	return {"script": data.slice(2, 2 + n).get_string_from_ascii(), "seconds": int(data.decode_u32(2 + n))}
+
 ## OpTimersReset 0x00BF (round 872, OURS; server/internal/session/fgwreset.go):
 ## the answer to a Forgotten World timer reset (the Test Items NPC's line or
 ## the entrance ticket) and what this client drops:

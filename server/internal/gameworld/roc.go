@@ -19,6 +19,8 @@ const (
 	RocCode      = "MOB_RM_ROC"
 	RocExitGate  = "INS_QUEST_TELEPORT"
 	RocFrenzy    = "MSKILL_RM_ROC_ATTACK10"
+	// RocArrival is his arrival's scene, a script of the client's.
+	RocArrival = "roc_entrance"
 
 	SealStonePrefix = "MOB_RM_SEALSTONE"
 
@@ -40,7 +42,7 @@ const (
 	// RocStonesTime is how long the stones and what they bring may take.
 	RocStonesTime = time.Hour
 	// RocWait is from the last of those to the scene, RocScene the scene's
-	// length (its script is not played yet: OPEN).
+	// length.
 	RocWait  = 10 * time.Minute
 	RocScene = 42 * time.Second
 	// RocFrenzyAt is his frenzy after he came, RocFrenzyStep each growth.
@@ -126,6 +128,8 @@ type RocHost interface {
 	Alive(monster int64) bool
 	// Notice goes to everyone on the summit.
 	Notice(payload []byte)
+	// Scene plays a scene to everyone on the summit.
+	Scene(script string, length time.Duration)
 	// CloseGate shuts the mountain's gate and says so to everyone.
 	CloseGate()
 	// Frenzy gives Roc the n-th growth of his frenzy.
@@ -241,6 +245,7 @@ func (f *RocFight) Tick(now time.Time) {
 		if !now.Before(f.next) {
 			f.shutGate()
 			f.stage, f.next = RocStageScene, now.Add(RocScene)
+			f.host.Scene(RocArrival, RocScene)
 		}
 	case RocStageScene:
 		if now.Before(f.next) {

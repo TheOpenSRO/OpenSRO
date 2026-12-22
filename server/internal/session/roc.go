@@ -234,6 +234,17 @@ func (h *rocHost) Notice(payload []byte) {
 	}
 }
 
+func (h *rocHost) Scene(script string, length time.Duration) {
+	n := 0
+	for _, e := range h.w.Hub.AllEntities() {
+		if e.Session != nil {
+			playScene(h.w.Hub, e.CharacterID, e.Session, script, length)
+			n++
+		}
+	}
+	(*rocSummit)(h).log("scene", "script", script, "players", n)
+}
+
 func (h *rocHost) CloseGate() {
 	h.gate = false
 	tellEveryone(gameworld.EncodeRocText(gameworld.RocDisappearKey))
@@ -391,7 +402,7 @@ func giveRocKey(ctx context.Context, characterID int64) {
 	}
 }
 
-const rocUsage = "usage: /instance roc open | close | status | skip <duration, e.g. 10m>"
+const rocUsage = "usage: /instance roc open | close | status | scene | skip <duration, e.g. 10m>"
 
 // rocCommand is the GM aid /instance roc (OURS): the event at any hour.
 func rocCommand(ctx context.Context, f []string, now time.Time) gm.Result {
@@ -418,6 +429,9 @@ func rocCommand(ctx context.Context, f []string, now time.Time) gm.Result {
 	case "close":
 		(*rocHost)(r).End("a GM closed it")
 		return gm.Result{Text: "closing " + r.w.ID.String()}
+	case "scene":
+		(*rocHost)(r).Scene(gameworld.RocArrival, gameworld.RocScene)
+		return gm.Result{Text: "playing Roc's arrival to everyone on " + r.w.ID.String()}
 	case "skip":
 		var d time.Duration
 		var err error

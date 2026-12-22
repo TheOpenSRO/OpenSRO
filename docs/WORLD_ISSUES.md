@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-thirty-fourth round — Roc's arrival scene
+
+The user: "work on the roc arrival scene."
+
+- READ: the server names a script (0x3CA2) and the client plays it from Media.pk2: camera flights, black
+  bars, sounds, a crowd of bystanders and Roc landing: [scenes.md](protocol/scenes.md).
+- Nobody on the summit can be hurt for its 42 seconds.
+- The script's music and one of its cries are not in the archives where it looks, so they stay silent.
+- [ ] The commands only quest scenes use are not carried out. No quest starts a scene yet.
+
 ## One-thousand-and-thirty-third round — Legendary Roc
 
 The user: "Yah at the top of Roc mountain it has a unique spawn location once you enter. Let's add Roc."
@@ -7492,7 +7502,7 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
 - By the user's decision the level limit is 80 and up, and the hour stays Mondays 15:30 (`-roc-times`).
 - The key's quest could not be finished as read. It now counts kills for the party.
 - A link's item rules (types 4 and 5) look in the bag. They refused everyone.
-- [ ] Roc's arrival scene, 42 seconds of camera and sound. The pause is there, the scene is not.
+- [x] Roc's arrival scene, 42 seconds of camera and sound (round 1034).
 
 ## One-thousand-and-thirty-second round — field monsters on raised floors
 

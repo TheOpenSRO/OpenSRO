@@ -19,7 +19,7 @@ Client **v0.1.789** and changes on `dev`, updated 2026-12-22.
 | [Social](#social) | 22 | 1 |  |  | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 2 | 2 |  | 6 | 10 |
+| [Events / special](#events--special) | 3 | 1 |  | 6 | 10 |
 | [UI / HUD](#ui--hud) | 19 | 3 |  | 1 | 23 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
@@ -28,7 +28,7 @@ Client **v0.1.789** and changes on `dev`, updated 2026-12-22.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 234 | 19 | 1 | 13 | 267 |
+| **All** | 235 | 18 | 1 | 13 | 267 |
 
 ## Biggest gaps
 
@@ -297,7 +297,7 @@ Explore Forgotten World and check which events are still missing.
 | Jupiter temple | ❌ Not yet | Not yet |
 | Job temple | 🟡 Partial | Enter from level 105 with a job suit on. The rooms open twice a day, always to every job. Haroeris and Seth change shape and skills as they lose health. |
 | Pharaoh's tomb (King's Valley) | ✅ Supported | Enter from level 100 in a party of two to eight, without a job suit, twice a day for each difficulty. The party master picks beginner, intermediate or advanced. |
-| Legendary Roc | 🟡 Partial | The gate on Roc Mountain opens on Mondays at 15:30 server time for ten minutes, from level 80, with the key from the Roc quests. Break the seal stones, then fight Roc. His arrival scene is not shown yet. |
+| Legendary Roc | ✅ Supported | The gate on Roc Mountain opens on Mondays at 15:30 server time for ten minutes, from level 80, with the key from the Roc quests. Break the seal stones, watch Roc arrive, then fight him. |
 | Holy Water Temple | 🟡 Partial | Walk there from the King's Valley gate and hunt its monsters. Its own quests are unverified. |
 | Alexandria | 🟡 Partial | Explore the town, meet NPCs and shop. Other content is unverified. |
 | Forgotten World | ✅ Supported | Open a Dimension Hole to enter Togui Village, Flame Mountain or the Wrecked Ship. |

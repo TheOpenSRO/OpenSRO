@@ -4,6 +4,7 @@ package session
 // gate's rules and its key, the stones, the way out.
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -198,6 +199,15 @@ func TestRocTrip(t *testing.T) {
 		t.Fatalf("stage %s, want the wait", roc.fight.Stage())
 	}
 	roc.tick(ctx, now.Add(gameworld.RocWait))
+	if got := rig.until("Aria", OpScriptScene).Data; !bytes.Equal(got, EncodeScene("roc_entrance", 42*time.Second)) {
+		t.Fatalf("the scene's message % x", got)
+	}
+	arrivals.Lock()
+	safe := arrivals.byChar[aria.charID]
+	arrivals.Unlock()
+	if safe == nil || time.Until(safe.until) < 40*time.Second {
+		t.Fatal("she can be hurt during the scene")
+	}
 	if rocLayer() != nil {
 		t.Fatal("the gate is still open")
 	}

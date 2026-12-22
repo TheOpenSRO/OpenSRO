@@ -296,6 +296,7 @@ var knownOpcodes = map[uint16]string{
 	0x3C82: "social",
 	0x3C86: "social",
 	0x3C87: "social",
+	0x3CA2: "other",
 	0x5000: "login",
 	0x600D: "login",
 	0x6100: "login",
