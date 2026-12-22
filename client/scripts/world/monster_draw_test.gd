@@ -59,6 +59,7 @@ func _initialize() -> void:
 		await _test_flying_pick(world)
 		await _test_cache_and_budget(world)
 		await _test_region_gate(world)
+		await _test_leg_before_body(world)
 		await _test_no_list_pulls(world)
 		await _test_culling(world)
 		_test_org_rule_world(world)
@@ -355,6 +356,91 @@ func _test_region_gate(world: Node) -> void:
 	_check(not bodies.has(2002) and not bodies.has(2003), "and dropped when it unloads")
 	var snaps: Dictionary = world.get("_monster_snapshots")
 	_check(snaps.has(2002), "keeping the snapshot for when it loads again")
+	world.set("_grid_has_origin", false)
+	cells.clear()
+	await _clear_monsters(world)
+
+func _leg(id: int, from: Vector2, to: Vector2, speed: float) -> CombatNet.MonsterMoved:
+	var m := CombatNet.MonsterMoved.new()
+	m.monster_id = id
+	m.x = from.x
+	m.z = from.y
+	m.dest_x = to.x
+	m.dest_z = to.y
+	m.speed = speed
+	return m
+
+func _ground_of(bodies: Dictionary, id: int) -> Vector2:
+	var at: Vector3 = (bodies[id] as Node3D).position
+	return Vector2(at.x, at.z)
+
+## Round 1026: a leg that comes before the body is built. The body is put where
+## the leg has walked it, not at the leg's end, and walks the rest; the next
+## leg from the server's position then moves nothing. NEGATIVE, on the base:
+## the body stood at the end, 117 from the server's, and the next leg put it
+## back at once; a motion list's leg for it was dropped.
+func _test_leg_before_body(world: Node) -> void:
+	var bodies: Dictionary = world.get("_monster_bodies")
+	var motion: Dictionary = world.get("_monster_motion")
+	var waiting = world.get("_monster_waiting_legs")
+	_check(waiting is Dictionary, "a leg for an unbuilt monster is kept")
+	if not waiting is Dictionary:
+		return
+	var grid = world.get("_grid")
+	world.set("_grid_has_origin", true)
+	world.set("_grid_origin_world", Vector3.ZERO)
+	var cells: Dictionary = grid.get("loaded_cells")
+	cells.clear()
+	cells["0_0"] = Vector2i(97, 168)
+	var from := Vector2(5000.0, -100.0)
+	var to := Vector2(5117.0, -100.0)
+	world.call("_spawn_or_update_monster", _snapshot(2101, 0, from.x, from.y))
+	world.call("_on_monster_moved", _leg(2101, from, to, 8.0))
+	world.call("_sync_monster_bodies", [world.get("_monster_snapshots")[2101], _snapshot(2102, 0, from.x, from.y + 20.0)])
+	world.call("_on_monster_moved", _leg(2101, from, to, 8.0))
+	var entry := CombatNet.MotionEntry.new()
+	entry.monster_id = 2102
+	entry.dest_x = to.x
+	entry.dest_z = to.y + 20.0
+	entry.speed = 8.0
+	world.call("_on_monster_motion_list", [entry])
+	for id in [2101, 2102]:
+		_check((waiting as Dictionary).has(id), "monster %d's leg waits with it" % id)
+		if (waiting as Dictionary).has(id):
+			waiting[id][1] = int(waiting[id][1]) - 2000
+	cells["0_2"] = Vector2i(97, 170)
+	world.set("_monster_cells_dirty", true)
+	_pump(world)
+	_pump(world)
+	for id in [2101, 2102]:
+		_check(bodies.has(id), "monster %d is built when its region loads" % id)
+		if not bodies.has(id):
+			continue
+		var x := _ground_of(bodies, id).x
+		_check(x > 5015.0 and x < 5030.0, "2 s into its leg at 8/s it is drawn there, not at the end (x %.1f)" % x)
+		_check(motion.has(id) and bool(motion[id]["moving"]) and is_equal_approx(motion[id]["dest"].x, to.x),
+			"and walks on to the leg's end")
+	_check((waiting as Dictionary).is_empty(), "no leg is kept once its body walks it")
+	if bodies.has(2101):
+		var before := _ground_of(bodies, 2101)
+		world.call("_on_monster_moved", _leg(2101, Vector2(5022.0, -100.0), Vector2(5022.0, -200.0), 22.0))
+		_check(_ground_of(bodies, 2101) == before, "the server's next leg does not teleport it")
+	# A stop, and a newer record, end a kept leg.
+	world.call("_spawn_or_update_monster", _snapshot(2103, 0, 9000.0, -100.0))
+	world.call("_on_monster_moved", _leg(2103, Vector2(9000.0, -100.0), Vector2(9100.0, -100.0), 8.0))
+	world.call("_on_monster_moved", _leg(2103, Vector2(9040.0, -100.0), Vector2(9040.0, -100.0), 8.0))
+	_check(is_equal_approx(world.get("_monster_snapshots")[2103].x, 9040.0), "a stop keeps it where the server stopped it")
+	world.call("_spawn_or_update_monster", _snapshot(2103, 0, 9050.0, -100.0))
+	_check(not (waiting as Dictionary).has(2103), "a newer record drops the older leg")
+	# A monster outside the loaded regions that walks into one is drawn there.
+	world.call("_spawn_or_update_monster", _snapshot(2104, 0, 5770.0, -100.0))
+	world.call("_on_monster_moved", _leg(2104, Vector2(5770.0, -100.0), Vector2(5700.0, -100.0), 8.0))
+	_pump(world)
+	_check(not bodies.has(2104), "not drawn while it is outside the loaded regions")
+	waiting[2104][1] = int(waiting[2104][1]) - 3000
+	_pump(world)
+	_pump(world)
+	_check(bodies.has(2104) and _ground_of(bodies, 2104).x > 5735.0, "drawn once it has walked in, near the line")
 	world.set("_grid_has_origin", false)
 	cells.clear()
 	await _clear_monsters(world)

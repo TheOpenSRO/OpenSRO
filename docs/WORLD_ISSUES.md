@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-sixth round — a monster that jumped to a new spot soon after it appeared
+
+The user (2026-12-21): "there's been a longstanding bug where I'll go outside of a Jangan and see a
+mangyang then all of a sudden it will teleport to a new spot."
+
+- A monster comes into view with its leg right behind it. While its body was not built yet (its
+  species' template still loading, its region not loaded, or its turn in the queue), the client put
+  it at the leg's END, up to 120 units from where the server had it; a monster list's leg for it was
+  dropped. The server's next leg then found the body more than 50 off and moved it at once.
+- `World3D._monster_waiting_legs` keeps the leg (OURS). The body is built where the leg has walked
+  the monster by then (`MonsterMotion.leg_place`) and walks the rest.
+- MEASURED, one route of 34 stops around Jangan in real time, the server's place logged every
+  100 ms: before, 3 jumps (62, 94 and 131 units); after, none, each new body within 3.4 units of the
+  server's.
+- Checked and not the cause: the walls the client plans a leg against (no leg differed from the
+  server's) and the server's step (no overruns).
+
 ## One-thousand-and-twenty-fifth round — the Qin-Shi Tomb's event and Medusa
 
 - Twice a day, at 10:59:12 and 13:59:12 server time, the B4 snake leads for ten minutes to a new
