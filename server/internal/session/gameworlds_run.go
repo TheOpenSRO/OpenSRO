@@ -497,12 +497,9 @@ func enterInstanceAt(ctx context.Context, sess *gateway.Session, w *gameworld.Wo
 	}
 	if d.Instances != nil {
 		row, _, _ := d.Instances.Get(ctx, e.CharacterID, w.ID.World)
-		if row.Key != w.Key {
-			row = gameworld.CharInstance{CharID: e.CharacterID}
-		}
-		row.Key, row.World, row.Layer, row.Opened = w.Key, w.ID.World, w.ID.Layer, w.Created
+		row = row.Entered(w.Key, w.Ref.Config.EntryMax > 0, now)
+		row.CharID, row.World, row.Layer, row.Opened = e.CharacterID, w.ID.World, w.ID.Layer, w.Created
 		row.Region, row.X, row.Y, row.Z = start.Region, int32(start.X), int32(start.Y), int32(start.Z)
-		row.Activated, row.EnterCount, row.LastEnterTime = true, row.EnterCount+1, now
 		if err := d.Instances.Put(ctx, row); err != nil && d.Logger != nil {
 			d.Logger.Warn("instance row not saved", "character_id", e.CharacterID, "err", err)
 		}

@@ -229,7 +229,7 @@ close (the decompiler drops them).
 | order | check | reply |
 |---|---|---|
 | 1 | the layer is full (`WorldMaxUserCount`; GMs exempt) | 0x1c25 |
-| 2 | the party condition: no party or fewer than 2 members | 0x1c2a |
+| 2 | the party condition (`ENTER_LIMIT_CONDITION_PARTY`, [pharaoh_tomb.md](pharaoh_tomb.md)): no party or fewer than 2 members | 0x1c2a |
 | 3 | job suit worn | 0x1c2b |
 | 4 | level outside the band | 0x1c2c |
 | 5 | riding a transport | 0x1c30 |
@@ -657,9 +657,9 @@ The wire is the original's (`PROTOCOL_DECISION.md`); OpenSRO's own zone-change m
   arrival (right after the client's 0x3012), banner first; the engine now runs every action at once,
   in binding order, and holds a message for a character still behind the arrival guard until its
   0x3012 (`forgotten_world.md` 11, stage 2 notes). What the column means stays OPEN.
-- **The party condition** (CanEnter's 2) is applied only to a world whose EntryType is 6 (INFERRED: the
-  type READ to switch the party rule on; every FGW world's is 0, and a solo entry MEASURED was refused 3,
-  not 0x1c2a).
+- **The party condition** (CanEnter's 2) is applied to a world whose config has
+  `ENTER_LIMIT_CONDITION_PARTY` on (round 1030, READ) or whose EntryType is 6 (READ). No FGW world has
+  either, and a solo entry there MEASURED was refused 3, not 0x1c2a.
 - **The event user of MONSTER_KILL** is the kill credit, the biggest hitter (INFERRED).
 - **A warp from an instance** to a place outside the instance's regions lands in the open world; to a
   place inside, it stays (OURS rule: `session.warpTarget`). A re-login lands at the return point (the

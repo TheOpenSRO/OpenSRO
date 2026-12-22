@@ -214,6 +214,11 @@ func _notices() -> void:
 		var ts := GameWorldNet.notice_texts(GameWorldNet.decode_notice(d), tt)
 		_check(GameWorldNet.is_world_notice(d) and ts["banner"] == w[1] and ts["line"] == w[1], "0x300C {%s}: %s" % [w[0], ts["banner"]])
 	_check(GameWorldNet.decode_notice("180c0900".hex_decode()).is_empty() and GameWorldNet.decode_notice("180c0200".hex_decode()).is_empty(), "no such rooms, no such side")
+	# Round 1030: the difficulty of Pharaoh's Tomb, a line and no banner.
+	var td := func(k: String) -> String: return "chose %s." if k == GameWorldNet.DIFFICULTY_KEY else k
+	var dn := GameWorldNet.notice_texts(GameWorldNet.decode_notice("1b0c3a00".hex_decode()), td)
+	_check(GameWorldNet.is_world_notice("1b0c3a00".hex_decode()) and dn == {"banner": "", "line": "chose SN_ZONE_21836_11."}, "0x300C {1b0c3a00}: %s" % dn["line"])
+	_check(GameWorldNet.decode_notice("1b0c0100".hex_decode()).is_empty(), "world 1 is no difficulty")
 
 func _timed_job() -> void:
 	var d := GameWorldNet.decode_timed_job(GameWorldNet.encode_timed_job_group(1, 18000))

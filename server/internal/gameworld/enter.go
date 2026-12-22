@@ -14,7 +14,9 @@ const (
 	CodeTradeCOS      uint16 = 0x1c10 // CANT_USE_TELEPORT_WITH_TRADECART
 	CodeFlag40000     uint16 = 0x1c17 // player flag 0x40000
 	CodeMaxUsers      uint16 = 0x1c25 // OUT_OF_REQUIRED_NUMBER_FOR_TELEPORT
-	CodeMasterLayer   uint16 = 0x1c28 // not the master's layer (no text read)
+	CodeEntryMax      uint16 = 0x1c27 // the day's entries used up
+	CodeMasterLayer   uint16 = 0x1c28 // the master is not in this world
+	CodeNoLayer       uint16 = 0x1c29 // no layer could be opened
 	CodeParty         uint16 = 0x1c2a // no party / fewer than 2 members
 	CodeJobSuit       uint16 = 0x1c2b // a job suit or a free-PvP voucher worn
 	CodeLevel         uint16 = 0x1c2c // level outside the band
@@ -81,10 +83,8 @@ type Entrant struct {
 // them into the reply.
 //
 //  1. the layer full (WorldMaxUserCount; GMs exempt)         0x1c25
-//  2. the party condition (INFERRED: only with EntryType 6,  0x1c2a
-//     the type READ to switch the party rule on -- every FGW
-//     world's is 0, and a solo entry MEASURED was refused 3,
-//     not 0x1c2a)
+//  2. the party condition (ENTER_LIMIT_CONDITION_PARTY, or     0x1c2a
+//     EntryType 6): no party, or fewer than two members
 //     no job suit worn (JOB_CLOTHES_PUT_ON)                  0x1c2e
 //  3. a job suit worn (JOB_CLOTHES_TAKE_OFF)                 0x1c2b
 //  4. the level outside the band                             0x1c2c
@@ -112,7 +112,21 @@ func CanEnter(w *World, e Entrant, now time.Time) uint16 {
 			return CodeMaxUsers
 		}
 	}
-	if ref.EntryType == 6 && (!e.InParty || e.PartyMembers < 2) {
+	return worldLimits(ref, w.Key, e, now)
+}
+
+// CanEnterNew is CanEnter before a layer is known (READ: the field gate's
+// entry asks with layer 0, which skips the fullness test).
+func CanEnterNew(ref *WorldRef, e Entrant, now time.Time) uint16 {
+	if ref == nil {
+		return worldNoLayer
+	}
+	return worldLimits(ref, 0, e, now)
+}
+
+// worldLimits is CanEnter's tests 2 to 9, for the layer of key.
+func worldLimits(ref *WorldRef, key uint32, e Entrant, now time.Time) uint16 {
+	if (ref.EntryType == 6 || ref.Config.Party) && (!e.InParty || e.PartyMembers < 2) {
 		return CodeParty
 	}
 	c := ref.Config
@@ -139,7 +153,7 @@ func CanEnter(w *World, e Entrant, now time.Time) uint16 {
 	}
 	if ref.Group != nil {
 		for _, ct := range e.CoolTimes {
-			if ct.Group == ref.Group.ID && now.Before(ct.End) && ct.Key != w.Key {
+			if ct.Group == ref.Group.ID && now.Before(ct.End) && ct.Key != key {
 				return CodeCoolTime
 			}
 		}

@@ -26,6 +26,33 @@ type CharInstance struct {
 	LastEnterTime time.Time
 }
 
+// EntriesOn is the entries made on now's day (READ s:0x60a650: the count
+// starts over once the last entry's year, month and day are not today's).
+func (r CharInstance) EntriesOn(now time.Time) int {
+	y, m, d := now.Date()
+	if ly, lm, ld := r.LastEnterTime.In(now.Location()).Date(); ly != y || lm != m || ld != d {
+		return 0
+	}
+	return r.EnterCount
+}
+
+// Entered is r after an entry at now into the layer of key: one more of the
+// day's entries, but for a way back into the layer r already names.
+func (r CharInstance) Entered(key uint32, daily bool, now time.Time) CharInstance {
+	switch {
+	case daily && r.Key == key:
+		r.EnterCount = r.EntriesOn(now)
+	case daily:
+		r.EnterCount = r.EntriesOn(now) + 1
+	case r.Key == key:
+		r.EnterCount++
+	default:
+		r.EnterCount = 1
+	}
+	r.Key, r.Activated, r.LastEnterTime = key, true, now
+	return r
+}
+
 // CharStore keeps the rows. Safe for concurrent use.
 type CharStore interface {
 	Put(ctx context.Context, r CharInstance) error

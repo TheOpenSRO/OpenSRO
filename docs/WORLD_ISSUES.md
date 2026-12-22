@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-thirtieth round — Pharaoh's Tomb
+
+READ: [pharaoh_tomb.md](protocol/pharaoh_tomb.md).
+
+- The King's Valley gate opens a tomb of the party's own, one world for each difficulty. The master picks and
+  goes first, the members follow into the same layer. Two entries a day for each difficulty.
+- The gates inside lead back out, to King's Valley or Donwhang.
+- **A bug found on the way:** the gate's refusals of the Job Temple and the tomb showed a number. The client
+  had their sentences and did not look them up for a gate's reply.
+- MEASURED in the real client on a private server, gate and dialog clicked: a player alone refused in words;
+  a party's master in, out by the gate to Donwhang; a Lightning Khepri
+  killed inside (monsters weakened for the test). The members' entry, the way back into a running
+  tomb, the daily count and the other refusals have unit tests on a live gateway only.
+- [ ] **OPEN:** whether the tomb's link to Donwhang for 50,000 gold is original.
+
 ## One-thousand-and-twenty-ninth round — the Job Temple
 
 READ: [job_temple.md](protocol/job_temple.md).
@@ -7499,7 +7514,7 @@ READ: [job_temple.md](protocol/job_temple.md).
   with `/tp`. The thieves' entrance and the opening hours have unit tests only.
 - [ ] **OPEN:** the temple reputation: every room opens to all jobs.
 - [ ] **OPEN:** Haroeris' and Seth's summoning skills.
-- [ ] **OPEN:** Pharaoh's Tomb and the Holy Water Temple are still closed.
+- [ ] **OPEN:** the Holy Water Temple. Pharaoh's Tomb: round 1030.
 
 ## One-thousand-and-twenty-eighth round — drop groups and gold piles
 

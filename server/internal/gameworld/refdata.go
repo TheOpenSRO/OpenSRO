@@ -87,6 +87,11 @@ type Config struct {
 	// count for it.
 	JobSuitOn, CountAssociation bool
 	Association                 Association
+	// Party needs a party of two or more and follows its master (+0x80);
+	// Assigned keeps a character with a running instance out of any other
+	// (+0x84); EntryMax is the entries a day, 0 for no limit (+0x94).
+	Party, Assigned bool
+	EntryMax        int
 	// PartyMonsterSpawn is PARTYMONSTER_SPAWN (+0x58).
 	PartyMonsterSpawn bool
 	// MaxSquad is MAX_SQUAD_MEMBER_COUNT (+0x60; consumer OPEN).
@@ -396,6 +401,9 @@ func configOf(raw map[string][]string) Config {
 	c.LevelMax = int(firstInt(raw["ENTER_LIMIT_CONDITION_LEVEL_MAXIMUM_NUM"]))
 	c.JobSuitOff = on(raw["ENTER_LIMIT_CONDITION_JOB_CLOTHES_TAKE_OFF"])
 	c.JobSuitOn = on(raw["ENTER_LIMIT_CONDITION_JOB_CLOTHES_PUT_ON"])
+	c.Party = on(raw["ENTER_LIMIT_CONDITION_PARTY"])
+	c.Assigned = on(raw["ENTER_LIMIT_CONDITION_GAME_WORLD_ASSIGNED"])
+	c.EntryMax = int(firstInt(raw["ENTER_LIMIT_CONDITION_ENTRY_MAXIMUM_NUM"]))
 	c.CountAssociation = on(raw["USER_COUNTING_ON_TEMPLE_ASSOCIATION"])
 	const assoc = "ENTER_LIMIT_CONDITION_TEMPLE_ASSOCIATION"
 	c.Association = Association{On: on(raw[assoc]), RateMerchantHunter: int(firstInt(raw[assoc+"_RATE_MERCHANT_HUNTER"])),
