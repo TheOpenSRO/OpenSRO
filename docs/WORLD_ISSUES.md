@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-third round — a combo is one motion
+
+- A combo started its animation again at each link, so its wind-up showed up to three times and
+  its blows came late. MEASURED in the original: one motion, one slash per link. The links now go
+  on in the clip already playing, on the player and on everyone else, and each link's damage
+  shows on its own slash.
+- A walk clicked during the killing blow left at once. MEASURED: it waits for the swing, 1.30 to
+  1.33 s after it started. Ours now waits too.
+- MEASURED and already the same: a bow shot clicked away from still hits, and Up held through a
+  skill starts its run afterwards.
+- Different on purpose: the original walks back to a target that outlived a skill and fights on.
+  OpenSRO keeps the walk the player asked for.
+- See [walking away from an attack](protocol/skill_attack.md#walking-away-from-an-attack-round-1020).
+
 ## One-thousand-and-twenty-second round — PIN locks in a row last longer
 
 - [x] **30 minutes, then 2 hours, then 24 hours each** (OURS, the user's decision). The account's

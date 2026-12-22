@@ -54,7 +54,6 @@ func _initialize() -> void:
 		net.set("own_character_id", 777)
 		_test_hold(world)
 		_test_arrow(world)
-		_test_combo(world)
 		_test_swing(world)
 		_test_replaced(world)
 		_test_refused_cancel(world)
@@ -108,20 +107,6 @@ func _test_arrow(world: Node) -> void:
 	_check(_held(world).is_empty(), "letting go forgets it")
 	_act(world, false)
 
-## A combo's last link starts the shared clip again; the walk does not wait
-## for that second run.
-func _test_combo(world: Node) -> void:
-	_act(world, true)
-	var clip := BanReader.ParsedAnimation.new()
-	clip.duration_ms = 2000
-	var cast: Dictionary = (world.get("_decos") as Dictionary)[(world.get("player") as Node3D).get_instance_id()]
-	cast["own_clip"] = clip
-	cast["combo_from"] = float(world.get("_player_anim_time")) - 1.9
-	_check(bool(world.call("_own_action_holds_walk")), "a combo holds for its clip's length")
-	cast["combo_from"] = float(world.get("_player_anim_time")) - 2.1
-	_check(not bool(world.call("_own_action_holds_walk")), "counted from its first link")
-	_act(world, false)
-
 func _swing(world: Node, on: bool) -> void:
 	world.set("_player_one_shot", BanReader.ParsedAnimation.new() if on else null)
 	world.set("_player_attack_clip", on)
@@ -133,7 +118,10 @@ func _test_swing(world: Node) -> void:
 	_check(not bool(world.call("_hold_cast_approach")), "the walk to another target is not")
 	(world.get("_dying_until") as Dictionary)[5] = 1.0
 	world.call("_step_held_walk", false)
-	_check(bool(world.get("_has_move_target")), "nor is one after the killing blow")
+	_check(not bool(world.get("_has_move_target")), "nor does the killing blow let it go early")
+	_swing(world, false)
+	world.call("_step_held_walk", false)
+	_check(bool(world.get("_has_move_target")), "it goes when the swing is over")
 	(world.get("_dying_until") as Dictionary).erase(5)
 	world.set("_last_attack_target", -1)
 	world.set("_has_move_target", false)

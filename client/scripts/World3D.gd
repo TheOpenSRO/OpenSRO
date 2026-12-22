@@ -16898,9 +16898,14 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		# server sends the act after them, bounded at 5 s, skill_buffs.md).
 		var t: Array = SkillEffects._timings.get(sc.skill_id, [0, 0])
 		var holder := {"sc": null, "landed": {}, "what": what}
+		var e := _deco_on(body)
+		if _join_combo(e, sc, target, holder):
+			if body == player:
+				SkillAudio.set_current(player, sc.skill_id)
+			print("SKILL cast handled: %s goes on with skill %d, the combo's next link" % [what, sc.skill_id])
+			return
 		# Sprint's move can arrive just ahead of CAST_START. Keep the shot
 		# already in flight instead of starting a second clip and trail.
-		var e := _deco_on(body)
 		if e.get("move_start", false) and e["skill"] == sc.skill_id and _skill_slides.has(body.get_instance_id()):
 			e.erase("move_start")
 			e["target"] = target
@@ -16942,6 +16947,8 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		var slide: Dictionary = _skill_slides.get(body.get_instance_id(), {})
 		if slide.get("skill", -1) != sc.skill_id:
 			_shot_deco(body)
+	elif _combo_link_acts(e, sc):
+		pass
 	elif sc.hits != null:
 		_land_other_hits(sc, 0, 255, what)
 	SkillAudio.play_phase(sc.skill_id, SkillAudio.ACT_S, -1, body, what)
@@ -17011,6 +17018,40 @@ func _own_cast_echo(skill_id: int) -> bool:
 
 ## OURS: how long past its timing another player's cast holds WAIT for its act.
 const OTHER_CAST_ACT_GRACE_MS := 5000
+
+## A combo's next link goes on in the clip already playing. MEASURED: the
+## body shows one motion with every blow in it, never a second wind-up. The
+## clip carries the whole combo's hit events (READ, clip data), so the
+## links' hits follow the first cast's in order.
+func _join_combo(e: Dictionary, sc: SkillNet.SkillCast, target: Node3D, holder: Dictionary) -> bool:
+	if e.is_empty() or e.has("windup") or (e["deco"] as SkillDeco).is_done() or not is_same(e["target"], target):
+		return false
+	var last := int(e.get("link_skill", e["skill"]))
+	if SkillEffects.next_link(last) != sc.skill_id or _aniset_row_for(last, "") != _aniset_row_for(sc.skill_id, ""):
+		return false
+	e["link_skill"] = sc.skill_id
+	e["link_cast"] = sc.cast_id
+	e["link_holder"] = holder
+	if not e.has("link_hits"):
+		e["hits"] = maxi(int(e["hits"]), 1)
+		e["link_from"] = int(e["hits"])
+		e["link_hits"] = []
+	return true
+
+## The act of the link that joined last: its hits take the clip's next hit
+## events. One whose event has passed lands now.
+func _combo_link_acts(e: Dictionary, sc: SkillNet.SkillCast) -> bool:
+	if int(e.get("link_cast", -1)) != sc.cast_id or int(e["link_skill"]) != sc.skill_id:
+		return false
+	var holder: Dictionary = e["link_holder"]
+	holder["sc"] = sc
+	for i in sc.hits.hit_count if sc.hits != null else 0:
+		var at := int(e["hits"])
+		(e["link_hits"] as Array).append(_other_cast_hit.bind(i, holder))
+		e["hits"] = at + 1
+		if at < int(e["hits_done"]):
+			_deco_land_hit(e, at)
+	return true
 
 ## Hit `h` of another player's cast: lands from the act's hit block once the
 ## act has come (until then the index waits; the act lands it).
@@ -17131,7 +17172,6 @@ func _deco_clip_info(body: String, group: String, action_type: int) -> Dictionar
 func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, opts: Dictionary = {}) -> Dictionary:
 	if caster == null or not is_instance_valid(caster):
 		return {}
-	var before := _deco_on(caster)
 	_end_deco(caster, "a new cast", true)
 	# The skill's Basic_Code: the caller's (the quick slot's), else the skill
 	# table's.
@@ -17187,8 +17227,6 @@ func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, op
 		"on_end": opts.get("on_end", Callable()), "what": what}
 	_decos[caster.get_instance_id()] = entry
 	if bool(entry["own"]):
-		if int(before.get("skill", skill_id)) != skill_id and before.has("own_clip"):
-			entry["link_of"] = [before["own_clip"], float(before.get("combo_from", before["own_start"]))]
 		SkillAudio.set_current(player, skill_id)
 	print("CAST ANIM: %s (skill %d, %s) -- group %s: READY %d, WAIT %d, SHOT %d (pick %d)%s" % [code, skill_id, what,
 		group, int(plan["ready"]), int(plan["wait"]), int(plan["shot"]), pick,
@@ -17362,8 +17400,13 @@ func _deco_land_hit(e: Dictionary, h: int) -> void:
 		e["early_contacts"].append(h)
 		return
 	var cb: Callable = e["on_hit"]
-	if cb.is_valid():
+	if not cb.is_valid():
+		return
+	var link := h - int(e.get("link_from", h + 1))
+	if link < 0:
 		cb.call(h)
+	elif link < (e["link_hits"] as Array).size():
+		(e["link_hits"][link] as Callable).call()
 
 ## Plays a decoration's clip on its body: the player's one-shot slot, or
 ## another player's clip entry; `loop` repeats it until the decoration ends
@@ -17398,9 +17441,6 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 			_player_one_shot_loop = loop
 			e["own_clip"] = anim
 			e["own_start"] = _player_one_shot_start
-			var link_of: Array = e.get("link_of", [])
-			if not link_of.is_empty() and link_of[0] == anim:
-				e["combo_from"] = link_of[1]
 			if phase == SkillDeco.SHOT:
 				e["shot_start"] = _player_anim_time
 	else:
@@ -32771,8 +32811,7 @@ func _own_action_holds_walk(approach := false) -> bool:
 		return false
 	var cast := _deco_on(player)
 	if not cast.is_empty():
-		if not _combo_clip_over(cast):
-			return true
+		return true
 	elif not approach and _own_swing_plays():
 		return true
 	if _action_kept_ms != 0 and Time.get_ticks_msec() - _action_kept_ms < ACTION_REPORT_MS:
@@ -32781,18 +32820,11 @@ func _own_action_holds_walk(approach := false) -> bool:
 	# 500 ms the attack sender 0x791d40 arms).
 	return _move_send_block_ms > 0.0 and (_pending_skill_id != 0 or not _released_attack.is_empty())
 
-## A combo's links share one clip and this client starts it again for each.
-## MEASURED: the walk goes 2.20 to 2.25 s after the first link,
-## which is that clip's length once, so the hold counts from there.
-func _combo_clip_over(cast: Dictionary) -> bool:
-	return cast.has("combo_from") \
-		and _player_anim_time >= float(cast["combo_from"]) + (cast["own_clip"] as BanReader.ParsedAnimation).duration_seconds()
-
-## A plain swing's clip is playing. MEASURED: the walk waits for
-## it. OURS: one that killed its target holds nothing, and the walk to
-## another target does not wait for one (_hold_cast_approach).
+## A plain swing's clip is playing. MEASURED: the walk waits for it, after
+## the killing blow too. OURS: the walk to another target does not
+## (_hold_cast_approach).
 func _own_swing_plays() -> bool:
-	return _player_attack_clip and _player_one_shot != null and not _dying_until.has(_last_attack_target)
+	return _player_attack_clip and _player_one_shot != null
 
 func _hold_walk(order: Dictionary) -> String:
 	_held_walk = order

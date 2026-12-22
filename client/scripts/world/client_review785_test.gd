@@ -70,6 +70,8 @@ func _initialize() -> void:
 			_test_broken_basic(world)
 			_test_plain_start(world)
 			_test_pvp_basic(world)
+			_test_combo(world, true)
+			_test_combo(world, false)
 			_test_act_shoots_own(world)
 			_test_pvp_contact(world)
 			await _test_mixed_area(world)
@@ -157,18 +159,23 @@ func _tables() -> void:
 	sd += _skill_row(170, "TEST_SPRINT_A_01", "TEST_SPRINT_A")
 	sd += _skill_row(191, "SKILL_EU_CROSSBOW_BASE_01", "TEST_BASIC")
 	sd += _skill_row(192, "SKILL_CH_SWORD_BASE_01", "TEST_SPRINT_A")
+	for i in 3:
+		sd += _skill_row(180 + i, "TEST_COMBO_A_%dS_01" % (i + 1), "TEST_COMBO_A")
 	SkillAudio.set_tables(SkillAudio.parse_skills(_utf16(sd)), {})
 	var text := "#section skilleffectset\r\n"
 	text += _row("TEST_BASIC", "SHOT", 1, "AT_MOV_1TAR", "arrow.efp").replace("FALSE", "TRUE").replace("MOV_NONE,0,0,0", "MOV_STRAIGHT,0,400,400")
 	text += _row("TEST_GHOST_A", "WAIT", 0, "AT_LOOP", "move_wait.efp")
 	text += _row("TEST_SPRINT_A", "SHOT", 0, "AT_LOOP", "sprint.efp")
 	text += _row("TEST_SPRINT_A", "SHOT", 1, "AT_ONE_FOLLOW", "none").replace("FALSE", "TRUE")
+	for i in 3:
+		text += _row("TEST_COMBO_A", "SHOT", i + 1, "AT_ONE_FOLLOW", "none").replace("FALSE", "TRUE")
 	text += _row("PARAM_BU", "ACT_L", 0, "AT_LOOP", "status_burn.efp")
 	text += _row("PARAM_FB", "ACT_L", 0, "AT_LOOP", "status_frostbite.efp")
 	text += _row("PARAM_FZ", "ACT_L", 0, "AT_LOOP", "icing_on.efp")
 	text += _row("PARAM_SLOW", "ACT_L", 0, "AT_LOOP", "status_slow.efp")
 	SkillEffects.reset()
-	SkillEffects.set_rows(SkillEffects.parse_rows(_utf16(text)), {114: [0, 0], 150: [0, 0], 160: [0, 0]})
+	SkillEffects.set_rows(SkillEffects.parse_rows(_utf16(text)), {114: [0, 0], 150: [0, 0], 160: [0, 0],
+		180: [0, 0, 181], 181: [0, 0, 182], 182: [0, 0, 0]})
 	SkillEffects.effect_factory = _effect
 
 ## A tiny synthetic effect: one 3-frame plate particle.
@@ -235,6 +242,7 @@ func _make_world() -> Node:
 		"func _skill_anisets() -> Dictionary:",
 		"\treturn {\"TEST_GHOST_A\": {\"ready\": [], \"wait\": [32], \"shot\": [], \"group\": \"DEFAULT\"},",
 		"\t\t\"TEST_SPRINT_A\": {\"ready\": [], \"wait\": [], \"shot\": [26], \"group\": \"default\"},",
+		"\t\t\"TEST_COMBO_A\": {\"ready\": [], \"wait\": [], \"shot\": [26], \"group\": \"default\"},",
 		"\t\t\"TEST_BASIC\": {\"ready\": [], \"wait\": [], \"shot\": [26], \"group\": \"default\"},",
 		"\t\t\"TEST_SELFHEAL_A\": {\"ready\": [], \"wait\": [91], \"shot\": [26], \"group\": \"default\"},",
 		"\t\t\"TEST_BOLT_A\": {\"ready\": [], \"wait\": [91], \"shot\": [26], \"group\": \"default\"}}",
@@ -941,6 +949,72 @@ func _test_plain_start(world: Node) -> void:
 	world.set("basic_entry", null)
 	world.get("_monster_bodies").erase(711)
 	mob.free()
+
+## A combo is one motion: its links' hits land on the clip's own events, and
+## only a real next link carries on.
+func _test_combo(world: Node, own: bool) -> void:
+	var other := Node3D.new()
+	world.add_child(other)
+	world.get("_other_bodies")[715] = other
+	world.get("_other_uids").add(715)
+	var body: Node3D = world.get("player")
+	if not own:
+		body = Node3D.new()
+		var skel := Skeleton3D.new()
+		skel.add_bone("Bip01")
+		body.add_child(skel)
+		world.add_child(body)
+		world.get("_other_bodies")[716] = body
+		world.get("_other_gaits")[716] = {"skeleton": skel, "body": "TESTBODY", "group": "default"}
+	var who := "own" if own else "another player's"
+	var numbers: Array = world.get("numbers")
+	numbers.clear()
+	world.set("markers", [100, 300, 700])
+	var sc := SkillNet.SkillCast.new()
+	sc.caster_kind = SkillNet.OWNER_CHARACTER
+	sc.caster_id = OWN if own else 716
+	sc.target_type = SkillNet.TARGET_CHARACTER
+	sc.target_id = 715
+	var link := func(skill: int) -> void:
+		sc.skill_id = skill
+		sc.cast_id += 1
+		sc.phase = SkillNet.CAST_START
+		sc.hits = null
+		world.call("_on_skill_cast", sc)
+		var act := SkillNet.SkillCast.new()
+		for f in ["caster_kind", "caster_id", "target_type", "target_id", "skill_id", "cast_id"]:
+			act.set(f, sc.get(f))
+		act.phase = SkillNet.CAST_ACT
+		act.hits = _basic_reply().hits
+		act.hits.skill_id = skill
+		_area_summary(world, sc.caster_id, 715)
+		world.call("_on_skill_cast", act)
+	sc.cast_id = 900 if own else 950
+	link.call(180)
+	var first: Dictionary = world.call("_deco_on", body)
+	_check(not first.is_empty() and numbers.is_empty(), "%s combo starts" % who)
+	world.call("_tick_decos", 0.08)
+	link.call(181)
+	_check(is_same(world.call("_deco_on", body), first), "%s second link goes on in the same clip" % who)
+	world.call("_tick_decos", 0.23)
+	_check(numbers.size() == 1, "%s first blow on the first event: %s" % [who, numbers])
+	world.call("_tick_decos", 0.2)
+	_check(numbers.size() == 2, "%s second blow on the second: %s" % [who, numbers])
+	world.call("_tick_decos", 0.4)
+	_check(numbers.size() == 2, "%s third event waits for its link" % who)
+	link.call(182)
+	_check(is_same(world.call("_deco_on", body), first) and numbers.size() == 3, "%s late link lands at once: %s" % [who, numbers])
+	link.call(182)
+	_check(not is_same(world.call("_deco_on", body), first), "%s repeat of a skill starts its clip again" % who)
+	world.call("_tick_decos", 3.0)
+	_check(numbers.size() == 4 and (world.call("_deco_on", body) as Dictionary).is_empty(), "%s blows all land once: %s" % [who, numbers])
+	world.set("markers", [])
+	world.get("_other_bodies").erase(715)
+	other.free()
+	if not own:
+		world.get("_other_bodies").erase(716)
+		world.get("_other_gaits").erase(716)
+		body.free()
 
 func _basic_reply() -> CombatNet.AttackResult:
 	var result := CombatNet.AttackResult.new()
