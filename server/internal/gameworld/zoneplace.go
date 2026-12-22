@@ -32,7 +32,10 @@ const ZoneEventObject = "OBJECT"
 // STORE_EVENTZONE_DEFAULT, the only not-bionic TypeID 4/2 row (MEASURED), which
 // the client builds as a CIEventRuntimeObj (READ c:0x9c1fa0 -> c:0x9c1cc0)
 // and draws with its event zone's model (c:0x535750).
-const DoorRefObjID = 36513
+const DoorRefObjID uint32 = 36513
+
+// DoorCode is its codename (DoorRef: its number in this data set).
+const DoorCode = "STORE_EVENTZONE_DEFAULT"
 
 // angleOfYaw is the wire angle (u16, 65536 to a turn) that the client turns
 // into the same facing as a map object placed with yaw (radians): the client

@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-ninth round — the Job Temple
+
+READ: [job_temple.md](protocol/job_temple.md).
+
+- The two desert gates lead into the hall, one world everybody shares. Job suit, level 105 and the two
+  sides' balance decide who gets in.
+- Selkis and Neith, Anubis and Isis, and Haroeris open twice a day for 90 minutes. Haroeris' death opens Seth.
+- **A bug found on the way:** the gates of the Forgotten World and of the Qin-Shi event, and the trigger
+  doors, were sent under object numbers that belong to one data set. With another the client drew nothing
+  there. The numbers are now looked up by name.
+- MEASURED in the real client on a private server, gates clicked: desert gate, hall, Selkis' room and back;
+  Haroeris' room, Haroeris killed, Seth's gate, Seth's room, hall; the walk-in way out to Donwhang. The
+  monsters were weakened for the kill, the rooms opened by the GM command and the long walks skipped
+  with `/tp`. The thieves' entrance and the opening hours have unit tests only.
+- [ ] **OPEN:** the temple reputation: every room opens to all jobs.
+- [ ] **OPEN:** Haroeris' and Seth's summoning skills.
+- [ ] **OPEN:** Pharaoh's Tomb and the Holy Water Temple are still closed.
+
 ## One-thousand-and-twenty-eighth round — drop groups and gold piles
 
 Round 1027's two leftovers. READ: [level_drops.md](protocol/level_drops.md), "Assigned drops".

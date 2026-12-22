@@ -1001,6 +1001,10 @@ func main() {
 	qinShiTimes := flag.String("qinshi-event-times", envOr("OPENSRO_QINSHI_EVENT_TIMES", "10:59:12,13:59:12"),
 		"when the Qin-Shi Tomb's event opens each day, HH:MM:SS in the server's time zone, comma separated (round "+
 			"1025): the B4 snake then leads to the guardians' B5 for ten minutes. \"off\" runs none. Needs -gameworld-dir.")
+	templeRooms := flag.String("temple-rooms", envOr("OPENSRO_TEMPLE_ROOMS", "on"),
+		"whether the Job Temple's rooms open at their hours (round 1029: Selkis and Neith 11:00 and 16:00, Anubis and "+
+			"Isis 13:00 and 19:00, Haroeris 15:00 and 20:00, in the server's time zone): on or off. The hall is open "+
+			"either way. Needs -gameworld-dir.")
 	npcsCSV := flag.String("npcs-csv", os.Getenv("OPENSRO_NPCS_CSV"),
 		"path to the NPC reference rows (from cmd/export-refdata -mode npcs on a client's own characterdata "+
 			"parts and refshopgroup.txt; round 708): the code names the NPC spawn record's interaction list "+
@@ -2835,6 +2839,14 @@ func main() {
 	} else if len(times) > 0 && *gameWorldDir != "" && wc == nil {
 		logger.Info("qin-shi event scheduled", "times", *qinShiTimes, "zone", time.Local.String())
 		go session.RunQinShiEvent(ctx, session.QinShiEventConfig{Times: times, Logger: logger})
+	}
+	// Round 1029: the Job Temple (session/temple.go).
+	if *gameWorldDir != "" && wc == nil {
+		if err := session.OpenJobTemple(ctx, logger); err != nil {
+			logger.Warn("the Job Temple stays closed", "err", err)
+		} else if strings.EqualFold(*templeRooms, "on") {
+			go session.RunJobTemple(ctx)
+		}
 	}
 	// Round 869 lane W3: which hole item names each Forgotten World (the GM
 	// gate's record, session/fgw_gm.go).

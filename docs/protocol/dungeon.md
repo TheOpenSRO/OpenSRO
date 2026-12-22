@@ -296,7 +296,7 @@ a teleport serves a dungeon point whose WorldID is the open world's (1): every r
 link lands in is a served dungeon. The B4 Snake Gate adds the B5 landing
 before that list is built (round 1010, [gate rules](teleport_network.md#the-qin-shi-tomb-snake-gate-round-1010)).
 A floor with only outgoing links can still have a map without a server entry. Instanced worlds (the Job
-temple, 60; Medusa / Solo / Zealot, 96..170) stay refused. Each served dungeon's entry (OURS) is
+temple, 60, until round 1029: [job_temple.md](job_temple.md); Medusa / Solo / Zealot, 96..170) stay refused. Each served dungeon's entry (OURS) is
 the destination of the link from the open field, else the lowest-id point a link lands on: a zone
 change into it, /unstuck there and a saved place with no frame land there; GM `/goto dungeon/<rid>`
 goes there. Monsters (`-full-map`'s nests) and NPCs of served dungeons are placed at their own y

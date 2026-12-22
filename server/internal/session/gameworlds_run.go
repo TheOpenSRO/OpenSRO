@@ -624,10 +624,18 @@ func returnFromInstance(ctx context.Context, sess *gateway.Session, from *world.
 // entrantOf is what CanEnter reads of e.
 func entrantOf(ctx context.Context, e world.Entity, gm bool, now time.Time) gameworld.Entrant {
 	en := gameworld.Entrant{CharID: e.CharacterID, Level: e.Level, GM: gm,
-		JobSuit: inJobMode(ctx, e.CharacterID), Riding: riderMount(e.CharacterID) != nil,
+		JobSuit: inJobMode(ctx, e.CharacterID), Job: jobStateNow(ctx, e.CharacterID), Riding: riderMount(e.CharacterID) != nil,
 		TradeCOS: ownsTransport(e.CharacterID), CoolTimes: coolTimesOf(ctx, e.CharacterID, now)}
 	if _, _, stalled := stallOf(e.CharacterID); stalled || exchangeEstablished(e.CharacterID) {
 		en.Busy = true
+	}
+	en.MerchantHunters, en.Thieves = templeCounts(ctx)
+	for _, w := range GameWorlds().List() {
+		if w.Ref != nil && w.Ref.Config.CountAssociation {
+			if _, in := w.Hub.EntityByCharacterID(e.CharacterID); in {
+				en.Counted = true
+			}
+		}
 	}
 	if ps := gameWorldDeps().Parties; ps != nil {
 		if p, ok := ps.Get(e.CharacterID); ok {
@@ -746,6 +754,9 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 		if !inParty || int64(pp.ID) != pt.Party {
 			return gameworld.CodeAccess
 		}
+	}
+	if !gameworld.JobMayUse(pt.Access, jobStateNow(ctx, e.CharacterID)) {
+		return gameworld.CodeAccess
 	}
 	if index < 0 || index >= max(pt.Destinations, 1) {
 		return gameworld.CodeNoDestination

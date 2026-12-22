@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -81,6 +82,11 @@ type Config struct {
 	// The ON/OFF entry limits: no job suit (+0x88), not riding (+0x98), no
 	// trade transport out (+0xa0), no free-PvP voucher (+0xa8).
 	JobSuitOff, NotRiding, NoTradeCOS, VoucherOff bool
+	// JobSuitOn needs a job suit worn (round 1029); Association is the
+	// temple's balance of the sides and CountAssociation a world whose users
+	// count for it.
+	JobSuitOn, CountAssociation bool
+	Association                 Association
 	// PartyMonsterSpawn is PARTYMONSTER_SPAWN (+0x58).
 	PartyMonsterSpawn bool
 	// MaxSquad is MAX_SQUAD_MEMBER_COUNT (+0x60; consumer OPEN).
@@ -353,6 +359,7 @@ func Build(tables trigger.Tables) (*Ref, error) {
 	}
 	ref.Triggers = trig
 	supplementQinShi(ref)
+	supplementTemple(ref)
 	return ref, nil
 }
 
@@ -364,6 +371,15 @@ func firstInt(vs []string) int64 {
 		}
 	}
 	return 0
+}
+
+func firstFloat(vs []string) (float64, bool) {
+	for _, v := range vs {
+		if f, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
+			return f, true
+		}
+	}
+	return 0, false
 }
 
 func on(vs []string) bool {
@@ -379,6 +395,11 @@ func configOf(raw map[string][]string) Config {
 	c.LevelMin = int(firstInt(raw["ENTER_LIMIT_CONDITION_LEVEL_MINIMUM_NUM"]))
 	c.LevelMax = int(firstInt(raw["ENTER_LIMIT_CONDITION_LEVEL_MAXIMUM_NUM"]))
 	c.JobSuitOff = on(raw["ENTER_LIMIT_CONDITION_JOB_CLOTHES_TAKE_OFF"])
+	c.JobSuitOn = on(raw["ENTER_LIMIT_CONDITION_JOB_CLOTHES_PUT_ON"])
+	c.CountAssociation = on(raw["USER_COUNTING_ON_TEMPLE_ASSOCIATION"])
+	const assoc = "ENTER_LIMIT_CONDITION_TEMPLE_ASSOCIATION"
+	c.Association = Association{On: on(raw[assoc]), RateMerchantHunter: int(firstInt(raw[assoc+"_RATE_MERCHANT_HUNTER"])),
+		RateThief: int(firstInt(raw[assoc+"_RATE_THIEF"])), N: int(firstInt(raw[assoc+"_MINIMUM_NUM"]))}
 	c.NotRiding = on(raw["ENTER_LIMIT_CONDITION_RIDE_COS_NOT_RIDING"])
 	c.NoTradeCOS = on(raw["ENTER_LIMIT_CONDITION_TRADE_COS_NOT_RIDING"])
 	c.VoucherOff = on(raw["ENTER_LIMIT_CONDITION_FRPVP_VOUCHER_TAKE_OFF"])

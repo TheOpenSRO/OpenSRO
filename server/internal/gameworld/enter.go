@@ -18,6 +18,8 @@ const (
 	CodeParty         uint16 = 0x1c2a // no party / fewer than 2 members
 	CodeJobSuit       uint16 = 0x1c2b // a job suit or a free-PvP voucher worn
 	CodeLevel         uint16 = 0x1c2c // level outside the band
+	CodeAssociation   uint16 = 0x1c2d // the side holds too great a share
+	CodeNoJobSuit     uint16 = 0x1c2e // no job suit worn
 	CodeAccess        uint16 = 0x1c2f // the portal's access rule
 	CodeRiding        uint16 = 0x1c30 // CANT_USE_TELEPORT_WITH_RIDE
 	CodeAssigned      uint16 = 0x1c31 // INSTANCEDUNGEON_ERROR_MSG_02
@@ -59,9 +61,15 @@ type Entrant struct {
 	InParty      bool
 	PartyMembers int
 	JobSuit      bool
-	Riding       bool
-	TradeCOS     bool
-	Voucher      bool
+	// Job is the worn suit's job (JobMerchant..JobHunter, any other for none).
+	Job uint8
+	// Counted is an entrant already in a world that counts the temple's
+	// sides; MerchantHunters and Thieves are those worlds' users.
+	Counted                  bool
+	MerchantHunters, Thieves int
+	Riding                   bool
+	TradeCOS                 bool
+	Voucher                  bool
 	// Busy is a stall or an exchange open (code 2).
 	Busy bool
 	// CoolTimes are the character's running group limits.
@@ -77,11 +85,14 @@ type Entrant struct {
 //     the type READ to switch the party rule on -- every FGW
 //     world's is 0, and a solo entry MEASURED was refused 3,
 //     not 0x1c2a)
+//     no job suit worn (JOB_CLOTHES_PUT_ON)                  0x1c2e
 //  3. a job suit worn (JOB_CLOTHES_TAKE_OFF)                 0x1c2b
 //  4. the level outside the band                             0x1c2c
 //  5. riding (RIDE_COS_NOT_RIDING)                           0x1c30
 //  6. a trade transport out (TRADE_COS_NOT_RIDING)           0x1c10
 //  7. a free-PvP voucher worn (FRPVP_VOUCHER_TAKE_OFF)       0x1c2b
+//     the side's share of the temple (TEMPLE_ASSOCIATION; not   0x1c2d
+//     for one already in a world that counts them)
 //  8. the group cool time running for another instance       0x1c32
 //  9. a stall or an exchange                                 2
 func CanEnter(w *World, e Entrant, now time.Time) uint16 {
@@ -105,6 +116,9 @@ func CanEnter(w *World, e Entrant, now time.Time) uint16 {
 		return CodeParty
 	}
 	c := ref.Config
+	if c.JobSuitOn && !e.JobSuit {
+		return CodeNoJobSuit
+	}
 	if c.JobSuitOff && e.JobSuit {
 		return CodeJobSuit
 	}
@@ -119,6 +133,9 @@ func CanEnter(w *World, e Entrant, now time.Time) uint16 {
 	}
 	if c.VoucherOff && e.Voucher {
 		return CodeJobSuit
+	}
+	if !e.Counted && c.Association.Full(e.Job, e.MerchantHunters, e.Thieves) {
+		return CodeAssociation
 	}
 	if ref.Group != nil {
 		for _, ct := range e.CoolTimes {

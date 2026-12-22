@@ -106,6 +106,11 @@ func (b *gameWorldBuild) build(w *gameworld.World) {
 			if ok {
 				if m, alive := w.Monsters.Get(id); alive {
 					w.NoteHatched(id, trigger.Monster{Hive: hiveOf[sl], Code: m.CodeName, Rarity: m.Rarity, Level: m.Level})
+					// Round 1029: the temple's bosses are announced as the
+					// field's uniques are.
+					if w.Ref.Config.CountAssociation {
+						session.AnnounceUniqueSpawn(w.Hub, m, true)
+					}
 				}
 			}
 			return id, ok, failed

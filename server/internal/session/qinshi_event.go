@@ -89,20 +89,9 @@ func RunQinShiEvent(ctx context.Context, cfg QinShiEventConfig) {
 	}
 }
 
-// opening is the scheduled opening now falls in. Yesterday's is looked at
-// too: a window may run over midnight.
+// opening is the scheduled opening now falls in.
 func (q *qinShiEvent) opening(now time.Time) (time.Time, bool) {
-	y, m, d := now.Date()
-	for _, day := range []int{0, -1} {
-		for _, t := range q.cfg.Times {
-			// By the wall clock, so a day of 23 or 25 hours keeps the times.
-			at := time.Date(y, m, d+day, int(t/time.Hour), int(t/time.Minute)%60, int(t/time.Second)%60, 0, now.Location())
-			if !now.Before(at) && now.Before(at.Add(q.cfg.Window)) {
-				return at, true
-			}
-		}
-	}
-	return time.Time{}, false
+	return dailyOpening(q.cfg.Times, q.cfg.Window, now)
 }
 
 // tick opens the gate when an opening has come and closes it when its time

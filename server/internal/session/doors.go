@@ -52,7 +52,7 @@ func placedDoors(hub *world.Hub) []doorView {
 // fields all zero (no owner rule; INFERRED) and the zone's key.
 func doorRecord(z *gameworld.EventZoneObj) gameworld.StructureRecord {
 	p := z.Place
-	return gameworld.StructureRecord{RefObjID: gameworld.DoorRefObjID, UID: z.UID, Region: p.Region,
+	return gameworld.StructureRecord{RefObjID: gameworld.DoorRef(), UID: z.UID, Region: p.Region,
 		X: float32(p.X), Y: float32(p.Y), Z: float32(p.Z), Angle: p.Angle, B260: 1, State: z.WireState(),
 		Door: &gameworld.DoorTail{ZoneKey: uint32(z.Ref.ID)}}
 }

@@ -34,6 +34,7 @@ type fgwOpts struct {
 	envyDrop string // its ENVY_DROP
 	fieldDX  float64
 	level    int
+	gate     int
 	// only "pillar" runs the pillar step alone (on a server whose monsters
 	// do not fight back: the pillar's seven champions kill a bare GM).
 	only string
@@ -223,7 +224,7 @@ func fgwRun(addr, prefix string, o fgwOpts) error {
 		var gate uint32
 		var t0 time.Duration
 		for i, p := range seq {
-			if p.op == npcspawn.OpSingleSpawn && (len(p.data) < 8 || binary.LittleEndian.Uint32(p.data) != gameworld.GateRefObjID) {
+			if p.op == npcspawn.OpSingleSpawn && (len(p.data) < 8 || binary.LittleEndian.Uint32(p.data) != uint32(o.gate)) {
 				continue
 			}
 			if i == 0 {

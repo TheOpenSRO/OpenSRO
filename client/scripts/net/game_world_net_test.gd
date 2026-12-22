@@ -205,6 +205,15 @@ func _notices() -> void:
 		var ts := GameWorldNet.notice_texts(GameWorldNet.decode_notice(d), func(k: String) -> String: return k)
 		_check(GameWorldNet.is_world_notice(d) and ts["banner"] == w[1] and ts["line"] == w[1], "0x300C {%s}: the banner and the line of %s" % w)
 	_check(GameWorldNet.decode_notice("100c00".hex_decode()).is_empty(), "0x0C10 has no payload")
+	# Round 1029: the Job Temple's rooms.
+	var tt := func(k: String) -> String:
+		return {GameWorldNet.TEMPLE_SOON_KEY: "[%s] in %d", GameWorldNet.TEMPLE_OPEN_KEY: "%s may enter [%s]."}.get(k, k.right(7))
+	for w in [["170c010a", "[21836_4] in 10"], ["180c0203", "ION_ALL may enter [21835_3]/[21835_5]."],
+			["180c0001", "ERCHANT / _HENTER may enter [21837_2]/[21836_2]."]]:
+		var d := String(w[0]).hex_decode()
+		var ts := GameWorldNet.notice_texts(GameWorldNet.decode_notice(d), tt)
+		_check(GameWorldNet.is_world_notice(d) and ts["banner"] == w[1] and ts["line"] == w[1], "0x300C {%s}: %s" % [w[0], ts["banner"]])
+	_check(GameWorldNet.decode_notice("180c0900".hex_decode()).is_empty() and GameWorldNet.decode_notice("180c0200".hex_decode()).is_empty(), "no such rooms, no such side")
 
 func _timed_job() -> void:
 	var d := GameWorldNet.decode_timed_job(GameWorldNet.encode_timed_job_group(1, 18000))

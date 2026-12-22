@@ -250,6 +250,8 @@ type fgwGate struct {
 	// layer it stands in and where it leads in World. Nil for a hole's gate.
 	in   *gameworld.World
 	dest *gameworld.StartPos
+	// Ref is the gate's object when it is not the crystal (temple.go).
+	Ref uint32
 }
 
 // gates is every standing gate, and per session the gates its client holds.
@@ -328,7 +330,11 @@ func standGate(g *fgwGate, p *Portal) {
 
 // record is the gate's spawn record (forgotten_world.md 4).
 func (g *fgwGate) record() gameworld.StructureRecord {
-	r := gameworld.StructureRecord{RefObjID: gameworld.GateRefObjID, UID: g.UID, Region: g.region,
+	ref := g.Ref
+	if ref == 0 {
+		ref = gameworld.GateRef()
+	}
+	r := gameworld.StructureRecord{RefObjID: ref, UID: g.UID, Region: g.region,
 		X: float32(g.lx), Y: float32(g.pos.Y), Z: float32(g.lz), Angle: g.angle, B260: 1, State: 0,
 		Gate: &gameworld.GateTail{Restricted: 1, Access: g.Access, HoleRefID: g.Hole.RefID}}
 	if g.dest != nil {

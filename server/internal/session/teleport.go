@@ -177,6 +177,7 @@ func TeleportHandler(chars character.Store, eq equipment.Store, hub *world.Hub, 
 	// The dungeons the network serves, and their entries, and the walk-in
 	// zones (round 773).
 	InstallDungeonEntries(network)
+	installStructureRefs(network)
 	installWalkIns(t)
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		switch p.Opcode {
@@ -291,7 +292,8 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	// when there is none (0x513802). It does so after the restrictions and
 	// the gold compare, as here -- except that OpenSRO refuses the world
 	// before a short purse, since its charge is the compare.
-	if !inOpenWorld(dest) {
+	shared := sharedWorldAt(dest)
+	if !inOpenWorld(dest) && shared == nil {
 		return refuse(0, "that destination is an instanced area OpenSRO does not have yet", "gate", gateCode, "dest", dest.Code, "world", dest.WorldID)
 	}
 	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing this
@@ -305,7 +307,11 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	isGM := t.gate.Allows(username)
 	// Round 1025: while the Qin-Shi Tomb's event is open the B4 snake leads to
 	// its B5 (qinshi_event.go), under a world's own entry test.
-	event := snakeGateLayer(gateCode)
+	event, at := snakeGateLayer(gateCode), gameworld.QinShiArrival5
+	if shared != nil {
+		// Round 1029: the Job Temple's hall, at the link's own point.
+		event, at = shared, gameworld.StartPos{Region: uint16(dest.Region), X: float64(dest.X), Y: float64(dest.Y), Z: float64(dest.Z)}
+	}
 	if event != nil {
 		now := event.Clock().Now()
 		if c := gameworld.CanEnter(event, entrantOf(ctx, current, isGM, now), now); c != 0 {
@@ -337,7 +343,6 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	}
 	var moved bool
 	if event != nil {
-		at := gameworld.QinShiArrival5
 		err = enterInstanceAt(ctx, sess, event, &at, "gate teleport")
 		moved = err == nil
 	} else {
@@ -481,8 +486,9 @@ func teleportArrival(p teleport.Point) (zone, bucket string, pos world.Position,
 		// and x/y/z words). The height is the table's: a dungeon's floors
 		// stack, so 0 could name another floor. Only the open world's
 		// dungeons are served (inOpenWorld); the instanced ones -- the job
-		// temple, the Medusa and Zealot rooms -- stay refused (OURS).
-		if !inOpenWorld(p) {
+		// temple's rooms, the Medusa and Zealot rooms -- stay refused (OURS);
+		// a running shared world's points are places too (round 1029).
+		if !inOpenWorld(p) && sharedWorldAt(p) == nil {
 			return "", "", world.Position{}, "", false
 		}
 		zone = worldmap.DungeonZone(p.Region)
