@@ -288,6 +288,12 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 		}
 		struck = true
 	}
+	for _, h := range hits {
+		if h.blocked && (h.physicalPart > 0 || h.magicPart > 0) {
+			v.reflected += blockReturn(target.char, dist3(v.owner.Pos, pvpTargetPos(source, time.Now())), h.physicalPart, h.magicPart)
+			struck = true
+		}
+	}
 	if !struck {
 		return false
 	}
@@ -315,7 +321,11 @@ func defendPlayer(ctx context.Context, d combatDeps, attacker world.Entity, stri
 	return v.drained
 }
 
-func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monster, magical bool, hits *StrikeHits, total int) (int, bool) {
+// defendMonster settles what a monster's swing of total damage does to its
+// target and to the monster. held is what the target's shield stopped, for
+// the block's own return.
+func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monster, magical bool, hits *StrikeHits, total, held int) (int, bool) {
+	returned := 0
 	if sd.hub == nil {
 		return total, false
 	}
@@ -324,8 +334,27 @@ func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monste
 		d = *sd.retaliation
 	}
 	d.hub, d.chars, d.eq, d.items, d.mp, d.potions = sd.hub, sd.chars, sd.eq, sd.items, sd.mp, sd.potions
+	if held > 0 {
+		if e, ok := sd.hub.EntityByCharacterID(id); ok && e.Life == world.LifeAlive {
+			physical, magic := held, 0
+			if magical {
+				physical, magic = 0, held
+			}
+			returned = blockReturn(id, dist3(e.Pos, world.Position{X: m.X, Y: m.Y, Z: m.Z}), physical, magic)
+		}
+	}
+	if total <= 0 {
+		if returned > 0 && d.monsters != nil {
+			sendReturn(ctx, sd, withRewardStores(d), id, m.ID, returned)
+		}
+		return total, false
+	}
 	v := defenseFor(ctx, d, id, world.Position{X: m.X, Y: m.Y, Z: m.Z}, nil)
+	v.reflected += returned
 	if v.owner.CharacterID == 0 {
+		if v.reflected > 0 && d.monsters != nil {
+			sendReturn(ctx, sd, withRewardStores(d), id, m.ID, v.reflected)
+		}
 		return total, false
 	}
 	// Account for every hit, including any beyond the wire block's cap.
@@ -346,24 +375,9 @@ func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monste
 		hits.Blows[0].Damage += int32(unpaid)
 	}
 	if d.monsters != nil && (v.stun != nil || v.reflected > 0) {
-		// AI workers hold the instance's monster and party hubs. The common
-		// reward stores are the same ones used for periodic skill kills.
-		if d.skills == nil {
-			if full, ok := skillDeps(); ok && full.chars == d.chars {
-				d.skills, d.quests, d.inv, d.zerk, d.ground, d.dropSrc = full.skills, full.quests, full.inv, full.zerk, full.ground, full.dropSrc
-				if w := instanceOf(d.hub); w != nil {
-					d.ground = w.Ground
-				}
-			}
-		}
+		d = withRewardStores(d)
 		if v.reflected > 0 {
-			if sd.counterReturn != nil {
-				// The swing's result must arrive before its counter's
-				// reflected HP/death, or it restores stale HP on screen.
-				*sd.counterReturn = v.reflected
-			} else {
-				returnToMonster(ctx, d, id, m.ID, v.reflected)
-			}
+			sendReturn(ctx, sd, d, id, m.ID, v.reflected)
 		}
 		if v.stun != nil {
 			statusFX.applyToMonster(d, id, v.stun, m.ID, time.Now())
@@ -371,6 +385,50 @@ func defendMonster(ctx context.Context, sd strikeDeps, id int64, m combat.Monste
 	}
 	return final + unpaid, v.drained
 }
+
+// withRewardStores fills in what a returned hit's kill pays from. AI workers
+// hold the instance's monster and party hubs. The common reward stores are the
+// same ones used for periodic skill kills.
+func withRewardStores(d combatDeps) combatDeps {
+	if d.skills != nil {
+		return d
+	}
+	if full, ok := skillDeps(); ok && full.chars == d.chars {
+		d.skills, d.quests, d.inv, d.zerk, d.ground, d.dropSrc = full.skills, full.quests, full.inv, full.zerk, full.ground, full.dropSrc
+		if w := instanceOf(d.hub); w != nil {
+			d.ground = w.Ground
+		}
+	}
+	return d
+}
+
+// sendReturn lands a returned hit on the monster. The swing's result must
+// arrive before its counter's reflected HP/death, or it restores stale HP on
+// screen: then the caller lands it.
+func sendReturn(ctx context.Context, sd strikeDeps, d combatDeps, id, monsterID int64, amount int) {
+	if sd.counterReturn != nil {
+		*sd.counterReturn = amount
+		return
+	}
+	returnToMonster(ctx, d, id, monsterID, amount)
+}
+
+// blockReturn is what a blocked blow gives back (round 1036): with a 'bldr'
+// {reach, physical %, magical %} the engine works the blocked blow out all
+// the same and returns those shares, each truncated, to an attacker strictly
+// inside the reach; no roll (READ, 0x5a0b80 with its last argument 1, which
+// only Combat_ResolveDamage's block branch passes). The defender takes none
+// of it.
+func blockReturn(id int64, distance float64, physical, magical int) int {
+	v, ok := passiveOf(id).blockReturn.Runs().Values("bldr")
+	if !ok || len(v) < 3 || distance >= float64(v[0]) {
+		return 0
+	}
+	return physical*int(v[1])/100 + magical*int(v[2])/100
+}
+
+// keepsBlocked reports whether id's blocked blows are worked out.
+func keepsBlocked(id int64) bool { return passiveOf(id).blockReturn != nil }
 
 func returnToMonster(ctx context.Context, d combatDeps, id, monsterID int64, damage int) {
 	tick := statuseffect.Tick{Code: "dmgr", Damage: damage, Source: statuseffect.SourceKept, SourceID: id}

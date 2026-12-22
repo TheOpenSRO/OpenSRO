@@ -155,6 +155,8 @@ ALTER TABLE items ADD COLUMN IF NOT EXISTS pd_str_min DOUBLE PRECISION NOT NULL 
 ALTER TABLE items ADD COLUMN IF NOT EXISTS pd_str_max DOUBLE PRECISION NOT NULL DEFAULT 0;
 ALTER TABLE items ADD COLUMN IF NOT EXISTS md_int_min DOUBLE PRECISION NOT NULL DEFAULT 0;
 ALTER TABLE items ADD COLUMN IF NOT EXISTS md_int_max DOUBLE PRECISION NOT NULL DEFAULT 0;
+-- MaxSockets, itemdata column 156 (round 1036). 0 on an older import.
+ALTER TABLE items ADD COLUMN IF NOT EXISTS max_sockets INTEGER NOT NULL DEFAULT 0;
 -- GetItemByCode looks items up by code (composite review).
 CREATE INDEX IF NOT EXISTS items_code_name_idx ON items (code_name);
 -- The potion restore amounts. REAL and exported since the Param block was
@@ -490,8 +492,8 @@ func (s *SQLStore) ImportItems(ctx context.Context, items []Item) error {
 			cash_item, param1, param5, desc1, desc4, max_magic_options,
 			plus_inc_phys_def, plus_inc_parry, plus_inc_phys_absorb, plus_inc_mag_def, plus_inc_mag_absorb, plus_inc_phys_atk, plus_inc_mag_atk, plus_inc_attack_rate, rarity, param6, child_item_count, desc2, revive_cost,
 			phys_absorb_min, phys_absorb_max, mag_absorb_min, mag_absorb_max, org_code_name,
-			pd_str_min, pd_str_max, md_int_min, md_int_max
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44,$45,$46,$47,$48,$49,$50,$51,$52,$53,$54,$55,$56,$57,$58,$59,$60,$61,$62,$63,$64,$65,$66,$67,$68,$69,$70,$71,$72,$73,$74,$75,$76,$77,$78,$79,$80,$81,$82,$83,$84,$85,$86,$87,$88,$89,$90,$91,$92,$93,$94,$95,$96,$97,$98,$99,$100,$101)
+			pd_str_min, pd_str_max, md_int_min, md_int_max, max_sockets
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44,$45,$46,$47,$48,$49,$50,$51,$52,$53,$54,$55,$56,$57,$58,$59,$60,$61,$62,$63,$64,$65,$66,$67,$68,$69,$70,$71,$72,$73,$74,$75,$76,$77,$78,$79,$80,$81,$82,$83,$84,$85,$86,$87,$88,$89,$90,$91,$92,$93,$94,$95,$96,$97,$98,$99,$100,$101,$102)
 		ON CONFLICT (id) DO UPDATE SET
 			type_id1=excluded.type_id1, type_id2=excluded.type_id2, type_id3=excluded.type_id3, type_id4=excluded.type_id4,
 			country=excluded.country, req_gender=excluded.req_gender,
@@ -538,7 +540,7 @@ func (s *SQLStore) ImportItems(ctx context.Context, items []Item) error {
 			rarity=excluded.rarity, param6=excluded.param6, child_item_count=excluded.child_item_count, desc2=excluded.desc2, revive_cost=excluded.revive_cost,
 			phys_absorb_min=excluded.phys_absorb_min, phys_absorb_max=excluded.phys_absorb_max,
 			mag_absorb_min=excluded.mag_absorb_min, mag_absorb_max=excluded.mag_absorb_max, org_code_name=excluded.org_code_name,
-			pd_str_min=excluded.pd_str_min, pd_str_max=excluded.pd_str_max, md_int_min=excluded.md_int_min, md_int_max=excluded.md_int_max
+			pd_str_min=excluded.pd_str_min, pd_str_max=excluded.pd_str_max, md_int_min=excluded.md_int_min, md_int_max=excluded.md_int_max, max_sockets=excluded.max_sockets
 	`)
 	if err != nil {
 		return fmt.Errorf("refdata: preparing insert: %w", err)
@@ -566,7 +568,7 @@ func (s *SQLStore) ImportItems(ctx context.Context, items []Item) error {
 			it.PlusIncPhysDef, it.PlusIncParry, it.PlusIncPhysAbsorb, it.PlusIncMagDef, it.PlusIncMagAbsorb,
 			it.PlusIncPhysAtk, it.PlusIncMagAtk, it.PlusIncAttackRate, it.Rarity, int64(it.Param6), it.ChildItemCount, it.Desc2, it.ReviveCost,
 			it.PhysAbsorbMin, it.PhysAbsorbMax, it.MagAbsorbMin, it.MagAbsorbMax, it.OrgCodeName,
-			it.PDStrMin, it.PDStrMax, it.MDIntMin, it.MDIntMax,
+			it.PDStrMin, it.PDStrMax, it.MDIntMin, it.MDIntMax, it.MaxSockets,
 		); err != nil {
 			return fmt.Errorf("refdata: inserting item %d: %w", it.ID, err)
 		}
@@ -613,7 +615,7 @@ func (s *SQLStore) queryItem(ctx context.Context, id int64) (*Item, error) {
 			cash_item, param1, param5, desc1, desc4, max_magic_options,
 			plus_inc_phys_def, plus_inc_parry, plus_inc_phys_absorb, plus_inc_mag_def, plus_inc_mag_absorb, plus_inc_phys_atk, plus_inc_mag_atk, plus_inc_attack_rate, rarity, param6, child_item_count, desc2, revive_cost,
 			phys_absorb_min, phys_absorb_max, mag_absorb_min, mag_absorb_max, org_code_name,
-			pd_str_min, pd_str_max, md_int_min, md_int_max
+			pd_str_min, pd_str_max, md_int_min, md_int_max, max_sockets
 		FROM items WHERE id = $1`, id)
 	var rr [3]int64
 	var cg, p1, p5, p6 int64
@@ -636,7 +638,7 @@ func (s *SQLStore) queryItem(ctx context.Context, id int64) (*Item, error) {
 		&it.PlusIncPhysDef, &it.PlusIncParry, &it.PlusIncPhysAbsorb, &it.PlusIncMagDef, &it.PlusIncMagAbsorb,
 		&it.PlusIncPhysAtk, &it.PlusIncMagAtk, &it.PlusIncAttackRate, &it.Rarity, &p6, &it.ChildItemCount, &it.Desc2, &it.ReviveCost,
 		&it.PhysAbsorbMin, &it.PhysAbsorbMax, &it.MagAbsorbMin, &it.MagAbsorbMax, &it.OrgCodeName,
-		&it.PDStrMin, &it.PDStrMax, &it.MDIntMin, &it.MDIntMax,
+		&it.PDStrMin, &it.PDStrMax, &it.MDIntMin, &it.MDIntMax, &it.MaxSockets,
 	); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("refdata: querying item %d: %w", id, ErrItemNotFound)
@@ -712,7 +714,7 @@ func (s *SQLStore) queryAllItems(ctx context.Context) ([]*Item, error) {
 			cash_item, param1, param5, desc1, desc4, max_magic_options,
 			plus_inc_phys_def, plus_inc_parry, plus_inc_phys_absorb, plus_inc_mag_def, plus_inc_mag_absorb, plus_inc_phys_atk, plus_inc_mag_atk, plus_inc_attack_rate, rarity, param6, child_item_count, desc2, revive_cost,
 			phys_absorb_min, phys_absorb_max, mag_absorb_min, mag_absorb_max, org_code_name,
-			pd_str_min, pd_str_max, md_int_min, md_int_max
+			pd_str_min, pd_str_max, md_int_min, md_int_max, max_sockets
 		FROM items ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("refdata: listing items: %w", err)
@@ -743,7 +745,7 @@ func (s *SQLStore) queryAllItems(ctx context.Context) ([]*Item, error) {
 			&it.PlusIncPhysDef, &it.PlusIncParry, &it.PlusIncPhysAbsorb, &it.PlusIncMagDef, &it.PlusIncMagAbsorb,
 			&it.PlusIncPhysAtk, &it.PlusIncMagAtk, &it.PlusIncAttackRate, &it.Rarity, &p6, &it.ChildItemCount, &it.Desc2, &it.ReviveCost,
 			&it.PhysAbsorbMin, &it.PhysAbsorbMax, &it.MagAbsorbMin, &it.MagAbsorbMax, &it.OrgCodeName,
-			&it.PDStrMin, &it.PDStrMax, &it.MDIntMin, &it.MDIntMax,
+			&it.PDStrMin, &it.PDStrMax, &it.MDIntMin, &it.MDIntMax, &it.MaxSockets,
 		); err != nil {
 			return nil, fmt.Errorf("refdata: scanning item: %w", err)
 		}

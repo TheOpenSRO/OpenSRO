@@ -155,6 +155,9 @@ var itemCSVColumns = []string{
 	// A strict suffix; an older export reads 0, and the wearer's Strength and
 	// Intellect add nothing to the piece's defence.
 	"PDStrMin", "PDStrMax", "MDIntMin", "MDIntMax",
+	// Appended later still (round 1036): MaxSockets, itemdata column 156 (see
+	// Item.MaxSockets). A strict suffix; an older export reads 0.
+	"MaxSockets",
 }
 
 // ItemCSVColumnCount is how many columns LoadItemsCSV currently knows. Every
@@ -480,6 +483,9 @@ func parseItemRow(f []string) (Item, error) {
 	if len(f) > 100 {
 		it.PDStrMin, it.PDStrMax = parseFloat(f[97]), parseFloat(f[98])
 		it.MDIntMin, it.MDIntMax = parseFloat(f[99]), parseFloat(f[100])
+	}
+	if len(f) > 101 {
+		it.MaxSockets = max(0, parseInt(f[101]))
 	}
 
 	if err != nil {

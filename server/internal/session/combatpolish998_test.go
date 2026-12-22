@@ -104,13 +104,13 @@ func TestSnowShield998(t *testing.T) {
 	sd := strikeDeps{hub: d.hub, chars: d.chars, mp: d.mp, eq: d.eq, items: d.items}
 	var hits StrikeHits
 	hits.add(StrikeHit{Damage: 20})
-	got, spent := defendMonster(ctx, sd, b, *m, true, &hits, 20)
+	got, spent := defendMonster(ctx, sd, b, *m, true, &hits, 20, 0)
 	if !spent || got != 10 || hits.Blows[0].Damage != 10 || d.mp.Current(b, before.MaxMP()) != 5 {
 		t.Fatalf("monster damage %d MP %d", got, d.mp.Current(b, before.MaxMP()))
 	}
 	buffBooks.EndAll(b)
 	hits.Blows[0].Damage = 20
-	if got, spent := defendMonster(ctx, sd, b, *m, true, &hits, 20); spent || got != 20 {
+	if got, spent := defendMonster(ctx, sd, b, *m, true, &hits, 20, 0); spent || got != 20 {
 		t.Fatal("expired shield")
 	}
 }

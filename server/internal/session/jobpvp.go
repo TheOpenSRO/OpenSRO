@@ -355,9 +355,18 @@ func (c *castContext) strikePlayer(t pvpTarget, tg skillTarget) ([]pvpHit, error
 				return nil, err
 			}
 			mods := c.modifiers(magical, false, terms.attackType, absorb, taken)
+			mods.KeepBlocked = t.cos == nil && keepsBlocked(t.char)
 			blow = c.weaponBlow(base, defPct, def, critChance, blockChance, defLevel, mods)
 		}
 		h := pvpHit{magical: magical, componentsKnown: true, critical: blow.Critical, blocked: blow.Blocked}
+		if blow.Held > 0 && !drain && terms.pureDamage == 0 {
+			// A blocked hit's parts, for the shield's return alone.
+			if magical {
+				h.magicPart = blow.Held
+			} else {
+				h.physicalPart = blow.Held
+			}
+		}
 		if !blow.Blocked {
 			dmg := blow.Damage
 			if tg.Role == 1 && !magical {

@@ -44,7 +44,9 @@ const passiveTTL = 30 * time.Second
 
 type passiveState struct {
 	reflect *refdata.Skill
-	totals  map[int]buff.Totals
+	// blockReturn is the row with a 'bldr' (round 1036, defense.go).
+	blockReturn *refdata.Skill
+	totals      map[int]buff.Totals
 	// resists are the passives' state and elemental resists, each with the
 	// 'reqi' list that gates it (round 881, resist.go).
 	resists []passiveResist
@@ -102,6 +104,8 @@ func computePassives(ctx context.Context, skills skill.Store, ref SkillRefStore,
 	if err != nil {
 		return st
 	}
+	// Round 1036: a socket stone's passive counts like a learned one.
+	known = append(append([]int64(nil), known...), socketSkills(ctx, characterID)...)
 	best := map[int64]*refdata.Skill{}
 	for _, id := range known {
 		row, err := ref.GetSkill(ctx, id)
@@ -128,6 +132,9 @@ func computePassives(ctx context.Context, skills skill.Store, ref SkillRefStore,
 		}
 		if r.Has("dmgr") {
 			st.reflect = row
+		}
+		if r.Has("bldr") {
+			st.blockReturn = row
 		}
 		stats = append(stats, cs...)
 		for _, v := range r.All("setv") {

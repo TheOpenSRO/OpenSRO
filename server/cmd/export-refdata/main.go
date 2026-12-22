@@ -162,6 +162,8 @@ const (
 	fDesc2           = 121
 	fDesc4           = 125
 	fMaxMagicOptions = 158
+	// fMaxSockets is ref +0x500 (round 1036; refdata.Item.MaxSockets).
+	fMaxSockets = 156
 	// The per-plus increments (round 769; refdata.Item.PlusIncPhysDef).
 	fPlusIncPD  = 67
 	fPlusIncER  = 70
@@ -1078,10 +1080,11 @@ func itemRecord(cols []string) ([]string, bool) {
 		orgName(str(fOrgCodeName)), // 96 OrgObjCodeName (col 4)
 		// 97..100: a body armour piece's Strength and Intellect reinforce
 		// ranges (round 875, see refdata.Item.PDStrMin).
-		num(fPDStrMin), // 97 PDStrMin (col 82)
-		num(fPDStrMax), // 98 PDStrMax (col 83)
-		num(fMDIntMin), // 99 MDIntMin (col 84)
-		num(fMDIntMax), // 100 MDIntMax (col 85)
+		num(fPDStrMin),   // 97 PDStrMin (col 82)
+		num(fPDStrMax),   // 98 PDStrMax (col 83)
+		num(fMDIntMin),   // 99 MDIntMin (col 84)
+		num(fMDIntMax),   // 100 MDIntMax (col 85)
+		get(fMaxSockets), // 101 MaxSockets (col 156)
 	}, true
 }
 

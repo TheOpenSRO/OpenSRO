@@ -745,8 +745,8 @@ func TestChildItemCountIsAnOptionalSuffix(t *testing.T) {
 	if got := load(append(append([]string(nil), row...), "1")).ChildItemCount; got != 1 {
 		t.Errorf("column 89 loaded ChildItemCount %d, want 1", got)
 	}
-	if ItemCSVColumnCount != 101 {
-		t.Errorf("ItemCSVColumnCount %d, want 101", ItemCSVColumnCount)
+	if ItemCSVColumnCount != 102 {
+		t.Errorf("ItemCSVColumnCount %d, want 102", ItemCSVColumnCount)
 	}
 	// Round 795: column 90 is Desc2, a ride scroll's level list.
 	withDesc := append(append([]string(nil), row...), "1", "120")
@@ -785,5 +785,12 @@ func TestChildItemCountIsAnOptionalSuffix(t *testing.T) {
 	}
 	if it := load(append(append([]string(nil), withOrg...), "111", "123", "222", "246")); it.PDStrMin != 111 || it.PDStrMax != 123 || it.MDIntMin != 222 || it.MDIntMax != 246 {
 		t.Errorf("columns 97..100 loaded %v %v %v %v, want 111 123 222 246", it.PDStrMin, it.PDStrMax, it.MDIntMin, it.MDIntMax)
+	}
+	// Round 1036: column 101 is MaxSockets; the table's -1 reads 0.
+	withInt := append(append([]string(nil), withOrg...), "111", "123", "222", "246")
+	for cell, want := range map[string]int{"3": 3, "-1": 0} {
+		if got := load(append(append([]string(nil), withInt...), cell)).MaxSockets; got != want {
+			t.Errorf("column 101 %q loaded MaxSockets %d, want %d", cell, got, want)
+		}
 	}
 }

@@ -468,6 +468,11 @@ type Item struct {
 	PDStrMin, PDStrMax float64
 	MDIntMin, MDIntMax float64
 
+	// MaxSockets is how many holes the item can have, itemdata column 156
+	// (round 1036; ref +0x500, READ s:0x5045c0): 3 on weapons and chest
+	// pieces, 0 or -1 elsewhere. 0 on an older import, and no hole is made.
+	MaxSockets int
+
 	// OrgCodeName is the row's OrgObjCodeName, itemdata column 4 (round 838),
 	// "" for the table's `xxx`. RefObjCommon_ExtractData (gs:0x6a3090) reads
 	// it as the record's third string into the std::string at ref+0x48 and

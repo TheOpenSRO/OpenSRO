@@ -589,7 +589,12 @@ func (t *Tracker) SetCharges(characterID int64, n int) int {
 // also for body modes 3 and 4, which OpenSRO never sets. Its error 4 for
 // body mode 2 (the invincible spell after a revive or a world entry) is not
 // modelled: OpenSRO has no body mode 2 (OPEN).
-func (t *Tracker) Activate(characterID int64) bool {
+func (t *Tracker) Activate(characterID int64) bool { return t.ActivateFor(characterID, 0) }
+
+// ActivateFor is Activate with extra seconds on this berserk: param 195,
+// 'hwit', added to param 60 when it starts (0x515c56..0x515caf, READ; round
+// 1036's socket stone).
+func (t *Tracker) ActivateFor(characterID int64, extra int) bool {
 	t.mu.Lock()
 	now := time.Now()
 	if now.Before(t.activeUntil[characterID]) {
@@ -602,7 +607,7 @@ func (t *Tracker) Activate(characterID int64) bool {
 		return false
 	}
 	t.charges[characterID] = 0
-	d := Duration
+	d := Duration + time.Duration(extra)*time.Second
 	if b, ok := t.durationBonus[characterID]; ok && now.Before(b.until) {
 		d += time.Duration(b.seconds) * time.Second
 	}

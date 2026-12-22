@@ -200,6 +200,14 @@ func _text_table() -> UiTextTable:
 			["UIIT_STT_SOCKET_HELP_SOCKET_DEFAULT", "tt socket help"],
 			["UIIT_STT_SOCKET_BUTTON_SOCKET_MAKE", "tt make tip"], ["UIIT_STT_SOCKET_BUTTON_SOCKET_REMOVE", "tt remove tip"],
 			["UIIT_CTL_SOCKET_BUTTON_MAKE", "tt make"], ["UIIT_CTL_SOCKET_BUTTON_REMOVE", "tt remove"],
+			["UIIT_STT_SOCKET_HELP_SOCKET_ADD", "tt pick a place"], ["UIIT_STT_SOCKET_HELP_SOCKET_MAKE", "tt pick a stone"],
+			["UIIT_STT_SOCKET_HELP_SOCKET_REMOVE", "tt now usable"], ["UIIT_CTL_ALCHEMYBOX_BUTTON_DISMANTLING_CANCEL", "tt cancel"],
+			["UIIT_STT_SOCKET_IN", "tt set %s in?"], ["UIIT_STT_SOCKET_OUT", "tt take %s out?"],
+			["UIIT_MSG_SOCKET_ALCHEMY_SUCCESS", "tt %s in at %d"], ["UIIT_MSG_SOCKET_DELETE_SUCCESS", "tt %s out"],
+			["UIIT_MSG_SOCKET_LEVEL_MISMATCH", "tt degree"], ["UIIT_STT_LEVEL_LV", "ttL"],
+			["UIIT_STT_SOCKETERR_THIS_HOLE_PUNCHED_ALREADY", "tt made already"], ["UIIT_STT_SOCKETERR_THIS_HOLE_IS_EMPTY", "tt nothing there"],
+			["UIIT_STT_SOCKETERR_SAME_SOCKET_STONE_IS_INSERTED", "tt same stone"], ["UIIT_STT_SOCKETERR_THERE_IS_NO_EMPTY_HOLE", "tt no hole"],
+			["UIIT_STT_SOCKETERR_THE_ITEM_ISNT_PARING_THIS_SOCKET_STONE", "tt wrong kind"], ["UIIT_STT_SOCKETERR_THIS_HOLE_USED_ALREADY", "tt hole used"],
 			["UIIT_STT_INVENTORY", "tt bag"]]:
 		rows.append("1\t%s\t\t\t\t\t\t\t%s" % pair)
 	return UiTextTable.parse(("\n".join(rows)).to_utf16_buffer())
@@ -250,6 +258,11 @@ func _builder() -> UiBuilder:
 	# The exchange window's layout, so the first open("exchange") builds a
 	# fresh window (the case the client's show path must still catch).
 	layouts["resinfo\\ifexchange.txt"] = UiLayoutParser.parse(_layout(_control("GDR_EXCHANGE_BG", "CIFStatic", 1, "10,40,234,300")))
+	# The socket pane's questions (round 1036): MsgBoxSimple's two buttons.
+	var msg := "Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n}\nSection = MsgBoxSimple,\"0,0,0,0\",\"0\"\n{\n" \
+		+ _control("GDR_MBSIMPLE_BTN_OK", "CIFButton", 252, "64,99,76,24") \
+		+ _control("GDR_MBSIMPLE_BTN_CANCEL", "CIFButton", 253, "152,99,76,24") + "}\n"
+	layouts["resinfo\\ifmessagebox.txt"] = UiLayoutParser.parse(msg)
 	builder.set("_window_registry", UiLayoutParser.parse(_registry()))
 	builder.set("_window_registry_loaded", true)
 	builder.set("_window_registry_data", _registry())
@@ -324,6 +337,7 @@ func _run() -> void:
 	await _check_first_state(panels, panels_script)
 	await _check_mode_and_rebuild(panels, script)
 	await _check_side_menu(panels)
+	_check_sockets(panels)
 	await _check_closing(panels)
 	await _check_exchange(panels)
 	await _check_escape_order(panels)
@@ -439,6 +453,134 @@ func _check_side_menu(panels: Control) -> void:
 	(_path(root, [4]) as BaseButton).pressed.emit()
 	_check(_path(root, [5]).visible and not socket.visible and _caption(window) == "tt wk alchemy",
 		"the alchemy button goes back, captioned UIIT_CTL_WK_ALCHEMY (got '%s')" % _caption(window))
+
+## A record as the server sends it: a weapon with the given holes
+## ([hole, option, level, stone] each; the ids are this test's own).
+func _sock_record(rows: Array) -> ItemInstance:
+	var inst := ItemInstance.new()
+	inst.ref_item_id = 900
+	inst.durability = 10
+	for r in rows:
+		inst.sockets[r[0]] = {"option": r[1], "level": r[2], "stone": r[3]}
+	return ItemInstance.read_record(inst.encode_record(), 0)[0]
+
+func _reply(action: int, rows: Array) -> AlchemyNet.SocketResult:
+	var body := PackedByteArray([1, action, 5 + 13])
+	body.append_array(_sock_record(rows).encode_record())
+	return AlchemyNet.decode_socket(body)
+
+## The socket pane at work (round 1036): what goes in, the two tools, a
+## stone, and the replies.
+func _check_sockets(panels: Control) -> void:
+	var window := _window(panels) as AlchemyWindow
+	var root: Control = window.get("panel_root") if window != null else null
+	if root == null:
+		_check(false, "the socket checks need the window (none was built)")
+		return
+	(_path(root, [3]) as BaseButton).pressed.emit()
+	var p: SocketPane = window.sockets
+	# The panels' own look in the bag: a tool has no durability to go by.
+	var tool_row := ItemTableReader.Item.new()
+	tool_row.id = 940
+	tool_row.type_ids = PackedInt32Array([3, 3, 11, 10])
+	panels.call("_load_items")
+	panels._items[940] = tool_row
+	var bag_was: Array = panels._bag_slots
+	var held := InventoryNet.Slot.new()
+	held.slot_index = 4
+	held.item_id = 940
+	panels._bag_slots = [held]
+	_check(p.bag_has.call(11, 10) and not p.bag_has.call(11, 9), "a tool in the bag is seen by its kind")
+	panels._bag_slots = bag_was
+	panels._items.erase(940)
+	var sent: Array = []
+	var said: Array = []
+	var cancels := [0]
+	var gone: Array = []
+	# The panels' own senders are left connected: with no server they do nothing.
+	p.requested.connect(func(a: int, b: int, s: int, h: int) -> void: sent.append([a, b, s, h]))
+	p.message.connect(func(t: String) -> void: said.append(t))
+	p.cancel_requested.connect(func() -> void: cancels[0] += 1)
+	p.stone_removed.connect(func(id: int) -> void: gone.append(id))
+	p.name_of = func(id: int) -> String: return "tt item %d" % id
+	p.icon_of = func(_id: int) -> Texture2D: return ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	var tools := {10: false, 9: false}
+	var tips := {}
+	p.tip = func(c: Control, h: Dictionary) -> void: tips[c] = h
+	p.bag_has = func(t3: int, t4: int) -> bool: return t3 == 11 and tools.get(t4, false)
+	var weapon := {"bag": 5, "item_id": 900, "plus": 3, "tids": [3, 1, 6, 2], "item_class": 31, "_inst": _sock_record([])}
+	var low := weapon.merged({"item_class": 30}, true)
+	var stone := {"bag": 8, "item_id": 901, "tids": [3, 3, 11, 8], "param2": 1}
+	var make := _path(root, [72, 56]) as BaseButton
+	var remove := _path(root, [72, 57]) as BaseButton
+	var over := func(i: int) -> Vector2: return _path(root, [72, 83 + i]).get_global_rect().get_center()
+	_check(not window.offer_item(low, null) and said == ["tt degree"], "a 10th degree weapon is refused with its line (got %s)" % [said])
+	_check(not window.offer_item(weapon.merged({"tids": [3, 1, 1, 1]}, true), null), "a head piece takes no sockets")
+	_check(not window.offer_item(stone, null, over.call(0)), "a stone needs an item in the pane")
+	_check(window.offer_item(weapon, null) and _text(_path(root, [72, 68])) == "tt item 900 + 3", "an 11th degree weapon goes in, named with its plus")
+	_check(_path(root, [72, 73]).visible and _path(root, [72, 80]).visible and make.disabled, "its three holes are unmade; no tool, no Make")
+	tools[10] = true
+	p.refresh()
+	_check(not make.disabled and remove.disabled, "with the tool in the bag Make is on, Remove is not")
+	# Making a hole.
+	make.pressed.emit()
+	_check(p.mode == SocketPane.MODE_MAKE and GameCursor.forced_id == 0xae and _text(_path(root, [72, 354])) == "tt pick a place", "Make asks for the place, with cursor 0xae")
+	p.click_hole(1)
+	_check(p.busy and GameCursor.forced_id == -1 and sent.is_empty(), "the click starts the gauge; nothing is sent yet")
+	p.tick(399.0)
+	_check(sent.is_empty(), "nor at 399 ms")
+	p.tick(1.0)
+	_check(sent == [[3, 5, -1, 1]], "the request goes out when the gauge is full (got %s)" % [sent])
+	p.apply_result(_reply(3, [[1, 0, 0, 0]]))
+	_check(not p.busy and p.item != null and not _path(root, [72, 79]).visible and _path(root, [72, 73]).visible, "the reply opens hole 2, and the item stays")
+	make.pressed.emit()
+	p.click_hole(1)
+	_check(said[-1] == "tt made already" and p.mode == SocketPane.MODE_NONE and GameCursor.forced_id == -1, "a made hole is refused and the mode ends")
+	# A stone.
+	_check(not window.offer_item(stone, null) and not window.offer_item(stone, null, over.call(0)) and said[-1] == "tt no hole", "a stone goes on a made hole only")
+	_check(not window.offer_item(stone.merged({"param2": 2}, true), null, over.call(1)) and said[-1] == "tt wrong kind", "a chest stone does not suit a weapon")
+	_check(window.offer_item(stone, null, over.call(1)) and p.box() != null and p.box().sml != null and sent.size() == 1, "it asks first")
+	p.box().confirmed.emit()
+	_check(sent.size() == 2 and sent[1] == [2, 5, 8, 1] and p.busy, "Yes sends at once (got %s)" % [sent])
+	_check(_text(remove) == "tt cancel" and not remove.disabled, "and Remove becomes the cancel")
+	remove.pressed.emit()
+	_check(cancels[0] == 1 and remove.disabled, "which is sent once")
+	p.apply_result(AlchemyNet.decode_socket(PackedByteArray([1, 1, 9])))
+	_check(not p.busy and _text(remove) == "tt remove" and p.item != null, "a cancel leaves the item as it was")
+	window.offer_item(stone, null, over.call(1))
+	p.box().confirmed.emit()
+	p.apply_result(_reply(2, [[1, 77, 2, 901]]))
+	_check(said[-1] == "tt tt item 901 in at 2" and _text(_path(root, [72, 354])) == "tt now usable", "the reply names the stone and its level (got %s)" % said[-1])
+	_check(int(tips.get(_path(root, [72, 84]), {}).get("option", 0)) == 77, "and its hole's help is the stone's skill")
+	window.offer_item(stone, null, over.call(1))
+	_check(said[-1] == "tt same stone", "the same stone does not go in twice")
+	# Taking it out.
+	tools[9] = true
+	p.refresh()
+	remove.pressed.emit()
+	_check(GameCursor.forced_id == 0xaf, "Remove takes cursor 0xaf")
+	p.click_hole(0)
+	_check(said[-1] == "tt nothing there" and p.mode == SocketPane.MODE_NONE, "an empty place is refused")
+	remove.pressed.emit()
+	p.click_hole(1)
+	p.box().declined.emit()
+	_check(not p.busy and p.mode == SocketPane.MODE_NONE and sent.size() == 3, "No ends it")
+	remove.pressed.emit()
+	p.click_hole(1)
+	p.box().confirmed.emit()
+	p.tick(400.0)
+	_check(sent[-1] == [4, 5, -1, 1], "Yes sends the removal after its gauge (got %s)" % [sent])
+	p.apply_result(_reply(4, [[1, 0, 0, 0]]))
+	_check(said[-1] == "tt tt item 901 out" and gone == [77], "the reply names the stone, and its skill is given up")
+	# A refusal, and leaving with the cursor on.
+	make.pressed.emit()
+	p.click_hole(0)
+	p.tick(400.0)
+	p.apply_result(AlchemyNet.decode_socket(PackedByteArray([2, 8, 0x0b, 0x6c])))
+	_check(said[-1] == "tt made already" and not p.busy, "a refusal says its line")
+	make.pressed.emit()
+	(_path(root, [4]) as BaseButton).pressed.emit()
+	_check(GameCursor.forced_id == -1 and p.item == null, "leaving the pane gives the cursor back and empties it")
 
 ## The close button, and the menu's open-only item.
 func _check_closing(panels: Control) -> void:

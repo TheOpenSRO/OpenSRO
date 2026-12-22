@@ -218,6 +218,8 @@ type Slot struct {
 	Creator string
 	// Model is the instance's drawn model (round 838; see Instance).
 	Model int64
+	// Sockets are the instance's holes (round 1036; see sockets.go).
+	Sockets Sockets
 	// serial is MemStore's copy of a stack's identity (the SQL store keeps
 	// it in its `serial` column): set when a whole stack moved in with one
 	// (Instance.Serial), handed back by TakeItem.
@@ -257,6 +259,8 @@ type Instance struct {
 	// price stay the item's own. The row is one of the archive's _SWITCHnn
 	// twins of this item's own row (docs/protocol/item_switchers.md).
 	Model int64
+	// Sockets are the item's holes and the stones in them (round 1036).
+	Sockets Sockets
 	// Serial is the stack's identity (round 743; the SQL store's `serial`
 	// column), set only by TakeItem when a WHOLE stack left its slot. A store
 	// that places it as a new row keeps it; zero means a new serial. It is
@@ -308,13 +312,13 @@ const MaxMagParams = 12
 // Instance returns the slot's per-instance fields.
 func (s Slot) Instance() Instance {
 	return Instance{Variance: s.Variance, Durability: s.Durability, OptLevel: s.OptLevel,
-		MagParams: cloneParams(s.MagParams), AdvElixir: s.AdvElixir, Creator: s.Creator, Model: s.Model}
+		MagParams: cloneParams(s.MagParams), AdvElixir: s.AdvElixir, Creator: s.Creator, Model: s.Model, Sockets: s.Sockets}
 }
 
 // Equal reports whether two instances are the same in every field.
 func (i Instance) Equal(o Instance) bool {
 	if i.Variance != o.Variance || i.Durability != o.Durability || i.OptLevel != o.OptLevel ||
-		i.AdvElixir != o.AdvElixir || i.Creator != o.Creator || i.Model != o.Model || len(i.MagParams) != len(o.MagParams) {
+		i.AdvElixir != o.AdvElixir || i.Creator != o.Creator || i.Model != o.Model || i.Sockets != o.Sockets || len(i.MagParams) != len(o.MagParams) {
 		return false
 	}
 	for k := range i.MagParams {
@@ -329,7 +333,7 @@ func (i Instance) Equal(o Instance) bool {
 func (s *Slot) SetInstance(inst Instance) {
 	s.Variance, s.Durability = inst.Variance, inst.Durability
 	s.OptLevel, s.MagParams, s.AdvElixir = inst.OptLevel, cloneParams(inst.MagParams), inst.AdvElixir
-	s.Creator, s.Model = inst.Creator, inst.Model
+	s.Creator, s.Model, s.Sockets = inst.Creator, inst.Model, inst.Sockets
 }
 
 func cloneParams(p []uint64) []uint64 {

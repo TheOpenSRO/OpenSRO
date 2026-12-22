@@ -71,7 +71,7 @@ most four tabs (`x = 16` stepping 56 while `x < 240`, READ) and shows 30 goods p
 
 | # | Store line (talk window) | Tabs (goods, MEASURED on the box's archive) | Shaped after |
 |---|---|---|---|
-| 1 | Purchase 11th Degree Elixirs and Alchemy Stones | Elixir 26 · Magic 19 · Attribute 14 | the grocery's Alchemy tab |
+| 1 | Purchase 11th Degree Elixirs and Alchemy Stones | Elixir 26 · Magic 19 · Attribute 14 · Socket 16 (round 1036) | the grocery's Alchemy tab |
 | 2 | Purchase 11th Degree Alchemy Tablets and Elements | Jade 18 · Ruby 14 · Element 4 | |
 | 3 | Purchase Chinese Seal of Nova Weapons and Accessories | Weapon 5 · Shield 1 · Accessory 3 | STORE_CH_SMITH (Weapon / Shield), the grocery's Accessory |
 | 4 | Purchase European Seal of Nova Weapons and Accessories | Weapon 9 · Shield 1 · Accessory 3 | STORE_EU_SMITH |
@@ -80,7 +80,7 @@ most four tabs (`x = 16` stepping 56 while `x < 240`, READ) and shows 30 goods p
 | 7 | Purchase European Male Seal of Nova Protector | Armor 6 · Protector 6 · Garment 6 | STORE_EU_ARMOR_GROUP1 |
 | 8 | Purchase European Female Seal of Nova Protector | Armor 6 · Protector 6 · Garment 6 | STORE_EU_ARMOR_GROUP2 |
 
-189 goods: 95 alchemy, 94 Seal of Nova (16 weapons and shields, 6 accessories, 72 protector pieces).
+205 goods: 111 alchemy, 94 Seal of Nova (16 weapons and shields, 6 accessories, 72 protector pieces).
 
 **Round 789: the avatar lines (OURS).** The user: "an Avatars tab on the Test Items NPC". The archive
 has **1,381** avatar ids (1,355 of 3/1/13 and 26 of 3/1/14, MEASURED: per gender about 260 hats, 227

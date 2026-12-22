@@ -263,6 +263,7 @@ func payAward(ctx context.Context, d combatDeps, m combat.Monster, a killAward) 
 	// 0x102, goldtime.go), each a share of the award after its multiplier,
 	// added beside the rate term (CGObjPC::vslot_420, 0x4ea6f3..0x4ea93a).
 	goldExp, goldSP := goldTimeAward(a.characterID, exp, sp)
+	goldSP += skillExpGain(a.characterID, sp)
 	// Round 904: the SP's own rate when one is set (OURS), else the EXP's,
 	// the engine's coupling (rates.SPFor).
 	r := settings.Get().Rates

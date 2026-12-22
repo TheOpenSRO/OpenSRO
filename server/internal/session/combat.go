@@ -179,7 +179,7 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 			Gauge: int32(zerk.Gauge(characterID)), Code: RuleErrScoped,
 		}).Encode()})
 	}
-	activated := zerk.Activate(characterID)
+	activated := zerk.ActivateFor(characterID, berserkExtra(characterID))
 	if activated {
 		// Activation spends orbs; the count lives on the character row.
 		if err := chars.SetHwanCount(ctx, characterID, zerk.Charges(characterID)); err != nil {
@@ -2353,7 +2353,7 @@ func grantKill(ctx context.Context, d combatDeps, characterID int64, monster com
 	// only under load, since locally the write always won the race.
 	// Gold is rolled in the real per-level range (levelgold) when the
 	// monster has one, falling back to the disclosed flat reward.
-	gold := rollGold(monster.GoldMin, monster.GoldMax, monster.GoldReward)
+	gold := goldGain(characterID, rollGold(monster.GoldMin, monster.GoldMax, monster.GoldReward))
 	// The server's own DropGoldAmountCoef knob, default 1x and capped at
 	// 100x since round 904 (the engine's 2.5 -- see internal/rates).
 	if g := settings.Get().Rates.Gold; g != 1 {

@@ -38,6 +38,54 @@ const OP_UPPER := 8
 ## Bag index 0 on the wire: the 13 equipment slots come first.
 const FIRST_BAG_SLOT := 13
 
+## The socket pane (round 1036, server session/socket.go): 0x716A's body and
+## 0xB16A's (READ, c:0x822db0..0x8230f0 and 0x872fa0). OURS: the opcodes.
+const OP_SOCKET := 0x0146
+const OP_SOCKET_RESULT := 0x0147
+const SOCKET_CANCEL := 1
+const SOCKET_INSERT := 2
+const SOCKET_MAKE := 3
+const SOCKET_REMOVE := 4
+const SOCKET_OPS := {SOCKET_CANCEL: 9, SOCKET_INSERT: 9, SOCKET_MAKE: 8, SOCKET_REMOVE: 10}
+
+class SocketResult:
+	var ok: bool = false
+	var code: int = 0
+	var cancelled: bool = false
+	var action: int = 0
+	var bag_slot: int = -1
+	var record: ItemInstance = null
+
+static func encode_socket(action: int, bag_slot: int = -1, stone_slot: int = -1, hole: int = 0) -> PackedByteArray:
+	var out := PackedByteArray([action, SOCKET_OPS[action]])
+	if action == SOCKET_CANCEL:
+		return out
+	out.append(bag_slot + FIRST_BAG_SLOT)
+	if action == SOCKET_INSERT:
+		out.append(stone_slot + FIRST_BAG_SLOT)
+	out.append(hole)
+	return out
+
+static func decode_socket(data: PackedByteArray) -> SocketResult:
+	var r := SocketResult.new()
+	if data.size() == 4 and data[0] == 2:
+		r.code = data.decode_u16(2)
+		return r
+	if data.size() < 3 or data[0] != 1:
+		return null
+	r.ok = true
+	r.action = data[1]
+	if r.action == SOCKET_CANCEL:
+		r.cancelled = true
+		return r
+	r.bag_slot = int(data[2]) - FIRST_BAG_SLOT
+	var rec := ItemInstance.read_record(data, 3)
+	if rec[0] == null:
+		return null
+	r.record = rec[0]
+	r.record.slot = r.bag_slot
+	return r
+
 ## The refusal the client treats as a lost stone roll (0x872cd0: the failure
 ## effect and UIIT_MSG_REINFORCERR_FAIL instead of the error line).
 const CODE_ENCHANT_FAILED := 0x5423

@@ -308,8 +308,8 @@ func _set_bar(gauge: TextureProgressBar, label: Label, current: int, maximum: in
 #     same bonus in its composite state (CompositeNet.State.bonus_seconds,
 #     set_hwan_time_bonus), the seconds its own berserk adds to param 60.
 #     "stones" is FUN_006ac0a0: +0x19c of each worn item's
-#     SKILL_ITEM_ETC_SOCKET_STONE_HWAN_E_01..03 socket -- OPEN, 0 here:
-#     OpenSRO has no socket stones.
+#     SKILL_ITEM_ETC_SOCKET_STONE_HWAN_E_01..03 socket (stone_seconds,
+#     which World3D sums from the worn stones' 'hwit'; round 1036).
 #   * The refresh FUN_007b4f40(0) (the count arriving without a start)
 #     leaves both timers, the face and the glow alone: a running drain
 #     goes on and fades orb k on its next step whatever the refresh lit.
@@ -341,9 +341,8 @@ const HWAN_FACE_FADE_SEC := 3.0
 ## READ base of the client's display duration (0x007b4f40: `+ 60.0`, the
 ## double at 0x00d880d8); the header has the whole period.
 const HWAN_DISPLAY_BASE_SEC := 60.0
-## The Hwan socket stones' bonus (FUN_006ac0a0). OPEN: OpenSRO has no
-## socket stones, so it is 0.
-const HWAN_SOCKET_STONE_SEC := 0
+## The worn Hwan socket stones' bonus (FUN_006ac0a0).
+var stone_seconds := 0
 
 var _circles: Array = []   # CIRCLE0..4 (top..bottom)
 var _burns: Array = []     # DECO_HWAN_SLOT0..4, each a TextureRect over an AtlasTexture
@@ -549,7 +548,7 @@ func hwan_time_bonus() -> int:
 ## Timer 2's period in seconds for a display started now: READ, 0x007b4f40,
 ## ROUND((stones + player+0x20f8 + 60.0) * 1000.0 / 5.0) milliseconds.
 func drain_period_seconds() -> float:
-	var ms := roundi((float(HWAN_SOCKET_STONE_SEC) + float(hwan_time_bonus()) + HWAN_DISPLAY_BASE_SEC) * 1000.0 / float(BERSERK_ORBS))
+	var ms := roundi((float(stone_seconds) + float(hwan_time_bonus()) + HWAN_DISPLAY_BASE_SEC) * 1000.0 / float(BERSERK_ORBS))
 	return float(ms) / 1000.0
 
 func drain_period() -> float:

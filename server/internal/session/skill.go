@@ -858,6 +858,11 @@ func useSkillHandler(
 		if !knows && spiritSkillGranted(ctx, characterID, req.SkillID) {
 			knows, spiritGranted = true, true
 		}
+		// Round 1036: so is a socketed stone's skill while its item is worn
+		// (socketSkills).
+		if !knows && socketSkillGranted(ctx, characterID, req.SkillID) {
+			knows, spiritGranted = true, true
+		}
 		if !knows {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "skill not known"}).Encode()})
 		}
@@ -1152,6 +1157,8 @@ func useSkillHandler(
 		if refusal := skillCostRefusal(ctx, chars, mp, characterID, hpCost, mpCost); refusal != "" {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: refusal}).Encode()})
 		}
+		// Round 1036: 'msr' may spare the mana, once the gate has asked for it.
+		mpCost = manaSaved(characterID, mpCost)
 		// The ammunition (round 838, ammo.go): the gate's row 0x20
 		// (0x58e32d), after its HP/MP rows, at the 0x7074 accept (mask 0x37).
 		if refusal := ammoRefusal(ctx, chars, eq, items, characterID, castRow); refusal != "" {

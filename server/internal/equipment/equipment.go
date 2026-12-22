@@ -222,6 +222,8 @@ type Equipped struct {
 	AdvElixir uint8
 	// Model is the drawn model (round 838, inventory.Instance.Model).
 	Model int64
+	// Sockets are the holes (round 1036, inventory.Instance.Sockets).
+	Sockets inventory.Sockets
 	// Quantity is the worn stack's count (round 838): 1 for every piece of
 	// equipment, the whole stack for the ammunition in slot 7. The original
 	// keeps the count on the worn item (CGObjPC::ConsumeAmmo 0x4ec290 reads
@@ -253,7 +255,7 @@ type AmmoStore interface {
 // Instance returns the worn item's per-instance fields.
 func (e Equipped) Instance() inventory.Instance {
 	return inventory.Instance{Variance: e.Variance, Durability: e.Durability, OptLevel: e.OptLevel,
-		MagParams: append([]uint64(nil), e.MagParams...), AdvElixir: e.AdvElixir, Model: e.Model}
+		MagParams: append([]uint64(nil), e.MagParams...), AdvElixir: e.AdvElixir, Model: e.Model, Sockets: e.Sockets}
 }
 
 // EffectivePlus is the plus other players are told the worn item carries:
@@ -276,7 +278,7 @@ type InstanceSetter interface {
 func (e *Equipped) SetInstance(inst inventory.Instance) {
 	e.Variance, e.Durability = inst.Variance, inst.Durability
 	e.OptLevel, e.MagParams, e.AdvElixir = inst.OptLevel, append([]uint64(nil), inst.MagParams...), inst.AdvElixir
-	e.Model = inst.Model
+	e.Model, e.Sockets = inst.Model, inst.Sockets
 }
 
 // Store is anything that can equip, unequip, and list a character's

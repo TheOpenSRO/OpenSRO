@@ -1345,6 +1345,19 @@ func open_alchemy() -> AlchemyWindow:
 			NetClient.alchemy_cancel())
 	window.message.connect(func(text: String) -> void: system_notice.emit(text))
 	window.options = MagicOptionTable.shared
+	# Round 1036: the socket pane.
+	window.sockets.name_of = _item_name
+	window.sockets.icon_of = _item_icon
+	window.sockets.bag_has = _bag_has_alchemy_tool
+	window.sockets.tip = _set_stone_tip
+	window.sockets.requested.connect(func(action: int, bag_slot: int, stone_slot: int, hole: int) -> void:
+		if NetClient.is_connected_to_server():
+			print("HudPanels: socket action %d item %d stone %d hole %d" % [action, bag_slot, stone_slot, hole])
+			NetClient.socket_request(action, bag_slot, stone_slot, hole))
+	window.sockets.cancel_requested.connect(func() -> void:
+		if NetClient.is_connected_to_server():
+			NetClient.socket_request(AlchemyNet.SOCKET_CANCEL))
+	window.sockets.stone_removed.connect(_on_stone_removed)
 	_alchemy = window
 	window.show()
 	window.move_to_front()
@@ -1490,14 +1503,138 @@ func alchemy_item(slot: int) -> Dictionary:
 		"_row": item, "_inst": inst}
 
 ## Offers bag `slot` to the alchemy window (Alt+click or a put-down).
-func _alchemy_offer(slot: int) -> void:
+func _alchemy_offer(slot: int, at: Vector2 = Vector2.INF) -> void:
 	var w := alchemy_window()
 	if w == null:
 		return
 	var it := alchemy_item(slot)
 	if it.is_empty():
 		return
-	w.offer_item(it, _item_icon(int(it["item_id"])))
+	w.offer_item(it, _item_icon(int(it["item_id"])), at)
+
+## Whether the bag holds a 3/3/t3/t4 item (the socket pane's tools).
+func _bag_has_alchemy_tool(t3: int, t4: int) -> bool:
+	for entry in _bag_slots:
+		var id = _first_field(entry, ["item_id", "id"])
+		var t := item_types(int(id)) if id != null else PackedInt32Array()
+		if t.size() >= 4 and t[0] == 3 and t[1] == 3 and t[2] == t3 and t[3] == t4:
+			return true
+	return false
+
+func _on_socket_result(r: AlchemyNet.SocketResult) -> void:
+	var w := alchemy_window()
+	if w != null:
+		w.sockets.apply_result(r)
+	if r.ok and not r.cancelled and NetClient.current_character_name != "":
+		NetClient.list_inventory(NetClient.current_character_name)
+
+# --- Worn stones' skills (round 1036) ---------------------------------------
+
+## A removed stone's skill no other item gives leaves the quick slots (READ,
+## 0x593cb0: the bag is searched for another item with it).
+signal stone_skill_lost(skill_id: int)
+
+func _on_stone_removed(skill_id: int) -> void:
+	var held := alchemy_window()
+	var from := int(held.sockets.item["bag"]) if held != null and held.sockets.item != null else -1
+	for list in [NetClient.last_inventory_instances, NetClient.last_equipment_instances]:
+		for slot in list:
+			var inst := list[slot] as ItemInstance
+			if inst != null and not (list == NetClient.last_inventory_instances and int(slot) == from) \
+					and inst.socket_skills().has(skill_id):
+				return
+	stone_skill_lost.emit(skill_id)
+
+## Whether a worn item's stone gives skill_id: the server keeps such a skill
+## in the character's book while the item is on.
+func is_stone_skill_worn(skill_id: int) -> bool:
+	for slot in NetClient.last_equipment_instances:
+		var inst := NetClient.last_equipment_instances[slot] as ItemInstance
+		if inst != null and inst.socket_skills().has(skill_id):
+			return true
+	return false
+
+## skill id -> its row in the skill index (World3D binds it).
+var skill_row_of: Callable = Callable()
+
+## A stone's help is its skill's (READ, 0x593190). {} clears it.
+func _set_stone_tip(control: Control, h: Dictionary) -> void:
+	set_bubble_tip(control, quickslot_skill_tip_lines.bind(int(h["option"])) if int(h.get("stone", 0)) > 0 else "",
+		SkillTooltipLines.WRAP_WIDTH)
+
+## A key of the skill texts -> its text, "" for none (World3D binds it).
+var skill_text_of: Callable = Callable()
+
+## A right click on a worn item with sockets shows its stones' skills beside
+## it, up to three slots; another click puts them away (READ, 0x682040 case
+## 0x47 -> 0x680cf0 -> 0x680b20). A slot is used and dragged like a learned
+## skill's. OURS: the box sits under the item instead of taking the help
+## bubble's place.
+var _stone_box: Control = null
+
+func toggle_stone_box(icon: Control, slot: int) -> void:
+	var was := int(_stone_box.get_meta("worn_slot")) if is_instance_valid(_stone_box) else -1
+	close_stone_box()
+	var inst := NetClient.last_equipment_instances.get(slot) as ItemInstance
+	if was == slot or inst == null or inst.sockets.is_empty():
+		return
+	var box := Control.new()
+	box.name = "StoneSkills"
+	box.set_meta("worn_slot", slot)
+	box.size = Vector2(4 + 40 * inst.sockets.size(), 44)
+	var n := 0
+	for hole in 3:
+		if not inst.sockets.has(hole):
+			continue
+		var h: Dictionary = inst.sockets[hole]
+		var bg := TextureRect.new()
+		bg.position = Vector2(2 + 40 * n, 2)
+		bg.size = Vector2(40, 40)
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.texture = _builder.load_texture(SPIRIT_BG_DDJ) if _builder != null else null
+		box.add_child(bg)
+		if int(h["stone"]) > 0:
+			box.add_child(_stone_slot(n, h))
+		n += 1
+	add_child(box)
+	var at := icon.get_global_rect()
+	var view := get_viewport_rect().size if is_inside_tree() else Vector2(1024, 768)
+	box.position = Vector2(clampf(at.position.x, 0, view.x - box.size.x),
+		at.end.y + 4 if at.end.y + 4 + box.size.y <= view.y else at.position.y - box.size.y - 4)
+	_stone_box = box
+
+func close_stone_box() -> void:
+	if is_instance_valid(_stone_box):
+		_stone_box.queue_free()
+	_stone_box = null
+
+func _stone_slot(n: int, h: Dictionary) -> TextureRect:
+	var skill_id := int(h["option"])
+	var row: Dictionary = skill_row_of.call(skill_id) if skill_row_of.is_valid() else {}
+	var path: String = skill_icon_of.call(skill_id) if skill_icon_of.is_valid() else ""
+	var c := TextureRect.new()
+	c.name = "StoneSkill%d" % n
+	c.position = Vector2(6 + 40 * n, 6)
+	c.size = Vector2(32, 32)
+	c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	c.texture = _builder.load_texture(path) if _builder != null and path != "" else _item_icon(int(h["stone"]))
+	_set_stone_tip(c, h)
+	c.set_meta("skill_id", skill_id)
+	# A passive works by being worn: nothing to use or drag.
+	if int(row.get("activity", 0)) == 0:
+		return c
+	var code := String(row.get("basic_code", ""))
+	c.gui_input.connect(func(e: InputEvent) -> void:
+		var mb := e as InputEventMouseButton
+		if mb == null or mb.pressed:
+			return
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			print("HudPanels: stone skill %d used from its slot" % skill_id)
+			skill_use_requested.emit(skill_id, code)
+		elif mb.button_index == MOUSE_BUTTON_LEFT and not c.get_global_rect().has_point(mb.global_position):
+			skill_drop_requested.emit(mb.global_position, skill_id, code, c.texture))
+	return c
 
 ## The alchemy reply (round 768): to the window, then the bag again -- the
 ## reply carries the target's record but not the spent elixir, powder or
@@ -7187,7 +7324,11 @@ func item_tip_lines(item_id: int, where: String = "", slot: int = -1,
 	# c:0x67b460) at its plus.
 	if item.is_devil_spirit():
 		ctx["ability_groups"] = ItemTooltipInstance.spirit_groups(avatar_tables(), item_id, int(instance.get("plus", 0)))
-	return ItemTooltipLines.compose(item, ctx)
+	var lines := ItemTooltipLines.compose(item, ctx)
+	var held := _item_instance(where, slot) as ItemInstance
+	if held != null and held.is_equipment:
+		ItemTooltipLines.add_sockets(lines, held.sockets, _item_name, Callable(self, "_tip_text"))
+	return lines
 
 ## Round 789: the grant window (GrantMagicAttributeWindow). 0xB046 {1, 0x20}
 ## shows it and the inventory beside it (READ c:0x888e30 -> 0x79d4a0(1),
@@ -8158,7 +8299,7 @@ func _on_held_dropped(what: Dictionary, at: Vector2) -> void:
 			# to the window under the cursor's vslot 28 -> CNIFAlchemyWnd
 			# 0x59dca0, READ); the bag keeps it.
 			if _over_alchemy(at, on_bag):
-				_alchemy_offer(from)
+				_alchemy_offer(from, at)
 			elif _over_grant_window(at):
 				# Round 789: the grant window takes a bag item (READ
 				# CIFGrantMagicAttributeWnd::vslot_028 c:0x80a320, source kind
@@ -8732,7 +8873,7 @@ var _skill_known: Dictionary = {}
 ## before putting a skill on a quickslot, so no path can shortcut a skill onto
 ## the hotbar that the character does not have (playtest 2026-09-20, item 3).
 func is_skill_known(skill_id: int) -> bool:
-	return _skill_known.has(skill_id)
+	return _skill_known.has(skill_id) or is_stone_skill_worn(skill_id)
 
 ## The mastery-total cap: the sum of a China character's mastery levels may reach
 ## 330, flat, whatever its level. Recovered from the server's Mastery_LevelUp
@@ -8956,6 +9097,8 @@ func _load_skill_catalog_for(race: int) -> void:
 func skill_reach(skill_id: int) -> Dictionary:
 	_load_skill_catalog()
 	var reach: Dictionary = _skill_reach_by_id.get(skill_id, {})
+	if reach.is_empty() and skill_row_of.is_valid():
+		return (skill_row_of.call(skill_id) as Dictionary).get("reach", {})
 	if reach.get("range_keys") != null:
 		var bonus := SkillDataReader.range_bonus(reach["range_keys"], _skill_range_passives, _skill_known)
 		return reach.merged({"range_bonus": bonus})
@@ -9472,7 +9615,7 @@ func _missing_prerequisites(s: SkillDataReader.BaseSkill, level: int) -> Array:
 func skill_icon_path(skill_id: int) -> String:
 	var bs := _board_skill_with_level_id(skill_id)
 	if bs == null or bs.icon_path == "":
-		return ""
+		return skill_icon_of.call(skill_id) if skill_icon_of.is_valid() else ""
 	return bs.icon_path if bs.icon_path.to_lower().begins_with("icon\\") else "icon\\" + bs.icon_path
 
 ## Every level's id of the skill whose per-level id is `skill_id` (index i =
@@ -9576,7 +9719,15 @@ func skill_tip_lines(s: SkillDataReader.BaseSkill, learned: int, in_window: bool
 func quickslot_skill_tip_lines(skill_id: int) -> Array:
 	var bs := _board_skill_with_level_id(skill_id)
 	if bs == null:
-		return []
+		# Round 1036: a socket stone's skill, from its own row.
+		var row: Dictionary = skill_row_of.call(skill_id) if skill_row_of.is_valid() else {}
+		if not row.has("reach"):
+			return []
+		var text := func(key: String) -> String: return skill_text_of.call(String(row.get(key, ""))) if skill_text_of.is_valid() else ""
+		var lines: Array = [{"text": "%s %s %d" % [text.call("name_code"), _tip_text("UIIT_STT_LEVEL_LV", "Lv"), int(row.get("level", 0))],
+			"color": ItemTooltipLines.WHITE, "bold": true, "icon": true}]
+		lines.append_array(SkillTooltipLines.rows_of(row, text.call("desc_code"), _tip_text))
+		return lines
 	return skill_tip_lines(bs, bs.level_ids.find(skill_id) + 1, false)
 
 ## Learn (or level up) a skill: sent from the practice box's Confirm (round
@@ -9871,6 +10022,10 @@ func _fill_equipment_slots(items: Array) -> void:
 						end_use_on("a worn target clicked")
 						_use_on_confirm(src, int(icon.get_meta("worn_slot")), true)
 						return
+					if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT \
+							and not (ev as InputEventMouseButton).pressed and icon.texture != null and icon.has_meta("worn_slot"):
+						toggle_stone_box(icon, int(icon.get_meta("worn_slot")))
+						return
 					if _is_pick_click_on(ev, icon) and icon.texture != null and icon.has_meta("worn_slot"):
 						pick_up_icon({"kind": "worn", "slot": int(icon.get_meta("worn_slot")),
 							"item_id": int(icon.get_meta("worn_item_id", 0)), "icon": icon.texture},
@@ -9938,6 +10093,8 @@ func connect_net() -> void:
 	# client.
 	NetClient.inventory_list_result.connect(_on_inventory_list_result)
 	NetClient.alchemy_result.connect(_on_alchemy_result)
+	NetClient.socket_result.connect(_on_socket_result)
+	NetClient.equipment_result.connect(func(_items: Array, _error: String) -> void: close_stone_box())
 	# A drag's outcome comes back as the whole bag (see _drop_bag_item).
 	NetClient.inventory_move_result.connect(_on_inventory_move_result)
 	# Round 789: the avatar inventory, its moves and the grant.

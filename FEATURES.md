@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.793** and changes on `dev`, updated 2026-12-22.
+Client **v0.1.794** and changes on `dev`, updated 2026-12-22.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -14,7 +14,7 @@ Client **v0.1.793** and changes on `dev`, updated 2026-12-22.
 | [Monsters](#monsters) | 16 | 1 |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
-| [Items](#items) | 21 | 3 |  | 1 | 25 |
+| [Items](#items) | 22 | 3 |  |  | 25 |
 | [Economy](#economy) | 9 |  |  | 1 | 10 |
 | [Social](#social) | 22 | 1 |  |  | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
@@ -28,7 +28,7 @@ Client **v0.1.793** and changes on `dev`, updated 2026-12-22.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 235 | 18 | 1 | 13 | 267 |
+| **All** | 236 | 18 | 1 | 12 | 267 |
 
 ## Biggest gaps
 
@@ -196,9 +196,9 @@ Equip, enhance and customize your gear.
 | Durability and broken items | ✅ Supported | Broken gear loses its bonuses until repaired. |
 | Alchemy +N (elixirs) | ✅ Supported | Enhance gear with elixirs and lucky powder. Failed attempts can destroy it. |
 | Equipment wear toggle | ✅ Supported | Wear is on by default. Servers can disable combat wear and new reinforcement penalties. |
-| Alchemy window | 🟡 Partial | Use regular elixirs, advanced elixirs and stones. Sockets and some tabs are incomplete. |
+| Alchemy window | 🟡 Partial | Use regular elixirs, advanced elixirs and stones. Some tabs are incomplete. |
 | Magic options (blues) | ✅ Supported | Find equipment with blue bonuses and see them in the tooltip. |
-| Sockets | ❌ Not yet | No socket system yet |
+| Sockets | ✅ Supported | Make sockets in 11th degree weapons and chest armor, set stones in them and take them out. Worn stones give passive bonuses or skills to use. |
 | Seal of Star/Moon/Sun/Nova items | ✅ Supported | Equip sealed gear and spot it by the spinning star on its icon. |
 | Seal effects | ✅ Supported | Star, Moon, Sun and Nova gear each have a distinct effect. |
 | Plus glows | ✅ Supported | Weapons and shields glow at +3 and +5 through +14, with sparkles at +8. Armor stays unlit. |

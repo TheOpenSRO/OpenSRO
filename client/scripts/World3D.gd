@@ -3136,6 +3136,13 @@ func _try_initialize_pk2_ui() -> void:
 		if icon == "":
 			return ""
 		return icon if icon.to_lower().begins_with("icon\\") else "icon\\" + icon
+	# Round 1036: the worn socket stones' skills.
+	_hud_panels.skill_row_of = func(skill_id: int) -> Dictionary:
+		return _hud_buff_board.catalog.info(skill_id) if _hud_buff_board != null and _hud_buff_board.catalog != null else {}
+	_hud_panels.skill_text_of = func(key: String) -> String:
+		return _hud_buff_board.catalog.text_of(key) if _hud_buff_board != null and _hud_buff_board.catalog != null else ""
+	_hud_panels.stone_skill_lost.connect(func(skill_id: int) -> void:
+		_apply_skill_rebind(HotbarStore.rebind_for_skill(_quickslot_skills, skill_id, false, [skill_id], _skill_basic_code(skill_id))))
 	_hud_panels.spirit_skill_use_requested.connect(func(skill_id: int) -> void:
 		var left := _skill_cooldown_left(skill_id)
 		if left > 0:
@@ -18326,8 +18333,10 @@ func _tick_skill_cooldowns(delta: float) -> void:
 	# 785): the re-use gate, the cursor cast and the tele reach read it, and
 	# until now only the buff board or the target window finished it -- a
 	# Teleport cast before either had needed it was refused as "not known".
-	if _hud_buff_board != null and _hud_buff_board.catalog != null and not _hud_buff_board.catalog.is_ready():
-		_hud_buff_board.catalog.poll()
+	if not _skill_index_seen and _hud_buff_board != null and _hud_buff_board.catalog != null \
+			and (_hud_buff_board.catalog.is_ready() or _hud_buff_board.catalog.poll()):
+		_skill_index_seen = true
+		_on_skill_index_ready()
 	_skill_cooldown_carry += maxf(delta, 0.0) * 1000.0
 	var ms := int(_skill_cooldown_carry)
 	_skill_cooldown_carry -= float(ms)
@@ -21453,6 +21462,18 @@ func _qa_input_step() -> void:
 				MOUSE_BUTTON_RIGHT if kind == "rclick" else MOUSE_BUTTON_LEFT, false)
 			var hov := get_viewport().gui_get_hovered_control()
 			_qa_input_report = "%s (hovered %s)" % [action, hov.get_path() if hov != null else "nothing"]
+		"drag", "hover":
+			# Round 1036: hover:<x>,<y> rests the mouse there; drag:<x>,<y>,
+			# <x2>,<y2> presses at the first point and lets go at the second.
+			var dp := arg.split_floats(",")
+			var rest := InputEventMouseMotion.new()
+			rest.position = Vector2(dp[0], dp[1])
+			rest.global_position = rest.position
+			if kind == "hover":
+				get_viewport().push_input(rest, false)
+			else:
+				_qa_push_mouse(Vector2(dp[0], dp[1]), MOUSE_BUTTON_LEFT, true, false)
+				_qa_push_mouse(Vector2(dp[2], dp[3]), MOUSE_BUTTON_LEFT, false, false)
 		"node":
 			var node := _qa_find_visible(ui_control, arg)
 			# Round 854: the developer panel sits on $UI beside UI/Control.
@@ -41583,6 +41604,32 @@ func _on_inventory_list_result(slots: Array, error: String) -> void:
 	# can press it and use the wrong thing.
 	_resync_quickslot_items(slots)
 
+## Round 1036: what waited for the skill index -- the worn stones' seconds,
+## and the icons of the stones' skills on the restored quick slots.
+var _skill_index_seen := false
+
+func _on_skill_index_ready() -> void:
+	_sum_stone_seconds()
+	if _hud_underbar == null or _hud_panels == null or _ui_builder == null:
+		return
+	for slot in _quickslot_skills:
+		var id := int(_quickslot_skills[slot]["id"])
+		if _hud_buff_board.catalog.info(id).has("reach"):
+			_hud_underbar.set_slot_item(int(slot), _ui_builder.load_texture(_hud_panels.skill_icon_path(id)))
+	_refresh_quickslot_seals()
+
+## The seconds the worn stones add to the berserk's display (round 1036).
+func _sum_stone_seconds() -> void:
+	if _hud_player_info == null or _hud_buff_board == null or _hud_buff_board.catalog == null:
+		return
+	var sum := 0
+	for slot in NetClient.last_equipment_instances:
+		var inst := NetClient.last_equipment_instances[slot] as ItemInstance
+		if inst != null:
+			for id in inst.socket_skills():
+				sum += int(_hud_buff_board.catalog.info(id).get("hwit", 0))
+	_hud_player_info.stone_seconds = sum
+
 func _on_equipment_result(items: Array, error: String) -> void:
 	# Round 829: the bar's items follow what is worn (after HudPanels has
 	# stored the list: deferred), and the worn-out figure redraws (0x778b20).
@@ -41590,6 +41637,7 @@ func _on_equipment_result(items: Array, error: String) -> void:
 	# (round 830), so nothing is cleared on it.
 	call_deferred("_resync_quickslot_items", _inventory_slots, false)
 	call_deferred("_refresh_equip_state")
+	call_deferred("_sum_stone_seconds")
 	if error != "":
 		print("World3D: equipment refused: %s" % error)
 		# Round 800: a job suit's refusal names the client's own message

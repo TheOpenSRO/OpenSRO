@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_cos_scroll_tests()
 	_sml2_tests()
 	_type_name_tests()
+	_socket_tests()
 	await process_frame
 	_bubble_tests()
 	await _overflow_tests()
@@ -537,3 +538,23 @@ func _bar_tests() -> void:
 	button.free()
 	p.free()
 	w.free()
+
+## Round 1036: the holes come after everything else.
+func _socket_tests() -> void:
+	var t := func(k: String, _f: String) -> String:
+		return {"UIIT_STT_SOCKET_EMPTY_SLOT": "tt empty", "UIIT_STT_LEVEL_LV": "ttL", "UIIT_STT_SOCKET_HELP_TIP": "tt help"}.get(k, k)
+	var lines: Array = []
+	ItemTooltipLines.add_sockets(lines, {}, Callable(), t)
+	_check(lines.is_empty(), "an item with no made hole says nothing of sockets")
+	ItemTooltipLines.add_sockets(lines, {2: {"option": 7, "level": 3, "stone": 55}, 0: {"option": 0, "level": 0, "stone": 0}},
+		func(id: int) -> String: return "tt stone %d" % id, t)
+	var text := []
+	for l in lines:
+		text.append(l["text"])
+	_check(text == ["", "tt empty", "tt stone 55 ttL3", "", "tt help"], "the holes in order, then the help line (got %s)" % [text])
+	var row := {"activity": 1, "reuse": 300000, "effect_words": PackedInt64Array()}
+	var tip := SkillTooltipLines.rows_of(row, "tt about", func(_k: String, f: String) -> String: return f)
+	var said := []
+	for l in tip:
+		said.append(l["text"])
+	_check(said.has("Active") and said.has("tt about") and said.size() > 4, "a stone's skill: its kind, its text and its re-use time (got %s)" % [said])

@@ -45,6 +45,7 @@ func (s *alcScript) Intn(n int) int {
 
 type alchemyFixture struct {
 	items  *refdata.MemStore
+	chars  character.Store
 	t      *testing.T
 	ctx    context.Context
 	inv    inventory.Store
@@ -76,7 +77,7 @@ func newAlchemyFixture(t *testing.T, opts *magicopt.Table) *alchemyFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.charID = c.ID
+	f.charID, f.chars = c.ID, chars
 	items := refdata.NewMemStore()
 	f.items = items
 	if err := items.ImportItems(f.ctx, []refdata.Item{
@@ -117,7 +118,7 @@ func newAlchemyFixture(t *testing.T, opts *magicopt.Table) *alchemyFixture {
 		return sess.Send(&proto.Packet{Opcode: opAlcEnter})
 	}
 	handle := gateway.Chain(LoginHandler(accounts), enter,
-		AlchemyHandler(AlchemyDeps{Hub: hub, Inv: f.inv, Items: items, Options: opts}))
+		AlchemyHandler(AlchemyDeps{Hub: hub, Inv: f.inv, Items: items, Options: opts, Skills: items}))
 	addr, cleanup := startTestServer(t, handle)
 	t.Cleanup(cleanup)
 	conn := dialTestServer(t, addr)

@@ -194,8 +194,22 @@ func alchemyOpName(op int) string {
 	return fmt.Sprintf("op_%d", op)
 }
 
+// socketOpName is alchemyOpName for the socket pane's channel, where 8 is
+// not the advanced elixir (round 1036).
+func socketOpName(op int) string {
+	switch op {
+	case AlchemyOpSocketMake:
+		return "socket_make"
+	case AlchemyOpSocketInsert:
+		return "socket_stone"
+	case AlchemyOpSocketRemove:
+		return "socket_remove"
+	}
+	return alchemyOpName(op)
+}
+
 // refuseScopedAlchemy is an alchemy start's test.
-func refuseScopedAlchemy(ctx context.Context, sess *gateway.Session, me world.Entity, op int) bool {
+func refuseScopedAlchemy(ctx context.Context, sess *gateway.Session, me world.Entity, op string) bool {
 	if scopedRulesNow() == nil {
 		return false
 	}
@@ -203,6 +217,6 @@ func refuseScopedAlchemy(ctx context.Context, sess *gateway.Session, me world.En
 	if !ok {
 		return false
 	}
-	refuseScoped(sess, me, m, settings.RuleActionAlchemy, alchemyOpName(op), 0, "", ScopedAlchemyLine)
+	refuseScoped(sess, me, m, settings.RuleActionAlchemy, op, 0, "", ScopedAlchemyLine)
 	return true
 }

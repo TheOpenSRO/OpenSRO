@@ -15,7 +15,8 @@ in [stat_tags.md](stat_tags.md).
 Three classes implement slot 3. Two are real — `CAlchemyMagicOptionOP` (an item's own
 options) and `CSetMagicOptionOP` (set bonuses). The third, `CSocketOptionOP`, is a **stub**
 that logs `## Illegal ## CSocketOptionOP::SetParamKeeperForMagicOpt Entered!` and asserts, so
-socket options do not travel this path in this build.
+socket options do not travel this path in this build. A socket stone works as a skill the worn item
+gives instead (round 1036, [alchemy.md](alchemy.md)).
 
 ## The on-item layout, and the one constant it states
 

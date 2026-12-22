@@ -63,6 +63,14 @@ const (
 	// ParamIgnoreDefence is p188 ('msid', 'mdia'): the chance a player's
 	// blow skips a monster's defence (round 838).
 	ParamIgnoreDefence = 188
+	// The socket stones' five (round 1036): each written by one run of
+	// ApplySkillParamsToChar and read at one or two places (READ;
+	// docs/protocol/skill_params.md).
+	ParamGoldGain     = 182 // gdr: % more gold from a kill (0x4c40ea)
+	ParamSkillExpGain = 194 // spi: % more skill experience, at most 100 (0x4ea756)
+	ParamBerserkTime  = 195 // hwit: seconds more berserk (0x515c68)
+	ParamManaSave     = 196 // msr value 0: % chance a cast saves mana
+	ParamManaSavePct  = 197 // msr value 1: % of the cost saved then
 )
 
 // typeSelect is the 2x2 selector (0x410bb0 / 0x410c20, READ): a mask's
@@ -230,6 +238,19 @@ func StatContributions(r skillparam.Runs, actionKind, activity int) []Contributi
 	// (ApplySkillParamsToChar 0x596747, READ; session's ignoreDefenceRoll).
 	if v, ok := r.Values("msid"); ok {
 		add(ParamIgnoreDefence, base, val(v, 0))
+	}
+	if v, ok := r.Values("gdr"); ok { // 0x596344
+		add(ParamGoldGain, base, val(v, 0))
+	}
+	if v, ok := r.Values("spi"); ok { // 0x5967f9
+		add(ParamSkillExpGain, base, val(v, 0))
+	}
+	if v, ok := r.Values("hwit"); ok { // 0x596826
+		add(ParamBerserkTime, base, val(v, 0))
+	}
+	if v, ok := r.Values("msr"); ok { // 0x596859
+		add(ParamManaSave, base, val(v, 0))
+		add(ParamManaSavePct, base, val(v, 1))
 	}
 	if v, ok := r.Values("dcri"); ok {
 		add(ParamEvadeCrit, base, val(v, 0))

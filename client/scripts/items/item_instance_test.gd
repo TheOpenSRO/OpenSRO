@@ -76,6 +76,17 @@ func _test_record() -> void:
 	var bad := PackedByteArray(RECORD)
 	bad[21] = 13
 	_check(ItemInstance.read_record(bad, 0)[0] == null, "MagParamNum 13 is refused, as the client asserts")
+	# Round 1036: the sockets, and the two requests' bytes.
+	var worn := ItemInstance.new()
+	worn.ref_item_id = 900
+	worn.sockets = {0: {"option": 0, "level": 0, "stone": 0}, 2: {"option": 31240, "level": 3, "stone": 26600}}
+	var back := ItemInstance.read_record(worn.encode_record(), 0)[0] as ItemInstance
+	_check(back != null and back.sockets == worn.sockets and back.socket_skills() == PackedInt32Array([31240]), "sockets survive the record, and give their stones' skills")
+	_check(AlchemyNet.encode_socket(AlchemyNet.SOCKET_INSERT, 0, 4, 2) == PackedByteArray([2, 9, 13, 17, 2])
+		and AlchemyNet.encode_socket(AlchemyNet.SOCKET_MAKE, 1, -1, 1) == PackedByteArray([3, 8, 14, 1])
+		and AlchemyNet.encode_socket(AlchemyNet.SOCKET_REMOVE, 1, -1, 0) == PackedByteArray([4, 10, 14, 0])
+		and AlchemyNet.encode_socket(AlchemyNet.SOCKET_CANCEL) == PackedByteArray([1, 9]), "the socket requests' bodies")
+	_check(AlchemyNet.decode_socket(PackedByteArray([1, 3, 13])) == null and AlchemyNet.decode_socket(PackedByteArray()) == null, "a short reply is dropped")
 	var cut_ok := true
 	for n in RECORD.size():
 		if ItemInstance.read_record(PackedByteArray(RECORD).slice(0, n), 0)[0] != null:
