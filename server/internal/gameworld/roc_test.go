@@ -20,7 +20,10 @@ func (s *rocStub) Spawn(st ActorStep) (int64, bool) {
 }
 func (s *rocStub) Alive(id int64) bool { return s.alive[id] != "" }
 func (s *rocStub) Notice(p []byte)     { s.did = append(s.did, fmt.Sprintf("% x", p[:3])) }
-func (s *rocStub) CloseGate()          { s.did = append(s.did, "gate") }
+func (s *rocStub) Scene(script string, length time.Duration) {
+	s.did = append(s.did, fmt.Sprint(script, " ", length))
+}
+func (s *rocStub) CloseGate() { s.did = append(s.did, "gate") }
 func (s *rocStub) Frenzy(_ int64, n int) {
 	s.did = append(s.did, fmt.Sprint("frenzy ", n))
 }
@@ -81,7 +84,7 @@ func (r *rocRun) toRoc() {
 		delete(r.s.alive, id)
 	}
 	r.pass(time.Second, "16 0c 1e")
-	r.pass(RocWait, "gate")
+	r.pass(RocWait, "gate", "roc_entrance 42s")
 	r.pass(RocScene)
 	if r.f.Stage() != RocStageRoc || r.s.count(RocCode) != 1 {
 		r.Fatalf("stage %s, want Roc", r.f.Stage())
@@ -105,7 +108,7 @@ func TestRocFightToHisDeath(t *testing.T) {
 	if r.s.count(RocCode) != 0 {
 		t.Fatal("Roc came early")
 	}
-	r.pass(RocScene + time.Second)
+	r.pass(RocScene+time.Second, "roc_entrance 42s")
 	if r.s.count(RocCode) != 1 {
 		t.Fatal("no Roc")
 	}
@@ -166,7 +169,7 @@ func TestRocFightUnreportedStones(t *testing.T) {
 	r.pass(rocStoneGrace)
 	r.pass(time.Second, "16 0c 1e")
 	r.f.Skip(RocWait)
-	r.pass(time.Second, "gate")
+	r.pass(time.Second, "gate", "roc_entrance 42s")
 	if r.f.Stage() != RocStageScene {
 		t.Fatalf("stage %s", r.f.Stage())
 	}

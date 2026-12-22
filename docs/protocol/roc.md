@@ -34,7 +34,8 @@ party members within 1,000 units, and that mission is left out.
    (`MOB_RM_TAHOMET_ROC`), the others a Wingtribe Knight.
 2. If any of it still stands after 60 minutes, everyone is sent out.
 3. When all are dead, ten minutes pass. Then the gate closes, if it was still open, and Roc's arrival takes
-   42 seconds. The original plays a camera scene there (0x3CA2, `roc_entrance`). OPEN: it is not played yet.
+   42 seconds. Everyone on the summit is shown the scene `roc_entrance` and cannot be hurt
+   while it runs ([scenes.md](scenes.md)).
 4. Roc (`MOB_RM_ROC`) appears. Every five minutes his four spirits are filled up to three at once.
 5. After 60 minutes he falls into a frenzy (`MSKILL_RM_ROC_ATTACK10`): 10 % more damage dealt and more
    defence, and 10 % again every ten minutes, six times at most (the limit is INFERRED).
@@ -58,4 +59,4 @@ The opening and closing go to the whole server, the rest to the summit.
 
 ## GM
 
-`/instance roc open | close | status | skip <duration>`. `skip` moves the fight's clock on.
+`/instance roc open | close | status | scene | skip <duration>`. `scene` plays his arrival, `skip` moves the fight's clock on.
