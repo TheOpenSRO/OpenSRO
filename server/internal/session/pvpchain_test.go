@@ -20,6 +20,7 @@ func chainFighters(t *testing.T, rows ...*refdata.Skill) *friendWorld {
 	t.Helper()
 	forgetR786Passives(t)
 	w := startFriendWorld(t, rows...)
+	w.waitForPair(t) // a cast reaches only a client that holds the caster's body
 	ctx := context.Background()
 	for _, id := range []int64{w.aria.id, w.bram.id} {
 		if err := w.chars.SetLeveling(ctx, id, 70, 0, 0, 120, 120); err != nil {
