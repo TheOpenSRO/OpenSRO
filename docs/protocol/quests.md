@@ -192,8 +192,8 @@ when it has quest business with the character.
 - **Kill credit goes to the killer** (`announceKill`); whether party members
   share it is OPEN. READ (round 819): a quest's kill event runs only past its party check
   (`s:0x9210a0` calls slot 0x168 before any kill or gather mission), so a party-only quest's
-  kills count only in a party sharing EXP and items, and a divide-4 quest's never
-  (QNO_RM_MEETROC_6: unplayable in retail too).
+  kills count only in a party sharing EXP and items, and a divide-4 quest's never. The one such
+  quest, QNO_RM_MEETROC_6, counts here for the whole party (OURS, round 1033: [roc.md](roc.md)).
 - **Gather drops** go straight into the bag at the mission's rate; a full bag
   neither drops nor counts. The drop is given first, and the mission is stepped
   against the log as it is then (`quest.KillCredits` / `quest.Credit`, round 785

@@ -49,6 +49,7 @@ const SNAKE_GATE := "STORE_TQ_SNAKEGATE"
 const TL_FROM := 1
 const TL_TO := 2
 const TL_FEE := 3
+const TL_RULES := 7
 
 ## teleportbuilding.txt, in the _RefObjCommon prefix's layout
 ## (docs/protocol/refobj_binary_format.md): id, codename, the name string id
@@ -94,6 +95,8 @@ class Link:
 	var from_id: int
 	var to_id: int
 	var fee: int
+	## The lowest level of the link's level rule (type 1), 0 without one.
+	var level_min: int
 
 ## One gate structure: a teleportbuilding row. x/y/z are region-local in
 ## region (region_x, region_y); `region` < 0 is a dungeon's.
@@ -169,6 +172,10 @@ func parse(data: PackedByteArray, links: PackedByteArray, buildings: PackedByteA
 		l.from_id = int(cols[TL_FROM].strip_edges())
 		l.to_id = _int_at(cols, TL_TO)
 		l.fee = _int_at(cols, TL_FEE)
+		# Five {type, data, data} rules from column 7 on (teleport_network.md).
+		for i in range(TL_RULES, mini(TL_RULES + 15, cols.size() - 2), 3):
+			if _int_at(cols, i) == 1:
+				l.level_min = _int_at(cols, i + 1)
 		if not _links_by_from.has(l.from_id):
 			_links_by_from[l.from_id] = []
 		_links_by_from[l.from_id].append(l)

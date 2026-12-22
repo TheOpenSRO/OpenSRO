@@ -80,6 +80,9 @@ func instanceCommand(ctx context.Context, sess *gateway.Session, line string) (g
 	case "qinshi":
 		// Round 1025: the Qin-Shi Tomb's event (qinshi_event.go).
 		return qinShiCommand(ctx, f[2:], time.Now()), true
+	case "roc":
+		// Round 1033: Legendary Roc's summit (roc.go).
+		return rocCommand(ctx, f[2:], time.Now()), true
 	case "leave":
 		if cur == nil {
 			return gm.Result{Refused: true, Text: "not in an instance"}, true

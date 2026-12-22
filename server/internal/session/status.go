@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/ai"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
@@ -739,10 +740,13 @@ func (s *statusRuntime) parryAfterShock(id int64, rate float64) float64 {
 func (s *statusRuntime) monsterDealtFactor(id int64) float64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Round 1033: the damage percent on its own book (Roc's frenzy writes the
+	// four damage params alike, so one stands for them).
+	f := 1 + monsterBooks.ParamTotals(id)[buff.ParamDamagePhysA].Flat/100
 	if h := s.mobs[id]; h != nil {
-		return h.DealtFactor()
+		f *= h.DealtFactor()
 	}
-	return 1
+	return f
 }
 
 // Skip a tracker sweep for defenders that never rolled recovery.

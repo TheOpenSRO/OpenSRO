@@ -1005,6 +1005,10 @@ func main() {
 		"whether the Job Temple's rooms open at their hours (round 1029: Selkis and Neith 11:00 and 16:00, Anubis and "+
 			"Isis 13:00 and 19:00, Haroeris 15:00 and 20:00, in the server's time zone): on or off. The hall is open "+
 			"either way. Needs -gameworld-dir.")
+	rocTimes := flag.String("roc-times", envOr("OPENSRO_ROC_TIMES", "mon 15:30"),
+		"when the gate to Legendary Roc's summit opens, in the server's time zone, comma separated (round 1033): "+
+			"\"mon 15:30\" each Monday, \"20:30\" every day. It stays open for ten minutes. \"off\" opens none; a GM's "+
+			"/instance roc open does at any hour. Needs -gameworld-dir.")
 	npcsCSV := flag.String("npcs-csv", os.Getenv("OPENSRO_NPCS_CSV"),
 		"path to the NPC reference rows (from cmd/export-refdata -mode npcs on a client's own characterdata "+
 			"parts and refshopgroup.txt; round 708): the code names the NPC spawn record's interaction list "+
@@ -2847,6 +2851,14 @@ func main() {
 		} else if strings.EqualFold(*templeRooms, "on") {
 			go session.RunJobTemple(ctx)
 		}
+	}
+	// Round 1033: Legendary Roc (session/roc.go).
+	if times, err := session.ParseRocTimes(*rocTimes); err != nil {
+		logger.Error("-roc-times", "err", err)
+		os.Exit(1)
+	} else if *gameWorldDir != "" && wc == nil {
+		logger.Info("roc scheduled", "times", *rocTimes, "zone", time.Local.String())
+		go session.RunRoc(ctx, times, logger)
 	}
 	// Round 869 lane W3: which hole item names each Forgotten World (the GM
 	// gate's record, session/fgw_gm.go).

@@ -70,7 +70,8 @@ func fgwAssignedDrops(m combat.Monster) []LootDrop {
 // fgwPillarDied runs a dead pillar's summon (the package note's step 2):
 // the minions cmd/server's PillarSummon spawns, pushed to the players around.
 func fgwPillarDied(hub *world.Hub, m combat.Monster) {
-	if !gameworld.IsPillar(m.CodeName) {
+	stone := gameworld.IsSealStone(m.CodeName) // round 1033: Roc's stones break the same way
+	if !gameworld.IsPillar(m.CodeName) && !stone {
 		return
 	}
 	d := gameWorldDeps()
@@ -82,8 +83,11 @@ func fgwPillarDied(hub *world.Hub, m combat.Monster) {
 	for _, id := range ids {
 		BroadcastMonsterSpawned(hub, w.Monsters, id)
 	}
+	if stone {
+		sealStoneBroke(w, m.ID, ids)
+	}
 	if d.Logger != nil {
-		d.Logger.Info("dimension pillar died: its summon", "pillar", m.CodeName, "world", w.ID.String(), "spawned", len(ids))
+		d.Logger.Info("pillar died: its summon", "pillar", m.CodeName, "world", w.ID.String(), "spawned", len(ids))
 	}
 }
 

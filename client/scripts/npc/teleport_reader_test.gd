@@ -122,6 +122,8 @@ func _init() -> void:
 		"with the BOM, teleportlink row 1 (1 -> 2) is read, and the links leave in file order, the service-0 row dropped (got %s)" % [to_ids])
 	var fees: Array = from_ch.map(func(l): return l.fee)
 	_check(fees == [5000, 40000, 5000], "each link's fee is column 3 (got %s)" % [fees])
+	var mins: Array = from_ch.map(func(l): return l.level_min)
+	_check(mins == [0, 0, 1], "each link's lowest level is its type-1 rule's first word (got %s)" % [mins])
 	_check((reader.call("links_from", 2) as Array).size() == 1, "GATE_WC has its own link")
 	_check((reader.call("links_from", 8) as Array).is_empty(), "GATE_TD has no outgoing link")
 	var here: Array = reader.call("buildings_in_region", 97, 168)

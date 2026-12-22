@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"math/rand"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -727,7 +729,10 @@ func heldQuests(l quest.Log) int {
 // type byte shares both EXP and items (bits 1 and 2); any other never.
 func (rt *questRuntime) divideOK(characterID int64, q *quest.Quest) bool {
 	switch q.DivideType {
-	case 0, 5:
+	case 0, 5, 4:
+		// 4 counts nothing in the original (READ round 819), so the one quest
+		// that has it, the key to Roc's summit, could not be finished. OURS
+		// (round 1033): it counts, for the whole party (questOnKill).
 		return true
 	case 1:
 		if rt.deps.Parties == nil {
@@ -1121,6 +1126,48 @@ func questOnKill(ctx context.Context, sess *gateway.Session, characterID int64, 
 	if rt == nil || monster.CodeName == "" {
 		return
 	}
+	rt.creditKill(ctx, sess, characterID, monster, false)
+	if rt.deps.Parties == nil || !rt.partyKill(monster.CodeName) {
+		return
+	}
+	p, in := rt.deps.Parties.Get(characterID)
+	hub := sessionHub(sess)
+	if !in || p == nil || hub == nil {
+		return
+	}
+	for _, m := range p.Members {
+		if m.CharacterID == characterID {
+			continue
+		}
+		e, ok := hub.EntityByCharacterID(m.CharacterID)
+		if !ok || e.Zone != monster.Zone || e.Session == nil ||
+			math.Hypot(e.Pos.X-monster.X, e.Pos.Z-monster.Z) > partyArmRange {
+			continue
+		}
+		rt.creditKill(ctx, e.Session, m.CharacterID, monster, true)
+	}
+}
+
+// partyKill reports a monster some quest counts for the whole party.
+func (rt *questRuntime) partyKill(code string) bool {
+	for _, q := range rt.cat.ByID {
+		if q.DivideType != 4 {
+			continue
+		}
+		for _, m := range q.Missions {
+			for _, t := range m.Targets {
+				if strings.EqualFold(t, code) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// creditKill is questOnKill for one character; shared keeps only the quests
+// that count for the whole party.
+func (rt *questRuntime) creditKill(ctx context.Context, sess *gateway.Session, characterID int64, monster combat.Monster, shared bool) {
 	ql, err := rt.logOf(ctx, characterID)
 	if err != nil {
 		return
@@ -1131,7 +1178,7 @@ func questOnKill(ctx context.Context, sess *gateway.Session, characterID int64, 
 	// 819): a party-only quest out of a sharing party counts nothing.
 	kept := credits[:0]
 	for _, k := range credits {
-		if rt.divideOK(characterID, k.Quest) {
+		if rt.divideOK(characterID, k.Quest) && (!shared || k.Quest.DivideType == 4) {
 			kept = append(kept, k)
 		}
 	}
