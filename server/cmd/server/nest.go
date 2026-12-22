@@ -55,16 +55,12 @@ type hatchData struct {
 	maxHP, defense, attack int
 	gold                   int64
 	homeX, homeZ           float64
-	// homeY is the hatch height: 0 in the field (the client stands a monster
-	// on its ground), the npcpos row's or nest's own y in a dungeon (round
-	// 773), whose floors stack, so a y of 0 would name another floor.
+	// homeY selects the nest's floor. Dungeons keep the authored height.
+	// A field nest with mesh coverage starts on the resolved surface,
+	// even when its spawn radius is zero.
 	homeY float64
-	// footing (round 879) is an instance's field nest: a hatch is walked
-	// from the nest's point at homeY on the navigation mesh -- a wall in
-	// between fails it, as the original's line test does -- and stands on
-	// the surface the walk ends on, a height the monster carries
-	// (session.HatchFooting; combat.Monster.HasHeight). fails counts its
-	// failures in a row (hatchFailLimit).
+	// footing walks each offset from home, rejecting walls and carrying
+	// the resulting height to the client. fails counts consecutive misses.
 	footing           bool
 	fails             int
 	tactics, champion *combat.Tactics
@@ -183,10 +179,8 @@ func (s *respawnScheduler) addSlot(sl *nest.Slot) {
 // that rolled champion is a champion, x2 HP; giant x20; the party flag x10 --
 // combat.ScaleHPForMonster), and a champion or giant runs under its tactics
 // row's champion row -- or, when that row does not exist, as the engine's
-// assert path does, with its rank cleared under its own row. OpenSRO has no
-// server-side navigation mesh, so no placement fails -- but an instance's
-// field nest (footing, round 879) walks its hatch from the nest and fails on
-// a wall, as the original's does.
+// assert path does, with its rank cleared under its own row.
+// Field and instance nests use the same line test (session.HatchFooting).
 func (s *respawnScheduler) hatch(sl *nest.Slot, roll nest.HatchRoll, dx, dz float64) (int64, bool, bool) {
 	d, ok := sl.Data.(*hatchData)
 	if !ok {
@@ -209,9 +203,8 @@ func (s *respawnScheduler) hatch(sl *nest.Slot, roll nest.HatchRoll, dx, dz floa
 			if d.fails++; d.fails < hatchFailLimit {
 				return 0, false, true
 			}
-			// OURS: a nest whose every offset meets a wall hatches on its
-			// own point rather than never (a hive that cannot fill never
-			// fires its MONSTER_HIVE_KILL).
+			// OURS: bound retries for a nest surrounded by walls. Use
+			// its own surface and discard the failed offset.
 			x, z = d.homeX, d.homeZ
 			y = session.SurfaceNear(d.spec.Zone, x, d.homeY, z)
 		}
@@ -427,6 +420,10 @@ func fullMapSlots(npcs spawn.Table, table *species.Table, lookup species.SkillLo
 		data := hatchDataOf(spec)
 		if dungeon {
 			data.homeY = ly
+		} else {
+			// Resolve once from the actual nest height. Without a mesh
+			// the client still places the monster on its local terrain.
+			data.homeY, data.footing = session.FieldNestHeight(spec.Zone, spec.X, ly, spec.Z)
 		}
 		// A swapped row runs its own species' row (or the stand-in behaviour)
 		// on its claimed DB nest's numbers (the user's decision, round 660's

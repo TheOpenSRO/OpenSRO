@@ -313,3 +313,44 @@ func TestSwappedStandInFlag(t *testing.T) {
 		t.Fatalf("max alive %d, swapped on a nest %d; want 6 + 1 and none", rep.capTotal, rep.swappedOnNest)
 	}
 }
+
+// A field spawn must reach its position from the nest without crossing
+// a wall. Even a zero-offset spawn needs the resolved floor, not the raw
+// height from the row or the terrain underneath it.
+func TestFullMapNestFooting(t *testing.T) {
+	npcs, tab := synthWorld(t)
+	db := synthDB(t)
+	db.Nests[0].Y = -800
+	npcs[7001][0].LocalY = -1800 // the matched nest's height takes precedence
+	slot := func() *nest.Slot {
+		t.Helper()
+		slots, _ := fullMapSlots(npcs, tab, nil, db)
+		for _, sl := range slots {
+			if sl.ID == 11 {
+				return sl
+			}
+		}
+		t.Fatal("missing field nest")
+		return nil
+	}
+	if d := slot().Data.(*hatchData); d.footing || d.homeY != 0 {
+		t.Fatal("no mesh: client must still choose the ground")
+	}
+	installHatchDeck(t)
+	sl := slot()
+	hub := combat.NewHub()
+	rs := &respawnScheduler{monsters: hub, logger: slog.New(slog.NewTextHandler(io.Discard, nil)), quiet: true}
+	if id, ok, failed := rs.hatch(sl, nest.HatchRoll{}, 160, 0); id != 0 || ok || !failed {
+		t.Fatalf("offset through wall: id %d ok %v failed %v", id, ok, failed)
+	}
+	for _, dx := range []float64{0, 40} {
+		id, ok, failed := rs.hatch(sl, nest.HatchRoll{}, dx, 0)
+		m, alive := hub.Get(id)
+		if !alive || !ok || failed || !m.HasHeight || m.Y != -842 || m.X != dx || m.Z != 0 {
+			t.Fatalf("offset %v: want a spawn on the deck, got %+v", dx, m)
+		}
+		if sl.Data.(*hatchData).fails != 0 {
+			t.Fatal("a valid offset did not reset the failed placement count")
+		}
+	}
+}
