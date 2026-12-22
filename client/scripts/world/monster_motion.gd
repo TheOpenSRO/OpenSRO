@@ -131,6 +131,16 @@ static func begin(displayed: Vector2, msg: CombatNet.MonsterMoved) -> Dictionary
 	return {"pos": pos, "dest": dest, "speed": speed, "mult": mult, "mode": msg.mode,
 		"moving": pos != dest, "stop": stop}
 
+## Where a leg has walked a monster `seconds` after its message (round 1026):
+## the server's mover from (x, z), for a body not drawn yet
+## (World3D._advance_waiting_monster). A leg with no speed is at its end, as in
+## begin; so is a stop.
+static func leg_place(msg: CombatNet.MonsterMoved, seconds: float) -> Vector2:
+	var dest := Vector2(msg.dest_x, msg.dest_z)
+	if absf(msg.speed) <= 0.0:
+		return dest
+	return Vector2(msg.x, msg.z).move_toward(dest, absf(msg.speed) * maxf(seconds, 0.0))
+
 ## One frame of a leg's state: the engine's mover (step) at the leg's speed
 ## times its catch-up factor.
 static func step_state(state: Dictionary, delta: float) -> Vector2:

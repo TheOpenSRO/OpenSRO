@@ -8366,6 +8366,7 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 	_monster_build_queue.clear()
 	_monster_build_queued.clear()
 	_monster_deferred.clear()
+	_monster_waiting_legs.clear()
 	_monster_motion.clear()
 	_monster_heights_pending.clear()
 	_strike_waits.clear()
@@ -33783,6 +33784,10 @@ func _monster_model_path(code_name: String, species_name: String) -> String:
 	return _monster_models_by_name.get(species_name.to_lower(), "")
 
 func _spawn_or_update_monster(monster: CombatNet.MonsterSnapshot) -> void:
+	# A new record says where the server has it now: a leg kept for a body not
+	# built yet (_monster_waiting_legs) is older. The pump hands the kept one.
+	if _monster_snapshots.get(monster.monster_id) != monster:
+		_monster_waiting_legs.erase(monster.monster_id)
 	_monster_snapshots[monster.monster_id] = monster
 
 	if _monster_bodies.has(monster.monster_id):
@@ -33820,6 +33825,7 @@ func _spawn_or_update_monster(monster: CombatNet.MonsterSnapshot) -> void:
 			_fit_monster_name_box(existing_label)
 		return
 
+	_advance_waiting_monster(monster)
 	# Round 655: no body outside the loaded regions. The snapshot is kept, and
 	# the body is built when its region loads (_monster_cells_changed).
 	if not _monster_region_loaded(Vector3(monster.x, monster.y, monster.z)):
@@ -33830,6 +33836,52 @@ func _spawn_or_update_monster(monster: CombatNet.MonsterSnapshot) -> void:
 	_monster_deferred.erase(monster.monster_id)
 	_monster_build_queued.erase(monster.monster_id)
 	_build_monster_body(monster)
+	if _monster_bodies.has(monster.monster_id):
+		_start_waiting_leg(monster)
+
+## Round 1026: monster id -> [the leg the server last sent for it
+## (CombatNet.MonsterMoved), the msec it came], for a monster with a snapshot
+## and no body yet: queued, waiting for its species' template or its region.
+## Until this round a pushed leg put such a monster at the leg's END, up to
+## 120 units from where the server had it, and a motion list's leg was
+## dropped; the next leg then found the body more than
+## OtherWalk.RESYNC_DISTANCE off and moved it at once (MEASURED: 93.8 units,
+## 2.7 s after a Mangyang's first body was drawn).
+var _monster_waiting_legs: Dictionary = {}
+
+## Keeps `moved` for a monster with no body, its snapshot at the leg's start.
+func _keep_waiting_leg(known: CombatNet.MonsterSnapshot, moved: CombatNet.MonsterMoved) -> void:
+	known.x = moved.x
+	known.z = moved.z
+	_monster_waiting_legs[moved.monster_id] = [moved, Time.get_ticks_msec()]
+
+## Puts a monster with no body where its kept leg has walked it by now.
+func _advance_waiting_monster(monster: CombatNet.MonsterSnapshot) -> void:
+	var kept = _monster_waiting_legs.get(monster.monster_id)
+	if kept == null:
+		return
+	var at := MonsterMotion.leg_place(kept[0], (Time.get_ticks_msec() - int(kept[1])) / 1000.0)
+	monster.x = at.x
+	monster.z = at.y
+
+## A body just built walks what is left of its kept leg.
+func _start_waiting_leg(monster: CombatNet.MonsterSnapshot) -> void:
+	var kept = _monster_waiting_legs.get(monster.monster_id)
+	_monster_waiting_legs.erase(monster.monster_id)
+	if kept == null:
+		return
+	var leg: CombatNet.MonsterMoved = kept[0]
+	if is_equal_approx(monster.x, leg.dest_x) and is_equal_approx(monster.z, leg.dest_z):
+		return
+	var rest := CombatNet.MonsterMoved.new()
+	rest.monster_id = leg.monster_id
+	rest.x = monster.x
+	rest.z = monster.z
+	rest.dest_x = leg.dest_x
+	rest.dest_z = leg.dest_z
+	rest.speed = leg.speed
+	rest.mode = leg.mode
+	_apply_monster_leg(rest)
 
 # --- The NPC thieves' and hunters' bodies (round 805, JobMobDress) -----------
 
@@ -33954,6 +34006,8 @@ func _dress_job_mob(monster: CombatNet.MonsterSnapshot) -> Dictionary:
 ## _spawn_or_update_monster; the body comes from its species' template,
 ## MonsterDraw.Templates). The caller has checked its region is loaded.
 func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
+	if _qa_mob_track:
+		print("MOB build %d ums=%d at=(%.3f,%.3f)" % [monster.monster_id, _qa_unix_ms(), monster.x, monster.z])
 	# Round 661: a species met for the first time has its template assembled
 	# off the main thread; the monster waits for it (the pump queues it again
 	# when poll() reports the model), its snapshot kept.
@@ -34841,6 +34895,14 @@ func _pump_monster_builds(budget_usec: int = MonsterDraw.BUILD_BUDGET_USEC) -> i
 		_monster_template_waiters.erase(model)
 		for monster_id in waiters.keys():
 			_queue_monster_build(monster_id)
+	# Round 1026: a monster waiting for its region may walk into a loaded one.
+	for monster_id in _monster_waiting_legs:
+		if _monster_deferred.has(monster_id) and _monster_snapshots.has(monster_id):
+			var walker: CombatNet.MonsterSnapshot = _monster_snapshots[monster_id]
+			_advance_waiting_monster(walker)
+			if _monster_region_loaded(Vector3(walker.x, walker.y, walker.z)):
+				_monster_deferred.erase(monster_id)
+				_queue_monster_build(monster_id)
 	if _monster_cells_dirty:
 		_monster_cells_dirty = false
 		_monster_cells_changed()
@@ -34972,6 +35034,7 @@ func _forget_monster(monster_id: int, fade: bool = false) -> void:
 	_free_monster_body(monster_id, false, fade)
 	_monster_snapshots.erase(monster_id)
 	_monster_deferred.erase(monster_id)
+	_monster_waiting_legs.erase(monster_id)
 	_monster_build_queued.erase(monster_id)
 	_monster_server_pos.erase(monster_id)
 	_monster_swing_until.erase(monster_id)
@@ -35750,6 +35813,7 @@ func _sync_monster_bodies(live: Array) -> void:
 			_spawn_or_update_monster(m)
 			continue
 		_monster_snapshots[m.monster_id] = m
+		_monster_waiting_legs.erase(m.monster_id)
 		if _dying_until.has(m.monster_id):
 			continue
 		if LatencyProbe.on:
@@ -35867,18 +35931,15 @@ func _on_monster_moved(moved: CombatNet.MonsterMoved) -> void:
 	# Round 785: where the server had it when it sent this, and when; a reach
 	# refusal right behind a resync puts the body there (_snap_to_server_pos).
 	_monster_server_pos[moved.monster_id] = [Vector2(moved.x, moved.z), Time.get_ticks_msec()]
-	# Listed but not drawn (round 655): queued, or waiting for its region. Its
-	# snapshot takes the leg's destination -- where the server will have it
-	# (OURS: the body is built standing there, not mid-leg) -- and it is
-	# queued if that is in a loaded region. No list is asked for: the
+	# Listed but not drawn (round 655): queued, or waiting for its template or
+	# its region. The leg is kept (round 1026) and its body, once built, is put
+	# where the leg has walked it and walks the rest. No list is asked for: the
 	# client knows this monster.
 	var known = _monster_snapshots.get(moved.monster_id)
 	if known != null and not _monster_bodies.has(moved.monster_id):
-		known.x = moved.dest_x
-		known.z = moved.dest_z
-		if _monster_deferred.has(moved.monster_id) and _monster_region_loaded(Vector3(known.x, known.y, known.z)):
-			_monster_deferred.erase(moved.monster_id)
-			_queue_monster_build(moved.monster_id)
+		if _qa_mob_track:
+			print("MOB unbuilt %d ums=%d src=(%.3f,%.3f) dest=(%.3f,%.3f)" % [moved.monster_id, _qa_unix_ms(), moved.x, moved.z, moved.dest_x, moved.dest_z])
+		_keep_waiting_leg(known, moved)
 		return
 	if not _monster_bodies.has(moved.monster_id):
 		var now := Time.get_ticks_msec()
@@ -35899,6 +35960,19 @@ func _on_monster_motion_list(entries: Array) -> void:
 	for e in entries:
 		var entry: CombatNet.MotionEntry = e
 		var body = _monster_bodies.get(entry.monster_id)
+		var listed = _monster_snapshots.get(entry.monster_id)
+		if body == null and listed != null and not _dying_until.has(entry.monster_id):
+			# Round 1026: not built yet. The list just said where it is.
+			var kept := CombatNet.MonsterMoved.new()
+			kept.monster_id = entry.monster_id
+			kept.x = listed.x
+			kept.z = listed.z
+			kept.dest_x = entry.dest_x
+			kept.dest_z = entry.dest_z
+			kept.speed = entry.speed
+			kept.mode = entry.mode
+			_keep_waiting_leg(listed, kept)
+			continue
 		if body == null or not is_instance_valid(body) or _dying_until.has(entry.monster_id):
 			continue
 		var here := Vector2((body as Node3D).position.x, (body as Node3D).position.z)
@@ -36000,6 +36074,9 @@ func _plan_monster_leg(state: Dictionary, body: Node3D) -> void:
 	else:
 		state.erase("plan")
 	var d: Vector3 = leg["dest"]
+	if _qa_mob_track and Vector2(d.x, d.z).distance_to(leg_dest) > 1.0:
+		print("MOB planwall at=(%.3f,%.3f) y=%.2f dest=(%.3f,%.3f) stops=(%.3f,%.3f) short=%.1f" % [body.position.x, body.position.z,
+			body.position.y, leg_dest.x, leg_dest.y, d.x, d.z, Vector2(d.x, d.z).distance_to(leg_dest)])
 	state["dest"] = Vector2(d.x, d.z)
 
 ## Plays a gait on a monster's body: its own idle for 0 (stand), its walk or
@@ -36166,6 +36243,9 @@ func _step_monster_bodies(delta: float, budget: int = MonsterMotion.MAX_HEIGHT_R
 					state["h_xz"] = pos
 					_monster_height_found(monster_id, state["floor_y"])
 				if bool(state.get("blocked", false)):
+					if _qa_mob_track:
+						print("MOB blocked %d ums=%d at=(%.3f,%.3f) y=%.2f short=%.1f" % [monster_id, _qa_unix_ms(), pos.x, pos.y,
+							(body as Node3D).position.y, pos.distance_to(state["dest"])])
 					state["dest"] = pos
 			state["pos"] = pos
 			(body as Node3D).position.x = pos.x
