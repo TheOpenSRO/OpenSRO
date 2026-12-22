@@ -198,6 +198,9 @@ finishes the attack on screen, then walks to the last point clicked.
 | three-hit combo, between hits two and three | refused | all three land | 2.20 s |
 | three-hit combo, in recovery | refused | landed | 2.25 s |
 | plain swing | accepted | no further swing | 1.30 s |
+| plain swing that kills | accepted | lands | 1.30 to 1.33 s |
+| bow shot, during the draw | accepted | the arrow still hits | 0.96 to 0.97 s |
+| Up held from the middle of a skill | refused | lands, then one plain swing | 1.69 s |
 | skill with a second one waiting | not sent | both play | after the second |
 
 **OpenSRO.** The server follows the two READ rules above (`castqueue.go` `cancelByPlayer`,
@@ -208,15 +211,21 @@ finishes the attack on screen, then walks to the last point clicked.
   follows. The client then cancels the plain attack too.
 - An accepted move still ends the plain attack. The original's queue would walk the player
   back to the target.
-- The client counts a combo from its first link, because it starts the shared clip again for
-  each one. The walk goes after one clip length, as measured.
-- A swing that killed its target holds no walk. Walking into reach of another target waits for
-  a skill, but not for a plain swing.
+- Walking into reach of another target waits for a skill, but not for a plain swing.
 - The hold also covers the walk to a dropped item and the Up key. Up held down starts its run
   when the attack is over. Released before that, it is forgotten.
 - A new attack replaces the waiting walk.
 
-OPEN: a cancel refused by a target that outlives more than one plain swing.
+A refused cancel does not end the fight in the original when the target lives on. MEASURED: the
+walk goes 1.30 s after the first plain swing, the queued attack then walks the player back and it
+keeps swinging. OpenSRO keeps the walk (the second rule above).
+
+**A combo on screen (round 1023).** MEASURED: links at 0, 0.08 and 0.67 s play as one motion of
+about 2.1 s, with one wind-up and a slash per link. The shared clip carries the whole
+combo's hit events, one per link or one per blow where a link strikes twice (READ, clip data). OpenSRO's client used to start the clip
+again for each link. Now a cast that is the running skill's Basic_ChainCode, with the same
+animation record and target, goes on in the same clip and its hits take the next hit events
+(`World3D.gd` `_join_combo`). A link whose event has passed lands at once. OURS.
 
 ## Ammunition `cnsm` (READ 0x58e32d..0x58e3c5, 0x585add..0x585ba3)
 

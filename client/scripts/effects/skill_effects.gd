@@ -460,12 +460,12 @@ static func host_for(act: int, caster: Node3D, target: Node3D) -> Node3D:
 
 # --- the loaded tables ---------------------------------------------------------
 
-## skill id -> [prep_ms, cast_ms] (skilldata cols 11, 12).
+## skill id -> [prep_ms, cast_ms, next link's id or 0] (skilldata cols 11, 12, 9).
 static var _timings: Dictionary = {}
 ## The local player's body: effects on it or cast by it are reserved.
 static var own_body: Node3D = null
 
-## skilldata bytes -> id -> [prep_ms, cast_ms].
+## skilldata bytes -> id -> [prep_ms, cast_ms, next link].
 static func parse_timings(bytes: PackedByteArray, into: Dictionary = {}) -> Dictionary:
 	for line in SkillAudio._utf16_lines(bytes):
 		if line.begins_with("//"):
@@ -476,8 +476,13 @@ static func parse_timings(bytes: PackedByteArray, into: Dictionary = {}) -> Dict
 		var prep := cols[C_PREP].strip_edges()
 		var cast := cols[C_CAST].strip_edges()
 		into[int(cols[SkillAudio.S_ID].strip_edges())] = [int(prep) if prep.is_valid_int() else 0,
-			int(cast) if cast.is_valid_int() else 0]
+			int(cast) if cast.is_valid_int() else 0, cols[SkillDataReader.S_CHAIN_CODE].to_int()]
 	return into
+
+## The combo link that follows `skill_id` (Basic_ChainCode), or 0.
+static func next_link(skill_id: int) -> int:
+	var t: Array = _timings.get(skill_id, [])
+	return int(t[2]) if t.size() > 2 else 0
 
 ## The archive effects load from; tables load from Media.pk2 on first use.
 static func set_archive(particles: Pk2Reader) -> void:
