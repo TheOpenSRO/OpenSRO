@@ -919,6 +919,11 @@ func (rt *questRuntime) answerRule(ctx context.Context, sess *gateway.Session, e
 		if resp != quest.RespListBase {
 			return
 		}
+		if r.Kind == quest.RuleWorld {
+			t.page++
+			rt.atNPC(ctx, sess, e, t, ql, q)
+			return
+		}
 		if line == "?" && !rt.roomFor(ctx, id, len(q.Reward.Items)) {
 			t.stage = talkDone
 			okPage(sess, r.Text(quest.TextFull))

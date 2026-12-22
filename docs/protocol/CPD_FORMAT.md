@@ -83,6 +83,12 @@ character + armor set — inconclusive on its own, since 6 of its 7 real `.bsr` 
 out to be genuinely absent from this client install, a separate real data gap unrelated to this
 finding; only the bare body loaded.)
 
+**Characters (round 1038).** `Res\Char\China\shinmu.cpd` (ShinMoo as a monster, a companion and in the
+scenes) and `Res\mob\qinshi\thief_01.cpd` (the Assassin) are the only two a monster or an NPC uses. Each
+names a body first, then what it wears: a suit, a weapon, a shield, hair. `SkinnedBsrAssembler` builds the
+body and puts the rest on it as on a player, hiding the body's pieces under them. The weapon's file gives
+the clip group (INFERRED). Before, both were drawn as a capsule.
+
 ## Implementation
 
 `client/scripts/cpd/cpd_reader.gd` (`CpdReader`) and `server/internal/cpd/cpd.go` both parse the

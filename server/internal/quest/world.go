@@ -23,6 +23,8 @@ const (
 	TextLost      = "lost" // what the entry needs is gone
 	TextBegin     = "begin"
 	TextPass      = "pass"
+	TextPaid      = "paid"     // the reward's page after a conversation
+	TextStranded  = "stranded" // under way, but its world is gone: start again
 )
 
 // WorldStage is one boss: its words before the fight, its last ones, and what
@@ -32,6 +34,17 @@ type WorldStage struct {
 	Says    []string
 	Dies    string
 	Wins    string
+	// World, Millis and Fight are the stage's own when each stage has a world
+	// of its own; the party goes on from one to the next.
+	World  string
+	Millis int
+	Fight  int
+}
+
+// WorldLine is an escort's words and the seconds they stand.
+type WorldLine struct {
+	Key  string
+	Secs int
 }
 
 // WorldRule is a RuleWorld's world and script.
@@ -62,6 +75,23 @@ type WorldRule struct {
 	Near, Far     float64
 	// First is how much farther than that the first boss comes.
 	First float64
+	// SceneSecs is the scene's length: before the escort, or all there is;
+	// AfterSecs the one's played where the escort ends.
+	SceneSecs, AfterSecs int
+	// Escort is who comes along to one of the rule's Spots; Hello what it
+	// says at first, Lines at the end.
+	Escort, Hello string
+	Lines         []WorldLine
+	// Door is the NPC who lets in, when it is not the one who pays; Toll the
+	// item the entry takes.
+	Door, Toll string
+	// Auto: paid in the world itself. Next: the quest that then starts by
+	// itself, in its own world. Back: the quest to do again when this one is
+	// given up or lost.
+	Auto       bool
+	Next, Back string
+	// Out is where the way out leads, nil for where the player came from.
+	Out *Spot
 }
 
 // worldSpec is a WorldRule and where its numbers are in the server's exe.
@@ -69,6 +99,8 @@ type worldSpec struct {
 	rule          WorldRule
 	millis        uint32 // the world's life, an instruction's operand
 	bossAt, addAt pointRef
+	out           pointRef
+	stages        []uint32 // the stages' own worlds' lives
 }
 
 // pointRef is a point of floats: the instruction with the region, then the
@@ -104,14 +136,23 @@ func (w worldSpec) read(x *exeImage) (*WorldRule, error) {
 	if err != nil {
 		return nil, err
 	}
-	if n < 60000 || n > 7200000 {
+	if n < 30000 || n > 7200000 {
 		return nil, fmt.Errorf("a world's life of %d ms", n)
 	}
 	r.Millis = n
 	if r.BossAt, err = w.bossAt.read(x); err != nil {
 		return nil, err
 	}
-	r.AddAt, err = w.addAt.read(x)
+	if r.AddAt, err = w.addAt.read(x); err != nil {
+		return nil, err
+	}
+	r.Stages = append([]WorldStage(nil), r.Stages...)
+	for i, at := range w.stages {
+		if r.Stages[i].Millis, err = x.imm(at); err != nil {
+			return nil, err
+		}
+	}
+	r.Out, err = w.out.read(x)
 	return &r, err
 }
 
@@ -223,7 +264,66 @@ func worldRules() []ruleSpec {
 		worldSpec{millis: 0x8d59ac, rule: WorldRule{Shape: "boss", Party: true, Fight: 30, Near: 90, Far: 100, First: 100, // s:0x8d3127
 			Stages: []WorldStage{stage(q, "MOB_QT_TQ_NORTHGUARDIAN", "06", "07", "08"), stage(q, "MOB_QT_TQ_SOUTHGUARDIAN", "09", "10", "11"),
 				stage(q, "MOB_QT_TQ_WESTGUARDIAN", "12", "13", "14"), stage(q, "MOB_QT_TQ_EASTGUARDIAN", "15", "16", "17")}}})
-	return out
+	return append(out, tombStory()...)
+}
+
+// tombStory is the white viper's story (round 1038): six quests of
+// QNO_TQ_BAEKRYOUNG in worlds of their own, some of which lead straight into
+// the next.
+func tombStory() []ruleSpec {
+	const from, world = "SN_TALK_QNO_TQ_BAEKRYEONG_", "INS_QNO_TQ_BAEKRYEONG_"
+	says := func(kv ...string) map[string]string {
+		m := map[string]string{}
+		for i := 0; i+1 < len(kv); i += 2 {
+			m[kv[i]] = from + kv[i+1]
+		}
+		return m
+	}
+	quest := func(n string) string { return "QNO_TQ_BAEKRYOUNG_" + n }
+	leebaek, walyoung := "NPC_CH_GENARAL_SP", "NPC_CH_MOONSHADOW"
+	square := pointRef{region: 0x8eaf98, x: 0xb45fcc, z: 0xb45fc8}
+	return []ruleSpec{
+		// s:0x8e30d0, its talk 0x8e4000: the meeting with ShinMoo.
+		{quest: quest("10"), rule: Rule{Kind: RuleWorld,
+			Pages: []string{from + "10_09|" + from + "10_10", from + "10_11|" + from + "10_12"},
+			Texts: says(TextPage, "10_15", TextEnter, "10_03", TextPaid, "10_13")},
+			world: &worldSpec{millis: 0x8e450b, rule: WorldRule{World: world + "10", Shape: "scene", Scene: quest("10"), SceneSecs: 39}}},
+		// s:0x8e51a0, 0x8e64c0: the letter; then at once the way out.
+		{quest: quest("13"), rule: Rule{Kind: RuleWorld, Texts: says(TextPage, "10_15", TextEnter, "13_03")},
+			world: &worldSpec{millis: 0x8e6b39, rule: WorldRule{World: world + "13", Shape: "scene", Scene: quest("13"), SceneSecs: 30,
+				Door: leebaek, Toll: "ITEM_QNO_TQ_BAEKRYEONG_13_01", Auto: true, Next: quest("14")}}},
+		// s:0x8e6e00: out of the tomb's third level with ShinMoo.
+		{quest: quest("14"), rule: Rule{Kind: RuleWorld,
+			Texts: says(TextStranded, "14_20", TextTen, "14_16", TextFive, "14_17", TextBegin, "14_18", TextFail, "14_19")},
+			spots: []spotRef{{region: 0x8e726c, fx: 0xb45ffc, fy: 0xb46000, fz: 0xb45ff8, radius: 0x8e7304},
+				{region: 0x8e728d, fx: 0xb45ff4, fy: 0xb46000, fz: 0xb45ff0, radius: 0x8e7304},
+				{region: 0x8e72aa, fx: 0xb45fec, fy: 0xb45fe8, fz: 0xb45fe4, radius: 0x8e7304},
+				{region: 0x8e72d7, fx: 0xb45fe0, fy: 0xb46000, fz: 0xb45fdc, radius: 0x8e7304}},
+			world: &worldSpec{millis: 0x8e883b, rule: WorldRule{World: world + "14", Shape: "escort", Scene: quest("14"), SceneSecs: 81,
+				Escort: "NPC_CH_QT_FLAMEMASTER_COS", Add: "MOB_QT_TQ_THIEF_02", AddEvery: 60, Near: 90, Far: 100, Auto: true, Back: quest("13"),
+				Lines: []WorldLine{{from + "14_09", 5}, {from + "14_14", 5}, {from + "14_15", 5}, {from + "14_10", 10}}}}},
+		// s:0x8e8ea0: the truth.
+		{quest: quest("15"), rule: Rule{Kind: RuleWorld, Texts: says(TextPage, "15_36", TextEnter, "15_03")},
+			world: &worldSpec{millis: 0x8ea41b, rule: WorldRule{World: world + "15", Shape: "scene", Scene: quest("15"), SceneSecs: 202,
+				Auto: true, Next: quest("16")}}},
+		// s:0x8ea610: WalYoung to ShinMoo, and what they say to each other.
+		{quest: quest("16"), rule: Rule{Kind: RuleWorld,
+			Texts: says(TextStranded, "16_41", TextTen, "16_38", TextFive, "16_39", TextBegin, "16_40", TextFail, "16_42")},
+			spots: []spotRef{{region: 0x8eaa03, fx: 0xb45fd8, fy: 0xb45fd4, fz: 0xb45fd0, radius: 0x8ea9e8}},
+			world: &worldSpec{millis: 0x8ebd5b, out: square, rule: WorldRule{World: world + "16_1", Shape: "escort", Scene: quest("16"), AfterSecs: 200,
+				Escort: "NPC_CH_QT_MOONSHADOW_COS", Hello: from + "16_09", Add: "MOB_QT_TQ_SNAKEMAN", AddEvery: 60, Near: 90, Far: 100,
+				Back: quest("15")}}},
+		// s:0x8ed660, 0x8efe00: ShinMoo and the two vipers, a world each.
+		{quest: quest("17"), rule: Rule{Kind: RuleWorld, From: "ITEM_QNO_TQ_BAEKRYEONG_17_01", Give: "ITEM_QNO_TQ_BAEKRYEONG_17_02",
+			Texts: says(TextPage, "17_24", TextEnter, "17_23", TextOK, "17_16", TextNotParty, "17_25", TextNotLeader, "17_26",
+				TextTransport, "17_28", TextTen, "17_19", TextFive, "17_20", TextBegin, "17_21")}, fix: killOnly,
+			world: &worldSpec{millis: 0x8f070c, out: square, stages: []uint32{0x8f070c, 0x8edcf0, 0x8edcfc},
+				rule: WorldRule{World: world + "17_1", Shape: "boss", Party: true, Hand: true, Near: 20, Far: 100, Door: walyoung, Stages: []WorldStage{
+					{Monster: "MOB_QT_TQ_FLAMEMASTER", Says: []string{from + "17_07"}, Dies: from + "17_08", Wins: from + "17_09", World: world + "17_1", Fight: 20},
+					{Monster: "MOB_QT_TQ_BLACKSNAKE", Says: []string{from + "17_10"}, Dies: from + "17_11", Wins: from + "17_12", World: world + "17_2", Fight: 20},
+					{Monster: "MOB_QT_TQ_WHITESNAKE", Says: []string{from + "17_13"}, Dies: from + "17_14", Wins: from + "17_15", World: world + "17_3", Fight: 30},
+				}}}},
+	}
 }
 
 func (w *WorldRule) encode(add func(k, v string)) {
@@ -255,8 +355,31 @@ func (w *WorldRule) encode(add func(k, v string)) {
 	}
 	at("bossat", w.BossAt)
 	at("addat", w.AddAt)
+	at("out", w.Out)
+	for _, p := range []struct {
+		k string
+		n int
+	}{{"scenesecs", w.SceneSecs}, {"aftersecs", w.AfterSecs}} {
+		if p.n != 0 {
+			add(p.k, itoa(p.n))
+		}
+	}
+	add("escort", w.Escort)
+	add("hello", w.Hello)
+	for _, l := range w.Lines {
+		add("line", l.Key+":"+itoa(l.Secs))
+	}
+	add("door", w.Door)
+	add("toll", w.Toll)
+	add("auto", btoa(w.Auto))
+	add("next", w.Next)
+	add("back", w.Back)
 	for _, s := range w.Stages {
-		add("stage", strings.Join([]string{s.Monster, strings.Join(s.Says, ","), s.Dies, s.Wins}, "|"))
+		p := []string{s.Monster, strings.Join(s.Says, ","), s.Dies, s.Wins}
+		if s.World != "" {
+			p = append(p, s.World, itoa(s.Millis), itoa(s.Fight))
+		}
+		add("stage", strings.Join(p, "|"))
 	}
 }
 
@@ -313,17 +436,51 @@ func (w *WorldRule) decode(k, v string) (bool, error) {
 		return true, point(&w.BossAt)
 	case "addat":
 		return true, point(&w.AddAt)
+	case "out":
+		return true, point(&w.Out)
+	case "scenesecs":
+		w.SceneSecs = atoi(v)
+	case "aftersecs":
+		w.AfterSecs = atoi(v)
+	case "escort":
+		w.Escort = v
+	case "hello":
+		w.Hello = v
+	case "line":
+		key, secs, ok := strings.Cut(v, ":")
+		if !ok {
+			return true, fmt.Errorf("a line with no time")
+		}
+		w.Lines = append(w.Lines, WorldLine{Key: key, Secs: atoi(secs)})
+	case "door":
+		w.Door = v
+	case "toll":
+		w.Toll = v
+	case "auto":
+		w.Auto = v == "1"
+	case "next":
+		w.Next = v
+	case "back":
+		w.Back = v
 	case "stage":
 		p := strings.Split(v, "|")
-		if len(p) != 4 {
-			return true, fmt.Errorf("a stage of %d fields, want 4", len(p))
+		if len(p) != 4 && len(p) != 7 {
+			return true, fmt.Errorf("a stage of %d fields, want 4 or 7", len(p))
 		}
-		w.Stages = append(w.Stages, WorldStage{Monster: p[0], Says: strings.Split(p[1], ","), Dies: p[2], Wins: p[3]})
+		st := WorldStage{Monster: p[0], Says: strings.Split(p[1], ","), Dies: p[2], Wins: p[3]}
+		if len(p) == 7 {
+			st.World, st.Millis, st.Fight = p[4], atoi(p[5]), atoi(p[6])
+		}
+		w.Stages = append(w.Stages, st)
 	default:
 		return false, nil
 	}
 	return true, nil
 }
+
+// Undo puts q back to never taken: a story whose later part was lost is
+// played again from there (READ s:0x8e8b80).
+func Undo(l Log, q *Quest) { delete(l, q.ID) }
 
 // Win finishes every mission q still has open: its world's script says when.
 func Win(l Log, q *Quest) bool {

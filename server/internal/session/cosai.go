@@ -94,6 +94,7 @@ func RunCOS(ctx context.Context, logger *slog.Logger) {
 // cosAction is what one COS's tick decided, carried out after the lock.
 type cosAction struct {
 	o        *cosObj
+	hub      *world.Hub // the owner's
 	moveTo   *world.Position
 	stop     bool
 	warp     bool
@@ -104,7 +105,6 @@ type cosAction struct {
 	pickNow  bool
 	pickFail uint16
 	pickItem uint32
-	pickHub  *world.Hub
 	swing    bool
 	target   int64
 	// pvpKind: the swing's target is player-side (round 899, cospvp.go).
@@ -136,10 +136,10 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 	}
 	w.mu.Unlock()
 	for _, o := range objs {
-		ownerHub := d.hub
-		if o.kind == cos.KindAbility {
-			ownerHub = world.HubOf(d.hub, o.owner)
-		}
+		// The owner's own world, an instance as much as the open one: every
+		// kind but the ability pet stood still in there (round 1038).
+		ownerHub := world.HubOf(d.hub, o.owner)
+		cd := cosDepsIn(cd, ownerHub)
 		owner, ok := ownerHub.EntityByCharacterID(o.owner)
 		if !ok {
 			continue
@@ -148,7 +148,7 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 		if owner.Move != nil {
 			ownerPos, _ = owner.Move.At(now)
 		}
-		a := cosAction{o: o, hgp: -1, hp: -1}
+		a := cosAction{o: o, hub: ownerHub, hgp: -1, hp: -1}
 		fo := cosFollowOwner{pos: ownerPos, heading: owner.Heading, zone: owner.Zone, alive: owner.Life != world.LifeDead}
 		if owner.Move != nil && !owner.Move.Heading {
 			if _, arrived := owner.Move.At(now); !arrived {
@@ -165,7 +165,7 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 		w.mu.Unlock()
 		var pt cosPvPSpot
 		if tk == PvPTargetCharacter && tid != 0 {
-			pt = characterSpot(d.hub, tid, owner.Zone, now)
+			pt = characterSpot(ownerHub, tid, owner.Zone, now)
 		}
 		w.mu.Lock()
 		dt := now.Sub(o.lastTick).Seconds()
@@ -256,8 +256,7 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 		switch {
 		case o.pick != 0:
 			a.pickItem = uint32(o.pick)
-			a.pickHub = ownerHub
-			it, ok := cosGroundItem(petGround(ownerHub, cd.ground), o.pick)
+			it, ok := cosGroundItem(cd.ground, o.pick)
 			if !ok || owner.Arrival != o.pickArrival || it.Zone != o.zone {
 				a.pickFail, o.pick = cosPickBusy, 0
 				break
@@ -396,6 +395,7 @@ func (w *cosRuntime) slotsTakenLocked(o *cosObj) (t [8]bool) {
 // act carries a tick's decision out.
 func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now time.Time) {
 	o := a.o
+	cd = cosDepsIn(cd, a.hub)
 	switch {
 	case a.corpse:
 		o.settleMu.Lock()
@@ -417,7 +417,7 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 		// CGObjPC::vslot_220 (s:0x4eb220): 0x300C {0x0c01} and the region
 		// entry vetoed -- the step stopped where it stands.
 		if e, ok := cosOwnerEntity(o.owner); ok && e.Session != nil {
-			haltForState(cosWorld.depsNow().hub, o.owner)
+			haltForState(a.hub, o.owner)
 			_ = e.Session.Send(&proto.Packet{Opcode: OpUniqueNotice, Data: binary.LittleEndian.AppendUint16(nil, NoticeRobberCartTown)})
 		}
 	}
@@ -425,7 +425,7 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 		// CGObjPC vslot_392 (s:0x4f1230 -> FUN_004fd1d0): 0x30E7 {1} and the
 		// step stopped (slot +0x4b0, the 0xB023 stop).
 		if e, ok := cosOwnerEntity(o.owner); ok && e.Session != nil {
-			haltForState(cosWorld.depsNow().hub, o.owner)
+			haltForState(a.hub, o.owner)
 			_ = e.Session.Send(&proto.Packet{Opcode: OpTradeLeash, Data: []byte{1}})
 		}
 	}
@@ -468,8 +468,6 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 		sendToCOSOwner(o, cos.OpCOSCommandAck, pickFail(o.uid, a.pickItem, a.pickFail))
 	}
 	if a.pickNow {
-		cd.hub = a.pickHub
-		cd.ground = petGround(cd.hub, cd.ground)
 		cosPick(ctx, cd, o, a.pickItem, now)
 	}
 	if a.swing {
@@ -548,6 +546,15 @@ func sendCOSHP(o *cosObj, hp int) {
 	out = append(out, 1)
 	out = binary.LittleEndian.AppendUint32(out, uint32(max(0, hp)))
 	sendAboutCOS(o, OpObjectStatus, out)
+}
+
+// cosDepsIn is cd with h's own monsters and ground.
+func cosDepsIn(cd combatDeps, h *world.Hub) combatDeps {
+	cd.hub, cd.ground = h, petGround(h, cd.ground)
+	if w := unitOf(h); w != nil {
+		cd.monsters = w.Monsters
+	}
+	return cd
 }
 
 // A cast in another world may have installed that world's combat deps.

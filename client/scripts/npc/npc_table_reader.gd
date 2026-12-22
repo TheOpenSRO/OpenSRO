@@ -660,8 +660,13 @@ static func _find_name_key(cols: PackedStringArray) -> String:
 ## path sits at the same place in each.
 static func _find_model_path(cols: PackedStringArray) -> String:
 	for col in cols:
+		if not col.contains("."): # nearly every column: no name to lower
+			continue
 		var trimmed := col.strip_edges()
-		if trimmed.to_lower().ends_with(".bsr"):
+		var low := trimmed.to_lower()
+		# Round 1038: or a `.cpd`, a body dressed in its file (ShinMoo and
+		# the Assassin; SkinnedBsrAssembler).
+		if low.ends_with(".bsr") or low.ends_with(".cpd"):
 			# Several files in the one column (`MOB_SD_HAROERIS`, `MOB_SD_SETH`):
 			# the client splits it on "," and keeps the first as the model
 			# (READ, round 655: RefObjCommon parser FUN_00972910, asm 0x972f1d

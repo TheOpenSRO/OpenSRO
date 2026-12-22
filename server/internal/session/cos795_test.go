@@ -63,6 +63,8 @@ func cosFixtureTable(t *testing.T) *species.Table {
 			"WalkSpeed": "50", "RunSpeed": "120", "BCRadius": "6", "Model": "cos\\p_myowon.bsr"}),
 		row(map[string]string{"ID": "23310", "CodeName": "COS_C_TIGER_5", "TypeID4": "1", "Level": "15", "MaxHP": "726",
 			"WalkSpeed": "45", "RunSpeed": "150", "BCRadius": "12", "Model": "cos\\c_tiger.bsr"}),
+		row(map[string]string{"ID": "22999", "CodeName": "NPC_T_COS", "NameKey": "SN_NPC_T_FRIEND", "TypeID4": "7", "Level": "1", "MaxHP": "500",
+			"WalkSpeed": "20", "RunSpeed": "55", "BCRadius": "6", "Model": "npc\\t.bsr"}),
 	}
 	tab, err := species.Read(strings.NewReader(strings.Join(lines, "\n") + "\n"))
 	if err != nil {

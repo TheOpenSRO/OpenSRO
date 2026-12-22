@@ -24,12 +24,15 @@ type qwRig struct {
 	ctx context.Context
 }
 
-func newQWRig(t *testing.T, rule *quest.Rule, divide int) *qwRig {
+func newQWRig(t *testing.T, rule *quest.Rule, divide int, more ...*quest.Quest) *qwRig {
 	t.Helper()
 	gwRefExtra = func(tabs map[string]*reftable.Table) {
 		tabs[gameworld.TableWorld].Append("41", "INS_T_QUEST", "1", "10", "8", "0", "0", "0", "0", "0", "xxx")
 		tabs[gameworld.TableRegion].Append("41", "26045")
 		tabs[gameworld.TableStartPos].Append("41", "26045", "1022", "-37", "796", "0")
+		tabs[gameworld.TableWorld].Append("42", "INS_T_NEXT", "1", "10", "8", "0", "0", "0", "0", "0", "xxx")
+		tabs[gameworld.TableRegion].Append("42", "26045")
+		tabs[gameworld.TableStartPos].Append("42", "26045", "1022", "-37", "796", "0")
 	}
 	defer func() { gwRefExtra = nil }()
 	rule.Kind = quest.RuleWorld
@@ -40,7 +43,7 @@ func newQWRig(t *testing.T, rule *quest.Rule, divide int) *qwRig {
 	items := refdata.NewMemStore()
 	items.ImportItems(r.ctx, []refdata.Item{{ID: 7101, CodeName: "ITEM_T_USE", MaxStack: 50},
 		{ID: 7102, CodeName: "ITEM_T_GIVE", MaxStack: 50}, {ID: 7103, CodeName: "ITEM_T_FROM", MaxStack: 50}})
-	InstallQuests(quest.NewCatalog([]*quest.Quest{q}), QuestDeps{Store: quest.NewMemStore(), Chars: r.chars, Inv: inventory.NewMemStore(nil),
+	InstallQuests(quest.NewCatalog(append([]*quest.Quest{q}, more...)), QuestDeps{Store: quest.NewMemStore(), Chars: r.chars, Inv: inventory.NewMemStore(nil),
 		Items: items, Hub: r.hub, Parties: r.parties})
 	r.rt = questRT.Load()
 	d := gameWorldDeps()

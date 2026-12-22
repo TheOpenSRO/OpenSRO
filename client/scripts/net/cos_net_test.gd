@@ -121,7 +121,14 @@ func _init() -> void:
 	# The parts are UTF-16LE with a BOM, as the archive ships them.
 	var bytes := PackedByteArray([0xFF, 0xFE])
 	bytes.append_array(("\t".join(cols) + "\n").to_utf16_buffer())
+	# Round 1038: a quest's follower, whose code only ends in COS.
+	var led := cols.duplicate()
+	led[1] = "22999"
+	led[2] = "NPC_T_COS"
+	led[12] = "7"
+	bytes.append_array(("\t".join(led) + "\n").to_utf16_buffer())
 	t.parse(bytes)
+	_check(t.kind_of(22999) == 7, "a follower's row is a COS row")
 	var w := t.row(6106)
 	_check(w != null and w.type4 == 3 and w.run == 75.0 and w.next_code == "COS_P_WOLF_002" and w.max_hp == 360 \
 		and w.model == "cos\\p_wolf_01.bsr" and w.icon == "icon\\cos\\cos_p_wolf_01.ddj" and t.kind_of(6106) == 3,

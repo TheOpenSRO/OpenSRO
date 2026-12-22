@@ -151,7 +151,11 @@ func (r *questRun) world(q *quest.Quest) error {
 			return err
 		}
 	} else {
-		uid, err := r.goTo(q.CompleteNPC())
+		door := q.CompleteNPC()
+		if w.Door != "" {
+			door = w.Door
+		}
+		uid, err := r.goTo(door)
 		if err != nil {
 			return err
 		}
@@ -166,7 +170,63 @@ func (r *questRun) world(q *quest.Quest) error {
 		was = r.b.arrivals
 		r.b.send(quest.OpTalkAnswer, []byte{quest.RespListBase})
 	}
+	if w.Shape == "scene" || w.Shape == "escort" {
+		return r.story(q, was, lists)
+	}
 	return r.fight(q, was, lists)
+}
+
+// story sits through q's scene, or walks with its companion, and goes on into
+// the quests that follow by themselves (round 1038).
+func (r *questRun) story(q *quest.Quest, was int, lists chan *session.MonsterListResult) error {
+	for {
+		w := q.Rule.World
+		for i := 0; r.b.arrivals == was; i++ {
+			if i > 100 {
+				return fmt.Errorf("never entered %s", w.World)
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		in := r.b.arrivals
+		fmt.Printf("%s == %s in %s at %.0f, %.0f, %.0f\n", time.Now().Format("15:04:05"), q.Code, r.b.zone, r.b.x, r.b.y, r.b.z)
+		if w.Shape == "escort" {
+			time.Sleep(time.Duration(w.SceneSecs+70) * time.Second) // the first attackers too
+			r.b.gm("/heal")
+			r.b.send(session.OpMonsterList, (&session.CharacterNameRequest{Name: r.b.name}).Encode())
+			select {
+			case l := <-lists:
+				for _, m := range l.Monsters {
+					fmt.Printf("%s %s level %d HP %d at %.0f, %.0f, %.0f\n", time.Now().Format("15:04:05"), m.CodeName, m.Level, m.MaxHP, m.X, m.Y, m.Z)
+				}
+			case <-time.After(3 * time.Second):
+			}
+			sp := q.Rule.Spots[0]
+			x, y, z := worldmap.DungeonToWorld(sp.X, sp.Y, sp.Z)
+			for range 2 {
+				r.b.gm(fmt.Sprintf("/tp %.1f %.1f", x, z))
+				r.b.moveTo(float32(x), float32(y), float32(z))
+				time.Sleep(time.Second)
+			}
+			fmt.Printf("%s at the place\n", time.Now().Format("15:04:05"))
+			time.Sleep(time.Second)
+			in = r.b.arrivals // the GM's jumps arrive too
+		}
+		for end := time.Now().Add(time.Duration(w.SceneSecs+w.AfterSecs+60) * time.Second); r.b.arrivals == in; time.Sleep(200 * time.Millisecond) {
+			if time.Now().After(end) {
+				return fmt.Errorf("never came out of %s", w.World)
+			}
+		}
+		fmt.Printf("%s == %s over, now in %s at %.0f, %.0f\n", time.Now().Format("15:04:05"), q.Code, r.b.zone, r.b.x, r.b.z)
+		if w.Next == "" {
+			if w.Auto {
+				fmt.Printf("== %s done\n", q.Code)
+				return nil
+			}
+			time.Sleep(3 * time.Second)
+			return r.finish(q)
+		}
+		q, was = r.cat.ByCode[w.Next], in
+	}
 }
 
 // dungeonUse goes to the item's place in a dungeon and uses it there.
@@ -257,6 +317,17 @@ func (r *questRun) fight(q *quest.Quest, was int, lists chan *session.MonsterLis
 				fmt.Printf("%s [%s] killed %s #%d\n", time.Now().Format("15:04:05"), r.b.name, foe.CodeName, foe.ID)
 				if killed == max(1, len(w.Stages)) {
 					break
+				}
+				if w.Stages[0].World != "" { // the next one has its own world
+					for i := 0; i < 500 && r.b.arrivals == in; i++ {
+						time.Sleep(200 * time.Millisecond)
+					}
+					in, quiet = r.b.arrivals, time.Now()
+					fmt.Printf("%s == on in %s at %.0f, %.0f, %.0f\n", time.Now().Format("15:04:05"), r.b.zone, r.b.x, r.b.y, r.b.z)
+					for i := range 6 {
+						time.Sleep(1200 * time.Millisecond)
+						r.b.moveTo(r.b.x, r.b.y, r.b.z+float32(i)*30)
+					}
 				}
 			}
 		}

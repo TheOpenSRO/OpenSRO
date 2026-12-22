@@ -13,9 +13,11 @@ import (
 	"math/rand"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
@@ -53,6 +55,9 @@ type questWorld struct {
 	q      *quest.Quest
 	w      *gameworld.World
 	leader int64
+	escort atomic.Pointer[cosObj]
+	stage  int              // of a boss's worlds
+	from   *gameworld.World // the world this one is entered from
 	// gateTo is where the leader came from: the way out's name.
 	gateTo gameworld.StartPos
 
@@ -148,7 +153,10 @@ func (rt *questRuntime) worldRefusal(ctx context.Context, sess *gateway.Session,
 	case e.Life == world.LifeDead || instanceOf(sessionHub(sess)) != nil || GameWorlds() == nil:
 		return quest.NoticeCannotUse, true
 	case inJobMode(ctx, id) || ownsTransport(id):
-		return r.Text(quest.TextTransport), true
+		if t := r.Text(quest.TextTransport); t != "" {
+			return t, true
+		}
+		return quest.NoticeCannotUse, true
 	case r.World.Party && !rt.divideOK(id, q):
 		return r.Text(quest.TextNotParty), true
 	}
@@ -157,7 +165,7 @@ func (rt *questRuntime) worldRefusal(ctx context.Context, sess *gateway.Session,
 			return r.Text(quest.TextNotLeader), true
 		}
 	}
-	if r.From != "" && rt.countItem(ctx, id, r.From) < 1 {
+	if r.From != "" && rt.countItem(ctx, id, r.From) < 1 || r.World.Toll != "" && rt.countItem(ctx, id, r.World.Toll) < 1 {
 		if t := r.Text(quest.TextLost); t != "" {
 			return t, true
 		}
@@ -168,22 +176,44 @@ func (rt *questRuntime) worldRefusal(ctx context.Context, sess *gateway.Session,
 
 // openWorld opens q's world, takes e in and asks its fellows.
 func (rt *questRuntime) openWorld(ctx context.Context, sess *gateway.Session, e world.Entity, q *quest.Quest) bool {
+	return rt.openStage(ctx, sess, e, q, 0, nil)
+}
+
+// stageWorld is the world of q's stage and its life.
+func stageWorld(q *quest.Quest, stage int) (string, int) {
+	w := q.Rule.World
+	if stage < len(w.Stages) && w.Stages[stage].World != "" {
+		return w.Stages[stage].World, w.Stages[stage].Millis
+	}
+	return w.World, w.Millis
+}
+
+// openStage is openWorld for one of q's stages, entered from prev's world
+// when that is not nil.
+func (rt *questRuntime) openStage(ctx context.Context, sess *gateway.Session, e world.Entity, q *quest.Quest, stage int, prev *questWorld) bool {
 	r, m := q.Rule, GameWorlds()
+	code, millis := stageWorld(q, stage)
 	log := rt.deps.Logger.With("character_id", e.CharacterID, "quest", q.Code)
-	ref := m.Ref().WorldByCode(r.World.World)
+	ref := m.Ref().WorldByCode(code)
 	if ref == nil {
-		log.Warn("quest: no such world in the game-world data", "world", r.World.World)
+		log.Warn("quest: no such world in the game-world data", "world", code)
 		return false
 	}
-	w, err := m.OpenEvent(ctx, ref.ID, time.Duration(r.World.Millis)*time.Millisecond, questWorldEmpty)
+	w, err := m.OpenEvent(ctx, ref.ID, time.Duration(millis)*time.Millisecond, questWorldEmpty)
 	if err != nil {
 		log.Warn("quest: its world did not open", "err", err)
 		return false
 	}
-	qw := &questWorld{rt: rt, q: q, w: w, leader: e.CharacterID, dead: map[int64]bool{}}
+	qw := &questWorld{rt: rt, q: q, w: w, leader: e.CharacterID, dead: map[int64]bool{}, stage: stage}
 	region, x, z := regionLocalOf(e.Zone, e.Pos)
 	qw.gateTo = gameworld.StartPos{Region: region, X: x, Y: e.Pos.Y, Z: z}
-	qw.fight = gameworld.NewQuestFight(questScript(q), (*questHost)(qw))
+	if prev != nil {
+		qw.from, qw.gateTo = prev.w, prev.gateTo
+	}
+	if o := r.World.Out; o != nil {
+		qw.gateTo = gameworld.StartPos{Region: o.Region, X: o.X, Y: o.Y, Z: o.Z}
+	}
+	qw.fight = gameworld.NewQuestFight(questScript(q, stage), (*questHost)(qw))
 	questWorlds.mu.Lock()
 	if questWorlds.byWorld == nil {
 		questWorlds.byWorld, questWorlds.invites = map[*gameworld.World]*questWorld{}, map[int64]questInvite{}
@@ -196,12 +226,15 @@ func (rt *questRuntime) openWorld(ctx context.Context, sess *gateway.Session, e 
 		w.CloseAsync(gameworld.CloseManual)
 		return false
 	}
+	if r.World.Toll != "" {
+		rt.takeItem(ctx, e.CharacterID, r.World.Toll, 1)
+	}
 	rt.enteredWorld(ctx, e.CharacterID, q)
 	for _, f := range fellows {
 		questWorlds.mu.Lock()
 		questWorlds.invites[f.CharacterID] = questInvite{qw: qw, until: time.Now().Add(questInviteWait)}
 		questWorlds.mu.Unlock()
-		_ = f.Session.Send(&proto.Packet{Opcode: OpRequestBox, Data: encodeQuestInvite(w, r.World.Millis)})
+		_ = f.Session.Send(&proto.Packet{Opcode: OpRequestBox, Data: encodeQuestInvite(w, millis)})
 	}
 	log.Info("quest: world opened", "world", w.ID.String(), "asked", len(fellows))
 	return true
@@ -295,7 +328,8 @@ func (qw *questWorld) lateRefusal(ctx context.Context, sess *gateway.Session, me
 	qw.mu.Lock()
 	begun := qw.fight.Over() || qw.fight.Boss() != 0
 	qw.mu.Unlock()
-	if !with || begun || qw.w.Closed() || me.Life == world.LifeDead || instanceOf(sessionHub(sess)) != nil ||
+	in1 := instanceOf(sessionHub(sess))
+	if !with || begun || qw.w.Closed() || me.Life == world.LifeDead || in1 != nil && in1 != qw.from ||
 		len(qw.w.Members()) >= questWorldMost || !rt.divideOK(me.CharacterID, qw.q) || !rt.achieving(ctx, me.CharacterID, qw.q) {
 		return noticeQuestCondition
 	}
@@ -309,7 +343,20 @@ func (qw *questWorld) lateRefusal(ctx context.Context, sess *gateway.Session, me
 // enters; false when the rule has none, or its item is to be given again.
 func (rt *questRuntime) worldPage(ctx context.Context, sess *gateway.Session, e world.Entity, t *questTalk, q *quest.Quest, st quest.State) bool {
 	r := q.Rule
-	if r.World == nil || r.World.ByItem || t.npc != q.CompleteNPC() ||
+	if r.World == nil {
+		return false
+	}
+	if key := r.Text(quest.TextStranded); key != "" && t.npc == q.CompleteNPC() {
+		// Its world is gone, and nothing leads into it (s:0x8ebe30).
+		t.pending, t.stage = q.ID, talkWorld
+		okPage(sess, key)
+		return true
+	}
+	door := q.CompleteNPC()
+	if r.World.Door != "" {
+		door = r.World.Door
+	}
+	if r.World.ByItem || r.Text(quest.TextPage) == "" || t.npc != door ||
 		r.Supply > 0 && rt.countItem(ctx, e.CharacterID, r.Use) < 1 {
 		return false
 	}
@@ -329,6 +376,11 @@ func (rt *questRuntime) answerWorld(ctx context.Context, sess *gateway.Session, 
 		return
 	}
 	t.stage = talkDone
+	if q.Rule.Text(quest.TextStranded) != "" {
+		rt.terminate(ctx, sess, e, t)
+		rt.giveUp(ctx, sess, e, q)
+		return
+	}
 	if why, no := rt.worldRefusal(ctx, sess, e, q); no {
 		if q.Rule.World.Party {
 			okPage(sess, why)
@@ -357,12 +409,23 @@ func (rt *questRuntime) trapSoldier(me world.Entity, r *quest.Rule, target int64
 
 // --- the script's world ---------------------------------------------------------------
 
-func questScript(q *quest.Quest) *gameworld.QuestScript {
+func questScript(q *quest.Quest, stage int) *gameworld.QuestScript {
 	r, w := q.Rule, q.Rule.World
 	s := &gameworld.QuestScript{Shape: w.Shape, Boss: w.Boss, Add: w.Add, AddEvery: time.Duration(w.AddEvery) * time.Second,
 		AddAfterDeath: w.AddAfterDeath, Fight: time.Duration(w.Fight) * time.Minute, Begin: r.Text(quest.TextBegin),
 		Ten: r.Text(quest.TextTen), Five: r.Text(quest.TextFive), Pass: r.Text(quest.TextPass), Fail: r.Text(quest.TextFail)}
-	for _, st := range w.Stages {
+	s.Scene, s.After = time.Duration(w.SceneSecs)*time.Second, time.Duration(w.AfterSecs)*time.Second
+	s.Escort, s.Hello, s.Onward = w.Escort, w.Hello, w.Next != ""
+	for _, l := range w.Lines {
+		s.Lines = append(s.Lines, gameworld.QuestLine{Key: l.Key, Stays: time.Duration(l.Secs) * time.Second})
+	}
+	for i, st := range w.Stages {
+		if st.World != "" { // one world a stage
+			if i != stage {
+				continue
+			}
+			s.Fight, s.Onward = time.Duration(st.Fight)*time.Minute, i+1 < len(w.Stages)
+		}
 		s.Stages = append(s.Stages, gameworld.QuestStage{Monster: st.Monster, Says: st.Says, Dies: st.Dies, Wins: st.Wins})
 	}
 	return s
@@ -375,6 +438,7 @@ func (rt *questRuntime) tickWorlds(ctx context.Context, now time.Time) {
 	for w, qw := range questWorlds.byWorld {
 		if w.Closed() {
 			delete(questWorlds.byWorld, w)
+			go qw.dropEscort(ctx)
 			continue
 		}
 		open = append(open, qw)
@@ -419,6 +483,7 @@ func (qw *questWorld) tick(ctx context.Context, now time.Time) {
 		}
 	}
 	if !here {
+		qw.dropEscort(ctx)
 		return // nobody has arrived, or everyone left: the empty time runs
 	}
 	qw.mu.Lock()
@@ -578,13 +643,28 @@ func (h *questHost) Remove(id int64) {
 	h.w.Monsters.Remove(id)
 }
 
+// speaker is a monster's or a companion's name as the client looks it up: its
+// text key less the "SN_". Several share another's name (round 1038).
+func speaker(code string) string {
+	key := ""
+	if row, ok := cosRowByCode(code); ok {
+		key = row.NameKey
+	} else if d := gameWorldDeps(); d.NameKey != nil {
+		key = d.NameKey(code)
+	}
+	if name, ok := strings.CutPrefix(key, "SN_"); ok {
+		return name
+	}
+	return code
+}
+
 func (h *questHost) Say(id int64, key string) {
 	code := h.seen.CodeName
 	if m, ok := h.w.Monsters.Get(id); ok {
 		code = m.CodeName
 	}
 	for _, e := range h.players() {
-		_ = sendChatUpdate(e.Session, &ChatUpdate{Type: ChatNPC, Sender: code, Message: key})
+		_ = sendChatUpdate(e.Session, &ChatUpdate{Type: ChatNPC, Sender: speaker(code), Message: key})
 	}
 }
 
@@ -657,10 +737,200 @@ func (h *questHost) Passed() {
 		}
 		st, _ := rt.persist(ctx, id, ql, h.q.ID)
 		rt.sendUpdate(e.Session, quest.UpdateChange, h.q, &st)
-		questNotice(e.Session, r.Text(quest.TextOK))
+		if t := r.Text(quest.TextOK); t != "" {
+			questNotice(e.Session, t)
+		}
+		if r.World.Auto {
+			rt.payNow(ctx, e, ql, h.q)
+		}
 		rt.refreshMarks(ctx, e.Session, id, e.Level)
 		rt.deps.Logger.Info("quest: world won", "character_id", id, "quest", h.q.Code)
 	}
+}
+
+// --- a companion, and the way on ----------------------------------------------------
+
+func escortOf(characterID int64) *cosObj {
+	for _, o := range cosWorld.owned(characterID) {
+		if o.kind == cos.KindEscort || o.kind == cos.KindFighter {
+			return o
+		}
+	}
+	return nil
+}
+
+// dropEscort sends this world's companion away, and no other's: the quest
+// before it still has a world for a while.
+func (qw *questWorld) dropEscort(ctx context.Context) {
+	if o := qw.escort.Swap(nil); o != nil {
+		releaseCOS(ctx, o, releaseDelete)
+	}
+}
+
+func (h *questHost) Escort(code string) {
+	if e, ok := h.w.Hub.EntityByCharacterID(h.leader); ok {
+		spawnCaptive(e, code)
+		h.escort.Store(escortOf(h.leader))
+	}
+}
+
+func (h *questHost) EscortSays(key string) {
+	for _, e := range h.players() {
+		_ = sendChatUpdate(e.Session, &ChatUpdate{Type: ChatNPC, Sender: speaker(h.q.Rule.World.Escort), Message: key})
+	}
+}
+
+func (h *questHost) There() bool {
+	for _, s := range h.q.Rule.Spots {
+		zone, at, ok := InstancePlace(h.w, s.Region, s.X, s.Y, s.Z)
+		if !ok {
+			continue
+		}
+		for _, e := range h.players() {
+			if e.Move != nil {
+				e.Pos, _ = e.Move.At(time.Now())
+			}
+			if e.Life != world.LifeDead && e.Zone == zone && math.Hypot(e.Pos.X-at.X, e.Pos.Z-at.Z) <= s.Radius {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (h *questHost) Failed() {
+	for _, e := range h.players() {
+		h.rt.giveUp(context.Background(), e.Session, e, h.q)
+	}
+}
+
+func (h *questHost) Onward() {
+	qw := (*questWorld)(h)
+	go qw.onward(context.Background())
+}
+
+// onward sends the world's players to the next stage's world, or into the
+// next quest's.
+func (qw *questWorld) onward(ctx context.Context) {
+	rt, r := qw.rt, qw.q.Rule
+	qw.dropEscort(ctx)
+	if r.World.Next != "" {
+		q := rt.cat.ByCode[r.World.Next]
+		for _, e := range (*questHost)(qw).players() {
+			if q == nil || !rt.startNow(ctx, e, q) {
+				continue
+			}
+			if q.Rule != nil && q.Rule.World != nil {
+				rt.openStage(ctx, e.Session, e, q, 0, qw)
+			}
+		}
+		return
+	}
+	lead := qw.leader
+	if rt.deps.Parties != nil {
+		if p, in := rt.deps.Parties.Get(lead); in {
+			lead = p.LeaderID
+		}
+	}
+	e, ok := qw.w.Hub.EntityByCharacterID(lead)
+	if !ok || e.Session == nil || e.Life == world.LifeDead {
+		rt.deps.Logger.Info("quest: nobody leads on", "quest", qw.q.Code, "stage", qw.stage)
+		return
+	}
+	rt.openStage(ctx, e.Session, e, qw.q, qw.stage+1, qw)
+}
+
+// startNow starts q for e with no NPC (READ s:0x8e51a0).
+func (rt *questRuntime) startNow(ctx context.Context, e world.Entity, q *quest.Quest) bool {
+	ql, err := rt.logOf(ctx, e.CharacterID)
+	if err != nil {
+		return false
+	}
+	ql.mu.Lock()
+	if s := ql.log[q.ID]; s != nil && s.Status != quest.StatusNoData {
+		again := s.Status == quest.StatusAchieving
+		ql.mu.Unlock()
+		return again
+	}
+	s, give := quest.Start(ql.log, q)
+	st := s.Clone()
+	ql.mu.Unlock()
+	for _, it := range give {
+		rt.addItem(ctx, e.CharacterID, it.Code, max(it.Count, 1))
+	}
+	_, _ = rt.persist(ctx, e.CharacterID, ql, q.ID)
+	rt.sendUpdate(e.Session, quest.UpdateAdd, q, &st)
+	rt.refreshMarks(ctx, e.Session, e.CharacterID, e.Level)
+	rt.deps.Logger.Info("quest: started by itself", "character_id", e.CharacterID, "quest", q.Code)
+	return true
+}
+
+// payNow pays a finished quest where its player stands.
+func (rt *questRuntime) payNow(ctx context.Context, e world.Entity, ql *questLog, q *quest.Quest) {
+	ql.wmu.Lock()
+	ql.mu.Lock()
+	var prev quest.State
+	if s := ql.log[q.ID]; s != nil {
+		prev = s.Clone()
+	}
+	ok, take := quest.Claim(ql.log, q, "")
+	ql.mu.Unlock()
+	if !ok {
+		ql.wmu.Unlock()
+		return
+	}
+	if _, err := rt.persistLocked(ctx, e.CharacterID, ql, q.ID); err != nil {
+		ql.mu.Lock()
+		ql.log[q.ID] = &prev
+		ql.mu.Unlock()
+		ql.wmu.Unlock()
+		return
+	}
+	ql.wmu.Unlock()
+	for _, it := range take {
+		rt.takeItem(ctx, e.CharacterID, it.Code, -1)
+	}
+	rt.pay(ctx, e.Session, e, q, q.Reward.Items)
+	rt.sendUpdate(e.Session, quest.UpdateDropped, q, nil)
+	questNotice(e.Session, quest.NoticeEnd)
+}
+
+// giveUp takes a quest under way from e, and the one before it back.
+func (rt *questRuntime) giveUp(ctx context.Context, sess *gateway.Session, e world.Entity, q *quest.Quest) {
+	ql, err := rt.logOf(ctx, e.CharacterID)
+	if err != nil {
+		return
+	}
+	ql.mu.Lock()
+	active := ql.log.Active(q.ID)
+	take := quest.Abandon(ql.log, q)
+	ql.mu.Unlock()
+	if !active {
+		return
+	}
+	for _, it := range take {
+		rt.takeItem(ctx, e.CharacterID, it.Code, -1)
+	}
+	_, _ = rt.persist(ctx, e.CharacterID, ql, q.ID)
+	rt.sendUpdate(sess, quest.UpdateRemove, q, nil)
+	rt.undoBack(ctx, e, ql, q)
+	rt.refreshMarks(ctx, sess, e.CharacterID, e.Level)
+	rt.deps.Logger.Info("quest: lost", "character_id", e.CharacterID, "quest", q.Code)
+}
+
+// undoBack has the quest before q done again.
+func (rt *questRuntime) undoBack(ctx context.Context, e world.Entity, ql *questLog, q *quest.Quest) {
+	if q.Rule == nil || q.Rule.World == nil || q.Rule.World.Back == "" {
+		return
+	}
+	b := rt.cat.ByCode[q.Rule.World.Back]
+	if b == nil {
+		return
+	}
+	ql.mu.Lock()
+	quest.Undo(ql.log, b)
+	ql.mu.Unlock()
+	_, _ = rt.persist(ctx, e.CharacterID, ql, b.ID)
 }
 
 func (h *questHost) Gate() {
@@ -673,6 +943,7 @@ func (h *questHost) Gate() {
 
 func (h *questHost) End(why string) {
 	h.rt.deps.Logger.Info("quest: world closes", "quest", h.q.Code, "world", h.w.ID.String(), "why", why, "inside", len(h.w.Members()))
+	(*questWorld)(h).dropEscort(context.Background())
 	h.w.CloseAsync(gameworld.CloseManual)
 }
 

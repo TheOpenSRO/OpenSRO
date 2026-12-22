@@ -15,8 +15,10 @@ const INVISIBLE_USER := 2
 ## scene's objects do not have here (no fidget, no plate, no culling).
 const OBJ_NODRAW := "*SCR_OBJ_NODRAW"
 const OBJ_DRAW := "*SCR_OBJ_DRAW"
-const OBJ_QUIET := ["*SCR_OBJ_NOIDLE", "*SCR_OBJ_NODRAWNAME", "*SCR_OBJ_WALKSPEED", "*SCR_OBJ_RUNSPEED",
-	"*SCR_OBJ_NOFRUSTUM", "*SCR_OBJ_FRUSTUM"]
+const OBJ_QUIET := ["*SCR_OBJ_NOIDLE", "*SCR_OBJ_NODRAWNAME", "*SCR_OBJ_NOFRUSTUM", "*SCR_OBJ_FRUSTUM"]
+const OBJ_WALKSPEED := "*SCR_OBJ_WALKSPEED"
+const OBJ_RUNSPEED := "*SCR_OBJ_RUNSPEED"
+const NOBLEND := "*SCR_ANI_NOBLEND"
 
 ## The player's own copy (S_Start makes it).
 const PLAYER := "*player"
@@ -43,6 +45,8 @@ var _bar_len := 0.0
 var _sheet_start := 0.0
 var _sheet_len := 0.0
 var _sheet_mode := -1
+## Mode 3's three times, ms: covering, covered, clearing.
+var _sheet_steps := Vector3.ZERO
 var _next := 0
 
 func _init(p_commands: Array[SceneScript.Command], p_stage: Object) -> void:
@@ -72,6 +76,7 @@ func step(delta: float) -> bool:
 	if region != 0:
 		stage.camera(region, pose)
 	stage.overlay(bars, sheet)
+	stage.step(delta)
 	# OURS: a script without S_End ends with its last command.
 	if _next >= commands.size() and path == null:
 		finish(false)
@@ -114,7 +119,8 @@ func _run(c: SceneScript.Command) -> bool:
 			_sheet_start = clock_ms
 			_sheet_len = maxf(c.number(0) * 1000.0, 1.0)
 			_sheet_mode = c.whole(5)
-			if _sheet_mode > 1:
+			_sheet_steps = Vector3(c.number(6), c.number(7), c.number(8)) * 1000.0
+			if _sheet_mode > 1 and _sheet_mode != 3:
 				_sheet_mode = -1
 				print("SCENE: S_Lighting's mode %s is not drawn" % c.text(5))
 		"S_CameraSetState":
@@ -173,16 +179,54 @@ func _run(c: SceneScript.Command) -> bool:
 			match c.text(1):
 				OBJ_NODRAW: stage.show(c.text(0), false)
 				OBJ_DRAW: stage.show(c.text(0), true)
+				OBJ_WALKSPEED: stage.speed(c.text(0), false, c.number(2))
+				OBJ_RUNSPEED: stage.speed(c.text(0), true, c.number(2))
 				_:
 					if not OBJ_QUIET.has(c.text(1)):
 						print("SCENE: option %s is not known" % c.text(1))
 		"S_ObjectAniToIndex":
-			stage.play(c.text(0), c.text(3), c.number(2))
+			stage.play(c.text(0), c.text(3), c.number(2), c.text(1) != NOBLEND)
+		"S_ObjectAniToName":
+			stage.play_file(c.text(0), c.text(3), c.number(2), c.text(1) != NOBLEND)
+		"S_ObjectAniStopAll":
+			stage.still(c.text(0))
+		"S_ObjectMotionState":
+			stage.gait(c.text(0), c.whole(1))
+		"S_ObjectMoveTo":
+			# READ: a further number (an angle, in every script) is not read.
+			stage.move(c.text(0), _region(c, 1), Vector3(c.number(3), c.number(4), c.number(5)))
+		"S_ObjectTurn":
+			stage.turn(c.text(0), deg_to_rad(c.number(1)))
+		"S_DecoEftAdd":
+			stage.wear(c.text(0), c.text(7), c.text(8), Vector3(c.number(1), c.number(2), c.number(3)), c.number(5), c.number(6))
+		"S_DecoEftClear":
+			stage.bare(c.text(0))
+		"S_DecoSkillTarget":
+			stage.cast(c.text(1), c.text(2), c.text(3))
+		"S_EffectCreate":
+			stage.effect(c.text(0), c.text(1), _region(c, 2), Vector3(c.number(4), c.number(5), c.number(6)),
+				deg_to_rad(c.number(7)), c.number(8), c.whole(9) != 0)
+		"S_StaticCreateEx":
+			stage.words(c.text(0), _box(c), Vector2i(POS.get(c.text(9), 0), POS.get(c.text(10), 0)),
+				Color8(c.whole(11) & 0xFF, c.whole(12) & 0xFF, c.whole(13) & 0xFF), c.whole(14), c.text(15))
+		"S_StaticRelease":
+			stage.no_words(c.text(0))
+		"S_TextureFade":
+			stage.picture(_box(c), Vector3(c.number(9), c.number(10), c.number(11)), c.text(12))
 		"S_ObjectRelease":
 			stage.release(c.text(0))
 		_:
 			print("SCENE: %s is not carried out" % c.name)
 	return false
+
+## POS_ words: the start, the middle and the end of a side.
+const POS := {"POS_LEFT": 0, "POS_TOP": 0, "POS_CENTER": 1, "POS_RIGHT": 2, "POS_BOTTOM": 2}
+
+## A box on the screen from argument 1 on (READ, c:0x503f10): {"at": the
+## screen's point, "of": the box's own point put there, "size", "by"}.
+static func _box(c: SceneScript.Command) -> Dictionary:
+	return {"at": Vector2i(POS.get(c.text(1), 0), POS.get(c.text(2), 0)), "of": Vector2i(POS.get(c.text(3), 0), POS.get(c.text(4), 0)),
+		"size": Vector2(c.number(5), c.number(6)), "by": Vector2(c.number(7), c.number(8))}
 
 static func _region(c: SceneScript.Command, at: int) -> int:
 	return ((c.whole(at + 1) & 0xFF) << 8) | (c.whole(at) & 0xFF)
@@ -195,5 +239,17 @@ func _step_sheet() -> void:
 	if _sheet_mode < 0:
 		sheet.a = 0.0
 		return
-	var u := clampf((clock_ms - _sheet_start) / _sheet_len, 0.0, 1.0)
+	var t := clock_ms - _sheet_start
+	if _sheet_mode == 3:
+		sheet.a = in_and_out(t, _sheet_steps)
+		return
+	var u := clampf(t / _sheet_len, 0.0, 1.0)
 	sheet.a = 1.0 - u if _sheet_mode == 0 else u
+
+## How much of a sheet or a picture shows `t` after its start: it comes over
+## steps.x, stays for steps.y and goes over steps.z (all of one unit).
+static func in_and_out(t: float, steps: Vector3) -> float:
+	if t < steps.x:
+		return maxf(t, 0.0) / steps.x
+	t -= steps.x + steps.y
+	return 1.0 if t <= 0.0 else clampf(1.0 - t / maxf(steps.z, 0.001), 0.0, 1.0)

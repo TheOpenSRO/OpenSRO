@@ -133,8 +133,12 @@ var (
 	reWord    = regexp.MustCompile(`\*\(undefined\d \*\)\(puVar\d+ \+ (0x[0-9a-f]+|\d+)\) = ([^;]+);`) // 4-byte steps
 	reArr     = regexp.MustCompile(`(puVar\d+)\[(0x[0-9a-f]+|\d+)\] = ([^;]+);`)
 	// reLoop is the index a loop's counter gives, reBranch a branch on it.
-	reLoop     = regexp.MustCompile(`\(puVar\d+ \+ 2\) = \(char\)(\w+);`)
-	reBranch   = regexp.MustCompile(`^\s*(?:if \((\w+) == |case )(0x[0-9a-f]+|\d+)(?:\) \{|:)`)
+	reLoop   = regexp.MustCompile(`\(puVar\d+ \+ 2\) = \(char\)(\w+);`)
+	reBranch = regexp.MustCompile(`^\s*(?:if \((\w+) == |case )(0x[0-9a-f]+|\d+)(?:\) \{|:)`)
+	// The class or a mission kept in a local of its own (QNO_TQ_BAEKRYOUNG_17,
+	// round 1038).
+	reSelf     = regexp.MustCompile(`^\s*(local_\w+) = param_1;`)
+	reOwn      = regexp.MustCompile(`^\s*(local_\w+) = \(undefined4 \*\)FUN_009dd2bc\(`)
 	reFloatVar = regexp.MustCompile(`(uVar\d+) = _DAT_([0-9a-f]+);`)
 )
 
@@ -158,6 +162,7 @@ func ParseDecomp(r io.Reader, dataFloat func(va uint32) (float64, bool)) map[str
 	var mis, base *compiledMission // base: a loop's mission before its branches
 	var made []*compiledMission    // the branches' own
 	floatVars := map[string]float64{}
+	var self, own *regexp.Regexp // the locals reSelf and reOwn name
 	for sc.Scan() {
 		line := sc.Text()
 		if m := reFunc.FindStringSubmatch(line); m != nil {
@@ -166,6 +171,7 @@ func ParseDecomp(r io.Reader, dataFloat func(va uint32) (float64, bool)) map[str
 			out[cur.Code] = cur
 			mis, base, made = nil, nil, nil
 			floatVars = map[string]float64{}
+			self, own = nil, nil
 			continue
 		}
 		if reNextFunc.MatchString(line) {
@@ -174,6 +180,16 @@ func ParseDecomp(r io.Reader, dataFloat func(va uint32) (float64, bool)) map[str
 		}
 		if cur == nil {
 			continue
+		}
+		if m := reSelf.FindStringSubmatch(line); m != nil {
+			self = regexp.MustCompile(`\b` + m[1] + `\b`)
+		} else if self != nil {
+			line = self.ReplaceAllString(line, "param_1")
+		}
+		if m := reOwn.FindStringSubmatch(line); m != nil {
+			own = regexp.MustCompile(`\b` + m[1] + `\b`)
+		} else if own != nil {
+			line = own.ReplaceAllString(line, "puVar0")
 		}
 		if m := reFloatVar.FindStringSubmatch(line); m != nil && dataFloat != nil {
 			va, _ := strconv.ParseUint(m[2], 16, 32)

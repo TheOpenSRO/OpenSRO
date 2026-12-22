@@ -146,6 +146,8 @@ static func assemble_from_archive(
 	archive: Pk2Reader, bsr_path: String, with_animation: bool = false, canonical: bool = false,
 	material_slot: int = 0, skinned_object: bool = false
 ) -> AssembledCharacter:
+	if bsr_path.to_lower().ends_with(".cpd"):
+		return _assemble_compound(archive, bsr_path, with_animation, canonical, material_slot)
 	var bsr_data := _read(archive, bsr_path)
 	if bsr_data.is_empty():
 		push_error("SkinnedBsrAssembler: %s not found in archive" % bsr_path)
@@ -331,6 +333,44 @@ static func assemble_from_archive(
 	# Round 794: a body with cloth joins the Dynamic Animation driver.
 	ClothDriver.enlist(result.skeleton)
 	return result
+
+## A character put together in its file (round 1038): a `.cpd` names a body
+## and what it wears -- ShinMoo's a man's body, a heavy suit, a spear and long
+## hair; the Assassin's a robe, a sword and a shield (MEASURED, the only two a
+## monster or an NPC uses). The body comes first and the rest is worn as a
+## player's items are, the body's pieces under them hidden. The clips are its
+## weapon's (INFERRED: the group is read off the weapon's file).
+static func _assemble_compound(archive: Pk2Reader, path: String, with_animation: bool, canonical: bool, slot: int) -> AssembledCharacter:
+	var bytes := _read(archive, path)
+	var parts := CpdReader.parse(bytes) if not bytes.is_empty() else null
+	if parts == null or parts.bsr_paths.is_empty():
+		push_error("SkinnedBsrAssembler: %s not found, or names no body" % path)
+		return null
+	var body := assemble_from_archive(archive, parts.bsr_paths[0], false, canonical, slot)
+	if body == null:
+		return null
+	var worn: Array = []
+	for item in parts.bsr_paths.slice(1):
+		var got := attach_item_from_archive(archive, body.skeleton, item, true, body.canonical_skin)
+		if got != null:
+			worn.append(got.attachable)
+		if body.default_group == "":
+			body.default_group = weapon_group_of(item)
+	apply_body_hides(body.skeleton, body.parsed, worn)
+	if with_animation:
+		body.idle_animation = animation_for(archive, body, BsrReader.AnimationEntry.TYPE_STAND)
+	return body
+
+## The clip group of a Chinese weapon's file, "" for anything else.
+static func weapon_group_of(path: String) -> String:
+	var p := path.to_lower()
+	if not p.contains("\\weapon\\"):
+		return ""
+	var name := p.get_file() if p.contains("/") else p.get_slice("\\", p.get_slice_count("\\") - 1)
+	for pair in [["sword", "sword"], ["blade", "sword"], ["spear", "spear"], ["tblade", "spear"], ["bow", "bow"]]:
+		if name.begins_with(pair[0]):
+			return pair[1]
+	return ""
 
 ## The meta a body's own mesh node carries: its index in the body `.bsr`'s
 ## mesh list (BsrReader.ParsedObject.all_mesh_paths()), which is what the

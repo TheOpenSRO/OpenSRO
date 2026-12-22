@@ -37,7 +37,21 @@ class Stub extends RefCounted:
 	func dress(n: String) -> void: did.append(["dress", n])
 	func place(n: String, r: int, at: Vector3, h: float) -> void: did.append(["place", n, r, at, h])
 	func show(n: String, on: bool) -> void: did.append(["show", n, on])
-	func play(n: String, a: String, s: float) -> void: did.append(["play", n, a, s])
+	func play(n: String, a: String, s: float, blend: bool) -> void: did.append(["play", n, a, s, blend])
+	func play_file(n: String, f: String, s: float, blend: bool) -> void: did.append(["file", n, f, s, blend])
+	func still(n: String) -> void: did.append(["still", n])
+	func speed(n: String, running: bool, v: float) -> void: did.append(["speed", n, running, v])
+	func gait(n: String, state: int) -> void: did.append(["gait", n, state])
+	func move(n: String, r: int, at: Vector3) -> void: did.append(["move", n, r, at])
+	func turn(n: String, h: float) -> void: did.append(["turn", n, h])
+	func wear(n: String, e: String, b: String, by: Vector3, s: float, after: float) -> void: did.append(["wear", n, e, b, by, s, after])
+	func bare(n: String) -> void: did.append(["bare", n])
+	func cast(a: String, b: String, code: String) -> void: did.append(["cast", a, b, code])
+	func effect(n: String, e: String, r: int, at: Vector3, h: float, s: float, keep: bool) -> void: did.append(["effect", n, e, r, at, h, s, keep])
+	func words(n: String, box: Dictionary, al: Vector2i, c: Color, f: int, t: String) -> void: did.append(["words", n, box, al, c, f, t])
+	func no_words(n: String) -> void: did.append(["no_words", n])
+	func picture(box: Dictionary, steps: Vector3, ddj: String) -> void: did.append(["picture", box, steps, ddj])
+	func step(_d: float) -> void: pass
 	func release(n: String) -> void: did.append(["release", n])
 
 func _initialize() -> void:
@@ -47,6 +61,7 @@ func _initialize() -> void:
 	_camera()
 	_drawing()
 	_objects()
+	_acting()
 	_cast()
 	_overlay()
 	if _failures == 0:
@@ -145,13 +160,38 @@ func _objects() -> void:
 		+ "0.5 S_Teleport *player 1 2 3 4 5 180\n0.6 S_ObjectRelease m\n0.7 S_End 0", 2.0)[0]
 	_check(st.did.slice(0, 2) == [["create", "m", "MOB_X", 513, Vector3(3, 4, 5), deg_to_rad(90.0), 2.0],
 		["create", "p", "CHAR_CH_WOMAN_ADVENTURER", 513, Vector3(3, 4, 5), 0.0, 1.0]], "objects by code and by number (got %s)" % str(st.did.slice(0, 2)))
-	_check(st.did.slice(2) == [["dress", "p"], ["play", "m", "*ANI_EMOTION01", 0.8], ["show", "p", false],
+	_check(st.did.slice(2) == [["dress", "p"], ["play", "m", "*ANI_EMOTION01", 0.8, false], ["show", "p", false],
 		["place", "*player", 513, Vector3(3, 4, 5), PI], ["release", "m"], ["finish", false]], "and what they are told (got %s)" % str(st.did.slice(2)))
 	var clip := BanReader.ParsedAnimation.new()
 	clip.duration_ms = 800
 	clip.key_times = PackedInt32Array([0, 400, 800])
 	var slow := SceneStage.at_speed(clip, 0.8)
 	_check(slow.duration_ms == 1000 and slow.key_times == PackedInt32Array([0, 500, 1000]) and clip.duration_ms == 800, "a clip at 0.8 runs longer; the shared one stays")
+
+func _acting() -> void:
+	var st: Stub = _run("0 S_ObjectOptionSet a *SCR_OBJ_WALKSPEED 12\n0 S_ObjectMotionState a 1\n0 S_ObjectMoveTo a 1 2 3 4 5 90\n0 S_ObjectTurn a 180 1\n"
+		+ "0.1 S_ObjectAniToName a *SCR_ANI_BLEND 1.5 \"x\\y.ban\"\n0.1 S_ObjectAniStopAll a\n0.2 S_DecoEftAdd a 1 2 3 1 0.5 250 \"e.efp\" \"Bip01\"\n"
+		+ "0.2 S_DecoEftClear a\n0.3 S_DecoSkillTarget 1 a b SKILL_X 0\n0.3 S_EffectCreate f \"g.efp\" 1 2 3 4 5 90 2 1\n9 S_End 0", 1.0)[0]
+	_check(st.did == [["speed", "a", false, 12.0], ["gait", "a", 1], ["move", "a", 513, Vector3(3, 4, 5)], ["turn", "a", PI],
+		["file", "a", "x\\y.ban", 1.5, true], ["still", "a"], ["wear", "a", "e.efp", "Bip01", Vector3(1, 2, 3), 0.5, 250.0], ["bare", "a"],
+		["cast", "a", "b", "SKILL_X"], ["effect", "f", "g.efp", 513, Vector3(3, 4, 5), PI / 2.0, 2.0, true]], "figures walk, turn, act and cast (got %s)" % str(st.did))
+	st = _run("0 S_StaticCreateEx t POS_CENTER POS_BOTTOM POS_CENTER POS_BOTTOM 400 50 0 -20 POS_CENTER POS_TOP 255 128 0 4 \"*SN_X\"\n0.1 S_StaticRelease t\n"
+		+ "0.2 S_TextureFade p POS_LEFT POS_TOP POS_LEFT POS_TOP 1024 768 0 0 1 2 3 \"a.ddj\"\n9 S_End 0", 1.0)[0]
+	var low := {"at": Vector2i(1, 2), "of": Vector2i(1, 2), "size": Vector2(400, 50), "by": Vector2(0, -20)}
+	_check(st.did == [["words", "t", low, Vector2i(1, 0), Color8(255, 128, 0), 4, "*SN_X"], ["no_words", "t"],
+		["picture", {"at": Vector2i.ZERO, "of": Vector2i.ZERO, "size": Vector2(1024, 768), "by": Vector2.ZERO}, Vector3(1, 2, 3), "a.ddj"]],
+		"texts and pictures (got %s)" % str(st.did))
+	_check(SceneOverlay.place(low, Vector2(1000, 700)) == Rect2(300, 630, 400, 50), "a box stands where its two points say (got %s)" % str(SceneOverlay.place(low, Vector2(1000, 700))))
+	var steps := Vector3(1, 2, 4)
+	_check(ScenePlayer.in_and_out(0.5, steps) == 0.5 and ScenePlayer.in_and_out(2.9, steps) == 1.0 and ScenePlayer.in_and_out(5.0, steps) == 0.5
+		and ScenePlayer.in_and_out(8.0, steps) == 0.0, "it comes, stays and goes")
+	_check(ScenePlayer.in_and_out(0.0, Vector3(0, 1, 0)) == 1.0 and ScenePlayer.in_and_out(1.1, Vector3(0, 1, 0)) == 0.0, "at once when a time is nothing")
+	st = _run("0 S_Lighting 1 0 9 9 9 3 0.5 1 0.5\n9 S_End 0", 1.0)[0]
+	_check(st.sheet.a == 1.0 and st.sheet.r8 == 9, "a flash covers (got %s)" % str(st.sheet))
+	st = _run("0 S_Lighting 1 0 9 9 9 3 0.5 1 0.5\n9 S_End 0", 3.0)[0]
+	_check(st.sheet.a == 0.0, "and is gone")
+	_check(SceneStage.walked(Vector3.ZERO, Vector3(10, 4, 0), 5.0) == Vector3(5, 2, 0) and SceneStage.walked(Vector3.ZERO, Vector3(3, 1, 0), 5.0) == Vector3(3, 1, 0),
+		"a walk is even and ends where it should")
 
 func _cast() -> void:
 	_check(SceneCast.body_code(0) == "CHAR_CH_MAN_ADVENTURER" and SceneCast.body_code(51) == "CHAR_EU_WOMAN_WITCH", "the table's ends")
