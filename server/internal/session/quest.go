@@ -103,6 +103,7 @@ const (
 	talkPages  // a RuleTalk's conversation
 	talkDrinks // the innkeeper's game
 	talkBook   // and its bargain
+	talkWorld  // the line into a quest's own world (questworld.go)
 )
 
 type questTalk struct {
@@ -687,7 +688,7 @@ func (rt *questRuntime) answer(ctx context.Context, sess *gateway.Session, e wor
 			t.stage = talkDone
 			rt.accept(ctx, sess, e, t, ql, q)
 		}
-	case talkRefill, talkPages, talkDrinks, talkBook:
+	case talkRefill, talkPages, talkDrinks, talkBook, talkWorld:
 		rt.answerRule(ctx, sess, e, t, ql, resp)
 	case talkDone:
 		// Every closing page's one line, OK: TerminateMenu (s:0x920110,
@@ -1177,6 +1178,7 @@ func questOnKill(ctx context.Context, sess *gateway.Session, characterID int64, 
 		return
 	}
 	rt.uniqueKill(ctx, sess, monster)
+	questWorldKill(sess, characterID, monster)
 	rt.creditKill(ctx, sess, characterID, monster, false)
 	rt.convertKill(ctx, sess, characterID, monster)
 	if rt.deps.Parties == nil || !rt.partyKill(monster.CodeName) {

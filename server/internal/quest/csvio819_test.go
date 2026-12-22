@@ -62,6 +62,22 @@ func TestApply819Setters(t *testing.T) {
 
 // A quest killing only quest-spawned monsters nothing spawns is out of play;
 // one naming a field monster (spawned or not) stays.
+// A world quest's monsters are its world's; without the world it is hidden.
+func TestHideWorldless(t *testing.T) {
+	q := &Quest{ID: 1, Code: "QNO_W", Rule: &Rule{Kind: RuleWorld, World: &WorldRule{World: "INS_QNO_W"}},
+		Missions: []Mission{{Type: MissionKillMonster, Targets: []string{"MOB_QT_W"}}}}
+	cat := NewCatalog([]*Quest{q})
+	if got := cat.HideUnspawnedQuestMonsters(func(string) bool { return false }); len(got) != 0 {
+		t.Fatalf("hidden for its monster: %v", got)
+	}
+	if got := cat.HideWorldless(func(w string) bool { return w == "INS_QNO_W" }); len(got) != 0 || len(q.NoSpawn) != 0 {
+		t.Fatalf("hidden with its world there: %v", got)
+	}
+	if got := cat.HideWorldless(func(string) bool { return false }); len(got) != 1 || q.Playable() {
+		t.Fatalf("offered without its world: %v", got)
+	}
+}
+
 func TestHideUnspawnedQuestMonsters(t *testing.T) {
 	mk := func(id int64, code string, targets ...string) *Quest {
 		return &Quest{ID: id, Code: code, Source: SourceScript, Race: -1, StartNPCs: []string{"NPC_A"},

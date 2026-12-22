@@ -67,6 +67,10 @@ func _test_log() -> void:
 	_check(int(l.active[0][0]) == 5 and (l.active[0][1] as QuestNet.View).status == 2, "the log's active quest")
 
 func _test_talk_and_misc() -> void:
+	var inv := PackedByteArray([7, 0x29, 0, 1, 0, 6, 0, 0, 0, 0, 2, 1, 0x40, 0x77, 0x1b, 0, 0x60, 0xea, 0, 0, 0, 0])
+	_check(QuestNet.is_world_invitation(inv), "0x3080 kind 7 is a quest world's")
+	inv[0] = 9
+	_check(not QuestNet.is_world_invitation(inv) and not QuestNet.is_world_invitation(PackedByteArray([7, 1])), "no other box is")
 	var page := QuestNet.encode_talk_page(QuestNet.PAGE_LIST, "SN_NPC_A_QS", PackedStringArray(["SN_QNO_A", "SN_QNO_B"]))
 	_check(_hex(page) == "04 0b 00 53 4e 5f 4e 50 43 5f 41 5f 51 53 02 08 00 53 4e 5f 51 4e 4f 5f 41 08 00 53 4e 5f 51 4e 4f 5f 42", "0x30d4 list page bytes")
 	var p := QuestNet.decode_talk_page(page)

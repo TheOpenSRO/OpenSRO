@@ -88,7 +88,7 @@ exporter reads them from the project's decompilation (`-decomp-dir`,
 |---|---|
 | `param_1[0xc2] \|= m`, `+0x23`, `+4` | condition flags, level, the second value (as the Lua builder's +0x86c/+0x820 are copied there, 0x929660 READ) |
 | `param_1[0xc4] + 8 + 4i` | the quest NPCs |
-| `FUN_00401fc0("NPC_...")` x2 | the complete NPC, then the start NPC (INFERRED: CONS_2 pushes MERCHANT then POTION, and the scripted CONS_3 after it starts at MERCHANT) |
+| `FUN_00401fc0("NPC_...")` x n | the NPCs the quest is brought to, in order (round 1037, below) |
 | `FUN_00401fc0("QNO_...")`, `param_1[0x150]` | prerequisites, how many of them are needed |
 | `param_1[0x126+i]` | quest NPC i's greeting |
 | `param_1[0x130+k]` | the menu text of key k, in the builder's per-NPC block order READ in 0x86c4b0 (and its tail by disassembly, 0x86c820..0x86c978): REQUEST_ACCEPT_QUEST, AT_ACCEPT, AT_DENY, NOT_ACHIEVED, ACHIEVED, NOT_ACHIEVED2, INVENTORY_FULL, CONTENT_STRING, GREETING (0x138: every single-NPC class stores `SN_NPC_*_QS` there), ACHIEVED_NOW, ABORT_BY_LEVELUP, COUNT_LIMIT, TIME_LIMIT_AUTO_ABORT, MIDDLE_ACHIEVED, ACCEPT_AFTER_ONE_CLEAR, NOT_PARTY |
@@ -101,6 +101,23 @@ quest; a gather whose +0x249 is 0 is one the player is not shown (`Mission.Aux`)
 prerequisites are five lists (READ, `s:0x929660`'s copies): +0x408 finished, +0x420 one of
 them finished, +0x430 under way, +0x440 and +0x450 not finished.
 
+**Who offers, who pays (READ, round 1037).** The first quest NPC offers. The last NPC of the
+pushed list pays, except where a talk or delivery mission says that it ends the quest where it
+is done: byte +0x110 of a delivery, +0x6a of a talk. `QNO_EU_CONS_2` sets it and the merchant
+pays; `QNO_CH_POTION_2` does not, and its text sends the player back to the herbalist. The
+talks and report texts agree. Before, the first pushed NPC paid and the second offered: 48
+quests were offered or paid by the wrong NPC. A setup that names another NPC than its list (`QNO_WC_POTION_4`)
+follows the list.
+
+A setup may build several missions in a loop, with a branch for each. Eight quests were read as
+their last branch only (`QNO_CH_PRIEST_1` has eight relics to collect, `QNO_CA_THIEF_2` five
+people to visit). Of `QNO_RM_OLDWOMAN_4`'s three talks one ends the quest; the other two are
+conversation only and not kept (OPEN).
+
+**The berserk rank (READ, round 1037).** The pay function (vtable slot 103) of the last Hwan
+quests calls the player's +0x314 with a rank, `s:0x8f89a1` (1) and `s:0x905d51` (2), as
+`LuaSetHwanLevel` does for ranks 3 and 4. The exporter reads it from the exe.
+
 ## 4. Coverage (the user's data, MEASURED by the exporter's `-quest-report`)
 
 | | quests |
@@ -109,9 +126,9 @@ them finished, +0x430 under way, +0x440 and +0x450 not finished.
 | scripted (Lua) | 529 |
 | compiled, setup read | 149 of 154 |
 | questdata only (tutorials, event guide) | 13 |
-| **playable** (every mission modelled, a start NPC) | **665** |
-| **reachable** (playable and every prerequisite chain playable) | **622** |
-| of those, their monsters stand in the world (round 1035: the rest fight in an instance) | **598** |
+| **playable** (every mission modelled, a start NPC) | **668** |
+| **reachable** (playable and every prerequisite chain playable) | **658** |
+| of those, their monsters stand in the world or in the quest's own world (round 1037) | **657** |
 
 The early game: China's Jangan quests (QNO_CH_SMITH_1, CHEF_1, SOLDIER_EA1_1,
 POTION_1/2/3/4, SOLDIER_EA2_1, PRIEST_1, SHAMAN_1/2, GENARAL_BO_1/2,
@@ -236,7 +253,9 @@ when it has quest business with the character.
   `COUNT_LIMIT` when picked; OpenSRO's list leaves quests at their limit out, as before).
 - The start branch's other COUNT_LIMIT test (the condition block's +0xc and +0x10).
 - Party credit; `LuaSetAchievedPoint` (the temple's reputation).
-- The instance quests (`INS_QNO_*`: 20 of them, among them the last steps of the Hwan chains).
+- The Baekryeong quests 10 and 13 to 17: scenes and escorts in instances (`INS_QNO_TQ_BAEKRYEONG_*`).
+- `QNO_EU_EASTEU_21` and `QNO_EU_IVY_3`: instance quests no character can reach in this data.
+- What a delivery hands over in return (+0x6a.. of its class) is not given.
 - The 13 questdata-only quests and 5 compiled classes absent from the dump.
 - The talisman quests: no collection book exists here. QNO_KT_HORSE_1's other two keepers.
 - How the original writes the time left (here `hh:mm`).
@@ -272,6 +291,41 @@ Job quests ask for the job's suit; day and night quests for the hour.
 OURS: a use names the selected monster in the request (option 0xC8), as the client keeps the
 selection here; a called monster stays 300 s; a drinking game lost gives the drinks back; the
 quest item bar has no cancel button; the time left is saved once a minute.
+
+## 7b. Quests in their own worlds (round 1037)
+
+Thirteen quests are fought in a world opened for one player, or for one party. `quest/world.go`
+names them and their scripts; the exporter reads the places and the world's life from the
+operator's SR_GameServer.exe. `gameworld/questworld.go` runs the script, `session/questworld.go`
+puts it in the world.
+
+| shape | quests | what happens (READ) |
+|---|---|---|
+| test | CH/EU_HWAN_1_1 and 2_1 | One boss, and a soldier each 30 s (2_1: 600 s after the last one died). Kill the boss to pass |
+| ghost | CH/EU_HWAN_1_5 and 2_5 | A scene, then one ghost. It must be killed by a player in berserk; the quest's text says so |
+| boss | RM_OLDWOMAN_6, CA_GORIA_7, TQ_STONEBOARD_4, TQ_ORNAMENT_4, TQ_GENERALORDER_4 | A party's. One to four bosses in turn, the first 30 s after the entry and each next one 10 s after a death. Each speaks before the fight, when it dies and when it has won |
+
+- **Entry.** From the NPC's page of the quest under way, or by using the quest's item at its
+  place. A trade transport or a job suit refuses it. The party's leader enters, and every member
+  who has the quest under way gets the question: 0x3080 kind 7, 22 bytes, `c:0x889cc0`; the
+  answer is 01 01 or 01 00. A late or refused answer shows `UIIT_MSG_QUEST_INS_CONDITION`.
+- **Life.** The world closes after its time: 12 minutes for the short tests, 15 for 2_1, 21 to
+  32 for the bosses. The player is told at ten and five minutes. A player who dies fails and
+  leaves (`UIIT_MSG_QUEST_INS_DEATH`).
+- **End.** A win gives the quest's item and opens a gate out, or closes the world after a while.
+- **A boss's words** are chat type 0x0d with the sender `SN_<monster>` and a text's key; the
+  client resolves both (chat.md).
+- **The first distance.** GENERALORDER_4's first guardian comes 190 to 200 from the player, the
+  others 90 to 100 (`s:0x8d3127`).
+- **Called monsters.** CH/EU_HWAN_1_3_1 (a bell calls the ghost of a tombstone) and
+  EU_ADVENTURER_1 (moss calls a crab) are `summon` quests of 7a.
+
+MEASURED on a private server: all sixteen played by bots from the offer to the pay.
+
+OURS: where the navigation mesh knows a wall, a boss is placed on this side of it. In a dungeon
+there is no mesh, so it comes on ground a player has walked, as near the read distance as there
+is. The question stays 30 s. A player may walk while a boss speaks. The ghost of the bell and
+the crab stay 300 s. INFERRED: OLDWOMAN_6's once a day counts at the entry.
 
 ## 8. The quest detail's text: CIFPML (round 845)
 

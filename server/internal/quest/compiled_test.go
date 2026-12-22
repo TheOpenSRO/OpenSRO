@@ -51,6 +51,7 @@ bool __fastcall CQNO_T_GATHER::DeclareQuestContent(int *param_1)
   *(undefined1 *)(puVar3 + 2) = 1;
   *(char **)((int)puVar3 + 0x15) = "NPC_T_END";
   *(char **)((int)puVar3 + 0x1e) = "SN_TALK_QNO_T_GATHER_05";
+  *(undefined1 *)((int)puVar3 + 0x6a) = 1;
   FUN_009173b0();
   param_1[0x126] = (int)"SN_NPC_T_START_QS";
   param_1[0x127] = (int)"SN_NPC_T_END_QS";

@@ -7502,6 +7502,11 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
 - By the user's decision the level limit is 80 and up, and the hour stays Mondays 15:30 (`-roc-times`).
 - The key's quest could not be finished as read. It now counts kills for the party.
 - A link's item rules (types 4 and 5) look in the bag. They refused everyone.
+- [x] Quests in their own worlds (round 1037): the Hwan chains, the four guardian quests, the old woman's sixth
+      and Goria's seventh; bosses in turn with their words, the party's question, the way out. 657 of 696 quests
+      can be completed. Found on the way: 48 class quests were offered or paid by the wrong NPC and eight had lost
+      missions made in a loop; the last Hwan quests now give their berserk rank. Played by bots from the offer to
+      the pay, all sixteen. OPEN: Baekryeong 10 and 13 to 17 (docs/protocol/quests.md, sections 3 and 7b).
 - [x] Item sockets (round 1036): holes, stones, removal, the stones' bonuses and skills, the socket pane, the
       tooltip lines and the worn item's stone box. docs/protocol/alchemy.md, "Round 1036".
 - [ ] Shop prices (found in round 1036, OPEN). READ: a store's price is the package's own row in

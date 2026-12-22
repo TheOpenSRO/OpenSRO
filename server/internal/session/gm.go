@@ -226,6 +226,9 @@ func GMCommandHandler(chars character.Store, gate *gm.Gate, deps *gm.Deps, hub *
 			Account: username, AccountID: accountID, CharacterID: characterID, Name: req.Name,
 			TargetMonsterID: req.SelectedMonster,
 		}
+		if w := instanceOf(sessionHub(sess)); w != nil {
+			actor.Layer = w.Monsters
+		}
 		if hub != nil {
 			if ent, ok := hub.EntityByCharacterID(characterID); ok {
 				// The entity's zone is its hub BUCKET (world.Entity.Zone): the

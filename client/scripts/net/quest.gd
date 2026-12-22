@@ -287,6 +287,14 @@ static func decode_unmark(data: PackedByteArray) -> int:
 
 ## Decodes 0x3514: {quest_id, text}, {} when short.
 ## Decodes 0x30EC: the notice's key, or "" for a malformed one.
+## 0x3080's kind for a quest's own world (c:0x88aa60 case 7). The world's
+## record follows it (c:0x889cc0: u32, u8, u32, u8, u8, u32, u32, u16 n, n x
+## u32); the box shows none of it.
+const REQUEST_WORLD := 7
+
+static func is_world_invitation(data: PackedByteArray) -> bool:
+	return data.size() >= 22 and data[0] == REQUEST_WORLD
+
 static func decode_event_message(data: PackedByteArray) -> String:
 	var c := Cursor.new(data)
 	var key := c.read_string()

@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.794** and changes on `dev`, updated 2026-12-22.
+Client **v0.1.795** and changes on `dev`, updated 2026-12-22.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -108,7 +108,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
-| Quests | 🟡 Partial | Complete 598 of 696 quests, including party, timed and job quests, captures and places to visit. Quests in their own instances are missing. |
+| Quests | 🟡 Partial | Complete 657 of 696 quests, including party, timed and job quests, captures, places to visit and fights in a quest's own world. The Baekryeong scene and escort quests are missing. |
 | Guild manager NPC | 🟡 Partial | Manage members, storage and guild upgrades. War rewards are missing. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
 | Test Items NPC: level-101 Nova | ✅ Supported | Equip Seal of Nova gear at level 101. |

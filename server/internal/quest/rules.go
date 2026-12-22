@@ -38,7 +38,8 @@ const (
 	RuleCatch = "catch"
 	// RuleTrap: as RuleCatch, but the captive is the item Give.
 	RuleTrap = "trap"
-	// RuleSummon: Use within a Spot spawns Targets[0] beside the player.
+	// RuleSummon: Use within a Spot spawns Targets[0] beside the player, no
+	// nearer than Radius.
 	RuleSummon = "summon"
 	// RuleWait: the quest is also done after Minutes in the world, when
 	// that way was picked at its start.
@@ -90,6 +91,8 @@ type Rule struct {
 	Pages []string
 	// Texts are the notices, by the Text* keys.
 	Texts map[string]string
+	// World is a RuleWorld's.
+	World *WorldRule
 }
 
 // Rule text keys.
@@ -137,6 +140,7 @@ type ruleSpec struct {
 	quest string
 	rule  Rule
 	spots []spotRef
+	world *worldSpec
 	// fix corrects what the decompilation does not show of the quest's own
 	// declaration (loops over its missions, a conversation of its own).
 	fix func(q *Quest)
@@ -150,8 +154,10 @@ type spotRef struct {
 	floats uint32 // x's constant; y at -4, z at -8
 	// x, y, z are the instructions holding whole-number coordinates.
 	x, y, z uint32
-	radius  uint32
-	seconds uint32
+	// fx, fy, fz are the float constants of a position that is neither.
+	fx, fy, fz uint32
+	radius     uint32
+	seconds    uint32
 	// secs is the wait when no instruction holds it by itself; chance the
 	// roll's threshold.
 	secs, chance int
@@ -186,6 +192,12 @@ const (
 // item's use at slot 1, the second tick at slot 38, the minute tick at slot
 // 32, the kill at 24, a death at 39, the entry at 42).
 func ruleSpecs() []ruleSpec {
+	ghostBell := func(race string, at uint32) ruleSpec {
+		q := "QNO_" + race + "_HWAN_1_3_1"
+		return ruleSpec{quest: q, rule: Rule{Kind: RuleSummon, Use: "ITEM_QNO_CH_HWAN_1_3_02", Targets: []string{"MOB_QT_CH_TOMBSTONE_01"},
+			Need: 1, Radius: 90, Give: "ITEM_QNO_CH_HWAN_1_3_03", Supply: 1, Texts: texts("SN_TALK_"+q+"_", TextFar, "10")},
+			spots: []spotRef{{region: at + 0x15, floats: 0xb45f48, radius: at}}}
+	}
 	place := func(q, use, give string, need int, t map[string]string, spots ...spotRef) ruleSpec {
 		return ruleSpec{quest: q, rule: Rule{Kind: RulePlace, Use: use, Give: give, Need: need, Texts: t}, spots: spots}
 	}
@@ -331,6 +343,12 @@ func ruleSpecs() []ruleSpec {
 		ruleSpec{quest: "QNO_CA_TREASURE_5", rule: Rule{Kind: RuleSummon, Use: "ITEM_QNO_CA_TREASURE_5_01", Targets: []string{"MOB_QT_01_ONG"},
 			Need: 1, Give: "ITEM_QNO_CA_TREASURE_5_02", Supply: 5, Texts: texts("SN_TALK_QNO_CA_TREASURE_5_", TextUsedUp, "05", TextReceive, "06",
 				TextGiven, "07", TextNoRoom, "08", TextFar, "17")}, spots: []spotRef{{region: 0x8c7a5f, floats: 0xb45d40, radius: 0x8c7a47}}},
+		// s:0x8f41d0, 0x8fbfa0: the bell calls the tombstone's ghost.
+		ghostBell("CH", 0x8f4343), ghostBell("EU", 0x8fc113),
+		// s:0x8b6840: the moss calls a crab.
+		ruleSpec{quest: "QNO_EU_ADVENTURER_1", rule: Rule{Kind: RuleSummon, Use: "ITEM_QNO_EU_ADVENTURER_1_01", Targets: []string{"MOB_QT_01_CRAB"},
+			Need: 1, Texts: texts("SN_TALK_QNO_EU_ADVENTURER_1_", TextFar, "08", TextEnough, "09")},
+			spots: []spotRef{{region: 0x8b6989, fx: 0xb45f50, fy: 0xb45b20, fz: 0xb45f4c, radius: 0x8b6971}}},
 		// s:0x89e050, 0x89e670: 1,800 minutes in the world, when picked.
 		ruleSpec{quest: "QNO_RM_OLDWOMAN_2", rule: Rule{Kind: RuleWait, Minutes: 1800,
 			Texts: texts("SN_TALK_QNO_RM_OLDWOMAN_2_", TextOver, "13", TextReceive, "06", TextGiven, "07", TextNoMore, "08")}},
@@ -354,7 +372,7 @@ func ruleSpecs() []ruleSpec {
 		out = append(out, ruleSpec{quest: "QNO_SD_MA_0" + n, rule: Rule{Kind: RuleUnique, From: "ITEM_QNO_SD_MA_0" + n + "_1",
 			Give: "ITEM_QNO_SD_MA_0" + n + "_2", Targets: []string{"MOB_SD_" + lord}, Need: 1, Texts: map[string]string{}}})
 	}
-	return out
+	return append(out, worldRules()...)
 }
 
 // holyWater is QNO_EU_EASTEU_1's: the priestess of QNO_EU_EASTEU_3 gives ten
@@ -456,6 +474,8 @@ func (x *exeImage) imm(va uint32) (int, error) {
 		size, i = 2, 1
 	}
 	switch {
+	case b[i] == 0x6a: // push imm8
+		return int(int8(b[i+1])), nil
 	case b[i] == 0x68 || b[i]&0xf8 == 0xb8: // push imm; mov r, imm
 		i++
 	case b[i] == 0xc7 && b[i+1] == 0x44 && b[i+2] == 0x24: // mov [esp+d8], imm
@@ -498,6 +518,19 @@ func (r spotRef) read(x *exeImage) (Spot, error) {
 	if r.seconds != 0 {
 		s.Seconds = int(num(r.seconds))
 	}
+	if r.fx != 0 {
+		for _, c := range []struct {
+			at uint32
+			to *float64
+		}{{r.fx, &s.X}, {r.fy, &s.Y}, {r.fz, &s.Z}} {
+			v, e := x.float(c.at)
+			if e != nil {
+				return s, e
+			}
+			*c.to = v
+		}
+		return s, err
+	}
 	if r.floats == 0 {
 		s.X, s.Y, s.Z = num(r.x), num(r.y), num(r.z)
 		return s, err
@@ -522,7 +555,11 @@ func applyRules(byCode map[string]*Quest, exe *exeImage) (failed []string) {
 			continue
 		}
 		r := sp.rule
-		ok := len(sp.spots) == 0 || exe != nil
+		ok := len(sp.spots) == 0 && sp.world == nil || exe != nil
+		if ok && sp.world != nil {
+			w, err := sp.world.read(exe)
+			r.World, ok = w, err == nil
+		}
 		for _, ref := range sp.spots {
 			if !ok {
 				break
@@ -582,6 +619,7 @@ func (r *Rule) encode() string {
 	for _, s := range r.Spots {
 		add("spot", strings.Join([]string{itoa(int(s.Region)), f(s.X), f(s.Y), f(s.Z), f(s.Radius), itoa(s.Seconds), itoa(s.Chance)}, ":"))
 	}
+	r.World.encode(add)
 	for _, k := range sortedKeys(r.Texts) {
 		add("text."+k, r.Texts[k])
 	}
@@ -590,8 +628,18 @@ func (r *Rule) encode() string {
 
 func decodeRule(kind, s string) (*Rule, error) {
 	r := &Rule{Kind: kind, Texts: map[string]string{}}
+	if kind == RuleWorld {
+		r.World = &WorldRule{}
+	}
 	for _, kv := range split(s) {
 		k, v, _ := strings.Cut(kv, "=")
+		if r.World != nil {
+			if own, err := r.World.decode(k, v); err != nil {
+				return nil, err
+			} else if own {
+				continue
+			}
+		}
 		switch k {
 		case "use":
 			r.Use = v

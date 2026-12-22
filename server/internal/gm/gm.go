@@ -105,6 +105,9 @@ type Actor struct {
 	X, Y, Z float64
 	// TargetMonsterID is the monster the client has selected, or 0.
 	TargetMonsterID int64
+	// Layer is the monsters of the instanced world the GM is in, nil outside
+	// one (round 1037: /damage wounds them too).
+	Layer *combat.Hub
 	// Dead is the character's life state as world.Hub holds it (round 549,
 	// session/deadstate.go): /tp and /goto refuse a dead actor.
 	Dead bool
@@ -1234,11 +1237,20 @@ func (d *Deps) damage(actor Actor, args []string) Result {
 	if d.Monsters == nil {
 		return refuse("no monster hub")
 	}
-	before, alive := d.Monsters.Get(target)
+	monsters := d.Monsters
+	if actor.Layer != nil {
+		if m, in := actor.Layer.Get(target); in {
+			if n >= m.HP {
+				return refuse(fmt.Sprintf("%s (#%d) has %d HP; in a layer this only wounds -- /fgwkill kills", m.Name, m.ID, m.HP))
+			}
+			monsters = actor.Layer
+		}
+	}
+	before, alive := monsters.Get(target)
 	if !alive {
 		return refuse(fmt.Sprintf("monster %d is not alive", target))
 	}
-	after, died, ok, hits := d.Monsters.ApplyDamageFrom(target, actor.CharacterID, n)
+	after, died, ok, hits := monsters.ApplyDamageFrom(target, actor.CharacterID, n)
 	if !ok {
 		return refuse(fmt.Sprintf("monster %d is not alive", target))
 	}

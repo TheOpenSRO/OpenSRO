@@ -2,10 +2,13 @@ package quest
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"io"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -25,9 +28,8 @@ import (
 //	param_1[0xc2] + 4              the level condition's second value (Lua +0x820)
 //	param_1[0xc4] + 8 + 4i         the quest NPCs (LuaQuestInsertNpc's list; READ by
 //	                               npcspawn/questtalk.go's census, round 727)
-//	FUN_00401fc0("NPC_...")        pushed in order: the complete NPC, then the start
-//	                               NPC (INFERRED: CONS_2 pushes MERCHANT, POTION and
-//	                               the Lua CONS_3 that follows starts at MERCHANT)
+//	FUN_00401fc0("NPC_...")        pushed in order: the NPCs visited, the last of them
+//	                               where the player reports (see ApplyCompiled)
 //	FUN_00401fc0("QNO_...")        a prerequisite; param_1[0x150] = n: n of them
 //	param_1[0x126 + i]             quest NPC i's greeting (SN_NPC_*_QS)
 //	param_1[0x130 + k]             the menu text at key k: the builder's 0x40-byte
@@ -82,6 +84,8 @@ type CompiledSetup struct {
 	Size      int
 	Deps      []string
 	DepCount  int
+	// Title is the berserk rank paid (readTitle), 0 for none.
+	Title int
 	// The start test's other lists (readDeps), nil until read.
 	UnderWay, NotDone, AnyOf []string
 	Greetings                map[int]string
@@ -96,6 +100,16 @@ type compiledMission struct {
 	order  []int
 	index  int
 	floats map[string]float64
+	// loop is the counter a loop builds several missions with.
+	loop string
+}
+
+// clone is the mission as far as it is filled.
+func (cm *compiledMission) clone() *compiledMission {
+	c := *cm
+	c.fields = maps.Clone(cm.fields)
+	c.order = slices.Clone(cm.order)
+	return &c
 }
 
 var (
@@ -106,17 +120,21 @@ var (
 	reLimit    = regexp.MustCompile(`\(\(int\)param_1 \+ 0x2d\) = (0x[0-9a-f]+|\d+);`)
 	// reDivide is the divide type at the quest's +0x2e (a byte, or a word
 	// whose low byte it is); reDiffStr the condition block's +0x1d.
-	reDivide   = regexp.MustCompile(`\(\(int\)param_1 \+ 0x2e\) = (0x[0-9a-f]+|\d+);`)
-	reDiffStr  = regexp.MustCompile(`\(param_1\[0xc2\] \+ 0x1d\) = (0x[0-9a-f]+|\d+);`)
-	reQNPC     = regexp.MustCompile(`\(param_1\[0xc4\] \+ (0x[0-9a-f]+|\d+)\) = "([A-Z0-9_]+)";`)
-	rePush     = regexp.MustCompile(`FUN_00401fc0\("([A-Z0-9_]+)",`)
-	reSlot     = regexp.MustCompile(`param_1\[(0x[0-9a-f]+)\] = \(int\)"([A-Za-z0-9_]+)";`)
-	reSlotNum  = regexp.MustCompile(`param_1\[(0x[0-9a-f]+)\] = (0x[0-9a-f]+|\d+);`)
-	reAlloc    = regexp.MustCompile(`FUN_009dd2bc\((0x[0-9a-f]+|\d+)`)
-	reEnd      = regexp.MustCompile(`FUN_009173b0\(`)
-	reField    = regexp.MustCompile(`\(\(int\)(puVar\d+) \+ (0x[0-9a-f]+|\d+)\) = ([^;]+);`)
-	reIdx      = regexp.MustCompile(`\((puVar\d+) \+ 2\) = (\d+);`)
-	reArr      = regexp.MustCompile(`(puVar\d+)\[(0x[0-9a-f]+|\d+)\] = ([^;]+);`)
+	reDivide  = regexp.MustCompile(`\(\(int\)param_1 \+ 0x2e\) = (0x[0-9a-f]+|\d+);`)
+	reDiffStr = regexp.MustCompile(`\(param_1\[0xc2\] \+ 0x1d\) = (0x[0-9a-f]+|\d+);`)
+	reQNPC    = regexp.MustCompile(`\(param_1\[0xc4\] \+ (0x[0-9a-f]+|\d+)\) = "([A-Z0-9_]+)";`)
+	rePush    = regexp.MustCompile(`FUN_00401fc0\("([A-Z0-9_]+)",`)
+	reSlot    = regexp.MustCompile(`param_1\[(0x[0-9a-f]+)\] = \(int\)"([A-Za-z0-9_]+)";`)
+	reSlotNum = regexp.MustCompile(`param_1\[(0x[0-9a-f]+)\] = (0x[0-9a-f]+|\d+);`)
+	reAlloc   = regexp.MustCompile(`FUN_009dd2bc\((0x[0-9a-f]+|\d+)`)
+	reEnd     = regexp.MustCompile(`FUN_009173b0\(`)
+	reField   = regexp.MustCompile(`\(\(int\)(puVar\d+) \+ (0x[0-9a-f]+|\d+)\) = ([^;]+);`)
+	reIdx     = regexp.MustCompile(`\((puVar\d+) \+ 2\) = (\d+);`)
+	reWord    = regexp.MustCompile(`\*\(undefined\d \*\)\(puVar\d+ \+ (0x[0-9a-f]+|\d+)\) = ([^;]+);`) // 4-byte steps
+	reArr     = regexp.MustCompile(`(puVar\d+)\[(0x[0-9a-f]+|\d+)\] = ([^;]+);`)
+	// reLoop is the index a loop's counter gives, reBranch a branch on it.
+	reLoop     = regexp.MustCompile(`\(puVar\d+ \+ 2\) = \(char\)(\w+);`)
+	reBranch   = regexp.MustCompile(`^\s*(?:if \((\w+) == |case )(0x[0-9a-f]+|\d+)(?:\) \{|:)`)
 	reFloatVar = regexp.MustCompile(`(uVar\d+) = _DAT_([0-9a-f]+);`)
 )
 
@@ -137,7 +155,8 @@ func ParseDecomp(r io.Reader, dataFloat func(va uint32) (float64, bool)) map[str
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 1<<20), 1<<24)
 	var cur *CompiledSetup
-	var mis *compiledMission
+	var mis, base *compiledMission // base: a loop's mission before its branches
+	var made []*compiledMission    // the branches' own
 	floatVars := map[string]float64{}
 	for sc.Scan() {
 		line := sc.Text()
@@ -145,12 +164,12 @@ func ParseDecomp(r io.Reader, dataFloat func(va uint32) (float64, bool)) map[str
 			addr, _ := strconv.ParseUint(m[1], 16, 32)
 			cur = &CompiledSetup{Code: m[2], Addr: uint32(addr), Size: num(m[3]), Greetings: map[int]string{}, Menu: map[int]string{}}
 			out[cur.Code] = cur
-			mis = nil
+			mis, base, made = nil, nil, nil
 			floatVars = map[string]float64{}
 			continue
 		}
 		if reNextFunc.MatchString(line) {
-			cur, mis = nil, nil
+			cur, mis, base, made = nil, nil, nil, nil
 			continue
 		}
 		if cur == nil {
@@ -169,13 +188,39 @@ func ParseDecomp(r io.Reader, dataFloat func(va uint32) (float64, bool)) map[str
 			// FUN_009173b0 (MEASURED: 24 quests filed their mission as class
 			// 0x24 before).
 			if m := reAlloc.FindStringSubmatch(line); m != nil {
-				mis = &compiledMission{size: num(m[1]), fields: map[int]string{}}
+				mis, base, made = &compiledMission{size: num(m[1]), fields: map[int]string{}}, nil, nil
+				continue
+			}
+			// The NPC list's pushes can stand behind such a helper too
+			// (QNO_CH_HWAN_1_4_1; round 1037).
+			if m := rePush.FindStringSubmatch(line); m != nil && strings.HasPrefix(m[1], "NPC_") {
+				cur.Pushed = append(cur.Pushed, m[1])
+				continue
+			}
+			if m := reLoop.FindStringSubmatch(line); m != nil {
+				mis.loop = m[1]
+				continue
+			}
+			// One loop makes several missions, a branch each (round 1037).
+			if m := reBranch.FindStringSubmatch(line); m != nil && mis.loop != "" && (m[1] == "" || m[1] == mis.loop) {
+				if base == nil {
+					base = mis
+				}
+				mis = base.clone()
+				mis.index = num(m[2])
+				made = append(made, mis)
 				continue
 			}
 			if reEnd.MatchString(line) {
-				mis.floats = floatVars
-				cur.Missions = append(cur.Missions, *mis)
-				mis = nil
+				if made == nil {
+					made = []*compiledMission{mis}
+				}
+				for _, b := range made {
+					b.floats = floatVars
+					b.share(made)
+					cur.Missions = append(cur.Missions, *b)
+				}
+				mis, base, made = nil, nil, nil
 				continue
 			}
 			if m := reIdx.FindStringSubmatch(line); m != nil {
@@ -188,6 +233,10 @@ func ParseDecomp(r io.Reader, dataFloat func(va uint32) (float64, bool)) map[str
 					mis.order = append(mis.order, off)
 				}
 				mis.fields[off] = strings.TrimSpace(m[3])
+				continue
+			}
+			if m := reWord.FindStringSubmatch(line); m != nil {
+				mis.fields[num(m[1])*4] = strings.TrimSpace(m[2])
 				continue
 			}
 			if m := reArr.FindStringSubmatch(line); m != nil {
@@ -256,6 +305,38 @@ func unquote(v string) (string, bool) {
 		return v[1 : len(v)-1], true
 	}
 	return "", false
+}
+
+// The mission's own word that it ends the quest and pays, by class: set, the
+// NPC it is done at pays; clear, the player reports back to the last NPC of
+// the list (READ round 1037: QNO_EU_CONS_2 sets it, QNO_CH_POTION_2, whose
+// text says to report back, does not).
+const (
+	deliverPays = 0x110
+	dialogPays  = 0x6a
+)
+
+// pays is whether cm ends the quest where it is done.
+func (cm *compiledMission) pays() bool {
+	switch cm.size {
+	case 0x121:
+		return num(cm.fields[deliverPays]) != 0
+	case 0xa7:
+		return num(cm.fields[dialogPays]) != 0
+	}
+	return false
+}
+
+// share gives cm the fields that stand behind the loop's branches, which the
+// decompiler files under one of them; never the paying word.
+func (cm *compiledMission) share(made []*compiledMission) {
+	for _, o := range made {
+		for off, v := range o.fields {
+			if _, ok := cm.fields[off]; !ok && off != deliverPays && off != dialogPays {
+				cm.fields[off] = v
+			}
+		}
+	}
 }
 
 // mission turns a compiled mission object into a Mission; false when its
@@ -390,6 +471,47 @@ func (cs *CompiledSetup) readDeps(x *exeImage) {
 	}
 }
 
+// paySlots is how far a quest class's pay function stands behind its
+// DeclareQuestContent in the vtable (slots 103 and 55, READ round 1037).
+const paySlots = 103 - 55
+
+// readTitle finds the berserk rank the class's own pay function gives: the
+// four last Hwan quests call the player's +0x314 (LuaSetHwanLevel's) with
+// their number (READ, s:0x8f89a1 and s:0x905d51; EU_HWAN_2_6 shares the
+// second, which the vtable tells).
+func (cs *CompiledSetup) readTitle(x *exeImage) {
+	if x == nil || cs.Addr == 0 {
+		return
+	}
+	at := bytes.Index(x.b, binary.LittleEndian.AppendUint32(nil, cs.Addr))
+	if at < 0 || at+4*paySlots+4 > len(x.b) {
+		return
+	}
+	pay := binary.LittleEndian.Uint32(x.b[at+4*paySlots:])
+	var code []byte
+	for n := 0x600; n >= 0x40 && code == nil; n -= 0x40 {
+		code = x.at(pay, n)
+	}
+	if end := bytes.Index(code, []byte{0xcc, 0xcc}); end >= 0 {
+		code = code[:end] // the padding behind the function
+	}
+	// mov eax, [edx+0x314]; push level
+	call := []byte{0x8b, 0x82, 0x14, 0x03, 0, 0, 0x6a}
+	if i := bytes.Index(code, call); i >= 0 && i+len(call) < len(code) {
+		cs.Title = int(code[i+len(call)])
+	}
+}
+
+// visited is the NPC a talk or delivery naming npc is done at: npc, unless
+// the list of the NPCs to visit has others only (QNO_WC_POTION_4 names its
+// own giver; the list and the talk say the merchant in Donwhang).
+func (cs *CompiledSetup) visited(npc string) string {
+	if n := len(cs.Pushed); n > 0 && !hasString(cs.Pushed, npc) {
+		return cs.Pushed[n-1]
+	}
+	return npc
+}
+
 // ApplyCompiled fills q from a compiled setup.
 func ApplyCompiled(q *Quest, cs *CompiledSetup) {
 	q.Source = SourceCompiled
@@ -398,6 +520,7 @@ func ApplyCompiled(q *Quest, cs *CompiledSetup) {
 		q.Menus = map[string][]MenuText{}
 	}
 	q.ConditionMask = cs.Mask
+	q.HwanLevel = cs.Title
 	if q.Level == 0 {
 		q.Level = cs.Level
 	}
@@ -406,19 +529,32 @@ func ApplyCompiled(q *Quest, cs *CompiledSetup) {
 	q.DivideType = cs.Divide
 	q.DifferentString = cs.DiffStr
 	q.QuestNPCs = append([]string(nil), cs.QuestNPCs...)
-	// The pushes: the complete NPC, then the start NPC (INFERRED, see above).
-	switch len(cs.Pushed) {
-	case 0:
-		if len(cs.QuestNPCs) > 0 {
-			q.StartNPCs = []string{cs.QuestNPCs[0]}
-			q.CompleteNPCs = []string{cs.QuestNPCs[0]}
+	// The first quest NPC offers; the last of the list pays, but for a
+	// mission that pays where it is done (READ round 1037: the talks and
+	// the report-back texts agree for every class).
+	if len(cs.QuestNPCs) > 0 {
+		q.StartNPCs = []string{cs.QuestNPCs[0]}
+		q.CompleteNPCs = []string{cs.QuestNPCs[0]}
+	}
+	if n := len(cs.Pushed); n > 0 {
+		q.CompleteNPCs = []string{cs.Pushed[n-1]}
+		if len(cs.QuestNPCs) == 0 {
+			q.StartNPCs = []string{cs.Pushed[n-1]}
 		}
-	case 1:
-		q.StartNPCs = []string{cs.Pushed[0]}
-		q.CompleteNPCs = []string{cs.Pushed[0]}
-	default:
-		q.CompleteNPCs = []string{cs.Pushed[0]}
-		q.StartNPCs = []string{cs.Pushed[1]}
+	}
+	missions := cs.Missions
+	for _, cm := range cs.Missions {
+		if !cm.pays() {
+			continue
+		}
+		if npc, ok := unquote(cm.fields[0x15]); ok {
+			q.CompleteNPCs = []string{cs.visited(npc)}
+		}
+		if cm.loop != "" {
+			// One of the loop's talks ends the quest; the others are only
+			// conversation (QNO_RM_OLDWOMAN_4; not kept).
+			missions = []compiledMission{cm}
+		}
 	}
 	q.UnderWay = append([]string(nil), cs.UnderWay...)
 	q.NotDone = append([]string(nil), cs.NotDone...)
@@ -445,8 +581,11 @@ func ApplyCompiled(q *Quest, cs *CompiledSetup) {
 		q.Menus[start] = append(q.Menus[start], MenuText{Key: menuKeys[k], Text: text})
 	}
 	q.Missions = nil
-	for _, cm := range cs.Missions {
+	for _, cm := range missions {
 		m, ok := cm.mission()
+		if m.Type == MissionDialog || m.Type == MissionDeliverItem {
+			m.NPC = cs.visited(m.NPC)
+		}
 		if !ok {
 			q.Unhandled = append(q.Unhandled, "compiled mission class 0x"+strconv.FormatInt(int64(cm.size), 16))
 			m.Type = -1
@@ -462,6 +601,9 @@ func ApplyCompiled(q *Quest, cs *CompiledSetup) {
 				q.Menus[c] = append(q.Menus[c], MenuText{Key: "BASIC_MENUSTRING_ACHIEVED", Text: q.Missions[i].Talk[0]})
 				break
 			}
+		}
+		if t := q.MenuText(start, "BASIC_MENUSTRING_ACHIEVED"); t != "" && q.MenuText(c, "BASIC_MENUSTRING_ACHIEVED") == "" {
+			q.Menus[c] = append(q.Menus[c], MenuText{Key: "BASIC_MENUSTRING_ACHIEVED", Text: t})
 		}
 	}
 }

@@ -179,10 +179,14 @@ func useQuestItem(ctx context.Context, sess *gateway.Session, hub *world.Hub, in
 	if act == nil {
 		return refuse(why)
 	}
-	if err := inv.RemoveItem(ctx, characterID, held.Index, 1); err != nil {
-		return refuse(quest.NoticeCannotUse)
+	left := have
+	if q.Rule.World == nil || !q.Rule.World.ByItem { // a world's key is kept until the win
+		if err := inv.RemoveItem(ctx, characterID, held.Index, 1); err != nil {
+			return refuse(quest.NoticeCannotUse)
+		}
+		left--
 	}
-	if err := sendUseOK(sess, have-1, it.ID); err != nil {
+	if err := sendUseOK(sess, left, it.ID); err != nil {
 		return true, err
 	}
 	act()
@@ -217,6 +221,17 @@ func (rt *questRuntime) planUse(ctx context.Context, sess *gateway.Session, me w
 		full = "UIIT_MSG_STRGERR_INVENTORY_FULL"
 	}
 	switch r.Kind {
+	case quest.RuleWorld:
+		if !r.World.ByItem {
+			return rt.trapSoldier(me, r, target)
+		}
+		if why, no := rt.worldRefusal(ctx, sess, me, q); no {
+			return nil, why
+		}
+		if _, ok := spotAt(me, r, 0); !ok {
+			return nil, r.Text(quest.TextFar)
+		}
+		return func() { rt.openWorld(ctx, sess, me, q) }, ""
 	case quest.RulePlace:
 		spot, ok := spotAt(me, r, made)
 		if !ok {
@@ -302,27 +317,7 @@ func spotAt(me world.Entity, r *quest.Rule, made int) (quest.Spot, bool) {
 
 // targetOf is the selected monster, when the rule may take it.
 func (rt *questRuntime) targetOf(me world.Entity, r *quest.Rule, target int64) (combat.Monster, string) {
-	if target == 0 || rt.deps.Monsters == nil {
-		return combat.Monster{}, quest.NoticeNoTarget
-	}
-	m, ok := rt.deps.Monsters.Get(target)
-	if !ok || m.Zone != me.Zone || m.HP <= 0 {
-		return combat.Monster{}, quest.NoticeNoTarget
-	}
-	hit := false
-	for _, t := range r.Targets {
-		hit = hit || strings.EqualFold(t, m.CodeName)
-	}
-	if !hit {
-		if k := r.Text(quest.TextFar); k != "" {
-			return m, k
-		}
-		return m, quest.NoticeCannotUse
-	}
-	if math.Hypot(m.X-me.Pos.X, m.Z-me.Pos.Z) > r.Radius {
-		return m, quest.NoticeTooFar
-	}
-	return m, ""
+	return targetIn(rt.deps.Monsters, me, r, target)
 }
 
 // make turns the rule's From (if any) into its Give and advances the
@@ -431,7 +426,8 @@ func (rt *questRuntime) callMonsters(me world.Entity, q *quest.Quest) {
 			continue
 		}
 		a := rand.Float64() * 2 * math.Pi
-		d := questSummonNear + rand.Float64()*(questSummonFar-questSummonNear)
+		near := max(questSummonNear, q.Rule.Radius)
+		d := near + rand.Float64()*(questSummonFar-near)
 		m := rt.deps.Monsters.SpawnSpecies(me.Zone, spec.Species, me.Pos.X+d*math.Cos(a), me.Pos.Y, me.Pos.Z+d*math.Sin(a),
 			spec.MaxHP, spec.Defense, spec.Attack, spec.Gold)
 		rt.rules.mu.Lock()
@@ -570,6 +566,7 @@ func (rt *questRuntime) tickRules(ctx context.Context, now time.Time) {
 		}
 	}
 	rt.rules.mu.Unlock()
+	rt.tickWorlds(ctx, now)
 	for _, id := range leaving {
 		rt.removeMonster(id)
 	}
@@ -595,6 +592,10 @@ func (rt *questRuntime) tickRules(ctx context.Context, now time.Time) {
 // tickClock is one second of one quest.
 func (rt *questRuntime) tickClock(ctx context.Context, e world.Entity, ql *questLog, c questClock) {
 	q, id := c.q, e.CharacterID
+	if q.Rule != nil && q.Rule.Kind == quest.RuleWorld {
+		rt.tickWorldClock(ctx, e, ql, q)
+		return
+	}
 	held := c.st.Held != 0 && q.Rule != nil && (q.Rule.Kind == quest.RuleCatch || q.Rule.Kind == quest.RuleTrap)
 	if held && e.Life == world.LifeDead {
 		rt.lose(ctx, e.Session, id, ql, q, quest.TextDead)
@@ -812,6 +813,9 @@ func (rt *questRuntime) ruleAtNPC(ctx context.Context, sess *gateway.Session, e 
 	if st.Status != quest.StatusAchieving {
 		return false
 	}
+	if rt.worldPage(ctx, sess, e, t, q, st) {
+		return true
+	}
 	if (r.Kind == quest.RuleCatch || r.Kind == quest.RuleTrap) && t.npc == q.CompleteNPC() {
 		brought := st.Held != 0 && captiveOf(id) != nil
 		if r.Kind == quest.RuleTrap {
@@ -929,6 +933,8 @@ func (rt *questRuntime) answerRule(ctx context.Context, sess *gateway.Session, e
 			t.notice = r.Text(quest.TextOK)
 		}
 		rt.terminate(ctx, sess, e, t)
+	case talkWorld:
+		rt.answerWorld(ctx, sess, e, t, q, resp)
 	case talkDrinks:
 		rt.answerDrinks(ctx, sess, e, t, q, resp)
 	case talkBook:

@@ -205,6 +205,9 @@ func Start(l Log, q *Quest) (*State, []ItemCount) {
 	if r := q.Rule; r != nil && r.Kind == RuleUnique {
 		give = append(give, ItemCount{Code: r.From, Count: 1})
 	}
+	if r := q.Rule; r != nil && r.World != nil && r.World.Hand {
+		give = append(give, ItemCount{Code: r.Use, Count: 1}, ItemCount{Code: r.From, Count: 1})
+	}
 	if r := q.Rule; r != nil && r.Supply > 0 && r.SupplyNPC == "" {
 		give = append(give, ItemCount{Code: r.Use, Count: r.Supply})
 	}
@@ -310,8 +313,8 @@ func (c *Catalog) KillCredits(l Log, code string, roll func(rate float64) bool) 
 	for _, id := range ids {
 		s := l[id]
 		q := c.ByID[id]
-		if q == nil || s.Status != StatusAchieving {
-			continue
+		if q == nil || s.Status != StatusAchieving || q.Rule != nil && q.Rule.Kind == RuleWorld {
+			continue // a world's script says when its kill counts (Win)
 		}
 		for i, m := range q.Missions {
 			if !m.Aux && i < len(s.Counts) && s.Counts[i] >= Required(m) {
