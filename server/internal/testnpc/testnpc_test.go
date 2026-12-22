@@ -183,9 +183,13 @@ func TestAlchemyRules(t *testing.T) {
 		item(13, "ITEM_ETC_ARCHEMY_POTIONTABLET_SPEED_11", [4]int{3, 3, 11, 3}, 0),
 		item(14, "ITEM_ETC_ARCHEMY_ELEMENT_FIRE_11", [4]int{3, 3, 11, 5}, 0),
 		item(15, "ITEM_ETC_ARCHEMY_MATERIAL_KK_ISYUTARU1", [4]int{3, 3, 11, 4}, 0),
+		item(16, "ITEM_ETC_SOCKET_STONE_TT_E", [4]int{3, 3, 11, 8}, 0),
+		item(17, "ITEM_ETC_ARCHEMY_ETC_02", [4]int{3, 3, 11, 10}, 0),
+		item(18, "ITEM_ETC_ARCHEMY_RONDO_03", [4]int{3, 3, 11, 9}, 0),
+		item(19, "ITEM_ETC_ARCHEMY_ETC_03", [4]int{3, 3, 11, 10}, 0),
 	}
 	s := d.Resolve(items)
-	want := [][]uint32{{1, 5, 3}, {6, 7}, {10}, {11}, {12}, {14}}
+	want := [][]uint32{{1, 5, 3}, {6, 7}, {10}, {16, 17, 18}, {11}, {12}, {14}}
 	var have [][]uint32
 	for _, l := range s.Lines[:2] {
 		for _, tb := range l.Tabs {

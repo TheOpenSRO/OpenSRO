@@ -37,7 +37,7 @@ func (m *MemStore) Peek(_ context.Context, owner int64) ([]Slot, error) {
 // Peek implements Peeker: List's query, without the legacy rows' write.
 func (s *SQLStore) Peek(ctx context.Context, owner int64) ([]Slot, error) {
 	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx,
-		s.q(`SELECT slot, item_id, quantity, variance, durability, opt_level, mag_params, adv_elixir, creator, model_item_id FROM %s WHERE character_id = $1 ORDER BY slot`),
+		s.q(`SELECT slot, item_id, quantity, variance, durability, opt_level, mag_params, adv_elixir, creator, model_item_id, sockets FROM %s WHERE character_id = $1 ORDER BY slot`),
 		owner)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: listing slots: %w", err)
@@ -48,12 +48,13 @@ func (s *SQLStore) Peek(ctx context.Context, owner int64) ([]Slot, error) {
 		var sl Slot
 		var variance int64
 		var opt, adv int
-		var params []byte
-		if err := rows.Scan(&sl.Index, &sl.ItemID, &sl.Quantity, &variance, &sl.Durability, &opt, &params, &adv, &sl.Creator, &sl.Model); err != nil {
+		var params, sockets []byte
+		if err := rows.Scan(&sl.Index, &sl.ItemID, &sl.Quantity, &variance, &sl.Durability, &opt, &params, &adv, &sl.Creator, &sl.Model, &sockets); err != nil {
 			return nil, fmt.Errorf("inventory: scanning slot: %w", err)
 		}
 		sl.Variance = uint64(variance)
 		sl.OptLevel, sl.MagParams, sl.AdvElixir = uint8(opt), DecodeMagParams(params), uint8(adv)
+		sl.Sockets = DecodeSockets(sockets)
 		out = append(out, sl)
 	}
 	if err := rows.Err(); err != nil {

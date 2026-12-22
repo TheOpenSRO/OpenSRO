@@ -284,6 +284,7 @@ type AlchemyDeps struct {
 	Inv     inventory.Store
 	Items   ItemLookup
 	Options *magicopt.Table
+	Skills  SkillCodeLookup // the socket stones' levels (round 1036)
 	Logger  *slog.Logger
 }
 
@@ -301,6 +302,9 @@ func AlchemyHandler(d AlchemyDeps) gateway.Handler {
 		// Round 869: the session's own world (gameworlds.go).
 		d := d
 		d.Hub = d.Hub.For(sess)
+		if p.Opcode == OpSocket {
+			return a.handleSocket(ctx, sess, p)
+		}
 		if p.Opcode != OpAlchemy {
 			return nil
 		}
@@ -337,7 +341,11 @@ func (a *alchemist) handle(ctx context.Context, sess *gateway.Session, p *proto.
 		// The cancel: only an operation that has not run yet.
 		a.mu.Lock()
 		job := a.jobs[charID]
-		delete(a.jobs, charID)
+		if job != nil && job.op == AlchemyOpSocketInsert {
+			job = nil // the socket pane cancels its own
+		} else {
+			delete(a.jobs, charID)
+		}
 		a.mu.Unlock()
 		if job == nil {
 			return nil
@@ -363,7 +371,7 @@ func (a *alchemist) handle(ctx context.Context, sess *gateway.Session, p *proto.
 	// Round 940: a scoped rule refuses the start (scopedrules940.go): the
 	// operation's reply refused RuleErrScoped, nothing read or spent, and a
 	// line.
-	if refuseScopedAlchemy(ctx, sess, ent, req.Op) {
+	if refuseScopedAlchemy(ctx, sess, ent, alchemyOpName(req.Op)) {
 		return refuse(RuleErrScoped, "a scoped rule")
 	}
 	switch req.Op {

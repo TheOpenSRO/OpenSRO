@@ -174,6 +174,8 @@ static func walk(words: PackedInt64Array) -> Dictionary:
 		i += run
 	return {"codes": codes, "values": values, "runs": runs, "complete": true}
 
+const STONE_SKILL_PREFIX := "SKILL_ITEM_ETC_SOCKET_STONE_"
+
 ## One skilldata row, split on tabs, as the buff bar uses it; {} when the row
 ## carries no id.
 static func parse_row(cols: PackedStringArray) -> Dictionary:
@@ -214,6 +216,12 @@ static func parse_row(cols: PackedStringArray) -> Dictionary:
 	# colour (StateLook). MEASURED: MSKILL_RM_ROC_ATTACK10 alone.
 	info["mom"] = codes.has("mom")
 	info["basic_code"] = cols[3].strip_edges() if cols.size() > 3 else ""
+	# Round 1036: Basic_Activity (0 a passive), and 'hwit', the seconds a
+	# passive adds to the berserk.
+	info["activity"] = _int_col(cols, 8)
+	var hwit: PackedInt64Array = w["values"].get("hwit", PackedInt64Array())
+	if not hwit.is_empty():
+		info["hwit"] = int(hwit[0])
 	# 'tele' value[0] and value[1] (round 616-618 integration): value[1] is
 	# the ground-cast move's reach, D in the server's FUN_005862e0 (READ);
 	# value[0] is not read there (OPEN). [] when the row has no 'tele'.
@@ -233,6 +241,14 @@ static func parse_row(cols: PackedStringArray) -> Dictionary:
 	info["cast"] = _int_col(cols, 12)
 	info["reuse"] = SkillDataReader.reuse_ms(cols)
 	info["cooldown_group"] = (_int_col(cols, 18) >> 24) & 0xff
+	# Round 1036: a socket stone's skill is in no mastery, so the board does
+	# not know how it meets its target; its own row says (HudPanels.skill_reach).
+	if String(info["basic_code"]).begins_with(STONE_SKILL_PREFIX):
+		var required := _int_col(cols, SkillDataReader.S_TARGET_REQUIRED)
+		var land := _int_col(cols, SkillDataReader.S_TARGET_LAND)
+		info["reach"] = {"range": _int_col(cols, SkillDataReader.S_RANGE),
+			"approach": CombatNet.skill_tick_approaches(required, land), "target_required": required,
+			"target_land": land, "target_groups": SkillDataReader.target_groups(cols), "activity": info["activity"]}
 	return info
 
 static func _int_col(cols: PackedStringArray, i: int) -> int:

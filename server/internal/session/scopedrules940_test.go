@@ -449,7 +449,7 @@ func TestScoped940NoRules(t *testing.T) {
 	if refuseScopedBerserk(ctx, nil, world.NewHub(), me.CharacterID) || refuseScopedTrace(ctx, nil, world.NewHub(), me, 1) ||
 		refuseScopedRide(ctx, nil, me, nil) || refuseScopedRideSummon(ctx, nil, me, &refdata.Item{}) ||
 		refuseScopedLogout(ctx, nil, me, LogoutModeExit) || refuseScopedLogout(ctx, nil, me, LogoutModeRestart) ||
-		refuseScopedDrop(ctx, nil, me, ScopedGoldSubject, 0) || refuseScopedAlchemy(ctx, nil, me, AlchemyOpReinforce) {
+		refuseScopedDrop(ctx, nil, me, ScopedGoldSubject, 0) || refuseScopedAlchemy(ctx, nil, me, alchemyOpName(AlchemyOpReinforce)) {
 		t.Fatal("refused with no rule")
 	}
 	// A rule everywhere refuses each, and a mode that is neither exit nor
@@ -457,7 +457,7 @@ func TestScoped940NoRules(t *testing.T) {
 	withRules934(t, `[{"id":"all","what":{"actions":["berserk","trace","ride","restart","exit","drop","alchemy"]}}]`)
 	if !refuseScopedLogout(ctx, nil, me, LogoutModeExit) || !refuseScopedLogout(ctx, nil, me, LogoutModeRestart) ||
 		refuseScopedLogout(ctx, nil, me, 9) || !refuseScopedDrop(ctx, nil, me, ScopedGoldSubject, 0) ||
-		!refuseScopedAlchemy(ctx, nil, me, AlchemyOpAttr) || !refuseScopedRide(ctx, nil, me, nil) {
+		!refuseScopedAlchemy(ctx, nil, me, alchemyOpName(AlchemyOpAttr)) || !refuseScopedRide(ctx, nil, me, nil) {
 		t.Fatal("a rule everywhere did not refuse")
 	}
 }

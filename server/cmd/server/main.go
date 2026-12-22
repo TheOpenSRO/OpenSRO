@@ -661,6 +661,7 @@ type refItemStore interface {
 	ListAll(ctx context.Context) ([]*refdata.Item, error)
 	GetMaxStack(ctx context.Context, itemID int64) (int, error)
 	GetSkill(ctx context.Context, id int64) (*refdata.Skill, error)
+	GetSkillByCode(ctx context.Context, code string) (*refdata.Skill, error)
 }
 
 // groundDropRules adapts the reference item store to the ground-item hub's
@@ -3087,7 +3088,7 @@ func main() {
 		session.GoldTimePauseHandler(hub, scrollCaster),
 		session.AvatarStallHandler(hub, refItems),
 		// Round 768: the alchemy window's elixirs and stones (session/alchemy.go).
-		session.AlchemyHandler(session.AlchemyDeps{Hub: hub, Inv: inv, Items: refItems, Options: magicOptions, Logger: logger}),
+		session.AlchemyHandler(session.AlchemyDeps{Hub: hub, Inv: inv, Items: refItems, Options: magicOptions, Skills: refItems, Logger: logger}),
 		session.CombatHandlerWithDrops(chars, eq, refItems, hub, monsters, quests, inv, gpSkills, zerkTracker, manaTracker, parties, ground, dropSrc, potions),
 		session.GroundItemHandler(chars, hub, ground, inv, parties),
 		session.LearnSkillHandler(chars, skills, refItems),

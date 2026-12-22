@@ -642,13 +642,14 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 	blockChance := combat.EvadedChance(defenderBlock(ctx, characterID, eq, items, at), monsterEvasion)
 	mods := combat.NeutralModifiers()
 	mods.Magical = magical
+	mods.KeepBlocked = keepsBlocked(characterID)
 	mods.Power = playerAbsorption(characterID, magical, at)
 	mods.Final = dealt * statusFX.takenFactor(characterID)
 	counter := out.monsterHits(monster, skill, characterID, playerLevel, raw, rollAgain, combat.Mitigation{Flat: armor, Percent: mitigation}, critChance, blockChance, mods, share)
 	incoming := counter.Damage
 	var drained bool
-	if incoming > 0 {
-		incoming, drained = defendMonster(ctx, deps, characterID, monster, magical, &out.hits, incoming)
+	if incoming > 0 || counter.Held > 0 {
+		incoming, drained = defendMonster(ctx, deps, characterID, monster, magical, &out.hits, incoming, counter.Held)
 	}
 	// The counterattack wears the defender's gear: a blocked hit the
 	// shield, any other hit one armour piece.
@@ -912,6 +913,8 @@ func (out *monsterStrikeOutcome) monsterHits(m combat.Monster, sk combat.Monster
 			hit.Damage = combat.MonsterFinalDamage(areaShare(hit.Damage, share), m.Party, m.Rarity)
 			sum.Blocked = false
 			sum.Damage += hit.Damage
+		} else if hit.Held > 0 {
+			sum.Held += combat.MonsterFinalDamage(areaShare(hit.Held, share), m.Party, m.Rarity)
 		}
 		sum.Critical = sum.Critical || hit.Critical
 		if n > 1 {

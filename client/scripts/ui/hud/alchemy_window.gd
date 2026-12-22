@@ -136,6 +136,8 @@ var _twodt: TwoDtBuilder
 var _file: TwoDtReader.TwoDtFile
 ## CNIFEnchantWnd +0x7a0: 1 while the socket pane is the one showing.
 var _socket_view := false
+## The socket pane's own work (round 1036).
+var sockets: SocketPane = null
 
 func _init(builder: UiBuilder = null) -> void:
 	super._init()
@@ -248,6 +250,9 @@ func _activate_mode(mode: int) -> void:
 
 func _wire() -> void:
 	_wire_reinforce()
+	sockets = SocketPane.new(self, _builder)
+	sockets.message.connect(func(t: String) -> void: message.emit(t))
+	sockets.wire()
 	for mode in MODE_TABS.size():
 		var tab := _at([ID_ALCHEMY, MODE_TABS[mode]]) as BaseButton
 		if tab != null:
@@ -285,8 +290,7 @@ func click_mode_tab(mode: int) -> void:
 func show_alchemy_view() -> void:
 	# 0x592b70 (its mode back to 0, then 0x592a60(0): the default help) and
 	# 0x593630 (the note blanked, the buttons disabled).
-	_set_text([ID_SOCKET, ID_SOCKET_HELP], _builder.resolve_text(SOCKET_HELP))
-	_set_text([ID_SOCKET, ID_SOCKET_NOTE], SOCKET_NOTE_TEXT)
+	sockets.reset()
 	set_title(_builder.resolve_text(CAPTION_ALCHEMY))
 	_set_shown([ID_ALCHEMY], true)
 	_set_shown([ID_SOCKET], false)
@@ -304,8 +308,7 @@ func show_socket_view() -> void:
 	_set_shown([ID_ALCHEMY], false)
 	_activate_mode(clampi(tab_mode, 0, MODE_TABS.size() - 1))
 	_set_shown([ID_SOCKET], true)
-	_set_text([ID_SOCKET, ID_SOCKET_NOTE], SOCKET_NOTE_TEXT)
-	_set_text([ID_SOCKET, ID_SOCKET_HELP], _builder.resolve_text(SOCKET_HELP))
+	sockets.reset()
 	set_title(_builder.resolve_text(CAPTION_SOCKET))
 	_socket_view = true
 
@@ -350,6 +353,29 @@ func _on_close_pressed() -> void:
 	closed.emit()
 
 ## A control by its GetChild path from the window's root.
+func set_control_text(path: Array, text: String) -> void:
+	_set_text(path, text)
+
+## Escape or a right press leaves the socket pane's tool cursor (round 1036;
+## the release in the world ends modes 0xae and 0xaf, READ 0x78e5d0), and so
+## does a left press outside the window.
+func _input(event: InputEvent) -> void:
+	if sockets == null or sockets.busy or not sockets.mode in [SocketPane.MODE_MAKE, SocketPane.MODE_REMOVE]:
+		return
+	var key := event as InputEventKey
+	var mb := event as InputEventMouseButton
+	if key != null and key.pressed and key.keycode == KEY_ESCAPE:
+		sockets.end_mode()
+		get_viewport().set_input_as_handled()
+	elif mb != null and mb.pressed and not sockets.asking() and (mb.button_index == MOUSE_BUTTON_RIGHT
+			or mb.button_index == MOUSE_BUTTON_LEFT and not get_global_rect().has_point(mb.position)):
+		sockets.end_mode()
+
+func _exit_tree() -> void:
+	if sockets != null:
+		sockets.busy = false
+		sockets.end_mode()
+
 func control(path: Array) -> Control:
 	return _at(path)
 
@@ -556,7 +582,9 @@ func _reinforce_mode() -> bool:
 ## A bag item offered (Alt+click or a put-down; CNIFAlchemyWnd vslot 28,
 ## 0x59dca0 -> 0x57a490): refused while busy; the slot is picked from the
 ## item's kind; a refusal writes its line. True when it went in.
-func offer_item(it: Dictionary, icon: Texture2D) -> bool:
+func offer_item(it: Dictionary, icon: Texture2D, at: Vector2 = Vector2.INF) -> bool:
+	if _socket_view:
+		return sockets.offer(it, at)
 	if _busy or _showing or _awaiting or _asking_upper() or not _reinforce_mode():
 		return false
 	return _place(it, icon)
@@ -626,6 +654,8 @@ func is_awaiting() -> bool:
 ## gives the item there, {} when empty); a slot whose item left is emptied
 ## (OURS: retail locks the bag slot while it is loaded).
 func bag_changed(lookup: Callable) -> void:
+	if sockets != null:
+		sockets.bag_changed(lookup)
 	var changed := false
 	for i in 3:
 		var it: Variant = _slots[i]
@@ -770,6 +800,8 @@ func _process(delta: float) -> void:
 ## Advances the two timers by `ms` (tests drive it directly). Fractions are
 ## kept (review F11).
 func tick(ms: float) -> void:
+	if sockets != null:
+		sockets.tick(ms)
 	if _awaiting:
 		_await_ms += ms
 		if _await_ms >= REPLY_TIMEOUT_MS:

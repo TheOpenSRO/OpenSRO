@@ -385,7 +385,7 @@ following its field into whatever consumes it, not into this table.
 | `luck` | `0x4b8` | 173@0 |
 | `gdr` | `0x4c8` | 182@0 |
 | `expu` | `0x580` | 186@0, 202@0, 187@0 |
-| `skc` | `0x584` | 194@0 |
+| `skc` | `0x584` | 194@0 (read for `spi`, a socket stone's, round 1036; alchemy.md) |
 | `hwit` | `0x588` | 195@0 |
 | `bldr` | `0x58c` | 198@0, 199@0, 200@0 |
 

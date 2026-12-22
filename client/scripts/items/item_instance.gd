@@ -51,6 +51,10 @@ var durability: int = 0
 var mag_params: Array[int] = []
 ## The advanced elixir's plus, the sum of the type-2 binding entries.
 var adv_elixir: int = 0
+## The made holes (round 1036, the type-1 binding entries): hole number ->
+## {"option": the stone's skill id, "level", "stone": its item id}, all 0 while
+## the hole is empty.
+var sockets: Dictionary = {}
 
 ## Round 795: a record that is not equipment's (read only once types_of is
 ## bound): the stack's count (an expendable), or a COS summon item's pet.
@@ -90,6 +94,15 @@ func effective_plus() -> int:
 ## Variance group k (0..11), 0..31.
 func variance_group(k: int) -> int:
 	return (variance >> (5 * k)) & 0x1f
+
+## The skills of the stones set in, in hole order.
+func socket_skills() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for hole in 3:
+		var h: Dictionary = sockets.get(hole, {})
+		if int(h.get("stone", 0)) > 0:
+			out.append(int(h["option"]))
+	return out
 
 func option_count() -> int:
 	return mag_params.size()
@@ -178,6 +191,9 @@ static func read_record(data: PackedByteArray, offset: int) -> Array:
 			var v: int = data.decode_u64(offset + 9 * i + 1)
 			if kind == BINDING_ADV_ELIXIR:
 				it.adv_elixir = (it.adv_elixir + ((v >> 32) & 0xff)) & 0xff
+			elif kind == BINDING_SOCKET:
+				it.sockets[int(data[offset + 9 * i])] = {"option": v & 0xffff, "level": (v >> 16) & 0xffff,
+					"stone": (v >> 32) & 0xffffffff}
 		offset += 9 * count
 	return [it, offset]
 
@@ -273,8 +289,8 @@ func rent_left_secs() -> int:
 	return maxi(0, cos_rent_secs - (Time.get_ticks_msec() - rent_read_msec) / 1000)
 
 ## The record read_record reads (round 789, for the avatar golden vectors and
-## fixtures): no rent block, the magic params as held, and the two binding
-## blocks empty -- the advanced elixir is not written (no golden carries one).
+## fixtures): no rent block, the magic params and sockets as held, and the
+## elixir block empty -- the advanced elixir is not written (no golden carries one).
 func encode_record() -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(22)
@@ -289,7 +305,15 @@ func encode_record() -> PackedByteArray:
 		b.resize(8)
 		b.encode_u64(0, p)
 		out.append_array(b)
-	out.append_array(PackedByteArray([BINDING_SOCKET, 0, BINDING_ADV_ELIXIR, 0]))
+	out.append_array(PackedByteArray([BINDING_SOCKET, sockets.size()]))
+	for hole in sockets:
+		var h: Dictionary = sockets[hole]
+		var b := PackedByteArray()
+		b.resize(9)
+		b[0] = hole
+		b.encode_u64(1, int(h["option"]) | int(h["level"]) << 16 | int(h["stone"]) << 32)
+		out.append_array(b)
+	out.append_array(PackedByteArray([BINDING_ADV_ELIXIR, 0]))
 	return out
 
 ## Reads the trailing block at offset: {slot: ItemInstance}. An absent block

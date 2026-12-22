@@ -342,6 +342,7 @@ func payChainLink(ctx context.Context, d combatDeps, casterID int64, link *refda
 		automaticWait(ctx, casterID, link, d.skills, time.Now()) > 0 {
 		return false
 	}
+	mpCost = manaSaved(casterID, mpCost)
 	if mpCost > 0 && d.mp != nil {
 		c, err := d.chars.GetByID(ctx, casterID)
 		if err != nil || c == nil {

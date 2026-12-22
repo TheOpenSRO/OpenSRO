@@ -115,8 +115,8 @@ A left press anywhere else on the block is `vslot_030` (0x007b4be0), selecting t
   is the Energy of life scroll's bonus (READ): `FUN_0089a0d0` stores the value of a timed job with
   FourCC `0x706874` there (`FUN_009d4e00`) while the job has time left, and `FUN_0089a1a0` clears
   it at that job's end. OpenSRO feeds it from the composite state's bonus
-  (`HudPlayerInfo.set_hwan_time_bonus`; round 629-632 integration); the socket bonus is OPEN (0:
-  no socket stones). Each flame starts
+  (`HudPlayerInfo.set_hwan_time_bonus`; round 629-632 integration); the socket bonus is the
+  worn stones' `hwit` seconds (`stone_seconds`, round 1036). Each flame starts
   on frame `rand() % 12`, shows, and fades 0 -> 255 over 1.0 s (`FUN_006526e0(0, 0xff, 1.0f)`);
   the face and glow show and fade in over 3.0 s (the float at 0x00d8adc4).
 - **While on** (`vslot_005`, READ): case 1 advances every flame one frame (`FUN_00634300`, wraps

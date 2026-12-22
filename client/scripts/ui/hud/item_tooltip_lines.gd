@@ -921,6 +921,25 @@ static func ride_scroll_lines(item: ItemTableReader.Item, t: Callable) -> Array:
 	out.append({"text": "%s %d" % [t.call("PARAM_HP", "HP"), row.max_hp], "color": WHITE})
 	return out
 
+## The holes of an item that has any (round 1036, READ 0x672740 behind
+## 0x8ba660): a blank, each made hole -- UIIT_STT_SOCKET_EMPTY_SLOT or "<stone>
+## <Lv><level>", white and bold -- a blank, then UIIT_STT_SOCKET_HELP_TIP. It
+## comes after everything else.
+static func add_sockets(lines: Array, sockets: Dictionary, name_of: Callable, t: Callable) -> void:
+	if sockets.is_empty():
+		return
+	_blank(lines)
+	for hole in 3:
+		if not sockets.has(hole):
+			continue
+		var h: Dictionary = sockets[hole]
+		if int(h["stone"]) == 0:
+			_add(lines, t.call("UIIT_STT_SOCKET_EMPTY_SLOT", "Empty slot"), WHITE, true)
+		else:
+			_add(lines, "%s %s%d" % [name_of.call(int(h["stone"])), t.call("UIIT_STT_LEVEL_LV", "Lv"), int(h["level"])], WHITE, true)
+	_blank(lines)
+	_add(lines, t.call("UIIT_STT_SOCKET_HELP_TIP", "Right-click it for more about its sockets."), WHITE)
+
 static func _add(lines: Array, text: String, colour: Color, bold: bool = false, icon: bool = false) -> void:
 	lines.append({"text": text, "color": colour, "bold": bold, "icon": icon})
 

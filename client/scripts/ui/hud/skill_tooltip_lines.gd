@@ -162,6 +162,23 @@ static func effect_words(words: PackedInt64Array, ctx: Dictionary = {}) -> Array
 	effects.describe(words, bool(ctx.get("duration", false)))
 	return _effect_lines(effects.rows)
 
+## The rows under the name of a skill in no mastery, from its
+## SkillBuffCatalog row (round 1036: a socket stone's), in compose's order.
+static func rows_of(row: Dictionary, desc: String, t: Callable) -> Array:
+	var lines: Array = []
+	_add(lines, " ", WHITE, true)
+	_add(lines, t.call("PARAM_PASSIVE_SKILL", "Passive") if int(row.get("activity", 0)) == 0 else t.call("PARAM_ACTIVE_SKILL", "Active"), BEIGE)
+	if desc != "":
+		for r in ItemTooltipLines.sml2_rows(desc, WHITE):
+			r["icon"] = false
+			lines.append(r)
+	_add(lines, " ", WHITE)
+	var effects := Effects.new({"text": t})
+	effects.describe(row.get("effect_words", PackedInt64Array()), true)
+	effects.cast_details(int(row.get("cast", 0)), int(row.get("reuse", 0)), int((row.get("reach", {}) as Dictionary).get("range", 0)))
+	lines.append_array(_effect_lines(effects.rows))
+	return lines
+
 static func _effect_lines(rows: PackedStringArray) -> Array:
 	var out: Array = []
 	for row in rows:

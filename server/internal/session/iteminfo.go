@@ -60,7 +60,7 @@ import (
 // has no rentals); a time-limited item's period word is its expiry's (round
 // 789, avatar.PeriodWord); the advanced elixir's nSlot,
 // nOptID and nOptLvl are 0 (the elixir's option row is not modelled yet);
-// no sockets. An untracked durability (-1) is sent as the max its variance
+// a socket's row is READ whole (round 1036). An untracked durability (-1) is sent as the max its variance
 // gives, as the first read would set it.
 type ItemInfo struct {
 	Slot       int
@@ -70,6 +70,7 @@ type ItemInfo struct {
 	Durability uint32 // the period word for time-limited gear (timeLimited)
 	MagParams  []uint64
 	AdvElixir  uint8
+	Sockets    inventory.Sockets
 	// Tail is the record's bytes after the RefItemID for an item that is not
 	// equipment (round 795, retailItemTail): a COS summon item's state and
 	// pet, an expendable's u16 count. nil writes the equipment form.
@@ -104,7 +105,16 @@ func AppendItemRecord(out []byte, ii ItemInfo) []byte {
 	for _, p := range params {
 		out = binary.LittleEndian.AppendUint64(out, p)
 	}
-	out = append(out, BindingSocket, 0)
+	// Round 1036: one row a hole, its number first. The low half is the
+	// option and its level, the high half the stone (READ, c:0x8bb070 takes a
+	// u16 option, then the u32 as an item ref).
+	out = append(out, BindingSocket, byte(ii.Sockets.Count()))
+	for i, h := range ii.Sockets {
+		if h.Made {
+			out = append(out, byte(i))
+			out = binary.LittleEndian.AppendUint64(out, uint64(h.Option&0xffff)|uint64(h.Level)<<16|uint64(h.Stone)<<32)
+		}
+	}
 	if ii.AdvElixir == 0 {
 		return append(out, BindingAdvElixir, 0)
 	}
@@ -175,8 +185,11 @@ func ReadItemRecord(data []byte) (ItemInfo, []byte, error) {
 		}
 		for i := 0; i < count; i++ {
 			v := binary.LittleEndian.Uint64(data[9*i+1:])
-			if kind == BindingAdvElixir {
+			switch hole := int(data[9*i]); {
+			case kind == BindingAdvElixir:
 				ii.AdvElixir += uint8(v >> 32) // a u8 add, as c:0x8bb070
+			case kind == BindingSocket && hole < inventory.MaxSockets:
+				ii.Sockets[hole] = inventory.Socket{Made: true, Option: uint32(v & 0xffff), Level: uint8(v >> 16), Stone: uint32(v >> 32)}
 			}
 		}
 		data = data[9*count:]
@@ -190,7 +203,7 @@ func itemInfoEntrySize(ii ItemInfo) int {
 		return 4 + 4 + 4 + len(ii.Tail)
 	}
 	n := min(len(ii.MagParams), inventory.MaxMagParams)
-	size := 4 + 4 + itemInfoFixedSize + 8*n + 2 + 2
+	size := 4 + 4 + itemInfoFixedSize + 8*n + 2 + 2 + 9*ii.Sockets.Count()
 	if ii.AdvElixir != 0 {
 		size += 9
 	}
@@ -340,7 +353,7 @@ func itemInfoFor(ctx context.Context, items ItemLookup, slot int, itemID int64, 
 		dur = 0
 	}
 	return ItemInfo{Slot: slot, RefItemID: uint32(itemID), OptLevel: inst.OptLevel, Variance: inst.Variance,
-		Durability: uint32(dur), MagParams: inst.MagParams, AdvElixir: inst.AdvElixir, Model: uint32(inst.Model)}, true
+		Durability: uint32(dur), MagParams: inst.MagParams, AdvElixir: inst.AdvElixir, Sockets: inst.Sockets, Model: uint32(inst.Model)}, true
 }
 
 // slotItemInfos is the block for a bag or a warehouse.

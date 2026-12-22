@@ -468,7 +468,7 @@ PATCH /v1/settings
 | `restart` | the System menu's Restart (the countdown back to the login screen) | the countdown's reply refused `0xF934` (the client's logout table has no such code) and a line: the `message`, else "You cannot restart here." |
 | `exit` | the System menu's Exit: **only the in-game countdown** | as `restart`, "You cannot exit the game here." Closing the game's window still quits; the server sees a lost connection and the character leaves the world as on any. A refused exit never keeps a player in the game |
 | `drop` | putting an item or gold down on the ground | "The selected item is indisposable." (0x1838, the drop's own refusal; for gold too, INFERRED the closest), nothing taken; the `message` as a line when there is one |
-| `alchemy` | starting any alchemy operation: an elixir reinforce, a magic or attribute stone, the avatar enchant (a cancel is never refused) | the operation's reply refused `0xF934` (no code of the client's alchemy table names a place), nothing spent; a line: the `message`, else "You cannot use alchemy here." This client shows no line of its own for that code |
+| `alchemy` | starting any alchemy operation: an elixir reinforce, a magic or attribute stone, the avatar enchant, a socket operation (a cancel is never refused) | the operation's reply refused `0xF934` (no code of the client's alchemy table names a place), nothing spent; a line: the `message`, else "You cannot use alchemy here." This client shows no line of its own for that code |
 
 Each refusal is a `rule_refused` event (`code: "scoped_rule"`, `action` the action) with a
 `subject` where one helps: the COS's row or the scroll's code name (`ride`), the item's code name

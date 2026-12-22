@@ -860,6 +860,8 @@ signal recall_designate_result(result: RecallNet.Result)
 ## cancel, or the attempt with the target's new record. result.reinforce says
 ## which reply (an elixir's 0xB150 shape, or a stone's 0xB151).
 signal alchemy_result(result: AlchemyNet.Result)
+## The socket pane's reply (round 1036).
+signal socket_result(result: AlchemyNet.SocketResult)
 
 var _tcp_peer: StreamPeerTCP  # the real socket, always present once connecting starts
 var _peer: StreamPeer         # what packets are actually read/written through -- _tcp_peer directly, or a StreamPeerTLS wrapping it once connected with use_tls
@@ -2495,6 +2497,11 @@ func alchemy_start(op: int, bag_slots: Array) -> void:
 func alchemy_cancel() -> void:
 	_send(AlchemyNet.OP_REQUEST, AlchemyNet.encode_cancel())
 
+## A socket operation, or an insert's cancel (AlchemyNet.SOCKET_*, round
+## 1036). The reply is socket_result.
+func socket_request(action: int, bag_slot: int = -1, stone_slot: int = -1, hole: int = 0) -> void:
+	_send(AlchemyNet.OP_SOCKET, AlchemyNet.encode_socket(action, bag_slot, stone_slot, hole))
+
 ## Asks to make the gate the player is talking to (a teleportdata id) its
 ## return point (RecallNet.OP_DESIGNATE, round 686). The reply is
 ## recall_designate_result.
@@ -4085,6 +4092,10 @@ func _dispatch(p: Packet) -> void:
 			var r := AlchemyNet.decode_result(p.data, p.opcode == AlchemyNet.OP_REINFORCE_RESULT)
 			if r != null:
 				alchemy_result.emit(r)
+		AlchemyNet.OP_SOCKET_RESULT:
+			var r := AlchemyNet.decode_socket(p.data)
+			if r != null:
+				socket_result.emit(r)
 		AvatarNet.OP_LIST:
 			var al := AvatarNet.decode_list(p.data)
 			if al.has("error"):

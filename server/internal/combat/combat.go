@@ -1471,6 +1471,9 @@ type Blow struct {
 	Damage   int
 	Critical bool
 	Blocked  bool
+	// Held is what a blocked blow would have dealt, worked out only when
+	// HitModifiers.KeepBlocked asks for it (the block's damage return).
+	Held int
 }
 
 // ResolveBlow runs the game's damage pipeline once, in the order the engine
@@ -1534,6 +1537,10 @@ type HitModifiers struct {
 	Balance float64 // player STR or INT against highest level
 	Final   float64 // outgoing and incoming damage multipliers
 	Magical bool
+	// KeepBlocked works a blocked blow out as well, into Blow.Held: the
+	// engine does when the defender holds a 'bldr' (Combat_ResolveDamage's
+	// block branch, target+0xd2c, READ).
+	KeepBlocked bool
 }
 
 func NeutralModifiers() HitModifiers {
@@ -1562,7 +1569,12 @@ func ResolveModifiedBlow(base float64, percent int, mitigationPercent float64, f
 	// cancels the hit. Only a landed hit reports a critical.
 	critical := mem.roll(critChance, r, mem.attacker(), ChanceCritical)
 	if mem.roll(blockChance, r, mem.defender(), ChanceBlock) {
-		return Blow{Blocked: true}
+		out := Blow{Blocked: true}
+		if mods.KeepBlocked {
+			mods.KeepBlocked = false
+			out.Held = ResolveModifiedBlow(base, percent, mitigationPercent, flat, 0, 0, attackerLevel, defenderLevel, r, nil, mods).Damage
+		}
+		return out
 	}
 	if mitigationPercent < 0 {
 		mitigationPercent = 0

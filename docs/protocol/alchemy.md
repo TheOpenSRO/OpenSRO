@@ -6,7 +6,8 @@ client.
 
 Implemented in `server/internal/alchemy` (the rules), `server/internal/session/alchemy.go` (the
 request), `server/internal/magicopt` (the magic option table) and, on the client,
-`client/scripts/ui/hud/alchemy_reinforce.gd` and `alchemy_window.gd` (round 768). **Round 768,
+`client/scripts/ui/hud/alchemy_reinforce.gd` and `alchemy_window.gd` (round 768). Sockets are in
+"Round 1036" at the end. **Round 768,
 at the end of this page, corrects §2, §3 and "The result packet" below; read it first.**
 
 ## One interface, eight operations
@@ -568,7 +569,7 @@ u8 1, u8 2, u8 success, u8 slot (13..111),
 - Retail's packet for the spent stack counts; whether the server plays an effect on the character.
 - The stone's option-change lines (0x594f40, `ALCHEMY_APPEND_ATTR` and friends).
 - How a dropped stone's OptLevel (its assimilation %) is set.
-- UpperReinforce table 51's exact internals, the avatar enchant, sockets, manufacture and decomposition.
+- UpperReinforce table 51's exact internals, the avatar enchant, manufacture and decomposition.
 
 ## Round 981 — advanced elixirs
 
@@ -586,3 +587,67 @@ pair succeeds without a roll or powder, changes only the binding, and spends
 one recipe in the same transaction. MaxPlus caps OptLevel. At a cap of 14
 the maximum displayed plus with a B is 16. A subsequent ordinary attempt
 uses the base level for both the cap and the roll.
+
+## Round 1036 — sockets
+
+Server: `internal/alchemy/sockets.go` (the rules), `internal/session/socket.go` (the requests),
+`session/socketbonus.go` (the stones' bonuses), `inventory/sockets.go` (what an item carries). Client:
+`ui/hud/socket_pane.gd`. READ unless noted.
+
+**The requests** (0x716A; OpenSRO 0x0146 and the reply 0x0147, OURS). Slots are the bag index + 13.
+
+| Action | Body |
+|---|---|
+| cancel an insert | `1, 9` |
+| set a stone in | `2, 9, item slot, stone slot, hole` |
+| make a hole | `3, 8, item slot, hole` |
+| take a stone out | `4, 10, item slot, hole` |
+
+The reply (0xB16A) is `1, action, item slot, the item's record`, `1, 1, 9` for a cancel, or
+`2, op, u16 code` with a code of 0x6c06..0x6c13 (error_codes.md).
+
+**The rules.**
+- An item needs the 11th degree or more and is a weapon or a chest piece. Column 156 of itemdata is its number
+  of holes, 3 on nearly all of them (MEASURED).
+- Making a hole spends a 3/3/11/10 item, taking a stone out a 3/3/11/9 item. Neither can fail. The stone
+  taken out is lost, and the hole stays.
+- A stone's Param2 is its place: 1 a weapon, 2 a chest piece. One item holds each stone once. The stone's
+  level comes from a roll that starts at the highest level and three times keeps the lower of two.
+- An insert waits as every alchemy job does, and can be cancelled in the wait. The other two are at once.
+
+**What an item carries.** Its record's type-1 binding block has one entry per made hole: `u8` hole, then a
+`u64` of the skill id, `level << 16` and `stone item id << 32`. An empty hole is an entry of 0.
+
+**What a stone does.** It gives the skill `SKILL_<the stone's code name>_0<level>` while the item is worn.
+A passive works by itself, an active one is used like a learned skill, with its own re-use time.
+
+| Tag | Param | Effect | Reader |
+|---|---|---|---|
+| `gdr` | 182 | % more gold from a kill | s:0x4c40ea |
+| `spi` | 194 | % more skill experience, at most 100 | s:0x4ea756 |
+| `hwit` | 195 | seconds more of berserk | s:0x515c68 |
+| `msr` | 196, 197 | a chance to take a % off a skill's MP cost, after the cost is checked | s:0x58347f, 0x585989, 0x586a63 |
+| `bldr` | 198..200 | a blocked hit still returns a share of its damage to an attacker within reach: reach, physical %, magical % | s:0x5a0b80, from the block branch alone |
+
+**The pane** (c:0x5922e0 the buttons, 0x592be0 / 0x592c30 their clicks, 0x5933d0 a hole's, 0x59f3e0 the
+drop, 0x593cb0 the reply). Make and Remove take cursors 0xae and 0xaf and wait for a click on a hole.
+Removing asks first. The gauge runs 400 ms and the request goes out at its end. A stone is put down on a
+hole, asks, and is sent at once with a 2000 ms gauge; Remove cancels it. The item stays in the pane.
+
+A right click on a worn item with sockets shows its stones' skills (c:0x682040 -> 0x680b20). They can be
+used there and dragged to the quick slots.
+
+**Where they come from** (READ, the client's shop tables). The accessory shops sell the hole tool for 100,000
+gold. Alexandria's also sell six stones for 50,000 or 100,000. The removal tool is in the item mall. The other
+eight stones have no seller and no drop. OPEN: OpenSRO charges the item table's price, 200,000 for a stone,
+as for every good (WORLD_ISSUES, round 1036). OURS: the Test Items NPC has all fourteen and both tools.
+
+**MEASURED** in the real client on a private server, with clicks: a hole made, two stones set in, the skill
+used from the item and from the bar (1 HP to 7,665 of 10,949, the stone's 70 %), a relog inside its re-use
+time, and the stone taken out.
+
+**OURS.** The 10 s limit on a reply. The box of a worn item's stones opens under the item, not in its help
+bubble. The client learns that an item has no holes from the server's refusal.
+
+**OPEN.** A stone's effect on the character when it is set in. The other grades of stones (A..D, F) are in
+the client's names only.

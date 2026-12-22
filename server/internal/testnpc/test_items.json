@@ -23,6 +23,11 @@
         ]},
         {"label": "Attribute", "rules": [
           {"prefix": "ITEM_ETC_ARCHEMY_ATTRSTONE_", "suffix": "_11", "type": "3/3/11/2"}
+        ]},
+        {"label": "Socket", "rules": [
+          {"prefix": "ITEM_ETC_SOCKET_STONE_", "type": "3/3/11/8"},
+          {"code": "^ITEM_ETC_ARCHEMY_ETC_02$", "type": "3/3/11/10"},
+          {"code": "^ITEM_ETC_ARCHEMY_RONDO_03$", "type": "3/3/11/9"}
         ]}
       ]
     },

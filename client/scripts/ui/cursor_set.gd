@@ -62,6 +62,8 @@ const ID_PLAYER_HOSTILE := 0xa0
 const ID_GATE := 0xa1
 const ID_STALL := 0xa3
 const ID_ITEM_USE := 0xa6
+const ID_SOCKET_MAKE := 0xae
+const ID_SOCKET_REMOVE := 0xaf
 
 ## The client exe's names worth reading (round 697): retail's, and the vSRO
 ## package's DLL-less copy, whose cursor groups decode to the same 16 images

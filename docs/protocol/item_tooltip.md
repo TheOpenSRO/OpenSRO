@@ -75,6 +75,7 @@ A blank entry has colour 0.
 | 9 | Max. no. of magic options | `"%s: %d%s"` `UIIT_STT_AVATAR_MAGICOPTION_MAXCOUNT` + count + `UIIT_STT_UNIT` "Unit" | beige | 1 | `0x66e030` |
 | 10 | Magic options (blue stats) | blank (except job suits), then one line per magic param through `0x670dd0` | cyan `0xff00eaff` | ? | `0x6780c0`; the per-option formats ("Steady(1Time/times)", "%s %d%% Increase"…) are in `0x670dd0`, OPEN |
 | 11 | Advanced elixir | `UIIT_STT_SOCKET_TIP_UPPER_REINFOREC_UNUSE` "Able to use Advanced elixir." when the count is 0, else `_USED` with the count | grey `0xffc8c8c8` unused, white used (round 731) | 3 | `UI_SOCKET::0x66fd60` |
+| 11a | Sockets (round 1036), only when a hole is made; after every other block | blank; per made hole `UIIT_STT_SOCKET_EMPTY_SLOT` or "<stone> <`UIIT_STT_LEVEL_LV`><level>"; blank; `UIIT_STT_SOCKET_HELP_TIP` | white | 3, the last 1 | `0x672740` behind `0x8ba660` |
 | 12 | Prices | store buy/sell, make price, GP, period, repair charge, market condition (`PARAM_STORE_PURCHASE_PRICE`, `UIIT_STT_PRICE`…) | white | 1 | `0x6784a0` |
 
 **The stat block, in order (READ, `0x66c5b0`).** Each line shows only when its value is non-zero.
