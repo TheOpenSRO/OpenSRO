@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-fifth round — the Qin-Shi Tomb's event and Medusa
+
+- Twice a day, at 10:59:12 and 13:59:12 server time, the B4 snake leads for ten minutes to a new
+  layer of B5. The four guardians dead, the Flame Master comes; dead, three gates open to B6. Any
+  of B6's three outer areas opens the way to Medusa. READ, with the points, counts, waves, times
+  and notices: [qinshi_event.md](protocol/qinshi_event.md).
+- `gameworld/actors.go` runs a layer's script of waves and gates, `gameworld/qinshi.go` holds the
+  two floors', `session/qinshi_event.go` the schedule, the notices and the gates.
+- MEASURED: every scripted point stands on the client archive's walkable floors.
+- OURS: the snake keeps round 1010's link to the open world's B5 the rest of the day.
+  `-qinshi-event-times` moves or stops the event. GM: `/instance qinshi open|close|status`.
+- FEATURES listed Medusa under the Holy Water Temple, which is another place. Corrected.
+- [ ] **OPEN: the crystal's talk window** carries the Forgotten World's lines on these gates too.
+- [ ] **OPEN: `/damage` and `/kill`** reach the open world's monsters only; `/fgwkill` is the one
+  for a layer.
+
 ## One-thousand-and-twenty-fourth round — a player who arrived in a busy frame
 
 - `OtherCrowd.BuildQueue.pump` cleared its list of new arrivals when the frame's build budget was
@@ -8045,7 +8061,7 @@ Each pair gives v0.1.770 first and the combat changes second.
 - [x] **Entry rules.** The server registers B5 before spawning the dungeon.
   The gate opens all day by default. An operator can restrict hours with
   [a scoped rule](protocol/teleport_network.md#optional-timed-entry).
-  This covers travel to B5 only. The Medusa event and B6 are still open work.
+  This covers travel to B5 only. The Medusa event and B6 came in round 1025.
 - [x] **Checks.** MEASURED with the game archives, a ray at the snake in
   the B4 room opened the talk menu and choosing B5 requested its landing.
   A separate server session using the exported tables arrived on B5 at

@@ -11,6 +11,7 @@ package session
 //	/instance age [w.l] <duration>    move that (or the named) layer's clock (its warnings,
 //	                                  end and empty close fire as if it passed)
 //	/instance list                    the open layers
+//	/instance qinshi open [minutes]   the Qin-Shi Tomb's event now (close, status)
 //
 // The entry skips CanEnter (a GM's tool); everything after it is the
 // ordinary entry (EnterInstance).
@@ -28,7 +29,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
 )
 
-const instanceUsage = "usage: /instance <world id|code> | enter <world>.<layer> | leave | close | age <duration> | list"
+const instanceUsage = "usage: /instance <world id|code> | enter <world>.<layer> | leave | close | age <duration> | list | qinshi open [minutes]|close|status"
 
 // instanceCommand runs /instance for the GM on sess; ok is false for any
 // other line.
@@ -69,6 +70,9 @@ func instanceCommand(ctx context.Context, sess *gateway.Session, line string) (g
 			return gm.Result{Text: "no open instance"}, true
 		}
 		return gm.Result{Text: strings.TrimSpace(b.String())}, true
+	case "qinshi":
+		// Round 1025: the Qin-Shi Tomb's event (qinshi_event.go).
+		return qinShiCommand(ctx, f[2:], time.Now()), true
 	case "leave":
 		if cur == nil {
 			return gm.Result{Refused: true, Text: "not in an instance"}, true

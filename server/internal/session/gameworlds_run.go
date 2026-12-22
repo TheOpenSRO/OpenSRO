@@ -55,6 +55,9 @@ type GameWorldDeps struct {
 	// a trigger's LOAD_MONSTER (cmd/server's species table). Nil spawns
 	// nothing.
 	Spawn func(w *gameworld.World, code string, zone string, x, y, z float64) (int64, bool)
+	// SpawnActor is Spawn for a layer's script (round 1025): the monster
+	// takes its species' own tactics row, so it hunts and returns home.
+	SpawnActor func(w *gameworld.World, code string, zone string, x, y, z float64) (int64, bool)
 	// PillarSummon runs a dead dimension pillar's summon skill in w (round
 	// 869 lane W3, fgw_pillar.go: the minion executor over its 'ssou'
 	// block) and answers the spawned monsters. Nil summons nothing.
@@ -192,6 +195,8 @@ func SessionWorldHooks() gameworld.Hooks {
 		LoadMonster:  worldLoadMonster,
 		Other:        worldOtherAction,
 		PartyMaster:  worldPartyMaster,
+		ActorWave:    worldActorWave,
+		ActorPortal:  worldActorPortal,
 	}
 }
 
@@ -386,7 +391,15 @@ func returnPlaceOf(ctx context.Context, chars character.Store, characterID int64
 // terrain under it. The entry and /unstuck inside a layer (round 871) both
 // place through it.
 func instanceArrival(w *gameworld.World, rng *rand.Rand) (start gameworld.StartPos, zone, bucket string, pos world.Position, frame string, err error) {
+	return instanceArrivalAt(w, rng, nil)
+}
+
+// instanceArrivalAt is instanceArrival at a given point, nil for a start.
+func instanceArrivalAt(w *gameworld.World, rng *rand.Rand, at *gameworld.StartPos) (start gameworld.StartPos, zone, bucket string, pos world.Position, frame string, err error) {
 	start, ok := gameworld.StartPosOf(w.Ref, rng)
+	if at != nil && ok {
+		start = *at
+	}
 	if !ok {
 		return start, "", "", world.Position{}, "", fmt.Errorf("world %d has no start position", w.ID.World)
 	}
@@ -411,6 +424,12 @@ func instanceArrival(w *gameworld.World, rng *rand.Rand) (start gameworld.StartP
 // with the 0x320C push (READ s:0x60a070). The checks are the caller's
 // (CanEnter, the portal's). The client hears the ordinary zone change.
 func EnterInstance(ctx context.Context, sess *gateway.Session, w *gameworld.World, via string) error {
+	return enterInstanceAt(ctx, sess, w, nil, via)
+}
+
+// enterInstanceAt is EnterInstance at a given point (round 1025: a scripted
+// gate's destination), nil for one of the world's starts.
+func enterInstanceAt(ctx context.Context, sess *gateway.Session, w *gameworld.World, at *gameworld.StartPos, via string) error {
 	d := gameWorldDeps()
 	from := sessionHub(sess)
 	if from == nil {
@@ -423,7 +442,7 @@ func EnterInstance(ctx context.Context, sess *gateway.Session, w *gameworld.Worl
 	if !ok {
 		return fmt.Errorf("not in the world")
 	}
-	start, zone, bucket, pos, frame, err := instanceArrival(w, rand.New(rand.NewSource(time.Now().UnixNano())))
+	start, zone, bucket, pos, frame, err := instanceArrivalAt(w, rand.New(rand.NewSource(time.Now().UnixNano())), at)
 	if err != nil {
 		return err
 	}
@@ -631,6 +650,10 @@ type Portal struct {
 	// Destinations are the portal's teleport-ref links' arrivals; index 0 is
 	// the world's start (forgotten_world.md 4: one kind-2 destination).
 	Destinations int
+	// Dest is where a scripted gate leads (round 1025), nil for the world's
+	// start; gate is that gate.
+	Dest *gameworld.StartPos
+	gate *fgwGate
 }
 
 var portals sync.Map // uid -> *Portal
@@ -703,6 +726,9 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 	if pt == nil || pt.World == nil {
 		return gameworld.CodeRefused
 	}
+	if pt.gate != nil && !eventGateReach(pt.gate, from, e) {
+		return gameworld.CodeRefused
+	}
 	if ownsTransport(e.CharacterID) {
 		return gameworld.CodeTradeCOS
 	}
@@ -732,6 +758,22 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 			return RuleErrScoped
 		}
 	}
+	// Round 1025: a scripted gate within its own layer moves the player there;
+	// nobody enters a world.
+	if pt.Dest != nil && pt.World.Hub == from {
+		_, zone, bucket, pos, frame, err := instanceArrivalAt(pt.World, nil, pt.Dest)
+		if err != nil {
+			return gameworld.CodeNoDestination
+		}
+		if err := sess.Send(&proto.Packet{Opcode: proto.OpTeleportUseAck, Data: teleportUseReply(true, 0)}); err != nil {
+			return 0
+		}
+		d := gameWorldDeps()
+		if _, err := warpVia(ctx, sess, d.Equipment, d.Chars, from, d.Zerk, zone, bucket, pos, frame, "instance gate"); err != nil && d.Logger != nil {
+			d.Logger.Warn("instance gate failed after the accept", "character_id", e.CharacterID, "err", err)
+		}
+		return 0
+	}
 	username, _ := AuthenticatedUsername(sess)
 	gm := gate != nil && gate(username)
 	now := pt.World.Clock().Now()
@@ -741,7 +783,7 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 	if err := sess.Send(&proto.Packet{Opcode: proto.OpTeleportUseAck, Data: teleportUseReply(true, 0)}); err != nil {
 		return 0
 	}
-	if err := EnterInstance(ctx, sess, pt.World, "instance gate"); err != nil {
+	if err := enterInstanceAt(ctx, sess, pt.World, pt.Dest, "instance gate"); err != nil {
 		if l := gameWorldDeps().Logger; l != nil {
 			l.Warn("instance entry failed after the accept", "character_id", e.CharacterID, "err", err)
 		}

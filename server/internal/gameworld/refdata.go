@@ -352,6 +352,7 @@ func Build(tables trigger.Tables) (*Ref, error) {
 		return nil, err
 	}
 	ref.Triggers = trig
+	supplementQinShi(ref)
 	return ref, nil
 }
 

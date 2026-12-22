@@ -26,6 +26,15 @@ const DESTROY_ALARM_KEY := "UIIT_MSG_EGYPT_DUNGEON_DESTROY_ALARM"
 const WORD_TRIGGER_MESSAGE := 0x0C1C
 const TRIGGER_BANNER := 1
 const TRIGGER_SYSTEM_LINE := 2
+## {u16 0x0C10} / {u16 0x0C11} (round 1025): the Qin-Shi Tomb's snake gate has
+## opened onto the event's B5 / has closed. READ: no payload; the text as the
+## banner and a type-0 system line.
+const WORD_SNAKE_GATE_OPEN := 0x0C10
+const WORD_SNAKE_GATE_CLOSE := 0x0C11
+const SNAKE_GATE_KEYS := {
+	WORD_SNAKE_GATE_OPEN: "UIIT_TQ_F4_TELEPORT_OPEN",
+	WORD_SNAKE_GATE_CLOSE: "UIIT_TQ_F4_TELEPORT_CLOSE",
+}
 
 ## 0x320C, the timed-job push (c:0x88dad0). Kind 0x0C: {u32 group, u32
 ## remaining seconds}; remaining > 0 -> c:0x778f90: the group's record from
@@ -99,8 +108,11 @@ const ID_TELEPORT := 0x1c
 const ID_STRUCTURE_UPDATE := 0x1f
 
 ## The 0x300C notice of the game worlds: {"word", "minutes"} for 0x0C1A,
-## {"word", "kind", "key"} for 0x0C1C, {} for any other word or a short one.
+## {"word", "kind", "key"} for 0x0C1C, {"word"} for the snake gate's two, {}
+## for any other word or a short one.
 static func decode_notice(data: PackedByteArray) -> Dictionary:
+	if data.size() == 2 and SNAKE_GATE_KEYS.has(data.decode_u16(0)):
+		return {"word": data.decode_u16(0)}
 	if data.size() < 3:
 		return {}
 	var word := data.decode_u16(0)
@@ -115,9 +127,10 @@ static func decode_notice(data: PackedByteArray) -> Dictionary:
 		return {"word": word, "kind": int(data[2]), "key": data.slice(5, 5 + n).get_string_from_ascii()}
 	return {}
 
-## Whether a 0x300C payload is one of the two words above.
+## Whether a 0x300C payload is one of the words above.
 static func is_world_notice(data: PackedByteArray) -> bool:
-	return data.size() >= 2 and data.decode_u16(0) in [WORD_INSTANCE_CLOSES, WORD_TRIGGER_MESSAGE]
+	return data.size() >= 2 and data.decode_u16(0) in [WORD_INSTANCE_CLOSES, WORD_TRIGGER_MESSAGE,
+		WORD_SNAKE_GATE_OPEN, WORD_SNAKE_GATE_CLOSE]
 
 ## The banner text and the system line text a notice shows ("" for none):
 ## {"banner": String, "line": String}. `text` resolves a key.
@@ -136,6 +149,10 @@ static func notice_texts(n: Dictionary, text: Callable) -> Dictionary:
 			out["banner"] = s
 		elif int(n["kind"]) == TRIGGER_SYSTEM_LINE:
 			out["line"] = s
+	elif SNAKE_GATE_KEYS.has(int(n["word"])):
+		var s := String(text.call(SNAKE_GATE_KEYS[int(n["word"])]))
+		out["banner"] = s
+		out["line"] = s
 	return out
 
 ## A 0x300C payload (the tests; the server's twin).

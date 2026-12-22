@@ -66,6 +66,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
@@ -302,6 +303,16 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 		return refuse(RuleErrScoped, line, "gate", gateCode, "dest", dest.Code, "scoped_rule", true)
 	}
 	isGM := t.gate.Allows(username)
+	// Round 1025: while the Qin-Shi Tomb's event is open the B4 snake leads to
+	// its B5 (qinshi_event.go), under a world's own entry test.
+	event := snakeGateLayer(gateCode)
+	if event != nil {
+		now := event.Clock().Now()
+		if c := gameworld.CanEnter(event, entrantOf(ctx, current, isGM, now), now); c != 0 {
+			code := gameworld.ReplyCode(c)
+			return refuse(code, teleportRefusalReason(code), "gate", gateCode, "dest", event.ID.String())
+		}
+	}
 	fee, waiver := teleport.QuoteFee(link, c.Level, isGM, t.free)
 	if fee > 0 {
 		if err := t.chars.DeductGold(ctx, c.ID, fee); err != nil {
@@ -324,7 +335,14 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	}).Encode()}); err != nil {
 		return err
 	}
-	moved, err := warpVia(ctx, sess, t.eq, t.chars, t.hub, t.zerk, zone, bucket, pos, frame, "gate teleport")
+	var moved bool
+	if event != nil {
+		at := gameworld.QinShiArrival5
+		err = enterInstanceAt(ctx, sess, event, &at, "gate teleport")
+		moved = err == nil
+	} else {
+		moved, err = warpVia(ctx, sess, t.eq, t.chars, t.hub, t.zerk, zone, bucket, pos, frame, "gate teleport")
+	}
 	if !moved && fee > 0 {
 		// The session left the world between the check above and the move;
 		// nothing moved, so nothing is owed.

@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
@@ -91,7 +92,7 @@ func (m *Manager) openPlaced(ctx context.Context, p Placer, ref *WorldRef, owner
 		return nil, err
 	}
 	if in.Host == m.host {
-		return m.build(ref, in), nil
+		return m.build(ref, in, 0), nil
 	}
 	if err := p.Attach(ctx, in.Host, in); err != nil {
 		m.reg.Close(context.Background(), in.ID, in.Key)
@@ -121,7 +122,7 @@ func (m *Manager) Attach(ctx context.Context, in registry.Instance, draining boo
 	if w := m.Get(in.ID); w != nil && w.Key == in.Key {
 		return w, nil
 	}
-	return m.build(ref, cur), nil
+	return m.build(ref, cur, 0), nil
 }
 
 // Find is the open layer id: this process's unit, or a proxy of a layer
@@ -154,7 +155,7 @@ func (m *Manager) Local() []*World {
 }
 
 // build makes and starts the unit of record in.
-func (m *Manager) build(ref *WorldRef, in registry.Instance) *World {
+func (m *Manager) build(ref *WorldRef, in registry.Instance, emptyRemain time.Duration) *World {
 	seq := instanceSeq.Add(1)
 	base := int64(monsterIDBase) + int64(seq%monsterIDSlots)*monsterIDSpan
 	m.mu.Lock()
@@ -168,14 +169,14 @@ func (m *Manager) build(ref *WorldRef, in registry.Instance) *World {
 	}
 	w := &World{Ref: ref, ID: in.ID, Key: in.Key, Owner: in.Owner, Party: in.Party, Created: in.Created, Expires: in.Expires,
 		Hub: world.NewHub(), Monsters: combat.NewHubAt(base), Ground: ground, mgr: m, clock: m.clock,
-		hooks: hooks, Logger: m.logger}
+		hooks: hooks, Logger: m.logger, EmptyRemain: emptyRemain}
 	m.mu.Lock()
 	m.live[w.ID] = w
 	m.mu.Unlock()
 	w.start()
 	if m.logger != nil {
 		m.logger.Info("instance opened", "world", w.ID.String(), "code", ref.Code, "key", w.Key, "owner", in.Owner,
-			"expires", w.Expires, "empty_close", ref.EmptyRemain)
+			"expires", w.Expires, "empty_close", w.emptyRemain())
 	}
 	return w
 }

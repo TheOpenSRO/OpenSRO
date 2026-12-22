@@ -246,6 +246,10 @@ type fgwGate struct {
 	region uint16
 	lx, lz float64
 	angle  uint16
+	// in and dest are a scripted gate's (round 1025, qinshi_event.go): the
+	// layer it stands in and where it leads in World. Nil for a hole's gate.
+	in   *gameworld.World
+	dest *gameworld.StartPos
 }
 
 // gates is every standing gate, and per session the gates its client holds.
@@ -304,15 +308,22 @@ func gatePlace(e world.Entity) world.Position {
 func makeGate(hub *world.Hub, e world.Entity, w *gameworld.World, hole gameworld.Hole, party uint32) *fgwGate {
 	pos := gatePlace(e)
 	region, lx, lz := regionLocalOf(e.Zone, pos)
-	g := &fgwGate{UID: gateUIDBase + gateUIDSeq.Add(1)&0x003fffff, World: w, Hole: hole, Owner: e.CharacterID, Name: e.Name,
+	g := &fgwGate{UID: nextGateUID(), World: w, Hole: hole, Owner: e.CharacterID, Name: e.Name,
 		Party: party, Access: hole.Access, hub: hub, zone: e.Zone, pos: pos, region: region, lx: lx, lz: lz, angle: gateYaw()}
-	RegisterPortal(&Portal{UID: g.UID, World: w, Access: g.Access, Owner: g.Owner, Party: int64(g.Party), Destinations: 1})
+	standGate(g, &Portal{UID: g.UID, World: w, Access: g.Access, Owner: g.Owner, Party: int64(g.Party), Destinations: 1})
+	return g
+}
+
+func nextGateUID() uint32 { return gateUIDBase + gateUIDSeq.Add(1)&0x003fffff }
+
+// standGate files g and its portal and spawns it to the players in view.
+func standGate(g *fgwGate, p *Portal) {
+	RegisterPortal(p)
 	gates.mu.Lock()
 	gates.byUID[g.UID] = g
 	gates.count.Store(int32(len(gates.byUID)))
 	gates.mu.Unlock()
-	reconcileGates(hub, hub.AllEntities())
-	return g
+	reconcileGates(g.hub, g.hub.AllEntities())
 }
 
 // record is the gate's spawn record (forgotten_world.md 4).
@@ -320,6 +331,11 @@ func (g *fgwGate) record() gameworld.StructureRecord {
 	r := gameworld.StructureRecord{RefObjID: gameworld.GateRefObjID, UID: g.UID, Region: g.region,
 		X: float32(g.lx), Y: float32(g.pos.Y), Z: float32(g.lz), Angle: g.angle, B260: 1, State: 0,
 		Gate: &gameworld.GateTail{Restricted: 1, Access: g.Access, HoleRefID: g.Hole.RefID}}
+	if g.dest != nil {
+		// A scripted gate has no owner rule and no hole (READ).
+		r.Gate.Restricted = 0
+		return r
+	}
 	if g.Access == gameworld.AccessParty {
 		r.Gate.PartyID = g.Party
 	} else {
@@ -450,7 +466,7 @@ func removeGatesOf(w *gameworld.World) {
 	var hubs []*world.Hub
 	gates.mu.Lock()
 	for uid, g := range gates.byUID {
-		if g.World == w {
+		if g.World == w || g.in == w {
 			delete(gates.byUID, uid)
 			UnregisterPortal(uid)
 			hubs = append(hubs, g.hub)
@@ -497,6 +513,10 @@ func gateSelect(sess *gateway.Session, e world.Entity, entity uint32) bool {
 	dx, dy, dz := g.pos.X-e.Pos.X, g.pos.Y-e.Pos.Y, g.pos.Z-e.Pos.Z
 	if math.Sqrt(dx*dx+dy*dy+dz*dz) > gameworld.GateRange {
 		sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeFail(npctalk.CodeTooFar))
+		return true
+	}
+	if g.dest != nil {
+		sendNPCTalk(sess, npctalk.OpSelectResult, EncodeGateSelect(g.UID, *g.dest))
 		return true
 	}
 	if len(g.World.Ref.Starts) == 0 {
