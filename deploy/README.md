@@ -2260,6 +2260,13 @@ stones. Two things on the server need refreshing for it:
    equipment drop then gets blues as the original server gives them (31 in 101, every Seal item).
    Re-exporting the items (step 1) brings their Rarity column (87).
 
+4. **Round 1027: loot by the monster's level.** Gold, gear, potions, cures, arrows, scrolls, elixirs,
+   stones and tablets come from server tables you bring yourself. Write the five CSVs of
+   `docs/protocol/level_drops.md`, "The files", into a directory and add `- "-drops-dir=/data/drops"`
+   (or set `OPENSRO_DROPS_DIR`). Export `monsters.csv` again for its `Country` column. The boot log says
+   `by-level drop tables loaded: every monster drops by its level`, with the items it did not know.
+   `drop_item_rate` then scales these drops.
+
 Elixirs, powders and stones come from drops or `/give`; a GM can test with
 `/give <item id> [qty]` (the weapon elixir `ITEM_ETC_ARCHEMY_REINFORCE_RECIPE_WEAPON_A` is id 3675 in a retail archive).
 

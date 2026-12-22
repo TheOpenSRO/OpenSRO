@@ -349,7 +349,7 @@ func dropKillLoot(ground *grounditem.Hub, hub *world.Hub, monster combat.Monster
 		return nil
 	}
 	var out []grounditem.Item
-	place := func(itemID int64, qty int32, isGold bool) {
+	place := func(itemID int64, qty int32, isGold bool, inst *inventory.Instance) {
 		x, z := grounditem.Scatter(monster.X, monster.Z, grounditem.ScatterDraw(rand.Intn), grounditem.ScatterDraw(rand.Intn))
 		y := monster.Y
 		// Round 879 (READ FUN_0048fdf0, s:0x48fdf0): the stack enters the
@@ -370,17 +370,26 @@ func dropKillLoot(ground *grounditem.Hub, hub *world.Hub, monster combat.Monster
 				y = fy
 			}
 		}
-		it := ground.Drop(monster.Zone, itemID, qty, isGold, float32(x), float32(y), float32(z), killerID)
+		var it grounditem.Item
+		if inst != nil {
+			it = ground.DropInstance(monster.Zone, itemID, qty, float32(x), float32(y), float32(z), killerID, *inst)
+		} else {
+			it = ground.Drop(monster.Zone, itemID, qty, isGold, float32(x), float32(y), float32(z), killerID)
+		}
 		// The corpse and the stack, so a QA run's server.log measures the ring.
 		slog.Info("ground drop", "ground_item", it.ID, "monster", monster.ID, "corpse_x", monster.X, "corpse_z", monster.Z,
 			"x", it.X, "z", it.Z, "from_corpse", math.Hypot(x-monster.X, z-monster.Z))
 		out = append(out, it)
 	}
 	if gold > 0 {
-		place(grounditem.GoldItemID, int32(gold), true)
+		place(grounditem.GoldItemID, int32(gold), true, nil)
 	}
 	for _, d := range drops {
-		place(d.ItemID, d.Quantity, false)
+		if d.Gold {
+			place(grounditem.GoldItemID, d.Quantity, true, nil)
+			continue
+		}
+		place(d.ItemID, d.Quantity, false, d.Instance)
 	}
 	if hub != nil {
 		now := time.Now()
@@ -465,7 +474,13 @@ func realDrops(ctx context.Context, src DropSource, monster combat.Monster) ([]L
 // straight-to-inventory path used to roll separately, so wiring one would have
 // left the other on own-design data -- and the ground path is the one cmd/server
 // actually runs.
+//
+// Round 1027: with the by-level tables loaded a kill is levelKillDrops, and
+// combat.LootTables is never read.
 func dropsForKill(ctx context.Context, src DropSource, monster combat.Monster) []LootDrop {
+	if t := levelDrops.Load(); t != nil {
+		return levelKillDrops(ctx, t, src, monster)
+	}
 	// Round 869 lane W3 (fgw_pillar.go): a Forgotten World monster's assigned
 	// drops (the ENVY_DROP pillars' holes) come on top of its group drops.
 	fgw := fgwKillLoot(ctx, monster)

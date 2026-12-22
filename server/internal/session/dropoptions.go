@@ -10,9 +10,9 @@ package session
 // a shop, a quest or a GM's /give creates its item through the bag, which
 // rolls the white stats alone, as CGObjPC::AddItem_EXT (0x4ee370) does.
 //
-// Not built: the drop's plus (FUN_00724400, _RefDropOptLvlSel, a server-only
-// table, with a per-ItemClass cap whose source was not read), and the special
-// drop tables' path (FUN_00725720).
+// Round 1027: gear dropped by the by-level tables (leveldrops.go) is rolled as
+// it lands, with its plus, and carries its instance on the ground; an assigned
+// drop is still rolled here at the pick-up.
 
 import (
 	"context"

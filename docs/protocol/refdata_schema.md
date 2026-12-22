@@ -92,14 +92,11 @@ pass exactly: 8,966 / 378 / 3,108, confirming consistency):
   the item's weight within its group), `RefMagicGroupID` (a link to a real magic-option table,
   not itself inspected yet). One row per (group, item) pair.
 - **`_RefDropItemAssign`** (8,966 rows) — a real, simpler, separate table: `Service`, `RefItemID`,
-  `Prob_Relative`, `Prob_Absolute`, `AssignedGroup`, `DropCount` (all `int`). Not yet confirmed how
-  this relates to the two tables above -- plausibly a different drop path (e.g. quest/box rewards)
-  rather than ordinary monster kills, since it has no `RefMonsterID` column at all.
+  `Prob_Relative`, `Prob_Absolute`, `AssignedGroup`, `DropCount` (all `int`). The items every monster
+  can drop by its level (round 1027, READ): [level_drops.md](level_drops.md).
 
-`server/internal/combat.LootTables` is still this project's own small, invented drop-table
-placeholder (see its own doc comment) -- these three real schemas are ready to inform a real
-importer (`refdata.DropGroup`/`refdata.MonsterDrop`, following the `refdata.Item`/`refdata.Skill`
-pattern) once one is built.
+`import-refdata -drops-csv` / `-drop-groups-csv` load the first two, `cmd/server -drops-dir` the third
+and its class tables. `server/internal/combat.LootTables` is only the placeholder for a server without them.
 
 ## Real magic-option (item random-stat) system — schema pulled, not yet implemented
 

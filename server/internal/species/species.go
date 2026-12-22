@@ -156,6 +156,11 @@ const (
 	// no bag). Every serviced COS_T_* row carries 1 (MEASURED, client
 	// characterdata); docs/protocol/jobs.md "The transport's bag".
 	ColInventorySize = 61
+	// ColCountry is col 14, Country (round 1027): 0 China, 1 Europe, 3 either.
+	// It picks whose gear a monster drops by its level (FUN_007245c0 passes it
+	// to FUN_00724120, READ). MEASURED over the client's monster rows: 399 are
+	// 0, 114 are 1 and 14,404 are 3.
+	ColCountry = 14
 )
 
 // minFields is the shortest characterdata row the exporter maps: every column
@@ -185,6 +190,8 @@ var CSVColumns = []string{
 	"DescStrID",
 	// Round 801, appended (optional on read): cols 7 and 61.
 	"CashItem", "InventorySize",
+	// Round 1027, appended (optional on read): col 14.
+	"Country",
 }
 
 // RequiredCSVColumns is the prefix every monsters CSV must carry: the 35
@@ -221,7 +228,8 @@ const (
 	cDescStrID    = cModel + 7
 	cCashItem     = cModel + 8
 	cInvSize      = cModel + 9
-	numCSVColumns = cModel + 10
+	cCountry      = cModel + 10
+	numCSVColumns = cModel + 11
 )
 
 // IsMonster reports whether a tab-split characterdata row is a monster:
@@ -437,6 +445,7 @@ func (e *Exporter) Records(gold LevelGold, names ObjectNames) ([][]string, Expor
 		}
 		rec[cCashItem] = num(cols, ColCashItem)
 		rec[cInvSize] = num(cols, ColInventorySize)
+		rec[cCountry] = num(cols, ColCountry)
 		rec[cGoldMin], rec[cGoldMax] = "0", "0"
 		if lvl, err := strconv.Atoi(rec[cLevel]); err == nil {
 			if g, ok := gold[lvl]; ok {
@@ -608,6 +617,9 @@ type Row struct {
 	// ColInventorySize); both 0 on a CSV exported before them.
 	CashItem      bool
 	InventorySize int
+	// Country is col 14 (round 1027, ColCountry); 3, either, on a CSV exported
+	// before it.
+	Country int
 }
 
 // Defense is col 71, the flat physical absorption (param 5, READ).
@@ -800,6 +812,10 @@ func parseRecord(rec []string) (Row, error) {
 	}
 	if len(rec) > cInvSize {
 		r.CashItem, r.InventorySize = i(cCashItem) != 0, i(cInvSize)
+	}
+	r.Country = 3
+	if len(rec) > cCountry {
+		r.Country = i(cCountry)
 	}
 	if firstErr != nil {
 		return Row{}, firstErr

@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-twenty-seventh round — monsters drop by their level
+
+The user (2026-12-22) asked for the ordinary drops, after the drops assigned to single monsters were loaded.
+
+- Every monster now drops gold, gear, rare gear, potions, cures, arrows and bolts, scrolls, elixirs,
+  tablets and stones by its level. Uniques leave their gear, elixirs and return scrolls. READ, with the
+  limits, tries and files: [level_drops.md](protocol/level_drops.md).
+- `internal/leveldrop` rolls, `session/leveldrops.go` puts a kill together, `cmd/server -drops-dir`
+  loads the operator's tables. No table is in the repository. Without them nothing changes.
+- With the tables, `combat.LootTables` (a potion from every starter monster) is not read, and gold is
+  a chance, not a certainty.
+- A dropped piece of gear is rolled as it lands and keeps its plus, white stats and blue options into
+  the bag.
+- `drop_item_rate` had no effect until now. It scales these drops.
+- `monsters.csv` gets a `Country` column: whose gear a monster drops.
+- MEASURED, 40,000 simulated kills a monster: every class within the tables' chances.
+- [ ] **OPEN:** an assigned drop that is gear is still rolled at the pick-up, at +0.
+- [ ] **OPEN:** every gold pile is drawn as the large one; the server has three sizes.
+
 ## One-thousand-and-twenty-sixth round — a monster that jumped to a new spot soon after it appeared
 
 The user (2026-12-21): "there's been a longstanding bug where I'll go outside of a Jangan and see a

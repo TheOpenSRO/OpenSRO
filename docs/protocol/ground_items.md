@@ -485,5 +485,5 @@ the player's `textuisystem.txt` (`UIIT_MSG_STRGERR_LOCKED_BY_OTHER_ONE`,
 `UIIT_MSG_STRGERR_CANNOT_BE_PICKED`, `client/scripts/net/error_text.gd`). `3`,
 `4` and `0x1813` keep OpenSRO's own wording: the client's storage switch has no
 case for `4` or `0x1813`, and `3` is category-dependent. The drop
-CONTENT (`combat.LootTables`) stays placeholder own design; the real per-monster
-drop tables are DB-only and unavailable.
+CONTENT comes from the operator's drop tables: [level_drops.md](level_drops.md) (round 1027) and the
+per-monster ones. They are server data; without them `combat.LootTables`, a placeholder, is used.
