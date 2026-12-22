@@ -49,6 +49,14 @@ const TEMPLE_SIDES := {1: ["UIIT_PAG_COMPANY_MERCHANT", "UIIT_PAG_COMPANY_HENTER
 const TEMPLE_SOON_KEY := "UIIT_MSG_EGYPT_SHRINE_ENTRANCE_ALARM"
 const TEMPLE_OPEN_KEY := "UIIT_MSG_EGYPT_SHRINE_ENTRANCE_UNION_ALARM_01"
 
+## {u16 0x0C1B, u16 world} (round 1030, READ c:0x875b80): the party's master
+## chose this difficulty of Pharaoh's Tomb; a type-0 system line, no banner. The
+## original goes from the id to INS_PHARAOH_* through its world table; these are
+## that table's ids.
+const WORD_DIFFICULTY := 0x0C1B
+const DIFFICULTY_KEY := "UIIT_MSG_EGYPT_TOMB_ENTRANCE_CONDITION_ERROR_04"
+const DIFFICULTY_NAMES := {57: "SN_ZONE_21836_10", 58: "SN_ZONE_21836_11", 59: "SN_ZONE_21836_12"}
+
 ## 0x320C, the timed-job push (c:0x88dad0). Kind 0x0C: {u32 group, u32
 ## remaining seconds}; remaining > 0 -> c:0x778f90: the group's record from
 ## groupworld_config_forclient (c:0x9373b0); with one, FUN_00777f20(0xe, group,
@@ -139,6 +147,10 @@ static func decode_notice(data: PackedByteArray) -> Dictionary:
 		if not TEMPLE_SIDES.has(int(data[3])):
 			return {}
 		return {"word": word, "rooms": int(data[2]), "side": int(data[3])}
+	if word == WORD_DIFFICULTY:
+		if data.size() != 4 or not DIFFICULTY_NAMES.has(data.decode_u16(2)):
+			return {}
+		return {"word": word, "world": data.decode_u16(2)}
 	if word == WORD_TRIGGER_MESSAGE:
 		if data.size() < 5:
 			return {}
@@ -151,7 +163,7 @@ static func decode_notice(data: PackedByteArray) -> Dictionary:
 ## Whether a 0x300C payload is one of the words above.
 static func is_world_notice(data: PackedByteArray) -> bool:
 	return data.size() >= 2 and data.decode_u16(0) in [WORD_INSTANCE_CLOSES, WORD_TRIGGER_MESSAGE,
-		WORD_SNAKE_GATE_OPEN, WORD_SNAKE_GATE_CLOSE, WORD_TEMPLE_SOON, WORD_TEMPLE_OPEN]
+		WORD_SNAKE_GATE_OPEN, WORD_SNAKE_GATE_CLOSE, WORD_TEMPLE_SOON, WORD_TEMPLE_OPEN, WORD_DIFFICULTY]
 
 ## The banner text and the system line text a notice shows ("" for none):
 ## {"banner": String, "line": String}. `text` resolves a key.
@@ -170,6 +182,9 @@ static func notice_texts(n: Dictionary, text: Callable) -> Dictionary:
 			out["banner"] = s
 		elif int(n["kind"]) == TRIGGER_SYSTEM_LINE:
 			out["line"] = s
+	elif n.has("world"):
+		var s := String(text.call(DIFFICULTY_KEY))
+		out["line"] = s % String(text.call(DIFFICULTY_NAMES[int(n["world"])])) if s.count("%s") == 1 else s
 	elif n.has("rooms"):
 		var join := func(keys: Array, sep: String) -> String:
 			return sep.join(keys.map(func(k: String) -> String: return String(text.call(k))))

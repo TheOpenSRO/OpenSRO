@@ -228,7 +228,8 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	if t.network == nil {
 		return refuse(0, "teleporting is not available on this server")
 	}
-	current, ok := t.hub.EntityBySession(sess.ID())
+	hub := t.hub.For(sess)
+	current, ok := hub.EntityBySession(sess.ID())
 	if !ok {
 		return refuse(0, "not in the world")
 	}
@@ -250,10 +251,9 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	if scrollCastingOn(sess) {
 		return refuse(teleportScrollWorking, teleportRefusalReason(teleportScrollWorking), "gate", gateCode)
 	}
-	// A gate in another game world -- a fortress, tomb, temple or arena
-	// point -- is refused as its destinations are (OURS, round 642's review:
-	// OpenSRO has the open world only, so a player cannot stand at one).
-	if !inOpenWorld(gatePoint) {
+	// A gate in another game world is refused (OURS, round 642's review)
+	// but to a player in that world (round 1030: the way out of a tomb).
+	if in := instanceOf(hub); !inOpenWorld(gatePoint) && (in == nil || int(in.ID.World) != gatePoint.WorldID) {
 		return refuse(0, "that gate is in an instanced area OpenSRO does not have yet", "gate", gateCode, "world", gatePoint.WorldID)
 	}
 	// The interaction range, READ (round 642's review): HandleTeleportUse
@@ -293,7 +293,8 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	// the gold compare, as here -- except that OpenSRO refuses the world
 	// before a short purse, since its charge is the compare.
 	shared := sharedWorldAt(dest)
-	if !inOpenWorld(dest) && shared == nil {
+	party := partyWorldAt(dest)
+	if !inOpenWorld(dest) && shared == nil && party == nil {
 		return refuse(0, "that destination is an instanced area OpenSRO does not have yet", "gate", gateCode, "dest", dest.Code, "world", dest.WorldID)
 	}
 	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing this
@@ -318,6 +319,20 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 			code := gameworld.ReplyCode(c)
 			return refuse(code, teleportRefusalReason(code), "gate", gateCode, "dest", event.ID.String())
 		}
+	}
+	if party != nil {
+		// Round 1030: a tomb behind the King's Valley gate, by the party's
+		// rule (partyworld.go).
+		w, fresh, code := partyWorldLayer(ctx, current, party, isGM)
+		if code != 0 {
+			return refuse(code, teleportRefusalReason(code), "gate", gateCode, "dest", dest.Code)
+		}
+		event, at = w, gameworld.StartPos{Region: uint16(dest.Region), X: float64(dest.X), Y: float64(dest.Y), Z: float64(dest.Z)}
+		defer func() {
+			if fresh && len(w.Members()) == 0 {
+				w.CloseAsync(gameworld.CloseManual)
+			}
+		}()
 	}
 	fee, waiver := teleport.QuoteFee(link, c.Level, isGM, t.free)
 	if fee > 0 {
@@ -347,6 +362,10 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 		moved = err == nil
 	} else {
 		moved, err = warpVia(ctx, sess, t.eq, t.chars, t.hub, t.zerk, zone, bucket, pos, frame, "gate teleport")
+		if moved && instanceOf(hub) != nil {
+			instanceReturns.Delete(c.ID) // out by a gate: the way in is no longer the way out
+			clusterClearReturn(ctx, c.ID)
+		}
 	}
 	if !moved && fee > 0 {
 		// The session left the world between the check above and the move;

@@ -138,6 +138,11 @@ func _init() -> void:
 	_check(far_own == "You are too far away.", "4 without the row gives our own wording (got %s)" % far_own)
 	var not_near := ErrorText.teleport_line(3, far_table, "you are not near that gate")
 	_check(not_near == "You are not near that gate.", "3 keeps our own wording (got %s)" % not_near)
+	# Round 1030: a tomb's or temple's refusal in the archive's words.
+	var tomb_table := _table(PackedStringArray([_row("UIIT_MSG_EGYPT_TOMB_ENTRANCE_CONDITION_ERROR_05", "Fixture party")]))
+	var tomb_line := ErrorText.teleport_line(0x1c2a, tomb_table, "server words")
+	_check(tomb_line == "Fixture party", "0x1c2a shows the table's party text (got %s)" % tomb_line)
+	_check(ErrorText.teleport_line(0x1c2a, errors, "server words") == "server words", "0x1c2a without the row shows the server's words")
 	var level_fallback := ErrorText.teleport_line(0x1c15, null, "server words")
 	_check(level_fallback == "Your level does not allow that destination.", "0x1c15 without a table gives our own wording (got %s)" % level_fallback)
 

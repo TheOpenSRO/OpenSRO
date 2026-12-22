@@ -226,7 +226,9 @@ static func grant_name_line(code: int, table: UiTextTable) -> String:
 ## and 4, and sends 2 to the default, 0x7b913a -- so it keeps our own wording;
 ## and the server's own refusals (code 0: dead, not in the world, no network)
 ## and the codes UIIT_BY_CODE has no row for (0x1c19, 0x1c23, 0x1c24), which
-## show `reason`, the server's own words.
+## show `reason`, the server's own words. Round 1030: every other code of
+## category 0xd in its own line (interaction_line): a tomb's or a temple's
+## refusal had shown its number.
 static func teleport_line(code: int, table: UiTextTable, reason: String) -> String:
 	match code:
 		0x1c07:
@@ -253,6 +255,9 @@ static func teleport_line(code: int, table: UiTextTable, reason: String) -> Stri
 			# Not near the gate (the region test). Category 0xd sends 3 to its
 			# default (0x7b913a): the real client shows nothing. Our words.
 			return "You are not near that gate."
+	var own := interaction_line(code, table)
+	if own != "":
+		return own
 	if reason != "":
 		return resolve(code, table, reason)
 	return resolve(code, table, "Teleport refused (code 0x%x)." % code)
