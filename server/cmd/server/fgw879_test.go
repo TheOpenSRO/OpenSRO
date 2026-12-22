@@ -13,12 +13,8 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
-// TestRound879InstanceHatchStandsOnItsDeck: an instance's field nest on a
-// deck ~960 over the terrain hatches its monsters on the deck, carrying the
-// height (before: y 0, which the client stood on the sea floor's terrain --
-// counted by the hive, never seen), and a hatch offset past the deck's wall
-// fails and is tried again, as the original's (READ s:0x5f704f).
-func TestRound879InstanceHatchStandsOnItsDeck(t *testing.T) {
+func installHatchDeck(t *testing.T) {
+	t.Helper()
 	deck := &navmesh.CollisionMesh{
 		Vertices: []navmesh.CVertex{{X: -100, Y: 0, Z: -100}, {X: 100, Y: 0, Z: -100}, {X: 100, Y: 0, Z: 100}, {X: -100, Y: 0, Z: 100}},
 		Cells:    []navmesh.CCell{{A: 0, B: 1, C: 2}, {A: 0, B: 2, C: 3}},
@@ -43,6 +39,15 @@ func TestRound879InstanceHatchStandsOnItsDeck(t *testing.T) {
 	}
 	session.SetNavmesh(navmesh.NewWorld(map[uint32]*navmesh.CollisionMesh{879: deck}, map[int]*navmesh.Region{worldmap.RegionID(97, 168): r}))
 	t.Cleanup(func() { session.SetNavmesh(nil) })
+}
+
+// TestRound879InstanceHatchStandsOnItsDeck: an instance's field nest on a
+// deck ~960 over the terrain hatches its monsters on the deck, carrying the
+// height (before: y 0, which the client stood on the sea floor's terrain --
+// counted by the hive, never seen), and a hatch offset past the deck's wall
+// fails and is tried again, as the original's (READ s:0x5f704f).
+func TestRound879InstanceHatchStandsOnItsDeck(t *testing.T) {
+	installHatchDeck(t)
 	hub := combat.NewHub()
 	rs := &respawnScheduler{monsters: hub, logger: slog.New(slog.NewTextHandler(io.Discard, nil)), quiet: true}
 	spec := monsterSpec{Name: "Ghost", Zone: "jangan", Level: 101, MaxHP: 100}
@@ -57,11 +62,11 @@ func TestRound879InstanceHatchStandsOnItsDeck(t *testing.T) {
 	if _, ok, failed := rs.hatch(sl, nest.HatchRoll{}, 160, 0); ok || !failed {
 		t.Fatalf("a hatch past the deck's wall: ok %v failed %v, want a failed placement", ok, failed)
 	}
-	// The open world's nests keep their y 0 and no height.
+	// A hand-placed roster entry still leaves height to the client.
 	d2 := hatchDataOf(spec)
 	id2, _, _ := rs.hatch(&nest.Slot{ID: 2, Cap: 1, Budget: 1, Active: true, Data: d2}, nest.HatchRoll{}, 40, -30)
 	if m2, _ := hub.Get(id2); m2.Y != 0 || m2.HasHeight {
-		t.Fatalf("an open-world hatch %+v, want y 0 and no height", m2)
+		t.Fatalf("a roster hatch %+v, want y 0 and no height", m2)
 	}
 	// A nest whose every offset meets the wall hatches on its own point at
 	// last (OURS: a hive that cannot fill never fires its trigger).

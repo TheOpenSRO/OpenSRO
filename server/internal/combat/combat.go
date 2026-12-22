@@ -52,7 +52,7 @@ type Monster struct {
 	// the retail client). Structural data, so grounded like Level.
 	Rarity int
 	// HasHeight is whether Y is the walkable surface the monster stands on
-	// (round 879): a hatch of an instance's field nest stands on its nest's
+	// (round 879): a field or instance hatch stands on the nest's
 	// surface and carries it from leg to leg (READ s:0x5f704f, the hatch
 	// point walked from the nest; CGObj::EnterWorld s:0x485360 resolves the
 	// height). Without it Y is the nest's 0 in the field and the client

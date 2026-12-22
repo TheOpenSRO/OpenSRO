@@ -252,6 +252,12 @@ func navBlocked(zone string, x, y, z, tx, tz float64) bool {
 	return ok && r.Blocked
 }
 
+// FieldNestHeight returns the surface at a field nest and whether the
+// server can walk offsets from it. A height of zero is a valid surface.
+func FieldNestHeight(zone string, x, y, z float64) (float64, bool) {
+	return navArrivalHeight(zone, world.Position{X: x, Y: y, Z: z})
+}
+
 // HatchFooting is where a hatch of a nest at (x, y, z) lands when its offset
 // puts it at (tx, tz) (round 879, READ Nest_Hatch's placement GObjPC::
 // FUN_005f6eb0): the world's line test from the nest's point to the hatch

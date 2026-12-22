@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-thirty-second round — field monsters on raised floors
+
+- READ (round 879, s:0x5f704f and s:0x485360): placement checks the path from
+  the nest and resolves the surface. Field nests skipped both steps. A spawn
+  could cross a tent wall and the client drew the body on the ground below it.
+- Field nests resolve their starting floor once, using the nest height or the
+  map row when the nest has no height. They share the instance placement
+  check, retries and height updates. Without a mesh the client still finds
+  the ground. Dungeon floors keep their authored heights.
+- MEASURED: replaying Captain Ivy's blocked offset rejected it. Of 1,000
+  seeded rolls at that nest, 607 reached the chosen point and 393 hit a wall.
+  With a fixed spawn on the tent floor, the client drew Ivy about 15 units
+  too low before the fix and on the floor after it, including after re-entry.
+  Both variants also stood on the correct surface at natural spawns.
+
 ## One-thousand-and-thirty-first round — the bosses that change shape
 
 READ: [monster_ai.md](protocol/monster_ai.md), "The bosses that change shape".
