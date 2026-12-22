@@ -103,8 +103,8 @@ type Rates struct {
 	// 0 is "follow the EXP knob", the engine's own coupling, and the default.
 	SP      float64
 	PartySP float64
-	// DropItem multiplies drop chances. Carried for completeness; OpenSRO's
-	// loot is still its own table, so nothing applies this yet.
+	// DropItem multiplies the by-level drop chances (round 1027,
+	// internal/leveldrop). Without those tables nothing reads it.
 	DropItem float64
 	// Gold multiplies a kill's gold.
 	Gold float64

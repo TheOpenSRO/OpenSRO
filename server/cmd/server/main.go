@@ -152,6 +152,9 @@ type monsterSpec struct {
 	Knockdown    int
 	KORecoverMs  int
 	HasKnockdown bool
+	// Country is characterdata col 14 (round 1027, species.ColCountry); the
+	// built-in roster is China's, 0.
+	Country int
 	// Critical is the species' real critical-hit chance, characterdata col 78.
 	// The game reads 2 on 7,493 of its 7,495 monster rows, so it is effectively
 	// a constant -- but it is carried per-species rather than hardcoded,
@@ -646,7 +649,7 @@ func combatSpeciesOf(spec monsterSpec) combat.Species {
 		HitRate: spec.HitRate, ParryRate: spec.ParryRate,
 		WalkSpeed: spec.WalkSpeed, RunSpeed: spec.RunSpeed,
 		ExpToGive: spec.ExpToGive, HasExpToGive: spec.HasExpToGive,
-		Knockdown: spec.Knockdown, KORecoverMs: spec.KORecoverMs, HasKnockdown: spec.HasKnockdown}
+		Knockdown: spec.Knockdown, KORecoverMs: spec.KORecoverMs, HasKnockdown: spec.HasKnockdown, Country: spec.Country}
 }
 
 // refItemStore is the slice of reference data the running server needs:
@@ -1033,6 +1036,10 @@ func main() {
 			"magicoptionassign.txt, round 770): which blue options each kind of item can drop with. With it and "+
 			"-magic-options-csv a monster's equipment drop gets blue options as the original server gives them; "+
 			"without either, drops carry none. A configured path that does not load is fatal.")
+	dropsDir := flag.String("drops-dir", os.Getenv("OPENSRO_DROPS_DIR"),
+		"Directory with the by-level drop tables (dropgold.csv, dropoptlevel.csv, dropclass.csv, dropassign.csv and, optionally, "+
+			"droprules.csv; docs/protocol/level_drops.md): gold, gear, potions, elixirs and the rest by the monster's level. "+
+			"Server data, not in the repository. Empty keeps the stand-in loot (or set OPENSRO_DROPS_DIR)")
 	navmeshDir := flag.String("navmesh-dir", os.Getenv("OPENSRO_NAVMESH_DIR"),
 		"the game's navigation meshes, as cmd/export-navmesh writes them from a client's own Data.pk2 and Map.pk2 "+
 			"(env OPENSRO_NAVMESH_DIR; round 812). With it the server walks every mover on them as the original "+
@@ -2335,6 +2342,15 @@ func main() {
 			"inferred_rows", t.Inferred(), "inferred_dropped", dropped)
 	} else {
 		logger.Info("no item opt level table (-item-opt-level-csv / OPENSRO_ITEM_OPT_LEVEL_CSV): a devil's spirit gives only its own blue options")
+	}
+	// The by-level drop tables (round 1027).
+	if *dropsDir != "" {
+		if err := loadLevelDrops(context.Background(), logger, *dropsDir, refItems); err != nil {
+			logger.Error("loading the by-level drop tables", "dir", *dropsDir, "err", err)
+			os.Exit(1)
+		}
+	} else {
+		logger.Info("no by-level drop tables (-drops-dir / OPENSRO_DROPS_DIR): monsters give the loot assigned to them, or the stand-in potions")
 	}
 	// The magic option assign table (round 770): what equipment drops roll.
 	if *magicOptAssignCSV != "" {

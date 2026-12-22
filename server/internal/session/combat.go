@@ -657,6 +657,11 @@ func DecodeMonsterDied(data []byte) (*MonsterDied, error) {
 type LootDrop struct {
 	ItemID   int64
 	Quantity int32
+	// Gold is a pile of Quantity gold (round 1027, the by-level tables), and
+	// Instance a piece of gear already rolled. Neither is on the wire: both
+	// only reach the ground.
+	Gold     bool
+	Instance *inventory.Instance
 }
 
 func (d *LootDrop) Encode() []byte {
@@ -1062,6 +1067,15 @@ func BroadcastMonsterSpawned(hub *world.Hub, monsters *combat.Hub, id int64) {
 func rollLoot(ctx context.Context, inv inventory.Store, characterID int64, monster combat.Monster, src DropSource) []LootDrop {
 	var landed []LootDrop
 	for _, d := range dropsForKill(ctx, src, monster) {
+		if d.Gold {
+			continue // without a ground hub grantKill has paid the gold
+		}
+		if d.Instance != nil {
+			if err := inv.AddItemInstance(ctx, characterID, d.ItemID, int(d.Quantity), *d.Instance); err == nil {
+				landed = append(landed, d)
+			}
+			continue
+		}
 		if err := inv.AddItem(ctx, characterID, d.ItemID, int(d.Quantity)); err != nil {
 			continue
 		}
@@ -2344,6 +2358,11 @@ func grantKill(ctx context.Context, d combatDeps, characterID int64, monster com
 	// 100x since round 904 (the engine's 2.5 -- see internal/rates).
 	if g := settings.Get().Rates.Gold; g != 1 {
 		gold = int64(math.Round(float64(gold) * g))
+	}
+	// Round 1027: under the by-level tables the gold is rolled with the rest
+	// of the loot (levelKillDrops), so there is no flat pile.
+	if ground != nil && levelDrops.Load() != nil {
+		gold = 0
 	}
 	killGold = gold
 	// With a ground-item hub the gold lands on the ground as the pile the

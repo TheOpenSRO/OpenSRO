@@ -135,7 +135,7 @@ Hunt field monsters, party mobs and uniques.
 | Champions, giants, elites | ✅ Supported | Tougher monsters have more HP. Check their rank in the target window. |
 | Party monsters | ✅ Supported | Party monsters have ten times the HP and a party label. |
 | Dungeon monsters | 🟡 Partial | Some dungeons still need more monster spawns. |
-| Item and gold drops | ✅ Supported | Ordinary drops are reserved for 30 seconds and expire after three minutes, including in instances. |
+| Item and gold drops | ✅ Supported | Monsters drop gold, gear, potions, elixirs and stones by their level. Ordinary drops are reserved for 30 seconds and expire after three minutes, including in instances. |
 | EXP and SP rewards | ✅ Supported | Retail damage-share formulas with level-difference scaling |
 
 ## Combat

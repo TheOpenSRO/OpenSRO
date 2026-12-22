@@ -64,6 +64,9 @@ const (
 // standing in for real data -- the machinery to consume that data faithfully is
 // written and tested.
 //
+// UPDATE 2026-12-22 (round 1027): with the operator's by-level tables loaded
+// (cmd/server -drops-dir, internal/leveldrop) this table is never read.
+//
 // UPDATE 2026-09-20: THE SECOND BLOCKER IS GONE AND THE REAL PATH IS ON.
 // combat.Monster now carries RefObjID, and session.dropsForKill consults the
 // real tables first, falling back to this one only when a monster has no rows
