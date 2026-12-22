@@ -534,6 +534,11 @@ class BuildQueue:
 		if fifo:
 			return _pump_fifo(frame, bodies, build, ready)
 		if _pending.is_empty() or not can_build(frame):
+			# Round 1024: a body queued in a frame with no budget left is the
+			# next frame's. A resting queue looks at new ids only, so it forgot
+			# this one until something else woke it.
+			if not _fresh.is_empty():
+				_idle = false
 			_fresh.clear()
 			return 0
 		# Round 762's review, F1: a pass that stopped at the ghosts for want of

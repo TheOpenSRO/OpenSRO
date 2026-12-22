@@ -133,10 +133,15 @@ func _spawn(world: Node, ids: Array) -> void:
 	for id in ids:
 		snaps.append(_snap(int(id), "P%d" % int(id), here + Vector3(float(id) * 3.0, 0, 10)))
 	world.call("_spawn_result_others", snaps, [])
+	# Round 1024: the frame's build budget can leave a body for a later one.
+	var give_up := Time.get_ticks_msec() + 30000
 	world.call("_pump_other_builds")
+	while not (world.get("_other_build_args") as Dictionary).is_empty() and Time.get_ticks_msec() < give_up:
+		await process_frame
+		world.call("_pump_other_builds")
 
 func _test_awake(world: Node) -> void:
-	_spawn(world, [301, 302, 303])
+	await _spawn(world, [301, 302, 303])
 	var bodies: Dictionary = world.get("_other_bodies")
 	var awake: Dictionary = world.get("_other_awake")
 	# Settle everyone first.
@@ -191,7 +196,7 @@ func _test_plates(world: Node) -> void:
 	if not NamePlateBatch.new().ok:
 		_check(false, "the batch is available")
 		return
-	_spawn(world, [311])
+	await _spawn(world, [311])
 	var bodies: Dictionary = world.get("_other_bodies")
 	var body: Node3D = bodies[311]
 	var label := body.get_node_or_null("Name") as Label3D
