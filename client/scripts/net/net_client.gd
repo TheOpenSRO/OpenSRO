@@ -714,6 +714,8 @@ signal exchange_offer(offer: Dictionary)
 ## 0x3080 kind 4 or 8 (round 874): a player's resurrection skill offers this
 ## dead player a revive; `caster` is its unique id.
 signal resurrect_offered(kind: int, caster: int)
+## 0x3080 kind 7: the party's leader has entered a quest's world (round 1037).
+signal quest_world_invited
 
 ## The resurrection offer's answer (round 874, READ c:0x798101): 0x3080
 ## {01, 1 yes / 0 no}.
@@ -3826,6 +3828,10 @@ func _dispatch(p: Packet) -> void:
 			# offer, {kind, u32 caster} (c:0x88af3a / c:0x88b11c).
 			if p.opcode == PartyNet.OP_REQUEST and p.data.size() >= 5 and (p.data[0] == 4 or p.data[0] == 8):
 				resurrect_offered.emit(int(p.data[0]), p.data.decode_u32(1))
+				return
+			# Round 1037: kind 7 is the way into a quest's world (c:0x88b05b).
+			if p.opcode == PartyNet.OP_REQUEST and QuestNet.is_world_invitation(p.data):
+				quest_world_invited.emit()
 				return
 			# Round 865: kind 9 is the academy's invitation (c:0x88aba8).
 			if p.opcode == PartyNet.OP_REQUEST and academy.handle(p.opcode, p.data):

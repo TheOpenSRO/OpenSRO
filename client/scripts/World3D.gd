@@ -2389,6 +2389,7 @@ func _ready() -> void:
 	# Round 834: the exchange on the retail wire (the exchange section).
 	NetClient.exchange_requested.connect(_on_exchange_requested)
 	NetClient.resurrect_offered.connect(_on_resurrect_offered)
+	NetClient.quest_world_invited.connect(_on_quest_world_invited)
 	NetClient.exchange_request_result.connect(_on_exchange_request_result)
 	NetClient.exchange_started.connect(_on_exchange_started)
 	NetClient.exchange_closed.connect(_on_exchange_closed)
@@ -29521,6 +29522,8 @@ static func arrival_keeps_server_point(teleport: bool, requested: bool, dead: bo
 func _on_chat_update(u: ChatNet.Update) -> void:
 	if u == null:
 		return
+	if u.type == HudChat.TYPE_NPC:
+		_npc_words(u)
 	print("CHAT: type %d from '%s': %s" % [u.type, u.sender_name, u.message_text])
 	# A party line carrying the player's own name is dropped (Chat_OnChatUpdate
 	# 0x877810, case 4: FUN_004e9530(own name, sender) skips it): the server
@@ -37284,6 +37287,20 @@ func _on_resurrect_offered(kind: int, caster: int) -> void:
 	print("World3D: resurrection offer kind %d from %d (dead %s)" % [kind, caster, str(_player_dead)])
 	if _hud_panels != null:
 		_hud_panels.show_resurrect_offer(kind)
+
+func _on_quest_world_invited() -> void:
+	print("World3D: asked into a quest's world")
+	if _hud_panels != null:
+		_hud_panels.show_quest_world_invitation()
+
+## A monster's or an NPC's words (chat type 0x0d, round 1037): the server names
+## the speaker by its code and the words by their key.
+func _npc_words(u: ChatNet.Update) -> void:
+	var names := _object_names()
+	if names != null:
+		u.sender_name = names.get_text("SN_" + u.sender_name, u.sender_name)
+	if _hud_panels != null:
+		u.message_text = _hud_panels.quest_text(u.message_text)
 
 ## The offer's answer: 0x3080 {01, yes 1 / no 0}. A yes is followed by the
 ## revive (OpReviveResult); a no leaves the player dead with no window.

@@ -38,7 +38,7 @@ From `0x7ad400`'s prefix switch, `0x877810`'s reader and `0x876810`'s two switch
 | 9 | stall | -- | its own path (`0x778a10`) | white |
 | 0x0a | "(ASK)" | -- | `name(ASK):text` | `0xff9ffffe` |
 | 0x0b | union | `%text` | `name(Union` + text; the sender's client puts `-<guild>): ` before the text (`0x7ada5a`, `L"-%s): "`) | `0xffc2f573` |
-| 0x0d | NPC | -- | `name:text` | `0xffdbadf8` |
+| 0x0d | NPC | -- | `name:text`; the name can be `SN_<code>` and the text a key of the text files, both resolved by the client (round 1037, quests.md 7b) | `0xffdbadf8` |
 | 0x10 | academy | `&text` | `name(Academy):text` (UIIT_CTL_TC_TRAININGCAMP) | `0xff64c7ff` |
 
 `/` makes type `0xfe`, a command (`0x7adf70`, the client's own slash commands such as `/w`).

@@ -454,6 +454,20 @@ func hasString(list []string, s string) bool {
 // handler.
 const QuestMonsterPrefix = "MOB_QT_"
 
+// HideWorldless takes out of play every quest whose own world the server does
+// not have (OURS, round 1037, as below). Returns their codes.
+func (c *Catalog) HideWorldless(has func(world string) bool) []string {
+	var out []string
+	for _, q := range c.ByID {
+		if q.Rule != nil && q.Rule.World != nil && !has(q.Rule.World.World) {
+			q.NoSpawn = append(q.NoSpawn, q.Rule.World.World)
+			out = append(out, q.Code)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // HideUnspawnedQuestMonsters takes out of play every quest with a kill or
 // gather mission whose targets are all quest-spawned monsters that spawns
 // says nothing here spawns (OURS, round 819: such a quest could be taken
@@ -476,6 +490,9 @@ func (c *Catalog) HideUnspawnedQuestMonsters(spawns func(code string) bool) []st
 			}
 			if all && q.Rule != nil && q.Rule.Kind == RuleSummon && len(q.Rule.Targets) > 0 && hasString(m.Targets, q.Rule.Targets[0]) {
 				continue // the quest's own item calls it (round 1035)
+			}
+			if all && q.Rule != nil && q.Rule.World != nil {
+				continue // its own world's script does (round 1037; HideWorldless)
 			}
 			if all {
 				q.NoSpawn = append(q.NoSpawn, m.Targets...)

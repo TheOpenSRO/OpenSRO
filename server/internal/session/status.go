@@ -1431,6 +1431,9 @@ func RunStatusEffects(ctx context.Context, logger *slog.Logger, deps RegenDeps, 
 // the right speed, which puts a new OpMonsterMoved on the wire.
 func (a *monsterAI) heldByStatus(b *brain) bool {
 	move, act, pct := statusFX.monsterState(b.id)
+	if a.monsters.Still(b.id, a.now) { // a script holds it (combat/still.go)
+		move, act = false, false
+	}
 	if !move && b.m.Moving {
 		if m, ok := a.monsters.StopMotion(b.id); ok {
 			b.m = m

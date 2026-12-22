@@ -89,12 +89,13 @@ import (
 )
 
 type bot struct {
-	name string
-	conn net.Conn
-	r    *bufio.Reader
-	wmu  sync.Mutex
-	id   int64
-	in   chan *proto.Packet
+	arrivals int // zone changes so far (round 1037)
+	name     string
+	conn     net.Conn
+	r        *bufio.Reader
+	wmu      sync.Mutex
+	id       int64
+	in       chan *proto.Packet
 	// other carries the replies the share mode waits on (attack, GM, stats).
 	other chan *proto.Packet
 	// ground carries the ground-item traffic the pickup mode waits on
@@ -260,6 +261,7 @@ func (b *bot) note(p *proto.Packet) {
 			// field's it entered the world at.
 			b.mu.Lock()
 			b.zone, b.x, b.y, b.z = r.Zone, r.X, r.Y, r.Z
+			b.arrivals++
 			b.mu.Unlock()
 			fmt.Printf("[%s] arrived in %s at %.0f, %.0f, %.0f (0x3012 sent)\n", b.name, r.Zone, r.X, r.Y, r.Z)
 			_ = b.send(session.OpReadyToPlay, nil)

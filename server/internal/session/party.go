@@ -364,6 +364,10 @@ func handlePartyAnswer(ctx context.Context, sess *gateway.Session, data []byte, 
 		if guildInviteAnswer(ctx, sess, me, data) {
 			return
 		}
+		// Round 1037: the way into a fellow's quest world (kind 7).
+		if questInviteAnswer(ctx, sess, me, data) {
+			return
+		}
 		// Round 865: an academy invitation's answer (kind 9, academy.go).
 		if academyInviteAnswer(ctx, sess, me, data) {
 			return

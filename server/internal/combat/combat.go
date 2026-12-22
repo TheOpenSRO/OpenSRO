@@ -767,6 +767,8 @@ type Hub struct {
 	cells     map[Cell]cellSet
 	zoneCells map[string]map[Cell]struct{}
 	cellOf    map[int64]Cell
+	// still is what a script holds (still.go).
+	still map[int64]stillness
 	// moving is every monster on a leg (Monster.Moving), the only ones a
 	// step moves.
 	moving map[int64]*Monster
@@ -1319,6 +1321,9 @@ func (h *Hub) ApplyRolledDamage(id, attacker int64, settle func(hp int) int) (mo
 	}
 
 	amount := settle(m.HP)
+	if s, on := h.still[id]; on && s.safe && time.Now().Before(s.until) {
+		amount = 0
+	}
 	if attacker != 0 && amount > 0 {
 		list := h.hits[id]
 		found := false
@@ -1352,6 +1357,7 @@ func (h *Hub) ApplyRolledDamage(id, attacker int64, settle func(hp int) int) (mo
 		delete(h.byID, id)
 		delete(h.moving, id)
 		delete(h.facing, id)
+		delete(h.still, id)
 		delete(h.lastBlow, id) // a dead monster's re-use gate is never asked again
 		h.unfileLocked(id)
 		if h.deathLog {
@@ -1389,6 +1395,7 @@ func (h *Hub) Remove(id int64) (Monster, bool) {
 	delete(h.byID, id)
 	delete(h.moving, id)
 	delete(h.facing, id)
+	delete(h.still, id)
 	delete(h.lastBlow, id)
 	delete(h.hits, id)
 	h.unfileLocked(id)

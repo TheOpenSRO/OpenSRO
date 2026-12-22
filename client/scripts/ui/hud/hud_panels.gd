@@ -2576,11 +2576,26 @@ func show_resurrect_offer(kind: int) -> void:
 ## Its answer path was not read: Yes / No answer as kind 4's box does
 ## (0x3080 {1, 1 | 0}, INFERRED).
 func _show_rebirth_offer() -> void:
+	_ask_request("UIIT_MSG_MSGBOX_ASK_REBIRTH_MUTATION", "UIIT_STT_AGREEMENT_BOX", "rmut")
+
+## Round 1037: 0x3080 kind 7, the way after the party's leader into a quest's
+## world: UIIT_MSG_QUEST_ENTER_INSTANCE under UIIT_STT_CONFIRM_BOX (c:0x88b05b).
+func show_quest_world_invitation() -> void:
+	var old := get_node_or_null(RESURRECT_OFFER)
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	if _builder != null:
+		_ask_request("UIIT_MSG_QUEST_ENTER_INSTANCE", "UIIT_STT_CONFIRM_BOX", "quest")
+
+func _ask_request(text_key: String, caption_key: String, kind: String) -> void:
 	var box := AcademyMsgBox.new()
-	if not box.build_academy(_builder, _builder.resolve_text("UIIT_MSG_MSGBOX_ASK_REBIRTH_MUTATION"), "UIIT_STT_AGREEMENT_BOX", "rmut"):
+	if not box.build_academy(_builder, _builder.resolve_text(text_key), caption_key, kind):
 		box.free()
 		return
 	box.name = RESURRECT_OFFER
+	if kind == "quest":
+		box.arm_timer()
 	var answer := func(yes: bool) -> void:
 		var b := get_node_or_null(RESURRECT_OFFER)
 		if b != null:
@@ -2592,7 +2607,7 @@ func _show_rebirth_offer() -> void:
 	add_child(box)
 	if box.is_inside_tree():
 		box.centre_on(get_viewport_rect().size)
-		_qa_print_buttons(box, "RESURRECT")
+		_qa_print_buttons(box, "REQUEST" if kind == "quest" else "RESURRECT")
 
 ## Takes the Revive prompt down (the revive came through, or a new prompt
 ## replaces it). Removed from the tree at once, so a prompt shown in the

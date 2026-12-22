@@ -141,6 +141,7 @@ func Build(in Inputs) ([]*Quest, BuildReport, error) {
 			for code, cs := range ParseDecomp(r, fl) {
 				if q := byCode[code]; q != nil && q.Source != SourceScript {
 					cs.readDeps(exe)
+					cs.readTitle(exe)
 					ApplyCompiled(q, cs)
 					rep.CompiledRead++
 				}

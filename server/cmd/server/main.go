@@ -2926,6 +2926,13 @@ func main() {
 			logger.Info("quests not offered: their monsters are spawned by quest handlers OpenSRO does not model",
 				"quests", len(hidden), "codes", strings.Join(hidden, " "))
 		}
+		if hidden := cat.HideWorldless(func(code string) bool {
+			m := session.GameWorlds()
+			return m != nil && m.Ref().WorldByCode(code) != nil
+		}); len(hidden) > 0 {
+			logger.Info("quests not offered: their own worlds are not in the game-world data (-gameworld-dir)",
+				"quests", len(hidden), "codes", strings.Join(hidden, " "))
+		}
 		session.InstallQuests(cat, session.QuestDeps{Store: quests, Chars: chars, Inv: inv, Items: items,
 			Skills: skills, Hub: hub, Parties: parties, MP: manaTracker, Logger: logger,
 			Monsters: monsters, Specs: questSpecs(speciesTable, speciesSkills)})

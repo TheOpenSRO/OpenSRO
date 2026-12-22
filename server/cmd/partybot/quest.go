@@ -92,10 +92,13 @@ func zoneWorld(zone string, rx, ry int, x, z float64) (float64, float64, bool) {
 }
 
 type questRun struct {
-	b     *bot
-	cat   *quest.Catalog
-	spots map[string][]npcSpot
-	gold  int64
+	b       *bot
+	cat     *quest.Catalog
+	spots   map[string][]npcSpot
+	gold    int64
+	addr    string
+	gateRef uint32
+	fellow  *questRun
 }
 
 // questMsg waits for the next quest-side message with op (others are printed
@@ -206,6 +209,12 @@ func (r *questRun) print(p *proto.Packet) {
 // goTo teleports beside the NPC code and returns its unique id, read off the
 // NPC spawns that arrive.
 func (r *questRun) goTo(code string) (uint32, error) {
+	if strings.HasPrefix(r.b.zone, "dungeon/") { // out of the ground first
+		if _, err := r.b.gm("/goto jangan"); err != nil {
+			return 0, err
+		}
+		time.Sleep(2 * time.Second)
+	}
 	spots := r.spots[code]
 	if len(spots) == 0 {
 		return 0, fmt.Errorf("no placement of %s in npcpos", code)
@@ -215,7 +224,7 @@ func (r *questRun) goTo(code string) (uint32, error) {
 	found := false
 	for _, s := range spots {
 		rx, ry := worldmap.RegionXY(s.region)
-		if wx, wz, ok := zoneWorld(r.b.zone, rx, ry, s.x, s.z); ok {
+		if wx, wz, ok := zoneWorld(worldmap.WorldBucket, rx, ry, s.x, s.z); ok {
 			target, x, z, found = s, wx, wz, true
 			break
 		}
@@ -291,6 +300,29 @@ func (r *questRun) end(uid uint32) {
 	r.questMsg(npctalk.OpEndResult, 2*time.Second)
 }
 
+// accept takes q from its NPC.
+func (r *questRun) accept(q *quest.Quest) error {
+	uid, err := r.goTo(q.StartNPCs[0])
+	if err != nil {
+		return err
+	}
+	line, err := r.talk(uid, q)
+	if err != nil {
+		return err
+	}
+	r.b.send(quest.OpTalkAnswer, []byte{byte(quest.RespListBase + line)})
+	if _, err := r.questMsg(quest.OpTalkPage, 3*time.Second); err != nil {
+		return err
+	}
+	r.b.send(quest.OpTalkAnswer, []byte{quest.RespAccept})
+	if _, err := r.questMsg(quest.OpUpdate, 3*time.Second); err != nil {
+		return err
+	}
+	r.questMsg(quest.OpTalkPage, 3*time.Second)
+	r.end(uid)
+	return nil
+}
+
 // do runs one quest from acceptance to reward.
 func (r *questRun) do(code string) error {
 	q := r.cat.ByCode[code]
@@ -299,6 +331,11 @@ func (r *questRun) do(code string) error {
 	}
 	fmt.Printf("== %s (id %d, level %d, %s): start %v, complete %s, %d missions, reward gold %d EXP %d skill EXP %d items %v\n",
 		q.Code, q.ID, q.Level, q.Source, q.StartNPCs, q.CompleteNPC(), len(q.Missions), q.Reward.Gold, q.Reward.Exp, q.Reward.SPExp, q.Reward.Items)
+	if q.Rule != nil && q.Rule.World != nil && q.Rule.World.Party {
+		if err := r.withFellow(q); err != nil {
+			return err
+		}
+	}
 	uid, err := r.goTo(q.StartNPCs[0])
 	if err != nil {
 		return err
@@ -327,6 +364,9 @@ func (r *questRun) do(code string) error {
 	}
 	r.questMsg(quest.OpTalkPage, 3*time.Second)
 	r.end(uid)
+	if q.Rule != nil && q.Rule.World != nil {
+		return r.world(q)
+	}
 	if q.Rule != nil {
 		if done, err := r.rule(q); err != nil || done {
 			return err
@@ -353,10 +393,13 @@ func (r *questRun) do(code string) error {
 		switch m.Type {
 		case quest.MissionKillMonster, quest.MissionGatherFromMonster:
 			need := quest.Required(m)
-			got := 0
+			got, misses := 0, 0
 			for kills := 0; got < need && kills < need*30+20; kills++ {
 				if _, err := r.b.kill(m.Targets[0]); err != nil {
-					return err
+					if misses++; misses > 5 {
+						return err
+					}
+					continue
 				}
 				if p, err := r.questMsg(quest.OpUpdate, 1500*time.Millisecond); err == nil && p.Data[0] == quest.UpdateChange {
 					got++
@@ -465,7 +508,7 @@ func (r *questRun) rule(q *quest.Quest) (bool, error) {
 			return false, err
 		}
 		r.questMsg(quest.OpEventMessage, 2*time.Second)
-		for try := 0; try < 6*ru.Need; try++ {
+		for try := 0; try < 60*ru.Need; try++ {
 			_, n, err := r.held(ru.Give)
 			if err != nil {
 				return false, err
@@ -474,13 +517,16 @@ func (r *questRun) rule(q *quest.Quest) (bool, error) {
 			if n >= ru.Need {
 				return false, nil
 			}
+			if _, left, _ := r.held(ru.Use); left == 0 { // a failed try takes it
+				r.b.gm(fmt.Sprintf("/give %d 5", questItems()[ru.Use]))
+			}
 			r.b.gm("/heal")
 			sp := ru.Spots[0]
 			if ru.InTurn {
 				sp = ru.Spots[n]
 			}
 			rx, ry := worldmap.RegionXY(int(sp.Region))
-			x, z, ok := zoneWorld(r.b.zone, rx, ry, sp.X, sp.Z)
+			x, z, ok := zoneWorld(worldmap.WorldBucket, rx, ry, sp.X, sp.Z)
 			if !ok {
 				return false, fmt.Errorf("the place is not in the %s frame", r.b.zone)
 			}
@@ -498,8 +544,8 @@ func (r *questRun) rule(q *quest.Quest) (bool, error) {
 			time.Sleep(time.Duration(sp.Seconds)*time.Second + 1500*time.Millisecond)
 		}
 		return false, fmt.Errorf("the place never gave enough")
-	case quest.RuleCatch, quest.RuleTrap:
-		for try := 0; try < 60; try++ {
+	case quest.RuleCatch, quest.RuleTrap, quest.RuleTarget:
+		for try := 0; try < 400; try++ {
 			if _, n, _ := r.held(ru.Use); n == 0 {
 				if _, err := r.b.gm(fmt.Sprintf("/give %d 5", questItems()[ru.Use])); err != nil {
 					return false, err
@@ -526,6 +572,11 @@ func (r *questRun) rule(q *quest.Quest) (bool, error) {
 			r.b.gm(fmt.Sprintf("/damage 9999999 %d", id))
 		}
 		return false, fmt.Errorf("never caught one")
+	case quest.RuleSummon:
+		if err := r.call(q); err != nil {
+			return false, err
+		}
+		return true, r.finish(q)
 	case quest.RuleConvert:
 		if _, err := r.b.gm(fmt.Sprintf("/give %d %d", questItems()[ru.From], ru.Need)); err != nil {
 			return false, err
@@ -590,7 +641,8 @@ func questScenario(addr, name, race string, level int, questsDir, npcsCSV, npcpo
 	if err != nil {
 		return err
 	}
-	r := &questRun{b: b, cat: cat, spots: spots}
+	r := &questRun{b: b, cat: cat, spots: spots, addr: addr}
+	r.gateRef = 19076 // INS_QUEST_TELEPORT
 	if _, err := r.questMsg(quest.OpLog, 5*time.Second); err != nil {
 		return err
 	}
@@ -604,7 +656,7 @@ func questScenario(addr, name, race string, level int, questsDir, npcsCSV, npcpo
 
 var (
 	chinaKit  = session.LobbyRequest{Action: session.LobbyCreate, RefObjID: 1909, Scale: 0x22, Chest: 3643, Legs: 3644, Feet: 3645, Weapon: 3632}
-	europeKit = session.LobbyRequest{Action: session.LobbyCreate, RefObjID: 14875, Scale: 0x22, Chest: 11620, Legs: 11621, Feet: 11622, Weapon: 10891}
+	europeKit = session.LobbyRequest{Action: session.LobbyCreate, RefObjID: 14723, Scale: 0x22, Chest: 11459, Legs: 11460, Feet: 11461, Weapon: 10731}
 )
 
 // noteNPCs files the NPC records of a group spawn by reference id.
