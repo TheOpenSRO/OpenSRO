@@ -402,7 +402,7 @@ func cosFollowDecide(o *cosObj, pos world.Position, own cosFollowOwner, taken fu
 		// (CGObj::GetLifeState s:0x485ee0) is 1.
 		return st
 	}
-	pet := cos.IsPetKind(o.kind)
+	pet := cos.WalksAsPet(o.kind)
 	d2 := math.Hypot(own.pos.X-pos.X, own.pos.Z-pos.Z)
 	d3 := math.Sqrt(d2*d2 + (own.pos.Y-pos.Y)*(own.pos.Y-pos.Y))
 	if pet {

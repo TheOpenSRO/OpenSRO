@@ -65,6 +65,7 @@ var (
 // b on the monster's damage list, paying nothing itself) and swings until a
 // blow kills it. It returns the killing blow's attack result.
 func (b *bot) kill(species string) (*session.AttackResult, error) {
+	b.gm("/heal")
 	r, err := b.gm("/spawn " + species + " 1")
 	if err != nil {
 		return nil, err

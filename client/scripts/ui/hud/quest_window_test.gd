@@ -317,6 +317,14 @@ func _run() -> void:
 	var view_btn := _at(row, [19])
 	_check(str(view_btn.get_meta("view_art", "")) == "interface\\quest\\qst_contentviewred_button",
 		"a level-3 quest for a level-0 player has the red content-view button (0x6e5760, got %s)" % view_btn.get_meta("view_art", ""))
+	# Round 1035: a timed quest's time left on 75, on its own row only.
+	_check(not _at(row, [75]).visible, "no time for a quest without one")
+	var timed := _view(1, [[0, true, "SN_CON_QW_1", 2]])
+	timed.time_limit = (5 << 20) | (1 << 15)
+	_send(net, QuestNet.UPDATE_CHANGE, 1, timed)
+	await process_frame
+	_check(_at(row, [75]).visible and _text(_at(row, [75])) == "01:05" and not _at(obj, [75]).visible,
+		"a timed quest shows its time left (got '%s')" % _text(_at(row, [75])))
 	# The mission done: the status turns to END.
 	_send(net, QuestNet.UPDATE_CHANGE, 1, _view(2, [[0, false, "SN_CON_QW_1", 3]]))
 	await process_frame

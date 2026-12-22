@@ -20,6 +20,9 @@ const (
 	FileMissions    = "quest_missions.csv"
 	FileMenus       = "quest_menus.csv"
 	FileRewardItems = "quest_reward_items.csv"
+	// FileRules (round 1035) holds the quests' own behaviours (rules.go); a
+	// catalogue written before has none.
+	FileRules = "quest_rules.csv"
 )
 
 var (
@@ -28,12 +31,18 @@ var (
 		"AchievementLimit", "CompleteNum", "TextName", "TextPay", "TextPayCon", "TextNN", "TextNC",
 		"Gold", "Exp", "SPExp", "SkillPoint", "RewardFromTable", "Unhandled",
 		// Round 819; a catalogue written before has none of these.
-		"DivideType", "DifferentString"}
+		"DivideType", "DifferentString",
+		// Round 1035.
+		"UnderWay", "NotDone", "JobType", "LimitMinutes", "When", "PeriodLimit", "HwanLevel", "Disabled"}
 	// questColumnsRequired is how many of QuestColumns a catalogue must have.
 	questColumnsRequired = 26
-	MissionColumns       = []string{"Code", "Index", "Type", "Text", "Targets", "Rates", "Count", "MonsterClass", "Item", "NPC", "Deliver", "Talk"}
-	MenuColumns          = []string{"Code", "NPC", "Key", "Text"}
-	RewardItemColumns    = []string{"Code", "Item", "Count", "Choice"}
+	MissionColumns       = []string{"Code", "Index", "Type", "Text", "Targets", "Rates", "Count", "MonsterClass", "Item", "NPC", "Deliver", "Talk",
+		// Round 1035.
+		"Aux", "Kill", "Theme", "Quest"}
+	missionColumnsRequired = 12
+	RuleColumns            = []string{"Code", "Kind", "Rule"}
+	MenuColumns            = []string{"Code", "NPC", "Key", "Text"}
+	RewardItemColumns      = []string{"Code", "Item", "Count", "Choice"}
 )
 
 func join(s []string) string { return strings.Join(s, ";") }
@@ -59,13 +68,17 @@ func WriteDir(dir string, quests []*Quest) error {
 	}
 	sorted := append([]*Quest(nil), quests...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
-	var qr, mr, nr, ir [][]string
+	var qr, mr, nr, ir, rr [][]string
 	for _, q := range sorted {
 		qr = append(qr, []string{i64(q.ID), q.Code, itoa(q.Level), itoa(q.LevelArg2), q.Source, itoa(q.ConditionMask), itoa(q.Race),
 			join(q.StartNPCs), join(q.QuestNPCs), join(q.CompleteNPCs), join(q.MissionNPCs), join(q.Requires), join(q.RequiresAny),
 			itoa(q.AchievementLimit), itoa(q.CompleteNum), q.TextName, q.TextPay, q.TextPayCon, q.TextNN, q.TextNC,
 			i64(q.Reward.Gold), i64(q.Reward.Exp), i64(q.Reward.SPExp), i64(q.Reward.SkillPoint), btoa(q.Reward.FromTable), join(q.Unhandled),
-			itoa(q.DivideType), btoa(q.DifferentString)})
+			itoa(q.DivideType), btoa(q.DifferentString),
+			join(q.UnderWay), join(q.NotDone), itoa(q.JobType), itoa(q.LimitMinutes), itoa(q.When), itoa(q.PeriodLimit), itoa(q.HwanLevel), btoa(q.Disabled)})
+		if q.Rule != nil {
+			rr = append(rr, []string{q.Code, q.Rule.Kind, q.Rule.encode()})
+		}
 		for _, m := range q.Missions {
 			var rates, deliver []string
 			for _, r := range m.Rates {
@@ -75,7 +88,8 @@ func WriteDir(dir string, quests []*Quest) error {
 				deliver = append(deliver, d.Code+":"+itoa(d.Count))
 			}
 			mr = append(mr, []string{q.Code, itoa(m.Index), itoa(m.Type), m.Text, join(m.Targets), join(rates), itoa(m.Count),
-				itoa(m.MonsterClass), m.Item, m.NPC, join(deliver), join(m.Talk)})
+				itoa(m.MonsterClass), m.Item, m.NPC, join(deliver), join(m.Talk),
+				btoa(m.Aux), m.Kill.encode(), m.Theme, m.Quest})
 		}
 		npcs := make([]string, 0, len(q.Menus))
 		for n := range q.Menus {
@@ -95,7 +109,7 @@ func WriteDir(dir string, quests []*Quest) error {
 		name string
 		head []string
 		rows [][]string
-	}{{FileQuests, QuestColumns, qr}, {FileMissions, MissionColumns, mr}, {FileMenus, MenuColumns, nr}, {FileRewardItems, RewardItemColumns, ir}} {
+	}{{FileQuests, QuestColumns, qr}, {FileMissions, MissionColumns, mr}, {FileMenus, MenuColumns, nr}, {FileRewardItems, RewardItemColumns, ir}, {FileRules, RuleColumns, rr}} {
 		if err := writeCSV(filepath.Join(dir, f.name), f.head, f.rows); err != nil {
 			return err
 		}
@@ -166,6 +180,29 @@ func readCSVMin(path string, head []string, required int) ([][]string, error) {
 	}
 }
 
+func (k *PlayerKill) encode() string {
+	if k == nil {
+		return ""
+	}
+	out := itoa(int(k.Region)) + ":" + itoa(k.Level)
+	for _, j := range k.Jobs {
+		out += ":" + itoa(j)
+	}
+	return out
+}
+
+func decodePlayerKill(s string) *PlayerKill {
+	p := strings.Split(s, ":")
+	if len(p) < 3 {
+		return nil
+	}
+	k := &PlayerKill{Region: uint16(atoi(p[0])), Level: atoi(p[1])}
+	for _, j := range p[2:] {
+		k.Jobs = append(k.Jobs, atoi(j))
+	}
+	return k
+}
+
 func atoi(s string) int {
 	v, _ := strconv.Atoi(strings.TrimSpace(s))
 	return v
@@ -191,13 +228,15 @@ func LoadDir(dir string) (*Catalog, error) {
 			TextNN: r[18], TextNC: r[19], Menus: map[string][]MenuText{}, Unhandled: split(r[25])}
 		q.Reward = Reward{Gold: atoi64(r[20]), Exp: atoi64(r[21]), SPExp: atoi64(r[22]), SkillPoint: atoi64(r[23]), FromTable: r[24] == "1"}
 		q.DivideType, q.DifferentString = atoi(r[26]), r[27] == "1"
+		q.UnderWay, q.NotDone, q.JobType, q.LimitMinutes = split(r[28]), split(r[29]), atoi(r[30]), atoi(r[31])
+		q.When, q.PeriodLimit, q.HwanLevel, q.Disabled = atoi(r[32]), atoi(r[33]), atoi(r[34]), r[35] == "1"
 		if q.Code == "" {
 			return nil, fmt.Errorf("%s: a row with no code", FileQuests)
 		}
 		byCode[q.Code] = q
 		quests = append(quests, q)
 	}
-	mrows, err := readCSV(filepath.Join(dir, FileMissions), MissionColumns)
+	mrows, err := readCSVMin(filepath.Join(dir, FileMissions), MissionColumns, missionColumnsRequired)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +246,8 @@ func LoadDir(dir string) (*Catalog, error) {
 			continue
 		}
 		m := Mission{Index: atoi(r[1]), Type: atoi(r[2]), Text: r[3], Targets: split(r[4]), Count: atoi(r[6]),
-			MonsterClass: atoi(r[7]), Item: r[8], NPC: r[9], Talk: split(r[11])}
+			MonsterClass: atoi(r[7]), Item: r[8], NPC: r[9], Talk: split(r[11]),
+			Aux: r[12] == "1", Kill: decodePlayerKill(r[13]), Theme: r[14], Quest: r[15]}
 		for _, s := range split(r[5]) {
 			f, _ := strconv.ParseFloat(s, 64)
 			m.Rates = append(m.Rates, f)
@@ -241,6 +281,24 @@ func LoadDir(dir string) (*Catalog, error) {
 		if q := byCode[r[0]]; q != nil {
 			q.Reward.Items = append(q.Reward.Items, RewardItem{Code: r[1], Count: atoi(r[2]), Choice: r[3] == "1"})
 		}
+	}
+	rpath := filepath.Join(dir, FileRules)
+	if _, err := os.Stat(rpath); err == nil {
+		rrows, err := readCSV(rpath, RuleColumns)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rrows {
+			q := byCode[r[0]]
+			if q == nil {
+				continue
+			}
+			if q.Rule, err = decodeRule(r[1], r[2]); err != nil {
+				return nil, fmt.Errorf("%s: %s: %w", FileRules, r[0], err)
+			}
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, err
 	}
 	for _, q := range quests {
 		sort.SliceStable(q.Missions, func(i, j int) bool { return q.Missions[i].Index < q.Missions[j].Index })

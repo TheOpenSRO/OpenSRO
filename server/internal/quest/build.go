@@ -34,7 +34,10 @@ type BuildReport struct {
 	// RewardDiffers names the quests whose script reward (LuaSetAchievedItem)
 	// differs from their reward-table row in gold, EXP or skill EXP.
 	RewardDiffers []string
-	Coverage      Coverage
+	// RulesFailed names the quests whose behaviour's places this exe does
+	// not hold where they were READ (round 1035).
+	RulesFailed []string
+	Coverage    Coverage
 }
 
 var rttiQuest = regexp.MustCompile(`\.\?AVC(Q[A-Z0-9_]+)@@`)
@@ -130,17 +133,20 @@ func Build(in Inputs) ([]*Quest, BuildReport, error) {
 	}
 	if len(in.Decomp) > 0 {
 		var fl func(uint32) (float64, bool)
+		exe := newExe(in.ServerExe)
 		if len(in.ServerExe) > 0 {
 			fl = ExeFloat(in.ServerExe)
 		}
 		for _, r := range in.Decomp {
 			for code, cs := range ParseDecomp(r, fl) {
 				if q := byCode[code]; q != nil && q.Source != SourceScript {
+					cs.readDeps(exe)
 					ApplyCompiled(q, cs)
 					rep.CompiledRead++
 				}
 			}
 		}
+		rep.RulesFailed = applyRules(byCode, exe)
 	}
 	for _, q := range quests {
 		switch q.Source {

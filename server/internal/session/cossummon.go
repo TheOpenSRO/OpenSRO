@@ -311,7 +311,7 @@ const cosPetSpread = 20.0
 // arrival (a teleport, a zone change: the COS left with the owner and is
 // spawned again, round 796 -- it stood on the owner before) both use it.
 func cosSpawnPoint(pos world.Position, kind int) world.Position {
-	if !cos.IsPetKind(kind) {
+	if !cos.WalksAsPet(kind) {
 		return pos
 	}
 	a := rand.Float64() * 2 * math.Pi
@@ -480,7 +480,7 @@ func releaseCOSLocked(ctx context.Context, o *cosObj, kind releaseKind) {
 		clearTransportBag(ctx, o)
 		refreshTradeScale(ctx, o.owner)
 	}
-	if d.store != nil {
+	if d.store != nil && rec.ID != 0 {
 		if kind == releaseDelete {
 			_ = d.store.Delete(ctx, rec.ID)
 		} else if err := d.store.Save(ctx, rec); err != nil {

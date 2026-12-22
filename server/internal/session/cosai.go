@@ -155,7 +155,7 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 				fo.moving, fo.dest = true, owner.Move.Dest
 			}
 		}
-		if cos.IsPetKind(o.kind) {
+		if cos.WalksAsPet(o.kind) {
 			fo.run, fo.current, fo.running = ownerSpeeds(o.owner)
 		}
 		// Round 899: a player target's place, read off the hub before the

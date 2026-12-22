@@ -137,6 +137,15 @@ func _test_state() -> void:
 	s.handle(PackedByteArray([40, 0, 65]), QuestNet.OP_EVENT_MESSAGE)
 	_check(notices == [QuestNet.NOTICE_END], "a quest notice is passed on, a short one dropped (got %s)" % [notices])
 	_check(QuestNet.OP_EVENT_MESSAGE in QuestNet.SERVER_OPCODES, "0x30EC is registered")
+	# Round 1035: 0x30DA {u32 quest, u8 seconds} and a timed quest's time.
+	var bars: Array = []
+	s.use_bar.connect(func(id: int, seconds: int) -> void: bars.append([id, seconds]))
+	s.handle(PackedByteArray([5, 0, 0, 0, 10]), QuestNet.OP_USE_BAR)
+	s.handle(PackedByteArray([5, 0, 0, 0]), QuestNet.OP_USE_BAR)
+	_check(bars == [[5, 10]], "a quest item's bar, a short one dropped (got %s)" % [bars])
+	_check(QuestNet.OP_USE_BAR in QuestNet.SERVER_OPCODES, "0x30DA is registered")
+	_check(QuestNet.time_text((59 << 20) | (29 << 15)) == "29:59", "the time left: minutes at bit 20, hours at bit 15")
+	_check(QuestNet.time_text(-1) == "", "no time, no text")
 
 func _init() -> void:
 	_test_update()

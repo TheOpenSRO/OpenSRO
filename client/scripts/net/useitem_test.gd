@@ -36,6 +36,9 @@ func _init() -> void:
 	_check(zerk.berserk_gauge == 100, "the gauge round-trips (got %d)" % zerk.berserk_gauge)
 	_check(not zerk.berserk_active, "active round-trips")
 	_check(zerk.remaining == 2, "the body is unchanged by the tail")
+	# Round 1035: a quest item used on the selected monster names it.
+	var on := UseItemNet.encode_use("A", 13, UseItemNet.OPTION_MONSTER, 70000)
+	_check(on.size() == 3 + 8 + 5 and on[11] == 0xc8 and on.decode_u32(12) == 70000, "the selected monster's id follows option 0xC8")
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)

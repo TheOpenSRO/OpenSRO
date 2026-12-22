@@ -94,9 +94,12 @@ exporter reads them from the project's decompilation (`-decomp-dir`,
 | `param_1[0x130+k]` | the menu text of key k, in the builder's per-NPC block order READ in 0x86c4b0 (and its tail by disassembly, 0x86c820..0x86c978): REQUEST_ACCEPT_QUEST, AT_ACCEPT, AT_DENY, NOT_ACHIEVED, ACHIEVED, NOT_ACHIEVED2, INVENTORY_FULL, CONTENT_STRING, GREETING (0x138: every single-NPC class stores `SN_NPC_*_QS` there), ACHIEVED_NOW, ABORT_BY_LEVELUP, COUNT_LIMIT, TIME_LIMIT_AUTO_ABORT, MIDDLE_ACHIEVED, ACCEPT_AFTER_ONE_CLEAR, NOT_PARTY |
 | `FUN_009dd2bc(size)` .. `FUN_009173b0()` | one mission object, its class by size: 0x152 kill (+0x15 n, +0x19 mobs, +0x149 count), 0x25a gather (+0x15 NPC, +0x19 n, +0x1d mobs, +0x14d rate constants, +0x23d count, +0x241 item), 0xa7 dialogue (+0x15 NPC, +0x1e talk), 0x121 delivery (+0x15 NPC, +0x1a count, +0x42 item, +0xc0 talk) -- MEASURED across the Europe chain against the objective texts |
 
-149 of the 154 classes have a DeclareQuestContent in the dump (MEASURED). A
-mission class outside the four (0x26, a change-item mission, in
-QNO_EU_EASTEU_1) leaves its quest unplayable (OPEN).
+149 of the 154 classes have a DeclareQuestContent in the dump (MEASURED). Round 1035 reads
+five more mission classes by their size: 0x26 an item made by using another (+0x15 used, +0x19
+count, +0x1d made), 0x71 captured monsters, 0x7e players killed, 0x1e a wait, 0x1d another
+quest; a gather whose +0x249 is 0 is one the player is not shown (`Mission.Aux`). The
+prerequisites are five lists (READ, `s:0x929660`'s copies): +0x408 finished, +0x420 one of
+them finished, +0x430 under way, +0x440 and +0x450 not finished.
 
 ## 4. Coverage (the user's data, MEASURED by the exporter's `-quest-report`)
 
@@ -106,8 +109,9 @@ QNO_EU_EASTEU_1) leaves its quest unplayable (OPEN).
 | scripted (Lua) | 529 |
 | compiled, setup read | 149 of 154 |
 | questdata only (tutorials, event guide) | 13 |
-| **playable** (every mission modelled, a start NPC) | **618** (520 scripted, 98 compiled) |
-| **reachable** (playable and every prerequisite chain playable) | **564** (497 scripted, 67 compiled) |
+| **playable** (every mission modelled, a start NPC) | **665** |
+| **reachable** (playable and every prerequisite chain playable) | **622** |
+| of those, their monsters stand in the world (round 1035: the rest fight in an instance) | **598** |
 
 The early game: China's Jangan quests (QNO_CH_SMITH_1, CHEF_1, SOLDIER_EA1_1,
 POTION_1/2/3/4, SOLDIER_EA2_1, PRIEST_1, SHAMAN_1/2, GENARAL_BO_1/2,
@@ -115,13 +119,10 @@ GENARAL_SP_1, SPECIAL_1/2/3, HORSE_1, EUROPE_1/2, SMITH_2, FERRY2_1) are all
 reachable. QNO_CH_GENARAL_1 is defined in Quest.sct but not listed in
 QuestList.sct, so this server never sets it up (MEASURED; QNO_AA_BAGHDAD
 likewise), which blocks GENARAL_2/3. Europe's Constantinople chain
-QNO_EU_CONS_1..12 is reachable end to end; EASTEU_1 (a change-item mission)
-blocks EASTEU_2/3, EASTEU_5 and the `_1` variants of 11/14/17 use mission
-classes not modelled; the rest of EASTEU to 18 is reachable. Every quest at
+QNO_EU_CONS_1..12 is reachable end to end, and since round 1035 EASTEU_1..18 with it. Every quest at
 level 30 or below that is not reachable: QEVENT_GUIDE, QTUTORIAL_CH/EU/EU_2,
 QNO_EU_TUTORIAL_1..7, QSP_ALL_POTION_1/3, QNO_CH_GENARAL_1/2/3,
-QNO_WC_WAREHOUSE_W_2/3, QNO_EU_EASTEU_1/2/3/5/11_1/14_1/17_1,
-QNO_EU_GENERAL_2/3, QNO_EU_WITCH_1/1_1, QNO_CA_WAREHOUSE_1/2, QNO_EU_IVY_2/3
+QNO_EU_GENERAL_2/3 (GENERAL_1 has no path to it), QNO_EU_IVY_2/3 (both need QNO_EU_IVY_1, which is not in questdata)
 (MEASURED, `-quest-report`). `QTUTORIAL_CH`, `QTUTORIAL_EU`, `QTUTORIAL_EU_2`
 and `QNO_EU_TUTORIAL_1..7` have neither a script nor a class (OPEN: the
 client-side tutorial).
@@ -134,10 +135,11 @@ Strings are a u16 length and the bytes (`FUN_004f7a70`). All READ from
 | opcode | dir | layout | where |
 |---|---|---|---|
 | 0x30D5 | S->C | u8 kind (1 add, 2 change, 3 remove, 4 remove), u32 quest, body for 1/2 | `FUN_008812b0`; body `FUN_008b94d0` |
-| body | | u8 counter (+8), u8 divide type (+9, the quest's +0x2e, `s:0x871bd0`; round 819), u8 flags; flags&4 u32 time; flags&8 u8 status; flags&0x10 u8 n x (u8 index -- the mission's +1, `s:0x91be70` --, u8 open flag, string text, u8 m, m x u32 value); flags&0x40 u8 n x u32 NPC RefObjID | |
+| body | | u8 counter (+8), u8 divide type (+9, the quest's +0x2e, `s:0x871bd0`; round 819), u8 flags; flags&4 u32 time left (minutes at bit 20, hours at bit 15, 0xffffffff none; round 1035); flags&8 u8 status; flags&0x10 u8 n x (u8 index -- the mission's +1, `s:0x91be70` --, u8 open flag, string text, u8 m, m x u32 value); flags&0x40 u8 n x u32 NPC RefObjID | |
 | (log) | S->C | u16 n x u32 completed; u8 n x (u32 quest, body); u8 n marks | `ICPlayer::FUN_009d9830`, inside retail's character data; OpenSRO sends it as **0x00B1 (OURS)** after the world entry |
 | 0x30D4 | S->C | u8 type, string text; type 4/5: u8 n x string; type 5: string, u32 | `FUN_00889d90` -> `FUN_006fc1c0`: type 1 one CONFIRM line (response 1), 3 YES (2) / NO (3), 4 a numbered list (response 5+i) |
 | 0x70D4 | C->S | u8 response | built with 0x30D4 at 0x7026be; the server handler is index 0x0d4 (`GObjPC_HandleTalkMenuSelectMsg_0d4`); OpenSRO accepts both |
+| 0x30DA | S->C | u32 quest, u8 seconds | a quest item's use began (`c:0x88d570` -> the delay bar `c:0x7b15a0`, kind 1); round 1035 |
 | 0x30D6 | S->C | u32 object, u8 flags, u8 mark (1 start, 2 going, 3 end, 4 r), u16, 12 bytes; u32 if flags&2 | `FUN_008811e0`; the u16 and 12 bytes INFERRED region and position |
 | 0x30D7 | S->C | u32 object | removes the mark |
 | 0x3514 | S->C | u32 quest, u8 n, string text | opens `CNIFQuestReward` |
@@ -233,13 +235,43 @@ when it has quest business with the character.
 - Which offers the first talk menu lists (a `LuaSetRealTime` quest at its limit says
   `COUNT_LIMIT` when picked; OpenSRO's list leaves quests at their limit out, as before).
 - The start branch's other COUNT_LIMIT test (the condition block's +0xc and +0x10).
-- Party credit; the time limits (`LuaSetLimitTimeStartCondition`, `LuaStartDayLimit`);
-  `LuaSetJobTypeStartCondition` (job quests); `LuaSetAchievedPoint`.
-- The 13 questdata-only quests, the change-item mission class, and 5 compiled
-  classes absent from the dump.
+- Party credit; `LuaSetAchievedPoint` (the temple's reputation).
+- The instance quests (`INS_QNO_*`: 20 of them, among them the last steps of the Hwan chains).
+- The 13 questdata-only quests and 5 compiled classes absent from the dump.
+- The talisman quests: no collection book exists here. QNO_KT_HORSE_1's other two keepers.
+- How the original writes the time left (here `hh:mm`).
 - The talk answer's wire opcode (0x30D4 built, 0x70D4 handled: both accepted).
 - The default quests a new character is given (round 692) are still recorded,
   not opened: none of them (`QTUTORIAL_*`, `QEVENT_GUIDE`) has a setup.
+
+## 7a. Quests with behaviours of their own (round 1035)
+
+Some quests override more than DeclareQuestContent: their own handlers use items, call
+monsters and count time. `quest.ruleSpecs` names those quests and what each does; the exporter
+reads each one's places, distances and chances from the operator's SR_GameServer.exe at the
+instructions that hold them, and writes `quest_rules.csv`. No such number is in this repo. A
+quest whose instructions are not found is not offered (the exporter lists it).
+
+| kind | what happens (READ) |
+|---|---|
+| place | the item used within a radius of a place starts a bar of so many seconds; it runs on while the player moves; at its end `rand() % 101 < chance` makes the item, else a notice. Some quests visit their places in turn |
+| roll | the item used anywhere: the same roll at once, with a second item on a miss |
+| convert | each counted kill turns one item into another |
+| target, trap | the item used on a living monster of the quest within its radius: the chance is the quest's, less 3 for each level the monster has over the player; the monster goes and an item comes |
+| catch | the same, and the captive follows the player as a pet (kind 6, never saved) |
+| summon | the item used at its place calls the quest's monster |
+| wait | the quest is done after its minutes, or by its other mission |
+| unique | a unique's death turns the item of everyone in its region |
+| talk, drinks, keep | the quest is a conversation, a drinking game, or an item to keep |
+
+A captive or a filled trap lasts its minutes (notices at ten and five), and is lost when the
+player or the pet dies. The quest's NPC gives new tools when none is left, for some once a day.
+A quest with a time limit counts down while its player is in the world, and is dropped at 0.
+Job quests ask for the job's suit; day and night quests for the hour.
+
+OURS: a use names the selected monster in the request (option 0xC8), as the client keeps the
+selection here; a called monster stays 300 s; a drinking game lost gives the drinks back; the
+quest item bar has no cancel button; the time left is saved once a minute.
 
 ## 8. The quest detail's text: CIFPML (round 845)
 

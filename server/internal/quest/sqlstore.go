@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS character_quest_state (
 	updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
 	PRIMARY KEY (character_id, quest_id)
 );
+ALTER TABLE character_quest_state ADD COLUMN IF NOT EXISTS seconds_left INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE character_quest_state ADD COLUMN IF NOT EXISTS held SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE character_quest_state ADD COLUMN IF NOT EXISTS supplied_day INTEGER NOT NULL DEFAULT 0;
 `
 
 // SQLStore is a Store backed by PostgreSQL.
@@ -109,7 +112,7 @@ func decodeCounts(s string) []int {
 // States implements Store.
 func (s *SQLStore) States(ctx context.Context, characterID int64) ([]State, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT quest_id, status, counts, achieved FROM character_quest_state WHERE character_id = $1 ORDER BY quest_id`,
+		`SELECT quest_id, status, counts, achieved, seconds_left, held, supplied_day FROM character_quest_state WHERE character_id = $1 ORDER BY quest_id`,
 		characterID)
 	if err != nil {
 		return nil, fmt.Errorf("quest: listing states: %w", err)
@@ -119,7 +122,7 @@ func (s *SQLStore) States(ctx context.Context, characterID int64) ([]State, erro
 	for rows.Next() {
 		var st State
 		var counts string
-		if err := rows.Scan(&st.QuestID, &st.Status, &counts, &st.Achieved); err != nil {
+		if err := rows.Scan(&st.QuestID, &st.Status, &counts, &st.Achieved, &st.Left, &st.Held, &st.Supplied); err != nil {
 			return nil, fmt.Errorf("quest: scanning state: %w", err)
 		}
 		st.Counts = decodeCounts(counts)
@@ -131,11 +134,12 @@ func (s *SQLStore) States(ctx context.Context, characterID int64) ([]State, erro
 // Put implements Store.
 func (s *SQLStore) Put(ctx context.Context, characterID int64, st State) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO character_quest_state (character_id, quest_id, status, counts, achieved, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, now())
+		`INSERT INTO character_quest_state (character_id, quest_id, status, counts, achieved, seconds_left, held, supplied_day, updated_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
 		 ON CONFLICT (character_id, quest_id) DO UPDATE
-		 SET status = EXCLUDED.status, counts = EXCLUDED.counts, achieved = EXCLUDED.achieved, updated_at = now()`,
-		characterID, st.QuestID, st.Status, encodeCounts(st.Counts), st.Achieved)
+		 SET status = EXCLUDED.status, counts = EXCLUDED.counts, achieved = EXCLUDED.achieved, seconds_left = EXCLUDED.seconds_left,
+		     held = EXCLUDED.held, supplied_day = EXCLUDED.supplied_day, updated_at = now()`,
+		characterID, st.QuestID, st.Status, encodeCounts(st.Counts), st.Achieved, st.Left, st.Held, st.Supplied)
 	if err != nil {
 		return fmt.Errorf("quest: writing state: %w", err)
 	}

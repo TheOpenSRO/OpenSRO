@@ -78,7 +78,7 @@ func (r *UseItemRequest) Encode() []byte {
 	if r.Option != 0 {
 		out = append(out, r.Option)
 		if r.Option == ReverseOptionMap || r.Option == UseOptionCOSTarget || r.Option == ReverseOptionParty ||
-			r.Option == ReverseOptionSaved || r.Option == UseOptionSkinChange {
+			r.Option == ReverseOptionSaved || r.Option == UseOptionSkinChange || r.Option == UseOptionMonster {
 			out = binary.LittleEndian.AppendUint32(out, r.Target)
 		}
 		if r.Option == UseOptionSkinChange {
@@ -1168,6 +1168,10 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		// scroll, the EXP the death took given back).
 		if isResurrectionScroll(it) {
 			return useResurrectionScroll(ctx, sess, fail, inv, chars, hub, characterID, it, held, have)
+		}
+		// Round 1035 (questrules.go): an item a quest's own behaviour uses.
+		if done, err := useQuestItem(ctx, sess, hub, inv, characterID, it, held, have, req, fail); done {
+			return err
 		}
 		// Round 838 (servicescroll.go, OURS): the private server's service
 		// scrolls, by code name -- before the COS, composite and return

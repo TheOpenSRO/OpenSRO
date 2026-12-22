@@ -32,7 +32,7 @@ import (
 func isQuestOp(op uint16) bool {
 	switch op {
 	case quest.OpUpdate, quest.OpTalkPage, quest.OpRewardWindow, quest.OpTakeRewardResult, quest.OpMark, quest.OpUnmark,
-		quest.OpLog, quest.OpAbandonResult, quest.OpClaimResult, npctalk.OpSelectResult, npctalk.OpOpenResult, npctalk.OpEndResult,
+		quest.OpLog, quest.OpAbandonResult, quest.OpClaimResult, quest.OpUseBar, quest.OpEventMessage, session.OpInventoryListResult, npctalk.OpSelectResult, npctalk.OpOpenResult, npctalk.OpEndResult,
 		charmsg.OpCharInfo:
 		return true
 	}
@@ -142,6 +142,11 @@ func (r *questRun) print(p *proto.Packet) {
 		line := fmt.Sprintf("[%s] <- 0x30D5 kind %d quest %d %s", name, kind, id, code)
 		if (kind == 1 || kind == 2) && len(p.Data) > 9 {
 			b := p.Data[5:]
+			if b[2]&4 != 0 { // the time left (round 1035)
+				t := binary.LittleEndian.Uint32(b[3:])
+				line += fmt.Sprintf(" time %02d:%02d (%#x)", t>>15&31, t>>20&63, t)
+				b = append(append([]byte{}, b[:3]...), b[7:]...)
+			}
 			status := b[3]
 			n := int(b[4])
 			b = b[5:]
@@ -185,6 +190,12 @@ func (r *questRun) print(p *proto.Packet) {
 			fmt.Printf("[%s] <- 0x304E gold %d\n", name, g)
 			r.gold = g
 		}
+	case quest.OpUseBar:
+		fmt.Printf("[%s] <- 0x30DA bar quest %d, %d s\n", name, binary.LittleEndian.Uint32(p.Data), p.Data[4])
+	case quest.OpEventMessage:
+		key, _ := readStr(p.Data)
+		fmt.Printf("[%s] <- 0x30EC %s\n", name, key)
+	case session.OpInventoryListResult:
 	case quest.OpMark, quest.OpUnmark:
 		// many; not printed one by one
 	default:
@@ -226,6 +237,10 @@ func (r *questRun) goTo(code string) (uint32, error) {
 		uid, ok := r.b.uidByRef[target.refID]
 		r.b.mu.Unlock()
 		if ok {
+			// Said again once there: the first may cross the zone's change.
+			time.Sleep(700 * time.Millisecond)
+			r.b.moveTo(float32(x+8), r.b.y, float32(z))
+			time.Sleep(700 * time.Millisecond)
 			fmt.Printf("[%s] beside %s (uid %d)\n", r.b.name, code, uid)
 			return uid, nil
 		}
@@ -296,13 +311,45 @@ func (r *questRun) do(code string) error {
 	if _, err := r.questMsg(quest.OpTalkPage, 3*time.Second); err != nil {
 		return err
 	}
-	r.b.send(quest.OpTalkAnswer, []byte{quest.RespYes})
+	if q.Rule != nil && q.Rule.Kind == quest.RuleTalk { // the conversation is the quest
+		for range q.Rule.Pages {
+			r.b.send(quest.OpTalkAnswer, []byte{quest.RespListBase})
+			if p, err := r.questMsg(quest.OpTalkPage, 1500*time.Millisecond); err != nil || p == nil {
+				break
+			}
+		}
+		fmt.Printf("== %s talked to its end\n", q.Code)
+		return nil
+	}
+	r.b.send(quest.OpTalkAnswer, []byte{quest.RespAccept})
 	if _, err := r.questMsg(quest.OpUpdate, 3*time.Second); err != nil {
 		return err
 	}
 	r.questMsg(quest.OpTalkPage, 3*time.Second)
 	r.end(uid)
+	if q.Rule != nil {
+		if done, err := r.rule(q); err != nil || done {
+			return err
+		}
+	}
+	// The fights are away from the town: "x z", $PARTYBOT_FIELD.
+	if f := os.Getenv("PARTYBOT_FIELD"); f != "" {
+		var x, z float32
+		if _, err := fmt.Sscan(f, &x, &z); err != nil {
+			return err
+		}
+		if _, err := r.b.gm("/tp " + f); err != nil {
+			return err
+		}
+		for i := 0; i < 2; i++ { // the first may cross the zone's change
+			r.b.moveTo(x, r.b.y, z)
+			time.Sleep(time.Second)
+		}
+	}
 	for _, m := range q.Missions {
+		if m.Aux {
+			continue
+		}
 		switch m.Type {
 		case quest.MissionKillMonster, quest.MissionGatherFromMonster:
 			need := quest.Required(m)
@@ -347,6 +394,153 @@ func (r *questRun) do(code string) error {
 	if err != nil {
 		return err
 	}
+	return r.claim(uid, q, false)
+}
+
+// questItems names the item ids of the codes the quests use (round 1035):
+// "id,code" lines, $PARTYBOT_ITEMS.
+func questItems() map[string]int64 {
+	out := map[string]int64{}
+	b, _ := os.ReadFile(os.Getenv("PARTYBOT_ITEMS"))
+	for _, l := range strings.Split(string(b), "\n") {
+		if id, code, ok := strings.Cut(strings.TrimSpace(l), ","); ok {
+			out[code], _ = strconv.ParseInt(id, 10, 64)
+		}
+	}
+	return out
+}
+
+// held is the bag's first slot of an item (-1: none) and how many it has.
+func (r *questRun) held(code string) (int, int, error) {
+	r.b.send(session.OpInventoryList, (&session.CharacterNameRequest{Name: r.b.name}).Encode())
+	p, err := r.questMsg(session.OpInventoryListResult, 3*time.Second)
+	if err != nil {
+		return -1, 0, err
+	}
+	list, err := session.DecodeInventoryListResult(p.Data)
+	if err != nil {
+		return -1, 0, err
+	}
+	slot, n := -1, 0
+	for _, s := range list.Slots {
+		if s.ItemID == questItems()[code] {
+			if slot < 0 {
+				slot = s.Slot
+			}
+			n += s.Quantity
+		}
+	}
+	return slot, n, nil
+}
+
+// useOn uses a quest item, on a monster when id is not 0.
+func (r *questRun) useOn(code string, id int64) error {
+	slot, _, err := r.held(code)
+	if err != nil || slot < 0 {
+		return fmt.Errorf("no %s in the bag (%v)", code, err)
+	}
+	req := session.UseItemRequest{CharacterName: r.b.name, InventorySlot: int32(slot)}
+	if id != 0 {
+		req.Option, req.Target = session.UseOptionMonster, uint32(id)
+	}
+	return r.b.send(session.OpUseItem, req.Encode())
+}
+
+// rule does what a quest asks beside its missions (round 1035): the uses at a
+// place, the captures. done reports a quest claimed on the way.
+func (r *questRun) rule(q *quest.Quest) (bool, error) {
+	ru := q.Rule
+	switch ru.Kind {
+	case quest.RulePlace:
+		if _, n, err := r.held(ru.Use); err != nil {
+			return false, err
+		} else if n < ru.Need {
+			if res, err := r.b.gm(fmt.Sprintf("/give %d %d", questItems()[ru.Use], 3*ru.Need)); err != nil {
+				return false, err
+			} else {
+				fmt.Printf("[%s] %s\n", r.b.name, res.Text)
+			}
+		}
+		if err := r.useOn(ru.Use, 0); err != nil { // away from the place
+			return false, err
+		}
+		r.questMsg(quest.OpEventMessage, 2*time.Second)
+		for try := 0; try < 6*ru.Need; try++ {
+			_, n, err := r.held(ru.Give)
+			if err != nil {
+				return false, err
+			}
+			fmt.Printf("[%s] %d of %d %s\n", r.b.name, n, ru.Need, ru.Give)
+			if n >= ru.Need {
+				return false, nil
+			}
+			r.b.gm("/heal")
+			sp := ru.Spots[0]
+			if ru.InTurn {
+				sp = ru.Spots[n]
+			}
+			rx, ry := worldmap.RegionXY(int(sp.Region))
+			x, z, ok := zoneWorld(r.b.zone, rx, ry, sp.X, sp.Z)
+			if !ok {
+				return false, fmt.Errorf("the place is not in the %s frame", r.b.zone)
+			}
+			if _, err := r.b.gm(fmt.Sprintf("/tp %.1f %.1f", x, z)); err != nil {
+				return false, err
+			}
+			r.b.moveTo(float32(x), r.b.y, float32(z))
+			time.Sleep(700 * time.Millisecond)
+			if err := r.useOn(ru.Use, 0); err != nil {
+				return false, err
+			}
+			if _, err := r.questMsg(quest.OpUseBar, 3*time.Second); err != nil {
+				return false, err
+			}
+			time.Sleep(time.Duration(sp.Seconds)*time.Second + 1500*time.Millisecond)
+		}
+		return false, fmt.Errorf("the place never gave enough")
+	case quest.RuleCatch, quest.RuleTrap:
+		for try := 0; try < 60; try++ {
+			if _, n, _ := r.held(ru.Use); n == 0 {
+				if _, err := r.b.gm(fmt.Sprintf("/give %d 5", questItems()[ru.Use])); err != nil {
+					return false, err
+				}
+			}
+			res, err := r.b.gm("/spawn " + ru.Targets[0] + " 1")
+			if err != nil {
+				return false, err
+			}
+			m := spawnIDs.FindStringSubmatch(res.Text)
+			if m == nil {
+				return false, fmt.Errorf("cannot read the spawn: %q", res.Text)
+			}
+			id, _ := strconv.ParseInt(m[1], 10, 64)
+			if err := r.useOn(ru.Use, id); err != nil {
+				return false, err
+			}
+			if p, err := r.questMsg(quest.OpUpdate, 1500*time.Millisecond); err == nil {
+				if p.Data[0] == quest.UpdateChange {
+					fmt.Printf("[%s] caught %s #%d on try %d\n", r.b.name, ru.Targets[0], id, try+1)
+					return true, r.finish(q)
+				}
+			}
+			r.b.gm(fmt.Sprintf("/damage 9999999 %d", id))
+		}
+		return false, fmt.Errorf("never caught one")
+	case quest.RuleConvert:
+		if _, err := r.b.gm(fmt.Sprintf("/give %d %d", questItems()[ru.From], ru.Need)); err != nil {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
+// finish goes to the complete NPC, walks a moment beside it and is paid.
+func (r *questRun) finish(q *quest.Quest) error {
+	uid, err := r.goTo(q.CompleteNPC())
+	if err != nil {
+		return err
+	}
+	time.Sleep(5 * time.Second)
 	return r.claim(uid, q, false)
 }
 

@@ -235,6 +235,9 @@ func cosTakeDamageBy(o *cosObj, dmg int, killer int64) (hp, maxHP int, died, ok 
 			// reserve the drop for a killing player (0 means monster).
 			dropTransportGoods(ctx, o, killer)
 			releaseCOSLocked(ctx, o, releaseDelete)
+			if o.kind == cos.KindCaptive {
+				go questCaptiveDied(ctx, o.owner)
+			}
 		}
 	}
 	return hp, maxHP, hp == 0, true

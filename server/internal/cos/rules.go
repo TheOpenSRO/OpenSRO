@@ -42,6 +42,13 @@ func ClientKind(typeID4 int) int {
 // IsPetKind reports a growth or ability pet (s:FUN_0044b460).
 func IsPetKind(typeID4 int) bool { return typeID4 == KindGrowth || typeID4 == KindAbility }
 
+// KindCaptive is a monster a quest's player leads to its NPC (MOB_QT_*_COS
+// rows, TypeID4 6; round 1035): no record, no item, no commands.
+const KindCaptive = 6
+
+// WalksAsPet reports a COS that keeps to its owner's side as a pet does.
+func WalksAsPet(typeID4 int) bool { return IsPetKind(typeID4) || typeID4 == KindCaptive }
+
 // The summoner items (MEASURED on itemdata, READ by the classes that use them):
 //   - 3/2/1/1 growth and fellow pet items, 3/2/1/2 ability pet items --
 //     CGItemCOSSummoner, never consumed (its DoJob forces the remaining count
