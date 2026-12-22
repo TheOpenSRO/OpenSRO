@@ -199,6 +199,12 @@ func _notices() -> void:
 	_check(tl["banner"] == "" and tl["line"] == "Text A", "kind 2: the system line only")
 	_check(GameWorldNet.decode_notice("050c".hex_decode() + PackedByteArray([1, 2, 3, 4])).is_empty() and not GameWorldNet.is_world_notice("050c00".hex_decode()),
 		"another word is not the game worlds'")
+	# Round 1025: the Qin-Shi Tomb's snake gate, two words with no payload.
+	for w in [["100c", "UIIT_TQ_F4_TELEPORT_OPEN"], ["110c", "UIIT_TQ_F4_TELEPORT_CLOSE"]]:
+		var d := String(w[0]).hex_decode()
+		var ts := GameWorldNet.notice_texts(GameWorldNet.decode_notice(d), func(k: String) -> String: return k)
+		_check(GameWorldNet.is_world_notice(d) and ts["banner"] == w[1] and ts["line"] == w[1], "0x300C {%s}: the banner and the line of %s" % w)
+	_check(GameWorldNet.decode_notice("100c00".hex_decode()).is_empty(), "0x0C10 has no payload")
 
 func _timed_job() -> void:
 	var d := GameWorldNet.decode_timed_job(GameWorldNet.encode_timed_job_group(1, 18000))
@@ -229,6 +235,8 @@ func _archive() -> void:
 	_check(String(lines[2]["text"]) == "Level : 35 - 50" and String(lines[3]["text"]) == "Grade : " + ui.get_text("UIIT_STT_GOD_CLASS_1"),
 		"'Level : 35 - 50' and the grade from this archive's own first row (%s / %s; MEASURED: the window showed '★' with another archive)" % [lines[2]["text"], lines[3]["text"]])
 	var n := GameWorldNet.notice_texts(GameWorldNet.decode_notice(GameWorldNet.encode_notice_closes(5)), t)
+	for k in ["UIIT_TQ_F4_TELEPORT_OPEN", "UIIT_TQ_F4_TELEPORT_CLOSE"]:
+		_check(ui.get_text(k) != "" and ui.get_text(k) != k, "%s has a text: %s" % [k, ui.get_text(k)])
 	_check(String(n["line"]) == "After 5 minute, instance dungeon will vanish. When it vanish, user will move to saved return place.", "the alarm's text")
 	var tip := GameWorldNet.group_tooltip(cfg[1], 3600000, t)
 	_check(tip[0] == "Forgotten World - Re-entry Time Limit" and tip[1].begins_with("Once the instance dungeon re-entry time limit expires"), "the icon's subject and explanation")

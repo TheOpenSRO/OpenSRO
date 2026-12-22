@@ -995,6 +995,9 @@ func main() {
 			"operator's shard-database dumps): the worlds, their configs, groups, regions, start positions, event "+
 			"zones and triggers. With it the server runs instances (and world 1's triggers); without it the open "+
 			"world alone, as before. A configured path that does not load is fatal.")
+	qinShiTimes := flag.String("qinshi-event-times", envOr("OPENSRO_QINSHI_EVENT_TIMES", "10:59:12,13:59:12"),
+		"when the Qin-Shi Tomb's event opens each day, HH:MM:SS in the server's time zone, comma separated (round "+
+			"1025): the B4 snake then leads to the guardians' B5 for ten minutes. \"off\" runs none. Needs -gameworld-dir.")
 	npcsCSV := flag.String("npcs-csv", os.Getenv("OPENSRO_NPCS_CSV"),
 		"path to the NPC reference rows (from cmd/export-refdata -mode npcs on a client's own characterdata "+
 			"parts and refshopgroup.txt; round 708): the code names the NPC spawn record's interaction list "+
@@ -2809,6 +2812,14 @@ func main() {
 	installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, hub, monsters, ground, nestDB, speciesTable, speciesSkills,
 		session.GameWorldDeps{Chars: chars, Equipment: eq, Zerk: zerkTracker, Timed: timedJobs, Instances: instanceRows,
 			Parties: parties, Logger: logger})
+	// Round 1025: the Qin-Shi Tomb's event (session/qinshi_event.go).
+	if times, err := session.ParseQinShiTimes(*qinShiTimes); err != nil {
+		logger.Error("-qinshi-event-times", "err", err)
+		os.Exit(1)
+	} else if len(times) > 0 && *gameWorldDir != "" && wc == nil {
+		logger.Info("qin-shi event scheduled", "times", *qinShiTimes, "zone", time.Local.String())
+		go session.RunQinShiEvent(ctx, session.QinShiEventConfig{Times: times, Logger: logger})
+	}
 	// Round 869 lane W3: which hole item names each Forgotten World (the GM
 	// gate's record, session/fgw_gm.go).
 	if lister, ok := refItems.(interface {

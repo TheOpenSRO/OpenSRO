@@ -8,6 +8,7 @@ import (
 	"sort"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
@@ -161,7 +162,25 @@ func (m *Manager) Open(ctx context.Context, id uint16, owner, party int64) (*Wor
 	if err != nil {
 		return nil, err
 	}
-	return m.build(ref, in), nil
+	return m.build(ref, in, 0), nil
+}
+
+// OpenEvent opens a layer of world id for a scheduled event (round 1025), on
+// this process, owned by nobody, with the event's own lifetime and empty time
+// in place of the row's.
+func (m *Manager) OpenEvent(ctx context.Context, id uint16, lifetime, emptyRemain time.Duration) (*World, error) {
+	ref := m.ref.World(id)
+	if ref == nil {
+		return nil, fmt.Errorf("%w: %d", ErrUnknownWorld, id)
+	}
+	if !ref.Instanced() {
+		return nil, fmt.Errorf("%w: %d %s", ErrNotInstanced, id, ref.Code)
+	}
+	in, err := m.reg.Open(ctx, registry.OpenRequest{World: id, Layers: ref.MaxCount, Lifetime: lifetime, Host: m.host})
+	if err != nil {
+		return nil, err
+	}
+	return m.build(ref, in, emptyRemain), nil
 }
 
 // Get is the live unit of an instance, nil for none.

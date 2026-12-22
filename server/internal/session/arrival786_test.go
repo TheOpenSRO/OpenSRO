@@ -739,7 +739,7 @@ func TestRound786EveryRelocationGoesThroughWarpVia(t *testing.T) {
 		"ChangeZone":     {"warpAcross"},
 		"ChangeZoneHeld": {"warpAcross"},
 		"Transfer":       {"warpAcross"},
-		"warpAcross":     {"warpVia", "EnterInstance", "returnFromInstance"},
+		"warpAcross":     {"warpVia", "enterInstanceAt", "returnFromInstance"},
 		"Enter":          {"enterOwned", "enterAdopted"}, // round 869 lane W2: a hand-off in holds as a warp does (handoff.go)
 		"EnterHeld":      {"enterOwned", "enterAdopted"},
 		"Release":        {"releaseArrival"},
@@ -750,6 +750,7 @@ func TestRound786EveryRelocationGoesThroughWarpVia(t *testing.T) {
 			"tellCharacter:control api"},    // round 924, control924.go: PATCH position "town"
 		"warpVia": {"handleUnstuck:/unstuck", "use:gate teleport", "walkIn:walk-in teleport", "complete:reverse return scroll",
 			"warpHome", "warpTo:zone change", "GMCommandHandler", "GMCommandHandler", // round 854: /goto <zone> too
+			"portalEntry:instance gate",       // round 1025, qinshi_event.go: a gate within its layer
 			"handleRecallAnswer:guild recall", // round 844 lane G part 2, guildrecall.go
 			"tellCharacter:control api"},      // round 924, control924.go: PATCH position
 	}

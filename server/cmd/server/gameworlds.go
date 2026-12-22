@@ -72,6 +72,7 @@ func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV strin
 	}
 	mgr.AttachOpenWorld(hub, monsters, ground)
 	deps.Spawn = b.spawn
+	deps.SpawnActor = b.spawnActor
 	deps.PillarSummon = b.pillarSummon
 	session.SetGameWorldDeps(deps)
 	session.SetGameWorlds(mgr)
@@ -195,6 +196,20 @@ func (b *gameWorldBuild) npcOf(n nest.NestRow, obj int64) (npcspawn.NPC, bool) {
 // spawn is a trigger's LOAD_MONSTER: one monster of code at a point of the
 // world (the species table's row, the stand-in stats a GM /spawn uses).
 func (b *gameWorldBuild) spawn(w *gameworld.World, code, zone string, x, y, z float64) (int64, bool) {
+	return b.spawnWith(w, code, zone, x, y, z, false)
+}
+
+// actorRoam is the roam radius of a scripted monster (INFERRED: its floors'
+// own nest rows', 150).
+const actorRoam = 150.0
+
+// spawnActor is spawn for a layer's script (round 1025): the monster runs its
+// species' own tactics row, as a hatched one does.
+func (b *gameWorldBuild) spawnActor(w *gameworld.World, code, zone string, x, y, z float64) (int64, bool) {
+	return b.spawnWith(w, code, zone, x, y, z, true)
+}
+
+func (b *gameWorldBuild) spawnWith(w *gameworld.World, code, zone string, x, y, z float64, tactics bool) (int64, bool) {
 	if b.table == nil {
 		return 0, false
 	}
@@ -206,6 +221,9 @@ func (b *gameWorldBuild) spawn(w *gameworld.World, code, zone string, x, y, z fl
 	spec.Zone, spec.X, spec.Z = zone, x, z
 	d := hatchDataOf(spec)
 	h := combat.Hatch{HomeX: x, HomeZ: z}
+	if tactics && b.db != nil {
+		h.Tactics = combatTactics(b.db.OwnTactics(row.ID), actorRoam)
+	}
 	hy := d.homeY
 	// Round 879: inside an instance's field a loaded monster stands on the
 	// surface nearest the point it is loaded at (the target player's), as a

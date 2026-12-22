@@ -34,7 +34,7 @@ Client **v0.1.782** and changes on `dev`, updated 2026-12-21.
 
 - Consignment trading is missing. Players can trade directly or use stalls.
 - Fortress War, Capture the Flag, Battle Arena and Survival Arena are unavailable.
-- Forgotten World supports instances. Job Temple, Pharaoh's Tomb, Holy Water Temple (Medusa) and Jupiter Temple are still missing.
+- Forgotten World supports instances. Job Temple, Pharaoh's Tomb, Holy Water Temple and Jupiter Temple are still missing.
 - The Game tab in Options is visible but its controls are inactive.
 
 ## Notes
@@ -81,6 +81,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Movement animation | ✅ Supported | Walk and run animations ease into each other. |
 | Collision | 🟡 Partial | Walls and buildings block movement, but some routes still have collision issues. |
 | Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | All six Qin-Shi floors and Donwhang Cave have dungeon minimaps. Qin-Shi rooms use baked lighting and animated pools. Click the Snake Gate on B4 to enter B5. |
+| Qin-Shi Tomb event: Medusa | ✅ Supported | Twice a day (10:59 and 13:59 server time) the Snake Gate opens for ten minutes onto the event. Defeat the four guardians and the Flame Master on B5, clear an area of B6, then fight Medusa. |
 | Instanced dungeons | 🟡 Partial | Forgotten World has private instances. Several other dungeons remain closed. |
 | Town teleport gates | ✅ Supported | Choose a destination at the gate and pay the fare. |
 | Teleport NPCs (ferries, tunnels) | ✅ Supported | Talk to an NPC to take a ferry, boat or tunnel. |
@@ -296,7 +297,7 @@ Explore Forgotten World and check which events are still missing.
 | Jupiter temple | ❌ Not yet | Not yet |
 | Job temple | ❌ Not yet | The entrance is closed. |
 | Pharaoh's tomb (King's Valley) | ❌ Not yet | The entrance is closed. |
-| Holy Water Temple (Medusa) | ❌ Not yet | The entrance is closed. |
+| Holy Water Temple | ❌ Not yet | The entrance is closed. |
 | Alexandria | 🟡 Partial | Explore the town, meet NPCs and shop. Other content is unverified. |
 | Forgotten World | ✅ Supported | Open a Dimension Hole to enter Togui Village, Flame Mountain or the Wrecked Ship. |
 

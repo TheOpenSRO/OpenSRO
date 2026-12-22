@@ -1166,7 +1166,11 @@ The server includes this link when registering dungeon arrivals at boot.
 Normal gate checks still apply, including the player's floor, interaction
 range, and scoped rules. Without a rule the gate is open all day. This
 provides travel to B5 independently of a Medusa encounter. Take a return
-scroll to leave. There is no automatic B5-to-B6 progression.
+scroll to leave.
+
+Since round 1025 the snake leads to the event's own B5 while the event is
+open, and from there on to B6 and Medusa ([qinshi_event.md](qinshi_event.md)).
+The link above holds the rest of the day.
 
 ### Optional timed entry
 

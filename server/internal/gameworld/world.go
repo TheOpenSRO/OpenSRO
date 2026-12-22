@@ -72,6 +72,9 @@ type Hooks struct {
 	Other        func(w *World, a trigger.Action, ev trigger.Event, targets []int64)
 	// PartyMaster is the layer's party master (TARGET_PLAYER_PARTY_MASTER).
 	PartyMaster func(w *World) int64
+	// ActorWave and ActorPortal are the scripted actors' spawns (actors.go).
+	ActorWave   func(w *World, st ActorStep) ([]int64, bool)
+	ActorPortal func(w *World, st ActorStep) bool
 }
 
 // World is one game-world unit: world 1 layer 1 (the open world) or one
@@ -94,6 +97,9 @@ type World struct {
 	// Ext is the session layer's per-world runtimes (its monster AI, area
 	// of interest), set by Hooks.Open.
 	Ext any
+	// EmptyRemain replaces the row's WorldEmptyRemainTime when above zero (a
+	// scheduled event's layer, OpenEvent).
+	EmptyRemain time.Duration
 	// Logger hears the world's lifecycle.
 	Logger *slog.Logger
 
@@ -136,6 +142,16 @@ type World struct {
 	zones     map[string]*EventZoneObj
 	// hatchLogged: the first hatch pass has been logged.
 	hatchLogged bool
+	// actors is the layer's script (StartActors), nil for none.
+	actors *Actors
+}
+
+// emptyRemain is how long the layer stays open with nobody inside.
+func (w *World) emptyRemain() time.Duration {
+	if w.EmptyRemain > 0 {
+		return w.EmptyRemain
+	}
+	return w.Ref.EmptyRemain
 }
 
 // Of is the world unit owning hub h, nil for a bare hub.
@@ -287,12 +303,16 @@ func (w *World) run(ready chan struct{}) {
 	}
 }
 
-// pass is one base tick: the nest pass every NestPass, then the hooks'
+// pass is one base tick: the nest pass every NestPass, the layer's script
+// (whether or not anyone is inside, READ), then the hooks'
 // runtimes while someone is inside.
 func (w *World) pass(now time.Time) {
 	if w.nests != nil && (w.lastNests.IsZero() || now.Sub(w.lastNests) >= NestPass) {
 		w.lastNests = now
 		w.NestPass(now)
+	}
+	if w.actors != nil {
+		w.actors.Process()
 	}
 	if w.hooks.Tick != nil && len(w.Members()) > 0 {
 		w.hooks.Tick(w, now)
@@ -417,13 +437,13 @@ func (w *World) Leave(char int64) {
 
 // armEmptyLocked arms the empty close (w.mu held).
 func (w *World) armEmptyLocked() {
-	if w.external || w.closed || w.Ref == nil || w.Ref.EmptyRemain <= 0 {
+	if w.external || w.closed || w.Ref == nil || w.emptyRemain() <= 0 {
 		return
 	}
 	if w.emptyTimer != nil {
 		w.emptyTimer.Stop()
 	}
-	w.emptyTimer = w.clock.AfterFunc(w.Ref.EmptyRemain, func() {
+	w.emptyTimer = w.clock.AfterFunc(w.emptyRemain(), func() {
 		w.Post(func() {
 			w.mu.Lock()
 			still := len(w.members) == 0 && !w.closed
@@ -561,7 +581,7 @@ func (w *World) Age(d time.Duration) {
 		w.Close(CloseEnd)
 		return
 	}
-	if empty && w.Ref.EmptyRemain > 0 && !w.emptySince.Add(w.Ref.EmptyRemain).After(now) {
+	if empty && w.emptyRemain() > 0 && !w.emptySince.Add(w.emptyRemain()).After(now) {
 		w.Close(CloseEmpty)
 		return
 	}
@@ -587,8 +607,8 @@ func (w *World) rearm(now time.Time, empty bool) {
 			}))
 		}
 	}
-	if empty && w.Ref.EmptyRemain > 0 {
-		left := w.emptySince.Add(w.Ref.EmptyRemain).Sub(now)
+	if empty && w.emptyRemain() > 0 {
+		left := w.emptySince.Add(w.emptyRemain()).Sub(now)
 		w.emptyTimer = w.clock.AfterFunc(left, func() {
 			w.Post(func() {
 				w.mu.Lock()
@@ -604,6 +624,13 @@ func (w *World) rearm(now time.Time, empty bool) {
 
 // AgeAsync posts Age to the world's goroutine.
 func (w *World) AgeAsync(d time.Duration) { w.Post(func() { w.Age(d) }) }
+
+// CloseManually posts a manual close; nothing for no world.
+func (w *World) CloseManually() {
+	if w != nil {
+		w.CloseAsync(CloseManual)
+	}
+}
 
 // CloseAsync posts Close to the world's goroutine.
 func (w *World) CloseAsync(reason CloseReason) { w.Post(func() { w.Close(reason) }) }
