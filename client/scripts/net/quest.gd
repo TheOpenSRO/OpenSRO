@@ -36,6 +36,9 @@ const OP_CLAIM_RESULT := 0xB0D8
 ## key's text in the quest info notice, 0x77b5b0, and plays snd_quest_end
 ## for SN_TALK_COMMON_END). READ.
 const OP_EVENT_MESSAGE := 0x30EC
+## 0x30DA {u32 quest, u8 seconds}: a quest item's use begins and takes that
+## long (FUN_0088d570 -> the delay bar's kind 1, FUN_007b15a0). READ, round 1035.
+const OP_USE_BAR := 0x30DA
 ## The notice after a paid reward.
 const NOTICE_END := "SN_TALK_COMMON_END"
 ## OURS 0x00B1: the character's quest section at entering the world, in the
@@ -44,7 +47,7 @@ const OP_LOG := 0x00B1
 
 ## The server-to-client opcodes this file decodes.
 const SERVER_OPCODES := [OP_UPDATE, OP_TALK_PAGE, OP_MARK, OP_UNMARK, OP_REWARD_WINDOW,
-	OP_TAKE_REWARD_RESULT, OP_ABANDON_RESULT, OP_CLAIM_RESULT, OP_LOG, OP_EVENT_MESSAGE]
+	OP_TAKE_REWARD_RESULT, OP_ABANDON_RESULT, OP_CLAIM_RESULT, OP_LOG, OP_EVENT_MESSAGE, OP_USE_BAR]
 
 ## 0x30D5's kinds.
 const UPDATE_ADD := 1
@@ -92,7 +95,7 @@ class View:
 	## +9: the row's colour bar (1 green, 2 red, 3 light green).
 	var state := 0
 	var flags := 0
-	## +0xc when flags & 4: the time limit, -1 for none.
+	## +0xc when flags & 4: the time left (time_text), -1 for none.
 	var time_limit := -1
 	## flags & 8: QUEST_STATUS_*.
 	var status := 0
@@ -201,6 +204,19 @@ static func _read_view(c: Cursor) -> View:
 		for i in n:
 			v.npcs.append(c.u32())
 	return v
+
+## The time left as "hh:mm" (OURS: how the original writes it is not READ):
+## the u32's minutes at bit 20 and hours at bit 15. "" for none.
+static func time_text(packed: int) -> String:
+	if packed < 0:
+		return ""
+	return "%02d:%02d" % [(packed >> 15) & 31, (packed >> 20) & 63]
+
+## 0x30DA as [quest id, seconds], empty when cut short.
+static func decode_use_bar(data: PackedByteArray) -> PackedInt64Array:
+	if data.size() < 5:
+		return PackedInt64Array()
+	return PackedInt64Array([data.decode_u32(0), data[4]])
 
 ## Decodes 0x30D5.
 static func decode_update(data: PackedByteArray) -> Update:
@@ -342,7 +358,11 @@ static func _str(s: String) -> PackedByteArray:
 
 ## A body as the server writes it (wire.go EncodeBody).
 static func encode_view(v: View) -> PackedByteArray:
-	var b := PackedByteArray([v.counter & 0xff, v.state & 0xff, 0x08 | 0x10 | 0x40, v.status & 0xff])
+	var timed := 0x04 if v.time_limit >= 0 else 0
+	var b := PackedByteArray([v.counter & 0xff, v.state & 0xff, timed | 0x08 | 0x10 | 0x40])
+	if timed != 0:
+		b.append_array(_u32(v.time_limit))
+	b.append(v.status & 0xff)
 	b.append(v.missions.size())
 	for m in v.missions:
 		b.append((m as Mission).index)

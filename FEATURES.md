@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.789** and changes on `dev`, updated 2026-12-22.
+Client **v0.1.793** and changes on `dev`, updated 2026-12-22.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -108,7 +108,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
-| Quests | 🟡 Partial | Pick up 564 of 696 quests, including party quests. Timed and job quests are missing. |
+| Quests | 🟡 Partial | Complete 598 of 696 quests, including party, timed and job quests, captures and places to visit. Quests in their own instances are missing. |
 | Guild manager NPC | 🟡 Partial | Manage members, storage and guild upgrades. War rewards are missing. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
 | Test Items NPC: level-101 Nova | ✅ Supported | Equip Seal of Nova gear at level 101. |
@@ -317,7 +317,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Hover for bonuses and time left. Right-click to cancel eligible buffs. |
 | Target window with buffs | ✅ Supported | See the target’s HP and rank. Hover over status icons for details. |
-| Quest window | 🟡 Partial | Track objectives and locate quest areas on the map. Some counts and timers are missing. |
+| Quest window | 🟡 Partial | Track objectives and locate quest areas on the map. Timed quests show the time left. Some counts are missing. |
 | System message window and banners | ✅ Supported | System messages, notice banners and area names |
 | Action window | ✅ Supported | Sit, switch movement modes, use emotes or start a trade. |
 | Right-click player menu | ✅ Supported | Right-click another player to whisper, trade, invite, add a friend or follow. |

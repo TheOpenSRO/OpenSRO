@@ -70,6 +70,13 @@ type QuestDeps struct {
 	// Roll answers a gather mission's drop roll (rate in percent); nil uses
 	// math/rand.
 	Roll func(rate float64) bool
+	// Monsters is the monsters' hub, for the quests that take or call one,
+	// and Specs what a called one is, by its code (round 1035; nil: such an
+	// item is refused).
+	Monsters *combat.Hub
+	Specs    func(code string) *combat.MinionSpec
+	// Intn answers the engine's rand() % n; nil uses math/rand.
+	Intn func(n int) int
 }
 
 type questLog struct {
@@ -92,6 +99,10 @@ const (
 	talkAsk
 	talkDone
 	talkReward
+	talkRefill // the NPC offers a rule's item again (questrules.go)
+	talkPages  // a RuleTalk's conversation
+	talkDrinks // the innkeeper's game
+	talkBook   // and its bargain
 )
 
 type questTalk struct {
@@ -107,11 +118,17 @@ type questTalk struct {
 	// quest's BASIC_MENUSTRING_MIDDLE_ACHIEVED after its AT_ACCEPT page
 	// (s:0x920110, the response branch for a quest under way at state 2).
 	notice string
+	// wait marks a RuleWait quest taken the waiting way.
+	wait bool
+	// page is a RuleTalk's page; game the innkeeper's.
+	page int
+	game drinksGame
 }
 
 type questRuntime struct {
-	cat  *quest.Catalog
-	deps QuestDeps
+	rules questRules
+	cat   *quest.Catalog
+	deps  QuestDeps
 
 	mu    sync.Mutex
 	logs  map[int64]*questLog
@@ -261,7 +278,7 @@ func (rt *questRuntime) refID(code string) uint32 {
 }
 
 func playerOf(ctx context.Context, chars character.Store, characterID int64, level int) quest.Player {
-	p := quest.Player{Level: level}
+	p := quest.Player{Level: level, Job: int(jobStateNow(ctx, characterID)), Day: questDay(), PeriodTaken: questPeriodTaken}
 	if chars != nil {
 		if c, err := chars.GetByID(ctx, characterID); err == nil && c != nil {
 			p.Race = character.RaceOf(c.Gender)
@@ -284,6 +301,7 @@ func (rt *questRuntime) view(q *quest.Quest, s *quest.State) quest.View {
 		lim = 15
 	}
 	v.Counter = byte(lim<<4 | ach)
+	v.Timed, v.Left = q.LimitMinutes > 0 || q.Rule != nil && q.Rule.Minutes > 0, s.Left
 	npcSeen := map[string]bool{}
 	addNPC := func(code string) {
 		if code == "" || npcSeen[code] {
@@ -295,6 +313,9 @@ func (rt *questRuntime) view(q *quest.Quest, s *quest.State) quest.View {
 		}
 	}
 	for i, m := range q.Missions {
+		if m.Aux || hiddenByRule(q, s, m) {
+			continue
+		}
 		count := 0
 		if i < len(s.Counts) {
 			count = s.Counts[i]
@@ -308,7 +329,7 @@ func (rt *questRuntime) view(q *quest.Quest, s *quest.State) quest.View {
 			switch m.Type {
 			case quest.MissionDeliverItem:
 				addNPC(m.NPC)
-			case quest.MissionDialog:
+			case quest.MissionDialog, quest.MissionCatchMonster:
 				addNPC(q.CompleteNPC())
 			}
 		}
@@ -651,13 +672,23 @@ func (rt *questRuntime) answer(ctx context.Context, sess *gateway.Session, e wor
 			return
 		}
 		switch resp {
+		case quest.RespAccept + 1:
+			if q.Rule == nil || q.Rule.Kind != quest.RuleWait {
+				t.stage = talkDone
+				okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_AT_DENY"))
+				return
+			}
+			t.stage, t.wait = talkDone, true
+			rt.accept(ctx, sess, e, t, ql, q)
+		case quest.RespAccept + 2:
+			t.stage = talkDone
+			okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_AT_DENY"))
 		case quest.RespAccept:
 			t.stage = talkDone
 			rt.accept(ctx, sess, e, t, ql, q)
-		case quest.RespDeny:
-			t.stage = talkDone
-			okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_AT_DENY"))
 		}
+	case talkRefill, talkPages, talkDrinks, talkBook:
+		rt.answerRule(ctx, sess, e, t, ql, resp)
 	case talkDone:
 		// Every closing page's one line, OK: TerminateMenu (s:0x920110,
 		// CGObjPC vslot 0x154 -> EndInteraction 0x5107c0, which sends
@@ -695,6 +726,9 @@ func (rt *questRuntime) offer(ctx context.Context, sess *gateway.Session, e worl
 		okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_COUNT_LIMIT"))
 		return
 	}
+	if rt.offerRule(ctx, sess, e, t, q) {
+		return
+	}
 	key := "BASIC_MENUSTRING_REQUEST_ACCEPT_QUEST"
 	if q.DifferentString && cleared != 0 {
 		key = "BASIC_MENUSTRING_ACCEPT_AFTER_ONE_CLEAR"
@@ -704,6 +738,11 @@ func (rt *questRuntime) offer(ctx context.Context, sess *gateway.Session, e worl
 		accept = quest.LineMaxQuest
 	}
 	t.pending, t.stage = q.ID, talkAsk
+	if r := q.Rule; r != nil && r.Kind == quest.RuleWait {
+		sess.Send(&proto.Packet{Opcode: quest.OpTalkPage, Data: quest.EncodeTalkPage(quest.PageList, q.MenuText(t.npc, key),
+			[]string{accept, r.Text(quest.TextReceive), quest.LineDeny})})
+		return
+	}
 	sess.Send(&proto.Packet{Opcode: quest.OpTalkPage, Data: quest.EncodeTalkPage(quest.PageList, q.MenuText(t.npc, key), []string{accept, quest.LineDeny})})
 }
 
@@ -772,6 +811,9 @@ func (rt *questRuntime) accept(ctx context.Context, sess *gateway.Session, e wor
 		return
 	}
 	s, give := quest.Start(ql.log, q)
+	if t.wait {
+		s.Held, s.Left = 1, 60*q.Rule.Minutes
+	}
 	st := s.Clone()
 	ql.mu.Unlock()
 	for _, it := range give {
@@ -780,8 +822,9 @@ func (rt *questRuntime) accept(ctx context.Context, sess *gateway.Session, e wor
 	_, _ = rt.persist(ctx, e.CharacterID, ql, q.ID)
 	rt.deps.Logger.Info("quest: accepted", "character_id", e.CharacterID, "quest", q.Code, "id", q.ID, "npc", t.npc)
 	rt.sendUpdate(sess, quest.UpdateAdd, q, &st)
+	notePeriod(q)
 	t.notice = q.MenuText(t.npc, "BASIC_MENUSTRING_MIDDLE_ACHIEVED")
-	okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_AT_ACCEPT"))
+	okPage(sess, ruleMenu(q, &st, t.npc, "BASIC_MENUSTRING_AT_ACCEPT"))
 	rt.refreshMarks(ctx, sess, e.CharacterID, e.Level)
 }
 
@@ -789,6 +832,9 @@ func (rt *questRuntime) accept(ctx context.Context, sess *gateway.Session, e wor
 // settle, a finished quest opens the reward window, an unfinished one says
 // so.
 func (rt *questRuntime) atNPC(ctx context.Context, sess *gateway.Session, e world.Entity, t *questTalk, ql *questLog, q *quest.Quest) {
+	if rt.ruleAtNPC(ctx, sess, e, t, ql, q) {
+		return
+	}
 	has := func(code string) int { return rt.countItem(ctx, e.CharacterID, code) }
 	ql.mu.Lock()
 	progress, take := rt.cat.OnTalk(ql.log, t.npc, has)
@@ -827,7 +873,7 @@ func (rt *questRuntime) atNPC(ctx context.Context, sess *gateway.Session, e worl
 			return
 		}
 		t.pending, t.stage = q.ID, talkReward
-		text := q.MenuText(t.npc, "BASIC_MENUSTRING_ACHIEVED")
+		text := ruleMenu(q, &st, t.npc, "BASIC_MENUSTRING_ACHIEVED")
 		if text == "" {
 			text = talked
 		}
@@ -842,7 +888,7 @@ func (rt *questRuntime) atNPC(ctx context.Context, sess *gateway.Session, e worl
 	case st.Status == quest.StatusAchievedButNotPaid:
 		okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_MIDDLE_ACHIEVED"))
 	default:
-		okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_NOT_ACHIEVED"))
+		okPage(sess, ruleMenu(q, &st, t.npc, "BASIC_MENUSTRING_NOT_ACHIEVED"))
 	}
 	if len(progress) > 0 {
 		rt.refreshMarks(ctx, sess, e.CharacterID, e.Level)
@@ -997,6 +1043,9 @@ func (rt *questRuntime) pay(ctx context.Context, sess *gateway.Session, e world.
 			log.Warn("quest: paying SP failed", "character_id", id, "quest", q.Code, "err", err)
 		}
 	}
+	if q.HwanLevel > 0 {
+		rt.payTitle(ctx, id, uint8(q.HwanLevel))
+	}
 	var given []string
 	for _, it := range items {
 		if rt.addItem(ctx, id, it.Code, max(it.Count, 1)) {
@@ -1092,6 +1141,7 @@ func (rt *questRuntime) abandon(ctx context.Context, sess *gateway.Session, e wo
 	}
 	take := quest.Abandon(ql.log, q)
 	ql.mu.Unlock()
+	rt.dropRule(ctx, e.CharacterID)
 	for _, it := range take {
 		rt.takeItem(ctx, e.CharacterID, it.Code, -1)
 	}
@@ -1126,7 +1176,9 @@ func questOnKill(ctx context.Context, sess *gateway.Session, characterID int64, 
 	if rt == nil || monster.CodeName == "" {
 		return
 	}
+	rt.uniqueKill(ctx, sess, monster)
 	rt.creditKill(ctx, sess, characterID, monster, false)
+	rt.convertKill(ctx, sess, characterID, monster)
 	if rt.deps.Parties == nil || !rt.partyKill(monster.CodeName) {
 		return
 	}
@@ -1200,6 +1252,15 @@ func (rt *questRuntime) creditKill(ctx context.Context, sess *gateway.Session, c
 	changed := map[int64]*quest.Quest{}
 	finished := false
 	for _, k := range credits {
+		if m := k.Quest.Missions[k.Mission]; m.Aux {
+			// What the quest's behaviour uses up: dropped while fewer than
+			// the mission's count are held, and nothing the log counts
+			// (round 1035).
+			if k.Item != "" && rt.countItem(ctx, characterID, k.Item) < m.Count {
+				rt.addItem(ctx, characterID, k.Item, 1)
+			}
+			continue
+		}
 		if k.Item != "" && !rt.addItem(ctx, characterID, k.Item, 1) {
 			continue // the bag refused the drop: nothing counts
 		}

@@ -1850,10 +1850,17 @@ func buyback_retail(npc: int, index: int) -> void:
 ## Round 826: the bag slot of the last use asked for (-1 none) -- the reply
 ## names no item, so its re-use timers are armed for what is there.
 var last_use_slot := -1
+## Round 1035: the selected monster when the slot holds a quest item, else 0
+## (World3D's): such an item may be one used on a monster.
+var quest_item_target := Callable()
 
 ## Uses one item from a bag slot (a potion). The reply carries the new HP/MP.
 func use_item(char_name: String, inventory_slot: int) -> void:
 	last_use_slot = inventory_slot
+	var monster: int = int(quest_item_target.call(inventory_slot)) if quest_item_target.is_valid() else 0
+	if monster > 0:
+		_send(UseItemNet.OP_USE_ITEM, UseItemNet.encode_use(char_name, inventory_slot, UseItemNet.OPTION_MONSTER, monster))
+		return
 	_send(UseItemNet.OP_USE_ITEM, UseItemNet.encode_use(char_name, inventory_slot))
 
 ## A reverse return scroll's use (round 778): the option the box or the map

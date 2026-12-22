@@ -104,6 +104,10 @@ func exportQuests(out string, args []string) error {
 		fmt.Fprintf(os.Stderr, "export-refdata: %d quests whose script reward differs from the reward table (gold/EXP/skill EXP; the table is paid): %s\n",
 			len(rep.RewardDiffers), strings.Join(rep.RewardDiffers, " "))
 	}
+	if len(rep.RulesFailed) > 0 {
+		fmt.Fprintf(os.Stderr, "export-refdata: %d quests' own behaviours not read from this SR_GameServer.exe (another build?): %s\n",
+			len(rep.RulesFailed), strings.Join(rep.RulesFailed, " "))
+	}
 	if len(parts) > 0 {
 		fmt.Fprintf(os.Stderr, "export-refdata: setup calls not modelled (calls): %s\n", strings.Join(parts, " "))
 	}

@@ -6830,6 +6830,22 @@ func open_cast_bar(item_id: int, fallback_ms: int, fallback_name: String = "") -
 	print("CASTBAR opened: '%s' item %d, %d ms, at %s" % [bar.caption(), item_id, bar.total_ms, str(bar.position)])
 	return bar
 
+## A quest item's bar (0x30DA, kind 1): the quest's title, over by itself.
+func open_quest_bar(quest_id: int, seconds: int) -> DelayInfoBar:
+	var t := _quest_hud()._tables()
+	var bar := open_cast_bar(0, seconds * 1000, t.title_of(quest_id) if t != null else "")
+	if bar.cancel_button() != null:
+		bar.cancel_button().visible = false # OURS: its use cannot be called off
+	get_tree().create_timer(float(seconds)).timeout.connect(func() -> void:
+		if is_instance_valid(bar) and cast_bar() == bar:
+			close_cast_bar())
+	return bar
+
+## Whether a bag slot holds a quest's item.
+func is_quest_item_slot(slot: int) -> bool:
+	var id := _bag_item_id_at_slot(slot)
+	return id > 0 and item_code_for_id(id).begins_with("ITEM_QNO_")
+
 ## The bar up, or null.
 func cast_bar() -> DelayInfoBar:
 	if _cast_bar != null and is_instance_valid(_cast_bar) and not _cast_bar.is_queued_for_deletion():

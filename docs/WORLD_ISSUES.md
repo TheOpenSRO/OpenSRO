@@ -7502,6 +7502,10 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
 - By the user's decision the level limit is 80 and up, and the hour stays Mondays 15:30 (`-roc-times`).
 - The key's quest could not be finished as read. It now counts kills for the party.
 - A link's item rules (types 4 and 5) look in the bag. They refused everyone.
+- [x] Quests with behaviours of their own: places, captures, traps, time limits, jobs (round 1035).
+      598 of 696 quests can be completed (554 before). Done live on a private server: a capture and a
+      trap brought to the witch, water drawn at its place, a turn-over quest. OPEN: 20 instance quests,
+      the temple reputation, the talisman quests (docs/protocol/quests.md, section 7a).
 - [x] Roc's arrival scene, 42 seconds of camera and sound (round 1034).
 
 ## One-thousand-and-thirty-second round — field monsters on raised floors

@@ -2926,7 +2926,9 @@ func main() {
 				"quests", len(hidden), "codes", strings.Join(hidden, " "))
 		}
 		session.InstallQuests(cat, session.QuestDeps{Store: quests, Chars: chars, Inv: inv, Items: items,
-			Skills: skills, Hub: hub, Parties: parties, MP: manaTracker, Logger: logger})
+			Skills: skills, Hub: hub, Parties: parties, MP: manaTracker, Logger: logger,
+			Monsters: monsters, Specs: questSpecs(speciesTable, speciesSkills)})
+		go session.RunQuestRules(ctx)
 		cv := cat.Coverage()
 		logger.Info("quest catalogue loaded: NPCs offer their quests", "dir", *questsDir, "quests", cv.Total,
 			"playable", cv.Playable, "scripted", cv.Script, "compiled_not_extracted", cv.Compiled, "questdata_only", cv.None)

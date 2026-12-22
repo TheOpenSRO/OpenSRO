@@ -2186,11 +2186,11 @@ NPCs offer their real quests (talk page, accept, kill/gather/deliver/talk, rewar
 skill EXP/SP/items, give up), from a catalogue exported from the operator's own data
 (`docs/protocol/quests.md`). The server reads it from the directory `-quests-dir` (env
 `OPENSRO_QUESTS_DIR`) names: `quests.csv`, `quest_missions.csv`, `quest_menus.csv`,
-`quest_reward_items.csv`, written by `export-refdata -mode quests`. **Game data: never in this repo.**
+`quest_reward_items.csv`, `quest_rules.csv`, written by `export-refdata -mode quests`. **Game data: never in this repo.**
 
 - **Unset** (the default): the boot log warns `no quest catalogue (-quests-dir / OPENSRO_QUESTS_DIR): no
   quest is offered`; NPCs keep their static talk stand-in, kills credit nothing.
-- **Set**: `quest catalogue loaded: NPCs offer their quests ... quests=696 playable=618 scripted=529
+- **Set**: `quest catalogue loaded: NPCs offer their quests ... quests=696 playable=651 scripted=529
   compiled_not_extracted=154 questdata_only=13` (the user's data, MEASURED; `compiled_not_extracted` counts
   the compiled quests, 149 of which the decompilation filled). A directory that does not load is fatal.
 - **The schema** grows one table, `character_quest_state` (character, quest, status, mission counts,
@@ -2214,7 +2214,7 @@ ssh root@192.168.10.78 'set -e; mkdir -p /var/tmp/questexport && cd /var/tmp/que
     $SRV/Script/VIETNAM/define.sct $SRV/Script/VIETNAM/QuestList.sct $SRV/Script/VIETNAM/Quest.sct $SRV/SR_GameServer.exe
   rm -f questdata.txt refqusetreward.txt refquestrewarditems.txt'
 # prints: wrote 696 quests to quests: 529 scripted, 154 compiled (149 read from the decompilation),
-#         13 questdata-only; 618 playable, 564 of them reachable ...
+#         13 questdata-only; 665 playable, 622 of them reachable ...
 ```
 `-decomp-dir` is optional: without it the 154 compiled quests (half of Europe's Constantinople and
 East Europe chains among them) are catalogued but not offered (`playable=520`).
@@ -2235,6 +2235,11 @@ To undo: remove the variable and `docker compose up -d`; the table stays, unread
 **Round 819** adds two columns to `quests.csv` (`DivideType`, `DifferentString`: party-only quests
 and the after-one-clear text). A catalogue exported before still loads, without them; re-run the
 export above and stage it again to have them.
+
+**Round 1035** adds eight columns to `quests.csv` (time limits, job, day and night), four to
+`quest_missions.csv` and a fifth file, `quest_rules.csv` (the quests' own behaviours, read from the
+`SR_GameServer.exe` given to the export). A catalogue exported before still loads, and offers the quests
+it did. `character_quest_state` gains `seconds_left`, `held` and `supplied_day` at boot (additive).
 
 ## Alchemy (round 768)
 

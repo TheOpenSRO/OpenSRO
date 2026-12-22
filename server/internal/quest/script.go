@@ -163,6 +163,48 @@ func Apply(q *Quest, calls []Call) {
 			q.RequiresAny = append(q.RequiresAny, a.strs(n)...)
 		case "LuaSetMissionCompleteNum":
 			q.CompleteNum = a.int()
+		case "LuaSetJobTypeStartCondition": // 0x869e00: n, job, whether it must be that job (round 1035)
+			a.int()
+			q.JobType = a.int()
+		case "LuaSetLimitTimeStartCondition": // 0x869d70: minutes
+			q.ConditionMask |= QSCTime
+			q.LimitMinutes = a.int()
+		case "LuaSetDayOrNight": // 0x86b620
+			q.When = a.int()
+		case "LuaStartDayLimit": // 0x86b670
+			q.PeriodLimit = a.int()
+		case "LuaSetHwanLevel":
+			q.HwanLevel = a.int()
+		case "LuaSetDisableQuest":
+			q.Disabled = a.int() != 0
+		case "LuaSetKillPlayerMissionData": // Q, i, type, text, n x NPC, count, n x flag, region, level, n x job
+			a.next()
+			m := mission(missions, a.int())
+			m.Type = a.int()
+			m.Text = a.str()
+			if npcs := a.strs(a.int()); len(npcs) > 0 {
+				m.NPC = npcs[0]
+			}
+			m.Count = a.int()
+			for n := a.int(); n > 0 && !a.bad; n-- {
+				a.int() // kill causes 1, 8, 16 (OPEN)
+			}
+			k := &PlayerKill{Region: uint16(a.int()), Level: a.int()}
+			for n := a.int(); n > 0 && !a.bad; n-- {
+				k.Jobs = append(k.Jobs, a.int())
+			}
+			m.MonsterClass = -1
+			if !a.bad {
+				m.Kill = k
+			}
+		case "LuaSetTalismanMissionData": // Q, i, type, text, NPC, theme, 1
+			a.next()
+			m := mission(missions, a.int())
+			m.Type = a.int()
+			m.Text = a.str()
+			m.NPC = a.str()
+			m.Theme = a.str()
+			m.MonsterClass = -1
 		case "LuaSetDivideType": // 0x86bb20: byte +0x826
 			q.DivideType = a.int()
 		case "LuaSetRealTime": // 0x86ba00: +0x848 |= 0x100000, no argument
@@ -197,7 +239,7 @@ func Apply(q *Quest, calls []Call) {
 			a.int()           // +0x1f28
 			a.int()           // +0x2738
 			m.MonsterClass = -1
-		case "LuaSetCollectionItemMissionData": // 0x86bf20
+		case "LuaSetCollectionItemMissionData", "LuaSetCollectionItemMissionData_EX": // 0x86bf20; _EX: seven more after the pairs
 			a.next()
 			m := mission(missions, a.int())
 			m.Type = a.int()
@@ -210,6 +252,9 @@ func Apply(q *Quest, calls []Call) {
 			for i := 0; i < n && !a.bad; i++ {
 				m.Targets = append(m.Targets, a.str())
 				m.Rates = append(m.Rates, a.num())
+			}
+			if m.Text == "0" {
+				m.Text = "" // _EX's second way: the first one's line serves both
 			}
 			m.MonsterClass = -1
 		case "LuaSetDeliverMissionData": // 0x86ab00

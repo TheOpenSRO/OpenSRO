@@ -246,6 +246,7 @@ var knownOpcodes = map[uint16]string{
 	0x30D5: "quest",
 	0x30D6: "quest",
 	0x30D7: "quest",
+	0x30DA: "quest",
 	0x30DF: "item",
 	0x30E0: "economy",
 	0x30E6: "economy",

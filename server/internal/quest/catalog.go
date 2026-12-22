@@ -104,7 +104,48 @@ type Mission struct {
 	Deliver []ItemCount
 	// Talk are the SN_TALK_* lines shown at the mission's NPC.
 	Talk []string
+	// Aux is a mission the client is not shown and the quest does not wait
+	// for (round 1035): a gather that only drops what the quest's Rule uses
+	// (its +0x249 is 0, READ), or the items an NPC hands over at the start.
+	Aux bool
+	// Kill is a MissionKillPlayer's test (LuaSetKillPlayerMissionData).
+	Kill *PlayerKill
+	// Theme is a MissionTalisman's collection book (its THEME_* code).
+	Theme string
+	// Quest is a MissionDifferentQuest's quest code.
+	Quest string
 }
+
+// PlayerKill is what a victim must be (s:0x91c130, READ round 1035): at
+// least Level, of a job in Jobs, and killed in Region.
+type PlayerKill struct {
+	Region uint16
+	Level  int
+	Jobs   []int
+}
+
+// Counts reports whether a victim of level and job, fallen in region, is one.
+func (k *PlayerKill) Counts(region uint16, level, job int) bool {
+	if k == nil || region != k.Region || level < k.Level {
+		return false
+	}
+	for _, j := range k.Jobs {
+		if j == job {
+			return true
+		}
+	}
+	return false
+}
+
+// Which day period a quest is offered in (LuaSetDayOrNight).
+const (
+	AnyTime   = 0
+	DayOnly   = 1 // the game hours 4 to 19
+	NightOnly = 2 // the rest
+)
+
+// IsDay reports whether the game hour is a day hour (s:0x9262a0).
+func IsDay(hour int) bool { return hour >= 4 && hour <= 19 }
 
 // ItemCount is an item code and a count.
 type ItemCount struct {
@@ -168,6 +209,26 @@ type Quest struct {
 	// RequiresAny needs one of them (LuaInsertDependancyQuestsOneClear).
 	Requires    []string
 	RequiresAny []string
+	// UnderWay must all be under way (the start test's list at +0x430), and
+	// NotDone never completed (+0x440); READ s:0x9262a0, round 1035.
+	UnderWay []string
+	NotDone  []string
+	// JobType is the job state the start needs, 0 for none
+	// (LuaSetJobTypeStartCondition).
+	JobType int
+	// LimitMinutes is how long the quest may take, 0 for any
+	// (LuaSetLimitTimeStartCondition; its minute tick s:0x9219a0).
+	LimitMinutes int
+	// When is DayOnly, NightOnly or AnyTime; PeriodLimit how many players
+	// may take the quest in one such period (LuaStartDayLimit), 0 for any.
+	When        int
+	PeriodLimit int
+	// HwanLevel is the title the reward gives (LuaSetHwanLevel), 0 for none.
+	HwanLevel int
+	// Disabled is LuaSetDisableQuest(1): never offered.
+	Disabled bool
+	// Rule is the quest's own behaviour (rules.go), nil for most.
+	Rule *Rule
 	// AchievementLimit is how many times the quest can be completed
 	// (LuaSetAchievementLimit, +0x825). 0: no limit (INFERRED from the
 	// builder's memset to 0 and the quests that omit it, e.g. grind quests).
@@ -199,20 +260,43 @@ type Quest struct {
 // Playable reports whether OpenSRO can run the quest end to end: a scripted
 // quest with a start NPC, every mission of a modelled type.
 func (q *Quest) Playable() bool {
-	if (q.Source != SourceScript && q.Source != SourceCompiled) || len(q.StartNPCs) == 0 || len(q.Missions) == 0 {
+	talk := q.Rule != nil && (q.Rule.Kind == RuleTalk || q.Rule.Kind == RuleDrinks)
+	if (q.Source != SourceScript && q.Source != SourceCompiled) || len(q.StartNPCs) == 0 || len(q.Missions) == 0 && !talk {
 		return false
 	}
-	if len(q.NoSpawn) > 0 {
+	if len(q.NoSpawn) > 0 || q.Disabled {
 		return false
 	}
+	shown := 0
 	for _, m := range q.Missions {
+		if !m.Aux {
+			shown++
+		}
 		switch m.Type {
 		case MissionKillMonster, MissionGatherFromMonster, MissionDeliverItem, MissionDialog:
+		case MissionKillPlayer:
+			if m.Kill == nil {
+				return false
+			}
+		case MissionTalisman:
+			// A full collection book; OpenSRO keeps none, so it could not
+			// be finished.
+			return false
+		case MissionDifferentQuest:
+			if m.Quest == "" {
+				return false
+			}
+		case MissionGatherFromNPC, MissionChangeItem, MissionCatchMonster, MissionTimeCheck:
+			// These four are done by the quest's own behaviour; one the
+			// player is not shown is not asked for.
+			if q.Rule == nil && !m.Aux {
+				return false
+			}
 		default:
 			return false
 		}
 	}
-	return true
+	return shown > 0 || talk
 }
 
 // CompleteNPC is the NPC that pays the reward: the script's complete NPC, or
@@ -244,14 +328,19 @@ type Catalog struct {
 	// ByNPC lists the quests each NPC is involved in (start, complete,
 	// mission or quest NPC), by id.
 	ByNPC map[string][]int64
+	// ByUse lists the quests whose Rule uses an item, by its code.
+	ByUse map[string][]*Quest
 }
 
 // NewCatalog indexes quests.
 func NewCatalog(quests []*Quest) *Catalog {
-	c := &Catalog{ByID: map[int64]*Quest{}, ByCode: map[string]*Quest{}, ByNPC: map[string][]int64{}}
+	c := &Catalog{ByID: map[int64]*Quest{}, ByCode: map[string]*Quest{}, ByNPC: map[string][]int64{}, ByUse: map[string][]*Quest{}}
 	for _, q := range quests {
 		c.ByID[q.ID] = q
 		c.ByCode[q.Code] = q
+		if q.Rule != nil && q.Rule.Use != "" {
+			c.ByUse[q.Rule.Use] = append(c.ByUse[q.Rule.Use], q)
+		}
 		seen := map[string]bool{}
 		for _, list := range [][]string{q.StartNPCs, q.CompleteNPCs, q.MissionNPCs, q.QuestNPCs} {
 			for _, n := range list {
@@ -260,6 +349,10 @@ func NewCatalog(quests []*Quest) *Catalog {
 					c.ByNPC[n] = append(c.ByNPC[n], q.ID)
 				}
 			}
+		}
+		if q.Rule != nil && q.Rule.SupplyNPC != "" && !seen[q.Rule.SupplyNPC] {
+			seen[q.Rule.SupplyNPC] = true
+			c.ByNPC[q.Rule.SupplyNPC] = append(c.ByNPC[q.Rule.SupplyNPC], q.ID)
 		}
 		for _, m := range q.Missions {
 			if m.NPC != "" && !seen[m.NPC] {
@@ -295,28 +388,29 @@ func (c *Catalog) Reachable(q *Quest) bool {
 	return c.reachable(q, map[int64]bool{})
 }
 
+// reachable keeps each quest's answer in seen; one still being asked about
+// (a ring of prerequisites) is not reachable.
 func (c *Catalog) reachable(q *Quest, seen map[int64]bool) bool {
 	if q == nil || !q.Playable() {
 		return false
 	}
-	if seen[q.ID] {
-		return true
+	if ok, asked := seen[q.ID]; asked {
+		return ok
 	}
-	seen[q.ID] = true
-	for _, code := range q.Requires {
-		if !c.reachable(c.ByCode[code], seen) {
-			return false
-		}
-	}
-	if len(q.RequiresAny) > 0 {
-		for _, code := range q.RequiresAny {
-			if c.reachable(c.ByCode[code], seen) {
-				return true
+	seen[q.ID] = false
+	for _, list := range [][]string{q.Requires, q.UnderWay} {
+		for _, code := range list {
+			if !c.reachable(c.ByCode[code], seen) {
+				return false
 			}
 		}
-		return false
 	}
-	return true
+	ok := len(q.RequiresAny) == 0
+	for _, code := range q.RequiresAny {
+		ok = ok || c.reachable(c.ByCode[code], seen)
+	}
+	seen[q.ID] = ok
+	return ok
 }
 
 // Coverage measures c.
@@ -379,6 +473,9 @@ func (c *Catalog) HideUnspawnedQuestMonsters(spawns func(code string) bool) []st
 					all = false
 					break
 				}
+			}
+			if all && q.Rule != nil && q.Rule.Kind == RuleSummon && len(q.Rule.Targets) > 0 && hasString(m.Targets, q.Rule.Targets[0]) {
+				continue // the quest's own item calls it (round 1035)
 			}
 			if all {
 				q.NoSpawn = append(q.NoSpawn, m.Targets...)

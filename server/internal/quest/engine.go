@@ -24,6 +24,13 @@ type Player struct {
 	Level int
 	// Race is COUNTRY_CHINA 0 or COUNTRY_EUROPE 1 (define.sct).
 	Race int
+	// Job is the character's job state (jobs.Kind; 0 out of a suit).
+	Job int
+	// Day is whether the game's clock is at a day hour.
+	Day bool
+	// PeriodTaken reports how many players took a quest in this day or
+	// night (a quest with a PeriodLimit); nil: none.
+	PeriodTaken func(questID int64) int
 }
 
 // Log is one character's quest log, keyed by quest id.
@@ -45,6 +52,12 @@ func (l Log) Active(id int64) bool {
 	return s != nil && (s.Status == StatusAchieving || s.Status == StatusAchievedButNotPaid)
 }
 
+// Achieving reports whether q is under way and its missions not done.
+func (l Log) Achieving(id int64) bool {
+	s := l[id]
+	return s != nil && s.Status == StatusAchieving
+}
+
 // Done reports whether q was ever completed.
 func (l Log) Done(id int64) bool {
 	s := l[id]
@@ -64,10 +77,13 @@ const (
 	RefuseActive
 	RefuseLimit
 	RefuseNotHere
+	RefuseJob
+	RefuseTime
+	RefuseElsewhere
 )
 
 func (r Refusal) String() string {
-	return [...]string{"ok", "unknown quest", "not playable", "level too low", "wrong race", "prerequisite missing", "already in progress", "achievement limit reached", "not offered here"}[r]
+	return [...]string{"ok", "unknown quest", "not playable", "level too low", "wrong race", "prerequisite missing", "already in progress", "achievement limit reached", "not offered here", "wrong job", "not at this time", "ruled out by another quest"}[r]
 }
 
 // CanStart says whether p may take q from npc ("" skips the NPC test).
@@ -101,6 +117,26 @@ func (c *Catalog) CanStart(p Player, l Log, q *Quest, npc string) Refusal {
 			return RefusePrerequisite
 		}
 	}
+	for _, code := range q.UnderWay {
+		dep := c.ByCode[code]
+		if dep == nil || !l.Achieving(dep.ID) {
+			return RefusePrerequisite
+		}
+	}
+	for _, code := range q.NotDone {
+		if dep := c.ByCode[code]; dep != nil && l.Done(dep.ID) {
+			return RefuseElsewhere
+		}
+	}
+	if q.JobType != 0 && p.Job != q.JobType {
+		return RefuseJob
+	}
+	if q.When == DayOnly && !p.Day || q.When == NightOnly && p.Day {
+		return RefuseTime
+	}
+	if q.PeriodLimit > 0 && p.PeriodTaken != nil && p.PeriodTaken(q.ID) >= q.PeriodLimit {
+		return RefuseTime
+	}
 	if len(q.RequiresAny) > 0 {
 		any := false
 		for _, code := range q.RequiresAny {
@@ -132,9 +168,17 @@ func (c *Catalog) Offers(p Player, l Log, npc string) []*Quest {
 func (c *Catalog) AtNPC(l Log, npc string) []*Quest {
 	var out []*Quest
 	for _, id := range c.ByNPC[npc] {
-		if l.Active(id) {
-			out = append(out, c.ByID[id])
+		if !l.Active(id) {
+			continue
 		}
+		q := c.ByID[id]
+		if r := q.Rule; r != nil && r.SupplyNPC == npc {
+			// Only there for more of its item, once that is on offer.
+			if dep := c.ByCode[r.SupplyAfter]; !l.Achieving(id) || dep == nil || !l.Done(dep.ID) {
+				continue
+			}
+		}
+		out = append(out, q)
 	}
 	return out
 }
@@ -145,14 +189,24 @@ func Start(l Log, q *Quest) (*State, []ItemCount) {
 	prev := l[q.ID]
 	s := &State{QuestID: q.ID, Status: StatusAchieving, Counts: make([]int, len(q.Missions))}
 	if prev != nil {
-		s.Achieved = prev.Achieved
+		s.Achieved, s.Supplied = prev.Achieved, prev.Supplied
 	}
+	s.Left = 60 * q.LimitMinutes
 	l[q.ID] = s
 	var give []ItemCount
 	for _, m := range q.Missions {
 		if m.Type == MissionDeliverItem {
 			give = append(give, m.Deliver...)
 		}
+		if m.Type == MissionGatherFromNPC && m.Item != "" && (q.Rule == nil || q.Rule.Supply == 0) {
+			give = append(give, ItemCount{Code: m.Item, Count: m.Count})
+		}
+	}
+	if r := q.Rule; r != nil && r.Kind == RuleUnique {
+		give = append(give, ItemCount{Code: r.From, Count: 1})
+	}
+	if r := q.Rule; r != nil && r.Supply > 0 && r.SupplyNPC == "" {
+		give = append(give, ItemCount{Code: r.Use, Count: r.Supply})
 	}
 	return s, give
 }
@@ -161,7 +215,7 @@ func Start(l Log, q *Quest) (*State, []ItemCount) {
 // dialogue.
 func Required(m Mission) int {
 	switch m.Type {
-	case MissionDeliverItem, MissionDialog:
+	case MissionDeliverItem, MissionDialog, MissionCatchMonster, MissionTimeCheck, MissionTalisman, MissionDifferentQuest:
 		return 1
 	}
 	if m.Count <= 0 {
@@ -173,8 +227,12 @@ func Required(m Mission) int {
 // MissionsDone reports whether s has finished q's missions: every one, or
 // CompleteNum of them when the script sets one.
 func MissionsDone(q *Quest, s *State) bool {
-	done := 0
+	done, all := 0, 0
 	for i, m := range q.Missions {
+		if m.Aux {
+			continue
+		}
+		all++
 		if i < len(s.Counts) && s.Counts[i] >= Required(m) {
 			done++
 		}
@@ -182,7 +240,10 @@ func MissionsDone(q *Quest, s *State) bool {
 	if q.CompleteNum > 0 {
 		return done >= q.CompleteNum
 	}
-	return done == len(q.Missions)
+	if q.Rule != nil && q.Rule.Kind == RuleWait {
+		return done > 0 // the feathers, or the wait
+	}
+	return done == all
 }
 
 // Progress is one mission's count changing.
@@ -196,6 +257,22 @@ type Progress struct {
 	Finished bool
 }
 
+// StepType advances q's first open mission of type t by one, for the quest's
+// own behaviour (an item made, a captive brought, a wait over).
+func StepType(l Log, q *Quest, t int) (Progress, bool) {
+	s := l[q.ID]
+	if s == nil || s.Status != StatusAchieving {
+		return Progress{}, false
+	}
+	for i, m := range q.Missions {
+		if m.Type != t || m.Aux || i < len(s.Counts) && s.Counts[i] >= Required(m) {
+			continue
+		}
+		return step(q, s, i, ""), true
+	}
+	return Progress{}, false
+}
+
 func step(q *Quest, s *State, i int, item string) Progress {
 	for len(s.Counts) < len(q.Missions) {
 		s.Counts = append(s.Counts, 0)
@@ -204,6 +281,7 @@ func step(q *Quest, s *State, i int, item string) Progress {
 	p := Progress{Quest: q, Mission: i, Count: s.Counts[i], Item: item}
 	if s.Status == StatusAchieving && MissionsDone(q, s) {
 		s.Status = StatusAchievedButNotPaid
+		s.Left = 0 // its clocks stop with it
 		p.Finished = true
 	}
 	return p
@@ -236,7 +314,7 @@ func (c *Catalog) KillCredits(l Log, code string, roll func(rate float64) bool) 
 			continue
 		}
 		for i, m := range q.Missions {
-			if i < len(s.Counts) && s.Counts[i] >= Required(m) {
+			if !m.Aux && i < len(s.Counts) && s.Counts[i] >= Required(m) {
 				continue
 			}
 			switch m.Type {
@@ -291,6 +369,9 @@ func (c *Catalog) OnTalk(l Log, npc string, has func(code string) int) (out []Pr
 			}
 			switch m.Type {
 			case MissionDeliverItem:
+				if m.Aux {
+					continue
+				}
 				if !strings.EqualFold(m.NPC, npc) {
 					continue
 				}
@@ -309,6 +390,10 @@ func (c *Catalog) OnTalk(l Log, npc string, has func(code string) int) (out []Pr
 				// (TREASURE_1: started at the smith, achieved at the
 				// warehouse, whose ACHIEVED line is the mission's talk).
 				if strings.EqualFold(q.CompleteNPC(), npc) {
+					out = append(out, step(q, s, i, ""))
+				}
+			case MissionDifferentQuest:
+				if dep := c.ByCode[m.Quest]; dep != nil && l.Done(dep.ID) && strings.EqualFold(q.CompleteNPC(), npc) {
 					out = append(out, step(q, s, i, ""))
 				}
 			}
@@ -331,13 +416,35 @@ func Claim(l Log, q *Quest, npc string) (bool, []ItemCount) {
 	}
 	s.Status = StatusAchieved
 	s.Achieved++
+	s.Left, s.Held = 0, 0
 	var take []ItemCount
 	for _, m := range q.Missions {
 		if m.Type == MissionGatherFromMonster && m.Item != "" {
 			take = append(take, ItemCount{Code: m.Item, Count: Required(m)})
 		}
 	}
-	return true, take
+	return true, append(take, ruleItems(q)...)
+}
+
+// ruleItems are all the items of q's own behaviour, taken back with it --
+// but for a good a lesser roll left, which is the player's to sell (the
+// talk of QNO_WC_WAREHOUSE_W_2 says so).
+func ruleItems(q *Quest) []ItemCount {
+	r := q.Rule
+	if r == nil {
+		return nil
+	}
+	var out []ItemCount
+	junk := r.Junk
+	if r.Kind == RuleRoll {
+		junk = ""
+	}
+	for _, code := range []string{r.Use, r.From, r.Give, junk} {
+		if code != "" {
+			out = append(out, ItemCount{Code: code, Count: -1})
+		}
+	}
+	return out
 }
 
 // Abandon drops q from l: an achieved quest keeps its count, an open one is
@@ -350,6 +457,7 @@ func Abandon(l Log, q *Quest) []ItemCount {
 	if s.Achieved > 0 {
 		s.Status = StatusAchieved
 		s.Counts = nil
+		s.Left, s.Held = 0, 0
 	} else {
 		delete(l, q.ID)
 	}
@@ -366,5 +474,5 @@ func Abandon(l Log, q *Quest) []ItemCount {
 			}
 		}
 	}
-	return take
+	return append(take, ruleItems(q)...)
 }

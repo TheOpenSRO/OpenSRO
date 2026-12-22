@@ -81,6 +81,12 @@ const OPTION_SKIN_CHANGE := 0xFC
 ## Scroll's use, the title after the option as u16 length + UTF-8.
 const OPTION_CUSTOM_TITLE := 0xC7
 
+## Round 1035 (OURS, the server's UseOptionMonster): a quest item's use with
+## the selected monster's id. Retail's server keeps the selection itself.
+const OPTION_MONSTER := 0xC8
+## The server's refusal of a quest item's use; its reason came as a notice.
+const QUEST_REFUSED := "the quest item was not used"
+
 ## Whether TypeIDs are an item the client sends with the current COS's uid
 ## (round 805; SendItem_HandleUseItem 0x796660, READ): a COS HP potion 3/3/1/4,
 ## /5, /7, the HGP potion 3/3/1/9 and the pet cure 3/3/2/7 set local_160, which
@@ -114,7 +120,7 @@ static func encode_use(character_name: String, inventory_slot: int, option: int 
 	out.append_array(tail)
 	if option != 0:
 		out.append(option & 0xff)
-		if option == OPTION_MAP or option == OPTION_COS_TARGET or option == OPTION_PARTY or option == OPTION_SAVED:
+		if option == OPTION_MAP or option == OPTION_COS_TARGET or option == OPTION_PARTY or option == OPTION_SAVED or option == OPTION_MONSTER:
 			var id := PackedByteArray()
 			id.resize(4)
 			id.encode_u32(0, target)

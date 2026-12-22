@@ -43,6 +43,15 @@ type State struct {
 	// Achieved is how many times the quest was completed
 	// (_CharQuest.AchievementCount).
 	Achieved int
+	// Left is the seconds left of what runs on the quest: its time limit, a
+	// captive's hold, a wait; 0 for nothing (round 1035).
+	Left int
+	// Held is 1 while a captive is held, and 1 for a RuleWait quest taken
+	// the waiting way.
+	Held int
+	// Supplied is the day (days since 1970, UTC) the NPC last gave the
+	// rule's item again.
+	Supplied int64
 }
 
 // Clone copies s.

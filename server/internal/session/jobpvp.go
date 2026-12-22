@@ -559,6 +559,7 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 		} else {
 			if job {
 				jobKillCredit(ctx, d, attacker, t.owner, true)
+				questOnPlayerKill(ctx, attacker, t.owner, jobStateNow(ctx, t.char))
 			}
 			if war {
 				guildWarKill(ctx, attacker, t.owner, t.owner.Level, false)

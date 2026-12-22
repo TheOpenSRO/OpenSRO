@@ -18,6 +18,8 @@ signal mission_progress(quest_id: int, mission: QuestNet.Mission)
 signal talk_page(page: QuestNet.TalkPage)
 ## A quest notice (0x30EC): the key of the text to show.
 signal event_message(key: String)
+## A quest item's use began: the quest and its seconds (0x30DA).
+signal use_bar(quest_id: int, seconds: int)
 signal reward_window(quest_id: int, text: String)
 signal reward_result(ok: bool, error: int)
 signal abandon_result(ok: bool, quest_id: int, error: int)
@@ -151,6 +153,10 @@ func handle(data: PackedByteArray, op: int) -> void:
 			var key := QuestNet.decode_event_message(data)
 			if key != "":
 				event_message.emit(key)
+		QuestNet.OP_USE_BAR:
+			var bar := QuestNet.decode_use_bar(data)
+			if not bar.is_empty():
+				use_bar.emit(int(bar[0]), int(bar[1]))
 
 func _put(id: int, v: QuestNet.View) -> void:
 	if not active.has(id):

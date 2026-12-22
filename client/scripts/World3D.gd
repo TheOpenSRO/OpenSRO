@@ -2340,6 +2340,11 @@ func _ready() -> void:
 	# 0x30EC's notice shows in the quest info band.
 	NetClient.quest.reward_window.connect(func(_id: int, _text: String) -> void: hide_npc_talk_silently())
 	NetClient.quest.event_message.connect(_on_quest_event_message)
+	NetClient.quest.use_bar.connect(func(quest_id: int, seconds: int) -> void:
+		if _hud_panels != null:
+			_hud_panels.open_quest_bar(quest_id, seconds))
+	NetClient.quest_item_target = func(slot: int) -> int:
+		return _last_attack_target if _hud_panels != null and _hud_panels.is_quest_item_slot(slot) else 0
 	NetClient.quest.marks_changed.connect(_apply_quest_marks)
 	NetClient.learn_skill_result.connect(_on_learn_skill_result)
 	NetClient.learn_skill_done.connect(_on_skill_learned_for_hotbar)
@@ -43025,6 +43030,8 @@ func _on_use_item_result(result) -> void:
 	if result.error != "":
 		# Logged, so a tester's log shows every refusal (composite review).
 		print("World3D: use item refused: %s (code 0x%x)" % [result.error, result.code])
+		if result.error == UseItemNet.QUEST_REFUSED:
+			return
 		_skin_sent = []
 		# A refusal with an engine code (round 778: the scrolls') is the
 		# archive's own category-1 message (ErrorText.scroll_line).

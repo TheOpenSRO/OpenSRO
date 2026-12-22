@@ -12,6 +12,23 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
+// questSpecs answers what a quest's called monster is (round 1035,
+// session/questrules.go), by its code; nil without a species table.
+func questSpecs(table *species.Table, lookup species.SkillLookup) func(string) *combat.MinionSpec {
+	if table == nil {
+		return nil
+	}
+	return func(code string) *combat.MinionSpec {
+		row, ok := table.ByCode(code)
+		if !ok {
+			return nil
+		}
+		spec, _ := specFromRow(monsterSpec{}, row, lookup)
+		d := hatchDataOf(spec)
+		return &combat.MinionSpec{Species: d.species, MaxHP: d.maxHP, Defense: d.defense, Attack: d.attack, Gold: d.gold}
+	}
+}
+
 // waveTacticsIDs are the _RefTactics rows the waves run under (s:0x60bfe2:
 // 2001 + k thieves, 2011 + k hunters, k 0..3).
 var waveTacticsIDs = []int64{2001, 2002, 2003, 2004, 2011, 2012, 2013, 2014}

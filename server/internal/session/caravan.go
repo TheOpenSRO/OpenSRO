@@ -340,6 +340,21 @@ func (a *monsterAI) removeIdle(id int64) bool {
 	if b := a.brains[id]; b != nil && b.machine.State() == ai.StateBattle {
 		return false
 	}
+	return a.removeLocked(id)
+}
+
+// removeNow is removeIdle for a monster in any state (a quest's capture,
+// round 1035); false when it was already gone.
+func (a *monsterAI) removeNow(id int64) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if _, ok := a.monsters.Get(id); !ok {
+		return false
+	}
+	return a.removeLocked(id)
+}
+
+func (a *monsterAI) removeLocked(id int64) bool {
 	m, ok := a.monsters.Get(id)
 	if !ok {
 		return true

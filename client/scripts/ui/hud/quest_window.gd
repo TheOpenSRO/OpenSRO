@@ -299,7 +299,7 @@ func _objective_mode(row: Control) -> void:
 ## in 0xffffffff, the content-view button's level colour, the check box
 ## unchecked), or one of its objectives in objective mode (the objective
 ## text on 16, the status on 11). Rows past the list are hidden. The time 75
-## stays hidden: no timed quest is sent (flags & 4 never set).
+## shows a timed quest's time left (round 1035).
 func refresh() -> void:
 	var list := rows()
 	var shown := display_rows()
@@ -319,6 +319,9 @@ func refresh() -> void:
 			time.visible = false
 		if str(d[0]) == "quest":
 			_quest_mode(row)
+			if time != null and v.time_limit >= 0:
+				_twodt.set_text(time, QuestNet.time_text(v.time_limit))
+				time.visible = true
 			if name_node != null:
 				var label := _twodt.set_text(name_node, row_name(quest_id, v))
 				if label != null:

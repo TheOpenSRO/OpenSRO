@@ -134,6 +134,30 @@ type View struct {
 	Status   byte
 	Missions []MissionView
 	NPCs     []uint32
+	// Timed marks a quest that can carry a time, and Left the seconds left
+	// of it, 0 for none now (round 1035).
+	Timed bool
+	Left  int
+}
+
+// packTime is flag 4's u32 (CGObjPC vslot 0x1c4, s:0x8b7c40's caller passes
+// minutes/60 and minutes%60, READ): minutes at bit 20, hours at bit 15. The
+// minute is rounded up. 0xffffffff is none.
+func packTime(seconds int) uint32 {
+	if seconds <= 0 {
+		return 0xffffffff
+	}
+	m := (seconds + 59) / 60
+	return uint32(m%60)<<20 | uint32(min(m/60, 31))<<15
+}
+
+// OpUseBar 0x30DA {u32 quest, u8 seconds}: a quest item's use begins, and
+// takes that long (s:0x4ed1f0; the client's 0x88d570). READ, round 1035.
+const OpUseBar uint16 = 0x30DA
+
+// EncodeUseBar writes 0x30DA.
+func EncodeUseBar(questID uint32, seconds byte) []byte {
+	return append(binary.LittleEndian.AppendUint32(nil, questID), seconds)
 }
 
 func putString(b []byte, s string) []byte {
@@ -142,10 +166,16 @@ func putString(b []byte, s string) []byte {
 }
 
 // EncodeBody writes a View: flags 8 (status), 0x10 (missions) and 0x40 (the
-// NPC list) are always set; 4 (a time limit) never (OURS: no timed quest is
-// modelled).
+// NPC list) are always set; 4 (the time left) on a quest that can carry one.
 func (v View) EncodeBody(b []byte) []byte {
-	b = append(b, v.Counter, v.State, 0x08|0x10|0x40)
+	flags := byte(0x08 | 0x10 | 0x40)
+	if v.Timed {
+		flags |= 4
+	}
+	b = append(b, v.Counter, v.State, flags)
+	if v.Timed {
+		b = binary.LittleEndian.AppendUint32(b, packTime(v.Left))
+	}
 	b = append(b, v.Status)
 	b = append(b, byte(len(v.Missions)))
 	for _, m := range v.Missions {

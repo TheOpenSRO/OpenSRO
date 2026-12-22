@@ -167,7 +167,7 @@ func handleCOSTerminate(ctx context.Context, sess *gateway.Session, owner int64,
 		return cosReply(sess, cos.OpCOSTermAck, cos.ErrCOSTerminateNotFound)
 	}
 	o := cosWorld.ownedOf(owner, binary.LittleEndian.Uint32(data))
-	if o == nil || cos.IsPetKind(o.kind) {
+	if o == nil || cos.WalksAsPet(o.kind) {
 		return cosReply(sess, cos.OpCOSTermAck, cos.ErrCOSTerminateNotFound)
 	}
 	// A transport's goods fall to the ground first, unowned (round 801:

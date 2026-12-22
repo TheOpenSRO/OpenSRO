@@ -78,12 +78,16 @@ type CompiledSetup struct {
 	DiffStr   bool
 	QuestNPCs []string
 	Pushed    []string // NPC pushes, in order
+	Addr      uint32   // the function's address and size, for deps
+	Size      int
 	Deps      []string
 	DepCount  int
-	Greetings map[int]string
-	Menu      map[int]string
-	Missions  []compiledMission
-	Unhandled []string
+	// The start test's other lists (readDeps), nil until read.
+	UnderWay, NotDone, AnyOf []string
+	Greetings                map[int]string
+	Menu                     map[int]string
+	Missions                 []compiledMission
+	Unhandled                []string
 }
 
 type compiledMission struct {
@@ -95,7 +99,7 @@ type compiledMission struct {
 }
 
 var (
-	reFunc     = regexp.MustCompile(`^===FUNC=== ([0-9a-f]+) C(Q[A-Z0-9_]+)::DeclareQuestContent\b`)
+	reFunc     = regexp.MustCompile(`^===FUNC=== ([0-9a-f]+) C(Q[A-Z0-9_]+)::DeclareQuestContent\b(?:.*\bsize=(\d+))?`)
 	reNextFunc = regexp.MustCompile(`^===FUNC=== `)
 	reMask     = regexp.MustCompile(`\*\(uint \*\)param_1\[0xc2\] = \*\(uint \*\)param_1\[0xc2\] \| (0x[0-9a-f]+|\d+);`)
 	reCond     = regexp.MustCompile(`\(param_1\[0xc2\] \+ (0x[0-9a-f]+|\d+)\) = (0x[0-9a-f]+|\d+);`)
@@ -138,7 +142,8 @@ func ParseDecomp(r io.Reader, dataFloat func(va uint32) (float64, bool)) map[str
 	for sc.Scan() {
 		line := sc.Text()
 		if m := reFunc.FindStringSubmatch(line); m != nil {
-			cur = &CompiledSetup{Code: m[2], Greetings: map[int]string{}, Menu: map[int]string{}}
+			addr, _ := strconv.ParseUint(m[1], 16, 32)
+			cur = &CompiledSetup{Code: m[2], Addr: uint32(addr), Size: num(m[3]), Greetings: map[int]string{}, Menu: map[int]string{}}
 			out[cur.Code] = cur
 			mis = nil
 			floatVars = map[string]float64{}
@@ -283,6 +288,26 @@ func (cm compiledMission) mission() (Mission, bool) {
 		}
 		m.Count = num(cm.fields[0x23d])
 		m.Item = str(0x241)
+		// +0x249, 1 from the constructor: 0 makes it a gather the client is
+		// not told of (round 1035).
+		if v, set := cm.fields[0x249]; set && num(v) == 0 {
+			m.Aux = true
+		}
+	case 0x26: // change an item (round 1035): +0x15 from, +0x19 count, +0x1d into
+		m.Count = max(num(cm.fields[0x19]), 1)
+		m.Item = str(0x1d)
+	case 0x71: // items from an NPC: +0x1d count, +0x45 item
+		m.NPC = str(0x15)
+		m.Count = num(cm.fields[0x1d])
+		m.Item = str(0x45)
+		m.Aux = true
+	case 0x7e: // catch a monster: +0x15 NPC, +0x1d count, +0x45 the item it takes
+		m.NPC = str(0x15)
+		m.Count = 1
+	case 0x1e: // wait
+		m.Count = 1
+	case 0x1d: // another quest: +0x19 its code
+		m.Quest = str(0x19)
 	case 0xa7: // dialog
 		m.NPC = str(0x15)
 		if s := str(0x1e); s != "" {
@@ -301,6 +326,68 @@ func (cm compiledMission) mission() (Mission, bool) {
 		return m, false
 	}
 	return m, true
+}
+
+// The start test's prerequisite lists by their offset in the quest object
+// (s:0x9262a0, READ round 1035).
+const (
+	depsDone     = 0x408 // each completed
+	depsServer   = 0x420 // completed for the server only (status 5; one quest, kept as completed)
+	depsUnderWay = 0x430 // each under way
+	depsNotDone  = 0x440 // none completed
+	depsAny      = 0x450 // one completed
+)
+
+// readDeps sorts cs.Deps into the lists the function pushes them to: after a
+// quest code's push the list's own address is taken (the decompiler drops
+// it). Without the exe every one counts as completed, as before.
+func (cs *CompiledSetup) readDeps(x *exeImage) {
+	if x == nil || cs.Size <= 0 || len(cs.Deps) == 0 {
+		return
+	}
+	code := x.at(cs.Addr, cs.Size)
+	if code == nil {
+		return
+	}
+	var done, under, not, anyOf []string
+	found := 0
+	for i := 0; i+5 <= len(code); i++ {
+		if code[i] != 0x68 {
+			continue
+		}
+		dep := x.str(binary.LittleEndian.Uint32(code[i+1:]))
+		if !hasString(cs.Deps, dep) {
+			continue
+		}
+		list := 0
+		for j := i + 5; j+4 <= len(code) && j < i+80 && list == 0; j++ {
+			switch v := int(binary.LittleEndian.Uint32(code[j:])); v {
+			case depsDone, depsServer, depsUnderWay, depsNotDone, depsAny:
+				list = v
+			}
+		}
+		switch list {
+		case depsDone, depsServer:
+			done = append(done, dep)
+		case depsUnderWay:
+			under = append(under, dep)
+		case depsNotDone:
+			not = append(not, dep)
+		case depsAny:
+			anyOf = append(anyOf, dep)
+		default:
+			continue
+		}
+		found++
+	}
+	if found != len(cs.Deps) {
+		return
+	}
+	cs.Deps, cs.UnderWay, cs.NotDone, cs.AnyOf = done, under, not, anyOf
+	if len(under) > 0 {
+		// +0x150 counts the lists' pushes together (EASTEU_3's 1 of 2).
+		cs.DepCount = 0
+	}
 }
 
 // ApplyCompiled fills q from a compiled setup.
@@ -333,6 +420,9 @@ func ApplyCompiled(q *Quest, cs *CompiledSetup) {
 		q.CompleteNPCs = []string{cs.Pushed[0]}
 		q.StartNPCs = []string{cs.Pushed[1]}
 	}
+	q.UnderWay = append([]string(nil), cs.UnderWay...)
+	q.NotDone = append([]string(nil), cs.NotDone...)
+	q.RequiresAny = append([]string(nil), cs.AnyOf...)
 	if cs.DepCount > 0 && cs.DepCount < len(cs.Deps) {
 		q.RequiresAny = append([]string(nil), cs.Deps...)
 	} else {
