@@ -3,7 +3,8 @@ class_name CosTable
 
 ## Round 795: the COS rows of characterdata -- every TypeID 1/2/3/x row, the
 ## rides (TypeID4 1), transports (2), growth and fellow pets (3), ability
-## pets (4) and guild soldiers (5) -- which the spawn reader (CosSpawnNet:
+## pets (4), guild soldiers (5) and the quests' followers (6..8, round 1038:
+## MOB_*_COS and NPC_*_COS) -- which the spawn reader (CosSpawnNet:
 ## the record's tail hangs on TypeID4), the COS windows and the bodies read.
 ## Columns (0-based, MEASURED on Media.pk2's parts, docs/protocol/
 ## characterdata.md): 1 ID, 2 CodeName, 4 OrgObjCodeName, 5 NameStrID, 6
@@ -62,7 +63,7 @@ func size() -> int:
 ## replaces an earlier one's, as the client's loader keeps the last).
 func parse(data: PackedByteArray) -> void:
 	for line in NpcTableReader._lines(data):
-		if not line.contains("\tCOS_"):
+		if not line.contains("\tCOS_") and not line.contains("_COS\t"):
 			continue
 		var cols := line.split("\t")
 		if cols.size() <= COL_MAX_HP:

@@ -13,6 +13,7 @@ type fakeQuestHost struct {
 	alive  map[int64]bool
 	living int
 	broken bool
+	there  bool
 }
 
 func (h *fakeQuestHost) add(f string, a ...any) { h.log = append(h.log, fmt.Sprintf(f, a...)) }
@@ -37,6 +38,11 @@ func (h *fakeQuestHost) Living() int           { return h.living }
 func (h *fakeQuestHost) Passed()               { h.add("passed") }
 func (h *fakeQuestHost) Gate()                 { h.add("gate") }
 func (h *fakeQuestHost) End(why string)        { h.add("end %s", why) }
+func (h *fakeQuestHost) Escort(code string)    { h.add("escort %s", code) }
+func (h *fakeQuestHost) EscortSays(k string)   { h.add("escort says %s", k) }
+func (h *fakeQuestHost) There() bool           { return h.there }
+func (h *fakeQuestHost) Failed()               { h.add("failed") }
+func (h *fakeQuestHost) Onward()               { h.add("onward") }
 
 type questRun1037 struct {
 	t *testing.T

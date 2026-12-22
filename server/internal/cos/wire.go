@@ -63,7 +63,7 @@ type SpawnRecord struct {
 	HasDest             bool
 	Running             bool
 	DestRegion          uint16
-	DestX, DestY, DestZ int16
+	DestX, DestY, DestZ int32
 	Life, Motion        byte
 	Walk, Run           float32
 	Name                string // a pet's name (TypeID4 3, 4)
@@ -87,7 +87,7 @@ func appendString(out []byte, s string) []byte {
 //
 //	u32 RefObjID                         FUN_008a6bd0
 //	u32 uid, u16 region, f32 x y z, u16 angle    FUN_009c3a70
-//	mover: u8 has-dest, u8 run flag, then u16 region + i16 x y z, or u8 0 + u16 angle
+//	mover: u8 has-dest, u8 run flag, then u16 region + i16 x y z (i32 in a dungeon), or u8 0 + u16 angle
 //	u8 life, u8 0, u8 motion, u8 0      0x9d1300
 //	f32 walk, f32 run, f32 100, u8 0 buffs
 //	u8 flags 0                           CICCos::vslot_034 (no NPC name or interactions)
@@ -109,8 +109,12 @@ func AppendSpawnRecord(out []byte, r SpawnRecord) []byte {
 	if r.HasDest {
 		out = append(out, 1, run)
 		out = binary.LittleEndian.AppendUint16(out, r.DestRegion)
-		for _, v := range [3]int16{r.DestX, r.DestY, r.DestZ} {
-			out = binary.LittleEndian.AppendUint16(out, uint16(v))
+		for _, v := range [3]int32{r.DestX, r.DestY, r.DestZ} {
+			if r.DestRegion&0x8000 != 0 { // a dungeon's (round 1038)
+				out = binary.LittleEndian.AppendUint32(out, uint32(v))
+			} else {
+				out = binary.LittleEndian.AppendUint16(out, uint16(int16(v)))
+			}
 		}
 	} else {
 		out = append(out, 0, run, 0)

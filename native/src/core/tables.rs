@@ -442,12 +442,12 @@ const COL_SPEED_WALK: usize = 46;
 const COL_SPEED_RUN: usize = 47;
 const COL_BC_RADIUS: usize = 50;
 
-/// `_find_model_path`: the first field whose stripped text ends in ".bsr" (any case), cut at its
+/// `_find_model_path`: the first field whose stripped text ends in ".bsr" or ".cpd" (any case), cut at its
 /// first ',' and stripped again; "" when none.
 fn find_model_path<'a>(cols: &[&'a str]) -> &'a str {
     for col in cols {
         let trimmed = strip(col);
-        if ends_with_lower(trimmed, ".bsr") {
+        if ends_with_lower(trimmed, ".bsr") || ends_with_lower(trimmed, ".cpd") {
             if cfg!(feature = "parity-negative") {
                 // The NEGATIVE: the whole comma list, as before round 655.
                 return trimmed;
@@ -1306,6 +1306,12 @@ mod tests {
             cols[*i] = (*v).into();
         }
         cols.join("\t")
+    }
+
+    #[test]
+    fn a_compound_is_a_model() {
+        let data = utf16(&chardata_row("2001", "MOB_CH_Y", &[(52, "Char\\China\\y.cpd")]));
+        assert_eq!(char_models(&data).unwrap().values, vec!["Char\\China\\y.cpd"]);
     }
 
     #[test]

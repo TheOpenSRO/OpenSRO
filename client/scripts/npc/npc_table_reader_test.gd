@@ -63,6 +63,11 @@ func _init() -> void:
 	_check(models.get(2015, "") == "npc\\npc\\chinasystem_bookmakergirl.bsr",
 		"model path found at a different column too (got %s)" % models.get(2015, ""))
 
+	# A character put together in its file (round 1038).
+	narrow[31] = "Char\\China\\shinmu.cpd"
+	var put_together := NpcTableReader.parse_models(("\t".join(narrow) + "\n").to_utf16_buffer())
+	_check(put_together.get(2015, "") == "Char\\China\\shinmu.cpd", "a .cpd is a model (got %s)" % put_together.get(2015, ""))
+
 	# A row with no model at all must not invent one.
 	var modelless := PackedStringArray()
 	modelless.resize(20)

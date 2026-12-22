@@ -364,6 +364,7 @@ static func instance_of(template: SkinnedBsrAssembler.AssembledCharacter) -> Ski
 	body.piece_bones = template.piece_bones
 	body.piece_distances = template.piece_distances
 	body.skinned_pieces = template.skinned_pieces
+	body.default_group = template.default_group
 	return body
 
 ## OPENSRO_QA_DUPLICATE=1 (round 786, QA): bodies by duplicate(), as before

@@ -73,6 +73,13 @@ func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV strin
 	mgr.AttachOpenWorld(hub, monsters, ground)
 	deps.Spawn = b.spawn
 	deps.SpawnActor = b.spawnActor
+	deps.NameKey = func(code string) string {
+		if b.table == nil {
+			return ""
+		}
+		row, _ := b.table.ByCode(code)
+		return row.NameKey
+	}
 	deps.PillarSummon = b.pillarSummon
 	session.SetGameWorldDeps(deps)
 	session.SetGameWorlds(mgr)

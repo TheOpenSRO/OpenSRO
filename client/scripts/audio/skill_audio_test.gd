@@ -122,6 +122,11 @@ func _initialize() -> void:
 
 	# The loaded-table API the animation sounds use.
 	sa.set_tables(skills, effects)
+	# Round 1038: a code with effect rows alone gets one id, above the skills'.
+	var only: int = sa.effect_only_id("ESKILL_T")
+	_check(only >= sa.EFFECT_ONLY and sa.effect_only_id("ESKILL_T") == only and sa.id_of("ESKILL_T") == only,
+		"an effect with no skill has an id of its own")
+	skills.erase(only)
 	var who := Node.new()
 	_check(sa.current_skill(who) == 0 and sa.context_of(who)["group"] == "-", "no current skill: '-'")
 	sa.set_current(who, 102)

@@ -16,6 +16,9 @@ func TestWorldRuleRoundTrip(t *testing.T) {
 			Stages: []WorldStage{{Monster: "M1", Says: []string{"A", "B"}, Dies: "C", Wins: "D"}, {Monster: "M2", Says: []string{"E"}, Dies: "F", Wins: "G"}}},
 		{World: "INS_U", Shape: "test", Scene: "S", Boss: "B", Add: "A", AddEvery: 60, AddAfterDeath: true, Millis: 70000,
 			BossAt: &Spot{Region: 9, X: 1.5, Y: -2, Z: 3}, AddAt: &Spot{Region: 0x8001, X: 4}},
+		{World: "INS_V", Shape: "escort", Scene: "S", SceneSecs: 81, AfterSecs: 9, Escort: "E", Hello: "H", Lines: []WorldLine{{"L1", 5}, {"L2", 10}},
+			Millis: 90000, Door: "D", Toll: "T", Auto: true, Next: "Q2", Back: "Q0", Out: &Spot{Region: 25001, X: 1, Z: 2}},
+		{World: "INS_W", Shape: "boss", Millis: 90000, Stages: []WorldStage{{Monster: "M", Says: []string{"A"}, Dies: "C", Wins: "D", World: "W1", Millis: 80000, Fight: 20}}},
 	} {
 		r := &Rule{Kind: RuleWorld, Use: "U", Give: "G", Daily: true, Texts: map[string]string{TextPage: "P"}, World: w}
 		got, err := decodeRule(RuleWorld, r.encode())
@@ -23,7 +26,7 @@ func TestWorldRuleRoundTrip(t *testing.T) {
 			t.Errorf("%+v, want %+v (%v)", got, r, err)
 		}
 	}
-	for _, bad := range []string{"stage=A|B", "bossat=1:2", "addat=1:2:x:4"} {
+	for _, bad := range []string{"stage=A|B", "bossat=1:2", "addat=1:2:x:4", "line=A"} {
 		if _, err := decodeRule(RuleWorld, bad); err == nil {
 			t.Errorf("%q decoded", bad)
 		}
@@ -33,9 +36,10 @@ func TestWorldRuleRoundTrip(t *testing.T) {
 // Every world quest names what its shape needs.
 func TestWorldRulesWhole(t *testing.T) {
 	rules := worldRules()
-	if len(rules) != 13 {
+	if len(rules) != 19 {
 		t.Fatalf("%d world quests", len(rules))
 	}
+	rules = rules[:13] // the tomb's story has its own test
 	for _, sp := range rules {
 		w := sp.world.rule
 		if w.ByItem != (len(sp.spots) > 0) || w.ByItem == (sp.rule.Text(TextPage) != "") || sp.world.millis == 0 {

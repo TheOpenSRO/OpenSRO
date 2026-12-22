@@ -126,9 +126,9 @@ quests calls the player's +0x314 with a rank, `s:0x8f89a1` (1) and `s:0x905d51` 
 | scripted (Lua) | 529 |
 | compiled, setup read | 149 of 154 |
 | questdata only (tutorials, event guide) | 13 |
-| **playable** (every mission modelled, a start NPC) | **668** |
-| **reachable** (playable and every prerequisite chain playable) | **658** |
-| of those, their monsters stand in the world or in the quest's own world (round 1037) | **657** |
+| **playable** (every mission modelled, a start NPC) | **671** |
+| **reachable** (playable and every prerequisite chain playable) | **663** |
+| of those, their monsters stand in the world or in the quest's own world | **663** |
 
 The early game: China's Jangan quests (QNO_CH_SMITH_1, CHEF_1, SOLDIER_EA1_1,
 POTION_1/2/3/4, SOLDIER_EA2_1, PRIEST_1, SHAMAN_1/2, GENARAL_BO_1/2,
@@ -253,7 +253,6 @@ when it has quest business with the character.
   `COUNT_LIMIT` when picked; OpenSRO's list leaves quests at their limit out, as before).
 - The start branch's other COUNT_LIMIT test (the condition block's +0xc and +0x10).
 - Party credit; `LuaSetAchievedPoint` (the temple's reputation).
-- The Baekryeong quests 10 and 13 to 17: scenes and escorts in instances (`INS_QNO_TQ_BAEKRYEONG_*`).
 - `QNO_EU_EASTEU_21` and `QNO_EU_IVY_3`: instance quests no character can reach in this data.
 - What a delivery hands over in return (+0x6a.. of its class) is not given.
 - The 13 questdata-only quests and 5 compiled classes absent from the dump.
@@ -326,6 +325,33 @@ OURS: where the navigation mesh knows a wall, a boss is placed on this side of i
 there is no mesh, so it comes on ground a player has walked, as near the read distance as there
 is. The question stays 30 s. A player may walk while a boss speaks. The ghost of the bell and
 the crab stay 300 s. INFERRED: OLDWOMAN_6's once a day counts at the entry.
+
+### The white viper's story (round 1038)
+
+QNO_TQ_BAEKRYOUNG_10 and 13 to 17 are six more (`quest/world.go`, `tombStory`). READ unless marked.
+
+| quest | shape | what happens |
+|---|---|---|
+| 10 | scene | From Leebaek into the tomb: 39 s with ShinMoo, then back. Leebaek hears of it, two pages, and pays |
+| 13 | scene | From Leebaek, who takes the letter: 30 s. Paid there; 14 starts by itself and its world opens at once |
+| 14 | escort | A scene of 81 s, then out of the tomb with ShinMoo. He speaks at any of four places and the quest is paid there |
+| 15 | scene | From Leebaek: 202 s. Paid there; 16 starts by itself in its world |
+| 16 | escort | To ShinMoo with WalYoung, then a scene of 200 s. The way out leads before the tomb; WalYoung pays |
+| 17 | boss | A party's, from WalYoung: ShinMoo, the black and the white viper, each in a world of its own |
+
+- **An escort** lasts 30 minutes, told at ten and five left. Two attackers come near the player 60 s after
+  the begin and every 60 s after that. Only the player has to arrive (`s:0x8e6e00`, `s:0x8ea610`): the
+  companion's death changes nothing. It walks behind its player.
+- **Lost.** When the time is up, or the quest is given up, 14 also takes back 13 and 16 takes back 15: the
+  story is played again from there. With 14 or 16 under way and no world, Leebaek or WalYoung offers that.
+- **From world to world.** 60 s after ShinMoo and after the black viper fell, the leader goes on and each
+  fellow is asked again. The fights last 20, 20 and 30 minutes. After the white viper a gate opens.
+
+MEASURED on a private server: all six played by bots from the offer to the pay, 17 by a party of two.
+
+OURS: a world stands for 30 s after its players went on, so that a fellow can still answer. With no mesh and
+no walked ground yet, an attacker comes where the player stands. OPEN: whether ShinMoo fights beside his
+player; here he does not.
 
 ## 8. The quest detail's text: CIFPML (round 845)
 

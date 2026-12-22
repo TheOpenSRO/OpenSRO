@@ -367,6 +367,26 @@ static func set_tables(skills: Dictionary, effects: Dictionary) -> void:
 	_loaded = true
 	_current.clear()
 
+## The skill whose Basic_Code is `code`; 0 when there is none.
+static func id_of(code: String) -> int:
+	warm()
+	for id in _skills:
+		if (_skills[id] as PackedStringArray)[0] == code:
+			return int(id)
+	return 0
+
+## An id for a code that has effect rows and no skill (the scenes' ESKILL_*,
+## round 1038), made at the first call. OURS: above every skill's.
+const EFFECT_ONLY := 0x40000000
+static func effect_only_id(code: String) -> int:
+	var id := id_of(code)
+	if id == 0:
+		id = EFFECT_ONLY
+		while _skills.has(id):
+			id += 1
+		_skills[id] = PackedStringArray([code, code, "0"])
+	return id
+
 static func context_for(skill_id: int) -> Dictionary:
 	warm()
 	return context_in(_skills, skill_id)

@@ -17119,6 +17119,7 @@ func _describe_fx_target(sc: SkillNet.SkillCast) -> String:
 ## caster instance id -> the running decoration: {deco, skill, code, caster,
 ## target, body, group, own, skel, loops, hits_done, on_hit, on_end, what}.
 var _decos: Dictionary = {}
+var _beside := 0
 ## The decorations' clock (ms), on scene time as SkillEffects' is.
 var _deco_clock_ms := 0.0
 
@@ -17129,6 +17130,10 @@ var _deco_clock_ms := 0.0
 func _deco_body_of(caster: Node3D) -> Dictionary:
 	if caster == null or not is_instance_valid(caster):
 		return {}
+	if _scene_stage != null:
+		var actor := _scene_stage.body_of(caster)
+		if not actor.is_empty():
+			return actor
 	if caster == player:
 		if _player_skeleton == null:
 			return {}
@@ -17192,7 +17197,9 @@ func _deco_clip_info(body: String, group: String, action_type: int) -> Dictionar
 func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, opts: Dictionary = {}) -> Dictionary:
 	if caster == null or not is_instance_valid(caster):
 		return {}
-	_end_deco(caster, "a new cast", true)
+	# Round 1038: a scene's figure casts several at once ("beside").
+	if not opts.has("beside"):
+		_end_deco(caster, "a new cast", true)
 	# The skill's Basic_Code: the caller's (the quick slot's), else the skill
 	# table's.
 	var code := String(opts.get("code", ""))
@@ -17245,7 +17252,10 @@ func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, op
 		"no_clip": bool(opts.get("no_clip", false)),
 		"loops": [], "hits_done": 0, "hits": int(opts.get("hits", 1)), "on_hit": on_hit,
 		"on_end": opts.get("on_end", Callable()), "what": what}
-	_decos[caster.get_instance_id()] = entry
+	if opts.has("beside"):
+		_beside += 1
+		entry["key"] = "beside %d" % _beside
+	_decos[entry.get("key", caster.get_instance_id())] = entry
 	if bool(entry["own"]):
 		SkillAudio.set_current(player, skill_id)
 	print("CAST ANIM: %s (skill %d, %s) -- group %s: READY %d, WAIT %d, SHOT %d (pick %d)%s" % [code, skill_id, what,
@@ -17406,6 +17416,8 @@ func _run_deco(e: Dictionary, actions: Array) -> void:
 				_deco_stop_clip(e)
 				if is_instance_valid(caster) and is_same(_decos.get(caster.get_instance_id()), e):
 					_decos.erase(caster.get_instance_id())
+				elif e.has("key"):
+					_decos.erase(e["key"])
 				var on_end: Callable = e["on_end"]
 				e["on_end"] = Callable()
 				if on_end.is_valid():
@@ -41710,6 +41722,8 @@ var _hud_quest_notice: HudNotice = null
 ## SN_TALK_COMMON_END.
 func _on_quest_event_message(key: String) -> void:
 	var text := _hud_panels.quest_text(key) if _hud_panels != null else key
+	if text == key: # an interface text (UIIT_MSG_QUEST_INS_*, round 1038)
+		text = _resolve_any_text(key, key)
 	print("QUEST NOTICE %s: %s" % [key, text])
 	if _hud_quest_notice == null and ui_control != null:
 		_hud_quest_notice = HudNotice.new()

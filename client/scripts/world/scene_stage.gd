@@ -22,6 +22,8 @@ var hides_others := false
 var _actors := {}
 ## name -> the item ids S_ObjectEquipSetIndex will put on it.
 var _outfits := {}
+## S_ObjectAniToName's clips by file.
+var _files := {}
 var _hud_was := true
 var _sight := false
 var _music := false
@@ -188,10 +190,14 @@ func dress(name: String) -> void:
 ## S_Teleport: on the walkable surface at the point (READ, the mover's
 ## placement c:0x9e0d50 resolves it; a created object stands where it is told).
 func place(name: String, region: int, at: Vector3, heading: float) -> void:
-	var pair: Array = world._grid.nav_graph_for_region(region >> 8, region & 0xFF)
+	_put(name, region, _grounded(region, at), heading)
+
+func _grounded(region: int, at: Vector3) -> Vector3:
+	# A dungeon's region has no land under it: the script's own height.
+	var pair: Array = world._grid.nav_graph_for_region(region >> 8, region & 0xFF) if region < 0x8000 else []
 	if not pair.is_empty():
 		at.y = (pair[0] as NavGraph).landing_height_at(at.x, at.z, at.y)
-	_put(name, region, at, heading)
+	return at
 
 func _put(name: String, region: int, at: Vector3, heading: float) -> void:
 	var a: Dictionary = _actors.get(name, {})
@@ -200,26 +206,207 @@ func _put(name: String, region: int, at: Vector3, heading: float) -> void:
 	var h: Node3D = a["holder"]
 	h.global_position = _to_world(at, region)
 	h.rotation = Vector3(0.0, RemoteFacing.yaw_of(heading, float(a["front"])), 0.0)
+	a.erase("to")
+	a.erase("yaw")
 
 func show(name: String, shown: bool) -> void:
 	var a: Dictionary = _actors.get(name, {})
 	if not a.is_empty():
 		(a["holder"] as Node3D).visible = shown
 
-## The action words' types (*ANI_EMOTION01 is 50, READ).
-const ACTIONS := {"*ANI_EMOTION01": 50}
+## The action words' types (READ, c:0x9e4d20).
+const ACTIONS := {"*ANI_EMOTION01": 50, "*ANI_EMOTION06": 55, "*ANI_ATTREADY": BsrReader.AnimationEntry.TYPE_STAND_BATTLE,
+	"*ANI_ATTACK1": BsrReader.AnimationEntry.TYPE_ATTACK, "*ANI_DIE1": BsrReader.AnimationEntry.TYPE_DIE,
+	"*ANI_DIE1_RM": BsrReader.AnimationEntry.TYPE_DIE_LOOP}
 
-func play(name: String, action: String, speed: float) -> void:
+func play(name: String, action: String, speed: float, blend: bool) -> void:
 	var a: Dictionary = _actors.get(name, {})
 	var type := int(ACTIONS.get(action, -1))
 	if a.is_empty() or type < 0:
 		print("SCENE: %s cannot play %s" % [name, action])
 		return
-	var clip: BanReader.ParsedAnimation = SkinnedBsrAssembler.animation_for(world._data_pk2, a["assembled"], type) \
+	# READ: a fallen body stays down until its next action.
+	_play(name, a, _clip(a, type), speed, blend, type == BsrReader.AnimationEntry.TYPE_DIE, action)
+
+## A clip by its file (READ, c:0x51eea0): the file says whether it repeats.
+func play_file(name: String, path: String, speed: float, blend: bool) -> void:
+	var a: Dictionary = _actors.get(name, {})
+	if a.is_empty():
+		return
+	if not _files.has(path):
+		_files[path] = _read_clip(path)
+	_play(name, a, _files[path], speed, blend, false, path)
+
+func _play(name: String, a: Dictionary, clip: BanReader.ParsedAnimation, speed: float, blend: bool, hold: bool, what: String) -> void:
+	if clip == null:
+		print("SCENE: %s has no clip for %s" % [name, what])
+		return
+	if clip.cyclic:
+		_loop(a, at_speed(clip, speed), blend)
+	else:
+		world._play_once(a["skeleton"], at_speed(clip, speed), hold, FADE_S if blend else 0.0)
+	print("SCENE: %s plays %s, %.2f s%s" % [name, what, clip.duration_seconds() / maxf(speed, 0.01), ", over and over" if clip.cyclic else ""])
+
+## Every clip ends: the figure stands.
+func still(name: String) -> void:
+	var a: Dictionary = _actors.get(name, {})
+	if not a.is_empty():
+		_loop(a, _clip(a, BsrReader.AnimationEntry.TYPE_STAND), false)
+
+func _clip(a: Dictionary, type: int) -> BanReader.ParsedAnimation:
+	return SkinnedBsrAssembler.animation_for(world._data_pk2, a["assembled"], type) \
 		if a.has("assembled") else world._body_animation_for(a["body"], type, a["group"])
+
+func _read_clip(path: String) -> BanReader.ParsedAnimation:
+	var e := ObjectLoader.find_file(world._data_pk2, path.to_lower()) if world._data_pk2 != null else null
+	return BanReader.parse(world._data_pk2.read_file(e)) if e != null else null
+
+func _loop(a: Dictionary, clip: BanReader.ParsedAnimation, blend: bool) -> void:
 	if clip != null:
-		var s: float = world._play_once(a["skeleton"], at_speed(clip, speed), false, FADE_S)
-		print("SCENE: %s plays %s for %.2f s" % [name, action, s])
+		MonsterMotion.swap_loop(world._animated, a["skeleton"], clip, world._frame_count(clip), world._idle_anim_time,
+			[], world._pose_fades if blend else null)
+
+# --- Walking and turning --------------------------------------------------------
+
+## OURS: a figure whose speed no command set.
+const WALK_SPEED := 20.0
+const RUN_SPEED := 50.0
+## Radians a second. OURS: a figure turns as other players' bodies do.
+const TURN_SPEED := 8.0
+
+func speed(name: String, running: bool, units: float) -> void:
+	if _actors.has(name):
+		_actors[name]["run" if running else "walk"] = units
+
+## 1 walks, 2 runs (READ, c:0x51b410).
+func gait(name: String, state: int) -> void:
+	if _actors.has(name):
+		_actors[name]["runs"] = state == 2
+
+## To a point in a straight line at the speed of its gait; then it stands.
+func move(name: String, region: int, at: Vector3) -> void:
+	var a: Dictionary = _actors.get(name, {})
+	if a.is_empty():
+		return
+	var to := _to_world(_grounded(region, at), region)
+	var h: Node3D = a["holder"]
+	a["to"] = to
+	var way := to - h.global_position
+	if Vector2(way.x, way.z).length() > 0.1:
+		a["yaw"] = atan2(way.x, way.z) + float(a["front"])
+	var runs: bool = a.get("runs", true)
+	_loop(a, _clip(a, BsrReader.AnimationEntry.TYPE_RUN if runs else BsrReader.AnimationEntry.TYPE_WALK), true)
+
+func turn(name: String, heading: float) -> void:
+	if _actors.has(name):
+		_actors[name]["yaw"] = RemoteFacing.yaw_of(heading, float(_actors[name]["front"]))
+
+func step(delta: float) -> void:
+	overlay_node.step(delta)
+	for name in _actors:
+		var a: Dictionary = _actors[name]
+		var h: Node3D = a["holder"]
+		if a.has("yaw"):
+			h.rotation.y = rotate_toward(h.rotation.y, a["yaw"], TURN_SPEED * delta)
+			if absf(angle_difference(h.rotation.y, a["yaw"])) < 0.001:
+				a.erase("yaw")
+		if a.has("to"):
+			var runs: bool = a.get("runs", true)
+			var units: float = a.get("run", RUN_SPEED) if runs else a.get("walk", WALK_SPEED)
+			h.global_position = walked(h.global_position, a["to"], units * delta)
+			if h.global_position == a["to"]:
+				a.erase("to")
+				_loop(a, _clip(a, BsrReader.AnimationEntry.TYPE_STAND), true)
+
+## `at` moved `by` units towards `to` over the ground, its height in step.
+static func walked(at: Vector3, to: Vector3, by: float) -> Vector3:
+	var left := Vector2(to.x - at.x, to.z - at.z).length()
+	return to if left <= by else at.lerp(to, by / left)
+
+# --- Effects ---------------------------------------------------------------------
+
+## An effect kept on a figure's bone until bare() (READ, c:0x51b4a0). `after`:
+## ms to wait first.
+func wear(name: String, efp: String, bone: String, by: Vector3, scale: float, after: float) -> void:
+	var a: Dictionary = _actors.get(name, {})
+	if a.is_empty():
+		return
+	var h: Node3D = a["holder"]
+	if after > 0.0:
+		world._after(after / 1000.0, func() -> void:
+			if is_instance_valid(h) and not h.is_queued_for_deletion():
+				wear(name, efp, bone, by, scale, 0.0))
+		return
+	var fx := _effect(efp, scale, true)
+	if fx != null:
+		SkillEffects.attach(fx, h, bone, by)
+		if not a.has("worn"):
+			a["worn"] = []
+		a["worn"].append(fx)
+
+func bare(name: String) -> void:
+	for fx in _actors.get(name, {}).get("worn", []):
+		if is_instance_valid(fx):
+			fx.queue_free()
+	if _actors.has(name):
+		_actors[name].erase("worn")
+
+## An effect at a place (READ, c:0x5163a0): kept until the scene ends, or once.
+func effect(name: String, efp: String, region: int, at: Vector3, heading: float, scale: float, keep: bool) -> void:
+	var fx := _effect(efp, scale, keep)
+	if fx == null:
+		return
+	var h := _hold("Fx_" + name)
+	h.global_position = _to_world(at, region)
+	h.rotation.y = RemoteFacing.yaw_of(heading, 0.0)
+	SkillEffects.attach(fx, h, "none", Vector3.ZERO)
+
+func _effect(efp: String, scale: float, keep: bool) -> EfpEffect:
+	var particles: Pk2Reader = world._open_particles_pk2_if_set()
+	var fx := EfpEffect.create(efp, particles) if particles != null else null
+	if fx == null:
+		print("SCENE: no effect %s" % efp)
+		return null
+	fx.loop = keep
+	fx.auto_free = not keep
+	fx.effect_scale = scale if scale > 0.0 else 1.0
+	return fx
+
+## One figure's skill on another (READ, c:0x51f050): the skill's own
+## decoration, a second one beside the first.
+func cast(from: String, to: String, code: String) -> void:
+	var a: Dictionary = _actors.get(from, {})
+	var b: Dictionary = _actors.get(to, {})
+	var id := SkillAudio.id_of(code)
+	if not a.is_empty() and not b.is_empty() and (id <= 0 or id >= SkillAudio.EFFECT_ONLY) \
+			and not SkillEffects.rows_named(code, SkillAudio.SHOT, true).is_empty():
+		# An effect with no skill moves no body: its rows alone.
+		id = SkillAudio.effect_only_id(code)
+		SkillEffects.play_phase(id, SkillAudio.SHOT, -1, a["holder"], b["holder"], "scene")
+		SkillAudio.play_phase(id, SkillAudio.SHOT, -1, a["holder"], "scene")
+		return
+	if a.is_empty() or b.is_empty() or id <= 0:
+		print("SCENE: %s casts no %s on %s" % [from, code, to])
+		return
+	world._start_deco(a["holder"], id, b["holder"], "scene", {"code": code, "beside": true})
+
+# --- Texts and pictures -----------------------------------------------------------
+
+func words(id: String, box: Dictionary, align: Vector2i, color: Color, font: int, text: String) -> void:
+	var said: String = world._game_world_text(text.trim_prefix("*")) if text.begins_with("*") else text
+	var ui: UiBuilder = world._hud_panels._builder if world._hud_panels != null else null
+	overlay_node.words(id, box, align, color, ui.font_at(font) if ui != null else null,
+		UiBuilder.FONT_SIZES[font] if font < UiBuilder.FONT_SIZES.size() else UiBuilder.FONT_SIZE_FALLBACK, said)
+
+func no_words(id: String) -> void:
+	overlay_node.no_words(id)
+
+func picture(box: Dictionary, steps: Vector3, ddj: String) -> void:
+	var tex := FrontEndUi.load_ddj(world._media_pk2, ddj)
+	if tex == null:
+		print("SCENE: no picture %s" % ddj)
+		return
+	overlay_node.picture(tex, box, steps)
 
 func release(name: String) -> void:
 	var a: Dictionary = _actors.get(name, {})
@@ -228,6 +415,17 @@ func release(name: String) -> void:
 		_actors.erase(name)
 
 # --- Helpers ------------------------------------------------------------------
+
+## A figure as World3D._deco_body_of describes a caster; {} for another's body.
+func body_of(holder: Node3D) -> Dictionary:
+	for name in _actors:
+		var a: Dictionary = _actors[name]
+		if a["holder"] == holder:
+			var out := {"body": a.get("body", ""), "group": a.get("group", "default"), "own": false, "skel": a["skeleton"]}
+			if a.has("assembled"):
+				out["assembled"] = a["assembled"]
+			return out
+	return {}
 
 ## `clip` played `speed` times as fast: its keys' times stretched.
 static func at_speed(clip: BanReader.ParsedAnimation, speed: float) -> BanReader.ParsedAnimation:

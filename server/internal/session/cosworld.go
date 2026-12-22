@@ -274,7 +274,7 @@ func (w *cosRuntime) spawnRecord(o *cosObj, now time.Time) []byte {
 	if moving && !ridden {
 		dr, dx, dz := regionLocalOf(zone, to)
 		r.HasDest, r.DestRegion = true, dr
-		r.DestX, r.DestY, r.DestZ = int16(dx), int16(to.Y), int16(dz)
+		r.DestX, r.DestY, r.DestZ = int32(dx), int32(to.Y), int32(dz)
 		r.Motion = 3
 	}
 	if e, ok := cosOwnerEntity(owner); ok {

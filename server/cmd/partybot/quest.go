@@ -602,6 +602,14 @@ func (r *questRun) claim(uid uint32, q *quest.Quest, opened bool) error {
 			return err
 		}
 		r.b.send(quest.OpTalkAnswer, []byte{byte(quest.RespListBase + line)})
+		if q.Rule != nil && q.Rule.World != nil {
+			for range q.Rule.Pages { // told before the pay
+				if _, err := r.questMsg(quest.OpTalkPage, 3*time.Second); err != nil {
+					return err
+				}
+				r.b.send(quest.OpTalkAnswer, []byte{quest.RespListBase})
+			}
+		}
 	}
 	if _, err := r.questMsg(quest.OpRewardWindow, 3*time.Second); err != nil {
 		return err

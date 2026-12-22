@@ -58,6 +58,9 @@ type GameWorldDeps struct {
 	// SpawnActor is Spawn for a layer's script (round 1025): the monster
 	// takes its species' own tactics row, so it hunts and returns home.
 	SpawnActor func(w *gameworld.World, code string, zone string, x, y, z float64) (int64, bool)
+	// NameKey is a monster's name in the client's texts by its code, "" for
+	// an unknown one.
+	NameKey func(code string) string
 	// PillarSummon runs a dead dimension pillar's summon skill in w (round
 	// 869 lane W3, fgw_pillar.go: the minion executor over its 'ssou'
 	// block) and answers the spawned monsters. Nil summons nothing.

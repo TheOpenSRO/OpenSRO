@@ -57,6 +57,12 @@ func _init() -> void:
 	var one: ShaderMaterial = ObjectLoader._build_foliage_material(layer, tex, 1, true)
 	_check(one != null and is_equal_approx(float(one.get_shader_parameter("alpha_scissor")), 1.0 / 255.0),
 		"the Degree-11 legs cut only alpha-0 texels (scissor 1/255)")
+	# A `.cpd` character's clips are its weapon's (round 1038).
+	for c in [["res\\item\\china\\weapon\\spear_10.bsr", "spear"], ["res\\item\\china\\weapon\\sword_09.bsr", "sword"],
+			["Res\\Item\\China\\Weapon\\tblade_01.bsr", "spear"], ["res\\item\\china\\weapon\\bow_03.bsr", "bow"],
+			["res\\item\\china\\shield\\shield_09.bsr", ""], ["res\\item\\china\\man_item\\heavy_10_ba.bsr", ""]]:
+		var got := SkinnedBsrAssembler.weapon_group_of(c[0])
+		_check(got == c[1], "%s: clip group '%s', want '%s'" % [c[0], got, c[1]])
 	_finish()
 
 func _finish() -> void:

@@ -46,6 +46,14 @@ func IsPetKind(typeID4 int) bool { return typeID4 == KindGrowth || typeID4 == Ki
 // rows, TypeID4 6; round 1035): no record, no item, no commands.
 const KindCaptive = 6
 
+// The companions of a quest's world (NPC_CH_QT_*_COS, round 1038): they walk
+// behind their player as a ride does (INFERRED: neither is a pet, s:0x44b460).
+// OPEN: a fighter's own blows; it stands by here.
+const (
+	KindEscort  = 7
+	KindFighter = 8
+)
+
 // WalksAsPet reports a COS that keeps to its owner's side as a pet does.
 func WalksAsPet(typeID4 int) bool { return IsPetKind(typeID4) || typeID4 == KindCaptive }
 

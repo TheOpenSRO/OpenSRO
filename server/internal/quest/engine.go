@@ -206,7 +206,11 @@ func Start(l Log, q *Quest) (*State, []ItemCount) {
 		give = append(give, ItemCount{Code: r.From, Count: 1})
 	}
 	if r := q.Rule; r != nil && r.World != nil && r.World.Hand {
-		give = append(give, ItemCount{Code: r.Use, Count: 1}, ItemCount{Code: r.From, Count: 1})
+		for _, code := range []string{r.Use, r.From} {
+			if code != "" {
+				give = append(give, ItemCount{Code: code, Count: 1})
+			}
+		}
 	}
 	if r := q.Rule; r != nil && r.Supply > 0 && r.SupplyNPC == "" {
 		give = append(give, ItemCount{Code: r.Use, Count: r.Supply})

@@ -865,6 +865,12 @@ func (rt *questRuntime) atNPC(ctx context.Context, sess *gateway.Session, e worl
 		return
 	}
 	if st.Status == quest.StatusAchievedButNotPaid && (q.CompleteNPC() == t.npc) {
+		if r := q.Rule; r != nil && r.Kind == quest.RuleWorld && t.page < len(r.Pages) {
+			// What happened there, told first (s:0x8e4000).
+			t.pending, t.stage = q.ID, talkPages
+			talkPageAt(sess, q, t.page)
+			return
+		}
 		// The reward must fit first (the quest's slot 0x108, s:0x925130):
 		// else INVENTORY_FULL with OK, and the quest waits (s:0x920110).
 		items := rewardItems(q, nil, func(code string) int64 { return rt.itemID(ctx, code) })
@@ -875,6 +881,9 @@ func (rt *questRuntime) atNPC(ctx context.Context, sess *gateway.Session, e worl
 		}
 		t.pending, t.stage = q.ID, talkReward
 		text := ruleMenu(q, &st, t.npc, "BASIC_MENUSTRING_ACHIEVED")
+		if s := q.Rule.Text(quest.TextPaid); s != "" {
+			text = s
+		}
 		if text == "" {
 			text = talked
 		}
@@ -1147,6 +1156,7 @@ func (rt *questRuntime) abandon(ctx context.Context, sess *gateway.Session, e wo
 		rt.takeItem(ctx, e.CharacterID, it.Code, -1)
 	}
 	_, _ = rt.persist(ctx, e.CharacterID, ql, id)
+	rt.undoBack(ctx, e, ql, q)
 	rt.deps.Logger.Info("quest: given up", "character_id", e.CharacterID, "quest", q.Code)
 	sess.Send(&proto.Packet{Opcode: quest.OpAbandonResult, Data: quest.EncodeOKID(uint32(id))})
 	rt.sendUpdate(sess, quest.UpdateRemove, q, nil)

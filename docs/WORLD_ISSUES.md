@@ -7506,7 +7506,16 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
       and Goria's seventh; bosses in turn with their words, the party's question, the way out. 657 of 696 quests
       can be completed. Found on the way: 48 class quests were offered or paid by the wrong NPC and eight had lost
       missions made in a loop; the last Hwan quests now give their berserk rank. Played by bots from the offer to
-      the pay, all sixteen. OPEN: Baekryeong 10 and 13 to 17 (docs/protocol/quests.md, sections 3 and 7b).
+      the pay, all sixteen (docs/protocol/quests.md, sections 3 and 7b).
+- [x] The white viper's story, Baekryeong 10 and 13 to 17 (round 1038): scenes, two companions, quests that lead
+      into each other, a party's three bosses in three worlds. The scenes' remaining commands: figures that walk,
+      speak and fight, words, pictures and effects; the Hwan ghosts' scenes use them too. ShinMoo and the Assassin
+      are drawn (a `.cpd` character was a capsule). OPEN: ShinMoo fighting beside his player.
+      Found on the way: the COS tick looked for an owner in the open world only (every kind but the ability pet
+      stood still in an instance, and an attack pet looked for its target among the open world's monsters); a
+      walking COS's record in a dungeon carries i32 coordinates; the client took a `*_COS` row that does not begin
+      with `COS_` for an NPC; a speaker is named by its text key. OPEN: the portrait of a follower is an empty box
+      (its row names no icon).
 - [x] Item sockets (round 1036): holes, stones, removal, the stones' bonuses and skills, the socket pane, the
       tooltip lines and the worn item's stone box. docs/protocol/alchemy.md, "Round 1036".
 - [ ] Shop prices (found in round 1036, OPEN). READ: a store's price is the package's own row in
