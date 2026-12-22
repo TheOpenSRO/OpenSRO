@@ -66,6 +66,47 @@ type SkillRow struct {
 	Code   string
 	Summon bool
 	Tuples []SummonTuple
+	// AIType is AI_SkillType (CRefSkill+0x166): the shape list Summon_C files
+	// the skill in (FormOf). 0 in a file without the column.
+	AIType uint8
+	// Shape is the shape an 'msch' block gives its caster (ShapeOf): 5, 6 or
+	// 0 for a skill that changes nothing.
+	Shape uint8
+}
+
+// The two shapes a monster takes on ('msch' value[0], READ s:0x593f50's
+// cases 5 and 6). 0 is the shape it hatches in.
+const (
+	ShapeSecond uint8 = 5
+	ShapeThird  uint8 = 6
+)
+
+// FormOf is the shape whose list AI::CAISkill_Unique_Summon_C::RegisterSkill
+// (s:0x5628b0) files a skill in, by its AI_SkillType: 'X' (88) the second
+// shape's, 'Y' (89) the third's, 'P' (80) the first's. READ. INFERRED: any
+// other value goes with the first's.
+func FormOf(aiType uint8) uint8 {
+	switch aiType {
+	case 'X':
+		return ShapeSecond
+	case 'Y':
+		return ShapeThird
+	}
+	return 0
+}
+
+// ShapeOf is the shape a skill's 'msch' block gives a monster: value[0] when
+// it is 5 or 6 (READ s:0x593f50 -> s:0x4c26c0, which stores it on the
+// object), else 0 -- 1 to 4 are players' disguises.
+func ShapeOf(words []int32) uint8 {
+	i, found, _ := skillparam.Find(words, "msch")
+	if !found || i+1 >= len(words) {
+		return 0
+	}
+	if v := words[i+1]; v == int32(ShapeSecond) || v == int32(ShapeThird) {
+		return uint8(v)
+	}
+	return 0
 }
 
 // ParseSummon reads the tuples of a Param block: the words after its 'ssou'
@@ -137,6 +178,7 @@ func ReadSkills(r io.Reader) (map[int64]*SkillRow, error) {
 	if !ok1 || !ok2 || !ok3 {
 		return nil, fmt.Errorf("no ID, Basic_Code or Param1 column in header")
 	}
+	typeCol, hasType := col["AI_SkillType"]
 	out := map[int64]*SkillRow{}
 	words := make([]int32, skillparam.ParamBlockMaxWords)
 	for line := 2; ; line++ {
@@ -164,6 +206,12 @@ func ReadSkills(r io.Reader) (map[int64]*SkillRow, error) {
 			}
 		}
 		row.Tuples, row.Summon = ParseSummon(words)
+		row.Shape = ShapeOf(words)
+		if hasType && typeCol < len(rec) {
+			if v, err := strconv.ParseUint(strings.TrimSpace(rec[typeCol]), 10, 8); err == nil {
+				row.AIType = uint8(v)
+			}
+		}
 		out[id] = row
 	}
 	return out, nil
@@ -219,8 +267,9 @@ const (
 	// SummonB is AI::CAISkill_Unique_Summon_B (vtable 0xaf9d94, built by
 	// 0x562330): every summon skill in a list, two sets drawn 50/50.
 	SummonB
-	// SummonC is AI::CAISkill_Unique_Summon_C (0x5626d0). No field unique
-	// runs it; not modelled.
+	// SummonC is AI::CAISkill_Unique_Summon_C (0x5626d0): one skill list and
+	// one trigger list per shape (FormOf), which the Job Temple's Haroeris
+	// and Seth run. No field unique does.
 	SummonC
 )
 

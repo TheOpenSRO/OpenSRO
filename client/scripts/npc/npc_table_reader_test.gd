@@ -177,6 +177,19 @@ func _init() -> void:
 	_check(body_radii.size() == 1 and body_radii.get("CHAR_CH_MAN_FIGHTER", -1) == 4,
 		"a CHAR_ prefix keeps only the body row (got %s)" % str(body_radii))
 
+	# Round 1031: a boss with a model for each shape, a plain monster, and an
+	# upper-case file name.
+	var boss := PackedStringArray(mob)
+	boss[2] = "MOB_TEST_MASK"
+	boss[52] = "mob\\test\\mask.bsr, mob\\test\\mask_t2.BSR,mob\\test\\mask_t3.bsr"
+	var shapes := NpcTableReader.parse_shape_models(("\t".join(mob) + "\n" + "\t".join(boss) + "\n").to_utf16_buffer())
+	_check(shapes.size() == 1 and (shapes.get("MOB_TEST_MASK", PackedStringArray()) as PackedStringArray).size() == 3,
+		"only the row with several models is kept (got %s)" % str(shapes))
+	var shape_models: PackedStringArray = shapes.get("MOB_TEST_MASK", PackedStringArray())
+	_check(NpcTableReader.shape_model(shape_models, 0) == "mob\\test\\mask.bsr" and NpcTableReader.shape_model(shape_models, 5) == "mob\\test\\mask_t2.BSR"
+		and NpcTableReader.shape_model(shape_models, 6) == "mob\\test\\mask_t3.bsr", "shapes 0, 5 and 6 draw the first, second and third model")
+	_check(NpcTableReader.shape_model(PackedStringArray(["a.bsr", "b.bsr"]), 6) == "", "a third shape without a third model names none")
+
 	if _failures == 0:
 		print("ALL PASS")
 		quit(0)

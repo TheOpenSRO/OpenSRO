@@ -1366,6 +1366,9 @@ func statusPacketsOfList(hub *world.Hub, listed []combat.Monster, zone string) [
 		if p := monsterStatusPacket(m.ID); p != nil {
 			out = append(out, p)
 		}
+		if p := monsterShapePacket(m); p != nil {
+			out = append(out, p)
+		}
 	}
 	if hub == nil {
 		return out

@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-thirty-first round — the bosses that change shape
+
+READ: [monster_ai.md](protocol/monster_ai.md), "The bosses that change shape".
+
+- Haroeris takes a second shape at 60 % HP, Seth a second at 70 % and a third at 40 %. Each shape has its own
+  model and its own skills.
+- An instance's uniques get their own skills and triggers, from a nest or a script. They had the plain attack
+  list. Their summoning skills are used and bring nobody: the tables count 0 to 0.
+- **A bug found on the way:** a monster that cannot walk did nothing to a player inside its own radius (120 for
+  Haroeris, 150 for Seth). It tried to step back for ever.
+- MEASURED in the real client on a private server: both bosses fought with ordinary attacks through every
+  shape to their death, the model and the skills changing each time. They were weakened for the test and the long
+  walks skipped with `/tp`. Coming into view of a boss already changed has unit tests only.
+- The Holy Water Temple was listed as closed. It is part of King's Valley's open ground: the server's
+  collision mesh has a way on foot from the valley's gate, and 83 monsters stand there.
+- [ ] **OPEN:** the temple reputation.
+- [ ] **OPEN:** `/damage` with an id does not find a monster inside an instance.
+
 ## One-thousand-and-thirtieth round — Pharaoh's Tomb
 
 READ: [pharaoh_tomb.md](protocol/pharaoh_tomb.md).
@@ -7513,8 +7531,8 @@ READ: [job_temple.md](protocol/job_temple.md).
   monsters were weakened for the kill, the rooms opened by the GM command and the long walks skipped
   with `/tp`. The thieves' entrance and the opening hours have unit tests only.
 - [ ] **OPEN:** the temple reputation: every room opens to all jobs.
-- [ ] **OPEN:** Haroeris' and Seth's summoning skills.
-- [ ] **OPEN:** the Holy Water Temple. Pharaoh's Tomb: round 1030.
+- [x] Haroeris' and Seth's summoning skills (round 1031).
+- [x] The Holy Water Temple (round 1031). Pharaoh's Tomb: round 1030.
 
 ## One-thousand-and-twenty-eighth round — drop groups and gold piles
 

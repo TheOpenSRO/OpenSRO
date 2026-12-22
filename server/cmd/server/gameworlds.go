@@ -157,6 +157,7 @@ func (b *gameWorldBuild) build(w *gameworld.World) {
 		data.homeY = pos.Y
 		data.footing = !worldmap.IsDungeonRegion(n.Region)
 		data.tactics = combatTactics(tac, float64(n.Radius))
+		b.applyBossAI(data, row, tac)
 		hasChampion := tac.ChampionTacticsID != 0
 		if hasChampion {
 			data.champion = combatTactics(b.db.Tactics[tac.ChampionTacticsID], float64(n.Radius))
@@ -183,6 +184,18 @@ func (b *gameWorldBuild) build(w *gameworld.World) {
 	placed := session.SetInstanceNPCs(w, npcs, b.logger)
 	b.logger.Info("instance built", "world", w.ID.String(), "code", w.Ref.Code, "nests", slots, "dormant", dormant,
 		"npcs", placed, "unplaced", missing, "triggers", len(w.Mgr().Ref().Triggers.ForWorld(int(w.ID.World))))
+}
+
+// applyBossAI gives a unique of an instance -- hatched from a nest, as Seth is,
+// or loaded by a script, as Haroeris is -- the skills, triggers and shapes its
+// tactics row files (round 1031, buildUniqueAI), as a field unique gets them
+// from its rotation. Its lesser monsters keep their plain attack list.
+func (b *gameWorldBuild) applyBossAI(d *hatchData, row species.Row, tac *nest.TacticsRow) {
+	if tac == nil || row.Rarity != 3 || (nest.SummonKindFor(tac.ID) == nest.SummonNone && len(b.db.AISkills[tac.ID]) == 0) {
+		return
+	}
+	minions := &minionCatalog{table: b.table, lookup: b.lookup, db: b.db, byID: map[int64]*combat.MinionSpec{}}
+	applyUniqueAI(d, buildUniqueAI(row, tac, b.db, b.lookup, minions))
 }
 
 // npcOf is the NPC a nest places (the Forgotten World's NPCs are nests:
@@ -227,7 +240,9 @@ func (b *gameWorldBuild) spawnWith(w *gameworld.World, code, zone string, x, y, 
 	d := hatchDataOf(spec)
 	h := combat.Hatch{HomeX: x, HomeZ: z}
 	if tactics && b.db != nil {
-		h.Tactics = combatTactics(b.db.OwnTactics(row.ID), actorRoam)
+		tac := b.db.OwnTactics(row.ID)
+		h.Tactics = combatTactics(tac, actorRoam)
+		b.applyBossAI(d, row, tac)
 	}
 	hy := d.homeY
 	// Round 879: inside an instance's field a loaded monster stands on the

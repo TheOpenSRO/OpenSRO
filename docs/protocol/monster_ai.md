@@ -4054,8 +4054,34 @@ loaders and executor arithmetic), `internal/ai` (`HPBucket`, `SummonDue`, `Summo
 `SummonBIndex`), `session/summon.go` (the damage total read off the HP, the pick before the draw,
 the summon on the swing's cooldown with no reach, the minions pushed after the pass) and
 `cmd/server/unique.go` (the selector's filing, the minion species with their own DB tactics).
-Not modelled: the leader's behaviours and WANDER bias, `Summon_C`, the periodic trigger's
+Not modelled: the leader's behaviours and WANDER bias, the periodic trigger's
 phase-alignment, the summon's cast push to the client.
+
+## The bosses that change shape (round 1031)
+
+The Job Temple's Haroeris and Seth. READ unless marked.
+
+- A skill whose Param words hold `msch` {shape} turns its caster into another shape: 5 the second, 6 the third.
+  The client (c:0x00a54be0) sets the body's model index from it, 5 to 1 and 6 to 2, and draws that entry of
+  the model column, which lists the files separated by commas. A body spawned later carries the shape in its
+  spawn record (c:0x009d15a0).
+- The new body replaces the old one at once: the skill has no time, clip or effect of its own, and the loader
+  (c:0x009ca600) has no fade. The shape has no duration either, so it lasts until death.
+- `AI_SkillType` says which shape a skill belongs to: `X` the second, `Y` the third, anything else the first.
+  A boss of selector `Summon_C` draws only skills of the shape it stands in.
+- `_RefAISkill` rows trigger the change by HP: Haroeris at 60 % the second; Seth at 70 % the second, at
+  40 % the third.
+- A triggered skill with `ssou` summons its own tuples. Every tuple either boss has filed counts 0..0,
+  so nothing appears, as with six of the seven field uniques above.
+
+OpenSRO: `session/monstershape.go`. `OpMonsterShape 0x00cb`, s→zone, s64 monster id, u8 shape, u32 skill id --
+13 bytes. The skill is 0 for a monster that came into view already changed. `World3D._on_monster_shape`
+swaps the body and keeps its place, heading and target.
+
+INFERRED: a monster with no walking speed swings at a player who stands inside its own radius. The step back
+other monsters take there never ended for it, so it did not attack at all.
+
+OURS: with no skill of its shape in reach, a boss draws from all that reach.
 
 ## Towns: a monster that walks into one is removed (round 674)
 

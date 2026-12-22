@@ -547,6 +547,9 @@ func sendMonsterEnter(sess *gateway.Session, m combat.Monster, facing float64) e
 	if st := monsterStatusPacket(m.ID); st != nil {
 		frames = append(frames, st)
 	}
+	if p := monsterShapePacket(m); p != nil {
+		frames = append(frames, p)
+	}
 	if m.Moving {
 		mv := &MonsterMoved{MonsterID: m.ID, X: float32(m.X), Z: float32(m.Z),
 			DestX: float32(m.DestX), DestZ: float32(m.DestZ), Speed: float32(m.MoveSpeed), Mode: m.MoveMode}

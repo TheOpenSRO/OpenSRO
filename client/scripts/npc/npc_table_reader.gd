@@ -355,6 +355,54 @@ static func parse_slope_tilt(data: PackedByteArray, into: Dictionary = {}) -> Di
 			into.erase(code)
 	return into
 
+## Round 1031: the models of a row whose model column names several files
+## (`MOB_SD_HAROERIS`, `MOB_SD_SETH`), in the column's order: the body of each
+## shape the monster can take on (shape_model). READ: the client keeps the
+## whole list (RefObjCommon parser FUN_00972910 fills the vector at +0x1b4)
+## and indexes it by the object's shape (FUN_009d06e0, called by FUN_009d1ac0).
+## Parses one part into {code -> PackedStringArray}, merging into `into`.
+##
+## Only the lines that hold such a list are decoded: the parts are 25 MB of
+## UTF-16LE, and one more pass over every line of them cost each load a
+## quarter of a second (MEASURED). `.bsr,` ends in a comma, which few rows hold.
+static func parse_shape_models(data: PackedByteArray, into: Dictionary = {}) -> Dictionary:
+	var at := data.find(0x2c)
+	while at >= 0:
+		var next := at + 1
+		if at >= 10 and at % 2 == 0 and at + 1 < data.size() and data[at + 1] == 0 \
+				and TextDecode.utf16(data.slice(at - 8, at)).to_lower() == ".bsr":
+			var from := _utf16_newline(data, at, -1) + 2
+			var to := _utf16_newline(data, at, 1)
+			var cols := TextDecode.utf16(data.slice(from, to)).split("\t")
+			for col in cols:
+				if cols.size() <= COL_CODE_NAME or not col.to_lower().contains(".bsr,"):
+					continue
+				var models := PackedStringArray()
+				for piece in col.split(","):
+					models.append(piece.strip_edges())
+				into[cols[COL_CODE_NAME].strip_edges()] = models
+				break
+			next = to
+		at = data.find(0x2c, next) if next < data.size() else -1
+	return into
+
+## The byte offset of the UTF-16LE line feed before (`way` -1; -2 for none) or
+## after (1; the size for none) the character at `at`.
+static func _utf16_newline(data: PackedByteArray, at: int, way: int) -> int:
+	var i := at + way * 2
+	while i >= 0 and i + 1 < data.size():
+		if data[i] == 0x0a and data[i + 1] == 0:
+			return i
+		i += way * 2
+	return -2 if way < 0 else data.size()
+
+## The model of shape `shape` out of `models` (parse_shape_models): shape 5
+## draws the second, 6 the third (READ, FUN_00a54be0 and FUN_009d15a0: index 1
+## and 2), any other the first. "" when the row names no such file.
+static func shape_model(models: PackedStringArray, shape: int) -> String:
+	var i := 1 if shape == 5 else 2 if shape == 6 else 0
+	return models[i] if i < models.size() else ""
+
 ## The material slot a monster body draws (READ, CICMonster::vslot_025): its
 ## TextureType through the table at 0x9d3c5c (0 -> 0, 1 -> 1, 2 -> 0, 3 -> 3,
 ## 4 -> 4, above -> 0), then a champion (rarity 1, the spawn byte's low

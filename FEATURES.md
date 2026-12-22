@@ -34,7 +34,7 @@ Client **v0.1.788** and changes on `dev`, updated 2026-12-22.
 
 - Consignment trading is missing. Players can trade directly or use stalls.
 - Fortress War, Capture the Flag, Battle Arena and Survival Arena are unavailable.
-- Forgotten World supports instances. The Job Temple and Pharaoh's Tomb are open. Holy Water Temple and Jupiter Temple are still missing.
+- Forgotten World supports instances. The Job Temple and Pharaoh's Tomb are open. Jupiter Temple is still missing.
 - The Game tab in Options is visible but its controls are inactive.
 
 ## Notes
@@ -295,9 +295,10 @@ Explore Forgotten World and check which events are still missing.
 | Battle arena | ❌ Not yet | Arena matches are unavailable. |
 | Survival arena | ❌ Not yet | Not yet |
 | Jupiter temple | ❌ Not yet | Not yet |
-| Job temple | 🟡 Partial | Enter from level 105 with a job suit on. The rooms open twice a day, always to every job. Haroeris and Seth do not summon helpers yet. |
+| Job temple | 🟡 Partial | Enter from level 105 with a job suit on. The rooms open twice a day, always to every job. Haroeris and Seth change shape and skills as they lose health. |
 | Pharaoh's tomb (King's Valley) | ✅ Supported | Enter from level 100 in a party of two to eight, without a job suit, twice a day for each difficulty. The party master picks beginner, intermediate or advanced. |
-| Holy Water Temple | ❌ Not yet | The entrance is closed. |
+| Legendary Roc | ❌ Not yet | The gate on Roc Mountain does not open. |
+| Holy Water Temple | 🟡 Partial | Walk there from the King's Valley gate and hunt its monsters. Its own quests are unverified. |
 | Alexandria | 🟡 Partial | Explore the town, meet NPCs and shop. Other content is unverified. |
 | Forgotten World | ✅ Supported | Open a Dimension Hole to enter Togui Village, Flame Mountain or the Wrecked Ship. |
 
