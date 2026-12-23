@@ -916,8 +916,19 @@ var _resolve_port := 0
 static func no_delay_wanted() -> bool:
 	return OS.get_environment("OPENSRO_NAGLE") != "1"
 
+## Round 1047: the connection's own check, from the login on.
+var _heartbeat := Heartbeat.new()
+
+func _beat(now: int) -> void:
+	if _heartbeat.dead(now):
+		push_warning("NetClient: nothing from the server for a minute, closing the connection")
+		disconnect_from_server()
+	elif _heartbeat.due(now):
+		send_ping(Heartbeat.TOKEN)
+
 func _process(_delta: float) -> void:
 	_process_net()
+	_beat(Time.get_ticks_msec())
 	# Round 788: the list's timeout is judged after this frame's reads. Before,
 	# it came first, so a frame that started more than LIST_TIMEOUT_MS after
 	# the request -- the select screen's harbour build blocks that long in a
@@ -1012,7 +1023,10 @@ func _process_net() -> void:
 	_net_frame(_poll_peer)
 
 func _poll_peer() -> Packet:
-	return _reader.poll(_peer)
+	var p: Packet = _reader.poll(_peer)
+	if p != null:
+		_heartbeat.heard(Time.get_ticks_msec())
+	return p
 
 ## What is not dispatched this frame waits in the reader's buffer, the socket
 ## emptied (PacketReader.drain).
@@ -1324,6 +1338,7 @@ func _keep_guild(result: GuildNet.Result) -> void:
 		last_guild_result = result
 
 func disconnect_from_server() -> void:
+	_heartbeat.stop()
 	if _retail != null:
 		_retail.close()
 		_retail = null
@@ -3203,6 +3218,8 @@ func _dispatch(p: Packet) -> void:
 			var r := Auth.decode_result(p.data)
 			if r.ok:
 				_ui_hook_hello()
+			if r.ok:
+				_heartbeat.start(Time.get_ticks_msec())
 			login_result.emit(r.ok, r.reason if r.error == "" else r.error)
 		Auth.OP_REGISTER_RESULT:
 			var r := Auth.decode_result(p.data)
@@ -3211,6 +3228,7 @@ func _dispatch(p: Packet) -> void:
 			var ack := LoginAckNet.decode_ack(p.data)
 			if ack.ok:
 				_ui_hook_hello()
+				_heartbeat.start(Time.get_ticks_msec())
 			gateway_login_result.emit(ack)
 		LobbyNet.OP_LOBBY_RESULT:
 			_dispatch_lobby(LobbyNet.decode_result(p.data))
@@ -3331,7 +3349,9 @@ func _dispatch(p: Packet) -> void:
 				action_result.emit(int(ar["result"]), int(ar["depth"]), int(ar["code"]))
 		ActionNet.OP_PING_ECHO:
 			var token := ActionNet.decode_ping_echo(p.data)
-			if token >= 0:
+			if token == Heartbeat.TOKEN:
+				_heartbeat.echoed()
+			elif token >= 0:
 				ping_echo.emit(token)
 		UseItemNet.OP_REVERSE_SAVED_RESULT:
 			var rs := UseItemNet.decode_reverse_saved(p.data)

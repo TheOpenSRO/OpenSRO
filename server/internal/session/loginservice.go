@@ -168,6 +168,9 @@ type LoginService struct {
 	// 906: cmd/server reads the settings registry, so the control API
 	// changes it live); nil uses Rules.MaxPerIP.
 	PerIPLimit func() int
+	// DeadAfter is the silence after which a right password takes the place
+	// of the account's old connection (round 1047); 0 is LoginDeadAfter.
+	DeadAfter time.Duration
 	// Now is the clock; nil is time.Now. Location is the zone the block's end
 	// time is written in on the wire; nil is time.Local (the gateway sends
 	// the database's datetime as stored, the server's local time).
@@ -388,6 +391,8 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 		return loginRefusal(LoginErrFailed, false)
 	}
 
+	s.endDeadSession(ctx, acc)
+
 	staff := s.Staff != nil && s.Staff(acc.Username)
 	var st ServerStatus
 	if s.Status != nil {
@@ -429,6 +434,46 @@ func (s *LoginService) login(ctx context.Context, a LoginAttempt) LoginOutcome {
 		authenticate(a.Session, acc.ID, acc.Username)
 	}
 	return LoginOutcome{Ack: LoginAck{OK: true}, Account: acc}
+}
+
+const (
+	// LoginDeadAfter: a client in play is never silent this long; one that
+	// lost its line is, and so may one whose player stands still.
+	LoginDeadAfter = 30 * time.Second
+	// loginEndWait bounds the wait for the old session's end.
+	loginEndWait = 5 * time.Second
+)
+
+// endDeadSession ends the account's old connection when a right password
+// comes and that one has been silent for DeadAfter (OURS, round 1047): a
+// client whose line dropped leaves a connection nobody closes, and its player
+// was refused as already connected until it timed out. It waits for the old
+// session's end, by when the character is saved and out of the world. A
+// connection still heard from keeps the account, as in the original.
+func (s *LoginService) endDeadSession(ctx context.Context, acc *account.Account) {
+	old, on := s.Online.Session(acc.ID)
+	if !on {
+		return
+	}
+	after := s.DeadAfter
+	if after <= 0 {
+		after = LoginDeadAfter
+	}
+	silent, known := old.SilentFor()
+	if !known || silent < after {
+		return
+	}
+	s.logger().Info("login: the account's silent connection is closed for a new one", "account", acc.Username,
+		"addr", old.RemoteAddr(), "silent_s", int(silent.Seconds()))
+	_ = old.Close()
+	wait := time.NewTimer(loginEndWait)
+	defer wait.Stop()
+	select {
+	case <-old.Gone():
+	case <-wait.C:
+		s.logger().Warn("login: the silent connection did not end in time", "account", acc.Username)
+	case <-ctx.Done():
+	}
 }
 
 func admitRefusal(r admitResult) LoginOutcome {

@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"os"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
@@ -77,6 +78,11 @@ type Session struct {
 	codec Codec
 	// sink is a remote session's (remote.go): its Sends go there.
 	sink RemoteSink
+	// lastRead is when the client was last heard (unix nanoseconds), 0 for a
+	// session this process does not read itself (SilentFor).
+	lastRead atomic.Int64
+	// silence is EndWhenSilent's limit in nanoseconds, 0 for none.
+	silence atomic.Int64
 	// addr, when set, is what RemoteAddr reports (SetRemoteAddr).
 	addr atomic.Pointer[addrBox]
 	// endRequested is RequestEnd's flag (remote.go).
@@ -851,6 +857,25 @@ func (s *Session) closeAfterDrain(timeout time.Duration) {
 	<-s.writerDone
 }
 
+// SilentFor is how long the client has sent no packet (round 1047). ok is
+// false for a session another process reads: nothing is known of it here.
+func (s *Session) SilentFor() (d time.Duration, ok bool) {
+	at := s.lastRead.Load()
+	if at == 0 {
+		return 0, false
+	}
+	return time.Since(time.Unix(0, at)), true
+}
+
+// EndWhenSilent ends the session once its client sends nothing for limit
+// (round 1047): the read then fails and the usual end runs. A handler of the
+// session's own packet calls it; it takes effect with the next read.
+func (s *Session) EndWhenSilent(limit time.Duration) {
+	if s.sink == nil {
+		s.silence.Store(int64(limit))
+	}
+}
+
 // Close closes the session's connection at once; what is still queued is
 // dropped. (The gateway's own end of a session drains first:
 // closeAfterDrain.)
@@ -1099,6 +1124,7 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 	if client != nil {
 		sess.SetRemoteAddr(client)
 	}
+	sess.lastRead.Store(time.Now().UnixNano())
 	metrics.ConnOpened()
 	// Why the session ended, for opensro_gateway_disconnects_total.
 	reason := metrics.DisconnectShutdown
@@ -1167,6 +1193,16 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 		default:
 		}
 
+		if limit := sess.silence.Load(); limit > 0 {
+			_ = conn.SetReadDeadline(time.Now().Add(time.Duration(limit)))
+			// RequestEnd raises its flag before its own deadline, so one that
+			// came first is seen here and a later one is not undone.
+			if sess.endRequested.Load() {
+				reason = metrics.DisconnectEnded
+				return
+			}
+		}
+
 		var p *proto.Packet
 		var err error
 		if sess.codec != nil {
@@ -1181,6 +1217,12 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 				reason = metrics.DisconnectEnded
 				return
 			}
+			if errors.Is(err, os.ErrDeadlineExceeded) && ctx.Err() == nil {
+				reason = metrics.DisconnectSilent
+				logger.Info("session silent, ending it", "addr", sess.RemoteAddr(),
+					"limit", time.Duration(sess.silence.Load()))
+				return
+			}
 			if errors.Is(err, io.EOF) {
 				reason = metrics.DisconnectClientClosed
 			} else {
@@ -1192,6 +1234,7 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 			}
 			return
 		}
+		sess.lastRead.Store(time.Now().UnixNano())
 		metrics.PacketIn(p.Opcode)
 
 		if !announced {

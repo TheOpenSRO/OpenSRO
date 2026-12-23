@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-forty-seventh round — Dead connections
+
+Reported: a player whose line dropped could not log in again for 15 minutes.
+
+- [x] **A heartbeat** (OURS, asked for): from the login on the client sends the ping 0x00FC with the token
+  0xFFFFFFFF every 10 s; after the first one the server ends a session that sends nothing for 60 s, with its
+  usual end, the character saved. The client gives a server that echoed one the same minute. MEASURED with a
+  frozen client. A client that sends none is not judged.
+- [x] **A right password takes a dead connection's place** (OURS): when the account's old connection has been
+  silent for 30 s, it is ended and the new one let in once the character is saved. One still heard from
+  keeps the account, as in the original. A wrong password ends nothing.
+- A proxy with its own limit of one login an account refuses before the server is asked; OpenFilter's
+  `accounts.max_sessions` is best 0 here.
+
 ## One-thousand-and-forty-sixth round — The consignment market
 
 `docs/protocol/open_market.md` has the reading.
