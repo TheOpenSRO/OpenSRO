@@ -1012,6 +1012,10 @@ func main() {
 	battleArena := flag.String("battle-arena", envOr("OPENSRO_BATTLE_ARENA", "on"),
 		"whether the battle arena runs (round 1040): sign-up at the arena managers and matches at the schedule's hours, "+
 			"in the server's time zone: on or off. Needs -gameworld-dir with arenaschedule.csv and _RefGameWorldNPC.csv.")
+	captureFlag := flag.String("capture-the-flag", envOr("OPENSRO_CAPTURE_THE_FLAG", "08:00,20:00,22:00"),
+		"when Capture the Flag starts each day (round 1041), HH:MM in the server's time zone, comma separated; Event "+
+			"So-Ok signs up from ten minutes before. The times are OpenSRO's own. \"off\" runs none. Needs -gameworld-dir "+
+			"and -npcs-csv.")
 	rocTimes := flag.String("roc-times", envOr("OPENSRO_ROC_TIMES", "mon 15:30"),
 		"when the gate to Legendary Roc's summit opens, in the server's time zone, comma separated (round 1033): "+
 			"\"mon 15:30\" each Monday, \"20:30\" every day. It stays open for ten minutes. \"off\" opens none; a GM's "+
@@ -3002,6 +3006,12 @@ func main() {
 			logger.Warn("the battle arena stays closed", "err", err)
 		}
 	}
+	// Round 1041: Capture the Flag (session/capflag.go).
+	if *gameWorldDir != "" && wc == nil && !strings.EqualFold(*captureFlag, "off") {
+		if err := startCaptureTheFlag(ctx, *captureFlag, session.CtfDeps{Regen: reviveDeps, Bag: inv, Items: refItems, SkillRefs: refItems}, logger); err != nil {
+			logger.Warn("capture the flag does not run", "err", err)
+		}
+	}
 	session.StartGoldTime(ctx, timedJobs, refItems, hub)
 	// The players' stalls (round 839), held here so the metrics can count them.
 	stalls := stall.NewHub()
@@ -3204,6 +3214,8 @@ func main() {
 		session.NPCTalkHandler(hub, trades),
 		// The battle arena's sign-up (round 1040): 0x74D3 -> 0x34D2.
 		session.ArenaHandler(hub),
+		// Capture the Flag's (round 1041): 0x74B2 -> 0x34B1.
+		session.CaptureTheFlagHandler(hub),
 		// Magic POP (round 838, session/gacha.go): the draw 0x7118 -> 0xB118
 		// and Gori's exchange 0x7119.
 		session.GachaHandler(session.GachaDeps{Table: gachaTable, Inv: inv, Items: refItems, Hub: hub, Logger: logger}),

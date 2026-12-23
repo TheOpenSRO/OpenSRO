@@ -56,6 +56,9 @@ func noteMonsterKilled(hub *world.Hub, parties *party.Hub, hits []combat.Hit, m 
 		if am := arenaMatchIn(hub); am != nil {
 			am.monsterKilled(m, user)
 		}
+		if cm := ctfMatchIn(hub); cm != nil {
+			cm.monsterKilled(m)
+		}
 		// Round 869 lane W3 (fgw_pillar.go): a dimension pillar's summon at
 		// its death.
 		fgwPillarDied(hub, m)

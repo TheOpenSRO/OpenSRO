@@ -114,9 +114,9 @@ type SelectNPC struct {
 	// StructureWord is the u16 sent when IDs holds 0x1f (FUN_004c95c0's
 	// value; OURS 0 -- OpenSRO has no siege structures).
 	StructureWord uint16
-	// NPCByte is the u8 sent for an NPC (slot 0x24 true): FUN_00645790 with
-	// the siege manager. Which value the client uses it for is not read; it
-	// is the fortress side the user deferred, and OpenSRO sends 0 (OURS).
+	// NPCByte is the u8 sent for an NPC (slot 0x24 true): FUN_00645790, what
+	// Event So-Ok offers for Capture the Flag (round 1041: internal/ctf's
+	// menu, 1 sign up, 2 take back; 0 for every other NPC).
 	NPCByte byte
 	// ArenaWord is the u16 sent when IDs holds 0x21 (FUN_00669dd0's value;
 	// OURS 0 -- OpenSRO has no arena).

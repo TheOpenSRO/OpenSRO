@@ -2512,7 +2512,7 @@ func show_revive_prompt(line: String, level: int = 0) -> void:
 		print("HudPanels: no layouts -- the dead window is not built (%s)" % line)
 		return
 	var box := ReviveBox.new()
-	if not box.build_revive(_builder, level):
+	if not box.build_revive(_builder, level, NetClient.own_team != FlagwarNet.TEAM_NONE):
 		box.free()
 		return
 	# Round 873, MEASURED: the box closes at the click and the one request

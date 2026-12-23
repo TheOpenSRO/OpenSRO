@@ -89,7 +89,8 @@ import (
 )
 
 type bot struct {
-	arrivals int // zone changes so far (round 1037)
+	arrivals int             // zone changes so far (round 1037)
+	teams    map[string]byte // the players' team bytes as spawned (round 1041)
 	name     string
 	conn     net.Conn
 	r        *bufio.Reader
@@ -313,6 +314,10 @@ func (b *bot) note(p *proto.Packet) {
 func (b *bot) saw(rec pcspawn.Record) {
 	b.mu.Lock()
 	b.seen[rec.Name] = int64(rec.UID)
+	if b.teams == nil {
+		b.teams = map[string]byte{}
+	}
+	b.teams[rec.Name] = rec.Team
 	b.mu.Unlock()
 	b.socialSteps(rec.Name, int64(rec.UID))
 	b.stallSaw(rec)
@@ -1375,6 +1380,8 @@ func main() {
 		err = questScenario(*addr, *name, *questRace, *level, *questsDir, *npcsCSV, *npcposCSV, flag.Args())
 	case "jupiter":
 		err = jupiterScenario(*addr, *name, *invite, *level, flag.Args())
+	case "capflag":
+		err = capflagScenario(*addr, *level, flag.Args())
 	case "arena":
 		err = arenaScenario(*addr, *level, flag.Args())
 	default:

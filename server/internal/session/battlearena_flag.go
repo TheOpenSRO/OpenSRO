@@ -197,7 +197,7 @@ func (f *arenaFlags) quitLocked(id int64) {
 // takeLocked puts a flag in a player's hands.
 func (f *arenaFlags) takeLocked(id int64, team uint8, now time.Time) {
 	f.carriers[id] = now
-	arenaCarryBuff(f.m.w.Hub, id, true)
+	carryBuff(f.m.r.d.SkillRefs, arenaCarry, f.m.w.Hub, id, true)
 	f.m.mu.Lock()
 	who := f.m.names[id]
 	sides := make(map[int64]uint8, len(f.m.team))
@@ -223,7 +223,7 @@ func (f *arenaFlags) dropLocked(id int64) {
 		return
 	}
 	delete(f.carriers, id)
-	arenaCarryBuff(f.m.w.Hub, id, false)
+	carryBuff(f.m.r.d.SkillRefs, arenaCarry, f.m.w.Hub, id, false)
 	// OURS: with its carrier gone from the world the flag falls at the
 	// middle, where a white pole stands, so that no flag is ever lost.
 	var uid uint32
@@ -276,7 +276,7 @@ func (f *arenaFlags) tick(_ context.Context, now time.Time) {
 			continue
 		}
 		delete(f.carriers, id)
-		arenaCarryBuff(f.m.w.Hub, id, false)
+		carryBuff(f.m.r.d.SkillRefs, arenaCarry, f.m.w.Hub, id, false)
 		f.m.mu.Lock()
 		who := f.m.names[id]
 		f.m.mu.Unlock()

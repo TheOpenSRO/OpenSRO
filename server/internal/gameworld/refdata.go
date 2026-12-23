@@ -184,6 +184,8 @@ type Ref struct {
 	ZonePlaces map[string]ZonePlace
 	// FixedGates are the gates that always stand (round 1039, fixedgate.go).
 	FixedGates []FixedGate
+	// named are objectstring.ifo's positions by name (NamedPlace).
+	named map[string]StartPos
 }
 
 // World is world id's row, nil for none.

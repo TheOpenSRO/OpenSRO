@@ -52,7 +52,7 @@ func (a *arenaBot) say(f string, v ...any) {
 }
 
 func (a *arenaBot) pole(r npcspawn.Decoded) {
-	if r.RefID < refPoleBlue || r.RefID > 26789 {
+	if (r.RefID < refPoleBlue || r.RefID > 26789) && (r.RefID < refKey || r.RefID > refFlag) {
 		return
 	}
 	a.poles[r.UID] = arenaPole{r.UID, r.RefID, r.Region, float64(r.X), float64(r.Y), float64(r.Z)}

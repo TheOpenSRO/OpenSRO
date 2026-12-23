@@ -312,15 +312,15 @@ func start_match(k: int, goal: int) -> void:
 	clock.build(b)
 	clock.sounded.connect(func() -> void: SoundTable.play_file(ArenaClock.SOUND, _own_place()))
 	_add(clock)
-	clock.position = _clock_place(b)
+	clock.position = clock_place(b, _view())
 	_show_match(false)
 
 ## The clock's place, at the same distance from the middle of the screen as in
 ## ginterface.txt's 1024 (OURS: how the original moves it is not read).
-func _clock_place(b: UiBuilder) -> Vector2:
+static func clock_place(b: UiBuilder, view: Vector2) -> Vector2:
 	var reg := b.window_def(ArenaClock.REGISTRY)
 	var p := Vector2(reg.rect.position) if reg != null else CLOCK_PLACE
-	return Vector2(floorf(_view().x * 0.5 + p.x - 512.0), p.y)
+	return Vector2(floorf(view.x * 0.5 + p.x - 512.0), p.y)
 
 func _own_place() -> Vector3:
 	var p = world.get("player") if world != null else null

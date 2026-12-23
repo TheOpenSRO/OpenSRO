@@ -23,7 +23,7 @@ class_name ReviveBox
 ## - +0x800 at (0x16, 0xa8) and +0x804 at (0xca, 0xa8), each 0xb0 x 0x18, on
 ##   `interface\messagebox\msgbox_rebirth_button.ddj` (0xd9d420): +0x800
 ##   UIIT_MSG_MSGBOX_REBIRTH_POINT_BUTTON (UIIT_MSG_FLAGWAR_GO_TO_REVIVAL in a
-##   flag world, not built), +0x804 UIIT_MSG_MSGBOX_REBIRTH_STANDING_BUTTON
+##   flag world, round 1041), +0x804 UIIT_MSG_MSGBOX_REBIRTH_STANDING_BUTTON
 ##   while the max level is at most 10 (`cmp al,0xa; ja` at 0x645688), else
 ##   UIIT_MSG_MSGBOX_REBIRTH_HELP_BUTTON. docs/protocol/character_state.md
 ##   has the buttons' requests (round 665).
@@ -72,7 +72,10 @@ var pml: PmlText
 
 ## Builds the box for a player of max level `level` (0: unknown, taken as 10
 ## or under). False without the layout.
-func build_revive(builder: UiBuilder, level: int) -> bool:
+##
+## In an event's match with teams (`camp`, round 1041) the first button is
+## "Resurrect at your camp.".
+func build_revive(builder: UiBuilder, level: int, camp: bool = false) -> bool:
 	name = "RevivePrompt"
 	if not build_shell(builder, SIZE, "UIIT_STT_CONFIRM_BOX", "UIIT_STT_CONFIRM_BOX", LAYOUT, "MsgBoxINIF"):
 		return false
@@ -94,8 +97,9 @@ func build_revive(builder: UiBuilder, level: int) -> bool:
 	if certify != null:
 		certify.visible = false
 	var here := level <= PRESENT_POINT_MAX_LEVEL
+	var point_key := "UIIT_MSG_FLAGWAR_GO_TO_REVIVAL" if camp else "UIIT_MSG_MSGBOX_REBIRTH_POINT_BUTTON"
 	var point := _swap_def(builder, "GDR_MBIN_BTN_OK", POINT_RECT, BUTTON_DDJ,
-		text("UIIT_MSG_MSGBOX_REBIRTH_POINT_BUTTON", "UIIT_MSG_MSGBOX_REBIRTH_POINT_BUTTON")) as BaseButton
+		text(point_key, point_key)) as BaseButton
 	var second_key := "UIIT_MSG_MSGBOX_REBIRTH_STANDING_BUTTON" if here else "UIIT_MSG_MSGBOX_REBIRTH_HELP_BUTTON"
 	var second := _swap_def(builder, "GDR_MBIN_BTN_CANCEL", HERE_RECT, BUTTON_DDJ, text(second_key, second_key)) as BaseButton
 	if point != null:

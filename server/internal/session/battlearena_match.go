@@ -4,11 +4,13 @@ package session
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/arena"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/ctf"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -207,6 +209,7 @@ func (m *arenaMatch) gather(ctx context.Context, now time.Time) {
 		}
 		side, _ := m.teamOf(id)
 		at := m.w.Ref.Starts[side]
+		eventTeams.Store(id, side) // round 1041: in the records of those who see it arrive
 		if err := enterInstanceAt(ctx, e.Session, m.w, &at, "battle arena"); err != nil {
 			r.d.Logger.Warn("arena entry failed", "character_id", id, "err", err)
 			arenaSend(id, arena.NewsRefused(arena.RefuseEntry))
@@ -216,6 +219,7 @@ func (m *arenaMatch) gather(ctx context.Context, now time.Time) {
 		m.mu.Lock()
 		m.names[id] = e.Name
 		m.mu.Unlock()
+		ctfSend(id, ctf.NewsTeamElsewhere(side)) // round 1041: who is an enemy
 	}
 	if m.flags != nil {
 		m.flags.stand(ctx)
@@ -243,6 +247,9 @@ func (m *arenaMatch) play(ctx context.Context, now time.Time) {
 	if now.Sub(m.clockAt) >= arena.ClockEvery {
 		m.clockAt = now
 		clock = arena.NewsClock(m.until.Sub(m.started), now.Sub(m.started), m.kind, m.goal)
+		for id, t := range m.team {
+			ctfSend(id, ctf.NewsTeamElsewhere(t))
+		}
 	}
 	if m.newBoard && now.Sub(m.boardAt) >= arena.BoardEvery {
 		m.newBoard, m.boardAt = false, now
@@ -392,36 +399,46 @@ func (m *arenaMatch) reviveDue(ctx context.Context, now time.Time) {
 }
 
 func (m *arenaMatch) revive(ctx context.Context, id int64, toGate bool) {
-	d, deps := m.r.d, gameWorldDeps()
-	e, ok := m.w.Hub.EntityByCharacterID(id)
+	var at *gameworld.StartPos
+	if toGate {
+		side, _ := m.teamOf(id)
+		p := m.w.Ref.Starts[side]
+		at = &p
+	}
+	reviveInMatch(ctx, m.r.d.Regen, m.r.d.Logger, m.w, id, at)
+}
+
+// reviveInMatch stands a dead player of an event's match up, whole, and moves
+// it to at when one is given.
+func reviveInMatch(ctx context.Context, regen RegenDeps, log *slog.Logger, w *gameworld.World, id int64, at *gameworld.StartPos) {
+	deps := gameWorldDeps()
+	e, ok := w.Hub.EntityByCharacterID(id)
 	if !ok || e.Life != world.LifeDead || deps.Chars == nil {
 		return
 	}
-	c, _, err := revivePlayer(ctx, deps.Chars, d.Regen.Mana, m.w.Hub, id)
+	c, _, err := revivePlayer(ctx, deps.Chars, regen.Mana, w.Hub, id)
 	if err != nil {
-		d.Logger.Warn("arena revive failed", "character_id", id, "err", err)
+		log.Warn("event revive failed", "character_id", id, "err", err)
 		return
 	}
 	if hp, err := deps.Chars.Heal(ctx, id, c.MaxHP(), c.MaxHP()); err == nil {
 		c.HP = hp
 	}
 	mp := c.MaxMP()
-	if d.Regen.Mana != nil {
-		d.Regen.Mana.Refill(id, mp)
+	if regen.Mana != nil {
+		regen.Mana.Refill(id, mp)
 	}
-	endBerserk(m.w.Hub, d.Regen.Berserk, id)
-	_ = sendRevived(ctx, e.Session, c, mp, d.Regen)
-	if !toGate {
+	endBerserk(w.Hub, regen.Berserk, id)
+	_ = sendRevived(ctx, e.Session, c, mp, regen)
+	if at == nil {
 		return
 	}
-	side, _ := m.teamOf(id)
-	at := m.w.Ref.Starts[side]
-	_, zone, bucket, pos, frame, err := instanceArrivalAt(m.w, nil, &at)
+	_, zone, bucket, pos, frame, err := instanceArrivalAt(w, nil, at)
 	if err == nil {
-		_, err = warpVia(ctx, e.Session, deps.Equipment, deps.Chars, m.w.Hub, deps.Zerk, zone, bucket, pos, frame, "arena revive")
+		_, err = warpVia(ctx, e.Session, deps.Equipment, deps.Chars, w.Hub, deps.Zerk, zone, bucket, pos, frame, "event revive")
 	}
 	if err != nil {
-		d.Logger.Warn("arena gate not reached", "character_id", id, "err", err)
+		log.Warn("event camp not reached", "character_id", id, "err", err)
 	}
 }
 
@@ -499,6 +516,7 @@ func (m *arenaMatch) home(ctx context.Context) {
 	for _, id := range m.players() {
 		m.revive(ctx, id, false)
 		arenaSend(id, arena.NewsEnded(m.kind))
+		ctfSend(id, ctf.NewsTeamElsewhere(ctf.TeamNone))
 	}
 	m.forget()
 	m.w.CloseManually()
@@ -511,6 +529,7 @@ func (m *arenaMatch) forget() {
 	for id, x := range r.playing {
 		if x == m {
 			delete(r.playing, id)
+			eventTeams.Delete(id)
 		}
 	}
 	delete(r.matches, m.w)
@@ -528,8 +547,10 @@ func (m *arenaMatch) leave(id int64) {
 	m.r.mu.Lock()
 	if m.r.playing[id] == m {
 		delete(m.r.playing, id)
+		eventTeams.Delete(id)
 	}
 	m.r.mu.Unlock()
+	ctfSend(id, ctf.NewsTeamElsewhere(ctf.TeamNone))
 }
 
 // arenaLeft is a character that left the world or its layer.

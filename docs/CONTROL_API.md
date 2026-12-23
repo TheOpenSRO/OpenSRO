@@ -369,8 +369,8 @@ the blocked lists, and the same in `-rules-file` stops the server at boot (exit 
 and the state file show the rules canonical: code names in capitals, actions and zones in lower
 case, world codes in capitals, a negative region as its 16-bit id, each list's entries once.
 
-**Not scopes.** OpenSRO runs no fortress war (`server/internal/siege`), no battle arena and no
-capture the flag (round 931), so there is no such scope: `fortress_war`, `arena` and `ctf` are
+**Not scopes.** OpenSRO runs no fortress war (`server/internal/siege`), and no rule has been
+written for the battle arena or Capture the Flag (rounds 1040, 1041), so there is no such scope: `fortress_war`, `arena` and `ctf` are
 refused by name with the reason. Round 936 adds the teleport actions, a destination scope and
 an hour scope (below) and the region read ("Regions").
 
@@ -1338,9 +1338,8 @@ after the `banned` one. A refused action (already muted, a GM's account) makes n
 audit line has it.
 
 **Not built, so not in the feed (round 931):** a battle arena's or a capture-the-flag match's
-result. OpenSRO runs neither mode (`server/internal/arena` holds only the arena's recovered
-structure and says "OpenSRO has no arena"; there is no capture-the-flag code), so there is no
-winner, side, kill count or participant list to publish. The event kinds will come with the modes.
+result. Both modes run since rounds 1040 and 1041, but no winner, side, kill count or
+participant list is published yet.
 
 **Not in the feed:**
 

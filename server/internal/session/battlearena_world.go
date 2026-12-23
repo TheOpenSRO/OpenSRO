@@ -65,17 +65,13 @@ func arenaFactor(ref *gameworld.WorldRef, key string) float64 {
 	return 1
 }
 
-// arenaCarryBuff puts the carried flag on a character's back or takes it off.
-func arenaCarryBuff(hub *world.Hub, id int64, on bool) {
-	r := arenaRuntime.Load()
-	if r == nil {
-		return
-	}
-	lookup, ok := r.d.SkillRefs.(skillByCode)
+// carryBuff puts a carried flag on a character's back or takes it off.
+func carryBuff(refs SkillRefStore, code string, hub *world.Hub, id int64, on bool) {
+	lookup, ok := refs.(skillByCode)
 	if !ok {
 		return
 	}
-	row, err := lookup.GetSkillByCode(context.Background(), arenaCarry)
+	row, err := lookup.GetSkillByCode(context.Background(), code)
 	if err != nil || row == nil {
 		return
 	}

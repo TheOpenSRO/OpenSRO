@@ -698,7 +698,7 @@ func monsterStrikeWithShare(ctx context.Context, deps strikeDeps, monster combat
 
 // Resolve the penalty only for the successful killing blow (0x4e6590).
 func landMonsterBlow(ctx context.Context, deps strikeDeps, monster combat.Monster, characterID int64, out monsterStrikeOutcome) (monsterStrikeOutcome, error) {
-	match := arenaMatchOf(characterID)
+	match := eventMatchOf(characterID)
 	hp, dropped, err := applyBlow(ctx, deps.chars, deps.hub, characterID, out.damage, func(c *character.Character) error {
 		cause := deathCause{killerLevel: monster.Level}
 		if kind := jobMobKind(monster.CodeName); kind != 0 {

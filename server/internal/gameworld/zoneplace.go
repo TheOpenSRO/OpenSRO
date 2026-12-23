@@ -62,16 +62,28 @@ func placeYaw(region uint16, yaw float64) float64 {
 	return yaw
 }
 
+// NamedPlace is a named position of objectstring.ifo, without case.
+func (r *Ref) NamedPlace(name string) (StartPos, bool) {
+	if r == nil {
+		return StartPos{}, false
+	}
+	p, ok := r.named[strings.ToLower(name)]
+	return p, ok
+}
+
 // buildZonePlaces fills ref.ZonePlaces: each OBJECT event zone's named
 // position, matched by name without case (the loader lower-cases the names).
 func buildZonePlaces(ref *Ref, t *reftable.Table) {
 	ref.ZonePlaces = map[string]ZonePlace{}
+	ref.named = map[string]StartPos{}
 	if t == nil {
 		return
 	}
 	byName := map[string][]string{}
 	for _, r := range t.Rows {
-		byName[strings.ToLower(t.Get(r, "Name"))] = r
+		n := strings.ToLower(t.Get(r, "Name"))
+		byName[n] = r
+		ref.named[n] = StartPos{Region: uint16(t.Int(r, "Region")), X: t.Float(r, "X"), Y: t.Float(r, "Y"), Z: t.Float(r, "Z")}
 	}
 	for name, z := range ref.EventZones {
 		if !strings.EqualFold(z.Event, ZoneEventObject) {
