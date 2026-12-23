@@ -99,6 +99,9 @@ Data.pk2 (`Prim\Snd\Player\`).
   (`fld [edi]`) instead, and skips that when `+0xe0` is set. The light
   colours are the D3DLIGHT9's own (`CObjRendererVS::vslot_025`: `+4`
   diffuse, `+0x24` ambient).
+- c14 is the point light of a dungeon's actors (dungeon.md, "Block lights");
+  its ambient, c13, is not touched by the pulse (READ). OpenSRO multiplies
+  both by the pulse colour since round 1044, the ambient by choice (OURS).
 - The end (`CIDecoSkill::FUN_00a53dd0`): vtable `+0x4c`,
   `CObjRendererVS::FUN_00c258b0`, clears `+0x1ec`; the next draw is the
   material's own.

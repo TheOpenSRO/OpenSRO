@@ -63,6 +63,7 @@ func _initialize() -> void:
 	_test_fade_out_after()
 	_test_freed_host()
 	_test_walk_events()
+	_test_dungeon_light()
 	BodyPulse.clear()
 	print("ALL PASS" if _failures == 0 else "%d FAILED" % _failures)
 	quit(0 if _failures == 0 else 1)
@@ -272,3 +273,38 @@ func _test_walk_events() -> void:
 	_check(not BodyPulse.on(body), "and ends a state's")
 	body.free()
 	BodyPulse.tick(0.0)
+
+## Round 1044: in a dungeon the point light's material term (c14) takes the
+## pulse colour too, and a pulse's copy follows the body to the next light.
+func _test_dungeon_light() -> void:
+	for code in [ObjectLight.OD0_LINE, FileAccess.get_file_as_string("res://scripts/assets/object.gdshaderinc")]:
+		var at: int = code.find("srr_od0 + srr_point_light(")
+		_check(at > 0 and code.substr(at, 220).contains("object_tint.w > 0.5 ? object_tint.rgb : srr_color(albedo"),
+			"the point light is multiplied by the pulse colour while it runs")
+	for code in [ObjectLight.SHADER_FN, FileAccess.get_file_as_string("res://scripts/assets/object.gdshaderinc")]:
+		_check(code.contains("object_tint.w > 0.5 ? object_tint.rgb * dungeon_ambient : dungeon_ambient"), "and so is its ambient (OURS)")
+	var a := DofReader.Light.new()
+	a.values = PackedFloat32Array([0, 10, 1, 1, 1, 1, 0.3, 0.3, 0.3, 0, 0, 0, 1, 0, 0])
+	var b := DofReader.Light.new()
+	b.values = PackedFloat32Array([50, 10, 1, 1, 1, 1, 0.3, 0.3, 0.3, 0, 0, 0, 1, 0, 0])
+	var base := _object_base()
+	var body := _body([ObjectLight.with_object_color(base, 0.6, a)])
+	var shared := _mesh(body, 0).material_override as ShaderMaterial
+	body.set_meta(CharacterLight.META_VALUE, 0.6)
+	body.set_meta(CharacterLight.META_POINT, a)
+	_start(body)
+	var copy := _mesh(body, 0).material_override as ShaderMaterial
+	_check(copy != shared and copy.get_shader_parameter("dungeon_point") == Vector4(0, 10, -1, 1), "the pulse's copy has the body's light")
+	body.set_meta(CharacterLight.META_POINT, b)
+	CharacterLight.set_on(body, 0.6, true)
+	BodyPulse.tick(0.1)
+	_check(_mesh(body, 0).material_override == copy and copy.get_shader_parameter("dungeon_point") == Vector4(50, 10, -1, 1),
+		"it follows the body to the next light")
+	_check(shared.get_shader_parameter("dungeon_point") == Vector4(0, 10, -1, 1), "the shared copy keeps its own light")
+	body.set_meta(CharacterLight.META_POINT, null)
+	BodyPulse.tick(0.1)
+	_check(copy.get_shader_parameter("dungeon_point") == Vector4.ZERO, "out of the dungeon's lights it has none")
+	body.set_meta(CharacterLight.META_POINT, b)
+	BodyPulse.stop(body)
+	_check(_mesh(body, 0).material_override == ObjectLight.with_object_color(base, 0.6, b), "the end gives the body its own material under the light it is at")
+	body.queue_free()

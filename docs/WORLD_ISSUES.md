@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-forty-fourth round — Berserk's colour under a dungeon's lamps
+
+Reported from the third live Capture the Flag match: a blue berserk kept the
+body's own colours, with only the effects blue.
+
+- [x] **The lamp's light ignored the pulse.** READ `c:0xc271ff`: while a body
+  pulses, c14 (the point light's diffuse) is multiplied by the pulse colour as
+  c10 and c11 are. The dungeon actors' point light took the material's colour,
+  so in every dungeon the body's own colour was added over the pulse. Any
+  state's colour (poison, burn, frostbite) had the same fault.
+- [x] **The lamp's ambient takes the pulse too.** OURS, asked for: the original
+  leaves c13 alone (READ `c:0xbeef24`, its only upload), 0.18 of each colour
+  under the arena's lamps, which was enough to keep a red suit red (MEASURED on
+  the screen). Now a body pulses in a dungeon as it does in a town.
+- [x] **The lamp of the spot where the pulse began.** CharacterLight leaves a
+  pulse's copies alone, so they kept their first light; BodyPulse now moves
+  them to the light the body is nearest to.
+- Checks: client `tests` 488 suites, one failing under load (the key
+  schedule's timing, 2.81 ms) and passing alone (1.07 ms); a blue berserk in
+  both camps with the real client; perf gate Jangan not slower.
+
 ## One-thousand-and-forty-third round — Capture the Flag: closed doors, keys and the result
 
 Reported from the second live match.
