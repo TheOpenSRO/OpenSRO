@@ -266,6 +266,8 @@ class MonsterDamaged:
 	var monster_id: int
 	var damage: int
 	var remaining_hp: int
+	## Round 1052: the COS uid whose blow this was; 0 for a player's blow.
+	var striker: int = 0
 
 ## One live monster, from decode_monster_list_result().
 ## Round 1031: which shape a monster stands in (server
@@ -615,6 +617,10 @@ static func decode_monster_damaged(data: PackedByteArray) -> MonsterDamaged:
 	m.monster_id = data.decode_s64(0)
 	m.damage = data.decode_u32(8)
 	m.remaining_hp = data.decode_u32(12)
+	# Round 1052: a pet's blow appends the striker's COS uid; a player's
+	# payload is still the 16 bytes above.
+	if data.size() >= 20:
+		m.striker = data.decode_u32(16)
 	return m
 
 ## Decodes an OpMonsterDied broadcast payload, returning the monster ID

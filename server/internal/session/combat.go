@@ -613,6 +613,11 @@ type MonsterDamaged struct {
 	MonsterID   int64
 	Damage      int32
 	RemainingHP int32
+	// Striker is the COS uid whose blow this was (round 1052): zero for a
+	// player's own blow, and left out of the payload then (the 16 bytes every
+	// reader already takes). A pet's blow names the pet so every client in
+	// view can play its swing -- the killing blow's included.
+	Striker uint32
 }
 
 func (r *MonsterDamaged) Encode() []byte {
@@ -620,7 +625,11 @@ func (r *MonsterDamaged) Encode() []byte {
 	buf := make([]byte, 8)
 	binary.LittleEndian.PutUint32(buf[0:4], uint32(r.Damage))
 	binary.LittleEndian.PutUint32(buf[4:8], uint32(r.RemainingHP))
-	return append(out, buf...)
+	out = append(out, buf...)
+	if r.Striker != 0 {
+		out = binary.LittleEndian.AppendUint32(out, r.Striker)
+	}
+	return out
 }
 
 func DecodeMonsterDamaged(data []byte) (*MonsterDamaged, error) {
@@ -631,11 +640,15 @@ func DecodeMonsterDamaged(data []byte) (*MonsterDamaged, error) {
 	if len(rest) < 8 {
 		return nil, errors.New("session: decoding MonsterDamaged: truncated")
 	}
-	return &MonsterDamaged{
+	m := &MonsterDamaged{
 		MonsterID:   id,
 		Damage:      int32(binary.LittleEndian.Uint32(rest[0:4])),
 		RemainingHP: int32(binary.LittleEndian.Uint32(rest[4:8])),
-	}, nil
+	}
+	if len(rest) >= 12 {
+		m.Striker = binary.LittleEndian.Uint32(rest[8:12])
+	}
+	return m, nil
 }
 
 // MonsterDied is the OpMonsterDied broadcast payload.
