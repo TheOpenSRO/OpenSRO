@@ -236,9 +236,9 @@ Find all the effects this applies to and what exact times they trigger."
       concrete step is 0xB001 [1] followed by the character data 0x3013 (client FUN_008a8c00).
 - [ ] **IBUV (the image code) is skipped** on the retail gateway: 0xA102 goes straight after the
       password. Needs the 0x2322 blob's format (another round-788 lane decodes it) to send one.
-- [ ] **No idle limit on the retail listeners.** Retail sweeps every 10 s and closes past 60 s idle
-      (the 60 s INFERRED: no override of the default found). The client's keep-alive (5 s of
-      silence) would keep a live one open.
+- [x] **No idle limit on the retail listeners** -- round 1047: `gateway.Server.IdleTimeout`
+      (60 s on both retail listeners, `retailsrv.IdleTimeout`), the client's keep-alive keeps a
+      live one open (`idle1047_test.go`).
 - [ ] **"Already connected" between gateway and agent:** the gateway decides with no session and
       the agent admits with `LoginService.AdmitSession`; whatever registry the login-rules lane
       keeps must be kept there too, and a login admitted but not yet at the agent (up to 10 s) is

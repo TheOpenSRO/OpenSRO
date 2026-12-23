@@ -980,6 +980,13 @@ type Server struct {
 	// Any other peer is served as before and never parsed. Empty (the
 	// default): no connection is read for a header, as before round 901.
 	TrustedProxies proxyproto.Trusted
+
+	// IdleTimeout, when positive, closes a session that has sent nothing for
+	// that long (round 1047, the retail listeners: retail sweeps every 10 s
+	// and closes past 60 s idle). It is the session's EndWhenSilent limit,
+	// set before the read loop; a live client's keep-alive (one packet every
+	// 5 s) keeps it open. Zero (the default): no limit, as before.
+	IdleTimeout time.Duration
 }
 
 // ProxyHeaderTimeout is how long a trusted proxy has to send its whole
@@ -1186,6 +1193,9 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 			return
 		}
 	}
+	if s.IdleTimeout > 0 {
+		sess.EndWhenSilent(s.IdleTimeout)
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -1202,7 +1212,6 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn, logger *slog.Logg
 				return
 			}
 		}
-
 		var p *proto.Packet
 		var err error
 		if sess.codec != nil {
