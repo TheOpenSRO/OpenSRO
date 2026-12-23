@@ -44,6 +44,13 @@ class FakeWorld extends Node:
 	func hide_npc_talk_silently() -> void: log.append("closed")
 	func end_npc_talk() -> void: log.append("end")
 
+## A news is a system line and the notice in the middle of the screen.
+func _shown(keys: Array) -> Array:
+	var out := []
+	for k in keys:
+		out.append_array([k, "banner " + k])
+	return out
+
 func _test_controller() -> void:
 	# Loaded here: it names the autoloads.
 	var script := load("res://scripts/world/flagwar_ui.gd") as GDScript
@@ -65,8 +72,7 @@ func _test_controller() -> void:
 	ui.menu = 2
 	ui.on_news("ff00".hex_decode())
 	ui.on_news("0d".hex_decode())
-	_check(w.log == ["UIIT_MSG_FLAGWAR_GAME_JOIN_SUCCES", "UIIT_MSG_FLAGWAR_GAME_JOIN_CANCEL", "UIIT_MSG_FLAGWAR_STANDBY_5",
-		"banner UIIT_MSG_FLAGWAR_STANDBY_5"], "the sign-up's lines (%s)" % [w.log])
+	_check(w.log == _shown(["UIIT_MSG_FLAGWAR_GAME_JOIN_SUCCES", "UIIT_MSG_FLAGWAR_GAME_JOIN_CANCEL", "UIIT_MSG_FLAGWAR_STANDBY_5"]), "the sign-up's lines (%s)" % [w.log])
 	w.log.clear()
 	var from := Vector3(1300, 0, 90)
 	var to := Vector3(1300, 0, 120)
@@ -79,10 +85,20 @@ func _test_controller() -> void:
 	_check(not ui.door_stop(to, from).is_empty() and ui.door_stop(Vector3(960, 0, 90), Vector3(960, 0, 120)).is_empty(), "from both sides, and only there")
 	for m in ["ff0be90000000002004162", "ff0be80000000102004162", "ff0902004162", "ff0a", "ff100002004162", "ff100102004162", "ff0c", "ff16"]:
 		ui.on_news(m.hex_decode())
-	_check(w.log == ["UIIT_MSG_FLAGWAR_PICKUP_MASTERKEY Ab", "UIIT_MSG_FLAGWAR_PICKUP_FLAG_OURTEAM Ab",
+	_check(w.log == _shown(["UIIT_MSG_FLAGWAR_PICKUP_MASTERKEY Ab", "UIIT_MSG_FLAGWAR_PICKUP_FLAG_OURTEAM Ab",
 		"UIIT_MSG_FLAGWAR_PICKUP_FLAG_OTHERTEAM", "UIIT_MSG_FLAGWAR_FLAG_MISSION_CLEAR Ab", "UIIT_MSG_FLAGWAR_FLAG_MISSION_THEIRS",
-		"UIIT_MSG_FLAGWAR_GO_TO_ZONE", "UIIT_MSG_FLAGWAR_GAME_LOSE"], "a match's lines (%s)" % [w.log])
+		"UIIT_MSG_FLAGWAR_GO_TO_ZONE", "UIIT_MSG_FLAGWAR_GAME_LOSE"]), "a match's lines (%s)" % [w.log])
 	_check(ui.door_stop(from, to).is_empty(), "the key opens it")
+	w.log.clear()
+	for m in ["ff11", "ff17", "ff14"]:
+		ui.on_news(m.hex_decode())
+	_check(w.log == _shown(["UIIT_MSG_FLAGWAR_GAME_WIN", "UIIT_MSG_FLAGWAR_GAME_DRAW"]) + ["UIIT_MSG_FLAGWAR_GAME_ENTERD_ERORR"],
+		"the result in the middle of the screen (%s)" % [w.log])
+	# The camps are left and never entered, whatever is open.
+	for x in [[1940, 1900], [-20, 20]]:
+		var camp := Vector3(x[0], 0, 5)
+		var hall := Vector3(x[1], 0, 5)
+		_check(ui.door_stop(camp, hall).is_empty() and not ui.door_stop(hall, camp).is_empty(), "a camp's door at %d" % x[0])
 	ui.on_news("fff0ff00".hex_decode())
 	ui.on_news("fff00101".hex_decode())
 	_check(not ui.door_stop(from, to).is_empty(), "the next match's doors are locked again")

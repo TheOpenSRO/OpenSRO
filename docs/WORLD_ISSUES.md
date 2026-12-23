@@ -7483,6 +7483,30 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-forty-third round — Capture the Flag: closed doors, keys and the result
+
+Reported from the second live match.
+
+- [x] **Monsters struck through a closed door, and their key taken.** Only
+  moves asked the doors. Now every blow at a monster (`mayStrikeMonster`),
+  every blow at a player (`ctfMatch.attackCode`) and a monster's notice, chase
+  and swing (`outOfMobsReach`) ask which of the map's five parts the two stand
+  in (`capflag_areas.go`). The refusal is READ: 0x3010.
+- [x] **The spawn rooms.** MEASURED on the floors: their doors let a walker out
+  and never in. The server holds that for legs and sprints too
+  (`gameworld.DoorBlock.Out`), and nothing is struck through them, ever.
+- [x] **A key is its own team's.** OURS, asked for: in the original either team
+  may take either key, and so shut the other in.
+- [x] **The result in the middle of the screen.** READ `c:0x4f8a4a`: every text
+  of the event is the large notice. OpenSRO had them as system lines.
+- [x] **Area skills and traps in an event** passed over the other team: they
+  asked jobs and capes, not the event's teams.
+- Checked and kept: an opened door's smoke stays (READ, `c:0x9e01c0` is the only
+  reader of the open doors); the way home is the place the match took the player
+  from (READ `s:0x5f80b0`; MEASURED here in both live matches); a teleport lands
+  on the point exactly (READ, `teleport_network.md`), and so does a camp
+  (`s:0x645740`).
+
 ## One-thousand-and-forty-second round — what the first live Capture the Flag match showed
 
 - [x] **"I went out of the map."** The player is a warrior: the server put a sprint's landing

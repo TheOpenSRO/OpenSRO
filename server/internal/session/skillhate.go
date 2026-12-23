@@ -195,7 +195,7 @@ func castThreat(ctx context.Context, d combatDeps, caster, friend world.Entity, 
 		rec.attacker = friend.CharacterID
 	} else if row.TargetRequired {
 		m, ok := d.monsters.Get(primary)
-		if !ok || m.HP <= 0 || m.Zone != caster.Zone || !uniqueBuildAllows(caster.CharacterID, m) {
+		if !ok || m.HP <= 0 || m.Zone != caster.Zone || !mayStrikeMonster(caster.CharacterID, m) {
 			return
 		}
 		for _, tg := range collectSkillTargets(row, caster, m, d.monsters, reach) {

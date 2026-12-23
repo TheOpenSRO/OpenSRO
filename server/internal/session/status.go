@@ -252,7 +252,7 @@ func (s *statusRuntime) applyToMonster(d combatDeps, characterID int64, castRow 
 		return 0
 	}
 	m, ok := d.monsters.Get(monsterID)
-	if !ok || m.HP <= 0 || !uniqueBuildAllows(characterID, m) {
+	if !ok || m.HP <= 0 || !mayStrikeMonster(characterID, m) {
 		return 0
 	}
 	target := statuseffect.Target{Level: m.Level}
@@ -1018,7 +1018,7 @@ func (s *statusRuntime) step(ctx context.Context, now time.Time) {
 // and a kill is credited from the damage call's own died result.
 func (s *statusRuntime) dealMonsterTick(ctx context.Context, d combatDeps, mt monsterTick) error {
 	m, ok := monsterOf(d.monsters, mt.id)
-	if !ok || (!mt.tick.SourceIsMonster && !uniqueBuildAllows(mt.tick.SourceID, m)) {
+	if !ok || (!mt.tick.SourceIsMonster && !mayStrikeMonster(mt.tick.SourceID, m)) {
 		return nil
 	}
 	dmg := mt.tick.Damage

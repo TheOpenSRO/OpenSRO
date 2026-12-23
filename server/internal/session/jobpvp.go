@@ -204,6 +204,8 @@ func pvpRefusalText(code uint16) string {
 		return "UIIT_MSG_SKILL_USE_FAIL_DAILY_PKLIMIT_EXCEEDED"
 	case jobs.ErrTotalPKLimit:
 		return "UIIT_MSG_SKILL_USE_FAIL_TOTAL_PKLIMIT_EXCEEDED"
+	case jobs.ErrPathBlocked:
+		return "UIIT_SKILL_USE_FAIL_PATH_INTERRUPTED"
 	case untouchableCode:
 		return untouchableRefusal
 	case jobs.SilentRefusal:

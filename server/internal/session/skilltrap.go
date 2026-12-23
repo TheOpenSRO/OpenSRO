@@ -35,7 +35,7 @@ func circleVictim(d combatDeps, origin world.Entity, radius float64) (combat.Mon
 	var closest combat.Monster
 	var best float64
 	for _, m := range d.monsters.InWindow(nil, centre, combat.CellsWithin(efrCellRadius)) {
-		if m.HP <= 0 || !uniqueBuildAllows(origin.CharacterID, m) {
+		if m.HP <= 0 || !mayStrikeMonster(origin.CharacterID, m) {
 			continue
 		}
 		dist := dist3(origin.Pos, world.Position{X: m.X, Y: m.Y, Z: m.Z})
@@ -122,6 +122,9 @@ func trapEnemy(ctx context.Context, d combatDeps, origin, caster, v world.Entity
 	if _, blocked := scopedAction(ctx, settings.RuleActionPK, origin, caster, v); blocked {
 		return false
 	}
+	if code, in := eventAttack(caster.CharacterID, v.CharacterID); in {
+		return code == 0 // round 1043: in a match the teams and the doors decide
+	}
 	a, t := pvpFighter(ctx, d, caster), pvpFighter(ctx, d, v)
 	return jobs.AttackCode(a, t, false, true, guildsHostile(ctx, caster.CharacterID, v.CharacterID)) == 0
 }
@@ -153,7 +156,7 @@ func hostileCircle(d combatDeps, origin, caster world.Entity, v []int32, radius 
 			}
 			dist := dist3(origin.Pos, world.Position{X: m.X, Y: m.Y, Z: m.Z})
 			bc := float64(combat.PlayerBCRadius + m.BCRadius)
-			if dist > float64(v[2])+bc || !uniqueBuildAllows(caster.CharacterID, m) {
+			if dist > float64(v[2])+bc || !mayStrikeMonster(caster.CharacterID, m) {
 				continue
 			}
 			if kind := jobMobKind(m.CodeName); kind != 0 && jobs.MonsterAttackCode(jobStateNow(ctx, caster.CharacterID), kind) != 0 {

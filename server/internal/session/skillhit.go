@@ -174,7 +174,7 @@ func (c *castContext) rowValue(code string, i int) (int, bool) {
 func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	d := c.d
 	m, ok := d.monsters.Get(tg.ID)
-	if !ok || m.HP <= 0 || m.Zone != c.attacker.Zone || !uniqueBuildAllows(c.casterID, m) {
+	if !ok || m.HP <= 0 || m.Zone != c.attacker.Zone || !mayStrikeMonster(c.casterID, m) {
 		return targetOutcome{}, nil
 	}
 	out := targetOutcome{before: m, blocked: true, ok: true, imbueOnly: tg.Role == 1, share: tg.Share}

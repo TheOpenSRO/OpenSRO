@@ -112,6 +112,9 @@ func (c *castContext) areaEnemy(t pvpTarget) bool {
 	if _, blocked := scopedAction(c.ctx, settings.RuleActionPK, c.attacker, e); blocked {
 		return false
 	}
+	if code, in := eventAttack(c.casterID, e.CharacterID); in {
+		return code == 0 // round 1043: in a match the teams and the doors decide
+	}
 	a, b := pvpFighter(c.ctx, c.d, c.attacker), pvpFighter(c.ctx, c.d, e)
 	war := guildsHostile(c.ctx, c.casterID, e.CharacterID)
 	code := jobs.AttackCode(a, b, false, true, war)
@@ -194,7 +197,7 @@ func (c *castContext) collectArea(row *refdata.Skill, first areaTarget, weaponRa
 	if flags&efrObjects != 0 && c.d.monsters != nil {
 		cell := world.CellOf(c.attacker.Zone, home)
 		for _, m := range c.d.monsters.InWindow(nil, cell, combat.CellsWithin(efrChainCap)) {
-			if m.HP <= 0 || m.CodeName == "MOB_AUTOMOB" || !uniqueBuildAllows(c.casterID, m) {
+			if m.HP <= 0 || m.CodeName == "MOB_AUTOMOB" || !mayStrikeMonster(c.casterID, m) {
 				continue
 			}
 			if k := jobMobKind(m.CodeName); k != 0 && jobs.MonsterAttackCode(jobStateNow(c.ctx, c.casterID), k) != 0 {

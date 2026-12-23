@@ -16,6 +16,7 @@ const (
 // The attack refusals (the client's category-4 keys, c:0x7b8b40).
 const (
 	ErrWrongTarget    uint16 = 0x3006 // UIIT_SKILL_USE_FAIL_WRONGTARGET
+	ErrPathBlocked    uint16 = 0x3010 // UIIT_SKILL_USE_FAIL_PATH_INTERRUPTED (round 1043)
 	ErrNoBattleField  uint16 = 0x3018 // ITS_NOT_A_BATTLE_FIELD
 	ErrPartyMember    uint16 = 0x3022 // CANT_ATTACK_PARTY_MEMBER
 	ErrCaravanLevel1  uint16 = 0x3024 // CANT_ATTACK_CARAVAN_LEVEL1

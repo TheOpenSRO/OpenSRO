@@ -89,7 +89,7 @@ func beginAttackCast(d combatDeps, from world.Entity, req *UseSkillRequest, row 
 				}
 				return
 			}
-			if !cosRegionsAdjacent(caster.Zone, caster.Pos, m.Zone, world.Position{X: m.X, Z: m.Z}) || !uniqueBuildAllows(id, m) ||
+			if !cosRegionsAdjacent(caster.Zone, caster.Pos, m.Zone, world.Position{X: m.X, Z: m.Z}) || !mayStrikeMonster(id, m) ||
 				(requiresKnockdown(row) && !knockedDown(m.ID, time.Now())) ||
 				jobs.MonsterAttackCode(jobStateNow(ctx, id), jobMobKind(m.CodeName)) != 0 {
 				abort(invalidTargetRefusal)

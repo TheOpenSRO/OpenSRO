@@ -62,7 +62,20 @@ walls for a dungeon and keeps them within 150 (OURS).
 
 - The key lies where its holder fell. A click on it opens the door of the
   clicker's own team, for everybody and for the rest of the match
-  (`s:0x646ea0`, `s:0x6460c0`). A locked door throws a player back with `08`;
+  (`s:0x646ea0`, `s:0x6460c0`). In the original anybody may take either key, so
+  a team can take the enemy's and shut it in for good. Here a key is the team's
+  in whose hall it fell, and the other team's click does nothing (OURS, round
+  1043).
+- The open door's smoke (`event_p_door.bsr`) stays: the client keeps the open
+  doors in a list of its own (`c:0x4f8810`), which only the walk asks
+  (`c:0x9e01c0`).
+- The map is five parts (MEASURED on its floors): two camps, two halls and the
+  court of the white pole. A camp's door (x 1921 and -2) lets a walker out and
+  never in. No blow, skill, pet or monster's notice passes a closed hall door,
+  the wall between the halls or a camp's door; the refusal is the original's for
+  a blocked path, 0x3010 (`session/capflag_areas.go`, round 1043: the original
+  asks its floors' edges, this server the parts).
+- A locked door throws a player back with `08`;
   here the walk ends at it, on both sides of the wire.
 - The carried flag is one model for both teams (`getflag.bsr`, one texture; MEASURED), on
   `Bip01 Spine` with Rotate 990: upright along the spine.
@@ -133,6 +146,13 @@ or 4 of their material list, Slot 0x073F: over everything but the weapon and
 the shield. No mark floats over anybody (until round 1042 the PvP marks stood
 in). Names keep their colour: the rule for them (`c:0x9cfd50`) does not ask the
 team.
+
+Every text goes to the large notice in the middle of the screen
+(`c:0x4f8a4a`, `c:0x77b5b0`), the result too; codes 14 and 15 alone are a system
+line (`c:0x4f9017`). The system line under each notice is OURS.
+
+The way home is the layer's close (`s:0x5f80b0`): each player to the place kept
+when the match took it.
 
 The clock (`CIFTimerWnd`) touches the minimap's left edge, 68 down
 (`c:0x79f030`: the screen's width - its own - 0x81, 0x44).

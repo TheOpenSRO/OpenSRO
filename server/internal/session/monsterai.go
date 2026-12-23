@@ -1254,7 +1254,7 @@ func (a *monsterAI) seatEntity(b *brain, id int64) (world.Entity, bool) {
 	if !ok || e.Zone != b.m.Zone || e.Life == world.LifeDead || e.Held {
 		return e, false
 	}
-	if _, no := a.untouchable[id]; no || concealedFromMob(b.m, id) {
+	if _, no := a.untouchable[id]; no || outOfMobsReach(b.m, id) {
 		return e, false
 	}
 	return e, jobMobMayTarget(b.m.CodeName, id)
@@ -1609,7 +1609,7 @@ func (a *monsterAI) acquire(b *brain) bool {
 					continue
 				}
 				// Round 786: not an untouchable player (FUN_00540de0, READ).
-				if _, no := a.untouchable[e.CharacterID]; no || concealedFromMob(b.m, e.CharacterID) || quietForMob(b.m, e.CharacterID) {
+				if _, no := a.untouchable[e.CharacterID]; no || outOfMobsReach(b.m, e.CharacterID) || quietForMob(b.m, e.CharacterID) {
 					continue
 				}
 				// Round 802: an NPC thief or hunter scans by job
@@ -1679,7 +1679,7 @@ func (a *monsterAI) battleTick(b *brain) {
 	// or in body mode 2 -- fails AITactics_IsValidTarget (0x540e2f, READ) and
 	// takes the same 0x23 exit.
 	_, protected := a.untouchable[b.target]
-	if ok && (concealedFromMob(b.m, b.target) || !jobMobMayTarget(b.m.CodeName, b.target)) {
+	if ok && (outOfMobsReach(b.m, b.target) || !jobMobMayTarget(b.m.CodeName, b.target)) {
 		protected = true // its job changed under the fight (round 802)
 	}
 	if !ok || e.Zone != b.m.Zone || killed || e.Life == world.LifeDead || e.Held || protected {
@@ -2088,7 +2088,7 @@ func (a *monsterAI) runStrikeTarget(id int64, job strikeJob, victim monsterVicti
 	if isCOSUID(victim.id) {
 		return a.runCOSStrike(id, job)
 	}
-	if concealedFromMob(job.m, victim.id) {
+	if outOfMobsReach(job.m, victim.id) {
 		return false
 	}
 	// One world-hub read for the dead check and the level. A swing handed

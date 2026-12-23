@@ -498,7 +498,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 	first, cast := beginSwingCast(sess, deps, characterID, target, first, pending)
 	keepUp.armRun(characterID, target, first, cast, func(run *autoRun) (time.Duration, bool) {
 		m, ok := deps.monsters.Get(target)
-		if !ok || m.HP <= 0 || !uniqueBuildAllows(characterID, m) || !canFocus(characterID, false, target, time.Now()) {
+		if !ok || m.HP <= 0 || !mayStrikeMonster(characterID, m) || !canFocus(characterID, false, target, time.Now()) {
 			return 0, false
 		}
 		// A dead attacker's keep-up is over (round 549): markDead cancels it
