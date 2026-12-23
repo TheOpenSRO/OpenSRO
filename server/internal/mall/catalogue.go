@@ -125,6 +125,9 @@ type Catalogue struct {
 	// NPCHonor is the honor-point price of each NPC store item with one
 	// (round 865, honorgoods.go): the honor stores' goods.
 	NPCHonor map[int64]int64
+	// NPCCoin is the arena-coin price of each NPC store item sold for coins
+	// (round 1040, coingoods.go).
+	NPCCoin map[int64]int64
 }
 
 // Shop is the registered shop at (group, index), the lookup s:0x526610 makes
@@ -271,7 +274,7 @@ func Build(t Tables, items func(code string) (Item, bool)) *Catalogue {
 	cat := &Catalogue{Groups: map[int]*Group{}}
 	// Round 844: the packages NPC groups' tabs sell (their goods' package
 	// codes), for their GP prices.
-	npcPackages := map[string]bool{}
+	npcPackages, arenaPackages := map[string]bool{}, map[string]bool{}
 	for _, r := range live(t.ShopGroup) {
 		if noNPC(col(r, 4)) {
 			continue
@@ -281,6 +284,9 @@ func Build(t Tables, items func(code string) (Item, bool)) *Catalogue {
 				for _, tc := range tabsOf[tg] {
 					for _, gd := range goodsOf[tc] {
 						npcPackages[gd.Package.Code] = true
+						if col(r, 4) == arenaExchanger {
+							arenaPackages[gd.Package.Code] = true
+						}
 					}
 				}
 			}
@@ -288,6 +294,7 @@ func Build(t Tables, items func(code string) (Item, bool)) *Catalogue {
 	}
 	cat.NPCGP = buildNPCGPPrices(packages, npcPackages)
 	cat.NPCHonor = buildNPCHonorPrices(packages, npcPackages)
+	cat.NPCCoin = buildNPCCoinPrices(packages, arenaPackages)
 	for _, r := range live(t.ShopGroup) {
 		id, err := strconv.Atoi(col(r, 2))
 		if err != nil || !noNPC(col(r, 4)) {

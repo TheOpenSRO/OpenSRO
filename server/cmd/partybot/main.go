@@ -1375,6 +1375,8 @@ func main() {
 		err = questScenario(*addr, *name, *questRace, *level, *questsDir, *npcsCSV, *npcposCSV, flag.Args())
 	case "jupiter":
 		err = jupiterScenario(*addr, *name, *invite, *level, flag.Args())
+	case "arena":
+		err = arenaScenario(*addr, *level, flag.Args())
 	default:
 		err = fmt.Errorf("unknown -mode %q", *mode)
 	}

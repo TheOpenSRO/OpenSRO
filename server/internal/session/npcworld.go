@@ -217,6 +217,51 @@ func (w *npcWorld) add(n *npcspawn.NPC, zone string, x, z float64, ents []world.
 	}
 }
 
+// remove takes the NPC uid out while the world runs and off the clients whose
+// window holds it (round 1040, the arena's flagpoles).
+func (w *npcWorld) remove(uid uint32, ents []world.Entity) {
+	w.mu.Lock()
+	w.idx.Lock()
+	cells := map[combat.Cell]bool{}
+	for _, p := range w.byUID[uid] {
+		c := combat.CellOf(p.zone, p.x, p.z)
+		cells[c] = true
+		kept := make([]*npcspawn.NPC, 0, len(w.byCell[c]))
+		for _, n := range w.byCell[c] {
+			if n.UID != uid {
+				kept = append(kept, n)
+			}
+		}
+		w.byCell[c] = kept
+		w.placed--
+	}
+	delete(w.byUID, uid)
+	w.idx.Unlock()
+	var to []*gateway.Session
+	for _, e := range ents {
+		if e.Session == nil {
+			continue
+		}
+		at, ok := w.sent[e.Session.ID()]
+		for c := range cells {
+			if ok && at.Zone == c.Zone && at.Near(c, AOIRadius) {
+				to = append(to, e.Session)
+				break
+			}
+		}
+	}
+	w.mu.Unlock()
+	fs, err := npcspawn.DespawnGroup([]uint32{uid}, npcGroupChunk)
+	if err != nil {
+		return
+	}
+	for _, s := range to {
+		for _, f := range fs {
+			_ = s.Send(&proto.Packet{Opcode: f.Opcode, Data: f.Data})
+		}
+	}
+}
+
 // window is the cells of the window centred on c.
 func window(c combat.Cell) []combat.Cell {
 	out := make([]combat.Cell, 0, (2*AOIRadius+1)*(2*AOIRadius+1))

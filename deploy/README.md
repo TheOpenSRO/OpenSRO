@@ -207,6 +207,17 @@ first. The honor goods' item ids must exist in the server's item table (the refd
 `-items-csv`) from the same archive. The players need this release's client: it maps the server's
 refusal to "Selected item cannot be purchased due to insufficient amount of honor points."
 
+## The battle arena (round 1040): its two tables, and the coin prices in `-mall-csv`
+
+`arenaschedule.csv` and `_RefGameWorldNPC.csv` go in `-gameworld-dir`
+(docs/protocol/battle_arena.md, "Data"). The exchanger's coin prices are `npccoin` rows of the mall CSV:
+export it again as in the section above and, when the check there shows other changes, add only the new rows:
+
+```
+cp ~/opensro/data/mall.csv ~/opensro/data/mall.csv.bak
+grep '^npccoin,' mall.csv.new >> ~/opensro/data/mall.csv
+```
+
 ## Moving an install from srrevamp to OpenSRO (round 704)
 
 The project was called srrevamp until 2026-10-03. The rename changed every name a deployed

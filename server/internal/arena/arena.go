@@ -1,9 +1,8 @@
-// Package arena holds the battle-arena structure recovered from
-// SR_GameServer.exe.
-//
-// OpenSRO has no arena. What this package records is the SHAPE of the system --
-// its modes, its scoring kinds and its currency -- which is what the class
-// family and the vtable index give up without reading the match logic.
+// Package arena holds the battle arena's rules without its world: how players
+// are paired (match.go), how points and flags are counted (score.go), when
+// sign-up and matches run (schedule.go) and the bytes of both sides (wire.go).
+// The running match is internal/session's battlearena*.go. This file keeps the
+// class family of the original's game server and its currency codes.
 //
 // See docs/protocol/battle_arena.md.
 package arena

@@ -701,7 +701,7 @@ func useSkillHandler(
 		}
 		// Round 860 (scrollhold.go): held by the scroll state -- retail's
 		// 0x7074 refused {3, 0x4004}, silent; here the silent end.
-		if scrollHolds(sess) || !statusFX.characterCanAct(characterID) {
+		if scrollHolds(sess) || arenaBusy(characterID) || !statusFX.characterCanAct(characterID) {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: silentRefusal}).Encode()})
 		}
 		// Round 786 (arrival.go): no skill while untouchable. READ on the

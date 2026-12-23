@@ -264,6 +264,10 @@ func _lines_tests() -> void:
 	var hl := L.compose(pot, {"type_name": "Potion", "price": 30000, "honor_price": 10})
 	_check(_texts(hl).slice(-2) == PackedStringArray(["Price : 30000Gold", "Honor Point : 10P"]) and hl[-1]["color"] == L.WHITE,
 		"an honor good: the honor price line, white, after the gold (got %s)" % str(_texts(hl)))
+	# Round 1040: an arena coin good's coins after its gold (c:0x679581).
+	var al := L.compose(pot, {"type_name": "Potion", "price": 40000, "coin_price": 92})
+	_check(_texts(al).slice(-2) == PackedStringArray(["Price : 40000Gold", "Arena Coin : 92Unit"]) and al[-1]["color"] == L.WHITE,
+		"a coin good: the coin line, white, after the gold (got %s)" % str(_texts(al)))
 
 ## A text file's bytes as the archive stores them: UTF-16LE with its BOM.
 ## Round 795: the COS summon items (UI_SILKMALL 0x684740, 0x6771c0). The rows

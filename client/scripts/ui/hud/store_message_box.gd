@@ -198,6 +198,11 @@ var _gp_edit: LineEdit
 ## row's place, one more CONFIRM_ROW_GROWTH.
 var honor_unit_price := 0
 var _honor_edit: LineEdit
+## Round 1040: the arena coins a good of the arena's exchanger costs, the
+## last row (c:0x7c4758 `test ebx,0x400` -> 0x7c1a80 kind 10:
+## UIIT_MSG_ARENA_HONORMEDAL / UIIT_STT_UNIT).
+var coin_unit_price := 0
+var _coin_edit: LineEdit
 
 func _build_confirm_buy(opts: Dictionary) -> bool:
 	# Round 844 lane G part 2: a second row for a GP price (c:0x7c4276 `test
@@ -205,7 +210,8 @@ func _build_confirm_buy(opts: Dictionary) -> bool:
 	# the count times the cost, one more CONFIRM_ROW_GROWTH).
 	gp_unit_price = int(opts.get("gp_unit_price", 0))
 	honor_unit_price = int(opts.get("honor_unit_price", 0))
-	var rows := 1 + (1 if gp_unit_price > 0 else 0) + (1 if honor_unit_price > 0 else 0)
+	coin_unit_price = int(opts.get("coin_unit_price", 0))
+	var rows := 1 + (1 if gp_unit_price > 0 else 0) + (1 if honor_unit_price > 0 else 0) + (1 if coin_unit_price > 0 else 0)
 	var box_size := CONFIRM_BUY_BASE + Vector2(0, CONFIRM_ROW_GROWTH * rows)
 	_set_box_size(box_size)
 	_add_frame(box_size)
@@ -247,13 +253,24 @@ func _build_confirm_buy(opts: Dictionary) -> bool:
 			var honor_row := _builder.build_section(slot_layout, "Create")
 			if honor_row != null:
 				honor_row.name = "HonorRow"
-				honor_row.position = Vector2(0, CONFIRM_ROW_Y + CONFIRM_ROW_GROWTH * (rows - 1))
+				honor_row.position = Vector2(0, CONFIRM_ROW_Y + CONFIRM_ROW_GROWTH * (rows - 1 - (1 if coin_unit_price > 0 else 0)))
 				honor_row.size = Vector2(box_size.x, CONFIRM_ROW_GROWTH)
 				add_child(honor_row)
 				_static_text(honor_row.get_node_or_null("GDR_ITEMMALL_CONFIRM_STA_1"), _text("UIIT_STT_TC_HONOR_POINT", "Honor Point"))
 				_static_text(honor_row.get_node_or_null("GDR_ITEMMALL_CONFIRM_STA_2"), _text("UIIT_STT_SILKMALL_P_POINT", "P"))
 				_honor_edit = _readonly(honor_row.get_node_or_null("GDR_ITEMMALL_CONFIRM_EDIT"))
 				UiBuilder.settle_authored_rects(honor_row)
+		if coin_unit_price > 0:
+			var coin_row := _builder.build_section(slot_layout, "Create")
+			if coin_row != null:
+				coin_row.name = "CoinRow"
+				coin_row.position = Vector2(0, CONFIRM_ROW_Y + CONFIRM_ROW_GROWTH * (rows - 1))
+				coin_row.size = Vector2(box_size.x, CONFIRM_ROW_GROWTH)
+				add_child(coin_row)
+				_static_text(coin_row.get_node_or_null("GDR_ITEMMALL_CONFIRM_STA_1"), _text("UIIT_MSG_ARENA_HONORMEDAL", "Arena Coin"))
+				_static_text(coin_row.get_node_or_null("GDR_ITEMMALL_CONFIRM_STA_2"), _text("UIIT_STT_UNIT", "Unit"))
+				_coin_edit = _readonly(coin_row.get_node_or_null("GDR_ITEMMALL_CONFIRM_EDIT"))
+				UiBuilder.settle_authored_rects(coin_row)
 	_icon(_root.get_node_or_null("GDR_ITEMMALL_CONFIRM_BUY_ITEM_ICON"), opts.get("icon"))
 	var name_edit := _readonly(_root.get_node_or_null("GDR_ITEMMALL_CONFIRM_EDIT_ITEM_NAME"))
 	if name_edit != null:
@@ -794,6 +811,8 @@ func _refresh_price() -> void:
 		_gp_edit.text = str(gp_unit_price * count)
 	if _honor_edit != null:
 		_honor_edit.text = str(honor_unit_price * count)
+	if _coin_edit != null:
+		_coin_edit.text = str(coin_unit_price * count)
 
 func _on_ok() -> void:
 	# The count as typed when it is still being edited.

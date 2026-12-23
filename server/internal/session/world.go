@@ -1480,6 +1480,7 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 		if w := instanceOf(hub); w != nil {
 			w.Leave(left.CharacterID)
 		}
+		arenaLeft(left.CharacterID) // round 1040
 		// A character may be in the world on a second session (a reconnect
 		// before the old one's disconnect was seen): its state belongs to the
 		// live session then, and this stale one's leaving must not clear it

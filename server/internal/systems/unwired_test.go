@@ -56,7 +56,6 @@ var parked = map[string]string{
 	// "academy" left this map in round 865: session/academy.go imports it
 	// (the academy, with its store); "persistence" with it (the academy's
 	// schema, persistence.AcademySchema).
-	"arena": "recovered battle-arena shape; its own doc opens 'OpenSRO has no arena'",
 	"siege": "recovered fortress-war rules; its own doc says OpenSRO 'is not about to grow one'",
 
 	// "ai" left this map in round 537: session/monsterai.go imports it and

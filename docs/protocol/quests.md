@@ -130,6 +130,9 @@ quests calls the player's +0x314 with a rank, `s:0x8f89a1` (1) and `s:0x905d51` 
 | **reachable** (playable and every prerequisite chain playable) | **663** |
 | of those, their monsters stand in the world or in the quest's own world | **663** |
 
+The server offers one playable quest fewer, 670: it holds back `QNO_EU_IVY_3`, whose
+monsters nothing in this data places.
+
 The early game: China's Jangan quests (QNO_CH_SMITH_1, CHEF_1, SOLDIER_EA1_1,
 POTION_1/2/3/4, SOLDIER_EA2_1, PRIEST_1, SHAMAN_1/2, GENARAL_BO_1/2,
 GENARAL_SP_1, SPECIAL_1/2/3, HORSE_1, EUROPE_1/2, SMITH_2, FERRY2_1) are all

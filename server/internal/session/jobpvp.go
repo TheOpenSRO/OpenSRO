@@ -161,6 +161,12 @@ func pvpRefusal(ctx context.Context, d combatDeps, attacker world.Entity, t pvpT
 
 func playerAttackCode(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTarget, direct bool) uint16 {
 	own := t.owner.CharacterID == attacker.CharacterID
+	// Round 1040: in the battle arena the teams alone decide.
+	if !own {
+		if code, in := arenaAttack(attacker.CharacterID, t.owner.CharacterID); in {
+			return code
+		}
+	}
 	// Round 844 (lane V): two guilds at war fight (guildwar.go). Round 897:
 	// the cape and the murder half (pk.go).
 	// A delayed hit may continue a murder already recorded for this pair.
@@ -458,7 +464,11 @@ func pvpApply(ctx context.Context, d combatDeps, attacker world.Entity, t pvpTar
 func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, striker uint32, t pvpTarget, hits []pvpHit) pvpOutcome {
 	// Round 897 (pk.go): the relation maps and the assaulter state; a COS's
 	// blow counts against its owner.
-	pkBlow(ctx, d.hub, attacker, t.owner)
+	// Round 1040: an arena blow is no murder.
+	inArena := arenaMatchOf(t.owner.CharacterID) != nil
+	if !inArena {
+		pkBlow(ctx, d.hub, attacker, t.owner)
+	}
 	drained := t.cos == nil && len(hits) > 0 && defendPlayer(ctx, d, attacker, striker, t, hits)
 	out := settlePvP(ctx, d, attacker, striker, t, hits)
 	if out.dropped {
@@ -525,12 +535,14 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 		}
 	} else {
 		var cape, job, war, pk, flagged bool
+		match := arenaMatchOf(t.char)
 		hp, dropped, err := applyBlow(ctx, d.chars, d.hub, t.char, out.total, func(c *character.Character) error {
 			sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
 			// ResolveDeathCause's order (s:0x4e6590): cape enemies (2,
 			// s:0x4eb320(1), no party test; round 897), a job death (1), a
 			// war death (5, round 844), else a PK death (3).
-			cape = pvp.CapeEnemies(capeOf(attacker.CharacterID), capeOf(t.char))
+			// Round 1040: a death in the arena costs nothing, as a cape's.
+			cape = match != nil || pvp.CapeEnemies(capeOf(attacker.CharacterID), capeOf(t.char))
 			killerSuit := jobStateNow(ctx, attacker.CharacterID) != jobs.StateNone
 			job = !cape && jobs.JobDeathByPlayer(killerSuit, jobStateNow(ctx, attacker.CharacterID), jobStateNow(ctx, t.char))
 			war = !cape && !job && guildsHostile(ctx, attacker.CharacterID, t.char)
@@ -591,7 +603,11 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 			if v, ok := entityOf(d.hub, t.char); ok {
 				victim = v
 			}
-			publishPvPKill(attacker, victim, kind, flagged)
+			if match != nil {
+				match.playerDied(t.char, attacker.CharacterID)
+			} else {
+				publishPvPKill(attacker, victim, kind, flagged)
+			}
 
 		}
 	}
