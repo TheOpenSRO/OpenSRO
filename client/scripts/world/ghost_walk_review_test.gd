@@ -205,7 +205,8 @@ func _test_timing() -> void:
 
 ## Truncation moves a point toward the region's origin; walking toward it and
 ## stopped just past a wall, truncating would carry the landing over the wall
-## (Jangan's pit railing, 953.46 -> 953, MEASURED). The walked stop is kept.
+## (Jangan's pit railing, 953.46 -> 953, MEASURED). The server cuts what it is
+## sent, so the landing is drawn back to the next whole unit (round 1042).
 func _test_truncation_over_an_edge() -> void:
 	var gw := _ghost()
 	var r := NvmReader.ParsedRegion.new()
@@ -228,8 +229,8 @@ func _test_truncation_over_an_edge() -> void:
 	var g := NavGraph.build(r, [] as Array[NavGraph.PlacedObject])
 	var group := _group(Vector3.ZERO)
 	var landing = gw.call("resolve", Vector3(150, TERRAIN_Y, 200), Vector3(50, TERRAIN_Y, 200), 100.0, -2, null, _lookup([[g, group]]))
-	_check(landing != null and "truncated" in landing and not bool(landing.get("truncated")) and landing.sent.x > 100.5,
-		"a truncation that would cross the wall it stopped at keeps the walked stop, x past 100.5 (sent %s)" % (str(landing.sent) if landing != null else "-"))
+	_check(landing != null and "truncated" in landing and bool(landing.get("truncated")) and landing.sent.x == 101.0,
+		"a truncation that would cross the wall it stopped at is drawn back to 101 (sent %s)" % (str(landing.sent) if landing != null else "-"))
 	group.free()
 
 func _test_region_crossing() -> void:

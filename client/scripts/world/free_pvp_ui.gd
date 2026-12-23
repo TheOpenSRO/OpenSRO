@@ -252,18 +252,9 @@ func update_marks() -> void:
 		if not seen.has(uid):
 			_deco(int(uid), null, "")
 
-## What a player wears: in an event's match (round 1041) its team's mark, else
-## its cape's. The original shows the teams while the own team is set
-## (c:0x9db840, c:0x9dae50: its marks 3 and 4); that they look like the red and
-## the blue cape's is OURS.
+## The mark of a player's cape. An event's teams wear battle suits instead
+## (World3D.refresh_team_suits; round 1041 drew the cape's swords for them).
 static func mark_of(uid: int) -> String:
-	if NetClient.own_team != FlagwarNet.TEAM_NONE:
-		match NetClient.team_of(uid):
-			0:
-				return FreePvpNet.mark_effect(FreePvpNet.CAPE_RED)
-			1:
-				return FreePvpNet.mark_effect(FreePvpNet.CAPE_BLUE)
-		return ""
 	return FreePvpNet.mark_effect(NetClient.cape_of(uid))
 
 ## Puts `effect` (or nothing, "") on `body` for `uid`, replacing what it wore.

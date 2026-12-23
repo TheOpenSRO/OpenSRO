@@ -81,6 +81,10 @@ var path := ""
 var host: Node3D = null
 var bone := ""
 var offset := Vector3.ZERO
+## Round 1042: the row's Rotate (SkillEffects.rotate_basis), applied in the
+## model's own frame as an effect's is (READ, FUN_00a4ddc0). The carried flag's
+## 990 is 270 degrees about Z: its pole, authored along Y, up the spine.
+var turn := Basis.IDENTITY
 var model: Node3D = null
 ## Round 862: the ambient effects playing on the model.
 var ambient_fx: Array = []
@@ -89,7 +93,7 @@ var _bone := -1
 
 ## A model for `p` on `host` at `bone` + `offset`, kept until released. Its
 ## model appears when its template is ready (a worker prepares it).
-static func spawn(p: String, on: Node3D, at_bone: String, at_offset: Vector3) -> AuraModel:
+static func spawn(p: String, on: Node3D, at_bone: String, at_offset: Vector3, rotate: int = 0) -> AuraModel:
 	if p == "" or on == null or not is_instance_valid(on):
 		return null
 	if _archive() == null and not builder.is_valid():
@@ -101,6 +105,7 @@ static func spawn(p: String, on: Node3D, at_bone: String, at_offset: Vector3) ->
 	a.host = on
 	a.bone = at_bone.strip_edges()
 	a.offset = at_offset
+	a.turn = SkillEffects.rotate_basis(rotate)
 	a.top_level = true
 	on.add_child(a)
 	request(p)
@@ -228,10 +233,10 @@ func _place() -> void:
 	var frame := skel.global_transform if has_skeleton else host.global_transform
 	if has_skeleton and _bone >= 0:
 		var pose := skel.get_bone_global_pose(_bone)
-		global_transform = Transform3D(frame.basis * pose.basis.orthonormalized(), frame * (pose.origin + offset))
+		global_transform = Transform3D(frame.basis * pose.basis.orthonormalized() * turn, frame * (pose.origin + offset))
 	else:
 		var at := star_offset(host, offset) if bone == "*" else offset
-		global_transform = frame * Transform3D(Basis.IDENTITY, at)
+		global_transform = frame * Transform3D(turn, at)
 
 ## The buff ended: the model goes.
 func release() -> void:

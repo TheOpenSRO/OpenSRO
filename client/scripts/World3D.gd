@@ -1389,6 +1389,7 @@ func _other_look(character_id: int) -> CharacterLook:
 	if look == null:
 		look = CharacterLook.new()
 		look.spirit_skill = _active_spirit(character_id)
+		look.team = _suit_team(character_id)
 		_other_looks[character_id] = look
 	return look
 
@@ -1398,7 +1399,9 @@ func _visible_look(uid: int, base_look: CharacterLook) -> CharacterLook:
 	var snap := NetClient.buff_roster.disguise_of(uid)
 	if snap == null:
 		return base_look
-	return CharacterLook.from_spawn(snap, _body_key_for(snap.ref_obj_id, snap.gender))
+	var worn_look := CharacterLook.from_spawn(snap, _body_key_for(snap.ref_obj_id, snap.gender))
+	worn_look.team = base_look.team
+	return worn_look
 
 ## Another player's worn map (slot -> the drawn RefItemID), {} when unknown.
 func _other_worn(character_id: int) -> Dictionary:
@@ -14016,6 +14019,7 @@ func _apply_player_equipment_visual(equipped: Dictionary) -> void:
 	_player_models_last = CharacterLook.models_of(NetClient.last_equipment_instances)
 	var look := _player_look(equipped)
 	look.spirit_skill = _active_spirit(_own_id())
+	look.team = _suit_team(_own_id())
 	equipped = look.worn
 	var gender := DEFAULT_GENDER
 	var ref_obj_id := 0
@@ -39932,6 +39936,28 @@ func _active_spirit(uid: int) -> String:
 			return code
 	return ""
 
+## The team whose battle suit `uid` wears (round 1042): the original dresses
+## everybody by their team byte while this player's own is set (READ c:0x9db840).
+func _suit_team(uid: int) -> int:
+	return CharacterLook.NO_TEAM if NetClient.own_team == FlagwarNet.TEAM_NONE else NetClient.team_of(uid & 0xffffffff)
+
+var _suits_worn := false
+
+## Dresses whoever's team changed since they were last dressed.
+func refresh_team_suits() -> void:
+	# Each frame: outside an event nothing is asked of anybody.
+	if NetClient.own_team == FlagwarNet.TEAM_NONE and not _suits_worn:
+		return
+	_suits_worn = NetClient.own_team != FlagwarNet.TEAM_NONE
+	if _player_look_last.team != _suit_team(_own_id()) and _player_skeleton != null:
+		_apply_player_equipment_visual(_player_equipped_last)
+	for uid in _other_looks:
+		var look: CharacterLook = _other_looks[uid]
+		var team := _suit_team(int(uid))
+		if look.team != team:
+			look.team = team
+			_redress_other(int(uid))
+
 func _refresh_spirit(uid: int, outfit_changed: bool = false) -> void:
 	var own := uid == _own_id()
 	var look: CharacterLook = _player_look_last if own else _other_looks.get(uid)
@@ -43347,6 +43373,7 @@ var _war_mark_row := {}
 
 ## FUN_009ddb00 over every body this client draws, the own player too.
 func _update_war_marks() -> void:
+	refresh_team_suits()
 	if _war_mark_row.is_empty():
 		_war_mark_row = GuildWarMark.row()
 		if _war_mark_row.is_empty():

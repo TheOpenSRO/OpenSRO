@@ -511,9 +511,12 @@ class AttachedItem:
 ## (AssembledCharacter.canonical_skin); a piece weighted onto the body is
 ## then remapped onto it as the body's own pieces are. An item with its own
 ## skeleton keeps its own skins: that skeleton is never posed.
+##
+## `material_slot` (round 1042) picks a slot of the item's material list; -1
+## its first.
 static func attach_item_from_archive(
 	archive: Pk2Reader, skeleton: Skeleton3D, bsr_path: String,
-	missing_bones_to_object_space: bool = false, canonical: Skin = null
+	missing_bones_to_object_space: bool = false, canonical: Skin = null, material_slot: int = -1
 ) -> AttachedItem:
 	var bsr_data := _read(archive, bsr_path)
 	if bsr_data.is_empty():
@@ -526,7 +529,8 @@ static func attach_item_from_archive(
 		push_error("SkinnedBsrAssembler: %s is not an item .bsr (type %d)" % [bsr_path, parsed.object_type])
 		return null
 
-	var material := ObjectLoader.load_material(archive, parsed.material_path) if parsed.material_path != "" else null
+	var material_path := parsed.material_path if material_slot < 0 else parsed.material_for_slot(material_slot)
+	var material := ObjectLoader.load_material(archive, material_path) if material_path != "" else null
 	var mesh_paths := parsed.all_mesh_paths()
 	var meshes: Array = []
 	for i in range(mesh_paths.size()):
@@ -549,7 +553,7 @@ static func attach_item_from_archive(
 			# shimmer (READ: the item's `ambient` set plays them as a placed
 			# object's, CCompChar::FUN_00c46ab0; WornItemFx).
 			godot_material = ObjectLoader.build_godot_material(
-				archive, parsed.material_path, material.layers[layer_idx], {},
+				archive, material_path, material.layers[layer_idx], {},
 				parsed.env_map_flags, parsed.mtrl_mod_for(layer_idx), parsed.two_pass(),
 				parsed.multitex_for(layer_idx)
 			)

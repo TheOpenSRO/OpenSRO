@@ -78,7 +78,8 @@ the body's hair piece (attachable key 0) through a stand-in block
 by their own `.bsr` attachable block; the rule changes the other 4.
 
 ### Not built
-ConditionID 3/5/7 rows (skill and state looks, fortress suits, timed transforms: their triggers
+ConditionID 5 rows are drawn for an event's teams (round 1042, `capture_the_flag.md`). ConditionID 3/7
+rows (skill and state looks, timed transforms) and the large battle's own suit (their triggers
 are OPEN in the research), the animation group (6.5), the alternate set while a CObjTime transform
 is on.
 

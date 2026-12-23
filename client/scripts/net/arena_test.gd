@@ -165,6 +165,9 @@ func _test_windows() -> void:
 	var rang := []
 	ck.sounded.connect(func() -> void: rang.append(ck.shown()))
 	ck.start(75000, 1000)
+	(load("res://scripts/world/arena_ui.gd") as GDScript).call("place_clock", ck, null)
+	_check(ck.anchor_left == 1.0 and ck.anchor_right == 1.0 and ck.offset_left == -249.0 and ck.offset_right == -129.0 and ck.offset_top == 68.0,
+		"the clock hangs from the right edge, against the minimap's left (%s)" % ck.offset_left)
 	_check(ck.shown() == "01:15" and ck.visible, "the clock starts (%s)" % ck.shown())
 	for t in range(1000, 80000, 500):
 		ck.tick(t)

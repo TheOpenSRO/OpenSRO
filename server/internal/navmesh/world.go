@@ -36,6 +36,8 @@ type World struct {
 	structures map[string]*CollisionMesh
 	mu         sync.Mutex
 	graphs     map[int]*Graph // nil: the region has no .nvm (or it did not parse)
+	dungeonSet *DungeonSet    // round 1042, dungeon.go
+	dungeons   map[int]*DungeonGraph
 	// Loaded counts graphs built, for the boot and QA lines.
 	Loaded int
 }
@@ -64,6 +66,11 @@ func Open(dir string) (*World, error) {
 		}
 		w.structures = st
 	}
+	ds, err := readDungeons(filepath.Join(dir, DungeonsFile))
+	if err != nil {
+		return nil, err
+	}
+	w.SetDungeons(ds)
 	return w, nil
 }
 

@@ -498,7 +498,9 @@ static func _commit_lightmap(mat: Material, lightmap: Texture2D, path: String = 
 	# The Jupiter Temple's rooms are the same case (round 1039): the block
 	# colour left the Hideout's floors black.
 	var low := path.to_lower().replace("\\", "/")
-	if low.begins_with("prim/lightmap/dun/china/jinsi_cv/") or low.begins_with("prim/lightmap/dun/jupiter/"):
+	# So are Capture the Flag's (round 1042): a player found them too dark.
+	if low.begins_with("prim/lightmap/dun/china/jinsi_cv/") or low.begins_with("prim/lightmap/dun/jupiter/") \
+			or low.begins_with("prim/lightmap/dun/wchina/donhwang_cv_clone/"):
 		sm.set_shader_parameter("lightmap_diffuse", 0.75)
 
 static func _bind_mod_lightmap(sm: ShaderMaterial, lightmap: Texture2D) -> void:

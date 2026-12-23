@@ -51,6 +51,9 @@ const MAX_REGIONS := 4
 const SQRT2 := 1.4142136
 ## Retries when the ground carries the landing out of reach. OURS.
 const REACH_TRIES := 4
+## How far a landing at a wall is drawn back for a whole-unit point on the
+## walk's own side. OURS.
+const DRAW_BACK := 12.0
 
 ## What resolve() decided.
 class Landing:
@@ -162,7 +165,9 @@ static func _land(from: Vector3, target: Vector3, footing: int, footing_graph: N
 		var motion := Vector2(aim.x - local.x, aim.z - local.z)
 		# Cut the step at the region's edge.
 		var t := 1.0
-		for axis in [0, 2]:
+		# A dungeon has no regions, and its coordinates run below 0 and past
+		# a region's span: cut there, the step went the other way (round 1042).
+		for axis in ([] if graph.dungeon else [0, 2]):
 			var d: float = motion.x if axis == 0 else motion.y
 			var p: float = local[axis]
 			if d > 0.0 and p + d > REGION_SPAN:
@@ -193,16 +198,40 @@ static func _land(from: Vector3, target: Vector3, footing: int, footing_graph: N
 	# cell's height there; the sent y truncated as well. Truncation moves the
 	# point up to a unit toward the region's origin, which can carry it over
 	# the edge the walk stopped at (Jangan's pit railing: 953.46 -> 953,
-	# MEASURED) -- then this keeps the walked, unrounded stop instead (OURS:
-	# where retail's character ends up in that case was not read, OPEN).
-	var tx := _trunc(local.x)
-	var tz := _trunc(local.z)
-	var truncated := true
-	var over := graph.step_tracked(local, Vector2(tx - local.x, tz - local.z), on, false)
-	if over.blocked or over.entered != -1 or over.exited != -1 or over.standing_on != on:
-		tx = local.x
-		tz = local.z
-		truncated = false
+	# MEASURED). The server cuts whatever is sent, so an uncut stop came back
+	# on the wrong side of the wall (round 1042: outside every room of a
+	# dungeon). The landing is then drawn back along the way, half a unit at a
+	# time, to the first point whose cut one is on the walk's own side; with
+	# none, the walk's start (OURS: where retail's character ends up in that
+	# case was not read, OPEN).
+	var tx := local.x
+	var tz := local.z
+	var truncated := false
+	var begin := group.to_local(from)
+	var way := Vector2(local.x - begin.x, local.z - begin.z)
+	var back := 0.0
+	while true:
+		var k := maxf(way.length() - back, 0.0) / way.length() if way.length() > 0.0 else 0.0
+		var at := local
+		var standing := on
+		if back > 0.0:
+			var drawn := graph.step_tracked(local, -way * (1.0 - k), on, false)
+			if drawn.blocked:
+				break
+			at = drawn.position
+			standing = drawn.standing_on
+		var cut := Vector2(_trunc(at.x), _trunc(at.z))
+		var over := graph.step_tracked(at, cut - Vector2(at.x, at.z), standing, false)
+		if not over.blocked and over.entered == -1 and over.exited == -1 and over.standing_on == standing:
+			local = at
+			on = standing
+			tx = cut.x
+			tz = cut.y
+			truncated = true
+			break
+		if k <= 0.0 or back >= DRAW_BACK:
+			break
+		back += 0.5
 	# The height of what the walk stands on: its object's cell nearest the
 	# walked height, else the terrain (never a surface picked by height alone,
 	# which would lift a walker under a roof onto it).

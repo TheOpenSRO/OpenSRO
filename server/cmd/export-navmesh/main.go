@@ -34,6 +34,7 @@ func main() {
 	mapPath := flag.String("map", "", "the client's Map.pk2 (its object.ifo is the index the client resolves navmesh objects with; Data.pk2's navmesh\\object.ifo without it)")
 	mediaPath := flag.String("media", "", "the client's Media.pk2 (its characterdata names the runtime structures' models: structures.gob)")
 	out := flag.String("out", "", "the directory to write (created)")
+	dungeonsOnly := flag.Bool("dungeons-only", false, "write only dungeons.gob (round 1042), leaving the rest of -out as it is")
 	flag.Parse()
 	if *out == "" || (*archives == "" && *dataPath == "") || (*archives != "" && (*dataPath != "" || *mediaPath != "" || *mapPath != "")) {
 		flag.Usage()
@@ -75,6 +76,11 @@ func main() {
 	data, m, media := open("Data", *dataPath), open("Map", *mapPath), open("Media", *mediaPath)
 	if err := os.MkdirAll(filepath.Join(*out, navmesh.NvmSubdir), 0o755); err != nil {
 		log.Fatal(err)
+	}
+
+	if *dungeonsOnly {
+		exportDungeons(data, *out)
+		return
 	}
 
 	// The terrain navigation meshes, copied as they are.
@@ -166,9 +172,66 @@ func main() {
 	}
 	fmt.Printf("export-navmesh: %d .nvm files (%d MB), %d of %d objects with a navigation mesh from %s (%d without, %d unreadable) -> %s\n",
 		nvm, bytes>>20, len(objs), len(table.Entries), source, none, bad, *out)
+	exportDungeons(data, *out)
 	if media != nil {
 		exportStructures(media, read, *out)
 	}
+}
+
+// exportDungeons writes dungeons.gob (round 1042): the rooms of every dungeon
+// dungeoninfo.txt names and their models' navigation meshes.
+func exportDungeons(data *assetfs.View, out string) {
+	info, err := data.ReadFile(`Dungeon\dungeoninfo.txt`)
+	if err != nil {
+		log.Fatal(err)
+	}
+	read := func(p string) []byte {
+		b, err := data.ReadFile(p)
+		if err != nil {
+			return nil
+		}
+		return b
+	}
+	set := navmesh.DungeonSet{Rooms: map[int][]navmesh.DungeonRoom{}, Meshes: map[string]*navmesh.CollisionMesh{}}
+	rooms, bare := 0, 0
+	for rid, path := range navmesh.ParseDungeonInfo(decodeText(info)) {
+		b := read(path)
+		if b == nil {
+			log.Printf("dungeon %#x: no %s", rid, path)
+			continue
+		}
+		list, err := navmesh.ParseDOF(b)
+		if err != nil {
+			log.Printf("dungeon %#x %s: %v", rid, path, err)
+			continue
+		}
+		set.Rooms[rid] = list
+		for _, r := range list {
+			rooms++
+			key := strings.ToLower(r.Path)
+			if _, seen := set.Meshes[key]; seen {
+				continue
+			}
+			mp := navmesh.CollisionPath(r.Path, read)
+			c, err := navmesh.ParseCollision(read(mp))
+			if mp == "" || err != nil || c == nil || len(c.Cells) == 0 {
+				bare++
+				continue
+			}
+			set.Meshes[key] = c
+		}
+	}
+	f, err := os.Create(filepath.Join(out, navmesh.DungeonsFile))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := gob.NewEncoder(f).Encode(set); err != nil {
+		log.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("export-navmesh: %d dungeons, %d rooms, %d room meshes (%d models without) -> %s\n", len(set.Rooms), rooms, len(set.Meshes), bare, navmesh.DungeonsFile)
 }
 
 // characterDataIndex is the client's characterdata part list (Media.pk2).

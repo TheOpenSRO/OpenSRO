@@ -44,7 +44,12 @@ class_name CharacterVisualChange
 ## cash or bionic word has none) is kept as a visual that covers nothing, as
 ## this client drew it before -- whether retail draws it is OPEN; the
 ## Spirit skill rows (condition 3) supply their own animation group.
-## Other skill/state conditions and conditions 5/7 remain open.
+## Round 1042: condition 5, the battle suits, for an event's teams (READ
+## c:0x9dae50 -> c:0xa60f90 -> c:0x4ec340: team byte 0 asks for Pram1 3, 1
+## for 4; MEASURED: rows 1002 red and 1003 blue, one model a sex, MaterialID
+## the slot of its material list). Pram1 0 (another guild's side in a large
+## battle) and 5 to 8 (other events) are unused here.
+## Other skill/state conditions and condition 7 remain open.
 
 const PATH := "server_dep\\silkroad\\textdata\\charactervisualchange.txt"
 
@@ -69,6 +74,7 @@ const CONDITION_ITEM := 1
 const CONDITION_AVATAR := 2
 const CONDITION_SKILL := 3
 const CONDITION_ADD_ATTACH := 4
+const CONDITION_SUIT := 5
 const CONDITION_DEFAULT := 6
 
 ## The Slot mask's bits (6.1, MEASURED: the rows' names and Param7's Desc).
@@ -99,6 +105,7 @@ class Row:
 	var overlap: int = 0
 	var group: int = 0
 	var priority: int = 0
+	var material: int = 0
 	var animation: String = ""
 	var bsr_man: String = ""
 	var bsr_woman: String = ""
@@ -112,6 +119,7 @@ var rows: Array[Row] = []
 var _spirits := {}      # active skill code -> all matching model rows
 var _items := {}        # TypeID word -> first ConditionID-1 row
 var _avatars := {}      # "word|param7" -> first ConditionID-2 row
+var _suits := {}        # Pram1 -> first ConditionID-5 row
 var _add_attach := {}   # item code name (upper case) -> first ConditionID-4 row
 
 static func from_archive(media: Pk2Reader) -> CharacterVisualChange:
@@ -162,6 +170,7 @@ func parse_into(data) -> void:
 		r.overlap = _num(cols[COL_OVERLAP])
 		r.group = _num(cols[COL_GROUP])
 		r.priority = _num(cols[COL_PRIORITY])
+		r.material = _num(cols[COL_MATERIAL])
 		r.animation = _str(cols[COL_ANIMATION])
 		r.bsr_man = _str(cols[COL_BSR_MAN])
 		r.bsr_woman = _str(cols[COL_BSR_WOMAN])
@@ -180,6 +189,9 @@ func parse_into(data) -> void:
 					if not _spirits.has(skill):
 						_spirits[skill] = []
 					_spirits[skill].append(r)
+			CONDITION_SUIT:
+				if not _suits.has(r.pram1):
+					_suits[r.pram1] = r
 			CONDITION_ADD_ATTACH:
 				var code := r.str_pram1.to_upper()
 				if code != "" and not _add_attach.has(code):
@@ -233,6 +245,20 @@ func row_for(word: int, param7: int) -> Row:
 	if is_avatar_word(word):
 		return _avatars.get("%d|%d" % [word, param7], null)
 	return _items.get(word, null)
+
+## The battle suit of an event's team (0 red, 1 blue), or null.
+func team_suit(team: int) -> Row:
+	return _suits.get(3 + team, null) if team == 0 or team == 1 else null
+
+## A model drawn in slot `material` of its material list: the slot rides on
+## the path, so each colour is a template of its own.
+static func path_with_material(path: String, material: int) -> String:
+	return "%s#%d" % [path, material] if path != "" and material > 0 else path
+
+## [the path, the slot or -1] of such a path.
+static func split_material(path: String) -> Array:
+	var at := path.rfind("#")
+	return [path, -1] if at < 0 else [path.substr(0, at), int(path.substr(at + 1))]
 
 ## The ConditionID-4 row of an item code name (FUN_004ec300, key +0x90): a
 ## wing dress's second mesh, or null.
