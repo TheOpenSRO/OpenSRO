@@ -2328,7 +2328,7 @@ func main() {
 			logger.Warn("the navigation export has no structure meshes (export-navmesh -media Media.pk2, round 879): a closed trigger door blocks only within 40 units of its point")
 		}
 		if nav.Dungeons() == 0 {
-			logger.Warn("the navigation export has no dungeon rooms (export-navmesh -dungeons-only, round 1042): a sprint in a dungeon goes through walls")
+			logger.Warn("the navigation export has no dungeon rooms (export-navmesh -dungeons-only, round 1042): everyone in a dungeon goes through walls")
 		}
 
 	} else {

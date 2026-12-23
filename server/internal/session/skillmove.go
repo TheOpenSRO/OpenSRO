@@ -11,10 +11,8 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // Ghost Walk shares the original client's movement timer (+0x48,
@@ -168,8 +166,8 @@ func skillMoveStop(gw *gameworld.World, caster world.Entity, dest world.Position
 			limit.X, limit.Z, doored = x, z, true
 		}
 	}
-	walk, ok := skillWalk(caster.Zone, from, limit)
-	if !ok {
+	walk, ok := navWalk(caster.Zone, from.X, from.Y, from.Z, limit.X, limit.Z)
+	if !ok && !walk.Blocked { // no mesh there; Blocked: off every floor of a dungeon
 		return limit
 	}
 	if !walk.Checked || math.IsNaN(walk.Y) {
@@ -182,7 +180,7 @@ func skillMoveStop(gw *gameworld.World, caster world.Entity, dest world.Position
 	length := math.Hypot(stop.X-from.X, stop.Z-from.Z)
 	for back := 0.0; back < length; back += 0.5 {
 		k := (length - back) / length
-		at, ok := skillWalk(caster.Zone, from, world.Position{X: from.X + (stop.X-from.X)*k, Z: from.Z + (stop.Z-from.Z)*k})
+		at, ok := navWalk(caster.Zone, from.X, from.Y, from.Z, from.X+(stop.X-from.X)*k, from.Z+(stop.Z-from.Z)*k)
 		if !ok || !at.Checked {
 			break
 		}
@@ -193,34 +191,11 @@ func skillMoveStop(gw *gameworld.World, caster world.Entity, dest world.Position
 				continue
 			}
 		}
-		if w, ok := skillWalk(caster.Zone, p, whole); ok && w.Checked && !w.Blocked {
+		if w, ok := navWalk(caster.Zone, p.X, p.Y, p.Z, whole.X, whole.Z); ok && w.Checked && !w.Blocked {
 			return p
 		}
 	}
 	return from
-}
-
-// skillWalk is navWalk, and in a dungeon the walk over its rooms. Only a
-// skill's move asks it in a dungeon: legs, claims and monsters still walk none
-// there (OURS).
-func skillWalk(zone string, from, to world.Position) (navmesh.WalkResult, bool) {
-	rid, dungeon := dungeonOf(zone)
-	if !dungeon {
-		return navWalk(zone, from.X, from.Y, from.Z, to.X, to.Z)
-	}
-	w := navWorld.Load()
-	if w == nil {
-		return navmesh.WalkResult{}, false
-	}
-	d := w.Dungeon(rid)
-	if d == nil {
-		return navmesh.WalkResult{}, false
-	}
-	x, y, z := worldmap.WorldToDungeon(from.X, from.Y, from.Z)
-	tx, _, tz := worldmap.WorldToDungeon(to.X, 0, to.Z)
-	r := d.Walk(x, y, z, tx, tz)
-	r.X, r.Y, r.Z = worldmap.DungeonToWorld(r.X, r.Y, r.Z)
-	return r, true
 }
 
 // truncatedLanding is the landing as FUN_005862e0 stores it: region-local,

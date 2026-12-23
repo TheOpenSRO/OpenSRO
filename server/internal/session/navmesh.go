@@ -8,6 +8,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // The server's navigation mesh (round 812, internal/navmesh): cmd/server's
@@ -90,6 +91,9 @@ func navGround(zone string, from world.Position, x, z float64) (float64, bool) {
 	if !r.Blocked {
 		return r.Y, true
 	}
+	if rid, dungeon := dungeonOf(zone); dungeon {
+		return dungeonFloor(w, rid, x, r.Y, z)
+	}
 	ox, oy, ok := entityFrame(zone)
 	if !ok {
 		return 0, false
@@ -106,11 +110,14 @@ func navGround(zone string, from world.Position, x, z float64) (float64, bool) {
 // is resolved through the region manager's ResolveCellAndHeight (its log
 // line names it) before it is placed, so an arrival point above a floor
 // stands on that floor rather than falling to it. ok is false with no mesh
-// there (a dungeon: the server walks no dungeon yet).
+// there.
 func navArrivalHeight(zone string, pos world.Position) (float64, bool) {
 	w := navWorld.Load()
 	if w == nil {
 		return 0, false
+	}
+	if rid, dungeon := dungeonOf(zone); dungeon {
+		return dungeonFloor(w, rid, pos.X, pos.Y, pos.Z)
 	}
 	ox, oy, ok := entityFrame(zone)
 	if !ok {
@@ -121,6 +128,18 @@ func navArrivalHeight(zone string, pos world.Position) (float64, bool) {
 		return 0, false
 	}
 	return y, true
+}
+
+// dungeonFloor is the floor of the dungeon rid nearest height y at (x, z), a
+// world point.
+func dungeonFloor(w *navmesh.World, rid int, x, y, z float64) (float64, bool) {
+	d := w.Dungeon(rid)
+	if d == nil {
+		return 0, false
+	}
+	x, y, z = worldmap.WorldToDungeon(x, y, z)
+	h := d.Height(x, z, y)
+	return h, !math.IsNaN(h)
 }
 
 // navFrameAnchor is the height the client anchors zone's frame on: the frame
@@ -188,16 +207,26 @@ func navRestoredHeight(zone string, pos world.Position) world.Position {
 }
 
 // navWalk walks from (x, y, z) toward (tx, tz) in zone's frame with no
-// slide (the walk every mover uses, READ round 653). ok is false without a
-// navigation mesh or a frame for the zone (a dungeon: OURS, the server walks
-// no dungeon yet): the caller keeps its straight leg.
+// slide (the walk every mover uses, READ round 653), in a dungeon over its
+// rooms (round 1045). ok is false without a navigation mesh or a frame for
+// the zone, and in a dungeon from a point over none of its floors (OURS; no
+// spawn or arrival of the data stands so, MEASURED): the caller keeps its
+// straight leg.
 func navWalk(zone string, x, y, z, tx, tz float64) (navmesh.WalkResult, bool) {
 	w := navWorld.Load()
 	if w == nil {
 		return navmesh.WalkResult{}, false
 	}
-	if _, dungeon := dungeonOf(zone); dungeon {
-		return navmesh.WalkResult{}, false
+	if rid, dungeon := dungeonOf(zone); dungeon {
+		d := w.Dungeon(rid)
+		if d == nil {
+			return navmesh.WalkResult{}, false
+		}
+		x, y, z = worldmap.WorldToDungeon(x, y, z)
+		tx, _, tz = worldmap.WorldToDungeon(tx, 0, tz)
+		r := d.Walk(x, y, z, tx, tz)
+		r.X, r.Y, r.Z = worldmap.DungeonToWorld(r.X, r.Y, r.Z)
+		return r, r.Checked
 	}
 	ox, oy, ok := entityFrame(zone)
 	if !ok {
@@ -218,18 +247,21 @@ const claimWalkLimit = 1200.0
 
 // resolveClaim walks from the server's own position and floor. The same
 // result decides both reach and height, including a stop with no movement.
-// An authorised long relocation resolves at its destination. Unmapped
-// dungeons and servers without navigation keep the existing bounds.
+// An authorised long relocation resolves at its destination. A dungeon
+// without rooms, a point over none of them and servers without navigation
+// keep the existing bounds.
 func resolveClaim(e world.Entity, pos world.Position) (world.Position, bool) {
 	if navWorld.Load() == nil {
-		return pos, true
-	}
-	if _, dungeon := dungeonOf(e.Zone); dungeon {
 		return pos, true
 	}
 	from := e.Pos
 	if wy, ok := world.LegGround(e); ok {
 		from.Y = wy
+	}
+	if _, dungeon := dungeonOf(e.Zone); dungeon {
+		if _, ok := navWalk(e.Zone, from.X, from.Y, from.Z, from.X, from.Z); !ok {
+			return pos, true
+		}
 	}
 	if math.Hypot(pos.X-from.X, pos.Z-from.Z) <= claimWalkLimit {
 		r, ok := navWalk(e.Zone, from.X, from.Y, from.Z, pos.X, pos.Z)
@@ -268,7 +300,7 @@ func FieldNestHeight(zone string, x, y, z float64) (float64, bool) {
 // enters the world at the walk's end, its height the surface the walk
 // carried it on from the nest's (CGObj::EnterWorld s:0x485360 resolves an
 // object's cell and height). OpenSRO's walk is the no-slide one every mover
-// uses (navWalk). Without a mesh there (no navigation mesh, a dungeon) the
+// uses (navWalk). Without a mesh there the
 // nest's own height is kept.
 func HatchFooting(zone string, x, y, z, tx, tz float64) (ty float64, blocked bool) {
 	r, ok := navWalk(zone, x, y, z, tx, tz)

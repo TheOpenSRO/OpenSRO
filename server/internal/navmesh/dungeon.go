@@ -225,6 +225,7 @@ func BuildDungeon(rooms []DungeonRoom, meshes map[string]*CollisionMesh) *Dungeo
 	for i, r := range rooms {
 		if c := meshes[strings.ToLower(r.Path)]; c != nil && len(c.Cells) > 0 {
 			d.g.Objects[i] = Place(c, i, V3{float64(r.X), float64(r.Y), float64(r.Z)}, float64(r.Yaw))
+			d.g.Objects[i].buildGrid()
 			d.order = append(d.order, i)
 		}
 	}
@@ -277,6 +278,36 @@ func (d *DungeonGraph) room(x, z, y float64, except int) (int, float64) {
 		}
 	}
 	return best, bestY
+}
+
+// Height is the floor an arrival at (x, z) stands on: the one nearest refY
+// that is not out of a step's reach above it (SurfaceAt's rule), else the
+// nearest of all -- a dungeon's floors stack. NaN where there is none.
+func (d *DungeonGraph) Height(x, z, refY float64) float64 {
+	best, bestIn := math.NaN(), false
+	for _, i := range d.order {
+		p := d.g.Objects[i]
+		if x < p.Min.X || x > p.Max.X || z < p.Min.Y || z > p.Max.Y {
+			continue
+		}
+		list, n := p.near(x, z)
+		for i := 0; i < n; i++ {
+			c := i
+			if list != nil {
+				c = int(list[i])
+			}
+			v0, v1, v2 := p.tri(c)
+			h := triangleHeight(v0, v1, v2, x, z)
+			if math.IsNaN(h) {
+				continue
+			}
+			in := h <= refY+SurfaceReachUp
+			if math.IsNaN(best) || (in && !bestIn) || (in == bestIn && math.Abs(h-refY) < math.Abs(best-refY)) {
+				best, bestIn = h, in
+			}
+		}
+	}
+	return best
 }
 
 // Walk walks from (x, y, z) toward (tx, tz), dungeon space, with no slide:

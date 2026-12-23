@@ -40,6 +40,7 @@ type Placed struct {
 	CellEdges      [][]int
 	TerrainCollide bool
 	Min, Max       V2
+	grid           *cellGrid // a dungeon's room only (cellgrid.go)
 }
 
 // Place is NavGraph.place: the mesh turned by the placement's yaw the game's
@@ -709,7 +710,12 @@ func cellsUnder(p *Placed, x, z, refY float64) []int {
 		c           int
 	}
 	var found []f
-	for c := 0; c < p.cellCount(); c++ {
+	list, n := p.near(x, z)
+	for i := 0; i < n; i++ {
+		c := i
+		if list != nil {
+			c = int(list[i])
+		}
 		a, b, cc := p.tri(c)
 		h := triangleHeight(a, b, cc, x, z)
 		if math.IsNaN(h) {
@@ -791,7 +797,12 @@ func SurfaceHeightOf(p *Placed, x, z float64) float64 {
 // surfaceNear is NavGraph._surface_near.
 func surfaceNear(p *Placed, x, z, refY float64) float64 {
 	best := math.NaN()
-	for c := 0; c < p.cellCount(); c++ {
+	list, n := p.near(x, z)
+	for i := 0; i < n; i++ {
+		c := i
+		if list != nil {
+			c = int(list[i])
+		}
 		a, b, cc := p.tri(c)
 		h := triangleHeight(a, b, cc, x, z)
 		if math.IsNaN(h) {

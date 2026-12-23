@@ -158,13 +158,18 @@ func (b *gameWorldBuild) build(w *gameworld.World) {
 		}
 		spec.Zone, spec.X, spec.Z = bucket, pos.X, pos.Z
 		data := hatchDataOf(spec)
-		// The nest's own height: a dungeon's floors stack (round 773); a
+		// The nest's own height: a dungeon's floors stack (round 773), and
+		// its hatches walk from it over its rooms (round 1045); a
 		// field nest of an instance stands its hatches on the surface its
 		// walk from the nest ends on (round 879: the Wrecked Ship's decks
 		// stand ~1,000 over the sea floor's terrain, and a height of 0 put
 		// every standing body there in the client).
 		data.homeY = pos.Y
-		data.footing = !worldmap.IsDungeonRegion(n.Region)
+		if data.footing = !worldmap.IsDungeonRegion(n.Region); !data.footing {
+			if y, ok := session.FieldNestHeight(bucket, pos.X, pos.Y, pos.Z); ok {
+				data.homeY, data.footing = y, true
+			}
+		}
 		data.tactics = combatTactics(tac, float64(n.Radius))
 		b.applyBossAI(data, row, tac)
 		hasChampion := tac.ChampionTacticsID != 0

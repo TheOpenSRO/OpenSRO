@@ -447,7 +447,7 @@ MEASURED in the code (base `60b40fca`):
    0x351E, 0x300C 0x0C1A / 0x0C1C, 0x320C 0x0C.
 7. **The server navmesh** for instance regions: `export-navmesh` already copies every `nv_*.nvm`
    (MEASURED: the 48 Togui and 448 Wreck files are in Data.pk2), so `-navmesh-dir` covers Togui and
-   Wreck; Flame (a dungeon) has no server navmesh, as no dungeon does today (`dungeon.md` 5).
+   Wreck; Flame (a dungeon) is walked over its rooms since round 1045 (`dungeon.md`).
    **The Wrecked Ship's decks are compounds** (MEASURED, round 869: `wreck_bship_in_01`,
    `wreck_sship_in_01/02/09`, `wreck_sship_out_07` ... are `.cpd` objects in the regions' `.nvm` object
    lists; until round 869 neither reader gave a compound a navigation mesh, so the Wreck-inside start

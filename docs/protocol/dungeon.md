@@ -244,8 +244,9 @@ Ghost Walk and Teleport are walked by the client, a sprint by the server. The se
 `navmesh.DungeonGraph` walks them by the rules below. READ: `FUN_005862e0` hands every such
 landing to the navigation walk, which moves it back to the first wall. The landing is kept in
 whole units, so one at a wall can fall behind it; both sides draw it back along the way to a
-point that does not (OURS; what retail does then is OPEN). The server still walks no leg, claim or
-monster in a dungeon. MEASURED over 4,000 sprints of 200 a dungeon from random floor points,
+point that does not (OURS; what retail does then is OPEN). Since round 1045 the server
+walks every mover so (legs, claims, monsters, pets), and a nest stands on the floor nearest its height;
+a point over no floor is not walked (OURS). MEASURED over 4,000 sprints of 200 a dungeon from random floor points,
 those that would end off every floor: 0x8009 2,322, the Donwhang cave 2,000, B3 966, the Job
 Temple 2,247; 0 with the walk (`client/tools/dungeon_landing_census.gd` counts the client's).
 
