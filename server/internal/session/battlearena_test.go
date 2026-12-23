@@ -149,6 +149,14 @@ func (a *arenaRig) sides(m *arenaMatch) (out [2][]string) {
 	return out
 }
 
+// closes waits for a match's layer to close, which its own loop does.
+func (a *arenaRig) closes(m *arenaMatch) bool {
+	for i := 0; i < 200 && !m.w.Closed(); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return m.w.Closed()
+}
+
 func TestArenaScoreMatch(t *testing.T) {
 	a := newArenaRig(t, "Aria", "Bran", "Cora", "Dain", "Edda")
 	ctx := context.Background()
@@ -254,7 +262,7 @@ func TestArenaScoreMatch(t *testing.T) {
 	}
 	a.to("09:45:02")
 	a.news(s[0][0], 5, 0)
-	if arenaMatchOf(red) != nil || !m.w.Closed() {
+	if arenaMatchOf(red) != nil || !a.closes(m) {
 		t.Error("the match is not over")
 	}
 	for n := range a.players {
