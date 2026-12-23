@@ -2285,6 +2285,7 @@ func handleMove(sess *gateway.Session, p *proto.Packet, hub *world.Hub, chars ch
 	stopRelay(sess, moved, math.Abs(entity.Pos.Y-float64(req.Y)) > claimReachSlack)
 	// A walk-in zone the reported walk crossed (round 773, walkin.go).
 	walkInClaimed(hub, entity, req.Relocated)
+	doorZonePass(hub, []world.Entity{entity}, walkInClaimJump)
 	// Under -persist-position the walk is saved at most once every
 	// positionSaveInterval (round 573), so a crash loses little of it --
 	// after the relay (savePositionEvery).

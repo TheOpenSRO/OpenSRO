@@ -46,6 +46,8 @@ const npcZoneReach = 3
 
 type npcWorld struct {
 	logger *slog.Logger
+	// idx guards byCell and byUID: an instance's trigger may add an NPC (add).
+	idx    sync.RWMutex
 	byCell map[combat.Cell][]*npcspawn.NPC
 	mu     sync.Mutex
 	sent   map[uint64]combat.Cell
@@ -183,6 +185,38 @@ func (w *npcWorld) file(c combat.Cell, n *npcspawn.NPC) {
 	w.placed++
 }
 
+// add files n at (x, z) of zone while the world runs and spawns it to the
+// players whose window already holds its cell (round 1039, a trigger's
+// NPC_LOAD).
+func (w *npcWorld) add(n *npcspawn.NPC, zone string, x, z float64, ents []world.Entity) {
+	c := combat.CellOf(zone, x, z)
+	// Held over both steps: a window sent meanwhile holds n or is told here.
+	w.mu.Lock()
+	w.idx.Lock()
+	w.file(c, n)
+	w.byUID[n.UID] = append(w.byUID[n.UID], npcPlacement{zone: zone, x: x, z: z, npc: n})
+	w.idx.Unlock()
+	var to []*gateway.Session
+	for _, e := range ents {
+		if e.Session == nil {
+			continue
+		}
+		if at, ok := w.sent[e.Session.ID()]; ok && at.Zone == c.Zone && at.Near(c, AOIRadius) {
+			to = append(to, e.Session)
+		}
+	}
+	w.mu.Unlock()
+	fs, err := npcspawn.SpawnGroup([]npcspawn.Record{n.Record}, npcGroupChunk)
+	if err != nil {
+		return
+	}
+	for _, s := range to {
+		for _, f := range fs {
+			_ = s.Send(&proto.Packet{Opcode: f.Opcode, Data: f.Data})
+		}
+	}
+}
+
 // window is the cells of the window centred on c.
 func window(c combat.Cell) []combat.Cell {
 	out := make([]combat.Cell, 0, (2*AOIRadius+1)*(2*AOIRadius+1))
@@ -261,6 +295,8 @@ func (w *npcWorld) reconcile(ents []world.Entity) {
 // then for each gained one a group spawn -- preceded by OpNpcFacingUnknown
 // when some of its NPCs have no nest angle.
 func (w *npcWorld) frames(gained, lost []combat.Cell) (out []*proto.Packet, spawned, despawned int) {
+	w.idx.RLock()
+	defer w.idx.RUnlock()
 	add := func(fs []npcspawn.GroupFrame) {
 		for _, f := range fs {
 			out = append(out, &proto.Packet{Opcode: f.Opcode, Data: f.Data})
@@ -351,6 +387,8 @@ func npcInZone(uid uint32, zone string) (npcPlacement, bool) {
 	if w == nil {
 		return npcPlacement{}, false
 	}
+	w.idx.RLock()
+	defer w.idx.RUnlock()
 	for _, p := range w.byUID[uid] {
 		if p.zone == zone {
 			return p, true
@@ -367,6 +405,8 @@ func NPCsInWindow(cell combat.Cell) int {
 		return 0
 	}
 	n := 0
+	w.idx.RLock()
+	defer w.idx.RUnlock()
 	for _, c := range window(cell) {
 		n += len(w.byCell[c])
 	}

@@ -495,7 +495,10 @@ static func _commit_lightmap(mat: Material, lightmap: Texture2D, path: String = 
 	# OURS: Qin-Shi's baked maps already carry the room lighting. Using
 	# 0.6 times the block ambient again loses the pools of light, most
 	# visibly on B3-B5. One diffuse value fits all six floors (dungeon.md).
-	if path.to_lower().replace("\\", "/").begins_with("prim/lightmap/dun/china/jinsi_cv/"):
+	# The Jupiter Temple's rooms are the same case (round 1039): the block
+	# colour left the Hideout's floors black.
+	var low := path.to_lower().replace("\\", "/")
+	if low.begins_with("prim/lightmap/dun/china/jinsi_cv/") or low.begins_with("prim/lightmap/dun/jupiter/"):
 		sm.set_shader_parameter("lightmap_diffuse", 0.75)
 
 static func _bind_mod_lightmap(sm: ShaderMaterial, lightmap: Texture2D) -> void:

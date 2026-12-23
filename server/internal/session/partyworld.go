@@ -35,7 +35,7 @@ func partyWorldAt(p teleport.Point) *gameworld.WorldRef {
 		return nil
 	}
 	ref := m.Ref().World(uint16(p.WorldID))
-	if ref == nil || !ref.Instanced() || !ref.Config.Party || len(ref.Starts) == 0 {
+	if ref == nil || !ref.Instanced() || !(ref.Config.Party || ref.Config.SoloParty) || len(ref.Starts) == 0 {
 		return nil
 	}
 	return ref
@@ -81,6 +81,15 @@ func partyWorldLayer(ctx context.Context, e world.Entity, ref *gameworld.WorldRe
 		return nil, false, gameworld.CodeParty
 	}
 	p, in := d.Parties.Get(e.CharacterID)
+	if !in && ref.Config.SoloParty {
+		// ENTER_LIMIT_CONDITION_SOLO_N_PARTY (round 1039), INFERRED from its
+		// name: alone, a layer of one's own.
+		w, err := m.Open(ctx, ref.ID, e.CharacterID, 0)
+		if err != nil {
+			return nil, false, gameworld.CodeNoLayer
+		}
+		return w, true, 0
+	}
 	if !in {
 		return nil, false, gameworld.CodeParty
 	}

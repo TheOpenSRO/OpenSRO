@@ -7516,6 +7516,11 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
       walking COS's record in a dungeon carries i32 coordinates; the client took a `*_COS` row that does not begin
       with `COS_` for an NPC; a speaker is named by its text key. OPEN: the portrait of a follower is an empty box
       (its row names no icon).
+- [x] The Jupiter Temple (round 1039): the Mirror Dimension, six instances behind one gate, doors that open and
+      rooms that wake when somebody walks in (docs/protocol/jupiter_temple.md). Found on the way: the archive's
+      lists leave out most of the temple's monsters, doors and monster skills. Without the skills its monsters
+      walked up and never struck. A dungeon's doors stood edge-on, a quarter turn off. A closed door also stopped walkers in other halls at the same coordinates.
+      OPEN: the quests, the supply soldier's shop, two lines of text whose count cannot be reached.
 - [x] Item sockets (round 1036): holes, stones, removal, the stones' bonuses and skills, the socket pane, the
       tooltip lines and the worn item's stone box. docs/protocol/alchemy.md, "Round 1036".
 - [ ] Shop prices (found in round 1036, OPEN). READ: a store's price is the package's own row in

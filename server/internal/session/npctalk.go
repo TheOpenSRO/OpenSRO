@@ -13,6 +13,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -234,6 +235,10 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 	// so the talk window the reply opens has them (OpNpcShopDef, OURS).
 	sendNPCShopDef(sess, entity)
 	sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeSelectNPC(npctalk.SelectNPC{Entity: entity, IDs: ids}))
+	// Round 1039: an instance's triggers hear the click (SELECT_NPC).
+	if in := instanceOf(hub); in != nil && !in.Open() {
+		in.Fire(trigger.Event{Kind: trigger.EventSelectNPC, User: e.CharacterID, UserLevel: e.Level, NPC: pl.npc.Code})
+	}
 }
 
 // handleNPCOpen is GObjPC_HandleShopMsg_046 (0x510250): busy 0x1C0B first,

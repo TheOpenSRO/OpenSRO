@@ -1006,6 +1006,9 @@ func main() {
 		"whether the Job Temple's rooms open at their hours (round 1029: Selkis and Neith 11:00 and 16:00, Anubis and "+
 			"Isis 13:00 and 19:00, Haroeris 15:00 and 20:00, in the server's time zone): on or off. The hall is open "+
 			"either way. Needs -gameworld-dir.")
+	jupiterTemple := flag.String("jupiter-temple", envOr("OPENSRO_JUPITER_TEMPLE", "on"),
+		"whether the gate to the Mirror Dimension and the Jupiter Temple stands in Eastern Europe (round 1039): on or "+
+			"off. Needs -gameworld-dir with instancegates.csv.")
 	rocTimes := flag.String("roc-times", envOr("OPENSRO_ROC_TIMES", "mon 15:30"),
 		"when the gate to Legendary Roc's summit opens, in the server's time zone, comma separated (round 1033): "+
 			"\"mon 15:30\" each Monday, \"20:30\" every day. It stays open for ten minutes. \"off\" opens none; a GM's "+
@@ -2851,6 +2854,12 @@ func main() {
 			logger.Warn("the Job Temple stays closed", "err", err)
 		} else if strings.EqualFold(*templeRooms, "on") {
 			go session.RunJobTemple(ctx)
+		}
+	}
+	// Round 1039: the Jupiter Temple (session/jupiter.go).
+	if *gameWorldDir != "" && wc == nil && strings.EqualFold(*jupiterTemple, "on") {
+		if err := session.StartJupiterTemple(ctx, logger); err != nil {
+			logger.Warn("the Jupiter Temple stays closed", "err", err)
 		}
 	}
 	// Round 1033: Legendary Roc (session/roc.go).

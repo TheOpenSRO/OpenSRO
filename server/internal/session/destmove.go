@@ -435,7 +435,7 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		// a wall (gameworld.DoorStop; the door model's own navigation mesh
 		// where the export has it, a 40-unit disc at its point otherwise).
 		if gw := instanceOf(hub); gw != nil {
-			if sx, sz, blocked := gw.DoorStop(e.Pos.X, e.Pos.Z, order.Dest.X, order.Dest.Z); blocked {
+			if sx, sz, blocked := gw.DoorStop(e.Zone, e.Pos.X, e.Pos.Z, order.Dest.X, order.Dest.Z); blocked {
 				order.Dest = world.Position{X: sx, Y: e.Pos.Y, Z: sz}
 				if wy, ok := navGround(e.Zone, world.Position{X: e.Pos.X, Y: fromY, Z: e.Pos.Z}, sx, sz); ok {
 					order.Dest.Y = wy
@@ -829,6 +829,7 @@ func moverPass(hub *world.Hub) {
 	pass := hub.AdvanceMovers(moverSpeed)
 	// The walk-in zones along each mover's path (round 773, walkin.go).
 	walkInPass(hub, pass.Moved)
+	doorZonePass(hub, pass.Moved, walkInJump)
 	for _, r := range pass.Crossings {
 		afterRelocate(r.Entity.Session, r, false, nil)
 	}

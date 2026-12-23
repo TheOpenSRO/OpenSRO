@@ -80,6 +80,7 @@ func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV strin
 		row, _ := b.table.ByCode(code)
 		return row.NameKey
 	}
+	deps.NPCAt = b.npcAt
 	deps.PillarSummon = b.pillarSummon
 	session.SetGameWorldDeps(deps)
 	session.SetGameWorlds(mgr)
@@ -216,6 +217,17 @@ func (b *gameWorldBuild) npcOf(n nest.NestRow, obj int64) (npcspawn.NPC, bool) {
 	return npcspawn.NPC{Record: npcspawn.Record{RefID: uint32(obj), UID: session.NextInstanceNPCUID(), Region: uint16(n.Region),
 		X: float32(n.X), Y: float32(n.Y), Z: float32(n.Z), Angle: n.Dir, Flags: flags, Interact: ids},
 		Code: r.Code, Shop: r.Shop, Source: npcspawn.FromNest, NestID: n.ID}, true
+}
+
+// npcAt is a trigger's NPC_LOAD (round 1039): the NPC of a codename at a
+// region-local point.
+func (b *gameWorldBuild) npcAt(code string, region uint16, x, y, z float64) (npcspawn.NPC, bool) {
+	for id, r := range b.npcs {
+		if strings.EqualFold(r.Code, code) {
+			return b.npcOf(nest.NestRow{Region: int(region), X: x, Y: y, Z: z}, id)
+		}
+	}
+	return npcspawn.NPC{}, false
 }
 
 // spawn is a trigger's LOAD_MONSTER: one monster of code at a point of the

@@ -3,6 +3,7 @@ package gameworld
 import (
 	"encoding/binary"
 	"math"
+	"slices"
 	"sync/atomic"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
@@ -52,6 +53,10 @@ type ZonePlace struct {
 // client's CIEventRuntimeObj::FUN_00535750 builds the model, the server's
 // CGObjEventZone keeps the state, s:0x52de60), so the mechanism is OURS.
 type DoorBlock struct {
+	// Zone is the bucket X, Z and Segs are measured in: a layer with a hall
+	// and dungeon rooms (round 1039) has several, and a door stops nobody in
+	// another. Empty: any.
+	Zone string
 	X, Z float64
 	Segs [][4]float64
 }
@@ -130,11 +135,30 @@ func (w *World) buildZones() {
 			}
 			w.zones[n] = z
 		}
+		for _, c := range t.Conditions {
+			n := c.Params.Get("EVENT_ZONE_SELECT")
+			if c.Kind != trigger.CondZoneIn && c.Kind != trigger.CondZoneOut || w.zones[n] == nil || w.zones[n].Place == nil {
+				continue
+			}
+			if !slices.ContainsFunc(w.watched, func(z WatchedZone) bool { return z.Name == n }) {
+				w.watched = append(w.watched, WatchedZone{Name: n, EventZoneObj: w.zones[n]})
+			}
+		}
 	}
 }
 
 // Zone is the layer's event zone named n, nil for none.
 func (w *World) Zone(n string) *EventZoneObj { return w.zones[n] }
+
+// WatchedZone is a zone whose coming in or going out a trigger waits for.
+type WatchedZone struct {
+	Name string
+	*EventZoneObj
+}
+
+// WatchedZones is the layer's placed zones that a POSITION_EVENTZONE
+// condition of its triggers names (round 1039).
+func (w *World) WatchedZones() []WatchedZone { return w.watched }
 
 // Zones is every event zone of the layer.
 func (w *World) Zones() []*EventZoneObj {
@@ -169,14 +193,14 @@ func (w *World) SwitchEventZone(n string, on bool) {
 // walk's own wall nudge, READ: at most 0.2 back from the crossing).
 const doorNudge = 0.2
 
-// DoorStop is where a move from (x0, z0) to (x1, z1) in the layer's frame
+// DoorStop is where a move from (x0, z0) to (x1, z1) in the bucket zone
 // stops at a closed door (round 879; read from any goroutine: the zones'
 // states change only on the world's goroutine, and a stale read costs one
 // move): a door with a footprint stops it
 // doorNudge short of the first outline segment it crosses; one without, at
 // its start when it passes within DoorBlockRadius of the door's point (round
 // 869's OURS block, now at the frame point, not the region-local one).
-func (w *World) DoorStop(x0, z0, x1, z1 float64) (sx, sz float64, blocked bool) {
+func (w *World) DoorStop(zone string, x0, z0, x1, z1 float64) (sx, sz float64, blocked bool) {
 	best := math.Inf(1)
 	for _, z := range w.zones {
 		if z.Place == nil || !z.Closed() {
@@ -185,6 +209,9 @@ func (w *World) DoorStop(x0, z0, x1, z1 float64) (sx, sz float64, blocked bool) 
 		b := z.Block
 		if b == nil {
 			b = &DoorBlock{X: z.Place.X, Z: z.Place.Z}
+		}
+		if b.Zone != "" && zone != b.Zone {
+			continue
 		}
 		if len(b.Segs) == 0 {
 			if segmentDisc(x0, z0, x1, z1, b.X, b.Z, DoorBlockRadius) && best > 0 {
