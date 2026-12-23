@@ -95,6 +95,7 @@ each with its `...Participation`, and `CBattleArenaInfoOccupy`, `...Point`,
   a skill. After 60 seconds, or at death, the flag falls to the ground, where
   anyone picks it up at once.
 - The score: 1000 for each flag standing on the own poles and 1 for a kill.
+- OURS: clicking a flag or a pole opens no talk window.
 - OURS: moving more than five units stops the work at a pole, and a flag whose
   carrier vanishes returns to the middle.
 

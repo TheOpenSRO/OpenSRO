@@ -31274,6 +31274,10 @@ func _on_npc_selected(entity: int, ids: PackedByteArray) -> void:
 		print("NPC select: uid %d has no holder here" % entity)
 		return
 	print("NPC select: uid %d '%s' ids %s" % [entity, str(node.get_meta("npc_code", "")), Array(ids)])
+	# Round 1040, OURS: a flag or flagpole of the arena is worked at, and has
+	# nothing to say; its reply opens no talk window.
+	if str(node.get_meta("npc_code", "")).begins_with(ArenaUi.FLAG_OBJECT):
+		return
 	_talk_server = true
 	_show_talk(node, ids)
 

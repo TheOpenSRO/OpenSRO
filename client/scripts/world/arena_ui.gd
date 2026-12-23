@@ -13,6 +13,8 @@ const KEY_CANCEL := "arena_cancel"
 ## The manager's words for each kind (c:0x70380b).
 static var TALK_KEYS := ["SN_NPC_BATTLE_ARENA_MANAGER_RANDOMMATCH_BS", "SN_NPC_BATTLE_ARENA_MANAGER_PARTY_BS",
 	"SN_NPC_BATTLE_ARENA_MANAGER_GUILD_BS", "SN_NPC_BATTLE_ARENA_MANAGER_JOB_BS"]
+## The codenames of the arena's flags and flagpoles begin with this (s:0x6644c0).
+const FLAG_OBJECT := "NPC_BATTLE_ARENA_FLAGWAR_"
 ## The five seconds at a flag or pole (c:0x9dafe0(5)).
 const PLACE_SECONDS := 5
 const REVIVE_SECONDS := 10
