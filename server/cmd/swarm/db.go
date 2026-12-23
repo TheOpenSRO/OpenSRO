@@ -18,6 +18,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/openmarket"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
@@ -236,6 +237,8 @@ var cleanupRefs = []ownerRef{
 	{"mall_lottery", "character_id", false},              // round 838, the Silk Lottery's entries
 	{"skill_jobs", "character_id", false},                // round 838, the item skill jobs
 	{"character_retired_names", "character_id", false},   // round 950, a bot's renamed-away names
+	{"open_market", "character_id", false},               // round 1046, the consignment market
+	{"open_market", "account_id", true},
 	{inventory.WarehouseTable, "account_id", true},
 	{"character_locks", "account_id", true},        // round 788, the account PIN
 	{"character_lock_devices", "account_id", true}, // round 788, its remembered PCs
@@ -414,6 +417,19 @@ func cleanup(ctx context.Context, db *sql.DB, prefix string) (cleanupReport, err
 			}
 			rep.Rows["guilds.leader_id"], _ = res.RowsAffected()
 		}
+	}
+
+	// The market's goods are kept by entry, not by owner (round 1046): they go
+	// before the entries that name them.
+	if ok, err := tableExists(ctx, tx, openmarket.ItemTable); err != nil {
+		return rep, err
+	} else if ok && len(accounts) > 0 {
+		res, err := tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE %s IN (SELECT id FROM open_market WHERE account_id = ANY($1))`,
+			openmarket.ItemTable, openmarket.ItemOwnerColumn), accounts)
+		if err != nil {
+			return rep, fmt.Errorf("cleaning %s: %w", openmarket.ItemTable, err)
+		}
+		rep.Rows[openmarket.ItemTable+"."+openmarket.ItemOwnerColumn], _ = res.RowsAffected()
 	}
 
 	for _, r := range refs {

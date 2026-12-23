@@ -25,6 +25,9 @@ const (
 	TypePenalty   = 2
 	TypePremium   = 3
 	TypeComposite = 5
+	// TypeMarketTicket (round 1046) is a consignment ticket
+	// (CTJ_OpenMarketTicketKeeper): its item in Ref, its end in End.
+	TypeMarketTicket = 11
 )
 
 // Job is one row. A row is keyed by (CharID, Type, Sub, Ref).

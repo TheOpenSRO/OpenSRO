@@ -47,6 +47,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/namefilter"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/nest"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/openmarket"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proxyproto"
@@ -1622,6 +1623,9 @@ func main() {
 		mallStore mall.Store
 		// The stall sales' record (round 839, internal/stall).
 		stallSales stall.SaleStore
+		// The consignment market (round 1046): its entries and their items.
+		marketStore openmarket.Store
+		marketGoods inventory.Store
 		// The academies (round 865, internal/academy): the four training
 		// camp tables and the honor bank (persistence.AcademySchema).
 		academies academy.Store
@@ -1705,6 +1709,10 @@ func main() {
 		friends = friend.NewMemStore()
 		mallStore = mall.NewMemStore()
 		stallSales = stall.NewMemStore()
+		marketStore = openmarket.NewMemStore()
+		memGoods := inventory.NewMemStore(memRef)
+		memGoods.SetCapacity(1)
+		marketGoods = memGoods
 		academies = academy.NewMemStore()
 		logger.Warn("in-memory storage ready -- nothing will be persisted")
 		{
@@ -1959,6 +1967,22 @@ func main() {
 			os.Exit(1)
 		}
 		stallSales = sqlStallSales
+
+		// The consignment market (round 1046): one row an entry, its item in a
+		// container of its own.
+		sqlMarket, err := openmarket.NewSQLStore(storePool)
+		if err != nil {
+			logger.Error("opening the consignment market", "err", err)
+			os.Exit(1)
+		}
+		marketStore = sqlMarket
+		sqlGoods, err := inventory.NewSQLStoreOwned(storePool, sqlRef, openmarket.ItemTable, openmarket.ItemOwnerColumn)
+		if err != nil {
+			logger.Error("opening the consignment market's items", "err", err)
+			os.Exit(1)
+		}
+		sqlGoods.SetCapacity(1)
+		marketGoods = sqlGoods
 
 		// The item-started skill jobs (round 838, session/itemskill.go): a
 		// mall visual's or a scroll's buff outlives a restart too.
@@ -3017,6 +3041,7 @@ func main() {
 		}
 	}
 	session.StartGoldTime(ctx, timedJobs, refItems, hub)
+	session.StartOpenMarket(ctx)
 	// The players' stalls (round 839), held here so the metrics can count them.
 	stalls := stall.NewHub()
 	// The scrape's view of the world (round 858, opensro_players_online & co.).
@@ -3188,6 +3213,9 @@ func main() {
 		// The stall network (round 840, stallnet.go): 0x7461..0x7463, the
 		// search and the remote buy, on the stalls above.
 		session.StallNetHandler(),
+		// The consignment market (round 1046, openmarket.go): 0x7506..0x750E.
+		session.OpenMarketHandler(session.MarketDeps{Store: marketStore, Goods: marketGoods, Chars: chars, Inv: inv,
+			Items: refItems, Hub: hub, Trades: trades, Timed: timedJobs}, stalls.Mode),
 		// The item mall (round 837, session/mall.go): 0x7121, the silk
 		// history 0x711a and the item chest (OURS 0x00D0..0x00D4); the buy is
 		// the item operation's 0x7034 type 0x18.
@@ -3255,6 +3283,7 @@ func main() {
 	tradeDisconnect := session.ExchangeDisconnectHandler(hub)
 	stallDisconnect := session.StallDisconnectHandler(hub)
 	stallNetDisconnect := session.StallNetDisconnectHandler()
+	marketDisconnect := session.MarketDisconnectHandler()
 	guildPointsDisconnect := session.GuildPointsDisconnectHandler(hub, gpSkills)
 	friendDisconnect := session.FriendDisconnectHandler(hub)
 	guildStorageDisconnect := session.GuildStorageDisconnectHandler(hub)
@@ -3335,6 +3364,7 @@ func main() {
 			step("trade", func() { tradeDisconnect(sess) })
 			step("stall", func() { stallDisconnect(sess) })
 			step("stall network", func() { stallNetDisconnect(sess) })
+			step("open market", func() { marketDisconnect(sess) })
 			step("npc", func() { session.ForgetNPCInteraction(sess.ID()) })
 			step("quest", func() { session.ForgetQuestSession(sess.ID()) })
 			step("guild points", func() { guildPointsDisconnect(sess) })

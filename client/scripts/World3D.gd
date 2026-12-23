@@ -7699,7 +7699,13 @@ func _drain_stopped(gen: int) -> bool:
 ## armed by the world entry and by each zone change's result, sent once from
 ## the drain's end. The server keeps the character out of every other
 ## player's view, and untargetable, until it arrives.
-var _ready_report := ArrivalGuard.ReadyReport.new(func() -> void: NetClient.report_ready_to_play())
+var _ready_report := ArrivalGuard.ReadyReport.new(func() -> void:
+	NetClient.report_ready_to_play()
+	if not _open_market_asked and _hud_panels != null:
+		_open_market_asked = true
+		_hud_panels.open_market_controller().world_entered())
+## Round 1046: the own consignment entries are asked for once a world entry.
+var _open_market_asked := false
 
 ## Sends the armed report if the load is really over: no screen up, no cell
 ## queued or preparing.
@@ -21828,7 +21834,7 @@ func _qa_input_step() -> void:
 		"guildreport":
 			# Round 844: the guild window's state, for the QA log.
 			_qa_input_report = "%s %s" % [action, _hud_panels.qa_guild_report() if _hud_panels != null else "{}"]
-		"netnode", "netbox", "underbar":
+		"netnode", "netbox", "underbar", "marketnode", "marketbox":
 			# Round 840: left click a control of the stall network window
 			# (netnode:<id>[,<id>..], a GetChild path from its root), of its
 			# buy box (netbox:<id>) or of the underbar (underbar:<id>[,..]:
@@ -31660,6 +31666,9 @@ func _on_npc_opened(id: int) -> void:
 			# Round 838: 0xB046 {1, 0x11} -> Magic POP (c:0x79c060): the
 			# select window first.
 			_open_gacha_select()
+		0x23:
+			# Round 1046: 0xB046 {1, 0x23} -> the consignment market.
+			print("NPC open market: %s" % _hud_panels.open_market_controller().open())
 
 ## The talk window, the store or the storage went away (HudPanels'
 ## npc_window_hidden): the end request 0x704B (READ: the NPC window's close
@@ -32154,7 +32163,7 @@ func _resolve_any_text(key: String, fallback: String) -> String:
 	# Round 838: a talk line's SN_TALK_ key that the tables above lack lives in
 	# textquest_queststring.txt (MEASURED: Magic POP's SN_TALK_CH_GACHA_*),
 	# read once, on the first such miss, so the world's entry does not pay it.
-	if key.begins_with("SN_TALK_"):
+	if key.begins_with("SN_TALK_") or key == "SN_NPC_OPEN_MARKET_START":
 		if _quest_string_table == null and _media_pk2 != null:
 			var qs := ObjectLoader.find_file(_media_pk2, "server_dep\\silkroad\\textdata\\textquest_queststring.txt")
 			_quest_string_table = UiTextTable.parse(_media_pk2.read_file(qs)) if qs != null else UiTextTable.new()
@@ -32560,6 +32569,11 @@ func _on_npc_service_selected(key: String) -> void:
 			return
 		if key == "gacha_operator":
 			_gacha_exchange()
+			return
+		# Round 1046: the consignment keeper's line (0x7046 {npc, 0x23}); its
+		# 0xB046 opens the market.
+		if key == "open_market":
+			_npc_talk.open(0x23)
 			return
 	# A tab group's store line (round 725): that group's tabs.
 	if key.begins_with(NpcServiceReader.SHOP_KEY_PREFIX):
@@ -39050,7 +39064,27 @@ func _wire_stalls() -> void:
 	NetClient.stall_net_searched.connect(sn.on_searched)
 	NetClient.stall_net_bought.connect(sn.on_bought)
 	_hud_panels.stall_network_town = _stall_network_in_town
+	# Round 1046: the consignment market (OpenMarketController).
+	var om := _hud_panels.open_market_controller()
+	om.ticket_changed.connect(_on_market_ticket)
+	NetClient.open_market.connect(om.on_packet)
+	if NetClient.open_market_ticket.has("ticket") \
+			and String(NetClient.open_market_ticket.get("who", "")) == NetClient.current_character_name:
+		om.on_ticket(NetClient.open_market_ticket["ticket"], true)
 	NetClient.restriction_notice.connect(_on_restriction_notice)
+
+## Round 1046: the market ticket on the buff board with its time left (READ
+## c:0x89ae80: the board's entry of the ticket's item); 0 seconds takes it off.
+const MARKET_TICKET_TOKEN := -0x3530
+
+func _on_market_ticket(ref: int, seconds: int) -> void:
+	if _hud_buff_board == null or _hud_panels == null:
+		return
+	if seconds <= 0:
+		_hud_buff_board.remove_item_state(MARKET_TICKET_TOKEN)
+		return
+	_hud_buff_board.add_item_state(MARKET_TICKET_TOKEN, _hud_panels.item_icon_path(ref),
+		_hud_panels.item_param1(ref) * 1000, seconds * 1000, _hud_panels.item_name(ref))
 
 ## Round 840 (lane B): 0x3405, a GM's chat or trade ban (PunishNet): its line
 ## in GDR_WARNING_WND and the system window, type 5, as c:0x86e5b0 shows it;
@@ -39257,6 +39291,13 @@ func _qa_net_control(kind: String, arg: String) -> Control:
 		"netbox":
 			var nb = _hud_panels.stall_network.box if _hud_panels.stall_network != null else null
 			c = nb.control(ids) if nb != null and is_instance_valid(nb) and nb.visible else null
+		"marketnode":
+			# Round 1046: the consignment market's window, and its box.
+			var mk := _hud_panels.open_market_controller()
+			c = mk.window.control(ids) if mk.is_open() else null
+		"marketbox":
+			var mb := _hud_panels.open_market_controller().box
+			c = mb.control(ids) if mb != null and is_instance_valid(mb) and mb.visible else null
 		"underbar":
 			c = TwoDtBuilder.find_path(_hud_underbar.bar_root, ids) if _hud_underbar != null else null
 		"guildnode":

@@ -52,9 +52,6 @@ import (
 //     NPC_SD_THIEF_AGENT_CHANGER (0xaeedd8) is refused 0x1C26 by the player's
 //     job state (0x510431..0x510480); OpenSRO keeps no job record, so the
 //     store opens there.
-//   - Id 0x23 sends FUN_0051b580's code as the refusal (0x510486..0x51049d);
-//     no NPC OpenSRO spawns offers 0x23's open market, and the code is not
-//     read, so 0x23 always succeeds here.
 
 // npcInteractRange is IsWithinInteractionRange's radius for an NPC (READ,
 // round 701: 300, 3-D).
@@ -300,6 +297,14 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 		sendNPCTalk(sess, npctalk.OpOpenResult, npctalk.EncodeFail(codeNoStore))
 		return
 	}
+	if id == npcOpenMarket {
+		// Round 1046 (openmarket.go): FUN_0051b580's code is the refusal
+		// (0x510486..0x51049d).
+		if code := marketBegin(context.Background(), sess, hub, e); code != marketOK {
+			sendNPCTalk(sess, npctalk.OpOpenResult, npctalk.EncodeFail(code))
+			return
+		}
+	}
 	sendNPCTalk(sess, npctalk.OpOpenResult, npctalk.EncodeOpenSpecialOK(id, specialGoodsSelling()))
 	// Id 0xc (round 801): an NPC with a quotation map sends its list
 	// (FUN_004c8a60) after the reply, then INTERACTMODE 6.
@@ -333,8 +338,8 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 		// sent (the original's SN_TALK_COMMON_OK talk is that quest
 		// machinery too).
 		st.mode = 5
-	case 0x23:
-		// Returns without setting a mode (0x510428).
+	case npcOpenMarket:
+		// No mode here (0x510428): the market keeps its own (marketBegin).
 	case npctalk.IDSpecial:
 		// 0x5105ca: when the NPC's +0x1cf0 (its quotation map, built by
 		// FUN_004c8220 from _ItemQuotation) is empty it returns with no mode
