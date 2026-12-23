@@ -46,6 +46,7 @@ const (
 	DisconnectPanic        = "handler_panic"
 	DisconnectEnded        = "ended"
 	DisconnectStalled      = "send_stalled"
+	DisconnectSilent       = "silent"
 	DisconnectShutdown     = "shutdown"
 	DisconnectCodecStart   = "codec_start"
 	// DisconnectProxyHeader: a trusted proxy's connection without a good
