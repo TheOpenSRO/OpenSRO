@@ -5,7 +5,7 @@ a 20-minute test run never holds up a release or the website:
 
 | Label | Runs | Runners |
 |---|---|---|
-| `opensro-test` | `.github/workflows/ci.yml` (every push and PR to main/dev) | `gh-test-1`, `gh-test-2` |
+| `opensro-test` | `.github/workflows/ci.yml` (every push to main/dev; not pull requests) | `gh-test-1`, `gh-test-2` |
 | `opensro-release` | `.github/workflows/release.yml` (tags and manual dev builds) | `pve-runner-1`, `pve-runner-2` |
 | `opensro-web` | TheOpenSRO/website `deploy.yml` (opensro.org) | `gh-web-1` |
 | `obot` | TheOpenSRO/oBot (its own workflows) | `gh-obot-1` |
@@ -21,6 +21,12 @@ a 20-minute test run never holds up a release or the website:
 | `gh-obot-1` | LXC CT 113 `gh-obot-1` on `pve`, 192.168.10.87 (fresh Ubuntu 24.04, 2026-12-14; build-essential, pkg-config, libssl-dev, Docker, rustup stable for `runner`; runner 2.339.0) | 6 cores, 8 GB, 40 GB |
 | `gh-openfilter-1` | LXC CT 114 `gh-openfilter-1` on `pve`, 192.168.10.89 (as `gh-obot-1`) | 6 cores, 8 GB, 40 GB |
 
+- **Pull requests never use these runners (2026-12-23, at the user's request).** The repository
+  is public, so a pull request can hold anyone's code. `ci.yml` sends every `pull_request` job to
+  GitHub's `ubuntu-24.04` machines. A pull request from a fork can change the workflow file it
+  runs with, so the file alone is no lock: keep Settings > Actions > General > "Approval for
+  running fork pull request workflows" at **all external contributors**, and do not approve
+  a run whose changes under `.github/` have not been read.
 - **oBot and OpenFilter (2026-12-14, at the user's request).** One runner each, Linux x86-64 only: a workflow targets it with `runs-on: [self-hosted, obot]` or `[self-hosted, openfilter]`. Windows, macOS and arm64 jobs need GitHub-hosted runners. Both are in the Default group, so each repo must be added to that group's repository access (Settings > Actions > Runner groups > Default) before its jobs can use them.
 - **Labels.** `pve-runner-1`/`-2` were relabelled through the API
   (`gh api -X PUT orgs/TheOpenSRO/actions/runners/<id>/labels -f 'labels[]=opensro-release'`);
