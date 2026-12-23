@@ -95,7 +95,7 @@ func (k MoverKind) String() string {
 // walk to the first blocking edge (navWalk). Every kind is blocked by the
 // same edges (see the note above); the kind is carried so a leg says what
 // it walks, and so the profile is in one place. ok false: no navigation mesh
-// or no frame for the zone (a dungeon), and the caller keeps its straight
+// or no frame for the zone, and the caller keeps its straight
 // leg. y NaN: the landing height at (x, z).
 func navWalkKind(k MoverKind, zone string, x, y, z, tx, tz float64) (navmesh.WalkResult, bool) {
 	return navWalk(zone, x, y, z, tx, tz)
@@ -114,8 +114,8 @@ type MoverLeg struct {
 	// where it stands (OURS: the original would take the step and be
 	// nudged back toward its cell's centre, a standing mover in effect).
 	Stuck bool
-	// Walked: a navigation mesh covered the walk (false: no mesh, a
-	// dungeon -- End is the destination, straight).
+	// Walked: a navigation mesh covered the walk (false: no mesh -- End is
+	// the destination, straight).
 	Walked bool
 }
 

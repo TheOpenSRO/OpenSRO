@@ -55,7 +55,7 @@ type hatchData struct {
 	maxHP, defense, attack int
 	gold                   int64
 	homeX, homeZ           float64
-	// homeY selects the nest's floor. Dungeons keep the authored height.
+	// homeY selects the nest's floor.
 	// A field nest with mesh coverage starts on the resolved surface,
 	// even when its spawn radius is zero.
 	homeY float64
@@ -418,12 +418,11 @@ func fullMapSlots(npcs spawn.Table, table *species.Table, lookup species.SkillLo
 			spec.X, spec.Z = worldmap.ToWorld(rx, ry, lx, lz, worldmap.WorldOrigin[0], worldmap.WorldOrigin[1])
 		}
 		data := hatchDataOf(spec)
-		if dungeon {
+		// Resolve once from the actual nest height. Without a mesh
+		// the client still places the monster on its local terrain.
+		data.homeY, data.footing = session.FieldNestHeight(spec.Zone, spec.X, ly, spec.Z)
+		if dungeon && !data.footing {
 			data.homeY = ly
-		} else {
-			// Resolve once from the actual nest height. Without a mesh
-			// the client still places the monster on its local terrain.
-			data.homeY, data.footing = session.FieldNestHeight(spec.Zone, spec.X, ly, spec.Z)
 		}
 		// A swapped row runs its own species' row (or the stand-in behaviour)
 		// on its claimed DB nest's numbers (the user's decision, round 660's

@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-forty-fifth round — Walls and floors in dungeons
+
+The server walked its movers over the open world's navigation mesh only; in a
+dungeon every leg was a straight line.
+
+- [x] **Every mover is walked over a dungeon's rooms**: a player's leg, heading run and position claim,
+  a pet, a monster's wander, chase and way home, a knock back, a dropped item (`navWalk`, on round 1042's
+  `navmesh.DungeonGraph`). A wall ends the leg, as in the open world (READ, movement.md).
+- [x] **Monsters stand on a floor**: a nest and its hatches take the height of the floor under them, and
+  none hatches behind a wall. MEASURED: all but 8 of the dungeons' nests lie within a step of a floor; the 8 are
+  29 above it.
+- [x] **The server stops where the client does.** MEASURED: 4,894 random walks in 21 dungeons, 1,257 of
+  them into a wall, end at the same point and height in both.
+- [x] **Speed.** A room's cells are filed by plan square (`cellgrid.go`): 0.3 to 0.6 us a unit walked,
+  where the largest rooms took 32.
+- A point over no floor is not walked (OURS): the mover keeps its straight leg.
+
 ## One-thousand-and-forty-fourth round — Berserk's colour under a dungeon's lamps
 
 Reported from the third live Capture the Flag match: a blue berserk kept the
@@ -7547,7 +7564,7 @@ Reported from the second live match.
   battle suit, red or blue (READ c:0x9dae50, MEASURED charactervisualchange.txt rows 1002 and 1003).
 - [x] **"The timer is usually to the left of the minimap."** Right (READ c:0x79f030). It was placed from the
   middle of the screen.
-- [ ] OPEN: the server walks no leg, claim or monster in a dungeon.
+- [x] The server walked no leg, claim or monster in a dungeon: round 1045.
 
 ## One-thousand-and-thirty-fourth round — Roc's arrival scene
 

@@ -428,6 +428,9 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 			order.Asked.Y = walked.Y
 			echo := *m
 			echo.LocalY = int16(math.Round(walked.Y))
+			if m.Region&proto.MovementRegionWorldBit != 0 {
+				echo.Y = int32(math.Round(walked.Y))
+			}
 			m = &echo
 		}
 		// Round 869 (OURS, game_worlds.md 14 item 9) and 879: a leg into a
