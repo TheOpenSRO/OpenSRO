@@ -82,6 +82,7 @@ func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV strin
 	}
 	deps.NPCAt = b.npcAt
 	deps.PillarSummon = b.pillarSummon
+	deps.ArenaMonster = b.arenaMonster
 	session.SetGameWorldDeps(deps)
 	session.SetGameWorlds(mgr)
 	instanced, triggers := 0, 0

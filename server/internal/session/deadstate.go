@@ -586,6 +586,10 @@ func ReviveHandler(chars character.Store, hub *world.Hub, deps RegenDeps) gatewa
 		if e.Life != world.LifeDead {
 			return refuse("not dead")
 		}
+		// Round 1040: the arena stands its dead up itself (playerDied).
+		if arenaMatchOf(e.CharacterID) != nil {
+			return nil
+		}
 		var (
 			c     *character.Character
 			mpNow int

@@ -1009,6 +1009,9 @@ func main() {
 	jupiterTemple := flag.String("jupiter-temple", envOr("OPENSRO_JUPITER_TEMPLE", "on"),
 		"whether the gate to the Mirror Dimension and the Jupiter Temple stands in Eastern Europe (round 1039): on or "+
 			"off. Needs -gameworld-dir with instancegates.csv.")
+	battleArena := flag.String("battle-arena", envOr("OPENSRO_BATTLE_ARENA", "on"),
+		"whether the battle arena runs (round 1040): sign-up at the arena managers and matches at the schedule's hours, "+
+			"in the server's time zone: on or off. Needs -gameworld-dir with arenaschedule.csv and _RefGameWorldNPC.csv.")
 	rocTimes := flag.String("roc-times", envOr("OPENSRO_ROC_TIMES", "mon 15:30"),
 		"when the gate to Legendary Roc's summit opens, in the server's time zone, comma separated (round 1033): "+
 			"\"mon 15:30\" each Monday, \"20:30\" every day. It stays open for ten minutes. \"off\" opens none; a GM's "+
@@ -2990,6 +2993,15 @@ func main() {
 	compositeKeeper.SetItems(refItems)
 	reviveDeps := session.RegenDeps{Equipment: eq, Items: refItems, Skills: skills, Mana: manaTracker, Berserk: zerkTracker}
 	session.SetResurrectDeps(reviveDeps)
+	// Round 1040: the battle arena (session/battlearena.go).
+	if *gameWorldDir != "" && wc == nil && strings.EqualFold(*battleArena, "on") {
+		arenaRegen := reviveDeps
+		arenaRegen.Skills = gpSkills
+		if err := startBattleArena(ctx, *gameWorldDir, teleportNetwork, levelTable, session.ArenaDeps{Guilds: guilds, Parties: parties,
+			Regen: arenaRegen, Bag: inv, Items: refItems, SkillRefs: refItems}, logger); err != nil {
+			logger.Warn("the battle arena stays closed", "err", err)
+		}
+	}
 	session.StartGoldTime(ctx, timedJobs, refItems, hub)
 	// The players' stalls (round 839), held here so the metrics can count them.
 	stalls := stall.NewHub()
@@ -3190,6 +3202,8 @@ func main() {
 		// The retail NPC interaction (round 727): select 0x7045 -> 0xB045
 		// with the NPC's interaction ids, open 0x7046 -> 0xB046, end 0x704B.
 		session.NPCTalkHandler(hub, trades),
+		// The battle arena's sign-up (round 1040): 0x74D3 -> 0x34D2.
+		session.ArenaHandler(hub),
 		// Magic POP (round 838, session/gacha.go): the draw 0x7118 -> 0xB118
 		// and Gori's exchange 0x7119.
 		session.GachaHandler(session.GachaDeps{Table: gachaTable, Inv: inv, Items: refItems, Hub: hub, Logger: logger}),

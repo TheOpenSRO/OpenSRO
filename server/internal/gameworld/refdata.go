@@ -61,7 +61,7 @@ const (
 // TableNames is every table LoadDir reads (the trigger tables included).
 func TableNames() []string {
 	return append([]string{TableWorld, TableWorldConfig, TableGroup, TableGroupConfig, TableGroupBind,
-		TableRegion, TableStartPos, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates}, trigger.TableNames...)
+		TableRegion, TableStartPos, TableWorldNPC, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates}, trigger.TableNames...)
 }
 
 // StartPos is one _RefInstance_World_Start_Pos row: an arrival point.
@@ -139,6 +139,19 @@ type WorldRef struct {
 	Regions                            []uint16
 	regionSet                          map[uint16]bool
 	Starts                             []StartPos
+	// NPCs is the world's _RefGameWorldNPC rows (round 1040): the arena's
+	// monsters and flagpoles.
+	NPCs []WorldNPC
+}
+
+// WorldNPC is a _RefGameWorldNPC row. For the arena's monsters the
+// parameters are the level band, the points, how many, the seconds to the
+// next, and the class (docs/protocol/battle_arena.md).
+type WorldNPC struct {
+	Code    string
+	Region  uint16
+	X, Y, Z float64
+	Params  [5]int64
 }
 
 // Instanced reports a Type-1 world.
@@ -333,6 +346,19 @@ func Build(tables trigger.Tables) (*Ref, error) {
 			}
 			w.Starts = append(w.Starts, StartPos{Region: uint16(t.Int(r, "RegionID")), X: t.Float(r, "PosX"),
 				Y: t.Float(r, "PosY"), Z: t.Float(r, "PosZ"), Param: int(t.Int(r, "Param"))})
+		}
+	}
+	if t := tables(TableWorldNPC); t != nil {
+		for _, r := range t.Rows {
+			w := ref.WorldByCode(t.Get(r, "WorldCodeName128"))
+			if w == nil {
+				continue
+			}
+			n := WorldNPC{Code: t.Get(r, "NPCCodeName128"), Region: uint16(t.Int(r, "RegionID")), X: t.Float(r, "PosX"), Y: t.Float(r, "PosY"), Z: t.Float(r, "PosZ")}
+			for i := range n.Params {
+				n.Params[i] = t.Int(r, fmt.Sprintf("Param%d", i+1))
+			}
+			w.NPCs = append(w.NPCs, n)
 		}
 	}
 	if t := tables(TableEventZone); t != nil {

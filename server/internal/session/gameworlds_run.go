@@ -65,6 +65,9 @@ type GameWorldDeps struct {
 	// NPCAt is an NPC of codename code at a region-local point: a trigger's
 	// NPC_LOAD (round 1039).
 	NPCAt func(code string, region uint16, x, y, z float64) (npcspawn.NPC, bool)
+	// ArenaMonster stands one monster of the battle arena at its place, of a
+	// class (round 1040).
+	ArenaMonster func(w *gameworld.World, p gameworld.WorldNPC, rank int) (int64, bool)
 	// PillarSummon runs a dead dimension pillar's summon skill in w (round
 	// 869 lane W3, fgw_pillar.go: the minion executor over its 'ssou'
 	// block) and answers the spawned monsters. Nil summons nothing.
