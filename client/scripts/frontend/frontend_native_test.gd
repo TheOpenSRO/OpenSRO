@@ -114,17 +114,19 @@ func _edit_rules() -> void:
 	await process_frame
 	a.text = "abc"
 	a.caret_column = 1
+	# Round 1053: a left click places the caret under the pointer (OURS; the
+	# original only focused the edit, 0x6378a5). This one is past the text.
 	_click(Vector2(200, 20))
 	await process_frame
 	_check(a.has_focus(), "a click focuses the edit")
-	_check(a.caret_column == 1, "a click does not move the caret (READ 0x6378a5; got %d)" % a.caret_column)
+	_check(a.caret_column == 3, "a click places the caret under the pointer, past 'abc' (got %d)" % a.caret_column)
 	_key(KEY_X, "x".unicode_at(0))
 	await process_frame
-	_check(a.text == "axbc", "typing still types at the caret (got '%s')" % a.text)
+	_check(a.text == "abcx", "typing still types at the caret (got '%s')" % a.text)
 	DisplayServer.clipboard_set("PASTED")
 	_key(KEY_V, 0, true)
 	await process_frame
-	_check(a.text == "axbc", "Ctrl+V pastes nothing (READ: no 0x200 flag; got '%s')" % a.text)
+	_check(a.text == "abcx", "Ctrl+V pastes nothing (READ: no 0x200 flag; got '%s')" % a.text)
 	_key(KEY_A, 0, true)
 	await process_frame
 	_check(not a.has_selection(), "Ctrl+A selects nothing")

@@ -209,24 +209,39 @@ func _cif_edit() -> void:
 	_check(e.get_theme_color("selection_color") == CifEdit.MARK_COLOUR, "the mark's background 0xff3b457a")
 	e.text = "abcdef"
 	e.caret_column = 6
-	# A left press inside gives the keyboard and does not move the caret.
+	# Round 1053: a left press inside gives the keyboard and puts the caret
+	# under the pointer (OURS; the original only gave focus).
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
-	press.position = Vector2(110, 110)
+	press.position = Vector2(101, 110)
 	press.global_position = press.position
 	root.push_input(press)
 	var rel := press.duplicate() as InputEventMouseButton
 	rel.pressed = false
+	rel.position = press.position
+	rel.global_position = press.position
 	root.push_input(rel)
 	await process_frame
 	_check(e.has_focus(), "a left press gives the edit the keyboard")
-	_check(e.caret_column == 6 and not e.has_selection(), "and leaves the caret where it was, nothing selected (caret %d)" % e.caret_column)
+	_check(e.caret_column == 0 and not e.has_selection(), "and places the caret under the pointer, nothing selected (caret %d)" % e.caret_column)
+	# A press past the end puts the caret at the end.
+	var end_press := press.duplicate() as InputEventMouseButton
+	end_press.position = Vector2(295, 110)
+	end_press.global_position = end_press.position
+	root.push_input(end_press)
+	var end_rel := rel.duplicate() as InputEventMouseButton
+	end_rel.position = end_press.position
+	end_rel.global_position = end_press.position
+	root.push_input(end_rel)
+	await process_frame
+	_check(e.caret_column == 6 and not e.has_selection(), "a press past the end puts the caret there (caret %d)" % e.caret_column)
 	# A double click selects nothing.
-	var dbl := press.duplicate() as InputEventMouseButton
+	var dbl := end_press.duplicate() as InputEventMouseButton
 	dbl.double_click = true
 	root.push_input(dbl)
-	root.push_input(rel)
+	root.push_input(end_rel)
+	await process_frame
 	_check(not e.has_selection(), "a double click selects nothing")
 	# Typing still works.
 	root.push_input(_key(KEY_G, false, false, 0x67))
