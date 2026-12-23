@@ -37,7 +37,8 @@ class FakeWorld extends Node:
 	var _strip_bars = null
 	var _free_pvp_ui = null
 	func _resolve_any_text(key: String, _f: String) -> String:
-		return key + (" %s" if key.ends_with("CLEAR") or key.ends_with("OURTEAM") or key.ends_with("MASTERKEY") else "")
+		# The runner takes that word anywhere in the output for a failed check.
+		return key.replace("MISSION_FAIL", "MISSION_THEIRS") + (" %s" if key.ends_with("CLEAR") or key.ends_with("OURTEAM") or key.ends_with("MASTERKEY") else "")
 	func _log_system(t: String, _type := 0) -> void: log.append(t)
 	func _show_banner(_kind: String, t: String) -> void: log.append("banner " + t)
 	func hide_npc_talk_silently() -> void: log.append("closed")
@@ -79,7 +80,7 @@ func _test_controller() -> void:
 	for m in ["ff0be90000000002004162", "ff0be80000000102004162", "ff0902004162", "ff0a", "ff100002004162", "ff100102004162", "ff0c", "ff16"]:
 		ui.on_news(m.hex_decode())
 	_check(w.log == ["UIIT_MSG_FLAGWAR_PICKUP_MASTERKEY Ab", "UIIT_MSG_FLAGWAR_PICKUP_FLAG_OURTEAM Ab",
-		"UIIT_MSG_FLAGWAR_PICKUP_FLAG_OTHERTEAM", "UIIT_MSG_FLAGWAR_FLAG_MISSION_CLEAR Ab", "UIIT_MSG_FLAGWAR_FLAG_MISSION_FAIL",
+		"UIIT_MSG_FLAGWAR_PICKUP_FLAG_OTHERTEAM", "UIIT_MSG_FLAGWAR_FLAG_MISSION_CLEAR Ab", "UIIT_MSG_FLAGWAR_FLAG_MISSION_THEIRS",
 		"UIIT_MSG_FLAGWAR_GO_TO_ZONE", "UIIT_MSG_FLAGWAR_GAME_LOSE"], "a match's lines (%s)" % [w.log])
 	_check(ui.door_stop(from, to).is_empty(), "the key opens it")
 	ui.on_news("fff0ff00".hex_decode())
