@@ -79,9 +79,10 @@ type ctfMatch struct {
 	over    time.Time
 	clockAt time.Time
 	waits   map[int64]time.Time
-	// keyMobs are the two monsters that hold a key, keys those on the ground.
-	keyMobs map[int64]bool
-	keys    map[uint32]bool
+	// keyMobs are the two monsters that hold a key and the team it is for,
+	// keys those on the ground.
+	keyMobs map[int64]uint8
+	keys    map[uint32]ctfThing
 	doors   [2]*gameworld.Barrier
 	doorIDs [2]uint32
 	// told is when a player last heard that a door is locked.
@@ -89,6 +90,7 @@ type ctfMatch struct {
 	poles [3]ctfPoleObj
 	// loose is the flag on the ground, carrier who has it and since when.
 	loose   uint32
+	looseAt world.Position
 	carrier int64
 	since   time.Time
 }
@@ -101,7 +103,7 @@ func (r *ctfRun) openMatch(ctx context.Context, cm ctf.Match, now time.Time) err
 		return err
 	}
 	m := &ctfMatch{r: r, w: w, band: cm.Band, entered: now, names: map[int64]string{}, team: map[int64]uint8{},
-		waits: map[int64]time.Time{}, keyMobs: map[int64]bool{}, keys: map[uint32]bool{}, told: map[int64]time.Time{}}
+		waits: map[int64]time.Time{}, keyMobs: map[int64]uint8{}, keys: map[uint32]ctfThing{}, told: map[int64]time.Time{}}
 	m.shutDoors()
 	m.poles[ctfWhite].full = true
 	r.mu.Lock()
@@ -168,6 +170,14 @@ func (m *ctfMatch) shutDoors() {
 		m.doors[i] = m.w.AddBarrier(gameworld.DoorBlock{Zone: worldmap.DungeonZone(int(at.Region)), X: x, Z: z,
 			Segs: [][4]float64{{x - ctfDoorHalf, z, x + ctfDoorHalf, z}}})
 	}
+	for i, x := range ctfCampDoors {
+		out := [2]float64{-1, 0}
+		if uint8(i) == ctf.Blue {
+			out[0] = 1
+		}
+		m.w.AddBarrier(gameworld.DoorBlock{Zone: worldmap.DungeonZone(int(ctfRegion)), X: x, Out: out,
+			Segs: [][4]float64{{x, -ctfDoorHalf, x, ctfDoorHalf}}})
+	}
 }
 
 func (m *ctfMatch) players() []int64 {
@@ -202,6 +212,9 @@ func (m *ctfMatch) teamOf(id int64) (uint8, bool) {
 }
 
 func (m *ctfMatch) attackCode(attacker, target int64) uint16 {
+	e, okE := m.w.Hub.EntityByCharacterID(attacker)
+	o, okO := m.w.Hub.EntityByCharacterID(target)
+	apart := okE && okO && m.apart(e.Pos, o.Pos)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	a, okA := m.team[attacker]
@@ -213,6 +226,8 @@ func (m *ctfMatch) attackCode(attacker, target int64) uint16 {
 		return jobs.ErrPartyMember
 	case m.carrier == attacker:
 		return jobs.ErrWrongTarget
+	case apart:
+		return jobs.ErrPathBlocked
 	}
 	return 0
 }
@@ -247,7 +262,7 @@ func (m *ctfMatch) tick(ctx context.Context, now time.Time) {
 func (m *ctfMatch) begin(now time.Time) {
 	var ids []int64
 	code := ctf.Monster(m.band)
-	for _, lair := range ctfLairs {
+	for team, lair := range ctfLairs {
 		holder := m.r.dice.Intn(ctf.SideMonsters)
 		for i := 0; i < ctf.SideMonsters; i++ {
 			turn, far := m.r.dice.Float64()*2*math.Pi, ctfLairReach*math.Sqrt(m.r.dice.Float64())
@@ -260,7 +275,7 @@ func (m *ctfMatch) begin(now time.Time) {
 			ids = append(ids, id)
 			if i == holder {
 				m.mu.Lock()
-				m.keyMobs[id] = true
+				m.keyMobs[id] = uint8(team)
 				m.mu.Unlock()
 			}
 		}
@@ -390,7 +405,7 @@ func (m *ctfMatch) dropLocked() {
 	carryBuff(m.r.d.SkillRefs, ctfCarry, m.w.Hub, id, false)
 	if e, ok := m.w.Hub.EntityByCharacterID(id); ok {
 		region, x, z := regionLocalOf(e.Zone, e.Pos)
-		m.loose = addWorldNPC(m.w, ctfLoose, region, x, e.Pos.Y, z)
+		m.loose, m.looseAt = addWorldNPC(m.w, ctfLoose, region, x, e.Pos.Y, z), e.Pos
 	}
 	if m.loose == 0 {
 		m.poles[ctfWhite].full = true
@@ -415,14 +430,17 @@ func (m *ctfMatch) touch(e world.Entity, uid uint32) (handled bool) {
 	defer m.mu.Unlock()
 	team, in := m.team[id]
 	able := in && m.phase == ctfPlays && e.Life != world.LifeDead
+	key := m.keys[uid]
 	switch {
-	case m.keys[uid]:
-		if able {
+	case key.is:
+		// OURS (asked for by the player who took the other team's): a key is
+		// its own team's alone, so nobody can lock the enemy in for good.
+		if able && key.team == team && !m.apart(e.Pos, key.at) {
 			m.openDoorLocked(uid, id, team)
 		}
 		return true
 	case uid != 0 && m.loose == uid:
-		if able {
+		if able && !m.apart(e.Pos, m.looseAt) {
 			m.loose = 0
 			removeWorldNPC(m.w, uid)
 			m.takeLocked(id, now)
@@ -455,7 +473,8 @@ func (m *ctfMatch) touch(e world.Entity, uid uint32) (handled bool) {
 }
 
 // openDoorLocked takes a key off the ground: the door of the team that took it
-// opens, for everybody (READ s:0x646ea0, s:0x6460c0).
+// opens, for everybody (READ s:0x646ea0, s:0x6460c0). In the original anybody
+// may take either key; here touch lets a team take only its own (OURS).
 func (m *ctfMatch) openDoorLocked(key uint32, id int64, team uint8) {
 	delete(m.keys, key)
 	removeWorldNPC(m.w, key)
@@ -471,13 +490,20 @@ func (m *ctfMatch) openDoorLocked(key uint32, id int64, team uint8) {
 func (m *ctfMatch) monsterKilled(dead combat.Monster) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.keyMobs[dead.ID] {
+	team, holds := m.keyMobs[dead.ID]
+	if !holds {
 		return
 	}
 	delete(m.keyMobs, dead.ID)
-	region, x, z := regionLocalOf(dead.Zone, world.Position{X: dead.X, Y: dead.Y, Z: dead.Z})
-	if uid := addWorldNPC(m.w, ctfKey, region, x, dead.Y, z); uid != 0 {
-		m.keys[uid] = true
+	at := world.Position{X: dead.X, Y: dead.Y, Z: dead.Z}
+	if ctfAreaOf(at) != ctfHall(team) {
+		// OURS: out of its team's reach (a knock through the wall), the key
+		// lies in the middle of the lair.
+		at.X, at.Y, at.Z = worldmap.DungeonToWorld(ctfLairs[team][0], 0, ctfLairs[team][1])
+	}
+	region, x, z := regionLocalOf(dead.Zone, at)
+	if uid := addWorldNPC(m.w, ctfKey, region, x, at.Y, z); uid != 0 {
+		m.keys[uid] = ctfThing{is: true, team: team, at: at}
 	}
 }
 

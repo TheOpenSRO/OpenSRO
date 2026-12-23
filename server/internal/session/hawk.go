@@ -176,7 +176,7 @@ func hawkStrike(d combatDeps, caster world.Entity, ref *refdata.Skill, target in
 		return
 	}
 	m, ok := d.monsters.Get(target)
-	if !ok || m.HP <= 0 || m.Zone != caster.Zone || !uniqueBuildAllows(id, m) || !skillInReach(ctx, caster.Session, d.eq, d.items, d.hub, d.monsters, id, target, 0) {
+	if !ok || m.HP <= 0 || m.Zone != caster.Zone || !mayStrikeMonster(id, m) || !skillInReach(ctx, caster.Session, d.eq, d.items, d.hub, d.monsters, id, target, 0) {
 		return
 	}
 	if kind := jobMobKind(m.CodeName); kind != 0 && jobs.MonsterAttackCode(jobStateNow(ctx, id), kind) != 0 {

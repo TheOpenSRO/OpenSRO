@@ -267,7 +267,7 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	if !ok || m.HP <= 0 {
 		return linkTargetLost
 	}
-	if m.Zone != caster.Zone || !uniqueBuildAllows(casterID, m) || !canFocus(casterID, false, target, time.Now()) {
+	if m.Zone != caster.Zone || !mayStrikeMonster(casterID, m) || !canFocus(casterID, false, target, time.Now()) {
 		return linkStopped
 	}
 	// The link's reach (round 785 review): measured as the head's was

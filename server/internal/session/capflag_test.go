@@ -6,6 +6,7 @@ package session
 import (
 	"context"
 	"encoding/binary"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"strings"
 	"testing"
 	"time"
@@ -206,8 +207,8 @@ func TestCaptureTheFlagMatch(t *testing.T) {
 	if c.mob != 20 || len(m.keyMobs) != 2 {
 		t.Fatal("monsters", c.mob, m.keyMobs)
 	}
-	if code, _ := eventAttack(red, blue); code != 0 {
-		t.Error("the enemy is spared", code)
+	if code, _ := eventAttack(red, blue); code != jobs.ErrPathBlocked { // each in its camp yet
+		t.Error("an enemy in its camp", code)
 	}
 	if code, _ := eventAttack(red, mate); code == 0 {
 		t.Error("the own team is not")
@@ -227,6 +228,12 @@ func TestCaptureTheFlagMatch(t *testing.T) {
 	if len(m.keys) != 2 || len(m.keyMobs) != 0 {
 		t.Fatal("keys", m.keys)
 	}
+	put := func(id int64, x, z float64) { // region points
+		e, _ := m.w.Hub.EntityByCharacterID(id)
+		wx, _, wz := worldmap.DungeonToWorld(x, 0, z)
+		m.w.Hub.ChangeZone(e.Session, dun, world.Position{X: wx, Z: wz})
+	}
+	put(red, 1300, 180)
 	click := func(id int64, uid uint32) {
 		t.Helper()
 		e, _ := m.w.Hub.EntityByCharacterID(id)
@@ -234,9 +241,25 @@ func TestCaptureTheFlagMatch(t *testing.T) {
 			t.Fatal("not the event's", uid)
 		}
 	}
-	for uid := range m.keys {
-		click(red, uid)
-		break
+	// Red cannot take blue's key, not even beside it; its own is its own.
+	for uid, k := range m.keys {
+		if k.team == ctf.Blue {
+			put(red, 607, 200)
+			click(red, uid)
+		}
+	}
+	if len(m.keys) != 2 || !shut(1300) || !shut(620) {
+		t.Fatal("red took blue's key", m.keys)
+	}
+	for uid, k := range m.keys {
+		if k.team == ctf.Red {
+			click(red, uid) // from the other hall
+			if len(m.keys) != 2 {
+				t.Fatal("a key taken through the wall")
+			}
+			put(red, 1300, 180)
+			click(red, uid)
+		}
 	}
 	if shut(1300) || !shut(620) || len(m.keys) != 1 {
 		t.Error("red's key opens red's door alone")
@@ -286,6 +309,11 @@ func TestCaptureTheFlagMatch(t *testing.T) {
 		t.Fatal("the flag did not fall")
 	}
 	click(blue, m.loose) // the dead take nothing
+	click(mate, m.loose)
+	if m.carrier != 0 {
+		t.Fatal("a flag taken through a door")
+	}
+	put(mate, -183, 5)
 	click(mate, m.loose)
 	if m.carrier != mate || m.loose != 0 {
 		t.Fatal("a flag on the ground is taken at a click")
@@ -367,4 +395,73 @@ func TestCaptureTheFlagDraw(t *testing.T) {
 	c.to("08:20:12")
 	c.news(s[0][0], 0xff, ctf.CodeDraw)
 	c.news(s[1][0], 0xff, ctf.CodeDraw)
+}
+
+// Round 1043: nothing passes a closed door: no blow either way, no monster's
+// eye; and nothing ever passes a camp's.
+func TestCaptureTheFlagDoorsShield(t *testing.T) {
+	c := newCtfRig(t, "Aria", "Bran", "Cora", "Dain")
+	m, s := c.match("Aria", "Bran", "Cora", "Dain")
+	c.to("08:00:12")
+	red, blue := c.id(s[0][0]), c.id(s[1][0])
+	dun := worldmap.DungeonZone(int(ctfRegion))
+	at := func(x, z float64) world.Position {
+		wx, _, wz := worldmap.DungeonToWorld(x, 0, z)
+		return world.Position{X: wx, Z: wz}
+	}
+	put := func(id int64, p world.Position) {
+		e, _ := m.w.Hub.EntityByCharacterID(id)
+		m.w.Hub.ChangeZone(e.Session, dun, p)
+	}
+	redCamp, redHall, redOutside, blueOutside, blueHall, blueCamp := at(1940, 0), at(1300, -80), at(1300, -130), at(620, -130), at(620, -80), at(-20, 0)
+	redByCamp, blueByCamp := at(1900, 0), at(20, 0)
+	check := func(what string, a, b world.Position, open bool) {
+		t.Helper()
+		for _, ids := range [][2]int64{{red, blue}, {blue, red}} {
+			put(ids[0], a)
+			put(ids[1], b)
+			want := jobs.ErrPathBlocked
+			if open {
+				want = 0
+			}
+			if code, in := eventAttack(ids[0], ids[1]); !in || code != want {
+				t.Errorf("%s: a player's blow answers %#x", what, code)
+			}
+			mob := combat.Monster{ID: 7, Zone: dun, X: b.X, Z: b.Z}
+			if mayStrikeMonster(ids[0], mob) != open || outOfMobsReach(mob, ids[0]) == open {
+				t.Errorf("%s: monster struck %v, sees %v", what, mayStrikeMonster(ids[0], mob), !outOfMobsReach(mob, ids[0]))
+			}
+			if got := monsterStrikeRefusal(ids[0], mob); !open && got != "UIIT_SKILL_USE_FAIL_PATH_INTERRUPTED" {
+				t.Error("refusal", got)
+			}
+		}
+	}
+	both := func(what string, a, b world.Position, open bool) {
+		t.Helper()
+		check(what, a, b, open)
+		check(what+", back", b, a, open)
+	}
+	both("red's door", redOutside, redHall, false)
+	both("blue's door", blueOutside, blueHall, false)
+	both("the court", redOutside, blueOutside, true)
+	both("one hall", redHall, redByCamp, true)
+	both("the wall between the halls", at(1010, 200), at(930, 200), false)
+	both("red's camp", redCamp, redByCamp, false)
+	both("blue's camp", blueCamp, blueByCamp, false)
+	m.doors[ctf.Blue].Open()
+	both("red's door still", redOutside, redHall, false)
+	both("blue's open door", blueOutside, blueHall, true)
+	m.doors[ctf.Red].Open()
+	both("the wall with both doors open", redHall, blueHall, false)
+	both("red's camp, always", redCamp, redByCamp, false)
+	both("blue's camp, always", blueCamp, blueByCamp, false)
+	// A camp is left and not entered.
+	stops := func(a, b world.Position) bool { _, _, x := m.w.DoorStop(dun, a.X, a.Z, b.X, b.Z); return x }
+	if stops(redCamp, redByCamp) || stops(blueCamp, blueByCamp) || !stops(redByCamp, redCamp) || !stops(blueByCamp, blueCamp) {
+		t.Error("the camps' doors")
+	}
+	// Outside a match no door is asked.
+	if doorBetween(999999, combat.Monster{}) {
+		t.Error("a door for a stranger")
+	}
 }

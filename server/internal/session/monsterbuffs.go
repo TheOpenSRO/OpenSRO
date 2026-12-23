@@ -161,7 +161,7 @@ func castMonsterDebuff(ctx context.Context, sess *gateway.Session, d combatDeps,
 			continue
 		}
 		mm, alive := d.monsters.Get(t.ID)
-		if !alive || mm.HP <= 0 || !uniqueBuildAllows(characterID, mm) {
+		if !alive || mm.HP <= 0 || !mayStrikeMonster(characterID, mm) {
 			continue
 		}
 		if !startMonsterDebuff(d, castRow, characterID, mm, now) {

@@ -59,6 +59,9 @@ type DoorBlock struct {
 	Zone string
 	X, Z float64
 	Segs [][4]float64
+	// Out, when set, makes it a one-way wall: a move with this direction
+	// passes (the camps' doors of Capture the Flag, round 1043).
+	Out [2]float64
 }
 
 // Barrier is a door without an object of its own: the map draws it and an
@@ -67,6 +70,9 @@ type Barrier struct {
 	block DoorBlock
 	open  atomic.Bool
 }
+
+// Opened reports a barrier Open has been called on.
+func (b *Barrier) Opened() bool { return b.open.Load() }
 
 // Open lets everybody through from now on.
 func (b *Barrier) Open() { b.open.Store(true) }
@@ -225,6 +231,9 @@ func (w *World) DoorStop(zone string, x0, z0, x1, z1 float64) (sx, sz float64, b
 		}
 		if len(b.Segs) == 0 && segmentDisc(x0, z0, x1, z1, b.X, b.Z, DoorBlockRadius) && best > 0 {
 			best = 0
+		}
+		if out := b.Out; out != [2]float64{} && (x1-x0)*out[0]+(z1-z0)*out[1] > 0 {
+			return
 		}
 		for _, sg := range b.Segs {
 			if t, ok := segmentCross(x0, z0, x1, z1, sg); ok && t < best {

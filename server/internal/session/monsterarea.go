@@ -57,7 +57,7 @@ func (a *monsterAI) monsterAreaTargets(m combat.Monster, sk combat.MonsterSkill,
 		for z := home.Z - reach; z <= home.Z+reach; z++ {
 			for _, e := range a.players[combat.Cell{Zone: home.Zone, X: x, Z: z}] {
 				id := e.CharacterID
-				if id == primary.CharacterID || concealedFromMob(m, id) || e.Held || e.Life != world.LifeAlive || dist3(e.Pos, from) > search {
+				if id == primary.CharacterID || outOfMobsReach(m, id) || e.Held || e.Life != world.LifeAlive || dist3(e.Pos, from) > search {
 					continue
 				}
 				d := dist3(e.Pos, centre)

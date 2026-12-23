@@ -18,6 +18,9 @@ const REVIVE_SECONDS := 30
 ## wider, as the server's (session/capflag_match.go).
 static var DOORS := {232: Vector2(619.77, 101.99), 233: Vector2(1299.85, 102.54)}
 const DOOR_HALF := 60.0
+## The camps' doors (MEASURED on the map's floors): x, and the x direction that
+## leads out. They are left and never entered (round 1043).
+static var CAMP_DOORS := [Vector2(1921.3, -1.0), Vector2(-2.0, 1.0)]
 
 var world: Node
 ## So-Ok's byte of the last select, and whether the last request signed up.
@@ -76,6 +79,15 @@ func _line(key: String, values: Array = []) -> void:
 	if world != null:
 		world.call("_log_system", text, HudSystemMessage.TYPE_ALWAYS)
 
+## A news' text. READ c:0x4f8a4a: the large notice in the middle of the screen
+## (c:0x77b5b0), the match's result too; the two "you cannot enter now" codes
+## alone are a system line (c:0x4f9017). The system line under every notice is
+## OURS, to read again later.
+func _say(key: String, values: Array = []) -> void:
+	_line(key, values)
+	if world != null:
+		world.call("_show_banner", "gm_notice", ArenaNet.fill(_text(key), values))
+
 func on_news(payload: PackedByteArray) -> void:
 	var n := FlagwarNet.decode(payload)
 	if n.is_empty():
@@ -83,11 +95,8 @@ func on_news(payload: PackedByteArray) -> void:
 		return
 	var what := int(n["what"])
 	if FlagwarNet.NEWS_KEYS.has(what):
-		_line(String(FlagwarNet.NEWS_KEYS[what]))
+		_say(String(FlagwarNet.NEWS_KEYS[what]))
 	match what:
-		FlagwarNet.SOON_10, FlagwarNet.SOON_5, FlagwarNet.SOON_1:
-			if world != null:
-				world.call("_show_banner", "gm_notice", _text(String(FlagwarNet.NEWS_KEYS[what])))
 		FlagwarNet.BEGIN:
 			_start_clock(FlagwarNet.LENGTH_MS)
 		FlagwarNet.ENDED, FlagwarNet.CLOSED:
@@ -100,28 +109,31 @@ func on_news(payload: PackedByteArray) -> void:
 func _on_personal(n: Dictionary) -> void:
 	var sub := int(n["sub"])
 	if FlagwarNet.LINE_KEYS.has(sub):
-		_line(String(FlagwarNet.LINE_KEYS[sub]))
+		if sub == 0x14 or sub == 0x15:
+			_line(String(FlagwarNet.LINE_KEYS[sub]))
+		else:
+			_say(String(FlagwarNet.LINE_KEYS[sub]))
 		return
 	match sub:
 		FlagwarNet.SUB_DONE:
-			_line("UIIT_MSG_FLAGWAR_GAME_JOIN_CANCEL" if menu == FlagwarNet.MENU_CANCEL else "UIIT_MSG_FLAGWAR_GAME_JOIN_SUCCES")
+			_say("UIIT_MSG_FLAGWAR_GAME_JOIN_CANCEL" if menu == FlagwarNet.MENU_CANCEL else "UIIT_MSG_FLAGWAR_GAME_JOIN_SUCCES")
 		FlagwarNet.SUB_FLAG_OURS:
-			_line("UIIT_MSG_FLAGWAR_PICKUP_FLAG_OURTEAM", [String(n["name"])])
+			_say("UIIT_MSG_FLAGWAR_PICKUP_FLAG_OURTEAM", [String(n["name"])])
 		FlagwarNet.SUB_KEY:
 			opened[int(n["door"])] = true
 			if int(n["team"]) == team:
-				_line("UIIT_MSG_FLAGWAR_PICKUP_MASTERKEY", [String(n["name"])])
+				_say("UIIT_MSG_FLAGWAR_PICKUP_MASTERKEY", [String(n["name"])])
 		FlagwarNet.SUB_PLANTED:
 			if int(n["team"]) == team:
-				_line("UIIT_MSG_FLAGWAR_FLAG_MISSION_CLEAR", [String(n["name"])])
+				_say("UIIT_MSG_FLAGWAR_FLAG_MISSION_CLEAR", [String(n["name"])])
 			else:
-				_line("UIIT_MSG_FLAGWAR_FLAG_MISSION_FAIL")
+				_say("UIIT_MSG_FLAGWAR_FLAG_MISSION_FAIL")
 		FlagwarNet.SUB_CLOCK:
 			_start_clock(FlagwarNet.LENGTH_MS - int(n["played"]))
 		FlagwarNet.SUB_REVIVE:
 			# The original counts it down in a small window of its own
 			# (c:0x63b6e0); here it is the line and the bar over the body.
-			_line("UIIT_MSG_FLAGWAR_GO_TO_ZONE")
+			_say("UIIT_MSG_FLAGWAR_GO_TO_ZONE")
 			_bar(NetClient.own_character_id & 0xffffffff, REVIVE_SECONDS)
 		FlagwarNet.SUB_TEAM:
 			set_team(int(n["team"]), bool(n["doors"]))
@@ -184,6 +196,12 @@ func door_stop(from: Vector3, to: Vector3) -> Dictionary:
 			continue
 		var c: Vector2 = DOORS[id]
 		var t := DoorBlock.crossing(a, b, c - Vector2(DOOR_HALF, 0), c + Vector2(DOOR_HALF, 0))
+		if t >= 0.0:
+			return {"at": from.lerp(to, t - minf(t, DoorBlock.NUDGE / a.distance_to(b)))}
+	for d: Vector2 in CAMP_DOORS:
+		if (b.x - a.x) * d.y > 0.0:
+			continue
+		var t := DoorBlock.crossing(a, b, Vector2(d.x, -DOOR_HALF), Vector2(d.x, DOOR_HALF))
 		if t >= 0.0:
 			return {"at": from.lerp(to, t - minf(t, DoorBlock.NUDGE / a.distance_to(b)))}
 	return {}
