@@ -282,6 +282,7 @@ func _manager_tests() -> void:
 		5003: _row(5003, "COS_C_HORSE1", 1, 1, 983), 5004: _row(5004, "COS_T_HORSE1", 2, 1, 1200),
 		5005: _row(5005, "COS_GUARD", 5, 1, 500)}
 	var cos := HudCos.new(_builder())
+	var tips: Array = []
 	cos.setup({
 		"cos_row": func(id: int) -> CosTable.Row: return _rows.get(id),
 		"item_row": func(id: int) -> ItemTableReader.Item: return _item_rows.get(id),
@@ -290,6 +291,7 @@ func _manager_tests() -> void:
 		"screen_width": func() -> int: return 1024,
 		"screen_height": func() -> int: return 768,
 		"object_name": func(k: String) -> String: return "Horse" if k == "SN_COS_C_HORSE1" else "",
+		"item_tooltip": func(it, row, source) -> void: tips.append([it, row, source]),
 	})
 	root.add_child(cos)
 	var cmds: Array = []
@@ -374,6 +376,14 @@ func _manager_tests() -> void:
 	picked.ref_item_id = 88
 	cos.bag_applied({"ok": true, "type": CosNet.BAG_PICK, "cos": 3, "slot": 2, "item": picked})
 	_check(rabbit.items.get(2) == picked, "a picked item lands in its slot")
+	# Round 1051: the pet bag's hover reaches the item_tooltip provider
+	# (World3D passes HudPanels.show_cos_item_tip), and a leave hides it.
+	var tip_slot: Control = cos.window.inv_slots[2] as Control
+	cos.window.bag_slot_hovered.emit(picked, null, tip_slot)
+	_check(tips.size() == 1 and tips[0][0] == picked and tips[0][2] == tip_slot,
+		"the pet bag's hover reaches the item_tooltip provider")
+	cos.window.bag_slot_hovered.emit(null, null, tip_slot)
+	_check(tips.size() == 2 and tips[1][0] == null, "leaving a slot asks to hide the tip")
 	cos.bag_applied({"ok": true, "type": CosNet.BAG_COS_TO_BAG, "cos": 3, "src": 5, "dst": 9})
 	_check(not rabbit.items.has(5), "COS_TO_BAG removes it")
 	# Round 843 (lane S): the pet bag's slots are CIFSlotWithHelps (SetItem

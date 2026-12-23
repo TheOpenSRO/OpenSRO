@@ -7288,7 +7288,8 @@ func qa_hide_avatar_tips() -> void:
 ## The lines of an item's tooltip (ItemTooltipLines.compose) with this
 ## client's text tables, type names, player and instance.
 func item_tip_lines(item_id: int, where: String = "", slot: int = -1,
-		cur: int = -1, maximum: int = -1, price: int = -1) -> Array:
+		cur: int = -1, maximum: int = -1, price: int = -1,
+		given: ItemInstance = null) -> Array:
 	_load_items()
 	var item: ItemTableReader.Item = _items.get(item_id)
 	if item == null:
@@ -7309,18 +7310,24 @@ func item_tip_lines(item_id: int, where: String = "", slot: int = -1,
 		instance["unknown_variance"] = true
 	if cur >= 0 and maximum > 0:
 		instance["durability"] = [cur, maximum]
-	var listed: Object = _item_instance(where, slot) if where == "store" else null
-	if listed != null:
-		instance.merge(ItemTooltipInstance.fields(item, listed), true)
-	if where != "store":
-		var extra := ItemTooltipInstance.fields(item, _item_instance(where, slot))
-		if item_instance_lookup.is_valid():
-			var given = item_instance_lookup.call(where, slot, item_id)
-			if given is Dictionary:
-				extra.merge(given, true)
-		if not extra.is_empty():
-			instance.erase("unknown_variance")
-			instance.merge(extra, true)
+	if given != null:
+		# Round 1051: a COS bag item the caller already holds (its instance is
+		# not in NetClient's bag lists but in the pet's own bag).
+		instance.erase("unknown_variance")
+		instance.merge(ItemTooltipInstance.fields(item, given), true)
+	else:
+		var listed: Object = _item_instance(where, slot) if where == "store" else null
+		if listed != null:
+			instance.merge(ItemTooltipInstance.fields(item, listed), true)
+		if where != "store":
+			var extra := ItemTooltipInstance.fields(item, _item_instance(where, slot))
+			if item_instance_lookup.is_valid():
+				var extra_given = item_instance_lookup.call(where, slot, item_id)
+				if extra_given is Dictionary:
+					extra.merge(extra_given, true)
+			if not extra.is_empty():
+				instance.erase("unknown_variance")
+				instance.merge(extra, true)
 	# Round 842: the stall network's rows are slots of kind 0x0f (c:0x6cad05),
 	# whose durability line prints the maximum for both figures, white
 	# (c:0x66d338..0x66d39c, the colour test 0x66d415..0x66d44c).
@@ -7350,10 +7357,26 @@ func item_tip_lines(item_id: int, where: String = "", slot: int = -1,
 	if item.is_devil_spirit():
 		ctx["ability_groups"] = ItemTooltipInstance.spirit_groups(avatar_tables(), item_id, int(instance.get("plus", 0)))
 	var lines := ItemTooltipLines.compose(item, ctx)
-	var held := _item_instance(where, slot) as ItemInstance
+	var held: ItemInstance = given if given != null else _item_instance(where, slot) as ItemInstance
 	if held != null and held.is_equipment:
 		ItemTooltipLines.add_sockets(lines, held.sockets, _item_name, Callable(self, "_tip_text"))
 	return lines
+
+## Round 1051: a COS (pet) bag slot's item tooltip, the pet inventory's hover
+## (HudCos.bag_slot_hovered): the item's row and its instance shown in the
+## helper bubble beside `control`. A null item or row hides the bubble.
+func show_cos_item_tip(control: Control, it: ItemInstance, row: ItemTableReader.Item) -> void:
+	if control == null or it == null or row == null:
+		if _tip_bubble != null:
+			_tip_bubble.hide_bubble()
+		return
+	var lines := item_tip_lines(it.ref_item_id, "cos_bag", -1, -1, -1, -1, it)
+	if lines.is_empty():
+		return
+	if _tip_bubble == null:
+		_tip_bubble = ItemTooltipBubble.new(_builder)
+		add_child(_tip_bubble)
+	_tip_bubble.show_lines(lines, control.get_global_rect(), control)
 
 ## Round 789: the grant window (GrantMagicAttributeWindow). 0xB046 {1, 0x20}
 ## shows it and the inventory beside it (READ c:0x888e30 -> 0x79d4a0(1),

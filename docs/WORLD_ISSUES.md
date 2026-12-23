@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-fifty-first round — The pet bag's item tooltips
+
+The user: hovering an item in the collector pet's inventory did not open the
+item detail window.
+
+- Cause: `HudCos._on_bag_slot_hovered` calls the `"item_tooltip"` provider,
+  but `World3D._hud_cos_setup` never supplied one -- the hover called an
+  empty Callable. `HudCosWindow` had been emitting `bag_slot_hovered` all
+  along.
+- Built: `HudPanels.show_cos_item_tip(control, it, row)` builds the tooltip
+  from the pet bag's own ItemInstance (`item_tip_lines`' new `given`
+  argument) and shows it in the helper bubble beside the slot; World3D wires
+  it as the COS provider, and `HudCos` hands the source control through.
+- Test: `hud_cos_test.gd` (the hover reaches the provider and a leave hides
+  the tip); suite ALL PASS.
+
 ## One-thousand-and-forty-sixth round — The consignment market
 
 `docs/protocol/open_market.md` has the reading.
