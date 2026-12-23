@@ -23,6 +23,9 @@ const ID_ARENA_MANAGER := 0x21
 
 ## The select reply named this NPC and its interaction-id set.
 signal selected(entity: int, ids: PackedByteArray)
+## Round 1040: the arena manager's menu word (0 at any other NPC), just before
+## `selected`.
+signal arena_word_read(word: int)
 ## Round 869: the select reply for a CITeleportGate (the Dimension hole's
 ## gate; GameWorldNet.decode_gate_select): its ids and destinations.
 signal gate_selected(entity: int, reply: Dictionary)
@@ -167,6 +170,7 @@ func handle(data: PackedByteArray, op: int) -> void:
 				return
 			entity = int(s["entity"])
 			ids = s["ids"]
+			arena_word_read.emit(int(s["arena_word"]))
 			selected.emit(entity, ids)
 		OP_OPEN_RESULT:
 			open_in_flight = false

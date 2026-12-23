@@ -163,11 +163,14 @@ func TestArenaScoreMatch(t *testing.T) {
 	if b := a.news("Aria", 2, 0); b[1] != 0 || binary.LittleEndian.Uint16(b[2:]) != 0x60 {
 		t.Errorf("the call %x", b)
 	}
+	if w := arenaMenuWord(a.id("Aria")); w != 0x60 {
+		t.Errorf("the open random arena's word %#x", w)
+	}
 	a.join(arena.GoalScore, "Aria", "Bran", "Cora", "Dain", "Edda")
 	if c := a.r.join(ctx, entity("Aria"), arena.Request{Goal: arena.GoalFlag}); c != arena.RefuseAlready {
 		t.Errorf("twice: %d", c)
 	}
-	if w := arenaMenuWord(a.id("Aria")); w != 0x8061 {
+	if w := arenaMenuWord(a.id("Aria")); w != 0x8000 {
 		t.Errorf("menu word %#x", w)
 	}
 	if _, c := a.r.cancel(a.id("Edda")); c != 0 {

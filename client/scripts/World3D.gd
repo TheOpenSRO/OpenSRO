@@ -2372,6 +2372,7 @@ func _ready() -> void:
 	_wire_guild_war()
 	# Round 898: the Free PvP cape, the PvP states and the PK counters.
 	_wire_free_pvp()
+	_wire_arena()
 	NetClient.crest_cache.changed.connect(_on_guild_crest_changed)
 	NetClient.guild_grant_result.connect(_on_guild_grant_result)
 	NetClient.guild_points_result.connect(_on_guild_points_result)
@@ -16020,6 +16021,40 @@ func _wire_free_pvp() -> void:
 	_free_pvp_ui.setup(self)
 	if _hud_panels != null:
 		_hud_panels.free_pvp_ui = _free_pvp_ui
+
+## Round 1040: the battle arena (ArenaUi).
+var _arena_ui: ArenaUi
+
+func _wire_arena() -> ArenaUi:
+	if _arena_ui == null:
+		_arena_ui = ArenaUi.new()
+		_arena_ui.name = "ArenaUi"
+		add_child(_arena_ui)
+		_arena_ui.setup(self)
+	if _hud_panels != null:
+		_hud_panels.arena_ui = _arena_ui
+	return _arena_ui
+
+## The end request 0x704B for a talk whose window went silently (ArenaUi).
+func end_npc_talk() -> void:
+	if _talk_server and _npc_talk != null:
+		_npc_talk.end()
+
+## A player's own arena points over his head (READ c:0x89c940 sub 0x40: the
+## number in the arena's colour, from half his height and sinking).
+func arena_points_text(points: int) -> void:
+	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		return
+	_load_damage_art()
+	var number := DamageText.create(player.global_position, DamageText.Art.NUMBER, points,
+		DamageText.colour_of(true, true, true), DamageText.ANCHOR_HEIGHT)
+	if number == null:
+		return
+	number.camera = camera_3d
+	if _overlay_view != null and is_instance_valid(_overlay_view):
+		_overlay_view.add_child(number)
+	else:
+		add_child(number)
 
 ## Round 844: the war's boxes, messages and panes (GuildWarUi).
 var _guild_war_ui: GuildWarUi
@@ -31207,6 +31242,7 @@ func _npc_talk_net() -> NpcTalkNet:
 	# Round 872: and then its action lines (the Forgotten World timer reset).
 	NetClient.register_handler(NpcShopDefNet.OP_ACTION_DEF, _on_npc_action_def)
 	_npc_talk.selected.connect(_on_npc_selected)
+	_npc_talk.arena_word_read.connect(func(w: int) -> void: _wire_arena().word = w)
 	# Round 869: a CITeleportGate's reply (the Dimension hole's gate).
 	_npc_talk.is_gate = func(uid: int) -> bool: return _structure_world().is_gate(uid)
 	_npc_talk.gate_selected.connect(_on_gate_selected)
@@ -32169,6 +32205,9 @@ func _npc_services(code: String, ids: Variant = null) -> Array:
 		for a in NpcShopDefNet.action_lines(_talk_shop_def):
 			var label := String(a["label"])
 			out.append(NpcServiceReader.Service.new(String(a["key"]), _resolve_any_text(label, label), label))
+	# Round 1040: the arena manager's line, last before the end line (c:0x700440).
+	if id_set.has(NpcTalkNet.ID_ARENA_MANAGER):
+		out.append_array(ArenaUi.services(_wire_arena().word))
 	# Round 844: the guild storage's line is red below guild level 2.
 	if NetClient.guild_data.level < GuildStorageController.MIN_LEVEL:
 		NpcTalkView.line_colours["guild_storage"] = NpcTalkView.COLOUR_MENU_LOW_LEVEL
@@ -32419,6 +32458,9 @@ func _on_npc_service_selected(key: String) -> void:
 		return
 	# Round 869 (lane C1): the instance NPCs' lines 0x3d / 0x3e (RecallFlow).
 	if _recall_flow != null and _recall_flow.handle_service(key):
+		return
+	# Round 1040: the arena manager's lines.
+	if _arena_ui != null and _arena_ui.handle_service(key):
 		return
 	# Round 872 (OURS): an action line of an NPC of OpenSRO's own (the Test
 	# Items NPC's Forgotten World timer reset).

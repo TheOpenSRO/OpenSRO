@@ -39,9 +39,6 @@ const Goals = int(goalCount)
 // (m:0x66e5b0): 0x10 occupy, 0x20 score, 0x40 flag.
 func (g Goal) Bit() uint16 { return 0x10 << g }
 
-// Bit is the kind's bit in the same word (s:0x669dd0).
-func (k Kind) Bit() uint16 { return 1 << k }
-
 // Limits (READ).
 const (
 	// MinLevel is the lowest level that may sign up (s:0x669480).

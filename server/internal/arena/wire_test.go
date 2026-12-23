@@ -16,6 +16,10 @@ func TestRequestWire(t *testing.T) {
 	if got, err := DecodeRequest(b); err != nil || !reflect.DeepEqual(got, r) {
 		t.Errorf("%v %v", got, err)
 	}
+	c := EncodeRequest(Request{Action: ActionCancel, Kind: KindJob})
+	if got, err := DecodeRequest(c); hex.EncodeToString(c) != "02" || err != nil || got.Action != ActionCancel {
+		t.Errorf("cancel %x: %v %v", c, got, err)
+	}
 	if _, err := DecodeRequest(b[:2]); err == nil {
 		t.Error("two bytes are no request")
 	}

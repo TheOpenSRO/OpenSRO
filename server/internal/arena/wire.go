@@ -8,8 +8,8 @@ import (
 
 // The arena's two messages (READ c:0x89f860, c:0x89c940, s:0x669350).
 const (
-	// OpRequest signs up or takes the name back: {u8 action, u8 kind, u8 goal}
-	// and, for a guild, the uids of the members who come along.
+	// OpRequest signs up, {u8 1, u8 kind, u8 goal} and, for a guild, the uids
+	// of the members who come along, or takes the name back, {u8 2} alone.
 	OpRequest uint16 = 0x74D3
 	// OpNews is everything the arena tells a player.
 	OpNews uint16 = 0x34D2
@@ -82,6 +82,9 @@ type Request struct {
 
 // DecodeRequest reads an OpRequest.
 func DecodeRequest(b []byte) (Request, error) {
+	if len(b) > 0 && b[0] == ActionCancel {
+		return Request{Action: ActionCancel}, nil
+	}
 	if len(b) < 3 {
 		return Request{}, errShort
 	}
@@ -94,6 +97,9 @@ func DecodeRequest(b []byte) (Request, error) {
 
 // EncodeRequest is the inverse, for tests and bots.
 func EncodeRequest(r Request) []byte {
+	if r.Action == ActionCancel {
+		return []byte{ActionCancel}
+	}
 	b := []byte{r.Action, byte(r.Kind), byte(r.Goal)}
 	for _, id := range r.Guests {
 		b = binary.LittleEndian.AppendUint32(b, id)
@@ -225,5 +231,10 @@ func NewsSafeZone() []byte { return personal(subSafeZone) }
 // NewsHasFlag refuses a second flag.
 func NewsHasFlag() []byte { return personal(subHasFlag) }
 
-// Menu word bits beside the kinds and goals (s:0x669dd0).
-const MenuSignedUp uint16 = 0x8000
+// The manager's menu word beside the goal bits: the number of the kind whose
+// sign-up is open, MenuNone for none (s:0x667760, s:0x6682a0), or, for a
+// character on a list, MenuSignedUp alone (s:0x669dd0).
+const (
+	MenuNone     uint16 = 4
+	MenuSignedUp uint16 = 0x8000
+)

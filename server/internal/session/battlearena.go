@@ -196,23 +196,29 @@ func (r *arenaRun) sendAll(data []byte) {
 	}
 }
 
-// menuWord is the word the manager's select carries (s:0x669dd0): the kinds
-// whose sign-up is open, the goals that are on, and whether the character is
-// on a list already.
+// menuWord is the word the manager's select carries: the kind whose sign-up is
+// open and the goals that are on, or that the character is on a list already.
+// Of two open at once the one opened last is offered, as in the original;
+// OURS: when that one closes the other is offered again.
 func (r *arenaRun) menuWord(id int64) uint16 {
+	r.mu.Lock()
+	signed := r.signed[id] != nil
+	r.mu.Unlock()
+	if signed {
+		return arena.MenuSignedUp
+	}
 	now := r.d.Now()
-	word := r.d.Schedule.Goals(now)
+	kind := arena.MenuNone
+	var last time.Time
 	for k := arena.Kind(0); int(k) < arena.Kinds; k++ {
-		if _, ok := r.d.Schedule.SigningUp(k, now); ok {
-			word |= k.Bit()
+		if at, ok := r.d.Schedule.SigningUp(k, now); ok && !at.Before(last) {
+			kind, last = uint16(k), at
 		}
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.signed[id] != nil {
-		word |= arena.MenuSignedUp
+	if kind == arena.MenuNone {
+		return kind
 	}
-	return word
+	return r.d.Schedule.Goals(now) | kind
 }
 
 // arenaMenuWord is menuWord of the running arena, 0 without one.

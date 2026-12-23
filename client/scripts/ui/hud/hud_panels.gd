@@ -6167,6 +6167,8 @@ var help_window: Control = null
 ## Round 899: World3D's FreePvpUi (escape_close), the Free PvP Status window.
 ## Untyped for the same reason.
 var free_pvp_ui: Node = null
+## Round 1040: the battle arena (ArenaUi), for Escape.
+var arena_ui: Node = null
 
 func _escape_close() -> bool:
 	# Ours: the Option window takes Escape first -- its own key handler
@@ -6235,6 +6237,8 @@ func _escape_close() -> bool:
 	# Round 899: the Free PvP Status window (0xbb), its vslot_043 c:0x5a4dc0
 	# (hide, c:0x799cc0(0)). Its place in 0x79d620's list is not read (OURS:
 	# before the panels close_topmost walks).
+	if arena_ui != null and is_instance_valid(arena_ui) and bool(arena_ui.call("escape_close")):
+		return true
 	if free_pvp_ui != null and is_instance_valid(free_pvp_ui) and bool(free_pvp_ui.call("escape_close")):
 		return true
 	if close_topmost():
