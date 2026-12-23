@@ -1063,6 +1063,16 @@ func step_tracked(from: Vector3, motion: Vector2, standing_on: int, slide: bool 
 	# its height (round 773).
 	if dungeon and on == ON_TERRAIN:
 		on = surface_at(pos.x, pos.z, pos.y).object_index
+		if on == ON_TERRAIN:
+			# Off every floor there is no wall either, and the mover walked
+			# where it liked outside the map (round 1042). A floor close by
+			# takes it back (OURS).
+			var floor_near := _nearest_floor(pos)
+			if not floor_near.is_empty():
+				result.position = floor_near[1]
+				result.standing_on = floor_near[0]
+				result.entered = floor_near[0]
+				return result
 	var remaining := motion
 	# Where the current walk began, for the no-slide terrain-wall rule: the
 	# start, then each object entered or left.
@@ -1218,6 +1228,35 @@ func step_tracked(from: Vector3, motion: Vector2, standing_on: int, slide: bool 
 	result.position = pos
 	result.standing_on = on
 	return result
+
+## How far off a dungeon's floors a mover is still taken back (OURS).
+const FLOOR_RESCUE := 12.0
+
+## [room index, point] of the dungeon floor nearest `pos` within FLOOR_RESCUE
+## in plan and a step in height, a hair inside its cell; [] with none.
+func _nearest_floor(pos: Vector3) -> Array:
+	var out: Array = []
+	var best := FLOOR_RESCUE
+	var p := Vector2(pos.x, pos.z)
+	for oi in objects:
+		var po: PlacedObject = objects[oi]
+		if p.x < po.bounds_min.x - best or p.x > po.bounds_max.x + best or p.y < po.bounds_min.y - best or p.y > po.bounds_max.y + best:
+			continue
+		for i in range(0, po.cells.size() - 2, 3):
+			var a: Vector3 = po.vertices[po.cells[i]]
+			var b: Vector3 = po.vertices[po.cells[i + 1]]
+			var c: Vector3 = po.vertices[po.cells[i + 2]]
+			var q := _closest_in_triangle(Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z), p)
+			var d := q.distance_to(p)
+			if d >= best:
+				continue
+			q += (Vector2(a.x + b.x + c.x, a.z + b.z + c.z) / 3.0 - q).limit_length(0.05)
+			var h := _plane_height(a, b, c, q.x, q.y)
+			if is_nan(h) or absf(h - pos.y) > SURFACE_REACH_UP:
+				continue
+			best = d
+			out = [oi, Vector3(q.x, h, q.y)]
+	return out
 
 ## The no-slide stop at a terrain wall met at `contact` by a walk from
 ## `source` along `dir` (see step_tracked): the contact moved toward the cell

@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-forty-second round — what the first live Capture the Flag match showed
+
+- [x] **"I went out of the map."** The player is a warrior: the server put a sprint's landing
+  beside its target, or the limit's length toward it, with no look at walls, and it has no walk in
+  a dungeon at all. `skillMoveStop` walks it (field and dungeon) and stops at closed doors;
+  `docs/protocol/dungeon.md`, "A skill's move". INFERRED to be the way out: the match's log does not name
+  the skill.
+- [x] **Ghost Walk in a dungeon** was cut at a region's span, so below 0 and past 1,920 it went the
+  other way (MEASURED: 482 of 2,976 casts in 0x8009), and its whole-unit landing could lie behind the
+  wall (448). Both 0 now.
+- [x] **"The dungeon is too dark."** Its light maps were dimmed by the block's colour a second time,
+  as Qin-Shi's and Jupiter's were. OURS, by the same value.
+- [x] **The carried flag lay flat.** A kept model ignored its row's Rotate (990: 270 degrees about Z).
+- [x] **Does the flag change colour with its carrier?** No (MEASURED): one skill row, one model, one
+  texture. The poles are red, blue and white.
+- [x] **"I don't recall this game mode showing the pvp swords."** Right: the original dresses each team in a
+  battle suit, red or blue (READ c:0x9dae50, MEASURED charactervisualchange.txt rows 1002 and 1003).
+- [x] **"The timer is usually to the left of the minimap."** Right (READ c:0x79f030). It was placed from the
+  middle of the screen.
+- [ ] OPEN: the server walks no leg, claim or monster in a dungeon.
+
 ## One-thousand-and-thirty-fourth round — Roc's arrival scene
 
 The user: "work on the roc arrival scene."
@@ -7518,12 +7539,11 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
       (its row names no icon).
 - [x] Capture the Flag (round 1041), the event of its own: sign-up with Event So-Ok, pairing by level, the keys, the
       doors, the flag, the prize (docs/protocol/capture_the_flag.md). The hours are ours, the schedule table has
-      none. The team byte of a player's record is sent and read now, for the arena too. OPEN: the team marks'
-      own models, a full bag, the window that counts down to the camp.
+      none. The team byte of a player's record is sent and read now, for the arena too. OPEN:
+      a full bag, the window that counts down to the camp.
 - [x] The battle arena (round 1040): sign-up at the managers, pairing by level, score and flag matches, rewards,
       the exchanger's coin prices (docs/protocol/battle_arena.md). An item with a coin price could be bought for
-      its gold alone before. OPEN: Occupy, the safe zone's edge, the party refusals 0x2c28 and 0x2c29, the clock's
-      place on wide screens.
+      its gold alone before. OPEN: Occupy, the safe zone's edge, the party refusals 0x2c28 and 0x2c29.
 - [x] The Jupiter Temple (round 1039): the Mirror Dimension, six instances behind one gate, doors that open and
       rooms that wake when somebody walks in (docs/protocol/jupiter_temple.md). Found on the way: the archive's
       lists leave out most of the temple's monsters, doors and monster skills. Without the skills its monsters

@@ -158,7 +158,7 @@ func _start_clock(left_ms: int) -> void:
 		clock.sounded.connect(func() -> void: SoundTable.play_file(ArenaClock.SOUND, _own_place()))
 		var hud := world.get("ui_control") as Control
 		hud.add_child(clock)
-		clock.position = ArenaUi.clock_place(b, hud.size)
+		ArenaUi.place_clock(clock, b)
 	clock.start(left_ms, Time.get_ticks_msec())
 
 func _stop_clock() -> void:

@@ -752,17 +752,18 @@ func _test_material_review(OL, archive: Pk2Reader, layer_for: Callable, base_mod
 	for path in ["Prim\\LightMap\\Dun\\China\\Jinsi_CV\\Floor_03\\sample.ddj",
 			"prim/lightmap/dun/china/jinsi_cv/floor_01/test.ddj",
 			"Prim\\LightMap\\Dun\\Jupiter\\Hide\\sample.ddj",
+			"prim\\lightmap\\dun\\wchina\\donhwang_cv_clone\\floor_1\\room\\a.ddj", "prim/lightmap/dun/wchina/donhwang_cv/floor_1/a.ddj",
 			"prim/lightmap/dun/china/other/test.ddj", "prim/lightmap/field/test.ddj"]:
 		var room := ShaderMaterial.new()
 		room.shader = OL.object_shader("solid")
 		room.set_shader_parameter("albedo_texture", lm)
 		OL._commit_lightmap(room, lm, path)
 		var baked: Variant = room.get_shader_parameter("lightmap_diffuse")
-		var tomb: bool = "jinsi_cv" in path.to_lower() or "jupiter" in path.to_lower()
+		var tomb: bool = "jinsi_cv" in path.to_lower() or "jupiter" in path.to_lower() or "cv_clone" in path
 		_check((baked == 0.75 if tomb else baked == null or baked == -1.0)
 				and room.get_shader_parameter("lightmap_texture") == lm
 				and room.get_shader_parameter("lightmap_textured") == true,
-			"only the tomb's and the temple's light maps override the room diffuse input: " + path)
+			"only the tomb's, the temple's and the flag event's light maps override the room diffuse input: " + path)
 	OL._commit_lightmap(two, lm)
 	_check(two.get_shader_parameter("lightmap_texture") == lm and front.get_shader_parameter("lightmap_texture") == lm
 			and two.shader.code.contains("#define MOD_LIGHTMAP") and front.shader.code.contains("#define MOD_LIGHTMAP"),

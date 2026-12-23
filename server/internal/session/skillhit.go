@@ -486,6 +486,7 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 		dest := sprintDestination(attacker.Pos, sprintTarget(attacker.Pos, &primary),
 			float64(combat.PlayerBCRadius+primary.BCRadius), limit)
 		dest = sprintLandingOnSurface(attacker.Zone, dest)
+		dest = skillMoveStop(instanceOf(hub), attacker, dest)
 		landing, region, ix, iy, iz := truncatedLanding(attacker.Zone, dest)
 		if moveBySkill(sess, hub, chars, req.SkillID, landing, now) {
 			action.Flags |= ActionFlagMove

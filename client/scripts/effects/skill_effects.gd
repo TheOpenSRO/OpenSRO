@@ -1384,7 +1384,7 @@ static func attach_aura(owner_key: String, token: int, skill_id: int, host: Node
 				if bird != null:
 					models.append(bird)
 			elif kept_act(int(r["act"])):
-				var m := AuraModel.spawn(String(r["path"]), host, String(r["bone"]), r["offset"])
+				var m := AuraModel.spawn(String(r["path"]), host, String(r["bone"]), r["offset"], int(r.get("rotate", 0)))
 				if m != null:
 					models.append(m)
 			continue

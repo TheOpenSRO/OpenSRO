@@ -162,7 +162,7 @@ Server to client, 0x34D2. Strings are u16 length and bytes; scores are u32.
 | score (200) | `arena_game_score.2dt` | (width - 262, 258), `c:0x584ef0` |
 | ranking (0xa3) | `arena_game_rank.2dt` | (width - 262, 288), `c:0x582d20`; not in a flag match |
 | result (0xb5) | `arena_game_result.2dt` | the middle, `c:0x5834c0` |
-| clock | `iftimerwnd.txt` | ginterface's `GDR_TIMER_WND` |
+| clock | `iftimerwnd.txt` | against the minimap's left edge, 68 down (`c:0x79f030`) |
 
 Team 0 is red and wears a tiger, team 1 is blue and wears a dragon. The blue total
 stands on the left, the red one on the right. The archive's picture names have the

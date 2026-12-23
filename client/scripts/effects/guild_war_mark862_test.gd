@@ -84,6 +84,12 @@ func _run() -> void:
 	_check(AuraModel.ambient_entries_of(bare).is_empty(), "no ambient set: no effect")
 	bare.free()
 	m.release()
+	# Round 1042: a row's Rotate turns the model: the carried flag's 990 lays
+	# its pole (Y) along the bone's X, up the spine.
+	var flag := AuraModel.spawn("res\\npc\\npc\\getflag.bsr", body, "none", Vector3(0, 0, 1.5), 990)
+	_check(flag != null and flag.global_transform.basis.y.is_equal_approx(Vector3(1, 0, 0))
+			and flag.global_position.is_equal_approx(Vector3(0, 0, 1.5)), "Rotate 990 turns the model 270 degrees about Z")
+	flag.release()
 	body.queue_free()
 	AuraModel.effect_factory = Callable()
 	AuraModel.reset()

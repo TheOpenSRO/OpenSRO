@@ -9,9 +9,12 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/navmesh"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // Ghost Walk shares the original client's movement timer (+0x48,
@@ -143,6 +146,81 @@ func sprintLandingOnSurface(zone string, p world.Position) world.Position {
 		p.Y = y
 	}
 	return p
+}
+
+// skillMoveStop is where a sprint from the caster toward dest ends (round
+// 1042): READ, FUN_005862e0 hands the landing it clamped to the navigation
+// walk (CRegionManagerBody::vslot_012 s:0x98b300), which moves it back to the
+// first wall on the way; and, as for a leg, a closed door of the layer. The
+// landing is kept in whole units (truncatedLanding), which can carry a stop
+// at a wall across it: the stop is then drawn back along the way until its
+// whole-unit point is on the walk's own side (OURS). Without a mesh there dest
+// is kept, and a caster off every floor stays where it is.
+func skillMoveStop(gw *gameworld.World, caster world.Entity, dest world.Position) world.Position {
+	from := caster.Pos
+	if y, ok := world.LegGround(caster); ok {
+		from.Y = y
+	}
+	limit := dest
+	doored := false
+	if gw != nil {
+		if x, z, blocked := gw.DoorStop(caster.Zone, from.X, from.Z, dest.X, dest.Z); blocked {
+			limit.X, limit.Z, doored = x, z, true
+		}
+	}
+	walk, ok := skillWalk(caster.Zone, from, limit)
+	if !ok {
+		return limit
+	}
+	if !walk.Checked || math.IsNaN(walk.Y) {
+		return from
+	}
+	if !walk.Blocked && !doored {
+		return dest
+	}
+	stop := world.Position{X: walk.X, Y: walk.Y, Z: walk.Z}
+	length := math.Hypot(stop.X-from.X, stop.Z-from.Z)
+	for back := 0.0; back < length; back += 0.5 {
+		k := (length - back) / length
+		at, ok := skillWalk(caster.Zone, from, world.Position{X: from.X + (stop.X-from.X)*k, Z: from.Z + (stop.Z-from.Z)*k})
+		if !ok || !at.Checked {
+			break
+		}
+		p := world.Position{X: at.X, Y: at.Y, Z: at.Z}
+		whole, _, _, _, _ := truncatedLanding(caster.Zone, p)
+		if gw != nil {
+			if _, _, blocked := gw.DoorStop(caster.Zone, from.X, from.Z, whole.X, whole.Z); blocked {
+				continue
+			}
+		}
+		if w, ok := skillWalk(caster.Zone, p, whole); ok && w.Checked && !w.Blocked {
+			return p
+		}
+	}
+	return from
+}
+
+// skillWalk is navWalk, and in a dungeon the walk over its rooms. Only a
+// skill's move asks it in a dungeon: legs, claims and monsters still walk none
+// there (OURS).
+func skillWalk(zone string, from, to world.Position) (navmesh.WalkResult, bool) {
+	rid, dungeon := dungeonOf(zone)
+	if !dungeon {
+		return navWalk(zone, from.X, from.Y, from.Z, to.X, to.Z)
+	}
+	w := navWorld.Load()
+	if w == nil {
+		return navmesh.WalkResult{}, false
+	}
+	d := w.Dungeon(rid)
+	if d == nil {
+		return navmesh.WalkResult{}, false
+	}
+	x, y, z := worldmap.WorldToDungeon(from.X, from.Y, from.Z)
+	tx, _, tz := worldmap.WorldToDungeon(to.X, 0, to.Z)
+	r := d.Walk(x, y, z, tx, tz)
+	r.X, r.Y, r.Z = worldmap.DungeonToWorld(r.X, r.Y, r.Z)
+	return r, true
 }
 
 // truncatedLanding is the landing as FUN_005862e0 stores it: region-local,

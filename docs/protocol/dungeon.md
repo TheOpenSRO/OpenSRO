@@ -147,7 +147,8 @@ triangle's span), and the pass paints the empty pixels with the fog colour (the 
   under `prim/lightmap/dun/china/jinsi_cv/`, OpenSRO uses 0.75 as the
   diffuse input and rolls off highlights above 0.30 to preserve gold and
   jade detail (round 1009, OURS). The Jupiter Temple's maps under
-  `prim/lightmap/dun/jupiter/` take the same input (round 1039, OURS). The block still lights actors as before.
+  `prim/lightmap/dun/jupiter/` take the same input (round 1039, OURS), and those under
+  `prim/lightmap/dun/wchina/donhwang_cv_clone/`, Capture the Flag's (round 1042, OURS). The block still lights actors as before.
 - **Block lights** (the 15-float records): only game objects get one -- each character the nearest
   light of its block, no range test (`vslot_009` 0xc6ac70) -- through the point-light shader term
   `c13 + max(0, N.L) / (a0 + a1 d + a2 d^2) x c14`, c13 = Ambient / 1.67. OpenSRO checks the nearest
@@ -235,6 +236,18 @@ onto world X/Z. The sheet colour word alone is identical in rooms with
 different pools, so the material uses the block tint when present (round
 1009, OURS). Other dungeons' water and the field beyond an entrance block
 remain open.
+
+### A skill's move (round 1042)
+
+Ghost Walk and Teleport are walked by the client, a sprint by the server. The server's rooms are
+`dungeons.gob` of the navigation export (`export-navmesh`, `-dungeons-only` for it alone);
+`navmesh.DungeonGraph` walks them by the rules below. READ: `FUN_005862e0` hands every such
+landing to the navigation walk, which moves it back to the first wall. The landing is kept in
+whole units, so one at a wall can fall behind it; both sides draw it back along the way to a
+point that does not (OURS; what retail does then is OPEN). The server still walks no leg, claim or
+monster in a dungeon. MEASURED over 4,000 sprints of 200 a dungeon from random floor points,
+those that would end off every floor: 0x8009 2,322, the Donwhang cave 2,000, B3 966, the Job
+Temple 2,247; 0 with the walk (`client/tools/dungeon_landing_census.gd` counts the client's).
 
 ### Walking between rooms (round 778, READ)
 

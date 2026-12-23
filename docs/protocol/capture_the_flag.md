@@ -64,6 +64,8 @@ walls for a dungeon and keeps them within 150 (OURS).
   clicker's own team, for everybody and for the rest of the match
   (`s:0x646ea0`, `s:0x6460c0`). A locked door throws a player back with `08`;
   here the walk ends at it, on both sides of the wire.
+- The carried flag is one model for both teams (`getflag.bsr`, one texture; MEASURED), on
+  `Bip01 Spine` with Rotate 990: upright along the spine.
 - Five seconds at the white pole or the enemy's with a flag on it take the flag
   (`s:0x647460`); a flag on the ground is taken at once. Five seconds at the
   own bare pole plant it (`s:0x647880`). One player at a pole at a time (`12`).
@@ -123,9 +125,17 @@ The codes:
 
 The team byte ends a player's spawn record (`pcspawn.Record.Team`, entity
 `+0x81d`). With a team of one's own it alone decides who is an enemy
-(`c:0x9de780`) and which mark a player wears (`c:0x9dae50`, marks 3 and 4). Names
-keep their colour: the rule for them (`c:0x9cfd50`) does not ask the team. The
-marks' models were not found; the red and the blue PvP marks stand in (OURS).
+(`c:0x9de780`) and what everybody wears (round 1042): `c:0x9db840`, while the own team is
+set, goes through `c:0x9dae50` to `c:0xa60f90(3 or 4)`, which attaches the
+ConditionID 5 row of `charactervisualchange.txt` with that Pram1. MEASURED: row 1002 is
+red (team 0) and 1003 blue (team 1), the battle suits `fort_man.bsr` and `fort_woman.bsr` in slot 3
+or 4 of their material list, Slot 0x073F: over everything but the weapon and
+the shield. No mark floats over anybody (until round 1042 the PvP marks stood
+in). Names keep their colour: the rule for them (`c:0x9cfd50`) does not ask the
+team.
+
+The clock (`CIFTimerWnd`) touches the minimap's left edge, 68 down
+(`c:0x79f030`: the screen's width - its own - 0x81, 0x44).
 
 ## Data
 

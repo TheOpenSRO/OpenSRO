@@ -18,8 +18,8 @@ const FLAG_OBJECT := "NPC_BATTLE_ARENA_FLAGWAR_"
 ## The five seconds at a flag or pole (c:0x9dafe0(5)).
 const PLACE_SECONDS := 5
 const REVIVE_SECONDS := 10
-## CIFTimerWnd's place in ginterface.txt when the archive names none.
-const CLOCK_PLACE := Vector2(624, 7)
+## CIFTimerWnd's width in ginterface.txt, when the archive names none.
+const CLOCK_WIDTH := 120.0
 
 var world: Node
 var word := 0
@@ -312,15 +312,22 @@ func start_match(k: int, goal: int) -> void:
 	clock.build(b)
 	clock.sounded.connect(func() -> void: SoundTable.play_file(ArenaClock.SOUND, _own_place()))
 	_add(clock)
-	clock.position = clock_place(b, _view())
+	place_clock(clock, b)
 	_show_match(false)
 
-## The clock's place, at the same distance from the middle of the screen as in
-## ginterface.txt's 1024 (OURS: how the original moves it is not read).
-static func clock_place(b: UiBuilder, view: Vector2) -> Vector2:
-	var reg := b.window_def(ArenaClock.REGISTRY)
-	var p := Vector2(reg.rect.position) if reg != null else CLOCK_PLACE
-	return Vector2(floorf(view.x * 0.5 + p.x - 512.0), p.y)
+## Puts the clock against the minimap's left edge, 68 down (READ c:0x79f030:
+## the screen's width - the clock's - 0x81, 0x44; its width is
+## ginterface.txt's). It hangs from the right edge, as the minimap does, so it
+## stays there when the window changes size.
+static func place_clock(c: ArenaClock, b: UiBuilder) -> void:
+	var reg := b.window_def(ArenaClock.REGISTRY) if b != null else null
+	var w := float(reg.rect.size.x) if reg != null else CLOCK_WIDTH
+	c.anchor_left = 1.0
+	c.anchor_right = 1.0
+	c.offset_left = -w - 129.0
+	c.offset_right = -129.0
+	c.offset_top = 68.0
+	c.offset_bottom = 68.0
 
 func _own_place() -> Vector3:
 	var p = world.get("player") if world != null else null

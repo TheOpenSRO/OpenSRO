@@ -740,6 +740,15 @@ func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 						"id": 0, "plus": 0, "code": "", "type_ids": PackedInt32Array(),
 						"models": PackedStringArray([path]), "nodes": []})
 			continue
+		# Round 1042: an event team's battle suit over everything but the hands.
+		if raw is Dictionary and raw.has("team"):
+			var suit := visual_change.team_suit(int(raw["team"])) if visual_change != null else null
+			var suit_path := "" if suit == null else (suit.bsr_woman if woman else suit.bsr_man)
+			if suit_path != "":
+				avatars.append({"slot": SLOT_AVATAR, "skill_row": suit,
+					"id": 0, "plus": 0, "code": "", "type_ids": PackedInt32Array(),
+					"models": PackedStringArray([CharacterVisualChange.path_with_material(suit_path, suit.material)]), "nodes": []})
+			continue
 		var id := int(raw["id"]) if raw is Dictionary else int(raw)
 		var plus := int(raw.get("plus", 0)) if raw is Dictionary else 0
 		if id == 0:
@@ -2214,7 +2223,8 @@ static func _item_template_on(data: Pk2Reader, source: Skeleton3D, canonical_ski
 	var scratch := source if in_place else source.duplicate() as Skeleton3D
 	# The client's rule for a palette bone the body lacks (READ, see
 	# Skeleton3DBuilder.build_skin): the Europe man's heavy legs need it.
-	var attached := SkinnedBsrAssembler.attach_item_from_archive(data, scratch, item_path, true, canonical_skin)
+	var model := CharacterVisualChange.split_material(item_path)
+	var attached := SkinnedBsrAssembler.attach_item_from_archive(data, scratch, model[0], true, canonical_skin, model[1])
 	var node: Node3D = null
 	var attachable = null
 	if attached != null and attached.node != null:

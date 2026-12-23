@@ -406,6 +406,9 @@ func send_free_pvp(cape: int) -> void:
 
 ## A new connection: nothing of the last one's PvP is kept.
 func _reset_free_pvp() -> void:
+	# Kept over a warp (round 1042): the server says when a match is over, and
+	# the suit would come off at every one until it said the team again.
+	own_team = FlagwarNet.TEAM_NONE
 	_forget_free_pvp_view()
 	own_cape = 0
 	own_pvp_state = 0
@@ -417,7 +420,6 @@ func _reset_free_pvp() -> void:
 func _forget_free_pvp_view() -> void:
 	user_capes.clear()
 	user_teams.clear()
-	own_team = FlagwarNet.TEAM_NONE
 	user_pvp_states.clear()
 	user_battle_states.clear()
 	user_lives.clear()

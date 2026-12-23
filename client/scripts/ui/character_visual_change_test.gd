@@ -167,6 +167,38 @@ func _test_default_wear() -> void:
 	_check(dw.wear_for(CharCatalog.RACE_CHINA, false, [], false, 0x023E).is_empty(), "a dress's Slot covers mail and pants: none (FUN_00a5e010)")
 	_check(dw.wear_for(CharCatalog.RACE_CHINA, false, [], false, 0x0A01).size() == 2, "a hat's covers neither: both")
 
+## Round 1042: an event team's battle suit.
+func _test_team_suit() -> void:
+	var a := CharacterAppearance.new()
+	var lines := PackedStringArray()
+	for r in [[3, 3], [4, 4]]:
+		var cols := row(1000 + r[0], 5, r[0], 0, 0x073F, 0, 0, 40).split("\t")
+		cols[17] = str(r[1])
+		cols[19] = "suit_m.bsr"
+		cols[20] = "suit_w.bsr"
+		lines.append("\t".join(cols))
+	lines.append(row(1, 1, w(1, 3), 0, 0x0002, 0, 0, 250))
+	a.visual_change = CharacterVisualChange.from_text("\n".join(lines))
+	a._items[10] = {"models": PackedStringArray(["blade.bsr"]), "type_ids": PackedInt32Array([3, 1, 6, 3]), "code": "SWORD"}
+	a._items[11] = {"models": PackedStringArray(["mail.bsr"]), "type_ids": PackedInt32Array([3, 1, 1, 3]), "code": "MAIL"}
+	var look := CharacterLook.new()
+	look.worn[1] = 11
+	look.worn[6] = 10
+	var plain := look.kind("x")
+	for team in 2:
+		look.team = team
+		_check(look.kind("x") != plain and look.copy().kind("x") == look.kind("x"), "a team's look has its own templates")
+		for woman in [false, true]:
+			var models := []
+			for wear in a._resolve_wears(look.items(), woman, false)[0]:
+				models.append_array(Array(wear["models"]))
+			_check(models == ["blade.bsr", "suit_%s.bsr#%d" % ["w" if woman else "m", 3 + team]],
+				"team %d: the suit over the mail, the weapon kept (%s)" % [team, models])
+	look.team = CharacterLook.NO_TEAM
+	_check(look.kind("x") == plain and a.visual_change.team_suit(0xff) == null, "no team, no suit")
+	_check(CharacterVisualChange.split_material("a\\b.bsr#4") == ["a\\b.bsr", 4] and CharacterVisualChange.split_material("a.bsr") == ["a.bsr", -1],
+		"the colour's slot rides on the path")
+
 func _test_spirit() -> void:
 	var a := CharacterAppearance.new()
 	var code := "SKILL_MALL_NASRUN_ECCENTRICDEMON_01"
@@ -209,6 +241,7 @@ func _test_spirit() -> void:
 
 func _init() -> void:
 	_test_spirit()
+	_test_team_suit()
 	_test_table()
 	_test_arbitration()
 	_test_appearance()

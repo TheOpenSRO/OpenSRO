@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_zone_labels()
 	_graph()
 	_stitch()
+	_landing()
 	_wire()
 	_reached()
 	if _failures == 0:
@@ -302,6 +303,36 @@ func _stitch() -> void:
 	var gn := NavGraph.build_dungeon(near)
 	var over := gn.step_tracked(Vector3(-4910, 0, 50), Vector2(20, 0), 0, false)
 	_check(not over.blocked and over.standing_on == 1, "an unstitched linked edge hands over to floor within DUNGEON_SEAM_REACH")
+
+## Round 1042: a ground cast in a dungeon goes the way it was aimed wherever
+## the room lies (a region's span no longer cuts it), its whole-unit landing is
+## on the floor, and a mover just off every floor is taken back.
+func _landing() -> void:
+	for at in [-500.3, 2100.3]:
+		var placed: Array[NavGraph.PlacedObject] = []
+		placed.append(NavGraph.place(_room(_square(at, 0), [3, 3, 3, 3]), 0, Vector3.ZERO, 0.0))
+		var g := NavGraph.build_dungeon(placed)
+		var group := Node3D.new()
+		get_root().add_child(group)
+		var lookup := func(_p: Vector3) -> Array: return [g, group]
+		var lo := Vector2(at, 0)
+		var hi := Vector2(at + 100.0, 100)
+		var mid := (lo + hi) * 0.5
+		var from := Vector3(mid.x, 0, mid.y)
+		var bad := 0
+		for k in 32:
+			var way := Vector2.from_angle(TAU * k / 32.0)
+			var l := GhostWalk.resolve(from, from + Vector3(way.x, 0, way.y) * 200.0, 200.0, 0, g, lookup)
+			var cut := Vector2(int(l.sent.x), int(l.sent.z))
+			if not l.truncated or cut.x < lo.x or cut.x > hi.x or cut.y < lo.y or cut.y > hi.y \
+					or (cut - mid).normalized().dot(way) < 0.95 or cut.distance_to(mid) < 40.0:
+				bad += 1
+		_check(bad == 0, "32 casts at the walls of a room at %s end inside it, the way they were aimed (%d do not)" % [at, bad])
+		var out := g.step_tracked(Vector3(hi.x + 1.0, 0, mid.y), Vector2(30, 0), NavGraph.ON_TERRAIN)
+		_check(out.standing_on == 0 and out.position.x <= hi.x, "a mover a unit outside is put back on the floor (%s)" % out.position)
+		var far := g.step_tracked(Vector3(hi.x + 40.0, 0, mid.y), Vector2(1, 0), NavGraph.ON_TERRAIN)
+		_check(far.standing_on == NavGraph.ON_TERRAIN, "one 40 away is left alone")
+		group.free()
 
 func _wire() -> void:
 	var m := DestMoveNet.encode_dungeon_destination(0x8001, 1011.7, -11.2, -862.9)
