@@ -766,6 +766,8 @@ signal stall_renamed(d: Dictionary)
 signal stall_net_searched(d: Dictionary)
 signal stall_net_left(code: int)
 signal stall_net_bought(code: int)
+## Round 1046: a packet of the consignment market, decoded (OpenMarketNet).
+signal open_market(op: int, d: Dictionary)
 ## Round 840: 0x3405, a GM's chat or trade ban refused a request
 ## (PunishNet.decode's dictionary).
 signal restriction_notice(d: Dictionary)
@@ -2583,6 +2585,14 @@ func stall_net_search(mode: int, page: int, group: int, degree: int) -> void:
 	stall_net_page = page
 	_send(StallNetworkNet.OP_SEARCH, StallNetworkNet.encode_search(mode, page, group, degree))
 
+## Round 1046: the consignment market's requests (OpenMarketNet.encode_*).
+func open_market_send(op: int, body: PackedByteArray = PackedByteArray()) -> void:
+	_send(op, body)
+
+## The running market ticket as last told, and whose it is: it can come
+## before the world is there to hear of it.
+var open_market_ticket := {}
+
 func stall_net_leave() -> void:
 	_send(StallNetworkNet.OP_LEAVE)
 
@@ -4024,6 +4034,19 @@ func _dispatch(p: Packet) -> void:
 			stall_net_left.emit(int(p.data[0]) if p.data.size() >= 1 else -1)
 		StallNetworkNet.OP_BUY_RESULT:
 			stall_net_bought.emit(StallNetworkNet.decode_result(p.data))
+		OpenMarketNet.OP_DETAIL_RESULT, OpenMarketNet.OP_CLOSE_RESULT, OpenMarketNet.OP_REGISTER_RESULT, \
+				OpenMarketNet.OP_TAKE_BACK_RESULT, OpenMarketNet.OP_BUY_RESULT, OpenMarketNet.OP_SETTLE_RESULT, \
+				OpenMarketNet.OP_SEARCH_RESULT, OpenMarketNet.OP_MINE_RESULT, OpenMarketNet.OP_NOTICE, \
+				OpenMarketNet.OP_TICKET_BEGIN, OpenMarketNet.OP_TICKET_TIME, OpenMarketNet.OP_TICKET_END:
+			var om := OpenMarketNet.decode(p.opcode, p.data)
+			if om.is_empty():
+				push_warning("NetClient: 0x%04X did not parse (%d bytes)" % [p.opcode, p.data.size()])
+				return
+			if p.opcode == OpenMarketNet.OP_TICKET_END:
+				open_market_ticket = {}
+			elif p.opcode in [OpenMarketNet.OP_TICKET_BEGIN, OpenMarketNet.OP_TICKET_TIME]:
+				open_market_ticket = {"who": current_character_name, "ticket": om}
+			open_market.emit(p.opcode, om)
 		PunishNet.OP_RESTRICTION:
 			var rn := PunishNet.decode(p.data)
 			if not rn.is_empty():

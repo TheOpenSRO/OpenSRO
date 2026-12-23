@@ -196,6 +196,7 @@ const (
 	restrictedExchange      = "exchange"       // an exchange request
 	restrictedStallOpen     = "stall_open"     // a stall's opening
 	restrictedStallEnter    = "stall_enter"    // a stall's visit
+	restrictedMarket        = "open_market"    // the consignment market's opening
 )
 
 // restricted is FUN_004f0a00(kind) for the player on sess: true, with 0x3405

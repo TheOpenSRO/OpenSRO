@@ -7483,6 +7483,17 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-forty-sixth round — The consignment market
+
+`docs/protocol/open_market.md` has the reading.
+
+- [x] **The market** (READ): put up, take back, search, buy, settle, the own entries, the notices and the
+  ticket, on the server and in the client's own windows.
+- [x] **Tried with two characters**: an item put up, found, bought with its serial kept, and paid out; one
+  taken back with its deposit lost; a ticket's 30 places and 7 days, kept over a login.
+- [x] **The keeper's line** did not send its request and showed its token; both found by clicking it.
+- Survival arena: neither side of this version has any of it, so it is not built.
+
 ## One-thousand-and-forty-fifth round — Walls and floors in dungeons
 
 The server walked its movers over the open world's navigation mesh only; in a

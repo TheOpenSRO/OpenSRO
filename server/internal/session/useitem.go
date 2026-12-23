@@ -1215,6 +1215,10 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		if isPremiumTime(it) {
 			return usePremiumTime(ctx, sess, fail, inv, characterID, it, held.Index, have)
 		}
+		// Round 1046 (openmarket.go): a consignment ticket.
+		if isMarketTicket(it) {
+			return useMarketTicket(ctx, sess, fail, inv, characterID, it, held.Index, have)
+		}
 		if isNasrunExtension(it) {
 			return useNasrunExtension(ctx, sess, inv, items, characterID, held, have, it, req.Option)
 		}

@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.803** and changes on `dev`, updated 2026-12-23.
+Client **v0.1.804** and changes on `dev`, updated 2026-12-23.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -15,11 +15,11 @@ Client **v0.1.803** and changes on `dev`, updated 2026-12-23.
 | [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
 | [Items](#items) | 22 | 3 |  |  | 25 |
-| [Economy](#economy) | 9 |  |  | 1 | 10 |
+| [Economy](#economy) | 10 |  |  |  | 10 |
 | [Social](#social) | 22 | 1 |  |  | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 5 | 2 |  | 3 | 10 |
+| [Events / special](#events--special) | 5 | 2 |  | 2 | 9 |
 | [UI / HUD](#ui--hud) | 19 | 3 |  | 1 | 23 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
@@ -28,12 +28,11 @@ Client **v0.1.803** and changes on `dev`, updated 2026-12-23.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 238 | 19 | 1 | 9 | 267 |
+| **All** | 239 | 19 | 1 | 7 | 266 |
 
 ## Biggest gaps
 
-- Consignment trading is missing. Players can trade directly or use stalls.
-- Fortress War and Survival Arena are unavailable.
+- Fortress War is unavailable.
 - Forgotten World supports instances. The Job Temple, Pharaoh's Tomb and the Jupiter Temple are open.
 - The Game tab in Options is visible but its controls are inactive.
 
@@ -223,7 +222,7 @@ Trade directly, open a stall or shop through the stall network.
 | Exchange (player trade) | ✅ Supported | Trade items and gold directly. Both players confirm before the trade completes. |
 | Player stalls | ✅ Supported | Open a stall with a custom greeting and sell up to 10 items at your own prices. |
 | Stall network | ✅ Supported | Press F in town to compare stall prices, inspect items and buy directly. |
-| Consignment | ❌ Not yet | No consignment trading yet |
+| Consignment | ✅ Supported | Sell while you are away through the Consignment Merchant in Jangan, Hotan and Constantinople: search, buy, collect the gold, and the ticket for more places |
 | Item mall (silk) | ✅ Supported | Press F10 to browse, search, preview and buy items with silk. |
 | Item mall items | ✅ Supported | Shop for avatars, pets, mounts, tickets, skill resets and D17, D18 or D21 gear appearances. |
 | Item chest | ✅ Supported | Claim overflow purchases under the minimap. Take All updates your bag immediately. |
@@ -286,14 +285,13 @@ Travel faster and bring a companion to fight or collect loot.
 
 ## Events / special
 
-Explore Forgotten World and check which events are still missing.
+Explore Forgotten World and check which events are still missing. The Survival Arena is not listed: this version of the game never had it.
 
 | Feature | Status | Notes |
 |---|---|---|
 | Fortress war | ❌ Not yet | Fortress battles are unavailable. |
 | Capture the flag | ✅ Supported | Sign up with Event So-Ok from level 20, at 8:00, 20:00 and 22:00 server time. Win the key, open your door and plant the flag on your own pole. |
 | Battle arena | ✅ Supported | Sign up with the Arena Manager from level 20, alone, as a party, a guild or in a job suit. Fight for points or flags and trade the coins in Hotan. |
-| Survival arena | ❌ Not yet | Not yet |
 | Jupiter temple | 🟡 Partial | Enter at level 110 through the gate in Eastern Europe, three times a day for each version, without a job suit. Choose the Hall of Worship or the Zealots Hideout, alone or in a party. Its quests and one shop are missing. |
 | Job temple | 🟡 Partial | Enter from level 105 with a job suit on. The rooms open twice a day, always to every job. Haroeris and Seth change shape and skills as they lose health. |
 | Pharaoh's tomb (King's Valley) | ✅ Supported | Enter from level 100 in a party of two to eight, without a job suit, twice a day for each difficulty. The party master picks beginner, intermediate or advanced. |

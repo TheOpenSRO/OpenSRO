@@ -612,6 +612,7 @@ func arrivePlayer(d viewDeps, arrived world.Entity) {
 	// Round 838: its premium Gold Time and composite grants (goldtime.go,
 	// composite.go), kept across a restart.
 	goldTimeArrived(d.ctx, arrived)
+	marketArrived(d.ctx, arrived)
 	compositeArrived(d.ctx, arrived)
 	others := othersInView(d.hub, arrived)
 	spawnPlayersTo(d, arrived, others)

@@ -5310,6 +5310,8 @@ func _exchange_dim(cell: Node, on: bool) -> void:
 func exchange_offered(slot: int) -> bool:
 	if stall != null and stall.listed_bag_slot(slot):
 		return true
+	if open_market != null and open_market.holds_bag_slot(slot):
+		return true
 	return exchange != null and exchange.active and exchange.offered_slots.has(slot)
 
 ## The client's own refusal before the box (SOItem::FUN_008baf10): the
@@ -6234,6 +6236,8 @@ func _escape_close() -> bool:
 	# windows this client lacks come between, OURS order here).
 	if stall_network != null and stall_network.is_open():
 		stall_network.close()
+		return true
+	if open_market != null and open_market.escape_close():
 		return true
 	# Round 899: the Free PvP Status window (0xbb), its vslot_043 c:0x5a4dc0
 	# (hide, c:0x799cc0(0)). Its place in 0x79d620's list is not read (OURS:
@@ -7447,6 +7451,8 @@ func _item_instance(where: String, slot: int) -> Object:
 	# Round 842: the stall network's shown rows (StallNetworkController).
 	if where == StallNetworkController.TIP_SITE:
 		return stall_network.instance_at(slot) if stall_network != null else null
+	if where == OpenMarketController.TIP_SITE:
+		return open_market.instance_at(slot) if open_market != null else null
 	if slot < 0 or not _INSTANCE_LISTS.has(where):
 		return null
 	var list = NetClient.get(_INSTANCE_LISTS[where])
@@ -7545,6 +7551,16 @@ func item_icon_path(item_id: int) -> String:
 	_load_items()
 	var item: ItemTableReader.Item = _items.get(item_id)
 	return item.icon_path if item != null else ""
+
+func item_param2(item_id: int) -> int:
+	_load_items()
+	var item: ItemTableReader.Item = _items.get(item_id)
+	return item.param2 if item != null else 0
+
+func item_required_level(item_id: int) -> int:
+	_load_items()
+	var item: ItemTableReader.Item = _items.get(item_id)
+	return item.required_character_level() if item != null else 0
 
 func item_param1(item_id: int) -> int:
 	_load_items()
@@ -8319,7 +8335,9 @@ func _on_held_dropped(what: Dictionary, at: Vector2) -> void:
 			# on the alchemy window, it is offered to it (the held slot goes
 			# to the window under the cursor's vslot 28 -> CNIFAlchemyWnd
 			# 0x59dca0, READ); the bag keeps it.
-			if _over_alchemy(at, on_bag):
+			if _over_open_market(at):
+				print("HudPanels: market drop -> %s" % open_market.drop_from_bag(from, item_id, qty, at))
+			elif _over_alchemy(at, on_bag):
 				_alchemy_offer(from, at)
 			elif _over_grant_window(at):
 				# Round 789: the grant window takes a bag item (READ
@@ -10482,6 +10500,8 @@ func _apply_carried_gold(amount: int) -> void:
 		_stats.gold = amount
 	if stall_network != null:
 		stall_network.gold_changed(amount)
+	if open_market != null:
+		open_market.gold_changed(amount)
 	var inventory: HudWindow = _windows.get("inventory")
 	if inventory != null:
 		var gold := _set_money_text(inventory, "GDR_INVENTORY_STA_MONEY", amount)
@@ -10823,6 +10843,24 @@ func _stall_network() -> StallNetworkController:
 ## and the busy test.
 func open_stall_network(in_town: bool, busy: bool) -> String:
 	return _stall_network().open(in_town, busy)
+
+## Round 1046: the consignment market (docs/protocol/open_market.md).
+var open_market: OpenMarketController
+
+func open_market_controller() -> OpenMarketController:
+	if open_market == null:
+		open_market = OpenMarketController.new(self)
+	return open_market
+
+func place_open_market_guide(icon: Control) -> void:
+	MinimapButtons.for_host(self).register_extra(icon)
+
+## Whether a global point is on the market's window, no other over it there.
+func _over_open_market(at: Vector2) -> bool:
+	if open_market == null or not open_market.is_open() or not open_market.window.get_global_rect().has_point(at):
+		return false
+	var top := _topmost_window_at(at)
+	return top == null or not _drawn_above(top, open_market.window)
 
 func stall_network_window() -> StallNetworkWindow:
 	return stall_network.window if stall_network != null and stall_network.is_open() else null

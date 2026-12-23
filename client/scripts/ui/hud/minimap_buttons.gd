@@ -15,6 +15,9 @@ const META := &"_minimap_buttons"
 
 var _ids := PackedByteArray()
 var _icons := {}
+## Round 1046: icons with no wire action, each in the first slot no action
+## has.
+var _extras: Array[Control] = []
 
 static func for_host(host: Control) -> MinimapButtons:
 	if host.has_meta(META):
@@ -55,6 +58,20 @@ func register(action: String, icon: Control) -> void:
 	_icons[action] = icon
 	refresh()
 
+func register_extra(icon: Control) -> void:
+	if not _extras.has(icon):
+		_extras.append(icon)
+	refresh()
+
+func extra_slot(n: int) -> int:
+	for id in range(1, LIMIT + 1):
+		var used := id <= ACTIONS.size() if _ids.is_empty() else _ids.has(id)
+		if not used:
+			if n == 0:
+				return id
+			n -= 1
+	return LIMIT
+
 func refresh() -> void:
 	for action in _icons:
 		if not is_instance_valid(_icons[action]):
@@ -68,3 +85,8 @@ func refresh() -> void:
 		icon.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		icon.size = ICON_SIZE
 		icon.global_position = target
+	_extras = _extras.filter(func(c) -> bool: return is_instance_valid(c))
+	for i in _extras.size():
+		if _extras[i].is_inside_tree():
+			_extras[i].size = ICON_SIZE
+			_extras[i].global_position = slot_position(_extras[i].get_viewport_rect().size, extra_slot(i))

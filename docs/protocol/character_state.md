@@ -103,7 +103,7 @@ rediscover it.
 > **SUPERSEDED (round 499).** This section used to say "nothing to wire yet"
 > because OpenSRO had no player-to-player trade. It has one now
 > (`internal/trade`, `internal/session/trade.go`), and the trade half of this
-> state machine is wired. Stall and open market are still not built.
+> state machine is wired. The stall and the open market (round 1046, `open_market.md`) are built too.
 
 The trade's two modes are modelled on `trade.Hub`, not stored as a byte:
 
