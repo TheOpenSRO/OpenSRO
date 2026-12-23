@@ -79,6 +79,17 @@ static func index_tables(media: Pk2Reader) -> PackedStringArray:
 		out = PackedStringArray(all_tables())
 	return out
 
+## Round 1039: the parts beside the index that hold the Jupiter Temple's
+## monster skills (MEASURED: 295 of the 310 its monsters use are in these four
+## and in no listed one). Without them their blows had no effect and no sound.
+static var TEMPLE_PARTS: Array[String] = ["skilldata_33200.txt", "skilldata_33300.txt",
+	"skilldata_33400.txt", "skilldata_33500.txt"]
+
+## The temple's rows of TEMPLE_PARTS as one part, for the effect and sound
+## tables. Read it before the index's parts, whose rows stand.
+static func temple_part(media: Pk2Reader) -> PackedByteArray:
+	return CharTables.part_rows(media, TEMPLE_PARTS, S_BASIC_CODE, CharTables.TEMPLE_CODE)
+
 ## The files a race's skill board reads (MasteryReader.RACE_*): the legacy
 ## cover (the board's choice, see above); with `media`, the plain index's parts
 ## instead (not for the board: it is not retail's list).

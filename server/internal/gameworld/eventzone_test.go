@@ -258,6 +258,6 @@ func TestCanEnterOrder(t *testing.T) {
 
 // doorBlocks is whether a move is stopped by a closed door (DoorStop).
 func doorBlocks(w *World, x0, z0, x1, z1 float64) bool {
-	_, _, b := w.DoorStop(x0, z0, x1, z1)
+	_, _, b := w.DoorStop("", x0, z0, x1, z1)
 	return b
 }

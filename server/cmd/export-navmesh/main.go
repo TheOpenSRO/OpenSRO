@@ -182,6 +182,11 @@ const (
 	charColModel = 52
 )
 
+// templeParts are the characterdata parts with the Jupiter Temple's doors,
+// which the archive's index does not list (round 1039; the client's
+// CharTables.TEMPLE_PARTS).
+var templeParts = []string{"characterdata_38600.txt", "characterdata_38700.txt", "characterdata_38800.txt"}
+
 // exportStructures writes structures.gob: each STRUCTURE_* row's model's
 // navigation mesh (navmesh.CollisionPath of "res\" + the model) by codename.
 func exportStructures(media *assetfs.View, read func(string) []byte, out string) {
@@ -191,7 +196,7 @@ func exportStructures(media *assetfs.View, read func(string) []byte, out string)
 	}
 	st := map[string]*navmesh.CollisionMesh{}
 	rows := 0
-	for _, part := range assetfs.IndexNames(idx) {
+	for _, part := range append(assetfs.IndexNames(idx), templeParts...) {
 		raw, err := media.ReadFile(`server_dep\silkroad\textdata\` + part)
 		if err != nil {
 			continue

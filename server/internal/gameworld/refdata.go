@@ -61,7 +61,7 @@ const (
 // TableNames is every table LoadDir reads (the trigger tables included).
 func TableNames() []string {
 	return append([]string{TableWorld, TableWorldConfig, TableGroup, TableGroupConfig, TableGroupBind,
-		TableRegion, TableStartPos, TableEventZone, TableAssignedDrop, TableObjectString}, trigger.TableNames...)
+		TableRegion, TableStartPos, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates}, trigger.TableNames...)
 }
 
 // StartPos is one _RefInstance_World_Start_Pos row: an arrival point.
@@ -91,7 +91,10 @@ type Config struct {
 	// Assigned keeps a character with a running instance out of any other
 	// (+0x84); EntryMax is the entries a day, 0 for no limit (+0x94).
 	Party, Assigned bool
-	EntryMax        int
+	// SoloParty lets a character in alone or behind its party's master (round
+	// 1039).
+	SoloParty bool
+	EntryMax  int
 	// PartyMonsterSpawn is PARTYMONSTER_SPAWN (+0x58).
 	PartyMonsterSpawn bool
 	// MaxSquad is MAX_SQUAD_MEMBER_COUNT (+0x60; consumer OPEN).
@@ -166,6 +169,8 @@ type Ref struct {
 	// ZonePlaces is where each OBJECT event zone's structure stands, from
 	// the named positions of objectstring.ifo (round 870, zoneplace.go).
 	ZonePlaces map[string]ZonePlace
+	// FixedGates are the gates that always stand (round 1039, fixedgate.go).
+	FixedGates []FixedGate
 }
 
 // World is world id's row, nil for none.
@@ -344,6 +349,7 @@ func Build(tables trigger.Tables) (*Ref, error) {
 		}
 	}
 	buildZonePlaces(ref, tables(TableObjectString))
+	buildFixedGates(ref, tables(TableInstanceGates))
 	ref.AssignedDrops = map[int64][]AssignedDrop{}
 	if t := tables(TableAssignedDrop); t != nil {
 		for _, r := range t.Rows {
@@ -402,6 +408,7 @@ func configOf(raw map[string][]string) Config {
 	c.JobSuitOff = on(raw["ENTER_LIMIT_CONDITION_JOB_CLOTHES_TAKE_OFF"])
 	c.JobSuitOn = on(raw["ENTER_LIMIT_CONDITION_JOB_CLOTHES_PUT_ON"])
 	c.Party = on(raw["ENTER_LIMIT_CONDITION_PARTY"])
+	c.SoloParty = on(raw["ENTER_LIMIT_CONDITION_SOLO_N_PARTY"])
 	c.Assigned = on(raw["ENTER_LIMIT_CONDITION_GAME_WORLD_ASSIGNED"])
 	c.EntryMax = int(firstInt(raw["ENTER_LIMIT_CONDITION_ENTRY_MAXIMUM_NUM"]))
 	c.CountAssociation = on(raw["USER_COUNTING_ON_TEMPLE_ASSOCIATION"])

@@ -3,6 +3,8 @@ package gameworld
 import (
 	"math/rand"
 	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
 )
 
 // The entry refusals (READ CanEnter s:0x609c30, base s:0x5ec5b0, the warp
@@ -124,7 +126,8 @@ func CanEnterNew(ref *WorldRef, e Entrant, now time.Time) uint16 {
 	return worldLimits(ref, 0, e, now)
 }
 
-// worldLimits is CanEnter's tests 2 to 9, for the layer of key.
+// worldLimits is CanEnter's tests 2 to 9, for the layer of key. OURS (round
+// 1039): a minimum above the highest level a character can have is that level.
 func worldLimits(ref *WorldRef, key uint32, e Entrant, now time.Time) uint16 {
 	if (ref.EntryType == 6 || ref.Config.Party) && (!e.InParty || e.PartyMembers < 2) {
 		return CodeParty
@@ -136,7 +139,7 @@ func worldLimits(ref *WorldRef, key uint32, e Entrant, now time.Time) uint16 {
 	if c.JobSuitOff && e.JobSuit {
 		return CodeJobSuit
 	}
-	if (c.LevelMin > 0 && e.Level < c.LevelMin) || (c.LevelMax > 0 && e.Level > c.LevelMax) {
+	if (c.LevelMin > 0 && e.Level < min(c.LevelMin, leveldata.MaxCharacterLevel)) || (c.LevelMax > 0 && e.Level > c.LevelMax) {
 		return CodeLevel
 	}
 	if c.NotRiding && e.Riding {

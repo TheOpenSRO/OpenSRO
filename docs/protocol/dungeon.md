@@ -146,7 +146,8 @@ triangle's span), and the pass paints the empty pixels with the fog colour (the 
   ambient again darkened the floors, especially B3 and B6. On light maps
   under `prim/lightmap/dun/china/jinsi_cv/`, OpenSRO uses 0.75 as the
   diffuse input and rolls off highlights above 0.30 to preserve gold and
-  jade detail (round 1009, OURS). The block still lights actors as before.
+  jade detail (round 1009, OURS). The Jupiter Temple's maps under
+  `prim/lightmap/dun/jupiter/` take the same input (round 1039, OURS). The block still lights actors as before.
 - **Block lights** (the 15-float records): only game objects get one -- each character the nearest
   light of its block, no range test (`vslot_009` 0xc6ac70) -- through the point-light shader term
   `c13 + max(0, N.L) / (a0 + a1 d + a2 d^2) x c14`, c13 = Ambient / 1.67. OpenSRO checks the nearest

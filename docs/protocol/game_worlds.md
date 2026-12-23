@@ -380,6 +380,8 @@ data):
   OPEN (INFERRED: the action runs that long after the trigger fires). `IsRepeat` 1 = the trigger can
   fire more than once (INFERRED: the entry notice is the only repeating FGW trigger, once per
   entering player).
+- **`POSITION_EVENTZONE`** is raised when a player walks through an open door's zone (round 1039,
+  `jupiter_temple.md`, "Walking through a door").
 - **World 1 has triggers too** (7, the Forgotten World's pillars: `forgotten_world.md` 2), so the
   engine must run in the open world as well as in instances.
 

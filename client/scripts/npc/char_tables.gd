@@ -31,6 +31,17 @@ class_name CharTables
 ## the part list and the thread changed. Results are shared per archive path
 ## (Pk2Reader.source_path) and read-only to their callers.
 
+## Round 1039: the parts beside the index that hold the Jupiter Temple's
+## monsters, NPCs and doors. The archive carries them, with every model they
+## name, but its index does not list them (MEASURED: 179 of the temple's 192
+## codes are in these five parts and in no listed one), so the temple's
+## monsters drew as placeholders and its doors not at all.
+static var TEMPLE_PARTS: Array[String] = ["characterdata_36200.txt", "characterdata_36300.txt",
+	"characterdata_38600.txt", "characterdata_38700.txt", "characterdata_38800.txt"]
+## What a row's codename holds to be taken from them: their other rows are
+## other content's, some of them older copies of listed rows.
+const TEMPLE_CODE := "_JUPITER_"
+
 class Boot:
 	var parts := 0
 	var bytes := 0
@@ -179,6 +190,28 @@ static func _parts(media: Pk2Reader) -> Array:
 			out.append(media.read_file(e))
 	return out
 
+## The temple's rows of TEMPLE_PARTS as one UTF-16 part; empty when `media`
+## has none.
+static func temple_part(media: Pk2Reader) -> PackedByteArray:
+	return part_rows(media, TEMPLE_PARTS, NpcTableReader.COL_CODE_NAME, TEMPLE_CODE)
+
+## The rows of the textdata files `names` whose column `col` holds `code`, as
+## one UTF-16 part; empty for none.
+static func part_rows(media: Pk2Reader, names: Array[String], col: int, code: String) -> PackedByteArray:
+	var kept := PackedStringArray()
+	for name in names:
+		var e := ObjectLoader.find_file(media, CharCatalog.TEXTDATA_DIR + name) if media != null else null
+		if e == null:
+			continue
+		for line in TextDecode.utf16(media.read_file(e)).split("\n"):
+			if line.get_slice("\t", col).contains(code):
+				kept.append(line)
+	if kept.is_empty():
+		return PackedByteArray()
+	var out := PackedByteArray([0xFF, 0xFE])
+	out.append_array("\n".join(kept).to_utf16_buffer())
+	return out
+
 ## The boot readers over every part (thread-safe: plain data).
 static func read_boot(media: Pk2Reader) -> Boot:
 	var t0 := Time.get_ticks_usec()
@@ -200,7 +233,12 @@ static func read_entry(media: Pk2Reader) -> Entry:
 	var t0 := Time.get_ticks_usec()
 	var e := Entry.new()
 	e.names = ItemTableReader.load_object_names(media)
-	for bytes in _parts(media):
+	var parts := _parts(media)
+	# First, so that a row the index's parts hold too stays theirs.
+	var temple := temple_part(media)
+	if not temple.is_empty():
+		parts.push_front(temple)
+	for bytes in parts:
 		e.bc_radius = NpcTableReader.parse_bc_radius_by_code(bytes, e.bc_radius)
 		e.decay = NpcTableReader.parse_decay_by_code(bytes, e.decay)
 		e.npc_models = NpcTableReader.parse_models(bytes, e.npc_models)

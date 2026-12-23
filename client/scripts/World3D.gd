@@ -6123,13 +6123,14 @@ var _dungeon_area_text := ""
 
 ## minimap_d's folder per dungeon (OURS: the folder's source in the client,
 ## RegionManagerBody::FUN_00412ef0's table at +0xb8, is not read; these are
-## the six folders Media.pk2 has, MEASURED, matched by the floor names the
+## the folders Media.pk2 has, MEASURED, matched by the floor names the
 ## files and the .dof share).
 const DUNGEON_MINIMAP_FOLDER := {
 	0x8001: "donwhang", 0x8002: "jinsi", 0x8003: "jinsi", 0x8004: "jinsi",
 	0x8005: "jinsi", 0x8006: "jinsi", 0x8007: "jinsi", 0x8009: "donwhang_event",
 	0x800a: "egypt", 0x800b: "egypt", 0x800c: "egypt", 0x800d: "egypt",
 	0x800e: "egypt", 0x8010: "egypt", 0x8011: "fort_dungeon", 0x8012: "flame_dungeon",
+	0x8013: "jupiter", 0x8014: "jupiter", 0x8015: "jupiter", 0x8016: "jupiter",
 }
 
 func _dungeon_map_action(region: int, point: Vector2i, training: bool) -> void:

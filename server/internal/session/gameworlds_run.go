@@ -29,6 +29,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
@@ -61,6 +62,9 @@ type GameWorldDeps struct {
 	// NameKey is a monster's name in the client's texts by its code, "" for
 	// an unknown one.
 	NameKey func(code string) string
+	// NPCAt is an NPC of codename code at a region-local point: a trigger's
+	// NPC_LOAD (round 1039).
+	NPCAt func(code string, region uint16, x, y, z float64) (npcspawn.NPC, bool)
 	// PillarSummon runs a dead dimension pillar's summon skill in w (round
 	// 869 lane W3, fgw_pillar.go: the minion executor over its 'ssou'
 	// block) and answers the spawned monsters. Nil summons nothing.
@@ -81,9 +85,12 @@ func gameWorldDeps() GameWorldDeps {
 
 // worldRuntime is an instance's own session runtimes.
 type worldRuntime struct {
-	ai  *monsterAI
-	aoi *monsterAOI
-	npc *npcWorld
+	// doors is where the players last were about the trigger zones
+	// (doorzones.go, round 1039).
+	doors doorZoneStates
+	ai    *monsterAI
+	aoi   *monsterAOI
+	npc   *npcWorld
 }
 
 // aiSetup is RunMonsterAI's configuration, kept for the instances' AIs.
@@ -217,6 +224,7 @@ func openWorldRuntime(w *gameworld.World) {
 		}
 	}
 	w.Ext = rt
+	standJupiterExits(w)
 }
 
 // SetInstanceNPCs files an instance's NPCs (its NPC nests, cmd/server's
@@ -332,9 +340,55 @@ func worldLoadMonster(w *gameworld.World, code string, count int, num1 int64, ta
 }
 
 func worldOtherAction(w *gameworld.World, a trigger.Action, ev trigger.Event, targets []int64) {
+	switch a.Kind {
+	case trigger.ActCreateTeleport:
+		if triggerPortal(w, a.Params) {
+			return
+		}
+	case trigger.ActNPCLoad:
+		if triggerNPC(w, a.Params) {
+			return
+		}
+	}
 	if l := gameWorldDeps().Logger; l != nil {
 		l.Info("trigger action not carried (OPEN / later content)", "world", w.ID.String(), "action", a.Kind)
 	}
+}
+
+// triggerPortal is CREATEOBJECT_TELEPORT (round 1039): the portal
+// RUNTIME_POTAL_SELECT at {NUM_INPUT_1 region, FLOAT_INPUT_1..3} of the layer,
+// leading to {NUM_INPUT_2, FLOAT_INPUT_4..6} of the same layer (MEASURED
+// rows: a boss's room and the way back). It stands as long as the layer.
+func triggerPortal(w *gameworld.World, p trigger.Params) bool {
+	at := gameworld.StartPos{Region: uint16(p.Int("NUM_INPUT_1")), X: p.Float("FLOAT_INPUT_1"), Y: p.Float("FLOAT_INPUT_2"), Z: p.Float("FLOAT_INPUT_3")}
+	to := gameworld.StartPos{Region: uint16(p.Int("NUM_INPUT_2")), X: p.Float("FLOAT_INPUT_4"), Y: p.Float("FLOAT_INPUT_5"), Z: p.Float("FLOAT_INPUT_6")}
+	if at.Region == 0 || to.Region == 0 {
+		return false
+	}
+	name := jupiterRooms[to.Region]
+	if name == "" && isJupiterWorld(w.Ref.Code) {
+		name = jupiterHallName
+	}
+	return standFixedGate(w, &gameworld.FixedGate{Object: p.Get("RUNTIME_POTAL_SELECT"), At: at}, []PortalDest{{World: w, At: &to, NameKey: name}})
+}
+
+// triggerNPC is NPC_LOAD (round 1039): NPC_SELECT at {NUM_INPUT region,
+// FLOAT_INPUT_1..3}.
+func triggerNPC(w *gameworld.World, p trigger.Params) bool {
+	mk, rt := gameWorldDeps().NPCAt, runtimeOfWorld(w)
+	if mk == nil || rt == nil || rt.npc == nil {
+		return false
+	}
+	n, ok := mk(p.Get("NPC_SELECT"), uint16(p.Int("NUM_INPUT")), p.Float("FLOAT_INPUT_1"), p.Float("FLOAT_INPUT_2"), p.Float("FLOAT_INPUT_3"))
+	if !ok {
+		return false
+	}
+	bucket, pos, ok := InstancePlace(w, uint16(n.Region), float64(n.X), float64(n.Y), float64(n.Z))
+	if !ok {
+		return false
+	}
+	rt.npc.add(&n, bucket, pos.X, pos.Z, w.Hub.AllEntities())
+	return true
 }
 
 func worldPartyMaster(w *gameworld.World) int64 {
@@ -406,7 +460,12 @@ func instanceArrivalAt(w *gameworld.World, rng *rand.Rand, at *gameworld.StartPo
 	if !ok {
 		return start, "", "", world.Position{}, "", fmt.Errorf("world %d has no start position", w.ID.World)
 	}
+	// A dungeon is a frame of its own, whatever the layer's start stands in
+	// (round 1039: the temple's boss rooms behind its outdoor hall).
 	first := w.Ref.Starts[0]
+	if worldmap.IsDungeonRegion(int(start.Region)) {
+		first = start
+	}
 	zone, _, _, frame, ok = placeRegion(int(first.Region), first.X, first.Y, first.Z, true)
 	if !ok {
 		return start, "", "", world.Position{}, "", fmt.Errorf("start region %#04x cannot be placed", first.Region)
@@ -665,6 +724,22 @@ type Portal struct {
 	// Out is a way out of World: back to the player's return point (round
 	// 1033, Roc's summit).
 	Out bool
+	// Dests are a listed gate's destinations (round 1039): the request's
+	// index picks one, in place of World and Dest.
+	Dests []PortalDest
+}
+
+// PortalDest is one destination of a listed gate: a standing world, a shared
+// world by its id, or an instance opened by its entry rule (partyworld.go),
+// at a point or the world's start. NameKey is the client's text of its name,
+// "" for its region's.
+type PortalDest struct {
+	World   *gameworld.World
+	Shared  uint16
+	Ref     *gameworld.WorldRef
+	At      *gameworld.StartPos
+	Out     bool
+	NameKey string
 }
 
 var portals sync.Map // uid -> *Portal
@@ -734,7 +809,7 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 		return gameworld.CodeRefused
 	}
 	pt := portalOf(uid)
-	if pt == nil || pt.World == nil {
+	if pt == nil || (pt.World == nil && len(pt.Dests) == 0) {
 		return gameworld.CodeRefused
 	}
 	if pt.gate != nil && !eventGateReach(pt.gate, from, e) {
@@ -763,6 +838,20 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 	}
 	if index < 0 || index >= max(pt.Destinations, 1) {
 		return gameworld.CodeNoDestination
+	}
+	username, _ := AuthenticatedUsername(sess)
+	gm := gate != nil && gate(username)
+	if len(pt.Dests) > 0 {
+		to, fresh, code := portalTo(ctx, e, pt, pt.Dests[index], gm)
+		if code != 0 {
+			return code
+		}
+		pt = to
+		defer func() {
+			if fresh && len(to.World.Members()) == 0 {
+				to.World.CloseAsync(gameworld.CloseManual)
+			}
+		}()
 	}
 	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing a
 	// portal into this world, before the world's own entry test.
@@ -799,8 +888,6 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 		}
 		return 0
 	}
-	username, _ := AuthenticatedUsername(sess)
-	gm := gate != nil && gate(username)
 	now := pt.World.Clock().Now()
 	if c := gameworld.CanEnter(pt.World, entrantOf(ctx, e, gm, now), now); c != 0 {
 		return gameworld.ReplyCode(c)
@@ -814,6 +901,25 @@ func portalEntry(ctx context.Context, sess *gateway.Session, uid uint32, index i
 		}
 	}
 	return 0
+}
+
+// portalTo is listed gate pt led to d alone; fresh is a layer this call opened.
+func portalTo(ctx context.Context, e world.Entity, pt *Portal, d PortalDest, gm bool) (*Portal, bool, uint16) {
+	to := &Portal{UID: pt.UID, World: d.World, Access: pt.Access, Destinations: 1, Dest: d.At, Out: d.Out, gate: pt.gate}
+	fresh := false
+	switch {
+	case d.Ref != nil:
+		var code uint16
+		if to.World, fresh, code = partyWorldLayer(ctx, e, d.Ref, gm); code != 0 {
+			return nil, false, code
+		}
+	case d.Shared != 0:
+		to.World = GameWorlds().Get(registry.InstanceID{World: d.Shared, Layer: gameworld.OpenLayer})
+	}
+	if to.World == nil || to.World.Closed() {
+		return nil, false, gameworld.CodeRefused
+	}
+	return to, fresh, 0
 }
 
 // The exit NPC (READ s:0x51c050; game_worlds.md 5): 0x751D {u32 npc} ->
@@ -891,6 +997,8 @@ func npcInWorld(hub *world.Hub, uid uint32, zone string) (npcPlacement, bool) {
 	if w == nil {
 		return npcPlacement{}, false
 	}
+	w.idx.RLock()
+	defer w.idx.RUnlock()
 	for _, p := range w.byUID[uid] {
 		if p.zone == zone {
 			return p, true

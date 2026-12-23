@@ -116,6 +116,31 @@ func _init() -> void:
 	media.close()
 	DirAccess.remove_absolute(path)
 
+	# Round 1039: the temple's rows, from parts the index does not name.
+	var tpath := "user://opensro_char_tables_temple_test.pk2"
+	_archive(tpath, {
+		"characterdata.txt": _utf16("CharacterData_1000.txt\r\n"),
+		"characterdata_1000.txt": _utf16(_row(500, "NPC_JUPITER_LISTED", "npc\\listed.bsr", 30) + "\r\n"),
+		"characterdata_36200.txt": _utf16(_row(500, "NPC_JUPITER_LISTED", "npc\\older.bsr", 30) + "\r\n"),
+		"characterdata_38600.txt": _utf16(_row(38540, "MOB_JUPITER_X", "mob\\x.bsr", 30) + "\r\n" + _row(38541, "COS_OTHER", "cos\\o.bsr", 30) + "\r\n"),
+		"skilldata_33300.txt": _utf16("1\t33439\t0\tMSKILL_JUPITER_X\r\n1\t33440\t0\tMSKILL_OTHER\r\n"),
+		"characterdata_38700.txt": _utf16(_row(38682, "STRUCTURE_JUPITER_GATE_X", "dun\\door.bsr", 0) + "\r\n"),
+	})
+	CharTables.clear_shared()
+	var tm := Pk2Reader.open(tpath)
+	var te := CharTables.entry(tm)
+	_check(te.mob_models_by_code.get("MOB_JUPITER_X", "") == "mob\\x.bsr" and te.bc_radius.has("MOB_JUPITER_X"),
+		"temple: a monster of an unlisted part has its model and radius")
+	_check(te.npc_codes.get(38682, "") == "STRUCTURE_JUPITER_GATE_X" and te.npc_models.get(38682, "") == "dun\\door.bsr",
+		"temple: a door of an unlisted part has its code and model")
+	_check(te.npc_models.get(500, "") == "npc\\listed.bsr", "temple: a row the index lists stays the index's")
+	_check(not te.npc_codes.has(38541), "temple: the unlisted parts' other rows are not taken")
+	var skills := TextDecode.utf16(SkillDataReader.temple_part(tm).slice(2))
+	_check(skills.contains("MSKILL_JUPITER_X") and not skills.contains("MSKILL_OTHER"), "temple: its monster skills are read too")
+	_check(SkillDataReader.temple_part(null).is_empty(), "temple: no archive, no rows")
+	tm.close()
+	DirAccess.remove_absolute(tpath)
+
 	# No index: the legacy list.
 	var lpath := "user://opensro_char_tables_legacy_test.pk2"
 	_archive(lpath, {"characterdata_5000.txt": _utf16(_row(777, "MOB_LEGACY_ONLY", "prim\\mtrl\\legacy.bsr", 30) + "\r\n")})

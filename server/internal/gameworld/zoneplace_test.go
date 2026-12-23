@@ -52,3 +52,13 @@ func TestAngleOfYaw(t *testing.T) {
 		}
 	}
 }
+
+// Round 1039: a dungeon's rows carry a quarter turn less.
+func TestDungeonPlaceYaw(t *testing.T) {
+	if got := placeYaw(0x8016, -math.Pi/2); got != 0 {
+		t.Errorf("a dungeon's unturned object stands at %v, want 0", got)
+	}
+	if got := placeYaw(24000, -math.Pi/2); got != -math.Pi/2 {
+		t.Errorf("a field object's yaw became %v", got)
+	}
+}

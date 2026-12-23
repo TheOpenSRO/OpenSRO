@@ -29,12 +29,12 @@ func setDoorBlocks(w *gameworld.World) {
 		if p == nil {
 			continue
 		}
-		_, pos, ok := InstancePlace(w, p.Region, p.X, p.Y, p.Z)
+		zone, pos, ok := InstancePlace(w, p.Region, p.X, p.Y, p.Z)
 		if !ok {
 			continue
 		}
-		b := &gameworld.DoorBlock{X: pos.X, Z: pos.Z}
-		if mesh := nav.Structure(z.StructureCode); mesh != nil && framed && !worldmap.IsDungeonRegion(int(p.Region)) {
+		b := &gameworld.DoorBlock{Zone: zone, X: pos.X, Z: pos.Z}
+		if mesh := nav.Structure(z.StructureCode); mesh != nil && (framed || worldmap.IsDungeonRegion(int(p.Region))) {
 			b.Segs = doorSegments(mesh, int(p.Region), p.X, p.Y, p.Z, p.Yaw, fx, fy)
 		}
 		z.Block = b
@@ -49,6 +49,12 @@ func doorSegments(mesh *navmesh.CollisionMesh, region int, x, y, z, yaw float64,
 	var out [][4]float64
 	for i := 0; i+1 < len(pl.Edges); i += 2 {
 		if pl.EdgeFlags[i/2]&3 == 0 {
+			continue
+		}
+		if worldmap.IsDungeonRegion(region) { // the dungeon's own space
+			ax, _, az := worldmap.DungeonToWorld(pl.Edges[i].X, 0, pl.Edges[i].Y)
+			bx, _, bz := worldmap.DungeonToWorld(pl.Edges[i+1].X, 0, pl.Edges[i+1].Y)
+			out = append(out, [4]float64{ax, az, bx, bz})
 			continue
 		}
 		ax, az := worldmap.ToWorld(rx, ry, pl.Edges[i].X, pl.Edges[i].Y, fx, fy)

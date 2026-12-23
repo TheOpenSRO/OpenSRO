@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // TableObjectString is the client archive's navmesh\objectstring.ifo as the
@@ -49,6 +50,18 @@ func angleOfYaw(yaw float64) uint16 {
 	return uint16(int(math.Round(t*65536)) & 0xffff)
 }
 
+// placeYaw is a named position's yaw as an object stands by it. MEASURED: in a
+// dungeon the rows carry a quarter turn less than in the field -- every gate
+// that stands unturned has -pi/2 there and 0 here, and the Zealots Hideout's
+// doors (121 wide, 59 deep) stand across their doorways only with the quarter
+// added (round 1039).
+func placeYaw(region uint16, yaw float64) float64 {
+	if worldmap.IsDungeonRegion(int(region)) {
+		return yaw + math.Pi/2
+	}
+	return yaw
+}
+
 // buildZonePlaces fills ref.ZonePlaces: each OBJECT event zone's named
 // position, matched by name without case (the loader lower-cases the names).
 func buildZonePlaces(ref *Ref, t *reftable.Table) {
@@ -68,7 +81,9 @@ func buildZonePlaces(ref *Ref, t *reftable.Table) {
 		if !ok {
 			continue
 		}
-		ref.ZonePlaces[name] = ZonePlace{Region: uint16(t.Int(r, "Region")), X: t.Float(r, "X"), Y: t.Float(r, "Y"),
-			Z: t.Float(r, "Z"), Angle: angleOfYaw(t.Float(r, "Yaw")), Yaw: t.Float(r, "Yaw")}
+		region := uint16(t.Int(r, "Region"))
+		yaw := placeYaw(region, t.Float(r, "Yaw"))
+		ref.ZonePlaces[name] = ZonePlace{Region: region, X: t.Float(r, "X"), Y: t.Float(r, "Y"),
+			Z: t.Float(r, "Z"), Angle: angleOfYaw(yaw), Yaw: yaw}
 	}
 }

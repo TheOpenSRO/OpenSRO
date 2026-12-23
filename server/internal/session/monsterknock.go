@@ -295,7 +295,7 @@ func landPlayerKnock(hub *world.Hub, e world.Entity, from world.Position, kind u
 		dest = world.Position{X: w.X, Y: w.Y, Z: w.Z}
 	}
 	if gw := instanceOf(hub); gw != nil {
-		if x, z, blocked := gw.DoorStop(e.Pos.X, e.Pos.Z, dest.X, dest.Z); blocked {
+		if x, z, blocked := gw.DoorStop(e.Zone, e.Pos.X, e.Pos.Z, dest.X, dest.Z); blocked {
 			dest.X, dest.Z = x, z
 		}
 	}

@@ -347,6 +347,7 @@ static func _warm_now() -> void:
 	# Both races' skill files (round 691): a Europe cast keys its sound and
 	# effect rows by its id like a China one, so its rows must be read too.
 	# Every part the archive's skilldata.txt names (round 746).
+	parse_skills(SkillDataReader.temple_part(AudioBank._archive("media")), skills)
 	for path in SkillDataReader.all_tables(AudioBank._archive("media")):
 		parse_skills(AudioBank.read_table("media", path), skills)
 	link_spirits(skills, CharacterVisualChange.from_archive(AudioBank._archive("media")))

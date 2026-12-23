@@ -250,8 +250,13 @@ type fgwGate struct {
 	// layer it stands in and where it leads in World. Nil for a hole's gate.
 	in   *gameworld.World
 	dest *gameworld.StartPos
+	// dests are a listed gate's destinations (round 1039, jupiter.go).
+	dests []PortalDest
 	// Ref is the gate's object when it is not the crystal (temple.go).
 	Ref uint32
+	// Object is a fixed gate's own object code (round 1039), its number looked
+	// up at each spawn: the table loads after the gates stand.
+	Object string
 }
 
 // gates is every standing gate, and per session the gates its client holds.
@@ -333,6 +338,9 @@ func (g *fgwGate) record() gameworld.StructureRecord {
 	ref := g.Ref
 	if ref == 0 {
 		ref = gameworld.GateRef()
+	}
+	if g.Object != "" {
+		ref = gameworld.StructureRef(g.Object, gameworld.GateRef())
 	}
 	r := gameworld.StructureRecord{RefObjID: ref, UID: g.UID, Region: g.region,
 		X: float32(g.lx), Y: float32(g.pos.Y), Z: float32(g.lz), Angle: g.angle, B260: 1, State: 0,
@@ -492,6 +500,33 @@ func gateOf(uid uint32) *fgwGate {
 	return gates.byUID[uid]
 }
 
+// encodeGateList is the gate's 0xB045 with several destinations: each kind 1
+// {u16 length, the client's text key} when it is named, else kind 2 as
+// EncodeGateSelect's (READ the client's branch, forgotten_world.md 4).
+func encodeGateList(uid uint32, dests []PortalDest) []byte {
+	b := []byte{npctalk.ResultOK}
+	b = binary.LittleEndian.AppendUint32(b, uid)
+	b = append(b, 1, 0x1c, byte(len(dests)))
+	for _, d := range dests {
+		if d.NameKey != "" {
+			b = append(b, 1)
+			b = binary.LittleEndian.AppendUint16(b, uint16(len(d.NameKey)))
+			b = append(b, d.NameKey...)
+			continue
+		}
+		at := gameworld.StartPos{}
+		if d.At != nil {
+			at = *d.At
+		}
+		b = append(b, 2)
+		b = binary.LittleEndian.AppendUint16(b, at.Region)
+		for _, v := range []float64{at.X, at.Y, at.Z} {
+			b = binary.LittleEndian.AppendUint32(b, uint32(int32(v)))
+		}
+	}
+	return b
+}
+
 // EncodeGateSelect is the gate's 0xB045 (MEASURED): {01, u32 gate, 01 (one
 // interaction), 1c (a teleport), 01 (one destination), 02 (kind 2), u16
 // region, i32 x, i32 y, i32 z} -- the world's start position.
@@ -519,6 +554,10 @@ func gateSelect(sess *gateway.Session, e world.Entity, entity uint32) bool {
 	dx, dy, dz := g.pos.X-e.Pos.X, g.pos.Y-e.Pos.Y, g.pos.Z-e.Pos.Z
 	if math.Sqrt(dx*dx+dy*dy+dz*dz) > gameworld.GateRange {
 		sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeFail(npctalk.CodeTooFar))
+		return true
+	}
+	if len(g.dests) > 0 {
+		sendNPCTalk(sess, npctalk.OpSelectResult, encodeGateList(g.UID, g.dests))
 		return true
 	}
 	if g.dest != nil {
