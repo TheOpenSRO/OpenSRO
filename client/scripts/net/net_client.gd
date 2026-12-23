@@ -364,6 +364,10 @@ signal pk_counters_changed
 ## uid -> cape, PvP state, battle state of each player in view (their spawn
 ## rows 4 / 23 / 25, then 0xB516 and 0x30BF).
 var user_capes := {}
+## Round 1041: the team bytes in an event's match (entity +0x81d): the others'
+## by uid as their records carry them, and this player's own.
+var user_teams := {}
+var own_team := FlagwarNet.TEAM_NONE
 var user_pvp_states := {}
 var user_battle_states := {}
 ## Round 909: uid -> life state (1 alive, 2 dead) of each player in view:
@@ -384,6 +388,12 @@ func cape_of(uid: int) -> int:
 	if own_character_id >= 0 and uid == (own_character_id & 0xffffffff):
 		return own_cape
 	return int(user_capes.get(uid, 0))
+
+## The team of a player in view, or this player's own (0xff none).
+func team_of(uid: int) -> int:
+	if own_character_id >= 0 and uid == (own_character_id & 0xffffffff):
+		return own_team
+	return int(user_teams.get(uid, FlagwarNet.TEAM_NONE))
 
 func pvp_state_of(uid: int) -> int:
 	if own_character_id >= 0 and uid == (own_character_id & 0xffffffff):
@@ -406,6 +416,8 @@ func _reset_free_pvp() -> void:
 
 func _forget_free_pvp_view() -> void:
 	user_capes.clear()
+	user_teams.clear()
+	own_team = FlagwarNet.TEAM_NONE
 	user_pvp_states.clear()
 	user_battle_states.clear()
 	user_lives.clear()
@@ -3046,6 +3058,7 @@ func _user_spawned(rec: UserSpawnNet.Record) -> void:
 		"trade_rank": rec.trade_rank}
 	# Round 898: its cape, PvP state and battle state (rows 4, 23, 25).
 	user_capes[rec.uid] = rec.pvp_cape
+	user_teams[rec.uid] = rec.team
 	user_pvp_states[rec.uid] = rec.pvp_state
 	user_battle_states[rec.uid] = rec.battle_state
 	# Round 909: its life state (a dead body is drawn lying).
@@ -3145,6 +3158,7 @@ func _user_left(uid: int) -> void:
 	stalls.erase(uid)
 	user_jobs.erase(uid)
 	user_capes.erase(uid)
+	user_teams.erase(uid)
 	user_pvp_states.erase(uid)
 	user_battle_states.erase(uid)
 	user_lives.erase(uid)

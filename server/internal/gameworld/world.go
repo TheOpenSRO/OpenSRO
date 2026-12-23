@@ -141,6 +141,7 @@ type World struct {
 	lastNests time.Time
 	zones     map[string]*EventZoneObj
 	watched   []WatchedZone
+	barriers  []*Barrier
 	// hatchLogged: the first hatch pass has been logged.
 	hatchLogged bool
 	// actors is the layer's script (StartActors), nil for none.

@@ -2373,6 +2373,7 @@ func _ready() -> void:
 	# Round 898: the Free PvP cape, the PvP states and the PK counters.
 	_wire_free_pvp()
 	_wire_arena()
+	_wire_flagwar()
 	NetClient.crest_cache.changed.connect(_on_guild_crest_changed)
 	NetClient.guild_grant_result.connect(_on_guild_grant_result)
 	NetClient.guild_points_result.connect(_on_guild_points_result)
@@ -16035,6 +16036,17 @@ func _wire_arena() -> ArenaUi:
 		_hud_panels.arena_ui = _arena_ui
 	return _arena_ui
 
+## Round 1041: Capture the Flag (FlagwarUi).
+var _flagwar_ui: FlagwarUi
+
+func _wire_flagwar() -> FlagwarUi:
+	if _flagwar_ui == null:
+		_flagwar_ui = FlagwarUi.new()
+		_flagwar_ui.name = "FlagwarUi"
+		add_child(_flagwar_ui)
+		_flagwar_ui.setup(self)
+	return _flagwar_ui
+
 ## The end request 0x704B for a talk whose window went silently (ArenaUi).
 func end_npc_talk() -> void:
 	if _talk_server and _npc_talk != null:
@@ -16069,6 +16081,9 @@ func _wire_guild_war() -> void:
 
 ## IsEnemy(Alt) on another player (c:0x9de780, JobPvpNet.is_enemy).
 func _player_is_enemy(character_id: int, alt: bool) -> bool:
+	# Round 1041: with a team of one's own it decides alone (the first rule).
+	if NetClient.own_team != FlagwarNet.TEAM_NONE:
+		return FlagwarNet.opposed(NetClient.own_team, NetClient.team_of(character_id & 0xffffffff))
 	return JobPvpNet.is_enemy(_own_job_state(), _their_job_state(character_id), alt,
 		_wears_job_suit(_own_id()) and _wears_job_suit(character_id), _in_hostile_guild(character_id),
 		NetClient.own_cape, NetClient.cape_of(character_id & 0xffffffff))
@@ -19313,6 +19328,13 @@ func _move_on_nav_graph(delta: float) -> bool:
 			step.blocked = true
 			if trace:
 				print("NAV %4d: a closed door at local %.1f, %.1f" % [_qa_tick, at.x, at.z])
+	# Round 1041: and so do Capture the Flag's two, which the map itself draws.
+	if _flagwar_ui != null and _flagwar_ui.doors:
+		var locked := _flagwar_ui.door_stop(player.global_position, group.to_global(step.position))
+		if not locked.is_empty():
+			var held: Vector3 = group.to_local(locked["at"])
+			step.position = Vector3(held.x, step.position.y, held.z)
+			step.blocked = true
 	if _has_move_target and ClickWalk.blocked_ends(step.blocked):
 		_end_blocked_click_walk(graph, step)
 	if trace and OS.get_environment("OPENSRO_QA_NAVTRACE") == "2":
@@ -31243,6 +31265,7 @@ func _npc_talk_net() -> NpcTalkNet:
 	NetClient.register_handler(NpcShopDefNet.OP_ACTION_DEF, _on_npc_action_def)
 	_npc_talk.selected.connect(_on_npc_selected)
 	_npc_talk.arena_word_read.connect(func(w: int) -> void: _wire_arena().word = w)
+	_npc_talk.npc_byte_read.connect(func(v: int) -> void: _wire_flagwar().menu = v)
 	# Round 869: a CITeleportGate's reply (the Dimension hole's gate).
 	_npc_talk.is_gate = func(uid: int) -> bool: return _structure_world().is_gate(uid)
 	_npc_talk.gate_selected.connect(_on_gate_selected)
@@ -31276,7 +31299,9 @@ func _on_npc_selected(entity: int, ids: PackedByteArray) -> void:
 	print("NPC select: uid %d '%s' ids %s" % [entity, str(node.get_meta("npc_code", "")), Array(ids)])
 	# Round 1040, OURS: a flag or flagpole of the arena is worked at, and has
 	# nothing to say; its reply opens no talk window.
-	if str(node.get_meta("npc_code", "")).begins_with(ArenaUi.FLAG_OBJECT):
+	# Round 1041: nor do Capture the Flag's key, flag and poles.
+	var object_code := str(node.get_meta("npc_code", ""))
+	if object_code.begins_with(ArenaUi.FLAG_OBJECT) or object_code.begins_with(FlagwarUi.OBJECT):
 		return
 	_talk_server = true
 	_show_talk(node, ids)
@@ -32212,6 +32237,9 @@ func _npc_services(code: String, ids: Variant = null) -> Array:
 	# Round 1040: the arena manager's line, last before the end line (c:0x700440).
 	if id_set.has(NpcTalkNet.ID_ARENA_MANAGER):
 		out.append_array(ArenaUi.services(_wire_arena().word))
+	# Round 1041: Event So-Ok's, for Capture the Flag.
+	if code == FlagwarUi.MANAGER:
+		out.append_array(FlagwarUi.services(_wire_flagwar().menu))
 	# Round 844: the guild storage's line is red below guild level 2.
 	if NetClient.guild_data.level < GuildStorageController.MIN_LEVEL:
 		NpcTalkView.line_colours["guild_storage"] = NpcTalkView.COLOUR_MENU_LOW_LEVEL
@@ -32463,7 +32491,9 @@ func _on_npc_service_selected(key: String) -> void:
 	# Round 869 (lane C1): the instance NPCs' lines 0x3d / 0x3e (RecallFlow).
 	if _recall_flow != null and _recall_flow.handle_service(key):
 		return
-	# Round 1040: the arena manager's lines.
+	# Round 1041: So-Ok's line; round 1040: the arena manager's.
+	if _flagwar_ui != null and _flagwar_ui.handle_service(key):
+		return
 	if _arena_ui != null and _arena_ui.handle_service(key):
 		return
 	# Round 872 (OURS): an action line of an NPC of OpenSRO's own (the Test

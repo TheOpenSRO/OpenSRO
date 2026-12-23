@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.798** and changes on `dev`, updated 2026-12-22.
+Client **v0.1.799** and changes on `dev`, updated 2026-12-23.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -19,7 +19,7 @@ Client **v0.1.798** and changes on `dev`, updated 2026-12-22.
 | [Social](#social) | 22 | 1 |  |  | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 4 | 2 |  | 4 | 10 |
+| [Events / special](#events--special) | 5 | 2 |  | 3 | 10 |
 | [UI / HUD](#ui--hud) | 19 | 3 |  | 1 | 23 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
@@ -28,12 +28,12 @@ Client **v0.1.798** and changes on `dev`, updated 2026-12-22.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 237 | 19 | 1 | 10 | 267 |
+| **All** | 238 | 19 | 1 | 9 | 267 |
 
 ## Biggest gaps
 
 - Consignment trading is missing. Players can trade directly or use stalls.
-- Fortress War, the Capture the Flag event and Survival Arena are unavailable.
+- Fortress War and Survival Arena are unavailable.
 - Forgotten World supports instances. The Job Temple, Pharaoh's Tomb and the Jupiter Temple are open.
 - The Game tab in Options is visible but its controls are inactive.
 
@@ -291,7 +291,7 @@ Explore Forgotten World and check which events are still missing.
 | Feature | Status | Notes |
 |---|---|---|
 | Fortress war | ❌ Not yet | Fortress battles are unavailable. |
-| Capture the flag | ❌ Not yet | Not yet |
+| Capture the flag | ✅ Supported | Sign up with Event So-Ok from level 20, at 8:00, 20:00 and 22:00 server time. Win the key, open your door and plant the flag on your own pole. |
 | Battle arena | ✅ Supported | Sign up with the Arena Manager from level 20, alone, as a party, a guild or in a job suit. Fight for points or flags and trade the coins in Hotan. |
 | Survival arena | ❌ Not yet | Not yet |
 | Jupiter temple | 🟡 Partial | Enter at level 110 through the gate in Eastern Europe, three times a day for each version, without a job suit. Choose the Hall of Worship or the Zealots Hideout, alone or in a party. Its quests and one shop are missing. |

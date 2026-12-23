@@ -285,7 +285,7 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 		Run:           float32(buffBooks.RunSpeed(e.CharacterID)),
 		Param140:      pcParam140,
 		Name:          e.Name,
-		Team:          pcspawn.TeamNone,
+		Team:          eventTeam(e.CharacterID), // round 1041 (capflag.go)
 	}
 	if r.Life == 0 {
 		r.Life = byte(world.LifeAlive)

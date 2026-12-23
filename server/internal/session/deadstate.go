@@ -590,6 +590,11 @@ func ReviveHandler(chars character.Store, hub *world.Hub, deps RegenDeps) gatewa
 		if arenaMatchOf(e.CharacterID) != nil {
 			return nil
 		}
+		// Round 1041: Capture the Flag does so half a minute after the wish.
+		if m := ctfMatchOf(e.CharacterID); m != nil {
+			m.askRevive(e.CharacterID)
+			return nil
+		}
 		var (
 			c     *character.Character
 			mpNow int

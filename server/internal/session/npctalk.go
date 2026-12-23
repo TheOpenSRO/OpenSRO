@@ -223,8 +223,9 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 		sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeFail(code))
 		return
 	}
-	// Round 1040: a flagpole or a flag of the arena is worked at, not talked to.
-	if arenaTouch(context.Background(), hub, e, entity) {
+	// Round 1040: a flagpole or a flag of the arena is worked at, not talked to;
+	// round 1041: Capture the Flag's, and its key, too.
+	if eventTouch(context.Background(), hub, e, entity) {
 		sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeSelectNPC(npctalk.SelectNPC{Entity: entity}))
 		return
 	}
@@ -239,7 +240,7 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 	// An NPC of OpenSRO's own (round 783): its store lines and tabs first,
 	// so the talk window the reply opens has them (OpNpcShopDef, OURS).
 	sendNPCShopDef(sess, entity)
-	sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeSelectNPC(npctalk.SelectNPC{Entity: entity, IDs: ids, ArenaWord: arenaMenuWord(e.CharacterID)}))
+	sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeSelectNPC(npctalk.SelectNPC{Entity: entity, IDs: ids, NPCByte: ctfMenu(pl.npc.Code, e.CharacterID), ArenaWord: arenaMenuWord(e.CharacterID)}))
 	// Round 1039: an instance's triggers hear the click (SELECT_NPC).
 	if in := instanceOf(hub); in != nil && !in.Open() {
 		in.Fire(trigger.Event{Kind: trigger.EventSelectNPC, User: e.CharacterID, UserLevel: e.Level, NPC: pl.npc.Code})

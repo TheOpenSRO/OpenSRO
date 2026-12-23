@@ -170,20 +170,27 @@ func (r *arenaRun) run(ctx context.Context) {
 }
 
 // arenaSend sends news to a character, wherever it is.
-func arenaSend(id int64, data []byte) {
+func arenaSend(id int64, data []byte) { eventSend(id, &proto.Packet{Opcode: arena.OpNews, Data: data}) }
+
+func (r *arenaRun) sendAll(data []byte) {
+	eventSendAll(&proto.Packet{Opcode: arena.OpNews, Data: data})
+}
+
+// eventSend sends an event's news to a character, wherever it is.
+func eventSend(id int64, pkt *proto.Packet) {
 	if hub := hubOfChar(openHub(nil), id); hub != nil {
 		if e, ok := hub.EntityByCharacterID(id); ok && e.Session != nil {
-			_ = e.Session.Send(&proto.Packet{Opcode: arena.OpNews, Data: data})
+			_ = e.Session.Send(pkt)
 		}
 	}
 }
 
-func (r *arenaRun) sendAll(data []byte) {
+// eventSendAll sends it to everyone in every world.
+func eventSendAll(pkt *proto.Packet) {
 	m := GameWorlds()
 	if m == nil {
 		return
 	}
-	pkt := &proto.Packet{Opcode: arena.OpNews, Data: data}
 	told := map[*world.Hub]bool{} // the list holds the open world too, and its layers share a hub
 	for _, w := range append([]*gameworld.World{m.OpenWorld()}, m.List()...) {
 		if w == nil || w.Hub == nil || told[w.Hub] {
@@ -249,7 +256,7 @@ func ArenaHandler(hub *world.Hub) gateway.Handler {
 		}
 		// OURS: the request is only taken in front of the manager, whom the
 		// original's client has to have open to send it.
-		if !arenaAtManager(sess, e) {
+		if !talksTo(sess, e, arenaManagerCode) {
 			return answer(arena.NewsRefused(arena.RefusePlace))
 		}
 		var code arena.Refusal
@@ -271,13 +278,14 @@ func ArenaHandler(hub *world.Hub) gateway.Handler {
 	}
 }
 
-func arenaAtManager(sess *gateway.Session, e world.Entity) bool {
+// talksTo reports a session that has the NPC of a codename open and in reach.
+func talksTo(sess *gateway.Session, e world.Entity, npc string) bool {
 	st := npcInteractionOf(sess.ID())
 	npcInteractions.mu.Lock()
 	entity := st.entity
 	npcInteractions.mu.Unlock()
 	pl, code := npcTarget(e, entity)
-	return code == 0 && pl.npc != nil && pl.npc.Code == arenaManagerCode
+	return code == 0 && pl.npc != nil && pl.npc.Code == npc
 }
 
 // arenaFit is the entry test of one character (READ s:0x669480, s:0x668080):
@@ -549,16 +557,6 @@ func arenaMatchIn(hub *world.Hub) *arenaMatch {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.matches[w]
-}
-
-// arenaAttack is the attack rule in a match: ok false outside one, else 0
-// against the other team and a refusal for one's own.
-func arenaAttack(attacker, target int64) (code uint16, ok bool) {
-	m := arenaMatchOf(attacker)
-	if m == nil || m != arenaMatchOf(target) {
-		return 0, false
-	}
-	return m.attackCode(attacker, target), true
 }
 
 var errArenaNoWorld = errors.New("the data has no world of this size")

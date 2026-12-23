@@ -441,6 +441,9 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 					order.Dest.Y = wy
 				}
 				order.Wall = true
+				if m := ctfMatchOf(e.CharacterID); m != nil { // round 1041
+					m.lockedDoor(e.CharacterID)
+				}
 			}
 		}
 		traceMove("move: leg", "character_id", e.CharacterID, "from_x", e.Pos.X, "from_y", fromY, "from_z", e.Pos.Z,

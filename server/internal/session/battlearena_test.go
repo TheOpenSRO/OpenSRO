@@ -204,18 +204,21 @@ func TestArenaScoreMatch(t *testing.T) {
 		}
 	}
 	red, mate, blue := a.id(s[0][0]), a.id(s[0][1]), a.id(s[1][0])
-	if c, in := arenaAttack(red, blue); !in || c != jobs.ErrNoBattleField {
+	if c, in := eventAttack(red, blue); !in || c != jobs.ErrNoBattleField {
 		t.Errorf("a blow at the gates: %#x %v", c, in)
 	}
 	a.to("09:40:28")
 	a.news(s[0][0], 8, 0)
-	if c, _ := arenaAttack(red, blue); c != 0 {
+	if c, _ := eventAttack(red, blue); c != 0 {
 		t.Errorf("an enemy: %#x", c)
 	}
-	if c, _ := arenaAttack(red, mate); c != jobs.ErrPartyMember {
+	if c, _ := eventAttack(red, mate); c != jobs.ErrPartyMember {
 		t.Errorf("a team mate: %#x", c)
 	}
-	if _, in := arenaAttack(red, a.id("Edda")); in {
+	if eventTeam(red) != 0 || eventTeam(blue) != 1 || eventTeam(a.id("Edda")) != 0xff {
+		t.Error("teams in the spawn records", eventTeam(red), eventTeam(blue))
+	}
+	if _, in := eventAttack(red, a.id("Edda")); in {
 		t.Error("someone outside")
 	}
 	// Two monsters stand; one killed is worth three, and comes again.
@@ -311,7 +314,7 @@ func TestArenaFlagMatch(t *testing.T) {
 	}
 	a.news(s[0][1], 0xff, 0x80)
 	a.news(s[1][0], 0xff, 0x81)
-	if c, _ := arenaAttack(red, blue); c == 0 {
+	if c, _ := eventAttack(red, blue); c == 0 {
 		t.Error("a carrier strikes")
 	}
 	if !arenaBusy(red) || arenaBusy(blue) {

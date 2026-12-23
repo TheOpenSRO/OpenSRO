@@ -7516,6 +7516,10 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
       walking COS's record in a dungeon carries i32 coordinates; the client took a `*_COS` row that does not begin
       with `COS_` for an NPC; a speaker is named by its text key. OPEN: the portrait of a follower is an empty box
       (its row names no icon).
+- [x] Capture the Flag (round 1041), the event of its own: sign-up with Event So-Ok, pairing by level, the keys, the
+      doors, the flag, the prize (docs/protocol/capture_the_flag.md). The hours are ours, the schedule table has
+      none. The team byte of a player's record is sent and read now, for the arena too. OPEN: the team marks'
+      own models, a full bag, the window that counts down to the camp.
 - [x] The battle arena (round 1040): sign-up at the managers, pairing by level, score and flag matches, rewards,
       the exchanger's coin prices (docs/protocol/battle_arena.md). An item with a coin price could be bought for
       its gold alone before. OPEN: Occupy, the safe zone's edge, the party refusals 0x2c28 and 0x2c29, the clock's
@@ -11611,8 +11615,8 @@ No client or world-drawing change, so no perf gate and no Godot gates.
 
 - The reads cover this process's players only, as the rest of the reads (a cluster's other hosts
   list their own).
-- Event kinds for a battle arena, capture the flag or a survival arena come with the modes, when
-  they are built.
+- Event kinds for a battle arena, capture the flag or a survival arena are not in the feed. The first two
+  modes run since rounds 1040 and 1041.
 - Status effects (poison, stun and the other abnormal states) are not in `buffs`; a later round can
   add them from `statuseffect` if a tool needs them.
 

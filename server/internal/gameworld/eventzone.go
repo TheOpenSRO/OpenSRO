@@ -61,6 +61,23 @@ type DoorBlock struct {
 	Segs [][4]float64
 }
 
+// Barrier is a door without an object of its own: the map draws it and an
+// event's rules open it (round 1041, Capture the Flag).
+type Barrier struct {
+	block DoorBlock
+	open  atomic.Bool
+}
+
+// Open lets everybody through from now on.
+func (b *Barrier) Open() { b.open.Store(true) }
+
+// AddBarrier closes b in the layer. Called before anyone is in.
+func (w *World) AddBarrier(b DoorBlock) *Barrier {
+	out := &Barrier{block: b}
+	w.barriers = append(w.barriers, out)
+	return out
+}
+
 // EventZoneObj is a layer's CGObjEventZone (game_worlds.md 8): one event
 // zone its triggers name, with its state and the structure that shows it.
 type EventZoneObj struct {
@@ -202,6 +219,19 @@ const doorNudge = 0.2
 // 869's OURS block, now at the frame point, not the region-local one).
 func (w *World) DoorStop(zone string, x0, z0, x1, z1 float64) (sx, sz float64, blocked bool) {
 	best := math.Inf(1)
+	try := func(b *DoorBlock) {
+		if b.Zone != "" && zone != b.Zone {
+			return
+		}
+		if len(b.Segs) == 0 && segmentDisc(x0, z0, x1, z1, b.X, b.Z, DoorBlockRadius) && best > 0 {
+			best = 0
+		}
+		for _, sg := range b.Segs {
+			if t, ok := segmentCross(x0, z0, x1, z1, sg); ok && t < best {
+				best = t
+			}
+		}
+	}
 	for _, z := range w.zones {
 		if z.Place == nil || !z.Closed() {
 			continue
@@ -210,19 +240,11 @@ func (w *World) DoorStop(zone string, x0, z0, x1, z1 float64) (sx, sz float64, b
 		if b == nil {
 			b = &DoorBlock{X: z.Place.X, Z: z.Place.Z}
 		}
-		if b.Zone != "" && zone != b.Zone {
-			continue
-		}
-		if len(b.Segs) == 0 {
-			if segmentDisc(x0, z0, x1, z1, b.X, b.Z, DoorBlockRadius) && best > 0 {
-				best = 0
-			}
-			continue
-		}
-		for _, sg := range b.Segs {
-			if t, ok := segmentCross(x0, z0, x1, z1, sg); ok && t < best {
-				best = t
-			}
+		try(b)
+	}
+	for _, b := range w.barriers {
+		if !b.open.Load() {
+			try(&b.block)
 		}
 	}
 	if math.IsInf(best, 1) {

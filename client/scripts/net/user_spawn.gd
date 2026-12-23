@@ -41,6 +41,7 @@ class Record:
 	## +0x824), row 23 the PvP state (0 neutral, 1 assaulter, 2 murderer) and
 	## row 25 the battle state (0 / 1).
 	var pvp_cape := 0
+	var team := 0xFF
 	var pvp_state := 0
 	var battle_state := 0
 	## [{"id": RefItemID, "plus": int}] in wire order: equip slots 0..8,
@@ -282,7 +283,7 @@ static func read_record(r: NpcSpawnNet.Reader, types: Types) -> Record:
 		rec.stall_name = r.bytes(r.u16()).get_string_from_utf8()
 		rec.stall_decoration = r.u32()
 	r.u8() # timer byte
-	r.u8() # team byte
+	rec.team = r.u8() # its team in an event's match, 0xff none (round 1041)
 	if r.error != "":
 		return null
 	return rec
