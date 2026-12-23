@@ -44,6 +44,7 @@ type arenaBot struct {
 	over     bool
 	carrying bool
 	quiet    bool
+	group    []npcspawn.GroupFrame
 }
 
 func (a *arenaBot) say(f string, v ...any) {
@@ -65,6 +66,21 @@ func (a *arenaBot) tap(p *proto.Packet) {
 	case npcspawn.OpSingleSpawn:
 		if r, _, err := npcspawn.DecodeRecord(p.Data); err == nil {
 			a.pole(r)
+		}
+	case npcspawn.OpGroupBegin, npcspawn.OpGroupData, npcspawn.OpGroupEnd:
+		if p.Opcode == npcspawn.OpGroupBegin {
+			a.group = nil
+		}
+		a.group = append(a.group, npcspawn.GroupFrame{Opcode: p.Opcode, Data: append([]byte(nil), p.Data...)})
+		if p.Opcode == npcspawn.OpGroupEnd {
+			if _, records, gone, err := npcspawn.DecodeGroup(a.group); err == nil {
+				for _, r := range records {
+					a.pole(r)
+				}
+				for _, uid := range gone {
+					delete(a.poles, uid)
+				}
+			}
 		}
 	case npcspawn.OpSingleDespawn:
 		if len(p.Data) >= 4 {
@@ -104,6 +120,12 @@ func (a *arenaBot) spot(region uint16, x, y, z float64) (float32, float32, float
 		return float32(wx), float32(wy), float32(wz), true
 	}
 	rx, ry := worldmap.RegionXY(int(region))
+	// The arena spreads over its neighbour regions, all in the frame of the
+	// region a match arrives in.
+	if ox, oy, ok := worldmap.FrameFor(a.b.zone); ok {
+		wx, wz := worldmap.ToWorld(rx, ry, x, z, ox, oy)
+		return float32(wx), float32(y), float32(wz), true
+	}
 	wx, wz, ok := zoneWorld(a.b.zone, rx, ry, x, z)
 	return float32(wx), float32(y), float32(wz), ok
 }
@@ -161,16 +183,16 @@ func (a *arenaBot) toPole(want func(arenaPole) bool) bool {
 	if math.IsInf(d, 1) {
 		// None in sight: walk to where the small flag arena has them.
 		for ref, at := range map[uint32][2]float32{refPoleWhite + 1: {113, -968}, refPoleBlue: {-158, -522}, refPoleRed: {392, -521}} {
-			if want(arenaPole{ref: ref}) && math.Hypot(float64(at[0]-a.b.x), float64(at[1]-a.b.z)) > 5 {
-				a.b.moveTo(at[0]+4, a.b.y, at[1])
-				a.b.x, a.b.z = at[0]+4, at[1]
+			if want(arenaPole{ref: ref}) && math.Hypot(float64(at[0]-a.b.x), float64(at[1]-a.b.z)) > 7 {
+				a.b.moveTo(at[0], a.b.y, at[1]-6)
+				a.b.x, a.b.z = at[0], at[1]-6
 			}
 		}
 		return false
 	}
 	x, y, z, _ := a.spot(best.region, best.x, best.y, best.z)
-	a.b.moveTo(x+4, y, z)
-	a.b.x, a.b.y, a.b.z = x+4, y, z
+	a.b.moveTo(x, y, z-6)
+	a.b.x, a.b.y, a.b.z = x, y, z-6
 	time.Sleep(700 * time.Millisecond)
 	a.b.send(npctalk.OpSelect, npctalk.EncodeEntity(best.uid))
 	a.say("touches pole %d (%#x)", best.ref, best.uid)
@@ -193,7 +215,10 @@ func (a *arenaBot) play(goal byte) {
 			killed += a.sweep(met)
 			time.Sleep(time.Second)
 		case !carrying:
-			if !a.toPole(func(p arenaPole) bool { return p.ref == refPoleWhite+1 }) {
+			// A white pole's flag, or else one that stands on a team's pole;
+			// the own team's refuses in silence.
+			full := []uint32{refPoleWhite + 1, refPoleWhite + 1, refPoleBlue + 1, refPoleRed + 1}[rand.Intn(4)]
+			if !a.toPole(func(p arenaPole) bool { return p.ref == full }) {
 				time.Sleep(time.Second)
 			}
 		default:
