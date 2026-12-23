@@ -141,6 +141,19 @@ static func clear() -> void:
 static func _colour(s: Dictionary) -> Color:
 	return pulse((_clock - float(s["t0"])) * 1000.0, s["c1"], s["c2"], float(s["ms"]))
 
+## The node CharacterLight levels: `host`, or the one above it that has a
+## level; null before its first visit. Round 1044: CharacterLight leaves a
+## pulse's copies alone, so the copy follows the body's dungeon light here --
+## before, it kept the light of the spot where the pulse began.
+static func _lit_body(host: Node) -> Node:
+	var skel := SkillEffects.skeleton_of(host as Node3D)
+	var n: Node = skel if skel != null else host
+	while n != null:
+		if n.has_meta(CharacterLight.META_VALUE):
+			return n
+		n = n.get_parent()
+	return null
+
 ## The body's meshes, not an effect's.
 static func _meshes_of(host: Node3D) -> Array:
 	var skel := SkillEffects.skeleton_of(host)
@@ -223,8 +236,13 @@ static func _step(s: Dictionary) -> void:
 				_put_back(mi as MeshInstance3D, gone, host)
 			meshes.erase(id)
 	var c := _colour(s)
+	var body := _lit_body(host)
+	var point: DofReader.Light = body.get_meta(CharacterLight.META_POINT) if body != null and body.has_meta(CharacterLight.META_POINT) else null
 	for id in meshes:
 		var e: Dictionary = meshes[id]
+		if body != null and (not e.has("point") or e["point"] != point):
+			e["point"] = point
+			ObjectLight.light_copy(e["copy"], point)
 		paint(e["copy"], c)
 		var mi := e["mi"] as MeshInstance3D
 		var now := mi.material_override

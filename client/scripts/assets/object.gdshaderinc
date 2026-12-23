@@ -92,7 +92,8 @@ global uniform vec4 srr_obj_tonemap;
 // none at all.
 uniform vec3 object_color = vec3(0.6);
 // BerserkLook's pulse (READ: CObjRendererVS::FUN_00c27180 puts the colour in
-// place of both the material's and the object's): w 1 while it runs.
+// place of both the material's and the object's, and of the material's under
+// the point light, c14: round 1044): w 1 while it runs.
 uniform vec4 object_tint = vec4(0.0);
 // Dungeon actors use the nearest light of their block. A zero w leaves
 // field meshes, the dungeon scenery and the portrait on their usual path.
@@ -107,7 +108,11 @@ vec3 srr_point_light(vec3 pos, vec3 n, vec3 material) {
 	float atten = dot(dungeon_attenuation, vec3(1.0, d, d2));
 	float facing = max(dot(n, delta), 0.0);
 	float scale = d > 0.0 && atten > 0.0 ? facing / (d * atten) : 0.0;
-	return dungeon_ambient + material * dungeon_diffuse * scale;
+	// OURS (round 1044): the original leaves this ambient, c13, untouched by a
+	// pulse, so a berserk body kept its own colours in a dungeon; here it takes
+	// the pulse colour as the rest does.
+	vec3 ambient = object_tint.w > 0.5 ? object_tint.rgb * dungeon_ambient : dungeon_ambient;
+	return ambient + material * dungeon_diffuse * scale;
 }
 varying vec3 srr_od0;
 // oD0 = saturate(object x La + max(0, N.L) x material x Ld) (ObjectLight).
@@ -287,7 +292,7 @@ void vertex() {
 	srr_od0 = srr_obj_od0(MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb,
 		srr_cg_objc >= 0.0 ? vec3(srr_cg_objc) : object_color, object_tint);
 #else
-	srr_od0 = srr_obj_od0(MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb, object_color, object_tint); if (dungeon_point.w > 0.0) { srr_od0 = min(vec3(1.0), srr_od0 + srr_point_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb)); }
+	srr_od0 = srr_obj_od0(MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb, object_color, object_tint); if (dungeon_point.w > 0.0) { srr_od0 = min(vec3(1.0), srr_od0 + srr_point_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, MODEL_NORMAL_MATRIX * NORMAL, object_tint.w > 0.5 ? object_tint.rgb : srr_color(albedo, OUTPUT_IS_SRGB).rgb)); }
 #endif
 #ifdef LIGHTMAP
 	if (lightmap_diffuse >= 0.0) {

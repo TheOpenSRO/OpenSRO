@@ -298,6 +298,16 @@ static func _set_point(sm: ShaderMaterial, point: DofReader.Light) -> void:
 	sm.set_shader_parameter("dungeon_ambient", Vector3(v[6], v[7], v[8]) / 1.67)
 	sm.set_shader_parameter("dungeon_attenuation", Vector3(v[12], v[13], v[14]))
 
+## Round 1044: a pulse's own copy (BodyPulse) under the light its body is
+## nearest to now; null puts the point light out.
+static func light_copy(m: Material, point: DofReader.Light) -> void:
+	if not is_object_material(m):
+		return
+	if point == null:
+		(m as ShaderMaterial).set_shader_parameter("dungeon_point", Vector4.ZERO)
+	else:
+		_set_point(m as ShaderMaterial, point)
+
 ## A new material on `src`'s shader with each of its parameters set again
 ## by name, its priority and its metadata. Not Resource.duplicate(): MEASURED
 ## (round 706 review), a duplicated character material drew its diffuse term
@@ -334,7 +344,7 @@ static func shade(texel: float, material_diffuse: float, object: float, ambient:
 
 ## The vertex colour's line in the generated shaders (PlayerPortrait
 ## replaces it with its own light).
-const OD0_LINE := "srr_od0 = srr_obj_od0(MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb, object_color, object_tint); if (dungeon_point.w > 0.0) { srr_od0 = min(vec3(1.0), srr_od0 + srr_point_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb)); }"
+const OD0_LINE := "srr_od0 = srr_obj_od0(MODEL_NORMAL_MATRIX * NORMAL, srr_color(albedo, OUTPUT_IS_SRGB).rgb, object_color, object_tint); if (dungeon_point.w > 0.0) { srr_od0 = min(vec3(1.0), srr_od0 + srr_point_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, MODEL_NORMAL_MATRIX * NORMAL, object_tint.w > 0.5 ? object_tint.rgb : srr_color(albedo, OUTPUT_IS_SRGB).rgb)); }"
 
 ## The shared GLSL of the generated shaders (the .gdshaderinc carries the
 ## same text; object_light_test.gd holds the two equal). Needs
@@ -353,7 +363,8 @@ global uniform vec4 srr_obj_tonemap;
 // none at all.
 uniform vec3 object_color = vec3(0.6);
 // BerserkLook's pulse (READ: CObjRendererVS::FUN_00c27180 puts the colour in
-// place of both the material's and the object's): w 1 while it runs.
+// place of both the material's and the object's, and of the material's under
+// the point light, c14: round 1044): w 1 while it runs.
 uniform vec4 object_tint = vec4(0.0);
 // Dungeon actors use the nearest light of their block. A zero w leaves
 // field meshes, the dungeon scenery and the portrait on their usual path.
@@ -368,7 +379,11 @@ vec3 srr_point_light(vec3 pos, vec3 n, vec3 material) {
 	float atten = dot(dungeon_attenuation, vec3(1.0, d, d2));
 	float facing = max(dot(n, delta), 0.0);
 	float scale = d > 0.0 && atten > 0.0 ? facing / (d * atten) : 0.0;
-	return dungeon_ambient + material * dungeon_diffuse * scale;
+	// OURS (round 1044): the original leaves this ambient, c13, untouched by a
+	// pulse, so a berserk body kept its own colours in a dungeon; here it takes
+	// the pulse colour as the rest does.
+	vec3 ambient = object_tint.w > 0.5 ? object_tint.rgb * dungeon_ambient : dungeon_ambient;
+	return ambient + material * dungeon_diffuse * scale;
 }
 varying vec3 srr_od0;
 // oD0 = saturate(object x La + max(0, N.L) x material x Ld) (ObjectLight).
