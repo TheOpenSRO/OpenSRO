@@ -418,7 +418,7 @@ func (m *arenaMatch) revive(ctx context.Context, id int64, toGate bool) {
 	at := m.w.Ref.Starts[side]
 	_, zone, bucket, pos, frame, err := instanceArrivalAt(m.w, nil, &at)
 	if err == nil {
-		_, err = warpAcross(ctx, e.Session, deps.Equipment, deps.Chars, m.w.Hub, m.w.Hub, deps.Zerk, zone, bucket, pos, frame, "arena revive")
+		_, err = warpVia(ctx, e.Session, deps.Equipment, deps.Chars, m.w.Hub, deps.Zerk, zone, bucket, pos, frame, "arena revive")
 	}
 	if err != nil {
 		d.Logger.Warn("arena gate not reached", "character_id", id, "err", err)

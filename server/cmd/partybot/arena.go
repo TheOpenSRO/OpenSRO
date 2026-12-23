@@ -159,6 +159,13 @@ func (a *arenaBot) toPole(want func(arenaPole) bool) bool {
 	}
 	a.pmu.Unlock()
 	if math.IsInf(d, 1) {
+		// None in sight: walk to where the small flag arena has them.
+		for ref, at := range map[uint32][2]float32{refPoleWhite + 1: {113, -84}, refPoleBlue: {-158, -530}, refPoleRed: {392, -531}} {
+			if want(arenaPole{ref: ref}) && math.Hypot(float64(at[0]-a.b.x), float64(at[1]-a.b.z)) > 5 {
+				a.b.moveTo(at[0]+4, a.b.y, at[1])
+				a.b.x, a.b.z = at[0]+4, at[1]
+			}
+		}
 		return false
 	}
 	x, y, z, _ := a.spot(best.region, best.x, best.y, best.z)

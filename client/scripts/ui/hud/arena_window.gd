@@ -4,6 +4,9 @@ class_name ArenaWindow
 ## Round 1040: what the battle arena's `.2dt` windows share: the layout built,
 ## its records found by id, texts put on them, and the drag by the title.
 
+## The title bar of msgbox2_window_, whose middle HudWindow's titles stand on.
+const TITLE_HEIGHT := 30.0
+
 var builder: UiBuilder
 var layout: TwoDtBuilder
 var root: Control
@@ -26,6 +29,11 @@ func build_from(b: UiBuilder, file: TwoDtReader.TwoDtFile, path: String = "") ->
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	_show_headings(root)
+	var title := root.get_node_or_null(TwoDtBuilder.TEXT_NODE) as Label
+	if title != null: # the frame's own text stands in its title bar
+		title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		title.offset_bottom = TITLE_HEIGHT
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_box = Rect2(file.rect_in_root(0))
 	size = _box.size
 	_ready_window()
