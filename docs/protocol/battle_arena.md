@@ -1,105 +1,200 @@
 # The battle arena
 
-The last row `docs/SYSTEMS.md` had open. What is recovered here is the system's
-**shape** — its modes, its scoring kinds, its world and its currency — because
-that is what the class family gives up without reading the match logic.
+Two teams, one world of their own, twenty minutes at most. Players sign up with
+the arena manager in a town while a kind's window is open, are paired by level,
+and fight for points or for flags. Rewards are arena coins and skill experience.
 
-Implemented in `server/internal/arena`.
+Round 1040. The code: `server/internal/arena` (rules, schedule, bytes),
+`server/internal/session/battlearena*.go` (sign-up and the match),
+`client/scripts/net/arena_net.gd`, `client/scripts/world/arena_ui.gd` and the
+`client/scripts/ui/hud/arena_*.gd` windows. `s:` is the game server's binary,
+`m:` the shard manager's, `c:` the client's. READ unless a line says otherwise.
 
-## Why this one needed a different lever
+## Kinds and goals
 
-The error-code method that carried the fortress war, guild, party, pets,
-academy and jobs **does not work here**: only five codes match `ARENA`, and two
-of them are raised by the *party* system rather than this one. A system with a
-thin refusal vocabulary is not a system with little structure — it is one whose
-structure lives somewhere else.
-
-For this one it lives in the vtable index. Sixteen classes, and their layout in
-`.rdata` is itself evidence.
-
-## Four modes, each a pair
-
-| mode | match class | entry class |
+| kind | number | who signs up |
 |---|---|---|
-| Random | `CGame_BattleArenaRandom` `0x00b075e8` | `CGame_BattleArenaRandomParticipation` `0x00b075b8` |
-| Party | `CGame_BattleArenaParty` `0x00b07648` | `CGame_BattleArenaPartyParticipation` `0x00b07618` |
-| Guild | `CGame_BattleArenaGuild` `0x00b076a8` | `CGame_BattleArenaGuildParticipation` `0x00b07678` |
-| Job | `CGame_BattleArenaJob` `0x00b07708` | `CGame_BattleArenaJobParticipation` `0x00b076d8` |
+| Random | 0 | one player |
+| Party | 1 | the leader, for a party of five or more (`m:0x66e990`) |
+| Guild | 2 | the master, naming ten to sixteen members |
+| Job | 3 | one player in a job suit |
 
-**The pairing is structural, not read off the names.** Every pair sits `0x30`
-apart in `.rdata` with the entry class first, all eight carry the same 11-slot
-vtable, and the four entry classes override exactly the same slots (5, 7, 8, 9,
-10) against their match counterparts. Four identical pairs laid out
-consecutively is a table, not a coincidence.
+| goal | number | bit | |
+|---|---|---|---|
+| Occupy | 0 | 0x10 | in the code of both sides, opened by no schedule and offered by no window; not built |
+| Score | 1 | 0x20 | points for kills |
+| Flag | 2 | 0x40 | flags on the own poles |
 
-`CGame_BattleArenaSchedule` and `CGameSJ_BattleArenaScheduleParticipation` make
-a fifth pair of the same shape, for the schedule rather than a match.
+The classes match: `CGame_BattleArenaRandom`, `...Party`, `...Guild`, `...Job`,
+each with its `...Participation`, and `CBattleArenaInfoOccupy`, `...Point`,
+`...Flag`.
 
-The base of all of them declares slots 2 and 3 as `__purecall`.
+## Signing up
 
-## Three ways to win
+- Every town's `NPC_BATTLE_ARENA_MANAGER` has interaction 0x21. His select reply
+  0xB045 ends with a u16 (`s:0x669dd0`, `c:0x6f87b0`): the goal bits with the
+  number of the kind on offer in the low nibble, 4 for none; or 0x8000 alone for
+  a character on a list, whose only line is the cancel.
+- One kind is offered at a time, the one whose window opened last. OURS: when that
+  one closes while another is still open, the other is offered again.
+- The kind's line opens a second page with his words for it and Register
+  (`c:0x7020c0`, items 0x3a and 0x3b). Below level 20 the client refuses here.
+  A guild's master then picks the members, everyone picks the goal, and a
+  question confirms it.
+- Tests in order (`s:0x669480`, `s:0x668080`): level 20; the window open; a
+  party's leader or a guild's master; alive, out of a fight, in a town, not
+  trading and without a transport; the job suit on for the job arena and off for
+  the others.
+- The same tests run again when the match is made. Who fails is told and dropped.
+- OURS: the request is only taken with the manager selected.
 
-`CBattleArenaInfo` (`0x00b05898`, ten slots) with three derived classes, laid
-out `0x2c` apart:
+## Pairing
 
-| class | scoring |
+- Random (`m:0x6723b0`): by level, sixteen to a match, the sides drawn
+  a, b, b, a, a, b, b ... from a coin. An odd last player stays out.
+- Party and guild (`m:0x672d40`, `m:0x673730`): by average level, neighbours
+  against each other, an odd last group stays out.
+- Job (`m:0x674120`): hunters and traders against thieves, by level, in equal
+  numbers of 32, 16, 8, 4 or 2.
+- A match needs four players in the two lowest level bands and eight above them.
+- Bands (`m:0x66aa40`), from the average level: 20, 36, 51, 66, 81 and 91 up. The
+  band picks the monsters.
+- Worlds: `_8` for random and party; `_8` or `_16` for guilds, by more than
+  sixteen players; `_8`, `_16` or `_32` for jobs.
+
+## The match
+
+| when | what |
 |---|---|
-| `CBattleArenaInfoOccupy` | holding ground |
-| `CBattleArenaInfoPoint` | accumulated points |
-| `CBattleArenaInfoFlag` | a flag objective |
+| the match's window opens | five-minute news |
+| +240 s | one-minute news |
+| +300 s | the match is made; ten seconds later the players are moved |
+| +15 s | the gate time ends, play begins (`s:0x667660`) |
+| every 10 s | the clock |
+| 25 s before the end | the dead stay down |
+| 15 s before the end | play ends, results and rewards |
+| the end | everyone goes back to where they were |
 
-All three override slots 0, 1 and 4; only **Flag** overrides slot 5, and the
-function there carries its name (`CBattleArenaInfoFlag::FUN_00662c40`). So the
-flag mode has behaviour the other two do not, which is the one asymmetry in the
-family.
+- The dead stand up at their gate after ten seconds with full HP and MP
+  (`s:0x662a20`). Nothing is lost by dying.
+- A player who leaves the game leaves the match. OURS: a match one side has left
+  ends at once, and the others go home fifteen seconds later.
 
-## Its own world
+### Score
 
-`CGameWorld_BattleArena` (`0x00aff6f4`, 55 slots) plus
-`CBattleArenaContextController` (14 slots). **A match runs in a separate game
-world**, the same way a fortress siege does — `CGameWorld_Siege` has 62 slots and
-`CSiegeWorldContextController` 14, the same pairing.
+- A player is 6 points for the team and the killer. A monster is what its row in
+  `_RefGameWorldNPC` says.
+- The board, at most every three seconds: both totals and the five best.
 
-## Arena coins are inventory items
+### Flag
 
-`GObjPC::CheckCurrencyRequirement` (`0x00617360`, 1,515 bytes; named in round 348 from this very
-sentence) checks currency requirements by bit, and
-the arena's branch is:
+- White poles in the middle carry flags. Clicking one takes five seconds and
+  gives the flag; clicking an empty pole of the own colour takes five seconds and
+  sets it there. Flags can be taken from the other side's poles too.
+- A carrier wears `SKILL_BATTLE_ARENA_FLAG_GET_01` and can neither attack nor use
+  a skill. After 60 seconds, or at death, the flag falls to the ground, where
+  anyone picks it up at once.
+- The score: 1000 for each flag standing on the own poles and 1 for a kill.
+- OURS: moving more than five units stops the work at a pole, and a flag whose
+  carrier vanishes returns to the middle.
 
-	if ((flags & 0x400) != 0) {
-	    if (!FindItems(inv, 10, 1))          return 0x184d;
-	    total = sum of `+8` across the matching slots;
-	    if (total < requirement[0x14])       return 0x184d;
-	}
+## Rewards
 
-So **arena coins are ordinary inventory items of kind 10**, counted by summing a
-per-slot quantity rather than read as a scalar on the character. `0x184d` is
-`UIIT_MGS_ARENA_NOT_ENOUGH_COIN`.
+| | win | draw or loss |
+|---|---|---|
+| Random, party | 5 coins | 1 coin |
+| Guild, job | 7 coins | 2 coins |
 
-The branch immediately before it does the same for **kind 9** under bit `0x200`,
-refusing with `0x184a`. The two are adjacent bits and adjacent kinds, which is
-how they were told apart, and `server/internal/arena` has a test that fails if
-that adjacency stops holding — because it is the only thing separating them.
+(`s:0x669070`.) The coin is `ITEM_ETC_ARENA_COIN`. The skill experience is the
+level's unit from the level table times the world's `REWARD_WIN`, `REWARD_LOSE`
+or `REWARD_DRAW`. With a full bag the coins are lost and the player is told.
 
-**The required amounts are not recovered**: `requirement[0x12]` and
-`requirement[0x14]` are fields of a record this project has not mapped.
+`NPC_BATTLE_ARENA_EXCHANGER`, beside the manager in Hotan, sells for gold and
+coins together: `CheckCurrencyRequirement` (`s:0x617360`) asks the gold first and
+then, under price bit 0x400, the coins in the bag, refusing with 0x184d
+(`UIIT_MGS_ARENA_NOT_ENOUGH_COIN`). The tooltip writes the coins last
+(`c:0x679581`), the purchase box in a row of their own (`c:0x7c1a80` kind 10). The
+gold is itemdata's, as in every store here (WORLD_ISSUES, "Shop prices").
 
-## A rule that lives in another system
+## Bytes
 
-`UIIT_MGS_ARENA_ERR_CANT_PARTY_WITH_OPPONENT_*` (`0x2c28`) is raised by
-`CParty::CheckCanCreateForMatch`, not by anything in this family: **you cannot
-form a party with someone you are matched against**. Like the job-suit/party
-exclusion in `docs/protocol/jobs.md`, it is a cross-system rule that a
-reimplementation building the two separately would miss.
+Client to server, 0x74D3:
 
-## Not recovered
+	01 {u8 kind} {u8 goal} [guild: {u32 character}...]   sign up
+	02                                                   take the name back
 
-- **The match logic.** Every slot in the mode classes is unnamed, and nothing
-  here says how a match starts, scores or ends.
-- **The entry cost**, beyond it being paid in kind-10 items.
-- **Team sizes, durations, or the schedule.** `CGame_BattleArenaSchedule` exists
-  and has not been read.
-- **What `CBattleArenaInfoOccupy` and `…Point` actually count.**
+Server to client, 0x34D2. Strings are u16 length and bytes; scores are u32.
 
-This row is PARTIAL on a narrower basis than the others: the structure is
-grounded and essentially none of the behaviour is.
+| bytes | meaning |
+|---|---|
+| `02 kind goals16` | sign-up open, a banner and lines |
+| `0f kind goals16` | still open |
+| `03 kind goals16` | closed |
+| `0d` / `0e kind goals16` | five minutes, one minute |
+| `04 kind goal` | the match starts, the windows are made |
+| `08 left_ms` | play begins |
+| `09 kind outcome coins skill_exp` | 1 won, 2 lost, 3 drawn |
+| `05 kind` | the match is over |
+| `ff 00 action kind` | the request went through |
+| `ff 02..0d` | it did not; `ArenaNet.LINE_KEYS` has the texts |
+| `ff 0e`, `ff 0f` | party or guild too small. The original's client has no case for either; ours shows the text it holds (OURS) |
+| `ff 40 points` | own points, a line and a number over the head |
+| `ff 41 a b n {team name points}` | the board |
+| `ff 80 name`, `ff 81` | a flag taken by the own side, by the other |
+| `ff 82` | the five-second bar |
+| `ff 83` | the flag fell |
+| `ff 84 team name` | a flag set |
+| `ff 85`, `ff 86` | someone else is at this flag, at this pole |
+| `ff 87` | not in a safe zone |
+| `ff 88 a b` | the flag match's score |
+| `ff 89` | already carrying one |
+| `ff f0 total_ms elapsed_ms kind goal` | the clock |
+| `ff f1` | standing up in ten seconds |
+| `ff f2` | the bag is full |
+
+## The windows
+
+| window | file | place |
+|---|---|---|
+| members (0xa0) | `arena_guilduser_select.2dt` | the middle |
+| rules (0xa2) | `arena_rule_select.2dt` | the middle |
+| score (200) | `arena_game_score.2dt` | (width - 262, 258), `c:0x584ef0` |
+| ranking (0xa3) | `arena_game_rank.2dt` | (width - 262, 288), `c:0x582d20`; not in a flag match |
+| result (0xb5) | `arena_game_result.2dt` | the middle, `c:0x5834c0` |
+| clock | `iftimerwnd.txt` | ginterface's `GDR_TIMER_WND` |
+
+Team 0 is red and wears a tiger, team 1 is blue and wears a dragon. The blue total
+stands on the left, the red one on the right. The archive's picture names have the
+colours the wrong way round: `gil_red_dregon.ddj` is the blue dragon,
+`gil_blue_tiger.ddj` the red tiger. A total on the left ends where its record
+starts (`c:0x55c500`).
+
+The clock's digits turn red for the last minute, and `countdown.wav` sounds at each
+tenth second of it.
+
+## Data
+
+Not in the repository. Both files go in `-gameworld-dir`; without them, or with
+`-battle-arena off`, the arena stays closed and the server runs on.
+
+- `arenaschedule.csv`: `Name,DateStart,DateEnd,Interval,DayOfWeek,Hour,Minute,
+  Second,Duration`, the schedule table's rows whose names start with
+  `SCHEDULE_DEF_BATTLE_ARENA`. `..._PARTICIPATION` rows are the sign-up windows,
+  the plain ones the matches, `..._MATCH_POINT` and `..._MATCH_FLAG` when each goal
+  is on. Times are the server's own clock.
+- `_RefGameWorldNPC.csv`: what stands in each arena world. For a monster the
+  parameters are the band, points, count, seconds until it returns and rank; the
+  poles and their colours come from it too.
+- `mall.csv` (`-mall-csv`, `export-refdata -mode mall`): its `npccoin` rows are the
+  exchanger's coin prices. An older file sells his goods for gold alone.
+- The worlds themselves, their gates (`GATE_ARENA_..._A_GATE`, `..._B_GATE`) and
+  their settings are rows of files the server already reads.
+
+## Open
+
+- Occupy: how ground is held and counted.
+- The safe zone's edge. The refusal is there, the test for it is not.
+- `UIIT_MGS_ARENA_ERR_CANT_PARTY_WITH_OPPONENT_IN_BATTLE_ARENA` (0x2c28) and its
+  neighbour: the party system's refusals for players in a match.
+- How the original moves the clock on a screen wider than 1024. Ours keeps its
+  distance from the middle.

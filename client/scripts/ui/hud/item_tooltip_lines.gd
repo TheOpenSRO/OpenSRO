@@ -418,6 +418,12 @@ static func _price(lines: Array, ctx: Dictionary, t: Callable) -> void:
 	var honor: int = int(ctx.get("honor_price", 0))
 	if honor > 0:
 		_add(lines, "%s : %d%s" % [t.call("UIIT_STT_TC_HONOR_POINT", "Honor Point"), honor, t.call("UIIT_STT_SILKMALL_P_POINT", "P")], WHITE)
+	# Round 1040: a good of the arena's exchanger, its coins last (c:0x6784a0's
+	# 0x679581: "%s : %I64d%s" of SN_ITEM_ETC_ARENA_COIN, the package's cost
+	# +0x58 and UIIT_STT_UNIT, white).
+	var coins: int = int(ctx.get("coin_price", 0))
+	if coins > 0:
+		_add(lines, "%s : %d%s" % [t.call("SN_ITEM_ETC_ARENA_COIN", "Arena Coin"), coins, t.call("UIIT_STT_UNIT", "Unit")], WHITE)
 
 ## Items outside the four equipment builders (consumables, alchemy, quest
 ## items...): their builders (other branches of 0x6860a0) are not read, so

@@ -354,3 +354,47 @@ func TestArenaFlagMatch(t *testing.T) {
 		t.Errorf("result %x", b)
 	}
 }
+
+// One side gone (their games closed): the match ends at once, the others have
+// their result and are home fifteen seconds later, not at the schedule's end.
+func TestArenaEndsWhenASideLeaves(t *testing.T) {
+	a := newArenaRig(t, "Aria", "Bran", "Cora", "Dain")
+	a.to("09:30:01")
+	a.join(arena.GoalScore, "Aria", "Bran", "Cora", "Dain")
+	a.to("09:40:30")
+	m := arenaMatchOf(a.id("Aria"))
+	if m == nil {
+		t.Fatal("no match")
+	}
+	s := a.sides(m)
+	for _, n := range s[1] {
+		a.players[n].conn.Close()
+	}
+	for i := 0; i < 300; i++ {
+		if _, b := m.w.Hub.EntityByCharacterID(a.id(s[1][0])); !b {
+			if _, b := m.w.Hub.EntityByCharacterID(a.id(s[1][1])); !b {
+				break
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	a.to("09:40:31")
+	if b := a.news(s[0][0], 9, 0); b[0] != 9 {
+		t.Fatalf("result %x", b)
+	}
+	a.to("09:40:44")
+	if m.w.Closed() {
+		t.Error("home before the results could be read")
+	}
+	a.to("09:40:47")
+	a.news(s[0][0], 5, 0)
+	if arenaMatchOf(a.id(s[0][0])) != nil {
+		t.Error("the others are still in the match")
+	}
+	for i := 0; i < 200 && !m.w.Closed(); i++ {
+		time.Sleep(10 * time.Millisecond) // the layer closes on its own time
+	}
+	if !m.w.Closed() {
+		t.Error("the arena stays open until the schedule's end")
+	}
+}

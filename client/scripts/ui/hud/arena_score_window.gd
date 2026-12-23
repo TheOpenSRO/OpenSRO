@@ -3,10 +3,10 @@ class_name ArenaScoreWindow
 
 ## Round 1040: the match's score (CNIFBattleArenaScoreWnd, window 200,
 ## `res_ui\arena_game_score.2dt`; READ c:0x585040, c:0x584f30, c:0x584ef0): at
-## (screen width - 262, 258): the first team's number and its red dragon, the
-## colon, the blue tiger and the second team's. As in the original the first
-## total stands on the right, by the tiger, and the second by the dragon; see
-## docs/protocol/battle_arena.md on which team is which.
+## (screen width - 262, 258): the second total and the blue team's dragon, the
+## colon, the red team's tiger and the first total. The pictures' names have the
+## colours the wrong way round: gil_red_dregon.ddj is a blue dragon and
+## gil_blue_tiger.ddj a red tiger.
 
 const FILE := "res_ui\\arena_game_score.2dt"
 const PLACE := Vector2(262, 258)

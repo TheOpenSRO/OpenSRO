@@ -536,3 +536,34 @@ func TestMemStoreChest(t *testing.T) {
 		t.Fatalf("three days' purchases %+v", rows)
 	}
 }
+
+// Round 1040: a store good's price in arena coins: only an NPC's store, with
+// or without gold beside it, and back through the CSV.
+func TestCoinPrices(t *testing.T) {
+	pk := func(id int64, cost map[uint32]int64) *Package {
+		p := &Package{Cost: cost, Scraps: []Scrap{{Item: Item{ID: id}}}}
+		for d := range cost {
+			p.Mask |= d
+		}
+		return p
+	}
+	pks := map[string]*Package{"RING": pk(1, map[uint32]int64{1024: 92}), "MIXED": pk(2, map[uint32]int64{1024: 5, 1: 10}),
+		"GOLD": pk(3, map[uint32]int64{1: 10}), "ELSEWHERE": pk(4, map[uint32]int64{1024: 7})}
+	got := buildNPCCoinPrices(pks, map[string]bool{"RING": true, "MIXED": true, "GOLD": true})
+	if len(got) != 2 || got[1] != 92 || got[2] != 5 {
+		t.Fatalf("coin prices %v, want item 1 at 92 and 2 at 5", got)
+	}
+	c := testCatalogue()
+	c.NPCCoin = got
+	var buf bytes.Buffer
+	if err := WriteCSV(&buf, c); err != nil {
+		t.Fatal(err)
+	}
+	back, err := ReadCSV(strings.NewReader(buf.String()))
+	if err != nil || back.CoinPrice(1) != 92 || back.CoinPrice(3) != 0 {
+		t.Fatalf("read back: %v, %v", back, err)
+	}
+	if (*Catalogue)(nil).CoinPrice(1) != 0 {
+		t.Fatal("no catalogue, but a price")
+	}
+}

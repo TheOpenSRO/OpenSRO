@@ -48,6 +48,7 @@ type arenaMatch struct {
 	called   time.Time
 	started  time.Time
 	until    time.Time
+	over     time.Time
 	noRevive bool
 	board    arena.Board
 	newBoard bool
@@ -155,6 +156,18 @@ func (m *arenaMatch) tick(ctx context.Context, now time.Time) {
 		}
 	case arenaPlays:
 		m.play(ctx, now)
+	case arenaOver:
+		// A match that ended before its time (OURS: one side gone) sends the
+		// others home as long after its results as any match does.
+		m.mu.Lock()
+		if m.over.IsZero() {
+			m.over = now
+		}
+		over := m.over
+		m.mu.Unlock()
+		if now.Sub(over) >= arena.EndBefore {
+			m.home(ctx)
+		}
 	}
 	if phase != arenaCalled && m.w.Closed() {
 		m.forget()

@@ -140,6 +140,9 @@ func _test_windows() -> void:
 	sc.set_scores(12, 345)
 	_check(sc.position == Vector2(1018, 258) and ArenaWindow.number_of(sc.at([9, 14])) == 12
 		and ArenaWindow.number_of(sc.at([9, 10])) == 345, "at (width - 262, 258), the first total by the tiger")
+	var left := sc.at([9, 10]).get_node("Number")
+	var digit := left.get_child(left.get_child_count() - 1) as Control
+	_check(digit.position.x + digit.size.x == 0.0, "the left total ends where its record starts, clear of the team's mark")
 	sc.free()
 
 	var rk := ArenaRankWindow.new()

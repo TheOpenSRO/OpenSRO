@@ -3,7 +3,7 @@ class_name ArenaRankWindow
 
 ## Round 1040: the five best of the match (CNIFBattleArenaRankWnd, window 0xa3,
 ## `res_ui\arena_game_rank.2dt`; READ c:0x582fd0, c:0x583010, c:0x582d20): at
-## (screen width - 262, 288): place, team mark (1 the red dragon, else the blue
+## (screen width - 262, 288): place, team mark (1 the blue dragon, else the red
 ## tiger), name, points. Rows stop at the first with no points.
 
 const FILE := "res_ui\\arena_game_rank.2dt"

@@ -161,6 +161,14 @@ func _run() -> void:
 	_check(honor_row != null and hbox.get_node_or_null("GPRow") == null and honor_edit != null and honor_edit.text == "10",
 		"the buy box has the honor row, 10 points (got %s)" % [honor_edit.text if honor_edit != null else "none"])
 	hbox.queue_free()
+	# Round 1040: an arena coin good's row, below the gold (c:0x7c1a80 kind 10).
+	var cbox := StoreMessageBox.new()
+	root.add_child(cbox)
+	cbox.build(builder, StoreMessageBox.Kind.BUY, {"name": "Ring", "count": 1, "max": 1, "unit_price": 40000, "coin_unit_price": 92})
+	var coin_row := cbox.get_node_or_null("CoinRow") as Control
+	var coin_edit := coin_row.get_node_or_null("GDR_ITEMMALL_CONFIRM_EDIT") as LineEdit if coin_row != null else null
+	_check(coin_edit != null and coin_edit.text == "92" and cbox.get_node_or_null("PriceRow") != null, "the buy box asks 92 coins (got %s)" % [coin_edit.text if coin_edit != null else "none"])
+	cbox.queue_free()
 
 	# 5. The vote's event box: caption UIIT_STT_EVENTGUIDE ("Alarm").
 	var ev: PartyMatchConfirm = panels.call("open_guild_event_box", "UIIT_MSG_MRELEASEERR_NOTVOTETIME")

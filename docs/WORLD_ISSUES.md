@@ -7516,6 +7516,10 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
       walking COS's record in a dungeon carries i32 coordinates; the client took a `*_COS` row that does not begin
       with `COS_` for an NPC; a speaker is named by its text key. OPEN: the portrait of a follower is an empty box
       (its row names no icon).
+- [x] The battle arena (round 1040): sign-up at the managers, pairing by level, score and flag matches, rewards,
+      the exchanger's coin prices (docs/protocol/battle_arena.md). An item with a coin price could be bought for
+      its gold alone before. OPEN: Occupy, the safe zone's edge, the party refusals 0x2c28 and 0x2c29, the clock's
+      place on wide screens.
 - [x] The Jupiter Temple (round 1039): the Mirror Dimension, six instances behind one gate, doors that open and
       rooms that wake when somebody walks in (docs/protocol/jupiter_temple.md). Found on the way: the archive's
       lists leave out most of the temple's monsters, doors and monster skills. Without the skills its monsters

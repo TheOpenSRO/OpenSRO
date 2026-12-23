@@ -25,10 +25,21 @@ func build_from(b: UiBuilder, file: TwoDtReader.TwoDtFile, path: String = "") ->
 		return false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	_show_headings(root)
 	_box = Rect2(file.rect_in_root(0))
 	size = _box.size
 	_ready_window()
 	return true
+
+## The titles and column headings are records of the frame and bar types with
+## the colour 0, which read as ARGB is invisible. INFERRED: those classes write
+## in white, as every other window's title and list heading does.
+func _show_headings(node: Node) -> void:
+	for c in node.get_children():
+		var l := c as Label
+		if l != null and l.get_theme_color("font_color").a == 0.0:
+			l.add_theme_color_override("font_color", Color.WHITE)
+		_show_headings(c)
 
 ## A window's own set-up, once its records are there.
 func _ready_window() -> void:
@@ -69,8 +80,8 @@ static func picture_of(node: Control) -> String:
 	var t := node.get_node_or_null("Picture") if node != null else null
 	return String(t.get_meta("ddj", "")) if t != null else ""
 
-## A number drawn from digit pictures (c:0x55d5b0): from the record's left edge
-## on, or ending at its right edge.
+## A number drawn from digit pictures (c:0x55d5b0, places c:0x55c500): from the
+## record's left edge on, or ending there.
 func number(node: Control, base: String, value: int, cell: Vector2, from_left: bool) -> void:
 	if node == null:
 		return
@@ -84,7 +95,7 @@ func number(node: Control, base: String, value: int, cell: Vector2, from_left: b
 	holder.set_meta("value", value)
 	node.add_child(holder)
 	var digits := str(maxi(value, 0))
-	var x := 0.0 if from_left else node.size.x - cell.x * digits.length()
+	var x := 0.0 if from_left else -cell.x * digits.length()
 	for c in digits:
 		var t := TextureRect.new()
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -184,10 +184,12 @@ func (r *arenaRun) sendAll(data []byte) {
 		return
 	}
 	pkt := &proto.Packet{Opcode: arena.OpNews, Data: data}
+	told := map[*world.Hub]bool{} // the list holds the open world too, and its layers share a hub
 	for _, w := range append([]*gameworld.World{m.OpenWorld()}, m.List()...) {
-		if w == nil || w.Hub == nil || (w.Open() && w != m.OpenWorld()) {
+		if w == nil || w.Hub == nil || told[w.Hub] {
 			continue
 		}
+		told[w.Hub] = true
 		for _, e := range w.Hub.AllEntities() {
 			if e.Session != nil {
 				_ = e.Session.Send(pkt)

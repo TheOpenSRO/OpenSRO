@@ -3498,6 +3498,7 @@ func _confirm_buy(item_id: int) -> void:
 		"count": 1, "max": maxi(1, item.max_stack), "unit_price": _shop_prices.get(item_id, -1),
 		"gp_unit_price": guild_gp_price(item_id),
 		"honor_unit_price": honor_price(item_id),
+		"coin_unit_price": coin_price(item_id),
 	}, func(q: int) -> void: _do_buy(item_id, q))
 
 ## Opens one of the store's or the warehouse's confirm boxes on `host_id`'s
@@ -7336,6 +7337,7 @@ func item_tip_lines(item_id: int, where: String = "", slot: int = -1,
 	if price >= 0:
 		ctx["gp_price"] = guild_gp_price(item_id)
 		ctx["honor_price"] = honor_price(item_id)
+		ctx["coin_price"] = coin_price(item_id)
 	# Round 869: a Dimension hole's re-use time left (c:0x66f400).
 	if DimensionHole.is_hole(item.type_ids):
 		ctx["reuse_left_ms"] = DimensionHole.reuse_left_ms(item, item_reuse_left)
@@ -11345,6 +11347,7 @@ func guild_gp_price(item_id: int) -> int:
 func _load_point_prices() -> void:
 	_guild_gp_prices = {}
 	_honor_prices = {}
+	_coin_prices = {}
 	var archive = _builder.media_archive() if _builder != null else null
 	if archive == null:
 		return
@@ -11360,6 +11363,8 @@ func _load_point_prices() -> void:
 			_guild_gp_prices[item_code] = int(pk.costs[8])
 		if pk.costs.has(32):
 			_honor_prices[item_code] = int(pk.costs[32])
+		if pk.costs.has(1024) and String(code) == "PACKAGE_" + item_code:
+			_coin_prices[item_code] = int(pk.costs[1024])
 
 ## Round 865 stage 3: the honor points an NPC store good costs (0 none): the
 ## archive's refpricepolicyofitem row with PaymentDevice 32 of the package
@@ -11371,6 +11376,17 @@ func honor_price(item_id: int) -> int:
 	return int(_honor_prices.get(item_code_for_id(item_id), 0))
 
 var _honor_prices = null
+
+## Round 1040: the arena coins a good of the arena's exchanger costs beside
+## its gold (0 none): refpricepolicyofitem's PaymentDevice 1024. Its packages
+## are the plain ones, named after their item; an operator's archive may price
+## other stores' packages in coins, which the server does not ask for.
+func coin_price(item_id: int) -> int:
+	if _honor_prices == null:
+		_load_point_prices()
+	return int(_coin_prices.get(item_code_for_id(item_id), 0))
+
+var _coin_prices := {}
 
 # --- The academy (round 865) -------------------------------------------------------
 

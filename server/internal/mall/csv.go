@@ -113,7 +113,7 @@ func WriteCSV(w io.Writer, c *Catalogue) error {
 		r[cKind] = kind
 		return r
 	}
-	for _, r := range append(npcGPRows(c, csvRow), npcHonorRows(c, csvRow)...) {
+	for _, r := range append(append(npcGPRows(c, csvRow), npcHonorRows(c, csvRow)...), npcCoinRows(c, csvRow)...) {
 		if err := cw.Write(r); err != nil {
 			return err
 		}
@@ -286,6 +286,17 @@ func (cr *csvReader) row(r []string) error {
 			cr.cat.NPCHonor = map[int64]int64{}
 		}
 		cr.cat.NPCHonor[id] = hp
+	case "npccoin":
+		// Round 1040: an NPC store item's price in arena coins (coingoods.go).
+		id, err1 := strconv.ParseInt(r[cItemID], 10, 64)
+		coins, err2 := strconv.ParseInt(r[cPrices], 10, 64)
+		if err1 != nil || err2 != nil {
+			return cr.errf("bad npccoin row")
+		}
+		if cr.cat.NPCCoin == nil {
+			cr.cat.NPCCoin = map[int64]int64{}
+		}
+		cr.cat.NPCCoin[id] = coins
 	default:
 		return cr.errf("unknown kind %q", r[cKind])
 	}

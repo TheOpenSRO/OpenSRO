@@ -41968,7 +41968,8 @@ func _on_guild_part2_shown(where: String, key: String, args: Array) -> void:
 ## then 0x7781b0(5, text) at c:0x7b9693; READ).
 const GUILD_GOODS_REASONS := {"You are not qualified to purchase the item.": "UIIT_MSG_GUILD_STORE_BUY_LIMIT",
 	"Item cannot be purchased due to lack of guild points.": "UIIT_MSG_GUILD_LACK_GP",
-	"Selected item cannot be purchased due to insufficient amount of honor points.": "UIIT_MSG_TC_LACK_HONOR_POINT"}
+	"Selected item cannot be purchased due to insufficient amount of honor points.": "UIIT_MSG_TC_LACK_HONOR_POINT",
+	"Not enough coin to purchase that item": "UIIT_MGS_ARENA_NOT_ENOUGH_COIN"}
 
 ## The recall's refusals (category 1, READ).
 const GUILD_RECALL_CODE_KEYS := {0x18c1: "UIIT_MSG_GUILD_RECALL_ERROR", 0x18c2: "UIIT_MSG_GUILD_RECALL_ERROR",

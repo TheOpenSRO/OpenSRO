@@ -328,3 +328,52 @@ func TestMaxItemsPerShopTab(t *testing.T) {
 		t.Error("the index is a byte (m_btSlotIndex); the bound cannot exceed 255")
 	}
 }
+
+// Round 1040: the arena exchanger's goods: paid in gold and from every coin
+// stack, and nothing taken when either is short or the item does not fit.
+func TestBuyForAnotherItem(t *testing.T) {
+	ctx := context.Background()
+	const ring, coin = 100, 200
+	svc, chars, id := newTestService(t, stubItems{ring: {ID: ring}, coin: {ID: coin}})
+	count := func(item int64) (n int) {
+		slots, err := svc.Inv.List(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range slots {
+			if s.ItemID == item {
+				n += s.Quantity
+			}
+		}
+		return n
+	}
+	gold := func(want int64) {
+		t.Helper()
+		if c, _ := chars.GetByID(ctx, id); c.Gold != want {
+			t.Fatalf("%d gold, want %d", c.Gold, want)
+		}
+	}
+	if err := svc.Inv.AddItem(ctx, id, coin, 150); err != nil { // stacks of 100 and 50
+		t.Fatal(err)
+	}
+	if err := svc.BuyFor(ctx, id, ring, 1, coin, 151); !errors.Is(err, ErrTooFewToPay) || count(coin) != 150 || count(ring) != 0 {
+		t.Fatalf("one coin short: %v, %d coins, %d rings", err, count(coin), count(ring))
+	}
+	if err := svc.BuyFor(ctx, id, 999, 1, coin, 1); !errors.Is(err, ErrItemNotFound) {
+		t.Fatalf("an unknown item: %v", err)
+	}
+	if err := svc.BuyFor(ctx, id, ring, 100000, coin, 100); err == nil || count(coin) != 150 || count(ring) != 0 {
+		t.Fatalf("too dear: %v, %d coins, %d rings", err, count(coin), count(ring))
+	}
+	gold(character.StartingGold)
+	have, _ := svc.Inv.List(ctx, id)
+	chars.AddGold(ctx, id, 100000*basePrice)
+	if err := svc.BuyFor(ctx, id, ring, (svc.Inv.Capacity()-len(have))*100+1, coin, 1); err == nil || count(coin) != 150 || count(ring) != 0 {
+		t.Fatalf("no room: %v, %d coins, %d rings", err, count(coin), count(ring))
+	}
+	gold(character.StartingGold + 100000*basePrice)
+	if err := svc.BuyFor(ctx, id, ring, 1, coin, 120); err != nil || count(coin) != 30 || count(ring) != 1 {
+		t.Fatalf("bought: %v, %d coins, %d rings", err, count(coin), count(ring))
+	}
+	gold(character.StartingGold + 100000*basePrice - basePrice)
+}

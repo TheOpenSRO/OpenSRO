@@ -170,6 +170,49 @@ func (s *Service) BuyFreeInstance(ctx context.Context, characterID, itemID int64
 	})
 }
 
+// ErrTooFewToPay is a BuyFor whose bag holds too few of the item paid with.
+var ErrTooFewToPay = errors.New("shop: not enough of the item to pay with")
+
+// BuyFor is Buy that takes cost of another item in the bag, payID, as well
+// (round 1040: the arena's coins). The gold and the coins go and the item comes
+// in one transaction.
+func (s *Service) BuyFor(ctx context.Context, characterID, itemID int64, quantity int, payID, cost int64) error {
+	item, err := s.Items.GetItem(ctx, itemID)
+	if err != nil {
+		return ErrItemNotFound
+	}
+	return txn.For(s.Gold, s.Inv).Run(ctx, func(ctx context.Context) error {
+		if err := s.Gold.DeductGold(ctx, characterID, Price(item)*int64(quantity)); err != nil {
+			return fmt.Errorf("shop: %w", err)
+		}
+		slots, err := s.Inv.List(ctx, characterID)
+		if err != nil {
+			return fmt.Errorf("shop: reading the bag: %w", err)
+		}
+		left := cost
+		for _, sl := range slots {
+			if left == 0 {
+				break
+			}
+			if sl.ItemID != payID || sl.Quantity <= 0 {
+				continue
+			}
+			n := min(left, int64(sl.Quantity))
+			if err := s.Inv.RemoveItem(ctx, characterID, sl.Index, int(n)); err != nil {
+				return fmt.Errorf("shop: taking the payment: %w", err)
+			}
+			left -= n
+		}
+		if left > 0 {
+			return ErrTooFewToPay
+		}
+		if err := s.Inv.AddItem(ctx, characterID, itemID, quantity); err != nil {
+			return fmt.Errorf("shop: adding item to inventory: %w", err)
+		}
+		return nil
+	})
+}
+
 func (s *Service) buy(ctx context.Context, characterID, itemID int64, quantity int, cost int64) error {
 	return txn.For(s.Gold, s.Inv).Run(ctx, func(ctx context.Context) error {
 		if cost > 0 {

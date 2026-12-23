@@ -326,6 +326,10 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	if hp := honorGoodsPrice(req.ItemID); hp > 0 && !free {
 		return buyHonorGoods(ctx, sess, chars, svc, characterID, req.ItemID, int(req.Quantity), hp)
 	}
+	// Round 1040 (arenashop.go): the arena exchanger's goods cost arena coins.
+	if coins := coinGoodsPrice(req.ItemID); coins > 0 && !free {
+		return buyCoinGoods(ctx, sess, svc, characterID, req.ItemID, int(req.Quantity), coins)
+	}
 	result := &ShopBuyResult{OK: true}
 	buy := svc.Buy
 	if free {
