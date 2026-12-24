@@ -178,3 +178,33 @@ func TestFortress1055GateTax(t *testing.T) {
 		}
 	}
 }
+
+// A store of a fortress charges its tax on a purchase and keeps it back from a
+// sale.
+func TestFortress1055StoreTax(t *testing.T) {
+	f := startFortress1055(t)
+	ctx := context.Background()
+	if err := f.store.SetTaxRatio(ctx, 1, 10); err != nil {
+		t.Fatal(err)
+	}
+	eb, _ := f.hub.FindByName("Bram")
+	tax, pay := taxedTrade(ctx, eb.Session, f.npc)
+	if tax != nil {
+		t.Fatal("an NPC of no fortress taxes")
+	}
+	pay()
+	smith := npcAt(10, 100, 0, npcspawn.FromNest)
+	smith.Code, smith.Fortress = "NPC_T_SMITH", "FORTRESS_JANGAN"
+	installNPCsForTest(t, smith)
+	tax, pay = taxedTrade(ctx, eb.Session, smith.UID)
+	if tax == nil || tax(300) != 30 {
+		t.Fatal("the smith's tax on 300 is not 30")
+	}
+	pay()
+	if fr, _ := f.store.Get(ctx, 1); fr.Tax != fortressGold+30 {
+		t.Errorf("tax %d, want %d", fr.Tax, fortressGold+30)
+	}
+	if id := fortressOfNPCRef(f.hub, eb.Zone, int64(smith.RefID)); id != 1 {
+		t.Errorf("the smith's row is of fortress %d", id)
+	}
+}

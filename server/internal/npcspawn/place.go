@@ -44,10 +44,12 @@ func (s Source) String() string {
 // NPC is one placed NPC.
 type NPC struct {
 	Record
-	Code   string // characterdata CodeName, "" without an NPC table
-	Shop   bool   // runs a store (Info.Shop, round 727)
-	Source Source
-	NestID int64
+	Code string // characterdata CodeName, "" without an NPC table
+	Shop bool   // runs a store (Info.Shop, round 727)
+	// Fortress taxes its trade (Info.Fortress, round 1055).
+	Fortress string
+	Source   Source
+	NestID   int64
 	// Near: the nest came from the second pass (NearRadius), not from the
 	// row's own spot.
 	Near bool
@@ -84,6 +86,8 @@ type Info struct {
 	// the open of id 1 refuses code 3 without one (FUN_00619c10 == 0,
 	// 0x5103ba..0x5103c3).
 	Shop bool
+	// Fortress is the FORTRESS_* code its trade pays tax to (round 1055).
+	Fortress string
 }
 
 // Report counts what Place did, per source and per area.
@@ -239,7 +243,7 @@ func Place(rows []Row, db *nest.DB, info func(int64) (Info, bool), interactions 
 		if info != nil {
 			if in, ok := info(r.RefID); ok {
 				n.Code = in.Code
-				n.Shop = in.Shop
+				n.Shop, n.Fortress = in.Shop, in.Fortress
 			}
 		}
 		if interactions != nil {

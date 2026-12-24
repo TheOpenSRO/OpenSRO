@@ -1,9 +1,7 @@
 // Package siege holds the fortress-war rules recovered from SR_GameServer.exe.
 //
-// OpenSRO has no fortress war and is not about to grow one; this package is
-// the recovered rule set, with the numbers the engine actually enforces, so
-// that building one later starts from the game's own behaviour instead of a
-// guess. Every constant below is a literal in the binary, cited to the check
+// Round 1055 began building the war on them: the fortresses' lasting state is
+// state.go, their messages wire.go. Every constant below is a literal in the binary, cited to the check
 // that reads it.
 //
 // The refusal codes are the engine's, and their names come from

@@ -572,9 +572,12 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 	// The price: the store's price for count (FUN_00867480 by payment type,
 	// INFERRED the gold policy's cost; OpenSRO's store prices every good by
 	// its itemdata Price, which equals refpricepolicyofitem's cost on every
-	// good of the shipped data, MEASURED 4000 / 4000) and no fortress tax
-	// (OURS: no fortress war).
+	// good of the shipped data, MEASURED 4000 / 4000) and its fortress's tax
+	// (round 1055).
 	cost := shop.Price(it) * int64(count)
+	fortress := npcFortress(e, pl.npc.UID)
+	levy := fortressLevy(ctx, fortress, e.CharacterID, cost)
+	cost += levy
 	bags := cosWorld.depsNow().bags
 	placer, ok := bags.(inventory.Placer)
 	if !ok || d.Chars == nil {
@@ -599,6 +602,7 @@ func handleBuyToCOS(ctx context.Context, sess *gateway.Session, data []byte, d I
 		}
 		return fail(ItemErrDB)
 	}
+	payFortress(ctx, fortress, levy)
 	// OffsetGold(-price, reason, 1, 0): 0x304E unshown, before the result.
 	tellGold(ctx, d.Chars, d.Hub, e.CharacterID, false)
 	out := []byte{itemOpOK, ItemMoveBuyToCOS}
@@ -743,6 +747,9 @@ func handleSellFromCOS(ctx context.Context, sess *gateway.Session, data []byte, 
 		}
 	}
 	gold, profit, changed := salePrice(it, int64(pl.npc.RefID), pl.npc.Interact, sellsIt, owned, count)
+	fortress := npcFortress(e, pl.npc.UID)
+	levy := fortressLevy(ctx, fortress, e.CharacterID, gold)
+	gold -= levy
 	// Selling his own goods at a specialty NPC ends a trader's safe trade
 	// (round 802, s:0x4c8e20: the owned branch of the quotation's price).
 	if isSpecialtyItem(it) && owned && !npcHas(pl.npc.Interact, 0x0d) && !sellsIt {
@@ -764,6 +771,7 @@ func handleSellFromCOS(ctx context.Context, sess *gateway.Session, data []byte, 
 	if err != nil {
 		return fail(ItemErrDB)
 	}
+	payFortress(ctx, fortress, levy)
 	// OffsetGold(gold, 0x14 or 0x24, 1, 0): 0x304E unshown. A party's share
 	// (FUN_005bd180 / FUN_005bd510) is OPEN; the seller keeps it all (OURS).
 	tellGold(ctx, d.Chars, d.Hub, e.CharacterID, false)

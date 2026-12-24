@@ -12,6 +12,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -107,8 +108,9 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 			return
 		}
 		f, code := rt.taxable(ctx, id)
-		if code == 0 && f.TaxRatio == ratio {
-			code = siege.ErrTaxUnchanged
+		if code == 0 {
+			// The owner and its master are asked after (READ s:0x62f640).
+			code = uint16(siege.TaxChangeAccepted(f.TaxRatio, ratio, true))
 		}
 		if code == 0 {
 			code = rt.master(ctx, f, e.CharacterID)
@@ -310,4 +312,57 @@ func payFortress(ctx context.Context, id, levy int64) {
 	if err := rt.store.AddTax(context.WithoutCancel(ctx), id, levy); err != nil {
 		slog.Warn("fortress: adding tax", "fortress", id, "gold", levy, "err", err)
 	}
+}
+
+// npcFortress is the fortress the trade of NPC uid pays tax to, 0 for none.
+func npcFortress(e world.Entity, uid uint32) int64 {
+	if uid == 0 {
+		return 0
+	}
+	pl, ok := npcInWorld(world.HubOf(nil, e.CharacterID), uid, e.Zone)
+	if !ok || pl.npc == nil {
+		return 0
+	}
+	return siege.IDByCode(pl.npc.Fortress)
+}
+
+// taxedTrade is one trade at NPC uid: the tax to charge by, and what puts it
+// into the fortress once the trade is made. tax is nil where none is due.
+func taxedTrade(ctx context.Context, sess *gateway.Session, uid uint32) (tax shop.Tax, pay func()) {
+	rt := fortressRT.Load()
+	if rt == nil {
+		return nil, func() {}
+	}
+	e, ok := rt.hub.For(sess).EntityBySession(sess.ID())
+	if !ok {
+		return nil, func() {}
+	}
+	id := npcFortress(e, uid)
+	if id == 0 {
+		return nil, func() {}
+	}
+	var levy int64
+	return func(price int64) int64 {
+		levy = fortressLevy(ctx, id, e.CharacterID, price)
+		return levy
+	}, func() { payFortress(ctx, id, levy) }
+}
+
+// fortressOfNPCRef is npcFortress for the NPC of reference row ref in zone, a
+// ferry's ticket seller.
+func fortressOfNPCRef(hub *world.Hub, zone string, ref int64) int64 {
+	w := npcWorldFor(hub)
+	if w == nil || ref == 0 {
+		return 0
+	}
+	w.idx.RLock()
+	defer w.idx.RUnlock()
+	for _, ps := range w.byUID {
+		for _, p := range ps {
+			if p.zone == zone && int64(p.npc.RefID) == ref {
+				return siege.IDByCode(p.npc.Fortress)
+			}
+		}
+	}
+	return 0
 }

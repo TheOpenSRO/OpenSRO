@@ -85,7 +85,7 @@ func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.
 	}
 	info := func(id int64) (npcspawn.Info, bool) {
 		r, ok := table[id]
-		return npcspawn.Info{Code: r.Code, Shop: r.Shop}, ok
+		return npcspawn.Info{Code: r.Code, Shop: r.Shop, Fortress: r.Fortress}, ok
 	}
 	if table == nil {
 		info = nil

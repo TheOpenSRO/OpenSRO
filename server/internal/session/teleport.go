@@ -350,9 +350,11 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	var taxed, levy int64
 	if b, ok := t.network.BuildingByID(gatePoint.ObjectID); ok {
 		taxed = siege.IDByCode(b.Fortress)
-		levy = fortressLevy(ctx, taxed, c.ID, fee)
-		fee += levy
+	} else {
+		taxed = fortressOfNPCRef(hub, current.Zone, int64(gatePoint.ObjectID)) // a ferry
 	}
+	levy = fortressLevy(ctx, taxed, c.ID, fee)
+	fee += levy
 	if fee > 0 {
 		if err := t.chars.DeductGold(ctx, c.ID, fee); err != nil {
 			if errors.Is(err, character.ErrInsufficientGold) {
