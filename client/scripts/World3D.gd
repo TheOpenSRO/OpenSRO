@@ -2377,6 +2377,7 @@ func _ready() -> void:
 	_wire_free_pvp()
 	_wire_arena()
 	_wire_flagwar()
+	_wire_fortress()
 	NetClient.crest_cache.changed.connect(_on_guild_crest_changed)
 	NetClient.guild_grant_result.connect(_on_guild_grant_result)
 	NetClient.guild_points_result.connect(_on_guild_points_result)
@@ -16056,6 +16057,16 @@ func _wire_flagwar() -> FlagwarUi:
 		add_child(_flagwar_ui)
 		_flagwar_ui.setup(self)
 	return _flagwar_ui
+
+## Round 1055: the fortress manager (FortressUi).
+var _fortress_ui: FortressUi
+
+func _wire_fortress() -> void:
+	if _fortress_ui == null:
+		_fortress_ui = FortressUi.new()
+		_fortress_ui.name = "FortressUi"
+		add_child(_fortress_ui)
+		_fortress_ui.setup(self)
 
 ## The end request 0x704B for a talk whose window went silently (ArenaUi).
 func end_npc_talk() -> void:
@@ -32257,6 +32268,7 @@ func _npc_services(code: String, ids: Variant = null) -> Array:
 	# Round 1041: Event So-Ok's, for Capture the Flag.
 	if code == FlagwarUi.MANAGER:
 		out.append_array(FlagwarUi.services(_wire_flagwar().menu))
+	out.append_array(FortressUi.services(id_set, NetClient.fortress.own, FortressNet.fortress_of_staff(code)))
 	# Round 844: the guild storage's line is red below guild level 2.
 	if NetClient.guild_data.level < GuildStorageController.MIN_LEVEL:
 		NpcTalkView.line_colours["guild_storage"] = NpcTalkView.COLOUR_MENU_LOW_LEVEL
@@ -32510,6 +32522,8 @@ func _on_npc_service_selected(key: String) -> void:
 		return
 	# Round 1041: So-Ok's line; round 1040: the arena manager's.
 	if _flagwar_ui != null and _flagwar_ui.handle_service(key):
+		return
+	if _fortress_ui != null and _fortress_ui.handle_service(key):
 		return
 	if _arena_ui != null and _arena_ui.handle_service(key):
 		return

@@ -219,6 +219,8 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 			refuse(siege.ErrFailed)
 			return
 		}
+		// The client has a text for this answer (READ c:0x878b40).
+		reply([]byte{cmd, 1})
 		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeNoticeChange(id, f.Holder(), notice)})
 	}
 }

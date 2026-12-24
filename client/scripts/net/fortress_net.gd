@@ -10,6 +10,20 @@ const OP_COMMAND := 0x705e
 const OP_REPLY := 0xb05e
 const OP_INFO := 0x385f
 
+## A command's first bytes are {u32 npc, u8 command, u32 fortress}.
+const CMD_TAX_INFO := 0
+const CMD_SET_TAX_RATIO := 1
+const CMD_TAX_COLLECT := 2
+const CMD_NPC_INFO := 3
+const CMD_HIRE_NPC := 4
+const CMD_NOTICE_READ := 0x19
+const CMD_NOTICE_WRITE := 0x1a
+## The interaction id of a fortress's manager.
+const ID_MANAGER := 0x17
+## What each fortress taxes (READ, siegefortress.txt): bits smith, armour,
+## grocery, potion, gate, specialty, ferry.
+static var TAXED := {1: 63, 3: 63, 6: 96}
+
 const INFO_LIST := 0
 const INFO_TAX_RATIO := 7
 const INFO_NPC_HIRED := 0x12
@@ -20,6 +34,8 @@ const INFO_RATES := 0x80
 
 ## A fortress's state changed.
 signal changed
+## An answer to a command: its refusal code, 0 for done, and what it holds.
+signal answered(cmd: int, code: int, values: Dictionary)
 
 ## Fortress id -> {guild, guild_id, master, notice, union_id}.
 var rows := {}
@@ -123,6 +139,68 @@ func handle_info(data: PackedByteArray) -> bool:
 			return false
 	changed.emit()
 	return true
+
+static func encode(npc: int, cmd: int, fortress: int, extra: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(9)
+	b.encode_u32(0, npc)
+	b[4] = cmd
+	b.encode_u32(5, fortress)
+	b.append_array(extra)
+	return b
+
+static func text_bytes(words: String) -> PackedByteArray:
+	var utf := words.to_utf8_buffer()
+	var b := PackedByteArray([0, 0])
+	b.encode_u16(0, utf.size())
+	b.append_array(utf)
+	return b
+
+## 0xb05e: {u8 command, 2, u16 code} or {u8 command, 1, ...}.
+func handle_reply(data: PackedByteArray) -> bool:
+	var c := Cursor.new(data)
+	var cmd := c.u8()
+	var result := c.u8()
+	var code := 0
+	var v := {}
+	if result == 2:
+		code = c.u16()
+	elif result == 1:
+		match cmd:
+			CMD_TAX_INFO:
+				v = {"fortress": c.u32(), "rate": c.s16(), "gold": c.u32() | c.u32() << 32}
+			CMD_SET_TAX_RATIO:
+				v = {"rate": c.s16()}
+			CMD_TAX_COLLECT:
+				v = {"gold": c.u32() | c.u32() << 32}
+			CMD_NPC_INFO, CMD_HIRE_NPC:
+				v = {"hired": c.u8()}
+			CMD_NOTICE_READ:
+				v = {"fortress": c.u32(), "notice": c.text()}
+			CMD_NOTICE_WRITE:
+				pass
+			_:
+				return false
+	else:
+		return false
+	if not c.ok:
+		return false
+	if v.has("hired"):
+		hired = v["hired"]
+	answered.emit(cmd, code, v)
+	return true
+
+## The fortress whose manager, battle aide, smith or trainer has this code, 0
+## for another NPC (the server's siege.IDOfStaff).
+static func fortress_of_staff(code: String) -> int:
+	code = code.to_upper()
+	if not code.contains("_FORTRESS_"):
+		return 0
+	if code.begins_with("NPC_KT_"):
+		return 3
+	if code.begins_with("NPC_CH_"):
+		return 1 if code.ends_with("1") else 6 if code.ends_with("2") else 0
+	return 0
 
 ## What `percent` adds to `price`; under 0 is a discount. Whole numbers, as the
 ## server counts (siege.Levy).

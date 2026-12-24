@@ -14,6 +14,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 )
 
 const (
@@ -46,7 +47,9 @@ func (d guildOpsDeps) handleGPHistory(ctx context.Context, sess *gateway.Session
 	if !ok {
 		return nil
 	}
-	if !guildNPCInReach(e, binary.LittleEndian.Uint32(data)) {
+	npc := binary.LittleEndian.Uint32(data)
+	// The fortress manager has the line too (READ c:0x6fe030 item 0x33).
+	if _, manager := npcOffers(e, npc, siege.ManagerInteraction); !manager && !guildNPCInReach(e, npc) {
 		sendGuild(sess, OpGPHistoryResult, guild.EncodeFail(guild.CodeNotInRange))
 		return nil
 	}
