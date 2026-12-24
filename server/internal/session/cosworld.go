@@ -89,6 +89,10 @@ type cosObj struct {
 	// stand, and how many of its moves ended within cosStallReach of there.
 	stallFrom world.Position
 	stalls    int
+	// arrival bumps on every cosArrived (a zone change): a tick's decided
+	// move from before it must not be sent after it (its destination is in
+	// the old zone's frame; round 1058 -- a pet ran across town on return).
+	arrival uint64
 }
 
 // liveLocked also rejects a delayed hit or reward after dismissal.
