@@ -166,7 +166,7 @@ and Collect takes all of it (the original's question for it was not found).
 
 **The timetable** (READ, the schedule's rows and jobs `s:0x679320`,
 `s:0x6354f0`): guilds sign up from 0:00 to 12:00 and fight from 13:30 to 15:30,
-every day. `-fortress-times` sets it; off by default until the battle is built.
+every day. `-fortress-times` sets it; off by default until the war is complete.
 
 `0x385f` says when a period changes, the kind byte alone (READ `s:0x62ee90`):
 0x33 sign-up opens, 0x34 closes, 2 the war starts, 6 it ends. The war's end

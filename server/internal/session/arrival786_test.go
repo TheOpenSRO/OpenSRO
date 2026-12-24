@@ -720,7 +720,7 @@ func TestRound786EveryRelocationGoesThroughWarpVia(t *testing.T) {
 							}
 						}
 					case *ast.CallExpr:
-						if id, ok := x.Fun.(*ast.Ident); ok && (id.Name == "warpVia" || id.Name == "warpHome" || id.Name == "warpTo" || id.Name == "warpAcross") {
+						if id, ok := x.Fun.(*ast.Ident); ok && (id.Name == "warpVia" || id.Name == "warpHome" || id.Name == "warpTo" || id.Name == "warpAcross" || id.Name == "warpGuarded") {
 							label := ""
 							if last, ok := x.Args[len(x.Args)-1].(*ast.BasicLit); ok && id.Name != "warpTo" {
 								label = ":" + strings.Trim(last.Value, `"`)
@@ -746,10 +746,12 @@ func TestRound786EveryRelocationGoesThroughWarpVia(t *testing.T) {
 		"Relocate":       {"handleUnstuck", "moveBySkill", "landPlayerKnock"}, // Same-zone displacement. A knock never grants arrival protection.
 		"warpTo":         {"handleChangeZone"},
 		"warpHome": {"returnAfterKill:death: respawn after a kill", "returnToPoint:death: return point", "complete:return scroll",
-			"skillReset:skill reset scroll", // round 838, servicescroll.go
-			"tellCharacter:control api"},    // round 924, control924.go: PATCH position "town"
+			"sendOutsidersOut:fortress war: no part in it", // round 1058, fortressground.go
+			"skillReset:skill reset scroll",                // round 838, servicescroll.go
+			"tellCharacter:control api"},                   // round 924, control924.go: PATCH position "town"
+		"warpGuarded": {"warpHome", "returnToPoint:death: fortress war"}, // round 1058: warpHome's move to any place
 		"warpVia": {"handleUnstuck:/unstuck", "use:gate teleport", "walkIn:walk-in teleport", "complete:reverse return scroll",
-			"warpHome", "warpTo:zone change", "GMCommandHandler", "GMCommandHandler", // round 854: /goto <zone> too
+			"warpGuarded", "warpTo:zone change", "GMCommandHandler", "GMCommandHandler", // round 854: /goto <zone> too
 			"portalEntry:instance gate",       // round 1025, qinshi_event.go: a gate within its layer
 			"handleRecallAnswer:guild recall", // round 844 lane G part 2, guildrecall.go
 			"reviveInMatch:event revive",      // round 1040, battlearena_match.go: to the team's gate
