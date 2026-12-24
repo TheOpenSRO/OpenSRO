@@ -185,6 +185,7 @@ func TestRound894AIWaitsOnADownedTarget(t *testing.T) {
 	}{{0, 1, "no 'da'"}, {50, 2, "'da' 50"}} {
 		f := startBattleFixture(t, 8943+int64(c.da), 0, 0)
 		forgetPlayerKnock(f.aria)
+		t.Cleanup(func() { forgetPlayerKnock(f.aria) }) // the next test's player has her id
 		sp := chaseMangyang
 		sp.Skills = []combat.MonsterSkill{knockSkill(c.da)}
 		m := f.monsters.SpawnSpecies("jangan", sp, 8, 0, 0, 100000, 0, 15, 0)
@@ -225,6 +226,11 @@ func TestRound894AIWaitsOnADownedTarget(t *testing.T) {
 		}
 		if !waitFor(t, 2*time.Second, func() bool { return len(f.rec.strikesOf(m.ID)) >= 2 }) {
 			t.Fatalf("%s: no blow after she stood up", c.name)
+		}
+		// A blow still on its way would knock the next case's player down.
+		for n := -1; n != len(f.rec.strikesOf(m.ID)); {
+			n = len(f.rec.strikesOf(m.ID))
+			time.Sleep(200 * time.Millisecond)
 		}
 		forceKnock(t, 100)
 	}
