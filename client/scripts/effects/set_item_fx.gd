@@ -34,7 +34,9 @@ class_name SetItemFx
 ## `system\avatar_nasrun01_equip01.efp` at Bip01 Spine1 with its row sound
 ## `Avatar\Avatar_Nasrun1_Equip1.wav`; _DEACTIVE `avatar_nasrun01_unequip01.efp`
 ## with `Avatar_Nasrun1_Unequip1.wav`; both effectsound keys `ui\HyanGet.wav`
-## at 80. NOT BUILT: the full-set model switch (OPEN, as since round 626).
+## at 80. The full-set model switch is built in
+## `CharacterAppearance._resolve_wears` (`CharacterAppearance.fullset_model`):
+## an armour slot of a complete set with two models wears model [1].
 
 const ACTIVE := "ITEM_SETITEM_ACTIVE"
 const DEACTIVE := "ITEM_SETITEM_DEACTIVE"

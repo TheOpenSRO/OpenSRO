@@ -781,6 +781,21 @@ func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 	if spirit_group != "":
 		by_slot.erase(SLOT_WEAPON)
 		by_slot.erase(SLOT_SHIELD)
+	# Round 1050 follow-up (READ FUN_00a60c60): an armour slot of a complete
+	# set that lists two models wears model [1] (the `_fullset.bsr`) instead of
+	# model [0]; when any piece comes off the set is no longer complete and
+	# model [0] comes back.
+	var worn_ids := {}
+	for slot in by_slot:
+		worn_ids[slot] = int(by_slot[slot]["id"])
+	var complete := SetItemFx.complete_sets(worn_ids, _set_id_of, SetItemFx.sizes())
+	for slot in by_slot:
+		var wear: Dictionary = by_slot[slot]
+		var w_info := _item_info(int(wear["id"]))
+		var models: PackedStringArray = w_info.get("models", PackedStringArray())
+		var pick := fullset_model(models, int(slot), int(w_info.get("set_id", 0)), complete)
+		if pick != "":
+			wear["models"] = item_models(pick, w_info["type_ids"], woman)
 	var order: Array = by_slot.keys()
 	order.sort()
 	var wears: Array = []
@@ -788,6 +803,22 @@ func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 		wears.append(by_slot[slot])
 	wears.append_array(avatars)
 	return [arbitrate_wears(wears), weapon_kind, spirit_group]
+
+## Round 1050 follow-up (READ FUN_00a60c60): the model an armour slot wears --
+## model [1] while its set is complete when the row lists two models (the
+## `_fullset.bsr`, 88 Degree-11 SET_A/SET_B rows), model [0] otherwise.
+## `complete` is SetItemFx.complete_sets' answer. Only the armour slots (0..5)
+## take part; a row with one model or no set is its first model.
+static func fullset_model(models: PackedStringArray, slot: int, set_id: int, complete: Dictionary) -> String:
+	if models.is_empty():
+		return ""
+	if models.size() >= 2 and slot >= SLOT_HEAD and slot <= SLOT_FEET and set_id != 0 and complete.has(set_id):
+		return models[1]
+	return models[0]
+
+## An item's set id (0 none), as the full-set switch reads it.
+func _set_id_of(item_id: int) -> int:
+	return int(_item_info(item_id).get("set_id", 0))
 
 ## Round 843 (OURS): the code names a worn weapon or shield's glow type and
 ## its effects (the seal's and the +8 sparkle) are looked up by, [glow, fx].
@@ -2280,7 +2311,7 @@ func _item_info(id: int) -> Dictionary:
 ## for the visual arbitration).
 static func _info_of(item: ItemTableReader.Item) -> Dictionary:
 	return {"models": item.model_paths, "type_ids": item.type_ids, "code": item.code_name,
-		"word": item.type_word(), "param7": item.param7}
+		"word": item.type_word(), "param7": item.param7, "set_id": item.set_id}
 
 static func _is_avatar_type(t: PackedInt32Array) -> bool:
 	return t.size() >= 3 and t[0] == 3 and t[1] == 1 and t[2] == 13
