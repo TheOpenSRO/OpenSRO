@@ -4057,7 +4057,7 @@ func _refresh_minimap() -> void:
 	# Round 757: the other players' signs are kept by the minimap and written
 	# as bodies move (_other_moved), not refilled from every body each frame.
 	_minimap_others_sync()
-	_hud_minimap.update_signs(pos, _minimap_npcs_cache, _minimap_monsters, _minimap_others, _minimap_uniques)
+	_hud_minimap.update_signs(pos, _minimap_npcs_cache, _minimap_monsters, _minimap_others, _minimap_uniques, _minimap_animals_now())
 	_fill_party_marks(_minimap_region)
 	# Round 865: the academy's members, drawn before the party's.
 	_fill_academy_marks(_minimap_region)
@@ -4154,6 +4154,16 @@ func _minimap_fill_positions(bodies: Dictionary, out: Array, centre: Vector3 = V
 ## monster into _minimap_monsters. OURS: the split is made once a body, at
 ## spawn, so the per-frame walk over up to 7,000 bodies (round 757) adds a
 ## lookup only for a body in the sign circle while a unique is loaded.
+## The COS bodies' world positions for the minimap's animal sign
+## (mm_sign_animal, READ 0x66137f: a CICCos -- a pet, horse or transport).
+func _minimap_animals_now() -> Array:
+	var out: Array = []
+	for id in _cos_bodies:
+		var b = _cos_bodies[id]
+		if b != null and is_instance_valid(b):
+			out.append((b as Node3D).global_position)
+	return out
+
 func _minimap_fill_monsters(centre: Vector3, reach: float) -> void:
 	var apart := _minimap_unique_bodies
 	if not _siege_targets.is_empty(): # a structure has no monster's sign
@@ -6797,7 +6807,7 @@ func _refresh_dungeon_minimap() -> void:
 	var reach := HudMinimap.SIGN_RADIUS / maxf(_hud_minimap.tile_px(), 0.001) * HudMinimap.REGION_SPAN * 1.01
 	_minimap_fill_monsters(pos, reach)
 	_minimap_others_sync()
-	_hud_minimap.update_signs(pos, _minimap_npcs_cache, _minimap_monsters, _minimap_others, _minimap_uniques)
+	_hud_minimap.update_signs(pos, _minimap_npcs_cache, _minimap_monsters, _minimap_others, _minimap_uniques, _minimap_animals_now())
 	# Round 786: the party's marks, as in the field (vslot_013 has one party
 	# loop for both): the members on the player's floor of this dungeon, in
 	# the dungeon's own space, the frame of the player's +0x80 here. This
