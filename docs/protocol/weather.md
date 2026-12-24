@@ -23,17 +23,19 @@ at most one second of new particles.
 ## Presentation
 
 READ at c:0xa427c0, 0xa44140, 0xa44190, 0xa442c0, 0xa44560, 0xa44a00 and
-0xa44ed0. Rain emits twice the interpolated amount per second. The camera
-is the origin of the spawn volume. A drop starts within 60 units on
-either horizontal axis, 50 to 150 units above the eye. After t seconds
+0xa44ed0. Rain emits twice the interpolated amount per second. The
+point the camera looks at, which is the character, is the origin of the
+spawn volume (round 1074; c:0xbae580 places the camera behind that point).
+A drop starts within 60 units on either horizontal axis, 50 to 150 units
+above it. After t seconds
 it has fallen 98t + 4.9t² units. A hit leaves an expanding wave half a
 unit above the surface for 1.2 seconds.
 
 READ at c:0xa427c0, 0xa45470, 0xa45710 and 0xa45c30. Snow emits half
 the amount per second. Its horizontal range is 100 units each way.
 Three quarters of the flakes fall at 12 units per second and the rest at
-10. They drift, reverse direction randomly and wrap horizontally with
-the camera. Both kinds retire 500 units below the eye.
+10. They drift, reverse direction randomly and wrap horizontally
+around the same point. Both kinds retire 500 units below it.
 
 READ at c:0xa430d0, 0xa427c0 and 0xa42cc0. During rain the idle manager
 makes one thunder roll in 3000 per update and selects one of three
@@ -116,12 +118,16 @@ client retains the last valid snapshot until disconnect. See
 
 ## Christmas and town music (round 959)
 
-OURS. With weather enabled, activating Christmas brings five minutes of
-snow, repeated every thirty minutes in mapped outdoor regions. These
-intervals and the amount of 10 are OpenSRO choices. The clock starts
-on the first active server tick, including after a restart, and applies
-to everyone in the process. Turning weather off takes priority. Regional
-cycles continue and resume between flurries or when Christmas ends.
+READ at c:0x8a6f50 and near c:0x8867d0. While event 1 is on, the client
+shows snow at amount 20 and ignores the regional kind and amount. No rain
+falls, so no thunder rolls. The regional weather returns when the event
+ends. INFERRED: event 1 is the Christmas event.
+
+OURS. The server applies the same rule (round 1074): with weather enabled,
+Christmas brings snow at amount 20 to every outdoor region for as long as
+it is on. Before round 1074 it snowed five minutes in every thirty at
+amount 10. Turning weather off takes priority. Regional cycles continue
+unseen and return when Christmas ends.
 
 MEASURED. In effectenvsnd.txt, some town sections include alternate
 carol or Halloween filenames in comments beside the normal track. The
