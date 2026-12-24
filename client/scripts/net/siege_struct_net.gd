@@ -24,7 +24,7 @@ class Record:
 		return state & STATE_BROKEN != 0
 
 ## A structure's TypeID4 by its characterdata code, 0 for another object: the
-## 1/2/5 rows by name, in our archive all of them and nothing else.
+## 1/2/5 rows by name; in the game's data all of them and nothing else.
 static func kind_of_code(code: String) -> int:
 	if not code.begins_with("STRUCTURE_"):
 		return 0
@@ -36,7 +36,8 @@ static func kind_of_code(code: String) -> int:
 	for p in ["GUARD_TOWER_", "LIGHTNING_TOWER_", "BLAZE_TOWER_", "FREEZING_TOWER_", "DARK_TOWER_"]:
 		if n.begins_with(p):
 			return 2
-	if n.begins_with("GATE_") and n.substr(5, 3) in ["JA_", "HT_", "BJ_"]:
+	# The gates' names go on with a fortress's two letters; a pulley's do not.
+	if n.begins_with("GATE_") and n.length() > 8 and n[7] == "_":
 		return 3
 	if n.begins_with("DEFENSIVE_POSITION_"):
 		return 4

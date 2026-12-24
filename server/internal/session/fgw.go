@@ -372,7 +372,7 @@ func gateInView(g *fgwGate, e world.Entity) bool {
 // and forgets the sessions no longer there. It rides the open world's area
 // of interest tick (aoi.go) and runs at once when a gate stands or goes.
 func reconcileGates(hub *world.Hub, ents []world.Entity) {
-	doors := placedDoors(hub)
+	doors := append(placedDoors(hub), standingStructs(hub)...)
 	if gates.count.Load() == 0 && len(doors) == 0 && !gatesOwed() {
 		return
 	}
@@ -423,7 +423,7 @@ func reconcileGates(hub *world.Hub, ents []world.Entity) {
 					gates.sent[id] = have
 				}
 				have[d.uid] = true
-				pkts = append(pkts, &proto.Packet{Opcode: npcspawn.OpSingleSpawn, Data: d.record.Encode(true)})
+				pkts = append(pkts, &proto.Packet{Opcode: npcspawn.OpSingleSpawn, Data: d.single()})
 			case !in && have[d.uid]:
 				delete(have, d.uid)
 				pkts = append(pkts, &proto.Packet{Opcode: npcspawn.OpSingleDespawn, Data: npcspawn.SingleDespawn(d.uid)})

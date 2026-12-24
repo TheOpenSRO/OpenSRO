@@ -23,6 +23,9 @@ package main
 //     positions, written as objectstring.csv -- where the trigger doors
 //     (the OBJECT event zones) stand (internal/gameworld zoneplace.go).
 //
+//   - (round 1058) the client's characterdata parts: their rows of TypeID
+//     1/2/5, the fortresses' structures, written as fortressstructures.csv.
+//
 // Nothing else is read; the region, start-position, group and trigger tables
 // exist only in the server's database.
 
@@ -75,6 +78,14 @@ func exportGameWorlds(out string, paths []string) error {
 				t.Append(strconv.Itoa(o.region), fmtFloat(o.x), fmtFloat(o.y), fmtFloat(o.z), fmtFloat(o.yaw), o.name)
 			}
 			dumps[gameworld.TableObjectString] = t
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(base), "characterdata") {
+			rows, err := readTable(p)
+			if err != nil {
+				return fmt.Errorf("reading %s: %w", p, err)
+			}
+			appendFortressStructures(dumps, rows)
 			continue
 		}
 		if spec, ok := clientGameWorldFiles[strings.ToLower(base)]; ok {
@@ -146,6 +157,27 @@ func exportGameWorlds(out string, paths []string) error {
 	fmt.Fprintf(os.Stderr, "export-refdata: wrote %d tables to %s: %d worlds (%d instanced), %d groups, %d event zones (%d placed), %d triggers\n",
 		len(dumps), out, len(ref.Worlds), instanced, len(ref.Groups), len(ref.EventZones), len(ref.ZonePlaces), triggers)
 	return nil
+}
+
+// appendFortressStructures files the 1/2/5 rows of a characterdata part.
+func appendFortressStructures(dumps map[string]*reftable.Table, rows [][]string) {
+	col := func(r []string, i int) string {
+		if i >= len(r) {
+			return ""
+		}
+		return strings.TrimSpace(r[i])
+	}
+	for _, r := range rows {
+		if col(r, 9) != "1" || col(r, 10) != "2" || col(r, 11) != "5" {
+			continue
+		}
+		t := dumps[gameworld.TableFortressStructures]
+		if t == nil {
+			t = reftable.New(gameworld.FortressStructureColumns...)
+			dumps[gameworld.TableFortressStructures] = t
+		}
+		t.Append(col(r, 1), col(r, 2), col(r, 12), col(r, 59))
+	}
 }
 
 // fmtFloat writes a float32's value exactly enough to read it back.

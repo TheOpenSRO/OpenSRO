@@ -19,11 +19,24 @@ type doorView struct {
 	zone   string
 	pos    world.Position
 	record gameworld.StructureRecord
+	// structure is a fortress's instead of a door (round 1058).
+	structure *fortressStruct
+}
+
+// single is the view's 0x3015 payload.
+func (d doorView) single() []byte {
+	if d.structure != nil {
+		return d.structure.single()
+	}
+	return d.record.Encode(true)
 }
 
 // isDoorUID reports an event-zone object's uid (gameworld's OURS range
 // 0x7d000000..0x7d3fffff; the gates' start at 0x7d400000).
-func isDoorUID(uid uint32) bool { return uid >= 0x7d000000 && uid < 0x7d400000 }
+// or a fortress's structure's (fortressstructs.go).
+func isDoorUID(uid uint32) bool {
+	return uid >= 0x7d000000 && uid < 0x7d400000 || isFortressStructUID(uid)
+}
 
 // placedDoors is hub's layer's doors that have a place, nil for the open
 // world or a layer without any.

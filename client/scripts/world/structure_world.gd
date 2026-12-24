@@ -140,6 +140,12 @@ func group_config(group: int) -> Dictionary:
 		_group_config = GameWorldNet.parse_group_config(_read_media(GROUP_CONFIG_TABLE))
 	return _group_config.get(group, {})
 
+## A record's class in the log's words.
+static func _kind_word(kind: int) -> String:
+	if kind >= StructureSpawnNet.KIND_SIEGE:
+		return "fortress structure"
+	return "gate" if kind == StructureSpawnNet.KIND_GATE else "door"
+
 # --- Records -----------------------------------------------------------------
 
 func on_spawned(rec: StructureSpawnNet.Record) -> void:
@@ -148,7 +154,7 @@ func on_spawned(rec: StructureSpawnNet.Record) -> void:
 	remove_holder(rec.uid)
 	records[rec.uid] = rec
 	print("StructureWorld: %s uid=%d ref=%d region %d/%d at %.1f,%.1f,%.1f angle %d state %d access %d owner '%s'/%d hole %d zone %d" % [
-		"gate" if rec.kind == StructureSpawnNet.KIND_GATE else "event object", rec.uid, rec.ref_id, rec.region_x, rec.region_y,
+		_kind_word(rec.kind), rec.uid, rec.ref_id, rec.region_x, rec.region_y,
 		rec.local_position.x, rec.local_position.y, rec.local_position.z, rec.angle, rec.state, rec.access, rec.owner_name,
 		rec.owner_id, rec.hole_ref, rec.zone_id])
 	place(rec)
@@ -240,7 +246,9 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 	var local := rec.local_position
 	var height := local.y
 	var pair: Array = w._grid.nav_graph_for_region(rec.region_x, rec.region_y)
-	if not pair.is_empty():
+	# A fortress's structure stands at the record's own height: the floor nearest
+	# to a gate is its gatehouse's roof.
+	if not pair.is_empty() and rec.kind < StructureSpawnNet.KIND_SIEGE:
 		height = (pair[0] as NavGraph).landing_height_at(local.x, local.z, local.y)
 	holder.position = Vector3(local.x, height, local.z)
 	# The angle as every CIGIDObject's (FUN_009c3a70 -> FUN_009c40b0, the
@@ -298,7 +306,7 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 		_set_door_footprint(holder, model_path, rec.angle)
 	_attach_effects(holder)
 	print("StructureWorld: %s uid=%d built '%s' (%s, %s) in %d/%d at %.1f,%.1f,%.1f" % [
-		"gate" if rec.kind == StructureSpawnNet.KIND_GATE else "door", rec.uid, name_text, model_path,
+		_kind_word(rec.kind), rec.uid, name_text, model_path,
 		"skinned" if skinned != null else "static", rec.region_x, rec.region_y,
 		holder.position.x, holder.position.y, holder.position.z])
 	return holder

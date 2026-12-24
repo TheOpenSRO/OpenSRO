@@ -95,9 +95,11 @@ type Monster struct {
 	MoveSpeed    float64
 	MoveMode     uint8
 	Moving       bool
-	MaxHP        int
-	HP           int
-	Defenses     Defenses // physical and magical, copied at spawn
+	// Structure marks a fortress's structure (structure.go).
+	Structure bool
+	MaxHP     int
+	HP        int
+	Defenses  Defenses // physical and magical, copied at spawn
 	// Attack is the disclosed flat counter-damage, kept only as a fallback.
 	Attack int
 	// AttackMin/AttackMax are REAL: a monster attacks with a SKILL, not a
@@ -1353,7 +1355,7 @@ func (h *Hub) ApplyRolledDamage(id, attacker int64, settle func(hp int) int) (mo
 	}
 	result := *m
 
-	if m.HP == 0 {
+	if m.HP == 0 && !m.Structure {
 		delete(h.byID, id)
 		delete(h.moving, id)
 		delete(h.facing, id)

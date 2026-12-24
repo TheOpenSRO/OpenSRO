@@ -3,7 +3,38 @@ package gameworld
 import (
 	"cmp"
 	"slices"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
 )
+
+// TableFortressStructures is the export's file of the characterdata rows of
+// TypeID 1/2/5 (OURS file name, round 1058): a fortress's structures at each
+// upgrade level.
+const TableFortressStructures = "fortressstructures"
+
+// FortressStructureColumns are its columns, in order.
+var FortressStructureColumns = []string{"ID", "Code", "TypeID4", "MaxHP"}
+
+// FortressObject is one structure at one upgrade level.
+type FortressObject struct {
+	ID    uint32
+	Code  string
+	Kind  uint8 // TypeID4
+	MaxHP int
+}
+
+func buildFortressObjects(ref *Ref, t *reftable.Table) {
+	ref.FortressObjects = map[string]FortressObject{}
+	if t == nil {
+		return
+	}
+	for _, r := range t.Rows {
+		o := FortressObject{ID: uint32(t.Int(r, "ID")), Code: t.Get(r, "Code"), Kind: uint8(t.Int(r, "TypeID4")), MaxHP: int(t.Int(r, "MaxHP"))}
+		if o.ID != 0 && o.Code != "" {
+			ref.FortressObjects[o.Code] = o
+		}
+	}
+}
 
 // FortressZone is an event zone that holds a structure of a fortress (round
 // 1058, READ eventzonedata: strParam1 the structure's object, strParam2 the

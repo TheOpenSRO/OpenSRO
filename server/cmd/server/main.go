@@ -2886,7 +2886,7 @@ func main() {
 		session.SetClusterParties(parties)
 	}
 	// Round 869: the game worlds (cmd/server/gameworlds.go).
-	installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, hub, monsters, ground, nestDB, speciesTable, speciesSkills,
+	gameWorlds := installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, hub, monsters, ground, nestDB, speciesTable, speciesSkills,
 		session.GameWorldDeps{Chars: chars, Equipment: eq, Zerk: zerkTracker, Timed: timedJobs, Instances: instanceRows,
 			Parties: parties, Logger: logger})
 	// Round 1025: the Qin-Shi Tomb's event (session/qinshi_event.go).
@@ -2925,6 +2925,9 @@ func main() {
 		os.Exit(1)
 	} else if times != nil && wc == nil {
 		logger.Info("fortress war scheduled", "times", *fortressTimes, "zone", time.Local.String())
+		if gameWorlds != nil {
+			session.StandFortresses(hub, gameWorlds.Ref(), logger)
+		}
 		go session.RunFortressWars(ctx, times)
 	}
 	// Round 869 lane W3: which hole item names each Forgotten World (the GM

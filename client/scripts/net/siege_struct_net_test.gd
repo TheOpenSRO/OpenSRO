@@ -41,7 +41,7 @@ func _run() -> void:
 	var group := UserSpawnNet.read_group(PackedByteArray([1, 2, 0]) + one + one, types)
 	_check(group.error == "" and group.structures.size() == 2 and group.structures[1].ref_id == 5, "a group with two gates: " + str(group.error))
 	var codes := {"STRUCTURE_FORT_STONE_JA_01": 1, "STRUCTURE_SMALL_DARK_TOWER_04": 2, "STRUCTURE_GUARD_TOWER_01": 2,
-		"STRUCTURE_SMALL_GATE_BJ_02": 3, "STRUCTURE_BIG_DEFENSIVE_POSITION_00": 4, "STRUCTURE_HEADQUARTERS_01": 5,
+		"STRUCTURE_SMALL_GATE_BJ_02": 3, "STRUCTURE_BIG_GATE_CT_04": 3, "STRUCTURE_BIG_DEFENSIVE_POSITION_00": 4, "STRUCTURE_HEADQUARTERS_01": 5,
 		"STRUCTURE_BARRICADE_09": 6, "STRUCTURE_GOD_BIG_GATE_FLAME_1": 0, "STRUCTURE_GATE_PULLEY_01": 0, "MOB_CH_MANGNYANG": 0}
 	for c in codes:
 		_check(SiegeStructNet.kind_of_code(c) == codes[c], "%s is a %d" % [c, codes[c]])

@@ -43,13 +43,15 @@ type Def struct {
 	Code string
 	// RequestFee is the gold a guild pays to sign up on its own.
 	RequestFee int64
+	// World is the game world its structures' event zones name.
+	World string
 }
 
 // Defs are the fortresses in service.
 var Defs = []Def{
-	{1, "FORTRESS_JANGAN", 1_000_000},
-	{3, "FORTRESS_HOTAN", 1_000_000},
-	{6, "FORTRESS_BIJEOKDAN", 500_000},
+	{1, "FORTRESS_JANGAN", 1_000_000, "INS_FORT_JA"},
+	{3, "FORTRESS_HOTAN", 1_000_000, "INS_FORT_HT"},
+	{6, "FORTRESS_BIJEOKDAN", 500_000, "INS_FORT_BJ"},
 }
 
 // IDByCode is the id of the FORTRESS_* code an NPC's or a gate's row carries,
