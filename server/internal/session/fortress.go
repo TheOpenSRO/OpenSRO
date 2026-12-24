@@ -74,7 +74,8 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 	reply := func(b []byte) { sendStall(sess, siege.ResponseOpcode, b) }
 	refuse := func(code uint16) { reply(siege.EncodeRefusal(cmd, code)) }
 	switch cmd {
-	case siege.CmdTaxInfo, siege.CmdSetTaxRatio, siege.CmdTaxCollect, siege.CmdNoticeRead, siege.CmdNoticeWrite:
+	case siege.CmdTaxInfo, siege.CmdSetTaxRatio, siege.CmdTaxCollect, siege.CmdNPCInfo, siege.CmdHireNPC,
+		siege.CmdNoticeRead, siege.CmdNoticeWrite:
 	default:
 		refuse(siege.ErrUnknownCommand)
 		return
@@ -159,6 +160,28 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 		}
 		reply(binary.LittleEndian.AppendUint64([]byte{cmd, 1}, uint64(amount)))
 		slog.Info("fortress: tax collected", "fortress", id, "character_id", e.CharacterID, "gold", amount)
+	case siege.CmdNPCInfo:
+		f, err := rt.store.Get(ctx, id)
+		if err != nil {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		reply([]byte{cmd, 1, f.NPCHired})
+	case siege.CmdHireNPC:
+		if len(body) < 1 || !siege.CanHire(body[0]) {
+			refuse(siege.ErrFailed)
+			return
+		}
+		f, code := rt.hire(ctx, id, e.CharacterID, body[0])
+		if code != 0 {
+			refuse(code)
+			return
+		}
+		tellGold(ctx, rt.chars, rt.hub, e.CharacterID, false)
+		reply([]byte{cmd, 1, f.NPCHired})
+		if d := guildOps.Load(); d != nil {
+			d.toMembers(guildOfCharacter(ctx, e.CharacterID), siege.OpInfo, siege.EncodeNPCHired(f), 0)
+		}
 	case siege.CmdNoticeRead:
 		f, err := rt.store.Get(ctx, id)
 		if err != nil {
@@ -197,6 +220,65 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 		}
 		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeNoticeChange(id, f.Holder(), notice)})
 	}
+}
+
+// hire has the master characterID hire npc's bits at fortress id, in the order
+// of the original's tests (READ s:0x632100), and returns the fortress after.
+func (rt *fortressRuntime) hire(ctx context.Context, id, characterID int64, npc uint8) (siege.Fortress, uint16) {
+	if fortressPeriods()&siege.PeriodWar != 0 {
+		return siege.Fortress{}, siege.ErrWarRunning
+	}
+	f, err := rt.store.Get(ctx, id)
+	if err != nil {
+		return f, siege.ErrNotFound
+	}
+	if code := rt.master(ctx, f, characterID); code != 0 {
+		return f, code
+	}
+	if f.NPCHired&npc != 0 {
+		return f, siege.ErrAlreadyHired
+	}
+	c, err := rt.chars.GetByID(ctx, characterID)
+	if err != nil || c == nil {
+		return f, siege.ErrFailed
+	}
+	if c.Gold < siege.HireGold {
+		return f, siege.ErrNotEnoughMoney
+	}
+	d := guildOps.Load()
+	if d == nil {
+		return f, siege.ErrFailed
+	}
+	spender, ok := d.guilds.(guild.GPSpendStore)
+	if !ok {
+		return f, siege.ErrFailed
+	}
+	g, err := spender.SpendPoints(ctx, characterID, siege.HireGP, func() error {
+		return txn.For(rt.store, rt.chars).Run(ctx, func(ctx context.Context) error {
+			if err := rt.store.HireNPC(ctx, id, npc); err != nil {
+				return err
+			}
+			return rt.chars.DeductGold(ctx, characterID, siege.HireGold)
+		})
+	})
+	switch {
+	case errors.Is(err, guild.ErrGuildStoreLackGP):
+		return f, siege.ErrNotEnoughGP
+	case errors.Is(err, guild.ErrGuildStoreNotMaster):
+		return f, siege.ErrOnlyGuildMaster
+	case errors.Is(err, siege.ErrHired):
+		return f, siege.ErrAlreadyHired
+	case errors.Is(err, character.ErrInsufficientGold):
+		return f, siege.ErrNotEnoughMoney
+	case err != nil:
+		slog.Warn("fortress: hiring an NPC", "fortress", id, "character_id", characterID, "npc", npc, "err", err)
+		return f, siege.ErrFailed
+	}
+	f.NPCHired |= npc
+	d.toMembers(g, guild.OpUpdate, guild.EncodeGuildFields(guild.GuildFieldGP, g), 0)
+	logGPUse(ctx, d.guilds, g.ID, c.Name, siege.HireGP, guild.GPUseFortressNPC)
+	slog.Info("fortress: NPC hired", "fortress", id, "guild_id", g.ID, "character_id", characterID, "npc", npc, "hired", f.NPCHired)
+	return f, 0
 }
 
 // taxable is fortress id while its tax may be touched.
@@ -280,6 +362,11 @@ func sendFortressList(ctx context.Context, sess *gateway.Session, characterID in
 		rows = append(rows, r)
 	}
 	sendStall(sess, siege.OpInfo, siege.EncodeList(rows, fortressPeriods(), own))
+	for _, f := range fs {
+		if mine != nil && f.Holder() == mine.ID {
+			sendStall(sess, siege.OpInfo, siege.EncodeNPCHired(f))
+		}
+	}
 }
 
 // fortressLevy is what fortress id adds to price for a character; under 0 is
@@ -312,6 +399,30 @@ func payFortress(ctx context.Context, id, levy int64) {
 	if err := rt.store.AddTax(context.WithoutCancel(ctx), id, levy); err != nil {
 		slog.Warn("fortress: adding tax", "fortress", id, "gold", levy, "err", err)
 	}
+}
+
+// fortressMenu is what of ids a fortress's NPC offers characterID: all of it to
+// the guild that holds the fortress and hired the NPC, the manager's to its
+// union as well, nothing to anybody else (READ s:0x4c93d0, s:0x61d300).
+func fortressMenu(ctx context.Context, code string, ids []byte, characterID int64) []byte {
+	rt, id := fortressRT.Load(), siege.IDOfStaff(code)
+	need, staff := siege.MenuRole(ids)
+	if rt == nil || id == 0 || !staff {
+		return ids
+	}
+	f, err := rt.store.Get(ctx, id)
+	if err != nil {
+		return nil
+	}
+	g := guildOfCharacter(ctx, characterID)
+	switch {
+	case g == nil || f.Holder() == 0:
+	case g.ID == f.Holder() && f.NPCHired&need == need:
+		return ids
+	case need == 0 && unionOfGuild(ctx, f.Holder()).Has(g.ID):
+		return ids
+	}
+	return nil
 }
 
 // npcFortress is the fortress the trade of NPC uid pays tax to, 0 for none.

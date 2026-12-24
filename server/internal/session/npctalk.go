@@ -174,6 +174,7 @@ func selectIDsFor(ctx context.Context, npc *npcspawn.NPC, level int, characterID
 			sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 		}
 	}
+	ids = fortressMenu(ctx, npc.Code, ids, characterID)
 	if npcspawn.WithdrawSkill(npc.Code, level) {
 		has := false
 		for _, b := range ids {

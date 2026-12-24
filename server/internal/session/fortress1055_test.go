@@ -98,6 +98,7 @@ func TestFortress1055Manager(t *testing.T) {
 	sendFortressList(ctx, ea.Session, f.aria)
 	sendFortressList(ctx, eb.Session, f.bram)
 	want("the owner's list", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, siege.EncodeList(rows, siege.PeriodTax, 1))
+	want("the owner's hired NPCs", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, siege.EncodeNPCHired(siege.Fortress{ID: 1}))
 	want("a stranger's list", nextOp(t, f.connB, f.rB, siege.OpInfo).Data, siege.EncodeList(rows, siege.PeriodTax, 0))
 
 	want("info", a(siege.CmdTaxInfo, 1), siege.EncodeTaxInfo(siege.Fortress{ID: 1, Tax: fortressGold}))
@@ -206,5 +207,71 @@ func TestFortress1055StoreTax(t *testing.T) {
 	}
 	if id := fortressOfNPCRef(f.hub, eb.Zone, int64(smith.RefID)); id != 1 {
 		t.Errorf("the smith's row is of fortress %d", id)
+	}
+}
+
+// Hiring: the refusals in order, the price once, and the guild told.
+func TestFortress1055Hire(t *testing.T) {
+	f := startFortress1055(t)
+	ctx := context.Background()
+	ask := func(who string, npc byte) []byte {
+		t.Helper()
+		if who == "Bram" {
+			return f.ask(t, f.connB, f.rB, f.npc, siege.CmdHireNPC, 1, npc)
+		}
+		return f.ask(t, f.connA, f.rA, f.npc, siege.CmdHireNPC, 1, npc)
+	}
+	refused := func(what string, got []byte, code uint16) {
+		t.Helper()
+		if w := siege.EncodeRefusal(siege.CmdHireNPC, code); !bytes.Equal(got, w) {
+			t.Errorf("%s: % x, want % x", what, got, w)
+		}
+	}
+	gold := func() int64 { c, _ := f.chars.GetByID(ctx, f.aria); return c.Gold }
+	if err := f.chars.DeductGold(ctx, f.aria, gold()); err != nil {
+		t.Fatal(err)
+	}
+	refused("a stranger", ask("Bram", 1), siege.ErrNotOwner)
+	refused("no gold", ask("Aria", 1), siege.ErrNotEnoughMoney)
+	if err := f.chars.AddGold(ctx, f.aria, siege.HireGold+5); err != nil {
+		t.Fatal(err)
+	}
+	refused("no GP", ask("Aria", 1), siege.ErrNotEnoughGP)
+	if fr, _ := f.store.Get(ctx, 1); fr.NPCHired != 0 || gold() != siege.HireGold+5 {
+		t.Fatalf("a refused hire left hired %d, gold %d", fr.NPCHired, gold())
+	}
+	guilds := guildOps.Load().guilds
+	if err := guilds.AddPoints(ctx, guildOfCharacter(ctx, f.aria).ID, f.aria, int(siege.HireGP)+7); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask("Aria", 2); !bytes.Equal(got, []byte{siege.CmdHireNPC, 1, 2}) {
+		t.Fatalf("hire: % x", got)
+	}
+	if got := nextOp(t, f.connA, f.rA, siege.OpInfo).Data; !bytes.Equal(got, siege.EncodeNPCHired(siege.Fortress{ID: 1, NPCHired: 2})) {
+		t.Errorf("the guild is told % x", got)
+	}
+	g := guildOfCharacter(ctx, f.aria)
+	if gold() != 5 || g.GatheredSP != 7 {
+		t.Errorf("after the hire: gold %d, GP %d; want 5, 7", gold(), g.GatheredSP)
+	}
+	refused("hired already", ask("Aria", 2), siege.ErrAlreadyHired)
+	smith, aide := npcspawn.NPC{Code: "NPC_CH_FORTRESS_SMITH1"}, npcspawn.NPC{Code: "NPC_CH_FORTRESS_BATTLEAIDE1"}
+	smith.Interact, aide.Interact = []byte{4, 0x1a}, []byte{1, 0x19}
+	manager := npcspawn.NPC{Code: "NPC_CH_FORTRESS_MANAGER1"}
+	manager.Interact = []byte{siege.ManagerInteraction}
+	for _, c := range []struct {
+		what string
+		npc  npcspawn.NPC
+		who  int64
+		want int
+	}{{"the hired smith to his guild", smith, f.aria, 2}, {"to a stranger", smith, f.bram, 0},
+		{"the aide nobody hired", aide, f.aria, 0}, {"the manager to the owner", manager, f.aria, 1}, {"to a stranger", manager, f.bram, 0}} {
+		if ids := selectIDsFor(ctx, &c.npc, 1, c.who); len(ids) != c.want {
+			t.Errorf("%s (%s) offers % x, want %d", c.what, c.npc.Code, ids, c.want)
+		}
+	}
+	refused("no such NPC", ask("Aria", 8), siege.ErrFailed)
+	if got := f.ask(t, f.connB, f.rB, f.npc, siege.CmdNPCInfo, 1); !bytes.Equal(got, []byte{siege.CmdNPCInfo, 1, 2}) {
+		t.Errorf("info: % x", got)
 	}
 }

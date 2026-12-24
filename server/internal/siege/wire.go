@@ -15,6 +15,8 @@ const OpInfo uint16 = 0x385f
 const (
 	InfoList     byte = 0
 	InfoTaxRatio byte = 7
+	// InfoNPCHired is {u32 fortress, u8 hired}, for the holder's guild.
+	InfoNPCHired byte = 0x12
 	InfoNotice   byte = 0x1a
 )
 
@@ -23,12 +25,47 @@ const (
 	CmdTaxInfo     byte = 0
 	CmdSetTaxRatio byte = 1
 	CmdTaxCollect  byte = 2
+	CmdNPCInfo     byte = 3
+	CmdHireNPC     byte = 4
 	CmdNoticeRead  byte = 0x19
 	CmdNoticeWrite byte = 0x1a
 )
 
+// The hired NPCs' bits (READ s:0x4c93d0).
+const (
+	HireBattleAide uint8 = 1
+	HireSmith      uint8 = 2
+	HireTrainer    uint8 = 4
+	hireAll              = HireBattleAide | HireSmith | HireTrainer
+)
+
+// CanHire reports whether npc names NPCs there are. OURS: the original takes
+// the gold for any bit.
+func CanHire(npc uint8) bool { return npc != 0 && npc&^hireAll == 0 }
+
+// MenuRole is what a fortress NPC's interactions ids need: the manager's want
+// the fortress's holder, the others' the holder that hired them (hired, 0 for
+// the manager's). ok is false for any other NPC (READ s:0x4c93d0).
+func MenuRole(ids []byte) (hired uint8, ok bool) {
+	for _, r := range []struct{ id, hired byte }{{ManagerInteraction, 0}, {0x19, HireBattleAide}, {0x1a, HireSmith}, {0x1b, HireTrainer}} {
+		for _, id := range ids {
+			if id == r.id {
+				return r.hired, true
+			}
+		}
+	}
+	return 0, false
+}
+
 // ManagerInteraction is the fortress manager's interaction id.
 const ManagerInteraction byte = 0x17
+
+// Hiring an NPC costs its guild's master gold and the guild GP (READ
+// s:0x632100, s:0x61e330).
+const (
+	HireGold int64 = 30000
+	HireGP   int64 = 3000
+)
 
 // Refusals the manager's commands answer beside fortress.go's.
 const (
@@ -36,6 +73,9 @@ const (
 	ErrNotFound       = 0x0003
 	ErrUnknownCommand = 0x0005
 	ErrNotOwner       = 0x2806
+	ErrAlreadyHired   = 0x2809
+	ErrNotEnoughGP    = 0x280e
+	ErrWarRunning     = 0x2818
 	ErrNoticeTooLong  = 0x283f
 )
 
@@ -126,4 +166,9 @@ func RatioFor(f Fortress, ownGuildOrUnion bool) int16 {
 		return 0
 	}
 	return f.TaxRatio
+}
+
+// EncodeNPCHired is OpInfo kind 0x12 (READ s:0x620090).
+func EncodeNPCHired(f Fortress) []byte {
+	return append(binary.LittleEndian.AppendUint32([]byte{InfoNPCHired}, uint32(f.ID)), f.NPCHired)
 }

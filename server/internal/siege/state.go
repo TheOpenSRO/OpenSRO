@@ -60,6 +60,24 @@ func IDByCode(code string) int64 {
 	return 0
 }
 
+// IDOfStaff is the fortress a manager, battle aide, smith or trainer stands
+// in, by its code name, 0 for another NPC. The original asks the world the NPC
+// stands in; the fortresses' staff share no code (INFERRED).
+func IDOfStaff(code string) int64 {
+	code = strings.ToUpper(code)
+	switch {
+	case !strings.Contains(code, "_FORTRESS_"):
+		return 0
+	case strings.HasPrefix(code, "NPC_KT_"):
+		return 3
+	case strings.HasPrefix(code, "NPC_CH_") && strings.HasSuffix(code, "1"):
+		return 1
+	case strings.HasPrefix(code, "NPC_CH_") && strings.HasSuffix(code, "2"):
+		return 6
+	}
+	return 0
+}
+
 // NoticeMax is the longest notice, in bytes (READ s:0x62fa80: 0x79 and more
 // refused).
 const NoticeMax = 0x78
@@ -69,6 +87,8 @@ var (
 	ErrNoFortress = errors.New("siege: no such fortress")
 	// ErrTaxShort is a collect of more than is there.
 	ErrTaxShort = errors.New("siege: not that much tax")
+	// ErrHired is a hire of an NPC already there.
+	ErrHired = errors.New("siege: the NPC is hired already")
 )
 
 // Store keeps the fortresses.
@@ -82,6 +102,8 @@ type Store interface {
 	AddTax(ctx context.Context, id int64, delta int64) error
 	// TakeTax takes amount out, or ErrTaxShort.
 	TakeTax(ctx context.Context, id int64, amount int64) error
+	// HireNPC sets npc's bits, or ErrHired when one of them is set.
+	HireNPC(ctx context.Context, id int64, npc uint8) error
 }
 
 // MemStore is a Store in memory.
@@ -161,6 +183,17 @@ func (m *MemStore) TakeTax(_ context.Context, id int64, amount int64) error {
 			return ErrTaxShort
 		}
 		f.Tax -= amount
+		return nil
+	})
+}
+
+// HireNPC hires.
+func (m *MemStore) HireNPC(_ context.Context, id int64, npc uint8) error {
+	return m.change(id, func(f *Fortress) error {
+		if f.NPCHired&npc != 0 {
+			return ErrHired
+		}
+		f.NPCHired |= npc
 		return nil
 	})
 }
@@ -262,4 +295,9 @@ func (s *SQLStore) TakeTax(ctx context.Context, id int64, amount int64) error {
 		return ErrTaxShort
 	}
 	return s.exec(ctx, ErrTaxShort, `UPDATE siege_fortress SET tax = tax - $2 WHERE fortress_id = $1 AND tax >= $2`, id, amount)
+}
+
+// HireNPC hires.
+func (s *SQLStore) HireNPC(ctx context.Context, id int64, npc uint8) error {
+	return s.exec(ctx, ErrHired, `UPDATE siege_fortress SET npc_hired = npc_hired | $2::int WHERE fortress_id = $1 AND npc_hired & $2::int = 0`, id, int(npc))
 }

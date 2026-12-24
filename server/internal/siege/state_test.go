@@ -60,6 +60,16 @@ func checkStore(t *testing.T, s Store) {
 	if f, _ := s.Get(ctx, 1); f.Tax != 0 {
 		t.Errorf("tax under 0: %d", f.Tax)
 	}
+	for _, c := range []struct {
+		npc  uint8
+		err  error
+		left uint8
+	}{{1, nil, 1}, {1, ErrHired, 1}, {4, nil, 5}} {
+		err := s.HireNPC(ctx, 3, c.npc)
+		if f, _ := s.Get(ctx, 3); !errors.Is(err, c.err) || f.NPCHired != c.left {
+			t.Errorf("hiring %d: %v, hired %d; want %v, %d", c.npc, err, f.NPCHired, c.err, c.left)
+		}
+	}
 	if _, err := s.Get(ctx, 2); !errors.Is(err, ErrNoFortress) {
 		t.Errorf("fortress 2, out of service: %v", err)
 	}
@@ -107,6 +117,7 @@ func TestWire1055(t *testing.T) {
 	want("ratio", EncodeTaxRatio(3, -20), "0703000000ecff")
 	want("info", EncodeTaxInfo(Fortress{ID: 1, TaxRatio: 5, Tax: 256}), "00010100000005000001000000000000")
 	want("notice", EncodeNotice(Fortress{ID: 1, Notice: "x"}), "190101000000010078")
+	want("hired", EncodeNPCHired(Fortress{ID: 3, NPCHired: 5}), "120300000005")
 	want("refusal", EncodeRefusal(CmdSetTaxRatio, ErrNotOwner), "01020628")
 }
 
