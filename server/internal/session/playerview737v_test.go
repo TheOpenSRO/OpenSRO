@@ -220,10 +220,10 @@ func TestAStaleSessionsZoneChangeLeavesTheLiveSessionAlone(t *testing.T) {
 	}
 }
 
-// N5: the zone notice goes only where its spawn or despawn goes. A session
-// in view with no view of its own, or one that already holds the arrival,
-// hears neither (NewTestSession panics on any send).
-func TestAZoneNoticeGoesOnlyWithItsSpawnOrDespawn(t *testing.T) {
+// N5: an arrival or a leave sends nothing to a session in view with no view
+// of its own, nor the spawn to one that already holds the arrival, nor the
+// despawn to one that does not (NewTestSession panics on any send).
+func TestArrivalAndLeaveReachOnlyTheirHolders(t *testing.T) {
 	f := startDeadWorldFixture(t)
 	ea, _ := f.hub.EntityByCharacterID(f.aria)
 	noView := gateway.NewTestSession(73751)
@@ -240,13 +240,13 @@ func TestAZoneNoticeGoesOnlyWithItsSpawnOrDespawn(t *testing.T) {
 	hv.mu.Unlock()
 	defer func() {
 		if r := recover(); r != nil {
-			t.Fatalf("a zone notice was sent without its spawn or despawn (%v)", r)
+			t.Fatalf("a session that should hear nothing was sent a message (%v)", r)
 		}
 	}()
 	recips := []world.Entity{{Session: noView, CharacterID: 300}, {Session: holder, CharacterID: 301}}
-	spawnPlayerToOthersAs(d, ea, recips, spawnArrival, zoneNoticeFrame(zoneNoticeEntered, ea))
+	spawnPlayerToOthersAs(d, ea, recips, spawnArrival)
 	hv.mu.Lock()
-	delete(hv.known, f.aria) // holds nothing now: no despawn, so no notice
+	delete(hv.known, f.aria) // holds nothing now: no despawn
 	hv.mu.Unlock()
 	departPlayer(f.hub, ea, world.WatchersOf(recips))
 }

@@ -113,7 +113,6 @@ var knownOpcodes = map[uint16]string{
 	0x00B1: "quest",
 	0x00B5: "world",
 	0x00B6: "quest",
-	0x00B7: "world",
 	0x00B8: "world",
 	0x00B9: "world",
 	0x00BA: "quest",

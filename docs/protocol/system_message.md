@@ -182,7 +182,7 @@ OURS, type 0: the help and developer hints at login ("Type /help ...", "Develope
 Ctrl+F1", "Debug panel ... Ctrl+F3", "Stuck in a wall ... /unstuck"), "Developer tools shown/
 hidden", the console and GM replies, "Quickslots are full.", "You have not learned that skill
 yet.", the dead-input line, the ground-pick hints for self/ground casts, "Select a target first",
-"The skill's data is still loading", "X entered/left the zone", "Berserk!" and its refusal, the
+"The skill's data is still loading", "Berserk!" and its refusal, the
 death line, "Revived.", "Recovered ...", the quest, trade, friend and guild lines, "Screenshot
 saved", the unstuck lines and the debug panel's lines. **Removed**: "Assigned skill to quickslot
 N ..." and "Put the item on quickslot N." -- retail writes nothing there; they go to the log file

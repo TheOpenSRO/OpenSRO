@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-fifty-seventh round — No line for every player who comes or goes
+
+The user: the client shows everyone who logs in and out; the original never
+did, only friends, party, guild and the like. "I'm tired of the log spam."
+
+- **Cause.** "X entered the zone." / "X left the zone." were ours: a message
+  0x00B7 to everyone in view of an arrival, a zone change or a logout. The
+  original has neither the message nor the lines.
+- **Removed** on both sides: the message, its sender and the two lines. A
+  new client writes none on an older server; an older client gets none from a
+  new server.
+- **What the original writes** (READ, already built, unchanged): a friend's
+  "has logged on / off"; a guild member's login and logout; a party member
+  who drops out by logging out; an academy member's login and logout. A party
+  has no login line: a logout leaves the party.
+- Tests: an arrival or a leave now sends 20 watchers one message each, was two
+  (`crowd736_bench_test.go`); the player spawn tests on both sides.
+
 ## One-thousand-and-fifty-sixth round — A pet a wall holds comes back to its owner
 
 The user: pickup and attack pets "often get stuck and then I can't see them
