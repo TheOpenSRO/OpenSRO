@@ -159,7 +159,10 @@ func _lightning(delta: float) -> void:
 		if _next_flash <= 0.0:
 			_flash_age = 0.0
 			_next_flash = -1.0
-	elif _kind == RAIN and _flash_age < 0.0 and _rng.randi() % 3000 == 0:
+	# Round 1059: the server's kind change steps the old amount down to 0 while
+	# still naming Rain (climate.go aim/advance), so a zero-intensity rain is
+	# no rain at all -- no thunder or flash until drops are actually falling.
+	elif _kind == RAIN and _intensity > 0 and _flash_age < 0.0 and _rng.randi() % 3000 == 0:
 		var sample := _rng.randi_range(1, 3)
 		var audio := AudioService.instance()
 		if audio != null:

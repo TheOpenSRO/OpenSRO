@@ -77,6 +77,18 @@ func _run() -> void:
 	_check(w._flash.visible and w._flash.mouse_filter == Control.MOUSE_FILTER_IGNORE, "delayed flash leaves input alone")
 	w.set_weather(w.CLEAR, 0)
 	_check(not w.is_processing() and not w._flash.visible and w._snow.instances.visible_instance_count == 0 and w._slow_snow.instances.visible_instance_count == 0, "off immediately clears batches and lightning")
+	# Round 1059: a zero-amount rain (the server's kind-change step) rolls no
+	# thunder/flash.
+	w.set_weather(w.RAIN, 0)
+	w._rng.seed = 1
+	var flashed := false
+	for i in 20000:
+		w._flash_age = -1.0
+		w._next_flash = -1.0
+		w._lightning(0.0)
+		if w._flash_age >= 0.0:
+			flashed = true
+	_check(not flashed, "no lightning at rain intensity 0")
 	w.free()
 	print("world_weather: %d failures" % _failures)
 	quit(1 if _failures > 0 else 0)

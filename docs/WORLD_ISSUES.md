@@ -7679,6 +7679,18 @@ Reported: a player whose line dropped could not log in again for 15 minutes.
 - A proxy with its own limit of one login an account refuses before the server is asked; OpenFilter's
   `accounts.max_sessions` is best 0 here.
 
+## One-thousand-and-fifty-ninth round — No thunder from a zero-amount rain
+
+A verification of the bug scan: `WorldWeather._lightning` rolled thunder and
+a flash whenever the kind was Rain, even at intensity 0. The server's climate
+steps the old amount down to 0 before switching kind (`climate.go aim`), so
+a client could hear a storm and see a flash with no rain on screen
+(MEASURED: 5 flashes in 20,000 `_lightning` calls at RAIN 0).
+
+- Built: the roll now also needs `_intensity > 0`.
+- Test: `world_weather_test.gd` ("no lightning at rain intensity 0") --
+  0 failures.
+
 ## One-thousand-and-forty-sixth round — The consignment market
 
 `docs/protocol/open_market.md` has the reading.
