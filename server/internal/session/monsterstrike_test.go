@@ -321,8 +321,9 @@ func startStrikeZoneWithSkills(t *testing.T, rows map[int64]*refdata.Skill, extr
 		break
 	}
 	// Drain the entered/left notices, so each client's next barrier holds
-	// only what the test itself caused.
-	for _, c := range []*strikeClient{z.aria, z.bram, z.cyra} {
+	// only what the test itself caused. Cyra first: the zone change answers
+	// before it tells the others, and Cyra's next request waits for its end.
+	for _, c := range []*strikeClient{z.cyra, z.aria, z.bram} {
 		c.barrier(t)
 	}
 	return z
