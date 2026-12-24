@@ -75,6 +75,8 @@ type Battle struct {
 	records map[int64]*Record
 	// unsealed is when the last guard tower fell, zero while one stands.
 	unsealed time.Time
+	// closed is when a capture shut the attackers out (entry.go).
+	closed time.Time
 }
 
 type guildDamage struct {

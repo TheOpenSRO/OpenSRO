@@ -7501,6 +7501,18 @@ back in full on stopping.
   INFERRED.
 - Checked and left alone: thunder rolls 1 in 3000 per frame whenever the
   kind is rain, without looking at the amount, as in the original.
+## Round 1072 — The ways into a fortress
+
+- Nobody could get into a fortress: its entrances in the field were refused as "an instanced area". They work now, in war and in peace.
+- In a war the entrances ask who comes: no job suit, a part in the war, room on that side, and no attacker for five minutes after a capture. The wait is told and counted down (`docs/protocol/siege.md`, "Coming and going").
+- The war's start sends people without a part to the town gate. A capture sends everybody who now attacks to an entrance outside. Five seconds after the war only the owner's guild stays.
+- The dead of the attackers came back in town. They come back at an entrance outside, or at their command post.
+- The war's icon under the player's block showed on the fortress's ground only. A member of a guild with a part sees it everywhere.
+- Whoever arrives on a fortress's ground cannot be hit for 11 seconds, not 6 as elsewhere.
+- A battle rank's buff from the last war stayed on into a new one. The new war's start takes it off.
+- An enemy's pet could not be attacked with a click in a fortress war or Capture the Flag. It can now, as its owner can.
+- MEASURED in the game: both sides in through an entrance; the heart broken, the old holder sent outside, refused at the entrance and shown the time left.
+- OPEN: a full side and a job suit were tested in code only. A capture's wait is gone after a server restart.
 
 ## Round 1071 — A war's record, who may hit what, the return to the fortress
 

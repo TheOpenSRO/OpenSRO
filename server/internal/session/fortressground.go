@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"log/slog"
 	"math"
 	"math/rand/v2"
 
@@ -51,7 +50,7 @@ func (f *fortressField) sideIn(ctx context.Context, fortress, characterID int64)
 }
 
 // sendOutsidersOut returns everybody on a fighting fortress's ground who is on
-// no side there to its return point. The dead are left to their own return.
+// no side there to the fortress's town. The dead are left to their own return.
 func sendOutsidersOut(ctx context.Context, deps RegenDeps) {
 	f, rt := fortressStanding.Load(), fortressRT.Load()
 	if f == nil || rt == nil {
@@ -74,11 +73,7 @@ func sendOutsidersOut(ctx context.Context, deps RegenDeps) {
 		if side, fighting := f.sideIn(ctx, fortress, e.CharacterID); !fighting || side != siege.Outsider {
 			continue
 		}
-		if _, err := warpHome(ctx, e.Session, deps.Equipment, rt.chars, f.hub, deps.Berserk, "fortress war: no part in it"); err != nil {
-			slog.Warn("fortress: sending an outsider out", "character_id", e.CharacterID, "err", err)
-			continue
-		}
-		slog.Info("fortress: outsider sent out", "fortress", fortress, "character_id", e.CharacterID)
+		f.sendOff(ctx, deps, e, fortress, f.town, "no part in the war")
 	}
 }
 
@@ -93,7 +88,10 @@ func fortressReturn(ctx context.Context, e world.Entity) (arrivalPlace, bool) {
 	if fortress == 0 {
 		return arrivalPlace{}, false
 	}
-	side, _ := f.sideIn(ctx, fortress, e.CharacterID)
+	side, fighting := f.sideIn(ctx, fortress, e.CharacterID)
+	if !fighting {
+		return arrivalPlace{}, false
+	}
 	switch side {
 	case siege.Defender:
 		// READ s:0x601700: the holder's guild at the Gate of Resurrection, its
@@ -106,9 +104,9 @@ func fortressReturn(ctx context.Context, e world.Entity) (arrivalPlace, bool) {
 		if at, ok := f.atCamp(ctx, fortress, e.CharacterID); ok {
 			return at, true
 		}
-		return f.atPoint(fortress, fortressGate)
 	}
-	return arrivalPlace{}, false
+	// READ s:0x60181f: everybody else outside, at an entrance.
+	return f.outside(fortress)
 }
 
 func (f *fortressField) heldBy(fortress, guildID int64) bool {

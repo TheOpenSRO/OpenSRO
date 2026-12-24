@@ -106,6 +106,8 @@ signal changed
 signal period_changed(kind: int)
 ## Minutes to the war's start, or to its end.
 signal notice(start: bool, minutes: int)
+## The list came, with the war's waits.
+signal listed
 ## A guild took a fortress during the war.
 signal taken(fortress: int, guild: String)
 ## Every guard tower of a fortress is down.
@@ -156,6 +158,11 @@ var grounds := {}
 var guards := {}
 ## This player's guild's fortress, 0 for none, and the NPCs it hired.
 var own := 0
+## The fortress whose war this player's guild has a part in, 0 for none (OURS).
+var part := 0
+## Fortress id -> [seconds until its attackers may enter, until its heart can be
+## struck], as the list came (READ c:0x895d52, c:0x895d9e).
+var waits := {}
 var hired := 0
 ## This player's guild's sign-up, {fortress, union}, empty for none.
 var request := {}
@@ -225,12 +232,14 @@ func handle_info(data: PackedByteArray) -> bool:
 	match c.u8():
 		INFO_LIST:
 			var got := {}
+			var left := {}
 			for _i in c.u8():
 				var id := c.u32()
 				got[id] = _row(c)
-				for _j in 2:
+				left[id] = [0, 0]
+				for j in 2:
 					if c.u8() != 0:
-						c.u32()
+						left[id][j] = c.u32()
 			var p := c.u8()
 			var mine := c.u32()
 			if not c.ok:
@@ -238,7 +247,10 @@ func handle_info(data: PackedByteArray) -> bool:
 			rows = got
 			periods = p
 			own = mine
+			part = c.u32() # an older server sends none, which reads 0
+			waits = left
 			hired = 0
+			listed.emit()
 		INFO_TAKEN:
 			var id := c.u32()
 			var row := _row(c)

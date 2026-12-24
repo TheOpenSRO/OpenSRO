@@ -97,6 +97,7 @@ func setup(w: Node) -> void:
 	net.notice.connect(on_notice)
 	net.taken.connect(on_taken)
 	net.unsealed.connect(on_unsealed)
+	net.listed.connect(on_listed)
 	net.rewarded.connect(on_rewarded)
 	net.struct_state.connect(on_struct_state)
 	net.camp_fallen.connect(on_camp_fallen)
@@ -113,6 +114,7 @@ func _exit_tree() -> void:
 		net.notice.disconnect(on_notice)
 		net.taken.disconnect(on_taken)
 		net.unsealed.disconnect(on_unsealed)
+		net.listed.disconnect(on_listed)
 		net.rewarded.disconnect(on_rewarded)
 		net.struct_state.disconnect(on_struct_state)
 		net.camp_fallen.disconnect(on_camp_fallen)
@@ -532,33 +534,51 @@ static var RANKS := ["SN_SKILL_ASSAULTING_SOILDER", "SN_SKILL_ELITE_ASSAULTING_S
 ## c:0x896b89, by fortress).
 const SEAL_SECONDS := 180
 var _seal := {}
+## And until the attackers may come in again after a capture.
+var _entry := {}
 var _second := 0.0
 
 ## A second of the war on this client (READ c:0x93a450, c:0x7b7580).
 func tick_war() -> void:
-	for id: int in _seal.keys():
-		_seal[id] -= 1
-		if _seal[id] <= 0:
-			_seal.erase(id)
+	for waits: Dictionary in [_entry, _seal]:
+		for id: int in waits.keys():
+			waits[id] -= 1
+			if waits[id] <= 0:
+				waits.erase(id)
 	show_war(true)
 
-## When the wait for the heart is told (READ c:0x7b69a0).
+func on_listed() -> void:
+	_entry.clear()
+	_seal.clear()
+	for id: int in net.waits:
+		if int(net.waits[id][0]) > 0:
+			_entry[id] = int(net.waits[id][0])
+		if int(net.waits[id][1]) > 0:
+			_seal[id] = int(net.waits[id][1])
+	show_war()
+
+## When a wait is told (READ c:0x7b69a0).
 static func seal_told(left: int) -> bool:
 	return left > 0 and (left % 60 == 0 or left == 90 or left < 31)
 
-## The two icons at the player's block (READ c:0x7b62c0, c:0x7b69a0), on a
-## fighting fortress's ground only.
+## The two icons at the player's block (READ c:0x7b62c0, c:0x7b69a0): wherever
+## a member of a guild with a part in the war is, and on the ground.
 func show_war(count := false) -> void:
 	var info = world.get("_hud_player_info") if world != null else null
 	if info == null:
 		return
-	var id := _ground() if world.call("_in_fortress_war") else 0
+	var id: int = net.part if net.periods & FortressNet.PERIOD_WAR != 0 else 0
+	if id == 0 and world.call("_in_fortress_war"):
+		id = _ground()
 	if id == 0:
 		info.set_battle_rank("", "")
 		info.set_fortress("")
 		return
 	var left := int(_seal.get(id, 0))
-	info.set_fortress(war_tip(id, left))
+	var closed := int(_entry.get(id, 0))
+	info.set_fortress(war_tip(id, left, closed))
+	if count and seal_told(closed):
+		_line("UIIT_MSG_FORT_ETC_ENTER_COUNTDOWN", "It is allowed to enter the fortress after %d seconds.", [closed])
 	if count and seal_told(left):
 		_line("UIIT_MSG_FORT_ATTACK_FORT_STONE_COUNTDOWN", "It is allowed to attack Fortress Heart after %d seconds.", [left])
 	var ranks: Array = _tables().battle_ranks()
@@ -577,15 +597,18 @@ static func rank_of(ranks: Array, kills: int) -> int:
 			rank = i + 1
 	return rank
 
-func war_tip(id: int, left: int) -> String:
+func war_tip(id: int, left: int, closed := 0) -> String:
 	var tip := "%s : %s\n%s : %s" % [_text("UIIT_STT_FORT_OFFICAL_FORTRESSNAME", "Fortress name"), _fortress_text(id),
 		_text("UIIT_STT_FORT_OFFICAL_OCCUPYGUILD", "Occupying guild"), String((net.rows.get(id, {}) as Dictionary).get("guild", ""))]
+	if closed > 0:
+		tip += "\n%s : %s" % [_text("UIIT_STT_FORT_ETC_ENTER_COUNTDOWN", "Period available of entering the fortress"), _wait_text(closed)]
 	if left > 0:
-		var time := "%d%s" % [left % 60, _text("PARAM_SECOND", "Second(s)")]
-		if left >= 60:
-			time = "%d%s %s" % [left / 60, _text("PARAM_MINUTE", "Minute(s)"), time]
-		tip += "\n%s : %s" % [_text("UIIT_STT_FORT_ETC_ATTACK_FORT_STONE_COUNTDOWN", "Period available of attacking the heart"), time]
+		tip += "\n%s : %s" % [_text("UIIT_STT_FORT_ETC_ATTACK_FORT_STONE_COUNTDOWN", "Period available of attacking the heart"), _wait_text(left)]
 	return tip
+
+func _wait_text(left: int) -> String:
+	var time := "%d%s" % [left % 60, _text("PARAM_SECOND", "Second(s)")]
+	return time if left < 60 else "%d%s %s" % [left / 60, _text("PARAM_MINUTE", "Minute(s)"), time]
 
 func on_ranked(who: String, rank: int) -> void:
 	if rank < 1 or rank > RANKS.size():

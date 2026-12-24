@@ -94,6 +94,8 @@ type fortressField struct {
 	kept      map[uint32]siege.Saved
 	keptHeart map[int64]int64
 	keptAt    time.Time
+	// clearances are the times people are sent off a ground (fortressentry.go).
+	clearances []clearance
 }
 
 var fortressStanding atomic.Pointer[fortressField]

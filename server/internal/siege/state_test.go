@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
@@ -162,10 +163,10 @@ func TestWire1055(t *testing.T) {
 		}
 	}
 	want("list", EncodeList([]Row{{Fortress: 1}, {Fortress: 3, Guild: "Ab", GuildID: 5, Master: "C", Notice: "hi",
-		CrestRev: 6, UnionID: 7, UnionCrst: 8}}, PeriodTax, 3),
+		CrestRev: 6, UnionID: 7, UnionCrst: 8, EntryWait: 5 * time.Minute, SealWait: 1500 * time.Millisecond}}, PeriodTax, 3, 1),
 		"0002"+"01000000"+"0000"+"00000000"+"0000"+"0000"+"00000000"+"00000000"+"00000000"+"0000"+
-			"03000000"+"02004162"+"05000000"+"010043"+"02006869"+"06000000"+"07000000"+"08000000"+"0000"+
-			"04"+"03000000")
+			"03000000"+"02004162"+"05000000"+"010043"+"02006869"+"06000000"+"07000000"+"08000000"+"012c010000"+"0102000000"+
+			"04"+"03000000"+"01000000")
 	want("ratio", EncodeTaxRatio(3, -20), "0703000000ecff")
 	want("info", EncodeTaxInfo(Fortress{ID: 1, TaxRatio: 5, Tax: 256}), "00010100000005000001000000000000")
 	want("notice", EncodeNotice(Fortress{ID: 1, Notice: "x"}), "190101000000010078")

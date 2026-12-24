@@ -193,6 +193,7 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 		}
 		return
 	}
+	f.clearAfterCapture(s.fortress)
 	fortressTaken(c.ctx, s.fortress, blow.Taken)
 	keepHeart(c.ctx, s.fortress, nil)
 	f.clearItems(s.fortress)

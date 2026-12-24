@@ -254,7 +254,7 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	}
 	// A gate in another game world is refused (OURS, round 642's review)
 	// but to a player in that world (round 1030: the way out of a tomb).
-	if in := instanceOf(hub); !inOpenWorld(gatePoint) && (in == nil || int(in.ID.World) != gatePoint.WorldID) {
+	if in := instanceOf(hub); !inOpenWorld(gatePoint) && fortressOfPoint(gatePoint) == 0 && (in == nil || int(in.ID.World) != gatePoint.WorldID) {
 		return refuse(0, "that gate is in an instanced area OpenSRO does not have yet", "gate", gateCode, "world", gatePoint.WorldID)
 	}
 	// The interaction range, READ (round 642's review): HandleTeleportUse
@@ -297,6 +297,14 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 	// before a short purse, since its charge is the compare.
 	shared := sharedWorldAt(dest)
 	party := partyWorldAt(dest)
+	// Round 1072: a fortress's ground is part of the open world.
+	toFortress := fortressOfPoint(dest) != 0
+	if toFortress {
+		shared, party = nil, nil
+		if code := enterFortress(ctx, dest, current); code != 0 {
+			return refuse(code, teleportRefusalReason(code), "gate", gateCode, "dest", dest.Code)
+		}
+	}
 	// Round 1033: Roc's summit, while the mountain's gate is open (roc.go).
 	toRoc := isRocGate(dest)
 	if toRoc {
@@ -304,7 +312,7 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 			return refuse(0, rocClosedText(), "gate", gateCode, "dest", dest.Code)
 		}
 	}
-	if !inOpenWorld(dest) && shared == nil && party == nil {
+	if !inOpenWorld(dest) && !toFortress && shared == nil && party == nil {
 		return refuse(0, "that destination is an instanced area OpenSRO does not have yet", "gate", gateCode, "dest", dest.Code, "world", dest.WorldID)
 	}
 	// Round 936 (scopedrules936.go, OURS): a scoped rule refusing this
@@ -608,6 +616,14 @@ func teleportRefusalReason(code uint16) string {
 		return "you are not near that gate"
 	case teleportScrollWorking:
 		return "a teleport scroll is already working"
+	case siege.ErrEntryJobSuit:
+		return "you cannot enter the fortress in a job suit"
+	case siege.ErrEntryFull:
+		return "your side's half of the fortress is full"
+	case siege.ErrEntryNoPart:
+		return "your guild has no part in this war"
+	case siege.ErrEntryClosed:
+		return "the fortress was just taken; attackers may enter five minutes after"
 	}
 	return fmt.Sprintf("teleport refused (code 0x%x)", code)
 }
