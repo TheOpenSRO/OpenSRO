@@ -23,6 +23,18 @@ class World extends Node:
 		log.append(t)
 	func _show_banner(_k: String, _t: String) -> void:
 		pass
+	func _structure_world() -> Object:
+		return self
+	func siege_places() -> Dictionary:
+		return {85: Vector2(-12600, -4700), 88: Vector2(-12500, -4650)}
+	func siege_upgrades() -> Dictionary:
+		return {"STRUCTURE_GUARD_TOWER_01": ["STRUCTURE_LIGHTNING_TOWER_02", "STRUCTURE_BLAZE_TOWER_02", "STRUCTURE_FREEZING_TOWER_02",
+			"STRUCTURE_DARK_TOWER_02"], "STRUCTURE_BIG_GATE_JA_01": ["STRUCTURE_BIG_GATE_JA_02"]}
+	func siege_details(ref: int) -> Dictionary:
+		if ref > 2:
+			return {}
+		return {"code": ["", "STRUCTURE_GUARD_TOWER_01", "STRUCTURE_BIG_GATE_JA_01"][ref], "name": "N%d" % ref, "level": 1, "max_hp": 1000,
+			"repair": 5000, "icon": "etc\\strut_gate.ddj", "defence": 220, "gold": 10000, "gp": 1000}
 	func _in_fortress_war() -> bool:
 		return true
 	func _structure_title(uid: int) -> String:
@@ -66,6 +78,7 @@ func _initialize() -> void:
 	ui.net.notice.connect(ui.on_notice)
 	ui.net.rewarded.connect(ui.on_rewarded)
 	ui.net.struct_state.connect(ui.on_struct_state)
+	ui.net.structs_listed.connect(ui.on_structs)
 	ui.net.own = 3
 	ui.send = func(d: PackedByteArray) -> void: sent.append(d.hex_encode())
 
@@ -209,4 +222,71 @@ func _signing_up(ui, world, hud) -> void:
 	_check(world.log[-1] == "It is [20] minutes before end of the fortress war.", "a notice: %s" % world.log[-1])
 	ui.net.handle_info("0b0100000005000000580000000100".hex_decode())
 	_check(world.log[-1] == "[Gate] is destroyed.", "a broken structure: %s" % world.log[-1])
+	_battle_aide(ui, world, hud)
 	_done = true
+
+## Round 1062: the battle aide's map: choosing, repairing, upgrading.
+func _battle_aide(ui, world, hud) -> void:
+	world._talk_npc_code = "NPC_CH_FORTRESS_BATTLEAIDE"
+	var s: Array = ui.services(PackedByteArray([0x19]), 1, 1)
+	_check(s.size() == 1 and s[0].key == "fortress_structures", "the battle aide's one line")
+	sent.clear()
+	ui.handle_service("fortress_structures")
+	_check(sent.size() == 1 and sent[0].begins_with("0700000018"), "asks for the structures (got %s)" % [sent])
+	ui._id = 1
+	# A whole tower, a gate at 400 of 1000, one whose row is unknown.
+	ui.net.handle_info(_structs(1000, 400))
+	ui.net.handle_reply("180101000000025500000000000000580000000f0e0000".hex_decode())
+	var m = ui.map_window
+	_check(m != null and m.icon(85) != null and m.icon(88) != null and m.icon(99) == null, "an icon for each known structure")
+	if m == null:
+		return
+	_check(m.icon_path({"hp": 5, "max_hp": 5, "icon": "etc\\a.ddj"}) == "icon\\etc\\a.ddj"
+		and m.icon_path({"hp": 0, "max_hp": 5, "icon": "etc\\a.ddj"}) == "icon\\etc\\a_d.ddj"
+		and m.icon_path({"hp": 3, "max_hp": 5, "icon": "etc\\a.ddj"}) == "icon\\etc\\a_r.ddj", "whole, destroyed, damaged")
+	var repair = m.button("GDR_FORTRESS_MAP_REPAIR_BTN")
+	var upgrade = m.button("GDR_FORTRESS_MAP_UPGRADE_BTN")
+	_check(repair.disabled and upgrade.disabled, "nothing chosen, nothing to press")
+	m.icon(88).pressed.emit()
+	_check(m.shown("DURA_STA_STR") == "400/1000" and m.shown("STATE_STA_STR") == "Repair required", "the gate is damaged (%s, %s)" % [m.shown("DURA_STA_STR"), m.shown("STATE_STA_STR")])
+	_check(m.shown("SPECIAL_STA_STR").contains("1") and not repair.disabled and upgrade.disabled, "repair before upgrade; its wait: %s" % m.shown("SPECIAL_STA_STR"))
+	sent.clear()
+	repair.pressed.emit()
+	var box = hud.get_node_or_null("FortressConfirm")
+	_check(box != null and sent.is_empty() and box.sml.markup.contains("3,000"), "the price first")
+	box.confirmed.emit()
+	_check(sent.size() == 1 and sent[0].ends_with("0c010000005800000000000000"), "repairs (got %s)" % [sent])
+	ui.net.handle_info(_structs(1000, 1000))
+	ui.net.handle_reply("0c010100000058000000e8030000".hex_decode())
+	_check(m.shown("STATE_STA_STR") == "Normal" and repair.disabled and not upgrade.disabled, "whole again, now it can be upgraded")
+	_check(world.log[-1] == "[STRUCTURE_BIG_GATE_JA_01] Repair is complete.", "says so: %s" % world.log[-1])
+	sent.clear()
+	upgrade.pressed.emit()
+	box = hud.get_node_or_null("FortressConfirm")
+	box.confirmed.emit()
+	_check(sent.size() == 1 and sent[0].ends_with("0b010000005800000000"), "a gate has one way up (got %s)" % [sent])
+	m.icon(85).pressed.emit()
+	sent.clear()
+	upgrade.pressed.emit()
+	var c = m.class_window
+	_check(c != null and sent.is_empty(), "a tower asks its class")
+	c.choose("class", 2)
+	c.button("GDR_GUILD_POSITION_GRANT_BTN_OK").pressed.emit()
+	box = hud.get_node_or_null("FortressConfirm")
+	box.confirmed.emit()
+	_check(sent.size() == 1 and sent[0].ends_with("0b010000005500000002"), "the freezing class (got %s)" % [sent])
+	ui.net.handle_reply("0b023728".hex_decode())
+	_check(world.log[-1].contains("0x2837"), "too soon is said: %s" % world.log[-1])
+	var F = m.get_script()
+	_check(F.allowed({"code": "STRUCTURE_BIG_DEFENSIVE_POSITION_00", "level": 0, "hp": 0, "max_hp": 0, "next": ["x"]}) == [true, false, false], "an empty place is built on")
+	_check(F.repair_price(149760, 0, 936000) == 935999 and F.repair_price(5000, 1000, 1000) == 0 and F.commas(1234567) == "1,234,567", "prices")
+
+func _structs(tower: int, gate: int) -> PackedByteArray:
+	var b := PackedByteArray([0x0f, 1, 0, 0, 0, 3])
+	for r in [[85, 1, tower], [88, 2, gate], [99, 3, 5]]:
+		var o := PackedByteArray()
+		o.resize(15)
+		for i in 3:
+			o.encode_u32(i * 4, r[i])
+		b.append_array(o)
+	return b

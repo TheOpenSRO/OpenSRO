@@ -12,6 +12,7 @@ const KEY_NOTICE := "fortress_notice"
 const KEY_GP := "fortress_gp"
 const KEY_WAR := "fortress_war"
 const KEY_REQUEST := "fortress_request"
+const KEY_STRUCTURES := "fortress_structures"
 const KEY_HIRE_ONE := "fortress_hire:"
 const HIRE_GOLD := 30000
 const HIRE_GP := 3000
@@ -34,6 +35,12 @@ static var ERRORS := {0x2806: "UIIT_MSG_FORT_MANAGER_EMPLOY_NOTGRANT", 0x2807: "
 	0x280e: "UIIT_MSG_ERROR_GUILD_LEVEL_UP_GP_DEFICIT", 0x280f: "UIIT_MSG_INTERACTION_FAIL_NOT_ENOUGH_MONEY",
 	0x2815: "UIIT_MSG_FORT_MANAGER_TAX_ERROR_02", 0x2818: "UIIT_MSG_FORT_ETC_ERROR_WRONGACTION_FORTWAR",
 	0x2838: "UIIT_MSG_FORT_MANAGER_TAX_ERROR_03", 0x283f: "UIIT_MSG_FORTRESS_ERR_OVER_MAX_GUILD_INTRODUCTION_LEN",
+	0x2821: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06", 0x2823: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06",
+	0x2824: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06", 0x2825: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06",
+	0x2830: "UIIT_MSG_FORT_BATTLEAIDE_REPAIR_FAIL", 0x2831: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06",
+	0x2833: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_02", 0x2834: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL2",
+	0x2835: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL", 0x2836: "UIIT_MSG_ERROR_GUILD_LEVEL_UP_GP_DEFICIT",
+	0x2837: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL3", 0x2839: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL4",
 	0x284c: "UIIT_MSG_GUILD_INTRODUCE_ERR"}
 
 var world: Node
@@ -43,6 +50,8 @@ var tax_window: FortressTaxWindow
 var notice_window: FortressNoticeWindow
 var business_window: FortressBusinessWindow
 var request_window: FortressRequestWindow
+var map_window: FortressMapWindow
+var _structs: Array = []
 var lines: PackedStringArray = []
 var _question: PartyMatchConfirm
 var _official := ""
@@ -60,6 +69,7 @@ func setup(w: Node) -> void:
 	net.unsealed.connect(on_unsealed)
 	net.rewarded.connect(on_rewarded)
 	net.struct_state.connect(on_struct_state)
+	net.structs_listed.connect(on_structs)
 
 func _exit_tree() -> void:
 	if net != null and net.answered.is_connected(on_answer):
@@ -71,6 +81,7 @@ func _exit_tree() -> void:
 		net.unsealed.disconnect(on_unsealed)
 		net.rewarded.disconnect(on_rewarded)
 		net.struct_state.disconnect(on_struct_state)
+		net.structs_listed.disconnect(on_structs)
 	world = null
 
 ## The manager's lines (READ c:0x6fe030 item 0x33): tax, hiring (red for the
@@ -80,6 +91,8 @@ func _exit_tree() -> void:
 static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
 	if ids.has(FortressNet.ID_OFFICIAL):
 		return [NpcServiceReader.Service.new(KEY_REQUEST, "Application / cancellation of fortress war", "SN_FORTRESS_OFFICIAL_WARAPPLY")]
+	if ids.has(FortressNet.ID_BATTLE_AIDE):
+		return [NpcServiceReader.Service.new(KEY_STRUCTURES, "Combat assistant - Structure management", "SN_FORTRESS_BATTLEAIDE_STRUCTURE")]
 	if not ids.has(FortressNet.ID_MANAGER):
 		return []
 	NpcTalkView.line_colours.erase(KEY_HIRE)
@@ -107,6 +120,8 @@ func handle_service(key: String) -> bool:
 		KEY_REQUEST:
 			_official = String(world.get("_talk_npc_code")).to_upper()
 			_send(FortressNet.CMD_REQUEST_INFO)
+		KEY_STRUCTURES:
+			_send(FortressNet.CMD_UPGRADES)
 		KEY_NOTICE:
 			_send(FortressNet.CMD_NOTICE_READ)
 		KEY_GP:
@@ -182,6 +197,14 @@ func on_answer(cmd: int, code: int, v: Dictionary) -> void:
 			else:
 				_line("UIIT_MSG_FORT_OFFICIAL_WARAPPLY_CANCEL", "[%s] The application for occupation is cancelled.", [_name()])
 			_fill_request()
+		FortressNet.CMD_UPGRADES:
+			_id = int(v["fortress"])
+			_open_map(v["waits"])
+		FortressNet.CMD_REPAIR:
+			_line("UIIT_MSG_FORT_BATTLEAIDE_REPAIR_COMPLETE", "[%s] Repair is complete.", [_struct_name(int(v["id"]))])
+		FortressNet.CMD_UPGRADE:
+			_line("UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_COMPLETE", "[%s] Upgrade is complete.", [_struct_name(int(v["id"]))])
+			_send(FortressNet.CMD_UPGRADES)
 		FortressNet.CMD_NOTICE_READ:
 			_open_notice(String(v["notice"]))
 		FortressNet.CMD_NOTICE_WRITE:
@@ -329,6 +352,66 @@ func _open_tax(v: Dictionary) -> void:
 	_show(w)
 	w.centre_on(_hud().get_viewport_rect().size)
 	tax_window = w
+
+## A fortress's structures as they are: each with its row, its place on the map
+## and what it can become.
+func on_structs(fortress: int, list: Array) -> void:
+	var sw: Object = world.call("_structure_world")
+	var places: Dictionary = sw.siege_places()
+	_structs = []
+	for s: Dictionary in list:
+		var row: Dictionary = sw.siege_details(int(s["ref"]))
+		if row.is_empty() or not places.has(s["id"]):
+			continue
+		s = s.duplicate()
+		s.merge(row)
+		s["title"] = _text(row["name"], row["code"])
+		s["at"] = places[s["id"]]
+		s["next"] = sw.siege_upgrades().get(row["code"], [])
+		_structs.append(s)
+	if map_window != null and is_instance_valid(map_window) and map_window.fortress == fortress:
+		map_window.show_structs(_structs)
+
+func _struct_name(id: int) -> String:
+	for s in _structs:
+		if s["id"] == id:
+			return s["title"]
+	return ""
+
+func _open_map(waits: Dictionary) -> void:
+	if map_window != null and is_instance_valid(map_window) and map_window.visible and map_window.fortress == _id:
+		map_window.show_waits(waits)
+		return
+	if map_window != null and is_instance_valid(map_window):
+		map_window.queue_free()
+	var w := FortressMapWindow.new()
+	if not w.build_map(_hud().get("_builder"), _text("UIIT_PAG_FORT_BATTLEAIDE_STRUCTURE", "Combat assistant - Structure management"),
+			_id, FortressNet.name_strid(_id)):
+		w.free()
+		return
+	w.show_structs(_structs)
+	w.show_waits(waits)
+	w.repair_asked.connect(func(id: int, name_: String, gold: int) -> void:
+		_ask(_fill("UIIT_MSG_FORT_BATTLEAIDE_REPAIR_WINDOW_IMPROVE", "Do you want to repair [%s]?<br>[%s] gold is demanded for repair.",
+			[name_, FortressMapWindow.commas(gold)]), func() -> void: _send(FortressNet.CMD_REPAIR, _struct_bytes(id, 4))))
+	w.upgrade_asked.connect(func(id: int, name_: String, gold: int, gp: int, kind: int, build: bool) -> void:
+		_ask(_fill("UIIT_MSG_FORT_BATTLEAIDE_%s_WINDOW_IMPROVE" % ("CONSTRUCTION" if build else "UPGRADE"),
+			"Do you want to upgrade [%s]?<br>[%s] gold and [%d] GP are demanded for upgrade.",
+			[name_, FortressMapWindow.commas(gold), gp]), func() -> void: _send(FortressNet.CMD_UPGRADE, _struct_bytes(id, 1, kind))))
+	w.visibility_changed.connect(func() -> void:
+		if not w.visible:
+			_drop_question())
+	_show(w)
+	w.centre_on(_hud().get_viewport_rect().size)
+	map_window = w
+
+## {u32 structure} and `more` bytes, the first being `value`.
+static func _struct_bytes(id: int, more: int, value: int = 0) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(4 + more)
+	b.encode_u32(0, id)
+	b[4] = value
+	return b
 
 func _open_notice(words: String) -> void:
 	if notice_window != null and is_instance_valid(notice_window):

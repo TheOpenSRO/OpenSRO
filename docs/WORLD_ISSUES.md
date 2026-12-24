@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1062 — The fortress's structures are repaired and upgraded
+
+- A war's damage stays, across restarts, until the holding guild pays for it. The hired combat assistant's window shows the fortress's map with its structures, and repairs and upgrades them (`docs/protocol/siege.md`, "Repair and upgrade").
+- The world map's table may be a list of files, one for each section; the client now reads those too. Before, the world map was empty with such game files.
+- OPEN: barricades, the player's arrow on the assistant's map, the icons' tips. No structure has a feature to show.
+
+## Round 1061 — The war's rewards
+
+- At the war's end the holding guild's members on the fortress's ground get experience, and its master an item (`docs/protocol/siege.md`, "Rewards"). OURS: a line of its own when the master's bag is full.
+
 ## Round 1059 — Dismissed pets fade away
 
 - READ, `CICCos::vslot_019` (0x9c66e0, see `docs/protocol/appear_fade.md`). A despawn removes the companion from play and fades its model for 1.5 seconds. The client used to free it immediately, just as for a model replacement or zone reset.

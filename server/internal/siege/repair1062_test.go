@@ -33,3 +33,11 @@ func TestRepairPrice1062(t *testing.T) {
 		t.Errorf("the list: % x", b)
 	}
 }
+
+func TestEncodeStructs1062(t *testing.T) {
+	got := EncodeStructs(1, []StructRow{{ID: 88, Object: 7, HP: 300, State: 1}})
+	want := []byte{0x0f, 1, 0, 0, 0, 1, 88, 0, 0, 0, 7, 0, 0, 0, 0x2c, 1, 0, 0, 1, 0, 0}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("got % x, want % x", got, want)
+	}
+}

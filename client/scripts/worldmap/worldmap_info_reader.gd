@@ -427,9 +427,27 @@ const SECTION_DUNGEON := "Dungeonmap"
 ## section, a Korean gloss row under it, and rows commented out by putting
 ## `//` in the id column -- the Loksan map is one, and it has no region
 ## bounds at all.
-static func parse(data: PackedByteArray) -> ParsedTable:
+## The table of an archive. Some keep each section in a file of its own, and
+## the table is then the list of those files (round 1062).
+static func load_from(archive: Pk2Reader) -> ParsedTable:
+	var read := func(path: String) -> PackedByteArray:
+		var e := ObjectLoader.find_file(archive, path)
+		return archive.read_file(e) if e != null else PackedByteArray()
+	var data: PackedByteArray = read.call(TABLE_PATH)
+	var table := parse(data)
+	if not table.maps.is_empty():
+		return table
+	for line in _lines(data):
+		var part := line.strip_edges()
+		if part.get_extension().to_lower() == "txt":
+			var got := parse(read.call(TABLE_PATH.substr(0, TABLE_PATH.rfind("\\") + 1) + part), part.get_basename())
+			table.maps.append_array(got.maps)
+			table.dungeons.append_array(got.dungeons)
+	return table
+
+static func parse(data: PackedByteArray, first_section: String = SECTION_WORLD_AND_LOCAL) -> ParsedTable:
 	var table := ParsedTable.new()
-	var section := SECTION_WORLD_AND_LOCAL
+	var section := first_section
 	for line in _lines(data):
 		var cols := line.split("\t")
 		if line.begins_with("#section"):

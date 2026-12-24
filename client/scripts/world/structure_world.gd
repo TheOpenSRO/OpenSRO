@@ -411,6 +411,9 @@ const COL_MAX_HP := 59
 ## The structures' rows of the characterdata parts read so far: RefObjID ->
 ## [level, max health, name]; and the parts' last ids, in order.
 var _siege_rows: Dictionary = {}
+var _siege_details: Dictionary = {}
+var _siege_upgrades: Dictionary = {}
+var _siege_places: Dictionary = {}
 var _parts: Array = []
 var _parts_read: Dictionary = {}
 
@@ -429,9 +432,61 @@ func siege_row(ref_id: int) -> Array:
 			continue
 		if not _parts_read.has(part[1]):
 			_parts_read[part[1]] = true
-			_siege_rows.merge(siege_rows_of(TextDecode.utf16(_read_media(CHARACTERDATA + part[1]))))
+			var text := TextDecode.utf16(_read_media(CHARACTERDATA + part[1]))
+			_siege_rows.merge(siege_rows_of(text))
+			_siege_details.merge(siege_details_of(text))
 		break
 	return _siege_rows.get(ref_id, [0, 0, ""])
+
+## What the battle aide's map shows of a structure's row, {} without one.
+func siege_details(ref_id: int) -> Dictionary:
+	siege_row(ref_id)
+	return _siege_details.get(ref_id, {})
+
+## READ c:0x895bb0 (kind 0x0f), c:0x75c530: its icon, defence, repair price for
+## all its health, and the upgrade's price in gold and guild points.
+static func siege_details_of(text: String) -> Dictionary:
+	var out := {}
+	for line in text.split("\n"):
+		if not line.contains("\tSTRUCTURE_"):
+			continue
+		var cols := line.split("\t")
+		if cols.size() > 95 and cols[1].is_valid_int() and SiegeStructNet.kind_of_code(cols[2]) != 0:
+			out[int(cols[1])] = {"code": cols[2], "name": cols[COL_NAME], "level": int(cols[COL_LEVEL]), "max_hp": int(cols[COL_MAX_HP]),
+				"repair": int(cols[27]), "icon": cols[54], "defence": int(cols[71]), "gold": int(cols[94]), "gp": int(cols[95])}
+	return out
+
+## A structure's code -> what it can be upgraded to, siegestructupgradedata.txt:
+## a guard tower's are its classes.
+func siege_upgrades() -> Dictionary:
+	if _siege_upgrades.is_empty():
+		for line in TextDecode.utf16(_read_media(CHARACTERDATA + "siegestructupgradedata.txt")).split("\n"):
+			var cols := line.strip_edges().split("\t")
+			if cols.size() > 6 and cols[0] == "1":
+				_siege_upgrades[cols[1]] = Array(cols.slice(3, 7)).filter(func(c: String) -> bool: return c != "xxx" and c != "")
+	return _siege_upgrades
+
+## A structure's id (its event zone's) -> where it stands, in the world map's
+## units.
+func siege_places() -> Dictionary:
+	if not _siege_places.is_empty():
+		return _siege_places
+	var ids := {}
+	for line in TextDecode.utf16(_read_media(EVENTZONE_TABLE)).split("\n"):
+		var cols := line.split("\t")
+		if cols.size() > 2 and cols[0].strip_edges() == "1" and cols[2].begins_with("STRUCTURE_POS_"):
+			ids[cols[2]] = int(cols[1])
+	var data: Pk2Reader = w._open_pk2_if_set()
+	var e := ObjectLoader.find_file(data, "navmesh\\objectstring.ifo") if data != null else null
+	if e == null:
+		return {}
+	for entry: ObjectStringReader.Entry in ObjectStringReader.parse(data.read_file(e)):
+		if ids.has(entry.name) and not entry.is_dungeon():
+			var r := entry.region_xy()
+			_siege_places[ids[entry.name]] = Vector2(
+				(r.y - WorldmapInfoReader.REGION_Y_ORIGIN) * WorldmapInfoReader.REGION_SPAN + entry.position.x / 10.0,
+				(r.x - WorldmapInfoReader.REGION_X_ORIGIN) * WorldmapInfoReader.REGION_SPAN + entry.position.z / 10.0)
+	return _siege_places
 
 ## The structures' rows in one characterdata part.
 static func siege_rows_of(text: String) -> Dictionary:

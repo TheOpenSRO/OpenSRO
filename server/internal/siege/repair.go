@@ -162,3 +162,29 @@ func (s *SQLStore) SaveStruct(ctx context.Context, v Saved) error {
 	return s.exec(ctx, ErrNoFortress, `INSERT INTO siege_struct (fortress_id, structure_id, code, hp, state, made) VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (fortress_id, structure_id) DO UPDATE SET code = $3, hp = $4, state = $5, made = $6`, v.Fortress, v.ID, v.Code, v.HP, int(v.State), made)
 }
+
+// InfoStructs lists a fortress's structures, for the battle aide's map.
+const InfoStructs byte = 0x0f
+
+// StructRow is one structure of the list.
+type StructRow struct {
+	ID     int
+	Object uint32 // its RefObjID
+	HP     int
+	State  uint16
+}
+
+// EncodeStructs is OpInfo's list of a fortress's structures (READ c:0x895bb0):
+// {u32 fortress, u8 count, count x {u32 structure, u32 object, u32 health, u16
+// state, u8 named}}. A named one, a guild's camp, has its name behind it; none
+// can be built yet.
+func EncodeStructs(fortress int64, rows []StructRow) []byte {
+	b := append(appendID([]byte{InfoStructs}, fortress), byte(len(rows)))
+	for _, r := range rows {
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.ID))
+		b = binary.LittleEndian.AppendUint32(b, r.Object)
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.HP))
+		b = append(binary.LittleEndian.AppendUint16(b, r.State), 0)
+	}
+	return b
+}

@@ -108,7 +108,10 @@ func (rt *fortressRuntime) aide(ctx context.Context, sess *gateway.Session, e wo
 		reply(siege.EncodeRefusal(cmd, siege.ErrNotOwner))
 		return
 	}
+	// OURS: when the asker gets the list; the original's moments are not read.
+	list := func() { sendStall(sess, siege.OpInfo, siege.EncodeStructs(id, f.rows(id))) }
 	if cmd == siege.CmdUpgrades {
+		list()
 		reply(siege.EncodeUpgrades(id, f.waits(id)))
 		return
 	}
@@ -118,10 +121,11 @@ func (rt *fortressRuntime) aide(ctx context.Context, sess *gateway.Session, e wo
 	}
 	structure := int(binary.LittleEndian.Uint32(body[4:]))
 	var code uint16
+	var done []byte
 	if cmd == siege.CmdRepair {
 		var hp int
 		if hp, code = rt.repair(ctx, f, e.CharacterID, id, structure); code == 0 {
-			reply(siege.EncodeRepaired(id, structure, hp))
+			done = siege.EncodeRepaired(id, structure, hp)
 		}
 	} else {
 		class := uint8(0xff)
@@ -129,16 +133,31 @@ func (rt *fortressRuntime) aide(ctx context.Context, sess *gateway.Session, e wo
 			class = body[8]
 		}
 		if code = rt.upgrade(ctx, f, g, e.CharacterID, id, structure, class); code == 0 {
-			reply(siege.EncodeUpgraded(id, structure, class))
+			done = siege.EncodeUpgraded(id, structure, class)
 		}
 	}
 	if code != 0 {
 		reply(siege.EncodeRefusal(cmd, code))
 		return
 	}
+	list()
+	reply(done)
 	// Without f.mu: the doors' window takes it under its own lock.
 	f.resend(id, fortressUIDBase+uint32(structure))
 	tellGold(ctx, rt.chars, rt.hub, e.CharacterID, false)
+}
+
+// rows are a fortress's structures for the battle aide's map.
+func (f *fortressField) rows(fortress int64) []siege.StructRow {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []siege.StructRow
+	for _, s := range f.structs {
+		if s.fortress == fortress {
+			out = append(out, siege.StructRow{ID: s.ID, Object: s.refID, HP: s.HP, State: uint16(s.State)})
+		}
+	}
+	return out
 }
 
 func (f *fortressField) waits(fortress int64) []siege.Wait {

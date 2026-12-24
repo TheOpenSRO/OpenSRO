@@ -522,6 +522,13 @@ characterdata columns 94 to 96, the level the next one's column 33.
 Command 0x18 {u32 fortress}: `0xb05e` {0x18, 1, u32 fortress, u8 count, count x {u32
 structure, u32 time to its next upgrade}} (READ `s:0x634850`; OURS: seconds).
 
+The aide's map (READ `c:0x895bb0`): `0x385f` {0x0f, u32 fortress, u8 count, count x
+{u32 structure, u32 object, u32 health, u16 state, u8 named, the name when 1}}. OURS:
+it is sent with the answer to 0x18, and to whoever repaired or upgraded. The client
+has the rest from its own files: the icon (`_r` damaged, `_d` destroyed), the prices,
+the next objects, and the place, the event zone's point on the fortress's map. An
+empty defensive position is built on with command 0x0b, class 0 (READ `c:0x75c3b0`).
+
 A war's damage stays until it is repaired. OURS: a fortress nobody owns is whole
-again after each war. OPEN: building barricades (command 0x0a), and when the
+again after each war. OPEN: barricades (command 0x0a), and when the
 original's upgrade time starts again after a lost war (OURS: not).

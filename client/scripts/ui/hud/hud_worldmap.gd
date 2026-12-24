@@ -347,10 +347,9 @@ func _load_table() -> WorldmapInfoReader.ParsedTable:
 	var archive := _builder.media_archive()
 	if archive == null:
 		return null
-	var entry := ObjectLoader.find_file(archive, WorldmapInfoReader.TABLE_PATH)
-	if entry == null:
+	if ObjectLoader.find_file(archive, WorldmapInfoReader.TABLE_PATH) == null:
 		return null
-	return WorldmapInfoReader.parse(archive.read_file(entry))
+	return WorldmapInfoReader.load_from(archive)
 
 ## `worldmap_localinfo.txt` (WorldmapLocalInfoReader), unless a test set
 ## `local_table`. Missing, the world map shows no signs.

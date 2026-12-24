@@ -20,10 +20,15 @@ const CMD_TIMETABLE := 5
 const CMD_REQUEST_INFO := 6
 const CMD_REQUEST := 7
 const CMD_UNREQUEST := 8
+## The battle aide's (docs/protocol/siege.md, "Repair and upgrade").
+const CMD_UPGRADE := 0x0b
+const CMD_REPAIR := 0x0c
+const CMD_UPGRADES := 0x18
 const CMD_NOTICE_READ := 0x19
 const CMD_NOTICE_WRITE := 0x1a
 ## The interaction id of a fortress's manager.
 const ID_MANAGER := 0x17
+const ID_BATTLE_AIDE := 0x19
 ## The fortress official's, who takes the sign-ups, and the fortresses each one
 ## serves (READ, siegefortress.txt).
 const ID_OFFICIAL := 0x18
@@ -48,6 +53,7 @@ static var NOTICES := {1: [true, 30], 3: [false, 30], 4: [false, 20], 5: [false,
 const INFO_STRUCT := 0x0b
 const INFO_REQUEST_ADDED := 0x0c
 const INFO_RANK := 0x0e
+const INFO_STRUCTS := 0x0f
 const INFO_REQUEST_REMOVED := 0x0d
 const INFO_REQUEST_START := 0x33
 const INFO_REQUEST_END := 0x34
@@ -72,6 +78,8 @@ signal unsealed(fortress: int)
 signal rewarded(ok: bool)
 ## A structure's new state (SiegeStructNet.STATE_BROKEN).
 signal struct_state(uid: int, state: int)
+## A fortress's structures, for the battle aide's map: [{id, ref, hp, state}].
+signal structs_listed(fortress: int, list: Array)
 ## A battle rank earned: by `name`, "" for this player.
 signal ranked(name: String, rank: int)
 ## An answer to a command: its refusal code, 0 for done, and what it holds.
@@ -238,6 +246,16 @@ func handle_info(data: PackedByteArray) -> bool:
 			if not c.ok:
 				return false
 			struct_state.emit(uid, state)
+		INFO_STRUCTS:
+			var id := c.u32()
+			var list := []
+			for _i in c.u8():
+				list.append({"id": c.u32(), "ref": c.u32(), "hp": c.u32(), "state": c.u16()})
+				if c.u8() != 0:
+					c.text() # the guild whose camp it is
+			if not c.ok:
+				return false
+			structs_listed.emit(id, list)
 		INFO_RANK:
 			var who := "" if c.u8() != 0 else c.text()
 			var rank := c.u8()
@@ -304,6 +322,15 @@ func handle_reply(data: PackedByteArray) -> bool:
 				v = {"war_start": c.bytes(4), "war_end": c.bytes(4), "request_start": c.bytes(4), "request_end": c.bytes(4), "request": {}}
 				if c.u8() != 0:
 					v["request"] = {"fortress": c.u32(), "union": c.u8() != 0}
+			CMD_UPGRADE:
+				v = {"fortress": c.u32(), "id": c.u32(), "class": c.u8()}
+			CMD_REPAIR:
+				v = {"fortress": c.u32(), "id": c.u32(), "hp": c.u32()}
+			CMD_UPGRADES:
+				v = {"fortress": c.u32(), "waits": {}}
+				for _i in c.u8():
+					var id := c.u32()
+					v["waits"][id] = c.u32()
 			CMD_REQUEST, CMD_UNREQUEST:
 				v = {"fortress": c.u32(), "union": c.u8() != 0}
 			_:
