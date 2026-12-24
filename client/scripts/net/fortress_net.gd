@@ -9,6 +9,10 @@ class_name FortressNet
 const OP_COMMAND := 0x705e
 const OP_REPLY := 0xb05e
 const OP_INFO := 0x385f
+## The action window's return to the fortress (READ c:0x822970, c:0x88e1c0):
+## {u32 fortress}; only a refusal comes back, {2, u16 code}.
+const OP_RETURN := 0x705d
+const OP_RETURN_REPLY := 0xb05d
 
 ## A command's first bytes are {u32 npc, u8 command, u32 fortress}.
 const CMD_TAX_INFO := 0
@@ -82,6 +86,7 @@ static var NOTICES := {1: [true, 30], 3: [false, 30], 4: [false, 20], 5: [false,
 const INFO_STRUCT := 0x0b
 const INFO_REQUEST_ADDED := 0x0c
 const INFO_RANK := 0x0e
+const INFO_RECORD := 0x11
 const INFO_STRUCTS := 0x0f
 const INFO_REQUEST_REMOVED := 0x0d
 const INFO_REQUEST_START := 0x33
@@ -111,10 +116,16 @@ signal rewarded(ok: bool)
 signal cave_changed(open: bool)
 ## A structure's new state (SiegeStructNet.STATE_BROKEN).
 signal struct_state(uid: int, state: int)
+## A command post was broken; its guild.
+signal camp_fallen(uid: int, guild: String)
 ## A fortress's structures, for the battle aide's map: [{id, ref, hp, state}].
 signal structs_listed(fortress: int, list: Array)
 ## A battle rank earned: by `name`, "" for this player.
 signal ranked(name: String, rank: int)
+## This player's record in the war changed.
+signal recorded
+## The return to the fortress was refused.
+signal return_refused(code: int)
 ## An answer to a command: its refusal code, 0 for done, and what it holds.
 signal answered(cmd: int, code: int, values: Dictionary)
 
@@ -123,6 +134,22 @@ var rows := {}
 ## Fortress id -> percent, what this player pays there.
 var rates := {}
 var periods := 0
+var _return_at := 0
+
+func set_return_wait(seconds: int) -> void:
+	_return_at = Time.get_ticks_msec() + seconds * 1000
+
+## Seconds until the next return to the fortress.
+func return_wait() -> int:
+	return maxi(0, ceili((_return_at - Time.get_ticks_msec()) / 1000.0))
+
+func handle_return(data: PackedByteArray) -> bool:
+	if data.size() >= 3 and data[0] == 2:
+		return_refused.emit(data.decode_u16(1))
+	return true
+## This player's kills and deaths in the running war.
+var kills := 0
+var deaths := 0
 ## Region id -> the fortress whose ground it is (OURS, INFO_GROUNDS).
 var grounds := {}
 ## A called guard's monster id -> [its guild's id, its name] (OURS, INFO_GUARDS).
@@ -277,6 +304,8 @@ func handle_info(data: PackedByteArray) -> bool:
 				periods &= ~bit
 			if data[0] == INFO_WAR_END:
 				request = {}
+				kills = 0
+				deaths = 0
 			period_changed.emit(data[0])
 		INFO_REQUEST_ADDED:
 			var got := {"fortress": c.u32(), "union": c.u8() != 0}
@@ -290,6 +319,12 @@ func handle_info(data: PackedByteArray) -> bool:
 			var state := c.u16()
 			if not c.ok:
 				return false
+			# Only a command post's has a name behind it (READ c:0x896c94).
+			var camp := c.text() if c.at < c.data.size() else ""
+			if not c.ok:
+				return false
+			if camp != "":
+				camp_fallen.emit(uid, camp)
 			struct_state.emit(uid, state)
 		INFO_STRUCTS:
 			var id := c.u32()
@@ -307,6 +342,15 @@ func handle_info(data: PackedByteArray) -> bool:
 			if not c.ok:
 				return false
 			ranked.emit(who, rank)
+		INFO_RECORD:
+			c.u32()
+			var won := c.u32()
+			var lost := c.u32()
+			if not c.ok:
+				return false
+			kills = won
+			deaths = lost
+			recorded.emit()
 		INFO_REQUEST_REMOVED:
 			request = {}
 		INFO_NOTICE:

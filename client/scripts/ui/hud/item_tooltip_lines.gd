@@ -144,6 +144,9 @@ static func compose(item: ItemTableReader.Item, ctx: Dictionary) -> Array:
 	# Round 869: a Dimension hole (3/3/12/7) through the generic builder.
 	if DimensionHole.is_hole(item.type_ids):
 		return compose_dimension_hole(item, ctx)
+	# Round 1071: what a guild uses in its fortress's war, likewise.
+	if FortItemTip.has_lines(Array(item.type_ids)) and not FortItemTip.is_siege_weapon(Array(item.type_ids)):
+		return _compose_fort(item, ctx)
 	if not is_equipment_shape(item):
 		return _compose_other(item, ctx)
 
@@ -211,6 +214,7 @@ static func compose(item: ItemTableReader.Item, ctx: Dictionary) -> Array:
 	# 5. Requirements (0x67eec0): a blank, then each line white when met and
 	# red when not.
 	_requirements(lines, item, ctx, t)
+	_fort_lines(lines, item, ctx, t)
 
 	# 6. Max. no. of magic options (0x66e030), beige -- always, 0 included
 	# (every builder calls it unconditionally).
@@ -263,7 +267,10 @@ static func _stats(lines: Array, item: ItemTableReader.Item, ctx: Dictionary, t:
 		var pa: Array = given.get("pa", [item.phys_atk.x + roundi(inc_at.call(ItemTableReader.PLUS_INC_PA)),
 			item.phys_atk.y + roundi(inc_at.call(ItemTableReader.PLUS_INC_PA))])
 		var q: int = int(given.get("pa_q", range_quality(item.phys_atk.x, item.phys_atk_upper.x, item.phys_atk.y, item.phys_atk_upper.y)))
-		_stat(lines, "%s %d ~ %d" % [t.call("PARAM_PA", "Phy. atk. pwr."), pa[0], pa[1]], q, unknown)
+		# Round 1071: a siege weapon's has its own name (READ c:0x66c8a4).
+		var label: String = t.call("UIIT_STT_ITEM_FORMAT_FORT_ATTACKP", "Siege attack force") \
+			if FortItemTip.is_siege_weapon(Array(item.type_ids)) else t.call("PARAM_PA", "Phy. atk. pwr.")
+		_stat(lines, "%s %d ~ %d" % [label, pa[0], pa[1]], q, unknown)
 	if item.mag_atk != Vector2i.ZERO:
 		var ma: Array = given.get("ma", [item.mag_atk.x + roundi(inc_at.call(ItemTableReader.PLUS_INC_MA)),
 			item.mag_atk.y + roundi(inc_at.call(ItemTableReader.PLUS_INC_MA))])
@@ -490,6 +497,30 @@ static func compose_dimension_hole(item: ItemTableReader.Item, ctx: Dictionary) 
 		_blank(lines)
 	_price(lines, ctx, t)
 	return lines
+
+## A fortress war's item (round 1071), the same generic builder's path: name,
+## type, description, the requirement block with FortItemTip's lines, the price.
+static func _compose_fort(item: ItemTableReader.Item, ctx: Dictionary) -> Array:
+	var lines: Array = []
+	var t: Callable = ctx.get("text", func(_k, f): return f)
+	_name_line(lines, item, ctx, 0, false)
+	_add(lines, "%s: %s" % [t.call("UIIT_STT_ITEM_TYPE", "Sort of item"), String(ctx.get("type_name", ""))], BEIGE)
+	_blank(lines)
+	_description(lines, ctx)
+	if item.required_character_level() > 0 or item.req_gender != ItemTableReader.REQ_GENDER_ANY:
+		_requirements(lines, item, ctx, t)
+	_fort_lines(lines, item, ctx, t)
+	if int(ctx.get("price", -1)) >= 0:
+		_blank(lines)
+	_price(lines, ctx, t)
+	return lines
+
+static func _fort_lines(lines: Array, item: ItemTableReader.Item, ctx: Dictionary, t: Callable) -> void:
+	if not FortItemTip.has_lines(Array(item.type_ids)):
+		return
+	_blank(lines)
+	for row: Array in FortItemTip.lines(item, ctx.get("fort", {}), t):
+		_add(lines, row[0], WHITE if row[1] else FortItemTip.RED)
 
 ## The avatar line table (c:0x669e20): MATTR code -> [PARAM key, unit key].
 const AVATAR_PARAMS := {

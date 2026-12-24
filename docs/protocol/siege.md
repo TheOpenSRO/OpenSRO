@@ -92,28 +92,28 @@ it is below 1, so a negative ratio reaches the fee rather than being floored.
 The setting side and the paying side were read from different functions on
 different days and say the same thing.
 
-## Attacking a fortress structure — vtable slot 395
+## Who may hit what
 
-`CGObjSiegeStruct::vslot_395` (`0x0052c500`) and `CGObjSiegeObject::vslot_395`
-(`0x0052c6a0`) both answer "may this attack proceed", returning 1 to permit or 0
-with a code. `CGObjPC::vslot_395` (`0x0052bf90`) is the player's counterpart.
+READ `CGObjPC::vslot_395` (`0x0052bf90`), read through in round 1071. What this page
+said before was read from `CGObjSiegeStruct::vslot_395` (`0x0052c500`), which is the
+rule for a structure's own blows, not for a blow on one.
 
-	if (!FortressWarPeriodActive())        -> 0x3043  CAN_ONLYPERIODFORT
-	if (bodyMode(attacker) == 2            -> 0x3020  CANT_ATTACK_FORTRESS
-	 || bodyMode(target) in {2, 3, 4})
-	if (same guild || allied guild)        -> 0x303c  CANT_ATTACK_ALLYGUILD
-	otherwise permit
+| Target | Refused with |
+|---|---|
+| any structure, outside the war | `0x3043` |
+| a flag of one's own guild or its union | `0x303c` |
+| the own guild's or union's command post | `0x303e` "It is allowed to attack the defending guild only." |
+| a place where no command post stands | `0x3044` |
+| a gate that is open or broken | `0x3042` |
+| a shut gate | nobody: its own guild may break it, too |
+| any other structure of the own guild or its union | `0x303f` "It is allowed to attack the siege guild only." |
+| a structure of a fortress nobody holds | nobody |
 
-**The war period is tested first, before the target is examined at all.**
-Outside it a fortress structure cannot be attacked by anyone.
+OURS: a guild without a part in the war is refused with `0x3020`; the original has sent it
+out already.
 
-The body-mode byte is vtable slot 64 (`+0x100`), the same enum berserk rides on.
-**Which three modes 2, 3 and 4 are is NOT recovered** — only that these are the
-values this check rejects.
-
-The related codes `CAN_ATTACK_ATTGUILD` and `CAN_ATTACK_DEFGUILD` appear in
-`CGObjPC::vslot_395`, so attacker and defender are distinguished on the player
-path; that function is 1,389 bytes and has not been read through.
+Only a plain attack may be aimed at a structure: a skill is an invalid target, and a
+pet sent at one is refused with `0x3045`.
 
 ## The fortresses in peace (round 1055)
 
@@ -217,8 +217,8 @@ that stands open. A structure has no attack of its own, a guard tower neither:
 its row names no skill.
 
 **Blows** (READ `s:0x52c500`, `s:0x52d920`, `s:0x40f990`). Only the weapon's
-plain attack harms a structure, without skill, mastery or defence. It is refused
-outside the war, to a guild without a sign-up, and to the holder's side.
+plain attack harms a structure, without skill, mastery or defence. Who may
+strike which structure is in "Who may hit what".
 
 **The seal.** While a guard tower stands the heart refuses every blow with
 `0x3040`, and for 180 seconds after the last one fell with `0x3046` (READ
@@ -235,12 +235,13 @@ holder owns it (READ `s:0x61f1e0`).
 **News** (READ `c:0x895bb0`). `0x385f` kind 1: 30 minutes to the war's start; 3,
 4, 5 and 9: 30, 20, 10 minutes and 1 to its end; 8 {u32 fortress, the list's row
 of the holder} a capture; 0x0a {u32 fortress} the seal comes off; 0x0b {u32 fortress, u32 object, u32 structure, u16
-state}; 0x0e a battle rank, {u8 1, u8 rank} to the character, and for the last
+state}, with {str guild} behind it when a command post fell (READ `c:0x896c94`):
+"[Command Post] of Guild [%s] is destroyed."; 0x0e a battle rank, {u8 1, u8 rank} to the character, and for the last
 rank {u8 0, str name, u8 rank} to its guild and union.
 
 **Who fights whom** (READ `c:0x998280`). On the ground during the war every
 guild is an enemy but one's own and its union's: two attacking guilds are, too.
-A party member cannot be struck; the own guild is `0x303b`, its union `0x303c`.
+A party member cannot be struck; the own guild and its union are `0x303c`.
 
 **A death there** is the war's whoever the killer is (READ `s:0x4e6590`, cause
 6). It costs a fifth of an ordinary one, under the same cap, and no murder
@@ -252,10 +253,38 @@ passed over for the first 15, and at the end they come back without one (READ
 and for the members of its party within 1000. Six ranks, each with a buff that
 takes the last one's place, from `siegefortressbattlerank.txt`.
 
+**The battle record** (round 1071). A kill also counts a death for the dead, if a
+player did it (READ `s:0x52d6cf`, `s:0x61f2d0`). `0x385f` kind 0x11 {u32 fortress, u32
+kills, u32 deaths} tells a character its own, after each change and on entering the
+world (READ `s:0x620110`, `s:0x4df9e0`). The client works out the rank from the kills
+with `siegefortressbattlerank.txt` and wears its icon under the player's block, the
+tip naming the rank, the kills and the deaths (READ `c:0x7b62c0`, `c:0x939be0`).
+
+A second icon names the fortress and its holder (READ `c:0x7b69a0`), and after the last
+guard tower fell counts the 180 seconds to the heart; the system window tells it at
+each whole minute, at 90 and from 30 down (READ `c:0x896b89`).
+
+The records and what each guild did to a heart are stored (READ: the original's
+queries at `s:0x622120`, `s:0x622380`, `s:0x622460`), so a restart in a war loses
+neither. OURS: hearts and structures are stored every 10 seconds, not at each blow;
+barricades and headquarters are not; and when the server was down at a war's end, who
+held a fortress then owns it, without the war's reward.
+
 **Coming and going.** The war's start sends everybody out who is on no side
-(READ `s:0x601170`); OURS: here it is asked every second. A dead attacker comes
-back at one of the fortress's gates (READ `s:0x601700`), a defender beside the
-heart (OURS: 80 from it).
+(READ `s:0x601170`); OURS: here it is asked every second. Who comes back
+after a death (READ `s:0x601700`): the holder's own guild at the fortress's Gate of
+Resurrection (the teleport point `*_REVIVAL_GATE`), its union at one of the
+entrances (`*_FORT_GATE`), an attacker at its command post, or without one at an
+entrance.
+
+**Return to the fortress** (round 1071; the action window's button 1015). `0x705d`
+{u32 fortress} takes a member of the holding guild to the Gate of Resurrection
+(READ `c:0x7941ba`, `s:0x51a5b0`), once in 600 seconds. Only a refusal is answered,
+`0xb05d` {2, u16 code}: `0x7c06` in a job suit, `0x7c07` no fortress held, `0x7c08`
+too soon, `0x7c09` not from here. The wait is told with `0x320c` {2, 5, u32 seconds}
+(READ `c:0x88dad0`) and stands in the button's help. OURS: it is kept across a
+relog, and a dead character is refused. OPEN: the original also marks the
+button's icon during the wait.
 
 **Refused while the war is on**: a return scroll on the ground `0x18eb`, a
 reverse one `0x18f2` (READ `s:0x4a0380`, `s:0x4a00c0`); and for a guild that has a
@@ -282,8 +311,7 @@ The gate's model has a clip for each: 0 shut, 0x3d open, 0x7a opening, 0x51 shut
 (READ `c:0x531d60`). OURS: an open gate is clicked by its leaves only, so that a click
 between them walks through.
 
-OPEN: the limits on how many may enter, the headquarters, the seconds the client
-counts down to the revive, the list of structures (kind 0x0f) and the war's map, the
+OPEN: the limits on how many may enter, the list of structures (kind 0x0f) and the war's map, the
 smoke of a damaged structure, how the war's reward for a kill is worked out.
 
 ## Blessings (round 1067)
@@ -455,6 +483,19 @@ The three non-siege ones are `OPENMARKET_UPDATE`, `UPDATE_EXP_BUFF` and
 **The query-builder functions were already named after their own query** — an
 earlier round spent that lever — **but under the wrong class**, which round 436
 corrected (see below).
+## The windows' help (round 1071)
+
+- The world map's fortress signs: the name, "Large" or "Small", the guild that holds
+  it, its master and its notice (READ `c:0x613260`). A fortress's own map names the
+  holder in its title (READ `c:0x61312c`).
+- The combat assistant's map: each structure's health, defence, level and what its
+  next level asks (READ `c:0x6137d0`). A defensive position's first level is a
+  construction, not an upgrade (READ `c:0x8798b8`).
+- The tax window's three headings, the sign-up window's heads and dates (READ
+  `c:0x76428b`, `c:0x760544`). The blacksmith's and trainer's list has one tab,
+  "Siege weapon" and "Vehicle" (READ `c:0x75b330`).
+- The made items' own help is in `ui/hud/fort_item_tip.gd`.
+
 ## The fortress sub-commands, and which interaction each needs (round 451)
 
 `SiegeFortress_DispatchCommand` (`0x519e60`, dispatch index `0x05e`) reads a
@@ -647,6 +688,12 @@ use with an option byte of ours (`session/fortressitems.go`) and these bodies:
 - **Guard towers from level 2 and the heart** carry a skill of their own that
   puts states on enemies around them. INFERRED: once every 5 s, in a war only.
 - A called guard shows its guild's name (READ `c:0x9c70e0`: its record carries it); INFERRED: a flag and a headquarters too.
+
+- **Questions** (round 1071): a tablet and a flag ask before they are sent, each with
+  its own text; a siege weapon's blow whose wearer has lost the position is refused
+  with `0x3047`.
+- **All nine monster tablets** call theirs since round 1071: Tai-Sui, Battle Golem,
+  Hyeongcheon and Mujigi had been refused, as their monsters are in another table.
 
 ### Guards posted in peace (round 1065)
 

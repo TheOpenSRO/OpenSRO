@@ -98,7 +98,11 @@ func TestFortressBattle1058(t *testing.T) {
 			t.Errorf("%x has %d health, guild %d", id, m.HP, f.byUID(id).Guild)
 		}
 	}
-	refused(z.aria, gate, "CANT_ATTACK_ALLYGUILD")
+	refused(z.aria, heart, "CAN_ATTACK_ATTGUILD")
+	// A gate is anybody's to hit (round 1071).
+	if r, _ = z.aria.attack(t, gate); r.Error != "" || r.MonsterDamage != 1 {
+		t.Errorf("a blow at the own gate: %+v", r)
+	}
 	endFortressBattles(ctx)
 	if fort, _ = store.Get(ctx, 1); fort.GuildID != g.ID || fort.TempGuildID != 0 {
 		t.Errorf("after the war %+v", fort)

@@ -82,7 +82,6 @@ const PANELS := {ALCHEMY: "alchemy", AUTO_POTION: "autopotion", ACADEMY: "academ
 const UNSUPPORTED := {
 	AUTO_RUN: "Auto Run does nothing in the original client either.",
 	HELPER: "The helper mark is not available yet on this server.",
-	FORT_RETURN: "Fortress return is not available yet: this server has no fortress war.",
 	CHARM: "Pets are not available yet on this server.",
 }
 
@@ -123,6 +122,8 @@ static func plan(id: int) -> Dictionary:
 			return {"kind": "auto_get"}
 		TRACE:
 			return {"kind": "trace"}
+		FORT_RETURN:
+			return {"kind": "fort_return"}
 		FREE_PVP:
 			# Round 898: the Free PvP Status window opens or closes
 			# (GInterfaceSend c:0x9d7100; docs/protocol/pvp.md 1.1).

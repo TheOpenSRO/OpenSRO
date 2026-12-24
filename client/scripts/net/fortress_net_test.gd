@@ -45,6 +45,10 @@ func _initialize() -> void:
 	f.struct_state.connect(func(uid: int, state: int) -> void: broke.append([uid, state]))
 	_check(f.handle_info("0b01000000 0200807d 05000000 0100".replace(" ", "").hex_decode()) and broke == [[0x7d800002, 1]], "a gate broke")
 	_check(not f.handle_info("0b010000000200807d05000000".hex_decode()) and broke.size() == 1, "a short one changes nothing")
+	var camps := []
+	f.camp_fallen.connect(func(uid: int, guild: String) -> void: camps.append([uid, guild]))
+	_check(f.handle_info("0b010000000200807d05000000000002004142".hex_decode()) and camps == [[0x7d800002, "AB"]], "a command post fell")
+	_check(not f.handle_info("0b010000000200807d050000000000020041".hex_decode()) and camps.size() == 1, "its short name")
 	var ranks := []
 	f.ranked.connect(func(who: String, rank: int) -> void: ranks.append([who, rank]))
 	_check(f.handle_info("8101010000000247450200".hex_decode()) and f.grounds == {0x4547: 1, 2: 1} and not f.handle_info("81010100000002".hex_decode()), "the grounds")

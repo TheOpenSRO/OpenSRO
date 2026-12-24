@@ -74,6 +74,10 @@ const (
 	ErrUseOccupied   uint16 = 0x18f4
 )
 
+// TextNotAllowed answers a blow with a siege weapon by somebody without the
+// position for it (0x3047, READ s:0x4f1130).
+const TextNotAllowed = "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06"
+
 // UseText is the client's text key for one of them.
 func UseText(code uint16) string {
 	switch code {

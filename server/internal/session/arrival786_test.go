@@ -749,7 +749,7 @@ func TestRound786EveryRelocationGoesThroughWarpVia(t *testing.T) {
 			"sendOutsidersOut:fortress war: no part in it", // round 1058, fortressground.go
 			"skillReset:skill reset scroll",                // round 838, servicescroll.go
 			"tellCharacter:control api"},                   // round 924, control924.go: PATCH position "town"
-		"warpGuarded": {"warpHome", "returnToPoint:death: fortress war"}, // round 1058: warpHome's move to any place
+		"warpGuarded": {"warpHome", "returnToPoint:death: fortress war", "takeToFortress:return to the fortress"}, // round 1058, 1071: warpHome's move to any place
 		"warpVia": {"handleUnstuck:/unstuck", "use:gate teleport", "walkIn:walk-in teleport", "complete:reverse return scroll",
 			"warpGuarded", "warpTo:zone change", "GMCommandHandler", "GMCommandHandler", // round 854: /goto <zone> too
 			"portalEntry:instance gate",       // round 1025, qinshi_event.go: a gate within its layer

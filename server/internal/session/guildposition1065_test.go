@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
@@ -64,8 +65,16 @@ func TestGuildPositions1065(t *testing.T) {
 	if !mayWieldFortressWeapon(ctx, f.bram, hammer) {
 		t.Error("an engineer's hammer")
 	}
+	arms := itemsAndSkills{items: map[int64]*refdata.Item{19576: hammer}, skills: map[int64]*refdata.Skill{21228: {ID: 21228}}}
+	held := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 19576, Durability: 50}}}
+	if row, why := baseAttackOf(ctx, f.bram, held, arms); row == nil || why != "" {
+		t.Errorf("an engineer's blow: %v, %q", row, why)
+	}
 	give("two at once", f.bram, siege.SiegeDeputy, guild.CodePositionHeld)
 	give("taken back", f.bram, guild.SiegeNone, 0)
+	if row, why := baseAttackOf(ctx, f.bram, held, arms); row != nil || why != siege.TextNotAllowed {
+		t.Errorf("a blow with the hammer after the position went: %v, %q", row, why)
+	}
 
 	give("a producer", f.bram, siege.SiegeProducer, 0)
 	if _, err := d.guilds.Join(ctx, g.ID, 77_001, "Cleo"); err != nil {

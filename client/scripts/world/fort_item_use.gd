@@ -31,6 +31,9 @@ var _fortress := 0
 var _sites: Array = []
 var _built_at := {}
 var _bar: DelayInfoBar
+## The chosen item's TypeID4, and the point its question is about (round 1071).
+var _type := 0
+var _asked := {}
 
 static func kind_of(types: PackedInt32Array) -> Kind:
 	if types.size() < 4 or types[0] != 3 or types[1] != 3:
@@ -119,6 +122,7 @@ func use(slot: int) -> bool:
 	_slot = slot
 	_item = panels._bag_item_id_at_slot(slot)
 	_kind = kind
+	_type = panels.bag_item_types(slot)[3]
 	if kind == Kind.SITE:
 		_show_sites()
 	print("FortItemUse: bag slot %d, item %d, choosing a %s" % [slot, _item, "place" if kind == Kind.SITE else "point"])
@@ -156,6 +160,9 @@ func cancel(why := "") -> void:
 		print("FortItemUse: off (%s)" % why)
 	if _kind == Kind.POINT and world._ground_markers != null:
 		world._ground_markers.hide_marker("the item's place")
+	if not _asked.is_empty():
+		_asked = {}
+		world._fortress_ui.drop_place_question()
 	_drop_sites()
 	if building() and world._hud_panels.cast_bar() == _bar:
 		world._hud_panels.close_cast_bar()
@@ -179,17 +186,38 @@ func click(screen: Vector2) -> String:
 		if at == null:
 			return "fortress item: no ground there"
 		var spot := _region_point(at)
-		var slot := _slot
-		var fortress := _fortress
-		cancel()
-		if not spot.is_empty():
-			NetClient.send_fort_item(slot, OPTION_POINT, point_body(fortress, spot["region"], spot["at"]))
-		return "fortress item put down"
+		if not _asked.is_empty():
+			return "fortress item: its question is open"
+		if spot.is_empty():
+			cancel()
+			return "fortress item: no ground there"
+		# A flag goes down at once (READ c:0x674b90: only a guard and a tablet
+		# have a question).
+		if not asks(_type):
+			_put_down(spot)
+			return "fortress item put down"
+		_asked = spot
+		if world._ground_markers != null:
+			world._ground_markers.place_at(at)
+		world._fortress_ui.ask_place(_type == 7, func() -> void: _put_down(_asked), func() -> void: cancel("the question's No"))
+		return "fortress item: asked"
 	var site := _site_at(screen)
 	if site.is_empty():
 		return "fortress item: no place there"
 	_start_building(int(site["zone"]))
 	return "fortress item: building"
+
+## Whether a point item asks before it goes down: a guard (7), a tablet (6).
+static func asks(type_id4: int) -> bool:
+	return type_id4 == 6 or type_id4 == 7
+
+func _put_down(spot: Dictionary) -> void:
+	var slot := _slot
+	var fortress := _fortress
+	var put := active() and not spot.is_empty()
+	cancel()
+	if put:
+		NetClient.send_fort_item(slot, OPTION_POINT, point_body(fortress, spot["region"], spot["at"]))
 
 func _region_point(at: Vector3) -> Dictionary:
 	for x in range(world._zone_region.x - 1, world._zone_region.x + 2):
@@ -207,7 +235,7 @@ func _process(_delta: float) -> void:
 		cancel("death")
 		return
 	if _kind == Kind.POINT:
-		if world._ground_markers != null:
+		if world._ground_markers != null and _asked.is_empty():
 			var at = world._ground_point_at(world._hover_pos)
 			if at != null:
 				world._ground_markers.place_at(at)

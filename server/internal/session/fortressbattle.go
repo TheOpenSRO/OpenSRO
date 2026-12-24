@@ -19,7 +19,7 @@ import (
 // rules, this puts the players' blows to it.
 
 // fortressStrikeCode is why characterID may not hit structure m, 0 when it
-// may (READ s:0x52c500).
+// may (READ s:0x52bf90).
 func fortressStrikeCode(characterID int64, m combat.Monster) int {
 	f := fortressStanding.Load()
 	if f == nil {
@@ -35,13 +35,15 @@ func fortressStrikeCode(characterID int64, m combat.Monster) int {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	b, owner := f.battles[s.fortress], s.Guild
-	t := siege.AttackTarget{WarPeriodActive: b != nil}
-	if g != nil && owner != 0 {
-		t.SameGuild = g.ID == owner
-		t.AlliedGuild = guildsAllied(g.ID, owner)
+	b := f.battles[s.fortress]
+	if b == nil {
+		return siege.ErrOnlyDuringWar
 	}
-	if code := siege.CanAttack(t); code != 0 {
+	mine := int64(0)
+	if g != nil {
+		mine = g.ID
+	}
+	if code := b.MayHit(&s.Struct, mine); code != 0 {
 		return code
 	}
 	if s.Kind == siege.Heart {
@@ -68,6 +70,14 @@ func fortressRefusalText(code int) string {
 	switch code {
 	case siege.ErrCannotAttackAlly:
 		return "UIIT_MSG_FORT_BATTLE_ERR_CANT_ATTACK_ALLYGUILD"
+	case siege.ErrOnlyDefenders:
+		return "UIIT_MSG_FORT_BATTLE_ERR_CAN_ATTACK_DEFGUILD"
+	case siege.ErrOnlyAttackers:
+		return "UIIT_MSG_FORT_BATTLE_ERR_CAN_ATTACK_ATTGUILD"
+	case siege.ErrWrongTarget:
+		return invalidTargetRefusal
+	case siege.ErrCampEmpty:
+		return siege.TextNotAllowed
 	case siege.ErrTowersStand:
 		return "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_NOTDESTROYGUARD"
 	case siege.ErrSealOpening:
@@ -76,6 +86,13 @@ func fortressRefusalText(code int) string {
 		return "UIIT_MSG_FORT_BATTLE_ERR_CAN_ONLYPERIODFORT"
 	}
 	return "UIIT_MSG_SKILL_USE_FAIL_CANT_ATTACK_FORTRESS"
+}
+
+// structureUID reports a fortress's structure with that id, which no pet may be
+// sent at (READ s:0x52bdc0).
+func structureUID(uid int64) bool {
+	f := fortressStanding.Load()
+	return f != nil && f.byUID(uid) != nil
 }
 
 func (f *fortressField) byUID(uid int64) *fortressStruct {
@@ -145,6 +162,7 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 	if blow.Taken != 0 {
 		f.mirror(s.fortress)
 	}
+	camp := s.guildName
 	unsealed := blow.Broke && b.Unseal(&s.Struct, time.Now())
 	if blow.Broke {
 		f.fall(s)
@@ -156,6 +174,13 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 	}
 	slog.Info("fortress: structure broken", "fortress", s.fortress, "structure", s.ID, "kind", s.Kind, "guild_id", g.ID, "character_id", c.casterID)
 	if s.Kind >= siege.Headquarters {
+		// Told before the thing goes, which has its name (a flag has no news).
+		switch s.Kind {
+		case siege.Headquarters:
+			toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeCampFallen(s.fortress, s.uid, s.ID, camp)})
+		case siege.Barricade:
+			toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeStructState(s.fortress, s.uid, s.ID, siege.StateBroken)})
+		}
 		f.resend(s.fortress, s.uid)
 		return
 	}
@@ -169,6 +194,7 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 		return
 	}
 	fortressTaken(c.ctx, s.fortress, blow.Taken)
+	keepHeart(c.ctx, s.fortress, nil)
 	f.clearItems(s.fortress)
 	f.save(c.ctx, s.fortress)
 	f.resend(s.fortress)
@@ -296,6 +322,10 @@ func startFortressBattles(ctx context.Context) {
 		slog.Error("fortress: the war starts without its sign-ups", "err", err)
 		return
 	}
+	records, heart, err := rt.store.Battles(ctx)
+	if err != nil {
+		slog.Error("fortress: reading what the war was at", "err", err)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, fort := range all {
@@ -313,6 +343,7 @@ func startFortressBattles(ctx context.Context) {
 			continue
 		}
 		f.battles[fort.ID] = siege.NewBattle(fort, structs, requests, f.maxHP(fort.ID), guildsAllied)
+		f.battles[fort.ID].Resume(records, heart)
 		slog.Info("fortress: battle begins", "fortress", fort.ID, "holder", fort.Holder(), "structures", len(structs))
 	}
 }
@@ -374,6 +405,7 @@ func endFortressBattles(ctx context.Context) (owners map[int64]int64) {
 		f.save(ctx, fortress)
 		f.resend(fortress)
 	}
+	forgetWar(ctx)
 	if len(owners) > 0 {
 		sendFortressListToAll(ctx)
 	}

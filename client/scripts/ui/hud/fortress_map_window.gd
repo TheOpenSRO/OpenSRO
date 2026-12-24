@@ -11,7 +11,7 @@ class_name FortressMapWindow
 ## c:0x75c3b0 (build), c:0x75c530 (repair), c:0x75c750 (upgrade; a first level
 ## guard tower asks its class before).
 ## INFERRED: an icon's middle on the structure's place. OURS: the wait for the
-## next upgrade under the durability (the original's is in the icon's tip).
+## next upgrade is under the durability too, not only in the icon's help.
 ## OPEN: the player's arrow on this map.
 
 const LAYOUT := "resinfo\\iffortressmap.txt"
@@ -122,6 +122,7 @@ func show_structs(list: Array) -> void:
 		b.size = ICON
 		b.position = (_map.pixel_for_world(s["at"]) - ICON / 2.0).round()
 		b.pressed.connect(choose_struct.bind(int(s["id"])))
+		HelpTips.set_tip(b, tip.bind(int(s["id"])))
 		_canvas.add_child(b)
 	_refresh()
 
@@ -158,6 +159,33 @@ static func allowed(s: Dictionary) -> Array:
 		return [true, false, false]
 	return [false, not whole, whole and not (s["next"] as Array).is_empty()]
 
+## The help over an icon (READ c:0x6137d0..0x614096): the structure as it is,
+## then what its next level asks.
+func tip(id: int) -> String:
+	var s := {}
+	for o in _list:
+		if o["id"] == id:
+			s = o
+	if s.is_empty():
+		return ""
+	var more: bool = not (s["next"] as Array).is_empty()
+	var out := PackedStringArray([s["title"] + ("" if more else text("UIIT_STT_FORT_BATTLEAIDE_UPGRADE_MAX", "(MAX)")), "",
+		"%s : %s" % [text("UIIT_MSG_GUILD_CONDITION", "Condition"), condition(s)],
+		"%s : %s" % [text("UIIT_STT_FORT_BATTLEAIDE_UPGRADE", "Upgrade"), ArenaNet.fill(text("UIIT_STT_RANK", "%d"), [s["level"]])],
+		"%s : %d/%d" % [text("PARAM_DUR", "Durability"), s["hp"], s["max_hp"]],
+		"%s : %d" % [text("UIIT_STT_FORT_BATTLEAIDE_DEFENSE", "Defense power"), s["defence"]]])
+	if not more:
+		return "\n".join(out)
+	out.append_array(["", text("PARAM_CONDITION_OF_NEXT_LEVEL", "Condition of the next level"),
+		"%s %d" % [text("PARAM_REQ_LV", "Required level"), int(s.get("next_level", 0))]])
+	if s["gold"] != 0:
+		out.append("%s %d %s" % [text("UIIT_STT_FORT_BATTLEAIDE_UPGRADE_GOLD", "Upgrade cost"), s["gold"], text("UIIT_STT_GOLD", "Gold")])
+	if s["gp"] != 0:
+		out.append("%s %d %s" % [text("UIIT_STT_FORT_BATTLEAIDE_UPGRADE_GP", "Upgrading GP"), s["gp"], text("UIIT_STT_GUILD_POINT_GP", "GP")])
+	if _wait_words(id) != "":
+		out.append(_wait_words(id))
+	return "\n".join(out)
+
 ## The words for its condition, "" for a place with nothing on it.
 func condition(s: Dictionary) -> String:
 	if s["hp"] >= 1 and s["hp"] == s["max_hp"]:
@@ -178,7 +206,7 @@ func _refresh() -> void:
 	if not s.is_empty():
 		var end := "" if not (s["next"] as Array).is_empty() else text("UIIT_STT_FORT_BATTLEAIDE_UPGRADE_MAX", "(MAX)")
 		words = [s["title"] + end, condition(s), ArenaNet.fill(text("UIIT_STT_RANK", "%d"), [s["level"]]),
-			str(s["defence"]), "%d/%d" % [s["hp"], s["max_hp"]], _wait_words()]
+			str(s["defence"]), "%d/%d" % [s["hp"], s["max_hp"]], _wait_words(chosen)]
 	for i in 6:
 		set_static(P + ["AREA_STA", "STATE_STA_STR", "UPGRADE_STA_STR", "DEFENCE_STA_STR", "DURA_STA_STR", "SPECIAL_STA_STR"][i], words[i])
 	# No structure's row names a skill, the features' source.
@@ -187,8 +215,8 @@ func _refresh() -> void:
 	for i in 3:
 		button(P + ["BUILD_BTN", "REPAIR_BTN", "UPGRADE_BTN"][i]).disabled = not may[i]
 
-func _wait_words() -> String:
-	var left := int(_waits.get(chosen, 0)) - (Time.get_ticks_msec() - _waits_at) / 1000
+func _wait_words(id: int) -> String:
+	var left := int(_waits.get(id, 0)) - (Time.get_ticks_msec() - _waits_at) / 1000
 	if left <= 0:
 		return ""
 	var minutes := ceili(left / 60.0)

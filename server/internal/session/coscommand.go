@@ -10,6 +10,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -107,6 +108,9 @@ func handleCOSCommand(sess *gateway.Session, owner int64, e world.Entity, data [
 		// target (3 a character, 4 a COS), as OpAttack's kind does.
 		if len(body) >= 5 && (body[4] == PvPTargetCharacter || body[4] == PvPTargetCOS) {
 			return cosAttackPlayerSide(sess, hub, e, o, body[4], int64(target))
+		}
+		if structureUID(int64(target)) {
+			return sess.Send(&proto.Packet{Opcode: cos.OpCOSCommandAck, Data: cosAttackFail(o.uid, siege.ErrNotForPets)})
 		}
 		cosWorld.mu.Lock()
 		if o.kind == cos.KindGrowth && !o.dead {

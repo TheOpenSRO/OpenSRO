@@ -62,6 +62,7 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule, deps FortressDe
 			reviveFortressDead(ctx, deps.Regen)
 			if f := fortressStanding.Load(); f != nil {
 				f.keepGuards(ctx)
+				f.keepWar(ctx, time.Now())
 			}
 		}
 	}
@@ -78,6 +79,8 @@ func (c *fortressClock) start(ctx context.Context) {
 	}
 	if c.last&siege.PeriodWar != 0 {
 		startFortressBattles(ctx)
+	} else {
+		settleMissedWar(ctx)
 	}
 }
 

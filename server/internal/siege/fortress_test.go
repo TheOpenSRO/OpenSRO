@@ -121,31 +121,27 @@ func TestTaxChange(t *testing.T) {
 	}
 }
 
-// The war period is tested FIRST, before anything about the target. Outside it,
-// a fortress structure cannot be attacked at all -- not by an enemy, not by
-// anyone.
-func TestAttackRequiresTheWarPeriodFirst(t *testing.T) {
-	if got := CanAttack(AttackTarget{}); got != ErrOnlyDuringWar {
-		t.Errorf("got %#x outside the war period, want ONLYPERIODFORT %#x", got, ErrOnlyDuringWar)
-	}
-	// Even a perfectly valid enemy target is refused outside the period.
-	if got := CanAttack(AttackTarget{SameGuild: false, AlliedGuild: false}); got != ErrOnlyDuringWar {
-		t.Errorf("got %#x, want ONLYPERIODFORT %#x", got, ErrOnlyDuringWar)
-	}
-}
-
+// Who may hit what (READ s:0x52bf90).
 func TestAttackRules(t *testing.T) {
+	b := &Battle{Allied: func(x, y int64) bool { return x == 11 && y == 10 }}
 	for _, c := range []struct {
 		name string
-		in   AttackTarget
+		s    Struct
+		by   int64
 		want int
 	}{
-		{"enemy during the war", AttackTarget{WarPeriodActive: true}, 0},
-		{"own guild", AttackTarget{WarPeriodActive: true, SameGuild: true}, ErrCannotAttackAlly},
-		{"ally", AttackTarget{WarPeriodActive: true, AlliedGuild: true}, ErrCannotAttackAlly},
-		{"immune body mode", AttackTarget{WarPeriodActive: true, ImmuneBodyMode: true}, ErrCannotAttackFort},
+		{"an enemy's tower", Struct{Kind: GuardTower, Guild: 10, HP: 1}, 20, 0},
+		{"the own tower", Struct{Kind: GuardTower, Guild: 10, HP: 1}, 10, ErrOnlyAttackers},
+		{"a union's tower", Struct{Kind: GuardTower, Guild: 10, HP: 1}, 11, ErrOnlyAttackers},
+		{"nobody's tower", Struct{Kind: GuardTower, HP: 1}, 10, 0},
+		{"the own post", Struct{Kind: Headquarters, Guild: 10, HP: 1}, 10, ErrOnlyDefenders},
+		{"an empty post", Struct{Kind: Headquarters, Guild: 10}, 20, ErrCampEmpty},
+		{"the own gate", Struct{Kind: Gate, Guild: 10, HP: 1}, 10, 0},
+		{"an open gate", Struct{Kind: Gate, Guild: 10, HP: 1, State: StateOpen}, 20, ErrWrongTarget},
+		{"a broken gate", Struct{Kind: Gate, Guild: 10, State: StateBroken}, 20, ErrWrongTarget},
+		{"the own flag", Struct{Kind: Flag, Guild: 10, HP: 1}, 10, ErrCannotAttackAlly},
 	} {
-		if got := CanAttack(c.in); got != c.want {
+		if got := b.MayHit(&c.s, c.by); got != c.want {
 			t.Errorf("%s: got %#x, want %#x", c.name, got, c.want)
 		}
 	}

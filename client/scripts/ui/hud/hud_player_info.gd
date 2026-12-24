@@ -179,6 +179,8 @@ func setup() -> void:
 	set_selected(_selected)
 	set_party_leader(_party_leader)
 	set_pk(_pk_shown, _pk_tip)
+	_rank_icon = root.find_child("GDR_PMI_BATTLE_GRADE", true, false) as Control
+	_fort_icon = root.find_child("GDR_PMI_FORTRESS_INFO", true, false) as Control
 
 ## Fills a gauge with the client's own bar artwork.
 ##
@@ -1091,3 +1093,46 @@ func is_pk_shown() -> bool:
 
 func pk_tooltip() -> String:
 	return _pk_icon.tooltip_text if _pk_icon != null else _pk_tip
+
+# Round 1071: a fortress war's two icons under the block, both outside
+# SHOWN_CONTROLS. READ c:0x7b62c0: GDR_PMI_BATTLE_GRADE (id 60) wears the battle
+# rank's icon; c:0x7b69a0: GDR_PMI_FORTRESS_INFO (id 70) its layout's own.
+var _rank_icon: Control
+var _fort_icon: Control
+var _rank_art := ""
+
+## The rank's icon by its art's path, "" to hide it.
+func set_battle_rank(art: String, tip: String) -> void:
+	if _rank_icon == null:
+		return
+	if art != _rank_art and art != "":
+		# The layout names no art for it, so its control draws none itself.
+		var pic := _rank_icon.get_node_or_null("Art") as TextureRect
+		if pic == null:
+			pic = TextureRect.new()
+			pic.name = "Art"
+			pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_SCALE
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_rank_icon.add_child(pic)
+		pic.texture = _builder.load_texture(art)
+	_rank_art = art
+	_show_tipped(_rank_icon, art != "", tip)
+
+## The fortress's icon, hidden without a tip.
+func set_fortress(tip: String) -> void:
+	if _fort_icon != null:
+		_show_tipped(_fort_icon, tip != "", tip)
+
+static func _show_tipped(icon: Control, shown: bool, tip: String) -> void:
+	icon.visible = shown
+	icon.mouse_filter = Control.MOUSE_FILTER_STOP
+	if icon.tooltip_text != tip:
+		icon.tooltip_text = tip
+
+func battle_rank_art() -> String:
+	return _rank_art
+
+func fortress_tooltip() -> String:
+	return _fort_icon.tooltip_text if _fort_icon != null and _fort_icon.visible else ""

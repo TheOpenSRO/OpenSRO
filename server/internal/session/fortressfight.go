@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
@@ -19,21 +20,20 @@ import (
 // enemies. READ c:0x998280: all but one's own guild and union are, two
 // attacking guilds too. in is false off such ground and for one without a
 // guild, whom the ordinary rules judge.
-func fortressFoes(ctx context.Context, a, b world.Entity) (foes, sameGuild, in bool) {
+func fortressFoes(ctx context.Context, a, b world.Entity) (foes, in bool) {
 	f := fortressStanding.Load()
 	if f == nil {
-		return false, false, false
+		return false, false
 	}
 	fortress := f.fightingAt(a)
 	if fortress == 0 || f.fightingAt(b) != fortress {
-		return false, false, false
+		return false, false
 	}
 	ga, gb := guildOfCharacter(ctx, a.CharacterID), guildOfCharacter(ctx, b.CharacterID)
 	if ga == nil || gb == nil {
-		return false, false, false
+		return false, false
 	}
-	same := ga.ID == gb.ID
-	return !same && !guildsAllied(ga.ID, gb.ID), same, true
+	return ga.ID != gb.ID && !guildsAllied(ga.ID, gb.ID), true
 }
 
 // fightingAt is the fortress on whose ground e is while its war is on, else 0.
@@ -70,12 +70,10 @@ func groundAttack(ctx context.Context, d combatDeps, a, t world.Entity) (code ui
 	if code, in := eventAttack(a.CharacterID, t.CharacterID); in {
 		return code, true
 	}
-	foes, sameGuild, in := fortressFoes(ctx, a, t)
+	foes, in := fortressFoes(ctx, a, t)
 	switch {
 	case !in:
 		return 0, false
-	case sameGuild:
-		return siege.ErrCannotAttackGuild, true
 	case !foes:
 		return siege.ErrCannotAttackAlly, true
 	}
@@ -94,9 +92,9 @@ func groundAttack(ctx context.Context, d combatDeps, a, t world.Entity) (code ui
 // kill to count for it too (READ s:0x61f3c0, 0xb45c68).
 const fortressRankReach = 1000.0
 
-// fortressKill counts a kill on a fortress's ground for the killer and for its
-// party nearby (READ s:0x61f2d0, s:0x61f580).
-func fortressKill(ctx context.Context, d combatDeps, killer world.Entity) {
+// fortressKill counts a kill on a fortress's ground: the death for the dead, the
+// kill for the killer and for its party nearby (READ s:0x61f2d0, s:0x61f580).
+func fortressKill(ctx context.Context, d combatDeps, killer, dead world.Entity) {
 	f := fortressStanding.Load()
 	if f == nil || d.hub == nil {
 		return
@@ -105,6 +103,7 @@ func fortressKill(ctx context.Context, d combatDeps, killer world.Entity) {
 	if fortress == 0 {
 		return
 	}
+	f.countDeath(ctx, fortress, dead)
 	f.countKill(ctx, fortress, killer)
 	if d.parties == nil {
 		return
@@ -122,6 +121,47 @@ func fortressKill(ctx context.Context, d combatDeps, killer world.Entity) {
 	}
 }
 
+func (f *fortressField) countDeath(ctx context.Context, fortress int64, e world.Entity) {
+	f.mu.Lock()
+	b := f.battles[fortress]
+	if b == nil {
+		f.mu.Unlock()
+		return
+	}
+	b.Die(e.CharacterID)
+	r, _ := b.Record(e.CharacterID)
+	f.mu.Unlock()
+	keepRecord(ctx, e, r)
+}
+
+// keepRecord stores a record and shows it to its character.
+func keepRecord(ctx context.Context, e world.Entity, r siege.Record) {
+	if rt := fortressRT.Load(); rt != nil {
+		if err := rt.store.SaveRecord(ctx, r); err != nil {
+			slog.Error("fortress: keeping a record", "fortress", r.Fortress, "character_id", r.Character, "err", err)
+		}
+	}
+	if e.Session != nil {
+		sendToPeer(e.Session, &proto.Packet{Opcode: siege.OpInfo, Data: r.Encode()})
+	}
+}
+
+// sendRecords tells one who enters the world its records in the running wars
+// (READ s:0x4df9e0).
+func sendRecords(sess *gateway.Session, characterID int64) {
+	f := fortressStanding.Load()
+	if f == nil {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, b := range f.battles {
+		if r, ok := b.Record(characterID); ok {
+			sendStall(sess, siege.OpInfo, r.Encode())
+		}
+	}
+}
+
 func (f *fortressField) countKill(ctx context.Context, fortress int64, e world.Entity) {
 	f.mu.Lock()
 	b := f.battles[fortress]
@@ -130,7 +170,9 @@ func (f *fortressField) countKill(ctx context.Context, fortress int64, e world.E
 		return
 	}
 	rank, up := b.Kill(e.CharacterID, f.ranks)
+	r, _ := b.Record(e.CharacterID)
 	f.mu.Unlock()
+	keepRecord(ctx, e, r)
 	if !up {
 		return
 	}

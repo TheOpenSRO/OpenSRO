@@ -163,6 +163,13 @@ type Store interface {
 	AddGuard(ctx context.Context, g Posted) (id int64, err error)
 	SetGuardHP(ctx context.Context, id int64, hp int) error
 	RemoveGuard(ctx context.Context, id int64) error
+	// SaveRecord and SaveHeart keep a running war's records and what each guild
+	// did to a heart (none: it is whole again), Battles reads them all and
+	// ClearBattles forgets them.
+	SaveRecord(ctx context.Context, r Record) error
+	SaveHeart(ctx context.Context, fortress int64, all []Damage) error
+	Battles(ctx context.Context) ([]Record, []Damage, error)
+	ClearBattles(ctx context.Context) error
 }
 
 // Request is one guild's place in the next war.
@@ -188,6 +195,8 @@ type MemStore struct {
 
 	guards    map[int64]Posted
 	lastGuard int64
+	records   map[[2]int64]Record
+	heart     map[int64][]Damage
 }
 
 // NewMemStore has every fortress in service, unowned but for the rows given.
@@ -394,7 +403,7 @@ type SQLStore struct{ db *sql.DB }
 
 // NewSQLStore creates the table and any missing fortress, unowned.
 func NewSQLStore(db *sql.DB) (*SQLStore, error) {
-	if err := txn.Migrate(db, schema); err != nil {
+	if err := txn.Migrate(db, schema+recordSchema); err != nil {
 		return nil, fmt.Errorf("siege: creating schema: %w", err)
 	}
 	for _, d := range Defs {

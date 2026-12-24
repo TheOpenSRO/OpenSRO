@@ -1232,7 +1232,7 @@ func combatHandler(
 			// trader or hunter does not hit an NPC hunter, a thief an NPC
 			// thief, a player out of a job neither.
 			if m, ok := monsters.Get(req.TargetMonsterID); ok {
-				if !mayStrikeMonster(characterID, m) {
+				if !maySwingAt(characterID, m) {
 					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: monsterStrikeRefusal(characterID, m), MonsterID: m.ID}).Encode()})
 				}
 				if code := jobs.MonsterAttackCode(jobStateNow(ctx, characterID), jobMobKind(m.CodeName)); code != 0 {
@@ -1400,7 +1400,7 @@ func performAttack(
 	// each (the primary's OpMonsterDamaged or kill below, the extra targets'
 	// through announceOutcomes, the attacker excluded).
 	deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
-	if monster.Structure && !mayStrikeMonster(characterID, monster) {
+	if monster.Structure && !maySwingAt(characterID, monster) {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: monsterStrikeRefusal(characterID, monster), MonsterID: targetMonsterID}).Encode()})
 	}
 	cc := newCastContext(ctx, deps, characterID, attacker, baseRow, plainSwingTerms(ctx, skills, characterID, baseRow))

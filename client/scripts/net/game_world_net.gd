@@ -76,6 +76,8 @@ const ROC_IN_FRENZY := 255
 ## 1, remaining, record +0x00) -- the buff board's entry of kind 0xE.
 const OP_TIMED_JOB := 0x320C
 const TIMED_JOB_WORLD_GROUP := 0x0C
+const TIMED_JOB_TRAVEL := 2
+const TRAVEL_FORT_RETURN := 5
 const BOARD_KIND_WORLD_GROUP := 0x0E
 
 ## 0x705A, the teleport request; kind 3 a portal object with a u8 destination
@@ -265,6 +267,9 @@ static func decode_timed_job(data: PackedByteArray) -> Dictionary:
 		if data.size() < 9:
 			return {}
 		return {"kind": kind, "group": data.decode_u32(1), "remaining_s": data.decode_s32(5)}
+	# Round 1071: kind 2 names its job; 5 is the return to the fortress.
+	if kind == TIMED_JOB_TRAVEL and data.size() >= 6:
+		return {"kind": kind, "job": data[1], "remaining_s": data.decode_s32(2)}
 	return {"kind": kind}
 
 static func encode_timed_job_group(group: int, remaining_s: int) -> PackedByteArray:

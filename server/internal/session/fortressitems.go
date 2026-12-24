@@ -202,7 +202,13 @@ func (u *fortressUse) putDown() (func(context.Context) uint16, uint16) {
 		return nil, siege.ErrUseBlocked
 	}
 	if u.kind == siege.ItemTablet || u.kind == siege.ItemSentinel {
-		spec := calledSpec(&fortressGuardSpecs, siege.CalledCode(strings.TrimSpace(u.it.Desc1), u.level()))
+		code := siege.CalledCode(strings.TrimSpace(u.it.Desc1), u.level())
+		spec := calledSpec(&fortressGuardSpecs, code)
+		if spec == nil && u.kind == siege.ItemTablet {
+			// Four of the nine tablets' lines are ordinary monsters' rows, the
+			// scrolls' too.
+			spec = calledSpec(&fortressScrollSpecs, code)
+		}
 		if spec == nil {
 			return nil, siege.ErrUseUnknown
 		}
@@ -524,7 +530,7 @@ func (u *fortressUse) bomb(ctx context.Context) (func(context.Context) uint16, u
 		if !ok || t.Life != world.LifeAlive || !buffBooks.CanSee(u.me.CharacterID, t.CharacterID) {
 			return nil, siege.ErrUseTarget
 		}
-		if foes, _, in := fortressFoes(ctx, u.me, t); !in || !foes {
+		if foes, in := fortressFoes(ctx, u.me, t); !in || !foes {
 			return nil, siege.ErrUseFriend
 		}
 		zone, pos = t.Zone, t.Pos

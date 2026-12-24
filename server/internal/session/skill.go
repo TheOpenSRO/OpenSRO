@@ -1099,6 +1099,9 @@ func useSkillHandler(
 			}
 			// A job's monster (round 802): vslot_394's monster branch.
 			if m, ok := monsters.Get(req.TargetMonsterID); ok {
+				if m.Structure {
+					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: invalidTargetRefusal}).Encode()})
+				}
 				if !mayStrikeMonster(characterID, m) {
 					return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: monsterStrikeRefusal(characterID, m)}).Encode()})
 				}

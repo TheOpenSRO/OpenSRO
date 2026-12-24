@@ -169,6 +169,14 @@ func (c *castContext) rowValue(code string, i int) (int, bool) {
 	return int(v[i]), true
 }
 
+// mayStrike is whether the cast may hurt m: a plain attack or any other.
+func (c *castContext) mayStrike(m combat.Monster) bool {
+	if c.plain {
+		return maySwingAt(c.casterID, m)
+	}
+	return mayStrikeMonster(c.casterID, m)
+}
+
 // strike resolves every hit of the cast on one target (READ, the order in
 // docs/protocol/skill_attack.md "One hit"): critical, block, the damage with
 // its terms, the area share, the imbue's add, the knockdown and knockback,
@@ -177,7 +185,7 @@ func (c *castContext) rowValue(code string, i int) (int, bool) {
 func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	d := c.d
 	m, ok := d.monsters.Get(tg.ID)
-	if !ok || m.HP <= 0 || m.Zone != c.attacker.Zone || !mayStrikeMonster(c.casterID, m) {
+	if !ok || m.HP <= 0 || m.Zone != c.attacker.Zone || !c.mayStrike(m) {
 		return targetOutcome{}, nil
 	}
 	out := targetOutcome{before: m, blocked: true, ok: true, imbueOnly: tg.Role == 1, share: tg.Share}

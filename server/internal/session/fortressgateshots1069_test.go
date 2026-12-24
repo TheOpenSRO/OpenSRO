@@ -39,11 +39,14 @@ func TestFortressGateStopsBlows1069(t *testing.T) {
 		if mayStrikeMonster(aria.CharacterID, mob) == stopped || outOfMobsReach(mob, aria.CharacterID) != stopped {
 			t.Errorf("%s: the monster", what)
 		}
-		if mayStrikeMonster(aria.CharacterID, heart) == stopped {
+		if maySwingAt(aria.CharacterID, heart) == stopped {
 			t.Errorf("%s: the heart", what)
 		}
-		if !mayStrikeMonster(aria.CharacterID, self) {
+		if !maySwingAt(aria.CharacterID, self) {
 			t.Errorf("%s: the gate itself", what)
+		}
+		if mayStrikeMonster(aria.CharacterID, self) {
+			t.Errorf("%s: a skill at the gate", what)
 		}
 	}
 	check("a shut gate", true)

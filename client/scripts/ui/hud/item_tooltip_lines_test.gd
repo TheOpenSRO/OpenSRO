@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_sml2_tests()
 	_type_name_tests()
 	_socket_tests()
+	_fort_tests()
 	await process_frame
 	_bubble_tests()
 	await _overflow_tests()
@@ -562,3 +563,34 @@ func _socket_tests() -> void:
 	for l in tip:
 		said.append(l["text"])
 	_check(said.has("Active") and said.has("tt about") and said.size() > 4, "a stone's skill: its kind, its text and its re-use time (got %s)" % [said])
+
+## Round 1071: who may use a fortress war's item, where and when.
+func _fort_tests() -> void:
+	var item := ItemTableReader.Item.new()
+	item.type_ids = [3, 3, 3, 8]
+	item.param2 = 1
+	item.param3 = 1
+	item.param5 = 7
+	var t := func(_k, f): return f
+	var ok := FortItemTip.lines(item, {"position": 4, "inside": true, "war": true}, t)
+	_check(ok.size() == 3 and ok[0][0] == "Available position: Commander, Deputy commander, Battle administrator"
+		and ok[1][0] == "Available place: Zone inside fortress" and ok[2][0] == "Available time: Within period of fortress war"
+		and ok[0][1] and ok[1][1] and ok[2][1], "a manual says who, where and when: %s" % [ok])
+	var out := FortItemTip.lines(item, {"position": 8, "inside": false, "war": true}, t)
+	_check(not out[0][1] and not out[1][1] and not out[2][1], "outside the fortress and without the position nothing is met")
+	_check(not FortItemTip.lines(item, {}, t)[0][1], "without a guild the position is not met")
+	item.param2 = 0
+	item.param3 = 2
+	item.param5 = 0
+	out = FortItemTip.lines(item, {"position": 0, "inside": true, "war": true}, t)
+	_check(out[0] == ["Available position: All", true] and out[1] == ["Available place: Unlimited", true] and not out[2][1],
+		"no mask is everybody, no place anywhere, and peace only is red in the war: %s" % [out])
+	var tip := L.as_text(L.compose(item, {"fort": {}, "description": "Builds a fence."}))
+	_check(tip.contains("Builds a fence.") and tip.contains("Available time"), "the tooltip carries them under the description")
+	item.type_ids = [3, 1, 6, 16]
+	item.param5 = 35
+	item.phys_atk = Vector2i(90, 100)
+	item.phys_atk_upper = Vector2i(90, 100)
+	tip = L.as_text(L.compose(item, {"fort": {"position": 0x20}}))
+	_check(tip.contains("Siege attack force 90 ~ 100") and tip.contains("Military engineer") and not tip.contains("Available place"),
+		"a siege weapon names its force and its positions only")

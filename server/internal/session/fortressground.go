@@ -96,33 +96,36 @@ func fortressReturn(ctx context.Context, e world.Entity) (arrivalPlace, bool) {
 	side, _ := f.sideIn(ctx, fortress, e.CharacterID)
 	switch side {
 	case siege.Defender:
-		return f.besideHeart(fortress)
+		// READ s:0x601700: the holder's guild at the Gate of Resurrection, its
+		// union outside, at an entrance.
+		if g := guildOfCharacter(ctx, e.CharacterID); g != nil && f.heldBy(fortress, g.ID) {
+			return f.atPoint(fortress, revivalGate)
+		}
+		return f.atPoint(fortress, fortressGate)
 	case siege.Attacker:
 		if at, ok := f.atCamp(ctx, fortress, e.CharacterID); ok {
 			return at, true
 		}
-		return f.atGate(fortress)
+		return f.atPoint(fortress, fortressGate)
 	}
 	return arrivalPlace{}, false
 }
 
-// heartDistance is how far from the heart a defender comes back. OURS.
-const heartDistance = 80.0
-
-func (f *fortressField) besideHeart(fortress int64) (arrivalPlace, bool) {
-	for _, s := range f.structs {
-		if s.fortress == fortress && s.Kind == siege.Heart {
-			return s.beside()
-		}
-	}
-	return arrivalPlace{}, false
+func (f *fortressField) heldBy(fortress, guildID int64) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b := f.battles[fortress]
+	return b != nil && b.Holder == guildID
 }
+
+// campDistance is how far from its command post an attacker comes back. OURS.
+const campDistance = 80.0
 
 // beside is a place round a structure, at a random angle.
 func (s *fortressStruct) beside() (arrivalPlace, bool) {
 	zone, bucket, pos, frame, ok := placeRegion(int(s.place.Region), s.place.X, s.place.Y, s.place.Z, false)
 	a := rand.Float64() * 2 * math.Pi
-	pos.X, pos.Z = pos.X+heartDistance*math.Cos(a), pos.Z+heartDistance*math.Sin(a)
+	pos.X, pos.Z = pos.X+campDistance*math.Cos(a), pos.Z+campDistance*math.Sin(a)
 	return arrivalPlace{zone, bucket, pos, frame}, ok
 }
 
@@ -142,15 +145,20 @@ func (f *fortressField) atCamp(ctx context.Context, fortress, characterID int64)
 	return camp.beside()
 }
 
-// fortressGate is in the code of a fortress's gate points.
-const fortressGate = "_FORT_GATE"
+// In the codes of a fortress's points: its entrances and its Gate of
+// Resurrection.
+const (
+	fortressGate = "_FORT_GATE"
+	revivalGate  = "_REVIVAL_GATE"
+)
 
-func (f *fortressField) atGate(fortress int64) (arrivalPlace, bool) {
+// atPoint is one of a fortress's points of a kind.
+func (f *fortressField) atPoint(fortress int64, kind string) (arrivalPlace, bool) {
 	network, w := recallNetwork.Load(), f.worlds[fortress]
 	if network == nil || w == nil {
 		return arrivalPlace{}, false
 	}
-	gates := network.PointsOfWorld(int(w.ID), fortressGate)
+	gates := network.PointsOfWorld(int(w.ID), kind)
 	if len(gates) == 0 {
 		return arrivalPlace{}, false
 	}

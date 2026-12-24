@@ -7,6 +7,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -71,6 +72,8 @@ func (f *fortressField) takeDown(g *guild.Guild, characterID int64, uid uint32, 
 	}
 	f.fall(s)
 	f.mu.Unlock()
+	// The same news as a broken one's (READ s:0x63417f).
+	toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeStructState(fortress, uid, s.ID, siege.StateBroken)})
 	f.resend(fortress, uid)
 	slog.Info("fortress: barricade taken down", "fortress", fortress, "guild_id", g.ID, "structure", s.ID, "character_id", characterID)
 	return siege.EncodeTakenDown(s.ID), 0

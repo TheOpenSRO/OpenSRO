@@ -42,6 +42,11 @@ func build_request(builder: UiBuilder, title: String) -> bool:
 		return false
 	add_child(head)
 	UiBuilder.settle_authored_rects(head)
+	# The help of the heads and the dates (READ c:0x760544..0x7606f7).
+	for h in [["FORTRESSNAME", "FORTRESS"], ["OCCUPYGUILD", "GUILD"], ["APPLY", "APPLICATION"]]:
+		HelpTips.set_tip(head.get_node_or_null("%sFORTRESS_INFO_SLOT_%s_BUTTON" % [P, h[0]]) as Control, text("UIIT_MSG_TP_FORT_WARAPPLY_" + h[1], ""))
+	for d in ["BLACKSQUARE_01", "WARDATE_STA", "APPLYDATE_STA"]:
+		HelpTips.set_tip(root.get_node_or_null(P + d) as Control, text("UIIT_MSG_TP_FORT_WARAPPLY_INFO", ""))
 	# The layout writes "0" on the header's end piece; not drawn (OURS).
 	_builder.set_static_text(head.get_node_or_null(P + "FORTRESS_INFO_SLOT_SLOT_STATIC"), "")
 	_list = head.get_node_or_null(P + "FORTRESS_INFO_SLOT_SCROLLMGR") as Control

@@ -91,6 +91,7 @@ func setup(w: Node) -> void:
 	world = w
 	net = NetClient.fortress
 	net.answered.connect(on_answer)
+	net.return_refused.connect(on_return_refused)
 	net.period_changed.connect(on_period)
 	net.ranked.connect(on_ranked)
 	net.notice.connect(on_notice)
@@ -98,12 +99,15 @@ func setup(w: Node) -> void:
 	net.unsealed.connect(on_unsealed)
 	net.rewarded.connect(on_rewarded)
 	net.struct_state.connect(on_struct_state)
+	net.camp_fallen.connect(on_camp_fallen)
 	net.structs_listed.connect(on_structs)
 	net.cave_changed.connect(on_cave)
+	net.recorded.connect(show_war)
 
 func _exit_tree() -> void:
 	if net != null and net.answered.is_connected(on_answer):
 		net.answered.disconnect(on_answer)
+		net.return_refused.disconnect(on_return_refused)
 		net.period_changed.disconnect(on_period)
 		net.ranked.disconnect(on_ranked)
 		net.notice.disconnect(on_notice)
@@ -111,8 +115,10 @@ func _exit_tree() -> void:
 		net.unsealed.disconnect(on_unsealed)
 		net.rewarded.disconnect(on_rewarded)
 		net.struct_state.disconnect(on_struct_state)
+		net.camp_fallen.disconnect(on_camp_fallen)
 		net.structs_listed.disconnect(on_structs)
 		net.cave_changed.disconnect(on_cave)
+		net.recorded.disconnect(show_war)
 	world = null
 
 ## The manager's lines (READ c:0x6fe030 item 0x33): tax, hiring (red for the
@@ -162,6 +168,9 @@ static var GUARD_POSITIONS := [1, 4]
 ## guild's own: in peace on a guard, in the war on a barricade.
 func target_look(id: int, snap: Object) -> Dictionary:
 	var guard: Array = NetClient.fortress.guards.get(id, [])
+	# A tablet's monster, in the war, by the commander (READ c:0x564b10, c:0x997ea0).
+	if not guard.is_empty() and String(snap.code_name).begins_with("MOB_FW_"):
+		return {"object": true, "removable": world.call("_in_fortress_war") and _own_guild(int(guard[0])) and may_operate([1])}
 	if not guard.is_empty():
 		return {"object": true, "removable": not world.call("_in_fortress_war") and _own_guild(int(guard[0])) and may_operate(GUARD_POSITIONS)}
 	var rec: Object = _tables().records.get(id)
@@ -182,6 +191,15 @@ func _ground() -> int:
 static func _holder(fortress: int) -> int:
 	return int((NetClient.fortress.rows.get(fortress, {}) as Dictionary).get("guild_id", 0))
 
+## Before a guard or a tablet's monster is put down where the player clicked
+## (READ c:0x62a1c0, c:0x62a5a0: boxes 0x25 and 0x26).
+func ask_place(guard: bool, on_yes: Callable, on_no: Callable) -> void:
+	_ask(_text("UIIT_MSG_FORT_GUARD_SET_WINDOW", "Do you want to assign the guard at this position?") if guard
+		else _text("UIIT_MSG_FORT_SUMMONMON_SET_WINDOW", "Do you want to summon the monster to this position?"), on_yes, on_no)
+
+func drop_place_question() -> void:
+	_drop_question()
+
 ## The button's question (READ c:0x565590), then the command.
 func ask_remove(id: int) -> void:
 	var snap: Object = world.get("_monster_snapshots").get(id)
@@ -189,7 +207,10 @@ func ask_remove(id: int) -> void:
 		return
 	var cmd: int = FortressNet.CMD_DISMISS if NetClient.fortress.guards.has(id) else FortressNet.CMD_TAKE_DOWN
 	var fortress := _ground()
-	_ask(_fill("UIIT_MSG_FORT_STRUCTURE_DELETE_WINDOW", "Do you want to remove [%s]?", [snap.monster_name]), func() -> void:
+	var question := _text("UIIT_MSG_FORT_SUMMONMON_DISMISS_WINDOW", "Do you want exterminate the summoned monster?") \
+		if String(snap.code_name).begins_with("MOB_FW_") \
+		else _fill("UIIT_MSG_FORT_STRUCTURE_DELETE_WINDOW", "Do you want to remove [%s]?", [snap.monster_name])
+	_ask(question, func() -> void:
 		_put(FortressNet.encode(id, cmd, fortress)))
 
 ## A gate's pulley's line for the holder's guild (READ c:0x6ff50f): opens a shut
@@ -214,7 +235,11 @@ var _npc_node: Node3D
 
 ## OURS: the fortress NPCs' windows close when the player leaves the NPC's
 ## talking range or the zone; the server refuses their orders from there.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_second += delta
+	if _second >= 1.0:
+		_second = fmod(_second, 1.0)
+		tick_war()
 	if _npc_node == null:
 		return
 	var me := world.get("player") as Node3D
@@ -428,7 +453,10 @@ func on_answer(cmd: int, code: int, v: Dictionary) -> void:
 		FortressNet.CMD_REPAIR:
 			_line("UIIT_MSG_FORT_BATTLEAIDE_REPAIR_COMPLETE", "[%s] Repair is complete.", [_struct_name(int(v["id"]))])
 		FortressNet.CMD_UPGRADE:
-			_line("UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_COMPLETE", "[%s] Upgrade is complete.", [_struct_name(int(v["id"]))])
+			if _just_built(int(v["id"])):
+				_line("UIIT_MSG_FORT_BATTLEAIDE_CONSTRUCTION_COMPLETE", "[%s] Construction is complete.", [_struct_name(int(v["id"]))])
+			else:
+				_line("UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_COMPLETE", "[%s] Upgrade is complete.", [_struct_name(int(v["id"]))])
 			_send(FortressNet.CMD_UPGRADES)
 		FortressNet.CMD_DISMISS:
 			_line("UIIT_MSG_FORT_COMMON_DISMISS_COMPLETE", "Guard/monster are exterminated.")
@@ -452,8 +480,10 @@ func on_period(kind: int) -> void:
 			t = _line("UIIT_MSG_FORT_WAR_BEGIN", "The fortress war has just started.")
 		FortressNet.INFO_WAR_END:
 			t = _line("UIIT_MSG_FORT_WAR_END", "The fortress war has just ended.")
+			_seal.clear()
 	if t != "":
 		world.call("_show_banner", "gm_notice", t)
+	show_war()
 
 ## The war's news on the banner and in the system window (READ c:0x895bb0).
 func _news(key: String, english: String, args: Array = []) -> void:
@@ -468,7 +498,8 @@ func on_notice(start: bool, minutes: int) -> void:
 func on_taken(fortress: int, guild: String) -> void:
 	_news("UIIT_MSG_FORT_WAR_CONQUER", "[%s] guild occupied [%s].", [guild, _fortress_text(fortress)])
 
-func on_unsealed(_fortress: int) -> void:
+func on_unsealed(fortress: int) -> void:
+	_seal[fortress] = SEAL_SECONDS
 	_line("UIIT_MSG_FORT_STRUCTURE_STATUS_CANCEL", "All of the seals protecting Fortress Heart is now being removed. You can attack Fortress Heart in a minute.")
 
 ## OURS: a full bag gets its own line (the original shows the first for both).
@@ -486,10 +517,75 @@ func on_struct_state(uid: int, state: int) -> void:
 	if called != "":
 		_news("UIIT_MSG_FORT_STRUCTURE_STATUS_DESTROY", "[%s] is destroyed.", [called])
 
+## A command post broken (READ c:0x896dd1).
+func on_camp_fallen(uid: int, guild: String) -> void:
+	var called := String(world.call("_structure_title", uid)) if world.call("_in_fortress_war") else ""
+	if called != "":
+		_news("UIIT_MSG_FORT_CAMP_STATUS_DESTROY", "[%s] of Guild [%s] is destroyed.", [called, guild])
+
 ## The ranks' names, which are their buffs' (siegefortressbattlerank.txt names the
 ## skill).
 static var RANKS := ["SN_SKILL_ASSAULTING_SOILDER", "SN_SKILL_ELITE_ASSAULTING_SOILDER", "SN_SKILL_CENTURION",
 	"SN_SKILL_ASSAULTING_LEADER", "SN_SKILL_ELITE_IMPERIAL_GUARD", "SN_SKILL_COMBAT_COMMANDER"]
+
+## Seconds until a heart whose guard towers all fell can be struck (READ
+## c:0x896b89, by fortress).
+const SEAL_SECONDS := 180
+var _seal := {}
+var _second := 0.0
+
+## A second of the war on this client (READ c:0x93a450, c:0x7b7580).
+func tick_war() -> void:
+	for id: int in _seal.keys():
+		_seal[id] -= 1
+		if _seal[id] <= 0:
+			_seal.erase(id)
+	show_war(true)
+
+## When the wait for the heart is told (READ c:0x7b69a0).
+static func seal_told(left: int) -> bool:
+	return left > 0 and (left % 60 == 0 or left == 90 or left < 31)
+
+## The two icons at the player's block (READ c:0x7b62c0, c:0x7b69a0), on a
+## fighting fortress's ground only.
+func show_war(count := false) -> void:
+	var info = world.get("_hud_player_info") if world != null else null
+	if info == null:
+		return
+	var id := _ground() if world.call("_in_fortress_war") else 0
+	if id == 0:
+		info.set_battle_rank("", "")
+		info.set_fortress("")
+		return
+	var left := int(_seal.get(id, 0))
+	info.set_fortress(war_tip(id, left))
+	if count and seal_told(left):
+		_line("UIIT_MSG_FORT_ATTACK_FORT_STONE_COUNTDOWN", "It is allowed to attack Fortress Heart after %d seconds.", [left])
+	var ranks: Array = _tables().battle_ranks()
+	var rank := rank_of(ranks, net.kills)
+	if rank == 0:
+		info.set_battle_rank("", "")
+		return
+	info.set_battle_rank(String(ranks[rank - 1]["icon"]), "\n".join([_text(RANKS[rank - 1], RANKS[rank - 1]),
+		_fill("UIIT_STT_FORT_PK_NUM_01", "Current PK number: %d", [net.kills]),
+		_fill("UIIT_STT_FORT_PK_NUM_02", "Current number subject to PK: %d", [net.deaths])]))
+
+static func rank_of(ranks: Array, kills: int) -> int:
+	var rank := 0
+	for i in mini(ranks.size(), RANKS.size()):
+		if kills >= int(ranks[i]["kills"]):
+			rank = i + 1
+	return rank
+
+func war_tip(id: int, left: int) -> String:
+	var tip := "%s : %s\n%s : %s" % [_text("UIIT_STT_FORT_OFFICAL_FORTRESSNAME", "Fortress name"), _fortress_text(id),
+		_text("UIIT_STT_FORT_OFFICAL_OCCUPYGUILD", "Occupying guild"), String((net.rows.get(id, {}) as Dictionary).get("guild", ""))]
+	if left > 0:
+		var time := "%d%s" % [left % 60, _text("PARAM_SECOND", "Second(s)")]
+		if left >= 60:
+			time = "%d%s %s" % [left / 60, _text("PARAM_MINUTE", "Minute(s)"), time]
+		tip += "\n%s : %s" % [_text("UIIT_STT_FORT_ETC_ATTACK_FORT_STONE_COUNTDOWN", "Period available of attacking the heart"), time]
+	return tip
 
 func on_ranked(who: String, rank: int) -> void:
 	if rank < 1 or rank > RANKS.size():
@@ -601,9 +697,18 @@ func on_structs(fortress: int, list: Array) -> void:
 		s["title"] = _text(row["name"], row["code"])
 		s["at"] = places[s["id"]]
 		s["next"] = sw.siege_upgrades().get(row["code"], [])
+		s["next_level"] = sw.siege_level(s["next"][0]) if not (s["next"] as Array).is_empty() else 0
 		_structs.append(s)
 	if map_window != null and is_instance_valid(map_window) and map_window.fortress == fortress:
 		map_window.show_structs(_structs)
+
+## Whether structure `id` stood empty before the server's answer (READ
+## c:0x8798b8: a defensive position's first level is a construction).
+func _just_built(id: int) -> bool:
+	for s in _structs:
+		if s["id"] == id:
+			return FortressMapWindow.allowed(s)[0]
+	return false
 
 func _struct_name(id: int) -> String:
 	for s in _structs:
@@ -676,8 +781,9 @@ func _open_forge(order: Dictionary) -> void:
 	if forge_window != null and is_instance_valid(forge_window):
 		forge_window.queue_free()
 	var w := FortressForgeWindow.new()
-	var title := _text("UIIT_STT_FORT_ETC_TRAINING", "Training") if _trainer else _text("UIIT_PAG_FORT_SMITH_ITEMPRODUCT", "Blacksmith - Producing items")
-	if not w.build_forge(_hud().get("_builder"), title):
+	var title := _text("UIIT_STT_FORT_ETC_TRAINING", "Training") if _trainer else _text("SN_FORTRESS_SMITH_PRODUCT", "Producing items")
+	if not w.build_forge(_hud().get("_builder"), title,
+			_text("SN_TAB_VEHICLE", "Vehicle") if _trainer else _text("UIIT_STT_FORT_ETC_SIEGEWEAPON", "Siege weapon")):
 		w.free()
 		return
 	w.set_meta("of", key)
@@ -781,7 +887,7 @@ func _drop_question() -> void:
 		_question.queue_free()
 	_question = null
 
-func _ask(question: String, on_yes: Callable) -> void:
+func _ask(question: String, on_yes: Callable, on_no := Callable()) -> void:
 	_drop_question()
 	var box := PartyMatchConfirm.new()
 	if not box.build_formatted(_hud().get("_builder"), question.replace("\n", "<br>")):
@@ -790,8 +896,73 @@ func _ask(question: String, on_yes: Callable) -> void:
 	_question = box
 	box.name = "FortressConfirm"
 	box.confirmed.connect(on_yes)
+	if on_no.is_valid():
+		box.declined.connect(on_no)
 	_show(box)
 	box.centre_on(_hud().get_viewport_rect().size)
+
+## Why a return to the fortress was refused (READ c:0x7bb197).
+static var RETURN_TEXTS := {0x7c06: ["UIIT_MSG_FORT_PORTALSTONE_FAIL_02", "Cannot return to the fortress wearing the uniform indicating your job."],
+	0x7c07: ["UIIT_MSG_FORT_PORTALSTONE_FAIL_03", "Cannot return to the fortress if there is no occupied fortress."],
+	0x7c08: ["UIIT_MSG_FORT_PORTALSTONE_FAIL_01", "Cannot to return to the fortress yet."],
+	0x7c09: ["UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06", "The behavior is not allowed."]}
+
+func on_return_refused(code: int) -> void:
+	if RETURN_TEXTS.has(code):
+		_line(RETURN_TEXTS[code][0], RETURN_TEXTS[code][1])
+
+## The action window's "Return to fortress" (READ c:0x7941a0).
+func return_home() -> String:
+	var net: FortressNet = NetClient.fortress
+	if net.own == 0:
+		on_return_refused(0x7c07)
+		return "no fortress held"
+	if net.return_wait() > 0:
+		on_return_refused(0x7c08)
+		return "wait %d s" % net.return_wait()
+	var b := PackedByteArray()
+	b.resize(4)
+	b.encode_u32(0, net.own)
+	if send.is_valid():
+		send.call(b)
+	else:
+		NetClient.call("_send", FortressNet.OP_RETURN, b)
+	return "asked for fortress %d" % net.own
+
+## Its wait, under its name in the action window (READ c:0x66ef34).
+func return_wait_line() -> String:
+	var left: int = NetClient.fortress.return_wait()
+	if left == 0:
+		return ""
+	return "%s: %s" % [_text("UIIT_STT_ITEM_FORMAT_COOLTIME", "Reuse time"),
+		_fill("UIIT_STT_FORT_PORTALACTION_REMAINTIME", "%d minute %d second", [left / 60, left % 60])]
+
+## The fortress of a world map sign's map, and the smaller ones
+## (siegefortress.txt column 7).
+static var MAP_FORTRESS := {1001: 1, 1002: 6, 1003: 3}
+static var SMALL := [6]
+
+## The help over its sign (READ c:0x6133a7): the name and size, who holds it,
+## the guild's master and its words.
+func map_tip(link: int) -> String:
+	var id := int(MAP_FORTRESS.get(link, 0))
+	if id == 0:
+		return ""
+	var row: Dictionary = NetClient.fortress.rows.get(id, {})
+	var guild := String(row.get("guild", ""))
+	var out := PackedStringArray(["%s(%s)" % [_fortress_text(id), _text("UIIT_STT_FORT_SCALE_SMALL", "Small") if SMALL.has(id)
+		else _text("UIIT_STT_FORT_SCALE_BIG", "Large")]])
+	out.append("%s : %s" % [_text("UIIT_STT_FORT_OFFICAL_OCCUPYGUILD", "Occupying guild"), guild if guild != "" else _text("UIIT_STT_NONE", "None")])
+	if guild != "":
+		out.append(_fill("UIIT_STT_MAP_FORTRESS_GUILD_MASTER", "Guild master : %s", [String(row.get("master", ""))]))
+		if String(row.get("notice", "")) != "":
+			out.append(String(row["notice"]))
+	return "\n".join(out)
+
+## The end of a fortress map's title (READ c:0x61312c).
+func map_holder(link: int) -> String:
+	var guild := String((NetClient.fortress.rows.get(int(MAP_FORTRESS.get(link, 0)), {}) as Dictionary).get("guild", ""))
+	return "%s - %s" % [_text("UIIT_STT_FORT_OFFICAL_OCCUPYGUILD", "Occupying guild"), guild if guild != "" else _text("UIIT_STT_NONE", "None")]
 
 func _name() -> String:
 	return _fortress_text(_id)

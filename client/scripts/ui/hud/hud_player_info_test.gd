@@ -52,6 +52,8 @@ func _layout() -> String:
 	body += _control("GDR_PMI_GAUGE_MP", "CIFGauge", "79,41,124,12")
 	body += _control("GDR_PMI_GAUGE_HP", "CIFGauge", "79,25,124,12")
 	body += _control("GDR_PMI_HWAN_EFF_GLOW", "CIFStatic", "-4,-3,220,80", HudPlayerInfo.BERSERK_ART + "_glow.ddj")
+	body += _control("GDR_PMI_BATTLE_GRADE", "CIFStatic", "57,103,20,20", "")
+	body += _control("GDR_PMI_FORTRESS_INFO", "CIFStatic", "34,103,20,20", HudPlayerInfo.BERSERK_ART + ".ddj")
 	return "Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n" + body + "}\n"
 
 func _builder() -> UiBuilder:
@@ -295,6 +297,17 @@ func _initialize() -> void:
 	var sc = WorldNet.decode_state_change(on)
 	_check(sc != null and sc.kind == 4 and sc.value == 1 and sc.get("extra") == 9, "a body-mode-on change decodes its extra byte")
 	_check(WorldNet.decode_state_change(on.slice(0, 6)) == null, "a body-mode-on change without its extra byte is refused")
+
+	# Round 1071: a fortress war's icons; the layout names no art for the rank's.
+	_check(not _visible(pmi, "GDR_PMI_BATTLE_GRADE") and not _visible(pmi, "GDR_PMI_FORTRESS_INFO"), "no war, no icons")
+	pmi.set_battle_rank(HudPlayerInfo.BERSERK_ART + ".ddj", "rank")
+	pmi.set_fortress("fortress")
+	var grade := pmi.find_child("GDR_PMI_BATTLE_GRADE", true, false) as Control
+	_check(grade.visible and grade.tooltip_text == "rank" and (grade.get_node("Art") as TextureRect).texture != null, "the rank's art is drawn")
+	_check(pmi.fortress_tooltip() == "fortress", "the fortress's icon")
+	pmi.set_battle_rank("", "")
+	pmi.set_fortress("")
+	_check(not grade.visible and not _visible(pmi, "GDR_PMI_FORTRESS_INFO"), "and both go")
 
 	print("hud_player_info_test: %d failure(s)" % _failures)
 	quit(1 if _failures > 0 else 0)

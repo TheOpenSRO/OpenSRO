@@ -32,13 +32,19 @@ func AppendStruct(out []byte, s *Struct, body npcspawn.Record, guildName string)
 const InfoStruct byte = 0x0b
 
 // EncodeStructState is OpInfo's news of a structure's state (READ s:0x4cf9a0):
-// {u32 fortress, u32 object, u32 structure, u16 state}. A headquarters' has its
-// guild's name behind it; OURS: its watchers are sent the whole record anew.
+// {u32 fortress, u32 object, u32 structure, u16 state}.
 func EncodeStructState(fortress int64, uid uint32, id int, state uint16) []byte {
 	b := binary.LittleEndian.AppendUint32([]byte{InfoStruct}, uint32(fortress))
 	b = binary.LittleEndian.AppendUint32(b, uid)
 	b = binary.LittleEndian.AppendUint32(b, uint32(id))
 	return binary.LittleEndian.AppendUint16(b, state)
+}
+
+// EncodeCampFallen is a headquarters' news when it is broken: its guild's name
+// behind a state of 0 (READ s:0x4cf860, s:0x4cf9a0).
+func EncodeCampFallen(fortress int64, uid uint32, id int, guild string) []byte {
+	b := EncodeStructState(fortress, uid, id, 0)
+	return append(binary.LittleEndian.AppendUint16(b, uint16(len(guild))), guild...)
 }
 
 // InfoRank is a battle rank earned.

@@ -44,6 +44,7 @@ func startItemField(t *testing.T, skills rankSkills) *itemField {
 	z := startStrikeZone(t)
 	guilds := guild.NewMemStore()
 	old, refs := guildPlateStore.Load(), skillJobRefs.Load()
+	deps := periodicDeps.Swap(nil) // an earlier test's stores
 	SetGuildPlateStore(guilds)
 	skillJobRefs.Store(&skillRefHolder{r: skills})
 	fortressAt(t, "14:00")
@@ -81,6 +82,7 @@ func startItemField(t *testing.T, skills rankSkills) *itemField {
 		SetGuildPlateStore(nil)
 		guildPlateStore.Store(old)
 		skillJobRefs.Store(refs)
+		periodicDeps.Store(deps)
 		fortressStanding.Store(nil)
 		fortressRT.Store(nil)
 		fortressGuardSpecs.Store(nil)
@@ -242,6 +244,14 @@ func TestFortressGuards1064(t *testing.T) {
 	z.f.tend(context.Background(), time.Now().Add(siege.GuardTime+time.Second))
 	if _, ok := z.monsters.Get(id); ok || len(z.f.guards) != 0 || guardsOut.Load() != 0 {
 		t.Error("the guard outstays its time")
+	}
+	// A line that is only among the ordinary monsters (round 1071).
+	SetFortressGuards(func(string) *combat.MinionSpec { return nil }, func(code string) *combat.MinionSpec {
+		return &combat.MinionSpec{Species: combat.Species{Name: "Beast", CodeName: code}, MaxHP: 10}
+	})
+	z.want(t, "a common line's tablet", z.use(z.bram, z.theirs, tabletItem, z.point(z.bram)), 0)
+	if len(z.f.guards) != 1 {
+		t.Errorf("%d guards of a common line", len(z.f.guards))
 	}
 }
 

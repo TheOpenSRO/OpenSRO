@@ -18,6 +18,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
@@ -1880,6 +1881,9 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	// limit showed no icon.
 	for _, p := range groupCoolTimePackets(ctx, owned.ID, time.Now()) {
 		sendAfterArrival(owned.ID, sess, p, true)
+	}
+	if left := fortReturnWait(ctx, owned.ID, time.Now()); left > 0 {
+		sendAfterArrival(owned.ID, sess, &proto.Packet{Opcode: proto.OpTimedJobPush, Data: siege.EncodeReturnWait(left)}, true)
 	}
 	// Round 869 lane W3: a Dimension hole's cool time kept across the relog
 	// (fgw.go, the timed job of category 6).

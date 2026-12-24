@@ -69,10 +69,10 @@ type Battle struct {
 	// Allied reports two guilds of one union.
 	Allied func(a, b int64) bool
 
-	signed []int64 // the guilds that signed up to attack
-	union  []int64 // and those to defend beside the holder
-	heart  []guildDamage
-	kills  map[int64]int
+	signed  []int64 // the guilds that signed up to attack
+	union   []int64 // and those to defend beside the holder
+	heart   []guildDamage
+	records map[int64]*Record
 	// unsealed is when the last guard tower fell, zero while one stands.
 	unsealed time.Time
 }
@@ -84,7 +84,7 @@ type guildDamage struct {
 
 // NewBattle starts a war over a fortress with its sign-ups.
 func NewBattle(f Fortress, structs []*Struct, requests []Request, maxHP func(StructKind, int) int, allied func(a, b int64) bool) *Battle {
-	b := &Battle{Fortress: f.ID, Owner: f.GuildID, Holder: f.Holder(), Structs: structs, MaxHP: maxHP, Allied: allied, kills: map[int64]int{}}
+	b := &Battle{Fortress: f.ID, Owner: f.GuildID, Holder: f.Holder(), Structs: structs, MaxHP: maxHP, Allied: allied, records: map[int64]*Record{}}
 	for _, r := range requests {
 		switch {
 		case r.Fortress != f.ID:
@@ -168,12 +168,39 @@ type Blow struct {
 	Taken int64
 }
 
-// Hit is a guild member's blow (READ s:0x52c500, s:0x52d920): a structure of
-// the own guild or union cannot be hit, and only the weapon's plain attack
-// harms one. basic says it was that; another skill hits for nothing.
+// MayHit is why a guild's member cannot hit a structure, 0 when it can (READ
+// s:0x52bf90). A gate is anybody's to hit, its own guild's too, while it is
+// whole and shut.
+func (b *Battle) MayHit(s *Struct, guild int64) int {
+	own := b.friends(guild, s.Guild)
+	switch {
+	case s.Guild == 0:
+	case s.Kind == Flag:
+		if own {
+			return ErrCannotAttackAlly
+		}
+	case s.Kind == Headquarters:
+		if own {
+			return ErrOnlyDefenders
+		}
+		if s.HP <= 0 {
+			return ErrCampEmpty
+		}
+	case s.Kind == Gate:
+		if s.State != 0 {
+			return ErrWrongTarget
+		}
+	case own:
+		return ErrOnlyAttackers
+	}
+	return 0
+}
+
+// Hit is a guild member's blow (READ s:0x52bf90, s:0x52d920): only the
+// weapon's plain attack harms a structure. basic says it was that.
 func (b *Battle) Hit(s *Struct, guild int64, damage int, basic bool) Blow {
-	if b.friends(guild, s.Guild) {
-		return Blow{Refusal: ErrCannotAttackAlly}
+	if code := b.MayHit(s, guild); code != 0 {
+		return Blow{Refusal: code}
 	}
 	if !basic || damage <= 0 || s.HP <= 0 {
 		return Blow{}
@@ -270,7 +297,7 @@ func (b *Battle) Finish() (owner int64, changed bool) {
 			}
 		}
 	}
-	b.signed, b.kills = nil, map[int64]int{}
+	b.signed, b.records = nil, map[int64]*Record{}
 	return b.Owner, changed
 }
 
@@ -283,8 +310,9 @@ type Rank struct {
 // Kill counts a character's kill. rank is its rank now, 0 for none; up says
 // this kill earned it (READ s:0x61f580).
 func (b *Battle) Kill(character int64, ranks []Rank) (rank int, up bool) {
-	b.kills[character]++
-	n := b.kills[character]
+	own := b.record(character)
+	own.Kills++
+	n := own.Kills
 	for _, r := range ranks {
 		if n >= r.Kills {
 			rank++

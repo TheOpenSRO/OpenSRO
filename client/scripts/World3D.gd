@@ -2539,6 +2539,9 @@ func _try_initialize_pk2_ui() -> void:
 	# are read at build time, the 363 tiles only as they come into view.
 	_hud_worldmap = HudWorldmap.new(_ui_builder)
 	_hud_worldmap.name = "HudWorldmap"
+	_hud_worldmap.fortress_tip = _fortress_map_tip
+	_hud_worldmap.fortress_holder = func(link: int) -> String:
+		return _fortress_ui.map_holder(link) if _fortress_ui != null else ""
 	ui_control.add_child(_hud_worldmap)
 	if _hud_worldmap.build_worldmap():
 		_hud_worldmap.centre()
@@ -16086,6 +16089,9 @@ func _wire_flagwar() -> FlagwarUi:
 		_flagwar_ui.setup(self)
 	return _flagwar_ui
 
+func _fortress_map_tip(link: int) -> String:
+	return _fortress_ui.map_tip(link) if _fortress_ui != null else ""
+
 ## Round 1055: the fortress manager (FortressUi).
 var _fortress_ui: FortressUi
 ## Round 1064: aiming what a guild uses in its war.
@@ -16097,6 +16103,7 @@ func _wire_fortress() -> void:
 		_fortress_ui.name = "FortressUi"
 		add_child(_fortress_ui)
 		_fortress_ui.setup(self)
+		HudActionPane.fort_wait = _fortress_ui.return_wait_line
 		_fort_items = FortItemUse.new()
 		_fort_items.name = "FortItemUse"
 		add_child(_fort_items)
@@ -17788,6 +17795,8 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 	if skill_id == 0 and _weapon_broken():
 		_show_broken_weapon()
 		return
+	if _siege_targets.has(monster_id) and _structures != null and _structures.is_broken(monster_id):
+		return # OURS: the ruin is selected and no more
 	if not retry:
 		_keepup_rewalks = 0
 	LatencyProbe.attack_click(monster_id, Time.get_ticks_msec())
@@ -31580,6 +31589,9 @@ func _on_world_notice(n: Dictionary) -> void:
 ## 0x320C kind 0x0C (c:0x88dad0 -> c:0x778f90): with remaining > 0 and a
 ## group record, the buff board's kind-0xE entry.
 func _on_timed_job(d: Dictionary) -> void:
+	if int(d.get("job", -1)) == GameWorldNet.TRAVEL_FORT_RETURN:
+		NetClient.fortress.set_return_wait(int(d["remaining_s"]))
+		return
 	if int(d.get("kind", -1)) != GameWorldNet.TIMED_JOB_WORLD_GROUP:
 		return
 	var remaining_s := int(d["remaining_s"])
@@ -39075,6 +39087,8 @@ func _run_action(action_id: int) -> String:
 			"unsupported":
 				_log_system(String(plan["line"]))
 				what = "not available: " + String(plan["line"])
+			"fort_return":
+				what = _fortress_ui.return_home() if _fortress_ui != null else "no fortresses"
 			"free_pvp":
 				_wire_free_pvp()
 				what = _free_pvp_ui.toggle()

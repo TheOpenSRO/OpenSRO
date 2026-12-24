@@ -7359,6 +7359,8 @@ func item_tip_lines(item_id: int, where: String = "", slot: int = -1,
 		ctx["gp_price"] = guild_gp_price(item_id)
 		ctx["honor_price"] = honor_price(item_id)
 		ctx["coin_price"] = coin_price(item_id)
+	if FortItemTip.has_lines(Array(item.type_ids)):
+		ctx["fort"] = _tip_fort()
 	# Round 869: a Dimension hole's re-use time left (c:0x66f400).
 	if DimensionHole.is_hole(item.type_ids):
 		ctx["reuse_left_ms"] = DimensionHole.reuse_left_ms(item, item_reuse_left)
@@ -7561,6 +7563,18 @@ func _tip_player() -> Dictionary:
 	if body is String and countries is Dictionary and (countries as Dictionary).has(body):
 		p["country"] = int(countries[body])
 	return p
+
+## What a fortress war's item asks of the player (FortItemTip.lines).
+func _tip_fort() -> Dictionary:
+	var out := {"war": (NetClient.fortress.periods & FortressNet.PERIOD_WAR) != 0}
+	for m: GuildData.Member in NetClient.guild_data.members:
+		if m.member_name == NetClient.current_character_name:
+			out["position"] = m.siege_authority | (1 if m.member_class == GuildData.CLASS_MASTER else 0)
+	var scene := get_tree().current_scene if is_inside_tree() else null
+	var region = scene.get("_zone_region") if scene != null else null
+	if region is Vector2i:
+		out["inside"] = NetClient.fortress.grounds.has(TextZoneNameReader.region_id(region.x, region.y))
+	return out
 
 ## Builds slot index -> [current, max] from the durability block a list
 ## result stashed on NetClient, for the tooltip and the broken-icon tint.

@@ -39,7 +39,7 @@ type fortressRuntime struct {
 
 var fortressRT atomic.Pointer[fortressRuntime]
 
-// FortressHandler serves 0x705e. A nil store has no fortresses.
+// FortressHandler serves 0x705e and 0x705d. A nil store has no fortresses.
 func FortressHandler(store siege.Store, chars character.Store, hub *world.Hub, bag inventory.Store, items ItemLookup) gateway.Handler {
 	if store == nil {
 		fortressRT.Store(nil)
@@ -48,8 +48,11 @@ func FortressHandler(store siege.Store, chars character.Store, hub *world.Hub, b
 	rt := &fortressRuntime{store: store, chars: chars, hub: hub, bag: bag, items: items}
 	fortressRT.Store(rt)
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
-		if p.Opcode == siege.OpCommand {
+		switch p.Opcode {
+		case siege.OpCommand:
 			rt.command(ctx, sess, p.Data)
+		case siege.OpReturn:
+			rt.returnToFortress(ctx, sess, p.Data)
 		}
 		return nil
 	}
@@ -468,6 +471,7 @@ func sendFortressList(ctx context.Context, sess *gateway.Session, characterID in
 		sendStall(sess, siege.OpInfo, siege.EncodeGrounds(grounds))
 	}
 	sendGuards(sess)
+	sendRecords(sess, characterID)
 	for _, f := range fs {
 		if mine != nil && f.Holder() == mine.ID {
 			sendStall(sess, siege.OpInfo, siege.EncodeNPCHired(f))

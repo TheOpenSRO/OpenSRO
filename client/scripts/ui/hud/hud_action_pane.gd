@@ -27,9 +27,9 @@ class_name HudActionPane
 ##     in CIFUnderBar::vslot_028, 0x68dd10).
 ##
 ## The tooltip is the slot's tooltip_text, shown in the help bubble by
-## HelpTips (round 848; a CIFSlotWithHelp's help, 0x686db0). OURS: 1015's
-## tooltip is its text key although Create gives it 0x652d60(0x80) instead
-## (what that draws is not read).
+## HelpTips (round 848; a CIFSlotWithHelp's help, 0x686db0). 1015's
+## goes on with what is left of its wait (READ c:0x66eea0). OPEN: the original
+## also marks its icon during the wait (c:0x66bcf0).
 
 ## A filled slot was right-clicked: run its action (ActionCommands).
 signal use_requested(action_id: int)
@@ -49,6 +49,9 @@ const MOTION_SWAPS := {
 	0x55: [1017, "icon\\action\\icon_cha_frpvp_off.ddj", "UIIT_STT_FRPVP_OFF"],
 }
 const FREE_PVP_ON := 0x54
+## The return to the fortress; its help tells its wait (round 1071).
+const FORT_RETURN := 1015
+static var fort_wait := Callable()
 const FREE_PVP_OFF := 0x55
 
 ## The key tooltips (READ, FUN_006a4320): action id -> [format key, KeyMap action].
@@ -117,6 +120,14 @@ func _fill() -> void:
 		var id := entry.id
 		slot.gui_input.connect(func(ev: InputEvent) -> void: _on_slot_input(id, ev))
 	_apply_key_tooltips()
+	if slots.has(FORT_RETURN):
+		var words := ""
+		for e in entries:
+			if (e as ActionWndData.Entry).id == FORT_RETURN:
+				words = _text((e as ActionWndData.Entry).text_key)
+		HelpTips.set_tip(slots[FORT_RETURN], func() -> String:
+			var wait := String(fort_wait.call()) if fort_wait.is_valid() else ""
+			return words if wait == "" else words + "\n" + wait)
 
 func _apply_key_tooltips() -> void:
 	for id in KEY_TOOLTIPS:

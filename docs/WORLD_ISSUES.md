@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1071 — A war's record, who may hit what, the return to the fortress
+
+- A player's kills and deaths in a fortress war were not counted for them to see. Both are now told, with the rank's icon under the player's block.
+- The fortress's icon there names it and its holder and counts down to when the heart can be struck; the system window tells the time left.
+- A server restart during a war lost every kill and what each guild had done to the heart. Both are stored now, and structures' health every 10 seconds.
+- A fortress taken in a war that ended while the server was down went back to its old owner. It goes to who held it.
+- A click on a destroyed structure answered "target not found". It only selects the ruin (OURS).
+- Who may hit which structure followed the wrong rule of the original's. It is per kind and side now (`docs/protocol/siege.md`, "Who may hit what"); skills and pets cannot be aimed at a structure.
+- Killed defenders came back beside the heart. They come back at the fortress's Gate of Resurrection, their union at an entrance.
+- The action window's "Return to fortress" works, once in ten minutes.
+- Four of the nine monster tablets never called anything. They do now.
+- Fallen command posts are told to everybody. The questions before a guard, a flag or a monster, the made items' help, and the help of the fortress windows and of the world map's signs were missing.
+- MEASURED in the game: the return and its wait; a defender killed and back at the gate; the owner refused on its own tower, an attacker not; a command post built, its owner refused on it, broken by the other side, and the news to both.
+- OPEN: barricades and headquarters built in a war are gone after a restart. The option window's "Fortress War Mark" switch: that page does nothing yet.
+
 ## Round 1070 — A fortress's heart, towers and posts cannot be walked through
 
 - Hearts, guard towers, defensive positions and headquarters stopped nobody. They stop whoever walks in now, in war and in peace, on both sides (`docs/protocol/siege.md`, "What stops a walker").

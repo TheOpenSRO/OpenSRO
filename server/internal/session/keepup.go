@@ -22,6 +22,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -257,6 +258,9 @@ func baseAttackOf(ctx context.Context, characterID int64, eq equipment.Store, it
 	typeID4 := combat.BareHandTypeID4
 	if weapon != 0 {
 		if item, err := items.GetItem(ctx, weapon); err == nil && item != nil && item.TypeID4 > 0 {
+			if item.TypeID3 == 6 && item.TypeID4 == combat.FortressWeaponTypeID4 && !mayWieldFortressWeapon(ctx, characterID, item) {
+				return nil, siege.TextNotAllowed // the position went after it was put on (READ s:0x4f1130, 0x3047)
+			}
 			typeID4 = combat.BaseAttackType(item.TypeID4, item.TypeID4 == combat.FortressWeaponTypeID4 && fortressEuropean(ctx, characterID))
 		}
 	}
@@ -516,7 +520,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 	first, cast := beginSwingCast(sess, deps, characterID, target, first, pending)
 	keepUp.armRun(characterID, target, first, cast, func(run *autoRun) (time.Duration, bool) {
 		m, ok := deps.monsters.Get(target)
-		if !ok || m.HP <= 0 || !mayStrikeMonster(characterID, m) || !canFocus(characterID, false, target, time.Now()) {
+		if !ok || m.HP <= 0 || !maySwingAt(characterID, m) || !canFocus(characterID, false, target, time.Now()) {
 			return 0, false
 		}
 		// A dead attacker's keep-up is over (round 549): markDead cancels it

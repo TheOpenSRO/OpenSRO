@@ -674,6 +674,7 @@ var view_frame := ""
 func _ready() -> void:
 	register_handler(FortressNet.OP_INFO, fortress.handle_info)
 	register_handler(FortressNet.OP_REPLY, fortress.handle_reply)
+	register_handler(FortressNet.OP_RETURN_REPLY, fortress.handle_return)
 	BotBridge.apply(self)
 	BotBuiltin.apply(self)
 

@@ -49,6 +49,9 @@ func build_tax(builder: UiBuilder, title: String, fortress_name: String, taxed: 
 		add_child(s)
 		UiBuilder.settle_authored_rects(s)
 		_slots.append(s)
+	# The three headings' help (READ c:0x76428b..0x76436c).
+	for h in [["TARGET", "TARGET"], ["CONTROL", "CHANGE"], ["GET", "LEVY"]]:
+		HelpTips.set_tip(root.get_node_or_null("%sFRAME_%s_STA" % [P, h[0]]) as Control, text("UIIT_MSG_TP_FORT_TAX_" + h[1], ""))
 	_say("TAXLIST_SLOT_REGION_DATA_STA", fortress_name)
 	for i in TARGETS.size():
 		var box := part("TAXLIST_SLOT_%s_CHECKBOX" % TARGETS[i])

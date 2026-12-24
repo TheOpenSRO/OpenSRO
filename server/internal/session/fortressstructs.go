@@ -90,6 +90,10 @@ type fortressField struct {
 	caves     map[int64]siege.Cave
 	// lying is how many seconds each dead fighter has lain on the ground.
 	lying map[int64]int
+	// kept is what keepWar stored last, by structure uid; keptHeart each heart's.
+	kept      map[uint32]siege.Saved
+	keptHeart map[int64]int64
+	keptAt    time.Time
 }
 
 var fortressStanding atomic.Pointer[fortressField]

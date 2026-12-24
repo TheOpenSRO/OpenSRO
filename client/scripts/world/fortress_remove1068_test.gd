@@ -77,6 +77,10 @@ func _run() -> void:
 		_check(look.call(8)["removable"] == row[1] and not look.call(9)["removable"] and not look.call(2)["removable"], "position %d in peace" % row[0])
 		world.war = true
 		_check(look.call(2)["removable"] == row[2] and not look.call(8)["removable"], "position %d in the war" % row[0])
+		_check(look.call(8, "MOB_FW_HANGA_001")["removable"] == (row[0] == 1) and not look.call(9, "MOB_FW_HANGA_001")["removable"],
+			"position %d and a summoned monster in the war" % row[0])
+		world.war = false
+		_check(not look.call(8, "MOB_FW_HANGA_001")["removable"], "position %d and a summoned monster in peace" % row[0])
 	net_client.fortress.rows = {1: {"guild_id": 6}}
 	_check(not look.call(2)["removable"], "another guild's fortress")
 	me.siege_authority = 1

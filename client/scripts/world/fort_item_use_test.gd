@@ -22,6 +22,7 @@ func _run() -> void:
 	for k in kinds:
 		_check(use.kind_of(PackedInt32Array([3, 3, k[0], k[1]])) == kinds[k], "3/3/%d/%d" % [k[0], k[1]])
 	_check(use.kind_of(PackedInt32Array([3, 1, 3, 6])) == use.Kind.NONE, "another item")
+	_check(use.asks(6) and use.asks(7) and not use.asks(9), "a guard and a tablet ask first, a flag does not")
 	var body: PackedByteArray = use.point_body(3, 25000, Vector3(1.5, 2.0, 1900.0))
 	_check(body.size() == 18 and body.decode_u32(0) == 3 and body.decode_u16(4) == 25000 and body.decode_float(6) == 1.5
 		and body.decode_float(14) == 1900.0, "a point's body")

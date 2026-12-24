@@ -43,7 +43,11 @@ var _list: VBoxContainer
 var _seen_at := 0
 var _last_left := -1
 
-func build_forge(builder: UiBuilder, title: String) -> bool:
+## The list's one tab, always on (READ c:0x75b330): 72 x 24 at (25, 55).
+const TAB := Rect2(25, 55, 72, 24)
+const TAB_ART := "interface\\ifcommon\\com_tab_on.ddj"
+
+func build_forge(builder: UiBuilder, title: String, tab: String) -> bool:
 	name = "FortressForge"
 	frame_ddj = "interface\\frame\\mframe_wnd_"
 	if not build_shell(builder, SIZE, "", title, LAYOUT):
@@ -51,6 +55,20 @@ func build_forge(builder: UiBuilder, title: String) -> bool:
 	var host := node(P + "SLOTLIST_SCROLLMGR")
 	if host == null:
 		return false
+	var pic := TextureRect.new()
+	pic.name = "Tab"
+	pic.texture = builder.load_texture(TAB_ART)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.position = TAB.position
+	pic.size = TAB.size
+	root.add_child(pic)
+	var word := Label.new()
+	word.name = "Caption"
+	word.text = tab
+	word.set_anchors_preset(Control.PRESET_FULL_RECT)
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pic.add_child(word)
 	var area := host.get_rect()
 	var scroll := ScrollContainer.new()
 	scroll.name = "List"

@@ -289,6 +289,10 @@ var _travel_click := false
 ## The signs of the map shown, as built: [Sign, Control] pairs, in file order.
 var _signs: Array = []
 var _sign_layer: Control
+## The help over a fortress's sign: (map id) -> String.
+var fortress_tip := Callable()
+## What a fortress map's title ends with: (map id) -> String.
+var fortress_holder := Callable()
 var _signs_loaded := false
 var _instances_loaded := false
 ## The player in a dungeon: its region id (bit 15 set), its `.dof`-space
@@ -808,18 +812,22 @@ func _refresh_world_button() -> void:
 ## name alone; a local map's as UIIT_PAG_LOCALMAP + " - " + its name. **The
 ## name is ours**: the client reads it from its map record (0x937550 ->
 ## 0x96f4e0, +0x94), whose source column was not traced; this reads
-## worldmap_mapinfo's name column through the text table. A fortress map's
-## caption goes on to name the occupying guild (0x61312c..0x6131c9); this
-## client does not know it, so that part is not drawn.
+## worldmap_mapinfo's name column through the text tables (a fortress's name is
+## in the objects' one). A fortress map's caption goes on to name the
+## occupying guild (0x61312c..0x6131c9, round 1071).
 func _refresh_caption() -> void:
 	if _mode == MODE_DUNGEON:
 		_refresh_dungeon_caption()
 		return
 	if _current == null:
 		return
-	var name_text := _builder.resolve_text(_current.name_key)
+	var name_text := _text(_current.name_key, true)
+	if name_text == "":
+		name_text = _builder.resolve_text(_current.name_key)
 	if not _is_world(_current):
 		name_text = _builder.resolve_text(LOCAL_CAPTION) + CAPTION_JOIN + name_text
+	if fortress_holder.is_valid() and _current.id >= FORT_FIRST and _current.id <= FORT_LAST:
+		name_text += "    " + String(fortress_holder.call(_current.id))
 	set_title(name_text)
 
 ## CNIFWorldMap 0x6145e0 (asm 0x6145e0..0x614886), a dungeon floor's
@@ -881,13 +889,17 @@ func _build_signs(id: int) -> void:
 			pic.stretch_mode = TextureRect.STRETCH_SCALE
 			pic.position = at
 			pic.size = Vector2(sign.size)
+			# Round 1071: a fortress's sign tells who holds it (READ
+			# c:0x623ce4 -> c:0x613260).
+			if fortress_tip.is_valid() and sign.link >= FORT_FIRST and sign.link <= FORT_LAST:
+				pic.set_meta(HelpTips.SOURCE_META, fortress_tip.bind(sign.link))
 			node = pic
 		elif sign.type == WorldmapLocalInfoReader.TYPE_TEXT:
 			node = _sign_label(sign, at)
 		if node == null:
 			continue
 		node.name = "Sign%d" % sign.id
-		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		node.mouse_filter = Control.MOUSE_FILTER_PASS if node.has_meta(HelpTips.SOURCE_META) else Control.MOUSE_FILTER_IGNORE
 		_signs.append([sign, node])
 	for pass_type in [WorldmapLocalInfoReader.TYPE_PICTURE, WorldmapLocalInfoReader.TYPE_TEXT]:
 		for pair in _signs:

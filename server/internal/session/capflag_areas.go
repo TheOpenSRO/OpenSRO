@@ -106,11 +106,20 @@ func doorBetween(id int64, mob combat.Monster) bool {
 	return m.apart(pos, world.Position{X: mob.X, Y: mob.Y, Z: mob.Z})
 }
 
-// mayStrikeMonster is whether characterID may hurt m at all, asked by every
-// blow, skill, trap, summon and pet: a paired unique's build, and a closed door.
-func mayStrikeMonster(characterID int64, m combat.Monster) bool {
+// maySwingAt is whether characterID's plain attack may hurt m at all.
+func maySwingAt(characterID int64, m combat.Monster) bool {
 	if m.Structure {
 		return fortressStrikeCode(characterID, m) == 0 && !doorBetween(characterID, m)
+	}
+	return mayStrikeMonster(characterID, m)
+}
+
+// mayStrikeMonster is the same for a skill, a trap, a summon and a pet: a paired
+// unique's build, a closed door, and a fortress's structure, which only the
+// plain attack is for (READ s:0x52bf90: 0x3006, s:0x52bdc0).
+func mayStrikeMonster(characterID int64, m combat.Monster) bool {
+	if m.Structure {
+		return false
 	}
 	if guardStrikeCode(characterID, m.ID) != 0 {
 		return false
@@ -118,7 +127,7 @@ func mayStrikeMonster(characterID int64, m combat.Monster) bool {
 	return uniqueBuildAllows(characterID, m) && !doorBetween(characterID, m)
 }
 
-// monsterStrikeRefusal is why mayStrikeMonster said no. READ: 0x3010 is the
+// monsterStrikeRefusal is why maySwingAt said no. READ: 0x3010 is the
 // original's answer to a target with the way to it blocked.
 func monsterStrikeRefusal(characterID int64, m combat.Monster) string {
 	if m.Structure {

@@ -30,9 +30,9 @@ func TestBattle1058Sides(t *testing.T) {
 }
 
 func TestBattle1058Blows(t *testing.T) {
-	b, _, gate := testBattle()
-	if r := b.Hit(gate, 11, 50, true); r.Refusal != ErrCannotAttackAlly || gate.HP != 100 {
-		t.Errorf("a union's blow: %+v, hp %d", r, gate.HP)
+	b, heart, gate := testBattle()
+	if r := b.Hit(heart, 11, 50, true); r != (Blow{Refusal: ErrOnlyAttackers}) {
+		t.Errorf("a union's blow: %+v", r)
 	}
 	if r := b.Hit(gate, 20, 50, false); r != (Blow{}) || gate.HP != 100 {
 		t.Errorf("a skill's blow: %+v, hp %d", r, gate.HP)
@@ -43,7 +43,7 @@ func TestBattle1058Blows(t *testing.T) {
 	if r := b.Hit(gate, 20, 60, true); r != (Blow{Damage: 40, Broke: true}) || !gate.Broken() || b.Holder != 10 {
 		t.Errorf("the last blow: %+v, holder %d", r, b.Holder)
 	}
-	if r := b.Hit(gate, 20, 60, true); r != (Blow{}) {
+	if r := b.Hit(gate, 20, 60, true); r != (Blow{Refusal: ErrWrongTarget}) {
 		t.Errorf("a blow at a broken gate: %+v", r)
 	}
 }

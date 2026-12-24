@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"math"
 	"testing"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
@@ -55,6 +54,7 @@ func TestFortressGround1058(t *testing.T) {
 	StandFortresses(z.hub, z.monsters, ref, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	SetRecallNetwork(&teleport.Table{Points: []teleport.Point{
 		{ID: 1, Code: "GATE_JA_FORT_GATE1", Region: 25000, X: 300, Z: 400, WorldID: 2},
+		{ID: 3, Code: "GATE_JA_REVIVAL_GATE", Region: 25000, X: 700, Z: 800, WorldID: 2},
 		{ID: 2, Code: "GATE_JA_FORT_GATE1", Region: 25001, X: 300, Z: 400, WorldID: 7}}})
 
 	aria, _ := z.hub.EntityByCharacterID(z.ariaChar)
@@ -85,7 +85,7 @@ func TestFortressGround1058(t *testing.T) {
 	f := fortressStanding.Load()
 	f.battles[1].Holder = g.ID
 	at, ok = fortressReturn(ctx, aria)
-	if r, x, y := regionOf(at); !ok || r != 25000 || math.Abs(math.Hypot(x-900, y-900)-heartDistance) > 1 {
-		t.Errorf("a defender comes back at %d %.0f %.0f %v, want beside the heart", r, x, y, ok)
+	if r, x, y := regionOf(at); !ok || r != 25000 || x != 700 || y != 800 {
+		t.Errorf("a defender comes back at %d %.0f %.0f %v, want the Gate of Resurrection", r, x, y, ok)
 	}
 }

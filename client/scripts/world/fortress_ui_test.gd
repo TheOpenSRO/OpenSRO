@@ -44,6 +44,8 @@ class World extends Node:
 		return [{"id": 70, "gold": 1500000, "gp": 6819, "minutes": 450}, {"id": 71, "gold": 1, "gp": 1, "minutes": 1}]
 	func siege_places() -> Dictionary:
 		return {85: Vector2(-12600, -4700), 88: Vector2(-12500, -4650)}
+	func siege_level(_code: String) -> int:
+		return 40
 	func siege_upgrades() -> Dictionary:
 		return {"STRUCTURE_GUARD_TOWER_01": ["STRUCTURE_LIGHTNING_TOWER_02", "STRUCTURE_BLAZE_TOWER_02", "STRUCTURE_FREEZING_TOWER_02",
 			"STRUCTURE_DARK_TOWER_02"], "STRUCTURE_BIG_GATE_JA_01": ["STRUCTURE_BIG_GATE_JA_02"]}
@@ -199,6 +201,7 @@ func _signing_up(ui, world, hud) -> void:
 	ui.net.request = {}
 	ui.handle_service("fortress_request")
 	_check(sent == ["070000000600000000"], "asks the dates (got %s)" % [sent])
+	net_rows_tip(ui)
 	ui.net.rows = {1: {"guild": ""}, 6: {"guild": ""}}
 	ui.net.handle_reply("060103020d1e03020f1e0303000003030c0000".hex_decode())
 	var w = ui.request_window
@@ -284,6 +287,9 @@ func _battle_aide(ui, world, hud) -> void:
 	box.confirmed.emit()
 	_check(sent.size() == 1 and sent[0].ends_with("0b010000005800000000"), "a gate has one way up (got %s)" % [sent])
 	m.icon(85).pressed.emit()
+	var tip: String = m.tip(85)
+	_check(tip.contains("Defense power : ") and tip.contains("Upgrade cost 10000 Gold") and tip.contains("Upgrading GP 1000 GP") and tip.contains("Required level 40"),
+		"the icon's help: %s" % tip.replace("\n", " / "))
 	sent.clear()
 	upgrade.pressed.emit()
 	var c = m.class_window
@@ -372,3 +378,30 @@ func _structs(tower: int, gate: int) -> PackedByteArray:
 			o.encode_u32(i * 4, r[i])
 		b.append_array(o)
 	return b
+
+## The world map's sign of a fortress (round 1071).
+func net_rows_tip(ui: Node) -> void:
+	var net = root.get_node("NetClient").fortress
+	var old: Dictionary = net.rows
+	net.rows = {6: {"guild": "Holders", "master": "Aria", "notice": "Hello"}}
+	var held: String = ui.map_tip(1002)
+	_check(held.contains("(Small)") and held.contains("Occupying guild : Holders") and held.contains("Aria") and held.ends_with("Hello"), "a held fortress's sign: %s" % held)
+	_check(String(ui.map_tip(1001)).ends_with("Occupying guild : None") and ui.map_tip(1004) == "", "a free one's: %s" % ui.map_tip(1001))
+	_check(ui.map_holder(1002) == "Occupying guild - Holders" and ui.map_holder(1003) == "Occupying guild - None", "the map's title: %s" % ui.map_holder(1002))
+	net.rows = old
+	var was: int = net.own
+	net.own = 0
+	var n: int = ui.world.log.size()
+	_check(ui.return_home() == "no fortress held" and ui.world.log.size() == n + 1, "no return without a fortress")
+	net.own = 6
+	net.set_return_wait(65)
+	_check(ui.return_home().begins_with("wait") and String(ui.return_wait_line()).ends_with(": 1 minute 5 second"), "its wait: %s" % ui.return_wait_line())
+	net.set_return_wait(0)
+	_check(ui.return_home() == "asked for fortress 6" and ui.return_wait_line() == "", "the return is asked")
+	net.own = was
+	var had: Array = ui._structs
+	ui._structs = [{"id": 5, "code": "STRUCTURE_DEFENSIVE_POSITION_A", "level": 0, "hp": 10, "max_hp": 10, "next": [1], "title": "Post"}]
+	_check(ui._just_built(5), "a position's first level is a construction")
+	ui._structs[0]["level"] = 1
+	_check(not ui._just_built(5) and not ui._just_built(6), "its next an upgrade")
+	ui._structs = had

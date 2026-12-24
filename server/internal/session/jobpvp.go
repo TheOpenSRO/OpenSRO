@@ -209,8 +209,6 @@ func pvpRefusalText(code uint16) string {
 		return "UIIT_SKILL_USE_FAIL_PATH_INTERRUPTED"
 	case untouchableCode:
 		return untouchableRefusal
-	case siege.ErrCannotAttackGuild:
-		return "UIIT_MSG_FORT_BATTLE_ERR_CANT_ATTACK_GUILD"
 	case siege.ErrCannotAttackAlly:
 		return "UIIT_MSG_FORT_BATTLE_ERR_CANT_ATTACK_ALLYGUILD"
 	case jobs.SilentRefusal:
@@ -595,7 +593,7 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 				guildWarKill(ctx, attacker, t.owner, t.owner.Level, false)
 			}
 			if fort {
-				fortressKill(ctx, d, attacker)
+				fortressKill(ctx, d, attacker, t.owner)
 			}
 			if pk {
 				pkKillCredit(ctx, d, attacker, t.owner, flagged)

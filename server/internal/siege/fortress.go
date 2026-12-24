@@ -28,7 +28,11 @@ const (
 	ErrTaxUnchanged       = 0x2838 // FORT_MANAGER_TAX_ERROR_03
 	ErrTaxRejected        = 0x2815 // FORT_MANAGER_TAX_ERROR_02
 	ErrCannotAttackAlly   = 0x303c // FORT_BATTLE_ERR_CANT_ATTACK_ALLYGUILD
-	ErrCannotAttackGuild  = 0x303b // FORT_BATTLE_ERR_CANT_ATTACK_GUILD
+	ErrOnlyDefenders      = 0x303e // FORT_BATTLE_ERR_CAN_ATTACK_DEFGUILD
+	ErrOnlyAttackers      = 0x303f // FORT_BATTLE_ERR_CAN_ATTACK_ATTGUILD
+	ErrWrongTarget        = 0x3042 // SKILL_USE_FAIL_WRONGTARGET
+	ErrCampEmpty          = 0x3044 // FORT_STRUCTURE_ACTION_ERROR_06
+	ErrNotForPets         = 0x3045 // FORT_STRUCTURE_ACTION_ERROR_06
 	ErrTowersStand        = 0x3040 // FORT_STRUCTURE_ACTION_ERROR_NOTDESTROYGUARD
 	ErrSealOpening        = 0x3046 // FORT_STRUCTURE_ACTION_ERROR_DELAYTIME
 	ErrCannotAttackFort   = 0x3020 // SKILL_USE_FAIL_CANT_ATTACK_FORTRESS
@@ -148,41 +152,6 @@ func TaxChangeAccepted(current, next int16, isGuildMaster bool) int {
 	}
 	if !isGuildMaster {
 		return ErrOnlyGuildMaster
-	}
-	return 0
-}
-
-// Attacking --------------------------------------------------------------
-
-// AttackTarget is what CGObjSiegeStruct::vslot_395 (0x0052c500) and its sibling
-// on CGObjSiegeObject (0x0052c6a0) decide about. Both return 1 to permit and 0
-// with a refusal code.
-type AttackTarget struct {
-	// WarPeriodActive is the FIRST thing either function tests, before the
-	// target is even looked at. Outside the war period nothing about a
-	// fortress structure can be attacked.
-	WarPeriodActive bool
-	// SameGuild and AlliedGuild both produce CANT_ATTACK_ALLYGUILD; the
-	// function reaches that label from two different comparisons.
-	SameGuild   bool
-	AlliedGuild bool
-	// ImmuneBodyMode is true when the attacker's or the target's body-mode
-	// byte (vtable slot 64, `+0x100`) is 2, 3 or 4. Any of those refuses with
-	// CANT_ATTACK_FORTRESS. What the three modes are is NOT recovered -- only
-	// that these three are the ones the check rejects.
-	ImmuneBodyMode bool
-}
-
-// CanAttack returns 0 when the attack is permitted, or the refusal code.
-func CanAttack(t AttackTarget) int {
-	if !t.WarPeriodActive {
-		return ErrOnlyDuringWar
-	}
-	if t.ImmuneBodyMode {
-		return ErrCannotAttackFort
-	}
-	if t.SameGuild || t.AlliedGuild {
-		return ErrCannotAttackAlly
 	}
 	return 0
 }

@@ -113,6 +113,7 @@ func checkRequests(t *testing.T, s Store) {
 
 func TestMemStore1055(t *testing.T) {
 	checkStore(t, NewMemStore())
+	checkBattles(t, NewMemStore())
 	checkRequests(t, NewMemStore())
 }
 
@@ -128,7 +129,7 @@ func TestSQLStore1055(t *testing.T) {
 	if _, err := NewSQLStore(db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`TRUNCATE siege_fortress, siege_request`); err != nil {
+	if _, err := db.Exec(`TRUNCATE siege_fortress, siege_request, siege_record, siege_heart`); err != nil {
 		t.Fatal(err)
 	}
 	s, err := NewSQLStore(db)
@@ -137,6 +138,7 @@ func TestSQLStore1055(t *testing.T) {
 	}
 	checkStore(t, s)
 	checkRequests(t, s)
+	checkBattles(t, s)
 	if _, err := db.Exec(`UPDATE siege_fortress SET guild_id = 5, temp_guild_id = 0, npc_hired = 3 WHERE fortress_id = 1`); err != nil {
 		t.Fatal(err)
 	}

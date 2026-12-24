@@ -86,9 +86,15 @@ func TestFortressFight1058(t *testing.T) {
 		return got
 	}
 	for i, skill := range []int64{51, 52, 52} {
-		fortressKill(ctx, d, aria)
+		fortressKill(ctx, d, aria, bram)
 		if got := worn(); len(got) != 1 || got[0] != skill {
 			t.Errorf("kill %d: buffs %v, want %d alone", i+1, got, skill)
+		}
+	}
+	for id, want := range map[int64]siege.Record{aria.CharacterID: {Fortress: 1, Character: aria.CharacterID, Kills: 3},
+		bram.CharacterID: {Fortress: 1, Character: bram.CharacterID, Deaths: 3}} {
+		if r, _ := battle.Record(id); r != want {
+			t.Errorf("record %+v, want %+v", r, want)
 		}
 	}
 }

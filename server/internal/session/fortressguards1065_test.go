@@ -61,7 +61,7 @@ func TestPostedGuards1065(t *testing.T) {
 	if guardStrikeCode(aria, id) != 0 || !guardMinds(id, aria) {
 		t.Error("a murderer is no enemy")
 	}
-	if guardStrikeCode(bram, id) != siege.ErrCannotAttackGuild || guardMinds(id, bram) {
+	if guardStrikeCode(bram, id) != siege.ErrCannotAttackAlly || guardMinds(id, bram) {
 		t.Error("its own guild's murderer is its enemy")
 	}
 

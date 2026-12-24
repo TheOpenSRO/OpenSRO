@@ -395,6 +395,11 @@ static func fortress_of_code(code: String) -> int:
 			return int(FORTRESS_OF_CODE[part])
 	return 0
 
+## Whether a structure is a ruin.
+func is_broken(uid: int) -> bool:
+	var rec: StructureSpawnNet.Record = records.get(uid)
+	return rec != null and rec.siege != null and rec.siege.broken()
+
 ## Whether a gate stops a walker: a whole and shut one does everybody, in war and
 ## in peace (round 1070, session/fortressgates.go).
 static func gate_shut(state: int) -> bool:
@@ -630,8 +635,16 @@ static func siege_details_of(text: String) -> Dictionary:
 		var cols := line.split("\t")
 		if cols.size() > 95 and cols[1].is_valid_int() and SiegeStructNet.kind_of_code(cols[2]) != 0:
 			out[int(cols[1])] = {"code": cols[2], "name": cols[COL_NAME], "level": int(cols[COL_LEVEL]), "max_hp": int(cols[COL_MAX_HP]),
-				"repair": int(cols[27]), "icon": cols[54], "defence": int(cols[71]), "gold": int(cols[94]), "gp": int(cols[95])}
+				"repair": int(cols[27]), "icon": cols[54], "defence": int(cols[71]), "gold": int(cols[94]), "gp": int(cols[95]), "req": int(cols[33])}
 	return out
+
+## The guild master's level the named structure asks for (0 unknown); its row
+## lies in the same part as the one it is made from.
+func siege_level(code: String) -> int:
+	for row: Dictionary in _siege_details.values():
+		if row["code"] == code:
+			return int(row["req"])
+	return 0
 
 ## A structure's code -> what it can be upgraded to, siegestructupgradedata.txt:
 ## a guard tower's are its classes.
@@ -652,6 +665,17 @@ func forge_items(fortress: int) -> Array:
 		if c.size() > 5 and c[0] == "1" and int(c[1]) == fortress:
 			out.append({"id": int(c[2]), "gold": int(c[3]), "gp": int(c[4]), "minutes": int(c[5])})
 	return out
+
+## The battle ranks, lowest first, siegefortressbattlerank.txt: [{kills, icon}].
+var _battle_ranks: Array = []
+
+func battle_ranks() -> Array:
+	if _battle_ranks.is_empty():
+		for line in TextDecode.utf16(_read_media(CHARACTERDATA + "siegefortressbattlerank.txt")).split("\n"):
+			var c := line.strip_edges().split("\t")
+			if c.size() > 5 and c[0] == "1":
+				_battle_ranks.append({"kills": int(c[3]), "icon": "icon\\" + c[5]})
+	return _battle_ranks
 
 ## A fortress's blessings, refsiegeblessbuff.txt: [{id, skill, gold, gp}].
 func fortress_blessings(fortress: int) -> Array:
