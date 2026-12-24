@@ -7486,8 +7486,9 @@ stays on the box for older revisions through `GODOT_BIN`).
 ## One-thousand-and-fifty-fifth round — The fortresses in peace
 
 The first of four parts of Fortress War (docs/protocol/siege.md, "The
-fortresses in peace"): owners, tax, staff and the manager. Sign-up, the battle
-and the rewards follow, so no guild can own a fortress yet.
+fortresses in peace"): owners, tax, staff and the manager. The second, sign-up
+and the timetable, is below; the battle and the rewards follow, so no guild can
+own a fortress yet.
 
 - Built, server: the fortresses' lasting state (`siege_fortress`), the
   manager's commands, the tax on purchases, sales, specialty goods, ferries and
@@ -7507,6 +7508,14 @@ and the rewards follow, so no guild can own a fortress yet.
   the town gates itself.
 - OPEN: how the original asks how much tax to collect; the battle aide's,
   smith's and trainer's own windows.
+
+Part 2, "Signing up" in the same document:
+
+- Built, server: the timetable (`-fortress-times`), the periods' news, signing
+  up and withdrawing (`siege_request`), and the manager's look at the next war.
+  Off by default: nobody should pay for a war that cannot be fought yet.
+- Built, client: `FortressRequestWindow` for the official and
+  `FortressBusinessWindow` for the manager's "Jobs for Fortress War".
 
 ## One-thousand-and-fifty-fourth round — A spirit skill's cooldown on its strip
 

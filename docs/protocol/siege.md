@@ -174,7 +174,7 @@ clears every sign-up.
 
 | cmd | at | request | answer after `{cmd, 1}` |
 |---|---|---|---|
-| 5 | manager | u32 fortress | the last war and the next, each u8 month, day, weekday, hour, minute |
+| 5 | manager | u32 fortress | the last war and the next, each u8 month, day, weekday, hour, minute; u8 a guild wants to attack |
 | 6 | official | - | four times u8 month, day, hour, minute: war start, war end, sign-up start, sign-up end; then u8 signed up, and if so u32 fortress, u8 as union |
 | 7 | official | u32 fortress, u8 as union | u32 fortress, u8 as union |
 | 8 | official | u32 fortress | u32 fortress, u8 as union |
@@ -192,6 +192,14 @@ union}` (READ `s:0x61e620`, `s:0x61e7e0`).
   Hotan's for Hotan. Another's is `0x283a`, withdrawing `0x283b`.
 - Outside the sign-up both are `0x2814`; withdrawing without one is `0x2813`.
 - OURS: a server that was down when a war ended drops its sign-ups on start.
+
+**The windows.** The official's (ginterface 303, `iffortresswarapplywnd.txt`,
+READ `c:0x760480`, `c:0x75fb30`, `c:0x761d40`) shows the war's and the sign-up's
+dates and a row for each fortress he serves, padded to eight. A row's button
+applies to attack, or to defend when the holder is in the player's union, or
+takes that back (READ `c:0x763030`), and asks first (READ `c:0x7632f0`). The
+manager's (302, `iffortressbusiness.txt`, READ `c:0x754d30`) shows the last war,
+the next, and whether a guild wants to attack.
 
 ## The dungeon — `FUN_00630450` (create), `FUN_00630760` (enter)
 

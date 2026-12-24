@@ -153,13 +153,17 @@ func (s *Schedule) Periods(now time.Time) (p byte) {
 }
 
 // EncodeTimetable is the answer to CmdTimetable: the last war and the next,
-// each {u8 month, day, weekday, hour, minute} (READ s:0x6322a0, c:0x878b40).
-func (s *Schedule) EncodeTimetable(now time.Time) []byte {
+// each {u8 month, day, weekday, hour, minute}, then u8 whether a guild signed up
+// to attack (READ s:0x6322a0, s:0x61d980, c:0x878b40).
+func (s *Schedule) EncodeTimetable(now time.Time, attacked bool) []byte {
 	b := []byte{CmdTimetable, 1}
 	for _, t := range []time.Time{s.LastWar(now).Start, s.War(now).Start} {
 		b = append(b, byte(t.Month()), byte(t.Day()), byte(t.Weekday()), byte(t.Hour()), byte(t.Minute()))
 	}
-	return b
+	if attacked {
+		return append(b, 1)
+	}
+	return append(b, 0)
 }
 
 // EncodeRequestInfo is the answer to CmdRequestInfo: the war's start and end

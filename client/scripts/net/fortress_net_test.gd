@@ -31,5 +31,21 @@ func _initialize() -> void:
 	for code in ["NPC_CH_EVENT_KISAENG1", "NPC_CH_GACHA_OPERATOR", "NPC_KT_HORSE", "NPC_WC_SMITH", "NPC_EU_POTION", "NPC_CA_ARMOR", "STORE_WC_GATE"]:
 		_check(Net.fortress_of(code) == 0, "%s pays no fortress" % code)
 	_check(Net.fortress_of("STORE_KT_GATE") == 3 and Net.fortress_of("NPC_CH_SPECIAL2") == 6, "each its own fortress")
+	var got := []
+	f.answered.connect(func(cmd: int, code: int, v: Dictionary) -> void: got.append([cmd, code, v]))
+	_check(f.handle_reply("05010301000d1e030201 0d1e01".replace(" ", "").hex_decode()) and got[-1][2] == {"last": [3, 1, 0, 13, 30], "next": [3, 2, 1, 13, 30], "attacked": true}, "the timetable")
+	_check(f.handle_reply("060103020d1e03020f1e030300000303 0c00010300000001".replace(" ", "").hex_decode()) and got[-1][2]["war_end"] == [3, 2, 15, 30]
+		and got[-1][2]["request_end"] == [3, 3, 12, 0] and f.request == {"fortress": 3, "union": true}, "the dates and the guild's sign-up")
+	_check(f.handle_reply("08010300000001".hex_decode()) and f.request.is_empty(), "withdrawn")
+	_check(f.handle_reply("07010600000000".hex_decode()) and f.request == {"fortress": 6, "union": false}, "signed up")
+	_check(f.handle_reply("07021028".hex_decode()) and got[-1][1] == 0x2810 and not f.request.is_empty(), "a refusal keeps it")
+	_check(f.handle_info("0d0600000000".hex_decode()) and f.request.is_empty(), "the guild's news: withdrawn")
+	_check(f.handle_info("0c0100000000".hex_decode()) and f.request["fortress"] == 1, "the guild's news: signed up")
+	var kinds := []
+	f.period_changed.connect(func(k: int) -> void: kinds.append(k))
+	f.periods = 4
+	for step in [["33", 6], ["34", 4], ["02", 5], ["06", 4]]:
+		_check(f.handle_info((step[0] as String).hex_decode()) and f.periods == step[1], "period %s" % step[0])
+	_check(kinds == [0x33, 0x34, 2, 6] and f.request.is_empty(), "the war's end clears the sign-up")
 	print("fortress_net_test: %s" % ("PASS" if _bad == 0 else "%d BAD" % _bad))
 	quit(1 if _bad > 0 else 0)

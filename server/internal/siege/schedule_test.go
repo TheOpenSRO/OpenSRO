@@ -88,7 +88,7 @@ func TestParseScheduleRefusals(t *testing.T) {
 func TestScheduleAnswers(t *testing.T) {
 	s, _ := ParseSchedule(DefaultTimes)
 	now := at("2026-03-02 14:00") // a Monday, mid-war
-	if got, want := s.EncodeTimetable(now), []byte{5, 1, 3, 1, 0, 13, 30, 3, 2, 1, 13, 30}; !bytes.Equal(got, want) {
+	if got, want := s.EncodeTimetable(now, true), []byte{5, 1, 3, 1, 0, 13, 30, 3, 2, 1, 13, 30, 1}; !bytes.Equal(got, want) {
 		t.Errorf("timetable % x, want % x", got, want)
 	}
 	dates := []byte{6, 1, 3, 2, 13, 30, 3, 2, 15, 30, 3, 3, 0, 0, 3, 3, 12, 0}

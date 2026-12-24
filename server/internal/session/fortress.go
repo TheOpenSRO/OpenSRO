@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -194,7 +195,14 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 			refuse(siege.ErrNotFound)
 			return
 		}
-		reply(times.EncodeTimetable(fortressNow()))
+		all, err := rt.store.Requests(ctx)
+		if err != nil {
+			slog.Warn("fortress: reading the sign-ups", "err", err)
+			refuse(siege.ErrFailed)
+			return
+		}
+		attacked := slices.ContainsFunc(all, func(r siege.Request) bool { return r.Fortress == id && !r.AsUnion })
+		reply(times.EncodeTimetable(fortressNow(), attacked))
 	case siege.CmdNoticeRead:
 		f, err := rt.store.Get(ctx, id)
 		if err != nil {

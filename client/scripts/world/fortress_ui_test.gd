@@ -27,6 +27,7 @@ class World extends Node:
 		talk = [body, services]
 
 var _bad := 0
+var _done := false
 var sent: Array[String] = []
 
 func _check(ok: bool, what: String) -> void:
@@ -56,10 +57,11 @@ func _initialize() -> void:
 	ui.world = world
 	ui.net = Net.new()
 	ui.net.answered.connect(ui.on_answer)
+	ui.net.period_changed.connect(ui.on_period)
 	ui.net.own = 3
 	ui.send = func(d: PackedByteArray) -> void: sent.append(d.hex_encode())
 
-	_check((Ui.services(PackedByteArray([0x17]), 3, 3) as Array).size() == 4 and (Ui.services(PackedByteArray([1]), 3, 3) as Array).is_empty(), "the manager's four lines")
+	_check((Ui.services(PackedByteArray([0x17]), 3, 3) as Array).size() == 5 and (Ui.services(PackedByteArray([1]), 3, 3) as Array).is_empty(), "the manager's five lines")
 	_check(not ui.handle_service("storage"), "another NPC's line is left alone")
 	ui.handle_service("fortress_tax")
 	_check(sent == ["070000000003000000"], "tax asks (got %s)" % [sent])
@@ -134,5 +136,59 @@ func _initialize() -> void:
 	ui.handle_service("fortress_tax")
 	ui.net.handle_reply("00010300000005003930000000000000".hex_decode())
 	_check((ui.tax_window.part("TAXCHANGE_SLOT_MODIFY_BTN") as BaseButton).disabled, "a member can look, not change")
+	_signing_up(ui, world, hud)
+	_check(_done, "every step ran")
 	print("fortress_ui_test: %s" % ("PASS" if _bad == 0 else "%d BAD" % _bad))
 	quit(1 if _bad > 0 else 0)
+
+func _words(n: Node) -> String:
+	for l in n.find_children("*", "Label", true, false):
+		return (l as Label).text
+	return ""
+
+func _signing_up(ui, world, hud) -> void:
+	ui.handle_service("fortress_war")
+	ui.net.handle_reply("05010301000d1e0302010d1e01".hex_decode())
+	var b = ui.business_window
+	_check(b != null and b.shown("NEXTWAR_EDIT").contains("03-02") and b.shown("NEXTWAR_EDIT").ends_with("13:30"), "the next war (%s)" % (b.shown("NEXTWAR_EDIT") if b != null else ""))
+	_check(b.shown("APPLY_GUILD_EXIST_OR_NOT").begins_with("There is"), "somebody wants to attack")
+	for c in b.root.get_children():
+		_check(c.position.y + c.size.y <= b.size.y, "%s lies inside the window" % c.name)
+
+	world._talk_npc_code = "NPC_CH_FORTRESS_OFFICIAL"
+	_check((ui.services(PackedByteArray([0x18]), 0, 0) as Array).size() == 1, "the official's line")
+	sent.clear()
+	ui.net.request = {}
+	ui.handle_service("fortress_request")
+	_check(sent == ["070000000600000000"], "asks the dates (got %s)" % [sent])
+	ui.net.rows = {1: {"guild": ""}, 6: {"guild": ""}}
+	ui.net.handle_reply("060103020d1e03020f1e0303000003030c0000".hex_decode())
+	var w = ui.request_window
+	_check(w != null and w.rows.keys() == [1, 6], "Jangan's official lists two fortresses")
+	var zeros := []
+	for l in w.find_children("*", "Label", true, false):
+		if (l as Label).text == "0":
+			zeros.append(l.get_path())
+	_check(zeros.is_empty(), "no stray 0 on the header (%s)" % [zeros])
+	_check(w.row_button(1).size.x > 40 and _words(w.row_button(1)) != "", "a button with words")
+	sent.clear()
+	w.row_button(6).pressed.emit()
+	var box = hud.get_node_or_null("FortressConfirm")
+	_check(box != null and sent.is_empty() and box.sml.markup.contains("500000"), "signing up asks first, with the fee")
+	box.confirmed.emit()
+	_check(sent == ["07000000070600000000"], "signs up to attack (got %s)" % [sent])
+	ui.net.handle_reply("07010600000000".hex_decode())
+	_check(world.log[-1].contains("completed"), "says so")
+	sent.clear()
+	w.row_button(6).pressed.emit()
+	box = hud.get_node_or_null("FortressConfirm")
+	box.confirmed.emit()
+	_check(sent == ["07000000080600000000"], "the same button withdraws (got %s)" % [sent])
+	var R = load("res://scripts/ui/hud/fortress_request_window.gd")
+	_check(R.state_of(1, {}, true) == R.DEFEND and R.state_of(1, {"fortress": 1, "union": true}, true) == R.CANCEL_DEFEND
+		and R.state_of(1, {"fortress": 6, "union": false}, false) == R.ATTACK, "what the button does")
+	ui.net.handle_reply("07021428".hex_decode())
+	_check(world.log[-1].contains("0x2814"), "too late is said")
+	ui.net.handle_info(PackedByteArray([2]))
+	_check(world.log[-1].contains("just started"), "the war's start is said")
+	_done = true

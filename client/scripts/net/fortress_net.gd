@@ -16,16 +16,33 @@ const CMD_SET_TAX_RATIO := 1
 const CMD_TAX_COLLECT := 2
 const CMD_NPC_INFO := 3
 const CMD_HIRE_NPC := 4
+const CMD_TIMETABLE := 5
+const CMD_REQUEST_INFO := 6
+const CMD_REQUEST := 7
+const CMD_UNREQUEST := 8
 const CMD_NOTICE_READ := 0x19
 const CMD_NOTICE_WRITE := 0x1a
 ## The interaction id of a fortress's manager.
 const ID_MANAGER := 0x17
+## The fortress official's, who takes the sign-ups, and the fortresses each one
+## serves (READ, siegefortress.txt).
+const ID_OFFICIAL := 0x18
+static var OFFICIALS := {"NPC_CH_FORTRESS_OFFICIAL": [1, 6], "NPC_KT_FORTRESS_OFFICIAL": [3]}
+## `periods`' bits.
+const PERIOD_WAR := 1
+const PERIOD_REQUEST := 2
 ## What each fortress taxes (READ, siegefortress.txt): bits smith, armour,
 ## grocery, potion, gate, specialty, ferry.
 static var TAXED := {1: 63, 3: 63, 6: 96}
 
 const INFO_LIST := 0
+const INFO_WAR_START := 2
+const INFO_WAR_END := 6
 const INFO_TAX_RATIO := 7
+const INFO_REQUEST_ADDED := 0x0c
+const INFO_REQUEST_REMOVED := 0x0d
+const INFO_REQUEST_START := 0x33
+const INFO_REQUEST_END := 0x34
 const INFO_NPC_HIRED := 0x12
 const INFO_NOTICE := 0x1a
 ## OURS: the rates this player pays, {u8 n, n x {u32 fortress, s16}}. The
@@ -34,6 +51,8 @@ const INFO_RATES := 0x80
 
 ## A fortress's state changed.
 signal changed
+## The war or the sign-up began or ended, one of the INFO_* kinds.
+signal period_changed(kind: int)
 ## An answer to a command: its refusal code, 0 for done, and what it holds.
 signal answered(cmd: int, code: int, values: Dictionary)
 
@@ -45,6 +64,8 @@ var periods := 0
 ## This player's guild's fortress, 0 for none, and the NPCs it hired.
 var own := 0
 var hired := 0
+## This player's guild's sign-up, {fortress, union}, empty for none.
+var request := {}
 
 class Cursor:
 	var data: PackedByteArray
@@ -70,6 +91,11 @@ class Cursor:
 			return 0
 		at += 2
 		return data.decode_s16(at - 2)
+	func bytes(n: int) -> Array:
+		if not has(n):
+			return []
+		at += n
+		return Array(data.slice(at - n, at))
 	func u32() -> int:
 		if not has(4):
 			return 0
@@ -127,6 +153,22 @@ func handle_info(data: PackedByteArray) -> bool:
 			if not c.ok:
 				return false
 			hired = bits
+		INFO_WAR_START, INFO_WAR_END, INFO_REQUEST_START, INFO_REQUEST_END:
+			var bit := PERIOD_WAR if data[0] in [INFO_WAR_START, INFO_WAR_END] else PERIOD_REQUEST
+			if data[0] in [INFO_WAR_START, INFO_REQUEST_START]:
+				periods |= bit
+			else:
+				periods &= ~bit
+			if data[0] == INFO_WAR_END:
+				request = {}
+			period_changed.emit(data[0])
+		INFO_REQUEST_ADDED:
+			var got := {"fortress": c.u32(), "union": c.u8() != 0}
+			if not c.ok:
+				return false
+			request = got
+		INFO_REQUEST_REMOVED:
+			request = {}
 		INFO_NOTICE:
 			var id := c.u32()
 			c.u32()
@@ -179,6 +221,14 @@ func handle_reply(data: PackedByteArray) -> bool:
 				v = {"fortress": c.u32(), "notice": c.text()}
 			CMD_NOTICE_WRITE:
 				pass
+			CMD_TIMETABLE:
+				v = {"last": c.bytes(5), "next": c.bytes(5), "attacked": c.u8() != 0}
+			CMD_REQUEST_INFO:
+				v = {"war_start": c.bytes(4), "war_end": c.bytes(4), "request_start": c.bytes(4), "request_end": c.bytes(4), "request": {}}
+				if c.u8() != 0:
+					v["request"] = {"fortress": c.u32(), "union": c.u8() != 0}
+			CMD_REQUEST, CMD_UNREQUEST:
+				v = {"fortress": c.u32(), "union": c.u8() != 0}
 			_:
 				return false
 	else:
@@ -187,6 +237,13 @@ func handle_reply(data: PackedByteArray) -> bool:
 		return false
 	if v.has("hired"):
 		hired = v["hired"]
+	match cmd if code == 0 else -1:
+		CMD_REQUEST_INFO:
+			request = v["request"]
+		CMD_REQUEST:
+			request = v
+		CMD_UNREQUEST:
+			request = {}
 	answered.emit(cmd, code, v)
 	return true
 

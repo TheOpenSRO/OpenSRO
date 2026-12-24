@@ -1,18 +1,22 @@
 extends Node
 class_name FortressUi
 
-## Round 1055: the fortress manager in the client (docs/protocol/siege.md, "The
-## fortresses in peace"): the lines, the hiring list, the tax and notice
-## windows and the answers' texts. World3D makes one (_wire_fortress); the
+## Round 1055: the fortress manager and the official in the client
+## (docs/protocol/siege.md, "The fortresses in peace", "Signing up"): the lines,
+## the hiring list, the windows and the answers' texts. World3D makes one (_wire_fortress); the
 ## bytes are FortressNet's.
 
 const KEY_TAX := "fortress_tax"
 const KEY_HIRE := "fortress_hire"
 const KEY_NOTICE := "fortress_notice"
 const KEY_GP := "fortress_gp"
+const KEY_WAR := "fortress_war"
+const KEY_REQUEST := "fortress_request"
 const KEY_HIRE_ONE := "fortress_hire:"
 const HIRE_GOLD := 30000
 const HIRE_GP := 3000
+## What a guild pays to sign up (READ, siegefortress.txt).
+static var REQUEST_FEE := {1: 1000000, 3: 1000000, 6: 500000}
 ## READ c:0x6fe030: a line that does nothing for this player.
 const COLOUR_OFF := Color8(0xff, 0x4a, 0x4a)
 ## Bit -> the hiring line's text and the NPC's name.
@@ -21,6 +25,11 @@ static var STAFF := {1: ["SN_FORTRESS_MANAGER_EMPLOY_BATTLEAIDE", "SN_FORTRESS_M
 	4: ["SN_FORTRESS_MANAGER_EMPLOY_TRAINER", "SN_FORTRESS_MANAGER_NPC_NAME_TRAINER"]}
 ## The refusals' texts (READ, error category 0x1e).
 static var ERRORS := {0x2806: "UIIT_MSG_FORT_MANAGER_EMPLOY_NOTGRANT", 0x2807: "UIIT_MSG_FORT_ETC_ERROR_ONLYGUILDMASTER_ACTION",
+	0x280b: "UIIT_MSG_FORT_ETC_ERROR_NOTJOINGUILD", 0x280c: "UIIT_MSG_FORT_ETC_ERROR_TOOLESSGUILDLV",
+	0x280d: "UIIT_MSG_FORT_ETC_ERROR_TOOLESSGUILDMB", 0x2810: "UIIT_MSG_FORT_OFFICIAL_FORTWAR_APPLY_ERROR_03",
+	0x2811: "UIIT_MSG_FORT_ETC_ERROR_ALREADYPOSSESSFORT", 0x2812: "UIIT_MSG_FORT_ETC_ERROR_WRONGALLIANCE",
+	0x2813: "UIIT_MSG_FORT_OFFICIAL_FORTWAR_APPLY_ERROR_01", 0x2814: "UIIT_MSG_FORT_OFFICIAL_FORTWAR_APPLY_ERROR_02",
+	0x283a: "UIIT_MSG_FORT_OFFICIAL_APPLY_FAIL", 0x283b: "UIIT_MSG_FORT_OFFICIAL_APPLY_FAIL",
 	0x2808: "UIIT_MSG_FORT_MANAGER_TAX_ERROR_01", 0x2809: "UIIT_MSG_FORT_MANAGER_EMPLOY_DUPLICATE",
 	0x280e: "UIIT_MSG_ERROR_GUILD_LEVEL_UP_GP_DEFICIT", 0x280f: "UIIT_MSG_INTERACTION_FAIL_NOT_ENOUGH_MONEY",
 	0x2815: "UIIT_MSG_FORT_MANAGER_TAX_ERROR_02", 0x2818: "UIIT_MSG_FORT_ETC_ERROR_WRONGACTION_FORTWAR",
@@ -32,8 +41,11 @@ var net: FortressNet
 var send: Callable
 var tax_window: FortressTaxWindow
 var notice_window: FortressNoticeWindow
+var business_window: FortressBusinessWindow
+var request_window: FortressRequestWindow
 var lines: PackedStringArray = []
 var _question: PartyMatchConfirm
+var _official := ""
 var _npc := 0
 var _id := 0
 
@@ -41,16 +53,21 @@ func setup(w: Node) -> void:
 	world = w
 	net = NetClient.fortress
 	net.answered.connect(on_answer)
+	net.period_changed.connect(on_period)
 
 func _exit_tree() -> void:
 	if net != null and net.answered.is_connected(on_answer):
 		net.answered.disconnect(on_answer)
+		net.period_changed.disconnect(on_period)
 	world = null
 
 ## The manager's lines (READ c:0x6fe030 item 0x33): tax, hiring (red for the
-## union's members), notice, GP history. Not offered, as the server has none of
-## them yet: the war's business, the blessing, the dungeon.
+## union's members), the war's business, notice, GP history. Not offered, as the
+## server has neither yet: the blessing, the dungeon. The official's (item 0x34):
+## the sign-up.
 static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
+	if ids.has(FortressNet.ID_OFFICIAL):
+		return [NpcServiceReader.Service.new(KEY_REQUEST, "Application / cancellation of fortress war", "SN_FORTRESS_OFFICIAL_WARAPPLY")]
 	if not ids.has(FortressNet.ID_MANAGER):
 		return []
 	NpcTalkView.line_colours.erase(KEY_HIRE)
@@ -58,6 +75,7 @@ static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
 		NpcTalkView.line_colours[KEY_HIRE] = COLOUR_OFF
 	var S := NpcServiceReader.Service
 	return [S.new(KEY_TAX, "Tax management", "SN_FORTRESS_MANAGER_TAX"), S.new(KEY_HIRE, "Employing fortress NPC", "SN_FORTRESS_MANAGER_NPC"),
+		S.new(KEY_WAR, "Jobs for Fortress War", "SN_FORTRESS_MANAGER_SERVICE"),
 		S.new(KEY_NOTICE, "About Guild", "UIIT_PAG_GUILD_INTRODUCE"), S.new(KEY_GP, "GP Usage History", "UIIT_STT_GUILD_GP_HISTORY")]
 
 ## A line chosen in the talk box; true when it was the manager's.
@@ -72,6 +90,11 @@ func handle_service(key: String) -> bool:
 		KEY_HIRE:
 			if net.own == _id:
 				_send(FortressNet.CMD_NPC_INFO)
+		KEY_WAR:
+			_send(FortressNet.CMD_TIMETABLE)
+		KEY_REQUEST:
+			_official = String(world.get("_talk_npc_code")).to_upper()
+			_send(FortressNet.CMD_REQUEST_INFO)
 		KEY_NOTICE:
 			_send(FortressNet.CMD_NOTICE_READ)
 		KEY_GP:
@@ -129,11 +152,99 @@ func on_answer(cmd: int, code: int, v: Dictionary) -> void:
 			_line("UIIT_MSG_FORT_MANAGER_TAXLEVY_COMPLETE", "[%s] gold was levied as the tax.", [str(v["gold"])])
 		FortressNet.CMD_NPC_INFO, FortressNet.CMD_HIRE_NPC:
 			world.call("_replace_talk", _text("UIIT_STT_FORT_MANAGER_HIRE", "Who will you employ?"), hire_lines())
+		FortressNet.CMD_TIMETABLE:
+			_open_business(v)
+		FortressNet.CMD_REQUEST_INFO:
+			_open_request(v)
+		FortressNet.CMD_REQUEST:
+			_id = int(v["fortress"])
+			if v["union"]:
+				_line("UIIT_MSG_FORT_OFFICIAL_UNIONAPPLY_COMPLETE", "[%s] Your application for defending is completed.", [_name()])
+			else:
+				_line("UIIT_MSG_FORT_OFFICIAL_WARAPPLY_COMPLETE", "[%s] Your application for occupation is completed.", [_name()])
+			_fill_request()
+		FortressNet.CMD_UNREQUEST:
+			_id = int(v["fortress"])
+			if v["union"]:
+				_line("UIIT_MSG_FORT_OFFICIAL_UNIONAPPLY_CANCEL", "[%s] The application for defending is cancelled.", [_name()])
+			else:
+				_line("UIIT_MSG_FORT_OFFICIAL_WARAPPLY_CANCEL", "[%s] The application for occupation is cancelled.", [_name()])
+			_fill_request()
 		FortressNet.CMD_NOTICE_READ:
 			_open_notice(String(v["notice"]))
 		FortressNet.CMD_NOTICE_WRITE:
 			var t := _line("UIIT_MSG_GUILD_INTRODUCE_CHANGE", "About Guild has been updated.")
 			world.call("_show_banner", "gm_notice", t)
+
+## The war's start and end, to everybody (READ c:0x895bb0).
+func on_period(kind: int) -> void:
+	var t := ""
+	match kind:
+		FortressNet.INFO_WAR_START:
+			t = _line("UIIT_MSG_FORT_WAR_BEGIN", "The fortress war has just started.")
+		FortressNet.INFO_WAR_END:
+			t = _line("UIIT_MSG_FORT_WAR_END", "The fortress war has just ended.")
+	if t != "":
+		world.call("_show_banner", "gm_notice", t)
+
+func _open_business(v: Dictionary) -> void:
+	if business_window != null and is_instance_valid(business_window):
+		business_window.queue_free()
+	var w := FortressBusinessWindow.new()
+	if not w.build_business(_hud().get("_builder"), _text("UIIT_PAG_FORT_MANAGER_WAR", "Fortress war")):
+		w.free()
+		return
+	w.show_state(v["last"], v["next"], v["attacked"])
+	_show(w)
+	w.centre_on(_hud().get_viewport_rect().size)
+	business_window = w
+
+func _open_request(v: Dictionary) -> void:
+	if request_window != null and is_instance_valid(request_window):
+		request_window.queue_free()
+	var w := FortressRequestWindow.new()
+	if not w.build_request(_hud().get("_builder"), _text("UIIT_PAG_FORT_OFFICIAL_WARAPPLY", "Fortress war")):
+		w.free()
+		return
+	w.show_dates(v["war_start"], v["war_end"], v["request_start"], v["request_end"])
+	w.asked.connect(ask_request)
+	w.visibility_changed.connect(func() -> void:
+		if not w.visible:
+			_drop_question())
+	_show(w)
+	w.centre_on(_hud().get_viewport_rect().size)
+	request_window = w
+	_fill_request()
+
+func _fill_request() -> void:
+	if request_window == null or not is_instance_valid(request_window):
+		return
+	var rows := []
+	for id: int in FortressNet.OFFICIALS.get(_official, []):
+		var guild := String((net.rows.get(id, {}) as Dictionary).get("guild", ""))
+		var key := FortressNet.name_strid(id)
+		rows.append({"id": id, "name": _text(key, key), "guild": guild,
+			"state": FortressRequestWindow.state_of(id, net.request, guild != "" and NetClient.guild_data.union.is_allied(guild))})
+	request_window.show_rows(rows)
+
+## Each button asks first (READ c:0x7632f0).
+func ask_request(id: int, state: int) -> void:
+	_id = id
+	var R := FortressRequestWindow
+	var q := ""
+	match state:
+		R.ATTACK:
+			q = _fill("UIIT_MSG_FORT_OFFICIAL_WARAPPLY_WINDOW", "[%s] Do you want to apply for occupation?\n[%d]gold is demanded for application.",
+				[_name(), int(REQUEST_FEE.get(id, 0))])
+		R.DEFEND:
+			q = _fill("UIIT_MSG_FORT_OFFICIAL_UNIONAPPLY_WINDOW", "[%s] Do you want to apply for defending?", [_name()])
+		R.CANCEL_ATTACK:
+			q = _fill("UIIT_MSG_FORT_OFFICIAL_WARAPPLY_CANCEL_WINDOW", "[%s] Do you want to cancel the application for occupation?\nThe application charge is not reimbursed.", [_name()])
+		_:
+			q = _fill("UIIT_MSG_FORT_OFFICIAL_UNIONAPPLY_CANCEL_WINDOW", "[%s] Do you want to cancel the application for defending?", [_name()])
+	_ask(q, func() -> void:
+		_send(FortressNet.CMD_REQUEST if state in [R.ATTACK, R.DEFEND] else FortressNet.CMD_UNREQUEST,
+			PackedByteArray([1 if state in [R.DEFEND, R.CANCEL_DEFEND] else 0])))
 
 func _open_tax(v: Dictionary) -> void:
 	if tax_window != null and is_instance_valid(tax_window):
