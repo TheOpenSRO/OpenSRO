@@ -61,8 +61,15 @@ tools="$HOME/.local/opensro-ci"
 zig_dir="$tools/zig-x86_64-linux-0.15.2"
 if [ ! -x "$zig_dir/zig" ]; then
   mkdir -p "$tools"
-  "${dl[@]}" -o "$tools/zig.tar.xz" https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz
-  echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  $tools/zig.tar.xz" | sha256sum -c -
+  # ziglang.org is slow at times (a 15-minute step ran out on 2026-12-24): two minutes there,
+  # then a mirror from its own list, then ziglang.org without the hurry. One sum for all.
+  zig_ok=
+  for from in "120 https://ziglang.org/download/0.15.2" "240 https://pkg.machengine.org/zig" "420 https://ziglang.org/download/0.15.2"; do
+    curl --proto '=https' --tlsv1.2 -sSfL --connect-timeout 20 --max-time "${from%% *}" \
+      -o "$tools/zig.tar.xz" "${from#* }/zig-x86_64-linux-0.15.2.tar.xz" || { echo "zig: not from ${from#* }"; continue; }
+    if echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  $tools/zig.tar.xz" | sha256sum -c -; then zig_ok=1; break; fi
+  done
+  [ -n "$zig_ok" ] || { echo "::error::zig could not be downloaded" >&2; exit 1; }
   tar -xJf "$tools/zig.tar.xz" -C "$tools" && rm "$tools/zig.tar.xz"
 fi
 if [ ! -x "$HOME/.cargo/bin/cargo-zigbuild" ]; then
