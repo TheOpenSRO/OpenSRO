@@ -3,6 +3,7 @@ package siege
 import (
 	"bytes"
 	"context"
+	"slices"
 	"testing"
 )
 
@@ -40,11 +41,26 @@ func checkBattles(t *testing.T, s Store) {
 	if got := b.taker(); len(b.Heart()) != 2 || got != 8 {
 		t.Errorf("heart %v, taker %d", b.Heart(), got)
 	}
+	built := []Built{{Kind: Barricade, ID: 3, Guild: 7, HP: 5}, {Kind: Flag, Code: "FLAG", Guild: 8, HP: 2, Zone: "z", X: 1.25, Y: 2, Z: -3, Until: 99}}
+	for _, all := range [][]Built{nil, built[:1], built} {
+		if err := s.SaveBuilt(ctx, 1, all); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.Built(ctx, 1); err != nil || !slices.Equal(got, built) {
+		t.Errorf("built %v %v", got, err)
+	}
+	if got, err := s.Built(ctx, 2); err != nil || len(got) != 0 {
+		t.Errorf("another fortress's %v %v", got, err)
+	}
 	if err := s.ClearBattles(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if records, heart, err := s.Battles(ctx); len(records)+len(heart) != 0 || err != nil {
 		t.Errorf("after clearing: %v %v %v", records, heart, err)
+	}
+	if got, err := s.Built(ctx, 1); err != nil || len(got) != 0 {
+		t.Errorf("built, after clearing: %v %v", got, err)
 	}
 }
 

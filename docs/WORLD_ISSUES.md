@@ -7501,6 +7501,13 @@ back in full on stopping.
   INFERRED.
 - Checked and left alone: thunder rolls 1 in 3000 per frame whenever the
   kind is rain, without looking at the amount, as in the original.
+
+## Round 1073 — What was built in a war outlives a restart
+
+- Barricades, headquarters, flags and called guards were gone after a restart during a fortress war. They stand again, with their health and what is left of their time (`docs/protocol/siege.md`, "The battle record").
+- MEASURED in the game: a headquarters and a barricade stand after a restart in a war; a posted guard goes for a murderer in peace and kills them. Flags and called guards were tested in code only.
+- Settles round 1072's OPEN: the attackers' wait after a capture is gone after a restart in the original too.
+
 ## Round 1072 — The ways into a fortress
 
 - Nobody could get into a fortress: its entrances in the field were refused as "an instanced area". They work now, in war and in peace.

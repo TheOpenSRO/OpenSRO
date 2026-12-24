@@ -93,6 +93,7 @@ type fortressField struct {
 	// kept is what keepWar stored last, by structure uid; keptHeart each heart's.
 	kept      map[uint32]siege.Saved
 	keptHeart map[int64]int64
+	keptBuilt map[int64][]siege.Built
 	keptAt    time.Time
 	// clearances are the times people are sent off a ground (fortressentry.go).
 	clearances []clearance

@@ -267,9 +267,13 @@ each whole minute, at 90 and from 30 down (READ `c:0x896b89`).
 
 The records and what each guild did to a heart are stored (READ: the original's
 queries at `s:0x622120`, `s:0x622380`, `s:0x622460`), so a restart in a war loses
-neither. OURS: hearts and structures are stored every 10 seconds, not at each blow;
-barricades and headquarters are not; and when the server was down at a war's end, who
-held a fortress then owns it, without the war's reward.
+neither. Barricades, headquarters, flags and called guards are
+stored too (READ `s:0x49ea20`, `s:0x634e30`, `s:0x49dc80`, `s:0x49e0b0`; round 1073). The
+attackers' wait after a capture and the heart's seal are not: the original has both as
+tick counts in memory (READ `s:0x601100`). OURS: all is stored every 10 seconds, not at
+each blow; a flag's and a guard's time runs on while the server is down; and when the
+server was down at a war's end, who held a fortress then owns it, without the war's
+reward.
 
 **Coming and going** (rounds 1058, 1071, 1072). The way in is the entrances in the
 field: gates of the open world whose links lead to the fortress's own

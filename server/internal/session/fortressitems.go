@@ -340,6 +340,15 @@ func (f *fortressField) build(fortress int64, g *guild.Guild, s *fortressStruct)
 		f.mu.Unlock()
 		return code
 	}
+	f.raise(f.battles[fortress], g, s)
+	f.mu.Unlock()
+	f.resend(fortress, s.uid)
+	slog.Info("fortress: built", "fortress", fortress, "structure", s.ID, "code", s.codeName, "guild_id", g.ID)
+	return 0
+}
+
+// raise stands a barricade or a headquarters of g's at s. f.mu is held.
+func (f *fortressField) raise(b *siege.Battle, g *guild.Guild, s *fortressStruct) {
 	s.Guild, s.guildName, s.State = g.ID, g.Name, 0
 	if s.Kind == siege.Headquarters {
 		s.Level = 1
@@ -348,14 +357,9 @@ func (f *fortressField) build(fortress int64, g *guild.Guild, s *fortressStruct)
 		s.aura = f.auraOf(s)
 	} else {
 		s.gone, s.HP = false, s.MaxHP
-		b := f.battles[fortress]
 		b.Structs = append(b.Structs, &s.Struct)
 	}
 	f.monsters.SpawnStructure(s.monster())
-	f.mu.Unlock()
-	f.resend(fortress, s.uid)
-	slog.Info("fortress: built", "fortress", fortress, "structure", s.ID, "code", s.codeName, "guild_id", g.ID)
-	return 0
 }
 
 // monster is the structure as the hub keeps it.
@@ -364,19 +368,25 @@ func (s *fortressStruct) monster() combat.Monster {
 		Zone: s.zone, X: s.pos.X, Y: s.pos.Y, Z: s.pos.Z, HasHeight: true, HP: s.HP, MaxHP: s.MaxHP, Footprint: s.foot}
 }
 
+// standFlag stands a flag. f.mu is held.
+func (f *fortressField) standFlag(fortress int64, g *guild.Guild, o gameworld.FortressObject, zone string, pos world.Position, place gameworld.ZonePlace, until time.Time) *fortressStruct {
+	f.nextFlag = (f.nextFlag + 1) % 0x10000
+	s := &fortressStruct{fortress: fortress, uid: flagUIDBase + f.nextFlag, refID: o.ID, codeName: o.Code, zone: zone, pos: pos, place: place,
+		until: until, guildName: g.Name,
+		Struct: siege.Struct{Kind: siege.Flag, Guild: g.ID, HP: o.MaxHP, MaxHP: o.MaxHP}}
+	s.aura = f.auraOf(s)
+	f.flags = append(f.flags, s)
+	f.monsters.SpawnStructure(s.monster())
+	return s
+}
+
 func (f *fortressField) plantFlag(_ context.Context, fortress int64, g *guild.Guild, o gameworld.FortressObject, zone string, pos world.Position, place gameworld.ZonePlace) uint16 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.battles[fortress] == nil {
 		return siege.ErrUseOnlyWar
 	}
-	f.nextFlag = (f.nextFlag + 1) % 0x10000
-	s := &fortressStruct{fortress: fortress, uid: flagUIDBase + f.nextFlag, refID: o.ID, codeName: o.Code, zone: zone, pos: pos, place: place,
-		until: time.Now().Add(siege.FlagTime), guildName: g.Name,
-		Struct: siege.Struct{Kind: siege.Flag, Guild: g.ID, HP: o.MaxHP, MaxHP: o.MaxHP}}
-	s.aura = f.auraOf(s)
-	f.flags = append(f.flags, s)
-	f.monsters.SpawnStructure(s.monster())
+	f.standFlag(fortress, g, o, zone, pos, place, time.Now().Add(siege.FlagTime))
 	return 0
 }
 
