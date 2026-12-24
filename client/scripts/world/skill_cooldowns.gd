@@ -50,14 +50,17 @@ func arm(skill_id: int, group: int, reuse_ms: int) -> void:
 
 ## The record that governs `skill_id` (itself, or its group), or {}.
 func _record_for(skill_id: int, group: int) -> Dictionary:
+	# Round 1073: the most time left among the skill's own record and its
+	# group's. Returning the first match let an older, expired record (left
+	# 0, its tail running) hide an active one in the same group: remaining_ms
+	# answered 0 and the bar showed no sweep while the group was still busy.
+	var best := {}
 	for r in _records:
-		if int(r["skill"]) == skill_id:
-			return r
-	if group != 0:
-		for r in _records:
-			if int(r["group"]) == group:
-				return r
-	return {}
+		if int(r["skill"]) == skill_id or (group != 0 and int(r["group"]) == group):
+			if best.is_empty() or int(r["left"]) > int(best["left"]) \
+					or (int(r["left"]) == int(best["left"]) and int(r["tail"]) > int(best["tail"])):
+				best = r
+	return best
 
 ## The re-use time left (ms) that refuses a cast of `skill_id`; 0 when free.
 func remaining_ms(skill_id: int, group: int = 0) -> int:
