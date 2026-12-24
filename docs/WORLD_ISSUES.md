@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1059 — Dismissed pets fade away
+
+- READ, `CICCos::vslot_019` (0x9c66e0, see `docs/protocol/appear_fade.md`). A despawn removes the companion from play and fades its model for 1.5 seconds. The client used to free it immediately, just as for a model replacement or zone reset.
+- `_on_cos_despawned` now ends movement, drops selection and pending summon work, and unseats the rider. Only the old model goes to `_fade_out_body`. OURS, its click target is disabled at once. A missing model, a level change and a world reset still skip the fade.
+- MEASURED, owner and observer. Dismissed a wolf, a pickup rabbit and a mounted horse with Page Up, then repeated after world re-entry. Previously the wolf was gone on the next frame. On the observer its opacity now fell from 0.976 at 33 ms to 0.486 at 766 ms and 0.020 at 1467 ms. The body was gone at 1633 ms. Both the live record and collision layer were already gone at 33 ms.
+- MEASURED, a trader summoned a donkey, pressed Page Up and clicked Yes. Both clients saw it fade. The confirmation still appears before removal.
+- `fade_out_test.gd` exercises all five COS kinds, same-id resummoning, a rider, model replacement, world reset and cancellation before the model loads.
+
+Jangan performance check, 40,000 frames per run at 1280×720, median of three runs per build. Repeated runs that overlapped another render.
+
+| Measure | v0.1.806 | With fade | Gate |
+|---|---:|---:|---|
+| Frame (ms) | 1.31 | 1.71 | SAME |
+| Entry (ms) | 9769 | 9936 | SAME |
+| Longest freeze (ms) | 3097 | 3294 | SAME |
+| Frames over 100 ms | 5 | 5 | SAME |
+
 ## One-thousand-and-fifty-seventh round — No line for every player who comes or goes
 
 The user: the client shows everyone who logs in and out; the original never
