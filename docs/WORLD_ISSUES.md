@@ -7645,6 +7645,22 @@ Reported: a player whose line dropped could not log in again for 15 minutes.
 - A proxy with its own limit of one login an account refuses before the server is asked; OpenFilter's
   `accounts.max_sessions` is best 0 here.
 
+## One-thousand-and-sixtieth round — An attack pet that ran across town on a zone change
+
+The user: returning to town with an attack pet out, the pet suddenly ran off
+far away and stuck to a building; it could only be dismissed by walking to
+it.
+
+- Cause: the COS tick decides a leg under cosWorld.mu, releases the lock and
+  sends it in `act`. A zone change (`cosArrived`) landing in between moves
+  the pet beside its owner and resets `o.moving`, but the already-decided
+  `cosAction.moveTo` still carries the old zone's coordinates: `sendCOSMove`
+  turns it into a region-local destination under the NEW zone's frame and
+  sends it, so the pet walks (and stops at the first wall) far away.
+- Built: `cosObj.arrival` bumps in `cosArrived`; each `cosAction` records it
+  and `act` drops a move/stop whose arrival is stale.
+- Tested (`cosarrival1060_test.go`): a move decided before the change is not sent after it.
+
 ## One-thousand-and-forty-sixth round — The consignment market
 
 `docs/protocol/open_market.md` has the reading.
