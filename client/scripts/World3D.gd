@@ -35526,6 +35526,7 @@ func _fade_out_body(body: Node3D, free_click: bool = true) -> void:
 		return
 	var what := "monster %d" % int(body.get_meta("monster_id")) if body.has_meta("monster_id") \
 		else "player %d" % int(body.get_meta("character_id")) if body.has_meta("character_id") \
+		else "COS %d" % int(body.get_meta("cos_uid")) if body.has_meta("cos_uid") \
 		else "ground item %d" % int(body.get_meta("ground_item_id", -1))
 	var started_ms := Time.get_ticks_msec()
 	print("World3D: %s fades out over %.1fs (ticks %d)" % [what, AppearFade.DISAPPEAR_SECONDS, started_ms])
@@ -44168,16 +44169,22 @@ func _cos_label(body: Node3D, rec: CosSpawnNet.Record) -> void:
 		owner_label.visible = owner_label.text != ""
 		_fit_monster_name_box(owner_label)
 
-func _cos_free_body(uid: int) -> void:
+## Only a despawn fades a drawn COS (READ CICCos::vslot_019, 0x9c66e0).
+## Replacing a model in place and clearing a zone still free it at once.
+func _cos_free_body(uid: int, fade: bool = false) -> void:
 	var body: Node3D = _cos_bodies.get(uid)
 	var key := _fx_owner_key(uid, SkillNet.OWNER_COS)
 	if _abnormal_states.has(key):
 		_drop_state_look(key, body)
+	var drawn := _cos_assembled.has(uid)
 	_cos_bodies.erase(uid)
 	_cos_assembled.erase(uid)
 	_cos_motion.erase(uid)
+	_cos_ground_pending.erase(uid)
 	if body != null and is_instance_valid(body):
-		var skel := body.get_node_or_null("Skeleton3D")
+		if fade and drawn:
+			_fade_out_body(body)
+			return
 		for c in body.get_children():
 			if c is Skeleton3D:
 				_unanimate(c)
@@ -44185,12 +44192,16 @@ func _cos_free_body(uid: int) -> void:
 
 func _on_cos_despawned(uid: int) -> void:
 	_cos_waiting.erase(uid)
+	_cos_summon_pending.erase(uid)
+	if _selected_cos == uid:
+		_selected_cos = -1
+	_cos_end_leg(uid)
 	_cos_recs.erase(uid)
 	# A rider on it gets off (READ: CICCos slot 8 0x9d0a30 clears both links).
 	for rider in _riders.keys():
 		if int(_riders[rider]) == uid:
 			_cos_unseat(int(rider))
-	_cos_free_body(uid)
+	_cos_free_body(uid, true)
 	_abnormal_states.erase(_fx_owner_key(uid, SkillNet.OWNER_COS))
 
 ## Drops every skeleton entry the idle ticker drives for skel.

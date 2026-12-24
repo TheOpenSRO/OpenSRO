@@ -53,6 +53,7 @@ func _initialize() -> void:
 		await _test_world_death_no_decay(world)
 		await _test_world_zone_change_corpse(world)
 		await _test_world_player(world)
+		await _test_world_cos(world)
 		await _test_ground_item(world)
 		var fades = world.get("_appear_fades")
 		_check(fades != null and fades.running() == 0 and fades.twin_count() == 0,
@@ -395,6 +396,77 @@ func _test_world_player(world: Node) -> void:
 	world.call("_on_entity_left", 77004)
 	_step(world, 1.6)
 	await process_frame
+
+## All COS kinds use one despawn path, including fellows (growth rows).
+func _test_world_cos(world: Node) -> void:
+	var table := CosTable.new()
+	world.set("_cos_table", table)
+	var bodies: Dictionary = world.get("_cos_bodies")
+	for kind in [CosSpawnNet.KIND_RIDE, CosSpawnNet.KIND_TRANSPORT, CosSpawnNet.KIND_GROWTH,
+			CosSpawnNet.KIND_ABILITY, CosSpawnNet.KIND_SOLDIER]:
+		var row := CosTable.Row.new()
+		row.id = 78000 + kind
+		row.type4 = kind
+		row.code = "COS_FADE_%d" % kind
+		row.model = "synthetic\\fade.bsr"
+		table.by_id[row.id] = row
+		var rec := CosSpawnNet.Record.new()
+		rec.uid = 79000 + kind
+		rec.ref_id = row.id
+		rec.kind = kind
+		rec.life = 1
+		rec.name = "Fade"
+		world.call("_on_cos_spawned", rec)
+		var body: Node3D = bodies.get(rec.uid)
+		_check(body != null, "COS %d built" % kind)
+		if body == null:
+			continue
+		var mi := _mesh_of(body)
+		_step(world, 2.1)
+		world.set("_selected_cos", rec.uid)
+		if kind == CosSpawnNet.KIND_RIDE:
+			world.call("_cos_seat", 79010, rec.uid)
+		world.call("_on_cos_despawned", rec.uid)
+		_check(world.get("_riders").is_empty(), "a rider is unseated before the fade")
+		_check(not bodies.has(rec.uid) and not world.get("_cos_recs").has(rec.uid)
+			and not world.get("_cos_assembled").has(rec.uid) and world.get("_selected_cos") == -1,
+			"COS %d immediately leaves play and selection" % kind)
+		var click := body.get_node_or_null("ClickBody") as CollisionObject3D
+		_check(click != null and click.collision_layer == 0, "the departing COS cannot be clicked")
+		_check(not body.is_queued_for_deletion() and mi != null and _near(_drawn_alpha(mi), 1.0),
+			"COS %d starts its fade fully visible" % kind)
+		_step(world, 0.75)
+		_check(mi != null and _near(_drawn_alpha(mi), 127.0 / 255.0), "COS %d at half time" % kind)
+		world.call("_on_cos_spawned", rec)
+		var fresh: Node3D = bodies.get(rec.uid)
+		_step(world, 0.8)
+		await process_frame
+		_check(not is_instance_valid(body) and is_instance_valid(fresh) and bodies.get(rec.uid) == fresh,
+			"only the old COS is freed after 1.5 s")
+		if kind == CosSpawnNet.KIND_GROWTH:
+			# A level change can replace the model without a despawn.
+			var next := CosSpawnNet.Record.new()
+			next.uid = rec.uid
+			next.ref_id = rec.ref_id + 100
+			next.kind = kind
+			next.life = 1
+			next.name = rec.name
+			table.by_id[next.ref_id] = row
+			world.call("_on_cos_spawned", next)
+			_check(fresh.is_queued_for_deletion(), "model replacement has no departing twin")
+			fresh = bodies.get(rec.uid)
+		world.call("_cos_clear")
+		_check(fresh.is_queued_for_deletion(), "a world reset still removes the new COS immediately")
+		_step(world, 2.1)
+		await process_frame
+
+	# Dismissed before the template arrives. A later spawn must not play
+	# this summon's effect or build a second body.
+	world.get("_cos_waiting")[79020] = "pending"
+	world.get("_cos_summon_pending")[79020] = true
+	world.call("_on_cos_despawned", 79020)
+	_check(world.get("_cos_waiting").is_empty() and world.get("_cos_summon_pending").is_empty(),
+		"despawn cancels a pending build and its summon effect")
 
 func _test_ground_item(world: Node) -> void:
 	var items := GroundItems.new()
