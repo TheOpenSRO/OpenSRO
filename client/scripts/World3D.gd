@@ -850,6 +850,10 @@ func _own_blow_shake(critical: bool) -> void:
 	print("CAMERA shake %d for %d ms -- own blow%s%s" % [int(sh[0]), CameraShake.LENGTH_MS,
 		", critical" if critical else "", ", berserk" if NetClient.own_body_mode == 1 else ""])
 
+## A fortress's structure in view falls to a worse look (READ c:0x531a10).
+func structure_shake() -> void:
+	_camera_shake.start(CameraShake.MODE_BOTH, int(CameraShake.HIT_LIGHT[0]), CameraShake.LENGTH_MS, int(CameraShake.HIT_LIGHT[1]), int(_shake_clock_ms))
+
 ## The original's camera placer and collision ray, once a physics step
 ## (round 778; READ, RetailCamera has each rule and address):
 ## - the distance in force settles against the one asked for and, looking
@@ -41003,6 +41007,8 @@ func _record_monster_hp(monster_id: int, hp: int) -> void:
 	var snap = _monster_snapshots.get(monster_id)
 	if snap != null:
 		snap.hp = hp
+	if _siege_targets.has(monster_id) and _structures != null:
+		_structures.on_hp(monster_id, hp)
 
 ## Draws a monster's health in the target window when it is the target:
 ## `hp`, or the snapshot's when -1. (No bar over its head since round 673.)

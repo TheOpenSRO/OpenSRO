@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1075 — Damaged fortress structures burn
+
+- A fortress's towers, defensive positions and heart looked untouched until they broke. Now they catch fire and smoke, more with each fifth of their health lost, change to their damaged model at 60%, and break with a blast, a sound and a shake of the camera (`docs/protocol/siege.md`, "The look of a worn structure").
+- The models of broken structures come from the game's own table; the two lists written by hand are gone.
+- A gate opened after it was hit would have shown its old health again (read in the code); fixed.
+- MEASURED in the game: a guard tower from 61% down to its ruin. The other structures were tested by the table only, the sounds by their names.
+
 ## Round 1074 — Rain falls around the character, Christmas snows throughout
 
 Player report: when walking, the rain trailed behind the camera and came

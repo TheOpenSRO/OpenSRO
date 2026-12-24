@@ -345,7 +345,29 @@ The gate's model has a clip for each: 0 shut, 0x3d open, 0x7a opening, 0x51 shut
 (READ `c:0x531d60`). OURS: an open gate is clicked by its leaves only, so that a click
 between them walks through.
 
-OPEN: the smoke of a damaged structure, how the war's reward for a kill is worked out.
+**The look of a worn structure** (round 1075; `client/scripts/world/structure_wear.gd`).
+`atstructeffect.txt` has, for each structure, a model for each of three states, a sound
+for the damaged and the broken one, and the effects of six levels. READ `c:0x531ca0`:
+
+| Health | Model | Level of the fires |
+|---|---|---|
+| full | 0, whole | none |
+| above 0.6 (`0xd86fc0`) | 0 | 5 - 5 x the health's part, cut to a whole number |
+| 0.6 and below | 1, damaged | the same |
+| broken (state bit 1) | 2 | 5 |
+
+A new model or level takes the old effects away and starts the new level's
+(`c:0x531b10`). An effect's last three columns: 0 in every row; whether it goes on; and
+when it plays: 0 always, 1 only as the structure gets worse, 2 as it is mended, 3 as it
+comes into view. The blast of a breaking one is a 1. As the state gets worse the sound
+plays and, when its row has a number, the camera shakes, 50 for 500 ms (`c:0x531a10`).
+MEASURED in our client: a guard tower's fires, its damaged model, its blast and its ruin.
+OPEN: the table's reader (`c:0x5339f0`) takes a line by its first word, `#TARGET`, `#BSR`,
+`#EFFECT` or `#SOUND`; nearly all lines begin with the structure's name instead, and only
+those have the three last columns the reader wants. INFERRED: they count; both kinds are
+read here.
+
+OPEN: how the war's reward for a kill is worked out.
 
 ## Blessings (round 1067)
 

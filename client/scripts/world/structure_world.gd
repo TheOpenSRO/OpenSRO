@@ -257,9 +257,8 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 			return null
 	elif rec.kind >= StructureSpawnNet.KIND_SIEGE:
 		model = String((w._npc_models as Dictionary).get(rec.ref_id, ""))
-		model = String(MODEL_FILES.get(model.to_lower(), model))
-		if rec.siege != null and rec.siege.broken():
-			model = broken_model(model, w._open_pk2_if_set())
+		if rec.siege != null:
+			model = _worn_model(rec, model)
 	var holder := Node3D.new()
 	holder.name = "Structure_%d_%d" % [rec.ref_id, rec.uid]
 	var local := rec.local_position
@@ -336,6 +335,8 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 		_make_target(rec, holder)
 		_name_guild(rec, holder)
 	_attach_effects(holder)
+	if rec.siege != null:
+		_wear(rec, holder, true)
 	print("StructureWorld: %s uid=%d built '%s' (%s, %s) in %d/%d at %.1f,%.1f,%.1f" % [
 		_kind_word(rec.kind), rec.uid, name_text, model_path,
 		"skinned" if skinned != null else "static", rec.region_x, rec.region_y,
@@ -344,35 +345,87 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 
 # --- A fortress's structures (round 1058) ---------------------------------------
 
-## Rows whose model is not in the archive (round 1066), and the file drawn. The
-## Bandit Fortress's gates: the map's objects at their places (MEASURED). OURS,
-## the map has none there: Hotan's gates and the Bandit heart, by the files' names.
-const MODEL_FILES := {
-	"bldg\\guild\\ht\\big_gate_ht.bsr": "bldg\\guild\\hotang\\big_gate_ht.bsr",
-	"bldg\\guild\\bj\\small_gate_bj.bsr": "bldg\\guild\\bj\\big_gate_bj.bsr",
-	"artifact\\guild\\fort_stone\\fort_stone_bj.bsr": "artifact\\guild\\fort_stone\\fort_stone_bd.bsr",
-}
+## atstructeffect.txt, codename -> StructureWear.Look, read once.
+var _looks: Dictionary = {}
+var _looks_read := false
 
-## The models of broken structures. READ c:0x531890: the original shows the map's
-## second object of the event zone in the first one's place, those are these.
-## OURS: named here by the whole one's file, a file without one stays as it is.
-const BROKEN_MODELS := {
-	"big_gate_ja.bsr": "bldg\\guild\\jangan\\big_gate_ja_destroy.bsr",
-	"big_gate_ht.bsr": "bldg\\guild\\hotang\\big_gate_ht_destroy.bsr",
-	"big_gate_bj.bsr": "bldg\\guild\\bj\\bj_guild_broken_door.bsr",
-	"guard_tower": "artifact\\guild\\guard tower\\guard_tower_destory.bsr",
-	"big_defensive_position": "artifact\\guild\\defensive\\big_defensive_position_destroy.bsr",
-	"small_defensive_position": "artifact\\guild\\defensive\\small_defensive_position_destroy.bsr",
-}
+func look_of(rec: StructureSpawnNet.Record) -> StructureWear.Look:
+	if not _looks_read:
+		_looks_read = true
+		_looks = StructureWear.parse(TextDecode.utf16(_read_media(StructureWear.TABLE)))
+	return _looks.get(String((w._npc_codes as Dictionary).get(rec.ref_id, "")))
 
-static func broken_model(model: String, archive: Pk2Reader) -> String:
-	var file := model.to_lower().replace("\\", "/").get_file()
-	for part in BROKEN_MODELS:
-		if file == part or (not part.ends_with(".bsr") and file.contains(part)):
-			var path := String(BROKEN_MODELS[part])
-			if archive != null and ObjectLoader.find_file(archive, "res\\" + path) != null:
-				return path
-	return model
+func _stage(rec: StructureSpawnNet.Record) -> Vector2i:
+	return StructureWear.stage(rec.siege.hp, int(siege_row(rec.ref_id)[1]), rec.siege.broken())
+
+## The table's model of rec's state; `row_model`, its characterdata row's, when
+## the table or the archive has none.
+func _worn_model(rec: StructureSpawnNet.Record, row_model: String) -> String:
+	var look := look_of(rec)
+	var path := String(look.models.get(_stage(rec).x, "")) if look != null else ""
+	var archive: Pk2Reader = w._open_pk2_if_set()
+	if path == "" or archive == null or ObjectLoader.find_file(archive, "res\\" + path) == null:
+		return row_model
+	return path
+
+## A structure's health as a blow leaves it (round 1075). The look follows at the
+## frame's end: a new model is a new body, and the blow is still being told.
+func on_hp(uid: int, hp: int) -> void:
+	var rec: StructureSpawnNet.Record = records.get(uid)
+	if rec == null or rec.siege == null or rec.siege.hp == hp:
+		return
+	rec.siege.hp = hp
+	_wear_down.call_deferred(uid)
+
+func _wear_down(uid: int) -> void:
+	var rec: StructureSpawnNet.Record = records.get(uid)
+	if rec == null or rec.siege == null or not _standing(uid):
+		return
+	if _stage(rec).x != rec.siege.worn.x and look_of(rec) != null:
+		remove_holder(uid)
+		place(rec)
+	else:
+		_wear(rec, holders[uid], false)
+
+const META_FIRES := "structure_fires"
+
+## Brings a structure's fires, sound and shake to its health (READ c:0x531a10,
+## 0x531b10); `fresh` for a new body, which has no fires yet.
+func _wear(rec: StructureSpawnNet.Record, holder: Node3D, fresh: bool) -> void:
+	var look := look_of(rec)
+	if look == null:
+		return
+	var was := rec.siege.worn
+	var now := _stage(rec)
+	rec.siege.worn = now
+	if was.x >= 0 and was.x < now.x and look.sounds.has(now.x):
+		var sound: Array = look.sounds[now.x]
+		var code := String((w._npc_codes as Dictionary).get(rec.ref_id, ""))
+		SoundTable.play_key(SoundTable.make_key(SoundTable.sound_object(code), String(sound[0])), null, holder)
+		if sound[1]:
+			w.structure_shake()
+	if now.y == was.y and not fresh:
+		return
+	for fx in holder.get_meta(META_FIRES, []):
+		if is_instance_valid(fx):
+			(fx as Node).queue_free()
+	holder.remove_meta(META_FIRES)
+	var particles: Pk2Reader = w._open_particles_pk2_if_set()
+	if particles == null:
+		return
+	var made: Array = []
+	for f: StructureWear.Fire in StructureWear.fires_at(look, was, now):
+		var fx := EfpEffect.create(f.efp, particles)
+		if fx == null:
+			continue
+		fx.loop = f.loop
+		fx.auto_free = not f.loop
+		fx.use_display_blend()
+		SkillEffects.attach(fx, holder, "none", f.offset)
+		made.append(fx)
+	if not made.is_empty():
+		holder.set_meta(META_FIRES, made)
+	print("StructureWorld: uid=%d worn %s -> %s, %d effect(s)" % [rec.uid, was, now, made.size()])
 
 ## Round 1058: where a fortress's shut gate stops a walker, the server's line
 ## (OURS, session/fortressgates.go).

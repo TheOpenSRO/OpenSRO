@@ -25,7 +25,6 @@ func _run() -> void:
 	var sw: GDScript = load("res://scripts/world/structure_world.gd")
 	var rows: Dictionary = sw.siege_rows_of("\r\n".join([_row(7, "MOB_X", 3, 9), _row(8, "STRUCTURE_GUARD_TOWER_02", 2, 500), _row(9, "STRUCTURE_GATE_PULLEY_01", 1, 5)]))
 	_check(rows == {8: [2, 500, "SN_STRUCTURE_GUARD_TOWER_02"]}, "only the structures' rows: %s" % str(rows))
-	_check(sw.broken_model("Bldg\\guild\\Jangan\\big_gate_ja.bsr", null) == "Bldg\\guild\\Jangan\\big_gate_ja.bsr", "without its file the whole one stays")
 	var root := Node3D.new()
 	var arm := Node3D.new()
 	arm.position = Vector3(10, 0, 0)
@@ -46,8 +45,6 @@ func _run() -> void:
 	_check(sw.fortress_of_code("STRUCTURE_BIG_GATE_HT_01") == 3 and sw.fortress_of_code("X") == 0, "the gate's fortress")
 	for c in [[0, true], [1, false], [2, false]]:
 		_check(sw.gate_shut(c[0]) == c[1], "shut or not: %s" % str(c))
-	for m in sw.MODEL_FILES:
-		_check(m == m.to_lower() and String(sw.MODEL_FILES[m]).ends_with(".bsr"), "a row's model by its small letters: %s" % m)
 	_done = true
 
 func _initialize() -> void:

@@ -25,6 +25,8 @@ class Record:
 	var state: int
 	var guild_id: int
 	var guild_name := ""
+	## The look it has, StructureWear.stage; -1 before the first.
+	var worn := Vector2i(-1, -1)
 
 	func broken() -> bool:
 		return state & STATE_BROKEN != 0

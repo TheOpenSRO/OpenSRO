@@ -34,7 +34,7 @@ on the RE box) unless marked. Labels: READ, MEASURED, INFERRED, OURS, OPEN. Clie
 | `IDecoSkill::FUN_00a51bc0` (0xa52e5f) | a skill effect row plays, its Script SCT_SHAKECAM0 / 1 / 2 / 3 (flags 0x8, 0x10, 0x80, 0x100) | 50/20, 200/25, 300/25, 400/25 |
 | `IDecoSkill::FUN_00a4bf00` (0xa4bf4f) | the row's mover arrives (`FUN_00a4c380`), SCT_SHAKECAM_MOV0..3 (0x20, 0x40, 0x200, 0x400) | the same four |
 | `FUN_00a49290` (0xa495b8) | a damage entry whose attacker is this player: a critical (the hit record's +0xa & 2), or any while berserk (`+0x2c2 == 1`) | critical 50/20, berserk 50/20, critical in berserk 200/25 |
-| `FUN_00531a10` (0x531af2) | an `atstructeffect.txt` structure falls to a worse state, when its row's flag (+0x118 + state x 4) is set | 50/20 -- OPEN here: no fortress structures are drawn |
+| `FUN_00531a10` (0x531af2) | an `atstructeffect.txt` structure falls to a worse state, when its row's flag (+0x118 + state x 4) is set | 50/20 (round 1075, `structure_shake`) |
 | `FUN_007adf70` (0x7ae0ce) | the chat command `/cs mode strength length tick` | its own numbers -- not built (a developer command) |
 
 - **The SCT_ table** (READ, 0x00ec7378, (name, flag) pairs): none 0, SCT_ARROW 1, SCT_RUT 2,
