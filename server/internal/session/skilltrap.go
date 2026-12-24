@@ -122,7 +122,7 @@ func trapEnemy(ctx context.Context, d combatDeps, origin, caster, v world.Entity
 	if _, blocked := scopedAction(ctx, settings.RuleActionPK, origin, caster, v); blocked {
 		return false
 	}
-	if code, in := eventAttack(caster.CharacterID, v.CharacterID); in {
+	if code, in := groundAttack(ctx, d, caster, v); in {
 		return code == 0 // round 1043: in a match the teams and the doors decide
 	}
 	a, t := pvpFighter(ctx, d, caster), pvpFighter(ctx, d, v)

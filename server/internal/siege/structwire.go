@@ -40,3 +40,16 @@ func EncodeStructState(fortress int64, uid uint32, id int, state uint16) []byte 
 	b = binary.LittleEndian.AppendUint32(b, uint32(id))
 	return binary.LittleEndian.AppendUint16(b, state)
 }
+
+// InfoRank is a battle rank earned.
+const InfoRank byte = 0x0e
+
+// EncodeRank tells a character its new rank (READ s:0x61f580): u8 1, u8 rank.
+func EncodeRank(rank int) []byte { return []byte{InfoRank, 1, byte(rank)} }
+
+// EncodeTopRank tells the guild and its union who reached the last rank (READ
+// s:0x61f580): u8 0, the name, u8 rank.
+func EncodeTopRank(name string, rank int) []byte {
+	b := binary.LittleEndian.AppendUint16([]byte{InfoRank, 0}, uint16(len(name)))
+	return append(append(b, name...), byte(rank))
+}

@@ -57,6 +57,7 @@ type fortressField struct {
 	// mu guards the structures' health and the battles.
 	mu      sync.Mutex
 	battles map[int64]*siege.Battle
+	ranks   []siege.Rank // lowest first
 }
 
 var fortressStanding atomic.Pointer[fortressField]
@@ -65,6 +66,9 @@ var fortressStanding atomic.Pointer[fortressField]
 // Barricades and what nobody has built stay away.
 func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, logger *slog.Logger) {
 	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, worlds: map[int64]*gameworld.WorldRef{}}
+	for _, r := range ref.FortressRanks {
+		f.ranks = append(f.ranks, siege.Rank{Kills: r.Kills, Skill: r.Skill})
+	}
 	for _, d := range siege.Defs {
 		if w := ref.WorldByCode(d.World); w != nil {
 			f.worlds[d.ID] = w

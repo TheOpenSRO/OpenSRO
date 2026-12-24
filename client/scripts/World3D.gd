@@ -15878,7 +15878,8 @@ func _hostile_name(character_id: int) -> bool:
 
 func _enemy_name_of(character_id: int, job_state: int) -> bool:
 	return JobPvpNet.enemy_name(_own_job_state(), job_state) or _hostile_name(character_id) \
-		or _cape_enemy_name(character_id)
+		or _cape_enemy_name(character_id) \
+		or (_fortress_relation(character_id) == FortressNet.Relation.FOE and not _in_own_party(character_id))
 
 ## Round 898: 0x9cfd50's cape branch -- both caped, different teams or the
 ## other yellow, outside the party: 0xffff6262.
@@ -16078,6 +16079,29 @@ func _wire_fortress() -> void:
 		_fortress_ui.name = "FortressUi"
 		add_child(_fortress_ui)
 		_fortress_ui.setup(self)
+		NetClient.fortress.period_changed.connect(func(_kind: int) -> void: _recolour_enemy_plates())
+
+## Round 1058: whether this player stands on a fortress's ground while the war is
+## on, and how another player stands to it there (FortressNet.relation).
+var _ground_region := Vector2i(-1, -1)
+var _on_fortress_ground := false
+
+func _in_fortress_war() -> bool:
+	if (NetClient.fortress.periods & FortressNet.PERIOD_WAR) == 0:
+		return false
+	if _ground_region != _zone_region:
+		_ground_region = _zone_region
+		var was := _on_fortress_ground
+		_on_fortress_ground = FortressUi.is_ground(_load_regioninfo(), _zone_region)
+		if was != _on_fortress_ground:
+			_recolour_enemy_plates.call_deferred()
+	return _on_fortress_ground
+
+func _fortress_relation(character_id: int) -> FortressNet.Relation:
+	if not _in_fortress_war():
+		return FortressNet.Relation.NONE
+	var g := String((NetClient.user_guilds.get(character_id & 0xffffffff, {}) as Dictionary).get("guild_name", ""))
+	return FortressNet.relation(true, String(NetClient.own_guild_line.get("guild_name", "")), g, NetClient.guild_data.union.is_allied(g))
 
 ## The end request 0x704B for a talk whose window went silently (ArenaUi).
 func end_npc_talk() -> void:
@@ -16116,6 +16140,10 @@ func _player_is_enemy(character_id: int, alt: bool) -> bool:
 	# Round 1041: with a team of one's own it decides alone (the first rule).
 	if NetClient.own_team != FlagwarNet.TEAM_NONE:
 		return FlagwarNet.opposed(NetClient.own_team, NetClient.team_of(character_id & 0xffffffff))
+	# Round 1058: then a fortress's war.
+	var war := _fortress_relation(character_id)
+	if war != FortressNet.Relation.NONE:
+		return war == FortressNet.Relation.FOE
 	return JobPvpNet.is_enemy(_own_job_state(), _their_job_state(character_id), alt,
 		_wears_job_suit(_own_id()) and _wears_job_suit(character_id), _in_hostile_guild(character_id),
 		NetClient.own_cape, NetClient.cape_of(character_id & 0xffffffff))
@@ -16154,7 +16182,7 @@ func _click_player(character_id: int, char_name: String) -> String:
 				_issue_walk(body.global_position))
 	var what := JobPvpNet.player_click(_selected_character == character_id, alt,
 		_player_is_enemy(character_id, alt), _in_own_party(character_id), _player_level,
-		NetClient.guild_data.hostile.count() > 0, FreePvpNet.caped(NetClient.own_cape))
+		NetClient.guild_data.hostile.count() > 0 or _in_fortress_war(), FreePvpNet.caped(NetClient.own_cape))
 	if what == "select" or _selected_character != character_id:
 		_select_character(character_id, char_name)
 	match what:

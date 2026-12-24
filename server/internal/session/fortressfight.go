@@ -1,0 +1,199 @@
+package session
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+)
+
+// Round 1058: fighting on a fortress's ground during its war, and the battle
+// ranks (docs/protocol/siege.md, "The battle").
+
+// fortressFoes is whether two characters on one fighting fortress's ground are
+// enemies. READ c:0x998280: all but one's own guild and union are, two
+// attacking guilds too. in is false off such ground and for one without a
+// guild, whom the ordinary rules judge.
+func fortressFoes(ctx context.Context, a, b world.Entity) (foes, sameGuild, in bool) {
+	f := fortressStanding.Load()
+	if f == nil {
+		return false, false, false
+	}
+	fortress := f.fightingAt(a)
+	if fortress == 0 || f.fightingAt(b) != fortress {
+		return false, false, false
+	}
+	ga, gb := guildOfCharacter(ctx, a.CharacterID), guildOfCharacter(ctx, b.CharacterID)
+	if ga == nil || gb == nil {
+		return false, false, false
+	}
+	same := ga.ID == gb.ID
+	return !same && !guildsAllied(ga.ID, gb.ID), same, true
+}
+
+// fightingAt is the fortress on whose ground e is while its war is on, else 0.
+func (f *fortressField) fightingAt(e world.Entity) int64 {
+	f.mu.Lock()
+	quiet := len(f.battles) == 0
+	f.mu.Unlock()
+	if quiet {
+		return 0
+	}
+	id := f.fortressAt(e.Zone, e.Pos)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.battles[id] == nil {
+		return 0
+	}
+	return id
+}
+
+// fortressDeath reports a character on a fighting fortress's ground (READ
+// s:0x4e6590: cause 6, before any other and whoever the killer is).
+func fortressDeath(hub *world.Hub, characterID int64) bool {
+	f := fortressStanding.Load()
+	if f == nil || hub == nil || f.hub != hub {
+		return false
+	}
+	e, ok := hub.EntityByCharacterID(characterID)
+	return ok && f.fightingAt(e) != 0
+}
+
+// groundAttack is the attack rule of a place that has one of its own: a match
+// of an event, else a fortress at war. ok is false anywhere else.
+func groundAttack(ctx context.Context, d combatDeps, a, t world.Entity) (code uint16, ok bool) {
+	if code, in := eventAttack(a.CharacterID, t.CharacterID); in {
+		return code, true
+	}
+	foes, sameGuild, in := fortressFoes(ctx, a, t)
+	switch {
+	case !in:
+		return 0, false
+	case sameGuild:
+		return errFortressGuild, true
+	case !foes:
+		return errFortressAlly, true
+	}
+	if d.parties != nil {
+		if p, ok := d.parties.Get(a.CharacterID); ok && p != nil && p.Has(t.CharacterID) {
+			return jobs.ErrPartyMember, true
+		}
+	}
+	return 0, true
+}
+
+// The refusals towards one's own side. OURS: the numbers are for this server's
+// own use (pvpRefusalText); the texts are the client's.
+const (
+	errFortressGuild uint16 = 0xf001
+	errFortressAlly  uint16 = 0xf002
+)
+
+// fortressRankReach is how near a member of the killer's party must be for the
+// kill to count for it too (READ s:0x61f3c0, 0xb45c68).
+const fortressRankReach = 1000.0
+
+// fortressKill counts a kill on a fortress's ground for the killer and for its
+// party nearby (READ s:0x61f2d0, s:0x61f580).
+func fortressKill(ctx context.Context, d combatDeps, killer world.Entity) {
+	f := fortressStanding.Load()
+	if f == nil || d.hub == nil {
+		return
+	}
+	fortress := f.fightingAt(killer)
+	if fortress == 0 {
+		return
+	}
+	f.countKill(ctx, fortress, killer)
+	if d.parties == nil {
+		return
+	}
+	p, ok := d.parties.Get(killer.CharacterID)
+	if !ok || p == nil {
+		return
+	}
+	for _, m := range p.Members {
+		e, ok := d.hub.EntityByCharacterID(m.CharacterID)
+		if ok && e.CharacterID != killer.CharacterID && e.Zone == killer.Zone && e.Life != world.LifeDead &&
+			groundDistance(e.Pos, killer.Pos) <= fortressRankReach && f.fightingAt(e) == fortress {
+			f.countKill(ctx, fortress, e)
+		}
+	}
+}
+
+func (f *fortressField) countKill(ctx context.Context, fortress int64, e world.Entity) {
+	f.mu.Lock()
+	b := f.battles[fortress]
+	if b == nil {
+		f.mu.Unlock()
+		return
+	}
+	rank, up := b.Kill(e.CharacterID, f.ranks)
+	f.mu.Unlock()
+	if !up {
+		return
+	}
+	slog.Info("fortress: battle rank", "fortress", fortress, "character_id", e.CharacterID, "rank", rank)
+	f.wearRank(ctx, e.CharacterID, rank)
+	if rank < len(f.ranks) {
+		if e.Session != nil {
+			sendToPeer(e.Session, &proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeRank(rank)})
+		}
+		return
+	}
+	// The last rank is news for the guild and its union.
+	d, g := guildOps.Load(), guildOfCharacter(ctx, e.CharacterID)
+	if d == nil || g == nil {
+		return
+	}
+	news := siege.EncodeTopRank(e.Name, rank)
+	d.toMembers(g, siege.OpInfo, news, 0)
+	if u := unionOfGuild(ctx, g.ID); u != nil {
+		for _, id := range u.Slots {
+			if id == 0 || id == g.ID {
+				continue
+			}
+			if ally, err := d.guilds.Get(ctx, id); err == nil && ally != nil {
+				d.toMembers(ally, siege.OpInfo, news, 0)
+			}
+		}
+	}
+}
+
+// wearRank puts rank's buff on a character in the place of the last one's.
+func (f *fortressField) wearRank(ctx context.Context, characterID int64, rank int) {
+	h := skillJobRefs.Load()
+	if h == nil || rank < 1 || rank > len(f.ranks) {
+		return
+	}
+	row, err := h.r.GetSkill(ctx, f.ranks[rank-1].Skill)
+	if err != nil || row == nil {
+		slog.Warn("fortress: a battle rank without its buff", "rank", rank, "skill", f.ranks[rank-1].Skill, "err", err)
+		return
+	}
+	l := buffLock(characterID)
+	l.Lock()
+	defer l.Unlock()
+	f.dropRanksLocked(characterID)
+	startBuffOnLocked(f.hub, row, characterID, characterID, time.Now())
+}
+
+// dropRanksLocked ends every rank's buff. The caller holds buffLock.
+func (f *fortressField) dropRanksLocked(characterID int64) {
+	ended, sp := buffBooks.EndWhere(characterID, func(r buff.Record) bool {
+		for _, k := range f.ranks {
+			if r.SkillID == k.Skill {
+				return true
+			}
+		}
+		return false
+	})
+	if len(ended) > 0 {
+		broadcastBuffEnd(zoneOf(f.hub, characterID), characterID, ended, sp)
+	}
+}

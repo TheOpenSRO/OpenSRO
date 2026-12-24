@@ -997,6 +997,30 @@ func ftol32(v float64) int64 {
 // CLAMP(product, 1, cap) -- where a cap under 1 asserts, sets 1 and then
 // takes the cap anyway, so nothing is lost -- and the premium reduction.
 func (t *Table) DeathPenaltyExp(level, multiplier int, thief bool) (int64, bool) {
+	// Only the monster branches ask (the killer is no player there);
+	// callers pass thief for a monster killer alone.
+	factor := 1.0
+	if thief {
+		factor = DeathPenaltyThiefFactor
+	}
+	return t.deathPenalty(level, multiplier, factor)
+}
+
+// DeathPenaltyFortressFactor lessens the loss of a death in a fortress's war.
+// READ s:0x4e6e0d, 0xb45ee8.
+const DeathPenaltyFortressFactor = 0.2
+
+// FortressDeathPenaltyExp is s:0x4e6d60 (round 1058): the unflagged branches'
+// loss times the factor above, under their caps.
+func (t *Table) FortressDeathPenaltyExp(level int, byPlayer bool) (int64, bool) {
+	multiplier := DeathPenaltyKilledByMonster
+	if byPlayer {
+		multiplier = DeathPenaltyKilledByPlayer
+	}
+	return t.deathPenalty(level, multiplier, DeathPenaltyFortressFactor)
+}
+
+func (t *Table) deathPenalty(level, multiplier int, factor float64) (int64, bool) {
 	if level <= DeathPenaltyMinLevel {
 		return 0, true
 	}
@@ -1005,10 +1029,8 @@ func (t *Table) DeathPenaltyExp(level, multiplier int, thief bool) (int64, bool)
 		return 0, false
 	}
 	loss := unit * int64(multiplier)
-	if thief {
-		// Only the monster branches ask (the killer is no player there);
-		// callers pass thief for a monster killer alone.
-		loss = ftol32(float64(loss) * DeathPenaltyThiefFactor)
+	if factor != 1 {
+		loss = ftol32(float64(loss) * factor)
 	}
 	// The cap: trunc(exp-to-next x the branch's fraction). A level with no
 	// requirement row (none in a loaded table) leaves the product uncapped.

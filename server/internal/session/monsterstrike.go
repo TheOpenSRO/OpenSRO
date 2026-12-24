@@ -710,6 +710,8 @@ func landMonsterBlow(ctx context.Context, deps strikeDeps, monster combat.Monste
 		// Round 1040: a death in the arena costs nothing.
 		if match != nil {
 			cause = deathCause{killerLevel: monster.Level, cape: true}
+		} else if fortressDeath(deps.hub, characterID) { // round 1058
+			cause = deathCause{killerLevel: monster.Level, fortress: true}
 		}
 		out, e = finishKill(ctx, deps, c, cause, out)
 		return e
@@ -772,7 +774,7 @@ func finishKill(ctx context.Context, deps strikeDeps, c *character.Character, ca
 			pkCause = pvp.CauseWar
 		}
 	}
-	flagged := pvp.Flagged(pkCause, pkCountersOf(characterID).Penalty)
+	flagged := !cause.fortress && pvp.Flagged(pkCause, pkCountersOf(characterID).Penalty)
 	noteCapeDeath(characterID, cause.cape)
 	if levelTable != nil && cause.job {
 		// A job death (round 802, jobpvp.go): the cause-1 handler's penalty
@@ -786,6 +788,19 @@ func finishKill(ctx context.Context, deps strikeDeps, c *character.Character, ca
 	} else if cause.cape {
 		// Round 897: a cape enemy's kill (cause 2) costs nothing -- no exp,
 		// no SP, no counters (s:0x4e6ec0 dispatches it to no penalty).
+	} else if levelTable != nil && cause.fortress {
+		unlock := character.LockLeveling(characterID)
+		if fresh, err := chars.GetByID(ctx, characterID); err == nil {
+			c = fresh
+		}
+		if loss, ok := levelTable.FortressDeathPenaltyExp(c.Level, cause.byPlayer); ok && loss > 0 {
+			if _, err := loseExp(ctx, chars, deps.hub, mp, c, loss); err != nil {
+				unlock()
+				return monsterStrikeOutcome{}, fmt.Errorf("combat: applying a fortress death's penalty: %w", err)
+			}
+			out.deathExpLost = loss
+		}
+		unlock()
 	} else if levelTable != nil {
 		// The EXP is re-read under the leveling lock (round 712: a party
 		// member's kill can pay this character from another goroutine

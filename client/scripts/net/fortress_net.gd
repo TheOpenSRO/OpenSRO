@@ -41,6 +41,7 @@ const INFO_WAR_END := 6
 const INFO_TAX_RATIO := 7
 const INFO_STRUCT := 0x0b
 const INFO_REQUEST_ADDED := 0x0c
+const INFO_RANK := 0x0e
 const INFO_REQUEST_REMOVED := 0x0d
 const INFO_REQUEST_START := 0x33
 const INFO_REQUEST_END := 0x34
@@ -56,6 +57,8 @@ signal changed
 signal period_changed(kind: int)
 ## A structure's new state (SiegeStructNet.STATE_BROKEN).
 signal struct_state(uid: int, state: int)
+## A battle rank earned: by `name`, "" for this player.
+signal ranked(name: String, rank: int)
 ## An answer to a command: its refusal code, 0 for done, and what it holds.
 signal answered(cmd: int, code: int, values: Dictionary)
 
@@ -69,6 +72,16 @@ var own := 0
 var hired := 0
 ## This player's guild's sign-up, {fortress, union}, empty for none.
 var request := {}
+
+## How another guild stands to this player's own on a fighting fortress's ground
+## (READ c:0x998280: every guild but one's own and its union's is an enemy, two
+## attacking ones too).
+enum Relation { NONE, FRIEND, FOE }
+
+static func relation(fighting: bool, own_guild: String, their_guild: String, allied: bool) -> Relation:
+	if not fighting or own_guild == "" or their_guild == "":
+		return Relation.NONE
+	return Relation.FRIEND if own_guild == their_guild or allied else Relation.FOE
 
 class Cursor:
 	var data: PackedByteArray
@@ -178,6 +191,12 @@ func handle_info(data: PackedByteArray) -> bool:
 			if not c.ok:
 				return false
 			struct_state.emit(uid, state)
+		INFO_RANK:
+			var who := "" if c.u8() != 0 else c.text()
+			var rank := c.u8()
+			if not c.ok:
+				return false
+			ranked.emit(who, rank)
 		INFO_REQUEST_REMOVED:
 			request = {}
 		INFO_NOTICE:

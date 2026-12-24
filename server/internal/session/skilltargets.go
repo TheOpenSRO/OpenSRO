@@ -112,7 +112,7 @@ func (c *castContext) areaEnemy(t pvpTarget) bool {
 	if _, blocked := scopedAction(c.ctx, settings.RuleActionPK, c.attacker, e); blocked {
 		return false
 	}
-	if code, in := eventAttack(c.casterID, e.CharacterID); in {
+	if code, in := groundAttack(c.ctx, c.d, c.attacker, e); in {
 		return code == 0 // round 1043: in a match the teams and the doors decide
 	}
 	a, b := pvpFighter(c.ctx, c.d, c.attacker), pvpFighter(c.ctx, c.d, e)

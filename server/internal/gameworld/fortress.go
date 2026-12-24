@@ -70,3 +70,29 @@ func (r *Ref) FortressZones(world string) (placed []FortressZone, lost []string)
 	slices.Sort(lost)
 	return placed, lost
 }
+
+// TableFortressRanks is the export's file of the battle ranks (OURS file name,
+// round 1058; READ siegefortressbattlerank: service, rank, name, kills, skill).
+const TableFortressRanks = "fortressranks"
+
+// FortressRankColumns are its columns, in order.
+var FortressRankColumns = []string{"Rank", "Kills", "SkillID"}
+
+// FortressRank is the kills a battle rank takes and the skill it puts on.
+type FortressRank struct {
+	Rank, Kills int
+	Skill       int64
+}
+
+func buildFortressRanks(ref *Ref, t *reftable.Table) {
+	if t == nil {
+		return
+	}
+	for _, r := range t.Rows {
+		k := FortressRank{Rank: int(t.Int(r, "Rank")), Kills: int(t.Int(r, "Kills")), Skill: t.Int(r, "SkillID")}
+		if k.Rank > 0 && k.Kills > 0 {
+			ref.FortressRanks = append(ref.FortressRanks, k)
+		}
+	}
+	slices.SortFunc(ref.FortressRanks, func(a, b FortressRank) int { return cmp.Compare(a.Rank, b.Rank) })
+}

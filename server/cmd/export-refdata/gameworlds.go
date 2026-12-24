@@ -24,7 +24,8 @@ package main
 //     (the OBJECT event zones) stand (internal/gameworld zoneplace.go).
 //
 //   - (round 1058) the client's characterdata parts: their rows of TypeID
-//     1/2/5, the fortresses' structures, written as fortressstructures.csv.
+//     1/2/5, the fortresses' structures, written as fortressstructures.csv; its
+//     siegefortressbattlerank.txt, written as fortressranks.csv.
 //
 // Nothing else is read; the region, start-position, group and trigger tables
 // exist only in the server's database.
@@ -86,6 +87,14 @@ func exportGameWorlds(out string, paths []string) error {
 				return fmt.Errorf("reading %s: %w", p, err)
 			}
 			appendFortressStructures(dumps, rows)
+			continue
+		}
+		if strings.EqualFold(base, "siegefortressbattlerank.txt") {
+			rows, err := readTable(p)
+			if err != nil {
+				return fmt.Errorf("reading %s: %w", p, err)
+			}
+			appendFortressRanks(dumps, rows)
 			continue
 		}
 		if spec, ok := clientGameWorldFiles[strings.ToLower(base)]; ok {
@@ -178,6 +187,17 @@ func appendFortressStructures(dumps map[string]*reftable.Table, rows [][]string)
 		}
 		t.Append(col(r, 1), col(r, 2), col(r, 12), col(r, 59))
 	}
+}
+
+// appendFortressRanks files the battle ranks in service.
+func appendFortressRanks(dumps map[string]*reftable.Table, rows [][]string) {
+	t := reftable.New(gameworld.FortressRankColumns...)
+	for _, r := range rows {
+		if len(r) >= 5 && strings.TrimSpace(r[0]) == "1" {
+			t.Append(strings.TrimSpace(r[1]), strings.TrimSpace(r[3]), strings.TrimSpace(r[4]))
+		}
+	}
+	dumps[gameworld.TableFortressRanks] = t
 }
 
 // fmtFloat writes a float32's value exactly enough to read it back.

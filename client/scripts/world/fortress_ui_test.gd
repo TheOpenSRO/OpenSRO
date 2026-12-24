@@ -58,6 +58,7 @@ func _initialize() -> void:
 	ui.net = Net.new()
 	ui.net.answered.connect(ui.on_answer)
 	ui.net.period_changed.connect(ui.on_period)
+	ui.net.ranked.connect(ui.on_ranked)
 	ui.net.own = 3
 	ui.send = func(d: PackedByteArray) -> void: sent.append(d.hex_encode())
 
@@ -191,4 +192,8 @@ func _signing_up(ui, world, hud) -> void:
 	_check(world.log[-1].contains("0x2814"), "too late is said")
 	ui.net.handle_info(PackedByteArray([2]))
 	_check(world.log[-1].contains("just started"), "the war's start is said")
+	ui.net.handle_info(PackedByteArray([0x0e, 0, 2, 0, 0x41, 0x62, 6]))
+	_check(world.log[-1].contains("[Ab]") and world.log[-1].contains("COMMANDER"), "the last rank is said: %s" % world.log[-1])
+	var table := RegioninfoReader.parse("#TOWN\tX_Fortress\r\n69\t70\tALL\r\n#FIELD\tX\r\n10\t11\tALL\r\n".to_ascii_buffer())
+	_check(ui.is_ground(table, Vector2i(70, 69)) and not ui.is_ground(table, Vector2i(11, 10)) and not ui.is_ground(null, Vector2i(70, 69)), "a fortress's ground")
 	_done = true

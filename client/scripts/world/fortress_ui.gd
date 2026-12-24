@@ -54,11 +54,13 @@ func setup(w: Node) -> void:
 	net = NetClient.fortress
 	net.answered.connect(on_answer)
 	net.period_changed.connect(on_period)
+	net.ranked.connect(on_ranked)
 
 func _exit_tree() -> void:
 	if net != null and net.answered.is_connected(on_answer):
 		net.answered.disconnect(on_answer)
 		net.period_changed.disconnect(on_period)
+		net.ranked.disconnect(on_ranked)
 	world = null
 
 ## The manager's lines (READ c:0x6fe030 item 0x33): tax, hiring (red for the
@@ -186,6 +188,29 @@ func on_period(kind: int) -> void:
 			t = _line("UIIT_MSG_FORT_WAR_END", "The fortress war has just ended.")
 	if t != "":
 		world.call("_show_banner", "gm_notice", t)
+
+## The ranks' names, which are their buffs' (siegefortressbattlerank.txt names the
+## skill).
+static var RANKS := ["SN_SKILL_ASSAULTING_SOILDER", "SN_SKILL_ELITE_ASSAULTING_SOILDER", "SN_SKILL_CENTURION",
+	"SN_SKILL_ASSAULTING_LEADER", "SN_SKILL_ELITE_IMPERIAL_GUARD", "SN_SKILL_COMBAT_COMMANDER"]
+
+func on_ranked(who: String, rank: int) -> void:
+	if rank < 1 or rank > RANKS.size():
+		return
+	var key := String(RANKS[rank - 1])
+	_line("UIIT_MSG_FORT_BATTLERANK_GRANT", "[%s] acquired position [%s].",
+		[who if who != "" else NetClient.current_character_name, _text(key, key)])
+
+## Whether a region is a fortress's ground: the region table gives each one of
+## its own, a town and a field part, by the name <city>_Fortress (MEASURED: the
+## same regions the server's fortress worlds have).
+static func is_ground(table: RegioninfoReader.ParsedTable, region: Vector2i) -> bool:
+	if table == null:
+		return false
+	for i in table.zone_indices_for(region.x, region.y):
+		if table.zones[i].name_bytes.get_string_from_ascii().ends_with("_Fortress"):
+			return true
+	return false
 
 func _open_business(v: Dictionary) -> void:
 	if business_window != null and is_instance_valid(business_window):

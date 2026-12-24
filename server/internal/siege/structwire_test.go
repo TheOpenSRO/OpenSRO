@@ -25,3 +25,12 @@ func TestAppendStruct1058(t *testing.T) {
 		}
 	}
 }
+
+func TestRankNews1058(t *testing.T) {
+	if got := EncodeRank(3); string(got) != "\x0e\x01\x03" {
+		t.Errorf("% x", got)
+	}
+	if got := EncodeTopRank("Ab", 6); string(got) != "\x0e\x00\x02\x00Ab\x06" {
+		t.Errorf("% x", got)
+	}
+}

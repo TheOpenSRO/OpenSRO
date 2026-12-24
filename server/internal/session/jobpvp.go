@@ -164,7 +164,7 @@ func playerAttackCode(ctx context.Context, d combatDeps, attacker world.Entity, 
 	// Round 1040: in the battle arena the teams alone decide; round 1041: and
 	// in Capture the Flag.
 	if !own {
-		if code, in := eventAttack(attacker.CharacterID, t.owner.CharacterID); in {
+		if code, in := groundAttack(ctx, d, attacker, t.owner); in { // round 1058: and at a fortress's war the guilds
 			return code
 		}
 	}
@@ -208,6 +208,10 @@ func pvpRefusalText(code uint16) string {
 		return "UIIT_SKILL_USE_FAIL_PATH_INTERRUPTED"
 	case untouchableCode:
 		return untouchableRefusal
+	case errFortressGuild:
+		return "UIIT_MSG_FORT_BATTLE_ERR_CANT_ATTACK_GUILD"
+	case errFortressAlly:
+		return "UIIT_MSG_FORT_BATTLE_ERR_CANT_ATTACK_ALLYGUILD"
 	case jobs.SilentRefusal:
 		return ""
 	}
@@ -468,7 +472,7 @@ func pvpApplyBy(ctx context.Context, d combatDeps, attacker world.Entity, strike
 	// Round 897 (pk.go): the relation maps and the assaulter state; a COS's
 	// blow counts against its owner.
 	// Round 1040: an arena blow is no murder.
-	if eventMatchOf(t.owner.CharacterID) == nil {
+	if eventMatchOf(t.owner.CharacterID) == nil && !fortressDeath(d.hub, t.owner.CharacterID) {
 		pkBlow(ctx, d.hub, attacker, t.owner)
 	}
 	drained := t.cos == nil && len(hits) > 0 && defendPlayer(ctx, d, attacker, striker, t, hits)
@@ -538,21 +542,23 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 	} else {
 		var cape, job, war, pk, flagged bool
 		match := eventMatchOf(t.char)
+		// Round 1058: a death in a fortress's war is that before all else.
+		fort := match == nil && fortressDeath(d.hub, t.char)
 		hp, dropped, err := applyBlow(ctx, d.chars, d.hub, t.char, out.total, func(c *character.Character) error {
 			sd := strikeDeps{chars: d.chars, eq: d.eq, items: d.items, mp: d.mp, hub: d.hub, potions: d.potions}
 			// ResolveDeathCause's order (s:0x4e6590): cape enemies (2,
 			// s:0x4eb320(1), no party test; round 897), a job death (1), a
 			// war death (5, round 844), else a PK death (3).
 			// Round 1040: a death in the arena costs nothing, as a cape's.
-			cape = match != nil || pvp.CapeEnemies(capeOf(attacker.CharacterID), capeOf(t.char))
+			cape = match != nil || !fort && pvp.CapeEnemies(capeOf(attacker.CharacterID), capeOf(t.char))
 			killerSuit := jobStateNow(ctx, attacker.CharacterID) != jobs.StateNone
-			job = !cape && jobs.JobDeathByPlayer(killerSuit, jobStateNow(ctx, attacker.CharacterID), jobStateNow(ctx, t.char))
-			war = !cape && !job && guildsHostile(ctx, attacker.CharacterID, t.char)
-			pk = !cape && !job && !war
+			job = !cape && !fort && jobs.JobDeathByPlayer(killerSuit, jobStateNow(ctx, attacker.CharacterID), jobStateNow(ctx, t.char))
+			war = !cape && !job && !fort && guildsHostile(ctx, attacker.CharacterID, t.char)
+			pk = !cape && !job && !war && !fort
 			// A murderer victim (OnDeath's flag, read before the death's
 			// tail lowers the penalty).
 			flagged = pk && pkCountersOf(t.char).Penalty >= 1
-			cause := deathCause{job: job, killerLevel: attacker.Level, byPlayer: true, war: war, cape: cape}
+			cause := deathCause{job: job, killerLevel: attacker.Level, byPlayer: true, war: war, cape: cape, fortress: fort}
 			standOnHit(d.hub, t.char, out.total)
 			res, err := finishKill(ctx, sd, c, cause, monsterStrikeOutcome{damage: out.total})
 			out.died, out.hp, out.expLost = res.died, res.hp, res.deathExpLost
@@ -587,6 +593,9 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 			if war {
 				guildWarKill(ctx, attacker, t.owner, t.owner.Level, false)
 			}
+			if fort {
+				fortressKill(ctx, d, attacker)
+			}
 			if pk {
 				pkKillCredit(ctx, d, attacker, t.owner, flagged)
 			}
@@ -598,7 +607,7 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 				kind = PvPKillFreePvP
 			case job:
 				kind = PvPKillJob
-			case war:
+			case war, fort:
 				kind = PvPKillWar
 			}
 			victim := t.owner
@@ -970,6 +979,9 @@ type deathCause struct {
 	// cape is cause 2 (round 897): killed by a cape enemy, which costs
 	// nothing (the dispatcher s:0x4e6ec0 runs no penalty for it).
 	cape bool
+	// fortress is cause 6 (round 1058, s:0x4e6d60): a death on a fortress's
+	// ground during its war.
+	fortress bool
 }
 
 // jobDeathPenalty is the cause-1 handler (s:0x4e6820): the job exp falls by

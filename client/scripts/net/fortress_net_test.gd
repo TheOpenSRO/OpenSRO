@@ -45,6 +45,12 @@ func _initialize() -> void:
 	f.struct_state.connect(func(uid: int, state: int) -> void: broke.append([uid, state]))
 	_check(f.handle_info("0b01000000 0200807d 05000000 0100".replace(" ", "").hex_decode()) and broke == [[0x7d800002, 1]], "a gate broke")
 	_check(not f.handle_info("0b010000000200807d05000000".hex_decode()) and broke.size() == 1, "a short one changes nothing")
+	var ranks := []
+	f.ranked.connect(func(who: String, rank: int) -> void: ranks.append([who, rank]))
+	_check(f.handle_info("0e0103".hex_decode()) and f.handle_info("0e000200416206".hex_decode()) and not f.handle_info("0e00020041".hex_decode())
+		and ranks == [["", 3], ["Ab", 6]], "the ranks: %s" % [ranks])
+	for c in [[false, "A", "B", false, 0], [true, "", "B", false, 0], [true, "A", "", false, 0], [true, "A", "A", false, 1], [true, "A", "B", true, 1], [true, "A", "B", false, 2]]:
+		_check(Net.relation(c[0], c[1], c[2], c[3]) == c[4], "friend or foe: %s" % [c])
 	var kinds := []
 	f.period_changed.connect(func(k: int) -> void: kinds.append(k))
 	f.periods = 4
