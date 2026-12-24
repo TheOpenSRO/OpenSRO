@@ -1,0 +1,227 @@
+package siege
+
+import "slices"
+
+// Round 1058: a fortress's battle, its rules alone (docs/protocol/siege.md,
+// "The battle"). One goroutine at a time uses a Battle.
+
+// StructKind is a structure's TypeID4 (type 1,2,5).
+type StructKind uint8
+
+const (
+	Heart        StructKind = 1
+	GuardTower   StructKind = 2
+	Gate         StructKind = 3
+	Position     StructKind = 4 // a defensive position
+	Headquarters StructKind = 5
+	Barricade    StructKind = 6
+)
+
+// StateBroken is a structure's state bit at 0 health.
+const StateBroken uint16 = 1
+
+// Struct is one structure of a fortress. ID is its event zone's.
+type Struct struct {
+	ID        int
+	Kind      StructKind
+	Level     int // 1..4 of the codes that end in _01.._04
+	Guild     int64
+	HP, MaxHP int
+	State     uint16
+}
+
+// Broken reports a structure at 0 health.
+func (s *Struct) Broken() bool { return s.State&StateBroken != 0 }
+
+// Side is where a guild stands in a war.
+type Side uint8
+
+const (
+	Outsider Side = iota
+	Defender
+	Attacker
+)
+
+// Battle is one fortress's war. Holder is the guild that holds it now: the
+// owner until the heart first breaks, then the guild that took it. The owner
+// changes only at the end.
+type Battle struct {
+	Fortress      int64
+	Owner, Holder int64
+	Structs       []*Struct
+	// MaxHP is a kind's health at an upgrade level.
+	MaxHP func(StructKind, int) int
+	// Allied reports two guilds of one union.
+	Allied func(a, b int64) bool
+
+	signed []int64 // the guilds that signed up to attack
+	heart  []guildDamage
+	kills  map[int64]int
+}
+
+type guildDamage struct {
+	guild int64
+	sum   int64
+}
+
+// NewBattle starts a war over a fortress with its sign-ups.
+func NewBattle(f Fortress, structs []*Struct, requests []Request, maxHP func(StructKind, int) int, allied func(a, b int64) bool) *Battle {
+	b := &Battle{Fortress: f.ID, Owner: f.GuildID, Holder: f.GuildID, Structs: structs, MaxHP: maxHP, Allied: allied, kills: map[int64]int{}}
+	for _, r := range requests {
+		if r.Fortress == f.ID && !r.AsUnion {
+			b.signed = append(b.signed, r.GuildID)
+		}
+	}
+	return b
+}
+
+func (b *Battle) friends(x, y int64) bool {
+	return x != 0 && y != 0 && (x == y || b.Allied != nil && b.Allied(x, y))
+}
+
+// SideOf is where a guild stands (READ s:0x61ee70, s:0x61d300): the holder
+// and its union defend; the guilds that signed up, their unions and an owner
+// that lost its fortress attack; the rest have no business in there.
+func (b *Battle) SideOf(guild int64) Side {
+	switch {
+	case guild == 0:
+		return Outsider
+	case b.friends(guild, b.Holder):
+		return Defender
+	case guild == b.Owner:
+		return Attacker
+	}
+	for _, g := range b.signed {
+		if b.friends(guild, g) {
+			return Attacker
+		}
+	}
+	return Outsider
+}
+
+// Blow is what a hit on a structure did.
+type Blow struct {
+	Refusal int // an Err code, 0 for a hit
+	Damage  int
+	Broke   bool
+	// Taken is the guild that has the fortress now, 0 for none.
+	Taken int64
+}
+
+// Hit is a guild member's blow (READ s:0x52c500, s:0x52d920): a structure of
+// the own guild or union cannot be hit, and only the weapon's plain attack
+// harms one. basic says it was that; another skill hits for nothing.
+func (b *Battle) Hit(s *Struct, guild int64, damage int, basic bool) Blow {
+	if b.friends(guild, s.Guild) {
+		return Blow{Refusal: ErrCannotAttackAlly}
+	}
+	if !basic || damage <= 0 || s.Broken() {
+		return Blow{}
+	}
+	out := Blow{Damage: min(damage, s.HP)}
+	s.HP -= out.Damage
+	if s.Kind == Heart && guild != 0 {
+		b.hurtHeart(guild, int64(out.Damage))
+	}
+	if s.HP > 0 {
+		return out
+	}
+	out.Broke = true
+	s.State |= StateBroken
+	if s.Kind == Heart {
+		if out.Taken = b.taker(); out.Taken != 0 {
+			b.capture(out.Taken)
+		}
+	}
+	return out
+}
+
+func (b *Battle) hurtHeart(guild, damage int64) {
+	for i := range b.heart {
+		if b.heart[i].guild == guild {
+			b.heart[i].sum += damage
+			return
+		}
+	}
+	b.heart = append(b.heart, guildDamage{guild, damage})
+}
+
+// taker is the guild that hurt the heart most, the first of equals; not the
+// one that broke it (READ s:0x62a5b0).
+func (b *Battle) taker() int64 {
+	var best guildDamage
+	for _, g := range b.heart {
+		if g.sum > best.sum {
+			best = g
+		}
+	}
+	return best.guild
+}
+
+// capture gives the fortress to guild and the war goes on: barricades go,
+// headquarters are nobody's again, and the heart, towers, gates and positions
+// stand whole under the new holder, an upgrade level lower (READ, the
+// original's procedure for it).
+func (b *Battle) capture(guild int64) {
+	b.Holder = guild
+	b.clearField()
+	for _, s := range b.Structs {
+		if s.Kind <= Position {
+			b.restore(s, guild, max(1, s.Level-1))
+		}
+	}
+}
+
+func (b *Battle) clearField() {
+	b.heart = nil
+	b.Structs = slices.DeleteFunc(b.Structs, func(s *Struct) bool { return s.Kind == Barricade })
+	for _, s := range b.Structs {
+		if s.Kind == Headquarters {
+			s.Guild, s.HP, s.State = 0, 0, 0
+		}
+	}
+}
+
+func (b *Battle) restore(s *Struct, guild int64, level int) {
+	s.Guild, s.Level, s.State = guild, level, 0
+	s.MaxHP = b.MaxHP(s.Kind, level)
+	s.HP = s.MaxHP
+}
+
+// Finish ends the war and is the guild that owns the fortress from now on. A
+// new owner starts at the lowest upgrade level; an owner that kept its
+// fortress keeps its structures as the war left them.
+func (b *Battle) Finish() (owner int64, changed bool) {
+	b.clearField()
+	changed = b.Holder != 0 && b.Holder != b.Owner
+	if changed {
+		b.Owner = b.Holder
+		for _, s := range b.Structs {
+			if s.Kind <= Position {
+				b.restore(s, b.Owner, 1)
+			}
+		}
+	}
+	b.signed, b.kills = nil, map[int64]int{}
+	return b.Owner, changed
+}
+
+// Rank is a battle rank: the kills it takes and the skill it puts on.
+type Rank struct {
+	Kills int
+	Skill int64
+}
+
+// Kill counts a character's kill. rank is its rank now, 0 for none; up says
+// this kill earned it (READ s:0x61f580).
+func (b *Battle) Kill(character int64, ranks []Rank) (rank int, up bool) {
+	b.kills[character]++
+	n := b.kills[character]
+	for _, r := range ranks {
+		if n >= r.Kills {
+			rank++
+			up = n == r.Kills
+		}
+	}
+	return rank, up
+}
