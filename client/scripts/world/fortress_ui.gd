@@ -33,6 +33,7 @@ var send: Callable
 var tax_window: FortressTaxWindow
 var notice_window: FortressNoticeWindow
 var lines: PackedStringArray = []
+var _question: PartyMatchConfirm
 var _npc := 0
 var _id := 0
 
@@ -156,6 +157,9 @@ func _open_tax(v: Dictionary) -> void:
 		b.resize(8)
 		b.encode_u64(0, gold)
 		_send(FortressNet.CMD_TAX_COLLECT, b))
+	w.visibility_changed.connect(func() -> void:
+		if not w.visible:
+			_drop_question())
 	_show(w)
 	w.centre_on(_hud().get_viewport_rect().size)
 	tax_window = w
@@ -179,11 +183,20 @@ func _show(w: Control) -> void:
 func _hud() -> Control:
 	return world.get("_hud_panels") as Control
 
+## One question at a time, and none left behind by its window.
+func _drop_question() -> void:
+	if _question != null and is_instance_valid(_question):
+		_question.name = "FortressConfirmOld"
+		_question.queue_free()
+	_question = null
+
 func _ask(question: String, on_yes: Callable) -> void:
+	_drop_question()
 	var box := PartyMatchConfirm.new()
-	if not box.build(_hud().get("_builder"), question):
+	if not box.build_formatted(_hud().get("_builder"), question.replace("\n", "<br>")):
 		box.free()
 		return
+	_question = box
 	box.name = "FortressConfirm"
 	box.confirmed.connect(on_yes)
 	_show(box)

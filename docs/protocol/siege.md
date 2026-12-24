@@ -130,7 +130,7 @@ answered by `0xb05e` {u8 command, u8 1, ...} or {u8 command, u8 2, u16 code}.
 | 3 | who is hired | u8 hired |
 | 4 | u8 NPC to hire | u8 hired |
 | 0x19 | the notice | u32 fortress, str notice |
-| 0x1a | str notice | the news, kind 0x1a |
+| 0x1a | str notice | nothing more; the news, kind 0x1a, goes to everybody |
 
 **Who pays tax.** A reference row's column 55 names the fortress an NPC or a
 gate pays. A purchase, a sale and a gate's fee each carry the ratio; a repair
@@ -150,7 +150,17 @@ the world, for the town gates this client places itself.
 of one for everybody but the guild that hired it. The manager's is open to the
 holder and its union.
 
-OURS: tax may be changed and collected at any time until the schedule is built.
+**The manager's lines** (READ `c:0x6fe030`, item 0x33): tax, hiring, the war's
+business, the blessing, the notice, the GP history, the dungeon. The third,
+fourth and seventh are not offered yet. The hiring line is red for the union.
+
+**The tax window** (READ `c:0x763f00`, `resinfo\iftaxmanagement.txt`): what each
+fortress taxes comes from `siegefortress.txt`, seven bits: smith, armour,
+grocery, potion, gate, specialty, ferry. Jangan's and Hotan's tax the first six,
+the Bandit Fortress the last two. The slider runs from -20 to 20.
+
+OURS: tax may be changed and collected at any time until the schedule is built,
+and Collect takes all of it (the original's question for it was not found).
 
 ## The dungeon — `FUN_00630450` (create), `FUN_00630760` (enter)
 

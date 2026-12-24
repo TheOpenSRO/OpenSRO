@@ -19,7 +19,7 @@ const LAYOUT := "resinfo\\iftaxmanagement.txt"
 const SIZE := Vector2(358, 481)
 const P := "GDR_TAX_MANAGEMENT_"
 const TARGETS := ["SMITH", "ARMOR", "ETC", "POTION", "PORTAL", "SPECIAL", "WARP"]
-const CHECK_ON := "interface\\ifcommon\\com_checkbutton_on.ddj"
+const TRACK := "interface\\recovery\\re_selectbar.ddj"
 const RATE_MAX := 20
 const THUMB_AT := Vector2(20, 2)
 const NOT_TRAVEL := 58
@@ -54,15 +54,14 @@ func build_tax(builder: UiBuilder, title: String, fortress_name: String, taxed: 
 		var box := part("TAXLIST_SLOT_%s_CHECKBOX" % TARGETS[i])
 		if box == null:
 			continue
+		# The record's rect is 0 x 0: the art gives the size.
+		for art in [["Box", AutoPotionWindow.CHECK_OFF], ["Mark", AutoPotionWindow.CHECK_ON]]:
+			var pic := _picture(art[0], art[1])
+			if pic.texture != null:
+				pic.size = pic.texture.get_size()
+			box.add_child(pic)
+		(box.get_node("Mark") as Control).visible = taxed & (1 << i) != 0
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if box is BaseButton:
-			(box as BaseButton).toggle_mode = true
-			(box as BaseButton).set_pressed_no_signal(taxed & (1 << i) != 0)
-		if box is TextureButton and taxed & (1 << i) != 0:
-			var on := builder.load_texture(CHECK_ON)
-			if on != null:
-				(box as TextureButton).texture_normal = on
-				(box as TextureButton).texture_pressed = on
 	_say("TAXCHANGE_SLOT_PERCENT_STA", "%")
 	for mark in [["MIN", -20], ["SMIN", -10], ["CENTER", 0], ["SMAX", 10], ["MAX", 20]]:
 		_say("TAXCHANGE_SLOT_%s_STA" % mark[0], "%d%%" % mark[1])
@@ -123,6 +122,14 @@ func set_chosen(v: int) -> void:
 		if _thumb.has_meta(UiBuilder.AUTHORED_RECT_META):
 			_thumb.set_meta(UiBuilder.AUTHORED_RECT_META, Rect2(_thumb.position, _thumb.size))
 
+func _picture(part_name: String, art: String) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.name = part_name
+	pic.texture = _builder.load_texture(art)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pic
+
 func press_change() -> void:
 	if chosen == rate:
 		unchanged.emit()
@@ -136,6 +143,9 @@ func _build_slider() -> void:
 	_slider = part("TAXCHANGE_SLOT_SLIDERCTRL")
 	if _slider == null:
 		return
+	var track := _picture("Track", TRACK)
+	track.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_slider.add_child(track)
 	for d in [["Prev", AutoPotionWindow.SLIDER_PREV, Vector2.ZERO], ["Next", AutoPotionWindow.SLIDER_NEXT, Vector2(_slider.size.x - 22, 0)],
 			["Thumb", AutoPotionWindow.SLIDER_THUMB, THUMB_AT]]:
 		var def := UiLayoutParser.ControlDef.new()

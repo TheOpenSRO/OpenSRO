@@ -591,7 +591,7 @@ const TELEPORT_TARGET_STRID := "UIIT_CTL_TELEPORT_TARGET"
 ## there are only these two. The two other `push 4` calls in the function
 ## (0x4c6df7, 0x4c775c) go through slot 0x318 instead. The refdata-driven
 ## inserts register only ids 7, 8 and 9 (character_state.md, rounds 454-455).
-## The fortress smiths are kept although OpenSRO has no fortress, because
+## The fortress smiths are kept although their repair is not built, because
 ## this list is the id-4 set and not a list of the NPCs OpenSRO spawns.
 const REPAIR_PATTERNS := [
 	"NPC_CH_SMITH",

@@ -39,7 +39,10 @@ func build_notice(builder: UiBuilder, id: int, words: String, master: bool) -> b
 	_add_title_bar(builder.resolve_text("UIIT_PAG_GUILD_INTRODUCE"))
 	var tip := TwoDtBuilder.child(root, ID_TIP)
 	if tip != null:
-		_twodt.set_text(tip, builder.resolve_text("UIIT_STT_GUILD_INTRODUCE_TIP"))
+		# Record type 7, a text box: it wraps inside its 396 x 61.
+		var words_label := _twodt.set_text(tip, builder.resolve_text("UIIT_STT_GUILD_INTRODUCE_TIP"))
+		words_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var host := TwoDtBuilder.child(root, ID_EDIT)
 	if host == null:
 		return false

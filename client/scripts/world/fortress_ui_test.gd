@@ -66,7 +66,13 @@ func _initialize() -> void:
 	ui.net.handle_reply("000103000000050039300000000000 00".replace(" ", "").hex_decode())
 	var w = ui.tax_window
 	_check(w != null and w.shown("TAXCHANGE_SLOT_REGION_DATA_STA") == "5" and w.shown("TAXLEVY_SLOT_TEX_DATA_STA") == "12345", "the window shows the rate and the gold")
-	_check(w.part("TAXCHANGE_SLOT_SLIDERCTRL") != null and w.get("_thumb") != null, "the slider")
+	var bar: Control = w.part("TAXCHANGE_SLOT_SLIDERCTRL")
+	_check(bar != null and w.get("_thumb") != null and (bar.get_node("Track") as TextureRect).texture != null, "the slider on its track")
+	var marks := ""
+	for t in w.TARGETS:
+		var cb: Control = w.part("TAXLIST_SLOT_%s_CHECKBOX" % t)
+		marks += "1" if (cb.get_node("Mark") as Control).visible and (cb.get_node("Box") as Control).size.x > 8 else "0"
+	_check(marks == "1111110", "Hotan's fortress taxes six of the seven (got %s)" % marks)
 	sent.clear()
 	(w.part("TAXCHANGE_SLOT_MODIFY_BTN") as BaseButton).pressed.emit()
 	_check(sent.is_empty() and world.log.size() == 1, "an unchanged rate sends nothing and says so")
@@ -75,6 +81,19 @@ func _initialize() -> void:
 	(w.part("TAXCHANGE_SLOT_MODIFY_BTN") as BaseButton).pressed.emit()
 	var box = hud.get_node_or_null("FortressConfirm")
 	_check(box != null and sent.is_empty(), "a change asks first")
+	_check(box.sml.plain_lines().size() == 3, "three lines")
+	_check(box.sml.get_rect().end.y <= box._find_button(true).position.y, "the question ends above its buttons")
+	w.close()
+	_check(hud.get_node_or_null("FortressConfirm") == null, "the question goes with its window")
+	# Asked for again, the window is a new one.
+	ui.handle_service("fortress_tax")
+	ui.net.handle_reply("00010300000005003930000000000000".hex_decode())
+	_check(ui.tax_window != w, "a new window")
+	w = ui.tax_window
+	w.set_chosen(-20)
+	sent.clear()
+	(w.part("TAXCHANGE_SLOT_MODIFY_BTN") as BaseButton).pressed.emit()
+	box = hud.get_node_or_null("FortressConfirm")
 	box.confirmed.emit()
 	_check(sent == ["070000000103000000ecff"], "then sends (got %s)" % [sent])
 	ui.net.handle_reply("0101ecff".hex_decode())
@@ -91,7 +110,6 @@ func _initialize() -> void:
 	sent.clear()
 	ui.handle_service("fortress_hire:2")
 	_check(sent.is_empty(), "a hired smith cannot be hired")
-	hud.get_node("FortressConfirm").free()
 	ui.handle_service("fortress_hire:4")
 	box = hud.get_node_or_null("FortressConfirm")
 	_check(box != null, "hiring asks first")
@@ -101,6 +119,11 @@ func _initialize() -> void:
 
 	ui.net.handle_reply("19010300000002006869".hex_decode())
 	_check(ui.notice_window != null and ui.notice_window.edit.text == "hi", "the notice")
+	await process_frame
+	var tip: Control = ui.notice_window.TwoDtBuilder.child(ui.notice_window.root, 1214)
+	var tip_label: Label = tip.get_child(0)
+	tip_label.text = "a long guide text ".repeat(8)
+	_check(tip_label.get_line_count() > 1 and tip_label.size.x <= tip.size.x, "the guide text wraps inside its box")
 	_check(ui.notice_window.fitting("é".repeat(70)).to_utf8_buffer().size() == 120, "120 bytes at most")
 	sent.clear()
 	ui.notice_window.submitted.emit("yo")
