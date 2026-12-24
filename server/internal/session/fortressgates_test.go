@@ -1,0 +1,64 @@
+package session
+
+import (
+	"context"
+	"math"
+	"testing"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+)
+
+func TestFortressGates1058(t *testing.T) {
+	guilds := guild.NewMemStore()
+	old := guildPlateStore.Load()
+	SetGuildPlateStore(guilds)
+	t.Cleanup(func() {
+		SetGuildPlateStore(nil)
+		guildPlateStore.Store(old)
+		fortressStanding.Store(nil)
+	})
+	ours, err := guilds.Create(context.Background(), "Holders", 7, "Aria")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub := world.NewHub()
+	_, bucket, _, _, ok := placeRegion(25000, 960, 0, 960, false)
+	if !ok {
+		t.Fatal("region 25000 has no place")
+	}
+	at := func(x, z float64) (float64, float64) { return worldOfRegionLocal(bucket, 25000, x, z) }
+	// The gate stands across the region's X, near its edge: the line runs on
+	// into the next region.
+	gate := &fortressStruct{fortress: 1, zone: bucket, line: gateLine(bucket, gameworld.ZonePlace{Region: 25000, X: 1900, Z: 900}),
+		Struct: siege.Struct{Kind: siege.Gate, HP: 5, MaxHP: 5}}
+	f := &fortressField{hub: hub, structs: []*fortressStruct{gate}, battles: map[int64]*siege.Battle{}}
+	fortressStanding.Store(f)
+	cross := func(character int64, x float64) (float64, bool) {
+		x0, z0 := at(x, 850)
+		x1, z1 := at(x, 950)
+		sx, sz, blocked := doorStop(hub, world.Entity{CharacterID: character, Zone: bucket}, x0, z0, x1, z1)
+		if !blocked && (sx != x1 || sz != z1) {
+			t.Errorf("an open way ends at %.1f %.1f, want %.1f %.1f", sx, sz, x1, z1)
+		}
+		return math.Hypot(sx-x0, sz-z0), blocked
+	}
+	want := func(what string, character int64, x float64, stopped bool) {
+		t.Helper()
+		if way, blocked := cross(character, x); blocked != stopped || stopped && math.Abs(way-49.8) > 0.01 {
+			t.Errorf("%s: stopped %v after %.2f, want %v", what, blocked, way, stopped)
+		}
+	}
+	want("without a war", 8, 1900, false)
+	f.battles[1] = &siege.Battle{Fortress: 1, Holder: ours.ID}
+	want("a stranger", 8, 1900, true)
+	want("a stranger at the line's end over the edge", 8, 1975, true)
+	want("a stranger beside the gate", 8, 1815, false)
+	want("one of the holder's", 7, 1900, false)
+	f.battles[1].Holder = 0
+	want("nobody's fortress", 7, 1900, true)
+	gate.State = siege.StateBroken
+	want("a broken gate", 8, 1900, false)
+}

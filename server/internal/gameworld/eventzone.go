@@ -269,6 +269,19 @@ func (w *World) DoorStop(zone string, x0, z0, x1, z1 float64) (sx, sz float64, b
 	return x0 + dx*t, z0 + dz*t, true
 }
 
+// LineStop is where a move from (x0, z0) to (x1, z1) stops at the closed line
+// sg, doorNudge short of it; ok false when it does not cross it.
+func LineStop(sg [4]float64, x0, z0, x1, z1 float64) (x, z float64, ok bool) {
+	t, ok := segmentCross(x0, z0, x1, z1, sg)
+	if !ok {
+		return x1, z1, false
+	}
+	if l := math.Hypot(x1-x0, z1-z0); l > 0 {
+		t -= math.Min(t, doorNudge/l)
+	}
+	return x0 + (x1-x0)*t, z0 + (z1-z0)*t, true
+}
+
 // segmentCross is where (as a fraction of a-b) the segment a-b crosses sg,
 // ok false when it does not.
 func segmentCross(ax, az, bx, bz float64, sg [4]float64) (float64, bool) {

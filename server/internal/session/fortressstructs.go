@@ -33,6 +33,7 @@ type fortressStruct struct {
 	pos      world.Position
 	place    gameworld.ZonePlace
 	codeName string
+	line     [4]float64 // where a gate shuts the way
 }
 
 // single is its 0x3015 payload.
@@ -90,7 +91,7 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 				level = 0
 			}
 			s := &fortressStruct{fortress: d.ID, uid: fortressUIDBase + uint32(z.ID), refID: o.ID, codeName: o.Code,
-				zone: bucket, pos: pos, place: z.Place,
+				zone: bucket, pos: pos, place: z.Place, line: gateLine(bucket, z.Place),
 				Struct: siege.Struct{ID: z.ID, Kind: kind, Level: level, HP: o.MaxHP, MaxHP: o.MaxHP}}
 			f.structs = append(f.structs, s)
 			monsters.SpawnStructure(combat.Monster{ID: int64(s.uid), Name: o.Code, CodeName: o.Code, RefObjID: int64(o.ID),

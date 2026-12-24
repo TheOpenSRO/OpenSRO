@@ -322,6 +322,8 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 	if rec.kind == StructureSpawnNet.KIND_EVENT and model_path != "":
 		_set_door_footprint(holder, model_path, rec.angle)
 	if rec.siege != null:
+		if rec.kind == StructureSpawnNet.KIND_SIEGE + KIND_FORT_GATE:
+			holder.set_meta(META_GATE_LINE, gate_line(holder.position, rec.angle))
 		_make_target(rec, holder)
 	_attach_effects(holder)
 	print("StructureWorld: %s uid=%d built '%s' (%s, %s) in %d/%d at %.1f,%.1f,%.1f" % [
@@ -352,6 +354,52 @@ static func broken_model(model: String, archive: Pk2Reader) -> String:
 			if archive != null and ObjectLoader.find_file(archive, "res\\" + path) != null:
 				return path
 	return model
+
+## Round 1058: a fortress's closed gate stops whoever is not of its holder's
+## side while the war is on, as the server does (OURS, session/fortressgates.go:
+## the same line).
+const KIND_FORT_GATE := 3
+const GATE_HALF_WIDTH := 80.0
+const META_GATE_LINE := "gate_line"
+## The fortress a gate's codename belongs to.
+const FORTRESS_OF_CODE := {"_JA_": 1, "_HT_": 3, "_BJ_": 6}
+
+static func gate_line(at: Vector3, angle: int) -> PackedVector2Array:
+	var yaw := DoorBlock.door_yaw(angle)
+	var arm := Vector2(cos(yaw), sin(yaw)) * GATE_HALF_WIDTH
+	return PackedVector2Array([Vector2(at.x, at.z) - arm, Vector2(at.x, at.z) + arm])
+
+static func fortress_of_code(code: String) -> int:
+	for part in FORTRESS_OF_CODE:
+		if code.contains(part):
+			return int(FORTRESS_OF_CODE[part])
+	return 0
+
+## Whether a whole gate is shut for a player of `guild_id`: `row` is its
+## fortress's (FortressNet.rows), `allied` whether the holder is in the union.
+static func gate_shut(war: bool, state: int, row: Dictionary, guild_id: int, allied: bool) -> bool:
+	if not war or state != 0:
+		return false
+	var holder := int(row.get("guild_id", 0))
+	return holder == 0 or (guild_id != holder and not allied)
+
+func _shut_gates() -> void:
+	var war := (NetClient.fortress.periods & FortressNet.PERIOD_WAR) != 0
+	for uid in holders:
+		var h = holders[uid]
+		if h == null or not is_instance_valid(h) or not (h as Node).has_meta(META_GATE_LINE):
+			continue
+		var rec: StructureSpawnNet.Record = records.get(uid)
+		if rec == null or rec.siege == null:
+			continue
+		var row: Dictionary = {}
+		if war:
+			row = NetClient.fortress.rows.get(fortress_of_code(String((w._npc_codes as Dictionary).get(rec.ref_id, ""))), {})
+		var data = NetClient.guild_data
+		if gate_shut(war, rec.siege.state, row, data.guild_id if data.in_guild else 0, data.union.is_allied(String(row.get("guild", "")))):
+			(h as Node).set_meta(DoorBlock.META_SEGMENTS, (h as Node).get_meta(META_GATE_LINE))
+		elif (h as Node).has_meta(DoorBlock.META_SEGMENTS):
+			(h as Node).remove_meta(DoorBlock.META_SEGMENTS)
 
 const CHARACTERDATA := "server_dep\\silkroad\\textdata\\"
 const COL_NAME := 5
@@ -462,6 +510,7 @@ func _set_door_footprint(holder: Node3D, model_path: String, angle: int) -> void
 ## Where a step from `from` to `to` (world points) ends at a closed door in
 ## view (DoorBlock.stop); {} when it crosses none.
 func door_stop(from: Vector3, to: Vector3) -> Dictionary:
+	_shut_gates()
 	return DoorBlock.stop(holders, from, to)
 
 ## Round 871: the Forgotten World gate's model. MEASURED: the original draws

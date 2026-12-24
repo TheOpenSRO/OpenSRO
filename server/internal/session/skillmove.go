@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -154,17 +153,15 @@ func sprintLandingOnSurface(zone string, p world.Position) world.Position {
 // at a wall across it: the stop is then drawn back along the way until its
 // whole-unit point is on the walk's own side (OURS). Without a mesh there dest
 // is kept, and a caster off every floor stays where it is.
-func skillMoveStop(gw *gameworld.World, caster world.Entity, dest world.Position) world.Position {
+func skillMoveStop(hub *world.Hub, caster world.Entity, dest world.Position) world.Position {
 	from := caster.Pos
 	if y, ok := world.LegGround(caster); ok {
 		from.Y = y
 	}
 	limit := dest
 	doored := false
-	if gw != nil {
-		if x, z, blocked := gw.DoorStop(caster.Zone, from.X, from.Z, dest.X, dest.Z); blocked {
-			limit.X, limit.Z, doored = x, z, true
-		}
+	if x, z, blocked := doorStop(hub, caster, from.X, from.Z, dest.X, dest.Z); blocked {
+		limit.X, limit.Z, doored = x, z, true
 	}
 	walk, ok := navWalk(caster.Zone, from.X, from.Y, from.Z, limit.X, limit.Z)
 	if !ok && !walk.Blocked { // no mesh there; Blocked: off every floor of a dungeon
@@ -186,10 +183,8 @@ func skillMoveStop(gw *gameworld.World, caster world.Entity, dest world.Position
 		}
 		p := world.Position{X: at.X, Y: at.Y, Z: at.Z}
 		whole, _, _, _, _ := truncatedLanding(caster.Zone, p)
-		if gw != nil {
-			if _, _, blocked := gw.DoorStop(caster.Zone, from.X, from.Z, whole.X, whole.Z); blocked {
-				continue
-			}
+		if _, _, blocked := doorStop(hub, caster, from.X, from.Z, whole.X, whole.Z); blocked {
+			continue
 		}
 		if w, ok := navWalk(caster.Zone, p.X, p.Y, p.Z, whole.X, whole.Z); ok && w.Checked && !w.Blocked {
 			return p

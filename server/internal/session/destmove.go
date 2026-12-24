@@ -437,16 +437,15 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		// closed trigger door of the layer ends at the door's outline, as at
 		// a wall (gameworld.DoorStop; the door model's own navigation mesh
 		// where the export has it, a 40-unit disc at its point otherwise).
-		if gw := instanceOf(hub); gw != nil {
-			if sx, sz, blocked := gw.DoorStop(e.Zone, e.Pos.X, e.Pos.Z, order.Dest.X, order.Dest.Z); blocked {
-				order.Dest = world.Position{X: sx, Y: e.Pos.Y, Z: sz}
-				if wy, ok := navGround(e.Zone, world.Position{X: e.Pos.X, Y: fromY, Z: e.Pos.Z}, sx, sz); ok {
-					order.Dest.Y = wy
-				}
-				order.Wall = true
-				if m := ctfMatchOf(e.CharacterID); m != nil { // round 1041
-					m.lockedDoor(e.CharacterID)
-				}
+		// Round 1058: or at a fortress's gate.
+		if sx, sz, blocked := doorStop(hub, e, e.Pos.X, e.Pos.Z, order.Dest.X, order.Dest.Z); blocked {
+			order.Dest = world.Position{X: sx, Y: e.Pos.Y, Z: sz}
+			if wy, ok := navGround(e.Zone, world.Position{X: e.Pos.X, Y: fromY, Z: e.Pos.Z}, sx, sz); ok {
+				order.Dest.Y = wy
+			}
+			order.Wall = true
+			if m := ctfMatchOf(e.CharacterID); m != nil { // round 1041
+				m.lockedDoor(e.CharacterID)
 			}
 		}
 		traceMove("move: leg", "character_id", e.CharacterID, "from_x", e.Pos.X, "from_y", fromY, "from_z", e.Pos.Z,

@@ -38,6 +38,11 @@ func _run() -> void:
 		parent.add_child(mi)
 	_check(sw.model_box(root) == AABB(Vector3(-1, -2, -1), Vector3(12, 4, 2)), "the box round all its meshes: %s" % str(sw.model_box(root)))
 	root.free()
+	var line: PackedVector2Array = sw.gate_line(Vector3(100, 0, 200), 49152) # a quarter turn on: yaw 0
+	_check(line[0].is_equal_approx(Vector2(20, 200)) and line[1].is_equal_approx(Vector2(180, 200)), "the gate's line: %s" % str(line))
+	_check(sw.fortress_of_code("STRUCTURE_BIG_GATE_HT_01") == 3 and sw.fortress_of_code("X") == 0, "the gate's fortress")
+	for c in [[false, 0, 5, 9, false, false], [true, 0, 5, 9, false, true], [true, 0, 5, 5, false, false], [true, 0, 5, 9, true, false], [true, 1, 5, 9, false, false], [true, 0, 0, 0, false, true]]:
+		_check(sw.gate_shut(c[0], c[1], {"guild_id": c[2]}, c[3], c[4]) == c[5], "shut or not: %s" % str(c))
 	_done = true
 
 func _initialize() -> void:

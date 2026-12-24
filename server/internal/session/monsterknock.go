@@ -294,10 +294,8 @@ func landPlayerKnock(hub *world.Hub, e world.Entity, from world.Position, kind u
 	if w, ok := navWalk(e.Zone, e.Pos.X, dest.Y, e.Pos.Z, dest.X, dest.Z); ok && w.Blocked {
 		dest = world.Position{X: w.X, Y: w.Y, Z: w.Z}
 	}
-	if gw := instanceOf(hub); gw != nil {
-		if x, z, blocked := gw.DoorStop(e.Zone, e.Pos.X, e.Pos.Z, dest.X, dest.Z); blocked {
-			dest.X, dest.Z = x, z
-		}
+	if x, z, blocked := doorStop(hub, e, e.Pos.X, e.Pos.Z, dest.X, dest.Z); blocked {
+		dest.X, dest.Z = x, z
 	}
 	if y, ok := navGround(e.Zone, e.Pos, dest.X, dest.Z); ok {
 		dest.Y = y
