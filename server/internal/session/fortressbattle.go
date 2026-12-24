@@ -123,12 +123,11 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 		return
 	}
 	o.total = blow.Damage
-	o.updated, _, o.ok, o.killHits = f.monsters.ApplyDamageFrom(o.before.ID, c.casterID, blow.Damage)
+	o.updated, _, o.ok, o.watchers, o.killHits = damageMonsterWatched(f.hub, f.monsters, o.before.ID, c.casterID, blow.Damage)
 	if blow.Taken != 0 {
 		f.mirror(s.fortress)
 	}
 	f.mu.Unlock()
-	o.watchers = monsterWatchers(f.hub, f.monsters, o.updated)
 	if !blow.Broke {
 		return
 	}
