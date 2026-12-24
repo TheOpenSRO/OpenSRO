@@ -9007,6 +9007,7 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 	# clip of one frame, OPENSRO_NO_IDLE_ANIM) has nothing to resume after a
 	# hit either -- and MonsterMotion.swap_loop must tell the two apart.
 	_animated.append([skeleton, anim, frames, 0.0, false, _idle_anim_time + maxf(lead_in, 0.0), null if hold else resume, hold])
+	_held_for_clip(skeleton, anim)
 	if lead_in > 0.0 and outgoing != null:
 		# The fade-in: what the body was playing goes on and gives way to the
 		# new clip's first frame, linearly over the lead-in (the mix of a
@@ -9236,6 +9237,7 @@ func _tick_idle_animations(delta: float) -> void:
 				handed_back = true
 				resume[5] = _idle_anim_time
 				alive.append(resume)
+				_held_for_clip(skeleton, resume[1])
 				# Round 808: the one-shot holds its last frame and fades into
 				# the loop over 200 ms (CRTAniOneShot, READ; ClipMixer).
 				var back := ClipMixer.Fade.new()
@@ -13852,6 +13854,29 @@ func _look_group(look: CharacterLook, body: String) -> String:
 			return group
 	return _weapon_group_for(look.worn, body)
 
+## The animation group for one action of a dressed body (READ, c:0xa5faf0):
+## the spirit stance's group (a devil's spirit's avatar_nasrun1..3) plays the
+## action when that group itself has a clip for its type; otherwise the
+## equipped weapon's group, and `default` when there is none. The spirit
+## group carries more than its loops (types 40 ready, 61 second idle, 91 wait
+## and 191 shot among them), so the test is the group's own table, not a
+## fixed list. With the spirit group for all actions an attack found no clip
+## there and fell back to `default` -- the unarmed punch (round 1050, the
+## devil bug). The weapon group rides on the skeleton's own meta (build's
+## weapon_group).
+func _action_group(group: String, skel: Node, action_type: int) -> String:
+	if not group.begins_with("avatar_nasrun"):
+		return group
+	if skel != null and is_instance_valid(skel):
+		var assets := _body_assets_or_default(String(skel.get_meta("body", "")))
+		var parsed: BsrReader.ParsedObject = assets.get("parsed") if not assets.is_empty() else null
+		if parsed != null and parsed.animation_group_for(action_type, group) == group:
+			return group
+		var wg := String(skel.get_meta("weapon_group", "default"))
+		if wg != "":
+			return wg
+	return "default"
+
 func _weapon_group_for(equipped: Dictionary, body: String = "") -> String:
 	var weapon_id: int = int(equipped.get(EquipmentNet.SLOT_WEAPON, 0))
 	if weapon_id == 0:
@@ -14430,7 +14455,7 @@ func _refresh_other_loop(character_id: int) -> void:
 	if gait.is_empty() or not is_instance_valid(gait.get("skeleton")) or bool(gait.get("sitting", false)):
 		return
 	var action := _other_loop_action(character_id)
-	var anim := _body_animation_for(gait["body"], action, gait["group"])
+	var anim := _body_animation_for(gait["body"], action, _action_group(String(gait["group"]), gait.get("skeleton"), action))
 	var frames := _frame_count(anim)
 	if frames <= 1:
 		return
@@ -14445,6 +14470,8 @@ func _refresh_other_loop(character_id: int) -> void:
 		gait["at"] = [-1]
 		_other_hint_by_skel[(gait["skeleton"] as Object).get_instance_id()] = gait["at"]
 	_swap_other_loop(gait["skeleton"], anim, gait["at"], _loop_in_ms(action))
+	if not _skeleton_has_one_shot(gait["skeleton"]):
+		_held_for_clip(gait["skeleton"], anim)
 
 ## The loop another player's body plays standing or moving: the run (the
 ## walk for a walker, round 781), the stand, or the battle stance after a
@@ -14454,12 +14481,12 @@ func _other_loop_action(character_id: int) -> int:
 	var moving := bool(gait.get("moving", false))
 	# Round 894: knocked down, the lying loop (PlayerKnock).
 	if _knock.is_down(character_id) and gait.has("body") \
-			and _body_animation_for(gait["body"], PlayerKnock.ANI_DOWN_RM, gait["group"]) != null:
+			and _body_animation_for(gait["body"], PlayerKnock.ANI_DOWN_RM, _action_group(String(gait["group"]), gait.get("skeleton"), PlayerKnock.ANI_DOWN_RM)) != null:
 		return PlayerKnock.ANI_DOWN_RM
 	# Round 839: a stalling owner's vendor loop (state 0xF, type 80), when its
 	# body has one.
 	if not moving and _stall_world != null and gait.has("body") and _stall_world.stalling(character_id) \
-			and _body_animation_for(gait["body"], StallWorld.VENDOR_ACTION, gait["group"]) != null:
+			and _body_animation_for(gait["body"], StallWorld.VENDOR_ACTION, _action_group(String(gait["group"]), gait.get("skeleton"), StallWorld.VENDOR_ACTION)) != null:
 		return StallWorld.VENDOR_ACTION
 	if moving:
 		return BsrReader.AnimationEntry.TYPE_WALK if _other_walking.has(character_id) else BsrReader.AnimationEntry.TYPE_RUN
@@ -14560,6 +14587,7 @@ func _play_player_once(anim: BanReader.ParsedAnimation, fade_in_ms: float = Clip
 		print("PICKUP MOTION: self ms=%d t=%.3f -- another clip takes its place: state 10 ends" % [Time.get_ticks_msec(), _player_anim_time])
 	_player_one_shot = anim
 	_player_attack_clip = false
+	_held_for_clip(_player_skeleton, anim)
 	# Round 894: the clip's clock stands at its first frame while it fades in
 	# (ClipMixer, READ 0xc749a0), so its own time -- the sounds' keys, its
 	# end -- starts when the fade-in is over.
@@ -16495,11 +16523,11 @@ func _on_pvp_result(result: CombatNet.AttackResult) -> void:
 		if swing_type < 0:
 			swing_type = ATTACK_SEQUENCE[_attack_step % ATTACK_SEQUENCE.size()]
 			_attack_step += 1
-		var entry := _body_animation_entry(_player_body, swing_type, _player_weapon_group)
+		var entry := _body_animation_entry(_player_body, swing_type, _action_group(_player_weapon_group, _player_skeleton, swing_type))
 		if entry == null:
-			entry = _body_animation_entry(_player_body, BsrReader.AnimationEntry.TYPE_ATTACK, _player_weapon_group)
+			entry = _body_animation_entry(_player_body, BsrReader.AnimationEntry.TYPE_ATTACK, _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_ATTACK))
 		if entry != null:
-			var swing := _body_animation_for(_player_body, entry.action_type, _player_weapon_group)
+			var swing := _body_animation_for(_player_body, entry.action_type, _action_group(_player_weapon_group, _player_skeleton, entry.action_type))
 			if swing != null:
 				_play_player_attack(swing)
 			offsets = _hit_event_offsets(entry)
@@ -16639,10 +16667,11 @@ func _on_player_struck(d: Dictionary) -> void:
 		var gait: Dictionary = _other_gaits.get(striker, {})
 		if not gait.is_empty() and is_instance_valid(gait["skeleton"]):
 			var action := BsrReader.AnimationEntry.TYPE_ATTACK
-			var clip := _body_animation_for(gait["body"], action, gait["group"])
+			var agroup := _action_group(String(gait["group"]), gait.get("skeleton"), action)
+			var clip := _body_animation_for(gait["body"], action, agroup)
 			if clip != null:
 				_play_once(gait["skeleton"], clip)
-				var entry := _body_animation_entry(gait["body"], action, gait["group"])
+				var entry := _body_animation_entry(gait["body"], action, agroup)
 				if entry != null:
 					var hit_ms := entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT)
 					if hit_ms >= 0:
@@ -17276,9 +17305,10 @@ var _beside := 0
 var _deco_clock_ms := 0.0
 
 ## What a caster's body is for the decoration: {"body": the characterdata
-## code, "group": the weapon group a record without AniGroup falls back to,
-## "own": this player, "skel": the skeleton a clip plays on}. {} when the body
-## has no assembled skeleton (nothing to animate).
+## code, "group": the body's look group a record without AniGroup falls back
+## to (the spirit stance's when transformed -- _action_group resolves it per
+## action type), "own": this player, "skel": the skeleton a clip plays on}.
+## {} when the body has no assembled skeleton (nothing to animate).
 func _deco_body_of(caster: Node3D) -> Dictionary:
 	if caster == null or not is_instance_valid(caster):
 		return {}
@@ -17388,7 +17418,7 @@ func _start_deco(caster: Node3D, skill_id: int, target: Node3D, what: String, op
 	var info := func(t: int) -> Dictionary:
 		if monster_body != null:
 			return _deco_monster_clip_info(monster_body, group, t)
-		return _deco_clip_info(body_code, group, t) if body_code != "" else {}
+		return _deco_clip_info(body_code, _action_group(group, b.get("skel"), t), t) if body_code != "" else {}
 	var now := int(_deco_clock_ms)
 	var due := -1
 	if int(plan["wait"]) >= 0:
@@ -17552,7 +17582,12 @@ func _run_deco(e: Dictionary, actions: Array) -> void:
 				# The kept (AT_LOOP) effects of every phase stay until the
 				# decoration ends (READ, the effects lane: FUN_00a534d0).
 				for f in fx:
-					if is_instance_valid(f) and (f as EfpEffect).loop:
+					if not is_instance_valid(f):
+						continue
+					if f is BsrEffect:
+						if (f as BsrEffect).kept:
+							(e["loops"] as Array).append(f)
+					elif (f as EfpEffect).loop:
 						(e["loops"] as Array).append(f)
 				if dmg and not arrive.is_valid():
 					_deco_land_hit(e, h)
@@ -17609,13 +17644,14 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 		return
 	if body == "":
 		return
-	var anim := _body_animation_for(body, action_type, String(e["group"]))
+	var play_group := _action_group(String(e["group"]), e.get("skel"), action_type)
+	var anim := _body_animation_for(body, action_type, play_group)
 	if anim == null:
 		print("CAST ANIM: %s %s action type %d has no clip in the body for group '%s' -- nothing played" % [
-			e["code"], SkillAudio._phase_name(phase), action_type, e["group"]])
+			e["code"], SkillAudio._phase_name(phase), action_type, play_group])
 		return
 	print("CAST ANIM: %s %s action type %d, group %s (%s)%s" % [e["code"], SkillAudio._phase_name(phase),
-		action_type, e["group"], _body_animation_path(body, action_type, String(e["group"])), " looping" if loop else ""])
+		action_type, play_group, _body_animation_path(body, action_type, play_group), " looping" if loop else ""])
 	if bool(e["own"]):
 		_last_combat_time = _player_anim_time
 		var started := _play_player_attack(anim)
@@ -26466,7 +26502,7 @@ func _physics_step(delta: float) -> void:
 			# The walk (type 1) while this player walks (round 781).
 			action = BsrReader.AnimationEntry.TYPE_WALK if _walk_mode else BsrReader.AnimationEntry.TYPE_RUN
 		elif _stall_world != null and _stall_world.stalling(_own_id()) \
-				and _body_animation_for(_player_body, StallWorld.VENDOR_ACTION, _player_anim_group()) != null:
+				and _body_animation_for(_player_body, StallWorld.VENDOR_ACTION, _action_group(_player_anim_group(), _player_skeleton, StallWorld.VENDOR_ACTION)) != null:
 			# Round 839: this player's own stall, the vendor loop (type 80).
 			action = StallWorld.VENDOR_ACTION
 		elif _sit.sitting:
@@ -26480,7 +26516,7 @@ func _physics_step(delta: float) -> void:
 		# Round 795: a rider rides its "cart" group, standing or moving.
 		if _riders.has(_own_id()) and action != BsrReader.AnimationEntry.TYPE_RUN and action != BsrReader.AnimationEntry.TYPE_WALK:
 			action = BsrReader.AnimationEntry.TYPE_STAND
-		var anim := _body_animation_for(_player_body, action, _player_anim_group())
+		var anim := _body_animation_for(_player_body, action, _action_group(_player_anim_group(), _player_skeleton, action))
 		# An abnormal state's clip speed (round 785, StateLook).
 		_player_anim_time += delta * _player_clip_speed
 		# Round 808: the idle fidget (state 7), before the one-shot below.
@@ -26938,6 +26974,8 @@ func _mix_player(anim: BanReader.ParsedAnimation, action: int) -> void:
 		for l in _player_mixer.shots:
 			if (l as ClipMixer.Layer).clip == _player_one_shot:
 				(l as ClipMixer.Layer).hold = true
+	if _player_one_shot == null:
+		_held_for_clip(_player_skeleton, _mix_loop)
 
 ## QA (round 808): OPENSRO_QA_MIX_LOG=1 prints the player's mixer -- every
 ## clip's weight and time -- each tick two or more are mixed, and once a second.
@@ -26985,9 +27023,9 @@ func _step_player_fidget(moving: bool, action: int, dt_ms: float) -> void:
 		return
 	_fidget_ms = FIDGET_AGAIN_MS + float(_fidget_rng.randi() % FIDGET_SPREAD_MS)
 	var pick: int = FIDGET_TYPES[_fidget_rng.randi() % FIDGET_TYPES.size()]
-	var clip := _body_animation_for(_player_body, pick, _player_anim_group())
+	var clip := _body_animation_for(_player_body, pick, _action_group(_player_anim_group(), _player_skeleton, pick))
 	if clip == null and pick != 0x7a:
-		clip = _body_animation_for(_player_body, 0x7a, _player_anim_group())
+		clip = _body_animation_for(_player_body, 0x7a, _action_group(_player_anim_group(), _player_skeleton, 0x7a))
 	if clip == null:
 		return
 	if _play_player_once(clip, ClipMixer.FIDGET_MS, ClipMixer.STOP_MS) > 0.0:
@@ -36132,12 +36170,12 @@ func _on_pick_up_motion(motion: GroundItemsNet.PickUpMotion) -> void:
 		if _player_skeleton == null:
 			print("PICKUP MOTION: self ms=%d angle %d -- no body to animate" % [Time.get_ticks_msec(), motion.angle])
 			return
-		var clip := _body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_PICKUP, _player_weapon_group)
+		var clip := _body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_PICKUP, _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_PICKUP))
 		# Round 808: state 10 fades in and out over 200 (0xa59a00, READ).
 		var secs := _play_player_once(clip, ClipMixer.SHOT_IN_MS, ClipMixer.SHOT_OUT_MS)
 		_player_pickup_clip = clip if secs > 0.0 else null
 		print("PICKUP MOTION: self ms=%d t=%.3f angle %d heading %.3f -- clip %s, %.3f s" % [Time.get_ticks_msec(), _player_anim_time,
-			motion.angle, h, _body_animation_path(_player_body, BsrReader.AnimationEntry.TYPE_PICKUP, _player_weapon_group), secs])
+			motion.angle, h, _body_animation_path(_player_body, BsrReader.AnimationEntry.TYPE_PICKUP, _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_PICKUP)), secs])
 		return
 	var id := _other_by_uid(motion.object_id)
 	if id < 0 or not _other_bodies.has(id):
@@ -36153,10 +36191,11 @@ func _on_pick_up_motion(motion: GroundItemsNet.PickUpMotion) -> void:
 	if gait.is_empty() or not is_instance_valid(gait["skeleton"]):
 		print("PICKUP MOTION: player %d ms=%d angle %d -- no assembled body" % [id, Time.get_ticks_msec(), motion.angle])
 		return
-	var once := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_PICKUP, gait["group"])
+	var pgroup := _action_group(String(gait["group"]), gait.get("skeleton"), BsrReader.AnimationEntry.TYPE_PICKUP)
+	var once := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_PICKUP, pgroup)
 	var secs := _play_once(gait["skeleton"], once) if once != null else 0.0
 	print("PICKUP MOTION: player %d ms=%d angle %d heading %.3f -- clip %s, %.3f s" % [id, Time.get_ticks_msec(), motion.angle, h,
-		_body_animation_path(gait["body"], BsrReader.AnimationEntry.TYPE_PICKUP, gait["group"]), secs])
+		_body_animation_path(gait["body"], BsrReader.AnimationEntry.TYPE_PICKUP, pgroup), secs])
 
 ## A move while the pick-up clip plays: the run takes over at once (OURS --
 ## retail's state 10 leaves on its event 2 without stopping the clip,
@@ -36956,7 +36995,7 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	if animate and swing_type < 0:
 		swing_type = ATTACK_SEQUENCE[_attack_step % ATTACK_SEQUENCE.size()]
 		_attack_step += 1
-	var swing_group := String(early.get("group", _player_weapon_group))
+	var swing_group := String(early.get("group", _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_ATTACK)))
 	var swing_entry := _body_animation_entry(_player_body, swing_type, swing_group) if animate else null
 	if animate and swing_entry == null:
 		swing_entry = _body_animation_entry(_player_body, BsrReader.AnimationEntry.TYPE_ATTACK, swing_group)
@@ -37439,7 +37478,7 @@ func _play_player_struck() -> void:
 	# one-shot for the reaction, restarting only that clip on another hit
 	# (0xa59b10, 0xc554e0). The cast's own keys still drive its effects.
 	var hit_type := PlayerKnock.hit_clip(_own_knocked_down(), BsrReader.AnimationEntry.TYPE_HIT)
-	var hit := _body_animation_for(_player_body, hit_type, _player_weapon_group)
+	var hit := _body_animation_for(_player_body, hit_type, _action_group(_player_weapon_group, _player_skeleton, hit_type))
 	if hit == null or _player_one_shot_hold:
 		return
 	if hit_type == BsrReader.AnimationEntry.TYPE_HIT and _player_one_shot != null and _player_attack_clip:
@@ -37459,7 +37498,7 @@ func _swing_runs(until: int) -> bool:
 ## Plays the die clip once and holds its last frame (_player_one_shot_hold).
 ## A body with no such clip keeps whatever it plays.
 func _play_player_death_pose() -> void:
-	_hold_player_one_shot(_body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_DIE, _player_weapon_group))
+	_hold_player_one_shot(_body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_DIE, _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_DIE)))
 
 ## Plays `die` once and holds it -- only if it STARTED (round 550): a clip of
 ## one frame, or none, starts nothing (_play_player_once), and setting the
@@ -37880,7 +37919,8 @@ func _play_other_hit(character_id: int) -> void:
 	var gait: Dictionary = _other_gaits.get(character_id, {})
 	if gait.is_empty() or not is_instance_valid(gait["skeleton"]):
 		return
-	var hit := _body_animation_for(gait["body"], PlayerKnock.hit_clip(_knock.is_down(character_id), BsrReader.AnimationEntry.TYPE_HIT), gait["group"])
+	var htype := PlayerKnock.hit_clip(_knock.is_down(character_id), BsrReader.AnimationEntry.TYPE_HIT)
+	var hit := _body_animation_for(gait["body"], htype, _action_group(String(gait["group"]), gait.get("skeleton"), htype))
 	if hit != null:
 		_play_once(gait["skeleton"], hit)
 	_arm_other_stance(character_id)
@@ -37940,7 +37980,7 @@ func _lay_other(character_id: int, instant: bool, why: String) -> void:
 		print("World3D: player %d dead (%s) -- no body drawn yet" % [character_id, why])
 		return
 	var skel: Skeleton3D = gait["skeleton"]
-	var die := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_DIE, gait["group"])
+	var die := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_DIE, _action_group(String(gait["group"]), gait.get("skeleton"), BsrReader.AnimationEntry.TYPE_DIE))
 	if die == null:
 		print("World3D: player %d dead (%s) -- the body has no die clip" % [character_id, why])
 		return
@@ -39614,11 +39654,12 @@ func _on_emote_received(object_id: int, emote: int) -> void:
 	var own := _own_id()
 	var action_type := ActionCommands.emote_animation(emote)
 	if own >= 0 and object_id == own:
-		var anim := _body_animation_for(_player_body, action_type, _player_weapon_group)
+		var egroup := _action_group(_player_weapon_group, _player_skeleton, action_type)
+		var anim := _body_animation_for(_player_body, action_type, egroup)
 		# Round 808: state 13 fades in and out over 200 (0xa59bc0, READ).
 		var played := _play_player_once(anim, ClipMixer.SHOT_IN_MS, ClipMixer.SHOT_OUT_MS) if anim != null else 0.0
 		print("EMOTE: this player plays emote %d -- action type %d, %s (%.2f s)" % [emote, action_type,
-			_body_animation_path(_player_body, action_type, _player_weapon_group), played])
+			_body_animation_path(_player_body, action_type, egroup), played])
 		# Round 850: the weapon goes for the emote (HeldItems, READ 0xa59bc0).
 		_held_emote(own, emote, anim if played > 0.0 else null, played)
 		return
@@ -39629,7 +39670,7 @@ func _on_emote_received(object_id: int, emote: int) -> void:
 	var gait: Dictionary = _other_gaits.get(object_id, {})
 	if gait.is_empty() or not is_instance_valid(gait["skeleton"]):
 		return
-	var once := _body_animation_for(gait["body"], action_type, gait["group"])
+	var once := _body_animation_for(gait["body"], action_type, _action_group(String(gait["group"]), gait.get("skeleton"), action_type))
 	var t := _play_once(gait["skeleton"], once) if once != null else 0.0
 	print("EMOTE: player %d plays emote %d -- action type %d (%.2f s)" % [object_id, emote, action_type, t])
 	# Round 850: another player's emote is state 13 too (FUN_008a7950).
@@ -40788,22 +40829,23 @@ func _apply_player_motion(value: int) -> void:
 		_action_motion_shown(value)
 	match what:
 		"sit_down", "sit":
-			var loop := _body_animation_path(_player_body, BsrReader.AnimationEntry.TYPE_SITTING, _player_weapon_group)
+			var sgroup := _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_SITTING)
+			var loop := _body_animation_path(_player_body, BsrReader.AnimationEntry.TYPE_SITTING, sgroup)
 			if what == "sit_down":
-				var down := _body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_SIT_DOWN, _player_weapon_group)
+				var down := _body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_SIT_DOWN, _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_SIT_DOWN))
 				if _play_player_once(down) > 0.0:
 					_player_sit_clip = down
 				print("SIT: player sits -- clip %s (action type 13), then %s (type 14, loop)" % [
-					_body_animation_path(_player_body, BsrReader.AnimationEntry.TYPE_SIT_DOWN, _player_weapon_group), loop])
+					_body_animation_path(_player_body, BsrReader.AnimationEntry.TYPE_SIT_DOWN, _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_SIT_DOWN)), loop])
 			else:
 				print("SIT: player sits -- clip %s (type 14, loop)" % loop)
 		"stand_up", "stand":
 			if what == "stand_up":
-				var up := _body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_STAND_UP, _player_weapon_group)
+				var up := _body_animation_for(_player_body, BsrReader.AnimationEntry.TYPE_STAND_UP, _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_STAND_UP))
 				if _play_player_once(up) > 0.0:
 					_player_sit_clip = up
 				print("SIT: player stands -- clip %s (action type 15)" % _body_animation_path(
-					_player_body, BsrReader.AnimationEntry.TYPE_STAND_UP, _player_weapon_group))
+					_player_body, BsrReader.AnimationEntry.TYPE_STAND_UP, _action_group(_player_weapon_group, _player_skeleton, BsrReader.AnimationEntry.TYPE_STAND_UP)))
 		_:
 			print("SIT: motion value %d for the player is not one OpenSRO plays" % value)
 
@@ -40891,10 +40933,10 @@ func _seat_result_others(seated: Array) -> void:
 		if gait.is_empty() or not is_instance_valid(gait["skeleton"]):
 			continue
 		gait["sitting"] = true
-		var loop := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_SITTING, gait["group"])
+		var loop := _body_animation_for(gait["body"], BsrReader.AnimationEntry.TYPE_SITTING, _action_group(String(gait["group"]), gait.get("skeleton"), BsrReader.AnimationEntry.TYPE_SITTING))
 		_swap_other_loop(gait["skeleton"], loop)
 		print("SIT: player %d drawn seated on spawn -- loop %s (type 14)" % [int(id),
-			_body_animation_path(gait["body"], BsrReader.AnimationEntry.TYPE_SITTING, gait["group"])])
+			_body_animation_path(gait["body"], BsrReader.AnimationEntry.TYPE_SITTING, _action_group(String(gait["group"]), gait.get("skeleton"), BsrReader.AnimationEntry.TYPE_SITTING))])
 
 ## Another player's answer: the sitting loop under the sit-down clip, or the
 ## stand loop under the stand-up clip, from their own body's table.
@@ -40927,15 +40969,16 @@ func _apply_other_motion(character_id: int, value: int) -> void:
 				once_type = BsrReader.AnimationEntry.TYPE_STAND_UP
 		_:
 			return
-	var loop := _body_animation_for(gait["body"], loop_type, gait["group"])
+	var lgroup := _action_group(String(gait["group"]), gait.get("skeleton"), loop_type)
+	var loop := _body_animation_for(gait["body"], loop_type, lgroup)
 	_swap_other_loop(gait["skeleton"], loop, [], _loop_in_ms(loop_type))
 	if once_type != -1:
-		var once := _body_animation_for(gait["body"], once_type, gait["group"])
+		var once := _body_animation_for(gait["body"], once_type, _action_group(String(gait["group"]), gait.get("skeleton"), once_type))
 		if once != null:
 			_play_once(gait["skeleton"], once)
 	print("SIT: player %d %s -- loop %s (type %d)%s" % [character_id, "sits" if value == WorldNet.MOTION_SIT else "stands",
-		_body_animation_path(gait["body"], loop_type, gait["group"]), loop_type,
-		"" if once_type == -1 else ", once %s (type %d)" % [_body_animation_path(gait["body"], once_type, gait["group"]), once_type]])
+		_body_animation_path(gait["body"], loop_type, lgroup), loop_type,
+		"" if once_type == -1 else ", once %s (type %d)" % [_body_animation_path(gait["body"], once_type, _action_group(String(gait["group"]), gait.get("skeleton"), once_type)), once_type]])
 
 # --- A monster appearing (round 540) ------------------------------------------
 
@@ -44540,6 +44583,49 @@ func _held_emote(uid: int, emote: int, clip: BanReader.ParsedAnimation, seconds:
 ## How often another body's emote is looked for on its skeleton (frames).
 const HELD_SCAN_FRAMES := 6
 
+## The character id a body skeleton belongs to: this player's own, or another
+## player's gait -- -1 for a body that holds no items (a COS, a monster, an
+## NPC).
+func _uid_of_skeleton(skel: Node) -> int:
+	if skel == null or not is_instance_valid(skel):
+		return -1
+	if skel == _player_skeleton:
+		return _own_id()
+	for id in _other_gaits:
+		if (_other_gaits[id] as Dictionary).get("skeleton") == skel:
+			return int(id)
+	return -1
+
+## Round 1050 follow-up: the original's op 2 on every clip started (READ
+## 0xa5bcd0) -- the held weapon and shield are hidden when the body found the
+## clip in a devil's spirit's stance group (avatar_nasrun1..3) and shown when
+## it found it in any other group. A damage or pick-up clip (types 3, 9, 38)
+## leaves them alone. The clip carries the group it was found in as its
+## BsrReader.CLIP_META tag.
+func _held_for_clip(skel: Node, clip) -> void:
+	if skel == null or not is_instance_valid(skel) or clip == null:
+		return
+	if not (clip is Object) or not (clip as Object).has_meta(BsrReader.CLIP_META):
+		return
+	var tag = (clip as Object).get_meta(BsrReader.CLIP_META)
+	if not (tag is Array) or (tag as Array).size() < 2:
+		return
+	var action_type := int(tag[0])
+	if action_type == BsrReader.AnimationEntry.TYPE_HIT or action_type == BsrReader.AnimationEntry.TYPE_HIT_HARD \
+			or action_type == BsrReader.AnimationEntry.TYPE_PICKUP:
+		return
+	var uid := _uid_of_skeleton(skel)
+	if uid < 0:
+		return
+	_held_set(uid, HeldItems.REASON_SPIRIT, HeldItems.group_hides_held(String(tag[1])))
+
+## Whether a one-shot clip is running on `skel` (an entry that is no loop).
+func _skeleton_has_one_shot(skel: Node) -> bool:
+	for entry in _animated:
+		if entry[0] == skel and not bool(entry[4]):
+			return true
+	return false
+
 ## Whether `skel` still plays `clip` as its one-shot (its _animated entry).
 func _held_clip_on(skel: Skeleton3D, clip) -> bool:
 	if skel == null or not is_instance_valid(skel) or clip == null:
@@ -46195,7 +46281,7 @@ func _own_knocked_down() -> bool:
 
 ## Whether this player's loop is the lying one: down, with a body that has it.
 func _own_down_loop() -> bool:
-	return _own_knocked_down() and _body_animation_for(_player_body, PlayerKnock.ANI_DOWN_RM, _player_anim_group()) != null
+	return _own_knocked_down() and _body_animation_for(_player_body, PlayerKnock.ANI_DOWN_RM, _action_group(_player_anim_group(), _player_skeleton, PlayerKnock.ANI_DOWN_RM)) != null
 
 ## The KNOCKDOWN state's masks (PlayerKnock, READ): a downed player neither
 ## walks nor acts. True -- with a line in the log -- when `what` is held.
@@ -46210,11 +46296,11 @@ func _knock_holds(what: String) -> bool:
 ## when the body has none.
 func _knock_clip(id: int, on_self: bool, type: int) -> BanReader.ParsedAnimation:
 	if on_self:
-		return _body_animation_for(_player_body, type, _player_anim_group())
+		return _body_animation_for(_player_body, type, _action_group(_player_anim_group(), _player_skeleton, type))
 	var gait: Dictionary = _other_gaits.get(id, {})
 	if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
 		return null
-	return _body_animation_for(gait["body"], type, gait["group"])
+	return _body_animation_for(gait["body"], type, _action_group(String(gait["group"]), gait.get("skeleton"), type))
 
 static func _knock_clip_name(clip: BanReader.ParsedAnimation) -> String:
 	return "none" if clip == null else clip.animation_name.get_file()

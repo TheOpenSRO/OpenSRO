@@ -85,6 +85,14 @@ const HIDE := 1
 const REASON_RIDE := &"ride"
 const REASON_EMOTE := &"emote"
 const REASON_STALL := &"stall"
+## The clip playing on the body is from a devil's spirit's stance group
+## (avatar_nasrun1..3; original op 2, READ 0xa5bcd0).
+const REASON_SPIRIT := &"spirit"
+
+## Whether the anime group a clip was found in is one of the spirit stance
+## groups, which hide the body's held items (op 2).
+static func group_hides_held(group: String) -> bool:
+	return group.begins_with("avatar_nasrun")
 
 ## The metas this reads on a worn item's node: the item's visual slot and its
 ## model's attachable kind (CharacterAppearance.VISUAL_SLOT_META /

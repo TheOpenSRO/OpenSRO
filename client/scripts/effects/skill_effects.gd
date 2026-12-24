@@ -729,13 +729,15 @@ static func play_phase(skill_id: int, ani_type: int, start_event: int, caster: N
 			if ani_type == SkillAudio.ACT_L and _is_hawk(skill_id, r):
 				continue # BuffStart attaches the persistent model.
 			var carries_b: Callable = arrive if bool(r.get("dmg", false)) else Callable()
+			var bsr_started: Array = []
 			if drop:
 				_fly_row(null, caster, target, host, r, carries_b, String(r["path"]), true)
 				if carries_b.is_valid():
 					arrive = Callable()
-			elif _play_bsr(r, act, caster, target, host, option_mover, carries_b, skill_id, ani_type, start_event) \
+			elif _play_bsr(r, act, caster, target, host, option_mover, carries_b, skill_id, ani_type, start_event, bsr_started) \
 					and carries_b.is_valid():
 				arrive = Callable()
+			started.append_array(bsr_started)
 			_shake_at_play(r, caster)
 			continue
 		var fx := _make(String(r["path"]))
@@ -1169,7 +1171,7 @@ static func linger_count() -> int:
 ## StartBone + StartOffset, scaled by the body, type 0, following it (AT_STOP
 ## placed once); as a mover's object. True when a mover took `carries`.
 static func _play_bsr(r: Dictionary, act: int, caster: Node3D, target: Node3D, host: Node3D, option_mover: bool,
-		carries: Callable, skill_id: int, ani_type: int, start_event: int) -> bool:
+		carries: Callable, skill_id: int, ani_type: int, start_event: int, started_out: Array = []) -> bool:
 	var p := String(r["path"])
 	var what := "EFFECTS skill %d %s/%d: %s %s" % [skill_id, SkillAudio._phase_name(ani_type), start_event,
 		ACT_TYPES[act] if act >= 0 and act < ACT_TYPES.size() else "?", p]
@@ -1190,10 +1192,16 @@ static func _play_bsr(r: Dictionary, act: int, caster: Node3D, target: Node3D, h
 		return false
 	var sk := skeleton_of(host)
 	var body_scale := absf((sk as Node3D).global_transform.basis.get_scale().x) if sk != null and sk.is_inside_tree() else 1.0
-	BsrEffect.spawn(p, {"parent": parent, "at": bone_point(host, String(r["bone"]), r["offset"]),
+	var kept := kept_act(act)
+	var b := BsrEffect.spawn(p, {"parent": parent, "at": bone_point(host, String(r["bone"]), r["offset"]),
 		"basis": BsrEffect.host_turn(host), "scale": body_scale, "types": [BsrEffect.TYPE_FIRST],
 		"host": host, "bone": String(r["bone"]), "offset": r["offset"], "follow": act != AT_STOP,
-		"place_once": act == AT_STOP})
+		"place_once": act == AT_STOP, "kept": kept})
+	if kept and b != null:
+		# Round 1050: a kept (AT_LOOP) .bsr object -- the bow's READY arrow --
+		# is let go with the cast's loops at stop_loops, as an .efp is; before,
+		# it stayed in the hand until its 4 s life ran out.
+		started_out.append(b)
 	print(what + " on the caster")
 	return false
 
@@ -1233,12 +1241,20 @@ static func stop_all(fxs: Array) -> void:
 ## decoration ends its effects through slot 4 with 0, not at once).
 static func _release_all(fxs: Array) -> void:
 	for fx in fxs:
-		if is_instance_valid(fx):
+		if not is_instance_valid(fx):
+			continue
+		if fx is BsrEffect:
+			(fx as BsrEffect).end()
+		else:
 			(fx as EfpEffect).release()
 
 static func _stop_all(fxs: Array) -> void:
 	for fx in fxs:
-		if is_instance_valid(fx):
+		if not is_instance_valid(fx):
+			continue
+		if fx is BsrEffect:
+			(fx as BsrEffect).end()
+		else:
 			(fx as EfpEffect).stop()
 
 ## Round 847: the ms a row's effect fades out over when its decoration ends

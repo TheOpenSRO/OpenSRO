@@ -231,10 +231,13 @@ func _test_spirit() -> void:
 	_check(look.copy().kind("test") == look.kind("test") and original != look.kind("test"), "transformed looks have their own templates")
 	for woman in [false, true]:
 		var result := a._resolve_wears(look.items(), woman, false)
-		_check(result[0].size() == 3 and result[1] == 3 and result[2] == "avatar_nasrun2", "three pieces hide the weapon but keep its combat kind")
+		_check(result[0].size() == 4 and result[1] == 3 and result[2] == "avatar_nasrun2", "three pieces and the kept weapon: its combat kind is still 3")
 		var prefix := "woman" if woman else "man"
 		for piece in result[0]:
-			_check(piece["models"][0] == prefix + str(piece["vis_slot"]) + ".bsr", "each piece uses its own model for this body")
+			if int(piece["id"]) == 10:
+				_check(piece["models"][0] == "blade.bsr", "the weapon is still built (the world hides it per clip)")
+			else:
+				_check(piece["models"][0] == prefix + str(piece["vis_slot"]) + ".bsr", "each piece uses its own model for this body")
 	look.spirit_skill = ""
 	var normal := a._resolve_wears(look.items(), false, false)
 	_check(normal[0].size() == 1 and normal[0][0]["id"] == 10 and normal[2] == "" and look.kind("test") == original, "expiry restores the ordinary equipment")
