@@ -23,6 +23,15 @@ type doorView struct {
 	structure *fortressStruct
 }
 
+// reach is how many cells away it is sent. OURS: a fortress's structure is as
+// big as a house and is seen further off than a monster.
+func (d doorView) reach() int {
+	if d.structure != nil {
+		return 3 * AOIRadius
+	}
+	return AOIRadius
+}
+
 // single is the view's 0x3015 payload.
 func (d doorView) single() []byte {
 	if d.structure != nil {

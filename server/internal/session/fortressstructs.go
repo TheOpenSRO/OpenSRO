@@ -2,8 +2,10 @@ package session
 
 import (
 	"log/slog"
+	"sync"
 	"sync/atomic"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
@@ -30,26 +32,36 @@ type fortressStruct struct {
 	zone     string
 	pos      world.Position
 	place    gameworld.ZonePlace
+	codeName string
 }
 
 // single is its 0x3015 payload.
 func (s *fortressStruct) single() []byte {
+	if f := fortressStanding.Load(); f != nil {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+	}
 	b := siege.AppendStruct(nil, &s.Struct, npcspawn.Record{RefID: s.refID, UID: s.uid, Region: s.place.Region,
 		X: float32(s.place.X), Y: float32(s.place.Y), Z: float32(s.place.Z), Angle: s.place.Angle}, "")
 	return append(b, 1)
 }
 
 type fortressField struct {
-	hub     *world.Hub
-	structs []*fortressStruct
+	hub      *world.Hub
+	monsters *combat.Hub
+	structs  []*fortressStruct
+	objects  map[string]gameworld.FortressObject
+	// mu guards the structures' health and the battles.
+	mu      sync.Mutex
+	battles map[int64]*siege.Battle
 }
 
 var fortressStanding atomic.Pointer[fortressField]
 
 // StandFortresses stands every fortress's structures at their first level.
 // Barricades and what nobody has built stay away.
-func StandFortresses(hub *world.Hub, ref *gameworld.Ref, logger *slog.Logger) {
-	f := &fortressField{hub: hub}
+func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, logger *slog.Logger) {
+	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}}
 	for _, d := range siege.Defs {
 		zones, lost := ref.FortressZones(d.World)
 		n := 0
@@ -72,9 +84,12 @@ func StandFortresses(hub *world.Hub, ref *gameworld.Ref, logger *slog.Logger) {
 			if o.MaxHP == 0 {
 				level = 0
 			}
-			f.structs = append(f.structs, &fortressStruct{fortress: d.ID, uid: fortressUIDBase + uint32(z.ID), refID: o.ID,
+			s := &fortressStruct{fortress: d.ID, uid: fortressUIDBase + uint32(z.ID), refID: o.ID, codeName: o.Code,
 				zone: bucket, pos: pos, place: z.Place,
-				Struct: siege.Struct{ID: z.ID, Kind: kind, Level: level, HP: o.MaxHP, MaxHP: o.MaxHP}})
+				Struct: siege.Struct{ID: z.ID, Kind: kind, Level: level, HP: o.MaxHP, MaxHP: o.MaxHP}}
+			f.structs = append(f.structs, s)
+			monsters.SpawnStructure(combat.Monster{ID: int64(s.uid), Name: o.Code, CodeName: o.Code, RefObjID: int64(o.ID),
+				Zone: bucket, X: pos.X, Y: pos.Y, Z: pos.Z, HasHeight: true, HP: o.MaxHP, MaxHP: o.MaxHP})
 			n++
 		}
 		logger.Info("fortress structures", "fortress", d.Code, "standing", n, "not_placed", lost)

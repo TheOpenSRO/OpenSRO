@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -25,10 +26,13 @@ func TestStandFortresses1058(t *testing.T) {
 			"P_00": {ID: 12, Code: "P_00", Kind: 4}, "B_01": {ID: 13, Code: "B_01", Kind: 6, MaxHP: 80}},
 	}
 	hub := world.NewHub()
-	StandFortresses(hub, ref, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	StandFortresses(hub, combat.NewHub(), ref, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	got := standingStructs(hub)
 	if len(got) != 2 || got[0].structure.Kind != siege.Heart || got[0].structure.HP != 900 || got[1].structure.Level != 0 {
 		t.Fatalf("%d structures stand: %+v", len(got), got)
+	}
+	if got[0].reach() <= (doorView{}).reach() {
+		t.Error("a structure is seen no further than a door")
 	}
 	if standingStructs(world.NewHub()) != nil {
 		t.Error("they stand in another world too")

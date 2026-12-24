@@ -109,12 +109,18 @@ func doorBetween(id int64, mob combat.Monster) bool {
 // mayStrikeMonster is whether characterID may hurt m at all, asked by every
 // blow, skill, trap, summon and pet: a paired unique's build, and a closed door.
 func mayStrikeMonster(characterID int64, m combat.Monster) bool {
+	if m.Structure {
+		return fortressStrikeCode(characterID, m) == 0
+	}
 	return uniqueBuildAllows(characterID, m) && !doorBetween(characterID, m)
 }
 
 // monsterStrikeRefusal is why mayStrikeMonster said no. READ: 0x3010 is the
 // original's answer to a target with the way to it blocked.
 func monsterStrikeRefusal(characterID int64, m combat.Monster) string {
+	if m.Structure {
+		return fortressRefusalText(fortressStrikeCode(characterID, m))
+	}
 	if uniqueBuildAllows(characterID, m) {
 		return pvpRefusalText(jobs.ErrPathBlocked)
 	}

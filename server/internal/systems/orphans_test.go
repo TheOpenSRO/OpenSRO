@@ -43,7 +43,6 @@ const decodeSurfaceNote = "Decode* in internal/session is the wire-decoding surf
 // with the reason. An entry here is a claim that the code is knowledge rather
 // than a gap -- the same contract as unwired_test.go's parked list.
 var knownOrphans = map[string]string{
-	"CanAttack": "whether a fortress structure may be attacked (internal/siege): wired with the battle, the war's third part",
 	// Round 949: the UI hook's report (0x0145) is the client's message
 	// (client/scripts/net/ui_hook_net.gd writes it); the server only reads
 	// it (DecodeReport). EncodeReport states the layout in Go for the tests.

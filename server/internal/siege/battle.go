@@ -75,7 +75,7 @@ type guildDamage struct {
 
 // NewBattle starts a war over a fortress with its sign-ups.
 func NewBattle(f Fortress, structs []*Struct, requests []Request, maxHP func(StructKind, int) int, allied func(a, b int64) bool) *Battle {
-	b := &Battle{Fortress: f.ID, Owner: f.GuildID, Holder: f.GuildID, Structs: structs, MaxHP: maxHP, Allied: allied, kills: map[int64]int{}}
+	b := &Battle{Fortress: f.ID, Owner: f.GuildID, Holder: f.Holder(), Structs: structs, MaxHP: maxHP, Allied: allied, kills: map[int64]int{}}
 	for _, r := range requests {
 		if r.Fortress == f.ID && !r.AsUnion {
 			b.signed = append(b.signed, r.GuildID)

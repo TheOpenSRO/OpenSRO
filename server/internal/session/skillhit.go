@@ -80,7 +80,10 @@ type castContext struct {
 	weaponHate     weaponThreat
 	imbue          *imbueTerms
 	kindIn         combat.KindInput
-	now            time.Time
+	// plain marks the weapon's own swing, the one blow that harms a
+	// fortress's structure (round 1058).
+	plain bool
+	now   time.Time
 }
 
 const weaponRollsKey = "combat.weaponRolls"
@@ -178,6 +181,9 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		return targetOutcome{}, nil
 	}
 	out := targetOutcome{before: m, blocked: true, ok: true, imbueOnly: tg.Role == 1, share: tg.Share}
+	if m.Structure {
+		return c.strikeStructure(out, m)
+	}
 	defender := monsterDefence(m)
 	// The monster's own block and parry through its debuffs (p10, p9 on its
 	// book: Water Cancel's 'terd', ...); the block with the bonus the
@@ -411,6 +417,11 @@ func (c *castContext) apply(outcomes []targetOutcome, action *ActionBlock) {
 	for i := range outcomes {
 		o := &outcomes[i]
 		var ok bool
+		if o.before.Structure {
+			c.landOnStructure(o)
+			action.Targets = append(action.Targets, ActionTarget{UID: uint32(o.before.ID), Kind: ActionTargetMonster, Hits: o.hits})
+			continue
+		}
 		o.updated, o.died, ok, o.watchers, o.killHits = damageRollWatched(d.hub, d.monsters, o.before.ID, c.casterID, o.settle)
 		if !ok {
 			o.ok = false

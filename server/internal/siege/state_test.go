@@ -137,6 +137,10 @@ func TestSQLStore1055(t *testing.T) {
 	}
 	checkStore(t, s)
 	checkRequests(t, s)
+	if _, err := db.Exec(`UPDATE siege_fortress SET guild_id = 5, temp_guild_id = 0, npc_hired = 3 WHERE fortress_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	holderOf(t, context.Background(), s)
 }
 
 func TestWire1055(t *testing.T) {
@@ -175,4 +179,34 @@ func TestRatioFor1055(t *testing.T) {
 	if IDByCode("fortress_hotan") != 3 || IDByCode("FORTRESS_DONWHANG") != 0 || IDByCode("xxx") != 0 {
 		t.Error("IDByCode")
 	}
+}
+
+func TestHolder1058(t *testing.T) {
+	ctx := context.Background()
+	s := NewMemStore(Fortress{ID: 1, GuildID: 5, NPCHired: 3})
+	holderOf(t, ctx, s)
+}
+
+// holderOf runs a capture and two wars' ends over fortress 1, guild 5's with
+// NPCs hired.
+func holderOf(t *testing.T, ctx context.Context, s Store) {
+	t.Helper()
+	check := func(what string, owner, temp int64, npc uint8) {
+		t.Helper()
+		if f, err := s.Get(ctx, 1); err != nil || f.GuildID != owner || f.TempGuildID != temp || f.NPCHired != npc {
+			t.Errorf("%s: %+v %v", what, f, err)
+		}
+	}
+	if err := s.SetOwner(ctx, 1, 5); err != nil {
+		t.Fatal(err)
+	}
+	check("the owner kept it", 5, 0, 3)
+	if err := s.SetHolder(ctx, 1, 9); err != nil {
+		t.Fatal(err)
+	}
+	check("taken", 5, 9, 0)
+	if err := s.SetOwner(ctx, 1, 9); err != nil {
+		t.Fatal(err)
+	}
+	check("the war over", 9, 0, 0)
 }

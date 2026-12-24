@@ -1400,7 +1400,11 @@ func performAttack(
 	// each (the primary's OpMonsterDamaged or kill below, the extra targets'
 	// through announceOutcomes, the attacker excluded).
 	deps := combatDeps{chars: chars, eq: eq, items: items, hub: hub, monsters: monsters, quests: quests, inv: inv, skills: skills, zerk: zerk, mp: mp, parties: parties, ground: ground, dropSrc: dropSrc, potions: potions}
+	if monster.Structure && !mayStrikeMonster(characterID, monster) {
+		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: monsterStrikeRefusal(characterID, monster), MonsterID: targetMonsterID}).Encode()})
+	}
 	cc := newCastContext(ctx, deps, characterID, attacker, baseRow, plainSwingTerms(ctx, skills, characterID, baseRow))
+	cc.plain = true
 	roll, err := cc.rollArea(monsterAreaTarget(monster), true)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: "damage calculation failed", MonsterID: targetMonsterID}).Encode()})
@@ -1481,6 +1485,8 @@ func performAttack(
 			return kerr
 		}
 		levelUp, killGold = lu, kg
+	} else if monster.Structure {
+		// A fortress's structure does not strike back.
 	} else if monsterBattle.Load() {
 		// -monster-battle (round 546): the monster's blow is its own, from the
 		// AI tick's BATTLE -- it chases to its attack band and swings on its

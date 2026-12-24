@@ -62,6 +62,9 @@ func (c *fortressClock) start(ctx context.Context) {
 	if s := fortressTimes.Load(); s != nil && !s.SignedUpFor(fortressNow()) {
 		clearFortressRequests(ctx)
 	}
+	if c.last&siege.PeriodWar != 0 {
+		startFortressBattles(ctx)
+	}
 }
 
 // tick sends the news of each period that changed (READ s:0x62ee90, the kind
@@ -83,7 +86,11 @@ func (c *fortressClock) tick(ctx context.Context) {
 		}
 		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: []byte{kind}})
 		slog.Info("fortress: period changed", "kind", kind, "periods", now)
-		if kind == siege.InfoWarEnd {
+		switch kind {
+		case siege.InfoWarStart:
+			startFortressBattles(ctx)
+		case siege.InfoWarEnd:
+			endFortressBattles(ctx)
 			clearFortressRequests(ctx)
 		}
 	}

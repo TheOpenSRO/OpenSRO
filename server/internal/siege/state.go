@@ -139,6 +139,11 @@ type Store interface {
 	RemoveRequest(ctx context.Context, guildID int64) error
 	// ClearRequests withdraws every guild and counts them.
 	ClearRequests(ctx context.Context) (int, error)
+	// SetHolder is a war's capture: guild holds the fortress until the end,
+	// and the hired NPCs go.
+	SetHolder(ctx context.Context, id, guild int64) error
+	// SetOwner is a war's end with guild as the owner.
+	SetOwner(ctx context.Context, id, guild int64) error
 }
 
 // Request is one guild's place in the next war.
@@ -243,6 +248,22 @@ func (m *MemStore) HireNPC(_ context.Context, id int64, npc uint8) error {
 			return ErrHired
 		}
 		f.NPCHired |= npc
+		return nil
+	})
+}
+
+// SetHolder implements Store.
+func (m *MemStore) SetHolder(_ context.Context, id, guild int64) error {
+	return m.change(id, func(f *Fortress) error { f.TempGuildID, f.NPCHired = guild, 0; return nil })
+}
+
+// SetOwner implements Store.
+func (m *MemStore) SetOwner(_ context.Context, id, guild int64) error {
+	return m.change(id, func(f *Fortress) error {
+		if f.GuildID != guild {
+			f.NPCHired = 0
+		}
+		f.GuildID, f.TempGuildID = guild, 0
 		return nil
 	})
 }
@@ -393,6 +414,16 @@ func (s *SQLStore) TakeTax(ctx context.Context, id int64, amount int64) error {
 // HireNPC hires.
 func (s *SQLStore) HireNPC(ctx context.Context, id int64, npc uint8) error {
 	return s.exec(ctx, ErrHired, `UPDATE siege_fortress SET npc_hired = npc_hired | $2::int WHERE fortress_id = $1 AND npc_hired & $2::int = 0`, id, int(npc))
+}
+
+// SetHolder implements Store.
+func (s *SQLStore) SetHolder(ctx context.Context, id, guild int64) error {
+	return s.exec(ctx, ErrNoFortress, `UPDATE siege_fortress SET temp_guild_id = $2, npc_hired = 0 WHERE fortress_id = $1`, id, guild)
+}
+
+// SetOwner implements Store.
+func (s *SQLStore) SetOwner(ctx context.Context, id, guild int64) error {
+	return s.exec(ctx, ErrNoFortress, `UPDATE siege_fortress SET npc_hired = CASE WHEN guild_id = $2 THEN npc_hired ELSE 0 END, guild_id = $2, temp_guild_id = 0 WHERE fortress_id = $1`, id, guild)
 }
 
 // Requests implements Store, in the order of the guilds' ids.

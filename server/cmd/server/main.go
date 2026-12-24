@@ -2926,7 +2926,7 @@ func main() {
 	} else if times != nil && wc == nil {
 		logger.Info("fortress war scheduled", "times", *fortressTimes, "zone", time.Local.String())
 		if gameWorlds != nil {
-			session.StandFortresses(hub, gameWorlds.Ref(), logger)
+			session.StandFortresses(hub, monsters, gameWorlds.Ref(), logger)
 		}
 		go session.RunFortressWars(ctx, times)
 	}

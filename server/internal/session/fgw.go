@@ -415,7 +415,7 @@ func reconcileGates(hub *world.Hub, ents []world.Entity) {
 		}
 		// Round 870: the layer's trigger doors, the same window (doors.go).
 		for _, d := range doors {
-			in := e.Zone == d.zone && combat.CellOf(e.Zone, e.Pos.X, e.Pos.Z).Near(combat.CellOf(d.zone, d.pos.X, d.pos.Z), AOIRadius)
+			in := e.Zone == d.zone && combat.CellOf(e.Zone, e.Pos.X, e.Pos.Z).Near(combat.CellOf(d.zone, d.pos.X, d.pos.Z), d.reach())
 			switch {
 			case in && !have[d.uid]:
 				if have == nil {
