@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -177,7 +178,11 @@ func TestFortress1055GateTax(t *testing.T) {
 		if !res.OK || res.Fee != c.fee {
 			t.Fatalf("ratio %d: %+v, want a fee of %d", c.ratio, res, c.fee)
 		}
+		// The result goes out before the fortress has its tax.
 		f, _ := store.Get(context.Background(), 1)
+		for deadline := time.Now().Add(10 * time.Second); f.Tax != c.left && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+			f, _ = store.Get(context.Background(), 1)
+		}
 		ch, _ := rig.chars.GetByID(context.Background(), rig.players["Aria"].charID)
 		if f.Tax != c.left || ch.Gold != 9000-c.fee {
 			t.Errorf("ratio %d: tax %d, gold %d; want %d, %d", c.ratio, f.Tax, ch.Gold, c.left, 9000-c.fee)
