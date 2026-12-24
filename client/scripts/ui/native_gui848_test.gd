@@ -111,6 +111,8 @@ const ALLOWED := [
 	["scripts/ui/hud/community_block.gd", "tooltip_text", 1, LT + "the Block tab's ? hint (MEASURED as a hover hint)"],
 	["scripts/ui/hud/guild_notice_write.gd", "TextEdit", 3, "styled with the original's rules: the multi-line CIFEdit as a TextEdit with CifEdit's caret, colour and keys (CifEdit.style_text_edit), no box, its bars hidden (OriginalScroll; the original's own bar OPEN)"],
 	["scripts/ui/hud/fortress_notice_window.gd", "TextEdit", 3, "styled with the original's rules: the notice's multi-line CNIFEdit 1215 as a TextEdit with CifEdit's caret, colour and keys (CifEdit.style_text_edit), no box, its bars hidden (round 1055)"],
+	["scripts/ui/hud/fortress_forge_window.gd", "ScrollContainer", 1, "scrolls the made items' rows; its native bar is hidden and the original's drives it (OriginalScroll.attach_cif)"],
+	["scripts/ui/hud/fortress_make_box.gd", "LineEdit", 1, "a type name only: the layout's own CIFEdit from PartyMatchBox.setup_edit; creates none"],
 	["scripts/ui/hud/guild_war_request_box.gd", "LineEdit", 1, "references only: the original-built edit; creates none"],
 	["scripts/ui/hud/guild_war_request_box.gd", "OptionButton", 5, "styled with the original's art: the original's combo box (OptionVideoPage.make_combo -- an OptionButton drawing only its value over the combo art -- with ComboList, the original's list; Godot's PopupMenu never opens)"],
 	["scripts/ui/hud/guild_window.gd", "LineEdit", 3, "references only: original-built edits; creates none"],
