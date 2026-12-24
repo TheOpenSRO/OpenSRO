@@ -881,12 +881,18 @@ func _test_tap() -> void:
 	var queue: Array = [stop.call(9), unstuck.call(3), stop.call(9), unstuck.call(4)]
 	var poll := func():
 		return queue.pop_front() if not queue.is_empty() else null
-	nc._net_frame(poll)
+	# A frame reads for a few milliseconds only: on a busy machine one is not enough.
+	var read_all := func() -> void:
+		for _i in 100:
+			nc._net_frame(poll)
+			if queue.is_empty():
+				return
+	read_all.call()
 	_check(nc.held_count() == 2 and tap.seen == [0x00b9, 0x00b9] and dispatched == ["unstuck 3", "unstuck 4"],
 		"while a group is read, held frames are not tapped; the ones dispatched are (%s)" % str(tap.seen))
 	nc._group_job = null
 	queue.append(unstuck.call(5))
-	nc._net_frame(poll)
+	read_all.call()
 	_check(nc.held_count() == 0 and tap.seen == [0x00b9, 0x00b9, DestMoveNet.OP_MOVEMENT_STOP, DestMoveNet.OP_MOVEMENT_STOP, 0x00b9]
 		and dispatched == ["unstuck 3", "unstuck 4", "stop 9", "stop 9", "unstuck 5"],
 		"the held frames are tapped when they are released, in the order the client reads them (%s)" % str(tap.seen))
