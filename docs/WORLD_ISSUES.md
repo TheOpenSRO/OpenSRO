@@ -7679,6 +7679,22 @@ Reported: a player whose line dropped could not log in again for 15 minutes.
 - A proxy with its own limit of one login an account refuses before the server is asked; OpenFilter's
   `accounts.max_sessions` is best 0 here.
 
+## One-thousand-and-sixtieth round — A group's active cooldown was hidden by an expired record
+
+Verification of the bug scan: `SkillCooldowns._record_for` returned the
+first record matching the skill or its group. With two records of one group
+(a short one and a long one armed while it ran), the short one's left hit 0
+first, and `remaining_ms` / `ratio` answered 0 for every other skill of the
+group while the long record still had time left -- the bar showed no sweep
+and no refusal line, and the ready flash could be read from the wrong
+record. Headless probe: A(1, group 2, 1000 ms) + B(2, group 2, 10000 ms),
+tick 1000 -> `remaining_ms(3, group 2)` was 0 while B had 9000.
+
+- Built: `_record_for` picks the record with the greatest `left` (ties:
+  greatest `tail`) among the skill's own and its group's records.
+- Test: `client/scripts/world/skill_cooldowns_test.gd` -- 0 failures;
+  `skill_deco_test.gd` ALL PASS.
+
 ## One-thousand-and-forty-sixth round — The consignment market
 
 `docs/protocol/open_market.md` has the reading.
