@@ -19,6 +19,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
@@ -212,6 +213,14 @@ func clientTeleportUse(gate, dest uint16) []byte {
 func (rig *teleportRig) use(gate, dest uint16) *TeleportResult {
 	rig.t.Helper()
 	resp := rig.roundTrip("Aria", OpTeleportUse, clientTeleportUse(gate, dest))
+	// The login's fortress list, when the test set the fortresses up while the
+	// arrival was still going on.
+	for resp != nil && resp.Opcode == siege.OpInfo {
+		resp = rig.next("Aria", 2*time.Second)
+	}
+	if resp == nil {
+		rig.t.Fatal("no OpTeleportResult after the fortress list")
+	}
 	if resp.Opcode != OpTeleportResult {
 		rig.t.Fatalf("reply opcode 0x%04x, want OpTeleportResult 0x%04x", resp.Opcode, OpTeleportResult)
 	}
