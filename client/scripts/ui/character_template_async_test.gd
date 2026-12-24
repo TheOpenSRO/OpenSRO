@@ -315,8 +315,10 @@ func _test_shared_reads_concurrent() -> void:
 		bad[slot] = wrong
 		calls[slot] = n
 		lock.unlock()
-	var t1 := WorkerThreadPool.add_task(job.bind(0))
-	var t2 := WorkerThreadPool.add_task(job.bind(1))
+	# High priority: the pool gives ordinary tasks a third of its threads, which on a
+	# four-core machine is one, and the second task then waits for the first.
+	var t1 := WorkerThreadPool.add_task(job.bind(0), true)
+	var t2 := WorkerThreadPool.add_task(job.bind(1), true)
 	var main_wrong := 0
 	var main_calls := 0
 	var t0 := Time.get_ticks_msec()
