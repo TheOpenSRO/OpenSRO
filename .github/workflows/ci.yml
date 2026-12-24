@@ -7,12 +7,41 @@ on:
     branches: [main, dev]
   workflow_dispatch: {}
 
+# Checks only read the repository.
+permissions:
+  contents: read
+
+# A new push to a pull request ends the run of the one before; runs on main and dev all finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Pull requests run on GitHub's own machines, never on the project's runners: the repository is
+# public, so a pull request can hold anyone's code (docs/CI_RUNNERS.md). A new job here needs the
+# same runs-on line.
 jobs:
+  pr-rules:
+    name: Pull request rules
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: No game data, built files, large files or conflict markers
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          INTO: ${{ github.event.pull_request.base.ref }}
+        run: bash .github/scripts/pr_rules.sh "$BASE" "$HEAD" "$INTO"
+
   server:
     name: Build & test server (Go)
-    runs-on: [self-hosted, opensro-test]
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04' || fromJSON('["self-hosted", "opensro-test"]') }}
     # Bounded (OURS): a stalled step held the only runner for 10+ min on 2026-10-01.
-    timeout-minutes: 30
+    # 60: GitHub's machines have half the cores.
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: server
@@ -42,6 +71,14 @@ jobs:
           cache: false
       - name: Build
         run: go build ./...
+      - name: Formatted (gofmt)
+        run: |
+          f="$(gofmt -l .)"
+          [ -z "$f" ] || { echo "::error::run gofmt -w on: $f"; exit 1; }
+      - name: Generated files are up to date
+        run: |
+          go generate ./internal/metrics
+          git diff --exit-code || { echo "::error::run go generate ./internal/metrics and commit the result"; exit 1; }
       - name: Vet
         run: go vet ./...
       - name: Test
@@ -53,14 +90,14 @@ jobs:
         # its insert raced another package's, both having just been told
         # the slot was free.
         # -count=1: every test runs, never a result kept on the runner.
-        run: go test ./... -v -p 1 -count=1
+        run: go test ./... -v -p 1 -count=1 -timeout 30m
 
   client:
     name: Validate client (Godot)
-    runs-on: [self-hosted, opensro-test]
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04' || fromJSON('["self-hosted", "opensro-test"]') }}
     # Bounded (OURS): a stalled step held the only runner for 10+ min on 2026-10-01.
     # The full script suite exceeded 30 minutes in run 50420262413.
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       # Round 889: these runners keep setup-godot's install folder (~/godot) between runs, and
@@ -104,9 +141,9 @@ jobs:
 
   native:
     name: Native readers (Rust) and the suites with the library loaded
-    runs-on: [self-hosted, opensro-test]
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04' || fromJSON('["self-hosted", "opensro-test"]') }}
     # Bounded (OURS): a stalled step held the only runner for 10+ min on 2026-10-01.
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       # Same pin as release.yml.
       RUST_TOOLCHAIN: "1.98.1"
@@ -168,7 +205,7 @@ jobs:
 
   no-assets-check:
     name: Guard against committed pk2/game assets
-    runs-on: [self-hosted, opensro-test]
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04' || fromJSON('["self-hosted", "opensro-test"]') }}
     # Bounded (OURS): a stalled step held the only runner for 10+ min on 2026-10-01.
     timeout-minutes: 10
     steps:
