@@ -8,8 +8,23 @@ const MEDIA := "/opt/sro-files/client/Media.pk2"
 
 class Hud extends Control:
 	var _builder
+	class Row:
+		var type_ids := PackedInt32Array()
+		var max_stack := 5
+	func item_row(id: int) -> Object:
+		var r := Row.new()
+		r.type_ids = PackedInt32Array([3, 3, 1, 10] if id == 70 else [3, 3, 3, 2])
+		return r
+	func item_name(id: int) -> String:
+		return "item %d" % id
+	func item_icon_path(_id: int) -> String:
+		return "icon\\item\\fort\\repair_kit_01.ddj"
+	func _set_item_tip(_icon: Control, _id: int) -> void:
+		pass
 
 class World extends Node:
+	var player: Node3D
+	var _talk_node: Node3D
 	var _hud_panels
 	var _guild_master := true
 	var _talk_npc_code := "NPC_KT_FORTRESS_MANAGER"
@@ -25,6 +40,8 @@ class World extends Node:
 		pass
 	func _structure_world() -> Object:
 		return self
+	func forge_items(_fortress: int) -> Array:
+		return [{"id": 70, "gold": 1500000, "gp": 6819, "minutes": 450}, {"id": 71, "gold": 1, "gp": 1, "minutes": 1}]
 	func siege_places() -> Dictionary:
 		return {85: Vector2(-12600, -4700), 88: Vector2(-12500, -4650)}
 	func siege_upgrades() -> Dictionary:
@@ -223,6 +240,7 @@ func _signing_up(ui, world, hud) -> void:
 	ui.net.handle_info("0b0100000005000000580000000100".hex_decode())
 	_check(world.log[-1] == "[Gate] is destroyed.", "a broken structure: %s" % world.log[-1])
 	_battle_aide(ui, world, hud)
+	_smith(ui, world, hud)
 	_done = true
 
 ## Round 1062: the battle aide's map: choosing, repairing, upgrading.
@@ -280,6 +298,70 @@ func _battle_aide(ui, world, hud) -> void:
 	var F = m.get_script()
 	_check(F.allowed({"code": "STRUCTURE_BIG_DEFENSIVE_POSITION_00", "level": 0, "hp": 0, "max_hp": 0, "next": ["x"]}) == [true, false, false], "an empty place is built on")
 	_check(F.repair_price(149760, 0, 936000) == 935999 and F.repair_price(5000, 1000, 1000) == 0 and F.commas(1234567) == "1,234,567", "prices")
+
+## Round 1063: the blacksmith's window: ordering, waiting, collecting.
+func _smith(ui, world, hud) -> void:
+	world._talk_npc_code = "NPC_CH_FORTRESS_SMITH1"
+	world._guild_master = true
+	var s: Array = ui.services(PackedByteArray([4, 0x1a]), 1, 1)
+	_check(s.size() == 1 and s[0].key == "fortress_forge", "the blacksmith's line")
+	_check(ui.services(PackedByteArray([0x1b]), 1, 1)[0].key == "fortress_train", "the trainer's line")
+	ui.net.own = 1
+	sent.clear()
+	ui.handle_service("fortress_forge")
+	_check(sent.size() == 1 and sent[0].ends_with("0d01000000"), "asks what is made (got %s)" % [sent])
+	ui.net.handle_reply("0d010100000000".hex_decode())
+	var w = ui.forge_window
+	_check(w != null and w.make_buttons.size() == 1 and not w.make_buttons[70].disabled, "one thing to make, the scroll is the trainer's")
+	if w == null:
+		return
+	_check(w.make_buttons[70].is_visible_in_tree(), "its button shows")
+	_check(w.shown("STA_NUM") == "" and not w.button("GDR_FORTRESS_MAKEITEM_SLOT_BTN_CANCEL").visible, "nothing is made")
+	w.make_buttons[70].pressed.emit()
+	var box = hud.get_node_or_null("FortressConfirm")
+	_check(box != null and box.price.text.begins_with("1,500,000 ") and box.price.text.contains("6819") and box.price.text.contains("7Hour 30"), "what one takes: %s" % [box.price.text if box != null else ""])
+	box.edit.text = "7x5"
+	box._on_typed("7x5")
+	_check(box.count() == 20, "twenty at most, digits only (%s)" % box.edit.text)
+	box.edit.text = "7"
+	sent.clear()
+	box.accept_count()
+	_check(sent.size() == 1 and sent[0].ends_with("0e01000000460000000700"), "orders seven (got %s)" % [sent])
+	ui.net.handle_reply("0e01010000004600000007007061020000000000".hex_decode())
+	_check(ui.forge_window == w and w.shown("STA_NUM") == "7" and w.shown("STA_2").contains("1Day 19Hour 20"), "seven under way: %s" % w.shown("STA_2"))
+	_check(w.make_buttons[70].disabled and w.button("GDR_FORTRESS_MAKEITEM_SLOT_BTN_CANCEL").visible and w.gauge().value > 0, "no second order")
+	w.button("GDR_FORTRESS_MAKEITEM_SLOT_BTN_CANCEL").pressed.emit()
+	sent.clear()
+	hud.get_node_or_null("FortressConfirm").confirmed.emit()
+	_check(sent.size() == 1 and sent[0].ends_with("0f0100000046000000"), "cancels (got %s)" % [sent])
+	ui.net.handle_reply("0f010100000046000000".hex_decode())
+	_check(w.shown("STA_NUM") == "" and world.log[-1] == "Production of [item 70] is cancelled.", "cancelled: %s" % world.log[-1])
+	ui.net.handle_reply("0d0101000000014600000007000100000000 00000000".replace(" ", "").hex_decode())
+	var done = w.button("GDR_FORTRESS_MAKEITEM_SLOT_BTN_COMPLETE")
+	sent.clear()
+	done.pressed.emit()
+	_check(done.visible and sent.size() == 1 and sent[0].ends_with("1001000000460000000500"), "a stack of five at a time (got %s)" % [sent])
+	sent.clear()
+	ui.net.handle_reply("1001010000004600000005 00".replace(" ", "").hex_decode())
+	_check(sent.size() == 1 and sent[0].ends_with("0d01000000"), "then asks what is left (got %s)" % [sent])
+	ui.net.handle_reply("0e020f28".hex_decode())
+	_check(world.log[-1] != "", "a refusal is said: %s" % world.log[-1])
+	world._guild_master = false
+	w.set_may(ui._may_forge())
+	_check(not done.visible, "a plain member may not")
+	var npc := Node3D.new()
+	world.add_child(npc)
+	var me := Node3D.new()
+	world.add_child(me)
+	world.player = me
+	world._talk_node = npc
+	ui.handle_service("fortress_forge")
+	me.position.x = 299
+	ui._process(0.0)
+	_check(w.visible, "in range it stays")
+	me.position.x = 301
+	ui._process(0.0)
+	_check(not w.visible, "out of range it closes")
 
 func _structs(tower: int, gate: int) -> PackedByteArray:
 	var b := PackedByteArray([0x0f, 1, 0, 0, 0, 3])

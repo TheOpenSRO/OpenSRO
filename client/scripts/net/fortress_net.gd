@@ -24,11 +24,22 @@ const CMD_UNREQUEST := 8
 const CMD_UPGRADE := 0x0b
 const CMD_REPAIR := 0x0c
 const CMD_UPGRADES := 0x18
+## The blacksmith's; the trainer's are CMD_TRAINER further ("The blacksmith").
+const CMD_FORGE_INFO := 0x0d
+const CMD_FORGE_ORDER := 0x0e
+const CMD_FORGE_CANCEL := 0x0f
+const CMD_FORGE_COLLECT := 0x10
+const CMD_TRAINER := 4
 const CMD_NOTICE_READ := 0x19
 const CMD_NOTICE_WRITE := 0x1a
 ## The interaction id of a fortress's manager.
 const ID_MANAGER := 0x17
 const ID_BATTLE_AIDE := 0x19
+const ID_SMITH := 0x1a
+const ID_TRAINER := 0x1b
+## The guild positions that order from the two (READ s:0x63276c, s:0x632b5c).
+const PRODUCER := 8
+const TRAINER_ADMIN := 0x10
 ## The fortress official's, who takes the sign-ups, and the fortresses each one
 ## serves (READ, siegefortress.txt).
 const ID_OFFICIAL := 0x18
@@ -331,6 +342,16 @@ func handle_reply(data: PackedByteArray) -> bool:
 				for _i in c.u8():
 					var id := c.u32()
 					v["waits"][id] = c.u32()
+			CMD_FORGE_INFO, CMD_FORGE_INFO + CMD_TRAINER:
+				v = {"fortress": c.u32()}
+				if c.u8() != 0:
+					v.merge({"item": c.u32(), "count": c.u16(), "ready": c.u8() != 0, "left": c.u32() | c.u32() << 32})
+			CMD_FORGE_ORDER, CMD_FORGE_ORDER + CMD_TRAINER:
+				v = {"fortress": c.u32(), "item": c.u32(), "count": c.u16(), "ready": false, "left": c.u32() | c.u32() << 32}
+			CMD_FORGE_CANCEL, CMD_FORGE_CANCEL + CMD_TRAINER:
+				v = {"fortress": c.u32(), "item": c.u32()}
+			CMD_FORGE_COLLECT, CMD_FORGE_COLLECT + CMD_TRAINER:
+				v = {"fortress": c.u32(), "item": c.u32(), "count": c.u16()}
 			CMD_REQUEST, CMD_UNREQUEST:
 				v = {"fortress": c.u32(), "union": c.u8() != 0}
 			_:
@@ -362,6 +383,10 @@ static func fortress_of_staff(code: String) -> int:
 	if code.begins_with("NPC_CH_"):
 		return 1 if code.ends_with("1") else 6 if code.ends_with("2") else 0
 	return 0
+
+## Whether the trainer makes an item, not the blacksmith (READ s:0x6327c4).
+static func trained(type_ids: Array) -> bool:
+	return type_ids == [3, 3, 3, 2]
 
 ## What `percent` adds to `price`; under 0 is a discount. Whole numbers, as the
 ## server counts (siege.Levy).

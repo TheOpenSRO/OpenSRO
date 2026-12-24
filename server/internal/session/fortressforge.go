@@ -74,10 +74,14 @@ func (rt *fortressRuntime) forgeAnswer(ctx context.Context, sess *gateway.Sessio
 	if g == nil || fort.Holder() != g.ID {
 		return nil, siege.ErrNotOwner
 	}
-	may, producer := characterID == g.LeaderID, false
+	post := siege.SiegeProducer
+	if trainer {
+		post = siege.SiegeTrainerAdmin
+	}
+	may, admin := characterID == g.LeaderID, false
 	for _, m := range g.Members {
-		if m.SiegeAuthority == siege.SiegeProducer {
-			producer = true
+		if m.SiegeAuthority == post {
+			admin = true
 			may = may || m.CharacterID == characterID
 		}
 	}
@@ -90,7 +94,7 @@ func (rt *fortressRuntime) forgeAnswer(ctx context.Context, sess *gateway.Sessio
 	}
 	if cmd == siege.CmdForgeOrder {
 		o.Item, o.Count = item, count
-		return rt.forgeOrder(ctx, g, characterID, o, producer)
+		return rt.forgeOrder(ctx, g, characterID, o, admin)
 	}
 	if o.Count == 0 {
 		return nil, siege.ErrForgeEmpty
@@ -135,7 +139,7 @@ func (rt *fortressRuntime) forgeMakes(ctx context.Context, o siege.Order) (siege
 }
 
 // forgeOrder has o made for the character's gold and the guild's points.
-func (rt *fortressRuntime) forgeOrder(ctx context.Context, g *guild.Guild, characterID int64, o siege.Order, producer bool) ([]byte, uint16) {
+func (rt *fortressRuntime) forgeOrder(ctx context.Context, g *guild.Guild, characterID int64, o siege.Order, admin bool) ([]byte, uint16) {
 	makes, ok := rt.forgeMakes(ctx, o)
 	switch {
 	case !ok:
@@ -145,7 +149,7 @@ func (rt *fortressRuntime) forgeOrder(ctx context.Context, g *guild.Guild, chara
 	case o.Count < 1:
 		return nil, siege.ErrFailed
 	}
-	gold, gp, takes := makes.Price(o.Count, producer)
+	gold, gp, takes := makes.Price(o.Count, admin)
 	c, err := rt.chars.GetByID(ctx, characterID)
 	d := guildOps.Load()
 	if err != nil || c == nil || d == nil {

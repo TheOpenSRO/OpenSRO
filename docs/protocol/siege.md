@@ -532,3 +532,32 @@ empty defensive position is built on with command 0x0b, class 0 (READ `c:0x75c3b
 A war's damage stays until it is repaired. OURS: a fortress nobody owns is whole
 again after each war. OPEN: barricades (command 0x0a), and when the
 original's upgrade time starts again after a lost war (OURS: not).
+
+## The blacksmith and the trainer (round 1063)
+
+The holder's hired blacksmith (interaction 0x1a) makes items for the guild, and the
+trainer (0x1b) pets: the scrolls of TypeID 3/3/3/2 (READ `s:0x6327c4`). What each
+fortress makes, and what one piece takes in gold, guild points and minutes, is in
+`siegefortressitemforge.txt` (the server's `fortressforge.csv`).
+
+`0x705e`, the trainer's commands 4 higher:
+
+| Command | Body | `0xb05e` answer, after {command, 1} |
+|---|---|---|
+| 0x0d | u32 fortress | u32 fortress, u8 has, and if so u32 item, u16 count, u8 ready, u64 seconds left |
+| 0x0e order | u32 fortress, u32 item, u16 count | u32 fortress, u32 item, u16 count, u64 seconds |
+| 0x0f cancel | u32 fortress, u32 item | u32 fortress, u32 item |
+| 0x10 collect | u32 fortress, u32 item, u16 count | u32 fortress, u32 item, u16 count |
+
+One order at a time for each of the two, of up to 20 pieces. The gold is the player's,
+the points the guild's; a cancelled order is not paid back. Only the guild's master and
+the maker's administrator (guild position 8 for the blacksmith, 0x10 for the trainer,
+READ `s:0x63276c`, `s:0x632b5c`) order, cancel and collect. With such an administrator
+in the guild everything takes 85 % of gold, points and time. Errors: `0x280a` busy,
+`0x2816` too many, `0x2817` not allowed, `0x2819` nothing made, `0x281a` not ready,
+`0x281b` more than was made or than a stack holds, `0x281c` no room in the bag.
+
+An order survives a restart, and ends when the fortress changes hands. The client's
+window is `resinfo\iffortressmakeitemwnd.txt` (READ `c:0x75a010`). OURS: its question
+shows what an order takes, the chat tells of items collected or cancelled, and the
+fortress NPCs' windows close when the player walks out of their talking range.

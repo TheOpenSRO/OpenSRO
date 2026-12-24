@@ -13,8 +13,14 @@ const KEY_GP := "fortress_gp"
 const KEY_WAR := "fortress_war"
 const KEY_REQUEST := "fortress_request"
 const KEY_STRUCTURES := "fortress_structures"
+const KEY_FORGE := "fortress_forge"
+const KEY_TRAIN := "fortress_train"
 const KEY_HIRE_ONE := "fortress_hire:"
 const HIRE_GOLD := 30000
+## READ s:0x4a8e10: an NPC's interaction range.
+const NPC_RANGE := 300.0
+## What a guild with the maker's administrator pays and waits, of the whole.
+const ADMIN_RATE := 0.85
 const HIRE_GP := 3000
 ## What a guild pays to sign up (READ, siegefortress.txt).
 static var REQUEST_FEE := {1: 1000000, 3: 1000000, 6: 500000}
@@ -41,6 +47,9 @@ static var ERRORS := {0x2806: "UIIT_MSG_FORT_MANAGER_EMPLOY_NOTGRANT", 0x2807: "
 	0x2833: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_02", 0x2834: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL2",
 	0x2835: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL", 0x2836: "UIIT_MSG_ERROR_GUILD_LEVEL_UP_GP_DEFICIT",
 	0x2837: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL3", 0x2839: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL4",
+	0x280a: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_01", 0x2816: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_02",
+	0x2819: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_03", 0x281a: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_04",
+	0x281b: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_05", 0x281c: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_06",
 	0x284c: "UIIT_MSG_GUILD_INTRODUCE_ERR"}
 
 var world: Node
@@ -51,9 +60,11 @@ var notice_window: FortressNoticeWindow
 var business_window: FortressBusinessWindow
 var request_window: FortressRequestWindow
 var map_window: FortressMapWindow
+var forge_window: FortressForgeWindow
+var _trainer := false
 var _structs: Array = []
 var lines: PackedStringArray = []
-var _question: PartyMatchConfirm
+var _question: PartyMatchBox
 var _official := ""
 var _npc := 0
 var _id := 0
@@ -93,6 +104,10 @@ static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
 		return [NpcServiceReader.Service.new(KEY_REQUEST, "Application / cancellation of fortress war", "SN_FORTRESS_OFFICIAL_WARAPPLY")]
 	if ids.has(FortressNet.ID_BATTLE_AIDE):
 		return [NpcServiceReader.Service.new(KEY_STRUCTURES, "Combat assistant - Structure management", "SN_FORTRESS_BATTLEAIDE_STRUCTURE")]
+	if ids.has(FortressNet.ID_SMITH):
+		return [NpcServiceReader.Service.new(KEY_FORGE, "Producing items", "SN_FORTRESS_SMITH_PRODUCT")]
+	if ids.has(FortressNet.ID_TRAINER):
+		return [NpcServiceReader.Service.new(KEY_TRAIN, "Training", "UIIT_STT_FORT_ETC_TRAINING")]
 	if not ids.has(FortressNet.ID_MANAGER):
 		return []
 	NpcTalkView.line_colours.erase(KEY_HIRE)
@@ -104,7 +119,29 @@ static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
 		S.new(KEY_NOTICE, "About Guild", "UIIT_PAG_GUILD_INTRODUCE"), S.new(KEY_GP, "GP Usage History", "UIIT_STT_GUILD_GP_HISTORY")]
 
 ## A line chosen in the talk box; true when it was the manager's.
+## The NPC talked to, for how far its windows stay open.
+var _npc_node: Node3D
+
+## OURS: the fortress NPCs' windows close when the player leaves the NPC's
+## talking range or the zone; the server refuses their orders from there.
+func _process(_delta: float) -> void:
+	if _npc_node == null:
+		return
+	var me := world.get("player") as Node3D
+	if is_instance_valid(_npc_node) and _npc_node.is_inside_tree() and (me == null
+			or me.global_position.distance_to(_npc_node.global_position) <= NPC_RANGE):
+		return
+	_npc_node = null
+	close_windows()
+
+func close_windows() -> void:
+	_drop_question()
+	for w in [tax_window, notice_window, business_window, request_window, map_window, forge_window]:
+		if w != null and is_instance_valid(w):
+			w.hide()
+
 func handle_service(key: String) -> bool:
+	_npc_node = world.get("_talk_node") as Node3D
 	if not key.begins_with("fortress_"):
 		return false
 	_npc = int(world.call("_talk_npc_uid"))
@@ -122,6 +159,9 @@ func handle_service(key: String) -> bool:
 			_send(FortressNet.CMD_REQUEST_INFO)
 		KEY_STRUCTURES:
 			_send(FortressNet.CMD_UPGRADES)
+		KEY_FORGE, KEY_TRAIN:
+			_trainer = key == KEY_TRAIN
+			_send_forge(FortressNet.CMD_FORGE_INFO)
 		KEY_NOTICE:
 			_send(FortressNet.CMD_NOTICE_READ)
 		KEY_GP:
@@ -165,6 +205,9 @@ func on_answer(cmd: int, code: int, v: Dictionary) -> void:
 	print("FORTRESS answer %d code 0x%x %s" % [cmd, code, v])
 	if code != 0:
 		_line(ERRORS.get(code, ""), "The fortress refused that (0x%x)." % code)
+		return
+	if cmd >= FortressNet.CMD_FORGE_INFO and cmd <= FortressNet.CMD_FORGE_COLLECT + FortressNet.CMD_TRAINER:
+		_on_forge(cmd, v)
 		return
 	match cmd:
 		FortressNet.CMD_TAX_INFO:
@@ -410,8 +453,117 @@ static func _struct_bytes(id: int, more: int, value: int = 0) -> PackedByteArray
 	var b := PackedByteArray()
 	b.resize(4 + more)
 	b.encode_u32(0, id)
-	b[4] = value
+	if more > 0:
+		b[4] = value
 	return b
+
+## The blacksmith's window and the trainer's ("The blacksmith").
+func _on_forge(cmd: int, v: Dictionary) -> void:
+	var trainer := cmd > FortressNet.CMD_FORGE_COLLECT
+	var base := cmd - FortressNet.CMD_TRAINER if trainer else cmd
+	_id = int(v["fortress"])
+	_trainer = trainer
+	var called := _item_title(int(v["item"])) if v.has("item") else ""
+	match base:
+		FortressNet.CMD_FORGE_INFO, FortressNet.CMD_FORGE_ORDER:
+			_open_forge(v if v.has("item") else {})
+		FortressNet.CMD_FORGE_CANCEL:
+			_line("UIIT_MSG_FORT_SMITH_PRODUCT_FAIL", "Production of [%s] is cancelled.", [called])
+			_open_forge({})
+		FortressNet.CMD_FORGE_COLLECT:
+			_line("UIIT_MSG_FORT_SMITH_PRODUCT_COMPLETE", "Production of [%s] is completed.", [called])
+			# A stack at a time: what is left is asked for.
+			_send_forge(FortressNet.CMD_FORGE_INFO)
+
+func _send_forge(cmd: int, extra: PackedByteArray = PackedByteArray()) -> void:
+	_send(cmd + (FortressNet.CMD_TRAINER if _trainer else 0), extra)
+
+func _open_forge(order: Dictionary) -> void:
+	var key := "FortressForge:%d:%s" % [_id, _trainer]
+	if forge_window != null and is_instance_valid(forge_window) and forge_window.visible and forge_window.get_meta("of", "") == key:
+		forge_window.show_order(order)
+		return
+	if forge_window != null and is_instance_valid(forge_window):
+		forge_window.queue_free()
+	var w := FortressForgeWindow.new()
+	var title := _text("UIIT_STT_FORT_ETC_TRAINING", "Training") if _trainer else _text("UIIT_PAG_FORT_SMITH_ITEMPRODUCT", "Blacksmith - Producing items")
+	if not w.build_forge(_hud().get("_builder"), title):
+		w.free()
+		return
+	w.set_meta("of", key)
+	w.item_help = func(icon: Control, item: int) -> void: _hud().call("_set_item_tip", icon, item)
+	w.show_items(_made_here())
+	w.set_may(_may_forge())
+	w.show_order(order)
+	w.make_asked.connect(_ask_make)
+	w.cancel_asked.connect(func(item: int) -> void:
+		_ask(_fill("UIIT_MSG_FORT_SMITH_PRODUCT_CANCEL_WINDOW", "Do you want to cancel production of [%s]?", [_item_title(item)]),
+			func() -> void: _send_forge(FortressNet.CMD_FORGE_CANCEL, _struct_bytes(item, 0))))
+	w.collect_asked.connect(func(item: int, count: int) -> void:
+		_send_forge(FortressNet.CMD_FORGE_COLLECT, _item_bytes(item, count)))
+	w.time_up.connect(func() -> void: _send_forge(FortressNet.CMD_FORGE_INFO))
+	w.visibility_changed.connect(func() -> void:
+		if not w.visible:
+			_drop_question())
+	_show(w)
+	w.centre_on(_hud().get_viewport_rect().size)
+	forge_window = w
+
+func _admin_post() -> int:
+	return FortressNet.TRAINER_ADMIN if _trainer else FortressNet.PRODUCER
+
+## [the maker's administrator is in the guild, and is this player].
+func _admin() -> Array:
+	var there := false
+	for m in NetClient.guild_data.members:
+		if m.siege_authority == _admin_post():
+			there = true
+			if m.member_name == NetClient.guild_data.own_name:
+				return [true, true]
+	return [there, false]
+
+func _may_forge() -> bool:
+	return _is_master() or (net.own == _id and _admin()[1])
+
+## What this NPC makes here, as the window takes it.
+func _made_here() -> Array:
+	var rate := ADMIN_RATE if _admin()[0] else 1.0
+	var out := []
+	for r: Dictionary in world.call("_structure_world").forge_items(_id):
+		var row: Object = _hud().call("item_row", r["id"])
+		if row == null or FortressNet.trained(Array(row.type_ids)) != _trainer:
+			continue
+		out.append({"id": r["id"], "title": _item_title(r["id"]), "icon": _hud().call("item_icon_path", r["id"]), "stack": row.max_stack,
+			"gold": r["gold"] * rate, "gp": r["gp"] * rate, "seconds": r["minutes"] * 60 * rate})
+	return out
+
+func _item_title(item: int) -> String:
+	return String(_hud().call("item_name", item))
+
+## {u32 item, u16 count}.
+static func _item_bytes(item: int, count: int) -> PackedByteArray:
+	var b := _struct_bytes(item, 2)
+	b.encode_u16(4, count)
+	return b
+
+## How many, and OURS: what they take, which the original's box does not say.
+func _ask_make(item: int) -> void:
+	var it := {}
+	for r in _made_here():
+		if r["id"] == item:
+			it = r
+	if it.is_empty():
+		return
+	_drop_question()
+	var box := FortressMakeBox.new()
+	if not box.build_make(_hud().get("_builder"), _fill("UIIT_MSG_FORT_SMITH_PRODUCT_WINDOW", "Do you want to produce [%s]?", [it["title"]]), it):
+		box.free()
+		return
+	_question = box
+	box.name = "FortressConfirm"
+	box.counted.connect(func(count: int) -> void: _send_forge(FortressNet.CMD_FORGE_ORDER, _item_bytes(item, count)))
+	_show(box)
+	box.centre_on(_hud().get_viewport_rect().size)
 
 func _open_notice(words: String) -> void:
 	if notice_window != null and is_instance_valid(notice_window):

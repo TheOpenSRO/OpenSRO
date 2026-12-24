@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1063 — The fortress's blacksmith and trainer
+
+- The guild that holds a fortress orders items from its hired blacksmith, waits until they are made and collects them, a stack at a time (`docs/protocol/siege.md`, "The blacksmith and the trainer"). The trainer works the same way for pets.
+- MEASURED in the game: ordering, the running clock, collecting after a server restart, cancelling, and the window closing when the player leaves.
+- OPEN: what the made items do. No pet for the trainer to make was found in the known game files, so that list may be empty.
+
 ## Round 1062 — The fortress's structures are repaired and upgraded
 
 - A war's damage stays, across restarts, until the holding guild pays for it. The hired combat assistant's window shows the fortress's map with its structures, and repairs and upgrades them (`docs/protocol/siege.md`, "Repair and upgrade").

@@ -41,13 +41,17 @@ const (
 	ErrForgeNoRoom   = 0x281c
 )
 
-// SiegeProducer is the production administrator's guild position.
-const SiegeProducer uint8 = 8
+// The guild positions that order from the blacksmith and from the trainer: the
+// production and the training administrator (READ s:0x63276c, s:0x632b5c).
+const (
+	SiegeProducer     uint8 = 8
+	SiegeTrainerAdmin uint8 = 0x10
+)
 
 // MaxForgeCount is the most pieces one order makes.
 const MaxForgeCount = 20
 
-// producerRate is what a guild with a production administrator pays and waits
+// producerRate is what a guild with the maker's administrator pays and waits
 // (READ s:0xb45b60).
 const producerRate = float64(float32(0.85))
 
@@ -58,11 +62,11 @@ type ForgeItem struct {
 	Minutes        int
 }
 
-// Price is what count pieces take. producer: the guild has a production
+// Price is what count pieces take. admin: the guild has the maker's
 // administrator.
-func (i ForgeItem) Price(count int, producer bool) (gold, gp int64, takes time.Duration) {
+func (i ForgeItem) Price(count int, admin bool) (gold, gp int64, takes time.Duration) {
 	rate := 1.0
-	if producer {
+	if admin {
 		rate = producerRate
 	}
 	of := func(n int64) int64 { return int64(rate * float64(n*int64(count))) }

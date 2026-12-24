@@ -466,6 +466,16 @@ func siege_upgrades() -> Dictionary:
 				_siege_upgrades[cols[1]] = Array(cols.slice(3, 7)).filter(func(c: String) -> bool: return c != "xxx" and c != "")
 	return _siege_upgrades
 
+## What a fortress's blacksmith and trainer make, siegefortressitemforge.txt:
+## [{id, gold, gp, minutes}], a piece's.
+func forge_items(fortress: int) -> Array:
+	var out := []
+	for line in TextDecode.utf16(_read_media(CHARACTERDATA + "siegefortressitemforge.txt")).split("\n"):
+		var c := line.strip_edges().split("\t")
+		if c.size() > 5 and c[0] == "1" and int(c[1]) == fortress:
+			out.append({"id": int(c[2]), "gold": int(c[3]), "gp": int(c[4]), "minutes": int(c[5])})
+	return out
+
 ## A structure's id (its event zone's) -> where it stands, in the world map's
 ## units.
 func siege_places() -> Dictionary:
