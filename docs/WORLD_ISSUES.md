@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1068 — Target windows of a fortress's things; guards and barricades taken away
+
+- Gates, towers and the heart no longer show a monster's level and rank; guards and barricades have their own window (`docs/protocol/siege.md`, "Taking away guards and barricades").
+- Its button sends a guard away in peace and takes a barricade down in a war, for the positions that may.
+- Eight refusal texts of the fortress windows did not match the original's; they do now.
+- OPEN: the button on a monster called in a war.
+
 ## Round 1067 — Blessings and the Cave of Discipline
 
 - The fortress's manager has its two missing lines: blessing buffs, and a cave of monsters the holding guild opens twice a day (`docs/protocol/siege.md`, "Blessings", "The Cave of Discipline").

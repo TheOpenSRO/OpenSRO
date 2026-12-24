@@ -133,6 +133,7 @@ const COMMON_LAYOUT := "resinfo\\iftw_commonenemy.txt"
 const SPECIAL_LAYOUT := "resinfo\\iftw_specialmob.txt"
 const PLAYER_LAYOUT := "resinfo\\iftw_player.txt"
 const JOB_PLAYER_LAYOUT := "resinfo\\iftw_jobplayer_trijob2.txt"
+const OBJECT_LAYOUT := "resinfo\\iftw_fortressstructure.txt"
 ## The defines the container and the kinds' insides are read with (see the
 ## header). The kinds' layouts branch only on UI_UPDATE_2009_FIRST.
 const CONTAINER_DEFINES := ["UI_UPDATE_2009_FIRST", "APPLY_SIEGE_FORTRESS_SYSTEM"]
@@ -172,6 +173,13 @@ var _special: Control = null
 ## attack target), so nothing selects them yet.
 var _player: Control = null
 var _job_player: Control = null
+## A fortress's own (round 1068, READ c:0x699540): its gates, towers and heart
+## show the common piece, without level and rank; its guards, barricades and
+## called monsters the structure piece, with a button to take them away.
+var _plain: Control = null
+var _object: Control = null
+var _remove: BaseButton = null
+signal remove_asked(owner_key: String)
 var _close: BaseButton = null
 
 ## The buff viewer (round 638), under the shown piece; null without an
@@ -300,7 +308,8 @@ func setup() -> bool:
 	# gets a TextureRect at its authored rect (round 638).
 	_player = _build_kind(sec.control_by_name.get("GDR_TW_PLAYERWND"), PLAYER_LAYOUT, KINDRED_MARK)
 	_job_player = _build_kind(sec.control_by_name.get("GDR_TW_JOB_PLAYERWND"), JOB_PLAYER_LAYOUT, "GDR_TWJP_KINDRED_MARK")
-	for w in [_common, _special, _player, _job_player]:
+	_build_fortress_kinds(sec)
+	for w in [_common, _special, _player, _job_player, _plain, _object]:
 		if w != null:
 			w.visible = false
 			add_child(w)
@@ -424,6 +433,73 @@ func _build_kind(piece: UiLayoutParser.ControlDef, layout_path: String,
 		inner.add_child(gem)
 	return win
 
+## Both are 236 wide; the common piece's art for them is the narrow one's (READ
+## c:0x69a6c0), the gauges are 208 and 195 (c:0x564df0).
+const FORTRESS_SIZE := Vector2i(236, 51)
+const PLAIN_ART := [Vector2(0.530273, 0.0), Vector2(0.72168, 0.099609)]
+
+func _build_fortress_kinds(sec: UiLayoutParser.SectionDef) -> void:
+	var common: UiLayoutParser.ControlDef = sec.control_by_name.get("GDR_TW_COMMONENEMY")
+	if common != null:
+		_plain = _build_kind(_sized(common, PLAIN_ART[0], PLAIN_ART[1]), COMMON_LAYOUT, "GDR_TWCE_GEM")
+	if _plain != null:
+		_plain.name = "GDR_TW_FORTRESS_PLAIN"
+		_move_authored(_plain.find_child("GDR_TWCE_GAUGE_HPGAUGE", true, false), null, Vector2(208, 4))
+		_move_authored(_plain.find_child("GDR_TWCE_TEXT_ID", true, false), null, Vector2(177, 12))
+	var piece: UiLayoutParser.ControlDef = sec.control_by_name.get("GDR_TW_FORTRESSSTRUCTER")
+	if piece != null:
+		_object = _build_kind(_sized(piece, piece.uv_lt, piece.uv_rb), OBJECT_LAYOUT, "GDR_TWFS_GEM")
+	if _object != null:
+		_move_authored(_object.find_child("GDR_TWFS_GAUGE_HPGAUGE", true, false), null, Vector2(195, 4))
+		_move_authored(_object.find_child("GDR_TWFS_TEXT_ID", true, false), null, Vector2(177, 12))
+		_remove = _object.find_child("GDR_TWFS_D_BUTTON", true, false) as BaseButton
+		if _remove != null:
+			_remove.pressed.connect(func() -> void: remove_asked.emit(shown_key))
+
+static func _sized(piece: UiLayoutParser.ControlDef, uv_lt: Vector2, uv_rb: Vector2) -> UiLayoutParser.ControlDef:
+	var out := UiLayoutParser.ControlDef.new()
+	out.name = piece.name
+	out.ddj = piece.ddj
+	out.rect = piece.rect
+	out.rect.size = FORTRESS_SIZE
+	out.uv_lt = uv_lt
+	out.uv_rb = uv_rb
+	return out
+
+## Shows something of a fortress's: `object` in the structure piece, with its
+## button when `removable`.
+func show_fortress(target_name: String, hp: int, max_hp: int, owner_key: String, object: bool, removable: bool) -> void:
+	var want := _object if object else _plain
+	if want == null:
+		return
+	_shown = want
+	for w in [_common, _special, _player, _job_player, _plain, _object]:
+		if w != null:
+			w.visible = (w == want)
+	custom_minimum_size = want.size
+	size = want.size
+	if _close != null:
+		_close.move_to_front()
+	_icon = null
+	_level_row = null
+	_rank_row = null
+	var tag := "GDR_TWFS_" if object else "GDR_TWCE_"
+	_gem = want.find_child(tag + "GEM_art", true, false) as TextureRect
+	_gauge = want.find_child(tag + "GAUGE_HPGAUGE", true, false) as TextureProgressBar
+	_name = want.find_child(tag + "TEXT_ID", true, false) as Label
+	if _name != null:
+		_name.text = target_name
+		_name.add_theme_color_override("font_color", Color.WHITE)
+	if _gem != null:
+		_gem.texture = _builder.load_texture(GEM_DIR + "tw_gem_normal.ddj") if _builder != null else null
+	if _remove != null:
+		_remove.visible = removable
+	set_hp(hp, max_hp)
+	visible = true
+	shown_key = owner_key
+	place()
+	_show_buffs(want, owner_key)
+
 ## The monster rarities the table 0x69a2d0 maps to the special-mob window;
 ## any other value shows no piece (see the header).
 const MONSTER_RARITIES_WITH_WINDOW := [0, 1, 3, 4, 5, 6, 7, 8]
@@ -438,7 +514,7 @@ static func monster_window(rarity: int) -> String:
 func _select(rarity: int) -> void:
 	var want: Control = _special if monster_window(rarity) == "special" else null
 	_shown = want
-	for w in [_common, _special, _player, _job_player]:
+	for w in [_common, _special, _player, _job_player, _plain, _object]:
 		if w != null:
 			w.visible = (w == want)
 	var at := want.size if want != null else Vector2.ZERO
@@ -523,7 +599,7 @@ func show_player(target_name: String, owner_key: String = "", race: int = -1) ->
 	if _player == null:
 		return
 	_shown = _player
-	for w in [_common, _special, _player, _job_player]:
+	for w in [_common, _special, _player, _job_player, _plain, _object]:
 		if w != null:
 			w.visible = (w == _player)
 	custom_minimum_size = _player.size
@@ -560,7 +636,7 @@ func show_job_player(target_name: String, owner_key: String, race: int, job_stat
 		show_player(target_name, owner_key, race)
 		return
 	_shown = _job_player
-	for w in [_common, _special, _player, _job_player]:
+	for w in [_common, _special, _player, _job_player, _plain, _object]:
 		if w != null:
 			w.visible = (w == _job_player)
 	custom_minimum_size = _job_player.size

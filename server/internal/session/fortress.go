@@ -106,6 +106,9 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 			refuse(code)
 		}
 		return
+	case siege.CmdDismiss, siege.CmdTakeDown:
+		rt.remove(ctx, sess, e, binary.LittleEndian.Uint32(data), cmd, body)
+		return
 	case siege.CmdOperate:
 		npc := binary.LittleEndian.Uint32(data)
 		if _, offers := npcOffers(e, npc, siege.PulleyInteraction); !offers {

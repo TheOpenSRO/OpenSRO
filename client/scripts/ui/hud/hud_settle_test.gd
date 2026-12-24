@@ -141,7 +141,8 @@ func _initialize() -> void:
 	_settled("minimap", minimap, 3)
 	_settled("player info", pmi, 3)
 	_check(target_built, "the target window builds from the fixture")
-	_settled("target", target, 2)
+	# The common piece twice: a fortress's gates and towers have their own (round 1068).
+	_settled("target", target, 4)
 	# The gem art is drawn at the gem slot's authored 20x20, not at the
 	# slot's clamped size.
 	var gem := target.find_child("GDR_TWCE_GEM_art", true, false) as Control

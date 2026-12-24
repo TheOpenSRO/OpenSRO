@@ -38,6 +38,10 @@ const CMD_NOTICE_WRITE := 0x1a
 ## The manager's blessings, {u32 blessing}, and the fortress's cave ("Blessings",
 ## "The Cave of Discipline").
 const CMD_BLESS := 0x1c
+## Sends a guard away / takes a barricade down; they name it where the others
+## name the NPC.
+const CMD_DISMISS := 0x16
+const CMD_TAKE_DOWN := 0x17
 const CMD_CAVE_INFO := 0x1d
 const CMD_CAVE_OPEN := 0x1e
 const CMD_CAVE_ENTER := 0x1f
@@ -355,8 +359,10 @@ func handle_reply(data: PackedByteArray) -> bool:
 				v = {"hired": c.u8()}
 			CMD_NOTICE_READ:
 				v = {"fortress": c.u32(), "notice": c.text()}
-			CMD_NOTICE_WRITE, CMD_BLESS, CMD_CAVE_OPEN:
+			CMD_NOTICE_WRITE, CMD_BLESS, CMD_CAVE_OPEN, CMD_DISMISS:
 				pass
+			CMD_TAKE_DOWN:
+				v = {"id": c.u32()}
 			CMD_CAVE_INFO:
 				v = {"used": c.u8(), "open": c.u8() == 1, "inside": 0}
 				if v["open"]:

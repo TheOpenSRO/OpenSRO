@@ -11448,6 +11448,7 @@ func _build_target_window() -> void:
 		_last_attack_target = -1
 		_selected_character = -1
 		print("World3D: target %s gone -- deselected" % owner_key))
+	_hud_target.remove_asked.connect(func(_key: String) -> void: _fortress_ui.ask_remove(_last_attack_target))
 	if not _hud_target.setup():
 		# No archive: no window, no stand-in. Keep the node so callers are
 		# null-safe through the wrappers below.
@@ -11476,6 +11477,11 @@ func _show_target(monster_id: int) -> void:
 	var snap = _monster_snapshots.get(monster_id)
 	if snap == null:
 		_hud_target.clear()
+		return
+	var ours := _fortress_ui.target_look(monster_id, snap)
+	if not ours.is_empty():
+		_hud_target.show_fortress(snap.monster_name, snap.hp, snap.max_hp, _fx_owner_key(monster_id, SkillNet.OWNER_MONSTER),
+			ours["object"], ours["removable"])
 		return
 	_hud_target.show_target(snap.monster_name, snap.level, snap.rarity, snap.hp, snap.max_hp,
 		_fx_owner_key(monster_id, SkillNet.OWNER_MONSTER), snap.party)

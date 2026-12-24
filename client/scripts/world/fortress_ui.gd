@@ -48,16 +48,19 @@ static var ERRORS := {0x2806: "UIIT_MSG_FORT_MANAGER_EMPLOY_NOTGRANT", 0x2807: "
 	0x280e: "UIIT_MSG_ERROR_GUILD_LEVEL_UP_GP_DEFICIT", 0x280f: "UIIT_MSG_INTERACTION_FAIL_NOT_ENOUGH_MONEY",
 	0x2815: "UIIT_MSG_FORT_MANAGER_TAX_ERROR_02", 0x2818: "UIIT_MSG_FORT_ETC_ERROR_WRONGACTION_FORTWAR",
 	0x2838: "UIIT_MSG_FORT_MANAGER_TAX_ERROR_03", 0x283f: "UIIT_MSG_FORTRESS_ERR_OVER_MAX_GUILD_INTRODUCTION_LEN",
-	0x2821: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06", 0x2823: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06",
-	0x2824: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06", 0x2825: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06",
-	0x2830: "UIIT_MSG_FORT_BATTLEAIDE_REPAIR_FAIL", 0x2831: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06",
-	0x2833: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_02", 0x2834: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL2",
-	0x2835: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL", 0x2836: "UIIT_MSG_ERROR_GUILD_LEVEL_UP_GP_DEFICIT",
+	0x2821: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_01", 0x2823: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_01",
+	0x2824: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_01", 0x2825: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_01",
+	0x2830: "UIIT_MSG_FORT_BATTLEAIDE_REPAIR_FAIL", 0x2831: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_01",
+	0x2833: "UIIT_MSG_GUILDERR_PERMISSION_DENIED", 0x2834: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL2",
+	0x2835: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL", 0x2836: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL",
 	0x2837: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL3", 0x2839: "UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_FAIL4",
 	0x280a: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_01", 0x2816: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_02",
 	0x2819: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_03", 0x281a: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_04",
-	0x281b: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_05", 0x281c: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_06",
+	0x281b: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_05", 0x281c: "UIIT_MSG_STRGERR_INVENTORY_FULL",
 	0x284c: "UIIT_MSG_GUILD_INTRODUCE_ERR",
+	0x282a: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_04", 0x282b: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_05",
+	0x282c: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06", 0x282e: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06",
+	0x282f: "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_06",
 	0x2840: "UIIT_MSG_FORTRESS_ERR_NOT_FOUND_BLESS_BUFF", 0x2841: "UIIT_MSG_FORTRESS_ERR_CANT_ENGAGE_BLESS_BUFF",
 	0x2842: "UIIT_MSG_FORTRESS_ERR_NOT_FOUND_DUNGEON", 0x2843: "UIIT_MSG_FORTRESS_ERR_CANT_CREATE_DUNGEON_BY_MAX_COUNT",
 	0x2844: "UIIT_MSG_FORTRESS_ERR_ALREADY_CREATED_DUNGEON", 0x2845: "UIIT_MSG_FORTRESS_ERR_FAILED_CREATE_DUNGEON",
@@ -145,11 +148,49 @@ static var gate_state := 0
 ## administrator.
 static var PULLEY_POSITIONS := [1, 2, 4]
 
-static func may_operate() -> bool:
+static func may_operate(positions: Array = PULLEY_POSITIONS) -> bool:
 	for m: GuildData.Member in NetClient.guild_data.members:
 		if m.member_name == NetClient.current_character_name:
-			return m.member_class == GuildData.CLASS_MASTER or PULLEY_POSITIONS.has(m.siege_authority)
+			return m.member_class == GuildData.CLASS_MASTER or positions.has(m.siege_authority)
 	return false
+
+## Those that send a guard away.
+static var GUARD_POSITIONS := [1, 4]
+
+## How the target window shows a monster id of a fortress's: {object, removable},
+## {} for a common monster (READ c:0x699540). The button (c:0x564df0) is for the
+## guild's own: in peace on a guard, in the war on a barricade.
+func target_look(id: int, snap: Object) -> Dictionary:
+	var guard: Array = NetClient.fortress.guards.get(id, [])
+	if not guard.is_empty():
+		return {"object": true, "removable": not world.call("_in_fortress_war") and _own_guild(int(guard[0])) and may_operate(GUARD_POSITIONS)}
+	var rec: Object = _tables().records.get(id)
+	if rec != null and rec.siege != null:
+		var wall: bool = rec.kind == StructureSpawnNet.KIND_SIEGE + SiegeStructNet.BARRICADE
+		return {"object": wall, "removable": wall and world.call("_in_fortress_war") and _own_guild(_holder(_ground())) and may_operate()}
+	return {"object": true, "removable": false} if String(snap.code_name).begins_with("MOB_FW_") else {}
+
+static func _own_guild(id: int) -> bool:
+	return NetClient.guild_data.in_guild and id != 0 and id == NetClient.guild_data.guild_id
+
+## The fortress on whose ground the player stands, 0 elsewhere.
+func _ground() -> int:
+	var region: Vector2i = world.get("_zone_region")
+	return int(NetClient.fortress.grounds.get(TextZoneNameReader.region_id(region.x, region.y), 0))
+
+## Its guild: a barricade's record names none (READ c:0x564df0).
+static func _holder(fortress: int) -> int:
+	return int((NetClient.fortress.rows.get(fortress, {}) as Dictionary).get("guild_id", 0))
+
+## The button's question (READ c:0x565590), then the command.
+func ask_remove(id: int) -> void:
+	var snap: Object = world.get("_monster_snapshots").get(id)
+	if snap == null or not target_look(id, snap).get("removable", false):
+		return
+	var cmd: int = FortressNet.CMD_DISMISS if NetClient.fortress.guards.has(id) else FortressNet.CMD_TAKE_DOWN
+	var fortress := _ground()
+	_ask(_fill("UIIT_MSG_FORT_STRUCTURE_DELETE_WINDOW", "Do you want to remove [%s]?", [snap.monster_name]), func() -> void:
+		_put(FortressNet.encode(id, cmd, fortress)))
 
 ## A gate's pulley's line for the holder's guild (READ c:0x6ff50f): opens a shut
 ## gate, shuts an open one; red without the position. A broken gate has none.
@@ -239,7 +280,9 @@ func handle_service(key: String) -> bool:
 	return true
 
 func _send(cmd: int, extra: PackedByteArray = PackedByteArray()) -> void:
-	var data := FortressNet.encode(_npc, cmd, _id, extra)
+	_put(FortressNet.encode(_npc, cmd, _id, extra))
+
+func _put(data: PackedByteArray) -> void:
 	print("FORTRESS sent %s" % data.hex_encode())
 	if send.is_valid():
 		send.call(data)
@@ -387,6 +430,8 @@ func on_answer(cmd: int, code: int, v: Dictionary) -> void:
 		FortressNet.CMD_UPGRADE:
 			_line("UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_COMPLETE", "[%s] Upgrade is complete.", [_struct_name(int(v["id"]))])
 			_send(FortressNet.CMD_UPGRADES)
+		FortressNet.CMD_DISMISS:
+			_line("UIIT_MSG_FORT_COMMON_DISMISS_COMPLETE", "Guard/monster are exterminated.")
 		FortressNet.CMD_BLESS:
 			_line("UIIT_MSG_FORTRESS_BUFF", "You have received the Fortress War Blessing Buff.")
 		FortressNet.CMD_CAVE_INFO:

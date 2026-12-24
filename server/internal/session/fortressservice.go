@@ -63,11 +63,16 @@ func holders(ctx context.Context, f siege.Fortress, characterID int64) (*guild.G
 
 // mayCommand reports the guild's master, commander, deputy or administrator.
 func mayCommand(g *guild.Guild, characterID int64) bool {
+	return positioned(g, characterID, siege.MayOperate)
+}
+
+// positioned reports the guild's master or a member whose position may.
+func positioned(g *guild.Guild, characterID int64, may func(uint8) bool) bool {
 	if characterID == g.LeaderID {
 		return true
 	}
 	for _, m := range g.Members {
-		if m.CharacterID == characterID && siege.MayOperate(m.SiegeAuthority) {
+		if m.CharacterID == characterID && may(m.SiegeAuthority) {
 			return true
 		}
 	}

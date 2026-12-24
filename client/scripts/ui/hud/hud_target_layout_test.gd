@@ -94,6 +94,33 @@ func _job_player() -> String:
 		+ _control("GDR_TWJP_JOB_GRADE", "CIFStatic", 12, "153,36,35,12")
 		+ _control("GDR_TWJP_JOB_ALIAS", "CIFStatic", 1, "39,10,127,12"))
 
+func _fortress_object() -> String:
+	return _layout(_control("GDR_TWFS_D_BUTTON", "CIFButton", 11, "216,29,16,16", ATLAS)
+		+ _control("GDR_TWFS_GEM", "CIFStatic", 10, "8,5,20,20")
+		+ _control("GDR_TWFS_GAUGE_HPGAUGE", "CIFGauge", 1, "14,37,50,4", "interface\\targetwindow\\tw_hp.ddj")
+		+ _control("GDR_TWFS_TEXT_ID", "CIFStatic", 0, "34,10,137,12"))
+
+## Round 1068: a fortress's gates, towers and heart in the common piece, its
+## guards and barricades in the structure piece with the button.
+func _fortress_checks(target: Control) -> void:
+	var asked := []
+	target.connect("remove_asked", func(key: String) -> void: asked.append(key))
+	target.call("show_fortress", "Main gate", 30, 60, "monster:7", false, false)
+	var plain := target.get_node("GDR_TW_FORTRESS_PLAIN") as Control
+	var object := target.get_node("GDR_TW_FORTRESSSTRUCTER") as Control
+	var gauge := plain.find_child("GDR_TWCE_GAUGE_HPGAUGE", true, false) as TextureProgressBar
+	_check(plain.visible and not object.visible and not target.get_node("GDR_TW_SPECIALMOBWND").visible and target.size == Vector2(236, 51), "a gate shows the common piece")
+	_check((plain.find_child("GDR_TWCE_TEXT_ID", true, false) as Label).text == "Main gate" and is_equal_approx(gauge.value, 50.0), "its name and health")
+	target.call("show_fortress", "Guard", 60, 60, "monster:8", true, true)
+	var button := object.find_child("GDR_TWFS_D_BUTTON", true, false) as BaseButton
+	_check(object.visible and not plain.visible and button.visible and target.size == Vector2(236, 51), "a guard shows the structure piece and its button")
+	button.pressed.emit()
+	_check(asked == ["monster:8"], "which asks: %s" % str(asked))
+	target.call("show_fortress", "Guard", 60, 60, "monster:8", true, false)
+	_check(object.visible and not button.visible, "no button for others")
+	target.call("show_target", "Mangyang", 9, 0, 54, 54)
+	_check(not object.visible and target.size == Vector2(236, 78), "a monster has its own again")
+
 func _ifdef_key(path: String, defines: Array) -> String:
 	return "%s%s%s" % [path, char(1), char(2).join(PackedStringArray(defines))]
 
@@ -118,7 +145,7 @@ func _builder() -> UiBuilder:
 	cache[_ifdef_key("resinfo\\iftargetwindow.txt", both)] = UiLayoutParser.parse(_container(), true, both)
 	cache["resinfo\\iftargetwindowex.txt"] = UiLayoutParser.parse(_container_ex())
 	for pair in [["resinfo\\iftw_commonenemy.txt", _common()], ["resinfo\\iftw_specialmob.txt", _special()],
-			["resinfo\\iftw_player.txt", _player()], ["resinfo\\iftw_jobplayer_trijob2.txt", _job_player()]]:
+			["resinfo\\iftw_player.txt", _player()], ["resinfo\\iftw_jobplayer_trijob2.txt", _job_player()], ["resinfo\\iftw_fortressstructure.txt", _fortress_object()]]:
 		cache[_ifdef_key(pair[0], ui)] = UiLayoutParser.parse(pair[1], true, ui)
 		cache[pair[0]] = UiLayoutParser.parse(pair[1])
 	var img := Image.create(ATLAS_SIZE.x, ATLAS_SIZE.y, false, Image.FORMAT_RGBA8)
@@ -209,6 +236,7 @@ func _checks(script: GDScript) -> void:
 		var level := target.find_child("GDR_TWSM_LEVEL", true, false) as Label
 		_check(rank != null and rank.text == case[2], "rarity %d: the rank row reads '%s' (got '%s')" % [rarity, case[2], rank.text if rank != null else null])
 		_check(level != null and level.text == "Lv 9", "rarity %d: the level row reads 'Lv 9' (got '%s')" % [rarity, level.text if level != null else null])
+	_fortress_checks(target)
 	# Where CIFTargetWindowSpecialMob::Create and 0x69b4c0 put the rows
 	# (round 592): the gauge 208x4 at 14,37, the rank icon at 85,54 and the
 	# rank text at 105,56 -- and they stay there once settled.

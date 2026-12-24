@@ -705,3 +705,34 @@ Data: `fortressstructures.csv` has the flags and a `Skill` column, and
 `fortressguards.csv` the called guards. Both come from `export-refdata -mode
 gameworlds`; give it `characterdata_*.txt`, and `textdata_object*.txt` for the
 guards' names.
+
+## Taking away guards and barricades
+
+READ (commands 0x16 at s:0x633ec0 and 0x17 at s:0x634020). Both are the
+common request with the thing's own object id in place of an NPC's.
+
+| Command | Takes away | When (the client's button) | Positions | Success |
+|---|---|---|---|---|
+| 0x16 | a posted guard | peace | commander, administrator | `{0x16, 1}` |
+| 0x17 | a barricade | war | commander, deputy, administrator | `{0x17, 1, u32 zone}` |
+
+The tests, in order: 0x282a no guard / 0x282b no barricade, 0x282c another
+guild's, 0x282e (guard) / 0x282f (barricade) the wrong position, then the
+fortress. The client asks `UIIT_MSG_FORT_STRUCTURE_DELETE_WINDOW` first and
+reports a guard's end with `UIIT_MSG_FORT_COMMON_DISMISS_COMPLETE`; a
+barricade's end has no text.
+
+A barricade's record names no guild, so the client goes by the fortress's holder.
+
+OPEN: the same button on a monster called in a war, for the commander who
+called it (`UIIT_MSG_FORT_SUMMONMON_DISMISS_WINDOW`).
+
+Command 0x0a builds a structure on the server (s:0x6341b0), but no window of
+the client sends it; ours does not take it.
+
+### Target windows
+
+READ (c:0x699540). Guards, called monsters and barricades use
+`iftw_fortressstructure.txt`, whose button (c:0x564df0) is the one above.
+Gates, towers, the heart and headquarters use the common piece: name and
+health, no level and no rank.
