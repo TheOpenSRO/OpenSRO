@@ -112,6 +112,9 @@ func mayStrikeMonster(characterID int64, m combat.Monster) bool {
 	if m.Structure {
 		return fortressStrikeCode(characterID, m) == 0
 	}
+	if guardStrikeCode(characterID, m.ID) != 0 {
+		return false
+	}
 	return uniqueBuildAllows(characterID, m) && !doorBetween(characterID, m)
 }
 
@@ -120,6 +123,9 @@ func mayStrikeMonster(characterID int64, m combat.Monster) bool {
 func monsterStrikeRefusal(characterID int64, m combat.Monster) string {
 	if m.Structure {
 		return fortressRefusalText(fortressStrikeCode(characterID, m))
+	}
+	if code := guardStrikeCode(characterID, m.ID); code != 0 {
+		return fortressRefusalText(code)
 	}
 	if uniqueBuildAllows(characterID, m) {
 		return pvpRefusalText(jobs.ErrPathBlocked)
@@ -130,5 +136,5 @@ func monsterStrikeRefusal(characterID int64, m combat.Monster) string {
 // outOfMobsReach is a target a monster neither notices, keeps nor strikes: one
 // that is hidden, or behind a closed door.
 func outOfMobsReach(m combat.Monster, id int64) bool {
-	return concealedFromMob(m, id) || doorBetween(id, m)
+	return concealedFromMob(m, id) || doorBetween(id, m) || !guardMinds(m.ID, id)
 }

@@ -519,6 +519,12 @@ const (
 func ParseObjectNames(rows [][]string) ObjectNames {
 	out := ObjectNames{}
 	for _, cols := range rows {
+		// Newer tables carry the row's number before its token.
+		if len(cols) > nameColToken+1 {
+			if _, err := strconv.Atoi(strings.TrimSpace(cols[nameColToken])); err == nil {
+				cols = append([]string{cols[nameColService]}, cols[nameColToken+1:]...)
+			}
+		}
 		if len(cols) <= nameColToken {
 			continue
 		}

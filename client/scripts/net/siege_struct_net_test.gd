@@ -31,6 +31,9 @@ func _run() -> void:
 	_check(got[0] != null and got[0].broken() and got[0].guild_id == 0 and got[1].pos == got[1].data.size(), "a headquarters nobody has")
 	got = _read("0500000002000000550000000000" + BODY + "0900000007004b656570657273", 5)
 	_check(got[0] != null and got[0].guild_id == 9 and got[0].guild_name == "Keepers" and got[1].pos == got[1].data.size(), "a guild's headquarters")
+	# A guild's flag: the common record, then its guild and health.
+	got = _read("05000000" + BODY + "0900000007004b65657065727328000000", 7)
+	_check(got[0] != null and got[0].guild_name == "Keepers" and got[0].hp == 40 and got[0].npc.uid == 7 and got[1].pos == got[1].data.size(), "a guild's flag")
 	got = _read("0500000002000000550000000000" + BODY.left(40), 3)
 	_check(got[0] == null and got[1].error != "", "a record cut short is refused")
 	# The same bytes through the readers of 0x3015 and the groups.
@@ -42,7 +45,7 @@ func _run() -> void:
 	_check(group.error == "" and group.structures.size() == 2 and group.structures[1].ref_id == 5, "a group with two gates: " + str(group.error))
 	var codes := {"STRUCTURE_FORT_STONE_JA_01": 1, "STRUCTURE_SMALL_DARK_TOWER_04": 2, "STRUCTURE_GUARD_TOWER_01": 2,
 		"STRUCTURE_SMALL_GATE_BJ_02": 3, "STRUCTURE_BIG_GATE_CT_04": 3, "STRUCTURE_BIG_DEFENSIVE_POSITION_00": 4, "STRUCTURE_HEADQUARTERS_01": 5,
-		"STRUCTURE_BARRICADE_09": 6, "STRUCTURE_GOD_BIG_GATE_FLAME_1": 0, "STRUCTURE_GATE_PULLEY_01": 0, "MOB_CH_MANGNYANG": 0}
+		"STRUCTURE_BARRICADE_09": 6, "STRUCTURE_HEALING_FLAG": 7, "STRUCTURE_AGGRESSIVE_FLAG_UP": 7, "STRUCTURE_GOD_BIG_GATE_FLAME_1": 0, "STRUCTURE_GATE_PULLEY_01": 0, "MOB_CH_MANGNYANG": 0}
 	for c in codes:
 		_check(SiegeStructNet.kind_of_code(c) == codes[c], "%s is a %d" % [c, codes[c]])
 	_done = true

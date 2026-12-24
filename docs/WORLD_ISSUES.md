@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1064 — The fortress's made items are used
+
+- Tablets call guards, flags help their guild around them, manuals build barricades and headquarters, repair kits mend structures, shock bombs stun, scrolls call a monster in peace (`docs/protocol/siege.md`, "Using the made items"). Guard towers from level 2 and the heart put states on enemies around them.
+- MEASURED in the game with two players of rival guilds: a flag of each side, a barricade built, hit and broken, a headquarters built, a guard that killed an attacker, who came back at the headquarters 15 s later, the bomb's stun, the repair kit on a barricade and the heart's frostbite. Not seen in the game yet: the scrolls, and the towers' states.
+- Fixed on the way: names in newer text tables, which number their rows, were not read.
+- OPEN: guards in peace, siege weapons, command posts. A player who dies in the war and logs in again stands alive in town.
+
 ## Round 1063 — The fortress's blacksmith and trainer
 
 - The guild that holds a fortress orders items from its hired blacksmith, waits until they are made and collects them, a stack at a time (`docs/protocol/siege.md`, "The blacksmith and the trainer"). The trainer works the same way for pets.

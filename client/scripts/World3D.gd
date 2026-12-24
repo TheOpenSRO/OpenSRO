@@ -16082,6 +16082,8 @@ func _wire_flagwar() -> FlagwarUi:
 
 ## Round 1055: the fortress manager (FortressUi).
 var _fortress_ui: FortressUi
+## Round 1064: aiming what a guild uses in its war.
+var _fort_items: FortItemUse
 
 func _wire_fortress() -> void:
 	if _fortress_ui == null:
@@ -16089,6 +16091,10 @@ func _wire_fortress() -> void:
 		_fortress_ui.name = "FortressUi"
 		add_child(_fortress_ui)
 		_fortress_ui.setup(self)
+		_fort_items = FortItemUse.new()
+		_fort_items.name = "FortItemUse"
+		add_child(_fort_items)
+		_fort_items.setup(self)
 		NetClient.fortress.period_changed.connect(func(_kind: int) -> void: _recolour_enemy_plates())
 
 ## Round 1058: whether this player stands on a fortress's ground while the war is
@@ -30922,6 +30928,9 @@ var _hover_reached_world := false
 func _input(event: InputEvent) -> void:
 	if title_mode:
 		return
+	if _fort_items != null and _fort_items.handle(event, wheel_over_window(get_viewport().gui_get_hovered_control())):
+		get_viewport().set_input_as_handled()
+		return
 	# Round 818: whether this wheel step is a window's, asked before the GUI
 	# has it -- a list it scrolls can move the row out from under the mouse,
 	# and the control under it then is no window's (wheel_over_window).
@@ -31161,6 +31170,8 @@ func _dispatch_left_click(screen_pos: Vector2) -> String:
 			return "select_self"
 		print("CLICK: at %s ignored -- the player is dead" % str(screen_pos))
 		return "dead"
+	if _fort_items != null and _fort_items.active():
+		return _fort_items.click(screen_pos)
 	# Any new click ends a talk approach still walking (round 701; OURS in
 	# part: retail's ground click clears it, FUN_009ec570 writing +0x20 = 0,
 	# and a new object click replaces it; a monster's select is not read to).
@@ -37294,9 +37305,15 @@ var _own_hp_seq := 0
 func _own_hp_told() -> void:
 	_own_hp_seq += 1
 
+## Round 1064: a blow stops a fortress structure's building (READ c:0x8a9e30).
+func _fort_item_hurt() -> void:
+	if _fort_items != null:
+		_fort_items.hurt()
+
 ## A blow whose push came when _own_hp_seq was `seq` lands: its HP only when
 ## nothing newer has told it; its death line and dead state whatever came.
 func _show_own_strike_landed(attacked: CombatNet.MonsterAttacked, seq: int) -> void:
+	_fort_item_hurt()
 	var current := seq == _own_hp_seq
 	if not current:
 		print("World3D: the blow of monster %d lands -- its HP %d is older than the HP shown, kept" % [
@@ -37332,6 +37349,7 @@ func _show_own_strike_landed(attacked: CombatNet.MonsterAttacked, seq: int) -> v
 ## revive. That the retail client plays a death clip and leaves the body down
 ## was not read here; the clip type is the body table's own.
 func _play_player_struck() -> void:
+	_fort_item_hurt()
 	# Round 808: a blow on a player arms the 5 s battle stance (READ,
 	# FUN_00a49290 0xa4966b; COMBAT_STANCE_SECONDS).
 	_last_combat_time = _player_anim_time

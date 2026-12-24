@@ -26,3 +26,16 @@ func (h *Hub) SetStructureHP(id int64, hp, maxHP int) bool {
 	delete(h.hits, id)
 	return true
 }
+
+// RemoveStructure takes structure id out of the hub.
+func (h *Hub) RemoveStructure(id int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if m := h.byID[id]; m == nil || !m.Structure {
+		return
+	}
+	delete(h.byID, id)
+	delete(h.facing, id)
+	delete(h.lastBlow, id)
+	delete(h.hits, id)
+}

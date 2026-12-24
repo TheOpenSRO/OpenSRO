@@ -18,6 +18,9 @@ const (
 	Position     StructKind = 4 // a defensive position
 	Headquarters StructKind = 5
 	Barricade    StructKind = 6
+	// Flag is a guild's flag, TypeID4 2 of type 1,2,4 in the original; OURS: a
+	// kind here, since it is hit as the structures are.
+	Flag StructKind = 7
 )
 
 // StateBroken is a structure's state bit at 0 health.
@@ -182,6 +185,10 @@ func (b *Battle) Hit(s *Struct, guild int64, damage int, basic bool) Blow {
 		return out
 	}
 	out.Broke = true
+	if s.Kind == Headquarters {
+		s.Unbuild()
+		return out
+	}
 	s.State |= StateBroken
 	if s.Kind == Heart {
 		if out.Taken = b.taker(); out.Taken != 0 {
@@ -190,6 +197,10 @@ func (b *Battle) Hit(s *Struct, guild int64, damage int, basic bool) Blow {
 	}
 	return out
 }
+
+// Unbuild leaves a headquarters' bare place, nobody's (READ s:0x634fd0: a broken
+// one goes back to its first object, without a guild).
+func (s *Struct) Unbuild() { s.Guild, s.Level, s.HP, s.MaxHP, s.State = 0, 0, 0, 0, 0 }
 
 func (b *Battle) hurtHeart(guild, damage int64) {
 	for i := range b.heart {
@@ -232,7 +243,7 @@ func (b *Battle) clearField() {
 	b.Structs = slices.DeleteFunc(b.Structs, func(s *Struct) bool { return s.Kind == Barricade })
 	for _, s := range b.Structs {
 		if s.Kind == Headquarters {
-			s.Guild, s.HP, s.State = 0, 0, 0
+			s.Unbuild()
 		}
 	}
 }

@@ -74,6 +74,8 @@ const INFO_NOTICE := 0x1a
 ## original's gates are talked to through the server; this client places its own.
 const INFO_RATES := 0x80
 const INFO_GROUNDS := 0x81
+## Whose guild's the called guards are (round 1064).
+const INFO_GUARDS := 0x82
 
 ## A fortress's state changed.
 signal changed
@@ -103,6 +105,8 @@ var rates := {}
 var periods := 0
 ## Region id -> the fortress whose ground it is (OURS, INFO_GROUNDS).
 var grounds := {}
+## A called guard's monster id -> [its guild's id, its name] (OURS, INFO_GUARDS).
+var guards := {}
 ## This player's guild's fortress, 0 for none, and the NPCs it hired.
 var own := 0
 var hired := 0
@@ -223,6 +227,14 @@ func handle_info(data: PackedByteArray) -> bool:
 			if not c.ok:
 				return false
 			grounds = got
+		INFO_GUARDS:
+			var got := {}
+			for _i in c.u8():
+				var id := c.u32()
+				got[id] = [c.u32(), c.text()]
+			if not c.ok:
+				return false
+			guards = got
 		INFO_TAX_RATIO:
 			var id := c.u32()
 			var rate := c.s16()

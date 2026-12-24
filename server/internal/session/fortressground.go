@@ -98,6 +98,9 @@ func fortressReturn(ctx context.Context, e world.Entity) (arrivalPlace, bool) {
 	case siege.Defender:
 		return f.besideHeart(fortress)
 	case siege.Attacker:
+		if at, ok := f.atCamp(ctx, fortress, e.CharacterID); ok {
+			return at, true
+		}
 		return f.atGate(fortress)
 	}
 	return arrivalPlace{}, false
@@ -108,15 +111,35 @@ const heartDistance = 80.0
 
 func (f *fortressField) besideHeart(fortress int64) (arrivalPlace, bool) {
 	for _, s := range f.structs {
-		if s.fortress != fortress || s.Kind != siege.Heart {
-			continue
+		if s.fortress == fortress && s.Kind == siege.Heart {
+			return s.beside()
 		}
-		zone, bucket, pos, frame, ok := placeRegion(int(s.place.Region), s.place.X, s.place.Y, s.place.Z, false)
-		a := rand.Float64() * 2 * math.Pi
-		pos.X, pos.Z = pos.X+heartDistance*math.Cos(a), pos.Z+heartDistance*math.Sin(a)
-		return arrivalPlace{zone, bucket, pos, frame}, ok
 	}
 	return arrivalPlace{}, false
+}
+
+// beside is a place round a structure, at a random angle.
+func (s *fortressStruct) beside() (arrivalPlace, bool) {
+	zone, bucket, pos, frame, ok := placeRegion(int(s.place.Region), s.place.X, s.place.Y, s.place.Z, false)
+	a := rand.Float64() * 2 * math.Pi
+	pos.X, pos.Z = pos.X+heartDistance*math.Cos(a), pos.Z+heartDistance*math.Sin(a)
+	return arrivalPlace{zone, bucket, pos, frame}, ok
+}
+
+// atCamp is beside the headquarters of the character's own guild (READ
+// s:0x61faf0), false without one.
+func (f *fortressField) atCamp(ctx context.Context, fortress, characterID int64) (arrivalPlace, bool) {
+	g := guildOfCharacter(ctx, characterID)
+	if g == nil {
+		return arrivalPlace{}, false
+	}
+	f.mu.Lock()
+	camp := f.campOf(fortress, g.ID)
+	f.mu.Unlock()
+	if camp == nil {
+		return arrivalPlace{}, false
+	}
+	return camp.beside()
 }
 
 // fortressGate is in the code of a fortress's gate points.

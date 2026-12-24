@@ -324,7 +324,10 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 	if rec.siege != null:
 		if rec.kind == StructureSpawnNet.KIND_SIEGE + KIND_FORT_GATE:
 			holder.set_meta(META_GATE_LINE, gate_line(holder.position, rec.angle))
+		elif rec.kind == StructureSpawnNet.KIND_SIEGE + SiegeStructNet.BARRICADE:
+			holder.set_meta(META_GATE_LINE, barricade_line(holder.position, rec.angle, String((w._npc_codes as Dictionary).get(rec.ref_id, ""))))
 		_make_target(rec, holder)
+		_name_guild(rec, holder)
 	_attach_effects(holder)
 	print("StructureWorld: %s uid=%d built '%s' (%s, %s) in %d/%d at %.1f,%.1f,%.1f" % [
 		_kind_word(rec.kind), rec.uid, name_text, model_path,
@@ -385,6 +388,63 @@ static func gate_shut(war: bool, state: int, row: Dictionary, guild_id: int, all
 	var holder := int(row.get("guild_id", 0))
 	return holder == 0 or (guild_id != holder and not allied)
 
+## Round 1064: half a barricade's width by its codename's number (MEASURED, the
+## models); it stops everybody (session/fortressitems.go has the same).
+const BARRICADE_HALF_WIDTHS := {1: 50.0, 2: 101.0, 3: 151.0, 4: 201.0, 5: 250.0, 6: 77.5, 7: 117.5, 8: 67.0, 9: 130.5}
+
+static func barricade_line(at: Vector3, angle: int, code: String) -> PackedVector2Array:
+	var yaw := DoorBlock.door_yaw(angle)
+	var arm := Vector2(cos(yaw), sin(yaw)) * float(BARRICADE_HALF_WIDTHS.get(int(code.right(2)), 50.0))
+	return PackedVector2Array([Vector2(at.x, at.z) - arm, Vector2(at.x, at.z) + arm])
+
+## The places a manual builds at: [{fortress, camp, zone, code, region, at, yaw}].
+const FORTRESS_OF_ZONE := {"JA": 1, "HT": 3, "CT": 4, "BJ": 6}
+var _build_sites: Array = []
+
+static func build_site_of(line: String) -> Dictionary:
+	var c := line.strip_edges().split("\t")
+	if c.size() < 10 or c[0] != "1" or not (c[3] in ["BARRICADE", "HEADQUARTERS"]) or not c[2].begins_with("STRUCTURE_POS_"):
+		return {}
+	return {"zone": int(c[1]), "name": c[2], "fortress": int(FORTRESS_OF_ZONE.get(c[2].substr(14, 2), 0)),
+		"camp": c[3] == "HEADQUARTERS", "code": c[9]}
+
+func build_sites() -> Array:
+	if not _build_sites.is_empty():
+		return _build_sites
+	var by_name := {}
+	for line in TextDecode.utf16(_read_media(EVENTZONE_TABLE)).split("\n"):
+		var site := build_site_of(line)
+		if not site.is_empty():
+			by_name[site["name"]] = site
+	var data: Pk2Reader = w._open_pk2_if_set()
+	var e := ObjectLoader.find_file(data, "navmesh\\objectstring.ifo") if data != null else null
+	if e == null:
+		return []
+	for entry: ObjectStringReader.Entry in ObjectStringReader.parse(data.read_file(e)):
+		if by_name.has(entry.name) and not entry.is_dungeon():
+			var site: Dictionary = by_name[entry.name]
+			site["region"] = entry.region_xy()
+			site["at"] = entry.position
+			site["yaw"] = entry.yaw
+			_build_sites.append(site)
+	return _build_sites
+
+## Whether something is built at a place.
+func built_at(zone: int) -> bool:
+	for uid in records:
+		var rec: StructureSpawnNet.Record = records[uid]
+		if rec.siege != null and rec.zone_id == zone and (rec.kind != StructureSpawnNet.KIND_SIEGE + SiegeStructNet.HEADQUARTERS or rec.siege.guild_id != 0):
+			return true
+	return false
+
+## A still copy of a model below res\, null without one.
+func model_instance(model: String) -> Node3D:
+	if model == "":
+		return null
+	if w._object_templates == null:
+		w._object_templates = ObjectTemplateCache.new(w._load_object_template)
+	return (w._object_templates as ObjectTemplateCache).instance("res\\" + model, "structure")
+
 func _shut_gates(walker_y: float) -> void:
 	var war := (NetClient.fortress.periods & FortressNet.PERIOD_WAR) != 0
 	for uid in holders:
@@ -399,7 +459,8 @@ func _shut_gates(walker_y: float) -> void:
 			row = NetClient.fortress.rows.get(fortress_of_code(String((w._npc_codes as Dictionary).get(rec.ref_id, ""))), {})
 		var data = NetClient.guild_data
 		var foot: float = (h as Node3D).global_position.y if (h as Node3D).is_inside_tree() else (h as Node3D).position.y
-		if absf(walker_y - foot) <= GATE_HEIGHT and gate_shut(war, rec.siege.state, row, data.guild_id if data.in_guild else 0, data.union.is_allied(String(row.get("guild", "")))):
+		var wall := rec.kind == StructureSpawnNet.KIND_SIEGE + SiegeStructNet.BARRICADE
+		if absf(walker_y - foot) <= GATE_HEIGHT and (wall or gate_shut(war, rec.siege.state, row, data.guild_id if data.in_guild else 0, data.union.is_allied(String(row.get("guild", ""))))):
 			(h as Node).set_meta(DoorBlock.META_SEGMENTS, (h as Node).get_meta(META_GATE_LINE))
 		elif (h as Node).has_meta(DoorBlock.META_SEGMENTS):
 			(h as Node).remove_meta(DoorBlock.META_SEGMENTS)
@@ -549,6 +610,16 @@ func _make_target(rec: StructureSpawnNet.Record, holder: Node3D) -> void:
 		body.add_child(cs)
 		holder.add_child(body)
 	w.siege_target_stands(snap, holder)
+
+## The guild whose a flag or a headquarters is, over it (INFERRED from the record,
+## which names it; the look is a player's guild line).
+func _name_guild(rec: StructureSpawnNet.Record, holder: Node3D) -> void:
+	if rec.siege.guild_name == "":
+		return
+	var plate: Label3D = w._name_plate("[%s]" % rec.siege.guild_name, model_box(holder).end.y)
+	plate.name = "GuildName"
+	w._retail_plate_look(plate, w._guild_line_colour(rec.siege.guild_name, false), w.GUILD_LINE_BOX)
+	holder.add_child(plate)
 
 ## The box round every mesh under `root`, in its own frame.
 static func model_box(root: Node3D) -> AABB:

@@ -9,6 +9,10 @@ class_name SiegeStructNet
 ## unique id on, and a headquarters' guild.
 
 const HEADQUARTERS := 5
+const BARRICADE := 6
+## A guild's flag, TypeID 1/2/4/2: its record is a common NPC's (OURS: the guild
+## and the health after it).
+const FLAG := 7
 const STATE_BROKEN := 1
 
 class Record:
@@ -43,12 +47,20 @@ static func kind_of_code(code: String) -> int:
 		return 4
 	if n.begins_with("HEADQUARTERS_"):
 		return HEADQUARTERS
-	return 6 if n.begins_with("BARRICADE_") else 0
+	if n.ends_with("_FLAG") or n.ends_with("_FLAG_UP"):
+		return FLAG
+	return BARRICADE if n.begins_with("BARRICADE_") else 0
 
 ## One record from r; kind is the RefObjID's TypeID4. null with r.error set on
 ## a bad one.
 static func read_record(r: NpcSpawnNet.Reader, kind: int) -> Record:
 	var rec := Record.new()
+	if kind == FLAG:
+		rec.npc = NpcSpawnNet.read_record(r)
+		rec.guild_id = r.u32()
+		rec.guild_name = r.bytes(r.u16()).get_string_from_utf8()
+		rec.hp = r.u32()
+		return rec if rec.npc != null and r.error == "" else null
 	var ref_id := r.bytes(4)
 	rec.hp = r.u32()
 	rec.struct_id = r.u32()

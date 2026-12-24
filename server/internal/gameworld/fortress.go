@@ -12,15 +12,19 @@ import (
 // upgrade level.
 const TableFortressStructures = "fortressstructures"
 
+// FortressGuardsFile is the export's file of the guards a tablet calls, in the
+// monsters' columns (internal/species, round 1064).
+const FortressGuardsFile = "fortressguards.csv"
+
 // FortressStructureColumns are its columns, in order.
-// Those past MaxHP came with round 1062.
-var FortressStructureColumns = []string{"ID", "Code", "TypeID4", "MaxHP", "RepairGold", "ReqLevel", "Gold", "GP", "Minutes"}
+// Those past MaxHP came with round 1062, the last with round 1064.
+var FortressStructureColumns = []string{"ID", "Code", "TypeID4", "MaxHP", "RepairGold", "ReqLevel", "Gold", "GP", "Minutes", "Skill"}
 
 // FortressObject is one structure at one upgrade level.
 type FortressObject struct {
 	ID    uint32
 	Code  string
-	Kind  uint8 // TypeID4
+	Kind  uint8 // TypeID4; 7 for a flag (OURS)
 	MaxHP int
 	// RepairGold is a full repair's price, ReqLevel the level of who builds it.
 	RepairGold int64
@@ -29,6 +33,8 @@ type FortressObject struct {
 	// was built.
 	Gold, GP int64
 	Minutes  int
+	// Skill is what a flag or a headquarters does for its guild.
+	Skill int64
 	// Up are the objects it upgrades to, "" for none; Down the one before it.
 	Up   [4]string
 	Down string
@@ -48,7 +54,7 @@ func buildFortressObjects(ref *Ref, t, ups *reftable.Table) {
 	}
 	for _, r := range t.Rows {
 		o := FortressObject{ID: uint32(t.Int(r, "ID")), Code: t.Get(r, "Code"), Kind: uint8(t.Int(r, "TypeID4")), MaxHP: int(t.Int(r, "MaxHP")),
-			RepairGold: t.Int(r, "RepairGold"), ReqLevel: int(t.Int(r, "ReqLevel")), Gold: t.Int(r, "Gold"), GP: t.Int(r, "GP"), Minutes: int(t.Int(r, "Minutes"))}
+			RepairGold: t.Int(r, "RepairGold"), ReqLevel: int(t.Int(r, "ReqLevel")), Gold: t.Int(r, "Gold"), GP: t.Int(r, "GP"), Skill: t.Int(r, "Skill"), Minutes: int(t.Int(r, "Minutes"))}
 		if o.ID != 0 && o.Code != "" {
 			ref.FortressObjects[o.Code] = o
 		}

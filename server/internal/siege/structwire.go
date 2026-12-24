@@ -33,7 +33,7 @@ const InfoStruct byte = 0x0b
 
 // EncodeStructState is OpInfo's news of a structure's state (READ s:0x4cf9a0):
 // {u32 fortress, u32 object, u32 structure, u16 state}. A headquarters' has its
-// guild's name behind it; there is none to build yet.
+// guild's name behind it; OURS: its watchers are sent the whole record anew.
 func EncodeStructState(fortress int64, uid uint32, id int, state uint16) []byte {
 	b := binary.LittleEndian.AppendUint32([]byte{InfoStruct}, uint32(fortress))
 	b = binary.LittleEndian.AppendUint32(b, uid)

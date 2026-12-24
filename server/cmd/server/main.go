@@ -2929,6 +2929,11 @@ func main() {
 		logger.Info("fortress war scheduled", "times", *fortressTimes, "zone", time.Local.String())
 		if gameWorlds != nil {
 			session.StandFortresses(hub, monsters, gameWorlds.Ref(), logger)
+			if t, err := species.LoadCSV(filepath.Join(*gameWorldDir, gameworld.FortressGuardsFile)); err != nil {
+				logger.Warn("fortress war: no called guards", "err", err)
+			} else {
+				session.SetFortressGuards(questSpecs(t, speciesSkills), questSpecs(speciesTable, speciesSkills))
+			}
 		}
 		startFortressWars = func(deps session.FortressDeps) { go session.RunFortressWars(ctx, times, deps) }
 	}

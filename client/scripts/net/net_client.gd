@@ -1882,9 +1882,19 @@ var last_use_slot := -1
 ## Round 1035: the selected monster when the slot holds a quest item, else 0
 ## (World3D's): such an item may be one used on a monster.
 var quest_item_target := Callable()
+## Round 1064: a fortress war's item is aimed first (FortItemUse.use); true when
+## the slot holds one.
+var fort_item_use := Callable()
+
+## Its use: the option byte and what follows it.
+func send_fort_item(inventory_slot: int, option: int, body: PackedByteArray) -> void:
+	last_use_slot = inventory_slot
+	_send(UseItemNet.OP_USE_ITEM, UseItemNet.encode_use(current_character_name, inventory_slot, option) + body)
 
 ## Uses one item from a bag slot (a potion). The reply carries the new HP/MP.
 func use_item(char_name: String, inventory_slot: int) -> void:
+	if fort_item_use.is_valid() and bool(fort_item_use.call(inventory_slot)):
+		return
 	last_use_slot = inventory_slot
 	var monster: int = int(quest_item_target.call(inventory_slot)) if quest_item_target.is_valid() else 0
 	if monster > 0:

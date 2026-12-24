@@ -30,6 +30,9 @@ func fortressStrikeCode(characterID int64, m combat.Monster) int {
 		return siege.ErrOnlyDuringWar
 	}
 	g := guildOfCharacter(context.Background(), characterID)
+	if s.Kind == siege.Flag && g == nil {
+		return siege.ErrCannotAttackFort
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	b, owner := f.battles[s.fortress], s.Guild
@@ -76,7 +79,9 @@ func fortressRefusalText(code int) string {
 }
 
 func (f *fortressField) byUID(uid int64) *fortressStruct {
-	for _, s := range f.structs {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, s := range f.standing() {
 		if int64(s.uid) == uid {
 			return s
 		}
@@ -141,11 +146,18 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 		f.mirror(s.fortress)
 	}
 	unsealed := blow.Broke && b.Unseal(time.Now())
+	if blow.Broke {
+		f.fall(s)
+	}
 	f.mu.Unlock()
 	if !blow.Broke {
 		return
 	}
 	slog.Info("fortress: structure broken", "fortress", s.fortress, "structure", s.ID, "kind", s.Kind, "guild_id", g.ID, "character_id", c.casterID)
+	if s.Kind >= siege.Headquarters {
+		f.resend(s.fortress, s.uid)
+		return
+	}
 	if blow.Taken == 0 {
 		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeStructState(s.fortress, s.uid, s.ID, siege.StateBroken)})
 		if unsealed {
@@ -155,6 +167,7 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 		return
 	}
 	fortressTaken(c.ctx, s.fortress, blow.Taken)
+	f.clearItems(s.fortress)
 	f.resend(s.fortress)
 }
 
@@ -215,6 +228,12 @@ func (f *fortressField) atLevel(code string, level int) string {
 // resend takes a fortress's structures from everybody's view; the window's
 // next pass sends them as they are now. only names some, none for all.
 func (f *fortressField) resend(fortress int64, only ...uint32) {
+	var all []uint32
+	for _, s := range f.structs {
+		if s.fortress == fortress {
+			all = append(all, s.uid)
+		}
+	}
 	for _, e := range f.hub.AllEntities() {
 		if e.Session == nil {
 			continue
@@ -222,10 +241,10 @@ func (f *fortressField) resend(fortress int64, only ...uint32) {
 		var pkts []*proto.Packet
 		gates.mu.Lock()
 		have := gates.sent[e.Session.ID()]
-		for _, s := range f.structs {
-			if s.fortress == fortress && have[s.uid] && (len(only) == 0 || slices.Contains(only, s.uid)) {
-				delete(have, s.uid)
-				pkts = append(pkts, &proto.Packet{Opcode: npcspawn.OpSingleDespawn, Data: npcspawn.SingleDespawn(s.uid)})
+		for uid := range have {
+			if named := slices.Contains(only, uid); named || len(only) == 0 && slices.Contains(all, uid) {
+				delete(have, uid)
+				pkts = append(pkts, &proto.Packet{Opcode: npcspawn.OpSingleDespawn, Data: npcspawn.SingleDespawn(uid)})
 			}
 		}
 		gates.mu.Unlock()
@@ -279,7 +298,7 @@ func startFortressBattles(ctx context.Context) {
 	for _, fort := range all {
 		var structs []*siege.Struct
 		for _, s := range f.structs {
-			if s.fortress != fort.ID {
+			if s.fortress != fort.ID || s.gone {
 				continue
 			}
 			if s.Kind <= siege.Position {
@@ -339,6 +358,7 @@ func endFortressBattles(ctx context.Context) (owners map[int64]int64) {
 	}
 	f.mu.Unlock()
 	for fortress, owner := range owners {
+		f.clearItems(fortress)
 		if err := rt.store.SetOwner(ctx, fortress, owner); err != nil {
 			slog.Error("fortress: storing the owner", "fortress", fortress, "owner", owner, "err", err)
 		}

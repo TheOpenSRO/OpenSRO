@@ -41,6 +41,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -429,8 +430,14 @@ func reconcileGates(hub *world.Hub, ents []world.Entity) {
 				pkts = append(pkts, &proto.Packet{Opcode: npcspawn.OpSingleDespawn, Data: npcspawn.SingleDespawn(d.uid)})
 			}
 		}
-		// A gate removed (its layer closed) since this client got it.
+		// A gate removed (its layer closed) since this client got it, or a
+		// barricade or a flag (fortressitems.go).
 		for uid := range have {
+			if isFortressStructUID(uid) && !slices.ContainsFunc(doors, func(d doorView) bool { return d.uid == uid }) {
+				delete(have, uid)
+				pkts = append(pkts, &proto.Packet{Opcode: npcspawn.OpSingleDespawn, Data: npcspawn.SingleDespawn(uid)})
+				continue
+			}
 			if isDoorUID(uid) {
 				continue
 			}

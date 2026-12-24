@@ -20,6 +20,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -68,6 +69,9 @@ type UseItemRequest struct {
 	// Scale is a skin change's scale byte (round 838, UseOptionSkinChange,
 	// after the u32 RefObjID in Target).
 	Scale byte
+	// Place is where a fortress's item goes (round 1064, UseOptionFortPoint and
+	// UseOptionFortSite).
+	Place siege.Place
 	// Text is a custom title's (round 838, UseOptionCustomTitle): u16
 	// length and UTF-8 after the option byte.
 	Text string
@@ -78,7 +82,8 @@ func (r *UseItemRequest) Encode() []byte {
 	if r.Option != 0 {
 		out = append(out, r.Option)
 		if r.Option == ReverseOptionMap || r.Option == UseOptionCOSTarget || r.Option == ReverseOptionParty ||
-			r.Option == ReverseOptionSaved || r.Option == UseOptionSkinChange || r.Option == UseOptionMonster {
+			r.Option == ReverseOptionSaved || r.Option == UseOptionSkinChange || r.Option == UseOptionMonster ||
+			r.Option == UseOptionFortTarget || r.Option == UseOptionFortThing {
 			out = binary.LittleEndian.AppendUint32(out, r.Target)
 		}
 		if r.Option == UseOptionSkinChange {
@@ -117,6 +122,14 @@ func DecodeUseItemRequest(data []byte) (*UseItemRequest, error) {
 				return nil, errors.New("session: decoding UseItemRequest: truncated title")
 			}
 			req.Text = string(rest[3:n])
+		} else if req.Option == UseOptionFortPoint || req.Option == UseOptionFortSite {
+			read := siege.DecodePoint
+			if req.Option == UseOptionFortSite {
+				read = siege.DecodeSite
+			}
+			if req.Place, err = read(rest[1:]); err != nil {
+				return nil, fmt.Errorf("session: decoding UseItemRequest: %w", err)
+			}
 		} else if len(rest) >= 5 {
 			req.Target = binary.LittleEndian.Uint32(rest[1:5])
 			if req.Option == UseOptionSkinChange && len(rest) >= 6 {
@@ -1284,6 +1297,10 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		// that path.
 		if isSkillItem(it) {
 			return useSkillItem(ctx, sess, fail, inv, items, hub, characterID, it, held, have)
+		}
+		// What a guild uses in its fortress's war (round 1064, fortressitems.go).
+		if fortressItemKind(it) != siege.NotAnItem {
+			return useFortressItem(ctx, sess, fail, inv, hub, characterID, it, held, have, req)
 		}
 		// The fireworks (round 860, firework.go): DoJob's TypeID3 6 case --
 		// accepted and spent; the show is every client's, from the 0x305C.

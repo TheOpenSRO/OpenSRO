@@ -27,7 +27,12 @@ const gateHeight = 100.0
 // gateLine is a gate's line in its bucket's frame, placed as a map object is
 // (navmesh.Place).
 func gateLine(bucket string, p gameworld.ZonePlace) [4]float64 {
-	dx, dz := gateHalfWidth*math.Cos(p.Yaw), gateHalfWidth*math.Sin(p.Yaw)
+	return lineAcross(bucket, p, gateHalfWidth)
+}
+
+// lineAcross is the line of an object half wide to each side.
+func lineAcross(bucket string, p gameworld.ZonePlace, half float64) [4]float64 {
+	dx, dz := half*math.Cos(p.Yaw), half*math.Sin(p.Yaw)
 	ax, az := worldOfRegionLocal(bucket, p.Region, p.X-dx, p.Z-dz)
 	bx, bz := worldOfRegionLocal(bucket, p.Region, p.X+dx, p.Z+dz)
 	return [4]float64{ax, az, bx, bz}
@@ -55,7 +60,7 @@ func (f *fortressField) gateStop(e world.Entity, x0, z0, x1, z1 float64) (x, z f
 		return x, z, false
 	}
 	for _, s := range f.structs {
-		if s.Kind != siege.Gate || s.zone != e.Zone || math.Abs(e.Pos.Y-s.pos.Y) > gateHeight {
+		if s.Kind != siege.Gate && s.Kind != siege.Barricade || s.zone != e.Zone || math.Abs(e.Pos.Y-s.pos.Y) > gateHeight {
 			continue
 		}
 		sx, sz, crosses := gameworld.LineStop(s.line, x0, z0, x, z)
@@ -63,9 +68,13 @@ func (f *fortressField) gateStop(e world.Entity, x0, z0, x1, z1 float64) (x, z f
 			continue
 		}
 		f.mu.Lock()
-		shut := s.State == 0
+		shut := s.State == 0 && !s.gone
 		f.mu.Unlock()
 		if !shut {
+			continue
+		}
+		if s.Kind == siege.Barricade { // nobody walks through one
+			x, z, blocked = sx, sz, true
 			continue
 		}
 		if side, on := f.sideIn(context.Background(), s.fortress, e.CharacterID); on && side != siege.Defender {

@@ -26,12 +26,17 @@ package main
 //   - (round 1058) the client's characterdata parts: their rows of TypeID
 //     1/2/5, the fortresses' structures, written as fortressstructures.csv; its
 //     siegefortressbattlerank.txt, written as fortressranks.csv; (round 1063)
-//     its siegefortressitemforge.txt, written as fortressforge.csv.
+//     its siegefortressitemforge.txt, written as fortressforge.csv; (round
+//     1064) the rows of TypeID 1/2/4, the guilds' flags, among the structures,
+//     and their called guards, written as fortressguards.csv, their names from
+//     textdata_object.txt.
 //
 // Nothing else is read; the region, start-position, group and trigger tables
 // exist only in the server's database.
 
 import (
+	"encoding/csv"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -40,6 +45,8 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
 )
 
 // clientGameWorldFiles maps a client file to the table it stands in for and
@@ -67,6 +74,9 @@ func exportGameWorlds(out string, paths []string) error {
 		known[strings.ToLower(n)] = n
 	}
 	dumps := map[string]*reftable.Table{}
+	guards := species.NewExporter()
+	guards.Keep = isFortressGuard
+	var names species.ObjectNames
 	client := map[string]*reftable.Table{}
 	for _, p := range paths {
 		base := filepath.Base(p)
@@ -88,6 +98,17 @@ func exportGameWorlds(out string, paths []string) error {
 				return fmt.Errorf("reading %s: %w", p, err)
 			}
 			appendFortressStructures(dumps, rows)
+			for _, r := range rows {
+				guards.Add(r)
+			}
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(base), "textdata_object") {
+			rows, err := readTable(p)
+			if err != nil {
+				return fmt.Errorf("reading %s: %w", p, err)
+			}
+			names = species.ParseObjectNames(rows)
 			continue
 		}
 		if strings.EqualFold(base, "siegestructupgradedata.txt") {
@@ -171,6 +192,9 @@ func exportGameWorlds(out string, paths []string) error {
 			return err
 		}
 	}
+	if err := writeFortressGuards(filepath.Join(out, gameworld.FortressGuardsFile), guards, names); err != nil {
+		return err
+	}
 	instanced, triggers := 0, 0
 	for _, w := range ref.Worlds {
 		if w.Instanced() {
@@ -185,7 +209,29 @@ func exportGameWorlds(out string, paths []string) error {
 	return nil
 }
 
-// appendFortressStructures files the 1/2/5 rows of a characterdata part.
+// isFortressGuard keeps the guards a fortress's tablets call (round 1064),
+// TypeID 1/2/4/3.
+func isFortressGuard(cols []string) bool {
+	return len(cols) > 12 && strings.TrimSpace(cols[9]) == "1" && strings.TrimSpace(cols[10]) == "2" &&
+		strings.TrimSpace(cols[11]) == "4" && strings.TrimSpace(cols[12]) == "3"
+}
+
+func writeFortressGuards(path string, ex *species.Exporter, names species.ObjectNames) error {
+	recs, st := ex.Records(nil, names)
+	if st.Monsters == 0 {
+		return nil
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	w := csv.NewWriter(f)
+	err = errors.Join(w.Write(species.CSVColumns), w.WriteAll(recs))
+	return errors.Join(err, f.Close())
+}
+
+// appendFortressStructures files the 1/2/5 rows of a characterdata part, and the
+// guilds' flags, 1/2/4/2, as kind siege.Flag.
 func appendFortressStructures(dumps map[string]*reftable.Table, rows [][]string) {
 	col := func(r []string, i int) string {
 		if i >= len(r) {
@@ -194,7 +240,13 @@ func appendFortressStructures(dumps map[string]*reftable.Table, rows [][]string)
 		return strings.TrimSpace(r[i])
 	}
 	for _, r := range rows {
-		if col(r, 9) != "1" || col(r, 10) != "2" || col(r, 11) != "5" {
+		if col(r, 9) != "1" || col(r, 10) != "2" {
+			continue
+		}
+		kind := col(r, 12)
+		if flag := col(r, 11) == "4" && kind == "2"; flag {
+			kind = strconv.Itoa(int(siege.Flag))
+		} else if col(r, 11) != "5" {
 			continue
 		}
 		t := dumps[gameworld.TableFortressStructures]
@@ -202,7 +254,7 @@ func appendFortressStructures(dumps map[string]*reftable.Table, rows [][]string)
 			t = reftable.New(gameworld.FortressStructureColumns...)
 			dumps[gameworld.TableFortressStructures] = t
 		}
-		t.Append(col(r, 1), col(r, 2), col(r, 12), col(r, 59), col(r, 27), col(r, 33), col(r, FortressGoldColumn), col(r, FortressGoldColumn+1), col(r, FortressGoldColumn+2))
+		t.Append(col(r, 1), col(r, 2), kind, col(r, 59), col(r, 27), col(r, 33), col(r, FortressGoldColumn), col(r, FortressGoldColumn+1), col(r, FortressGoldColumn+2), col(r, species.ColSkills))
 	}
 }
 

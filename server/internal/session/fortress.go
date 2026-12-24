@@ -442,6 +442,7 @@ func sendFortressList(ctx context.Context, sess *gateway.Session, characterID in
 	if grounds := fortressGrounds(); len(grounds) > 0 {
 		sendStall(sess, siege.OpInfo, siege.EncodeGrounds(grounds))
 	}
+	sendGuards(sess)
 	for _, f := range fs {
 		if mine != nil && f.Holder() == mine.ID {
 			sendStall(sess, siege.OpInfo, siege.EncodeNPCHired(f))

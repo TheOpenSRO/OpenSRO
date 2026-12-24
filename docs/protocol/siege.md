@@ -561,3 +561,47 @@ An order survives a restart, and ends when the fortress changes hands. The clien
 window is `resinfo\iffortressmakeitemwnd.txt` (READ `c:0x75a010`). OURS: its question
 shows what an order takes, the chat tells of items collected or cancelled, and the
 fortress NPCs' windows close when the player walks out of their talking range.
+
+## Using the made items (round 1064)
+
+READ unless marked. All but the scrolls and the peace guards work only while
+the war is on and only on the fortress's ground. The use is the ordinary item
+use with an option byte of ours (`session/fortressitems.go`) and these bodies:
+
+| Item | Type | Target | Body | Who may | Again after |
+|---|---|---|---|---|---|
+| Guard's tablet | 3/3/3/6 | a point | u32 fortress, u16 region, 3 × f32 | the holder's commander | 20 min |
+| Flag | 3/3/3/9 | a point | the same | both sides' commander and deputy | 5 min |
+| Barricade manual | 3/3/3/8 | a building place | u32 fortress, u32 zone | the holder's commander, deputy, battle manager | 30 s |
+| Headquarters manual | 3/3/3/8 | a building place | the same | an attacker without one: commander, deputy | 30 min |
+| Repair kit | 3/3/1/10 | the selected structure | u32 uid | commander, deputy | 30 min |
+| Shock bomb | 3/3/6/2 | the selected target | u32 uid | anyone | 5 min |
+| Monster scroll | 3/3/3/11 | none | none | the holder, in peace | none |
+
+- **Choosing the place** (`c:0x674b90`): a tablet and a flag put a marker under
+  the mouse and a click sends. A manual shows the places where its structure can
+  stand; a click on one starts a 5 s bar (`c:0x629f00`) and its end sends. A
+  blow on the player stops the bar, Escape leaves the mode. OURS: the places are
+  drawn as see-through models, and another war item is ignored during the bar.
+- **Guards** take the level of the player who called them. At most 30 a
+  fortress; they attack everybody but the holder and its union. OURS: how far
+  they see (300), follow (500) and roam (60).
+- **Flags** help their own guild and its union nearby: more damage and hit rate,
+  more defence and parry, or 5 % health every 5 s, for at most 24 fighters. They
+  have health and can be destroyed.
+- **A barricade** closes the way for the attackers until it is broken. At most
+  25 a fortress. MEASURED: half of each model's width closes the way.
+- **The headquarters** is where its guild's dead come back. A broken one, and
+  every one at the war's end, is gone and its place free again.
+- **The repair kit** gives its structure a percentage of its health every 3 s for
+  12 s. **The shock bomb** stuns up to 8 enemies in 20 for 3 s and throws some
+  back.
+- **Guard towers from level 2 and the heart** carry a skill of their own that
+  puts states on enemies around them. INFERRED: once every 5 s, in a war only.
+- A called guard shows its guild's name (READ `c:0x9c70e0`: its record carries it); INFERRED: a flag and a headquarters too.
+- OPEN: guards in peace (3/3/3/7) and siege weapons.
+
+Data: `fortressstructures.csv` has the flags and a `Skill` column, and
+`fortressguards.csv` the called guards. Both come from `export-refdata -mode
+gameworlds`; give it `characterdata_*.txt`, and `textdata_object*.txt` for the
+guards' names.

@@ -20,8 +20,11 @@ import (
 // fortressUIDBase numbers them by their zone (OURS range, above the gates').
 const fortressUIDBase uint32 = 0x7d800000
 
+// flagUIDBase numbers the flags, in the order they are put down.
+const flagUIDBase = fortressUIDBase + 0x10000
+
 func isFortressStructUID(uid uint32) bool {
-	return uid >= fortressUIDBase && uid < fortressUIDBase+0x10000
+	return uid >= fortressUIDBase && uid < fortressUIDBase+0x20000
 }
 
 // fortressStruct is one structure and where it stands.
@@ -36,6 +39,16 @@ type fortressStruct struct {
 	codeName string
 	line     [4]float64 // where a gate shuts the way
 	made     time.Time  // of its last upgrade
+	// gone is a barricade nobody has built, and a flag taken away.
+	gone bool
+	// What a flag has beside: the time it goes and its guild's name. A
+	// headquarters has the name too.
+	until     time.Time
+	guildName string
+	// aura is the skill a flag or a headquarters keeps on its guild.
+	aura *fortressAura
+	// pulseAt is when a heart's or a tower's own skill works again.
+	pulseAt time.Time
 }
 
 // single is its 0x3015 payload.
@@ -44,9 +57,12 @@ func (s *fortressStruct) single() []byte {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 	}
-	b := siege.AppendStruct(nil, &s.Struct, npcspawn.Record{RefID: s.refID, UID: s.uid, Region: s.place.Region,
-		X: float32(s.place.X), Y: float32(s.place.Y), Z: float32(s.place.Z), Angle: s.place.Angle}, "")
-	return append(b, 1)
+	body := npcspawn.Record{RefID: s.refID, UID: s.uid, Region: s.place.Region,
+		X: float32(s.place.X), Y: float32(s.place.Y), Z: float32(s.place.Z), Angle: s.place.Angle}
+	if s.Kind == siege.Flag {
+		return append(siege.AppendObject(nil, &s.Struct, body, s.guildName), 1)
+	}
+	return append(siege.AppendStruct(nil, &s.Struct, body, s.guildName), 1)
 }
 
 type fortressField struct {
@@ -56,7 +72,12 @@ type fortressField struct {
 	objects  map[string]gameworld.FortressObject
 	// worlds are the fortresses' worlds, whose regions are their ground.
 	worlds map[int64]*gameworld.WorldRef
-	// mu guards the structures' health and the battles.
+	// flags stand where they were put (round 1064), guards are the called
+	// ones, by monster id. nextFlag numbers the flags.
+	flags    []*fortressStruct
+	guards   map[int64]*fortressGuard
+	nextFlag uint32
+	// mu guards the structures' health, the battles and those.
 	mu      sync.Mutex
 	battles map[int64]*siege.Battle
 	ranks   []siege.Rank // lowest first
@@ -68,10 +89,10 @@ type fortressField struct {
 
 var fortressStanding atomic.Pointer[fortressField]
 
-// StandFortresses stands every fortress's structures at their first level.
-// Barricades and what nobody has built stay away.
+// StandFortresses stands every fortress's structures at their first level. A
+// barricade's place is known, and stays empty until one is built.
 func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, logger *slog.Logger) {
-	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, worlds: map[int64]*gameworld.WorldRef{}, rewards: ref.FortressRewards, forge: ref.FortressForge}
+	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, guards: map[int64]*fortressGuard{}, worlds: map[int64]*gameworld.WorldRef{}, rewards: ref.FortressRewards, forge: ref.FortressForge}
 	for _, r := range ref.FortressRanks {
 		f.ranks = append(f.ranks, siege.Rank{Kills: r.Kills, Skill: r.Skill})
 	}
@@ -88,9 +109,6 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 				lost = append(lost, z.Zone)
 				continue
 			}
-			if kind == siege.Barricade {
-				continue
-			}
 			_, bucket, pos, _, ok := placeRegion(int(z.Place.Region), z.Place.X, z.Place.Y, z.Place.Z, false)
 			if !ok {
 				lost = append(lost, z.Zone)
@@ -104,6 +122,10 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 				zone: bucket, pos: pos, place: z.Place, line: gateLine(bucket, z.Place),
 				Struct: siege.Struct{ID: z.ID, Kind: kind, Level: level, HP: o.MaxHP, MaxHP: o.MaxHP}}
 			f.structs = append(f.structs, s)
+			if kind == siege.Barricade {
+				s.gone, s.Level, s.line = true, structLevel(o.Code), barricadeLine(bucket, z.Place, o.Code)
+				continue
+			}
 			monsters.SpawnStructure(combat.Monster{ID: int64(s.uid), Name: o.Code, CodeName: o.Code, RefObjID: int64(o.ID),
 				Zone: bucket, X: pos.X, Y: pos.Y, Z: pos.Z, HasHeight: true, HP: o.MaxHP, MaxHP: o.MaxHP})
 			n++
@@ -113,14 +135,28 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 	fortressStanding.Store(f)
 }
 
+// standing is every structure and flag there is now. f.mu is held.
+func (f *fortressField) standing() []*fortressStruct {
+	out := make([]*fortressStruct, 0, len(f.structs)+len(f.flags))
+	for _, s := range f.structs {
+		if !s.gone {
+			out = append(out, s)
+		}
+	}
+	return append(out, f.flags...)
+}
+
 // standingStructs is the structures in hub's world, for the gates' window.
 func standingStructs(hub *world.Hub) []doorView {
 	f := fortressStanding.Load()
 	if f == nil || f.hub != hub {
 		return nil
 	}
-	out := make([]doorView, len(f.structs))
-	for i, s := range f.structs {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	all := f.standing()
+	out := make([]doorView, len(all))
+	for i, s := range all {
 		out[i] = doorView{uid: s.uid, zone: s.zone, pos: s.pos, structure: s}
 	}
 	return out
