@@ -45540,6 +45540,9 @@ func _hud_cos_setup() -> void:
 		"bubble_tip": func(control, source) -> void:
 			if _hud_panels != null:
 				_hud_panels.set_bubble_tip(control, source),
+		"item_tooltip": func(it, row, source) -> void:
+			if _hud_panels != null:
+				_hud_panels.show_cos_item_tip(source, it, row),
 		# Round 801: the transport's trade rows (SpecialtyFlow): the scale
 		# (0x30E8), a good's price -- the last quotation told, else its
 		# SellPrice (OURS: the window's own price field, the record's

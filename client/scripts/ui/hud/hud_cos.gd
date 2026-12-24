@@ -846,10 +846,10 @@ func _on_bag_slot_picked(uid: int, slot: int, icon: Texture2D, source: Control, 
 	c.call({"kind": "cos_bag", "uid": uid, "slot": slot, "item_id": it.ref_item_id,
 		"qty": maxi(1, it.count)}, icon, source, at)
 
-func _on_bag_slot_hovered(it: ItemInstance, row: ItemTableReader.Item, _source: Control) -> void:
+func _on_bag_slot_hovered(it: ItemInstance, row: ItemTableReader.Item, source: Control) -> void:
 	var c := _p("item_tooltip")
 	if c.is_valid():
-		c.call(it, row)
+		c.call(it, row, source)
 
 ## The pet-bag slot under a screen position, -1 when none.
 func pet_bag_slot_at(screen_pos: Vector2) -> int:
