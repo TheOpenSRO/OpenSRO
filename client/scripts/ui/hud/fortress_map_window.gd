@@ -81,6 +81,19 @@ func build_map(builder: UiBuilder, title: String, id: int, name_key: String) -> 
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_canvas.add_child(art)
 	_canvas.position = HudWorldmap.clamp_scroll((_view.size - _canvas.size) / 2.0, _canvas.size, _view.size)
+	for part in ["SPECIAL_STA_STR", "AREA_STA"]:
+		var long := set_static(P + part, "")
+		if long != null:
+			long.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			long.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	# OURS: a value makes room for its word; the places are drawn for shorter ones.
+	for part in ["STATE_STA", "UPGRADE_STA", "DEFENCE_STA", "DURA_STA"]:
+		var word := node(P + part) as Label
+		var value := node(P + part + "_STR")
+		if word != null and value != null:
+			var end := word.position.x + builder.font_at(0).get_string_size(word.text, HORIZONTAL_ALIGNMENT_LEFT, -1, word.get_theme_font_size("font_size")).x
+			value.position.x = maxf(value.position.x, ceilf(end) + 4.0)
+			value.set_meta(UiBuilder.AUTHORED_RECT_META, Rect2(value.position, value.size))
 	button(P + "REPAIR_BTN").pressed.connect(press_repair)
 	button(P + "UPGRADE_BTN").pressed.connect(press_upgrade)
 	button(P + "BUILD_BTN").pressed.connect(press_upgrade)

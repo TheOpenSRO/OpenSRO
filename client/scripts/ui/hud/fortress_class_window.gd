@@ -28,11 +28,27 @@ func build_classes(builder: UiBuilder, codes: Array) -> bool:
 		if n != null:
 			root.remove_child(n)
 			n.free()
+	# Built again at their size: a frame's pieces are laid when it is made.
 	for part in ["TILE_1", "BLACKSQUARE", "BG"]:
 		var n := node("GDR_GUILD_POSITION_GRANT_" + part)
-		if n != null:
-			n.size.y += more
-			n.set_meta(UiBuilder.AUTHORED_RECT_META, Rect2(n.position, n.size))
+		var def: UiLayoutParser.ControlDef = null
+		for d: UiLayoutParser.ControlDef in builder.load_layout(LAYOUT).get_section("Create").controls:
+			if d.name == "GDR_GUILD_POSITION_GRANT_" + part:
+				def = d
+		if n == null or def == null:
+			continue
+		var taller := UiLayoutParser.ControlDef.new()
+		for field in def.get_property_list():
+			if field["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				taller.set(field["name"], def.get(field["name"]))
+		taller.rect.size.y += int(more)
+		var at := n.get_index()
+		root.remove_child(n)
+		n.free()
+		var again := builder.build_control(taller)
+		root.add_child(again)
+		root.move_child(again, at)
+		UiBuilder.settle_authored_rects(again)
 	var words := []
 	for code: String in codes:
 		var w := [code, code]
@@ -43,7 +59,7 @@ func build_classes(builder: UiBuilder, codes: Array) -> bool:
 	var group := Control.new()
 	group.name = "Classes"
 	root.add_child(group)
-	build_radio(group, "class", words, Vector2(62, 66), PITCH, 26, 110, false, false)
+	build_radio(group, "class", words, Vector2(62, 66), PITCH, 20, 118, false, false)
 	for spec in [["OK", true], ["CANCEL", false]]:
 		var b := button("GDR_GUILD_POSITION_GRANT_BTN_" + spec[0])
 		if b == null:
