@@ -17823,7 +17823,7 @@ func _attack_monster(monster_id: int, skill_id: int = 0, basic_code: String = ""
 		"stop": band.x, "reach": band.y, "tight": retry, "retries": 0}
 	if not _step_pending_attack() and not _pending_attack.is_empty():
 		var snap = _monster_snapshots.get(monster_id)
-		var gap := Vector2(player.position.x, player.position.z).distance_to(Vector2(snap.x, snap.z))
+		var gap := Vector2(player.position.x, player.position.z).distance_to(_target_point(monster_id, snap, Vector2(player.position.x, player.position.z)))
 		print("World3D: monster %d is %.1f away, out of reach %.1f (+%d) -- walking to %.1f short of it before %s" % [
 			monster_id, gap, band.y, CombatNet.REACH_SLACK, band.x,
 			"casting skill %d" % skill_id if skill_id != 0 else "swinging"])
@@ -17849,6 +17849,8 @@ func _attack_band(monster_id: int, skill_id: int) -> Dictionary:
 	var snap = _monster_snapshots.get(monster_id)
 	if snap == null:
 		return {"why": "not in the monster list"}
+	if _siege_targets.has(monster_id) and _structures != null and _structures.struck_at(monster_id, Vector2.ZERO) != Vector2.INF:
+		return {"band": CombatNet.structure_band(_player_weapon_type_id4(), _own_effective_range(skill_range, _equipped_weapon_range(), range_bonus))}
 	var species: String = snap.code_name
 	if species == "" or not _bc_radius_by_code.has(species):
 		return {"why": "no characterdata BCRadius row for species '%s'" % species}
@@ -17909,7 +17911,7 @@ func _step_pending_attack() -> bool:
 		_has_move_target = false
 		return false
 	var here := Vector2(player.position.x, player.position.z)
-	var there := Vector2(snap.x, snap.z)
+	var there := _target_point(monster_id, snap, here)
 	# A target walking a server-driven leg, or one the server already refused
 	# as too far away, is released only inside the stop distance: from the
 	# band's outer edge a receding target is out of reach by the time the
@@ -17927,6 +17929,15 @@ func _step_pending_attack() -> bool:
 	_has_move_target = true
 	_move_heading_run = false
 	return false
+
+## Where a target is struck from `from`: its middle, or the nearest point of a
+## fortress's structure (round 1070).
+func _target_point(monster_id: int, snap, from: Vector2) -> Vector2:
+	if _structures != null and _siege_targets.has(monster_id):
+		var at := _structures.struck_at(monster_id, from)
+		if at != Vector2.INF:
+			return at
+	return Vector2(snap.x, snap.z)
 
 ## A new move interrupts a preparing attack on the server. A second
 ## quickslot can need a few extra steps just because the target moved.
@@ -17979,7 +17990,7 @@ func _release_pending_attack() -> void:
 	var snap = _monster_snapshots.get(monster_id)
 	if snap != null:
 		print("World3D: monster %d in reach at %.1f (reach %.1f +%d%s) -- sending" % [
-			monster_id, Vector2(player.position.x, player.position.z).distance_to(Vector2(snap.x, snap.z)),
+			monster_id, Vector2(player.position.x, player.position.z).distance_to(_target_point(monster_id, snap, Vector2(player.position.x, player.position.z))),
 			float(attack["reach"]), CombatNet.REACH_SLACK,
 			", inside the stop %.1f" % float(attack["stop"]) if bool(attack.get("tight", false)) or _monster_is_moving(monster_id) else ""])
 	_flush_position()

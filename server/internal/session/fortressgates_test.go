@@ -51,7 +51,7 @@ func TestFortressGates1058(t *testing.T) {
 			t.Errorf("%s: stopped %v after %.2f, want %v", what, blocked, way, stopped)
 		}
 	}
-	want("without a war", 8, 1900, false)
+	want("without a war", 8, 1900, true)
 	f.battles[1] = &siege.Battle{Fortress: 1, Holder: ours.ID}
 	want("a stranger", 8, 1900, true)
 	want("a stranger at the line's end over the edge", 8, 1975, true)

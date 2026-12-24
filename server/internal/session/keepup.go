@@ -396,10 +396,33 @@ func equippedWeaponRange(ctx context.Context, characterID int64, eq equipment.St
 // weapon's Range, with the +2 slack. The separation is taken in the ground
 // plane; the engine's is the same region-aware distance every other test
 // uses, and both stand on the ground.
-func keepUpInReach(attacker world.Position, m combat.Monster, weaponRange float64) bool {
+func keepUpInReach(attacker world.Position, m combat.Monster, weaponRange float64, weapon func() int) bool {
+	if m.Footprint != nil {
+		_, reach := combat.StructureBand(weapon(), weaponRange)
+		return combat.InReach(m.Footprint.Distance(attacker.X, attacker.Z), reach)
+	}
 	dist := math.Hypot(attacker.X-m.X, attacker.Z-m.Z)
 	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius, weaponRange)
 	return combat.InReach(dist, reach)
+}
+
+// weaponInHand gives the class of a character's weapon, 0 for none.
+func weaponInHand(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) func() int {
+	return func() int {
+		equipped, err := countedWorn(ctx, eq, characterID)
+		if err != nil {
+			return 0
+		}
+		for _, e := range equipped {
+			if e.Slot != equipment.SlotWeapon {
+				continue
+			}
+			if item, err := items.GetItem(ctx, e.ItemID); err == nil && item != nil {
+				return item.TypeID4
+			}
+		}
+		return 0
+	}
 }
 
 // refusedTooFar is the reach refusal's text (the client's
@@ -512,7 +535,7 @@ func armMonsterSwing(sess *gateway.Session, deps combatDeps, characterID, target
 			_ = sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: (&AttackResult{Error: refusal, MonsterID: target}).Encode()})
 			return 0, false
 		}
-		if pending == nil && !keepUpInReach(attacker.Pos, m, statusFX.playerRange(characterID, float64(equippedWeaponRange(ctx, characterID, deps.eq, deps.items)))) {
+		if pending == nil && !keepUpInReach(attacker.Pos, m, statusFX.playerRange(characterID, float64(equippedWeaponRange(ctx, characterID, deps.eq, deps.items))), weaponInHand(ctx, characterID, deps.eq, deps.items)) {
 			// The engine would walk here. See the package comment. The
 			// monster AI's trace names the end (round 537): with the AI on,
 			// a keep-up that ends this way releases the monster it held.
@@ -667,7 +690,7 @@ func firstSwingInReach(
 		return true
 	}
 	weaponRange := statusFX.playerRange(characterID, float64(equippedWeaponRange(ctx, characterID, eq, items)))
-	if keepUpInReach(attacker.Pos, m, weaponRange) {
+	if keepUpInReach(attacker.Pos, m, weaponRange, weaponInHand(ctx, characterID, eq, items)) {
 		return true
 	}
 	// Round 785: the AI trace names both ends of a refused reach, so a log
@@ -736,8 +759,7 @@ func castInReach(
 	if downOnly {
 		return downAttackInReach(attacker.Pos, m.X, m.Z, m.BCRadius)
 	}
-	dist := math.Hypot(attacker.Pos.X-m.X, attacker.Pos.Z-m.Z)
-	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius,
-		statusFX.playerRange(characterID, combat.EffectiveRange(skillRange, equippedWeaponRange(ctx, characterID, eq, items))))
-	return combat.InReach(dist, reach)
+	return keepUpInReach(attacker.Pos, m,
+		statusFX.playerRange(characterID, combat.EffectiveRange(skillRange, equippedWeaponRange(ctx, characterID, eq, items))),
+		weaponInHand(ctx, characterID, eq, items))
 }

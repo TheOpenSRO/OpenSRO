@@ -44,8 +44,8 @@ func _run() -> void:
 	var line: PackedVector2Array = sw.gate_line(Vector3(100, 0, 200), 49152) # a quarter turn on: yaw 0
 	_check(line[0].is_equal_approx(Vector2(20, 200)) and line[1].is_equal_approx(Vector2(180, 200)), "the gate's line: %s" % str(line))
 	_check(sw.fortress_of_code("STRUCTURE_BIG_GATE_HT_01") == 3 and sw.fortress_of_code("X") == 0, "the gate's fortress")
-	for c in [[false, 0, false], [true, 0, true], [true, 1, false], [true, 2, false]]:
-		_check(sw.gate_shut(c[0], c[1]) == c[2], "shut or not: %s" % str(c))
+	for c in [[0, true], [1, false], [2, false]]:
+		_check(sw.gate_shut(c[0]) == c[1], "shut or not: %s" % str(c))
 	for m in sw.MODEL_FILES:
 		_check(m == m.to_lower() and String(sw.MODEL_FILES[m]).ends_with(".bsr"), "a row's model by its small letters: %s" % m)
 	_done = true

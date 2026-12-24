@@ -355,7 +355,7 @@ func (f *fortressField) build(fortress int64, g *guild.Guild, s *fortressStruct)
 // monster is the structure as the hub keeps it.
 func (s *fortressStruct) monster() combat.Monster {
 	return combat.Monster{ID: int64(s.uid), Name: s.codeName, CodeName: s.codeName, RefObjID: int64(s.refID),
-		Zone: s.zone, X: s.pos.X, Y: s.pos.Y, Z: s.pos.Z, HasHeight: true, HP: s.HP, MaxHP: s.MaxHP}
+		Zone: s.zone, X: s.pos.X, Y: s.pos.Y, Z: s.pos.Z, HasHeight: true, HP: s.HP, MaxHP: s.MaxHP, Footprint: s.foot}
 }
 
 func (f *fortressField) plantFlag(_ context.Context, fortress int64, g *guild.Guild, o gameworld.FortressObject, zone string, pos world.Position, place gameworld.ZonePlace) uint16 {

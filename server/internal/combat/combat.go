@@ -97,6 +97,8 @@ type Monster struct {
 	Moving       bool
 	// Structure marks a fortress's structure (structure.go).
 	Structure bool
+	// Footprint is a structure's ground, nil without one.
+	Footprint *Footprint
 	MaxHP     int
 	HP        int
 	Defenses  Defenses // physical and magical, copied at spawn

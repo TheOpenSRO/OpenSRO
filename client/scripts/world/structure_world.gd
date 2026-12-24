@@ -330,6 +330,9 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 			holder.set_meta(META_GATE_LINE, gate_line(holder.position, rec.angle))
 		elif rec.kind == StructureSpawnNet.KIND_SIEGE + SiegeStructNet.BARRICADE:
 			holder.set_meta(META_GATE_LINE, barricade_line(holder.position, rec.angle, String((w._npc_codes as Dictionary).get(rec.ref_id, ""))))
+		var ground := ground_at(holder.position, rec.angle, rec.kind - StructureSpawnNet.KIND_SIEGE, String((w._npc_codes as Dictionary).get(rec.ref_id, "")))
+		if not ground.is_empty():
+			holder.set_meta(META_GROUND, ground)
 		_make_target(rec, holder)
 		_name_guild(rec, holder)
 	_attach_effects(holder)
@@ -392,10 +395,10 @@ static func fortress_of_code(code: String) -> int:
 			return int(FORTRESS_OF_CODE[part])
 	return 0
 
-## Whether a gate stops a walker: a whole and shut one does everybody while the
-## war is on (round 1066, session/fortressgates.go).
-static func gate_shut(war: bool, state: int) -> bool:
-	return war and state == 0
+## Whether a gate stops a walker: a whole and shut one does everybody, in war and
+## in peace (round 1070, session/fortressgates.go).
+static func gate_shut(state: int) -> bool:
+	return state == 0
 
 ## A gate model's clips (READ c:0x531d60): shut, standing open, opening, shutting.
 const CLIP_SHUT := 0
@@ -437,6 +440,60 @@ static func barricade_line(at: Vector3, angle: int, code: String) -> PackedVecto
 	var yaw := DoorBlock.door_yaw(angle)
 	var arm := Vector2(cos(yaw), sin(yaw)) * float(BARRICADE_HALF_WIDTHS.get(int(code.right(2)), 50.0))
 	return PackedVector2Array([Vector2(at.x, at.z) - arm, Vector2(at.x, at.z) + arm])
+
+## Round 1070: the ground a structure covers from its foot, x0, z0, x1, z1 along
+## its own axes (MEASURED, the models; session/fortressgates.go has the same).
+## Hearts, guard towers, defensive positions and headquarters stop who walks in,
+## in war and in peace (READ c:0x9e01c0: type 1 of their event zones).
+const META_GROUND := "structure_ground"
+const GROUND := {1: Vector4(-71.5, -70.3, 62.7, 44.8), 2: Vector4(-66.6, -67.2, 66.9, 67.2), 3: Vector4(-46.5, -8.3, 46.5, 8.3),
+	4: Vector4(-53.8, -53.6, 53.8, 53.4), 5: Vector4(-111.0, -102.3, 96.8, 97.4)}
+
+static func ground_of(kind: int, code: String) -> Vector4:
+	if kind == SiegeStructNet.BARRICADE:
+		var half := float(BARRICADE_HALF_WIDTHS.get(int(code.right(2)), 50.0))
+		return Vector4(-half, -9.4, half, 9.4)
+	if kind == 1 and code.contains("_HT_"):
+		return Vector4(-39.1, -34.3, 38.8, 34.0)
+	if kind == 1 and code.contains("_BJ_"):
+		return Vector4(-50.0, -49.0, 52.2, 52.0)
+	if kind == 4 and code.contains("_SMALL_"):
+		return Vector4(-32.0, -32.0, 32.0, 32.0)
+	return GROUND.get(kind, Vector4.ZERO)
+
+## Its four corners about a holder at `at`, empty for a structure without one.
+static func ground_at(at: Vector3, angle: int, kind: int, code: String) -> PackedVector2Array:
+	var g := ground_of(kind, code)
+	if g == Vector4.ZERO:
+		return PackedVector2Array()
+	var x := Vector2.from_angle(DoorBlock.door_yaw(angle))
+	var z := Vector2(-x.y, x.x)
+	var foot := Vector2(at.x, at.z)
+	return PackedVector2Array([foot + x * g.x + z * g.y, foot + x * g.z + z * g.y, foot + x * g.z + z * g.w, foot + x * g.x + z * g.w])
+
+## The nearest point of a ground's outline, `from` itself inside it.
+static func nearest_on(ground: PackedVector2Array, from: Vector2) -> Vector2:
+	if Geometry2D.is_point_in_polygon(from, ground):
+		return from
+	var best := Vector2.INF
+	for i in ground.size():
+		var p := Geometry2D.get_closest_point_to_segment(from, ground[i], ground[(i + 1) % ground.size()])
+		if best == Vector2.INF or from.distance_squared_to(p) < from.distance_squared_to(best):
+			best = p
+	return best
+
+## Where structure uid is struck from `from` (world plan), INF for its middle.
+func struck_at(uid: int, from: Vector2) -> Vector2:
+	var h = holders.get(uid)
+	if h == null or not is_instance_valid(h) or not (h as Node).has_meta(META_GROUND):
+		return Vector2.INF
+	var group := (h as Node3D).get_parent() as Node3D
+	if group == null:
+		return Vector2.INF
+	var here := group.to_local(Vector3(from.x, 0.0, from.y))
+	var p := nearest_on((h as Node).get_meta(META_GROUND), Vector2(here.x, here.z))
+	var out := group.to_global(Vector3(p.x, 0.0, p.y))
+	return Vector2(out.x, out.z)
 
 ## The places a manual builds at: [{fortress, camp, zone, code, region, at, yaw}].
 const FORTRESS_OF_ZONE := {"JA": 1, "HT": 3, "CT": 4, "BJ": 6}
@@ -486,21 +543,43 @@ func model_instance(model: String) -> Node3D:
 		w._object_templates = ObjectTemplateCache.new(w._load_object_template)
 	return (w._object_templates as ObjectTemplateCache).instance("res\\" + model, "structure")
 
-func _shut_gates(walker_y: float) -> void:
-	var war := (NetClient.fortress.periods & FortressNet.PERIOD_WAR) != 0
+## Sets what stops a walker at `from`: the line of a gate or a barricade, or a
+## structure's outline for who is not on it already.
+func _shut_gates(from: Vector3) -> void:
 	for uid in holders:
 		var h = holders[uid]
-		if h == null or not is_instance_valid(h) or not (h as Node).has_meta(META_GATE_LINE):
+		if h == null or not is_instance_valid(h) or not ((h as Node).has_meta(META_GATE_LINE) or (h as Node).has_meta(META_GROUND)):
 			continue
 		var rec: StructureSpawnNet.Record = records.get(uid)
 		if rec == null or rec.siege == null:
 			continue
-		var foot: float = (h as Node3D).global_position.y if (h as Node3D).is_inside_tree() else (h as Node3D).position.y
-		var wall := rec.kind == StructureSpawnNet.KIND_SIEGE + SiegeStructNet.BARRICADE
-		if absf(walker_y - foot) <= GATE_HEIGHT and (wall or gate_shut(war, rec.siege.state)):
-			(h as Node).set_meta(DoorBlock.META_SEGMENTS, (h as Node).get_meta(META_GATE_LINE))
-		elif (h as Node).has_meta(DoorBlock.META_SEGMENTS):
-			(h as Node).remove_meta(DoorBlock.META_SEGMENTS)
+		var node := h as Node3D
+		var foot: float = node.global_position.y if node.is_inside_tree() else node.position.y
+		var segments := PackedVector2Array()
+		if absf(from.y - foot) > GATE_HEIGHT:
+			pass
+		elif node.has_meta(META_GATE_LINE):
+			if rec.kind == StructureSpawnNet.KIND_SIEGE + SiegeStructNet.BARRICADE or gate_shut(rec.siege.state):
+				segments = node.get_meta(META_GATE_LINE)
+		else:
+			segments = outline_against(node.get_meta(META_GROUND), node.get_parent() as Node3D, from)
+		if not segments.is_empty():
+			node.set_meta(DoorBlock.META_SEGMENTS, segments)
+		elif node.has_meta(DoorBlock.META_SEGMENTS):
+			node.remove_meta(DoorBlock.META_SEGMENTS)
+
+## A ground's four edges as pairs of points, none for who stands on it.
+static func outline_against(ground: PackedVector2Array, group: Node3D, from: Vector3) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if group == null:
+		return out
+	var here: Vector3 = (group.global_transform if group.is_inside_tree() else group.transform).affine_inverse() * from
+	if Geometry2D.is_point_in_polygon(Vector2(here.x, here.z), ground):
+		return out
+	for i in ground.size():
+		out.append(ground[i])
+		out.append(ground[(i + 1) % ground.size()])
+	return out
 
 const CHARACTERDATA := "server_dep\\silkroad\\textdata\\"
 const COL_NAME := 5
@@ -734,7 +813,7 @@ func _set_door_footprint(holder: Node3D, model_path: String, angle: int) -> void
 ## Where a step from `from` to `to` (world points) ends at a closed door in
 ## view (DoorBlock.stop); {} when it crosses none.
 func door_stop(from: Vector3, to: Vector3) -> Dictionary:
-	_shut_gates(from.y)
+	_shut_gates(from)
 	return DoorBlock.stop(holders, from, to)
 
 ## Round 871: the Forgotten World gate's model. MEASURED: the original draws

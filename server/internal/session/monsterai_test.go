@@ -416,7 +416,7 @@ func TestMonsterAIStrikeAtTheReachEdgeKeepsTheKeepUpInReach(t *testing.T) {
 	// Walking directly away at the walk speed (IDLE does not stop a leg).
 	monsters.SetMotion(m.ID, edge+500, 0, 8, 0)
 	me := world.Position{}
-	if cur, _ := monsters.Get(m.ID); !keepUpInReach(me, cur, float64(weaponRange)) {
+	if cur, _ := monsters.Get(m.ID); !keepUpInReach(me, cur, float64(weaponRange), nil) {
 		t.Fatalf("setup: %.1f units is not in reach %g", cur.X, reach)
 	}
 	keepUp.Arm(attacker, m.ID, time.Hour, func() (time.Duration, bool) { return 0, false })
@@ -431,7 +431,7 @@ func TestMonsterAIStrikeAtTheReachEdgeKeepsTheKeepUpInReach(t *testing.T) {
 		now = now.Add(MonsterAITick)
 	}
 	cur, _ := monsters.Get(m.ID)
-	if !keepUpInReach(me, cur, float64(weaponRange)) {
+	if !keepUpInReach(me, cur, float64(weaponRange), nil) {
 		t.Fatalf("struck at %.1f, the monster is at %.2f a second later: out of reach (int %d > %d + 2), so the keep-up ends",
 			edge, cur.X, int(cur.X), int(reach))
 	}

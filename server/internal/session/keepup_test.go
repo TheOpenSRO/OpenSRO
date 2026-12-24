@@ -102,18 +102,18 @@ func TestAutoAttackArmReplacesAndCancelStops(t *testing.T) {
 func TestKeepUpReachIsTheApproachBand(t *testing.T) {
 	m := combat.Monster{BCRadius: 6, X: 0, Z: 0}
 	me := func(x float64) world.Position { return world.Position{X: x} }
-	if !keepUpInReach(me(18.9), m, 6) {
+	if !keepUpInReach(me(18.9), m, 6, nil) {
 		t.Error("18.9 units with a sword: in reach (int 18 <= 16 + 2)")
 	}
-	if keepUpInReach(me(19), m, 6) {
+	if keepUpInReach(me(19), m, 6, nil) {
 		t.Error("19 units with a sword: out of reach")
 	}
 	// Bare-handed the range term is zero: 4 + 6 + 0, +2 -> 12.
-	if !keepUpInReach(me(12), m, 0) || keepUpInReach(me(13), m, 0) {
+	if !keepUpInReach(me(12), m, 0, nil) || keepUpInReach(me(13), m, 0, nil) {
 		t.Error("bare hand: 12 in, 13 out")
 	}
 	// A bow (Range 180) reaches from 192.
-	if !keepUpInReach(me(192), m, 180) || keepUpInReach(me(193), m, 180) {
+	if !keepUpInReach(me(192), m, 180, nil) || keepUpInReach(me(193), m, 180, nil) {
 		t.Error("bow: 192 in, 193 out")
 	}
 }

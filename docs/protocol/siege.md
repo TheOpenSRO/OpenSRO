@@ -263,9 +263,8 @@ part in it, inviting `0x4c71`, leaving `0x4c72`, expelling `0x4c73`, and its uni
 asking, leaving and expelling, `0x4c75` to `0x4c77`.
 
 **Gates** (round 1066). A gate stands shut (state 0), open (2) or broken (1). A shut
-one stops everybody while the war is on, the holder's side too (INFERRED: nothing
-about a gate looks at a guild). OURS: outside a war none does, as the ground is
-part of the open world.
+one stops everybody, the holder's side too, in war and in peace ("What stops a
+walker").
 
 Each gate has a pulley, an NPC with interaction 0x1f; its row names the gate's event
 zone (READ `s:0x4cc460`). `0xb045` carries the gate's state for it (READ
@@ -730,14 +729,43 @@ called it (`UIIT_MSG_FORT_SUMMONMON_DISMISS_WINDOW`).
 Command 0x0a builds a structure on the server (s:0x6341b0), but no window of
 the client sends it; ours does not take it.
 
+### What stops a walker
+
+READ (`s:0x4aac00`, `c:0x9e01c0`): each structure stands at an event zone, and
+the zone's first parameter says whom its ground stops. The ground is the model's
+navigation mesh, one rectangle whose cells carry the event byte. Only walking in is
+stopped, walking off is not, and no guild is looked at.
+
+| type | stops | structures |
+|---:|---|---|
+| 1 | always, whole or broken, in war and peace | heart, guard towers, defensive positions, headquarters |
+| 2 | while one is built | barricades |
+| 3 | while shut (state 0) | gates |
+
+Neither the start nor the end of a war works a gate (READ: the state's setter,
+`s:0x4cf860`, is not called there), so a shut one stays shut in peace until an
+officer of the holder opens it at its pulley. OURS: who stands more than 100 above the
+foot, on the wall, is not stopped; pets are not looked at. The rectangles are in
+`session/fortressgates.go` and `world/structure_world.gd` (MEASURED).
+
+### Reach to a structure
+
+READ (`s:0x4ad8e0`, `s:0x4f10d0`, `s:0x98d660`): the distance is taken to the nearest
+point of the ground's outline, without the two body radii. Bows and crossbows then
+walk to 91 and reach 130, staffs, wands and harps 70 and 100, for swings and
+skills alike (`s:0x4af3c0`, called at `s:0x4adbe3` and `s:0x4ae064`); other weapons keep their
+own range.
+
 ### Blows through a gate
 
-READ (s:0x528d70, s:0x58e52b): a target with the way to it blocked is refused
-with 0x3010, "path interrupted". INFERRED: a shut gate and a barricade block it,
-for both sides, for players, guards, monsters and the structures behind them;
-the gate or barricade itself can be hit. OURS: who stands more than 100 above its
-foot, on the wall, shoots over it. A client's claimed position on the far side of
-one is refused too (OURS, `session/navmesh.go`).
+READ (`s:0x528d70`, `s:0x58e52b`): a target with the way to it blocked is refused with
+0x3010, "path interrupted". That line test names no walker, so the zones above
+do not count in it. An edge with flag 0x80 blocks it when both ends stand on the
+ground (`s:0x98d880`), unless the mesh's header has bit 3 (`s:0x9b51a4`). MEASURED: the
+gates' models have the flag, the barricades' have the bit, the others have neither. So a
+gate stops blows and a barricade does not. OURS: an open gate lets them through
+(OPEN: the flag does not change with the gate's state). A client's claimed position on
+the far side of what stops a walker is refused too (OURS, `session/navmesh.go`).
 
 ### Target windows
 

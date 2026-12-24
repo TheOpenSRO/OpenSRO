@@ -21,7 +21,6 @@ package session
 
 import (
 	"context"
-	"math"
 	"sync"
 	"time"
 
@@ -248,11 +247,10 @@ func chainLinkInReach(ctx context.Context, d combatDeps, casterID int64, caster 
 	if requiresKnockdown(link) {
 		return knockedDown(m.ID, time.Now()) && downAttackInReach(caster.Pos, m.X, m.Z, m.BCRadius)
 	}
-	dist := math.Hypot(caster.Pos.X-m.X, caster.Pos.Z-m.Z)
 	weapon := equippedWeaponRange(ctx, casterID, d.eq, d.items)
-	_, reach := combat.ApproachBand(combat.PlayerBCRadius, m.BCRadius,
-		statusFX.playerRange(casterID, combat.EffectiveRange(passiveRange(casterID, link, func() int { return weapon }), weapon)))
-	return combat.InReach(dist, reach)
+	return keepUpInReach(caster.Pos, m,
+		statusFX.playerRange(casterID, combat.EffectiveRange(passiveRange(casterID, link, func() int { return weapon }), weapon)),
+		weaponInHand(ctx, casterID, d.eq, d.items))
 }
 
 // playLink resolves one link (its gate, its blow, its messages); losing the

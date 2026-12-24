@@ -38,8 +38,9 @@ type fortressStruct struct {
 	place    gameworld.ZonePlace
 	codeName string
 	post     string     // its event zone
-	line     [4]float64 // where a gate shuts the way
-	made     time.Time  // of its last upgrade
+	line     [4]float64 // where a gate or a barricade shuts the way
+	foot     *combat.Footprint
+	made     time.Time // of its last upgrade
 	// gone is a barricade nobody has built, and a flag taken away.
 	gone bool
 	// What a flag has beside: the time it goes and its guild's name. A
@@ -130,7 +131,7 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 				level = 0
 			}
 			s := &fortressStruct{fortress: d.ID, uid: fortressUIDBase + uint32(z.ID), refID: o.ID, codeName: o.Code, post: z.Zone,
-				zone: bucket, pos: pos, place: z.Place, line: gateLine(bucket, z.Place),
+				zone: bucket, pos: pos, place: z.Place, line: gateLine(bucket, z.Place), foot: footprintOf(bucket, z.Place, kind, o.Code),
 				Struct: siege.Struct{ID: z.ID, Kind: kind, Level: level, HP: o.MaxHP, MaxHP: o.MaxHP}}
 			f.structs = append(f.structs, s)
 			if kind == siege.Barricade {
@@ -138,7 +139,7 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 				continue
 			}
 			monsters.SpawnStructure(combat.Monster{ID: int64(s.uid), Name: o.Code, CodeName: o.Code, RefObjID: int64(o.ID),
-				Zone: bucket, X: pos.X, Y: pos.Y, Z: pos.Z, HasHeight: true, HP: o.MaxHP, MaxHP: o.MaxHP})
+				Zone: bucket, X: pos.X, Y: pos.Y, Z: pos.Z, HasHeight: true, HP: o.MaxHP, MaxHP: o.MaxHP, Footprint: s.foot})
 			n++
 		}
 		logger.Info("fortress structures", "fortress", d.Code, "standing", n, "not_placed", lost)

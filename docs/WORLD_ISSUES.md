@@ -7483,9 +7483,17 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1070 — A fortress's heart, towers and posts cannot be walked through
+
+- Hearts, guard towers, defensive positions and headquarters stopped nobody. They stop whoever walks in now, in war and in peace, on both sides (`docs/protocol/siege.md`, "What stops a walker").
+- A shut gate stops in peace too, as the original's; it stopped in a war only. The holder's officers open it at its pulley.
+- Reach to a structure was measured to its middle, so a blade had to stand inside a tower. It is measured to the nearest point of its outline, with the original's own distances for bows and staffs.
+- Corrects round 1069: a barricade does not stop blows, only a shut gate does.
+- MEASURED in the game: a player with a hammer walks up to a guard tower and strikes it from its wall; a position claimed inside the tower is put back.
+
 ## Round 1069 — A fortress's shut gate stops blows too
 
-- Archers and casters could hit through a shut gate or a barricade. They are refused now, as the original refuses a target with the way to it blocked (`docs/protocol/siege.md`, "Blows through a gate").
+- Archers and casters could hit through a shut gate or a barricade (a barricade lets blows through again since round 1070). They are refused now, as the original refuses a target with the way to it blocked (`docs/protocol/siege.md`, "Blows through a gate").
 - A client could claim a position on the far side of a shut gate, a barricade or one of Capture the Flag's doors, and the server took it when it was near enough. It is put back now.
 - A structure vanished for a player whose attack on it was refused as too far away: the server then sent the target's place, meant for walking monsters, and the client moved the structure's body there. Structures are left out on both sides.
 - MEASURED in the game: the barricade stays after such a refusal. The monster scroll calls its monster, and the hit and speed scrolls give their buffs. The refusal through a gate was tested in code only.

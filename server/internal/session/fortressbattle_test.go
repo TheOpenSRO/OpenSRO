@@ -46,7 +46,7 @@ func TestFortressBattle1058(t *testing.T) {
 	// Beside the two, in their frame.
 	for _, s := range f.structs {
 		m, _ := z.monsters.Get(int64(s.uid))
-		m.Zone, m.X, m.Z = "jangan", z.aria.x+3, z.aria.z
+		m.Zone, m.X, m.Z, m.Footprint = "jangan", z.aria.x+3, z.aria.z, nil
 		z.monsters.SpawnStructure(m)
 	}
 	heart, gate := int64(fortressUIDBase+1), int64(fortressUIDBase+2)

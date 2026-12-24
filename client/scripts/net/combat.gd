@@ -424,6 +424,17 @@ static func approach_band(caster_bc: int, target_bc: int, range_units: float, re
 		reach = base
 	return Vector2(stop, reach)
 
+## approach_band against a fortress's structure, whose reach is measured to the
+## nearest point of its ground: no body radii, and a pair of its own for bows and
+## for staffs, wands and harps (combat.StructureBand, READ s:0x4af3c0).
+static func structure_band(weapon_class: int, range_units: float) -> Vector2:
+	match weapon_class:
+		6, 12:
+			return Vector2(91.0, 130.0)
+		10, 11, 14, 15:
+			return Vector2(70.0, 100.0)
+	return approach_band(0, 0, range_units)
+
 ## The range a blow uses: the skill's own Range (skilldata col 21, CRefSkill
 ## +0x92) when it has one, else the weapon's (itemdata col 94, param 33; 0
 ## unarmed or broken). combat.EffectiveRange.
