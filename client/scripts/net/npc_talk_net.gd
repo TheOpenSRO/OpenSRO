@@ -26,6 +26,9 @@ signal selected(entity: int, ids: PackedByteArray)
 ## Round 1040: the arena manager's menu word (0 at any other NPC), just before
 ## `selected`.
 signal arena_word_read(word: int)
+## Round 1055: what the NPC's fortress adds to its prices, in percent, just
+## before `selected`; 0 at an NPC of none.
+signal tax_rate_read(percent: int)
 ## The NPC's byte of it (round 1041: Event So-Ok's, FlagwarUi).
 signal npc_byte_read(value: int)
 ## Round 869: the select reply for a CITeleportGate (the Dimension hole's
@@ -80,16 +83,16 @@ static func encode_open(e: int, id: int) -> PackedByteArray:
 
 ## The select reply: {} on a short or failed message, else
 ## {"entity", "flag", "flag_word", "ids", "structure_word", "npc_byte",
-## "arena_word"} -- the client's own read order (c:0x88b200): u8 1, u32
+## "arena_word", "tax_rate"} -- the client's own read order (c:0x88b200): u8 1, u32
 ## entity, the target's u8 flag (0x88b37c; an NPC's is 0, s:0x4c79f0) and a
 ## u32 when its bit 0 is set (0x88b385..0x88b393), u8 n (0x88b3fb), n ids
 ## (0x88b419), a u16 when 0x1f is among them, the NPC's u8, a u16 when 0x21
-## is.
+## is, and an s16 at an NPC a fortress taxes (0x88b716..0x88b748).
 static func decode_select(data: PackedByteArray) -> Dictionary:
 	if data.size() < 7 or data[0] != 1:
 		return {}
 	var out := {"entity": data.decode_u32(1), "flag": int(data[5]), "flag_word": 0, "ids": PackedByteArray(),
-		"structure_word": 0, "npc_byte": 0, "arena_word": 0}
+		"structure_word": 0, "npc_byte": 0, "arena_word": 0, "tax_rate": 0}
 	var at := 6
 	if int(data[5]) & 1:
 		if data.size() < at + 4:
@@ -118,6 +121,9 @@ static func decode_select(data: PackedByteArray) -> Dictionary:
 		if data.size() < at + 2:
 			return {}
 		out["arena_word"] = data.decode_u16(at)
+		at += 2
+	if data.size() >= at + 2:
+		out["tax_rate"] = data.decode_s16(at)
 	return out
 
 ## A refusal's code ({u8 2, u16 code}), -1 when the message is not one.
@@ -174,6 +180,7 @@ func handle(data: PackedByteArray, op: int) -> void:
 			ids = s["ids"]
 			arena_word_read.emit(int(s["arena_word"]))
 			npc_byte_read.emit(int(s["npc_byte"]))
+			tax_rate_read.emit(int(s["tax_rate"]))
 			selected.emit(entity, ids)
 		OP_OPEN_RESULT:
 			open_in_flight = false

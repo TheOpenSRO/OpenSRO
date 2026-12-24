@@ -133,11 +133,9 @@ var count := 1
 ## no minimum (`0x634ff0(0)`, 0x6b2b31) and opens at "0" (READ).
 var min_count := 1
 var max_count := 1
-## The store's tax rate the sell box's price takes off (0x63bd60:
-## P - ftol(P * rate), rate = the tax line's short / 100.0, set by the sell
-## fill at 0x6b0871..0x6b0896 when 0x703fc0() holds). 0 until the store's
-## tax data reaches the client (OPEN, lane C: npc_gui.md OPEN 1).
-var tax_rate := 0.0
+## What the store's fortress adds to a purchase and keeps back from a sale, in
+## percent (0x63bd60, 0x6fc910; whole gold, as the server counts, round 1055).
+var tax_percent := 0
 ## The unit price the price field multiplies (buy, sell); -1 shows no price.
 var unit_price := -1
 ## A fixed price shown whatever the count (deposit, withdraw).
@@ -150,7 +148,7 @@ var _root: Control
 
 ## Builds the box. `opts`: "icon" (Texture2D), "name" (String), "count",
 ## "min", "max" (ints), "unit_price", "fixed_price" (ints), "stackable"
-## (bool, deposit/withdraw), "tax_rate" (float, sell). False if a layout is
+## (bool, deposit/withdraw), "tax_percent" (int, buy/sell). False if a layout is
 ## missing.
 func build(builder: UiBuilder, box_kind: int, opts: Dictionary = {}) -> bool:
 	_builder = builder
@@ -162,7 +160,7 @@ func build(builder: UiBuilder, box_kind: int, opts: Dictionary = {}) -> bool:
 	# (c:0x6b2ce5); OK holds the amount to the maximum (_on_ok).
 	if box_kind == Kind.EXCHANGE_GOLD:
 		count = int(opts.get("count", 1))
-	tax_rate = float(opts.get("tax_rate", 0.0))
+	tax_percent = int(opts.get("tax_percent", 0))
 	unit_price = int(opts.get("unit_price", -1))
 	fixed_price = int(opts.get("fixed_price", -1))
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -798,7 +796,9 @@ func price_text() -> String:
 	if unit_price >= 0:
 		var p := unit_price * count
 		if kind == Kind.SELL:
-			p -= int(p * tax_rate)
+			p -= FortressNet.levy(p, tax_percent)
+		elif kind == Kind.BUY:
+			p += FortressNet.levy(p, tax_percent)
 		elif kind == Kind.DEPOSIT:
 			p = maxi(1, p)
 		return str(p)

@@ -118,6 +118,7 @@ func TestWire1055(t *testing.T) {
 	want("info", EncodeTaxInfo(Fortress{ID: 1, TaxRatio: 5, Tax: 256}), "00010100000005000001000000000000")
 	want("notice", EncodeNotice(Fortress{ID: 1, Notice: "x"}), "190101000000010078")
 	want("hired", EncodeNPCHired(Fortress{ID: 3, NPCHired: 5}), "120300000005")
+	want("rates", EncodeRates([]Rate{{1, 5}, {3, -256}}), "80020100000005000300000000ff")
 	want("refusal", EncodeRefusal(CmdSetTaxRatio, ErrNotOwner), "01020628")
 }
 

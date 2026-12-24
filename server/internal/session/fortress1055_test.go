@@ -98,8 +98,11 @@ func TestFortress1055Manager(t *testing.T) {
 	sendFortressList(ctx, ea.Session, f.aria)
 	sendFortressList(ctx, eb.Session, f.bram)
 	want("the owner's list", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, siege.EncodeList(rows, siege.PeriodTax, 1))
+	rates := siege.EncodeRates([]siege.Rate{{Fortress: 1}, {Fortress: 3}, {Fortress: 6}})
+	want("the owner's rates", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, rates)
 	want("the owner's hired NPCs", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, siege.EncodeNPCHired(siege.Fortress{ID: 1}))
 	want("a stranger's list", nextOp(t, f.connB, f.rB, siege.OpInfo).Data, siege.EncodeList(rows, siege.PeriodTax, 0))
+	want("a stranger's rates", nextOp(t, f.connB, f.rB, siege.OpInfo).Data, rates)
 
 	want("info", a(siege.CmdTaxInfo, 1), siege.EncodeTaxInfo(siege.Fortress{ID: 1, Tax: fortressGold}))
 	want("info of none", a(siege.CmdTaxInfo, 2), no(siege.CmdTaxInfo, siege.ErrNotFound))
@@ -111,6 +114,8 @@ func TestFortress1055Manager(t *testing.T) {
 	want("not the owner", b(siege.CmdSetTaxRatio, 1, 5, 0), no(siege.CmdSetTaxRatio, siege.ErrNotOwner))
 	want("ratio 5", a(siege.CmdSetTaxRatio, 1, 5, 0), []byte{siege.CmdSetTaxRatio, 1, 5, 0})
 	want("everybody told", nextOp(t, f.connB, f.rB, siege.OpInfo).Data, siege.EncodeTaxRatio(1, 5))
+	want("the owner told", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, siege.EncodeTaxRatio(1, 5))
+	want("the owner pays nothing", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, rates)
 
 	before, _ := f.chars.GetByID(ctx, f.aria)
 	had := before.Gold

@@ -127,6 +127,7 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 		}
 		reply(binary.LittleEndian.AppendUint16([]byte{cmd, 1}, uint16(ratio)))
 		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeTaxRatio(id, ratio)})
+		rt.tellHolders(ctx, f.Holder())
 		slog.Info("fortress: tax ratio", "fortress", id, "character_id", e.CharacterID, "before", f.TaxRatio, "after", ratio)
 	case siege.CmdTaxCollect:
 		if len(body) < 8 {
@@ -281,6 +282,28 @@ func (rt *fortressRuntime) hire(ctx context.Context, id, characterID int64, npc 
 	return f, 0
 }
 
+// tellHolders sends the guild holding a fortress and its union the rates they
+// pay, after everybody was told the new ratio.
+func (rt *fortressRuntime) tellHolders(ctx context.Context, holder int64) {
+	d := guildOps.Load()
+	if d == nil || holder == 0 {
+		return
+	}
+	ids := []int64{holder}
+	if u := unionOfGuild(ctx, holder); u != nil {
+		for _, id := range u.Slots {
+			if id != 0 && id != holder {
+				ids = append(ids, id)
+			}
+		}
+	}
+	for _, id := range ids {
+		if g, err := d.guilds.Get(ctx, id); err == nil && g != nil {
+			d.toMembers(g, siege.OpInfo, siege.EncodeRates(fortressRates(ctx, g.LeaderID)), 0)
+		}
+	}
+}
+
 // taxable is fortress id while its tax may be touched.
 func (rt *fortressRuntime) taxable(ctx context.Context, id int64) (siege.Fortress, uint16) {
 	if fortressPeriods()&siege.PeriodTax == 0 {
@@ -362,6 +385,7 @@ func sendFortressList(ctx context.Context, sess *gateway.Session, characterID in
 		rows = append(rows, r)
 	}
 	sendStall(sess, siege.OpInfo, siege.EncodeList(rows, fortressPeriods(), own))
+	sendStall(sess, siege.OpInfo, siege.EncodeRates(fortressRates(ctx, characterID)))
 	for _, f := range fs {
 		if mine != nil && f.Holder() == mine.ID {
 			sendStall(sess, siege.OpInfo, siege.EncodeNPCHired(f))
@@ -369,24 +393,45 @@ func sendFortressList(ctx context.Context, sess *gateway.Session, characterID in
 	}
 }
 
-// fortressLevy is what fortress id adds to price for a character; under 0 is
-// a discount (READ s:0x4862a0).
-func fortressLevy(ctx context.Context, id, characterID, price int64) int64 {
+// fortressRate is what fortress id adds to a character's prices, in percent;
+// under 0 is a discount (READ s:0x4862a0). ok is false for no fortress.
+func fortressRate(ctx context.Context, id, characterID int64) (ok bool, percent int16) {
 	rt := fortressRT.Load()
-	if rt == nil || id == 0 || price <= 0 {
-		return 0
+	if rt == nil || id == 0 {
+		return false, 0
 	}
 	f, err := rt.store.Get(ctx, id)
-	if err != nil || f.TaxRatio == 0 {
-		return 0
+	if err != nil {
+		return false, 0
 	}
 	own := false
-	if f.TaxRatio > 0 {
-		if g := guildOfCharacter(ctx, characterID); g != nil && f.Holder() != 0 {
+	if f.TaxRatio > 0 && f.Holder() != 0 {
+		if g := guildOfCharacter(ctx, characterID); g != nil {
 			own = g.ID == f.Holder() || unionOfGuild(ctx, f.Holder()).Has(g.ID)
 		}
 	}
-	return siege.Levy(price, siege.RatioFor(f, own))
+	return true, siege.RatioFor(f, own)
+}
+
+// fortressLevy is what fortress id adds to price for a character; under 0 is
+// a discount.
+func fortressLevy(ctx context.Context, id, characterID, price int64) int64 {
+	if price <= 0 {
+		return 0
+	}
+	_, percent := fortressRate(ctx, id, characterID)
+	return siege.Levy(price, percent)
+}
+
+// fortressRates is what a character pays at each fortress.
+func fortressRates(ctx context.Context, characterID int64) []siege.Rate {
+	rates := make([]siege.Rate, 0, len(siege.Defs))
+	for _, d := range siege.Defs {
+		if ok, percent := fortressRate(ctx, d.ID, characterID); ok {
+			rates = append(rates, siege.Rate{Fortress: d.ID, Percent: percent})
+		}
+	}
+	return rates
 }
 
 // payFortress puts a levy into fortress id's tax; a discount costs it nothing

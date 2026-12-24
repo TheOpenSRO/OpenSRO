@@ -31275,6 +31275,7 @@ func _npc_talk_net() -> NpcTalkNet:
 	NetClient.register_handler(NpcShopDefNet.OP_ACTION_DEF, _on_npc_action_def)
 	_npc_talk.selected.connect(_on_npc_selected)
 	_npc_talk.arena_word_read.connect(func(w: int) -> void: _wire_arena().word = w)
+	_npc_talk.tax_rate_read.connect(func(p: int) -> void: _talk_tax_rate = p)
 	_npc_talk.npc_byte_read.connect(func(v: int) -> void: _wire_flagwar().menu = v)
 	# Round 869: a CITeleportGate's reply (the Dimension hole's gate).
 	_npc_talk.is_gate = func(uid: int) -> bool: return _structure_world().is_gate(uid)
@@ -31951,6 +31952,7 @@ func _show_talk(node: Node, ids: PackedByteArray) -> void:
 		# OURS (round 783): its own greeting; no fortress tax line.
 		_hud_panels.open_npc_talk(npc_name, str(_talk_shop_def.get("greeting", "")), _npc_services(code), "")
 		return
+	_hud_panels.shop_tax_percent = _talk_tax_rate if _talk_server else 0
 	_hud_panels.open_npc_talk(npc_name, _npc_greeting_text(code), _npc_services(code), _npc_tax_text(code))
 
 ## Whether a talk with `node` goes through the server (round 727): an NPC the
@@ -32175,19 +32177,21 @@ func _resolve_any_text(key: String, fallback: String) -> String:
 
 var _quest_string_table: UiTextTable = null
 
-## The talk box's tax line for the NPC or gate `code`, or "" (round 725;
-## NpcTalkView.fortress_strid_for has what is READ and what is ours): the
-## client's SN_FORTRESS_SHOP_TAX with the fortress's name and the rate, 0 --
-## OpenSRO's server sends no fortress tax yet (lane C).
+## What the talked-to NPC's fortress adds to its prices, in percent.
+var _talk_tax_rate := 0
+
+## The talk box's tax line for the NPC or gate `code`, or "" (round 725): the
+## client's SN_FORTRESS_SHOP_TAX with the fortress's name and the rate this
+## player pays (round 1055).
 func _npc_tax_text(code: String) -> String:
-	var fortress := NpcTalkView.fortress_strid_for(code)
+	var fortress := FortressNet.name_strid(FortressNet.fortress_of(code))
 	if fortress == "":
 		return ""
 	var fmt := _resolve_any_text(NpcTalkView.TAX_STRID, NpcTalkView.TAX_FALLBACK)
 	var fortress_name := _resolve_any_text(fortress, fortress)
 	if fmt.count("%") < 2:
 		return ""
-	return fmt.replace("%%", "\u0001").replace("%s", fortress_name).replace("%d", "0").replace("\u0001", "%")
+	return fmt.replace("%%", "\u0001").replace("%s", fortress_name).replace("%d", str(_talk_tax_rate if _talk_server else NetClient.fortress.rate_at(code))).replace("\u0001", "%")
 
 ## The NPC's real greeting, resolved from npcchat.txt's SN_ id through the
 ## text table; "" when the NPC has none (the talk window then shows "...").
@@ -32736,7 +32740,8 @@ func _open_teleport_list() -> void:
 		if place == "":
 			var dest := _teleport_reader.point_by_id(link.to_id)
 			place = dest.code if dest != null else str(link.to_id)
-		entries.append({"dest_id": link.to_id, "place": place, "fee": link.fee,
+		entries.append({"dest_id": link.to_id, "place": place,
+			"fee": link.fee + FortressNet.levy(link.fee, NetClient.fortress.rate_at(_talk_npc_code)),
 			"waived": _player_level > 0 and _player_level <= 20})
 		listed.append("%d %s %d" % [link.to_id, place, link.fee])
 	_teleport_gate_point_id = point.id

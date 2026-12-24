@@ -18,6 +18,9 @@ const (
 	// InfoNPCHired is {u32 fortress, u8 hired}, for the holder's guild.
 	InfoNPCHired byte = 0x12
 	InfoNotice   byte = 0x1a
+	// InfoRates is OURS: the rates the reader pays, for the gates the client
+	// places itself.
+	InfoRates byte = 0x80
 )
 
 // The commands of the fortress manager, interaction 0x17.
@@ -171,4 +174,20 @@ func RatioFor(f Fortress, ownGuildOrUnion bool) int16 {
 // EncodeNPCHired is OpInfo kind 0x12 (READ s:0x620090).
 func EncodeNPCHired(f Fortress) []byte {
 	return append(binary.LittleEndian.AppendUint32([]byte{InfoNPCHired}, uint32(f.ID)), f.NPCHired)
+}
+
+// Rate is one fortress's rate for a payer.
+type Rate struct {
+	Fortress int64
+	Percent  int16
+}
+
+// EncodeRates is OpInfo kind InfoRates: {u8 n, n x {u32 fortress, s16}}.
+func EncodeRates(rates []Rate) []byte {
+	b := []byte{InfoRates, byte(len(rates))}
+	for _, r := range rates {
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.Fortress))
+		b = binary.LittleEndian.AppendUint16(b, uint16(r.Percent))
+	}
+	return b
 }

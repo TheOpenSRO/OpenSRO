@@ -137,6 +137,12 @@ gate pays. A purchase, a sale and a gate's fee each carry the ratio; a repair
 does not. The holder's guild and union pay none of a ratio above 0. The fortress
 gets what the tax added; a discount costs it nothing.
 
+**What the client is told.** The select reply `0xB045` of a taxed NPC ends in an
+s16, the rate this player pays (0 for the holder's side of a rate above 0). The
+client adds it to the store's prices and shows it in the talk box. OURS: `0x385f`
+kind 0x80 {u8 n, n x {u32 fortress, s16}} gives a player its rates on entering
+the world, for the town gates this client places itself.
+
 **Hiring** (`s:0x632100`): 1 battle aide, 2 smith, 4 trainer; 30,000 gold and
 3,000 GP each. Refused in this order: `0x2818` war running, 3 no such fortress,
 `0x2806` not the holder, `0x2807` not the master, `0x2809` hired already,
