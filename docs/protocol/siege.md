@@ -488,3 +488,13 @@ signal is exactly when not to name.
 
 Refusals: a failed interaction check answers `0xb05e` with code **3**, and an
 unknown sub-command with code **5**.
+
+## Rewards (round 1061)
+
+At the war's end each fortress pays the guild that holds it, by the rows of
+`_RefSiegeFortressRewards` (READ `s:0x626bd0`). Type 1: the item, to the guild's
+master alone, and only while in the game. Type 5: the row's value times the level's
+experience unit, to everybody of the guild, or of its union, on the fortress's
+ground. They get `0x385f` kind 0x13. A master without room in the bag gets kind 0x14
+{u8 0} and no item. OURS: that one shows the line about the full bag; the original's
+client shows the same line for both.

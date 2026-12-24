@@ -35,7 +35,6 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/charmsg"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
@@ -952,51 +951,9 @@ func (rt *academyRuntime) graduate(ctx context.Context, sess *gateway.Session, o
 	rt.log().Info("academy graduation", "camp_id", c.ID, "character_id", m.CharID, "self", self, "points", points)
 }
 
-// giveExp is GObjPC_GainExpAndLevel (vtable 0x170) for exp: the level-ups it
-// makes and the 0x3056 notice, as a quest's reward pays it (quest.go
-// payExp).
+// giveExp pays exp as a quest's reward does.
 func (rt *academyRuntime) giveExp(ctx context.Context, e world.Entity, exp int64) {
-	if levelTable == nil || !levelTable.Loaded() || rt.Chars == nil || exp <= 0 {
-		return
-	}
-	id := e.CharacterID
-	unlock := character.LockLeveling(id)
-	char, err := rt.Chars.GetByID(ctx, id)
-	if err != nil {
-		unlock()
-		return
-	}
-	newLevel, newExp, gained := advanceExp(char.Level, char.Exp, exp)
-	// Round 874: a level's points, Str and Int are paid above the max level
-	// only (GObjPC_SetLevel s:0x4e4d90), so a level a death took pays nothing
-	// when it comes back.
-	paid := character.LevelsRewarded(char.Level, newLevel, char.HighestLevel())
-	newStatPoints := char.StatPoints + paid*leveldata.StatPointsPerLevel
-	newStr := char.Str + paid*character.StatGrowthPerLevel
-	newInt := char.Int + paid*character.StatGrowthPerLevel
-	if err := rt.Chars.SetLeveling(ctx, id, newLevel, newExp, newStatPoints, newStr, newInt); err != nil {
-		unlock()
-		rt.log().Warn("academy: paying the graduation exp failed", "character_id", id, "err", err)
-		return
-	}
-	var lu *LevelUp
-	if gained > 0 {
-		rt.Hub.SetLevel(id, newLevel)
-		rt.Chars.ResetHP(ctx, id)
-		if rt.Mana != nil {
-			rt.Mana.Refill(id, character.MaxMPWith(newInt, newLevel, character.BonusOf(id)))
-		}
-		lu = &LevelUp{NewLevel: int32(newLevel), StatPoints: int32(newStatPoints), From: int32(char.Level)}
-	}
-	unlock()
-	g := charmsg.ExpGain{Exp: exp}
-	if lu != nil {
-		announceLevelUp(rt.Hub, id, lu)
-		acSend(e.Session, OpLevelUp, lu.Encode())
-		g.LevelUp = true
-		g.StatPoints = uint16(lu.StatPoints)
-	}
-	sendExpGainTo(e.Session, g)
+	grantExp(ctx, rt.Hub, rt.Chars, rt.Mana, e, exp)
 }
 
 // --- 0x7477 notice ------------------------------------------------------------

@@ -41,6 +41,8 @@ const INFO_WAR_END := 6
 const INFO_TAX_RATIO := 7
 const INFO_TAKEN := 8
 const INFO_UNSEALED := 0x0a
+const INFO_REWARDED := 0x13
+const INFO_REWARD_LOST := 0x14
 ## The war's notices -> {start, minutes} (READ c:0x895bb0).
 static var NOTICES := {1: [true, 30], 3: [false, 30], 4: [false, 20], 5: [false, 10], 9: [false, 1]}
 const INFO_STRUCT := 0x0b
@@ -66,6 +68,8 @@ signal notice(start: bool, minutes: int)
 signal taken(fortress: int, guild: String)
 ## Every guard tower of a fortress is down.
 signal unsealed(fortress: int)
+## The war paid its holder; false: the master's bag was full.
+signal rewarded(ok: bool)
 ## A structure's new state (SiegeStructNet.STATE_BROKEN).
 signal struct_state(uid: int, state: int)
 ## A battle rank earned: by `name`, "" for this player.
@@ -177,6 +181,10 @@ func handle_info(data: PackedByteArray) -> bool:
 			if not c.ok:
 				return false
 			unsealed.emit(id)
+		INFO_REWARDED:
+			rewarded.emit(true)
+		INFO_REWARD_LOST:
+			rewarded.emit(false)
 		1, 3, 4, 5, 9:
 			notice.emit(NOTICES[data[0]][0], NOTICES[data[0]][1])
 		INFO_RATES:

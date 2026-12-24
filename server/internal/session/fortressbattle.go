@@ -278,14 +278,14 @@ func (f *fortressField) maxHP(fortress int64) func(siege.StructKind, int) int {
 
 // endFortressBattles closes the battles: who holds a fortress now owns it. The
 // structures are whole again (OURS: the original keeps an owner's damage until
-// it is repaired, and there is no repair yet).
-func endFortressBattles(ctx context.Context) {
+// it is repaired, and there is no repair yet). It answers each fortress's
+// owner, 0 for none.
+func endFortressBattles(ctx context.Context) (owners map[int64]int64) {
 	f, rt := fortressStanding.Load(), fortressRT.Load()
 	if f == nil || rt == nil {
-		return
+		return nil
 	}
-	type end struct{ fortress, owner int64 }
-	var ends []end
+	owners = map[int64]int64{}
 	f.mu.Lock()
 	for id, b := range f.battles {
 		owner, changed := b.Finish()
@@ -294,19 +294,20 @@ func endFortressBattles(ctx context.Context) {
 		}
 		f.mirror(id)
 		delete(f.battles, id)
-		ends = append(ends, end{id, owner})
+		owners[id] = owner
 		slog.Info("fortress: battle ends", "fortress", id, "owner", owner, "changed", changed)
 	}
 	f.mu.Unlock()
-	for _, e := range ends {
-		if err := rt.store.SetOwner(ctx, e.fortress, e.owner); err != nil {
-			slog.Error("fortress: storing the owner", "fortress", e.fortress, "owner", e.owner, "err", err)
+	for fortress, owner := range owners {
+		if err := rt.store.SetOwner(ctx, fortress, owner); err != nil {
+			slog.Error("fortress: storing the owner", "fortress", fortress, "owner", owner, "err", err)
 		}
-		f.resend(e.fortress)
+		f.resend(fortress)
 	}
-	if len(ends) > 0 {
+	if len(owners) > 0 {
 		sendFortressListToAll(ctx)
 	}
+	return owners
 }
 
 // structureWatchers is everybody a structure in cell is shown to (doorView's

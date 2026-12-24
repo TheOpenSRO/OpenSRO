@@ -64,6 +64,7 @@ func _initialize() -> void:
 	ui.net.period_changed.connect(ui.on_period)
 	ui.net.ranked.connect(ui.on_ranked)
 	ui.net.notice.connect(ui.on_notice)
+	ui.net.rewarded.connect(ui.on_rewarded)
 	ui.net.struct_state.connect(ui.on_struct_state)
 	ui.net.own = 3
 	ui.send = func(d: PackedByteArray) -> void: sent.append(d.hex_encode())
@@ -200,6 +201,10 @@ func _signing_up(ui, world, hud) -> void:
 	_check(world.log[-1].contains("just started"), "the war's start is said")
 	ui.net.handle_info(PackedByteArray([0x0e, 0, 2, 0, 0x41, 0x62, 6]))
 	_check(world.log[-1].contains("[Ab]") and world.log[-1].contains("COMMANDER"), "the last rank is said: %s" % world.log[-1])
+	ui.net.handle_info(PackedByteArray([0x13]))
+	_check(world.log[-1] == "Reward item has been given out to you.", "the reward: %s" % world.log[-1])
+	ui.net.handle_info(PackedByteArray([0x14, 0]))
+	_check(world.log[-1].begins_with("Unable to give reward item"), "no room: %s" % world.log[-1])
 	ui.net.handle_info(PackedByteArray([4]))
 	_check(world.log[-1] == "It is [20] minutes before end of the fortress war.", "a notice: %s" % world.log[-1])
 	ui.net.handle_info("0b0100000005000000580000000100".hex_decode())

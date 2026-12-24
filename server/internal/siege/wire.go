@@ -27,6 +27,10 @@ const (
 	InfoTaken byte = 8
 	// InfoUnsealed is {u32 fortress}: every guard tower is down.
 	InfoUnsealed byte = 0x0a
+	// InfoRewarded tells the holder's people on the ground that the war paid.
+	InfoRewarded byte = 0x13
+	// InfoRewardLost is {u8 0}: the master's bag had no room for the item.
+	InfoRewardLost byte = 0x14
 	// InfoRequestAdded and InfoRequestRemoved are {u32 fortress, u8 as union}.
 	InfoRequestAdded   byte = 0x0c
 	InfoRequestRemoved byte = 0x0d

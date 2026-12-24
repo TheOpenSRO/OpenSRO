@@ -96,3 +96,27 @@ func buildFortressRanks(ref *Ref, t *reftable.Table) {
 	}
 	slices.SortFunc(ref.FortressRanks, func(a, b FortressRank) int { return cmp.Compare(a.Rank, b.Rank) })
 }
+
+// TableFortressRewards is what a war's end pays (round 1061).
+const TableFortressRewards = "_RefSiegeFortressRewards"
+
+// FortressReward is one row of it. Type 1 is Count of item Value, 5 is Value
+// times the receiver's experience unit.
+type FortressReward struct {
+	Fortress int64
+	Type     int
+	Value    int64
+	Count    int
+}
+
+func buildFortressRewards(ref *Ref, t *reftable.Table) {
+	if t == nil {
+		return
+	}
+	for _, r := range t.Rows {
+		if t.Int(r, "Service") == 1 {
+			ref.FortressRewards = append(ref.FortressRewards, FortressReward{Fortress: t.Int(r, "FortressID"),
+				Type: int(t.Int(r, "RewardTypeID")), Value: t.Int(r, "RewardValue"), Count: int(t.Int(r, "RewardCount"))})
+		}
+	}
+}

@@ -58,6 +58,7 @@ func setup(w: Node) -> void:
 	net.notice.connect(on_notice)
 	net.taken.connect(on_taken)
 	net.unsealed.connect(on_unsealed)
+	net.rewarded.connect(on_rewarded)
 	net.struct_state.connect(on_struct_state)
 
 func _exit_tree() -> void:
@@ -68,6 +69,7 @@ func _exit_tree() -> void:
 		net.notice.disconnect(on_notice)
 		net.taken.disconnect(on_taken)
 		net.unsealed.disconnect(on_unsealed)
+		net.rewarded.disconnect(on_rewarded)
 		net.struct_state.disconnect(on_struct_state)
 	world = null
 
@@ -212,6 +214,13 @@ func on_taken(fortress: int, guild: String) -> void:
 
 func on_unsealed(_fortress: int) -> void:
 	_line("UIIT_MSG_FORT_STRUCTURE_STATUS_CANCEL", "All of the seals protecting Fortress Heart is now being removed. You can attack Fortress Heart in a minute.")
+
+## OURS: a full bag gets its own line (the original shows the first for both).
+func on_rewarded(ok: bool) -> void:
+	if ok:
+		_line("UIIT_STT_FORT_REWARD_MESSAGE_MASTER", "Reward item has been given out to you.")
+	else:
+		_line("UIIT_STT_FORT_REWARD_MESSAGE_MASTER_ERR", "Unable to give reward item, because inventory has no empty space.")
 
 ## A structure that broke, told on the fortress's ground.
 func on_struct_state(uid: int, state: int) -> void:

@@ -2921,7 +2921,7 @@ func main() {
 	}
 	// Round 1055: Fortress War's timetable (session/fortressrequest.go). It is
 	// started below, once the handlers have its store.
-	startFortressWars := func(session.RegenDeps) {}
+	startFortressWars := func(session.FortressDeps) {}
 	if times, err := siege.ParseSchedule(*fortressTimes); err != nil {
 		logger.Error("-fortress-times", "err", err)
 		os.Exit(1)
@@ -2930,7 +2930,7 @@ func main() {
 		if gameWorlds != nil {
 			session.StandFortresses(hub, monsters, gameWorlds.Ref(), logger)
 		}
-		startFortressWars = func(deps session.RegenDeps) { go session.RunFortressWars(ctx, times, deps) }
+		startFortressWars = func(deps session.FortressDeps) { go session.RunFortressWars(ctx, times, deps) }
 	}
 	// Round 869 lane W3: which hole item names each Forgotten World (the GM
 	// gate's record, session/fgw_gm.go).
@@ -3347,7 +3347,7 @@ func main() {
 	}
 
 	go session.RunEnvironment(ctx, hub, climates, refItems)
-	startFortressWars(reviveDeps)
+	startFortressWars(session.FortressDeps{Regen: reviveDeps, Bag: inv, Items: refItems})
 	srv := &gateway.Server{
 		Addr:           *addr,
 		Logger:         logger,
