@@ -124,6 +124,9 @@ type cosAction struct {
 	townVeto bool
 	// speed: a pet's run speed matched to its owner's, told (0x30D0).
 	speed float64
+	// arrival is the o.arrival the decision was made at; a move/stop whose
+	// arrival is stale is dropped before it is sent (round 1060).
+	arrival uint64
 }
 
 func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
@@ -174,6 +177,7 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 		w.mu.Lock()
 		dt := now.Sub(o.lastTick).Seconds()
 		o.lastTick = now
+		a.arrival = o.arrival
 		if o.dead {
 			if now.Sub(o.legStart) >= cosCorpse {
 				a.corpse = true
@@ -484,11 +488,22 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 			return
 		}
 	}
-	if a.warp || a.stop {
-		sendCOSStop(o)
-	}
-	if a.moveTo != nil {
-		sendCOSMove(o, *a.moveTo)
+	// Round 1060: a zone change (cosArrived) since this decision leaves its
+	// move in the old zone's coordinates: drop it instead of sending a leg
+	// that would put the pet across town in the new zone.
+	if a.warp || a.stop || a.moveTo != nil {
+		w.mu.Lock()
+		stale := o.arrival != a.arrival
+		w.mu.Unlock()
+		if stale {
+			a.warp, a.stop, a.moveTo = false, false, nil
+		}
+		if a.warp || a.stop {
+			sendCOSStop(o)
+		}
+		if a.moveTo != nil {
+			sendCOSMove(o, *a.moveTo)
+		}
 	}
 	if a.giveUp {
 		sendToCOSOwner(o, cos.OpCOSCommandAck, cosAttackFail(o.uid, jobs.ErrWrongTarget))
