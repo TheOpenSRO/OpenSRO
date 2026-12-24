@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
@@ -41,8 +42,11 @@ func TestRound858WorldEntryZoneChangeAndScrape(t *testing.T) {
 	refused0 := metrics.Value("zone_change_refused_total", "reason", "not_gm")
 	warps0 := metrics.Value("teleports_total", "kind", "zone_change")
 	rig := newArrivalRig(t) // Aria (alice, a GM) and Bram (bob) log in and enter
-	if got := metrics.Value("world_entries_total") - entries0; got < 2 {
-		t.Fatalf("world entries moved by %v, want 2", got)
+	// Counted after the client has its entry, so a busy machine counts it late.
+	for deadline := time.Now().Add(10 * time.Second); metrics.Value("world_entries_total")-entries0 < 2; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("world entries moved by %v, want 2", metrics.Value("world_entries_total")-entries0)
+		}
 	}
 	// Bram is no GM: refused (round 854), counted under not_gm.
 	rig.send("Bram", OpChangeZone, (&ChangeZoneRequest{Zone: "donwhang"}).Encode())

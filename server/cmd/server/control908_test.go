@@ -128,6 +128,13 @@ func TestControl908EventsRealServer(t *testing.T) {
 		t.Fatal("the kicked connection is still open")
 	}
 	waitPlayers906(t, s, 1)
+	// The player leaves the list before the session ends; a ban in between
+	// kicks it again.
+	for deadline := time.Now().Add(10 * time.Second); !strings.Contains(s.out.String(), `msg="session disconnected"`); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the kicked session never ended")
+		}
+	}
 
 	// A ban (offline: no kick), then the refused login.
 	s.must("POST", "/v1/ban", `{"account":"bram908","forever":true,"reason":"botting"}`)

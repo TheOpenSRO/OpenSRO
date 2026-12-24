@@ -177,6 +177,27 @@ func startFriendWorld(t *testing.T, extra ...*refdata.Skill) *friendWorld {
 	}
 	w.aria = enter("alice", "hunter2", "Aria", aria.ID)
 	w.bram = enter("bob", "hunter3", "Bram", bram.ID)
+	// EnterWorldResult goes out before the arrival is done; a cast in between
+	// is not told to a player who has not been shown its caster yet.
+	knows := func(viewer, other int64) bool {
+		e, ok := hub.EntityByCharacterID(viewer)
+		if !ok {
+			return false
+		}
+		v, _ := viewFor(e.Session, viewer)
+		if v == nil {
+			return false
+		}
+		v.mu.Lock()
+		defer v.mu.Unlock()
+		_, known := v.known[other]
+		return known && v.open
+	}
+	for deadline := time.Now().Add(10 * time.Second); !knows(bram.ID, aria.ID) || !knows(aria.ID, bram.ID); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the two never came into each other's view")
+		}
+	}
 	return w
 }
 
