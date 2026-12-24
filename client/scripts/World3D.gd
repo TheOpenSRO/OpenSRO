@@ -1460,6 +1460,10 @@ static func _ghost_queue() -> OtherCrowd.BuildQueue:
 	q.fifo = true
 	return q
 var _monster_bodies := {} # monster_id -> Node3D
+## The fortress structures among _monster_bodies and _monster_snapshots, uid ->
+## true (round 1058): they are aimed at and hit as monsters are, by their uid,
+## but stand with their region and are in no monster list.
+var _siege_targets := {}
 ## monster_id -> CombatNet.MonsterSnapshot, as last listed -- except x/z, which
 ## follow the drawn body while it walks (_step_monster_bodies), so the reach
 ## test of an approach walk aims at the body the player sees.
@@ -4144,7 +4148,10 @@ func _minimap_fill_positions(bodies: Dictionary, out: Array, centre: Vector3 = V
 ## spawn, so the per-frame walk over up to 7,000 bodies (round 757) adds a
 ## lookup only for a body in the sign circle while a unique is loaded.
 func _minimap_fill_monsters(centre: Vector3, reach: float) -> void:
-	_minimap_fill_positions(_monster_bodies, _minimap_monsters, centre, reach, _minimap_unique_bodies)
+	var apart := _minimap_unique_bodies
+	if not _siege_targets.is_empty(): # a structure has no monster's sign
+		apart = _siege_targets.merged(_minimap_unique_bodies)
+	_minimap_fill_positions(_monster_bodies, _minimap_monsters, centre, reach, apart)
 	_minimap_fill_positions(_minimap_unique_bodies, _minimap_uniques, centre, reach)
 
 ## The way the player faces as a region-local ground vector (x east, z
@@ -8379,6 +8386,9 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 	# zone's monster list result never gets superseded on its own, so
 	# without this their capsules would keep showing here too.
 	for monster_id in _monster_bodies.keys():
+		# A fortress's structure goes with its region (StructureWorld).
+		if _siege_targets.has(monster_id) or not is_instance_valid(_monster_bodies[monster_id]):
+			continue
 		_monster_bodies[monster_id].queue_free()
 	_monster_bodies.clear()
 	_minimap_unique_bodies.clear()
@@ -8393,6 +8403,7 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 	# one's target here; the list below refills it. And any body still
 	# queued or waiting for its region (round 655).
 	_monster_snapshots.clear()
+	_siege_targets.clear()
 	_monster_shapes.clear()
 	_monster_shape_waits.clear()
 	_monster_build_queue.clear()
@@ -31323,8 +31334,30 @@ func _structure_world() -> StructureWorld:
 		_structures = StructureWorld.new(self)
 	return _structures
 
+## A fortress structure drawn as `body` can be aimed at from here on (round
+## 1058), its health and name in `snap`; a rebuilt one keeps the selection.
+func siege_target_stands(snap: CombatNet.MonsterSnapshot, body: Node3D) -> void:
+	_siege_targets[snap.monster_id] = true
+	_monster_snapshots[snap.monster_id] = snap
+	_monster_bodies[snap.monster_id] = body
+	if snap.monster_id == _last_attack_target:
+		_paint_monster_hp(snap.monster_id)
+
+## A fortress structure is gone from the world.
+func siege_target_gone(uid: int) -> void:
+	if not _siege_targets.erase(uid):
+		return
+	_monster_snapshots.erase(uid)
+	_monster_bodies.erase(uid)
+	if uid == _last_attack_target:
+		_clear_target()
+		_last_attack_target = -1
+	if not _pending_attack.is_empty() and int(_pending_attack["monster"]) == uid:
+		_drop_pending_attack()
+
 func _connect_game_world() -> void:
 	var sw := _structure_world()
+	NetClient.fortress.struct_state.connect(sw.on_siege_state)
 	NetClient.structure_spawned.connect(_on_structure_spawned)
 	NetClient.structure_despawned.connect(sw.on_despawned)
 	NetClient.event_zone_state.connect(sw.on_event_state)
@@ -35244,7 +35277,7 @@ func _monster_cells_changed() -> void:
 			_queue_monster_build(monster_id)
 	var dropped := 0
 	for monster_id in _monster_bodies.keys():
-		if _dying_until.has(monster_id):
+		if _dying_until.has(monster_id) or _siege_targets.has(monster_id):
 			continue
 		var body = _monster_bodies[monster_id]
 		if body == null or not is_instance_valid(body):
@@ -36101,7 +36134,7 @@ func _pick_up_ground_item(ground_id: int) -> void:
 ## world.Hub's own zone-change teardown uses rather than trying to diff
 ## individual damaged/died events.
 func _sync_monster_bodies(live: Array) -> void:
-	var live_ids := {}
+	var live_ids := _siege_targets.duplicate() # no list names a structure
 	for m in live:
 		live_ids[m.monster_id] = true
 		if _monster_bodies.has(m.monster_id):
@@ -39007,7 +39040,7 @@ func _action_auto_select() -> String:
 	var candidates := {}
 	for id in _monster_bodies:
 		var body = _monster_bodies[id]
-		if body == null or not is_instance_valid(body) or _dying_until.has(int(id)):
+		if body == null or not is_instance_valid(body) or _dying_until.has(int(id)) or _siege_targets.has(int(id)):
 			continue
 		candidates[int(id)] = (body as Node3D).global_position
 	var pick := ActionCommands.nearest_within(player.global_position, candidates)

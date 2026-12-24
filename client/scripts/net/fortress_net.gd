@@ -39,6 +39,7 @@ const INFO_LIST := 0
 const INFO_WAR_START := 2
 const INFO_WAR_END := 6
 const INFO_TAX_RATIO := 7
+const INFO_STRUCT := 0x0b
 const INFO_REQUEST_ADDED := 0x0c
 const INFO_REQUEST_REMOVED := 0x0d
 const INFO_REQUEST_START := 0x33
@@ -53,6 +54,8 @@ const INFO_RATES := 0x80
 signal changed
 ## The war or the sign-up began or ended, one of the INFO_* kinds.
 signal period_changed(kind: int)
+## A structure's new state (SiegeStructNet.STATE_BROKEN).
+signal struct_state(uid: int, state: int)
 ## An answer to a command: its refusal code, 0 for done, and what it holds.
 signal answered(cmd: int, code: int, values: Dictionary)
 
@@ -167,6 +170,14 @@ func handle_info(data: PackedByteArray) -> bool:
 			if not c.ok:
 				return false
 			request = got
+		INFO_STRUCT:
+			c.u32() # the fortress
+			var uid := c.u32()
+			c.u32() # the structure's id
+			var state := c.u16()
+			if not c.ok:
+				return false
+			struct_state.emit(uid, state)
 		INFO_REQUEST_REMOVED:
 			request = {}
 		INFO_NOTICE:

@@ -9,6 +9,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 // Fortress War's battle in the world (round 1058): siege.Battle has the
@@ -280,4 +281,16 @@ func endFortressBattles(ctx context.Context) {
 	if len(ends) > 0 {
 		sendFortressListToAll(ctx)
 	}
+}
+
+// structureWatchers is everybody a structure in cell is shown to (doorView's
+// reach), so that who sees it from afar knows its health.
+func structureWatchers(hub *world.Hub, zone string, cell combat.Cell) []world.Entity {
+	var out []world.Entity
+	for _, e := range hub.EntitiesInZone(zone) {
+		if combat.CellOf(e.Zone, e.Pos.X, e.Pos.Z).Near(cell, structureReach) {
+			out = append(out, e)
+		}
+	}
+	return out
 }

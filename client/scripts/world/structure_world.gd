@@ -161,6 +161,7 @@ func on_spawned(rec: StructureSpawnNet.Record) -> void:
 
 func on_despawned(uid: int) -> void:
 	remove_holder(uid)
+	w.siege_target_gone(uid)
 	if records.erase(uid):
 		print("StructureWorld: uid=%d despawned" % uid)
 
@@ -179,6 +180,20 @@ func on_event_state(uid: int, state: int) -> void:
 			place(rec)
 	elif state == StructureSpawnNet.STATE_REMOVED:
 		remove_holder(uid)
+
+## 0x385F's news of a fortress structure (round 1058): its state, and the model
+## of it.
+func on_siege_state(uid: int, state: int) -> void:
+	var rec: StructureSpawnNet.Record = records.get(uid)
+	if rec == null or rec.siege == null or rec.siege.state == state:
+		return
+	rec.siege.state = state
+	print("StructureWorld: fortress structure uid=%d state %d" % [uid, state])
+	if rec.siege.broken():
+		rec.siege.hp = 0
+	if _standing(uid):
+		remove_holder(uid)
+		place(rec)
 
 ## Every record of region (rx, ry), once its group stands (World3D calls it
 ## where it places the region's NPCs).
@@ -241,6 +256,8 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 			return null
 	elif rec.kind >= StructureSpawnNet.KIND_SIEGE:
 		model = String((w._npc_models as Dictionary).get(rec.ref_id, ""))
+		if rec.siege != null and rec.siege.broken():
+			model = broken_model(model, w._open_pk2_if_set())
 	var holder := Node3D.new()
 	holder.name = "Structure_%d_%d" % [rec.ref_id, rec.uid]
 	var local := rec.local_position
@@ -304,12 +321,127 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 	holders[rec.uid] = holder
 	if rec.kind == StructureSpawnNet.KIND_EVENT and model_path != "":
 		_set_door_footprint(holder, model_path, rec.angle)
+	if rec.siege != null:
+		_make_target(rec, holder)
 	_attach_effects(holder)
 	print("StructureWorld: %s uid=%d built '%s' (%s, %s) in %d/%d at %.1f,%.1f,%.1f" % [
 		_kind_word(rec.kind), rec.uid, name_text, model_path,
 		"skinned" if skinned != null else "static", rec.region_x, rec.region_y,
 		holder.position.x, holder.position.y, holder.position.z])
 	return holder
+
+# --- A fortress's structures (round 1058) ---------------------------------------
+
+## The models of broken structures. READ c:0x531890: the original shows the map's
+## second object of the event zone in the first one's place, those are these.
+## OURS: named here by the whole one's file, a file without one stays as it is.
+const BROKEN_MODELS := {
+	"big_gate_ja.bsr": "bldg\\guild\\jangan\\big_gate_ja_destroy.bsr",
+	"big_gate_ht.bsr": "bldg\\guild\\hotang\\big_gate_ht_destroy.bsr",
+	"small_gate_bj.bsr": "bldg\\guild\\bj\\bj_guild_broken_door.bsr",
+	"guard_tower": "artifact\\guild\\guard tower\\guard_tower_destory.bsr",
+	"big_defensive_position": "artifact\\guild\\defensive\\big_defensive_position_destroy.bsr",
+	"small_defensive_position": "artifact\\guild\\defensive\\small_defensive_position_destroy.bsr",
+}
+
+static func broken_model(model: String, archive: Pk2Reader) -> String:
+	var file := model.to_lower().replace("\\", "/").get_file()
+	for part in BROKEN_MODELS:
+		if file == part or (not part.ends_with(".bsr") and file.contains(part)):
+			var path := String(BROKEN_MODELS[part])
+			if archive != null and ObjectLoader.find_file(archive, "res\\" + path) != null:
+				return path
+	return model
+
+const CHARACTERDATA := "server_dep\\silkroad\\textdata\\"
+const COL_NAME := 5
+const COL_LEVEL := 57
+const COL_MAX_HP := 59
+## The structures' rows of the characterdata parts read so far: RefObjID ->
+## [level, max health, name]; and the parts' last ids, in order.
+var _siege_rows: Dictionary = {}
+var _parts: Array = []
+var _parts_read: Dictionary = {}
+
+## [level, max health, name's text id] of a structure's row, [0, 0, ""] without one. READ
+## c:0x534220: the client takes the most health from the row, not the message.
+## A part's number is the highest id in it, so one small file is read.
+func siege_row(ref_id: int) -> Array:
+	if _parts.is_empty():
+		for line in TextDecode.utf16(_read_media(CHARACTERDATA + "characterdata.txt")).split("\n"):
+			var n := line.strip_edges().get_basename().get_slice("_", 1)
+			if n.is_valid_int():
+				_parts.append([int(n), line.strip_edges()])
+		_parts.sort()
+	for part in _parts:
+		if part[0] < ref_id:
+			continue
+		if not _parts_read.has(part[1]):
+			_parts_read[part[1]] = true
+			_siege_rows.merge(siege_rows_of(TextDecode.utf16(_read_media(CHARACTERDATA + part[1]))))
+		break
+	return _siege_rows.get(ref_id, [0, 0, ""])
+
+## The structures' rows in one characterdata part.
+static func siege_rows_of(text: String) -> Dictionary:
+	var out := {}
+	for line in text.split("\n"):
+		if not line.contains("\tSTRUCTURE_"):
+			continue
+		var cols := line.split("\t")
+		if cols.size() > COL_MAX_HP and cols[1].is_valid_int() and SiegeStructNet.kind_of_code(cols[2]) != 0:
+			out[int(cols[1])] = [int(cols[COL_LEVEL]), int(cols[COL_MAX_HP]), cols[COL_NAME]]
+	return out
+
+## Lets the player aim at `holder` as at a monster: the click body is the
+## model's box. A position nobody has built has no health and is no target.
+func _make_target(rec: StructureSpawnNet.Record, holder: Node3D) -> void:
+	var row := siege_row(rec.ref_id)
+	if int(row[1]) <= 0:
+		return
+	var code := String((w._npc_codes as Dictionary).get(rec.ref_id, ""))
+	var snap := CombatNet.MonsterSnapshot.new()
+	snap.monster_id = rec.uid
+	snap.code_name = code
+	snap.level = int(row[0])
+	snap.max_hp = int(row[1])
+	snap.hp = rec.siege.hp
+	snap.monster_name = w._resolve_any_text(String(row[2]), code)
+	var at: Vector3 = holder.global_position if holder.is_inside_tree() else holder.position
+	snap.x = at.x
+	snap.y = at.y
+	snap.z = at.z
+	holder.set_meta("monster_id", rec.uid)
+	var box := model_box(holder)
+	if box.has_volume():
+		var shape := BoxShape3D.new()
+		shape.size = box.size
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.position = box.get_center()
+		var body := StaticBody3D.new()
+		body.name = "ClickBody"
+		body.collision_layer = w.MONSTER_COLLISION_LAYER
+		body.collision_mask = 0
+		body.add_child(cs)
+		holder.add_child(body)
+	w.siege_target_stands(snap, holder)
+
+## The box round every mesh under `root`, in its own frame.
+static func model_box(root: Node3D) -> AABB:
+	var out := AABB()
+	var todo: Array = [[root, Transform3D.IDENTITY]]
+	while not todo.is_empty():
+		var item: Array = todo.pop_back()
+		var node: Node = item[0]
+		var frame: Transform3D = item[1]
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			var b := frame * (node as MeshInstance3D).mesh.get_aabb()
+			out = b if not out.has_volume() else out.merge(b)
+		for c in node.get_children():
+			if c is Node3D:
+				todo.append([c, frame * (c as Node3D).transform])
+	return out
 
 # --- A closed door's footprint (round 879, DoorBlock) --------------------------
 

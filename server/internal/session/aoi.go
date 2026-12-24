@@ -593,6 +593,9 @@ func monsterWatchers(hub *world.Hub, monsters *combat.Hub, m combat.Monster) []w
 		return nil
 	}
 	cell := combat.CellOf(m.Zone, m.X, m.Z)
+	if m.Structure {
+		return structureWatchers(hub, m.Zone, cell)
+	}
 	v := aoiFor(monsters)
 	var candidates []world.Entity
 	if v != nil {

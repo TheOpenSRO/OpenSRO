@@ -23,11 +23,14 @@ type doorView struct {
 	structure *fortressStruct
 }
 
-// reach is how many cells away it is sent. OURS: a fortress's structure is as
-// big as a house and is seen further off than a monster.
+// structureReach is how many cells away a fortress's structure is shown. OURS:
+// it is as big as a house and is seen further off than a monster.
+const structureReach = 3 * AOIRadius
+
+// reach is how many cells away it is sent.
 func (d doorView) reach() int {
 	if d.structure != nil {
-		return 3 * AOIRadius
+		return structureReach
 	}
 	return AOIRadius
 }

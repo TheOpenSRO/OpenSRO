@@ -41,6 +41,10 @@ func _initialize() -> void:
 	_check(f.handle_reply("07021028".hex_decode()) and got[-1][1] == 0x2810 and not f.request.is_empty(), "a refusal keeps it")
 	_check(f.handle_info("0d0600000000".hex_decode()) and f.request.is_empty(), "the guild's news: withdrawn")
 	_check(f.handle_info("0c0100000000".hex_decode()) and f.request["fortress"] == 1, "the guild's news: signed up")
+	var broke := []
+	f.struct_state.connect(func(uid: int, state: int) -> void: broke.append([uid, state]))
+	_check(f.handle_info("0b01000000 0200807d 05000000 0100".replace(" ", "").hex_decode()) and broke == [[0x7d800002, 1]], "a gate broke")
+	_check(not f.handle_info("0b010000000200807d05000000".hex_decode()) and broke.size() == 1, "a short one changes nothing")
 	var kinds := []
 	f.period_changed.connect(func(k: int) -> void: kinds.append(k))
 	f.periods = 4
