@@ -42,6 +42,7 @@ type fortressClock struct {
 func RunFortressWars(ctx context.Context, times *siege.Schedule, deps FortressDeps) {
 	fortressTimes.Store(times)
 	c := &fortressClock{deps: deps}
+	loadFortressStructs(ctx)
 	c.start(ctx)
 	t := time.NewTicker(time.Second)
 	defer t.Stop()

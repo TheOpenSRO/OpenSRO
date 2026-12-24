@@ -13,7 +13,8 @@ import (
 const TableFortressStructures = "fortressstructures"
 
 // FortressStructureColumns are its columns, in order.
-var FortressStructureColumns = []string{"ID", "Code", "TypeID4", "MaxHP"}
+// Those past MaxHP came with round 1062.
+var FortressStructureColumns = []string{"ID", "Code", "TypeID4", "MaxHP", "RepairGold", "ReqLevel", "Gold", "GP", "Minutes"}
 
 // FortressObject is one structure at one upgrade level.
 type FortressObject struct {
@@ -21,18 +22,52 @@ type FortressObject struct {
 	Code  string
 	Kind  uint8 // TypeID4
 	MaxHP int
+	// RepairGold is a full repair's price, ReqLevel the level of who builds it.
+	RepairGold int64
+	ReqLevel   int
+	// Gold, GP and Minutes are what its own upgrade costs, and how long after it
+	// was built.
+	Gold, GP int64
+	Minutes  int
+	// Up are the objects it upgrades to, "" for none; Down the one before it.
+	Up   [4]string
+	Down string
 }
 
-func buildFortressObjects(ref *Ref, t *reftable.Table) {
+// TableFortressUpgrades is the export's file of siegestructupgradedata (OURS
+// file name, round 1062).
+const TableFortressUpgrades = "fortressupgrades"
+
+// FortressUpgradeColumns are its columns, in order.
+var FortressUpgradeColumns = []string{"Code", "Up1", "Up2", "Up3", "Up4"}
+
+func buildFortressObjects(ref *Ref, t, ups *reftable.Table) {
 	ref.FortressObjects = map[string]FortressObject{}
 	if t == nil {
 		return
 	}
 	for _, r := range t.Rows {
-		o := FortressObject{ID: uint32(t.Int(r, "ID")), Code: t.Get(r, "Code"), Kind: uint8(t.Int(r, "TypeID4")), MaxHP: int(t.Int(r, "MaxHP"))}
+		o := FortressObject{ID: uint32(t.Int(r, "ID")), Code: t.Get(r, "Code"), Kind: uint8(t.Int(r, "TypeID4")), MaxHP: int(t.Int(r, "MaxHP")),
+			RepairGold: t.Int(r, "RepairGold"), ReqLevel: int(t.Int(r, "ReqLevel")), Gold: t.Int(r, "Gold"), GP: t.Int(r, "GP"), Minutes: int(t.Int(r, "Minutes"))}
 		if o.ID != 0 && o.Code != "" {
 			ref.FortressObjects[o.Code] = o
 		}
+	}
+	if ups == nil {
+		return
+	}
+	for _, r := range ups.Rows {
+		o, ok := ref.FortressObjects[ups.Get(r, "Code")]
+		if !ok {
+			continue
+		}
+		for i, col := range FortressUpgradeColumns[1:] {
+			if next, ok := ref.FortressObjects[ups.Get(r, col)]; ok {
+				o.Up[i], next.Down = next.Code, o.Code
+				ref.FortressObjects[next.Code] = next
+			}
+		}
+		ref.FortressObjects[o.Code] = o
 	}
 }
 

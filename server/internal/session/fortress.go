@@ -82,6 +82,13 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 		pl, _ := npcTarget(e, npc)
 		rt.official(ctx, sess, e, pl.npc.Code, cmd, body)
 		return
+	case siege.CmdUpgrade, siege.CmdRepair, siege.CmdUpgrades:
+		if _, offers := npcOffers(e, binary.LittleEndian.Uint32(data), siege.BattleAideInteraction); !offers {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		rt.aide(ctx, sess, e, cmd, body)
+		return
 	default:
 		refuse(siege.ErrUnknownCommand)
 		return

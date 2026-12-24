@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
@@ -169,20 +171,50 @@ func (f *fortressField) toGround(fortress int64, data []byte) {
 // each its object at its level. f.mu is held.
 func (f *fortressField) mirror(fortress int64) {
 	for _, s := range f.structs {
-		if s.fortress != fortress {
-			continue
+		if s.fortress == fortress {
+			f.show(s)
 		}
-		code := fmt.Sprintf("%s%02d", s.codeName[:max(0, len(s.codeName)-2)], s.Level)
-		if o, ok := f.objects[code]; ok {
-			s.refID, s.codeName = o.ID, code
-		}
-		f.monsters.SetStructureHP(int64(s.uid), s.HP, s.MaxHP)
 	}
 }
 
+// show brings one structure's object and its place in the hub to its state.
+// f.mu is held.
+func (f *fortressField) show(s *fortressStruct) {
+	if o, ok := f.objects[f.atLevel(s.codeName, s.Level)]; ok && o.Code != s.codeName {
+		whole := s.HP == s.MaxHP
+		f.become(s, o)
+		if whole || s.HP > s.MaxHP {
+			s.HP = s.MaxHP
+		}
+	}
+	f.monsters.SetStructureHP(int64(s.uid), s.HP, s.MaxHP)
+}
+
+// structLevel is the upgrade level a structure's code ends in.
+func structLevel(code string) int {
+	n, _ := strconv.Atoi(code[max(0, len(code)-2):])
+	return n
+}
+
+// atLevel is the object of code's line at an upgrade level: down the way it
+// came, up by the first class.
+func (f *fortressField) atLevel(code string, level int) string {
+	for structLevel(code) != level {
+		next := f.objects[code].Down
+		if structLevel(code) < level {
+			next = f.objects[code].Up[0]
+		}
+		if next == "" {
+			return fmt.Sprintf("%s%02d", code[:max(0, len(code)-2)], level)
+		}
+		code = next
+	}
+	return code
+}
+
 // resend takes a fortress's structures from everybody's view; the window's
-// next pass sends them as they are now.
-func (f *fortressField) resend(fortress int64) {
+// next pass sends them as they are now. only names some, none for all.
+func (f *fortressField) resend(fortress int64, only ...uint32) {
 	for _, e := range f.hub.AllEntities() {
 		if e.Session == nil {
 			continue
@@ -191,7 +223,7 @@ func (f *fortressField) resend(fortress int64) {
 		gates.mu.Lock()
 		have := gates.sent[e.Session.ID()]
 		for _, s := range f.structs {
-			if s.fortress == fortress && have[s.uid] {
+			if s.fortress == fortress && have[s.uid] && (len(only) == 0 || slices.Contains(only, s.uid)) {
 				delete(have, s.uid)
 				pkts = append(pkts, &proto.Packet{Opcode: npcspawn.OpSingleDespawn, Data: npcspawn.SingleDespawn(s.uid)})
 			}
@@ -268,18 +300,17 @@ func (f *fortressField) maxHP(fortress int64) func(siege.StructKind, int) int {
 	base := map[siege.StructKind]string{}
 	for _, s := range f.structs {
 		if s.fortress == fortress && len(s.codeName) > 2 {
-			base[s.Kind] = s.codeName[:len(s.codeName)-2]
+			base[s.Kind] = s.codeName
 		}
 	}
 	return func(k siege.StructKind, level int) int {
-		return f.objects[fmt.Sprintf("%s%02d", base[k], level)].MaxHP
+		return f.objects[f.atLevel(base[k], level)].MaxHP
 	}
 }
 
-// endFortressBattles closes the battles: who holds a fortress now owns it. The
-// structures are whole again (OURS: the original keeps an owner's damage until
-// it is repaired, and there is no repair yet). It answers each fortress's
-// owner, 0 for none.
+// endFortressBattles closes the battles: who holds a fortress now owns it, and
+// repairs what the war broke. OURS: a fortress without an owner is whole again.
+// It answers each fortress's owner, 0 for none.
 func endFortressBattles(ctx context.Context) (owners map[int64]int64) {
 	f, rt := fortressStanding.Load(), fortressRT.Load()
 	if f == nil || rt == nil {
@@ -289,8 +320,17 @@ func endFortressBattles(ctx context.Context) (owners map[int64]int64) {
 	f.mu.Lock()
 	for id, b := range f.battles {
 		owner, changed := b.Finish()
-		for _, s := range b.Structs {
-			s.HP, s.State = s.MaxHP, 0
+		if owner == 0 {
+			for _, s := range b.Structs {
+				s.HP, s.State = s.MaxHP, 0
+			}
+		}
+		if changed {
+			for _, s := range f.structs {
+				if s.fortress == id {
+					s.made = time.Time{}
+				}
+			}
 		}
 		f.mirror(id)
 		delete(f.battles, id)
@@ -302,6 +342,7 @@ func endFortressBattles(ctx context.Context) (owners map[int64]int64) {
 		if err := rt.store.SetOwner(ctx, fortress, owner); err != nil {
 			slog.Error("fortress: storing the owner", "fortress", fortress, "owner", owner, "err", err)
 		}
+		f.save(ctx, fortress)
 		f.resend(fortress)
 	}
 	if len(owners) > 0 {

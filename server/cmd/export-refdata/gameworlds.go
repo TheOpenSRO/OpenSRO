@@ -89,6 +89,14 @@ func exportGameWorlds(out string, paths []string) error {
 			appendFortressStructures(dumps, rows)
 			continue
 		}
+		if strings.EqualFold(base, "siegestructupgradedata.txt") {
+			rows, err := readTable(p)
+			if err != nil {
+				return fmt.Errorf("reading %s: %w", p, err)
+			}
+			appendFortressUpgrades(dumps, rows)
+			continue
+		}
 		if strings.EqualFold(base, "siegefortressbattlerank.txt") {
 			rows, err := readTable(p)
 			if err != nil {
@@ -185,8 +193,31 @@ func appendFortressStructures(dumps map[string]*reftable.Table, rows [][]string)
 			t = reftable.New(gameworld.FortressStructureColumns...)
 			dumps[gameworld.TableFortressStructures] = t
 		}
-		t.Append(col(r, 1), col(r, 2), col(r, 12), col(r, 59))
+		t.Append(col(r, 1), col(r, 2), col(r, 12), col(r, 59), col(r, 27), col(r, 33), col(r, FortressGoldColumn), col(r, FortressGoldColumn+1), col(r, FortressGoldColumn+2))
 	}
+}
+
+// FortressGoldColumn is characterdata's first of an upgrade's gold, guild
+// points and minutes (Except_1 to 3).
+const FortressGoldColumn = 94
+
+// appendFortressUpgrades files which structure upgrades to which.
+func appendFortressUpgrades(dumps map[string]*reftable.Table, rows [][]string) {
+	t := reftable.New(gameworld.FortressUpgradeColumns...)
+	for _, r := range rows {
+		if len(r) < 7 || strings.TrimSpace(r[0]) != "1" {
+			continue
+		}
+		out := []string{strings.TrimSpace(r[1])}
+		for _, up := range r[3:7] {
+			if up = strings.TrimSpace(up); up == "xxx" {
+				up = ""
+			}
+			out = append(out, up)
+		}
+		t.Append(out...)
+	}
+	dumps[gameworld.TableFortressUpgrades] = t
 }
 
 // appendFortressRanks files the battle ranks in service.

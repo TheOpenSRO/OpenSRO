@@ -498,3 +498,30 @@ experience unit, to everybody of the guild, or of its union, on the fortress's
 ground. They get `0x385f` kind 0x13. A master without room in the bag gets kind 0x14
 {u8 0} and no item. OURS: that one shows the line about the full bag; the original's
 client shows the same line for both.
+
+## Repair and upgrade (round 1062)
+
+The holder's hired battle aide (interaction 0x19) looks after the heart, the
+towers, the gates and the defensive positions. Not while a war runs (`0x2818`).
+
+`0x705e` command 0x0c {u32 fortress, u32 structure, u32}: repair, for anybody of the
+guild, paid by them (READ `s:0x634950`, `s:0x4cfd50`). A missing point of health
+costs the object's repair price over its whole health, at least 1 gold; all of it at
+most 100,000,000. The first point of a broken structure is free. `0xb05e` {0x0c, 1,
+u32 fortress, u32 structure, u32 health}, or `0x2831` whole, `0x2830` not enough
+gold, `0x2825` no such structure.
+
+Command 0x0b {u32 fortress, u32 structure, u8 class}: upgrade to one of the up to
+four next objects of `siegestructupgradedata.txt`; a guard tower's are its classes
+(READ `s:0x634350`). In this order: `0x2821` unknown, `0x2824` cannot be, `0x2823` no
+such class, `0x2839` damaged, `0x2833` neither the guild's commander nor its battle
+manager, `0x2834` the player's level, `0x2835` gold, `0x2836` guild points, `0x2837`
+too soon after the last one. Gold, points and minutes are the present object's
+characterdata columns 94 to 96, the level the next one's column 33.
+
+Command 0x18 {u32 fortress}: `0xb05e` {0x18, 1, u32 fortress, u8 count, count x {u32
+structure, u32 time to its next upgrade}} (READ `s:0x634850`; OURS: seconds).
+
+A war's damage stays until it is repaired. OURS: a fortress nobody owns is whole
+again after each war. OPEN: building barricades (command 0x0a), and when the
+original's upgrade time starts again after a lost war (OURS: not).

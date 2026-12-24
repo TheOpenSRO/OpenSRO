@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
@@ -34,6 +35,7 @@ type fortressStruct struct {
 	place    gameworld.ZonePlace
 	codeName string
 	line     [4]float64 // where a gate shuts the way
+	made     time.Time  // of its last upgrade
 }
 
 // single is its 0x3015 payload.

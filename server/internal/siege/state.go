@@ -144,6 +144,9 @@ type Store interface {
 	SetHolder(ctx context.Context, id, guild int64) error
 	// SetOwner is a war's end with guild as the owner.
 	SetOwner(ctx context.Context, id, guild int64) error
+	// SavedStructs is every structure that was ever changed; SaveStruct keeps one.
+	SavedStructs(ctx context.Context) ([]Saved, error)
+	SaveStruct(ctx context.Context, s Saved) error
 }
 
 // Request is one guild's place in the next war.
@@ -164,6 +167,7 @@ type MemStore struct {
 	mu       sync.Mutex
 	rows     map[int64]Fortress
 	requests []Request
+	structs  map[[2]int64]Saved
 }
 
 // NewMemStore has every fortress in service, unowned but for the rows given.
@@ -312,6 +316,15 @@ CREATE TABLE IF NOT EXISTS siege_request (
 	guild_id    BIGINT PRIMARY KEY,
 	fortress_id BIGINT NOT NULL,
 	as_union    BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE TABLE IF NOT EXISTS siege_struct (
+	fortress_id  BIGINT NOT NULL,
+	structure_id INTEGER NOT NULL,
+	code         TEXT NOT NULL,
+	hp           INTEGER NOT NULL,
+	state        INTEGER NOT NULL DEFAULT 0,
+	made         BIGINT NOT NULL DEFAULT 0,
+	PRIMARY KEY (fortress_id, structure_id)
 );
 CREATE TABLE IF NOT EXISTS siege_fortress (
 	fortress_id   BIGINT PRIMARY KEY,

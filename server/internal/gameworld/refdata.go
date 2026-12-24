@@ -61,7 +61,7 @@ const (
 // TableNames is every table LoadDir reads (the trigger tables included).
 func TableNames() []string {
 	return append([]string{TableWorld, TableWorldConfig, TableGroup, TableGroupConfig, TableGroupBind,
-		TableRegion, TableStartPos, TableWorldNPC, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates, TableFortressStructures, TableFortressRanks, TableFortressRewards}, trigger.TableNames...)
+		TableRegion, TableStartPos, TableWorldNPC, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates, TableFortressStructures, TableFortressRanks, TableFortressRewards, TableFortressUpgrades}, trigger.TableNames...)
 }
 
 // StartPos is one _RefInstance_World_Start_Pos row: an arrival point.
@@ -384,7 +384,7 @@ func Build(tables trigger.Tables) (*Ref, error) {
 	}
 	buildZonePlaces(ref, tables(TableObjectString))
 	buildFixedGates(ref, tables(TableInstanceGates))
-	buildFortressObjects(ref, tables(TableFortressStructures))
+	buildFortressObjects(ref, tables(TableFortressStructures), tables(TableFortressUpgrades))
 	buildFortressRanks(ref, tables(TableFortressRanks))
 	buildFortressRewards(ref, tables(TableFortressRewards))
 	ref.AssignedDrops = map[int64][]AssignedDrop{}
