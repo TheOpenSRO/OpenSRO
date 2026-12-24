@@ -616,15 +616,39 @@ or the angle is 5.0 (0xb45b28) or more, or |f L - dir L| > 100.0 (0xb45af0); oth
 leg (slot 0x4c0) with more than 30.0 left keeps it; otherwise it walks L along its own facing.
 `AITactics_MoveAlongDirection` (0x540f70) posts a 0x7021 to the COS: position + dir x L, the same message
 a player's click sends (movement.md), so the server's mover steps it and stops it at the first blocking
-edge, no slide. Nothing path-finds, retries or gives up: a COS whose line is blocked stands at the wall,
+edge, no slide. Nothing path-finds or walks round: a COS whose line is blocked stands at the wall,
 re-sent every 100 ms in nearly the same direction, until its owner moves enough to change the line by 5
-degrees and the new line is clear.
+degrees and the new line is clear. **Corrected in round 1056:** that is the whole story for a ride or
+transport only; a pet is put on its owner after ten such moves (below).
 
 **The client** (sro_client.exe) decides nothing about following: `CICCos::vslot_009` (0x9c59c0) only
 takes a pet's (TypeID4 3, 4) walk speed as its run x +0x6f4, picks walk (2) or run (3) at 20.0
 (0xd88108), and scales the clip's rate by speed / 50.0 (0xd8f0b0; x 0.5 under flag +0x2c4 bit 1; at
 most 1.5, 0xd819ec) when its animation allows; the COS moves only by the server's 0xB021 / 0xB023 and
 0x30D0. Round 852 has the full read and the build (below).
+
+### Round 1056: a pet that gets nowhere is put on its owner (READ, SR_GameServer.exe)
+
+- **Where it set out.** `0x541730`, through which every AI move goes, does nothing at a run speed of 0 or a
+  length of 0.01 or less; else it notes the object's place at tactics +0x19c and, when the object stands
+  (slot 0x4c0 = 0, 0x5417ad), at +0x184 too; then `0x540f70` posts the 0x7021.
+- **The end of a move.** The character stop `0x4a9430` (slot 300; nothing when the object does not move)
+  sends 0xB023 and, on an object with an AI that is not a player, calls it with message 8 (0x4a9548).
+- **The count.** Message 8's handler `0x559010`: nearer than 20.0 (float 0xb45b20, 3-D) to +0x184, the
+  byte +0x148 goes up by one; at 10 it raises event 0x28.
+- **Event 0x28** (`0x5599c0`): an object that IsPet (slot 14) or answers slot 15 is sent 0x7022 with its
+  leader's place (`0x541110`, the warp of a pet two regions behind); any other leaves its nest, which a ride
+  or transport does not have. Then IDLE for both. So a ride or transport sets out again and stays at its wall.
+- **Cleared** by every change of state (`0x53ff30`, 0x53ff6a), so by reaching the owner.
+- FOLLOW runs every 100 ms, so a pet stands at a wall for about a second (INFERRED from the two).
+- **In BATTLE** the event is overridden (`0x55a250`): only a tactics row that warps to its target does
+  anything. A blocked attack pet stands there until its target is gone or out of its 3 x 3 regions.
+- **Speed at work:** in states 3 (BATTLE) and 13 (PICKITEM) the pets' speed handler `0x548a30` puts a run
+  speed under the row's back to the row's (0x548a57, 0x548b6b), whatever its owner's is.
+
+**OpenSRO (round 1056):** `cosstall.go`. OURS: a blocked attack pet gives its target up at the same count
+(0xB0C5 {2, 2, code} to its owner's client, which else holds it as the pet's target); a pick a wall ends does
+not clear the count; a pet at work whose owner is outside its 3 x 3 regions drops the work and is put on it.
 
 ### Round 852: a pet's gait and clip rate (READ, sro_client.exe)
 

@@ -468,6 +468,13 @@ func moveByRequest(sess *gateway.Session, data []byte, hub *world.Hub, chars cha
 		rootedMoveAnswer(sess, e)
 		return nil
 	}
+	// Round 1056: an owner at the end of its transport's leash does not step
+	// farther (specialtytrade.go).
+	if leashRefuses(e, order, now) {
+		moveRefused(who, "transport_leash", "x", e.Pos.X, "z", e.Pos.Z)
+		correctMover(sess, hub, "transport_leash")
+		return sess.Send(&proto.Packet{Opcode: OpTradeLeash, Data: []byte{1}})
+	}
 	// CHANGEMOTION is refused; a sitter stands at once (motion.go).
 	if accepted, _ := motions.movedUnrooted(e.CharacterID, now); !accepted {
 		moveRefused(who, "motion", "x", e.Pos.X, "z", e.Pos.Z)

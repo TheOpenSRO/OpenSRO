@@ -160,24 +160,13 @@ func _test_net_client() -> void:
 	# A single spawn while listening: entity_entered with her seated (her
 	# record's motion byte), no separate SIT (round 737's review: a SIT for a
 	# body still loading was dropped, one for a drawn body played the
-	# sit-down clip) -- and, with no zone notice before it, no zone arrival.
+	# sit-down clip).
 	var entered := []
 	var states := []
-	nc.entity_entered.connect(func(snap): entered.append([snap.character_id, snap.seated, snap.zone_arrival]))
+	nc.entity_entered.connect(func(snap): entered.append([snap.character_id, snap.seated]))
 	nc.state_changed.connect(func(c): states.append([c.object_id, c.kind, c.value]))
 	nc._user_spawn_message(NpcSpawnNet.OP_SINGLE_SPAWN, SINGLE.hex_decode())
-	_check(entered == [[1, true, false]] and states.is_empty(), "Aria enters seated, by a walk into view (%s, %s)" % [entered, states])
-	# An OpPlayerZoneNotice (OURS) before the spawn marks a real arrival in
-	# the zone; one before a despawn marks a real leave.
-	var notice := PackedByteArray([1, 1, 0, 0, 0, 4, 0])
-	notice.append_array("Aria".to_utf8_buffer())
-	nc._on_zone_notice(notice)
-	nc._user_spawn_message(NpcSpawnNet.OP_SINGLE_SPAWN, SINGLE.hex_decode())
-	_check(entered.size() == 2 and entered[1] == [1, true, true], "after a zone notice the spawn is a zone arrival (%s)" % [entered])
-	var leave := notice.duplicate()
-	leave[0] = 2
-	nc._on_zone_notice(leave)
-	_check(nc.zone_departures.has(1), "a leave notice is kept for the despawn")
+	_check(entered == [[1, true]] and states.is_empty(), "Aria enters seated (%s, %s)" % [entered, states])
 	# A character's abnormal state is kept for a scene that was not listening.
 	var st := StatusNet.ObjectStatus.new()
 	st.owner_kind = SkillNet.OWNER_CHARACTER

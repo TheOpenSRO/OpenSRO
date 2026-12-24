@@ -36,6 +36,10 @@ import (
 //     outside the 3 x 3 regions round the pet has it warped onto the owner
 //     (s:0x549fc6 -> s:0x541110, the 0x7022 to the owner's position).
 //
+// Round 1056: a pet a wall holds is not left there. Its tenth move to end
+// within 20.0 of where it set out puts it on its owner (cosstall.go); a ride
+// or transport has no such rule and stays.
+//
 // Both send a COS's legs straight (AITactics_MoveAlongDirection s:0x540f70:
 // position + direction x length, posted as a 0x7021 to the COS itself), and
 // the server's mover stops it at the first blocking edge with no slide
@@ -43,7 +47,8 @@ import (
 // a wall"). Neither path-finds or retries round a wall: a COS whose straight
 // line is blocked stands at the wall, re-sent the same way every pass while
 // its heading and the way to its point stay within 5 degrees (cosSteer),
-// until its owner moves so that the line changes.
+// until its owner moves so that the line changes -- or, a pet, until the
+// stall count puts it on its owner.
 //
 // Every leg goes through cosLeg, the one place a COS's leg meets the world.
 
@@ -408,20 +413,27 @@ func cosFollowDecide(o *cosObj, pos world.Position, own cosFollowOwner, taken fu
 	if pet {
 		if !o.following {
 			if d3 > petIdleLeave {
-				o.following = true
+				o.following, o.stalls = true, 0
 			} else {
 				return st
 			}
 		}
 		// FOLLOW s:0x549f80.
 		if !cosRegionsAdjacent(o.zone, pos, own.zone, own.pos) {
-			o.following, o.hasSlot = false, false
+			o.following, o.hasSlot, o.stalls = false, false, 0
 			st.warp, st.warpTo, st.slotFree = true, own.pos, true
 			return st
 		}
 		if d2 <= petFollowArrive {
-			o.following, o.hasSlot = false, false
+			o.following, o.hasSlot, o.stalls = false, false, 0
 			st.slotFree = true
+			return st
+		}
+		if o.stalled() {
+			// Round 1056: a wall or a tree has held it (s:0x559010 ->
+			// 0x5599c0): put on its owner, IDLE.
+			o.following, o.hasSlot, o.stalls = false, false, 0
+			st.warp, st.warpTo, st.slotFree = true, own.pos, true
 			return st
 		}
 		if v := cosPetSpeed(d2, own.run, own.current, own.running); v > 0 && math.Abs(v-o.runSpeedNow()) >= 1e-6 {
@@ -514,6 +526,7 @@ func cosSteerStep(o *cosObj, pos, p world.Position, L float64, pet bool) cosFoll
 func startCOSLeg(o *cosObj, pos world.Position, dir [2]float64, length float64, now time.Time) (world.Position, bool) {
 	to := world.Position{X: pos.X + dir[0]*length, Y: pos.Y, Z: pos.Z + dir[1]*length}
 	end, wall := cosLeg(o, pos, to)
+	o.moveBegins(pos)
 	o.heading = world.HeadingToward(o.heading, dir[0], dir[1])
 	if cosTrace {
 		cosWorld.depsNow().logger.Info("cos: leg", "cos", o.uid, "kind", o.kind, "from_x", pos.X, "from_z", pos.Z,
@@ -521,6 +534,7 @@ func startCOSLeg(o *cosObj, pos world.Position, dir [2]float64, length float64, 
 	}
 	if math.Hypot(end.X-pos.X, end.Z-pos.Z) < navMinLeg {
 		o.pos, o.moving = pos, false
+		o.moveEnded(pos)
 		return end, false
 	}
 	o.from, o.to, o.legStart, o.legSpeed, o.moving, o.pos = pos, end, now, o.runSpeedNow(), true, pos

@@ -7483,6 +7483,83 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-fifty-seventh round — No line for every player who comes or goes
+
+The user: the client shows everyone who logs in and out; the original never
+did, only friends, party, guild and the like. "I'm tired of the log spam."
+
+- **Cause.** "X entered the zone." / "X left the zone." were ours: a message
+  0x00B7 to everyone in view of an arrival, a zone change or a logout. The
+  original has neither the message nor the lines.
+- **Removed** on both sides: the message, its sender and the two lines. A
+  new client writes none on an older server; an older client gets none from a
+  new server.
+- **What the original writes** (READ, already built, unchanged): a friend's
+  "has logged on / off"; a guild member's login and logout; a party member
+  who drops out by logging out; an academy member's login and logout. A party
+  has no login line: a logout leaves the party.
+- Tests: an arrival or a leave now sends 20 watchers one message each, was two
+  (`crowd736_bench_test.go`); the player spawn tests on both sides.
+
+## One-thousand-and-fifty-sixth round — A pet a wall holds comes back to its owner
+
+The user: pickup and attack pets "often get stuck and then I can't see them
+anymore. ... However job pets are supposed to get stuck and then it doesn't
+let you move after a certain radius."
+
+**Cause.** Round 851 read both FOLLOWs and concluded that nothing frees a
+COS at a wall but its owner coming round, and that a pet is only put on its
+owner from two regions away. That holds for a ride or transport. For a pet it
+missed a rule outside FOLLOW, in the AI's message for the end of a move.
+
+**READ, SR_GameServer.exe** (docs/protocol/pets.md, "Round 1056"). The AI's
+move 0x541730 notes where the object set out from a stand. Each end of a
+move (0x4a9430) sends its AI message 8; the handler 0x559010 counts the ones
+that end nearer than 20.0 to that place, and the tenth raises event 0x28
+(0x5599c0): a pet is put on its leader, anything else is not. A change of
+state clears the count (0x53ff6a). FOLLOW passes every 100 ms, so a pet
+stands at a wall for about a second. READ too: in battle and at a pick a pet
+runs at its own row's speed at least (0x548a57, 0x548b6b); ours kept the 16
+of an owner who walks.
+
+**Built** (server only, `cosstall.go`).
+- The count, and the warp round 851 built for two regions.
+- The speed at work.
+- The transport's leash (1000.0, round 801) also refuses the move as the
+  owner asks for it. It was tested once a COS tick only, so each click walked
+  on for up to 100 ms before it was stopped. The original tests every step.
+- OURS: an attack pet that a wall keeps from its target gives it up at the
+  same count and tells its owner's client (0xB0C5), which else held it as the
+  pet's target and sent no other. The original's stands there (0x55a250).
+- OURS: a pick a wall ends does not clear the count; a pet at work whose
+  owner is outside its 3 x 3 regions drops the work and is put on it.
+- Unchanged: a transport has no such rule. It stays at its wall.
+
+**QA (MEASURED: a real client on the exported navigation mesh, once on the
+base and once on this round, prod's flags, in memory).** The owner walks past the railings
+north-west of the Jangan spawn with a wolf (attack) and a rabbit (pickup) on
+the inner side, 160 units and then 150 more:
+
+| | base | head |
+|---|---|---|
+| rabbit | stands at the railings (712.8, 729.6), 143 behind, then 293, to the end of the walk | at the railings, then beside its owner (4) |
+| wolf | walked round the end | at the railings, then beside its owner (13) |
+
+An owner outrunning its donkey is stopped at 1006 with the client's "cannot
+move" line, may walk back, and is stopped again when it walks on; the donkey
+walks after it all the while. Same on base.
+
+**Tests.** `cosstall1056_test.go` drives the real tick at a synthetic wall:
+both pets back within two seconds, the transport still there after 32; a pet
+with a clear way never jumps; the count's 20.0 and its ten; the attack pet;
+the leash through the client's own request. NEGATIVE: with the count off, the
+pet and attack tests fail with the pet standing at the wall. `go test ./...`
+all ok. Client scripts untouched, `check` ALL LOAD (1,286 scripts).
+
+**OPEN:** the attack pet's own way round its target's other attackers (the
+squad places) is not built; what 0x7022 shows the clients (OURS, round 851: a
+0xB023 at the owner).
+
 ## One-thousand-and-fifty-fifth round — The fortresses in peace
 
 The first of four parts of Fortress War (docs/protocol/siege.md, "The

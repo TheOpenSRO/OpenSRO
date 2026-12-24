@@ -513,12 +513,6 @@ var safe_trade_last := {}
 ## _pending_spawns, in order. _spawn_frame is the frame the records' region
 ## coordinates are turned into world ones in: the last result's FrameRegion.
 var user_roster := {}
-## Round 737's review: the uids an OpPlayerZoneNotice named as arriving in the
-## zone (the next spawn of each is a real arrival) and as leaving it (World3D
-## reads and erases the entry when the despawn comes).
-var _zone_arrivals := {}
-var zone_departures := {}
-const OP_PLAYER_ZONE_NOTICE := 0x00b7
 ## Round 749's verification (FP6; OURS, retail has no such command): /unstuck
 ## is the server's -- the client asks (empty), the server puts the character
 ## at its zone's landing spot with its own 0xB023 and answers u8 ok, u16 the
@@ -1265,8 +1259,6 @@ func connect_to_server(host: String, port: int, use_tls: bool = false) -> void:
 	user_guilds.clear()
 	war_guilds.clear()
 	character_states.clear()
-	_zone_arrivals.clear()
-	zone_departures.clear()
 	_pending_spawns.clear()
 	_group_job = null
 	_held_packets.clear()
@@ -1370,8 +1362,6 @@ func disconnect_from_server() -> void:
 	user_guilds.clear()
 	war_guilds.clear()
 	character_states.clear()
-	_zone_arrivals.clear()
-	zone_departures.clear()
 	_pending_spawns.clear()
 	_group_job = null
 	_held_packets.clear()
@@ -2782,26 +2772,10 @@ func _start_user_view(frame: String) -> void:
 	cos_roster.clear()
 	_pending_spawns.clear()
 	_group_job = null
-	_zone_arrivals.clear()
-	zone_departures.clear()
 	character_states.clear()
 	_spawn_frame = UserSpawnNet.parse_frame(frame)
 	_spawn_dungeon = DungeonWorld.rid_of_zone(frame)
 	view_frame = frame
-
-## OpPlayerZoneNotice (round 737's review, OURS): u8 kind (1 entered, 2
-## left), u32 uid, u16 + name -- a real arrival in the zone or a leave of
-## it, ahead of its spawn or despawn, as opposed to a walk into or out of
-## view. Kept for the spawn (snapshot.zone_arrival) and the despawn
-## (zone_departures), which World3D logs.
-func _on_zone_notice(data: PackedByteArray) -> void:
-	if data.size() < 7:
-		return
-	var uid := data.decode_u32(1)
-	if data[0] == 1:
-		_zone_arrivals[uid] = true
-	elif data[0] == 2:
-		zone_departures[uid] = true
 
 ## Round 749: an 0xB021's world points in frame.
 ## `anchor` (round 870): the frame's wire_height_anchor, taken off the heights.
@@ -3119,10 +3093,6 @@ func _user_spawned(rec: UserSpawnNet.Record) -> void:
 	# than from a SIT state change, which a body still being loaded drops and
 	# a drawn one answers with the sit-down clip.
 	snap.seated = sitting
-	# A real arrival in the zone (OpPlayerZoneNotice came first), not a walk
-	# into view: World3D says so in the chat, as it did before round 737.
-	snap.zone_arrival = _zone_arrivals.has(rec.uid)
-	_zone_arrivals.erase(rec.uid)
 	var res := last_enter_world_result
 	if entity_entered.get_connections().is_empty() and res != null and res.ok:
 		# World3D is not up yet -- the entry's spawns come while
@@ -3681,8 +3651,6 @@ func _dispatch(p: Packet) -> void:
 					else:
 						character_states[st.owner_id] = st
 				object_status.emit(st)
-		OP_PLAYER_ZONE_NOTICE:
-			_on_zone_notice(p.data)
 		OP_UNSTUCK_RESULT:
 			if p.data.size() >= 3:
 				unstuck_result.emit(p.data[0] == 1, p.data.decode_u16(1))

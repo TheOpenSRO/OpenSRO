@@ -367,7 +367,7 @@ func refreshSuitIdentity(d suitDeps, e world.Entity) {
 	}
 	deps := v.deps
 	deps.eq = d.store
-	spawnPlayerToOthersAs(deps, e, d.hub.ViewOfCharacter(e.CharacterID), refreshKnown, nil)
+	spawnPlayerToOthersAs(deps, e, d.hub.ViewOfCharacter(e.CharacterID), refreshKnown)
 }
 
 // setJobState is FUN_004e0b20: chardata+0xf, then every owned COS tells the
