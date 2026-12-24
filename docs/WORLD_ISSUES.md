@@ -7500,6 +7500,22 @@ Jangan performance check, 40,000 frames per run at 1280×720, median of three ru
 | Longest freeze (ms) | 3097 | 3294 | SAME |
 | Frames over 100 ms | 5 | 5 | SAME |
 
+## One-thousand-and-seventy-third round — A group's active cooldown was hidden by an expired record
+
+Verification of the bug scan: `SkillCooldowns._record_for` returned the
+first record matching the skill or its group. With two records of one group
+(a short one and a long one armed while it ran), the short one's left hit 0
+first, and `remaining_ms` / `ratio` answered 0 for every other skill of the
+group while the long record still had time left -- the bar showed no sweep
+and no refusal line, and the ready flash could be read from the wrong
+record. Headless probe: A(1, group 2, 1000 ms) + B(2, group 2, 10000 ms),
+tick 1000 -> `remaining_ms(3, group 2)` was 0 while B had 9000.
+
+- Built: `_record_for` picks the record with the greatest `left` (ties:
+  greatest `tail`) among the skill's own and its group's records.
+- Test: `client/scripts/world/skill_cooldowns_test.gd` -- 0 failures;
+  `skill_deco_test.gd` ALL PASS.
+
 ## One-thousand-and-fifty-seventh round — No line for every player who comes or goes
 
 The user: the client shows everyone who logs in and out; the original never
