@@ -83,9 +83,8 @@ fading object can still be hit; its id is 0 by then. What the click does with it
   draw is `CObjRendererVS::FUN_00c428c0`: below 0xff000000 it blends SRCALPHA/INVSRCALPHA with the
   alpha in TFACTOR and leaves ZWRITE on -- `docs/rounds/party719.md`. The env-map mod
   `CRTModEnvMap::vslot_004` draws only when it is 0xff000000).
-- NPCs (CICNPC), guards (CICGuard) and pets (CICCos) fade in retail -- their vslot 0x6c is
-  `FUN_009d17e0` -- but this client builds NPCs from the map's data at region load and has no
-  guards or pets yet: none of them fades here.
+- NPCs (CICNPC), guards (CICGuard) and pets (CICCos) share the fade-in at vslot 0x6c,
+  `FUN_009d17e0`. This client now starts the COS fade in `_cos_build_body`.
 - The player's own character: `CICPlayer::vslot_009` (0x9d8d30) writes its alpha every frame
   from its own interpolator at +0x2068 (`FUN_009d4e80`) or 0xff/0x50, so whether it shows a
   spawn fade is not settled.
@@ -116,3 +115,8 @@ client's, OURS -- this server drops a dead monster at once and sends no despawn)
 frees every body still fading at once (`Fades.free_out_now`). A monster's list refresh dropping
 it (`_sync_monster_bodies`, mostly a zone change) and a region unloading under a body still free
 it at once (OURS: neither is a despawn).
+
+**Companions.** Single and grouped despawns reach `_on_cos_despawned` for every COS kind,
+including rides, transports, growth and fellow pets, and pickup pets. A drawn body fades for
+1.5 s (READ, `CICCos::vslot_019` above). OURS, as for monsters, it stops moving and loses its
+click collider immediately. A model replacement, a missing model or a world reset skips the fade.
