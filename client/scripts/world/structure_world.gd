@@ -74,6 +74,12 @@ func structure_kinds() -> Dictionary:
 		var k := int(_buildings[id]["kind"])
 		if k != StructureSpawnNet.KIND_NONE:
 			out[id] = k
+	# Round 1058: the fortresses' structures.
+	w._load_npc_tables()
+	for id in w._npc_codes:
+		var siege := SiegeStructNet.kind_of_code(String(w._npc_codes[id]))
+		if siege != 0:
+			out[int(id)] = StructureSpawnNet.KIND_SIEGE + siege
 	return out
 
 func _read_buildings() -> void:
@@ -227,6 +233,8 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 		if model == "":
 			print("StructureWorld: door uid=%d zone %d ('%s') has no model -- nothing drawn" % [rec.uid, rec.zone_id, code])
 			return null
+	elif rec.kind >= StructureSpawnNet.KIND_SIEGE:
+		model = String((w._npc_models as Dictionary).get(rec.ref_id, ""))
 	var holder := Node3D.new()
 	holder.name = "Structure_%d_%d" % [rec.ref_id, rec.uid]
 	var local := rec.local_position

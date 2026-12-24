@@ -24,10 +24,19 @@ const StateBroken uint16 = 1
 type Struct struct {
 	ID        int
 	Kind      StructKind
-	Level     int // 1..4 of the codes that end in _01.._04
+	Level     int // of the codes that end in _00.._04
 	Guild     int64
 	HP, MaxHP int
 	State     uint16
+}
+
+// lowest is a kind's first upgrade level: a defensive position starts as its
+// bare place, with no health.
+func (k StructKind) lowest() int {
+	if k == Position {
+		return 0
+	}
+	return 1
 }
 
 // Broken reports a structure at 0 health.
@@ -115,7 +124,7 @@ func (b *Battle) Hit(s *Struct, guild int64, damage int, basic bool) Blow {
 	if b.friends(guild, s.Guild) {
 		return Blow{Refusal: ErrCannotAttackAlly}
 	}
-	if !basic || damage <= 0 || s.Broken() {
+	if !basic || damage <= 0 || s.HP <= 0 {
 		return Blow{}
 	}
 	out := Blow{Damage: min(damage, s.HP)}
@@ -167,7 +176,7 @@ func (b *Battle) capture(guild int64) {
 	b.clearField()
 	for _, s := range b.Structs {
 		if s.Kind <= Position {
-			b.restore(s, guild, max(1, s.Level-1))
+			b.restore(s, guild, max(s.Kind.lowest(), s.Level-1))
 		}
 	}
 }
@@ -198,7 +207,7 @@ func (b *Battle) Finish() (owner int64, changed bool) {
 		b.Owner = b.Holder
 		for _, s := range b.Structs {
 			if s.Kind <= Position {
-				b.restore(s, b.Owner, 1)
+				b.restore(s, b.Owner, s.Kind.lowest())
 			}
 		}
 	}

@@ -43,6 +43,8 @@ class_name StructureSpawnNet
 const KIND_NONE := 0
 const KIND_GATE := 1
 const KIND_EVENT := 2
+## Round 1058: a fortress's structure, plus its TypeID4 (SiegeStructNet).
+const KIND_SIEGE := 16
 
 ## The access types (+0x255; READ s:0x4865a0 on the server, c:0x9e9eb0 here).
 const ACCESS_OWNER := 6
@@ -79,6 +81,9 @@ class Record:
 	## CIEventRuntimeObj: +0x280 the event zone, +0x284.
 	var zone_id: int
 	var b284: int
+	## A fortress structure's own fields, null for another class; its state is
+	## there, zone_id is its structure's.
+	var siege: SiegeStructNet.Record = null
 	## The 0x3015 trailer (-1 in a group).
 	var spawn_type := -1
 
@@ -87,6 +92,20 @@ class Record:
 static func read_record(r: NpcSpawnNet.Reader, kind: int) -> Record:
 	var rec := Record.new()
 	rec.kind = kind
+	if kind >= KIND_SIEGE:
+		var s := SiegeStructNet.read_record(r, kind - KIND_SIEGE)
+		if s == null:
+			return null
+		rec.siege = s
+		rec.zone_id = s.struct_id
+		rec.ref_id = s.npc.ref_id
+		rec.uid = s.npc.uid
+		rec.region = s.npc.region
+		rec.region_x = s.npc.region_x
+		rec.region_y = s.npc.region_y
+		rec.local_position = s.npc.local_position
+		rec.angle = s.npc.angle
+		return rec
 	rec.ref_id = r.u32()
 	rec.uid = r.u32()
 	rec.region = r.u16()

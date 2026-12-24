@@ -33,6 +33,18 @@ func _run() -> void:
 	_check(got[0] != null and got[0].guild_id == 9 and got[0].guild_name == "Keepers" and got[1].pos == got[1].data.size(), "a guild's headquarters")
 	got = _read("0500000002000000550000000000" + BODY.left(40), 3)
 	_check(got[0] == null and got[1].error != "", "a record cut short is refused")
+	# The same bytes through the readers of 0x3015 and the groups.
+	var one := ("05000000e8030000540000000000" + BODY).hex_decode()
+	var types := UserSpawnNet.Types.new({}, Callable(), {5: StructureSpawnNet.KIND_SIEGE + 3})
+	var single = StructureSpawnNet.decode_single_spawn(one + PackedByteArray([1]), types.structure_kind_of(5))
+	_check(single != null and single.uid == 7 and single.siege.hp == 1000 and single.zone_id == 84 and single.region_x == 2 and single.region_y == 1, "a 0x3015 of a gate")
+	var group := UserSpawnNet.read_group(PackedByteArray([1, 2, 0]) + one + one, types)
+	_check(group.error == "" and group.structures.size() == 2 and group.structures[1].ref_id == 5, "a group with two gates: " + str(group.error))
+	var codes := {"STRUCTURE_FORT_STONE_JA_01": 1, "STRUCTURE_SMALL_DARK_TOWER_04": 2, "STRUCTURE_GUARD_TOWER_01": 2,
+		"STRUCTURE_SMALL_GATE_BJ_02": 3, "STRUCTURE_BIG_DEFENSIVE_POSITION_00": 4, "STRUCTURE_HEADQUARTERS_01": 5,
+		"STRUCTURE_BARRICADE_09": 6, "STRUCTURE_GOD_BIG_GATE_FLAME_1": 0, "STRUCTURE_GATE_PULLEY_01": 0, "MOB_CH_MANGNYANG": 0}
+	for c in codes:
+		_check(SiegeStructNet.kind_of_code(c) == codes[c], "%s is a %d" % [c, codes[c]])
 	_done = true
 
 func _init() -> void:

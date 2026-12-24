@@ -122,3 +122,26 @@ func TestBattle1058Ranks(t *testing.T) {
 		}
 	}
 }
+
+// A defensive position nobody has built has no health: a blow does nothing to
+// it, and one that was built falls back to that.
+func TestBattle1058Position(t *testing.T) {
+	bare := &Struct{ID: 1, Kind: Position, Guild: 10}
+	built := &Struct{ID: 2, Kind: Position, Level: 1, Guild: 10, HP: 100, MaxHP: 100}
+	heart := &Struct{ID: 3, Kind: Heart, Level: 1, Guild: 10, HP: 1, MaxHP: 1}
+	b := NewBattle(Fortress{ID: 1, GuildID: 10}, []*Struct{bare, built, heart}, []Request{{Fortress: 1, GuildID: 20}},
+		func(_ StructKind, level int) int { return 100 * level }, nil)
+	if r := b.Hit(bare, 20, 50, true); r != (Blow{}) || bare.Broken() {
+		t.Errorf("a blow at a bare position: %+v, state %d", r, bare.State)
+	}
+	b.Hit(heart, 20, 1, true)
+	for _, s := range []*Struct{bare, built} {
+		if s.Level != 0 || s.HP != 0 || s.Broken() || s.Guild != 20 {
+			t.Errorf("after the capture: %+v", *s)
+		}
+	}
+	b.Finish()
+	if bare.Level != 0 || heart.Level != 1 {
+		t.Errorf("after the war: position level %d, heart level %d", bare.Level, heart.Level)
+	}
+}
