@@ -85,6 +85,10 @@ type cosObj struct {
 	slot      int
 	hasSlot   bool
 	runSpeed  float64
+	// Round 1056 (cosstall.go): where o stood when it last set out from a
+	// stand, and how many of its moves ended within cosStallReach of there.
+	stallFrom world.Position
+	stalls    int
 }
 
 // liveLocked also rejects a delayed hit or reward after dismissal.
@@ -115,6 +119,7 @@ func (o *cosObj) settle(now time.Time) {
 	o.pos = o.at(now)
 	if o.pos == o.to {
 		o.moving = false
+		o.moveEnded(o.pos)
 	}
 }
 

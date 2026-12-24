@@ -277,11 +277,11 @@ Travel faster and bring a companion to fight or collect loot.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Ability (pickup) pets | ✅ Supported | Choose what your pet collects. It retries interrupted pickups and keeps collecting in dungeons. |
-| Growth and fellow pets | ✅ Supported | Name and feed your companion, fight together and level it up. |
+| Ability (pickup) pets | ✅ Supported | Choose what your pet collects. It retries interrupted pickups and keeps collecting in dungeons. A pet stuck behind a wall comes back to you. |
+| Growth and fellow pets | ✅ Supported | Name and feed your companion, fight together and level it up. A pet stuck behind a wall comes back to you. |
 | Horses and rides | ✅ Supported | Ride horses, tigers, beetles, ostriches and other mounts. |
 | Pet controls | ✅ Supported | Manage pet commands, inventory, feeding, potions and revival. |
-| Trade transports | ✅ Supported | Haul one stack of goods. The cargo drops if your transport dies or is dismissed. |
+| Trade transports | ✅ Supported | Haul one stack of goods. A transport can get stuck on walls and trees, and you cannot walk on without it. The cargo drops if it dies or is dismissed. |
 
 ## Events / special
 

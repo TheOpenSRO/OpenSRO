@@ -839,6 +839,34 @@ func transportLeashed(owner world.Position, mv *world.Mover, cart world.Position
 	return dist2(next, cart) > d1
 }
 
+// leashRefuses is the same test on the first step of a move the owner asks
+// for (round 1056): the engine refuses that step itself, where the tick alone
+// let every click through for up to 100 ms, so an owner clicking on walked
+// away from its transport a few units a click.
+func leashRefuses(owner world.Entity, order world.MoveOrder, now time.Time) bool {
+	dx, dz := order.Dest.X-owner.Pos.X, order.Dest.Z-owner.Pos.Z
+	if order.Heading {
+		dx, dz = math.Sin(order.HeadingRadians), math.Cos(order.HeadingRadians)
+	}
+	n := math.Hypot(dx, dz)
+	if n == 0 {
+		return false
+	}
+	step := world.Position{X: owner.Pos.X + dx/n, Z: owner.Pos.Z + dz/n}
+	cosWorld.mu.Lock()
+	defer cosWorld.mu.Unlock()
+	for _, o := range cosWorld.byOwner[owner.CharacterID] {
+		if o.kind != cos.KindTransport || o.ridden || o.dead || o.zone != owner.Zone {
+			continue
+		}
+		cart := o.at(now)
+		if d := dist2(owner.Pos, cart); d > specialty.LeashRange && dist2(step, cart) > d {
+			return true
+		}
+	}
+	return false
+}
+
 func dist2(a, b world.Position) float64 {
 	dx, dz := a.X-b.X, a.Z-b.Z
 	return math.Sqrt(dx*dx + dz*dz)

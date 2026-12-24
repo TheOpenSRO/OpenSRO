@@ -110,7 +110,7 @@ func handleCOSCommand(sess *gateway.Session, owner int64, e world.Entity, data [
 		}
 		cosWorld.mu.Lock()
 		if o.kind == cos.KindGrowth && !o.dead {
-			o.target, o.targetKind, o.pick = int64(target), 0, 0
+			o.target, o.targetKind, o.pick, o.stalls = int64(target), 0, 0, 0
 		}
 		cosWorld.mu.Unlock()
 	case cos.CommandPick:
