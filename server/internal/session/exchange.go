@@ -53,10 +53,10 @@ package session
 //     both are sent 0x3088 {0x1811} (no client text) and stay connected.
 //   - The database step runs before 0xB083 {1} rather than after it, so the
 //     second approver's {1} and the 0x3087 come together.
-//   - The request's second check (vslot 0x244, the quest block 0x100,
-//     0x185f) and GROUPMODE are not made; its first, the trade ban (0x3405),
-//     is since round 840 (restriction.go). DealIt's COS check (exchange.md OPEN 3) is
-//     not made.
+//   - GROUPMODE is not made; the request's first check, the trade ban
+//     (0x3405), is since round 840 and its second, the quest block 0x100
+//     (0x185f), since round 1048 (restriction.go). DealIt's COS check
+//     (exchange.md OPEN 3) is not made.
 //   - A pending party or guild invitation counts as busy (0x181e / 0x181d)
 //     because every request box answers on 0x3080 with the same bytes;
 //     retail keeps one trs_wait_response per player for the same reason.
@@ -145,8 +145,10 @@ const (
 	ExchangeErrDead          uint16 = 0x1840
 	ExchangeErrDeal          uint16 = 0x1841
 	ExchangeErrSpecialty     uint16 = 0x1850
-	ExchangeErrPetOut        uint16 = 0x18b6
-	ExchangeErrSpirit        uint16 = 0x18fa
+	// 0x185f REQUESTED_JOB_BLOCKED_BY_QUEST: the quest block's 0x100 bit.
+	ExchangeErrQuestBlocked uint16 = 0x185f
+	ExchangeErrPetOut       uint16 = 0x18b6
+	ExchangeErrSpirit       uint16 = 0x18fa
 )
 
 // exchangeCloses is FUN_00515490's list: a refusal with one of these closes
@@ -337,6 +339,12 @@ func (d *ExchangeDeps) request(sess *gateway.Session, data []byte) {
 	// Round 840: the trade ban first -- 0x3405 {1, end} and no 0xB081 (W1,
 	// s:0x515530).
 	if restricted(context.Background(), sess, RestrictTrade, restrictedExchange, me.Name) {
+		return
+	}
+	// Round 1048: the quest block's exchange bit 0x100 (exchange.md 2.1
+	// check 2, vslot 0x244): 0x185f before the target is looked at.
+	if questBlocked(me.CharacterID, QuestBlockExchange) {
+		fail(ExchangeErrQuestBlocked)
 		return
 	}
 	tid := binary.LittleEndian.Uint32(data)

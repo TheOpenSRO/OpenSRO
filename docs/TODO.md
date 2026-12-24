@@ -53,10 +53,11 @@ slides that drift by float precision). `cmd/export-navmesh` writes the data from
 archives; prod reads it with `-navmesh-dir`. A monster's leg and a player's 0x7021 leg end at the
 first wall, a wall-stopped player leg ends with a 0xB023, and the wander probes 30 ahead.
 
-- [ ] **`.cpd` compound objects** (105) still have no navigation mesh on either side (OPEN in the
-      client too: `MapLoader::FUN_0042bc00` is not read).
+- [x] **`.cpd` compound objects** -- round 869: `MapLoader::FUN_0042bc00` read; both sides walk
+      the `.bsr` header word 0x0C names (`NavmeshBSROfCPD`, `NavmeshBSROfCPD` in
+      `internal/navmesh/collision.go`, `compound869_test.go`).
 - [ ] **Doors and gates**: the event objects' state (fortress gates, dungeon doors, arena pads).
-- [ ] **Dungeons on the server**: `navWalk` skips a dungeon zone (the client walks `build_dungeon`).
+- [x] **Dungeons on the server**: the server walks legs, claims and monsters over a dungeon's rooms (round 1045, `dungeonwalk1045_test.go`; `navWalk` -> `worldmap.WorldToDungeon` and `d.Walk`).
 - [x] **The heading run** (sky click, arrow keys) is walked by the server (round 857,
       `world.Hub.WalkHeadingRuns`, two seconds of run ahead at a time, OURS) and ends at the first
       wall with a 0xB023; a client claim past a wall from the server's position is corrected.
@@ -120,19 +121,20 @@ Find all the effects this applies to and what exact times they trigger."
 - [x] Round 840 lane B: S+0x49 has no meaning; an owner can be attacked; the title 37 px over the
       name; the trade and chat bans, the quest block and the title filter made; the booths animate;
       the own jinn takes the vendor pose (stall.md section 11).
-- [ ] The murderer refusal 0x3c39 and the arena / flag world refusal 0x3c16 wait for open-world PvP
-      and those worlds (hooks `session.stallMurderer`, `session.stallWorldRefuses`).
-- [ ] The other ban refusals OpenSRO has no feature for yet: the consignment's session, the item drop,
-      the letters, the guild and academy notices (restriction.go); the exchange's quest block 0x100.
+- [x] The murderer refusal 0x3c39 (round 897's PvP state) and the arena / flag world refusal
+      0x3c16 -- round 1049: `stallWorldRefuses` reads `arenaMatchOf` / `ctfMatchOf`
+      (`stallworld1049_test.go`).
+- [x] The other ban refusals: the exchange's quest block 0x100 (round 1048, `QuestBlockExchange`
+      -> 0x185f). The rest: the consignment's session, the item drop, the letters, the guild and
+      academy notices (restriction.go).
 - [ ] The Stall Network (`CIFStallNetwork`, the ware-network kind of 0x30B7, 0x3c41..0x3c53).
 
 ## Round 834 follow-ups (friends, the exchange, the target menu; docs/protocol/friends.md, exchange.md)
 
-- [ ] **Letters (the Community window's third tab)**: `0x730B` / `0x7308` / `0x7309` / `0x730A` /
-      `0x730C`, kind 8 and 9 pushes, the letter pane, frame 800, the 900 list and the alarm icon --
-      all READ in friends.md 3.5 and 7.6; not built this round.
-- [ ] **The whisper block list (the second tab)**: `0x730D` / `0xB30D`, the list inside `0x3013`
-      (where is OPEN), whispers dropped from a blocked name, and the PC-side chat block list.
+- [x] **Letters (the Community window's third tab)** -- round 895 (`session/letter.go`,
+      `letter895_test.go`).
+- [x] **The whisper block list (the second tab)** -- round 895 (`session/letter.go`,
+      `letter895_test.go`).
 - [x] **The private server's exchange layout** -- built in round 836 (v0.1.596), on by default
       under Extra Settings. Left OPEN: the portrait camera's own field of view (`+0x33e8`, framed
       to the screenshots instead), what shows USER_NAME (153) on hover (0x81a620's state), and
@@ -185,8 +187,8 @@ Find all the effects this applies to and what exact times they trigger."
 - [ ] **A far rider** (round 796): a rider drawn as a far crowd recipe (GPU skinning) may still show
       its weapon and shield; only the near skeleton's item nodes are hidden. And a COS's +0xc4
       scale is taken as 1.0 for its plate height (INFERRED).
-- [ ] **Monsters do not target pets** (OURS): a monster's aggro and its blows only go to players;
-      retail lets monsters hit a growth pet and a mount.
+- [x] **Monsters do not target pets** (OURS): round 804 (`mobcos.go`: a tactics row's scan flags
+      take the COS, `cosCandidates`, `mobcos` tests).
 - [ ] **The guild soldier** (TypeID4 5, kind 4): the record is written; no summon path.
 - [x] **A transport's trade goods** -- round 801 (the job system above).
 - [ ] **The pet bag extension's slot count** (`AbilityPetSlots`): 28 is OURS until the
@@ -276,9 +278,8 @@ Find all the effects this applies to and what exact times they trigger."
       `AdmitSession`. Left: the up-to-10 s window between the two, where retail's GlobalManager
       already holds the account and OpenSRO does not (a second login then fails at the agent with
       `[2,2]` instead of at the gateway with `[2,3]`).
-- [ ] **Chat and trade blocks (types 4 and 3)** are stored, not enforced: the game server's
-      `{u8 active, 16-byte end}` per type and 0x3405 `{u8 0 chat / 1 trade, u32 packed time}`
-      (RESEARCH section 2; client 0x86e5b0). The Social round.
+- [x] **Chat and trade blocks (types 4 and 3)** are enforced -- round 840 (`restriction.go`:
+      0x3405, the exchange, stalls, chat, the global item; `restriction840_test.go`).
 - [ ] **OPEN, retail:** how `_CertifyTB_User` treats a type-2 punishment (the account database is
       not on the box; OpenSRO blocks as type 1); whether the wrong-password count expires (OURS: an
       hour); which row `_QueryBlockGuide` returns when several blocks are active (OURS: the one
@@ -720,10 +721,8 @@ In order. Each is checked off here when it ships in a release, with its round in
       same 0x3015/0x3017 path as a `CITeleportGate` (class link 0xef1dac) with its own body reader
       (CITeleportGate slot 25, not read). OpenSRO still binds them client-side from teleportbuilding
       (`_bind_region_gates`). Read the gate record, spawn the teleportbuilding rows from the server.
-- [ ] **The talk menu from the spawn's interaction set** (round 708): the client keeps a record's
-      interaction ids on the holder (`npc_interactions`) but builds its talk menu from its own
-      archive; the retail client builds it from the set at +0x500 (`FUN_00700440`). Needs
-      `-npcs-csv` on the server for the list to be non-empty.
+- [x] **The talk menu from the spawn's interaction set** -- the server's 0xB045 reply carries the
+      interaction ids and `World3D._on_npc_selected` shows that set (`_show_talk(node, ids)`).
 - [ ] **Exact fixed-function lighting**: a spatial shader whose `light()` scales the sun by the
       material's diffuse and the ambient by its ambient (round 136's stated approximation).
 - [x] ~~Real spawn points for every roster species~~ -- **done, v0.1.403 (round 253)**: `export-refdata
@@ -926,13 +925,9 @@ In order. Each is checked off here when it ships in a release, with its round in
       the minimap's corner, could no longer be clicked; both fixed in round 531 (the three share
       the hotbar body's relay, `HudUnderbar.relay_middle_button`, and the button is `UI/Control`'s
       later sibling, left of the minimap; `hud_click_routing_test.gd`).
-- [ ] **`HudMinimap` and `HudUnderbar` are built twice (read from the code in round 529, not
-      measured).** `World3D._try_initialize_pk2_ui` adds each to the tree, and each one's `_ready`
-      runs `setup()` because it has no children yet. Then World3D calls `setup()` again, and the
-      second call builds a second frame and layout on top of the first. For the hotbar,
-      `_slot_nodes` then indexes only the second set of slots, so a page flip hides and shows only
-      those. Fix: call `setup()` before `add_child`, or guard the second call. Then check it with
-      the built tree (`tools/dump_window_tree.gd`-style) before and after.
+- [x] **`HudMinimap` and `HudUnderbar` built twice** -- `World3D` adds them to the tree and lets
+      `_ready` build once; the old second `setup()` call is gone (World3D.gd's own comments at each
+      build say so, round 1049 checked the code).
 - [x] **Linear fog between the real planes** -- round 702. `WorldFog`: a full-screen pass, first in
       the transparent sort, reads the opaque depth and blends the zone's READ fog colour at
       `(view depth - start) / (end - start)`, start/end = channels 10/11 x the Background Sight

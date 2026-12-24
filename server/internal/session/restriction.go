@@ -263,6 +263,11 @@ func chatBannedStallName(charName string) string {
 // the GM's /questblock sets any mask (a test tool).
 const QuestBlockStall uint32 = 0x200
 
+// QuestBlockExchange is the exchange request's own quest-block bit (READ,
+// exchange.md 2.1 check 2: vslot 0x244(0x100) non-zero answers 0x185f
+// REQUESTED_JOB_BLOCKED_BY_QUEST before the target is looked at, s:0x5154e0).
+const QuestBlockExchange uint32 = 0x100
+
 var questBlocks = struct {
 	mu   sync.Mutex
 	mask map[int64]uint32
@@ -313,9 +318,12 @@ func stallMurderer(e world.Entity) bool { return pkStateOf(e.CharacterID) == pvp
 
 // stallWorldRefuses is the world controller's half of FUN_00515d10: the
 // battle arena and the flag world refuse a stall (PC slot 0x670/0x660 ->
-// s:0x559c70 returns 0 -> 0x3c16, for the open and the enter alike). OPEN:
-// OpenSRO has neither world; this is where they answer when they exist.
-func stallWorldRefuses(e world.Entity) bool { return false }
+// s:0x559c70 returns 0 -> 0x3c16, for the open and the enter alike). Round
+// 1049: both worlds exist now (rounds 1040-1041) -- a character playing in
+// an arena or a Capture the Flag match is refused.
+func stallWorldRefuses(e world.Entity) bool {
+	return arenaMatchOf(e.CharacterID) != nil || ctfMatchOf(e.CharacterID) != nil
+}
 
 // stallTitleRefused is the title's word filter (c:0x8c3f10, f4's lists of
 // the operator's AbuseFilter.txt, -abuse-filter): the original runs it only

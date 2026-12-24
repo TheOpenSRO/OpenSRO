@@ -7483,6 +7483,31 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-forty-ninth round — Stalls in the arena and the flag world
+
+- `stallWorldRefuses` (restriction.go) returned false; round 1040's battle arena
+  and round 1041's Capture the Flag now exist, so the hook reads the match
+  tables (`arenaMatchOf` / `ctfMatchOf`): an open or enter in either match
+  answers 0x3c16 (IM_BUSY).
+- Tests: `session/stallworld1049_test.go` (the hook for both worlds; the stall
+  open refused in an arena match).
+- TODO: marked the arena/flag stall refusal, the minimap/underbar double build
+  and the talk menu's interaction set (all already built).
+
+## One-thousand-and-forty-eighth round — The exchange's quest block
+
+The user: continue down `docs/TODO.md`'s open items. Also marked several
+entries that later rounds had already built (`.cpd` round 869, chat and
+trade bans round 840, monsters against a COS round 804, letters and the
+whisper block list round 895).
+
+- The exchange request's second check (exchange.md 2.1: vslot 0x244(0x100),
+  0x185f REQUESTED_JOB_BLOCKED_BY_QUEST) was not made. Built: `QuestBlockExchange
+  = 0x100` in `restriction.go`; `ExchangeDeps.request` answers 0x185f after
+  the trade ban and before the target is looked at (round 1048).
+- Test: `session/exchangequest1048_test.go` (needs the Postgres test database,
+  like the exchange fixture: not run locally, the test binary has no Postgres).
+- `go build ./...` passes.
 ## One-thousand-and-forty-seventh round — Dead connections
 
 Reported: a player whose line dropped could not log in again for 15 minutes.
