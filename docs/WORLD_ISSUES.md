@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## One-thousand-and-fifty-fourth round — A spirit skill's cooldown on its strip
+
+The user: on some used skills the skill bar icon showed no countdown while
+the "Still have time to reuse the skill." line did.
+
+- Cause: the devil's spirit's skill strip (`HudPanels._fill_spirit_strip`)
+  had no cooldown overlay. Its skills are cast from the strip (right click)
+  and go through the same `_skill_cooldown_left` check as a quick slot, so
+  the refusal line showed while the icon stayed bare. The quick-slot loop
+  and the skill window were the only two places `_tick_skill_cooldowns`
+  updated.
+- Built: `_spirit_slots` keeps the strip's four icon controls;
+  `apply_skill_cooldowns` now applies `SkillDelayOverlay` to each from the
+  same frames callable, and clears it for an empty slot.
+
 ## One-thousand-and-forty-sixth round — The consignment market
 
 `docs/protocol/open_market.md` has the reading.

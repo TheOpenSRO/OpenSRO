@@ -381,6 +381,12 @@ signal spirit_skill_use_requested(skill_id: int)
 ## icon\ ; World3D binds both.
 var spirit_skills_of: Callable = Callable()
 var skill_icon_of: Callable = Callable()
+## Round 1054: the strip's four icon controls (built by _fill_spirit_strip),
+## so apply_skill_cooldowns can draw their re-use sweeps too -- the spirit
+## skills are cast from this strip (right click), and their cooldown was
+## refused with the same "still time to reuse" line while their icons showed
+## no countdown.
+var _spirit_slots: Array = []
 
 const SPIRIT_SLOT_X := [11, 52, 93, 134]
 const SPIRIT_BG_DDJ := "interface\\pet\\pt_block02.ddj"
@@ -433,6 +439,9 @@ func _fill_spirit_strip(window: HudWindow, shown: bool) -> void:
 					print("HudPanels: spirit skill %d used from its slot" % int(slot.get_meta("skill_id")))
 					spirit_skill_use_requested.emit(int(slot.get_meta("skill_id"))))
 			strip.add_child(slot)
+		while _spirit_slots.size() <= i:
+			_spirit_slots.append(null)
+		_spirit_slots[i] = slot
 		var has := i < skills.size()
 		bg.visible = has
 		slot.visible = has
@@ -9328,6 +9337,20 @@ func apply_skill_cooldowns(frames_for: Callable) -> void:
 	_skill_cooldown_frames = frames_for
 	if _skill_board_view != null and is_instance_valid(_skill_board_view):
 		_skill_board_view.set_cooldowns(frames_for)
+	# Round 1054: the spirit skill strip's icons too.
+	if not _spirit_slots.is_empty():
+		var sheet_for := Callable()
+		if _builder != null:
+			sheet_for = _builder.load_texture
+		for slot_v in _spirit_slots:
+			var slot := slot_v as Control
+			if slot == null or not is_instance_valid(slot):
+				continue
+			if not slot.has_meta("skill_id"):
+				SkillDelayOverlay.apply(slot, sheet_for, -1, -1, Rect2())
+			else:
+				var f = frames_for.call(int(slot.get_meta("skill_id")))
+				SkillDelayOverlay.apply(slot, sheet_for, int(f[0]), int(f[1]), Rect2())
 
 ## The skill window's current SkillBoard, or null (tests, QA).
 func skill_board_view() -> SkillBoard:
