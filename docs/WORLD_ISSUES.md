@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1069 — A fortress's shut gate stops blows too
+
+- Archers and casters could hit through a shut gate or a barricade. They are refused now, as the original refuses a target with the way to it blocked (`docs/protocol/siege.md`, "Blows through a gate").
+- A client could claim a position on the far side of a shut gate, a barricade or one of Capture the Flag's doors, and the server took it when it was near enough. It is put back now.
+- A structure vanished for a player whose attack on it was refused as too far away: the server then sent the target's place, meant for walking monsters, and the client moved the structure's body there. Structures are left out on both sides.
+- MEASURED in the game: the barricade stays after such a refusal. The monster scroll calls its monster, and the hit and speed scrolls give their buffs. The refusal through a gate was tested in code only.
+
 ## Round 1068 — Target windows of a fortress's things; guards and barricades taken away
 
 - Gates, towers and the heart no longer show a monster's level and rank; guards and barricades have their own window (`docs/protocol/siege.md`, "Taking away guards and barricades").

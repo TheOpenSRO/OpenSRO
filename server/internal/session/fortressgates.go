@@ -3,6 +3,7 @@ package session
 import (
 	"math"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -51,18 +52,22 @@ func doorStop(hub *world.Hub, e world.Entity, x0, z0, x1, z1 float64) (x, z floa
 }
 
 func (f *fortressField) gateStop(e world.Entity, x0, z0, x1, z1 float64) (x, z float64, blocked bool) {
-	x, z = x1, z1
-	f.mu.Lock()
-	fighting := len(f.battles) > 0
-	f.mu.Unlock()
-	if !fighting {
+	return f.shutBetween(e.Zone, world.Position{X: x0, Y: e.Pos.Y, Z: z0}, world.Position{X: x1, Y: e.Pos.Y, Z: z1}, 0)
+}
+
+// shutBetween is where the way from a to b first ends at a shut gate or a
+// barricade other than the one named except.
+func (f *fortressField) shutBetween(zone string, a, b world.Position, except uint32) (x, z float64, blocked bool) {
+	x, z = b.X, b.Z
+	if !f.fighting() {
 		return x, z, false
 	}
 	for _, s := range f.structs {
-		if s.Kind != siege.Gate && s.Kind != siege.Barricade || s.zone != e.Zone || math.Abs(e.Pos.Y-s.pos.Y) > gateHeight {
+		if s.Kind != siege.Gate && s.Kind != siege.Barricade || s.zone != zone || except != 0 && s.uid == except ||
+			math.Abs(a.Y-s.pos.Y) > gateHeight || math.Abs(b.Y-s.pos.Y) > gateHeight {
 			continue
 		}
-		sx, sz, crosses := gameworld.LineStop(s.line, x0, z0, x, z)
+		sx, sz, crosses := gameworld.LineStop(s.line, a.X, a.Z, x, z)
 		if !crosses {
 			continue
 		}
@@ -75,4 +80,45 @@ func (f *fortressField) gateStop(e world.Entity, x0, z0, x1, z1 float64) (x, z f
 		x, z, blocked = sx, sz, true
 	}
 	return x, z, blocked
+}
+
+// gateBetween reports a shut gate or barricade between a and b, which keeps
+// their blows from each other (READ s:0x528d70, s:0x58e52b: a target with the
+// way to it blocked is refused with 0x3010; INFERRED: a shut gate blocks it).
+// Who stands higher than a gate shoots over it.
+func gateBetween(zone string, a, b world.Position, except uint32) bool {
+	f := fortressStanding.Load()
+	if f == nil || zone == "" {
+		return false
+	}
+	_, _, blocked := f.shutBetween(zone, a, b, except)
+	return blocked
+}
+
+// fortressGateBetween is gateBetween for owner, or its COS at pos when known,
+// and a monster or a structure, which its own line does not hide.
+func fortressGateBetween(owner int64, pos world.Position, known bool, mob combat.Monster) bool {
+	f := fortressStanding.Load()
+	if f == nil || !f.fighting() {
+		return false
+	}
+	if !known {
+		e, ok := f.hub.EntityByCharacterID(owner)
+		if !ok || e.Zone != mob.Zone {
+			return false
+		}
+		pos = e.Pos
+	}
+	var except uint32
+	if mob.Structure {
+		except = uint32(mob.ID)
+	}
+	return gateBetween(mob.Zone, pos, world.Position{X: mob.X, Y: mob.Y, Z: mob.Z}, except)
+}
+
+// fighting reports a war at any fortress.
+func (f *fortressField) fighting() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.battles) > 0
 }

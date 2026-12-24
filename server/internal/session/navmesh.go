@@ -276,6 +276,14 @@ func resolveClaim(e world.Entity, pos world.Position) (world.Position, bool) {
 	return pos, false
 }
 
+// claimThroughDoor reports a claim on the far side of a closed door, a shut
+// gate or a barricade from where the server has the character (OURS, round
+// 1069): those are not in the navigation mesh resolveClaim walks.
+func claimThroughDoor(hub *world.Hub, e world.Entity, pos world.Position) bool {
+	x, z, blocked := doorStop(hub, e, e.Pos.X, e.Pos.Z, pos.X, pos.Z)
+	return blocked && math.Hypot(x-pos.X, z-pos.Z) > claimReachSlack
+}
+
 // navBlocked is the wander's probe (READ, ai.PickWanderLeg's note: the
 // world's slot 12 walk from the position to 30 ahead, blocked on bit 0):
 // whether a walk from (x, z) to (tx, tz) meets a wall.

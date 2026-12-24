@@ -433,7 +433,7 @@ func resyncMonster(sess *gateway.Session, monsters *combat.Hub, id int64) {
 	l.Lock()
 	defer l.Unlock()
 	m, ok := monsters.Get(id)
-	if !ok || m.HP <= 0 {
+	if !ok || m.HP <= 0 || m.Structure { // round 1069: a structure stands where it was built
 		return
 	}
 	msg := &MonsterMoved{MonsterID: m.ID, X: float32(m.X), Z: float32(m.Z),

@@ -36313,7 +36313,9 @@ func _monster_is_moving(monster_id: int) -> bool:
 ## has no body for asks for the list, at most once every
 ## UNKNOWN_MOVE_PULL_SECONDS; a dying body ignores it.
 func _on_monster_moved(moved: CombatNet.MonsterMoved) -> void:
-	if moved == null:
+	# Round 1069: a fortress's structure never moves. Its body hangs in its
+	# region's group, and a world position put it out of sight.
+	if moved == null or _siege_targets.has(moved.monster_id):
 		return
 	# Round 785: where the server had it when it sent this, and when; a reach
 	# refusal right behind a resync puts the body there (_snap_to_server_pos).

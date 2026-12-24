@@ -73,8 +73,8 @@ func (m *ctfMatch) apart(a, b world.Position) bool {
 	return d != nil && !d.Opened()
 }
 
-// doorBetween reports a monster that a door of the flag map keeps from id, a
-// character or a COS.
+// doorBetween reports a monster that a door of the flag map, or a fortress's
+// shut gate, keeps from id, a character or a COS.
 func doorBetween(id int64, mob combat.Monster) bool {
 	owner, pos, known := id, world.Position{}, false
 	if isCOSUID(id) {
@@ -89,12 +89,12 @@ func doorBetween(id int64, mob combat.Monster) bool {
 			pos, known = e.Pos, true
 		}
 	}
-	if _, in := eventTeams.Load(owner); !in {
-		return false
+	var m *ctfMatch
+	if _, in := eventTeams.Load(owner); in {
+		m = ctfMatchOf(owner)
 	}
-	m := ctfMatchOf(owner)
 	if m == nil {
-		return false
+		return fortressGateBetween(owner, pos, known, mob)
 	}
 	if !known {
 		e, ok := m.w.Hub.EntityByCharacterID(owner)
@@ -110,7 +110,7 @@ func doorBetween(id int64, mob combat.Monster) bool {
 // blow, skill, trap, summon and pet: a paired unique's build, and a closed door.
 func mayStrikeMonster(characterID int64, m combat.Monster) bool {
 	if m.Structure {
-		return fortressStrikeCode(characterID, m) == 0
+		return fortressStrikeCode(characterID, m) == 0 && !doorBetween(characterID, m)
 	}
 	if guardStrikeCode(characterID, m.ID) != 0 {
 		return false
@@ -122,7 +122,10 @@ func mayStrikeMonster(characterID int64, m combat.Monster) bool {
 // original's answer to a target with the way to it blocked.
 func monsterStrikeRefusal(characterID int64, m combat.Monster) string {
 	if m.Structure {
-		return fortressRefusalText(fortressStrikeCode(characterID, m))
+		if code := fortressStrikeCode(characterID, m); code != 0 {
+			return fortressRefusalText(code)
+		}
+		return pvpRefusalText(jobs.ErrPathBlocked)
 	}
 	if code := guardStrikeCode(characterID, m.ID); code != 0 {
 		return fortressRefusalText(code)

@@ -2241,7 +2241,7 @@ func handleMove(sess *gateway.Session, p *proto.Packet, hub *world.Hub, chars ch
 	if !bound.Trust {
 		var reached bool
 		pos, reached = resolveClaim(self, pos)
-		bound.Unreached = !reached
+		bound.Unreached = !reached || claimThroughDoor(hub, self, pos)
 	}
 	moved, admitted, ok := hub.Claim(sess, pos, kind, heading, bound)
 	if !ok {

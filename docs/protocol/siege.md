@@ -579,7 +579,7 @@ the next objects, and the place, the event zone's point on the fortress's map. A
 empty defensive position is built on with command 0x0b, class 0 (READ `c:0x75c3b0`).
 
 A war's damage stays until it is repaired. OURS: a fortress nobody owns is whole
-again after each war. OPEN: barricades (command 0x0a), and when the
+again after each war. OPEN: when the
 original's upgrade time starts again after a lost war (OURS: not).
 
 ## The blacksmith and the trainer (round 1063)
@@ -729,6 +729,15 @@ called it (`UIIT_MSG_FORT_SUMMONMON_DISMISS_WINDOW`).
 
 Command 0x0a builds a structure on the server (s:0x6341b0), but no window of
 the client sends it; ours does not take it.
+
+### Blows through a gate
+
+READ (s:0x528d70, s:0x58e52b): a target with the way to it blocked is refused
+with 0x3010, "path interrupted". INFERRED: a shut gate and a barricade block it,
+for both sides, for players, guards, monsters and the structures behind them;
+the gate or barricade itself can be hit. OURS: who stands more than 100 above its
+foot, on the wall, shoots over it. A client's claimed position on the far side of
+one is refused too (OURS, `session/navmesh.go`).
 
 ### Target windows
 

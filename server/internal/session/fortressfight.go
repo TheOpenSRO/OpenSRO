@@ -84,6 +84,9 @@ func groundAttack(ctx context.Context, d combatDeps, a, t world.Entity) (code ui
 			return jobs.ErrPartyMember, true
 		}
 	}
+	if gateBetween(a.Zone, a.Pos, t.Pos, 0) {
+		return jobs.ErrPathBlocked, true
+	}
 	return 0, true
 }
 
