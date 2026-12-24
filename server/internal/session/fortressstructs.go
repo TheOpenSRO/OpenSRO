@@ -37,6 +37,7 @@ type fortressStruct struct {
 	pos      world.Position
 	place    gameworld.ZonePlace
 	codeName string
+	post     string     // its event zone
 	line     [4]float64 // where a gate shuts the way
 	made     time.Time  // of its last upgrade
 	// gone is a barricade nobody has built, and a flag taken away.
@@ -118,7 +119,7 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 			if o.MaxHP == 0 {
 				level = 0
 			}
-			s := &fortressStruct{fortress: d.ID, uid: fortressUIDBase + uint32(z.ID), refID: o.ID, codeName: o.Code,
+			s := &fortressStruct{fortress: d.ID, uid: fortressUIDBase + uint32(z.ID), refID: o.ID, codeName: o.Code, post: z.Zone,
 				zone: bucket, pos: pos, place: z.Place, line: gateLine(bucket, z.Place),
 				Struct: siege.Struct{ID: z.ID, Kind: kind, Level: level, HP: o.MaxHP, MaxHP: o.MaxHP}}
 			f.structs = append(f.structs, s)

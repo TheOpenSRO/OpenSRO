@@ -16,11 +16,11 @@ func TestHeartSeal1058(t *testing.T) {
 	b.Structs = append(b.Structs, one, two)
 	b.Hit(gate, 20, 500, true)
 	b.Hit(one, 20, 1, true)
-	if b.Unseal(now) || b.HeartSealed(now) != ErrTowersStand {
+	if b.Unseal(one, now) || b.HeartSealed(now) != ErrTowersStand {
 		t.Error("a standing tower does not seal the heart")
 	}
 	b.Hit(two, 20, 1, true)
-	if !b.Unseal(now) || b.Unseal(now.Add(time.Second)) {
+	if b.Unseal(gate, now) || !b.Unseal(two, now) || b.Unseal(two, now.Add(time.Second)) {
 		t.Error("the seal's time does not start once")
 	}
 	if b.HeartSealed(now.Add(SealTime-1)) != ErrSealOpening || b.HeartSealed(now.Add(SealTime)) != 0 {

@@ -83,9 +83,17 @@ func (f *fortressField) save(ctx context.Context, fortress int64) {
 	}
 	f.mu.Unlock()
 	for _, v := range all {
-		if err := rt.store.SaveStruct(ctx, v); err != nil {
-			slog.Error("fortress: saving a structure", "fortress", fortress, "structure", v.ID, "err", err)
-		}
+		f.saveOne(ctx, v)
+	}
+}
+
+func (f *fortressField) saveOne(ctx context.Context, v siege.Saved) {
+	rt := fortressRT.Load()
+	if rt == nil {
+		return
+	}
+	if err := rt.store.SaveStruct(ctx, v); err != nil {
+		slog.Error("fortress: saving a structure", "fortress", v.Fortress, "structure", v.ID, "err", err)
 	}
 }
 
@@ -189,7 +197,7 @@ func (rt *fortressRuntime) repair(ctx context.Context, f *fortressField, charact
 		return 0, siege.ErrRepairWhole
 	}
 	v := s.saved()
-	v.HP, v.State = s.MaxHP, 0
+	v.HP, v.State = s.MaxHP, s.State&^siege.StateBroken
 	err := txn.For(rt.store, rt.chars).Run(ctx, func(ctx context.Context) error {
 		if err := rt.chars.DeductGold(ctx, characterID, gold); err != nil {
 			return err

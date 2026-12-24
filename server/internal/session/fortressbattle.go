@@ -145,10 +145,11 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 	if blow.Taken != 0 {
 		f.mirror(s.fortress)
 	}
-	unsealed := blow.Broke && b.Unseal(time.Now())
+	unsealed := blow.Broke && b.Unseal(&s.Struct, time.Now())
 	if blow.Broke {
 		f.fall(s)
 	}
+	broken := s.saved()
 	f.mu.Unlock()
 	if !blow.Broke {
 		return
@@ -159,6 +160,7 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 		return
 	}
 	if blow.Taken == 0 {
+		f.saveOne(c.ctx, broken)
 		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeStructState(s.fortress, s.uid, s.ID, siege.StateBroken)})
 		if unsealed {
 			slog.Info("fortress: the heart's seal comes off", "fortress", s.fortress)
@@ -168,6 +170,7 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 	}
 	fortressTaken(c.ctx, s.fortress, blow.Taken)
 	f.clearItems(s.fortress)
+	f.save(c.ctx, s.fortress)
 	f.resend(s.fortress)
 }
 

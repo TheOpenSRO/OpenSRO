@@ -95,6 +95,15 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 		}
 		rt.aide(ctx, sess, e, cmd, body)
 		return
+	case siege.CmdOperate:
+		npc := binary.LittleEndian.Uint32(data)
+		if _, offers := npcOffers(e, npc, siege.PulleyInteraction); !offers {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		pl, _ := npcTarget(e, npc)
+		rt.operate(ctx, sess, e, pl.npc.Code, body)
+		return
 	default:
 		if _, trainer, ok := forgeCommand(cmd); ok {
 			maker := siege.SmithInteraction

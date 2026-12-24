@@ -15,6 +15,7 @@ const KEY_REQUEST := "fortress_request"
 const KEY_STRUCTURES := "fortress_structures"
 const KEY_FORGE := "fortress_forge"
 const KEY_TRAIN := "fortress_train"
+const KEY_GATE := "fortress_gate"
 const KEY_HIRE_ONE := "fortress_hire:"
 const HIRE_GOLD := 30000
 ## READ s:0x4a8e10: an NPC's interaction range.
@@ -118,6 +119,35 @@ static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
 		S.new(KEY_WAR, "Jobs for Fortress War", "SN_FORTRESS_MANAGER_SERVICE"),
 		S.new(KEY_NOTICE, "About Guild", "UIIT_PAG_GUILD_INTRODUCE"), S.new(KEY_GP, "GP Usage History", "UIIT_STT_GUILD_GP_HISTORY")]
 
+## The state of the gate whose pulley was talked to last.
+static var gate_state := 0
+
+## The guild positions that work a pulley (READ c:0x700086): commander, deputy,
+## administrator.
+static var PULLEY_POSITIONS := [1, 2, 4]
+
+static func may_operate() -> bool:
+	for m: GuildData.Member in NetClient.guild_data.members:
+		if m.member_name == NetClient.current_character_name:
+			return m.member_class == GuildData.CLASS_MASTER or PULLEY_POSITIONS.has(m.siege_authority)
+	return false
+
+## A gate's pulley's line for the holder's guild (READ c:0x6ff50f): opens a shut
+## gate, shuts an open one; red without the position. A broken gate has none.
+static func pulley_services(ids: PackedByteArray, code: String) -> Array:
+	if not ids.has(FortressNet.ID_PULLEY) or (gate_state != 0 and gate_state != FortressNet.STATE_OPEN):
+		return []
+	var row: Dictionary = NetClient.fortress.rows.get(StructureWorld.fortress_of_code(code.to_upper()), {})
+	var data = NetClient.guild_data
+	if not data.in_guild or int(row.get("guild_id", 0)) != data.guild_id:
+		return []
+	NpcTalkView.line_colours.erase(KEY_GATE)
+	if not may_operate():
+		NpcTalkView.line_colours[KEY_GATE] = COLOUR_OFF
+	if gate_state == 0:
+		return [NpcServiceReader.Service.new(KEY_GATE, "Open the gate", "SN_FORTRESS_STRUCTURE_OPERATE_OPEN")]
+	return [NpcServiceReader.Service.new(KEY_GATE, "Close the gate", "SN_FORTRESS_STRUCTURE_OPERATE_CLOSE")]
+
 ## A line chosen in the talk box; true when it was the manager's.
 ## The NPC talked to, for how far its windows stay open.
 var _npc_node: Node3D
@@ -147,6 +177,11 @@ func handle_service(key: String) -> bool:
 	_npc = int(world.call("_talk_npc_uid"))
 	_id = FortressNet.fortress_of_staff(String(world.get("_talk_npc_code")))
 	match key:
+		KEY_GATE:
+			_id = StructureWorld.fortress_of_code(String(world.get("_talk_npc_code")).to_upper())
+			if may_operate():
+				var want := PackedByteArray([0 if gate_state == FortressNet.STATE_OPEN else FortressNet.STATE_OPEN, 0])
+				_send(FortressNet.CMD_OPERATE, want)
 		KEY_TAX:
 			_send(FortressNet.CMD_TAX_INFO)
 		KEY_HIRE:
@@ -203,6 +238,9 @@ func ask_hire(bit: int) -> void:
 
 func on_answer(cmd: int, code: int, v: Dictionary) -> void:
 	print("FORTRESS answer %d code 0x%x %s" % [cmd, code, v])
+	if code != 0 and cmd == FortressNet.CMD_OPERATE:
+		_line("UIIT_MSG_FORT_STRUCTURE_OPERATE_FAIL", "It is not allowed to operate [%s].", [_text("SN_STRUCTURE_GATE_PULLEY", "Gate pulley")])
+		return
 	if code != 0:
 		_line(ERRORS.get(code, ""), "The fortress refused that (0x%x)." % code)
 		return

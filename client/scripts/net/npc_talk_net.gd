@@ -31,6 +31,8 @@ signal arena_word_read(word: int)
 signal tax_rate_read(percent: int)
 ## The NPC's byte of it (round 1041: Event So-Ok's, FlagwarUi).
 signal npc_byte_read(value: int)
+## The select's state of the gate a pulley works (id 0x1f), before `selected`.
+signal structure_word_read(word: int)
 ## Round 869: the select reply for a CITeleportGate (the Dimension hole's
 ## gate; GameWorldNet.decode_gate_select): its ids and destinations.
 signal gate_selected(entity: int, reply: Dictionary)
@@ -180,6 +182,7 @@ func handle(data: PackedByteArray, op: int) -> void:
 			ids = s["ids"]
 			arena_word_read.emit(int(s["arena_word"]))
 			npc_byte_read.emit(int(s["npc_byte"]))
+			structure_word_read.emit(int(s["structure_word"]))
 			tax_rate_read.emit(int(s["tax_rate"]))
 			selected.emit(entity, ids)
 		OP_OPEN_RESULT:

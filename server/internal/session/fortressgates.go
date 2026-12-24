@@ -1,7 +1,6 @@
 package session
 
 import (
-	"context"
 	"math"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
@@ -9,10 +8,10 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
-// Round 1058: a fortress's closed gates stop whoever is not of its holder's
-// side while the war is on; a broken one stops nobody. OURS: the original's
-// gates are worked by their pulleys, which are not built, and are shut outside
-// a war too; here the ground behind them is open country then.
+// A fortress's shut gates stop everybody while the war is on, its holder's side
+// too, which opens them at their pulleys (round 1066, INFERRED: nothing about a
+// gate looks at a guild); an open or a broken one stops nobody. OURS: outside a
+// war none does, the ground behind them is open country then.
 
 // gateHalfWidth is half the line a closed gate shuts, along the object's own X.
 // The gates' models are 46 to 77 wide on each side (MEASURED) and stand between
@@ -73,13 +72,7 @@ func (f *fortressField) gateStop(e world.Entity, x0, z0, x1, z1 float64) (x, z f
 		if !shut {
 			continue
 		}
-		if s.Kind == siege.Barricade { // nobody walks through one
-			x, z, blocked = sx, sz, true
-			continue
-		}
-		if side, on := f.sideIn(context.Background(), s.fortress, e.CharacterID); on && side != siege.Defender {
-			x, z, blocked = sx, sz, true
-		}
+		x, z, blocked = sx, sz, true
 	}
 	return x, z, blocked
 }

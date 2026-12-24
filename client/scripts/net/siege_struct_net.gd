@@ -14,6 +14,8 @@ const BARRICADE := 6
 ## and the health after it).
 const FLAG := 7
 const STATE_BROKEN := 1
+## A gate that stands open.
+const STATE_OPEN := 2
 
 class Record:
 	## The body: ref id, uid, place, angle.

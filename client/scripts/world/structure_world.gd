@@ -187,11 +187,12 @@ func on_siege_state(uid: int, state: int) -> void:
 	var rec: StructureSpawnNet.Record = records.get(uid)
 	if rec == null or rec.siege == null or rec.siege.state == state:
 		return
+	var worked: bool = (rec.siege.state ^ state) == SiegeStructNet.STATE_OPEN
 	rec.siege.state = state
 	print("StructureWorld: fortress structure uid=%d state %d" % [uid, state])
 	if rec.siege.broken():
 		rec.siege.hp = 0
-	if _standing(uid):
+	if _standing(uid) and not (worked and _work_gate(uid, state & SiegeStructNet.STATE_OPEN != 0)):
 		remove_holder(uid)
 		place(rec)
 
@@ -256,6 +257,7 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 			return null
 	elif rec.kind >= StructureSpawnNet.KIND_SIEGE:
 		model = String((w._npc_models as Dictionary).get(rec.ref_id, ""))
+		model = String(MODEL_FILES.get(model.to_lower(), model))
 		if rec.siege != null and rec.siege.broken():
 			model = broken_model(model, w._open_pk2_if_set())
 	var holder := Node3D.new()
@@ -280,6 +282,8 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 	var skinned := _skinned_body(model) if model != "" else null
 	if skinned != null:
 		skinned.name = "Model"
+		if rec.siege != null and rec.siege.state & SiegeStructNet.STATE_OPEN != 0:
+			_stand_open(skinned)
 		holder.add_child(skinned)
 		model = ""
 	if model != "":
@@ -337,13 +341,22 @@ func place(rec: StructureSpawnNet.Record) -> Node3D:
 
 # --- A fortress's structures (round 1058) ---------------------------------------
 
+## Rows whose model is not in the archive (round 1066), and the file drawn. The
+## Bandit Fortress's gates: the map's objects at their places (MEASURED). OURS,
+## the map has none there: Hotan's gates and the Bandit heart, by the files' names.
+const MODEL_FILES := {
+	"bldg\\guild\\ht\\big_gate_ht.bsr": "bldg\\guild\\hotang\\big_gate_ht.bsr",
+	"bldg\\guild\\bj\\small_gate_bj.bsr": "bldg\\guild\\bj\\big_gate_bj.bsr",
+	"artifact\\guild\\fort_stone\\fort_stone_bj.bsr": "artifact\\guild\\fort_stone\\fort_stone_bd.bsr",
+}
+
 ## The models of broken structures. READ c:0x531890: the original shows the map's
 ## second object of the event zone in the first one's place, those are these.
 ## OURS: named here by the whole one's file, a file without one stays as it is.
 const BROKEN_MODELS := {
 	"big_gate_ja.bsr": "bldg\\guild\\jangan\\big_gate_ja_destroy.bsr",
 	"big_gate_ht.bsr": "bldg\\guild\\hotang\\big_gate_ht_destroy.bsr",
-	"small_gate_bj.bsr": "bldg\\guild\\bj\\bj_guild_broken_door.bsr",
+	"big_gate_bj.bsr": "bldg\\guild\\bj\\bj_guild_broken_door.bsr",
 	"guard_tower": "artifact\\guild\\guard tower\\guard_tower_destory.bsr",
 	"big_defensive_position": "artifact\\guild\\defensive\\big_defensive_position_destroy.bsr",
 	"small_defensive_position": "artifact\\guild\\defensive\\small_defensive_position_destroy.bsr",
@@ -358,9 +371,8 @@ static func broken_model(model: String, archive: Pk2Reader) -> String:
 				return path
 	return model
 
-## Round 1058: a fortress's closed gate stops whoever is not of its holder's
-## side while the war is on, as the server does (OURS, session/fortressgates.go:
-## the same line).
+## Round 1058: where a fortress's shut gate stops a walker, the server's line
+## (OURS, session/fortressgates.go).
 const KIND_FORT_GATE := 3
 const GATE_HALF_WIDTH := 80.0
 ## A walker on the gatehouse's roof or the wall is not stopped.
@@ -380,13 +392,42 @@ static func fortress_of_code(code: String) -> int:
 			return int(FORTRESS_OF_CODE[part])
 	return 0
 
-## Whether a whole gate is shut for a player of `guild_id`: `row` is its
-## fortress's (FortressNet.rows), `allied` whether the holder is in the union.
-static func gate_shut(war: bool, state: int, row: Dictionary, guild_id: int, allied: bool) -> bool:
-	if not war or state != 0:
+## Whether a gate stops a walker: a whole and shut one does everybody while the
+## war is on (round 1066, session/fortressgates.go).
+static func gate_shut(war: bool, state: int) -> bool:
+	return war and state == 0
+
+## A gate model's clips (READ c:0x531d60): shut, standing open, opening, shutting.
+const CLIP_SHUT := 0
+const CLIP_OPEN := 0x3d
+const CLIP_OPENING := 0x7a
+const CLIP_SHUTTING := 0x51
+
+func _structure_clip(model_body: Node, type: int) -> BanReader.ParsedAnimation:
+	if not model_body.has_meta(META_MODEL):
+		return null
+	return SkinnedBsrAssembler.animation_for(w._open_pk2_if_set(), _skinned_templates.get(model_body.get_meta(META_MODEL)), type)
+
+## A gate's model as it stands: its open clip in place of the first one.
+func _stand_open(skinned: Skeleton3D) -> void:
+	var clip := _structure_clip(skinned, CLIP_OPEN)
+	if clip != null:
+		Skeleton3DBuilder.apply_ban_pose(skinned, clip, 0)
+		skinned.set_meta(META_IDLE, clip)
+
+## Plays a gate's opening or shutting; false when its model has no such clip.
+func _work_gate(uid: int, open: bool) -> bool:
+	var holder = holders.get(uid)
+	if holder == null or not is_instance_valid(holder):
 		return false
-	var holder := int(row.get("guild_id", 0))
-	return holder == 0 or (guild_id != holder and not allied)
+	var body := (holder as Node).get_node_or_null("Model") as Skeleton3D
+	var clip := _structure_clip(body, CLIP_OPENING if open else CLIP_SHUTTING) if body != null else null
+	if clip == null or float(w._play_once(body, clip, true)) <= 0.0:
+		return false
+	var clicked := (holder as Node).get_node_or_null("ClickBody") as StaticBody3D
+	if clicked != null:
+		_fit_click(clicked, model_box(holder), open)
+	return true
 
 ## Round 1064: half a barricade's width by its codename's number (MEASURED, the
 ## models); it stops everybody (session/fortressitems.go has the same).
@@ -454,13 +495,9 @@ func _shut_gates(walker_y: float) -> void:
 		var rec: StructureSpawnNet.Record = records.get(uid)
 		if rec == null or rec.siege == null:
 			continue
-		var row: Dictionary = {}
-		if war:
-			row = NetClient.fortress.rows.get(fortress_of_code(String((w._npc_codes as Dictionary).get(rec.ref_id, ""))), {})
-		var data = NetClient.guild_data
 		var foot: float = (h as Node3D).global_position.y if (h as Node3D).is_inside_tree() else (h as Node3D).position.y
 		var wall := rec.kind == StructureSpawnNet.KIND_SIEGE + SiegeStructNet.BARRICADE
-		if absf(walker_y - foot) <= GATE_HEIGHT and (wall or gate_shut(war, rec.siege.state, row, data.guild_id if data.in_guild else 0, data.union.is_allied(String(row.get("guild", ""))))):
+		if absf(walker_y - foot) <= GATE_HEIGHT and (wall or gate_shut(war, rec.siege.state)):
 			(h as Node).set_meta(DoorBlock.META_SEGMENTS, (h as Node).get_meta(META_GATE_LINE))
 		elif (h as Node).has_meta(DoorBlock.META_SEGMENTS):
 			(h as Node).remove_meta(DoorBlock.META_SEGMENTS)
@@ -598,18 +635,36 @@ func _make_target(rec: StructureSpawnNet.Record, holder: Node3D) -> void:
 	holder.set_meta("monster_id", rec.uid)
 	var box := model_box(holder)
 	if box.has_volume():
-		var shape := BoxShape3D.new()
-		shape.size = box.size
-		var cs := CollisionShape3D.new()
-		cs.shape = shape
-		cs.position = box.get_center()
 		var body := StaticBody3D.new()
 		body.name = "ClickBody"
 		body.collision_layer = w.MONSTER_COLLISION_LAYER
 		body.collision_mask = 0
-		body.add_child(cs)
+		_fit_click(body, box, rec.siege.state & SiegeStructNet.STATE_OPEN != 0)
 		holder.add_child(body)
 	w.siege_target_stands(snap, holder)
+
+## How much of a gate's width each leaf of an open one is clicked by (OURS): the
+## way between them is clicked to walk through.
+const LEAF_SHARE := 0.2
+
+## The boxes a structure is clicked by: all of it, or an open gate's leaves.
+static func click_boxes(box: AABB, open: bool) -> Array[AABB]:
+	if not open:
+		return [box]
+	var leaf := Vector3(box.size.x * LEAF_SHARE, box.size.y, box.size.z)
+	return [AABB(box.position, leaf), AABB(Vector3(box.end.x - leaf.x, box.position.y, box.position.z), leaf)]
+
+func _fit_click(body: StaticBody3D, box: AABB, open: bool) -> void:
+	for c in body.get_children():
+		body.remove_child(c)
+		c.queue_free()
+	for b in click_boxes(box, open):
+		var shape := BoxShape3D.new()
+		shape.size = b.size
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.position = b.get_center()
+		body.add_child(cs)
 
 ## The guild whose a flag or a headquarters is, over it (INFERRED from the record,
 ## which names it; the look is a player's guild line).
@@ -692,6 +747,7 @@ func gate_model(code: String, row_model: String) -> String:
 	return crystal_model(code, row_model, w._open_pk2_if_set() if w != null else null)
 
 const META_IDLE := "structure_idle"
+const META_MODEL := "structure_model"
 ## Assembled skinned templates by model path (as World3D's NPC model cache).
 var _skinned_templates: Dictionary = {}
 
@@ -714,6 +770,7 @@ func _skinned_body(model: String) -> Skeleton3D:
 	if skeleton == null:
 		return null
 	BodyMirror.apply(skeleton)
+	skeleton.set_meta(META_MODEL, model)
 	skeleton.set_meta(META_IDLE, (template as SkinnedBsrAssembler.AssembledCharacter).idle_animation)
 	return skeleton
 

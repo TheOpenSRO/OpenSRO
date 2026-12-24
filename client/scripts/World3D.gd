@@ -31329,6 +31329,7 @@ func _npc_talk_net() -> NpcTalkNet:
 	_npc_talk.arena_word_read.connect(func(w: int) -> void: _wire_arena().word = w)
 	_npc_talk.tax_rate_read.connect(func(p: int) -> void: _talk_tax_rate = p)
 	_npc_talk.npc_byte_read.connect(func(v: int) -> void: _wire_flagwar().menu = v)
+	_npc_talk.structure_word_read.connect(func(v: int) -> void: FortressUi.gate_state = v)
 	# Round 869: a CITeleportGate's reply (the Dimension hole's gate).
 	_npc_talk.is_gate = func(uid: int) -> bool: return _structure_world().is_gate(uid)
 	_npc_talk.gate_selected.connect(_on_gate_selected)
@@ -32335,6 +32336,7 @@ func _npc_services(code: String, ids: Variant = null) -> Array:
 	if code == FlagwarUi.MANAGER:
 		out.append_array(FlagwarUi.services(_wire_flagwar().menu))
 	out.append_array(FortressUi.services(id_set, NetClient.fortress.own, FortressNet.fortress_of_staff(code)))
+	out.append_array(FortressUi.pulley_services(id_set, code))
 	# Round 844: the guild storage's line is red below guild level 2.
 	if NetClient.guild_data.level < GuildStorageController.MIN_LEVEL:
 		NpcTalkView.line_colours["guild_storage"] = NpcTalkView.COLOUR_MENU_LOW_LEVEL

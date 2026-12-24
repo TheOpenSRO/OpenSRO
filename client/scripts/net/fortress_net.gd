@@ -24,6 +24,9 @@ const CMD_UNREQUEST := 8
 const CMD_UPGRADE := 0x0b
 const CMD_REPAIR := 0x0c
 const CMD_UPGRADES := 0x18
+## A gate's pulley: {u16 state}, 0 shut, STATE_OPEN open.
+const CMD_OPERATE := 0x15
+const STATE_OPEN := 2
 ## The blacksmith's; the trainer's are CMD_TRAINER further ("The blacksmith").
 const CMD_FORGE_INFO := 0x0d
 const CMD_FORGE_ORDER := 0x0e
@@ -37,6 +40,7 @@ const ID_MANAGER := 0x17
 const ID_BATTLE_AIDE := 0x19
 const ID_SMITH := 0x1a
 const ID_TRAINER := 0x1b
+const ID_PULLEY := 0x1f
 ## The guild positions that order from the two (READ s:0x63276c, s:0x632b5c).
 const PRODUCER := 8
 const TRAINER_ADMIN := 0x10
@@ -349,6 +353,8 @@ func handle_reply(data: PackedByteArray) -> bool:
 				v = {"fortress": c.u32(), "id": c.u32(), "class": c.u8()}
 			CMD_REPAIR:
 				v = {"fortress": c.u32(), "id": c.u32(), "hp": c.u32()}
+			CMD_OPERATE:
+				v = {"fortress": c.u32(), "id": c.u32(), "state": c.u16()}
 			CMD_UPGRADES:
 				v = {"fortress": c.u32(), "waits": {}}
 				for _i in c.u8():

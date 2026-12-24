@@ -142,15 +142,17 @@ func (b *Battle) HeartSealed(now time.Time) int {
 			towers = true
 		}
 	}
-	if towers && (b.unsealed.IsZero() || now.Sub(b.unsealed) < SealTime) {
+	if towers && now.Sub(b.unsealed) < SealTime {
 		return ErrSealOpening
 	}
 	return 0
 }
 
-// Unseal starts the seal's time when the last guard tower has just fallen.
-func (b *Battle) Unseal(now time.Time) bool {
-	if !b.unsealed.IsZero() || b.HeartSealed(now) != ErrSealOpening {
+// Unseal starts the seal's time when fallen, just broken, was the last guard
+// tower. A war that starts without one standing has no such time (READ
+// s:0x600cbf, s:0x600ffb: it is 0 then).
+func (b *Battle) Unseal(fallen *Struct, now time.Time) bool {
+	if fallen.Kind != GuardTower || !b.unsealed.IsZero() || b.HeartSealed(now) != 0 {
 		return false
 	}
 	b.unsealed = now

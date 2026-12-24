@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1066 — The fortress's gates open
+
+- An officer of the holding guild opens and shuts a fortress's gate at its pulley. A shut gate now stops the holder's own people too (`docs/protocol/siege.md`, "Gates").
+- Fixed on the way: a war that started with all guard towers still broken from the last one had a heart nobody could ever hit. A broken structure and a capture are saved at once, not only at the war's end.
+- Fixed on the way: the gates of the Hotan and Bandit fortresses and the Bandit heart were not drawn, as their rows name files that are not in the archive. The Bandit gates' files are the map's (MEASURED); the other two are chosen by their names (OURS).
+- MEASURED in the game: the master stopped at the shut gate, opening it, walking out through it and shutting it; the pulley without a line for the guild that had lost the fortress; the heart taken in a war without towers.
+- OPEN: none of Hotan's gates is on the original's map, so whether it draws them is not known.
+
 ## Round 1065 — Guards in peace, guild positions, siege weapons
 
 - The holding guild posts guards in peace, which stay until they are killed or the fortress changes hands. The guild's master gives members positions for the war. Hammers and axes against structures can be worn by those positions (`docs/protocol/siege.md`).

@@ -222,7 +222,9 @@ outside the war, to a guild without a sign-up, and to the holder's side.
 
 **The seal.** While a guard tower stands the heart refuses every blow with
 `0x3040`, and for 180 seconds after the last one fell with `0x3046` (READ
-`s:0x600ec0`, `s:0x601081`). A capture puts the towers and the seal back.
+`s:0x600ec0`, `s:0x601081`). A capture puts the towers and the seal back. A war that
+starts with every tower still broken from the last one has no seal (READ
+`s:0x600cbf`, `s:0x600ffb`).
 
 **The heart** counts the damage of every guild. When it breaks, the guild that
 did the most takes the fortress, at once and until the next capture (READ
@@ -260,9 +262,26 @@ reverse one `0x18f2` (READ `s:0x4a0380`, `s:0x4a00c0`); and for a guild that has
 part in it, inviting `0x4c71`, leaving `0x4c72`, expelling `0x4c73`, and its union's
 asking, leaving and expelling, `0x4c75` to `0x4c77`.
 
-**Gates.** OURS: a closed gate stops whoever is not of the holder's side while
-the war is on. The original opens and shuts them by their pulleys, not built
-yet.
+**Gates** (round 1066). A gate stands shut (state 0), open (2) or broken (1). A shut
+one stops everybody while the war is on, the holder's side too (INFERRED: nothing
+about a gate looks at a guild). OURS: outside a war none does, as the ground is
+part of the open world.
+
+Each gate has a pulley, an NPC with interaction 0x1f; its row names the gate's event
+zone (READ `s:0x4cc460`). `0xb045` carries the gate's state for it (READ
+`s:0x4c95c0`). The talk window has a line for the holder's guild only, open or
+shut, red for a member who may not: the commander, the deputy and the
+administrator may (READ `c:0x6ff50f`, `c:0x700086`), and the master.
+
+`0x705e` command 0x15 {u32 fortress, u16 state} (READ `s:0x634c90`) is answered `0xb05e`
+{0x15, 1, u32 fortress, u32 structure, u16 state}, and everybody gets `0x385f` kind
+0x0b. Refusals: `0x2827` and `0x2828` a pulley without a gate, asked to open and to
+shut, `0x2829` another fortress's, `0x283c` a broken gate. OURS: the client says
+"It is not allowed to operate" for all of them; it has no text by code.
+
+The gate's model has a clip for each: 0 shut, 0x3d open, 0x7a opening, 0x51 shutting
+(READ `c:0x531d60`). OURS: an open gate is clicked by its leaves only, so that a click
+between them walks through.
 
 OPEN: the limits on how many may enter, the headquarters, the seconds the client
 counts down to the revive, the list of structures (kind 0x0f) and the war's map, the
