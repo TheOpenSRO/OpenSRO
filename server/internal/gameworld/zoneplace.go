@@ -71,8 +71,8 @@ func (r *Ref) NamedPlace(name string) (StartPos, bool) {
 	return p, ok
 }
 
-// buildZonePlaces fills ref.ZonePlaces: each OBJECT event zone's named
-// position, matched by name without case (the loader lower-cases the names).
+// buildZonePlaces fills ref.ZonePlaces: the named position of each OBJECT
+// event zone and of each fortress's structure (round 1058), matched by name without case (the loader lower-cases the names).
 func buildZonePlaces(ref *Ref, t *reftable.Table) {
 	ref.ZonePlaces = map[string]ZonePlace{}
 	ref.named = map[string]StartPos{}
@@ -86,7 +86,7 @@ func buildZonePlaces(ref *Ref, t *reftable.Table) {
 		ref.named[n] = StartPos{Region: uint16(t.Int(r, "Region")), X: t.Float(r, "X"), Y: t.Float(r, "Y"), Z: t.Float(r, "Z")}
 	}
 	for name, z := range ref.EventZones {
-		if !strings.EqualFold(z.Event, ZoneEventObject) {
+		if !strings.EqualFold(z.Event, ZoneEventObject) && !z.ofFortress() {
 			continue
 		}
 		r, ok := byName[strings.ToLower(name)]
