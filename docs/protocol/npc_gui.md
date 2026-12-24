@@ -408,7 +408,7 @@ From `rb5gAPe.jpeg`, `hud_panels.gd` and `npc_service_reader.gd`:
 
 ## 7. OPEN
 
-1. Which message carries a fortress NPC's tax data (talk window `+0x800` fortress id, `+0x804` rate). The sell box takes the same rate off its price (0x63bd60, round 726 review): OpenSRO uses 0 until it arrives (`HudPanels.shop_tax_rate`).
+1. Which message carries a fortress NPC's tax data (talk window `+0x800` fortress id, `+0x804` rate). The sell box takes the same rate off its price (0x63bd60, round 726 review): Answered by round 1055: the NPC select answer carries both (siege.md, "The fortresses in peace").
 2. Which kinds the other six NPC-window closes in the click handler belong to (jump table of
    `FUN_007020c0`).
 3. What `0x7046 {e,2}` ("Talk to this person") shows. Round 727's review read the path: `RaiseEvent(1)`
@@ -599,7 +599,7 @@ with care over `hud_panels.gd`.
 - **Item moves:** shop buy, sell and buy-back and storage deposit and withdraw move on the retail
   item-move request (`FUN_007950b0`).
 - **Gold:** gold moves on `FUN_00825f50`.
-- **The tax line's data,** once OPEN 1 is read.
+- **The tax line's data:** built in round 1055 (siege.md).
 - **Retire** OpenSRO's `0x0052`-`0x005d` NPC opcodes.
 - **Server data:** which NPC offers which ids (OPEN 7).
 - **Acceptance:** golden bytes both ways, and a live buy/sell/deposit through the real windows with

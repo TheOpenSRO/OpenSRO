@@ -11,6 +11,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/testnpc"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
@@ -174,6 +175,7 @@ func selectIDsFor(ctx context.Context, npc *npcspawn.NPC, level int, characterID
 			sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 		}
 	}
+	ids = fortressMenu(ctx, npc.Code, ids, characterID)
 	if npcspawn.WithdrawSkill(npc.Code, level) {
 		has := false
 		for _, b := range ids {
@@ -237,7 +239,8 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 	// An NPC of OpenSRO's own (round 783): its store lines and tabs first,
 	// so the talk window the reply opens has them (OpNpcShopDef, OURS).
 	sendNPCShopDef(sess, entity)
-	sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeSelectNPC(npctalk.SelectNPC{Entity: entity, IDs: ids, NPCByte: ctfMenu(pl.npc.Code, e.CharacterID), ArenaWord: arenaMenuWord(e.CharacterID)}))
+	taxed, rate := fortressRate(context.Background(), siege.IDByCode(pl.npc.Fortress), e.CharacterID)
+	sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeSelectNPC(npctalk.SelectNPC{Entity: entity, IDs: ids, Taxed: taxed, TaxRate: rate, NPCByte: ctfMenu(pl.npc.Code, e.CharacterID), ArenaWord: arenaMenuWord(e.CharacterID)}))
 	// Round 1039: an instance's triggers hear the click (SELECT_NPC).
 	if in := instanceOf(hub); in != nil && !in.Open() {
 		in.Fire(trigger.Event{Kind: trigger.EventSelectNPC, User: e.CharacterID, UserLevel: e.Level, NPC: pl.npc.Code})

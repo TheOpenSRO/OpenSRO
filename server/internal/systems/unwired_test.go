@@ -56,7 +56,7 @@ var parked = map[string]string{
 	// "academy" left this map in round 865: session/academy.go imports it
 	// (the academy, with its store); "persistence" with it (the academy's
 	// schema, persistence.AcademySchema).
-	"siege": "recovered fortress-war rules; its own doc says OpenSRO 'is not about to grow one'",
+	// "siege" left it in round 1055: session/fortress.go.
 
 	// "ai" left this map in round 537: session/monsterai.go imports it and
 	// drives the state machine behind cmd/server's -monster-ai (off by

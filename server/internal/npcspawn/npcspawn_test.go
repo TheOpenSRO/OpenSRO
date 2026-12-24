@@ -317,12 +317,13 @@ func TestInteractions(t *testing.T) {
 }
 
 func TestTableRoundTrip(t *testing.T) {
-	csv := strings.Join(CSVColumns, ",") + "\n2001,NPC_CH_SMITH,1,2,2,0,1\n2002,STRUCTURE_X,1,2,2,1,0\n"
+	csv := strings.Join(CSVColumns, ",") + "\n2001,NPC_CH_SMITH,1,2,2,0,1,FORTRESS_JANGAN\n2002,STRUCTURE_X,1,2,2,1,0,\n"
 	tab, err := Read(strings.NewReader(csv))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tab[2001].Code != "NPC_CH_SMITH" || !tab[2001].Shop || tab[2002].TypeID4 != 1 || tab[2002].Shop {
+	if tab[2001].Code != "NPC_CH_SMITH" || !tab[2001].Shop || tab[2002].TypeID4 != 1 || tab[2002].Shop ||
+		tab[2001].Fortress != "FORTRESS_JANGAN" || tab[2002].Fortress != "" {
 		t.Fatalf("%+v", tab)
 	}
 	if _, err := Read(strings.NewReader("ID,Code\n")); err == nil {

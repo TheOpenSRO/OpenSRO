@@ -7560,6 +7560,31 @@ all ok. Client scripts untouched, `check` ALL LOAD (1,286 scripts).
 squad places) is not built; what 0x7022 shows the clients (OURS, round 851: a
 0xB023 at the owner).
 
+## One-thousand-and-fifty-fifth round — The fortresses in peace
+
+The first of four parts of Fortress War (docs/protocol/siege.md, "The
+fortresses in peace"): owners, tax, staff and the manager. Sign-up, the battle
+and the rewards follow, so no guild can own a fortress yet.
+
+- Built, server: the fortresses' lasting state (`siege_fortress`), the
+  manager's commands, the tax on purchases, sales, specialty goods, ferries and
+  town gates, hiring, and the staff's menus. `npcs.csv` has a new column,
+  Fortress; an older file still loads, and then only the town gates are taxed.
+- Built, client: `FortressNet`, `FortressUi`, `FortressTaxWindow` and
+  `FortressNoticeWindow`; prices with their tax in the store's boxes.
+- The user: every city showed Jangan's tax. The client took the fortress from
+  the NPC's code, and any `_CH_` was Jangan's, so event NPCs showed it in every
+  city, and guards and stable keepers showed a tax they do not charge. Now the
+  fortress comes from the reference rows' list: Hotan's dealers show Hotan's,
+  the Jangan ferries and the second specialty dealer the Bandit Fortress's. The
+  cities whose fortress is not in service show none.
+- Found in the running game, not by the tests: the tax window's check boxes and
+  slider track were not drawn, and a question's lines ran together.
+- OURS: kind 0x80 of `0x385f`, a player's own rates, because this client places
+  the town gates itself.
+- OPEN: how the original asks how much tax to collect; the battle aide's,
+  smith's and trainer's own windows.
+
 ## One-thousand-and-fifty-fourth round — A spirit skill's cooldown on its strip
 
 The user: on some used skills the skill bar icon showed no countdown while

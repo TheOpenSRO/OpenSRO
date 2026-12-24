@@ -1,0 +1,193 @@
+package siege
+
+import "encoding/binary"
+
+// OpCommand is the fortress NPCs' request {u32 npc, u8 command, ...}; its
+// answer is ResponseOpcode {u8 command, u8 1, ...} or {u8 command, u8 2,
+// u16 code} (READ s:0x519e60, c:0x878b40).
+const OpCommand uint16 = 0x705e
+
+// OpInfo carries the fortresses' news, its first byte the kind (READ
+// c:0x895bb0).
+const OpInfo uint16 = 0x385f
+
+// OpInfo's kinds this server sends.
+const (
+	InfoList     byte = 0
+	InfoTaxRatio byte = 7
+	// InfoNPCHired is {u32 fortress, u8 hired}, for the holder's guild.
+	InfoNPCHired byte = 0x12
+	InfoNotice   byte = 0x1a
+	// InfoRates is OURS: the rates the reader pays, for the gates the client
+	// places itself.
+	InfoRates byte = 0x80
+)
+
+// The commands of the fortress manager, interaction 0x17.
+const (
+	CmdTaxInfo     byte = 0
+	CmdSetTaxRatio byte = 1
+	CmdTaxCollect  byte = 2
+	CmdNPCInfo     byte = 3
+	CmdHireNPC     byte = 4
+	CmdNoticeRead  byte = 0x19
+	CmdNoticeWrite byte = 0x1a
+)
+
+// The hired NPCs' bits (READ s:0x4c93d0).
+const (
+	HireBattleAide uint8 = 1
+	HireSmith      uint8 = 2
+	HireTrainer    uint8 = 4
+	hireAll              = HireBattleAide | HireSmith | HireTrainer
+)
+
+// CanHire reports whether npc names NPCs there are. OURS: the original takes
+// the gold for any bit.
+func CanHire(npc uint8) bool { return npc != 0 && npc&^hireAll == 0 }
+
+// MenuRole is what a fortress NPC's interactions ids need: the manager's want
+// the fortress's holder, the others' the holder that hired them (hired, 0 for
+// the manager's). ok is false for any other NPC (READ s:0x4c93d0).
+func MenuRole(ids []byte) (hired uint8, ok bool) {
+	for _, r := range []struct{ id, hired byte }{{ManagerInteraction, 0}, {0x19, HireBattleAide}, {0x1a, HireSmith}, {0x1b, HireTrainer}} {
+		for _, id := range ids {
+			if id == r.id {
+				return r.hired, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// ManagerInteraction is the fortress manager's interaction id.
+const ManagerInteraction byte = 0x17
+
+// Hiring an NPC costs its guild's master gold and the guild GP (READ
+// s:0x632100, s:0x61e330).
+const (
+	HireGold int64 = 30000
+	HireGP   int64 = 3000
+)
+
+// Refusals the manager's commands answer beside fortress.go's.
+const (
+	ErrFailed         = 0x0002
+	ErrNotFound       = 0x0003
+	ErrUnknownCommand = 0x0005
+	ErrNotOwner       = 0x2806
+	ErrAlreadyHired   = 0x2809
+	ErrNotEnoughGP    = 0x280e
+	ErrWarRunning     = 0x2818
+	ErrNoticeTooLong  = 0x283f
+)
+
+// The period byte's bits (READ s:0x62ebe0).
+const (
+	PeriodWar     byte = 1
+	PeriodRequest byte = 2
+	PeriodTax     byte = 4
+)
+
+// Row is a fortress as the client shows it, with its holder's guild.
+type Row struct {
+	Fortress  int64
+	Guild     string
+	GuildID   int64
+	Master    string
+	Notice    string
+	CrestRev  uint32
+	UnionID   int64
+	UnionCrst uint32
+}
+
+func appendString(b []byte, s string) []byte {
+	b = binary.LittleEndian.AppendUint16(b, uint16(len(s)))
+	return append(b, s...)
+}
+
+// EncodeList is OpInfo kind 0, sent on entering the world: the fortresses, the
+// running periods and the reader's own fortress, 0 for none (READ s:0x62ebe0,
+// s:0x61d540). The two bytes after each row say that fortress's world is full,
+// a u32 following when it is; no war world is open yet, so both are 0.
+func EncodeList(rows []Row, periods byte, own int64) []byte {
+	b := []byte{InfoList, byte(len(rows))}
+	for _, r := range rows {
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.Fortress))
+		b = appendString(b, r.Guild)
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.GuildID))
+		b = appendString(b, r.Master)
+		b = appendString(b, r.Notice)
+		b = binary.LittleEndian.AppendUint32(b, r.CrestRev)
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.UnionID))
+		b = binary.LittleEndian.AppendUint32(b, r.UnionCrst)
+		b = append(b, 0, 0)
+	}
+	b = append(b, periods)
+	return binary.LittleEndian.AppendUint32(b, uint32(own))
+}
+
+// EncodeTaxRatio is OpInfo kind 7, to everybody (READ s:0x61e970).
+func EncodeTaxRatio(id int64, ratio int16) []byte {
+	b := binary.LittleEndian.AppendUint32([]byte{InfoTaxRatio}, uint32(id))
+	return binary.LittleEndian.AppendUint16(b, uint16(ratio))
+}
+
+// EncodeNoticeChange is OpInfo kind 0x1a, to everybody: {u32 fortress, u32
+// guild, str} (READ s:0x6232c0 case 5; the second word INFERRED the guild).
+func EncodeNoticeChange(id, guildID int64, notice string) []byte {
+	b := binary.LittleEndian.AppendUint32([]byte{InfoNotice}, uint32(id))
+	b = binary.LittleEndian.AppendUint32(b, uint32(guildID))
+	return appendString(b, notice)
+}
+
+// EncodeTaxInfo is the answer to CmdTaxInfo (READ s:0x61da40).
+func EncodeTaxInfo(f Fortress) []byte {
+	b := binary.LittleEndian.AppendUint32([]byte{CmdTaxInfo, 1}, uint32(f.ID))
+	b = binary.LittleEndian.AppendUint16(b, uint16(f.TaxRatio))
+	return binary.LittleEndian.AppendUint64(b, uint64(f.Tax))
+}
+
+// EncodeNotice is the answer to CmdNoticeRead (READ s:0x62f940).
+func EncodeNotice(f Fortress) []byte {
+	b := binary.LittleEndian.AppendUint32([]byte{CmdNoticeRead, 1}, uint32(f.ID))
+	return appendString(b, f.Notice)
+}
+
+// EncodeRefusal is a command refused.
+func EncodeRefusal(cmd byte, code uint16) []byte {
+	return binary.LittleEndian.AppendUint16([]byte{cmd, 2}, code)
+}
+
+// Levy is the tax on price at ratio percent; a negative ratio is a discount.
+func Levy(price int64, ratio int16) int64 { return price * int64(ratio) / 100 }
+
+// RatioFor is the ratio a payer meets at f: the holder's guild and its union
+// pay none, but keep a discount (READ s:0x4862a0).
+func RatioFor(f Fortress, ownGuildOrUnion bool) int16 {
+	if f.TaxRatio > 0 && ownGuildOrUnion {
+		return 0
+	}
+	return f.TaxRatio
+}
+
+// EncodeNPCHired is OpInfo kind 0x12 (READ s:0x620090).
+func EncodeNPCHired(f Fortress) []byte {
+	return append(binary.LittleEndian.AppendUint32([]byte{InfoNPCHired}, uint32(f.ID)), f.NPCHired)
+}
+
+// Rate is one fortress's rate for a payer.
+type Rate struct {
+	Fortress int64
+	Percent  int16
+}
+
+// EncodeRates is OpInfo kind InfoRates: {u8 n, n x {u32 fortress, s16}}.
+func EncodeRates(rates []Rate) []byte {
+	b := []byte{InfoRates, byte(len(rates))}
+	for _, r := range rates {
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.Fortress))
+		b = binary.LittleEndian.AppendUint16(b, uint16(r.Percent))
+	}
+	return b
+}

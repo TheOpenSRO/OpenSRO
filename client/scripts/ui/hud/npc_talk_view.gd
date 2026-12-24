@@ -268,24 +268,3 @@ static func scroll_to(window: HudWindow, pos: int) -> void:
 	var scroll := window.find_child(SCROLL_NAME, true, false) as HudChat.ChatScroll
 	if scroll != null:
 		scroll.set_range(maxi(0, c.y - c.x), top)
-
-## OURS (round 725, until the server sends a fortress NPC's tax data, lane C):
-## the fortress whose tax line an NPC or gate shows, by its codename, as
-## siegefortress.txt names the two town fortresses (FORTRESS_JANGAN /
-## SN_FORTRESS_JANGAN, FORTRESS_HOTAN / SN_FORTRESS_HOTAN -- READ from the
-## archive's table): a Chinese codename (`_CH_`) shows Jangan's, a Khotan one
-## (`_KT_`) Hotan's, at 0 %. READ is only that the line exists and when: the
-## builder adds it when the NPC object's +0x18c is set and the talk window's
-## +0x800 (the fortress id the server fills) is non-zero, with the rate the s16
-## at +0x804 (docs/protocol/npc_gui.md §1, OPEN 1). Which NPCs the server marks
-## is not read; this mapping is ours, and wider than the original's can be: it
-## gives the line to every `_CH_`/`_KT_` code (keepers, guild and job NPCs
-## too), where the original needs the NPC's own +0x18c. When lane C reads
-## +0x18c, restrict the line to it (round 725's review, F7).
-static func fortress_strid_for(code: String) -> String:
-	var up := code.to_upper()
-	if up.contains("_CH_"):
-		return "SN_FORTRESS_JANGAN"
-	if up.contains("_KT_"):
-		return "SN_FORTRESS_HOTAN"
-	return ""

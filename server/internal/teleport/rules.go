@@ -66,9 +66,7 @@ const (
 // the level waiver; the two own-design waivers come after, so a character the
 // engine already lets through free is reported as the engine's case.
 //
-// What is NOT modelled: the fortress tax the engine adds when the gate's vslot
-// 276 says so (Fortress_TaxRatioAsFloat 0x486390, round 321) -- OpenSRO has no
-// fortresses, so no gate is taxed. Disclosed.
+// The fortress tax is the caller's (session/fortress.go, round 1055).
 func QuoteFee(link Link, level int, isGM, freeFlag bool) (fee int64, waiver Waiver) {
 	switch {
 	case link.Fee == 0:

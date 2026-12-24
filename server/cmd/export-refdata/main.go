@@ -2952,7 +2952,7 @@ func exportNpcs(out string, paths []string) error {
 			withShop++
 		}
 		if err := w.Write([]string{strconv.FormatInt(id, 10), r.Code, strconv.Itoa(tid[0]), strconv.Itoa(tid[1]),
-			strconv.Itoa(tid[2]), strconv.Itoa(tid[3]), shop}); err != nil {
+			strconv.Itoa(tid[2]), strconv.Itoa(tid[3]), shop, r.Fortress}); err != nil {
 			return err
 		}
 	}

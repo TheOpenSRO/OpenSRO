@@ -2949,7 +2949,7 @@ func confirm_sell_goods(item_id: int, qty: int, unit_price: int, on_ok: Callable
 		return
 	_open_store_box("store", "SellConfirm", StoreMessageBox.Kind.SELL, {
 		"icon": _item_icon(item_id), "name": item.display_name(_object_names),
-		"count": maxi(1, qty), "max": maxi(1, qty), "unit_price": unit_price, "tax_rate": 0.0,
+		"count": maxi(1, qty), "max": maxi(1, qty), "unit_price": unit_price, "tax_percent": shop_tax_percent,
 	}, on_ok)
 
 ## The item row of id (round 801), null when the table has none.
@@ -3505,6 +3505,7 @@ func _confirm_buy(item_id: int) -> void:
 	_open_store_box("store", "BuyConfirm", StoreMessageBox.Kind.BUY, {
 		"icon": _item_icon(item_id), "name": item.display_name(_object_names),
 		"count": 1, "max": maxi(1, item.max_stack), "unit_price": _shop_prices.get(item_id, -1),
+		"tax_percent": shop_tax_percent,
 		"gp_unit_price": guild_gp_price(item_id),
 		"honor_unit_price": honor_price(item_id),
 		"coin_unit_price": coin_price(item_id),
@@ -3657,7 +3658,7 @@ func _confirm_sell(slot: int, item_id: int, slot_qty: int) -> void:
 	_open_store_box("store", "SellConfirm", StoreMessageBox.Kind.SELL, {
 		"icon": _item_icon(item_id), "name": item.display_name(_object_names),
 		"count": held, "max": held, "unit_price": item.sell_price,
-		"tax_rate": shop_tax_rate,
+		"tax_percent": shop_tax_percent,
 	}, func(q: int) -> void:
 		if _bag_slot_still_holds(slot, item_id, q, "sell"):
 			_do_sell(slot, q))
@@ -3722,9 +3723,9 @@ func _ui_line(key: String, fallback: String) -> String:
 ## review).
 const CANT_QUICKSELL_CASHITEM := "UIIT_MSG_STRGERR_CANT_QUICKSELL_CASHITEM"
 
-## The store's tax rate for the sell box (the tax line's short / 100.0, 0x6b0871
-## -- READ); 0 until lane C brings the store's tax data (OPEN, npc_gui.md OPEN 1).
-var shop_tax_rate := 0.0
+## What the open store's fortress adds to a price, in percent (round 1055; the
+## tax line's short, 0x6b0871 -- READ).
+var shop_tax_percent := 0
 
 ## Whether Ctrl+click may not quick-sell `item`: 0x5dd660 on its type word --
 ## not bionic, TypeID1 3 (an item), the CashItem bit (itemdata columns 7, 8

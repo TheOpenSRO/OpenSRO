@@ -616,6 +616,8 @@ var quest := QuestState.new()
 ## Round 821: the player's guild as the original keeps it (the guild block,
 ## GuildData), which the guild window draws.
 var guild_data := GuildData.new()
+## Round 1055: the fortresses (0x385f).
+var fortress := FortressNet.new()
 ## Round 822: the membership replies and the invitation (GuildOpsState).
 var guild_ops := GuildOpsState.new()
 ## Round 844 lane G part 2: the vote, the GP history, the recall.
@@ -670,6 +672,8 @@ var bot_builtin: Node = null
 var view_frame := ""
 
 func _ready() -> void:
+	register_handler(FortressNet.OP_INFO, fortress.handle_info)
+	register_handler(FortressNet.OP_REPLY, fortress.handle_reply)
 	BotBridge.apply(self)
 	BotBuiltin.apply(self)
 

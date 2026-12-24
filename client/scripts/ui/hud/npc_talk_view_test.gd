@@ -133,10 +133,6 @@ func _colour_checks() -> void:
 	var hovered := NpcTalkView.coloured(lines, "a")
 	_check(hovered.contains("[url=a][color=#ff8a00]1. A") and hovered.contains("[url=end][color=#efdaa4]"),
 		"the hovered line in 0xffff8a00, the others beige")
-	_check(NpcTalkView.fortress_strid_for("NPC_CH_POTION") == "SN_FORTRESS_JANGAN"
-		and NpcTalkView.fortress_strid_for("STORE_CH_GATE") == "SN_FORTRESS_JANGAN"
-		and NpcTalkView.fortress_strid_for("NPC_KT_SMITH") == "SN_FORTRESS_HOTAN"
-		and NpcTalkView.fortress_strid_for("NPC_WC_POTION") == "", "the tax line's fortress (OURS mapping)")
 
 # --- fixtures for the live windows ---------------------------------------------------
 

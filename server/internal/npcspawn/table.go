@@ -17,7 +17,7 @@ import (
 // class picker IGIDObject::FUN_009c1fa0 sends every (1,2,2,*) word through
 // FUN_0069a3f0 to class link 0xef1ac4, the class CICNPC's reader tests for) --
 // and whether refshopgroup.txt (column 4, RefNPCCodeName) names it.
-var CSVColumns = []string{"ID", "CodeName", "TypeID1", "TypeID2", "TypeID3", "TypeID4", "Shop"}
+var CSVColumns = []string{"ID", "CodeName", "TypeID1", "TypeID2", "TypeID3", "TypeID4", "Shop", "Fortress"}
 
 // TableRow is one NPC reference row.
 type TableRow struct {
@@ -25,6 +25,22 @@ type TableRow struct {
 	Code    string
 	TypeID4 int
 	Shop    bool
+	// Fortress is the FORTRESS_* code whose tax its trade pays, "" for none.
+	Fortress string
+}
+
+// FortressCol is characterdata's column with that code, the same place
+// teleportbuilding.txt has it; every other row has "xxx" or a file there.
+const FortressCol = 55
+
+func fortressOf(cols []string) string {
+	if len(cols) <= FortressCol {
+		return ""
+	}
+	if c := strings.TrimSpace(cols[FortressCol]); strings.HasPrefix(c, "FORTRESS_") {
+		return c
+	}
+	return ""
 }
 
 // Table is the NPC reference rows by id.
@@ -51,7 +67,7 @@ func ExportRow(cols []string) (TableRow, [4]int, bool) {
 	if tid[0] != 1 || tid[1] != 2 || tid[2] != 2 {
 		return TableRow{}, tid, false
 	}
-	return TableRow{ID: id, Code: strings.TrimSpace(cols[species.ColCodeName]), TypeID4: tid[3]}, tid, true
+	return TableRow{ID: id, Code: strings.TrimSpace(cols[species.ColCodeName]), TypeID4: tid[3], Fortress: fortressOf(cols)}, tid, true
 }
 
 // ShopNPCCol is refshopgroup.txt's RefNPCCodeName column (the client reads
@@ -65,7 +81,9 @@ func Read(r io.Reader) (Table, error) {
 	if err != nil {
 		return nil, fmt.Errorf("npcspawn: reading the header: %w", err)
 	}
-	if strings.Join(head, ",") != strings.Join(CSVColumns, ",") {
+	// A file exported before round 1055 has no Fortress column: nobody pays.
+	old := strings.Join(head, ",") == strings.Join(CSVColumns[:7], ",")
+	if !old && strings.Join(head, ",") != strings.Join(CSVColumns, ",") {
 		return nil, fmt.Errorf("npcspawn: header %q, want %q", strings.Join(head, ","), strings.Join(CSVColumns, ","))
 	}
 	t := Table{}
@@ -85,7 +103,11 @@ func Read(r io.Reader) (Table, error) {
 		if err != nil {
 			return nil, fmt.Errorf("npcspawn: line %d: TypeID4 %q", line, rec[5])
 		}
-		t[id] = TableRow{ID: id, Code: rec[1], TypeID4: t4, Shop: rec[6] == "1"}
+		r := TableRow{ID: id, Code: rec[1], TypeID4: t4, Shop: rec[6] == "1"}
+		if !old {
+			r.Fortress = rec[7]
+		}
+		t[id] = r
 	}
 }
 

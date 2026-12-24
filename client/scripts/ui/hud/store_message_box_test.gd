@@ -118,9 +118,12 @@ func _check_store_confirm() -> void:
 	var sell1 := _box(StoreMessageBox.Kind.SELL, {"name": "Blade", "count": 1, "max": 1, "unit_price": 10, "stackable": false})
 	_check(_visible(sell1, "GDR_MBS_CONFIRM_EDIT_COUNT"), "sell: the group stays for an item that does not stack (the sell fill has no 0x63bc80(3))")
 	sell1.queue_free()
-	var taxed := _box(StoreMessageBox.Kind.SELL, {"name": "x", "count": 15, "max": 15, "unit_price": 148, "tax_rate": 0.1})
+	var taxed := _box(StoreMessageBox.Kind.SELL, {"name": "x", "count": 15, "max": 15, "unit_price": 148, "tax_percent": 10})
 	_check(taxed.price_text() == "1998", "sell: P - ftol(P x rate): 2220 - 222 = 1998 (got %s)" % taxed.price_text())
 	taxed.queue_free()
+	var bought := _box(StoreMessageBox.Kind.BUY, {"name": "x", "count": 15, "max": 15, "unit_price": 148, "tax_percent": 10})
+	_check(bought.price_text() == "2442", "buy: P + the tax: 2220 + 222 = 2442 (got %s)" % bought.price_text())
+	bought.queue_free()
 
 	var wd := _box(StoreMessageBox.Kind.WITHDRAW, {"name": "Premium Silver Time (4 weeks)", "count": 3, "max": 3, "fixed_price": 0})
 	_check(_text_of(wd, "GDR_MBS_CONFIRM_BTN_SELL") == "Take", "withdraw: OK reads Take (UIIT_STT_WITHDRAW)")

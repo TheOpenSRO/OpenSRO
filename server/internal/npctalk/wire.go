@@ -121,6 +121,10 @@ type SelectNPC struct {
 	// ArenaWord is the u16 sent when IDs holds 0x21 (FUN_00669dd0's value;
 	// OURS 0 -- OpenSRO has no arena).
 	ArenaWord uint16
+	// Taxed sends TaxRate, what the NPC's fortress adds to its prices for this
+	// player, in percent (round 1055; s:0x52b625..0x52b656).
+	Taxed   bool
+	TaxRate int16
 }
 
 // EncodeSelectNPC writes 0xB045 for an NPC:
@@ -134,6 +138,7 @@ type SelectNPC struct {
 //	u16 if 0x1f in the set   0x4a97ed
 //	u8  (an NPC)             0x4a982e
 //	u16 if 0x21 in the set   0x4a9852.. (NPC_BATTLE_ARENA_MANAGER)
+//	s16 at a taxed NPC       0x52b651; c:0x88b728
 //
 // The client reads it in that order (FUN_0088b200 0x88b400..0x88b6dc).
 func EncodeSelectNPC(s SelectNPC) []byte {
@@ -151,6 +156,9 @@ func EncodeSelectNPC(s SelectNPC) []byte {
 	out = append(out, s.NPCByte)
 	if has(s.IDs, IDArenaManager) {
 		out = binary.LittleEndian.AppendUint16(out, s.ArenaWord)
+	}
+	if s.Taxed {
+		out = binary.LittleEndian.AppendUint16(out, uint16(s.TaxRate))
 	}
 	return out
 }
@@ -198,6 +206,10 @@ func DecodeSelectNPC(b []byte) (SelectNPC, error) {
 			return s, ErrShort
 		}
 		s.ArenaWord = binary.LittleEndian.Uint16(b)
+		b = b[2:]
+	}
+	if len(b) >= 2 {
+		s.Taxed, s.TaxRate = true, int16(binary.LittleEndian.Uint16(b))
 	}
 	return s, nil
 }

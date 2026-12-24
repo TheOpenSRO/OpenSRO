@@ -297,9 +297,12 @@ func handleItemMove(ctx context.Context, sess *gateway.Session, data []byte, d I
 				return fail(tradeErrDealerNoTreat)
 			}
 		}
-		_, book, err := d.Shop.SellBooked(ctx, cid, req.Src, req.Count)
+		// Round 1055: the store's fortress keeps its tax back (READ s:0x4c8d10).
+		tax, payTax := taxedTrade(ctx, sess, req.NPC)
+		_, book, err := d.Shop.SellTaxed(ctx, cid, req.Src, req.Count, tax)
 		switch {
 		case err == nil:
+			payTax()
 			return sess.Send(&proto.Packet{Opcode: OpItemMoveResult, Data: EncodeSellResult(req.Src, req.Count, req.NPC, book)})
 		case errors.Is(err, shop.ErrSlotEmpty):
 			return fail(ItemErrEmptySource) // OURS: the empty-source code of the bag move

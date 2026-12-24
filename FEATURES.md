@@ -19,7 +19,7 @@ Client **v0.1.806** and changes on `dev`, updated 2026-12-24.
 | [Social](#social) | 22 | 1 |  |  | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 5 | 2 |  | 2 | 9 |
+| [Events / special](#events--special) | 5 | 2 | 1 | 1 | 9 |
 | [UI / HUD](#ui--hud) | 19 | 3 |  | 1 | 23 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
@@ -28,11 +28,11 @@ Client **v0.1.806** and changes on `dev`, updated 2026-12-24.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 239 | 19 | 1 | 7 | 266 |
+| **All** | 239 | 19 | 2 | 6 | 266 |
 
 ## Biggest gaps
 
-- Fortress War is unavailable.
+- Fortress War is being built. Guilds cannot fight for a fortress yet.
 - Forgotten World supports instances. The Job Temple, Pharaoh's Tomb and the Jupiter Temple are open.
 - The Game tab in Options is visible but its controls are inactive.
 
@@ -289,7 +289,7 @@ Explore Forgotten World and check which events are still missing. The Survival A
 
 | Feature | Status | Notes |
 |---|---|---|
-| Fortress war | ❌ Not yet | Fortress battles are unavailable. |
+| Fortress war | 🔧 In progress 🆕 | The fortress managers are ready: tax, collecting it, hiring staff and the guild notice. Shops, ferries and town gates charge the tax. Guilds cannot sign up or fight for a fortress yet. |
 | Capture the flag | ✅ Supported | Sign up with Event So-Ok from level 20, at 8:00, 20:00 and 22:00 server time. Win the key, open your door and plant the flag on your own pole. |
 | Battle arena | ✅ Supported | Sign up with the Arena Manager from level 20, alone, as a party, a guild or in a job suit. Fight for points or flags and trade the coins in Hotan. |
 | Jupiter temple | 🟡 Partial | Enter at level 110 through the gate in Eastern Europe, three times a day for each version, without a job suit. Choose the Hall of Worship or the Zealots Hideout, alone or in a party. Its quests and one shop are missing. |

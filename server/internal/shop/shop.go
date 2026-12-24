@@ -137,11 +137,27 @@ type Service struct {
 // 743), so a purchase that does not fit (no room) or fails costs nothing --
 // there is no refund step to fail.
 func (s *Service) Buy(ctx context.Context, characterID, itemID int64, quantity int) error {
+	return s.BuyTaxed(ctx, characterID, itemID, quantity, nil)
+}
+
+// Tax is what a fortress adds to a price, under 0 for a discount; nil is none.
+type Tax func(price int64) int64
+
+func (t Tax) on(price int64) int64 {
+	if t == nil {
+		return 0
+	}
+	return t(price)
+}
+
+// BuyTaxed is Buy at a store that pays a fortress's tax (round 1055).
+func (s *Service) BuyTaxed(ctx context.Context, characterID, itemID int64, quantity int, tax Tax) error {
 	item, err := s.Items.GetItem(ctx, itemID)
 	if err != nil {
 		return ErrItemNotFound
 	}
-	return s.buy(ctx, characterID, itemID, quantity, Price(item)*int64(quantity))
+	cost := Price(item) * int64(quantity)
+	return s.buy(ctx, characterID, itemID, quantity, cost+tax.on(cost))
 }
 
 // BuyFree is Buy at no cost (round 783, OURS): the Test Items NPC's goods,
@@ -242,6 +258,12 @@ func (s *Service) Sell(ctx context.Context, characterID int64, slot, quantity in
 // result carries: the book's size after the sale (1..5), or NotBooked
 // (buyback.go).
 func (s *Service) SellBooked(ctx context.Context, characterID int64, slot, quantity int) (int64, byte, error) {
+	return s.SellTaxed(ctx, characterID, slot, quantity, nil)
+}
+
+// SellTaxed is SellBooked at a store that keeps a fortress's tax back (round
+// 1055).
+func (s *Service) SellTaxed(ctx context.Context, characterID int64, slot, quantity int, tax Tax) (int64, byte, error) {
 	if quantity <= 0 {
 		return 0, 0, ErrNothingToSell
 	}
@@ -278,6 +300,7 @@ func (s *Service) SellBooked(ctx context.Context, characterID int64, slot, quant
 	}
 
 	gold := SellValue(item) * int64(quantity)
+	gold -= tax.on(gold)
 
 	// The item out and the gold in, ONE transaction (round 743). The item is
 	// taken under the bag's lock and checked to be the one priced, so two

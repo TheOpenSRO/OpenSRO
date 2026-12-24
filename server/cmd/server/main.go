@@ -57,6 +57,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/session"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/skilljob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/spawn"
@@ -1626,6 +1627,8 @@ func main() {
 		// The consignment market (round 1046): its entries and their items.
 		marketStore openmarket.Store
 		marketGoods inventory.Store
+		// The fortresses (round 1055, internal/siege).
+		fortresses siege.Store
 		// The academies (round 865, internal/academy): the four training
 		// camp tables and the honor bank (persistence.AcademySchema).
 		academies academy.Store
@@ -1710,6 +1713,7 @@ func main() {
 		mallStore = mall.NewMemStore()
 		stallSales = stall.NewMemStore()
 		marketStore = openmarket.NewMemStore()
+		fortresses = siege.NewMemStore()
 		memGoods := inventory.NewMemStore(memRef)
 		memGoods.SetCapacity(1)
 		marketGoods = memGoods
@@ -1976,6 +1980,12 @@ func main() {
 			os.Exit(1)
 		}
 		marketStore = sqlMarket
+		sqlFortresses, err := siege.NewSQLStore(storePool)
+		if err != nil {
+			logger.Error("opening the fortresses", "err", err)
+			os.Exit(1)
+		}
+		fortresses = sqlFortresses
 		sqlGoods, err := inventory.NewSQLStoreOwned(storePool, sqlRef, openmarket.ItemTable, openmarket.ItemOwnerColumn)
 		if err != nil {
 			logger.Error("opening the consignment market's items", "err", err)
@@ -3176,6 +3186,8 @@ func main() {
 		session.PartyHandler(partyDeps),
 		session.PartyMatchHandler(partyMatchDeps),
 		session.GuildHandler(chars, guilds, hub),
+		// The fortresses (round 1055, fortress.go): 0x705e.
+		session.FortressHandler(fortresses, chars, hub),
 		// The academy (round 865, session/academy.go): 0x7470..0x747F, 0x7483.
 		session.AcademyHandler(),
 		// The guild storage (round 844, guildstorage.go): 0x7250..0x7252;

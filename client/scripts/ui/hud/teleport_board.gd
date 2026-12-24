@@ -17,7 +17,7 @@ class_name TeleportBoard
 ##   line of two spaces, both white and not clickable). Then, for each link of
 ##   the gate in the client's own link order, it adds one line
 ##   "%d. %s" (counter, then 1, 2, ...) whose %s is UIIT_CTL_TELEPORT_FREE_RESULT
-##   (fee word 0) or UIIT_CTL_TELEPORT_RESULT (fee word, plus a surcharge),
+##   (fee word 0) or UIIT_CTL_TELEPORT_RESULT (fee word, plus the fortress tax),
 ##   filled with the destination's name. Each line is type 10, sub-type 1,
 ##   and carries the destination. Last it adds FUN_006fcd60(n, 0, 0): the
 ##   talk box's own "n. " end line.
@@ -35,8 +35,7 @@ class_name TeleportBoard
 ## Not reproduced, disclosed: the line colours (0xffefdaa4, 0xffff8a00 and
 ## 0xff969696 for a greyed line are read; the talk box draws every line in one
 ## colour today); the greying itself (only for STORE_TOMB_GATE_IN, a gate
-## OpenSRO does not bind); the fee surcharge (FUN_006fc910; OpenSRO has no
-## fortresses); the client-side checks before the send that end in messages
+## OpenSRO does not bind); the client-side checks before the send that end in messages
 ## 0x1c1c and 0x1c1e (0x702817..0x702916, not read further).
 
 ## The talk-line key of a destination line: this prefix and the destination's
@@ -56,9 +55,9 @@ const FREE_TOKEN := "UIIT_CTL_TELEPORT_FREE_RESULT"
 ## dialog's rule -- or when `waived`, and the fee format
 ## (UIIT_CTL_TELEPORT_RESULT, "Teleport to [%s]area. [%d]gold") otherwise.
 ## Not UIIT_CTL_TELEPORT_RESULT_IMPROVE ("[%s]gold"): UI_TELEPORT::FUN_006fd3e0
-## never asks for it. The fee is the raw link fee; the retail list adds a
-## surcharge from a short at this+0x804 (FUN_006fc910, unread meaning; 0
-## without fortresses) -- docs/protocol/teleport_network.md "The client's
+## never asks for it. The fee includes the fortress tax, as the retail list
+## adds it from the rate at this+0x804 (FUN_006fc910; docs/protocol/siege.md)
+## -- docs/protocol/teleport_network.md "The client's
 ## list, read". `waived` is OpenSRO's display of the
 ## engine's level waiver only (GObjPC::HandleTeleportUse, `cmp al,0x14; ja`
 ## at 0x5136de); the retail dialog does not apply it, and the GM and testing

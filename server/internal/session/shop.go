@@ -331,7 +331,16 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 		return buyCoinGoods(ctx, sess, svc, characterID, req.ItemID, int(req.Quantity), coins)
 	}
 	result := &ShopBuyResult{OK: true}
-	buy := svc.Buy
+	// Round 1055: the store's fortress taxes the price (READ s:0x617000).
+	npc, _ := NPCInteractionMode(sess.ID())
+	tax, payTax := taxedTrade(ctx, sess, npc)
+	buy := func(ctx context.Context, characterID, itemID int64, quantity int) error {
+		err := svc.BuyTaxed(ctx, characterID, itemID, quantity, tax)
+		if err == nil {
+			payTax()
+		}
+		return err
+	}
 	if free {
 		// The Test Items NPC's goods (round 783, OURS): free, no gold test;
 		// its equipment +12, full blue, at 100% (round 786, testshopgear.go).
@@ -378,7 +387,9 @@ func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	if cosItemOut(ctx, characterID, int(req.Slot)) {
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: cosOutText}).Encode()})
 	}
-	gold, err := svc.Sell(ctx, characterID, int(req.Slot), int(req.Quantity))
+	npc, _ := NPCInteractionMode(sess.ID())
+	tax, payTax := taxedTrade(ctx, sess, npc)
+	gold, _, err := svc.SellTaxed(ctx, characterID, int(req.Slot), int(req.Quantity), tax)
 	if err != nil {
 		result := &ShopSellResult{}
 		switch {
@@ -393,6 +404,7 @@ func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 		}
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: result.Encode()})
 	}
+	payTax()
 	return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{OK: true, GoldReceived: gold}).Encode()})
 }
 

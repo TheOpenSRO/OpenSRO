@@ -4,9 +4,9 @@ The largest system in `docs/SYSTEMS.md` by class count — 39 classes — and th
 one with the richest refusal vocabulary in the whole protocol: **111 of the 609
 codes in `docs/protocol/error_codes.md` are fortress codes.**
 
-Implemented as a rule set in `server/internal/siege`. OpenSRO has no fortress
-war and is not about to grow one; the point of this page is that building one
-later starts from the game's own numbers.
+The rules are in `server/internal/siege`. Round 1055 built the fortresses in
+peace on them (`server/internal/session/fortress.go`, "The fortresses in peace"
+below); sign-up, the battle and the rewards are not built yet.
 
 ## How this was recovered, because the method generalises
 
@@ -114,6 +114,53 @@ values this check rejects.
 The related codes `CAN_ATTACK_ATTGUILD` and `CAN_ATTACK_DEFGUILD` appear in
 `CGObjPC::vslot_395`, so attacker and defender are distinguished on the player
 path; that function is 1,389 bytes and has not been read through.
+
+## The fortresses in peace (round 1055)
+
+Messages: `0x385f` {u8 kind, ...} is the news (kind 0 the list on entering the
+world, 7 a new tax ratio, 0x12 {u32 fortress, u8 hired} for the holder's guild,
+0x1a a new notice). `0x705e` {u32 npc, u8 command, u32 fortress, ...} is
+answered by `0xb05e` {u8 command, u8 1, ...} or {u8 command, u8 2, u16 code}.
+
+| Command | Asks | Answers |
+|---|---|---|
+| 0 | the tax | u32 fortress, u16 ratio, u64 tax |
+| 1 | u16 ratio | u16 ratio |
+| 2 | u64 gold to collect | u64 gold |
+| 3 | who is hired | u8 hired |
+| 4 | u8 NPC to hire | u8 hired |
+| 0x19 | the notice | u32 fortress, str notice |
+| 0x1a | str notice | nothing more; the news, kind 0x1a, goes to everybody |
+
+**Who pays tax.** A reference row's column 55 names the fortress an NPC or a
+gate pays. A purchase, a sale and a gate's fee each carry the ratio; a repair
+does not. The holder's guild and union pay none of a ratio above 0. The fortress
+gets what the tax added; a discount costs it nothing.
+
+**What the client is told.** The select reply `0xB045` of a taxed NPC ends in an
+s16, the rate this player pays (0 for the holder's side of a rate above 0). The
+client adds it to the store's prices and shows it in the talk box. OURS: `0x385f`
+kind 0x80 {u8 n, n x {u32 fortress, s16}} gives a player its rates on entering
+the world, for the town gates this client places itself.
+
+**Hiring** (`s:0x632100`): 1 battle aide, 2 smith, 4 trainer; 30,000 gold and
+3,000 GP each. Refused in this order: `0x2818` war running, 3 no such fortress,
+`0x2806` not the holder, `0x2807` not the master, `0x2809` hired already,
+`0x280f` gold, `0x280e` GP. The NPCs always stand; `s:0x4c93d0` empties the menu
+of one for everybody but the guild that hired it. The manager's is open to the
+holder and its union.
+
+**The manager's lines** (READ `c:0x6fe030`, item 0x33): tax, hiring, the war's
+business, the blessing, the notice, the GP history, the dungeon. The third,
+fourth and seventh are not offered yet. The hiring line is red for the union.
+
+**The tax window** (READ `c:0x763f00`, `resinfo\iftaxmanagement.txt`): what each
+fortress taxes comes from `siegefortress.txt`, seven bits: smith, armour,
+grocery, potion, gate, specialty, ferry. Jangan's and Hotan's tax the first six,
+the Bandit Fortress the last two. The slider runs from -20 to 20.
+
+OURS: tax may be changed and collected at any time until the schedule is built,
+and Collect takes all of it (the original's question for it was not found).
 
 ## The dungeon — `FUN_00630450` (create), `FUN_00630760` (enter)
 

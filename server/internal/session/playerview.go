@@ -594,6 +594,8 @@ func arrivePlayer(d viewDeps, arrived world.Entity) {
 	// its fellow members see it come online.
 	sendOwnGuildBlock(d.ctx, arrived.Session, arrived.CharacterID)
 	guildMemberPresence(d.ctx, arrived.CharacterID, true)
+	// Round 1055: the fortresses and their owners (fortress.go).
+	sendFortressList(d.ctx, arrived.Session, arrived.CharacterID)
 	// Round 802: a trader's safe trade (vslot_391's report).
 	safeTradeAtLogin(d.ctx, arrived.Session, arrived.CharacterID)
 	// Round 897 (pk.go): its murder book and counters, before the spawns
