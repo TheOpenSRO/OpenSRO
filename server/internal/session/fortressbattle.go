@@ -169,9 +169,11 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 	}
 	broken := s.saved()
 	f.mu.Unlock()
+	questBlow(questVictim(int64(s.uid)), c.casterID, blow.Damage)
 	if !blow.Broke {
 		return
 	}
+	defer questKill(c.ctx, c.d, c.casterID, questVictim(int64(s.uid)), siege.QuestOf(s.Kind))
 	slog.Info("fortress: structure broken", "fortress", s.fortress, "structure", s.ID, "kind", s.Kind, "guild_id", g.ID, "character_id", c.casterID)
 	if s.Kind >= siege.Headquarters {
 		// Told before the thing goes, which has its name (a flag has no news).

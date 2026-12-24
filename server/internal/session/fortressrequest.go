@@ -42,6 +42,7 @@ type fortressClock struct {
 func RunFortressWars(ctx context.Context, times *siege.Schedule, deps FortressDeps) {
 	fortressTimes.Store(times)
 	fortressStores.Store(&deps.Regen)
+	fortressPay.Store(&deps)
 	c := &fortressClock{deps: deps}
 	loadFortressStructs(ctx)
 	loadFortressGuards(ctx)
@@ -128,6 +129,7 @@ func (c *fortressClock) tick(ctx context.Context) {
 			}
 			if f := fortressStanding.Load(); f != nil {
 				f.clearAfterWar(owners, time.Now())
+				f.quests.Clear()
 			}
 			clearFortressRequests(ctx)
 		}

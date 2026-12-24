@@ -85,6 +85,7 @@ type fortressField struct {
 	ranks   []siege.Rank // lowest first
 	rewards []gameworld.FortressReward
 	forge   []gameworld.FortressMade
+	quests  siege.Quests
 	// blessings by id, caves by fortress.
 	blessings map[int64]siege.Blessing
 	caves     map[int64]siege.Cave
@@ -115,6 +116,7 @@ func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, l
 	for _, r := range ref.FortressRanks {
 		f.ranks = append(f.ranks, siege.Rank{Kills: r.Kills, Skill: r.Skill})
 	}
+	f.quests.SetRewards(ref.FortressQuests)
 	for _, d := range siege.Defs {
 		if w := ref.WorldByCode(d.World); w != nil {
 			f.worlds[d.ID] = w

@@ -34,6 +34,8 @@ const (
 	InfoRewarded byte = 0x13
 	// InfoRewardLost is {u8 0}: the master's bag had no room for the item.
 	InfoRewardLost byte = 0x14
+	// InfoQuestLost, alone: a kill's item found no room. The client says nothing.
+	InfoQuestLost byte = 0x18
 	// InfoRequestAdded and InfoRequestRemoved are {u32 fortress, u8 as union}.
 	InfoRequestAdded   byte = 0x0c
 	InfoRequestRemoved byte = 0x0d

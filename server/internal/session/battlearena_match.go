@@ -501,7 +501,7 @@ func (m *arenaMatch) reward(ctx context.Context, id int64, o arena.Outcome) {
 		arenaSend(id, arena.NewsBagFull())
 	}
 	if exp > 0 && d.Regen.Skills != nil {
-		if _, _, err := d.Regen.Skills.AddSkillExp(ctx, id, skillExpGain(id, exp)); err != nil {
+		if _, _, err := d.Regen.Skills.AddSkillExp(ctx, id, exp); err != nil {
 			d.Logger.Warn("arena skill experience not given", "character_id", id, "err", err)
 		} else if c, err := gameWorldDeps().Chars.GetByID(ctx, id); err == nil {
 			pushStats(ctx, strikeDeps{hub: m.w.Hub, chars: gameWorldDeps().Chars, mp: d.Regen.Mana, eq: d.Regen.Equipment, items: d.Regen.Items}, d.Regen, c.ID)

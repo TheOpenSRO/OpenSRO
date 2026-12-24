@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"log/slog"
+	"sync/atomic"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/charmsg"
@@ -22,6 +23,9 @@ type FortressDeps struct {
 	Bag   inventory.Store
 	Items ItemLookup
 }
+
+// fortressPay is them, for what is paid during a war.
+var fortressPay atomic.Pointer[FortressDeps]
 
 // The reward types (READ s:0x626bd0).
 const (

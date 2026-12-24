@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 )
 
 // TableFortressStructures is the export's file of the characterdata rows of
@@ -158,6 +159,27 @@ func buildFortressRewards(ref *Ref, t *reftable.Table) {
 		if t.Int(r, "Service") == 1 {
 			ref.FortressRewards = append(ref.FortressRewards, FortressReward{Fortress: t.Int(r, "FortressID"),
 				Type: int(t.Int(r, "RewardTypeID")), Value: t.Int(r, "RewardValue"), Count: int(t.Int(r, "RewardCount"))})
+		}
+	}
+}
+
+// The siege quests, what a war's kills pay, and their rewards (round 1076).
+const (
+	TableFortressQuests       = "_RefSiegeQuest"
+	TableFortressQuestRewards = "_RefSiegeQuestReward"
+)
+
+func buildFortressQuests(ref *Ref, quests, rewards *reftable.Table) {
+	if quests == nil || rewards == nil {
+		return
+	}
+	for _, q := range quests.Rows {
+		for _, r := range rewards.Rows {
+			if quests.Int(q, "Service") == 1 && rewards.Int(r, "Service") == 1 && quests.Int(q, "QuestID") == rewards.Int(r, "QuestID") {
+				ref.FortressQuests = append(ref.FortressQuests, siege.QuestReward{Kind: siege.QuestKind(quests.Int(q, "QuestType")),
+					Target: int(quests.Int(q, "RewardConditionTargetCount")), GoesOn: quests.Int(q, "IsAccumulation") != 0,
+					Type: int(rewards.Int(r, "RewardType")), Item: rewards.Int(r, "RewardRefID"), Value: rewards.Int(r, "RewardValue")})
+			}
 		}
 	}
 }

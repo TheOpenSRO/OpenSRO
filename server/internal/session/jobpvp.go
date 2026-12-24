@@ -581,6 +581,14 @@ func settlePvP(ctx context.Context, d combatDeps, attacker world.Entity, striker
 				}
 			}
 		}
+		// A pet's blow is not its owner's here (READ s:0x52d460).
+		own := striker == uint32(attacker.CharacterID) && attacker.CharacterID != t.char
+		if own {
+			questBlow(t.char, attacker.CharacterID, out.total)
+		}
+		if out.died && own {
+			questKill(ctx, d, attacker.CharacterID, t.char, siege.QuestPlayer)
+		}
 		if !out.died {
 			out.hp = hp
 			standOnHit(d.hub, t.char, out.total)

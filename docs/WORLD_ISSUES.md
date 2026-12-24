@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1076 — A kill in the fortress war pays
+
+- Kills in a fortress war earned a battle rank and nothing else. Destroying a gate, a guard tower, a flag, a headquarters or the heart now pays skill experience; every tenth guard up to 30, and the 10th, 30th, 60th and 100th player, pay skill experience and a scroll (`docs/protocol/siege.md`, "What a kill pays"). A party shares.
+- The kill of a player counts outside a war too, as in the original.
+- Battle Arena paid only the bonus percentage of its skill experience, which is nothing for a player without such a bonus, while the client was told the full amount. It pays the amount it tells.
+- The server reads `_RefSiegeQuest.csv` and `_RefSiegeQuestReward.csv` from the game worlds' directory. Without them kills pay nothing, as before.
+- MEASURED in the game: a guard tower, a guard and a player killed in a war paid what the tables say, the scroll came into the bag, and the damage, defence, speed and hit scrolls put on their buffs. A party and a full bag were tested in code only.
+
 ## Round 1075 — Damaged fortress structures burn
 
 - A fortress's towers, defensive positions and heart looked untouched until they broke. Now they catch fire and smoke, more with each fifth of their health lost, change to their damaged model at 60%, and break with a blast, a sound and a shake of the camera (`docs/protocol/siege.md`, "The look of a worn structure").

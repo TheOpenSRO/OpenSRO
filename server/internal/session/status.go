@@ -1064,6 +1064,7 @@ func (s *statusRuntime) dealMonsterTick(ctx context.Context, d combatDeps, mt mo
 	// to (statuseffect.SourceRule, READ), 0 when it names nobody -- which
 	// counts no party. Round 666: until then a DoT kill never armed a nest.
 	noteMonsterKilled(d.hub, d.parties, hits, updated)
+	guardKill(ctx, d, killer, updated, hits)
 	s.forgetMonster(mt.id)
 	return s.settleKill(ctx, d, statusKill{monster: m, killer: killer, damage: dmg, updated: updated, hits: hits}, watchers)
 }

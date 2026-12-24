@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
 )
 
@@ -61,7 +62,7 @@ const (
 // TableNames is every table LoadDir reads (the trigger tables included).
 func TableNames() []string {
 	return append([]string{TableWorld, TableWorldConfig, TableGroup, TableGroupConfig, TableGroupBind,
-		TableRegion, TableStartPos, TableWorldNPC, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates, TableFortressStructures, TableFortressRanks, TableFortressRewards, TableFortressUpgrades, TableFortressForge, TableFortressBlessings, TableFortressCaves}, trigger.TableNames...)
+		TableRegion, TableStartPos, TableWorldNPC, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates, TableFortressStructures, TableFortressRanks, TableFortressRewards, TableFortressUpgrades, TableFortressForge, TableFortressBlessings, TableFortressCaves, TableFortressQuests, TableFortressQuestRewards}, trigger.TableNames...)
 }
 
 // StartPos is one _RefInstance_World_Start_Pos row: an arrival point.
@@ -190,6 +191,8 @@ type Ref struct {
 	FortressRanks []FortressRank
 	// FortressRewards is what a war's end pays.
 	FortressRewards []FortressReward
+	// FortressQuests are what a war's kills pay.
+	FortressQuests []siege.QuestReward
 	// FortressForge is what the fortresses' NPCs make.
 	FortressForge []FortressMade
 	// FortressBlessings and FortressCaves are what a fortress offers its holder.
@@ -393,6 +396,7 @@ func Build(tables trigger.Tables) (*Ref, error) {
 	buildFortressRanks(ref, tables(TableFortressRanks))
 	buildFortressRewards(ref, tables(TableFortressRewards))
 	buildFortressForge(ref, tables(TableFortressForge))
+	buildFortressQuests(ref, tables(TableFortressQuests), tables(TableFortressQuestRewards))
 	buildFortressServices(ref, tables(TableFortressBlessings), tables(TableFortressCaves))
 	ref.AssignedDrops = map[int64][]AssignedDrop{}
 	if t := tables(TableAssignedDrop); t != nil {

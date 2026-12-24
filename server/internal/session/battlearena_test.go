@@ -15,8 +15,10 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/leveldata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/reftable"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -28,6 +30,7 @@ SCHEDULE_DEF_BATTLE_ARENA_RANDOM,2020-01-01,2040-01-01,1,0,9,35,1,600
 `
 
 type arenaRig struct {
+	skills *skill.MemStore
 	*gwRig
 	t   *testing.T
 	r   *arenaRun
@@ -92,7 +95,7 @@ func newArenaRig(t *testing.T, players ...string) *arenaRig {
 		levels[p] = 30
 	}
 	rig := newGWRig(t, nil, levels)
-	a := &arenaRig{gwRig: rig, t: t, now: time.Date(2030, 5, 7, 9, 29, 0, 0, time.Local)}
+	a := &arenaRig{gwRig: rig, skills: skill.NewMemStore(), t: t, now: time.Date(2030, 5, 7, 9, 29, 0, 0, time.Local)}
 	d := gameWorldDeps()
 	uid, mob := uint32(0x7f500000), int64(0)
 	d.NPCAt = func(code string, region uint16, x, y, z float64) (npcspawn.NPC, bool) {
@@ -114,6 +117,7 @@ func newArenaRig(t *testing.T, players ...string) *arenaRig {
 	ctx, stop := context.WithCancel(context.Background())
 	stop() // the test ticks
 	err = StartBattleArena(ctx, ArenaDeps{Schedule: s, Now: func() time.Time { return a.now },
+		Regen:    RegenDeps{Skills: a.skills},
 		SkillExp: func(level int) int64 { return int64(level) * 10 },
 		Gates: func(code string) (gameworld.StartPos, bool) {
 			x := map[string]float64{"T_GATE_A": 300, "T_GATE_B": 1500}[code]
@@ -259,7 +263,11 @@ func TestArenaScoreMatch(t *testing.T) {
 	a.to("09:44:47")
 	if b := a.news(s[0][1], 9, 0); b[2] != byte(arena.Win) || b[3] != 5 || binary.LittleEndian.Uint32(b[4:]) != 30*10*15 {
 		t.Errorf("the winner's result %x", b)
+	} // What the news says is what is paid (round 1076).
+	if points, err := a.skills.SkillPoints(ctx, a.id(s[0][1])); err != nil || points != 30*10*15/leveldata.SkillExpPerPoint {
+		t.Errorf("the winner has %d skill points (%v)", points, err)
 	}
+
 	if b := a.news(s[1][1], 9, 0); b[2] != byte(arena.Lose) || b[3] != 1 || binary.LittleEndian.Uint32(b[4:]) != 30*10*3 {
 		t.Errorf("the loser's result %x", b)
 	}

@@ -367,7 +367,32 @@ OPEN: the table's reader (`c:0x5339f0`) takes a line by its first word, `#TARGET
 those have the three last columns the reader wants. INFERRED: they count; both kinds are
 read here.
 
-OPEN: how the war's reward for a kill is worked out.
+## What a kill pays (round 1076)
+
+`_RefSiegeQuest` has quests nobody takes on: each counts one kind of kill, and the kill
+that brings a player's count to the quest's number pays the rows of
+`_RefSiegeQuestReward` with its id (READ `s:0x631050`). The kinds (`s:0x630f90`): 1 guard
+tower, 2 gate, 3 heart, 4 flag, 5 headquarters, 6 guard, 7 player. A barricade and a
+defensive position have none.
+
+- The kill goes to the player who did the victim the most damage, the first of two
+  equals, and not to the last blow (READ `s:0x6317d0`, `s:0x631a30`). If they have left,
+  it is counted for them and the killer is paid.
+- `IsAccumulation` 0: the count begins again once it paid. Otherwise it goes on, so 10,
+  30, 60 and 100 kills each pay once in a war. The count is one byte.
+- Reward type 1 is `RewardValue` pieces of item `RewardRefID`. Without room for it the
+  player gets `0x385f` {0x18}, for which the client has no text. Type 2 is skill
+  experience: `RewardValue` times the level's experience unit.
+- In a party every member alive, in the same world and within 1000 gets the item, and the
+  experience at the party's average level, divided by all its members, near or not
+  (READ `s:0x6313e0`, `s:0x631630`, `s:0x5bc340`).
+- A pet's blow counts for nobody (READ `s:0x52d460`).
+- All counts begin again at the war's end (READ `s:0x631d20`). They are not stored.
+- Only a guard asks for the war (READ `s:0x631085`): the kill of a player counts at any
+  time and anywhere, also in an arena.
+
+The items are five scrolls, each a buff of 30 or 60 minutes: damage, defence, speed,
+parry and hit.
 
 ## Blessings (round 1067)
 

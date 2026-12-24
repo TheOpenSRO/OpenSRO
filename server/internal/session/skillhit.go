@@ -438,6 +438,7 @@ func (c *castContext) apply(outcomes []targetOutcome, action *ActionBlock) {
 		recoverLinks(c.ctx, d, c.casterID, o.total)
 		if o.died {
 			noteMonsterKilled(d.hub, d.parties, o.killHits, o.updated)
+			guardKill(c.ctx, d, c.casterID, o.updated, o.killHits)
 		} else {
 			if k := o.knock; k != nil {
 				c.place(&o.hits[k.hit], o.updated, k.kind, k.distance, k.state)
