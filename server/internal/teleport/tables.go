@@ -336,6 +336,18 @@ func (t *Table) supplementSnakeGate() {
 	t.addLink(Link{From: from.ID, To: to.ID})
 }
 
+// PointsOfWorld returns the points of a game world whose code has part in it, in
+// the file's order.
+func (t *Table) PointsOfWorld(world int, part string) []Point {
+	var out []Point
+	for _, p := range t.Points {
+		if int(p.WorldID) == world && strings.Contains(p.Code, part) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // PointByID returns the point with that teleportdata id.
 func (t *Table) PointByID(id int) (Point, bool) {
 	i, ok := t.pointByID[id]

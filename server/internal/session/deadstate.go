@@ -668,6 +668,11 @@ func ReviveHandler(chars character.Store, hub *world.Hub, deps RegenDeps) gatewa
 // state travels with it (world.Hub.ChangeZone), so a dead character arrives
 // dead and a living one alive. It reports whether anything moved.
 func returnToPoint(ctx context.Context, sess *gateway.Session, chars character.Store, hub *world.Hub, deps RegenDeps) (bool, error) {
+	if e, ok := hub.For(sess).EntityBySession(sess.ID()); ok {
+		if at, ok := fortressReturn(ctx, e); ok {
+			return warpGuarded(ctx, sess, deps.Equipment, chars, hub, deps.Berserk, at, "death: fortress war")
+		}
+	}
 	return warpHome(ctx, sess, deps.Equipment, chars, hub, deps.Berserk, "death: return point")
 }
 
@@ -684,9 +689,22 @@ func warpHome(ctx context.Context, sess *gateway.Session, eq equipment.Store, ch
 	if e, ok := hub.For(sess).EntityBySession(sess.ID()); ok {
 		characterID = e.CharacterID
 	}
-	zone, bucket, pos, frame := returnPointFor(ctx, chars, characterID)
-	armReturnGuard(sess, zone, pos, time.Now())
-	moved, err := warpVia(ctx, sess, eq, chars, hub, zerk, zone, bucket, pos, frame, via)
+	var at arrivalPlace
+	at.zone, at.bucket, at.pos, at.frame = returnPointFor(ctx, chars, characterID)
+	return warpGuarded(ctx, sess, eq, chars, hub, zerk, at, via)
+}
+
+// arrivalPlace is a warp's arrival: warpVia's zone, bucket, position and frame.
+type arrivalPlace struct {
+	zone, bucket string
+	pos          world.Position
+	frame        string
+}
+
+// warpGuarded is warpHome's move, to any place.
+func warpGuarded(ctx context.Context, sess *gateway.Session, eq equipment.Store, chars character.Store, hub *world.Hub, zerk *berserk.Tracker, at arrivalPlace, via string) (bool, error) {
+	armReturnGuard(sess, at.zone, at.pos, time.Now())
+	moved, err := warpVia(ctx, sess, eq, chars, hub, zerk, at.zone, at.bucket, at.pos, at.frame, via)
 	// Round 873: the arrival is in the hub the move landed in (from an
 	// instanced world, the open world's), not the one it left.
 	if arrived, in := hub.For(sess).EntityBySession(sess.ID()); moved && in {

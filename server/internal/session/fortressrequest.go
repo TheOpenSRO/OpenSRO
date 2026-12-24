@@ -37,7 +37,7 @@ type fortressClock struct {
 }
 
 // RunFortressWars keeps the timetable until ctx ends.
-func RunFortressWars(ctx context.Context, times *siege.Schedule) {
+func RunFortressWars(ctx context.Context, times *siege.Schedule, deps RegenDeps) {
 	fortressTimes.Store(times)
 	c := &fortressClock{}
 	c.start(ctx)
@@ -49,6 +49,7 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule) {
 			return
 		case <-t.C:
 			c.tick(ctx)
+			sendOutsidersOut(ctx, deps)
 		}
 	}
 }

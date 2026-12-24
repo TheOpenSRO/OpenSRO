@@ -2930,7 +2930,7 @@ func main() {
 		if gameWorlds != nil {
 			session.StandFortresses(hub, monsters, gameWorlds.Ref(), logger)
 		}
-		startFortressWars = func() { go session.RunFortressWars(ctx, times) }
+		startFortressWars = func() { go session.RunFortressWars(ctx, times, session.RegenDeps{Equipment: eq, Berserk: zerkTracker}) }
 	}
 	// Round 869 lane W3: which hole item names each Forgotten World (the GM
 	// gate's record, session/fgw_gm.go).

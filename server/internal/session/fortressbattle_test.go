@@ -25,7 +25,12 @@ func TestFortressBattle1058(t *testing.T) {
 	}
 	store := siege.NewMemStore(siege.Fortress{ID: 1, GuildID: 77, NPCHired: 1})
 	fortressRT.Store(&fortressRuntime{store: store, chars: z.chars, hub: z.hub})
-	t.Cleanup(func() { guildPlateStore.Store(old); fortressRT.Store(nil); fortressStanding.Store(nil) })
+	t.Cleanup(func() {
+		SetGuildPlateStore(nil)
+		guildPlateStore.Store(old)
+		fortressRT.Store(nil)
+		fortressStanding.Store(nil)
+	})
 
 	at := gameworld.ZonePlace{Region: 25000, X: 100, Z: 100}
 	zone := func(id int, name, code string) *gameworld.EventZone {
