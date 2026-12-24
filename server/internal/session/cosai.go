@@ -14,6 +14,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
@@ -108,8 +109,11 @@ type cosAction struct {
 	swing    bool
 	target   int64
 	// pvpKind: the swing's target is player-side (round 899, cospvp.go).
-	pvpKind     byte
-	dropTgt     bool
+	pvpKind byte
+	dropTgt bool
+	// giveUp: a target dropped because the pet cannot get to it (round
+	// 1056), told to the owner's client, which else holds it as the pet's.
+	giveUp      bool
 	stunExpired bool
 	corpse      bool
 	// leash: the owner steps farther from its transport past the leash
@@ -253,6 +257,24 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 			a.stunExpired = true
 		}
 		var leg *cosFollowStep
+		if o.pick != 0 || o.target != 0 {
+			// Round 1056: a pet at work runs at its own row's speed at least
+			// (s:0x548b6b, the states BATTLE and PICKITEM).
+			if v := o.row.RunSpeed; v > o.runSpeedNow() {
+				o.runSpeed, a.speed = v, v
+				if o.moving {
+					o.from, o.pos, o.legStart, o.legSpeed = pos, pos, now, v
+				}
+			}
+			// OURS: an owner two regions on is not left without its pet.
+			if !cosRegionsAdjacent(o.zone, pos, owner.Zone, ownerPos) {
+				if o.pick != 0 {
+					a.pickItem, a.pickFail = uint32(o.pick), cosPickBusy
+				}
+				a.giveUp = o.target != 0
+				o.pick, o.target, o.targetKind, o.following = 0, 0, 0, true
+			}
+		}
 		switch {
 		case o.pick != 0:
 			a.pickItem = uint32(o.pick)
@@ -294,6 +316,8 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 					a.swing, a.target, a.pvpKind = true, o.target, o.targetKind
 					o.nextSwing = now.Add(cosAttackReuse(o.row))
 				}
+			} else if o.stalled() || !cosRegionsAdjacent(o.zone, pos, o.zone, pt.pos) {
+				a.giveUp, o.target, o.targetKind, o.stalls = true, 0, 0, 0
 			} else if !o.moving || cosDistance(o.to, pt.pos) > reach {
 				leg = cosLegToward(pos, pt.pos)
 			}
@@ -318,6 +342,8 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 					a.swing, a.target = true, o.target
 					o.nextSwing = now.Add(cosAttackReuse(o.row))
 				}
+			} else if o.stalled() || !cosRegionsAdjacent(o.zone, pos, m.Zone, mp) {
+				a.giveUp, o.target, o.stalls = true, 0, 0
 			} else if !o.moving || cosDistance(o.to, mp) > reach {
 				leg = cosLegToward(pos, mp)
 			}
@@ -463,6 +489,9 @@ func (w *cosRuntime) act(ctx context.Context, cd combatDeps, a cosAction, now ti
 	}
 	if a.moveTo != nil {
 		sendCOSMove(o, *a.moveTo)
+	}
+	if a.giveUp {
+		sendToCOSOwner(o, cos.OpCOSCommandAck, cosAttackFail(o.uid, jobs.ErrWrongTarget))
 	}
 	if a.pickFail != 0 {
 		sendToCOSOwner(o, cos.OpCOSCommandAck, pickFail(o.uid, a.pickItem, a.pickFail))

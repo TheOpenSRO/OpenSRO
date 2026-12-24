@@ -118,11 +118,8 @@ class EntitySnapshot:
 	## one. A slot not here is +0, which is also what an older server means.
 	var pluses: Dictionary = {}
 	## Round 737 (a retail spawn record, UserSpawnNet): whether the record's
-	## motion byte says SIT -- World3D draws the body seated -- and whether an
-	## OpPlayerZoneNotice named it arriving in the zone, as opposed to walking
-	## into view -- World3D logs "X entered the zone." only then.
+	## motion byte says SIT -- World3D draws the body seated.
 	var seated: bool = false
-	var zone_arrival: bool = false
 	## Round 749 (the record's mover, 0x48be00): a character spawned while
 	## walking to a point (has_dest, dest in world coordinates), or on a
 	## heading run (run_wire, the u16 wire angle; -1 for none), and its run

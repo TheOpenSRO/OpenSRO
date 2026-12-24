@@ -107,7 +107,7 @@ func cosAttackPlayerSide(sess *gateway.Session, hub *world.Hub, owner world.Enti
 	}
 	cosWorld.mu.Lock()
 	if !o.dead {
-		o.target, o.targetKind, o.pick = id, kind, 0
+		o.target, o.targetKind, o.pick, o.stalls = id, kind, 0, 0
 	}
 	cosWorld.mu.Unlock()
 	return nil

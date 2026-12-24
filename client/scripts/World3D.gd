@@ -28248,18 +28248,14 @@ func _on_entity_entered(snapshot: WorldNet.EntitySnapshot) -> void:
 	# During a zone change's load the old zone's bodies are still drawn and
 	# the arrival list is not laid out yet: an arrival is kept for it
 	# (round 646's review, _replace_others_for_arrival), not built to be freed.
-	# Round 737's review: the chat line is for a real arrival in the zone
-	# (OpPlayerZoneNotice), not a walk into view; a sitter is drawn seated
-	# (its record's motion byte), here or when the arrival list is laid out.
+	# A sitter is drawn seated (its record's motion byte), here or when the
+	# arrival list is laid out. No line is written: only friends, the guild,
+	# the party and the academy have login lines (round 1057).
 	if _arrival_pending:
 		_arrival_left.erase(snapshot.character_id)
 		_arrival_entries[snapshot.character_id] = snapshot
-		if snapshot.zone_arrival:
-			_log_system("%s entered the zone." % snapshot.char_name)
 		return
 	_spawn_result_others([snapshot], [snapshot.character_id] if snapshot.seated else [])
-	if snapshot.zone_arrival:
-		_log_system("%s entered the zone." % snapshot.char_name)
 
 ## Keeps another player's worn pluses from their snapshot (round 735), and
 ## logs the ones they have -- the two-client check reads it.
@@ -29240,15 +29236,6 @@ func _on_entity_left_now(character_id: int) -> void:
 	_recently_left[character_id] = now_ms
 	if _other_bodies.has(character_id):
 		var body: Node3D = _other_bodies[character_id]
-		var departing_name := "Someone"
-		for child in body.get_children():
-			if child is Label3D:
-				departing_name = child.text
-				break
-		# A body not dressed yet has no plate (round 739, B4): its name is on
-		# the node.
-		if departing_name == "Someone" and body.has_meta("character_name"):
-			departing_name = String(body.get_meta("character_name"))
 		# They fade out over 1.5 s (round 677; READ: CICUser's vslot 0x4c,
 		# 0x9daf10, ends in IGIDObject::FUN_009c32f0's CIDecoDisappear -- but
 		# for its modes 4/6/7, which this client does not draw), no longer
@@ -29266,11 +29253,6 @@ func _on_entity_left_now(character_id: int) -> void:
 			FrameSplit.add("dep_fade", Time.get_ticks_usec() - tb)
 		_other_bodies.erase(character_id)
 		_other_body_targets.erase(character_id)
-		# Only a real leave of the zone (OpPlayerZoneNotice, round 737's
-		# review), not a walk out of view.
-		if NetClient.zone_departures.has(character_id):
-			_log_system("%s left the zone." % departing_name)
-	NetClient.zone_departures.erase(character_id)
 	if FrameSplit.on:
 		FrameSplit.add("w_left", Time.get_ticks_usec() - tl)
 

@@ -407,7 +407,7 @@ func spawnPlayersTo(d viewDeps, viewer world.Entity, others []world.Entity) {
 // states, and records it known there. The record is built once, before any
 // recipient's lock, and rebuilt only if mover's state moved meanwhile.
 func spawnPlayerToOthers(d viewDeps, mover world.Entity, recips []world.Entity) {
-	spawnPlayerToOthersAs(d, mover, recips, spawnMissing, nil)
+	spawnPlayerToOthersAs(d, mover, recips, spawnMissing)
 }
 
 type spawnAudience uint8
@@ -436,9 +436,7 @@ func (a spawnAudience) wants(held bool, previous, arrival uint64) bool {
 // world.Entity.Arrival) is sent the spawn too: the same character on a new
 // session, whose client draws it where it now is. One that holds this very
 // arrival -- its own crossing spawned it a moment ago -- is not sent it twice.
-// A non-nil notice (the arrival's OpPlayerZoneNotice) goes ahead of the spawn
-// to each recipient sent it, and to no other (round 737's verification, N5).
-func spawnPlayerToOthersAs(d viewDeps, mover world.Entity, recips []world.Entity, audience spawnAudience, notice *gateway.Frame) {
+func spawnPlayerToOthersAs(d viewDeps, mover world.Entity, recips []world.Entity, audience spawnAudience) {
 	if len(recips) == 0 {
 		return
 	}
@@ -466,9 +464,6 @@ func spawnPlayerToOthersAs(d viewDeps, mover world.Entity, recips []world.Entity
 						return true
 					}
 					frames = spawnFrames(spawn)
-				}
-				if notice != nil {
-					_ = r.Session.SendFrames(notice)
 				}
 				_ = r.Session.SendFrames(frames...)
 				v.known[mover.CharacterID] = spawn.e.Arrival
@@ -583,9 +578,7 @@ func stillSees(hub *world.Hub, r, gone world.Entity) bool {
 // spawns both ways with the players in view of it NOW: the window is read
 // from the hub after the view opened, so a player who came into view while
 // it was closed is in it, and one who comes into view after it is spawned by
-// its own crossing (round 737's review, F3). The players it is spawned to
-// hear its OpPlayerZoneNotice (entered) just ahead of the spawn. Nothing for
-// a stale session: the view is opened only while arrived.Session is the
+// its own crossing (round 737's review, F3). Nothing for a stale session: the view is opened only while arrived.Session is the
 // hub's session for the character (round 737's verification, N4).
 func arrivePlayer(d viewDeps, arrived world.Entity) {
 	if !storeViewIfLive(d.hub, arrived.CharacterID, arrived.Session, openedView(arrived.Session, d)) {
@@ -618,7 +611,7 @@ func arrivePlayer(d viewDeps, arrived world.Entity) {
 	compositeArrived(d.ctx, arrived)
 	others := othersInView(d.hub, arrived)
 	spawnPlayersTo(d, arrived, others)
-	spawnPlayerToOthersAs(d, arrived, others, spawnArrival, zoneNoticeFrame(zoneNoticeEntered, arrived))
+	spawnPlayerToOthersAs(d, arrived, others, spawnArrival)
 	// Round 865 (academylive.go): its academy, right after its own spawn
 	// (0x3C81), and its fellow members see it arrive.
 	academyArrived(d.ctx, arrived)
@@ -641,9 +634,7 @@ func othersInView(hub *world.Hub, e world.Entity) []world.Entity {
 // (a zone change, a warp -- retail's CMsgBlock slot 3 then slot 2), so a
 // client that holds it must drop it before its new spawn. Nothing when the
 // character is in the world on another session (a reconnect whose old
-// session leaves late: the live one's body stays). Each recipient sent the
-// 0x3016 hears gone's OpPlayerZoneNotice (left) just ahead of it, and no
-// other does (round 737's verification, N5).
+// session leaves late: the live one's body stays).
 func departPlayer(hub *world.Hub, gone world.Entity, recips []world.Watcher) {
 	if hub != nil {
 		if cur, ok := hub.EntityByCharacterID(gone.CharacterID); ok && cur.Session != gone.Session {
@@ -653,7 +644,6 @@ func departPlayer(hub *world.Hub, gone world.Entity, recips []world.Watcher) {
 	frame := gateway.MustFrame(&proto.Packet{Opcode: npcspawn.OpSingleDespawn, Data: npcspawn.SingleDespawn(uint32(gone.CharacterID))})
 	// Its COS go with it (round 795), ahead of it.
 	cosGone := cosDespawnFrames(gone.CharacterID)
-	notice := zoneNoticeFrame(zoneNoticeLeft, gone)
 	for _, r := range recips {
 		if r.Session == nil || r.CharacterID == gone.CharacterID {
 			continue
@@ -664,9 +654,6 @@ func departPlayer(hub *world.Hub, gone world.Entity, recips []world.Watcher) {
 		}
 		v.mu.Lock()
 		if _, held := v.known[gone.CharacterID]; held && v.open {
-			if notice != nil {
-				_ = r.Session.SendFrames(notice)
-			}
 			_ = r.Session.SendFrames(append(cosGone, frame)...)
 			delete(v.known, gone.CharacterID)
 		}
@@ -794,38 +781,6 @@ func forgetLeftPlayer(hub *world.Hub, characterID int64) {
 	}
 	forgetPlayerState(characterID)
 	invalidateLook(characterID)
-}
-
-// OpPlayerZoneNotice tells a client that a player arrived in its zone or
-// left it -- the world entry, a zone change, a logout -- as opposed to
-// walking into or out of its 3 x 3 blocks, which the spawn messages carry
-// alike (round 737's review). OURS, an additive message like every OpenSRO
-// opcode (docs/protocol/PROTOCOL_DECISION.md): retail prints nothing for
-// either, and OpenSRO's client keeps its "X entered the zone." / "X left the
-// zone." lines for the real arrivals only, as before round 737. u8 kind
-// (zoneNoticeEntered, zoneNoticeLeft), u32 uid, u16 length + the name.
-// 0x00B7 was free in server/ and client/scripts/net (grep, 2026-10-06).
-const OpPlayerZoneNotice uint16 = 0x00b7
-
-const (
-	zoneNoticeEntered byte = 1
-	zoneNoticeLeft    byte = 2
-)
-
-// zoneNoticeFrame is e's zone notice of kind (docs/protocol/pc_spawn.md),
-// sent by arrivePlayer and departPlayer with the spawn or despawn it goes
-// ahead of, to exactly the recipients sent that (round 737's verification,
-// N5). nil when it cannot be encoded.
-func zoneNoticeFrame(kind byte, e world.Entity) *gateway.Frame {
-	data := []byte{kind}
-	data = append(data, byte(e.CharacterID), byte(e.CharacterID>>8), byte(e.CharacterID>>16), byte(e.CharacterID>>24))
-	data = append(data, byte(len(e.Name)), byte(len(e.Name)>>8))
-	data = append(data, e.Name...)
-	f, err := gateway.NewFrame(&proto.Packet{Opcode: OpPlayerZoneNotice, Data: data})
-	if err != nil {
-		return nil
-	}
-	return f
 }
 
 // buffStateFrames is owner's active buffs as the OpBuffStart packets a

@@ -37,7 +37,7 @@ const (
 	OpUnstuck       uint16 = 0x00B8 // client -> server, empty
 	OpUnstuckResult uint16 = 0x00B9 // server -> client: u8 ok, u16 seconds until it may be asked again
 	// 0x00B8 and 0x00B9 were free in server/ and client/scripts (grep,
-	// 2026-10-06), beside OpPlayerZoneNotice 0x00B7.
+	// 2026-10-06), beside 0x00B7.
 
 	// unstuckCooldown is how often a character may be put back (OURS).
 	unstuckCooldown = 60 * time.Second
