@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
 )
@@ -27,6 +28,9 @@ type Fortress struct {
 	Notice string
 	// NPCHired has a bit for each hired NPC.
 	NPCHired uint8
+	// Caves is how many caves the holder opened on CaveMade's day (CavesToday).
+	Caves    int
+	CaveMade time.Time
 }
 
 // Holder is the guild that runs the fortress now: the war's temporary owner
@@ -145,6 +149,8 @@ type Store interface {
 	SetHolder(ctx context.Context, id, guild int64) error
 	// SetOwner is a war's end with guild as the owner.
 	SetOwner(ctx context.Context, id, guild int64) error
+	// SetCaves keeps how many caves a fortress had by made's day.
+	SetCaves(ctx context.Context, id int64, used int, made time.Time) error
 	// SavedStructs is every structure that was ever changed; SaveStruct keeps one.
 	SavedStructs(ctx context.Context) ([]Saved, error)
 	SaveStruct(ctx context.Context, s Saved) error
@@ -283,11 +289,16 @@ func (m *MemStore) SetHolder(_ context.Context, id, guild int64) error {
 func (m *MemStore) SetOwner(_ context.Context, id, guild int64) error {
 	return m.change(id, func(f *Fortress) error {
 		if f.GuildID != guild {
-			f.NPCHired = 0
+			f.NPCHired, f.Caves = 0, 0
 		}
 		f.GuildID, f.TempGuildID = guild, 0
 		return nil
 	})
+}
+
+// SetCaves implements Store.
+func (m *MemStore) SetCaves(_ context.Context, id int64, used int, made time.Time) error {
+	return m.change(id, func(f *Fortress) error { f.Caves, f.CaveMade = used, made; return nil })
 }
 
 // Requests implements Store.
@@ -372,9 +383,11 @@ CREATE TABLE IF NOT EXISTS siege_fortress (
 	notice        TEXT NOT NULL DEFAULT '',
 	npc_hired     SMALLINT NOT NULL DEFAULT 0
 );
+ALTER TABLE siege_fortress ADD COLUMN IF NOT EXISTS caves SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE siege_fortress ADD COLUMN IF NOT EXISTS cave_made BIGINT NOT NULL DEFAULT 0;
 `
 
-const columns = `fortress_id, guild_id, temp_guild_id, tax_ratio, tax, notice, npc_hired`
+const columns = `fortress_id, guild_id, temp_guild_id, tax_ratio, tax, notice, npc_hired, caves, cave_made`
 
 // SQLStore keeps the fortresses in Postgres.
 type SQLStore struct{ db *sql.DB }
@@ -396,7 +409,9 @@ func NewSQLStore(db *sql.DB) (*SQLStore, error) {
 func (s *SQLStore) TxDB() *sql.DB { return s.db }
 
 func scan(row interface{ Scan(...any) error }) (f Fortress, err error) {
-	err = row.Scan(&f.ID, &f.GuildID, &f.TempGuildID, &f.TaxRatio, &f.Tax, &f.Notice, &f.NPCHired)
+	var made int64
+	err = row.Scan(&f.ID, &f.GuildID, &f.TempGuildID, &f.TaxRatio, &f.Tax, &f.Notice, &f.NPCHired, &f.Caves, &made)
+	f.CaveMade = time.Unix(made, 0)
 	return f, err
 }
 
@@ -474,7 +489,13 @@ UPDATE siege_fortress SET temp_guild_id = $2, npc_hired = 0 WHERE fortress_id = 
 
 // SetOwner implements Store.
 func (s *SQLStore) SetOwner(ctx context.Context, id, guild int64) error {
-	return s.exec(ctx, ErrNoFortress, `UPDATE siege_fortress SET npc_hired = CASE WHEN guild_id = $2 THEN npc_hired ELSE 0 END, guild_id = $2, temp_guild_id = 0 WHERE fortress_id = $1`, id, guild)
+	return s.exec(ctx, ErrNoFortress, `UPDATE siege_fortress SET npc_hired = CASE WHEN guild_id = $2 THEN npc_hired ELSE 0 END,
+	caves = CASE WHEN guild_id = $2 THEN caves ELSE 0 END, guild_id = $2, temp_guild_id = 0 WHERE fortress_id = $1`, id, guild)
+}
+
+// SetCaves implements Store.
+func (s *SQLStore) SetCaves(ctx context.Context, id int64, used int, made time.Time) error {
+	return s.exec(ctx, ErrNoFortress, `UPDATE siege_fortress SET caves = $2, cave_made = $3 WHERE fortress_id = $1`, id, used, made.Unix())
 }
 
 // Requests implements Store, in the order of the guilds' ids.

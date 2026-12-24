@@ -146,6 +146,10 @@ func TestSQLStore1055(t *testing.T) {
 	}
 	testOrders(t, s)
 	testGuards(t, s)
+	if _, err := db.Exec(`UPDATE siege_fortress SET guild_id = 5 WHERE fortress_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	testCaves(t, s)
 }
 
 func TestWire1055(t *testing.T) {

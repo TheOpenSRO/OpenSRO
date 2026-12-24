@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1067 — Blessings and the Cave of Discipline
+
+- The fortress's manager has its two missing lines: blessing buffs, and a cave of monsters the holding guild opens twice a day (`docs/protocol/siege.md`, "Blessings", "The Cave of Discipline").
+- MEASURED in the game: a blessing bought, its gold and points taken, still on after a new login; the cave opened, its news, the paid way in, back in for nothing, the exit gate, and the monsters inside.
+- OPEN: an ally's way in and the full cave were tested in code only.
+
 ## Round 1066 — The fortress's gates open
 
 - An officer of the holding guild opens and shuts a fortress's gate at its pulley. A shut gate now stops the holder's own people too (`docs/protocol/siege.md`, "Gates").

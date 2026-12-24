@@ -84,6 +84,9 @@ type fortressField struct {
 	ranks   []siege.Rank // lowest first
 	rewards []gameworld.FortressReward
 	forge   []gameworld.FortressMade
+	// blessings by id, caves by fortress.
+	blessings map[int64]siege.Blessing
+	caves     map[int64]siege.Cave
 	// lying is how many seconds each dead fighter has lain on the ground.
 	lying map[int64]int
 }
@@ -93,7 +96,14 @@ var fortressStanding atomic.Pointer[fortressField]
 // StandFortresses stands every fortress's structures at their first level. A
 // barricade's place is known, and stays empty until one is built.
 func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, logger *slog.Logger) {
-	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, guards: map[int64]*fortressGuard{}, worlds: map[int64]*gameworld.WorldRef{}, rewards: ref.FortressRewards, forge: ref.FortressForge}
+	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, guards: map[int64]*fortressGuard{}, worlds: map[int64]*gameworld.WorldRef{}, rewards: ref.FortressRewards, forge: ref.FortressForge,
+		blessings: map[int64]siege.Blessing{}, caves: map[int64]siege.Cave{}}
+	for _, b := range ref.FortressBlessings {
+		f.blessings[b.ID] = siege.Blessing(b)
+	}
+	for _, c := range ref.FortressCaves {
+		f.caves[c.Fortress] = siege.Cave(c)
+	}
 	for _, r := range ref.FortressRanks {
 		f.ranks = append(f.ranks, siege.Rank{Kills: r.Kills, Skill: r.Skill})
 	}

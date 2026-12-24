@@ -302,6 +302,7 @@ func worldClose(w *gameworld.World, reason gameworld.CloseReason) {
 	// pending summons.
 	removeGatesOf(w)
 	forgetSummonsOf(w)
+	caveClosed(w)
 }
 
 func worldMessage(w *gameworld.World, kind uint8, key string, targets []int64) {

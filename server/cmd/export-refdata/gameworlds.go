@@ -29,7 +29,9 @@ package main
 //     its siegefortressitemforge.txt, written as fortressforge.csv; (round
 //     1064) the rows of TypeID 1/2/4, the guilds' flags, among the structures,
 //     and their called guards, written as fortressguards.csv, their names from
-//     textdata_object.txt.
+//     textdata_object.txt; (round 1067) refsiegeblessbuff.txt and
+//     refsiegedungeon.txt, written as fortressblessings.csv and
+//     fortresscaves.csv.
 //
 // Nothing else is read; the region, start-position, group and trigger tables
 // exist only in the server's database.
@@ -125,6 +127,14 @@ func exportGameWorlds(out string, paths []string) error {
 				return fmt.Errorf("reading %s: %w", p, err)
 			}
 			appendFortressForge(dumps, rows)
+			continue
+		}
+		if t, ok := fortressServiceFiles[strings.ToLower(base)]; ok {
+			rows, err := readTable(p)
+			if err != nil {
+				return fmt.Errorf("reading %s: %w", p, err)
+			}
+			dumps[t.table] = inService(rows, t.columns)
 			continue
 		}
 		if strings.EqualFold(base, "siegefortressbattlerank.txt") {
@@ -298,17 +308,33 @@ func appendFortressRanks(dumps map[string]*reftable.Table, rows [][]string) {
 // appendFortressForge takes siegefortressitemforge's rows in service: service,
 // fortress, item, gold, guild points, minutes.
 func appendFortressForge(dumps map[string]*reftable.Table, rows [][]string) {
-	t := reftable.New(gameworld.FortressForgeColumns...)
+	dumps[gameworld.TableFortressForge] = inService(rows, gameworld.FortressForgeColumns)
+}
+
+// fortressServiceFiles are the client's tables of the blessings (service, id,
+// fortress, skill, gold, guild points) and of the caves (service, fortress,
+// world, most in a day, gold, guild points).
+var fortressServiceFiles = map[string]struct {
+	table   string
+	columns []string
+}{
+	"refsiegeblessbuff.txt": {gameworld.TableFortressBlessings, gameworld.FortressBlessingColumns},
+	"refsiegedungeon.txt":   {gameworld.TableFortressCaves, gameworld.FortressCaveColumns},
+}
+
+// inService is the rows whose first column is 1, without it.
+func inService(rows [][]string, columns []string) *reftable.Table {
+	t := reftable.New(columns...)
 	for _, r := range rows {
-		if len(r) >= 6 && strings.TrimSpace(r[0]) == "1" {
-			out := make([]string, 5)
+		if len(r) > len(columns) && strings.TrimSpace(r[0]) == "1" {
+			out := make([]string, len(columns))
 			for i := range out {
 				out[i] = strings.TrimSpace(r[i+1])
 			}
 			t.Append(out...)
 		}
 	}
-	dumps[gameworld.TableFortressForge] = t
+	return t
 }
 
 // fmtFloat writes a float32's value exactly enough to read it back.

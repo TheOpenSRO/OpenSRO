@@ -78,11 +78,7 @@ func (rt *fortressRuntime) operate(ctx context.Context, sess *gateway.Session, e
 		refuse(siege.ErrNotOwner)
 		return
 	}
-	may := e.CharacterID == g.LeaderID
-	for _, m := range g.Members {
-		may = may || m.CharacterID == e.CharacterID && siege.MayOperate(m.SiegeAuthority)
-	}
-	if !may {
+	if !mayCommand(g, e.CharacterID) {
 		refuse(siege.ErrUpgradeRank)
 		return
 	}

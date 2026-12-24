@@ -140,21 +140,8 @@ func (f *fortressField) countKill(ctx context.Context, fortress int64, e world.E
 		return
 	}
 	// The last rank is news for the guild and its union.
-	d, g := guildOps.Load(), guildOfCharacter(ctx, e.CharacterID)
-	if d == nil || g == nil {
-		return
-	}
-	news := siege.EncodeTopRank(e.Name, rank)
-	d.toMembers(g, siege.OpInfo, news, 0)
-	if u := unionOfGuild(ctx, g.ID); u != nil {
-		for _, id := range u.Slots {
-			if id == 0 || id == g.ID {
-				continue
-			}
-			if ally, err := d.guilds.Get(ctx, id); err == nil && ally != nil {
-				d.toMembers(ally, siege.OpInfo, news, 0)
-			}
-		}
+	if g := guildOfCharacter(ctx, e.CharacterID); g != nil {
+		tellUnion(ctx, g.ID, siege.EncodeTopRank(e.Name, rank))
 	}
 }
 

@@ -143,8 +143,21 @@ var notices = []struct {
 	end    bool
 	kind   byte
 }{
-	{30 * time.Minute, false, InfoStartIn30}, {30 * time.Minute, true, InfoEndIn30},
+	{firstNotice, false, InfoStartIn30}, {30 * time.Minute, true, InfoEndIn30},
 	{20 * time.Minute, true, InfoEndIn20}, {10 * time.Minute, true, InfoEndIn10}, {time.Minute, true, InfoEndIn1},
+}
+
+// firstNotice is how long before the war its first notice goes out.
+const firstNotice = 30 * time.Minute
+
+// CavesShut is from the war's first notice to its end, when no cave opens and
+// none is entered (READ s:0x62ee90, kinds 1 and 6).
+func (s *Schedule) CavesShut(now time.Time) bool {
+	if s == nil {
+		return false
+	}
+	w := s.War(now)
+	return !now.Before(w.Start.Add(-firstNotice)) && now.Before(w.End)
 }
 
 // Notices is the kinds that fell due after last, up to now, but none a minute

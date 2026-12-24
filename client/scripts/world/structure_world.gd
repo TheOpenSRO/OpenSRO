@@ -574,6 +574,29 @@ func forge_items(fortress: int) -> Array:
 			out.append({"id": int(c[2]), "gold": int(c[3]), "gp": int(c[4]), "minutes": int(c[5])})
 	return out
 
+## A fortress's blessings, refsiegeblessbuff.txt: [{id, skill, gold, gp}].
+func fortress_blessings(fortress: int) -> Array:
+	return _fortress_rows("refsiegeblessbuff.txt", 2, fortress).map(func(c: PackedStringArray) -> Dictionary:
+		return {"id": int(c[1]), "skill": int(c[3]), "gold": int(c[4]), "gp": int(c[5])})
+
+## A fortress's cave, refsiegedungeon.txt with its world's most people: {per_day,
+## most, gold, gp}, empty for none.
+func fortress_cave(fortress: int) -> Dictionary:
+	for c: PackedStringArray in _fortress_rows("refsiegedungeon.txt", 1, fortress):
+		var worlds := _fortress_rows("gameworlddata.txt", 0, int(c[2]), "")
+		return {"per_day": int(c[3]), "most": int(worlds[0][4]) if not worlds.is_empty() else 0, "gold": int(c[4]), "gp": int(c[5])}
+	return {}
+
+## The rows of a table in service whose column `col` is `id`; `service` "" for a
+## table without that column.
+func _fortress_rows(file: String, col: int, id: int, service: String = "1") -> Array:
+	var out := []
+	for line in TextDecode.utf16(_read_media(CHARACTERDATA + file)).split("\n"):
+		var c := line.strip_edges().split("\t")
+		if c.size() > 5 - int(service == "") and (service == "" or c[0] == service) and int(c[col]) == id:
+			out.append(c)
+	return out
+
 ## A structure's id (its event zone's) -> where it stands, in the world map's
 ## units.
 func siege_places() -> Dictionary:

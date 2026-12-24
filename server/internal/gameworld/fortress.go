@@ -185,3 +185,44 @@ func buildFortressForge(ref *Ref, t *reftable.Table) {
 			Gold: t.Int(r, "Gold"), GP: t.Int(r, "GP"), Minutes: int(t.Int(r, "Minutes"))})
 	}
 }
+
+// The export's files of refsiegeblessbuff and refsiegedungeon (OURS file names,
+// round 1067).
+const (
+	TableFortressBlessings = "fortressblessings"
+	TableFortressCaves     = "fortresscaves"
+)
+
+// Their columns, in order.
+var (
+	FortressBlessingColumns = []string{"ID", "FortressID", "SkillID", "Gold", "GP"}
+	FortressCaveColumns     = []string{"FortressID", "WorldID", "PerDay", "Gold", "GP"}
+)
+
+// FortressBlessing is one row of the first.
+type FortressBlessing struct {
+	ID, Fortress, Skill, Gold, GP int64
+}
+
+// FortressCave is one row of the second.
+type FortressCave struct {
+	Fortress int64
+	World    uint16
+	PerDay   int
+	Gold, GP int64
+}
+
+func buildFortressServices(ref *Ref, blessings, caves *reftable.Table) {
+	if t := blessings; t != nil {
+		for _, r := range t.Rows {
+			ref.FortressBlessings = append(ref.FortressBlessings, FortressBlessing{ID: t.Int(r, "ID"), Fortress: t.Int(r, "FortressID"),
+				Skill: t.Int(r, "SkillID"), Gold: t.Int(r, "Gold"), GP: t.Int(r, "GP")})
+		}
+	}
+	if t := caves; t != nil {
+		for _, r := range t.Rows {
+			ref.FortressCaves = append(ref.FortressCaves, FortressCave{Fortress: t.Int(r, "FortressID"), World: uint16(t.Int(r, "WorldID")),
+				PerDay: int(t.Int(r, "PerDay")), Gold: t.Int(r, "Gold"), GP: t.Int(r, "GP")})
+		}
+	}
+}

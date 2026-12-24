@@ -35,12 +35,20 @@ const CMD_FORGE_COLLECT := 0x10
 const CMD_TRAINER := 4
 const CMD_NOTICE_READ := 0x19
 const CMD_NOTICE_WRITE := 0x1a
+## The manager's blessings, {u32 blessing}, and the fortress's cave ("Blessings",
+## "The Cave of Discipline").
+const CMD_BLESS := 0x1c
+const CMD_CAVE_INFO := 0x1d
+const CMD_CAVE_OPEN := 0x1e
+const CMD_CAVE_ENTER := 0x1f
+const CMD_CAVE_LEAVE := 0x20
 ## The interaction id of a fortress's manager.
 const ID_MANAGER := 0x17
 const ID_BATTLE_AIDE := 0x19
 const ID_SMITH := 0x1a
 const ID_TRAINER := 0x1b
 const ID_PULLEY := 0x1f
+const ID_CAVE_EXIT := 0x28
 ## The guild positions that order from the two (READ s:0x63276c, s:0x632b5c).
 const PRODUCER := 8
 const TRAINER_ADMIN := 0x10
@@ -63,6 +71,8 @@ const INFO_TAKEN := 8
 const INFO_UNSEALED := 0x0a
 const INFO_REWARDED := 0x13
 const INFO_REWARD_LOST := 0x14
+const INFO_CAVE_OPENED := 0x15
+const INFO_CAVE_CLOSED := 0x16
 ## The war's notices -> {start, minutes} (READ c:0x895bb0).
 static var NOTICES := {1: [true, 30], 3: [false, 30], 4: [false, 20], 5: [false, 10], 9: [false, 1]}
 const INFO_STRUCT := 0x0b
@@ -93,6 +103,8 @@ signal taken(fortress: int, guild: String)
 signal unsealed(fortress: int)
 ## The war paid its holder; false: the master's bag was full.
 signal rewarded(ok: bool)
+## The guild's cave was opened, or is gone.
+signal cave_changed(open: bool)
 ## A structure's new state (SiegeStructNet.STATE_BROKEN).
 signal struct_state(uid: int, state: int)
 ## A fortress's structures, for the battle aide's map: [{id, ref, hp, state}].
@@ -212,6 +224,8 @@ func handle_info(data: PackedByteArray) -> bool:
 			rewarded.emit(true)
 		INFO_REWARD_LOST:
 			rewarded.emit(false)
+		INFO_CAVE_OPENED, INFO_CAVE_CLOSED:
+			cave_changed.emit(data[0] == INFO_CAVE_OPENED)
 		1, 3, 4, 5, 9:
 			notice.emit(NOTICES[data[0]][0], NOTICES[data[0]][1])
 		INFO_RATES:
@@ -341,8 +355,13 @@ func handle_reply(data: PackedByteArray) -> bool:
 				v = {"hired": c.u8()}
 			CMD_NOTICE_READ:
 				v = {"fortress": c.u32(), "notice": c.text()}
-			CMD_NOTICE_WRITE:
+			CMD_NOTICE_WRITE, CMD_BLESS, CMD_CAVE_OPEN:
 				pass
+			CMD_CAVE_INFO:
+				v = {"used": c.u8(), "open": c.u8() == 1, "inside": 0}
+				if v["open"]:
+					v["inside"] = c.u8()
+				v["paid"] = c.u8() == 1
 			CMD_TIMETABLE:
 				v = {"last": c.bytes(5), "next": c.bytes(5), "attacked": c.u8() != 0}
 			CMD_REQUEST_INFO:

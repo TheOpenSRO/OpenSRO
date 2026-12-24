@@ -287,37 +287,67 @@ OPEN: the limits on how many may enter, the headquarters, the seconds the client
 counts down to the revive, the list of structures (kind 0x0f) and the war's map, the
 smoke of a damaged structure, how the war's reward for a kill is worked out.
 
-## The dungeon — `FUN_00630450` (create), `FUN_00630760` (enter)
+## Blessings (round 1067)
 
-A fortress carries a dungeon with its own lifecycle, refused by:
+The manager's fourth line sells a buff to one member of the holding guild or its
+union (READ s:0x62fe70, c:0x6fe030). `refsiegeblessbuff.txt` has each fortress's:
+id, fortress, skill, gold, guild points. The line's text is also the question.
 
-| code | name | what it gates |
+- 0x705E `0x1c`, `{u32 fortress, u32 blessing}`; answer `{0x1c, 1}`.
+- The tests in the original's order: the asker's guild, the row, the skill, the
+  wait, a buff in its way, then gold and points.
+- The buff lasts as its skill says and survives a new login. The same blessing
+  again needs its skill's reuse time (an hour); the wait is kept in the timed
+  jobs as type `0x60` (OURS).
+
+| code | text |
+|---|---|
+| `0x2840` | `UIIT_MSG_FORTRESS_ERR_NOT_FOUND_BLESS_BUFF` |
+| `0x2841` | `UIIT_MSG_FORTRESS_ERR_CANT_ENGAGE_BLESS_BUFF` |
+| `0x284a` | `UIIT_SKILL_USE_FAIL_TIMEDELAY_COOL_TIME` |
+| `0x300c` | `UIIT_SKILL_USE_FAIL_OVERLAP`, a buff in its way |
+
+The client's texts for the codes are READ at c:0x7bafc4. It has none for `0x283d`
+(not of the guild or its union) and `0x283e` (no position for it); ours shows two
+of its other texts (OURS).
+
+## The Cave of Discipline (round 1067)
+
+The manager's seventh line: a cave of monsters for the holding guild and its
+union, world 61 (`INS_SIEGE_DUNGEON`), eight at a time on the server, thirty
+people in each. `refsiegedungeon.txt`: fortress, world, caves a day (2), gold
+(600,000), guild points (3,000).
+
+| command | does | answer |
 |---|---|---|
-| `0x2842` | `FORTRESS_ERR_NOT_FOUND_DUNGEON` | no such dungeon |
-| `0x2843` | `FORTRESS_ERR_CANT_CREATE_DUNGEON_BY_MAX_COUNT` | a cap on simultaneous dungeons |
-| `0x2844` | `FORTRESS_ERR_ALREADY_CREATED_DUNGEON` | one already exists |
-| `0x2845` | `FORTRESS_ERR_FAILED_CREATE_DUNGEON` | creation failed |
-| `0x2847` | `FORTRESS_ERR_NOT_CREATED_DUNGEON` | entering one that does not exist |
-| `0x2848` | `FORTRESS_ERR_IMPOSSIBLE_ENTRY_DUNGEON` | |
-| `0x2849` | `FORTRESS_ERR_IMPOSSIBLE_ENTRY_DUNGEON_BY_FULL` | an occupancy cap |
-| `0x284b` | `FORTRESS_ERR_NOT_CREATED_TIME_DUNGEON` | outside the creation window |
+| `0x1d` | asks | `{0x1d, 1, u8 used today, u8 open, [u8 inside, if open], u8 paid}` |
+| `0x1e` | opens one: the holder's master, commander, deputy or administrator | `{0x1e, 1}` |
+| `0x1f` | enters | the transfer |
+| `0x20` | leaves, at the exit gate inside (interaction `0x28`) | the transfer |
 
-**Neither cap's number is recovered.** Both the max count and the occupancy
-limit are read from a structure rather than compared against a literal, so there
-is nothing to quote. That is the honest state: the *rules* are enumerated, the
-*numbers* are not.
+- Opening is free. Whoever enters pays, their gold and their guild's points, once
+  for each cave; coming back in is free.
+- It stands for the world's 20 minutes, then puts everybody back where they came
+  from. News 0x385F `0x15` (open) and `0x16` (gone), `{u8 kind, u32 fortress}`, go
+  to the guild and its union.
+- None is opened or entered from the war's thirty-minute notice to its end.
+- `CreatedDungeonCount` and `CreatedDungeonTime` count the day's; another day or
+  another holder starts at none.
+- OURS: a new login puts a character back outside, as in the other instances.
+  Riding, carrying trade goods, wearing a job suit or being dead refuses the entry
+  with `0x2848`.
 
-**The structure's fields are now named**, which narrows it. `_SiegeFortress`
-introduces `CreatedDungeonCount` and `CreatedDungeonTime` to the binary's schema
-pool (`docs/protocol/db_columns.md`), alongside `TaxRatio`, `Tax`, `NPCHired`,
-`TempGuildID`, `Introduction` and `IntroductionModificationPermission`. So the
-max-count check compares against a per-fortress **database column**, not a
-constant — which is why no literal was found, and means the cap is server
-configuration rather than a recoverable engine value.
-
-Entry also charges — the path can refuse with `0x280e`
-`ERROR_GUILD_LEVEL_UP_GP_DEFICIT` or `0x280f` `NOT_ENOUGH_MONEY`, so a dungeon
-entry costs both guild points and gold.
+| code | text (`UIIT_MSG_FORTRESS_ERR_…`) |
+|---|---|
+| `0x2842` | `NOT_FOUND_DUNGEON` |
+| `0x2843` | `CANT_CREATE_DUNGEON_BY_MAX_COUNT` |
+| `0x2844` | `ALREADY_CREATED_DUNGEON` |
+| `0x2845` | `FAILED_CREATE_DUNGEON` |
+| `0x2846` | `FAILED_ENTRY_DUNGEON` |
+| `0x2847` | `NOT_CREATED_DUNGEON` |
+| `0x2848` | `IMPOSSIBLE_ENTRY_DUNGEON` |
+| `0x2849` | `IMPOSSIBLE_ENTRY_DUNGEON_BY_FULL` |
+| `0x284b` | `NOT_CREATED_TIME_DUNGEON` |
 
 ## The rest of the surface, enumerated but unread
 

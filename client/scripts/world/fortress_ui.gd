@@ -17,6 +17,12 @@ const KEY_FORGE := "fortress_forge"
 const KEY_TRAIN := "fortress_train"
 const KEY_GATE := "fortress_gate"
 const KEY_HIRE_ONE := "fortress_hire:"
+const KEY_BLESS := "fortress_bless"
+const KEY_BLESS_ONE := "fortress_bless:"
+const KEY_CAVE := "fortress_cave"
+const KEY_CAVE_OPEN := "fortress_cave_open"
+const KEY_CAVE_ENTER := "fortress_cave_enter"
+const KEY_CAVE_LEAVE := "fortress_cave_leave"
 const HIRE_GOLD := 30000
 ## READ s:0x4a8e10: an NPC's interaction range.
 const NPC_RANGE := 300.0
@@ -51,7 +57,15 @@ static var ERRORS := {0x2806: "UIIT_MSG_FORT_MANAGER_EMPLOY_NOTGRANT", 0x2807: "
 	0x280a: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_01", 0x2816: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_02",
 	0x2819: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_03", 0x281a: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_04",
 	0x281b: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_05", 0x281c: "UIIT_MSG_FORT_SMITH_PRODUCT_ERROR_06",
-	0x284c: "UIIT_MSG_GUILD_INTRODUCE_ERR"}
+	0x284c: "UIIT_MSG_GUILD_INTRODUCE_ERR",
+	0x2840: "UIIT_MSG_FORTRESS_ERR_NOT_FOUND_BLESS_BUFF", 0x2841: "UIIT_MSG_FORTRESS_ERR_CANT_ENGAGE_BLESS_BUFF",
+	0x2842: "UIIT_MSG_FORTRESS_ERR_NOT_FOUND_DUNGEON", 0x2843: "UIIT_MSG_FORTRESS_ERR_CANT_CREATE_DUNGEON_BY_MAX_COUNT",
+	0x2844: "UIIT_MSG_FORTRESS_ERR_ALREADY_CREATED_DUNGEON", 0x2845: "UIIT_MSG_FORTRESS_ERR_FAILED_CREATE_DUNGEON",
+	0x2846: "UIIT_MSG_FORTRESS_ERR_FAILED_ENTRY_DUNGEON", 0x2847: "UIIT_MSG_FORTRESS_ERR_NOT_CREATED_DUNGEON",
+	0x2848: "UIIT_MSG_FORTRESS_ERR_IMPOSSIBLE_ENTRY_DUNGEON", 0x2849: "UIIT_MSG_FORTRESS_ERR_IMPOSSIBLE_ENTRY_DUNGEON_BY_FULL",
+	0x300c: "UIIT_SKILL_USE_FAIL_OVERLAP", 0x284a: "UIIT_SKILL_USE_FAIL_TIMEDELAY_COOL_TIME", 0x284b: "UIIT_MSG_FORTRESS_ERR_NOT_CREATED_TIME_DUNGEON",
+	# OURS: the original says nothing for these two.
+	0x283d: "UIIT_MSG_FORT_MANAGER_EMPLOY_NOTGRANT", 0x283e: "UIIT_MSG_GUILDERR_PERMISSION_DENIED"}
 
 var world: Node
 var net: FortressNet
@@ -82,6 +96,7 @@ func setup(w: Node) -> void:
 	net.rewarded.connect(on_rewarded)
 	net.struct_state.connect(on_struct_state)
 	net.structs_listed.connect(on_structs)
+	net.cave_changed.connect(on_cave)
 
 func _exit_tree() -> void:
 	if net != null and net.answered.is_connected(on_answer):
@@ -94,12 +109,12 @@ func _exit_tree() -> void:
 		net.rewarded.disconnect(on_rewarded)
 		net.struct_state.disconnect(on_struct_state)
 		net.structs_listed.disconnect(on_structs)
+		net.cave_changed.disconnect(on_cave)
 	world = null
 
 ## The manager's lines (READ c:0x6fe030 item 0x33): tax, hiring (red for the
-## union's members), the war's business, notice, GP history. Not offered, as the
-## server has neither yet: the blessing, the dungeon. The official's (item 0x34):
-## the sign-up.
+## union's members), the war's business, the blessings, notice, GP history, the
+## cave. The official's (item 0x34): the sign-up.
 static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
 	if ids.has(FortressNet.ID_OFFICIAL):
 		return [NpcServiceReader.Service.new(KEY_REQUEST, "Application / cancellation of fortress war", "SN_FORTRESS_OFFICIAL_WARAPPLY")]
@@ -109,6 +124,8 @@ static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
 		return [NpcServiceReader.Service.new(KEY_FORGE, "Producing items", "SN_FORTRESS_SMITH_PRODUCT")]
 	if ids.has(FortressNet.ID_TRAINER):
 		return [NpcServiceReader.Service.new(KEY_TRAIN, "Training", "UIIT_STT_FORT_ETC_TRAINING")]
+	if ids.has(FortressNet.ID_CAVE_EXIT):
+		return [NpcServiceReader.Service.new(KEY_CAVE_LEAVE, "Exit Fortress Instance Dungeon", "UIIT_STT_FORTRESS_DUNGEON_EXIT")]
 	if not ids.has(FortressNet.ID_MANAGER):
 		return []
 	NpcTalkView.line_colours.erase(KEY_HIRE)
@@ -117,7 +134,9 @@ static func services(ids: PackedByteArray, own: int, fortress: int) -> Array:
 	var S := NpcServiceReader.Service
 	return [S.new(KEY_TAX, "Tax management", "SN_FORTRESS_MANAGER_TAX"), S.new(KEY_HIRE, "Employing fortress NPC", "SN_FORTRESS_MANAGER_NPC"),
 		S.new(KEY_WAR, "Jobs for Fortress War", "SN_FORTRESS_MANAGER_SERVICE"),
-		S.new(KEY_NOTICE, "About Guild", "UIIT_PAG_GUILD_INTRODUCE"), S.new(KEY_GP, "GP Usage History", "UIIT_STT_GUILD_GP_HISTORY")]
+		S.new(KEY_BLESS, "Fortress War Blessing Buff", "UIIT_STT_FORTRESS_BUFF"),
+		S.new(KEY_NOTICE, "About Guild", "UIIT_PAG_GUILD_INTRODUCE"), S.new(KEY_GP, "GP Usage History", "UIIT_STT_GUILD_GP_HISTORY"),
+		S.new(KEY_CAVE, "Cave of Discipline (Fortress Instance Dungeon)", "UIIT_STT_FORTRESS_DUNGEON")]
 
 ## The state of the gate whose pulley was talked to last.
 static var gate_state := 0
@@ -201,8 +220,22 @@ func handle_service(key: String) -> bool:
 			_send(FortressNet.CMD_NOTICE_READ)
 		KEY_GP:
 			NetClient.guild_manage(GuildPart2Net.OP_GP_HISTORY, GuildPart2Net.encode_gp_history(_npc))
+		KEY_BLESS:
+			world.call("_replace_talk", _text("UIIT_MSG_FORTRESS_BUFF_SELECT", "Which blessing buff will you receive?"), bless_lines())
+		KEY_CAVE:
+			_send(FortressNet.CMD_CAVE_INFO)
+		KEY_CAVE_OPEN:
+			if not _cave.get("open", true):
+				_send(FortressNet.CMD_CAVE_OPEN)
+		KEY_CAVE_ENTER:
+			enter_cave()
+		KEY_CAVE_LEAVE:
+			_send(FortressNet.CMD_CAVE_LEAVE)
 		_:
-			ask_hire(key.trim_prefix(KEY_HIRE_ONE).to_int())
+			if key.begins_with(KEY_BLESS_ONE):
+				ask_blessing(key.trim_prefix(KEY_BLESS_ONE).to_int())
+			else:
+				ask_hire(key.trim_prefix(KEY_HIRE_ONE).to_int())
 	return true
 
 func _send(cmd: int, extra: PackedByteArray = PackedByteArray()) -> void:
@@ -228,6 +261,74 @@ func hire_lines() -> Array:
 			NpcTalkView.line_colours[key] = COLOUR_OFF
 		out.append(NpcServiceReader.Service.new(key, "%s %s" % [_text(STAFF[bit][0], STAFF[bit][0]), fee]))
 	return out
+
+## The blessings this fortress sells, each with its price (READ c:0x6fe030 item
+## 0x33 page 2).
+func bless_lines() -> Array:
+	return _tables().fortress_blessings(_id).map(func(b: Dictionary) -> Object:
+		return NpcServiceReader.Service.new("%s%d" % [KEY_BLESS_ONE, b["id"]], _blessing_text(b)))
+
+func _blessing_text(b: Dictionary) -> String:
+	return _fill("UIIT_STT_FORTRESS_BUFF_NAME", "%s Buff (%d Gold, %d GP req'd)", [_skill_title(b["skill"]), b["gold"], b["gp"]])
+
+func _skill_title(id: int) -> String:
+	var board: Object = world.get("_hud_buff_board")
+	if board == null:
+		return str(id)
+	var code := String(board.catalog.info(id).get("name_code", ""))
+	return board.catalog.text_of(code) if code != "" else str(id)
+
+## The same line is the question (READ c:0x6ff8d0).
+func ask_blessing(id: int) -> void:
+	for b: Dictionary in _tables().fortress_blessings(_id):
+		if b["id"] == id:
+			_ask(_blessing_text(b), func() -> void: _send(FortressNet.CMD_BLESS, _struct_bytes(id, 0)))
+
+func _tables() -> Object:
+	return world.call("_structure_world")
+
+## What the server said of the cave last.
+var _cave := {}
+
+## The cave's page (READ c:0x6fe030 item 0x33 page 3): how many the day has
+## left, whether one is open, the lines to open and to enter.
+func show_cave(v: Dictionary) -> void:
+	_cave = v
+	var row: Dictionary = _tables().fortress_cave(_id)
+	if row.is_empty():
+		return
+	var left := maxi(int(row["per_day"]) - int(v["used"]), 0)
+	var state := _text("UIIT_MSG_FORTRESS_DUNGEON_INTRODUCE_CREATED", "The fortress instance dungeon has been created.") if v["open"] \
+		else _text("UIIT_MSG_FORTRESS_DUNGEON_INTRODUCE_NOT_CREATED", "No fortress instance dungeon has been created.")
+	NpcTalkView.line_colours.erase(KEY_CAVE_OPEN)
+	NpcTalkView.line_colours.erase(KEY_CAVE_ENTER)
+	if left == 0 or v["open"]:
+		NpcTalkView.line_colours[KEY_CAVE_OPEN] = COLOUR_OFF
+	if not v["open"]:
+		NpcTalkView.line_colours[KEY_CAVE_ENTER] = COLOUR_OFF
+	var S := NpcServiceReader.Service
+	world.call("_replace_talk", _fill("UIIT_MSG_FORTRESS_DUNGEON_INTRODUCE", "Caves left today: %d\n%s", [left, state]), [
+		S.new(KEY_CAVE_OPEN, _fill("UIIT_STT_FORTRESS_DUNGEON_CREATE", "Generate Cave of Discipline (Fortress Instance Dungeon)", [left])),
+		S.new(KEY_CAVE_ENTER, _fill("UIIT_STT_FORTRESS_DUNGEON_ENTER", "Enter Cave of Discipline (Fortress Instance Dungeon) (%d/%d)",
+			[v["inside"], row["most"]]))])
+
+## The first way in is paid for, and asked about; back in is free.
+func enter_cave() -> void:
+	if not _cave.get("open", false):
+		return
+	var enter := func() -> void: _send(FortressNet.CMD_CAVE_ENTER)
+	if _cave["paid"]:
+		enter.call()
+		return
+	var row: Dictionary = _tables().fortress_cave(_id)
+	_ask(_fill("UIIT_STT_GUILD_DUNGEON_CREATE_GP_GOLD_CONSUME",
+		"Will you enter the Cave of Discipline (Fortress Instance Dungeon)?  [%d] Gold and [%d] GP are required to enter.", [row["gold"], row["gp"]]), enter)
+
+func on_cave(open: bool) -> void:
+	if open:
+		_news("UIIT_MSG_FORTRESS_DUNGEON_CREATE_COMPLATE_MSG", "Fortress Instance Dungeon has been generated.")
+	else:
+		_news("UIIT_MSG_FORTRESS_DUNGEON_CLOSE_COMPLATE_MSG", "Fortress Instance Dungeon has been removed.")
 
 func ask_hire(bit: int) -> void:
 	if not STAFF.has(bit) or net.hired & bit != 0 or not _is_master():
@@ -286,6 +387,12 @@ func on_answer(cmd: int, code: int, v: Dictionary) -> void:
 		FortressNet.CMD_UPGRADE:
 			_line("UIIT_MSG_FORT_BATTLEAIDE_UPGRADE_COMPLETE", "[%s] Upgrade is complete.", [_struct_name(int(v["id"]))])
 			_send(FortressNet.CMD_UPGRADES)
+		FortressNet.CMD_BLESS:
+			_line("UIIT_MSG_FORTRESS_BUFF", "You have received the Fortress War Blessing Buff.")
+		FortressNet.CMD_CAVE_INFO:
+			show_cave(v)
+		FortressNet.CMD_CAVE_OPEN:
+			_send(FortressNet.CMD_CAVE_INFO)
 		FortressNet.CMD_NOTICE_READ:
 			_open_notice(String(v["notice"]))
 		FortressNet.CMD_NOTICE_WRITE:

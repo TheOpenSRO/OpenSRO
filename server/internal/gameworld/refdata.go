@@ -61,7 +61,7 @@ const (
 // TableNames is every table LoadDir reads (the trigger tables included).
 func TableNames() []string {
 	return append([]string{TableWorld, TableWorldConfig, TableGroup, TableGroupConfig, TableGroupBind,
-		TableRegion, TableStartPos, TableWorldNPC, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates, TableFortressStructures, TableFortressRanks, TableFortressRewards, TableFortressUpgrades, TableFortressForge}, trigger.TableNames...)
+		TableRegion, TableStartPos, TableWorldNPC, TableEventZone, TableAssignedDrop, TableObjectString, TableInstanceGates, TableFortressStructures, TableFortressRanks, TableFortressRewards, TableFortressUpgrades, TableFortressForge, TableFortressBlessings, TableFortressCaves}, trigger.TableNames...)
 }
 
 // StartPos is one _RefInstance_World_Start_Pos row: an arrival point.
@@ -192,6 +192,9 @@ type Ref struct {
 	FortressRewards []FortressReward
 	// FortressForge is what the fortresses' NPCs make.
 	FortressForge []FortressMade
+	// FortressBlessings and FortressCaves are what a fortress offers its holder.
+	FortressBlessings []FortressBlessing
+	FortressCaves     []FortressCave
 	// named are objectstring.ifo's positions by name (NamedPlace).
 	named map[string]StartPos
 }
@@ -390,6 +393,7 @@ func Build(tables trigger.Tables) (*Ref, error) {
 	buildFortressRanks(ref, tables(TableFortressRanks))
 	buildFortressRewards(ref, tables(TableFortressRewards))
 	buildFortressForge(ref, tables(TableFortressForge))
+	buildFortressServices(ref, tables(TableFortressBlessings), tables(TableFortressCaves))
 	ref.AssignedDrops = map[int64][]AssignedDrop{}
 	if t := tables(TableAssignedDrop); t != nil {
 		for _, r := range t.Rows {

@@ -34,6 +34,7 @@ type fortressRuntime struct {
 	items ItemLookup
 	// forgeMu keeps two orders or two collections apart.
 	forgeMu sync.Mutex
+	caves   fortressCaves
 }
 
 var fortressRT atomic.Pointer[fortressRuntime]
@@ -78,7 +79,8 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 	refuse := func(code uint16) { reply(siege.EncodeRefusal(cmd, code)) }
 	switch cmd {
 	case siege.CmdTaxInfo, siege.CmdSetTaxRatio, siege.CmdTaxCollect, siege.CmdNPCInfo, siege.CmdHireNPC,
-		siege.CmdNoticeRead, siege.CmdNoticeWrite, siege.CmdTimetable:
+		siege.CmdNoticeRead, siege.CmdNoticeWrite, siege.CmdTimetable,
+		siege.CmdBless, siege.CmdCaveInfo, siege.CmdCaveOpen, siege.CmdCaveEnter:
 	case siege.CmdRequestInfo, siege.CmdRequest, siege.CmdUnrequest:
 		npc := binary.LittleEndian.Uint32(data)
 		if _, offers := npcOffers(e, npc, siege.OfficialInteraction); !offers {
@@ -94,6 +96,15 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 			return
 		}
 		rt.aide(ctx, sess, e, cmd, body)
+		return
+	case siege.CmdCaveLeave:
+		if _, offers := npcOffers(e, binary.LittleEndian.Uint32(data), siege.CaveExitInteraction); !offers {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		if code := rt.leaveCave(ctx, sess, e); code != 0 {
+			refuse(code)
+		}
 		return
 	case siege.CmdOperate:
 		npc := binary.LittleEndian.Uint32(data)
@@ -131,6 +142,8 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 	id := int64(binary.LittleEndian.Uint32(body))
 	body = body[4:]
 	switch cmd {
+	case siege.CmdBless, siege.CmdCaveInfo, siege.CmdCaveOpen, siege.CmdCaveEnter:
+		rt.answerService(ctx, sess, e, cmd, id, body)
 	case siege.CmdTaxInfo:
 		f, err := rt.store.Get(ctx, id)
 		if err != nil {

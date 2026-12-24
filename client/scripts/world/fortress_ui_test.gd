@@ -99,7 +99,7 @@ func _initialize() -> void:
 	ui.net.own = 3
 	ui.send = func(d: PackedByteArray) -> void: sent.append(d.hex_encode())
 
-	_check((Ui.services(PackedByteArray([0x17]), 3, 3) as Array).size() == 5 and (Ui.services(PackedByteArray([1]), 3, 3) as Array).is_empty(), "the manager's five lines")
+	_check((Ui.services(PackedByteArray([0x17]), 3, 3) as Array).size() == 7 and (Ui.services(PackedByteArray([1]), 3, 3) as Array).is_empty(), "the manager's seven lines")
 	_check(not ui.handle_service("storage"), "another NPC's line is left alone")
 	ui.handle_service("fortress_tax")
 	_check(sent == ["070000000003000000"], "tax asks (got %s)" % [sent])
