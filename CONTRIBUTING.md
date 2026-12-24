@@ -25,3 +25,10 @@ Open them against `dev`. These checks run, on GitHub's own machines:
   writes them, so they conflict. Describe the change in the pull request; the maintainer adds
   the entry, its round number and the version.
 - Add a test that fails without the change.
+
+## Your name on your work
+
+Commit under your own name, with an email address linked to your GitHub
+account (GitHub's `noreply` address works). GitHub credits a commit to the
+account its author email belongs to, not to whoever opened the pull request.
+Merged work is also listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
