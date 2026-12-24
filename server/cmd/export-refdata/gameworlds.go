@@ -25,7 +25,8 @@ package main
 //
 //   - (round 1058) the client's characterdata parts: their rows of TypeID
 //     1/2/5, the fortresses' structures, written as fortressstructures.csv; its
-//     siegefortressbattlerank.txt, written as fortressranks.csv.
+//     siegefortressbattlerank.txt, written as fortressranks.csv; (round 1063)
+//     its siegefortressitemforge.txt, written as fortressforge.csv.
 //
 // Nothing else is read; the region, start-position, group and trigger tables
 // exist only in the server's database.
@@ -95,6 +96,14 @@ func exportGameWorlds(out string, paths []string) error {
 				return fmt.Errorf("reading %s: %w", p, err)
 			}
 			appendFortressUpgrades(dumps, rows)
+			continue
+		}
+		if strings.EqualFold(base, "siegefortressitemforge.txt") {
+			rows, err := readTable(p)
+			if err != nil {
+				return fmt.Errorf("reading %s: %w", p, err)
+			}
+			appendFortressForge(dumps, rows)
 			continue
 		}
 		if strings.EqualFold(base, "siegefortressbattlerank.txt") {
@@ -229,6 +238,22 @@ func appendFortressRanks(dumps map[string]*reftable.Table, rows [][]string) {
 		}
 	}
 	dumps[gameworld.TableFortressRanks] = t
+}
+
+// appendFortressForge takes siegefortressitemforge's rows in service: service,
+// fortress, item, gold, guild points, minutes.
+func appendFortressForge(dumps map[string]*reftable.Table, rows [][]string) {
+	t := reftable.New(gameworld.FortressForgeColumns...)
+	for _, r := range rows {
+		if len(r) >= 6 && strings.TrimSpace(r[0]) == "1" {
+			out := make([]string, 5)
+			for i := range out {
+				out[i] = strings.TrimSpace(r[i+1])
+			}
+			t.Append(out...)
+		}
+	}
+	dumps[gameworld.TableFortressForge] = t
 }
 
 // fmtFloat writes a float32's value exactly enough to read it back.

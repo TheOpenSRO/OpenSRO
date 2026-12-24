@@ -3204,7 +3204,7 @@ func main() {
 		session.PartyMatchHandler(partyMatchDeps),
 		session.GuildHandler(chars, guilds, hub),
 		// The fortresses (round 1055, fortress.go): 0x705e.
-		session.FortressHandler(fortresses, chars, hub),
+		session.FortressHandler(fortresses, chars, hub, inv, refItems),
 		// The academy (round 865, session/academy.go): 0x7470..0x747F, 0x7483.
 		session.AcademyHandler(),
 		// The guild storage (round 844, guildstorage.go): 0x7250..0x7252;

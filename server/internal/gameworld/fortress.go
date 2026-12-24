@@ -155,3 +155,27 @@ func buildFortressRewards(ref *Ref, t *reftable.Table) {
 		}
 	}
 }
+
+// TableFortressForge is the export's file of siegefortressitemforge (OURS file
+// name, round 1063): what each fortress's blacksmith and trainer make.
+const TableFortressForge = "fortressforge"
+
+// FortressForgeColumns are its columns, in order; Gold, GP and Minutes are one
+// piece's.
+var FortressForgeColumns = []string{"FortressID", "ItemID", "Gold", "GP", "Minutes"}
+
+// FortressMade is one row of it.
+type FortressMade struct {
+	Fortress, Item, Gold, GP int64
+	Minutes                  int
+}
+
+func buildFortressForge(ref *Ref, t *reftable.Table) {
+	if t == nil {
+		return
+	}
+	for _, r := range t.Rows {
+		ref.FortressForge = append(ref.FortressForge, FortressMade{Fortress: t.Int(r, "FortressID"), Item: t.Int(r, "ItemID"),
+			Gold: t.Int(r, "Gold"), GP: t.Int(r, "GP"), Minutes: int(t.Int(r, "Minutes"))})
+	}
+}

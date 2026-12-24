@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -140,13 +141,17 @@ type Store interface {
 	// ClearRequests withdraws every guild and counts them.
 	ClearRequests(ctx context.Context) (int, error)
 	// SetHolder is a war's capture: guild holds the fortress until the end,
-	// and the hired NPCs go.
+	// and the hired NPCs go with what they were making.
 	SetHolder(ctx context.Context, id, guild int64) error
 	// SetOwner is a war's end with guild as the owner.
 	SetOwner(ctx context.Context, id, guild int64) error
 	// SavedStructs is every structure that was ever changed; SaveStruct keeps one.
 	SavedStructs(ctx context.Context) ([]Saved, error)
 	SaveStruct(ctx context.Context, s Saved) error
+	// Order is what a fortress's blacksmith, or its trainer, has in hand;
+	// SaveOrder keeps it, one of no pieces taking it away.
+	Order(ctx context.Context, fortress int64, trainer bool) (Order, error)
+	SaveOrder(ctx context.Context, o Order) error
 }
 
 // Request is one guild's place in the next war.
@@ -168,6 +173,7 @@ type MemStore struct {
 	rows     map[int64]Fortress
 	requests []Request
 	structs  map[[2]int64]Saved
+	orders   map[orderKey]Order
 }
 
 // NewMemStore has every fortress in service, unowned but for the rows given.
@@ -258,7 +264,11 @@ func (m *MemStore) HireNPC(_ context.Context, id int64, npc uint8) error {
 
 // SetHolder implements Store.
 func (m *MemStore) SetHolder(_ context.Context, id, guild int64) error {
-	return m.change(id, func(f *Fortress) error { f.TempGuildID, f.NPCHired = guild, 0; return nil })
+	return m.change(id, func(f *Fortress) error {
+		f.TempGuildID, f.NPCHired = guild, 0
+		maps.DeleteFunc(m.orders, func(k orderKey, _ Order) bool { return k.fortress == id })
+		return nil
+	})
 }
 
 // SetOwner implements Store.
@@ -325,6 +335,14 @@ CREATE TABLE IF NOT EXISTS siege_struct (
 	state        INTEGER NOT NULL DEFAULT 0,
 	made         BIGINT NOT NULL DEFAULT 0,
 	PRIMARY KEY (fortress_id, structure_id)
+);
+CREATE TABLE IF NOT EXISTS siege_order (
+	fortress_id BIGINT NOT NULL,
+	trainer     BOOLEAN NOT NULL,
+	item_id     BIGINT NOT NULL,
+	count       INTEGER NOT NULL,
+	ready       BIGINT NOT NULL,
+	PRIMARY KEY (fortress_id, trainer)
 );
 CREATE TABLE IF NOT EXISTS siege_fortress (
 	fortress_id   BIGINT PRIMARY KEY,
@@ -431,7 +449,8 @@ func (s *SQLStore) HireNPC(ctx context.Context, id int64, npc uint8) error {
 
 // SetHolder implements Store.
 func (s *SQLStore) SetHolder(ctx context.Context, id, guild int64) error {
-	return s.exec(ctx, ErrNoFortress, `UPDATE siege_fortress SET temp_guild_id = $2, npc_hired = 0 WHERE fortress_id = $1`, id, guild)
+	return s.exec(ctx, ErrNoFortress, `WITH dropped AS (DELETE FROM siege_order WHERE fortress_id = $1)
+UPDATE siege_fortress SET temp_guild_id = $2, npc_hired = 0 WHERE fortress_id = $1`, id, guild)
 }
 
 // SetOwner implements Store.

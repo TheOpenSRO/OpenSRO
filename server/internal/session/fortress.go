@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
@@ -28,17 +30,21 @@ type fortressRuntime struct {
 	store siege.Store
 	chars character.Store
 	hub   *world.Hub
+	bag   inventory.Store
+	items ItemLookup
+	// forgeMu keeps two orders or two collections apart.
+	forgeMu sync.Mutex
 }
 
 var fortressRT atomic.Pointer[fortressRuntime]
 
 // FortressHandler serves 0x705e. A nil store has no fortresses.
-func FortressHandler(store siege.Store, chars character.Store, hub *world.Hub) gateway.Handler {
+func FortressHandler(store siege.Store, chars character.Store, hub *world.Hub, bag inventory.Store, items ItemLookup) gateway.Handler {
 	if store == nil {
 		fortressRT.Store(nil)
 		return func(context.Context, *gateway.Session, *proto.Packet) error { return nil }
 	}
-	rt := &fortressRuntime{store: store, chars: chars, hub: hub}
+	rt := &fortressRuntime{store: store, chars: chars, hub: hub, bag: bag, items: items}
 	fortressRT.Store(rt)
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		if p.Opcode == siege.OpCommand {
@@ -90,6 +96,18 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 		rt.aide(ctx, sess, e, cmd, body)
 		return
 	default:
+		if _, trainer, ok := forgeCommand(cmd); ok {
+			maker := siege.SmithInteraction
+			if trainer {
+				maker = siege.TrainerInteraction
+			}
+			if _, offers := npcOffers(e, binary.LittleEndian.Uint32(data), maker); !offers {
+				refuse(siege.ErrNotFound)
+				return
+			}
+			rt.forge(ctx, sess, e, cmd, body)
+			return
+		}
 		refuse(siege.ErrUnknownCommand)
 		return
 	}

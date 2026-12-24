@@ -141,6 +141,10 @@ func TestSQLStore1055(t *testing.T) {
 		t.Fatal(err)
 	}
 	holderOf(t, context.Background(), s)
+	if _, err := db.Exec(`TRUNCATE siege_order`); err != nil {
+		t.Fatal(err)
+	}
+	testOrders(t, s)
 }
 
 func TestWire1055(t *testing.T) {

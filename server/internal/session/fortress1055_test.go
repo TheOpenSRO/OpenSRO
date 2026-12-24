@@ -40,12 +40,13 @@ func startFortress1055(t *testing.T) *fortress1055 {
 	keeper.Flags, keeper.Interact = npcspawn.FlagInteractions, []byte{siege.ManagerInteraction}
 	installNPCsForTest(t, keeper)
 	store := siege.NewMemStore()
+	var rt *fortressRuntime
 	f := startDeadWorldFixtureWith(t, func(chars character.Store, hub *world.Hub) gateway.Handler {
-		h := gateway.Chain(testGuildHandler(t, chars, guilds, hub), FortressHandler(store, chars, hub))
-		fortressRT.Store(nil) // the fixture's logins expect no list
+		h := gateway.Chain(testGuildHandler(t, chars, guilds, hub), FortressHandler(store, chars, hub, nil, nil))
+		rt = fortressRT.Swap(nil) // the fixture's logins expect no list
 		return h
 	})
-	fortressRT.Store(&fortressRuntime{store: store, chars: f.chars, hub: f.hub})
+	fortressRT.Store(rt)
 	SetClusterOpenHub(f.hub)
 	t.Cleanup(func() { SetClusterOpenHub(nil); fortressRT.Store(nil) })
 	ea, _ := f.hub.FindByName("Aria")

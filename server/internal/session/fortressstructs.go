@@ -61,6 +61,7 @@ type fortressField struct {
 	battles map[int64]*siege.Battle
 	ranks   []siege.Rank // lowest first
 	rewards []gameworld.FortressReward
+	forge   []gameworld.FortressMade
 	// lying is how many seconds each dead fighter has lain on the ground.
 	lying map[int64]int
 }
@@ -70,7 +71,7 @@ var fortressStanding atomic.Pointer[fortressField]
 // StandFortresses stands every fortress's structures at their first level.
 // Barricades and what nobody has built stay away.
 func StandFortresses(hub *world.Hub, monsters *combat.Hub, ref *gameworld.Ref, logger *slog.Logger) {
-	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, worlds: map[int64]*gameworld.WorldRef{}, rewards: ref.FortressRewards}
+	f := &fortressField{hub: hub, monsters: monsters, objects: ref.FortressObjects, battles: map[int64]*siege.Battle{}, worlds: map[int64]*gameworld.WorldRef{}, rewards: ref.FortressRewards, forge: ref.FortressForge}
 	for _, r := range ref.FortressRanks {
 		f.ranks = append(f.ranks, siege.Rank{Kills: r.Kills, Skill: r.Skill})
 	}
