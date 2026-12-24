@@ -19,6 +19,11 @@ import (
 // walls, which the rest of the line falls into.
 const gateHalfWidth = 80.0
 
+// gateHeight is how far above its foot a gate stops anybody: the roof of the
+// gatehouse and the top of the wall, 120 and more up, are walked freely
+// (MEASURED: the doors are 98 to 120 high).
+const gateHeight = 100.0
+
 // gateLine is a gate's line in its bucket's frame, placed as a map object is
 // (navmesh.Place).
 func gateLine(bucket string, p gameworld.ZonePlace) [4]float64 {
@@ -50,7 +55,7 @@ func (f *fortressField) gateStop(e world.Entity, x0, z0, x1, z1 float64) (x, z f
 		return x, z, false
 	}
 	for _, s := range f.structs {
-		if s.Kind != siege.Gate || s.zone != e.Zone {
+		if s.Kind != siege.Gate || s.zone != e.Zone || math.Abs(e.Pos.Y-s.pos.Y) > gateHeight {
 			continue
 		}
 		sx, sz, crosses := gameworld.LineStop(s.line, x0, z0, x, z)

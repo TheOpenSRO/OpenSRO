@@ -55,12 +55,20 @@ func setup(w: Node) -> void:
 	net.answered.connect(on_answer)
 	net.period_changed.connect(on_period)
 	net.ranked.connect(on_ranked)
+	net.notice.connect(on_notice)
+	net.taken.connect(on_taken)
+	net.unsealed.connect(on_unsealed)
+	net.struct_state.connect(on_struct_state)
 
 func _exit_tree() -> void:
 	if net != null and net.answered.is_connected(on_answer):
 		net.answered.disconnect(on_answer)
 		net.period_changed.disconnect(on_period)
 		net.ranked.disconnect(on_ranked)
+		net.notice.disconnect(on_notice)
+		net.taken.disconnect(on_taken)
+		net.unsealed.disconnect(on_unsealed)
+		net.struct_state.disconnect(on_struct_state)
 	world = null
 
 ## The manager's lines (READ c:0x6fe030 item 0x33): tax, hiring (red for the
@@ -189,6 +197,30 @@ func on_period(kind: int) -> void:
 	if t != "":
 		world.call("_show_banner", "gm_notice", t)
 
+## The war's news on the banner and in the system window (READ c:0x895bb0).
+func _news(key: String, english: String, args: Array = []) -> void:
+	world.call("_show_banner", "gm_notice", _line(key, english, args))
+
+func on_notice(start: bool, minutes: int) -> void:
+	if start:
+		_news("UIIT_MSG_FORT_WAR_BEFOREBEGIN", "It is [%d] minutes before start of the fortress war.", [minutes])
+	else:
+		_news("UIIT_MSG_FORT_WAR_BEFOREEND", "It is [%d] minutes before end of the fortress war.", [minutes])
+
+func on_taken(fortress: int, guild: String) -> void:
+	_news("UIIT_MSG_FORT_WAR_CONQUER", "[%s] guild occupied [%s].", [guild, _fortress_text(fortress)])
+
+func on_unsealed(_fortress: int) -> void:
+	_line("UIIT_MSG_FORT_STRUCTURE_STATUS_CANCEL", "All of the seals protecting Fortress Heart is now being removed. You can attack Fortress Heart in a minute.")
+
+## A structure that broke, told on the fortress's ground.
+func on_struct_state(uid: int, state: int) -> void:
+	if state & 1 == 0 or not world.call("_in_fortress_war"):
+		return
+	var called := String(world.call("_structure_title", uid))
+	if called != "":
+		_news("UIIT_MSG_FORT_STRUCTURE_STATUS_DESTROY", "[%s] is destroyed.", [called])
+
 ## The ranks' names, which are their buffs' (siegefortressbattlerank.txt names the
 ## skill).
 static var RANKS := ["SN_SKILL_ASSAULTING_SOILDER", "SN_SKILL_ELITE_ASSAULTING_SOILDER", "SN_SKILL_CENTURION",
@@ -200,17 +232,6 @@ func on_ranked(who: String, rank: int) -> void:
 	var key := String(RANKS[rank - 1])
 	_line("UIIT_MSG_FORT_BATTLERANK_GRANT", "[%s] acquired position [%s].",
 		[who if who != "" else NetClient.current_character_name, _text(key, key)])
-
-## Whether a region is a fortress's ground: the region table gives each one of
-## its own, a town and a field part, by the name <city>_Fortress (MEASURED: the
-## same regions the server's fortress worlds have).
-static func is_ground(table: RegioninfoReader.ParsedTable, region: Vector2i) -> bool:
-	if table == null:
-		return false
-	for i in table.zone_indices_for(region.x, region.y):
-		if table.zones[i].name_bytes.get_string_from_ascii().ends_with("_Fortress"):
-			return true
-	return false
 
 func _open_business(v: Dictionary) -> void:
 	if business_window != null and is_instance_valid(business_window):
@@ -339,7 +360,10 @@ func _ask(question: String, on_yes: Callable) -> void:
 	box.centre_on(_hud().get_viewport_rect().size)
 
 func _name() -> String:
-	var key := FortressNet.name_strid(_id)
+	return _fortress_text(_id)
+
+func _fortress_text(id: int) -> String:
+	var key := FortressNet.name_strid(id)
 	return _text(key, key)
 
 func _text(key: String, fallback: String) -> String:

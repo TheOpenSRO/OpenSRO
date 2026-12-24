@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
@@ -38,6 +39,11 @@ func fortressStrikeCode(characterID int64, m combat.Monster) int {
 	if code := siege.CanAttack(t); code != 0 {
 		return code
 	}
+	if s.Kind == siege.Heart {
+		if code := b.HeartSealed(time.Now()); code != 0 {
+			return code
+		}
+	}
 	// OURS: who has no part in this war cannot hit either. The original
 	// sends them out of the fortress's world as the war begins.
 	if g == nil || b.SideOf(g.ID) == siege.Outsider {
@@ -57,6 +63,10 @@ func fortressRefusalText(code int) string {
 	switch code {
 	case siege.ErrCannotAttackAlly:
 		return "UIIT_MSG_FORT_BATTLE_ERR_CANT_ATTACK_ALLYGUILD"
+	case siege.ErrTowersStand:
+		return "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_NOTDESTROYGUARD"
+	case siege.ErrSealOpening:
+		return "UIIT_MSG_FORT_STRUCTURE_ACTION_ERROR_DELAYTIME"
 	case siege.ErrOnlyDuringWar:
 		return "UIIT_MSG_FORT_BATTLE_ERR_CAN_ONLYPERIODFORT"
 	}
@@ -128,6 +138,7 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 	if blow.Taken != 0 {
 		f.mirror(s.fortress)
 	}
+	unsealed := blow.Broke && b.Unseal(time.Now())
 	f.mu.Unlock()
 	if !blow.Broke {
 		return
@@ -135,10 +146,23 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 	slog.Info("fortress: structure broken", "fortress", s.fortress, "structure", s.ID, "kind", s.Kind, "guild_id", g.ID, "character_id", c.casterID)
 	if blow.Taken == 0 {
 		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeStructState(s.fortress, s.uid, s.ID, siege.StateBroken)})
+		if unsealed {
+			slog.Info("fortress: the heart's seal comes off", "fortress", s.fortress)
+			f.toGround(s.fortress, siege.EncodeUnsealed(s.fortress))
+		}
 		return
 	}
 	fortressTaken(c.ctx, s.fortress, blow.Taken)
 	f.resend(s.fortress)
+}
+
+// toGround sends news to everybody on a fortress's ground.
+func (f *fortressField) toGround(fortress int64, data []byte) {
+	for _, e := range f.hub.AllEntities() {
+		if e.Session != nil && f.fortressAt(e.Zone, e.Pos) == fortress {
+			sendStall(e.Session, siege.OpInfo, data)
+		}
+	}
 }
 
 // mirror brings the hub's structures of a fortress to the battle's state, and
@@ -189,6 +213,8 @@ func fortressTaken(ctx context.Context, fortress, guildID int64) {
 		slog.Error("fortress: storing the capture", "fortress", fortress, "guild_id", guildID, "err", err)
 	}
 	slog.Info("fortress: taken", "fortress", fortress, "guild_id", guildID)
+	row := fortressRow(ctx, siege.Fortress{ID: fortress, TempGuildID: guildID})
+	toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeTaken(row)})
 	sendFortressListToAll(ctx)
 }
 

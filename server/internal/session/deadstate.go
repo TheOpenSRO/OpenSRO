@@ -595,6 +595,10 @@ func ReviveHandler(chars character.Store, hub *world.Hub, deps RegenDeps) gatewa
 			m.askRevive(e.CharacterID)
 			return nil
 		}
+		// Round 1058: a fortress's war keeps its dead down for a while.
+		if fortressStanding.Load().mustLie(e) {
+			return refuse(reviveRefusedFortress)
+		}
 		var (
 			c     *character.Character
 			mpNow int
@@ -616,24 +620,12 @@ func ReviveHandler(chars character.Store, hub *world.Hub, deps RegenDeps) gatewa
 		}
 		switch opt {
 		case ReviveOptionReturnPoint:
-			// werr, not err: an inner `err :=` here shadowed the switch's err,
-			// so a failed revive below reached sendRevived with a nil
-			// character (round 665's review, H1).
-			moved, werr := returnToPoint(ctx, sess, chars, hub, deps)
-			if werr != nil || !moved {
-				return werr // !moved: warpTo has answered "not in the world"
+			var moved bool
+			c, mpNow, moved, err = reviveAtReturnPoint(ctx, sess, e.CharacterID, chars, hub, deps)
+			if !moved {
+				return err // nil: warpTo has answered "not in the world"
 			}
-			// Round 873: the return point may be in another world unit than
-			// the one the character died in -- from an instanced world it is
-			// always the open world's (READ: GObjPC::Revive(0) s:0x4df290
-			// resolves the designated gate, s:0x4e08a0, and warps to it in
-			// its own world, layer 1). The revive is asked of the hub the
-			// character is in NOW: asked of the layer's, which no longer
-			// held it, it answered "not dead", the character arrived in town
-			// still dead and its client showed the dead window again (prod,
-			// v0.1.643: two requests, two warps, one revive).
 			hub = hub.For(sess)
-			c, mpNow, err = reviveWith(ctx, chars, deps.Mana, hub, e.CharacterID, true)
 		case ReviveOptionPresentPoint:
 			if maxLevel > PresentPointMaxLevel && !capeDeath {
 				return refuse(reviveRefusedLevel)
@@ -659,6 +651,25 @@ func ReviveHandler(chars character.Store, hub *world.Hub, deps RegenDeps) gatewa
 		}
 		return sendRevived(ctx, sess, c, mpNow, deps)
 	}
+}
+
+// reviveAtReturnPoint moves a dead character to its return point and revives it
+// there. moved is false when it stayed where it fell.
+func reviveAtReturnPoint(ctx context.Context, sess *gateway.Session, characterID int64, chars character.Store, hub *world.Hub, deps RegenDeps) (c *character.Character, mpNow int, moved bool, err error) {
+	if moved, err = returnToPoint(ctx, sess, chars, hub, deps); err != nil || !moved {
+		return nil, 0, false, err
+	}
+	// Round 873: the return point may be in another world unit than
+	// the one the character died in -- from an instanced world it is
+	// always the open world's (READ: GObjPC::Revive(0) s:0x4df290
+	// resolves the designated gate, s:0x4e08a0, and warps to it in
+	// its own world, layer 1). The revive is asked of the hub the
+	// character is in NOW: asked of the layer's, which no longer
+	// held it, it answered "not dead", the character arrived in town
+	// still dead and its client showed the dead window again (prod,
+	// v0.1.643: two requests, two warps, one revive).
+	c, mpNow, err = reviveWith(ctx, chars, deps.Mana, hub.For(sess), characterID, true)
+	return c, mpNow, true, err
 }
 
 // returnToPoint moves the character on sess to its return point: the same

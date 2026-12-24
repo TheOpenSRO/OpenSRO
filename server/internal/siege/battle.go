@@ -1,6 +1,9 @@
 package siege
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // Round 1058: a fortress's battle, its rules alone (docs/protocol/siege.md,
 // "The battle"). One goroutine at a time uses a Battle.
@@ -64,8 +67,11 @@ type Battle struct {
 	Allied func(a, b int64) bool
 
 	signed []int64 // the guilds that signed up to attack
+	union  []int64 // and those to defend beside the holder
 	heart  []guildDamage
 	kills  map[int64]int
+	// unsealed is when the last guard tower fell, zero while one stands.
+	unsealed time.Time
 }
 
 type guildDamage struct {
@@ -77,7 +83,11 @@ type guildDamage struct {
 func NewBattle(f Fortress, structs []*Struct, requests []Request, maxHP func(StructKind, int) int, allied func(a, b int64) bool) *Battle {
 	b := &Battle{Fortress: f.ID, Owner: f.GuildID, Holder: f.Holder(), Structs: structs, MaxHP: maxHP, Allied: allied, kills: map[int64]int{}}
 	for _, r := range requests {
-		if r.Fortress == f.ID && !r.AsUnion {
+		switch {
+		case r.Fortress != f.ID:
+		case r.AsUnion:
+			b.union = append(b.union, r.GuildID)
+		default:
 			b.signed = append(b.signed, r.GuildID)
 		}
 	}
@@ -106,6 +116,42 @@ func (b *Battle) SideOf(guild int64) Side {
 		}
 	}
 	return Outsider
+}
+
+// HasPart reports the fortress's owner or holder, or a guild that signed up.
+func (b *Battle) HasPart(guild int64) bool {
+	return guild != 0 && (guild == b.Owner || guild == b.Holder || slices.Contains(b.signed, guild) || slices.Contains(b.union, guild))
+}
+
+// SealTime is how long the heart's seal takes to come off once every guard
+// tower is down (READ s:0x601081).
+const SealTime = 180 * time.Second
+
+// HeartSealed is why the heart cannot be hit yet (READ s:0x52bf90), 0 when it
+// can.
+func (b *Battle) HeartSealed(now time.Time) int {
+	towers := false
+	for _, s := range b.Structs {
+		if s.Kind == GuardTower {
+			if !s.Broken() {
+				return ErrTowersStand
+			}
+			towers = true
+		}
+	}
+	if towers && (b.unsealed.IsZero() || now.Sub(b.unsealed) < SealTime) {
+		return ErrSealOpening
+	}
+	return 0
+}
+
+// Unseal starts the seal's time when the last guard tower has just fallen.
+func (b *Battle) Unseal(now time.Time) bool {
+	if !b.unsealed.IsZero() || b.HeartSealed(now) != ErrSealOpening {
+		return false
+	}
+	b.unsealed = now
+	return true
 }
 
 // Blow is what a hit on a structure did.
@@ -182,7 +228,7 @@ func (b *Battle) capture(guild int64) {
 }
 
 func (b *Battle) clearField() {
-	b.heart = nil
+	b.heart, b.unsealed = nil, time.Time{}
 	b.Structs = slices.DeleteFunc(b.Structs, func(s *Struct) bool { return s.Kind == Barricade })
 	for _, s := range b.Structs {
 		if s.Kind == Headquarters {

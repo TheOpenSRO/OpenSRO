@@ -373,9 +373,28 @@ func toEveryone(p *proto.Packet) {
 	sendEverywhere(0, p)
 }
 
+// fortressRow is a fortress and the guild that has it, for the client.
+func fortressRow(ctx context.Context, f siege.Fortress) siege.Row {
+	box := guildPlateStore.Load()
+	r := siege.Row{Fortress: f.ID, GuildID: f.Holder()}
+	if r.GuildID != 0 && box != nil {
+		if g, err := box.s.Get(ctx, r.GuildID); err == nil && g != nil {
+			r.Guild, r.Notice, r.CrestRev = g.Name, f.Notice, g.CrestRev
+			for _, m := range g.Members {
+				if m.CharacterID == g.LeaderID {
+					r.Master = m.Name
+				}
+			}
+			union, crest := unionFieldsOf(ctx, g)
+			r.UnionID, r.UnionCrst = int64(union), uint32(crest)
+		}
+	}
+	return r
+}
+
 // sendFortressList is the world entry's fortress list.
 func sendFortressList(ctx context.Context, sess *gateway.Session, characterID int64) {
-	rt, box := fortressRT.Load(), guildPlateStore.Load()
+	rt := fortressRT.Load()
 	if rt == nil || sess == nil {
 		return
 	}
@@ -391,23 +410,13 @@ func sendFortressList(ctx context.Context, sess *gateway.Session, characterID in
 		if mine != nil && (f.GuildID == mine.ID || f.TempGuildID == mine.ID) {
 			own = f.ID
 		}
-		r := siege.Row{Fortress: f.ID, GuildID: f.Holder()}
-		if r.GuildID != 0 && box != nil {
-			if g, err := box.s.Get(ctx, r.GuildID); err == nil && g != nil {
-				r.Guild, r.Notice, r.CrestRev = g.Name, f.Notice, g.CrestRev
-				for _, m := range g.Members {
-					if m.CharacterID == g.LeaderID {
-						r.Master = m.Name
-					}
-				}
-				union, crest := unionFieldsOf(ctx, g)
-				r.UnionID, r.UnionCrst = int64(union), uint32(crest)
-			}
-		}
-		rows = append(rows, r)
+		rows = append(rows, fortressRow(ctx, f))
 	}
 	sendStall(sess, siege.OpInfo, siege.EncodeList(rows, fortressPeriods(), own))
 	sendStall(sess, siege.OpInfo, siege.EncodeRates(fortressRates(ctx, characterID)))
+	if grounds := fortressGrounds(); len(grounds) > 0 {
+		sendStall(sess, siege.OpInfo, siege.EncodeGrounds(grounds))
+	}
 	for _, f := range fs {
 		if mine != nil && f.Holder() == mine.ID {
 			sendStall(sess, siege.OpInfo, siege.EncodeNPCHired(f))

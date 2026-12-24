@@ -108,6 +108,9 @@ func handleUnionRequest(ctx context.Context, sess *gateway.Session, p *proto.Pac
 			req.TargetHostile = unionGuildsHostile(ctx, g.ID, tg.ID)
 		}
 	}
+	if guildFrozen(req.RequesterGuildID) || guildFrozen(req.TargetGuildID) {
+		return fail(guild.CodeWarUnionRequest)
+	}
 	if code := guild.ValidateUnionRequest(req); code != 1 {
 		slog.Info("union request refused", "character_id", me.CharacterID, "target", t.CharacterID, "code", code)
 		return fail(code)
@@ -273,6 +276,10 @@ func handleUnionLeave(ctx context.Context, sess *gateway.Session) error {
 		sendGuild(sess, guild.OpUnionLeaveResult, guild.EncodeFail(code))
 		return nil
 	}
+	if guildFrozen(g.ID) {
+		sendGuild(sess, guild.OpUnionLeaveResult, guild.EncodeFail(guild.CodeWarUnionLeave))
+		return nil
+	}
 	before, _, err := us.LeaveUnion(ctx, g.ID)
 	if err != nil {
 		if errors.Is(err, guild.ErrNoUnion) {
@@ -313,6 +320,9 @@ func handleUnionExpel(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	}
 	if !u.Has(target) {
 		return fail(guild.CodeNotInUnion)
+	}
+	if guildFrozen(g.ID) || guildFrozen(target) {
+		return fail(guild.CodeWarUnionExpel)
 	}
 	if tg, err := d.guilds.Get(ctx, target); err != nil || tg == nil {
 		return fail(guild.ErrAllianceCantFindTargetGuild)

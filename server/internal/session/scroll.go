@@ -191,14 +191,18 @@ func IsSpecialReverseReturnScroll(it *refdata.Item) bool {
 
 // The refusal codes (READ; names from the client's category-1 table).
 const (
-	ScrollErrUnknownOption   uint16 = 2      // an option or a record the handler has no case for
-	ScrollErrAlreadyWorking  uint16 = 0x185d // UIIT_MSG_STRGERR_PREV_TELESCROLL_ALREADY_WORKING
-	ScrollErrNoRecallPoint   uint16 = 0x1885 // UIIT_MSG_STRGERR_CANT_FIND_LAST_TELEPOS
-	ScrollErrNoDeathPoint    uint16 = 0x1886 // UIIT_MSG_STRGERR_CANT_FIND_LAST_DIEDPOS
-	ScrollErrArea            uint16 = 0x18f5 // UIIT_MSG_ITEM_USE_REVERSE_PORTAL_RETRUN_TO_INS
-	ScrollErrLevel           uint16 = 0x18fd // UIIT_MSG_INTERACTION_FAIL_OUT_OF_REQUIRED_LEVEL_FOR_TELEPORT
-	ScrollErrWaitReuseDelay  uint16 = 0x185b // UIIT_MSG_STRGERR_WAIT_FOR_REUSE_DELAY
-	ScrollErrMurderer        uint16 = 0x1875 // a murderer's return (round 897)
+	ScrollErrUnknownOption  uint16 = 2      // an option or a record the handler has no case for
+	ScrollErrAlreadyWorking uint16 = 0x185d // UIIT_MSG_STRGERR_PREV_TELESCROLL_ALREADY_WORKING
+	ScrollErrNoRecallPoint  uint16 = 0x1885 // UIIT_MSG_STRGERR_CANT_FIND_LAST_TELEPOS
+	ScrollErrNoDeathPoint   uint16 = 0x1886 // UIIT_MSG_STRGERR_CANT_FIND_LAST_DIEDPOS
+	ScrollErrArea           uint16 = 0x18f5 // UIIT_MSG_ITEM_USE_REVERSE_PORTAL_RETRUN_TO_INS
+	ScrollErrLevel          uint16 = 0x18fd // UIIT_MSG_INTERACTION_FAIL_OUT_OF_REQUIRED_LEVEL_FOR_TELEPORT
+	ScrollErrWaitReuseDelay uint16 = 0x185b // UIIT_MSG_STRGERR_WAIT_FOR_REUSE_DELAY
+	ScrollErrMurderer       uint16 = 0x1875 // a murderer's return (round 897)
+	// On a fighting fortress's ground (round 1058): the return and the reverse
+	// return scroll.
+	ScrollErrFortress        uint16 = 0x18eb // UIIT_MSG_FORT_ITEMUSE_ERR_NOTPORTAL
+	ScrollErrFortressReverse uint16 = 0x18f2 // UIIT_MSG_FORT_ETC_ERROR_WRONGACTION_FORTWAR
 	scrollFallbackDelayMilli        = 100    // FUN_004e0b50's floor: a delay <= 1e-6 becomes 0.1 (0xb45eb8)
 )
 
@@ -632,6 +636,12 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 	// chardata+0xc == 2 -> 0x1875, after the scroll state's test).
 	if pkStateOf(characterID) == pvp.StateMurderer {
 		return refuse(ScrollErrMurderer)
+	}
+	if fortressForbidsScroll(s.hub, characterID) {
+		if reverse {
+			return refuse(ScrollErrFortressReverse)
+		}
+		return refuse(ScrollErrFortress)
 	}
 	// The item's own reuse delay, as Item_HandleUseItem asks it before DoJob
 	// (no retail scroll row carries one; kept for a table that does).

@@ -39,6 +39,10 @@ const INFO_LIST := 0
 const INFO_WAR_START := 2
 const INFO_WAR_END := 6
 const INFO_TAX_RATIO := 7
+const INFO_TAKEN := 8
+const INFO_UNSEALED := 0x0a
+## The war's notices -> {start, minutes} (READ c:0x895bb0).
+static var NOTICES := {1: [true, 30], 3: [false, 30], 4: [false, 20], 5: [false, 10], 9: [false, 1]}
 const INFO_STRUCT := 0x0b
 const INFO_REQUEST_ADDED := 0x0c
 const INFO_RANK := 0x0e
@@ -50,11 +54,18 @@ const INFO_NOTICE := 0x1a
 ## OURS: the rates this player pays, {u8 n, n x {u32 fortress, s16}}. The
 ## original's gates are talked to through the server; this client places its own.
 const INFO_RATES := 0x80
+const INFO_GROUNDS := 0x81
 
 ## A fortress's state changed.
 signal changed
 ## The war or the sign-up began or ended, one of the INFO_* kinds.
 signal period_changed(kind: int)
+## Minutes to the war's start, or to its end.
+signal notice(start: bool, minutes: int)
+## A guild took a fortress during the war.
+signal taken(fortress: int, guild: String)
+## Every guard tower of a fortress is down.
+signal unsealed(fortress: int)
 ## A structure's new state (SiegeStructNet.STATE_BROKEN).
 signal struct_state(uid: int, state: int)
 ## A battle rank earned: by `name`, "" for this player.
@@ -67,6 +78,8 @@ var rows := {}
 ## Fortress id -> percent, what this player pays there.
 var rates := {}
 var periods := 0
+## Region id -> the fortress whose ground it is (OURS, INFO_GROUNDS).
+var grounds := {}
 ## This player's guild's fortress, 0 for none, and the NPCs it hired.
 var own := 0
 var hired := 0
@@ -124,6 +137,13 @@ class Cursor:
 		at += n
 		return data.slice(at - n, at).get_string_from_utf8()
 
+func _row(c: Cursor) -> Dictionary:
+	var row := {"guild": c.text(), "guild_id": c.u32(), "master": c.text(), "notice": c.text()}
+	c.u32() # the guild's crest
+	row["union_id"] = c.u32()
+	c.u32() # the union's crest
+	return row
+
 ## 0x385f. A short message changes nothing; false then, and for a kind this
 ## client has no use for.
 func handle_info(data: PackedByteArray) -> bool:
@@ -133,14 +153,10 @@ func handle_info(data: PackedByteArray) -> bool:
 			var got := {}
 			for _i in c.u8():
 				var id := c.u32()
-				var row := {"guild": c.text(), "guild_id": c.u32(), "master": c.text(), "notice": c.text()}
-				c.u32() # the guild's crest
-				row["union_id"] = c.u32()
-				c.u32() # the union's crest
+				got[id] = _row(c)
 				for _j in 2:
 					if c.u8() != 0:
 						c.u32()
-				got[id] = row
 			var p := c.u8()
 			var mine := c.u32()
 			if not c.ok:
@@ -149,6 +165,20 @@ func handle_info(data: PackedByteArray) -> bool:
 			periods = p
 			own = mine
 			hired = 0
+		INFO_TAKEN:
+			var id := c.u32()
+			var row := _row(c)
+			if not c.ok:
+				return false
+			rows[id] = row
+			taken.emit(id, String(row["guild"]))
+		INFO_UNSEALED:
+			var id := c.u32()
+			if not c.ok:
+				return false
+			unsealed.emit(id)
+		1, 3, 4, 5, 9:
+			notice.emit(NOTICES[data[0]][0], NOTICES[data[0]][1])
 		INFO_RATES:
 			var got := {}
 			for _i in c.u8():
@@ -157,6 +187,15 @@ func handle_info(data: PackedByteArray) -> bool:
 			if not c.ok:
 				return false
 			rates = got
+		INFO_GROUNDS:
+			var got := {}
+			for _i in c.u8():
+				var id := c.u32()
+				for _j in c.u8():
+					got[c.u16()] = id
+			if not c.ok:
+				return false
+			grounds = got
 		INFO_TAX_RATIO:
 			var id := c.u32()
 			var rate := c.s16()

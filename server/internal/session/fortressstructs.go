@@ -58,6 +58,8 @@ type fortressField struct {
 	mu      sync.Mutex
 	battles map[int64]*siege.Battle
 	ranks   []siege.Rank // lowest first
+	// lying is how many seconds each dead fighter has lain on the ground.
+	lying map[int64]int
 }
 
 var fortressStanding atomic.Pointer[fortressField]

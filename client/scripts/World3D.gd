@@ -15782,12 +15782,22 @@ func _select_self() -> void:
 	# help." a press on the player block showed the box again, nothing sent.
 	if _player_dead and _hud_panels != null and _hud_panels.get_node_or_null(HudPanels.REVIVE_PROMPT) == null:
 		print("World3D: dead and selected itself -- the dead window again")
-		_hud_panels.show_revive_prompt(_death_line(0), _revive_box_level())
+		_hud_panels.show_revive_prompt(_death_line(0), _revive_box_level(), _revive_box_war())
 
 ## The level the dead window's second button is chosen by: the max level
 ## (round 874), never below the level.
 func _revive_box_level() -> int:
 	return max(_player_level, _player_max_level)
+
+## Which of a fortress's war's lines the dead window shows (round 1058).
+func _revive_box_war() -> int:
+	if not _in_fortress_war():
+		return ReviveBox.WAR_NONE
+	var f := NetClient.fortress
+	var fort: int = f.grounds.get(TextZoneNameReader.region_id(_zone_region.x, _zone_region.y), 0)
+	var holder := String((f.rows.get(fort, {}) as Dictionary).get("guild", ""))
+	var side := FortressNet.relation(true, String(NetClient.own_guild_line.get("guild_name", "")), holder, NetClient.guild_data.union.is_allied(holder))
+	return ReviveBox.WAR_DEFEND if side == FortressNet.Relation.FRIEND else ReviveBox.WAR_ATTACK
 
 func _select_character(character_id: int, char_name: String) -> void:
 	_last_attack_target = -1
@@ -16083,18 +16093,15 @@ func _wire_fortress() -> void:
 
 ## Round 1058: whether this player stands on a fortress's ground while the war is
 ## on, and how another player stands to it there (FortressNet.relation).
-var _ground_region := Vector2i(-1, -1)
 var _on_fortress_ground := false
 
 func _in_fortress_war() -> bool:
 	if (NetClient.fortress.periods & FortressNet.PERIOD_WAR) == 0:
 		return false
-	if _ground_region != _zone_region:
-		_ground_region = _zone_region
-		var was := _on_fortress_ground
-		_on_fortress_ground = FortressUi.is_ground(_load_regioninfo(), _zone_region)
-		if was != _on_fortress_ground:
-			_recolour_enemy_plates.call_deferred()
+	var was := _on_fortress_ground
+	_on_fortress_ground = NetClient.fortress.grounds.has(TextZoneNameReader.region_id(_zone_region.x, _zone_region.y))
+	if was != _on_fortress_ground:
+		_recolour_enemy_plates.call_deferred()
 	return _on_fortress_ground
 
 func _fortress_relation(character_id: int) -> FortressNet.Relation:
@@ -20698,6 +20705,8 @@ func _qa_job_step() -> void:
 				print("QA PVP: tick %d %s is not drawn" % [_qa_tick, who])
 			else:
 				var plate := (_other_bodies[found] as Node3D).get_node_or_null("Name") as Label3D
+				print("QA PVP: fortress war here %s in region %s, guilds '%s' and '%s'" % [_in_fortress_war(), _zone_region,
+					NetClient.own_guild_line.get("guild_name", ""), (NetClient.user_guilds.get(found, {}) as Dictionary).get("guild_name", "")])
 				print("QA PVP: tick %d %s (id %d, job %d) plate '%s' colour %s, own job %d, enemy %s" % [_qa_tick, who, found,
 					_their_job_state(found), plate.text if plate != null else "-", plate.modulate.to_html() if plate != null else "-",
 					_own_job_state(), str(_player_is_enemy(found, false))])
@@ -31362,6 +31371,9 @@ func _structure_world() -> StructureWorld:
 		_structures = StructureWorld.new(self)
 	return _structures
 
+func _structure_title(uid: int) -> String:
+	return _structure_world().title(uid)
+
 ## A fortress structure drawn as `body` can be aimed at from here on (round
 ## 1058), its health and name in `snap`; a rebuilt one keeps the selection.
 func siege_target_stands(snap: CombatNet.MonsterSnapshot, body: Node3D) -> void:
@@ -37419,7 +37431,7 @@ func _enter_dead_state(exp_lost: int) -> void:
 	print("World3D: %s" % line)
 	if _hud_panels != null:
 		_hud_panels.player_dead = true # the bag's right-click use (round 550)
-		_hud_panels.show_revive_prompt(line, _revive_box_level())
+		_hud_panels.show_revive_prompt(line, _revive_box_level(), _revive_box_war())
 	# Round 874: the death's penalty can take a level away (the original's
 	# 0x303D stats and 0x3056 come with the death, MEASURED): the level, the
 	# EXP gauge and the lower maxima come from fresh stats.
@@ -37495,7 +37507,7 @@ func _on_revive_result(result: WorldNet.ReviveResult) -> void:
 		# the box comes back for a player still dead -- OURS, so a refused
 		# request never leaves one dead with no way to choose.
 		if _player_dead and _hud_panels != null and _hud_panels.get_node_or_null(HudPanels.REVIVE_PROMPT) == null:
-			_hud_panels.show_revive_prompt(_death_line(0), _revive_box_level())
+			_hud_panels.show_revive_prompt(_death_line(0), _revive_box_level(), _revive_box_war())
 		return
 	_leave_dead_state()
 	_own_hp_told()

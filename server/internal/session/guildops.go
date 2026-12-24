@@ -294,6 +294,10 @@ func handleRetailGuildLeave(ctx context.Context, sess *gateway.Session, p *proto
 	if err != nil {
 		return nil
 	}
+	if guildFrozen(g.ID) {
+		sendGuild(sess, guild.OpLeaveResult, guild.EncodeFail(guild.CodeWarLeave))
+		return nil
+	}
 	if _, code := npcTarget(e, binary.LittleEndian.Uint32(p.Data)); code != 0 {
 		sendGuild(sess, guild.OpLeaveResult, guild.EncodeFail(guild.CodeNotInRange))
 		return nil
@@ -350,6 +354,11 @@ func handleGuildExpel(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	if target == nil {
 		return nil
 	}
+	if guildFrozen(g.ID) {
+		sendGuild(sess, guild.OpExpelResult, guild.EncodeFail(guild.CodeWarExpel))
+		return nil
+	}
+
 	// Round 844: not the member using the guild storage (s:0x5c60e6).
 	if guildStorageRefuses(g.ID, target.CharacterID) {
 		sendGuild(sess, guild.OpExpelResult, guild.EncodeFail(guildstorage.CodeInUse))
@@ -453,6 +462,9 @@ func handleGuildInvite(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	}
 	if len(g.Members) >= guild.MaxMembersFor(g.Level) {
 		return fail(guild.CodeGuildFull)
+	}
+	if guildFrozen(g.ID) {
+		return fail(guild.CodeWarInvite)
 	}
 	t, code := (PartyDeps{Hub: d.hub}).reachTarget(e, targetUID)
 	if code != 1 {

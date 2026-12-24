@@ -137,6 +137,35 @@ func (s *Schedule) SignedUpFor(now time.Time) bool {
 	return !now.Before(start)
 }
 
+// notices is what is said how long before the war starts or ends.
+var notices = []struct {
+	before time.Duration
+	end    bool
+	kind   byte
+}{
+	{30 * time.Minute, false, InfoStartIn30}, {30 * time.Minute, true, InfoEndIn30},
+	{20 * time.Minute, true, InfoEndIn20}, {10 * time.Minute, true, InfoEndIn10}, {time.Minute, true, InfoEndIn1},
+}
+
+// Notices is the kinds that fell due after last, up to now, but none a minute
+// late.
+func (s *Schedule) Notices(last, now time.Time) (due []byte) {
+	if s == nil {
+		return nil
+	}
+	war := s.War(now)
+	for _, n := range notices {
+		at := war.Start
+		if n.end {
+			at = war.End
+		}
+		if at = at.Add(-n.before); at.After(last) && !at.After(now) && now.Sub(at) < time.Minute && (!n.end || at.After(war.Start)) {
+			due = append(due, n.kind)
+		}
+	}
+	return due
+}
+
 // Periods is the running periods, PeriodWar and PeriodRequest. No schedule has
 // neither.
 func (s *Schedule) Periods(now time.Time) (p byte) {

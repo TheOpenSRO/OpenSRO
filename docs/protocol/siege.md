@@ -201,6 +201,73 @@ takes that back (READ `c:0x763030`), and asks first (READ `c:0x7632f0`). The
 manager's (302, `iffortressbusiness.txt`, READ `c:0x754d30`) shows the last war,
 the next, and whether a guild wants to attack.
 
+## The battle (round 1058)
+
+**The ground.** A fortress's ground is the regions of its game world
+(`_RefInstance_World_Region`). OURS: `0x385f` kind 0x81 {u8 n, n x {u32
+fortress, u8 m, m x u16 region}} tells the client them on entering the world, and they are part of the open world here, where the
+original has a world for each fortress with an entrance of its own.
+
+**The structures** are the event zones that name the fortress's world, each with
+its object at an upgrade level (TypeID 1/2/5; the fourth: 1 heart, 2 guard
+tower, 3 gate, 4 defensive position, 5 headquarters, 6 barricade). Their spawn
+record is an NPC's with health, structure id and state before it (READ
+`c:0x534220`). State 1 is broken (the map's second object is drawn), 2 a gate
+that stands open. A structure has no attack of its own, a guard tower neither:
+its row names no skill.
+
+**Blows** (READ `s:0x52c500`, `s:0x52d920`, `s:0x40f990`). Only the weapon's
+plain attack harms a structure, without skill, mastery or defence. It is refused
+outside the war, to a guild without a sign-up, and to the holder's side.
+
+**The seal.** While a guard tower stands the heart refuses every blow with
+`0x3040`, and for 180 seconds after the last one fell with `0x3046` (READ
+`s:0x600ec0`, `s:0x601081`). A capture puts the towers and the seal back.
+
+**The heart** counts the damage of every guild. When it breaks, the guild that
+did the most takes the fortress, at once and until the next capture (READ
+`s:0x62a5b0`). The heart, gates, towers and positions stand whole again, one
+upgrade level lower; barricades and headquarters go. At the war's end the last
+holder owns it (READ `s:0x61f1e0`).
+
+**News** (READ `c:0x895bb0`). `0x385f` kind 1: 30 minutes to the war's start; 3,
+4, 5 and 9: 30, 20, 10 minutes and 1 to its end; 8 {u32 fortress, the list's row
+of the holder} a capture; 0x0a {u32 fortress} the seal comes off; 0x0b {u32 fortress, u32 object, u32 structure, u16
+state}; 0x0e a battle rank, {u8 1, u8 rank} to the character, and for the last
+rank {u8 0, str name, u8 rank} to its guild and union.
+
+**Who fights whom** (READ `c:0x998280`). On the ground during the war every
+guild is an enemy but one's own and its union's: two attacking guilds are, too.
+A party member cannot be struck; the own guild is `0x303b`, its union `0x303c`.
+
+**A death there** is the war's whoever the killer is (READ `s:0x4e6590`, cause
+6). It costs a fifth of an ordinary one, under the same cap, and no murder
+points (READ `s:0x4e6d60`). The dead lie for 180 seconds: the wish to come back is
+passed over for the first 15, and at the end they come back without one (READ
+`s:0x52cdb0`, `s:0x50fee0`, `s:0x52d9b0`). OURS: an early wish is answered.
+
+**Battle ranks** (READ `s:0x61f3c0`, `s:0x61f580`): a kill counts for the killer
+and for the members of its party within 1000. Six ranks, each with a buff that
+takes the last one's place, from `siegefortressbattlerank.txt`.
+
+**Coming and going.** The war's start sends everybody out who is on no side
+(READ `s:0x601170`); OURS: here it is asked every second. A dead attacker comes
+back at one of the fortress's gates (READ `s:0x601700`), a defender beside the
+heart (OURS: 80 from it).
+
+**Refused while the war is on**: a return scroll on the ground `0x18eb`, a
+reverse one `0x18f2` (READ `s:0x4a0380`, `s:0x4a00c0`); and for a guild that has a
+part in it, inviting `0x4c71`, leaving `0x4c72`, expelling `0x4c73`, and its union's
+asking, leaving and expelling, `0x4c75` to `0x4c77`.
+
+**Gates.** OURS: a closed gate stops whoever is not of the holder's side while
+the war is on. The original opens and shuts them by their pulleys, not built
+yet.
+
+OPEN: the limits on how many may enter, the headquarters, the seconds the client
+counts down to the revive, the list of structures (kind 0x0f) and the war's map, the
+smoke of a damaged structure, how the war's reward for a kill is worked out.
+
 ## The dungeon — `FUN_00630450` (create), `FUN_00630760` (enter)
 
 A fortress carries a dungeon with its own lifecycle, refused by:

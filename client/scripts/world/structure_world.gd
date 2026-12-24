@@ -360,6 +360,8 @@ static func broken_model(model: String, archive: Pk2Reader) -> String:
 ## the same line).
 const KIND_FORT_GATE := 3
 const GATE_HALF_WIDTH := 80.0
+## A walker on the gatehouse's roof or the wall is not stopped.
+const GATE_HEIGHT := 100.0
 const META_GATE_LINE := "gate_line"
 ## The fortress a gate's codename belongs to.
 const FORTRESS_OF_CODE := {"_JA_": 1, "_HT_": 3, "_BJ_": 6}
@@ -383,7 +385,7 @@ static func gate_shut(war: bool, state: int, row: Dictionary, guild_id: int, all
 	var holder := int(row.get("guild_id", 0))
 	return holder == 0 or (guild_id != holder and not allied)
 
-func _shut_gates() -> void:
+func _shut_gates(walker_y: float) -> void:
 	var war := (NetClient.fortress.periods & FortressNet.PERIOD_WAR) != 0
 	for uid in holders:
 		var h = holders[uid]
@@ -396,7 +398,8 @@ func _shut_gates() -> void:
 		if war:
 			row = NetClient.fortress.rows.get(fortress_of_code(String((w._npc_codes as Dictionary).get(rec.ref_id, ""))), {})
 		var data = NetClient.guild_data
-		if gate_shut(war, rec.siege.state, row, data.guild_id if data.in_guild else 0, data.union.is_allied(String(row.get("guild", "")))):
+		var foot: float = (h as Node3D).global_position.y if (h as Node3D).is_inside_tree() else (h as Node3D).position.y
+		if absf(walker_y - foot) <= GATE_HEIGHT and gate_shut(war, rec.siege.state, row, data.guild_id if data.in_guild else 0, data.union.is_allied(String(row.get("guild", "")))):
 			(h as Node).set_meta(DoorBlock.META_SEGMENTS, (h as Node).get_meta(META_GATE_LINE))
 		elif (h as Node).has_meta(DoorBlock.META_SEGMENTS):
 			(h as Node).remove_meta(DoorBlock.META_SEGMENTS)
@@ -441,6 +444,13 @@ static func siege_rows_of(text: String) -> Dictionary:
 			out[int(cols[1])] = [int(cols[COL_LEVEL]), int(cols[COL_MAX_HP]), cols[COL_NAME]]
 	return out
 
+## A fortress structure's name, "" for an unknown one.
+func title(uid: int) -> String:
+	var rec: StructureSpawnNet.Record = records.get(uid)
+	if rec == null or rec.siege == null:
+		return ""
+	return w._resolve_any_text(String(siege_row(rec.ref_id)[2]), String((w._npc_codes as Dictionary).get(rec.ref_id, "")))
+
 ## Lets the player aim at `holder` as at a monster: the click body is the
 ## model's box. A position nobody has built has no health and is no target.
 func _make_target(rec: StructureSpawnNet.Record, holder: Node3D) -> void:
@@ -454,7 +464,7 @@ func _make_target(rec: StructureSpawnNet.Record, holder: Node3D) -> void:
 	snap.level = int(row[0])
 	snap.max_hp = int(row[1])
 	snap.hp = rec.siege.hp
-	snap.monster_name = w._resolve_any_text(String(row[2]), code)
+	snap.monster_name = title(rec.uid)
 	var at: Vector3 = holder.global_position if holder.is_inside_tree() else holder.position
 	snap.x = at.x
 	snap.y = at.y
@@ -510,7 +520,7 @@ func _set_door_footprint(holder: Node3D, model_path: String, angle: int) -> void
 ## Where a step from `from` to `to` (world points) ends at a closed door in
 ## view (DoorBlock.stop); {} when it crosses none.
 func door_stop(from: Vector3, to: Vector3) -> Dictionary:
-	_shut_gates()
+	_shut_gates(from.y)
 	return DoorBlock.stop(holders, from, to)
 
 ## Round 871: the Forgotten World gate's model. MEASURED: the original draws

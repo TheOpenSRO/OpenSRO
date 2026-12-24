@@ -34,6 +34,7 @@ func fortressPeriods() byte { return siege.PeriodTax | fortressTimes.Load().Peri
 type fortressClock struct {
 	mu   sync.Mutex
 	last byte
+	said time.Time // up to when the notices went out
 }
 
 // RunFortressWars keeps the timetable until ctx ends.
@@ -50,6 +51,7 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule, deps RegenDeps)
 		case <-t.C:
 			c.tick(ctx)
 			sendOutsidersOut(ctx, deps)
+			reviveFortressDead(ctx, deps)
 		}
 	}
 }
@@ -59,7 +61,7 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule, deps RegenDeps)
 func (c *fortressClock) start(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.last = fortressPeriods()
+	c.last, c.said = fortressPeriods(), fortressNow()
 	if s := fortressTimes.Load(); s != nil && !s.SignedUpFor(fortressNow()) {
 		clearFortressRequests(ctx)
 	}
@@ -73,6 +75,11 @@ func (c *fortressClock) start(ctx context.Context) {
 func (c *fortressClock) tick(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	at := fortressNow()
+	for _, kind := range fortressTimes.Load().Notices(c.said, at) {
+		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: []byte{kind}})
+	}
+	c.said = at
 	now := fortressPeriods()
 	for _, p := range []struct{ bit, start, end byte }{
 		{siege.PeriodRequest, siege.InfoRequestStart, siege.InfoRequestEnd},

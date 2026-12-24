@@ -57,6 +57,11 @@ func TestFortressGates1058(t *testing.T) {
 	want("a stranger at the line's end over the edge", 8, 1975, true)
 	want("a stranger beside the gate", 8, 1815, false)
 	want("one of the holder's", 7, 1900, false)
+	x0, z0 := at(1900, 850)
+	x1, z1 := at(1900, 950)
+	if _, _, blocked := doorStop(hub, world.Entity{CharacterID: 8, Zone: bucket, Pos: world.Position{Y: 123}}, x0, z0, x1, z1); blocked {
+		t.Error("stopped on the roof above the gate")
+	}
 	f.battles[1].Holder = 0
 	want("nobody's fortress", 7, 1900, true)
 	gate.State = siege.StateBroken

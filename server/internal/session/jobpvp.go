@@ -19,6 +19,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pvp"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -208,9 +209,9 @@ func pvpRefusalText(code uint16) string {
 		return "UIIT_SKILL_USE_FAIL_PATH_INTERRUPTED"
 	case untouchableCode:
 		return untouchableRefusal
-	case errFortressGuild:
+	case siege.ErrCannotAttackGuild:
 		return "UIIT_MSG_FORT_BATTLE_ERR_CANT_ATTACK_GUILD"
-	case errFortressAlly:
+	case siege.ErrCannotAttackAlly:
 		return "UIIT_MSG_FORT_BATTLE_ERR_CANT_ATTACK_ALLYGUILD"
 	case jobs.SilentRefusal:
 		return ""

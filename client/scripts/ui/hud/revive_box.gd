@@ -59,6 +59,15 @@ const POINT_RECT := Rect2(0x16, 0xa8, 0xb0, 0x18)
 const HERE_RECT := Rect2(0xca, 0xa8, 0xb0, 0x18)
 ## The highest max level the present point is offered at (READ, 0x645688).
 const PRESENT_POINT_MAX_LEVEL := 10
+## In a fortress's war (round 1058, READ 0x6451da..0x645460) the box is 0x20
+## higher, the buttons with it, and up to four lines say where one comes back,
+## that it takes 15 seconds, and that it happens by itself after three minutes.
+## `war` of build_revive: WAR_ATTACK comes back at a gate of the fortress,
+## WAR_DEFEND inside it. OPEN: the lines for a guild with a command post, and the
+## countdown 0x781120 writes to the system window.
+enum { WAR_NONE, WAR_ATTACK, WAR_DEFEND }
+const WAR_GROWTH := 0x20
+const WAR_RECTS := [LINE2_RECT, LINE3_RECT, Rect2(0, 0xa6, 0x190, 0x14)]
 
 ## A resurrect button: 1 the return point, 2 the present point, 0 "Waiting
 ## for other player's help." (nothing to send).
@@ -75,16 +84,19 @@ var pml: PmlText
 ##
 ## In an event's match with teams (`camp`, round 1041) the first button is
 ## "Resurrect at your camp.".
-func build_revive(builder: UiBuilder, level: int, camp: bool = false) -> bool:
+func build_revive(builder: UiBuilder, level: int, camp: bool = false, war: int = WAR_NONE) -> bool:
 	name = "RevivePrompt"
-	if not build_shell(builder, SIZE, "UIIT_STT_CONFIRM_BOX", "UIIT_STT_CONFIRM_BOX", LAYOUT, "MsgBoxINIF"):
+	var grow := Vector2(0, WAR_GROWTH if war != WAR_NONE else 0)
+	if not build_shell(builder, SIZE + grow, "UIIT_STT_CONFIRM_BOX", "UIIT_STT_CONFIRM_BOX", LAYOUT, "MsgBoxINIF"):
 		return false
-	_add_background(builder, SIZE)
+	_add_background(builder, SIZE + grow)
 	_swap_def(builder, "GDR_MBIN_STATIC_MESSAGE1", IMAGE_RECT, IMAGE_DDJ, "")
 	_place(node("GDR_MBIN_STATIC_MESSAGE2"), LINE2_RECT)
 	_place(node("GDR_MBIN_STATIC_MESSAGE3"), LINE3_RECT)
 	for n in ["GDR_MBIN_STATIC_MESSAGE2", "GDR_MBIN_STATIC_MESSAGE3"]:
 		builder.set_static_text(node(n), "")
+	if war != WAR_NONE:
+		_war_lines(builder, "UIIT_MSG_FORT_REVIVE_TEXT_03" if war == WAR_DEFEND else "UIIT_MSG_FORT_REVIVE_TEXT_04")
 	pml = PmlText.new()
 	pml.name = "RebirthLine"
 	pml.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,10 +110,10 @@ func build_revive(builder: UiBuilder, level: int, camp: bool = false) -> bool:
 		certify.visible = false
 	var here := level <= PRESENT_POINT_MAX_LEVEL
 	var point_key := "UIIT_MSG_FLAGWAR_GO_TO_REVIVAL" if camp else "UIIT_MSG_MSGBOX_REBIRTH_POINT_BUTTON"
-	var point := _swap_def(builder, "GDR_MBIN_BTN_OK", POINT_RECT, BUTTON_DDJ,
+	var point := _swap_def(builder, "GDR_MBIN_BTN_OK", Rect2(POINT_RECT.position + grow, POINT_RECT.size), BUTTON_DDJ,
 		text(point_key, point_key)) as BaseButton
 	var second_key := "UIIT_MSG_MSGBOX_REBIRTH_STANDING_BUTTON" if here else "UIIT_MSG_MSGBOX_REBIRTH_HELP_BUTTON"
-	var second := _swap_def(builder, "GDR_MBIN_BTN_CANCEL", HERE_RECT, BUTTON_DDJ, text(second_key, second_key)) as BaseButton
+	var second := _swap_def(builder, "GDR_MBIN_BTN_CANCEL", Rect2(HERE_RECT.position + grow, HERE_RECT.size), BUTTON_DDJ, text(second_key, second_key)) as BaseButton
 	if point != null:
 		point.name = "RevivePoint"
 		point.pressed.connect(func() -> void: chosen.emit(1))
@@ -114,6 +126,16 @@ func build_revive(builder: UiBuilder, level: int, camp: bool = false) -> bool:
 	# at place_on's point.
 	add_drag_strip()
 	return true
+
+func _war_lines(builder: UiBuilder, where: String) -> void:
+	var statics := ["GDR_MBIN_STATIC_MESSAGE2", "GDR_MBIN_STATIC_MESSAGE3", "GDR_MBIN_STATIC_MESSAGE4"]
+	var keys := [where, "UIIT_MSG_FORT_REVIVE_PENALTY_TEXT_01", "UIIT_MSG_FORT_REVIVE_PENALTY_TEXT_02"]
+	for i in 3:
+		var n := node(statics[i])
+		if n != null:
+			_place(n, WAR_RECTS[i])
+			n.visible = true
+			builder.set_static_text(n, text(keys[i], keys[i]))
 
 ## The second button (FUN_0063b8b0's result 0): the present point at max
 ## level 10 or under, else waiting for help -- the box closes either way.

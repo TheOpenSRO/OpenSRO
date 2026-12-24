@@ -47,10 +47,19 @@ func _initialize() -> void:
 	_check(not f.handle_info("0b010000000200807d05000000".hex_decode()) and broke.size() == 1, "a short one changes nothing")
 	var ranks := []
 	f.ranked.connect(func(who: String, rank: int) -> void: ranks.append([who, rank]))
+	_check(f.handle_info("8101010000000247450200".hex_decode()) and f.grounds == {0x4547: 1, 2: 1} and not f.handle_info("81010100000002".hex_decode()), "the grounds")
 	_check(f.handle_info("0e0103".hex_decode()) and f.handle_info("0e000200416206".hex_decode()) and not f.handle_info("0e00020041".hex_decode())
 		and ranks == [["", 3], ["Ab", 6]], "the ranks: %s" % [ranks])
 	for c in [[false, "A", "B", false, 0], [true, "", "B", false, 0], [true, "A", "", false, 0], [true, "A", "A", false, 1], [true, "A", "B", true, 1], [true, "A", "B", false, 2]]:
 		_check(Net.relation(c[0], c[1], c[2], c[3]) == c[4], "friend or foe: %s" % [c])
+	var news := []
+	f.notice.connect(func(start: bool, minutes: int) -> void: news.append([start, minutes]))
+	f.taken.connect(func(id: int, guild: String) -> void: news.append([id, guild]))
+	f.unsealed.connect(func(id: int) -> void: news.append(id))
+	for m in ["01", "03", "04", "05", "09", "080300000002004162070000000100580000000000000000000000000000", "0a03000000"]:
+		_check(f.handle_info((m as String).hex_decode()), "news %s" % m)
+	_check(news == [[true, 30], [false, 30], [false, 20], [false, 10], [false, 1], [3, "Ab"], 3] and f.rows[3]["guild_id"] == 7, "the news: %s" % [news])
+	_check(not f.handle_info("0803000000020041".hex_decode()) and not f.handle_info("0a0300".hex_decode()), "short news")
 	var kinds := []
 	f.period_changed.connect(func(k: int) -> void: kinds.append(k))
 	f.periods = 4

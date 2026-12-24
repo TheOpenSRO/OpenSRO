@@ -2515,13 +2515,13 @@ const REVIVE_BUTTON_HELP := "ReviveHelp"
 ## Replaces a box already up. Sits on this HUD, not on a window, so it stays
 ## while every window closes and is never hidden with one. Placed by
 ## 0x6ec5d0's rule (ReviveBox.place_on) once it is in the tree.
-func show_revive_prompt(line: String, level: int = 0) -> void:
+func show_revive_prompt(line: String, level: int = 0, war: int = ReviveBox.WAR_NONE) -> void:
 	hide_revive_prompt()
 	if _builder == null:
 		print("HudPanels: no layouts -- the dead window is not built (%s)" % line)
 		return
 	var box := ReviveBox.new()
-	if not box.build_revive(_builder, level, NetClient.own_team != FlagwarNet.TEAM_NONE):
+	if not box.build_revive(_builder, level, NetClient.own_team != FlagwarNet.TEAM_NONE, war):
 		box.free()
 		return
 	# Round 873, MEASURED: the box closes at the click and the one request

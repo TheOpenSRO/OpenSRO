@@ -75,9 +75,9 @@ func groundAttack(ctx context.Context, d combatDeps, a, t world.Entity) (code ui
 	case !in:
 		return 0, false
 	case sameGuild:
-		return errFortressGuild, true
+		return siege.ErrCannotAttackGuild, true
 	case !foes:
-		return errFortressAlly, true
+		return siege.ErrCannotAttackAlly, true
 	}
 	if d.parties != nil {
 		if p, ok := d.parties.Get(a.CharacterID); ok && p != nil && p.Has(t.CharacterID) {
@@ -86,13 +86,6 @@ func groundAttack(ctx context.Context, d combatDeps, a, t world.Entity) (code ui
 	}
 	return 0, true
 }
-
-// The refusals towards one's own side. OURS: the numbers are for this server's
-// own use (pvpRefusalText); the texts are the client's.
-const (
-	errFortressGuild uint16 = 0xf001
-	errFortressAlly  uint16 = 0xf002
-)
 
 // fortressRankReach is how near a member of the killer's party must be for the
 // kill to count for it too (READ s:0x61f3c0, 0xb45c68).

@@ -7695,6 +7695,28 @@ it.
   and `act` drops a move/stop whose arrival is stale.
 - Tested (`cosarrival1060_test.go`): a move decided before the change is not sent after it.
 
+## One-thousand-and-fifty-eighth round — Fortress War's battle
+
+- The war can be fought (`docs/protocol/siege.md`, "The battle"). The structures
+  stand, can be aimed at and broken; the guild that hurt the heart most takes
+  the fortress, and the last holder keeps it.
+- On the ground every other guild is an enemy; kills earn battle ranks and their
+  buffs; a death costs a fifth. Outsiders are sent home, the fallen come back at
+  the gates or beside the heart.
+- The heart is sealed until every guard tower is down and three minutes have
+  passed.
+- The dead lie 15 seconds at least and come back by themselves after three
+  minutes; return scrolls do not work there; a guild in the war can neither take
+  in nor lose members.
+- The war's start, its end, captures and broken structures are announced.
+- Closed gates stop everybody but the holder's side (OURS, the pulleys are not
+  built).
+- Fixed on the way: a sign-up left over from a war the server was down for was
+  not dropped at the start.
+- The server needs `fortressstructures.csv` and `fortressranks.csv` in
+  `-gameworld-dir` (`export-refdata -mode gameworlds` with the characterdata
+  parts and `siegefortressbattlerank.txt`).
+
 ## One-thousand-and-forty-sixth round — The consignment market
 
 `docs/protocol/open_market.md` has the reading.

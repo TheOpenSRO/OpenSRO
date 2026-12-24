@@ -17,6 +17,16 @@ const (
 	InfoWarStart byte = 2
 	InfoWarEnd   byte = 6
 	InfoTaxRatio byte = 7
+	// The minutes before the war's start and before its end (READ c:0x895bb0).
+	InfoStartIn30 byte = 1
+	InfoEndIn30   byte = 3
+	InfoEndIn20   byte = 4
+	InfoEndIn10   byte = 5
+	InfoEndIn1    byte = 9
+	// InfoTaken is a capture during the war, with the list's row of the holder.
+	InfoTaken byte = 8
+	// InfoUnsealed is {u32 fortress}: every guard tower is down.
+	InfoUnsealed byte = 0x0a
 	// InfoRequestAdded and InfoRequestRemoved are {u32 fortress, u8 as union}.
 	InfoRequestAdded   byte = 0x0c
 	InfoRequestRemoved byte = 0x0d
@@ -29,6 +39,8 @@ const (
 	// InfoRates is OURS: the rates the reader pays, for the gates the client
 	// places itself.
 	InfoRates byte = 0x80
+	// InfoGrounds is OURS: the regions of each fortress's ground.
+	InfoGrounds byte = 0x81
 )
 
 // The commands of the fortress manager, interaction 0x17.
@@ -130,6 +142,26 @@ func appendString(b []byte, s string) []byte {
 	return append(b, s...)
 }
 
+func appendRow(b []byte, r Row) []byte {
+	b = binary.LittleEndian.AppendUint32(b, uint32(r.Fortress))
+	b = appendString(b, r.Guild)
+	b = binary.LittleEndian.AppendUint32(b, uint32(r.GuildID))
+	b = appendString(b, r.Master)
+	b = appendString(b, r.Notice)
+	b = binary.LittleEndian.AppendUint32(b, r.CrestRev)
+	b = binary.LittleEndian.AppendUint32(b, uint32(r.UnionID))
+	b = binary.LittleEndian.AppendUint32(b, r.UnionCrst)
+	b = append(b, 0, 0)
+	return b
+}
+
+// EncodeTaken is OpInfo kind InfoTaken (READ s:0x61ea30; OURS: its fields in
+// the list's order).
+func EncodeTaken(r Row) []byte { return appendRow([]byte{InfoTaken}, r) }
+
+// EncodeUnsealed is OpInfo kind InfoUnsealed.
+func EncodeUnsealed(fortress int64) []byte { return appendID([]byte{InfoUnsealed}, fortress) }
+
 // EncodeList is OpInfo kind 0, sent on entering the world: the fortresses, the
 // running periods and the reader's own fortress, 0 for none (READ s:0x62ebe0,
 // s:0x61d540). The two bytes after each row say that fortress's world is full,
@@ -137,15 +169,7 @@ func appendString(b []byte, s string) []byte {
 func EncodeList(rows []Row, periods byte, own int64) []byte {
 	b := []byte{InfoList, byte(len(rows))}
 	for _, r := range rows {
-		b = binary.LittleEndian.AppendUint32(b, uint32(r.Fortress))
-		b = appendString(b, r.Guild)
-		b = binary.LittleEndian.AppendUint32(b, uint32(r.GuildID))
-		b = appendString(b, r.Master)
-		b = appendString(b, r.Notice)
-		b = binary.LittleEndian.AppendUint32(b, r.CrestRev)
-		b = binary.LittleEndian.AppendUint32(b, uint32(r.UnionID))
-		b = binary.LittleEndian.AppendUint32(b, r.UnionCrst)
-		b = append(b, 0, 0)
+		b = appendRow(b, r)
 	}
 	b = append(b, periods)
 	return binary.LittleEndian.AppendUint32(b, uint32(own))
@@ -212,6 +236,26 @@ func EncodeRates(rates []Rate) []byte {
 	for _, r := range rates {
 		b = binary.LittleEndian.AppendUint32(b, uint32(r.Fortress))
 		b = binary.LittleEndian.AppendUint16(b, uint16(r.Percent))
+	}
+	return b
+}
+
+// Ground is a fortress's regions.
+type Ground struct {
+	Fortress int64
+	Regions  []uint16
+}
+
+// EncodeGrounds is OpInfo kind InfoGrounds: {u8 n, n x {u32 fortress, u8 m, m x
+// u16 region}}.
+func EncodeGrounds(grounds []Ground) []byte {
+	b := []byte{InfoGrounds, byte(len(grounds))}
+	for _, g := range grounds {
+		b = binary.LittleEndian.AppendUint32(b, uint32(g.Fortress))
+		b = append(b, byte(len(g.Regions)))
+		for _, r := range g.Regions {
+			b = binary.LittleEndian.AppendUint16(b, r)
+		}
 	}
 	return b
 }
