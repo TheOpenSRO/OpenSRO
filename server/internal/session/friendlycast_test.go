@@ -173,14 +173,23 @@ func startFriendWorld(t *testing.T, extra ...*refdata.Skill) *friendWorld {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return enter(name, "local-test", name, ch.ID)
+		c := enter(name, "local-test", name, ch.ID)
+		w.meet(t, aria.ID, bram.ID, ch.ID)
+		return c
 	}
 	w.aria = enter("alice", "hunter2", "Aria", aria.ID)
 	w.bram = enter("bob", "hunter3", "Bram", bram.ID)
-	// EnterWorldResult goes out before the arrival is done; a cast in between
-	// is not told to a player who has not been shown its caster yet.
+	w.meet(t, bram.ID, aria.ID)
+	return w
+}
+
+// meet waits until every two of ids have been shown each other.
+// EnterWorldResult goes out before the arrival is done, and what one does in
+// between is not told to a player who does not have its body yet.
+func (w *friendWorld) meet(t *testing.T, ids ...int64) {
+	t.Helper()
 	knows := func(viewer, other int64) bool {
-		e, ok := hub.EntityByCharacterID(viewer)
+		e, ok := w.hub.EntityByCharacterID(viewer)
 		if !ok {
 			return false
 		}
@@ -193,12 +202,17 @@ func startFriendWorld(t *testing.T, extra ...*refdata.Skill) *friendWorld {
 		_, known := v.known[other]
 		return known && v.open
 	}
-	for deadline := time.Now().Add(10 * time.Second); !knows(bram.ID, aria.ID) || !knows(aria.ID, bram.ID); time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the two never came into each other's view")
+	deadline := time.Now().Add(10 * time.Second)
+	for _, viewer := range ids {
+		for _, other := range ids {
+			for viewer != other && !knows(viewer, other) {
+				if time.Now().After(deadline) {
+					t.Fatalf("character %d was never shown %d", viewer, other)
+				}
+				time.Sleep(time.Millisecond)
+			}
 		}
 	}
-	return w
 }
 
 func (c *friendClient) send(t *testing.T, op uint16, data []byte) {
