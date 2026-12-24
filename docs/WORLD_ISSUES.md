@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1073 — What was built in a war outlives a restart
+
+- Barricades, headquarters, flags and called guards were gone after a restart during a fortress war. They stand again, with their health and what is left of their time (`docs/protocol/siege.md`, "The battle record").
+- MEASURED in the game: a headquarters and a barricade stand after a restart in a war; a posted guard goes for a murderer in peace and kills them. Flags and called guards were tested in code only.
+- Settles round 1072's OPEN: the attackers' wait after a capture is gone after a restart in the original too.
+
 ## Round 1072 — The ways into a fortress
 
 - Nobody could get into a fortress: its entrances in the field were refused as "an instanced area". They work now, in war and in peace.

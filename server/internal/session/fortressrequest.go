@@ -80,6 +80,11 @@ func (c *fortressClock) start(ctx context.Context) {
 	}
 	if c.last&siege.PeriodWar != 0 {
 		startFortressBattles(ctx)
+		if f := fortressStanding.Load(); f != nil {
+			for _, d := range siege.Defs {
+				f.rebuild(ctx, d.ID)
+			}
+		}
 	} else {
 		settleMissedWar(ctx)
 	}

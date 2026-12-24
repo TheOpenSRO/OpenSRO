@@ -27,7 +27,8 @@ type fortressGuard struct {
 	name            string
 	until           time.Time // zero for a posted one, which stays
 
-	saved   int64 // a posted one's row
+	home    world.Position // of a called one
+	saved   int64          // a posted one's row
 	savedHP int
 }
 
@@ -181,11 +182,7 @@ func (f *fortressField) callGuard(fortress int64, g *guild.Guild, spec *combat.M
 		f.mu.Unlock()
 		return siege.ErrUseOnlyWar
 	}
-	tactics := guardTactics
-	m := f.monsters.SpawnHatched(zone, spec.Species, pos.X, pos.Y, pos.Z, spec.MaxHP, spec.Defense, spec.Attack, 0,
-		combat.Hatch{HomeX: pos.X, HomeZ: pos.Z, Tactics: &tactics, HasHeight: true})
-	f.guards[m.ID] = &fortressGuard{fortress: fortress, guild: g.ID, name: g.Name, until: time.Now().Add(siege.GuardTime)}
-	f.countGuards()
+	m := f.standCalled(fortress, g, spec, zone, pos, time.Now().Add(siege.GuardTime), 0)
 	f.mu.Unlock()
 	f.tellGuards()
 	BroadcastMonsterSpawned(f.hub, f.monsters, m.ID)

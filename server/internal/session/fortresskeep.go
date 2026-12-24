@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
@@ -19,7 +20,7 @@ const fortressKeepEvery = 10 * time.Second
 func (f *fortressField) keepWar(ctx context.Context, now time.Time) {
 	f.mu.Lock()
 	if len(f.battles) == 0 {
-		f.kept, f.keptHeart = nil, nil
+		f.kept, f.keptHeart, f.keptBuilt = nil, nil, nil
 		f.mu.Unlock()
 		return
 	}
@@ -30,7 +31,7 @@ func (f *fortressField) keepWar(ctx context.Context, now time.Time) {
 	f.keptAt = now
 	first := f.kept == nil
 	if first {
-		f.kept, f.keptHeart = map[uint32]siege.Saved{}, map[int64]int64{}
+		f.kept, f.keptHeart, f.keptBuilt = map[uint32]siege.Saved{}, map[int64]int64{}, map[int64][]siege.Built{}
 	}
 	var changed []siege.Saved
 	for _, s := range f.structs {
@@ -45,7 +46,7 @@ func (f *fortressField) keepWar(ctx context.Context, now time.Time) {
 			f.kept[s.uid] = v
 		}
 	}
-	hearts := map[int64][]siege.Damage{}
+	hearts, built := map[int64][]siege.Damage{}, map[int64][]siege.Built{}
 	for id, b := range f.battles {
 		all := b.Heart()
 		var sum int64
@@ -55,6 +56,9 @@ func (f *fortressField) keepWar(ctx context.Context, now time.Time) {
 		if f.keptHeart[id] != sum {
 			f.keptHeart[id], hearts[id] = sum, all
 		}
+		if all := f.builtOn(id); !slices.Equal(all, f.keptBuilt[id]) {
+			f.keptBuilt[id], built[id] = all, all
+		}
 	}
 	f.mu.Unlock()
 	for _, v := range changed {
@@ -62,6 +66,13 @@ func (f *fortressField) keepWar(ctx context.Context, now time.Time) {
 	}
 	for id, all := range hearts {
 		keepHeart(ctx, id, all)
+	}
+	if rt := fortressRT.Load(); rt != nil && rt.store != nil {
+		for id, all := range built {
+			if err := rt.store.SaveBuilt(ctx, id, all); err != nil {
+				slog.Error("fortress: keeping what was built", "fortress", id, "err", err)
+			}
+		}
 	}
 }
 

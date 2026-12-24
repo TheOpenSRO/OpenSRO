@@ -128,7 +128,7 @@ func (m *MemStore) Battles(context.Context) (records []Record, heart []Damage, e
 func (m *MemStore) ClearBattles(context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.records, m.heart = nil, nil
+	m.records, m.heart, m.built = nil, nil, nil
 	return nil
 }
 
@@ -190,7 +190,7 @@ func (s *SQLStore) Battles(ctx context.Context) (records []Record, heart []Damag
 
 // ClearBattles implements Store.
 func (s *SQLStore) ClearBattles(ctx context.Context) error {
-	if _, err := txn.Conn(ctx, s.db).ExecContext(ctx, `DELETE FROM siege_record; DELETE FROM siege_heart`); err != nil {
+	if _, err := txn.Conn(ctx, s.db).ExecContext(ctx, `DELETE FROM siege_record; DELETE FROM siege_heart; DELETE FROM siege_built`); err != nil {
 		return fmt.Errorf("siege: forgetting a war: %w", err)
 	}
 	return nil
