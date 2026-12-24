@@ -62,15 +62,26 @@ func SetArrivalGuard(on bool) { arrivalGuardOn.Store(on) }
 // a test can shorten it.
 var arrivalHoldTimeout = 300 * time.Second
 
-// ProtectionAfterArrival is the protection's length in OpenSRO's one world:
+// ProtectionAfterArrival is the protection's length in the open world:
 // CGameWorld's slot 0x70 (0x5eb2d0) returns `.rdata 0xb45b78` = 6.0f (READ).
-// The fortress-war world's 11.0 s (CGameWorld_Siege 0x600c50, 0xb45bb8) and a
-// data-driven world's own value (CDataDrivenGameWorld 0x608330, +0x5c) are
-// not modelled: OpenSRO has neither world.
 const ProtectionAfterArrival = 6 * time.Second
+
+// protectionInFortress is its length on a fortress's ground, in peace too
+// (READ, CGameWorld_Siege 0x600c50, 0xb45bb8 = 11.0f).
+const protectionInFortress = 11 * time.Second
 
 // protectionTime is ProtectionAfterArrival, a variable so a test can shorten it.
 var protectionTime = ProtectionAfterArrival
+
+// protectionOf is the protection's length where characterID stands.
+func protectionOf(hub *world.Hub, characterID int64) time.Duration {
+	if f := fortressStanding.Load(); f != nil {
+		if e, ok := hub.EntityByCharacterID(characterID); ok && f.fortressAt(e.Zone, e.Pos) != 0 {
+			return protectionInFortress
+		}
+	}
+	return protectionTime
+}
 
 // bodyModeInvincible is the body mode the protection broadcasts and a spawn
 // record carries while it lasts: CGObjPC::vslot_391's SetBodyMode(2, 0, t, 0)

@@ -16186,6 +16186,9 @@ func _cos_is_enemy(uid: int, alt: bool) -> bool:
 		return false
 	if rec.owner_name == NetClient.current_character_name or NetClient.cos_own.has(uid):
 		return false
+	# Round 1072: teams and a fortress's war decide on a pet as on its owner.
+	if rec.owner_uid != 0 and (NetClient.own_team != FlagwarNet.TEAM_NONE or _in_fortress_war()):
+		return _player_is_enemy(rec.owner_uid, alt)
 	return JobPvpNet.is_enemy(_own_job_state(), rec.owner_job, alt,
 		_wears_job_suit(_own_id()) and rec.owner_job != JobPvpNet.STATE_NONE and rec.owner_job != 0)
 
@@ -20279,6 +20282,8 @@ func _teleport_local(lx: float, lz: float, in_region: Array = []) -> bool:
 #                       its head bone's height over its feet (round 909)
 #   monsterclick[:<name>]  left click the middle of the nearest drawn monster
 #                       (its plate holding <name>; round 873)
+#   cosclick            left click the nearest pet or mount that is another
+#                       player's, where nobody stands before it (round 1072)
 #   groundclick:<dx>,<dz>  left click the ground that far (world units) from
 #                       where this player stands, at the pixel the camera
 #                       draws it (round 846: small and large steps)
@@ -21741,6 +21746,33 @@ func _qa_input_step() -> void:
 				var mat := camera_3d.unproject_position(mbody.global_position + Vector3(0, 1.0 * PLAYER_SCALE_RATIO, 0))
 				_qa_input_report = "%s at %s (%.1f away, body at %s)" % [action, mat, mbest, str(mbody.global_position)]
 				_qa_push_click(mat, MOUSE_BUTTON_LEFT)
+		"cosclick":
+			# Round 1072: left click the middle of the nearest pet or mount
+			# that is not this player's own.
+			var pet: Node3D = null
+			for cid in _cos_bodies:
+				var cb: Node3D = _cos_bodies[cid]
+				if is_instance_valid(cb) and not NetClient.cos_own.has(cid) and (pet == null
+						or cb.global_position.distance_to(player.global_position) < pet.global_position.distance_to(player.global_position)):
+					pet = cb
+			if pet == null or camera_3d == null:
+				_qa_input_report = action + " (no pet drawn)"
+			else:
+				# The first pixel around it where nobody stands before it.
+				var mid := camera_3d.unproject_position(pet.global_position + Vector3(0, 0.5 * PLAYER_SCALE_RATIO, 0))
+				_qa_input_report = "%s (hidden at %s)" % [action, mid]
+				for i in 153:
+					var cat := mid + Vector2((i % 17 - 8) * 10.0, (i / 17 - 4) * 10.0)
+					var ray := PhysicsRayQueryParameters3D.create(camera_3d.project_ray_origin(cat),
+						camera_3d.project_ray_origin(cat) + camera_3d.project_ray_normal(cat) * 2000.0,
+						MONSTER_COLLISION_LAYER | OTHER_PLAYER_COLLISION_LAYER, [player.get_rid()])
+					var on: Node = get_world_3d().direct_space_state.intersect_ray(ray).get("collider")
+					while on != null and on != pet:
+						on = on.get_parent()
+					if on == pet:
+						_qa_input_report = "%s at %s" % [action, cat]
+						_qa_push_click(cat, MOUSE_BUTTON_LEFT)
+						break
 		"pmi_order":
 			# Round 855 (QA only): the player block as drawn -- where the pet
 			# strip sits among its children and which of them draw under and

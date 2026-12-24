@@ -141,7 +141,11 @@ func TestFortress1055Clock(t *testing.T) {
 		}
 		c.tick(ctx)
 		c.tick(ctx)
-		if got := nextOp(t, f.connA, f.rA, siege.OpInfo).Data; !bytes.Equal(got, step.kinds) {
+		got := nextOp(t, f.connA, f.rA, siege.OpInfo).Data
+		for step.clock == "15:30" && !bytes.Equal(got, step.kinds) {
+			got = nextOp(t, f.connA, f.rA, siege.OpInfo).Data // the list the war's start sends
+		}
+		if !bytes.Equal(got, step.kinds) {
 			t.Errorf("%s: news % x, want % x", step.clock, got, step.kinds)
 		}
 	}

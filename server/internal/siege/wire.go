@@ -1,6 +1,9 @@
 package siege
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"time"
+)
 
 // OpCommand is the fortress NPCs' request {u32 npc, u8 command, ...}; its
 // answer is ResponseOpcode {u8 command, u8 1, ...} or {u8 command, u8 2,
@@ -137,6 +140,8 @@ type Row struct {
 	CrestRev  uint32
 	UnionID   int64
 	UnionCrst uint32
+	// EntryWait and SealWait are the war's two waits, for the list.
+	EntryWait, SealWait time.Duration
 }
 
 func appendID(b []byte, id int64) []byte { return binary.LittleEndian.AppendUint32(b, uint32(id)) }
@@ -155,8 +160,7 @@ func appendRow(b []byte, r Row) []byte {
 	b = binary.LittleEndian.AppendUint32(b, r.CrestRev)
 	b = binary.LittleEndian.AppendUint32(b, uint32(r.UnionID))
 	b = binary.LittleEndian.AppendUint32(b, r.UnionCrst)
-	b = append(b, 0, 0)
-	return b
+	return appendWait(appendWait(b, r.EntryWait), r.SealWait)
 }
 
 // EncodeTaken is OpInfo kind InfoTaken (READ s:0x61ea30; OURS: its fields in
@@ -166,17 +170,26 @@ func EncodeTaken(r Row) []byte { return appendRow([]byte{InfoTaken}, r) }
 // EncodeUnsealed is OpInfo kind InfoUnsealed.
 func EncodeUnsealed(fortress int64) []byte { return appendID([]byte{InfoUnsealed}, fortress) }
 
-// EncodeList is OpInfo kind 0, sent on entering the world: the fortresses, the
-// running periods and the reader's own fortress, 0 for none (READ s:0x62ebe0,
-// s:0x61d540). The two bytes after each row say that fortress's world is full,
-// a u32 following when it is; no war world is open yet, so both are 0.
-func EncodeList(rows []Row, periods byte, own int64) []byte {
+// appendWait is a wait of the list: {u8 1, u32 seconds}, or {u8 0} without one
+// (READ s:0x61d83a, s:0x61d892).
+func appendWait(b []byte, wait time.Duration) []byte {
+	if wait <= 0 {
+		return append(b, 0)
+	}
+	return binary.LittleEndian.AppendUint32(append(b, 1), uint32((wait+time.Second-1)/time.Second))
+}
+
+// EncodeList is OpInfo kind 0, sent on entering the world: the fortresses with
+// the attackers' wait outside and the heart's, the running periods and the
+// reader's own fortress, 0 for none (READ s:0x62ebe0, s:0x61d540). OURS: part,
+// the fortress whose war the reader's guild has a part in.
+func EncodeList(rows []Row, periods byte, own, part int64) []byte {
 	b := []byte{InfoList, byte(len(rows))}
 	for _, r := range rows {
 		b = appendRow(b, r)
 	}
 	b = append(b, periods)
-	return binary.LittleEndian.AppendUint32(b, uint32(own))
+	return appendID(appendID(b, own), part)
 }
 
 // EncodeTaxRatio is OpInfo kind 7, to everybody (READ s:0x61e970).

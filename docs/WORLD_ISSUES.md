@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1072 — The ways into a fortress
+
+- Nobody could get into a fortress: its entrances in the field were refused as "an instanced area". They work now, in war and in peace.
+- In a war the entrances ask who comes: no job suit, a part in the war, room on that side, and no attacker for five minutes after a capture. The wait is told and counted down (`docs/protocol/siege.md`, "Coming and going").
+- The war's start sends people without a part to the town gate. A capture sends everybody who now attacks to an entrance outside. Five seconds after the war only the owner's guild stays.
+- The dead of the attackers came back in town. They come back at an entrance outside, or at their command post.
+- The war's icon under the player's block showed on the fortress's ground only. A member of a guild with a part sees it everywhere.
+- Whoever arrives on a fortress's ground cannot be hit for 11 seconds, not 6 as elsewhere.
+- A battle rank's buff from the last war stayed on into a new one. The new war's start takes it off.
+- An enemy's pet could not be attacked with a click in a fortress war or Capture the Flag. It can now, as its owner can.
+- MEASURED in the game: both sides in through an entrance; the heart broken, the old holder sent outside, refused at the entrance and shown the time left.
+- OPEN: a full side and a job suit were tested in code only. A capture's wait is gone after a server restart.
+
 ## Round 1071 — A war's record, who may hit what, the return to the fortress
 
 - A player's kills and deaths in a fortress war were not counted for them to see. Both are now told, with the rank's icon under the player's block.

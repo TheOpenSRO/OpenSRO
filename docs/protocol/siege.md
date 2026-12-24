@@ -251,7 +251,8 @@ passed over for the first 15, and at the end they come back without one (READ
 
 **Battle ranks** (READ `s:0x61f3c0`, `s:0x61f580`): a kill counts for the killer
 and for the members of its party within 1000. Six ranks, each with a buff that
-takes the last one's place, from `siegefortressbattlerank.txt`.
+takes the last one's place, from `siegefortressbattlerank.txt`. The next
+war's start takes it from everybody on the ground (READ `s:0x60128b`, `s:0x6204e0`).
 
 **The battle record** (round 1071). A kill also counts a death for the dead, if a
 player did it (READ `s:0x52d6cf`, `s:0x61f2d0`). `0x385f` kind 0x11 {u32 fortress, u32
@@ -270,12 +271,41 @@ neither. OURS: hearts and structures are stored every 10 seconds, not at each bl
 barricades and headquarters are not; and when the server was down at a war's end, who
 held a fortress then owns it, without the war's reward.
 
-**Coming and going.** The war's start sends everybody out who is on no side
-(READ `s:0x601170`); OURS: here it is asked every second. Who comes back
-after a death (READ `s:0x601700`): the holder's own guild at the fortress's Gate of
-Resurrection (the teleport point `*_REVIVAL_GATE`), its union at one of the
-entrances (`*_FORT_GATE`), an attacker at its command post, or without one at an
-entrance.
+**Coming and going** (rounds 1058, 1071, 1072). The way in is the entrances in the
+field: gates of the open world whose links lead to the fortress's own
+`*_FORT_GATE` points. In the war such a gate refuses (READ `s:0x61d3d0`)
+
+- `0x1c1a` a job suit, in peace too;
+- `0x1c1c` who has no part in the war;
+- `0x1c1e` an attacker within 300 seconds of a capture (READ `s:0x601036`);
+- `0x1c1b` a side that is full. Each side has half of the world's
+  `WorldMaxUserCount`; the attackers of a fortress without an owner have all of it.
+
+In peace anybody may enter. The gates inside (charge, glory, resurrection) ask
+nothing.
+
+An arrival on a fortress's ground is protected for 11 seconds, 6 elsewhere
+(READ `s:0x600c50`, `docs/protocol/arrival_guard.md`).
+
+Who is moved out, and where:
+
+- the war's start: everybody on no side, to the town gate `siegefortress.txt` names
+  (READ `s:0x601170`, `s:0x601690`); OURS: asked every second while it lasts;
+- a capture: everybody who now attacks, the old owner's guild too, to an entrance in
+  the field (READ `s:0x601400`);
+- five seconds after the war's end: everybody but the owner's guild, to the town
+  gate (READ `s:0x601306`).
+
+Who comes back after a death (READ `s:0x601700`): the holder's own guild at the
+Gate of Resurrection (the point `*_REVIVAL_GATE`), its union at a `*_FORT_GATE`
+inside, an attacker at its command post, and everybody else, an attacker without a
+command post too, outside at an entrance in the field.
+
+The list (`0x385f` kind 0) has two waits after each row, {u8 1, u32 seconds} or {u8
+0}: until the attackers may enter, and until the heart can be struck (READ
+`s:0x61d83a`, `s:0x61d892`). OURS: a u32 at its end names the fortress whose war the
+reader's guild has a part in; the fortress icon shows wherever its members are.
+OURS: a restart in the war forgets a capture's wait.
 
 **Return to the fortress** (round 1071; the action window's button 1015). `0x705d`
 {u32 fortress} takes a member of the holding guild to the Gate of Resurrection
@@ -311,8 +341,7 @@ The gate's model has a clip for each: 0 shut, 0x3d open, 0x7a opening, 0x51 shut
 (READ `c:0x531d60`). OURS: an open gate is clicked by its leaves only, so that a click
 between them walks through.
 
-OPEN: the limits on how many may enter, the list of structures (kind 0x0f) and the war's map, the
-smoke of a damaged structure, how the war's reward for a kill is worked out.
+OPEN: the smoke of a damaged structure, how the war's reward for a kill is worked out.
 
 ## Blessings (round 1067)
 
@@ -770,8 +799,8 @@ barricade's end has no text.
 
 A barricade's record names no guild, so the client goes by the fortress's holder.
 
-OPEN: the same button on a monster called in a war, for the commander who
-called it (`UIIT_MSG_FORT_SUMMONMON_DISMISS_WINDOW`).
+A monster called in a war has the same button, for the commander who called it
+(`UIIT_MSG_FORT_SUMMONMON_DISMISS_WINDOW`, since round 1071).
 
 Command 0x0a builds a structure on the server (s:0x6341b0), but no window of
 the client sends it; ours does not take it.

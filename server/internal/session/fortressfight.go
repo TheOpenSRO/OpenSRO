@@ -208,6 +208,20 @@ func (f *fortressField) wearRank(ctx context.Context, characterID int64, rank in
 	startBuffOnLocked(f.hub, row, characterID, characterID, time.Now())
 }
 
+// dropOldRanks takes the last war's buffs from everybody on a fortress's ground
+// as a new war starts (READ s:0x60128b, s:0x6204e0).
+func (f *fortressField) dropOldRanks() {
+	for _, e := range f.hub.AllEntities() {
+		if e.Session == nil || f.fortressAt(e.Zone, e.Pos) == 0 {
+			continue
+		}
+		l := buffLock(e.CharacterID)
+		l.Lock()
+		f.dropRanksLocked(e.CharacterID)
+		l.Unlock()
+	}
+}
+
 // dropRanksLocked ends every rank's buff. The caller holds buffLock.
 func (f *fortressField) dropRanksLocked(characterID int64) {
 	ended, sp := buffBooks.EndWhere(characterID, func(r buff.Record) bool {

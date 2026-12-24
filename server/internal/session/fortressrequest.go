@@ -61,6 +61,7 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule, deps FortressDe
 			sendOutsidersOut(ctx, deps.Regen)
 			reviveFortressDead(ctx, deps.Regen)
 			if f := fortressStanding.Load(); f != nil {
+				f.clearGround(ctx, deps.Regen, time.Now())
 				f.keepGuards(ctx)
 				f.keepWar(ctx, time.Now())
 			}
@@ -111,9 +112,17 @@ func (c *fortressClock) tick(ctx context.Context) {
 		switch kind {
 		case siege.InfoWarStart:
 			startFortressBattles(ctx)
+			if f := fortressStanding.Load(); f != nil {
+				f.dropOldRanks()
+			}
+			sendFortressListToAll(ctx) // each now has a part in it or none
 		case siege.InfoWarEnd:
-			for fortress, holder := range endFortressBattles(ctx) {
+			owners := endFortressBattles(ctx)
+			for fortress, holder := range owners {
 				payFortressRewards(ctx, c.deps, fortress, holder)
+			}
+			if f := fortressStanding.Load(); f != nil {
+				f.clearAfterWar(owners, time.Now())
 			}
 			clearFortressRequests(ctx)
 		}

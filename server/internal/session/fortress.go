@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -457,15 +458,23 @@ func sendFortressList(ctx context.Context, sess *gateway.Session, characterID in
 		return
 	}
 	mine := guildOfCharacter(ctx, characterID)
-	var own int64
+	var own, part int64
+	field := fortressStanding.Load()
+	if field != nil && mine != nil {
+		part = field.warPart(mine.ID)
+	}
 	rows := make([]siege.Row, 0, len(fs))
 	for _, f := range fs {
 		if mine != nil && (f.GuildID == mine.ID || f.TempGuildID == mine.ID) {
 			own = f.ID
 		}
-		rows = append(rows, fortressRow(ctx, f))
+		row := fortressRow(ctx, f)
+		if field != nil {
+			row.EntryWait, row.SealWait = field.warWaits(f.ID, time.Now())
+		}
+		rows = append(rows, row)
 	}
-	sendStall(sess, siege.OpInfo, siege.EncodeList(rows, fortressPeriods(), own))
+	sendStall(sess, siege.OpInfo, siege.EncodeList(rows, fortressPeriods(), own, part))
 	sendStall(sess, siege.OpInfo, siege.EncodeRates(fortressRates(ctx, characterID)))
 	if grounds := fortressGrounds(); len(grounds) > 0 {
 		sendStall(sess, siege.OpInfo, siege.EncodeGrounds(grounds))

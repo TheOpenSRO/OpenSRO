@@ -99,11 +99,11 @@ func TestFortress1055Manager(t *testing.T) {
 	eb, _ := f.hub.FindByName("Bram")
 	sendFortressList(ctx, ea.Session, f.aria)
 	sendFortressList(ctx, eb.Session, f.bram)
-	want("the owner's list", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, siege.EncodeList(rows, siege.PeriodTax, 1))
+	want("the owner's list", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, siege.EncodeList(rows, siege.PeriodTax, 1, 0))
 	rates := siege.EncodeRates([]siege.Rate{{Fortress: 1}, {Fortress: 3}, {Fortress: 6}})
 	want("the owner's rates", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, rates)
 	want("the owner's hired NPCs", nextOp(t, f.connA, f.rA, siege.OpInfo).Data, siege.EncodeNPCHired(siege.Fortress{ID: 1}))
-	want("a stranger's list", nextOp(t, f.connB, f.rB, siege.OpInfo).Data, siege.EncodeList(rows, siege.PeriodTax, 0))
+	want("a stranger's list", nextOp(t, f.connB, f.rB, siege.OpInfo).Data, siege.EncodeList(rows, siege.PeriodTax, 0, 0))
 	want("a stranger's rates", nextOp(t, f.connB, f.rB, siege.OpInfo).Data, rates)
 
 	want("info", a(siege.CmdTaxInfo, 1), siege.EncodeTaxInfo(siege.Fortress{ID: 1, Tax: fortressGold}))

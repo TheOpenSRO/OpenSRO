@@ -50,13 +50,15 @@ type Def struct {
 	RequestFee int64
 	// World is the game world its structures' event zones name.
 	World string
+	// Town is the gate the war's start and end send people to (siegefortress.txt).
+	Town string
 }
 
 // Defs are the fortresses in service.
 var Defs = []Def{
-	{1, "FORTRESS_JANGAN", 1_000_000, "INS_FORT_JA"},
-	{3, "FORTRESS_HOTAN", 1_000_000, "INS_FORT_HT"},
-	{6, "FORTRESS_BIJEOKDAN", 500_000, "INS_FORT_BJ"},
+	{1, "FORTRESS_JANGAN", 1_000_000, "INS_FORT_JA", "GATE_CH"},
+	{3, "FORTRESS_HOTAN", 1_000_000, "INS_FORT_HT", "GATE_KT"},
+	{6, "FORTRESS_BIJEOKDAN", 500_000, "INS_FORT_BJ", "GATE_CH"},
 }
 
 // IDByCode is the id of the FORTRESS_* code an NPC's or a gate's row carries,

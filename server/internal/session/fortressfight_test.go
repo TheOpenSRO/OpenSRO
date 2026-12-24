@@ -97,4 +97,9 @@ func TestFortressFight1058(t *testing.T) {
 			t.Errorf("record %+v, want %+v", r, want)
 		}
 	}
+	// The next war's start takes the buff from whoever is on the ground.
+	f.dropOldRanks()
+	if got := worn(); len(got) != 0 {
+		t.Errorf("at the next war's start: buffs %v", got)
+	}
 }

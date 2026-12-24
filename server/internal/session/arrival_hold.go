@@ -206,11 +206,11 @@ func flushArrivalSends(characterID int64, sess *gateway.Session, late bool) {
 }
 
 // startProtection is CGObjPC::vslot_391's SetBodyMode(2, 0, t, 0) (READ,
-// 0x4df9e0): body mode 2 for protectionTime, broadcast to the players in view
+// 0x4df9e0): body mode 2 for protectionOf, broadcast to the players in view
 // and to the character itself (broadcastBodyMode), and body mode 0 at the
 // time's end unless something ended it first (endProtection).
 func startProtection(hub *world.Hub, characterID int64, sess *gateway.Session, why string) {
-	protectFor(hub, characterID, sess, why, protectionTime)
+	protectFor(hub, characterID, sess, why, protectionOf(hub.For(sess), characterID))
 }
 
 // protectFor is startProtection for a length of its own (a scene's, round 1034).
