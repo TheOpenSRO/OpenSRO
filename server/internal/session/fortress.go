@@ -1,0 +1,313 @@
+package session
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync/atomic"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+)
+
+// The fortresses in peace (round 1055, docs/protocol/siege.md): the list a
+// player gets on entering the world, the manager's tax and notice commands,
+// and the tax on a town gate's fee.
+
+// fortressRuntime is FortressHandler's state.
+type fortressRuntime struct {
+	store siege.Store
+	chars character.Store
+	hub   *world.Hub
+}
+
+var fortressRT atomic.Pointer[fortressRuntime]
+
+// FortressHandler serves 0x705e. A nil store has no fortresses.
+func FortressHandler(store siege.Store, chars character.Store, hub *world.Hub) gateway.Handler {
+	if store == nil {
+		fortressRT.Store(nil)
+		return func(context.Context, *gateway.Session, *proto.Packet) error { return nil }
+	}
+	rt := &fortressRuntime{store: store, chars: chars, hub: hub}
+	fortressRT.Store(rt)
+	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
+		if p.Opcode == siege.OpCommand {
+			rt.command(ctx, sess, p.Data)
+		}
+		return nil
+	}
+}
+
+// fortressPeriods is the periods now running. OURS: tax is always open and no
+// war or sign-up is, until the schedule is built.
+func fortressPeriods() byte { return siege.PeriodTax }
+
+// npcOffers reports whether npc is in e's reach and offers interaction id.
+func npcOffers(e world.Entity, npc uint32, id byte) (inReach, offers bool) {
+	pl, code := npcTarget(e, npc)
+	if code != 0 || pl.npc == nil {
+		return false, false
+	}
+	for _, i := range pl.npc.Interact {
+		if i == id {
+			return true, true
+		}
+	}
+	return true, false
+}
+
+func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, data []byte) {
+	e, ok := rt.hub.For(sess).EntityBySession(sess.ID())
+	if !ok || len(data) < 5 {
+		return
+	}
+	cmd, body := data[4], data[5:]
+	reply := func(b []byte) { sendStall(sess, siege.ResponseOpcode, b) }
+	refuse := func(code uint16) { reply(siege.EncodeRefusal(cmd, code)) }
+	switch cmd {
+	case siege.CmdTaxInfo, siege.CmdSetTaxRatio, siege.CmdTaxCollect, siege.CmdNoticeRead, siege.CmdNoticeWrite:
+	default:
+		refuse(siege.ErrUnknownCommand)
+		return
+	}
+	if _, offers := npcOffers(e, binary.LittleEndian.Uint32(data), siege.ManagerInteraction); !offers {
+		refuse(siege.ErrNotFound)
+		return
+	}
+	if len(body) < 4 {
+		refuse(siege.ErrFailed)
+		return
+	}
+	id := int64(binary.LittleEndian.Uint32(body))
+	body = body[4:]
+	switch cmd {
+	case siege.CmdTaxInfo:
+		f, err := rt.store.Get(ctx, id)
+		if err != nil {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		reply(siege.EncodeTaxInfo(f))
+	case siege.CmdSetTaxRatio:
+		if len(body) < 2 {
+			refuse(siege.ErrFailed)
+			return
+		}
+		ratio := int16(binary.LittleEndian.Uint16(body))
+		if !siege.ValidTaxRatio(ratio) {
+			refuse(siege.ErrTaxRejected)
+			return
+		}
+		f, code := rt.taxable(ctx, id)
+		if code == 0 && f.TaxRatio == ratio {
+			code = siege.ErrTaxUnchanged
+		}
+		if code == 0 {
+			code = rt.master(ctx, f, e.CharacterID)
+		}
+		if code != 0 {
+			refuse(code)
+			return
+		}
+		if err := rt.store.SetTaxRatio(ctx, id, ratio); err != nil {
+			slog.Warn("fortress: setting the tax ratio", "fortress", id, "err", err)
+			refuse(siege.ErrFailed)
+			return
+		}
+		reply(binary.LittleEndian.AppendUint16([]byte{cmd, 1}, uint16(ratio)))
+		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeTaxRatio(id, ratio)})
+		slog.Info("fortress: tax ratio", "fortress", id, "character_id", e.CharacterID, "before", f.TaxRatio, "after", ratio)
+	case siege.CmdTaxCollect:
+		if len(body) < 8 {
+			refuse(siege.ErrFailed)
+			return
+		}
+		amount := max(int64(binary.LittleEndian.Uint64(body)), 0)
+		f, code := rt.taxable(ctx, id)
+		if code == 0 {
+			code = rt.master(ctx, f, e.CharacterID)
+		}
+		if code != 0 {
+			refuse(code)
+			return
+		}
+		if amount > 0 {
+			err := txn.For(rt.store, rt.chars).Run(ctx, func(ctx context.Context) error {
+				if err := rt.store.TakeTax(ctx, id, amount); err != nil {
+					return err
+				}
+				return rt.chars.AddGold(ctx, e.CharacterID, amount)
+			})
+			if err != nil {
+				if !errors.Is(err, siege.ErrTaxShort) {
+					slog.Warn("fortress: collecting tax", "fortress", id, "character_id", e.CharacterID, "err", err)
+				}
+				refuse(siege.ErrFailed)
+				return
+			}
+			tellGold(ctx, rt.chars, rt.hub, e.CharacterID, true)
+		}
+		reply(binary.LittleEndian.AppendUint64([]byte{cmd, 1}, uint64(amount)))
+		slog.Info("fortress: tax collected", "fortress", id, "character_id", e.CharacterID, "gold", amount)
+	case siege.CmdNoticeRead:
+		f, err := rt.store.Get(ctx, id)
+		if err != nil {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		if g := guildOfCharacter(ctx, e.CharacterID); g == nil || f.Holder() != g.ID {
+			refuse(siege.ErrNotOwner)
+			return
+		}
+		reply(siege.EncodeNotice(f))
+	case siege.CmdNoticeWrite:
+		if len(body) < 2 || len(body)-2 < int(binary.LittleEndian.Uint16(body)) {
+			refuse(siege.ErrFailed)
+			return
+		}
+		notice := string(body[2 : 2+int(binary.LittleEndian.Uint16(body))])
+		f, err := rt.store.Get(ctx, id)
+		if err != nil {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		if code := rt.master(ctx, f, e.CharacterID); code != 0 {
+			refuse(code)
+			return
+		}
+		if len(notice) > siege.NoticeMax {
+			refuse(siege.ErrNoticeTooLong)
+			return
+		}
+		notice = strings.ToValidUTF8(notice, "")
+		if err := rt.store.SetNotice(ctx, id, notice); err != nil {
+			slog.Warn("fortress: writing the notice", "fortress", id, "err", err)
+			refuse(siege.ErrFailed)
+			return
+		}
+		toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeNoticeChange(id, f.Holder(), notice)})
+	}
+}
+
+// taxable is fortress id while its tax may be touched.
+func (rt *fortressRuntime) taxable(ctx context.Context, id int64) (siege.Fortress, uint16) {
+	if fortressPeriods()&siege.PeriodTax == 0 {
+		return siege.Fortress{}, siege.ErrTaxUnavailable
+	}
+	f, err := rt.store.Get(ctx, id)
+	if err != nil {
+		return f, siege.ErrNotFound
+	}
+	return f, 0
+}
+
+// master is 0 when the character is the master of the guild holding f.
+func (rt *fortressRuntime) master(ctx context.Context, f siege.Fortress, characterID int64) uint16 {
+	g := guildOfCharacter(ctx, characterID)
+	switch {
+	case g == nil || g.ID != f.Holder():
+		return siege.ErrNotOwner
+	case g.LeaderID != characterID:
+		return siege.ErrOnlyGuildMaster
+	}
+	return 0
+}
+
+// guildOfCharacter is the character's guild, nil for none.
+func guildOfCharacter(ctx context.Context, characterID int64) *guild.Guild {
+	box := guildPlateStore.Load()
+	if box == nil {
+		return nil
+	}
+	g, err := box.s.GetByCharacter(ctx, characterID)
+	if err != nil {
+		return nil
+	}
+	return g
+}
+
+// toEveryone sends p to every character of every world and process.
+func toEveryone(p *proto.Packet) {
+	for _, e := range localEveryone() {
+		if e.Session != nil {
+			sendToPeer(e.Session, p)
+		}
+	}
+	sendEverywhere(0, p)
+}
+
+// sendFortressList is the world entry's fortress list.
+func sendFortressList(ctx context.Context, sess *gateway.Session, characterID int64) {
+	rt, box := fortressRT.Load(), guildPlateStore.Load()
+	if rt == nil || sess == nil {
+		return
+	}
+	fs, err := rt.store.List(ctx)
+	if err != nil {
+		slog.Warn("fortress: reading the list", "err", err)
+		return
+	}
+	mine := guildOfCharacter(ctx, characterID)
+	var own int64
+	rows := make([]siege.Row, 0, len(fs))
+	for _, f := range fs {
+		if mine != nil && (f.GuildID == mine.ID || f.TempGuildID == mine.ID) {
+			own = f.ID
+		}
+		r := siege.Row{Fortress: f.ID, GuildID: f.Holder()}
+		if r.GuildID != 0 && box != nil {
+			if g, err := box.s.Get(ctx, r.GuildID); err == nil && g != nil {
+				r.Guild, r.Notice, r.CrestRev = g.Name, f.Notice, g.CrestRev
+				for _, m := range g.Members {
+					if m.CharacterID == g.LeaderID {
+						r.Master = m.Name
+					}
+				}
+				union, crest := unionFieldsOf(ctx, g)
+				r.UnionID, r.UnionCrst = int64(union), uint32(crest)
+			}
+		}
+		rows = append(rows, r)
+	}
+	sendStall(sess, siege.OpInfo, siege.EncodeList(rows, fortressPeriods(), own))
+}
+
+// fortressLevy is what fortress id adds to price for a character; under 0 is
+// a discount (READ s:0x4862a0).
+func fortressLevy(ctx context.Context, id, characterID, price int64) int64 {
+	rt := fortressRT.Load()
+	if rt == nil || id == 0 || price <= 0 {
+		return 0
+	}
+	f, err := rt.store.Get(ctx, id)
+	if err != nil || f.TaxRatio == 0 {
+		return 0
+	}
+	own := false
+	if f.TaxRatio > 0 {
+		if g := guildOfCharacter(ctx, characterID); g != nil && f.Holder() != 0 {
+			own = g.ID == f.Holder() || unionOfGuild(ctx, f.Holder()).Has(g.ID)
+		}
+	}
+	return siege.Levy(price, siege.RatioFor(f, own))
+}
+
+// payFortress puts a levy into fortress id's tax; a discount costs it nothing
+// (READ s:0x486330).
+func payFortress(ctx context.Context, id, levy int64) {
+	rt := fortressRT.Load()
+	if rt == nil || id == 0 || levy <= 0 {
+		return
+	}
+	if err := rt.store.AddTax(context.WithoutCancel(ctx), id, levy); err != nil {
+		slog.Warn("fortress: adding tax", "fortress", id, "gold", levy, "err", err)
+	}
+}

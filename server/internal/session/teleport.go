@@ -71,6 +71,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
@@ -345,6 +346,13 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 		}()
 	}
 	fee, waiver := teleport.QuoteFee(link, c.Level, isGM, t.free)
+	// Round 1055: the town's fortress taxes the fee (READ s:0x4f2b50).
+	var taxed, levy int64
+	if b, ok := t.network.BuildingByID(gatePoint.ObjectID); ok {
+		taxed = siege.IDByCode(b.Fortress)
+		levy = fortressLevy(ctx, taxed, c.ID, fee)
+		fee += levy
+	}
 	if fee > 0 {
 		if err := t.chars.DeductGold(ctx, c.ID, fee); err != nil {
 			if errors.Is(err, character.ErrInsufficientGold) {
@@ -384,6 +392,9 @@ func (t *teleporter) use(ctx context.Context, sess *gateway.Session, p *proto.Pa
 			instanceReturns.Delete(c.ID) // out by a gate: the way in is no longer the way out
 			clusterClearReturn(ctx, c.ID)
 		}
+	}
+	if moved {
+		payFortress(ctx, taxed, levy)
 	}
 	if !moved && fee > 0 {
 		// The session left the world between the check above and the move;
