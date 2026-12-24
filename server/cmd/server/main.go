@@ -1022,6 +1022,10 @@ func main() {
 		"when the gate to Legendary Roc's summit opens, in the server's time zone, comma separated (round 1033): "+
 			"\"mon 15:30\" each Monday, \"20:30\" every day. It stays open for ten minutes. \"off\" opens none; a GM's "+
 			"/instance roc open does at any hour. Needs -gameworld-dir.")
+	fortressTimes := flag.String("fortress-times", envOr("OPENSRO_FORTRESS_TIMES", "off"),
+		"when guilds sign up for Fortress War and when they fight, in the server's time zone (round 1055): "+
+			"\""+siege.DefaultTimes+"\" every day, as the game has it, or \"sat,sun 0:00-12:00 13:30-15:30\" on chosen days. "+
+			"\"off\", the default while the battle itself is not built, takes no sign-ups.")
 	npcsCSV := flag.String("npcs-csv", os.Getenv("OPENSRO_NPCS_CSV"),
 		"path to the NPC reference rows (from cmd/export-refdata -mode npcs on a client's own characterdata "+
 			"parts and refshopgroup.txt; round 708): the code names the NPC spawn record's interaction list "+
@@ -2914,6 +2918,14 @@ func main() {
 	} else if *gameWorldDir != "" && wc == nil {
 		logger.Info("roc scheduled", "times", *rocTimes, "zone", time.Local.String())
 		go session.RunRoc(ctx, times, logger)
+	}
+	// Round 1055: Fortress War's timetable (session/fortressrequest.go).
+	if times, err := siege.ParseSchedule(*fortressTimes); err != nil {
+		logger.Error("-fortress-times", "err", err)
+		os.Exit(1)
+	} else if times != nil && wc == nil {
+		logger.Info("fortress war scheduled", "times", *fortressTimes, "zone", time.Local.String())
+		go session.RunFortressWars(ctx, times)
 	}
 	// Round 869 lane W3: which hole item names each Forgotten World (the GM
 	// gate's record, session/fgw_gm.go).

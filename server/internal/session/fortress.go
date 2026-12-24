@@ -47,10 +47,6 @@ func FortressHandler(store siege.Store, chars character.Store, hub *world.Hub) g
 	}
 }
 
-// fortressPeriods is the periods now running. OURS: tax is always open and no
-// war or sign-up is, until the schedule is built.
-func fortressPeriods() byte { return siege.PeriodTax }
-
 // npcOffers reports whether npc is in e's reach and offers interaction id.
 func npcOffers(e world.Entity, npc uint32, id byte) (inReach, offers bool) {
 	pl, code := npcTarget(e, npc)
@@ -75,7 +71,16 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 	refuse := func(code uint16) { reply(siege.EncodeRefusal(cmd, code)) }
 	switch cmd {
 	case siege.CmdTaxInfo, siege.CmdSetTaxRatio, siege.CmdTaxCollect, siege.CmdNPCInfo, siege.CmdHireNPC,
-		siege.CmdNoticeRead, siege.CmdNoticeWrite:
+		siege.CmdNoticeRead, siege.CmdNoticeWrite, siege.CmdTimetable:
+	case siege.CmdRequestInfo, siege.CmdRequest, siege.CmdUnrequest:
+		npc := binary.LittleEndian.Uint32(data)
+		if _, offers := npcOffers(e, npc, siege.OfficialInteraction); !offers {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		pl, _ := npcTarget(e, npc)
+		rt.official(ctx, sess, e, pl.npc.Code, cmd, body)
+		return
 	default:
 		refuse(siege.ErrUnknownCommand)
 		return
@@ -183,6 +188,13 @@ func (rt *fortressRuntime) command(ctx context.Context, sess *gateway.Session, d
 		if d := guildOps.Load(); d != nil {
 			d.toMembers(guildOfCharacter(ctx, e.CharacterID), siege.OpInfo, siege.EncodeNPCHired(f), 0)
 		}
+	case siege.CmdTimetable:
+		times := fortressTimes.Load()
+		if _, err := rt.store.Get(ctx, id); err != nil || times == nil {
+			refuse(siege.ErrNotFound)
+			return
+		}
+		reply(times.EncodeTimetable(fortressNow()))
 	case siege.CmdNoticeRead:
 		f, err := rt.store.Get(ctx, id)
 		if err != nil {

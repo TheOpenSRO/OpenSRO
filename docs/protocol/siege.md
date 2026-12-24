@@ -162,6 +162,37 @@ the Bandit Fortress the last two. The slider runs from -20 to 20.
 OURS: tax may be changed and collected at any time until the schedule is built,
 and Collect takes all of it (the original's question for it was not found).
 
+## Signing up (round 1055)
+
+**The timetable** (READ, the schedule's rows and jobs `s:0x679320`,
+`s:0x6354f0`): guilds sign up from 0:00 to 12:00 and fight from 13:30 to 15:30,
+every day. `-fortress-times` sets it; off by default until the battle is built.
+
+`0x385f` says when a period changes, the kind byte alone (READ `s:0x62ee90`):
+0x33 sign-up opens, 0x34 closes, 2 the war starts, 6 it ends. The war's end
+clears every sign-up.
+
+| cmd | at | request | answer after `{cmd, 1}` |
+|---|---|---|---|
+| 5 | manager | u32 fortress | the last war and the next, each u8 month, day, weekday, hour, minute |
+| 6 | official | - | four times u8 month, day, hour, minute: war start, war end, sign-up start, sign-up end; then u8 signed up, and if so u32 fortress, u8 as union |
+| 7 | official | u32 fortress, u8 as union | u32 fortress, u8 as union |
+| 8 | official | u32 fortress | u32 fortress, u8 as union |
+
+The guild hears of 7 and 8 as kinds 0x0c and 0x0d, `{u32 fortress, u8 as
+union}` (READ `s:0x61e620`, `s:0x61e7e0`).
+
+- Signing up costs the master 1,000,000 gold for Jangan and Hotan and 500,000
+  for the Bandit Fortress. Withdrawing returns nothing: that removal touches no
+  gold (READ `s:0x633c40`).
+- "As union" is only for a guild in the holder's union: it defends beside the
+  holder and pays nothing. Any other guild signs up with 0; the wrong one of the
+  two is `0x2812` (READ `s:0x633910`, `s:0x61d300`).
+- Jangan's official takes the sign-ups for Jangan and the Bandit Fortress,
+  Hotan's for Hotan. Another's is `0x283a`, withdrawing `0x283b`.
+- Outside the sign-up both are `0x2814`; withdrawing without one is `0x2813`.
+- OURS: a server that was down when a war ended drops its sign-ups on start.
+
 ## The dungeon — `FUN_00630450` (create), `FUN_00630760` (enter)
 
 A fortress carries a dungeon with its own lifecycle, refused by:

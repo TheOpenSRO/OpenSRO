@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -40,13 +41,15 @@ func (f Fortress) Holder() int64 {
 type Def struct {
 	ID   int64
 	Code string
+	// RequestFee is the gold a guild pays to sign up on its own.
+	RequestFee int64
 }
 
 // Defs are the fortresses in service.
 var Defs = []Def{
-	{1, "FORTRESS_JANGAN"},
-	{3, "FORTRESS_HOTAN"},
-	{6, "FORTRESS_BIJEOKDAN"},
+	{1, "FORTRESS_JANGAN", 1_000_000},
+	{3, "FORTRESS_HOTAN", 1_000_000},
+	{6, "FORTRESS_BIJEOKDAN", 500_000},
 }
 
 // IDByCode is the id of the FORTRESS_* code an NPC's or a gate's row carries,
@@ -91,6 +94,28 @@ var (
 	ErrHired = errors.New("siege: the NPC is hired already")
 )
 
+// DefOf is fortress id's Def.
+func DefOf(id int64) (Def, bool) {
+	for _, d := range Defs {
+		if d.ID == id {
+			return d, true
+		}
+	}
+	return Def{}, false
+}
+
+// OfficialServes reports whether the official with this code takes the
+// sign-ups for fortress id (READ, the fortresses' own rows).
+func OfficialServes(code string, id int64) bool {
+	switch strings.ToUpper(code) {
+	case "NPC_CH_FORTRESS_OFFICIAL":
+		return id == 1 || id == 6
+	case "NPC_KT_FORTRESS_OFFICIAL":
+		return id == 3
+	}
+	return false
+}
+
 // Store keeps the fortresses.
 type Store interface {
 	List(ctx context.Context) ([]Fortress, error)
@@ -104,12 +129,34 @@ type Store interface {
 	TakeTax(ctx context.Context, id int64, amount int64) error
 	// HireNPC sets npc's bits, or ErrHired when one of them is set.
 	HireNPC(ctx context.Context, id int64, npc uint8) error
+	// Requests is every guild signed up for the next war.
+	Requests(ctx context.Context) ([]Request, error)
+	// AddRequest signs a guild up, or ErrRequested when it already is.
+	AddRequest(ctx context.Context, r Request) error
+	// RemoveRequest withdraws a guild; ErrNotRequested when it was not in.
+	RemoveRequest(ctx context.Context, guildID int64) error
+	// ClearRequests withdraws every guild and counts them.
+	ClearRequests(ctx context.Context) (int, error)
 }
+
+// Request is one guild's place in the next war.
+type Request struct {
+	Fortress, GuildID int64
+	// AsUnion defends beside the holder, whose union the guild is in.
+	AsUnion bool
+}
+
+// A guild signs up once, for one fortress.
+var (
+	ErrRequested    = errors.New("siege: the guild has signed up already")
+	ErrNotRequested = errors.New("siege: the guild has not signed up")
+)
 
 // MemStore is a Store in memory.
 type MemStore struct {
-	mu   sync.Mutex
-	rows map[int64]Fortress
+	mu       sync.Mutex
+	rows     map[int64]Fortress
+	requests []Request
 }
 
 // NewMemStore has every fortress in service, unowned but for the rows given.
@@ -198,7 +245,51 @@ func (m *MemStore) HireNPC(_ context.Context, id int64, npc uint8) error {
 	})
 }
 
+// Requests implements Store.
+func (m *MemStore) Requests(context.Context) ([]Request, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.requests), nil
+}
+
+// AddRequest implements Store.
+func (m *MemStore) AddRequest(_ context.Context, r Request) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if slices.ContainsFunc(m.requests, func(o Request) bool { return o.GuildID == r.GuildID }) {
+		return ErrRequested
+	}
+	m.requests = append(m.requests, r)
+	return nil
+}
+
+// RemoveRequest implements Store.
+func (m *MemStore) RemoveRequest(_ context.Context, guildID int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := len(m.requests)
+	m.requests = slices.DeleteFunc(m.requests, func(o Request) bool { return o.GuildID == guildID })
+	if len(m.requests) == n {
+		return ErrNotRequested
+	}
+	return nil
+}
+
+// ClearRequests implements Store.
+func (m *MemStore) ClearRequests(context.Context) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := len(m.requests)
+	m.requests = nil
+	return n, nil
+}
+
 const schema = `
+CREATE TABLE IF NOT EXISTS siege_request (
+	guild_id    BIGINT PRIMARY KEY,
+	fortress_id BIGINT NOT NULL,
+	as_union    BOOLEAN NOT NULL DEFAULT FALSE
+);
 CREATE TABLE IF NOT EXISTS siege_fortress (
 	fortress_id   BIGINT PRIMARY KEY,
 	guild_id      BIGINT NOT NULL DEFAULT 0,
@@ -300,4 +391,43 @@ func (s *SQLStore) TakeTax(ctx context.Context, id int64, amount int64) error {
 // HireNPC hires.
 func (s *SQLStore) HireNPC(ctx context.Context, id int64, npc uint8) error {
 	return s.exec(ctx, ErrHired, `UPDATE siege_fortress SET npc_hired = npc_hired | $2::int WHERE fortress_id = $1 AND npc_hired & $2::int = 0`, id, int(npc))
+}
+
+// Requests implements Store, in the order of the guilds' ids.
+func (s *SQLStore) Requests(ctx context.Context) ([]Request, error) {
+	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx, `SELECT fortress_id, guild_id, as_union FROM siege_request ORDER BY guild_id`)
+	if err != nil {
+		return nil, fmt.Errorf("siege: reading the sign-ups: %w", err)
+	}
+	defer rows.Close()
+	var out []Request
+	for rows.Next() {
+		var r Request
+		if err := rows.Scan(&r.Fortress, &r.GuildID, &r.AsUnion); err != nil {
+			return nil, fmt.Errorf("siege: reading a sign-up: %w", err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// AddRequest implements Store.
+func (s *SQLStore) AddRequest(ctx context.Context, r Request) error {
+	return s.exec(ctx, ErrRequested, `INSERT INTO siege_request (guild_id, fortress_id, as_union) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+		r.GuildID, r.Fortress, r.AsUnion)
+}
+
+// RemoveRequest implements Store.
+func (s *SQLStore) RemoveRequest(ctx context.Context, guildID int64) error {
+	return s.exec(ctx, ErrNotRequested, `DELETE FROM siege_request WHERE guild_id = $1`, guildID)
+}
+
+// ClearRequests implements Store.
+func (s *SQLStore) ClearRequests(ctx context.Context) (int, error) {
+	res, err := txn.Conn(ctx, s.db).ExecContext(ctx, `DELETE FROM siege_request`)
+	if err != nil {
+		return 0, fmt.Errorf("siege: clearing the sign-ups: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -78,7 +79,42 @@ func checkStore(t *testing.T, s Store) {
 	}
 }
 
-func TestMemStore1055(t *testing.T) { checkStore(t, NewMemStore()) }
+func checkRequests(t *testing.T, s Store) {
+	t.Helper()
+	ctx := context.Background()
+	want := []Request{{Fortress: 1, GuildID: 10}, {Fortress: 3, GuildID: 11, AsUnion: true}}
+	for _, r := range want {
+		if err := s.AddRequest(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AddRequest(ctx, Request{Fortress: 6, GuildID: 10}); !errors.Is(err, ErrRequested) {
+		t.Errorf("a second sign-up: %v", err)
+	}
+	if got, err := s.Requests(ctx); err != nil || !slices.Equal(got, want) {
+		t.Errorf("sign-ups %v, %v", got, err)
+	}
+	if err := s.RemoveRequest(ctx, 10); err != nil {
+		t.Error(err)
+	}
+	if err := s.RemoveRequest(ctx, 10); !errors.Is(err, ErrNotRequested) {
+		t.Errorf("withdrawing twice: %v", err)
+	}
+	if got, _ := s.Requests(ctx); !slices.Equal(got, want[1:]) {
+		t.Errorf("left %v", got)
+	}
+	if n, err := s.ClearRequests(ctx); n != 1 || err != nil {
+		t.Errorf("cleared %d, %v", n, err)
+	}
+	if got, _ := s.Requests(ctx); len(got) != 0 {
+		t.Errorf("after clearing: %v", got)
+	}
+}
+
+func TestMemStore1055(t *testing.T) {
+	checkStore(t, NewMemStore())
+	checkRequests(t, NewMemStore())
+}
 
 func TestSQLStore1055(t *testing.T) {
 	db, err := sql.Open("pgx", testDSN())
@@ -92,7 +128,7 @@ func TestSQLStore1055(t *testing.T) {
 	if _, err := NewSQLStore(db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`TRUNCATE siege_fortress`); err != nil {
+	if _, err := db.Exec(`TRUNCATE siege_fortress, siege_request`); err != nil {
 		t.Fatal(err)
 	}
 	s, err := NewSQLStore(db)
@@ -100,6 +136,7 @@ func TestSQLStore1055(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkStore(t, s)
+	checkRequests(t, s)
 }
 
 func TestWire1055(t *testing.T) {

@@ -14,10 +14,18 @@ const OpInfo uint16 = 0x385f
 // OpInfo's kinds this server sends.
 const (
 	InfoList     byte = 0
+	InfoWarStart byte = 2
+	InfoWarEnd   byte = 6
 	InfoTaxRatio byte = 7
+	// InfoRequestAdded and InfoRequestRemoved are {u32 fortress, u8 as union}.
+	InfoRequestAdded   byte = 0x0c
+	InfoRequestRemoved byte = 0x0d
 	// InfoNPCHired is {u32 fortress, u8 hired}, for the holder's guild.
 	InfoNPCHired byte = 0x12
 	InfoNotice   byte = 0x1a
+	// The sign-up opens and closes.
+	InfoRequestStart byte = 0x33
+	InfoRequestEnd   byte = 0x34
 	// InfoRates is OURS: the rates the reader pays, for the gates the client
 	// places itself.
 	InfoRates byte = 0x80
@@ -30,6 +38,10 @@ const (
 	CmdTaxCollect  byte = 2
 	CmdNPCInfo     byte = 3
 	CmdHireNPC     byte = 4
+	CmdTimetable   byte = 5
+	CmdRequestInfo byte = 6
+	CmdRequest     byte = 7
+	CmdUnrequest   byte = 8
 	CmdNoticeRead  byte = 0x19
 	CmdNoticeWrite byte = 0x1a
 )
@@ -60,6 +72,10 @@ func MenuRole(ids []byte) (hired uint8, ok bool) {
 	return 0, false
 }
 
+// OfficialInteraction is the fortress official's interaction id, who takes
+// the sign-ups.
+const OfficialInteraction byte = 0x18
+
 // ManagerInteraction is the fortress manager's interaction id.
 const ManagerInteraction byte = 0x17
 
@@ -79,7 +95,13 @@ const (
 	ErrAlreadyHired   = 0x2809
 	ErrNotEnoughGP    = 0x280e
 	ErrWarRunning     = 0x2818
-	ErrNoticeTooLong  = 0x283f
+	ErrNoRequest      = 0x2813
+	ErrRequestClosed  = 0x2814
+	// ErrRequestElsewhere and ErrWithdrawElsewhere are another fortress's
+	// official.
+	ErrRequestElsewhere  = 0x283a
+	ErrWithdrawElsewhere = 0x283b
+	ErrNoticeTooLong     = 0x283f
 )
 
 // The period byte's bits (READ s:0x62ebe0).
@@ -100,6 +122,8 @@ type Row struct {
 	UnionID   int64
 	UnionCrst uint32
 }
+
+func appendID(b []byte, id int64) []byte { return binary.LittleEndian.AppendUint32(b, uint32(id)) }
 
 func appendString(b []byte, s string) []byte {
 	b = binary.LittleEndian.AppendUint16(b, uint16(len(s)))
@@ -189,5 +213,23 @@ func EncodeRates(rates []Rate) []byte {
 		b = binary.LittleEndian.AppendUint32(b, uint32(r.Fortress))
 		b = binary.LittleEndian.AppendUint16(b, uint16(r.Percent))
 	}
+	return b
+}
+
+// EncodeRequestAdded is OpInfo kind 0x0c, to the guild that signed up (READ
+// s:0x61e620).
+func EncodeRequestAdded(r Request) []byte {
+	b := appendID([]byte{InfoRequestAdded}, r.Fortress)
+	if r.AsUnion {
+		return append(b, 1)
+	}
+	return append(b, 0)
+}
+
+// EncodeRequestRemoved is OpInfo kind 0x0d, to the guild that withdrew (READ
+// s:0x61e7e0).
+func EncodeRequestRemoved(r Request) []byte {
+	b := EncodeRequestAdded(r)
+	b[0] = InfoRequestRemoved
 	return b
 }
