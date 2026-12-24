@@ -472,8 +472,8 @@ func _open_net_answer(n: int) -> void:
 		chat_line("", _text("UIIT_MSG_WARENETWORK_REGIST_SUCCESS", ""), STATE_LINE_COLOUR)
 	elif n == StallNetworkNet.CODE_USE_CITY_STALL and own:
 		network = false
-		if panels.has_method("open_stall_network_notice"):
-			panels.open_stall_network_notice(_text("UIIT_MSG_WARENETWORK_USE_CITY", ""))
+		if panels.has_method("open_ok_box"):
+			panels.open_ok_box(_text("UIIT_MSG_WARENETWORK_USE_CITY", ""), "StallNetworkNotice")
 		panels.stall_network_code(n)
 
 ## 0x30B7 kind 4's lines (c:0x87a435..0x87a5ca): to everyone

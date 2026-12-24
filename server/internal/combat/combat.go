@@ -1172,6 +1172,8 @@ type Hatch struct {
 	Leader int64
 	// HasHeight is Monster.HasHeight (round 879).
 	HasHeight bool
+	// HP, when positive, is what is left of its health (round 1065).
+	HP int
 }
 
 // Tactics is the slice of a _RefTactics row (EXTERNAL: the Eternity DB, round
@@ -1243,6 +1245,9 @@ func (h *Hub) SpawnHatched(zone string, species Species, x, y, z float64, maxHP,
 	// random heading the engine would not give it. Every roster species
 	// today is that shape and rank 0 (ai.SpawnHeading's note; cmd/server's
 	// roster), so no spawned monster is affected.
+	if hatch.HP > 0 {
+		m.HP = min(hatch.HP, m.MaxHP)
+	}
 	if hatch.HasHeading {
 		// Round 661: a unique hatched from its DB nest faces the row's
 		// direction, the engine's path for rank 3 (0x5609bf above).

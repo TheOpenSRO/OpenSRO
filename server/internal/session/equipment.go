@@ -7,11 +7,13 @@ import (
 	"fmt"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -306,6 +308,9 @@ func equipRefusal(ctx context.Context, chars character.Store, store equipment.St
 	// on, and for a level-81 garment at level 69).
 	if err := equipment.Refusal(c, item, slot, gearMastery(ctx, gearSkills(), c)); err != nil {
 		return equipRefusalText(err, c)
+	}
+	if item.TypeID3 == 6 && item.TypeID4 == combat.FortressWeaponTypeID4 && !mayWieldFortressWeapon(ctx, characterID, item) {
+		return siege.UseText(siege.ErrUsePosition)
 	}
 	// Round 877: then AttachEquipItem's armour-and-cloth test (0x1832).
 	if store != nil {

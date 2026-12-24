@@ -322,7 +322,7 @@ static func _attack_index(skills: Dictionary) -> Dictionary:
 		var fields = skills[id]
 		if fields.size() > 0:
 			var code := str(fields[0])
-			if code.ends_with("_BASE_01") or code == "SKILL_PUNCH_01":
+			if code.ends_with("_BASE_01") or code.ends_with("_FORTRESSWEAPON") or code == "SKILL_PUNCH_01":
 				ids[code] = mini(int(id), int(ids.get(code, id)))
 	return ids
 

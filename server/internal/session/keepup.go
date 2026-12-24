@@ -257,7 +257,7 @@ func baseAttackOf(ctx context.Context, characterID int64, eq equipment.Store, it
 	typeID4 := combat.BareHandTypeID4
 	if weapon != 0 {
 		if item, err := items.GetItem(ctx, weapon); err == nil && item != nil && item.TypeID4 > 0 {
-			typeID4 = item.TypeID4
+			typeID4 = combat.BaseAttackType(item.TypeID4, item.TypeID4 == combat.FortressWeaponTypeID4 && fortressEuropean(ctx, characterID))
 		}
 	}
 	row, _ := resolveBaseAttack(ctx, skillRef, typeID4)
@@ -359,14 +359,9 @@ func plainSwingFor(ref *refdata.Skill) plainSwing {
 	case ref.FloorBlow:
 		// A computed blow that is identically zero, floored at 1 by the
 		// engine. On the real tables the only base rows like this are the
-		// two fortress-weapon rows (att 5/0/0/0, ids 21228/21229), and this
-		// branch is UNREACHABLE for them today: combat.BaseAttackSkillFor has
-		// no TypeID4 16 case (the engine picks between the two rows by a race
-		// byte, which is not modelled), so a fortress weapon gets no base row
-		// and swings the skill-less fallback -- which combat.FixedDamagePerHit
-		// then sets to 1 a hit against anything that is not a structure. The
-		// branch serves a FloorBlow base row if that table ever returns one
-		// (round 507).
+		// two fortress-weapon rows (att 5/0/0/0, round 1065): against
+		// anything but a structure combat.FixedDamagePerHit sets 1 a hit,
+		// and strikeStructure rolls the weapon alone.
 		sw.percent = combat.SkillPercentZero
 	case ref.AttackPercent > 0 && !ref.NoCombatParam && !ref.ZeroDamage:
 		sw.flat, sw.percent = skillDamageBonus(ref)

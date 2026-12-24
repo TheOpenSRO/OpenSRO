@@ -12,7 +12,8 @@ class_name GuildMasterLeaveWindow
 ##   (CIFBarWnd on com_bar01_), each a check box 10 and a name 11, under a
 ##   scroll manager 41;
 ## - OK (11, c:0x70a170): a fortress-war position conflict ->
-##   UIIT_MSG_FORT_POSITION_GRANT_FAIL_07 (no fortress war: never); the
+##   UIIT_MSG_FORT_POSITION_GRANT_FAIL_07 (READ c:0x939a60: a guild in
+##   the running war); the
 ##   master's own name -> UIIT_MSG_MLEAVEERR_USERNOTEXIST in the chat; else
 ##   the confirm box "[%s]" + UIIT_MSG_MLEAVE_CONFIRM, whose OK sends 0x7103
 ##   {u32 NPC, u32 the member's id} (c:0x6f79c0 case 1 -> c:0x81fe80).
@@ -41,6 +42,8 @@ var master_name := ""
 ## [[id, name], ...] by name.
 var members: Array = []
 var chosen := 0
+## The guild takes part in the running fortress war.
+var in_war := false
 var first := 0
 var _checks: Array[TextureButton] = []
 ## The ListWnd section (the rows and the header).
@@ -150,6 +153,9 @@ func chosen_name() -> String:
 ## c:0x70a170.
 func press_ok() -> void:
 	if chosen == 0:
+		return
+	if in_war:
+		refused.emit("UIIT_MSG_FORT_POSITION_GRANT_FAIL_07")
 		return
 	var who := chosen_name()
 	if who == master_name:

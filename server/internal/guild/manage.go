@@ -28,6 +28,15 @@ type ManageStore interface {
 	// ErrNotInGuild when toID is not a member, ErrIsMaster when toID is the
 	// master already.
 	TransferMaster(ctx context.Context, guildID, toID int64) (*Guild, error)
+	// SetSiegePositions gives each listed member its fortress position, as
+	// SetPermissions gives the masks.
+	SetSiegePositions(ctx context.Context, guildID int64, changes []PositionChange) (*Guild, error)
+}
+
+// PositionChange is a member and the fortress position it gets (round 1065).
+type PositionChange struct {
+	CharacterID int64
+	Position    uint8
 }
 
 // PermissionChange is one row of 0x7104: a member and the mask it gets.

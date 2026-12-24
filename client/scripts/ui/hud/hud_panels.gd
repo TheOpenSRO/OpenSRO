@@ -10939,23 +10939,23 @@ func stall_network_code(code: int) -> void:
 	if text == "":
 		return
 	if code in StallNetworkNet.BOX_CODES:
-		open_stall_network_notice(text)
+		open_ok_box(text, "StallNetworkNotice")
 	else:
 		stall_system_line.emit(text, HudSystemMessage.TYPE_GAME)
 
 ## An OK box (MsgBoxSimple style 0: OK centred at w / 2 - 38, UIIT_CTL_CONFIRM,
 ## Cancel hidden; docs/protocol/message_box.md).
-func open_stall_network_notice(text: String) -> PartyMatchConfirm:
+func open_ok_box(text: String, box_name := "OkBox") -> PartyMatchConfirm:
 	if _builder == null:
 		return null
-	var old := get_node_or_null("StallNetworkNotice")
+	var old := get_node_or_null(box_name)
 	if old != null:
 		old.queue_free()
 	var box := PartyMatchConfirm.new()
 	if not box.build(_builder, text):
 		box.free()
 		return null
-	box.name = "StallNetworkNotice"
+	box.name = box_name
 	var ok := box._find_button(true)
 	var no := box._find_button(false)
 	if no != null:
@@ -11041,6 +11041,8 @@ func stall_network_in_town() -> bool:
 signal guild_notice_submitted(title: String, body: String)
 ## The permission pane's Confirm (0x7104): [[member id, permission], ...].
 signal guild_permissions_submitted(changes: Array)
+## The position window's Confirm.
+signal guild_position_submitted(member_id: int, position: int)
 ## The GP donation window's Confirm with the SP to give.
 signal guild_donate_submitted(sp: int)
 ## A local refusal (category 0x10) from one of these windows.
@@ -11056,6 +11058,7 @@ func _wire_guild_844(window: GuildWindow) -> void:
 	window.notice_write_requested.connect(open_guild_notice_write)
 	window.permissions_submitted.connect(func(changes: Array) -> void: guild_permissions_submitted.emit(changes))
 	window.donate_requested.connect(open_guild_donate)
+	window.position_wanted.connect(open_guild_position)
 
 ## GDR_GUILD_NOTIFY_WRITE through 0x79b380(1): one at a time, centred.
 func open_guild_notice_write() -> void:
@@ -11087,6 +11090,32 @@ func open_guild_donate() -> void:
 	add_child(w)
 	w.centre_on(get_viewport_rect().size)
 	guild_donate_window = w
+
+var guild_position_window: GuildPositionWindow
+
+func open_guild_position(member_id: int) -> void:
+	if guild_position_window != null and is_instance_valid(guild_position_window):
+		guild_position_window.close()
+	var w := GuildPositionWindow.new()
+	if not w.build_positions(_builder, member_id, NetClient.guild_data, NetClient.fortress.own != 0):
+		w.free()
+		return
+	w.submitted.connect(func(id: int, position: int) -> void: guild_position_submitted.emit(id, position))
+	add_child(w)
+	w.centre_on(get_viewport_rect().size)
+	guild_position_window = w
+
+## READ c:0x88fd00: the member's name, then the position's.
+func open_guild_position_result(member_id: int, position: int) -> void:
+	var m := NetClient.guild_data.member(member_id)
+	var who := m.member_name if m != null else ""
+	if position == 0:
+		open_ok_box(_resolve_ui("UIIT_MSG_FORT_POSITION_REMOVE_COMPLETE", "Position of [%s] is removed.").replace("%s", who))
+		return
+	var key: String = GuildWindow.SIEGE_ROLE_KEYS.get(position, "")
+	var parts := _resolve_ui("UIIT_MSG_FORT_POSITION_GRANT_COMPLETE", "[%s] position is provided to [%s].").split("%s")
+	if parts.size() == 3:
+		open_ok_box(parts[0] + who + parts[1] + _resolve_ui(key, key) + parts[2])
 
 ## QA (round 844): a guild window control by GetChild path.
 func qa_guild_control(ids: Array) -> Control:
@@ -11145,6 +11174,7 @@ func open_guild_master_leave(npc_uid: int) -> void:
 	if not w.build_master_leave(_builder, npc_uid, NetClient.guild_data, NetClient.current_character_name):
 		w.free()
 		return
+	w.in_war = NetClient.fortress.guild_at_war()
 	w.refused.connect(func(key: String) -> void: guild_system_line.emit(_resolve_ui(key, key)))
 	w.confirm_wanted.connect(func(npc: int, id: int, who: String) -> void:
 		var box := PartyMatchConfirm.new()

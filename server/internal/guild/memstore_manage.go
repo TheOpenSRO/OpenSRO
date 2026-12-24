@@ -24,25 +24,51 @@ func (m *MemStore) SetPermissions(_ context.Context, guildID int64, changes []Pe
 	if g == nil {
 		return nil, ErrGuildNotFound
 	}
-	at := make([]int, len(changes))
+	at := make([]*Member, len(changes))
 	for i, c := range changes {
-		at[i] = -1
-		for j := range g.Members {
-			if g.Members[j].CharacterID == c.CharacterID {
-				at[i] = j
-			}
-		}
-		if at[i] < 0 {
-			return nil, ErrNotInGuild
-		}
-		if g.Members[at[i]].Role == RoleLeader {
-			return nil, ErrIsMaster
+		var err error
+		if at[i], err = ordinaryMember(g, c.CharacterID); err != nil {
+			return nil, err
 		}
 	}
 	for i, c := range changes {
-		g.Members[at[i]].Permission = c.Permission
+		at[i].Permission = c.Permission
 	}
 	return m.copy(g), nil
+}
+
+// SetSiegePositions implements ManageStore.
+func (m *MemStore) SetSiegePositions(_ context.Context, guildID int64, changes []PositionChange) (*Guild, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	g := m.byID[guildID]
+	if g == nil {
+		return nil, ErrGuildNotFound
+	}
+	at := make([]*Member, len(changes))
+	for i, c := range changes {
+		var err error
+		if at[i], err = ordinaryMember(g, c.CharacterID); err != nil {
+			return nil, err
+		}
+	}
+	for i, c := range changes {
+		at[i].SiegeAuthority = c.Position
+	}
+	return m.copy(g), nil
+}
+
+// ordinaryMember is g's member id, who is not its master.
+func ordinaryMember(g *Guild, id int64) (*Member, error) {
+	for i := range g.Members {
+		if m := &g.Members[i]; m.CharacterID == id {
+			if m.Role == RoleLeader {
+				return nil, ErrIsMaster
+			}
+			return m, nil
+		}
+	}
+	return nil, ErrNotInGuild
 }
 
 // TransferMaster implements ManageStore.

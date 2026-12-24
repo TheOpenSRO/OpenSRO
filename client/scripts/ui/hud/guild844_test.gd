@@ -342,6 +342,31 @@ func _run() -> void:
 	dw.press_ok()
 	_check(dsent == [40], "40 SP sent")
 
+	# The position window (resinfo\\ifguildpositiongrant.txt).
+	var wanted: Array = []
+	var gd := _data("Pain")
+	gd.member(2).siege_authority = 0x20
+	for holds: bool in [false, true]:
+		var pw := GuildPositionWindow.new()
+		root.add_child(pw)
+		_check(pw.build_positions(builder, 2, gd, holds), "ifguildpositiongrant builds")
+		pw.submitted.connect(func(id: int, position: int) -> void: wanted.append([id, position]))
+		var line := func(i: int) -> Label:
+			return pw.node("GDR_GUILD_POSITION_GRANT_STA_%d" % i) as Label
+		_check((line.call(5) as Label).text == builder.resolve_text("UIIT_STT_FORT_GUILD_ENGINEER") + " (1)", "one engineer (got %s)" % (line.call(5) as Label).text)
+		_check(((line.call(3) as Label).modulate == GuildPositionWindow.CLOSED_COLOR) == not holds, "a holder's position without a fortress")
+		(pw.button("GDR_GUILD_POSITION_GRANT_BTN_OK")).pressed.emit()
+		_check(is_instance_valid(pw) and pw.visible, "nothing picked: OK does nothing")
+		pw._dots[4].pressed.emit()
+		_check(pw.chosen == 0x20, "the fifth row is the engineer")
+		if holds:
+			pw._dots[5].pressed.emit()
+		(pw.button("GDR_GUILD_POSITION_GRANT_BTN_OK")).pressed.emit()
+	_check(wanted == [[2, 0x20], [2, 0]], "OK sends the member and the position (got %s)" % [wanted])
+	_check(GuildManageNet.encode_position(2, 0x20) == PackedByteArray([2, 0, 0, 0, 0x20]), "0x70FF")
+	var given := GuildManageNet.decode_result(GuildManageNet.OP_POSITION_RESULT, PackedByteArray([1, 1, 0, 0, 0, 2, 0, 0, 0, 0x20]))
+	_check(given != null and given.ok and given.member == 2 and given.position == 0x20, "0xB0FF")
+
 	# 13. 0x38F5 types 0x14 and 0x16 (GuildData).
 	var d := _data("Pain")
 	var b14 := PackedByteArray([0x14, 1])
@@ -363,4 +388,4 @@ func _run() -> void:
 	w.refresh_guild()
 	_check(not w.is_master() and b.call(37).disabled, "the old master loses the master's buttons")
 	var b41: BaseButton = b.call(41)
-	_check(b41.disabled, "41 (fortress positions) stays disabled")
+	_check(b41.disabled, "41 (fortress positions) is the master's")

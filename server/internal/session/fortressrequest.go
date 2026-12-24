@@ -44,6 +44,7 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule, deps FortressDe
 	fortressStores.Store(&deps.Regen)
 	c := &fortressClock{deps: deps}
 	loadFortressStructs(ctx)
+	loadFortressGuards(ctx)
 	c.start(ctx)
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
@@ -59,6 +60,9 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule, deps FortressDe
 			c.tick(ctx)
 			sendOutsidersOut(ctx, deps.Regen)
 			reviveFortressDead(ctx, deps.Regen)
+			if f := fortressStanding.Load(); f != nil {
+				f.keepGuards(ctx)
+			}
 		}
 	}
 }

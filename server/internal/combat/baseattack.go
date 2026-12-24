@@ -41,6 +41,20 @@ var baseAttacks = [...]struct {
 	13: {9355, "SKILL_EU_DAGGER_BASE_01"},
 	14: {11162, "SKILL_EU_HARP_BASE_01"},
 	15: {11526, "SKILL_EU_WAND_CLERIC_BASE_01"},
+	// A fortress weapon's is its wielder's race's (READ 0x59e6cc).
+	FortressWeaponTypeID4:     {21228, "SKILL_CH_FORTRESSWEAPON"},
+	fortressWeaponOfEuropeans: {21229, "SKILL_EU_FORTRESSWEAPON"},
+}
+
+const fortressWeaponOfEuropeans = FortressWeaponTypeID4 + 1
+
+// BaseAttackType is typeID4 for the two functions below: a fortress weapon in
+// a European's hands has an entry of its own.
+func BaseAttackType(typeID4 int, european bool) int {
+	if typeID4 == FortressWeaponTypeID4 && european {
+		return fortressWeaponOfEuropeans
+	}
+	return typeID4
 }
 
 // BaseAttackSkillFor returns the legacy number for an uncoded table.

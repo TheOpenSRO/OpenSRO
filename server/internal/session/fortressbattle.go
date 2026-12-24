@@ -359,8 +359,14 @@ func endFortressBattles(ctx context.Context) (owners map[int64]int64) {
 	f.mu.Unlock()
 	for fortress, owner := range owners {
 		f.clearItems(fortress)
+		before, err := rt.store.Get(ctx, fortress)
+		if err != nil {
+			slog.Error("fortress: reading the owner", "fortress", fortress, "err", err)
+		}
 		if err := rt.store.SetOwner(ctx, fortress, owner); err != nil {
 			slog.Error("fortress: storing the owner", "fortress", fortress, "owner", owner, "err", err)
+		} else if before.GuildID != 0 && before.GuildID != owner {
+			dropFortressPositions(ctx, before.GuildID)
 		}
 		f.save(ctx, fortress)
 		f.resend(fortress)

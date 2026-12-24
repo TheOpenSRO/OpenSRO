@@ -29,12 +29,16 @@ const OP_HAND_OVER_RESULT := 0xB103
 ## B104 {1}: nothing shown (c:0x881cb0).
 const OP_PERMISSION := 0x7104
 const OP_PERMISSION_RESULT := 0xB104
+## 0x70FF {u32 member id, u8 position} (c:0x81f9e0). B0FF {1, u32 the master's
+## id, u32 member id, u8 position}: a box says it (c:0x88fd00).
+const OP_POSITION := 0x70FF
+const OP_POSITION_RESULT := 0xB0FF
 ## 0x7258 {u32 SP} (CIFGuildPointUp c:0x70bcd0: _wtoi of the edit). B258
 ## {1, u32 SP}: UIIT_MSG_GUILD_GP_SUBSCRIPION_RESULT with it (c:0x88d750).
 const OP_DONATE := 0x7258
 const OP_DONATE_RESULT := 0xB258
 
-const RESULT_OPCODES := [OP_NOTICE_RESULT, OP_LEVEL_UP_RESULT, OP_HAND_OVER_RESULT, OP_PERMISSION_RESULT, OP_DONATE_RESULT]
+const RESULT_OPCODES := [OP_NOTICE_RESULT, OP_LEVEL_UP_RESULT, OP_HAND_OVER_RESULT, OP_PERMISSION_RESULT, OP_DONATE_RESULT, OP_POSITION_RESULT]
 
 ## A local "not enough SP" for the donation window (OURS: the original's OK
 ## sends and the server answers 0x4c32; the window's own
@@ -62,6 +66,11 @@ static func encode_permissions(changes: Array) -> PackedByteArray:
 		b.append_array(GuildOpsNet._u32(int(changes[i][1])))
 	return b
 
+static func encode_position(member_id: int, position: int) -> PackedByteArray:
+	var b := GuildOpsNet._u32(member_id)
+	b.append(position)
+	return b
+
 static func encode_hand_over(npc_uid: int, new_master_id: int) -> PackedByteArray:
 	var b := GuildOpsNet._u32(npc_uid)
 	b.append_array(GuildOpsNet._u32(new_master_id))
@@ -76,6 +85,9 @@ class Result:
 	var code := 0
 	## B258's SP given.
 	var amount := 0
+	## B0FF's member and the position given, 0 for taken away.
+	var member := 0
+	var position := 0
 
 ## Reads a reply: {1, ...} or {2, u16 code}; null for anything else.
 static func decode_result(op: int, data: PackedByteArray) -> Result:
@@ -87,6 +99,11 @@ static func decode_result(op: int, data: PackedByteArray) -> Result:
 		r.ok = true
 		if op == OP_DONATE_RESULT and data.size() >= 5:
 			r.amount = data.decode_u32(1)
+		if op == OP_POSITION_RESULT:
+			if data.size() < 10:
+				return null
+			r.member = data.decode_u32(5)
+			r.position = data[9]
 		return r
 	if data[0] != 2 or data.size() < 3:
 		return null

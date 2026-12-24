@@ -66,6 +66,8 @@ func handleGuildManage(ctx context.Context, sess *gateway.Session, p *proto.Pack
 		return d.handleHandOver(ctx, sess, e, p.Data)
 	case guild.OpPermission:
 		return d.handlePermissions(ctx, sess, e, p.Data)
+	case guild.OpPosition:
+		return d.handlePosition(ctx, sess, e, p.Data)
 	case guild.OpDonate:
 		return d.handleDonate(ctx, sess, e, p.Data)
 	}
@@ -262,6 +264,9 @@ func (d guildOpsDeps) handleHandOver(ctx context.Context, sess *gateway.Session,
 	}
 	if g.LeaderID != e.CharacterID {
 		return fail(guild.CodePermissionDenied)
+	}
+	if fortressWarOf(ctx, g.ID) { // READ s:0x5c6981
+		return fail(guild.CodeFortressPeriod)
 	}
 	if !isMember(g, to) {
 		return fail(guild.CodeCantFindMember)

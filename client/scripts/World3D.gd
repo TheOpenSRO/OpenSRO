@@ -1729,7 +1729,7 @@ var _combat_faces: Dictionary = {}
 ## SkillEffectReader.ANI_TYPES), SKILL_EU_SWORD_BASE's ANI_ATTACK1..2, a bow's
 ## ANI_ATTACK1 alone (MEASURED in the box's table). -1 when there is no row.
 func _plain_swing_type() -> int:
-	var skill := SkillAudio.base_attack_skill(maxi(_player_weapon_type_id4(), 0))
+	var skill := _player_base_attack()
 	if skill == 0:
 		return -1
 	return _shot_clip_type(String(SkillAudio.context_for(skill)["code"]))
@@ -36944,7 +36944,7 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	# base attack for a plain swing (SkillAudio.base_attack_skill), recorded
 	# as the player's current skill for the animation-fired sounds.
 	var blow_skill := cast_skill if cast_skill != 0 else \
-		SkillAudio.base_attack_skill(maxi(_player_weapon_type_id4(), 0))
+		_player_base_attack()
 	if cast_skill == 0 and current:
 		SkillAudio.set_current(player, blow_skill)
 	var blow_audio := {"skill": blow_skill, "cast": cast_skill != 0,
@@ -38516,6 +38516,11 @@ func _player_weapon_type_id4() -> int:
 	if weapon_id == 0:
 		return 0
 	return int(_item_kinds.get(weapon_id, -1))
+
+## The skill of the player's plain swing.
+func _player_base_attack() -> int:
+	var european := _hud_panels != null and _hud_panels.own_race_europe()
+	return SkillAudio.base_attack_skill(CombatAudio.attack_type(maxi(_player_weapon_type_id4(), 0), european))
 
 ## The weapon token FUN_00a648d0 would give for the weapon in hand.
 func _player_weapon_token() -> String:
@@ -42182,6 +42187,8 @@ func _wire_guild_manage_844() -> void:
 		NetClient.guild_manage(GuildManageNet.OP_NOTICE, GuildManageNet.encode_notice(t, b)))
 	h.guild_permissions_submitted.connect(func(changes: Array) -> void:
 		NetClient.guild_manage(GuildManageNet.OP_PERMISSION, GuildManageNet.encode_permissions(changes)))
+	h.guild_position_submitted.connect(func(id: int, position: int) -> void:
+		NetClient.guild_manage(GuildManageNet.OP_POSITION, GuildManageNet.encode_position(id, position)))
 	h.guild_donate_submitted.connect(func(n: int) -> void:
 		NetClient.guild_manage(GuildManageNet.OP_DONATE, GuildManageNet.encode_donate(n)))
 	h.guild_level_up_confirmed.connect(func(npc: int) -> void:
@@ -42214,6 +42221,8 @@ func _on_guild_manage_result(r: GuildManageNet.Result) -> void:
 			if _hud_panels != null:
 				_hud_panels.close("npctalk")
 			_log_system(_resolve_any_text("UIIT_MSG_MLEAVE_SUCCESS", "Leadership has been successfully transferred."))
+		GuildManageNet.OP_POSITION_RESULT:
+			_hud_panels.open_guild_position_result(r.member, r.position)
 		GuildManageNet.OP_DONATE_RESULT:
 			_log_system(GuildWindow.format_d(_resolve_any_text("UIIT_MSG_GUILD_GP_SUBSCRIPION_RESULT", "Contributed [%d]GP."), [r.amount]))
 			_request_world_stats()

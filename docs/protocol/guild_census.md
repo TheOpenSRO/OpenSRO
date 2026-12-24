@@ -46,7 +46,7 @@ A code with no row in category 0x10 shows nothing. Those codes are 0x4c08-0b, 0x
 | 0x70FB | union invite {u32 player} | relations pane | s:0x5170b0 | missing | U |
 | 0x70FC | leave the union {} | relations pane | s:0x5171d0 | missing | U |
 | 0x70FD | expel a guild from the union {u32 guild} | relations pane | s:0x517250 | missing | U |
-| 0x70FF | fortress position {u32 member, u8 role} | button 41, CIFGuildPositionGrant | s:0x517e30 -> 0x5c7bb0 | out of scope (fortress war) | -- |
+| 0x70FF | fortress position {u32 member, u8 role} | button 41, CIFGuildPositionGrant | s:0x517e30 -> 0x5c7bb0 | **built** (1065, `siege.md`) | -- |
 | 0x7103 | master hand-over {u32 NPC, u32 new master} | master's line 0x18, CIFGuildMasterLeave | s:0x517300 -> 0x5c6900 | **built** | G |
 | 0x7104 | permissions {u8 n, n x {u32 id, u32 mask}} | button 38's pane CNIFGuildGrantPow | s:0x5173e0 -> 0x5c69f0 | **built** | G |
 | 0x7105 | ask for a master-release vote {u32 NPC} | line 0x19 UIIT_CTL_MASTERRELEASE, box type 2 | s:0x517600 -> 0x5c6ac0 | **built** (G, part 2) | G |
@@ -133,7 +133,7 @@ The info pane, 47:
 | 38 | "Give authority" (master) / "Check authority" (member): opens the permission pane 1000 | **built** (G) |
 | 39 Ban | bit 0x02 | built (822) |
 | 40 Grant name | READ: bit 0x04, then disabled for a member and enabled for the master at level 4 or higher | OURS (814): any member names themselves |
-| 41 Position allocating | fortress positions, CIFGuildPositionGrant | out of scope (fortress war); kept disabled |
+| 41 Position allocating | fortress positions, CIFGuildPositionGrant | **built** (1065, `siege.md`); for the master |
 | 1000 CNIFGuildGrantPow | the permission pane: members but the master, by name. Checks 105..109 are bits 0x01 / 0x02 / 0x04 union chat / 0x08 storage / 0x10 notice. Header 93's tooltip counts union chat holders + 1 of 12. Confirm 151 sends 0x7104, Cancel 152. Read-only for a member | **built** (G) |
 | right-click / double-click on a row | none: CNIFGuildUserSlot handles 0x201 only (vslot_017 c:0x5b8790), and the window's message map has no other row entries (READ) | the original has no whisper or party invite from the guild list; nothing to build |
 

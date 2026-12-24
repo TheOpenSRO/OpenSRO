@@ -21,6 +21,9 @@ const (
 	// s:0x5173e0).
 	OpPermission       uint16 = 0x7104
 	OpPermissionResult uint16 = 0xB104 // {1} | {2, u16}
+	// OpPosition is 0x70FF {u32 member, u8 position} (c:0x81f9e0, s:0x517e30).
+	OpPosition       uint16 = 0x70FF
+	OpPositionResult uint16 = 0xB0FF // {1, u32 master, u32 member, u8 position} (s:0x5c9a80) | {2, u16}
 	// OpDonate is 0x7258 {u32 SP} (CIFGuildPointUp c:0x70bcd0, s:0x517cc0).
 	OpDonate       uint16 = 0x7258
 	OpDonateResult uint16 = 0xB258 // {1, u32 SP} | {2, u16}
@@ -41,6 +44,11 @@ const (
 	CodeUnionChatFull  uint16 = 0x4c4b // GUILD_UNION_CHAT_FULL
 	CodeStorageUseIng  uint16 = 0x4c4c // GUILD_WAREHOUSE_USE_ING
 	CodeFortressPeriod uint16 = 0x4c5d // FORT_POSITION_GRANT_FAIL_01
+	CodePositionMaster uint16 = 0x4c58 // FORT_POSITION_GRANT_FAIL_04
+	CodePositionTaken  uint16 = 0x4c59 // FORT_POSITION_GRANT_FAIL_03
+	CodePositionHeld   uint16 = 0x4c5a // FORT_POSITION_GRANT_FAIL_02
+	CodePositionNoFort uint16 = 0x4c5b // FORT_POSITION_GRANT_FAIL_05
+	CodePositionNone   uint16 = 0x4c5c // FORT_POSITION_GRANT_FAIL_06
 	CodeSoldierMaster  uint16 = 0x4c55 // GUILD_SOLDIER_LEAVE_MASTER_ERROR
 	CodeFailed         uint16 = 2      // the job could not be sent; no text
 )

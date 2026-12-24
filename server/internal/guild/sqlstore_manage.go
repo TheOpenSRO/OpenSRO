@@ -24,9 +24,27 @@ func (s *SQLStore) SetNotice(ctx context.Context, guildID int64, title, body str
 	return s.Get(ctx, guildID)
 }
 
-// SetPermissions implements ManageStore: one transaction with the guild's row
-// locked, every member checked before any is changed.
+// SetPermissions implements ManageStore.
 func (s *SQLStore) SetPermissions(ctx context.Context, guildID int64, changes []PermissionChange) (*Guild, error) {
+	ids, values := make([]int64, len(changes)), make([]int64, len(changes))
+	for i, c := range changes {
+		ids[i], values[i] = c.CharacterID, int64(uint32(c.Permission))
+	}
+	return s.setOfMembers(ctx, guildID, "permission", ids, values)
+}
+
+// SetSiegePositions implements ManageStore.
+func (s *SQLStore) SetSiegePositions(ctx context.Context, guildID int64, changes []PositionChange) (*Guild, error) {
+	ids, values := make([]int64, len(changes)), make([]int64, len(changes))
+	for i, c := range changes {
+		ids[i], values[i] = c.CharacterID, int64(c.Position)
+	}
+	return s.setOfMembers(ctx, guildID, "siege_authority", ids, values)
+}
+
+// setOfMembers writes one column of ordinary members in one transaction with the
+// guild's row locked, every member checked before any is changed.
+func (s *SQLStore) setOfMembers(ctx context.Context, guildID int64, column string, ids, values []int64) (*Guild, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("guild: beginning transaction: %w", err)
@@ -40,25 +58,25 @@ func (s *SQLStore) SetPermissions(ctx context.Context, guildID int64, changes []
 	if err != nil {
 		return nil, fmt.Errorf("guild: locking guild: %w", err)
 	}
-	for _, c := range changes {
+	for _, id := range ids {
 		var one int
 		err := tx.QueryRowContext(ctx,
-			`SELECT 1 FROM guild_members WHERE guild_id = $1 AND character_id = $2`, guildID, c.CharacterID).Scan(&one)
+			`SELECT 1 FROM guild_members WHERE guild_id = $1 AND character_id = $2`, guildID, id).Scan(&one)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotInGuild
 		}
 		if err != nil {
 			return nil, fmt.Errorf("guild: looking up member: %w", err)
 		}
-		if c.CharacterID == leaderID {
+		if id == leaderID {
 			return nil, ErrIsMaster
 		}
 	}
-	for _, c := range changes {
+	for i, id := range ids {
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE guild_members SET permission = $1 WHERE guild_id = $2 AND character_id = $3`,
-			int64(uint32(c.Permission)), guildID, c.CharacterID); err != nil {
-			return nil, fmt.Errorf("guild: setting permission: %w", err)
+			`UPDATE guild_members SET `+column+` = $1 WHERE guild_id = $2 AND character_id = $3`,
+			values[i], guildID, id); err != nil {
+			return nil, fmt.Errorf("guild: setting %s: %w", column, err)
 		}
 	}
 	g, err := getGuild(ctx, tx, guildID)

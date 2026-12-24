@@ -112,14 +112,22 @@ const (
 // CalledCode is the object a call brings: the named line's one of the caller's
 // level (READ s:0x4a2ce0; the names end in the level, "_001").
 func CalledCode(code string, level int) string {
-	i := strings.LastIndexByte(code, '_')
-	if i < 0 {
+	line := LineOf(code)
+	if line == code {
 		return code
 	}
-	return fmt.Sprintf("%s_%03d", code[:i], max(level, 1))
+	return fmt.Sprintf("%s_%03d", line, max(level, 1))
 }
 
-// Limits are the most guards and barricades a fortress takes (READ
+// LineOf is a guard's code without its level.
+func LineOf(code string) string {
+	if i := strings.LastIndexByte(code, '_'); i >= 0 {
+		return code[:i]
+	}
+	return code
+}
+
+// Limits are the most posted guards and barricades a fortress takes (READ
 // siegefortress, columns 8 and 9).
 func Limits(fortress int64) (guards, barricades int) {
 	if fortress == BanditFortress {

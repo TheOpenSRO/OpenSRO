@@ -126,7 +126,16 @@ const BASE_ATTACK_SKILL := {
 	13: [9355, "SKILL_EU_DAGGER_BASE_01"],
 	14: [11162, "SKILL_EU_HARP_BASE_01"],
 	15: [11526, "SKILL_EU_WAND_CLERIC_BASE_01"],
+	FORTRESS_WEAPON: [21228, "SKILL_CH_FORTRESSWEAPON"],
+	FORTRESS_WEAPON + 1: [21229, "SKILL_EU_FORTRESSWEAPON"],
 }
+## The fortress's hammers and axes swing by their wielder's race (round 1065,
+## server/internal/combat/baseattack.go's BaseAttackType).
+const FORTRESS_WEAPON := 16
+
+static func attack_type(type_id4: int, european: bool) -> int:
+	return FORTRESS_WEAPON + 1 if type_id4 == FORTRESS_WEAPON and european else type_id4
+
 ## The TypeID4 the engine reports for an empty hand (baseattack.go).
 const BARE_HAND_TYPE_ID4 := 1
 

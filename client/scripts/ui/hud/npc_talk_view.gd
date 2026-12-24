@@ -130,12 +130,9 @@ static func compose(window: HudWindow, builder: UiBuilder) -> RichTextLabel:
 		var font_h := pitch_font.get_height(body.get_theme_font_size("normal_font_size"))
 		body.add_theme_constant_override("line_separation", LINE_PITCH - roundi(font_h))
 	clip.add_child(body)
-	body.meta_hover_started.connect(func(meta: Variant) -> void:
-		body.set_meta(META_HOVER, str(meta))
-		_render(body))
-	body.meta_hover_ended.connect(func(_meta: Variant) -> void:
-		body.set_meta(META_HOVER, "")
-		_render(body))
+	body.meta_hover_started.connect(func(meta: Variant) -> void: _hover(body, str(meta)))
+	body.meta_hover_ended.connect(func(_meta: Variant) -> void: _hover(body, ""))
+	body.mouse_exited.connect(func() -> void: _hover(body, ""))
 	var scroll := HudChat.ChatScroll.new()
 	scroll.name = SCROLL_NAME
 	if builder != null:
@@ -214,6 +211,19 @@ static func coloured(lines: PackedStringArray, hovered: String) -> String:
 static func _render(body: RichTextLabel) -> void:
 	var lines: PackedStringArray = body.get_meta(META_LINES, PackedStringArray())
 	body.text = coloured(lines, str(body.get_meta(META_HOVER, "")))
+	# Round 1065: the engine lays new text out at the next draw, and a press
+	# before that hits no line. Asking for a measure lays it out now.
+	body.get_content_height()
+
+## The line under the mouse is `key` ("" for none). Round 1065: setting the
+## text makes the engine forget the hovered line, so every further motion over
+## the same line reports it again; drawing it again each time lost the clicks
+## of a mouse still moving.
+static func _hover(body: RichTextLabel, key: String) -> void:
+	if str(body.get_meta(META_HOVER, "")) == key:
+		return
+	body.set_meta(META_HOVER, key)
+	_render(body)
 
 ## The height of one line of the label: the READ pitch once compose() set
 ## it, else what the label laid out (0 before).

@@ -209,11 +209,14 @@ func exportGameWorlds(out string, paths []string) error {
 	return nil
 }
 
-// isFortressGuard keeps the guards a fortress's tablets call (round 1064),
-// TypeID 1/2/4/3.
+// isFortressGuard keeps the guards of a fortress's guild: TypeID 1/2/4/3, which
+// tablets call, and the COS_GUARD ones of 1/2/4/1 and 1/2/4/4, posted in peace.
 func isFortressGuard(cols []string) bool {
-	return len(cols) > 12 && strings.TrimSpace(cols[9]) == "1" && strings.TrimSpace(cols[10]) == "2" &&
-		strings.TrimSpace(cols[11]) == "4" && strings.TrimSpace(cols[12]) == "3"
+	if len(cols) <= 12 || strings.TrimSpace(cols[9]) != "1" || strings.TrimSpace(cols[10]) != "2" || strings.TrimSpace(cols[11]) != "4" {
+		return false
+	}
+	t4 := strings.TrimSpace(cols[12])
+	return t4 == "3" || (t4 == "1" || t4 == "4") && strings.HasPrefix(strings.TrimSpace(cols[2]), "COS_GUARD_")
 }
 
 func writeFortressGuards(path string, ex *species.Exporter, names species.ObjectNames) error {

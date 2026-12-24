@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1065 — Guards in peace, guild positions, siege weapons
+
+- The holding guild posts guards in peace, which stay until they are killed or the fortress changes hands. The guild's master gives members positions for the war. Hammers and axes against structures can be worn by those positions (`docs/protocol/siege.md`).
+- Fixed on the way: a click on a line of an NPC's talk window was lost while the mouse still moved. The box drew its text again at every motion, and new text takes no click until the next frame draws it. It now draws when the line under the mouse changes, and lays the text out at once (`npc_talk_click1065_test.gd`).
+- MEASURED in the game: a guard of each kind posted, still there after a server restart; next to them an outsider unharmed in peace and killed in the war; a member made military engineer; the hammer and the axe worn, and the axe's blows on the main gate; a bomb and a guard bought from the fortress clerk and the combat assistant.
+- OPEN: no shop or blacksmith in the known game files gives a player a hammer or an axe. Posted guards against murderers were tested in code only.
+
 ## Round 1064 — The fortress's made items are used
 
 - Tablets call guards, flags help their guild around them, manuals build barricades and headquarters, repair kits mend structures, shock bombs stun, scrolls call a monster in peace (`docs/protocol/siege.md`, "Using the made items"). Guard towers from level 2 and the heart put states on enemies around them.

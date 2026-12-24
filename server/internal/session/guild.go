@@ -412,7 +412,7 @@ func GuildHandler(chars character.Store, guilds guild.Store, hub *world.Hub) gat
 			return handleGuildExpel(ctx, sess, p, ops)
 		// Round 844: the notice, the level-up window, the hand-over, the
 		// permissions and the donation (guildmanage.go).
-		case guild.OpNotice, guild.OpLevelUp, guild.OpHandOver, guild.OpPermission, guild.OpDonate:
+		case guild.OpNotice, guild.OpLevelUp, guild.OpHandOver, guild.OpPermission, guild.OpDonate, guild.OpPosition:
 			return handleGuildManage(ctx, sess, p, ops)
 		// Round 844 part 2: the master-release vote (guildvote.go), the GP
 		// history (guildgphistory.go), the recall's answer (guildrecall.go).

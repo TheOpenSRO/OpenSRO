@@ -24,7 +24,8 @@ func TestExportFortressItems1064(t *testing.T) {
 		return r
 	}
 	rows := [][]string{row("5", "STRUCTURE_HEALING_FLAG", "4", "2", "20518"), row("6", "MOB_FW_X_001", "4", "3", "9"),
-		row("7", "STRUCTURE_BARRICADE_01", "5", "6", "0"), row("8", "COS_GUARD_X_001", "4", "4", "9")}
+		row("7", "STRUCTURE_BARRICADE_01", "5", "6", "0"), row("8", "COS_GUARD_X_001", "4", "4", "9"),
+		row("9", "COS_PET", "4", "1", "9")}
 	dumps := map[string]*reftable.Table{}
 	appendFortressStructures(dumps, rows)
 	got := dumps[gameworld.TableFortressStructures].Rows
@@ -44,7 +45,7 @@ func TestExportFortressItems1064(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g, ok := table.ByCode("MOB_FW_X_001"); !ok || len(table.Rows) != 1 || g.Name != "Hanga" {
+	if g, ok := table.ByCode("MOB_FW_X_001"); !ok || len(table.Rows) != 2 || g.Name != "Hanga" {
 		b, _ := os.ReadFile(file)
 		t.Errorf("%+v %s", g, strings.TrimSpace(string(b)))
 	}

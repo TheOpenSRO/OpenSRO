@@ -108,7 +108,7 @@ func (f *fortressField) tend(ctx context.Context, now time.Time) {
 	}
 	var guards []int64
 	for id, g := range f.guards {
-		if _, alive := f.monsters.Get(id); !alive || !now.Before(g.until) {
+		if _, alive := f.monsters.Get(id); !alive || !g.posted() && !now.Before(g.until) {
 			guards = append(guards, id)
 		}
 	}

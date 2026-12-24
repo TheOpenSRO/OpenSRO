@@ -42,7 +42,9 @@ const (
 // The guild positions that may upgrade (READ s:0x5cffb0, s:0x5cffd0).
 const (
 	SiegeCommander     uint8 = 1
+	SiegeDeputy        uint8 = 2
 	SiegeBattleManager uint8 = 4
+	SiegeEngineer      uint8 = 0x20
 )
 
 // The most gold a repair costs and the most health it gives (READ s:0x4cfd50).

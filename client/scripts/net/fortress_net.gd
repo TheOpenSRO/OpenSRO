@@ -421,5 +421,8 @@ static func fortress_of(code: String) -> int:
 static func name_strid(id: int) -> String:
 	return str({1: "SN_FORTRESS_JANGAN", 3: "SN_FORTRESS_HOTAN", 6: "SN_FORTRESS_BIJEOKDAN"}.get(id, ""))
 
+func guild_at_war() -> bool:
+	return periods & PERIOD_WAR != 0 and (own != 0 or not request.is_empty())
+
 func rate_at(code: String) -> int:
 	return int(rates.get(fortress_of(code), 0))

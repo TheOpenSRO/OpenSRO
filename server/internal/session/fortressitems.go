@@ -98,8 +98,17 @@ func (u *fortressUse) check(ctx context.Context) (func(context.Context) uint16, 
 		if war {
 			return nil, siege.ErrUseOnlyPeace
 		}
-		// OPEN: posting guards in peace.
-		return nil, siege.ErrUseWrongFort
+		u.fortress = u.f.fortressAt(u.me.Zone, u.me.Pos)
+		if u.fortress == 0 {
+			return nil, siege.ErrUseOutside
+		}
+		if u.guild == nil || !holdsFortress(u.fortress, u.guild.ID) {
+			return nil, siege.ErrUseNotHolder
+		}
+		if !u.positioned() {
+			return nil, siege.ErrUsePosition
+		}
+		return u.putDown()
 	}
 	if u.kind == siege.ItemScroll {
 		return u.scroll(war)
@@ -192,10 +201,13 @@ func (u *fortressUse) putDown() (func(context.Context) uint16, uint16) {
 	if _, _, blocked := doorStop(u.f.hub, u.me, u.me.Pos.X, u.me.Pos.Z, pos.X, pos.Z); blocked {
 		return nil, siege.ErrUseBlocked
 	}
-	if u.kind == siege.ItemTablet {
+	if u.kind == siege.ItemTablet || u.kind == siege.ItemSentinel {
 		spec := calledSpec(&fortressGuardSpecs, siege.CalledCode(strings.TrimSpace(u.it.Desc1), u.level()))
 		if spec == nil {
 			return nil, siege.ErrUseUnknown
+		}
+		if u.kind == siege.ItemSentinel {
+			return func(ctx context.Context) uint16 { return u.f.postGuard(ctx, u.fortress, u.guild, spec, bucket, pos) }, 0
 		}
 		return func(context.Context) uint16 { return u.f.callGuard(u.fortress, u.guild, spec, bucket, pos) }, 0
 	}

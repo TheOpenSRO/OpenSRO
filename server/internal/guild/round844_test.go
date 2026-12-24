@@ -69,6 +69,22 @@ func testRound844Manage(t *testing.T, s manageTestStore) {
 	if got, _ := s.Get(ctx, g.ID); perm(got, 8442) != PermInvite|PermNotice {
 		t.Fatalf("a refused batch changed a row: %+v", got)
 	}
+	// The fortress positions (round 1065).
+	if _, err := s.SetSiegePositions(ctx, g.ID, []PositionChange{{8442, 0x20}, {8441, 2}}); !errors.Is(err, ErrIsMaster) {
+		t.Fatalf("the master's position: %v", err)
+	}
+	if _, err := s.SetSiegePositions(ctx, g.ID, []PositionChange{{8442, 0x20}, {77777, 2}}); !errors.Is(err, ErrNotInGuild) {
+		t.Fatalf("a stranger's position: %v", err)
+	}
+	g, err = s.SetSiegePositions(ctx, g.ID, []PositionChange{{8443, 0x20}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range g.Members {
+		if want := map[int64]uint8{8443: 0x20}[m.CharacterID]; m.CharacterID != 8441 && m.SiegeAuthority != want {
+			t.Fatalf("%d holds %d, want %d", m.CharacterID, m.SiegeAuthority, want)
+		}
+	}
 	// The hand-over.
 	if _, err := s.TransferMaster(ctx, g.ID, 8441); !errors.Is(err, ErrIsMaster) {
 		t.Fatalf("to the master: %v", err)

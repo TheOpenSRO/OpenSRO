@@ -455,13 +455,16 @@ func _command_buttons() -> void:
 	# Round 844 (0x5b5379..0x5b5442, READ): in a guild 38 is enabled and
 	# captioned UIIT_CTL_GUILD_UNION_CHAT_GRANT for the master, _CONFIRM for
 	# the rest (it opens the permission pane, 0x5b63e0 index 1); the notice's
-	# edit button follows the player's 0x10 bit. 41 (the fortress positions,
-	# CIFGuildPositionGrant) stays disabled: no fortress war (OURS).
+	# edit button follows the player's 0x10 bit. 41 (the fortress positions)
+	# is the master's.
 	var perm_btn := _at([ID_INFO, PERMISSION_BUTTON]) as BaseButton
 	if perm_btn != null and data != null and data.in_guild and _builder != null:
 		perm_btn.disabled = false
 		_twodt.set_text(perm_btn, _builder.resolve_text(
 			"UIIT_CTL_GUILD_UNION_CHAT_GRANT" if is_master() else "UIIT_CTL_GUILD_UNION_CHAT_CONFIRM"))
+	var position_btn := _at([ID_INFO, POSITION_BUTTON]) as BaseButton
+	if position_btn != null:
+		position_btn.disabled = not _has_guild or not is_master()
 	if edit != null:
 		edit.disabled = perm & GuildData.PERM_NOTICE == 0
 	# 0x5b518e: while the permission pane is up the command buttons are
@@ -1277,6 +1280,7 @@ func friend_scroll_to(to: int) -> void:
 #   resinfo\ifguildpointup.txt).
 
 const PERMISSION_BUTTON := 38
+const POSITION_BUTTON := 41
 const ID_GRANT_PANE := 1000
 const ID_NOTICE_SLOT := 222
 const ID_NOTICE_VIEW := 1200
@@ -1303,6 +1307,8 @@ signal notice_write_requested
 ## Confirm on the permission pane: [[member id, permission], ...] for the
 ## rows whose bits changed (the owner sends 0x7104).
 signal permissions_submitted(changes: Array)
+## "Position allocating" pressed with a member chosen (c:0x5b63e0 index 4).
+signal position_wanted(member_id: int)
 ## The donation button pressed (the owner opens the GP donation window).
 signal donate_requested
 
@@ -1335,6 +1341,11 @@ func _wire_844() -> void:
 	var perm_btn := _at([ID_INFO, PERMISSION_BUTTON]) as BaseButton
 	if perm_btn != null:
 		perm_btn.pressed.connect(open_permission_pane)
+	var position_btn := _at([ID_INFO, POSITION_BUTTON]) as BaseButton
+	if position_btn != null:
+		position_btn.pressed.connect(func() -> void:
+			if selected_member != 0:
+				position_wanted.emit(selected_member))
 	var ok := _at([ID_INFO, ID_GRANT_PANE, GRANT_OK]) as BaseButton
 	if ok != null:
 		ok.pressed.connect(press_permission_confirm)

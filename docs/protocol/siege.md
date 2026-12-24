@@ -583,8 +583,8 @@ use with an option byte of ours (`session/fortressitems.go`) and these bodies:
   stand; a click on one starts a 5 s bar (`c:0x629f00`) and its end sends. A
   blow on the player stops the bar, Escape leaves the mode. OURS: the places are
   drawn as see-through models, and another war item is ignored during the bar.
-- **Guards** take the level of the player who called them. At most 30 a
-  fortress; they attack everybody but the holder and its union. OURS: how far
+- **Guards** take the level of the player who called them and attack everybody
+  but the holder and its union, for 20 minutes at most. OURS: how far
   they see (300), follow (500) and roam (60).
 - **Flags** help their own guild and its union nearby: more damage and hit rate,
   more defence and parry, or 5 % health every 5 s, for at most 24 fighters. They
@@ -599,7 +599,58 @@ use with an option byte of ours (`session/fortressitems.go`) and these bodies:
 - **Guard towers from level 2 and the heart** carry a skill of their own that
   puts states on enemies around them. INFERRED: once every 5 s, in a war only.
 - A called guard shows its guild's name (READ `c:0x9c70e0`: its record carries it); INFERRED: a flag and a headquarters too.
-- OPEN: guards in peace (3/3/3/7) and siege weapons.
+
+### Guards posted in peace (round 1065)
+
+The items of type 3/3/3/7, which the combat assistant sells: spear guards and bow
+guards, each in one kind that stands guard and one that patrols.
+
+- READ: only in peace, on the holder's own fortress, by its commander, deputy or
+  battle manager; at most 30 a fortress, 15 for the Bandit Fortress.
+- READ: a posted guard stays, across server restarts too, until it is killed or
+  its fortress changes hands. Its health is kept when it has changed by more
+  than 100.
+- READ `s:0x52c6a0`, `s:0x52caf0`: in peace a guard fights murderers and
+  assaulters only, in the war everybody but its guild and that guild's union.
+- OURS: how far they see (300), follow (300, a patrol 700) and roam (20, a
+  patrol 300).
+
+## The guild's positions (round 1065)
+
+Button 41 of the guild window. The master gives a member a position with
+`0x70FF` {u32 member, u8 position}; `0xB0FF` answers {1, u32 master, u32 member,
+u8 position} or {2, u16 code}.
+
+| Position | Value | At most |
+|---|---|---|
+| Commander: the guild's master | 1 | 1 |
+| Deputy commander | 2 | 4 |
+| Fortress war administrator | 4 | 1 |
+| Production administrator | 8 | 1 |
+| Training administrator | 0x10 | 1 |
+| Military engineer | 0x20 | 10 |
+
+- READ `s:0x5c7bb0`: who may be given which position, and the refusals
+  `0x4c58`..`0x4c5d`. None can be given or taken while the guild is in a war
+  (`s:0x5c5760`), and its master cannot hand the guild over then either
+  (`s:0x5c6981`).
+- READ `s:0x5c5960`: a guild that loses its fortress loses the positions 4, 8
+  and 0x10.
+- OURS: a row whose words are too long for the window moves to the left.
+
+## Siege weapons (round 1065)
+
+Hammers and axes, TypeID 3/1/6/16.
+
+- READ `s:0x5251f1`: only the positions in the item's `Param5` may wear one; in
+  the real rows the commander, the deputy and the military engineer.
+- READ: their basic attack is `SKILL_CH_FORTRESSWEAPON` or, for a European,
+  `SKILL_EU_FORTRESSWEAPON`. They do 1 damage to anything but a structure or a
+  flag (above).
+- MEASURED: an axe of level 101 took 754 and 799 from a gate.
+- READ: the known game files give players none. Five hammers have a price, but no
+  shop lists them, the blacksmith makes neither kind, and no other table of the
+  client names one. Whether a monster drops them is OPEN.
 
 Data: `fortressstructures.csv` has the flags and a `Skill` column, and
 `fortressguards.csv` the called guards. Both come from `export-refdata -mode

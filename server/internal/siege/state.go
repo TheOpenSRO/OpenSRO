@@ -152,6 +152,11 @@ type Store interface {
 	// SaveOrder keeps it, one of no pieces taking it away.
 	Order(ctx context.Context, fortress int64, trainer bool) (Order, error)
 	SaveOrder(ctx context.Context, o Order) error
+	// Guards are the guards posted in peace.
+	Guards(ctx context.Context) ([]Posted, error)
+	AddGuard(ctx context.Context, g Posted) (id int64, err error)
+	SetGuardHP(ctx context.Context, id int64, hp int) error
+	RemoveGuard(ctx context.Context, id int64) error
 }
 
 // Request is one guild's place in the next war.
@@ -174,6 +179,9 @@ type MemStore struct {
 	requests []Request
 	structs  map[[2]int64]Saved
 	orders   map[orderKey]Order
+
+	guards    map[int64]Posted
+	lastGuard int64
 }
 
 // NewMemStore has every fortress in service, unowned but for the rows given.
@@ -335,6 +343,17 @@ CREATE TABLE IF NOT EXISTS siege_struct (
 	state        INTEGER NOT NULL DEFAULT 0,
 	made         BIGINT NOT NULL DEFAULT 0,
 	PRIMARY KEY (fortress_id, structure_id)
+);
+CREATE TABLE IF NOT EXISTS siege_guard (
+	id          BIGSERIAL PRIMARY KEY,
+	fortress_id BIGINT NOT NULL,
+	guild_id    BIGINT NOT NULL,
+	code        TEXT NOT NULL,
+	zone        TEXT NOT NULL,
+	x           DOUBLE PRECISION NOT NULL,
+	y           DOUBLE PRECISION NOT NULL,
+	z           DOUBLE PRECISION NOT NULL,
+	hp          INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS siege_order (
 	fortress_id BIGINT NOT NULL,
