@@ -114,6 +114,3 @@ func (c *cycle) advance(now time.Time, random func() int) {
 	c.expires = now.Add(time.Duration(c.duration+random()%(c.variance+1)) * time.Millisecond)
 	c.aim(now, w)
 }
-
-// HasRegion reports whether weather data covers this location.
-func (e *Engine) HasRegion(region uint16) bool { return e.regions[region] != nil }

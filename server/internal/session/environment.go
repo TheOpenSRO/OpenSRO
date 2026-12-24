@@ -40,28 +40,19 @@ func (e environment) changes(old environment) []*proto.Packet {
 	return out
 }
 
-// The event brings intermittent snow. OURS: the timing and amount are
-// server choices. Start once per activation, independently of logins,
-// weather toggles and other events. Regional weather keeps running.
-type holidaySnow struct{ started time.Time }
+// eventSnow is the weather while the snow event is on. READ c:0x8a6f50:
+// the client then shows snow at 20 whatever the region's own weather, so
+// no rain and no thunder. That the event is Christmas is INFERRED. The
+// regional weather keeps running and returns when the event ends.
+var eventSnow = climate.Weather{Kind: climate.Snow, Amount: 20}
 
-func (h *holidaySnow) active(now time.Time, christmas bool) bool {
-	if !christmas {
-		h.started = time.Time{}
-		return false
-	}
-	if h.started.IsZero() {
-		h.started = now
-	}
-	return now.Sub(h.started)%(30*time.Minute) < 5*time.Minute
-}
-
-func regionalWeather(engine *climate.Engine, region uint16, enabled, snow bool) climate.Weather {
+func regionalWeather(engine *climate.Engine, region uint16, enabled, christmas bool) climate.Weather {
 	if !enabled {
 		return climate.Weather{Kind: climate.Clear}
 	}
-	if snow && region&0x8000 == 0 && engine.HasRegion(region) {
-		return climate.Weather{Kind: climate.Snow, Amount: 10}
+	// OURS: outdoors only.
+	if christmas && region&0x8000 == 0 {
+		return eventSnow
 	}
 	return engine.At(region)
 }
@@ -72,7 +63,6 @@ func regionalWeather(engine *climate.Engine, region uint16, enabled, snow bool) 
 func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine, items StackCatalogue) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	var snow holidaySnow
 	var stacks *stackSnapshot
 	sent := make(map[*gateway.Session]environment)
 	for {
@@ -88,14 +78,13 @@ func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine,
 				}
 			}
 			mask := cfg.SeasonalDecorations.Mask(now)
-			snowing := snow.active(now, mask&1 != 0)
 			next := make(map[*gateway.Session]environment, len(sent))
 			for _, ent := range allEntitiesAnywhere(hub) {
 				if ent.Held || ent.Session == nil {
 					continue
 				}
 				rid, _, _ := regionLocalOf(ent.Zone, ent.Pos)
-				w := regionalWeather(engine, rid, cfg.WeatherEnabled, snowing)
+				w := regionalWeather(engine, rid, cfg.WeatherEnabled, mask&1 != 0)
 				cur := environment{ent.Arrival, rid, w, mask, cfg.MinimapButtons, stacks}
 				old := sent[ent.Session]
 				if ps := cur.changes(old); len(ps) > 0 {

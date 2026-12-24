@@ -1,7 +1,8 @@
 extends Node3D
 class_name WorldWeather
 
-## Round 958. One camera-centred weather manager per world. The server
+## Round 958. One weather manager per world, centred on the point the
+## camera looks at (round 1074). The server
 ## chooses kind and amount. The client eases the amount, emits particles
 ## and lets old ones finish on kind changes. See docs/protocol/weather.md.
 
@@ -29,6 +30,9 @@ class Batch:
 
 var texture_for: Callable
 var ground_at: Callable
+## Where the camera looks: the character, not the camera's own position
+## (READ c:0xa427c0; c:0xbae580 places the camera behind this point).
+var centre_at: Callable
 var _kind := CLEAR
 var _intensity := 0
 var _target := 0
@@ -78,19 +82,19 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	_step(delta, camera.global_position)
+	_step(delta, centre_at.call() if centre_at.is_valid() else camera.global_position)
 	for batch in _batches:
 		_draw(batch)
 
-func _step(delta: float, eye: Vector3) -> void:
+func _step(delta: float, centre: Vector3) -> void:
 	# READ c:0xa427c0, 0x9d4e80. An unchanged target keeps its ramp.
 	if _intensity != _target:
 		_elapsed = minf(_elapsed + delta, RAMP_SECONDS)
 		_intensity = int(lerpf(_start, _target, _elapsed / RAMP_SECONDS))
-	_advance(_waves, delta, eye)
-	_advance(_rain, delta, eye)
-	_advance(_snow, delta, eye)
-	_advance(_slow_snow, delta, eye)
+	_advance(_waves, delta, centre)
+	_advance(_rain, delta, centre)
+	_advance(_snow, delta, centre)
+	_advance(_slow_snow, delta, centre)
 	_lightning(delta)
 	if _kind == CLEAR:
 		if _intensity == _target and _flash_age < 0.0 and _next_flash < 0.0:
@@ -104,12 +108,12 @@ func _step(delta: float, eye: Vector3) -> void:
 	var count := int(_carry)
 	_carry -= count
 	for i in count:
-		_emit(eye)
+		_emit(centre)
 
-func _emit(eye: Vector3) -> void:
+func _emit(centre: Vector3) -> void:
 	var p := Particle.new()
 	var radius := 600 if _kind == RAIN else 1000
-	p.pos = eye + Vector3(_rng.randi_range(-radius, radius - 1),
+	p.pos = centre + Vector3(_rng.randi_range(-radius, radius - 1),
 			_rng.randi_range(500, 1499), _rng.randi_range(-radius, radius - 1)) * 0.1
 	if _kind == RAIN:
 		if ground_at.is_valid():
@@ -123,7 +127,7 @@ func _emit(eye: Vector3) -> void:
 func _sign() -> float:
 	return -1.0 if _rng.randi() % 2 == 0 else 1.0
 
-func _advance(batch: Batch, delta: float, eye: Vector3) -> void:
+func _advance(batch: Batch, delta: float, centre: Vector3) -> void:
 	var particles := batch.particles
 	for i in range(particles.size() - 1, -1, -1):
 		var p := particles[i]
@@ -134,7 +138,7 @@ func _advance(batch: Batch, delta: float, eye: Vector3) -> void:
 		elif batch == _rain:
 			# Difference of 4.9 * (10 + t)^2 at the two times.
 			p.pos.y -= 4.9 * delta * (20.0 + 2.0 * p.age - delta)
-			if p.pos.y >= eye.y - 500.0:
+			if p.pos.y >= centre.y - 500.0:
 				if is_nan(p.ground) or p.pos.y >= p.ground:
 					continue
 				p.age = 0.0
@@ -142,9 +146,9 @@ func _advance(batch: Batch, delta: float, eye: Vector3) -> void:
 				_waves.particles.append(p)
 		else:
 			p.pos.y -= delta * (10.0 if batch == _slow_snow else 12.0)
-			if p.pos.y >= eye.y - 500.0:
-				p.pos.x = wrapf(p.pos.x + p.drift.x * delta, eye.x - 100.0, eye.x + 100.0)
-				p.pos.z = wrapf(p.pos.z + p.drift.y * delta, eye.z - 100.0, eye.z + 100.0)
+			if p.pos.y >= centre.y - 500.0:
+				p.pos.x = wrapf(p.pos.x + p.drift.x * delta, centre.x - 100.0, centre.x + 100.0)
+				p.pos.z = wrapf(p.pos.z + p.drift.y * delta, centre.z - 100.0, centre.z + 100.0)
 				if Engine.get_process_frames() & 16:
 					p.drift *= Vector2(_sign(), _sign())
 				continue

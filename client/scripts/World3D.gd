@@ -5826,6 +5826,13 @@ func _qa_clock_for_shot(shot_name: String) -> void:
 
 var _weather: WorldWeather
 
+## Round 1074: rain and snow fall around the point the camera looks at. A
+## scene places the camera itself, so there they fall around the camera.
+func _weather_centre() -> Vector3:
+	if _scene != null or camera_arm == null:
+		return get_viewport().get_camera_3d().global_position
+	return camera_arm.global_position
+
 ## The server supplies the local region's weather. No archive reads or
 ## particle batches until a wet weather type actually emits.
 func _apply_weather(kind: int, intensity: int) -> void:
@@ -5835,6 +5842,7 @@ func _apply_weather(kind: int, intensity: int) -> void:
 		_weather = WorldWeather.new()
 		_weather.name = "Weather"
 		_weather.ground_at = _navmesh_height_at
+		_weather.centre_at = _weather_centre
 		_weather.texture_for = func(path: String) -> Texture2D:
 			return _sun_texture(path, _open_map_pk2_if_set())
 		add_child(_weather)

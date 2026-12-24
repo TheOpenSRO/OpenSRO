@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1074 — Rain falls around the character, Christmas snows throughout
+
+Player report: when walking, the rain trailed behind the camera and came
+back in full on stopping.
+
+- **Rain and snow were centred on the camera.** READ c:0xa427c0 takes the
+  point the camera looks at, which is the character (c:0xbae580 places the
+  camera behind that point). A drop falls for about a second, so with the
+  camera as the centre a runner left most of them behind the view.
+  `WorldWeather.centre_at` now gives the look-at point. In a scene, which
+  places the camera itself, the centre is still the camera (OURS).
+- **Christmas snow** was five minutes in every thirty at amount 10. READ
+  c:0x8a6f50: while event 1 is on the client shows snow at 20 whatever the
+  region's weather, so there is no rain or thunder. The server now does the
+  same outdoors while Christmas is on. That event 1 is Christmas is
+  INFERRED.
+- Checked and left alone: thunder rolls 1 in 3000 per frame whenever the
+  kind is rain, without looking at the amount, as in the original.
+
 ## Round 1071 — A war's record, who may hit what, the return to the fortress
 
 - A player's kills and deaths in a fortress war were not counted for them to see. Both are now told, with the rank's icon under the player's block.
