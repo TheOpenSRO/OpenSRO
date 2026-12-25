@@ -242,8 +242,33 @@ func _test_spirit() -> void:
 	var normal := a._resolve_wears(look.items(), false, false)
 	_check(normal[0].size() == 1 and normal[0][0]["id"] == 10 and normal[2] == "" and look.kind("test") == original, "expiry restores the ordinary equipment")
 
+## The Nasrun run kind (c:0x4eb5d0): Pram2 2 on the body row runs with
+## RUN_01, 3 adds RUN_02 while walking; a hat or shoulder row does not set it.
+func _test_nasrun_run() -> void:
+	var lines := PackedStringArray()
+	for spec in [["SKILL_MALL_NASRUN_TWO", 2], ["SKILL_MALL_NASRUN_THREE", 3], ["SKILL_MALL_NASRUN_HAT", 0]]:
+		for mask in [1850, 2561]:
+			var cols := row(mask, 3, 0, 0, mask, 512, 2, 60, String(spec[0])).split("\t")
+			cols[6] = str(spec[1]) if mask == 1850 else "0"
+			cols[18] = "avatar_nasrun3"
+			cols[19] = "man.bsr"
+			cols[20] = "woman.bsr"
+			lines.append("\t".join(cols))
+	var t := CharacterVisualChange.from_text("\n".join(lines))
+	_check(t.spirit_run_kind("SKILL_MALL_NASRUN_TWO") == 2 and t.spirit_run_kind("skill_mall_nasrun_three") == 3,
+		"run kind 2 and 3 come from the body row")
+	_check(t.spirit_run_kind("SKILL_MALL_NASRUN_HAT") == 0 and t.spirit_run_kind("SKILL_OTHER") == 0,
+		"a hat row and an unknown skill have no run kind")
+	_check(CharacterVisualChange.run_effect(2, false) == CharacterVisualChange.RUN_EFFECT_01
+		and CharacterVisualChange.run_effect(2, true) == CharacterVisualChange.RUN_EFFECT_01
+		and CharacterVisualChange.run_effect(3, false) == CharacterVisualChange.RUN_EFFECT_01
+		and CharacterVisualChange.run_effect(3, true) == CharacterVisualChange.RUN_EFFECT_02
+		and CharacterVisualChange.run_effect(0, false) == "",
+		"the kept effect follows the run kind and gait")
+
 func _init() -> void:
 	_test_spirit()
+	_test_nasrun_run()
 	_test_team_suit()
 	_test_table()
 	_test_arbitration()

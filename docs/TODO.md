@@ -46,10 +46,10 @@ CIFButtons' click. Left:
       bit 0 refused at level 20+, cleared on reaching 20, s:0x4e4f19). Needs the server's 0x7402 /
       0xB402, the byte in spawn and character data, the client's action 1011; GuildWarMark's `*`
       placement is ready for it.
-- [ ] **The Nasrun run effects** (`EFFECT_NASRUN_RUN_01/02`): READ `c:0x9db9e0` / `c:0x9db180` -- a body
-      with a run kind (charactervisualchange.txt ConditionID 3 rows' Pram2, c:0x4eb5d0: 2 RUN_01 while
-      running, 3 RUN_01 running and RUN_02 walking) gets the kept effect when it starts moving and loses
-      it when it stops. Client only (CharacterVisualChange does not attach ConditionID 3 rows yet).
+- [x] **The Nasrun run effects** (`EFFECT_NASRUN_RUN_01/02`): the active Nasrun skill's ConditionID 3
+      body row gives its run kind (Pram2 2 runs with RUN_01, 3 adds RUN_02 while walking);
+      `World3D` keeps that effect on its moving body and lets it go when the body stops or the buff
+      ends (`World3D._sync_run_effect`).
 - [ ] **The rogue key mark** (0x80000029): READ c:0x8a59e0 / 0x8a5b48 -- 0xB0BD carries the caster's id
       for a skill whose client record +0xa4 is set; the buffed player sees `UIIT_MSG_SKILL_EXECUTE` and the
       key over the caster until the decoration ends (c:0xa5319a). Needs the server's buff start to carry
