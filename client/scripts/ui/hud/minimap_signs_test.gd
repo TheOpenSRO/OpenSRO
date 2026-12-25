@@ -153,3 +153,13 @@ func _test_unique(mm: HudMinimap, signs: MinimapSigns, p: Vector3) -> void:
 	mm.update_signs(p, [], monsters, [])
 	_check(signs.drawn("unique", p, px, radius, span) == 0 and signs.drawn("monster", p, px, radius, span) == 1,
 		"with no uniques handed, none is drawn and the monster sign stays")
+	# A COS body (a pet, horse or transport) draws mm_sign_animal (READ 0x66137f).
+	signs.set_texture("animal", monster_tex)
+	var pet_at := p + Vector3(20, 0, 15)
+	mm.update_signs(p, [], [], [], [], [pet_at])
+	_check(signs.drawn("animal", p, px, radius, span) == 1, "a COS body's animal sign is drawn")
+	var ak: MinimapSigns.Kind = signs._kinds["animal"]
+	_check(is_equal_approx(ak.buf[8], pet_at.x) and is_equal_approx(ak.buf[9], pet_at.z),
+		"the animal sign sits at the pet (%f, %f)" % [ak.buf[8], ak.buf[9]])
+	mm.update_signs(p, [], [], [], [])
+	_check(signs.drawn("animal", p, px, radius, span) == 0, "with no animals handed, none is drawn")

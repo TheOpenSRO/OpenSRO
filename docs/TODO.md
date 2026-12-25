@@ -1239,9 +1239,10 @@ with the screen's top-right corner, and the dungeon-floor ring hidden. Still ope
       other-player signs, and (round 785) the tracked quest's NPC signs and arrows at 47.0.
       **The party's dots and arrows are drawn (round 717, `party_gui.md` section 9)**; the quest
       marks go between the party's arrows and the player's arrow in `MapMarks`.
-- [ ] Animal signs -- `mm_sign_animal.ddj` (`+0x3c8`, `0x66137f`) is drawn for a CICCos (a pet,
+- [x] Animal signs -- `mm_sign_animal.ddj` (`+0x3c8`, `0x66137f`) is drawn for a CICCos (a pet,
       horse or transport; READ, `0x6637ae..0x6637c4`). The bodies exist from round 795
-      (`World3D._cos_bodies`); `HudMinimap` does not draw their sign yet.
+      (`World3D._cos_bodies`); `HudMinimap` now draws their sign (`animal` kind,
+      `World3D._minimap_animals_now`).
 - [ ] **Move the NPC / monster / unique / other-player signs over the frame** (round 717 review, finding 1):
       vslot_013 draws every mark over `mm_window` (INFERRED, `party_gui.md` section 9), but these
       signs still sit in the map's clip under the frame, and they reach 44.5 + 4 = 48.5 px where the
