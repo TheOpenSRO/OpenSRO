@@ -576,13 +576,9 @@ var equip_pending := {}
 ## slot holding a worn item cannot be told from one whose item is gone).
 var equipment_known := false
 
-## The item ids worn now (the server's last equipment list).
+## The item ids worn now (the server's last equipment list and avatar storage).
 func worn_item_ids() -> Dictionary:
-	var out := {}
-	for e in _equipped_items:
-		if e is EquipmentNet.Equipped:
-			out[(e as EquipmentNet.Equipped).item_id] = (e as EquipmentNet.Equipped).slot
-	return out
+	return EquipTarget.worn_item_ids(_equipped_items, NetClient.last_avatar_instances)
 
 ## A bag avatar put down on the equipment window (READ CIFEquipment::vslot_028
 ## c:0x6ad180, either mode -- the research names no mode test, and the hovered
@@ -602,6 +598,9 @@ func _drop_avatar_from_bag(from: int) -> void:
 		return
 	UiSounds.expect_move(types, "equipped (bag -> avatar)")
 	print("HudPanels: avatar equip bag slot %d -> avatar slot %d" % [from, int(target["dst"])])
+	var id := _bag_item_id_at_slot(from)
+	if id >= 0:
+		equip_pending[id] = true
 	NetClient.avatar_equip(from, int(target["dst"]))
 
 ## A worn avatar put down on the bag: 0x7034 type 0x23 with the bag cell
@@ -8499,10 +8498,12 @@ func _on_held_dropped(what: Dictionary, at: Vector2) -> void:
 			elif not _over_any_window(at):
 				held_dropped_outside.emit(what, at)
 		"avatar":
-			# Round 789: only back to the bag (no other move takes the avatar
-			# inventory, kind 0x4e: READ c:0x7950b0, c:0x871940).
+			# Round 789: back to the bag; kind 0x4e's worn binding goes to the
+			# quick slot bar like a worn item's (round 1106).
 			if on_bag:
 				_drop_avatar_to_bag(from, at)
+			elif not _over_any_window(at):
+				held_dropped_outside.emit(what, at)
 		GuildStorageController.WINDOW:
 			# Round 844: 0x91 -> 0x46 (type 0x1f, the withdraw box first) or
 			# 0x91 -> 0x91 (type 0x1d, c:0x7950b0).

@@ -3203,7 +3203,7 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours
   carry none, so the server places them, and warehouse-to-warehouse moves (type 1) do nothing.
 - **A worn item on the quick slot bar** gets a slot, inert until the item is back in the bag (round
-  1106, READ 0x68dd10). An avatar item (kind 0x4e, the same branch) does not yet.
+  1106, READ 0x68dd10). Avatar items (kind 0x4e, the same branch) go inert the same way.
 - **A cancelled quick slot** comes off the bar (round 1101, READ: `docs/protocol/held_icon.md`).
 - **When retail lets go on its own** (death, zone change, the source window closing, the slot
   changing) is not read; ours lets go in all of them (OURS).

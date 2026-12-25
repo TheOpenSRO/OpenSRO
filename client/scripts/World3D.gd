@@ -15340,9 +15340,10 @@ func _on_held_dropped_outside(what: Dictionary, at: Vector2) -> void:
 			_on_action_drop_requested(at, int(what.get("action_id", 0)), tex)
 		"quickslot":
 			_on_quickslot_drop_requested(at, int(what.get("slot", -1)))
-		"worn":
-			# CIFUnderBar takes kind 0x47: a worn item put on the bar points
-			# the slot at it as an inert binding (slot -1, round 829).
+		"worn", "avatar":
+			# CIFUnderBar takes kind 0x47 (and the avatar storage's kind 0x4e):
+			# a worn item put on the bar points the slot at it as an inert
+			# binding (slot -1, round 829).
 			if _hud_underbar != null and _hud_underbar.get_global_rect().has_point(at):
 				_on_item_drop_requested(at, int(what.get("item_id", -1)), -1, tex)
 			else:
