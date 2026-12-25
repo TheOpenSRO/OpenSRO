@@ -3474,6 +3474,8 @@ func main() {
 	// in round 531).
 	flushCtx, cancelFlush := context.WithTimeout(context.Background(), 30*time.Second)
 	gpSkills.FlushAllPending(flushCtx)
+	// And the PK books, whose countdowns run on between their saves.
+	session.SaveAllPK(flushCtx)
 	cancelFlush()
 	// The same gap for the saved position (round 573): every character still
 	// in the world is saved where it stands, before the deferred store Closes.

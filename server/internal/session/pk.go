@@ -213,6 +213,22 @@ func pkArrived(ctx context.Context, chars character.Store, hub *world.Hub, e wor
 	}
 }
 
+// SaveAllPK saves and drops the book of every player still in the world, for
+// a server stop (round 1122): the gateway runs no OnDisconnect for a session
+// still open then, and a leave under way would find the store closed. An
+// empty book is not written: a counter is saved when it changes.
+func SaveAllPK(ctx context.Context) {
+	pks.mu.Lock()
+	left := pks.m
+	pks.m = map[int64]*pkRec{}
+	pks.mu.Unlock()
+	for id, r := range left {
+		if r.c != (pvp.Counters{}) || r.keeper > 0 {
+			pkSave(ctx, id, r.store, r.c, r.keeper)
+		}
+	}
+}
+
 // pkLeft saves and drops a leaving player's book.
 func pkLeft(characterID int64) {
 	pks.mu.Lock()

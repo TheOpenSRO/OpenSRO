@@ -7483,6 +7483,11 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1122 — A server stop saves the PK books before the store closes
+
+- A player still in the world at a stop kept the book of its last save: up to some seconds of the penalty or of its keeper, whose countdowns run on between saves. A leave under way then found the store closed ("saving the PK record failed ... database is closed").
+- OURS: `session.SaveAllPK` saves the open books and drops them, beside the guild points and the positions. A counter was never lost: it is saved when it changes.
+
 ## Round 1120 — A click on a pet or a monster meets its body's box
 
 - READ: the mouse pick (c:0x78ee20) asks each object's slot 33 for the ray's distance and keeps the nearest. All the character classes answer with c:0x9c7620: the ray against one box in the body's space (c:0xa5b000), turning with it. The box is the resource's, summed over the skin (c:0xc2b2d0), times the body's scale (c:0x9c4510); it does not follow the clip.
