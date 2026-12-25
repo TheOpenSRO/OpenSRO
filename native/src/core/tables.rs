@@ -727,6 +727,8 @@ const ITEM_COL_SELL_PRICE: usize = 31;
 const ITEM_COL_KEEPING_FEE: usize = 30;
 /// Round 834: CanTrade, a permission (0 forbids; docs/protocol/item_capability_flags.md).
 const ITEM_COL_CAN_TRADE: usize = 16;
+/// Itemdata column 19: the packed storage flags (0x80 personal, 0x40 guild).
+const ITEM_COL_STORE_FLAGS: usize = 19;
 /// Round 838: CanUse, the byte at ref +0xac (READ, GlobalDataManager::FUN_00972910 0x972b76); the
 /// right-click picks a target for a 3/3/13 tool whose byte has 0x81 set (0x6769a5..0x6769dc).
 const ITEM_COL_CAN_USE: usize = 24;
@@ -814,6 +816,8 @@ pub struct Items {
     pub sell_prices: Vec<i64>,
     pub keeping_fees: Vec<i64>,
     pub can_trades: Vec<i64>,
+    /// Itemdata column 19; 0xC0 when the row has none.
+    pub store_flags: Vec<i64>,
     /// Round 838: the CanUse byte, 0 for a short row.
     pub can_uses: Vec<i64>,
     pub countries: Vec<i64>,
@@ -964,6 +968,7 @@ pub fn items(data: &[u8]) -> Result<Items, Fallback> {
         o.sell_prices.push(int_at(cols, ITEM_COL_SELL_PRICE));
         o.keeping_fees.push(int_at(cols, ITEM_COL_KEEPING_FEE));
         o.can_trades.push(if cols.len() > ITEM_COL_CAN_TRADE { int_at(cols, ITEM_COL_CAN_TRADE) } else { 1 });
+        o.store_flags.push(if cols.len() > ITEM_COL_STORE_FLAGS { int_at(cols, ITEM_COL_STORE_FLAGS) } else { 0xC0 });
         o.can_uses.push(int_at(cols, ITEM_COL_CAN_USE));
         o.type_ids.extend((ITEM_COL_TYPE_ID1..=ITEM_COL_TYPE_ID4).map(|c| int_at(cols, c)));
         o.cash_items.push(int_at(cols, ITEM_COL_CASH_ITEM));
@@ -1452,6 +1457,7 @@ mod tests {
         assert_eq!(it.sell_prices, vec![427, 0]);
         assert_eq!(it.keeping_fees, vec![3, 0]);
         assert_eq!(it.can_trades.len(), 2);
+        assert_eq!(it.store_flags.len(), 2);
         assert_eq!(&it.type_ids[..4], &[1, 0, 0, 3]);
         assert_eq!(it.cash_items, vec![1, 0]);
         assert_eq!(it.param5s, vec![-1, 0]);

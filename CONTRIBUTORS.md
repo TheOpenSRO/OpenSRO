@@ -11,6 +11,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Alt+click puts a bag item in the warehouse ([#21](https://github.com/TheOpenSRO/OpenSRO/pull/21))
   - Alt+click takes a warehouse item back to the bag ([#22](https://github.com/TheOpenSRO/OpenSRO/pull/22))
   - The warehouse refuses items that cannot be stored ([#23](https://github.com/TheOpenSRO/OpenSRO/pull/23))
+  - Items that cannot be stored are refused before the box; Alt+click works in the guild warehouse ([#24](https://github.com/TheOpenSRO/OpenSRO/pull/24))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

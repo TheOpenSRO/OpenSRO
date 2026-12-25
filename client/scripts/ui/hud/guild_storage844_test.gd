@@ -165,6 +165,15 @@ func _run() -> void:
 	var c5 := (grid.get_child(5) as Control).get_global_rect().get_center()
 	_check(ctl.slot_at(c5) == 5 and ctl.slot_at(Vector2(5000, 5000)) == -1, "a point maps to its cell's slot (cell 5 at %s -> %d)" % [c5, ctl.slot_at(c5)])
 
+	# Column 19's 0x80 clear: no box and no request.
+	var blocked := ItemTableReader.Item.new()
+	blocked.id = 999
+	blocked.keeping_fee = 1
+	blocked.store_flags = 0
+	(panels.get("_items") as Dictionary)[999] = blocked
+	ctl.deposit_from_bag(4, 999, 10, Vector2(5000, 5000))
+	_check(w.get_node_or_null("DepositConfirm") == null and net.moves.is_empty(),
+		"an item without 0x80 opens no deposit box and sends nothing")
 	# A deposit: the box (purpose 0x10) at the guild's half fee, then 0x1e.
 	ctl.deposit_from_bag(4, potion.id, 10, Vector2(5000, 5000))
 	await process_frame
@@ -174,6 +183,10 @@ func _run() -> void:
 	if box != null:
 		box.confirmed.emit(10)
 	_check(net.moves.size() == 1 and net.moves[0] == GuildStorageNet.encode_deposit(4, 0, 0x55), "OK sends type 0x1e into the first empty slot")
+	# The signal alone leaves the box up; a press on OK closes it. Closed here, so
+	# the quick deposit's "opens no box" below looks at its own click.
+	if box != null:
+		panels._close_confirm_box(box)
 	net.guild_storage.on_move(GuildStorageNet.decode_move(_bytes([1, 0x1e, 17, 0])))
 	await process_frame
 	_check(net.guild_storage.slots.has(0) and (net.guild_storage.slots[0] as ItemInstance).count == 10, "the deposited stack is kept at slot 0 (%s)" % ctl.describe())
@@ -190,6 +203,44 @@ func _run() -> void:
 	# A withdraw empties its slot.
 	net.guild_storage.on_move(GuildStorageNet.decode_move(_bytes([1, 0x1f, 3, 20])))
 	_check(not net.guild_storage.slots.has(3), "a withdraw empties slot 3")
+	# The quick shortcuts: Alt+click on a bag item deposits the stack with no
+	# box (c:0x681b2d), and Alt+click on a stored item withdraws it
+	# (c:0x681cea).
+	net.moves.clear()
+	var alt_release := InputEventMouseButton.new()
+	alt_release.button_index = MOUSE_BUTTON_LEFT
+	alt_release.pressed = false
+	alt_release.alt_pressed = true
+	# The guild shortcut makes no 0x80 test (READ c:0x681b2d): an item with
+	# 0x80 clear and 0x40 set is sent, and the server answers for the rest.
+	blocked.store_flags = 0x40
+	var bag_icon := TextureRect.new()
+	bag_icon.set_meta("inv_slot", 4)
+	bag_icon.set_meta("inv_item_id", 999)
+	bag_icon.set_meta("inv_qty", 7)
+	panels.call("_on_inventory_cell_input", alt_release, bag_icon)
+	_check(net.moves.size() == 1 and net.moves[0] == GuildStorageNet.encode_deposit(4, 0, 0x55),
+		"alt+click on a bag item quick-deposits the stack (got %s)" % str(net.moves))
+	_check(w.get_node_or_null("DepositConfirm") == null, "quick deposit opens no box")
+	net.guild_storage.on_move(GuildStorageNet.decode_move(_bytes([1, 0x1e, 17, 0])))
+	var st_icon := TextureRect.new()
+	st_icon.set_meta("gs_slot", 0)
+	st_icon.set_meta("gs_item_id", 999)
+	st_icon.set_meta("gs_qty", 7)
+	# With the inventory page not showing, Alt+click does nothing
+	# (c:0x681cea tests 0x19/0x46 first).
+	var popup = panels.get("_popup")
+	panels.set("_popup", null)
+	net.moves.clear()
+	ctl._on_cell_input(alt_release, st_icon)
+	_check(net.moves.is_empty(), "quick withdraw is refused while the inventory is not showing (got %s)" % str(net.moves))
+	panels.set("_popup", popup)
+	var to_bag: int = panels.call("first_empty_bag_slot")
+	net.moves.clear()
+	ctl._on_cell_input(alt_release, st_icon)
+	_check(to_bag >= 0 and net.moves.size() == 1 and net.moves[0] == GuildStorageNet.encode_withdraw(0, to_bag, 0x55),
+		"alt+click on a stored item quick-withdraws the stack (got %s, bag %d)" % [str(net.moves), to_bag])
+	_check(w.get_node_or_null("WithdrawConfirm") == null, "quick withdraw opens no box")
 	# The X: 0x7251.
 	sent.clear()
 	w.hide()

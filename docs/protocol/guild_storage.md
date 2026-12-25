@@ -144,9 +144,12 @@ reasons 0x1d (in) and 0x27 (out).
 
 - **Bit 13** (itemdata column 19 `& 0x40`): refdata now carries the column as
   `Item.StoreFlags` and the server's guild-storage test enforces the bit alongside `CanTrade`
-  and the 3/3/9 quest check. The client's own test (column 19 `& 0x80`, c:0x6cc190) is not made
-  yet: those items reach the server and are refused there or stored.
-- Right-click moves between the bag and the storage (`CIFSlotWithHelp::vslot_029`'s 0x91 arms): not
-  built.
+  and the 3/3/9 quest check. The client also carries the column (item 0x6cc190 `& 0x80`) and
+  refuses before the deposit box with 0x1843.
+- The 0x91 quick moves (`CIFSlotWithHelp::vslot_029`'s guild arms) are built as **Alt+click**: a bag
+  item goes into the first empty storage slot (c:0x681b2d..0x681b75), a stored item goes back to
+  the first free bag slot with the inventory page visible (c:0x681cea). The guild shortcut makes
+  no 0x6cc190 item test -- only the drop (c:0x6cd41d) does. The empty-slot search is
+  whole-storage here (OURS; the original reads the page shown, 0x6ccd60).
 - The 0x4c49 refusal has no client text (the guild's error box shows nothing for it).
 - What the ShardManager does with a holder who disconnects or changes server.

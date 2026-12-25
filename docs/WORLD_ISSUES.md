@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1098 — Items that cannot be stored are refused before the box; Alt+click works in the guild warehouse (pull request #24 from Zeidev)
+
+- READ c:0x6cd350: a bag item dropped on either warehouse is tested first (0x6cd41d calls 0x6cc190: itemdata column 19 `& 0x80`), and one that fails gets 0x1843 with no box and no request. The personal Alt+click makes the same test (0x681ae6). The client's item table carries the column now, in GDScript and in the native library.
+- READ c:0x681b2d and c:0x681cea: Alt+click with the guild warehouse open puts a bag item in, with no item test in the client, and takes a stored item back while the inventory page is showing. Neither opens a box.
+- OURS: the empty slot is looked for in the whole warehouse; the original looks on the page being shown (0x6ccd60).
+
 ## Round 1097 — The world map's guide list, and its "level" box
 
 - READ c:0x6290d0, 0x6279a0, 0x628070, 0x628360, 0x628850, 0x629a10, 0x629c70: panel 11 of `worldmapguide.2dt` has two tabs, areas and monsters, over headings that fold open one at a time. The order is the column of the character's race (0x627ec0); a monster's words have the colour of its level against the character's (above by more than 6, by more than 3, up to 0, below).

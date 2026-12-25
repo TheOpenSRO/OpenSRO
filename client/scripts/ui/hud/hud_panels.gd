@@ -4277,6 +4277,9 @@ func _on_storage_cell_input(event: InputEvent, icon: TextureRect) -> void:
 ## charged, as the original's does.
 func _confirm_deposit(bag_slot: int, item_id: int, held: int) -> void:
 	_load_items()
+	if not can_store_item(item_id):
+		_item_error_notice(0x1843)
+		return
 	var item: ItemTableReader.Item = _items.get(item_id)
 	var n := maxi(1, held)
 	_open_store_box("storage", "DepositConfirm", StoreMessageBox.Kind.DEPOSIT, {
@@ -4318,6 +4321,9 @@ func _storage_slot_still_holds(slot: int, item_id: int, q: int) -> bool:
 ## into the warehouse's first empty slot (OURS: the original names the slot
 ## the item was put down on).
 func _do_deposit(bag_slot: int, _quantity: int) -> void:
+	if not can_store_item(_bag_item_id_at_slot(bag_slot)):
+		_item_error_notice(0x1843)
+		return
 	if not NetClient.is_connected_to_server():
 		return
 	var taken := {}
@@ -8228,11 +8234,28 @@ func _on_inventory_cell_input(event: InputEvent, icon: TextureRect) -> void:
 	# sends the whole stack, 0x7034 type 2).
 	if _is_alt_click_on(event, icon) and _window_shown("storage") \
 			and (held_icon == null or not held_icon.is_holding()):
+		if not can_store_item(item_id):
+			_item_error_notice(0x1843)
+			return
 		_do_deposit(slot, qty)
+		return
+	# The guild storage's Alt+click arm of the same dispatcher (READ c:0x681b2d
+	# for the bag side; the window is the personal storage's class, 0x91).
+	if _is_alt_click_on(event, icon) and _guild_storage != null and _guild_storage.is_open() \
+			and (held_icon == null or not held_icon.is_holding()):
+		_guild_storage.quick_deposit(slot, item_id, qty)
 		return
 	if _is_pick_click_on(event, icon):
 		pick_up_icon({"kind": "bag", "slot": slot, "item_id": item_id, "qty": qty, "icon": icon.texture},
 			icon.texture, icon, mb.global_position)
+
+## Itemdata column 19's 0x80 bit: the client's own storage test
+## (CIFStorageRoom::vslot_028 c:0x6cc190), refusing with 0x1843 before the
+## box. A table that does not know the item is not refused.
+func can_store_item(item_id: int) -> bool:
+	_load_items()
+	var item: ItemTableReader.Item = _items.get(item_id)
+	return item == null or (item.store_flags & 0x80) != 0
 
 ## Whether an event is a left click released with Alt held (no Ctrl or
 ## Shift) over `control` (round 768, 0x681912).

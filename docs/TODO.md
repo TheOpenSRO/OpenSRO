@@ -3187,10 +3187,18 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   both bits set), `storage.Service.deposit` refuses before the fee, and `ItemOpNet.ERROR_TEXT`
   shows the line. Tests: `TestDepositRefusesUnstorableItems`, `TestItemOpFlow`, the guild
   storage's bit-13 case and the CSV suffix/default case.
-- [ ] **The client's own pre-request deposit test** (`0x6cc190`): the same column 19 0x80 bit
-  would refuse before the box with 0x1843; the client's item table does not carry that byte yet,
-  so the server's refusal above is what the player sees.
-- [ ] **The guild warehouse's quick shortcuts** (`0x91`, `0x681b2d` and `0x681cea`).
+- [x] **The client's own pre-request deposit test** (`0x6cc190`): itemdata column 19 is now
+  carried by `ItemTableReader.Item.store_flags` (GD and native), and `can_store_item` refuses
+  with 0x1843 before the deposit box or any request when its 0x80 bit is clear -- the personal
+  drop, the Alt+click quick-store and the guild storage drop (`store_message_box_test`,
+  `guild_storage844_test`, `item_table_reader_test`).
+- [x] **The guild warehouse's quick shortcuts** (`0x91`, `0x681b2d` and `0x681cea`): with
+  the guild storage window open, Alt+click on a bag item sends the whole stack to the first
+  empty slot with no box (`0x7034` type 0x1e, `quick_deposit`; no 0x6cc190 test there -- only
+  the drop makes it), and Alt+click on a stored item takes it back to the first free bag slot
+  when the inventory page is visible (`0x7034` type 0x1f, `quick_withdraw`). OURS: the empty
+  slot search is whole-storage, not the shown page (0x6ccd60). `guild_storage844_test` covers
+  both arms and the closed-inventory case.
 - [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
   (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours
