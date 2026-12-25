@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.816**, updated 2026-12-25.
+Client **v0.1.817**, updated 2026-12-25.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -9,17 +9,17 @@ Client **v0.1.816**, updated 2026-12-25.
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 16 |  |  |  | 16 |
-| [World & movement](#world--movement) | 20 | 3 |  |  | 23 |
+| [World & movement](#world--movement) | 21 | 3 |  |  | 24 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 16 | 1 |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
 | [Items](#items) | 22 | 3 |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
-| [Social](#social) | 22 | 1 |  |  | 23 |
+| [Social](#social) | 23 | 1 |  |  | 24 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 5 | 3 |  | 1 | 9 |
+| [Events / special](#events--special) | 5 | 5 |  |  | 10 |
 | [UI / HUD](#ui--hud) | 20 | 4 |  |  | 24 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
@@ -28,7 +28,7 @@ Client **v0.1.816**, updated 2026-12-25.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 241 | 21 | 1 | 5 | 268 |
+| **All** | 243 | 23 | 1 | 4 | 271 |
 
 ## Biggest gaps
 
