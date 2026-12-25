@@ -40,6 +40,8 @@ func _initialize() -> void:
 		"var parsed: BsrReader.ParsedObject",
 		"func _body_assets_or_default(_body: String) -> Dictionary:",
 		"\treturn {\"parsed\": parsed}",
+		"func _body_assets(_body: String) -> Dictionary:",
+		"\treturn {\"parsed\": parsed, \"ref\": 1}",
 		"func _ready() -> void:",
 		"\tpass",
 		"func _process(_delta: float) -> void:",
@@ -65,6 +67,9 @@ func _initialize() -> void:
 		"an attack does not fall back to the unarmed `default` clip")
 	_check(String(world.call("_action_group", "avatar_nasrun2", skel, 17)) == "sword",
 		"a type in neither group names the weapon group for the lookup")
+	skel.set_meta("weapon_group", "bow")
+	_check(String(world.call("_action_group", "avatar_nasrun2", skel, 2)) == "bow",
+		"a bow keeps its own attack group while the devil stance is active")
 	skel.set_meta("weapon_group", "")
 	_check(String(world.call("_action_group", "avatar_nasrun2", skel, 2)) == "default",
 		"no weapon meta leaves `default`")
@@ -72,6 +77,33 @@ func _initialize() -> void:
 		"a weapon group is returned untouched")
 	_check(HeldItems.group_hides_held("avatar_nasrun2") and not HeldItems.group_hides_held("sword"),
 		"op 2: a clip found in a spirit group hides the held items, a weapon clip does not")
+
+	# The built skeleton keeps the equipped weapon's group for fallback even
+	# though the look's primary group is the spirit stance.
+	var fake := GDScript.new()
+	fake.source_code = "\n".join(PackedStringArray([
+		"extends CharacterAppearance",
+		"func build_look(_look: CharacterLook, _ref: int = -1, _drawable: Callable = Callable(), _log_misses: bool = false) -> Body:",
+		"\tvar b := Body.new()",
+		"\tvar s := Skeleton3D.new()",
+		"\tb.add_child(s)",
+		"\tb.skeleton = s",
+		"\tb.scale = Vector3.ONE",
+		"\tb.weapon_group = \"avatar_nasrun2\"",
+		"\treturn b",
+	]))
+	_check(fake.reload() == OK and fake.can_instantiate(), "the appearance stub compiles")
+	world.set("_appearance", fake.new())
+	world.set("_item_kinds", {77: 6})
+	var bow_look := CharacterLook.new()
+	bow_look.worn[6] = 77
+	var built := world.call("_build_assembled_character", bow_look, "TESTBODY") as Skeleton3D
+	_check(built != null and String(built.get_meta("weapon_group", "")) == "bow",
+		"the built skeleton keeps the bow's group, not the spirit group")
+	if built != null:
+		_check(String(world.call("_action_group", "avatar_nasrun2", built, T.TYPE_ATTACK)) == "bow",
+			"the devil bow attack resolves to the bow group")
+		built.free()
 
 	world.free()
 	skel.free()

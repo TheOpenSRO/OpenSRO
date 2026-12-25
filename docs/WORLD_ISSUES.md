@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1118 — An attack in a devil's spirit swings the held weapon (pull request #39 from Zeidev)
+
+- An attack in a devil's spirit plays the held weapon's clip, with every weapon. Round 1083 meant it to, but a dressed body carried the spirit's group where the weapon's belongs, so the attack still fell back to the unarmed punch.
+- READ c:0xa5faf0: the spirit's group plays the actions it has a clip for, otherwise the weapon's group does.
+- The trade window still shows a partner in the spirit in its standing clip: it asks for the look's group itself now.
+- The client only.
+
 ## Round 1117 — The arrow keys cancel an action at most once in 2 seconds (pull request #38 from Zeidev)
 
 - An arrow key's cancel of the action in progress goes out at most once in 2,000 ms, counted from the last one sent (READ c:0x78f7c0: the guard at 0x78f809, the time taken at 0x78f8b3 after the send only). Pressing the keys quickly no longer sends one per press.

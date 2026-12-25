@@ -14286,7 +14286,9 @@ func _build_assembled_character(look: CharacterLook, body: String = "") -> Skele
 	built.remove_child(skeleton)
 	skeleton.scale = built.scale
 	skeleton.set_meta("body", body)
-	skeleton.set_meta("weapon_group", built.weapon_group)
+	# The spirit stance is chosen per action (_look_group/_action_group); keep
+	# the equipped weapon's own group here for _action_group's fallback.
+	skeleton.set_meta("weapon_group", _weapon_group_for(look.worn, body))
 	skeleton.set_meta("glow_pluses", look.pluses.duplicate())
 	var drawn := 0
 	var glows := PackedStringArray()
@@ -43837,7 +43839,7 @@ func _exchange_portraits(partner_id: int) -> void:
 	if skel != null:
 		body = String(skel.get_meta("body", body))
 		_hud_panels.set_exchange_portrait(false, _exchange_body_copy(skel),
-			_body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, String(skel.get_meta("weapon_group", "default"))), light)
+			_body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _look_group(_visible_look(partner_id & 0xffffffff, _other_look(partner_id)), body)), light)
 	elif _other_build_args.has(partner_id) and body != "":
 		# Not dressed yet (drawn as a ghost or queued): dressed here from its
 		# look. Round 847: with its pluses and a switched item's own id, as
