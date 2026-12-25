@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.811**, updated 2026-12-25.
+Client **v0.1.812**, updated 2026-12-25.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -225,7 +225,7 @@ Trade directly, open a stall or shop through the stall network.
 | Item mall (silk) | ✅ Supported | Press F10 to browse, search, preview and buy items with silk. |
 | Item mall items | ✅ Supported | Shop for avatars, pets, mounts, tickets, skill resets and D17, D18 or D21 gear appearances. |
 | Item chest | ✅ Supported | Claim overflow purchases under the minimap. Take All updates your bag immediately. |
-| Guild storage | ✅ Supported | Share items through the guild manager’s storage. |
+| Guild storage | ✅ Supported | Share items through the guild manager’s storage. Alt+click moves an item in or out. |
 
 ## Social
 
