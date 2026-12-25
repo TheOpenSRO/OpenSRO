@@ -3203,7 +3203,10 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours
   carry none, so the server places them, and warehouse-to-warehouse moves (type 1) do nothing.
-- **A worn item on the quick slot bar** (CIFUnderBar takes kind 0x47). Nothing happens.
+- [x] **A worn item on the quick slot bar** (CIFUnderBar takes kind 0x47): a worn
+  item dropped on the bar binds its slot to `slot = -1` (inert until the item
+  returns to the bag); `_on_held_dropped_outside` routes the worn kind through
+  `_on_item_drop_requested`.
 - **A cancelled quick slot.** Retail's bar probably removes a quick slot let go with the right
   button (`CIFUnderBar::vslot_026` clears the slot when `+0x3b1` is set; the flag's meaning is
   INFERRED). Ours keeps it on the bar.

@@ -15251,8 +15251,10 @@ func _qa_autopot_input(kind: String, arg: String) -> String:
 	var hov := get_viewport().gui_get_hovered_control()
 	return "%s at %s (hovered %s)" % [action, centre, hov.get_path() if hov != null else "nothing"]
 
-## A bag item was dragged onto the quickslot bar: remember which bag slot it
-## came from and show its icon there. Activating that quickslot uses the item.
+## A bag item (or a worn item, `inventory_slot` -1) was put onto the quickslot
+## bar: remember which bag slot it came from and show its icon there.
+## Activating that quickslot uses the item; a worn binding stays inert until
+## the item comes back to the bag.
 ##
 ## The bag slot is what gets stored, because that is what OpUseItem addresses.
 ## It is re-resolved on every inventory refresh (_resync_quickslot_items), since
@@ -15326,9 +15328,13 @@ func _on_held_dropped_outside(what: Dictionary, at: Vector2) -> void:
 		"quickslot":
 			_on_quickslot_drop_requested(at, int(what.get("slot", -1)))
 		"worn":
-			# On the world, not the bar: retail's CGInterface::vslot_028
-			# (0x78abe0) says 0x186d for a worn item (READ).
-			if _hud_underbar == null or not _hud_underbar.get_global_rect().has_point(at):
+			# CIFUnderBar takes kind 0x47: a worn item put on the bar points
+			# the slot at it as an inert binding (slot -1, round 829).
+			if _hud_underbar != null and _hud_underbar.get_global_rect().has_point(at):
+				_on_item_drop_requested(at, int(what.get("item_id", -1)), -1, tex)
+			else:
+				# On the world, not the bar: retail's CGInterface::vslot_028
+				# (0x78abe0) says 0x186d for a worn item (READ).
 				var line := "UIIT_MSG_STRGERR_CANT_DROP_EQUIPED_ITEM_DIRECTLY"
 				if _ui_builder != null:
 					line = _ui_builder.resolve_text(line)
