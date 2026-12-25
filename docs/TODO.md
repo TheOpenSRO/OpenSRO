@@ -2430,8 +2430,10 @@ on opensro-01 (`deploy/README.md`, "Towns"). Left:
 
 - [x] **The player's side of the town byte**: PvP attacks are refused `0x3018` by
       `jobs.AttackCodeWith` when either side is in a town, the thief cart's `0x0c01` town veto is in
-      `thiefEntersTown`, and an offensive skill cast from a town is refused `0x3018` (`0x3009` for a
-      quest row) by `offensiveSkillFromTown` at the skill gate's row 13 position.
+      `thiefEntersTown`, and an untargeted offensive skill cast from a town is refused `0x3018`
+      (`0x3009` for a quest row; `Activity 1` without `qest` is let through) by
+      `offensiveSkillFromTown` at the skill gate's row 13 position. An aimed skill or a plain attack
+      on a monster outside is allowed from a town, as the original's gate does; do not refuse it.
 - [ ] **Whether the nest counts a removal as a loss** (INFERRED yes: OpenSRO re-arms the nest as
       for a death). The engine's hook, `AI::CNest::OnHatchedRemoved` 0x560d00, still has no caller
       found.

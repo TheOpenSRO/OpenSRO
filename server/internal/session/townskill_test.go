@@ -40,13 +40,21 @@ func TestOffensiveSkillRefusedFromTown(t *testing.T) {
 
 	row := &refdata.Skill{ReqLearnSP: 1, ID: 70, BasicLevel: 1, ReuseDelayMs: 60000,
 		ConsumeMP: 5, AttackPercent: 100, AttackType: 5, Offensive: true}
-	ref := itemsAndSkills{skills: map[int64]*refdata.Skill{70: row}}
+	aimed := &refdata.Skill{ReqLearnSP: 1, ID: 71, BasicLevel: 1, ReuseDelayMs: 60000,
+		ConsumeMP: 5, AttackPercent: 100, AttackType: 5, Offensive: true, TargetRequired: true}
+	activityOne := &refdata.Skill{ReqLearnSP: 1, ID: 72, BasicLevel: 1, ReuseDelayMs: 60000,
+		ConsumeMP: 5, AttackPercent: 100, AttackType: 5, Offensive: true, Activity: 1}
+	questActivityOne := &refdata.Skill{ReqLearnSP: 1, ID: 73, BasicLevel: 1, ReuseDelayMs: 60000,
+		ConsumeMP: 5, AttackPercent: 100, AttackType: 5, Offensive: true, Activity: 1, Qest: true}
+	ref := itemsAndSkills{skills: map[int64]*refdata.Skill{70: row, 71: aimed, 72: activityOne, 73: questActivityOne}}
 	eq := fixedEquipment{}
 	inv := inventory.NewMemStore(ref)
 	quests := quest.NewMemStore()
 	skills := skill.NewMemStore()
-	if err := skills.Learn(ctx, c.ID, row.ID); err != nil {
-		t.Fatalf("Learn: %v", err)
+	for _, id := range []int64{row.ID, aimed.ID, activityOne.ID, questActivityOne.ID} {
+		if err := skills.Learn(ctx, c.ID, id); err != nil {
+			t.Fatalf("Learn %d: %v", id, err)
+		}
 	}
 	hub := world.NewHub()
 	monsters := combat.NewHub()
@@ -91,20 +99,32 @@ func TestOffensiveSkillRefusedFromTown(t *testing.T) {
 		t.Fatalf("the character did not enter a town region: %+v, %v", e, ok)
 	}
 
-	write(OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: row.ID, TargetMonsterID: monster.ID}).Encode())
-	for {
-		p := read()
-		if p.Opcode != OpAttackResult {
-			continue
+	cast := func(id int64) *AttackResult {
+		t.Helper()
+		write(OpUseSkill, (&UseSkillRequest{CharacterName: "Aria", SkillID: id, TargetMonsterID: monster.ID}).Encode())
+		for {
+			p := read()
+			if p.Opcode != OpAttackResult {
+				continue
+			}
+			ar, err := DecodeAttackResult(p.Data)
+			if err != nil {
+				t.Fatalf("DecodeAttackResult: %v", err)
+			}
+			return ar
 		}
-		ar, err := DecodeAttackResult(p.Data)
-		if err != nil {
-			t.Fatalf("DecodeAttackResult: %v", err)
-		}
-		if ar.Error != skillTownRefusal {
-			t.Fatalf("offensive cast from town: %+v, want %q", ar, skillTownRefusal)
-		}
-		break
+	}
+	if ar := cast(row.ID); ar.Error != skillTownRefusal {
+		t.Fatalf("untargeted offensive cast from town: %+v, want %q", ar, skillTownRefusal)
+	}
+	if ar := cast(questActivityOne.ID); ar.Error != skillTownRefusal {
+		t.Fatalf("quest Activity 1 cast from town: %+v, want %q", ar, skillTownRefusal)
+	}
+	if ar := cast(aimed.ID); ar.Error == skillTownRefusal {
+		t.Fatalf("aimed skill at a monster was refused by the town rule: %+v", ar)
+	}
+	if ar := cast(activityOne.ID); ar.Error == skillTownRefusal {
+		t.Fatalf("Activity 1 row without qest was refused by the town rule: %+v", ar)
 	}
 	if id, ok := hub.EntityByCharacterID(c.ID); ok {
 		if !offensiveSkillFromTown(row, id) {

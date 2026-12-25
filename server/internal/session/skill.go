@@ -570,11 +570,18 @@ func disclosedSkillDamageBonus(ref *refdata.Skill) int {
 // wording here because the client's 0x3009 string is not identified).
 const skillTownRefusal = "UIIT_MSG_SKILL_USE_FAIL_ITS_NOT_A_BATTLE_FIELD"
 
-// offensiveSkillFromTown is row 13's town test: the skill row is offensive
-// and its caster stands in a town (safe region). With no town table nothing
-// is refused, as pvpFighter's InTown.
+// offensiveSkillFromTown is row 13's town test (READ s:0x58e129..0x58e18b):
+// a row with Target_Required never reaches row 13 (its target check handles
+// PvP separately), and an offensive row with Activity 1 and no qest is let
+// through. With no town table nothing is refused, as pvpFighter's InTown.
 func offensiveSkillFromTown(row *refdata.Skill, caster world.Entity) bool {
-	return row != nil && row.Offensive && safeRegions.Load() != nil && inTownAt(caster)
+	if row == nil || !row.Offensive || row.TargetRequired {
+		return false
+	}
+	if !row.Qest && row.Activity == 1 {
+		return false
+	}
+	return safeRegions.Load() != nil && inTownAt(caster)
 }
 
 // UseSkillHandler returns a gateway.Handler implementing OpUseSkill:
