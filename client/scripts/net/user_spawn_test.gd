@@ -186,6 +186,13 @@ func _test_guild_record() -> void:
 		"a guild member's 0x3015 keeps its guild and grant name")
 	var plain := UserSpawnNet.decode_single_spawn(SINGLE.hex_decode(), types)
 	_check(plain != null and plain.guild_name == "" and plain.guild_id == 0 and plain.nickname == "", "a plain one has no guild")
+	var marked := SINGLE.hex_decode()
+	marked[7] = 3
+	var both := UserSpawnNet.decode_single_spawn(marked, types)
+	_check(both != null and both.beginner and both.helper, "the AutoInvestExp byte carries both marks: bit 1 beginner, bit 2 helper")
+	marked[7] = 2
+	var helper := UserSpawnNet.decode_single_spawn(marked, types)
+	_check(helper != null and not helper.beginner and helper.helper, "bit 2 alone is the helper mark")
 
 func _init() -> void:
 	for first in [14717, 14875]:

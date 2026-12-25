@@ -16,7 +16,7 @@ func TestBeginnerMark(t *testing.T) {
 	h := BeginnerMarkHandler(w.chars, w.hub)
 	e, _ := w.hub.FindByName("Aria")
 	send := func(flag byte) { _ = h(w.ctx, e.Session, &proto.Packet{Opcode: OpBeginnerMark, Data: []byte{flag}}) }
-	t.Cleanup(func() { noteBeginnerMark(w.id, false) })
+	t.Cleanup(func() { noteBeginnerMark(w.id, false); noteHelperMark(w.id, false) })
 	send(1)
 	if d := w.cl.next(OpBeginnerMarkSet).Data; len(d) != 5 || d[4] != 1 {
 		t.Fatalf("told % x", d)
@@ -32,6 +32,24 @@ func TestBeginnerMark(t *testing.T) {
 	send(0)
 	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 0 {
 		t.Errorf("told % x", d)
+	}
+	send(2)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; len(d) != 5 || d[4] != 2 {
+		t.Fatalf("helper told % x", d)
+	}
+	if on, _ := w.chars.HelperMark(w.ctx, w.id); !on {
+		t.Error("helper not kept")
+	}
+	if markFlags(w.id, 99) != 2 {
+		t.Errorf("helper has a level limit: %d", markFlags(w.id, 99))
+	}
+	send(3)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 3 {
+		t.Errorf("both marks told % x", d)
+	}
+	send(2)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 2 {
+		t.Errorf("beginner off told % x", d)
 	}
 }
 

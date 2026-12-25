@@ -271,8 +271,8 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 		// Round 838 (titlescroll.go): the title byte, _CHAR.HwanLevel (READ:
 		// the client's slot 27 0x9dbcc0 hands it to FUN_009ca930, the title).
 		HwanLevel:     hwanLevelOf(e.CharacterID),
-		PVPCape:       capeOf(e.CharacterID),                // round 897 (freepvp.go): row 4, pc+0x21ec
-		AutoInvestExp: beginnerFlag(e.CharacterID, e.Level), // round 1094
+		PVPCape:       capeOf(e.CharacterID),             // round 897 (freepvp.go): row 4, pc+0x21ec
+		AutoInvestExp: markFlags(e.CharacterID, e.Level), // round 1094
 		InventorySize: pcInventorySize,
 		AvatarSize:    pcAvatarSize,
 		UID:           uint32(e.CharacterID), // the low 32 bits of the character id, as every retail message OpenSRO sends (round 710)

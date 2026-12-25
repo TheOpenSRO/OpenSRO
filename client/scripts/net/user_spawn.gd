@@ -97,9 +97,11 @@ class Record:
 	## Round 860: the guild block's war flag (0 at war, 1 not; READ server
 	## s:0x4e5e27, client c:0x9de046): -1 when the block was not sent.
 	var guild_war_flag := -1
-	## Round 1094: its fortress position and whether it shows the beginner's mark.
+	## Round 1094: its fortress position and its AutoInvestExp mark flags:
+	## bit 1 the beginner's mark, bit 2 the helper mark.
 	var fortress_role := 0
 	var beginner := false
+	var helper := false
 	## Round 839: the interaction byte (+0x471, c:0x9ddee9) and, when it is 4,
 	## the stall block after the guild block (c:0x9de103..0x9de1bd): the
 	## stall's name (kept as "[name]" at +0x798) and its booth (+0x790).
@@ -199,7 +201,9 @@ static func read_record(r: NpcSpawnNet.Reader, types: Types) -> Record:
 	rec.scale = r.u8()
 	rec.hwan_level = r.u8()
 	rec.pvp_cape = r.u8()
-	rec.beginner = (r.u8() & 1) != 0 # AutoInvestExp: bit 1 the beginner's mark (round 1094)
+	var marks := r.u8() # AutoInvestExp: bit 1 beginner's mark, bit 2 helper mark
+	rec.beginner = (marks & 1) != 0
+	rec.helper = (marks & 2) != 0
 	r.u8() # inventory size
 	var n := r.u8()
 	for i in n:

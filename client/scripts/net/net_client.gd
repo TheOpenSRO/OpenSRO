@@ -328,12 +328,26 @@ signal collection_changed
 ## Round 1094: uid -> whether that character shows the beginner's mark.
 var beginners := {}
 signal beginner_changed(uid: int)
+## uid -> whether that character shows the helper mark (bit 2 of the same
+## AutoInvestExp flags; 0x7402/0xB402).
+var helpers := {}
+signal helper_changed(uid: int)
 
 func own_beginner() -> bool:
 	return own_character_id >= 0 and bool(beginners.get(own_character_id & 0xffffffff, false))
 
+func own_helper() -> bool:
+	return own_character_id >= 0 and bool(helpers.get(own_character_id & 0xffffffff, false))
+
 func send_beginner(on: bool) -> void:
-	_send(GuildPlateNet.OP_BEGINNER, PackedByteArray([1 if on else 0]))
+	send_marks(on, own_helper())
+
+func send_helper(on: bool) -> void:
+	send_marks(own_beginner(), on)
+
+func send_marks(beginner: bool, helper: bool) -> void:
+	var flags := (1 if beginner else 0) | (2 if helper else 0)
+	_send(GuildPlateNet.OP_BEGINNER, PackedByteArray([flags]))
 ## A character's guild line changed (uid; World3D re-draws its line).
 signal guild_line_changed(uid: int)
 ## Round 860: the client's "at war" guild set (0xeedc04, READ: c:0x9dd8a0
@@ -1271,6 +1285,7 @@ func connect_to_server(host: String, port: int, use_tls: bool = false) -> void:
 	user_roster.clear()
 	user_guilds.clear()
 	beginners.clear()
+	helpers.clear()
 	war_guilds.clear()
 	character_states.clear()
 	_pending_spawns.clear()
@@ -1375,6 +1390,7 @@ func disconnect_from_server() -> void:
 	user_roster.clear()
 	user_guilds.clear()
 	beginners.clear()
+	helpers.clear()
 	war_guilds.clear()
 	character_states.clear()
 	_pending_spawns.clear()
@@ -2794,6 +2810,7 @@ func _start_user_view(frame: String) -> void:
 	user_roster.clear()
 	user_guilds.clear()
 	beginners.clear()
+	helpers.clear()
 	_forget_free_pvp_view()
 	cos_roster.clear()
 	_pending_spawns.clear()
@@ -3098,6 +3115,7 @@ func _user_spawned(rec: UserSpawnNet.Record) -> void:
 	user_guilds[rec.uid] = {"guild_id": rec.guild_id, "guild_name": rec.guild_name, "nickname": rec.nickname, "name": rec.name,
 		"crest_rev": rec.crest_rev, "union_id": rec.union_id, "role": rec.fortress_role}
 	beginners[rec.uid] = rec.beginner
+	helpers[rec.uid] = rec.helper
 	note_war_flag(rec.guild_id, rec.guild_war_flag)
 	# Round 838: its title as the record carries it (slot 27 -> FUN_009ca930).
 	titles.note_level(rec.uid, rec.hwan_level, false)
@@ -3192,6 +3210,7 @@ func _user_left(uid: int) -> void:
 	user_lives.erase(uid)
 	user_guilds.erase(uid)
 	beginners.erase(uid)
+	helpers.erase(uid)
 	titles.forget(uid)
 	buff_roster.drop(BuffRoster.key_of(uid, SkillNet.OWNER_CHARACTER))
 	body_modes.erase(uid)
@@ -3938,8 +3957,11 @@ func _dispatch(p: Packet) -> void:
 			collection_changed.emit()
 		GuildPlateNet.OP_BEGINNER_SET:
 			if p.data.size() >= 5:
-				beginners[p.data.decode_u32(0)] = (p.data[4] & 1) != 0
-				beginner_changed.emit(p.data.decode_u32(0))
+				var uid := p.data.decode_u32(0)
+				beginners[uid] = (p.data[4] & 1) != 0
+				helpers[uid] = (p.data[4] & 2) != 0
+				beginner_changed.emit(uid)
+				helper_changed.emit(uid)
 		GuildPlateNet.OP_NICKNAME_UPDATE:
 			_guild_nickname_update(GuildPlateNet.decode_nickname(p.data))
 		GuildPlateNet.OP_GRANT_NAME_RESULT:
