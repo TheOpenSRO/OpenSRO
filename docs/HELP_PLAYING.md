@@ -49,7 +49,7 @@ do nothing for now. A window to change the keys is not built yet.
 | Tab | Berserk, when the five orbs are full |
 | N | Sit down / stand up |
 | G | Pick up the nearest item on the ground (within 50; you walk to it) |
-| **Hold V** | Hide other players and monsters, so you can see NPCs |
+| **Hold V** | Hide other players, monsters and pets, so you can see NPCs |
 | **Hold Z** | Show the names of items on the ground nearby (within 300) |
 | X | Use the "m" slot of the hotbar (as the middle mouse button does) |
 | R | Reply to the last whisper (opens the chat line with `$<name> `, the game's own whisper line) |

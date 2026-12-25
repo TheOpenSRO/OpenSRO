@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.813**, updated 2026-12-25.
+Client **v0.1.814**, updated 2026-12-25.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -92,7 +92,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Time of day | ✅ Supported | Watch daylight fade, lanterns light up and the sky change through the night. |
 | Weather (rain, snow) | ✅ Supported | Rain and snow come and go by region when the server enables weather. |
 | Fog and water | ✅ Supported | See fog and animated water. Reflections are optional. |
-| Seasonal decorations | ✅ Supported | Celebrate Christmas, Halloween, summer, Lunar New Year and the China open beta. |
+| Seasonal decorations | ✅ Supported | Celebrate Christmas, Halloween, summer, Lunar New Year and the China open beta, with event NPCs in town. |
 
 ## NPCs
 

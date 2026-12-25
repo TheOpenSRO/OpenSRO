@@ -503,6 +503,9 @@ func _label(d: UiLayoutParser.ControlDef, text: String) -> Label:
 		l.add_theme_color_override("font_color", d.font_color)
 		l.horizontal_alignment = [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_CENTER, HORIZONTAL_ALIGNMENT_RIGHT][clampi(d.halign, 0, 2)]
 		l.vertical_alignment = [VERTICAL_ALIGNMENT_TOP, VERTICAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM][clampi(d.valign, 0, 2)]
+		# Round 1105: a caption; the empty ones are moved and filled later.
+		if text != "" and l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			UiBuilder.pin_label(l, Rect2(d.rect))
 	return l
 
 ## [normal, focus, press] textures of an art path.

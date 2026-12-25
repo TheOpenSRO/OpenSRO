@@ -62,6 +62,16 @@ func (s Seasons) validate() error {
 	return nil
 }
 
+// SeasonBit is the bit of the set name in a mask, 0 for an unknown one.
+func SeasonBit(name string) byte {
+	for i, n := range seasonNames {
+		if n == name {
+			return 1 << i
+		}
+	}
+	return 0
+}
+
 // Mask is evaluated on the server. Windows include start and exclude end.
 func (s Seasons) Mask(now time.Time) byte {
 	var mask byte

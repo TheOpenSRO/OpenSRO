@@ -203,13 +203,12 @@ func _picture(art: String, r: Rect2) -> TextureRect:
 
 func _label(r: Rect2, color: Color) -> Label:
 	var l := Label.new()
-	l.position = r.position
-	l.size = r.size
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.clip_text = true
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_override("font", _builder.font_at(0))
 	l.add_theme_font_size_override("font_size", 12)
+	UiBuilder.pin_label(l, r)
 	l.add_theme_color_override("font_color", color)
 	return l

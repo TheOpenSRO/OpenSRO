@@ -292,8 +292,6 @@ func _list_row(builder: UiBuilder, g: MallData.Good, i: int) -> Control:
 		var l := Label.new()
 		l.name = "Column%d" % c
 		l.text = texts[c]
-		l.position = Vector2(float(LIST_COLUMNS[c][0]), 0)
-		l.size = Vector2(float(LIST_COLUMNS[c][1]), LIST_ROW_HEIGHT)
 		l.horizontal_alignment = aligns[c]
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.clip_text = true
@@ -301,6 +299,7 @@ func _list_row(builder: UiBuilder, g: MallData.Good, i: int) -> Control:
 		if builder != null and builder.font_at(0) != null:
 			l.add_theme_font_override("font", builder.font_at(0))
 		l.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
+		UiBuilder.pin_label(l, Rect2(float(LIST_COLUMNS[c][0]), 0, float(LIST_COLUMNS[c][1]), LIST_ROW_HEIGHT))
 		row.add_child(l)
 	return row
 

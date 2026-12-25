@@ -844,14 +844,18 @@ func _state_bar_add(out: Array, body, plate: String, hp: float, mp: float) -> vo
 		out.append([label, clampf(hp, 0.0, 1.0), clampf(mp, 0.0, 1.0) if mp >= 0.0 else -1.0, lined])
 
 ## 0x9c56c0: another player's pick-up pet is not drawn with the row on.
+## Round 1104: nor is any pet or mount while V is held but the one this
+## player rides (READ c:0x9d0560: a CICCos that is not 0x9ce930 of the
+## player), nor any in a scene that hides the others.
 func _cos_apply_hidden(uid: int) -> void:
 	var body = _cos_bodies.get(uid)
 	if body == null or not is_instance_valid(body):
 		return
 	var rec: CosSpawnNet.Record = _cos_recs.get(uid)
 	var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
-	(body as Node3D).visible = not (GameOptions.on("hide_silk_pets") and row != null
-		and row.type4 == CosNet.KIND_ABILITY and not NetClient.cos_own.has(uid))
+	var under_v := _objects_hidden and KeyMap.hides_under_v("pet") and int(_riders.get(_own_id(), -1)) != uid
+	(body as Node3D).visible = not (under_v or _scene_hid or (GameOptions.on("hide_silk_pets") and row != null
+		and row.type4 == CosNet.KIND_ABILITY and not NetClient.cos_own.has(uid)))
 
 ## 0x9cef40, asked only while some row hides names: whether `label` over
 ## `owner` is one of those names.
@@ -40324,16 +40328,17 @@ func _on_key_held(action: String, _down: bool) -> void:
 ## goes and does not come back (CIODecal::vslot_009 clears it, READ, round
 ## 698); the target window stays (its test, vslot 0x54, has no V check;
 ## READ); the minimap keeps the dots (its sign loop asks vslot 0x54 too;
-## READ, 0x662bd0). The client draws no pet, COS, ride or stall yet.
+## READ, 0x662bd0). Pets and mounts: _cos_apply_hidden; a stall's booth is a
+## child of its owner's body.
 ## Z shows the dropped items' names within ITEM_NAME_RADIUS; otherwise a
 ## name shows only while the mouse is on the item (GroundItems.update_labels).
 func _apply_key_holds() -> void:
 	var hiding := _key_input != null and _key_input.is_held("hide_objects")
 	var scene_hides := _scene_stage != null and _scene_stage.hides_others
 	var players_hidden := scene_hides or (hiding and KeyMap.hides_under_v("other_player"))
+	var pets := scene_hides or scene_hides != _scene_hid or hiding or hiding != _objects_hidden
 	if scene_hides != _scene_hid or scene_hides:
 		_scene_hid = scene_hides
-		_show_bodies(_cos_bodies, not scene_hides)
 		if not hiding:
 			_show_bodies(_other_bodies, not players_hidden, true)
 	if hiding or hiding != _objects_hidden:
@@ -40353,6 +40358,9 @@ func _apply_key_holds() -> void:
 	EquipFx.ghosts_hidden = players_hidden
 	var changed := hiding != _objects_hidden
 	_objects_hidden = hiding
+	if pets:
+		for uid in _cos_bodies:
+			_cos_apply_hidden(uid)
 	if changed and _qa_input_armed:
 		_qa_probe_hidden_pick()
 		_qa_probe_hidden_render(hiding)

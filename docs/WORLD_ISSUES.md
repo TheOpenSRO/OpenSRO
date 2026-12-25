@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1105 — The page brackets stand on the numbers' line
+
+- Player report: in the stall network and the open market the page numbers stood above their square brackets. MEASURED: 4 px. A label made in code and sized before it is in the tree takes the height of Godot's default font (23) and keeps it when its own font arrives, so its centred text stands low; the numbers' labels filled 14-pixel buttons and were right. The original places the brackets and the numbers at one y (READ c:0x4863a0).
+- `UiBuilder.pin_label(label, rect)`: lays such a label by the client's text rule (`place_label`) and again when its font or text changes. Not for a label that is moved later.
+- The other places, from a run over 59 windows that looks for that height and for a width of the default font: the Auto Potion's number box, the skill window's mastery titles, the stall's "Items to sell". By reading: the login's captions, the captions of character select and create, the world map's plates and guide list, the item mall's list rows.
+
+## Round 1104 — V hides pets and mounts too
+
+- READ c:0x9d0560, checked again: while V is held a CICCos is not drawn unless it is the one the player rides (0x9ce930). Round 771 hid players and monsters and left pets out, since the client drew none then; they were never added.
+- `_cos_apply_hidden` is now the one place that decides whether a pet is drawn: V, a scene that hides the others, and the option for other players' pick-up pets. After a scene, that option's pets used to come back.
+- A stall's booth is a child of its owner's body and went with it already.
+
+## Round 1103 — The event NPCs come with their event
+
+- `seasonal_decorations` (its switch and its schedule) now also brings the event's NPCs, and takes them out again, while the server runs (`session/eventnpcs.go`). Christmas: Santa So-Ok, whose stand is a dance, in Event So-Ok's place in all six towns; she answers as So-Ok does, so Capture the Flag's sign-up stays. Summer: the Carnival Managers Jooa (China and the oases) and Vivi (Samarkand and west). Lunar New Year, in Jangan: a grandfather, a grandmother, a child and a yutnori player.
+- READ: the archive has their bodies, names and greetings. No npcpos row and no nest places one, so the places by So-Ok's stand are OURS (each checked to be on level ground), and so are the English names of the New Year's four, which have Korean ones only. INFERRED: that the carnival is the summer's (`object_festival_summer.bsr`), and which manager stands where.
+- They greet and nothing more. OPEN: the balloon game (UIIT_MSG_CH_EVENT_CLOWN_START), the carnival's object and the Easter egg, which has no decoration set.
+- An NPC's idle clips were checked on the way: 99 of 289 bodies have the timed gesture (type 122) and play it (round 808). OPEN: 13 guards' clips of types 24 and 25.
+
 ## Round 1102 — The Nasrun run effects play on moving bodies (pull request #26 from Zeidev)
 
 - A body in a Nasrun outfit with a run kind (charactervisualchange.txt ConditionID 3 rows' Pram2, c:0x4eb5d0) carries an effect while it moves: kind 2 `EFFECT_NASRUN_NASRUN_RUN_01` while running and nothing while walking, kind 3 the same while running and `EFFECT_NASRUN_NASRUN_RUN_02` while walking (READ c:0x9dbb0e..0x9dbb3b).

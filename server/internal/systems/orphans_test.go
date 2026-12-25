@@ -165,9 +165,7 @@ var knownOrphans = map[string]string{
 	"HeadingOf": "round 708: the client's heading of a spawn's angle (FUN_009c3a70 + FUN_009c40b0), the READ " +
 		"chain written down and tested end to end (TestWireAngleRoundTrip, TestCardinalAngles); the server sends " +
 		"the angle, the client applies it.",
-	"NestRadians": "round 708: Nest_Hatch's conversion of wInitialDir; the server sends the nest's u16 unchanged " +
-		"(the chain's round trip is the identity, TestWireAngleRoundTrip), so only the test runs it.",
-	"WireAngleOf": "round 708: FUN_00488050's radians-to-u16; as NestRadians -- the round trip is the identity, " +
+	"WireAngleOf": "round 708: FUN_00488050's radians-to-u16; the round trip is the identity, " +
 		"held by TestWireAngleRoundTrip, so the server sends wInitialDir as it is.",
 	"NPCsInWindow": "round 708: how many NPC placements a window holds, for tests of the single-frame filing.",
 	"DeathPenaltyFactorFor": "the per-cause EXP death penalty. Triaged out of the baseline in " +

@@ -106,6 +106,15 @@ func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.
 	npcs, rep := npcspawn.Place(npcRows(placements, monsters, table), db, info, interactions)
 	npcs = appendTestItemsNPC(logger, npcs, table, testItems)
 	filed := session.InstallNPCs(npcs, logger)
+	// Round 1103: the event NPCs, in while their season is on.
+	byCode := make(map[string]int64, len(table))
+	for id, r := range table {
+		byCode[r.Code] = id
+	}
+	logger.Info("event NPCs ready", "npcs", session.InstallEventNPCs(npcs, func(code string) (int64, bool) {
+		id, ok := byCode[code]
+		return id, ok
+	}, logger))
 	byArea := map[string][2]int{}
 	for _, n := range npcs {
 		area := fmt.Sprintf("region %d", n.Region)

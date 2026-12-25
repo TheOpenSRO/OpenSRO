@@ -86,11 +86,11 @@ func _init(builder = null) -> void:
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		cap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		if _font != null:
 			cap.add_theme_font_override("font", _font)
 		cap.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
 		b.add_child(cap)
+		UiBuilder.pin_label(cap, Rect2(0, 0, BUTTON_W, BUTTON_H))
 		b.pressed.connect(press_index.bind(i))
 		# Round 860: the page numbers are CIFButtons made in code (FUN_00648a80,
 		# c:0x648b85, ids 0x32 + i).
@@ -121,7 +121,6 @@ func _bracket(text: String, node_name: String) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.size = Vector2(BRACKET_W, BUTTON_H)
 	if _font != null:
 		l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
@@ -187,8 +186,9 @@ func _layout() -> void:
 			cap.add_theme_font_override("font", _font)
 	_open.visible = n > 0
 	_close.visible = n > 0
-	_open.position = Vector2(x0 - BRACKET_W, y)
-	_close.position = Vector2(x0 + BUTTON_W * n, y)
+	# Round 1105: pinned, or they stand 4 px below the numbers.
+	UiBuilder.pin_label(_open, Rect2(x0 - BRACKET_W, y, BRACKET_W, BUTTON_H))
+	UiBuilder.pin_label(_close, Rect2(x0 + BUTTON_W * n, y, BRACKET_W, BUTTON_H))
 	_prev.visible = group_start > 0
 	_next.visible = group_start + GROUP < count
 	_prev.position = Vector2(x0 - BRACKET_W - PREV_GAP - _prev.size.x, y + (BUTTON_H - _prev.size.y) / 2.0)

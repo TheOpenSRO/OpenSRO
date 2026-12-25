@@ -86,6 +86,16 @@ func _world_source() -> void:
 	_check(body.contains("EquipFx.ghosts_hidden = players_hidden"), "and the ghosts' weapon effects")
 	_check(body.contains("_show_departing(hiding)"), "and the departing bodies")
 	_check(body.contains("_show_bodies(_other_bodies") and body.contains("_show_bodies(_monster_bodies"), "and the near players and the monsters, as before")
+	# Round 1104: pets and mounts too, all but the player's own mount.
+	_check(body.contains("_cos_apply_hidden(uid)") and body.find("_objects_hidden = hiding") < body.find("_cos_apply_hidden(uid)"),
+		"and the pets, by the state just set")
+	_check(not body.contains("_show_bodies(_cos_bodies"), "which keeps a pet hidden by its option hidden")
+	at = src.find("func _cos_apply_hidden(")
+	var pet_rule := src.substr(at, src.find("\nfunc ", at + 10) - at)
+	_check(pet_rule.contains("KeyMap.hides_under_v(\"pet\")") and pet_rule.contains("_riders.get(_own_id(), -1)) != uid"),
+		"but the mount the player rides")
+	at = src.find("func _cos_build_body(")
+	_check(src.substr(at, src.find("\nfunc ", at + 10) - at).contains("_cos_apply_hidden(rec.uid)"), "a pet made while V is held starts hidden")
 	var fade := src.find("func _fade_out_body(")
 	_check(fade >= 0 and src.substr(fade, 1200).contains("_departing_bodies[body.get_instance_id()] = body"),
 		"a departing player or monster is tracked")

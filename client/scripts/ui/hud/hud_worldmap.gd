@@ -1253,11 +1253,11 @@ func _name_plate(text: String) -> Control:
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = plate.size
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if font != null:
 		label.add_theme_font_override("font", font)
 		label.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
+	UiBuilder.pin_label(label, Rect2(Vector2.ZERO, plate.size))
 	plate.add_child(label)
 	return plate
 

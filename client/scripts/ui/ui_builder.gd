@@ -803,6 +803,15 @@ static func _lay_caption(owner: Control, label: Label) -> void:
 	place_label(label, Rect2(Vector2.ZERO, r.size))
 	_relay(label)
 
+## Lays a label made in code on `rect` and keeps it there (round 1105). A
+## label sized before it is in the tree takes the default font's height (23)
+## and keeps it, so its centred text stands low: laid again when its font is.
+static func pin_label(label: Label, rect: Rect2) -> void:
+	label.set_meta(AUTHORED_RECT_META, rect)
+	label.set_meta(STATIC_TEXT_META, true)
+	place_label(label, rect)
+	_relay(label)
+
 static func _relay(label: Label) -> void:
 	if not label.has_meta(RELAY_META):
 		label.set_meta(RELAY_META, true)

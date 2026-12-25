@@ -499,8 +499,6 @@ func _make_spin(host: Control) -> void:
 			b.pressed.connect(func() -> void: set_spin(_spin_value + step))
 	_spin_label = Label.new()
 	_spin_label.name = "Value"
-	_spin_label.position = Vector2(6, 3)
-	_spin_label.size = Vector2(w - SPIN_ARROW_W - 6, h - 6)
 	_spin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_spin_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_spin_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -508,6 +506,7 @@ func _make_spin(host: Control) -> void:
 	if font != null:
 		_spin_label.add_theme_font_override("font", font)
 	_spin_label.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
+	UiBuilder.pin_label(_spin_label, Rect2(6, 3, w - SPIN_ARROW_W - 6, h - 6))
 	UiBuilder.crisp_text(_spin_label)
 	host.add_child(_spin_label)
 	host.mouse_filter = Control.MOUSE_FILTER_PASS

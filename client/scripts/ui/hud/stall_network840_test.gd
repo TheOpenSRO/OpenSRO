@@ -141,6 +141,11 @@ func _run() -> void:
 		"the rows: Number, Level, Quantity, Price (got %s %s %s %s)" % [w.text_at([120, 122]), w.text_at([120, 123]), w.text_at([120, 126]), w.text_at([120, 127])])
 	_check(w.pager.visible and w.pager.button_text(0) == "1" and w.pager.button_text(2) == "3" and w.pager.button_text(3) == ""
 		and w.pager.current == 0, "the page manager: 1 2 3, page 1 current")
+	# Round 1105: the brackets stood 4 px below the numbers (sized before their font).
+	var number := (w.pager.page_button(0).get_node("ButtonLabel") as Label).get_global_rect()
+	for side in ["Open", "Close"]:
+		var br := (w.pager.get_node(side) as Label).get_global_rect()
+		_check(br.position.y == number.position.y and br.size.y == number.size.y, "the bracket %s is on the numbers' line (%s, %s)" % [side, br, number])
 	# A page never asked for: mode 3.
 	net.sent.clear()
 	w.pager.press_index(1)

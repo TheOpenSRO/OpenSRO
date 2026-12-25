@@ -78,6 +78,7 @@ func RunEnvironment(ctx context.Context, hub *world.Hub, engine *climate.Engine,
 				}
 			}
 			mask := cfg.SeasonalDecorations.Mask(now)
+			syncEventNPCs(mask, func() []world.Entity { return openHub(hub).AllEntities() })
 			next := make(map[*gateway.Session]environment, len(sent))
 			for _, ent := range allEntitiesAnywhere(hub) {
 				if ent.Held || ent.Session == nil {

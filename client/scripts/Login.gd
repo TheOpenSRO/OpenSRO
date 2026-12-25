@@ -590,10 +590,9 @@ func _login_label(id: int, fallback: String) -> void:
 		return
 	var label := Label.new()
 	label.text = _text_for(d.text, fallback)
-	label.position = Vector2(d.rect.position)
-	label.size = Vector2(d.rect.size)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", _font_size(d.font_index))
+	UiBuilder.pin_label(label, Rect2(d.rect))
 	label.add_theme_color_override("font_color", d.font_color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_login_window.add_child(label)

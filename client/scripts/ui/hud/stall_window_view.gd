@@ -52,10 +52,10 @@ static func _add_tab(window: HudWindow, builder: UiBuilder) -> void:
 	l.text = builder.resolve_text("UIIT_STT_SELL_GOODS") if builder != null else "Items to sell"
 	if l.text == "" or l.text == "UIIT_STT_SELL_GOODS":
 		l.text = "Items to sell"
-	l.size = Vector2(72, 24)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_font(l, builder, "font")
+	UiBuilder.pin_label(l, Rect2(0, 0, 72, 24))
 	tab.add_child(l)
 	parent.add_child(tab)
 
