@@ -8170,6 +8170,13 @@ func _on_inventory_cell_input(event: InputEvent, icon: TextureRect) -> void:
 			and (held_icon == null or not held_icon.is_holding()):
 		_ctrl_sell(slot, qty)
 		return
+	# Round 1085: Ctrl+click with the warehouse open deposits the whole stack
+	# with no box (the Ctrl branch of 0x680fa0, as the store's quick-sell):
+	# _do_deposit sends 0x7034 type 2, which carries no count.
+	if _is_ctrl_click_on(event, icon) and _window_shown("storage") \
+			and (held_icon == null or not held_icon.is_holding()):
+		_do_deposit(slot, qty)
+		return
 	# Round 728: Shift+click splits a stack (_open_split).
 	if _is_shift_click_on(event, icon) and (held_icon == null or not held_icon.is_holding()):
 		_open_split(slot, item_id, qty)

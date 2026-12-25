@@ -3170,8 +3170,9 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   "Match original", so ours does too. The client still sends the clicked slot, as retail's does.
 - [x] **The stack split.** Round 728 built the split box (CIFMessageBox mode 5, `MsgBoxDivideCount`);
   its OK sends 0x7034 type 0 with the count (the move op now carries a quantity).
-- [x] **Ctrl+click quick-sell** (`0x680fa0`'s Ctrl branch, round 726): sells the stack with no box
-  while the store is open. **Quick-store** (the Ctrl branch inside a warehouse) is still not built.
+- [x] **Ctrl+click quick-sell / quick-store** (`0x680fa0`'s Ctrl branch): quick-sell was built in
+  round 726, quick-store in round 1085 -- Ctrl+click with the warehouse open deposits the whole
+  stack with no box (`_on_inventory_cell_input`, `store_message_box_test`).
 - [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
   (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours
