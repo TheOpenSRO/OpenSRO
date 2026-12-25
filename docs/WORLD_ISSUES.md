@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1121 — An instant death closes trades and stalls (pull request #41 from Zeidev)
+
+- With -player-dead-state off, a death that respawns the character at once also closes their exchange (0x182b), closes or leaves their stall (0x3c0e) and empties their potion queue, as a death with the flag on does (READ s:0x529ce0, s:0x529ca4, s:0x4e67b0). Before, a trade or a stall stayed open and queued potion steps landed on the respawned character.
+- A server with -player-dead-state on did this already.
+- A server change: it needs a server update.
+
 ## Round 1119 — Other players' weapons are hidden in a devil's spirit (pull request #40 from Zeidev)
 
 - Another player's weapon and shield are hidden while they stand or move in a devil's spirit, from the moment they appear, and shown again for a clip of any other group (READ c:0xa5bcd0, as for the own character since round 1083). Until now a player who came into view in the spirit, sat down or changed equipment could keep the wrong state until their next step.
