@@ -566,6 +566,17 @@ func disclosedSkillDamageBonus(ref *refdata.Skill) int {
 	return lvl * DisclosedSkillDamagePerLevel
 }
 
+// skillTownRefusal is the skill gate's row 13 key (0x3018; 0x3009 shares the
+// wording here because the client's 0x3009 string is not identified).
+const skillTownRefusal = "UIIT_MSG_SKILL_USE_FAIL_ITS_NOT_A_BATTLE_FIELD"
+
+// offensiveSkillFromTown is row 13's town test: the skill row is offensive
+// and its caster stands in a town (safe region). With no town table nothing
+// is refused, as pvpFighter's InTown.
+func offensiveSkillFromTown(row *refdata.Skill, caster world.Entity) bool {
+	return row != nil && row.Offensive && safeRegions.Load() != nil && inTownAt(caster)
+}
+
 // UseSkillHandler returns a gateway.Handler implementing OpUseSkill:
 // checks the character knows the skill and it's off cooldown, then
 // delegates to performAttack with the skill's damage bonus. Responds with
@@ -906,6 +917,12 @@ func useSkillHandler(
 		// Check both the individual and shared timers before spending resources.
 		if skillWait(characterID, castRow, cooldown, lastUsed, everUsed, now) > 0 {
 			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: "skill on cooldown"}).Encode()})
+		}
+		// READ (skill gate row 13, s:0x58e186): an offensive row cast from a
+		// town is refused 0x3018 (0x3009 for a quest row; the client string
+		// of 0x3009 is not identified, so it shares this one, OURS).
+		if offensiveSkillFromTown(castRow, blockCaster) {
+			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: skillTownRefusal}).Encode()})
 		}
 
 		// AMMUNITION (round 838, ammo.go): a row carrying `cnsm` -- 386 real

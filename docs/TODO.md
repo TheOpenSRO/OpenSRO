@@ -2428,12 +2428,10 @@ interest, the paged list and the sleep"; WORLD_ISSUES.md, round 656). Left:
 Round 674 (`docs/protocol/monster_ai.md`, "Towns"; WORLD_ISSUES.md, round 674). Needs `-regions-csv`
 on opensro-01 (`deploy/README.md`, "Towns"). Left:
 
-- [ ] **The player's side of the town byte** (READ, not built): a player-vs-player attack where
-      either side stands in a town is refused `0x3018` ITS_NOT_A_BATTLE_FIELD (CGObjPC slot 394,
-      0x5293a0); an offensive skill cast FROM a town is refused `0x3018` (`0x3009` for a quest skill;
-      the skill gate's row 13, 0x58e186, `FUN_00589d20` the "offensive" test); a thief with a cart
-      cannot cross into a town (`0x0c01`, CGObjPC slot 220, 0x4eb220). OpenSRO lets a player in
-      town attack a monster outside.
+- [x] **The player's side of the town byte**: PvP attacks are refused `0x3018` by
+      `jobs.AttackCodeWith` when either side is in a town, the thief cart's `0x0c01` town veto is in
+      `thiefEntersTown`, and an offensive skill cast from a town is refused `0x3018` (`0x3009` for a
+      quest row) by `offensiveSkillFromTown` at the skill gate's row 13 position.
 - [ ] **Whether the nest counts a removal as a loss** (INFERRED yes: OpenSRO re-arms the nest as
       for a death). The engine's hook, `AI::CNest::OnHatchedRemoved` 0x560d00, still has no caller
       found.
