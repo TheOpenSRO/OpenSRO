@@ -209,9 +209,9 @@ Find all the effects this applies to and what exact times they trigger."
 - [ ] **FOLLOW's side** (round 796): the point is on the owner's side as retail's, but the sign test
       (a cross product with the pet's own direction) is INFERRED as "the side it is on", and the
       snap to retail's 36 table directions (only 0..18 reachable through its acos) is not modelled.
-- [ ] **A far rider** (round 796): a rider drawn as a far crowd recipe (GPU skinning) may still show
-      its weapon and shield; only the near skeleton's item nodes are hidden. And a COS's +0xc4
-      scale is taken as 1.0 for its plate height (INFERRED).
+- [x] **A far rider** (round 796): a rider drawn as a far crowd recipe (GPU skinning) hides its
+      weapon and shield too since round 1123.
+- [ ] A COS's +0xc4 scale is taken as 1.0 for its plate height (round 796, INFERRED).
 - [x] **Monsters do not target pets** (OURS): round 804 (`mobcos.go`: a tactics row's scan flags
       take the COS, `cosCandidates`, `mobcos` tests).
 - [ ] **The guild soldier** (TypeID4 5, kind 4): the record is written; no summon path.

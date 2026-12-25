@@ -495,6 +495,23 @@ func _test_world(world: Node, app: CharacterAppearance) -> void:
 	_advance(world, crowd, 1.6)
 	_depart(world)
 	_check(not is_instance_valid(n605) or not crowd.is_ghost(n605), "... and leaves the instances when its fade-out ends")
+	# A far body whose held items are hidden (a rider, an emote, a devil's
+	# spirit stance): its recipe drops the weapon model, keeps its group.
+	var n606 := _ghost(world, 606, Vector3(0, 0, -100), kit)
+	var b606: CrowdGpu.Body = crowd.body_of(n606)
+	_check(b606 != null and b606.parts.size() == 3, "a far body with its weapon has three parts")
+	var wg606 := b606.recipe.weapon_group if b606 != null else ""
+	world.call("_held_set", 606, HeldItems.REASON_RIDE, true)
+	world.call("_ghost_other", 606)
+	var b606b: CrowdGpu.Body = crowd.body_of(n606)
+	_check(crowd.is_ghost(n606) and b606b != null and b606b != b606 and b606b.parts.size() == 2
+		and b606b.recipe.weapon_group == wg606,
+		"a held reason drops the far weapon, keeping the weapon group (%s)" % (str(b606b.parts.size()) if b606b != null else "no body"))
+	world.call("_held_set", 606, HeldItems.REASON_RIDE, false)
+	world.call("_ghost_other", 606)
+	var b606c: CrowdGpu.Body = crowd.body_of(n606)
+	_check(b606c != null and b606c != b606b and b606c.parts.size() == 3, "when the reason ends the far weapon returns")
+	world.call("_on_entity_left", 606)
 	_test_merge757(world, crowd, kit)
 	_test_hold(world, crowd, kit)
 	# Round 764: the holder path (EquipFxBatch off), then the batches.

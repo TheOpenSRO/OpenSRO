@@ -27899,6 +27899,23 @@ func _ghost_other(character_id: int) -> void:
 		if _crowd_gpu == null or n == null or not _crowd_gpu.is_ghost(n):
 			_page_unwait(character_id)
 
+## Whether the loop a ghost in a devil's spirit plays hides its weapon: by the
+## group the clip was found in (_held_for_clip's rule). Seated, that is the
+## ordinary one.
+func _ghost_spirit_hides(character_id: int, look: CharacterLook, body: String) -> bool:
+	var action := BsrReader.AnimationEntry.TYPE_STAND
+	if _other_seated.has(character_id):
+		action = BsrReader.AnimationEntry.TYPE_SITTING
+	elif bool(_ghost_moving.get(character_id, false)):
+		action = BsrReader.AnimationEntry.TYPE_RUN
+	var group := _look_group(look, body)
+	var clip := _body_animation_for(body, action, group)
+	if clip != null and clip.has_meta(BsrReader.CLIP_META):
+		var tag = clip.get_meta(BsrReader.CLIP_META)
+		if tag is Array and (tag as Array).size() >= 2:
+			group = String(tag[1])
+	return HeldItems.group_hides_held(group)
+
 func _ghost_other_now(character_id: int) -> void:
 	var held = _other_bodies.get(character_id)
 	var args = _other_build_args.get(character_id)
@@ -27933,7 +27950,9 @@ func _ghost_other_now(character_id: int) -> void:
 			_page_unwait(character_id)
 		return
 	var qt := Time.get_ticks_usec() if FrameSplit.on else 0
-	var recipe := _appearance.far_recipe_look(look, ref, _item_drawable)
+	var hide_held := _riders.has(character_id) or _held.has(character_id) \
+		or (look.spirit_skill != "" and _ghost_spirit_hides(character_id, look, body))
+	var recipe := _appearance.far_recipe_look(look, ref, _item_drawable, hide_held)
 	if FrameSplit.on:
 		FrameSplit.add("g_recipe", Time.get_ticks_usec() - qt)
 		qt = Time.get_ticks_usec()
@@ -45047,6 +45066,7 @@ func _held_set(uid: int, reason: StringName, on: bool) -> void:
 		"hidden" if not reasons.is_empty() else "shown", n, str(reasons.keys())])
 	if reasons.is_empty():
 		_held.erase(uid)
+	_reghost_later(uid)
 
 ## Draws `uid`'s held items as its reasons say, on the skeleton it has now.
 func _held_apply(uid: int, e: Dictionary) -> int:

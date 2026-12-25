@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1123 — Far players' weapons are hidden when they should be (pull request #42 from Zeidev)
+
+- A player drawn far away no longer shows weapon and shield while they ride, play an emote or are in a devil's spirit, as one near does not (the held items' rule of rounds 796, 850, 1083 and 1119). A reason that begins or ends draws them again.
+- Seated in the spirit, whose sitting clip is of the ordinary group, they show the weapon far away as they do near (READ c:0xa5bcd0: the clip's own group decides).
+- The client only.
+
 ## Round 1122 — A server stop saves the PK books before the store closes
 
 - A player still in the world at a stop kept the book of its last save: up to some seconds of the penalty or of its keeper, whose countdowns run on between saves. A leave under way then found the store closed ("saving the PK record failed ... database is closed").
