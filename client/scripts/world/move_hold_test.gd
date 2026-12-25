@@ -54,6 +54,7 @@ func _initialize() -> void:
 		net.set("own_character_id", 777)
 		_test_hold(world)
 		_test_arrow(world)
+		_test_arrow_cancel_rate(world)
 		_test_swing(world)
 		_test_replaced(world)
 		_test_refused_cancel(world)
@@ -97,6 +98,25 @@ func _test_hold(world: Node) -> void:
 	_check(bool(world.get("_has_move_target")) and bool(world.get("_move_heading_run")), "and becomes the run")
 	world.set("_has_move_target", false)
 	world.set("_move_heading_run", false)
+
+## The arrow keys send the action cancel at most once in 2,000 ms (c:0x78f809).
+func _test_arrow_cancel_rate(world: Node) -> void:
+	_act(world, true)
+	world.set("_arrow_cancel_at_ms", -1)
+	world.call("_arrow_cancel_action")
+	var first := int(world.get("_arrow_cancel_at_ms"))
+	_check(first > 0, "the first arrow press sends the cancel")
+	var within := Time.get_ticks_msec() - 1000
+	world.set("_arrow_cancel_at_ms", within)
+	world.call("_arrow_cancel_action")
+	_check(int(world.get("_arrow_cancel_at_ms")) == within, "a second press within 2 s sends nothing")
+	var stale := Time.get_ticks_msec() - 3000
+	world.set("_arrow_cancel_at_ms", stale)
+	world.call("_arrow_cancel_action")
+	_check(int(world.get("_arrow_cancel_at_ms")) > stale, "after 2 s the next press sends again")
+	world.call("_arrow_reset")
+	_check(int(world.get("_arrow_cancel_at_ms")) == -1, "a world entry clears the cancel timer")
+	_act(world, false)
 
 ## Up held through an attack runs when it is over; let go, it does not.
 func _test_arrow(world: Node) -> void:

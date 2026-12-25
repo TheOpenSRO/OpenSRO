@@ -25,6 +25,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Every monster a skill hits shows its lost health ([#36](https://github.com/TheOpenSRO/OpenSRO/pull/36))
   - /goto finds a living unique ([#35](https://github.com/TheOpenSRO/OpenSRO/pull/35))
   - Monsters stop at closed fortress gates ([#37](https://github.com/TheOpenSRO/OpenSRO/pull/37))
+  - The arrow keys cancel an action at most once in 2 seconds ([#38](https://github.com/TheOpenSRO/OpenSRO/pull/38))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

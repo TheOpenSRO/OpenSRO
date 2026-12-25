@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1117 — The arrow keys cancel an action at most once in 2 seconds (pull request #38 from Zeidev)
+
+- An arrow key's cancel of the action in progress goes out at most once in 2,000 ms, counted from the last one sent (READ c:0x78f7c0: the guard at 0x78f809, the time taken at 0x78f8b3 after the send only). Pressing the keys quickly no longer sends one per press.
+- OURS: the count is cleared on entering a world.
+- The client only.
+
 ## Round 1116 — Monsters stop at closed fortress gates (pull request #37 from Zeidev)
 
 - Monsters stop at a shut fortress gate, a standing barricade and the other fortress structures, and at an instance's closed doors, as players do (READ s:0x4aac00: monsters have the same check as players and COS). Until now they walked through.

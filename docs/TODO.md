@@ -177,8 +177,8 @@ Find all the effects this applies to and what exact times they trigger."
       relation list, and the walker's refusal under a `stns` stun.
 - [ ] **A running auto-attack and a new trace**: retail queues the trace behind the attack's execute
       or keep-up phase (depth 2) and the keep-up ends itself; OpenSRO ends the attack at once.
-- [ ] **The arrow keys' cancel** (`0x78f7c0`): built (`World3D._arrow_cancel_action`), except that the
-      original sends it at most once in 2,000 ms (READ c:0x78f809).
+- [x] **The arrow keys' cancel** (`0x78f7c0`): built (`World3D._arrow_cancel_action`) with the
+      original's 2,000 ms guard (READ c:0x78f809).
 - [ ] OPEN: Esc and the target menu; the fresh-install value of option +0x1a; whether the menu's
       frame draws its UIIT_CTL_AUTOTRACE_TT caption; whether `0x78ee20`'s pick can return the own body.
 

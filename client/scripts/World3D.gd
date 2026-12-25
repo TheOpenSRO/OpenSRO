@@ -33626,13 +33626,14 @@ func _step_held_walk(locked: bool) -> void:
 ## The click's cancel for an attack (the trace's is _cancel_action_for_click).
 ## A second action behind the running one makes the client busy: nothing goes
 ## out and both play (READ 0x77c9b0; MEASURED).
-func _cancel_attack_for_click() -> void:
+func _cancel_attack_for_click() -> bool:
 	var active := _deco_on(player)
 	if (active.is_empty() and not _own_swing_plays()) or _player_dead:
-		return
+		return false
 	if _pending_skill_id != 0 and _pending_skill_id != int(active.get("skill", 0)):
-		return
+		return false
 	NetClient.action_cancel()
+	return true
 
 ## Round 863: the destination the ground click's filter measures a click
 ## against (RemoteFacing.click_rule): the mover's, which is the server's echo
@@ -33796,6 +33797,7 @@ const TURN_SEND_COARSE := 0.78539818525314331
 const TURN_SEND_FINE := 0.0174532924
 const ARROW_RESEND_MS := 500.0
 const MOVE_SEND_BLOCK_MS := 500.0
+const ARROW_CANCEL_INTERVAL_MS := 2000
 const TURN_LEFT := 0x10
 const TURN_RIGHT := 0x20
 ## The turn keys held (+0x88's 0x10 / 0x30).
@@ -33807,6 +33809,8 @@ var _turn_sent := NAN
 ## Timer 7's ms left (-1 off) and the send block's (+0x48).
 var _arrow_resend_ms := -1.0
 var _move_send_block_ms := 0.0
+## When the arrow keys last sent the action cancel (c:0x78f809's 2,000 ms guard).
+var _arrow_cancel_at_ms := -1
 
 ## Ghost Walk uses the navigation record's +0x48 timer. The ground sender
 ## starts it after requesting the cast (0x81c561..0x81c572, FUN_009eb130).
@@ -33837,6 +33841,7 @@ func _arrow_reset() -> void:
 	_turn_sent = NAN
 	_arrow_resend_ms = -1.0
 	_move_send_block_ms = 0.0
+	_arrow_cancel_at_ms = -1
 	_ghost_walk_until_ms = 0
 	_ghost_walk_click = Vector3.INF
 	_arrow_wait = ""
@@ -34049,7 +34054,10 @@ func _arrow_cancel_action() -> bool:
 	_drop_pending_attack()
 	if _own_action_holds_walk():
 		if _held_walk.is_empty() and _action_kept_ms == 0:
-			_cancel_attack_for_click()
+			var now := Time.get_ticks_msec()
+			if _arrow_cancel_at_ms < 0 or now - _arrow_cancel_at_ms >= ARROW_CANCEL_INTERVAL_MS:
+				if _cancel_attack_for_click():
+					_arrow_cancel_at_ms = now
 		return true
 	_end_own_cast_for_move("an arrow key")
 	return false
