@@ -95,8 +95,11 @@ func _test_minimap() -> void:
 	var mm := HudMinimap.new()
 	root.add_child(mm)
 	await process_frame
-	var signs := mm.get_node_or_null("MapClip/Signs")
+	var signs := mm.get_node_or_null("MapMarks/Signs")
 	_check(signs is MinimapSigns, "the minimap's Signs node is a MinimapSigns")
+	_check(mm.get_node_or_null("MapClip/Signs") == null, "the signs are not in the clipped map")
+	_check(signs != null and signs.get_parent() != null and signs.get_index() == 0,
+		"the signs are drawn first in MapMarks, over the frame")
 	var p := Vector3(1002, -52, 917)
 	mm.update_signs(p, [p + Vector3(50, 0, 0)], [p + Vector3(0, 0, 50)], [])
 	_check(signs != null and signs.get_child_count() == 0, "no TextureRect per sign")

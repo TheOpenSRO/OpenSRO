@@ -115,7 +115,7 @@ Section = Create,"0,0,150,180","0"
 	# With no archive there is no sign artwork: the update must count the
 	# entities and draw none, not fail.
 	minimap.update_signs(p, [p + Vector3(50, 0, 0)], [p + Vector3(0, 0, 50)], [])
-	var signs := minimap.get_node_or_null("MapClip/Signs")
+	var signs := minimap.get_node_or_null("MapMarks/Signs")
 	_check(signs != null and signs.get_child_count() == 0,
 		"no artwork, no sign nodes (got %d)" % (signs.get_child_count() if signs != null else -1))
 

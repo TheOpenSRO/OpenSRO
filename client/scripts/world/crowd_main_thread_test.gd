@@ -173,7 +173,7 @@ func _test_minimap(world: Node) -> void:
 	var mm := HudMinimap.new()
 	root.add_child(mm)
 	var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
-	(mm.get_node("MapClip/Signs") as MinimapSigns).set_texture("other", ImageTexture.create_from_image(img))
+	(mm.get_node("MapMarks/Signs") as MinimapSigns).set_texture("other", ImageTexture.create_from_image(img))
 	world.set("_hud_minimap", mm)
 	var bodies: Dictionary = world.get("_other_bodies")
 	for i in range(int(world.get("MINIMAP_RESCAN_FRAMES")) + 1):
@@ -183,7 +183,7 @@ func _test_minimap(world: Node) -> void:
 	b.position += Vector3(77, 0, 0)
 	world.call("_other_moved", b)
 	world.call("_minimap_others_sync")
-	var signs := mm.get_node("MapClip/Signs") as MinimapSigns
+	var signs := mm.get_node("MapMarks/Signs") as MinimapSigns
 	var k: MinimapSigns.Kind = signs._kinds["other"]
 	var slot: int = k.slot_of[303]
 	_check(is_equal_approx(k.buf[slot * MinimapSigns.FLOATS + 8], b.global_position.x), "a reported move is written at the next refresh")
