@@ -32,8 +32,8 @@ Client **v0.1.812**, updated 2026-12-25.
 
 ## Biggest gaps
 
-- Fortress War is playable and was tried with guilds of bots, but not yet with full guilds of players. Guilds fight for a fortress, are rewarded for holding it, repair and upgrade it, have items made there and use them, post guards in peace, open and shut its gates, give members positions for the war, buy blessings, open a cave of monsters and return to it from the action window.
-- Forgotten World supports instances. The Job Temple, Pharaoh's Tomb and the Jupiter Temple are open.
+- Fortress War has been tested with bot guilds. A full battle between player guilds still needs testing.
+- Some instanced dungeons are still closed.
 
 ## Notes
 
@@ -60,7 +60,7 @@ Create a character and pick a server.
 | Name checks | ✅ Supported | Character and guild names follow the server’s naming rules. |
 | Retail login, both ways | ✅ Supported | OpenSRO and the original game can each reach character selection on the other’s servers. |
 | Account bans | ✅ Supported | See the reason and expiry for temporary or permanent bans. |
-| Account PIN (Character Lock) | ✅ Supported | Protect character selection with a four-digit PIN, a shuffled keypad and locks after five wrong entries that grow from 30 minutes to 24 hours. |
+| Account PIN (Character Lock) | ✅ Supported | Set a four-digit PIN. Five wrong guesses lock character selection for 30 minutes to 24 hours. |
 | PC limit and device bans | ✅ Supported | Set account limits per PC or block a device. Device IDs are optional and can be spoofed. |
 
 ## World & movement
@@ -71,15 +71,15 @@ Explore the world on foot, by mount or through teleport gates.
 |---|---|---|
 | Terrain, objects and region streaming | ✅ Supported | Travel between regions without loading screens. |
 | Click-to-walk | ✅ Supported | Click the ground to walk to that spot. |
-| Other players' movement | ✅ Supported | Watch players and pets cross bridges or walk beneath them. The server checks routes and heights on mapped outdoor paths. |
+| Other players' movement | ✅ Supported | See players and pets cross bridges or pass underneath. |
 | Sky-click run | ✅ Supported | Click the sky to keep running in that direction. |
 | Keyboard (arrow keys) movement | ✅ Supported | Use the arrow keys to run and turn. |
 | Trace (follow a player) | ✅ Supported | Follow another player from the right-click menu, Actions or a hotbar. |
 | Walk/run toggle and sitting | ✅ Supported | Switch between running, walking and sitting. |
 | Movement animation | ✅ Supported | Walk and run animations ease into each other. |
 | Collision | 🟡 Partial | Walls and buildings block movement, but some routes still have collision issues. |
-| Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | All six Qin-Shi floors and Donwhang Cave have dungeon minimaps. Qin-Shi rooms use baked lighting and animated pools. Click the Snake Gate on B4 to enter B5. |
-| Qin-Shi Tomb event: Medusa | ✅ Supported | Twice a day (10:59 and 13:59 server time) the Snake Gate opens for ten minutes onto the event. Defeat the four guardians and the Flame Master on B5, clear an area of B6, then fight Medusa. |
+| Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | Use minimaps in both dungeons. Take the Snake Gate on B4 to reach B5. |
+| Qin-Shi Tomb event: Medusa | ✅ Supported | The Snake Gate opens for ten minutes at 10:59 and 13:59 server time. Fight through B5 and B6 to reach Medusa. |
 | Instanced dungeons | 🟡 Partial | Forgotten World has private instances. Several other dungeons remain closed. |
 | Town teleport gates | ✅ Supported | Choose a destination at the gate and pay the fare. |
 | Teleport NPCs (ferries, tunnels) | ✅ Supported | Talk to an NPC to take a ferry, boat or tunnel. |
@@ -88,7 +88,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Arrival guard | ✅ Supported | Stay hidden while loading and protected for six seconds after arrival. |
 | Saved position on logout | ✅ Supported | Servers can save your logout position. Recall and death points are always saved. |
 | Minimap | ✅ Supported | Find NPCs, monsters, party members, quests, uniques, pets and mounts. |
-| World map | 🟡 Partial | Explore cities and dungeon floors, and look up towns, fields, dungeons and monsters in the guide at its left edge. Marker tips are missing. |
+| World map | 🟡 Partial | Look up towns, dungeons and monsters. Marker tips are missing. |
 | Time of day | ✅ Supported | Watch daylight fade, lanterns light up and the sky change through the night. |
 | Weather (rain, snow) | ✅ Supported | Rain and snow come and go by region when the server enables weather. |
 | Fog and water | ✅ Supported | See fog and animated water. Reflections are optional. |
@@ -106,7 +106,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
-| Quests | 🟡 Partial | Complete 671 of 696 quests, including party, timed and job quests, captures, places to visit, scenes, companions and fights in a quest's own world. |
+| Quests | 🟡 Partial | Play 671 of 696 quests, including party, timed and job quests. |
 | Guild manager NPC | 🟡 Partial | Manage members, storage and guild upgrades. War rewards are missing. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
 | Test Items NPC: level-101 Nova | ✅ Supported | Equip Seal of Nova gear at level 101. |
@@ -118,7 +118,7 @@ Hunt field monsters, party mobs and uniques.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Field spawns from nests | ✅ Supported | Field monsters and uniques spawn from roughly 10,000 nests. The server checks for walls and places monsters on the walkable floor when navigation data is available. |
+| Field spawns from nests | ✅ Supported | Monsters and uniques appear at about 10,000 spawn points. |
 | Respawn timing | ✅ Supported | Each nest's own retail respawn window |
 | Monster models and animations | ✅ Supported | Monsters idle, walk, attack and die with their original animations. |
 | Wander, chase and leash | ✅ Supported | Monsters roam, chase you and return home if pulled too far. |
@@ -126,14 +126,14 @@ Hunt field monsters, party mobs and uniques.
 | Linked aggro | ✅ Supported | Nearby monsters can join the fight when a party member attacks. |
 | Threat / hate retarget | ✅ Supported | Monsters can switch to the player dealing the most damage. |
 | Monster skills | ✅ Supported | Dodge monster attacks that hit players in circles, lines and chains. |
-| Field uniques | ✅ Supported | Hunt STR and INT versions of seven field bosses. Your higher base stat determines which you can attack. Equal stats qualify for both. |
+| Field uniques | ✅ Supported | Hunt the STR or INT version of seven bosses based on your higher base stat. Equal stats unlock both. |
 | Unique rotation | ✅ Supported | Uniques return at different spawn points within their usual time windows. |
 | Unique notices | ✅ Supported | See when a unique appears and who defeats it. |
 | Unique minimap sign | ✅ Supported | Uniques show their own sign on the minimap |
 | Champions, giants, elites | ✅ Supported | Tougher monsters have more HP. Check their rank in the target window. |
 | Party monsters | ✅ Supported | Party monsters have ten times the HP and a party label. |
 | Dungeon monsters | 🟡 Partial | Some dungeons still need more monster spawns. |
-| Item and gold drops | ✅ Supported | Monsters drop gold, gear, potions, elixirs and stones by their level. Ordinary drops are reserved for 30 seconds and expire after three minutes, including in instances. |
+| Item and gold drops | ✅ Supported | Loot depends on monster level. Ordinary drops stay reserved for 30 seconds and vanish after three minutes. |
 | EXP and SP rewards | ✅ Supported | Retail damage-share formulas with level-difference scaling |
 
 ## Combat
@@ -142,10 +142,10 @@ Fight monsters, challenge other players and unleash Berserk.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Auto-attack | ✅ Supported | Click once to keep attacking. You and nearby players see timed attacks on monsters start as the weapon winds up. Weapon mastery boosts normal attacks on Chinese weapons, staffs and rods. |
-| Skill attacks | ✅ Supported | Queue one follow-up during an attack skill and change it before it starts. Click the ground mid-attack to walk off as soon as it finishes, without losing any hits. A queued attack on another monster survives a combo kill or knockback out of reach. Area attacks and combos can hit enemy players and monsters together. |
+| Auto-attack | ✅ Supported | Click once to keep attacking. Weapon mastery increases damage on some weapons. |
+| Skill attacks | ✅ Supported | Queue your next attack or click the ground to move when the current skill ends. |
 | Self and party buffs | ✅ Supported | Track party buffs and debuffs beside your portrait. Share Bard music with nearby allies. |
-| Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Plant a delayed bomb or keep dealing damage with a Warlock link. |
+| Status effects | ✅ Supported | Freeze, poison, stun or curse enemies. Warlocks can also plant delayed bombs. |
 | Imbues and passives | ✅ Supported | Add elemental damage to weapon hits. Lightning can jump to a second enemy. |
 | Passive skills | ✅ Supported | Boost range, damage, recovery and defenses as you learn new ranks. |
 | Heals | ✅ Supported | Heal allies, restore mana or recover HP from enemies with Warlock Life Drain. |
@@ -156,10 +156,10 @@ Fight monsters, challenge other players and unleash Berserk.
 | Resurrection skill | ✅ Supported | Accept or decline another player’s resurrection spell. |
 | Resurrection scroll | ✅ Supported | Revive using a scroll from your bag or hotbar. |
 | PK / murder / Cape PvP | ✅ Supported | Pick a cape color from the Action window to join Free PvP. |
-| Berserk | ✅ Supported | Fill five orbs and press Tab for double speed and damage. A title unlocks blue Berserk and damage absorption. |
+| Berserk | ✅ Supported | Fill five orbs and press Tab to double speed and damage. A title unlocks blue Berserk. |
 | Combined Berserk | ✅ Supported | Two players in blue Berserk within 20 m deal 2.3× damage when the party shares EXP and items. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
-| Stealth, detection, transforms, traps | ✅ Supported | Go invisible, detect hidden players, copy an outfit or set traps. The server hides your movement from players who can’t detect you. |
+| Stealth, detection, transforms, traps | ✅ Supported | Go invisible, spot hidden players, copy an outfit or set traps. |
 
 ## Skills & masteries
 
@@ -170,8 +170,8 @@ Build a Chinese or European character with skill points.
 | Skill window | ✅ Supported | Retail layout with weapon/force tabs, mastery tabs and practice box |
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
-| Chinese masteries | ✅ Supported | Learn all seven masteries. Dash with Ghost Walk and click ahead to keep moving after the pause. Summon a Pacheon hawk or use Snow Shield to absorb damage with MP. |
-| European masteries | 🟡 Partial | Force enemies to target your Rogue with Scorn, share damage or chain heals. Rogue mask creation and some pet interactions are still missing. |
+| Chinese masteries | ✅ Supported | Learn all seven masteries. Use Ghost Walk, cast Snow Shield or summon a hawk. |
+| European masteries | 🟡 Partial | Draw enemies in, share damage or chain heals. Rogue masks and some pet skills are missing. |
 | Skill tooltips | ✅ Supported | See damage, effects, costs and equipment requirements for each skill level. |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See shared cooldowns count down together on your hotbars and in the skill window. |
@@ -196,7 +196,7 @@ Equip, enhance and customize your gear.
 | Equipment wear toggle | ✅ Supported | Wear is on by default. Servers can disable combat wear and new reinforcement penalties. |
 | Alchemy window | 🟡 Partial | Use regular elixirs, advanced elixirs and stones. Some tabs are incomplete. |
 | Magic options (blues) | ✅ Supported | Find equipment with blue bonuses and see them in the tooltip. |
-| Sockets | ✅ Supported | Make sockets in 11th degree weapons and chest armor, set stones in them and take them out. Worn stones give passive bonuses or skills to use. |
+| Sockets | ✅ Supported | Add stones to 11th degree weapons and chest armor for bonuses or skills. |
 | Seal of Star/Moon/Sun/Nova items | ✅ Supported | Equip sealed gear and spot it by the spinning star on its icon. |
 | Seal effects | ✅ Supported | Star, Moon, Sun and Nova gear each have a distinct effect. |
 | Plus glows | ✅ Supported | Weapons and shields glow at +3 and +5 through +14, with sparkles at +8. Armor stays unlit. |
@@ -221,7 +221,7 @@ Trade directly, open a stall or shop through the stall network.
 | Exchange (player trade) | ✅ Supported | Trade items and gold directly. Both players confirm before the trade completes. |
 | Player stalls | ✅ Supported | Open a stall with a custom greeting and sell up to 10 items at your own prices. |
 | Stall network | ✅ Supported | Press F in town to compare stall prices, inspect items and buy directly. |
-| Consignment | ✅ Supported | Sell while you are away through the Consignment Merchant in Jangan, Hotan and Constantinople: search, buy, collect the gold, and the ticket for more places |
+| Consignment | ✅ Supported | Sell items while offline through Consignment Merchants in Jangan, Hotan and Constantinople. |
 | Item mall (silk) | ✅ Supported | Press F10 to browse, search, preview and buy items with silk. |
 | Item mall items | ✅ Supported | Shop for avatars, pets, mounts, tickets, skill resets and D17, D18 or D21 gear appearances. |
 | Item chest | ✅ Supported | Claim overflow purchases under the minimap. Take All updates your bag immediately. |
@@ -276,25 +276,25 @@ Travel faster and bring a companion to fight or collect loot.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Ability (pickup) pets | ✅ Supported | Choose what your pet collects. It retries interrupted pickups and keeps collecting in dungeons. A pet stuck behind a wall comes back to you. |
-| Growth and fellow pets | ✅ Supported | Name and feed your companion, fight together and level it up. A pet stuck behind a wall comes back to you. |
+| Ability (pickup) pets | ✅ Supported | Choose which drops your pet collects, even in dungeons. |
+| Growth and fellow pets | ✅ Supported | Name, feed and level up a companion that fights beside you. |
 | Horses and rides | ✅ Supported | Ride horses, tigers, beetles, ostriches and other mounts. |
-| Pet controls | ✅ Supported | Manage pet commands, inventory, feeding, potions and revival. Dismissed pets, mounts and trade transports fade away over 1.5 seconds. |
-| Trade transports | ✅ Supported | Haul one stack of goods. A transport can get stuck on walls and trees, and you cannot walk on without it. The cargo drops if it dies or is dismissed. |
+| Pet controls | ✅ Supported | Give commands, manage inventory, feed or revive pets. Dismissed pets fade away. |
+| Trade transports | ✅ Supported | Haul one stack of goods. Transports can get stuck and drop their cargo if they die or you dismiss them. |
 
 ## Events / special
 
-Explore Forgotten World and check which events are still missing. The Survival Arena is not listed: this version of the game never had it.
+Join team battles, fight for a fortress or explore a dungeon with friends.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Fortress war | 🟡 Partial | The war is fought every day. Tax, hiring staff and the guild notice work, and guilds can sign up. Players enter through the gates in the field; in a war only those with a part in it, and attackers wait five minutes after a capture. The battle works too: gates, guard towers and the fortress heart can be destroyed, rival guilds fight each other, kills earn battle ranks, skill experience and scrolls, and the guild that takes the heart gets the fortress. The holder is rewarded at the war's end. Damaged towers burn and smoke. Damage stays until it is repaired, and the combat assistant's window repairs and upgrades gates and towers. The fortress's blacksmith makes items for the holding guild. Guilds call guards, plant flags, build barricades and a headquarters where their dead come back, and use repair kits and shock bombs. The holder posts guards in peace, its officers open and shut the gates at their pulleys, and the guild's master gives members positions for the war. The manager sells blessing buffs and opens the Cave of Discipline, a dungeon for the holding guild. The fortress clerks in the towns sell siege hammers and axes. Killed defenders come back at the Gate of Resurrection, and the action window takes a member back to the fortress. The battle record and what guilds built are kept across a server restart. The mark over fighters cannot be switched off yet, and a few of the original's details are missing. |
-| Capture the flag | ✅ Supported | Sign up with Event So-Ok from level 20, at 8:00, 20:00 and 22:00 server time. Win the key, open your door and plant the flag on your own pole. |
-| Battle arena | ✅ Supported | Sign up with the Arena Manager from level 20, alone, as a party, a guild or in a job suit. Fight for points or flags and trade the coins in Hotan. |
-| Jupiter temple | 🟡 Partial | Enter at level 110 through the gate in Eastern Europe, three times a day for each version, without a job suit. Choose the Hall of Worship or the Zealots Hideout, alone or in a party. Its quests and one shop are missing. |
-| Job temple | 🟡 Partial | Enter from level 105 with a job suit on. The rooms open twice a day, always to every job. Haroeris and Seth change shape and skills as they lose health. |
-| Pharaoh's tomb (King's Valley) | ✅ Supported | Enter from level 100 in a party of two to eight, without a job suit, twice a day for each difficulty. The party master picks beginner, intermediate or advanced. |
-| Legendary Roc | ✅ Supported | The gate on Roc Mountain opens on Mondays at 15:30 server time for ten minutes, from level 80, with the key from the Roc quests. Break the seal stones, watch Roc arrive, then fight him. |
+| Fortress war | 🟡 Partial | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. |
+| Capture the flag | ✅ Supported | From level 20, sign up with So-Ok at 08:00, 20:00 or 22:00 server time. Win the key and bring the flag home. |
+| Battle arena | ✅ Supported | From level 20, see the Arena Manager to fight for points or flags. Trade your Arena Coins in Hotan. |
+| Jupiter temple | 🟡 Partial | At level 110, enter each wing up to three times a day without a job suit. Quests and one shop are missing. |
+| Job temple | 🟡 Partial | From level 105, enter with a job suit. The rooms open twice daily for all jobs. |
+| Pharaoh's tomb (King's Valley) | ✅ Supported | From level 100, bring a party of 2–8 without job suits. Each difficulty allows two runs a day. |
+| Legendary Roc | ✅ Supported | From level 80, bring the quest key on Mondays at 15:30–15:40 server time. Break the seals to summon Roc. |
 | Holy Water Temple | 🟡 Partial | Walk there from the King's Valley gate and hunt its monsters. Its own quests are unverified. |
 | Alexandria | 🟡 Partial | Explore the town, meet NPCs and shop. Other content is unverified. |
 | Forgotten World | ✅ Supported | Open a Dimension Hole to enter Togui Village, Flame Mountain or the Wrecked Ship. |
@@ -305,7 +305,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 
 | Feature | Status | Notes |
 |---|---|---|
-| High-DPI scaling | ✅ Supported | Choose UI Scale in the Video tab to enlarge menus, chat and the HUD on modern displays. Only sizes that fit your window are shown. |
+| High-DPI scaling | ✅ Supported | Enlarge menus, chat and the HUD with UI Scale in Video settings. |
 | Hotbar | ✅ Supported | Switch between four pages with F1–F4. Use skills, items or gear from a slot. |
 | Drag to hotbar | ✅ Supported | Drag skills, actions and items onto a bar, then swap or clear slots. |
 | Additional quick slot bars | ✅ Supported | Move, rotate, collapse or make extra bars transparent. Use Space or Alt with number keys. |
@@ -314,7 +314,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Hover for bonuses and time left. Right-click to cancel eligible buffs. |
 | Target window with buffs | ✅ Supported | See the target’s HP and rank. Hover over status icons for details. |
-| Quest window | 🟡 Partial | Track objectives and locate quest areas on the map. Timed quests show the time left. Some counts are missing. |
+| Quest window | 🟡 Partial | Track objectives, timers and quest locations. Some counts are missing. |
 | System message window and banners | ✅ Supported | System messages, notice banners and area names |
 | Action window | ✅ Supported | Sit, switch movement modes, use emotes or start a trade. |
 | Right-click player menu | ✅ Supported | Right-click another player to whisper, trade, invite, add a friend or follow. |
@@ -358,7 +358,7 @@ Hear regional music, ambient sounds and combat effects.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Zone music | ✅ Supported | Music changes by region. Christmas adds carols in town and outdoors, and Halloween adds town music. |
+| Zone music | ✅ Supported | Hear regional music and seasonal tracks at Christmas and Halloween. |
 | Ambient sounds | ✅ Supported | Hear the sounds of each region. |
 | Combat and skill sounds | ✅ Supported | Swings, hits and skill sounds |
 | Footsteps and voices | ✅ Supported | Footsteps change with the surface. Characters react to hits and death. |
@@ -439,11 +439,11 @@ Automate hunting and town trips where the server allows it.
 |---|---|---|
 | External Bot | ✅ Supported | Run oBot without the game client on servers that allow it. |
 | Macro Bot | ✅ Supported | Set up automatic hunting, skills, potions, pickup, party play and trips to town. |
-| Map travel and training | ✅ Supported | Left-click for Go Here or right-click to set a training spot, including on your current dungeon floor. Free walk-in portals work within a map. Change floors manually. |
+| Map travel and training | ✅ Supported | Left-click to travel or right-click to set a training spot. Change dungeon floors manually. |
 | Declared bots and the bot policy | ✅ Supported | Allow declared bots, limit them or allow only the built-in bot. Undeclared bots can go undetected. |
 | Bot bridge (a bot program beside the client) | ✅ Supported | Connect a local bot to the client when both the player and server allow it. |
-| Built-in bot (oBot inside the client) | ✅ Supported | Fight first and pick up one nearby drop between kills. Edit a hunting profile in game and track kills, EXP, gold, loot and deaths per hour. |
-| Practice fortress war | ✅ Supported | Server owners can have guilds of bots fight a whole fortress war on a test server (`swarm war`) and read what happened. |
+| Built-in bot (oBot inside the client) | ✅ Supported | Set up automatic combat and looting. Track kills, EXP, gold and deaths per hour. |
+| Practice fortress war | ✅ Supported | Run a practice battle between bot guilds on a test server with `swarm war`. |
 
 ## Client platforms
 
@@ -453,7 +453,7 @@ Play on Windows, Linux or macOS with your own game files.
 |---|---|---|
 | Windows | ✅ Supported | Download the 64-bit Windows build for Windows 10 or newer. |
 | Linux | ✅ Supported | Download the 64-bit Linux build for systems with glibc 2.34 or newer. |
-| macOS | ✅ Supported | Download the native build for Apple silicon Macs. It draws with Metal and must be allowed once in Privacy & Security. Intel Macs aren’t supported. |
+| macOS | ✅ Supported | Requires Apple silicon. Allow the app once in Privacy & Security. |
 | DirectX 12 renderer (Forward+) | ✅ Supported | The usual Windows renderer. Some Intel graphics start with Vulkan. |
 | Vulkan renderer (Forward+) | ✅ Supported | The default on Linux and an option on Windows. |
 | OpenGL renderer (Compatibility) | ✅ Supported | Use OpenGL if DirectX 12 and Vulkan are unavailable. |
