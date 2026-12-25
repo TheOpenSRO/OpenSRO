@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1106 — A worn item can be put on the quick slot bar (pull request #28 from Zeidev)
+
+- A worn item put on the quick slot bar gets a slot there. Before, nothing happened.
+- READ `CIFUnderBar::vslot_028` (0x68dd10): the kinds 0x46 (bag), 0x47 (worn) and 0x4e (avatar) take the same branch (0x68dda1..0x68ddb8), and the slot keeps the kind it came from (0x68def5).
+- Such a slot does nothing until the item is back in the bag, as round 829 built it for an item put on from the bar (0x60b850: kind 0x47 has no use).
+- On the world, a worn item still gives the refusal line. An avatar item (0x4e) is not covered.
+
 ## Round 1105 — The page brackets stand on the numbers' line
 
 - Player report: in the stall network and the open market the page numbers stood above their square brackets. MEASURED: 4 px. A label made in code and sized before it is in the tree takes the height of Godot's default font (23) and keeps it when its own font arrives, so its centred text stands low; the numbers' labels filled 14-pixel buttons and were right. The original places the brackets and the numbers at one y (READ c:0x4863a0).

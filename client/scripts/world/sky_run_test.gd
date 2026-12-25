@@ -44,7 +44,7 @@ func _initialize() -> void:
 		await _test_clicks(world)
 		await _test_run(world)
 		_test_remote(world)
-		_test_held_icon_drop(world)
+		await _test_held_icon_drop(world)
 		world.queue_free()
 	if _failures == 0:
 		print("ALL PASS")
@@ -390,3 +390,18 @@ func _test_held_icon_drop(world: Node) -> void:
 	_check(took_press and took_release and not bool(world.get("_has_move_target")),
 		"a click while holding an icon is the icon's (press %s, release %s) and starts no run or walk" % [str(took_press), str(took_release)])
 	held.queue_free()
+	var Fixture = load("res://scripts/ui/hud/underbar_fixture.gd")
+	var bar := HudUnderbar.new(Fixture.builder(), null, null)
+	root.add_child(bar)
+	bar.position = Vector2(560, 900)
+	await process_frame
+	world.set("_hud_underbar", bar)
+	world.set("_quickslot_items", {})
+	var tex := ImageTexture.create_from_image(Image.create(32, 32, false, Image.FORMAT_RGBA8))
+	var slot_at := bar.slot_node(1).get_global_rect().get_center()
+	world.call("_on_held_dropped_outside", {"kind": "worn", "slot": 5, "item_id": 7, "icon": tex}, slot_at)
+	var bound: Dictionary = world.get("_quickslot_items")
+	_check(bound.has(1) and int((bound[1] as Dictionary).get("item", 0)) == 7
+		and int((bound[1] as Dictionary).get("slot", 99)) == -1 and bar.slot_has_item(1),
+		"a worn item dropped on quick slot 1 is bound inert (item 7, slot -1)")
+	bar.queue_free()
