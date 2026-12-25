@@ -7483,6 +7483,11 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1089 — The cursor notices a window opening under a still mouse (pull request #15 from Zeidev)
+
+- A window opened or closed under a mouse that did not move kept the old cursor until it moved. The original tests what is under the mouse on every hover tick (250 ms); ours now pushes a motion of no distance through the viewport on that tick.
+- The motion is pushed in the viewport's own coordinates. Without that, at a UI scale of 2.0 the pointer position went from (450, 300) to (28, 19) in four ticks (MEASURED in the review; the test covers it).
+
 ## Round 1088 — Whole guilds of bots fight a fortress war (`swarm war`)
 
 - `swarm war` (OURS, a test tool): masters sign up with the official over the wire, everybody enters by the field's gates, breaks gates, towers and the heart, fights, lies down and comes back. No GM command. Ways are found on a grid walked once with the server's own navigation mesh.
