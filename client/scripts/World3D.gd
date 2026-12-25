@@ -31113,6 +31113,13 @@ static func hover_probe_event(at: Vector2, button_mask: int = 0) -> InputEventMo
 	ev.button_mask = button_mask
 	return ev
 
+## Round 1085 review: push the probe as the viewport's own local coordinates.
+## `_hover_pos` comes from _input already local; push_input's default treats
+## the position as a window point and divides by the content scale again, so
+## at any UI scale other than 1.0 every tick shrank it toward the top-left.
+static func push_hover_probe(viewport: Viewport, at: Vector2, button_mask: int = 0) -> void:
+	viewport.push_input(hover_probe_event(at, button_mask), true)
+
 func _settle_hover_cursor() -> void:
 	_cursor_last_check_ms = Time.get_ticks_msec()
 	GameCursor.refresh(get_window())
@@ -31120,7 +31127,7 @@ func _settle_hover_cursor() -> void:
 	# a window opened under a still mouse kept the world's cursor (docs/TODO.md).
 	# The probe goes through _input and the GUI; _unhandled_input sets
 	# _hover_reached_world when the world got the motion, not a window.
-	get_viewport().push_input(hover_probe_event(_hover_pos, Input.get_mouse_button_mask()))
+	push_hover_probe(get_viewport(), _hover_pos, Input.get_mouse_button_mask())
 	# Also when the game's cursors are not there: the item under the mouse
 	# shows its name (_hovered_ground_item).
 	var t0 := Time.get_ticks_usec()
