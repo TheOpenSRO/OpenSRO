@@ -203,6 +203,7 @@ const (
 	// return scroll.
 	ScrollErrFortress        uint16 = 0x18eb // UIIT_MSG_FORT_ITEMUSE_ERR_NOTPORTAL
 	ScrollErrFortressReverse uint16 = 0x18f2 // UIIT_MSG_FORT_ETC_ERROR_WRONGACTION_FORTWAR
+	ScrollErrBattleArena     uint16 = 0x187a // UIIT_MSG_COSPETERR_CANT_USEITEM: a battle arena's world refuses the return scroll
 	scrollFallbackDelayMilli        = 100    // FUN_004e0b50's floor: a delay <= 1e-6 becomes 0.1 (0xb45eb8)
 )
 
@@ -389,6 +390,13 @@ func (s *ScrollCaster) hubOfCharacter(characterID int64) *world.Hub {
 	return world.HubOf(s.hub, characterID)
 }
 
+// scrollWorldInstanced reports whether hub is an instanced world: the world
+// record's Type (0 ordinary, 1 instanced; READ 0x5f85a0).
+func scrollWorldInstanced(hub *world.Hub) bool {
+	w := instanceOf(hub)
+	return w != nil && w.Ref != nil && w.Ref.Instanced()
+}
+
 // broadcastScrollState sends 0x30bf {id, kind 0xb, value} about characterID
 // to the players in view that hold it, the character included --
 // FUN_004e0b50's GObjPC::BroadcastStateChange (READ, the header). A
@@ -547,6 +555,9 @@ func recordPoint(ctx context.Context, chars character.Store, hub *world.Hub, cha
 	if h == nil {
 		return
 	}
+	if scrollWorldInstanced(h) {
+		return
+	}
 	e, ok := h.EntityByCharacterID(characterID)
 	if !ok {
 		return
@@ -583,6 +594,8 @@ func scrollReason(code uint16) string {
 		return "there is no last death point"
 	case ScrollErrArea:
 		return "unable to use that item at this area"
+	case ScrollErrBattleArena:
+		return "unable to use that item here"
 	case ScrollErrLevel:
 		return "your level does not allow that destination"
 	case ScrollErrWaitReuseDelay:
@@ -667,6 +680,16 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 	}
 	if _, inWorld := hub.EntityByCharacterID(characterID); !inWorld {
 		return refuse(ScrollErrArea)
+	}
+	// READ s:0x4a00ef / s:0x4a0445: the reverse scroll never leaves an
+	// instanced world (0x18f5); the return scroll works there, but a battle
+	// arena's world refuses it (0x187a, FUN_005f6c90).
+	instanced := scrollWorldInstanced(hub)
+	if reverse && instanced {
+		return refuse(ScrollErrArea)
+	}
+	if arenaMatchOf(characterID) != nil {
+		return refuse(ScrollErrBattleArena)
 	}
 	// The scroll state (vslot 0x120): one at a time.
 	if s.Casting(characterID) {

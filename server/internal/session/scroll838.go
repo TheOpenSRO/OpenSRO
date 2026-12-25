@@ -136,7 +136,7 @@ func (s *ScrollCaster) addOnPoint(ctx context.Context, characterID int64, option
 		if memberID < 0 {
 			return p, false, reverseNoPartyMember
 		}
-		mhub := s.hubOfCharacter(memberID)
+		mhub := s.hubOfCharacter(characterID)
 		if mhub == nil {
 			return p, false, reverseInvalidTargetArea
 		}
@@ -204,6 +204,9 @@ func (s *ScrollCaster) savedRequest(ctx context.Context, sess *gateway.Session, 
 	}
 	if req.Action != ReverseSavedRegister || int(req.Slot) >= character.SavedLocationSlots {
 		return reply(&ReverseSavedResult{Reason: "malformed request"})
+	}
+	if scrollWorldInstanced(hub) {
+		return reply(&ReverseSavedResult{Reason: reverseInvalidTargetArea})
 	}
 	// The special scroll must be in the named bag slot.
 	held := false
