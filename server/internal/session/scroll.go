@@ -203,6 +203,7 @@ const (
 	// return scroll.
 	ScrollErrFortress        uint16 = 0x18eb // UIIT_MSG_FORT_ITEMUSE_ERR_NOTPORTAL
 	ScrollErrFortressReverse uint16 = 0x18f2 // UIIT_MSG_FORT_ETC_ERROR_WRONGACTION_FORTWAR
+	ScrollErrBattleArena     uint16 = 0x187a // UIIT_MSG_COSPETERR_CANT_USEITEM: a battle arena's world refuses the return scroll
 	scrollFallbackDelayMilli        = 100    // FUN_004e0b50's floor: a delay <= 1e-6 becomes 0.1 (0xb45eb8)
 )
 
@@ -301,10 +302,19 @@ func scrollCastingOn(sess *gateway.Session) bool {
 // if its session is the one in the world, ends with the state's 0.
 func cancelScrollForDeath(hub *world.Hub, characterID int64) {
 	s := activeScrolls.Load()
-	if s == nil || hub == nil {
+	if s == nil {
 		return
 	}
-	e, ok := hub.EntityByCharacterID(characterID)
+	h := hub
+	if h != nil {
+		h = world.HubOf(h, characterID)
+	} else if found, ok := world.Locate(characterID); ok {
+		h = found
+	}
+	if h == nil {
+		return
+	}
+	e, ok := h.EntityByCharacterID(characterID)
 	if !ok {
 		return
 	}
@@ -363,6 +373,30 @@ func NewScrollCaster(chars character.Store, eq equipment.Store, hub *world.Hub, 
 	return s
 }
 
+// hubFor is sess's own world (round 869's gameworlds.go): an instance's hub
+// when the character stands in one, else the open world's.
+func (s *ScrollCaster) hubFor(sess *gateway.Session) *world.Hub {
+	if s == nil || s.hub == nil {
+		return nil
+	}
+	return s.hub.For(sess)
+}
+
+// hubOfCharacter is the hub that holds characterID, or the open world's.
+func (s *ScrollCaster) hubOfCharacter(characterID int64) *world.Hub {
+	if s == nil || s.hub == nil {
+		return nil
+	}
+	return world.HubOf(s.hub, characterID)
+}
+
+// scrollWorldInstanced reports whether hub is an instanced world: the world
+// record's Type (0 ordinary, 1 instanced; READ 0x5f85a0).
+func scrollWorldInstanced(hub *world.Hub) bool {
+	w := instanceOf(hub)
+	return w != nil && w.Ref != nil && w.Ref.Instanced()
+}
+
 // broadcastScrollState sends 0x30bf {id, kind 0xb, value} about characterID
 // to the players in view that hold it, the character included --
 // FUN_004e0b50's GObjPC::BroadcastStateChange (READ, the header). A
@@ -406,7 +440,11 @@ func (s *ScrollCaster) cancel(characterID int64, sess *gateway.Session, why stri
 	if s.logger != nil {
 		s.logger.Info("scroll cast cancelled", "character_id", characterID, "why", why)
 	}
-	broadcastScrollState(s.hub, characterID, 0)
+	hub := s.hubOfCharacter(characterID)
+	if sess != nil {
+		hub = s.hubFor(sess)
+	}
+	broadcastScrollState(hub, characterID, 0)
 	return true
 }
 
@@ -415,8 +453,8 @@ func (s *ScrollCaster) cancel(characterID int64, sess *gateway.Session, why stri
 // is the only answer.
 func (s *ScrollCaster) cancelRequest(sess *gateway.Session) error {
 	var characterID int64 = -1
-	if s.hub != nil {
-		if e, ok := s.hub.EntityBySession(sess.ID()); ok {
+	if hub := s.hubFor(sess); hub != nil {
+		if e, ok := hub.EntityBySession(sess.ID()); ok {
 			characterID = e.CharacterID
 		}
 	}
@@ -505,10 +543,22 @@ func placeRegion(region int, x, y, z float64, instance bool) (zone, bucket strin
 // nothing; a store that keeps no points (not a ReturnPointStore) is skipped.
 func recordPoint(ctx context.Context, chars character.Store, hub *world.Hub, characterID int64, kind character.ReturnPointKind) {
 	rs, ok := chars.(character.ReturnPointStore)
-	if !ok || hub == nil {
+	if !ok {
 		return
 	}
-	e, ok := hub.EntityByCharacterID(characterID)
+	h := hub
+	if h != nil {
+		h = world.HubOf(h, characterID)
+	} else if found, ok := world.Locate(characterID); ok {
+		h = found
+	}
+	if h == nil {
+		return
+	}
+	if scrollWorldInstanced(h) {
+		return
+	}
+	e, ok := h.EntityByCharacterID(characterID)
 	if !ok {
 		return
 	}
@@ -544,6 +594,8 @@ func scrollReason(code uint16) string {
 		return "there is no last death point"
 	case ScrollErrArea:
 		return "unable to use that item at this area"
+	case ScrollErrBattleArena:
+		return "unable to use that item here"
 	case ScrollErrLevel:
 		return "your level does not allow that destination"
 	case ScrollErrWaitReuseDelay:
@@ -622,11 +674,22 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 		}
 		den = p
 	}
-	if s.hub == nil {
+	hub := s.hubFor(sess)
+	if hub == nil {
 		return refuse(ScrollErrArea)
 	}
-	if _, inWorld := s.hub.EntityByCharacterID(characterID); !inWorld {
+	if _, inWorld := hub.EntityByCharacterID(characterID); !inWorld {
 		return refuse(ScrollErrArea)
+	}
+	// READ s:0x4a00ef / s:0x4a0445: the reverse scroll never leaves an
+	// instanced world (0x18f5); the return scroll works there, but a battle
+	// arena's world refuses it (0x187a, FUN_005f6c90).
+	instanced := scrollWorldInstanced(hub)
+	if reverse && instanced {
+		return refuse(ScrollErrArea)
+	}
+	if arenaMatchOf(characterID) != nil {
+		return refuse(ScrollErrBattleArena)
 	}
 	// The scroll state (vslot 0x120): one at a time.
 	if s.Casting(characterID) {
@@ -637,7 +700,7 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 	if pkStateOf(characterID) == pvp.StateMurderer {
 		return refuse(ScrollErrMurderer)
 	}
-	if fortressForbidsScroll(s.hub, characterID) {
+	if fortressForbidsScroll(hub, characterID) {
 		if reverse {
 			return refuse(ScrollErrFortressReverse)
 		}
@@ -712,7 +775,7 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 	// scroll's teleport -- from here, to where the cast would arrive, at
 	// this hour -- with the scroll's own area refusal, 0x18f5, before
 	// anything is spent.
-	if me, in := s.hub.EntityByCharacterID(characterID); in {
+	if me, in := hub.EntityByCharacterID(characterID); in {
 		if _, refused := scopedTeleportRefusal(ctx, sess, me, settings.RuleActionTeleportScroll, it.CodeName, int64(it.ID),
 			func() (ruleDest, bool) { return s.castDest(ctx, characterID, cast) }, ScopedScrollKey, true); refused {
 			return refuse(ScrollErrArea)
@@ -736,7 +799,7 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 	if !reverse {
 		// SaveCurPosAsLastTelPosition (0x4a055d): the return scroll's use
 		// point becomes the recall point the reverse scroll's option 2 reads.
-		recordPoint(ctx, s.chars, s.hub, characterID, character.RecallPoint)
+		recordPoint(ctx, s.chars, hub, characterID, character.RecallPoint)
 	}
 	if it.CooltimeMs > 0 {
 		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
@@ -744,11 +807,11 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 	// The stop (slot 300 with its send argument, READ): a leg still running
 	// ends where the server has it, and the window -- the user included --
 	// hears 0xB023. Then the state and its 0x30bf (FUN_004e0b50).
-	if r, moved, ok := s.hub.Halt(sess); ok && moved {
+	if r, moved, ok := hub.Halt(sess); ok && moved {
 		motions.walking(characterID, time.Now())
 		stopRelay(sess, r, true)
 	}
-	broadcastScrollState(s.hub, characterID, cast.value)
+	broadcastScrollState(hub, characterID, cast.value)
 	delay := scrollDelay(it)
 	if s.logger != nil {
 		s.logger.Info("scroll cast", "character_id", characterID, "item", it.CodeName, "option", cast.option,
@@ -783,7 +846,11 @@ func (s *ScrollCaster) complete(characterID int64, cast *scrollCast) {
 	}
 	delete(s.casting, characterID)
 	s.mu.Unlock()
-	e, ok := s.hub.EntityByCharacterID(characterID)
+	hub := s.hubOfCharacter(characterID)
+	e, ok := world.Entity{}, false
+	if hub != nil {
+		e, ok = hub.EntityByCharacterID(characterID)
+	}
 	if !ok || e.Session != cast.sess || e.Life != world.LifeAlive {
 		if s.logger != nil {
 			s.logger.Info("scroll cast dropped: the character left, came back elsewhere or died", "character_id", characterID)
@@ -796,9 +863,9 @@ func (s *ScrollCaster) complete(characterID int64, cast *scrollCast) {
 	// where the character now stands. OURS: also when the stored point has
 	// gone meanwhile -- the job's `return 0` there leaves the state set until
 	// a cancel, which OpenSRO does not copy.
-	defer broadcastScrollState(s.hub, characterID, 0)
+	defer func() { broadcastScrollState(s.hubFor(cast.sess), characterID, 0) }()
 	if cast.option == 0 {
-		_, _ = warpHome(ctx, cast.sess, s.eq, s.chars, s.hub, s.zerk, "return scroll")
+		_, _ = warpHome(ctx, cast.sess, s.eq, s.chars, hub, s.zerk, "return scroll")
 		return
 	}
 	var (
@@ -844,8 +911,14 @@ func (s *ScrollCaster) complete(characterID int64, cast *scrollCast) {
 		s.logger.Info("scroll warp", "character_id", characterID, "option", cast.option, "zone", zone, "x", pos.X, "y", pos.Y, "z", pos.Z)
 	}
 	armReturnGuard(cast.sess, zone, pos, time.Now())
-	moved, _ := warpVia(ctx, cast.sess, s.eq, s.chars, s.hub, s.zerk, zone, bucket, pos, frame, "reverse return scroll")
-	if arrived, in := s.hub.EntityBySession(cast.sess.ID()); moved && in {
+	moved, _ := warpVia(ctx, cast.sess, s.eq, s.chars, hub, s.zerk, zone, bucket, pos, frame, "reverse return scroll")
+	arrivalHub := s.hubFor(cast.sess)
+	var arrived world.Entity
+	var in bool
+	if arrivalHub != nil {
+		arrived, in = arrivalHub.EntityBySession(cast.sess.ID())
+	}
+	if moved && in {
 		bindReturnGuard(cast.sess, arrived.Arrival)
 	} else {
 		cast.sess.Set(returnGuardKey, (*returnGuard)(nil))

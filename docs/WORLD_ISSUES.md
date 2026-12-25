@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1126 — Return scrolls work inside instances (pull request #43 from Zeidev)
+
+- A return scroll works inside an instanced world (the Forgotten World, a temple, the Pharaoh's tomb) and takes the character to its return point (READ s:0x4a0380: no instance test). Until now it was refused with 0x18f5, because the cast looked for the character in the open world.
+- A battle arena refuses it with 0x187a (READ s:0x4a0445: only CGameWorld_BattleArena answers 1 to the world's slot 0x78).
+- The reverse return scroll stays refused in an instance (0x18f5, READ s:0x4a00ef), and neither a scroll nor a death there changes the recall or death point (READ s:0x4e0274, s:0x4e0351). That the record's byte tested is the world's Type is INFERRED.
+- OURS: a saved location cannot be registered in an instance, nor a party member there reached.
+- A server change: it needs a server update.
+
 ## Round 1125 — TestPharaohTomb waits for the closed layer
 
 - Test only. `World.CloseManually` posts the close to the world's goroutine. The test sent the master in again at once: on a slow machine the layer still ran, and a way back into it is no entry, so the used-up day was not refused (CI on dd32f078). MEASURED: a 300 ms wait before the close gives that failure. The test waits for the close (`World.Sync`).
