@@ -8239,6 +8239,12 @@ func _on_inventory_cell_input(event: InputEvent, icon: TextureRect) -> void:
 			return
 		_do_deposit(slot, qty)
 		return
+	# The guild storage's Alt+click arm of the same dispatcher (READ c:0x681b2d
+	# for the bag side; the window is the personal storage's class, 0x91).
+	if _is_alt_click_on(event, icon) and _guild_storage != null and _guild_storage.is_open() \
+			and (held_icon == null or not held_icon.is_holding()):
+		_guild_storage.quick_deposit(slot, item_id, qty)
+		return
 	if _is_pick_click_on(event, icon):
 		pick_up_icon({"kind": "bag", "slot": slot, "item_id": item_id, "qty": qty, "icon": icon.texture},
 			icon.texture, icon, mb.global_position)

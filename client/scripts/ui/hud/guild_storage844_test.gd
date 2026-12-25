@@ -199,6 +199,33 @@ func _run() -> void:
 	# A withdraw empties its slot.
 	net.guild_storage.on_move(GuildStorageNet.decode_move(_bytes([1, 0x1f, 3, 20])))
 	_check(not net.guild_storage.slots.has(3), "a withdraw empties slot 3")
+	# The quick shortcuts: Alt+click on a bag item deposits the stack with no
+	# box (c:0x681b2d), and Alt+click on a stored item withdraws it
+	# (c:0x681cea).
+	net.moves.clear()
+	var alt_release := InputEventMouseButton.new()
+	alt_release.button_index = MOUSE_BUTTON_LEFT
+	alt_release.pressed = false
+	alt_release.alt_pressed = true
+	var bag_icon := TextureRect.new()
+	bag_icon.set_meta("inv_slot", 4)
+	bag_icon.set_meta("inv_item_id", potion.id)
+	bag_icon.set_meta("inv_qty", 7)
+	panels.call("_on_inventory_cell_input", alt_release, bag_icon)
+	_check(net.moves.size() == 1 and net.moves[0] == GuildStorageNet.encode_deposit(4, 0, 0x55),
+		"alt+click on a bag item quick-deposits the stack (got %s)" % str(net.moves))
+	_check(w.get_node_or_null("DepositConfirm") == null, "quick deposit opens no box")
+	net.guild_storage.on_move(GuildStorageNet.decode_move(_bytes([1, 0x1e, 17, 0])))
+	var st_icon := TextureRect.new()
+	st_icon.set_meta("gs_slot", 0)
+	st_icon.set_meta("gs_item_id", potion.id)
+	st_icon.set_meta("gs_qty", 7)
+	var to_bag: int = panels.call("first_empty_bag_slot")
+	net.moves.clear()
+	ctl._on_cell_input(alt_release, st_icon)
+	_check(to_bag >= 0 and net.moves.size() == 1 and net.moves[0] == GuildStorageNet.encode_withdraw(0, to_bag, 0x55),
+		"alt+click on a stored item quick-withdraws the stack (got %s, bag %d)" % [str(net.moves), to_bag])
+	_check(w.get_node_or_null("WithdrawConfirm") == null, "quick withdraw opens no box")
 	# The X: 0x7251.
 	sent.clear()
 	w.hide()

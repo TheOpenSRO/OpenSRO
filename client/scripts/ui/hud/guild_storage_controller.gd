@@ -211,8 +211,13 @@ func _redraw() -> void:
 		if count != null and panels._shows_count(it.ref_item_id, qty):
 			count.text = str(qty)
 
-## A click on a stored item picks it up onto the cursor (HeldIcon).
+## A plain click on a stored item picks it up onto the cursor (HeldIcon);
+## Alt+click takes it back to the first free bag slot with no box.
 func _on_cell_input(event: InputEvent, icon: TextureRect) -> void:
+	if panels._is_alt_click_on(event, icon) and icon.has_meta("gs_slot") \
+			and (panels.held_icon == null or not panels.held_icon.is_holding()):
+		quick_withdraw(int(icon.get_meta("gs_slot")), int(icon.get_meta("gs_item_id")), int(icon.get_meta("gs_qty")))
+		return
 	if panels._is_pick_click_on(event, icon) and icon.has_meta("gs_slot"):
 		panels.pick_up_icon({"kind": WINDOW, "slot": int(icon.get_meta("gs_slot")), "item_id": int(icon.get_meta("gs_item_id")),
 			"qty": int(icon.get_meta("gs_qty")), "icon": icon.texture},
@@ -263,6 +268,38 @@ func deposit_from_bag(bag_slot: int, item_id: int, qty: int, at: Vector2) -> voi
 		_pending[bag_slot] = {"item_id": item_id, "qty": n, "inst": panels._item_instance("bag", bag_slot)}
 		print("GuildStorage: 0x7034 type 0x1e bag %d -> storage %d (fee %d)" % [bag_slot, dst, fee])
 		_net().guild_storage_move(GuildStorageNet.encode_deposit(bag_slot, dst, state().npc)))
+
+## Alt+click on a bag item with the guild window up: the whole stack into
+## the first empty slot with no box (READ c:0x681b2d, the 0x91 arm of
+## CIFSlotWithHelp::vslot_029; the server's type 0x1e takes the whole stack
+## and its fee).
+func quick_deposit(bag_slot: int, item_id: int, qty: int) -> void:
+	if not is_open():
+		return
+	panels._load_items()
+	if not panels.can_store_item(item_id):
+		panels._item_error_notice(0x1843)
+		return
+	var dst := first_free()
+	if dst < 0:
+		print("GuildStorage: quick deposit not sent -- no empty slot")
+		return
+	var n := maxi(1, qty)
+	_pending[bag_slot] = {"item_id": item_id, "qty": n, "inst": panels._item_instance("bag", bag_slot)}
+	print("GuildStorage: 0x7034 type 0x1e quick bag %d -> storage %d (x%d)" % [bag_slot, dst, n])
+	_net().guild_storage_move(GuildStorageNet.encode_deposit(bag_slot, dst, state().npc))
+
+## Alt+click on a stored item: the whole stack back to the first free bag
+## slot with no box (READ c:0x681cea, the same dispatcher's 0x91 source arm).
+func quick_withdraw(slot: int, item_id: int, qty: int) -> void:
+	if not is_open() or item_id < 0 or qty <= 0:
+		return
+	var to: int = panels.first_empty_bag_slot()
+	if to < 0:
+		print("GuildStorage: quick withdraw not sent -- the bag is full")
+		return
+	print("GuildStorage: 0x7034 type 0x1f quick storage %d -> bag %d (x%d)" % [slot, to, qty])
+	_net().guild_storage_move(GuildStorageNet.encode_withdraw(slot, to, state().npc))
 
 ## A stored item put down on the bag: the withdraw box (purpose 0x11); OK
 ## sends type 0x1f naming the bag cell (or the first free one).
