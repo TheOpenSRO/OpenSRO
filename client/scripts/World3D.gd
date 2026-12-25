@@ -40987,6 +40987,11 @@ func _face_monster_heading(monster_id: int, heading: float) -> void:
 	_remote_turns.erase((body as Node3D).get_instance_id())
 
 func _on_monster_damaged(damaged: CombatNet.MonsterDamaged) -> void:
+	# Round 1052: the server names the pet a blow came from (the payload's
+	# trailing striker, cosStrike): play its attack clip -- for every viewer
+	# in range, and on the killing blow too. A player's blow carries none.
+	if damaged != null and damaged.striker != 0 and _cos_bodies.has(int(damaged.striker)):
+		_cos_play(int(damaged.striker), BsrReader.AnimationEntry.TYPE_ATTACK)
 	# Someone else's hit on a monster: play its reaction now. The local
 	# player's own hits are timed to the swing in _on_attack_result, which
 	# marks the monster it is about to animate (see _own_hit_until) -- not

@@ -894,6 +894,13 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 	if cosTrace {
 		cosWorld.depsNow().logger.Info("cos: a pet struck", "cos", o.uid, "monster", id, "damage", dmg, "hp", updated.HP, "died", died)
 	}
+	// Round 1052: the blow names the pet that struck (Striker), to every
+	// watcher in view and on the killing blow too, so each client can play
+	// the pet's swing -- a player's blow carries no striker.
+	msg := &MonsterDamaged{MonsterID: id, Damage: int32(dmg), RemainingHP: int32(updated.HP), Striker: uint32(o.uid)}
+	for _, e := range watchers {
+		sendMonsterPush(e.Session, &proto.Packet{Opcode: OpMonsterDamaged, Data: msg.Encode()})
+	}
 	if !died {
 		// Round 894: the record names the pet itself, not its owner -- the
 		// damage pass's record carries the actor's own id (param_2[2],
@@ -902,10 +909,6 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 		// traced). The AI can face a COS (targetEntity, round 804). Its hate
 		// is the blow's damage: one hit, no tant row, no p187 of a pet's own.
 		noteBlow(cd.monsters, id, owner, blowRecord{attacker: int64(o.uid), damage: dmg, hate: dmg})
-		msg := &MonsterDamaged{MonsterID: id, Damage: int32(dmg), RemainingHP: int32(updated.HP)}
-		for _, e := range watchers {
-			sendMonsterPush(e.Session, &proto.Packet{Opcode: OpMonsterDamaged, Data: msg.Encode()})
-		}
 		return
 	}
 	cosWorld.mu.Lock()
