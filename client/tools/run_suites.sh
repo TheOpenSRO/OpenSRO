@@ -19,7 +19,10 @@ cat > "$out/list"
 run1() {
   local f="$1" key
   key="$(echo "$f" | tr '/' '_')"
-  timeout -k 10 "$limit" "$godot" --headless --path "$dir" --script "res://$f" > "$out/$key.log" 2>&1
+  # Its own user:// each: suites running at once wrote one settings.cfg, and one
+  # suite's saved UI scale of 500% failed another (video_options_test).
+  mkdir -p "$out/$key.data"
+  XDG_DATA_HOME="$out/$key.data" timeout -k 10 "$limit" "$godot" --headless --path "$dir" --script "res://$f" > "$out/$key.log" 2>&1
   echo $? > "$out/$key.rc"
 }
 export -f run1
