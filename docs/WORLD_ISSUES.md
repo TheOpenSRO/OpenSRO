@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1102 — The Nasrun run effects play on moving bodies (pull request #26 from Zeidev)
+
+- A body in a Nasrun outfit with a run kind (charactervisualchange.txt ConditionID 3 rows' Pram2, c:0x4eb5d0) carries an effect while it moves: kind 2 `EFFECT_NASRUN_NASRUN_RUN_01` while running and nothing while walking, kind 3 the same while running and `EFFECT_NASRUN_NASRUN_RUN_02` while walking (READ c:0x9dbb0e..0x9dbb3b).
+- It is chosen when the body starts moving and held until it stops (READ c:0x9dbafa, c:0x9db1d3). A body that has none and is already moving gets one when its buff or gait changes (OURS).
+- The names are the client's own strings and skilleffect.txt's keys; the to-do note had them wrong (`EFFECT_NASRUN_RUN_01/02`, which no row has).
+- skilleffect.txt gives RUN_01 a start (ACT_S, with the sound mvNasrunMove1.wav), a kept part (ACT_L) and an end (DEACT); RUN_02 only the kept part. The start and end play as those of a body's states do (INFERRED: the same kind of decoration).
+
 ## Round 1101 — A right click on a held quick slot takes it off the bar (pull request #27 from Zeidev)
 
 - A right click while a quick slot's icon is on the cursor takes it off the bar and saves the bar. Before, the slot kept it.

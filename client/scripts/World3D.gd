@@ -8712,6 +8712,7 @@ func _replace_others_for_arrival(others: Array, seated: Array) -> void:
 	_other_heights_pending.clear()
 	_other_heights_waiting.clear()
 	_other_gaits.clear()
+	_clear_run_effects()
 	_other_hint_by_skel.clear()
 	_other_settled.clear()
 	_other_awake.clear()
@@ -14583,6 +14584,7 @@ func _set_other_gait(character_id: int, moving: bool) -> void:
 		if body != null and is_instance_valid(body) and is_instance_valid(gait.get("skeleton")):
 			_footprints_at_stop(gait["skeleton"], body, _audio_material_at(body.global_position, -2))
 	_refresh_other_loop(character_id)
+	_sync_run_effect(character_id, moving, _other_walking.has(character_id))
 
 ## Round 808: the idle fidget of every body in the clip tick -- other players,
 ## NPCs, monsters, pets -- as the local player's (_step_player_fidget, which
@@ -27250,6 +27252,7 @@ func _mix_player(anim: BanReader.ParsedAnimation, action: int) -> void:
 		if was_moving and not moving:
 			_footprints_at_stop(_player_skeleton, player, _audio_player_material())
 		_mix_action = action
+		_sync_run_effect(_own_id(), moving, action == BsrReader.AnimationEntry.TYPE_WALK)
 		_player_mixer.stop_loops_except(anim, ClipMixer.STOP_MS)
 		if anim != null:
 			_player_mixer.play_loop(anim, _loop_in_ms(action))
@@ -29656,6 +29659,7 @@ func _on_entity_left_now(character_id: int) -> void:
 	if gone_gait.has("skeleton") and is_instance_valid(gone_gait["skeleton"]):
 		_other_hint_by_skel.erase((gone_gait["skeleton"] as Object).get_instance_id())
 	_other_gaits.erase(character_id)
+	_end_run_effect(character_id)
 	_other_settled.erase(character_id)
 	_other_awake[character_id] = true
 	_other_looks.erase(character_id)
@@ -40012,6 +40016,8 @@ func _apply_other_walk_mode(character_id: int, walking: bool) -> void:
 	var leg = _other_legs.get(character_id)
 	if leg != null:
 		leg["speed"] = _other_speed(character_id)
+	var gait: Dictionary = _other_gaits.get(character_id, {})
+	_sync_run_effect(character_id, bool(gait.get("moving", false)), walking)
 	print("WALK: player %d %s" % [character_id, "walks" if walking else "runs"])
 
 ## An emote someone played (0x3091, FUN_008a7950 READ): their body plays
@@ -40562,6 +40568,58 @@ func _active_spirit(uid: int) -> String:
 			return code
 	return ""
 
+## 0x8000002A/2B (READ c:0x9db9e0 / c:0x9db180): the kept run effect a
+## moving body with a Nasrun run kind carries. The effect is chosen when the
+## body starts moving and stays until it stops, even when the buff or gait
+## changes on the way (c:0x9dbafa returns at once while one is held). A body
+## already moving without one gets it with a change of buff or gait (OURS).
+## The ACT_S and DEACT rows play at the start and the stop, as a state's do.
+var _run_effects := {}
+
+func _end_run_effect(uid: int, stopped: bool = false) -> void:
+	var held: Dictionary = _run_effects.get(uid, {})
+	if held.is_empty():
+		return
+	SkillEffects.end_kept(held.get("fxs", []))
+	_run_effects.erase(uid)
+	if stopped and is_instance_valid(held.get("body")):
+		SkillEffects.play_named(String(held["effect"]), SkillAudio.DEACT, held["body"])
+
+func _clear_run_effects() -> void:
+	for id in _run_effects.keys():
+		_end_run_effect(int(id))
+
+func _sync_run_effect(uid: int, moving: bool, walking: bool) -> void:
+	if uid <= 0:
+		return
+	var body := _fx_owner_body(uid, SkillNet.OWNER_CHARACTER)
+	var held: Dictionary = _run_effects.get(uid, {})
+	if moving and body != null and not held.is_empty() and is_instance_valid(held.get("body")) \
+			and held.get("body") == body:
+		return
+	if not held.is_empty():
+		_end_run_effect(uid, not moving)
+	if not moving or body == null:
+		return
+	var skill := ""
+	if uid == _own_id():
+		skill = _active_spirit(uid)
+	else:
+		var look: CharacterLook = _other_looks.get(uid)
+		if look != null:
+			skill = look.spirit_skill
+	var kind := 0
+	if _appearance != null and _appearance.visual_change != null and skill != "":
+		kind = _appearance.visual_change.spirit_run_kind(skill)
+	var effect := CharacterVisualChange.run_effect(kind, walking)
+	if effect == "":
+		return
+	SkillEffects.play_named(effect, SkillAudio.ACT_S, body)
+	if body.is_inside_tree():
+		ItemUseEffect.play_sounds(ItemUseEffect.sound_rows(effect), body.global_position, get_tree(), effect)
+	var fxs := SkillEffects.play_named(effect, SkillAudio.ACT_L, body)
+	_run_effects[uid] = {"effect": effect, "fxs": fxs, "body": body}
+
 ## The team whose battle suit `uid` wears (round 1042): the original dresses
 ## everybody by their team byte while this player's own is set (READ c:0x9db840).
 func _suit_team(uid: int) -> int:
@@ -40594,9 +40652,13 @@ func _refresh_spirit(uid: int, outfit_changed: bool = false) -> void:
 		return
 	if own:
 		_apply_player_equipment_visual(_player_equipped_last)
+		var walking := _mix_action == BsrReader.AnimationEntry.TYPE_WALK
+		_sync_run_effect(uid, walking or _mix_action == BsrReader.AnimationEntry.TYPE_RUN, walking)
 	else:
 		look.spirit_skill = skill
 		_redress_other(uid)
+		var gait: Dictionary = _other_gaits.get(uid, {})
+		_sync_run_effect(uid, bool(gait.get("moving", false)), _other_walking.has(uid))
 
 ## OpBuffStart updates speed, the active outfit and the visible effects.
 func _on_buff_started(start: SkillNet.BuffStart) -> void:

@@ -1288,6 +1288,11 @@ static func _end_kept(fxs: Array, now_ms: int = -1) -> void:
 		_lingers.append({"fx": by_ms[ms], "carrier": null, "fade_from": now, "fade_ms": int(ms),
 			"until": now + LINGER_MAX_MS})
 
+## Lets a kept decoration go with its row's fade: a run effect when its body
+## stops (round 860's Nasrun run kind, c:0x9db180).
+static func end_kept(fxs: Array) -> void:
+	_end_kept(fxs)
+
 ## Ends expired auras and forgets freed bodies. World3D calls it every frame
 ## (through tick).
 static func process(now_ms: int = -1) -> void:
