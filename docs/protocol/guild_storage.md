@@ -142,11 +142,10 @@ reasons 0x1d (in) and 0x27 (out).
 
 ## 6. OPEN
 
-- **Bit 13** (itemdata column 19 `& 0x40`): refdata does not carry it, so the server's item test is
-  `CanTrade` and not 3/3/9; the two agree on all but 73 of the 14,529 tradeable rows (MEASURED,
-  round 844: magic cubes, Nasrun stones, tokens, teleport holes). The client's own test (column 19
-  `& 0x80`, c:0x6cc190) is not made either: those items reach the server and are refused there or
-  stored.
+- **Bit 13** (itemdata column 19 `& 0x40`): refdata now carries the column as
+  `Item.StoreFlags` and the server's guild-storage test enforces the bit alongside `CanTrade`
+  and the 3/3/9 quest check. The client's own test (column 19 `& 0x80`, c:0x6cc190) is not made
+  yet: those items reach the server and are refused there or stored.
 - Right-click moves between the bag and the storage (`CIFSlotWithHelp::vslot_029`'s 0x91 arms): not
   built.
 - The 0x4c49 refusal has no client text (the guild's error box shows nothing for it).

@@ -31,9 +31,9 @@ type gsItems struct{}
 func (gsItems) GetItem(_ context.Context, id int64) (*refdata.Item, error) {
 	switch id {
 	case 100:
-		return &refdata.Item{ID: id, MaxStack: 50, KeepingFee: 8, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 1, TypeID4: 1}, nil
+		return &refdata.Item{ID: id, MaxStack: 50, KeepingFee: 8, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 1, TypeID4: 1, StoreFlags: refdata.StoreFlagsDefault}, nil
 	case 300:
-		return &refdata.Item{ID: id, MaxStack: 1, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 9}, nil
+		return &refdata.Item{ID: id, MaxStack: 1, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 9, StoreFlags: refdata.StoreFlagsDefault}, nil
 	}
 	return nil, errors.New("no such item")
 }

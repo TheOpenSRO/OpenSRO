@@ -13,6 +13,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -62,8 +63,8 @@ func TestItemOpFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := stubShopItems{
-		100: {ID: 100, MaxStack: 5000, SellPrice: 10, CanSell: true, CanTrade: true, KeepingFee: 11, TypeID1: 3, TypeID2: 3, TypeID3: 1},
-		300: {ID: 300, MaxStack: 1, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 9},
+		100: {ID: 100, MaxStack: 5000, SellPrice: 10, CanSell: true, CanTrade: true, KeepingFee: 11, TypeID1: 3, TypeID2: 3, TypeID3: 1, StoreFlags: refdata.StoreFlagsDefault},
+		300: {ID: 300, MaxStack: 1, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 1},
 	}
 	inv := inventory.NewMemStore(items)
 	if err := inv.AddItem(ctx, c.ID, 100, 50); err != nil {

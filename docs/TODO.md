@@ -3180,15 +3180,17 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   the main window shown on its inventory page (0x19/0x46, `0x6a1cf0`) and the warehouse shown
   (0x13), c:0x681c54 sends it to the first free bag slot (`0x6b6280`); the bag's
   deposit branch is `0x681912`.
-- [x] **The warehouse deposit's item test**: a quest or event item (TypeID 3/3/9) and an
-  untradeable one (`CanTrade` 0) are refused with 0x1843 `UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE`
-  before the fee, and nothing moves (`refdata.Item.Storable`, `storage.Service.deposit`,
-  `ItemOpNet.ERROR_TEXT`; `TestDepositRefusesUnstorableItems`, `TestItemOpFlow`). READ: the
-  refusal is s:0x524160's (docs/protocol/error_attributed_functions.md); the item test itself is
-  the guild storage's (s:0x5245fd..0x524628), whose refusal is the same 0x1843.
-- [ ] **The client's own deposit test** (`0x6cc190`): the item's ref +0xa7 bit 7 (itemdata
-  column 19 `& 0x80`) would refuse before the box with 0x1843; the client's item table does not
-  carry that byte yet, so the server's refusal above is what the player sees.
+- [x] **The warehouse deposit's item test**: the personal warehouse refuses with 0x1843
+  `UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE` only when itemdata column 19's 0x80 bit is clear
+  (READ s:0x524160 -> vslot 0x484, ref +0x8c bit 12, s:0x52423f..0x52424d); the guild warehouse
+  keeps its own test (vslot 0x488, bit 13, not a quest/event item, tradeable; s:0x5245ed).
+  `refdata.Item.StoreFlags` carries column 19 (exported last, SQL default and older CSV default
+  both bits set), `storage.Service.deposit` refuses before the fee, and `ItemOpNet.ERROR_TEXT`
+  shows the line. Tests: `TestDepositRefusesUnstorableItems`, `TestItemOpFlow`, the guild
+  storage's bit-13 case and the CSV suffix/default case.
+- [ ] **The client's own pre-request deposit test** (`0x6cc190`): the same column 19 0x80 bit
+  would refuse before the box with 0x1843; the client's item table does not carry that byte yet,
+  so the server's refusal above is what the player sees.
 - [ ] **The guild warehouse's quick shortcuts** (`0x91`, `0x681b2d` and `0x681cea`).
 - [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
   (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.

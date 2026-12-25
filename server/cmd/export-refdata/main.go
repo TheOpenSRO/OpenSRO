@@ -305,8 +305,9 @@ const (
 	//     bumps the counter;
 	//   - column 19 is a packed byte, stored at 0x6a341e `mov [esp+0x12],dl`
 	//     and tested `& 0x80` (0x6a3516) and `& 0x40` (0x6a352f) for flags
-	//     bits 12 and 13. The engine names neither bit and this exporter does
-	//     not export them. Over the combined itemdata it holds
+	//     bits 12 and 13: the personal and guild storage deposit tests
+	//     (s:0x52423f..s:0x52424d, s:0x5245ed). It is exported verbatim as
+	//     StoreFlags. Over the combined itemdata it holds
 	//     255/128/223/192/159/1/0, and until round 494 fCanDrop read it by
 	//     mistake;
 	//   - column 20 is CanDrop's byte, stored at 0x6a3441 `mov [esp+0x13],dl`
@@ -316,9 +317,10 @@ const (
 	//
 	// canDrop (below) applies the parser's one coupling between the two:
 	// CanTrade clear and a CanDrop byte of exactly 1 becomes 0.
-	fCanTrade = 16
-	fCanSell  = 17
-	fCanDrop  = 20
+	fCanTrade   = 16
+	fCanSell    = 17
+	fStoreFlags = 19
+	fCanDrop    = 20
 	// fCanUse is flags bit 8, the one Item_HandleUseItem (0x00510980) asks
 	// about after the item's rental expiry (0x183d) and the user's life state
 	// (0x1889) and before the TID match: `(**(code **)(*item +
@@ -1085,6 +1087,7 @@ func itemRecord(cols []string) ([]string, bool) {
 		num(fMDIntMin),   // 99 MDIntMin (col 84)
 		num(fMDIntMax),   // 100 MDIntMax (col 85)
 		get(fMaxSockets), // 101 MaxSockets (col 156)
+		get(fStoreFlags), // 102 StoreFlags (col 19)
 	}, true
 }
 

@@ -147,7 +147,7 @@ func Fee(keepingFee int64, count int) int64 {
 // test here is the other two, which the bit agrees with on all but 73 of the
 // 14,529 tradeable rows (MEASURED, round 844).
 func Storable(it *refdata.Item) bool {
-	return it.Storable()
+	return it.CanStoreGuild()
 }
 
 // ErrNotEnoughGold is a GoldStore's refusal to take more than it holds.

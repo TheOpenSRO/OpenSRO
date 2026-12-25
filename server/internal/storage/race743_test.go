@@ -32,7 +32,7 @@ type sqlWarehouse struct {
 type fees map[int64]int64
 
 func (f fees) GetItem(_ context.Context, id int64) (*refdata.Item, error) {
-	return &refdata.Item{ID: id, KeepingFee: f[id], CanTrade: true}, nil
+	return &refdata.Item{ID: id, KeepingFee: f[id], CanTrade: true, StoreFlags: refdata.StoreFlagsDefault}, nil
 }
 
 func newSQLWarehouse(t *testing.T) *sqlWarehouse {

@@ -100,8 +100,8 @@ var ErrExpansionRefused = errors.New("storage: the warehouse cannot be expanded 
 var ErrSlotEmpty = errors.New("storage: nothing in that slot")
 
 // ErrCannotStore is the deposit's item refusal (READ s:0x524160 emits
-// 0x1843 UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE; refdata.Item.Storable is
-// the item test).
+// 0x1843 UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE; refdata.Item.CanStorePersonal
+// is the item test).
 var ErrCannotStore = errors.New("storage: that item cannot be stored")
 
 // ErrNothingToMove is returned for a non-positive quantity.
@@ -379,7 +379,7 @@ func (s *Service) deposit(ctx context.Context, characterID int64, bagSlot, quant
 		if s.Items != nil {
 			var keeping int64
 			if it, e := s.Items.GetItem(ctx, found.ItemID); e == nil && it != nil {
-				if !it.Storable() {
+				if !it.CanStorePersonal() {
 					return ErrCannotStore
 				}
 				keeping = it.KeepingFee

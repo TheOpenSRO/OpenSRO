@@ -745,8 +745,8 @@ func TestChildItemCountIsAnOptionalSuffix(t *testing.T) {
 	if got := load(append(append([]string(nil), row...), "1")).ChildItemCount; got != 1 {
 		t.Errorf("column 89 loaded ChildItemCount %d, want 1", got)
 	}
-	if ItemCSVColumnCount != 102 {
-		t.Errorf("ItemCSVColumnCount %d, want 102", ItemCSVColumnCount)
+	if ItemCSVColumnCount != 103 {
+		t.Errorf("ItemCSVColumnCount %d, want 103", ItemCSVColumnCount)
 	}
 	// Round 795: column 90 is Desc2, a ride scroll's level list.
 	withDesc := append(append([]string(nil), row...), "1", "120")
@@ -791,6 +791,17 @@ func TestChildItemCountIsAnOptionalSuffix(t *testing.T) {
 	for cell, want := range map[string]int{"3": 3, "-1": 0} {
 		if got := load(append(append([]string(nil), withInt...), cell)).MaxSockets; got != want {
 			t.Errorf("column 101 %q loaded MaxSockets %d, want %d", cell, got, want)
+		}
+	}
+	// Column 102 is the packed storage flags byte (itemdata column 19): an
+	// export older than it has no value and loads both bits set, and a real
+	// row's 0x80/0x40 decide the personal and guild tests.
+	if got := load(append(append([]string(nil), withInt...), "3")).StoreFlags; got != 0xC0 {
+		t.Errorf("a 102-column export loaded StoreFlags %#x, want %#x", got, 0xC0)
+	}
+	for cell, want := range map[string]int{"0": 0, "64": 0x40, "128": 0x80, "192": 0xC0} {
+		if got := load(append(append([]string(nil), withInt...), "3", cell)).StoreFlags; got != want {
+			t.Errorf("column 102 %q loaded StoreFlags %#x, want %#x", cell, got, want)
 		}
 	}
 }
