@@ -136,7 +136,11 @@ func (s *ScrollCaster) addOnPoint(ctx context.Context, characterID int64, option
 		if memberID < 0 {
 			return p, false, reverseNoPartyMember
 		}
-		e, ok := s.hub.EntityByCharacterID(memberID)
+		mhub := s.hubOfCharacter(memberID)
+		if mhub == nil {
+			return p, false, reverseInvalidTargetArea
+		}
+		e, ok := mhub.EntityByCharacterID(memberID)
 		if !ok {
 			return p, false, reverseInvalidTargetArea
 		}
@@ -179,7 +183,11 @@ func (s *ScrollCaster) savedRequest(ctx context.Context, sess *gateway.Session, 
 	if !ok || s.hub == nil {
 		return reply(&ReverseSavedResult{Reason: "saved locations are not kept here"})
 	}
-	e, ok := s.hub.EntityBySession(sess.ID())
+	hub := s.hubFor(sess)
+	if hub == nil {
+		return reply(&ReverseSavedResult{Reason: "not in the world"})
+	}
+	e, ok := hub.EntityBySession(sess.ID())
 	if !ok {
 		return reply(&ReverseSavedResult{Reason: "not in the world"})
 	}
