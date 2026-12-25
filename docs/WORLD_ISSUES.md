@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1109 — The helper mark (pull request #30 from Zeidev)
+
+- The helper mark works: action 1011 switches it, everybody around sees it (`SYSTEM_HELPERMARK`, `res\etc\helpermark.bsr` above the head), and it is kept with the character (new column `helper_mark`).
+- READ s:0x518b80, c:0x794122: it is bit 2 of the same byte as the beginner's mark (`_CHAR.AutoInvestExp`); the client flips it in the flags it has and sends them all on 0x7402; 0xB402 {u32 uid, u8 flags} tells the view. It has no level limit. A request with bit 1 above level 19 is refused whole, without an answer.
+- READ s:0x4e4f0f: reaching level 20 clears the beginner's mark and tells the view; before, the others saw it go only with the next spawn record.
+- READ c:0x9ddb00: one decoration slot: the Free PvP cape's mark, then the guild war mark, then the helper mark. Another player's cape change (as opposed to a cape) does not hide it (OURS: that is not followed here).
+- A server and client change: it needs a server update to be seen.
+
 ## Round 1108 — The tracked quest's NPCs on the world map, refusals in the game's words
 
 - Closes rounds 785's and 850's OPEN on the world map's tracked-quest signs. READ c:0x61bac0, drawn at c:0x6243e5 before the academy's and the party's marks: each NPC of the tracked quest's list has the minimap's sign, 16 x 16, on its npcpos spot, on the world map and the local maps. OURS: none on a dungeon's floor, where the original runs the field's sum on the dungeon's numbers.

@@ -1,6 +1,9 @@
 package session
 
-import "github.com/TheOpenSRO/OpenSRO/server/internal/world"
+import (
+	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+)
 
 // OpLevelUpEffect is retail's 0x3054 for a character (round 859): u32 the
 // object that levelled. The retail GameServer's GObjPC_SetLevel (s:0x4e4d90,
@@ -30,12 +33,17 @@ func LevelUpEffect(characterID int64) []byte {
 // Round 921: lu is that OpLevelUp; each one is also a level_up event with
 // its from and to (events921.go), so a gain of several levels in one
 // message is one event.
-func announceLevelUp(hub *world.Hub, characterID int64, lu *LevelUp) {
+func announceLevelUp(hub *world.Hub, characterID int64, lu *LevelUp, stores ...character.Store) {
 	if hub == nil {
 		return
 	}
 	if lu != nil {
 		publishLevelUp(hub, characterID, int(lu.From), int(lu.NewLevel))
+		var markStore character.BeginnerStore
+		if len(stores) > 0 {
+			markStore, _ = stores[0].(character.BeginnerStore)
+		}
+		beginnerLevelUp(hub, characterID, int(lu.NewLevel), markStore)
 	}
 	sendAboutOwner(zoneOf(hub, characterID), characterID, OpLevelUpEffect, LevelUpEffect(characterID))
 }

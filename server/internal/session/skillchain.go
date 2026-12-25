@@ -315,7 +315,7 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	sendCast(view, msg)
 	if sess != nil {
 		for _, lu := range levelUps {
-			announceLevelUp(d.hub, casterID, lu)
+			announceLevelUp(d.hub, casterID, lu, d.chars)
 			_ = sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()})
 		}
 		for _, k := range kills {

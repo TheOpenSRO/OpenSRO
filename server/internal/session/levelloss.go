@@ -90,6 +90,8 @@ type expReturned struct {
 	added int64
 	// levelUp is the OpLevelUp to send when a level came back, else nil.
 	levelUp *LevelUp
+	// chars is where the level's beginner's mark is kept (beginnerLevelUp).
+	chars character.Store
 }
 
 // returnExp is slot 0x170 with a positive amount after a resurrection (round
@@ -97,7 +99,7 @@ type expReturned struct {
 // and its stat points, Str and Int only above MaxLevel
 // (character.LevelsRewarded). It takes the leveling lock itself.
 func returnExp(ctx context.Context, chars character.Store, hub *world.Hub, mp *mana.Tracker, characterID, amount int64) (expReturned, error) {
-	var out expReturned
+	out := expReturned{chars: chars}
 	if amount <= 0 {
 		return out, nil
 	}
@@ -142,7 +144,7 @@ func tellExpReturned(sess *gateway.Session, hub *world.Hub, characterID int64, r
 	}
 	g := charmsg.ExpGain{Exp: r.added}
 	if r.levelUp != nil {
-		announceLevelUp(hubOfChar(hub, characterID), characterID, r.levelUp)
+		announceLevelUp(hubOfChar(hub, characterID), characterID, r.levelUp, r.chars)
 		_ = sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: r.levelUp.Encode()})
 		g.LevelUp = true
 		g.StatPoints = uint16(r.levelUp.StatPoints)

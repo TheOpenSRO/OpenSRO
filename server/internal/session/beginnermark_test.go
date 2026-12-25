@@ -16,7 +16,7 @@ func TestBeginnerMark(t *testing.T) {
 	h := BeginnerMarkHandler(w.chars, w.hub)
 	e, _ := w.hub.FindByName("Aria")
 	send := func(flag byte) { _ = h(w.ctx, e.Session, &proto.Packet{Opcode: OpBeginnerMark, Data: []byte{flag}}) }
-	t.Cleanup(func() { noteBeginnerMark(w.id, false) })
+	t.Cleanup(func() { noteBeginnerMark(w.id, false); noteHelperMark(w.id, false) })
 	send(1)
 	if d := w.cl.next(OpBeginnerMarkSet).Data; len(d) != 5 || d[4] != 1 {
 		t.Fatalf("told % x", d)
@@ -26,12 +26,62 @@ func TestBeginnerMark(t *testing.T) {
 	}
 	noteBeginnerMark(w.id, false)
 	beginnerAtEntry(w.ctx, w.chars, w.id)
-	if beginnerFlag(w.id, 19) != 1 || beginnerFlag(w.id, 20) != 0 {
+	if markFlags(w.id, 19)&beginnerMarkBit != 1 || markFlags(w.id, 20)&beginnerMarkBit != 0 {
 		t.Error("the mark is for levels below 20")
 	}
 	send(0)
 	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 0 {
 		t.Errorf("told % x", d)
+	}
+	send(2)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; len(d) != 5 || d[4] != 2 {
+		t.Fatalf("helper told % x", d)
+	}
+	if on, _ := w.chars.HelperMark(w.ctx, w.id); !on {
+		t.Error("helper not kept")
+	}
+	if markFlags(w.id, 99) != 2 {
+		t.Errorf("helper has a level limit: %d", markFlags(w.id, 99))
+	}
+	send(3)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 3 {
+		t.Errorf("both marks told % x", d)
+	}
+	send(2)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 2 {
+		t.Errorf("beginner off told % x", d)
+	}
+	w.cl.none(OpBeginnerMarkSet)
+	// Bit 1 at level 20 refuses the whole request, helper bit included.
+	w.hub.SetLevel(w.id, 20)
+	send(3)
+	w.cl.none(OpBeginnerMarkSet)
+	if left := markFlags(w.id, 20); left != 2 {
+		t.Errorf("a level-20 request changed the marks: %d", left)
+	}
+	// Reaching 20 with both marks on clears bit 1 and tells the view.
+	w.hub.SetLevel(w.id, 19)
+	send(3)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 3 {
+		t.Fatalf("both before 20 told % x", d)
+	}
+	beginnerLevelUp(w.hub, w.id, 20, w.chars)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 2 {
+		t.Errorf("reaching 20 told % x", d)
+	}
+	if left := markFlags(w.id, 20); left != 2 {
+		t.Errorf("the beginner bit was not cleared: %d", left)
+	}
+	if on, _ := w.chars.BeginnerMark(w.ctx, w.id); on {
+		t.Error("the beginner bit was not cleared in the store")
+	}
+	// Unknown bits are masked: a repeated 4 sends nothing.
+	send(0)
+	w.cl.next(OpBeginnerMarkSet)
+	send(4)
+	w.cl.none(OpBeginnerMarkSet)
+	if helper, _ := w.chars.HelperMark(w.ctx, w.id); helper {
+		t.Error("a request of 4 changed the helper bit")
 	}
 }
 

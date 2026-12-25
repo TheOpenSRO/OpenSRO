@@ -17,6 +17,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - The Nasrun run effects play on moving bodies ([#26](https://github.com/TheOpenSRO/OpenSRO/pull/26))
   - A worn item can be put on the quick slot bar ([#28](https://github.com/TheOpenSRO/OpenSRO/pull/28))
   - An item move during a suit change cancels the change ([#29](https://github.com/TheOpenSRO/OpenSRO/pull/29))
+  - The helper mark ([#30](https://github.com/TheOpenSRO/OpenSRO/pull/30))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

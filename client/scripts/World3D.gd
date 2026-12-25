@@ -8983,6 +8983,11 @@ func _exit_tree() -> void:
 			(m as AuraModel).release()
 	_war_marks.clear()
 	_war_mark_row = {}
+	for m in _helper_marks.values():
+		if is_instance_valid(m):
+			(m as AuraModel).release()
+	_helper_marks.clear()
+	_helper_mark_row = {}
 	AuraModel.star_height_of = Callable()
 	if _hud_player_info != null:
 		_hud_player_info.hwan_gauge.reset()
@@ -26275,6 +26280,7 @@ func _physics_process(delta: float) -> void:
 	# cadence; the original asks every frame -- a change shows within 0.25 s).
 	if Engine.get_process_frames() % 15 == 0:
 		_update_war_marks()
+		_update_helper_marks()
 	_tick_decos(delta)
 	_tick_skill_slides(delta)
 	_tick_skill_cooldowns(delta)
@@ -39552,6 +39558,8 @@ func _run_action(action_id: int) -> String:
 			"free_pvp":
 				_wire_free_pvp()
 				what = _free_pvp_ui.toggle()
+			"helper":
+				what = _action_helper()
 			_:
 				what = "no such action"
 	print("ACTION %d (%s): %s" % [action_id, kind, what])
@@ -39577,6 +39585,14 @@ func _request_emote(emote: int) -> String:
 		return "not sent (not connected)"
 	NetClient.request_emote(emote)
 	return "0x3091 [%02x] sent" % emote
+
+## Helper mark (action 1011, READ: toggles bit 2 of the flags 0x7402 sends).
+func _action_helper() -> String:
+	if not NetClient.is_connected_to_server():
+		return "not sent (not connected)"
+	var on := not NetClient.own_helper()
+	NetClient.send_helper(on)
+	return "0x7402 [%02x] sent" % ((1 if NetClient.own_beginner() else 0) | (2 if on else 0))
 
 ## Auto Attack (0x793b00 case 0x3ea, READ): the object click 0x792f00 on the
 ## selection. A selected monster is attacked; anything else does nothing, as
@@ -44157,6 +44173,54 @@ func _war_mark_on(uid: int, body: Node3D, what: int) -> void:
 		had.release()
 		_war_marks.erase(uid)
 		print("World3D: guild war mark off uid %d" % uid)
+
+# --- The helper mark (HelperMark has the READ) ---------------------------------
+
+var _helper_marks := {}
+var _helper_mark_row := {}
+
+## After _update_war_marks: a body that shows the war mark shows no helper mark.
+func _update_helper_marks() -> void:
+	if _helper_mark_row.is_empty():
+		_helper_mark_row = HelperMark.row()
+		if _helper_mark_row.is_empty():
+			return
+	if BsrEffect.archive == null:
+		_deco_archive()
+	var seen := {}
+	if player != null and is_instance_valid(player) and NetClient.own_character_id >= 0:
+		var own_uid := NetClient.own_character_id & 0xffffffff
+		var changing := _free_pvp_ui != null and _free_pvp_ui.model.changing
+		_helper_mark_on(own_uid, player, HelperMark.shown(NetClient.own_helper(),
+			FreePvpNet.caped(NetClient.own_cape), changing, _war_marks.has(own_uid)))
+		seen[own_uid] = true
+	for id in _other_bodies:
+		var body: Node3D = _other_bodies[id]
+		if body == null or not is_instance_valid(body):
+			continue
+		var uid := int(id) & 0xffffffff
+		_helper_mark_on(uid, body, HelperMark.shown(bool(NetClient.helpers.get(uid, false)),
+			FreePvpNet.caped(NetClient.cape_of(uid)), false, _war_marks.has(uid)))
+		seen[uid] = true
+	for uid in _helper_marks.keys():
+		if not seen.has(uid):
+			_helper_mark_on(int(uid), null, false)
+
+func _helper_mark_on(uid: int, body: Node3D, on: bool) -> void:
+	var had: AuraModel = _helper_marks.get(uid)
+	if had != null and (not is_instance_valid(had) or had.host != body):
+		if is_instance_valid(had):
+			had.release()
+		_helper_marks.erase(uid)
+		had = null
+	if on and had == null and body != null:
+		var m := AuraModel.spawn(String(_helper_mark_row["path"]), body, String(_helper_mark_row["bone"]), _helper_mark_row["offset"])
+		if m != null:
+			m.name = "HelperMark"
+			_helper_marks[uid] = m
+	elif not on and had != null:
+		had.release()
+		_helper_marks.erase(uid)
 
 ## A body's `*` height (GuildWarMark.star_height of its characterInfo Size).
 func _star_height_of(body: Node3D) -> float:

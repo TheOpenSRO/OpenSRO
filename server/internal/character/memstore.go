@@ -46,6 +46,8 @@ type MemStore struct {
 	titles map[int64]memTitle
 	// beginners holds the characters whose beginner's mark is on (round 1094).
 	beginners map[int64]bool
+	// helpers holds the characters whose helper mark is on.
+	helpers map[int64]bool
 	// accountNames are the accounts' login names Search shows (round 923,
 	// SetAccountNames); nil none.
 	accountNames func(accountID int64) string

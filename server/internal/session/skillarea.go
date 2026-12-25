@@ -123,7 +123,7 @@ func (c *castContext) finishPlayerArea(sess *gateway.Session, a areaRoll, res *A
 	}
 	return func() error {
 		for _, lu := range levels {
-			announceLevelUp(c.d.hub, c.casterID, lu)
+			announceLevelUp(c.d.hub, c.casterID, lu, c.d.chars)
 			if err := sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()}); err != nil {
 				return err
 			}
