@@ -9115,6 +9115,14 @@ func _tick_idle_animations(delta: float) -> void:
 		var skeleton: Skeleton3D = entry[0]
 		if not skeleton.is_inside_tree():
 			continue
+		# Round 1085: the equipment view's idle pose advances only while its
+		# window is shown (READ, vslot_012 0x6ab6b0 tests 0xb8f530); hidden,
+		# the frame's clock is given back to its phase.
+		if skeleton.has_meta(PAPER_DOLL_META) and (_paper_doll == null or not _paper_doll.is_active()):
+			entry[3] = PaperDoll.held_phase(float(entry[3]), false, delta)
+			culled += 1
+			alive.append(entry)
+			continue
 		var pose := true
 		var audible := true
 		var info: Array = MonsterCrowd.CullCache.NONE
@@ -14221,6 +14229,9 @@ func _player_look(equipped: Dictionary) -> CharacterLook:
 ## the original renders the character in that window. Rebuilt whenever the
 ## equipment changes.
 var _paper_doll: PaperDoll = null
+## The equipment view's skeleton in _animated (round 1085): its pose is held
+## while the pane is hidden (PaperDoll.held_phase).
+const PAPER_DOLL_META := &"opensro_paper_doll"
 
 func _refresh_paper_doll(look: CharacterLook, body: String) -> void:
 	if _hud_panels == null:
@@ -14256,6 +14267,7 @@ func _refresh_paper_doll(look: CharacterLook, body: String) -> void:
 	var idle := _body_animation_for(body, BsrReader.AnimationEntry.TYPE_STAND, _look_group(look, body))
 	if idle != null and _frame_count(idle) > 1:
 		Skeleton3DBuilder.apply_ban_pose_at(doll_skeleton, idle, 0.0, true)
+		doll_skeleton.set_meta(PAPER_DOLL_META, true)
 		_animated.append([doll_skeleton, idle, _frame_count(idle), 0.0, true, _idle_anim_time, null])
 	_hud_panels.set_paper_doll_texture(_paper_doll.get_texture(), _paper_doll)
 

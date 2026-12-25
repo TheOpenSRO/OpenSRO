@@ -161,6 +161,12 @@ func set_active(active: bool) -> void:
 func is_active() -> bool:
 	return render_target_update_mode == SubViewport.UPDATE_ALWAYS
 
+## Round 1085: while the pane is hidden its idle pose does not advance
+## (vslot_012 0x6ab6b0 tests 0xb8f530, see set_active): the frame's clock is
+## given back to the phase, so showing it again resumes where it froze.
+static func held_phase(phase: float, shown: bool, delta: float) -> float:
+	return phase if shown else phase - delta
+
 ## Rendered pixels per picture pixel: the buffer follows the picture's size
 ## on screen (round 695, ViewportPixels), so at UI scale 2.0 the equipment
 ## view's 176x318 picture renders 352x636. 1.0 outside the equipment view.

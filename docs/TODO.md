@@ -3111,9 +3111,10 @@ What round 633 read and built is in `docs/protocol/inventory_window.md`.
   click while holding the item. Ours does the same since round 652 (the hover-turn is gone).
 - **The selected tab's text flag 2** (`0x64cc30` → `0x8b44b0(0,2)` → the glyph mode in
   `0x8b39e0`). What it draws is not read, so nothing is drawn for it.
-- **The preview's pose advances while hidden.** It no longer renders while hidden (round 633's
-  review), but the idle is still stepped by World3D. Retail steps it only while shown
-  (`vslot_012` `0x6ab6b0` tests `0xb8f530`).
+- [x] **The preview's pose advances while hidden.** It no longer renders while hidden (round 633's
+  review); round 1085 holds its idle pose too: the doll's skeleton is tagged in `_animated` and
+  `_tick_idle_animations` gives the hidden frames' clock back to its phase
+  (`PaperDoll.held_phase`, `paper_doll_pose_test`), as `vslot_012` `0x6ab6b0` tests `0xb8f530`.
 - **The academy's rank and leader marks.** Their show code is read (`0x6e9de3..0x6e9e6f`, the rank
   byte's art) but not built: this client keeps no academy data. The party's are built.
 - **The party race mark always shows China's art**, because the server does not send the leader's
