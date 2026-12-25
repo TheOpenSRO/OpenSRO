@@ -3007,6 +3007,7 @@ func _try_initialize_pk2_ui() -> void:
 	# through the panels' HeldIcon, and what it puts down off the panels
 	# (a quick slot, the world) comes back here.
 	_hud_panels.held_dropped_outside.connect(_on_held_dropped_outside)
+	_hud_panels.held_cancelled.connect(_on_held_cancelled)
 	_hud_panels.skill_use_requested.connect(_on_skill_use_requested)
 	# Round 786: a quick slot holding a skill shows the retail skill tooltip
 	# in the original's blue window (CIFSlotWithHelp::vslot_048 0x686db0:
@@ -15346,12 +15347,7 @@ func _on_quickslot_drop_requested(at: Vector2, from: int) -> void:
 	if to == from:
 		return
 	if to < 0:
-		_quickslot_skills.erase(from)
-		_quickslot_items.erase(from)
-		_quickslot_actions.erase(from)
-		_hud_underbar.clear_slot(from)
-		print("World3D: quickslot %d removed (put down off the bar)" % from)
-		_save_hotbar()
+		_remove_quickslot(from, "put down off the bar")
 		return
 	var from_tex := _hud_underbar.slot_icon(from)
 	var to_tex := _hud_underbar.slot_icon(to)
@@ -15367,6 +15363,22 @@ func _on_quickslot_drop_requested(at: Vector2, from: int) -> void:
 	_hud_underbar.set_slot_item(to, from_tex)
 	_hud_underbar.set_slot_item(from, to_tex)
 	print("World3D: quickslots %d and %d changed places" % [from, to])
+	_save_hotbar()
+
+## A quick slot's icon let go without a target (the right button's cancel):
+## CIFUnderBar::vslot_026 clears a slot whose +0x3b1 flag is set (INFERRED).
+func _on_held_cancelled(what: Dictionary) -> void:
+	if String(what.get("kind", "")) == "quickslot":
+		_remove_quickslot(int(what.get("slot", -1)), "cancelled")
+
+func _remove_quickslot(from: int, why: String) -> void:
+	if _hud_underbar == null or from < 0:
+		return
+	_quickslot_skills.erase(from)
+	_quickslot_items.erase(from)
+	_quickslot_actions.erase(from)
+	_hud_underbar.clear_slot(from)
+	print("World3D: quickslot %d removed (%s)" % [from, why])
 	_save_hotbar()
 
 ## A right click on a learned skill in the skill window (round 652): cast it,

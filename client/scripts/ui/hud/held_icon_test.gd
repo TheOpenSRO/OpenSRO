@@ -308,6 +308,21 @@ func _click(at: Vector2) -> void:
 		await process_frame
 
 ## The packets NetClient wrote since the last call, as [opcode, payload].
+func _right_click(at: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	root.push_input(motion)
+	await process_frame
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_RIGHT
+		ev.pressed = pressed
+		ev.position = at
+		ev.global_position = at
+		root.push_input(ev)
+		await process_frame
+
 func _sent(net: Node) -> Array:
 	var peer := net.get("_peer") as StreamPeerBuffer
 	var out: Array = []
@@ -504,7 +519,9 @@ func _bar_checks(panels: Control, held) -> void:
 		panels.call("pick_up_icon", {"kind": "quickslot", "slot": i, "icon": bar.slot_icon(i)}, bar.slot_icon(i),
 			bar.slot_icon_rect(i), bar.slot_node(i).get_global_rect().get_center()))
 	var drops: Array = []
+	var cancels: Array = []
 	panels.connect("held_dropped_outside", func(what: Dictionary, _at: Vector2) -> void: drops.append(what))
+	panels.connect("held_cancelled", func(what: Dictionary) -> void: cancels.append(what))
 	bar.set_slot_item(1, _texture(32, 32))
 	var s1 := bar.slot_node(1)
 	var up := bar.control([19])
@@ -523,6 +540,11 @@ func _bar_checks(panels: Control, held) -> void:
 	_check(held != null and bool(held.call("is_holding")) and drops.is_empty(),
 		"... and the quick slot stays on the cursor, not put down (drops %s)" % [drops])
 	_check(bar.slot_has_item(1), "... and quick slot 1 still holds its icon")
+	await _right_click(Vector2(100, 100))
+	_check(not bool(held.call("is_holding")) and cancels.size() == 1 \
+		and String((cancels[0] as Dictionary).get("kind", "")) == "quickslot" \
+		and int((cancels[0] as Dictionary).get("slot", -1)) == 1,
+		"a right click cancels the held quick slot and tells the bar to remove it")
 	if held != null:
 		held.call("cancel")
 	bar.queue_free()
