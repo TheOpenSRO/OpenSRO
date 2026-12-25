@@ -776,11 +776,10 @@ func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 			by_slot[slot] = wear
 		if slot == SLOT_WEAPON:
 			weapon_kind = (info["type_ids"] as PackedInt32Array)[3]
-	# CCObjCharacter 0xa5bcd0 hides both held items in avatar_nasrun groups.
-	# Keep the underlying weapon kind for combat and restore the items on expiry.
-	if spirit_group != "":
-		by_slot.erase(SLOT_WEAPON)
-		by_slot.erase(SLOT_SHIELD)
+	# Round 1083: a spirit's held weapon and shield are built and
+	# kept drawn or hidden per clip, not left out of the wears: the original
+	# hides them for clips from the avatar_nasrun groups and shows them for
+	# clips from any other group (HeldItems, READ op 2 0xa5bcd0).
 	# Round 1080 (READ FUN_00a60c60): an armour slot of a complete
 	# set that lists two models wears model [1] (the `_fullset.bsr`) instead of
 	# model [0]; when any piece comes off the set is no longer complete and

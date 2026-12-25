@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1083 — Devil's spirit swings the weapon, the bow's arrow lets go (pull request #3 from Zeidev)
+
+- An attack in devil's spirit played the unarmed punch. READ c:0xa5faf0: the spirit's animation group plays an action it has a clip for, otherwise the weapon's group does, and `default` last. The choice is made per action now.
+- READ c:0xa5bcd0: the held weapon and shield are hidden for clips of the spirit's groups and shown for the others. They were left out for the whole spirit.
+- The bow's ready arrow stayed in the hand for four seconds after the shot. It goes with the cast's other loops.
+- Frame rate in Jangan and among 500 monsters: the same (MEASURED). OPEN: not measured with a character in the spirit.
+
 ## Round 1082 — The fortress clerks sell siege weapons
 
 - Siege hammers and axes worked since round 1065, but the known game files give no player one. The fortress clerks in Jangan, Hotan and Constantinople now sell them in a "Weapon" tab behind their own goods: the degrees 6 to 11, for levels 42 to 101, at the price in the item's row. OURS, the project owner's decision.

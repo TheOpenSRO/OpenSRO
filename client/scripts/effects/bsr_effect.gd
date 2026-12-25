@@ -73,6 +73,9 @@ var bone := ""
 var offset := Vector3.ZERO
 var follow := false
 var done := false
+## Kept by a cast's decoration until its stop_loops (round 1083: an arrow's
+## READY loop was not released and stayed in the hand for its 4 s life).
+var kept := false
 
 static func templates() -> MonsterDraw.Templates:
 	if _templates == null:
@@ -144,6 +147,7 @@ static func _make(p: String, spec: Dictionary) -> BsrEffect:
 		if not bool(c[1]):
 			last_shot = maxf(last_shot, (c[0] as BanReader.ParsedAnimation).duration_seconds())
 	o._end_s = last_shot if last_shot > 0.0 else LOOP_MAX_S
+	o.kept = bool(spec.get("kept", false))
 	# A mover's object lives until its carrier goes (READ: removed on arrival).
 	if bool(spec.get("until_freed", false)):
 		o._end_s = INF
