@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/siege"
@@ -90,8 +91,29 @@ func TestFortressGates1058(t *testing.T) {
 	if _, wall := cosLeg(o, world.Position{X: x0, Y: 123, Z: z0}, world.Position{X: x1, Y: 123, Z: z1}); wall {
 		t.Error("a COS above the gate was stopped")
 	}
+	// A monster's leg meets the same closed gate at the same point, and high
+	// ground over the gate stays free.
+	monsters := combat.NewHub()
+	ai := &monsterAI{monsters: monsters, world: hub}
+	m := monsters.Spawn(bucket, "Mangyang", x0, 0, z0, 1000, 0, 0, 0)
+	ai.startLeg(&brain{id: m.ID, m: *m}, x1, z1, 0, "leg")
+	after, _ := monsters.Get(m.ID)
+	if way := math.Hypot(after.DestX-x0, after.DestZ-z0); math.Abs(way-49.8) > 0.01 {
+		t.Errorf("a monster crossed the closed gate: way=%.2f", way)
+	}
+	high := monsters.Spawn(bucket, "Mangyang", x0, 123, z0, 1000, 0, 0, 0)
+	ai.startLeg(&brain{id: high.ID, m: *high}, x1, z1, 0, "leg")
+	afterHigh, _ := monsters.Get(high.ID)
+	if afterHigh.DestX != x1 || afterHigh.DestZ != z1 {
+		t.Errorf("a monster above the gate was stopped: dest (%.2f, %.2f)", afterHigh.DestX, afterHigh.DestZ)
+	}
 	gate.State = siege.StateOpen
 	want("an open gate", 8, 1900, false)
+	openMonster := monsters.Spawn(bucket, "Mangyang", x0, 0, z0, 1000, 0, 0, 0)
+	ai.startLeg(&brain{id: openMonster.ID, m: *openMonster}, x1, z1, 0, "leg")
+	if afterOpen, _ := monsters.Get(openMonster.ID); afterOpen.DestX != x1 || afterOpen.DestZ != z1 {
+		t.Errorf("a monster was stopped by an open gate: dest (%.2f, %.2f)", afterOpen.DestX, afterOpen.DestZ)
+	}
 	gate.State = siege.StateBroken
 	want("a broken gate", 8, 1900, false)
 }

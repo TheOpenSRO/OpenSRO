@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1116 — Monsters stop at closed fortress gates (pull request #37 from Zeidev)
+
+- Monsters stop at a shut fortress gate, a standing barricade and the other fortress structures, and at an instance's closed doors, as players do (READ s:0x4aac00: monsters have the same check as players and COS). Until now they walked through.
+- A monster on the wall, more than 100 above the gate's foot, is not stopped (OURS, the players' rule).
+- A leg cut short at a gate takes its height from where it stops, not from the ground beyond the gate.
+- A server change: it needs a server update.
+
 ## Round 1115 — /goto finds a living unique (pull request #35 from Zeidev)
 
 - The GM command `/goto <unique>` goes to where that unique stands now. It takes the code name, the id or the display name, and works for any monster of the table that is alive in the world. One that is not alive is refused, as before.

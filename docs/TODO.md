@@ -22,9 +22,8 @@ rounds 1055-1075). Its OPEN points are kept in that document; the ones worth pic
 - [ ] When the original's upgrade time starts again after a lost war (OURS: not).
 - [ ] Whether a monster drops the blacksmiths' hammers (no known table names one).
 - [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped (OURS).
-      Pets and mounts stop as players do since round 1111 (`cosLeg`/`doorStop`); monsters do not yet
-      (READ: CGObjMob has the same function, s:0x4aac00). An open gate lets blows through (OPEN: the
-      flag does not change with the gate's state).
+      Pets, mounts and monsters stop at shut gates (`cosLeg`/`doorStop`, and `monsterAI.startLeg`);
+      an open gate still lets blows through (OPEN: the flag does not change with the gate's state).
 - [x] Round 1074's rain around the character and the Christmas snow, and the skill cooldown
       group (PR #10), have no open items.
 

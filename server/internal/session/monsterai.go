@@ -2569,6 +2569,19 @@ func (a *monsterAI) startLeg(b *brain, destX, destZ float64, mode uint8, what st
 		a.tracef("ai: monster %d %s to (%.0f,%.0f) stops at a wall at (%.1f,%.1f)", b.id, what, destX, destZ, cx, cz)
 		destX, destZ = cx, cz
 	}
+	// A shut gate or door stops a monster as it stops a player and a COS
+	// (READ s:0x4aac00: CGObjMob's leg runs the same gate test).
+	if gx, gz, blocked := doorStop(a.world, world.Entity{Zone: b.m.Zone, Pos: world.Position{X: b.m.X, Y: b.m.Y, Z: b.m.Z}}, b.m.X, b.m.Z, destX, destZ); blocked {
+		if math.Hypot(gx-b.m.X, gz-b.m.Z) < navMinLeg {
+			a.tracef("ai: monster %d %s to (%.0f,%.0f) meets a shut gate at once", b.id, what, destX, destZ)
+			return
+		}
+		if !math.IsNaN(endY) { // the height where it stops, not beyond the gate
+			_, _, endY, _ = navLegEnd(b.m.Zone, b.m.X, b.m.Y, b.m.Z, gx, gz)
+		}
+		a.tracef("ai: monster %d %s to (%.0f,%.0f) stops at a shut gate at (%.1f,%.1f)", b.id, what, destX, destZ, gx, gz)
+		destX, destZ = gx, gz
+	}
 	m, ok := a.monsters.SetMotion(b.id, destX, destZ, speed, mode)
 	if !ok {
 		return
