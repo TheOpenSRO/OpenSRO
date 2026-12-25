@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.809**, updated 2026-12-24.
+Client **v0.1.810**, updated 2026-12-25.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -26,13 +26,13 @@ Client **v0.1.809**, updated 2026-12-24.
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
-| [Bots](#bots) | 6 |  |  |  | 6 |
+| [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 239 | 20 | 1 | 6 | 266 |
+| **All** | 240 | 20 | 1 | 6 | 267 |
 
 ## Biggest gaps
 
-- Fortress War is playable, but not yet tried with full guilds. Guilds fight for a fortress, are rewarded for holding it, repair and upgrade it, have items made there and use them, post guards in peace, open and shut its gates, give members positions for the war, buy blessings, open a cave of monsters and return to it from the action window.
+- Fortress War is playable and was tried with guilds of bots, but not yet with full guilds of players. Guilds fight for a fortress, are rewarded for holding it, repair and upgrade it, have items made there and use them, post guards in peace, open and shut its gates, give members positions for the war, buy blessings, open a cave of monsters and return to it from the action window.
 - Forgotten World supports instances. The Job Temple, Pharaoh's Tomb and the Jupiter Temple are open.
 - The Game tab in Options is visible but its controls are inactive.
 
@@ -88,7 +88,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Reverse return scroll | ✅ Supported | Return to your last recall point, your death location or a spot on the world map. |
 | Arrival guard | ✅ Supported | Stay hidden while loading and protected for six seconds after arrival. |
 | Saved position on logout | ✅ Supported | Servers can save your logout position. Recall and death points are always saved. |
-| Minimap | ✅ Supported | Find NPCs, monsters, party members, quests and uniques. Pets and mounts have no markers. |
+| Minimap | ✅ Supported | Find NPCs, monsters, party members, quests, uniques, pets and mounts. |
 | World map | 🟡 Partial | Explore cities and dungeon floors. The guide list and marker tips are missing. |
 | Time of day | ✅ Supported | Watch daylight fade, lanterns light up and the sky change through the night. |
 | Weather (rain, snow) | ✅ Supported | Rain and snow come and go by region when the server enables weather. |
@@ -443,6 +443,7 @@ Automate hunting and town trips where the server allows it.
 | Declared bots and the bot policy | ✅ Supported | Allow declared bots, limit them or allow only the built-in bot. Undeclared bots can go undetected. |
 | Bot bridge (a bot program beside the client) | ✅ Supported | Connect a local bot to the client when both the player and server allow it. |
 | Built-in bot (oBot inside the client) | ✅ Supported | Fight first and pick up one nearby drop between kills. Edit a hunting profile in game and track kills, EXP, gold, loot and deaths per hour. |
+| Practice fortress war | ✅ Supported | Server owners can have guilds of bots fight a whole fortress war on a test server (`swarm war`) and read what happened. |
 
 ## Client platforms
 

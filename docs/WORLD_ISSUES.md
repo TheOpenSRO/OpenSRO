@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1088 — Whole guilds of bots fight a fortress war (`swarm war`)
+
+- `swarm war` (OURS, a test tool): masters sign up with the official over the wire, everybody enters by the field's gates, breaks gates, towers and the heart, fights, lies down and comes back. No GM command. Ways are found on a grid walked once with the server's own navigation mesh.
+- MEASURED, 64 fighters in four guilds, 20 minutes: 498 deaths, each returned; 555 gate uses; three gates and three towers broken; the ground cleared at the end; no error in the server's log.
+- MEASURED, 90 fighters, 25 minutes: the heart fell and the guild took the fortress; everything stood whole again; attackers were refused for five minutes (0x1c1e) and entered right after; a guild with one member was refused at the sign-up; the master received the reward; the kills' items matched the bags, 24 of 24.
+- OPEN: not seen in a whole war yet: a holder losing its fortress and fighting for it again, the union's way back, rewards with full bags, Hotan's and the Bandit fortress. Bots of the holder do not open their own gates.
+
 ## Round 1087 — The equipment view's character holds still while its window is closed (pull request #18 from Zeidev)
 
 - READ `vslot_012` 0x6ab6b0 tests 0xb8f530: the preview's pose is stepped only while it is shown. Ours kept its clock running; the hidden frames are now given back to the pose's phase, so it resumes where it stopped.

@@ -105,6 +105,7 @@ type config struct {
 	probe                   bool
 	probeCfg                probeConfig
 	hunt                    huntConfig
+	war                     warConfig
 }
 
 // stats are the run's counters.
@@ -617,6 +618,7 @@ func usage() {
   swarm status [-prefix swarm] [-addr HOST:PORT] [-pg DSN]
   swarm down   -pg DSN [-prefix swarm]
   swarm items  -pg DSN [-n 10]
+  swarm war    -addr HOST:PORT -pg DSN -data DIR [-n 60] [-fortress 1] [-guilds 3] [-union]
 `)
 	os.Exit(2)
 }
@@ -669,8 +671,17 @@ func main() {
 	fs.IntVar(&hc.stepMs, "fleet-step-ms", 50, "up -hunt: how often a fleet steps each bot, milliseconds")
 	fs.BoolVar(&hc.noFleet, "no-fleet", false, "up -hunt: seed the bots and write the profiles, start no fleet")
 	fs.BoolVar(&hc.noNav, "no-nav", false, "up -hunt: do not test the spots for walkable ground")
+	wc := &cfg.war
+	fs.Int64Var(&wc.fortress, "fortress", 1, "war: the fortress: 1 Jangan, 3 Hotan, 6 Bandit")
+	fs.IntVar(&wc.guilds, "guilds", 3, "war: how many guilds the bots are spread over")
+	fs.BoolVar(&wc.union, "union", false, "war: the last guild is in the first one's union")
+	fs.DurationVar(&wc.maxTime, "max-time", 2*time.Hour, "war: give up after this long")
+	fs.IntVar(&wc.strong, "strong", 0, "war: the guild, from 0, that gets more bots than the others")
+	fs.BoolVar(&wc.fullBags, "full-bags", false, "war: fill the bags of every second bot")
+	fs.StringVar(&wc.join, "join", "", "war: also put this character, played by a person, into the first guild")
+	fs.StringVar(&wc.mesh, "navmesh", "", "war: the navigation mesh's directory (default: -data's)")
 	switch cmd {
-	case "up", "down", "status", "items", "probe":
+	case "up", "down", "status", "items", "probe", "war":
 	default:
 		usage()
 	}
@@ -704,6 +715,10 @@ func main() {
 			err = errors.New("probe needs -addr")
 		} else {
 			err = probeOnly(cfg)
+		}
+	case "war":
+		if err = checkPrefix(cfg.prefix); err == nil {
+			err = warUp(cfg)
 		}
 	case "down":
 		err = down(cfg)
