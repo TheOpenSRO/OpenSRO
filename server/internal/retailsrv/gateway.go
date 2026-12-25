@@ -37,7 +37,7 @@ func gatewayCodec(c *Config) func() gateway.Codec {
 
 // GatewayServer is the retail gateway listener on addr.
 func GatewayServer(c *Config, addr string) *gateway.Server {
-	return &gateway.Server{Addr: addr, Logger: c.logger(), Codec: gatewayCodec(c), Handle: GatewayHandler(c)}
+	return &gateway.Server{Addr: addr, Logger: c.logger(), Codec: gatewayCodec(c), Handle: GatewayHandler(c), IdleTimeout: idleTimeout()}
 }
 
 // GatewayHandler answers the original client's gateway messages. The

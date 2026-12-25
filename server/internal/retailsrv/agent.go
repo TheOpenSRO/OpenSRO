@@ -30,7 +30,7 @@ func agentCodec(c *Config) func() gateway.Codec {
 // AgentServer is the retail agent listener on addr. onDisconnect is the
 // main server's session-end bookkeeping (nil: none).
 func AgentServer(c *Config, addr string, onDisconnect func(*gateway.Session)) *gateway.Server {
-	return &gateway.Server{Addr: addr, Logger: c.logger(), Codec: agentCodec(c), Handle: AgentHandler(c), OnDisconnect: onDisconnect}
+	return &gateway.Server{Addr: addr, Logger: c.logger(), Codec: agentCodec(c), Handle: AgentHandler(c), OnDisconnect: onDisconnect, IdleTimeout: idleTimeout()}
 }
 
 // AgentLogin is a 0x6103 payload (READ, client 0x4ceb86): u32 token, the
