@@ -10036,6 +10036,10 @@ func _crowd_on_exit(skel: Skeleton3D) -> void:
 ## swaps on the GPU when the new clip is baked, else comes back first.
 func _swap_other_loop(skel: Skeleton3D, anim: BanReader.ParsedAnimation, hint: Array = [], in_ms: float = ClipMixer.LOOP_IN_MS) -> void:
 	_end_body_fidget(skel)
+	# Every other body's loop start carries op 2, as the local player's does:
+	# a stance clip hides its held items, a weapon/sitting clip shows them.
+	if not _skeleton_has_one_shot(skel):
+		_held_for_clip(skel, anim)
 	var frames := _frame_count(anim)
 	if frames > 1 and _crowd_gpu != null and _crowd_gpu.has(skel):
 		if frames > 1 and _crowd_gpu.set_clip(skel, anim, frames, _idle_anim_time):
@@ -14750,8 +14754,6 @@ func _refresh_other_loop(character_id: int) -> void:
 		gait["at"] = [-1]
 		_other_hint_by_skel[(gait["skeleton"] as Object).get_instance_id()] = gait["at"]
 	_swap_other_loop(gait["skeleton"], anim, gait["at"], _loop_in_ms(action))
-	if not _skeleton_has_one_shot(gait["skeleton"]):
-		_held_for_clip(gait["skeleton"], anim)
 
 ## The loop another player's body plays standing or moving: the run (the
 ## walk for a walker, round 781), the stand, or the battle stance after a
@@ -28549,6 +28551,7 @@ func _dress_other(character_id: int) -> void:
 			dt.mark("sounds")
 		var idle := _body_animation_for(body, BsrReader.AnimationEntry.TYPE_SITTING if seated else BsrReader.AnimationEntry.TYPE_STAND, group)
 		var frames := _frame_count(idle)
+		_held_for_clip(skeleton, idle)
 		if ghost != null:
 			pass # its entry is handed over below
 		elif frames > 1:
@@ -28640,6 +28643,7 @@ func _dress_other(character_id: int) -> void:
 func _ghost_handover(character_id: int, node: Node3D, skeleton: Skeleton3D, ghost: CrowdGpu.Body) -> void:
 	var entry: Array = ghost.entry
 	entry[0] = skeleton
+	_held_for_clip(skeleton, entry[1])
 	var fade_e := _crowd_gpu.fade_elapsed(node)
 	# Round 762: a far body fades on the GPU too, so a ghost fading in goes on
 	# with its fade there (its page's start; one still held starts it now).
@@ -28994,6 +28998,7 @@ func _redress_other(character_id: int) -> void:
 		var action := BsrReader.AnimationEntry.TYPE_SITTING if sitting else BsrReader.AnimationEntry.TYPE_STAND
 		var loop := _body_animation_for(body, action, group)
 		var frames := _frame_count(loop)
+		_held_for_clip(skeleton, loop)
 		if frames > 1:
 			_animated.append([skeleton, loop, frames, 0.0, true, _idle_anim_time, null])
 		if moving:
