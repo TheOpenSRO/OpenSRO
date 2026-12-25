@@ -44,7 +44,9 @@ class_name CifEdit
 ## and WM_CHAR 0x16 below 0x20, so not inserted. No range selection is drawn.
 ## The mouse never reaches the EDIT (it is off the window); a press inside the
 ## edit is 0x637290's case 0x201, which only gives the focus (0xb9d9f0) -- no
-## caret placement. OPEN: the Apps key (VK_APPS falls through to the EDIT,
+## caret placement. OURS (round 1053, the user's report): a left press now
+## places the caret under the pointer, since typing a title meant arrow-key
+## walking from the end. OPEN: the Apps key (VK_APPS falls through to the EDIT,
 ## whose DefWindowProc would open its context menu at the hidden window);
 ## not built. OURS: Ctrl+Backspace deletes one character -- the original's
 ## WM_CHAR 0x7f is at or above 0x20 and so is inserted as U+007F.
@@ -650,10 +652,15 @@ static func style_text_edit(edit: TextEdit, colour: Color) -> void:
 func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null:
-		# Every button: no caret placed, no range selected, no menu, no
-		# middle-button paste. A left press gives the edit the keyboard.
+		# Every button: no menu, no middle-button paste. A left press gives the
+		# edit the keyboard and (round 1053, OURS: the user's report -- the
+		# original only gave focus, 0x637290 case 0x201) places the caret
+		# itself under the pointer (column_at_x); no range is selected (the
+		# original marks only by Shift+Home/End).
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and editable:
 			take_keyboard()
+			deselect()
+			caret_column = column_at_x(mb.position.x)
 		if mb.button_index != MOUSE_BUTTON_WHEEL_UP and mb.button_index != MOUSE_BUTTON_WHEEL_DOWN:
 			accept_event()
 		return
@@ -665,6 +672,24 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if _key(k):
 		accept_event()
+
+## The caret column under an x in the edit's coordinates (round 1053, OURS:
+## the user asked for mouse caret placement; the original gave focus only).
+## The column is found in the shaped line the edit draws -- the masked text
+## for a password field (placement's `shown`), so a click lands where the
+## user sees it, not where the hidden text would be -- through the text
+## server's own hit test.
+func column_at_x(x: float) -> int:
+	var p := placement()
+	if p.is_empty():
+		return 0
+	var line: TextLine = p["line"]
+	var shown := String(p["shown"])
+	if line == null or bool(p["placeholder"]) or shown == "":
+		return 0
+	var hit := TextServerManager.get_primary_interface().shaped_text_hit_test_position(
+		line.get_rid(), x - float(p["left"]))
+	return clampi(hit, 0, mini(shown.length(), text.length()))
 
 ## The keyboard to this edit, editing (a left press inside it).
 func take_keyboard() -> void:
