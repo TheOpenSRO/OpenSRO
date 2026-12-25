@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1119 — Other players' weapons are hidden in a devil's spirit (pull request #40 from Zeidev)
+
+- Another player's weapon and shield are hidden while they stand or move in a devil's spirit, from the moment they appear, and shown again for a clip of any other group (READ c:0xa5bcd0, as for the own character since round 1083). Until now a player who came into view in the spirit, sat down or changed equipment could keep the wrong state until their next step.
+- A character with nothing hidden costs no search of the other players, so a crowd arrives as fast as before (by reading, not measured).
+- The client only.
+
 ## Round 1118 — An attack in a devil's spirit swings the held weapon (pull request #39 from Zeidev)
 
 - An attack in a devil's spirit plays the held weapon's clip, with every weapon. Round 1083 meant it to, but a dressed body carried the spirit's group where the weapon's belongs, so the attack still fell back to the unarmed punch.

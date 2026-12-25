@@ -27,6 +27,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Monsters stop at closed fortress gates ([#37](https://github.com/TheOpenSRO/OpenSRO/pull/37))
   - The arrow keys cancel an action at most once in 2 seconds ([#38](https://github.com/TheOpenSRO/OpenSRO/pull/38))
   - An attack in a devil's spirit swings the held weapon ([#39](https://github.com/TheOpenSRO/OpenSRO/pull/39))
+  - Other players' weapons are hidden in a devil's spirit ([#40](https://github.com/TheOpenSRO/OpenSRO/pull/40))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))
