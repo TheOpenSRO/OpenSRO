@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/pcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
@@ -13,6 +14,10 @@ import (
 
 func TestBeginnerMark(t *testing.T) {
 	w := startQuestWorld(t, quest.NewMemStore(), quest819Catalog(nil), nil)
+	// The entry ends by telling an own mark (beginnerAfterEnter). send below
+	// calls the handler beside the session's loop, so let the entry finish.
+	w.cl.send(npctalk.OpSelect, npctalk.EncodeEntity(w.giver.UID))
+	w.cl.next(npctalk.OpSelectResult)
 	h := BeginnerMarkHandler(w.chars, w.hub)
 	e, _ := w.hub.FindByName("Aria")
 	send := func(flag byte) { _ = h(w.ctx, e.Session, &proto.Packet{Opcode: OpBeginnerMark, Data: []byte{flag}}) }
