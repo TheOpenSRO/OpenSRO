@@ -814,10 +814,11 @@ In order. Each is checked off here when it ships in a release, with its round in
       request queue and learns its own id from its own casts' answers;
       an old server's keep-up ends on any cast, a self-cast included (`keepUp.Cancel` in
       `useSkillHandler`) -- whether retail's auto-attack survives a buff cast is not read.
-- [ ] **Duel swings are not the base attack skill.** Round 505 made a plain PvE swing a cast of
-      the weapon's base attack row (`session.plainSwingOf`: its `att` percent, `mc` hit count and
-      mask). `session/duel.go`'s `handleDuelAttack` still deals one skill-less physical blow. Next:
-      give it the same `plainSwingOf` terms, with a duel test that pins them.
+- [x] **Duel swings use the base attack skill.** Round 505 made a plain PvE swing a cast of the
+      weapon's base attack row (`session.plainSwingOf`: its `att` percent, `mc` hit count and
+      mask). `session/duel.go`'s `duelDamage` now resolves every hit with those terms through
+      `resolveDuelBlow` (the percent applied after mitigation), and
+      `TestDuelBlowUsesBaseAttackTerms` pins the two 60 % hits of `SKILL_CH_SWORD_BASE_01`.
 - [x] **A blocked hit with a skill percentage deals 1, not 0 (latent).** CLOSED: every hit, the
       plain swing's included, resolves through `castContext.strike` (a blocked hit is kind 2, 0
       damage, no state), and round 894 wires monster block (`combatSpeciesOf` sets

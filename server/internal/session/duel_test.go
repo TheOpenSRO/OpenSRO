@@ -15,6 +15,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -508,6 +509,41 @@ func TestDuelUsesTheSharedPipeline(t *testing.T) {
 	blocked := combat.ResolveBlow(100, 0, 30, 100, 100, 20, 10, nil, nil)
 	if !blocked.Blocked || blocked.Damage != 0 {
 		t.Errorf("a blocked duel blow = %+v, want no damage", blocked)
+	}
+}
+
+// Round 505 made a plain PvE swing the weapon's base attack skill; the duel
+// now reads the same plainSwingOf row, so the SKILL_CH_SWORD_BASE_01 terms
+// (two hits at 60 %, physical) reach it too.
+func TestDuelBlowUsesBaseAttackTerms(t *testing.T) {
+	ctx := context.Background()
+	chars := character.NewMemStore()
+	aria, err := chars.Create(ctx, 1, "Aria")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bram, err := chars.Create(ctx, 2, "Bram")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := itemsAndSkills{
+		items:  map[int64]*refdata.Item{100: {ID: 100, TypeID4: combat.WeaponCHSword, PhysAttackMin: 30, PhysAttackMax: 30}},
+		skills: map[int64]*refdata.Skill{2: {ID: 2, AttackPercent: 60, HitCount: 2, AttackType: 5}},
+	}
+	eq := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: 50}}}
+	damage, crit, blocked, err := duelDamage(ctx, aria.ID, bram.ID, chars, eq, ref)
+	if err != nil {
+		t.Fatalf("duelDamage: %v", err)
+	}
+	// Naked defence 3: (30 - 3) x 60 % = 16 a hit, two hits.
+	if damage != 32 || crit || blocked {
+		t.Fatalf("duelDamage = %d (crit %v, blocked %v), want 32 (two 16-damage hits), neither critical nor blocked", damage, crit, blocked)
+	}
+	// With no skill catalogue the old single unscaled hit remains.
+	fallback := stubCombatItems{100: {ID: 100, TypeID4: combat.WeaponCHSword, PhysAttackMin: 30, PhysAttackMax: 30}}
+	damage, _, _, err = duelDamage(ctx, aria.ID, bram.ID, chars, eq, fallback)
+	if err != nil || damage != 27 {
+		t.Fatalf("without a skill row duelDamage = %d (err %v), want 27", damage, err)
 	}
 }
 

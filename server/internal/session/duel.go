@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
@@ -351,6 +352,54 @@ func handleDuelRespond(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	return nil
 }
 
+// duelDamage is the duel blow's damage with the plain attack's own terms:
+// the weapon's base attack row (plainSwingOf: att percent, flat bonus, mc
+// hits, damage mask), resolved through the same mitigation, block, critical
+// and level pipeline PvE uses. It returns the sum of the unblocked hits;
+// Blocked only when every hit was blocked.
+func duelDamage(ctx context.Context, attackerID, defenderID int64, chars character.Store, eq equipment.Store, items combat.ItemLookup) (damage int, crit, blocked bool, err error) {
+	attackerStr, attackerInt, atkLevel := 0, 0, 0
+	if c, e := chars.GetByID(ctx, attackerID); e == nil && c != nil {
+		attackerStr = c.TotalStr()
+		attackerInt = c.TotalInt()
+		atkLevel = c.Level
+	}
+	opponentStr, defLevel := 0, 0
+	if c, e := chars.GetByID(ctx, defenderID); e == nil && c != nil {
+		opponentStr = c.TotalStr()
+		defLevel = c.Level
+	}
+	armor, err := defenderArmor(ctx, defenderID, opponentStr, eq, items)
+	if err != nil {
+		return 0, false, false, err
+	}
+	sw := plainSwingOf(ctx, attackerID, eq, items)
+	hits := sw.hits
+	if hits < 1 {
+		hits = 1
+	}
+	critChance := combat.EvadedChance(attackerCritical(ctx, attackerID, eq, items), playerEvadeCrit(ctx, defenderID, eq))
+	blockChance := combat.EvadedChance(defenderBlock(ctx, defenderID, eq, items, sw.atk), playerEvadeBlock(ctx, attackerID, eq))
+	mitigation := playerMitigationPercent(ctx, defenderID, eq, items, false)
+	blocked = true
+	for i := 0; i < hits; i++ {
+		rolled, e := attackerDamageRoll(ctx, attackerID, attackerStr, attackerInt, eq, items, sw.atk,
+			atkLevel, defLevel, 0, attackRoll{low: sw.flat, high: sw.flat})
+		if e != nil {
+			return 0, false, false, e
+		}
+		blow := resolveDuelBlow(int(math.Round(rolled)), sw.percent, mitigation, armor, critChance, blockChance,
+			atkLevel, defLevel, attackerID, defenderID)
+		if blow.Blocked {
+			continue
+		}
+		blocked = false
+		damage += blow.Damage
+		crit = crit || blow.Critical
+	}
+	return damage, crit, blocked, nil
+}
+
 func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, eq equipment.Store, items combat.ItemLookup, hub *world.Hub, duels *duel.Hub) error {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
@@ -395,52 +444,13 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: refusal}).Encode()})
 	}
 
-	// The attacker's Strength contributes to both ends of its damage range;
-	// a store that cannot answer drops the term rather than the attack.
-	attackerStr := 0
-	if c, err := chars.GetByID(ctx, characterID); err == nil && c != nil {
-		attackerStr = c.TotalStr() // round 769: the worn items' 'str' in
-	}
-	base, err := attackerDamage(ctx, characterID, attackerStr, eq, items)
+	damage, crit, blocked, err := duelDamage(ctx, characterID, opponent.CharacterID, chars, eq, items)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: "damage calculation failed"}).Encode()})
 	}
-	opponentStr := 0
-	if c, err := chars.GetByID(ctx, opponent.CharacterID); err == nil && c != nil {
-		opponentStr = c.TotalStr() // round 875: Str x the armour's PDStr
-	}
-	armor, err := defenderArmor(ctx, opponent.CharacterID, opponentStr, eq, items)
-	if err != nil {
-		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: "damage calculation failed"}).Encode()})
-	}
-	// PvP goes through the SAME pipeline as PvE, which it had not been doing:
-	// this was `base - armor` while the monster path collected the mitigation
-	// shape, criticals, blocking and the level term. Both sides are players,
-	// so both a weapon's Critical column and a shield's block ratio apply, and
-	// both have a real level.
-	//
-	// The player's own mitigation percentage is zero and that is recovered
-	// rather than assumed -- see session.playerMitigationPercent.
-	atkLevel, defLevel := 0, 0
-	if c, err := chars.GetByID(ctx, characterID); err == nil && c != nil {
-		atkLevel = c.Level
-	}
-	if c, err := chars.GetByID(ctx, opponent.CharacterID); err == nil && c != nil {
-		defLevel = c.Level
-	}
-	// BOTH parties are players here, so neither divisor is covered by the
-	// monster measurement the PvE path cites -- see combat.EvadedChance.
-	blow := resolveBlow(
-		base, playerMitigationPercent(ctx, opponent.CharacterID, eq, items, false), armor,
-		combat.EvadedChance(attackerCritical(ctx, characterID, eq, items), playerEvadeCrit(ctx, opponent.CharacterID, eq)),
-		// Round 894: the block bonus by the swing's type, the attacker's
-		// base attack row's mask (plainSwingOf).
-		combat.EvadedChance(defenderBlock(ctx, opponent.CharacterID, eq, items, plainSwingOf(ctx, characterID, eq, items).atk), playerEvadeBlock(ctx, characterID, eq)),
-		atkLevel, defLevel, characterID, opponent.CharacterID)
-	damage := blow.Damage
 	// The opponent's damage-taken multiplier (round 838, applyPlayerTaken):
 	// the duel's blow is the plain attack's, physical.
-	if !blow.Blocked {
+	if damage > 0 {
 		damage = applyPlayerTaken(opponent.CharacterID, false, damage)
 		if z := playerBerserk.Load(); z != nil {
 			damage = z.Boost(characterID, damage)
@@ -464,7 +474,7 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	}
 	standOnHit(hub, opponent.CharacterID, damage)
 	result := &DuelAttackResult{Damage: int32(damage), OpponentHP: int32(hp), OpponentDied: opponentDied,
-		Critical: blow.Critical, Blocked: blow.Blocked}
+		Critical: crit, Blocked: blocked}
 	if err := sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: result.Encode()}); err != nil {
 		return err
 	}
