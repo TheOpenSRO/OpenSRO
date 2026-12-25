@@ -143,7 +143,11 @@ func TestPharaohTomb(t *testing.T) {
 		}
 		stand("Aria")
 		if last := i == 1; last {
-			in("Bran").CloseManually()
+			// The close is posted to the world's goroutine: until it has run,
+			// a way back into the running layer is no entry (round 1125).
+			closing := in("Bran")
+			closing.CloseManually()
+			closing.Sync()
 			refused("Aria", 165, gameworld.CodeEntryMax)
 			if r := use("Aria", 164, 166); !r.OK {
 				t.Fatalf("the other difficulty has its own entries: %+v", r)

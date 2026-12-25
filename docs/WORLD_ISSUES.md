@@ -7483,6 +7483,10 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1125 — TestPharaohTomb waits for the closed layer
+
+- Test only. `World.CloseManually` posts the close to the world's goroutine. The test sent the master in again at once: on a slow machine the layer still ran, and a way back into it is no entry, so the used-up day was not refused (CI on dd32f078). MEASURED: a 300 ms wait before the close gives that failure. The test waits for the close (`World.Sync`).
+
 ## Round 1124 — crowd_arrival_test does not hang on the machine's speed
 
 - Test only. An arrival or a departure over a frame's crowd budget waits for the next frame, and the budget is the clock's: on a loaded box the test's own frame was over it, and three checks failed ("its uid is gone", bodies 402 and 403). MEASURED: spending the budget first gives those three. The test lifts the budget now (`FrameBudget.unlimited`, as its two neighbours do).
