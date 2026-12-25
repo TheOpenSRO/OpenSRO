@@ -251,7 +251,7 @@ func finishPeriodicBlow(cc *castContext, outcomes []targetOutcome, phase byte, c
 			sendExpGainTo(sess, *k.exp)
 		}
 	}
-	_ = announceOutcomes(ctx, d, sess, casterID, outcomes, kills, false)
+	_ = announceOutcomes(ctx, d, sess, casterID, outcomes, kills, 0)
 	return !outcomes[0].died
 }
 

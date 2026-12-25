@@ -1590,10 +1590,12 @@ func performAttack(
 			sendExpGainTo(sess, *k.exp)
 		}
 	}
-	// The extra targets to their watchers (the attacker excluded: the block
-	// told it).
+	// The extra targets to their watchers. The block carries their numbers,
+	// but the attacker's client follows their bars through OpMonsterDamaged
+	// too, so only the primary it already received in OpAttackResult is left
+	// out.
 	if len(extras) > 0 {
-		if err := announceOutcomes(ctx, deps, sess, characterID, extras, extraKills, true); err != nil {
+		if err := announceOutcomes(ctx, deps, sess, characterID, extras, extraKills, targetMonsterID); err != nil {
 			return err
 		}
 	}

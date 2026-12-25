@@ -326,7 +326,7 @@ func playLink(sess *gateway.Session, d combatDeps, casterID, target int64, link 
 	}
 	// The damage and the deaths to every watcher, the caster included: no
 	// OpAttackResult answers a link.
-	_ = announceOutcomes(ctx, d, sess, casterID, outcomes, kills, false)
+	_ = announceOutcomes(ctx, d, sess, casterID, outcomes, kills, 0)
 	// Even a killing hit was posted. Respect its recovery before the
 	// next command. A later link checks the victim before paying costs.
 	return linkPosted
