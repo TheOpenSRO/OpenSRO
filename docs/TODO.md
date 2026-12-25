@@ -19,7 +19,6 @@ rounds 1055-1075). Its OPEN points are kept in that document; the ones worth pic
       original marks it; OURS keeps the wait only).
 - [ ] The structure table's reader (`c:0x5339f0`): nearly all lines begin with the structure's name
       instead of `#TARGET` / `#BSR` / `#EFFECT` / `#SOUND`; both kinds are read here (INFERRED).
-- [ ] How the war's reward for a kill is worked out (siege.md "The look of a worn structure").
 - [ ] When the original's upgrade time starts again after a lost war (OURS: not).
 - [ ] Whether a monster drops the blacksmiths' hammers (no known table names one).
 - [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped and
