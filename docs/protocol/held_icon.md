@@ -93,7 +93,10 @@ with `(held, this, depth + 1)`. The windows:
   to 1 for everything but the swap. **`CIFUnderBar::vslot_026`** (`0x68d140`,
   the let-go hook): with `+0x3b1` set it clears the let-go slot (`0x67ece0`)
   and saves it (`0x68cec0`); so a quick slot's icon put down anywhere but the
-  bar comes off the bar. (The flag's meaning is INFERRED from those two.)
+  bar comes off the bar. The
+  flag is 1 from the constructor (`0x68c458`), so the right button's cancel
+  clears the slot too (READ, round 1101: `0x652415` -> `0xb9db10(0)` -> the
+  slot's vslot 26 `0x666590` -> the bar's).
 - **`CGInterface::vslot_028`** (`0x78abe0`), the world (depth 0): a bag item
   opens the drop confirmation (`UIIT_MSG_DROP_WARNING_1` / `_2`, storing
   `invenitem_ParentWndKind`, `invenitem_refID`, `invenitem_slotIndex`); a worn

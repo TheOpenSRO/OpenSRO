@@ -901,6 +901,8 @@ signal item_drop_requested(at: Vector2, item_id: int, inventory_slot: int, icon:
 ## change places) or off the bar (removed), a worn item on the ground (the
 ## retail refusal line). `what` is the HeldIcon payload.
 signal held_dropped_outside(what: Dictionary, at: Vector2)
+## The held icon was let go without being put down (the right-button cancel).
+signal held_cancelled(what: Dictionary)
 ## A learned skill in the skill window was RIGHT-clicked: cast it. READ:
 ## CIFSlotWithHelp's right-button-up (vslot 33, 0x685ee0) runs 0x682040,
 ## whose skill-window case (0x19) is 0x81ba10 -- the same call a quick slot
@@ -1095,6 +1097,7 @@ func _ensure_held_icon() -> HeldIcon:
 		held_icon.name = "HeldIcon"
 		held_icon.drop_handler = _on_held_dropped
 		held_icon.passes_through = _click_passes_through
+		held_icon.cancelled_by_button.connect(func(what: Dictionary) -> void: held_cancelled.emit(what))
 		add_child(held_icon)
 	return held_icon
 

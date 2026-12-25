@@ -13,6 +13,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - The warehouse refuses items that cannot be stored ([#23](https://github.com/TheOpenSRO/OpenSRO/pull/23))
   - Items that cannot be stored are refused before the box; Alt+click works in the guild warehouse ([#24](https://github.com/TheOpenSRO/OpenSRO/pull/24))
   - A duel's blow is resolved as any other between two players ([#25](https://github.com/TheOpenSRO/OpenSRO/pull/25))
+  - A right click on a held quick slot takes it off the bar ([#27](https://github.com/TheOpenSRO/OpenSRO/pull/27))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

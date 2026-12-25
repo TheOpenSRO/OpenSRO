@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1101 — A right click on a held quick slot takes it off the bar (pull request #27 from Zeidev)
+
+- A right click while a quick slot's icon is on the cursor takes it off the bar and saves the bar. Before, the slot kept it.
+- READ: the held window's message handler lets go on a right press (c:0x652415 -> 0xb9db10(0)); that calls the held slot's vslot 26 (0x666590), which asks its window's, `CIFUnderBar::vslot_026` (0x68d140). The bar clears the slot unless `+0x3b1` is 0; the constructor sets it to 1 (0x68c458) and only a drop on the bar itself makes it 0 (0x68dd5d, 0x68df69).
+- An icon let go because its window closed or the player died still leaves the slot alone (OURS).
+
 ## Round 1100 — A premium comes and goes as one
 
 - A premium scroll starts separate timed jobs: the Gold Time, its skill's buff, the daily scrolls, the stall and quest grants. Ended by the control API, only the buff went; the Premium Remover then took only the daily scrolls; what stayed refused every new premium (0x1894).

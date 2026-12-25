@@ -58,6 +58,9 @@ var passes_through: Callable = Callable()
 ## Emitted after a pick-up and after a release ("dropped" or "cancelled"),
 ## for the log a live run reads.
 signal changed(payload: Dictionary, what: String)
+## The right button let it go (the cancel, READ 0x652415): the quick slot bar
+## removes that slot (CIFUnderBar::vslot_026).
+signal cancelled_by_button(what: Dictionary)
 
 const GHOST_SIZE := Vector2(32, 32)
 
@@ -207,7 +210,9 @@ func handle(event: InputEvent) -> bool:
 			changed.emit(was, "dropped")
 		return true
 	if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+		var was := payload
 		cancel()
+		cancelled_by_button.emit(was)
 		return true
 	return true
 
