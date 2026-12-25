@@ -3171,14 +3171,14 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   "Match original", so ours does too. The client still sends the clicked slot, as retail's does.
 - [x] **The stack split.** Round 728 built the split box (CIFMessageBox mode 5, `MsgBoxDivideCount`);
   its OK sends 0x7034 type 0 with the count (the move op now carries a quantity).
-- [x] **Ctrl+click quick-sell** (`0x680fa0`'s Ctrl branch, round 726): sells the stack with no box
-  while the store is open.
-- [ ] **Alt+click quick-store** (READ, `0x680fa0`'s Alt branch from `0x681912`; this list said Ctrl by
-  mistake, whose bag branch only sells). With the warehouse shown (0x13, `0x681aa5`) a bag item's
-  whole stack goes to the first free slot with no box; an item that may not be stored (`0x6cc190`) is
-  refused with message 0x1843. Alt+click on a warehouse item takes it to the first free bag slot
-  while the inventory is open (`0x681c54`), and the guild warehouse (0x91) has both (`0x681b2d`,
-  `0x681cea`). Not built (pull request #21 is on it).
+- [x] **Ctrl+click quick-sell; Alt+click quick-store** (`0x680fa0`): quick-sell was built in
+  round 726; quick-store in round 1091 -- Alt+click with the warehouse shown deposits the whole
+  stack with no box (`_on_inventory_cell_input`, `store_message_box_test`). Ctrl+click always
+  sends to the store, never the warehouse (review: 0x6813bb vs 0x681912).
+- [ ] **The quick-store follow-ups** (`0x680fa0`): the "may be stored" check (`0x6cc190`, message
+  0x1843); Alt+click on a warehouse item takes it back to the first free bag slot while the
+  inventory is open (`0x681c54`); the same shortcuts for the guild warehouse (`0x91`, `0x681b2d`
+  and `0x681cea`).
 - [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
   (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours

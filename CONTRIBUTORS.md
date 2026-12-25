@@ -8,6 +8,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - The longest cooldown left in a skill's group is the one shown ([#10](https://github.com/TheOpenSRO/OpenSRO/pull/10))
   - Idle connections on the retail listeners are closed ([#1](https://github.com/TheOpenSRO/OpenSRO/pull/1))
   - A connection lost in the world says so ([#19](https://github.com/TheOpenSRO/OpenSRO/pull/19))
+  - Alt+click puts a bag item in the warehouse ([#21](https://github.com/TheOpenSRO/OpenSRO/pull/21))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

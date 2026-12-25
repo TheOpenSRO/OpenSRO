@@ -7483,6 +7483,11 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1091 — Alt+click puts a bag item in the warehouse (pull request #21 from Zeidev)
+
+- READ `CIFSlotWithHelp::vslot_029` c:0x680fa0: Alt+click (0x681912) on a bag item with the warehouse shown (0x13, 0x681aa5) sends the whole stack to the first free slot with no box. The to-do list had called this Ctrl+click; Ctrl only trades with a shop (0x6813bb).
+- OPEN (`docs/TODO.md`): the "may be stored" refusal (0x6cc190, message 0x1843), Alt+click back to the bag (0x681c54), and the guild warehouse's two (0x681b2d, 0x681cea).
+
 ## Round 1090 — A connection lost in the world says so, and Confirm quits (pull request #19 from Zeidev)
 
 - A connection the server closed in the world dropped the player on the login screen with no reason. READ `CPSMission::vslot_040` c:0x84ae90: unless a restart is under way (+0x39c is 2, then the reset at 0x788180), it shows the front-end's box (0x8839e0, type 1), whose Confirm quits the client (0x641eb0). Ours does the same now.

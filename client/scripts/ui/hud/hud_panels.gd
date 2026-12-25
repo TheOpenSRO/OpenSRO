@@ -8189,6 +8189,14 @@ func _on_inventory_cell_input(event: InputEvent, icon: TextureRect) -> void:
 			and (held_icon == null or not held_icon.is_holding()):
 		_alchemy_offer(slot)
 		return
+	# Round 1091 review: Alt+click with the warehouse shown deposits the whole
+	# stack with no box (CIFSlotWithHelp::vslot_029 c:0x680fa0: GetKeyState(
+	# VK_MENU) at 0x681912, the warehouse shown test 0x681aa5; its bag branch
+	# sends the whole stack, 0x7034 type 2).
+	if _is_alt_click_on(event, icon) and _window_shown("storage") \
+			and (held_icon == null or not held_icon.is_holding()):
+		_do_deposit(slot, qty)
+		return
 	if _is_pick_click_on(event, icon):
 		pick_up_icon({"kind": "bag", "slot": slot, "item_id": item_id, "qty": qty, "icon": icon.texture},
 			icon.texture, icon, mb.global_position)
