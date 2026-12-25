@@ -140,7 +140,10 @@ Find all the effects this applies to and what exact times they trigger."
       under Extra Settings. Left OPEN: the portrait camera's own field of view (`+0x33e8`, framed
       to the screenshots instead), what shows USER_NAME (153) on hover (0x81a620's state), and
       the log strips' x (INFERRED, centred).
-- [ ] **Unions**: the exchange's trust check reads the allied guilds (c:0x996d60); OpenSRO has none.
+- [x] **Unions**: the exchange's trust check reads the allied guilds (c:0x996d60) -- the union
+      data is built on both sides (client `union_data.gd` / `guild_data.gd`, server `internal/guild`'s
+      unions and `session/union.go`); round 1085: `ExchangeController._trusted` tests the partner's
+      guild through `UnionData.is_allied` (`exchange_union_trust_test`).
 - [ ] **The Game tab**: "Exchange Request" (option byte +2, auto-refuse, INFERRED) and "Activate
       action short cut" (gone: the target menu is always on, the user's call).
 - [ ] OPEN (exchange.md): what sets the client's +0x7bc (`0x1834` at the request); DealIt's COS check;

@@ -40,8 +40,8 @@ class_name ExchangeController
 ## OURS, disclosed: at 0x3087 retail moves the items in its own bag copy
 ## (the opponent's into the first free slots, its own out); this client asks
 ## the server for its bag list instead, whose placement is the same rule
-## (server exchange.go). The union test has no data to test: OpenSRO has no
-## unions yet, so only the friend list and the guild can trust a partner.
+## (server exchange.go). Round 1085: the union test is built too -- the
+## partner's guild name against the union's guilds (UnionData.is_allied).
 
 const WINDOW := "exchange"
 const BLUE := "interface\\ifcommon\\com_item_exchange.ddj"
@@ -149,6 +149,9 @@ func _trusted() -> bool:
 		for m in g.members:
 			if String(m.member_name) == who:
 				return true
+		var their_guild := String(partner.get("guild", ""))
+		if their_guild != "" and g.union != null and g.union.is_allied(their_guild):
+			return true
 	return false
 
 func _headers() -> void:
