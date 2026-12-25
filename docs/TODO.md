@@ -1270,10 +1270,10 @@ with the screen's top-right corner, and the dungeon-floor ring hidden. Still ope
       horse or transport; READ, `0x6637ae..0x6637c4`). The bodies exist from round 795
       (`World3D._cos_bodies`); `HudMinimap` now draws their sign (`animal` kind,
       `World3D._minimap_animals_now`).
-- [ ] **Move the NPC / monster / unique / other-player signs over the frame** (round 717 review, finding 1):
-      vslot_013 draws every mark over `mm_window` (INFERRED, `party_gui.md` section 9), but these
-      signs still sit in the map's clip under the frame, and they reach 44.5 + 4 = 48.5 px where the
-      ring starts at 43.5-53.75 px. Draw them first in `MapMarks` (before the party's dots).
+- [x] **Move the NPC / monster / unique / other-player signs over the frame** (round 717 review,
+      finding 1) -- round 1085: `HudMinimap` parents `Signs` to `MapMarks` first, before the
+      academy's and party's marks and the player's arrow (vslot_013 draws every mark over
+      `mm_window`, INFERRED, `party_gui.md` section 9); `minimap_signs_test` checks the ordering.
 - [ ] The tiles' colour modulation (a colour from `0x9edd60`'s object, times 400, capped at 255).
 - [ ] Dungeon regions (`minimap_d\`, and showing the floor ring there).
 - [x] `UiBuilder` hides a Style-`0x40` control at creation (`0x8b5710`), every window (round 630

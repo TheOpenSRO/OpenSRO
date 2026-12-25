@@ -213,11 +213,10 @@ func setup(layout_data: Variant = null) -> void:
 			_map_clip.add_child(tile)
 			_tiles.append(tile)
 
-	# Entity signs sit over the map and under the player's own arrow.
+	# Entity signs sit over the map and the frame, first in MapMarks (below).
 	_signs_root = MinimapSigns.new()
 	_signs_root.name = "Signs"
 	_signs_root.sign_size = SIGN_SIZE
-	_map_clip.add_child(_signs_root)
 	if _ui_builder != null:
 		for kind in SIGN_TEXTURES:
 			var tex := _ui_builder.load_texture(SIGN_TEXTURES[kind])
@@ -264,14 +263,15 @@ func setup(layout_data: Variant = null) -> void:
 	# is under vslot_013 is INFERRED: vslot_013 never binds mm_window, the
 	# tiles are rounded by the mm_alpha mask (needless under a frame), and the
 	# user's screenshot (map_JXHQtcH.png) shows the rim arrow whole over the
-	# ring. The NPC/monster/player signs stay in the map's clip, under the
-	# frame, for now (docs/TODO.md).
+	# ring. Round 1085: the NPC/monster/unique/other-player signs are drawn
+	# first in MapMarks, over the frame, as vslot_013 draws every mark there.
 	_marks_root = Control.new()
 	_marks_root.name = "MapMarks"
 	_marks_root.position = APERTURE_RECT.position
 	_marks_root.size = APERTURE_RECT.size
 	_marks_root.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_marks_root)
+	_marks_root.add_child(_signs_root)
 	# Round 865: the academy's marks, drawn before the party's (READ: the
 	# academy loop precedes the party loop in vslot_013).
 	_academy_root = Control.new()
