@@ -550,6 +550,23 @@ type Item struct {
 	Desc2 string
 }
 
+// Storable is the item half of the storage deposit's test
+// (CGStorage::CanStoreThisItem, s:0x4b89f0): a quest or event item
+// (TypeID 3/3/9, CGObj::IsQuest_n_EventItem) and an untradeable one
+// (CanTrade) are refused with 0x1843 UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE.
+// READ for the guild storage (s:0x5245fd..0x524628). The personal warehouse's
+// deposit (s:0x524160) emits the same refusal (docs/protocol/
+// error_attributed_functions.md), so it uses the same test.
+func (it *Item) Storable() bool {
+	if it == nil {
+		return true
+	}
+	if it.TypeID1 == 3 && it.TypeID2 == 3 && it.TypeID3 == 9 {
+		return false
+	}
+	return it.CanTrade
+}
+
 // ReinforceRates is the three packed dwords in tier order, the shape
 // alchemy.Inputs.Tiers takes.
 func (it *Item) ReinforceRates() [3]uint32 {

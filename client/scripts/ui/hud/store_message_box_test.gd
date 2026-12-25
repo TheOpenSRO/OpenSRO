@@ -420,6 +420,8 @@ func _check_gestures() -> void:
 	panels.call("_ctrl_sell", 4, 1)
 	_check((panels.get("sold") as Array).is_empty() and notices.size() == 1, "ctrl+click does not quick-sell a cash item, and says so (READ 0x6813f3)")
 	_check(panels.call("is_stack_item", cash) and not panels.call("is_stack_item", ItemTableReader.Item.new()), "the stack test: TypeID1 3, TypeID2 3, not bionic")
+	_check(ItemOpNet.ERROR_TEXT.get(0x1843) == "UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE",
+		"0x1843 is the storage's item refusal line")
 	panels.queue_free()
 
 ## A bag list entry as the server's list hands it over (the fields

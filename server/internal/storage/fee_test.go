@@ -16,7 +16,7 @@ func (f feeItems) GetItem(_ context.Context, id int64) (*refdata.Item, error) {
 	if !ok {
 		return nil, errors.New("no such item")
 	}
-	return &refdata.Item{ID: id, KeepingFee: fee}, nil
+	return &refdata.Item{ID: id, KeepingFee: fee, CanTrade: true}, nil
 }
 
 // Round 728: the server's fee, KeepingFee x the count clamped to
@@ -120,5 +120,59 @@ func TestDepositStackMovesTheWholeStackIntoTheSlot(t *testing.T) {
 	list, _ := f.svc.List(ctx, cid)
 	if len(list) != 1 || list[0].Index != 3 || list[0].Quantity != 5 {
 		t.Fatalf("warehouse %+v, want 5 in slot 3", list)
+	}
+}
+
+// flagItems is an item table with the capability flags the deposit test reads.
+type flagItems map[int64]refdata.Item
+
+func (f flagItems) GetItem(_ context.Context, id int64) (*refdata.Item, error) {
+	it, ok := f[id]
+	if !ok {
+		return nil, errors.New("no such item")
+	}
+	return &it, nil
+}
+
+// The warehouse deposit refuses what CGStorage::CanStoreThisItem refuses:
+// a quest or event item (3/3/9) and an untradeable one, with 0x1843 and
+// nothing moved or charged (READ s:0x524160's refusal; refdata.Item.Storable).
+func TestDepositRefusesUnstorableItems(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.svc.Items = flagItems{
+		300: {ID: 300, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 9},
+		400: {ID: 400, CanTrade: false},
+		500: {ID: 500, CanTrade: true},
+	}
+	cid := f.aria.ID
+	if err := f.chars.AddGold(ctx, cid, 100); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []int64{300, 400, 500} {
+		if err := f.svc.Bag.AddItem(ctx, cid, item, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bagSlot := func(item int64) int { return slotOf(t, f.svc.Bag, cid, item).Index }
+	before, _ := f.chars.GetByID(ctx, cid)
+	for _, item := range []int64{300, 400} {
+		err := f.svc.Deposit(ctx, cid, bagSlot(item), 1)
+		if !errors.Is(err, ErrCannotStore) {
+			t.Fatalf("deposit of item %d = %v, want ErrCannotStore", item, err)
+		}
+		if got := slotOf(t, f.svc.Bag, cid, item).Quantity; got != 2 {
+			t.Fatalf("bag has %d of item %d after a refused deposit, want 2", got, item)
+		}
+		if rows, _ := f.svc.Warehouse.List(ctx, f.account.ID); len(rows) != 0 {
+			t.Fatalf("warehouse got %+v from a refused deposit of item %d", rows, item)
+		}
+	}
+	after, _ := f.chars.GetByID(ctx, cid)
+	if before.Gold != after.Gold {
+		t.Fatalf("a refused deposit charged %d gold", before.Gold-after.Gold)
+	}
+	if err := f.svc.Deposit(ctx, cid, bagSlot(500), 1); err != nil {
+		t.Fatalf("deposit of a storable item = %v", err)
 	}
 }
