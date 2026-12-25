@@ -6,7 +6,9 @@ codes in `docs/protocol/error_codes.md` are fortress codes.**
 
 The rules are in `server/internal/siege`. Round 1055 built the fortresses in
 peace on them (`server/internal/session/fortress.go`, "The fortresses in peace"
-below); sign-up, the battle and the rewards are not built yet.
+below); the sign-up, the battle and the rewards followed in rounds 1055-1075
+(`internal/siege`'s battle, record, repair, return and schedule files). The
+OPEN points left in this system are listed in the sections below.
 
 ## How this was recovered, because the method generalises
 
