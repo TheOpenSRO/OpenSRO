@@ -604,7 +604,7 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 		return err
 	}
 	for _, lu := range levelUps {
-		announceLevelUp(d.hub, characterID, lu)
+		announceLevelUp(d.hub, characterID, lu, d.chars)
 		if err := sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()}); err != nil {
 			return err
 		}

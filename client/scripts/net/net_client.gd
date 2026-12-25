@@ -331,7 +331,6 @@ signal beginner_changed(uid: int)
 ## uid -> whether that character shows the helper mark (bit 2 of the same
 ## AutoInvestExp flags; 0x7402/0xB402).
 var helpers := {}
-signal helper_changed(uid: int)
 
 func own_beginner() -> bool:
 	return own_character_id >= 0 and bool(beginners.get(own_character_id & 0xffffffff, false))
@@ -3961,7 +3960,6 @@ func _dispatch(p: Packet) -> void:
 				beginners[uid] = (p.data[4] & 1) != 0
 				helpers[uid] = (p.data[4] & 2) != 0
 				beginner_changed.emit(uid)
-				helper_changed.emit(uid)
 		GuildPlateNet.OP_NICKNAME_UPDATE:
 			_guild_nickname_update(GuildPlateNet.decode_nickname(p.data))
 		GuildPlateNet.OP_GRANT_NAME_RESULT:

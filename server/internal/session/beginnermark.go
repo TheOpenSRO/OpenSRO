@@ -28,14 +28,15 @@ const (
 )
 
 // beginnerMarks and helperMarks hold the characters in the world whose marks
-// are on. Both are bits of _CHAR.AutoInvestExp.
+// are on. Both are bits of _CHAR.AutoInvestExp (READ s:0x518b80, s:0x518b87).
 var (
 	beginnerMarks sync.Map
 	helperMarks   sync.Map
 )
 
-// markFlags is the spawn record's byte. OURS: the beginner's mark goes with
-// the level that could not put it on; the helper mark has no level limit.
+// markFlags is the spawn record's byte. READ: the beginner's mark goes with
+// the level that could not put it on (s:0x518b87 tests bit 1 alone); the
+// helper mark has no level limit.
 func markFlags(characterID int64, level int) byte {
 	var f byte
 	if _, on := beginnerMarks.Load(characterID); on && level < beginnerMaxLevel {
@@ -64,6 +65,28 @@ func noteHelperMark(characterID int64, on bool) {
 		helperMarks.Store(characterID, true)
 	} else {
 		helperMarks.Delete(characterID)
+	}
+}
+
+// beginnerLevelUp clears bit 1 when the character reaches level 20 and tells
+// the view, as s:0x4e4f0f..0x4e4f26 does through the same mark setter. The
+// helper bit stays.
+func beginnerLevelUp(hub *world.Hub, characterID int64, level int, stores ...character.BeginnerStore) {
+	if level < beginnerMaxLevel {
+		return
+	}
+	if _, on := beginnerMarks.Load(characterID); !on {
+		return
+	}
+	noteBeginnerMark(characterID, false)
+	if len(stores) > 0 && stores[0] != nil {
+		if err := stores[0].SetBeginnerMark(context.Background(), characterID, false); err != nil {
+			slog.Warn("beginner's mark: not cleared at level 20", "character_id", characterID, "err", err)
+		}
+	}
+	if hub != nil {
+		sendAboutOwner(equipObservers(hub, characterID), characterID, OpBeginnerMarkSet,
+			encodeBeginnerMark(characterID, markFlags(characterID, level)))
 	}
 }
 
@@ -110,14 +133,11 @@ func BeginnerMarkHandler(chars character.Store, hub *world.Hub) gateway.Handler 
 		if !ok || !can {
 			return nil
 		}
-		requested := p.Data[0]
-		desired := requested & ^(beginnerMarkBit | helperMarkBit)
-		if requested&beginnerMarkBit != 0 && e.Level < beginnerMaxLevel {
-			desired |= beginnerMarkBit
+		requested := p.Data[0] & (beginnerMarkBit | helperMarkBit)
+		if requested&beginnerMarkBit != 0 && e.Level >= beginnerMaxLevel {
+			return nil // READ: no change and no answer (s:0x518b80)
 		}
-		if requested&helperMarkBit != 0 {
-			desired |= helperMarkBit
-		}
+		desired := requested
 		current := markFlags(e.CharacterID, e.Level)
 		if desired == current {
 			return nil // READ: no answer

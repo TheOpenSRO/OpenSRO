@@ -242,7 +242,7 @@ func finishPeriodicBlow(cc *castContext, outcomes []targetOutcome, phase byte, c
 	// the level-ups were dropped): OpLevelUp, then the 0x3056.
 	if sess != nil {
 		for _, lu := range levelUps {
-			announceLevelUp(d.hub, casterID, lu)
+			announceLevelUp(d.hub, casterID, lu, d.chars)
 			_ = sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()})
 		}
 	}

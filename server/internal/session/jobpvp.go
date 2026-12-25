@@ -1119,7 +1119,7 @@ func giveCharacterExp(ctx context.Context, d combatDeps, e world.Entity, exp int
 	}
 	g := charmsg.ExpGain{Exp: exp}
 	if lu != nil {
-		announceLevelUp(d.hub, e.CharacterID, lu)
+		announceLevelUp(d.hub, e.CharacterID, lu, d.chars)
 		e.Session.Send(&proto.Packet{Opcode: OpLevelUp, Data: lu.Encode()})
 		g.LevelUp = true
 		g.StatPoints = uint16(lu.StatPoints)

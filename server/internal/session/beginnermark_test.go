@@ -51,6 +51,38 @@ func TestBeginnerMark(t *testing.T) {
 	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 2 {
 		t.Errorf("beginner off told % x", d)
 	}
+	w.cl.none(OpBeginnerMarkSet)
+	// Bit 1 at level 20 refuses the whole request, helper bit included.
+	w.hub.SetLevel(w.id, 20)
+	send(3)
+	w.cl.none(OpBeginnerMarkSet)
+	if left := markFlags(w.id, 20); left != 2 {
+		t.Errorf("a level-20 request changed the marks: %d", left)
+	}
+	// Reaching 20 with both marks on clears bit 1 and tells the view.
+	w.hub.SetLevel(w.id, 19)
+	send(3)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 3 {
+		t.Fatalf("both before 20 told % x", d)
+	}
+	beginnerLevelUp(w.hub, w.id, 20, w.chars)
+	if d := w.cl.next(OpBeginnerMarkSet).Data; d[4] != 2 {
+		t.Errorf("reaching 20 told % x", d)
+	}
+	if left := markFlags(w.id, 20); left != 2 {
+		t.Errorf("the beginner bit was not cleared: %d", left)
+	}
+	if on, _ := w.chars.BeginnerMark(w.ctx, w.id); on {
+		t.Error("the beginner bit was not cleared in the store")
+	}
+	// Unknown bits are masked: a repeated 4 sends nothing.
+	send(0)
+	w.cl.next(OpBeginnerMarkSet)
+	send(4)
+	w.cl.none(OpBeginnerMarkSet)
+	if helper, _ := w.chars.HelperMark(w.ctx, w.id); helper {
+		t.Error("a request of 4 changed the helper bit")
+	}
 }
 
 func TestPlateFortressRole(t *testing.T) {

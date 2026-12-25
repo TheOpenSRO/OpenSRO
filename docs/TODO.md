@@ -39,13 +39,10 @@ CIFButtons' click. Left:
       `_fullset.bsr` while the set is complete) -- round 1080: `CharacterAppearance.fullset_model`
       in `_resolve_wears` wears model [1] while `SetItemFx.complete_sets` reports the set complete.
 - [ ] And refsetitemgroup's mask column (setdef +0xa4) is not read (sizes by code name, INFERRED).
-- [ ] **The helper mark** (`SYSTEM_HELPERMARK`, `res\etc\helpermark.bsr` at `*` 0,13,0): READ (round 860
-      lane E's fork): flags bit 2 (c:0x9db970); from spawn field 5 (`_CHAR.AutoInvestExp`, c:0x9dbca2 /
-      0x9de594), the own character data (c:0x9d5b30 / 0x9d9eb8), and 0xB402 {u32 uid, u8 flags}
-      (c:0x8a5230) that the server sends to the view on 0x7402 [u8 flags] (s:0x518b80, action 1011,
-      bit 0 refused at level 20+, cleared on reaching 20, s:0x4e4f19). Needs the server's 0x7402 /
-      0xB402, the byte in spawn and character data, the client's action 1011; GuildWarMark's `*`
-      placement is ready for it.
+- [x] **The helper mark** (`SYSTEM_HELPERMARK`, `res\etc\helpermark.bsr` at `*` 0,13,0) -- PR #30:
+      0x7402 / 0xB402 carry both `AutoInvestExp` bits; bit 1 is refused at level 20+ and cleared on
+      reaching 20, bit 2 has no level limit; the client toggles it from action 1011 and draws it in
+      the shared decoration slot after the cape and guild war marks.
 - [x] **The Nasrun run effects** (`EFFECT_NASRUN_NASRUN_RUN_01/02`): round 1102. The active Nasrun
       skill's ConditionID 3 body row gives its run kind (Pram2 2 is RUN_01 only while running, 3 is
       RUN_01 running and RUN_02 walking); `World3D._sync_run_effect` keeps that effect on its moving

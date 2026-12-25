@@ -152,7 +152,7 @@ func grantExp(ctx context.Context, hub *world.Hub, chars character.Store, mp *ma
 	unlock()
 	g := charmsg.ExpGain{Exp: exp}
 	if lu != nil {
-		announceLevelUp(hub, id, lu)
+		announceLevelUp(hub, id, lu, chars)
 		sendStall(e.Session, OpLevelUp, lu.Encode())
 		g.LevelUp = true
 		g.StatPoints = uint16(lu.StatPoints)

@@ -484,7 +484,7 @@ func (w *ctlWrites) tellCharacter(ctx context.Context, e world.Entity, c *charac
 		gearChanged(ctx, hub, c.ID)
 	}
 	if p.levelUp != nil {
-		announceLevelUp(hub, c.ID, p.levelUp)
+		announceLevelUp(hub, c.ID, p.levelUp, w.d.GM.Chars)
 		_ = sess.Send(&proto.Packet{Opcode: OpLevelUp, Data: p.levelUp.Encode()})
 	}
 	if p.expAdded > 0 {

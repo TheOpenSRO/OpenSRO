@@ -44188,14 +44188,23 @@ func _update_helper_marks() -> void:
 	var seen := {}
 	if player != null and is_instance_valid(player) and NetClient.own_character_id >= 0:
 		var own_uid := NetClient.own_character_id & 0xffffffff
-		_helper_mark_on(own_uid, player, NetClient.own_helper())
+		var gid := int(NetClient.guild_data.guild_id) if NetClient.guild_data.in_guild else int(NetClient.own_guild_line.get("guild_id", 0))
+		var changing := _free_pvp_ui != null and _free_pvp_ui.model.changing
+		var caped := FreePvpNet.caped(NetClient.own_cape)
+		var war_on := GuildWarMark.decide(gid, NetClient.war_guilds, _own_job_state()) == GuildWarMark.ON and not caped
+		_helper_mark_on(own_uid, player, HelperMark.shown(NetClient.own_helper(), caped, changing, war_on))
 		seen[own_uid] = true
 	for id in _other_bodies:
 		var body: Node3D = _other_bodies[id]
 		if body == null or not is_instance_valid(body):
 			continue
 		var uid := int(id) & 0xffffffff
-		_helper_mark_on(uid, body, bool(NetClient.helpers.get(uid, false)))
+		var line: Dictionary = NetClient.user_guilds.get(uid, {})
+		var job: Dictionary = NetClient.user_jobs.get(uid, {})
+		var caped := FreePvpNet.caped(NetClient.cape_of(uid))
+		var war_on := GuildWarMark.decide(int(line.get("guild_id", 0)), NetClient.war_guilds,
+			int(job.get("state", UserSpawnNet.JOB_STATE_NONE))) == GuildWarMark.ON and not caped
+		_helper_mark_on(uid, body, HelperMark.shown(bool(NetClient.helpers.get(uid, false)), caped, false, war_on))
 		seen[uid] = true
 	for uid in _helper_marks.keys():
 		if not seen.has(uid):
