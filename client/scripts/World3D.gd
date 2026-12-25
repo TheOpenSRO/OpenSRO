@@ -14286,7 +14286,9 @@ func _build_assembled_character(look: CharacterLook, body: String = "") -> Skele
 	built.remove_child(skeleton)
 	skeleton.scale = built.scale
 	skeleton.set_meta("body", body)
-	skeleton.set_meta("weapon_group", built.weapon_group)
+	# The spirit stance is chosen per action (_look_group/_action_group); keep
+	# the equipped weapon's own group here for _action_group's fallback.
+	skeleton.set_meta("weapon_group", _weapon_group_for(look.worn, body))
 	skeleton.set_meta("glow_pluses", look.pluses.duplicate())
 	var drawn := 0
 	var glows := PackedStringArray()
