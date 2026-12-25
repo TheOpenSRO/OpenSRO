@@ -192,6 +192,12 @@ func ItemOpHandler(d ItemOpDeps) gateway.Handler {
 		d.Hub = d.Hub.For(sess)
 		switch p.Opcode {
 		case OpItemMove:
+			// StorageOperation's first test (s:0x50f852): a pending suit or
+			// cape change is cancelled and refused 0x180e.
+			if cid, ok := d.character(sess); ok && jobChangePending(cid) {
+				cancelJobChange(d.Hub.For(sess), cid)
+				return sess.Send(&proto.Packet{Opcode: OpItemMoveResult, Data: EncodeItemFail(suitErrStorageBusy)})
+			}
 			return handleItemMove(ctx, sess, p.Data, d)
 		case OpItemBuyback:
 			return handleItemBuyback(ctx, sess, p.Data, d)
