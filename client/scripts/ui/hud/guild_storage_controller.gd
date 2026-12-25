@@ -270,16 +270,15 @@ func deposit_from_bag(bag_slot: int, item_id: int, qty: int, at: Vector2) -> voi
 		_net().guild_storage_move(GuildStorageNet.encode_deposit(bag_slot, dst, state().npc)))
 
 ## Alt+click on a bag item with the guild window up: the whole stack into
-## the first empty slot with no box (READ c:0x681b2d, the 0x91 arm of
-## CIFSlotWithHelp::vslot_029; the server's type 0x1e takes the whole stack
-## and its fee).
+## the first empty slot with no box (READ c:0x681b2d..c:0x681b75, the 0x91 arm
+## of CIFSlotWithHelp::vslot_029; it makes no 0x6cc190 item test, only the
+## drop does, c:0x6cd41d; the server's type 0x1e takes the whole stack and its
+## fee). OURS: the slot searched is the page being shown (0x6ccd60 reads
+## window +0x7e4), where this searches the whole storage.
 func quick_deposit(bag_slot: int, item_id: int, qty: int) -> void:
 	if not is_open():
 		return
 	panels._load_items()
-	if not panels.can_store_item(item_id):
-		panels._item_error_notice(0x1843)
-		return
 	var dst := first_free()
 	if dst < 0:
 		print("GuildStorage: quick deposit not sent -- no empty slot")
@@ -290,9 +289,11 @@ func quick_deposit(bag_slot: int, item_id: int, qty: int) -> void:
 	_net().guild_storage_move(GuildStorageNet.encode_deposit(bag_slot, dst, state().npc))
 
 ## Alt+click on a stored item: the whole stack back to the first free bag
-## slot with no box (READ c:0x681cea, the same dispatcher's 0x91 source arm).
+## slot with no box (READ c:0x681cea: the main window shown (0x19) with the
+## inventory page visible (0x6a1cf0) is tested first, then the destination
+## bag slot is sought).
 func quick_withdraw(slot: int, item_id: int, qty: int) -> void:
-	if not is_open() or item_id < 0 or qty <= 0:
+	if not is_open() or not panels.is_open("inventory") or item_id < 0 or qty <= 0:
 		return
 	var to: int = panels.first_empty_bag_slot()
 	if to < 0:

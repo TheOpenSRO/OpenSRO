@@ -207,9 +207,12 @@ func _run() -> void:
 	alt_release.button_index = MOUSE_BUTTON_LEFT
 	alt_release.pressed = false
 	alt_release.alt_pressed = true
+	# The guild shortcut makes no 0x80 test (READ c:0x681b2d): an item with
+	# 0x80 clear and 0x40 set is sent, and the server answers for the rest.
+	blocked.store_flags = 0x40
 	var bag_icon := TextureRect.new()
 	bag_icon.set_meta("inv_slot", 4)
-	bag_icon.set_meta("inv_item_id", potion.id)
+	bag_icon.set_meta("inv_item_id", 999)
 	bag_icon.set_meta("inv_qty", 7)
 	panels.call("_on_inventory_cell_input", alt_release, bag_icon)
 	_check(net.moves.size() == 1 and net.moves[0] == GuildStorageNet.encode_deposit(4, 0, 0x55),
@@ -218,8 +221,16 @@ func _run() -> void:
 	net.guild_storage.on_move(GuildStorageNet.decode_move(_bytes([1, 0x1e, 17, 0])))
 	var st_icon := TextureRect.new()
 	st_icon.set_meta("gs_slot", 0)
-	st_icon.set_meta("gs_item_id", potion.id)
+	st_icon.set_meta("gs_item_id", 999)
 	st_icon.set_meta("gs_qty", 7)
+	# With the inventory page not showing, Alt+click does nothing
+	# (c:0x681cea tests 0x19/0x46 first).
+	var popup = panels.get("_popup")
+	panels.set("_popup", null)
+	net.moves.clear()
+	ctl._on_cell_input(alt_release, st_icon)
+	_check(net.moves.is_empty(), "quick withdraw is refused while the inventory is not showing (got %s)" % str(net.moves))
+	panels.set("_popup", popup)
 	var to_bag: int = panels.call("first_empty_bag_slot")
 	net.moves.clear()
 	ctl._on_cell_input(alt_release, st_icon)

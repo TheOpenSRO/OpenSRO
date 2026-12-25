@@ -3194,9 +3194,11 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   `guild_storage844_test`, `item_table_reader_test`).
 - [x] **The guild warehouse's quick shortcuts** (`0x91`, `0x681b2d` and `0x681cea`): with
   the guild storage window open, Alt+click on a bag item sends the whole stack to the first
-  empty slot with no box (`0x7034` type 0x1e, `quick_deposit`), and Alt+click on a stored item
-  takes it back to the first free bag slot (`0x7034` type 0x1f, `quick_withdraw`). The refusal
-  still runs the client's `0x80` item test first; `guild_storage844_test` covers both arms.
+  empty slot with no box (`0x7034` type 0x1e, `quick_deposit`; no 0x6cc190 test there -- only
+  the drop makes it), and Alt+click on a stored item takes it back to the first free bag slot
+  when the inventory page is visible (`0x7034` type 0x1f, `quick_withdraw`). OURS: the empty
+  slot search is whole-storage, not the shown page (0x6ccd60). `guild_storage844_test` covers
+  both arms and the closed-inventory case.
 - [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
   (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours
