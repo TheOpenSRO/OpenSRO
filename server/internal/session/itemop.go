@@ -215,6 +215,16 @@ func handleItemMove(ctx context.Context, sess *gateway.Session, data []byte, d I
 	fail := func(code uint16) error {
 		return sess.Send(&proto.Packet{Opcode: OpItemMoveResult, Data: EncodeItemFail(code)})
 	}
+	// Round 1107: a pending suit or cape change is cancelled and the operation
+	// refused 0x180e, whatever its type (s:0x50f852) -- after the interaction
+	// mode's 0x1834 (s:0x50f7b8..0x50f7e8), which leaves the change alone.
+	if cid, ok := d.character(sess); ok && jobChangePending(cid) {
+		if d.Trades.Established(cid) && (len(data) == 0 || !isExchangeMove(data[0])) {
+			return fail(ExchangeErrBlocked)
+		}
+		cancelJobChange(d.Hub, cid)
+		return fail(suitErrStorageBusy)
+	}
 	// Round 834: the exchange's own ops (exchange.go), the only ones
 	// StorageOperation lets through at INTERACTMODE 2; every other op then
 	// answers 0x1834 (s:0x50f7cd..0x50f7e3) -- the pet bag's and the

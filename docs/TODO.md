@@ -250,7 +250,8 @@ Find all the effects this applies to and what exact times they trigger."
       the next stats read; the `0x3078` is sent only to an owner in the world when its timer fires.
 - [ ] **The Test Items NPC's avatar tabs** show 30 of each kind and gender (1,381 avatar ids); a
       page spin in the store would show them all.
-- [ ] **StorageOperation's `[pc+0x30]+0x13` refusal (0x180e)** and INTERACTMODE 7 are not modelled.
+- [ ] **StorageOperation's INTERACTMODE 7** is not modelled (nothing here sets it). The pending
+      change's 0x180e is (round 1107).
 - [ ] **The lobby's avatar u8**: OptLevel assumed (INFERRED), not read from the ShardManager.
 
 ## Round 788 lane R follow-ups (the original client logs in to OpenSRO; opcodes/gateway.md)

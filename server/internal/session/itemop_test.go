@@ -19,6 +19,76 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
+// A pending suit or cape change (s:0x50f852): a 0x7034 move cancels it and
+// answers 0x180e.
+func TestItemMoveRefusedDuringJobChange(t *testing.T) {
+	ctx := context.Background()
+	accounts := account.NewMemStore()
+	accounts.Add("alice", "hunter2")
+	chars := character.NewMemStore()
+	c, err := chars.Create(ctx, 1, "Aria")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := stubShopItems{100: {ID: 100, MaxStack: 5000, TypeID1: 3, TypeID2: 3, TypeID3: 1}}
+	inv := inventory.NewMemStore(items)
+	if err := inv.AddItem(ctx, c.ID, 100, 10); err != nil {
+		t.Fatal(err)
+	}
+	hub := world.NewHub()
+	deps := ItemOpDeps{Hub: hub, Inv: inv}
+	handle := gateway.Chain(LoginHandler(accounts), WorldHandler(chars, nil, hub), ItemOpHandler(deps))
+	addr, cleanup := startTestServer(t, handle)
+	defer cleanup()
+	conn := dialTestServer(t, addr)
+	defer conn.Close()
+	r := bufio.NewReader(conn)
+	send := func(op uint16, data []byte) *proto.Packet {
+		t.Helper()
+		if err := proto.Write(conn, &proto.Packet{Opcode: op, Data: data}, nil, nil); err != nil {
+			t.Fatalf("write: %v", err)
+		}
+		conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		resp, err := proto.Read(r, nil, nil)
+		if err != nil {
+			t.Fatalf("read: %v", err)
+		}
+		return resp
+	}
+	if lr, err := DecodeLoginResult(send(OpLogin, (&LoginRequest{Username: "alice", Password: "hunter2"}).Encode()).Data); err != nil || !lr.OK {
+		t.Fatalf("login: %+v %v", lr, err)
+	}
+	if ewr, err := DecodeEnterWorldResult(send(OpEnterWorld, (&EnterWorldRequest{CharacterName: "Aria"}).Encode()).Data); err != nil || !ewr.OK {
+		t.Fatalf("enter world: %+v %v", ewr, err)
+	}
+	jobChanges.mu.Lock()
+	jobChanges.m[c.ID] = &jobChange{}
+	jobChanges.mu.Unlock()
+	t.Cleanup(func() {
+		jobChanges.mu.Lock()
+		delete(jobChanges.m, c.ID)
+		jobChanges.mu.Unlock()
+	})
+	resp := send(OpItemMove, encodeItemMove(ItemMoveRequest{Type: 0, Src: 0, Dst: 1, Count: 5}))
+	if resp.Opcode == OpStripCancel {
+		conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		resp, err = proto.Read(r, nil, nil)
+		if err != nil {
+			t.Fatalf("reading the move refusal after OpStripCancel: %v", err)
+		}
+	}
+	if resp.Opcode != OpItemMoveResult || !bytes.Equal(resp.Data, EncodeItemFail(0x180e)) {
+		t.Fatalf("pending suit change: %#04x % x, want 0xB034 2 0x180e", resp.Opcode, resp.Data)
+	}
+	if jobChangePending(c.ID) {
+		t.Fatal("the refused move did not cancel the pending suit change")
+	}
+	list, _ := inv.List(ctx, c.ID)
+	if len(list) != 1 || list[0].Index != 0 || list[0].Quantity != 10 {
+		t.Fatalf("the refused move changed the bag: %+v", list)
+	}
+}
+
 // The 0x7034 bodies decode as the client's serializer writes them (c:0x7923a0,
 // r728_review.md), bag slots + 13.
 func TestItemMoveWire(t *testing.T) {

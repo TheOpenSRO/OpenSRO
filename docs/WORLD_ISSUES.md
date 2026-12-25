@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1107 — An item move during a suit change cancels the change (pull request #29 from Zeidev)
+
+- An item operation (0x7034) while a job suit or cape change is pending cancels the change and is refused with 0x180e. Before, it went through; only the equip did this.
+- READ `CGObjPC::StorageOperation`: `[pc+0x30]+0x13` is tested at s:0x50f852, and FUN_004e0c60(PC, 0) cancels. The interaction mode's 0x1834 comes before it (0x50f7b8..0x50f7e8), so during an established exchange every operation but the exchange's own (4, 5, 0xd) is refused with 0x1834 and the change stays.
+- Not modelled: INTERACTMODE 7.
+- A server change: it needs a server update to be seen.
+
 ## Round 1106 — A worn item can be put on the quick slot bar (pull request #28 from Zeidev)
 
 - A worn item put on the quick slot bar gets a slot there. Before, nothing happened.

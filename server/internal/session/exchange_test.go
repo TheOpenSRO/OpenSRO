@@ -431,6 +431,21 @@ func TestExchangeMoveRules(t *testing.T) {
 	if got := f.next(t, "A", OpItemMoveResult); !bytes.Equal(got, EncodeItemFail(ExchangeErrBlocked)) {
 		t.Fatalf("a split during the exchange: % x, want 0x1834", got)
 	}
+	// Round 1107: that test comes before the pending suit change's, which
+	// stays; the exchange's own operation gets past it and cancels the change.
+	jobChanges.mu.Lock()
+	jobChanges.m[f.ariaID] = &jobChange{}
+	jobChanges.mu.Unlock()
+	t.Cleanup(func() { cancelJobChange(f.hub, f.ariaID) })
+	f.send(t, "A", OpItemMove, []byte{ItemMoveBagToBag, 13, 20, 1, 0})
+	if got := f.next(t, "A", OpItemMoveResult); !bytes.Equal(got, EncodeItemFail(ExchangeErrBlocked)) || !jobChangePending(f.ariaID) {
+		t.Fatalf("a split during the exchange and a suit change: % x (pending %v), want 0x1834 and the change kept", got, jobChangePending(f.ariaID))
+	}
+	f.send(t, "A", OpItemMove, []byte{ItemMoveExchangeAdd, 13})
+	f.next(t, "A", OpStripCancel)
+	if got := f.next(t, "A", OpItemMoveResult); !bytes.Equal(got, EncodeItemFail(suitErrStorageBusy)) || jobChangePending(f.ariaID) {
+		t.Fatalf("an offer during a suit change: % x (pending %v), want 0x180e and the change cancelled", got, jobChangePending(f.ariaID))
+	}
 	f.send(t, "A", OpExchangeConfirm, nil)
 	f.next(t, "A", OpExchangeConfirmResult)
 	f.send(t, "A", OpItemMove, []byte{ItemMoveExchangeAdd, 13})
