@@ -3176,9 +3176,10 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   stack with no box (`_on_inventory_cell_input`, `store_message_box_test`). Ctrl+click always
   sends to the store, never the warehouse (review: 0x6813bb vs 0x681912).
 - [x] **Alt+click on a warehouse item** (`0x680fa0`): takes the whole stack back to the first
-  free bag slot with no box (`_on_storage_cell_input`, `store_message_box_test`). OURS: the
-  warehouse branch of `CIFSlotWithHelp::vslot_029` is not read; the bag branch (`0x681912`) is
-  the mirror this follows.
+  free bag slot with no box (`_on_storage_cell_input`, `store_message_box_test`). READ: with
+  the main window shown on its inventory page (0x19/0x46, `0x6a1cf0`) and the warehouse shown
+  (0x13), `CIFSlotWithHelp::vslot_029` c:0x681c54 sends the move (`0x6b6280`); the bag's
+  deposit branch is `0x681912`.
 - [ ] **The quick-store follow-ups** (`0x680fa0`): the "may be stored" check (`0x6cc190`, message
   0x1843); the same shortcuts for the guild warehouse (`0x91`, `0x681b2d` and `0x681cea`).
 - [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides

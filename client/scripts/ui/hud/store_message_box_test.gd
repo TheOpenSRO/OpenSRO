@@ -332,7 +332,8 @@ func _check_gestures() -> void:
 	_check((panels.get("deposited") as Array) == [[3, 15]],
 		"alt+click on a bag item with the warehouse open deposits the stack (got %s)" % str(panels.get("deposited")))
 	_check(warehouse.get_node_or_null("DepositConfirm") == null, "alt+click opens no deposit box")
-	# Alt+click on a warehouse item withdraws its stack with no box (OURS).
+	# Alt+click on a warehouse item withdraws its stack with no box (READ,
+	# CIFSlotWithHelp::vslot_029 c:0x681c54: inventory page visible, 0x6a1cf0).
 	var wh_icon := TextureRect.new()
 	wh_icon.set_meta("wh_slot", 2)
 	wh_icon.set_meta("wh_item_id", 7)
@@ -342,6 +343,13 @@ func _check_gestures() -> void:
 	wh_entry.item_id = 7
 	wh_entry.quantity = 9
 	panels.set("_storage_slots_cache", [wh_entry])
+	var popup := FakePopup.new()
+	panels.set("_popup", popup)
+	popup.open_panel = "equipment"
+	panels.call("_on_storage_cell_input", alt_release, wh_icon)
+	_check((panels.get("withdrawn") as Array).is_empty(),
+		"alt+click on a warehouse item on another main page sends nothing (got %s)" % str(panels.get("withdrawn")))
+	popup.open_panel = "inventory"
 	panels.call("_on_storage_cell_input", ctrl_release, wh_icon)
 	_check((panels.get("withdrawn") as Array).is_empty(),
 		"ctrl+click on a warehouse item withdraws nothing (got %s)" % str(panels.get("withdrawn")))
@@ -355,6 +363,7 @@ func _check_gestures() -> void:
 	_check((panels.get("withdrawn") as Array) == [[2, 9]],
 		"alt+click on a stale warehouse slot sends nothing (got %s)" % str(panels.get("withdrawn")))
 	panels.set("_storage_slots_cache", [])
+	panels.set("_popup", null)
 	warehouse.hide()
 	(panels.get("_windows") as Dictionary).erase("storage")
 	warehouse.queue_free()
@@ -425,6 +434,12 @@ class StorageEntry:
 	var slot_index := 0
 	var item_id := 0
 	var quantity := 0
+
+## The main popup's shown page (HudPanels.is_open's HudMainPopup.is_open).
+class FakePopup extends "res://scripts/ui/hud/hud_main_popup.gd":
+	var open_panel := ""
+	func is_open(panel_id: String) -> bool:
+		return open_panel == panel_id
 
 func _process(_delta: float) -> bool:
 	_frame += 1
