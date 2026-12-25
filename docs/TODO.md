@@ -20,7 +20,7 @@ orbs, a set of gear's effect and sound (and the itemeffect put-on / take-off row
 CIFButtons' click. Left:
 
 - [x] **The full-set model switch** (FUN_00a60c60: armour slots with two models switch to the
-      `_fullset.bsr` while the set is complete) -- round 1050 follow-up: `CharacterAppearance.fullset_model`
+      `_fullset.bsr` while the set is complete) -- round 1080: `CharacterAppearance.fullset_model`
       in `_resolve_wears` wears model [1] while `SetItemFx.complete_sets` reports the set complete.
 - [ ] And refsetitemgroup's mask column (setdef +0xa4) is not read (sizes by code name, INFERRED).
 - [ ] **The helper mark** (`SYSTEM_HELPERMARK`, `res\etc\helpermark.bsr` at `*` 0,13,0): READ (round 860
@@ -237,7 +237,7 @@ Find all the effects this applies to and what exact times they trigger."
       concrete step is 0xB001 [1] followed by the character data 0x3013 (client FUN_008a8c00).
 - [ ] **IBUV (the image code) is skipped** on the retail gateway: 0xA102 goes straight after the
       password. Needs the 0x2322 blob's format (another round-788 lane decodes it) to send one.
-- [x] **No idle limit on the retail listeners** -- round 1047: `gateway.Server.IdleTimeout`
+- [x] **No idle limit on the retail listeners** -- round 1077: `gateway.Server.IdleTimeout`
       (60 s on both retail listeners, `retailsrv.IdleTimeout`), the client's keep-alive keeps a
       live one open (`idle1047_test.go`).
 - [ ] **"Already connected" between gateway and agent:** the gateway decides with no session and

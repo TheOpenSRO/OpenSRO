@@ -894,7 +894,7 @@ func cosStrike(ctx context.Context, cd combatDeps, o *cosObj, id int64) {
 	if cosTrace {
 		cosWorld.depsNow().logger.Info("cos: a pet struck", "cos", o.uid, "monster", id, "damage", dmg, "hp", updated.HP, "died", died)
 	}
-	// Round 1052: the blow names the pet that struck (Striker), to every
+	// Round 1078: the blow names the pet that struck (Striker), to every
 	// watcher in view and on the killing blow too, so each client can play
 	// the pet's swing -- a player's blow carries no striker.
 	msg := &MonsterDamaged{MonsterID: id, Damage: int32(dmg), RemainingHP: int32(updated.HP), Striker: uint32(o.uid)}

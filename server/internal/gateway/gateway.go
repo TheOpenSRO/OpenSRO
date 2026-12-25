@@ -982,7 +982,7 @@ type Server struct {
 	TrustedProxies proxyproto.Trusted
 
 	// IdleTimeout, when positive, closes a session that has sent nothing for
-	// that long (round 1047, the retail listeners: retail sweeps every 10 s
+	// that long (round 1077, the retail listeners: retail sweeps every 10 s
 	// and closes past 60 s idle). It is the session's EndWhenSilent limit,
 	// set before the read loop; a live client's keep-alive (one packet every
 	// 5 s) keeps it open. Zero (the default): no limit, as before.

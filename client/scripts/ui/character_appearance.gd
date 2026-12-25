@@ -781,7 +781,7 @@ func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 	if spirit_group != "":
 		by_slot.erase(SLOT_WEAPON)
 		by_slot.erase(SLOT_SHIELD)
-	# Round 1050 follow-up (READ FUN_00a60c60): an armour slot of a complete
+	# Round 1080 (READ FUN_00a60c60): an armour slot of a complete
 	# set that lists two models wears model [1] (the `_fullset.bsr`) instead of
 	# model [0]; when any piece comes off the set is no longer complete and
 	# model [0] comes back.
@@ -804,7 +804,7 @@ func _resolve_wears(items: Array, woman: bool, warn: bool) -> Array:
 	wears.append_array(avatars)
 	return [arbitrate_wears(wears), weapon_kind, spirit_group]
 
-## Round 1050 follow-up (READ FUN_00a60c60): the model an armour slot wears --
+## Round 1080 (READ FUN_00a60c60): the model an armour slot wears --
 ## model [1] while its set is complete when the row lists two models (the
 ## `_fullset.bsr`, 88 Degree-11 SET_A/SET_B rows), model [0] otherwise.
 ## `complete` is SetItemFx.complete_sets' answer. Only the armour slots (0..5)

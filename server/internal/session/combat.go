@@ -613,7 +613,7 @@ type MonsterDamaged struct {
 	MonsterID   int64
 	Damage      int32
 	RemainingHP int32
-	// Striker is the COS uid whose blow this was (round 1052): zero for a
+	// Striker is the COS uid whose blow this was (round 1078): zero for a
 	// player's own blow, and left out of the payload then (the 16 bytes every
 	// reader already takes). A pet's blow names the pet so every client in
 	// view can play its swing -- the killing blow's included.

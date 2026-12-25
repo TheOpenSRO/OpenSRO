@@ -44,7 +44,7 @@ class_name CifEdit
 ## and WM_CHAR 0x16 below 0x20, so not inserted. No range selection is drawn.
 ## The mouse never reaches the EDIT (it is off the window); a press inside the
 ## edit is 0x637290's case 0x201, which only gives the focus (0xb9d9f0) -- no
-## caret placement. OURS (round 1053, the user's report): a left press now
+## caret placement. OURS (round 1079, the user's report): a left press now
 ## places the caret under the pointer, since typing a title meant arrow-key
 ## walking from the end. OPEN: the Apps key (VK_APPS falls through to the EDIT,
 ## whose DefWindowProc would open its context menu at the hidden window);
@@ -653,7 +653,7 @@ func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null:
 		# Every button: no menu, no middle-button paste. A left press gives the
-		# edit the keyboard and (round 1053, OURS: the user's report -- the
+		# edit the keyboard and (round 1079, OURS: the user's report -- the
 		# original only gave focus, 0x637290 case 0x201) places the caret
 		# itself under the pointer (column_at_x); no range is selected (the
 		# original marks only by Shift+Home/End).
@@ -673,7 +673,7 @@ func _gui_input(event: InputEvent) -> void:
 	if _key(k):
 		accept_event()
 
-## The caret column under an x in the edit's coordinates (round 1053, OURS:
+## The caret column under an x in the edit's coordinates (round 1079, OURS:
 ## the user asked for mouse caret placement; the original gave focus only).
 ## The column is found in the shaped line the edit draws -- the masked text
 ## for a password field (placement's `shown`), so a click lands where the

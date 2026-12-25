@@ -6,3 +6,8 @@ Thank you to everyone whose work is part of OpenSRO.
   - Cooldowns on the spirit skill strip ([#7](https://github.com/TheOpenSRO/OpenSRO/pull/7))
   - An attack pet no longer runs off after a zone change ([#8](https://github.com/TheOpenSRO/OpenSRO/pull/8))
   - The longest cooldown left in a skill's group is the one shown ([#10](https://github.com/TheOpenSRO/OpenSRO/pull/10))
+  - Idle connections on the retail listeners are closed ([#1](https://github.com/TheOpenSRO/OpenSRO/pull/1))
+  - Attack pets swing when they hit ([#5](https://github.com/TheOpenSRO/OpenSRO/pull/5))
+  - A click places the caret in a text box ([#6](https://github.com/TheOpenSRO/OpenSRO/pull/6))
+  - The full armour set's own look ([#12](https://github.com/TheOpenSRO/OpenSRO/pull/12))
+  - Pets, horses and transports on the minimap ([#13](https://github.com/TheOpenSRO/OpenSRO/pull/13))

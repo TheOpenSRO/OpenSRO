@@ -114,7 +114,7 @@ func _edit_rules() -> void:
 	await process_frame
 	a.text = "abc"
 	a.caret_column = 1
-	# Round 1053: a left click places the caret under the pointer (OURS; the
+	# Round 1079: a left click places the caret under the pointer (OURS; the
 	# original only focused the edit, 0x6378a5). This one is past the text.
 	_click(Vector2(200, 20))
 	await process_frame

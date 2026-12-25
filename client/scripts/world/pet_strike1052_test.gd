@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Round 1052's review: the server names the pet whose blow a monster took
+## Round 1078's review: the server names the pet whose blow a monster took
 ## (MonsterDamaged's trailing striker) and the client plays the pet's attack
 ## clip for it. A player's blow carries no striker and does not move the pet.
 ##

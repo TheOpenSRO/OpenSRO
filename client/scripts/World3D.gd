@@ -4148,13 +4148,7 @@ func _minimap_fill_positions(bodies: Dictionary, out: Array, centre: Vector3 = V
 					continue
 				out.append(at)
 
-## Round 786: the monsters' signs, split by the sign each takes
-## (HudMinimap.monster_sign_kind, READ vslot_013): the uniques, kept apart at
-## spawn in _minimap_unique_bodies, into _minimap_uniques; every other
-## monster into _minimap_monsters. OURS: the split is made once a body, at
-## spawn, so the per-frame walk over up to 7,000 bodies (round 757) adds a
-## lookup only for a body in the sign circle while a unique is loaded.
-## The COS bodies' world positions for the minimap's animal sign
+## The COS bodies' world positions for the minimap's animal sign, round 1081
 ## (mm_sign_animal, READ 0x66137f: a CICCos -- a pet, horse or transport).
 func _minimap_animals_now() -> Array:
 	var out: Array = []
@@ -4164,6 +4158,12 @@ func _minimap_animals_now() -> Array:
 			out.append((b as Node3D).global_position)
 	return out
 
+## Round 786: the monsters' signs, split by the sign each takes
+## (HudMinimap.monster_sign_kind, READ vslot_013): the uniques, kept apart at
+## spawn in _minimap_unique_bodies, into _minimap_uniques; every other
+## monster into _minimap_monsters. OURS: the split is made once a body, at
+## spawn, so the per-frame walk over up to 7,000 bodies (round 757) adds a
+## lookup only for a body in the sign circle while a unique is loaded.
 func _minimap_fill_monsters(centre: Vector3, reach: float) -> void:
 	var apart := _minimap_unique_bodies
 	if not _siege_targets.is_empty(): # a structure has no monster's sign
@@ -40987,7 +40987,7 @@ func _face_monster_heading(monster_id: int, heading: float) -> void:
 	_remote_turns.erase((body as Node3D).get_instance_id())
 
 func _on_monster_damaged(damaged: CombatNet.MonsterDamaged) -> void:
-	# Round 1052: the server names the pet a blow came from (the payload's
+	# Round 1078: the server names the pet a blow came from (the payload's
 	# trailing striker, cosStrike): play its attack clip -- for every viewer
 	# in range, and on the killing blow too. A player's blow carries none.
 	if damaged != null and damaged.striker != 0 and _cos_bodies.has(int(damaged.striker)):

@@ -9,7 +9,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
-// Round 1052: a pet's blow names the pet in the OpMonsterDamaged payload
+// Round 1078: a pet's blow names the pet in the OpMonsterDamaged payload
 // (MonsterDamaged.Striker), so every client in view plays its swing; a
 // player's own blow still sends the 16 bytes with no striker.
 func TestMonsterDamagedStriker(t *testing.T) {

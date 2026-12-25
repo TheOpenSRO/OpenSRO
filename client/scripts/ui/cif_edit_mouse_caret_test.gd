@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Round 1053's review: a left press in a CifEdit places the caret under the
+## Round 1079's review: a left press in a CifEdit places the caret under the
 ## pointer (OURS, the user's request; the original only gave focus). The
 ## column is measured on the shaped line the edit draws, so a password edit
 ## -- drawn as its mask characters -- lands under the pointer too, not where

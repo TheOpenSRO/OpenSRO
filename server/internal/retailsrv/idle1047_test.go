@@ -9,7 +9,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/retailgw"
 )
 
-// Round 1047: a retail listener closes a session that has sent nothing for
+// Round 1077: a retail listener closes a session that has sent nothing for
 // IdleTimeout (retail sweeps every 10 s and closes past 60 s idle, the 60 s
 // INFERRED; the client's keep-alive, one packet every 5 s of silence, keeps a
 // live one open).

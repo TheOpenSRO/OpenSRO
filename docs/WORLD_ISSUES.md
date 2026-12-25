@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Rounds 1077 to 1081 — Five pull requests from Zeidev
+
+- **1077, #1.** The retail listeners close a session that sends nothing for 60 seconds (READ: a sweep every 10 s; the 60 s INFERRED). The client's keep-alive keeps a live one open.
+- **1078, #5.** An attack pet hit monsters without moving. The server names the pet in the damage message (OURS), on the killing blow too, and every player in view sees it swing.
+- **1079, #6.** A click in a text box places the caret (OURS, the user's request; READ c:0x637290: the original only gives the focus). A password box measures the mask it draws.
+- **1080, #12.** An armour set whose pieces list two models wears the second ones while all six are on (READ c:0xa60c60).
+- **1081, #13.** The minimap shows pets, horses and transports with the animal sign, one's own mount too (READ c:0x6637ae).
+
 ## Round 1076 — A kill in the fortress war pays
 
 - Kills in a fortress war earned a battle rank and nothing else. Destroying a gate, a guard tower, a flag, a headquarters or the heart now pays skill experience; every tenth guard up to 30, and the 10th, 30th, 60th and 100th player, pay skill experience and a scroll (`docs/protocol/siege.md`, "What a kill pays"). A party shares.

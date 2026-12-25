@@ -209,7 +209,7 @@ func _cif_edit() -> void:
 	_check(e.get_theme_color("selection_color") == CifEdit.MARK_COLOUR, "the mark's background 0xff3b457a")
 	e.text = "abcdef"
 	e.caret_column = 6
-	# Round 1053: a left press inside gives the keyboard and puts the caret
+	# Round 1079: a left press inside gives the keyboard and puts the caret
 	# under the pointer (OURS; the original only gave focus).
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT

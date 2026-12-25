@@ -20,7 +20,7 @@ import (
 )
 
 // IdleTimeout is how long a retail listener's session may send nothing before
-// it is closed (round 1047; gateway.Server.IdleTimeout). READ: retail sweeps
+// it is closed (round 1077; gateway.Server.IdleTimeout). READ: retail sweeps
 // every 10 s and closes past 60 s idle -- the 60 s INFERRED, no override of
 // the default was found. The client's keep-alive (one packet every 5 s of
 // silence) keeps a live one open. A variable so a test can shorten it.

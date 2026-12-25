@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Round 1050 follow-up: an armour slot of a complete set that lists two
+## Round 1080: an armour slot of a complete set that lists two
 ## models wears model [1] (the `_fullset.bsr`), as the original's
 ## FUN_00a60c60 does (READ); taking any piece off brings model [0] back.
 ##
