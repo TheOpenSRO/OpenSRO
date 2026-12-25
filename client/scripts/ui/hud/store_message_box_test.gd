@@ -254,12 +254,15 @@ extends "res://scripts/ui/hud/hud_panels.gd"
 var bought := []
 var sold := []
 var deposited := []
+var withdrawn := []
 func _do_buy(item_id: int, quantity: int = 1) -> void:
 	bought.append([item_id, quantity])
 func _do_sell(slot: int, quantity: int) -> void:
 	sold.append([slot, quantity])
 func _do_deposit(slot: int, quantity: int) -> void:
 	deposited.append([slot, quantity])
+func _do_withdraw(slot: int, quantity: int) -> void:
+	withdrawn.append([slot, quantity])
 """
 
 func _check_gestures() -> void:
@@ -329,6 +332,29 @@ func _check_gestures() -> void:
 	_check((panels.get("deposited") as Array) == [[3, 15]],
 		"alt+click on a bag item with the warehouse open deposits the stack (got %s)" % str(panels.get("deposited")))
 	_check(warehouse.get_node_or_null("DepositConfirm") == null, "alt+click opens no deposit box")
+	# Alt+click on a warehouse item withdraws its stack with no box (OURS).
+	var wh_icon := TextureRect.new()
+	wh_icon.set_meta("wh_slot", 2)
+	wh_icon.set_meta("wh_item_id", 7)
+	wh_icon.set_meta("wh_qty", 9)
+	var wh_entry := StorageEntry.new()
+	wh_entry.slot_index = 2
+	wh_entry.item_id = 7
+	wh_entry.quantity = 9
+	panels.set("_storage_slots_cache", [wh_entry])
+	panels.call("_on_storage_cell_input", ctrl_release, wh_icon)
+	_check((panels.get("withdrawn") as Array).is_empty(),
+		"ctrl+click on a warehouse item withdraws nothing (got %s)" % str(panels.get("withdrawn")))
+	panels.call("_on_storage_cell_input", alt_release, wh_icon)
+	_check((panels.get("withdrawn") as Array) == [[2, 9]],
+		"alt+click on a warehouse item withdraws the stack (got %s)" % str(panels.get("withdrawn")))
+	_check(warehouse.get_node_or_null("WithdrawConfirm") == null, "alt+click opens no withdraw box")
+	# The warehouse slot no longer holds the item: nothing is sent.
+	panels.set("_storage_slots_cache", [])
+	panels.call("_on_storage_cell_input", alt_release, wh_icon)
+	_check((panels.get("withdrawn") as Array) == [[2, 9]],
+		"alt+click on a stale warehouse slot sends nothing (got %s)" % str(panels.get("withdrawn")))
+	panels.set("_storage_slots_cache", [])
 	warehouse.hide()
 	(panels.get("_windows") as Dictionary).erase("storage")
 	warehouse.queue_free()
@@ -393,6 +419,12 @@ class BagEntry:
 	var slot := 0
 	var item_id := 0
 	var count := 0
+
+## A warehouse list entry (_storage_slot_still_holds).
+class StorageEntry:
+	var slot_index := 0
+	var item_id := 0
+	var quantity := 0
 
 func _process(_delta: float) -> bool:
 	_frame += 1

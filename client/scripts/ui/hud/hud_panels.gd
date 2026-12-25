@@ -4239,9 +4239,22 @@ func _fill_storage_grid(slots: Array) -> void:
 			count_label.text = str(entry.quantity)
 
 ## A click on a warehouse item picks it up onto the cursor; putting it down
-## on the bag opens the withdraw dialog (HeldIcon, round 652).
+## on the bag opens the withdraw dialog (HeldIcon, round 652). Alt+click takes
+## the whole stack back to the first free bag slot with no box -- the mirror
+## of the bag's Alt+click deposit (OURS: the warehouse branch of
+## CIFSlotWithHelp::vslot_029 is not read, its bag branch is the one at
+## c:0x681912).
 func _on_storage_cell_input(event: InputEvent, icon: TextureRect) -> void:
-	if _is_pick_click_on(event, icon) and icon.has_meta("wh_slot") and icon.has_meta("wh_item_id"):
+	if not (icon.has_meta("wh_slot") and icon.has_meta("wh_item_id")):
+		return
+	if _is_alt_click_on(event, icon) and (held_icon == null or not held_icon.is_holding()):
+		var slot := int(icon.get_meta("wh_slot"))
+		var item_id := int(icon.get_meta("wh_item_id"))
+		var qty := int(icon.get_meta("wh_qty"))
+		if _storage_slot_still_holds(slot, item_id, qty):
+			_do_withdraw(slot, qty)
+		return
+	if _is_pick_click_on(event, icon):
 		pick_up_icon({"kind": "storage", "slot": int(icon.get_meta("wh_slot")), "item_id": int(icon.get_meta("wh_item_id")),
 			"qty": int(icon.get_meta("wh_qty")), "icon": icon.texture},
 			icon.texture, icon, (event as InputEventMouseButton).global_position)
