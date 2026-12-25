@@ -584,6 +584,16 @@ const CATEGORY1_LOW_UIIT := {
 	0x1807: "UIIT_MSG_STRGERR_INVENTORY_FULL",
 }
 
+## Round 1084: a pet-bag move's refusal (0xB034; the names are error_codes.md's),
+## "" when the client shows nothing for it.
+const COS_BAG_UIIT := {
+	0x1807: "UIIT_MSG_STRGERR_INVENTORY_FULL",
+	0x18b1: "UIIT_MSG_COSPETERR_CANT_MOVETO_SUMITEM",
+}
+
+static func cos_bag_line(code: int, table: UiTextTable) -> String:
+	return _keyed_text(String(COS_BAG_UIIT.get(code, "")), table)
+
 static func _keyed_text(key: String, table: UiTextTable) -> String:
 	if key == "" or table == null or not table.has(key):
 		return ""

@@ -45829,6 +45829,7 @@ func _hud_cos_setup() -> void:
 		"screen_width": func() -> int: return int(get_viewport().get_visible_rect().size.x),
 		"screen_height": func() -> int: return int(get_viewport().get_visible_rect().size.y),
 		"item_lookup": func(bag_index: int): return NetClient.last_inventory_instances.get(bag_index),
+		"bag_item": _bag_item_or_stack,
 		"pick_up": func(what: Dictionary, icon, source, at) -> bool:
 			return _hud_panels.pick_up_icon(what, icon, source, at) if _hud_panels != null else false,
 		"bubble_tip": func(control, source) -> void:
@@ -45867,6 +45868,10 @@ func _hud_cos_setup() -> void:
 			_hud_cos.setting_applied(int(d["uid"]), int(d["kind"]), int(d["value"])))
 	NetClient.cos_bag_op.connect(func(d: Dictionary) -> void:
 		_hud_cos.bag_applied(d)
+		if not bool(d.get("ok", false)):
+			var refused := ErrorText.cos_bag_line(int(d.get("code", 0)), _ui_text_table)
+			if refused != "":
+				_log_system(refused)
 		if bool(d.get("ok", false)) and int(d.get("type", 0)) in [CosNet.BAG_COS_TO_BAG, CosNet.BAG_BAG_TO_COS]:
 			NetClient.list_inventory(NetClient.current_character_name))
 	NetClient.ride_changed.connect(func(d: Dictionary) -> void:
@@ -45958,6 +45963,21 @@ func _selected_monster_for_cos() -> int:
 	return _last_attack_target if _last_attack_target > 0 else 0
 
 ## The first empty bag index (for a pet-bag item put on the inventory).
+## The bag's item at an index. A stack has no instance of its own in the bag's
+## list, so it gets one with its item and count (round 1084).
+func _bag_item_or_stack(bag_index: int) -> ItemInstance:
+	var held: ItemInstance = NetClient.last_inventory_instances.get(bag_index)
+	if held != null:
+		return held
+	for s in _inventory_slots:
+		if s.slot_index == bag_index:
+			var stack := ItemInstance.new()
+			stack.ref_item_id = s.item_id
+			stack.count = s.quantity
+			stack.slot = bag_index
+			return stack
+	return null
+
 func _first_free_bag_slot() -> int:
 	var used := {}
 	for s in _inventory_slots:

@@ -423,8 +423,15 @@ func _manager_tests() -> void:
 	_check(cos.accept_drop({"kind": "cos_bag", "uid": 3, "slot": 2, "qty": 1}, at) and moves == [[CosNet.BAG_COS_TO_COS, 3, 2, 3, 1]],
 		"a pet-bag item dropped on another slot asks for 0x10 (got %s)" % str(moves))
 	moves.clear()
-	_check(cos.accept_drop({"kind": "bag", "slot": 6, "qty": 4}, at) and moves == [[CosNet.BAG_BAG_TO_COS, 3, 6, 3, 4]],
-		"a bag item dropped on the pet bag asks for 0x1b")
+	_check(cos.accept_drop({"kind": "bag", "slot": 6, "qty": 4}, at) and moves == [[CosNet.BAG_BAG_TO_COS, 3, 6 + CosNet.BAG_WIRE_OFFSET, 3, 4]],
+		"a bag item dropped on the pet bag asks for 0x1b with the bag slot's wire number (got %s)" % str(moves))
+	# Round 1084: the reply's bag slot is the wire's; the item is the bag's own.
+	var carried := ItemInstance.new()
+	carried.ref_item_id = 77
+	cos.set_item_lookup(func(i: int): return carried if i == 6 else null)
+	cos.bag_applied({"ok": true, "type": CosNet.BAG_BAG_TO_COS, "cos": 3, "src": 6 + CosNet.BAG_WIRE_OFFSET, "dst": 11})
+	_check(rabbit.items.get(11) == carried and carried.slot == 11, "the moved item shows in the pet's bag")
+	rabbit.items.erase(11)
 	_check(not cos.accept_drop({"kind": "bag", "slot": 6}, Vector2(-500, -500)), "a drop elsewhere is not the window's")
 	var to_inv: Array = []
 	cos.bag_drag_to_inventory.connect(func(uid: int, src: int) -> void: to_inv.append([uid, src]))

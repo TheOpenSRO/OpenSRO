@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.808** and changes on `dev`, updated 2026-12-24.
+Client **v0.1.809**, updated 2026-12-24.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -19,7 +19,7 @@ Client **v0.1.808** and changes on `dev`, updated 2026-12-24.
 | [Social](#social) | 22 | 1 |  |  | 23 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 5 | 2 | 1 | 1 | 9 |
+| [Events / special](#events--special) | 5 | 3 |  | 1 | 9 |
 | [UI / HUD](#ui--hud) | 19 | 3 |  | 1 | 23 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
@@ -28,11 +28,11 @@ Client **v0.1.808** and changes on `dev`, updated 2026-12-24.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 6 |  |  |  | 6 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 239 | 19 | 2 | 6 | 266 |
+| **All** | 239 | 20 | 1 | 6 | 266 |
 
 ## Biggest gaps
 
-- Fortress War is being built. Guilds can fight for a fortress on `dev`, are rewarded for holding it, repair and upgrade it, have items made there and use them, post guards in peace, open and shut its gates, give members positions for the war, buy blessings, open a cave of monsters and return to it from the action window.
+- Fortress War is playable, but not yet tried with full guilds. Guilds fight for a fortress, are rewarded for holding it, repair and upgrade it, have items made there and use them, post guards in peace, open and shut its gates, give members positions for the war, buy blessings, open a cave of monsters and return to it from the action window.
 - Forgotten World supports instances. The Job Temple, Pharaoh's Tomb and the Jupiter Temple are open.
 - The Game tab in Options is visible but its controls are inactive.
 
@@ -289,7 +289,7 @@ Explore Forgotten World and check which events are still missing. The Survival A
 
 | Feature | Status | Notes |
 |---|---|---|
-| Fortress war | 🔧 In progress 🆕 | Tax, hiring staff and the guild notice work, and guilds can sign up. Players enter through the gates in the field; in a war only those with a part in it, and attackers wait five minutes after a capture. The battle works too: gates, guard towers and the fortress heart can be destroyed, rival guilds fight each other, kills earn battle ranks, skill experience and scrolls, and the guild that takes the heart gets the fortress. The holder is rewarded at the war's end. Damaged towers burn and smoke. Damage stays until it is repaired, and the combat assistant's window repairs and upgrades gates and towers. The fortress's blacksmith makes items for the holding guild. Guilds call guards, plant flags, build barricades and a headquarters where their dead come back, and use repair kits and shock bombs. The holder posts guards in peace, its officers open and shut the gates at their pulleys, and the guild's master gives members positions for the war. The manager sells blessing buffs and opens the Cave of Discipline, a dungeon for the holding guild. The fortress clerks in the towns sell siege hammers and axes. Killed defenders come back at the Gate of Resurrection, and the action window takes a member back to the fortress. The battle record and what guilds built are kept across a server restart. |
+| Fortress war | 🟡 Partial | The war is fought every day. Tax, hiring staff and the guild notice work, and guilds can sign up. Players enter through the gates in the field; in a war only those with a part in it, and attackers wait five minutes after a capture. The battle works too: gates, guard towers and the fortress heart can be destroyed, rival guilds fight each other, kills earn battle ranks, skill experience and scrolls, and the guild that takes the heart gets the fortress. The holder is rewarded at the war's end. Damaged towers burn and smoke. Damage stays until it is repaired, and the combat assistant's window repairs and upgrades gates and towers. The fortress's blacksmith makes items for the holding guild. Guilds call guards, plant flags, build barricades and a headquarters where their dead come back, and use repair kits and shock bombs. The holder posts guards in peace, its officers open and shut the gates at their pulleys, and the guild's master gives members positions for the war. The manager sells blessing buffs and opens the Cave of Discipline, a dungeon for the holding guild. The fortress clerks in the towns sell siege hammers and axes. Killed defenders come back at the Gate of Resurrection, and the action window takes a member back to the fortress. The battle record and what guilds built are kept across a server restart. The mark over fighters cannot be switched off yet, and a few of the original's details are missing. |
 | Capture the flag | ✅ Supported | Sign up with Event So-Ok from level 20, at 8:00, 20:00 and 22:00 server time. Win the key, open your door and plant the flag on your own pole. |
 | Battle arena | ✅ Supported | Sign up with the Arena Manager from level 20, alone, as a party, a guild or in a job suit. Fight for points or flags and trade the coins in Hotan. |
 | Jupiter temple | 🟡 Partial | Enter at level 110 through the gate in Eastern Europe, three times a day for each version, without a job suit. Choose the Hall of Worship or the Zealots Hideout, alone or in a party. Its quests and one shop are missing. |

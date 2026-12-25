@@ -115,7 +115,8 @@ func _init(builder: UiBuilder = null) -> void:
 ## "bubble_tip"(control, source) (HudPanels.set_bubble_tip), "can_ride"(ref_id)
 ## -> bool, "message_text"(number) -> String, "cos_stats"(ref_id) ->
 ## Dictionary, "trade_level"() -> int, "trade_price"(ref_item_id) -> int,
-## "special_store_open"() -> bool, "item_lookup"(bag_index) -> ItemInstance.
+## "special_store_open"() -> bool, "item_lookup"(bag_index) -> ItemInstance,
+## "bag_item"(bag_index) -> ItemInstance, a stack's too (round 1084).
 func setup(p: Dictionary) -> void:
 	providers = p.duplicate()
 	if providers.has("item_lookup"):
@@ -664,9 +665,11 @@ func bag_applied(op: Dictionary) -> void:
 		CosNet.BAG_COS_TO_BAG:
 			items.erase(src)
 		CosNet.BAG_BAG_TO_COS:
-			# The bag's item, read before the bag forgets it.
-			if _item_lookup.is_valid():
-				var it = _item_lookup.call(src)
+			# The bag's item, read before the bag forgets it; the reply's
+			# slot is the wire's too (round 1084).
+			var bag_item: Callable = providers.get("bag_item", _item_lookup)
+			if bag_item.is_valid():
+				var it = bag_item.call(src - CosNet.BAG_WIRE_OFFSET)
 				if it is ItemInstance:
 					(it as ItemInstance).slot = dst
 					items[dst] = it
@@ -875,7 +878,8 @@ func accept_drop(what: Dictionary, at: Vector2) -> bool:
 		"bag":
 			var from := int(what.get("slot", -1))
 			if from >= 0:
-				bag_move_requested.emit(CosNet.BAG_BAG_TO_COS, window.cos_uid, from, dst, qty)
+				# Round 1084: a bag slot goes out as index + 13, as pet -> bag's.
+				bag_move_requested.emit(CosNet.BAG_BAG_TO_COS, window.cos_uid, from + CosNet.BAG_WIRE_OFFSET, dst, qty)
 	return true
 
 ## A pet-bag item was put down on the player's bag: World3D sends it there.

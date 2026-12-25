@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1084 — Items go into a pet's bag again
+
+- Putting an item from the bag into a collector pet's bag never worked since round 795: the client sent the bag slot without the 13 the wire adds, and the server refused it. The refusal showed nothing, either.
+- The moved item now also shows in the pet's window at once; a stack did not until the pet was called again.
+- A refused move shows the original's line: the bag is full (0x1807), or the item cannot be stored in a pet's inventory (0x18b1).
+- MEASURED in the game: arrows and bombs went into the pet's bag and moved inside it, a pet's scroll was refused with the line, and the item's tooltip opened in the pet's window.
+- OPEN: a test client without the native readers crashed once in about 340 runs, on a worker thread in the script version of the effect simulation (`EfpSim.growth_bounds`). Released clients carry the native version, which does not run this code. The cause is not known.
+
 ## Round 1083 — Devil's spirit swings the weapon, the bow's arrow lets go (pull request #3 from Zeidev)
 
 - An attack in devil's spirit played the unarmed punch. READ c:0xa5faf0: the spirit's animation group plays an action it has a clip for, otherwise the weapon's group does, and `default` last. The choice is made per action now.
