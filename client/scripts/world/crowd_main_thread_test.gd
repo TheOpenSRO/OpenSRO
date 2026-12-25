@@ -187,7 +187,11 @@ func _test_minimap(world: Node) -> void:
 	var k: MinimapSigns.Kind = signs._kinds["other"]
 	var slot: int = k.slot_of[303]
 	_check(is_equal_approx(k.buf[slot * MinimapSigns.FLOATS + 8], b.global_position.x), "a reported move is written at the next refresh")
+	# With the frame's budget spent (a busy machine) a departure waits for the
+	# next frame, and this test never leaves its frame.
+	OtherCrowd.FrameBudget.unlimited = true
 	world.call("_on_entity_left", 303)
+	OtherCrowd.FrameBudget.unlimited = false
 	_check(not mm.other_ids().has(303), "a departure drops its sign at once")
 	world.set("_hud_minimap", null)
 	mm.queue_free()
