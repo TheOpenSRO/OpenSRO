@@ -654,28 +654,12 @@ func (t *Tracker) Active(characterID int64) bool {
 	return time.Now().Before(t.activeUntil[characterID])
 }
 
-// Boost applies the berserk damage multiplier to a base amount when active,
-// else returns it unchanged.
+// DamageFactor gives the multiplier before the critical and floor rolls.
+// Retain the fraction for a linked party until final damage is truncated.
 //
 // The real formula multiplies the damage that has ALREADY been through
 // mitigation -- the multiplier is applied inside Formula_MitigatePhysicalDamage
-// after the defence terms, not to the raw weapon roll. Callers that mitigate
-// first and boost second match the game; one that boosted the raw roll would
-// scale the defence away too.
-func (t *Tracker) Boost(characterID int64, damage int) int {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if !time.Now().Before(t.activeUntil[characterID]) {
-		return damage
-	}
-	if t.linked[characterID] {
-		return damage * 23 / 10
-	}
-	return damage * DamageNumerator / DamageDenominator
-}
-
-// DamageFactor gives the multiplier before the critical and floor rolls.
-// Retain the fraction for a linked party until final damage is truncated.
+// after the defence terms, not to the raw weapon roll.
 func (t *Tracker) DamageFactor(characterID int64) float64 {
 	t.mu.Lock()
 	defer t.mu.Unlock()

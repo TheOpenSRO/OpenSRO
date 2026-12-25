@@ -123,19 +123,19 @@ func TestRound651DamageDoublesOnlyWhileBerserk(t *testing.T) {
 	zerk := berserk.NewTracker()
 	const id = int64(651)
 	zerk.EnsureSeeded(id, berserk.Orbs)
-	if got := zerk.Boost(id, 40); got != 40 {
+	if got := boosted(zerk, id, 40); got != 40 {
 		t.Fatalf("before the activation a 40 blow is %d, want 40", got)
 	}
 	if !zerk.Activate(id) {
 		t.Fatal("could not activate with five orbs")
 	}
-	if got := zerk.Boost(id, 40); got != 80 {
+	if got := boosted(zerk, id, 40); got != 80 {
 		t.Fatalf("while berserk a 40 blow is %d, want 80", got)
 	}
 	if !zerk.End(id) {
 		t.Fatal("End found no berserk")
 	}
-	if got := zerk.Boost(id, 40); got != 40 {
+	if got := boosted(zerk, id, 40); got != 40 {
 		t.Fatalf("after the end a 40 blow is %d, want 40", got)
 	}
 }

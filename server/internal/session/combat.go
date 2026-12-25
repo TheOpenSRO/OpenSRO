@@ -1642,19 +1642,8 @@ func performAttack(
 	return nil
 }
 
-// attackerDamage resolves characterID's raw physical attack power from
-// their equipped weapon (falling back to unarmedDamage if none), before
-// the target's defense is subtracted.
-// str is the attacker's Strength, which contributes a real term to both ends
-// of the range (see below); passing 0 is safe and simply omits it.
-func attackerDamage(ctx context.Context, characterID int64, str int, eq equipment.Store, items combat.ItemLookup) (int, error) {
-	// A caller with no skill in hand is swinging a weapon, which is physical.
-	// No defender, so no centre: the uniform roll, as before round 378.
-	return attackerDamageOf(ctx, characterID, str, 0, eq, items, combat.AttackPhysical, 0, 0, 0)
-}
-
-// attackerDamageOf is attackerDamage for a blow whose damage-type mask is
-// known -- `att` value[0] off the skill being used. See combat.AttackType.
+// attackerDamageOf resolves characterID's raw attack power for a blow whose
+// damage-type mask is known -- `att` value[0] off the skill being used. See combat.AttackType.
 func attackerDamageOf(ctx context.Context, characterID int64, str, intel int, eq equipment.Store, items combat.ItemLookup, atk combat.AttackType, attackerLevel, defenderLevel int, defenderParry float64) (int, error) {
 	v, err := attackerDamageRoll(ctx, characterID, str, intel, eq, items, atk, attackerLevel, defenderLevel, defenderParry, attackRoll{})
 	// Only legacy integer callers round here. Casts retain the exact roll.

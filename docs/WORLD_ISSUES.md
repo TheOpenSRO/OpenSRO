@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1099 — A duel's blow is resolved as any other between two players (pull request #25 from Zeidev)
+
+- The duel (OURS; the original has no duel) dealt one physical blow without a skill. Its blow is now the weapon's base attack row, resolved as any other between two players (`pvpStrike`): the row's hits and percentage, the magical or physical defence by the row's type, the mastery, the defender's parry, the Str or Int for the level, absorption and berserk.
+- The numbers change with it: the test's plain sword deals 19 where it dealt 27, by the Str for the level that every other blow already had.
+- Helpers that only tests still called (`Tracker.Boost`, `attackerDamage`, `plainSwingOf`, `applyPlayerTaken`) left the server's code; the readings they carried moved to `DamageFactor`, `plainSwingFor` and `playerAbsorption`.
+- A server change: it needs a server update to be seen.
+
 ## Round 1098 — Items that cannot be stored are refused before the box; Alt+click works in the guild warehouse (pull request #24 from Zeidev)
 
 - READ c:0x6cd350: a bag item dropped on either warehouse is tested first (0x6cd41d calls 0x6cc190: itemdata column 19 `& 0x80`), and one that fails gets 0x1843 with no box and no request. The personal Alt+click makes the same test (0x681ae6). The client's item table carries the column now, in GDScript and in the native library.

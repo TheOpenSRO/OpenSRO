@@ -1,6 +1,7 @@
 package berserk
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -133,7 +134,7 @@ func TestActivateNeedsAllFiveAndSpendsThem(t *testing.T) {
 func TestBoostOnlyWhenActive(t *testing.T) {
 	tr := NewTracker()
 	const id = int64(2)
-	if tr.Boost(id, 100) != 100 {
+	if boosted(tr, id, 100) != 100 {
 		t.Fatal("boost must be a no-op when not berserk")
 	}
 	forceRoll(t, 0)
@@ -141,7 +142,7 @@ func TestBoostOnlyWhenActive(t *testing.T) {
 		tr.EarnOnKill(id, Kill{KillerLevel: 1, VictimLevel: 1, VictimIsMonster: true})
 	}
 	tr.Activate(id)
-	if got := tr.Boost(id, 100); got != 200 {
+	if got := boosted(tr, id, 100); got != 200 {
 		t.Fatalf("berserk doubles the blow: Boost(100) = %d, want 200", got)
 	}
 	tr.Forget(id)
@@ -162,7 +163,7 @@ func TestBerserkDoublesTheBlow(t *testing.T) {
 		t.Fatal("could not activate")
 	}
 	for _, tc := range []struct{ in, want int }{{1, 2}, {7, 14}, {50, 100}, {123, 246}} {
-		if got := tr.Boost(id, tc.in); got != tc.want {
+		if got := boosted(tr, id, tc.in); got != tc.want {
 			t.Errorf("Boost(%d) = %d, want %d", tc.in, got, tc.want)
 		}
 	}
@@ -347,4 +348,9 @@ func TestActivateRefusedWhileActiveAndEnd(t *testing.T) {
 	if !tr.Activate(id) {
 		t.Fatal("after End five orbs activate again")
 	}
+}
+
+// boosted is a whole damage times the berserk factor.
+func boosted(t *Tracker, characterID int64, damage int) int {
+	return int(math.Round(float64(damage) * t.DamageFactor(characterID)))
 }

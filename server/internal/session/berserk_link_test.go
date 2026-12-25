@@ -1,10 +1,13 @@
 package session
 
 import (
-	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"math"
 	"testing"
 	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 func TestCombinedBerserk(t *testing.T) {
@@ -12,7 +15,7 @@ func TestCombinedBerserk(t *testing.T) {
 	defer noteTitle(f.aria, 0, "")
 	defer noteTitle(f.bram, 0, "")
 	f.goBerserk(t)
-	if z.Boost(f.aria, 100) != 200 || motionSpeed(f.aria) != 2*PlayerRunSpeed || applyPlayerTaken(f.aria, false, 100) != 100 {
+	if boosted(z, f.aria, 100) != 200 || motionSpeed(f.aria) != 2*PlayerRunSpeed || applyPlayerTaken(f.aria, false, 100) != 100 {
 		t.Fatal("red stats")
 	}
 	buffBooks.SetGMSpeedFactor(f.aria, 1.5)
@@ -68,7 +71,7 @@ func TestCombinedBerserk(t *testing.T) {
 	}
 	noteTitle(f.bram, 2, "")
 	move(200)
-	if !z.Linked(f.aria) || !z.Linked(f.bram) || z.Boost(f.aria, 100) != 230 || z.Boost(f.bram, 100) != 230 || applyPlayerTaken(f.aria, true, 100) != 90 {
+	if !z.Linked(f.aria) || !z.Linked(f.bram) || boosted(z, f.aria, 100) != 230 || boosted(z, f.bram, 100) != 230 || applyPlayerTaken(f.aria, true, 100) != 90 {
 		t.Fatal("link bonus or absorption")
 	}
 	for i := 0; i < 2; i++ {
@@ -78,7 +81,7 @@ func TestCombinedBerserk(t *testing.T) {
 		}
 	}
 	move(201)
-	if z.Linked(f.aria) || z.Linked(f.bram) || z.Boost(f.bram, 100) != 200 {
+	if z.Linked(f.aria) || z.Linked(f.bram) || boosted(z, f.bram, 100) != 200 {
 		t.Fatal("out of range")
 	}
 	move(10)
@@ -90,4 +93,9 @@ func TestCombinedBerserk(t *testing.T) {
 	if z.Linked(f.aria) || z.ActiveUntil(f.aria) != deadline || z.Charges(f.aria) != 0 {
 		t.Fatal("link changed original deadlines or orbs")
 	}
+}
+
+// boosted is a whole damage times the berserk factor.
+func boosted(t *berserk.Tracker, characterID int64, damage int) int {
+	return int(math.Round(float64(damage) * t.DamageFactor(characterID)))
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/duel"
@@ -13,6 +14,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/skill"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -267,19 +269,36 @@ func DecodeDuelEnded(data []byte) (*DuelEnded, error) {
 	return &DuelEnded{WinnerName: fields[0]}, nil
 }
 
+// DuelDeps are the combat dependencies the duel shares with the attack
+// handler: the same stores and skill catalogue resolve a duel blow.
+type DuelDeps struct {
+	Chars  character.Store
+	Eq     equipment.Store
+	Items  combat.ItemLookup
+	Hub    *world.Hub
+	Skills skill.Store
+	Zerk   *berserk.Tracker
+}
+
+func (d DuelDeps) combat() combatDeps {
+	return combatDeps{chars: d.Chars, eq: d.Eq, items: d.Items, hub: d.Hub, skills: d.Skills, zerk: d.Zerk}
+}
+
 // DuelHandler returns a gateway.Handler implementing
 // OpDuelChallenge/OpDuelRespond/OpDuelAttack.
-func DuelHandler(chars character.Store, eq equipment.Store, items combat.ItemLookup, hub *world.Hub, duels *duel.Hub) gateway.Handler {
+func DuelHandler(deps DuelDeps, duels *duel.Hub) gateway.Handler {
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		// Round 869: the session's own world (gameworlds.go).
-		hub := hub.For(sess)
+		hub := deps.Hub.For(sess)
 		switch p.Opcode {
 		case OpDuelChallenge:
-			return handleDuelChallenge(ctx, sess, p, chars, hub, duels)
+			return handleDuelChallenge(ctx, sess, p, deps.Chars, hub, duels)
 		case OpDuelRespond:
-			return handleDuelRespond(ctx, sess, p, chars, hub, duels)
+			return handleDuelRespond(ctx, sess, p, deps.Chars, hub, duels)
 		case OpDuelAttack:
-			return handleDuelAttack(ctx, sess, p, chars, eq, items, hub, duels)
+			d := deps.combat()
+			d.hub = hub
+			return handleDuelAttack(ctx, sess, p, d, hub, duels)
 		default:
 			return nil
 		}
@@ -351,7 +370,31 @@ func handleDuelRespond(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	return nil
 }
 
-func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, eq equipment.Store, items combat.ItemLookup, hub *world.Hub, duels *duel.Hub) error {
+// duelStrike is the duel blow: the weapon's base attack row through the same
+// player-against-player strike the other PvP paths use (pvpStrike), so the
+// attack's magical or physical side, mastery, absorption, taken factor, parry
+// and later-hit cutoff all match. It returns the sum of the unblocked hits;
+// Blocked only when every hit was blocked.
+func duelStrike(ctx context.Context, d combatDeps, attacker, target world.Entity) (damage int, crit, blocked bool, err error) {
+	base, _ := baseAttackOf(ctx, attacker.CharacterID, d.eq, d.items)
+	hits, err := pvpStrike(ctx, d, attacker, base, plainSwingTerms(ctx, d.skills, attacker.CharacterID, base), pcTarget(target))
+	if err != nil {
+		return 0, false, false, err
+	}
+	blocked = true
+	for _, h := range hits {
+		if h.blocked {
+			continue
+		}
+		blocked = false
+		damage += h.damage
+		crit = crit || h.critical
+	}
+	return damage, crit, blocked, nil
+}
+
+func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packet, d combatDeps, hub *world.Hub, duels *duel.Hub) error {
+	chars, eq := d.chars, d.eq
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
 	req, err := DecodeDuelAttackRequest(p.Data)
@@ -395,56 +438,17 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: refusal}).Encode()})
 	}
 
-	// The attacker's Strength contributes to both ends of its damage range;
-	// a store that cannot answer drops the term rather than the attack.
-	attackerStr := 0
-	if c, err := chars.GetByID(ctx, characterID); err == nil && c != nil {
-		attackerStr = c.TotalStr() // round 769: the worn items' 'str' in
+	attackerEntity, ok := hub.EntityByCharacterID(characterID)
+	if !ok {
+		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: invalidTargetRefusal}).Encode()})
 	}
-	base, err := attackerDamage(ctx, characterID, attackerStr, eq, items)
+	targetEntity, ok := hub.EntityByCharacterID(opponent.CharacterID)
+	if !ok {
+		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: invalidTargetRefusal}).Encode()})
+	}
+	damage, crit, blocked, err := duelStrike(ctx, d, attackerEntity, targetEntity)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: "damage calculation failed"}).Encode()})
-	}
-	opponentStr := 0
-	if c, err := chars.GetByID(ctx, opponent.CharacterID); err == nil && c != nil {
-		opponentStr = c.TotalStr() // round 875: Str x the armour's PDStr
-	}
-	armor, err := defenderArmor(ctx, opponent.CharacterID, opponentStr, eq, items)
-	if err != nil {
-		return sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: (&DuelAttackResult{Error: "damage calculation failed"}).Encode()})
-	}
-	// PvP goes through the SAME pipeline as PvE, which it had not been doing:
-	// this was `base - armor` while the monster path collected the mitigation
-	// shape, criticals, blocking and the level term. Both sides are players,
-	// so both a weapon's Critical column and a shield's block ratio apply, and
-	// both have a real level.
-	//
-	// The player's own mitigation percentage is zero and that is recovered
-	// rather than assumed -- see session.playerMitigationPercent.
-	atkLevel, defLevel := 0, 0
-	if c, err := chars.GetByID(ctx, characterID); err == nil && c != nil {
-		atkLevel = c.Level
-	}
-	if c, err := chars.GetByID(ctx, opponent.CharacterID); err == nil && c != nil {
-		defLevel = c.Level
-	}
-	// BOTH parties are players here, so neither divisor is covered by the
-	// monster measurement the PvE path cites -- see combat.EvadedChance.
-	blow := resolveBlow(
-		base, playerMitigationPercent(ctx, opponent.CharacterID, eq, items, false), armor,
-		combat.EvadedChance(attackerCritical(ctx, characterID, eq, items), playerEvadeCrit(ctx, opponent.CharacterID, eq)),
-		// Round 894: the block bonus by the swing's type, the attacker's
-		// base attack row's mask (plainSwingOf).
-		combat.EvadedChance(defenderBlock(ctx, opponent.CharacterID, eq, items, plainSwingOf(ctx, characterID, eq, items).atk), playerEvadeBlock(ctx, characterID, eq)),
-		atkLevel, defLevel, characterID, opponent.CharacterID)
-	damage := blow.Damage
-	// The opponent's damage-taken multiplier (round 838, applyPlayerTaken):
-	// the duel's blow is the plain attack's, physical.
-	if !blow.Blocked {
-		damage = applyPlayerTaken(opponent.CharacterID, false, damage)
-		if z := playerBerserk.Load(); z != nil {
-			damage = z.Boost(characterID, damage)
-		}
 	}
 
 	breakHideOnAttack(hub, characterID)
@@ -464,7 +468,7 @@ func handleDuelAttack(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	}
 	standOnHit(hub, opponent.CharacterID, damage)
 	result := &DuelAttackResult{Damage: int32(damage), OpponentHP: int32(hp), OpponentDied: opponentDied,
-		Critical: blow.Critical, Blocked: blow.Blocked}
+		Critical: crit, Blocked: blocked}
 	if err := sess.Send(&proto.Packet{Opcode: OpDuelAttackResult, Data: result.Encode()}); err != nil {
 		return err
 	}

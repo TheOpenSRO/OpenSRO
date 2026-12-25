@@ -193,7 +193,7 @@ func absorptionParam(magical bool, attack combat.AttackType) int {
 	return p
 }
 
-// applyPlayerTaken is a player defender's damage-taken multiplier (round
+// playerAbsorption is a player defender's damage-taken multiplier (round
 // 838): p174/175 (physical) or p176/177 (magical), which 'odar' writes at slot 2 --
 // the damage absorption scrolls' 15,10 and 15,20 make it x0.9 and x0.8 -- and
 // a worn avatar's 'dara' too (avatarstats.go). READ:
@@ -201,20 +201,7 @@ func absorptionParam(magical bool, attack combat.AttackType) int {
 // the DEFENDER's Formulae::SelectDaraParamForDamageType value when it is not
 // 0, right after the attacker's damage percent (p128/129) and before the
 // level advantage; the defender is any object, a player as a monster
-// (monsterDefence). Truncated, at least 1, as scaleMonsterHit does.
-func applyPlayerTaken(characterID int64, magical bool, dmg int) int {
-	return applyPlayerTakenFrom(characterID, magical, dmg, 1, 0)
-}
-
-// Keep a monster's Powerless multiplier and the defender's damage
-// modifiers together until the final truncation of each hit.
-func applyPlayerTakenFrom(characterID int64, magical bool, dmg int, dealt float64, attack combat.AttackType) int {
-	if dmg <= 0 {
-		return dmg
-	}
-	return scaleMonsterHit(dmg, dealt*playerAbsorption(characterID, magical, attack)*statusFX.takenFactor(characterID))
-}
-
+// (monsterDefence).
 func playerAbsorption(characterID int64, magical bool, attack combat.AttackType) float64 {
 	f := buffFactor(characterID, absorptionParam(magical, attack))
 	// DABR is a negative contribution to the same damage-taken slot as dara.

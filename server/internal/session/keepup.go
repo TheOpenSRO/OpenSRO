@@ -293,8 +293,22 @@ type plainSwing struct {
 	atk                 combat.AttackType
 }
 
-// plainSwingOf is the plain attack's damage terms, read off the weapon-in-hand's
-// base attack skill (baseAttackOf).
+// PrepareAction (0x4ad030) resolves the weapon's base skill on every swing.
+// Its getv MAAT scales the weapon roll before mitigation (0x59e770).
+// Older exports without parameters cannot distinguish these rows from
+// other attacks with a mastery slot, so preserve their unscaled swings.
+func plainSwingTerms(ctx context.Context, skills skill.Store, id int64, row *refdata.Skill) skillBlowTerms {
+	sw := plainSwingFor(row)
+	terms := skillBlowTerms{damageBonus: sw.flat, damagePercent: sw.percent, hits: sw.hits, attackType: sw.atk}
+	if row.HasParams() {
+		terms.masteryPercent = skillMasteryPercent(ctx, skills, id, row)
+	}
+	return terms
+}
+
+// plainSwingFor is the plain attack's damage terms, read off the weapon-in-hand's
+// base attack skill (baseAttackOf): the very row whose timing and ammunition
+// just passed validation.
 //
 // A PLAIN SWING IS THAT SKILL, not a skill-less blow. GObjPC::PrepareAction
 // (0x4ad030) case 1 writes `*(ctx+8) = SkillBook::DefaultAttackSkillID()` on
@@ -331,25 +345,6 @@ type plainSwing struct {
 // and its floor of 1; the jump is taken when the defender's +0xd2c is 0, a
 // field not read -- OPEN). Monsters block from round 894 (cmd/server's
 // combatSpeciesOf hands col 76 to combat).
-func plainSwingOf(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) plainSwing {
-	ref, _ := baseAttackOf(ctx, characterID, eq, items)
-	return plainSwingFor(ref)
-}
-
-// PrepareAction (0x4ad030) resolves the weapon's base skill on every swing.
-// Its getv MAAT scales the weapon roll before mitigation (0x59e770).
-// Older exports without parameters cannot distinguish these rows from
-// other attacks with a mastery slot, so preserve their unscaled swings.
-func plainSwingTerms(ctx context.Context, skills skill.Store, id int64, row *refdata.Skill) skillBlowTerms {
-	sw := plainSwingFor(row)
-	terms := skillBlowTerms{damageBonus: sw.flat, damagePercent: sw.percent, hits: sw.hits, attackType: sw.atk}
-	if row.HasParams() {
-		terms.masteryPercent = skillMasteryPercent(ctx, skills, id, row)
-	}
-	return terms
-}
-
-// Use the very row whose timing and ammunition just passed validation.
 func plainSwingFor(ref *refdata.Skill) plainSwing {
 	sw := plainSwing{hits: 1, atk: combat.AttackPhysical}
 	if ref == nil {
