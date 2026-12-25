@@ -310,7 +310,7 @@ func _check_gestures() -> void:
 	store.show()
 	panels.call("_on_inventory_cell_input", ctrl_release, bag_icon)
 	_check((panels.get("sold") as Array) == [[3, 15]], "ctrl+click on a bag item with the store open sells the stack (got %s)" % str(panels.get("sold")))
-	# Round 1085: Ctrl+click with the warehouse open deposits the stack.
+	# Round 1085: Alt+click with the warehouse open deposits the stack.
 	var warehouse := HudWindow.new()
 	warehouse.name = "storage"
 	warehouse.size = Vector2(254, 370)
@@ -318,10 +318,17 @@ func _check_gestures() -> void:
 	(panels.get("_windows") as Dictionary)["storage"] = warehouse
 	store.hide()
 	warehouse.show()
+	var alt_release := InputEventMouseButton.new()
+	alt_release.button_index = MOUSE_BUTTON_LEFT
+	alt_release.pressed = false
+	alt_release.alt_pressed = true
 	panels.call("_on_inventory_cell_input", ctrl_release, bag_icon)
+	_check((panels.get("deposited") as Array).is_empty(),
+		"ctrl+click with the warehouse open deposits nothing (got %s)" % str(panels.get("deposited")))
+	panels.call("_on_inventory_cell_input", alt_release, bag_icon)
 	_check((panels.get("deposited") as Array) == [[3, 15]],
-		"ctrl+click on a bag item with the warehouse open deposits the stack (got %s)" % str(panels.get("deposited")))
-	_check(warehouse.get_node_or_null("DepositConfirm") == null, "ctrl+click opens no deposit box")
+		"alt+click on a bag item with the warehouse open deposits the stack (got %s)" % str(panels.get("deposited")))
+	_check(warehouse.get_node_or_null("DepositConfirm") == null, "alt+click opens no deposit box")
 	warehouse.hide()
 	(panels.get("_windows") as Dictionary).erase("storage")
 	warehouse.queue_free()
