@@ -31101,9 +31101,26 @@ func _hover_tick() -> void:
 	if Time.get_ticks_msec() - _cursor_last_check_ms >= CURSOR_HOVER_INTERVAL_MS:
 		_settle_hover_cursor()
 
+## Round 1085: a zero-relative motion at `at`, pushed through the viewport's
+## own routing so the hover re-tests what lies under a still mouse (a window
+## opened or closed there) without waiting for the mouse to move. Pure, so the
+## suite can build it.
+static func hover_probe_event(at: Vector2, button_mask: int = 0) -> InputEventMouseMotion:
+	var ev := InputEventMouseMotion.new()
+	ev.position = at
+	ev.global_position = at
+	ev.relative = Vector2.ZERO
+	ev.button_mask = button_mask
+	return ev
+
 func _settle_hover_cursor() -> void:
 	_cursor_last_check_ms = Time.get_ticks_msec()
 	GameCursor.refresh(get_window())
+	# Round 1085: the hover used to be re-tested only on real mouse motion, so
+	# a window opened under a still mouse kept the world's cursor (docs/TODO.md).
+	# The probe goes through _input and the GUI; _unhandled_input sets
+	# _hover_reached_world when the world got the motion, not a window.
+	get_viewport().push_input(hover_probe_event(_hover_pos, Input.get_mouse_button_mask()))
 	# Also when the game's cursors are not there: the item under the mouse
 	# shows its name (_hovered_ground_item).
 	var t0 := Time.get_ticks_usec()

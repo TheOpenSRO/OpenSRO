@@ -1336,9 +1336,10 @@ touches this file.
       not the TypeID column (equivalent on the box's archive, MEASURED).
 - [ ] **The window frame and resize borders** show the OS's shapes (retail's WM_SETCURSOR sets its
       own there too; Godot leaves the non-client area to the OS).
-- [ ] **A window opened under a still mouse** keeps the world's cursor until the mouse moves
-      (retail re-tests the window under the mouse every tick; Godot 4.2 has no hovered-control
-      query).
+- [x] **A window opened under a still mouse** keeps the world's cursor until the mouse moves --
+      round 1085: `World3D._settle_hover_cursor` pushes a zero-relative motion at the last point
+      (`hover_probe_event`) through the viewport, so the engine's own routing re-tests the window
+      under the mouse every tick (`hover_still_mouse_test`).
 - [ ] **Scale** (OURS, the user's decision 2026-10-03): nearest-neighbour by the UI scale. A
       native macOS build would double it again (NSImage points); the CrossOver run is not
       measured.
