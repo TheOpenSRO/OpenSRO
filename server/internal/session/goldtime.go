@@ -248,9 +248,12 @@ type goldTimeDeps struct {
 
 // goldTimes is the process's running premiums, by character.
 var goldTimes = struct {
-	mu   sync.Mutex
-	m    map[int64]*goldTime
-	deps atomic.Pointer[goldTimeDeps]
+	mu sync.Mutex
+	m  map[int64]*goldTime
+	// saveMu is held over the tick's writes of rows, so an early end
+	// (premiumset.go) is not undone by one. Taken before mu.
+	saveMu sync.Mutex
+	deps   atomic.Pointer[goldTimeDeps]
 }{m: map[int64]*goldTime{}}
 
 // StartGoldTime wires the premium's store and starts its one-second tick
@@ -491,7 +494,11 @@ func goldTimeTick(now time.Time) {
 			continue
 		}
 		if o.save {
-			saveGoldTime(context.Background(), o.g)
+			goldTimes.saveMu.Lock()
+			if goldTimeRunning(o.g.charID) {
+				saveGoldTime(context.Background(), o.g)
+			}
+			goldTimes.saveMu.Unlock()
 		}
 		if o.push {
 			sendGoldTimeState(o.sess, o.g, now)

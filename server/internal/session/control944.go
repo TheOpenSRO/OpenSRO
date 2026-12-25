@@ -320,15 +320,39 @@ func pkControlSet(ctx context.Context, hub *world.Hub, characterID int64, want p
 // none). An item's skill job ended is forgotten, as the player's own cancel
 // forgets it, so it does not come back at the next entry. The buff end goes
 // to the owner's view with the new speed, the stats again.
+//
+// Round 1100: a premium's buff takes the rest of its premium with it, and a
+// clear ends every premium (premiumset.go).
 func endBuffsByControl(ctx context.Context, hub *world.Hub, characterID int64, b *control.BuffsChange) {
-	l := buffLock(characterID)
-	l.Lock()
-	defer l.Unlock()
 	want := map[int64]bool{}
 	for _, id := range b.Remove {
 		want[id] = true
 	}
-	ended, sp := buffBooks.EndWhere(characterID, func(r buff.Record) bool { return b.Clear || want[r.SkillID] })
+	now, refs, items, keeper := useItemClock(), skillRefsNow(), premiumItems(), compositeKeeperNow()
+	var premiums []premiumParts
+	if b.Clear {
+		premiums = append(premiums, premiumOf(ctx, items, refs, keeper, characterID, 0, now))
+	} else if jobs, err := jobStore().List(ctx, characterID); err == nil {
+		for _, j := range jobs {
+			if want[j.SkillID] && j.ItemID != 0 && isPremiumSkill(ctx, refs, j.SkillID) {
+				premiums = append(premiums, premiumOf(ctx, items, refs, keeper, characterID, j.ItemID, now))
+			}
+		}
+	}
+	endNamedBuffs(hub, characterID, func(r buff.Record) bool { return b.Clear || want[r.SkillID] })
+	for _, p := range premiums {
+		if p.any() {
+			endPremium(ctx, hub, keeper, characterID, p)
+		}
+	}
+}
+
+// endNamedBuffs ends the records end names and forgets their item skill jobs.
+func endNamedBuffs(hub *world.Hub, characterID int64, end func(buff.Record) bool) {
+	l := buffLock(characterID)
+	l.Lock()
+	defer l.Unlock()
+	ended, sp := buffBooks.EndWhere(characterID, end)
 	for _, r := range ended {
 		if r.SelfCast() {
 			forgetSkillJob(characterID, r.SkillID)

@@ -386,6 +386,9 @@ for f in itemdata.txt skilldata.txt characterdata.txt leveldata.txt levelgold.tx
 order() { iconv -f UTF-16LE -t UTF-8 "$1" | tr -d '\r' | sed 's/^\xef\xbb\xbf//' | grep -v '^$' \
           | tr 'A-Z' 'a-z' | while read -r n; do [ -f "$n" ] && echo "$n"; done; }
 /tmp/export-refdata  -mode items  -out items.csv  $(order itemdata.txt)     # 15,338 rows from a retail archive
+                     # An import writes by id. On a running server, check first that its ids name the same code
+                     # names as your export: another archive numbers items differently, and players' items would
+                     # turn into others. For one new column, update that column by code_name instead.
 for f in skilldataenc.txt; do /tmp/pk2list -pk2 "$MEDIA" -extract "server_dep\\silkroad\\textdata\\$f" -out $f; done
 /tmp/pk2list -pk2 "$MEDIA" -filter 'textdata\' | awk '{print $2}' | grep -iE 'textdata\\skilldata_[0-9]+enc\.txt$' \
   | while IFS= read -r p; do /tmp/pk2list -pk2 "$MEDIA" -extract "$p" -out "$(basename "$(echo "$p" | tr '\\' /)" | tr A-Z a-z)"; done
@@ -2225,7 +2228,9 @@ ssh root@192.168.10.78 'set -e; mkdir -p /var/tmp/questexport && cd /var/tmp/que
     $SRV/Script/VIETNAM/define.sct $SRV/Script/VIETNAM/QuestList.sct $SRV/Script/VIETNAM/Quest.sct $SRV/SR_GameServer.exe
   rm -f questdata.txt refqusetreward.txt refquestrewarditems.txt collectionbook_theme.txt collectionbook_item.txt'
 # prints: wrote 696 quests to quests: 529 scripted, 154 compiled (149 read from the decompilation),
-#         13 questdata-only; 679 playable, 671 of them reachable ...
+#         13 questdata-only; 675 playable, 667 of them reachable ...
+# The four talisman quests are added after that line: -quest-report counts 679 and 671. The server's
+# boot line says 678: it holds back QNO_EU_IVY_3, whose monster nothing spawns.
 ```
 `-decomp-dir` is optional: without it the 154 compiled quests (half of Europe's Constantinople and
 East Europe chains among them) are catalogued but not offered (`playable=520`).

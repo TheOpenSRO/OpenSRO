@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1100 — A premium comes and goes as one
+
+- A premium scroll starts separate timed jobs: the Gold Time, its skill's buff, the daily scrolls, the stall and quest grants. Ended by the control API, only the buff went; the Premium Remover then took only the daily scrolls; what stayed refused every new premium (0x1894).
+- READ: in the original the jobs do not know of each other. They end together because all run by the clock for one period, and because the client ignores a right click on a buff with `nbuf` and no `lnks` (c:0x800954..0x800964). There is no early end.
+- READ s:0x49f82e, s:0x6511d0: a composite's buff has a fixed end by the clock (the job's Data2 is 1); an item's own bound skill passes 0 and counts only time in the world (round 893, MEASURED). Ours held both while the owner was away, so a premium's buff outlasted its Gold Time. A row kept that way goes back to its scroll's other grants' end at the next entry.
+- OURS: the Premium Remover and the control API's `clear` end every part of every premium; `remove` of a premium's buff ends the premium that started it. A Gold Time ticket used by itself is left by `remove`. The remover also forgets the buff's kept row, which brought it back at the next login.
+- As the original: gold time left on the last day carries one more day (round 839), and the 7-day start premium's stall and quest grants last 28 days by their own data.
+
 ## Round 1099 — A duel's blow is resolved as any other between two players (pull request #25 from Zeidev)
 
 - The duel (OURS; the original has no duel) dealt one physical blow without a skill. Its blow is now the weapon's base attack row, resolved as any other between two players (`pvpStrike`): the row's hits and percentage, the magical or physical defence by the row's type, the mastery, the defender's parry, the Str or Int for the level, absorption and berserk.

@@ -331,7 +331,12 @@ func pauseSkillJobs(ctx context.Context, characterID int64, now time.Time) {
 	if err != nil {
 		return
 	}
+	items := premiumItems()
 	for _, j := range jobs {
+		// Round 1100: a composite's job runs by the clock (premiumset.go).
+		if !j.Paused() && runsByClock(ctx, items, j) {
+			continue
+		}
 		p, ok := j.Pause(now)
 		if !ok {
 			_ = st.Delete(ctx, characterID, j.SkillID)
@@ -351,7 +356,19 @@ func resumeSkillJobs(ctx context.Context, characterID int64, now time.Time) {
 	if err != nil {
 		return
 	}
+	items := premiumItems()
 	for _, j := range jobs {
+		if runsByClock(ctx, items, j) {
+			end := clockEnd(ctx, j, now)
+			if !j.Paused() && end.Equal(j.Until) {
+				continue
+			}
+			j.Until, j.Left = end, 0
+			if err := st.Put(ctx, j); err != nil {
+				slog.Warn("skill job: end not set", "character_id", characterID, "skill", j.SkillID, "err", err)
+			}
+			continue
+		}
 		if !j.Paused() {
 			continue
 		}

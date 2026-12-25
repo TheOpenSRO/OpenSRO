@@ -1,5 +1,34 @@
 # Release notes
 
+## v0.1.812 (2026-12-25)
+
+Warehouse: Alt+click for the guild's, and a quicker refusal
+
+- Alt+click works in the guild warehouse: it puts a bag item in and takes a stored item back while your inventory is open, without a question.
+- An item that cannot be stored is refused at once when you drop it on a warehouse, before the fee box opens.
+- Thanks to Zeidev for both changes.
+
+## v0.1.811 (2026-12-25)
+
+Options' Game tab, a collection book, and more quests
+
+- The Setting tab in Options works: hide names, refuse whispers, party invitations and trades, show state bars over heads, change the camera and more. Two of its rows are still inactive.
+- New characters can show the beginner's mark beside their name until level 20 (needs an updated server).
+- The commander and the deputy of a guild have a mark over their heads in a fortress war: white for your own side, red between defenders and attackers, blue between attackers. A guild position also stands behind the guild's name (needs an updated server).
+- The collection book: right-click a talisman from the Forgotten World to file it, read its story, and finish the four quests that ask for a full page (needs an updated server).
+- Four older quests can be done now, among them the seeds and the soldier's letter: 671 of 696 quests in all (needs an updated server).
+- The world map's guide opens from its left edge: towns, fields, dungeons and monsters by level. Click one and the map shows it. The box under the map marks where monsters around your level live.
+- The button that returns you to your fortress shows how long you still have to wait.
+- Escape closes the fortress windows.
+- A blow's damage number and effect are no longer lost when its target disappears during the attack.
+- A rare crash in clients without the native parts is fixed.
+- Alt+click puts a bag item in the warehouse and takes it back, without a question.
+- The warehouse refuses items that cannot be stored (needs an updated server).
+- When the server closes the connection, the game says so and closes on Confirm.
+- The mouse cursor changes at once when a window opens or closes under it.
+- For server owners: export the quests again to get the collection book (`collection_book.csv`), and the items for the warehouse's rule.
+- Thanks to Zeidev for the warehouse, connection and cursor changes.
+
 ## v0.1.810 (2026-12-25)
 
 Practice fortress wars, and fixes from Zeidev
@@ -220,22 +249,3 @@ More quests
 - Some quest items are used at a place. A bar shows the work, and it can fail.
 - Quests with a time limit show the time left in the quest window.
 - If you run out of a quest's tools, its NPC gives you more, for some quests once a day.
-
-## v0.1.792 (2026-12-22)
-
-Roc's arrival
-
-- When the seal stones are broken and ten minutes have passed, everyone on the summit now watches Roc arrive: the camera flies over the nest, a crowd gathers and Roc lands. The scene lasts 42 seconds, and nobody can be hurt while it plays.
-- As in the original data, the scene has no music of its own. You hear Roc's wings, cries and landing.
-- Game masters can replay the scene on the summit with `/instance roc scene`.
-
-## v0.1.791 (2026-12-22)
-
-Legendary Roc
-
-- The gate on Roc Mountain opens on Mondays at 15:30 server time and stays open for ten minutes. You need level 80 or higher, no job suit, and the key from the Roc quests. Entering uses up one key.
-- Everyone who enters shares one summit. Break the eight seal stones and kill what they bring, and Roc comes ten minutes later. After an hour he falls into a frenzy, and after three and a half hours he leaves.
-- When Roc dies, a gate back to the mountain opens.
-- The last Roc quest can now be finished. Its kills count for everyone in the party who is nearby.
-- Roc's arrival scene is not shown yet.
-- Server operators can change the opening times with `-roc-times`.

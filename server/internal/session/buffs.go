@@ -732,6 +732,11 @@ func BuffHandler(chars character.Store, hub *world.Hub) gateway.Handler {
 		if !inWorld || e.CharacterID != characterID {
 			return nil
 		}
+		// Round 1100: a premium's buff has no cancel. The client never asks
+		// for one (premiumset.go), and it would leave the rest running.
+		if isPremiumSkill(ctx, skillRefsNow(), req.SkillID) {
+			return nil
+		}
 		l := buffLock(characterID)
 		l.Lock()
 		defer l.Unlock()

@@ -51,7 +51,6 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
@@ -592,60 +591,28 @@ func (u serviceUse) guildPenalty(ctx context.Context) error {
 const premiumBuffPrefix = "SKILL_MALL_PRE_"
 
 // premium is the Premium Remover (OURS: no description; the conservative
-// reading of its name). "Premium" is what a Premium item (ITEM_MALL_PREMIUM_*,
-// a composite) leaves running: its buff (SKILL_MALL_PRE_*) and its timed item
-// grants (the UIL1 return scrolls). Both end; nothing else is touched.
+// reading of its name): everything a premium started ends (premiumset.go,
+// round 1100), so another can be used; nothing else is touched.
 func (u serviceUse) premium(ctx context.Context) error {
-	var buffs []buff.Record
-	for _, r := range buffBooks.Active(u.cid) {
-		if ref, err := u.d.Refs.GetSkill(ctx, r.SkillID); err == nil && ref != nil &&
-			strings.HasPrefix(strings.ToUpper(ref.BasicCode), premiumBuffPrefix) {
-			buffs = append(buffs, r)
-		}
-	}
-	now := useItemClock()
-	var grants []*compositeGrant
-	if u.d.Keeper != nil {
-		for _, g := range u.d.Keeper.running(u.cid, now) {
-			if from, err := u.d.Items.GetItem(ctx, g.scrollID); err == nil && from != nil && isPremiumItem(from) {
-				grants = append(grants, g)
-			}
-		}
-	}
-	if len(buffs) == 0 && len(grants) == 0 {
+	p := premiumOf(ctx, u.d.Items, u.d.Refs, u.d.Keeper, u.cid, 0, useItemClock())
+	if !p.any() {
 		return u.fail("You have no premium to remove.")
 	}
 	if err := u.spend(ctx); err != nil {
 		return u.fail("using failed")
 	}
-	if len(buffs) > 0 {
-		l := buffLock(u.cid)
-		l.Lock()
-		for _, r := range buffs {
-			if rec, res, sp := buffBooks.Cancel(u.cid, r.SkillID, r.Token); res == buff.Cancelled {
-				broadcastBuffEnd(zoneOf(u.d.Hub, u.cid), u.cid, []buff.Record{rec}, sp)
-			}
-		}
-		l.Unlock()
-		character.InvalidateBonus(u.cid)
-	}
-	if len(grants) > 0 {
+	if u.d.Keeper != nil {
 		u.d.Keeper.bind(u.cid, u.sess)
-		for _, g := range grants {
-			u.d.Keeper.end(u.cid, g.fillID)
-		}
-		_ = sendCompositeState(u.sess, u.d.Keeper, u.d.Zerk, u.cid, now)
+	}
+	endPremium(ctx, u.d.Hub, u.d.Keeper, u.cid, p)
+	if len(p.grants) > 0 {
+		_ = sendCompositeState(u.sess, u.d.Keeper, u.d.Zerk, u.cid, useItemClock())
 	}
 	if err := u.accepted("Your premium has been removed."); err != nil {
 		return err
 	}
 	pushOwnerStats(u.cid)
 	return nil
-}
-
-// isPremiumItem reports a Premium item: ITEM_MALL_PREMIUM_* and the like.
-func isPremiumItem(it *refdata.Item) bool {
-	return strings.Contains(strings.ToUpper(it.CodeName), "_PREMIUM_")
 }
 
 // redStatsSlot is the bag slot the Red Stats Remover works on: the first
