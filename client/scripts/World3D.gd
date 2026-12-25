@@ -33916,9 +33916,26 @@ func _on_disconnected() -> void:
 	# is reached only when a logout or restart was already under way (+0x39c == 2).
 	if not is_inside_tree():
 		return
-	if _netoff_box == null or not is_instance_valid(_netoff_box):
-		_netoff_box = NetOffBox.show_on(ui_control, _media_pk2, _ui_text_table)
+	_show_disconnect_box()
 	print("WORLD: disconnected -- the NETOFF box is up")
+
+## Round 1085 review: the NETOFF box lives on a CanvasLayer of its own, not
+## under ui_control, whose visibility the hide-interface key toggles -- a
+## close while the HUD was hidden left nothing on screen.
+func _show_disconnect_box() -> NetOffBox:
+	if _netoff_box != null and is_instance_valid(_netoff_box):
+		return _netoff_box
+	_netoff_box = show_netoff_on_layer(self, _media_pk2, _ui_text_table)
+	return _netoff_box
+
+## Round 1085 review: the box's own CanvasLayer, built here so the suite can
+## check it without a world.
+static func show_netoff_on_layer(parent: Node, media: Pk2Reader, table: UiTextTable) -> NetOffBox:
+	var layer := CanvasLayer.new()
+	layer.name = "NetOffLayer"
+	layer.layer = 100
+	parent.add_child(layer)
+	return NetOffBox.show_on(layer, media, table)
 
 # --- Monsters tab ---------------------------------------------------------
 
