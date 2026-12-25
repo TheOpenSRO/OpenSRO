@@ -7483,6 +7483,11 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1092 — Alt+click takes a warehouse item back to the bag (pull request #22 from Zeidev)
+
+- READ `CIFSlotWithHelp::vslot_029` c:0x680fa0, a warehouse slot as the source (0x681c54): with the main window's inventory page visible (0x19, 0x46, 0x6a1cf0) and the warehouse shown (0x13), Alt+click sends the whole stack to the first free bag slot (0x6b6280) with no box. On another page it does nothing.
+- OPEN (`docs/TODO.md`): the "may be stored" refusal and the guild warehouse's two shortcuts.
+
 ## Round 1091 — Alt+click puts a bag item in the warehouse (pull request #21 from Zeidev)
 
 - READ `CIFSlotWithHelp::vslot_029` c:0x680fa0: Alt+click (0x681912) on a bag item with the warehouse shown (0x13, 0x681aa5) sends the whole stack to the first free slot with no box. The to-do list had called this Ctrl+click; Ctrl only trades with a shop (0x6813bb).

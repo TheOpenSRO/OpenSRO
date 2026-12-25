@@ -9,6 +9,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Idle connections on the retail listeners are closed ([#1](https://github.com/TheOpenSRO/OpenSRO/pull/1))
   - A connection lost in the world says so ([#19](https://github.com/TheOpenSRO/OpenSRO/pull/19))
   - Alt+click puts a bag item in the warehouse ([#21](https://github.com/TheOpenSRO/OpenSRO/pull/21))
+  - Alt+click takes a warehouse item back to the bag ([#22](https://github.com/TheOpenSRO/OpenSRO/pull/22))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))
