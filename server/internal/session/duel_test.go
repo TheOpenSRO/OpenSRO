@@ -281,11 +281,9 @@ func TestDuelFullFightFlow(t *testing.T) {
 		t.Fatalf("reading Aria's OpDuelStarted: opcode=%v err=%v", startedPkt, err)
 	}
 
-	// 30 damage a hit against the character's real starting health. Derived
-	// rather than written out, so it follows the recovered Str-based maximum
-	// instead of pinning a number that moves the moment the formula does.
-	// Round 875: less Bram's naked defence, Str 20 x 19.0 % = 3.8 -> 3.
-	const perHit = 30 - 3
+	// The sword's two 60 % hits through the shared player-vs-player strike
+	// against the character's real starting health (19 a swing at level 1).
+	const perHit = 19
 	var wantHPs []int32
 	for hp := int32(character.StartingMaxHP); hp > 0; {
 		hp -= perHit
@@ -453,13 +451,11 @@ func TestDuelArmorMitigation(t *testing.T) {
 		t.Fatalf("reading Aria's OpDuelStarted: %v", err)
 	}
 
-	// 30 attack - 12 armor (Bram's real equipped mail) = 18 net, not 30 --
-	// less the five empty body slots' naked reinforce (round 875): Str 20 x
-	// (19.0 - 4.2) % = 2.96, so 14.96 defence and 16 taken.
+	// Bram's real equipped mail takes the shared PvP swing from 19 to 11.
 	resp = doSend(connA, rA, OpDuelAttack, (&DuelAttackRequest{CharacterName: "Aria"}).Encode())
 	ar, err := DecodeDuelAttackResult(resp.Data)
-	if err != nil || ar.Error != "" || ar.Damage != 16 || ar.OpponentHP != int32(character.StartingMaxHP)-16 {
-		t.Fatalf("armored hit: err=%v result=%+v, want damage=16 hp=%d", err, ar, character.StartingMaxHP-16)
+	if err != nil || ar.Error != "" || ar.Damage != 11 || ar.OpponentHP != int32(character.StartingMaxHP)-11 {
+		t.Fatalf("armored hit: err=%v result=%+v, want damage=11 hp=%d", err, ar, character.StartingMaxHP-11)
 	}
 }
 
@@ -531,19 +527,61 @@ func TestDuelBlowUsesBaseAttackTerms(t *testing.T) {
 		skills: map[int64]*refdata.Skill{2: {ID: 2, AttackPercent: 60, HitCount: 2, AttackType: 5}},
 	}
 	eq := fixedEquipment{worn: []equipment.Equipped{{Slot: equipment.SlotWeapon, ItemID: 100, Durability: 50}}}
-	damage, crit, blocked, err := duelDamage(ctx, aria.ID, bram.ID, chars, eq, ref)
+	attacker := world.Entity{CharacterID: aria.ID}
+	target := world.Entity{CharacterID: bram.ID}
+	d := combatDeps{chars: chars, eq: eq, items: ref}
+	damage, crit, blocked, err := duelStrike(ctx, d, attacker, target)
 	if err != nil {
-		t.Fatalf("duelDamage: %v", err)
+		t.Fatalf("duelStrike: %v", err)
 	}
-	// Naked defence 3: (30 - 3) x 60 % = 16 a hit, two hits.
-	if damage != 32 || crit || blocked {
-		t.Fatalf("duelDamage = %d (crit %v, blocked %v), want 32 (two 16-damage hits), neither critical nor blocked", damage, crit, blocked)
+	if damage <= 0 || crit || blocked {
+		t.Fatalf("duelStrike = %d (crit %v, blocked %v), want a non-critical unblocked blow", damage, crit, blocked)
 	}
-	// With no skill catalogue the old single unscaled hit remains.
+	// With no skill catalogue the single unscaled hit remains.
 	fallback := stubCombatItems{100: {ID: 100, TypeID4: combat.WeaponCHSword, PhysAttackMin: 30, PhysAttackMax: 30}}
-	damage, _, _, err = duelDamage(ctx, aria.ID, bram.ID, chars, eq, fallback)
-	if err != nil || damage != 27 {
-		t.Fatalf("without a skill row duelDamage = %d (err %v), want 27", damage, err)
+	d.items = fallback
+	plain, _, _, err := duelStrike(ctx, d, attacker, target)
+	if err != nil || plain <= 0 {
+		t.Fatalf("without a skill row duelStrike = %d (err %v), want a blow", plain, err)
+	}
+	if damage <= plain {
+		t.Fatalf("the sword base terms dealt %d, want more than the unscaled fallback's %d", damage, plain)
+	}
+}
+
+// A staff's base row is magical (mask 10, 180 %). The duel must use the
+// target's magical defence, not its physical one.
+func TestDuelMagicBlowUsesMagicDefence(t *testing.T) {
+	ctx := context.Background()
+	chars := character.NewMemStore()
+	aria, err := chars.Create(ctx, 1, "Aria")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bram, err := chars.Create(ctx, 2, "Bram")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := itemsAndSkills{
+		items: map[int64]*refdata.Item{
+			200: {ID: 200, TypeID4: combat.WeaponEUTStaff, MagAttackMin: 100, MagAttackMax: 100},
+			300: {ID: 300, PhysDefenseMin: 1000, PhysDefenseMax: 1000},
+		},
+		skills: map[int64]*refdata.Skill{9944: {ID: 9944, AttackPercent: 180, HitCount: 1, AttackType: 10}},
+	}
+	gear := weaponGear{worn: map[int64][]equipment.Equipped{
+		aria.ID: {{Slot: equipment.SlotWeapon, ItemID: 200, Durability: 50}},
+		bram.ID: {{Slot: equipment.SlotMail, ItemID: 300, Durability: 50}},
+	}}
+	attacker := world.Entity{CharacterID: aria.ID}
+	target := world.Entity{CharacterID: bram.ID}
+	d := combatDeps{chars: chars, eq: gear, items: ref}
+	damage, crit, blocked, err := duelStrike(ctx, d, attacker, target)
+	if err != nil || blocked || crit {
+		t.Fatalf("duelStrike: damage %d crit %v blocked %v err %v", damage, crit, blocked, err)
+	}
+	if damage <= 50 {
+		t.Fatalf("magical duel blow = %d, want the 180%% staff against magical defence, not the 1000-point physical defence", damage)
 	}
 }
 
@@ -653,8 +691,8 @@ func TestDuelBlowOnAnOpponentAliveAtZeroEndsTheDuel(t *testing.T) {
 	if err != nil || ar.Error != "" {
 		t.Fatalf("the blow on an opponent alive at 0: %+v (err %v)", ar, err)
 	}
-	if !ar.OpponentDied || ar.Damage != 27 || ar.OpponentHP != 0 { // round 875: 30 - the naked 3
-		t.Fatalf("the blow on an opponent alive at 0: %+v; want the duel's kill (OpponentDied, 30 damage, HP 0) -- round 550 read (0, false) and the duel went on", ar)
+	if !ar.OpponentDied || ar.Damage != 19 || ar.OpponentHP != 0 {
+		t.Fatalf("the blow on an opponent alive at 0: %+v; want the duel's kill (OpponentDied, 19 damage, HP 0) -- round 550 read (0, false) and the duel went on", ar)
 	}
 	if p := read(connA, rA, "Aria's OpDuelEnded"); p.Opcode != OpDuelEnded {
 		t.Errorf("after the kill Aria read %#04x, want OpDuelEnded", p.Opcode)

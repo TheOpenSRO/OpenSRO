@@ -2299,16 +2299,6 @@ func resolveBlow(base int, mitigationPercent float64, flat, critChance, blockCha
 		&combat.ChanceMemory{Tracker: chanceMemory, AttackerID: attackerID, DefenderID: defenderID})
 }
 
-// resolveDuelBlow is resolveBlow with the base attack row's attack percentage,
-// applied where the engine applies it: after mitigation (ApplySkillPercent).
-func resolveDuelBlow(base, percent int, mitigationPercent float64, flat, critChance, blockChance, attackerLevel, defenderLevel int, attackerID, defenderID int64) combat.Blow {
-	damageRollMu.Lock()
-	defer damageRollMu.Unlock()
-	return combat.ResolveModifiedBlow(float64(base), percent, mitigationPercent, float64(flat), critChance, blockChance,
-		attackerLevel, defenderLevel, damageRollNG,
-		&combat.ChanceMemory{Tracker: chanceMemory, AttackerID: attackerID, DefenderID: defenderID}, combat.NeutralModifiers())
-}
-
 // chanceMemory holds creature and other actor-based rolls across fights.
 // Those rolls still share a key space for monster and character IDs.
 // Player weapon crit and block instead use the caster's per-skill tracker

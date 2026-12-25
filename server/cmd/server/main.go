@@ -3231,7 +3231,7 @@ func main() {
 		// The quests (round 785, session/quest.go): the talk pages' answers,
 		// the reward, the give-up and the window's reward button.
 		session.QuestHandler(),
-		session.DuelHandler(chars, eq, refItems, hub, duels),
+		session.DuelHandlerWithDeps(session.DuelDeps{Chars: chars, Eq: eq, Items: refItems, Hub: hub, Skills: gpSkills, Zerk: zerkTracker}, duels),
 		// The exchange (round 834, exchange.go): retail's 0x7081..0x7084; its
 		// answer rides the party handler's 0x3080 chain and its moves the item
 		// operation's 0x7034 types 4, 5 and 0xd.
