@@ -856,9 +856,18 @@ func finishKill(ctx context.Context, deps strikeDeps, c *character.Character, ca
 	if err := chars.RespawnHP(ctx, characterID); err != nil {
 		return monsterStrikeOutcome{}, fmt.Errorf("combat: respawning player: %w", err)
 	}
+	// The death cleanup retail's GObjPC slots 306 / 307 and FUN_004e67b0 do
+	// (markDead's own calls): both potion lists emptied, the exchange closed
+	// 0x182b and the stall closed 0x3c0e. Flag off this path respawns at
+	// once, but the character still died.
+	if deps.potions != nil {
+		deps.potions.drop(characterID)
+	}
 	// Death ends the action queue with everything else: no repeat
 	// fires for a character who has just been put back on their feet.
 	cancelActions(characterID)
+	exchangeEnd(characterID, ExchangeErrCancel)
+	stallEnd(characterID, StallErrClosedDeath)
 	// A death ends every buff on this path too (the rounds 636-640
 	// integration review), as markDead's does on the dead-state path (round
 	// 616's rule, OURS) -- the protection wall and its root with it: before,
