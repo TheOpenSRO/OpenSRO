@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1110 — Attack skills without a target are refused in a town (pull request #31 from Zeidev)
+
+- An attack skill that needs no target (an area skill around the caster, for example) can no longer be cast while standing in a town: the game says that this is not a battlefield, and no HP, MP or cooldown is spent.
+- READ s:0x58e129..0x58e18b (the skill gate's row 13): refused 0x3018 when the row is offensive (s:0x589d20), has no Target_Required (`+0x94`), is a `qest` row or has a Basic_Activity (`+0x65`) other than 1, and the caster's region is a town. A `qest` row gets 0x3009; the client's text for it is not identified, so it shows the same one (OURS).
+- READ s:0x58e12f, s:0x58cc70, s:0x5293a0: a skill aimed at a target goes to the target check instead, which looks at towns only for a player target. An aimed skill at a monster outside is allowed from a town, and so are weapon imbues (Basic_Activity 1).
+- A server change: it needs a server update.
+
 ## Round 1109 — The helper mark (pull request #30 from Zeidev)
 
 - The helper mark works: action 1011 switches it, everybody around sees it (`SYSTEM_HELPERMARK`, `res\etc\helpermark.bsr` above the head), and it is kept with the character (new column `helper_mark`).
