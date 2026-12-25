@@ -1275,7 +1275,8 @@ with the screen's top-right corner, and the dungeon-floor ring hidden. Still ope
       academy's and party's marks and the player's arrow (vslot_013 draws every mark over
       `mm_window`, INFERRED, `party_gui.md` section 9); `minimap_signs_test` checks the ordering.
 - [ ] The tiles' colour modulation (a colour from `0x9edd60`'s object, times 400, capped at 255).
-- [ ] Dungeon regions (`minimap_d\`, and showing the floor ring there).
+- [x] Dungeon regions (`minimap_d\`, and showing the floor ring there) -- rounds 773-774:
+      `HudMinimap.set_dungeon_prefix` / `set_dungeon_floor_text`, `World3D._refresh_dungeon_minimap`.
 - [x] `UiBuilder` hides a Style-`0x40` control at creation (`0x8b5710`), every window (round 630
       review); a window that shows one sets it visible itself.
 - [ ] Decode a crossing's new tiles off the main thread (2.4 ms measured): the archive reader's
