@@ -1934,9 +1934,8 @@ front-end's next steps.
   catalogue read through the index (`CharCatalog.index_parts`). Switching the world costs a parse of
   all 63 parts (~285 ms with the native readers, MEASURED) and needs `perf_gate.sh`.
 - **The plus glow** (INFERRED that plus drives it): the plus is kept on `Body.worn`, not drawn.
-- **`CharacterPreview`** (`ui/character_preview.gd`) no longer has a user in round 685's tree: the
-  customize screen draws through `CharCreatePreview`. Delete it once lane A's select (round 684)
-  is merged and confirmed not to use it.
+- [x] **`CharacterPreview`** (`ui/character_preview.gd`) had no user since round 685 (the customize
+  screen draws through `CharCreatePreview`); removed in round 1085 with its test.
 
 ### The select screen (rounds 684, 688) — **built: retail's CPSCharacterSelect and race select; round 688 fixed the lizard's loop, the "Name Check" overflow and the hour's re-pick; these are left**
 
