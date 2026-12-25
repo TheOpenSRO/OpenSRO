@@ -3,7 +3,7 @@ class_name ShopReader
 
 ## Resolves an NPC's shop -- its tabs and the real items each tab sells --
 ## from the player's own Media.pk2 textdata. All grounded (the client's own
-## shop tables); nothing invented. The chain, traced from a smith:
+## shop tables); nothing invented but the siege weapons' tab (round 1082). The chain, traced from a smith:
 ##
 ##   refshopgroup          GROUP_STORE_CH_SMITH  <-> NPC_CH_SMITH   [3]group [4]npc
 ##   refmappingshopgroup   GROUP_STORE_CH_SMITH  -> STORE_CH_SMITH  [2]group [3]shop
@@ -24,6 +24,22 @@ const T_SCRAP := "server_dep\\silkroad\\textdata\\refscrapofpackageitem.txt"
 ## name's string id (SN_STORE_POTION_GROUP1) -- the talk menu's store line
 ## (round 725, store_lines_for).
 const T_TABGROUP := "server_dep\\silkroad\\textdata\\refshoptabgroup.txt"
+
+## Round 1082, OURS: the siege weapons. The known game files price the
+## hammers and axes a siege engineer breaks gates with, but no shop lists
+## them, so the store of the fortress clerks in the towns gets a tab of them
+## behind its own. There an attacker can buy one too; the blacksmith inside a
+## fortress serves its holder only. The twelfth degree is left out: its rows
+## ask for level 5, and the hammer strikes thirty times as hard as the
+## eleventh's.
+static var SIEGE_WEAPON_GROUPS := {
+	"STORE_CH_OFFICIAL_GROUP1": true, "STORE_KT_OFFICIAL_GROUP1": true, "STORE_EU_OFFICIAL_GROUP1": true,
+}
+static var SIEGE_WEAPON_KINDS := PackedStringArray(["HAMMER", "AXE"])
+## "Weapon", the name of the smiths' tab: "Siege weapon" is wider than a tab.
+const SIEGE_WEAPON_TAB := "SN_TAB_WEAPON"
+const SIEGE_WEAPON_FIRST := 6
+const SIEGE_WEAPON_LAST := 11
 
 ## One tab of a shop: its display-name string id and the item codenames it
 ## sells, in the archive's slot order.
@@ -145,7 +161,18 @@ func tabs_for(npc_code: String, tabgroup: String = "") -> Array:
 				t.item_codes.append(item)
 				t.slots.append(int(g[0]))
 		out.append(t)
+	if not out.is_empty() and SIEGE_WEAPON_GROUPS.has(tabgroup):
+		out.append(_siege_weapons())
 	return out
+
+static func _siege_weapons() -> Tab:
+	var t := Tab.new()
+	t.name_strid = SIEGE_WEAPON_TAB
+	for kind in SIEGE_WEAPON_KINDS:
+		for degree in range(SIEGE_WEAPON_FIRST, SIEGE_WEAPON_LAST + 1):
+			t.slots.append(t.item_codes.size())
+			t.item_codes.append("ITEM_FORT_FORTRESS_%s_%02d" % [kind, degree])
+	return t
 
 static func _append_unique(map: Dictionary, key: String, value: String) -> void:
 	if not map.has(key):

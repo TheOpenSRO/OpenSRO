@@ -826,6 +826,11 @@ Hammers and axes, TypeID 3/1/6/16.
 - READ: the known game files give players none. Five hammers have a price, but no
   shop lists them, the blacksmith makes neither kind, and no other table of the
   client names one. Whether a monster drops them is OPEN.
+- OURS (round 1082): the fortress clerks in Jangan, Hotan and Constantinople sell
+  the hammers and axes of the degrees 6 to 11 (levels 42 to 101) in a tab of their
+  own, for the price in the item's row (`client/scripts/npc/shop_reader.gd`). The
+  twelfth degree is left out: its rows ask for level 5, and its hammer strikes 30
+  times as hard as the eleventh's.
 
 Data: `fortressstructures.csv` has the flags and a `Skill` column, and
 `fortressguards.csv` the called guards. Both come from `export-refdata -mode

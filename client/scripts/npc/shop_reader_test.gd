@@ -82,6 +82,38 @@ func _init() -> void:
 
 	_check(reader.tabs_for("NPC_CH_POTION").is_empty(), "an NPC with no shop has no tabs")
 
+	# Round 1082 (OURS): the fortress clerk's store has the siege weapons behind
+	# its own tabs; nobody else's has, and a clerk without a store gets none.
+	_check(tabs.all(func(x: Variant) -> bool: return not x.item_codes.has("ITEM_FORT_FORTRESS_AXE_11")), "the smith sells no siege weapons")
+	var clerk := {
+		ShopReader.T_SHOPGROUP: _bytes([
+			_row({3: "GROUP_STORE_CH_OFFICIAL", 4: "NPC_CH_FORTRESS_OFFICIAL"}),
+			_row({3: "GROUP_STORE_KT_OFFICIAL", 4: "NPC_KT_FORTRESS_OFFICIAL"}),
+		]),
+		ShopReader.T_MAPGROUP: _bytes([
+			_row({2: "GROUP_STORE_CH_OFFICIAL", 3: "STORE_CH_OFFICIAL"}),
+			_row({2: "GROUP_STORE_KT_OFFICIAL", 3: "STORE_KT_OFFICIAL"}),
+		]),
+		ShopReader.T_MAPTAB: _bytes([
+			_row({2: "STORE_CH_OFFICIAL", 3: "STORE_CH_OFFICIAL_GROUP1"}),
+			_row({2: "STORE_KT_OFFICIAL", 3: "STORE_KT_OFFICIAL_GROUP1"}),
+		]),
+		ShopReader.T_TAB: _bytes([
+			_row({3: "STORE_CH_OFFICIAL_TAB1", 4: "STORE_CH_OFFICIAL_GROUP1", 5: "SN_TAB_ITEM"}),
+		]),
+	}
+	var clerks := ShopReader.new().load(func(p: String) -> PackedByteArray:
+		return clerk.get(p, PackedByteArray()))
+	var ct := clerks.tabs_for("NPC_CH_FORTRESS_OFFICIAL", "STORE_CH_OFFICIAL_GROUP1")
+	_check(ct.size() == 2 and ct[0].name_strid == "SN_TAB_ITEM" and ct[1].name_strid == ShopReader.SIEGE_WEAPON_TAB,
+		"the clerk's own tab stays first, the siege weapons come behind it")
+	if ct.size() == 2:
+		var sw: PackedStringArray = ct[1].item_codes
+		_check(sw.size() == 12 and ct[1].slots.size() == 12, "six hammers and six axes (got %d)" % sw.size())
+		_check(sw.has("ITEM_FORT_FORTRESS_HAMMER_06") and sw.has("ITEM_FORT_FORTRESS_AXE_11"), "from the sixth degree to the eleventh")
+		_check(not sw.has("ITEM_FORT_FORTRESS_HAMMER_12") and not sw.has("ITEM_FORT_FORTRESS_AXE_12"), "the twelfth degree is not sold")
+	_check(clerks.tabs_for("NPC_KT_FORTRESS_OFFICIAL").is_empty(), "a clerk whose store has no tab gets none")
+
 	if _failures == 0:
 		print("ALL PASS")
 	else:

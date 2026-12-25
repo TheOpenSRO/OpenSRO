@@ -7483,6 +7483,15 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1082 — The fortress clerks sell siege weapons
+
+- Siege hammers and axes worked since round 1065, but the known game files give no player one. The fortress clerks in Jangan, Hotan and Constantinople now sell them in a "Weapon" tab behind their own goods: the degrees 6 to 11, for levels 42 to 101, at the price in the item's row. OURS, the project owner's decision.
+- The clerks stand in the towns, so attackers can buy one as well; the blacksmith inside a fortress serves its holder only.
+- The twelfth degree is not sold: its rows ask for level 5, and its hammer strikes 30 times as hard as the eleventh's.
+- Wearing one still takes the commander's, the deputy's or the military engineer's position.
+- MEASURED in the game: the clerk in Jangan lists the twelve, and the hammer for level 101 came into the bag for 2,633,750 gold. The clerks in Hotan and Constantinople were tested by the table only.
+- MEASURED in the game, of the rounds before: the entrance refuses a player in a job suit with the original's line; a holder can break its own gate in a war and is paid for it; a planted flag and a called monster stand again after a restart in the middle of a war; the heart takes its damaged model below 60%.
+
 ## Rounds 1077 to 1081 — Five pull requests from Zeidev
 
 - **1077, #1.** The retail listeners close a session that sends nothing for 60 seconds (READ: a sweep every 10 s; the 60 s INFERRED). The client's keep-alive keeps a live one open.
