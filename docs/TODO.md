@@ -2409,9 +2409,9 @@ interest, the paged list and the sleep"; WORLD_ISSUES.md, round 656). Left:
       the message shows the text before the '#'.
 - [ ] **Round 788 (OPEN): `UIO_MSG_ERROR_THERE_IS_NO_ACCOUNT_INFO`** (0xA102 2/3) also opens a dialog
       in retail (RESEARCH section 1); only its text is shown.
-- [ ] **Round 788: 0x6102 on OpenSRO's server is not behind `session.LoginGate`** (inspection, the
-      GM gate), which wraps only OpLogin 0x0001; the client now logs in with 0x6102. The server
-      lane's LoginService is where the gate belongs.
+- [x] **Round 788: 0x6102 on OpenSRO's server** -- both OpLogin 0x0001 and 0x6102 go through
+      `session.LoginService` since round 788 (`LoginHandlerFor`, `GatewayLoginHandler`), so the
+      inspection, full and GM gates cover the client's login too.
 - [ ] **With `-monster-spawn-push` off (the default), a respawn is never announced.** Its first leg
       then reaches clients that do not have the body, and they ask for the list: the pre-656
       discovery path, kept. With the push on, the push leaves at once and a brain's first leg waits
@@ -2572,8 +2572,9 @@ Left:
 - [ ] **OURS**: the 100 ms pass (`StatusTick`); the first tick one interval after the state lands
       (`record+0x68`'s first value is unread); states ending at logout; character masks going to
       the whole zone (monster masks go to the area of interest's watchers).
-- [ ] **A kill by a tick shows no EXP line** in the killer's system window: the reward is granted
-      and `OpLevelUp` sent, but no `OpAttackResult` carries `ExpGained` for it.
+- [x] **A kill by a tick shows no EXP line** -- `settleKill` (`session/status.go`) sends the
+      killer the 0x3056 `OpExpGain` notice (`sendExpGainTo`, round 716), so the system window gets
+      the same EXP line as a blow's kill; there is still no `OpAttackResult` for a tick.
 - [x] ~~A kill by a tick never armed a party nest~~ -- round 666: `dealMonsterTick` tells the nests
       (`noteMonsterKilled`) with the tick's credited applier as the killer, as a blow's kill does. A
       tick that names nobody (a dead poisoner, `statuseffect.SourceRule`) counts no party.
@@ -3097,7 +3098,8 @@ What round 639 read and built is in `docs/protocol/system_message.md`.
   (see its WORLD_ISSUES entry).
 - **Retail's messages for OpenSRO's refusals.** The server sends English text; retail sends a code
   that `0x7b8b40` turns into the UIIT_ message.
-- **Quest EXP** writes no line (only a kill's result carries the EXP).
+- [x] **Quest EXP** writes a line: `questRuntime.payExp` (`session/quest.go`) sends the 0x3056
+      `OpExpGain` notice through `sendExpGainTo`, as a kill's share does.
 - **The quick slots on the server.** Retail saves them with 0x7158 and loads them from the character
   data (`0x8a7c50`); OpenSRO keeps them client-side at the user's request (OURS,
   `user://quickslots.cfg`). A new character's default slots (`0x786f30`) and dragging a slot off the
@@ -3144,10 +3146,9 @@ What round 633 read and built is in `docs/protocol/inventory_window.md`.
   (`PaperDoll.held_phase`, `paper_doll_pose_test`), as `vslot_012` `0x6ab6b0` tests `0xb8f530`.
 - **The academy's rank and leader marks.** Their show code is read (`0x6e9de3..0x6e9e6f`, the rank
   byte's art) but not built: this client keeps no academy data. The party's are built.
-- **The party race mark always shows China's art**, because the server does not send the leader's
-  race. **(round 709)** The original sends no race field either: the client takes the race from the
-  member record's model id (the reference's `+0x9c` byte, `0x93f630`; `docs/protocol/party_gui.md`).
-  Party lane C1 draws it from the retail member record.
+- [x] **The party race mark** -- the race comes from the member record's model id
+  (`PartyState.Member.ref_obj_id` -> `World3D._party_race_of_model`, `HudPartyPane.race_of_model`),
+  as the original takes it (`0x93f630`, `docs/protocol/party_gui.md`).
 - **The avatar skill strip** (`GDR_AVATAR_SKILL_WND`, ID 500): shown since round 789 as READ
   (c:0x6abde0: avatar view, a worn devil's spirit with time left). Its four skill slots stay empty:
   the skills come from `refskillbyitemoptleveldata` by the ability of (RefItemID, plus), filtered by
@@ -3156,9 +3157,9 @@ What round 633 read and built is in `docs/protocol/inventory_window.md`.
 - **The retail starting inventory size** is a `_CHAR.InventorySize` database default that neither
   executable carries. `-inventory-size` 96 is ours. The engine's growth caps (77, or 99 with the
   quest, counting 13 equipment slots) mean retail never fills the third page by its own means.
-- **The exchange window's gold boxes** are coloured and filled from the trade events. The
-  exchange window itself is still not opened by a trade (World3D's debug trade labels do that
-  work).
+- [x] **The exchange window's gold boxes** are coloured and filled from the trade events. The
+  window itself opens on a trade too: the request popup and `exchange_started` reach
+  `World3D._open_exchange` (`HudPanels.open_exchange`).
 
 ### The icon on the cursor (round 652) — **click up, click down, for every icon window; these are left**
 
@@ -3167,12 +3168,12 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
 - ~~Honour the clicked slot on an unequip~~ -- **decided: the original's rule.** Retail's server
   puts an unequipped item in the first free slot (`DetachEquipItem` `0x5258c6`); the user chose
   "Match original", so ours does too. The client still sends the clicked slot, as retail's does.
-- **The stack split.** Shift+click on a stack opens retail's split box (`0x6b3fa0`); its OK moves
-  the amount into the first empty slot (`0x6b62d0`). Not built: our move op has no quantity.
-- **Ctrl+click quick-sell / quick-store** (`0x680fa0`'s Ctrl branch). Not built; a click now picks
-  the item up whatever window is open, as retail's does.
-- **The ground drop.** Retail asks `UIIT_MSG_DROP_WARNING_1/2` and sends 0x7034 type 7; our server
-  has no player drop, so a bag item put down on the world does nothing.
+- [x] **The stack split.** Round 728 built the split box (CIFMessageBox mode 5, `MsgBoxDivideCount`);
+  its OK sends 0x7034 type 0 with the count (the move op now carries a quantity).
+- [x] **Ctrl+click quick-sell** (`0x680fa0`'s Ctrl branch, round 726): sells the stack with no box
+  while the store is open. **Quick-store** (the Ctrl branch inside a warehouse) is still not built.
+- [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
+  (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours
   carry none, so the server places them, and warehouse-to-warehouse moves (type 1) do nothing.
 - **A worn item on the quick slot bar** (CIFUnderBar takes kind 0x47). Nothing happens.
