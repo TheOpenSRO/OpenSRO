@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1093 — The warehouse refuses items that cannot be stored (pull request #23 from Zeidev)
+
+- READ s:0x524160: the personal warehouse makes one item test, vslot 0x484 (ref +0x8c bit 12), and refuses with 0x1843 before the fee. The guild warehouse (s:0x5245ed) tests bit 13, no quest or event item, and `CanTrade`. The loader sets the two bits from itemdata column 19, `& 0x80` and `& 0x40` (s:0x6a3516..0x6a3536).
+- The personal warehouse refused nothing before, and the guild's bit was not carried. `refdata.Item.StoreFlags` is that column now, the item export's last.
+- An older item import has both bits set and refuses nothing: the rule needs a new export and import of the items.
+- OPEN: the client's own test before the request (c:0x6cc190), and the guild warehouse's quick shortcuts.
+
 ## Round 1092 — Alt+click takes a warehouse item back to the bag (pull request #22 from Zeidev)
 
 - READ `CIFSlotWithHelp::vslot_029` c:0x680fa0, a warehouse slot as the source (0x681c54): with the main window's inventory page visible (0x19, 0x46, 0x6a1cf0) and the warehouse shown (0x13), Alt+click sends the whole stack to the first free bag slot (0x6b6280) with no box. On another page it does nothing.

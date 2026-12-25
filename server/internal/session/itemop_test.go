@@ -13,6 +13,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
@@ -61,7 +62,10 @@ func TestItemOpFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := stubShopItems{100: {ID: 100, MaxStack: 5000, SellPrice: 10, CanSell: true, KeepingFee: 11, TypeID1: 3, TypeID2: 3, TypeID3: 1}}
+	items := stubShopItems{
+		100: {ID: 100, MaxStack: 5000, SellPrice: 10, CanSell: true, CanTrade: true, KeepingFee: 11, TypeID1: 3, TypeID2: 3, TypeID3: 1, StoreFlags: refdata.StoreFlagsDefault},
+		300: {ID: 300, MaxStack: 1, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 1},
+	}
 	inv := inventory.NewMemStore(items)
 	if err := inv.AddItem(ctx, c.ID, 100, 50); err != nil {
 		t.Fatal(err)
@@ -148,6 +152,26 @@ func TestItemOpFlow(t *testing.T) {
 	expect("short of the fee", send(OpItemMove, encodeItemMove(ItemMoveRequest{Type: 2, Src: 1, Dst: 5, NPC: 7})), OpItemMoveResult, EncodeItemFail(ItemErrNotEnoughGold))
 	if b := bag(); b[1] != 20 {
 		t.Fatalf("a refused deposit moved the stack: %v", b)
+	}
+	// An item without the storage bit (StoreFlags 0): 0x1843, before the fee
+	// test, nothing moves.
+	if err := inv.AddItem(ctx, c.ID, 300, 1); err != nil {
+		t.Fatal(err)
+	}
+	noStoreSlot := -1
+	if list, _ := inv.List(ctx, c.ID); true {
+		for _, sl := range list {
+			if sl.ItemID == 300 {
+				noStoreSlot = sl.Index
+			}
+		}
+	}
+	if noStoreSlot < 0 {
+		t.Fatal("the unstorable item did not land in the bag")
+	}
+	expect("unstorable item", send(OpItemMove, encodeItemMove(ItemMoveRequest{Type: 2, Src: noStoreSlot, Dst: 6, NPC: 7})), OpItemMoveResult, EncodeItemFail(ItemErrCannotStore))
+	if b := bag(); b[noStoreSlot] != 1 {
+		t.Fatalf("a refused deposit moved the unstorable item: %v", b)
 	}
 }
 

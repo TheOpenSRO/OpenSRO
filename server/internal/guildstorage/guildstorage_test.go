@@ -32,19 +32,21 @@ func TestMain(m *testing.M) {
 }
 
 // The items: 100 a potion (stacks to 50, fee 7), 200 a sword (one, fee 10),
-// 300 a quest item (3/3/9), 400 an untradeable one.
+// 300 a quest item (3/3/9), 400 an untradeable one, 500 personal-bit only.
 type items struct{}
 
 func (items) GetItem(_ context.Context, id int64) (*refdata.Item, error) {
 	switch id {
 	case 100:
-		return &refdata.Item{ID: id, MaxStack: 50, KeepingFee: 7, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 1}, nil
+		return &refdata.Item{ID: id, MaxStack: 50, KeepingFee: 7, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 1, StoreFlags: refdata.StoreFlagsDefault}, nil
 	case 200:
-		return &refdata.Item{ID: id, MaxStack: 1, KeepingFee: 10, CanTrade: true, TypeID1: 3, TypeID2: 1}, nil
+		return &refdata.Item{ID: id, MaxStack: 1, KeepingFee: 10, CanTrade: true, TypeID1: 3, TypeID2: 1, StoreFlags: refdata.StoreFlagsDefault}, nil
 	case 300:
-		return &refdata.Item{ID: id, MaxStack: 1, KeepingFee: 1, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 9}, nil
+		return &refdata.Item{ID: id, MaxStack: 1, KeepingFee: 1, CanTrade: true, TypeID1: 3, TypeID2: 3, TypeID3: 9, StoreFlags: refdata.StoreFlagsDefault}, nil
 	case 400:
-		return &refdata.Item{ID: id, MaxStack: 1, KeepingFee: 1, CanTrade: false, TypeID1: 3, TypeID2: 1}, nil
+		return &refdata.Item{ID: id, MaxStack: 1, KeepingFee: 1, CanTrade: false, TypeID1: 3, TypeID2: 1, StoreFlags: refdata.StoreFlagsDefault}, nil
+	case 500:
+		return &refdata.Item{ID: id, MaxStack: 1, KeepingFee: 1, CanTrade: true, TypeID1: 3, TypeID2: 1, StoreFlags: refdata.StoreFlagPersonal}, nil
 	}
 	return nil, errors.New("no such item")
 }
@@ -226,7 +228,7 @@ func TestDepositWholeStackAndFee(t *testing.T) {
 func TestDepositRefusals(t *testing.T) {
 	both(t, func(t *testing.T, f *fixture) {
 		ctx := context.Background()
-		for _, id := range []int64{300, 400, 200} {
+		for _, id := range []int64{300, 400, 200, 500} {
 			if err := f.bag.AddItem(ctx, f.charID, id, 1); err != nil {
 				t.Fatal(err)
 			}
@@ -245,6 +247,8 @@ func TestDepositRefusals(t *testing.T) {
 		check("an empty slot", err, CodeEmpty)
 		_, _, err = f.svc.Deposit(ctx, f.charID, f.guildID, 30, 2, 30)
 		check("past the storage", err, CodeNoTarget)
+		_, _, err = f.svc.Deposit(ctx, f.charID, f.guildID, 30, 3, 0)
+		check("no guild storage bit", err, CodeCannotStore)
 		if err := f.chars.DeductGold(ctx, f.charID, f.purse(t)-4); err != nil {
 			t.Fatal(err)
 		}

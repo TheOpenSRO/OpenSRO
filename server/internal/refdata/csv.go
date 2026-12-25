@@ -158,6 +158,10 @@ var itemCSVColumns = []string{
 	// Appended later still (round 1036): MaxSockets, itemdata column 156 (see
 	// Item.MaxSockets). A strict suffix; an older export reads 0.
 	"MaxSockets",
+	// Appended later still: StoreFlags, itemdata column 19, the packed byte
+	// whose 0x80/0x40 bits are the personal and guild storage tests (see
+	// Item.StoreFlags). A strict suffix; an older export loads both bits set.
+	"StoreFlags",
 }
 
 // ItemCSVColumnCount is how many columns LoadItemsCSV currently knows. Every
@@ -486,6 +490,10 @@ func parseItemRow(f []string) (Item, error) {
 	}
 	if len(f) > 101 {
 		it.MaxSockets = max(0, parseInt(f[101]))
+	}
+	it.StoreFlags = StoreFlagsDefault
+	if len(f) > 102 {
+		it.StoreFlags = parseInt(f[102])
 	}
 
 	if err != nil {

@@ -77,6 +77,7 @@ const (
 	ItemErrCreate        uint16 = 0x1842
 	ItemErrNoSuchEntry   uint16 = 0x18d3 // UIIT_MSG_ERROR_RE_BUY_OBJECT_CANT
 	ItemErrCannotSell    uint16 = 0x183b // UIIT_MSG_STRGERR_CANNOT_DEAL_AT_SHOP
+	ItemErrCannotStore   uint16 = 0x1843 // UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE
 	ItemErrBusy          uint16 = 0x1c0b // IM_BUSY (tradebusy.go)
 )
 
@@ -328,8 +329,10 @@ func handleItemMove(ctx context.Context, sess *gateway.Session, data []byte, d I
 			return fail(ItemErrNotEnoughGold)
 		case errors.Is(err, storage.ErrSlotEmpty):
 			return fail(ItemErrEmptySource)
+		case errors.Is(err, storage.ErrCannotStore):
+			return fail(ItemErrCannotStore)
 		default:
-			return fail(ItemErrDB) // OURS: retail's 3, 5 and 0x1843 are not mapped
+			return fail(ItemErrDB) // OURS: retail's 3 and 5 are not mapped
 		}
 	}
 	return fail(ItemErrDB)

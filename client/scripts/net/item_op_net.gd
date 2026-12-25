@@ -56,6 +56,7 @@ const ERROR_TEXT := {
 	0x1807: "UIIT_MSG_STRGERR_INVENTORY_FULL",
 	0x18d3: "UIIT_MSG_ERROR_RE_BUY_OBJECT_CANT",
 	0x183b: "UIIT_MSG_STRGERR_CANNOT_DEAL_AT_SHOP",
+	0x1843: "UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE",
 	# Round 893, the drop's (s:0x4b2ab0 0x1838 for CanDrop 0, MEASURED as
 	# this line; s:0x5264e0 0x186d for a worn slot; s:0x526b00 0x1829 for
 	# no amount, the storage switch's own line, error_text.gd).

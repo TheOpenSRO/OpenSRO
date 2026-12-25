@@ -185,6 +185,15 @@ type Item struct {
 	CanTrade bool
 	CanSell  bool
 	CanDrop  bool
+	// StoreFlags is itemdata column 19, the packed byte the item loader
+	// (RefObjCommon_ExtractData s:0x6a3090) keeps at esp+0x12 and folds into
+	// flags bits 12 (0x80) and 13 (0x40) at s:0x6a3516..s:0x6a3536.
+	// Personal warehouse deposit refuses 0x1843 when bit 12 is clear
+	// (s:0x52423f..s:0x52424d, vslot 0x484); guild storage refuses when bit
+	// 13 is clear (vslot 0x488, s:0x5245ed). The client's own drop test reads
+	// the same byte's 0x80 (c:0x6cc190). StoreFlagsDefault (both bits set) is
+	// what an older export loads as.
+	StoreFlags int
 	// Price is the NPC buy price in gold, and SellPrice what the NPC pays to
 	// buy it back -- both real, from the client's own itemdata (_RefObjCommon
 	// Price and SellPrice columns; SellPrice < Price on every row checked).
@@ -548,6 +557,40 @@ type Item struct {
 	// <= the owner's>" (cos.RideRow). "xxx" (or "") on every other row and on
 	// the fixed-row scrolls. "" on an older export.
 	Desc2 string
+}
+
+// The packed bits of itemdata column 19 (StoreFlags).
+const (
+	StoreFlagPersonal = 0x80
+	StoreFlagGuild    = 0x40
+	// StoreFlagsDefault is both permission bits: what an export older than
+	// the column loads as, like the other capability flags.
+	StoreFlagsDefault = StoreFlagPersonal | StoreFlagGuild
+)
+
+// CanStorePersonal is the personal warehouse's deposit test (READ,
+// s:0x524160 -> vslot 0x484 s:0x483fa0, ref +0x8c bit 12 at
+// s:0x52423f..s:0x52424d). Only that bit decides: there is no quest or
+// trade test for the personal warehouse.
+func (it *Item) CanStorePersonal() bool {
+	return it == nil || it.StoreFlags&StoreFlagPersonal != 0
+}
+
+// CanStoreGuild is the guild warehouse's deposit test (READ, s:0x5245ed ->
+// vslot 0x488, ref +0x8c bit 13): the bit, not a quest or event item
+// (TypeID 3/3/9, CGObj::IsQuest_n_EventItem) and tradeable (CanTrade). A
+// refusal is 0x1843 UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE.
+func (it *Item) CanStoreGuild() bool {
+	if it == nil {
+		return true
+	}
+	if it.StoreFlags&StoreFlagGuild == 0 {
+		return false
+	}
+	if it.TypeID1 == 3 && it.TypeID2 == 3 && it.TypeID3 == 9 {
+		return false
+	}
+	return it.CanTrade
 }
 
 // ReinforceRates is the three packed dwords in tier order, the shape

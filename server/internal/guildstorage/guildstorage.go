@@ -142,18 +142,11 @@ func Fee(keepingFee int64, count int) int64 {
 // Storable is the deposit's item test (READ s:0x5245fd..0x524628): the
 // guild-storage bit (vslot 0x488, ref +0x8c bit 13), not a quest or event
 // item (vslot 0xb8, TypeID 3/3/9: CGObj::IsQuest_n_EventItem) and tradeable
-// (vslot 0xc4, CGObj::CanTrade, bit 0). Bit 13 is itemdata column 19 & 0x40,
-// which refdata does not carry yet (OPEN, docs/protocol/guild_storage.md): the
-// test here is the other two, which the bit agrees with on all but 73 of the
-// 14,529 tradeable rows (MEASURED, round 844).
+// (vslot 0xc4, CGObj::CanTrade, bit 0). Bit 13 is itemdata column 19 & 0x40
+// (refdata.Item.StoreFlags). The personal warehouse has its own, shorter test
+// (refdata.Item.CanStorePersonal).
 func Storable(it *refdata.Item) bool {
-	if it == nil {
-		return true
-	}
-	if it.TypeID1 == 3 && it.TypeID2 == 3 && it.TypeID3 == 9 {
-		return false
-	}
-	return it.CanTrade
+	return it.CanStoreGuild()
 }
 
 // ErrNotEnoughGold is a GoldStore's refusal to take more than it holds.

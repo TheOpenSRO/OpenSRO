@@ -3180,8 +3180,18 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   the main window shown on its inventory page (0x19/0x46, `0x6a1cf0`) and the warehouse shown
   (0x13), c:0x681c54 sends it to the first free bag slot (`0x6b6280`); the bag's
   deposit branch is `0x681912`.
-- [ ] **The quick-store follow-ups** (`0x680fa0`): the "may be stored" check (`0x6cc190`, message
-  0x1843); the same shortcuts for the guild warehouse (`0x91`, `0x681b2d` and `0x681cea`).
+- [x] **The warehouse deposit's item test**: the personal warehouse refuses with 0x1843
+  `UIIT_MSG_STRGERR_INVALID_TARGET_STORAGE` only when itemdata column 19's 0x80 bit is clear
+  (READ s:0x524160 -> vslot 0x484, ref +0x8c bit 12, s:0x52423f..0x52424d); the guild warehouse
+  keeps its own test (vslot 0x488, bit 13, not a quest/event item, tradeable; s:0x5245ed).
+  `refdata.Item.StoreFlags` carries column 19 (exported last, SQL default and older CSV default
+  both bits set), `storage.Service.deposit` refuses before the fee, and `ItemOpNet.ERROR_TEXT`
+  shows the line. Tests: `TestDepositRefusesUnstorableItems`, `TestItemOpFlow`, the guild
+  storage's bit-13 case and the CSV suffix/default case.
+- [ ] **The client's own pre-request deposit test** (`0x6cc190`): the same column 19 0x80 bit
+  would refuse before the box with 0x1843; the client's item table does not carry that byte yet,
+  so the server's refusal above is what the player sees.
+- [ ] **The guild warehouse's quick shortcuts** (`0x91`, `0x681b2d` and `0x681cea`).
 - [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
   (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours
