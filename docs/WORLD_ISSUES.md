@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1087 — The equipment view's character holds still while its window is closed (pull request #18 from Zeidev)
+
+- READ `vslot_012` 0x6ab6b0 tests 0xb8f530: the preview's pose is stepped only while it is shown. Ours kept its clock running; the hidden frames are now given back to the pose's phase, so it resumes where it stopped.
+
+## Round 1086 — The exchange trusts the union's allied guilds (pull request #16 from Zeidev)
+
+- READ UI_EXCHANGE::FUN_007b2270: friend, guild, union. The union was left out from before unions were built; the partner's guild is now looked up in the union's guilds.
+
+## Round 1085 — The minimap's signs are drawn over its frame (pull request #14 from Zeidev)
+
+- The NPC, monster, unique and other-player signs sat in the clipped map, under the frame, and were cut off at the ring. They are drawn first among the marks now, over the frame (INFERRED, `party_gui.md` section 9).
+- Pull requests #11 and #20 (the to-do list's entries that are already built) and #17 (the unused `CharacterPreview` removed) went in with it; they change nothing in the game.
+
 ## Round 1084 — Items go into a pet's bag again
 
 - Putting an item from the bag into a collector pet's bag never worked since round 795: the client sent the bag slot without the 13 the wire adds, and the server refused it. The refusal showed nothing, either.
