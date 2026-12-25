@@ -3140,12 +3140,12 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
 - ~~Honour the clicked slot on an unequip~~ -- **decided: the original's rule.** Retail's server
   puts an unequipped item in the first free slot (`DetachEquipItem` `0x5258c6`); the user chose
   "Match original", so ours does too. The client still sends the clicked slot, as retail's does.
-- **The stack split.** Shift+click on a stack opens retail's split box (`0x6b3fa0`); its OK moves
-  the amount into the first empty slot (`0x6b62d0`). Not built: our move op has no quantity.
-- **Ctrl+click quick-sell / quick-store** (`0x680fa0`'s Ctrl branch). Not built; a click now picks
-  the item up whatever window is open, as retail's does.
-- **The ground drop.** Retail asks `UIIT_MSG_DROP_WARNING_1/2` and sends 0x7034 type 7; our server
-  has no player drop, so a bag item put down on the world does nothing.
+- [x] **The stack split.** Round 728 built the split box (CIFMessageBox mode 5, `MsgBoxDivideCount`);
+  its OK sends 0x7034 type 0 with the count (the move op now carries a quantity).
+- [x] **Ctrl+click quick-sell** (`0x680fa0`'s Ctrl branch, round 726): sells the stack with no box
+  while the store is open. **Quick-store** (the Ctrl branch inside a warehouse) is still not built.
+- [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
+  (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.
 - **Warehouse slots.** Retail's deposit and withdraw name the target slot (types 2 and 3); ours
   carry none, so the server places them, and warehouse-to-warehouse moves (type 1) do nothing.
 - **A worn item on the quick slot bar** (CIFUnderBar takes kind 0x47). Nothing happens.
