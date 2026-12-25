@@ -15,8 +15,8 @@ class_name NetOffBox
 ## - Its Confirm (0x641eb0, message map 0xeb5eb8) switches to CPSQuit for a
 ##   type-1 box: the client QUITS. There is no way back to the title.
 ## - The world (CPSMission::vslot_040 0x84ae90) shows the same box and quits
-##   the same way (not built here: World3D still returns to the title, which
-##   its QA reconnect hooks rely on -- docs/TODO.md).
+##   the same way (round 1085: World3D._on_disconnected shows it unless a
+##   logout, restart or the QA reconnect is under way -- docs/TODO.md).
 ##
 ## The controls are MsgBoxINIF's own rects and art; the frame is the
 ## message boxes' msgbox2_window_ (docs/protocol/message_box.md) and the
