@@ -144,8 +144,8 @@ reasons 0x1d (in) and 0x27 (out).
 
 - **Bit 13** (itemdata column 19 `& 0x40`): refdata now carries the column as
   `Item.StoreFlags` and the server's guild-storage test enforces the bit alongside `CanTrade`
-  and the 3/3/9 quest check. The client's own test (column 19 `& 0x80`, c:0x6cc190) is not made
-  yet: those items reach the server and are refused there or stored.
+  and the 3/3/9 quest check. The client also carries the column (item 0x6cc190 `& 0x80`) and
+  refuses before the deposit box with 0x1843.
 - Right-click moves between the bag and the storage (`CIFSlotWithHelp::vslot_029`'s 0x91 arms): not
   built.
 - The 0x4c49 refusal has no client text (the guild's error box shows nothing for it).

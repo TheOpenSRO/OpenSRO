@@ -165,6 +165,15 @@ func _run() -> void:
 	var c5 := (grid.get_child(5) as Control).get_global_rect().get_center()
 	_check(ctl.slot_at(c5) == 5 and ctl.slot_at(Vector2(5000, 5000)) == -1, "a point maps to its cell's slot (cell 5 at %s -> %d)" % [c5, ctl.slot_at(c5)])
 
+	# Column 19's 0x80 clear: no box and no request.
+	var blocked := ItemTableReader.Item.new()
+	blocked.id = 999
+	blocked.keeping_fee = 1
+	blocked.store_flags = 0
+	(panels.get("_items") as Dictionary)[999] = blocked
+	ctl.deposit_from_bag(4, 999, 10, Vector2(5000, 5000))
+	_check(w.get_node_or_null("DepositConfirm") == null and net.moves.is_empty(),
+		"an item without 0x80 opens no deposit box and sends nothing")
 	# A deposit: the box (purpose 0x10) at the guild's half fee, then 0x1e.
 	ctl.deposit_from_bag(4, potion.id, 10, Vector2(5000, 5000))
 	await process_frame

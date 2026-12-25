@@ -244,6 +244,9 @@ func deposit_from_bag(bag_slot: int, item_id: int, qty: int, at: Vector2) -> voi
 	if not is_open():
 		return
 	panels._load_items()
+	if not panels.can_store_item(item_id):
+		panels._item_error_notice(0x1843)
+		return
 	var item: ItemTableReader.Item = panels._items.get(item_id)
 	var n := maxi(1, qty)
 	var dst := slot_at(at)

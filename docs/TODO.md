@@ -3187,9 +3187,11 @@ What round 652 read and built is in `docs/protocol/held_icon.md`.
   both bits set), `storage.Service.deposit` refuses before the fee, and `ItemOpNet.ERROR_TEXT`
   shows the line. Tests: `TestDepositRefusesUnstorableItems`, `TestItemOpFlow`, the guild
   storage's bit-13 case and the CSV suffix/default case.
-- [ ] **The client's own pre-request deposit test** (`0x6cc190`): the same column 19 0x80 bit
-  would refuse before the box with 0x1843; the client's item table does not carry that byte yet,
-  so the server's refusal above is what the player sees.
+- [x] **The client's own pre-request deposit test** (`0x6cc190`): itemdata column 19 is now
+  carried by `ItemTableReader.Item.store_flags` (GD and native), and `can_store_item` refuses
+  with 0x1843 before the deposit box or any request when its 0x80 bit is clear -- the personal
+  drop, the Alt+click quick-store and the guild storage drop (`store_message_box_test`,
+  `guild_storage844_test`, `item_table_reader_test`).
 - [ ] **The guild warehouse's quick shortcuts** (`0x91`, `0x681b2d` and `0x681cea`).
 - [x] **The ground drop.** Round 893 implements 0x7034 type 7 (and gold, type 0x0A) on both sides
   (`session/grounddrop.go`, `ItemOpNet.encode_drop_item`); the whole stack lands on the ground.

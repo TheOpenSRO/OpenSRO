@@ -276,6 +276,11 @@ func _check_gestures() -> void:
 	item.max_stack = 50
 	item.sell_price = 148
 	(panels.get("_items") as Dictionary)[7] = item
+	var blocked := ItemTableReader.Item.new()
+	blocked.id = 8
+	blocked.max_stack = 1
+	blocked.store_flags = 0
+	(panels.get("_items") as Dictionary)[8] = blocked
 	(panels.get("_shop_prices") as Dictionary)[7] = 600
 	panels.set("_builder", StoreBoxFixture.builder())
 	root.add_child(panels)
@@ -332,6 +337,16 @@ func _check_gestures() -> void:
 	_check((panels.get("deposited") as Array) == [[3, 15]],
 		"alt+click on a bag item with the warehouse open deposits the stack (got %s)" % str(panels.get("deposited")))
 	_check(warehouse.get_node_or_null("DepositConfirm") == null, "alt+click opens no deposit box")
+	# Column 19's 0x80 clear: the client refuses before any box or request.
+	var bad_icon := TextureRect.new()
+	bad_icon.set_meta("inv_slot", 5)
+	bad_icon.set_meta("inv_item_id", 8)
+	bad_icon.set_meta("inv_qty", 1)
+	panels.call("_on_inventory_cell_input", alt_release, bad_icon)
+	_check((panels.get("deposited") as Array) == [[3, 15]],
+		"alt+click on an item without 0x80 sends nothing (got %s)" % str(panels.get("deposited")))
+	panels.call("_confirm_deposit", 5, 8, 1)
+	_check(warehouse.get_node_or_null("DepositConfirm") == null, "a rejected drop opens no deposit box")
 	# Alt+click on a warehouse item withdraws its stack with no box (READ,
 	# CIFSlotWithHelp::vslot_029 c:0x681c54: inventory page visible, 0x6a1cf0).
 	var wh_icon := TextureRect.new()

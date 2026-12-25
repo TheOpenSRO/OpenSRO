@@ -40,6 +40,7 @@ func _row(id: String, item_name: String, icon: String, icon_col: int,
 	cols[52] = model
 	cols[53] = "item\\etc\\drop_ch_equip_rare.bsr"
 	cols[ItemTableReader.COL_REQ_GENDER] = "1"
+	cols[ItemTableReader.COL_STORE_FLAGS] = "192"
 	if icon != "":
 		cols[icon_col] = icon
 	return "\t".join(cols)
@@ -57,6 +58,7 @@ func _init() -> void:
 	_check(suit != null, "item 4842 present")
 	if suit != null:
 		_check(suit.item_name == "Cotton Suit", "name round-trips (got %s)" % suit.item_name)
+		_check(suit.store_flags == 192, "column 19 reads the packed storage flags (got %d)" % suit.store_flags)
 		# The icon path in the table is relative; the file lives under icon\.
 		_check(suit.icon_path == "icon\\item\\china\\man_item\\clothes_01_ba.ddj",
 			"icon path is prefixed with icon\\ (got %s)" % suit.icon_path)
@@ -68,6 +70,11 @@ func _init() -> void:
 		"an icon in a different column is still found (got %s)" % (hat.icon_path if hat != null else "-"))
 	_check(hat != null and not hat.icon_path.ends_with(".bsr"),
 		"a model path is not mistaken for the icon")
+	var flagged := _row("5001", "Flagged", "", 54).split("	")
+	flagged[ItemTableReader.COL_STORE_FLAGS] = "64"
+	var flagged_item: ItemTableReader.Item = ItemTableReader.parse(("\t".join(flagged) + "\n").to_utf16_buffer()).get(5001)
+	_check(flagged_item != null and flagged_item.store_flags == 64,
+		"column 19 keeps the bits the server sends (got %d)" % (flagged_item.store_flags if flagged_item != null else -1))
 
 	# The server's own starting kit ids -- the table's `_A_DEF` rows -- must
 	# be resolvable, or a new character's inventory shows unnamed rows.

@@ -196,6 +196,11 @@ const COL_SELL_PRICE := 31
 ## review); the client's deposit box reads its reference's +0xcc (0x6b1002),
 ## not separately mapped.
 const COL_KEEPING_FEE := 30
+## StoreFlags (itemdata column 19): the packed byte whose 0x80 bit is the
+## client's storage test (CIFStorageRoom::vslot_028 c:0x6cc190; READ
+## docs/protocol/guild_storage.md). Missing on an older library reads both bits
+## set.
+const COL_STORE_FLAGS := 19
 ## Round 834: CanTrade, a permission -- 0 forbids (docs/protocol/
 ## item_capability_flags.md; the client's SOItem::FUN_008baf10 reads ref
 ## +0xa4 before an exchange offer).
@@ -460,6 +465,9 @@ class Item:
 	var keeping_fee: int = 0
 	## Round 834: column 16 (COL_CAN_TRADE); true when the table has none.
 	var can_trade := true
+	## Itemdata column 19, the packed storage flags; 0xC0 (both bits) when the
+	## table has none, as the server's older export loads.
+	var store_flags: int = 0xC0
 	## Round 838: column 24 (COL_CAN_USE), the whole byte; 0 when none.
 	var can_use: int = 0
 	## Archive path of the inventory icon, ICON_PREFIX already applied.
@@ -687,6 +695,8 @@ static func parse(data: PackedByteArray, into: Dictionary = {}) -> Dictionary:
 		item.keeping_fee = _int_at(cols, COL_KEEPING_FEE)
 		if cols.size() > COL_CAN_TRADE:
 			item.can_trade = _int_at(cols, COL_CAN_TRADE) != 0
+		if cols.size() > COL_STORE_FLAGS:
+			item.store_flags = _int_at(cols, COL_STORE_FLAGS)
 		item.can_use = _int_at(cols, COL_CAN_USE)
 		var icon := _find_icon_path(cols)
 		if icon != "":
@@ -786,6 +796,9 @@ static func _parse_native(data: PackedByteArray, into: Dictionary) -> bool:
 	# Round 834: a library from before this column has none (all tradeable;
 	# the server still refuses).
 	var can_trades: PackedInt64Array = rows.get("can_trades", PackedInt64Array())
+	# Itemdata column 19, the packed storage flags; a library from before it
+	# has none and leaves both bits set.
+	var store_flags: PackedInt64Array = rows.get("store_flags", PackedInt64Array())
 	# Round 838: a library from before this column has none (no tool picks a
 	# target; build the library).
 	var can_uses: PackedInt64Array = rows.get("can_uses", PackedInt64Array())
@@ -840,6 +853,8 @@ static func _parse_native(data: PackedByteArray, into: Dictionary) -> bool:
 			item.keeping_fee = keeping_fees[i]
 		if i < can_trades.size():
 			item.can_trade = can_trades[i] != 0
+		if i < store_flags.size():
+			item.store_flags = store_flags[i]
 		if i < can_uses.size():
 			item.can_use = can_uses[i]
 		item.icon_path = icon_paths[i]
