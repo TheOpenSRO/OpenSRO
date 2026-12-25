@@ -19,9 +19,10 @@ fireworks (server and client), the guild war mark, the violet hwan orbs (0x304E 
 orbs, a set of gear's effect and sound (and the itemeffect put-on / take-off rows), the code-made
 CIFButtons' click. Left:
 
-- [ ] **The full-set model switch** (FUN_00a60c60: armour slots with two models switch to the
-      `_fullset.bsr` while the set is complete) -- SetItemFx knows when; CharacterLook does not switch.
-      And refsetitemgroup's mask column (setdef +0xa4) is not read (sizes by code name, INFERRED).
+- [x] **The full-set model switch** (FUN_00a60c60: armour slots with two models switch to the
+      `_fullset.bsr` while the set is complete) -- round 1050 follow-up: `CharacterAppearance.fullset_model`
+      in `_resolve_wears` wears model [1] while `SetItemFx.complete_sets` reports the set complete.
+- [ ] And refsetitemgroup's mask column (setdef +0xa4) is not read (sizes by code name, INFERRED).
 - [ ] **The helper mark** (`SYSTEM_HELPERMARK`, `res\etc\helpermark.bsr` at `*` 0,13,0): READ (round 860
       lane E's fork): flags bit 2 (c:0x9db970); from spawn field 5 (`_CHAR.AutoInvestExp`, c:0x9dbca2 /
       0x9de594), the own character data (c:0x9d5b30 / 0x9d9eb8), and 0xB402 {u32 uid, u8 flags}

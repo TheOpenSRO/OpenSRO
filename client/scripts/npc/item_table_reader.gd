@@ -475,7 +475,8 @@ class Item:
 	## splits the column on "," into a list and makes element [0] the drawn
 	## model; FUN_00a60c60 switches a worn item to element [1] only while the
 	## whole set (refsetitemgroup) is worn, and back to [0] when any piece
-	## comes off. model_path is element [0]; the full-set switch is OPEN here.
+	## comes off. model_path is element [0]; the switch itself is in the
+	## builder (`CharacterAppearance._resolve_wears` / `fullset_model`).
 	var model_paths: PackedStringArray = PackedStringArray()
 	## The `.bsr` drawn when the item lies on the ground.
 	var drop_model_path: String
