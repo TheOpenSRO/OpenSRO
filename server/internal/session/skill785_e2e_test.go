@@ -208,6 +208,74 @@ func TestR785AreaMultiHit(t *testing.T) {
 	}
 }
 
+// TestR785AreaSecondaryPushToCaster: the action block gives the caster the
+// secondary targets' numbers, but their bars follow the zone's
+// OpMonsterDamaged pushes. Those must reach the caster too, while the
+// primary (already in OpAttackResult) is not pushed twice.
+func TestR785AreaSecondaryPushToCaster(t *testing.T) {
+	w := startR785World(t)
+	p := w.spawn(10, 0, 100000)
+	n1 := w.spawn(15, 0, 100000)
+	n2 := w.spawn(10, 8, 100000)
+	if ar := w.cast(t, &UseSkillRequest{SkillID: r785AoE, TargetMonsterID: p}); ar.Action == nil || len(ar.Action.Targets) != 3 {
+		t.Fatalf("action %+v", ar.Action)
+	}
+	got := map[int64]int32{}
+	deadline := time.Now().Add(250 * time.Millisecond)
+	for {
+		w.conn.SetReadDeadline(deadline)
+		pkt, err := proto.Read(w.r, nil, nil)
+		if err != nil {
+			break
+		}
+		if pkt.Opcode != OpMonsterDamaged {
+			continue
+		}
+		msg, err := DecodeMonsterDamaged(pkt.Data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[msg.MonsterID] = msg.Damage
+	}
+	if _, ok := got[p]; ok {
+		t.Fatalf("primary %d was pushed again: %v", p, got)
+	}
+	for _, id := range []int64{n1, n2} {
+		if got[id] <= 0 {
+			t.Fatalf("secondary %d got no damage push: %v", id, got)
+		}
+		if m, _ := w.monsters.Get(id); int64(m.HP) != 100000-int64(got[id]) {
+			t.Fatalf("secondary %d HP %d after push %d", id, m.HP, got[id])
+		}
+	}
+}
+
+// TestR1114AreaDeathsNotPushedToCaster: a secondary target the cast kills is
+// marked dead in the hit block, which the client plays as the blow lands; an
+// OpMonsterDied to the caster would fell it before that.
+func TestR1114AreaDeathsNotPushedToCaster(t *testing.T) {
+	w := startR785World(t)
+	p := w.spawn(10, 0, 100000)
+	weak := w.spawn(15, 0, 1)
+	ar := w.cast(t, &UseSkillRequest{SkillID: r785AoE, TargetMonsterID: p})
+	if ar.Action == nil || len(ar.Action.Targets) != 2 {
+		t.Fatalf("action %+v", ar.Action)
+	}
+	if m, ok := w.monsters.Get(weak); ok && m.HP > 0 {
+		t.Fatalf("the weak monster lives: %d", m.HP)
+	}
+	w.conn.SetReadDeadline(time.Now().Add(250 * time.Millisecond))
+	for {
+		pkt, err := proto.Read(w.r, nil, nil)
+		if err != nil {
+			break
+		}
+		if pkt.Opcode == OpMonsterDied {
+			t.Fatalf("the caster was sent a death the hit block has: % x", pkt.Data)
+		}
+	}
+}
+
 // TestR785Knockback: 'kb' [100 25] knocks the target back 25 units (hit
 // kind 5 with its new position) and holds it.
 func TestR785Knockback(t *testing.T) {

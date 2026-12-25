@@ -1590,10 +1590,11 @@ func performAttack(
 			sendExpGainTo(sess, *k.exp)
 		}
 	}
-	// The extra targets to their watchers (the attacker excluded: the block
-	// told it).
+	// The extra targets to their watchers, the attacker included: its client
+	// draws a swing's first target only, so nothing else tells it their health
+	// or their deaths (round 1114).
 	if len(extras) > 0 {
-		if err := announceOutcomes(ctx, deps, sess, characterID, extras, extraKills, true); err != nil {
+		if err := announceOutcomes(ctx, deps, sess, characterID, extras, extraKills, 0); err != nil {
 			return err
 		}
 	}

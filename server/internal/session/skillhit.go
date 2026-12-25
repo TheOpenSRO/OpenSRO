@@ -615,7 +615,7 @@ func performSkillAttack(ctx context.Context, d combatDeps, sess *gateway.Session
 		}
 	}
 	announceCastWith(hub, characterID, req, castRow, action)
-	if err := announceOutcomes(ctx, d, sess, characterID, outcomes, kills, true); err != nil {
+	if err := announceOutcomes(ctx, d, sess, characterID, outcomes, kills, primaryID); err != nil {
 		return err
 	}
 	if strike != nil {
@@ -675,19 +675,27 @@ func payKills(ctx context.Context, d combatDeps, characterID int64, outcomes []t
 	return levelUps, kills, nil
 }
 
-// announceOutcomes tells every target's watchers -- the caster's own
-// session excepted when exclude is set (an OpAttackResult already told it) --
-// its damage or its death. sess is the killer's (its quest credit).
-func announceOutcomes(ctx context.Context, d combatDeps, sess *gateway.Session, characterID int64, outcomes []targetOutcome, kills []killPaid, exclude bool) error {
+// announceOutcomes tells every target's watchers its damage or its death.
+// reportedPrimary is the first target of a cast that an OpAttackResult has
+// told the caster, 0 when none did. Of such a cast the caster is not sent the
+// first target's health, nor any death: the client plays the hit block's
+// deaths as the blow lands. The other targets' health is in no result, so it
+// is sent (round 1114).
+// sess is the killer's (its quest credit).
+func announceOutcomes(ctx context.Context, d combatDeps, sess *gateway.Session, characterID int64, outcomes []targetOutcome, kills []killPaid, reportedPrimary int64) error {
 	for _, o := range outcomes {
 		if !o.ok {
 			continue
 		}
 		var others []world.Entity
 		for _, e := range o.watchers {
-			if e.Session != nil && (!exclude || sess == nil || e.Session.ID() != sess.ID()) {
-				others = append(others, e)
+			if e.Session == nil {
+				continue
 			}
+			if reportedPrimary != 0 && sess != nil && e.Session.ID() == sess.ID() && (o.died || o.before.ID == reportedPrimary) {
+				continue
+			}
+			others = append(others, e)
 		}
 		if o.died {
 			var gold int64

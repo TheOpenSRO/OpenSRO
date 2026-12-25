@@ -133,7 +133,7 @@ func (c *castContext) finishPlayerArea(sess *gateway.Session, a areaRoll, res *A
 				sendExpGainTo(sess, *k.exp)
 			}
 		}
-		return announceOutcomes(c.ctx, c.d, sess, c.casterID, a.monsters, kills, false)
+		return announceOutcomes(c.ctx, c.d, sess, c.casterID, a.monsters, kills, 0)
 	}, nil
 }
 

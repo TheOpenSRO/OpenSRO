@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1114 — Every monster a skill hits shows its lost health (pull request #36 from Zeidev)
+
+- A skill that hits several monsters now lowers the health of every one of them for the player who cast it. Before, only the first target's health moved; the others looked unhurt when that player selected them (the client keeps their health from OpMonsterDamaged, which the server did not send to the caster).
+- A monster killed as an extra target of a normal swing now falls for its killer too. The client draws a swing's first target only, and the server had left the killer out of OpMonsterDied.
+- The deaths of a skill's extra targets are still not sent to its caster: the hit block has them, and the client plays each one as the blow lands.
+- A server change: it needs a server update. The messages are OpenSRO's own (OURS).
+
 ## Round 1113 — A worn avatar item can be put on the quick slot bar (pull request #34 from Zeidev)
 
 - An avatar item you are wearing can be put on the quick slot bar, as worn gear can since round 1106. The slot does nothing until the item is back in the bag.
