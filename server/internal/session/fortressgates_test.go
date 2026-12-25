@@ -64,6 +64,32 @@ func TestFortressGates1058(t *testing.T) {
 	}
 	f.battles[1].Holder = 0
 	want("nobody's fortress", 7, 1900, true)
+	// A COS's leg meets the same closed gate (cosLeg), in its owner's world.
+	oldDeps := cosWorld.deps.Load()
+	t.Cleanup(func() { cosWorld.deps.Store(oldDeps) })
+	inWorld := func(h *world.Hub) {
+		d := cosWorld.depsNow()
+		d.hub = h
+		cosWorld.deps.Store(&d)
+	}
+	// An owner no other test has left in a world (world.Locate).
+	const cosOwner = 11110001
+	if h, ok := world.Locate(cosOwner); ok {
+		t.Fatalf("the COS's owner is already in hub %p", h)
+	}
+	o := &cosObj{owner: cosOwner, zone: bucket}
+	inWorld(world.NewHub())
+	if _, wall := cosLeg(o, world.Position{X: x0, Z: z0}, world.Position{X: x1, Z: z1}); wall {
+		t.Error("a COS of another world was stopped by this one's gate")
+	}
+	inWorld(hub)
+	end, wall := cosLeg(o, world.Position{X: x0, Y: 0, Z: z0}, world.Position{X: x1, Y: 0, Z: z1})
+	if !wall || math.Abs(math.Hypot(end.X-x0, end.Z-z0)-49.8) > 0.01 {
+		t.Errorf("a COS crossed the closed gate: wall=%v way=%.2f", wall, math.Hypot(end.X-x0, end.Z-z0))
+	}
+	if _, wall := cosLeg(o, world.Position{X: x0, Y: 123, Z: z0}, world.Position{X: x1, Y: 123, Z: z1}); wall {
+		t.Error("a COS above the gate was stopped")
+	}
 	gate.State = siege.StateOpen
 	want("an open gate", 8, 1900, false)
 	gate.State = siege.StateBroken

@@ -315,6 +315,13 @@ func cosLeg(o *cosObj, from, to world.Position) (end world.Position, wall bool) 
 	// kind collides alike in the original (s:0x485740 -> vslot_012), so
 	// MoverCOS walks the same mesh a player does.
 	leg := moverLeg(MoverCOS, o.zone, from, to)
+	// A shut gate or door stops a COS as it stops a player (READ s:0x4aac00,
+	// slot +0x4d4 of every COS class): its owner's world says which.
+	hub := world.HubOf(cosWorld.depsNow().hub, o.owner)
+	if x, z, blocked := doorStop(hub, world.Entity{CharacterID: o.owner, Zone: o.zone, Pos: from},
+		from.X, from.Z, leg.End.X, leg.End.Z); blocked {
+		leg.End.X, leg.End.Z, leg.Wall = x, z, true
+	}
 	return leg.End, leg.Wall
 }
 

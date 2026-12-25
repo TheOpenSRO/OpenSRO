@@ -879,7 +879,9 @@ stopped, walking off is not, and no guild is looked at.
 Neither the start nor the end of a war works a gate (READ: the state's setter,
 `s:0x4cf860`, is not called there), so a shut one stays shut in peace until an
 officer of the holder opens it at its pulley. OURS: who stands more than 100 above the
-foot, on the wall, is not stopped; pets are not looked at. The rectangles are in
+foot, on the wall, is not stopped. The function is slot `+0x4d4` of CGObjChar, and
+every COS class and CGObjMob have the same one (READ), so pets and mounts are stopped as
+players are; monsters are not yet (OPEN). The rectangles are in
 `session/fortressgates.go` and `world/structure_world.gd` (MEASURED).
 
 ### Reach to a structure

@@ -19,6 +19,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - An item move during a suit change cancels the change ([#29](https://github.com/TheOpenSRO/OpenSRO/pull/29))
   - The helper mark ([#30](https://github.com/TheOpenSRO/OpenSRO/pull/30))
   - Attack skills without a target are refused in a town ([#31](https://github.com/TheOpenSRO/OpenSRO/pull/31))
+  - Pets and mounts stop at closed fortress gates ([#32](https://github.com/TheOpenSRO/OpenSRO/pull/32))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))
