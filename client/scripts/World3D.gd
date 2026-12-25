@@ -27933,7 +27933,9 @@ func _ghost_other_now(character_id: int) -> void:
 			_page_unwait(character_id)
 		return
 	var qt := Time.get_ticks_usec() if FrameSplit.on else 0
-	var recipe := _appearance.far_recipe_look(look, ref, _item_drawable)
+	var hide_held := _riders.has(character_id) or _held.has(character_id) \
+		or (look.spirit_skill != "" and _look_group(look, body).begins_with("avatar_nasrun"))
+	var recipe := _appearance.far_recipe_look(look, ref, _item_drawable, hide_held)
 	if FrameSplit.on:
 		FrameSplit.add("g_recipe", Time.get_ticks_usec() - qt)
 		qt = Time.get_ticks_usec()
@@ -45050,6 +45052,7 @@ func _held_set(uid: int, reason: StringName, on: bool) -> void:
 		"hidden" if not reasons.is_empty() else "shown", n, str(reasons.keys())])
 	if reasons.is_empty():
 		_held.erase(uid)
+	_reghost_later(uid)
 
 ## Draws `uid`'s held items as its reasons say, on the skeleton it has now.
 func _held_apply(uid: int, e: Dictionary) -> int:

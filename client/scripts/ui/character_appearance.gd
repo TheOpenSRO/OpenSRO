@@ -641,8 +641,8 @@ func build_look(look: CharacterLook, ref: int = -1, drawable: Callable = Callabl
 
 ## The far recipe of `look` (far_recipe; round 756's crowd ghosts), on `ref`
 ## when >= 0, without `drawable`'s refusals.
-func far_recipe_look(look: CharacterLook, ref: int = -1, drawable: Callable = Callable()) -> FarRecipe:
-	return far_recipe(ref if ref >= 0 else look.ref_obj_id, look.scale, look.items(drawable))
+func far_recipe_look(look: CharacterLook, ref: int = -1, drawable: Callable = Callable(), hide_held: bool = false) -> FarRecipe:
+	return far_recipe(ref if ref >= 0 else look.ref_obj_id, look.scale, look.items(drawable), hide_held)
 
 ## kind_ready for `look` (round 762: the crowd's template readiness, kept
 ## under `kind`, CharacterLook.kind).
@@ -976,8 +976,10 @@ var far_stats := {"made": 0, "hits": 0, "not_ready": 0, "refused": 0}
 ## The recipe of (ref_obj_id, scale, items), or null: not ready (a template
 ## is still to be made: ask prepare() / templates_ready() first) or refused
 ## (build() would add a bone; an unknown body). Main thread only.
-func far_recipe(ref_obj_id: int, scale: int, items: Array) -> FarRecipe:
+func far_recipe(ref_obj_id: int, scale: int, items: Array, hide_held: bool = false) -> FarRecipe:
 	var key := "%d|%d|%s" % [ref_obj_id, scale, str(items)]
+	if hide_held:
+		key += "|noheld"
 	if _far_recipes.has(key):
 		far_stats["hits"] += 1
 		return _far_recipes[key]
@@ -1009,6 +1011,12 @@ func far_recipe(ref_obj_id: int, scale: int, items: Array) -> FarRecipe:
 	var blocks: Array = []
 	var worn: Array = []
 	for wear in resolved[0]:
+		# A far body whose owner hides its held items (a rider, an emote, a
+		# devil's spirit stance): keep the slot marked worn but hang no model.
+		if hide_held and (int(wear["slot"]) == SLOT_WEAPON or int(wear["slot"]) == SLOT_SHIELD):
+			if int(wear["slot"]) != SLOT_AVATAR and wear.has("type_ids"):
+				worn.append({"slot": wear["slot"], "type_ids": wear["type_ids"]})
+			continue
 		var nodes: Array = []
 		for path in wear["models"]:
 			var got := _far_item(tmpl, bsr_path, skel, path)
