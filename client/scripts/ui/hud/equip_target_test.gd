@@ -80,3 +80,8 @@ func _swap_keeps_both_keys() -> void:
 	_check(EquipTarget.quick_slot_binding(71, 20, {}, {}, {71: true}, true, true) == KEEP
 		and EquipTarget.quick_slot_binding(71, 20, {}, {}, {}, false, true) == KEEP,
 		"(not while its equip is pending, nor before the first worn list)")
+	var avatar := ItemInstance.new()
+	avatar.ref_item_id = 9001
+	var avatar_worn := EquipTarget.worn_item_ids([], {3: avatar})
+	_check(avatar_worn.has(9001) and EquipTarget.quick_slot_binding(9001, -1, {}, avatar_worn, {}, true, true) == KEEP,
+		"an avatar worn in its own storage stays an inert quick slot binding")

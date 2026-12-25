@@ -15340,14 +15340,16 @@ func _on_held_dropped_outside(what: Dictionary, at: Vector2) -> void:
 			_on_action_drop_requested(at, int(what.get("action_id", 0)), tex)
 		"quickslot":
 			_on_quickslot_drop_requested(at, int(what.get("slot", -1)))
-		"worn":
-			# CIFUnderBar takes kind 0x47: a worn item put on the bar points
-			# the slot at it as an inert binding (slot -1, round 829).
+		"worn", "avatar":
+			# CIFUnderBar takes kind 0x47 (and the avatar storage's kind 0x4e):
+			# a worn item put on the bar points the slot at it as an inert
+			# binding (slot -1, round 829).
 			if _hud_underbar != null and _hud_underbar.get_global_rect().has_point(at):
 				_on_item_drop_requested(at, int(what.get("item_id", -1)), -1, tex)
-			else:
+			elif String(what.get("kind", "")) == "worn":
 				# On the world, not the bar: retail's CGInterface::vslot_028
-				# (0x78abe0) says 0x186d for a worn item (READ).
+				# (0x78abe0) says 0x186d for a worn item, and nothing for an
+				# avatar (READ 0x78ada2: kind 0x47 alone).
 				var line := "UIIT_MSG_STRGERR_CANT_DROP_EQUIPED_ITEM_DIRECTLY"
 				if _ui_builder != null:
 					line = _ui_builder.resolve_text(line)
@@ -15444,7 +15446,9 @@ func _resync_quickslot_items(slots: Array, bag_fresh := true) -> void:
 	for qs in _quickslot_items.keys():
 		var want := int(_quickslot_items[qs]["item"])
 		var bag := int(_quickslot_items[qs]["slot"])
-		var known := _hud_panels == null or _hud_panels.equipment_known
+		# The avatar list is a request of its own: before it, a slot holding a
+		# worn avatar cannot be told from one whose item is gone (round 1113).
+		var known := _hud_panels == null or (_hud_panels.equipment_known and NetClient.avatar_list_received)
 		var found := EquipTarget.quick_slot_binding(want, bag, by_slot, worn, pending, known, bag_fresh)
 		if found >= 0:
 			if found != bag:

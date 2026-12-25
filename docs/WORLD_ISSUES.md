@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1113 — A worn avatar item can be put on the quick slot bar (pull request #34 from Zeidev)
+
+- An avatar item you are wearing can be put on the quick slot bar, as worn gear can since round 1106. The slot does nothing until the item is back in the bag.
+- READ c:0x68dd9a..0x68ddb8: the bar takes the bag (`0x46`), the worn slots (`0x47`) and the avatar slots (`0x4e`) in one branch.
+- READ c:0x78ada2: put down on the world instead, a worn item gets the line 0x186d; an avatar item gets none.
+- A bar slot is not cleared before the avatar list has come in after a login, since that list is a request of its own.
+- Client only.
+
 ## Round 1112 — To-do entries that were already built (pull request #33 from Zeidev)
 
 - The to-do list: four entries were already built and are marked done (the return button's clock, the structure table's two kinds of rows, the skills' gear re-check, all avatars in the test shop).

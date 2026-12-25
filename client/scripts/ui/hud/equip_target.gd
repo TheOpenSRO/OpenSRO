@@ -86,6 +86,20 @@ static func worn_slot_for(types: PackedInt32Array, worn: Callable) -> int:
 				return RING_LEFT
 	return -1
 
+## The item ids worn now: the equipment list's items plus the avatar storage's
+## (an avatar item's storage slot is negative in the map; only the ids matter
+## to quick_slot_binding).
+static func worn_item_ids(items: Array, avatars: Dictionary) -> Dictionary:
+	var out := {}
+	for e in items:
+		if e is EquipmentNet.Equipped:
+			out[int((e as EquipmentNet.Equipped).item_id)] = int((e as EquipmentNet.Equipped).slot)
+	for slot in avatars:
+		var it = avatars[slot]
+		if it != null:
+			out[int(it.ref_item_id)] = -1 - int(slot)
+	return out
+
 ## Whether pressing a quick slot that holds this bag item equips it rather
 ## than using it (0x60b850 case 0x46): anything but 3/3/x (ammo 3/3/4 aside)
 ## and 3/2/x.
