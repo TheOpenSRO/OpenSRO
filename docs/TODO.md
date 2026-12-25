@@ -10,6 +10,22 @@ Two lanes are running in parallel: the **world** lane ([HANDOFF.md](HANDOFF.md))
 the **UI** lane ([HANDOFF_UI.md](HANDOFF_UI.md)) has items 4-5. Each handoff covers its own lane —
 where it stopped, the tools for it, the traps — and points back here for everything else.
 
+## Round 1050-1074 follow-ups (Fortress War, weather, the cooldown group)
+
+Fortress War is built in `server/internal/siege` and its client side (`docs/protocol/siege.md`,
+rounds 1055-1075). Its OPEN points are kept in that document; the ones worth picking up:
+
+- [ ] The return-wait button's icon mark while its timer runs (siege.md "Returning": READ, the
+      original marks it; OURS keeps the wait only).
+- [ ] The structure table's reader (`c:0x5339f0`): nearly all lines begin with the structure's name
+      instead of `#TARGET` / `#BSR` / `#EFFECT` / `#SOUND`; both kinds are read here (INFERRED).
+- [ ] When the original's upgrade time starts again after a lost war (OURS: not).
+- [ ] Whether a monster drops the blacksmiths' hammers (no known table names one).
+- [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped and
+      pets are not looked at (OURS); an open gate lets blows through (OPEN: the flag does not
+      change with the gate's state).
+- [x] Round 1074's rain around the character and the Christmas snow, and the skill cooldown
+      group (PR #10), have no open items.
 
 ## Round 859 lane B follow-ups (effects and sounds; WORLD_ISSUES round 859 lane B has the census, round 860 lane E what was built since)
 
@@ -44,7 +60,8 @@ CIFButtons' click. Left:
       2 (c:0x78cef1), its only caller found passes 0 (c:0xba2261), and effectsound.txt's SND_WARP row is
       commented out (MEASURED): the original is silent.
 - [ ] Guild war mark: players outside a guild learn that it went to war only at the next spawn or
-      0x30FF (the original's gap too); the fortress-war test (c:0x939a60) is always false here.
+      0x30FF (the original's gap too). The enemy test is no longer "always false": it reads the
+      fortress war (`World3D._fortress_relation`, round 1058); only the outside-guild notice is left.
 
 ## Server collision (round 812) -- **built: the server walks every mover on the game's navigation mesh; these are left**
 
@@ -57,7 +74,10 @@ first wall, a wall-stopped player leg ends with a 0xB023, and the wander probes 
 - [x] **`.cpd` compound objects** -- round 869: `MapLoader::FUN_0042bc00` read; both sides walk
       the `.bsr` header word 0x0C names (`NavmeshBSROfCPD`, `NavmeshBSROfCPD` in
       `internal/navmesh/collision.go`, `compound869_test.go`).
-- [ ] **Doors and gates**: the event objects' state (fortress gates, dungeon doors, arena pads).
+- [ ] **Doors and gates**: the layer trigger doors are sent and block movers (`session/doors.go`,
+      `doorblock.go`, `reconcileGates` in `fgw.go`, round 870) and the fortress gates carry their
+      shut/open/broken state (rounds 1058-1066, `siege/pulley.go`, `fortressGateBetween`). What is
+      still left here (the arena pads) should be narrowed down.
 - [x] **Dungeons on the server**: the server walks legs, claims and monsters over a dungeon's rooms (round 1045, `dungeonwalk1045_test.go`; `navWalk` -> `worldmap.WorldToDungeon` and `d.Walk`).
 - [x] **The heading run** (sky click, arrow keys) is walked by the server (round 857,
       `world.Hub.WalkHeadingRuns`, two seconds of run ahead at a time, OURS) and ends at the first
@@ -128,7 +148,11 @@ Find all the effects this applies to and what exact times they trigger."
 - [x] The other ban refusals: the exchange's quest block 0x100 (round 1048, `QuestBlockExchange`
       -> 0x185f). The rest: the consignment's session, the item drop, the letters, the guild and
       academy notices (restriction.go).
-- [ ] The Stall Network (`CIFStallNetwork`, the ware-network kind of 0x30B7, 0x3c41..0x3c53).
+- [x] The Stall Network -- built in rounds 840/842 (`session/stallnet.go`, `StallNetworkNet`,
+      the HUD window). Its remaining OPEN points are in `docs/protocol/stall_network.md` §7:
+      the meaning of error codes 0x3c41/43/44/45/47/4c, `UIIT_MSG_WARENETWORK_ERROR_TRIANGLE`'s
+      category and code, whether retail listed a stall while it was being modified,
+      `_FleaMarketNetwork.MakeZone`'s values, and the order retail returned matches in.
 
 ## Round 834 follow-ups (friends, the exchange, the target menu; docs/protocol/friends.md, exchange.md)
 
@@ -140,7 +164,9 @@ Find all the effects this applies to and what exact times they trigger."
       under Extra Settings. Left OPEN: the portrait camera's own field of view (`+0x33e8`, framed
       to the screenshots instead), what shows USER_NAME (153) on hover (0x81a620's state), and
       the log strips' x (INFERRED, centred).
-- [ ] **Unions**: the exchange's trust check reads the allied guilds (c:0x996d60); OpenSRO has none.
+- [ ] **Unions**: the exchange's trust check reads the allied guilds (c:0x996d60). The union data is
+      built on both sides (client `union_data.gd` / `guild_data.gd`, server `internal/guild`'s
+      unions and `session/union.go`); `session/exchange.go` still has no allied-guild test.
 - [ ] **The Game tab**: "Exchange Request" (option byte +2, auto-refuse, INFERRED) and "Activate
       action short cut" (gone: the target menu is always on, the user's call).
 - [ ] OPEN (exchange.md): what sets the client's +0x7bc (`0x1834` at the request); DealIt's COS check;
