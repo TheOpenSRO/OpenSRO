@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1108 — The tracked quest's NPCs on the world map, refusals in the game's words
+
+- Closes rounds 785's and 850's OPEN on the world map's tracked-quest signs. READ c:0x61bac0, drawn at c:0x6243e5 before the academy's and the party's marks: each NPC of the tracked quest's list has the minimap's sign, 16 x 16, on its npcpos spot, on the world map and the local maps. OURS: none on a dungeon's floor, where the original runs the field's sum on the dungeon's numbers.
+- "target not found", "skill on cooldown" and "skill not known" were shown as the server words them. They read "Invalid target", "Still have time to reuse the skill." and "An unknown skill." now (READ, the error dispatcher c:0x7b8b40: 0x3006, 0x3005, 0x3003). "too far away" stays: the original has no such refusal.
+- Checked, nothing wrong: an ordinary item's tooltip without a description. MEASURED: potions, weapons, armour and arrows have no `_TT_DESC` row in the archive; each item whose key has a row shows it.
+- Checked, kept: the store's "Buy back" starts at the window's left edge. Its record is 43 wide and right-aligned and the text is wider, so CIFStatic's rule runs it out to the left.
+- OPEN: how the original finds the pet under the mouse. Ours is a capsule by the body's height, which a horse's head and tail stand out of.
+
 ## Round 1107 — An item move during a suit change cancels the change (pull request #29 from Zeidev)
 
 - An item operation (0x7034) while a job suit or cape change is pending cancels the change and is refused with 0x180e. Before, it went through; only the equip did this.
@@ -7556,7 +7564,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - An area shows a map by its id, or a place of `worldmap_localinfo.txt` by its sign's id (0x628a20). A monster drops the marks there are and marks its own ground (0x628d30). Both turn auto-move off.
 - The box "level" (0x6255c0): the ground of every monster from the character's level to 3 above in 0x80d9d2c6 and to 6 above in 0x80b63143. A monster picked, a quest's map or closing the window unchecks it (the last is OURS, as for the quest's marks).
 - INFERRED: a monster heading's words are UIIT_STT_ and its code (every one is found), and the rows' words are centred.
-- Closes round 850's OPEN on the list and box 31. The tracked quest's NPC signs (0x61bac0) are still not built.
+- Closes round 850's OPEN on the list and box 31. The tracked quest's NPC signs (0x61bac0) are round 1108's.
 
 ## Round 1096 — The script version of the effects no longer crashes on a worker thread
 

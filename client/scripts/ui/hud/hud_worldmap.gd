@@ -446,6 +446,7 @@ func _build_map_area() -> void:
 	_canvas.add_child(_sign_layer)
 	# The party's marks (round 717) go under the player's marker, as
 	# FUN_0061eec0 draws them first.
+	make_tracked_layer(_canvas, _builder.load_texture(QuestMarks.NPC_SIGN_DDJ))
 	make_academy_layer(_canvas, _builder.load_texture(PartyMapMarks.WORLD_ACADEMY_DDJ))
 	make_party_layer(_canvas, _builder.load_texture(PartyMapMarks.WORLD_DOT_DDJ))
 	_canvas.add_child(_marker)
@@ -1011,6 +1012,8 @@ func _build_signs(id: int) -> void:
 				_sign_layer.add_child(pair[1])
 	_canvas.move_child(_sign_layer, -1)
 	_order_quest_layers()
+	if _tracked_layer != null:
+		_canvas.move_child(_tracked_layer, -1)
 	if _academy_layer != null:
 		_canvas.move_child(_academy_layer, -1)
 	if _party_layer != null:
@@ -1203,6 +1206,8 @@ func _build_place_labels(info: WorldmapInfoReader.MapInfo) -> void:
 		layer.add_child(plate)
 	# The party's marks and the player's own marker belong over the labels,
 	# not under them; the marker over the party's marks.
+	if _tracked_layer != null:
+		_canvas.move_child(_tracked_layer, -1)
 	if _academy_layer != null:
 		_canvas.move_child(_academy_layer, -1)
 	if _party_layer != null:
@@ -1486,6 +1491,55 @@ func update_player_dungeon(region_id: int, dungeon_pos: Vector3, facing: Vector2
 ## Whether the player is in a dungeon (bit 15 of its region id).
 func in_dungeon() -> bool:
 	return _player_rid >= 0 and (_player_rid & 0x8000) != 0
+
+## Round 1108: the tracked quest's NPCs (READ c:0x61bac0, drawn at 0x6243e5
+## before the academy's and the party's marks): the minimap's sign, 16 x 16,
+## upright, its middle on the NPC's npcpos spot, on the world map and the
+## local maps alike. OURS: not on a dungeon's floor, where the original runs
+## the field's sum on the dungeon's numbers.
+const TRACKED_SIGN_SIZE := Vector2(16, 16)
+var _tracked_layer: Control
+var _tracked_tex: Texture2D
+var _tracked_signs: Array[TextureRect] = []
+
+func make_tracked_layer(parent: Control, tex: Texture2D) -> void:
+	_tracked_layer = Control.new()
+	_tracked_layer.name = "TrackedQuestNpcs"
+	_tracked_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(_tracked_layer)
+	_tracked_tex = tex
+
+## `rows` are QuestMarks.index_positions' [region word, local position].
+func update_tracked(rows: Array) -> void:
+	if _tracked_layer == null:
+		return
+	while _tracked_signs.size() < rows.size():
+		var made := TextureRect.new()
+		made.name = "tracked_%d" % _tracked_signs.size()
+		made.texture = _tracked_tex
+		made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		made.stretch_mode = TextureRect.STRETCH_SCALE
+		made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		made.size = TRACKED_SIGN_SIZE
+		_tracked_layer.add_child(made)
+		_tracked_signs.append(made)
+	for i in _tracked_signs.size():
+		var sign := _tracked_signs[i]
+		sign.visible = i < rows.size() and _mode != MODE_DUNGEON and _current != null \
+			and (int(rows[i][0]) & 0x8000) == 0
+		if sign.visible:
+			sign.position = (tracked_pixel(int(rows[i][0]), rows[i][1]) - TRACKED_SIGN_SIZE / 2.0).floor()
+
+## The canvas pixel of a field spot on the map shown.
+func tracked_pixel(region: int, pos: Vector3) -> Vector2:
+	return _current.pixel_for_world(party_world((region >> 8) & 0xff, region & 0xff, Vector2(pos.x, pos.z)))
+
+## How many tracked signs are shown (tests, the QA log).
+func tracked_shown() -> int:
+	var c := 0
+	for s in _tracked_signs:
+		c += 1 if s.visible else 0
+	return c
 
 ## Round 865: the academy's members (PartyMapMarks.academy_draws), each
 ## the 16 x 16 wmap_sign_apprenticeship.ddj at party_pixel's place for its
@@ -2995,7 +3049,10 @@ func quest_report() -> String:
 			var pc := c as Control
 			areas.append("%s tile %s painted %d%s" % [pc.name, str(pc.get_meta("tile", Vector2i.ZERO)), int(pc.get_meta("painted", 0)),
 				"" if pc.visible else " hidden"])
-	return "on=%s auto=%s stale=%s layers=%s focus=%s canvas=(%d,%d) signs=%s areas=%s | %s" % [quest_marks_on, _auto, _auto_art_stale,
+	var npcs := []
+	for t in _tracked_signs:
+		npcs.append("(%d,%d)%s" % [int(t.position.x), int(t.position.y), "" if t.visible else " hidden"])
+	return "on=%s auto=%s stale=%s layers=%s focus=%s canvas=(%d,%d) signs=%s areas=%s tracked=%s | %s" % [quest_marks_on, _auto, _auto_art_stale,
 		quest_layer_counts(), str(_quest_focus),
 		int(_canvas.position.x) if _canvas != null else 0, int(_canvas.position.y) if _canvas != null else 0,
-		str(signs), str(areas), qa_report()]
+		str(signs), str(areas), str(npcs), qa_report()]

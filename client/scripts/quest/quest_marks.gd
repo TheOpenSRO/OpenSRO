@@ -154,6 +154,15 @@ static func index_positions(spawns: Array) -> Dictionary:
 		out[sp.npc_id] = [(sp.region_x << 8) | sp.region_y, sp.local_position]
 	return out
 
+## The tracked quest's NPCs' own rows of `index` (the world map's, round 1108).
+static func rows_of(npc_ids: PackedInt64Array, index: Dictionary) -> Array:
+	var out := []
+	for id in npc_ids:
+		var row = index.get(int(id))
+		if row != null:
+			out.append(row)
+	return out
+
 ## The tracked quest's NPCs in the player's region-local frame.
 static func targets_local(npc_ids: PackedInt64Array, here_region: Vector2i, index: Dictionary) -> PackedVector2Array:
 	var out := PackedVector2Array()

@@ -95,5 +95,8 @@ func _initialize() -> void:
 	_check(ArrivalGuard.error_line(ArrivalGuard.SERVER_REFUSAL, t) == "archive words",
 		"the server's refusal in the archive's words")
 	_check(ArrivalGuard.error_line("too far", t) == "too far", "other errors pass through")
+	_check(ArrivalGuard.error_line("target not found", t) == "target not found", "a server's word without its text: as it came")
+	t.rows["UIIT_SKILL_USE_FAIL_WRONGTARGET"] = "Invalid target"
+	_check(ArrivalGuard.error_line("target not found", t) == "Invalid target", "a missing target in the archive's words")
 	print("ALL PASS" if _failures == 0 else "%d FAILED" % _failures)
 	quit(0 if _failures == 0 else 1)

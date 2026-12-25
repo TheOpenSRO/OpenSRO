@@ -1,5 +1,27 @@
 # Release notes
 
+## v0.1.814 (2026-12-25)
+
+Santa So-Ok comes to town
+
+- At Christmas, Santa So-Ok dances in the towns in Event So-Ok's place. You can still sign up for Capture the Flag with her.
+- The Carnival Managers Jooa and Vivi stand in the towns in summer, and a family and a yutnori player come to Jangan for Lunar New Year.
+- These visitors come and go with the server's seasonal decorations.
+- Holding V now hides pets and mounts too, yours included. Only the mount you are riding stays.
+- Page numbers and their square brackets now line up in the stall network and the consignment window. Other small captions that sat a little low or off-centre are fixed too, such as the Auto Potion's number box and the mastery titles.
+
+## v0.1.813 (2026-12-25)
+
+Premiums come and go as one, and fairer duels
+
+- A premium's icons now start and end together. Clearing a player's buffs from a control program such as OpenFilter ends the whole premium.
+- The Premium Remover now takes away everything a premium gave, even when part of it is already gone. You can use another premium right after.
+- A premium's buff now runs out together with the rest of the premium. Before, its time stood still while you were logged out.
+- Duels use the same damage rules as other fights between players: the weapon's own hits, magic against magic defence, mastery and parry. Duel damage changes with it.
+- A right click while you hold a quick slot's icon takes it off the bar.
+- Second- and third-stage Nasrun outfits show their effects while you move, with the starting sound.
+- Thanks to Zeidev for the duels, the quick slots and the Nasrun effects.
+
 ## v0.1.812 (2026-12-25)
 
 Warehouse: Alt+click for the guild's, and a quicker refusal
@@ -226,26 +248,3 @@ Quests in their own worlds
 - Some quests with several tasks showed only the last one. They now have all their tasks, such as the eight relics of the priest in Jangan.
 - Game masters: `/damage` now also works on monsters in your own instance.
 - Server owners: export the quest data again (`export-refdata -mode quests`). Until then the new quests are not offered.
-
-## v0.1.794 (2026-12-22)
-
-Item sockets
-
-- The Socket page of the alchemy window works. You can make up to three sockets in a weapon or a piece of chest armor of the 11th degree or higher.
-- Put a socket stone in a socket and wear the item. Some stones work by themselves: more gold or skill experience from kills, a longer berserk, cheaper skills, a higher critical rate, or damage returned when you block. Others give you a skill to use.
-- Right-click a worn item to see the skills of its stones. You can use them there or drag them to a quick slot.
-- Making a socket and setting a stone never fails. The level of a stone is decided when you set it in. A stone you take out is lost, but the socket stays.
-- Accessory shops sell the tool that makes sockets. The shop in Alexandria also sells six of the stones, and the tool that takes a stone out is in the item mall. On servers with the Test Items NPC, it has every stone and both tools.
-- An item's description lists its sockets and stones.
-- Server owners: export and import the item data again (`export-refdata`, `import-refdata`). Until then no item can be given a socket.
-
-## v0.1.793 (2026-12-22)
-
-More quests
-
-- 47 more quests can be completed, 598 of 696 in all. Among them are the missing steps of Constantinople's East Europe quests, Samarkand's warehouse and hunter quests, the lottery and ferry stories, and the tomb quests that begin with the merchant thief.
-- Quests now follow the original's rules on who may take them: job quests ask for the job's suit, and some are only given by day or by night. Three Job Temple guard quests that the original has switched off are no longer offered.
-- Capture quests work: select the monster and use the quest's item on it. The captive follows you, and you have a limited time to bring it back. If you or the captive dies, it is lost.
-- Some quest items are used at a place. A bar shows the work, and it can fail.
-- Quests with a time limit show the time left in the quest window.
-- If you run out of a quest's tools, its NPC gives you more, for some quests once a day.

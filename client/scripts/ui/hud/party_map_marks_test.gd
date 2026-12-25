@@ -228,6 +228,25 @@ func _init() -> void:
 	_check(wm.party_hover_text() == "*Dex", "in a job party the name has its `*` (0x99a4c5)")
 	wm.place_party_dots(px, nm, true, Vector2(136, 54))
 	_check(wm.party_hover_text() == "", "one pixel past the hover box, no name")
+	# Round 1108: the tracked quest's NPCs (0x61bac0), on a one-region map of
+	# a pixel a unit.
+	wm.make_tracked_layer(canvas, ImageTexture.create_from_image(img3))
+	var info := WorldmapInfoReader.MapInfo.new()
+	info.region_left = WorldmapInfoReader.REGION_Y_ORIGIN
+	info.region_right = info.region_left
+	info.region_top = WorldmapInfoReader.REGION_X_ORIGIN
+	info.region_bottom = info.region_top
+	info.coord_lt = Vector2i(0, 192)
+	info.coord_rb = Vector2i(192, 0)
+	info.draw_size = Vector2i(192, 192)
+	wm._current = info
+	var index := {7: [(info.region_top << 8) | info.region_left, Vector3(960, 0, 480)], 8: [0x8001, Vector3.ZERO]}
+	wm.update_tracked(QuestMarks.rows_of(PackedInt64Array([7, 8, 9]), index))
+	var npc_sign := canvas.get_node("TrackedQuestNpcs/tracked_0") as Control
+	_check(wm.tracked_shown() == 1 and npc_sign.position == Vector2(88, 136) and npc_sign.size == Vector2(16, 16),
+		"a tracked quest's NPC has its sign on its spot, one in a dungeon has none (got %d at %s)" % [wm.tracked_shown(), str(npc_sign.position)])
+	wm.update_tracked([])
+	_check(wm.tracked_shown() == 0, "no tracked quest, no sign")
 	wm.place_party_dots(PackedVector2Array([px[0]]), PackedStringArray(["Cara"]), false, Vector2(-1000, -1000))
 	_check(wm.party_dots_report() == "(100,50)", "a member who leaves loses the dot")
 	# Round 786: a member this map does not draw (-1e9, e.g. one in a

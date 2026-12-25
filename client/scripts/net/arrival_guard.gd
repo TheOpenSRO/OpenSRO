@@ -69,11 +69,28 @@ static func refusal_text(table) -> String:
 			return text
 	return FALLBACK_TEXT
 
-## The line for an attack result's error: the protection's refusal in the
-## archive's words, anything else as it came.
+## Round 1108: the refusals this server words itself, by the archive's text
+## the original shows for the same case (its error dispatcher c:0x7b8b40:
+## 0x3003, 0x3005, 0x3006). "too far away" has none: the original's server
+## walks the character up instead (combat_presentation.md).
+const SERVER_WORDS := {
+	"target not found": "UIIT_SKILL_USE_FAIL_WRONGTARGET",
+	"your opponent is dead": "UIIT_SKILL_USE_FAIL_WRONGTARGET",
+	"skill on cooldown": "UIIT_SKILL_USE_FAIL_TIMEDELAY_COOL_TIME",
+	"skill not known": "UIIT_SKILL_USE_FAIL_NOTLEARN",
+	"no such skill": "UIIT_SKILL_USE_FAIL_NOTLEARN",
+}
+
+## The line for an attack result's error: the protection's refusal and
+## SERVER_WORDS in the archive's words, anything else as it came.
 static func error_line(error: String, table) -> String:
 	if error == SERVER_REFUSAL:
 		return refusal_text(table)
+	var key: String = SERVER_WORDS.get(error, "")
+	if key != "" and table != null and table.has(key):
+		var text := String(table.get_text(key)).strip_edges()
+		if text != "" and text != key:
+			return text
 	return error
 
 ## The loading-done report's gate: armed by an arrival, sent once when the

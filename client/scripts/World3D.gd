@@ -4191,6 +4191,7 @@ func _refresh_minimap() -> void:
 	if _hud_worldmap != null and is_instance_valid(_hud_worldmap) \
 			and (_hud_worldmap.is_visible_in_tree() or _zone_label_tick % 10 == 0):
 		_hud_worldmap.update_player(rx, ry, local, facing)
+		_hud_worldmap.update_tracked(QuestMarks.rows_of(NetClient.quest.tracked_npcs(), _quest_npcpos))
 		_hud_worldmap.update_academy(_academy_marks_regions, _academy_marks_pos)
 		_hud_worldmap.update_party(_party_marks_regions, _party_marks_pos, _party_marks_names, NetClient.party.job_party)
 	# OPENSRO_QA_WALK runs log what the minimap was told, twice a second,

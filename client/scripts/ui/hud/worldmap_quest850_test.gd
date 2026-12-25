@@ -99,6 +99,11 @@ func _map_id(wm: HudWorldmap) -> int:
 	var at := rep.find(" map=")
 	return int(rep.substr(at + 5).split(" ")[0]) if at >= 0 else -99
 
+func _tracked_order(wm: HudWorldmap) -> bool:
+	var at := wm._tracked_layer.get_index()
+	return wm._sign_layer.get_index() < at and at < wm._academy_layer.get_index() \
+		and at < wm._party_layer.get_index() and at < wm._marker.get_index()
+
 func _paths(builder: UiBuilder, pk2: Pk2Reader) -> void:
 	var guide := QuestMapGuide.shared(pk2)
 	var running := QuestNet.View.new()
@@ -113,6 +118,9 @@ func _paths(builder: UiBuilder, pk2: Pk2Reader) -> void:
 	_check(town > 0 and town < 1000 and wm._mode == HudWorldmap.MODE_LOCAL,
 		"opened at Jangan: the town's local map (got map %d mode %d)" % [town, wm._mode])
 	var home := wm._canvas.position
+	# Round 1108: the tracked quest's signs lie over the map's tiles and its
+	# own signs, under the party's marks and the player's marker.
+	_check(_tracked_order(wm), "the tracked signs' layer is over the map, under the marker")
 
 	# The quest list's map button (0x6e51e0 -> 0x6256e0).
 	wm.quest_guide = guide
@@ -120,6 +128,7 @@ func _paths(builder: UiBuilder, pk2: Pk2Reader) -> void:
 	_check(_map_id(wm) == 0 and _counts(wm) == "1/1 signs, 3/3 areas" and not wm.is_auto_move() and wm._auto_art_stale,
 		"POTION_1: the world map, the water ghost's icon and three areas shown, auto-move off with the flag (got map %d, %s)" % [_map_id(wm), _counts(wm)])
 	var quest_scroll := wm._canvas.position
+	_check(_tracked_order(wm), "and on the world map, once its tiles and signs are laid")
 
 	# M straight after with the window open (no close between) is not a
 	# close: the quest's map and marks stay.
