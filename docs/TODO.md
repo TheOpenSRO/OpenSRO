@@ -15,10 +15,10 @@ where it stopped, the tools for it, the traps — and points back here for every
 Fortress War is built in `server/internal/siege` and its client side (`docs/protocol/siege.md`,
 rounds 1055-1075). Its OPEN points are kept in that document; the ones worth picking up:
 
-- [ ] The return-wait button's icon mark while its timer runs (siege.md "Returning": READ, the
-      original marks it; OURS keeps the wait only).
-- [ ] The structure table's reader (`c:0x5339f0`): nearly all lines begin with the structure's name
-      instead of `#TARGET` / `#BSR` / `#EFFECT` / `#SOUND`; both kinds are read here (INFERRED).
+- [x] The return-wait button's icon mark while its timer runs: `HudActionPane.sweep_return` and
+      `FortressUi._sweep_return` draw the delay frame over the action button (siege.md "Returning").
+- [x] The structure table's reader (`c:0x5339f0`): `StructureWear` reads both name-led and
+      `#TARGET` / `#BSR` / `#EFFECT` / `#SOUND` rows (`structure_wear1075_test`).
 - [ ] When the original's upgrade time starts again after a lost war (OURS: not).
 - [ ] Whether a monster drops the blacksmiths' hammers (no known table names one).
 - [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped (OURS).
@@ -178,7 +178,8 @@ Find all the effects this applies to and what exact times they trigger."
       relation list, and the walker's refusal under a `stns` stun.
 - [ ] **A running auto-attack and a new trace**: retail queues the trace behind the attack's execute
       or keep-up phase (depth 2) and the keep-up ends itself; OpenSRO ends the attack at once.
-- [ ] **The arrow keys' cancel** (`0x78f7c0`, its +0x65c bit-2 condition unread, a 2 s gap): not built.
+- [ ] **The arrow keys' cancel** (`0x78f7c0`): built (`World3D._arrow_cancel_action`), except that the
+      original sends it at most once in 2,000 ms (READ c:0x78f809).
 - [ ] OPEN: Esc and the target menu; the fresh-install value of option +0x1a; whether the menu's
       frame draws its UIIT_CTL_AUTOTRACE_TT caption; whether `0x78ee20`'s pick can return the own body.
 
@@ -235,9 +236,8 @@ Find all the effects this applies to and what exact times they trigger."
         skill 31141); the archive's 110 event abilities (160..269) are client-only and their skill
         rows are keyed off the ability numbering (no clean transform; the client's strip offers the
         archive's skill, which the server refuses). Making them act as their mall twins is OURS.
-  - [ ] **The re-check's other triggers**: `FUN_0059f0e0` also runs after equipment moves and
-        durability changes (weapon, shield, armour kinds); OpenSRO runs it after avatar moves, for
-        the kind-14 lists only (`session/buffreqs.go`).
+  - [x] **The re-check's other triggers**: round 882's `gearreqs.go` re-check runs after every
+        equipment move, durability change and avatar move, over the whole requirement list.
 - [ ] **Params with no reader**: an avatar's `hpna`/`mpna` (52/53), `luca` (173), `mdia` (188),
       `umdu` (259) and a player's damage-taken multipliers 174..177 (`dara`) are carried in the
       totals and change nothing; `brna`'s leaf (param 10, gated on `+0x190`) is not followed.
@@ -246,8 +246,8 @@ Find all the effects this applies to and what exact times they trigger."
       OURS meanwhile: using it from the bag; the extension's target in the use's option byte.
 - [ ] **The expiry while offline**: a spirit that expires while its owner is away is stripped at
       the next stats read; the `0x3078` is sent only to an owner in the world when its timer fires.
-- [ ] **The Test Items NPC's avatar tabs** show 30 of each kind and gender (1,381 avatar ids); a
-      page spin in the store would show them all.
+- [x] **The Test Items NPC's avatar tabs**: the server sends every matching avatar and the store's
+      page spin shows them all (`HudPanels._fill_shop_grid`, `TestAvatarRules`).
 - [ ] **StorageOperation's INTERACTMODE 7** is not modelled (nothing here sets it). The pending
       change's 0x180e is (round 1107).
 - [ ] **The lobby's avatar u8**: OptLevel assumed (INFERRED), not read from the ShardManager.

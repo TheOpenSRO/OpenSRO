@@ -20,6 +20,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - The helper mark ([#30](https://github.com/TheOpenSRO/OpenSRO/pull/30))
   - Attack skills without a target are refused in a town ([#31](https://github.com/TheOpenSRO/OpenSRO/pull/31))
   - Pets and mounts stop at closed fortress gates ([#32](https://github.com/TheOpenSRO/OpenSRO/pull/32))
+  - To-do entries that were already built ([#33](https://github.com/TheOpenSRO/OpenSRO/pull/33))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

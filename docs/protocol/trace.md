@@ -193,5 +193,6 @@ target window up. The box stays empty then: INFERRED from those two READ steps.
 - The fresh-install value of option +0x1a.
 - Whether the root frame draws its UIIT_CTL_AUTOTRACE_TT text. Ours does not.
 - 0x7074 byte 3's client sender.
-- The arrow keys' cancel `0x78f7c0`: its +0x65c bit 2 condition is unread. Built for an attack
-  (round 1020), not for a trace.
+- The arrow keys' cancel `0x78f7c0` is sent in the attack state only (`+0x65c` bit 2) and at most once
+  in 2,000 ms (READ c:0x78f7ec, c:0x78f809). Built for an attack
+  or a cast (`World3D._arrow_cancel_action`), without the gap and not for a trace.

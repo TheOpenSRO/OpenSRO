@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1112 — To-do entries that were already built (pull request #33 from Zeidev)
+
+- The to-do list: four entries were already built and are marked done (the return button's clock, the structure table's two kinds of rows, the skills' gear re-check, all avatars in the test shop).
+- The arrow keys' cancel is built, but one part of it is not. READ c:0x78f7ec..0x78f80e: the original sends 0x7074 [02] only in the attack state (`+0x65c` bit 2), and at most once in 2,000 ms. Ours has no such gap (OPEN, `docs/protocol/trace.md`).
+- Documentation only.
+
 ## Round 1111 — Pets and mounts stop at closed fortress gates (pull request #32 from Zeidev)
 
 - Pets, mounts, transports and mercenaries stop at a closed fortress gate or a standing barricade, and at the other things that stop a player there (towers, the heart, a closed door in an instance such as Capture the Flag's). They walked through them before.
