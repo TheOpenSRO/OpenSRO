@@ -230,6 +230,9 @@ func TestGMSpawnsAnyTableSpecies(t *testing.T) {
 	hub := combat.NewHub()
 	d := &gm.Deps{Monsters: hub, Species: gmSpecies(), LookupSpecies: find, LookupCount: tab.Len()}
 	actor := gm.Actor{Zone: "jangan", X: 10, Z: 20}
+	if res := d.Run(context.Background(), actor, "/goto mob_test_giant"); !res.Refused || !strings.Contains(res.Text, "not placed") {
+		t.Errorf("/goto a species with none alive: %+v", res)
+	}
 	res := d.Run(context.Background(), actor, "/spawn 99001 2")
 	if res.Refused || len(res.SpawnedMonsterIDs) != 2 {
 		t.Fatalf("/spawn 99001 2: %+v", res)
@@ -245,8 +248,12 @@ func TestGMSpawnsAnyTableSpecies(t *testing.T) {
 	if m.RefObjID != 99001 || m.Level != 12 || m.Rarity != 4 || m.Block != 20 || m.MaxHP != 300*combat.RarityHPPercent(4)/100 {
 		t.Errorf("spawned %+v", m)
 	}
-	if res := d.Run(context.Background(), actor, "/goto mob_test_giant"); !res.Refused || !strings.Contains(res.Text, "not placed") {
-		t.Errorf("/goto an unplaced species: %+v", res)
+	// Round 1115: once one is alive, /goto finds it by any of its names.
+	for _, want := range []string{"99001", "mob_test_giant", "test giant"} {
+		res := d.Run(context.Background(), actor, "/goto "+want)
+		if res.Refused || !res.HasPos || res.Zone != "" {
+			t.Errorf("/goto %s with two alive: %+v", want, res)
+		}
 	}
 	// A roster species is still found first, placed, by its id too.
 	if res := d.Run(context.Background(), actor, "/spawn 1933"); res.Refused {

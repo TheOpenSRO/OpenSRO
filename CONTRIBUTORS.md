@@ -23,6 +23,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - To-do entries that were already built ([#33](https://github.com/TheOpenSRO/OpenSRO/pull/33))
   - A worn avatar item can be put on the quick slot bar ([#34](https://github.com/TheOpenSRO/OpenSRO/pull/34))
   - Every monster a skill hits shows its lost health ([#36](https://github.com/TheOpenSRO/OpenSRO/pull/36))
+  - /goto finds a living unique ([#35](https://github.com/TheOpenSRO/OpenSRO/pull/35))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

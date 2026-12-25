@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1115 — /goto finds a living unique (pull request #35 from Zeidev)
+
+- The GM command `/goto <unique>` goes to where that unique stands now. It takes the code name, the id or the display name, and works for any monster of the table that is alive in the world. One that is not alive is refused, as before.
+- OURS: a convenience for GMs, not something from the original.
+- A server change: it needs a server update.
+
 ## Round 1114 — Every monster a skill hits shows its lost health (pull request #36 from Zeidev)
 
 - A skill that hits several monsters now lowers the health of every one of them for the player who cast it. Before, only the first target's health moved; the others looked unhurt when that player selected them (the client keeps their health from OpMonsterDamaged, which the server did not send to the caster).

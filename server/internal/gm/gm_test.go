@@ -144,6 +144,16 @@ func TestGoto(t *testing.T) {
 	if res := f.run(t, "/goto nowhere"); !res.Refused || !strings.Contains(res.Text, "jangan") {
 		t.Fatalf("/goto unknown should list the places: %+v", res)
 	}
+	// A full-map unique marked Unplaced follows its live rotation spot.
+	f.deps.Species = append(f.deps.Species, Species{Species: combat.Species{Name: "Tiger Girl", CodeName: "MOB_CH_TIGER_GIRL", RefObjID: 1955}, Unplaced: true})
+	if res := f.run(t, "/goto tiger girl"); !res.Refused {
+		t.Fatalf("/goto an absent unique should be refused: %+v", res)
+	}
+	f.hub.SpawnSpecies("jangan", combat.Species{Name: "Tiger Girl", CodeName: "MOB_CH_TIGER_GIRL", RefObjID: 1955}, 321, 5, 654, 1000, 1, 1, 0)
+	res := f.run(t, "/goto tiger girl")
+	if res.Refused || !res.HasPos || res.X != 321 || res.Z != 654 || res.Zone != "" {
+		t.Fatalf("/goto a live unique: %+v", res)
+	}
 }
 
 // Under cmd/server's -single-frame (round 571) the actor's Zone is the hub
