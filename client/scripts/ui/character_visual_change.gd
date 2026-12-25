@@ -216,8 +216,9 @@ func spirit_group(skill: String) -> String:
 	var pieces := spirit_rows(skill)
 	return "" if pieces.is_empty() else pieces[0].animation
 
-## c:0x4eb5d0's run kind on the Nasrun body rows: Pram2 2 runs with RUN_01,
-## 3 adds RUN_02 while walking. A skill with no such row moves without one.
+## c:0x4eb5d0's run kind on the Nasrun body rows: Pram2 2 runs with RUN_01
+## only while running, 3 adds RUN_02 while walking. A skill with no such row
+## moves without one.
 func spirit_run_kind(skill: String) -> int:
 	var kind := 0
 	for piece in spirit_rows(skill):
@@ -229,10 +230,10 @@ const RUN_EFFECT_01 := "EFFECT_NASRUN_RUN_01"
 const RUN_EFFECT_02 := "EFFECT_NASRUN_RUN_02"
 
 ## The kept effect a NASRUN run kind plays while its body moves: 2 is RUN_01
-## either gait, 3 is RUN_01 running and RUN_02 walking.
+## only while running, 3 is RUN_01 running and RUN_02 walking.
 static func run_effect(kind: int, walking: bool) -> String:
 	if kind == 2:
-		return RUN_EFFECT_01
+		return "" if walking else RUN_EFFECT_01
 	if kind == 3:
 		return RUN_EFFECT_02 if walking else RUN_EFFECT_01
 	return ""

@@ -47,8 +47,8 @@ CIFButtons' click. Left:
       0xB402, the byte in spawn and character data, the client's action 1011; GuildWarMark's `*`
       placement is ready for it.
 - [x] **The Nasrun run effects** (`EFFECT_NASRUN_RUN_01/02`): the active Nasrun skill's ConditionID 3
-      body row gives its run kind (Pram2 2 runs with RUN_01, 3 adds RUN_02 while walking);
-      `World3D` keeps that effect on its moving body and lets it go when the body stops or the buff
+      body row gives its run kind (Pram2 2 is RUN_01 only while running, 3 is RUN_01 running and
+      RUN_02 walking); `World3D` keeps that effect on its moving body until it stops or the buff
       ends (`World3D._sync_run_effect`).
 - [ ] **The rogue key mark** (0x80000029): READ c:0x8a59e0 / 0x8a5b48 -- 0xB0BD carries the caster's id
       for a skill whose client record +0xa4 is set; the buffed player sees `UIIT_MSG_SKILL_EXECUTE` and the

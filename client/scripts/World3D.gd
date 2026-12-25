@@ -8711,6 +8711,7 @@ func _replace_others_for_arrival(others: Array, seated: Array) -> void:
 	_other_heights_pending.clear()
 	_other_heights_waiting.clear()
 	_other_gaits.clear()
+	_clear_run_effects()
 	_other_hint_by_skel.clear()
 	_other_settled.clear()
 	_other_awake.clear()
@@ -29645,6 +29646,7 @@ func _on_entity_left_now(character_id: int) -> void:
 	if gone_gait.has("skeleton") and is_instance_valid(gone_gait["skeleton"]):
 		_other_hint_by_skel.erase((gone_gait["skeleton"] as Object).get_instance_id())
 	_other_gaits.erase(character_id)
+	_end_run_effect(character_id)
 	_other_settled.erase(character_id)
 	_other_awake[character_id] = true
 	_other_looks.erase(character_id)
@@ -40554,14 +40556,34 @@ func _active_spirit(uid: int) -> String:
 	return ""
 
 ## 0x8000002A/2B (READ c:0x9db9e0 / c:0x9db180): the kept run effect a
-## moving body with a Nasrun run kind carries, changed with its buff or gait
-## and ended when it stops.
+## moving body with a Nasrun run kind carries. The effect is chosen when the
+## body starts moving and stays until it stops, even when the buff or gait
+## changes on the way (c:0x9dbafa returns at once while one is held).
 var _run_effects := {}
+
+func _end_run_effect(uid: int) -> void:
+	var held: Dictionary = _run_effects.get(uid, {})
+	if held.is_empty():
+		return
+	SkillEffects.end_kept(held.get("fxs", []))
+	_run_effects.erase(uid)
+
+func _clear_run_effects() -> void:
+	for id in _run_effects.keys():
+		_end_run_effect(int(id))
 
 func _sync_run_effect(uid: int, moving: bool, walking: bool) -> void:
 	if uid <= 0:
 		return
 	var body := _fx_owner_body(uid, SkillNet.OWNER_CHARACTER)
+	var held: Dictionary = _run_effects.get(uid, {})
+	if moving and body != null and not held.is_empty() and is_instance_valid(held.get("body")) \
+			and held.get("body") == body:
+		return
+	if not held.is_empty():
+		_end_run_effect(uid)
+	if not moving or body == null:
+		return
 	var skill := ""
 	if uid == _own_id():
 		skill = _active_spirit(uid)
@@ -40572,15 +40594,7 @@ func _sync_run_effect(uid: int, moving: bool, walking: bool) -> void:
 	var kind := 0
 	if _appearance != null and _appearance.visual_change != null and skill != "":
 		kind = _appearance.visual_change.spirit_run_kind(skill)
-	var effect := CharacterVisualChange.run_effect(kind, walking) if moving and body != null else ""
-	var held: Dictionary = _run_effects.get(uid, {})
-	var same: bool = String(held.get("effect", "")) == effect \
-		and (effect == "" or (is_instance_valid(held.get("body")) and held.get("body") == body))
-	if same:
-		return
-	if not held.is_empty():
-		SkillEffects.end_kept(held.get("fxs", []))
-		_run_effects.erase(uid)
+	var effect := CharacterVisualChange.run_effect(kind, walking)
 	if effect == "":
 		return
 	var fxs := SkillEffects.play_named(effect, SkillAudio.ACT_L, body)

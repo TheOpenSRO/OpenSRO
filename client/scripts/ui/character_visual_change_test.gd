@@ -260,11 +260,11 @@ func _test_nasrun_run() -> void:
 	_check(t.spirit_run_kind("SKILL_MALL_NASRUN_HAT") == 0 and t.spirit_run_kind("SKILL_OTHER") == 0,
 		"a hat row and an unknown skill have no run kind")
 	_check(CharacterVisualChange.run_effect(2, false) == CharacterVisualChange.RUN_EFFECT_01
-		and CharacterVisualChange.run_effect(2, true) == CharacterVisualChange.RUN_EFFECT_01
+		and CharacterVisualChange.run_effect(2, true) == ""
 		and CharacterVisualChange.run_effect(3, false) == CharacterVisualChange.RUN_EFFECT_01
 		and CharacterVisualChange.run_effect(3, true) == CharacterVisualChange.RUN_EFFECT_02
 		and CharacterVisualChange.run_effect(0, false) == "",
-		"the kept effect follows the run kind and gait")
+		"the kept effect follows the run kind and gait: kind 2 has none while walking")
 
 func _init() -> void:
 	_test_spirit()
