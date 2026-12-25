@@ -1186,6 +1186,10 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		if done, err := useQuestItem(ctx, sess, hub, inv, characterID, it, held, have, req, fail); done {
 			return err
 		}
+		// Round 1095 (talisman.go): a talisman goes into the collection book.
+		if done, err := useTalisman(ctx, sess, inv, characterID, it, held, have, fail); done {
+			return err
+		}
 		// Round 838 (servicescroll.go, OURS): the private server's service
 		// scrolls, by code name -- before the COS, composite and return
 		// scroll kinds, since eight of them are typed 3/3/3/1 and were cast

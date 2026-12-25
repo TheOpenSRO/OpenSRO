@@ -577,6 +577,9 @@ func _wire() -> void:
 	var side := _at(ID_SIDE_BUTTON) as BaseButton
 	if side != null:
 		side.pressed.connect(toggle_guide)
+	var check := _at(ID_LEVEL_CHECK) as BaseButton
+	if check != null:
+		check.toggled.connect(_on_level_check)
 
 ## Button 20 (message map: id 20 -> 0x617eb0): auto-move flipped, then 0x616870.
 func _on_auto_pressed() -> void:
@@ -608,12 +611,113 @@ func toggle_guide() -> void:
 ## 0x616ba0: the guide shown or hidden, the side tab and button moved beside
 ## it, and the button's art switched.
 func _set_guide_open(open_it: bool) -> void:
+	if open_it:
+		_show_guide_list()
 	_set_visible(ID_GUIDE, open_it)
 	_place(_at(ID_SIDE_TAB), SIDE_TAB_OPEN if open_it else SIDE_TAB_CLOSED)
 	var side := _at(ID_SIDE_BUTTON)
 	_place(side, SIDE_BUTTON_OPEN if open_it else SIDE_BUTTON_CLOSED)
 	if side is TextureButton:
 		_set_button_art(side as TextureButton, SIDE_BUTTON_OPEN_DDJ if open_it else SIDE_BUTTON_CLOSED_DDJ)
+
+## Round 1097: the guide's list (WorldmapGuideList), made when it is first
+## opened; every open starts at the first tab (0x628ec0 from ShowWindow).
+var guide_list: WorldmapGuideList
+## () -> [the character's level, whether it is European].
+var guide_reader: Callable
+
+func _guide_data() -> QuestMapGuide:
+	if quest_guide == null:
+		quest_guide = QuestMapGuide.shared(_builder.media_archive())
+	return quest_guide
+
+func _show_guide_list() -> void:
+	var panel := _at(ID_GUIDE)
+	if panel == null:
+		return
+	if guide_list == null:
+		guide_list = WorldmapGuideList.new()
+		guide_list.guide = _guide_data().guide
+		guide_list.level_of = _guide_data().level_of
+		guide_list.words_of = func(key: String) -> String: return _text(key, true)
+		guide_list.build(_builder)
+		guide_list.picked.connect(_on_guide_picked)
+		panel.add_child(guide_list)
+	var who: Array = guide_reader.call() if guide_reader.is_valid() else [1, false]
+	guide_list.level = int(who[0])
+	guide_list.european = bool(who[1])
+	guide_list.show_tab(0)
+
+func _guide_moves_map() -> void:
+	if _auto:
+		_auto_art_stale = true
+		_auto = false
+
+## A row picked: a monster's ground marked (0x628d30), or an area's map or
+## place shown (0x628a20).
+func _on_guide_picked(row: WorldmapGuideReader.GuidePoint, monster: bool) -> void:
+	_guide_moves_map()
+	if monster:
+		_uncheck_levels()
+		_ensure_quest_layers()
+		clear_quest_marks()
+		_mark_monster(row)
+		quest_marks_on = true
+	elif row.link_kind == 0:
+		_show_map_id(row.link)
+	elif row.link_kind == 1 and local_table != null:
+		for s in local_table.signs:
+			if s.id == row.link:
+				_show_map_id(s.parent)
+				var world := _table.world()
+				_scroll_to_point(Vector2(s.anchor(world.region_left, world.region_top)), s.parent)
+				break
+	_refresh_quest_marks()
+	_refresh_tiles()
+	_place_marker()
+
+func _show_map_id(id: int) -> void:
+	if id >= WorldmapInfoReader.FIRST_DUNGEON_ID:
+		show_dungeon(id)
+	else:
+		_show_map(_table.by_id(id))
+
+## The check box "level" (31, 0x6255c0): the ground of every monster from the
+## character's level to 3 above it, and in another colour to 6 above.
+const LEVEL_AREA_ARGB := 0x80d9d2c6
+const LEVEL_ABOVE_ARGB := 0x80b63143
+
+func _on_level_check(on: bool) -> void:
+	_set_level_mark(on)
+	_ensure_quest_layers()
+	clear_quest_marks()
+	if guide_list != null and guide_list.is_visible_in_tree():
+		guide_list.show_tab(0)
+	_guide_moves_map()
+	if on:
+		var who: Array = guide_reader.call() if guide_reader.is_valid() else [1, false]
+		var rows := WorldmapGuideList.ordered(_guide_data().guide.monsters, bool(who[1]))
+		rows.reverse()
+		for m: WorldmapGuideReader.GuidePoint in rows:
+			var above := _guide_data().level_of(m.code) - int(who[0])
+			if not m.main and above >= 0 and above <= 6:
+				_mark_monster(m, LEVEL_AREA_ARGB if above <= 3 else LEVEL_ABOVE_ARGB)
+		quest_marks_on = true
+	_refresh_quest_marks()
+	_refresh_tiles()
+	_place_marker()
+
+func _set_level_mark(on: bool) -> void:
+	var check := _at(ID_LEVEL_CHECK)
+	var mark := check.get_node_or_null(TwoDtBuilder.MARK_NODE) as CanvasItem if check != null else null
+	if mark != null:
+		mark.visible = on
+
+func _uncheck_levels() -> void:
+	var check := _at(ID_LEVEL_CHECK) as BaseButton
+	if check != null and check.button_pressed:
+		check.set_pressed_no_signal(false)
+		_set_level_mark(false)
 
 ## The size button (id 7 -> 0x61ee80 -> 0x61ca20): the window resized between
 ## 650x422 and 268x296, the four buttons moved, and the check box 31, the
@@ -2660,6 +2764,7 @@ func show_quest(view: QuestNet.View, code: String) -> void:
 	if _auto:
 		_auto_art_stale = true
 		_auto = false
+	_uncheck_levels()
 	clear_quest_marks()
 	if view != null and view.status == QuestMapGuide.STATUS_ACHIEVED_KILL:
 		for npc in view.npcs:
@@ -2758,7 +2863,7 @@ func _add_quest_sign(ddj: String, region: Vector2i, pos: Vector2i, area: String,
 	_quest_sign_layer.add_child(sign)
 
 ## 0x624f40(monster, 1, QUEST_AREA_ARGB).
-func _mark_monster(m: WorldmapGuideReader.GuidePoint) -> void:
+func _mark_monster(m: WorldmapGuideReader.GuidePoint, argb: int = QUEST_AREA_ARGB) -> void:
 	_add_quest_sign(MONSTER_ICON_DDJ, m.region, m.pos, m.area, _text("SN_" + m.code, true))
 	_focus_named(m.area, m.region.x, m.region.y, m.pos.x, m.pos.y)
 	var mp := quest_guide.map_named(m.area)
@@ -2774,7 +2879,7 @@ func _mark_monster(m: WorldmapGuideReader.GuidePoint) -> void:
 		# A copy: the cached mask stays as the archive has it (the headless
 		# renderer hands back its own image, not a copy).
 		var img := src.duplicate() as Image
-		var painted := paint_mask(img, colours, _quest_painted, QUEST_AREA_ARGB)
+		var painted := paint_mask(img, colours, _quest_painted, argb)
 		var pic := TextureRect.new()
 		pic.name = "QuestArea_%s_%dx%d" % [m.code, t.x, t.y]
 		pic.texture = ImageTexture.create_from_image(img)
@@ -2855,6 +2960,7 @@ func _refresh_quest_marks() -> void:
 func _close_quest_view() -> void:
 	if not quest_marks_on:
 		return
+	_uncheck_levels()
 	clear_quest_marks()
 	if _auto_art_stale and not _auto:
 		_auto_art_stale = false

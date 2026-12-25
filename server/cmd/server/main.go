@@ -3186,6 +3186,7 @@ func main() {
 		// a BFI1 grant's stall decoration (0x7160, compositeextra.go).
 		session.GoldTimePauseHandler(hub, scrollCaster),
 		session.AvatarStallHandler(hub, refItems),
+		session.BeginnerMarkHandler(chars, hub),
 		// Round 768: the alchemy window's elixirs and stones (session/alchemy.go).
 		session.AlchemyHandler(session.AlchemyDeps{Hub: hub, Inv: inv, Items: refItems, Options: magicOptions, Skills: refItems, Logger: logger}),
 		session.CombatHandlerWithDrops(chars, eq, refItems, hub, monsters, quests, inv, gpSkills, zerkTracker, manaTracker, parties, ground, dropSrc, potions),

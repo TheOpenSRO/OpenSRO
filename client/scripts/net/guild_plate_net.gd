@@ -27,6 +27,20 @@ const OP_ENTITY_GUILD := 0x30FF
 ## Round 822: 0x3100 {u32 uid} -- that player's guild record dropped (the
 ## client's FUN_008819b0 -> FUN_009db110, READ): the line goes.
 const OP_GUILD_LEFT := 0x3100
+## Round 1094: the beginner's mark -- 0x7402 {u8 flags} asks for it, 0xB402
+## {u32 uid, u8 flags} says who has it (READ s:0x518b80); bit 1.
+const OP_BEGINNER := 0x7402
+const OP_BEGINNER_SET := 0xB402
+const BEGINNER_MAX_LEVEL := 20
+
+## The mark over the name of a member with a fortress position, while the war
+## runs on its ground (READ c:0x9dea30, the table 0xec7570): the commander's
+## and the deputy's, by FortressNet.Mark: white, blue and red.
+const FORTRESS_MARKS := [
+	{1: "icon\\etc\\mark_fortress2.ddj", 2: "icon\\etc\\mark_fortress3.ddj"},
+	{1: "icon\\etc\\mark_aggressive2.ddj", 2: "icon\\etc\\mark_aggressive3.ddj"},
+	{1: "icon\\etc\\mark_defensive2.ddj", 2: "icon\\etc\\mark_defensive3.ddj"},
+]
 
 ## The longest grant name, in bytes (READ: the server's `< 0xd` test in
 ## FUN_005c7560; the client's input box takes 12 -- FUN_00641f40 case 3,
@@ -41,11 +55,14 @@ const ERR_NAME := 0x4c4d
 
 ## The line's text (READ, c:0x9dea30 event 4, asm 0x9df0b2..0x9df21f, the
 ## constants "[" 0xe18b24, " * " 0xde3050, "]" 0xe18b28): "[guild * grant]",
-## or "[guild]" with no grant name; "" with no guild. The original's
-## "(fortress role)" suffix is not drawn: OpenSRO has no fortress roles.
-static func plate_text(guild_name: String, nickname: String) -> String:
+## or "[guild]" with no grant name; "" with no guild. Round 1094: a fortress
+## position goes behind the grant name in brackets ("(" 0xdbbfcc, ")"
+## 0xda8fa8), for a guild that holds a fortress or while the war runs.
+static func plate_text(guild_name: String, nickname: String, role := "") -> String:
 	if guild_name == "":
 		return ""
+	if role != "":
+		nickname += "(" + role + ")"
 	if nickname == "":
 		return "[" + guild_name + "]"
 	return "[" + guild_name + " * " + nickname + "]"
@@ -70,6 +87,7 @@ static func decode_entity(data: PackedByteArray) -> Dictionary:
 	var union := 0
 	var union_crest := 0
 	var war_flag := -1
+	var role := 0
 	if name != "":
 		var n = _take_string(data, at)
 		if n == null:
@@ -87,9 +105,10 @@ static func decode_entity(data: PackedByteArray) -> Dictionary:
 		# 0x4ea4f2 -- the spawn block's two bytes the other way round):
 		# 0 at war, 1 not.
 		if at[0] + 14 <= data.size():
+			role = data.decode_u8(at[0] + 12)
 			war_flag = data.decode_u8(at[0] + 13)
 	return {"uid": data.decode_u32(0), "guild_id": data.decode_u32(4), "guild_name": name, "nickname": nick,
-		"crest_rev": crest, "union_id": union, "union_crest_rev": union_crest, "war_flag": war_flag}
+		"crest_rev": crest, "union_id": union, "union_crest_rev": union_crest, "war_flag": war_flag, "role": role}
 
 ## 0x3256 as {guild_id, name, nickname}; {} when malformed.
 static func decode_nickname(data: PackedByteArray) -> Dictionary:

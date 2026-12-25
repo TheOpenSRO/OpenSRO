@@ -257,7 +257,7 @@ func _syslog_checks(sys: Script) -> void:
 		await process_frame
 	if not _methods(w, ["update_frame", "frame_wanted", "set_frame_shown"], "HudSystemMessage"):
 		return
-	_check(sys.get_script_constant_map().get("AUTO_HIDE") == true, "the system window's auto-hide is always on (OURS, the user's decision)")
+	_check(GameOptions.defaults()["system_autohide"] == true, "the system window's auto-hide is on unless the Game tab turns it off")
 	w.call("add_message", 0, "a line")
 	var r := w.get_global_rect()
 	var outside := Vector2(100, 100)

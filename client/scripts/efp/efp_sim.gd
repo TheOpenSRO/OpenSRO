@@ -473,7 +473,7 @@ var _order: Array[Particle] = []
 ## command names are listed, not fatal.
 static func compile(root: EfpReader.EfpNode) -> Template:
 	var t := Template.new()
-	if root == null:
+	if is_same(root, null):
 		return t
 	_compile_node(t, root, -1)
 	# Which nodes a follower reads (OURS, a saving with the same result):
@@ -517,7 +517,7 @@ static func _compile_fan(t: Template) -> void:
 			kids = mini(kids + t.fan[k], FAN_MAX)
 		t.fan_child = maxi(t.fan_child, kids)
 		var r := 0
-		if tp.emit != null and tp.e_int > 0:
+		if tp.emit and tp.e_int > 0:
 			if is_nan(tp.e_per) or tp.e_per > 16777216.0 or tp.e_max > 16777216:
 				r = FAN_MAX
 			elif tp.e_per > 0.0 and tp.e_max > 0:
@@ -566,7 +566,7 @@ static func _compile_node(t: Template, n: EfpReader.EfpNode, parent: int) -> voi
 	tp.keep_rot = int(fl.get("b0", 0)) != 0
 	tp.keep_pos = int(fl.get("b1", 0)) != 0 or fl.is_empty()
 	for v in n.vars:
-		if v is Dictionary and String(v.get("type", "")) == "BlendScaleGraph" and tp.scale_graph == null:
+		if v is Dictionary and String(v.get("type", "")) == "BlendScaleGraph" and is_same(tp.scale_graph, null):
 			tp.scale_graph = v.get("value")
 	tp.schedule.resize(tp.frames)
 	for f in range(tp.frames):
@@ -581,7 +581,7 @@ static func _compile_node(t: Template, n: EfpReader.EfpNode, parent: int) -> voi
 		var kind: int = KIND[c.name]
 		for pair in key_frames(c, tp.frames):
 			var pl = _payload(kind, c, int(pair[1]))
-			if pl == null:
+			if is_same(pl, null):
 				continue
 			(tp.schedule[int(pair[0])] as Array).append([kind, int(c.space), pl])
 	t.tpls.append(tp)
@@ -598,32 +598,31 @@ static func _payload(kind: int, c: EfpReader.EfpCommand, key: int):
 	var val = c.value
 	if not (val is Dictionary):
 		return true if kind == K_RANDSCALE else null
-	match kind:
-		K_POS, K_SPHERE, K_VEL, K_FORCE:
-			return val.get("value", Vector3.ZERO)
-		K_CONEPOS, K_CONEVEL, K_CONEFORCE:
-			return val.get("b", Vector3.ZERO)
-		K_BANPOS:
-			var ps: PackedVector3Array = val.get("positions", PackedVector3Array())
-			return ps[key] if key < ps.size() else null
-		K_ATTRACT:
-			return float(val.get("value", 0.0))
-		K_ROT, K_RVEL, K_SHAPE, K_SHAPEVEL:
-			return basis_of(val.get("matrix"))
-		K_BANROT:
-			var ms: Array = val.get("matrices", [])
-			return basis_of(ms[key]) if key < ms.size() else null
-		K_SCALE:
-			var fs: PackedVector3Array = val.get("frames", PackedVector3Array())
-			return fs[key] if key < fs.size() else null
-		K_DIFFUSE:
-			var cs: PackedInt64Array = val.get("colors", PackedInt64Array())
-			return cs[key] if key < cs.size() else null
-		K_SLIDE:
-			var ks: Array = val.get("keys", [])
-			return ks[key] if key < ks.size() else null
-		K_RANDSCALE:
-			return true
+	if kind == K_POS or kind == K_SPHERE or kind == K_VEL or kind == K_FORCE:
+		return val.get("value", Vector3.ZERO)
+	elif kind == K_CONEPOS or kind == K_CONEVEL or kind == K_CONEFORCE:
+		return val.get("b", Vector3.ZERO)
+	elif kind == K_BANPOS:
+		var ps: PackedVector3Array = val.get("positions", PackedVector3Array())
+		return ps[key] if key < ps.size() else null
+	elif kind == K_ATTRACT:
+		return float(val.get("value", 0.0))
+	elif kind == K_ROT or kind == K_RVEL or kind == K_SHAPE or kind == K_SHAPEVEL:
+		return basis_of(val.get("matrix"))
+	elif kind == K_BANROT:
+		var ms: Array = val.get("matrices", [])
+		return basis_of(ms[key]) if key < ms.size() else null
+	elif kind == K_SCALE:
+		var fs: PackedVector3Array = val.get("frames", PackedVector3Array())
+		return fs[key] if key < fs.size() else null
+	elif kind == K_DIFFUSE:
+		var cs: PackedInt64Array = val.get("colors", PackedInt64Array())
+		return cs[key] if key < cs.size() else null
+	elif kind == K_SLIDE:
+		var ks: Array = val.get("keys", [])
+		return ks[key] if key < ks.size() else null
+	elif kind == K_RANDSCALE:
+		return true
 	return null
 
 ## [frame, key] pairs a command runs at over a program of n frames (READ, the
@@ -662,7 +661,7 @@ func restart() -> void:
 	age = 0
 	dropped = 0
 	_acc = 0.0
-	if template != null and not template.tpls.is_empty():
+	if template and not template.tpls.is_empty():
 		var e := Emitter.new()
 		e.tpl = 0
 		e.owner = _root
@@ -706,7 +705,7 @@ func growth_bounds(delta: float) -> Vector2i:
 	while a >= FRAME_SEC and steps < MAX_STEPS_PER_ADVANCE:
 		a -= FRAME_SEC
 		steps += 1
-	if steps == 0 or template == null or template.tpls.is_empty():
+	if steps == 0 or is_same(template, null) or template.tpls.is_empty():
 		return Vector2i.ZERO
 	var c := particles.size()
 	var dying := _dying_n
@@ -725,14 +724,14 @@ func growth_bounds(delta: float) -> Vector2i:
 		if f == 0:
 			continue
 		var owner := e.owner
-		if owner != _root and owner.dying:
+		if not is_same(owner, _root) and owner.dying:
 			continue
 		every = mini(every + f, FAN_MAX)
 		# emit_spawns' timing (its tests in its order, EfpReader.i32 inline:
 		# on the pool's threads a GDScript call costs more than the
 		# arithmetic, round 761's bench).
 		var tp: Tpl = tpls[e.tpl]
-		var t := (((age if owner == _root else owner.age) - tp.e_delay + 0x80000000) & 0xFFFFFFFF) - 0x80000000
+		var t := (((age if is_same(owner, _root) else owner.age) - tp.e_delay + 0x80000000) & 0xFFFFFFFF) - 0x80000000
 		if t >= tp.e_dur or t < 0 or tp.e_int <= 0:
 			continue
 		var interval := tp.e_int
@@ -741,7 +740,7 @@ func growth_bounds(delta: float) -> Vector2i:
 			if m < tp.e_dur:
 				interval = m
 		# Round 763's review, L4: the multiplied interval can wrap to 0 or below.
-		if interval <= 0 or t % interval != 0:
+		if interval <= 0 or posmod(t, interval) != 0:
 			continue
 		# What fits under the cap above acc after the flush's give-backs
 		# (each max(acc - 1, 0): max(acc - dying, 0) in all): emit_spawns
@@ -787,7 +786,7 @@ func clear() -> void:
 		# chain left linked would keep itself alive (round 621).
 		p.link = null
 		p.next_link = null
-		if p.emitter != null:
+		if p.emitter:
 			p.emitter.tail = null
 	for e in emitters:
 		e.tail = null
@@ -837,7 +836,7 @@ func take_pass_moved() -> bool:
 
 ## One 50 ms frame.
 func step() -> void:
-	if template == null:
+	if is_same(template, null):
 		return
 	var tpls := template.tpls
 	# 0 last frame's queued deaths go now (READ: the updater flushes its
@@ -867,19 +866,19 @@ func step() -> void:
 			# then u6 (READ, see the header).
 			if tp.follows_any:
 				var f := p.f_orbit
-				if f != null and f.changed:
+				if f and f.changed:
 					p.pos = f.delta * (p.pos - f.old_pos) + f.old_pos
 				f = p.f_rot
-				if f != null and f.changed:
+				if f and f.changed:
 					p.rot = f.delta * p.rot
 					p.changed = true
 				f = p.f_vel
-				if f != null and f.changed:
+				if f and f.changed:
 					p.vel = f.delta * p.vel
 			p.rot = p.rvel * p.rot
 			p.changed = true
 			var m := p.f_move
-			if m != null:
+			if m:
 				p.pos += m.pos - m.old_pos
 		elif tp.follows_any:
 			_follow(p)
@@ -904,24 +903,23 @@ func step() -> void:
 	for p in particles:
 		var tp: Tpl = tpls[p.tpl]
 		var dies := false
-		match tp.life:
-			LIFE_EXTINCT:
+		if tp.life == LIFE_EXTINCT:
+			p.age += 1
+			if p.age >= tp.frames:
+				p.age = maxi(tp.frames - 1, 0)
+				dies = true
+		elif tp.life == LIFE_LOOP:
+			p.age += 1
+			if tp.frames > 0:
+				p.age = posmod(p.age, tp.frames)
+		elif tp.life == LIFE_NEVER:
+			if p.age != 1:
 				p.age += 1
-				if p.age >= tp.frames:
-					p.age = maxi(tp.frames - 1, 0)
-					dies = true
-			LIFE_LOOP:
-				p.age += 1
-				if tp.frames > 0:
-					p.age %= tp.frames
-			LIFE_NEVER:
-				if p.age != 1:
-					p.age += 1
-				if tp.frames == 0:
-					dies = true
+			if tp.frames == 0:
+				dies = true
 		if not dies:
 			continue
-		if keep and p.parent == _root:
+		if keep and is_same(p.parent, _root):
 			# READ, CEFEffect::vslot_000: a kept effect's root particle is
 			# revived -- dying flag cleared, age 0 -- so it never dies.
 			p.age = 0
@@ -929,7 +927,7 @@ func step() -> void:
 		else:
 			p.dying = true
 			_dying_n += 1
-			if p.emitter != null:
+			if p.emitter:
 				p.emitter.dying += 1
 	age += 1
 	_end_root()
@@ -965,13 +963,13 @@ func _flush_deaths() -> void:
 		var p: Particle = _order[i]
 		if p.alive or p.held:
 			order.append(p)
-			if p.parent != null:
+			if p.parent:
 				p.parent.held = true
 	order.reverse()
 	_order = order
 	var live_emitters: Array[Emitter] = []
 	for e in emitters:
-		if e.owner == _root or e.owner.alive:
+		if is_same(e.owner, _root) or e.owner.alive:
 			e.dying = 0
 			live_emitters.append(e)
 	emitters = live_emitters
@@ -1020,7 +1018,7 @@ func set_origin(pos: Vector3, rot: Basis = Basis.IDENTITY, step_due: bool = fals
 ## of it for the effect. False when there was nothing to move.
 func _pass() -> bool:
 	var ran := false
-	if template != null and not _order.is_empty():
+	if template and not _order.is_empty():
 		ran = true
 		var tpls := template.tpls
 		# Round 786: the held dead too (retail's motion list, READ).
@@ -1047,32 +1045,32 @@ func _pass() -> bool:
 ## ancestor still moves with its own ancestors); tools may ask.
 static func follows_moving_dead(p: Particle) -> bool:
 	var f := p.f_move
-	if f != null and not f.alive and f.pos != f.old_pos:
+	if f and not f.alive and f.pos != f.old_pos:
 		return true
 	f = p.f_orbit
-	if f != null and not f.alive and f.changed:
+	if f and not f.alive and f.changed:
 		return true
 	f = p.f_rot
-	if f != null and not f.alive and f.changed:
+	if f and not f.alive and f.changed:
 		return true
 	f = p.f_vel
-	return f != null and not f.alive and f.changed
+	return f and not f.alive and f.changed
 
 ## A particle's four follows (READ, see the header): u2, u3, u4 gated on
 ## the ancestor having changed, u6 every time.
 static func _follow(p: Particle) -> void:
 	var f := p.f_orbit
-	if f != null and f.changed:
+	if f and f.changed:
 		p.pos = f.delta * (p.pos - f.old_pos) + f.old_pos
 	f = p.f_rot
-	if f != null and f.changed:
+	if f and f.changed:
 		p.rot = f.delta * p.rot
 		p.changed = true
 	f = p.f_vel
-	if f != null and f.changed:
+	if f and f.changed:
 		p.vel = f.delta * p.vel
 	f = p.f_move
-	if f != null:
+	if f:
 		p.pos += f.pos - f.old_pos
 
 ## Moves everything by -v: every particle's position and old position, and
@@ -1109,7 +1107,7 @@ static func _ancestor(p: Particle, level: int) -> Particle:
 		return null
 	var a := p.parent
 	var k := level - 1
-	while k > 0 and a != null:
+	while k > 0 and a:
 		a = a.parent
 		k -= 1
 	return a
@@ -1124,11 +1122,11 @@ static func signed32(v: int) -> int:
 	return v - 0x100000000 if v >= 0x80000000 else v
 
 func _owner_age(e: Emitter) -> int:
-	return age if e.owner == _root else e.owner.age
+	return age if is_same(e.owner, _root) else e.owner.age
 
 func _emit(e: Emitter) -> void:
 	var tp: Tpl = template.tpls[e.tpl]
-	if tp.emit == null:
+	if is_same(tp.emit, null):
 		e.done = true
 		return
 	var n := emit_spawns(tp, _owner_age(e), e)
@@ -1166,7 +1164,7 @@ static func emit_spawns(tp: Tpl, owner_age: int, e: Emitter) -> int:
 			interval = m
 	# Round 763's review, L4: the multiplied interval can wrap to 0 or below
 	# (a modulo by zero); no frame fires then. Mirrored in efp_sim.rs.
-	if interval <= 0 or t % interval != 0:
+	if interval <= 0 or posmod(t, interval) != 0:
 		return 0
 	var cap := tp.e_max
 	if threshold > 0 and float(threshold) < tp.e_per and cap > 0:
@@ -1183,26 +1181,26 @@ static func emit_spawns(tp: Tpl, owner_age: int, e: Emitter) -> int:
 ## 1.0, so `max_live` caps the live particles (READ, FUN_00c87a20).
 func _on_death(p: Particle) -> void:
 	_live_add(-1)
-	if p.emitter != null:
+	if p.emitter:
 		p.emitter.acc = maxf(p.emitter.acc - 1.0, 0.0)
 	_unlink(p)
 
 ## The emitter's particle list (READ, see the header): append at the tail.
 static func _link_in(p: Particle, e: Emitter) -> void:
-	if e == null:
+	if is_same(e, null):
 		return
 	p.link = e.tail
-	if e.tail != null:
+	if e.tail:
 		e.tail.next_link = p
 	e.tail = p
 
 ## ... and unlink on death (CEFElement::FUN_00c873a0).
 static func _unlink(p: Particle) -> void:
-	if p.next_link != null:
+	if p.next_link:
 		p.next_link.link = p.link
-	if p.link != null:
+	if p.link:
 		p.link.next_link = p.next_link
-	if p.emitter != null and p.emitter.tail == p:
+	if p.emitter and is_same(p.emitter.tail, p):
 		p.emitter.tail = p.link
 	p.link = null
 	p.next_link = null
@@ -1225,7 +1223,7 @@ func can_spawn() -> bool:
 func _spawn(tpl_index: int, owner: Particle, from: Emitter = null) -> void:
 	if not can_spawn():
 		dropped += 1
-		if from != null:
+		if from:
 			from.acc = maxf(from.acc - 1.0, 0.0) # OURS: a refused spawn is not live
 		return
 	var tp: Tpl = template.tpls[tpl_index]
@@ -1242,7 +1240,7 @@ func _spawn(tpl_index: int, owner: Particle, from: Emitter = null) -> void:
 	p.f_rot = _ancestor(p, rot_level(tp.lv_rot))
 	p.f_vel = _ancestor(p, tp.lv_vel)
 	p.f_move = _ancestor(p, tp.lv_move)
-	if p.f_move != null:
+	if p.f_move:
 		p.vel -= p.f_move.vel # READ: the velocity is relative to the followed ancestor
 	_link_in(p, from)
 	particles.append(p)
@@ -1267,7 +1265,7 @@ static func basis_of(m) -> Basis:
 	return Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10]))
 
 func _parent_of(p: Particle) -> Particle:
-	return p.parent if p.parent != null else _root
+	return p.parent if p.parent else _root
 
 ## The rotation a space selector names: 0 none, 1 own, 2 parent, 3 link
 ## (READ; a link variant is skipped before this when there is no link).
@@ -1278,7 +1276,7 @@ func _frame(p: Particle, sel: int) -> Basis:
 		2:
 			return _parent_of(p).rot
 		3:
-			return p.link.rot if p.link != null else Basis.IDENTITY
+			return p.link.rot if p.link else Basis.IDENTITY
 	return Basis.IDENTITY
 
 ## True when command `name` with this space byte names the link (+0x34):
@@ -1289,15 +1287,14 @@ static func names_link(name: String, space: int) -> bool:
 
 ## The same by command family (what _run dispatches on).
 static func kind_names_link(kind: int, space: int) -> bool:
-	match kind:
-		K_POS, K_CONEPOS, K_BANPOS:
-			return space % 3 == 2 or space / 3 == 3
-		K_SPHERE:
-			return space == 2
-		K_VEL, K_CONEVEL, K_FORCE, K_CONEFORCE, K_ROT, K_BANROT:
-			return space == 3
-		K_ATTRACT:
-			return space == 1
+	if kind == K_POS or kind == K_CONEPOS or kind == K_BANPOS:
+		return posmod(space, 3) == 2 or int(space / 3.0) == 3
+	elif kind == K_SPHERE:
+		return space == 2
+	elif kind == K_VEL or kind == K_CONEVEL or kind == K_FORCE or kind == K_CONEFORCE or kind == K_ROT or kind == K_BANROT:
+		return space == 3
+	elif kind == K_ATTRACT:
+		return space == 1
 	return false
 
 func _rand() -> float:
@@ -1324,8 +1321,8 @@ func _ball() -> Vector3:
 ## SetConePos's o=0 cases (0x1f/0x22/0x25/0x28) build the vector in the
 ## interpreter's stack vector (0x00c899a1), so `stack` records it there.
 func _set_pos(p: Particle, space: int, v: Vector3, stack: bool = false) -> void:
-	var o := space % 3
-	var r := space / 3
+	var o := posmod(space, 3)
+	var r := int(space / 3.0)
 	var d := _frame(p, r) * v
 	if o == 1:
 		p.pos = _parent_of(p).pos
@@ -1341,62 +1338,61 @@ func _run_list(p: Particle, tp: Tpl, list: Array) -> void:
 		_run(p, tp, entry[0], entry[1], entry[2])
 
 func _run(p: Particle, tp: Tpl, kind: int, s: int, v) -> void:
-	if p.link == null and kind_names_link(kind, s):
+	if is_same(p.link, null) and kind_names_link(kind, s):
 		return # READ: every link variant tests +0x34 first (round 621)
-	match kind:
-		K_POS, K_BANPOS:
-			_set_pos(p, s, v)
-		K_CONEPOS:
-			_set_pos(p, s, _cone(v), true)
-		K_SPHERE:
-			if s == 0:
-				# READ, 0x00c8a4c5: position = the ball point, then
-				# position += value * the stack vector (see the header).
-				p.pos = _ball()
-				_scratch = (v as Vector3) * _scratch
-				p.pos += _scratch
-			else:
-				var o: Vector3 = p.link.pos if s == 2 else _parent_of(p).pos
-				p.pos = o + _ball() * (v as Vector3)
-		K_VEL:
-			p.vel = _frame(p, s) * (v as Vector3)
-		K_CONEVEL:
-			p.vel = _frame(p, s) * _cone(v)
-		K_FORCE:
-			p.vel += _frame(p, s) * (v as Vector3)
-		K_CONEFORCE:
-			var c1 := _cone(v)
-			_scratch = c1
-			p.vel += _frame(p, s) * c1
-			if s == 0:
-				# READ: case 0x46 falls through into 0x47 (own rotation).
-				var c2 := p.rot * _cone(v)
-				_scratch = c2
-				p.vel += c2
-		K_ATTRACT:
-			var d := p.pos - (p.link.pos if s == 1 else _parent_of(p).pos)
-			if d.length_squared() > 0.0:
-				_scratch = d.normalized() * float(v)
-				p.vel += _scratch
-		K_ROT, K_BANROT:
-			_set_rot(p, s, v)
-		K_RVEL:
-			p.rvel = v
-			p.has_rvel = p.rvel != Basis.IDENTITY
-		K_SHAPE:
-			p.shape = v
-		K_SHAPEVEL:
-			p.shape_vel = v
-			p.has_shape_vel = p.shape_vel != Basis.IDENTITY
-		K_SCALE:
-			p.scale = v
-		K_DIFFUSE:
-			p.color = v
-		K_SLIDE:
-			p.uv = v
-		K_RANDSCALE:
-			if tp.scale_graph is Dictionary:
-				p.scale = sample_scale_graph(tp.scale_graph, _rand())
+	if kind == K_POS or kind == K_BANPOS:
+		_set_pos(p, s, v)
+	elif kind == K_CONEPOS:
+		_set_pos(p, s, _cone(v), true)
+	elif kind == K_SPHERE:
+		if s == 0:
+			# READ, 0x00c8a4c5: position = the ball point, then
+			# position += value * the stack vector (see the header).
+			p.pos = _ball()
+			_scratch = (v as Vector3) * _scratch
+			p.pos += _scratch
+		else:
+			var o: Vector3 = p.link.pos if s == 2 else _parent_of(p).pos
+			p.pos = o + _ball() * (v as Vector3)
+	elif kind == K_VEL:
+		p.vel = _frame(p, s) * (v as Vector3)
+	elif kind == K_CONEVEL:
+		p.vel = _frame(p, s) * _cone(v)
+	elif kind == K_FORCE:
+		p.vel += _frame(p, s) * (v as Vector3)
+	elif kind == K_CONEFORCE:
+		var c1 := _cone(v)
+		_scratch = c1
+		p.vel += _frame(p, s) * c1
+		if s == 0:
+			# READ: case 0x46 falls through into 0x47 (own rotation).
+			var c2 := p.rot * _cone(v)
+			_scratch = c2
+			p.vel += c2
+	elif kind == K_ATTRACT:
+		var d := p.pos - (p.link.pos if s == 1 else _parent_of(p).pos)
+		if d.length_squared() > 0.0:
+			_scratch = d.normalized() * float(v)
+			p.vel += _scratch
+	elif kind == K_ROT or kind == K_BANROT:
+		_set_rot(p, s, v)
+	elif kind == K_RVEL:
+		p.rvel = v
+		p.has_rvel = p.rvel != Basis.IDENTITY
+	elif kind == K_SHAPE:
+		p.shape = v
+	elif kind == K_SHAPEVEL:
+		p.shape_vel = v
+		p.has_shape_vel = p.shape_vel != Basis.IDENTITY
+	elif kind == K_SCALE:
+		p.scale = v
+	elif kind == K_DIFFUSE:
+		p.color = v
+	elif kind == K_SLIDE:
+		p.uv = v
+	elif kind == K_RANDSCALE:
+		if tp.scale_graph is Dictionary:
+			p.scale = sample_scale_graph(tp.scale_graph, _rand())
 
 ## M, then the frame's rotation (row vectors: M * F) as Godot bases: F * M.
 func _set_rot(p: Particle, s: int, m: Basis) -> void:

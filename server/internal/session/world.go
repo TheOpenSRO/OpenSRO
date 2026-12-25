@@ -1874,6 +1874,7 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	serviceAfterEnter(sess, owned)
 	// Round 838: its own title (retail's 0x3013 HwanLevel; OURS 0x30DF).
 	titleAfterEnter(sess, owned.ID)
+	beginnerAfterEnter(sess, owned.ID, owned.Level)
 	// Round 869: a running group re-entry limit's buff-bar icon (0x320C kind
 	// 0x0C at world entry, game_worlds.md 5). Round 870: with the arrival --
 	// MEASURED right after the client's 0x3012 at a login; sent before it, the

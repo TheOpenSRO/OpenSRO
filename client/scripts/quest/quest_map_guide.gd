@@ -105,6 +105,17 @@ func _index(parsed: WorldmapGuideReader.ParsedGuide, tiles: Dictionary) -> void:
 		if mp.service != 0 and not _maps.has(mp.name):
 			_maps[mp.name] = mp
 
+var _levels := {}
+
+## Monster code -> its level, for the guide's list (round 1097).
+func level_of(code: String) -> int:
+	if _levels.is_empty() and _archive != null:
+		for path in CharTables.table_paths(_archive):
+			var e := ObjectLoader.find_file(_archive, path)
+			if e != null:
+				NpcTableReader.parse_levels_of(_archive.read_file(e), _monsters, _levels)
+	return int(_levels.get(code, 0))
+
 ## The QUEST rows of a code name, in service.
 func quest_rows(code: String) -> Array:
 	return _quests.get(code, [])

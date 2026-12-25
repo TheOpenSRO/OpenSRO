@@ -133,19 +133,20 @@ const MENU_CAPTION := 200
 ## `0x798e20(1)`, 123 `0x79c750(1)`, 126 the system window (GetChild 0x62).
 ## 9, the item mall button, puts up the "Enter Item Mall" box (READ
 ## `0x60ce04`: push 0x1e, `0x6ec5d0`, the box F10 opens; round 837).
-## Items with no window in this client emit nothing: 102 academy matching (`0x79c420(1)`), 104 the collection
-## book (window 0xd2), 117 open a stall (`0x793b00(100, 0x3f1)`), 120 the
+## Items with no window in this client emit nothing: 102 academy matching (`0x79c420(1)`), 117 open a stall (`0x793b00(100, 0x3f1)`), 120 the
 ## stall network (hidden).
 ## Round 837: button 9's action, the item mall's entry box (not a panel).
 const MALL_ENTRY_ACTION := "itemmall_entry"
 ## Round 840: item 120, the stall network (0x60cee3 -> FUN_00799020(1)).
 const STALL_NETWORK_ACTION := "stallnetwork"
+## Round 1095: item 104, the collection book (window 0xd2; CollectionUi).
+const COLLECTION_ACTION := "collection"
 ## Round 841: the KeyMap action whose key item 120's caption names (slot 33).
 const STALL_NETWORK_KEY_ACTION := "stall_network"
 const MENU_ACTIONS := {
 	6: "character", 7: "inventory", 8: "skill", 9: MALL_ENTRY_ACTION,
 	83: "party", 93: "partymatch", 96: "guild", 99: "academy", 105: "action",
-	108: "community", 111: "quest", 114: "alchemy", 120: STALL_NETWORK_ACTION, 123: "autopotion", 126: "system",
+	108: "community", 111: "quest", 114: "alchemy", 104: COLLECTION_ACTION, 120: STALL_NETWORK_ACTION, 123: "autopotion", 126: "system",
 }
 
 ## The captions `0x60d5f0` gives the items: the text-table format with the

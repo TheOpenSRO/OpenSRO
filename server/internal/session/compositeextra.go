@@ -54,11 +54,10 @@ import (
 //     drops need the grant, a running unpaused Gold Time in the battle state
 //     and a count left, and each turn-in spends one of the 4 completions.
 //
-// OURS: both are kept in timedjob.Store. OpenSRO has no stalls and does not
-// run quest 224 (OPEN): the BFI1 grant is told to the client and answers
+// OURS: both are kept in timedjob.Store. OpenSRO has no stalls: the BFI1 grant is told to the client and answers
 // 0x7160 with the override (StallDecorationOverride / ClearStallDecoration
 // for the stall code to read and clear), and the UQL1 grant is kept and
-// counted (UseQuestGrant) for the quest when it exists.
+// counted (UseQuestGrant) for the quest (questold.go, round 1095).
 const (
 	OpBuffItemStart   uint16 = 0x315C // server -> client: a BFI1 grant
 	OpBuffItemRefresh uint16 = 0x315D

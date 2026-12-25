@@ -60,6 +60,10 @@ const ACOL_CODE := 2
 const ACOL_STRING_KEY := 3
 const ACOL_AREA := 4
 const ACOL_KIND := 5
+const ACOL_LINK := 9
+## Both lists: 분류 ("main" a heading, "sub" a row under it) and then the
+## places of a Chinese and a European character's list (round 1097).
+const MON_KIND := 4
 
 ## MONSTER and QUEST carry the same six geometry columns at different
 ## indices, which is the whole reason the reader tracks the section.
@@ -130,6 +134,17 @@ class GuidePoint:
 	## the monster codes' areas, 1 a quest icon at the row's own place
 	## (NIFWorldMap 0x6256e0, round 845).
 	var kind: int = 0
+
+	## AREA and MONSTER (round 1097; READ c:0x96fd80, 0x627ec0): a
+	## heading, and its place in either race's list.
+	var main := false
+	var order_ch := 0
+	var order_eu := 0
+	## AREA: its words' key, and what it shows: a map (kind 0, its id) or a
+	## place of worldmap_localinfo.txt (kind 1, its id).
+	var text_key: String
+	var link_kind := 0
+	var link := 0
 
 	## QUEST: the last column split at `,` (0x970110's loop over 0x4ee310):
 	## monster codes for kind 0, the icon's tooltip keys for kind 1.
@@ -206,8 +221,9 @@ static func parse(data: PackedByteArray) -> ParsedGuide:
 					guide.areas.append(_parse_area(cols))
 			SECTION_MONSTERS:
 				if cols.size() > MON_COLOUR:
-					guide.monsters.append(_parse_point(
-						cols, MON_CODE, MON_AREA, MON_GEOMETRY, MON_COLOUR, -1))
+					var m := _parse_point(cols, MON_CODE, MON_AREA, MON_GEOMETRY, MON_COLOUR, -1)
+					_parse_place(m, cols, MON_KIND)
+					guide.monsters.append(m)
 			SECTION_QUESTS:
 				if cols.size() > QST_MONSTER_CODE:
 					var q := _parse_point(cols, QST_CODE, QST_AREA, QST_GEOMETRY, -1, QST_MONSTER_CODE)
@@ -261,7 +277,17 @@ static func _parse_area(cols: PackedStringArray) -> GuidePoint:
 	p.monster_code = cols[ACOL_STRING_KEY].strip_edges()
 	p.area = cols[ACOL_AREA].strip_edges()
 	p.colour_text = cols[ACOL_KIND].strip_edges()
+	p.service = int(cols[0].strip_edges())
+	p.text_key = p.monster_code
+	_parse_place(p, cols, ACOL_KIND)
+	p.link_kind = _int_at(cols, ACOL_LINK)
+	p.link = _int_at(cols, ACOL_LINK + 1)
 	return p
+
+static func _parse_place(p: GuidePoint, cols: PackedStringArray, kind_col: int) -> void:
+	p.main = cols[kind_col].strip_edges() == "main"
+	p.order_ch = _int_at(cols, kind_col + 1)
+	p.order_eu = _int_at(cols, kind_col + 2)
 
 ## MONSTER and QUEST differ only in where their six geometry columns start
 ## and what trails them, so one function reads both.

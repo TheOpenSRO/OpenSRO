@@ -112,8 +112,7 @@ func (u *GuildNicknameUpdate) Encode() []byte {
 // EntityGuildUpdate is 0x30FF: one character's guild line, or none (an empty
 // GuildName). The three u32 after the grant name are the spawn block's: the
 // guild's crest revision (round 824), the union id and its crest revision
-// (round 842); then two bytes, written 0 (no fortress roles in OpenSRO,
-// OPEN).
+// (round 842); then the fortress role and the war flag.
 type EntityGuildUpdate struct {
 	UID           uint32
 	GuildID       uint32
@@ -122,6 +121,8 @@ type EntityGuildUpdate struct {
 	CrestRev      uint32
 	UnionID       uint32
 	UnionCrestRev uint32
+	// Role is the member's fortress position (round 1094).
+	Role uint8
 	// AtWar is the war flag (round 860): 0x30FF writes the fortress role
 	// (FUN_005cffe0) and then 1 when the guild has no war, 0 while it has
 	// one (READ, s:0x4ea4bb..0x4ea4f2) -- the spawn block's two bytes the
@@ -141,7 +142,7 @@ func (u *EntityGuildUpdate) Encode() []byte {
 	out = binary.LittleEndian.AppendUint32(out, u.CrestRev)
 	out = binary.LittleEndian.AppendUint32(out, u.UnionID)
 	out = binary.LittleEndian.AppendUint32(out, u.UnionCrestRev)
-	return append(out, 0, pcspawn.WarFlag(u.AtWar)) // the fortress role (FUN_005cffe0), the war flag
+	return append(out, u.Role, pcspawn.WarFlag(u.AtWar)) // the fortress role (FUN_005cffe0), the war flag
 }
 
 func appendWireString(out []byte, s string) []byte {
@@ -159,6 +160,8 @@ type guildPlate struct {
 	CrestRev uint32
 	// UnionID and UnionCrestRev are its guild's union's (round 842; 0 none).
 	UnionID, UnionCrestRev uint32
+	// Role is its fortress position (round 1094).
+	Role uint8
 }
 
 // guildPlates caches each character's line (characterID -> guildPlate), so
@@ -233,7 +236,7 @@ func plateOf(g *guild.Guild, characterID int64) guildPlate {
 	p := guildPlate{ID: uint32(g.ID), Name: g.Name, CrestRev: g.CrestRev}
 	for _, m := range g.Members {
 		if m.CharacterID == characterID {
-			p.Nickname = m.Nickname
+			p.Nickname, p.Role = m.Nickname, m.SiegeAuthority
 		}
 	}
 	return p
@@ -268,7 +271,7 @@ func refreshGuildPlateHere(hub *world.Hub, characterID int64, g *guild.Guild) {
 		return
 	}
 	msg := &EntityGuildUpdate{UID: uint32(characterID), GuildID: p.ID, GuildName: p.Name, Nickname: p.Nickname, CrestRev: p.CrestRev,
-		UnionID: p.UnionID, UnionCrestRev: p.UnionCrestRev, AtWar: guildAtWar(int64(p.ID))}
+		UnionID: p.UnionID, UnionCrestRev: p.UnionCrestRev, Role: p.Role, AtWar: guildAtWar(int64(p.ID))}
 	sendAboutOwner(equipObservers(hub, characterID), characterID, OpEntityGuildUpdate, msg.Encode())
 }
 
@@ -348,6 +351,6 @@ func ownGuildLine(ctx context.Context, characterID int64) *proto.Packet {
 		return nil
 	}
 	msg := &EntityGuildUpdate{UID: uint32(characterID), GuildID: p.ID, GuildName: p.Name, Nickname: p.Nickname, CrestRev: p.CrestRev,
-		UnionID: p.UnionID, UnionCrestRev: p.UnionCrestRev, AtWar: guildAtWar(int64(p.ID))}
+		UnionID: p.UnionID, UnionCrestRev: p.UnionCrestRev, Role: p.Role, AtWar: guildAtWar(int64(p.ID))}
 	return &proto.Packet{Opcode: OpEntityGuildUpdate, Data: msg.Encode()}
 }

@@ -457,7 +457,10 @@ func _run() -> void:
 			await process_frame
 	_check(actions == ["stallnetwork"], "a real click on item 120 opens the stall network (got %s; hit %s)" % [actions,
 		get_root().gui_get_hovered_control().get_path() if get_root().gui_get_hovered_control() != null else "nothing"])
-	for id in [102, 104, 117]:
+	actions.clear()
+	(_at(broot, [59, 104]) as BaseButton).pressed.emit()
+	_check(actions == ["collection"], "item 104 opens the collection book (got %s)" % [actions])
+	for id in [102, 117]:
 		actions.clear()
 		var item := _at(broot, [59, id]) as BaseButton
 		if item != null:

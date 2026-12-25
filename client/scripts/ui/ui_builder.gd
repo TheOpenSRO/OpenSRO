@@ -838,10 +838,10 @@ func _build_gauge(def: UiLayoutParser.ControlDef) -> TextureProgressBar:
 	# GDR_PMI_GAUGE_HP and _MP among them, which the client colours itself.
 	# Without a texture a TextureProgressBar draws nothing, so fall back to
 	# a flat fill the caller can tint, rather than leaving the bar invisible.
+	# Nothing behind it: a gauge draws its fill alone, and what the panel has
+	# under it shows in the empty part (the low HP warning is drawn there).
 	if gauge.texture_progress == null:
 		gauge.texture_progress = flat_texture()
-		gauge.texture_under = flat_texture()
-		gauge.tint_under = Color(0.10, 0.10, 0.12, 0.85)
 
 	return gauge
 

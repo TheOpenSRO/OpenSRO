@@ -131,6 +131,10 @@ func _initialize() -> void:
 	ui.handle_service("fortress_tax")
 	ui.net.handle_reply("00010300000005003930000000000000".hex_decode())
 	_check(ui.tax_window != w, "a new window")
+	ui._ask("really?", func() -> void: pass)
+	_check(ui.escape_close() and ui.tax_window.visible, "Escape takes the question first")
+	_check(ui.escape_close() and not ui.tax_window.visible and not ui.escape_close(), "then the window, then nothing")
+	ui.tax_window.show()
 	w = ui.tax_window
 	w.set_chosen(-20)
 	sent.clear()

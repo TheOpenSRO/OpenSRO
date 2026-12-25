@@ -169,6 +169,8 @@ func setup() -> void:
 	_set_gauge_fill(_hp_gauge, GAUGE_FILL_HP)
 	_set_gauge_fill(_mp_gauge, GAUGE_FILL_MP)
 
+	_low_fx = [root.find_child("GDR_PMI_EFFECT_HP", true, false) as TextureRect,
+		root.find_child("GDR_PMI_EFFECT_MP", true, false) as TextureRect]
 	_setup_hwan(root)
 	_setup_cinfo(root)
 	_setup_race_and_statup(root)
@@ -692,7 +694,27 @@ func _fade(item: CanvasItem, from: float, to: float, seconds: float, hide_after:
 			item.visible = false
 			item.modulate.a = 1.0)
 
+## The warnings under 30 % HP and MP (round 1094; READ 0x7b7c60): the flashing
+## picture, and the alarm once as it begins, for whichever of the two the
+## Game tab has on. None at 0.
+const ALARM := "prim\\snd\\ui\\alarm_sound.wav"
+var _low := [false, false]
+var _low_fx: Array = [null, null]
+
+func _step_low() -> void:
+	for i in 2:
+		var g := _hp_gauge if i == 0 else _mp_gauge
+		var low: bool = g != null and g.value > g.min_value and g.ratio < HudQuickParty.CAUTION_RATIO
+		var on: bool = low and GameOptions.on("caution_hp" if i == 0 else "caution_mp")
+		if low and not _low[i] and on and GameOptions.on("caution_sound"):
+			UiSounds.play_path(ALARM, "alarm_sound", "HP low" if i == 0 else "MP low")
+		_low[i] = low
+		var fx := _low_fx[i] as TextureRect
+		if fx != null and (on or fx.visible):
+			HudQuickParty._caution_show(fx, on, (Time.get_ticks_msec() / HudQuickParty.CAUTION_FRAME_MS) % HudQuickParty.CAUTION_FRAMES)
+
 func _process(delta: float) -> void:
+	_step_low()
 	if _burn_running:
 		_burn_clock += delta
 		while _burn_clock >= HWAN_BURN_FRAME_SEC:

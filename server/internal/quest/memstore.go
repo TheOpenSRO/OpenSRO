@@ -10,7 +10,8 @@ import (
 // is persisted.
 type MemStore struct {
 	mu       sync.RWMutex
-	states   map[int64]map[int64]State     // characterID -> questID -> state
+	states   map[int64]map[int64]State // characterID -> questID -> state
+	books    map[int64]Book
 	defaults map[int64]map[string]memGrant // characterID -> quest code -> default grant (round 692, defaults.go)
 }
 

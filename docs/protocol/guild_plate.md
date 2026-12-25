@@ -39,7 +39,8 @@ CICUser slot 15, event 4 (`GlobalDataManager::FUN_009dea30`, asm 0x9df082..0x9df
   - With a grant name: `"[" + guild + " * " + grant` + (`"(" + fortress role + ")"` when that is set and
     the check `FUN_00939a60` / `FUN_0093a610` on 0xeedf08 passes, OPEN) + `"]"`.
   - With no grant name: `"[" + guild` + the same optional role + `"]"`.
-  - OpenSRO draws no role: it has no fortress roles.
+  - Round 1094: the role is sent (the spawn record's guild block, `0x30FF`) and drawn, while the war
+    runs on that ground or for a guild that holds a fortress.
 - **Plate.** It is its own plate item (`FUN_008b4f30`), set through the name setter `FUN_008b3bd0`. That
   is font 0 with the box 0x40000000, the same plate the name uses (round 811).
   - The setter (asm 0x8b3bd0) sets both for any non-empty text, so retail boxes the line. MEASURED (round 817):
@@ -158,7 +159,7 @@ CICUser slot 15, event 4 (`GlobalDataManager::FUN_009dea30`, asm 0x9df082..0x9df
 
 ## OPEN
 
-- Red lines (wars: no OpenSRO wars), the union's own request flow and window, fortress roles and their `(role)` suffix.
+- Red lines (wars: no OpenSRO wars), the union's own request flow and window.
 - Whether the original keeps a former guild's lines orange after the player leaves it (the own entry
   pointer is not seen cleared on 0x38F5 type 3; OpenSRO recolours them when the own line drops).
 - The display option, and how the original drops a line.

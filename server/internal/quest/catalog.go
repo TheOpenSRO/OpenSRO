@@ -112,6 +112,9 @@ type Mission struct {
 	Kill *PlayerKill
 	// Theme is a MissionTalisman's collection book (its THEME_* code).
 	Theme string
+	// Slots is how many talismans that theme has (PlaceTalismans); 0: no such
+	// theme here, and the quest is not offered.
+	Slots int
 	// Quest is a MissionDifferentQuest's quest code.
 	Quest string
 }
@@ -177,6 +180,9 @@ type Reward struct {
 type RewardItem struct {
 	Code  string
 	Count int
+	// Need is how many of Code are asked for, the count being SP then (the
+	// rows of QSP_ALL_POTION_3: column 6 is over 0).
+	Need int
 	// Choice is true when the player picks one of the quest's choice items.
 	Choice bool
 }
@@ -279,9 +285,10 @@ func (q *Quest) Playable() bool {
 				return false
 			}
 		case MissionTalisman:
-			// A full collection book; OpenSRO keeps none, so it could not
-			// be finished.
-			return false
+			// Round 1095: a full theme of the collection book.
+			if m.Slots < 1 {
+				return false
+			}
 		case MissionDifferentQuest:
 			if m.Quest == "" {
 				return false
@@ -321,6 +328,16 @@ func (q *Quest) MenuText(npc, key string) string {
 	return ""
 }
 
+// MenuTexts returns every text id q has at npc for key, in order.
+func (q *Quest) MenuTexts(npc, key string) (out []string) {
+	for _, m := range q.Menus[npc] {
+		if m.Key == key {
+			out = append(out, m.Text)
+		}
+	}
+	return out
+}
+
 // Catalog is the loaded catalogue.
 type Catalog struct {
 	ByID   map[int64]*Quest
@@ -330,11 +347,17 @@ type Catalog struct {
 	ByNPC map[string][]int64
 	// ByUse lists the quests whose Rule uses an item, by its code.
 	ByUse map[string][]*Quest
+	// Talismans is the collection book by item code, Themes one of each
+	// theme's, and ByTheme the quests that ask for a theme (round 1095).
+	Talismans map[string]Talisman
+	Themes    map[string]Talisman
+	ByTheme   map[string][]*Quest
 }
 
 // NewCatalog indexes quests.
 func NewCatalog(quests []*Quest) *Catalog {
-	c := &Catalog{ByID: map[int64]*Quest{}, ByCode: map[string]*Quest{}, ByNPC: map[string][]int64{}, ByUse: map[string][]*Quest{}}
+	c := &Catalog{ByID: map[int64]*Quest{}, ByCode: map[string]*Quest{}, ByNPC: map[string][]int64{}, ByUse: map[string][]*Quest{},
+		Talismans: map[string]Talisman{}, Themes: map[string]Talisman{}, ByTheme: map[string][]*Quest{}}
 	for _, q := range quests {
 		c.ByID[q.ID] = q
 		c.ByCode[q.Code] = q
@@ -355,6 +378,9 @@ func NewCatalog(quests []*Quest) *Catalog {
 			c.ByNPC[q.Rule.SupplyNPC] = append(c.ByNPC[q.Rule.SupplyNPC], q.ID)
 		}
 		for _, m := range q.Missions {
+			if m.Type == MissionTalisman {
+				c.ByTheme[m.Theme] = append(c.ByTheme[m.Theme], q)
+			}
 			if m.NPC != "" && !seen[m.NPC] {
 				seen[m.NPC] = true
 				c.ByNPC[m.NPC] = append(c.ByNPC[m.NPC], q.ID)

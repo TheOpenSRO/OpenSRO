@@ -320,6 +320,7 @@ func sendTitle(sess *gateway.Session, characterID int64, level uint8, custom str
 // titleAtEntry caches characterID's title at the top of the world entry
 // (enterOwned), before the character is placed.
 func titleAtEntry(ctx context.Context, chars character.Store, characterID int64) {
+	beginnerAtEntry(ctx, chars, characterID)
 	st, ok := chars.(character.TitleStore)
 	if !ok {
 		return

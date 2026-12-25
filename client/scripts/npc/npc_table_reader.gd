@@ -80,6 +80,7 @@ const COL_BC_RADIUS := 50
 ## most monsters (MOB_CH_MANGNYANG), 10000 for others (MOB_CH_TIGERWOMAN),
 ## 1000000000 for the player bodies.
 const COL_DECAY_TIME := 13
+const COL_LEVEL := 57
 
 class Spawn:
 	var npc_id: int
@@ -513,6 +514,14 @@ static func parse_decay_by_code(data: PackedByteArray, into: Dictionary = {}, pr
 			continue
 		into[code] = int(decay)
 	ParseProfile.add("text.decay_by_code", _pp)
+	return into
+
+## The levels of the codes in `want` (round 1097), merged into `into`.
+static func parse_levels_of(data: PackedByteArray, want: Dictionary, into: Dictionary = {}) -> Dictionary:
+	for line in _lines(data):
+		var code := line.get_slice("\t", COL_CODE_NAME)
+		if want.has(code):
+			into[code] = int(line.get_slice("\t", COL_LEVEL))
 	return into
 
 ## Parses one characterdata part into {code name -> BCRadius} (world units,

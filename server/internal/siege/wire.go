@@ -28,6 +28,9 @@ const (
 	InfoEndIn1    byte = 9
 	// InfoTaken is a capture during the war, with the list's row of the holder.
 	InfoTaken byte = 8
+	// InfoDefenders is {u32 fortress, u8 n, n x u32 guild}: the guilds that
+	// defend from a capture on (READ s:0x61ecf8).
+	InfoDefenders byte = 0x10
 	// InfoUnsealed is {u32 fortress}: every guard tower is down.
 	InfoUnsealed byte = 0x0a
 	// InfoRewarded tells the holder's people on the ground that the war paid.
@@ -168,6 +171,15 @@ func appendRow(b []byte, r Row) []byte {
 // EncodeTaken is OpInfo kind InfoTaken (READ s:0x61ea30; OURS: its fields in
 // the list's order).
 func EncodeTaken(r Row) []byte { return appendRow([]byte{InfoTaken}, r) }
+
+// EncodeDefenders is OpInfo kind InfoDefenders.
+func EncodeDefenders(fortress int64, guilds []int64) []byte {
+	b := append(appendID([]byte{InfoDefenders}, fortress), byte(len(guilds)))
+	for _, g := range guilds {
+		b = appendID(b, g)
+	}
+	return b
+}
 
 // EncodeUnsealed is OpInfo kind InfoUnsealed.
 func EncodeUnsealed(fortress int64) []byte { return appendID([]byte{InfoUnsealed}, fortress) }

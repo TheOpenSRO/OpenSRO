@@ -779,6 +779,109 @@ func _apply_ping_fps_counter(on: bool) -> void:
 
 ## Round 832: the Option window's Extra tab on Apply / Confirm. The action
 ## short cut is read where the right click asks for it.
+## Round 1094: the Option window's Game tab (GameOptions) put in force -- at
+## the start and on its Apply / Confirm. What is asked where it happens
+## (whispers, exchange requests) reads GameOptions there.
+func _apply_game_options() -> void:
+	NetClient.party.accept_invitations = GameOptions.on("party_invitations")
+	if _hud_quick_party != null:
+		_hud_quick_party.set_options(GameOptions.on("party_buffs"), GameOptions.on("caution_hp"), GameOptions.on("caution_mp"))
+	if not GameOptions.on("camera_hold"):
+		_camera_hold(false)
+	if _state_bars == null and ui_control != null and _ui_builder != null:
+		_state_bars = StateBars.new(_ui_builder)
+		_state_bars.heads = _state_bar_heads
+		ui_control.add_child(_state_bars)
+		ui_control.move_child(_state_bars, 0)
+	if _state_bars != null:
+		_state_bars.set_on(GameOptions.on("bar_own") or GameOptions.on("bar_party")
+			or GameOptions.on("bar_pets") or GameOptions.on("bar_monster"))
+	for uid in _cos_bodies:
+		_cos_apply_hidden(uid)
+	var hides := _plate_hidden if GameOptions.hides_names() else Callable()
+	_plate_sweep.hides = hides
+	_plate_sweep.retest_all()
+	if _plate_batch != null:
+		_plate_batch.set_hides(hides)
+	_refresh_fortress_roles()
+	if GameOptions.beginner_asked and NetClient.own_beginner() != GameOptions.beginner_wanted:
+		NetClient.send_beginner(GameOptions.beginner_wanted)
+	GameOptions.beginner_asked = false
+
+var _state_bars: StateBars = null
+
+## 0x9cf050: whose head has a bar now, as StateBars.heads asks.
+func _state_bar_heads() -> Array:
+	var out := []
+	if GameOptions.on("bar_own") and player != null and _hud_player_info != null:
+		var v := _hud_player_info.bar_values()
+		_state_bar_add(out, player, "Name", v[0] / v[1] if v[1] > 0.0 else 0.0, v[2] / v[3] if v[3] > 0.0 else 0.0)
+	if GameOptions.on("bar_party"):
+		for m: PartyNet.Member in NetClient.party.members:
+			if m.member_name != NetClient.current_character_name:
+				_state_bar_add(out, _party_body_for_board(m.jid), "Name", m.hp_ratio(), m.mp_ratio())
+	if GameOptions.on("bar_pets") and _cos_table != null:
+		for uid in NetClient.cos_own:
+			var d: CosNet.Data = NetClient.cos_own[uid]
+			var row := _cos_table.row(d.ref_id)
+			# The pick-up pet has none, nor a mount being ridden.
+			if row == null or row.max_hp <= 0 or d.kind == CosNet.KIND_ABILITY or _riders.values().has(uid):
+				continue
+			_state_bar_add(out, _cos_bodies.get(uid), "Label", float(d.hp) / float(row.max_hp), -1.0)
+	if GameOptions.on("bar_monster") and _bold_plate_key.begins_with("monster:"):
+		var id := int(_bold_plate_key.get_slice(":", 1))
+		var snap = _monster_snapshots.get(id)
+		if snap != null and snap.max_hp > 0:
+			_state_bar_add(out, _monster_bodies.get(id), "Label", float(snap.hp) / float(snap.max_hp), -1.0)
+	return out
+
+func _state_bar_add(out: Array, body, plate: String, hp: float, mp: float) -> void:
+	if body == null or not is_instance_valid(body) or not (body as Node3D).is_visible_in_tree():
+		return
+	var label := (body as Node3D).get_node_or_null(plate) as Label3D
+	if label != null:
+		var lined := label.has_node("GuildLine") or (body as Node).has_node("GuildLine")
+		out.append([label, clampf(hp, 0.0, 1.0), clampf(mp, 0.0, 1.0) if mp >= 0.0 else -1.0, lined])
+
+## 0x9c56c0: another player's pick-up pet is not drawn with the row on.
+func _cos_apply_hidden(uid: int) -> void:
+	var body = _cos_bodies.get(uid)
+	if body == null or not is_instance_valid(body):
+		return
+	var rec: CosSpawnNet.Record = _cos_recs.get(uid)
+	var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
+	(body as Node3D).visible = not (GameOptions.on("hide_silk_pets") and row != null
+		and row.type4 == CosNet.KIND_ABILITY and not NetClient.cos_own.has(uid))
+
+## 0x9cef40, asked only while some row hides names: whether `label` over
+## `owner` is one of those names.
+func _plate_hidden(label: Node3D, owner: Node) -> bool:
+	var kind := int(label.get_meta(GameOptions.PLATE_META, GameOptions.Plate.NONE))
+	if kind == GameOptions.Plate.NONE:
+		return false
+	var mates := false
+	if kind == GameOptions.Plate.OTHER:
+		var own := String(NetClient.own_guild_line.get("guild_name", ""))
+		var id := int(owner.get_meta("character_id", 0)) & 0xffffffff
+		mates = own != "" and own == String((NetClient.user_guilds.get(id, {}) as Dictionary).get("guild_name", ""))
+	return not GameOptions.name_shown(kind, label == _bold_plate, mates)
+
+## The second way to turn the camera (READ 0x77c260, option +0x1c): the
+## cursor is held while the button is, and stands where it was afterwards.
+var _held_cursor := Vector2.INF
+
+func _camera_hold(on: bool) -> void:
+	if on == (_held_cursor != Vector2.INF):
+		return
+	if on:
+		_held_cursor = get_viewport().get_mouse_position()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		var at := _held_cursor
+		_held_cursor = Vector2.INF
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().warp_mouse(at)
+
 func _on_extra_options_applied(values: Dictionary) -> void:
 	_apply_ping_fps_counter(bool(values.get("ping_fps", false)))
 	# Round 910 (OURS): the bot bridge starts or stops with its row, at once.
@@ -1216,6 +1319,7 @@ const TERRAIN_JOBS_IN_FLIGHT := 2
 ## dropped, so _maybe_stream_regions does not queue it a second time while
 ## it prepares.
 var _cell_jobs: Array = []
+static var _cells_warm := false # a cell task has run to its end
 ## True while _drain_initial_load pumps the cell jobs itself (a world entry,
 ## a zone change), so the physics step's _process_stream_queue leaves them
 ## alone: one owner of the dispatch and of the commit budget at a time. Until
@@ -2376,6 +2480,10 @@ func _ready() -> void:
 	NetClient.guild_info_result.connect(_on_guild_result)
 	# Round 814: a character's guild line changed (0x30FF / 0x3256).
 	NetClient.guild_line_changed.connect(_on_guild_line_changed)
+	NetClient.fortress.defenders_changed.connect(_refresh_fortress_roles)
+	NetClient.beginner_changed.connect(_on_beginner_changed)
+	GameOptions.beginner_state = func() -> Array: return [NetClient.own_beginner(), _player_level < GuildPlateNet.BEGINNER_MAX_LEVEL]
+	_start_message_tips()
 	# Round 842: the union changed -- every line recoloured (FUN_009a4450).
 	NetClient.guild_data.union.changed.connect(_recolour_guild_lines)
 	# Round 844 (lane V): the wars changed -- lines and names recoloured
@@ -2544,6 +2652,8 @@ func _try_initialize_pk2_ui() -> void:
 	_hud_worldmap = HudWorldmap.new(_ui_builder)
 	_hud_worldmap.name = "HudWorldmap"
 	_hud_worldmap.fortress_tip = _fortress_map_tip
+	_hud_worldmap.guide_reader = func() -> Array:
+		return [_player_level, _hud_panels != null and _hud_panels.own_race_europe()]
 	_hud_worldmap.fortress_holder = func(link: int) -> String:
 		return _fortress_ui.map_holder(link) if _fortress_ui != null else ""
 	ui_control.add_child(_hud_worldmap)
@@ -2822,6 +2932,7 @@ func _try_initialize_pk2_ui() -> void:
 	# Every floating game window, created on demand.
 	_hud_panels = HudPanels.new(_ui_builder)
 	_hud_panels.name = "HudPanels"
+	_hud_panels.fortress_ui = _fortress_ui
 	# Round 865 stage 3: these refusals print the original's own line
 	# (_on_shop_buy_result); the store's status line stays quiet for them.
 	_hud_panels.mapped_buy_reasons = GUILD_GOODS_REASONS
@@ -2863,6 +2974,7 @@ func _try_initialize_pk2_ui() -> void:
 	_hud_panels.video_options_applied.connect(_on_video_options_applied)
 	# Round 832: the Extra tab (OURS add-ons and the action short cut).
 	_hud_panels.extra_options_applied.connect(_on_extra_options_applied)
+	_hud_panels.game_options_applied.connect(_apply_game_options)
 	# Round 833: the Key Map tab's mouse mode.
 	_hud_panels.mouse_mode_changed.connect(set_mouse_mode)
 	# Restart is one scene change: NetClient.disconnect_from_server() emits
@@ -3026,6 +3138,7 @@ func _try_initialize_pk2_ui() -> void:
 		_hud_worldmap.training_requested.connect(_hud_panels.set_map_training)
 		_hud_worldmap.dungeon_requested.connect(_dungeon_map_action)
 		NetClient.bot_builtin.map_notice.connect(_log_system)
+	_wire_collection()
 	# Round 899: and the Free PvP Status window (FreePvpUi.escape_close).
 	_hud_panels.free_pvp_ui = _free_pvp_ui
 
@@ -3541,6 +3654,10 @@ func _on_underbar_menu_action(action_name: String) -> void:
 	# Round 840: item 120, the stall network (FUN_00799020(1); OURS shown).
 	if action_name == HudUnderbar.STALL_NETWORK_ACTION:
 		print("STALLNET: open -> %s" % _hud_panels.open_stall_network(_stall_network_in_town(), false))
+		return
+	if action_name == HudUnderbar.COLLECTION_ACTION:
+		_wire_collection()
+		_collection_ui.toggle()
 		return
 	# HudPanels.menu_action: a toggle, except the alchemy item, which only
 	# opens (0x798e20(1)).
@@ -7380,6 +7497,7 @@ func _pump_cell_jobs(commit_budget: int, wait: bool) -> int:
 		# WorkerThreadPool reference: a task id "already awaited and disposed
 		# of" no longer exists); for a finished one it returns at once.
 		PoolWait.task(flight["task"])
+		_cells_warm = true
 		_finish_cell_job(flight)
 		_dispatch_cell_jobs()
 		finished += 1
@@ -7387,10 +7505,13 @@ func _pump_cell_jobs(commit_budget: int, wait: bool) -> int:
 
 ## Tops the preparing cells up to TERRAIN_JOBS_IN_FLIGHT from the queue,
 ## nearest-first, skipping a cell already loaded or one whose window the
-## player has left since it was queued.
+## player has left since it was queued. The session's first cell prepares
+## alone (round 1096): two tasks that run a line for the first time at once
+## can crash the engine (efp/first_run_lint_test.gd).
 func _dispatch_cell_jobs() -> void:
 	var margin := _region_load_radius() + 1
-	while _cell_jobs.size() < TERRAIN_JOBS_IN_FLIGHT and not _load_queue.is_empty():
+	var most := TERRAIN_JOBS_IN_FLIGHT if _cells_warm else 1
+	while _cell_jobs.size() < most and not _load_queue.is_empty():
 		var cell: Dictionary = _load_queue.pop_front()
 		if _grid.loaded_cells.has(cell["key"]) or _outside_stream_window(cell, margin):
 			_grid.queued_cells.erase(cell["key"])
@@ -10307,6 +10428,7 @@ func _refresh_player_name_plate() -> void:
 		var base: Vector3 = _player_skeleton.get_meta(BerserkLook.SCALE_META)
 		top *= absf(base.y / _player_skeleton.scale.y)
 	var plate := _name_plate(job_plate_text(who, js), top)
+	plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.OWN)
 	_init_character_plate(player, plate)
 	# Round 811: the original's plate (_retail_plate_look), white (c:0x9cfd50).
 	# Round 838 (OURS): a Name Color scroll's colour instead.
@@ -10431,6 +10553,7 @@ const JOB_MARK_TEXTURES := {
 	2: "interface\\ifcommon\\com_job_thief.ddj",
 	3: "interface\\ifcommon\\com_job_hunter.ddj",
 }
+const BEGINNER_MARK_TEXTURE := "icon\\etc\\icon_rudiment.ddj"
 const JOB_MARK_PX := 16.0
 ## The gap between the quad and the name box (READ: the quad's left 20.0 left
 ## of the box, 16.0 wide -- 4 px clear; round 800 had read the 20 as a rise).
@@ -10452,9 +10575,15 @@ func _job_mark(label: Label3D, holder: Node3D, job_state: int, swept: bool) -> S
 		# Out of the tree at once, so a mark re-made this frame is "JobMark".
 		holder.remove_child(old)
 		old.queue_free()
-	if _ui_builder == null or not JOB_MARK_TEXTURES.has(job_state):
+	# Round 1094: out of a suit the beginner's mark stands there (READ
+	# c:0x9ded3b, the table's fifth texture).
+	var path := String(JOB_MARK_TEXTURES.get(job_state, ""))
+	var uid := (_own_id() if holder == label else int(holder.get_meta("character_id", -1))) & 0xffffffff
+	if job_state == UserSpawnNet.JOB_STATE_NONE and bool(NetClient.beginners.get(uid, false)):
+		path = BEGINNER_MARK_TEXTURE
+	if _ui_builder == null or path == "":
 		return null
-	var tex: Texture2D = _ui_builder.load_texture(String(JOB_MARK_TEXTURES[job_state]))
+	var tex: Texture2D = _ui_builder.load_texture(path)
 	if tex == null:
 		return null
 	var mark := Sprite3D.new()
@@ -10598,7 +10727,8 @@ func _apply_guild_line(label: Label3D, holder: Node3D, line: Dictionary, job_sta
 			_plate_sweep.drop(old as Node3D)
 		holder.remove_child(old)
 		old.queue_free()
-	var text := GuildPlateNet.plate_text(String(line.get("guild_name", "")), String(line.get("nickname", "")))
+	_fortress_mark(label, holder, line, own, swept)
+	var text := GuildPlateNet.plate_text(String(line.get("guild_name", "")), String(line.get("nickname", "")), _fortress_role_text(line))
 	if text == "" or job_state != UserSpawnNet.JOB_STATE_NONE:
 		return
 	var g := _name_plate(text, 0.0, false)
@@ -10641,6 +10771,108 @@ func _apply_guild_line(label: Label3D, holder: Node3D, line: Dictionary, job_sta
 		us.layers = OverlayView.BIT
 		g.add_child(us)
 	_layout_guild_line(label, holder)
+
+## Round 1094: a member's fortress position as its guild line names it, ""
+## for none: only while the war runs here or for a guild that holds a fortress
+## (READ c:0x9df16d, 0x939a60 or 0x93a610).
+func _fortress_role_text(line: Dictionary) -> String:
+	var key := String(GuildWindow.SIEGE_ROLE_KEYS.get(int(line.get("role", 0)), ""))
+	if key == "":
+		return ""
+	var shown := _in_fortress_war()
+	for id in NetClient.fortress.rows:
+		shown = shown or String((NetClient.fortress.rows[id] as Dictionary).get("guild", "")) == String(line.get("guild_name", ""))
+	return _resolve_any_text(key, "") if shown else ""
+
+## The commander's and the deputy's mark over the name (READ c:0x9dee1f..
+## 0x9df082): 32 x 32 on the plate's middle, its top 44 above the name line's,
+## 64 with the guild line shown, 16 more over a head with a state bar.
+const FORTRESS_MARK_PX := 32.0
+
+func _fortress_mark(label: Label3D, holder: Node3D, line: Dictionary, own: bool, swept: bool) -> void:
+	var old := holder.get_node_or_null("FortressMark")
+	if old != null:
+		if swept:
+			_plate_sweep.drop(old as Node3D)
+		holder.remove_child(old)
+		old.queue_free()
+	var role := int(line.get("role", 0))
+	if role not in [1, 2] or _ui_builder == null or not GameOptions.on("fortress_mark") or not _in_fortress_war():
+		return
+	var uid := _own_id() if own else int(holder.get_meta("character_id", -1))
+	var g := String(line.get("guild_name", ""))
+	var side := FortressNet.mark_side(int(NetClient.own_guild_line.get("guild_id", 0)), int(line.get("guild_id", 0)),
+		NetClient.guild_data.union.is_allied(g), NetClient.fortress.defenders)
+	if side == FortressNet.Mark.NONE:
+		return
+	var tex: Texture2D = _ui_builder.load_texture(String(GuildPlateNet.FORTRESS_MARKS[side][role]))
+	if tex == null:
+		return
+	var raise := 64.0 if GameOptions.on("name_guild") else 44.0
+	if GameOptions.on("bar_own" if own else "bar_party") and (own or _in_own_party(uid)):
+		raise += 16.0
+	var fk := _plate_fk(label)
+	var mark := Sprite3D.new()
+	mark.name = "FortressMark"
+	mark.texture = tex
+	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	mark.fixed_size = true
+	mark.no_depth_test = true
+	mark.render_priority = label.render_priority
+	mark.layers = OverlayView.BIT
+	mark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mark.pixel_size = label.pixel_size * fk * FORTRESS_MARK_PX / float(tex.get_height())
+	var top := NamePlates.box_rect(label).position.y + (JOB_MARK_PX * 0.5 + raise) * fk
+	mark.offset = Vector2(0.0, top - FORTRESS_MARK_PX * 0.5 * fk) * (label.pixel_size / mark.pixel_size)
+	mark.position = label.position if holder != label else Vector3.ZERO
+	holder.add_child(mark)
+	if swept:
+		_plate_sweep.add(mark)
+
+## The lines and marks of everyone with a position, after the war, its ground
+## or the options changed.
+func _refresh_fortress_roles() -> void:
+	if int(NetClient.own_guild_line.get("role", 0)) != 0:
+		_refresh_player_name_plate()
+	for id in _other_bodies:
+		var line: Dictionary = NetClient.user_guilds.get(int(id) & 0xffffffff, {})
+		if int(line.get("role", 0)) != 0:
+			_on_guild_line_changed(int(id) & 0xffffffff)
+
+func _on_beginner_changed(uid: int) -> void:
+	if uid == (_own_id() & 0xffffffff):
+		_refresh_player_name_plate()
+		return
+	for id in _other_bodies:
+		var node = _other_bodies[id]
+		if (int(id) & 0xffffffff) != uid or node == null or not is_instance_valid(node):
+			continue
+		var plate := (node as Node).get_node_or_null("Name") as Label3D
+		if plate != null:
+			var job: Dictionary = NetClient.user_jobs.get(uid, {})
+			_job_plate_decor(plate, node, int(job.get("state", UserSpawnNet.JOB_STATE_NONE)), int(job.get("level", 0)),
+				_other_is_europe(node), true)
+
+## Round 1094: the guide messages, one a minute (MessageTips).
+var _message_tips: MessageTips = null
+
+func _start_message_tips() -> void:
+	var t := Timer.new()
+	t.name = "MessageTips"
+	t.wait_time = MessageTips.EVERY_SECONDS
+	t.autostart = true
+	t.timeout.connect(_message_tip)
+	add_child(t)
+
+func _message_tip() -> void:
+	if not GameOptions.on("guide_messages") or _hud_panels == null or _media_pk2 == null:
+		return
+	if _message_tips == null:
+		_message_tips = MessageTips.new()
+		_message_tips.load_table(_media_pk2)
+	var text := _resolve_any_text(_message_tips.pick(_race_of_body(_player_body), _player_level), "")
+	if text != "":
+		_log_system(text, HudSystemMessage.TYPE_GUIDE)
 
 ## Puts the guild line GUILD_LINE_RAISE_PX above the name line, centred on the
 ## plate's point (the name block is centred there, _layout_job_decor).
@@ -11126,12 +11358,18 @@ func _step_selected_plate() -> void:
 	var label := _bold_plate if key == _bold_plate_key else null
 	if key == _bold_plate_key and (label == null or is_instance_valid(label)):
 		return
+	var was := _bold_plate
 	if _bold_plate != null and is_instance_valid(_bold_plate):
 		_set_plate_bold(_bold_plate, false)
 	_bold_plate_key = key
 	_bold_plate = _plate_of_key(key)
 	if _bold_plate != null:
 		_set_plate_bold(_bold_plate, true)
+	# A hidden name shows while its body is the selected one.
+	if _plate_batch != null and GameOptions.hides_names():
+		for l in [was, _bold_plate]:
+			if l != null and is_instance_valid(l):
+				_plate_batch.moved(l)
 
 ## A selection key's name plate (the ring's keys), or null.
 func _plate_of_key(key: String) -> Label3D:
@@ -11683,6 +11921,8 @@ func _plate_batch_get() -> NamePlateBatch:
 	if _plate_batch == null and plate_batch_on and is_inside_tree() and get_world_3d() != null:
 		_plate_batch = NamePlateBatch.new(get_world_3d().scenario, OverlayView.BIT)
 		_plate_batch.set_range(_name_plate_range)
+		if GameOptions.hides_names():
+			_plate_batch.set_hides(_plate_hidden)
 		if not _plate_batch.ok:
 			plate_batch_on = false
 	return _plate_batch if plate_batch_on else null
@@ -11751,6 +11991,7 @@ func _add_other_plate_now(node: Node3D, char_name: String, top: float) -> void:
 	var js := int(job.get("state", UserSpawnNet.JOB_STATE_NONE))
 	node.set_meta("plate_job", js)
 	var plate := _name_plate(job_plate_text(char_name, js), top, not batched)
+	plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.OTHER)
 	_init_character_plate(node, plate)
 	# Round 811: the original's plate; a batched one's box is the batch's.
 	# Round 838 (OURS): a Name Color scroll's colour instead of the white.
@@ -12176,6 +12417,7 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 	CharacterBlobs.register(holder, float(_bc_radius_by_code.get(code, 0.0)))
 	if npc_name != "":
 		var npc_plate := _name_plate(npc_name, bounds.y)
+		npc_plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.NPC)
 		# Round 811: the original's plate (every CICharactor's name setter
 		# gives it the box); round 848 (lane R): in the NPC's colour, READ
 		# (NPC_NAME_COLOUR).
@@ -12274,6 +12516,7 @@ func _place_static_npc(rec: NpcSpawnNet.Record, group: Node3D, model: String, co
 	CharacterBlobs.register(holder, float(_bc_radius_by_code.get(code, 0.0)))
 	if npc_name != "":
 		var npc_plate := _name_plate(npc_name, bounds.y)
+		npc_plate.set_meta(GameOptions.PLATE_META, GameOptions.Plate.NPC)
 		_retail_plate_look(npc_plate, NPC_NAME_COLOUR)
 		holder.add_child(npc_plate)
 	group.add_child(holder)
@@ -16127,6 +16370,18 @@ func _wire_free_pvp() -> void:
 	if _hud_panels != null:
 		_hud_panels.free_pvp_ui = _free_pvp_ui
 
+## Round 1095: the collection book (CollectionUi).
+var _collection_ui: CollectionUi
+
+func _wire_collection() -> void:
+	if _collection_ui == null:
+		_collection_ui = CollectionUi.new()
+		_collection_ui.name = "CollectionUi"
+		add_child(_collection_ui)
+		_collection_ui.setup(self)
+	if _hud_panels != null:
+		_hud_panels.collection_ui = _collection_ui
+
 ## Round 1040: the battle arena (ArenaUi).
 var _arena_ui: ArenaUi
 
@@ -16165,6 +16420,8 @@ func _wire_fortress() -> void:
 		_fortress_ui.name = "FortressUi"
 		add_child(_fortress_ui)
 		_fortress_ui.setup(self)
+		if _hud_panels != null:
+			_hud_panels.fortress_ui = _fortress_ui
 		HudActionPane.fort_wait = _fortress_ui.return_wait_line
 		_fort_items = FortItemUse.new()
 		_fort_items.name = "FortItemUse"
@@ -16183,6 +16440,7 @@ func _in_fortress_war() -> bool:
 	_on_fortress_ground = NetClient.fortress.grounds.has(TextZoneNameReader.region_id(_zone_region.x, _zone_region.y))
 	if was != _on_fortress_ground:
 		_recolour_enemy_plates.call_deferred()
+		_refresh_fortress_roles.call_deferred()
 	return _on_fortress_ground
 
 func _fortress_relation(character_id: int) -> FortressNet.Relation:
@@ -17577,7 +17835,8 @@ func _tick_decos(delta: float) -> void:
 func _run_deco(e: Dictionary, actions: Array) -> void:
 	var caster: Node3D = e["caster"]
 	var target = e["target"]
-	if target != null and not is_instance_valid(target):
+	# A freed node equals null, and a typed argument refuses it all the same.
+	if not is_instance_valid(target):
 		target = null
 		e["target"] = null
 	var skill := int(e["skill"])
@@ -29798,6 +30057,9 @@ func _on_chat_update(u: ChatNet.Update) -> void:
 	# from the chat display c:0x876810: an exact, case-sensitive match).
 	if _hud_panels != null and u.sender_name != "" and _hud_panels.chat_blocked(u.sender_name):
 		return
+	# Round 1094: whispers off are not shown (READ c:0x876810, option +0x04).
+	if u.type == HudChat.TYPE_WHISPER and not GameOptions.on("whispers"):
+		return
 	# Round 839: type 9 is the stall window's chat module (0x778a10).
 	if u.type == StallNet.CHAT_TYPE:
 		if _hud_panels != null and _hud_panels.stall != null:
@@ -30966,6 +31228,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# tests the right byte +0x25a, or the middle +0x259 with the swap
 		# flag; never the left +0x258). A held left button does nothing.
 		_camera_orbiting = _right_button_held
+		_camera_hold(_camera_orbiting and GameOptions.on("camera_hold"))
 	# The orbit's motion is not read here: _input turns the camera, so a drag
 	# keeps orbiting over a STOP control (see orbit_motion_applies).
 
@@ -31100,6 +31363,9 @@ func _input(event: InputEvent) -> void:
 
 ## The hover tick (_physics_process): retail's 250 ms timer.
 func _hover_tick() -> void:
+	# A release that never came (the window lost the focus) frees the cursor.
+	if _held_cursor != Vector2.INF and not Input.is_mouse_button_pressed(_orbit_button()):
+		_camera_hold(false)
 	if Time.get_ticks_msec() - _cursor_last_check_ms >= CURSOR_HOVER_INTERVAL_MS:
 		_settle_hover_cursor()
 
@@ -34727,6 +34993,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	var label := _name_plate(monster.monster_name,
 		label_height / (1.0 + NAME_PLATE_CLEARANCE_FRACTION))
 	label.name = "Label"
+	label.set_meta(GameOptions.PLATE_META, GameOptions.Plate.MONSTER)
 	_monster_name_look(label)
 	LatencyProbe.lap("name_look")
 	body.add_child(label)
@@ -37808,8 +38075,8 @@ func _play_monster_swing(attacked: CombatNet.MonsterAttacked, target: Node3D) ->
 ## hit clip. Its death and its goods' drop come by the COS's own messages.
 func _draw_monster_strike_on_cos(attacked: CombatNet.MonsterAttacked) -> void:
 	var uid := attacked.target_character_id
-	var body: Node3D = _cos_bodies.get(uid)
-	if body != null and not is_instance_valid(body):
+	var body = _cos_bodies.get(uid)
+	if not is_instance_valid(body):
 		body = null
 	print("World3D: monster %d strikes COS %d for %d (HP %d)%s%s" % [attacked.monster_id, uid, attacked.damage,
 		attacked.target_hp, " BLOCKED" if attacked.blocked else (" CRIT" if attacked.critical else ""),
@@ -39710,6 +39977,12 @@ func _action_motion_shown(value: int) -> void:
 	for slot in _quickslot_actions:
 		if int(_quickslot_actions[slot]) == id:
 			_hud_underbar.set_slot_item(int(slot), _hud_panels.action_pane.icon_of(id))
+
+## Round 1094: an action's wait over every quick slot that holds it.
+func _sweep_action_slots(id: int, frame: int, left_ms: int) -> void:
+	for slot in _quickslot_actions:
+		if int(_quickslot_actions[slot]) == id and _hud_underbar != null:
+			_hud_underbar.set_slot_cooldown(int(slot), frame, -1, left_ms if frame >= 0 else 0)
 
 ## Another player's Walk/Run: their legs move at their walk speed and their
 ## dressed body walks (a ghost keeps its run clip, OPEN).
@@ -42757,6 +43030,7 @@ func _build_quick_party() -> void:
 		return _party_body_for_board(jid) as Node3D
 	_hud_quick_party.selected_jid = _party_selected_jid
 	_hud_quick_party.portrait_body = _party_portrait_body
+	_apply_game_options()
 	_hud_quick_party.buffs_of = _party_member_buffs
 	NetClient.party.changed.connect(_forget_party_bodies)
 	_hud_quick_party.member_clicked.connect(_on_quick_party_member_clicked)
@@ -43386,6 +43660,10 @@ func _on_exchange_requested(asker_id: int) -> void:
 	if not _other_bodies.has(asker_id):
 		print("EXCHANGE: request from %d, not spawned here -- dropped (c:0x88aa60)" % asker_id)
 		return
+	# Round 1094: refused at once with the option off (READ c:0x88aaef, +0x02).
+	if not GameOptions.on("exchange_requests"):
+		NetClient.exchange_answer(false)
+		return
 	var body = _other_bodies[asker_id]
 	var who := String((body as Node).get_meta("character_name", "")) if body != null and is_instance_valid(body) else ""
 	if _hud_panels != null:
@@ -43601,6 +43879,9 @@ func _on_use_item_result(result) -> void:
 	# UIIT_MSG_GUILD_RECALL_CONFIRM.
 	if result.item_id != 0 and _hud_panels != null and HudPanels.is_guild_recall_item(_hud_panels.item_types(result.item_id)):
 		_log_system(_resolve_any_text("UIIT_MSG_GUILD_RECALL_CONFIRM", "Recall has been requested to all guild members."), HudSystemMessage.TYPE_GAME)
+	# Round 1095: a talisman filed (c:0x87b4da).
+	if result.item_id != 0 and _collection_ui != null and _hud_panels != null and CollectionBook.is_talisman(_hud_panels.item_types(result.item_id)):
+		_collection_ui.filed(_hud_panels.item_code_for_id(result.item_id))
 	# Round 824: a crest item's accepted use opens its result box.
 	if result.item_id != 0 and _hud_panels != null:
 		var code := _hud_panels.item_code_for_id(result.item_id)
@@ -44463,6 +44744,7 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 		_slope_tilt_register(body, row.code, SLOPE_COS, rec.uid)
 	other_entities.add_child(body)
 	_cos_bodies[rec.uid] = body
+	_cos_apply_hidden(rec.uid)
 	CharacterBlobs.register(body, float(row.bc) if row != null else 0.0)
 	_light_character(body)
 	_appear_fades.start(body)

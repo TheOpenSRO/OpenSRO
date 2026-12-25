@@ -50,8 +50,7 @@ class_name OptionWindow
 ## **The first tab (read, 0x600850, the window's 0x8065 message):** video is
 ## checked and audio, input and game cleared, so the window opens on Video.
 ## The Video tab is wired since round 694 (OptionVideoPage, VideoOptions);
-## the input and game panes are built as the file draws them and are not
-## wired (ours).
+## Input since round 833 (OptionKeyPage), Game since 1094 (OptionGamePage).
 ##
 ## **The slider (read, CNIFSliderCtrl).** Its create (vslot_010, 0x4886e0)
 ## makes three buttons, ids 10 prev, 11 next, 12 thumb; the texture setter
@@ -130,6 +129,8 @@ var _dragging_row := -1
 var video: OptionVideoPage
 ## The Key Map tab (round 833).
 var keymap_page: OptionKeyPage
+## The Game tab (round 1094).
+var game: OptionGamePage
 ## Round 832: the Extra tab's values being edited, and its check boxes.
 var _extra_edit := {}
 var _extra_boxes := {}
@@ -140,6 +141,8 @@ signal applied(options: AudioOptions)
 signal video_applied(options: VideoOptions)
 ## Round 832: the Extra tab's values on Apply / Confirm, {key: bool}.
 signal extra_applied(values: Dictionary)
+## Round 1094: the Game tab's values (GameOptions) are in force.
+signal game_applied
 ## Round 833: the mouse mode (GI+0x4f9) put in force -- by the Key Map tab's
 ## Apply / Confirm, or at once by its Default (0x5fcda0, READ).
 signal mouse_mode_changed(mode: int)
@@ -185,6 +188,7 @@ func build_option() -> bool:
 	keymap_page.build(KeyMap.live_keys(), ClientSettings.mouse_mode())
 	KeyMap.capture = _capture_key
 	_build_extra_tab()
+	game = OptionGamePage.new(_builder, _twodt, panel_root, _file)
 	_wire_buttons()
 	_settle()
 	var svc := AudioService.instance()
@@ -458,6 +462,9 @@ func press_default() -> void:
 		for key in _extra_edit:
 			set_extra(key, bool(EXTRA_DEFAULTS.get(key, false)))
 		return
+	if current_tab() == ID_TAB_GAME and game != null:
+		game.press_default()
+		return
 	if current_tab() == ID_TAB_VIDEO and video != null:
 		video.press_default()
 		return
@@ -492,6 +499,9 @@ func press_apply() -> void:
 		if is_inside_tree():
 			UiScaleChoices.apply_saved(get_window())
 	store_extra()
+	if game != null:
+		game.store()
+		game_applied.emit()
 	# Round 833: Apply stores the current tab (0x5fe670's table, READ); the
 	# Key Map tab's keys and mouse mode only from that tab, or on Confirm.
 	if current_tab() == ID_TAB_INPUT:

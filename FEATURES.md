@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.810**, updated 2026-12-25.
+Client **v0.1.811**, updated 2026-12-25.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -20,7 +20,7 @@ Client **v0.1.810**, updated 2026-12-25.
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 5 | 3 |  | 1 | 9 |
-| [UI / HUD](#ui--hud) | 19 | 3 |  | 1 | 23 |
+| [UI / HUD](#ui--hud) | 20 | 4 |  |  | 24 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
@@ -28,13 +28,12 @@ Client **v0.1.810**, updated 2026-12-25.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 240 | 20 | 1 | 6 | 267 |
+| **All** | 241 | 21 | 1 | 5 | 268 |
 
 ## Biggest gaps
 
 - Fortress War is playable and was tried with guilds of bots, but not yet with full guilds of players. Guilds fight for a fortress, are rewarded for holding it, repair and upgrade it, have items made there and use them, post guards in peace, open and shut its gates, give members positions for the war, buy blessings, open a cave of monsters and return to it from the action window.
 - Forgotten World supports instances. The Job Temple, Pharaoh's Tomb and the Jupiter Temple are open.
-- The Game tab in Options is visible but its controls are inactive.
 
 ## Notes
 
@@ -89,7 +88,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Arrival guard | ✅ Supported | Stay hidden while loading and protected for six seconds after arrival. |
 | Saved position on logout | ✅ Supported | Servers can save your logout position. Recall and death points are always saved. |
 | Minimap | ✅ Supported | Find NPCs, monsters, party members, quests, uniques, pets and mounts. |
-| World map | 🟡 Partial | Explore cities and dungeon floors. The guide list and marker tips are missing. |
+| World map | 🟡 Partial | Explore cities and dungeon floors, and look up towns, fields, dungeons and monsters in the guide at its left edge. Marker tips are missing. |
 | Time of day | ✅ Supported | Watch daylight fade, lanterns light up and the sky change through the night. |
 | Weather (rain, snow) | ✅ Supported | Rain and snow come and go by region when the server enables weather. |
 | Fog and water | ✅ Supported | See fog and animated water. Reflections are optional. |
@@ -107,7 +106,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
-| Quests | 🟡 Partial | Complete 663 of 696 quests, including party, timed and job quests, captures, places to visit, scenes, companions and fights in a quest's own world. |
+| Quests | 🟡 Partial | Complete 671 of 696 quests, including party, timed and job quests, captures, places to visit, scenes, companions and fights in a quest's own world. |
 | Guild manager NPC | 🟡 Partial | Manage members, storage and guild upgrades. War rewards are missing. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
 | Test Items NPC: level-101 Nova | ✅ Supported | Equip Seal of Nova gear at level 101. |
@@ -323,7 +322,8 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Option window: Video | ✅ Supported | Adjust graphics presets, brightness and viewing distance. |
 | Option window: Audio | ✅ Supported | Volume sliders |
 | Option window: Key Map | ✅ Supported | Select an action and press a new key to rebind it. |
-| Option window: Setting (Game) tab | ❌ Not yet | The tab is visible, but its controls are inactive. |
+| Option window: Setting (Game) tab | 🟡 Partial | Hide names, refuse whispers and requests, show state bars and more. Two rows are still inactive. |
+| Collection book | ✅ Supported | Collect the Forgotten World’s 32 talismans, read their stories and finish their quests. |
 | Option window: Extra Settings | ✅ Supported | Toggle the ping and FPS display, trade portraits and exchange log. |
 | Keybinds | ✅ Supported | Customize 33 shortcuts and the stall network key. Settings stay on your PC. |
 | Escape menu and Help window | ✅ Supported | Open settings, browse help, return to login or exit the game. |

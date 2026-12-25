@@ -44,6 +44,8 @@ type MemStore struct {
 	// titles is each character's title (TitleStore, round 838); none is
 	// level 0.
 	titles map[int64]memTitle
+	// beginners holds the characters whose beginner's mark is on (round 1094).
+	beginners map[int64]bool
 	// accountNames are the accounts' login names Search shows (round 923,
 	// SetAccountNames); nil none.
 	accountNames func(accountID int64) string

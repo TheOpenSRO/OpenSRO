@@ -335,9 +335,19 @@ func update_sight(sight: NamePlates.Sight) -> void:
 			p.obscured = blocked
 			_write_anchor(p)
 
+## Round 1094: whether the Game tab hides a name (NamePlates.Sweep.hides).
+var _hides := Callable()
+
+func set_hides(hides: Callable) -> void:
+	_hides = hides
+	for label in _plates:
+		if is_instance_valid(label):
+			_write_anchor(_plates[label])
+
 func _write_anchor(p: Plate) -> void:
 	var o := p.slot * 4
-	if p.pending or p.obscured or not is_instance_valid(p.owner) or not p.owner.is_inside_tree() or not p.owner.is_visible_in_tree() or _held.has(p.label):
+	if p.pending or p.obscured or not is_instance_valid(p.owner) or not p.owner.is_inside_tree() or not p.owner.is_visible_in_tree() or _held.has(p.label) \
+			or (_hides.is_valid() and bool(_hides.call(p.label, p.owner))):
 		if _anchors[o + 3] != HIDDEN:
 			_anchors[o + 3] = HIDDEN
 			_anchor_dirty = true

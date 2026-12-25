@@ -56,7 +56,7 @@ Slots 24 `0x9dade0`, 28 `0x9c7780`, 27 `0x9dbcc0` and 16 `0x9db940` read nothing
 | 2 | u8 | Scale (Height low nibble, Volume high) | instance `+0x64` | slot 22 → `+0x794` | the character's scale byte |
 | 3 | u8 | HwanLevel | instance `+0xf2` | slot 22 → `0xef1bb8`, then slot 27 (`0x9dbcc0`) → `FUN_009ca930`, the title | the character's title (round 838, `titlescroll.go`: the title scrolls set it; 0 for none) |
 | 4 | u8 | PVP cape | PC `+0x21ec` (`0x4e5a3d`) | slot 22 → `+0x824`; slot 25: 1..5 | 0 |
-| 5 | u8 | AutoInvestExp | instance `+0xa8` (`0x4e5a4f`) | slot 22 → `0xef1bb9` | 0 |
+| 5 | u8 | AutoInvestExp | instance `+0xa8` (`0x4e5a4f`) | slot 22 → `0xef1bb9` | bit 1 the beginner's mark (round 1094: 0x7402 {u8} asks, 0xB402 {u32 uid, u8} tells) |
 | 6 | u8 | inventory size | storage capacity | read, dropped | 109 = `inventory.DefaultBagSlots` + 13 (OURS) |
 | 7 | u8 | item count | equip slots 0..8 holding an item | loop | the worn count |
 | 8 | u32 + u8 | each item: RefItemID, then the plus **for a TypeID 3/1 item** | `CInstanceItem::vslot_010` `0x42e230` mode 2 | `0x9de350` | slots 0..8 ascending; the effective plus (OptLevel + advanced elixir) for a 3/1 item only -- not for ammunition (3/3/4) in slot 7 |

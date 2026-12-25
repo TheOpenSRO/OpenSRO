@@ -322,6 +322,18 @@ var user_jobs := {}
 ## (GuildPlateNet); and this player's own (the server's 0x30FF about it).
 var user_guilds := {}
 var own_guild_line := {}
+## Round 1095: the character's collection book (CollectionBook.decode).
+var collection := {}
+signal collection_changed
+## Round 1094: uid -> whether that character shows the beginner's mark.
+var beginners := {}
+signal beginner_changed(uid: int)
+
+func own_beginner() -> bool:
+	return own_character_id >= 0 and bool(beginners.get(own_character_id & 0xffffffff, false))
+
+func send_beginner(on: bool) -> void:
+	_send(GuildPlateNet.OP_BEGINNER, PackedByteArray([1 if on else 0]))
 ## A character's guild line changed (uid; World3D re-draws its line).
 signal guild_line_changed(uid: int)
 ## Round 860: the client's "at war" guild set (0xeedc04, READ: c:0x9dd8a0
@@ -1219,7 +1231,7 @@ func _passes_group(p: Packet) -> bool:
 				SpecialtyNet.OP_LEASH, SpecialtyNet.OP_INFO_RESULT, JobPvpNet.OP_SAFE_TRADE, \
 				LetterNet.OP_LIST_RESULT, LetterNet.OP_READ_RESULT, LetterNet.OP_SEND_RESULT, \
 				LetterNet.OP_DELETE_RESULT, LetterNet.OP_MULTI_RESULT, LetterNet.OP_BLOCK_RESULT, \
-				LetterNet.OP_BLOCK_LIST:
+				LetterNet.OP_BLOCK_LIST, CollectionBook.OP_BOOK:
 			return true
 		CombatNet.OP_MONSTER_ATTACKED:
 			# A monster's blow on this player (the target at 8, s64).
@@ -1258,6 +1270,7 @@ func connect_to_server(host: String, port: int, use_tls: bool = false) -> void:
 	structure_roster.clear()
 	user_roster.clear()
 	user_guilds.clear()
+	beginners.clear()
 	war_guilds.clear()
 	character_states.clear()
 	_pending_spawns.clear()
@@ -1361,6 +1374,7 @@ func disconnect_from_server() -> void:
 	structure_roster.clear()
 	user_roster.clear()
 	user_guilds.clear()
+	beginners.clear()
 	war_guilds.clear()
 	character_states.clear()
 	_pending_spawns.clear()
@@ -2779,6 +2793,7 @@ func cos_kind_of(ref_id: int) -> int:
 func _start_user_view(frame: String) -> void:
 	user_roster.clear()
 	user_guilds.clear()
+	beginners.clear()
 	_forget_free_pvp_view()
 	cos_roster.clear()
 	_pending_spawns.clear()
@@ -3081,7 +3096,8 @@ func _user_spawned(rec: UserSpawnNet.Record) -> void:
 	user_lives[rec.uid] = rec.life
 	# Round 814: its guild line as the record carries it.
 	user_guilds[rec.uid] = {"guild_id": rec.guild_id, "guild_name": rec.guild_name, "nickname": rec.nickname, "name": rec.name,
-		"crest_rev": rec.crest_rev, "union_id": rec.union_id}
+		"crest_rev": rec.crest_rev, "union_id": rec.union_id, "role": rec.fortress_role}
+	beginners[rec.uid] = rec.beginner
 	note_war_flag(rec.guild_id, rec.guild_war_flag)
 	# Round 838: its title as the record carries it (slot 27 -> FUN_009ca930).
 	titles.note_level(rec.uid, rec.hwan_level, false)
@@ -3128,7 +3144,7 @@ func _guild_line_update(d: Dictionary) -> void:
 		return
 	var uid := int(d["uid"])
 	var line := {"guild_id": int(d["guild_id"]), "guild_name": String(d["guild_name"]), "nickname": String(d["nickname"]),
-		"crest_rev": int(d.get("crest_rev", 0)), "union_id": int(d.get("union_id", 0))}
+		"crest_rev": int(d.get("crest_rev", 0)), "union_id": int(d.get("union_id", 0)), "role": int(d.get("role", 0))}
 	crest_cache.note_guild(String(d["guild_name"]), int(d["guild_id"]), int(d.get("crest_rev", 0)))
 	crest_cache.note_union(String(d["guild_name"]), int(d.get("union_id", 0)), int(d.get("union_crest_rev", 0)))
 	note_war_flag(int(d["guild_id"]), int(d.get("war_flag", -1)))
@@ -3175,6 +3191,7 @@ func _user_left(uid: int) -> void:
 	user_battle_states.erase(uid)
 	user_lives.erase(uid)
 	user_guilds.erase(uid)
+	beginners.erase(uid)
 	titles.forget(uid)
 	buff_roster.drop(BuffRoster.key_of(uid, SkillNet.OWNER_CHARACTER))
 	body_modes.erase(uid)
@@ -3916,6 +3933,13 @@ func _dispatch(p: Packet) -> void:
 		GuildPlateNet.OP_GUILD_LEFT:
 			if p.data.size() >= 4:
 				_guild_line_update({"uid": p.data.decode_u32(0), "guild_id": 0, "guild_name": "", "nickname": ""})
+		CollectionBook.OP_BOOK:
+			collection = CollectionBook.decode(p.data)
+			collection_changed.emit()
+		GuildPlateNet.OP_BEGINNER_SET:
+			if p.data.size() >= 5:
+				beginners[p.data.decode_u32(0)] = (p.data[4] & 1) != 0
+				beginner_changed.emit(p.data.decode_u32(0))
 		GuildPlateNet.OP_NICKNAME_UPDATE:
 			_guild_nickname_update(GuildPlateNet.decode_nickname(p.data))
 		GuildPlateNet.OP_GRANT_NAME_RESULT:

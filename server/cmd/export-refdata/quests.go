@@ -14,6 +14,7 @@ import (
 // the files named in args, recognised by base name (case-insensitive):
 //
 //	questdata.txt, refqusetreward.txt, refquestrewarditems.txt  (Media.pk2)
+//	collectionbook_theme.txt, collectionbook_item.txt           (Media.pk2, optional: the talismans)
 //	define.sct, questlist.sct, quest.sct                        (the server's Script/VIETNAM/)
 //	sr_gameserver.exe                                           (optional: names the compiled quests)
 //
@@ -23,6 +24,7 @@ func exportQuests(out string, args []string) error {
 		return fmt.Errorf("-mode quests needs -out <directory>")
 	}
 	var in quest.Inputs
+	var themes, talismans [][]string
 	for _, path := range args {
 		base := strings.ToLower(filepath.Base(path))
 		var err error
@@ -33,6 +35,10 @@ func exportQuests(out string, args []string) error {
 			in.Rewards, err = readTable(path)
 		case "refquestrewarditems.txt":
 			in.RewardItems, err = readTable(path)
+		case "collectionbook_theme.txt":
+			themes, err = readTable(path)
+		case "collectionbook_item.txt":
+			talismans, err = readTable(path)
 		case "define.sct":
 			in.Define, err = inputs.ReadFile(path)
 		case "questlist.sct":
@@ -75,6 +81,16 @@ func exportQuests(out string, args []string) error {
 	}
 	if err := quest.WriteDir(out, quests); err != nil {
 		return err
+	}
+	if len(themes) > 0 || len(talismans) > 0 {
+		book, err := quest.ReadCollection(themes, talismans)
+		if err != nil {
+			return err
+		}
+		if err := quest.WriteCollection(out, book); err != nil {
+			return err
+		}
+		quest.PlaceTalismans(quests, book)
 	}
 	unhandled := map[string]int{}
 	for _, q := range quests {

@@ -40,6 +40,15 @@ type BuildReport struct {
 	Coverage    Coverage
 }
 
+// rewardItem reads a row's item: one whose own column names none asks for
+// the item of column 5, as many as column 6 says (QSP_ALL_POTION_3).
+func rewardItem(r []string, n int) RewardItem {
+	if code := strings.TrimSpace(r[3]); code != "xxx" || atoi(r[6]) == 0 {
+		return RewardItem{Code: code, Count: n}
+	}
+	return RewardItem{Code: strings.TrimSpace(r[5]), Count: n, Need: atoi(r[6])}
+}
+
 var rttiQuest = regexp.MustCompile(`\.\?AVC(Q[A-Z0-9_]+)@@`)
 
 // Build makes the catalogue. questdata columns (READ by position, MEASURED on
@@ -101,7 +110,7 @@ func Build(in Inputs) ([]*Quest, BuildReport, error) {
 		if n <= 0 {
 			n = 1
 		}
-		q.Reward.Items = append(q.Reward.Items, RewardItem{Code: strings.TrimSpace(r[3]), Count: n})
+		q.Reward.Items = append(q.Reward.Items, rewardItem(r, n))
 		rep.RewardItems++
 	}
 

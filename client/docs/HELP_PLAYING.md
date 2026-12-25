@@ -223,8 +223,8 @@ are heard at once. **Confirm** saves and closes, **Apply** saves, **Default**
 sets all three to 50 and clears the mutes, and **Cancel**, the close button or
 Escape put back what was saved. The starting volumes are the original's:
 **Music 30, Effects 50, Environment 50** (0 is -20 dB, 100 is full). They are
-kept in the `[audio]` section of `settings.cfg` (next to the log). The Input
-and Game tabs are drawn but do nothing yet. Type `/uiscale <0.5 to 3>` in chat
+kept in the `[audio]` section of `settings.cfg` (next to the log). The
+Setting tab hides names, refuses requests and shows state bars. Type `/uiscale <0.5 to 3>` in chat
 to scale the interface (1 is the original's size) and `/names <0 to 400>` for
 how near a name shows; both are remembered.
 

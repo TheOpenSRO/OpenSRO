@@ -2217,15 +2217,15 @@ pack's `Script/VIETNAM/` and `SR_GameServer.exe`, and the project's decompilatio
 cd server && CGO_ENABLED=0 GOOS=linux go build -o /tmp/export-refdata ./cmd/export-refdata && \
   go build -o /tmp/pk2list ./cmd/pk2list && scp /tmp/export-refdata /tmp/pk2list root@192.168.10.78:/var/tmp/
 ssh root@192.168.10.78 'set -e; mkdir -p /var/tmp/questexport && cd /var/tmp/questexport
-  for f in questdata.txt refqusetreward.txt refquestrewarditems.txt; do
+  for f in questdata.txt refqusetreward.txt refquestrewarditems.txt collectionbook_theme.txt collectionbook_item.txt; do
     /var/tmp/pk2list -pk2 /opt/sro-files/client/Media.pk2 -extract "server_dep\\silkroad\\textdata\\$f" -out $f; done
   SRV=/opt/sro-files/server/y0gi_Easy_vPLUS/Blitzkrieq_Bin_Data/Blitzkrieq_Bin_Data
   /var/tmp/export-refdata -mode quests -out quests -decomp-dir /var/tmp/decomp_server -quest-report coverage.csv \
-    questdata.txt refqusetreward.txt refquestrewarditems.txt \
+    questdata.txt refqusetreward.txt refquestrewarditems.txt collectionbook_theme.txt collectionbook_item.txt \
     $SRV/Script/VIETNAM/define.sct $SRV/Script/VIETNAM/QuestList.sct $SRV/Script/VIETNAM/Quest.sct $SRV/SR_GameServer.exe
-  rm -f questdata.txt refqusetreward.txt refquestrewarditems.txt'
+  rm -f questdata.txt refqusetreward.txt refquestrewarditems.txt collectionbook_theme.txt collectionbook_item.txt'
 # prints: wrote 696 quests to quests: 529 scripted, 154 compiled (149 read from the decompilation),
-#         13 questdata-only; 665 playable, 622 of them reachable ...
+#         13 questdata-only; 679 playable, 671 of them reachable ...
 ```
 `-decomp-dir` is optional: without it the 154 compiled quests (half of Europe's Constantinople and
 East Europe chains among them) are catalogued but not offered (`playable=520`).

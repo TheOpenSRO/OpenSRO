@@ -105,6 +105,9 @@ func questNotice(sess *gateway.Session, key string) {
 // hiddenByRule reports a mission the character is not shown: the way of a
 // RuleWait quest that was not picked.
 func hiddenByRule(q *quest.Quest, s *quest.State, m quest.Mission) bool {
+	if q.Rule != nil && q.Rule.Kind == quest.RuleRelay {
+		return m.Index != quest.Relay(q, s) // one at a time
+	}
 	if q.Rule == nil || q.Rule.Kind != quest.RuleWait {
 		return false
 	}
@@ -343,6 +346,14 @@ func (rt *questRuntime) make(ctx context.Context, sess *gateway.Session, id int6
 	return true
 }
 
+// ruleGives is what q's rule makes, "" for a quest without one.
+func ruleGives(q *quest.Quest) string {
+	if q.Rule == nil {
+		return ""
+	}
+	return q.Rule.Give
+}
+
 // stepRule advances q's mission of type t and tells the player.
 func (rt *questRuntime) stepRule(ctx context.Context, sess *gateway.Session, id int64, ql *questLog, q *quest.Quest, t int) bool {
 	ql.mu.Lock()
@@ -354,7 +365,7 @@ func (rt *questRuntime) stepRule(ctx context.Context, sess *gateway.Session, id 
 	st, _ := rt.persist(ctx, id, ql, q.ID)
 	rt.sendUpdate(sess, quest.UpdateChange, q, &st)
 	rt.deps.Logger.Info("quest: progress", "character_id", id, "quest", q.Code, "mission", pr.Mission, "count", pr.Count,
-		"of", quest.Required(q.Missions[pr.Mission]), "item", q.Rule.Give, "finished", pr.Finished)
+		"of", quest.Required(q.Missions[pr.Mission]), "item", ruleGives(q), "finished", pr.Finished)
 	if pr.Finished {
 		rt.refreshMarks(ctx, sess, id, 0)
 	}
@@ -519,12 +530,17 @@ func (rt *questRuntime) clocks(ql *questLog) []questClock {
 	defer ql.mu.Unlock()
 	var out []questClock
 	for id, s := range ql.log {
-		if q := rt.cat.ByID[id]; q != nil && s.Status == quest.StatusAchieving && (s.Left > 0 || s.Held != 0) {
+		if q := rt.cat.ByID[id]; q != nil && (s.Status == quest.StatusAchieving && (s.Left > 0 || s.Held != 0) || spoiling(q, s)) {
 			out = append(out, questClock{q, s.Clone()})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].q.ID < out[j].q.ID })
 	return out
+}
+
+// spoiling reports a finished RuleSpoil quest whose clock runs.
+func spoiling(q *quest.Quest, s *quest.State) bool {
+	return q.Rule != nil && q.Rule.Kind == quest.RuleSpoil && s.Status == quest.StatusAchievedButNotPaid && s.Left > 0
 }
 
 // RunQuestRules runs the quests' clocks, a second a step, until ctx ends.
@@ -609,7 +625,7 @@ func (rt *questRuntime) tickClock(ctx context.Context, e world.Entity, ql *quest
 	}
 	left := 0
 	ql.mu.Lock()
-	if s := ql.log[q.ID]; s != nil && s.Status == quest.StatusAchieving && s.Left > 0 {
+	if s := ql.log[q.ID]; s != nil && (s.Status == quest.StatusAchieving && s.Left > 0 || spoiling(q, s)) {
 		s.Left--
 		left = s.Left
 	} else {
@@ -618,6 +634,8 @@ func (rt *questRuntime) tickClock(ctx context.Context, e world.Entity, ql *quest
 	}
 	ql.mu.Unlock()
 	switch {
+	case left == 0 && q.Rule != nil && q.Rule.Kind == quest.RuleSpoil:
+		rt.spoiled(ctx, e, ql, q)
 	case left == 0 && held:
 		rt.lose(ctx, e.Session, id, ql, q, quest.TextOver)
 	case left == 0 && q.Rule != nil && q.Rule.Kind == quest.RuleWait:
@@ -812,6 +830,9 @@ func (rt *questRuntime) ruleAtNPC(ctx context.Context, sess *gateway.Session, e 
 	st := ql.snapshot(q.ID)
 	if st.Status != quest.StatusAchieving {
 		return false
+	}
+	if rt.oldAtNPC(ctx, sess, e, t, q, st) {
+		return true
 	}
 	if rt.worldPage(ctx, sess, e, t, q, st) {
 		return true

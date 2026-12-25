@@ -271,8 +271,8 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 		// Round 838 (titlescroll.go): the title byte, _CHAR.HwanLevel (READ:
 		// the client's slot 27 0x9dbcc0 hands it to FUN_009ca930, the title).
 		HwanLevel:     hwanLevelOf(e.CharacterID),
-		PVPCape:       capeOf(e.CharacterID), // round 897 (freepvp.go): row 4, pc+0x21ec
-		AutoInvestExp: 0,                     // OURS: not modelled
+		PVPCape:       capeOf(e.CharacterID),                // round 897 (freepvp.go): row 4, pc+0x21ec
+		AutoInvestExp: beginnerFlag(e.CharacterID, e.Level), // round 1094
 		InventorySize: pcInventorySize,
 		AvatarSize:    pcAvatarSize,
 		UID:           uint32(e.CharacterID), // the low 32 bits of the character id, as every retail message OpenSRO sends (round 710)
@@ -356,6 +356,7 @@ func playerRecord(d viewDeps, e world.Entity, now time.Time) []byte {
 	// Round 842: and its union's id and crest revision.
 	r.UnionID, r.UnionCrestRev = gp.UnionID, gp.UnionCrestRev
 	// Round 860: and the block's war flag (pcspawn.Record.GuildAtWar).
+	r.FortressRole = gp.Role
 	r.GuildAtWar = gp.ID != 0 && guildAtWar(int64(gp.ID))
 	// Round 800: the job (CGObjPC::vslot_293 mode 2, s:0x4e5b00): the job
 	// record's kind and level always; the name is the alias while a suit is

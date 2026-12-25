@@ -303,5 +303,14 @@ func LoadDir(dir string) (*Catalog, error) {
 	for _, q := range quests {
 		sort.SliceStable(q.Missions, func(i, j int) bool { return q.Missions[i].Index < q.Missions[j].Index })
 	}
-	return NewCatalog(quests), nil
+	list, err := loadCollection(dir)
+	if err != nil {
+		return nil, err
+	}
+	PlaceTalismans(quests, list)
+	cat := NewCatalog(quests)
+	for _, t := range list {
+		cat.Talismans[t.Item], cat.Themes[t.Theme] = t, t
+	}
+	return cat, nil
 }

@@ -99,11 +99,13 @@ const (
 	talkAsk
 	talkDone
 	talkReward
-	talkRefill // the NPC offers a rule's item again (questrules.go)
-	talkPages  // a RuleTalk's conversation
-	talkDrinks // the innkeeper's game
-	talkBook   // and its bargain
-	talkWorld  // the line into a quest's own world (questworld.go)
+	talkRefill   // the NPC offers a rule's item again (questrules.go)
+	talkPages    // a RuleTalk's conversation
+	talkDrinks   // the innkeeper's game
+	talkBook     // and its bargain
+	talkWorld    // the line into a quest's own world (questworld.go)
+	talkExchange // which price of a RuleExchange (questold.go)
+	talkRelay    // a RuleRelay NPC's pages
 )
 
 type questTalk struct {
@@ -279,7 +281,8 @@ func (rt *questRuntime) refID(code string) uint32 {
 }
 
 func playerOf(ctx context.Context, chars character.Store, characterID int64, level int) quest.Player {
-	p := quest.Player{Level: level, Job: int(jobStateNow(ctx, characterID)), Day: questDay(), PeriodTaken: questPeriodTaken}
+	p := quest.Player{Level: level, Job: int(jobStateNow(ctx, characterID)), Day: questDay(), PeriodTaken: questPeriodTaken,
+		Grant: func(questID int64) bool { return questGrant(characterID, questID) }}
 	if chars != nil {
 		if c, err := chars.GetByID(ctx, characterID); err == nil && c != nil {
 			p.Race = character.RaceOf(c.Gender)
@@ -420,6 +423,7 @@ func questAfterEnter(ctx context.Context, sess *gateway.Session, owned *characte
 		}
 	}
 	ql.mu.Unlock()
+	bookAfterEnter(ctx, sess, owned.ID)
 	sess.Send(&proto.Packet{Opcode: quest.OpLog, Data: quest.EncodeLog(completed, active)})
 	rt.mu.Lock()
 	delete(rt.marks, sess.ID())
@@ -688,6 +692,8 @@ func (rt *questRuntime) answer(ctx context.Context, sess *gateway.Session, e wor
 			t.stage = talkDone
 			rt.accept(ctx, sess, e, t, ql, q)
 		}
+	case talkExchange, talkRelay:
+		rt.answerOld(ctx, sess, e, t, ql, resp)
 	case talkRefill, talkPages, talkDrinks, talkBook, talkWorld:
 		rt.answerRule(ctx, sess, e, t, ql, resp)
 	case talkDone:
@@ -811,6 +817,11 @@ func (rt *questRuntime) accept(ctx context.Context, sess *gateway.Session, e wor
 		okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_AT_DENY"))
 		return
 	}
+	if q.Rule != nil && q.Rule.Kind == quest.RuleRelay && !rt.roomFor(ctx, e.CharacterID, 1) {
+		ql.mu.Unlock()
+		okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_INVENTORY_FULL"))
+		return
+	}
 	s, give := quest.Start(ql.log, q)
 	if t.wait {
 		s.Held, s.Left = 1, 60*q.Rule.Minutes
@@ -827,6 +838,7 @@ func (rt *questRuntime) accept(ctx context.Context, sess *gateway.Session, e wor
 	t.notice = q.MenuText(t.npc, "BASIC_MENUSTRING_MIDDLE_ACHIEVED")
 	okPage(sess, ruleMenu(q, &st, t.npc, "BASIC_MENUSTRING_AT_ACCEPT"))
 	rt.refreshMarks(ctx, sess, e.CharacterID, e.Level)
+	rt.stepTalisman(ctx, sess, e.CharacterID, ql, q)
 }
 
 // atNPC handles an open quest picked at t's NPC: deliveries and dialogues
@@ -1190,6 +1202,7 @@ func questOnKill(ctx context.Context, sess *gateway.Session, characterID int64, 
 	rt.uniqueKill(ctx, sess, monster)
 	questWorldKill(sess, characterID, monster)
 	rt.creditKill(ctx, sess, characterID, monster, false)
+	rt.exchangeKill(ctx, sess, characterID, monster)
 	rt.convertKill(ctx, sess, characterID, monster)
 	if rt.deps.Parties == nil || !rt.partyKill(monster.CodeName) {
 		return

@@ -227,6 +227,9 @@ class Sweep:
 	## The distance a plate shows within (RANGE; the debug panel's slider
 	## changes it, World3D.set_name_plate_range).
 	var reach := RANGE
+	## Round 1094: whether the Game tab hides a name, (label, owner) -> bool;
+	## not set while it hides none.
+	var hides := Callable()
 
 	func _init(distance: float = RANGE) -> void:
 		reach = distance
@@ -310,7 +313,8 @@ class Sweep:
 			var mark := owner.get_node_or_null(QuestMarks.MARK_NODE) as Node3D
 			if mark != null and mark.visible != seen:
 				mark.visible = seen
-		var near := seen and NamePlates.shown(owner.global_position, player, reach)
+		var near := seen and NamePlates.shown(owner.global_position, player, reach) \
+			and not (hides.is_valid() and bool(hides.call(label, owner)))
 		if label.visible != near:
 			label.visible = near
 		return true

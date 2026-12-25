@@ -88,6 +88,7 @@ const (
 	LineOK       = "SN_TALK_COMMON_OK"
 	LineAccept   = "SN_TALK_COMMON_ACCEPT"
 	LineDeny     = "SN_TALK_COMMON_DENY"
+	LineNext     = "SN_TALK_COMMON_NEXT"
 	LineMaxQuest = "SN_TALK_COMMON_MAXQUEST"
 	// NoticeEnd is the notice after a paid reward (s:0x920110, when the
 	// quest's +0x48c is set, which its constructor does and nothing clears).

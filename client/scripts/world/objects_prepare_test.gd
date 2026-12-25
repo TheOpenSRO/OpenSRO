@@ -479,6 +479,11 @@ func _test_pump_commits_before_it_dispatches() -> void:
 	for key in ["a", "b", "c"]:
 		queue.append({"rx": 97, "ry": 168, "dx": 0, "dy": 1, "key": key, "dist": 1})
 	w.set("_load_queue", queue)
+	# Round 1096: a session's first cell is prepared alone.
+	w.set("_cells_warm", false)
+	w.call("_dispatch_cell_jobs")
+	_check((w.get("_cell_jobs") as Array).size() == 1, "the first cell of a session is prepared alone")
+	w.set("_cells_warm", true)
 	w.call("_dispatch_cell_jobs")
 	var flights: Array = w.get("_cell_jobs")
 	_check(flights.size() == 2, "two cells in flight, one queued (got %d)" % flights.size())

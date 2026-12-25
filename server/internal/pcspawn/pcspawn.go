@@ -127,6 +127,9 @@ type Record struct {
 	// guild war mark over every member -- and takes it out on 1. Rounds
 	// 814-859 wrote 0 for every guild.
 	GuildAtWar bool
+	// FortressRole is the member's fortress position (round 1094; 1
+	// commander, 2 deputy, 4, 8, 16).
+	FortressRole uint8
 	// JobState is the job state the slot-8 suit gives; the guild block is
 	// written only for JobStateNone. 0, the zero value, is no job state the
 	// engine has and is written as JobStateNone (round 737's review).
@@ -220,13 +223,13 @@ func Append(out []byte, r Record) ([]byte, error) {
 	if r.JobState == JobStateNone || r.JobState == 0 {
 		// The guild block (0x4e5d3b..0x4e5eb3): guild id, member nickname,
 		// three u32, FUN_005cffe0's byte, the fortress role (round 814: the
-		// id and the grant name; the rest 0, OPEN).
+		// id and the grant name).
 		out = binary.LittleEndian.AppendUint32(out, r.GuildID)
 		out = appendString(out, r.Nickname)
 		out = binary.LittleEndian.AppendUint32(out, r.CrestRev)
 		out = binary.LittleEndian.AppendUint32(out, r.UnionID)
 		out = binary.LittleEndian.AppendUint32(out, r.UnionCrestRev)
-		out = append(out, WarFlag(r.GuildAtWar), 0)
+		out = append(out, WarFlag(r.GuildAtWar), r.FortressRole)
 	}
 	if r.InteractMode == 4 {
 		out = appendString(out, r.StallName)
@@ -392,11 +395,7 @@ func Decode(b []byte, types Types) (Record, []byte, error) {
 		d.CrestRev = r.u32()
 		d.UnionID, d.UnionCrestRev = r.u32(), r.u32()
 		d.GuildAtWar = r.u8() == 0
-		if r.u8() != 0 {
-			if r.err == nil {
-				return d, nil, fmt.Errorf("pcspawn: fortress roles are not OpenSRO's")
-			}
-		}
+		d.FortressRole = r.u8()
 	}
 	if d.InteractMode == 4 {
 		d.StallName = r.str()

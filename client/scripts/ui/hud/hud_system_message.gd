@@ -135,9 +135,8 @@ const OPTBOARD := "GDR_SYETEM_MESSAGE_OPTBOARD"
 # one byte to +7; 0x5f7ce0 saves). Its default with no file is OPEN; the
 # box's file (a private server's client) holds 1 (MEASURED).
 #
-# OURS (the user's decision, round 641): auto-hide is always on here and
-# there is no option to clear it.
-const AUTO_HIDE := true
+# Round 1094: the Game tab has the row (GameOptions "system_autohide", on by
+# default as 0x7776c0 has it).
 const FRAME_NODES := [BG_UP, BG_MID, BG_DOWN, FILTER_BTN, SIZE_BTN]
 
 var _builder: UiBuilder
@@ -223,7 +222,7 @@ func _process(_delta: float) -> void:
 ## One pass of CGInterface's update for this window, with the mouse at
 ## `point` (global).
 func update_frame(point: Vector2) -> void:
-	var want := frame_wanted(point) if AUTO_HIDE else true
+	var want := frame_wanted(point) if GameOptions.on("system_autohide") else true
 	if want != frame_shown:
 		set_frame_shown(want)
 

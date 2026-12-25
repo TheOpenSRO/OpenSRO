@@ -62,6 +62,12 @@ func _initialize() -> void:
 	f.unsealed.connect(func(id: int) -> void: news.append(id))
 	for m in ["01", "03", "04", "05", "09", "080300000002004162070000000100580000000000000000000000000000", "0a03000000"]:
 		_check(f.handle_info((m as String).hex_decode()), "news %s" % m)
+	_check(f.handle_info(PackedByteArray([0x10, 3, 0, 0, 0, 2, 7, 0, 0, 0, 9, 0, 0, 0])) and f.defenders == {7: true, 9: true}
+		and not f.handle_info(PackedByteArray([0x10, 3, 0, 0, 0, 2, 7, 0, 0, 0])) and f.defenders.size() == 2, "who defends")
+	var sides := []
+	for q in [[7, 9, false], [7, 5, false], [5, 9, false], [5, 6, false], [5, 6, true], [5, 5, false], [0, 5, false], [5, 0, false]]:
+		sides.append(FortressNet.mark_side(q[0], q[1], q[2], f.defenders))
+	_check(sides == [0, 2, 2, 1, 0, 0, -1, -1], "the marks' sides: %s" % [sides])
 	_check(news == [[true, 30], [false, 30], [false, 20], [false, 10], [false, 1], [3, "Ab"], 3] and f.rows[3]["guild_id"] == 7, "the news: %s" % [news])
 	_check(not f.handle_info("0803000000020041".hex_decode()) and not f.handle_info("0a0300".hex_decode()), "short news")
 	var kinds := []

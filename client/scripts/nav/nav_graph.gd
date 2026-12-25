@@ -585,7 +585,7 @@ func _dungeon_hand_off(partner: Vector2i, p: Vector2) -> Array:
 ## region. Uses the region's own 96x96 tile index -- the real file's own
 ## lookup structure.
 func cell_index_at(x: float, z: float) -> int:
-	if region == null or region.tiles.is_empty():
+	if is_same(region, null) or region.tiles.is_empty():
 		return -1
 	var col := int(floorf(x / TILE_SIZE))
 	var row := int(floorf(z / TILE_SIZE))
@@ -745,7 +745,7 @@ func _passage_at(x: float, z: float, y: float, ground: float) -> Surface:
 		if x < p.bounds_min.x or x > p.bounds_max.x or z < p.bounds_min.y or z > p.bounds_max.y:
 			continue
 		for c in _passages[oi]:
-			var i: int = c * 3
+			var i: int = int(c) * 3
 			var a := p.vertices[p.cells[i]]
 			var b := p.vertices[p.cells[i + 1]]
 			var d := p.vertices[p.cells[i + 2]]
@@ -755,7 +755,7 @@ func _passage_at(x: float, z: float, y: float, ground: float) -> Surface:
 			var h := _plane_height(a, b, d, x, z)
 			if is_nan(h) or h < ground or h > ground + PASSAGE_REACH:
 				continue
-			if best == null or h < best.height:
+			if is_same(best, null) or h < best.height:
 				best = Surface.new()
 				best.height = h
 				best.is_terrain = false
@@ -826,7 +826,7 @@ func surface_at(x: float, z: float, reference_y: float, placement := false) -> S
 			best.object_index = oi
 	if not found and not _passages.is_empty():
 		var passage := _passage_at(x, z, reference_y, best.height)
-		if passage != null:
+		if passage:
 			return passage
 	if not placement and not found and not dungeon and best.height > reference_y + SURFACE_REACH_UP:
 		# Terrain itself is out of reach above; nothing sensible to stand on.
@@ -1498,7 +1498,7 @@ static func _start_cells(placed: PlacedObject, from: Vector2, from_y: float) -> 
 static func _nearest_cells(placed: PlacedObject, p: Vector2, reference_y: float) -> Array[int]:
 	var found: Array = []
 	var any_level := false
-	var cell_count := placed.cells.size() / 3
+	var cell_count := int(placed.cells.size() / 3.0)
 	for c in range(cell_count):
 		var a: Vector3 = placed.vertices[placed.cells[c * 3]]
 		var b: Vector3 = placed.vertices[placed.cells[c * 3 + 1]]
@@ -1620,7 +1620,7 @@ static func _cells_under(placed: PlacedObject, x: float, z: float, reference_y: 
 		var h := _triangle_height(a, b, c, x, z)
 		if not is_nan(h):
 			var gap := -h if is_nan(reference_y) else absf(h - reference_y)
-			found.append([snappedf(gap, 0.01), -_triangle_margin(a, b, c, x, z), i / 3])
+			found.append([snappedf(gap, 0.01), -_triangle_margin(a, b, c, x, z), int(i / 3.0)])
 		i += 3
 	found.sort_custom(func(p: Array, q: Array) -> bool:
 		if p[0] != q[0]:

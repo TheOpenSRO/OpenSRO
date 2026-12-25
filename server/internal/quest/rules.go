@@ -93,6 +93,11 @@ type Rule struct {
 	Texts map[string]string
 	// World is a RuleWorld's.
 	World *WorldRule
+	// Cap and Hold are the most From and Give held, Tiers the prices, and
+	// Grant asks for the premium's quest grant (RuleExchange).
+	Cap, Hold int
+	Tiers     []Tier
+	Grant     bool
 }
 
 // Rule text keys.
@@ -372,7 +377,7 @@ func ruleSpecs() []ruleSpec {
 		out = append(out, ruleSpec{quest: "QNO_SD_MA_0" + n, rule: Rule{Kind: RuleUnique, From: "ITEM_QNO_SD_MA_0" + n + "_1",
 			Give: "ITEM_QNO_SD_MA_0" + n + "_2", Targets: []string{"MOB_SD_" + lord}, Need: 1, Texts: map[string]string{}}})
 	}
-	return append(out, worldRules()...)
+	return append(append(out, worldRules()...), oldQuests()...)
 }
 
 // holyWater is QNO_EU_EASTEU_1's: the priestess of QNO_EU_EASTEU_3 gives ten
@@ -609,6 +614,12 @@ func (r *Rule) encode() string {
 	add("daily", btoa(r.Daily))
 	add("inturn", btoa(r.InTurn))
 	add("supplynpc", r.SupplyNPC)
+	add("cap", itoa(r.Cap))
+	add("hold", itoa(r.Hold))
+	add("grant", btoa(r.Grant))
+	for _, t := range r.Tiers {
+		add("tier", itoa(t.Count)+":"+itoa(t.SP))
+	}
 	add("supplyafter", r.SupplyAfter)
 	for _, p := range r.Pages {
 		add("page", p)
@@ -665,6 +676,15 @@ func decodeRule(kind, s string) (*Rule, error) {
 			r.Daily = v == "1"
 		case "inturn":
 			r.InTurn = v == "1"
+		case "cap":
+			r.Cap = atoi(v)
+		case "hold":
+			r.Hold = atoi(v)
+		case "grant":
+			r.Grant = v == "1"
+		case "tier":
+			n, sp, _ := strings.Cut(v, ":")
+			r.Tiers = append(r.Tiers, Tier{atoi(n), atoi(sp)})
 		case "supplynpc":
 			r.SupplyNPC = v
 		case "supplyafter":

@@ -257,6 +257,24 @@ func close_windows() -> void:
 		if w != null and is_instance_valid(w):
 			w.hide()
 
+## Escape: the question, else the window shown last (OURS: the original's list,
+## c:0x79d620, names none of these).
+func escape_close() -> bool:
+	if _question != null and is_instance_valid(_question) and _question.visible:
+		_question.emit_signal("declined")
+		_question.hide()
+		_drop_question()
+		return true
+	var top: Control = null
+	for w in [tax_window, notice_window, business_window, request_window, map_window, forge_window]:
+		if w != null and is_instance_valid(w) and w.visible and (top == null or w.get_index() > top.get_index()):
+			top = w
+	if top == null:
+		return false
+	top.hide()
+	UiSounds.window_toggled(false, true, "Escape: %s" % top.name)
+	return true
+
 func handle_service(key: String) -> bool:
 	_npc_node = world.get("_talk_node") as Node3D
 	if not key.begins_with("fortress_"):
@@ -546,6 +564,23 @@ func tick_war() -> void:
 			if waits[id] <= 0:
 				waits.erase(id)
 	show_war(true)
+	_sweep_return()
+
+## The longest wait to return (READ c:0xd83088), for the clock over its button.
+const RETURN_WAIT := 600.0
+var _swept := -1
+
+func _sweep_return() -> void:
+	var left := net.return_wait()
+	var frame := SkillCooldowns.delay_frame(minf(left / RETURN_WAIT, 1.0))
+	if frame == _swept or world.get("_hud_panels") == null:
+		return
+	_swept = frame
+	var pane = _hud().get("action_pane")
+	if pane != null:
+		pane.sweep_return(frame)
+	if world.has_method("_sweep_action_slots"):
+		world.call("_sweep_action_slots", HudActionPane.FORT_RETURN, frame, left * 1000)
 
 func on_listed() -> void:
 	_entry.clear()

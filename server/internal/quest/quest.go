@@ -71,6 +71,11 @@ type Store interface {
 	Put(ctx context.Context, characterID int64, s State) error
 	// Delete removes characterID's state on questID (an abandoned quest).
 	Delete(ctx context.Context, characterID, questID int64) error
+	// Book is characterID's collection book, File files a talisman in it
+	// (false: it is there already) and Unfile takes it out (collection.go).
+	Book(ctx context.Context, characterID int64) (Book, error)
+	File(ctx context.Context, characterID int64, t Talisman) (bool, error)
+	Unfile(ctx context.Context, characterID int64, t Talisman) error
 	// GrantDefaultQuests and DefaultQuests: a new character's default quests
 	// (round 692, defaults.go).
 	GrantDefaultQuests(ctx context.Context, characterID int64, codes []string) error

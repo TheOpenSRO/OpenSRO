@@ -67,7 +67,7 @@ func OpenSQLStore(dsn string) (*SQLStore, error) {
 // other stores (round 743: one capped pool per process). Close does not
 // close it.
 func NewSQLStore(db *sql.DB) (*SQLStore, error) {
-	if _, err := db.Exec(schema + defaultsSchema); err != nil {
+	if _, err := db.Exec(schema + defaultsSchema + collectionSchema); err != nil {
 		return nil, fmt.Errorf("quest: creating schema: %w", err)
 	}
 	return &SQLStore{db: db}, nil
@@ -85,7 +85,7 @@ func (s *SQLStore) Close() error {
 // TruncateForTest clears all quest state, for other packages' tests sharing
 // this Postgres instance. Not for production use.
 func (s *SQLStore) TruncateForTest(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `TRUNCATE TABLE character_quests, character_quest_state, character_default_quests`)
+	_, err := s.db.ExecContext(ctx, `TRUNCATE TABLE character_quests, character_quest_state, character_default_quests, character_collection_book`)
 	return err
 }
 

@@ -195,6 +195,8 @@ func (c *castContext) landOnStructure(o *targetOutcome) {
 		}
 		return
 	}
+	// Before the ground is cleared: those sent out come back and see the marks.
+	f.toGround(s.fortress, siege.EncodeDefenders(s.fortress, defendersOf(c.ctx, blow.Taken)))
 	f.clearAfterCapture(s.fortress)
 	fortressTaken(c.ctx, s.fortress, blow.Taken)
 	keepHeart(c.ctx, s.fortress, nil)
@@ -299,6 +301,19 @@ func fortressTaken(ctx context.Context, fortress, guildID int64) {
 	row := fortressRow(ctx, siege.Fortress{ID: fortress, TempGuildID: guildID})
 	toEveryone(&proto.Packet{Opcode: siege.OpInfo, Data: siege.EncodeTaken(row)})
 	sendFortressListToAll(ctx)
+}
+
+// defendersOf is a holder's guild with its union's (INFERRED: who defends).
+func defendersOf(ctx context.Context, guildID int64) []int64 {
+	out := []int64{guildID}
+	if u := unionOfGuild(ctx, guildID); u != nil {
+		for _, id := range u.Slots {
+			if id != 0 && id != guildID {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
 }
 
 func sendFortressListToAll(ctx context.Context) {

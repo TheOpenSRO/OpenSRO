@@ -319,8 +319,8 @@ OURS: a restart in the war forgets a capture's wait.
 `0xb05d` {2, u16 code}: `0x7c06` in a job suit, `0x7c07` no fortress held, `0x7c08`
 too soon, `0x7c09` not from here. The wait is told with `0x320c` {2, 5, u32 seconds}
 (READ `c:0x88dad0`) and stands in the button's help. OURS: it is kept across a
-relog, and a dead character is refused. OPEN: the original also marks the
-button's icon during the wait.
+relog, and a dead character is refused. The wait's clock runs over the button's icon,
+the seconds left of 600 (READ `c:0x6a2b70`, `c:0x67e7b4`).
 
 **Refused while the war is on**: a return scroll on the ground `0x18eb`, a
 reverse one `0x18f2` (READ `s:0x4a0380`, `s:0x4a00c0`); and for a guild that has a

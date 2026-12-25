@@ -223,7 +223,8 @@ var cleanupRefs = []ownerRef{
 	{"character_mastery_levels", "character_id", false},
 	{"character_quests", "character_id", false},
 	{"character_default_quests", "character_id", false},
-	{"character_quest_state", "character_id", false}, // round 785
+	{"character_quest_state", "character_id", false},     // round 785
+	{"character_collection_book", "character_id", false}, // round 1095
 	{"guild_members", "character_id", false},
 	{"guild_penalties", "character_id", false}, // round 822, the 72 h penalty
 	{"siege_record", "character_id", false},

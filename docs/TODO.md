@@ -168,8 +168,7 @@ Find all the effects this applies to and what exact times they trigger."
       data is built on both sides (client `union_data.gd` / `guild_data.gd`, server `internal/guild`'s
       unions and `session/union.go`); round 1086: `ExchangeController._trusted` tests the partner's
       guild through `UnionData.is_allied` (`exchange_union_trust_test`).
-- [ ] **The Game tab**: "Exchange Request" (option byte +2, auto-refuse, INFERRED) and "Activate
-      action short cut" (gone: the target menu is always on, the user's call).
+- [x] **The Game tab** -- round 1094. Still greyed: "Open the guide" and "hide players in scenes".
 - [ ] OPEN (exchange.md): what sets the client's +0x7bc (`0x1834` at the request); DealIt's COS check;
       window 0xb2 / 0xaf at completion.
 
@@ -2848,8 +2847,8 @@ is in `docs/protocol/target_window_buffs.md`. Left open:
   - the buff's params (dru, odar, hr, luck, alcu, inti, stri): the book models only run speed;
   - round 838 modelled the premium's other entries: the UIU1 premium time (3/3/13/4, the
     Gold Time, `session/goldtime.go`), BFI1 and UQL1 (`session/compositeextra.go`). Round 839's
-    stalls read the BFI1 override at the open (the avatar stall's question, 0x7160). Left open:
-    quest 224 (CQSP_ALL_POTION_3, the UQL1 grant's quest) is not run.
+    stalls read the BFI1 override at the open (the avatar stall's question, 0x7160). Quest 224
+    (CQSP_ALL_POTION_3, the UQL1 grant's quest) runs since round 1095.
 - [ ] **What `+0x21c == -1` means** for an owner whose 0xB0BD object is destroyed, not attached
       (0x8a5d58).
 - [ ] **Pets** (the CICCos branch shows the viewer too). From round 795 a pet can be selected

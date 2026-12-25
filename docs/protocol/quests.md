@@ -126,11 +126,11 @@ quests calls the player's +0x314 with a rank, `s:0x8f89a1` (1) and `s:0x905d51` 
 | scripted (Lua) | 529 |
 | compiled, setup read | 149 of 154 |
 | questdata only (tutorials, event guide) | 13 |
-| **playable** (every mission modelled, a start NPC) | **671** |
-| **reachable** (playable and every prerequisite chain playable) | **663** |
-| of those, their monsters stand in the world or in the quest's own world | **663** |
+| **playable** (every mission modelled, a start NPC) | **679** |
+| **reachable** (playable and every prerequisite chain playable) | **671** |
+| of those, their monsters stand in the world or in the quest's own world | **671** |
 
-The server offers one playable quest fewer, 670: it holds back `QNO_EU_IVY_3`, whose
+The server offers one playable quest fewer, 678: it holds back `QNO_EU_IVY_3`, whose
 monsters nothing in this data places.
 
 The early game: China's Jangan quests (QNO_CH_SMITH_1, CHEF_1, SOLDIER_EA1_1,
@@ -259,7 +259,7 @@ when it has quest business with the character.
 - `QNO_EU_EASTEU_21` and `QNO_EU_IVY_3`: instance quests no character can reach in this data.
 - What a delivery hands over in return (+0x6a.. of its class) is not given.
 - The 13 questdata-only quests and 5 compiled classes absent from the dump.
-- The talisman quests: no collection book exists here. QNO_KT_HORSE_1's other two keepers.
+- QNO_KT_HORSE_1's other two keepers.
 - How the original writes the time left (here `hh:mm`).
 - The talk answer's wire opcode (0x30D4 built, 0x70D4 handled: both accepted).
 - The default quests a new character is given (round 692) are still recorded,
@@ -283,6 +283,9 @@ quest whose instructions are not found is not offered (the exporter lists it).
 | summon | the item used at its place calls the quest's monster |
 | wait | the quest is done after its minutes, or by its other mission |
 | unique | a unique's death turns the item of everyone in its region |
+| exchange | kills drop an item by chance and level gap; the NPC trades them in by tiers (round 1095) |
+| relay | an item is carried from NPC to NPC, each with its own page |
+| spoil | an item that is lost after its time |
 | talk, drinks, keep | the quest is a conversation, a drinking game, or an item to keep |
 
 A captive or a filled trap lasts its minutes (notices at ten and five), and is lost when the
@@ -293,6 +296,16 @@ Job quests ask for the job's suit; day and night quests for the hour.
 OURS: a use names the selected monster in the request (option 0xC8), as the client keeps the
 selection here; a called monster stays 300 s; a drinking game lost gives the drinks back; the
 quest item bar has no cancel button; the time left is saved once a minute.
+
+## 7c. The collection book (round 1095)
+
+A talisman (item types 3/3/12/5) used from the bag is filed under its theme and slot and spent
+(READ s:0x4a0780, 0x69e790); one filed already answers 0x1818. A theme with as many filed as it
+has slots is accomplished (READ s:0x69ec50), and mission type 13 asks for that alone. The client
+learns its book at world entry (OURS 0x00E1, the character data's own section: `{u32 count, count x
+{u32 theme id, u32 word, u32 bits}}`, READ s:0x69e530) and files a talisman itself from the use's
+answer (READ c:0x87b4da). Table `character_collection_book`; `collection_book.csv` from
+collectionbook_theme.txt and collectionbook_item.txt.
 
 ## 7b. Quests in their own worlds (round 1037)
 

@@ -76,6 +76,7 @@ const INFO_WAR_START := 2
 const INFO_WAR_END := 6
 const INFO_TAX_RATIO := 7
 const INFO_TAKEN := 8
+const INFO_DEFENDERS := 0x10
 const INFO_UNSEALED := 0x0a
 const INFO_REWARDED := 0x13
 const INFO_REWARD_LOST := 0x14
@@ -109,6 +110,7 @@ signal notice(start: bool, minutes: int)
 ## The list came, with the war's waits.
 signal listed
 ## A guild took a fortress during the war.
+signal defenders_changed
 signal taken(fortress: int, guild: String)
 ## Every guard tower of a fortress is down.
 signal unsealed(fortress: int)
@@ -149,6 +151,8 @@ func handle_return(data: PackedByteArray) -> bool:
 	if data.size() >= 3 and data[0] == 2:
 		return_refused.emit(data.decode_u16(1))
 	return true
+## The guilds that defend since the last capture (0x385f kind 0x10): id -> true.
+var defenders := {}
 ## This player's kills and deaths in the running war.
 var kills := 0
 var deaths := 0
@@ -176,6 +180,16 @@ static func relation(fighting: bool, own_guild: String, their_guild: String, all
 	if not fighting or own_guild == "" or their_guild == "":
 		return Relation.NONE
 	return Relation.FRIEND if own_guild == their_guild or allied else Relation.FOE
+
+## Which set a commander's mark is of (READ c:0x998280, 0x9dee5d): white for the
+## own side, red between a defender and an attacker, blue between attackers.
+enum Mark { NONE = -1, OWN, RIVAL, OPPOSED }
+static func mark_side(own_id: int, their_id: int, allied: bool, defending: Dictionary) -> Mark:
+	if own_id == 0 or their_id == 0:
+		return Mark.NONE
+	if defending.has(own_id) != defending.has(their_id):
+		return Mark.OPPOSED
+	return Mark.OWN if defending.has(own_id) or own_id == their_id or allied else Mark.RIVAL
 
 class Cursor:
 	var data: PackedByteArray
@@ -258,6 +272,15 @@ func handle_info(data: PackedByteArray) -> bool:
 				return false
 			rows[id] = row
 			taken.emit(id, String(row["guild"]))
+		INFO_DEFENDERS:
+			c.u32() # the fortress
+			var got := {}
+			for _i in c.u8():
+				got[c.u32()] = true
+			if not c.ok:
+				return false
+			defenders = got
+			defenders_changed.emit()
 		INFO_UNSEALED:
 			var id := c.u32()
 			if not c.ok:
@@ -314,6 +337,8 @@ func handle_info(data: PackedByteArray) -> bool:
 				periods |= bit
 			else:
 				periods &= ~bit
+			if data[0] in [INFO_WAR_START, INFO_WAR_END]:
+				defenders = {}
 			if data[0] == INFO_WAR_END:
 				request = {}
 				kills = 0

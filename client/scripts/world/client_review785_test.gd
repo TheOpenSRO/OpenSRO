@@ -445,6 +445,13 @@ func _test_sprint_trail(world: Node) -> void:
 	world.call("_run_deco", cast, [["group", SkillDeco.SHOT, 1]])
 	world.call("_tick_skill_slides", 0.06)
 	_check(_made.size() == before, "a bare hit event stops the trail")
+	var aim = cast["target"]
+	var gone := Node3D.new()
+	cast["target"] = gone
+	gone.free()
+	world.call("_run_deco", cast, [["group", SkillDeco.SHOT, 1]])
+	_check(typeof(cast["target"]) == TYPE_NIL, "a target gone in mid-cast is let go of")
+	cast["target"] = aim
 	world.call("_tick_skill_slides", 0.2)
 	world.call("_finish_slide_cast", player, 170)
 	_check(_deco_phase(world, player) == SkillDeco.SHOT, "a short dash leaves the strike playing")

@@ -31,6 +31,8 @@ type Player struct {
 	// PeriodTaken reports how many players took a quest in this day or
 	// night (a quest with a PeriodLimit); nil: none.
 	PeriodTaken func(questID int64) int
+	// Grant reports a premium's running grant of a quest; nil: none.
+	Grant func(questID int64) bool
 }
 
 // Log is one character's quest log, keyed by quest id.
@@ -107,6 +109,9 @@ func (c *Catalog) CanStart(p Player, l Log, q *Quest, npc string) Refusal {
 	}
 	if p.Level < q.Level {
 		return RefuseLevel
+	}
+	if q.Rule != nil && q.Rule.Grant && (p.Grant == nil || !p.Grant(q.ID)) {
+		return RefuseElsewhere
 	}
 	if q.ConditionMask&QSCRace != 0 && q.Race >= 0 && p.Race != q.Race {
 		return RefuseRace
@@ -194,8 +199,8 @@ func Start(l Log, q *Quest) (*State, []ItemCount) {
 	s.Left = 60 * q.LimitMinutes
 	l[q.ID] = s
 	var give []ItemCount
-	for _, m := range q.Missions {
-		if m.Type == MissionDeliverItem {
+	for i, m := range q.Missions {
+		if m.Type == MissionDeliverItem && (i == 0 || q.Rule == nil || q.Rule.Kind != RuleRelay) {
 			give = append(give, m.Deliver...)
 		}
 		if m.Type == MissionGatherFromNPC && m.Item != "" && (q.Rule == nil || q.Rule.Supply == 0) {
@@ -289,6 +294,9 @@ func step(q *Quest, s *State, i int, item string) Progress {
 	if s.Status == StatusAchieving && MissionsDone(q, s) {
 		s.Status = StatusAchievedButNotPaid
 		s.Left = 0 // its clocks stop with it
+		if r := q.Rule; r != nil && r.Kind == RuleSpoil {
+			s.Left = 60 * r.Minutes // but for this one: its clock starts
+		}
 		p.Finished = true
 	}
 	return p
@@ -376,8 +384,8 @@ func (c *Catalog) OnTalk(l Log, npc string, has func(code string) int) (out []Pr
 			}
 			switch m.Type {
 			case MissionDeliverItem:
-				if m.Aux {
-					continue
+				if m.Aux || q.Rule != nil && q.Rule.Kind == RuleRelay && Relay(q, s) != len(q.Missions)-1 {
+					continue // a relay's others have a conversation of their own
 				}
 				if !strings.EqualFold(m.NPC, npc) {
 					continue
@@ -438,7 +446,7 @@ func Claim(l Log, q *Quest, npc string) (bool, []ItemCount) {
 // talk of QNO_WC_WAREHOUSE_W_2 says so).
 func ruleItems(q *Quest) []ItemCount {
 	r := q.Rule
-	if r == nil {
+	if r == nil || r.Kind == RuleExchange {
 		return nil
 	}
 	var out []ItemCount

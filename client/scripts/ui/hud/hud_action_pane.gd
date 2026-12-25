@@ -129,6 +129,13 @@ func _fill() -> void:
 			var wait := String(fort_wait.call()) if fort_wait.is_valid() else ""
 			return words if wait == "" else words + "\n" + wait)
 
+## The wait's clock over the return's button (READ c:0x67e7b4), a frame of
+## SkillCooldowns.delay_frame; -1 for none.
+func sweep_return(frame: int) -> void:
+	if slots.has(FORT_RETURN) and _builder != null:
+		var slot: Control = slots[FORT_RETURN]
+		SkillDelayOverlay.apply(slot, _builder.load_texture, frame, -1, Rect2(), slot.get_node_or_null("ItemIcon"))
+
 func _apply_key_tooltips() -> void:
 	for id in KEY_TOOLTIPS:
 		if not slots.has(id):

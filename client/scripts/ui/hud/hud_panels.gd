@@ -874,6 +874,7 @@ signal system_option_requested
 signal video_options_applied(options: VideoOptions)
 ## Round 832: the Option window's Extra tab on Apply / Confirm.
 signal extra_options_applied(values: Dictionary)
+signal game_options_applied
 ## Round 833: the Key Map tab's mouse mode put in force.
 signal mouse_mode_changed(mode: int)
 signal system_restart_requested
@@ -1413,6 +1414,7 @@ func toggle_option() -> OptionWindow:
 	window.closed.connect(close_option)
 	window.video_applied.connect(func(o: VideoOptions) -> void: video_options_applied.emit(o))
 	window.extra_applied.connect(func(v: Dictionary) -> void: extra_options_applied.emit(v))
+	window.game_applied.connect(func() -> void: game_options_applied.emit())
 	window.mouse_mode_changed.connect(func(m: int) -> void: mouse_mode_changed.emit(m))
 	_option = window
 	window.show()
@@ -6197,6 +6199,8 @@ var help_window: Control = null
 var free_pvp_ui: Node = null
 ## Round 1040: the battle arena (ArenaUi), for Escape.
 var arena_ui: Node = null
+## The fortress windows (FortressUi), for Escape.
+var fortress_ui: Node = null
 
 func _escape_close() -> bool:
 	# Ours: the Option window takes Escape first -- its own key handler
@@ -6228,6 +6232,9 @@ func _escape_close() -> bool:
 	if bot_window() != null:
 		_bot_window.hide()
 		UiSounds.window_toggled(false, _interface_shown(), "Escape: bot window")
+		return true
+	# Round 1094 (OURS): a fortress window lies over the talk that opened it.
+	if fortress_ui != null and is_instance_valid(fortress_ui) and bool(fortress_ui.call("escape_close")):
 		return true
 	# Round 841: GDR_STALL (0x21) between the NPC window and the exchange
 	# (READ c:0x79d8c5..0x79d959): its vslot_043, the X -- the owner's 0x70B2,
@@ -6268,6 +6275,8 @@ func _escape_close() -> bool:
 	# (hide, c:0x799cc0(0)). Its place in 0x79d620's list is not read (OURS:
 	# before the panels close_topmost walks).
 	if arena_ui != null and is_instance_valid(arena_ui) and bool(arena_ui.call("escape_close")):
+		return true
+	if collection_ui != null and is_instance_valid(collection_ui) and collection_ui.escape_close():
 		return true
 	if free_pvp_ui != null and is_instance_valid(free_pvp_ui) and bool(free_pvp_ui.call("escape_close")):
 		return true
@@ -7995,6 +8004,9 @@ static func _place_bag_icon(node: Control) -> void:
 	node.position = BAG_SLOT_ICON.position
 	node.size = BAG_SLOT_ICON.size
 
+## Round 1095: the collection book (CollectionUi), World3D's.
+var collection_ui: CollectionUi
+
 ## Round 910: what a right click's use of bag item `item_id` opens instead of
 ## being the plain use, "" for the plain use -- the tests the click made in
 ## this order before round 910, now in one place for the click
@@ -8044,6 +8056,9 @@ func bag_use_special(item_id: int) -> String:
 	# Round 864: a composite item (the premium) asks first too.
 	if is_composite_item(types):
 		return "composite"
+	# Round 1095: a talisman asks first (CollectionUi).
+	if collection_ui != null and CollectionBook.is_talisman(types):
+		return "talisman"
 	# Round 838: the skin change scroll opens its window.
 	if is_skin_change_item(types):
 		return "skin_change"
@@ -8162,6 +8177,9 @@ func _on_inventory_cell_input(event: InputEvent, icon: TextureRect) -> void:
 				open_guild_recall_confirm(slot)
 			"magic_hole":
 				open_magic_hole_box(slot)
+			"talisman":
+				if not collection_ui.ask(item_code_for_id(item_id), _use_bag_item_plain.bind(slot, item_id)):
+					_use_bag_item_plain(slot, item_id)
 			"fgw_ticket":
 				open_fgw_reset_box("", use_fgw_ticket.bind(slot), "FgwTicketConfirm")
 			"use_on":

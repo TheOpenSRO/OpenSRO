@@ -7483,6 +7483,45 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1097 — The world map's guide list, and its "level" box
+
+- READ c:0x6290d0, 0x6279a0, 0x628070, 0x628360, 0x628850, 0x629a10, 0x629c70: panel 11 of `worldmapguide.2dt` has two tabs, areas and monsters, over headings that fold open one at a time. The order is the column of the character's race (0x627ec0); a monster's words have the colour of its level against the character's (above by more than 6, by more than 3, up to 0, below).
+- An area shows a map by its id, or a place of `worldmap_localinfo.txt` by its sign's id (0x628a20). A monster drops the marks there are and marks its own ground (0x628d30). Both turn auto-move off.
+- The box "level" (0x6255c0): the ground of every monster from the character's level to 3 above in 0x80d9d2c6 and to 6 above in 0x80b63143. A monster picked, a quest's map or closing the window unchecks it (the last is OURS, as for the quest's marks).
+- INFERRED: a monster heading's words are UIIT_STT_ and its code (every one is found), and the rows' words are centred.
+- Closes round 850's OPEN on the list and box 31. The tracked quest's NPC signs (0x61bac0) are still not built.
+
+## Round 1096 — The script version of the effects no longer crashes on a worker thread
+
+- The cause of round 1084's crash. READ in the engine's source (`gdscript_vm.cpp`, OPCODE_OPERATOR): the first time an operator line with untyped or mixed operands runs, it stores the operands' types and then the function to call. A second thread between the two calls nothing and the process dies.
+- MEASURED with an engine built to print every such line: 0 are left in `efp_sim.gd`, and none in `nav_graph.gd` on the way a body's height is asked. Those were the scripts that several threads run at once: tests against null and objects, `%`, a whole number's `/`, and `match` on named constants, all written another way now.
+- `efp/first_run_lint_test.gd` keeps both clean. The first cell of a session is prepared alone, so every other line of that work has run once before threads share it.
+- Players' clients simulate effects natively and were not affected there; the height batch is script for everybody.
+- OPEN: other scripts hold such lines (about 1000 in scripts workers touch); by design they do not run on two threads at once.
+
+## Round 1095 — Eight more quests, and the collection book
+
+- Four older quests with rules of their own, READ in the server: the two potion quests (seeds and hearts from kills, traded in by tiers), the soldier's letter that goes round, and the priest's. Their drop chance falls with the level gap as experience does. The seed quest pays by its table (1200 to 10000 skill points) although its own page names 300 to 2500; both are in the data.
+- The collection book: 32 talismans in four themes. A right click asks, the server files it once (READ s:0x4a0780; a second is refused with 0x1818 and kept) and spends it, and the book opens on it with its shine (13 pictures, 100 ms each) and sound (READ c:0x87b4da, 0x58dac0). A filed talisman's click tells its story. The menu's Collection book item opens it.
+- With it the four talisman quests can be done: each asks for a full theme, also one that was full before.
+- The table is `collection_book.csv` beside the quests', written by `export-refdata -mode quests` from two more client files. Without it nothing changes.
+- 671 of 696 quests can be reached. The 25 left: 21 whose own data cannot start or finish them, 3 the original switches off itself, and `QEVENT_GUIDE`, which has no texts.
+- MEASURED in the game: two talismans asked, filed and shown, the story, the menu, Escape.
+- OPEN: the talismans' own drops in the Forgotten World were not walked for here.
+
+## Round 1094 — The Option window's Game tab works
+
+- Its rows are in force and kept: hidden names, whispers and requests refused, the state bars, the camera's second way, the interface's own hiding, the low health picture and sound, and the rest. Three sub-tabs, Default, Apply and Confirm as the original has them.
+- The beginner's mark is the character's, not the computer's: 0x7402 {u8 flags} asks, 0xB402 {u32 uid, u8 flags} tells everybody who sees it, and from level 20 it cannot be put on (READ s:0x518b80). It stands left of the name.
+- A fortress position is told in the spawn record and in 0x30FF, and stands behind the guild's grant name while the war runs or while the guild holds a fortress. The commander and the deputy have a mark over their name on the war's ground, white for one's own side, red between a defender and an attacker, blue between two attackers (READ c:0x9dee5d, 0x998280). Who defends is told to the ground at a capture: 0x385f kind 0x10 {u32 fortress, u8 n, n x u32 guild} (READ s:0x61ecf8); before one, every other side is blue.
+- The guide messages: one of the original's hints a minute, by race and level.
+- OPEN: "Open the guide" needs the new player's guide and "hide players in scenes" has no reader in the original; both rows are greyed.
+- The return to the fortress shows its wait as the clock over the button and over a quick slot that holds it, the seconds left of 600 (READ c:0x6a2b70, 0x67e7b4). Escape closes a fortress window, its question first (OURS: the original's list names none).
+- READ and left as they are: the attack cursor stands over the own guild's guards too (c:0x789a91, 0x9d3160); a player without a guild is sent off the ground, so none stands in a war.
+- A gauge without a picture of its own had a dark back of ours, which hid the warning drawn under it; gauges draw their fill alone now. A state bar stands 20 px higher over a guild line (READ c:0x9df0b2).
+- Practice wars with 60 and 70 programs at Hotan and Bandit: at Hotan the holder kept the fortress; at Bandit it lost it, and both other sides came back for the heart.
+- A cast whose target went away in the middle stopped at its next event with an error, and that blow's number and effect were lost: a freed node equals null in Godot, so the test for one never answered. Found in a practice war.
+- OPEN: a GM's `/tp` onto a raised walkway is saved at the ground's height, so the next login stands in it until the first teleport.
 ## Round 1093 — The warehouse refuses items that cannot be stored (pull request #23 from Zeidev)
 
 - READ s:0x524160: the personal warehouse makes one item test, vslot 0x484 (ref +0x8c bit 12), and refuses with 0x1843 before the fee. The guild warehouse (s:0x5245ed) tests bit 13, no quest or event item, and `CanTrade`. The loader sets the two bits from itemdata column 19, `& 0x80` and `& 0x40` (s:0x6a3516..0x6a3536).
@@ -7537,7 +7576,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - The moved item now also shows in the pet's window at once; a stack did not until the pet was called again.
 - A refused move shows the original's line: the bag is full (0x1807), or the item cannot be stored in a pet's inventory (0x18b1).
 - MEASURED in the game: arrows and bombs went into the pet's bag and moved inside it, a pet's scroll was refused with the line, and the item's tooltip opened in the pet's window.
-- OPEN: a test client without the native readers crashed once in about 340 runs, on a worker thread in the script version of the effect simulation (`EfpSim.growth_bounds`). Released clients carry the native version, which does not run this code. The cause is not known.
+- OPEN: a test client without the native readers crashed once in about 340 runs, on a worker thread in the script version of the effect simulation (`EfpSim.growth_bounds`). Released clients carry the native version, which does not run this code. Round 1096 has the cause.
 
 ## Round 1083 — Devil's spirit swings the weapon, the bow's arrow lets go (pull request #3 from Zeidev)
 

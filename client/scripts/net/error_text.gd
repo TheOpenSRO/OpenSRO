@@ -354,6 +354,7 @@ static func alchemy_line(code: int, table: UiTextTable) -> String:
 ## its default: the real client shows nothing, and this shows the server's
 ## own words.
 const SCROLL_UIIT_BY_CODE := {
+	0x1818: "UIIT_MSG_COLLECTION_WINDOW_RECORD_ERR",
 	0x185b: "UIIT_MSG_STRGERR_WAIT_FOR_REUSE_DELAY",
 	0x185d: "UIIT_MSG_STRGERR_PREV_TELESCROLL_ALREADY_WORKING",
 	0x185e: "UIIT_MSG_STRGERR_CANT_TELEPORT_WITH_CART",

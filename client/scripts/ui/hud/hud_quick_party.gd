@@ -196,6 +196,15 @@ var show_buffs := true
 var hp_caution := false
 var mp_caution := false
 
+## Round 1094: the Game tab's rows; the board is laid out again as 0x5f6a30
+## has it (0x6dae90).
+func set_options(buffs: bool, hp: bool, mp: bool) -> void:
+	hp_caution = hp
+	mp_caution = mp
+	if show_buffs != buffs:
+		show_buffs = buffs
+		rebuild()
+
 ## Injected by the world (each optional):
 ## the player's name (the rebuild skips the member who has it);
 var own_name: Callable

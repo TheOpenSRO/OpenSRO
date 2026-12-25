@@ -95,6 +95,7 @@ func (d guildOpsDeps) setPositions(ctx context.Context, guildID int64, changes [
 	for _, c := range changes {
 		if mm, ok := memberOf(after, c.CharacterID); ok {
 			d.toMembers(after, guild.OpUpdate, guild.EncodeMemberFields(guild.MemberFieldSiege, mm, guild.MemberLive{}), 0)
+			refreshGuildPlate(d.hub, c.CharacterID, after) // its line names the position (round 1094)
 		}
 	}
 	return true
