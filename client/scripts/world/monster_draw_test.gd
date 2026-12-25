@@ -114,8 +114,33 @@ func _test_flying_pick(world: Node) -> void:
 	_check(world.call("_hover_kind_at", middle) == "attack", "a flying monster shows the sword cursor")
 	_check(world.call("_monster_at", middle) == 9901, "the click ray hits the same monster")
 	_check(world.call("_monster_at", cam.unproject_position(Vector3(0, 1, 0))) == -1, "empty ground below stays clickable")
-	cam.global_transform = before
 	holder.free()
+	# Round 1120: a horse, long and low. Its whole box takes the click, head
+	# and tail with it, turned as the body is, and its plate stays put.
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-3, 0, -14), Vector3(3, 16, 10), Vector3(0, 8, 0)])
+	model.idle_animation.bones[0].keyframes[0].position = Vector3.ZERO
+	var horse := MonsterDraw.pick_bounds(model)
+	_check(horse.is_equal_approx(AABB(Vector3(-3, 0, -14), Vector3(6, 16, 24))), "a walking body's box is its skin's (got %s)" % horse)
+	_check(not MonsterDraw.pick_lifts_label(horse, 15.0) and MonsterDraw.pick_lifts_label(bounds, 5.0),
+		"only a skin far above its bones lifts the plate")
+	var ride := Node3D.new()
+	ride.set_meta("monster_id", 9902)
+	ride.add_child(world.call("_monster_collider", 15.0, horse))
+	world.add_child(ride)
+	await physics_frame
+	await physics_frame
+	var aim := func(at: Vector3) -> int:
+		cam.global_position = Vector3(100, 20, 0)
+		cam.look_at(Vector3(0, 20, 0))
+		return world.call("_monster_at", cam.unproject_position(at))
+	_check(aim.call(Vector3(3, 12, -13)) == 9902, "its head takes the click")
+	_check(aim.call(Vector3(3, 12, -18)) == -1, "past its head does not")
+	ride.rotation.y = PI * 0.5
+	await physics_frame
+	await physics_frame
+	_check(aim.call(Vector3(10, 12, -13)) == -1, "turned, the box turns with it")
+	cam.global_transform = before
+	ride.free()
 	skel.free()
 
 func _make_world() -> Node:

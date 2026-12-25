@@ -115,6 +115,15 @@ static func cull_radius(skeleton: Skeleton3D, floor_radius: float) -> float:
 
 const PICK_BOUNDS := &"monster_pick_bounds"
 
+## Round 1120, READ: what a click meets. The mouse pick (c:0x78ee20) asks each
+## object's slot 33 for the ray's distance and keeps the nearest. All the
+## character classes, a COS's and a monster's among them, answer with
+## c:0x9c7620: the ray against one box (c:0xa5b000) in the body's own space,
+## turning with it. The box (+0xa0) is the resource's (c:0x9c4ec0; CCompChar
+## +0xb0, summed over the skin by c:0xc2b2d0) times the body's scale
+## (c:0x9c4510). It is made once and does not follow the clip. INFERRED: the
+## pose it is made in is the idle clip's first; ours is.
+##
 ## Round 963, OURS. A bind pose can lie flat or be centred on the origin.
 ## Death Karra's top bone is at 1.1 there, but its idle mesh is at 7..33.
 ## Measure the drawn skin once at assembly, on a detached copy of the
@@ -162,18 +171,19 @@ static func pick_bounds(model: SkinnedBsrAssembler.AssembledCharacter) -> AABB:
 			bounds = AABB(point, Vector3.ZERO) if first else bounds.expand(point)
 			first = false
 	pose.free()
-	# OURS: keep the existing capsule unless the skin extends more than
-	# half its height above it or starts above its midpoint.
-	var old := label_height(skel)
 	if not bounds.has_volume() or not bounds.is_finite() or bounds.end.y <= 0.0:
-		return AABB()
-	if bounds.end.y <= old * 1.5 and bounds.position.y <= old * 0.5:
 		return AABB()
 	# Burrowing monsters can extend well below the terrain.
 	if bounds.position.y < 0.0:
 		bounds.size.y = bounds.end.y
 		bounds.position.y = 0.0
 	return bounds
+
+## OURS (round 963): whether a skin leaves its bind-pose name height so far
+## behind that the plate goes over the skin instead: more than half that
+## height above it, or starting above its middle.
+static func pick_lifts_label(bounds: AABB, label: float) -> bool:
+	return bounds.has_volume() and (bounds.end.y > label * 1.5 or bounds.position.y > label * 0.5)
 
 ## One template per species model. `assemble` is called once per model path
 ## (a Callable taking the path and returning an AssembledCharacter or null);

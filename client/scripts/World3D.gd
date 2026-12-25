@@ -34990,8 +34990,10 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 			if dressed.is_empty():
 				pick = _monster_templates.pick_bounds_of(template_key)
 				if pick.has_volume():
+					var lifts := MonsterDraw.pick_lifts_label(pick, _monster_templates.label_height_of(template_key))
 					pick = Transform3D(Basis.from_scale(BodyMirror.SCALE * class_scale), Vector3.ZERO) * pick
-					label_height = maxf(label_height, pick.end.y * 1.15)
+					if lifts:
+						label_height = maxf(label_height, pick.end.y * 1.15)
 			var radius := float(dressed["radius"]) if not dressed.is_empty() else _monster_templates.radius_of(template_key)
 			monster_skeleton.set_meta(MonsterDraw.META_RADIUS, maxf(radius * class_scale, label_height))
 			# Round 794: a unique's LOD factor is 0 (an exact CICMonster of
@@ -36163,34 +36165,27 @@ func _drop_click_body(body: Node3D, free: bool = true) -> void:
 			if free:
 				c.queue_free()
 
-## A click-target collider for a monster: a capsule as tall as the model,
-## on the monster layer only, so a ray can pick it out for an attack while
-## it neither blocks movement nor catches the ground-snap ray.
+## A click-target collider for a monster or a COS, on the monster layer only,
+## so a ray can pick it out for an attack while it neither blocks movement nor
+## catches the ground-snap ray: its body's box (round 1120, READ,
+## MonsterDraw.pick_bounds), or OURS, without one, a capsule as tall as it.
 func _monster_collider(height: float, pick: AABB = AABB()) -> StaticBody3D:
-	var shape := CapsuleShape3D.new()
-	shape.height = maxf(height, 1.0)
-	shape.radius = maxf(height * 0.3, 1.0)
 	var sb := StaticBody3D.new()
 	sb.name = "ClickBody"
 	sb.collision_layer = MONSTER_COLLISION_LAYER
 	sb.collision_mask = 0
 	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	cs.position = Vector3(0.0, shape.height * 0.5, 0.0)
 	if pick.has_volume():
-		# The same solid serves hover, selection and double-click. Fit the
-		# floating body along its length, leaving the ground below clear.
-		var along_z := pick.position.y > 0.0 and pick.size.z > pick.size.y
-		var length := pick.size.z if along_z else pick.size.y
-		var width := minf(pick.size.x, pick.size.y if along_z else pick.size.z)
-		shape.radius = maxf(1.0, minf(width * 0.5, length * 0.5))
-		shape.height = maxf(length, 2.0 * shape.radius)
+		var box := BoxShape3D.new()
+		box.size = pick.size
+		cs.shape = box
 		cs.position = pick.get_center()
-		if pick.position.y == 0.0:
-			# A ground creature's tail can run far behind its feet.
-			cs.position = Vector3(0.0, shape.height * 0.5, 0.0)
-		if along_z:
-			cs.rotation.x = PI * 0.5
+	else:
+		var shape := CapsuleShape3D.new()
+		shape.height = maxf(height, 1.0)
+		shape.radius = maxf(height * 0.3, 1.0)
+		cs.shape = shape
+		cs.position = Vector3(0.0, shape.height * 0.5, 0.0)
 	sb.add_child(cs)
 	return sb
 
@@ -44878,6 +44873,7 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 	_cos_ground_missed(rec.uid, y)
 	body.rotation.y = RemoteFacing.yaw_of(RemoteFacing.from_wire_angle(rec.angle), _cos_front())
 	var height := 2.0 * PLAYER_SCALE_RATIO
+	var pick := AABB()
 	var skel: Skeleton3D = null
 	if model != "":
 		var assembled := _monster_templates.instance(model, _monster_assemble if _monster_assemble.is_valid() else _assemble_monster_model)
@@ -44887,6 +44883,7 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 			height = _monster_templates.label_height_of(model)
 			skel.set_meta(MonsterDraw.META_RADIUS, _monster_templates.radius_of(model))
 			BodyMirror.apply(skel)
+			pick = Transform3D(Basis.from_scale(BodyMirror.SCALE), Vector3.ZERO) * _monster_templates.pick_bounds_of(model)
 			body.add_child(skel)
 			_animate(assembled)
 			_body_fx_attach(skel, assembled.parsed, model)
@@ -44900,7 +44897,7 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 	body.set_meta("cos_uid", rec.uid)
 	body.set_meta("cos_rec", rec)
 	body.set_meta("cos_height", height)
-	body.add_child(_monster_collider(height))
+	body.add_child(_monster_collider(height, pick))
 	var label := _name_plate("", height / (1.0 + NAME_PLATE_CLEARANCE_FRACTION))
 	label.name = "Label"
 	# Round 811: both lines in the original's plate (_retail_plate_look).

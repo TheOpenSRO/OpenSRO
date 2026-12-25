@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1120 — A click on a pet or a monster meets its body's box
+
+- READ: the mouse pick (c:0x78ee20) asks each object's slot 33 for the ray's distance and keeps the nearest. All the character classes answer with c:0x9c7620: the ray against one box in the body's space (c:0xa5b000), turning with it. The box is the resource's, summed over the skin (c:0xc2b2d0), times the body's scale (c:0x9c4510); it does not follow the clip.
+- Ours was an upright capsule by the body's height, for every pet and for all but the flying monsters. MEASURED: a horse's skin reaches 13.7 ahead of its feet, the capsule 7.7; a tiger's 18.5, the capsule 4.8. Clicks on heads and tails went to the ground.
+- `MonsterDraw.pick_bounds` keeps the box of every skin, `_monster_collider` makes it, `_cos_build_body` has it too. The name plates stand where they stood (`pick_lifts_label`, round 963's rule).
+- INFERRED: the box is made in the idle clip's first pose. OURS: nothing of it below the feet.
+- OPEN: the original casts 3 x 3 rays around the cursor, ours one. Other players and NPCs keep their own shapes.
+
 ## Round 1121 — An instant death closes trades and stalls (pull request #41 from Zeidev)
 
 - With -player-dead-state off, a death that respawns the character at once also closes their exchange (0x182b), closes or leaves their stall (0x3c0e) and empties their potion queue, as a death with the flag on does (READ s:0x529ce0, s:0x529ca4, s:0x4e67b0). Before, a trade or a stall stayed open and queued potion steps landed on the respawned character.
@@ -7571,7 +7579,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - "target not found", "skill on cooldown" and "skill not known" were shown as the server words them. They read "Invalid target", "Still have time to reuse the skill." and "An unknown skill." now (READ, the error dispatcher c:0x7b8b40: 0x3006, 0x3005, 0x3003). "too far away" stays: the original has no such refusal.
 - Checked, nothing wrong: an ordinary item's tooltip without a description. MEASURED: potions, weapons, armour and arrows have no `_TT_DESC` row in the archive; each item whose key has a row shows it.
 - Checked, kept: the store's "Buy back" starts at the window's left edge. Its record is 43 wide and right-aligned and the text is wider, so CIFStatic's rule runs it out to the left.
-- OPEN: how the original finds the pet under the mouse. Ours is a capsule by the body's height, which a horse's head and tail stand out of.
+- How the original finds the pet under the mouse: round 1120.
 
 ## Round 1107 — An item move during a suit change cancels the change (pull request #29 from Zeidev)
 
