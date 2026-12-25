@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.815**, updated 2026-12-25.
+Client **v0.1.816**, updated 2026-12-25.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -250,6 +250,7 @@ Find a party, start a guild or train apprentices.
 | Guild recall | ✅ Supported | Level 5 guild masters can summon members from town once an hour. |
 | Guild emblems | 🟡 Partial | Display guild and union emblems above members’ names. |
 | Guild war | ✅ Supported | Declare war on another guild and fight its members. |
+| Helper mark | ✅ Supported | Show others that you are happy to help with a mark over your head. |
 | Union | ✅ Supported | Form an alliance of up to eight guilds. |
 | Friends list | ✅ Supported | Add friends by name and see who is online. |
 | Mail / letters | ✅ Supported | Send, read, reply to and delete letters, even when the recipient is offline. |
