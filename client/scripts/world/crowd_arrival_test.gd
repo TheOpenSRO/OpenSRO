@@ -36,6 +36,9 @@ func _initialize() -> void:
 		print("FAIL the suite never reported (a script error stopped it)")
 		quit(1))
 	await process_frame
+	# Round 1124: arrivals and departures over a frame's budget wait for the
+	# next one, and on a loaded box the budget is the clock's. Not tested here.
+	OtherCrowd.FrameBudget.unlimited = true
 	var world := _make_world()
 	if world != null:
 		await _test_arrival(world)
@@ -270,11 +273,12 @@ func _test_async_templates(world: Node) -> void:
 	app.add_body(1908, "char\\test\\woman.bsr")
 	app._items[5001] = {"models": PackedStringArray(["item\\chest_a.bsr"]), "type_ids": PackedInt32Array([3, 1, 1, 3]), "code": "ITEM_CHEST"}
 	app._full_items_loaded = true
+	# A kind's task ends when the test lets it (round 1124; a stand-in that
+	# only took a while still finished first on a loaded box).
+	var man_gate := Semaphore.new()
+	var woman_gate := Semaphore.new()
 	app.body_assembler = func(path: String) -> SkinnedBsrAssembler.AssembledCharacter:
-		# A new kind's task takes a while (round 756: the stand-in finished
-		# between two spawns on a loaded box, and the "waits" case raced it).
-		if path.contains("woman"):
-			OS.delay_msec(500)
+		(woman_gate if path.contains("woman") else man_gate).wait()
 		var s3 := Skeleton3D.new()
 		s3.add_bone("Bip01")
 		var t := SkinnedBsrAssembler.AssembledCharacter.new()
@@ -294,12 +298,14 @@ func _test_async_templates(world: Node) -> void:
 	# and a man far: the far man (ready) is dressed, the near woman waits.
 	world.call("_spawn_or_update_other", 401, "Man1", here + Vector3(0, 0, -10), {1: 5001}, "CHAR_TEST_MAN")
 	_check(not gaits.has(401) and app.preparing(), "a body whose templates are being made waits; its task runs")
+	man_gate.post(64)
 	app.wait_prepared()
 	world.call("_pump_other_builds")
 	_check(gaits.has(401), "once adopted it is dressed")
 	world.call("_spawn_or_update_other", 402, "Woman1", here + Vector3(0, 0, -5), {1: 5001}, "CHAR_TEST_WOMAN")
 	world.call("_spawn_or_update_other", 403, "Man2", here + Vector3(0, 0, -50), {1: 5001}, "CHAR_TEST_MAN")
 	_check(gaits.has(403) and not gaits.has(402), "a farther body of a ready kind is dressed; the nearer one of a new kind waits")
+	woman_gate.post(64)
 	app.wait_prepared()
 	world.call("_pump_other_builds")
 	_check(gaits.has(402) and (queue as OtherCrowd.BuildQueue).is_empty(), "and the waiting one once its kind is made")
