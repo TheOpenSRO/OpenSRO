@@ -2459,9 +2459,9 @@ Round 660 (`docs/protocol/monster_ai.md`, "Nests on the map"; WORLD_ISSUES.md, r
       check the other six uniques' spots too. Related: a GM `/spawn` monster on the Jangan plaza deck is
       drawn on the terrain 14.2 below the deck (round 701 found it; `_terrain_hit_height` uses the
       terrain-only mask).
-- [ ] **`/goto <unique>`** does not know a full-map unique's current spot (`gmSpeciesLookup` marks
-      table species Unplaced). A `/goto` that follows a unique's rotation, and a `/uniques` list, were
-      offered to the user 2026-10-03; not asked for yet.
+- [x] **`/goto <unique>`** finds a full-map unique's live rotation spot (`Deps.liveSpecies` in
+      `gm.go`); an absent unique still gets the Unplaced refusal. A `/uniques` list was offered but
+      not asked for.
 - [x] ~~The uniques~~ -- **round 661**: the seven field uniques rotate over their 70 spots (the
       build pin 0x55efe0, the re-pin at death with its last-nest bias 0x55eec0, every nest of a
       capped hive re-armed 0x560e50), fight with their own skills under their tactics, summon by

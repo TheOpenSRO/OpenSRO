@@ -677,6 +677,13 @@ func (d *Deps) gotoSpot(actor Actor, args []string) Result {
 	}
 	if sp, ok := d.findSpecies(want); ok {
 		if sp.Unplaced {
+			if m, live := d.liveSpecies(want); live {
+				res := Result{Text: fmt.Sprintf("going to %s at %.0f, %.0f in %s", m.Name, m.X, m.Z, m.Zone), HasPos: true, X: m.X, Z: m.Z}
+				if m.Zone != actor.Zone {
+					res.Zone = m.Zone
+				}
+				return res
+			}
 			return refuse(fmt.Sprintf("%s (%s, id %d) is not placed anywhere by the server; /spawn puts one next to you", sp.Name, sp.CodeName, sp.RefObjID))
 		}
 		res := Result{Text: fmt.Sprintf("going to %s at %.0f, %.0f in %s", sp.Name, sp.X, sp.Z, sp.Zone), HasPos: true, X: sp.X, Z: sp.Z}
@@ -686,6 +693,21 @@ func (d *Deps) gotoSpot(actor Actor, args []string) Result {
 		return res
 	}
 	return refuse("no place called " + strings.Join(args, " ") + ". Zones: " + strings.Join(d.Zones, ", ") + ". Monsters: " + d.speciesNames())
+}
+
+// liveSpecies finds an unplaced species' currently spawned monster (a unique
+// on its rotation spot) by display name, code name or characterdata id.
+func (d *Deps) liveSpecies(want string) (combat.Monster, bool) {
+	if d.Monsters == nil {
+		return combat.Monster{}, false
+	}
+	for _, m := range d.Monsters.AppendAll(nil) {
+		if strings.ToLower(m.Name) == want || strings.ToLower(m.CodeName) == want ||
+			strconv.FormatInt(int64(m.RefObjID), 10) == want {
+			return m, true
+		}
+	}
+	return combat.Monster{}, false
 }
 
 // give adds an item to the bag; the optional third argument is the plus
