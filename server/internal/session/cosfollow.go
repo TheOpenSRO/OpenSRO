@@ -315,6 +315,14 @@ func cosLeg(o *cosObj, from, to world.Position) (end world.Position, wall bool) 
 	// kind collides alike in the original (s:0x485740 -> vslot_012), so
 	// MoverCOS walks the same mesh a player does.
 	leg := moverLeg(MoverCOS, o.zone, from, to)
+	// A closed fortress gate stops a COS's leg too, as it stops a player's
+	// (gateStop): the pet is not looked at by the gate's own collision.
+	if f := fortressStanding.Load(); f != nil {
+		if x, z, blocked := f.gateStop(world.Entity{CharacterID: o.owner, Zone: o.zone, Pos: from},
+			from.X, from.Z, leg.End.X, leg.End.Z); blocked {
+			leg.End.X, leg.End.Z, leg.Wall = x, z, true
+		}
+	}
 	return leg.End, leg.Wall
 }
 

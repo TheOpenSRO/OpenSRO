@@ -21,9 +21,9 @@ rounds 1055-1075). Its OPEN points are kept in that document; the ones worth pic
       instead of `#TARGET` / `#BSR` / `#EFFECT` / `#SOUND`; both kinds are read here (INFERRED).
 - [ ] When the original's upgrade time starts again after a lost war (OURS: not).
 - [ ] Whether a monster drops the blacksmiths' hammers (no known table names one).
-- [ ] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped and
-      pets are not looked at (OURS); an open gate lets blows through (OPEN: the flag does not
-      change with the gate's state).
+- [x] Gate collision: who stands more than 100 above the foot (on the wall) is not stopped (READ),
+      and COS legs now stop at a closed gate through `cosLeg`/`gateStop` as players do. An open gate
+      still lets blows through (OPEN: the flag does not change with the gate's state).
 - [x] Round 1074's rain around the character and the Christmas snow, and the skill cooldown
       group (PR #10), have no open items.
 

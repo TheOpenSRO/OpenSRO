@@ -64,6 +64,15 @@ func TestFortressGates1058(t *testing.T) {
 	}
 	f.battles[1].Holder = 0
 	want("nobody's fortress", 7, 1900, true)
+	// A COS's leg meets the same closed gate (cosLeg).
+	o := &cosObj{owner: 8, zone: bucket}
+	end, wall := cosLeg(o, world.Position{X: x0, Y: 0, Z: z0}, world.Position{X: x1, Y: 0, Z: z1})
+	if !wall || math.Abs(math.Hypot(end.X-x0, end.Z-z0)-49.8) > 0.01 {
+		t.Errorf("a COS crossed the closed gate: wall=%v way=%.2f", wall, math.Hypot(end.X-x0, end.Z-z0))
+	}
+	if _, wall := cosLeg(o, world.Position{X: x0, Y: 123, Z: z0}, world.Position{X: x1, Y: 123, Z: z1}); wall {
+		t.Error("a COS above the gate was stopped")
+	}
 	gate.State = siege.StateOpen
 	want("an open gate", 8, 1900, false)
 	gate.State = siege.StateBroken
