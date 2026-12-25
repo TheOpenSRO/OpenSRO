@@ -13,7 +13,7 @@ Open them against `dev`. These checks run, on GitHub's own machines:
 
 | Check | What it wants |
 |---|---|
-| Pull request rules | no game data, built files, archives or files over 1 MB in any commit; no conflict markers |
+| Pull request rules | no game data, built files, archives or files over 1 MB in any commit; no conflict markers; your own name on every commit |
 | Build & test server (Go) | builds, `gofmt`, generated files up to date, `go vet`, all tests |
 | Validate client (Godot) | imports, every script compiles, all client suites |
 | Native readers (Rust) | the native library builds; the client suites pass with it loaded |
@@ -28,7 +28,23 @@ Open them against `dev`. These checks run, on GitHub's own machines:
 
 ## Your name on your work
 
-Commit under your own name, with an email address linked to your GitHub
-account (GitHub's `noreply` address works). GitHub credits a commit to the
-account its author email belongs to, not to whoever opened the pull request.
+Every commit has to name the person who wrote it as its author, so that you get the credit and
+the history can be audited. GitHub credits a commit to the account its author email belongs to,
+not to whoever opened the pull request. Set this once in your clone, with an email address
+linked to your GitHub account. The `noreply` address on
+[your email settings page](https://github.com/settings/emails) keeps the real one private:
+
+    git config user.name "Your name"
+    git config user.email "ID+login@users.noreply.github.com"
+
+- **Never commit as `OpenSRO` or `contact@opensro.org`.** That is the project's own name. The
+  "Pull request rules" check fails a pull request from a fork that does.
+- **Working with an AI tool?** You are still the author. Check the name it commits under, and
+  list the tool in a `Co-authored-by:` line if you like.
+- **Already committed under another name?** Set the two values above, then in your branch:
+
+      git fetch https://github.com/TheOpenSRO/OpenSRO.git dev
+      git rebase FETCH_HEAD --exec 'git commit --amend --no-edit --reset-author'
+      git push --force-with-lease
+
 Merged work is also listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).

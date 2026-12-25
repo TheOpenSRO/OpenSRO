@@ -18,6 +18,12 @@ the `OPENSRO_*` variables use the new one (`docs/WORLD_ISSUES.md`, round 704).
   features.
 - **Never run Godot on the host machine.** Godot is only run on the dedicated render/RE box (`192.168.10.78`, see `docs/RENDER_BOX.md`), never locally on the developer's machine.
 - **Branch policy**: work on `dev`, never push to `main` directly. See `CONTRIBUTING.md`.
+- **An outside contribution carries the contributor's name.** When you work for somebody who is
+  not a maintainer, the author of every commit is that person, with their own GitHub email:
+  never `OpenSRO`, `contact@opensro.org` or a bot. Check `git config user.name` and
+  `user.email` before the first commit and ask them if they are not theirs; an AI tool goes in
+  a `Co-authored-by:` line. The pull request check refuses anything else (`CONTRIBUTING.md`,
+  "Your name on your work").
 - **Every release has a changelog.** Before tagging, write `docs/release_notes/<tag>.md`: a title
   saying what the release is about and one line per player-facing change. The game shows it
   (Help > Release notes) and the release build fails without it (`docs/release_notes/README.md`).

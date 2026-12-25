@@ -3,6 +3,8 @@
 # only at the result: a file added in one commit and removed in the next stays in the history
 # after a merge.
 # Usage: pr_rules.sh <base commit> <head commit> [base branch]
+# PR_OUTSIDE=true (a pull request from a fork) also asks for the contributor's own name on
+# every commit; PR_AUTHOR is their GitHub login, for the message.
 set -euo pipefail
 base="$1"; head="$2"; into="${3:-dev}"
 max_bytes=1048576
@@ -33,6 +35,18 @@ while IFS= read -r c; do
     fi
   done < <(git -c core.quotePath=false diff-tree -r -m --root --no-commit-id --no-renames --numstat --diff-filter=AM "$c" | sort -u)
 done < <(git rev-list --no-merges "$base..$head")
+
+# The history has to show who wrote the work: GitHub credits a commit to its author's email,
+# not to whoever opened the pull request (CONTRIBUTING.md, "Your name on your work").
+if [ "${PR_OUTSIDE:-false}" = true ]; then
+  while IFS=$'\t' read -r s name email; do
+    who="$(tr '[:upper:]' '[:lower:]' <<< "$name $email")"
+    case "$who" in
+      opensro\ * | *@opensro.org | *'[bot]'*)
+        err "$s has \"$name <$email>\" as its author, not ${PR_AUTHOR:-you}. Commit under your own name; CONTRIBUTING.md, \"Your name on your work\", has the commands" ;;
+    esac
+  done < <(git log --no-merges --format='%h%x09%an%x09%ae' "$base..$head")
+fi
 
 # Conflict markers left in, on the lines this pull request adds.
 marks="$(git diff "$base...$head" | grep -nE '^\+(<<<<<<< |>>>>>>> )' || true)"
