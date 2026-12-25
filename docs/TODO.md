@@ -2400,11 +2400,11 @@ interest, the paged list and the sleep"; WORLD_ISSUES.md, round 656). Left:
       screen with no reason given~~ -- round 788: retail's drop box (`NetOffBox`, READ slot 40
       0x862450: MsgBoxINIF titled `UIIT_STT_CONFIRM_BOX`, `UIIT_MSG_MSGBOX_NETOFF`, Confirm only),
       whose Confirm **quits the client** as retail's does (0x641eb0 -> CPSQuit).
-- [ ] **In the world, a session the server closes still lands on the login screen with no reason.**
-      `World3D._on_disconnected` changes to `Login.tscn`. Retail (READ, CPSMission::vslot_040
-      0x84ae90) shows the same NETOFF box and quits on Confirm (to the title only when a logout or
-      restart was already under way, +0x39c == 2). Not changed in round 788: the QA reconnect hooks
-      (`OPENSRO_QA_RECONNECT_VIA_LOGIN`, round 558) ride the return to the title.
+- [x] **In the world, a session the server closes still lands on the login screen with no reason** --
+      round 1090: `World3D._on_disconnected` shows the NETOFF box (`NetOffBox.show_on`) and quits
+      on Confirm, as CPSMission::vslot_040 0x84ae90 does; it still returns to `Login.tscn` when a
+      logout/restart was under way (`_return_to_login`) or on the QA reconnect hook
+      (`netoff_world_test`).
 - [ ] **Round 788 (OPEN): the "[Block Detail]" button** of a punishment whose reason ends in '#'
       (READ 0x86c136..0x86c416: id 800, 15 s, opens the address in Internet Explorer) is not built;
       the message shows the text before the '#'.

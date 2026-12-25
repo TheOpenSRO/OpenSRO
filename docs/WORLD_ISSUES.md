@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1090 — A connection lost in the world says so, and Confirm quits (pull request #19 from Zeidev)
+
+- A connection the server closed in the world dropped the player on the login screen with no reason. READ `CPSMission::vslot_040` c:0x84ae90: unless a restart is under way (+0x39c is 2, then the reset at 0x788180), it shows the front-end's box (0x8839e0, type 1), whose Confirm quits the client (0x641eb0). Ours does the same now.
+- The box is on a layer of its own, so it shows with the interface hidden too.
+- A server restart therefore ends in this box, not on the login screen.
+
 ## Round 1089 — The cursor notices a window opening under a still mouse (pull request #15 from Zeidev)
 
 - A window opened or closed under a mouse that did not move kept the old cursor until it moved. The original tests what is under the mouse on every hover tick (250 ms); ours now pushes a motion of no distance through the viewport on that tick.

@@ -23682,6 +23682,7 @@ func _qa_reconnect(when: String, armed_tick: int) -> void:
 	print("QA RECONNECT: leaving the world at frame %d, tick %d (%s, route %s, entry %d, %d cells still queued, %d preparing)" % [
 		Engine.get_frames_drawn(), armed_tick, when, "login" if via_login else "direct", _qa_entry, _load_queue.size(), _cell_jobs.size()])
 	if via_login:
+		_return_to_login = true
 		NetClient.disconnect_from_server()
 		return
 	if NetClient.disconnected.is_connected(_on_disconnected):
@@ -30464,6 +30465,7 @@ func _logout_leave(mode: int) -> void:
 	if mode == LogoutNet.MODE_EXIT:
 		get_tree().quit()
 	else:
+		_return_to_login = true
 		NetClient.disconnect_from_server()
 
 ## Raises a centre-screen banner for a line of `kind` on the instance the
@@ -33922,9 +33924,42 @@ func _on_unstuck_result(ok: bool, wait_seconds: int) -> void:
 		_log_system("Unstuck: not possible right now.")
 	print("World3D: /unstuck answered ok=%s wait=%d" % [str(ok), wait_seconds])
 
+## Round 1090: whether the close returns to the login screen instead of the
+## NETOFF box: a Restart under way (LogoutNet's 0x300A, _logout_leave) or the
+## QA reconnect through the front-end (OPENSRO_QA_RECONNECT_VIA_LOGIN).
+var _return_to_login := false
+var _netoff_box: NetOffBox = null
+
 func _on_disconnected() -> void:
 	_clear_pvp_contacts()
-	get_tree().change_scene_to_file("res://scenes/Login.tscn")
+	if _return_to_login:
+		get_tree().change_scene_to_file("res://scenes/Login.tscn")
+		return
+	# Round 1090: retail's world shows the same NETOFF box the front-end does
+	# and quits on Confirm (READ, CPSMission::vslot_040 0x84ae90); the title
+	# is reached only when a logout or restart was already under way (+0x39c == 2).
+	if not is_inside_tree():
+		return
+	_show_disconnect_box()
+	print("WORLD: disconnected -- the NETOFF box is up")
+
+## Round 1090 review: the NETOFF box lives on a CanvasLayer of its own, not
+## under ui_control, whose visibility the hide-interface key toggles -- a
+## close while the HUD was hidden left nothing on screen.
+func _show_disconnect_box() -> NetOffBox:
+	if _netoff_box != null and is_instance_valid(_netoff_box):
+		return _netoff_box
+	_netoff_box = show_netoff_on_layer(self, _media_pk2, _ui_text_table)
+	return _netoff_box
+
+## Round 1090 review: the box's own CanvasLayer, built here so the suite can
+## check it without a world.
+static func show_netoff_on_layer(parent: Node, media: Pk2Reader, table: UiTextTable) -> NetOffBox:
+	var layer := CanvasLayer.new()
+	layer.name = "NetOffLayer"
+	layer.layer = 100
+	parent.add_child(layer)
+	return NetOffBox.show_on(layer, media, table)
 
 # --- Monsters tab ---------------------------------------------------------
 
