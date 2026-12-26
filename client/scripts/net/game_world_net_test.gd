@@ -166,9 +166,9 @@ func _gate_select() -> void:
 		"Seth's gate: 5 of 32 inside, and the rest as ever")
 	var plain := GameWorldNet.decode_gate_select(hex.hex_decode(), true)
 	_check(int(plain.get("inside", 0)) == -1 and Array(plain["ids"]) == [0x1c], "Seth's gate from an older server: no count")
-	var counted: Array = TempleUi.seth_lines(seth, func(k: String) -> String: return "In %d/%d" if k == TempleUi.SETH_KEY else k)
+	var counted: Array = TempleNet.seth_lines(seth, func(k: String) -> String: return "In %d/%d" if k == TempleNet.SETH_KEY else k)
 	_check(counted.size() == 2 and String(counted[1]["text"]) == "In 5/32", "its line after a blank one")
-	_check(TempleUi.seth_lines(plain, func(k: String) -> String: return k).is_empty(), "no count, no line")
+	_check(TempleNet.seth_lines(plain, func(k: String) -> String: return k).is_empty(), "no count, no line")
 	_check(TempleNet.side_lines(20, 9, func(k: String) -> String: return k).is_empty(), "29 inside: the desert gates say nothing")
 	_check(Array(TempleNet.side_lines(20, 11, func(k: String) -> String: return k.trim_prefix("UIIT_PAG_COMPANY_"))) == ["MERCHANT / HENTER 64%", "THIEF 36%"],
 		"31 inside: 20 of 31 is 64 %, cut off, and the rest")

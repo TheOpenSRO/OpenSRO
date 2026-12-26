@@ -20,7 +20,6 @@ const POINTS_EVERY_S := 10.0
 ## the one that names its room's players (READ c:0x6fac20).
 const SIDE_GATES := ["STORE_DESERT_MERCHANT_HUNTER_GATE", "STORE_DESERT_THIEF_GATE"]
 const SETH_GATE := "INS_TEMPLE_SETH_TELEPORT"
-const SETH_KEY := "UIIT_STT_EGYPT_SHRINE_SETH_ENTRANCE_NUMBER"
 
 var world: Node
 var window: TempleReputationWindow
@@ -73,16 +72,6 @@ func on_sides(data: PackedByteArray) -> void:
 	print("TEMPLE sides %s -> %s" % [str(d), str(lines)])
 	if not lines.is_empty():
 		world.call("_note_open_gate", SIDE_GATES, lines)
-
-## The lines of Seth's gate: a blank and "inside / most" ([] with no count).
-static func seth_lines(reply: Dictionary, text: Callable) -> Array:
-	if int(reply.get("inside", -1)) < 0:
-		return []
-	var fmt := String(text.call(SETH_KEY))
-	if fmt.count("%d") != 2:
-		return []
-	return [{"text": "", "colour": Color.WHITE, "bold": false},
-		{"text": fmt % [int(reply["inside"]), int(reply["most"])], "colour": GameWorldNet.GATE_NOTE_COLOUR, "bold": false}]
 
 func on_board(data: PackedByteArray) -> void:
 	var d := TempleNet.decode_board(data)

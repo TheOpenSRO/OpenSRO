@@ -32523,7 +32523,7 @@ func _on_gate_selected(entity: int, reply: Dictionary) -> void:
 		dests.append(GameWorldNet.dest_line(n, GameWorldNet.dest_place(d, text, _own_region_id()), text))
 		n += 1
 	var lines: Array = _structure_world().gate_lines(entity, text) if (reply["ids"] as PackedByteArray).has(GameWorldNet.ID_TELEPORT) else []
-	lines.append_array(TempleUi.seth_lines(reply, text))
+	lines.append_array(TempleNet.seth_lines(reply, text))
 	print("GATE select: uid %d '%s' ids %s, %d destination(s)" % [entity, code, Array(reply["ids"]), dests.size()])
 	if _hud_panels != null:
 		_hud_panels.open_gate_talk(_talk_npc_name if _talk_npc_name != "" else "...", _npc_greeting_text(code), lines, dests)
