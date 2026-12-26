@@ -141,6 +141,9 @@ static func compose(item: ItemTableReader.Item, ctx: Dictionary) -> Array:
 	# Round 795: a pet's summon scroll (3/2/1) has its own builder.
 	if is_pet_scroll(item):
 		return compose_pet_scroll(item, ctx)
+	# Round 1153: and the Rogue's monster mask (3/2/2).
+	if is_monster_mask(item):
+		return compose_monster_mask(item, ctx)
 	# Round 869: a Dimension hole (3/3/12/7) through the generic builder.
 	if DimensionHole.is_hole(item.type_ids):
 		return compose_dimension_hole(item, ctx)
@@ -844,6 +847,36 @@ static func is_pet_scroll(item: ItemTableReader.Item) -> bool:
 static func is_ride_scroll(item: ItemTableReader.Item) -> bool:
 	return item != null and item.type_ids.size() >= 4 and item.type_ids[0] == 3 \
 		and item.type_ids[1] == 3 and item.type_ids[2] == 3 and item.type_ids[3] == 2
+
+## A monster's name by its RefObjID, "" when unknown (World3D binds it).
+static var monster_name_of: Callable
+
+## Whether `item` is the Rogue's monster mask (TypeID 3/2/2, c:0x666cb0).
+static func is_monster_mask(item: ItemTableReader.Item) -> bool:
+	return item != null and item.type_ids.size() >= 4 and item.type_ids[0] == 3 \
+		and item.type_ids[1] == 2 and item.type_ids[2] == 2
+
+## The mask's tooltip, UI_SILKMALL 0x685b80 (READ): the name and a blank; the
+## type, beige, and a blank; the description and its blank; "%s : %s"
+## UIIT_STT_MONSTER + the held monster's name, white, when it has a row; the
+## requirements and the price.
+static func compose_monster_mask(item: ItemTableReader.Item, ctx: Dictionary) -> Array:
+	var lines: Array = []
+	var t: Callable = ctx.get("text", func(_k, f): return f)
+	_name_line(lines, item, ctx, 0, false)
+	_add(lines, "%s: %s" % [t.call("UIIT_STT_ITEM_TYPE", "Sort of item"), String(ctx.get("type_name", ""))], BEIGE)
+	_blank(lines)
+	_description(lines, ctx)
+	var ref := int((ctx.get("instance", {}) as Dictionary).get("monster_ref", 0))
+	var monster := String(monster_name_of.call(ref)) if ref > 0 and monster_name_of.is_valid() else ""
+	if monster != "":
+		_add(lines, "%s : %s" % [t.call("UIIT_STT_MONSTER", "Monster"), monster], WHITE)
+	if item.required_character_level() > 0 or item.req_gender != ItemTableReader.REQ_GENDER_ANY:
+		_requirements(lines, item, ctx, t)
+	if int(ctx.get("price", -1)) >= 0:
+		_blank(lines)
+	_price(lines, ctx, t)
+	return lines
 
 ## A summon item's own fields as compose() reads them from ctx["instance"]:
 ## "cos_state" (CosNet.ITEM_STATE_*), "cos_ref" (the pet's RefObjID), "cos_name"

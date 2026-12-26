@@ -53,6 +53,8 @@ static func fields(item: ItemTableReader.Item, inst: Object) -> Dictionary:
 	# (ItemTooltipLines.compose_pet_scroll reads these).
 	if item != null and inst is ItemInstance and ItemTooltipLines.is_pet_scroll(item):
 		return ItemTooltipLines.cos_fields(inst as ItemInstance)
+	if item != null and inst is ItemInstance and ItemTooltipLines.is_monster_mask(item):
+		return {"monster_ref": (inst as ItemInstance).monster_ref}
 	if item == null or inst == null or not _scripts():
 		return {}
 	# Round 789: an avatar's or devil's spirit's tooltip takes its options

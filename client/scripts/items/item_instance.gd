@@ -68,6 +68,8 @@ var cos_state: int = 0
 var cos_ref: int = 0
 var cos_name := ""
 var cos_rent_secs: int = 0
+## Round 1153: the RefObjID of the monster a mask (3/2/2) holds.
+var monster_ref: int = 0
 var rent_read_msec: int = 0
 ## Round 838 (OURS): the ref id of the row whose model this item is drawn
 ## with (an archive _SWITCHnn twin), 0 for its own. Visual only.
@@ -252,6 +254,9 @@ static func _read_tail(data: PackedByteArray, offset: int, t: PackedInt32Array) 
 				return [null, -1]
 			return [it, offset]
 		if t[2] == 2:
+			if offset + 4 > data.size():
+				return [null, -1]
+			it.monster_ref = data.decode_u32(offset)
 			offset += 4
 		return [it, offset] if offset <= data.size() else [null, -1]
 	if offset + 2 > data.size():

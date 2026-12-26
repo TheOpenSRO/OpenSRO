@@ -103,6 +103,7 @@ func newTempleRig(t *testing.T) *gwRig {
 }
 
 func TestJobTempleTrip(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	rig := newTempleRig(t)
 	aria := rig.players["Aria"]
 	ctx := context.Background()

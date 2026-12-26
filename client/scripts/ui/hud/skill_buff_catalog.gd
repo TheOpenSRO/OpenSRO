@@ -405,6 +405,10 @@ func set_names(table: UiTextTable) -> void:
 	_names = table
 	_names_loaded = true
 
+## A skill's own name, "" when unknown.
+func name_of(skill_id: int) -> String:
+	return text_of(String(info(skill_id).get("name_code", "")))
+
 ## A code's text through the skill-name table, or "" when it has none.
 func text_of(code: String) -> String:
 	if code == "" or code == "xxx":

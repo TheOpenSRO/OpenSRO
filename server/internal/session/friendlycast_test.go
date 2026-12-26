@@ -91,8 +91,19 @@ type friendWorld struct {
 	bram       *friendClient
 }
 
+// freshCharacters clears what an earlier test left under the same character
+// ids and account names: a fight's state lasts seconds, the GM list for good.
+func freshCharacters(t *testing.T) {
+	t.Helper()
+	battleStates.Clear()
+	jobStates.Clear()
+	gate := zoneSpotGate.Swap(nil)
+	t.Cleanup(func() { zoneSpotGate.Store(gate) })
+}
+
 func startFriendWorld(t *testing.T, extra ...*refdata.Skill) *friendWorld {
 	t.Helper()
+	freshCharacters(t)
 	ctx := context.Background()
 	// The act is announced after the row's prep + cast; the tests take it at
 	// once.

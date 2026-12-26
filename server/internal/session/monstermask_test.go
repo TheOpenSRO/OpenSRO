@@ -2,6 +2,7 @@ package session
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"testing"
 	"time"
@@ -154,6 +155,10 @@ func TestMaskOfTheMonster(t *testing.T) {
 	bag := masks()
 	if len(bag) != 1 || bag[0].ItemID != itMask || bag[0].Variance != refTame {
 		t.Fatalf("the bag: %+v", bag)
+	}
+	// The item's record names the monster (round 1153).
+	if infos := slotItemInfos(ctx, bag, ref); len(infos) != 1 || !bytes.Equal(infos[0].Tail, []byte{refTame & 0xff, refTame >> 8, 0, 0}) {
+		t.Errorf("the mask's record: %+v", infos)
 	}
 	if got := cast(corpse); got != invalidTargetRefusal {
 		t.Errorf("a corpse caught twice: %q", got)

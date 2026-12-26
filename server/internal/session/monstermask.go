@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"encoding/binary"
 	"log/slog"
 	"math"
 	"math/rand/v2"
@@ -168,6 +169,12 @@ func maskItem(ctx context.Context, items combat.ItemLookup) *refdata.Item {
 // isMonsterMask is CGItemMonsterCapsule's TypeID, 3/2/2.
 func isMonsterMask(it *refdata.Item) bool {
 	return it.TypeID1 == equipment.TypeItem && it.TypeID2 == 2 && it.TypeID3 == 2
+}
+
+// maskItemTail is a mask's record after its RefItemID: the monster's u32
+// RefObjID, 0 for none (READ c:0x8bea9c), which its tooltip names.
+func maskItemTail(inst inventory.Instance) []byte {
+	return binary.LittleEndian.AppendUint32(nil, uint32(inst.Variance))
 }
 
 // captureMonster gives characterID the mask of m. The instance's

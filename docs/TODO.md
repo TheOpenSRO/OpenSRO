@@ -47,10 +47,7 @@ CIFButtons' click. Left:
       skill's ConditionID 3 body row gives its run kind (Pram2 2 is RUN_01 only while running, 3 is
       RUN_01 running and RUN_02 walking); `World3D._sync_run_effect` keeps that effect on its moving
       body until it stops.
-- [ ] **The rogue key mark** (0x80000029): READ c:0x8a59e0 / 0x8a5b48 -- 0xB0BD carries the caster's id
-      for a skill whose client record +0xa4 is set; the buffed player sees `UIIT_MSG_SKILL_EXECUTE` and the
-      key over the caster until the decoration ends (c:0xa5319a). Needs the server's buff start to carry
-      the caster; the record column of +0xa4 is OPEN.
+- [x] **The rogue key mark** (0x80000029) -- round 1153: Scorn's (`hitm`, client record +0xa4).
 - [ ] **Where a hit's effects sit** (`FUN_00a4bdd0`'s +0x90 / `FUN_009cf6f0`'s DamagePos) and
       PARAM_CURE_ALL's Scale column (MOB_BASE, parsed, applied nowhere): not reached in round 860.
 - [x] **snd_warp**: nothing to build -- READ `CGInterface::Create` c:0x78c910 plays it only for argument
@@ -342,7 +339,8 @@ Find all the effects this applies to and what exact times they trigger."
       Limit area Scorn to visible hostile players. Break links on range or concealment.
 - [x] **Rogue disguise** (round 1152). Mask of the Monster catches a dead monster and
       its item gives the player that shape.
-- [ ] **Rogue hunting**. Verify the Hunting Point marker without exposing hidden players.
+- [x] **Rogue hunting** (round 1153). Hunting Point marks its target on both maps; a
+      concealed target loses the mark.
 - [x] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
       (skillhit.go: a blocked hit is kind 2, 0 damage); `performAttack` (the combat lane) keeps it.
       DONE: `performAttack` resolves its hits through `castContext.strike` (round 785's review),

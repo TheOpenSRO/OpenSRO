@@ -112,6 +112,8 @@ func newCtfRig(t *testing.T, players ...string) *ctfRig {
 
 func (c *ctfRig) request(n string) ctf.Code {
 	c.t.Helper()
+	// A delayed blow of an earlier test's fight can still land on this id.
+	battleStates.Delete(c.id(n))
 	return c.r.request(context.Background(), c.entity(n))
 }
 

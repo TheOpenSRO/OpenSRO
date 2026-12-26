@@ -668,6 +668,10 @@ func expireBuffs(hub *world.Hub, now time.Time) {
 		broadcastBuffEnd(zoneOf(hub, owner), owner, ended, sp)
 		l.Unlock()
 	}
+	if len(links) > 0 {
+		_, links = buffBooks.DueAndLinks(now)
+	}
+	tellHuntingPoints(hub, links)
 }
 
 // RunBuffTicker ends buffs at their end time: SkillBook::Update's active-

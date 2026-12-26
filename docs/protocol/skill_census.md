@@ -147,7 +147,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `rhru` | 0 | 8 | done: p170/171 |
 | `dcmp` | 0 | 7 | party mana discount before skill-specific reductions |
 | `hitm` | 0 | 7 | Scorn forces focus, including hostile area targets |
-| `hntp` | 0 | 7 | tracking link with range and visibility checks, map marker open |
+| `hntp` | 0 | 7 | tracking link with range and visibility checks, marked on both maps (round 1153) |
 | `rmut` | 0 | 7 | kind 8 offer, timed resurrection buff and end limits |
 | `tel2` | 0 | 7 | done: Teleport |
 | `hwir` | 0 | 4 | weapon-dependent Berserk orb chance |

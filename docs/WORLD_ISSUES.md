@@ -7483,6 +7483,33 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1153 — Hunting Point marks its target on the maps
+
+- The Rogue's Hunting Point (`hntp`, SKILL_EU_ROG_STEALTHA_POINT_*) ran its buff and showed nothing.
+- READ, server: the cast makes the caster an observer of the target (s:0x593540, s:0x5872c0). Whenever the
+  target enters another 320-unit block (s:0x4a9410, s:0x433270, s:0x4a73f0) the caster is sent 0x3028
+  {u16 region, 3 x f32, u16 angle, u32 uid}, at any distance.
+- READ, client: 0x3028 moves the skill's record (c:0x8a50e0, c:0x9bff40). Both maps draw
+  `wmap_sign_huntingpoint.ddj`, 16 x 16, at the target's body when it is in view, else where it was last
+  told, turned the way the target faced (c:0x662696, c:0x61be40). Past the minimap's edge the sign stays on
+  the rim, 47 pixels out.
+- OURS: the message is 0x014A with the target's name and an explicit end, as the caster is too far away to
+  hear the buff end. The mark still ends when the target conceals itself (round 999), and at the skill's
+  range (`lnks`).
+- A filled mask (round 1152) says whose shape it holds. READ: the record of a 3/2/2 item ends in the
+  monster's u32 RefObjID (c:0x8bea9c); its tooltip (c:0x685b80) shows "Monster : <name>" in white under the
+  description. Our server sent 0 there, or no record at all.
+- Scorn (`hitm`) already turned its target to the caster; the target now also sees who did it. READ: the buff
+  start carries the caster (c:0x8a59e0); the target alone gets the line "[%s] used [%s] skill." and
+  decoration 0x80000029, SYSTEM_SKILL_EU_ROG_STEALTHA_CHANGE_A, over the caster (c:0x8a5b48) until the buff
+  ends (c:0xa5319a). MEASURED in two clients on opposing Free PvP teams.
+- MEASURED in two real clients on a private server: the mark stayed on both maps after the target went
+  1,300 and 2,300 units away.
+- Tests: the GM list of an earlier test and a late blow of another failed two tests in one shuffled order. The
+  two shared test worlds start without them now, and twelve tests clear the job modes they set.
+- [ ] **OPEN:** whether the original draws a mark for a target in another world (a dungeon); here it does not.
+- [ ] **OPEN:** c:0x77b7d0, called with Scorn's caster, seems to turn the target's camera to them; not built.
+
 ## Round 1152 — the Rogue's Mask of the Monster
 
 - The ten rows SKILL_EU_ROG_TRANSFORMA_MASK_A/B (`mcap {level, item}`) cost their MP here and gave nothing.

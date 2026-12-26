@@ -349,6 +349,28 @@ func _cos_scroll_tests() -> void:
 		and int(f.get("cos_rent_left", -1)) == 600, "cos_fields carries state, ref, name and the rent (got %s)" % str(f))
 	_check(L.cos_fields(ItemInstance.new()).is_empty(), "an equipment record has no COS fields")
 
+	# Round 1153: the Rogue's monster mask (3/2/2).
+	var mask := _item([3, 2, 2, 0], "Mask")
+	var saved_name: Callable = L.monster_name_of
+	L.monster_name_of = func(id: int) -> String: return "Test Ghost" if id == 77 else ""
+	lines = L.compose(mask, {"type_name": "Mask", "description": "Turns you", "instance": {"monster_ref": 77}})
+	_check(_texts(lines) == PackedStringArray(["Mask", "", "Sort of item: Mask", "", "Turns you", "", "Monster : Test Ghost"]),
+		"a mask names its monster last (got %s)" % str(_texts(lines)))
+	_check(_find(lines, "Monster").get("color") == L.WHITE, "in white")
+	lines = L.compose(mask, {"type_name": "Mask", "instance": {"monster_ref": 78}})
+	_check(_find(lines, "Monster").is_empty(), "an unknown monster has no line")
+	L.monster_name_of = saved_name
+	var record := PackedByteArray()
+	record.resize(12)
+	record.encode_u32(4, 900)
+	record.encode_u32(8, 77)
+	var saved_types: Callable = ItemInstance.types_of
+	ItemInstance.types_of = func(_ref: int) -> PackedInt32Array: return PackedInt32Array([3, 2, 2, 0])
+	var got := ItemInstance.read_record(record, 0)
+	_check(got[0] != null and (got[0] as ItemInstance).monster_ref == 77 and int(got[1]) == 12, "the record carries the monster")
+	_check(ItemInstance.read_record(record.slice(0, 11), 0)[0] == null, "a cut record is refused")
+	ItemInstance.types_of = saved_types
+
 	# Ride and transport scrolls (3/3/3/2).
 	var horse := _item([3, 3, 3, 2], "Horse")
 	horse.desc1 = "COS_C_HORSE1"

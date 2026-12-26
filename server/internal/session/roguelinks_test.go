@@ -1,7 +1,9 @@
 package session
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"testing"
 	"time"
 
@@ -105,6 +107,30 @@ func TestRogueLink999(t *testing.T) {
 	if ar.Error != "" {
 		t.Fatal(ar.Error)
 	}
+	// Round 1153: the caster hears where the marked player is, again only from
+	// another block, and the end of it.
+	hears := func(on byte) []byte {
+		t.Helper()
+		p := w.aria.expect(t, OpHuntingPoint)
+		if len(p.Data) < 9 || p.Data[0] != on || int64(binary.LittleEndian.Uint64(p.Data[1:])) != b {
+			t.Fatalf("hunting point %v, want on %d", p.Data, on)
+		}
+		return p.Data
+	}
+	expireBuffs(w.hub, time.Now())
+	first := hears(1)
+	marked, _ := w.hub.EntityByCharacterID(b)
+	if name := string(first[26:]); name != marked.Name {
+		t.Fatalf("marked player %q", name)
+	}
+	expireBuffs(w.hub, time.Now())
+	if _, ok := w.hub.Relocate(marked.Session, world.Position{X: marked.Pos.X + 330, Y: marked.Pos.Y, Z: marked.Pos.Z}, world.MoveRelocate, 0); !ok {
+		t.Fatal("move failed")
+	}
+	expireBuffs(w.hub, time.Now())
+	if next := hears(1); bytes.Equal(next, first) {
+		t.Fatal("the same place was told again")
+	}
 	r := buffBooks.Active(b)
 	if len(r) != 1 || r[0].RogueRange != 10000 || !canFocus(b, false, a, time.Now()) {
 		t.Fatalf("tag point %+v", r)
@@ -116,6 +142,7 @@ func TestRogueLink999(t *testing.T) {
 	if len(buffBooks.Active(b)) != 1 || buffBooks.CanSee(a, b) {
 		t.Fatal("lost concealment or retained tracking")
 	}
+	hears(0)
 }
 
 // The request's kind matters even when an object and player share an ID.

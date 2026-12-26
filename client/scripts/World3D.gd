@@ -4146,6 +4146,44 @@ func _fill_party_marks(here_region: Vector2i) -> void:
 			_party_marks_mini[im] = at
 			im += 1
 
+## The players this Rogue's Hunting Point marks (round 1153), drawn on both
+## maps; `own` the player's place in the minimap's frame. A mark in another
+## world than the player's (a dungeon, or the field from one) is not drawn.
+var _hunting := HuntingPoints.new()
+var _hunting_drawn := false
+
+func _update_hunting_marks(here_region: Vector2i, own: Vector2) -> void:
+	if _hunting.marks.is_empty() and not _hunting_drawn:
+		return
+	_hunting_drawn = not _hunting.marks.is_empty()
+	var regions := PackedInt32Array()
+	var positions := PackedVector3Array()
+	var places := PackedVector2Array()
+	var turns := PackedFloat32Array()
+	for id in _hunting.marks:
+		var m: HuntingPoints.Mark = _hunting.marks[id]
+		var in_dungeon := (m.region & PartyMapMarks.DUNGEON_BIT) != 0
+		if in_dungeon != (_dungeon != null) or (in_dungeon and m.region != (_dungeon.rid & 0xFFFF)):
+			continue
+		var at := Vector2(m.pos.x, m.pos.z)
+		var region := m.region
+		var body = _other_bodies.get(id)
+		if body != null and is_instance_valid(body) and (body as Node3D).is_inside_tree():
+			var p: Vector3 = DungeonWorld.to_dungeon((body as Node3D).global_position) if in_dungeon \
+				else _minimap_group.to_local((body as Node3D).global_position)
+			at = Vector2(p.x, p.z)
+			region = m.region if in_dungeon else ((here_region.x & 0xFF) << 8) | (here_region.y & 0xFF)
+		elif not in_dungeon:
+			at = PartyMapMarks.record_local(here_region, m.region, m.pos.x, m.pos.z)
+			region = ((here_region.x & 0xFF) << 8) | (here_region.y & 0xFF)
+		regions.append(region)
+		positions.append(Vector3(at.x, m.pos.y, at.y))
+		places.append(at)
+		turns.append(m.turn)
+	_hud_minimap.update_hunting(own, places, turns)
+	if _hud_worldmap != null and is_instance_valid(_hud_worldmap):
+		_hud_worldmap.update_hunting(regions, positions, turns)
+
 ## The minimap's test for `m` (CIFMinimap::vslot_013, 0x6643bb..0x664419):
 ## the world id, then 0x9d5520 on the record's region and position. The
 ## world-id test (record +0x68 against the player's own world id, +0x20e4
@@ -4251,6 +4289,7 @@ func _refresh_minimap() -> void:
 	_fill_academy_marks(_minimap_region)
 	_hud_minimap.update_academy(Vector2(local.x, local.z), _academy_marks_mini)
 	_hud_minimap.update_party(Vector2(local.x, local.z), _party_marks_mini)
+	_update_hunting_marks(_minimap_region, Vector2(local.x, local.z))
 	_update_quest_signs(_minimap_region, Vector2(local.x, local.z))
 	# The world map every frame only while it is open; hidden, on the old
 	# tenth-frame beat, so it is current when it opens.
@@ -7011,6 +7050,7 @@ func _refresh_dungeon_minimap() -> void:
 	# frozen over the dungeon's minimap.
 	_fill_party_marks(_minimap_region)
 	_hud_minimap.update_party(Vector2(p.x, p.z), _party_marks_mini)
+	_update_hunting_marks(_minimap_region, Vector2(p.x, p.z))
 	# Round 775 (UI lane): the world map in a dungeon -- the floor the player
 	# is on, the arrow at its dungeon-space position, the room in the caption
 	# (HudWorldmap.update_player_dungeon). Every frame while open, every
@@ -9077,6 +9117,7 @@ func _exit_tree() -> void:
 	ItemInstance.cos_kind_of = Callable()
 	ItemTooltipLines.cos_row_of = Callable()
 	ItemTooltipLines.cos_row_by_code = Callable()
+	ItemTooltipLines.monster_name_of = Callable()
 	EfpEffect.mounts.clear()
 	var exit_music := _audio_music()
 	if exit_music != null:
@@ -15142,6 +15183,7 @@ func _wire_auto_potion() -> void:
 	if NetClient.current_character_name != "" and NetClient.is_connected_to_server():
 		NetClient.load_auto_potion()
 		NetClient.register_handler(HotbarStore.OP_BAR, _on_server_hotbar)
+		NetClient.register_handler(HuntingPoints.OP, _hunting.on_packet)
 		NetClient.load_quick_slots()
 
 ## player+0x65c bit 0, the gate every check and the item use itself read
@@ -41057,6 +41099,7 @@ func _on_buff_started(start: SkillNet.BuffStart) -> void:
 			var forced: Node3D = _other_bodies.get(start.focus_id)
 			if is_instance_valid(forced):
 				_select_character(start.focus_id, String(forced.get_meta("character_name", "")))
+				_scorned_by(forced, start)
 		_apply_buff_run_speed(start.run_speed, "OpBuffStart skill %d token %d" % [start.skill_id, start.token])
 		_refresh_stat_panel("own buff started")
 	elif start.owner_kind == SkillNet.OWNER_CHARACTER:
@@ -41065,6 +41108,19 @@ func _on_buff_started(start: SkillNet.BuffStart) -> void:
 	if start.owner_kind == SkillNet.OWNER_CHARACTER:
 		_refresh_spirit(start.owner_id, start.disguise != null)
 	_fx_on_buff_started(start)
+
+## Round 1153: what Scorn's target sees (READ c:0x8a5b48, c:0xa5319a): the
+## line "[%s] used [%s] skill." and, until the buff ends, the key over the
+## caster, decoration 0x80000029. Nobody else sees either.
+const SCORN_KEY := "scorn"
+const SCORN_EFFECT := "SYSTEM_SKILL_EU_ROG_STEALTHA_CHANGE_A"
+func _scorned_by(caster: Node3D, start: SkillNet.BuffStart) -> void:
+	var skill: String = _hud_buff_board.catalog.name_of(start.skill_id) if _hud_buff_board != null else ""
+	var line := _resolve_any_text("UIIT_MSG_SKILL_EXECUTE", "[%s] used [%s] skill.")
+	if line.count("%s") == 2:
+		_log_system(line % [String(caster.get_meta("character_name", "")), skill])
+	if _open_particles_pk2_if_set() != null:
+		SkillEffects.play_named(SCORN_EFFECT, SkillAudio.ACT_L, caster, SCORN_KEY, start.token)
 
 ## Buffs ended (OpBuffEnd, round 617): this player's run speed, as for a start.
 func _on_buff_ended(ended: SkillNet.BuffEnd) -> void:
@@ -41076,6 +41132,9 @@ func _on_buff_ended(ended: SkillNet.BuffEnd) -> void:
 		_refresh_stat_panel("own buff ended")
 	elif ended.owner_kind == SkillNet.OWNER_CHARACTER:
 		_note_other_speed(ended.owner_id, ended.run_speed)
+	if mine:
+		for token in ended.tokens:
+			SkillEffects.detach_aura(SCORN_KEY, int(token))
 	_target_buff_book.end(_fx_owner_key(ended.owner_id, ended.owner_kind), ended.tokens)
 	_fx_on_buff_ended(ended)
 	if ended.owner_kind == SkillNet.OWNER_CHARACTER:
@@ -42094,6 +42153,14 @@ func _on_unique_notice(n: UniqueNoticeNet.Notice) -> void:
 ## lookup in the index is under 0.01 ms.
 func _unique_name_key(ref_id: int) -> String:
 	return String(_name_key_index().get(ref_id, ""))
+
+## The name of monster `ref_id`, "" while the index is still being built.
+func _monster_name_by_ref(ref_id: int) -> String:
+	if _name_key_task >= 0 and not WorkerThreadPool.is_task_completed(_name_key_task):
+		return ""
+	var key := _unique_name_key(ref_id)
+	var names := _object_names()
+	return names.get_text(key) if key != "" and names != null and names.has(key) else ""
 
 ## Starts building {RefObjID -> SN_ key} from the characterdata parts on a
 ## WorkerThreadPool task (the skill-effect table's pattern; Pk2Reader locks
@@ -46755,6 +46822,7 @@ func _hud_cos_setup() -> void:
 		_hud_cos.add_cos(NetClient.cos_own[uid])
 	ItemTooltipLines.cos_row_of = func(ref: int): return _cos_table.row(ref) if _cos_table != null else null
 	ItemTooltipLines.cos_row_by_code = func(code: String): return _cos_table.by_code.get(code) if _cos_table != null else null
+	ItemTooltipLines.monster_name_of = _monster_name_by_ref
 
 func _on_cos_update_hud(u: CosNet.Update) -> void:
 	if u.type == CosNet.UPDATE_EXP:
