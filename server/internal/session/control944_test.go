@@ -72,7 +72,7 @@ func (a *api944) ok(name, body string) (map[string]any, map[string]any) {
 	a.t.Helper()
 	code, m, _ := a.do("PATCH", "/v1/characters/"+name, body)
 	if code != 200 {
-		a.t.Fatalf("PATCH %s %s: %d %v", name, body, code, m)
+		a.t.Fatalf("PATCH %s %s: %d %v\n%s", name, body, code, m, a.log)
 	}
 	changes := map[string]any{}
 	for _, c := range m["changes"].([]any) {

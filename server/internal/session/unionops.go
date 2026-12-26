@@ -117,11 +117,12 @@ func handleUnionRequest(ctx context.Context, sess *gateway.Session, p *proto.Pac
 	}
 	// The wait response (s:0x4ea0d0): a target already asked is busy -- the
 	// maker fails and the validator answers 3.
-	unionRequests.mu.Lock()
-	if _, pending := unionRequests.m[t.CharacterID]; pending {
-		unionRequests.mu.Unlock()
-		return fail(guild.CodeNotInRange)
+	askMu.Lock()
+	defer askMu.Unlock()
+	if questionOpen(t.CharacterID) { // round 1142: a question of any kind
+		return fail(codeGuildsNotAsked)
 	}
+	unionRequests.mu.Lock()
 	r := &unionRequest{requester: me.CharacterID, target: t.CharacterID}
 	r.timer = time.AfterFunc(unionRequestTimeout, func() { unionRequestTimedOut(r) })
 	unionRequests.m[t.CharacterID] = r

@@ -473,11 +473,12 @@ func handleGuildInvite(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	if code := d.targetAvailable(ctx, e, g, t); code != 1 {
 		return fail(code)
 	}
-	guildInvites.mu.Lock()
-	if _, pending := guildInvites.m[t.CharacterID]; pending {
-		guildInvites.mu.Unlock()
-		return fail(guild.CodeTargetBusy)
+	askMu.Lock()
+	defer askMu.Unlock()
+	if questionOpen(t.CharacterID) { // round 1142
+		return fail(codeNotAsked)
 	}
+	guildInvites.mu.Lock()
 	inv := &guildInvite{inviter: e.CharacterID, target: t.CharacterID, guildID: g.ID}
 	inv.timer = time.AfterFunc(guildInviteTimeout, func() { d.inviteTimedOut(inv) })
 	guildInvites.m[t.CharacterID] = inv

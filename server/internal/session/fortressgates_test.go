@@ -95,6 +95,9 @@ func TestFortressGates1058(t *testing.T) {
 	// ground over the gate stays free.
 	monsters := combat.NewHub()
 	ai := &monsterAI{monsters: monsters, world: hub}
+	for id := int64(1); id <= 4; id++ {
+		statusFX.forgetMonster(id) // an earlier test's states, by the same id
+	}
 	m := monsters.Spawn(bucket, "Mangyang", x0, 0, z0, 1000, 0, 0, 0)
 	ai.startLeg(&brain{id: m.ID, m: *m}, x1, z1, 0, "leg")
 	after, _ := monsters.Get(m.ID)

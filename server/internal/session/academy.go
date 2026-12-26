@@ -611,12 +611,13 @@ func (rt *academyRuntime) handleInvite(ctx context.Context, sess *gateway.Sessio
 		acFail(sess, op, code)
 		return
 	}
-	rt.mu.Lock()
-	if _, pending := rt.invites[t.CharacterID]; pending {
-		rt.mu.Unlock()
-		acFail(sess, op, ErrAcademyTargetBusy)
+	askMu.Lock()
+	defer askMu.Unlock()
+	if questionOpen(t.CharacterID) { // round 1142
+		acFail(sess, op, codeNotAsked)
 		return
 	}
+	rt.mu.Lock()
 	inv := &acInvite{inviter: e.CharacterID, target: t.CharacterID, campID: c.ID}
 	inv.timer = time.AfterFunc(academyInviteTimeout, func() { rt.inviteTimedOut(inv) })
 	rt.invites[t.CharacterID] = inv

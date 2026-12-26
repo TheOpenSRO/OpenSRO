@@ -53,8 +53,16 @@ type MemStore struct {
 	accountNames func(accountID int64) string
 }
 
+// OnNewMemStore, when set, runs before each new MemStore (session's tests
+// clear what they keep by character id).
+var OnNewMemStore func()
+
 // NewMemStore returns an empty MemStore.
 func NewMemStore() *MemStore {
+	if OnNewMemStore != nil {
+		baseStats.Clear() // the last store's characters, by the same ids
+		OnNewMemStore()
+	}
 	return &MemStore{
 		byID:       make(map[int64]*Character),
 		namesTaken: make(map[string]bool),

@@ -346,6 +346,13 @@ func (d *guildWarDeps) warDeclareCode(ctx context.Context, me world.Entity, dec 
 	return 0, mine, target, tm
 }
 
+// warTimedOut is s:0x46ce51 -> s:0x5ccd00: the declarer is told 0x4c10.
+func (d *guildWarDeps) warTimedOut(r *warRequest) {
+	if e, ok := reachOf(d.hub, r.declarer); ok {
+		sendGuild(e.Session, guild.OpWarDeclareR, guild.EncodeFail(guild.ErrWarTimedOut))
+	}
+}
+
 func handleWarDeclare(ctx context.Context, sess *gateway.Session, data []byte, d *guildWarDeps) {
 	dec, ok := guild.DecodeWarDeclaration(data)
 	if !ok {
@@ -362,19 +369,23 @@ func handleWarDeclare(ctx context.Context, sess *gateway.Session, data []byte, d
 		return
 	}
 	req := &warRequest{declarer: me.CharacterID, target: tm.CharacterID, guildA: mine.ID, guildB: target.ID, dec: dec}
-	warRequests.mu.Lock()
-	if _, busy := warRequests.m[tm.CharacterID]; busy {
-		warRequests.mu.Unlock()
-		sendGuild(sess, guild.OpWarDeclareR, guild.EncodeFail(guild.CodeTargetBusy))
+	askMu.Lock()
+	defer askMu.Unlock()
+	if questionOpen(tm.CharacterID) { // round 1142
+		sendGuild(sess, guild.OpWarDeclareR, guild.EncodeFail(codeGuildsNotAsked))
 		return
 	}
+	warRequests.mu.Lock()
 	warRequests.m[tm.CharacterID] = req
 	req.timer = time.AfterFunc(guild.WarRequestTimeout, func() {
-		if r := takeWarRequest(req.target); r == req {
-			// s:0x46ce51 -> s:0x5ccd00: the declarer is told 0x4c10.
-			if e, ok := reachOf(d.hub, req.declarer); ok {
-				sendGuild(e.Session, guild.OpWarDeclareR, guild.EncodeFail(guild.ErrWarTimedOut))
-			}
+		warRequests.mu.Lock()
+		mine := warRequests.m[req.target] == req
+		if mine {
+			delete(warRequests.m, req.target)
+		}
+		warRequests.mu.Unlock()
+		if mine {
+			d.warTimedOut(req)
 		}
 	})
 	warRequests.mu.Unlock()

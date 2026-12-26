@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1142 — one open question a player
+
+- A yes to one invitation could be taken by another. All of them (exchange, party, guild, war, union, academy, quest world, resurrection) are answered by the same 0x3080, which does not name what it answers. Each kind kept its own waiting list and the answer went to the first in a fixed order: with a guild's invitation open, a yes to the academy's joined the guild. A guild's or academy's invitation also outlived its target's logout, for up to 30 s.
+- READ: the original makes every one through GObjPC::FUN_004ea0d0 (s:0x4ea0d0), which posts the player's one wait for 0x3080 and fails while another stands. The asker is told 2 (party s:0x5be280, guild s:0x5c84b0, academy s:0x5df8b0, exchange s:0x47f620) or 3 (union s:0x5c6550, war s:0x5c6b60). A resurrection and a quest world say nothing.
+- Now the same (session/questions.go). The leave drops what the player was asked, and the askers hear the timeout at once (OURS).
+- Found by round 1141: an earlier test's guild invitation took a later test's yes.
+
+## Round 1141 — the session tests in any order
+
+- internal/session failed about a dozen tests when run shuffled (`-shuffle=1001`, `1002`); the fixed order passed. One server fault was behind them: round 1142.
+- Cause: every in-memory character store and monster hub counts ids from 1, and the package keeps battle marks, guild lines, capes, murder books, arrivals, states and base stats by id. A test that ended without the leave handed them to the next test's character 1. A real id is one character's for good, and LeaveWorldOnDisconnect clears what a relog would meet.
+- A new MemStore now runs a hook (character.OnNewMemStore) that session's tests use to forget their first ids (freshchars_test.go).
+
 ## Round 1140 — the pet strip's buffs and its low-HP blink
 
 - The growth pet's strip under the player block (CIFPetMiniInfo) left its buff row empty and drew its low-HP effect still.

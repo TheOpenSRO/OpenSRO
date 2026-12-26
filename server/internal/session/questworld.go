@@ -231,9 +231,17 @@ func (rt *questRuntime) openStage(ctx context.Context, sess *gateway.Session, e 
 	}
 	rt.enteredWorld(ctx, e.CharacterID, q)
 	for _, f := range fellows {
-		questWorlds.mu.Lock()
-		questWorlds.invites[f.CharacterID] = questInvite{qw: qw, until: time.Now().Add(questInviteWait)}
-		questWorlds.mu.Unlock()
+		askMu.Lock()
+		open := questionOpen(f.CharacterID) // round 1142
+		if !open {
+			questWorlds.mu.Lock()
+			questWorlds.invites[f.CharacterID] = questInvite{qw: qw, until: time.Now().Add(questInviteWait)}
+			questWorlds.mu.Unlock()
+		}
+		askMu.Unlock()
+		if open {
+			continue
+		}
 		_ = f.Session.Send(&proto.Packet{Opcode: OpRequestBox, Data: encodeQuestInvite(w, millis)})
 	}
 	log.Info("quest: world opened", "world", w.ID.String(), "asked", len(fellows))

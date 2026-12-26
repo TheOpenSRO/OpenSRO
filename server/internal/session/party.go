@@ -236,6 +236,12 @@ func handlePartyCreate(ctx context.Context, sess *gateway.Session, data []byte, 
 		refuse(ScopedPartyCode)
 		return
 	}
+	askMu.Lock()
+	defer askMu.Unlock()
+	if questionOpen(t.CharacterID) { // round 1142: s:0x5be280's 2
+		refuse(codeNotAsked)
+		return
+	}
 	inv := party.Invite{Kind: party.InviteForm, Inviter: d.memberOf(caller), Target: d.memberOf(t), Flags: flags}
 	if err := d.Parties.Invite(inv, d.inviteTimedOut); err != nil {
 		// Only ErrInvitePending: a second inviter that passed the ladder in
@@ -286,12 +292,16 @@ func handlePartyInvite(ctx context.Context, sess *gateway.Session, data []byte, 
 		refuse(ScopedPartyCode)
 		return
 	}
+	askMu.Lock()
+	defer askMu.Unlock()
+	if questionOpen(t.CharacterID) { // round 1142: 2, on 0xb060 (s:0x5146bb)
+		sendParty(sess, party.OpCreateAck, party.EncodeRefusal(codeNotAsked))
+		return
+	}
 	inv := party.Invite{Kind: party.InviteJoin, Inviter: d.memberOf(caller), Target: d.memberOf(t), Flags: p.Flags, PartyID: p.ID}
 	if err := d.Parties.Invite(inv, d.inviteTimedOut); err != nil {
 		// ErrInvitePending, a race past the ladder: answered as the ladder
-		// would have (0x2c1f on 0xb062), as for 0x7060. OpenSRO's post never
-		// fails otherwise, so the 0xb060 [2][2] quirk of a failed post
-		// (GS 0x5146bb) has no trigger here.
+		// would have (0x2c1f on 0xb062), as for 0x7060.
 		refuse(party.CodeDuplicate)
 		return
 	}

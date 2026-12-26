@@ -47,6 +47,7 @@ import (
 )
 
 type fix950 struct {
+	since time.Time
 	*deadWorldFixture
 	addr     string
 	accounts *account.MemStore
@@ -79,7 +80,7 @@ func (f *fix950) noted() string {
 func startFix950(t *testing.T) *fix950 {
 	t.Helper()
 	ctx := context.Background()
-	f := &fix950{deadWorldFixture: &deadWorldFixture{}, accounts: account.NewMemStore(),
+	f := &fix950{since: time.Now(), deadWorldFixture: &deadWorldFixture{}, accounts: account.NewMemStore(),
 		guilds: guild.NewMemStore(), friends: friend.NewMemStore(), acad: academy.NewMemStore()}
 	f.accounts.Add("alice", "hunter2")
 	f.accounts.Add("bob", "hunter3")
@@ -238,7 +239,7 @@ func (f *fix950) feed(kind string) []events.Event {
 	for _, l := range []*events.Log{f.api.ev, events.Default} {
 		p, _ := l.Read(0, "", 10000)
 		for _, e := range p.Events {
-			if e.Kind == kind {
+			if e.Kind == kind && !e.Time.Before(f.since) { // events.Default is the process's
 				out = append(out, e)
 			}
 		}

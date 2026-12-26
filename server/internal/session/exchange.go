@@ -314,7 +314,7 @@ func ExchangeDisconnectHandler(hub *world.Hub) func(sess *gateway.Session) {
 // --- the request ------------------------------------------------------------
 
 // busyFor is GObjPC::FUN_004ea050's INTERACTMODE half for OpenSRO's states:
-// a session, an open NPC talk, or a pending party or guild invitation.
+// a session, an open NPC talk, or a pending party invitation.
 func (d *ExchangeDeps) busyFor(e world.Entity) bool {
 	if d.Trades.Busy(e.CharacterID) || npcTalkOpen(e.Session.ID()) {
 		return true
@@ -322,10 +322,7 @@ func (d *ExchangeDeps) busyFor(e world.Entity) bool {
 	if d.Parties != nil && d.Parties.State(e.CharacterID) == party.StatePending {
 		return true
 	}
-	guildInvites.mu.Lock()
-	_, guildPending := guildInvites.m[e.CharacterID]
-	guildInvites.mu.Unlock()
-	return guildPending
+	return false
 }
 
 // request is 0x7081, GObjPC_HandleTradeMsg_081 in its order (§2.1). Its
@@ -412,6 +409,12 @@ func (d *ExchangeDeps) request(sess *gateway.Session, data []byte) {
 	}
 	if target.Life != world.LifeAlive || d.busyFor(target) {
 		fail(ExchangeErrBusy)
+		return
+	}
+	askMu.Lock()
+	defer askMu.Unlock()
+	if questionOpen(target.CharacterID) { // round 1142
+		fail(codeNotAsked)
 		return
 	}
 	_, err := d.Trades.Open(trade.Party{Session: sess, CharacterID: me.CharacterID, Name: me.Name},

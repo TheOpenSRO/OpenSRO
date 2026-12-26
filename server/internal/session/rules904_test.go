@@ -21,6 +21,7 @@ import (
 // and the delays' memory back after it.
 func withSettings(t *testing.T, fn func(*settings.Settings)) {
 	t.Helper()
+	forgetActions() // an earlier test's stall or logout, by the same id
 	if _, err := settings.Update(fn); err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ package session
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/binary"
 	"net"
@@ -74,17 +75,18 @@ func TestReview785ExpiredOfferDoesNotTakeThePartyAnswer(t *testing.T) {
 	}
 }
 
-// A live offer and an invitation both pending: the answer is the
-// invitation's (skill_support.md: the invitation is asked first; the client
-// ignores kinds 4/8, so the box the player answered is the invitation's).
-func TestReview785InvitationAnsweredBeforeALiveOffer(t *testing.T) {
+// Round 1142: a live offer is the player's one open question; an invitation
+// then is not made, and the inviter is told 2. (Round 785 let both stand and
+// gave the answer to the invitation.)
+func TestReview785AnInvitationDoesNotJoinALiveOffer(t *testing.T) {
 	w := newPartyWorld(t)
 	reviewPutOffer(t, w.ids["Bram"], resurrectOffer{casterID: w.ids["Cato"], expires: time.Now().Add(time.Minute)})
 	w.c["Aria"].send(party.OpCreate, party.EncodeCreate(w.jid("Bram"), 0))
-	w.c["Bram"].next(party.OpInvitation)
-	w.c["Bram"].send(party.OpInvitation, party.EncodeAnswerYes())
-	if !reviewInParty(w, "Bram") {
-		t.Fatal("Bram's yes went to the resurrection offer, not the invitation")
+	if got := w.c["Aria"].next(party.OpCreateAck).Data; !bytes.Equal(got, party.EncodeRefusal(codeNotAsked)) {
+		t.Fatalf("the inviter heard % x", got)
+	}
+	if w.parties.Invited(w.ids["Bram"]) || !reviewHasOffer(w.ids["Bram"]) {
+		t.Fatal("the offer is not the one question left")
 	}
 }
 

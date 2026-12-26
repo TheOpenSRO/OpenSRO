@@ -1522,6 +1522,7 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 			// The skill and quest runtimes' per-character state (round 785
 			// review).
 			forgetCharacterSkillState(left.CharacterID)
+			forgetQuestions(left.CharacterID) // round 1142
 			// Round 821: its fellow guild members see it go offline.
 			// Round 869 lane W2: not a character moving to another
 			// process (handoff.go): it did not log off.

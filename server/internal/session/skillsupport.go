@@ -361,13 +361,14 @@ func offerResurrection(ctx context.Context, chars character.Store, refs SkillRef
 		kind = 8
 		mutation = resurrectionMutation(ctx, refs, row)
 	}
-	resurrectOffers.Lock()
-	// An answer carries no skill or sender. Keep the first pending
-	// question or a second cast could silently change its type (0x46f420).
-	if old, ok := resurrectOffers.m[target.CharacterID]; ok && time.Now().Before(old.expires) {
-		resurrectOffers.Unlock()
+	askMu.Lock()
+	defer askMu.Unlock()
+	// An answer names no question: the first one stands, of whatever kind
+	// (round 1142, questions.go).
+	if questionOpen(target.CharacterID) {
 		return true
 	}
+	resurrectOffers.Lock()
 	resurrectOffers.seq++
 	seq, id := resurrectOffers.seq, target.CharacterID
 	exp := resurrectionExp(deathLossOf(id), int(row.Runs().Value("resu", 1)))

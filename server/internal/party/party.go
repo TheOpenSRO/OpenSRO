@@ -755,6 +755,14 @@ func (h *Hub) Invite(inv Invite, onTimeout func(Invite)) error {
 	return nil
 }
 
+// Invited reports whether an invitation waits for characterID's answer.
+func (h *Hub) Invited(characterID int64) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, ok := h.invites[characterID]
+	return ok
+}
+
 // TakeInvite removes and returns the invitation pending for target (its
 // answer arrived), stopping its timeout. ok is false when none is pending:
 // it timed out, or was never sent.
