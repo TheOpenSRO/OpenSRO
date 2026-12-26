@@ -43,7 +43,7 @@ func npcRows(placements spawn.Table, monsters *species.Table, table npcspawn.Tab
 // installNPCs builds and installs the NPCs (session.InstallNPCs). Without
 // placements -- or without a way to tell an NPC row from a monster's -- there
 // are none, and the boot log says so.
-func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.Table, db *nest.DB, tp *teleport.Table, npcsCSV string, testItems *testItemsNPCSpec, shops specialty.Shops, machines *gacha.Table) {
+func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.Table, db *nest.DB, tp *teleport.Table, npcsCSV string, testItems *testItemsNPCSpec, shops specialty.Shops, machines *gacha.Table, stores map[string]bool) {
 	var table npcspawn.Table
 	if npcsCSV != "" {
 		t, err := npcspawn.LoadCSV(npcsCSV)
@@ -52,6 +52,7 @@ func installNPCs(logger *slog.Logger, placements spawn.Table, monsters *species.
 			os.Exit(1)
 		}
 		table = t
+		markShops(table, stores)
 		logger.Info("NPC table loaded", "path", npcsCSV, "rows", len(t))
 	}
 	if placements == nil {

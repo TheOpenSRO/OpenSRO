@@ -49,6 +49,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/assetfs"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/npcshop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/safezone"
@@ -532,6 +533,7 @@ var (
 )
 
 func main() {
+	npcCodes := flag.String("npc", "", "with -mode npcshops: the NPCs' codenames, comma separated")
 	out := flag.String("out", "-", "output CSV path, or - for stdout")
 	questReport = flag.String("quest-report", "", "with -mode quests: also write a per-quest coverage CSV here (id, code, level, source, playable, reachable, blocking prerequisite)")
 	questDecompDir = flag.String("decomp-dir", "", "with -mode quests: a decompilation of SR_GameServer.exe (funcs_*.c, the project's Ghidra dump) to read the compiled CQNO_* quests' setup from")
@@ -601,13 +603,14 @@ func main() {
 		}
 		return
 	}
-	if len(inputArgs) == 0 || (*mode != "items" && *mode != "skills" && *mode != "npcpos" && *mode != "teleport" && *mode != "monsters" && *mode != "cos" && *mode != "npcs" && *mode != "specialty" && *mode != "mall" && *mode != "gacha" && *mode != "regions" && *mode != "chargen" && *mode != "magicoptions" && *mode != "magicoptassign" && *mode != "itemoptlevel") {
+	if len(inputArgs) == 0 || (*mode != "items" && *mode != "skills" && *mode != "npcpos" && *mode != "teleport" && *mode != "monsters" && *mode != "cos" && *mode != "npcs" && *mode != "npcshops" && *mode != "specialty" && *mode != "mall" && *mode != "gacha" && *mode != "regions" && *mode != "chargen" && *mode != "magicoptions" && *mode != "magicoptassign" && *mode != "itemoptlevel") {
 		fmt.Fprintln(os.Stderr, "usage: export-refdata [-mode items|skills|npcpos] -out out.csv <data_*.txt> ...")
 		fmt.Fprintln(os.Stderr, "       export-refdata -mode teleport -out <dir> teleportdata.txt teleportlink.txt teleportbuilding.txt [refoptionalteleport.txt]")
 		fmt.Fprintln(os.Stderr, "       export-refdata -mode monsters -out monsters.csv characterdata_*.txt [levelgold.txt] [textdata_object.txt]")
 		fmt.Fprintln(os.Stderr, "       export-refdata -mode cos -out cos.csv characterdata_*.txt [textdata_object.txt]")
 		fmt.Fprintln(os.Stderr, "       export-refdata -mode npcs -out npcs.csv characterdata_*.txt refshopgroup.txt")
 		fmt.Fprintln(os.Stderr, "       export-refdata -mode specialty -out specialty_shops.csv refshopgroup.txt refmappingshopgroup.txt refmappingshopwithtab.txt refshoptab.txt refshopgoods.txt refscrapofpackageitem.txt itemdata_*.txt")
+		fmt.Fprintln(os.Stderr, "       export-refdata -mode npcshops -npc NPC_A,NPC_B -out npc_shops.csv refshopgroup.txt refmappingshopgroup.txt refmappingshopwithtab.txt refshoptabgroup.txt refshoptab.txt refshopgoods*.txt refscrapofpackageitem*.txt")
 		fmt.Fprintln(os.Stderr, "       export-refdata -mode mall -out mall.csv refshopgroup.txt refmappingshopgroup.txt refmappingshopwithtab.txt refshoptabgroup.txt refshoptab.txt refshopgoods.txt refpackageitem.txt refscrapofpackageitem.txt refpricepolicyofitem.txt itemdata_*.txt")
 		fmt.Fprintln(os.Stderr, "       export-refdata -mode gacha -out gacha.csv gachaitemset.txt gachanpcmap.txt")
 		fmt.Fprintln(os.Stderr, "       export-refdata -mode regions -out regions.csv refregion.txt")
@@ -649,6 +652,14 @@ func main() {
 		// Round 801: the specialty stores' goods (internal/specialty): what
 		// cmd/server's -specialty-shops-csv loads.
 		if err := exportSpecialty(*out, inputArgs); err != nil {
+			fmt.Fprintf(os.Stderr, "export-refdata: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	case "npcshops":
+		// Round 1160: named NPCs' stores (internal/npcshop): what
+		// cmd/server's -npc-shops-csv loads.
+		if err := exportNPCShops(*out, *npcCodes, inputArgs); err != nil {
 			fmt.Fprintf(os.Stderr, "export-refdata: %v\n", err)
 			os.Exit(1)
 		}
@@ -2834,6 +2845,44 @@ func exportCharRows(out string, paths []string, keep func([]string) bool, what s
 		fmt.Fprintf(os.Stderr, "export-refdata: %d species' name keys resolve in textdata_object\n", st.Named)
 	}
 	return nil
+}
+
+// exportNPCShops writes the stores of the NPCs named (round 1160,
+// npcshop.Build) from the shop chain's tables, whole or in their parts.
+func exportNPCShops(out, npcs string, paths []string) error {
+	if npcs == "" {
+		return fmt.Errorf("-mode npcshops needs -npc")
+	}
+	tables := map[string][][]string{}
+	for _, path := range paths {
+		tab, err := readTable(path)
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", path, err)
+		}
+		name := npcshop.TableName(filepath.Base(path))
+		tables[name] = append(tables[name], tab...)
+	}
+	for _, need := range npcshop.Tables {
+		if _, ok := tables[need]; !ok {
+			return fmt.Errorf("-mode npcshops needs %s among the inputs", need)
+		}
+	}
+	codes := strings.Split(npcs, ",")
+	shops := npcshop.Build(tables, codes)
+	for _, c := range codes {
+		if !shops.Has(strings.TrimSpace(c)) {
+			return fmt.Errorf("%s has no goods in these tables", c)
+		}
+	}
+	var buf strings.Builder
+	if err := npcshop.Write(&buf, shops); err != nil {
+		return err
+	}
+	if out == "-" {
+		_, err := os.Stdout.WriteString(buf.String())
+		return err
+	}
+	return os.WriteFile(out, []byte(buf.String()), 0o644)
 }
 
 // exportSpecialty writes the specialty stores' goods (round 801,

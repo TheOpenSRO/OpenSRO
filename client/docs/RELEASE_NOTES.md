@@ -1,5 +1,17 @@
 # Release notes
 
+## v0.1.833 (2026-12-26)
+
+Trade goods have their own calculator window, and Sell All asks first
+
+- Drag a trade good onto your transport to open the trade calculator. It shows the cost and how many stars the load will have.
+- Pick a number of stars and it fills in the quantity for you.
+- Buying more than one stack works in one go, with a box to cancel it.
+- Right-click goods on your transport, or drag them onto the store, to sell them. The window shows what you paid, what you get and the profit.
+- Sell All asks before it sells, and can be cancelled while it runs.
+- The transport's total amount and the trade prices could be far too low. They now use the store's price.
+- The "Move all to inventory" button no longer covers the transport's total. On a pickup pet it now works.
+
 ## v0.1.832 (2026-12-26)
 
 New characters get a guide, and the Help window lists the quests for your level
@@ -192,15 +204,3 @@ Santa So-Ok comes to town
 - These visitors come and go with the server's seasonal decorations.
 - Holding V now hides pets and mounts too, yours included. Only the mount you are riding stays.
 - Page numbers and their square brackets now line up in the stall network and the consignment window. Other small captions that sat a little low or off-centre are fixed too, such as the Auto Potion's number box and the mastery titles.
-
-## v0.1.813 (2026-12-25)
-
-Premiums come and go as one, and fairer duels
-
-- A premium's icons now start and end together. Clearing a player's buffs from a control program such as OpenFilter ends the whole premium.
-- The Premium Remover now takes away everything a premium gave, even when part of it is already gone. You can use another premium right after.
-- A premium's buff now runs out together with the rest of the premium. Before, its time stood still while you were logged out.
-- Duels use the same damage rules as other fights between players: the weapon's own hits, magic against magic defence, mastery and parry. Duel damage changes with it.
-- A right click while you hold a quick slot's icon takes it off the bar.
-- Second- and third-stage Nasrun outfits show their effects while you move, with the starting sound.
-- Thanks to Zeidev for the duels, the quick slots and the Nasrun effects.

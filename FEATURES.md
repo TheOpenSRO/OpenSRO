@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.833**, updated 2026-12-26.
+Client **v0.1.834**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -9,9 +9,9 @@ Client **v0.1.833**, updated 2026-12-26.
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 16 |  |  |  | 16 |
-| [World & movement](#world--movement) | 22 | 2 |  |  | 24 |
+| [World & movement](#world--movement) | 23 | 1 |  |  | 24 |
 | [NPCs](#npcs) | 10 | 1 |  |  | 11 |
-| [Monsters](#monsters) | 16 | 1 |  |  | 17 |
+| [Monsters](#monsters) | 17 |  |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
 | [Items](#items) | 25 |  |  |  | 25 |
@@ -19,8 +19,8 @@ Client **v0.1.833**, updated 2026-12-26.
 | [Social](#social) | 24 |  |  |  | 24 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 5 | 5 |  |  | 10 |
-| [UI / HUD](#ui--hud) | 24 | 1 |  |  | 25 |
+| [Events / special](#events--special) | 7 | 3 |  |  | 10 |
+| [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
@@ -28,12 +28,12 @@ Client **v0.1.833**, updated 2026-12-26.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 255 | 12 | 1 | 4 | 272 |
+| **All** | 260 | 7 | 1 | 4 | 272 |
 
 ## Biggest gaps
 
 - Fortress War has been tested with bot guilds. A full battle between player guilds still needs testing.
-- Some instanced dungeons are still closed.
+- The Jupiter temple still needs a full run by a party.
 
 ## Notes
 
@@ -80,7 +80,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Collision | 🟡 Partial | Walls and buildings block movement, but some routes still have collision issues. |
 | Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | Use minimaps in both dungeons. Take the Snake Gate on B4 to reach B5. |
 | Qin-Shi Tomb event: Medusa | ✅ Supported | The Snake Gate opens for ten minutes at 10:59 and 13:59 server time. Fight through B5 and B6 to reach Medusa. |
-| Instanced dungeons | 🟡 Partial | Forgotten World has private instances. Several other dungeons remain closed. |
+| Instanced dungeons | ✅ Supported | Forgotten World, Medusa, Roc Mountain, the Jupiter temple and the job temple are open. Forgotten World has private instances. |
 | Town teleport gates | ✅ Supported | Choose a destination at the gate and pay the fare. |
 | Teleport NPCs (ferries, tunnels) | ✅ Supported | Talk to an NPC to take a ferry, boat or tunnel. |
 | Return scroll | ✅ Supported | Use a scroll to return to your chosen town. |
@@ -132,7 +132,7 @@ Hunt field monsters, party mobs and uniques.
 | Unique minimap sign | ✅ Supported | Uniques show their own sign on the minimap |
 | Champions, giants, elites | ✅ Supported | Tougher monsters have more HP. Check their rank in the target window. |
 | Party monsters | ✅ Supported | Party monsters have ten times the HP and a party label. |
-| Dungeon monsters | 🟡 Partial | Some dungeons still need more monster spawns. |
+| Dungeon monsters | ✅ Supported | Every open dungeon has its monsters. |
 | Item and gold drops | ✅ Supported | Loot depends on monster level. Ordinary drops stay reserved for 30 seconds and vanish after three minutes. |
 | EXP and SP rewards | ✅ Supported | Retail damage-share formulas with level-difference scaling |
 
@@ -292,12 +292,12 @@ Join team battles, fight for a fortress or explore a dungeon with friends.
 | Fortress war | 🟡 Partial | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. |
 | Capture the flag | ✅ Supported | From level 20, sign up with So-Ok at 08:00, 20:00 or 22:00 server time. Win the key and bring the flag home. |
 | Battle arena | ✅ Supported | From level 20, see the Arena Manager to fight for points or flags. Trade your Arena Coins in Hotan. |
-| Jupiter temple | 🟡 Partial | At level 110, enter each wing up to three times a day without a job suit. Quests and one shop are missing. |
+| Jupiter temple | 🟡 Partial | At level 110, enter each wing up to three times a day without a job suit. The camp has a supply shop. A full run by a party still needs testing. |
 | Job temple | 🟡 Partial | From level 105, enter with a job suit. The rooms open twice daily. Anubis, Isis and Haroeris open to the side whose quests won more reputation, shown in its own window. |
 | Pharaoh's tomb (King's Valley) | ✅ Supported | From level 100, bring a party of 2–8 without job suits. Each difficulty allows two runs a day. |
 | Legendary Roc | ✅ Supported | From level 80, bring the quest key on Mondays at 15:30–15:40 server time. Break the seals to summon Roc. |
-| Holy Water Temple | 🟡 Partial | Walk there from the King's Valley gate and hunt its monsters. Its own quests are unverified. |
-| Alexandria | 🟡 Partial | Explore the town, meet NPCs and shop. Other content is unverified. |
+| Holy Water Temple | ✅ Supported | Walk there from the King's Valley gate, hunt its monsters and take its quests. |
+| Alexandria | ✅ Supported | Explore the town, shop, trade and take its quests. |
 | Forgotten World | ✅ Supported | Open a Dimension Hole to enter Togui Village, Flame Mountain or the Wrecked Ship. |
 
 ## UI / HUD
@@ -319,7 +319,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | System message window and banners | ✅ Supported | System messages, notice banners and area names |
 | Action window | ✅ Supported | Sit, switch movement modes, use emotes or start a trade. |
 | Right-click player menu | ✅ Supported | Right-click another player to whisper, trade, invite, add a friend or follow. |
-| NPC talk and message boxes | 🟡 Partial | Some conversations still use a different layout. |
+| NPC talk and message boxes | ✅ Supported | Conversations and boxes use the original windows. |
 | Option window: Video | ✅ Supported | Adjust graphics presets, brightness and viewing distance. |
 | Option window: Audio | ✅ Supported | Volume sliders |
 | Option window: Key Map | ✅ Supported | Select an action and press a new key to rebind it. |

@@ -32901,8 +32901,10 @@ func _show_talk(node: Node, ids: PackedByteArray) -> void:
 	if not node.has_meta("gate_point_id") and not node.has_meta(StructureWorld.META_GATE) and node is Node3D:
 		_markers().attach("npc:%d" % node.get_instance_id(), GroundMarkers.Kind.NPC)
 	if not _talk_shop_def.is_empty():
-		# OURS (round 783): its own greeting; no fortress tax line.
-		_hud_panels.open_npc_talk(npc_name, str(_talk_shop_def.get("greeting", "")), _npc_services(code), "")
+		# OURS (round 783): its own greeting; no fortress tax line. An NPC of
+		# the archives with a store from the server (round 1160) sends none
+		# and keeps its own.
+		_hud_panels.open_npc_talk(npc_name, NpcShopDefNet.greeting(_talk_shop_def, _npc_greeting_text(code)), _npc_services(code), "")
 		return
 	_hud_panels.shop_tax_percent = _talk_tax_rate if _talk_server else 0
 	_hud_panels.open_npc_talk(npc_name, _npc_greeting_text(code), _npc_services(code), _npc_tax_text(code))

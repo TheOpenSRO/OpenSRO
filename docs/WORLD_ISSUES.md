@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1160 — the Jupiter temple's supply shop
+
+- The supply soldier offered no store: the shop tables of the archive tested name his store and list nothing for
+  it. The server can now add a store to an NPC by its codename (`-npc-shops-csv`, internal/npcshop, OURS), sent as
+  the Test Items NPC's is. docs/protocol/test_items_npc.md, "Stores for NPCs of the archives".
+- Six of his goods are not in the server's item table and are left out, the alchemy tab with them.
+- MEASURED in a real client on a private server: his greeting and store line, both tabs, and a potion bought for
+  its 200 gold. In Alexandria the governor offered his quests.
+- FEATURES: five partial rows were out of date. INFERRED from the data for the rest: every quest's NPCs, monsters
+  and items are present, every world a player can enter has its monsters, and every named store but this one had
+  goods.
+- [ ] **Not seen:** the Holy Water Temple's quests played through, and a whole Jupiter temple run by a party.
+- [ ] An older client shows "..." for his greeting.
+
 ## Round 1159 — the trade calculator and Sell All
 
 - Trade goods were bought and sold through the general store's count box, and Sell All sold at once. Both now

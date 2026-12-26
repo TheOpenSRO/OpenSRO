@@ -237,7 +237,7 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 	npcInteractions.mu.Unlock()
 	// An NPC of OpenSRO's own (round 783): its store lines and tabs first,
 	// so the talk window the reply opens has them (OpNpcShopDef, OURS).
-	sendNPCShopDef(sess, entity)
+	sendNPCShopDef(sess, entity, pl.npc.Code)
 	taxed, rate := fortressRate(context.Background(), siege.IDByCode(pl.npc.Fortress), e.CharacterID)
 	sendNPCTalk(sess, npctalk.OpSelectResult, npctalk.EncodeSelectNPC(npctalk.SelectNPC{Entity: entity, IDs: ids, Taxed: taxed, TaxRate: rate, StructureWord: pulleyWord(pl.npc.Code), NPCByte: ctfMenu(pl.npc.Code, e.CharacterID), ArenaWord: arenaMenuWord(e.CharacterID)}))
 	// Round 1039: an instance's triggers hear the click (SELECT_NPC).

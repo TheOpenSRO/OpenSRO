@@ -1,6 +1,7 @@
 package session
 
 import (
+	"strings"
 	"sync/atomic"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -15,6 +16,34 @@ import (
 // OpenSRO's own has none there, so the server sends its lines, tabs and
 // goods just before the select reply (handleNPCSelect).
 var npcShopDefs atomic.Pointer[map[uint32]NPCShopDef]
+
+// npcShopCodes are the stores the server's own data adds to NPCs of the
+// archives, by codename (round 1160, internal/npcshop): an instance's NPC gets
+// its unique id only when its world is built.
+var npcShopCodes atomic.Pointer[map[string]*testnpc.Shop]
+
+// InstallNPCShopCodes installs those stores (nil or empty: none).
+func InstallNPCShopCodes(shops map[string]*testnpc.Shop) {
+	if len(shops) == 0 {
+		npcShopCodes.Store(nil)
+		return
+	}
+	npcShopCodes.Store(&shops)
+}
+
+// npcShopByCode is OpNpcShopDef's bytes for the NPC uid of that codename, nil
+// when no store was added to it.
+func npcShopByCode(uid uint32, code string) []byte {
+	p := npcShopCodes.Load()
+	if p == nil {
+		return nil
+	}
+	shop, ok := (*p)[strings.ToUpper(code)]
+	if !ok {
+		return nil
+	}
+	return shop.Encode(uid)
+}
 
 // NPCShopDef is one such NPC's definition as the session uses it.
 type NPCShopDef struct {
@@ -70,7 +99,11 @@ func freeAtOpenStore(id uint64, itemID int64) bool {
 
 // sendNPCShopDef sends uid's definition, if it has one, and then the
 // instances its goods are listed as (OpNpcShopGoods, round 786).
-func sendNPCShopDef(sess *gateway.Session, uid uint32) {
+func sendNPCShopDef(sess *gateway.Session, uid uint32, code string) {
+	if data := npcShopByCode(uid, code); data != nil {
+		sess.Send(&proto.Packet{Opcode: testnpc.OpNpcShopDef, Data: data})
+		return
+	}
 	p := npcShopDefs.Load()
 	if p == nil {
 		return

@@ -39,7 +39,7 @@ type gameWorldBuild struct {
 
 // installGameWorlds loads the game-world data and installs the manager. nil
 // when dir is empty: the open world alone, as before round 869.
-func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV string, hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub,
+func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV string, stores map[string]bool, hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub,
 	db *nest.DB, table *species.Table, lookup species.SkillLookup, deps session.GameWorldDeps) *gameworld.Manager {
 	if dir == "" {
 		logger.Info("no game-world data (-gameworld-dir / OPENSRO_GAMEWORLD_DIR): the open world only, no instances")
@@ -54,6 +54,7 @@ func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV strin
 	if npcsCSV != "" {
 		if t, err := npcspawn.LoadCSV(npcsCSV); err == nil {
 			b.npcs = t
+			markShops(b.npcs, stores)
 		}
 	}
 	hooks := session.SessionWorldHooks()
