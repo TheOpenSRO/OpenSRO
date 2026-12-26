@@ -321,8 +321,8 @@ is presentation work on solved data; if you find yourself editing the protocol, 
   what the map then shows is not read) and 19 `qst_contentview_button` (retail `0x6e5290`:
   `0x799390`, then `0x6e4c00`, which captions a window with two of the quest's texts, RefQuest
   +0x40 and +0x5c, and a button reading `UIIT_STT_QUEST_GIVEUP` or `UIIT_STT_QUEST_REWARD` by the
-  quest's state -- that window is not built); the check box 8 takes no click
-  (retail: the quick list `questminilist.2dt`, at most three, `0x6e55d0`, not built). Escape
+  quest's state -- that window is not built); the check box 8 fills
+  the quest helper (`questminilist.2dt`, at most three, `0x6e55d0`, round 1166). Escape
   closes it, as `0x6dbe40` does for key 0x1b (this client's Escape closes the topmost window).
 - **The teleport board** (round 578; **replaced in round 603** by the talk box's own destination
   lines, as the client lists them — the board's layouts are not in the exe) — the Dimensional

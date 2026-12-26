@@ -87,6 +87,7 @@ const INV_BLOCK := "interface\\pet\\pt_block.ddj"
 const ID_INV_SPIN := 17
 const ID_INV_NAME := 6
 const ID_ALLSELL := 35
+const ID_ALL_TO_BAG := 18
 const ID_TOTAL_GOLD := 23
 const INV_STARS := [26, 27, 28, 29, 30]
 
@@ -126,6 +127,8 @@ signal name_rejected(uid: int, cos_name: String)
 signal setting_requested(uid: int, kind: int, value: int)
 ## Round 801: the transport's Sell All (ALLSELL_BTN, id 35).
 signal sell_all_requested(uid: int)
+signal bag_slot_used(uid: int, slot: int)
+signal empty_requested(uid: int)
 ## A left release on a filled pet-bag slot: pick it up.
 signal bag_slot_picked(uid: int, slot: int, icon: Texture2D, source: Control, at: Vector2)
 ## The pointer entered (item, ItemTableReader.Item) or left (null, null) a
@@ -461,6 +464,12 @@ func _ensure_page(p: int) -> void:
 			var sell := _inv_nodes.get(ID_ALLSELL) as BaseButton
 			if sell != null:
 				sell.pressed.connect(func() -> void: sell_all_requested.emit(cos_uid))
+			# Round 1159, OURS (PetBagFlow): hidden on a transport, whose
+			# goods do not go into the bag and whose total lies under it.
+			var empty := _inv_nodes.get(ID_ALL_TO_BAG) as BaseButton
+			if empty != null:
+				empty.visible = kind != 1
+				empty.pressed.connect(func() -> void: empty_requested.emit(cos_uid))
 			var spin := _inv_nodes.get(ID_INV_SPIN) as Control
 			if spin != null and spin.has_user_signal("spin_changed"):
 				spin.connect("spin_changed", func(v: int) -> void:
@@ -750,9 +759,8 @@ func refresh_inventory() -> void:
 			count_lbl.text = str(it.count)
 	_refresh_trade()
 
-## The transport's trade rows (TradeInfo): the total (count x the item's
-## price, OURS hook "trade_price": the record's +0xb0 is not mapped to an
-## itemdata column), the stars (0x9c7a80's trade level, hook "trade_level";
+## The transport's trade rows (TradeInfo): the total (count x the good's
+## price, c:0x7a7b40; hook "trade_price"), the stars (0x9c7a80's trade level, hook "trade_level";
 ## that the first n stars show is INFERRED) and Sell All, enabled only while
 ## the specialty store is open (0x7a7970; hook "special_store_open").
 func _refresh_trade() -> void:
@@ -800,6 +808,13 @@ func covers(global_pos: Vector2) -> bool:
 	return visible and get_global_rect().has_point(global_pos)
 
 func _on_inv_slot_input(event: InputEvent, i: int) -> void:
+	# Round 1159: a right click uses the slot (the specialty store's sale).
+	var press := event as InputEventMouseButton
+	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_RIGHT and data != null:
+		var used := inv_page * INV_SLOTS + i
+		if used < capacity() and data.items.has(used):
+			bag_slot_used.emit(cos_uid, used)
+		return
 	if not HeldIcon.is_pick_click(event) or data == null:
 		return
 	var index := inv_page * INV_SLOTS + i

@@ -511,7 +511,7 @@ the book today.
   or `0x1d`. Each ended record's token goes out as `0xB072`. Callers: the movement handler
   `GObjPC::FUN_004b0ea0` (slot 377; mask 1, no row), `FUN_0059b480` (mask 2, the skill's row), the
   berserk handler `0x515b30` (mask 4, no row) and `GObjPC::FUN_004d2200` (the pet
-  control handler; its mask register was not traced -- OPEN). MEASURED: `skc` value[1] is 2 on the
+  control handler's attack command: mask 2, no row, the owner's book; round 1176). MEASURED: `skc` value[1] is 2 on the
   EU transform and illusion rows, 10 on the EU hiding and invisibility rows, 8 on
   `SKILL_FORT_REPAIR_KIT`; no row carries 1 or 4, so a move and a berserk end nothing.
   **Where `FUN_0059b480` runs (corrected by round 636's review, READ):** not before the gate. The

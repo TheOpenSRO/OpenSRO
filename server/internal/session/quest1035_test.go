@@ -109,6 +109,29 @@ func TestQuestRulePlace(t *testing.T) {
 	}
 }
 
+// Round 1171: a use called off makes nothing.
+func TestQuestUseStopped(t *testing.T) {
+	w := startRuleWorld(t, placeQuest)
+	w.start()
+	region, x, z := regionLocalOf(w.me().Zone, w.me().Pos)
+	w.q.Rule.Spots = []quest.Spot{{Region: region, X: x, Z: z, Radius: 20, Seconds: 10, Chance: 101}}
+	if why := w.use(t, 0); why != "" {
+		t.Fatalf("refused: %q", why)
+	}
+	w.rt.stopUse(w.id, w.q.ID+1)
+	if why := w.use(t, 0); why != "SN_BUSY" {
+		t.Errorf("another quest's cancel stopped it: %q", why)
+	}
+	w.rt.stopUse(w.id, w.q.ID)
+	w.tick(time.Now().Add(11*time.Second), 1)
+	if w.has("ITEM_T_GIVE") != 0 {
+		t.Error("made after the cancel")
+	}
+	if why := w.use(t, 0); why != "" {
+		t.Errorf("used again: %q", why)
+	}
+}
+
 func TestQuestRuleInTurn(t *testing.T) {
 	w := startRuleWorld(t, placeQuest)
 	region, x, z := regionLocalOf(w.me().Zone, w.me().Pos)

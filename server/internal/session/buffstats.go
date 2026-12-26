@@ -335,7 +335,11 @@ func pushOwnerStats(ownerID int64) {
 	if !ok {
 		return
 	}
-	e, in := hubOfChar(d.hub, ownerID).EntityByCharacterID(ownerID)
+	hub := hubOfChar(d.hub, ownerID)
+	if hub == nil {
+		return // no world: gearBroke's goroutine can outlive a test's
+	}
+	e, in := hub.EntityByCharacterID(ownerID)
 	if !in || e.Session == nil {
 		return
 	}

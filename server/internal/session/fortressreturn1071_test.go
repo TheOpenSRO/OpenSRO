@@ -13,6 +13,7 @@ import (
 )
 
 func TestReturnToFortress1071(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	f := startService1067(t)
 	ctx := context.Background()
 	fortressStanding.Load().worlds = map[int64]*gameworld.WorldRef{1: {ID: 2}}

@@ -23,8 +23,7 @@ func canFocus(id int64, player bool, target int64, now time.Time) bool {
 // READ 0x5830b0, 0x584a46. The caster checks linked objects by
 // world and distance, including hntp even though the skill is marked
 // offensive. An unresolved hitm caster also ends the target record.
-// OURS: stop at concealment. A tracking link never grants visibility
-// or sends an out-of-view player's location.
+// OURS: stop at concealment. A tracking link never grants visibility.
 func checkRogueLink(hub *world.Hub, rec buff.Record) {
 	h := hubOfChar(hub, rec.OwnerID)
 	if h == nil {

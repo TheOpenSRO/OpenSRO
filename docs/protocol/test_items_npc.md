@@ -154,6 +154,15 @@ uid; the talk window's store lines are its lines (keyed `shop:custom:<i>`), and 
 such a line fills the store with that line's tabs, each id named through the client's own item table.
 Its greeting is the definition's; it has no fortress tax line.
 
+## Stores for NPCs of the archives (round 1160, OURS)
+
+An archive can name an NPC's store and list no goods for it. `-npc-shops-csv` gives such an NPC its goods: rows of
+NPC code, talk line, tab, slot and item code, exported from an archive that has them with
+`export-refdata -mode npcshops -npc <codes>`. The server resolves the item codes, gives the NPC interaction 1 and
+sends the same 0x00BA before the select reply. The definitions are kept by codename, because an instance's NPC gets
+its unique id when its world is built. The greeting is empty and the client then shows the NPC's own. The goods
+cost their price in gold.
+
 ## Buying
 
 The buy is OpenSRO's `OpShopBuy` (item id, quantity), as at every store. **Free (OURS, the user's):**

@@ -559,6 +559,16 @@ func RunQuestRules(ctx context.Context) {
 	}
 }
 
+// stopUse calls off the use of a quest's item (0x70DB, the bar's cancel). The
+// item is spent (OPEN: whether the original gives it back).
+func (rt *questRuntime) stopUse(id, questID int64) {
+	rt.rules.mu.Lock()
+	defer rt.rules.mu.Unlock()
+	if u, ok := rt.rules.uses[id]; ok && u.quest.ID == questID {
+		delete(rt.rules.uses, id)
+	}
+}
+
 func (rt *questRuntime) tickRules(ctx context.Context, now time.Time) {
 	rt.mu.Lock()
 	logs := make(map[int64]*questLog, len(rt.logs))

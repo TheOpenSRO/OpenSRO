@@ -413,7 +413,8 @@ func TestRename950AtSelect(t *testing.T) {
 	if lr, err := DecodeLoginResult(f.read(t, conn, r).Data); err != nil || !lr.OK {
 		t.Fatalf("login %v %+v", err, lr)
 	}
-	if _, held := f.online.Session(3); !held {
+	// The fixture claims the account after its reply is written.
+	if !waitFor(t, 2*time.Second, func() bool { _, held := f.online.Session(3); return held }) {
 		t.Fatal("cyd is not online")
 	}
 	m, _ := f.api.ok("Cyra", `{"name":"Cyrene"}`)

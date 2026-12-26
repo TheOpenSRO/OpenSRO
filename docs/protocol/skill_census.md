@@ -36,7 +36,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 
 | code | CH | EU | status |
 |---|---:|---:|---|
-| `getv` | 2027 | 2016 | mastery, damage, accuracy, recovery, range, cost and buff passives. Some keys remain open |
+| `getv` | 2027 | 2016 | mastery, damage, accuracy, recovery, range, cost and buff passives. `DSCR` is parsed and read by nothing, as in the original |
 | `att` | 2028 | 1501 | done: per target, per hit (skillhit.go); the imbue's value[4] add |
 | `efr` | 823 | 1057 | done: kinds 1/2/3/4/6 at monsters, 5/6/1/2 over characters for heals and cures; kind 7 (monster casters) open |
 | `mc` | 91 | 1489 | done: every hit its own blow and its own hit record |
@@ -134,7 +134,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `terd` | 12 | 0 | done: p9 debuff |
 | `hst2` | 0 | 11 | done (round 616) |
 | `mpi` | 11 | 0 | done: p4 |
-| `mcap` | 0 | 10 | reject invalid targets before costs, corpse capture open |
+| `mcap` | 0 | 10 | done (round 1152) |
 | `tb` | 0 | 10 | done (round 659) |
 | `abnb` | 0 | 9 | retaliatory stun including attacking growth pets |
 | `ca` | 0 | 9 | done (round 659) |
@@ -147,7 +147,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `rhru` | 0 | 8 | done: p170/171 |
 | `dcmp` | 0 | 7 | party mana discount before skill-specific reductions |
 | `hitm` | 0 | 7 | Scorn forces focus, including hostile area targets |
-| `hntp` | 0 | 7 | tracking link with range and visibility checks, map marker open |
+| `hntp` | 0 | 7 | tracking link with range and visibility checks, marked on both maps (round 1153) |
 | `rmut` | 0 | 7 | kind 8 offer, timed resurrection buff and end limits |
 | `tel2` | 0 | 7 | done: Teleport |
 | `hwir` | 0 | 4 | weapon-dependent Berserk orb chance |

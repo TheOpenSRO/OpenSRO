@@ -29,6 +29,9 @@ func footWalkSpeed(id int64) float64 {
 	if berserkActive(id) {
 		return PlayerWalkSpeed * 2
 	}
+	if sp, ok := shapeOf(id); ok && sp.WalkSpeed > 0 {
+		return sp.WalkSpeed // a monster's shape (round 1152)
+	}
 	return PlayerWalkSpeed
 }
 

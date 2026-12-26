@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.828**, updated 2026-12-26.
+Client **v0.1.848**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -9,31 +9,31 @@ Client **v0.1.828**, updated 2026-12-26.
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 16 |  |  |  | 16 |
-| [World & movement](#world--movement) | 21 | 3 |  |  | 24 |
-| [NPCs](#npcs) | 8 | 3 |  |  | 11 |
-| [Monsters](#monsters) | 16 | 1 |  |  | 17 |
+| [World & movement](#world--movement) | 23 | 1 |  |  | 24 |
+| [NPCs](#npcs) | 10 | 1 |  |  | 11 |
+| [Monsters](#monsters) | 17 |  |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
-| [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
-| [Items](#items) | 22 | 3 |  |  | 25 |
+| [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
+| [Items](#items) | 25 |  |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
-| [Social](#social) | 23 | 1 |  |  | 24 |
+| [Social](#social) | 25 |  |  |  | 25 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
-| [Events / special](#events--special) | 5 | 5 |  |  | 10 |
-| [UI / HUD](#ui--hud) | 20 | 4 |  |  | 24 |
-| [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
+| [Events / special](#events--special) | 7 | 3 |  |  | 10 |
+| [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
+| [Graphics & effects](#graphics--effects) | 15 |  |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 243 | 23 | 1 | 4 | 271 |
+| **All** | 260 | 7 | 1 | 4 | 272 |
 
 ## Biggest gaps
 
 - Fortress War has been tested with bot guilds. A full battle between player guilds still needs testing.
-- Some instanced dungeons are still closed.
+- The Jupiter temple still needs a full run by a party.
 
 ## Notes
 
@@ -80,7 +80,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Collision | 🟡 Partial | Walls and buildings block movement, but some routes still have collision issues. |
 | Dungeons: Donwhang Cave and Qin-Shi Tomb | ✅ Supported | Use minimaps in both dungeons. Take the Snake Gate on B4 to reach B5. |
 | Qin-Shi Tomb event: Medusa | ✅ Supported | The Snake Gate opens for ten minutes at 10:59 and 13:59 server time. Fight through B5 and B6 to reach Medusa. |
-| Instanced dungeons | 🟡 Partial | Forgotten World has private instances. Several other dungeons remain closed. |
+| Instanced dungeons | ✅ Supported | Forgotten World, Medusa, Roc Mountain, the Jupiter temple and the job temple are open. Forgotten World has private instances. |
 | Town teleport gates | ✅ Supported | Choose a destination at the gate and pay the fare. |
 | Teleport NPCs (ferries, tunnels) | ✅ Supported | Talk to an NPC to take a ferry, boat or tunnel. |
 | Return scroll | ✅ Supported | Use a scroll to return to your chosen town. |
@@ -88,7 +88,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Arrival guard | ✅ Supported | Stay hidden while loading and protected for six seconds after arrival. |
 | Saved position on logout | ✅ Supported | Servers can save your logout position. Recall and death points are always saved. |
 | Minimap | ✅ Supported | Find NPCs, monsters, party members, quests, uniques, pets and mounts. |
-| World map | 🟡 Partial | Look up towns, dungeons and monsters. Marker tips are missing. |
+| World map | ✅ Supported | Look up towns, dungeons, NPCs and monsters. Hover over an icon for its name. |
 | Time of day | ✅ Supported | Watch daylight fade, lanterns light up and the sky change through the night. |
 | Weather (rain, snow) | ✅ Supported | Rain and snow come and go by region when the server enables weather. |
 | Fog and water | ✅ Supported | See fog and animated water. Reflections are optional. |
@@ -106,8 +106,8 @@ Talk to merchants, store your gear and pick up quests.
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
-| Quests | 🟡 Partial | Play 671 of 696 quests, including party, timed and job quests. |
-| Guild manager NPC | 🟡 Partial | Manage members, storage and guild upgrades. War rewards are missing. |
+| Quests | ✅ Supported | Play 671 quests, including party, timed and job quests. The other 25 are broken or switched off in the game data. 🆕 Pick your reward where a quest offers a choice. |
+| Guild manager NPC | ✅ Supported | Manage members, storage and guild upgrades, and claim war rewards. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
 | Test Items NPC: level-101 Nova | ✅ Supported | Equip Seal of Nova gear at level 101. |
 | Test Items NPC: +12 full-blue listing | ✅ Supported | Preview the exact stats and blue options before taking a piece. |
@@ -132,7 +132,7 @@ Hunt field monsters, party mobs and uniques.
 | Unique minimap sign | ✅ Supported | Uniques show their own sign on the minimap |
 | Champions, giants, elites | ✅ Supported | Tougher monsters have more HP. Check their rank in the target window. |
 | Party monsters | ✅ Supported | Party monsters have ten times the HP and a party label. |
-| Dungeon monsters | 🟡 Partial | Some dungeons still need more monster spawns. |
+| Dungeon monsters | ✅ Supported | Every open dungeon has its monsters. |
 | Item and gold drops | ✅ Supported | Loot depends on monster level. Ordinary drops stay reserved for 30 seconds and vanish after three minutes. |
 | EXP and SP rewards | ✅ Supported | Retail damage-share formulas with level-difference scaling |
 
@@ -159,7 +159,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Berserk | ✅ Supported | Fill five orbs and press Tab to double speed and damage. A title unlocks blue Berserk. |
 | Combined Berserk | ✅ Supported | Two players in blue Berserk within 20 m deal 2.3× damage when the party shares EXP and items. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
-| Stealth, detection, transforms, traps | ✅ Supported | Go invisible, spot hidden players, copy an outfit or set traps. |
+| Stealth, detection, transforms, traps | ✅ Supported | Go invisible, spot hidden players, copy an outfit or set traps. Attacking, or sending your pet to attack, reveals you. |
 
 ## Skills & masteries
 
@@ -171,7 +171,7 @@ Build a Chinese or European character with skill points.
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
 | Chinese masteries | ✅ Supported | Learn all seven masteries. Use Ghost Walk, cast Snow Shield or summon a hawk. |
-| European masteries | 🟡 Partial | Draw enemies in, share damage or chain heals. Rogue masks and some pet skills are missing. |
+| European masteries | ✅ Supported | Learn all six masteries. Draw enemies in, share damage, chain heals, take a monster's shape or mark a player on the map. |
 | Skill tooltips | ✅ Supported | See damage, effects, costs and equipment requirements for each skill level. |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See shared cooldowns count down together on your hotbars and in the skill window. |
@@ -194,7 +194,7 @@ Equip, enhance and customize your gear.
 | Durability and broken items | ✅ Supported | Broken gear loses its bonuses until repaired. |
 | Alchemy +N (elixirs) | ✅ Supported | Enhance gear with elixirs and lucky powder. Failed attempts can destroy it. |
 | Equipment wear toggle | ✅ Supported | Wear is on by default. Servers can disable combat wear and new reinforcement penalties. |
-| Alchemy window | 🟡 Partial | Use regular elixirs, advanced elixirs and stones. Some tabs are incomplete. |
+| Alchemy window | ✅ Supported | Use elixirs and stones, split materials, break equipment, and make stones from tablets. |
 | Magic options (blues) | ✅ Supported | Find equipment with blue bonuses and see them in the tooltip. |
 | Sockets | ✅ Supported | Add stones to 11th degree weapons and chest armor for bonuses or skills. |
 | Seal of Star/Moon/Sun/Nova items | ✅ Supported | Equip sealed gear and spot it by the spinning star on its icon. |
@@ -203,9 +203,9 @@ Equip, enhance and customize your gear.
 | HP/MP potions and vigors | ✅ Supported | Restore health, mana or both with potions and vigors. |
 | Cure pills | ✅ Supported | Universal and purification pills cure statuses |
 | Auto potion | ✅ Supported | Set automatic HP, MP and cure thresholds. Your character keeps them between sessions. |
-| Item cooldowns | 🟡 Partial | Track shared cooldowns in your bag and on hotbars. Some special items lack timers. |
+| Item cooldowns | ✅ Supported | Track shared cooldowns in your bag and on hotbars. Long ones are still shown after you log in again. |
 | Speed scrolls and drugs | ✅ Supported | Boost movement speed with one scroll or drug at a time. |
-| Composite items | 🟡 Partial | Only Energy of Life scrolls work so far. |
+| Composite items | ✅ Supported | Use Energy of Life scrolls, Premium tickets and other items that hold several effects. |
 | Avatars | ✅ Supported | Equip hats, outfits, attachments and flags over your gear. |
 | Avatar magic options | ✅ Supported | Ask the blacksmith to add free blue bonuses to avatar gear. |
 | Devil’s Spirit and Angel’s Spirit | ✅ Supported | Transform with an awakened Spirit for a new outfit, stance and glowing aura. Its skills go on any hotbar. |
@@ -235,11 +235,13 @@ Find a party, start a guild or train apprentices.
 |---|---|---|
 | Chat channels | ✅ Supported | All, whisper, party, guild, union, academy and global chat |
 | GM notices | ✅ Supported | Notice banners from GMs |
-| Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. |
+| Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. A click on a line or in the whisper list starts a whisper. The command list fills in chat commands; party, trade, stall and pet commands can be typed. |
+| Speech over heads | ✅ Supported | What players, GMs and quest monsters say stands over their heads for ten seconds. |
+| System message filter | ✅ Supported | Choose which kinds of system message are shown. |
 | Party | ✅ Supported | Invite or remove members. Your party survives a disconnect. |
 | Party EXP and item sharing | ✅ Supported | Choose how your party shares experience and loot. |
 | Party HUD | ✅ Supported | Track party members’ HP, MP and positions on both maps. |
-| Party matching | ✅ Supported | List a party, find a group or respond to join requests. |
+| Party matching | ✅ Supported | List a party, find a group or respond to join requests. Click a column to sort. |
 | Guild creation | ✅ Supported | Create a guild at the guild manager |
 | Guild invites | ✅ Supported | Invite a selected player from the guild window. |
 | Guild ranks and permissions | ✅ Supported | Choose who can invite members, manage storage or post notices. |
@@ -248,7 +250,7 @@ Find a party, start a guild or train apprentices.
 | Guild points and levels | ✅ Supported | Earn and donate guild points to unlock higher guild levels. |
 | Guild leader vote | ✅ Supported | Start a leadership vote after the guild master has been away for 45 days. |
 | Guild recall | ✅ Supported | Level 5 guild masters can summon members from town once an hour. |
-| Guild emblems | 🟡 Partial | Display guild and union emblems above members’ names. |
+| Guild emblems | ✅ Supported | Display guild and union emblems above members’ names. |
 | Guild war | ✅ Supported | Declare war on another guild and fight its members. |
 | Helper mark | ✅ Supported | Show others that you are happy to help with a mark over your head. |
 | Union | ✅ Supported | Form an alliance of up to eight guilds. |
@@ -266,7 +268,7 @@ Run a caravan, guard the route or steal the goods.
 |---|---|---|
 | Trader, hunter, thief jobs | ✅ Supported | Join a job guild, choose an alias and check weekly rankings. |
 | Job suits | ✅ Supported | Show your alias, rank and job title in a suit. Take it off to show your name and guild again. |
-| Trade goods and specialty runs | ✅ Supported | Load a caravan, travel to another town and sell at changing local prices. |
+| Trade goods and specialty runs | ✅ Supported | Load a caravan with the trade calculator, travel to another town and sell at changing local prices. |
 | Job PvP | ✅ Supported | Defend the caravan as a hunter or trader, or attack it as a thief outside town. |
 | Safe trade | ✅ Supported | Up to eight one-star runs of normal goods per day are protected from player thieves. |
 | NPC thieves and hunters | ✅ Supported | NPC thieves and hunters can appear during trade runs outside town. |
@@ -280,7 +282,7 @@ Travel faster and bring a companion to fight or collect loot.
 | Ability (pickup) pets | ✅ Supported | Choose which drops your pet collects, even in dungeons. |
 | Growth and fellow pets | ✅ Supported | Name, feed and level up a companion that fights beside you. |
 | Horses and rides | ✅ Supported | Ride horses, tigers, beetles, ostriches and other mounts. |
-| Pet controls | ✅ Supported | Give commands, manage inventory, feed or revive pets. Dismissed pets fade away. |
+| Pet controls | ✅ Supported | Give commands by button, key or chat, manage inventory, feed or revive pets. The charming action makes a pet do a trick. Dismissed pets fade away. |
 | Trade transports | ✅ Supported | Haul one stack of goods. Transports can get stuck and drop their cargo if they die or you dismiss them. |
 
 ## Events / special
@@ -289,15 +291,15 @@ Join team battles, fight for a fortress or explore a dungeon with friends.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Fortress war | 🟡 Partial | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. |
+| Fortress war | 🟡 Partial | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. The world map shows how the gates and towers are holding. |
 | Capture the flag | ✅ Supported | From level 20, sign up with So-Ok at 08:00, 20:00 or 22:00 server time. Win the key and bring the flag home. |
 | Battle arena | ✅ Supported | From level 20, see the Arena Manager to fight for points or flags. Trade your Arena Coins in Hotan. |
-| Jupiter temple | 🟡 Partial | At level 110, enter each wing up to three times a day without a job suit. Quests and one shop are missing. |
+| Jupiter temple | 🟡 Partial | At level 110, enter each wing up to three times a day without a job suit. The camp has a supply shop. A full run by a party still needs testing. |
 | Job temple | 🟡 Partial | From level 105, enter with a job suit. The rooms open twice daily. Anubis, Isis and Haroeris open to the side whose quests won more reputation, shown in its own window. |
 | Pharaoh's tomb (King's Valley) | ✅ Supported | From level 100, bring a party of 2–8 without job suits. Each difficulty allows two runs a day. |
 | Legendary Roc | ✅ Supported | From level 80, bring the quest key on Mondays at 15:30–15:40 server time. Break the seals to summon Roc. |
-| Holy Water Temple | 🟡 Partial | Walk there from the King's Valley gate and hunt its monsters. Its own quests are unverified. |
-| Alexandria | 🟡 Partial | Explore the town, meet NPCs and shop. Other content is unverified. |
+| Holy Water Temple | ✅ Supported | Walk there from the King's Valley gate, hunt its monsters and take its quests. |
+| Alexandria | ✅ Supported | Explore the town, shop, trade and take its quests. |
 | Forgotten World | ✅ Supported | Open a Dimension Hole to enter Togui Village, Flame Mountain or the Wrecked Ship. |
 
 ## UI / HUD
@@ -310,24 +312,25 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Hotbar | ✅ Supported | Switch between four pages with F1–F4. Use skills, items or gear from a slot. |
 | Drag to hotbar | ✅ Supported | Drag skills, actions and items onto a bar, then swap or clear slots. |
 | Additional quick slot bars | ✅ Supported | Move, rotate, collapse or make extra bars transparent. Use Space or Alt with number keys. |
-| Saved hotbar | 🟡 Partial | Each character’s layout is saved on this PC only. |
+| Saved hotbar | ✅ Supported | Each character’s layout is kept on the server and follows it to another PC. |
 | Character window | ✅ Supported | See how buffs change your combat stats and spend points on Strength or Intelligence. |
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Hover for bonuses and time left. Right-click to cancel eligible buffs. |
 | Target window with buffs | ✅ Supported | See the target’s HP and rank. Hover over status icons for details. |
-| Quest window | 🟡 Partial | Track objectives, timers and quest locations. Some counts are missing. |
+| Quest window | ✅ Supported | Track objectives, timers and quest locations. Tick up to three quests to keep them on the screen. |
 | System message window and banners | ✅ Supported | System messages, notice banners and area names |
 | Action window | ✅ Supported | Sit, switch movement modes, use emotes or start a trade. |
 | Right-click player menu | ✅ Supported | Right-click another player to whisper, trade, invite, add a friend or follow. |
-| NPC talk and message boxes | 🟡 Partial | Some conversations still use a different layout. |
+| NPC talk and message boxes | ✅ Supported | Conversations and boxes use the original windows. |
 | Option window: Video | ✅ Supported | Adjust graphics presets, brightness and viewing distance. |
 | Option window: Audio | ✅ Supported | Volume sliders |
 | Option window: Key Map | ✅ Supported | Select an action and press a new key to rebind it. |
-| Option window: Setting (Game) tab | 🟡 Partial | Hide names, refuse whispers and requests, show state bars and more. Two rows are still inactive. |
+| Option window: Setting (Game) tab | ✅ Supported | Hide names, refuse whispers and requests, show state bars and more. |
 | Collection book | ✅ Supported | Collect the Forgotten World’s 32 talismans, read their stories and finish their quests. |
 | Option window: Extra Settings | ✅ Supported | Toggle the ping and FPS display, trade portraits and exchange log. |
 | Keybinds | ✅ Supported | Customize 33 shortcuts and the stall network key. Settings stay on your PC. |
-| Escape menu and Help window | ✅ Supported | Open settings, browse help, return to login or exit the game. |
+| Escape menu and Help window | ✅ Supported | Open settings, browse help and the quests for your level, return to login or exit the game. |
+| New player's guide | ✅ Supported | Short pages on the first login, step, fight, level and more. Read them again in the Help window. |
 | Game cursors | ✅ Supported | The pointer changes when you hover over targets and objects. |
 | Debug panel and tester console | ✅ Supported | Shift+F3 panel and /help chat commands for bug reports |
 
@@ -345,13 +348,13 @@ Adjust lighting, animations and spell effects.
 | Bloom and ambient occlusion | ✅ Supported | Adjust bloom and ambient shading. |
 | Trees, foliage and map objects | ✅ Supported | Animated scenery includes trees, foliage and buildings. |
 | Placed object effects | ✅ Supported | See fountain spray, waterfall mist and other effects across the world. |
-| Fade-in of characters | ✅ Supported | Players and monsters fade in over two seconds. |
+| Fade-in of characters | ✅ Supported | Players, monsters, pets and NPCs fade in over two seconds, and out when they leave your view. |
 | Berserk look | ✅ Supported | Your name and guild rise with your character during Berserk. |
 | Camera shake | ✅ Supported | Heavy skills can shake the camera on impact. |
 | Cloth and hair (Dynamic Animation) | ✅ Supported | Turn on animated hair, robes, wings, capes and flags in Video settings. |
 | Worn item effects | ✅ Supported | See glowing talismans, spinning ornaments and moving wings. |
 | Crowd rendering | ✅ Supported | The graphics card animates crowds of characters. |
-| Level of detail and culling | 🟡 Partial | Objects outside the view are skipped. Distant models still use full detail. |
+| Level of detail and culling | ✅ Supported | Objects outside the view are skipped. Distant monsters, people and pets use the simpler shapes from the game files. |
 
 ## Audio
 

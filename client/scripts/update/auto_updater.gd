@@ -46,7 +46,7 @@ const RELAUNCH_BAT := "opensro_update_relaunch.bat"
 const RELAUNCH_POLLS := 60
 
 ## The login screen waits for the check (Boot): a connection that never answers
-## fails it after this long (OURS, round 1151; until then it had no limit).
+## fails it after this long (OURS, round 1179; until then it had no limit).
 const CHECK_TIMEOUT_S := 5.0
 var _check_request: HTTPRequest
 var _download_request: HTTPRequest

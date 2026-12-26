@@ -289,6 +289,26 @@ static func encode_timed_job_group(group: int, remaining_s: int) -> PackedByteAr
 	b.encode_s32(5, remaining_s)
 	return b
 
+## 0x3077 (round 1150; READ c:0x88e090): the long re-use times still running
+## at a world entry, {u8 n, n x {u32 item, u32 ms left}, u8 m, m x {u32
+## skill, u32 ms left}}.
+const OP_COOL_TIMES := 0x3077
+
+## Decodes OP_COOL_TIMES: {} when malformed, else {"items", "skills"}, each a
+## list of [id, ms left].
+static func decode_cool_times(data: PackedByteArray) -> Dictionary:
+	var lists: Array = []
+	var at := 0
+	for i in 2:
+		if at >= data.size() or at + 1 + 8 * data[at] > data.size():
+			return {}
+		var rows: Array = []
+		for k in data[at]:
+			rows.append([data.decode_u32(at + 1 + 8 * k), data.decode_u32(at + 5 + 8 * k)])
+		at += 1 + 8 * data[at]
+		lists.append(rows)
+	return {"items": lists[0], "skills": lists[1]} if at == data.size() else {}
+
 ## OpScriptScene 0x3CA2 (round 1034; READ c:0x8abcc0): {u16 n, n bytes the
 ## script's name, u32 seconds}. The original reads the seconds and uses them
 ## for nothing.
@@ -381,15 +401,28 @@ static func refusal_key(code: int) -> String:
 ## them, the destinations: u8 count, each a u8 kind -- 0 nothing more
 ## (SN_TALK_COMMON_INS_WADDUNGOT), 1 a u16-length ANSI text key, 2 u16 region
 ## and i32 x, y, z (12 bytes). MEASURED (the gate): {01, uid, 01 1c, 01, 02,
-## u16 0x7EE4, i32 1063, 693, 1125}. The branch's service-country reads
-## (c:0x88b4e1..0x88b5ec, three GlobalDataManager flags) and the u16 its
-## ref's +0x120 gates (c:0x88b716) were absent from the measured reply and
-## are not read (OPEN for another service). {} when it does not read.
-static func decode_gate_select(data: PackedByteArray) -> Dictionary:
+## u16 0x7EE4, i32 1063, 693, 1125}. The u16 its ref's +0x120 gates
+## (c:0x88b716) was absent from the measured reply and is not read (OPEN).
+## Round 1173, READ c:0x88b4e1..0x88b5f3: four gates have more before the ids,
+## by their code names. Of those the server spawns Seth's only: u8 players
+## inside, u8 the most (`counted`). A server from before that round sends none:
+## a reply that does not come out even is read as without. {} when it does not
+## read.
+static func decode_gate_select(data: PackedByteArray, counted: bool = false) -> Dictionary:
+	if counted:
+		var with := _gate_select(data, true)
+		if not with.is_empty():
+			return with
+	return _gate_select(data, false)
+
+static func _gate_select(data: PackedByteArray, counted: bool) -> Dictionary:
 	var r := NpcSpawnNet.Reader.new(data)
 	if r.u8() != 1:
 		return {}
-	var out := {"entity": r.u32(), "ids": PackedByteArray(), "structure_word": 0, "dests": []}
+	var out := {"entity": r.u32(), "ids": PackedByteArray(), "structure_word": 0, "dests": [], "inside": -1, "most": -1}
+	if counted:
+		out["inside"] = r.u8()
+		out["most"] = r.u8()
 	var n := r.u8()
 	out["ids"] = r.bytes(n)
 	if (out["ids"] as PackedByteArray).has(ID_STRUCTURE_UPDATE):
@@ -408,7 +441,7 @@ static func decode_gate_select(data: PackedByteArray) -> Dictionary:
 				var z := _s32(r.u32())
 				d["pos"] = Vector3i(x, y, z)
 			(out["dests"] as Array).append(d)
-	if r.error != "":
+	if r.error != "" or (counted and r.pos != data.size()):
 		return {}
 	return out
 

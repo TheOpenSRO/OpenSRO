@@ -7483,14 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
-## Round 1151 — The start does not wait for a silent network
+## Round 1179 — The start does not wait for a silent network
 
 - The update check has 5 seconds (OURS). It had no limit, and the login screen waits for it: MEASURED, a connection that never answered held the first screen for the 28 s of the run.
 - The login screen and then the world's scripts load while the check is out, not after it. MEASURED with a check answered at once, launch to the title's flight, two runs each: three Intel HD 630 PCs 15.4-16.8 s to 15.2-16.3 s, an AMD handheld 10.3-10.4 s to 10.0-10.2 s. A slower check hides more of it.
 - MEASURED and not kept: not drawing the world behind the loading screen. An entry took as long on all four PCs (5.5-6.1 s and 5.7-5.9 s on the Intel ones).
 - OPEN, where a start's time goes on an HD 630: 3.8 s from the engine's start to the first script, 4.5 s compiling the world's scripts on their thread, 4.4 s building the title's 24 cells.
 
-## Round 1150 — Entering the world takes about half the time
+## Round 1178 — Entering the world takes about half the time
 
 - MEASURED, Jangan offline, 25 cells, from the first cell to the last, v0.1.828 against this, three runs each: three Intel HD 630 PCs 11.0-13.8 s to 6.2-6.9 s; an AMD handheld (Z1 Extreme) 6.5-8.5 s to 4.1-4.9 s. About 0.7 s of the old and new times there is `NpcFacing`'s stand-in, which only a run without a server pays; `OPENSRO_QA_LOCAL_NPCS=angle` now leaves it out.
 - The ground's mesh is built by the native library (`ground_surfaces`, core/terrain.rs): 2-3 ms a region instead of 50-120. The same bits as the script over all 4719 regions, 935,502 buffers (`tools/native_parity_terrain.gd --only=ground`). The script stays for a client without the library. `core::API` is unchanged: the call is an addition and is asked for by name.
@@ -7498,6 +7498,435 @@ stays on the box for older revisions through `GODOT_BIN`).
 - NPC bodies are assembled on workers as monsters' are, and stand before the loading screen lifts: 776 ms of the main thread became 30. In play an NPC waits for its model instead of the frame waiting for it. The first assembly of a run goes alone (round 1096's rule).
 - Under the loading screen three cells prepare at once instead of two, and finished ones are placed for 30 ms a frame. MEASURED: 4, 6 and 8 are no faster.
 - OPEN: what is left of an entry is mostly the main thread's placing and the world's own start (tables, the interface).
+
+## Round 1177 — the server's own chat flood limit
+
+- Only the client limited chat, so a changed client could flood a town. READ
+  (s:0x4b1750 cases 1 and 3, s:0x4f0c20, s:0x4ddae0): plain lines of anyone but
+  a GM count. The fourth within 4 s of the first, or the sixth within 10 s, is
+  dropped, the chat is shut for 10 s and the client told (0x302d, ours 0x00CE).
+  A line said meanwhile is refused with 0x200d.
+- Party, guild, union, academy and stall lines and whispers do not count.
+- The client's own limit (round 1167) is a little stricter, so an unchanged
+  client normally never meets this one.
+- Tests: `server/internal/session/chatflood_test.go`.
+
+## Round 1176 — a pet's attack order reveals its owner
+
+- READ (s:0x4d2592, the pet-control handler's attack command, its register
+  now traced): an attack order the pet takes runs the category end with mask 2
+  and no row on the OWNER's book, as a skill use does. The owner's stealth,
+  invisibility, transform and illusion end. Before, an invisible player could
+  send a pet to fight and stay invisible.
+- Refused orders, a missing or dead target and every other command end nothing.
+- The fortress repair kit (mask 8) is not ended here; that was an open guess.
+- Tests: `server/internal/session/cosorder1176_test.go`.
+
+## Round 1175 — NPCs fade in and out
+
+- An NPC popped into view and out of it; every other character faded. READ
+  (docs/protocol/appear_fade.md): a CICNPC's vslot 0x6c is the shared
+  `FUN_009d17e0` (2.0 s in) and its vslot 0x4c the base's `FUN_009c32f0`
+  (1.5 s out). Both ways of placing one (a body, a static model) now start
+  the fade, and a despawn hands the holder to `_fade_out_body`.
+- Its click body goes as the fade-out starts, as a monster's does (OURS). A
+  changed placement, a region unloading and a zone change free it at once.
+- Test: `client/scripts/world/fade_out_test.gd` (`_test_world_npc`).
+
+## Round 1174 — the worlds' own settings
+
+- **Arriving in the Job Temple's hall protects for 15 seconds**, as its settings say, not 6 (READ s:0x608330).
+- **Uniques of the Forgotten World, Jupiter and the fortress dungeon are announced to nobody** (READ s:0x4c1d06).
+  Their deaths were told to the whole server. In every other closed world, the Pharaoh tomb's included, a unique
+  is announced when it appears too; that was so in the Job Temple only, as a guess.
+- The fortress dungeon hatches nothing above level 110 (READ s:0x560c32). Our data has no such monster there.
+- Settled: the temple's settings for a failed entry name the two desert gates, where OpenSRO puts a character that
+  logs in anyway.
+
+## Round 1173 — who is in the Job Temple
+
+- **The two desert gates name both sides' share** of the players inside, from 30 players on, as the original's do
+  (READ c:0x700d9c, s:0x52b510). A side with 70 % is refused; until now nothing said how full it was.
+- **The gate into Seth's room says how many are inside and how many it takes** (READ s:0x52b3e5, c:0x6fac20).
+- OURS: the client asks for the desert gates' numbers with a message of its own (`docs/protocol/job_temple.md`).
+- MEASURED in our client with made-up numbers: 20 and 11 inside read 64 % and 36 %.
+
+## Round 1172 — the original's level of detail
+
+- **Distant monsters, people and pets are drawn with fewer triangles**, as in the original. READ: the draw
+  (c:0x9c4aa0) gives a character the level `trunc(4 f)`, f = camera distance / 800 x (1.3 - 0.09 x its radius),
+  clamped to 0..1; the own player and a unique always level 0. A person's levels start at 165, 331, 496 and 661
+  units. Before, every body was drawn in full at any distance.
+- **The levels are in the mesh files**: a vertex record's last eight bytes, open since the format was first read,
+  are the vertex it falls together with and the triangles that go with it, and the number before the vertex count is
+  how many may go (READ c:0xc1a4a0, c:0xc1a7c0; `docs/protocol/BMS_FORMAT.md`).
+- **OURS**: each level is a level of the mesh's surface, chosen by the renderer (`MeshLod`); its distance is the depth
+  of the body's box, so at the edge of the view a level lasts a little longer.
+- **Cloth follows the same level**: a person's robe now stops moving at 165 units, not 200; a big body's later.
+- MEASURED on a real body at set distances: the triangles drawn change where the rule says (1,937, 1,657, 1,371,
+  1,091, 803).
+- OPEN: far players drawn by the graphics card as a crowd keep their full meshes.
+
+## Round 1171 — the bars that hold a player
+
+- **A repair kit shows its bar** while it works. READ: an accepted 3/3/1/10 opens the delay board's kind 4 with the
+  item's name and its skill's time (c:0x87aa49, c:0x7b1bf0 case 4); the end of that skill's record removes it
+  (c:0x8a4de0). An older note had taken that address for the one that opens it.
+- **Its cancel works**: the client sends a buff's cancel (c:0x81efea) and the repair stops where it is. Also OURS: it
+  stops when the player dies or leaves.
+- **While a bar of the kinds 1, 3 or 4 is up the player does nothing else** (READ, the board's busy flag +0x36c in
+  c:0x77c8e0, asked before a walk, an attack, a skill, an action and an item; potions and cures pass, c:0x796735):
+  a quest item's use, a building and a repair.
+- **`/Return`, `/Reverse Return` and `/Resurrection`** in chat use the scrolls a running premium carries (READ
+  c:0x7ae416..0x7aed72: the fills of c:0x7fda90, round 838's list), with its refusals: none running (0x18cc), used up
+  (0x18c6).
+- **A quest item's bar has its cancel button**: 0x70DB {u32 quest} (READ c:0x81ee60 case 1). OPEN: whether the
+  original gives the item back; here it is spent.
+
+## Round 1170 — the pet's trick, the chat's other commands, the help page
+
+- **The charming action** (action 5000, "Control created monster" in the action window; it only said that pets were
+  not available). READ:
+  - The client sends 0x70C5 {pet, 0x0b} for the current COS when it is a pet, not while it is at it
+    (c:0x7946cf..0x7947ce).
+  - The server's brain takes it as event 0x1d (s:0x4d2200 case 0xb); every state but a fight answers with the emote
+    message 0x3091 {pet, 1} to all around (s:0x5596a0).
+  - The client plays the first emotion (action type 0x32) of a growth or a pick-up pet (c:0x8a7950, c:0x69a420).
+    MEASURED: every pet's model has that clip.
+- **The chat's other commands** (c:0x7adf70): `/party` and `/trade` with the name of a player in sight, `/kick`,
+  `/leave`, `/stall`, `/r`, and for the pet `/attack`, `/follow`, `/charm`, `/board`, `/dismount`, `/unsummon`,
+  `/vanish`, `/offensive`, `/defensive`. The original's long words (`/InviteToParty`, `/BanishFromParty`,
+  `/LeaveTheParty`, `/Exchange`, `/Reply`) and the client's own language's work too.
+  - OURS: `/kick` and `/leave` as short words, upper and lower case alike, a line when the player is not in sight.
+  - `/Return`, `/Reverse Return` and `/Resurrection` followed in round 1171.
+- **The help page** said that pets, the item mall, a window for the keys, party selection and walking with the arrow
+  keys did not exist. It has the keys as they are, a part about pets and the chat commands.
+- An idle monster has no gestures in the original either: IDLE's timeout goes to IDLE or WANDER (s:0x559cf0), and
+  nothing found puts one into EMOTION (7).
+
+## Round 1169 — what people say, over their heads
+
+- **Speech** (`world/speech_line.gd`; closes the chat's "speech balloons" OPEN). READ:
+  - Ordinary lines, a GM's, a global and an NPC's or monster's words also stand over the speaker's head
+    (c:0x8770c9..0x8771a6 -> 0x9c77c0): the message alone, in the line's colour, for 10 s. A new line replaces the
+    old one. Nothing over a player with a stall open.
+  - The text is drawn in the item a stall's title uses: at most 200 px wide (c:0x9d2ddc), broken at the letter
+    that would pass it (c:0x8b3910), 14 px a row, the rows' left edges in line, one box behind all of them
+    (c:0x8b48b0). It stands half its height and 10 px over the name's point, 20 px more for the guild line's place.
+  - It shows with the names switched off too, within the names' 300 units.
+- **The stall's title** breaks past 200 px as well, and the 20 px count only with guild names shown (c:0x9df0a8).
+- **The state bars over heads** (Game options, off by default) are drawn after the text and from its point
+  (c:0x9d0e06): they stand over what is said and over a stall's title, no longer through it. A player without a
+  guild has them at the same height as one with a guild.
+- **A name given away.** The server sent a suited player's ordinary lines under the character's own name. The
+  original's line carries an id and the client writes the body's name, "*" and the job alias (c:0x877810 case 1);
+  the player's own ordinary and party lines read the same (c:0x877340). The server now sends that name.
+- OURS: our 0x3026 has no id. A player is found by the name, a monster is the nearest one of the speaker's code.
+- OPEN: who else calls 0x9c77c0 (c:0x51ad82, a text with its own colour from the stream).
+- Checked with three real clients: short and long lines on their own and on others' screens, gone after 10 s, and
+  the bars over them. A suited player and an NPC's words are covered by tests only.
+
+## Round 1168 — the chat's silent buttons and the system messages' filter
+
+- **The filter board** (GDR_SYETEM_MESSAGE_OPTBOARD, `ifchatoptionboard.txt`; closes round 639's OPEN). READ:
+  - The filter button shows and hides it (c:0x7b8680). Five check boxes: gain, battle, state, party and game
+    messages, each com_checkbutton_off.ddj with the mark over it (c:0x656f90).
+  - A click on any of them saves all five (c:0x7a9510, the board's message map); with nothing saved only the battle
+    box is off. Ours keeps them in settings.cfg, [ui] `system_message_filters`, in chop.dat's order.
+  - A box decides about the lines still to come. The window's two buttons have their tooltips (c:0x7bc2ec..).
+- **The whisper list** (GDR_WHISPERLIST, `ifwhisperlist.txt`, `ui/hud/whisper_list.gd`; closes round 634's OPEN). READ:
+  - The chat's whisper button shows and hides it (c:0x7a99d0). It lists everyone the player whispered to
+    (c:0x7add83) or got a whisper from (c:0x8770bf), once each, never the player; past 30 the oldest goes.
+  - Seven rows of 18, the row under the mouse in 0x66ff8400 (c:0x7bcc30). A click on a name puts `$name ` into the
+    chat line and the keyboard on it (c:0x7bcb70).
+- **The command list** (GDR_CHAT_MODE_BTN and GDR_CHAT_MODE_VIEW_WND, `ui/hud/chat_command_list.gd`; closes round
+  634's OPEN). READ:
+  - The button left of the chat line opens seven rows (c:0x7a9860, c:0x7a9d60). A click writes the row's command
+    and the selected player's name into the chat line (c:0x7aa380): friend, guild, chat block and unblock, whisper
+    block and unblock, and `$` for a whisper.
+  - `/join <name>` is new in our console: the guild invitation to a player in sight (c:0x7af4cf). The commands'
+    words in the client's own language work as well (`ChatCommandList.canonical`).
+  - INFERRED: the list opens in front of the chat's text. OPEN: the original's other commands (party, trade, ...).
+- **A click on a chat line** starts a whisper to its speaker (c:0x7ac310): what stands before the first ":",
+  without a channel's bracket, 2 to 12 letters long. On the player's own line only the chat line gets the keyboard.
+- Checked in a real client: the board, both lists and a click on a listed name.
+
+## Round 1167 — gear the player cannot use, and the chat's flood block
+
+- **The red mark** (`icon\icon_disable.ddj`; the slot draw c:0x67e02e..0x67e09d, the check c:0x8bb570). Equipment
+  that fails the client's use check has it in the bag, on the body and on a quick slot (`ui/hud/use_check.gd`,
+  `DurabilityMark`). READ:
+  - It fails for the level (one of the level pairs must be met), the masteries (one of those the player has must
+    be met, others are passed over), Str, Int, the sex, the race, and armour that does not go with what is worn in
+    slots 0..5: garments and robes on one side, the other armour on the other.
+  - An item that is only broken keeps the broken mark; any other failure shows this one instead.
+  - Closes round 829's OPEN. Not built (OPEN): the job weapons' check (3/1/6/16, bit 0x400) and the item's own
+    state (+0x178, bit 0x800).
+- **The chat's flood block** (c:0x7ad400, c:0x7a9bb0, c:0x7a9f70). A line without a channel mark counts. The fourth
+  within 4 s or the sixth within 10 s is kept back and the box is shut for 10 s, the seconds shown beside it
+  (UIIT_STT_CANT_CHATTING); Enter meanwhile gives UIIT_MSG_CANT_CHATTING and empties the box.
+  - The server can shut the box too (0x302d, one byte of seconds, c:0x872010): round 1177.
+
+## Round 1166 — the quest helper, sorting in the matching windows
+
+- The quest window's check boxes did nothing. They now fill `CNIFMiniQuestWnd` (`res_ui\questminilist.2dt`,
+  `ui/hud/quest_helper.gd`): up to three quests with their objectives at the right of the screen. READ:
+  - The box (c:0x6e55d0) adds the quest at the end or takes it out; a fourth is refused with
+    UIIT_CTL_QUEST_HELPER_FULL and the box unticked. The last one out takes the window away.
+  - Placed at the screen's width less 0x144 and the file's y (c:0x5c4ef0); a slot is as high as its lines and
+    the next one follows it (c:0x5c89d0).
+  - A slot (c:0x5c8320): "[Party] name" or "[Guild] name" by the quest's divide type (1, 2), else the name;
+    each objective as "[status] text" in the status's colour. The button folds it to its title (c:0x5c8c60).
+  - A changed quest redraws, a removed one goes, and a new world entry keeps the choice (c:0x787976, c:0x787184).
+- OURS: a fold follows its quest when the slots move up; only the buttons take the mouse, so the ground
+  between the lines can still be clicked; it is drawn behind the windows.
+- Seen in a real client: ticking three quests, their objectives, and the refusal of a fourth.
+- OPEN: whether the original's choice outlives a change of character.
+- The column headers of Party Matching (c:0x73e050) and Guardian Matching (c:0x7727c0) sort the rows held
+  (`ui/hud/match_sort.gd`). READ: the first click from the highest, the next from the lowest; another header
+  starts over; the selection is let go; Title does not sort; names without case; members and level range as
+  their texts (INFERRED that these two also start from the highest). Guardian Matching's member column sorts by
+  the apprentices alone (c:0x7717c0). OURS: equal rows keep their order.
+- A Party Matching row's tooltip says how the party shares experience and items (READ c:0x740750).
+
+## Round 1165 — the key map's rows without a default key
+
+- Six rows of the Options window's Key Map have no key of their own, and a key bound to one did nothing here.
+  READ, their handlers (c:0x780aa3..0x780d4b):
+  - Nearest enemy (c:0x77c9f0): the nearest enemy player, each further press the next one further out, then
+    round again. Who is an enemy is the crossed swords' rule without Alt.
+  - Last target (c:0x778667, c:0x780b83): what was selected before; pressed again, back. None after a
+    selection was given up.
+  - Face target (c:0x77b7d0, CCameraSlid): the camera turns to look past the player at the target, pitch
+    0.2618. INFERRED that it takes 5/6 s. The view that follows the heading keeps its yaw, as for a drag.
+  - Hide allies, hide enemies (c:0x998280): two switches, only on a fighting fortress's ground: players
+    (c:0x9dad50), pets (c:0x9c56c0) and called guards (c:0x9c6eb0) of that side are not drawn.
+  - Assist sends 0x30C4 (c:0x780acb), for which the game server has no handler. Nothing is sent here.
+- Scorn turns its target's camera to the caster (READ c:0x8a5b05).
+- A single far body is hidden by its transform, as its draw groups hold others too (`CrowdGpu.set_unseen`, OURS).
+- MEASURED in three real clients on a private server, the keys bound in the settings: near, far and near again
+  under Free PvP; last target there and back; the camera behind the player with the target ahead; in a
+  fortress war an ally 155 units away and an enemy 43 away gone and back, each by its own key.
+- [ ] **OPEN:** the enemy key passes over three states of concealment (c:0x77c9f0); a player seen in one by
+  detection can be picked here. Not seen live: hidden guards and pets, Scorn's turn.
+
+## Round 1164 — the guardian's icon
+
+- A character below level 40 in no academy had no icon under the minimap for finding a guardian, so the new
+  player's page about it never came. READ c:0x765330, c:0x765300, c:0x765450; docs/protocol/event_guide.md.
+- The guide's pet page is asked for by a console command only (READ c:0x54c7f5): it does not come in play.
+- MEASURED in a real client on a private server, level 20: the icon blinks from the entry, a click opens
+  Guardian Matching and the page, and the icon stays.
+
+## Round 1163 — which monsters a mask can catch
+
+- READ: the capture's unread check (s:0x58cc70) is the monster's class (s:0x4c1c60): only a general monster can be
+  caught, else 0x3033, "The skill can be used on general monsters." Champions, giants, elites and uniques could be
+  caught here. A level too high is answered with 0x3035's text.
+- The skill's help says what it makes, "<mask> Produce (Possible Monster Lv N)", and the shape's skill the highest
+  level it turns into (READ c:0x960b50). Both read "Transform (Lv N)" before.
+- In a shape the name stands over the monster; it kept the character's height.
+  MEASURED in a real client on a private server, in a Rock Golem's shape.
+- Deploy: the class check needs the server.
+
+## Round 1162 — a job suit's ten minutes
+
+- READ: taking a job suit off starts ten minutes in the client (c:0x87ce5b: the item tested is the one that goes
+  from the worn slot to the bag), shown on every job suit's icon (c:0x67cd85). INFERRED: it only shows; round
+  800's reading of the server has no refusal for it, and none was found this round. Client only.
+- A suit or cape taken off did not show in the bag, and one put on stayed there, until something else changed the
+  bag: the client asked for it at the click, seconds before the change. It now asks when that slot changes.
+- MEASURED in a real client on a private server: a suit put on and taken off by hand; the bag followed both times,
+  and all four suits in it were dimmed afterwards.
+- A server test run crashed once: a broken item's stats were pushed after its test's world was gone (`pushOwnerStats`).
+- docs: siege.md still said that monsters walk through a fortress's gates and structures; PR #37 stopped them.
+
+## Round 1161 — a fortress's structures on the world map
+
+- A fortress's page of the world map showed its NPCs and not its structures. It now has the heart, towers, gates,
+  camps and fences with their condition, and their help. docs/protocol/siege.md, "The fortress's page of the world
+  map". The server sends the list on arrival and every 30 seconds; before, only the combat assistant's window did.
+- The list gave a barricade nobody had built full health; it now has 0. A camp's row names its guild.
+- MEASURED in a real client on a private server, Jangan's fortress: as a stranger the pictures; as the holder also
+  the help of a destroyed gate, a tower, the damaged heart and an empty fence.
+- Deploy: no new flag or table. An older server sends no list, and the page then has its fences only.
+- [ ] **Not seen in a war:** a raised fence's changing colours, a structure flashing under attack, a camp's help.
+- [ ] **OPEN:** the "feature" line of the help (c:0x613bb0), and whether a picture covers an NPC's name there.
+
+## Round 1160 — the Jupiter temple's supply shop
+
+- The supply soldier offered no store: the shop tables of the archive tested name his store and list nothing for
+  it. The server can now add a store to an NPC by its codename (`-npc-shops-csv`, internal/npcshop, OURS), sent as
+  the Test Items NPC's is. docs/protocol/test_items_npc.md, "Stores for NPCs of the archives".
+- Six of his goods are not in the server's item table and are left out, the alchemy tab with them.
+- MEASURED in a real client on a private server: his greeting and store line, both tabs, and a potion bought for
+  its 200 gold. In Alexandria the governor offered his quests.
+- FEATURES: five partial rows were out of date. INFERRED from the data for the rest: every quest's NPCs, monsters
+  and items are present, every world a player can enter has its monsters, and every named store but this one had
+  goods.
+- [ ] **Not seen:** the Holy Water Temple's quests played through, and a whole Jupiter temple run by a party.
+- [ ] An older client shows "..." for his greeting.
+
+## Round 1159 — the trade calculator and Sell All
+
+- Trade goods were bought and sold through the general store's count box, and Sell All sold at once. Both now
+  have the original's windows. docs/protocol/jobs.md, "The trade calculator", has the rules and addresses.
+- The transport's total and the calculator took a good's price from itemdata, whose value was not the store's
+  in the archive tested: a 20,000,000 load showed as 955,000. The store's price table goes first now.
+- "Move all to inventory" lay over a transport's total and did nothing on a pet. Hidden on the first, works on
+  the second (OURS).
+- MEASURED in a real client on a private server: a drag onto the transport opened the window, Confirm bought
+  5,000 goods, a right click opened the sale, the X closed it, Sell All asked and emptied the transport.
+- [ ] **Not seen in a real client:** a deal of more than one stack with its Cancel box, and the pet bag's button
+  (both in specialty_deal_test).
+
+## Round 1158 — the Help window's Quest tab and the game's own help
+
+- The Quest tab was empty, and the Help tab showed this project's documents only. Both now have the chapters of
+  the client's own guide table. docs/protocol/event_guide.md, "The Help and Quest tabs", has the rules.
+- The Quest tab lists the quests up to ten levels ahead by place, coloured by level, with their details.
+- questcontentsdata's column 3 was described as the quests before one; it names the quests that follow.
+- MEASURED in a real client on a private server: the Jangan chapter of a level 20 character opened with its
+  quests, a click showed one's mission, reward, NPC and story, and the bar moved the list. The archive's guide
+  is of a newer release than its quests: the pages of the quests in service are the ones switched off.
+
+## Round 1157 — the new player's guide
+
+- The client's guide pages were never shown: the first login, the first step, a level or a skill point brought
+  nothing, and the Help window's Guide tab was empty. docs/protocol/event_guide.md has the rules and their
+  addresses.
+- The client asks for a page (0x70EA), the server keeps it (`characters.guide_seen`) and the answer shows it:
+  the Help window on its Guide tab, or a blinking icon with "Open the guide" off.
+- The client's markup (PmlText) draws pictures now.
+- MEASURED in a real client on a private server with a new character: the welcome at the login, the minimap's
+  page at the first step, none for a field inside the town; outside it the field's page, then the ones for
+  damage, a skill point and level 2, each from a real fight; the icon's click opened the page; a page shown
+  did not come again after a new login.
+- The Setting tab's row that hides players in scenes can be changed: no code of the original reads it either,
+  so it does nothing there and here.
+- The client asks for the pages shown (0x70EA without a bit). A first version told every arrival, and the full
+  server suite failed on the extra message; bots and older clients would have had it too.
+- What brings the guardian's page and the pet's: round 1164.
+
+## Round 1156 — quests let the player pick the reward
+
+- 11 quests offer a list of items to pick one from. The server gave the whole list. It now gives the picked
+  item, and refuses a claim that names none, too many, one off the list or one of the other race.
+- The reward window is its own window now, with the values, the item slots, the pick marker and the confirm
+  window. docs/protocol/quests.md has the rules and their addresses.
+- quests.csv gained RewardPick and RewardPickRace. Export the quests again: without the two columns the server
+  still gives the whole list.
+- MEASURED in a real client on a private server: the button without a pick asks for one; the picked crossbow
+  was the one item paid; a quest with EXP, skill EXP and a pick shows both parts.
+- The guild's GP history is written before the level-up is answered. A member who asked at once could miss
+  the entry.
+- The quest window's coloured bars, thought missing, are never seen: the button they are set on gets its own
+  art straight after (`c:0x6e5760`).
+
+## Round 1154 — the alchemy window's other three tabs
+
+- Only the strengthening tab worked. Materials can now be split into elements, equipment broken into elements
+  and stones, and a tablet and its elements made into a stone. docs/protocol/alchemy.md, "The other three
+  tabs", has the rules and their addresses.
+- The item table gained Desc3, Desc5 and TablePrice (itemdata columns 123, 127 and 26). An older import reads
+  empty: a tablet then makes nothing (code 2) until the three are filled.
+- MEASURED in a real client on a private server: two material stacks split one after the other; a tablet and
+  four elements gave a stone with its assimilation; a sealed 8th degree sword cost the 234 Rondo the window
+  asked for and gave two elements, an attribute stone and an advanced elixir.
+- A tab is redrawn when it is picked, so that the making and the strengthening tab, which share their slots,
+  do not show each other's items. The strengthening tab shows its help while it is empty.
+- [ ] **OPEN:** the strengthening tab's help for a loaded item.
+
+## Round 1153 — Hunting Point marks its target on the maps
+
+- The Rogue's Hunting Point (`hntp`, SKILL_EU_ROG_STEALTHA_POINT_*) ran its buff and showed nothing.
+- READ, server: the cast makes the caster an observer of the target (s:0x593540, s:0x5872c0). Whenever the
+  target enters another 320-unit block (s:0x4a9410, s:0x433270, s:0x4a73f0) the caster is sent 0x3028
+  {u16 region, 3 x f32, u16 angle, u32 uid}, at any distance.
+- READ, client: 0x3028 moves the skill's record (c:0x8a50e0, c:0x9bff40). Both maps draw
+  `wmap_sign_huntingpoint.ddj`, 16 x 16, at the target's body when it is in view, else where it was last
+  told, turned the way the target faced (c:0x662696, c:0x61be40). Past the minimap's edge the sign stays on
+  the rim, 47 pixels out.
+- OURS: the message is 0x014A with the target's name and an explicit end, as the caster is too far away to
+  hear the buff end. The mark still ends when the target conceals itself (round 999), and at the skill's
+  range (`lnks`).
+- A filled mask (round 1152) says whose shape it holds. READ: the record of a 3/2/2 item ends in the
+  monster's u32 RefObjID (c:0x8bea9c); its tooltip (c:0x685b80) shows "Monster : <name>" in white under the
+  description. Our server sent 0 there, or no record at all.
+- Scorn (`hitm`) already turned its target to the caster; the target now also sees who did it. READ: the buff
+  start carries the caster (c:0x8a59e0); the target alone gets the line "[%s] used [%s] skill." and
+  decoration 0x80000029, SYSTEM_SKILL_EU_ROG_STEALTHA_CHANGE_A, over the caster (c:0x8a5b48) until the buff
+  ends (c:0xa5319a). MEASURED in two clients on opposing Free PvP teams.
+- MEASURED in two real clients on a private server: the mark stayed on both maps after the target went
+  1,300 and 2,300 units away.
+- Tests: the GM list of an earlier test and a late blow of another failed two tests in one shuffled order. The
+  two shared test worlds start without them now, and twelve tests clear the job modes they set.
+- [ ] **OPEN:** whether the original draws a mark for a target in another world (a dungeon); here it does not.
+- c:0x77b7d0, called with Scorn's caster, turns the target's camera to them: round 1165.
+
+## Round 1152 — the Rogue's Mask of the Monster
+
+- The ten rows SKILL_EU_ROG_TRANSFORMA_MASK_A/B (`mcap {level, item}`) cost their MP here and gave nothing.
+- READ: the skill goes at a dead monster of at most `mcap`'s level, no thief, hunter or quest monster
+  (s:0x4893d0, s:0x489390, s:0x561020), and gives ITEM_ETC_TRANS_MONSTER holding the monster's RefObjID
+  (s:0x593f50). Using it (s:0x493c30) casts the item's own skill, 15 minutes, `msch` 1: the player gets
+  the monster's body and its walk and run speeds (s:0x4f00f0). Refused under Berserk, above the player's
+  level, and with a job suit, on a mount or sitting (s:0x58de4d). Mounting ends it (s:0x4ec640).
+- In the shape the plain attack is the monster's first skill (s:0x59e650), with its Range and re-use time,
+  and a hit does 5 x level to 10 x level - 1 (s:0x40f890).
+- The item is found by its code name: `mcap`'s id is the client table's and a server's may differ.
+- **Client.** The own body stays below the shape, hidden, and the monster's model takes its loops and skill
+  clips (`world/monster_shapes.gd`, OURS), so the end of the shape only shows the body again.
+- OURS: a corpse can be caught for 5 s, once, from 100 units; the skill takes the nearest corpse by itself,
+  as a dead monster is no target here; the texts of the refusals; the hit sound is the monster's.
+- MEASURED in the real client on a private server: a kill, the skill at the body, the item used, standing,
+  running and fighting in three shapes; a second client saw the player as the monster.
+- [ ] **OPEN:** the original's corpse time (DecayTime) for rows other than 5 s.
+- [x] The item's help names its monster. READ (round 1163): s:0x59d600 bars no skill in the shape; it lets a
+  skill through that was not learned, the monster's own.
+
+## Round 1151 — the hotbar follows the character
+
+- The bar lived in a file on the player's PC (round 639), so another PC showed an empty or an old one.
+  READ: the original keeps it on the server: 0x7158 {u8 1, u8 slot, u8 kind, u32 data} on every change
+  (c:0x60bea0, stored by s:0x407e00), read back at the entry (c:0x8a7c50).
+- The server now keeps every slot (`character_quick_slots`, `session/quickslots.go`). The client sends what
+  changed and asks for the bar at the entry (0x0148 / 0x0149, OURS: the character data is not the original's here).
+- The server's bar wins over the PC's. A character the server has no bar of sends the PC's once. A server
+  that does not answer leaves the bar on the PC, as before.
+- OURS: an item is stored with its id beside its bag slot (kind 0xC6; the original's 0x46 holds the slot
+  alone), so a slot can still tell that its item is gone. The additional bars' slots 51..250 are kept too.
+- MEASURED in the real client on a private server: two items put on the bar by click, the PC's file taken
+  away, a new login: both skills and both items were there.
+- Deploy: the table is made at the start. Client and server may be updated in either order.
+- [ ] **OPEN:** 0x7158 type 0, one byte (s:0x407d80), is not read to its use and not stored.
+
+## Round 1150 — long re-use times, map sign tips, GM kills in a dungeon
+
+- **A re-use time of five minutes or more is kept** over a logout and a server restart. READ:
+  s:0x64c320 (items) and s:0x64c700 (skills) store a timed job of category 6 above 299,999 ms; the
+  time runs on while the character is out, and 0x3077 {u8 n, n x {u32 item, u32 ms}, u8 m, m x {u32
+  skill, u32 ms}} tells the client at a world entry (s:0x64bae0, c:0x88e090). Before, only the
+  Dimension holes' were kept: a skill's own time was in the database, but its group's was lost, and
+  after a new login no icon showed what was left (`session/kept_cooltime.go`).
+- **Such a skill holds its whole group.** The 34 class rows of 300,000 ms or more (Water Harmony A
+  to D, the Rogue's masks) kept only their own timer here. READ: with a keeper slot free or not, the
+  entry is filed under the group (s:0x64cae4, s:0x64b6e0).
+- **The guild recall's hour** is kept too, the job (2, 3), and told by 0x320C {2, 3, u32 seconds}.
+- **Special items show their timers** (READ c:0x87a7b0, c:0x67cbf0): the 3/3/13 scrolls with no
+  COOLTIME and the fireworks one second, the guild recall an hour.
+- **World map.** On a local map or a dungeon floor an NPC's icon tells its name (READ c:0x614950,
+  the sign table's column 21). MEASURED: 153 such icons; the names are in the object text table.
+- **Socket stones.** A worn stone's skill icon is picked up with a click, like any skill icon; only
+  a press dragged off the slot worked.
+- **GM.** `/kill`, and a `/damage` that kills, reach the monsters of the instance the GM stands in,
+  and the instance's kill triggers run (`layerKillCommand`). Still no exp, drops or quest credit.
+- MEASURED in the real client on a private server: a 20-minute skill cast, the server restarted, a
+  new login: the hotbar showed 18 minutes and the cast was refused; the name on Jangan's map.
+- Deploy: no new flag or table; client and server may be updated in either order.
+- [x] A job suit's ten minutes (c:0x87ce5b, kind 0x10): round 1162.
+- [x] The war map's building box (c:0x613260's second half): round 1161.
+- [ ] **OPEN:** whether 0x3077 is sent with nothing running; here it is not.
 
 ## Round 1149 — the devil's spirit's skills in the inventory
 
@@ -7544,7 +7973,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - READ: the window's messages (0x74DF, 0x74E0) and their refusals, s:0x51ad80 and s:0x51b240; the icon, 0x34E1, s:0x51abb0.
 - OURS: `-temple-rooms all` opens everything to everyone; the opening's hour is kept, so a server started again inside one does not settle it twice.
 - The quest catalogue has two new columns (`Temple`, `TemplePoints`). An older export still loads and gives no points: export it again with `-mode quests`.
-- **Deploy step:** export the quest catalogue again (`export-refdata -mode quests`) into the server's `-quests-dir` before its restart. Without it no quest gives points, both sides stay level, and Haroeris' room stays shut.
+- **Deploy step:** the `quests.csv` in the server's `-quests-dir` needs the columns `Temple` and `TemplePoints` before its restart. Export with the options the files in use were made with, and compare before replacing: an export with fewer inputs loses rules, conditions and menus. Where they differ, add only the two columns. Without them no quest gives points, both sides stay level, and Haroeris' room stays shut.
 - [ ] **INFERRED:** the job that gets the points is the one the quest asks for.
 
 ## Round 1143 — a test's players leave with it
@@ -8534,7 +8963,7 @@ READ: [monster_ai.md](protocol/monster_ai.md), "The bosses that change shape".
 - The Holy Water Temple was listed as closed. It is part of King's Valley's open ground: the server's
   collision mesh has a way on foot from the valley's gate, and 83 monsters stand there.
 - [x] The temple reputation (round 1144).
-- [ ] **OPEN:** `/damage` with an id does not find a monster inside an instance.
+- [x] `/damage` with an id finds a monster inside an instance (round 1150).
 
 ## One-thousand-and-thirtieth round — Pharaoh's Tomb
 
@@ -8631,8 +9060,7 @@ mangyang then all of a sudden it will teleport to a new spot."
   `-qinshi-event-times` moves or stops the event. GM: `/instance qinshi open|close|status`.
 - FEATURES listed Medusa under the Holy Water Temple, which is another place. Corrected.
 - [ ] **OPEN: the crystal's talk window** carries the Forgotten World's lines on these gates too.
-- [ ] **OPEN: `/damage` and `/kill`** reach the open world's monsters only; `/fgwkill` is the one
-  for a layer.
+- [x] `/damage` and `/kill` reach a layer's monsters too (round 1150).
 
 ## One-thousand-and-twenty-fourth round — a player who arrived in a busy frame
 

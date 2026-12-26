@@ -331,3 +331,25 @@ func TestBadFilesAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestBrokenGearDrawsStonesAndAnElixirGrade(t *testing.T) {
+	f := baseFiles()
+	if tb := load(t, f); tb.ElixirGrade(2, 3, 0) != 0 {
+		t.Error("a grade without a merit file")
+	}
+	f[MeritFile] = "Group,Level,Value\n0,2,4\n0,0,1\n1,5,3\n1,0,1\n6,1,1\n6,2,2\n5,0,0\n5,5,1\n5,9,2\n"
+	tb := load(t, f)
+	for _, c := range []struct{ rarity, class, plus, want int }{
+		{0, 1, 0, 1}, // 1*1+1 = 2: the next level up is 5
+		{2, 2, 0, 2}, // 4*2+1 = 9
+		{2, 3, 9, 2}, // past every row: the last
+	} {
+		if got := tb.ElixirGrade(c.rarity, c.class, c.plus); got != c.want {
+			t.Errorf("%+v: grade %d", c, got)
+		}
+	}
+	r := rand.New(rand.NewSource(1))
+	if tb.Stone(true, 0, r) != nil || tb.Stone(true, 99, r) != nil {
+		t.Error("a stone of no degree")
+	}
+}

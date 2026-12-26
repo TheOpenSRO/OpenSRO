@@ -840,8 +840,11 @@ func _state_bar_add(out: Array, body, plate: String, hp: float, mp: float) -> vo
 		return
 	var label := (body as Node3D).get_node_or_null(plate) as Label3D
 	if label != null:
-		var lined := label.has_node("GuildLine") or (body as Node).has_node("GuildLine")
-		out.append([label, clampf(hp, 0.0, 1.0), clampf(mp, 0.0, 1.0) if mp >= 0.0 else -1.0, lined])
+		# Round 1169: a player's bars stand over the guild line's place whether
+		# it has a guild or not, out of a job suit (READ c:0x9df0a3..0x9df0cd).
+		var job := _own_job_state() if body == player else int((body as Node).get_meta("plate_job", UserSpawnNet.JOB_STATE_NONE))
+		var lift := SpeechLine.lift_of(body, plate == "Name" and GameOptions.on("name_guild") and not _is_suit(job))
+		out.append([label, clampf(hp, 0.0, 1.0), clampf(mp, 0.0, 1.0) if mp >= 0.0 else -1.0, lift])
 
 ## 0x9c56c0: another player's pick-up pet is not drawn with the row on.
 ## Round 1104: nor is any pet or mount while V is held but the one this
@@ -854,7 +857,8 @@ func _cos_apply_hidden(uid: int) -> void:
 	var rec: CosSpawnNet.Record = _cos_recs.get(uid)
 	var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
 	var under_v := _objects_hidden and KeyMap.hides_under_v("pet") and int(_riders.get(_own_id(), -1)) != uid
-	(body as Node3D).visible = not (under_v or _scene_hid or (GameOptions.on("hide_silk_pets") and row != null
+	var side := _side_hides(_fortress_relation(rec.owner_uid)) if (_hide_allies or _hide_enemies) and rec != null and rec.owner_uid != 0 else false
+	(body as Node3D).visible = not (under_v or side or _scene_hid or (GameOptions.on("hide_silk_pets") and row != null
 		and row.type4 == CosNet.KIND_ABILITY and not NetClient.cos_own.has(uid)))
 
 ## 0x9cef40, asked only while some row hides names: whether `label` over
@@ -924,6 +928,7 @@ func _follow_with_camera(delta: float) -> void:
 		return # the camera is the scene's
 	if _camera_view == CAMERA_VIEW_THIRD_PERSON:
 		_camera_pivot.rotation.y = player.rotation.y
+	_step_camera_slide(delta)
 	_place_camera(delta)
 
 ## Round 826: the original's one camera shake (CameraShake; READ, its header
@@ -1316,7 +1321,7 @@ const STREAM_CELLS_PER_FRAME := 1
 const TERRAIN_JOBS_IN_FLIGHT := 2
 ## Under the loading screen nothing else needs the cores, so the entry drain
 ## keeps up to this many cells preparing where the machine has the cores (OURS;
-## OPENSRO_LOAD_JOBS overrides it). MEASURED (round 1150, 28 threads): 4, 6 and
+## OPENSRO_LOAD_JOBS overrides it). MEASURED (round 1178, 28 threads): 4, 6 and
 ## 8 load no faster than 3, the main thread's commits being what is left.
 const LOADING_JOBS_MAX := 3
 static func _loading_jobs() -> int:
@@ -1519,11 +1524,97 @@ func _other_look(character_id: int) -> CharacterLook:
 ## identity, job and combat data on the real player during the disguise.
 func _visible_look(uid: int, base_look: CharacterLook) -> CharacterLook:
 	var snap := NetClient.buff_roster.disguise_of(uid)
-	if snap == null:
+	# A monster's shape leaves the look as it is (round 1152, MonsterShapes).
+	if snap == null or MonsterShapes.code_of(snap) != "":
 		return base_look
 	var worn_look := CharacterLook.from_spawn(snap, _body_key_for(snap.ref_obj_id, snap.gender))
 	worn_look.team = base_look.team
 	return worn_look
+
+## The characters in a monster's shape (round 1152).
+var _shapes := MonsterShapes.new(self)
+
+## Where uid's shape stands: its node, the body it hides and how it moves; {}
+## when it is not drawn.
+func shape_host(uid: int) -> Dictionary:
+	if uid == _own_id():
+		if _player_skeleton == null or not is_instance_valid(_player_skeleton):
+			return {}
+		var walking := _mix_action == BsrReader.AnimationEntry.TYPE_WALK
+		return {"node": player, "skeleton": _player_skeleton, "walking": walking,
+			"moving": walking or _mix_action == BsrReader.AnimationEntry.TYPE_RUN}
+	var body = _other_bodies.get(uid)
+	if body == null or not is_instance_valid(body):
+		return {}
+	_dress_ghost_now(uid)
+	var gait: Dictionary = _other_gaits.get(uid, {})
+	if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
+		return {}
+	_crowd_wake(gait["skeleton"])
+	return {"node": body, "skeleton": gait["skeleton"], "moving": bool(gait.get("moving", false)), "walking": _other_walking.has(uid)}
+
+## A body of the monster `code` for a shape, null until its model is ready (or
+## for good when it has none).
+func shape_model(code: String) -> SkinnedBsrAssembler.AssembledCharacter:
+	var snap := CombatNet.MonsterSnapshot.new()
+	snap.code_name = code
+	var key := _monster_template_key(snap)
+	if key == "" or not _monster_template_ready(key):
+		return null
+	var a: SkinnedBsrAssembler.AssembledCharacter = _monster_templates.instance(key, _monster_assemble if _monster_assemble.is_valid() else _assemble_monster_model)
+	if a == null or a.skeleton == null:
+		return null
+	a.skeleton.scale *= float(_monster_scale_by_code.get(code, 100)) / 100.0
+	# The character's node faces its +Z (MonsterMotion.facing_yaw).
+	a.skeleton.rotation.y = -MonsterMotion.front_yaw(MonsterMotion.MODEL_FRONT)
+	BodyMirror.apply(a.skeleton)
+	_animate(a)
+	return a
+
+## Where a monster `code`'s name stands over its body.
+func shape_height(code: String) -> float:
+	var snap := CombatNet.MonsterSnapshot.new()
+	snap.code_name = code
+	return _monster_templates.label_height_of(_monster_template_key(snap)) * float(_monster_scale_by_code.get(code, 100)) / 100.0
+
+## Puts uid's name at the height of its shape, or of its own body.
+func shape_plate(uid: int) -> void:
+	var host: Node3D = player if uid == _own_id() else _other_bodies.get(uid)
+	if host != null and is_instance_valid(host):
+		_berserk_plate_height(host, BerserkLook.scale_of(host))
+
+## The plain attack of uid's shape, 0 when it has none.
+func _shape_attack(uid: int) -> int:
+	return int(_monster_skill_by_code.get(_shapes.code_for(uid), 0))
+
+## This player's plain swing in a monster's shape: the monster's attack as its
+## decoration, the one `early` when the server's start has it going. Returns
+## how long until the blow lands.
+func _shape_swing(shape: SkinnedBsrAssembler.AssembledCharacter, monster: int, early: Dictionary) -> float:
+	var skill := _player_base_attack()
+	var at := 0.0
+	var clip := BsrReader.AnimationEntry.TYPE_ATTACK
+	if early.has("shot_start"):
+		clip = int((early["deco"] as SkillDeco).types[SkillDeco.SHOT])
+		at = maxf(_player_anim_time - float(early["shot_start"]), 0.0)
+	else:
+		var e := _start_deco(player, skill, _fx_monster_body(monster), "own swing as a monster", {"hits": 0})
+		if not e.is_empty():
+			clip = int((e["deco"] as SkillDeco).types[SkillDeco.SHOT])
+	var entry := shape.parsed.animation_entry_for(clip) if shape.parsed != null else null
+	var ms := entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT) if entry != null else -1
+	return maxf((ClipMixer.SKILL_IN_MS + float(ms)) / 1000.0 - at, 0.0) if ms >= 0 else 0.0
+
+## The shape's loop for an action, a monster with no run walking faster as
+## the monsters do.
+func shape_loop(a: SkinnedBsrAssembler.AssembledCharacter, action: int) -> void:
+	if _data_pk2 == null:
+		return
+	var anim := SkinnedBsrAssembler.animation_for(_data_pk2, a, action)
+	if anim == null and action == BsrReader.AnimationEntry.TYPE_RUN:
+		anim = SkinnedBsrAssembler.animation_for(_data_pk2, a, BsrReader.AnimationEntry.TYPE_WALK)
+	if anim != null:
+		_swap_other_loop(a.skeleton, anim)
 
 ## Another player's worn map (slot -> the drawn RefItemID), {} when unknown.
 func _other_worn(character_id: int) -> Dictionary:
@@ -2388,6 +2479,9 @@ func _ready() -> void:
 	NetClient.chat_update.connect(_on_chat_update)
 	NetClient.unique_notice.connect(_on_unique_notice)
 	NetClient.chat_result.connect(_on_chat_result)
+	NetClient.chat_shut.connect(func(seconds: int) -> void:
+		if _hud_chat != null:
+			_hud_chat.block(seconds))
 	NetClient.disconnected.connect(_on_disconnected)
 	# The keyboard: the retail key table (KeyMap) run by KeyInput (round 608).
 	_setup_keys()
@@ -2666,6 +2760,8 @@ func _try_initialize_pk2_ui() -> void:
 	_hud_worldmap = HudWorldmap.new(_ui_builder)
 	_hud_worldmap.name = "HudWorldmap"
 	_hud_worldmap.fortress_tip = _fortress_map_tip
+	_hud_worldmap.fortress_rows = func(link: int) -> Array:
+		return _fortress_ui.map_rows(link) if _fortress_ui != null else []
 	_hud_worldmap.guide_reader = func() -> Array:
 		return [_player_level, _hud_panels != null and _hud_panels.own_race_europe()]
 	_hud_worldmap.fortress_holder = func(link: int) -> String:
@@ -3015,7 +3111,6 @@ func _try_initialize_pk2_ui() -> void:
 		else:
 			_log_system("Controls: click to move, drag to turn the camera, mouse wheel to zoom. I inventory, S skill, M map, G pick up, hold V to hide others, hold Z for item names, Shift+F10 hides the interface. Type /help for commands."))
 	_hud_panels.skill_assign_requested.connect(_on_skill_assign_requested)
-	_hud_panels.skill_drop_requested.connect(_on_skill_drop_requested)
 	_hud_panels.item_drop_requested.connect(_on_item_drop_requested)
 	# The icon on the cursor (round 652): the bar's own icons are picked up
 	# through the panels' HeldIcon, and what it puts down off the panels
@@ -3191,6 +3286,8 @@ func _try_initialize_pk2_ui() -> void:
 	_hud_chat.offset_bottom = -_hud_underbar.size.y
 	_hud_chat.offset_top = _hud_chat.offset_bottom - _hud_chat.size.y
 	_hud_chat.message_submitted.connect(_on_chat_submitted)
+	_hud_chat.own_line.connect(_on_own_line)
+	_hud_chat.spoken_name = _own_spoken_name
 	_hud_chat.own_name = NetClient.current_character_name
 	_hud_chat.is_gm = _is_gm
 	# 0x7ad400's own refusals need the groups the player is in (round 634's
@@ -3198,6 +3295,7 @@ func _try_initialize_pk2_ui() -> void:
 	# from the kept guild info; round 865: the academy from its store
 	# (0x987140, the camp record's valid flag; academy.md choice 3: the
 	# server keeps its OURS 0xf002 answer as well).
+	_hud_chat.selected_name = _selected_player_name
 	_hud_chat.group_check = func(t: int) -> bool:
 		match t:
 			HudChat.TYPE_PARTY:
@@ -3216,6 +3314,7 @@ func _try_initialize_pk2_ui() -> void:
 	ui_control.add_child(_hud_syslog)
 	_hud_syslog.setup()
 	_hud_syslog.anchor_bottom_right()
+	_hud_syslog.use_saved_filters()
 	_hud_panels.stack_over(_hud_syslog)
 	_hud_syslog.add_to_group(MsgBoxOrder.UNDER_BOXES)
 	_hud_chat.system_sink = func(t: int, text: String) -> void: _log_system(text, t)
@@ -3299,6 +3398,7 @@ func _try_initialize_pk2_ui() -> void:
 	# The return scrolls' casting bar's cancel (round 779): 0x705B.
 	_hud_panels.cast_cancel_requested.connect(_on_cast_cancel_requested)
 	_setup_console_and_help()
+	_start_event_guide()
 	# The panels are built after the vitals arrive, so they are seeded from
 	# the same cached result rather than waiting for a signal that already
 	# fired.
@@ -3485,27 +3585,54 @@ func _on_item_state_clicked(token: int) -> void:
 		if reg != null:
 			_composite_window.position = Vector2(reg.rect.position)
 		_composite_window.pre_check = _composite_fill_check
-		_composite_window.refused.connect(func(code: int) -> void:
-			var why := ErrorText.scroll_line(code, _ui_text_table, "")
-			print("World3D: composite fill refused here, code 0x%x: %s" % [code, why])
-			_log_system(why))
-		_composite_window.use_requested.connect(func(item_id: int) -> void:
-			if NetClient.current_character_name == "":
-				return
-			# Round 838: a reverse return scroll's fill asks its destination
-			# first, as the scroll does (the box's choice then sends 0x715f
-			# with the option, client 0x798951..0x79898d).
-			if _hud_panels != null and HudPanels.is_reverse_return_scroll(_hud_panels.item_types(item_id)):
-				_hud_panels.open_reverse_return_box(COMPOSITE_FILL_SLOT - item_id)
-				return
-			print("World3D: composite fill requested: item %d" % item_id)
-			NetClient.composite_use(NetClient.current_character_name, item_id))
+		_composite_window.refused.connect(_fill_refused)
+		_composite_window.use_requested.connect(_use_fill)
 	_composite_window_scroll = scroll_id
 	_composite_window.show_entries(entries)
 	_composite_window.show()
 	await get_tree().process_frame
 	if _composite_window != null:
 		print("QA COMPOSITE: window open, button 0 at screen %s" % str(_composite_window.button_screen_centre(0)))
+
+func _use_fill(item_id: int) -> void:
+	if NetClient.current_character_name == "":
+		return
+	# Round 838: a reverse return scroll's fill asks its destination
+	# first, as the scroll does (the box's choice then sends 0x715f
+	# with the option, client 0x798951..0x79898d).
+	if _hud_panels != null and HudPanels.is_reverse_return_scroll(_hud_panels.item_types(item_id)):
+		_hud_panels.open_reverse_return_box(COMPOSITE_FILL_SLOT - item_id)
+		return
+	print("World3D: composite fill requested: item %d" % item_id)
+	NetClient.composite_use(NetClient.current_character_name, item_id)
+
+func _fill_refused(code: int) -> void:
+	var why := ErrorText.scroll_line(code, _ui_text_table, "")
+	print("World3D: composite fill refused here, code 0x%x: %s" % [code, why])
+	_log_system(why)
+
+## Round 1171: the fills the chat's /Return, /Reverse Return and /Resurrection
+## use (READ c:0x7ae553, 0x7ae8c7, 0x7aec39).
+const CHAT_FILLS := {"fill_return": "ITEM_MALL_RETURN_SCROLL_HIGH_SPEED",
+	"fill_reverse": "ITEM_MALL_REVERSE_RETURN_SCROLL", "fill_resurrection": "ITEM_MALL_RESURRECTION_100P_SCROLL"}
+
+## Uses the fill `code` of a composite item the player has running, or says why
+## not: none running (0x18cc), used up (0x18c6), then the window's own tests.
+func _use_fill_by_code(code: String) -> void:
+	var used_up := false
+	for t in _composite_grants:
+		var g: CompositeNet.Grant = _composite_grants[t]
+		if _hud_panels == null or _hud_panels.item_code_for_id(g.item_id) != code:
+			continue
+		if g.remaining > 0:
+			var no := _composite_fill_check(g.item_id)
+			if no != 0:
+				_fill_refused(no)
+			else:
+				_use_fill(g.item_id)
+			return
+		used_up = true
+	_fill_refused(0x18c6 if used_up else 0x18cc)
 
 ## Round 864: the composite window's own refusals before anything is sent
 ## (READ, c:0x7afd05..0x7b035d): a return scroll fill (3/3/3/1) while dead
@@ -4083,6 +4210,44 @@ func _fill_party_marks(here_region: Vector2i) -> void:
 			_party_marks_mini[im] = at
 			im += 1
 
+## The players this Rogue's Hunting Point marks (round 1153), drawn on both
+## maps; `own` the player's place in the minimap's frame. A mark in another
+## world than the player's (a dungeon, or the field from one) is not drawn.
+var _hunting := HuntingPoints.new()
+var _hunting_drawn := false
+
+func _update_hunting_marks(here_region: Vector2i, own: Vector2) -> void:
+	if _hunting.marks.is_empty() and not _hunting_drawn:
+		return
+	_hunting_drawn = not _hunting.marks.is_empty()
+	var regions := PackedInt32Array()
+	var positions := PackedVector3Array()
+	var places := PackedVector2Array()
+	var turns := PackedFloat32Array()
+	for id in _hunting.marks:
+		var m: HuntingPoints.Mark = _hunting.marks[id]
+		var in_dungeon := (m.region & PartyMapMarks.DUNGEON_BIT) != 0
+		if in_dungeon != (_dungeon != null) or (in_dungeon and m.region != (_dungeon.rid & 0xFFFF)):
+			continue
+		var at := Vector2(m.pos.x, m.pos.z)
+		var region := m.region
+		var body = _other_bodies.get(id)
+		if body != null and is_instance_valid(body) and (body as Node3D).is_inside_tree():
+			var p: Vector3 = DungeonWorld.to_dungeon((body as Node3D).global_position) if in_dungeon \
+				else _minimap_group.to_local((body as Node3D).global_position)
+			at = Vector2(p.x, p.z)
+			region = m.region if in_dungeon else ((here_region.x & 0xFF) << 8) | (here_region.y & 0xFF)
+		elif not in_dungeon:
+			at = PartyMapMarks.record_local(here_region, m.region, m.pos.x, m.pos.z)
+			region = ((here_region.x & 0xFF) << 8) | (here_region.y & 0xFF)
+		regions.append(region)
+		positions.append(Vector3(at.x, m.pos.y, at.y))
+		places.append(at)
+		turns.append(m.turn)
+	_hud_minimap.update_hunting(own, places, turns)
+	if _hud_worldmap != null and is_instance_valid(_hud_worldmap):
+		_hud_worldmap.update_hunting(regions, positions, turns)
+
 ## The minimap's test for `m` (CIFMinimap::vslot_013, 0x6643bb..0x664419):
 ## the world id, then 0x9d5520 on the record's region and position. The
 ## world-id test (record +0x68 against the player's own world id, +0x20e4
@@ -4188,6 +4353,7 @@ func _refresh_minimap() -> void:
 	_fill_academy_marks(_minimap_region)
 	_hud_minimap.update_academy(Vector2(local.x, local.z), _academy_marks_mini)
 	_hud_minimap.update_party(Vector2(local.x, local.z), _party_marks_mini)
+	_update_hunting_marks(_minimap_region, Vector2(local.x, local.z))
 	_update_quest_signs(_minimap_region, Vector2(local.x, local.z))
 	# The world map every frame only while it is open; hidden, on the old
 	# tenth-frame beat, so it is current when it opens.
@@ -6948,6 +7114,7 @@ func _refresh_dungeon_minimap() -> void:
 	# frozen over the dungeon's minimap.
 	_fill_party_marks(_minimap_region)
 	_hud_minimap.update_party(Vector2(p.x, p.z), _party_marks_mini)
+	_update_hunting_marks(_minimap_region, Vector2(p.x, p.z))
 	# Round 775 (UI lane): the world map in a dungeon -- the floor the player
 	# is on, the arrow at its dungeon-space position, the room in the caption
 	# (HudWorldmap.update_player_dungeon). Every frame while open, every
@@ -7917,6 +8084,7 @@ func _adopt_char_entry() -> void:
 	_bc_radius_by_code = centry.bc_radius
 	_monster_decay_ms_by_code = centry.decay
 	_monster_scale_by_code = centry.mob_scale
+	_monster_skill_by_code = centry.mob_skill
 	# Every row's BCRadius (column 50), for the attack approach: the player's
 	# body and the monsters' species both feed the reach band.
 	print("World3D: %d BCRadius row(s) from characterdata column 50 (%s: %s); %d monster DecayTime row(s) from column 13 (MOB_CH_MANGNYANG: %s ms); taken in %d us, %d us of it waiting" % [
@@ -9028,6 +9196,7 @@ func _exit_tree() -> void:
 	ItemInstance.cos_kind_of = Callable()
 	ItemTooltipLines.cos_row_of = Callable()
 	ItemTooltipLines.cos_row_by_code = Callable()
+	ItemTooltipLines.monster_name_of = Callable()
 	EfpEffect.mounts.clear()
 	var exit_music := _audio_music()
 	if exit_music != null:
@@ -9585,6 +9754,8 @@ func _crowd_eligible(character_id: int, node: Node3D, skel: Skeleton3D) -> Strin
 		return "fade"
 	if BerserkLook.active(node):
 		return "berserk"
+	if _shapes.has(character_id):
+		return "shape"
 	# Round 855: a body drawing a pulse colour draws it from its own copies,
 	# which the far instances would hold on to after the pulse ends.
 	if BodyPulse.on(node):
@@ -10888,6 +11059,74 @@ func _on_beginner_changed(uid: int) -> void:
 
 ## Round 1094: the guide messages, one a minute (MessageTips).
 var _message_tips: MessageTips = null
+## Round 1157: the new player's guide (EventGuide, NetClient.event_guide).
+var _guide_watch: EventGuideWatch = null
+var _guide_items: Array = []
+
+func _start_event_guide() -> void:
+	var g: EventGuide = NetClient.event_guide
+	if g.row_count() == 0:
+		g.load_tables(_media_pk2)
+	_guide_watch = EventGuideWatch.new()
+	_guide_watch.name = "EventGuideWatch"
+	_guide_watch.guide = g
+	_guide_watch.state = _guide_state
+	_guide_watch.looked.connect(_guardian_alarm_look)
+	add_child(_guide_watch)
+	g.page_due.connect(_on_guide_page)
+	NetClient.level_up.connect(func(level: int, _points: int) -> void: _guide_fire(EventGuide.LEVEL, level))
+	NetClient.quest.quest_updated.connect(func(u: QuestNet.Update) -> void:
+		if u.kind == QuestNet.UPDATE_ADD and _hud_panels != null:
+			_guide_fire(EventGuide.QUEST, _hud_panels.quest_code(u.quest_id)))
+	NetClient.stall_entered.connect(func(d: Dictionary) -> void:
+		if int(d.get("code", -1)) == 1 and int(d["owner"]) != (NetClient.own_character_id & 0xffffffff):
+			_guide_fire(EventGuide.FIRST, EventGuide.FIRST_STALL))
+	if _hud_panels != null:
+		_hud_panels.action_use_requested.connect(func(id: int) -> void: _guide_fire(EventGuide.ACTION, id))
+		_hud_panels.guardian_alarm_clicked.connect(_guide_fire.bind(EventGuide.FIRST, EventGuide.FIRST_GUARDIAN))
+		_hud_panels.pane_opened.connect(func(tab: String) -> void:
+			if EventGuide.WINDOWS.has(tab):
+				_guide_fire(EventGuide.WINDOW, EventGuide.WINDOWS[tab]))
+		_hud_panels.bag_changed.connect(func() -> void: _guide_items = _hud_panels.bag_kinds())
+	if _help_window != null:
+		_help_window.set_guide(g, func() -> bool: return _race_of_body(_player_body) == 1)
+		# Round 1158: the game's own chapters and the Quest tab.
+		var chapters := GameGuide.new()
+		chapters.load_table(_media_pk2)
+		_help_window.set_chapters(chapters, QuestTables.shared.bind(_media_pk2), func() -> Array:
+			return [_player_level, NetClient.quest.active, NetClient.quest.completed])
+
+## What happened, to the guide. A method, so that every connection above ends
+## with this scene.
+func _guide_fire(kind: int, key: Variant) -> void:
+	NetClient.event_guide.fire(kind, [key])
+
+## Round 1164: the guardian's icon comes and goes with the level and the
+## academy (READ c:0x765330).
+func _guardian_alarm_look() -> void:
+	if _hud_panels == null or _hud_player_info == null or _hud_player_info.hp_max == 0:
+		return
+	_hud_panels.set_guardian_alarm(EventGuideIcon.guardian_due(_player_level, NetClient.academy.in_academy()))
+
+func _guide_state() -> Dictionary:
+	if _hud_player_info == null or _hud_panels == null or _hud_player_info.hp_max == 0:
+		return {}
+	var own: Dictionary = _abnormal_states.get(_fx_owner_key(_own_id(), SkillNet.OWNER_CHARACTER), {})
+	return {"dead": _player_dead, "pos": player.global_position, "region": Vector2i(_zone_region.y, _zone_region.x),
+		"orbs": _hud_player_info.hwan_charges(), "skill_points": _hud_panels.skill_points_now(),
+		"hp": _hud_player_info.hp_now, "max_hp": _hud_player_info.hp_max, "abnormal": int(own.get("mask", 0)) != 0,
+		"items": _guide_items}
+
+## A page is due: the Help window opens on it, or with "Open the guide" off
+## the alarm blinks for it (READ c:0x79f6f0).
+func _on_guide_page(page: int) -> void:
+	print("Guide: page %d due" % page)
+	if _help_window == null:
+		return
+	if GameOptions.on("quick_party_guide"):
+		_help_window.open_page(page)
+	elif _hud_panels != null:
+		_hud_panels.show_guide_alarm(page, _help_window.open_page)
 
 func _start_message_tips() -> void:
 	var t := Timer.new()
@@ -12312,9 +12551,10 @@ func _on_npc_spawned(rec: NpcSpawnNet.Record) -> void:
 				_place_npc_record(rec, group)
 
 ## A despawn (NetClient.npc_despawned): the record is forgotten and its
-## holder freed.
+## holder fades out over 1.5 s (round 1175; READ, CICNPC's vslot 0x4c is a
+## thunk to the base's FUN_009c32f0).
 func _on_npc_despawned(uid: int) -> void:
-	_remove_npc_holder(uid)
+	_remove_npc_holder(uid, true)
 	var rec: NpcSpawnNet.Record = _npc_records.get(uid)
 	if rec == null:
 		return
@@ -12324,10 +12564,12 @@ func _on_npc_despawned(uid: int) -> void:
 	if _npc_uids_by_region.has(key):
 		(_npc_uids_by_region[key] as Dictionary).erase(uid)
 
-func _remove_npc_holder(uid: int) -> void:
+func _remove_npc_holder(uid: int, fade: bool = false) -> void:
 	var holder = _npc_holders.get(uid)
 	_npc_holders.erase(uid)
-	if holder != null and is_instance_valid(holder):
+	if fade and npc_holder_standing(holder):
+		_fade_out_body(holder as Node3D)
+	elif holder != null and is_instance_valid(holder):
 		(holder as Node).queue_free()
 
 ## Whether an NPC's holder still stands, so a placement would duplicate it.
@@ -12378,7 +12620,7 @@ func _npc_record_model(rec: NpcSpawnNet.Record) -> String:
 		return ""
 	return StructureWorld.crystal_model(code, model, archive)
 
-## Round 1150: whether `rec` waits for its model, assembled off the main thread
+## Round 1178: whether `rec` waits for its model, assembled off the main thread
 ## as a monster's is; _pump_waiting_npcs places it. Until then every model a
 ## town's NPCs wear was assembled in the frame that placed them.
 func _npc_must_wait(rec: NpcSpawnNet.Record) -> bool:
@@ -12489,6 +12731,8 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 		facing_usec = Time.get_ticks_usec() - facing_started
 	BodyMirror.apply(skeleton)
 	holder.add_child(skeleton)
+	var npc_rec := _monster_char_record(code)
+	MeshLod.apply(skeleton, npc_rec.size if npc_rec != null else 0.0, absf(skeleton.scale.y))
 	var bounds := _skeleton_bounds(skeleton)
 	# Its idle is posed only while seen (round 655, MonsterDraw).
 	skeleton.set_meta(MonsterDraw.META_CULL, true)
@@ -12525,6 +12769,9 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 		holder.add_child(npc_plate)
 	group.add_child(holder)
 	_light_character(holder)
+	# Round 1175: an NPC fades in as every character does (READ, CICNPC's
+	# vslot 0x6c is CICharactor's FUN_009d17e0; AppearFade).
+	_appear_fades.start(holder)
 	_animate_skeleton(skeleton, idle_anim)
 	# Round 808: its idle fidget, from its template's table (_step_body_fidgets).
 	skeleton.set_meta(FIDGET_META, [idle_anim,
@@ -12620,6 +12867,7 @@ func _place_static_npc(rec: NpcSpawnNet.Record, group: Node3D, model: String, co
 		_retail_plate_look(npc_plate, NPC_NAME_COLOUR)
 		holder.add_child(npc_plate)
 	group.add_child(holder)
+	_appear_fades.start(holder)
 	_npc_holders[rec.uid] = holder
 	var fx := 0
 	if body.has_meta(AmbientParticles.META_ENTRIES) and OS.get_environment("OPENSRO_QA_AMBIENT") != "off":
@@ -12676,7 +12924,7 @@ func _qa_feed_local_npcs() -> void:
 		rec.region = (spawn.region_x << 8) | spawn.region_y
 		rec.local_position = spawn.local_position
 		# "angle": every record has one, as a server's do, so a load is timed
-		# without NpcFacing's stand-in walk (16 ms an NPC, round 1150).
+		# without NpcFacing's stand-in walk (16 ms an NPC, round 1178).
 		rec.has_angle = OS.get_environment("OPENSRO_QA_LOCAL_NPCS") == "angle"
 		_on_npc_spawned(rec)
 		fed += 1
@@ -14379,6 +14627,7 @@ func _build_assembled_character(look: CharacterLook, body: String = "") -> Skele
 	built.remove_child(skeleton)
 	skeleton.scale = built.scale
 	skeleton.set_meta("body", body)
+	MeshLod.apply(skeleton, MeshLod.PERSON_SIZE, absf(skeleton.scale.y))
 	# The spirit stance is chosen per action (_look_group/_action_group); keep
 	# the equipped weapon's own group here for _action_group's fallback.
 	skeleton.set_meta("weapon_group", _weapon_group_for(look.worn, body))
@@ -14519,6 +14768,7 @@ func _apply_player_equipment_visual(equipped: Dictionary) -> void:
 	# FUN_009c4aa0, crowd_scale.md), so its cloth runs at any distance.
 	if skeleton != null:
 		skeleton.set_meta(ClothDriver.ALWAYS_NEAR_META, true)
+		MeshLod.apply(skeleton, MeshLod.PERSON_SIZE, 1.0, true)
 	# A new body: its object colour now, not at the next visit (round 706
 	# review). The meta drops the visit's "unchanged" shortcut.
 	player.remove_meta(CharacterLight.META_VALUE)
@@ -15138,6 +15388,9 @@ func _wire_auto_potion() -> void:
 		NetClient.auto_potion_config.connect(_on_auto_potion_config)
 	if NetClient.current_character_name != "" and NetClient.is_connected_to_server():
 		NetClient.load_auto_potion()
+		NetClient.register_handler(HotbarStore.OP_BAR, _on_server_hotbar)
+		NetClient.register_handler(HuntingPoints.OP, _hunting.on_packet)
+		NetClient.load_quick_slots()
 
 ## player+0x65c bit 0, the gate every check and the item use itself read
 ## (0x82d0f2, 0x796d37): INFERRED as "in the world and able to act" -- alive,
@@ -15421,7 +15674,7 @@ func _on_held_dropped_outside(what: Dictionary, at: Vector2) -> void:
 				return
 		if _hud_cos.accept_drop(what, at):
 			return
-		if k == "cos_bag" or k == "cos_command":
+		if k == "cos_bag" or k == "cos_command" or k == "shop":
 			return
 	var tex: Texture2D = what.get("icon") as Texture2D
 	match String(what.get("kind", "")):
@@ -15664,8 +15917,53 @@ func _save_hotbar() -> void:
 	if _hotbar_restoring or NetClient.current_character_name == "":
 		return
 	var ok := HotbarStore.save(_hotbar_key(), _quickslot_skills, _quickslot_items, HotbarStore.PATH, _quickslot_actions)
+	_send_hotbar_changes()
 	print("World3D: hotbar saved (%d skills, %d items, %d actions) for %s: %s" % [_quickslot_skills.size(),
 		_quickslot_items.size(), _quickslot_actions.size(), _hotbar_key(), "ok" if ok else "FAILED"])
+
+## Round 1151: the bar as the server has it, {slot: [kind, data]}, once it has
+## answered; null before, and on a server that keeps none.
+var _server_hotbar: Variant = null
+
+## The server's copy of the bar. It is the truth: a bar changed on another PC
+## replaces this one's. A character the server has no bar of (its first login
+## since the server keeps them) sends this PC's.
+func _on_server_hotbar(data: PackedByteArray) -> void:
+	var records: Variant = HotbarStore.decode_bar(data)
+	if records == null or _hud_underbar == null:
+		return
+	_server_hotbar = records
+	var mine := HotbarStore.to_records(_quickslot_skills, _quickslot_items, _quickslot_actions)
+	if (records as Dictionary).is_empty():
+		_send_hotbar_changes()
+		return
+	var other := HotbarStore.changed_records(records, mine)
+	if other.is_empty():
+		return
+	print("World3D: hotbar from the server, %d slot(s) differ" % other.size())
+	var codes := {}
+	for s in _quickslot_skills:
+		codes[int(_quickslot_skills[s]["id"])] = String(_quickslot_skills[s]["code"])
+	for s in records:
+		if int(records[s][0]) == HotbarStore.KIND_SKILL and _skill_basic_code(int(records[s][1])) != "":
+			codes[int(records[s][1])] = _skill_basic_code(int(records[s][1]))
+	for s in mine:
+		_hud_underbar.clear_slot(int(s))
+	_quickslot_skills.clear()
+	_quickslot_items.clear()
+	_quickslot_actions.clear()
+	_fill_hotbar(HotbarStore.from_records(records, codes))
+	_save_hotbar()
+
+## Sends every slot that differs from the server's copy.
+func _send_hotbar_changes() -> void:
+	if _server_hotbar == null:
+		return
+	var now := HotbarStore.to_records(_quickslot_skills, _quickslot_items, _quickslot_actions)
+	var changed := HotbarStore.changed_records(_server_hotbar, now)
+	for s in changed:
+		NetClient.save_quick_slot(int(s), changed[s])
+	_server_hotbar = now
 
 ## Fills the bar from the file: skills with their icons from the skill
 ## tables, items with theirs from the item table, bound to the bag slot they
@@ -15674,7 +15972,10 @@ func _save_hotbar() -> void:
 func _restore_hotbar() -> void:
 	if _hud_underbar == null or NetClient.current_character_name == "":
 		return
-	var bar := HotbarStore.load_bar(_hotbar_key())
+	_server_hotbar = null
+	_fill_hotbar(HotbarStore.load_bar(_hotbar_key()))
+
+func _fill_hotbar(bar: Dictionary) -> void:
 	var skills: Dictionary = bar["skills"]
 	var items: Dictionary = bar["items"]
 	_hotbar_restoring = true
@@ -15892,6 +16193,9 @@ func _cast_skill(skill_id: int, basic_code: String) -> void:
 		_log_system(_resolve_any_text(COOLDOWN_TEXT_KEY, COOLDOWN_TEXT_FALLBACK))
 		return
 	_drop_trace_for_action(skill_id, "skill %d" % skill_id)
+	if basic_code.begins_with(MonsterShapes.MASK_SKILL):
+		_cast_monster_mask(skill_id, basic_code)
+		return
 	var reach: Dictionary = _hud_panels.skill_reach(skill_id) if _hud_panels != null else {}
 	var character_selected := _selected_character != -1 and (_other_bodies.has(_selected_character)
 		or _selected_character == _own_id())
@@ -15944,6 +16248,38 @@ func _cast_skill(skill_id: int, basic_code: String) -> void:
 			# Nothing selected: the original refuses too ("no target"), and a
 			# swing at nothing only looked like a cast that did nothing.
 			_log_system("Select a target first (click a monster), then use the skill.")
+
+## The mask skill the server has not answered yet, {} for none.
+var _mask_cast := {}
+
+## The server took the mask skill: its re-use time and its cast start.
+func _mask_cast_accepted() -> void:
+	var cast := _mask_cast
+	_mask_cast = {}
+	_arm_skill_cooldown(int(cast["skill"]))
+	_start_deco(player, int(cast["skill"]), _fx_monster_body(int(cast["corpse"])), "mask at monster %d" % int(cast["corpse"]),
+		{"code": String(cast["code"])})
+
+## The Rogue's Mask of the Monster (round 1152) goes at a dead monster. OURS:
+## a corpse here is no target (_begin_monster_death), so the skill takes the
+## nearest one in its reach by itself.
+func _cast_monster_mask(skill_id: int, basic_code: String) -> void:
+	if _player_dead:
+		return
+	var at := {}
+	for id in _monster_bodies:
+		var body = _monster_bodies[id]
+		if body != null and is_instance_valid(body) and (body as Node).has_meta("death_begun"):
+			at[id] = Vector2((body as Node3D).global_position.x, (body as Node3D).global_position.z)
+	var corpse := MonsterShapes.nearest(at, Vector2(player.global_position.x, player.global_position.z))
+	if corpse < 0:
+		_log_system(MonsterShapes.NO_CORPSE_TEXT)
+		return
+	_drop_pending_attack()
+	_flush_position()
+	_mask_cast = {"skill": skill_id, "code": basic_code, "corpse": corpse}
+	print("World3D: mask skill %d at the corpse of monster %d" % [skill_id, corpse])
+	NetClient.use_skill(NetClient.current_character_name, skill_id, corpse, SkillNet.TARGET_ENTITY)
 
 ## Sends a self cast (targetType 0) or a ground cast (targetType 2, at
 ## `point`) from where the player stands -- the send-at-once path of
@@ -17470,7 +17806,7 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		# result settles this clip without charging a quickslot or
 		# treating an automatic repeat as a new skill.
 		if sc.phase == SkillNet.CAST_START and sc.target_type in [SkillNet.TARGET_ENTITY, SkillNet.TARGET_CHARACTER] \
-				and SkillAudio.is_base_attack(sc.skill_id):
+				and (SkillAudio.is_base_attack(sc.skill_id) or sc.skill_id == _shape_attack(_own_id())):
 			_face_cast_target(player, target, sc.skill_id)
 			_plain_windup = _start_deco(player, sc.skill_id, target, "own basic attack", {"hits": 0})
 			if not _plain_windup.is_empty():
@@ -17746,10 +18082,16 @@ func _deco_body_of(caster: Node3D) -> Dictionary:
 	if caster == player:
 		if _player_skeleton == null:
 			return {}
+		var shape := _shapes.assembled_of(_own_id())
+		if shape != null:
+			return {"body": "", "group": "default", "own": false, "skel": shape.skeleton, "assembled": shape, "character": _own_id()}
 		return {"body": _player_body, "group": _player_weapon_group, "own": true, "skel": _player_skeleton}
 	for id in _other_bodies:
 		if _other_bodies[id] == caster:
 			_dress_ghost_now(int(id))
+			var other_shape := _shapes.assembled_of(int(id))
+			if other_shape != null:
+				return {"body": "", "group": "default", "own": false, "skel": other_shape.skeleton, "assembled": other_shape, "character": int(id)}
 			var gait: Dictionary = _other_gaits.get(id, {})
 			if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
 				return {}
@@ -18069,6 +18411,8 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 				action_type, " looping" if loop else ""])
 			_play_once(e["skel"], manim, false, ClipMixer.SKILL_IN_MS / 1000.0)
 			_mark_one_shot_loop(e["skel"], loop)
+			if phase == SkillDeco.SHOT:
+				e["shot_start"] = _player_anim_time
 		return
 	if body == "":
 		return
@@ -18378,6 +18722,12 @@ func _weapon_broken() -> bool:
 ## block, counts as whole). A weapon the item table does not know gives 0 too,
 ## which only makes the walk stop closer than it had to.
 func _equipped_weapon_range() -> int:
+	# In a monster's shape its attack's Range (round 1152).
+	var as_monster := _shape_attack(_own_id())
+	if as_monster != 0 and _hud_panels != null:
+		var reach: Dictionary = _hud_panels.skill_reach(as_monster)
+		if not reach.is_empty():
+			return int(reach["range"])
 	var weapon_id := int(_player_equipped_last.get(EquipmentNet.SLOT_WEAPON, 0))
 	if weapon_id == 0 or _weapon_broken():
 		return 0
@@ -18968,6 +19318,31 @@ func _arm_skill_cooldown(skill_id: int) -> void:
 	_skill_cooldowns.arm(skill_id, int(r[1]), int(r[0]))
 	print("COOLDOWN: skill %d re-usable in %d ms (group %d)" % [skill_id, int(r[0]), int(r[1])])
 
+## Skills whose kept re-use time waits for the skill index, which has their
+## total and group: skill id -> the tick (ms) it ends at.
+var _kept_skill_times := {}
+
+## 0x3077 (round 1150): the long re-use times still running at this entry.
+func _on_cool_times(data: PackedByteArray) -> void:
+	var d := GameWorldNet.decode_cool_times(data)
+	if d.is_empty():
+		return
+	print("COOLDOWN: %d item(s) and %d skill(s) still waiting from before" % [(d["items"] as Array).size(), (d["skills"] as Array).size()])
+	for e in d["items"]:
+		var item: ItemTableReader.Item = _hud_panels.item_row(int(e[0])) if _hud_panels != null else null
+		if item != null:
+			_item_cooldowns.restore(int(e[0]), item.cool_group, item.cool_ms, int(e[1]))
+	for e in d["skills"]:
+		_kept_skill_times[int(e[0])] = Time.get_ticks_msec() + int(e[1])
+	if _skill_index_seen:
+		_restore_skill_times()
+
+func _restore_skill_times() -> void:
+	for id in _kept_skill_times:
+		var r := _skill_reuse(id)
+		_skill_cooldowns.restore(id, int(r[1]), int(r[0]), int(_kept_skill_times[id]) - Time.get_ticks_msec())
+	_kept_skill_times.clear()
+
 ## Counts the timers down and draws each bar slot's sweep or charged flash,
 ## and the skill window's (round 786).
 func _tick_skill_cooldowns(delta: float) -> void:
@@ -18979,6 +19354,7 @@ func _tick_skill_cooldowns(delta: float) -> void:
 			and (_hud_buff_board.catalog.is_ready() or _hud_buff_board.catalog.poll()):
 		_skill_index_seen = true
 		_on_skill_index_ready()
+		_restore_skill_times()
 	_skill_cooldown_carry += maxf(delta, 0.0) * 1000.0
 	var ms := int(_skill_cooldown_carry)
 	_skill_cooldown_carry -= float(ms)
@@ -19022,6 +19398,23 @@ func _arm_item_cooldowns(result) -> void:
 			_race_of_body(_player_body) == 1, states):
 		_item_cooldowns.arm(String(a[0]), int(a[1]))
 		print("COOLDOWN: item %d (%s) re-usable in %d ms (%s)" % [id, item.code_name, int(a[1]), String(a[0])])
+
+## The job suit worn at the last list, 0 for none, and whatever was in its
+## slot, -1 before the first list.
+var _suit_worn := 0
+var _slot8_worn := -1
+
+## Round 1162: a job suit taken off starts every suit's ten minutes. A suit or
+## a cape changes seconds after the click, so the bag is asked for again here.
+func _time_job_suit(worn: int) -> void:
+	if _slot8_worn >= 0 and worn != _slot8_worn:
+		NetClient.list_inventory(NetClient.current_character_name)
+	_slot8_worn = worn
+	var item: ItemTableReader.Item = _hud_panels.item_row(worn) if worn > 0 and _hud_panels != null else null
+	var suit := worn if item != null and ItemCooldowns.is_suit(item.type_ids) else 0
+	if _suit_worn != 0 and suit == 0:
+		_item_cooldowns.arm(ItemCooldowns.SUIT_KEY, ItemCooldowns.SUIT_MS)
+	_suit_worn = suit
 
 ## Counts the item timers down and draws each item quick slot's sweep and
 ## time (READ, 0x67cfb0: the sweep as a skill's, no charged flash; the time
@@ -21451,6 +21844,9 @@ func _qa_job_step() -> void:
 			print("QA TRADE: tick %d %s" % [_qa_tick, what.substr(3)])
 			if _console != null:
 				_console.submit(what.substr(3))
+		# Round 1169 (QA only): say:<text> sends a chat line as Enter does.
+		elif what.begins_with("say:"):
+			_send_chat(what.substr(4))
 		# Round 805 (QA only): bag_use:<ITEM_CODE> uses the first bag stack of
 		# that code as the bag's right-click does (a pet's item names the
 		# current COS); plates prints the suited plates (text, title, mark's
@@ -23038,6 +23434,8 @@ func _qa_push_key(name: String, phases: Array = [true, false], echo: bool = fals
 	var uni := 0
 	if key_name.length() == 1:
 		uni = key_name.to_upper().unicode_at(0) if shift else key_name.to_lower().unicode_at(0)
+	elif key_name.to_lower() == "space":
+		uni = 32
 	if ctrl or alt:
 		uni = 0
 	for pressed in phases:
@@ -26455,6 +26853,7 @@ func _physics_process(delta: float) -> void:
 ## (rendering faster than 60) moved nothing, so places nothing; the arrived
 ## bodies' dressing runs every frame (B4).
 func _process(_delta: float) -> void:
+	MeshLod.follow(get_viewport(), camera_3d)
 	# Round 806: the night flag, on the front end's fixed hour too (READ: two
 	# of CPSTitle's four hours, 5 and 23 o'clock, are night phases).
 	_night_tick()
@@ -26567,6 +26966,7 @@ func _process(_delta: float) -> void:
 		t = tp
 	var t1 := Time.get_ticks_usec() if _qa_split != null else 0
 	# Round 747 (A5): which bodies are drawn far, and the far crowd's frame.
+	_shapes.step(NetClient.buff_roster.shapes())
 	_crowd_gpu_step()
 	if _qa_split != null:
 		_qa_split.others_usec += t1 - t0
@@ -30242,9 +30642,55 @@ func _on_chat_update(u: ChatNet.Update) -> void:
 		_last_whisperer = u.sender_name
 	if _hud_chat != null:
 		_hud_chat.add_chat(u.type, u.sender_name, u.message_text, false, u.color)
+	_say_aloud(u)
 	if u.type == HudChat.TYPE_NOTICE:
 		_show_banner("gm_notice", u.message_text)
 	_tail_log("%s: %s" % [u.sender_name, u.message_text])
+
+## No player of that name in sight: the original says nothing, a line is OURS.
+func _not_near(who: String) -> void:
+	_log_system("%s is not near you." % who)
+
+## Round 1170: the original's chat commands (READ c:0x7adf70; Console.NAMED
+## and PLAIN have the words). A party can be asked by its leader or, where its
+## setting says so, by any member (c:0x7ae294..0x7ae2d5); only the leader puts
+## a member out (c:0x7ae306..0x7ae356).
+func _player_command(what: String, who: String) -> void:
+	var state := NetClient.party
+	match what:
+		"party", "trade":
+			var uid := _uid_of_player(who)
+			if uid == 0:
+				_not_near(who)
+			elif what == "trade":
+				exchange_request(uid)
+			elif _hud_panels != null and _hud_panels.party_pane != null:
+				_hud_panels.party_pane.invite(uid)
+		"kick":
+			var m := state.member_named(who) if state.in_party and state.is_leader() else null
+			if m != null:
+				_on_party_kick_requested(m.jid)
+		"leave":
+			if state.in_party:
+				_on_party_leave_requested()
+		"stall":
+			_run_action(ActionCommands.STALL)
+		"reply":
+			_key_whisper_reply()
+		"pet_charm":
+			_run_action(ActionCommands.CHARM)
+		"fill_return", "fill_reverse", "fill_resurrection":
+			_use_fill_by_code(CHAT_FILLS[what])
+		_:
+			if _hud_cos == null or not _hud_cos.has_any():
+				return
+			var commands := {"pet_attack": HudCosCommand.CMD_ATTACK, "pet_follow": HudCosCommand.CMD_FOLLOW,
+				"pet_ride": HudCosCommand.CMD_RIDE, "pet_unsummon": HudCosCommand.CMD_UNSUMMON,
+				"pet_terminate": HudCosCommand.CMD_TERMINATE}
+			if commands.has(what):
+				_hud_cos.run_command(commands[what])
+			elif what == "pet_offensive" or what == "pet_defensive":
+				_hud_cos.set_ai(1 if what == "pet_offensive" else 0)
 
 ## The server's answer to a line this client sent (0xB025's fields): the
 ## player's own line, or the refusal. A global's answer refreshes the bag,
@@ -30599,6 +31045,13 @@ func _console_host() -> Dictionary:
 		# Round 814: /grantname -- the own grant name (0x7256).
 		"grant_name": func(nick: String) -> void: NetClient.send_guild_grant_name(nick),
 		"friend_ask": func(who: String) -> void: friend_ask(who),
+		"guild_ask": func(who: String) -> void:
+			var uid := _uid_of_player(who)
+			if uid != 0:
+				NetClient.guild_invite(uid)
+			else:
+				_not_near(who),
+		"player_command": _player_command,
 		# Round 895: /mute /unmute (0x730D) and /ban /unban (the PC list).
 		"whisper_block": func(op: int, who: String) -> void: NetClient.whisper_block(op, who),
 		"chat_block": func(add: bool, who: String) -> void:
@@ -31513,6 +31966,7 @@ func _input(event: InputEvent) -> void:
 		# the quarter view, the yaw unless it is the third-person one (whose
 		# yaw the heading sets every frame).
 		var motion := event as InputEventMouseMotion
+		_camera_slide.stop()
 		if _camera_view != CAMERA_VIEW_THIRD_PERSON:
 			camera_arm.rotation_degrees.y -= motion.relative.x * CAMERA_ORBIT_SENSITIVITY
 		if _camera_view != CAMERA_VIEW_QUARTER:
@@ -31801,6 +32255,9 @@ func _dispatch_left_click(screen_pos: Vector2) -> String:
 			return "select_self"
 		print("CLICK: at %s ignored -- the player is dead" % str(screen_pos))
 		return "dead"
+	# Round 1171: the whole click, before anything is picked (READ c:0x7935aa).
+	if _hud_panels != null and _hud_panels.bar_busy():
+		return "held by a bar"
 	if _fort_items != null and _fort_items.active():
 		return _fort_items.click(screen_pos)
 	# Any new click ends a talk approach still walking (round 701; OURS in
@@ -31966,6 +32423,9 @@ func _npc_talk_net() -> NpcTalkNet:
 	_npc_talk.structure_word_read.connect(func(v: int) -> void: FortressUi.gate_state = v)
 	# Round 869: a CITeleportGate's reply (the Dimension hole's gate).
 	_npc_talk.is_gate = func(uid: int) -> bool: return _structure_world().is_gate(uid)
+	_npc_talk.gate_counts = func(uid: int) -> bool:
+		var holder := _structure_world().gate_holder(uid)
+		return holder != null and str(holder.get_meta("npc_code", "")) == TempleUi.SETH_GATE
 	_npc_talk.gate_selected.connect(_on_gate_selected)
 	_npc_talk.opened.connect(_on_npc_opened)
 	# The refusals: the client shows nothing for a refused select (round
@@ -31995,6 +32455,7 @@ func _on_npc_selected(entity: int, ids: PackedByteArray) -> void:
 		print("NPC select: uid %d has no holder here" % entity)
 		return
 	print("NPC select: uid %d '%s' ids %s" % [entity, str(node.get_meta("npc_code", "")), Array(ids)])
+	NetClient.event_guide.fire(EventGuide.NPC, [str(node.get_meta("npc_code", ""))])
 	# Round 1040, OURS: a flag or flagpole of the arena is worked at, and has
 	# nothing to say; its reply opens no talk window.
 	# Round 1041: nor do Capture the Flag's key, flag and poles.
@@ -32052,6 +32513,7 @@ func _connect_game_world() -> void:
 	NetClient.teleport_use_ack.connect(_on_teleport_use_ack)
 	# Round 872 (OURS): the Forgotten World timer reset's answer.
 	NetClient.register_handler(GameWorldNet.OP_TIMERS_RESET, _on_timers_reset)
+	NetClient.register_handler(GameWorldNet.OP_COOL_TIMES, _on_cool_times)
 	NetClient.register_handler(GameWorldNet.OP_SCRIPT_SCENE, _on_script_scene)
 	var roster: StructureSpawnNet.Roster = NetClient.structure_roster
 	for uid in roster.structures:
@@ -32144,6 +32606,7 @@ func _on_gate_selected(entity: int, reply: Dictionary) -> void:
 		dests.append(GameWorldNet.dest_line(n, GameWorldNet.dest_place(d, text, _own_region_id()), text))
 		n += 1
 	var lines: Array = _structure_world().gate_lines(entity, text) if (reply["ids"] as PackedByteArray).has(GameWorldNet.ID_TELEPORT) else []
+	lines.append_array(TempleNet.seth_lines(reply, text))
 	print("GATE select: uid %d '%s' ids %s, %d destination(s)" % [entity, code, Array(reply["ids"]), dests.size()])
 	if _hud_panels != null:
 		_hud_panels.open_gate_talk(_talk_npc_name if _talk_npc_name != "" else "...", _npc_greeting_text(code), lines, dests)
@@ -32201,6 +32664,8 @@ func _on_world_notice(n: Dictionary) -> void:
 func _on_timed_job(d: Dictionary) -> void:
 	if int(d.get("job", -1)) == GameWorldNet.TRAVEL_FORT_RETURN:
 		NetClient.fortress.set_return_wait(int(d["remaining_s"]))
+		return
+	if d.has("job") and _item_cooldowns.restore_job(int(d["job"]), int(d["remaining_s"]) * 1000):
 		return
 	if int(d.get("kind", -1)) != GameWorldNet.TIMED_JOB_WORLD_GROUP:
 		return
@@ -32646,6 +33111,16 @@ func _open_talk(node: Node) -> void:
 		return
 	_talk_server = false
 	_show_talk(node, _client_talk_ids(str(node.get_meta("npc_code")) if node.has_meta("npc_code") else ""))
+	if NetClient.is_connected_to_server():
+		_wire_temple()
+		_temple_ui.ask_sides(_talk_npc_code)
+
+## Round 1173: puts `lines` above the services of the open talk with one of the
+## gates `codes`, if that is still what is open (TempleUi.on_sides).
+func _note_open_gate(codes: Array, lines: PackedStringArray) -> void:
+	if _hud_panels != null and not _talk_server and _talk_npc_code in codes:
+		_hud_panels.refresh_npc_talk(_talk_npc_name, _npc_greeting_text(_talk_npc_code), _npc_services(_talk_npc_code),
+			_npc_tax_text(_talk_npc_code), lines)
 
 ## Opens the talk window for `node` with interaction-id set `ids`: the name,
 ## greeting, tax line and lines (NpcServiceReader.services_from_ids), the
@@ -32666,8 +33141,10 @@ func _show_talk(node: Node, ids: PackedByteArray) -> void:
 	if not node.has_meta("gate_point_id") and not node.has_meta(StructureWorld.META_GATE) and node is Node3D:
 		_markers().attach("npc:%d" % node.get_instance_id(), GroundMarkers.Kind.NPC)
 	if not _talk_shop_def.is_empty():
-		# OURS (round 783): its own greeting; no fortress tax line.
-		_hud_panels.open_npc_talk(npc_name, str(_talk_shop_def.get("greeting", "")), _npc_services(code), "")
+		# OURS (round 783): its own greeting; no fortress tax line. An NPC of
+		# the archives with a store from the server (round 1160) sends none
+		# and keeps its own.
+		_hud_panels.open_npc_talk(npc_name, NpcShopDefNet.greeting(_talk_shop_def, _npc_greeting_text(code)), _npc_services(code), "")
 		return
 	_hud_panels.shop_tax_percent = _talk_tax_rate if _talk_server else 0
 	_hud_panels.open_npc_talk(npc_name, _npc_greeting_text(code), _npc_services(code), _npc_tax_text(code))
@@ -33101,6 +33578,8 @@ func _job_setup() -> void:
 	NetClient.notice_word.connect(func(w: int) -> void: _specialty_flow.on_notice_word(w))
 	if _hud_cos != null:
 		_hud_cos.sell_all_requested.connect(func(uid: int) -> void: _specialty_flow.sell_all(uid))
+		_hud_cos.good_dropped.connect(func(id: int) -> void: _specialty_flow.buy_dialog(id))
+		_hud_cos.bag_slot_used.connect(func(uid: int, slot: int) -> void: _specialty_flow.slot_used(uid, slot))
 
 var _strip_bars: StripBars = null
 var _specialty_flow: SpecialtyFlow = null
@@ -33852,8 +34331,10 @@ var _own_teleport_state := 0
 ## move's echo, so nothing moves. OURS: this client walks its click at once
 ## (MoveOrderSync), so it sends none of them while held instead of walking
 ## and being put back.
+## Round 1171: a bar of the kinds 1, 3 and 4 holds the same way (READ, the
+## board's busy flag in c:0x77c8e0; DelayInfoBar.busy).
 func _scroll_hold() -> bool:
-	return ScrollHold.holds(_own_teleport_state)
+	return ScrollHold.holds(_own_teleport_state) or (_hud_panels != null and _hud_panels.bar_busy())
 
 ## The abnormal states that refuse a move: freeze, sleep, root (0xc1) and stun
 ## (0x4000). READ: the server's 0x7021 handler (GObjPC::FUN_004b0ea0, `test
@@ -34734,6 +35215,8 @@ var _monster_org_by_code: Dictionary = {}
 ## Characterdata column 48 (Scale, percent) for monster rows whose value is
 ## not the default 100 (CharTables, NpcTableReader.parse_monster_scale).
 var _monster_scale_by_code: Dictionary = {}
+## Code -> its first skill, what a character in its shape swings (round 1152).
+var _monster_skill_by_code: Dictionary = {}
 ## Round 809: monster and COS code -> its non-zero TextureType (CharTables).
 var _monster_texture_by_code: Dictionary = {}
 ## Round 813: monster and COS code -> its non-zero characterdata column 80,
@@ -34762,6 +35245,7 @@ func _monster_model_path(code_name: String, species_name: String) -> String:
 			_monster_org_by_code = centry.mob_org
 			_monster_texture_by_code = centry.mob_texture
 			_monster_scale_by_code = centry.mob_scale
+			_monster_skill_by_code = centry.mob_skill
 			_slope_tilt_by_code = centry.slope_tilt
 			_monster_shape_models = centry.shape_models
 			_monster_models_by_name = centry.mob_models_by_name
@@ -35187,8 +35671,11 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 			# Round 794: a unique's LOD factor is 0 (an exact CICMonster of
 			# rarity 3 or 8, GlobalDataManager::FUN_009c4aa0), so its cloth
 			# runs at any distance (ClothDriver).
-			if monster.rarity == 3 or monster.rarity == 8:
+			var is_unique := monster.rarity == 3 or monster.rarity == 8
+			if is_unique:
 				monster_skeleton.set_meta(ClothDriver.ALWAYS_NEAR_META, true)
+			# Round 1172: its meshes' levels, by its Size and scale.
+			MeshLod.apply(monster_skeleton, char_rec.size if char_rec != null else 0.0, class_scale, is_unique)
 			_animate(assembled)
 			LatencyProbe.lap("animate")
 			# Round 809: its .bsr's own particles (BodyFx): the ambient set,
@@ -36335,6 +36822,7 @@ func _fade_out_body(body: Node3D, free_click: bool = true) -> void:
 	var what := "monster %d" % int(body.get_meta("monster_id")) if body.has_meta("monster_id") \
 		else "player %d" % int(body.get_meta("character_id")) if body.has_meta("character_id") \
 		else "COS %d" % int(body.get_meta("cos_uid")) if body.has_meta("cos_uid") \
+		else "NPC %d" % int(body.get_meta("npc_uid")) if body.has_meta("npc_uid") \
 		else "ground item %d" % int(body.get_meta("ground_item_id", -1))
 	var started_ms := Time.get_ticks_msec()
 	print("World3D: %s fades out over %.1fs (ticks %d)" % [what, AppearFade.DISAPPEAR_SECONDS, started_ms])
@@ -37506,6 +37994,9 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		elif _released_attack.is_empty() and (not named or result.hits.skill_id == 0):
 			_rewalk_after_keepup_refusal(result)
 		return
+	if not _mask_cast.is_empty() and result.monster_id == int(_mask_cast["corpse"]) and result.monster_damage == 0:
+		_mask_cast_accepted()
+		return
 	if _answers_release(result):
 		_released_attack = {}
 	# Round 785: this player's cast at a monster is drawn by its decoration,
@@ -37573,10 +38064,12 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	# Legacy servers can interleave an untagged keep-up blow with a
 	# self cast. It still plays, without taking back the chase or facing.
 	var repeat_during_self_cast := not told and not _fx_self_cast.is_empty() and _follow_monster < 0 and not _has_move_target
-	var animate := current or playing or repeat_during_self_cast
+	var shape := _shapes.assembled_of(_own_id())
+	var as_monster := shape != null and (current or playing or repeat_during_self_cast)
+	var animate := shape == null and (current or playing or repeat_during_self_cast)
 	var elapsed := maxf(_player_anim_time - float(early["shot_start"]), 0.0) if playing else 0.0
 	var swing_type := -1
-	if playing:
+	if playing and shape == null:
 		swing_type = int((early["deco"] as SkillDeco).types[SkillDeco.SHOT])
 	elif animate:
 		swing_type = _plain_swing_type()
@@ -37606,6 +38099,9 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		# MEASURED on the sword, its bar falls about 0.5 s after the attack's
 		# message, where this client showed it at 0.2 s.
 		lands_after = maxf((ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 - elapsed, 0.0) if hit_ms >= 0 else 0.0
+	if as_monster:
+		lands_after = _shape_swing(shape, result.monster_id if result.monster_id != 0 else _last_attack_target, early)
+		swing_seconds = lands_after
 	# Round 786: each hit of the swing draws its own number at its own hit
 	# event (FUN_00a49290 per entry, READ); the later hits' offsets from the
 	# first.
@@ -38182,6 +38678,8 @@ func _on_revive_requested(option: int = 1) -> void:
 	if not _player_dead or not NetClient.is_connected_to_server():
 		return
 	NetClient.revive(option)
+	if option == 1 and _guide_watch != null:
+		_guide_watch.returned = true
 	print("World3D: revive requested (option %d)" % option)
 
 ## Round 874: a resurrection offer (0x3080 kind 4/8, from `caster`): the
@@ -38200,11 +38698,90 @@ func _on_quest_world_invited() -> void:
 ## A monster's or an NPC's words (chat type 0x0d, round 1037): the server names
 ## the speaker by its code and the words by their key.
 func _npc_words(u: ChatNet.Update) -> void:
+	_speaker_code = u.sender_name
 	var names := _object_names()
 	if names != null:
 		u.sender_name = names.get_text("SN_" + u.sender_name, u.sender_name)
 	if _hud_panels != null:
 		u.message_text = _hud_panels.quest_text(u.message_text)
+
+# --- Round 1169: what is said, over the speaker's head (SpeechLine) ---------
+
+const SpeechLine := preload("res://scripts/world/speech_line.gd")
+var _speech := SpeechLine.new()
+## The code of the monster or NPC whose words are being shown.
+var _speaker_code := ""
+
+## A line from the server over its speaker. 0x3026 names the speaker here
+## (OpenSRO's; the original's carries an id for types 1, 3 and 0xd).
+func _say_aloud(u: ChatNet.Update) -> void:
+	if not SpeechLine.TYPES.has(u.type):
+		return
+	var colour: Color = HudChat.argb(u.color if u.color != 0 else int(HudChat.TYPE_COLORS.get(u.type, 0xffffffff)))
+	if u.type == HudChat.TYPE_NPC:
+		_speech_over(_monster_speaking(_speaker_code), u.message_text, colour, false)
+	elif u.sender_name != "" and u.sender_name == NetClient.current_character_name:
+		_say_own(u.type, u.message_text, colour)
+	else:
+		# A suited player's line is "*" and the alias, the body's own name.
+		var uid := _uid_of_player(u.sender_name.trim_prefix("*"))
+		var node: Node3D = _other_bodies.get(uid)
+		if node != null:
+			var suited := int(node.get_meta("plate_job", UserSpawnNet.JOB_STATE_NONE))
+			_speech_over(node, u.message_text, colour, not _is_suit(suited))
+
+func _on_own_line(type: int, message: String) -> void:
+	if SpeechLine.TYPES.has(type):
+		_say_own(type, message, HudChat.argb(int(HudChat.TYPE_COLORS.get(type, 0xffffffff))))
+
+func _say_own(_type: int, message: String, colour: Color) -> void:
+	_speech_over(player, message, colour, not _is_suit(_own_job_state()))
+
+func _own_spoken_name() -> String:
+	var js := _own_job_state()
+	var alias := String(NetClient.job_alias)
+	return job_plate_text(alias if _is_suit(js) and alias != "" else NetClient.current_character_name, js)
+
+static func _is_suit(job_state: int) -> bool:
+	return job_state >= 1 and job_state <= 3
+
+## The nearest monster of that code: the line names no single one (OURS).
+func _monster_speaking(code: String) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	if code == "" or player == null:
+		return null
+	for id in _monster_bodies:
+		var node = _monster_bodies[id]
+		if not is_instance_valid(node) or _monster_code_of(int(id)) != code:
+			continue
+		var d := player.global_position.distance_squared_to((node as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+func _speech_over(holder: Node3D, text: String, colour: Color, guild_row: bool) -> void:
+	if holder == null or not is_instance_valid(holder) or text == "" or _holder_stalls(holder):
+		return
+	var plate := holder.get_node_or_null("Name") as Label3D
+	var label := _name_plate("", 1.8 * PLAYER_SCALE_RATIO, true)
+	if plate != null:
+		label.position.y = plate.position.y
+	_retail_plate_look(label, colour)
+	var fk := _plate_fk(label)
+	var n := SpeechLine.lay(label, text, fk)
+	SpeechLine.place(label, plate, n, guild_row and GameOptions.on("name_guild"), fk)
+	_speech.put(holder, label, Time.get_ticks_msec())
+	_fit_monster_name_box(label)
+	print("SPEECH: over %s, %d row(s)" % ["own" if holder == player else String(holder.name), n])
+
+func _holder_stalls(holder: Node) -> bool:
+	if _stall_world == null:
+		return false
+	if holder == player:
+		return _stall_world.stalling(_own_id())
+	return holder.has_meta("character_id") and _stall_world.stalling(int(holder.get_meta("character_id")))
 
 ## The offer's answer: 0x3080 {01, yes 1 / no 0}. A yes is followed by the
 ## revive (OpReviveResult); a no leaves the player dead with no window.
@@ -39224,6 +39801,9 @@ func _player_weapon_type_id4() -> int:
 
 ## The skill of the player's plain swing.
 func _player_base_attack() -> int:
+	var as_monster := _shape_attack(_own_id())
+	if as_monster != 0:
+		return as_monster
 	var european := _hud_panels != null and _hud_panels.own_race_europe()
 	return SkillAudio.base_attack_skill(CombatAudio.attack_type(maxi(_player_weapon_type_id4(), 0), european))
 
@@ -39247,7 +39827,12 @@ func _audio_blow_lands(blow: Dictionary, dealt: int, monster: int) -> void:
 	var ctx := SkillAudio.context_for(skill)
 	var what := "%s on monster %d, %d damage" % [
 		"skill %d" % skill if bool(blow["cast"]) else "plain swing (skill %d)" % skill, monster, dealt]
-	if dealt > 0 or not bool(blow["cast"]):
+	# In a monster's shape the monster's own blow is heard (round 1152, OURS).
+	var as_monster := _shapes.code_for(_own_id()) if not bool(blow["cast"]) else ""
+	if as_monster != "":
+		CombatAudio.play_hit(bool(blow["critical"]), SoundTable.sound_object(as_monster), false,
+			String(ctx["group"]), String(ctx["code"]), "", player, what)
+	elif dealt > 0 or not bool(blow["cast"]):
 		CombatAudio.play_hit(bool(blow["critical"]), CombatAudio.PLAYER, bool(blow["hwan"]),
 			String(ctx["group"]), String(ctx["code"]), _player_weapon_token(), player, what)
 	if not bool(blow["cast"]):
@@ -39730,6 +40315,8 @@ func _run_action(action_id: int) -> String:
 	if _player_dead and kind != "panel" and kind != "unsupported" and kind != "free_pvp" and kind != "macro":
 		_log_system(DEAD_INPUT_LINE)
 		what = "not run: dead"
+	elif _hud_panels != null and _hud_panels.bar_busy():
+		what = "not run: a bar holds the player" # READ c:0x793b3c
 	else:
 		match kind:
 			"sit":
@@ -39759,6 +40346,8 @@ func _run_action(action_id: int) -> String:
 			"unsupported":
 				_log_system(String(plan["line"]))
 				what = "not available: " + String(plan["line"])
+			"pet_charm":
+				what = _pet_charm()
 			"fort_return":
 				what = _fortress_ui.return_home() if _fortress_ui != null else "no fortresses"
 			"free_pvp":
@@ -40183,6 +40772,8 @@ func _stall_own_pets(on: bool) -> void:
 var _qa_stall_log := OS.get_environment("OPENSRO_QA_STALL_LOG") != ""
 
 func _stall_tick() -> void:
+	if _speech.any():
+		_speech.step(Time.get_ticks_msec(), _holder_stalls)
 	if _qa_stall_log and _stall_world != null and _qa_tick % 30 == 0:
 		for uid in _other_bodies:
 			var n: Node3D = _other_bodies[uid]
@@ -40253,9 +40844,31 @@ func _apply_other_walk_mode(character_id: int, walking: bool) -> void:
 	_sync_run_effect(character_id, bool(gait.get("moving", false)), walking)
 	print("WALK: player %d %s" % [character_id, "walks" if walking else "runs"])
 
+## Round 1170: the action window's charming action: the current pet does its
+## trick. Without one, or while it is at it, nothing (READ c:0x7946cf..).
+func _pet_charm() -> String:
+	var uid := _hud_cos.charm_uid() if _hud_cos != null else 0
+	if uid == 0:
+		return "no pet out"
+	if Time.get_ticks_msec() < int(_charming.get(uid, 0)):
+		return "the pet is at it"
+	NetClient.send_cos_charm(uid)
+	return "asked pet %d for its trick" % uid
+
+## Pet uid -> when its trick ends (ms).
+var _charming := {}
+
 ## An emote someone played (0x3091, FUN_008a7950 READ): their body plays
 ## action type 0x32 + the byte (ANI_EMOTION01..) once, from its own .bsr.
 func _on_emote_received(object_id: int, emote: int) -> void:
+	if _cos_bodies.has(object_id):
+		var rec: CosSpawnNet.Record = _cos_recs.get(object_id)
+		var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
+		var action := ActionCommands.pet_emote_animation(emote, row.type4 if row != null else 0)
+		var secs := _cos_play(object_id, action) if action != 0 else 0.0
+		_charming[object_id] = Time.get_ticks_msec() + int(secs * 1000.0)
+		print("EMOTE: pet %d plays action type %d (%.2f s)" % [object_id, action, secs])
+		return
 	_sync_own_id()
 	var own := _own_id()
 	var action_type := ActionCommands.emote_animation(emote)
@@ -40525,7 +41138,178 @@ func _run_key_action(action: String, arg: int) -> String:
 				"pet_ai": cmd = HudCosCommand.CMD_AI
 			_hud_cos.run_command(cmd)
 			return "COS command %d on %d" % [cmd, _hud_cos.current_uid()]
+		"select_enemy_player":
+			return _key_next_enemy()
+		"select_last_target":
+			return _key_last_target()
+		"face_target":
+			var at: Variant = null
+			if _selected_character >= 0:
+				at = _other_bodies.get(_selected_character)
+			elif _last_attack_target >= 0:
+				at = _monster_bodies.get(_last_attack_target)
+			return "camera to the target" if _turn_camera_to(at) else "no target"
+		"hide_allies":
+			_hide_allies = not _hide_allies
+			_apply_sides(true)
+			return "allies %s" % ("hidden" if _hide_allies else "shown")
+		"hide_enemies":
+			_hide_enemies = not _hide_enemies
+			_apply_sides(true)
+			return "enemies %s" % ("hidden" if _hide_enemies else "shown")
+		"assist_target":
+			# READ c:0x780acb: a selected player's id goes out as 0x30C4, and
+			# the original's game server has no handler for it: nothing happens.
+			return "nothing: the original's server does not answer it either"
 	return "no-op: %s is not built" % action
+
+# --- Round 1165: the key map's rows without a default key ----------------------
+
+## The next enemy player outward, and round again (READ c:0x77c9f0). Who is an
+## enemy is the crossed swords' rule without Alt (c:0x78eae0).
+func _key_next_enemy() -> String:
+	if player == null:
+		return "no player"
+	var candidates := {}
+	for id in _other_bodies:
+		var body = _other_bodies[id]
+		if int(id) == _selected_character or body == null or not is_instance_valid(body) \
+				or _other_dead.has(id) or not _player_is_enemy(int(id), false):
+			continue
+		candidates[int(id)] = (body as Node3D).global_position
+	var beyond := -1.0
+	var now = _other_bodies.get(_selected_character)
+	if now != null and is_instance_valid(now):
+		beyond = player.global_position.distance_to((now as Node3D).global_position)
+	var pick := ActionCommands.next_outward(player.global_position, candidates, beyond)
+	if pick < 0:
+		return "no enemy player"
+	_select_character(pick, String((_other_bodies[pick] as Node).get_meta("character_name", "")))
+	return "selected player %d" % pick
+
+## What is selected and what was before it, as (SELECTED_*, id). READ
+## c:0x778667: every new selection keeps the one it replaces, and after a
+## selection was given up that is none.
+const SELECTED_PLAYER := 1
+const SELECTED_MONSTER := 2
+var _selection := Vector2i.ZERO
+var _selection_before := Vector2i.ZERO
+
+func _watch_selection() -> void:
+	var now := Vector2i.ZERO
+	if _selected_character >= 0:
+		now = Vector2i(SELECTED_PLAYER, _selected_character)
+	elif _last_attack_target >= 0:
+		now = Vector2i(SELECTED_MONSTER, _last_attack_target)
+	if now == _selection:
+		return
+	if now != Vector2i.ZERO:
+		_selection_before = _selection
+	_selection = now
+
+## The last target again; one that is gone is forgotten (READ c:0x780b83).
+func _key_last_target() -> String:
+	var id := _selection_before.y
+	match _selection_before.x:
+		SELECTED_PLAYER:
+			if id == _own_id():
+				_select_self()
+				return "selected this player"
+			var body = _other_bodies.get(id)
+			if body != null and is_instance_valid(body):
+				_select_character(id, String((body as Node).get_meta("character_name", "")))
+				return "selected player %d" % id
+		SELECTED_MONSTER:
+			if is_instance_valid(_monster_bodies.get(id)) and not _dying_until.has(id):
+				_last_attack_target = id
+				_show_target(id)
+				_ring_on_monster(id)
+				return "selected monster %d" % id
+	_selection_before = Vector2i.ZERO
+	return "no last target"
+
+const CameraSlide := preload("res://scripts/world/camera_slide.gd")
+const MeshLod := preload("res://scripts/world/mesh_lod.gd")
+var _camera_slide := CameraSlide.new()
+
+## The camera turns to look past the player at `body` (READ c:0x77b7d0).
+func _turn_camera_to(body: Variant) -> bool:
+	if not is_instance_valid(body) or not (body is Node3D) or player == null:
+		return false
+	var to := (body as Node3D).global_position - player.global_position
+	_camera_slide.start(CameraSlide.yaw_between(-camera_3d.global_transform.basis.z, to),
+		deg_to_rad(RetailCamera.arm_pitch_degrees(CameraSlide.PITCH)) - camera_arm.rotation.x)
+	return true
+
+## The parts a drag may turn in this view, no others.
+func _step_camera_slide(delta: float) -> void:
+	if not _camera_slide.active():
+		return
+	var by := _camera_slide.step(delta)
+	if _camera_view != CAMERA_VIEW_THIRD_PERSON:
+		camera_arm.rotation.y += by.x
+	if _camera_view != CAMERA_VIEW_QUARTER:
+		camera_arm.rotation.x += by.y
+
+## Two switches, not held keys (READ c:0x780d31, c:0x780d42): on a fighting
+## fortress's ground the players, pets and called guards of one side are not
+## drawn (c:0x9dad50, c:0x9c56c0, c:0x9c6eb0). Anywhere else nobody has a side.
+const SIDES_EVERY := 12
+var _hide_allies := false
+var _hide_enemies := false
+## Hidden so: a player's id or a guard's _guard_key -> its body's instance id.
+var _side_hidden := {}
+
+static func _guard_key(monster_id: int) -> int:
+	return -1 - monster_id
+
+func _side_hides(side: FortressNet.Relation) -> bool:
+	return (_hide_allies and side == FortressNet.Relation.FRIEND) or (_hide_enemies and side == FortressNet.Relation.FOE)
+
+func _guard_relation(monster_id: int) -> FortressNet.Relation:
+	var g: Array = NetClient.fortress.guards.get(monster_id, [])
+	if g.size() < 2 or not _in_fortress_war():
+		return FortressNet.Relation.NONE
+	return FortressNet.relation(true, String(NetClient.own_guild_line.get("guild_name", "")), String(g[1]),
+		NetClient.guild_data.union.is_allied(String(g[1])))
+
+func _apply_sides(at_once: bool = false) -> void:
+	if not _hide_allies and not _hide_enemies and _side_hidden.is_empty():
+		return
+	if not at_once and Engine.get_physics_frames() % SIDES_EVERY != 0:
+		return
+	var now := {}
+	var bodies := {}
+	for id in _other_bodies:
+		if _side_hides(_fortress_relation(int(id))):
+			bodies[id] = _other_bodies[id]
+	for id in NetClient.fortress.guards:
+		if _monster_bodies.has(id) and _side_hides(_guard_relation(int(id))):
+			bodies[_guard_key(int(id))] = _monster_bodies[id]
+	for id in bodies:
+		if is_instance_valid(bodies[id]):
+			now[id] = (bodies[id] as Object).get_instance_id()
+	var before := _side_hidden
+	_side_hidden = now
+	for id in before:
+		if now.get(id, 0) != before[id]:
+			_side_draw(instance_from_id(before[id]) as Node3D, int(id) >= 0, true)
+	for id in now:
+		if before.get(id, 0) != now[id]:
+			_side_draw(bodies[id] as Node3D, int(id) >= 0, false)
+	if now.is_empty() and _crowd_gpu != null:
+		_crowd_gpu.clear_unseen()
+	for uid in _cos_bodies:
+		_cos_apply_hidden(uid)
+
+func _side_draw(body: Node3D, other: bool, shown: bool) -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	body.visible = shown and not _objects_hidden and not (other and _scene_hid)
+	if other:
+		_other_moved(body)
+	if _crowd_gpu != null:
+		_crowd_gpu.set_unseen(body, not shown)
 
 ## A held key went down or up (V, Z): applied at once, and every frame after
 ## (_apply_key_holds).
@@ -40562,6 +41346,8 @@ func _on_key_held(action: String, _down: bool) -> void:
 ## Z shows the dropped items' names within ITEM_NAME_RADIUS; otherwise a
 ## name shows only while the mouse is on the item (GroundItems.update_labels).
 func _apply_key_holds() -> void:
+	_watch_selection()
+	_apply_sides()
 	var hiding := _key_input != null and _key_input.is_held("hide_objects")
 	var scene_hides := _scene_stage != null and _scene_stage.hides_others
 	var players_hidden := scene_hides or (hiding and KeyMap.hides_under_v("other_player"))
@@ -40702,8 +41488,9 @@ func _show_bodies(bodies: Dictionary, shown: bool, others: bool = false) -> int:
 		var body := bodies[id] as Node3D
 		if body != null and is_instance_valid(body):
 			n += 1
-			if body.visible != shown:
-				body.visible = shown
+			var draw := shown and not _side_hidden.has(int(id) if others else _guard_key(int(id)))
+			if body.visible != draw:
+				body.visible = draw
 				# Round 757's review, F4: other players' batched plates (and
 				# signs) hide and show with their bodies in the same frame.
 				if others:
@@ -40899,6 +41686,8 @@ func _refresh_spirit(uid: int, outfit_changed: bool = false) -> void:
 
 ## OpBuffStart updates speed, the active outfit and the visible effects.
 func _on_buff_started(start: SkillNet.BuffStart) -> void:
+	if _fort_items != null:
+		_fort_items.buff_started(start)
 	_sync_own_id()
 	var mine := _self_cast.claims_start(start.owner_id, start.owner_kind, start.skill_id, start.token, _other_bodies, Time.get_ticks_msec())
 	print("BUFF start handled: owner %d is %s" % [start.owner_id, "this player" if mine else "someone else"])
@@ -40907,6 +41696,9 @@ func _on_buff_started(start: SkillNet.BuffStart) -> void:
 			var forced: Node3D = _other_bodies.get(start.focus_id)
 			if is_instance_valid(forced):
 				_select_character(start.focus_id, String(forced.get_meta("character_name", "")))
+				_scorned_by(forced, start)
+				# Round 1165 (READ c:0x8a5b05).
+				_turn_camera_to(forced)
 		_apply_buff_run_speed(start.run_speed, "OpBuffStart skill %d token %d" % [start.skill_id, start.token])
 		_refresh_stat_panel("own buff started")
 	elif start.owner_kind == SkillNet.OWNER_CHARACTER:
@@ -40916,8 +41708,23 @@ func _on_buff_started(start: SkillNet.BuffStart) -> void:
 		_refresh_spirit(start.owner_id, start.disguise != null)
 	_fx_on_buff_started(start)
 
+## Round 1153: what Scorn's target sees (READ c:0x8a5b48, c:0xa5319a): the
+## line "[%s] used [%s] skill." and, until the buff ends, the key over the
+## caster, decoration 0x80000029. Nobody else sees either.
+const SCORN_KEY := "scorn"
+const SCORN_EFFECT := "SYSTEM_SKILL_EU_ROG_STEALTHA_CHANGE_A"
+func _scorned_by(caster: Node3D, start: SkillNet.BuffStart) -> void:
+	var skill: String = _hud_buff_board.catalog.name_of(start.skill_id) if _hud_buff_board != null else ""
+	var line := _resolve_any_text("UIIT_MSG_SKILL_EXECUTE", "[%s] used [%s] skill.")
+	if line.count("%s") == 2:
+		_log_system(line % [String(caster.get_meta("character_name", "")), skill])
+	if _open_particles_pk2_if_set() != null:
+		SkillEffects.play_named(SCORN_EFFECT, SkillAudio.ACT_L, caster, SCORN_KEY, start.token)
+
 ## Buffs ended (OpBuffEnd, round 617): this player's run speed, as for a start.
 func _on_buff_ended(ended: SkillNet.BuffEnd) -> void:
+	if _fort_items != null:
+		_fort_items.buff_ended(ended)
 	_sync_own_id()
 	var mine := _self_cast.claims_end(ended.owner_id, ended.owner_kind, ended.tokens)
 	print("BUFF end handled: owner %d is %s" % [ended.owner_id, "this player" if mine else "someone else"])
@@ -40926,6 +41733,9 @@ func _on_buff_ended(ended: SkillNet.BuffEnd) -> void:
 		_refresh_stat_panel("own buff ended")
 	elif ended.owner_kind == SkillNet.OWNER_CHARACTER:
 		_note_other_speed(ended.owner_id, ended.run_speed)
+	if mine:
+		for token in ended.tokens:
+			SkillEffects.detach_aura(SCORN_KEY, int(token))
 	_target_buff_book.end(_fx_owner_key(ended.owner_id, ended.owner_kind), ended.tokens)
 	_fx_on_buff_ended(ended)
 	if ended.owner_kind == SkillNet.OWNER_CHARACTER:
@@ -41945,6 +42755,14 @@ func _on_unique_notice(n: UniqueNoticeNet.Notice) -> void:
 func _unique_name_key(ref_id: int) -> String:
 	return String(_name_key_index().get(ref_id, ""))
 
+## The name of monster `ref_id`, "" while the index is still being built.
+func _monster_name_by_ref(ref_id: int) -> String:
+	if _name_key_task >= 0 and not WorkerThreadPool.is_task_completed(_name_key_task):
+		return ""
+	var key := _unique_name_key(ref_id)
+	var names := _object_names()
+	return names.get_text(key) if key != "" and names != null and names.has(key) else ""
+
 ## Starts building {RefObjID -> SN_ key} from the characterdata parts on a
 ## WorkerThreadPool task (the skill-effect table's pattern; Pk2Reader locks
 ## its reads). 118 ms of parsing on the render box, none of it on the main
@@ -42680,6 +43498,10 @@ func _on_skill_index_ready() -> void:
 		return
 	for slot in _quickslot_skills:
 		var id := int(_quickslot_skills[slot]["id"])
+		# A bar that came from the server before the index was ready has no
+		# codes yet (round 1151).
+		if String(_quickslot_skills[slot]["code"]) == "":
+			_quickslot_skills[slot]["code"] = _skill_basic_code(id)
 		if _hud_buff_board.catalog.info(id).has("reach"):
 			_hud_underbar.set_slot_item(int(slot), _ui_builder.load_texture(_hud_panels.skill_icon_path(id)))
 	_refresh_quickslot_seals()
@@ -42730,6 +43552,7 @@ func _on_equipment_result(items: Array, error: String) -> void:
 	var equipped := {}
 	for e in items:
 		equipped[e.slot] = e.item_id
+	_time_job_suit(int(equipped.get(EquipmentNet.SLOT_EXTRA, 0)))
 	# REDRESS THE CHARACTER. This list is the server's word on what is worn, and
 	# until now only a text widget listened to it -- the 3D body kept whatever
 	# it was built with at login, so taking a sword off left it in the hand.
@@ -43532,6 +44355,19 @@ func _party_selected_target() -> int:
 	if not _other_bodies.has(_selected_character):
 		return 0
 	return _selected_character & 0xffffffff
+
+## The player in sight called `who`, or 0 (0x9c3640; our own name is none).
+func _uid_of_player(who: String) -> int:
+	for id in _other_bodies:
+		var node = _other_bodies[id]
+		if is_instance_valid(node) and String((node as Node).get_meta("character_name", "")) == who:
+			return int(id) & 0xffffffff
+	return 0
+
+## The selected player's name, "" without one.
+func _selected_player_name() -> String:
+	var node = _other_bodies.get(_selected_character) if _party_selected_target() != 0 else null
+	return String((node as Node).get_meta("character_name", "")) if is_instance_valid(node) else ""
 
 ## A model's race byte for the race marks: characterdata's Country of the
 ## Figure the model is (the reference's +0x9c, round 689), -1 when unknown.
@@ -44931,6 +45767,17 @@ func _cos_bind_table(boot: CharTables.Boot) -> void:
 		return it.type_ids if it != null else PackedInt32Array()
 	print("World3D: %d COS rows (rides, transports, pets)" % _cos_table.size())
 
+var _pet_bag_flow: PetBagFlow
+
+func _cos_rarity(ref: int) -> int:
+	var row := _cos_table.row(ref) if _cos_table != null else null
+	return row.rarity if row != null else 0
+
+## A file of the Media archive, empty without it.
+func _media_bytes(path: String) -> PackedByteArray:
+	var e = ObjectLoader.find_file(_media_pk2, path) if _media_pk2 != null else null
+	return _media_pk2.read_file(e) if e != null else PackedByteArray()
+
 func _cos_kind_of(ref: int) -> int:
 	return _cos_table.kind_of(ref) if _cos_table != null else 0
 
@@ -45071,6 +45918,8 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 			BodyMirror.apply(skel)
 			pick = Transform3D(Basis.from_scale(BodyMirror.SCALE * scale), Vector3.ZERO) * _monster_templates.pick_bounds_of(model)
 			body.add_child(skel)
+			var cos_rec := _monster_char_record(row.code) if row != null else null
+			MeshLod.apply(skel, cos_rec.size if cos_rec != null else 0.0, scale)
 			_animate(assembled)
 			_body_fx_attach(skel, assembled.parsed, model)
 	# Round 861: no white capsule for a COS (it had no material and drew
@@ -45158,6 +46007,7 @@ func _cos_free_body(uid: int, fade: bool = false) -> void:
 		body.queue_free()
 
 func _on_cos_despawned(uid: int) -> void:
+	_charming.erase(uid)
 	_cos_waiting.erase(uid)
 	_cos_summon_pending.erase(uid)
 	if _selected_cos == uid:
@@ -45507,7 +46357,11 @@ func _init_character_plate(host: Node3D, plate: Label3D) -> void:
 
 ## The floating Spirit idle rises above the skeleton's bind-pose bounds.
 ## Reserve room for its highest frame without bobbing the text every frame.
+## In a monster's shape the name stands over the monster (round 1163).
 func _unmounted_plate_y(host: Node3D, rest: float, size: float) -> float:
+	var shaped := _shapes.height_of(_own_id() if host == player else int(host.get_meta("character_id", -1)))
+	if shaped > 0.0:
+		return shaped
 	var look: CharacterLook = _player_look_last if host == player else _other_looks.get(int(host.get_meta("character_id", -1)))
 	var floating := look != null and look.spirit_skill != ""
 	return rest * size * (1.32 if floating else 1.0)
@@ -46559,10 +47413,7 @@ func _hud_cos_setup() -> void:
 		# +0xb0, is not mapped) -- and whether the specialty store is open.
 		"trade_level": func() -> int: return NetClient.trade_scale,
 		"trade_price": func(ref: int) -> int:
-			if NetClient.trade_prices_now.has(ref):
-				return int(NetClient.trade_prices_now[ref])
-			var row: ItemTableReader.Item = _item_rows.get(ref)
-			return row.sell_price if row != null else 0,
+			return _hud_panels.goods_price(ref) if _hud_panels != null else 0,
 		"special_store_open": func() -> bool: return _specialty_flow != null and _specialty_flow.store_npc != 0,
 	})
 	_hud_cos.attach_pet_mini_info(_hud_player_info)
@@ -46583,8 +47434,20 @@ func _hud_cos_setup() -> void:
 	NetClient.cos_setting_result.connect(func(d: Dictionary) -> void:
 		if bool(d.get("ok", false)):
 			_hud_cos.setting_applied(int(d["uid"]), int(d["kind"]), int(d["value"])))
+	_pet_bag_flow = PetBagFlow.new()
+	_pet_bag_flow.items = func(uid: int) -> Dictionary:
+		return (NetClient.cos_own[uid] as CosNet.Data).items if NetClient.cos_own.has(uid) else {}
+	_pet_bag_flow.used = func() -> Dictionary:
+		var taken := {}
+		for s in _inventory_slots:
+			taken[s.slot_index] = true
+		return taken
+	_pet_bag_flow.send = func(uid: int, src: int, dst: int) -> void:
+		NetClient.send_cos_bag_move(CosNet.BAG_COS_TO_BAG, uid, src, dst + CosNet.BAG_WIRE_OFFSET)
+	_hud_cos.empty_requested.connect(_pet_bag_flow.start)
 	NetClient.cos_bag_op.connect(func(d: Dictionary) -> void:
 		_hud_cos.bag_applied(d)
+		_pet_bag_flow.answered(d)
 		if not bool(d.get("ok", false)):
 			var refused := ErrorText.cos_bag_line(int(d.get("code", 0)), _ui_text_table)
 			if refused != "":
@@ -46601,6 +47464,7 @@ func _hud_cos_setup() -> void:
 		_hud_cos.add_cos(NetClient.cos_own[uid])
 	ItemTooltipLines.cos_row_of = func(ref: int): return _cos_table.row(ref) if _cos_table != null else null
 	ItemTooltipLines.cos_row_by_code = func(code: String): return _cos_table.by_code.get(code) if _cos_table != null else null
+	ItemTooltipLines.monster_name_of = _monster_name_by_ref
 
 func _on_cos_update_hud(u: CosNet.Update) -> void:
 	if u.type == CosNet.UPDATE_EXP:

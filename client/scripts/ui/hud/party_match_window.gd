@@ -50,12 +50,17 @@ class_name PartyMatchWindow
 ## - Create sets control 0x2b's text to "~" (0x73af56 / 0x73af69, 0xd884b0)
 ##   and the combo's text alignment to 2, right (0x73b062..0x73b073).
 ##
-## OURS: the column headers do not sort (0x73e050); the row tooltip
-## (0x740750) is not built; the Title header's text and the blank DUMY cell
+## - the column headers but Title sort the rows held and let the selection go
+##   (0x73e050, match_sort.gd, round 1166);
+## - a row's tooltip says how the party shares, experience then items
+##   (0x740750: UIIT_STT_PARTY_EXP_SHARE / _SELF, _ITEM_SHARE / _SELF).
+##
+## OURS: the Title header's text and the blank DUMY cell
 ## are set here because UiBuilder's 3-slice path drops a CIFBarWnd's text and
 ## draws a literal "L" for GDR_PARTYMATCH_SLOTLIST_DUMY (the original shows it
 ## empty: INFERRED a missing key that resolves to nothing).
 
+const MatchSort = preload("res://scripts/ui/hud/match_sort.gd")
 const ROWS := 12
 const SLOT_LAYOUT := "resinfo\\ifpartymatchslot.txt"
 const OWN_ROW_COLOR := Color8(135, 233, 255)
@@ -114,6 +119,7 @@ var _filtered = null
 var _scroll := 0
 ## The selected slot (+0x7ec), -1 when none.
 var selected_slot := -1
+var _sort := MatchSort.new()
 ## The selected slot's entry number (slot+0x36c), 0 when none.
 var selected_number := 0
 var _scroll_bar: Control
@@ -401,6 +407,11 @@ func _wire_buttons() -> void:
 		var b := node(n) as BaseButton
 		if b != null:
 			b.pressed.connect(map[n])
+	var keys := sort_keys()
+	for n in keys:
+		var b := node(n) as BaseButton
+		if b != null:
+			b.pressed.connect(press_header.bind(n))
 	var spin := node("GDR_PARTYMATCH_SPIN_PAGE")
 	if spin != null and spin.has_user_signal("spin_changed"):
 		spin.connect("spin_changed", on_spin)
@@ -473,6 +484,9 @@ func _fill_slot(slot: Control, row: PartyMatchNet.Row, own: bool, selected: bool
 			plain.visible = not selected
 	if s == null:
 		return
+	HelpTips.set_tip(slot, "" if row == null else "\n".join([
+		_text("UIIT_STT_PARTY_EXP_SHARE", "Exp Auto Share") if row.flags & PartyNet.FLAG_EXP_SHARE else _text("UIIT_STT_PARTY_EXP_SELF", "Exp Free-For-All"),
+		_text("UIIT_STT_PARTY_ITEM_SHARE", "Item Auto Share") if row.flags & PartyNet.FLAG_ITEM_SHARE else _text("UIIT_STT_PARTY_ITEM_SELF", "Item Free-For-All")]))
 	var cols := {
 		"GDR_PARTYMATCH_SLOT_ID": "%d" % row.number if row != null else "",
 		"GDR_PARTYMATCH_SLOT_RACE": _text(PartyMatchNet.RACE_KEYS[row.race], PartyMatchNet.RACE_FALLBACKS[row.race]) if row != null and row.race in [0, 1] else "",
@@ -578,6 +592,23 @@ func _on_list_input(e: InputEvent) -> void:
 	var mb := e as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		scroll_by(-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+
+## Each header button and what it sorts by (0x73e050's comparers).
+func sort_keys() -> Dictionary:
+	return {
+		"GDR_PARTYMATCH_SLOTLIST_ID_BTN": func(r: PartyMatchNet.Row) -> int: return r.number,
+		"GDR_PARTYMATCH_SLOTLIST_TYPE_BTN": func(r: PartyMatchNet.Row) -> int: return r.flags,
+		"GDR_PARTYMATCH_SLOTLIST_RACE_BTN": func(r: PartyMatchNet.Row) -> int: return r.race,
+		"GDR_PARTYMATCH_SLOTLIST_NAME_BTN": func(r: PartyMatchNet.Row) -> String: return r.leader_name.to_lower(),
+		"GDR_PARTYMATCH_SLOTLIST_OBJECT_BTN": func(r: PartyMatchNet.Row) -> int: return r.purpose,
+		"GDR_PARTYMATCH_SLOTLIST_NUM_BTN": func(r: PartyMatchNet.Row) -> String: return "%d/%d" % [r.members, r.cap()],
+		"GDR_PARTYMATCH_SLOTLIST_LEVEL_BTN": func(r: PartyMatchNet.Row) -> String: return "%d~%d" % [r.min_level, r.max_level],
+	}
+
+func press_header(header: String) -> void:
+	_sort.press(header, records(), sort_keys()[header])
+	selected_slot = -1
+	refresh()
 
 ## A click (0x73aab0): the old slot's bar off, then the clicked slot
 ## selected if it holds data; an empty slot leaves nothing selected.

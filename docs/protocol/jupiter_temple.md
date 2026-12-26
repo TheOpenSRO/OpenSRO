@@ -82,5 +82,10 @@ input there (OURS, dungeon.md); the block's colour left the Hideout's floors bla
   32 against 15. "You have defeated Zielkiaxe and his followers" and the same line for Babilion therefore never
   show. The counting rule is READ (s:0x690a70, s:0x55e9b0) and kept.
 
-OPEN: the supply soldier's shop has no goods in the data. The temple's quests exist as texts only. Baal's eight
+The supply soldier (NPC_JUPITER_SOLDIER_03) sells three tabs of goods for gold: potions, arrows and one alchemy
+scroll. The shop tables of some client archives list the store without its goods, so the server sends them
+(`-npc-shops-csv`, test_items_npc.md, "Stores for NPCs of the archives"; OURS). Goods the server's item table does
+not have are left out, and a tab with none of its goods is not shown.
+
+OPEN: the temple's quests exist as texts only. Baal's eight
 lines of speech are named by no trigger. Entry tickets are switched off in the data.

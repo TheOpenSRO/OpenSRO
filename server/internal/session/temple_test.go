@@ -60,6 +60,7 @@ func newTempleRig(t *testing.T) *gwRig {
 		}
 		cfg("T_HALL", "ENTER_LIMIT_CONDITION_LEVEL_MINIMUM_NUM", "105")
 		cfg("T_HALL", "USER_COUNTING_ON_TEMPLE_ASSOCIATION", "ON")
+		cfg("T_HALL", "GAMEWORLD_ENTRY_UNTOUCHABLE_TIME", "15")
 		for i, code := range []string{gameworld.TempleSelkis, gameworld.TempleNeith, gameworld.TempleAnubis,
 			gameworld.TempleIsis, gameworld.TempleHaroeris, gameworld.TempleSeth} {
 			id, rid, before := fmt.Sprint(51+i), fmt.Sprint(-32758+i), "-32752"
@@ -103,6 +104,7 @@ func newTempleRig(t *testing.T) *gwRig {
 }
 
 func TestJobTempleTrip(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	rig := newTempleRig(t)
 	aria := rig.players["Aria"]
 	ctx := context.Background()
@@ -140,6 +142,24 @@ func TestJobTempleTrip(t *testing.T) {
 	}
 	if _, in := hall.Hub.EntityByCharacterID(aria.charID); !in {
 		t.Fatal("not in the hall")
+	}
+	// Round 1174: the temple's uniques are announced; a world's own key keeps
+	// them out. The console's spawn is announced either way.
+	boss := combat.Monster{RefObjID: 3000, Rarity: RarityUnique}
+	if AnnounceUniqueSpawn(hall.Hub, boss, true) == 0 || !UniqueNoticeFor(hall.Hub, RarityUnique) {
+		t.Error("the temple's unique was not announced")
+	}
+	hall.Ref.Config.UniqueNoticeOff = true
+	if AnnounceUniqueSpawn(hall.Hub, boss, true) != 0 || UniqueNoticeFor(hall.Hub, RarityUnique) {
+		t.Error("a unique was announced from a world that keeps them out")
+	}
+	if AnnounceUniqueSpawn(hall.Hub, boss, false) == 0 {
+		t.Error("the console's was not")
+	}
+	hall.Ref.Config.UniqueNoticeOff = false
+	// The hall protects for its own 15 seconds.
+	if got := protectionOf(hall.Hub, aria.charID); got != 15*time.Second {
+		t.Errorf("protected for %v in the hall", got)
 	}
 	if mh, th := templeCounts(ctx); mh != 1 || th != 0 {
 		t.Errorf("counts %d %d", mh, th)
@@ -195,6 +215,9 @@ func TestJobTempleTrip(t *testing.T) {
 	if z := through(hall, g, "01"); z.Zone != "dungeon/32778" || z.X != 300 || z.Z != -400 {
 		t.Fatalf("Selkis' room %+v", z)
 	}
+	if got := protectionOf(selk.Hub, aria.charID); got != protectionTime {
+		t.Errorf("protected for %v in a room", got)
+	}
 	if len(selk.Members()) != 1 || len(hall.Members()) != 0 {
 		t.Fatal("members after the gate")
 	}
@@ -213,6 +236,24 @@ func TestJobTempleTrip(t *testing.T) {
 	for _, x := range gatesIn(haro) {
 		if x.World != hall && (x.World.Ref.Code != gameworld.TempleSeth || x.record().RefObjID != 903) {
 			t.Errorf("Seth's gate %+v", x.record())
+		}
+	}
+	// Round 1173: the desert gates' counts, and the count on Seth's gate only.
+	rig.send("Aria", OpTempleSides, nil)
+	if got := rig.until("Aria", OpTempleSidesResult).Data; fmt.Sprintf("% x", got) != "01 00 00 00" {
+		t.Errorf("the sides % x", got)
+	}
+	for _, x := range gatesIn(haro) {
+		plain := EncodeGateSelect(x.UID, *x.dest)
+		got := withRoomCount(x, plain)
+		if x.World == hall {
+			if string(got) != string(plain) {
+				t.Errorf("the way out % x", got)
+			}
+			continue
+		}
+		if len(got) != len(plain)+2 || got[5] != 0 || int(got[6]) != min(x.World.Ref.MaxUsers, 0xff) || got[6] == 0 || string(got[7:]) != string(plain[5:]) {
+			t.Errorf("Seth's gate % x", got)
 		}
 	}
 	// The rooms' end takes the hall's gates and leaves the hall.

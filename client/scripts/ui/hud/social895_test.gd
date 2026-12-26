@@ -95,10 +95,27 @@ func _test_console() -> void:
 		"chat_block": func(add: bool, who: String) -> void: calls.append(["cb", add, who]),
 		"name_ok": func(who: String) -> bool: return CommunityBlock.name_ok(who),
 		"forward_gm": func(body: String) -> void: calls.append(["gm", body]),
+		"guild_ask": func(who: String) -> void: calls.append(["guild", who]),
 	})
 	c.submit("/mute Eve")
 	c.submit("/unmute Eve")
 	_check(calls == [["wb", 1, "Eve"], ["wb", 2, "Eve"]], "/mute and /unmute: 0x730D {1|2, name}")
+	calls.clear()
+	c.submit("/join Eve")
+	_check(calls == [["guild", "Eve"]], "/join asks a player into the guild")
+	# Round 1170: the original's other chat commands.
+	var told := []
+	var logged := []
+	var more := Console.new({"player_command": func(what: String, who: String) -> void: told.append([what, who]),
+		"log": func(t: String) -> void: logged.append(t)})
+	for typed in ["/party Eve", "/InviteToParty Eve", "/BanishFromParty Eve", "/trade Eve", "/LeaveTheParty", "/stall", "/r", "/Follow", "/charm", "/defensive", "/Return", "/Reverse Return", "/Resurrection"]:
+		more.submit(typed)
+	_check(told == [["party", "Eve"], ["party", "Eve"], ["kick", "Eve"], ["trade", "Eve"], ["leave", ""], ["stall", ""], ["reply", ""],
+		["pet_follow", ""], ["pet_charm", ""], ["pet_defensive", ""],
+		["fill_return", ""], ["fill_reverse", ""], ["fill_resurrection", ""]], "the party, trade, stall, reply and pet commands (got %s)" % [told])
+	_check(logged.is_empty(), "none of them is unknown")
+	more.submit("/party")
+	_check(logged.size() == 1 and String(logged[0]).begins_with("Usage: /party <name>"), "a missing name is asked for")
 	calls.clear()
 	c.submit("/mute a$b")
 	_check(calls.size() == 1 and calls[0][0] == "log", "/mute with a bad name sends nothing")

@@ -18,6 +18,7 @@ const COL_NAME_KEY := 5
 const COL_NEXT := 6
 const COL_TYPE1 := 9
 const COL_TYPE4 := 12
+const COL_RARITY := 15
 const COL_WALK := 46
 const COL_RUN := 47
 const COL_SCALE := 48
@@ -34,6 +35,8 @@ class Row:
 	var name_key := ""
 	var next_code := ""
 	var type4: int
+	## 1 or 2 for a transport: its class in the trade scale (round 1159).
+	var rarity: int
 	var walk: float
 	var run: float
 	## Column 48, percent: the model's own scale, as the retail client's
@@ -81,6 +84,7 @@ func parse(data: PackedByteArray) -> void:
 		r.name_key = _text(cols[COL_NAME_KEY])
 		r.next_code = _text(cols[COL_NEXT])
 		r.type4 = cols[COL_TYPE4].to_int()
+		r.rarity = cols[COL_RARITY].to_int()
 		r.walk = cols[COL_WALK].to_float()
 		r.run = cols[COL_RUN].to_float()
 		r.scale = cols[COL_SCALE].to_int()

@@ -101,6 +101,7 @@ func TestTempleReputationOpensTheRooms(t *testing.T) {
 // The window: refused in the original's order, answered at the own side's
 // associate and from the icon.
 func TestTempleReputationWindow(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	rig := newTempleRig(t)
 	reputationForTest(t)
 	ctx := context.Background()

@@ -333,7 +333,9 @@ pending 0x1847, the suit's job not the character's 0x189e, no alias 0x189f,
 not in a town 0x18a2, a party 0x18a0, the job level below the suit's
 ReqLevel2 0x18a3. Taking it off: pending 0x1847, a full bag 0x1807, riding,
 the battle state (20 s) 0x1848, a transport out 0x185a, within 10 s of
-wearing 0x1847, a party, not in a town. On completion 0x3038 / 0x3039 go out,
+wearing 0x1847, a party, not in a town. A suit that has come off shows ten minutes on
+every job suit's icon (READ `c:0x87ce5b`, `c:0x67cbf0`, kind 0x10; `world/item_cooldowns.gd`).
+It is the client's own: no refusal above asks for it. On completion 0x3038 / 0x3039 go out,
 the job state is set and each owned COS tells it (`0x30CA {uid, 1, job}`). READ (round 815): the
 client's 0x30CA handler (`FUN_008a7690`) only stores the job byte (COS slot 44, `+0x50d`); a COS's owner
 line (`ICCos::FUN_009c5ea0`, `"*" + alias` in a suit) is built only at its spawn (`CICCos::vslot_025`),
@@ -590,13 +592,61 @@ Service <> 0`: `0xB4D4 {u16 n, n x {u32 ref item, u16 percent}}`, percent =
 `trunc(Price x q2) x 100 / Price` -- the NPC's sale price as a percent of the
 good's Price. OURS: the live stock stands in for the DB row's.
 
+### The trade calculator (CIFSpecialtyDeal, round 1159)
+
+READ in sro_client.exe. `GDR_SPECIALTY_DEAL` (registry id 0x43, 241 x 298 on
+`msgbox2_window_`, `ifspecialtydeal.txt`, caption UIIT_PAG_TRADE_CALCULATOR),
+put in the middle of the screen (c:0x79ac50). A store good put down on the
+transport's bag opens it to buy (c:0x7a7780 -> 0x7a6ee0 -> 0x74ee30); goods
+put down on the store, or a right click on them, open it to sell (c:0x7a6e00
+-> 0x74f430). A good put down on the player's own bag is refused with
+UIIT_MSG_COS_CANNOT_BUY_SPECIALTY_TO_INVENTORY (c:0x6b5b80).
+
+| | Buy | Sell |
+|---|---|---|
+| Quantity starts at | the good's stack (5 if it does not stack) | the slot's count |
+| Most | gold / unit price | the slot's count, at most a stack |
+| Purchase | the price with the fortress's tax x quantity | the good's Price x quantity; 0 at the thief den |
+| Selling | grey | the quoted price x quantity; at the den Price x 0.75 |
+| Profit | grey | Selling - Purchase |
+| Trade scale | follows the quantity; can be chosen | grey |
+
+The server takes the fortress's tax off a sale too (s:0x4c8d10); the window
+does not count it (c:0x74f430 has no tax call), so the gold is less than
+"Selling" where a fortress taxes the town.
+
+**The trade scale (c:0x74e230, 0x74fce0)** is the server's own rule above,
+its limits from the client's `maxtradescaledata.txt` (one number a line), S
+from the transport's rarity (characterdata column 15: 1 or 2). Choosing stars
+writes the most goods below that limit, `(money - 1) / price` with
+`money = (T[stars] + 1) / 348 x price x (U x 10 >> 3) x 40 / S`; five stars
+are all the slots full.
+
+**OK (c:0x74fbf0, 0x74f960)** sends type 0x13 or 0x14 for at most a stack,
+the next one after each 0xB034. For more than a stack a box with Cancel alone
+says so (UIIT_MSG_SPECIALTY_ALLBUY_PROGRESS_WINDOW). A refusal, Cancel or five
+seconds without an answer end it (c:0x74e1d0). The close button does nothing
+while a deal runs (c:0x74e110).
+
+**Sell All (c:0x7a79f0)** does nothing while the calculator is open; it asks
+UIIT_MSG_SPECIALTY_ALLSELL_WINDOW, then sells the first slot and the next
+after each answer (c:0x7a7600, 0x7a70e0), with the box
+UIIT_MSG_SPECIALTY_ALLSELL_PROGRESS_WINDOW and the same five seconds
+(c:0x7a6dd0).
+
+OURS: a good's Price comes from `refpricepolicyofitem.txt`'s gold row before
+itemdata's; Escape presses the close button; the pet bag's "Move all to
+inventory" moves one item after the other (`PetBagFlow`). The layout has that
+button behind TAKE_FROM_PET_INVENTORY_AT_ONCE, but this client answers no
+press of it (its handlers, c:0xd71470); it is hidden on a transport.
+
 ### Still OPEN
 
 The bargain goods' schedule; the timed job 7; the 0x42404 mode; the
-`FUN_0061aa40` rule list; a party's share of the sale; the CIFSpecialtyDeal
-calculator's OK path and the Sell All button's packets (OpenSRO: the store's
-count box, one sale a slot); the order of the quotation rows; when the stock
-is written back; what a released transport's goods become.
+`FUN_0061aa40` rule list; a party's share of the sale; the option
+(`0x4f9ca0()+0x12a`) with which the calculator lists three stars instead of
+five; the order of the quotation rows; when the stock is written back; what a
+released transport's goods become.
 
 ## Job PvP (round 802)
 

@@ -47,6 +47,9 @@ pub struct Skin {
 pub struct Mesh {
     pub mesh_name: String,
     pub material_name: String,
+    /// Round 1172: the u32 before the vertex count, how many of the last vertices the levels of
+    /// detail take away (`lod_sets`).
+    pub lod_vertices: i64,
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
@@ -176,6 +179,7 @@ pub fn parse(data: &[u8]) -> Result<Mesh, String> {
     if off + 8 > d.len() {
         return Err("bms: truncated before vertex count".into());
     }
+    let lod_vertices = d.u32(off)?;
     off += 4;
     let vertex_count = d.u32(off)?;
     off += 4;
@@ -188,7 +192,7 @@ pub fn parse(data: &[u8]) -> Result<Mesh, String> {
         return Err(format!("bms: vertex array (count={vertex_count}) runs past end of file"));
     }
 
-    let mut m = Mesh { mesh_name, material_name, ..Default::default() };
+    let mut m = Mesh { mesh_name, material_name, lod_vertices, ..Default::default() };
     m.positions = vec_with(vertex_count)?;
     m.normals = vec_with(vertex_count)?;
     m.uvs = vec_with(vertex_count)?;
@@ -437,6 +441,58 @@ pub fn wound_indices(indices: &[i32]) -> Vec<i32> {
     out
 }
 
+/// `BmsReader.lod_sets_of` (round 1172): the four coarser index sets, wound; empty for a mesh
+/// without levels. The rule is described there.
+pub fn lod_sets(indices: &[i32], extra: &[u8], stride: usize, count: i64) -> Vec<Vec<i32>> {
+    if stride < 12 {
+        return Vec::new();
+    }
+    let n = extra.len() / stride;
+    let tris = indices.len() / 3;
+    if count <= 0 || count > n as i64 {
+        return Vec::new();
+    }
+    let count = count as usize;
+    let word = |o: usize| i32::from_le_bytes([extra[o], extra[o + 1], extra[o + 2], extra[o + 3]]);
+    let at = stride - 8;
+    let mut out: Vec<Vec<i32>> = Vec::with_capacity(4);
+    let mut last = wound_indices(&indices[..tris * 3]);
+    for k in 1..5 {
+        let keep = n - count * k / 4;
+        let mut left = tris as i64;
+        let mut to: Vec<i32> = Vec::with_capacity(n - keep);
+        for i in keep..n {
+            left -= word(i * stride + at + 4) as i64;
+            let c = word(i * stride + at);
+            let c = if c < 0 || c as usize >= i {
+                -1
+            } else if c as usize >= keep {
+                to[c as usize - keep]
+            } else {
+                c
+            };
+            to.push(c);
+        }
+        if left > 0 && left <= tris as i64 {
+            let set: Option<Vec<i32>> = indices[..left as usize * 3]
+                .iter()
+                .map(|&v| {
+                    if v < 0 || v as usize >= n {
+                        return None;
+                    }
+                    let v = if v as usize >= keep { to[v as usize - keep] } else { v };
+                    (v >= 0).then_some(v)
+                })
+                .collect();
+            if let Some(set) = set {
+                last = wound_indices(&set);
+            }
+        }
+        out.push(last.clone());
+    }
+    out
+}
+
 /// `_pp_to_arrays`'s ARRAY_BONES / ARRAY_WEIGHTS, four influences a vertex: OBJECT_SPACE maps to
 /// `palette_size` (one past the palette), -1 to 0, and the spare pair is weighted zero.
 pub fn skin_arrays(skin: &Skin, palette_size: i32) -> (Vec<i32>, Vec<f32>) {
@@ -458,6 +514,32 @@ pub fn skin_arrays(skin: &Skin, palette_size: i32) -> (Vec<i32>, Vec<f32>) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// Round 1172: mesh_lod_test.gd's strip, eight vertices and six triangles.
+    #[test]
+    fn lod_sets_of_a_strip() {
+        let falls = [(-1, 0), (-1, 0), (-1, 0), (-1, 0), (2, 1), (3, 1), (4, 2), (5, 2)];
+        let indices = [0, 1, 2, 1, 7, 2, 2, 6, 5, 3, 5, 4, 4, 5, 6, 5, 7, 6];
+        for stride in [12usize, 20] {
+            let mut extra = Vec::new();
+            for (to, faces) in falls {
+                extra.resize(extra.len() + stride - 8, 0u8);
+                extra.extend_from_slice(&i32::to_le_bytes(to));
+                extra.extend_from_slice(&i32::to_le_bytes(faces));
+            }
+            let got = lod_sets(&indices, &extra, stride, 4);
+            assert_eq!(got, vec![vec![0, 2, 1, 1, 2, 5, 2, 5, 6, 3, 4, 5], vec![0, 2, 1, 1, 2, 5], vec![0, 2, 1], vec![0, 2, 1]]);
+            assert!(lod_sets(&indices, &extra, stride, 0).is_empty());
+            assert!(lod_sets(&indices, &extra, stride, 9).is_empty());
+            // The last vertex leads nowhere: the levels its corner is in are the one before.
+            let at = 7 * stride + stride - 8;
+            extra[at..at + 4].copy_from_slice(&(-1i32).to_le_bytes());
+            let broken = lod_sets(&indices, &extra, stride, 4);
+            assert_eq!(broken[0], wound_indices(&indices));
+            assert_eq!(broken[2], got[2]);
+        }
+        assert!(lod_sets(&indices, &[0; 32], 4, 2).is_empty());
+    }
 
     fn put_u32(b: &mut Vec<u8>, at: usize, v: u32) {
         b[at..at + 4].copy_from_slice(&v.to_le_bytes());

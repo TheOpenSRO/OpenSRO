@@ -311,7 +311,7 @@ func useResurrectionScroll(ctx context.Context, sess *gateway.Session, fail func
 		slog.Error("resurrection scroll: revived, but the scroll was not spent", "character_id", characterID, "item", it.ID, "err", err)
 	}
 	if it.CooltimeMs > 0 {
-		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+		armItemCoolTime(ctx, characterID, it, now)
 	}
 	endBerserk(hub, deps.Berserk, characterID)
 	if arrivalGuardOn.Load() && !arrivalHeld(characterID) {

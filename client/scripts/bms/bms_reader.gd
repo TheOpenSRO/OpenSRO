@@ -6,6 +6,7 @@ class_name BmsReader
 ## server/internal/bms's Go implementation; keep the two in sync if the
 ## format understanding changes.
 
+const MeshLod := preload("res://scripts/world/mesh_lod.gd")
 const MAGIC := "JMXVBMS 0110"
 const MAGIC_LEN := 12
 const PREAMBLE_END := 0x48
@@ -153,6 +154,9 @@ class ParsedMesh:
 		return not bone_names.is_empty()
 	## Vertices with an influence on OBJECT_SPACE (see _parse_skin).
 	var object_space_vertices: int = 0
+	## Round 1172: how many of the last vertices the levels of detail take away
+	## (the u32 before the vertex count; lod_sets).
+	var lod_vertices := 0
 	## The vertices. A mesh the native reader parsed (round 669) holds them
 	## as its packed arrays and builds these Vertex objects only on first
 	## access: the world's objects and the monsters never touch them --
@@ -324,7 +328,8 @@ static func _pp_parse(data: PackedByteArray) -> ParsedMesh:
 	if off + 8 > data.size():
 		push_error("bms: truncated before vertex count")
 		return null
-	off += 4 # unconfirmed u32, observed values 12/92/5/0 -- not a reliable signal, see VERTEX_REC_SIZE_CANDIDATES
+	var lod_vertices := _le_u32(data, off) # round 1172, lod_sets
+	off += 4
 	var vertex_count := _le_u32(data, off)
 	off += 4
 
@@ -341,6 +346,7 @@ static func _pp_parse(data: PackedByteArray) -> ParsedMesh:
 	var mesh := ParsedMesh.new()
 	mesh.mesh_name = name
 	mesh.material_name = material_name
+	mesh.lod_vertices = lod_vertices
 
 	for i in range(vertex_count):
 		var rec_off := off + i * vertex_rec_size
@@ -531,6 +537,7 @@ static func _from_native(d: Dictionary) -> ParsedMesh:
 	mesh.vertex_link_lengths = d["vertex_link_lengths"]
 	mesh.vertex_link_order = d["vertex_link_order"]
 	mesh.cloth_params = d.get("cloth_params", PackedFloat32Array())
+	mesh.lod_vertices = int(d.get("lod_vertices", 0))
 	mesh._native = d
 	return mesh
 
@@ -904,7 +911,8 @@ static func _pp_parse_collision(data: PackedByteArray) -> CollisionMesh:
 ## own warning, MEASURED in the crowd runs: a swarm's hundreds of weapons).
 static func to_array_mesh(mesh: ParsedMesh, keep: bool = false) -> ArrayMesh:
 	var arrays := to_arrays(mesh)
-	var am := mesh_from_arrays(arrays)
+	# Round 1172: `keep` is a character's piece; only those have levels here.
+	var am := mesh_from_arrays(arrays, lods(mesh) if keep else {})
 	if keep:
 		am.set_meta(KEPT_ARRAYS_META, arrays)
 	tag_cloth(am, mesh)
@@ -1031,10 +1039,109 @@ static func _to_arrays_native(mesh: ParsedMesh, native: Object) -> Array:
 
 ## The ArrayMesh to_array_mesh has always built, from to_arrays' surface.
 ## Owns a RenderingServer RID: main thread only.
-static func mesh_from_arrays(arrays: Array) -> ArrayMesh:
+## `levels` are the surface's levels of detail (lods).
+static func mesh_from_arrays(arrays: Array, levels: Dictionary = {}) -> ArrayMesh:
 	var array_mesh := ArrayMesh.new()
-	array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], levels)
 	return array_mesh
+
+## Round 1172: the four coarser index sets of a mesh, wound as to_arrays winds
+## its own (READ, CPrimMesh::FUN_00c1a4a0, and FUN_00c1a7c0 for the 52-byte
+## vertex). A vertex record's last eight bytes are the vertex it falls together
+## with and how many triangles go with it. Level k of 1..4 takes away the last
+## trunc(count x k / 4) vertices, `count` the u32 before the vertex count
+## (lod_vertices), with the triangles they end -- the last ones of the list --
+## and moves each corner left on one of them to its vertex, until it stands on
+## one that stays. A level with no triangle left is the one before it
+## (ResObject::FUN_00be3540). A cloth mesh has none (0xc1c360).
+## Empty when the mesh has no levels. OURS: a level whose corners do not lead
+## to a vertex that stays (a file of no original tool) is the one before it.
+static func lod_sets(mesh: ParsedMesh) -> Array:
+	if mesh.lod_vertices <= 0 or mesh.is_cloth():
+		return []
+	var extra := PackedByteArray()
+	var stride := 0
+	if not mesh._native.is_empty():
+		extra = mesh._native["extra"]
+		stride = int(mesh._native["extra_size"])
+	else:
+		for v: Vertex in mesh.vertices:
+			extra.append_array(v.extra)
+			stride = v.extra.size()
+	var native := NativeAssets.models()
+	if native != null and native.has_method("bms_lod_sets"):
+		return native.call("bms_lod_sets", mesh.indices, extra, stride, mesh.lod_vertices)
+	return lod_sets_of(mesh.indices, extra, stride, mesh.lod_vertices)
+
+## lod_sets' GDScript body (native: core/bms.rs lod_sets).
+static func lod_sets_of(indices: PackedInt32Array, extra: PackedByteArray, stride: int, count: int) -> Array:
+	if stride < 12:
+		return []
+	var n := extra.size() / stride
+	var tris := indices.size() / 3
+	if count <= 0 or count > n:
+		return []
+	var at := stride - 8
+	var out := []
+	var last := _wound(indices, tris)
+	for k in range(1, 5):
+		var keep := n - count * k / 4
+		var left := tris
+		var to := PackedInt32Array()
+		to.resize(n - keep)
+		for i in range(keep, n):
+			left -= extra.decode_s32(i * stride + at + 4)
+			var c := extra.decode_s32(i * stride + at)
+			if c < 0 or c >= i:
+				c = -1
+			elif c >= keep:
+				c = to[c - keep]
+			to[i - keep] = c
+		if left > 0 and left <= tris:
+			var set_k := PackedInt32Array()
+			set_k.resize(left * 3)
+			var whole := true
+			for j in range(left * 3):
+				var v := indices[j]
+				if v >= n:
+					whole = false
+					break
+				if v >= keep:
+					v = to[v - keep]
+					if v < 0:
+						whole = false
+						break
+				set_k[j] = v
+			if whole:
+				last = _wound(set_k, left)
+		out.append(last)
+	return out
+
+static func _wound(indices: PackedInt32Array, tris: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(tris * 3)
+	for i in range(0, tris * 3, 3):
+		out[i] = indices[i]
+		out[i + 1] = indices[i + 2]
+		out[i + 2] = indices[i + 1]
+	return out
+
+## lod_sets as the levels of a surface: the distance each starts at for a gain
+## of 1 (MeshLod) -> its triangles; a level that is the one before it is left out.
+static func lods(mesh: ParsedMesh) -> Dictionary:
+	var out := {}
+	if not MeshLod.enabled:
+		return out
+	var sets := lod_sets(mesh)
+	if sets.is_empty():
+		return out
+	var before := _wound(mesh.indices, mesh.indices.size() / 3)
+	for k in range(sets.size()):
+		var now: PackedInt32Array = sets[k]
+		if now != before:
+			out[MeshLod.STEP * (k + 1)] = now
+			before = now
+	return out
 
 ## Picks whichever real candidate size in VERTEX_REC_SIZE_CANDIDATES makes
 ## every one of vertex_count real vertices starting at off decode a real,

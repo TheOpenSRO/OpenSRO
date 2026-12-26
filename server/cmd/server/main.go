@@ -976,6 +976,9 @@ func main() {
 	specialtyShopsCSV := flag.String("specialty-shops-csv", os.Getenv("OPENSRO_SPECIALTY_SHOPS_CSV"),
 		"path to the specialty stores' goods (from cmd/export-refdata -mode specialty on a client's own shop "+
 			"tables and itemdata parts; round 801): what a transport buy names. Without it no good can be bought")
+	npcShopsCSV := flag.String("npc-shops-csv", os.Getenv("OPENSRO_NPC_SHOPS_CSV"),
+		"path to stores for NPCs whose goods the clients' archives may lack (from cmd/export-refdata -mode npcshops; "+
+			"round 1160). Without it such an NPC offers no store")
 	quotationCSV := flag.String("quotation-csv", os.Getenv("OPENSRO_QUOTATION_CSV"),
 		"path to the specialty NPCs' quotations (the shard DB's _ItemQuotation table as CSV; round 801). Without "+
 			"it every good sells at its SellPrice and no NPC lists prices")
@@ -2666,7 +2669,8 @@ func main() {
 		testItems = resolveTestItemsNPC(ctx, logger, refItems)
 	}
 	gachaTable := loadGacha(logger, *gachaCSV)
-	installNPCs(logger, npcPlacements, speciesTable, nestDB, teleportNetwork, *npcsCSV, testItems, specialtyShops, gachaTable)
+	npcStores := loadNPCShops(ctx, logger, *npcShopsCSV, refItems)
+	installNPCs(logger, npcPlacements, speciesTable, nestDB, teleportNetwork, *npcsCSV, testItems, specialtyShops, gachaTable, npcStores)
 	// The monsters' area of interest (round 656): each player hears about the
 	// monsters of the 3x3 message blocks around it (retail's, READ in round
 	// 664: 320-unit blocks and their 8 neighbours), and is told as they come
@@ -2847,6 +2851,11 @@ func main() {
 		Uniques: gmUniques(), Parties: parties, Guilds: guilds, Silk: silkStore,
 	}
 	if speciesTable != nil {
+		session.SetMaskSpecies(func(id int64) (session.MaskSpecies, bool) {
+			r, ok := speciesTable.ByID(id)
+			return session.MaskSpecies{RefObjID: r.ID, CodeName: r.CodeName, Level: r.Level, TypeID4: r.TypeID4,
+				Skill: r.Skills[0], WalkSpeed: r.WalkSpeed, RunSpeed: r.RunSpeed}, ok && strings.HasPrefix(r.CodeName, "MOB_")
+		})
 		gmDeps.LookupSpecies = gmSpeciesLookup(speciesTable, speciesSkills)
 		gmDeps.LookupCount = speciesTable.Len()
 	}
@@ -2897,7 +2906,7 @@ func main() {
 		session.SetClusterParties(parties)
 	}
 	// Round 869: the game worlds (cmd/server/gameworlds.go).
-	gameWorlds := installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, hub, monsters, ground, nestDB, speciesTable, speciesSkills,
+	gameWorlds := installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, npcStores, hub, monsters, ground, nestDB, speciesTable, speciesSkills,
 		session.GameWorldDeps{Chars: chars, Equipment: eq, Zerk: zerkTracker, Timed: timedJobs, Instances: instanceRows,
 			Parties: parties, Logger: logger})
 	// Round 1025: the Qin-Shi Tomb's event (session/qinshi_event.go).
@@ -3202,6 +3211,8 @@ func main() {
 		session.GoldTimePauseHandler(hub, scrollCaster),
 		session.AvatarStallHandler(hub, refItems),
 		session.BeginnerMarkHandler(chars, hub),
+		// Round 1157: the new player's guide (session/eventguide.go).
+		session.EventGuideHandler(chars, hub),
 		// Round 768: the alchemy window's elixirs and stones (session/alchemy.go).
 		session.AlchemyHandler(session.AlchemyDeps{Hub: hub, Inv: inv, Items: refItems, Options: magicOptions, Skills: refItems, Logger: logger}),
 		session.CombatHandlerWithDrops(chars, eq, refItems, hub, monsters, quests, inv, gpSkills, zerkTracker, manaTracker, parties, ground, dropSrc, potions),
@@ -3305,6 +3316,7 @@ func main() {
 		// The Auto potion window's settings (round 786): retail's 0x7158 type
 		// 2, stored per character and sent back after the world entry.
 		session.AutoPotionHandler(autoPotionStoreOf(chars), hub, logger),
+		session.QuickSlotHandler(quickSlotStoreOf(chars), hub, logger),
 	)
 	// The account PIN (round 788, OURS): its requests, and Start, delete and
 	// restore held until the session has entered it (charlock.go).
@@ -3508,6 +3520,15 @@ func gmZones() []string {
 		out = append(out, worldmap.DungeonZone(rid))
 	}
 	return out
+}
+
+// quickSlotStoreOf is chars' QuickSlotStore, or nil when the store keeps none
+// (round 1151).
+func quickSlotStoreOf(chars character.Store) character.QuickSlotStore {
+	if s, ok := chars.(character.QuickSlotStore); ok {
+		return s
+	}
+	return nil
 }
 
 // autoPotionStoreOf is chars' AutoPotionStore, or nil when the store keeps

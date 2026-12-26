@@ -52,6 +52,7 @@ impl SrNativeModels {
         d.set("uvs", &PackedVector2Array::from(m.uvs.iter().map(|u| Vector2::new(u[0], u[1])).collect::<Vec<_>>()));
         d.set("extra", &PackedByteArray::from(m.extra));
         d.set("extra_size", m.extra_size as i64);
+        d.set("lod_vertices", m.lod_vertices);
         if let Some(s) = m.skin {
             d.set("bone0", &PackedInt32Array::from(s.bone0));
             d.set("bone1", &PackedInt32Array::from(s.bone1));
@@ -78,6 +79,16 @@ impl SrNativeModels {
     #[func]
     fn bms_wound_indices(&self, indices: PackedInt32Array) -> PackedInt32Array {
         PackedInt32Array::from(bms::wound_indices(indices.as_slice()))
+    }
+
+    /// BmsReader.lod_sets_of (round 1172): four PackedInt32Arrays, or none.
+    #[func]
+    fn bms_lod_sets(&self, indices: PackedInt32Array, extra: PackedByteArray, stride: i64, count: i64) -> VarArray {
+        let mut out = VarArray::new();
+        for s in bms::lod_sets(indices.as_slice(), extra.as_slice(), usize::try_from(stride).unwrap_or(0), count) {
+            out.push(&PackedInt32Array::from(s).to_variant());
+        }
+        out
     }
 
     /// BmsReader.to_arrays' {bones: PackedInt32Array, weights: PackedFloat32Array}, four a vertex,

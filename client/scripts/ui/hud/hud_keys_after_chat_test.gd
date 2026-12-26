@@ -438,6 +438,8 @@ func _run() -> void:
 	_check(get_root().gui_get_focus_owner() == null, "with the chat hidden, Enter opens nothing (focus %s)" % _focus_name())
 	chat.visible = true
 
+	# The lines typed so far must not count towards the chat's flood block.
+	chat._line_times.clear()
 	# (k) A line of spaces is not empty in the client (0x7ad544 tests the raw
 	# length; no trim): it is sent as typed and the line keeps the keyboard.
 	_key(KEY_ENTER)

@@ -2207,6 +2207,8 @@ skill EXP/SP/items, give up), from a catalogue exported from the operator's own 
 - **Set**: `quest catalogue loaded: NPCs offer their quests ... quests=696 playable=651 scripted=529
   compiled_not_extracted=154 questdata_only=13` (the user's data, MEASURED; `compiled_not_extracted` counts
   the compiled quests, 149 of which the decompilation filled). A directory that does not load is fatal.
+- **Round 1156**: export again. `quests.csv` gained `RewardPick` and `RewardPickRace`; without them a quest
+  that lets the player pick one item gives the whole list.
 - **The schema** grows one table, `character_quest_state` (character, quest, status, mission counts,
   completions), created at boot if absent (`quest.NewSQLStore`). The old `character_quests` table is left
   in place and no longer read. Additive and idempotent.

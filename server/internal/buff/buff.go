@@ -89,11 +89,14 @@ type Spec struct {
 	// copied at cast time for kind 2. It lives only as long as this token.
 	Transform int
 	Disguise  string
-	OnHit     ResponseMask
-	SkillID   int64
-	GroupID   int64
-	Level     int
-	CasterID  int64
+	// BaseRun is the run speed the shape gives its owner in place of the
+	// owner's own (msch 1, round 1152); 0 for none.
+	BaseRun  float64
+	OnHit    ResponseMask
+	SkillID  int64
+	GroupID  int64
+	Level    int
+	CasterID int64
 	// DuraMs is 'dura' value[0]; 0 or less is a buff with no duration (a
 	// toggle or a summon -- their own end rules are OPEN), which lasts until
 	// it is cancelled or cleared.
@@ -168,14 +171,17 @@ type Record struct {
 	// copied at cast time for kind 2. It lives only as long as this token.
 	Transform int
 	Disguise  string
-	OnHit     ResponseMask
-	Token     uint32
-	OwnerID   int64
-	CasterID  int64
-	SkillID   int64
-	GroupID   int64
-	Level     int
-	Start     time.Time
+	// BaseRun is the run speed the shape gives its owner in place of the
+	// owner's own (msch 1, round 1152); 0 for none.
+	BaseRun  float64
+	OnHit    ResponseMask
+	Token    uint32
+	OwnerID  int64
+	CasterID int64
+	SkillID  int64
+	GroupID  int64
+	Level    int
+	Start    time.Time
 	// Dura is 0 for a buff with no duration.
 	Dura time.Duration
 	Cbuf bool
@@ -481,9 +487,14 @@ type Speed struct {
 }
 
 func (b *Books) speedLocked(ownerID int64, bk *book) uint32 {
-	f := 1.0
+	f, base := 1.0, b.base
 	if bk != nil {
 		f = bk.factor(ParamRunSpeed)
+		for _, r := range bk.records {
+			if r.BaseRun > 0 {
+				base = r.BaseRun
+			}
+		}
 	}
 	if g, ok := b.gmSpeed[ownerID]; ok {
 		f *= g
@@ -492,7 +503,7 @@ func (b *Books) speedLocked(ownerID int64, bk *book) uint32 {
 	if b.berserk != nil && b.berserk(ownerID) {
 		f *= 2
 	}
-	return uint32(math.Round(b.base * f))
+	return uint32(math.Round(base * f))
 }
 
 // MaxGMSpeedFactor bounds /speed (OURS, a test tool).
@@ -954,7 +965,7 @@ func (b *Books) Start(ownerID int64, spec Spec, now time.Time) (rec Record, ende
 	rec = Record{
 		Scorn: spec.Scorn, RogueRange: spec.RogueRange,
 		Sight: spec.Sight,
-		OnHit: spec.OnHit, Transform: spec.Transform, Disguise: spec.Disguise,
+		OnHit: spec.OnHit, Transform: spec.Transform, Disguise: spec.Disguise, BaseRun: spec.BaseRun,
 		Token:         b.NextToken(),
 		summon:        newSummon(spec.SummonInterval),
 		OwnerID:       ownerID,
@@ -1040,8 +1051,8 @@ func (b *Books) Start(ownerID int64, spec Spec, now time.Time) (rec Record, ende
 // 377, 0x4b0ff3, with no row), CategorySkillUse from FUN_0059b480 (0x59b745,
 // with the skill's row) -- which builds a skill use's context -- and
 // CategoryBerserk from GObjPC_HandleBerserkMsg_0a7 (0x515c43, no row).
-// 0x4d2592 (GObjPC::FUN_004d2200, the pet-control handler) passes a register
-// whose value was not traced (OPEN).
+// 0x4d2592 (GObjPC::FUN_004d2200, the pet-control handler's attack command)
+// passes CategorySkillUse with no row, on the owner's book (round 1176).
 const (
 	CategoryMove     uint8 = 1
 	CategorySkillUse uint8 = 2

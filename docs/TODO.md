@@ -47,10 +47,7 @@ CIFButtons' click. Left:
       skill's ConditionID 3 body row gives its run kind (Pram2 2 is RUN_01 only while running, 3 is
       RUN_01 running and RUN_02 walking); `World3D._sync_run_effect` keeps that effect on its moving
       body until it stops.
-- [ ] **The rogue key mark** (0x80000029): READ c:0x8a59e0 / 0x8a5b48 -- 0xB0BD carries the caster's id
-      for a skill whose client record +0xa4 is set; the buffed player sees `UIIT_MSG_SKILL_EXECUTE` and the
-      key over the caster until the decoration ends (c:0xa5319a). Needs the server's buff start to carry
-      the caster; the record column of +0xa4 is OPEN.
+- [x] **The rogue key mark** (0x80000029) -- round 1153: Scorn's (`hitm`, client record +0xa4).
 - [ ] **Where a hit's effects sit** (`FUN_00a4bdd0`'s +0x90 / `FUN_009cf6f0`'s DamagePos) and
       PARAM_CURE_ALL's Scale column (MOB_BASE, parsed, applied nowhere): not reached in round 860.
 - [x] **snd_warp**: nothing to build -- READ `CGInterface::Create` c:0x78c910 plays it only for argument
@@ -340,9 +337,10 @@ Find all the effects this applies to and what exact times they trigger."
       the recipient’s defense, strength and intelligence.
 - [x] **Rogue Scorn** (round 999). Enforce forced targeting on the server.
       Limit area Scorn to visible hostile players. Break links on range or concealment.
-- [ ] **Rogue disguise and hunting**. Give Mask of the Monster an authoritative
-      corpse lifetime, selection and captured form through item use. Verify the
-      Hunting Point marker without exposing hidden players.
+- [x] **Rogue disguise** (round 1152). Mask of the Monster catches a dead monster and
+      its item gives the player that shape.
+- [x] **Rogue hunting** (round 1153). Hunting Point marks its target on both maps; a
+      concealed target loses the mark.
 - [x] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
       (skillhit.go: a blocked hit is kind 2, 0 damage); `performAttack` (the combat lane) keeps it.
       DONE: `performAttack` resolves its hits through `castContext.strike` (round 785's review),
@@ -3027,8 +3025,7 @@ refusals, the global chatting item's "Chat to all" window, the GM notice's line 
 - **Built in the review follow-up**: the size modes and button, bottom-stacked lines, grey idle
   tabs, the hover bar, the client-side group refusals, first-row-wins for the text table.
 - **Not built**: the whisper list pop-up (`GDR_WHISPERLIST`, 0x7acfd0), the chat-mode button and
-  viewer (IDs 41/42), the hide button, the "*" name prefix (0x877810/0x877340, the sender's vslot
-  0xac state not identified), speech balloons over heads (0x9c77c0), the flood block
+  viewer (IDs 41/42), the hide button, the flood block
   (0x7a9bb0), the global window's text filter (0x8c4020). The system message window is built
   (round 639; its own list is below).
 - **Open questions**: whether the client strips CSV quote marks from a text row (24 first rows on
@@ -3070,15 +3067,10 @@ text, and CIFRegionView's area banner from regioncode.txt and textzonename.txt.
 
 What round 639 read and built is in `docs/protocol/system_message.md`.
 
-- **The filter board** (GDR_SYETEM_MESSAGE_OPTBOARD, CIFChatOptionBoard, `ifchatoptionboard.txt`):
-  its five checkboxes, their art (set in code, not read) and `Setting\chop.dat`. The filter button
-  does nothing yet; the filters stay at the no-file defaults (FIGHT off, the rest on).
 - **The system window's auto-hide option** (round 641 read it: `settings+7`, the Game options'
   "System UI Autohide", `Setting\SROptionSet.dat` tag 0x7d8). OpenSRO keeps auto-hide always on at
   the user's request, with no option. OPEN: retail's default with no file (the block's initializer
   was not found), and the Game options checkbox itself, if the user later wants the toggle.
-- **The chat's whisper list** (ID 51) and its button (ID 14, `0x7a99d0`) are not built. The
-  auto-hide's rect test already counts the list's hidden rect above the window (READ, round 641).
 - **Guide lines.** The window shows retail's type-6 "[Guide]" tips (`0x789e53`) when they arrive;
   OpenSRO's server sends none. (The unique notices are built: round 657.)
 - **Unique notices (round 657, open parts).** Built: 0x0C05/0x0C06 in `OpUniqueNotice 0x0110`, the
@@ -3344,8 +3336,8 @@ on cancel, and moves the caster for a Ghost Walk; the wire and every rule's sour
         engages at the cast);
       - the buff restore through `CTJ_SkillKeeper` slot 12 (`FUN_00650e70`, a SetGroupBits caller);
       - the category end's other callers: movement (mask 1) and berserk (mask 4) end nothing by the
-        data (no `skc` carries them) and are not wired; `GObjPC::FUN_004d2200`'s mask (8,
-        `SKILL_FORT_REPAIR_KIT`) was not traced.
+        data (no `skc` carries them) and are not wired. `GObjPC::FUN_004d2200` passes mask 2 for a
+        pet's attack order (round 1176, wired).
 - [x] **The wall skills -- round 640.** Fire Wall / Crystal Wall: `pw` read (mask, HP, flat
       defence, defence percent), the wall takes the monster blows of the type it covers until its HP
       runs out, the MP drain, the recast switch-off, the right-click cancel, SKILL_PROTECTIONWALL for
@@ -3617,10 +3609,9 @@ Still open, by the files each would add:
       (VisibleOnScreenNotifier3D) and a periodic pass for range and hearing, or AnimationPlayer
       clips (C++) for monsters as MapAnimation plays map objects. With the READ window a server
       no longer sends a player a crowd like this one (the live check in WORLD_ISSUES round 664).
-- [ ] **Retail's mesh LOD is not drawn.** sro_client passes the object's distance / 800
-      (0x9c4c05) to the model's draw when graphics option 0x17 is on, and the draw picks an index
-      set (`pFDB->Indices[iLOD]`). Which files carry the LOD index sets, and what option 0x17 is
-      in the options window, are not read.
+- [x] **Retail's mesh LOD** is drawn since round 1172 (`MeshLod`), for monsters, people and pets.
+      Left: the far players the graphics card draws as a crowd (`CrowdGpu`) keep their full meshes --
+      a MultiMesh is drawn at one level, so each level would need its own group.
 - [ ] **The animation LOD is OURS** (`MonsterCrowd.pose_interval`: every frame within 300 of the
       camera, every 2nd to 900, every 4th to 2,020). Retail's own rule for character animation
       updates is unread.

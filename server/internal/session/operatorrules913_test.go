@@ -420,6 +420,7 @@ var wearLimit913 = (&EquipmentResult{Error: "UIIT_MSG_JOBITEM_WEAR_ERR_WEARLIMIT
 // refused 0x18a3 at the limit and taken under it. GM accounts are exempt
 // (the user's decision): neither refused nor counted.
 func TestOperator913JobLimitIP(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	w := startSuitWorld913(t)
 	place := feed913(t)
 	if got := w.wear(t); got != nil {
@@ -479,6 +480,7 @@ func TestOperator913JobLimitIP(t *testing.T) {
 // Per device: the same id counts across addresses, another does not, and a
 // client without one is never limited by it.
 func TestOperator913JobLimitDevice(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	w := startSuitWorld913(t)
 	place := feed913(t)
 	withSettings(t, func(s *settings.Settings) { s.MaxJobsPerDevice = 1 })
@@ -521,6 +523,7 @@ func TestOperator913JobLimitDevice(t *testing.T) {
 // suit past the limit: the world entry has no test); a suit taken off then
 // cannot go back on.
 func TestOperator913JobLimitLowered(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	w := startSuitWorld913(t)
 	jobStates.Store(w.aria, jobs.StateTrader)
 	jobStates.Store(w.bram, jobs.StateThief)
@@ -541,6 +544,7 @@ func TestOperator913JobLimitLowered(t *testing.T) {
 // The test again when the change ends: a suit that went on elsewhere during
 // Aria's 10 seconds refuses hers, and nothing is worn.
 func TestOperator913JobLimitAtTheChangesEnd(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	w := startSuitWorld913(t)
 	withSettings(t, func(s *settings.Settings) { s.MaxJobsPerIP = 1 })
 	if handled, err := jobSuitEquip(context.Background(), w.ariaS, w.d, w.aria, w.slot); !handled || err != nil || !jobChangePending(w.aria) {

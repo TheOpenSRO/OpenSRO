@@ -133,6 +133,10 @@ const SIGN_REPORT_FRAMES := 300
 var _marks_root: Control
 var _party_root: Control
 var _party_arrow_root: Control
+## Round 1153: the Hunting Point's arrows, under the academy's and party's.
+var _hunting_root: Control
+var _hunting_tex: Texture2D
+var _hunting_marks: Array[TextureRect] = []
 var _party_dot_tex: Texture2D
 var _party_arrow_tex: Texture2D
 var _party_dots: Array[TextureRect] = []
@@ -272,6 +276,12 @@ func setup(layout_data: Variant = null) -> void:
 	_marks_root.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_marks_root)
 	_marks_root.add_child(_signs_root)
+	_hunting_root = Control.new()
+	_hunting_root.name = "HuntingMarks"
+	_hunting_root.mouse_filter = MOUSE_FILTER_IGNORE
+	_marks_root.add_child(_hunting_root)
+	if _ui_builder != null:
+		_hunting_tex = _ui_builder.load_texture(HuntingPoints.SIGN_DDJ)
 	# Round 865: the academy's marks, drawn before the party's (READ: the
 	# academy loop precedes the party loop in vslot_013).
 	_academy_root = Control.new()
@@ -614,6 +624,21 @@ var _academy_dot_tex: Texture2D
 var _academy_arrow_tex: Texture2D
 var _academy_dots: Array[TextureRect] = []
 var _academy_arrows: Array[TextureRect] = []
+
+## Round 1153: the players a Hunting Point marks, at `places` as update_party's
+## (HuntingPoints), each turned by `turns`.
+func update_hunting(player_local: Vector2, places: PackedVector2Array, turns: PackedFloat32Array) -> void:
+	if _hunting_root == null:
+		return
+	for i in places.size():
+		var off := PartyMapMarks.minimap_offset(player_local, places[i], _tile_px)
+		if PartyMapMarks.is_arrow(off):
+			off = PartyMapMarks.arrow_centre(off)
+		var mark := _party_mark(_hunting_marks, _hunting_root, i, "hunting", _hunting_tex, HuntingPoints.SIGN_SIZE)
+		mark.rotation = turns[i]
+		mark.position = APERTURE_RECT.size / 2.0 + off - HuntingPoints.SIGN_SIZE / 2.0
+	for i in range(places.size(), _hunting_marks.size()):
+		_hunting_marks[i].visible = false
 
 func update_academy(player_local: Vector2, members_local: PackedVector2Array) -> void:
 	if _academy_root == null:

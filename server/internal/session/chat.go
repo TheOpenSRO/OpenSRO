@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -293,6 +294,17 @@ func sendChatUpdate(sess *gateway.Session, u *ChatUpdate) error {
 	return sess.Send(&proto.Packet{Opcode: OpChatUpdate, Data: u.Encode()})
 }
 
+// spokenName is the name an ordinary line goes out under. The original's line
+// carries the speaker's id and the client writes the name its body has there,
+// with "*" before it when the body wears a job suit (READ, c:0x877810 case 1,
+// 0xd92240): the job alias, never the character's own name.
+func spokenName(ctx context.Context, e world.Entity) string {
+	if !inJobMode(ctx, e.CharacterID) {
+		return e.Name
+	}
+	return "*" + displayName(ctx, e)
+}
+
 func handleChatSend(ctx context.Context, sess *gateway.Session, p *proto.Packet, d ChatDeps) error {
 	req, err := DecodeChatSendRequest(p.Data)
 	if err != nil {
@@ -325,14 +337,19 @@ func handleChatSend(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	switch req.Type {
 	case ChatAll, ChatAllGM:
 		// A type-3 line is the GM's (the client picks it, 0x7ad400 asking
-		// FUN_009d4c40); from anyone else it is ordinary chat (OURS: the
-		// server-side check was not read).
-		if req.Type == ChatAllGM {
-			username, _ := AuthenticatedUsername(sess)
-			if d.Gate == nil || !d.Gate.Allows(username) {
-				line.Type = ChatAll
+		// FUN_009d4c40); from anyone else it is ordinary chat, and counts
+		// toward the flood limit (READ, s:0x4b1750 cases 1 and 3).
+		username, _ := AuthenticatedUsername(sess)
+		if d.Gate == nil || !d.Gate.Allows(username) {
+			line.Type = ChatAll
+			switch countChatLine(sess, time.Now()) {
+			case chatTooMany:
+				return nil // OpChatShut answered it (chatflood.go)
+			case chatIsShut:
+				return fail(ChatErrCantChat, "")
 			}
 		}
+		line.Sender = spokenName(ctx, sender)
 		// The audience is the sender's zone bucket (OURS: retail's range for
 		// ordinary chat was not read).
 		for _, e := range d.Hub.EntitiesInZone(sender.Zone) {

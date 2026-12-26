@@ -56,7 +56,9 @@ static var rows := {
 		["caution_sound", "UIIT_STT_CAUTION_SOUND", false],
 	],
 }
-static var not_built := {"quick_party_guide": true, "skip_intro_hide": true}
+## Rows shown grey because nothing here answers to them. None since round 1157:
+## nothing reads "skip_intro_hide" in the original either.
+static var not_built := {}
 
 ## The beginner's mark is the character's, kept by the server (READ s:0x518b80):
 ## the page puts what it shows here and World3D asks for it.

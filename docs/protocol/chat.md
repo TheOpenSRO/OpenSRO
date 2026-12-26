@@ -46,7 +46,7 @@ Before sending, `0x7ad400` refuses a party line without a party (UIIT_MSG_PARTYE
 `0x987070`), a guild line without a guild (UIIT_MSG_GUILD_NON_EXISTING, `0x9870e0`) and an academy
 line outside one (UIIT_MSG_TC_ERROR_NOT_POSITION, `0x987140`). A lone mark (length 1) ends the
 input without sending (`0x7ad7dc`). The flood block: four lines inside 4000 ms or six inside 9999 ms
-end in `0x7a9bb0` (not built, OPEN). Whether the mark itself is sent is INFERRED: `0x7ad904` copies
+end in `0x7a9bb0` (round 1167). Whether the mark itself is sent is INFERRED: `0x7ad904` copies
 the raw line when the split left the message empty; OpenSRO's client strips it (OURS).
 
 After a line goes out (`0x7add04..0x7ade70`): types 1 and 6 empty the box; type 3 leaves `;` if the
@@ -61,6 +61,11 @@ UIIT_CHATERR_NOT_A_PARTY_MEMBER, 0x200b/0x200c UIIT_CHATERR_ALLIANCE_PERMISSION_
 UIIT_STT_CANT_CHATTING (formatted with 10), 0x200e UIIT_MSG_GUILD_UNION_CHAT_LIMIT. OpenSRO adds
 0xf001 (no guild), 0xf002 (no academy), 0xf003 (no global item), 0xf004 (empty) (OURS; the first two
 show the strings the retail client shows for its own refusals).
+
+**The server's flood limit (READ, round 1177; `server/internal/session/chatflood.go`).** Types 1 and 3
+from anyone but a GM go through s:`0x4f0c20`: the fourth line within 4000 ms of the first or the
+sixth within 10000 ms is dropped and answered with `0x302d {u8 10}` (ours `0x00CE`), which shuts the
+client's box (c:`0x872010` -> `0x7a9bb0`); a line while it is shut gets `0xB025` 0x200d.
 
 ## The window (CIFChatViewer)
 
@@ -197,10 +202,17 @@ the guild.", UIIT_MSG_TC_ERROR_NOT_POSITION "You do not belong to an Academy.", 
 emptied (SetText "" at `0x7ad875`). OpenSRO's client knows the party and guild from their info
 answers; the server still refuses with its own codes.
 
-**Not built (OPEN):** the whisper list (`GDR_WHISPERLIST`, `0x7acfd0` adds to it; its button,
-ID 14, runs `0x7a99d0`, which shows the list when it is hidden and hides it otherwise), the
-chat-mode button and viewer (IDs 41/42), speech balloons
-(`0x9c77c0` for types 1, 3, 6, 0xd). The system message window (interface child 0x44, `0x7781b0`)
+The whisper list (`GDR_WHISPERLIST`, its button's `0x7a99d0`) is built since round 1168
+(`ui/hud/whisper_list.gd`).
+
+The chat-mode button and its viewer (IDs 41/42) are built too (`ui/hud/chat_command_list.gd`).
+
+Lines of types 1, 3, 6 and 0xd also stand over the speaker's head for 10 s (`0x9c77c0`,
+`world/speech_line.gd`, round 1169). In a job suit the name of an ordinary line is "*" and the
+alias (`0x877810`, `0x877340`): our `0x3026` carries a name where the original's has an id, so the
+server writes it (`spokenName`, `session/chat.go`).
+
+The system message window (interface child 0x44, `0x7781b0`)
 is built since round 639 (docs/protocol/system_message.md): the chat's refusals go there, the
 group refusals with type 4 (`0x7ad866`) and the server's with type 0 (`0x877798`), and OpenSRO's
 system lines with them; the All list no longer gets them.

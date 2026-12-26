@@ -291,6 +291,23 @@ var _signs: Array = []
 var _sign_layer: Control
 ## The help over a fortress's sign: (map id) -> String.
 var fortress_tip := Callable()
+## Round 1161: the structures of a fortress's page (FortressMapIcons.rows_of).
+var fortress_rows := Callable()
+var _fortress_icons: FortressMapIcons
+
+func _show_fortress_icons() -> void:
+	if _fortress_icons == null:
+		_fortress_icons = FortressMapIcons.new()
+		_fortress_icons.builder = _builder
+		_fortress_icons.page = _fortress_page
+		_fortress_icons.rows_of = fortress_rows
+		_canvas.add_child(_fortress_icons)
+	_canvas.move_child(_fortress_icons, _sign_layer.get_index() + 1 if _sign_layer != null else -1)
+	_fortress_icons.refresh()
+
+func _fortress_page() -> WorldmapInfoReader.MapInfo:
+	return _current if _mode != MODE_DUNGEON and _current != null and _current.id >= FORT_FIRST and _current.id <= FORT_LAST else null
+
 ## What a fortress map's title ends with: (map id) -> String.
 var fortress_holder := Callable()
 var _signs_loaded := false
@@ -449,6 +466,7 @@ func _build_map_area() -> void:
 	make_tracked_layer(_canvas, _builder.load_texture(QuestMarks.NPC_SIGN_DDJ))
 	make_academy_layer(_canvas, _builder.load_texture(PartyMapMarks.WORLD_ACADEMY_DDJ))
 	make_party_layer(_canvas, _builder.load_texture(PartyMapMarks.WORLD_DOT_DDJ))
+	_hunting_tex = _builder.load_texture(HuntingPoints.SIGN_DDJ)
 	_canvas.add_child(_marker)
 
 	# After the frame's own pieces, before the first record's node.
@@ -852,6 +870,7 @@ func _show_map(info: WorldmapInfoReader.MapInfo) -> void:
 	_refresh_world_button()
 	_set_visible(ID_FLOOR, false)
 	_refresh_quest_marks()
+	_show_fortress_icons()
 	_centre_on_player()
 	_refresh_tiles()
 	_place_marker()
@@ -998,6 +1017,11 @@ func _build_signs(id: int) -> void:
 			# c:0x623ce4 -> c:0x613260).
 			if fortress_tip.is_valid() and sign.link >= FORT_FIRST and sign.link <= FORT_LAST:
 				pic.set_meta(HelpTips.SOURCE_META, fortress_tip.bind(sign.link))
+			# Round 1150: on a local map or a floor a picture tells its own
+			# text, an NPC's name (READ c:0x614950: nothing on the world map,
+			# and no box for an empty text).
+			elif id != 0 and sign.tip != "" and sign.tip != "xxx" and _text(sign.tip, true) != "":
+				pic.set_meta(HelpTips.SOURCE_META, _text(sign.tip, true))
 			node = pic
 		elif sign.type == WorldmapLocalInfoReader.TYPE_TEXT:
 			node = _sign_label(sign, at)
@@ -1602,6 +1626,35 @@ func make_party_layer(parent: Control, tex: Texture2D) -> void:
 	_party_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_party_label.visible = false
 	_party_layer.add_child(_party_label)
+
+## Round 1153: the players a Hunting Point marks (HuntingPoints), placed as
+## the party's and drawn below them (READ: 0x61be40 before 0x61eec0).
+var _hunting_tex: Texture2D
+var _hunting_signs: Array[TextureRect] = []
+
+func update_hunting(regions: PackedInt32Array, positions: PackedVector3Array, turns: PackedFloat32Array) -> void:
+	if _party_layer == null:
+		return
+	while _hunting_signs.size() < regions.size():
+		var made := TextureRect.new()
+		made.name = "hunting_%d" % _hunting_signs.size()
+		made.texture = _hunting_tex
+		made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		made.stretch_mode = TextureRect.STRETCH_SCALE
+		made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		made.size = HuntingPoints.SIGN_SIZE
+		made.pivot_offset = HuntingPoints.SIGN_SIZE / 2.0
+		made.flip_h = true
+		_party_layer.add_child(made)
+		_party_layer.move_child(made, 0)
+		_hunting_signs.append(made)
+	for i in _hunting_signs.size():
+		var sign := _hunting_signs[i]
+		var at: Variant = party_pixel(regions[i], positions[i]) if i < regions.size() else null
+		sign.visible = at != null and _hunting_tex != null
+		if sign.visible:
+			sign.rotation = turns[i]
+			sign.position = ((at as Vector2) - HuntingPoints.SIGN_SIZE / 2.0).floor()
 
 ## Marks each party member (round 717; round 786 for dungeons): `regions`
 ## holds each drawn member's region word and `positions` its position in

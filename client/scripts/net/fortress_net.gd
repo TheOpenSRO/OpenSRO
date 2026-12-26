@@ -369,7 +369,7 @@ func handle_info(data: PackedByteArray) -> bool:
 			for _i in c.u8():
 				list.append({"id": c.u32(), "ref": c.u32(), "hp": c.u32(), "state": c.u16()})
 				if c.u8() != 0:
-					c.text() # the guild whose camp it is
+					list[-1]["guild"] = c.text() # whose camp it is
 			if not c.ok:
 				return false
 			structs_listed.emit(id, list)

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -22,6 +23,7 @@ const (
 	AssignFile = "dropassign.csv"   // CodeName,Weight,Absolute,Group,Count
 	RulesFile  = "droprules.csv"    // MonsterCodeName,Rarity,Command,Group,P1..P5,Option (optional file)
 	OptionFile = "dropoptions.csv"  // MagicGroup,OptionID,Value (optional file)
+	MeritFile  = "alchemymerit.csv" // Group,Level,Value (optional file)
 )
 
 // The items a unique's extras name (READ, FUN_00725990 / FUN_00726020).
@@ -56,6 +58,7 @@ func LoadDir(ctx context.Context, dir string, find Lookup) (*Tables, error) {
 		{AssignFile, 5, false, func(r row) error { return t.addItem(ctx, r, find) }},
 		{RulesFile, 9, true, t.addRule},
 		{OptionFile, 3, true, t.addOption},
+		{MeritFile, 3, true, t.addMerit},
 	} {
 		if err := readFile(filepath.Join(dir, f.name), f.required, f.row); err != nil {
 			if f.optional && errors.Is(err, os.ErrNotExist) {
@@ -271,6 +274,70 @@ func (t *Tables) addOption(r row) error {
 	}
 	g := int64(r.int(0))
 	t.options[g] = append(t.options[g], Option{ID: uint16(id), Value: uint32(v)})
+	return nil
+}
+
+// The merit groups an equipment piece's advanced elixir is read from (READ,
+// s:0x50a5b0's lookups).
+const (
+	meritRarity = 0
+	meritPlus   = 1
+	meritGrade  = 5
+	meritClass  = 6
+)
+
+type merit struct {
+	level int
+	value float64
+}
+
+func (t *Tables) addMerit(r row) error {
+	if t.merits == nil {
+		t.merits = map[int][]merit{}
+	}
+	g := r.int(0)
+	t.merits[g] = append(t.merits[g], merit{r.int(1), r.num(2)})
+	sort.SliceStable(t.merits[g], func(i, j int) bool { return t.merits[g][i].level < t.merits[g][j].level })
+	return nil
+}
+
+// meritOf is a group's value at a level: that level's, else the next higher
+// one's, else the last.
+func (t *Tables) meritOf(group, level int) float64 {
+	rows := t.merits[group]
+	for _, m := range rows {
+		if m.level >= level {
+			return m.value
+		}
+	}
+	if len(rows) == 0 {
+		return 0
+	}
+	return rows[len(rows)-1].value
+}
+
+// ElixirGrade is the advanced elixir a broken piece gives: 0 none, 1 the
+// first grade, 2 the second. class is the piece's place in its degree, 1..3.
+// The white and blue stats' merits, which the server adds too, never reach a
+// whole step (MEASURED) and are left out.
+func (t *Tables) ElixirGrade(rarity, class, plus int) int {
+	return int(t.meritOf(meritGrade, int(t.meritOf(meritRarity, rarity)*t.meritOf(meritClass, class)+t.meritOf(meritPlus, plus))))
+}
+
+// Stone draws an attribute stone, or a magic one, from its degree's list; nil
+// for an empty list.
+func (t *Tables) Stone(magic bool, degree int, r Rand) *Item {
+	c := AttrStone
+	if magic {
+		c = MagicStone
+	}
+	lists := t.lists[c][0]
+	if degree < 1 || degree > len(lists) {
+		return nil
+	}
+	if got := lists[degree-1].pick(r); got != nil {
+		return got.item
+	}
 	return nil
 }
 

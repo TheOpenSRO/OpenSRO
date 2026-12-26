@@ -277,6 +277,9 @@ func GMCommandHandler(chars character.Store, gate *gm.Gate, deps *gm.Deps, hub *
 			out, isInstance = fgwCommand(ctx, sess, req.Line)
 		}
 		if !isAcademyTime && !isInstance {
+			out, isInstance = layerKillCommand(sess, req.Line, target)
+		}
+		if !isAcademyTime && !isInstance {
 			out = deps.Run(ctx, actor, req.Line)
 		}
 		// Round 858: every GM command run is counted (gm.Deps.Run logs it,
@@ -423,7 +426,7 @@ func GMCommandHandler(chars character.Store, gate *gm.Gate, deps *gm.Deps, hub *
 				if out.Killed.Rarity == RarityUnique {
 					publishUniqueKilled(hub, deps.Parties, *out.Killed, 0, false, "gm")
 				}
-				if UniqueNoticeFor(out.Killed.Rarity) {
+				if UniqueNoticeFor(hub, out.Killed.Rarity) {
 					broadcastUniqueNotice(hub, &UniqueNotice{Kind: UniqueNoticeKill, RefObjID: uint32(out.Killed.RefObjID), Killer: UnknownKiller})
 				}
 			}

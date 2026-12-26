@@ -205,7 +205,13 @@ func isPlayerViewOpcode(op uint16) bool {
 // names exactly ids.
 func expectPlayerDespawn(t *testing.T, conn net.Conn, r *bufio.Reader, ids ...int64) {
 	t.Helper()
-	uids := playerDespawnsIn(t, readFrame737(t, conn, r), func() *proto.Packet { return readFrame737(t, conn, r) })
+	first := readFrame737(t, conn, r)
+	// The friend list closes a world entry; on a busy machine it can still be
+	// on its way when the test goes on.
+	for first.Opcode == OpFriendList {
+		first = readFrame737(t, conn, r)
+	}
+	uids := playerDespawnsIn(t, first, func() *proto.Packet { return readFrame737(t, conn, r) })
 	if len(uids) != len(ids) {
 		t.Fatalf("despawn of %v, want %v", uids, ids)
 	}

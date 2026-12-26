@@ -14,7 +14,40 @@ func _check(cond: bool, msg: String) -> void:
 		print("FAIL " + msg)
 		_failures += 1
 
+const UseCheck = preload("res://scripts/ui/hud/use_check.gd")
+
+## Round 1167: who can use an item (0x8bb570).
+func _use_checks() -> void:
+	var make := func(kind3: int, pairs: Array, sex := 2, country := 3) -> ItemTableReader.Item:
+		var it := ItemTableReader.Item.new()
+		it.type_ids = PackedInt32Array([3, 1, kind3, 1])
+		it.req_gender = sex
+		it.country = country
+		for pair in pairs:
+			it.req_level_types.append(pair[0])
+			it.req_levels.append(pair[1])
+		return it
+	var p := {"level": 50, "str": 100, "int": 100, "gender": 1, "country": 0, "masteries": {0x101: 40, 0x102: 0}}
+	var ok := func(it: ItemTableReader.Item, worn := []) -> bool: return UseCheck.can_use(it, p, worn)
+	_check(ok.call(make.call(6, [[1, 50]])) and not ok.call(make.call(6, [[1, 51]])), "the level")
+	_check(ok.call(make.call(6, [[1, 60], [1, 40]])), "one level pair met is enough")
+	_check(ok.call(make.call(6, [[1, 40], [0x101, 40]])) and not ok.call(make.call(6, [[1, 40], [0x101, 41]])), "the mastery too")
+	_check(ok.call(make.call(6, [[0x102, 30], [0x101, 30]])), "one mastery met is enough")
+	_check(ok.call(make.call(6, [[0x201, 99]])), "a mastery the player does not have is passed over")
+	_check(ok.call(make.call(6, [], 1)) and not ok.call(make.call(6, [], 0)), "the sex")
+	_check(ok.call(make.call(6, [], 2, 0)) and not ok.call(make.call(6, [], 2, 1)), "the race")
+	var strong: ItemTableReader.Item = make.call(6, [])
+	strong.req_str = 101
+	_check(not ok.call(strong), "the strength")
+	var robe := PackedInt32Array([3, 1, 9, 1])
+	var heavy := PackedInt32Array([3, 1, 3, 1])
+	var sword := PackedInt32Array([3, 1, 6, 1])
+	_check(not ok.call(make.call(1, []), [heavy]) and not ok.call(make.call(3, []), [sword, robe]), "cloth and other armour do not mix")
+	_check(ok.call(make.call(1, []), [robe, sword]) and ok.call(make.call(2, []), [heavy]) and ok.call(make.call(6, []), [robe]), "their own kind does")
+	_check(UseCheck.can_use(make.call(6, [[1, 99], [0x101, 99]], 0, 1), {}, []), "nothing is known of the player: no mark")
+
 func _initialize() -> void:
+	_use_checks()
 	var sword := PackedInt32Array([3, 1, 6, 2])
 	var ring := PackedInt32Array([3, 1, 12, 3])
 	var S := DurabilityMark.State

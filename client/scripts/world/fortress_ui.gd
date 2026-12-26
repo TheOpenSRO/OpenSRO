@@ -757,8 +757,70 @@ func on_structs(fortress: int, list: Array) -> void:
 		s["next"] = sw.siege_upgrades().get(row["code"], [])
 		s["next_level"] = sw.siege_level(s["next"][0]) if not (s["next"] as Array).is_empty() else 0
 		_structs.append(s)
+	_keep_for_map(fortress, _structs)
 	if map_window != null and is_instance_valid(map_window) and map_window.fortress == fortress:
 		map_window.show_structs(_structs)
+
+## Round 1161: fortress -> its structures as last told, for the world map.
+var _map_lists := {}
+
+## One that lost health since the list before is under attack (READ c:0x897657
+## keeps the old health, c:0x624e4c compares).
+func _keep_for_map(fortress: int, list: Array) -> void:
+	var before := {}
+	for s: Dictionary in _map_lists.get(fortress, []):
+		before[s["id"]] = s["hp"]
+	var out := []
+	for s: Dictionary in list:
+		s = s.duplicate()
+		var hp := int(s["hp"])
+		s["hurt"] = hp > 0 and hp < int(before.get(s["id"], 0)) and hp < int(s["max_hp"])
+		out.append(s)
+	_map_lists[fortress] = out
+
+const MAP_WORLDS := {1001: "INS_FORT_JA", 1002: "INS_FORT_BJ", 1003: "INS_FORT_HT"}
+
+## The rows of FortressMapIcons for a fortress's page. READ c:0x6205b0: every
+## barricade's place has its fence, a structure needs the server's list;
+## c:0x624a50: which barricades stand is for the holder's side.
+func map_rows(link: int) -> Array:
+	var id := int(MAP_FORTRESS.get(link, 0))
+	if id == 0:
+		return []
+	var sw: Object = world.call("_structure_world")
+	var zones: Dictionary = sw.siege_zones()
+	var places: Dictionary = sw.siege_places()
+	var guild := String((NetClient.fortress.rows.get(id, {}) as Dictionary).get("guild", ""))
+	var ours := _own_guild(_holder(id)) or (guild != "" and NetClient.guild_data.union.is_allied(guild))
+	var known := {}
+	var out := []
+	for s: Dictionary in _map_lists.get(id, []):
+		known[s["id"]] = s
+		var kind := String((zones.get(s["id"], [""]) as Array)[0])
+		if kind == "BARRICADE" or String(s["icon"]) in ["", "xxx"]:
+			continue
+		var row := s.duplicate()
+		row["tip"] = _map_words(s, kind == "HEADQUARTERS", ours)
+		out.append(row)
+	for zone: int in zones:
+		if zones[zone][0] != "BARRICADE" or zones[zone][1] != MAP_WORLDS[link] or not places.has(zone):
+			continue
+		var s: Dictionary = known.get(zone, {})
+		out.append({"id": zone, "at": places[zone], "fence": ours and int(s.get("hp", 0)) > 0,
+			"tip": "" if s.is_empty() else String(s["title"]) if not ours else "\n".join(FortressMapWindow.state_lines(s, _text))})
+	return out
+
+## The help over a structure (READ c:0x613260): the holder's side reads how it
+## is; the others its name, and a guild how its own camp is.
+func _map_words(s: Dictionary, camp: bool, ours: bool) -> String:
+	if ours and not camp:
+		return "\n".join(FortressMapWindow.state_lines(s, _text))
+	var out := PackedStringArray([s["title"]])
+	if not ours and camp and int(s["hp"]) > 0 and NetClient.guild_data.in_guild and String(s.get("guild", "")) == NetClient.guild_data.guild_name:
+		out.append_array(["", "%s : %s" % [_text("UIIT_STT_FORT_HEADQUARTERS_GUILD", "Guild"), s["guild"]],
+			"%s : %d" % [_text("UIIT_STT_FORT_BATTLEAIDE_DEFENSE", "Defense power"), s["defence"]],
+			"%s : %d/%d" % [_text("PARAM_DUR", "Durability"), s["hp"], s["max_hp"]]])
+	return "\n".join(out)
 
 ## Whether structure `id` stood empty before the server's answer (READ
 ## c:0x8798b8: a defensive position's first level is a construction).

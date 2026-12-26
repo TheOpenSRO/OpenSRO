@@ -1,5 +1,182 @@
 # Release notes
 
+## v0.1.844 (2026-12-26)
+
+Simpler shapes for distant characters, as in the original
+
+- Monsters, people and pets far from the camera are now drawn with the simpler shapes from the game files. This is what the original does, and it means less work for the graphics card in busy places.
+- Your own character and unique monsters always keep their full shape.
+- Moving cloth on others now stops at the distance the original uses, which depends on the size of the body.
+
+## v0.1.843 (2026-12-26)
+
+Bars for repair kits and quest items, premium scrolls by chat
+
+- A fortress repair kit shows a bar while it repairs. Its button stops the repair (on a server of this version).
+- The bar of a quest item has a button that calls the use off. The item is still used up.
+- While such a bar runs, or while you build in a fortress, you stand still: no walking, attacks, skills or actions. Potions still work.
+- Type /Return, /Reverse Return or /Resurrection in chat to use that scroll of the premium you have running.
+
+## v0.1.842 (2026-12-26)
+
+Pet tricks, more chat commands and a corrected help page
+
+- The Charming action in the Action window works: your current pet does a trick (on a server of this version).
+- Type /party, /trade, /kick, /leave, /stall or /r in chat. /party and /trade take the name of a player near you.
+- Pets listen in chat too: /attack, /follow, /charm, /board, /dismount, /unsummon, /offensive and /defensive.
+- The original's own command words and those of your client's language work as well.
+- The help page (H) now has the right keys, a part about pets and a list of the chat commands.
+
+## v0.1.841 (2026-12-26)
+
+See what people say over their heads
+
+- What players near you say now stands over their heads for ten seconds, in the colour of the chat line. Global messages and the words of quest monsters do too.
+- Your own chat lines show "*" and your job alias while you wear a job suit.
+- A long stall name breaks into several lines instead of one very wide one.
+- The small health bars over heads (Game options) no longer run through a stall's name or a chat line.
+- The help pages no longer say that union and academy chat do not exist.
+- Chat from a player in a job suit shows the job alias instead of the name of the character (on a server of this version).
+
+## v0.1.840 (2026-12-26)
+
+Whisper with one click, and choose your system messages
+
+- Click a line in the chat to whisper to the player who wrote it.
+- The chat's whisper button opens the list of everyone you have whispered with. Click a name to write to them.
+- The button left of the chat line opens the command list: friend, guild, block and whisper. With a player selected, their name is filled in.
+- New command: /join and a name asks a player near you to join your guild. Chat commands also work in your client's own language.
+- The filter button on the system message window works: tick the messages you want to see (acquisition, combat, status, party, game). Your choice is kept.
+- The system message window's two buttons have their tooltips.
+
+## v0.1.839 (2026-12-26)
+
+See what you can wear
+
+- Gear your character can't use now has the original's red mark in the bag: wrong level, mastery, race or sex, or armour that doesn't go with what you are wearing. It clears by itself once you can use the item.
+- Four plain chat lines within 4 seconds, or six within 10, now close the chat box for 10 seconds, as in the original. Party, guild and whisper lines don't count.
+
+## v0.1.838 (2026-12-26)
+
+Your quests on the screen
+
+- Tick a quest in the quest window (Q) and its objectives stay on the screen while you play. Up to three quests fit, and the small button beside a name folds it away.
+- Click a column in Party Matching or Guardian Matching to sort the list. Click again to turn the order around.
+- Point at a party in Party Matching to see how it shares experience and items.
+
+## v0.1.837 (2026-12-26)
+
+More keys to bind in the Options window
+
+- Five rows of the Key Map tab now work. They have no key until you bind one, as in the original.
+- Nearest enemy selects the closest enemy player, and each further press the next one further away. Last target goes back to what you had selected before.
+- Face target turns the camera to your target.
+- In a fortress war, two keys hide and show your allies or your enemies.
+- When a Rogue uses Scorn on you, your camera turns to them, as in the original.
+
+## v0.1.836 (2026-12-26)
+
+The Rogue's Mask of the Monster follows the original, and new players get the guardian's icon
+
+- A mask can only be made from a general monster. Champions, giants, elites and uniques are refused, with the original's message. This needs a server on this version.
+- The skill's description now says that it makes a mask, and up to which monster level.
+- While you are in a monster's shape, your name floats above the monster instead of inside it.
+- Below level 40, while you are in no academy, an icon blinks under the minimap as in the original. A click opens Guardian Matching, where you can find a guardian, and the first time also shows the guide's page about it.
+
+## v0.1.835 (2026-12-26)
+
+The world map shows a fortress's gates, towers and fences
+
+- Open the world map on a fortress's ground to see its heart, gates, towers, camps and fences. Damaged and destroyed ones look different.
+- Point at one to read its name. The guild that holds the fortress, and its union, also read its condition, durability and defense.
+- A structure under attack flashes on the map.
+- The combat assistant no longer shows full durability for a fence nobody has built.
+- A job suit or cape you take off now shows in your bag right away, and one you put on leaves it.
+- After you take a job suit off, your job suits show a ten-minute countdown, as in the original.
+- The structures need a server on this version. On an older server only the fences show.
+
+## v0.1.834 (2026-12-26)
+
+The Jupiter temple's supply soldier opens his shop
+
+- The supply soldier in the Jupiter temple's camp now sells potions, arrows and bolts for gold.
+- His shop needs a server on this version with its shop file installed.
+- The feature list was checked again. Instanced dungeons and their monsters, Alexandria, the Holy Water Temple and NPC conversations are now listed as supported.
+
+## v0.1.833 (2026-12-26)
+
+Trade goods have their own calculator window, and Sell All asks first
+
+- Drag a trade good onto your transport to open the trade calculator. It shows the cost and how many stars the load will have.
+- Pick a number of stars and it fills in the quantity for you.
+- Buying more than one stack works in one go, with a box to cancel it.
+- Right-click goods on your transport, or drag them onto the store, to sell them. The window shows what you paid, what you get and the profit.
+- Sell All asks before it sells, and can be cancelled while it runs.
+- The transport's total amount and the trade prices could be far too low. They now use the store's price.
+- The "Move all to inventory" button no longer covers the transport's total. On a pickup pet it now works.
+
+## v0.1.832 (2026-12-26)
+
+New characters get a guide, and the Help window lists the quests for your level
+
+- A new character is shown short pages about the game as they become useful: the welcome at the first login, the minimap at the first step, and how to fight outside the town.
+- More pages come with your first damage, skill points, item, level, shop, party and stall.
+- Each page opens by itself once. Read it again in the Help window (H) on the Guide tab.
+- Turn off "Open the guide" on the Setting tab of the options and an icon blinks under the minimap instead. Click it to read the page.
+- Characters made before this version count as having seen the guide, so nothing pops up for them.
+- The Help window's Quest tab lists quests by place, up to ten levels above yours. Yellow is your level, red is still too high and grey is finished.
+- Click a quest there to read its task, its reward and who gives it.
+- The Help tab now has the game's own chapters below ours.
+- The Help window can show pictures now.
+- Every row of the Setting tab can be changed.
+- The guide needs the server and the client on this version.
+
+## v0.1.831 (2026-12-26)
+
+The whole alchemy window works, and quests let you pick your reward
+
+- Split materials into elements. Put up to eight stacks in the first tab of the alchemy window (Y). It takes Void Rondo.
+- Break equipment you do not need into elements, alchemy stones and attribute stones. It takes Destroyer Rondo, and it asks first. The piece is gone for good.
+- Better gear gives more, and a higher plus adds to it. Sealed gear also gives an advanced elixir.
+- Make a stone from a tablet and the four elements it names. This cannot fail.
+- The window shows what each step needs and how much you have.
+- Some quests offer several weapons and let you pick one. The reward window now lets you choose and asks before you take it.
+- These quests used to hand over every weapon on the list. They now give the one you pick.
+- The quest reward window has its own look, with the EXP, gold and items laid out.
+- The alchemy tabs and picking a reward need the server and the client on this version. An older client cannot claim a quest that asks you to pick.
+
+## v0.1.830 (2026-12-26)
+
+Rogues can turn into monsters
+
+- Mask of the Monster works. Kill a monster, use the skill beside its body and you get a mask of it.
+- Use the mask to become that monster for 15 minutes, with its body, speed and attack. Other players see you as the monster too.
+- The mask has to match: the skill's level limits which monsters it takes, and you cannot turn into one above your own level.
+- A mask's tooltip names the monster it holds. Getting on a mount ends the shape.
+- Hunting Point marks your target with a red arrow on the minimap and the world map, however far they run within the skill's range. Hiding ends it.
+- When a Rogue uses Scorn on you, you see a red mark over them and a line with their name.
+- Mask of the Monster and Hunting Point need a server on this version too.
+
+## v0.1.829 (2026-12-26)
+
+Your hotbar follows your character, and long reuse times stay on it
+
+- Your hotbar is saved on the server and follows your character to another PC. This needs a server on this version.
+- Skills and items with a reuse time of five minutes or more show the time left again after you log back in. This needs a server on this version.
+- Fireworks, the guild recall scroll and other special items show their reuse time in the bag and on the hotbar.
+- Hover over an NPC's icon on a town's map or a dungeon floor to see who stands there.
+- Click a socket stone's skill to pick it up and put it on a hotbar.
+- For servers: long reuse times survive a restart, a skill of five minutes or more holds its whole group as in the original game, and the GM commands /kill and /damage work on monsters inside dungeons.
+
+## v0.1.828 (2026-12-26)
+
+Devil's and Angel's Spirit skills on every hotbar
+
+- The two black boxes behind the Spirit's skills on the inventory's avatar page are gone.
+- Hover over a Spirit's skill to see what it does: its duration, bonuses and reuse time.
+- A Spirit's skills can be put on any hotbar and used from there. Click the icon, then the slot.
+- Taking the Spirit off removes its skills from the hotbars, as in the original game.
+
 ## v0.1.827 (2026-12-26)
 
 The Job Temple's rooms are won by reputation
@@ -23,193 +200,3 @@ ShinMoo fights beside you, and the pet bar shows your pet's buffs
 - ShinMoo, the companion of the Baekryeong quest, goes for a monster that hits you. The server must be updated for this.
 - The pet bar under your portrait shows your pet's buffs and states.
 - The pet bar's warning blinks when your pet's health is low.
-
-## v0.1.824 (2026-12-25)
-
-Opening a stall or the open market stops you following another player
-
-- Opening a stall or the open market while you follow another player ends the following, as in the original. Before, you went on following from inside it. The server must be updated for this.
-- Thanks to Zeidev.
-
-## v0.1.823 (2026-12-25)
-
-Talks with NPCs end when you die or change zones
-
-- Dying while an NPC's window is open now closes it, and the talk ends. The server must be updated for this.
-- After a teleport with an NPC's window open, the next NPC no longer refuses to talk because you are still busy with the last one. The server must be updated for this.
-- Thanks to Zeidev.
-
-## v0.1.822 (2026-12-25)
-
-Players who disconnect leave at once, attack animations start at their beginning
-
-- A player who disconnects is gone from the others' screens at once, without waiting for the server to save their position. The server must be updated for this.
-- When the server stops, a player who had just reconnected is saved where they are now, not where the old connection left them. The server must be updated for this.
-- An attack, a hit or a death plays from its first frame when the game runs at a low frame rate. Before, it could start partway through.
-- An old way to leave a guild that the original never had is gone. Leaving at the guild NPC works as before, and a guild master still cannot leave.
-- Thanks to Zeidev.
-
-## v0.1.821 (2026-12-25)
-
-Pets and monsters at their own size, return scrolls inside instances
-
-- Monsters and pets are drawn at the size the game's data gives each species, as in the original. Many look bigger or smaller than before.
-- Auras and glows placed beside a creature are drawn: the snake gate, the treasure box, two siege towers and others.
-- A monster standing on a raised floor, such as Jangan's plaza, stands on it and not in the ground under it.
-- A click on still water lands on its surface. A click on a lake or a river still goes through to its bed, as in the original.
-- A return scroll works inside the Forgotten World, the temples, the Pharaoh's tomb and other instances. The server must be updated for this.
-- A battle arena still refuses a return scroll, and a reverse return scroll is still refused in every instance.
-- Thanks to Zeidev.
-
-## v0.1.820 (2026-12-25)
-
-Click a pet anywhere on its body
-
-- You can click a pet, a mount or a monster anywhere on its body, its head and tail too.
-- Players far away no longer show a weapon while they ride, play an emote or are in a devil's spirit.
-- A death that respawns you at once closes your trade and your stall and clears your queued potions, as any other death does.
-- A server restart keeps the last seconds of a murderer's penalty countdown.
-- The server must be updated for the last two.
-- Thanks to Zeidev for the far players' weapons and the death fix.
-
-## v0.1.819 (2026-12-25)
-
-Weapons hidden in a devil's spirit
-
-- Other players' weapons and shields are hidden while they stand or move in a devil's spirit, as yours are. Before, a player who came into view in the spirit could still hold a weapon.
-- The server needs no update for this.
-- Thanks to Zeidev.
-
-## v0.1.818 (2026-12-25)
-
-Devil's spirit attacks swing your weapon
-
-- Attacks in a devil's spirit swing the weapon you hold, a bow included, not a bare fist.
-- The arrow keys cancel your attack at most once every 2 seconds, as in the original. Before, every quick press sent a cancel.
-- The server needs no update for these.
-- Thanks to Zeidev for both.
-
-## v0.1.817 (2026-12-25)
-
-Pets stop at fortress gates
-
-- Pets, mounts and transports stop at a closed fortress gate or a barricade, as you do. A pet that is held back comes to you after a few tries.
-- Monsters stop at a closed fortress gate or a barricade too. Before, they walked through.
-- When a skill hits several monsters, all of them show the health they lost. Before, only the first one did for the player who cast it.
-- A monster killed by the splash of a normal swing now falls for the player who killed it too.
-- You can put an avatar item you are wearing on the quick slot bar. The slot works once the item is back in your bag.
-- For GMs: /goto with a unique's name takes you to where it stands now.
-- The server must be updated for all of these but the quick slot.
-- Thanks to Zeidev for all of them.
-
-## v0.1.816 (2026-12-25)
-
-The helper mark
-
-- The Helper action works: it puts the helper mark over your character for everyone around to see, and takes it off again. The mark is kept when you log out. A Free PvP cape or a guild war mark is shown instead of it while you have one.
-- The beginner's mark goes away for everyone as soon as you reach level 20.
-- Attack skills that need no target can no longer be used while you stand in a town. You can still attack a monster outside from there with an aimed skill.
-- The client and the server must be updated together for these changes.
-- Thanks to Zeidev for all of them.
-
-## v0.1.815 (2026-12-25)
-
-Quest signs on the world map
-
-- The world map marks the NPCs of the quest you are tracking, as the minimap does.
-- You can put an item you are wearing on the quick slot bar; the slot works once the item is back in your bag. Thanks to Zeidev.
-- When a target is gone, or a skill is not ready or not known, the game says so in its own words.
-- Moving an item while your job suit is changing cancels the change, and the move is refused. Thanks to Zeidev.
-
-## v0.1.814 (2026-12-25)
-
-Santa So-Ok comes to town
-
-- At Christmas, Santa So-Ok dances in the towns in Event So-Ok's place. You can still sign up for Capture the Flag with her.
-- The Carnival Managers Jooa and Vivi stand in the towns in summer, and a family and a yutnori player come to Jangan for Lunar New Year.
-- These visitors come and go with the server's seasonal decorations.
-- Holding V now hides pets and mounts too, yours included. Only the mount you are riding stays.
-- Page numbers and their square brackets now line up in the stall network and the consignment window. Other small captions that sat a little low or off-centre are fixed too, such as the Auto Potion's number box and the mastery titles.
-
-## v0.1.813 (2026-12-25)
-
-Premiums come and go as one, and fairer duels
-
-- A premium's icons now start and end together. Clearing a player's buffs from a control program such as OpenFilter ends the whole premium.
-- The Premium Remover now takes away everything a premium gave, even when part of it is already gone. You can use another premium right after.
-- A premium's buff now runs out together with the rest of the premium. Before, its time stood still while you were logged out.
-- Duels use the same damage rules as other fights between players: the weapon's own hits, magic against magic defence, mastery and parry. Duel damage changes with it.
-- A right click while you hold a quick slot's icon takes it off the bar.
-- Second- and third-stage Nasrun outfits show their effects while you move, with the starting sound.
-- Thanks to Zeidev for the duels, the quick slots and the Nasrun effects.
-
-## v0.1.812 (2026-12-25)
-
-Warehouse: Alt+click for the guild's, and a quicker refusal
-
-- Alt+click works in the guild warehouse: it puts a bag item in and takes a stored item back while your inventory is open, without a question.
-- An item that cannot be stored is refused at once when you drop it on a warehouse, before the fee box opens.
-- Thanks to Zeidev for both changes.
-
-## v0.1.811 (2026-12-25)
-
-Options' Game tab, a collection book, and more quests
-
-- The Setting tab in Options works: hide names, refuse whispers, party invitations and trades, show state bars over heads, change the camera and more. Two of its rows are still inactive.
-- New characters can show the beginner's mark beside their name until level 20 (needs an updated server).
-- The commander and the deputy of a guild have a mark over their heads in a fortress war: white for your own side, red between defenders and attackers, blue between attackers. A guild position also stands behind the guild's name (needs an updated server).
-- The collection book: right-click a talisman from the Forgotten World to file it, read its story, and finish the four quests that ask for a full page (needs an updated server).
-- Four older quests can be done now, among them the seeds and the soldier's letter: 671 of 696 quests in all (needs an updated server).
-- The world map's guide opens from its left edge: towns, fields, dungeons and monsters by level. Click one and the map shows it. The box under the map marks where monsters around your level live.
-- The button that returns you to your fortress shows how long you still have to wait.
-- Escape closes the fortress windows.
-- A blow's damage number and effect are no longer lost when its target disappears during the attack.
-- A rare crash in clients without the native parts is fixed.
-- Alt+click puts a bag item in the warehouse and takes it back, without a question.
-- The warehouse refuses items that cannot be stored (needs an updated server).
-- When the server closes the connection, the game says so and closes on Confirm.
-- The mouse cursor changes at once when a window opens or closes under it.
-- For server owners: export the quests again to get the collection book (`collection_book.csv`), and the items for the warehouse's rule.
-- Thanks to Zeidev for the warehouse, connection and cursor changes.
-
-## v0.1.810 (2026-12-25)
-
-Practice fortress wars, and fixes from Zeidev
-
-- The minimap's signs for monsters, NPCs and other players are no longer cut off at the edge of its frame.
-- The exchange window now trusts members of your union's guilds, as it does friends and your own guild.
-- The character in the equipment window holds still while the window is closed, and goes on from there when you open it.
-- For server owners: the `swarm` tool can hold a practice fortress war on a test server. `swarm war` fills whole guilds with bots that sign up, enter, break gates and towers, fight, die and return, and it reports what happened.
-- Fortress War was tried this way with up to 90 fighters in four guilds: a guild took the fortress, attackers were kept out for five minutes and then let back in, and the rewards arrived. No fault was found in the game.
-- An unused part of the client was removed and the to-do list brought up to date.
-- Thanks to Zeidev for the minimap, exchange, equipment window and to-do list changes.
-
-## v0.1.809 (2026-12-24)
-
-Fortress War, and items go into a pet's bag again
-
-- Fortress War is here, for the fortresses of Jangan, Hotan and Bandit. Guild masters sign up with the fortress official in Jangan or Hotan from 0:00 to 12:00 server time, and the war runs from 13:30 to 15:30, every day. Signing up to attack costs 1,000,000 gold, or 500,000 for the Bandit Fortress.
-- Break the gates and guard towers, then take the heart to win the fortress. Damaged structures burn and smoke, and stay damaged until the holder repairs them.
-- The guild that holds a fortress sets its tax and collects it, hires its clerks and guards, and makes items with its blacksmith and trainer. Its members can also buy blessings and enter the Cave of Discipline.
-- Kills in the war pay skill experience, and the larger goals a scroll as well. A window shows the war's record.
-- The fortress clerks in Jangan, Hotan and Constantinople sell siege hammers and axes.
-- Every town now shows and charges its own fortress's tax. All of them showed Jangan's before.
-- Items can be moved into a collector pet's bag again, and their tooltips show there. If an item is not allowed in, the game now says so.
-- Battle Arena pays the full skill experience it announces.
-- Attack pets move when they hit a monster.
-- The minimap shows pets, horses and transports.
-- Wearing a complete armour set shows the set's own look, for sets that have one.
-- Weapons swing correctly with a devil's spirit on, and the bow no longer keeps its arrow after a shot.
-- A click in a text box puts the cursor where you clicked.
-- Fortress War, the full Battle Arena reward and the attack pets' swing need the server update too.
-- Thanks to Zeidev for the pet swing, minimap, armour set, devil's spirit and text box changes.
-
-## v0.1.808 (2026-12-24)
-
-Rain that keeps up with you, and snow all through Christmas
-
-- Rain and snow now fall around your character. They no longer trail behind the camera when you walk, run or ride.
-- With Christmas on, it snows steadily in every outdoor area, with no rain or thunder until the event ends.
-- Skills that share a cooldown now show the longest time left in their group.
-- An attack pet no longer runs off after you change zones.
-- The Christmas snow and the attack pet fix need the server update too.

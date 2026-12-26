@@ -322,6 +322,7 @@ func TestScoped934ItemByZone(t *testing.T) {
 // the one asked stands (a job suit), the event naming the other; out of
 // scope the request box goes out.
 func TestScoped934Exchange(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	f := setupTradeTest(t)
 	jobState934(t, f.ariaID, f.bramID)
 	a, _ := f.hub.EntityByCharacterID(f.ariaID)
@@ -401,6 +402,7 @@ func TestScoped934Stall(t *testing.T) {
 // the invitation to a formed party refused; the matching entry and the
 // request to join one refused.
 func TestScoped934Party(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	w := newPartyWorld(t)
 	jobState934(t, w.ids["Aria"], w.ids["Bram"], w.ids["Cato"])
 	a, _ := w.hub.FindByName("Aria")
@@ -443,6 +445,7 @@ func TestScoped934Party(t *testing.T) {
 }
 
 func TestScoped934PartyMatching(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	w, _ := newMatchWorld(t)
 	jobState934(t, w.ids["Bram"])
 	withRules934(t, `[{"id":"no-matching","what":{"actions":["party"]},"where":{}}]`)
@@ -559,6 +562,7 @@ func TestScoped934PK(t *testing.T) {
 // The trade at a specialty shop: refused 0x181f for a trader in its suit
 // (job_mode), and on to the engine's own checks out of scope (no transport).
 func TestScoped934Trade(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	ctx := context.Background()
 	items := refdata.NewMemStore()
 	if err := items.ImportItems(ctx, []refdata.Item{{ID: fxGood, CodeName: "ITEM_ETC_TRADE_CH_01", MaxStack: 5000,

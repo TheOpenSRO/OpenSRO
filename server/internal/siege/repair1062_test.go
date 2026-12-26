@@ -40,4 +40,9 @@ func TestEncodeStructs1062(t *testing.T) {
 	if !bytes.Equal(got, want) {
 		t.Fatalf("got % x, want % x", got, want)
 	}
+	// Round 1161: a camp's guild behind it.
+	got = EncodeStructs(1, []StructRow{{ID: 88, Object: 7, HP: 300, State: 1, Guild: "Ab"}})
+	if want = append(want[:len(want)-1], 1, 2, 0, 'A', 'b'); !bytes.Equal(got, want) {
+		t.Fatalf("a camp: got % x, want % x", got, want)
+	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/guild"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/jobs"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
@@ -225,6 +226,31 @@ func TestChatAllAndWhisper(t *testing.T) {
 	w.b.say(ChatWhisper, 3, "Ghost", "hello?")
 	if r := w.b.result(); r.OK || r.Code != ChatErrCantFindTarget || r.Target != "Ghost" || r.Index != 3 {
 		t.Fatalf("whisper to nobody = %+v, want code 3 naming Ghost", r)
+	}
+}
+
+// TestChatOfASuitedPlayer: an ordinary line from a player in a job suit goes
+// out under "*" and the alias, as its body is named; a whisper keeps the name.
+func TestChatOfASuitedPlayer(t *testing.T) {
+	w := newChatWorld(t)
+	bram, ok := findByNameCluster(w.hub, "Bram")
+	if !ok {
+		t.Fatal("Bram is not in the world")
+	}
+	id := bram.CharacterID
+	jobStates.Store(id, byte(jobs.StateThief))
+	jobRecs.Store(id, jobs.Record{CharID: id, Kind: jobs.KindThief, Alias: "Nightcap"})
+	t.Cleanup(func() { jobStates.Delete(id); jobRecs.Delete(id) })
+
+	w.b.say(ChatAll, 1, "", "hand it over")
+	w.b.result()
+	if u := w.a.update(); *u != (ChatUpdate{Type: ChatAll, Sender: "*Nightcap", Message: "hand it over"}) {
+		t.Fatalf("heard %+v", u)
+	}
+	w.b.say(ChatWhisper, 2, "Aria", "it is me")
+	w.b.result()
+	if u := w.a.update(); u.Sender != "Bram" {
+		t.Fatalf("whisper from %q", u.Sender)
 	}
 }
 

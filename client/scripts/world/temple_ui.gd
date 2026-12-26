@@ -16,6 +16,11 @@ const ASSOCIATES := ["NPC_SD_M_AREA_MERCHANT", "NPC_SD_M_AREA_HUNTER", "NPC_SD_T
 ## c:0x58f067).
 const POINTS_EVERY_S := 10.0
 
+## Round 1173: the gates whose talk names the two sides (READ c:0x700440), and
+## the one that names its room's players (READ c:0x6fac20).
+const SIDE_GATES := ["STORE_DESERT_MERCHANT_HUNTER_GATE", "STORE_DESERT_THIEF_GATE"]
+const SETH_GATE := "INS_TEMPLE_SETH_TELEPORT"
+
 var world: Node
 var window: TempleReputationWindow
 var icon: TempleReputationIcon
@@ -27,10 +32,11 @@ func setup(w: Node) -> void:
 	NetClient.register_handler(TempleNet.OP_BOARD_ACK, on_board)
 	NetClient.register_handler(TempleNet.OP_POINTS_ACK, on_points)
 	NetClient.register_handler(TempleNet.OP_ICON, on_icon)
+	NetClient.register_handler(TempleNet.OP_SIDES_RESULT, on_sides)
 
 func _exit_tree() -> void:
 	# The table outlives this node: later news goes nowhere.
-	for op in [TempleNet.OP_BOARD_ACK, TempleNet.OP_POINTS_ACK, TempleNet.OP_ICON]:
+	for op in [TempleNet.OP_BOARD_ACK, TempleNet.OP_POINTS_ACK, TempleNet.OP_ICON, TempleNet.OP_SIDES_RESULT]:
 		NetClient.register_handler(op, func(_d: PackedByteArray) -> void: pass)
 	world = null
 
@@ -52,6 +58,20 @@ func handle_service(key: String) -> bool:
 		return false
 	_send(TempleNet.encode_npc(int(world.call("_talk_npc_uid"))))
 	return true
+
+## The talk with gate `code` opened: asks who is inside, for a desert gate.
+func ask_sides(code: String) -> void:
+	if code in SIDE_GATES:
+		_send(PackedByteArray(), TempleNet.OP_SIDES)
+
+func on_sides(data: PackedByteArray) -> void:
+	var d := TempleNet.decode_sides(data)
+	if d.is_empty():
+		return
+	var lines := TempleNet.side_lines(int(d[0]), int(d[1]), _text)
+	print("TEMPLE sides %s -> %s" % [str(d), str(lines)])
+	if not lines.is_empty():
+		world.call("_note_open_gate", SIDE_GATES, lines)
 
 func on_board(data: PackedByteArray) -> void:
 	var d := TempleNet.decode_board(data)

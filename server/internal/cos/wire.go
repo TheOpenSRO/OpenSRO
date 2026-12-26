@@ -47,6 +47,7 @@ const (
 	CommandTurn   = 4 // u16 angle: an arrow turn, ridden (c:0x9eb470; round 808)
 	CommandPick   = 8 // u32 item uid (the ability pet's own pick, s:CAIState_PICKITEM)
 	CommandFollow = 9
+	CommandCharm  = 11 // the action window's charming action (c:0x7946cf; round 1170)
 )
 
 // SpawnRecord is a CICCos spawn record, written as the client's CICCos slot

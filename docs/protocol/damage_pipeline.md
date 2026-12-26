@@ -447,7 +447,7 @@ selector sets to 1..4 in four cases — all of them only when the **attacker is 
 | kind | selected when | damage | status |
 |---|---|---|---|
 | 0 | none of the below | the computed blow — this page | implemented |
-| 1 | the attacker's attached object carries `'msch'` with value[0] == 1 | `Formula_RollLevelDamage` — a roll from the two levels, no weapon | identified, **not modelled** |
+| 1 | the attacker's attached object carries `'msch'` with value[0] == 1 | `Formula_RollLevelDamage` — a roll from the two levels, no weapon | modelled (round 1152) |
 | 2 | the target is on the hard-coded event list | the list's own 16-bit value | implemented |
 | 3 | the target is a fortress structure or flag | `FUN_0040f990` (736 bytes) | identified, **formula unread** |
 | 4 | the weapon-slot item has TypeID4 == 16 | exactly **1** | implemented |

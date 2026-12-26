@@ -46,6 +46,8 @@ func _ifpartymatch() -> String:
 			["GDR_PARTYMATCH_REGISTER_BTN", "452,434,0,0", 18], ["GDR_PARTYMATCH_AUTO_MATCH_BTN", "231,434,0,0", 17],
 			["GDR_PARTYMATCH_WHISPER_BTN", "130,434,0,0", 16], ["GDR_PARTYMATCH_PARTY_JOIN_BTN", "29,434,0,0", 15]]:
 		create += _c(spec[0], "CIFButton", spec[1], spec[2])
+	for spec in [["ID", 28, 60], ["TYPE", 76, 61], ["RACE", 117, 62], ["NAME", 165, 63], ["OBJECT", 587, 65], ["NUM", 635, 66], ["LEVEL", 676, 67]]:
+		create += _c("GDR_PARTYMATCH_SLOTLIST_%s_BTN" % spec[0], "CIFButton", "%d,122,0,0" % spec[1], spec[2])
 	create += _c("GDR_PARTYMATCH_SLOTLIST_BLACKSQUARE", "CIFStretchWnd", "25,119,735,305", 6)
 	var search := ""
 	search += _c("GDR_PARTYMATCH_UPDATE_BTN", "CIFButton", "635,73,0,0", 56)
@@ -233,6 +235,47 @@ func _test_join(builder: UiBuilder) -> void:
 		prog.advance(5000)
 		_check(not is_instance_valid(prog) or prog.is_queued_for_deletion(), "it closes itself at 10 s")
 	_check(w.enabled(PartyMatchWindow.BTN_JOIN), "Join is back once it has closed")
+	(made[3] as Control).queue_free()
+
+## Round 1166: the headers sort (0x73e050) and a row tells how it shares.
+func _test_sort(builder: UiBuilder) -> void:
+	var made := _make(builder, "Zed", 30)
+	var w: PartyMatchWindow = made[0]
+	var p := PartyMatchNet.Page.new()
+	p.ok = true
+	p.page_count = 1
+	for spec in [[5, "bob", 0, 1, 3, 2, 10, 30], [9, "Cat", 1, 4, 0, 1, 9, 20], [7, "Ann", 0, 2, 1, 0, 9, 110]]:
+		var r := PartyMatchNet.Row.new()
+		r.number = spec[0]
+		r.leader_name = spec[1]
+		r.race = spec[2]
+		r.members = spec[3]
+		r.flags = spec[4]
+		r.purpose = spec[5]
+		r.min_level = spec[6]
+		r.max_level = spec[7]
+		p.rows.append(r)
+	(made[1] as PartyMatchState).handle(PartyMatchNet.encode_page_ack(p), PartyMatchNet.OP_PAGE_ACK)
+	var ids := func() -> Array: return w.records().map(func(r: PartyMatchNet.Row) -> int: return r.number)
+	_check(ids.call() == [5, 9, 7], "a page comes as sent")
+	w.select_slot(1)
+	(w.node("GDR_PARTYMATCH_SLOTLIST_ID_BTN") as BaseButton).pressed.emit()
+	_check(ids.call() == [9, 7, 5] and _slot_text(w, 0, "GDR_PARTYMATCH_SLOT_ID") == "9", "the first click on No. sorts from the highest (got %s)" % [ids.call()])
+	_check(w.selected_slot == -1 and w.selected_number == 0, "and lets the selection go")
+	w.press_header("GDR_PARTYMATCH_SLOTLIST_ID_BTN")
+	_check(ids.call() == [5, 7, 9], "the second from the lowest")
+	w.press_header("GDR_PARTYMATCH_SLOTLIST_ID_BTN")
+	_check(ids.call() == [9, 7, 5], "and round again")
+	var want := {"TYPE": [5, 7, 9], "RACE": [9, 5, 7], "NAME": [9, 5, 7], "OBJECT": [5, 9, 7], "NUM": [9, 7, 5], "LEVEL": [9, 7, 5]}
+	for n in want:
+		w.press_header("GDR_PARTYMATCH_SLOTLIST_%s_BTN" % n)
+		_check(ids.call() == want[n], "%s: from the highest first, texts as texts (got %s)" % [n, ids.call()])
+	w.press_header("GDR_PARTYMATCH_SLOTLIST_ID_BTN")
+	var tips := []
+	for i in 4:
+		tips.append(HelpTips.tip_text(w.node("GDR_PARTYMATCH_SLOTLIST_SLOT_%02d" % i)))
+	_check(tips == ["Exp Free-For-All\n<UIIT_STT_PARTY_ITEM_SELF>", "<UIIT_STT_PARTY_EXP_SHARE>\n<UIIT_STT_PARTY_ITEM_SELF>",
+		"<UIIT_STT_PARTY_EXP_SHARE>\nItem Auto Share", ""], "a row's tooltip says how it shares (0x740750, got %s)" % [tips])
 	(made[3] as Control).queue_free()
 
 func _test_search(builder: UiBuilder) -> void:
@@ -531,6 +574,7 @@ func _initialize() -> void:
 	_test_list(builder)
 	_test_join(builder)
 	_test_search(builder)
+	_test_sort(builder)
 	_test_register(builder)
 	_test_req_join(builder)
 	_test_full_party_delete(builder)

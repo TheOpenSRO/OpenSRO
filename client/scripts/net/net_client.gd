@@ -638,6 +638,8 @@ var party := PartyState.new()
 ## The quest log and its messages (round 785, QuestState; the opcodes are
 ## routed through register_handler at _init).
 var quest := QuestState.new()
+## Round 1157: the new player's guide.
+var event_guide := EventGuide.new()
 ## Round 821: the player's guild as the original keeps it (the guild block,
 ## GuildData), which the guild window draws.
 var guild_data := GuildData.new()
@@ -723,6 +725,8 @@ signal chat_update(update: ChatNet.Update)
 signal unique_notice(notice: UniqueNoticeNet.Notice)
 ## The server's answer to a line this client sent (0xB025's fields).
 signal chat_result(result: ChatNet.Result)
+## The server shut the chat box for `seconds` (0x302d, round 1177).
+signal chat_shut(seconds: int)
 
 
 signal duel_challenge_result(ok: bool, reason: String)
@@ -1587,6 +1591,7 @@ func _forget_session_lists() -> void:
 	silk_balances = [0, 0, 0]
 	has_silk = false
 	quest.reset()
+	event_guide.reset()
 	# A new entry starts with no COS (round 803 fix): the server tells this
 	# entry's own with 0x30C8 after it. Kept, the COS of the last session --
 	# a disconnect or a server restart sends no 0x30C9 removal -- came back
@@ -1956,6 +1961,15 @@ func use_item_option(char_name: String, inventory_slot: int, option: int, target
 func save_auto_potion(settings: PackedByteArray) -> void:
 	_send(AutoPotionNet.OP_SAVE, AutoPotionNet.encode_save(settings))
 
+## One quick slot of the bar (round 1151): the original's 0x7158 type 1.
+func save_quick_slot(slot: int, record: Array) -> void:
+	_send(AutoPotionNet.OP_SAVE, HotbarStore.encode_slot(slot, record))
+
+## Asks for the bar the server keeps (HotbarStore.OP_BAR; an older server does
+## not answer).
+func load_quick_slots() -> void:
+	_send(HotbarStore.OP_LOAD, PackedByteArray())
+
 ## Asks for the saved Auto potion settings (answered by auto_potion_config).
 func load_auto_potion() -> void:
 	_send(AutoPotionNet.OP_LOAD, PackedByteArray())
@@ -2170,6 +2184,9 @@ func send_cos_pick(uid: int, item: int) -> void:
 func send_cos_follow(uid: int) -> void:
 	_send(CosNet.OP_COMMAND, CosNet.encode_command_follow(uid))
 
+func send_cos_charm(uid: int) -> void:
+	_send(CosNet.OP_COMMAND, CosNet.encode_command_charm(uid))
+
 func send_cos_ride(mount: bool, uid: int) -> void:
 	_send(CosNet.OP_RIDE, CosNet.encode_ride(mount, uid))
 
@@ -2315,6 +2332,9 @@ func _init() -> void:
 	# The quest messages (round 785).
 	quest.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
 	quest.register_with(self)
+	event_guide.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
+	for op in [EventGuide.OP_STATE, EventGuide.OP_SEEN_RESULT]:
+		register_handler(op, event_guide.handle.bind(op))
 	guild_data.register_with(self)
 	for op in GuildOpsNet.RESULT_OPCODES:
 		register_handler(op, func(data: PackedByteArray) -> void: guild_ops.handle(op, data))
@@ -3980,6 +4000,9 @@ func _dispatch(p: Packet) -> void:
 			var r := ChatNet.decode_result(p.data)
 			if r != null:
 				chat_result.emit(r)
+		ChatNet.OP_SHUT:
+			if p.data.size() == 1:
+				chat_shut.emit(p.data[0])
 		DuelNet.OP_CHALLENGE_RESULT:
 			var r := Auth.decode_result(p.data)
 			duel_challenge_result.emit(r.ok, r.reason if r.error == "" else r.error)
@@ -4173,6 +4196,10 @@ func _dispatch(p: Packet) -> void:
 				recall_designate_result.emit(r)
 		AlchemyNet.OP_REINFORCE_RESULT, AlchemyNet.OP_STONE_RESULT:
 			var r := AlchemyNet.decode_result(p.data, p.opcode == AlchemyNet.OP_REINFORCE_RESULT)
+			if r != null:
+				alchemy_result.emit(r)
+		AlchemyNet.OP_COMPOUND_RESULT:
+			var r := AlchemyNet.decode_compound(p.data)
 			if r != null:
 				alchemy_result.emit(r)
 		AlchemyNet.OP_SOCKET_RESULT:

@@ -3741,8 +3741,14 @@ draw slot (`GlobalDataManager::FUN_009c4aa0` 0x9c4aa0) tests the view frustum (t
 vslot 0x14) and, when graphics option 0x17 is on, passes a LOD factor -- the object's vslot 0x44
 divided by the double **800.0** at 0xd83080 (`fdiv` at 0x9c4c05) -- to the model's draw
 (vslot 8), with a GM log line `"[%s] LOD Level Change [scale : %f ] (%d) => (%d)"`. That is a
-mesh LOD (the draw indexes `pFDB->Indices[iLOD]`), not an animation one; OpenSRO has no LOD
-meshes (OPEN). No distance test on posing a character was found; OpenSRO's animation LOD
+mesh LOD (the draw indexes `pFDB->Indices[iLOD]`), not an animation one. **Round 1172, READ:** the
+distance is the camera's (+0xd0, 0x9d7018); a character's is multiplied by 1.3 - 0.09 x its radius
+(0x503495, 0x5034a9; radius = characterInfo Size x 0.5 x scale, FUN_009c7740); the result, clamped
+to 0..1, x 4, truncated, is the level (`CCompChar::FUN_00c25620`). The own player and an exact
+CICMonster of rarity 3 or 8 pass 0. The option is a switch the title screen turns off and leaving it
+turns on (0x86b274, 0x864821); a console command (Char, Lod) flips it. A record flag (+0x39 bit 4)
+would also force 0; no row of the archive's table sets it. OpenSRO draws the same levels
+(`MeshLod`, `BmsReader.lod_sets`). No distance test on posing a character was found; OpenSRO's animation LOD
 (`MonsterCrowd.pose_interval`) is OURS.
 
 ## Nests on the map (round 660)

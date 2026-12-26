@@ -30,6 +30,8 @@ const OP_ABANDON_RESULT := 0xB0D9
 ## 0x70D8 / 0xB0D8: the quest window's reward button (FUN_006e4ec0 /
 ## FUN_00881450).
 const OP_CLAIM := 0x70D8
+## {u32 quest}: the use bar's cancel (round 1171).
+const OP_STOP_USE := 0x70DB
 const OP_CLAIM_RESULT := 0xB0D8
 ## 0x30EC: a quest notice, {string key} (round 819; the server's
 ## SendQuestEventMessage, s:0x4ed4a0; the client's FUN_00884a30 shows the

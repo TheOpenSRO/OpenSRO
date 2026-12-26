@@ -250,6 +250,33 @@ var _groups := {}             # group key -> Group
 ## groups' layer masks go to 0 -- the same cheap switch _show_group uses --
 ## and come back as each group's own state wants on release.
 var hidden := false
+## Round 1165: the holders (instance ids) of bodies not drawn one by one, for
+## the keys that hide a fortress war's sides. Such a body is drawn too small to
+## see: its groups hold others' instances too, so no layer mask can do it.
+var _unseen := {}
+const UNSEEN_SCALE := 0.0001
+
+## Hides or shows the far body of `node`, now or whenever it is far.
+func set_unseen(node: Node3D, on: bool) -> void:
+	if on == _unseen.has(node.get_instance_id()):
+		return
+	if on:
+		_unseen[node.get_instance_id()] = true
+	else:
+		_unseen.erase(node.get_instance_id())
+	var b: Body = _by_node.get(node)
+	if b != null:
+		_write_transform(b)
+
+## No holder is hidden by itself any more.
+func clear_unseen() -> void:
+	var ids := _unseen.keys()
+	_unseen.clear()
+	for id in ids:
+		var b: Body = _by_node.get(instance_from_id(id))
+		if b != null:
+			_write_transform(b)
+
 ## Round 759: the groups whose instances changed since the last push, and the
 ## instances in every group (kept as they come and go).
 var _dirty_groups := {}       # Group -> true
@@ -1712,6 +1739,8 @@ func _update_transform(b: Body) -> void:
 func _write_transform(b: Body) -> void:
 	var t := b.node.global_transform * b.local if b.node.is_inside_tree() else b.local
 	b.xf = t
+	if not _unseen.is_empty() and _unseen.has(b.node.get_instance_id()):
+		t.basis = t.basis.scaled(Vector3.ONE * UNSEEN_SCALE)
 	var o := b.slot * FLOATS_PER_BODY
 	_body_data[o] = t.basis.x.x
 	_body_data[o + 1] = t.basis.y.x

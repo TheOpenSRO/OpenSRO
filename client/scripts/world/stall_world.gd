@@ -52,6 +52,7 @@ class_name StallWorld
 const VENDOR_ACTION := 80
 const BOOTH_NODE := "StallBooth"
 const TITLE_NODE := "StallTitle"
+const SpeechLine := preload("res://scripts/world/speech_line.gd")
 ## The title over the name plate's point, in plate pixels (READ, above): the
 ## guild line's 20 px, then half the item's 14 rows and 10.
 const TITLE_RAISE_PX := 20.0 + 14.0 * 0.5 + 10.0
@@ -122,12 +123,14 @@ func apply(uid: int, node: Node3D, race: int, top: float) -> void:
 		world._retail_plate_look(title, StallNet.TITLE_COLOUR)
 		node.add_child(title)
 	else:
-		title.text = text
 		title.position.y = top * (1.0 + world.NAME_PLATE_CLEARANCE_FRACTION)
 	# Round 840: TITLE_RAISE_PX over the name's point, in its font pixels as
 	# the guild line is placed (World3D._layout_guild_line).
 	var name_plate := node.get_node_or_null("Name") as Label3D
-	title.offset.y = (name_plate.offset.y if name_plate != null else 0.0) + TITLE_RAISE_PX * world._plate_fk(title)
+	# Round 1169: the item breaks past 200 px (SpeechLine), and the guild
+	# line's 20 px count only while guild names show (c:0x9df0a8).
+	var title_rows := SpeechLine.lay(title, text, world._plate_fk(title))
+	SpeechLine.place(title, name_plate, title_rows, GameOptions.on("name_guild"), world._plate_fk(title))
 	# Round 842: the title's own box follows it up (and its new text's width).
 	# It was fitted when the title was made, at the name's line, and stayed
 	# there: the title's box, as wide as the title, sat behind the name, so

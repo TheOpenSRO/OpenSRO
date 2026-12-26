@@ -118,10 +118,17 @@ var uniqueNoticeOff atomic.Bool
 // SetUniqueNoticeOff silences (true) or restores (false) the unique notices.
 func SetUniqueNoticeOff(off bool) { uniqueNoticeOff.Store(off) }
 
-// UniqueNoticeFor reports whether a monster of this rarity is announced on a
-// nest hatch or a death: rank 3, with the key not ON.
-func UniqueNoticeFor(rarity int) bool {
-	return rarity == RarityUnique && !uniqueNoticeOff.Load()
+// UniqueNoticeFor reports whether a monster of this rarity in hub's world is
+// announced on a nest hatch or a death: rank 3, with the key not ON, the
+// server's or that world's own (round 1174, READ 0x4c1d06 -> 0x5f9910: the
+// monster's world is asked. ON in the Forgotten World, Jupiter's and the
+// fortress dungeon's groups; not in the Job Temple's).
+func UniqueNoticeFor(hub *world.Hub, rarity int) bool {
+	if rarity != RarityUnique || uniqueNoticeOff.Load() {
+		return false
+	}
+	w := instanceOf(hub)
+	return w == nil || !w.Ref.Config.UniqueNoticeOff
 }
 
 // UniqueKiller is the character the kill notice names: the top-damage member
@@ -262,7 +269,7 @@ func AnnounceUniqueSpawn(hub *world.Hub, m combat.Monster, fromNest bool) int {
 		return 0
 	}
 	publishUniqueSpawned(hub, m, fromNest)
-	if fromNest && uniqueNoticeOff.Load() {
+	if fromNest && !UniqueNoticeFor(hub, m.Rarity) {
 		return 0
 	}
 	return broadcastUniqueNotice(hub, &UniqueNotice{Kind: UniqueNoticeSpawn, RefObjID: uint32(m.RefObjID)})
@@ -287,7 +294,7 @@ func AnnounceUniqueKill(hub *world.Hub, parties *party.Hub, m combat.Monster, hi
 		code = "no_killer"
 	}
 	publishUniqueKilled(hub, parties, m, killer, ok, code)
-	if !ok || !UniqueNoticeFor(m.Rarity) {
+	if !ok || !UniqueNoticeFor(hub, m.Rarity) {
 		return 0
 	}
 	name := UnknownKiller

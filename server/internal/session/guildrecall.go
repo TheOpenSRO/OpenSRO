@@ -33,6 +33,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -81,6 +82,35 @@ type recallJob struct {
 	guildID int64
 	place   teleport.Place
 	expires time.Time
+}
+
+// penaltyGuildRecall is the caster's reuse among the penalty jobs (READ: the
+// job (2, 3), which 0x320C {2, 3, u32 seconds} tells at a world entry,
+// c:0x88dbe8). Round 1150: kept over a logout and a restart.
+const penaltyGuildRecall = 3
+
+// recallWait is what is left of characterID's reuse of the guild recall.
+func recallWait(ctx context.Context, characterID int64, now time.Time) time.Duration {
+	recallJobs.mu.Lock()
+	left := recallJobs.reuse[characterID].Sub(now)
+	recallJobs.mu.Unlock()
+	if st := gameWorldDeps().Timed; st != nil {
+		jobs, err := st.List(ctx, characterID)
+		if err != nil {
+			slog.Warn("the guild recall's reuse was not read", "character_id", characterID, "err", err)
+		}
+		for _, j := range jobs {
+			if j.Type == timedjob.TypePenalty && j.Ref == penaltyGuildRecall {
+				left = max(left, j.End.Sub(now))
+			}
+		}
+	}
+	return max(0, left)
+}
+
+// encodeRecallWait is the timed-job push of it, in seconds, rounded up.
+func encodeRecallWait(left time.Duration) []byte {
+	return binary.LittleEndian.AppendUint32([]byte{timedjob.TypePenalty, penaltyGuildRecall}, uint32((left+time.Second-1)/time.Second))
 }
 
 var recallJobs = struct {
@@ -139,12 +169,9 @@ func useGuildRecall(ctx context.Context, sess *gateway.Session, inv inventory.St
 		return refuse(recallErrThief)
 	}
 	now := time.Now()
-	recallJobs.mu.Lock()
-	if until, ok := recallJobs.reuse[characterID]; ok && now.Before(until) {
-		recallJobs.mu.Unlock()
+	if recallWait(ctx, characterID, now) > 0 {
 		return refuse(recallErrReuse)
 	}
-	recallJobs.mu.Unlock()
 	if err := inv.RemoveItem(ctx, characterID, held.Index, 1); err != nil {
 		return sendUseResult(sess, &UseItemResult{Error: "using failed", Remaining: int32(have)})
 	}
@@ -159,6 +186,11 @@ func useGuildRecall(ctx context.Context, sess *gateway.Session, inv inventory.St
 	recallJobs.nextID++
 	recallJobs.byID[job.id] = job
 	recallJobs.mu.Unlock()
+	if st := gameWorldDeps().Timed; st != nil {
+		if err := st.Put(ctx, timedjob.Job{CharID: characterID, Type: timedjob.TypePenalty, Ref: penaltyGuildRecall, Start: now, End: now.Add(reuse)}); err != nil {
+			slog.Warn("the guild recall's reuse was not kept", "character_id", characterID, "err", err)
+		}
+	}
 	if err := sendUseResult(sess, &UseItemResult{Remaining: int32(have - 1), ItemID: uint32(it.ID)}); err != nil {
 		return err
 	}

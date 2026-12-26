@@ -22,6 +22,8 @@ const HudMainPopup = preload("res://scripts/ui/hud/hud_main_popup.gd")
 const ErrorText = preload("res://scripts/net/error_text.gd")
 const GuildWindow = preload("res://scripts/ui/hud/guild_window.gd")
 const QuestWindow = preload("res://scripts/ui/hud/quest_window.gd")
+const QuestHelper = preload("res://scripts/ui/hud/quest_helper.gd")
+const UseCheck = preload("res://scripts/ui/hud/use_check.gd")
 const AlchemyWindow = preload("res://scripts/ui/hud/alchemy_window.gd")
 const OptionWindow = preload("res://scripts/ui/hud/option_window.gd")
 const GoldColor = preload("res://scripts/ui/gold_color.gd")
@@ -910,9 +912,6 @@ signal system_help_requested
 ## emits it since round 652 (a click picks the skill up instead; retail has
 ## no "next free slot" shortcut); World3D's QA hotbar hook calls its handler.
 signal skill_assign_requested(skill_id: int, basic_code: String, icon: Texture2D)
-## A learned skill was put down at a screen position: World3D resolves the
-## position against the underbar's quickslots and puts the skill there.
-signal skill_drop_requested(at: Vector2, skill_id: int, basic_code: String, icon: Texture2D)
 ## A BAG ITEM was put down somewhere that is
 ## neither a bag slot nor an equipment slot -- World3D resolves the position
 ## against the underbar's quickslots and puts the item there.
@@ -1384,6 +1383,9 @@ func open_alchemy() -> AlchemyWindow:
 			NetClient.alchemy_cancel())
 	window.message.connect(func(text: String) -> void: system_notice.emit(text))
 	window.options = MagicOptionTable.shared
+	window.compound.stock_of = _bag_stock
+	window.compound.name_of = _item_name_by_code
+	window.compound.refresh()
 	# Round 1036: the socket pane.
 	window.sockets.name_of = _item_name
 	window.sockets.icon_of = _item_icon
@@ -1537,6 +1539,9 @@ func alchemy_item(slot: int) -> Dictionary:
 	return {"bag": slot, "item_id": item_id, "tids": Array(item.type_ids), "item_class": item.item_class,
 		"param1": item.param1, "param2": item.param2, "param5": item.param5, "desc1": item.desc1, "desc4": item.desc4,
 		"code": item.code_name, "plus": inst.effective_plus() if inst != null else 0,
+		# Round 1154: the splitting, breaking and making tabs' rules.
+		"quantity": _bag_quantity_at_slot(slot), "price": item.price, "param3": item.param3, "param4": item.param4,
+		"desc2": item.desc2, "desc3": item.desc3,
 		"advanced": inst.adv_elixir if inst != null else 0, "rarity": item.rarity,
 		"durability": inst.durability if inst != null else 0, "seal": is_seal_item(item_id),
 		# Round 843: the slot's state effects (ItemStateEdge) from the record.
@@ -1551,6 +1556,57 @@ func _alchemy_offer(slot: int, at: Vector2 = Vector2.INF) -> void:
 	if it.is_empty():
 		return
 	w.offer_item(it, _item_icon(int(it["item_id"])), at)
+
+## How many pieces bag `slot` holds.
+func _bag_quantity_at_slot(slot: int) -> int:
+	for entry in _bag_slots:
+		var index = _first_field(entry, ["slot", "slot_index", "index"])
+		if index != null and int(index) == slot:
+			var n = _first_field(entry, ["quantity", "count"])
+			return int(n) if n != null else 1
+	return 0
+
+## What the bag holds, a kind of item once: [item id, type ids, code name].
+func bag_kinds() -> Array:
+	var out := []
+	var had := {}
+	for entry in _bag_slots:
+		var id = _first_field(entry, ["item_id", "id"])
+		if id != null and not had.has(int(id)):
+			had[int(id)] = true
+			out.append([int(id), item_types(int(id)), item_code_for_id(int(id))])
+	return out
+
+func skill_points_now() -> int:
+	return _skill_points
+
+## A quest's code name, "" for one the table lacks.
+func quest_code(id: int) -> String:
+	var q := _quest_hud()._tables().quest(id)
+	return q.code if q != null else ""
+
+## An item's row by its code name, null for none.
+func _item_by_code(code: String) -> ItemTableReader.Item:
+	_load_items()
+	for id in _items:
+		if (_items[id] as ItemTableReader.Item).code_name == code:
+			return _items[id]
+	return null
+
+func _item_name_by_code(code: String) -> String:
+	var item := _item_by_code(code)
+	return _item_name(item.id) if item != null else code
+
+## How many of an item the bag holds.
+func _bag_stock(code: String) -> int:
+	var total := 0
+	for entry in _bag_slots:
+		var id = _first_field(entry, ["item_id", "id"])
+		var item: ItemTableReader.Item = _items.get(int(id)) if id != null else null
+		if item != null and item.code_name == code:
+			var n = _first_field(entry, ["quantity", "count"])
+			total += int(n) if n != null else 1
+	return total
 
 ## Whether the bag holds a 3/3/t3/t4 item (the socket pane's tools).
 func _bag_has_alchemy_tool(t3: int, t4: int) -> bool:
@@ -1665,15 +1721,9 @@ func _stone_slot(n: int, h: Dictionary) -> TextureRect:
 	if int(row.get("activity", 0)) == 0:
 		return c
 	var code := String(row.get("basic_code", ""))
-	c.gui_input.connect(func(e: InputEvent) -> void:
-		var mb := e as InputEventMouseButton
-		if mb == null or mb.pressed:
-			return
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			print("HudPanels: stone skill %d used from its slot" % skill_id)
-			skill_use_requested.emit(skill_id, code)
-		elif mb.button_index == MOUSE_BUTTON_LEFT and not c.get_global_rect().has_point(mb.global_position):
-			skill_drop_requested.emit(mb.global_position, skill_id, code, c.texture))
+	# Round 1150: picked up with a click like every skill icon; ours only
+	# took a press dragged off the slot.
+	c.gui_input.connect(_on_skill_icon_input.bind(c, {"skill_id": skill_id, "code": code}))
 	return c
 
 ## The alchemy reply (round 768): to the window, then the bag again -- the
@@ -1745,6 +1795,9 @@ const MAIN_POPUP_ID := "mainpopup"
 
 ## Shows the main popup on `panel_id`'s tab, building it the first time.
 ## Returns the popup window, or null when its layout is not in the archive.
+## Round 1157: a pane of the main popup was opened (EventGuide.WINDOWS).
+signal pane_opened(tab: String)
+
 func _open_main_popup(panel_id: String) -> HudWindow:
 	var tab := HudMainPopup.tab_of(panel_id)
 	if _unavailable.has(MAIN_POPUP_ID):
@@ -1790,6 +1843,7 @@ func _open_main_popup(panel_id: String) -> HudWindow:
 		_fill_skill_masteries(_popup.window)
 	_popup.open(tab)
 	_populate(tab)
+	pane_opened.emit(tab)
 	return _popup.window
 
 var _skill_board_filled := false
@@ -1926,6 +1980,8 @@ func _quest_window() -> QuestWindow:
 	window.quest_selected.connect(func(id: int) -> void: NetClient.quest.set_tracked(id))
 	window.detail_requested.connect(func(id: int) -> void: _quest_hud().open_detail(id))
 	window.map_requested.connect(_on_quest_map)
+	window.helper_requested.connect(_on_quest_helper)
+	window.helped = NetClient.quest.helper
 	window.fill_log(NetClient.quest.entries())
 	_windows[QUEST_ID] = window
 	return window
@@ -1952,12 +2008,49 @@ func _on_quest_map(id: int) -> void:
 		wm.show_quest(view, q.code if q != null else "")
 	NetClient.quest.set_tracked(id)
 
+## The quest helper (quest_helper.gd, round 1166), made when first needed.
+var quest_helper: QuestHelper = null
+
+## A quest's check box: into the helper or out of it, or the system line when
+## three are in it (0x6e55d0 -> 0x7781b0(0, ..)) and the box unticked.
+func _on_quest_helper(id: int, on: bool) -> void:
+	if NetClient.quest.set_helped(id, on):
+		return
+	exchange_system_line.emit(_builder.resolve_text("UIIT_CTL_QUEST_HELPER_FULL"), HudSystemMessage.TYPE_ALWAYS)
+	_refresh_quest_checks()
+
+func _refresh_quest_checks() -> void:
+	var window := _windows.get(QUEST_ID) as QuestWindow
+	if window != null:
+		window.helped = NetClient.quest.helper
+		window.refresh()
+
+func _refresh_quest_helper() -> void:
+	var chosen := NetClient.quest.helper_entries()
+	if quest_helper == null:
+		if chosen.is_empty():
+			return
+		quest_helper = QuestHelper.new()
+		quest_helper.name = "QuestHelper"
+		if not quest_helper.build(_builder):
+			print("HudPanels: the quest helper is unavailable (%s did not build)" % QuestHelper.LAYOUT)
+			quest_helper.free()
+			quest_helper = null
+			return
+		quest_helper.tables = _quest_hud().tables
+		# Behind every window.
+		add_child(quest_helper)
+		move_child(quest_helper, 0)
+	quest_helper.show_quests(chosen)
+
 ## The quest log changed (NetClient.quest, round 785): the list redraws.
 func _on_quest_log_changed() -> void:
 	var window := _windows.get(QUEST_ID) as QuestWindow
 	if window != null:
 		window.player_level = _party_match_level()
+		window.helped = NetClient.quest.helper
 		window.fill_log(NetClient.quest.entries())
+	_refresh_quest_helper()
 	var hud := _quest_hud()
 	if hud.detail != null and is_instance_valid(hud.detail) and hud.detail.visible:
 		if NetClient.quest.active.has(hud.detail_quest):
@@ -1971,6 +2064,18 @@ func _quest_hud() -> QuestHud:
 		quest_hud = QuestHud.new(self, _builder, NetClient.quest)
 		add_child(quest_hud)
 		quest_hud.tables = QuestTables.shared(_builder.media_archive() if _builder != null else null)
+		quest_hud.message.connect(func(t: String) -> void:
+			exchange_banner.emit(t)
+			exchange_system_line.emit(t, HudSystemMessage.TYPE_ALWAYS))
+		quest_hud.bind_reward = func(w: QuestRewardWindow) -> void:
+			w.item_of = _item_by_code
+			w.icon_of = _item_icon
+			w.sealed = is_seal_item
+			w.set_tip = func(icon: Control, id: int) -> void: _set_item_tip(icon, id, "reward")
+		quest_hud.reward_place = func(w: Control) -> Vector2:
+			var talk := _windows.get("npctalk") as Control
+			var at := talk.position if talk != null else w.position
+			return at.min(get_viewport_rect().size - w.size).max(Vector2.ZERO)
 	quest_hud.country = _skill_race
 	if quest_hud.player_level == 0:
 		quest_hud.player_level = _party_match_level()
@@ -2041,14 +2146,15 @@ func open_npc_talk(npc_name: String, greeting: String = "", services: Array = []
 ## open_npc_talk it does not go through open(), so it neither raises the talk
 ## box above a window opened from it (the store after Buy) nor drops a guild
 ## prompt the player may be typing into. A closed talk box stays closed.
-func refresh_npc_talk(npc_name: String, greeting: String, services: Array, tax: String = "") -> void:
+## `notes` (round 1173): lines above the services, a blank line after them.
+func refresh_npc_talk(npc_name: String, greeting: String, services: Array, tax: String = "", notes: PackedStringArray = PackedStringArray()) -> void:
 	if not is_open("npctalk"):
 		return
 	# A gate's destination list (round 603) holds no guild line, and a guild
 	# reply must not turn it back into the gate's menu.
 	if teleport_list_shown():
 		return
-	_fill_npc_talk(_windows["npctalk"], npc_name, greeting, services, tax)
+	_fill_npc_talk(_windows["npctalk"], npc_name, greeting, services, tax, notes)
 
 ## The talk box's label (NpcTalkView.compose made it; the window composes it
 ## on its first open).
@@ -2060,7 +2166,7 @@ func _talk_body(window: HudWindow) -> RichTextLabel:
 		body.meta_clicked.connect(_on_npc_talk_choice)
 	return body
 
-func _fill_npc_talk(window: HudWindow, npc_name: String, greeting: String, services: Array, tax: String = "") -> void:
+func _fill_npc_talk(window: HudWindow, npc_name: String, greeting: String, services: Array, tax: String = "", notes: PackedStringArray = PackedStringArray()) -> void:
 	window.set_title(npc_name)
 	var body := _talk_body(window)
 	if body == null:
@@ -2078,6 +2184,10 @@ func _fill_npc_talk(window: HudWindow, npc_name: String, greeting: String, servi
 	if tax != "":
 		# READ: the tax line and then a blank line (DAT_00e19330).
 		lines.append(NpcTalkView.tax_line(tax))
+		lines.append("")
+	for note in notes:
+		lines.append("[color=#%s]%s[/color]" % [GameWorldNet.GATE_NOTE_COLOUR.to_html(false), TeleportBoard.escape(note)])
+	if not notes.is_empty():
 		lines.append("")
 	lines.append_array(NpcServiceReader.talk_menu_lines(npc_name, services, _resolve_ui))
 	NpcTalkView.show_lines(window, lines)
@@ -2969,19 +3079,13 @@ func shop_item_at(tab_index: int, slot: int) -> int:
 func over_store(at: Vector2) -> bool:
 	return _window_shown("store") and _over_window("store", at)
 
-## Round 801: the count box for goods put down on the specialty store (the
-## store's own sell box with the quoted unit price; OURS: the original's
-## path from the transport's window opens CIFSpecialtyDeal, whose OK is not
-## read).
-func confirm_sell_goods(item_id: int, qty: int, unit_price: int, on_ok: Callable) -> void:
-	_load_items()
-	var item: ItemTableReader.Item = _items.get(item_id)
-	if item == null:
-		return
-	_open_store_box("store", "SellConfirm", StoreMessageBox.Kind.SELL, {
-		"icon": _item_icon(item_id), "name": item.display_name(_object_names),
-		"count": maxi(1, qty), "max": maxi(1, qty), "unit_price": unit_price, "tax_percent": shop_tax_percent,
-	}, on_ok)
+## A good's price in the open store with its tax (c:0x6fc910), 0 when unknown.
+func shop_unit_price(item_id: int) -> int:
+	var p := int(_shop_prices.get(item_id, 0))
+	return p + FortressNet.levy(p, shop_tax_percent)
+
+func item_display_name(item: ItemTableReader.Item) -> String:
+	return item.display_name(_object_names)
 
 ## The item row of id (round 801), null when the table has none.
 func item_row(id: int) -> ItemTableReader.Item:
@@ -3382,22 +3486,58 @@ func _on_durability_changed(slot: int, durability: int, was: int) -> void:
 	else:
 		_draw_bag_page()
 
-## Round 829: an item's worn-out mark on its slot icon (DurabilityMark).
+## Whether the player can use an item (UseCheck, round 1167).
+func can_use_item(item_id: int) -> bool:
+	_load_items()
+	var item: ItemTableReader.Item = _items.get(item_id)
+	if not UseCheck.is_equipment(item):
+		return true
+	if _use_facts.is_empty():
+		_use_facts = _read_use_facts()
+	return UseCheck.can_use(item, _use_facts[0], _use_facts[1])
+
+## [the player's facts, the TypeIDs worn in slots 0..5].
+var _use_facts: Array = []
+
+func _read_use_facts() -> Array:
+	var worn := []
+	for e in _equipped_items:
+		var slot = _first_field(e, ["slot", "slot_index", "index"])
+		var id = _first_field(e, ["item_id", "id"])
+		if slot != null and id != null and int(slot) >= 0 and int(slot) < 6:
+			worn.append(item_types(int(id)))
+	return [_tip_player().duplicate(true), worn]
+
+## Draws the marks again when a level, a mastery or a worn piece changed.
+func _refresh_use_marks() -> void:
+	var now := _read_use_facts()
+	if now == _use_facts:
+		return
+	_use_facts = now
+	_draw_bag_page()
+	_fill_equipment_slots(_equipped_items)
+
+## Round 829: an item's worn-out mark on its slot icon (DurabilityMark), and
+## round 1167 the mark of one the player cannot use.
 func _mark_durability(icon: Control, item_id: int, cur: int, maximum: int, animated := true) -> void:
-	var st := DurabilityMark.state_for(item_types(item_id), cur, maximum)
+	var st := DurabilityMark.state_for(item_types(item_id), cur, maximum) if can_use_item(item_id) else DurabilityMark.State.DISABLED
 	if st != DurabilityMark.State.NONE and _mark_broken_tex == null and _builder != null:
 		_mark_broken_tex = _builder.load_texture(DurabilityMark.BROKEN_DDJ)
 		_mark_warning_tex = _builder.load_texture(DurabilityMark.WARNING_DDJ)
-	DurabilityMark.apply(icon, st, _mark_broken_tex, _mark_warning_tex, animated)
+		_mark_disabled_tex = _builder.load_texture(DurabilityMark.DISABLED_DDJ)
+	DurabilityMark.apply(icon, st, _mark_broken_tex, _mark_warning_tex, animated, _mark_disabled_tex)
 
 var _mark_broken_tex: Texture2D = null
 var _mark_warning_tex: Texture2D = null
+var _mark_disabled_tex: Texture2D = null
 
 ## The mark a bag slot's item gets on a quick slot (no counter there: frame
 ## 0), for World3D's bar.
 func mark_quick_slot(icon: Control, bag_slot: int) -> void:
 	var item_id := _bag_item_id_at_slot(bag_slot) if bag_slot >= 0 else -1
 	var dur := _durability_of("bag", bag_slot) if item_id >= 0 else []
+	if dur.size() != 2 and item_id >= 0:
+		dur = [0, 0]
 	if dur.size() != 2:
 		DurabilityMark.apply(icon, DurabilityMark.State.NONE, null, null)
 		return
@@ -3630,6 +3770,15 @@ func _shop_label(text: String, colour: Color) -> Label:
 ## (SpecialtyFlow.buy, 0x7034 type 0x13); the hook answers true when it took
 ## the buy.
 var specialty_buy_hook: Callable
+
+## Trade goods do not go into the player's own bag (READ c:0x6b5b80).
+func _refuse_goods(item_id: int) -> bool:
+	var row := item_row(item_id)
+	if row == null or not SpecialtyNet.is_good(Array(row.type_ids)):
+		return false
+	system_notice.emit(_resolve_ui("UIIT_MSG_COS_CANNOT_BUY_SPECIALTY_TO_INVENTORY",
+		"Special goods can only be bought into a transport."))
+	return true
 
 func _do_buy(item_id: int, quantity: int = 1) -> void:
 	if specialty_buy_hook.is_valid() and bool(specialty_buy_hook.call(item_id, maxi(1, quantity))):
@@ -7070,12 +7219,25 @@ func open_cast_bar(item_id: int, fallback_ms: int, fallback_name: String = "") -
 func open_quest_bar(quest_id: int, seconds: int) -> DelayInfoBar:
 	var t := _quest_hud()._tables()
 	var bar := open_cast_bar(0, seconds * 1000, t.title_of(quest_id) if t != null else "")
-	if bar.cancel_button() != null:
-		bar.cancel_button().visible = false # OURS: its use cannot be called off
+	bar.busy = true
+	on_cast_cancel(bar, func() -> void:
+		NetClient.quest.stop_use(quest_id) # READ c:0x81ee60 case 1
+		close_cast_bar())
 	get_tree().create_timer(float(seconds)).timeout.connect(func() -> void:
 		if is_instance_valid(bar) and cast_bar() == bar:
 			close_cast_bar())
 	return bar
+
+## Gives a bar's cancel button another work than the return scroll's.
+static func on_cast_cancel(bar: DelayInfoBar, work: Callable) -> void:
+	for c in bar.cancel_pressed.get_connections():
+		bar.cancel_pressed.disconnect(c["callable"])
+	bar.cancel_pressed.connect(work)
+
+## A bar during which the player does nothing else (round 1171).
+func bar_busy() -> bool:
+	var bar := cast_bar()
+	return bar != null and bar.busy
 
 ## Whether a bag slot holds a quest's item.
 func is_quest_item_slot(slot: int) -> bool:
@@ -7985,6 +8147,7 @@ func _draw_bag_page() -> void:
 			else:
 				_set_item_tip(icon, int(item_id), "bag", index)
 				icon.modulate = Color.WHITE
+				_mark_durability(icon, int(item_id), 0, 0)
 			icon.mouse_filter = Control.MOUSE_FILTER_STOP
 			# Round 834: an item offered to the exchange is drawn dimmed
 			# (0x6b3f00(slot, 0), EXCHANGE_DIM).
@@ -8556,7 +8719,10 @@ func _on_held_dropped(what: Dictionary, at: Vector2) -> void:
 			# 0x0f -> 0x46 (type 8): the retail packet carries no bag slot
 			# (FUN_007950b0 case 0x0f sets none), so the server places it.
 			if on_bag and _window_shown("store"):
-				_confirm_buy(item_id)
+				if not _refuse_goods(item_id):
+					_confirm_buy(item_id)
+			elif not _over_any_window(at):
+				held_dropped_outside.emit(what, at)     # the transport's bag (round 1159)
 		"buyback":
 			# Round 728: a buy-back slot (source kind 0x45) put down on the
 			# bag: CIFInventory::vslot_028 0x6b5b80 -> 0x6b0520 (READ).
@@ -9309,6 +9475,7 @@ func set_skill_state(skill_points: int, mastery_levels: Dictionary, char_level: 
 	if char_level > 0:
 		_skill_char_level = char_level
 	_refill_skill()
+	_refresh_use_marks()
 
 ## The server's OpSkillState arrived -- apply points, mastery levels, learned
 ## skills and the character level (for the per-mastery level cap).
@@ -10194,6 +10361,7 @@ func _fill_equipment_slots(items: Array) -> void:
 			else:
 				_set_item_tip(icon, int(item_id), "equipment", int(slot_index))
 				icon.modulate = Color.WHITE
+				_mark_durability(icon, int(item_id), 0, 0)
 			icon.mouse_filter = Control.MOUSE_FILTER_STOP
 			# A left click picks the worn item up onto the cursor; the next
 			# click on the bag takes it off -- into the first free slot, as
@@ -10337,7 +10505,8 @@ func connect_net() -> void:
 		# durability) is the worn durability as it stands.
 		if not items.is_empty() or not NetClient.last_equipment_durabilities.is_empty():
 			UiSounds.note_worn_list(_durability_by_slot(NetClient.last_equipment_durabilities))
-		_fill_equipment_slots(items))
+		_fill_equipment_slots(items)
+		_refresh_use_marks())
 	# The skill window shows the masteries (client data, _fill_skill_masteries),
 	# not the server's small skill catalogue, so its list result is not drawn
 	# here -- it would overlap the mastery rows.
@@ -10345,6 +10514,9 @@ func connect_net() -> void:
 	# the quest messages drive the talk pages, the reward window and the
 	# detail (round 785, QuestHud).
 	NetClient.quest.log_changed.connect(_on_quest_log_changed)
+	NetClient.quest.helper_changed.connect(func() -> void:
+		_refresh_quest_checks()
+		_refresh_quest_helper())
 	NetClient.quest.talk_page.connect(func(page: QuestNet.TalkPage) -> void: show_quest_page(page))
 	NetClient.quest.reward_window.connect(func(id: int, text: String) -> void: _quest_hud().open_reward(id, text))
 	NetClient.quest.reward_result.connect(func(ok: bool, error: int) -> void:
@@ -10633,6 +10805,7 @@ func _apply_stats(stats: StatsNet.Stats) -> void:
 			push_warning("HudPanels: character stats refused: %s" % stats.error)
 		return
 	_stats = stats
+	_refresh_use_marks()
 	_apply_carried_gold(stats.gold)
 	# Level and SP also change outside the skill window (e.g. rewards).
 	# Older replies without these fields must not reset a known total.
@@ -11080,6 +11253,23 @@ func open_ok_box(text: String, box_name := "OkBox") -> PartyMatchConfirm:
 		_builder.set_button_text(ok, _resolve_ui("UIIT_CTL_CONFIRM", "Confirm"))
 	add_child(box)
 	box.centre_on(get_viewport_rect().size if is_inside_tree() else Vector2(1024, 768))
+	return box
+
+## MsgBoxSimple's style 2 (c:0x643e50): Cancel alone, in the middle.
+func open_cancel_box(text: String, box_name: String) -> PartyMatchConfirm:
+	var box := open_ok_box(text, box_name)
+	if box == null:
+		return null
+	var ok := box._find_button(true)
+	var no := box._find_button(false)
+	if ok == null or no == null:
+		return box
+	var at := ok.position
+	ok.visible = false
+	no.visible = true
+	no.position = at
+	no.set_meta(UiBuilder.AUTHORED_RECT_META, Rect2(at, no.size))
+	_builder.set_button_text(no, _resolve_ui("UIIT_CTL_CANCEL", "Cancel"))
 	return box
 
 const STALLNET_QUESTION_GROW := 26.0
@@ -11576,6 +11766,7 @@ func _load_point_prices() -> void:
 	_guild_gp_prices = {}
 	_honor_prices = {}
 	_coin_prices = {}
+	_gold_prices = {}
 	var archive = _builder.media_archive() if _builder != null else null
 	if archive == null:
 		return
@@ -11589,6 +11780,8 @@ func _load_point_prices() -> void:
 		var item_code := (pk.scraps[0] as MallData.Scrap).item_code
 		if pk.costs.has(8):
 			_guild_gp_prices[item_code] = int(pk.costs[8])
+		if pk.costs.has(1) and String(code) == "PACKAGE_" + item_code:
+			_gold_prices[item_code] = int(pk.costs[1])
 		if pk.costs.has(32):
 			_honor_prices[item_code] = int(pk.costs[32])
 		if pk.costs.has(1024) and String(code) == "PACKAGE_" + item_code:
@@ -11615,6 +11808,17 @@ func coin_price(item_id: int) -> int:
 	return int(_coin_prices.get(item_code_for_id(item_id), 0))
 
 var _coin_prices := {}
+
+## Round 1159: a trade good's price (the record's +0xb0, c:0x7a7b40). OURS: the
+## archive's refpricepolicyofitem gold row (PaymentDevice 1) goes first, since
+## an archive's itemdata can be of an older release than its stores.
+func goods_price(item_id: int) -> int:
+	if _honor_prices == null:
+		_load_point_prices()
+	var row := item_row(item_id)
+	return int(_gold_prices.get(item_code_for_id(item_id), row.price if row != null else 0))
+
+var _gold_prices := {}
 
 # --- The academy (round 865) -------------------------------------------------------
 
@@ -11981,6 +12185,43 @@ func set_letter_alarm(on: bool) -> void:
 		add_child(letter_alarm)
 	MinimapButtons.for_host(self).register("letters", letter_alarm)
 	letter_alarm.visible = true
+
+## Round 1157: the guide's alarm for `page`, in the column's next free place;
+## its click opens the page.
+var guide_alarm: EventGuideIcon = null
+
+func show_guide_alarm(page: int, on_click: Callable) -> void:
+	if guide_alarm == null:
+		guide_alarm = EventGuideIcon.new(_builder)
+		guide_alarm.clicked.connect(func() -> void:
+			guide_alarm.visible = false
+			on_click.call(guide_alarm.page))
+		add_child(guide_alarm)
+	MinimapButtons.for_host(self).register_extra(guide_alarm)
+	if guide_alarm.show_page(page):
+		UiSounds.play(UiSounds.KEY_QUEST, "guide")
+
+## Round 1164: the guardian's icon. Its click opens the Guardian Matching
+## window and leaves the icon up (READ c:0x765300).
+var guardian_alarm: EventGuideIcon = null
+signal guardian_alarm_clicked
+
+func set_guardian_alarm(on: bool) -> void:
+	if guardian_alarm == null:
+		if not on:
+			return
+		guardian_alarm = EventGuideIcon.new(_builder, EventGuideIcon.GUARDIAN_FRAMES)
+		guardian_alarm.name = "GuardianAlarm"
+		guardian_alarm.clicked.connect(func() -> void:
+			open_academy_match()
+			guardian_alarm_clicked.emit())
+		add_child(guardian_alarm)
+	if guardian_alarm.visible == on:
+		return
+	guardian_alarm.visible = on
+	if on:
+		MinimapButtons.for_host(self).register_extra(guardian_alarm)
+		UiSounds.play(UiSounds.KEY_QUEST, "guide")
 
 func letter_alarm_shown() -> bool:
 	return letter_alarm != null and letter_alarm.visible

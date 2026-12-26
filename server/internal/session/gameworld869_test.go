@@ -117,6 +117,7 @@ type gwRig struct {
 
 func newGWRig(t *testing.T, timed timedjob.Store, levels map[string]int) *gwRig {
 	t.Helper()
+	freshCharacters(t)
 	ctx := context.Background()
 	accounts := account.NewMemStore()
 	chars := character.NewMemStore()

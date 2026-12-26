@@ -64,6 +64,12 @@ const ACTION_KEY_PREFIX := "npcaction:"
 ## its tab group's code).
 const TABGROUP_PREFIX := "custom:"
 
+## The talk window's text: the definition's, or the NPC's own when the
+## definition has none (round 1160, a store added to an archive's NPC).
+static func greeting(def: Dictionary, own: String) -> String:
+	var text := str(def.get("greeting", ""))
+	return text if text != "" else own
+
 ## Decodes the payload: {} when short or malformed, else {"uid": int,
 ## "greeting": String, "lines": [{"label": String, "tabs": [{"label":
 ## String, "ids": PackedInt32Array}]}]}.

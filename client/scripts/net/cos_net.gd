@@ -46,6 +46,7 @@ const COMMAND_MOVE := 1
 const COMMAND_ATTACK := 2
 const COMMAND_PICK := 8
 const COMMAND_FOLLOW := 9
+const COMMAND_CHARM := 11
 
 ## 0x7420's kinds: a growth pet's AI mode, an ability pet's pickup flags.
 const SETTING_AI := 1
@@ -316,6 +317,11 @@ static func encode_command_target_kind(uid: int, command: int, target: int, kind
 static func encode_command_follow(uid: int) -> PackedByteArray:
 	var out := _u32(uid)
 	out.append(COMMAND_FOLLOW)
+	return out
+
+static func encode_command_charm(uid: int) -> PackedByteArray:
+	var out := _u32(uid)
+	out.append(COMMAND_CHARM)
 	return out
 
 static func encode_uid(uid: int) -> PackedByteArray:

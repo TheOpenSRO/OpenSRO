@@ -11,6 +11,7 @@ const OP_SEND := 0x00A5    # client -> server: type, index, target, text
 const OP_UPDATE := 0x00A6  # server -> client: type, sender, text
 const OP_RESULT := 0x00A7  # server -> client: ok, type, index, code, target
 const OP_GLOBAL := 0x00A8  # client -> server: inventory slot, text
+const OP_SHUT := 0x00CE    # server -> client: u8 seconds the chat box is shut (0x302d)
 
 ## Result of decode_update().
 class Update:

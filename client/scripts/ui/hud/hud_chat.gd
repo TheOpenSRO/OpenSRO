@@ -50,6 +50,8 @@ class_name HudChat
 ## fetches IDs 30, 31, 41 and 42, which the layout declares only under that
 ## define.
 
+const ChatCommandList = preload("res://scripts/ui/hud/chat_command_list.gd")
+const WhisperList = preload("res://scripts/ui/hud/whisper_list.gd")
 const UiBuilder = preload("res://scripts/ui/ui_builder.gd")
 const UiLayoutParser = preload("res://scripts/ui/ui_layout_parser.gd")
 
@@ -57,6 +59,8 @@ const UiLayoutParser = preload("res://scripts/ui/ui_layout_parser.gd")
 ## a command (it starts with "/") or a chat line; World3D turns a chat line
 ## into its request through request_for.
 signal message_submitted(text: String)
+## The server took a line of the player's own (round 1169: it is said aloud).
+signal own_line(type: int, message: String)
 ## Round 844: the own guild's name for a union line's prefix (UnionWorld sets it).
 var union_guild: Callable
 ## The selected tab changed (0..4).
@@ -277,6 +281,9 @@ var _font_size := 12
 
 ## The player's own name, for the lines a sent message echoes.
 var own_name := ""
+## () -> the name the player's own ordinary and party lines are shown under:
+## "*" and the job alias in a suit (READ, c:0x877340). Not set, own_name.
+var spoken_name := Callable()
 ## Where 0x7781b0's lines go: called with (type, text) -- World3D hands it
 ## the system message window's add (round 639). Unset, they go to the All
 ## list.
@@ -336,12 +343,8 @@ func setup() -> void:
 	add_child(_root)
 	UiBuilder.settle_authored_rects(_root)
 
-	# The whisper list is authored *above* the window (y=-152) and is a
-	# pop-up, not part of the resting window. Hidden until there is
-	# something to put in it (not built yet -- OPEN).
-	var whisper := _root.get_node_or_null("GDR_WHISPERLIST")
-	if whisper is CanvasItem:
-		(whisper as CanvasItem).visible = false
+	_install_whisper_list(layout)
+	_install_command_list(layout)
 
 	_install_lists()
 	_install_lamps()
@@ -476,6 +479,7 @@ func _install_lists() -> void:
 		list.name = "Messages" if i == 0 else "Messages%d" % i
 		list.font = _font
 		list.font_size = _font_size
+		list.line_pressed.connect(_on_line_pressed)
 		list.set_anchors_preset(Control.PRESET_FULL_RECT)
 		# PASS: the list sees the mouse move for its hover bar; clicks and the
 		# wheel carry on to the window.
@@ -540,6 +544,83 @@ func _install_scroll() -> void:
 	_scroll.size = Vector2(SCROLL_BUTTON.x, SCROLL_BUTTON.y * 3 + SCROLL_LENGTH)
 	_scroll.moved.connect(_on_scroll_moved)
 	_root.add_child(_scroll)
+
+## The whisper list (round 1168), a pop-up above the window (y -152) that its
+## button shows and hides.
+var whisper_list := WhisperList.new()
+
+func _install_whisper_list(layout: UiLayoutParser.LayoutDef) -> void:
+	var box := _root.get_node_or_null("GDR_WHISPERLIST") as Control
+	if box == null:
+		return
+	var art: UiLayoutParser.ControlDef = null
+	for def: UiLayoutParser.ControlDef in layout.get_section("Create").controls:
+		if def.name == "GDR_WHISPERLIST":
+			art = def
+	whisper_list.build(_builder, box, art, _font, _font_size)
+	whisper_list.name_picked.connect(func(who: String) -> void: open_with("$%s " % who))
+	var button := _root.get_node_or_null("GDR_BUTTON_WHISPERLIST") as BaseButton
+	if button != null:
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(whisper_list.toggle)
+
+## The command list (round 1168), and the selected player's name for it ("").
+var command_list := ChatCommandList.new()
+var selected_name: Callable
+
+func _install_command_list(layout: UiLayoutParser.LayoutDef) -> void:
+	var box := _root.get_node_or_null("GDR_CHAT_MODE_VIEW_WND") as Control
+	var button := _root.get_node_or_null("GDR_CHAT_MODE_BTN") as BaseButton
+	if box == null or button == null:
+		return
+	command_list.build(_builder, box, layout, _font, _font_size, _text)
+	command_list.command_picked.connect(func(command: String) -> void:
+		var who := String(selected_name.call()) if selected_name.is_valid() else ""
+		open_with(command + (who if who != own_name else "")))
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void:
+		command_list.toggle()
+		_place_command_list())
+
+func _place_command_list() -> void:
+	var edge := _root.get_node_or_null("GDR_CHAT_BG_DOWN") as Control if _root != null else null
+	if edge != null:
+		command_list.place(edge.position)
+
+## A click on a line of a list starts a whisper to who said it (0x7ac310); on
+## the player's own line only the chat line gets the keyboard (0x7ab470).
+func _on_line_pressed(text: String) -> void:
+	var who := speaker_of(text, _text)
+	if who == "":
+		return
+	if who == own_name or (spoken_name.is_valid() and who == String(spoken_name.call())):
+		focus_input()
+	else:
+		open_with("$%s " % who)
+
+## Who said a line, or "" (0x7ac310): what stands before the first ":",
+## without a channel's "(...)" -- any other bracket makes it no name -- and
+## 2 to 12 letters long. A union line's "(Union-guild)" counts as "(Union)".
+static func speaker_of(line: String, text: Callable) -> String:
+	var colon := line.find(":")
+	if colon < 0:
+		return ""
+	var who := line.substr(0, colon)
+	var open := who.find("(")
+	if open >= 0:
+		var mark := who.substr(open)
+		var dash := mark.find("-")
+		if dash >= 0 and dash < mark.find(")"):
+			mark = mark.substr(0, dash) + ")"
+		var known := false
+		for row in [["UIIT_CTL_TC_TRAININGCAMP", "Academy"], ["UIIT_CHATERR_WHISPER_FROM_MESSAGE", "FROM"],
+				["UIIT_CHATERR_WHISPER_TO_MESSAGE", "TO"], ["UIIT_CTL_GUILD", "Guild"], ["UIIT_CTL_PARTY", "Party"],
+				["UIIT_STT_GUILD_RESPECT_ALLY", "Union"]]:
+			known = known or mark == "(%s)" % text.call(row[0], row[1])
+		if not known:
+			return ""
+		who = who.substr(0, open)
+	return who if who.length() >= 2 and who.length() <= 12 else ""
 
 ## Puts a real editable line over the authored input box.
 ##
@@ -713,6 +794,7 @@ func _apply_mode(m: int, keep_bottom: bool) -> void:
 		_scroll.queue_redraw()
 	# 0x7aac20 ends with the tab switch.
 	select_tab(_tab)
+	_place_command_list()
 
 ## Moves (y >= 0) and sizes (h >= 0) one layout control, keeping its settling
 ## rect in step (UiBuilder.settle_authored_rects re-applies it).
@@ -832,6 +914,8 @@ func add_chat(type: int, name: String, message: String, sent: bool = false, colo
 	if color_argb != 0:
 		color = argb(color_argb)
 	_add_to(lists_for(int(line["type"])), String(line["text"]), color)
+	if type == TYPE_WHISPER and not sent:
+		whisper_list.add(name, own_name)
 
 ## The starting message (round 863, READ): CGInterface::Create (c:0x78c910)
 ## adds a text-table row (UIIT_STT_STARTING_MSG, 0x78cf1d) to the chat window
@@ -1013,15 +1097,70 @@ static func line_after_send(sent: Dictionary, tab: int) -> String:
 		t = TAB_PREFIX[tab]
 	return t
 
+## **The flood block** (READ 0x7ad400 / 0x7a9bb0 / 0x7a9f70, round 1167). A
+## line without a channel mark counts, sent or not. The fourth within 4 s, or
+## the sixth within 10 s, is kept back and the box shut for 10 s: once a second
+## GDR_CHAT_STA_PENALTY beside it shows UIIT_STT_CANT_CHATTING with the seconds
+## left, 10 down to 0, then the box is emptied and gives the focus back. Enter
+## meanwhile empties it and gives the line UIIT_MSG_CANT_CHATTING.
+## INFERRED that only Enter does; the original's handler takes other keys too.
+const FLOOD_BLOCK_SECONDS := 10
+var _line_times: Array[int] = []
+## Whether the box is shut, and the seconds the next tick shows.
+var blocked := false
+var _blocked_seconds := 0
+var _block_timer: Timer = null
+
+## Counts a plain line at `now` (ms): true when it is one too many.
+func flood(now: int) -> bool:
+	_line_times.push_front(now)
+	if _line_times.size() > 6:
+		_line_times.resize(6)
+	return (_line_times.size() >= 4 and now - _line_times[3] < 4000) \
+		or (_line_times.size() >= 6 and now - _line_times[5] < 10000)
+
+func block(seconds: int) -> void:
+	blocked = true
+	_blocked_seconds = seconds
+	if _block_timer == null:
+		_block_timer = Timer.new()
+		_block_timer.timeout.connect(block_tick)
+		add_child(_block_timer)
+	_block_timer.start(1.0)
+
+func block_tick() -> void:
+	if _blocked_seconds >= 0:
+		_set_penalty(_seconds_text("UIIT_STT_CANT_CHATTING", "Chat Restricted: %d seconds"))
+		_blocked_seconds -= 1
+		return
+	blocked = false
+	_block_timer.stop()
+	_set_penalty("")
+	_input.text = ""
+	_input.release_focus()
+
+func _set_penalty(text: String) -> void:
+	var note := _root.get_node_or_null("GDR_CHAT_STA_PENALTY") as Control
+	if note != null and _builder != null:
+		_builder.set_static_text(note, text)
+
+func _seconds_text(key: String, fallback: String) -> String:
+	var t := _text(key, fallback)
+	return t % maxi(_blocked_seconds, 0) if t.count("%d") == 1 else t
+
 ## Enter in the line (round 606): an empty box ends the input -- 0x7ad400's
 ## length test at 0x7ad544 gives the focus back to the game (0x7a9a40); a
 ## line of spaces is not empty (no trim) and is sent. A line with only a
 ## channel mark, or a whisper with no text, ends the input the same way
 ## without sending (0x7ad7e2). A line that goes out leaves the box focused
 ## with the line line_after_send gives. Escape ends the input too (0x7ad4dd;
-## LineEdit releases its focus on ui_cancel). The flood block (0x7a9bb0 after
-## four lines in 4 s or six in 10 s) is not built.
+## LineEdit releases its focus on ui_cancel). Too many plain lines at once
+## shut the box for a while (flood, round 1167).
 func _on_submitted(text: String) -> void:
+	if blocked:
+		_input.text = ""
+		_system_line(REFUSAL_TYPE_RESULT, _seconds_text("UIIT_MSG_CANT_CHATTING", "Chat is Restricted."))
+		return
 	if text == "":
 		_input.release_focus()
 		return
@@ -1029,6 +1168,9 @@ func _on_submitted(text: String) -> void:
 	var type := int(parsed["type"])
 	if type == TYPE_INCOMPLETE:
 		_input.release_focus()
+		return
+	if type in [TYPE_ALL, TYPE_ALL_GM] and flood(Time.get_ticks_msec()):
+		block(FLOOD_BLOCK_SECONDS)
 		return
 	# 0x7ad400 refuses a party, guild or academy line itself when the player
 	# is in no such group (0x987070 / 0x9870e0 / 0x987140), shows the refusal
@@ -1038,8 +1180,10 @@ func _on_submitted(text: String) -> void:
 		_system_line(REFUSAL_TYPE_GROUP, group_refusal(type))
 		_input.text = ""
 		return
+	if type == TYPE_WHISPER:
+		whisper_list.add(String(parsed["target"]), own_name)
 	_input.clear()
-	message_submitted.emit(text)
+	message_submitted.emit(ChatCommandList.canonical(text, _text) if type == TYPE_COMMAND else text)
 	var after := "" if type == TYPE_COMMAND else line_after_send(parsed, _tab)
 	if type == TYPE_COMMAND and _tab >= 1:
 		after = TAB_PREFIX[_tab]
@@ -1076,7 +1220,11 @@ func on_result(ok: bool, type: int, index: int, code: int, target: String) -> vo
 		if t == TYPE_WHISPER:
 			add_chat(t, String(sent["target"]), String(sent["message"]), true)
 		else:
-			add_chat(t, own_name, String(sent["message"]), true)
+			var under := own_name
+			if t in [TYPE_ALL, TYPE_ALL_GM, TYPE_PARTY] and spoken_name.is_valid():
+				under = String(spoken_name.call())
+			add_chat(t, under, String(sent["message"]), true)
+		own_line.emit(t, String(sent["message"]))
 		return
 	var line := refusal_text(code, target if target != "" else String(sent.get("target", "")))
 	if line != "":
@@ -1223,6 +1371,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## scroll position down, one line per font height, with a one-pixel shadow.
 class ChatList extends Control:
 	signal changed
+	## A left press on a line (0x806d).
+	signal line_pressed(text: String)
 
 	var font: Font
 	var font_size := 12
@@ -1348,6 +1498,11 @@ class ChatList extends Control:
 			if h != hover:
 				hover = h
 				queue_redraw()
+		var mb := event as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and hover_enabled:
+			var row := line_at(mb.position.y)
+			if row >= 0:
+				line_pressed.emit(String(lines[row]["text"]))
 
 	func _relayout() -> void:
 		_laid_width = size.x

@@ -100,6 +100,17 @@ func _questlist() -> Array:
 		y += 31
 	return recs
 
+## The quest helper's file: three slots, each a button and a title.
+func _questminilist() -> Array:
+	var recs := [{"type": 18, "id": 173, "name": "CNIFMiniQuestWnd", "root": true, "rect": Rect2i(702, 267, 324, 93)}]
+	var y := 267
+	for id in [115, 121, 17]:
+		recs.append({"type": 8, "id": id, "name": "CNIFMiniQuestSlot", "parent": 173, "rect": Rect2i(702, y, 324, 30), "tex": ROW_ART})
+		recs.append({"type": 4, "id": 56, "parent": id, "gp": 173, "rect": Rect2i(750, y + 8, 12, 12), "tex": VIEW})
+		recs.append({"type": 5, "id": 57, "parent": id, "gp": 173, "rect": Rect2i(768, y + 7, 251, 16), "ha": 0})
+		y += 30
+	return recs
+
 # --- the old window's layout, for a tree that still builds it --------------
 
 func _ifquest() -> String:
@@ -113,7 +124,8 @@ func _ifquestreward() -> String:
 func _text_table() -> UiTextTable:
 	var rows := PackedStringArray()
 	for pair in [["UIIT_STT_QUEST_LIST", "tt QUEST LIST"], ["UIIT_STT_QUEST_ING", "tt ING"],
-			["UIIT_STT_QUEST_END", "tt END"]]:
+			["UIIT_STT_QUEST_END", "tt END"], ["UIIT_STT_PARTY", "tt Party"], ["UIIT_STT_GUILDVIEW", "tt Guild"],
+			["UIIT_CTL_QUEST_HELPER_FULL", "tt FULL"]]:
 		rows.append("1\t%s\t\t\t\t\t\t\t%s" % pair)
 	return UiTextTable.parse(("\n".join(rows)).to_utf16_buffer())
 
@@ -133,6 +145,7 @@ func _builder() -> UiBuilder:
 	var cache = builder.get("_twodt_cache")
 	if Reader != null and cache is Dictionary:
 		cache["res_ui\\questlist.2dt"] = Reader.parse(_file(_questlist()))
+		cache["res_ui\\questminilist.2dt"] = Reader.parse(_file(_questminilist()))
 	for p in [ROW_ART, SMALL_BOX, CHECK_ON, CHECK_OFF, WORLD, VIEW, CLOSE]:
 		_tex(builder, p, Vector2i(16, 16))
 	return builder
@@ -256,6 +269,78 @@ func _log(net: Node, ids: Array) -> void:
 	b.append(0)
 	(net.get("quest") as QuestState).handle(b, QuestNet.OP_LOG)
 
+func _tick(qroot: Control, id: int, on: bool) -> void:
+	(_at(_at(qroot, [id]), [8]) as BaseButton).button_pressed = on
+
+func _ticked(qroot: Control) -> Array:
+	var out := []
+	for id in ROW_IDS:
+		var box := _at(_at(qroot, [id]), [8]) as BaseButton
+		if box.button_pressed and (box.get_node("Mark") as CanvasItem).visible:
+			out.append(id)
+	return out
+
+## Round 1166: the check boxes and the quest helper (0x6e55d0, 0x5c8320).
+func _helper(panels: Control, net: Node, qroot: Control) -> void:
+	var state := net.get("quest") as QuestState
+	var said := []
+	var hear := func(text: String, _type: int) -> void: said.append(text)
+	panels.connect("exchange_system_line", hear)
+	_check(panels.get("quest_helper") == null, "no quest helper before a box is ticked")
+	_tick(qroot, ROW_IDS[2], true)
+	await process_frame
+	var helper: Control = panels.get("quest_helper")
+	_check(helper != null and helper.visible, "ticking a box shows the quest helper")
+	if helper == null:
+		return
+	_check(helper.position == Vector2(1152 - 0x144, 267), "it is flush right at the file's y (0x5c4ef0, got %s)" % helper.position)
+	_check(panels.get_child(0) == helper, "it is behind the windows")
+	_check(helper.call("drawn") == [["[tt Party] Q3", 40.0, 0.0, []]], "a quest without objectives (got %s)" % [helper.call("drawn")])
+	_tick(qroot, ROW_IDS[0], true)
+	_tick(qroot, ROW_IDS[1], true)
+	_check(state.helper == [102, 100, 101], "the quests stand in the order ticked (got %s)" % [state.helper])
+	_check(said.is_empty(), "three fit")
+	_tick(qroot, ROW_IDS[3], true)
+	_check(said == ["tt FULL"] and state.helper.size() == 3, "a fourth is refused with UIIT_CTL_QUEST_HELPER_FULL (got %s)" % [said])
+	_check(_ticked(qroot) == ROW_IDS.slice(0, 3), "and its box is unticked (got %s)" % [_ticked(qroot)])
+	# Objectives: two lines, and the next slot moves down.
+	var v := _view(1, [[0, true, "SN_CON_QW_1", 2], [1, false, "SN_CON_QW_1", 3]])
+	v.state = 2
+	_send(net, QuestNet.UPDATE_CHANGE, 102, v)
+	v = _view(1)
+	v.state = 0
+	_send(net, QuestNet.UPDATE_CHANGE, 100, v)
+	await process_frame
+	var want := [["[tt Guild] Q3", 72.0, 0.0, ["[tt ING] Hunt 3 wolves (2)", "[tt END] Hunt 3 wolves (3)"]],
+		["Q1", 40.0, 72.0, []], ["[tt Party] Q2", 40.0, 112.0, []]]
+	_check(helper.call("drawn") == want, "a changed quest is redrawn (got %s)" % [helper.call("drawn")])
+	var slot := _at(helper.get_child(0), [115])
+	var line := slot.get_node("Lines").get_child(1) as Control
+	_check(line.position == Vector2(66, 7 + 32 + 6) and line.size == Vector2(251, 16), "line 2 is two heights and 6 under the title (got %s)" % line.position)
+	_check((line.get_node("Text") as Label).get_theme_color("font_color") == Color8(0xff, 0x9c, 0x68), "a finished objective is 0xffff9c68")
+	# The button folds it to its title and back.
+	var button := _at(slot, [56]) as BaseButton
+	button.pressed.emit()
+	_check(helper.call("drawn")[0] == ["[tt Guild] Q3", 30.0, 0.0, []] and helper.call("drawn")[1][2] == 30.0,
+		"the button folds the slot (0x5c8c60, got %s)" % [helper.call("drawn")])
+	_check(str(button.get_meta("art")).ends_with("qst_list_open_button"), "with the open button's art")
+	button.pressed.emit()
+	_check(helper.call("drawn") == want, "and opens it again")
+	_check(slot.mouse_filter == Control.MOUSE_FILTER_IGNORE and button.mouse_filter == Control.MOUSE_FILTER_STOP, "only the button takes the mouse")
+	# A removed quest goes; a new log keeps the rest.
+	_send(net, QuestNet.UPDATE_REMOVE, 100)
+	_check(state.helper == [102, 101] and helper.call("drawn").size() == 2, "a removed quest leaves the helper")
+	_log(net, range(100, 112))
+	await process_frame
+	_check(state.helper == [102, 101] and _ticked(qroot) == [ROW_IDS[1], ROW_IDS[2]], "a new entry keeps the choice (got %s)" % [_ticked(qroot)])
+	_log(net, [100, 101])
+	_check(state.helper == [101], "without the quests the character does not have")
+	_log(net, range(100, 112))
+	_tick(qroot, ROW_IDS[1], false)
+	_check(state.helper.is_empty() and not helper.visible, "the last box unticked takes the helper away")
+	panels.disconnect("exchange_system_line", hear)
+	await process_frame
+
 func _run() -> void:
 	# The client's default window, 1152x648 (the headless root starts at
 	# 64x64 and takes a size only after its first frame).
@@ -351,6 +436,7 @@ func _run() -> void:
 	# Twelve quests, no objectives: ten rows; the wheel scrolls one quest.
 	_log(net, range(100, 112))
 	await process_frame
+	await _helper(panels, net, qroot)
 	_check(_drawn(qroot) == ["Q1 (0/1)", "Q2 (0/1)", "Q3 (0/1)", "Q4 (0/1)", "Q5 (0/1)", "Q6 (0/1)", "Q7 (0/1)", "Q8 (0/1)", "Q9 (0/1)", "Q10 (0/1)"],
 		"the login log fills the rows in arrival order (got %s)" % [_drawn(qroot)])
 	_wheel(window, MOUSE_BUTTON_WHEEL_DOWN)

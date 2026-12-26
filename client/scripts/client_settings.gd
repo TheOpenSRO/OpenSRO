@@ -78,6 +78,9 @@ const SECTION_AUTO_POTION := "auto_potion_vigor"
 ## slot order.
 const SECTION_KEYMAP := "keymap"
 const KEY_KEYMAP_SLOTS := "slots"
+## Round 1168: the system message window's filter board ([ui]): the five boxes
+## of the original's Setting\chop.dat, in its order (HudSystemMessage).
+const KEY_SYSTEM_FILTERS := "system_message_filters"
 
 static func get_value(section: String, key: String, default_val: Variant) -> Variant:
 	var file := ConfigFile.new()

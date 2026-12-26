@@ -54,6 +54,10 @@ signal target_requested(uid: int)
 signal system_line(text: String, color: Color)
 ## Round 801: the transport window's Sell All.
 signal sell_all_requested(uid: int)
+## Round 1159: a store's good put down on the bag, and a right click on a slot.
+signal good_dropped(item_id: int)
+signal bag_slot_used(uid: int, slot: int)
+signal empty_requested(uid: int)
 
 ## The system log's colour for 0x7781b0 types 0 and 1 (0xffdbc99b, READ) --
 ## the EXP lines, the HGP warning and the name refusal (0x778190's own
@@ -166,6 +170,8 @@ func _ensure_window() -> void:
 	window.setting_requested.connect(func(uid: int, k: int, v: int) -> void: setting_requested.emit(uid, k, v))
 	window.bag_slot_picked.connect(_on_bag_slot_picked)
 	window.bag_slot_hovered.connect(_on_bag_slot_hovered)
+	window.empty_requested.connect(func(uid: int) -> void: empty_requested.emit(uid))
+	window.bag_slot_used.connect(func(uid: int, slot: int) -> void: bag_slot_used.emit(uid, slot))
 	window.sell_all_requested.connect(func(uid: int) -> void: sell_all_requested.emit(uid))
 
 func _ensure_pet_info() -> void:
@@ -749,6 +755,19 @@ func run_command(cmd: int) -> void:
 			command.emit(uid, cmd)
 			setting_requested.emit(uid, CosNet.SETTING_AI, next)
 
+## The current growth pet told to fight on its own or not (READ c:0x7aeed3 /
+## c:0x7aef10: the chat's /offensive and /defensive, command 6 with a value).
+func set_ai(value: int) -> void:
+	var e: Entry = _entries.get(_current)
+	if e != null and e.kind == 3 and e.data.pet_option != value and not _dead:
+		run_command(HudCosCommand.CMD_AI)
+
+## The pet the action window's charming action goes to (READ c:0x7946db..
+## 0x794717): the current COS when it is a pet (client kind 2 or 3), else 0.
+func charm_uid() -> int:
+	var e: Entry = _entries.get(_current)
+	return _current if e != null and (e.kind == 2 or e.kind == 3) else 0
+
 ## Round 841: the store opened under the specialty lock (0xB046 {1, 0xc}:
 ## the specialty traders' stores and NPC_TD_THIEF_BUY). READ c:0x79dbd0 ->
 ## 0x811130(1) then 0x811310(0, 0xff) (docs/protocol/window_companions.md):
@@ -871,6 +890,9 @@ func accept_drop(what: Dictionary, at: Vector2) -> bool:
 		return true
 	var qty := maxi(1, int(what.get("qty", 1)))
 	match String(what.get("kind", "")):
+		"shop":
+			# Round 1159: a good of the specialty store (c:0x7a7780).
+			good_dropped.emit(int(what.get("item_id", -1)))
 		"cos_bag":
 			var src := int(what.get("slot", -1))
 			if int(what.get("uid", 0)) == window.cos_uid and src >= 0 and src != dst:

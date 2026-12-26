@@ -133,7 +133,7 @@ func _test_page() -> void:
 	win.press_apply()
 	_check(not GameOptions.on("whispers"), "Apply does")
 	win.game.show_tab(GameOptions.TAB_DISPLAY)
-	_check(win.game.box_of("quick_party_guide").disabled, "a row nothing answers to cannot be changed")
+	_check(not win.game.box_of("quick_party_guide").disabled, "the guide's row can be changed (round 1157)")
 	_check(win.game.box_of("beginner_mark").disabled, "the beginner's mark is not for this character")
 	GameOptions.beginner_state = func() -> Array: return [false, true]
 	win.game.refresh()

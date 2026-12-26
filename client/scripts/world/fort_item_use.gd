@@ -34,6 +34,12 @@ var _bar: DelayInfoBar
 ## The chosen item's TypeID4, and the point its question is about (round 1071).
 var _type := 0
 var _asked := {}
+## The repair kit just used: {target, item, until}, then its bar and record
+## (round 1171).
+var _kit := {}
+var _mend_bar: DelayInfoBar
+var _mend_token := 0
+const KIT_WAIT_MS := 3000
 
 static func kind_of(types: PackedInt32Array) -> Kind:
 	if types.size() < 4 or types[0] != 3 or types[1] != 3:
@@ -99,7 +105,10 @@ func use(slot: int) -> bool:
 	var panels = world._hud_panels
 	if panels == null:
 		return false
-	var kind := kind_of(panels.bag_item_types(slot))
+	var types: PackedInt32Array = panels.bag_item_types(slot)
+	if panels.bar_busy() and not used_during_a_bar(types):
+		return true
+	var kind := kind_of(types)
 	if kind == Kind.NONE:
 		return false
 	if building():
@@ -132,11 +141,50 @@ func use(slot: int) -> bool:
 func _use_on_target(slot: int) -> void:
 	var monster: int = world._last_attack_target
 	if monster > 0 and world._target_window_shows(monster):
+		if world._hud_panels.bag_item_types(slot)[2] == 1:
+			_kit = {"target": monster, "item": world._hud_panels._bag_item_id_at_slot(slot), "until": Time.get_ticks_msec() + KIT_WAIT_MS}
 		NetClient.send_fort_item(slot, OPTION_THING, _u32(monster))
 	elif world._selected_character > 0:
 		NetClient.send_fort_item(slot, OPTION_CHARACTER, _u32(world._selected_character))
 	else:
 		_say("UIIT_SKILL_USE_FAIL_NONESELECTETARGET", "Select a target first.")
+
+## Potions and cures work while a bar holds the player (READ c:0x796735:
+## TypeID3 1 and 2).
+static func used_during_a_bar(types: PackedInt32Array) -> bool:
+	return types.size() == 4 and types[0] == 3 and types[1] == 3 and (types[2] == 1 or types[2] == 2)
+
+## The kit's work began: its bar, with the item's name and the record's time
+## (READ c:0x87aa49, kind 4), and a cancel that ends it (c:0x81efea).
+func buff_started(start: SkillNet.BuffStart) -> void:
+	if _kit.is_empty() or start.owner_kind != SkillNet.OWNER_MONSTER or start.owner_id != int(_kit["target"]) or start.duration_ms <= 0:
+		return
+	var late := Time.get_ticks_msec() > int(_kit["until"])
+	var item := int(_kit["item"])
+	_kit = {}
+	if late:
+		return
+	var bar: DelayInfoBar = world._hud_panels.open_cast_bar(item, start.duration_ms)
+	bar.start(start.duration_ms)
+	bar.busy = true
+	_mend_bar = bar
+	_mend_token = start.token
+	HudPanels.on_cast_cancel(bar, func() -> void:
+		NetClient.send_buff_cancel(start.skill_id, start.token)
+		_mend_over("the bar's button"))
+	print("FortItemUse: mending %d for %d ms" % [start.owner_id, start.duration_ms])
+
+## Its record ended: the time is over, or the structure fell.
+func buff_ended(ended: SkillNet.BuffEnd) -> void:
+	if _mend_token != 0 and ended.tokens.has(_mend_token):
+		_mend_over("its record ended")
+
+func _mend_over(why: String) -> void:
+	if is_instance_valid(_mend_bar) and world._hud_panels.cast_bar() == _mend_bar:
+		world._hud_panels.close_cast_bar()
+	_mend_bar = null
+	_mend_token = 0
+	print("FortItemUse: mending over (%s)" % why)
 
 static func _u32(v: int) -> PackedByteArray:
 	var out := PackedByteArray()
@@ -256,9 +304,8 @@ func _start_building(zone: int) -> void:
 	if _bar == null:
 		return
 	_bar.start(BUILD_MS)
-	for c in _bar.cancel_pressed.get_connections():
-		_bar.cancel_pressed.disconnect(c["callable"])
-	_bar.cancel_pressed.connect(func() -> void: cancel("the bar's button"))
+	_bar.busy = true
+	HudPanels.on_cast_cancel(_bar, func() -> void: cancel("the bar's button"))
 	print("FortItemUse: building at %d" % zone)
 
 # --- The building places ---------------------------------------------------------

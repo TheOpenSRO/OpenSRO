@@ -37,6 +37,10 @@ const (
 	TypeInstanced uint8 = 1
 )
 
+// MaxServiceLevel is the level ServiceLevelCap stops at (READ s:0x560c32: a
+// nest's monster above 0x6e does not hatch).
+const MaxServiceLevel = 110
+
 // DefaultEntryUntouchable is the world's +0x5c default, the arrival
 // protection (READ, game_worlds.md 1.3: 6.0 s).
 const DefaultEntryUntouchable = 6 * time.Second
@@ -100,9 +104,12 @@ type Config struct {
 	PartyMonsterSpawn bool
 	// MaxSquad is MAX_SQUAD_MEMBER_COUNT (+0x60; consumer OPEN).
 	MaxSquad int
-	// NotifyUnique is CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG (+0x108;
-	// consumer OPEN).
-	NotifyUnique bool
+	// UniqueNoticeOff is CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG (+0x108): ON
+	// keeps the world's uniques out of the notices (READ s:0x4c1d06).
+	UniqueNoticeOff bool
+	// ServiceLevelCap is DO_NOT_SPAWN_MONSTER_OVER_MAX_SERVICE_LEVEL (+0x10c):
+	// ON, no nest of the world hatches a monster above MaxServiceLevel.
+	ServiceLevelCap bool
 	// Warnings are the GAMEWORLD_DISAPPEARANCE_TIME thresholds before the
 	// end, longest first (the shard manager's; game_worlds.md 4).
 	Warnings []time.Duration
@@ -467,7 +474,14 @@ func configOf(raw map[string][]string) Config {
 	c.NoTradeCOS = on(raw["ENTER_LIMIT_CONDITION_TRADE_COS_NOT_RIDING"])
 	c.VoucherOff = on(raw["ENTER_LIMIT_CONDITION_FRPVP_VOUCHER_TAKE_OFF"])
 	c.PartyMonsterSpawn = on(raw["PARTYMONSTER_SPAWN"])
-	c.NotifyUnique = on(raw["CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG"])
+	c.ServiceLevelCap = on(raw["DO_NOT_SPAWN_MONSTER_OVER_MAX_SERVICE_LEVEL"])
+	c.UniqueNoticeOff = on(raw["CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG"])
+	// Seconds, a FLOAT32 (READ s:0x60876c).
+	if v := raw["GAMEWORLD_ENTRY_UNTOUCHABLE_TIME"]; len(v) > 0 {
+		if s, err := strconv.ParseFloat(strings.TrimSpace(v[0]), 32); err == nil && s > 0 {
+			c.EntryUntouchable = time.Duration(s * float64(time.Second))
+		}
+	}
 	if v := firstInt(raw["MAX_SQUAD_MEMBER_COUNT"]); v > 0 {
 		c.MaxSquad = int(v)
 	}

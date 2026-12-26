@@ -31,6 +31,8 @@ type MemStore struct {
 	// autoPotion is each character's auto potion settings (AutoPotionStore,
 	// round 786); none is nil.
 	autoPotion map[int64][]byte
+	// quickSlots is each character's bar by slot (QuickSlotStore, round 1151).
+	quickSlots map[int64]map[byte]QuickSlot
 	// service is each character's service state (ServiceStore, round 838).
 	service map[int64]*memService
 	// stallDeco is each character's stall decoration (StallDecorationStore,
@@ -46,6 +48,8 @@ type MemStore struct {
 	titles map[int64]memTitle
 	// beginners holds the characters whose beginner's mark is on (round 1094).
 	beginners map[int64]bool
+	// guideSeen holds the guide pages each character was shown (round 1157).
+	guideSeen map[int64]uint64
 	// helpers holds the characters whose helper mark is on.
 	helpers map[int64]bool
 	// accountNames are the accounts' login names Search shows (round 923,

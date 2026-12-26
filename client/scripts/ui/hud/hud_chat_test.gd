@@ -41,10 +41,15 @@ func _chat_layout() -> String:
 		body += _control(pair[0], "CIFTextBox", pair[1], "27,28,365,343")
 	body += _control("GDR_BUTTON_WHISPERLIST", "CIFButton", 14, "15,0,16,20")
 	body += _control("GDR_BUTTON_CHATTABHIDE", "CIFButton", 12, "30,0,16,20")
+	body += _control("GDR_WHISPERLIST", "CIFWhisperList", 51, "16,-152,141,153")
 	body += _control("GDR_CHAT_INPUTBOX", "CIFEInputChatBox", 11, "38,378,360,20")
 	body += _control("GDR_BTN_CHAT_SIZE", "CIFButton", 15, "0,378,16,20")
 	body += _control("GDR_CHAT_STA_PENALTY", "CIFStatic", 52, "404,380,160,20")
-	return "Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n" + body + "}\n"
+	body += _control("GDR_CHAT_MODE_VIEW_WND", "CIFChatModeViewer", 42, "0,0,136,20")
+	body += _control("GDR_CHAT_MODE_BTN", "CIFButton", 41, "18,378,20,20")
+	body += _control("GDR_CHAT_BG_DOWN", "CIFStatic", 7, "18,373,381,4")
+	var picker := _control("GDR_LIST_CHAT_MODE", "CIFTextBox", 20, "0,6,136,20") + _control("GDR_CHAT_MODE_BG_MID", "CIFStatic", 12, "0,0,136,20")
+	return "Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n" + body + "}\nSection = CreateChatMode,\"0,0,0,0\",\"0\"\n{\n" + picker + "}\n"
 
 func _builder() -> UiBuilder:
 	var builder := UiBuilder.new(null, null)
@@ -52,6 +57,8 @@ func _builder() -> UiBuilder:
 	var key := "%s%s%s" % ["resinfo\\ifchatviewer.txt", char(1), char(2).join(PackedStringArray(["UI_UPDATE_2009_FIRST"]))]
 	cache[key] = UiLayoutParser.parse(_chat_layout(), true, PackedStringArray(["UI_UPDATE_2009_FIRST"]))
 	cache["resinfo\\ifchatviewer.txt"] = UiLayoutParser.parse(_chat_layout())
+	cache["resinfo\\ifwhisperlist.txt"] = UiLayoutParser.parse("Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n"
+		+ _control("GDR_CHAT_VSCROLL", "CIFVerticalScroll", 12, "121,38,16,79") + _control("GDR_LIST_WHISPERLIST", "CIFTextBox", 11, "5,23,112,126") + "}\n")
 	return builder
 
 func _has(script: Script, method: String) -> bool:
@@ -279,11 +286,27 @@ func _window_checks(chat_script: Script) -> void:
 		line.text_submitted.emit(line.text)
 		_check(texts.call(0).back() == "You do not belong to an Academy.", "the academy's own refusal")
 	chat.set("group_check", func(_t: int) -> bool: return true)
+	if line != null:
+		_flood_checks(chat, line, sent_lines, texts)
+		_whisper_checks(chat, line)
+		_command_checks(chat, line)
 
 	# The sender's echo and a refusal (0xB025).
 	var req: Dictionary = chat.call("request_for", "#on my way")
 	_check(req.get("type") == 4 and req.get("message") == "on my way", "request_for gives the party request")
+	var aloud := []
+	chat.connect("own_line", func(type: int, message: String) -> void: aloud.append([type, message]))
 	chat.call("on_result", true, 4, int(req.get("index", 0)), 0, "")
+	chat.set("spoken_name", func() -> String: return "*Nightcap")
+	req = chat.call("request_for", "#in a suit")
+	chat.call("on_result", true, 4, int(req.get("index", 0)), 0, "")
+	_check(texts.call(1).back() == "*Nightcap(Party):in a suit", "in a job suit the own line shows the alias (round 1169)")
+	chat.set("spoken_name", Callable())
+	aloud.pop_back()
+	req = chat.call("request_for", "#on my way")
+	chat.call("on_result", true, 4, int(req.get("index", 0)), 0, "")
+	aloud.pop_back()
+	_check(aloud.size() == 1 and int(aloud[0][0]) == 4 and String(aloud[0][1]) != "", "an accepted line of one's own is told on (round 1169)")
 	_check(texts.call(1).back() == "Aria(Party):on my way", "an OK answer shows the player's own party line (got %s)" % [texts.call(1).back()])
 	# Round 865 stage 3: the server's copy of the sender's own party or
 	# academy line is dropped (c:0x877810 cases 4 and 0x10); others are not.
@@ -353,6 +376,110 @@ func _window_checks(chat_script: Script) -> void:
 	_check(size_btn == null or size_btn.pressed.get_connections().size() > 0, "GDR_BTN_CHAT_SIZE runs the step")
 	chat.free()
 	ui.free()
+
+## Round 1167: too many plain lines at once shut the box (0x7ad400, 0x7a9f70).
+## Round 1168: the command list, a click on a line, the client's own words.
+func _command_checks(chat: Control, line: LineEdit) -> void:
+	var list: RefCounted = chat.get("command_list")
+	var button := chat.find_child("GDR_CHAT_MODE_BTN", true, false) as BaseButton
+	_check(not list.shown(), "the command list starts hidden")
+	button.pressed.emit()
+	var box := chat.find_child("GDR_CHAT_MODE_VIEW_WND", true, false) as Control
+	var edge := chat.find_child("GDR_CHAT_BG_DOWN", true, false) as Control
+	_check(list.shown() and box.size.y == 120.0 and box.position == edge.position + Vector2(4, -124), "its button opens it over the chat's lower edge")
+	var rows := box.find_child("Commands", true, false) as Control
+	_check(rows.entries.size() == 7, "seven commands")
+	chat.set("selected_name", func() -> String: return "Cato")
+	rows.row_pressed.emit(1)
+	_check(line.text == "/join Cato" and not list.shown(), "a row writes its command and the selected player's name (got %s)" % [line.text])
+	chat.set("selected_name", func() -> String: return "")
+	rows.row_pressed.emit(6)
+	_check(line.text == "$", "the last one a whisper's mark")
+	var en := func(_key: String, fallback: String) -> String: return fallback
+	var who := func(l: String) -> String: return HudChat.speaker_of(l, en)
+	_check(who.call("Bram:hi") == "Bram" and who.call("Bram(Party):a: b") == "Bram" and who.call("Bram(TO):hi") == "Bram"
+		and who.call("Bram(Union-Lions): hi") == "Bram", "a line's speaker")
+	_check(who.call("(Notice):hi") == "" and who.call("Bram(Boss):hi") == "" and who.call("no speaker") == "" and who.call("A:hi") == ""
+		and who.call("ALongNameOf13:hi") == "", "no speaker for a notice, an unknown bracket, no colon or a name no one can have")
+	line.text = ""
+	chat.call("_on_line_pressed", "Bram(Guild):hi")
+	_check(line.text == "$Bram ", "a click on a line starts a whisper to its speaker")
+	line.text = "kept"
+	chat.call("_on_line_pressed", "%s:hi" % chat.get("own_name"))
+	_check(line.text == "kept", "but not to oneself")
+	line.text = ""
+	var german := func(key: String, fallback: String) -> String: return "/Einladen" if key.ends_with("FRIEND_INVITE1") else fallback
+	var commands: Script = load("res://scripts/ui/hud/chat_command_list.gd")
+	_check(commands.canonical("/Einladen Bram", german) == "/invite Bram" and commands.canonical("/where", german) == "/where", "the client's own words work")
+
+## Round 1168: the whisper list.
+func _whisper_checks(chat: Control, line: LineEdit) -> void:
+	var list: RefCounted = chat.get("whisper_list")
+	var button := chat.find_child("GDR_BUTTON_WHISPERLIST", true, false) as BaseButton
+	list.names.clear()
+	_check(not list.shown(), "the whisper list starts hidden")
+	button.pressed.emit()
+	_check(list.shown(), "its button shows it")
+	chat.call("add_chat", 2, "Cato", "hello")
+	chat.call("add_chat", 2, "Cato", "again")
+	chat.call("add_chat", 2, String(chat.get("own_name")), "me")
+	chat.call("add_chat", 4, "Dora", "party")
+	_check(list.names == PackedStringArray(["Cato"]), "a whisperer is listed once, the player and others not (got %s)" % [list.names])
+	line.text = "$Bram hi"
+	line.text_submitted.emit("$Bram hi")
+	_check(list.names == PackedStringArray(["Cato", "Bram"]), "and whoever the player whispers to")
+	var view := chat.find_child("Names", true, false) as Control
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = Vector2(20, 5)
+	view.call("_gui_input", press)
+	_check(line.text == "$Cato " and list.shown(), "a click on a name starts a whisper (got %s)" % [line.text])
+	press.position = Vector2(20, 60)
+	line.text = ""
+	view.call("_gui_input", press)
+	_check(line.text == "", "a click under the names does nothing")
+	for i in 40:
+		list.add("N%d" % i, "")
+	_check(list.names.size() == 30 and list.names[0] == "N10" and view.get("first") == 23, "30 are kept, the last seven in view")
+	button.pressed.emit()
+	_check(not list.shown(), "the button hides it")
+
+func _flood_checks(chat: Control, line: LineEdit, sent: Array, texts: Callable) -> void:
+	var f: Callable = func(times: Array) -> Array:
+		(chat.get("_line_times") as Array).clear()
+		return times.map(func(t: int) -> bool: return chat.call("flood", t))
+	_check(f.call([0, 1000, 2000, 3999]) == [false, false, false, true], "the fourth line within 4 s is one too many")
+	_check(f.call([0, 1000, 2000, 4000]) == [false, false, false, false], "but not at 4 s")
+	_check(f.call([0, 1500, 4000, 5500, 8000, 9999]) == [false, false, false, false, false, true], "nor the sixth within 10 s")
+	_check(f.call([0, 1500, 4000, 5500, 8000, 10000]) == [false, false, false, false, false, false], "but at 10 s")
+	(chat.get("_line_times") as Array).clear()
+	sent.clear()
+	for t in ["one", "two", "#p", "$Bram hi", "#q", "three", "four"]:
+		line.text = t
+		line.text_submitted.emit(t)
+	_check(sent == ["one", "two", "#p", "$Bram hi", "#q", "three"] and line.text == "four",
+		"party lines and whispers do not count, and the fourth plain line stays in the box (got %s, '%s')" % [sent, line.text])
+	_check(bool(chat.get("blocked")), "the box is shut")
+	var note := chat.find_child("GDR_CHAT_STA_PENALTY", true, false) as Control
+	var note_text: Callable = func() -> String:
+		return (note as Label).text if note is Label else (note.get_node("Text") as Label).text
+	chat.call("block_tick")
+	_check(note_text.call() == "Chat Restricted: 10 seconds", "the seconds stand beside it (got '%s')" % note_text.call())
+	line.text = "#more"
+	line.text_submitted.emit(line.text)
+	_check(line.text == "" and sent.size() == 6 and texts.call(0).back() == "Chat is Restricted.", "a line meanwhile is dropped with a notice (got %s)" % texts.call(0).back())
+	for i in 10:
+		chat.call("block_tick")
+	_check(note_text.call() == "Chat Restricted: 0 seconds" and bool(chat.get("blocked")), "down to 0 (got '%s')" % note_text.call())
+	line.text = "typed"
+	chat.call("block_tick")
+	_check(not bool(chat.get("blocked")) and note_text.call() == "" and line.text == "" and not line.has_focus(), "then the box opens, empty")
+	line.text = "#again"
+	line.text_submitted.emit(line.text)
+	_check(sent.back() == "#again", "and lines go out again")
+	(chat.get("_line_times") as Array).clear()
+	line.text = ""
 
 func _notice_checks() -> void:
 	var s := load(NOTICE_PATH) as Script

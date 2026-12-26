@@ -118,6 +118,7 @@ func TestScoped940Berserk(t *testing.T) {
 // stands (the event names him), with the handler's silent {3, 0x4004} and
 // the line; started out of scope.
 func TestScoped940Trace(t *testing.T) {
+	t.Cleanup(jobStates.Clear)
 	f := traceFixture(t)
 	noLoginOnline913(t)
 	jobState934(t, f.aria, f.bram)

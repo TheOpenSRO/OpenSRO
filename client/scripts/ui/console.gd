@@ -40,6 +40,19 @@ const GM_COMMANDS := ["tp", "goto", "give", "item", "avatar", "gold", "level", "
 ## line and its window shows the GM section.
 var is_gm := false
 
+## The original's chat commands that need a player's name (round 1170, READ
+## c:0x7adf70), each word with what it does.
+const NAMED := {"party": "party", "invitetoparty": "party", "kick": "kick", "banishfromparty": "kick",
+	"trade": "trade", "exchange": "trade"}
+## Those that need none. "leave" and "kick" are OURS, short for the original's
+## /LeaveTheParty and /BanishFromParty.
+const PLAIN := {"leave": "leave", "leavetheparty": "leave", "stall": "stall", "r": "reply", "re": "reply", "reply": "reply",
+	"return": "fill_return", "reverse": "fill_reverse", "resurrection": "fill_resurrection",
+	"attack": "pet_attack", "charm": "pet_charm", "unsummon": "pet_unsummon", "board": "pet_ride", "dismount": "pet_ride",
+	"vanish": "pet_terminate", "follow": "pet_follow", "offensive": "pet_offensive", "defensive": "pet_defensive"}
+const NAMED_USAGE := {"party": "asks a player near you into your party", "kick": "puts a member out of your party",
+	"trade": "asks a player near you to trade"}
+
 var _host: Dictionary
 
 func _init(host: Dictionary = {}) -> void:
@@ -196,6 +209,14 @@ func submit(line: String) -> bool:
 				_call("chat_block", [true, String(args[0])])
 			else:
 				_log("Usage: /ban <name>")
+		"join", "guild":
+			# Round 1168: retail's guild invitation (UIIT_STT_CHAT_COMMAND_
+			# GUILD_INVITE1 / 2, c:0x7af4cf), to a player in sight.
+			var who := " ".join(args).strip_edges()
+			if who == "":
+				_log("Usage: /join <name> (asks a player near you to join your guild)")
+			else:
+				_call("guild_ask", [who])
 		"friend", "invite":
 			# Round 834: retail's own chat commands (UIIT_STT_CHAT_COMMAND_
 			# FRIEND_INVITE1 / 2, c:0x7af513): ask the named player to be
@@ -206,7 +227,15 @@ func submit(line: String) -> bool:
 			else:
 				_call("friend_ask", [who])
 		_:
-			if GM_COMMANDS.has(cmd):
+			if NAMED.has(cmd):
+				var who := " ".join(args).strip_edges()
+				if who == "":
+					_log("Usage: /%s <name> (%s)" % [cmd, NAMED_USAGE[NAMED[cmd]]])
+				else:
+					_call("player_command", [NAMED[cmd], who])
+			elif PLAIN.has(cmd):
+				_call("player_command", [PLAIN[cmd], ""])
+			elif GM_COMMANDS.has(cmd):
 				_call("forward_gm", [body])
 			else:
 				_log("Unknown command /%s. %s" % [cmd, help_line()])
@@ -214,7 +243,7 @@ func submit(line: String) -> bool:
 
 ## The one-line help. The client commands always; the GM line only for a GM.
 func help_line() -> String:
-	var base := "Commands: /help /where /log /copy /fps /entities /wire on|off /cam free|orbit /errors /unstuck /groundprobe /layer <path> /w <name> <msg> /grantname <name> /uiscale <%> /names <auto|n> /duel <name>"
+	var base := "Commands: /help /where /log /copy /fps /entities /wire on|off /cam free|orbit /errors /unstuck /groundprobe /layer <path> /w <name> <msg> /grantname <name> /uiscale <%> /names <auto|n> /duel <name> /friend <name> /join <name> /party <name> /kick <name> /leave /trade <name> /stall /r -- pets: /attack /follow /charm /board /dismount /unsummon /offensive /defensive"
 	if is_gm:
 		return base + "\n" + gm_help_line()
 	return base

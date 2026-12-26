@@ -104,9 +104,10 @@ Wreck inside 0x72F3 (264, -770, 1745); Wreck outside 0x6FE4 (1257, -247, 1771).
 | `ENTER_LIMIT_CONDITION_FRPVP_VOUCHER_TAKE_OFF` | +0xa8/+0xac | no free-PvP voucher worn (0x1c2b) |
 | `PARTYMONSTER_SPAWN` | +0x58 | party-monster spawning; OFF in every FGW world |
 | `MAX_SQUAD_MEMBER_COUNT` | +0x60 (default 6) | 30 in the Togui worlds; consumer not traced (OPEN) |
-| `CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG` | +0x108 | ON in every FGW world; consumer not traced (OPEN) |
+| `CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG` | +0x108 | ON in every FGW world: its uniques are in no notice (round 1174, s:0x4c1d06; unique_notice.md) |
+| `DO_NOT_SPAWN_MONSTER_OVER_MAX_SERVICE_LEVEL` | +0x10c | no nest hatches a monster above level 110 (READ s:0x560c32); ON in the fortress dungeon |
 | `GAMEWORLD_DISAPPEARANCE_TIME` | -- (the shard manager's) | three rows per world, 3,600,000 / 600,000 / 300,000: **warning thresholds** (section 4) |
-| (entry untouchable time) | +0x5c, default 6.0 s | the arrival protection (`arrival_guard.md`) |
+| `GAMEWORLD_ENTRY_UNTOUCHABLE_TIME` | +0x5c, default 6.0 s | the arrival protection (`arrival_guard.md`); 15 in the Job Temple's hall |
 
 **World groups.** `_RefGameWorldGroup` has one row, `GROUP_INS_GOD` ("잊혀진 세계 토귀 월드 그룹",
 config `GROUP_CONFIG_INS_GOD`); `_RefGameWorldBindGameWorldGroup` puts worlds 63..84 in it.

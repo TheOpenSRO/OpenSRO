@@ -48,6 +48,8 @@ func _ifmentormatch() -> String:
 			["GDR_MENTORMATCH_REGISTER_BTN", "452,434,0,0", 18], ["GDR_MENTORMATCH_WHISPER_BTN", "130,434,0,0", 16],
 			["GDR_MENTORMATCH_JOIN_BTN", "29,434,0,0", 15]]:
 		create += _c(spec[0], "CIFButton", spec[1], spec[2])
+	for spec in [["ID", 28, 60], ["LEVEL", 76, 61], ["RACE", 117, 62], ["NAME", 165, 63], ["GRADUATE", 587, 65], ["NUM", 635, 66], ["GRADE", 676, 67]]:
+		create += _c("GDR_MENTORMATCH_SLOTLIST_%s_BTN" % spec[0], "CIFButton", "%d,122,0,0" % spec[1], spec[2])
 	create += _c("GDR_MENTORMATCH_SLOTLIST_BLACKSQUARE", "CIFStretchWnd", "25,119,735,305", 6)
 	var search := ""
 	search += _c("GDR_MENTORMATCH_UPDATE_BTN", "CIFButton", "635,73,0,0", 56)
@@ -316,6 +318,32 @@ func _test_owner(builder: UiBuilder) -> void:
 	m["host"].queue_free()
 
 ## A non-member's view of a page: the rows, selection, Join, Whisper, Search.
+## Round 1166: the headers sort the rows held (0x7727c0).
+func _test_sort(w: AcademyMatchWindow) -> void:
+	var held := w.shown
+	w.shown = []
+	for spec in [[5, "bob", 60, 3, 0, 4], [9, "Cat", 100, 0, 2, 1], [7, "Ann", 80, 12, 1, 5]]:
+		var r := AcademyNet.MatchRow.new()
+		r.entry_id = spec[0]
+		r.guardian = spec[1]
+		r.max_level = spec[2]
+		r.graduates = spec[3]
+		r.apprentices = spec[4]
+		r.rank = spec[5]
+		w.shown.append(r)
+	var ids := func() -> Array: return w.shown.map(func(r: AcademyNet.MatchRow) -> int: return r.entry_id)
+	w.select_slot(1)
+	(w.node("GDR_MENTORMATCH_SLOTLIST_ID_BTN") as BaseButton).pressed.emit()
+	_check(ids.call() == [9, 7, 5] and w.selected_slot == -1, "a header's first click sorts from the highest (got %s)" % [ids.call()])
+	w.press_header("GDR_MENTORMATCH_SLOTLIST_ID_BTN")
+	_check(ids.call() == [5, 7, 9], "the second from the lowest")
+	var want := {"LEVEL": [9, 7, 5], "NAME": [9, 5, 7], "GRADUATE": [7, 5, 9], "NUM": [9, 7, 5], "GRADE": [7, 5, 9]}
+	for n in want:
+		w.press_header("GDR_MENTORMATCH_SLOTLIST_%s_BTN" % n)
+		_check(ids.call() == want[n], "%s sorts (got %s)" % [n, ids.call()])
+	w.shown = held
+	w.refresh()
+
 func _test_board(builder: UiBuilder) -> void:
 	var m := _make(builder, "Novice001", 1)
 	var w: AcademyMatchWindow = m["w"]
@@ -379,6 +407,7 @@ func _test_board(builder: UiBuilder) -> void:
 	(w.node(AcademyMatchWindow.NAME_EDIT) as LineEdit).text = "Mentor7"
 	w.press_search()
 	_check(w.shown.size() == 1 and w.slot_text(0, "GDR_MENTORMATCH_SLOT_NAME") == "Mentor7", "Search by name keeps one row")
+	_test_sort(w)
 	(w.node(AcademyMatchWindow.NAME_EDIT) as LineEdit).text = ""
 	w._grade_combo.select(1)
 	w.press_search()

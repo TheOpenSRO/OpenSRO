@@ -99,8 +99,8 @@ five checkboxes kept at +0x36c..+0x37c, IDs 10..14 -- GAIN (UIIT_STT_CHATTING_GA
 (UIIT_STT_CHATTING_PARTY_MSG), GAME (UIIT_STT_CHATTING_GAME_SYS_MSG) -- and reads five bytes from
 `%s\Setting\chop.dat` (`0xdbb6a0`, mode "rb+") into them. A checkbox starts checked (the
 constructor `0x656c70` sets +0x36c = 1); with no file only FIGHT is unchecked (`0x7a9779`). The
-board is **not built** here (OPEN: its checkbox art is set in code, not read); the filter button
-only logs, and the filters stay at the no-file defaults.
+box's art is set in code: com_checkbutton_off.ddj, the mark over it (`0x656f90`). A click on a box
+writes all five back (`0x7a9510`). Built in round 1168; ours are kept in settings.cfg.
 
 ## Adding a line (READ)
 

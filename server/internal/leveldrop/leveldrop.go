@@ -188,6 +188,7 @@ type Tables struct {
 	elixirs []*Item
 	scroll  *Item
 	options map[int64][]Option
+	merits  map[int][]merit
 
 	// Items is how many items the lists hold, Unknown the names no
 	// reference item has, Unclassed the ones no class takes.

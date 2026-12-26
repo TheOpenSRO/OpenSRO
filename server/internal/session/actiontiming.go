@@ -62,6 +62,7 @@ func armSkillReuse(id int64, row *refdata.Skill, base time.Duration, now time.Ti
 	if g := skillCooldownGroup(row); g != 0 {
 		skillGroupCooldowns.Arm(id, g, base+extra, now)
 	}
+	keepCoolTime(context.Background(), id, keptSkillSub, row.ID, skillCooldownGroup(row), base+extra, now)
 }
 
 func skillWait(id int64, row *refdata.Skill, base time.Duration, last time.Time, ever bool, now time.Time) time.Duration {

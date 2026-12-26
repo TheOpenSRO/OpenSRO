@@ -190,6 +190,12 @@ func alchemyOpName(op int) string {
 		return "avatar_enchant"
 	case AlchemyOpUpper:
 		return "advanced_elixir"
+	case AlchemyOpSplit:
+		return "split_material"
+	case AlchemyOpMakeStone:
+		return "make_stone"
+	case AlchemyOpBreak:
+		return "break_equipment"
 	}
 	return fmt.Sprintf("op_%d", op)
 }

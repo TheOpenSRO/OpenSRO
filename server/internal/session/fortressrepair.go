@@ -116,7 +116,7 @@ func (rt *fortressRuntime) aide(ctx context.Context, sess *gateway.Session, e wo
 		reply(siege.EncodeRefusal(cmd, siege.ErrNotOwner))
 		return
 	}
-	// OURS: when the asker gets the list; the original's moments are not read.
+	// OURS: the asker gets the list at once, beside its usual times (tellMap).
 	list := func() { sendStall(sess, siege.OpInfo, siege.EncodeStructs(id, f.rows(id))) }
 	if cmd == siege.CmdUpgrades {
 		list()
@@ -162,7 +162,14 @@ func (f *fortressField) rows(fortress int64) []siege.StructRow {
 	var out []siege.StructRow
 	for _, s := range f.structs {
 		if s.fortress == fortress {
-			out = append(out, siege.StructRow{ID: s.ID, Object: s.refID, HP: s.HP, State: uint16(s.State)})
+			r := siege.StructRow{ID: s.ID, Object: s.refID, HP: s.HP, State: uint16(s.State)}
+			if s.gone {
+				r.HP = 0
+			}
+			if s.Kind == siege.Headquarters && !s.gone {
+				r.Guild = s.guildName
+			}
+			out = append(out, r)
 		}
 	}
 	return out

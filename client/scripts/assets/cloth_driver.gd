@@ -20,8 +20,8 @@ class_name ClothDriver
 ##   step, the count kept. A placed object has no such test (SWorld::vslot_004
 ##   passes the flag as 1); it is stepped while it is drawn (its fade range);
 ## - near is LOD level 0: a character's `trunc(4 f) == 0`, f its camera
-##   distance / 800 (FUN_009c4aa0, CCompChar::FUN_00c25620) -- within 200
-##   units; always for the own player and a unique (`ALWAYS_NEAR_META`); a
+##   distance / 800 x its gain (MeshLod, round 1172) -- within 165 units for
+##   a person; always for the own player and a unique (`ALWAYS_NEAR_META`); a
 ##   placed object's LOD is always 0 (READ: nothing writes it after its reset);
 ## - near: the pinned vertices of a skinned mesh are skinned (FUN_00c526e0 ->
 ##   FUN_00c52270; a mesh with no skin is never skinned: its pinned vertices
@@ -62,8 +62,8 @@ const OBJECT_META := &"opensro_cloth_object"
 ## READ (`c33230`): the step and the count's cap, in ms.
 const STEP_MS := 50
 const CAP_MS := 200
-## READ: LOD level = trunc(clamp(distance / 800, 0, 1) * 4); level 0 is near.
-const LOD_DISTANCE := 800.0
+## READ: near is LOD level 0 (MeshLod.level: distance / 800 x the body's gain).
+const MeshLod := preload("res://scripts/world/mesh_lod.gd")
 ## OURS: the radius a character's origin is tested against the view with
 ## (retail tests the object's own box).
 const VIEW_RADIUS := 20.0
@@ -240,8 +240,7 @@ func _tick(h: Host, cam: Camera3D, planes: Array[Plane], dt_ms: int) -> void:
 	var object := h.node.has_meta(OBJECT_META)
 	var near := object or bool(h.node.get_meta(ALWAYS_NEAR_META, false))
 	if not near and cam != null:
-		var f := clampf(cam.global_position.distance_to(at) / LOD_DISTANCE, 0.0, 1.0)
-		near = int(f * 4.0) < 1
+		near = MeshLod.level(cam.global_position.distance_to(at), float(h.node.get_meta(MeshLod.GAIN_META, 1.0))) < 1
 	if not near:
 		_far(h)
 		return

@@ -130,6 +130,8 @@ func mountCOS(ctx context.Context, sess *gateway.Session, owner int64, o *cosObj
 	o.ridden, o.moving, o.pos, o.heading = true, false, e.Pos, e.Heading
 	cosWorld.mu.Unlock()
 	riders.Store(owner, o)
+	// A mount ends a monster's shape (READ s:0x4ec640, round 1152).
+	endMonsterShape(cosWorld.depsNow().hub, owner)
 	bumpPlayerState(owner)
 	sendAboutPlayerPacket(cosWorld.depsNow().hub, owner, true, cos.OpCOSRideAck, cos.RideAck(uint32(owner), true, o.uid))
 	return 0

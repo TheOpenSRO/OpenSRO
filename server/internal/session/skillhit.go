@@ -150,6 +150,7 @@ func newCastContext(ctx context.Context, d combatDeps, casterID int64, attacker 
 	if _, t4, known := equippedWeaponType(ctx, casterID, d.eq, d.items); known {
 		c.kindIn.WeaponTypeID4 = t4
 	}
+	_, c.kindIn.AttackerTransformed = shapeOf(casterID)
 	c.imbue = imbueFor(ctx, d.skills, casterID, row)
 	return c
 }
@@ -199,7 +200,10 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 	blockChance := monsterBlockChance(m, c.terms.attackType, playerEvadeBlock(c.ctx, c.casterID, d.eq))
 	parry := defender.parry
 	c.kindIn.TargetCodeName = m.CodeName
-	perHitFixed, fixed := combat.FixedDamagePerHit(combat.SelectDamageKind(c.kindIn), m.CodeName)
+	kind := combat.SelectDamageKind(c.kindIn)
+	perHitFixed, fixed := combat.FixedDamagePerHit(kind, m.CodeName)
+	shaped := kind == combat.KindTransformed && !fixed
+	fixed = fixed || shaped
 	magical := c.terms.attackType.IsMagical() && !c.terms.attackType.IsPhysical()
 	def, defPct, factor := defender.armour(magical, c.terms.attackType)
 	daPct, hasDa := c.rowValue("da", 0)
@@ -254,6 +258,9 @@ func (c *castContext) strike(tg skillTarget) (targetOutcome, error) {
 		case fixed:
 			out.blocked = false
 			dmg = perHitFixed
+			if shaped {
+				dmg = shapeDamage(c.level) // rolled for each hit (READ 0x58f63b)
+			}
 		case direct && c.terms.pureDamage <= 0:
 			out.blocked = false
 			dmg = drainShare(out.drainPower, m.HP-cum, tg.Share)

@@ -517,6 +517,9 @@ func startCasterBuffOn(zone []world.Entity, ref *refdata.Skill, casterID, ownerI
 func startBuffWithLook(zone []world.Entity, ref *refdata.Skill, casterID, ownerID int64, now time.Time, disguise string) startOutcome {
 	spec := buffSpec(ref, casterID)
 	spec.Disguise = disguise
+	if sp, ok := shapeIn(disguise); ok && spec.Transform == 1 {
+		spec.BaseRun = sp.RunSpeed
+	}
 	if !limitBuffStats(ownerID, ref, &spec) {
 		return startFailed
 	}
@@ -601,6 +604,21 @@ func endCategoryOnSkillUseLocked(hub *world.Hub, casterID int64, row *refdata.Sk
 	}
 }
 
+// endCategoryOnPetOrder is the pet-control handler's category end (READ,
+// round 1176: s:0x4d2592, the attack command's own branch, with mask 2 and no
+// row, on the owner's book): an attack order the pet takes ends its owner's
+// stealth, invisibility, transform and illusion, as a skill use does. A
+// refused order ends nothing.
+func endCategoryOnPetOrder(hub *world.Hub, ownerID int64) {
+	l := buffLock(ownerID)
+	l.Lock()
+	defer l.Unlock()
+	ended, sp := buffBooks.EndCategory(ownerID, buff.CategorySkillUse, 0, false)
+	if len(ended) > 0 {
+		broadcastBuffEnd(zoneOf(hub, ownerID), ownerID, ended, sp)
+	}
+}
+
 // gmSpeed is the GM console's /speed (round 636, OURS: a test tool): the
 // multiplier lives beside the buff book (buff.Books.SetGMSpeedFactor), so
 // every buff packet's runSpeed carries it, and the new speed reaches the
@@ -665,6 +683,10 @@ func expireBuffs(hub *world.Hub, now time.Time) {
 		broadcastBuffEnd(zoneOf(hub, owner), owner, ended, sp)
 		l.Unlock()
 	}
+	if len(links) > 0 {
+		_, links = buffBooks.DueAndLinks(now)
+	}
+	tellHuntingPoints(hub, links)
 }
 
 // RunBuffTicker ends buffs at their end time: SkillBook::Update's active-
@@ -735,6 +757,9 @@ func BuffHandler(chars character.Store, hub *world.Hub) gateway.Handler {
 		// Round 1100: a premium's buff has no cancel. The client never asks
 		// for one (premiumset.go), and it would leave the rest running.
 		if isPremiumSkill(ctx, skillRefsNow(), req.SkillID) {
+			return nil
+		}
+		if cancelMending(characterID, req.SkillID) {
 			return nil
 		}
 		l := buffLock(characterID)

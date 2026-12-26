@@ -126,12 +126,12 @@ func _apply_create_state() -> void:
 			var mark := box.get_node_or_null(TwoDtBuilder.MARK_NODE) as CanvasItem
 			if mark != null:
 				mark.visible = false
-			# **Ours:** the check box adds the quest to the quick list
-			# (0x6e55d0: `res_ui\questminilist.2dt`, CNIFMiniQuestWnd,
-			# at most three, UIIT_CTL_QUEST_HELPER_FULL). That window is
-			# not built, so the box takes no click rather than ticking with
-			# nothing behind it.
-			box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			# The check box puts the quest in the quest helper
+			# (0x6e55d0; quest_helper.gd, round 1166).
+			(box as BaseButton).toggled.connect(func(on: bool) -> void:
+				var id := int(row.get_meta("quest_id", 0))
+				if id != 0:
+					helper_requested.emit(id, on))
 		_quest_mode(row)
 		row.visible = false
 		# A left press on a row selects its quest (OURS wiring of the READ
@@ -223,6 +223,10 @@ var tables: QuestTables = null
 var player_level := 0
 ## The quest the player last selected (tracked; the minimap's signs).
 var selected_quest := 0
+## The quests in the quest helper (QuestState.helper), whose boxes are ticked.
+var helped: Array = []
+## A check box was clicked: the quest, and whether it is ticked now.
+signal helper_requested(quest_id: int, on: bool)
 
 func fill_log(entries: Array) -> void:
 	var same := _ids(entries) == _ids(_views)
@@ -297,7 +301,7 @@ func _objective_mode(row: Control) -> void:
 ## The refresh, 0x6e03c0 (also the scroll's notification and ShowWindow).
 ## Row i gets the i-th display row: a quest in quest mode (0x6e5bf0: its name
 ## in 0xffffffff, the content-view button's level colour, the check box
-## unchecked), or one of its objectives in objective mode (the objective
+## ticked when the quest helper holds it), or one of its objectives in objective mode (the objective
 ## text on 16, the status on 11). Rows past the list are hidden. The time 75
 ## shows a timed quest's time left (round 1035).
 func refresh() -> void:
@@ -328,10 +332,11 @@ func refresh() -> void:
 					label.add_theme_color_override("font_color", TwoDtBuilder.argb(0xffffffff))
 			var box := TwoDtBuilder.child(row, ROW_CHECK) as BaseButton
 			if box != null:
-				box.set_pressed_no_signal(false)
+				var on := helped.has(quest_id)
+				box.set_pressed_no_signal(on)
 				var mark := box.get_node_or_null(TwoDtBuilder.MARK_NODE) as CanvasItem
 				if mark != null:
-					mark.visible = false
+					mark.visible = on
 			_set_view_art(row, quest_id)
 			_wire_map_button(row)
 		else:

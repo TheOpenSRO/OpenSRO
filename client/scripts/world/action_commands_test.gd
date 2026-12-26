@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_emotes()
 	_test_walk_run()
 	_test_nearest()
+	_test_next_outward()
 	_test_reader()
 	_test_net()
 	if _failures == 0:
@@ -31,12 +32,12 @@ func _initialize() -> void:
 
 func _test_plan() -> void:
 	for pair in [[1000, "sit"], [1001, "walk_run"], [1002, "auto_attack"], [1005, "auto_select"],
-			[1006, "exchange"], [1007, "party"], [1008, "auto_get"], [1003, "trace"], [1009, "stall"], [1015, "fort_return"]]:
+			[1006, "exchange"], [1007, "party"], [1008, "auto_get"], [1003, "trace"], [1009, "stall"], [1015, "fort_return"], [5000, "pet_charm"]]:
 		_check(String(ActionCommands.plan(pair[0])["kind"]) == pair[1], "action %d is %s" % pair)
 	for pair in [[1010, "alchemy"], [1012, "autopotion"], [1014, "academy"], [1016, "partymatch"]]:
 		var p := ActionCommands.plan(pair[0])
 		_check(String(p["kind"]) == "panel" and String(p["panel"]) == pair[1], "action %d opens %s" % pair)
-	for id in [1004, 5000]:
+	for id in [1004]:
 		var p := ActionCommands.plan(id)
 		_check(String(p["kind"]) == "unsupported" and String(p.get("line", "")) != "",
 			"action %d says why it does nothing (OURS)" % id)
@@ -56,6 +57,12 @@ func _test_emotes() -> void:
 	_check(ActionCommands.emote_animation(0) == 50 and ActionCommands.emote_animation(6) == 56,
 		"an emote plays action type 0x32 + its byte (ANI_EMOTION01.., 0xa59bc0)")
 
+	# Round 1170: the emote message about a pet (c:0x8a7950).
+	_check(ActionCommands.pet_emote_animation(1, 3) == 50 and ActionCommands.pet_emote_animation(1, 4) == 50,
+		"a growth pet's and a pick-up pet's charming action is their first emotion")
+	_check(ActionCommands.pet_emote_animation(1, 1) == 0 and ActionCommands.pet_emote_animation(2, 3) == 0, "nothing for a horse or another byte")
+	_check(CosNet.encode_command_charm(7) == PackedByteArray([7, 0, 0, 0, 11]), "0x70C5 {pet, 0x0b} asks for it")
+
 func _test_walk_run() -> void:
 	_check(ActionCommands.walk_run_request(true) == 2 and ActionCommands.walk_run_request(false) == 3,
 		"Walk/Run sends [02] while running and [03] while walking (0x9d4a00)")
@@ -68,6 +75,15 @@ func _test_nearest() -> void:
 		"... strictly within 70.0 (.rdata 0xd990a8): one at exactly 70 is not taken")
 	_check(ActionCommands.nearest_within(from, {1: Vector3(0, 60, 40)}) == -1, "... measured in 3-D (72.1 away, 40 on the ground)")
 	_check(ActionCommands.nearest_within(from, {}) == -1, "... and nothing when nothing is near")
+
+## Round 1165: the next enemy's key steps outward and starts again.
+func _test_next_outward() -> void:
+	var c := {11: Vector3(10, 0, 0), 12: Vector3(0, 0, 25), 13: Vector3(0, 40, 0)}
+	_check(ActionCommands.next_outward(Vector3.ZERO, c) == 11, "nothing selected: the nearest")
+	_check(ActionCommands.next_outward(Vector3.ZERO, c, 10.0) == 12, "then the next one out")
+	_check(ActionCommands.next_outward(Vector3.ZERO, c, 25.0) == 13, "and the next")
+	_check(ActionCommands.next_outward(Vector3.ZERO, c, 40.0) == 11, "past the last, the nearest again")
+	_check(ActionCommands.next_outward(Vector3.ZERO, {}, 5.0) == -1, "nobody")
 
 func _row(cols: Array) -> String:
 	var parts := PackedStringArray()

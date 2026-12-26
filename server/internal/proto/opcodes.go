@@ -318,6 +318,9 @@ const (
 //     0x751C {u32 requester, u32 own, u8 accept}: the member's answer.
 //   - 0x351E {u32 object, u8 0x10, u8 state}: an event-zone object's state
 //     (the trigger doors).
+//   - 0x3077 {u8 n, n x {u32 item, u32 ms left}, u8 m, m x {u32 skill, u32
+//     ms left}}: the long re-use times still running at a world entry
+//     (READ s:0x64bae0, c:0x88e090);
 //   - 0x320C {u8 kind, ...}: the timed-job push; kind 0x0C is the world
 //     group's re-entry limit {u32 group, u32 remaining seconds}.
 //   - 0x300C sub-words 0x0C1A {u8 minutes} (the instance close warning) and
@@ -335,6 +338,7 @@ const (
 	OpPartyRecallAnswerAck     uint16 = 0xB51C
 	OpEventZoneState           uint16 = 0x351E
 	OpTimedJobPush             uint16 = 0x320C
+	OpCoolTimeRestore          uint16 = 0x3077
 	TimedJobKindWorldGroup     uint8  = 0x0C
 	NoticeWordInstanceCloses   uint16 = 0x0C1A
 	NoticeWordTriggerMessage   uint16 = 0x0C1C

@@ -15,6 +15,13 @@ class_name HotbarStore
 ## them. So an item is bound by its bag slot, and the bar's rebind
 ## (0x60c430) follows a moved item.
 ##
+## Round 1151: the server keeps it here too (server session/quickslots.go):
+## each changed slot goes out as 0x7158 type 1 and the bar is asked for at the
+## entry, so it follows the character to another PC. The records are the
+## original's, but an item's (KIND_ITEM). The file below stays: it fills the
+## bar until the answer is there, and is all there is on a server that keeps
+## none.
+##
 ## Here the same bindings go to `user://quickslots.cfg`, one entry per server
 ## and character: every skill and item slot on every page -- since round 788
 ## also slots 41..50 as the Additional Quick Slot shows them and the OURS
@@ -29,6 +36,75 @@ const PATH := "user://quickslots.cfg"
 const SECTION := "quickslots"
 ## Bumped if the entry layout ever changes; an unknown version is ignored.
 const VERSION := 1
+
+const TYPE_SLOT := 1          # 0x7158's type byte for one slot (0x60bea0)
+const OP_LOAD := 0x0148       # client -> server, empty: ask for the bar (OURS)
+const OP_BAR := 0x0149        # server -> client: the bar (OURS)
+const KIND_EMPTY := 0
+const KIND_SKILL := 0x49
+const KIND_ACTION := 0x4a
+## OURS: an item as `item id << 8 | bag slot` (0xff for one not in the bag).
+## The original's 0x46 holds the bag slot alone; with the id a slot can still
+## tell that its item is gone, or find it elsewhere.
+const KIND_ITEM := 0xc6
+
+## The bar as the server's records, {slot: [kind, data]}.
+static func to_records(skills: Dictionary, items: Dictionary, actions: Dictionary) -> Dictionary:
+	var out := {}
+	for s in actions:
+		out[int(s)] = [KIND_ACTION, int(actions[s])]
+	for s in items:
+		var e: Dictionary = items[s]
+		var bag := int(e.get("slot", -1))
+		out[int(s)] = [KIND_ITEM, int(e.get("item", 0)) << 8 | (bag if bag >= 0 and bag < 0xff else 0xff)]
+	for s in skills:
+		out[int(s)] = [KIND_SKILL, int((skills[s] as Dictionary).get("id", 0))]
+	return out
+
+## The bar back from the records, as `decode` gives it; `codes` is {skill id:
+## Basic_Code}. An unknown kind or slot is skipped.
+static func from_records(records: Dictionary, codes: Dictionary) -> Dictionary:
+	var bar := {"skills": {}, "items": {}, "actions": {}}
+	for s in records:
+		var kind := int(records[s][0])
+		var data := int(records[s][1])
+		if int(s) < 0 or int(s) >= HudUnderbar.SLOT_COUNT or data <= 0:
+			continue
+		match kind:
+			KIND_SKILL:
+				bar["skills"][s] = {"id": data, "code": String(codes.get(data, ""))}
+			KIND_ACTION:
+				bar["actions"][s] = data
+			KIND_ITEM:
+				bar["items"][s] = {"item": data >> 8, "slot": data & 0xff if data & 0xff != 0xff else -1}
+	return bar
+
+## The slots that differ between two sets of records: {slot: [kind, data]} as
+## `now` has them, an emptied one as [0, 0].
+static func changed_records(was: Dictionary, now: Dictionary) -> Dictionary:
+	var out := {}
+	for s in now:
+		if was.get(s, [KIND_EMPTY, 0]) != now[s]:
+			out[s] = now[s]
+	for s in was:
+		if not now.has(s) and int(was[s][0]) != KIND_EMPTY:
+			out[s] = [KIND_EMPTY, 0]
+	return out
+
+static func encode_slot(slot: int, record: Array) -> PackedByteArray:
+	var b := PackedByteArray([TYPE_SLOT, slot, int(record[0]), 0, 0, 0, 0])
+	b.encode_u32(3, int(record[1]))
+	return b
+
+## OP_BAR {u8 count, count x {u8 slot, u8 kind, u32 data}}: the records, or
+## null when malformed. None at all is a bar the server never got.
+static func decode_bar(data: PackedByteArray) -> Variant:
+	if data.is_empty() or data.size() != 1 + 6 * data[0]:
+		return null
+	var out := {}
+	for i in data[0]:
+		out[int(data[1 + 6 * i])] = [int(data[2 + 6 * i]), data.decode_u32(3 + 6 * i)]
+	return out
 
 ## The entry key for one character on one server: both parts percent-encoded,
 ## so any character name is a safe ConfigFile key.

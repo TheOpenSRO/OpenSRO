@@ -23,7 +23,7 @@ extends SceneTree
 ## counts. Every TRUNCATE_STRIDE-th `.m` and `.nvm` is also cut at
 ## TRUNCATE_CUTS points and must be refused both ways.
 ##
-## - `ground` (round 1150): build_full_region_surfaces_textured both ways,
+## - `ground` (round 1178): build_full_region_surfaces_textured both ways,
 ##   every buffer of every surface, under GROUND_LIGHTS in turn and with a
 ##   seventh of the texture ids missing.
 ##

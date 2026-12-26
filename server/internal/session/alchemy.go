@@ -177,6 +177,8 @@ type AlchemyResult struct {
 	Destroyed bool
 	// Record is the target afterwards, nil when it was destroyed.
 	Record *ItemInfo
+	// Count is a compound operation's (EncodeCompound).
+	Count uint32
 }
 
 // EncodeReinforce is 0xB150's body, EncodeStone 0xB151's: the same but for
@@ -243,6 +245,9 @@ func DecodeAlchemyResult(data []byte, reinforce bool) (*AlchemyResult, error) {
 // alchemyResultOp is the reply an operation answers on (READ, the jump table
 // at gs 0x507fc8): 0xB150 for the reinforces, 0xB151 for the stones.
 func alchemyResultOp(op int) uint16 {
+	if isCompoundOp(op) {
+		return OpAlchemyCompoundResult
+	}
 	if op == AlchemyOpMagic || op == AlchemyOpAttr {
 		return OpAlchemyStoneResult
 	}
@@ -250,8 +255,11 @@ func alchemyResultOp(op int) uint16 {
 }
 
 func alchemySend(sess *gateway.Session, op int, r *AlchemyResult) error {
-	if alchemyResultOp(op) == OpAlchemyStoneResult {
+	switch alchemyResultOp(op) {
+	case OpAlchemyStoneResult:
 		return sess.Send(&proto.Packet{Opcode: OpAlchemyStoneResult, Data: r.EncodeStone()})
+	case OpAlchemyCompoundResult:
+		return sess.Send(&proto.Packet{Opcode: OpAlchemyCompoundResult, Data: r.EncodeCompound()})
 	}
 	return sess.Send(&proto.Packet{Opcode: OpAlchemyReinforceResult, Data: r.EncodeReinforce()})
 }
@@ -275,6 +283,7 @@ type alchemyLoaded struct {
 type alchemyJob struct {
 	op    int
 	slots [alchemySlots]*alchemyLoaded
+	queue []*alchemyLoaded // the stacks still to split (alchemy_compound.go)
 	gen   uint64
 }
 
@@ -376,6 +385,8 @@ func (a *alchemist) handle(ctx context.Context, sess *gateway.Session, p *proto.
 	}
 	switch req.Op {
 	case AlchemyOpReinforce, AlchemyOpMagic, AlchemyOpAttr, AlchemyOpUpper:
+	case AlchemyOpSplit, AlchemyOpMakeStone, AlchemyOpBreak:
+		return a.startCompound(ctx, sess, charID, req)
 	case AlchemyOpAvatar:
 		// Round 789: op 7, the avatar enchant, is dead in this build: its
 		// _BlessItem never has an option name and ends in 2, nothing spent
@@ -736,7 +747,11 @@ func (a *alchemist) spendIn(ctx context.Context, charID int64, used []*alchemyLo
 // alchemyUnchanged reports whether every loaded slot still holds the same
 // item, count and instance.
 func alchemyUnchanged(bag []inventory.Slot, job *alchemyJob) bool {
-	for _, l := range job.slots {
+	return loadedUnchanged(bag, job.slots[:])
+}
+
+func loadedUnchanged(bag []inventory.Slot, loaded []*alchemyLoaded) bool {
+	for _, l := range loaded {
 		if l == nil {
 			continue
 		}

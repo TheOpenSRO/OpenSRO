@@ -24,9 +24,9 @@ import (
 // entry (0x8ab0e0 -> 0x8a7bd0: three u16 and a u8).
 //
 // OpenSRO takes 0x7158 type 2 as retail sends it and stores the seven bytes
-// (character.AutoPotionStore). The quick-slot types 0 and 1 are not stored:
-// OpenSRO's bar lives on the client (round 639, HotbarStore, OURS at the
-// user's request). The character data is not retail's here, so the client
+// (character.AutoPotionStore). Type 1, a quick slot, is QuickSlotHandler's
+// (round 1151); type 0, one byte whose use is not read, is not stored. The
+// character data is not retail's here, so the client
 // asks for the settings once it is in the world (OpAutoPotionLoad, OURS) and
 // they come back on OpAutoPotionConfig (OURS), the same seven bytes the
 // character data carries. A request rather than a push after the entry, so

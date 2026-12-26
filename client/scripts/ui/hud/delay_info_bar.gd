@@ -14,7 +14,9 @@ class_name DelayInfoBar
 ## (FUN_0089b660); what 0xB15F is was not read (OPEN). Kind 0 is the
 ## return scrolls'; kind 1 a collection (0x88d570), 2 a guild recall
 ## (0x88d910, UIIT_MSG_GUILD_RECALL_MESSAGE, its seconds * 1000), 3 a fixed
-## 5000 ms item cast (0x629f00) and 4 a skill's (0x8a4de0) -- not built here.
+## 5000 ms item cast (0x629f00) and 4 a fortress repair kit's (3/3/1/10, 0x87aa49:
+## the item's name, its skill's time; removed when that skill's record ends,
+## 0x8a4de0; round 1171).
 ##
 ## **What it is (READ, FUN_007b15a0 -> gwnd 0xba20b0, class 0xeec1c8 =
 ## CIFDelayInfo, id 100 + kind).** A 192 x 36 window (`{0, 0, 0xc0, 0x24}`)
@@ -90,6 +92,9 @@ const FRAME_MS_CAP := 3000
 signal cancel_pressed
 
 var kind := KIND_RETURN
+## The board's busy flag (+0x36c): while it is set the player does nothing else
+## (READ, FUN_0077c8e0's callers; kinds 1, 3 and 4).
+var busy := false
 ## The item's ref id, for the log and the QA hook.
 var item_id := 0
 ## The total and what is left of it, in milliseconds (+0x370 / +0x36c).

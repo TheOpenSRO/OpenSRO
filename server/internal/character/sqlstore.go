@@ -122,6 +122,15 @@ ALTER TABLE characters ADD COLUMN IF NOT EXISTS daily_pk SMALLINT NOT NULL DEFAU
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS total_pk SMALLINT NOT NULL DEFAULT 0;
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS pk_penalty INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS pk_keeper INTEGER NOT NULL DEFAULT 0;
+-- Round 1151: the quick slots (QuickSlotStore), one row per slot ever filled;
+-- an emptied one keeps its row with kind 0.
+CREATE TABLE IF NOT EXISTS character_quick_slots (
+	character_id BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	slot SMALLINT NOT NULL,
+	kind SMALLINT NOT NULL,
+	data BIGINT NOT NULL,
+	PRIMARY KEY (character_id, slot)
+);
 -- Round 838: the special reverse return scroll's saved locations
 -- (SavedLocationStore, OURS), one row per filled slot.
 CREATE TABLE IF NOT EXISTS character_saved_locations (
@@ -168,7 +177,7 @@ func OpenSQLStore(dsn string) (*SQLStore, error) {
 // other stores (round 743: one capped pool, so one transaction can move gold
 // and items together). Close does not close it.
 func NewSQLStore(db *sql.DB) (*SQLStore, error) {
-	if err := txn.Migrate(db, schema, txn.Schema, serviceSchema, titleSchema, beginnerSchema, RetiredNameSchema); err != nil {
+	if err := txn.Migrate(db, schema, txn.Schema, serviceSchema, titleSchema, beginnerSchema, guideSeenSchema, RetiredNameSchema); err != nil {
 		return nil, fmt.Errorf("character: creating schema: %w", err)
 	}
 	return &SQLStore{db: db}, nil

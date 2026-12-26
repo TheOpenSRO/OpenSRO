@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_teleport()
 	_notices()
 	_timed_job()
+	_cool_times()
 	_archive()
 	print("FAILURES: %d" % _failures if _failures > 0 else "ALL PASS")
 	quit(1 if _failures > 0 else 0)
@@ -159,6 +160,19 @@ func _gate_select() -> void:
 		_check(GameWorldNet.dest_line(1, GameWorldNet.dest_place(d, t, -1), t) == "1. Teleport to [Togui Village]area.",
 			"the line: '%d. ' + FREE_RESULT with the region's own name (c:0x6fac20)")
 	_check(GameWorldNet.decode_gate_select("01efcdab00011c01".hex_decode()).is_empty(), "cut short: nothing")
+	# Round 1173: Seth's gate has {inside, most} before the ids; an older server's reply does not.
+	var seth := GameWorldNet.decode_gate_select(("01" + "efcdab00" + "0520" + hex.substr(10)).hex_decode(), true)
+	_check(int(seth.get("inside", -1)) == 5 and int(seth.get("most", -1)) == 32 and Array(seth["ids"]) == [0x1c] and (seth["dests"] as Array).size() == 1,
+		"Seth's gate: 5 of 32 inside, and the rest as ever")
+	var plain := GameWorldNet.decode_gate_select(hex.hex_decode(), true)
+	_check(int(plain.get("inside", 0)) == -1 and Array(plain["ids"]) == [0x1c], "Seth's gate from an older server: no count")
+	var counted: Array = TempleNet.seth_lines(seth, func(k: String) -> String: return "In %d/%d" if k == TempleNet.SETH_KEY else k)
+	_check(counted.size() == 2 and String(counted[1]["text"]) == "In 5/32", "its line after a blank one")
+	_check(TempleNet.seth_lines(plain, func(k: String) -> String: return k).is_empty(), "no count, no line")
+	_check(TempleNet.side_lines(20, 9, func(k: String) -> String: return k).is_empty(), "29 inside: the desert gates say nothing")
+	_check(Array(TempleNet.side_lines(20, 11, func(k: String) -> String: return k.trim_prefix("UIIT_PAG_COMPANY_"))) == ["MERCHANT / HENTER 64%", "THIEF 36%"],
+		"31 inside: 20 of 31 is 64 %, cut off, and the rest")
+	_check(TempleNet.decode_sides(PackedByteArray([20, 0, 11, 0])) == [20, 11] and TempleNet.decode_sides(PackedByteArray([1])).is_empty(), "the sides' bytes")
 	var t2 := func(k: String) -> String: return _text(k)
 	var lines := GameWorldNet.gate_lines(t2, "", Vector2i(35, 50), 1)
 	var texts := lines.map(func(l) -> String: return String(l["text"]))
@@ -238,6 +252,20 @@ func _timed_job() -> void:
 	_check(g["total_ms"] == 28800000 and g["remaining_ms"] == 18000000, "the gauge: total 480 min (the archive's), 5 h left (c:0x805a40 case 0xe)")
 	var tip := GameWorldNet.group_tooltip({"subject": "SUBJ", "explanation": "EXPL"}, 4 * 3600000 + 59 * 60000 + 30000, func(k: String) -> String: return _text(k))
 	_check(Array(tip) == ["Subject", "Explanation", "Remaining time: 4Hour 59Minute 30Second"], "the tooltip (c:0x803a3d..)")
+
+func _cool_times() -> void:
+	var b := "014700000 0f88f0400015100000 0b8b70d00".replace(" ", "").hex_decode()
+	_check(GameWorldNet.decode_cool_times(b) == {"items": [[71, 299000]], "skills": [[81, 899000]]}, "0x3077: the items' and the skills' time left")
+	_check(GameWorldNet.decode_cool_times("0000".hex_decode()) == {"items": [], "skills": []}, "0x3077 with nothing running")
+	_check(GameWorldNet.decode_cool_times(b.slice(0, 12)).is_empty() and GameWorldNet.decode_cool_times(PackedByteArray()).is_empty(), "a cut 0x3077")
+	var items := ItemCooldowns.new()
+	items.restore(71, 0xC9, 600000, 299000)
+	items.restore(73, 0, 0, 5000)
+	_check(items.left_ms("g201") == 299000 and is_equal_approx(items.ratio("g201"), 299.0 / 600.0) and items.ratio("r73") == 1.0,
+		"an item's time goes to its group, else to itself; with no total known the sweep starts full")
+	var skills := SkillCooldowns.new()
+	skills.restore(81, 90, 1200000, 899000)
+	_check(skills.remaining_ms(82, 90) == 899000 and is_equal_approx(skills.ratio(81, 90), 899.0 / 1200.0), "a skill's time holds its whole group")
 
 func _archive() -> void:
 	if not FileAccess.file_exists(MEDIA):

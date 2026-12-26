@@ -156,6 +156,9 @@ func packTime(seconds int) uint32 {
 // takes that long (s:0x4ed1f0; the client's 0x88d570). READ, round 1035.
 const OpUseBar uint16 = 0x30DA
 
+// OpStopUse 0x70DB {u32 quest}: the bar's cancel (READ c:0x81ee60 case 1).
+const OpStopUse uint16 = 0x70DB
+
 // EncodeUseBar writes 0x30DA.
 func EncodeUseBar(questID uint32, seconds byte) []byte {
 	return append(binary.LittleEndian.AppendUint32(nil, questID), seconds)

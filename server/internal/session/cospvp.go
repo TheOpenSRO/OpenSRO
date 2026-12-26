@@ -106,10 +106,14 @@ func cosAttackPlayerSide(sess *gateway.Session, hub *world.Hub, owner world.Enti
 		return sess.Send(&proto.Packet{Opcode: cos.OpCOSCommandAck, Data: cosAttackFail(o.uid, code)})
 	}
 	cosWorld.mu.Lock()
-	if !o.dead {
+	taken := !o.dead
+	if taken {
 		o.target, o.targetKind, o.pick, o.stalls = id, kind, 0, 0
 	}
 	cosWorld.mu.Unlock()
+	if taken {
+		endCategoryOnPetOrder(hub, owner.CharacterID)
+	}
 	return nil
 }
 

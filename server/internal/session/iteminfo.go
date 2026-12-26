@@ -331,6 +331,9 @@ func itemInfoFor(ctx context.Context, items ItemLookup, slot int, itemID int64, 
 		// Round 795: a pet's summon item carries its pet (cositem.go).
 		return ItemInfo{Slot: slot, RefItemID: uint32(itemID), Tail: cosItemTail(ctx, inst, time.Now())}, true
 	}
+	if err == nil && item != nil && isMonsterMask(item) {
+		return ItemInfo{Slot: slot, RefItemID: uint32(itemID), Tail: maskItemTail(inst)}, true
+	}
 	if err != nil || !isEquipment(item) {
 		return ItemInfo{}, false
 	}

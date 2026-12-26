@@ -32,7 +32,8 @@ func _initialize() -> void:
 		return false
 	var consts: Dictionary = net.get_script_constant_map()
 	_check(consts.get("OP_SEND") == 0x00A5 and consts.get("OP_UPDATE") == 0x00A6
-		and consts.get("OP_RESULT") == 0x00A7 and consts.get("OP_GLOBAL") == 0x00A8,
+		and consts.get("OP_RESULT") == 0x00A7 and consts.get("OP_GLOBAL") == 0x00A8
+		and consts.get("OP_SHUT") == 0x00CE,
 		"the opcodes are the server's 0x00A5..0x00A8 (got %s)" % [consts])
 
 	if has.call("encode_send"):

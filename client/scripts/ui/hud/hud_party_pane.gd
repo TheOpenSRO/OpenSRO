@@ -168,7 +168,9 @@ func _wire_buttons() -> void:
 ## it is create-and-invite (0x7060); in one, the leader -- or anyone when the
 ## party lets anyone invite -- invites (0x7062).
 func press_invite() -> void:
-	var target: int = int(selected_target.call()) if selected_target.is_valid() else 0
+	invite(int(selected_target.call()) if selected_target.is_valid() else 0)
+
+func invite(target: int) -> void:
 	if target == 0:
 		return
 	if not state.in_party:

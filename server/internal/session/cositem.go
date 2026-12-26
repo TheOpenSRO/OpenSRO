@@ -67,8 +67,8 @@ func retailItemTail(ctx context.Context, it *refdata.Item, sl inventory.Slot, no
 		return cosItemTail(ctx, sl.Instance(), now)
 	}
 	if it.TypeID2 == 2 {
-		if it.TypeID3 == 2 {
-			return binary.LittleEndian.AppendUint32([]byte{}, 0)
+		if isMonsterMask(it) {
+			return maskItemTail(sl.Instance())
 		}
 		return []byte{}
 	}

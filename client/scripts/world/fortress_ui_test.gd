@@ -43,7 +43,9 @@ class World extends Node:
 	func forge_items(_fortress: int) -> Array:
 		return [{"id": 70, "gold": 1500000, "gp": 6819, "minutes": 450}, {"id": 71, "gold": 1, "gp": 1, "minutes": 1}]
 	func siege_places() -> Dictionary:
-		return {85: Vector2(-12600, -4700), 88: Vector2(-12500, -4650)}
+		return {85: Vector2(-12600, -4700), 88: Vector2(-12500, -4650), 90: Vector2(-12550, -4600), 91: Vector2(0, 0)}
+	func siege_zones() -> Dictionary:
+		return {85: ["GUARD_TOWER", "INS_FORT_JA"], 88: ["GATE", "INS_FORT_JA"], 90: ["BARRICADE", "INS_FORT_JA"], 91: ["BARRICADE", "INS_FORT_HT"]}
 	func siege_level(_code: String) -> int:
 		return 40
 	func siege_upgrades() -> Dictionary:
@@ -248,7 +250,39 @@ func _signing_up(ui, world, hud) -> void:
 	_check(world.log[-1] == "[Gate] is destroyed.", "a broken structure: %s" % world.log[-1])
 	_battle_aide(ui, world, hud)
 	_smith(ui, world, hud)
+	_world_map(ui, hud)
 	_done = true
+
+## Round 1161: the structures on the fortress's page of the world map.
+func _world_map(ui, hud) -> void:
+	var Icons = load("res://scripts/ui/hud/fortress_map_icons.gd")
+	ui._map_lists.clear()
+	_check(ui.map_rows(1001).size() == 1 and ui.map_rows(1001)[0]["id"] == 90 and not ui.map_rows(1001)[0]["fence"], "without a list only the barricade's place")
+	_check(ui.map_rows(5).is_empty(), "nothing on another map")
+	ui.net.handle_info(_structs(1000, 1000))
+	ui.net.handle_info(_structs(1000, 400))
+	var rows: Array = ui.map_rows(1001)
+	_check(rows.size() == 3 and not rows[0]["hurt"] and rows[1]["id"] == 88 and rows[1]["hurt"], "the gate lost health since the last list")
+	_check(Icons.path_of(rows[1], 0).ends_with("strut_gate_d.ddj") and Icons.path_of(rows[1], 1).ends_with("strut_gate_r.ddj"), "it flashes between two pictures")
+	_check(not String(rows[0]["tip"]).contains("1000"), "a stranger reads its name only: %s" % rows[0]["tip"])
+	ui.net.handle_info(_structs(1000, 400))
+	rows = ui.map_rows(1001)
+	_check(not rows[1]["hurt"] and Icons.path_of(rows[1], 0).ends_with("strut_gate_r.ddj"), "no new blow, no flash")
+	var s: Dictionary = rows[1]
+	_check(ui._map_words(s, false, true).contains("400/1000") and not ui._map_words(s, true, true).contains("400"), "the holder's side reads how it is, a camp's name only")
+	var map = load("res://scripts/worldmap/worldmap_info_reader.gd").load_from(hud._builder.media_archive()).by_id(1001)
+	var icons = Icons.new()
+	icons.builder = hud._builder
+	icons.page = func(): return map
+	icons.rows_of = ui.map_rows
+	root.add_child(icons)
+	icons.refresh()
+	var gate = icons.get_node_or_null("Struct88")
+	_check(icons.get_child_count() == 3 and gate != null and gate.size == Vector2(24, 24) and gate.has_meta("help_tip"), "three pictures on the page")
+	icons.page = func(): return null
+	icons.refresh()
+	_check(icons.get_child_count() == 0, "none on another page")
+	icons.queue_free()
 
 ## Round 1062: the battle aide's map: choosing, repairing, upgrading.
 func _battle_aide(ui, world, hud) -> void:

@@ -802,7 +802,7 @@ func (s *ScrollCaster) begin(ctx context.Context, sess *gateway.Session, charact
 		recordPoint(ctx, s.chars, hub, characterID, character.RecallPoint)
 	}
 	if it.CooltimeMs > 0 {
-		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+		armItemCoolTime(ctx, characterID, it, now)
 	}
 	// The stop (slot 300 with its send argument, READ): a leg still running
 	// ends where the server has it, and the window -- the user included --

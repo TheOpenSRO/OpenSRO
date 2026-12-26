@@ -84,7 +84,8 @@ fading object can still be hit; its id is 0 by then. What the click does with it
   alpha in TFACTOR and leaves ZWRITE on -- `docs/rounds/party719.md`. The env-map mod
   `CRTModEnvMap::vslot_004` draws only when it is 0xff000000).
 - NPCs (CICNPC), guards (CICGuard) and pets (CICCos) share the fade-in at vslot 0x6c,
-  `FUN_009d17e0`. This client now starts the COS fade in `_cos_build_body`.
+  `FUN_009d17e0`. This client starts the COS fade in `_cos_build_body` and, since round 1175, an
+  NPC's in `_place_npc_record` and `_place_static_npc`; `_on_npc_despawned` fades it out.
 - The player's own character: `CICPlayer::vslot_009` (0x9d8d30) writes its alpha every frame
   from its own interpolator at +0x2068 (`FUN_009d4e80`) or 0xff/0x50, so whether it shows a
   spawn fade is not settled.

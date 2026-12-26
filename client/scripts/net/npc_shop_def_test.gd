@@ -119,6 +119,9 @@ func _init() -> void:
 		"the weapons tab keeps its key and skips the unknown id")
 	_check(NpcShopDefNet.tabs(def, 2, code_of).is_empty(), "a line the definition lacks has no tabs")
 
+	_check(NpcShopDefNet.greeting({"greeting": "Hi"}, "Own") == "Hi", "the definition's greeting goes first")
+	_check(NpcShopDefNet.greeting({"greeting": ""}, "Own") == "Own", "without one the NPC keeps its own")
+
 	if _failures == 0:
 		print("ALL PASS")
 	else:

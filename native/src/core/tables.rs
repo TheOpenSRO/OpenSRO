@@ -751,6 +751,10 @@ const ITEM_COL_PARAM1: usize = 118;
 /// an attribute stone's class list) and Param5 (126, an elixir's second TypeID3 set).
 const ITEM_COL_DESC1: usize = 119;
 const ITEM_COL_DESC4: usize = 125;
+// Round 1154: the price and the rest of a material's or tablet's items.
+const ITEM_COL_PRICE: usize = 26;
+const ITEM_COL_DESC2: usize = 121;
+const ITEM_COL_DESC3: usize = 123;
 const ITEM_COL_PARAM5: usize = 126;
 // Round 869: Param3 and Param6 (a Dimension hole's band minimum and its gate's
 // access type, forgotten_world.md 2).
@@ -833,6 +837,9 @@ pub struct Items {
     pub param6s: Vec<i64>,
     pub desc1s: Vec<String>,
     pub desc4s: Vec<String>,
+    pub prices: Vec<i64>,
+    pub desc2s: Vec<String>,
+    pub desc3s: Vec<String>,
     /// 4 a row: TypeID1..4.
     pub type_ids: Vec<i64>,
     pub cash_items: Vec<i64>,
@@ -990,6 +997,9 @@ pub fn items(data: &[u8]) -> Result<Items, Fallback> {
         o.param6s.push(int_at(cols, ITEM_COL_PARAM6));
         o.desc1s.push(cols.get(ITEM_COL_DESC1).map_or("", |c| strip(c)).to_owned());
         o.desc4s.push(cols.get(ITEM_COL_DESC4).map_or("", |c| strip(c)).to_owned());
+        o.prices.push(int_at(cols, ITEM_COL_PRICE));
+        o.desc2s.push(cols.get(ITEM_COL_DESC2).map_or("", |c| strip(c)).to_owned());
+        o.desc3s.push(cols.get(ITEM_COL_DESC3).map_or("", |c| strip(c)).to_owned());
         o.defences.extend_from_slice(&defences);
         o.ext_ints.extend(ITEM_EXT_INT_COLS.iter().map(|&c| int_at(cols, c)));
         o.ext_floats.extend_from_slice(&ext_floats);
@@ -1441,6 +1451,9 @@ mod tests {
         cols[27] = "198".into();
         cols[28] = "297".into();
         cols[24] = "129".into();
+        cols[26] = "5250".into();
+        cols[121] = "WATER".into();
+        cols[123] = "FIRE".into();
         let row = cols.join("\t");
         let nameless = "1\t5\tCODE\t\tx";
         let short = "1\t6\tCODE";
@@ -1463,6 +1476,9 @@ mod tests {
         assert_eq!(it.param5s, vec![-1, 0]);
         assert_eq!(it.desc1s, vec!["MATTR_STR", ""]);
         assert_eq!(it.desc4s, vec!["armor,shield", ""]);
+        assert_eq!(it.prices, vec![5250, 0]);
+        assert_eq!(it.desc2s, vec!["WATER", ""]);
+        assert_eq!(it.desc3s, vec!["FIRE", ""]);
         assert_eq!(it.bionics, vec![0, 0]);
         assert_eq!(&it.req_types[..4], &[1, 0, 0, 0]);
         assert_eq!(&it.req_levels[..4], &[5, 0, 0, 0]);

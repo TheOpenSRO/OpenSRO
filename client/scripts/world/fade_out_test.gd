@@ -54,6 +54,7 @@ func _initialize() -> void:
 		await _test_world_zone_change_corpse(world)
 		await _test_world_player(world)
 		await _test_world_cos(world)
+		await _test_world_npc(world)
 		await _test_ground_item(world)
 		var fades = world.get("_appear_fades")
 		_check(fades != null and fades.running() == 0 and fades.twin_count() == 0,
@@ -398,6 +399,54 @@ func _test_world_player(world: Node) -> void:
 	await process_frame
 
 ## All COS kinds use one despawn path, including fellows (growth rows).
+## Round 1175: an NPC fades in as it is placed and out as it leaves the view
+## (READ: CICNPC's vslots 0x6c and 0x4c are CICharactor's and the base's).
+func _test_world_npc(world: Node) -> void:
+	var data_before = world.get("_data_pk2")
+	world.set("_data_pk2", Pk2Reader.new())
+	(world.get("_npc_models") as Dictionary)[78500] = "synthetic\\npc.bsr"
+	(world.get("_npc_codes") as Dictionary)[78500] = "NPC_FADE_TEST"
+	(world.get("_npc_model_cache") as Dictionary)["synthetic\\npc.bsr"] = _synthetic_model("")
+	var group := Node3D.new()
+	world.add_child(group)
+	var rec := NpcSpawnNet.Record.new()
+	rec.uid = 79500
+	rec.ref_id = 78500
+	rec.has_angle = true
+	rec.name = "Fade"
+	(world.get("_npc_records") as Dictionary)[rec.uid] = rec
+	var holders: Dictionary = world.get("_npc_holders")
+	world.call("_place_npc_record", rec, group)
+	var holder: Node3D = holders.get(rec.uid)
+	_check(holder != null, "the NPC is placed")
+	if holder != null:
+		var mi := _mesh_of(holder)
+		_check(mi != null and _near(_drawn_alpha(mi), 0.0), "an NPC starts at alpha 0")
+		_step(world, 2.1)
+		_check(mi != null and _near(_drawn_alpha(mi), 1.0), "and is opaque after 2.0 s")
+		world.call("_on_npc_despawned", rec.uid)
+		_check(not holders.has(rec.uid) and not (world.get("_npc_records") as Dictionary).has(rec.uid),
+			"a despawned NPC is out of the lists at once")
+		_check(is_instance_valid(holder) and not holder.is_queued_for_deletion(), "but its body is not freed at once")
+		_step(world, 0.75)
+		_check(is_instance_valid(mi) and _near(_drawn_alpha(mi), 127.0 / 255.0), "127 at 0.75 s")
+		# Back in view mid-fade: a fresh body beside the old one.
+		(world.get("_npc_records") as Dictionary)[rec.uid] = rec
+		world.call("_place_npc_record", rec, group)
+		var again: Node3D = holders.get(rec.uid)
+		_check(again != null and again != holder, "back in view mid-fade it gets a fresh body")
+		_step(world, 0.8)
+		for i in range(3):
+			await process_frame
+		_check(not is_instance_valid(holder), "the old body is gone past 1.5 s")
+		_check(again != null and is_instance_valid(again) and holders.get(rec.uid) == again, "the fresh one stays")
+		# Its region unloads under it mid-fade: freed with it, no fade.
+		world.call("_on_npc_despawned", rec.uid)
+	group.free()
+	_step(world, 2.1)
+	await process_frame
+	world.set("_data_pk2", data_before)
+
 func _test_world_cos(world: Node) -> void:
 	var table := CosTable.new()
 	world.set("_cos_table", table)
