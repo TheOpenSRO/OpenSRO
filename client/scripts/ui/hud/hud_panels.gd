@@ -3033,19 +3033,13 @@ func shop_item_at(tab_index: int, slot: int) -> int:
 func over_store(at: Vector2) -> bool:
 	return _window_shown("store") and _over_window("store", at)
 
-## Round 801: the count box for goods put down on the specialty store (the
-## store's own sell box with the quoted unit price; OURS: the original's
-## path from the transport's window opens CIFSpecialtyDeal, whose OK is not
-## read).
-func confirm_sell_goods(item_id: int, qty: int, unit_price: int, on_ok: Callable) -> void:
-	_load_items()
-	var item: ItemTableReader.Item = _items.get(item_id)
-	if item == null:
-		return
-	_open_store_box("store", "SellConfirm", StoreMessageBox.Kind.SELL, {
-		"icon": _item_icon(item_id), "name": item.display_name(_object_names),
-		"count": maxi(1, qty), "max": maxi(1, qty), "unit_price": unit_price, "tax_percent": shop_tax_percent,
-	}, on_ok)
+## A good's price in the open store with its tax (c:0x6fc910), 0 when unknown.
+func shop_unit_price(item_id: int) -> int:
+	var p := int(_shop_prices.get(item_id, 0))
+	return p + FortressNet.levy(p, shop_tax_percent)
+
+func item_display_name(item: ItemTableReader.Item) -> String:
+	return item.display_name(_object_names)
 
 ## The item row of id (round 801), null when the table has none.
 func item_row(id: int) -> ItemTableReader.Item:
@@ -3694,6 +3688,15 @@ func _shop_label(text: String, colour: Color) -> Label:
 ## (SpecialtyFlow.buy, 0x7034 type 0x13); the hook answers true when it took
 ## the buy.
 var specialty_buy_hook: Callable
+
+## Trade goods do not go into the player's own bag (READ c:0x6b5b80).
+func _refuse_goods(item_id: int) -> bool:
+	var row := item_row(item_id)
+	if row == null or not SpecialtyNet.is_good(Array(row.type_ids)):
+		return false
+	system_notice.emit(_resolve_ui("UIIT_MSG_COS_CANNOT_BUY_SPECIALTY_TO_INVENTORY",
+		"Special goods can only be bought into a transport."))
+	return true
 
 func _do_buy(item_id: int, quantity: int = 1) -> void:
 	if specialty_buy_hook.is_valid() and bool(specialty_buy_hook.call(item_id, maxi(1, quantity))):
@@ -8620,7 +8623,10 @@ func _on_held_dropped(what: Dictionary, at: Vector2) -> void:
 			# 0x0f -> 0x46 (type 8): the retail packet carries no bag slot
 			# (FUN_007950b0 case 0x0f sets none), so the server places it.
 			if on_bag and _window_shown("store"):
-				_confirm_buy(item_id)
+				if not _refuse_goods(item_id):
+					_confirm_buy(item_id)
+			elif not _over_any_window(at):
+				held_dropped_outside.emit(what, at)     # the transport's bag (round 1159)
 		"buyback":
 			# Round 728: a buy-back slot (source kind 0x45) put down on the
 			# bag: CIFInventory::vslot_028 0x6b5b80 -> 0x6b0520 (READ).
@@ -11146,6 +11152,23 @@ func open_ok_box(text: String, box_name := "OkBox") -> PartyMatchConfirm:
 	box.centre_on(get_viewport_rect().size if is_inside_tree() else Vector2(1024, 768))
 	return box
 
+## MsgBoxSimple's style 2 (c:0x643e50): Cancel alone, in the middle.
+func open_cancel_box(text: String, box_name: String) -> PartyMatchConfirm:
+	var box := open_ok_box(text, box_name)
+	if box == null:
+		return null
+	var ok := box._find_button(true)
+	var no := box._find_button(false)
+	if ok == null or no == null:
+		return box
+	var at := ok.position
+	ok.visible = false
+	no.visible = true
+	no.position = at
+	no.set_meta(UiBuilder.AUTHORED_RECT_META, Rect2(at, no.size))
+	_builder.set_button_text(no, _resolve_ui("UIIT_CTL_CANCEL", "Cancel"))
+	return box
+
 const STALLNET_QUESTION_GROW := 26.0
 
 ## The type-1001 question (c:0x6b9a20 answers it; OURS: its creator): the
@@ -11640,6 +11663,7 @@ func _load_point_prices() -> void:
 	_guild_gp_prices = {}
 	_honor_prices = {}
 	_coin_prices = {}
+	_gold_prices = {}
 	var archive = _builder.media_archive() if _builder != null else null
 	if archive == null:
 		return
@@ -11653,6 +11677,8 @@ func _load_point_prices() -> void:
 		var item_code := (pk.scraps[0] as MallData.Scrap).item_code
 		if pk.costs.has(8):
 			_guild_gp_prices[item_code] = int(pk.costs[8])
+		if pk.costs.has(1) and String(code) == "PACKAGE_" + item_code:
+			_gold_prices[item_code] = int(pk.costs[1])
 		if pk.costs.has(32):
 			_honor_prices[item_code] = int(pk.costs[32])
 		if pk.costs.has(1024) and String(code) == "PACKAGE_" + item_code:
@@ -11679,6 +11705,17 @@ func coin_price(item_id: int) -> int:
 	return int(_coin_prices.get(item_code_for_id(item_id), 0))
 
 var _coin_prices := {}
+
+## Round 1159: a trade good's price (the record's +0xb0, c:0x7a7b40). OURS: the
+## archive's refpricepolicyofitem gold row (PaymentDevice 1) goes first, since
+## an archive's itemdata can be of an older release than its stores.
+func goods_price(item_id: int) -> int:
+	if _honor_prices == null:
+		_load_point_prices()
+	var row := item_row(item_id)
+	return int(_gold_prices.get(item_code_for_id(item_id), row.price if row != null else 0))
+
+var _gold_prices := {}
 
 # --- The academy (round 865) -------------------------------------------------------
 

@@ -21,10 +21,16 @@ const ErrorText = preload("res://scripts/net/error_text.gd")
 ##   (c:0x883b10);
 ## - 0x300C 0x0c01: UIIT_MSG_JSERR_ROBBER_CANT_ENTER_TOWN_WITH_CART (the
 ##   0x300C handler's default, c:0x874ea0 -> the dispatcher).
-## OURS, disclosed: the goods dropped on the store are sold through the
-## store's own count box (the original's transport window opens
-## CIFSpecialtyDeal there, whose OK path is not read); Sell All sends one
-## sale per goods slot (its packets are not read).
+## - round 1159: the trade calculator (SpecialtyDealBox) for a good put down on
+##   the transport's bag and for the transport's goods put down on the store;
+## - round 1159: Sell All asks UIIT_MSG_SPECIALTY_ALLSELL_WINDOW (c:0x7a79f0),
+##   and Yes sells the first slot, then the next after each answer, with a box
+##   that says so and can cancel (c:0x7a7600, 0x7a70e0; the 0xB034 of type 0x14
+##   at c:0x87dd5d). Five seconds without an answer end it (timer 1).
+
+const LIMITS_PATH := "server_dep\\silkroad\\textdata\\maxtradescaledata.txt"
+const DEN_ID := 0x0d
+const DEN_RATE := 0.75
 
 var world: Node
 var hud: HudPanels
@@ -72,7 +78,24 @@ func store_opened(npc_uid: int, code: String) -> void:
 func store_closed() -> void:
 	store_npc = 0
 	store_code = ""
+	if _ask_box != null and is_instance_valid(_ask_box):
+		_ask_box.close()
+	_ask_box = null
+	if deal_box != null:
+		deal_box.finish()
+	if _selling != 0:
+		end_sell_all()
 	_refresh_cos()
+
+## A right click on a slot of the transport's bag while the store is open
+## (CIFSlotWithHelp::vslot_033 -> c:0x7a6e00). True when taken.
+func slot_used(uid: int, slot: int) -> bool:
+	var d: CosNet.Data = NetClient.cos_own.get(uid)
+	if store_npc == 0 or d == null or not d.items.has(slot):
+		return false
+	var it: ItemInstance = d.items[slot]
+	sell_from(uid, slot, it.ref_item_id, maxi(1, it.count))
+	return true
 
 ## The player's own transport: its uid and data, or [0, null].
 func own_transport() -> Array:
@@ -98,31 +121,144 @@ func buy(item_id: int, count: int) -> bool:
 	NetClient.send_specialty_buy(int(t[0]), at.x, at.y, count, store_npc)
 	return true
 
-## Goods put down on the store from the transport's bag: the count box,
-## then the sale.
+var deal_box: SpecialtyDealBox
+var _limits: Variant = null
+
+## A good of the store put down on the transport's bag. True when taken.
+func buy_dialog(item_id: int) -> bool:
+	var row := hud.item_row(item_id)
+	if store_npc == 0 or row == null or not SpecialtyNet.is_good(Array(row.type_ids)):
+		return false
+	if _busy():
+		return true
+	var unit := hud.shop_unit_price(item_id)
+	if unit <= 0:
+		return true
+	var d := {"buying": true, "unit": unit, "stack": maxi(1, row.max_stack), "start": maxi(1, row.max_stack)
+		if row.max_stack > 1 else SpecialtyDealBox.SINGLE_START}
+	@warning_ignore("integer_division")
+	d["most"] = hud.carried_gold() / unit
+	var t := own_transport()
+	d["limits"] = trade_limits()
+	d["gold_min"] = hud.gold_min_at(int(world.get("_player_level")))
+	if t[1] != null:
+		d["capacity"] = (t[1] as CosNet.Data).inv_size
+		d["rarity"] = int(world.call("_cos_rarity", (t[1] as CosNet.Data).ref_id))
+	_open_deal(row, d, func(q: int) -> void: buy(item_id, q))
+	return true
+
+## Goods put down on the store from the transport's bag.
 func sell_from(uid: int, slot: int, item_id: int, qty: int) -> void:
-	if store_npc == 0:
+	var row := hud.item_row(item_id)
+	if store_npc == 0 or row == null or _busy():
 		return
-	var price := int(NetClient.trade_prices_now.get(item_id, 0))
-	if price == 0:
-		var row := hud.item_row(item_id)
-		price = row.sell_price if row != null else 0
+	var ids: PackedByteArray = world.get("_talk_ids")
+	var den := ids.has(DEN_ID)
+	var price := hud.goods_price(item_id)
+	var d := {"buying": false, "unit": price, "stack": maxi(1, row.max_stack), "start": qty,
+		"most": mini(qty, maxi(1, row.max_stack)), "den": den,
+		"sell_unit": int(price * DEN_RATE) if den else int(NetClient.trade_prices_now.get(item_id, price))}
 	var npc := store_npc
-	hud.confirm_sell_goods(item_id, qty, price, func(q: int) -> void:
+	_open_deal(row, d, func(q: int) -> void:
 		print("TRADE: sell transport slot %d x%d to npc %d" % [slot, q, npc])
 		NetClient.send_specialty_sell(uid, slot, q, npc))
 
-## The transport window's Sell All: every goods slot sold (OURS: one sale a
-## slot; the button's packets are not read).
+func _open_deal(row: ItemTableReader.Item, d: Dictionary, send: Callable) -> void:
+	deal_box = SpecialtyDealBox.new()
+	if not deal_box.build_deal(hud.job_builder(), hud.item_display_name(row), d):
+		deal_box.free()
+		deal_box = null
+		return
+	deal_box.deal_requested.connect(send)
+	deal_box.progress_due.connect(func() -> void:
+		_open_progress("UIIT_MSG_SPECIALTY_ALLBUY_PROGRESS_WINDOW", "You are currently purchasing special goods.",
+			func() -> void:
+				if deal_box != null:
+					deal_box.finish()))
+	deal_box.ended.connect(func() -> void:
+		deal_box = null
+		_close_progress())
+	hud.add_child(deal_box)
+	deal_box.centre_on(hud.get_viewport_rect().size)
+
+func trade_limits() -> PackedInt64Array:
+	if _limits == null:
+		var bytes: PackedByteArray = world.call("_media_bytes", LIMITS_PATH)
+		_limits = SpecialtyDealBox.parse_limits(bytes)
+	return _limits
+
+# --- Sell All -----------------------------------------------------------------
+
+var _ask_box: PartyMatchConfirm
+var _progress_box: PartyMatchConfirm
+var _selling := 0
+## Changed by every sale sent and every end, so that a timer that is late does
+## nothing.
+var _sale_serial := 0
+
+func _busy() -> bool:
+	return deal_box != null or _selling != 0
+
+## The transport window's Sell All.
 func sell_all(uid: int) -> void:
-	if store_npc == 0:
+	if store_npc == 0 or _busy() or (_ask_box != null and is_instance_valid(_ask_box)):
 		return
-	var d: CosNet.Data = NetClient.cos_own.get(uid)
-	if d == null:
+	_ask_box = PartyMatchConfirm.new()
+	if not _ask_box.build(hud.job_builder(), _text("UIIT_MSG_SPECIALTY_ALLSELL_WINDOW",
+			"Sell all special goods in the inventory of transportation?")):
+		_ask_box.free()
+		_ask_box = null
 		return
-	for slot in d.items:
-		var it: ItemInstance = d.items[slot]
-		NetClient.send_specialty_sell(uid, int(slot), maxi(1, it.count), store_npc)
+	_ask_box.name = "SellAllQuestion"
+	_ask_box.confirmed.connect(func() -> void:
+		_ask_box = null
+		start_sell_all(uid))
+	_ask_box.declined.connect(func() -> void: _ask_box = null)
+	hud.add_child(_ask_box)
+	_ask_box.centre_on(hud.get_viewport_rect().size)
+
+func start_sell_all(uid: int) -> void:
+	if store_npc == 0 or _busy():
+		return
+	_selling = uid
+	if _sell_next():
+		_open_progress("UIIT_MSG_SPECIALTY_ALLSELL_PROGRESS_WINDOW", "You are currently selling special goods.",
+			end_sell_all)
+
+## Sells the first slot that holds goods; false when none is left.
+func _sell_next() -> bool:
+	var d: CosNet.Data = NetClient.cos_own.get(_selling)
+	var slots: Array = d.items.keys() if d != null and store_npc != 0 else []
+	if slots.is_empty():
+		end_sell_all()
+		return false
+	slots.sort()
+	var it: ItemInstance = d.items[slots[0]]
+	_sale_serial += 1
+	var serial := _sale_serial
+	world.get_tree().create_timer(SpecialtyDealBox.TIMEOUT).timeout.connect(func() -> void:
+		if serial == _sale_serial:
+			end_sell_all())
+	print("TRADE: sell all, slot %d x%d" % [int(slots[0]), it.count])
+	NetClient.send_specialty_sell(_selling, int(slots[0]), maxi(1, it.count), store_npc)
+	return true
+
+func end_sell_all() -> void:
+	_selling = 0
+	_sale_serial += 1
+	_close_progress()
+
+## The box that says what goes on: MsgBoxSimple with Cancel alone (style 2).
+func _open_progress(key: String, fallback: String, on_cancel: Callable) -> void:
+	_close_progress()
+	_progress_box = hud.open_cancel_box(_text(key, fallback), "TradeProgress")
+	if _progress_box != null:
+		_progress_box.declined.connect(on_cancel)
+
+func _close_progress() -> void:
+	if _progress_box != null and is_instance_valid(_progress_box) and not _progress_box.is_queued_for_deletion():
+		_progress_box.close()
+	_progress_box = null
 
 func _on_result(d: Dictionary) -> void:
 	if d.is_empty():
@@ -133,6 +269,8 @@ func _on_result(d: Dictionary) -> void:
 		print("TRADE: refused, code 0x%x (%s)" % [code, line if line != "" else "no message in the client"])
 		if line != "":
 			_syslog(line)
+		if deal_box != null and deal_box.dealing:
+			deal_box.finish()   # READ: the reply's 2 closes it (c:0x74e1d0)
 		return
 	var uid := int(d["cos"])
 	var data: CosNet.Data = NetClient.cos_own.get(uid)
@@ -149,6 +287,8 @@ func _on_result(d: Dictionary) -> void:
 				it.creator = NetClient.job_alias
 				it.slot = int(dest)
 				data.items[int(dest)] = it
+			if deal_box != null and bool(deal_box.deal.get("buying", false)):
+				deal_box.answered(int(d["count"]))
 		SpecialtyNet.TYPE_SELL:
 			var slot := int(d["slot"])
 			var it: ItemInstance = data.items.get(slot)
@@ -156,6 +296,10 @@ func _on_result(d: Dictionary) -> void:
 				it.count -= int(d["count"])
 				if it.count <= 0:
 					data.items.erase(slot)
+			if deal_box != null and not bool(deal_box.deal.get("buying", false)):
+				deal_box.answered(int(d["count"]))
+			elif _selling == uid:
+				_sell_next()
 	_refresh_cos()
 
 func _refresh_cos() -> void:

@@ -172,6 +172,8 @@ const ALLOWED := [
 	["scripts/ui/hud/skill_board.gd", "Button", 1, "references only: a node name; creates none"],
 	["scripts/ui/hud/skill_board.gd", "tooltip_text", 1, LT + "the skill board (cleared)"],
 	["scripts/ui/hud/skill_practice_box.gd", "LineEdit", 2, "references only: an original-built edit; creates none"],
+	["scripts/ui/hud/specialty_deal_box.gd", "LineEdit", 1, "a type name only: the layout's own CIFEdit from PartyMatchBox.setup_edit; creates none"],
+	["scripts/ui/hud/specialty_deal_box.gd", "OptionButton", 1, "styled with the original's art: the original's combo box (OptionVideoPage.make_combo)"],
 	["scripts/ui/hud/stall_network_window.gd", "OptionButton", 4, "styled with the original's art: the original's combo box (OptionVideoPage.make_combo -- an OptionButton drawing only its value over the combo art -- with ComboList, the original's list; Godot's PopupMenu never opens)"],
 	["scripts/ui/hud/stall_network_window.gd", "tooltip_text", 1, LT + "the stall network's scan button"],
 	["scripts/ui/hud/stall_window_view.gd", "LineEdit", 2, "references only: the original-built chat input; creates none"],

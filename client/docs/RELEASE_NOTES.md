@@ -1,5 +1,21 @@
 # Release notes
 
+## v0.1.832 (2026-12-26)
+
+New characters get a guide, and the Help window lists the quests for your level
+
+- A new character is shown short pages about the game as they become useful: the welcome at the first login, the minimap at the first step, and how to fight outside the town.
+- More pages come with your first damage, skill points, item, level, shop, party and stall.
+- Each page opens by itself once. Read it again in the Help window (H) on the Guide tab.
+- Turn off "Open the guide" on the Setting tab of the options and an icon blinks under the minimap instead. Click it to read the page.
+- Characters made before this version count as having seen the guide, so nothing pops up for them.
+- The Help window's Quest tab lists quests by place, up to ten levels above yours. Yellow is your level, red is still too high and grey is finished.
+- Click a quest there to read its task, its reward and who gives it.
+- The Help tab now has the game's own chapters below ours.
+- The Help window can show pictures now.
+- Every row of the Setting tab can be changed.
+- The guide needs the server and the client on this version.
+
 ## v0.1.831 (2026-12-26)
 
 The whole alchemy window works, and quests let you pick your reward
@@ -188,11 +204,3 @@ Premiums come and go as one, and fairer duels
 - A right click while you hold a quick slot's icon takes it off the bar.
 - Second- and third-stage Nasrun outfits show their effects while you move, with the starting sound.
 - Thanks to Zeidev for the duels, the quick slots and the Nasrun effects.
-
-## v0.1.812 (2026-12-25)
-
-Warehouse: Alt+click for the guild's, and a quicker refusal
-
-- Alt+click works in the guild warehouse: it puts a bag item in and takes a stored item back while your inventory is open, without a question.
-- An item that cannot be stored is refused at once when you drop it on a warehouse, before the fee box opens.
-- Thanks to Zeidev for both changes.

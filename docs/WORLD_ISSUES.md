@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1159 — the trade calculator and Sell All
+
+- Trade goods were bought and sold through the general store's count box, and Sell All sold at once. Both now
+  have the original's windows. docs/protocol/jobs.md, "The trade calculator", has the rules and addresses.
+- The transport's total and the calculator took a good's price from itemdata, whose value was not the store's
+  in the archive tested: a 20,000,000 load showed as 955,000. The store's price table goes first now.
+- "Move all to inventory" lay over a transport's total and did nothing on a pet. Hidden on the first, works on
+  the second (OURS).
+- MEASURED in a real client on a private server: a drag onto the transport opened the window, Confirm bought
+  5,000 goods, a right click opened the sale, the X closed it, Sell All asked and emptied the transport.
+- [ ] **Not seen in a real client:** a deal of more than one stack with its Cancel box, and the pet bag's button
+  (both in specialty_deal_test).
+
 ## Round 1158 — the Help window's Quest tab and the game's own help
 
 - The Quest tab was empty, and the Help tab showed this project's documents only. Both now have the chapters of

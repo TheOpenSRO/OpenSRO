@@ -54,6 +54,10 @@ signal target_requested(uid: int)
 signal system_line(text: String, color: Color)
 ## Round 801: the transport window's Sell All.
 signal sell_all_requested(uid: int)
+## Round 1159: a store's good put down on the bag, and a right click on a slot.
+signal good_dropped(item_id: int)
+signal bag_slot_used(uid: int, slot: int)
+signal empty_requested(uid: int)
 
 ## The system log's colour for 0x7781b0 types 0 and 1 (0xffdbc99b, READ) --
 ## the EXP lines, the HGP warning and the name refusal (0x778190's own
@@ -166,6 +170,8 @@ func _ensure_window() -> void:
 	window.setting_requested.connect(func(uid: int, k: int, v: int) -> void: setting_requested.emit(uid, k, v))
 	window.bag_slot_picked.connect(_on_bag_slot_picked)
 	window.bag_slot_hovered.connect(_on_bag_slot_hovered)
+	window.empty_requested.connect(func(uid: int) -> void: empty_requested.emit(uid))
+	window.bag_slot_used.connect(func(uid: int, slot: int) -> void: bag_slot_used.emit(uid, slot))
 	window.sell_all_requested.connect(func(uid: int) -> void: sell_all_requested.emit(uid))
 
 func _ensure_pet_info() -> void:
@@ -871,6 +877,9 @@ func accept_drop(what: Dictionary, at: Vector2) -> bool:
 		return true
 	var qty := maxi(1, int(what.get("qty", 1)))
 	match String(what.get("kind", "")):
+		"shop":
+			# Round 1159: a good of the specialty store (c:0x7a7780).
+			good_dropped.emit(int(what.get("item_id", -1)))
 		"cos_bag":
 			var src := int(what.get("slot", -1))
 			if int(what.get("uid", 0)) == window.cos_uid and src >= 0 and src != dst:

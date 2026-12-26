@@ -15528,7 +15528,7 @@ func _on_held_dropped_outside(what: Dictionary, at: Vector2) -> void:
 				return
 		if _hud_cos.accept_drop(what, at):
 			return
-		if k == "cos_bag" or k == "cos_command":
+		if k == "cos_bag" or k == "cos_command" or k == "shop":
 			return
 	var tex: Texture2D = what.get("icon") as Texture2D
 	match String(what.get("kind", "")):
@@ -33336,6 +33336,8 @@ func _job_setup() -> void:
 	NetClient.notice_word.connect(func(w: int) -> void: _specialty_flow.on_notice_word(w))
 	if _hud_cos != null:
 		_hud_cos.sell_all_requested.connect(func(uid: int) -> void: _specialty_flow.sell_all(uid))
+		_hud_cos.good_dropped.connect(func(id: int) -> void: _specialty_flow.buy_dialog(id))
+		_hud_cos.bag_slot_used.connect(func(uid: int, slot: int) -> void: _specialty_flow.slot_used(uid, slot))
 
 var _strip_bars: StripBars = null
 var _specialty_flow: SpecialtyFlow = null
@@ -45215,6 +45217,17 @@ func _cos_bind_table(boot: CharTables.Boot) -> void:
 		return it.type_ids if it != null else PackedInt32Array()
 	print("World3D: %d COS rows (rides, transports, pets)" % _cos_table.size())
 
+var _pet_bag_flow: PetBagFlow
+
+func _cos_rarity(ref: int) -> int:
+	var row := _cos_table.row(ref) if _cos_table != null else null
+	return row.rarity if row != null else 0
+
+## A file of the Media archive, empty without it.
+func _media_bytes(path: String) -> PackedByteArray:
+	var e = ObjectLoader.find_file(_media_pk2, path) if _media_pk2 != null else null
+	return _media_pk2.read_file(e) if e != null else PackedByteArray()
+
 func _cos_kind_of(ref: int) -> int:
 	return _cos_table.kind_of(ref) if _cos_table != null else 0
 
@@ -46843,10 +46856,7 @@ func _hud_cos_setup() -> void:
 		# +0xb0, is not mapped) -- and whether the specialty store is open.
 		"trade_level": func() -> int: return NetClient.trade_scale,
 		"trade_price": func(ref: int) -> int:
-			if NetClient.trade_prices_now.has(ref):
-				return int(NetClient.trade_prices_now[ref])
-			var row: ItemTableReader.Item = _item_rows.get(ref)
-			return row.sell_price if row != null else 0,
+			return _hud_panels.goods_price(ref) if _hud_panels != null else 0,
 		"special_store_open": func() -> bool: return _specialty_flow != null and _specialty_flow.store_npc != 0,
 	})
 	_hud_cos.attach_pet_mini_info(_hud_player_info)
@@ -46867,8 +46877,20 @@ func _hud_cos_setup() -> void:
 	NetClient.cos_setting_result.connect(func(d: Dictionary) -> void:
 		if bool(d.get("ok", false)):
 			_hud_cos.setting_applied(int(d["uid"]), int(d["kind"]), int(d["value"])))
+	_pet_bag_flow = PetBagFlow.new()
+	_pet_bag_flow.items = func(uid: int) -> Dictionary:
+		return (NetClient.cos_own[uid] as CosNet.Data).items if NetClient.cos_own.has(uid) else {}
+	_pet_bag_flow.used = func() -> Dictionary:
+		var taken := {}
+		for s in _inventory_slots:
+			taken[s.slot_index] = true
+		return taken
+	_pet_bag_flow.send = func(uid: int, src: int, dst: int) -> void:
+		NetClient.send_cos_bag_move(CosNet.BAG_COS_TO_BAG, uid, src, dst + CosNet.BAG_WIRE_OFFSET)
+	_hud_cos.empty_requested.connect(_pet_bag_flow.start)
 	NetClient.cos_bag_op.connect(func(d: Dictionary) -> void:
 		_hud_cos.bag_applied(d)
+		_pet_bag_flow.answered(d)
 		if not bool(d.get("ok", false)):
 			var refused := ErrorText.cos_bag_line(int(d.get("code", 0)), _ui_text_table)
 			if refused != "":
