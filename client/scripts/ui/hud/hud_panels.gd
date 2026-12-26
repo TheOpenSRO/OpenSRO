@@ -3770,7 +3770,8 @@ func _do_sell(slot: int, quantity: int) -> void:
 	if not NetClient.is_connected_to_server():
 		_set_shop_status("Not connected.")
 		return
-	_pending_sells[slot] = {"item_id": _bag_item_id_at_slot(slot), "count": maxi(1, quantity)}
+	_pending_sells[slot] = {"item_id": _bag_item_id_at_slot(slot), "count": maxi(1, quantity),
+		"inst": _item_instance("bag", slot)}
 	NetClient.sell_item_retail(slot, maxi(1, quantity), npc_uid)
 
 func _on_shop_sell_result(ok: bool, reason: String, gold_received: int) -> void:
@@ -3813,7 +3814,7 @@ func _on_item_op_result(r: Dictionary) -> void:
 		ItemOpNet.TYPE_SELL:
 			var sold: Dictionary = _pending_sells.get(int(r.src), {})
 			_pending_sells.erase(int(r.src))
-			_buyback_book = ItemOpNet.book_sale(_buyback_book, int(sold.get("item_id", -1)), int(r.count), int(r.book))
+			_buyback_book = ItemOpNet.book_sale(_buyback_book, int(sold.get("item_id", -1)), int(r.count), int(r.book), sold.get("inst"))
 			print("HudPanels: sold bag slot %d x%d, book byte 0x%x, buy-back list %s" % [int(r.src), int(r.count), int(r.book), _book_text()])
 			_set_shop_status("Sold.")
 			if who != "":
@@ -3882,7 +3883,9 @@ func _book_text() -> String:
 ## count and the server restores the stored item whole.
 const BUYBACK_SLOT_FMT := "GDR_STORE_ICON_SLOT_%02d"
 const BUYBACK_SLOTS := 5
-## {"item_id", "quantity"}, oldest first.
+## {"item_id", "quantity", "inst"}, oldest first. Round 1146: an entry is the
+## whole sold item (c:0x78d900 copies its 0x1e0 bytes), so its tooltip shows the
+## plus, the options and the durability it was sold with.
 var _buyback_book: Array = []
 
 ## Draws the list on the row's five slots, newest at the left.
@@ -3917,7 +3920,7 @@ func _fill_buyback_row() -> void:
 		var e: Dictionary = _buyback_book[index]
 		icon.texture = _item_icon(int(e.item_id))
 		_set_item_tip(icon, int(e.item_id), "buyback", index)
-		_set_item_seal_edge(icon, int(e.item_id))
+		_set_item_slot_fx(icon, int(e.item_id), e.get("inst"))
 		icon.mouse_filter = Control.MOUSE_FILTER_STOP
 		icon.set_meta("buyback_index", index)
 		if count != null:
@@ -7115,7 +7118,7 @@ func _set_item_seal_edge(icon: Control, item_id: int) -> void:
 ## the item's own record (`inst`, an ItemInstance) the awake devil's
 ## spirit's edge, the summoned pet's edge and the blue wash of a dead pet or
 ## a spirit whose awakening ran out (ItemStateEdge). A slot with no record
-## (a store good, a buy-back row) draws the star only. item_id < 0 clears.
+## (a store good) draws the star only. item_id < 0 clears.
 func _set_item_slot_fx(icon: Control, item_id: int, inst: Object = null) -> void:
 	_set_item_seal_edge(icon, item_id)
 	_load_items()
@@ -7512,6 +7515,9 @@ func _item_instance(where: String, slot: int) -> Object:
 		if _shop_selected < 0 or _shop_selected >= _shop_tabs.size():
 			return null
 		return (_shop_tabs[_shop_selected] as ShopReader.Tab).instance_at(slot)
+	# Round 1146: the buy-back row's sold items.
+	if where == "buyback":
+		return _buyback_book[slot].get("inst") as Object if slot >= 0 and slot < _buyback_book.size() else null
 	# Round 834: the exchange's grids (ExchangeController).
 	if where == "exchange_my" or where == "exchange_other":
 		return exchange.instance_at(where == "exchange_my", slot) if exchange != null else null

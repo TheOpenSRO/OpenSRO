@@ -152,14 +152,15 @@ static func decode_result(data: PackedByteArray) -> Dictionary:
 ## The client's buy-back list (c:0x78d900, READ): on a booked sale -- the
 ## result's book byte not 0xFF -- the oldest entry is dropped when five are
 ## held and the sold item appended at the back. `book` is the list of
-## {"item_id", "quantity"} dictionaries, oldest first; returns it changed.
-static func book_sale(book: Array, item_id: int, quantity: int, book_byte: int) -> Array:
+## {"item_id", "quantity", "inst"} dictionaries, oldest first (`inst` the sold
+## ItemInstance, null when the client has none); returns it changed.
+static func book_sale(book: Array, item_id: int, quantity: int, book_byte: int, inst: Object = null) -> Array:
 	if book_byte == NOT_BOOKED:
 		return book
 	var out := book.duplicate()
 	if out.size() > 4:
 		out.pop_front()
-	out.append({"item_id": item_id, "quantity": quantity})
+	out.append({"item_id": item_id, "quantity": quantity, "inst": inst})
 	return out
 
 ## Whether a sale of this item is never booked (gs:0x6b2950 / 0x61b820,

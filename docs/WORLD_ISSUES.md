@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1146 — the buy-back row keeps the whole item
+
+- A sold item's tooltip in the shop's buy-back row showed the plain item: no plus, no options, full durability.
+- READ: the original copies the whole item into the row (c:0x78d900). The row now keeps the sold item's record and its tooltip and icon use it.
+- READ: a pet is never booked there (s:0x6b2950), so a dead pet's picture cannot come up in it.
+- The client only.
+
 ## Round 1145 — the reputation window
 
 - New in the client: the reputation window (`res_ui\reputation.2dt`), its icon in the alarm column, and the line at the three area associates. READ: c:0x5905a0, c:0x590c70, c:0x591010, c:0x5909b0, c:0x5377b0, c:0x6fdeb0.

@@ -532,6 +532,16 @@ func _bar_tests() -> void:
 	var tip: Array = w._quickslot_tip_lines(8)
 	_check(lookups == [["bag", 16, item.id]] and tip == p.item_tip_lines(item.id, "bag", 16),
 		"item shortcuts use the exact inventory slot and instance")
+	# Round 1146: a sold item keeps its record in the buy-back row.
+	p.item_instance_lookup = Callable()
+	var sold := ItemInstance.new()
+	sold.ref_item_id = item.id
+	sold.opt_level = 5
+	p._buyback_book = ItemOpNet.book_sale([], item.id, 1, 0, sold)
+	var row_tip: Array = p.item_tip_lines(item.id, "buyback", 0)
+	_check(String(row_tip[0].text).contains("+5") and row_tip == p.item_tip_lines(item.id, "", -1, -1, -1, -1, sold),
+		"the buy-back row shows the item as it was sold: %s" % row_tip[0].text)
+	_check(p._item_instance("buyback", 1) == null, "an empty place has none")
 	w._quickslot_items.clear()
 	var button := Control.new()
 	p.action_pane = HudActionPane.new(null, null, [])
