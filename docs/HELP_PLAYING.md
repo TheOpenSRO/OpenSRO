@@ -7,8 +7,8 @@ in chat for a full report on your clipboard).
 ## Moving
 
 - **Click** the ground to walk there. Holding the button does nothing more, as in the original: click again to change where you are going.
-  There is no keyboard walking: the keys are the original game's, where
-  W, A and S are the pet-switch, action and skill keys.
+- **Arrow keys**: Up runs the way your character faces, Left and Right turn it. W, A and S
+  do not walk: they are the original's pet-switch, action and skill keys.
 - **Drag** with the right mouse button to turn the camera (not in the Third
   Person view, which stays behind you); the **mouse wheel** zooms.
 - Wedged in scenery? Type `/unstuck` to return to the zone's entry point.
@@ -27,9 +27,8 @@ chat.
 
 ## The keys
 
-The keys are the original game's own defaults (its key table, read from the
-client). Keys for things this client does not have yet (pets, the item mall)
-do nothing for now. A window to change the keys is not built yet.
+These are the original game's own keys. You can change most of them: Escape ->
+System -> **Option** -> **Key Map**.
 
 | Key | Does |
 |---|---|
@@ -45,6 +44,7 @@ do nothing for now. A window to change the keys is not built yet.
 | E | Party matching |
 | Y | Alchemy |
 | L | Academy |
+| F | Stall network |
 | H | Help (this window) |
 | Tab | Berserk, when the five orbs are full |
 | N | Sit down / stand up |
@@ -58,12 +58,18 @@ do nothing for now. A window to change the keys is not built yet.
 | Space + 1 ... 0 | Use quick slots 41 to 50: the Additional Quick Slot bar's ten |
 | Alt + 1 ... 0 | Use the extra bar's slots on its current page (this client's own; see **The extra quick slot bars**) |
 | F9 | Next camera view |
-| F10 | Hide or show the UI (the original's F10 is the item mall, which this client does not have) |
+| F10 | Item mall |
+| Shift + F10 | Hide or show the interface |
 | Print Screen | Save a screenshot: a `.jpg` in the `screenshots` folder beside the `logs` folder that `/log` opens (the chat line says the full path) |
 | Enter | Open the chat line |
 | Escape | Close the top window, or open the System menu (Option, Help, Restart, Exit) |
-| Ins, Home, Page Up, Del, End, Page Down, W | Pet commands: info, ride, dismiss, follow, attack, AI, switch. There are no pets yet, so these do nothing. |
-| Ctrl+1 / Ctrl+2 ... 8 | Select yourself / a party member. Not built yet: the target window shows monsters only. |
+| Ins | Your pet's window |
+| Home | Ride your mount, or get off |
+| Page Up | Put your pet away |
+| Del / End | Your pet follows you / attacks your target |
+| Page Down | Your attack pet fights on its own, or only when told |
+| W | Switch to your next pet or mount |
+| Ctrl+1 / Ctrl+2 ... 8 | Select yourself / a party member |
 
 An item's name shows while the mouse is on it, or while you hold **Z**; it is
 hidden otherwise, as in the original.
@@ -86,15 +92,6 @@ swinging at the weapon's own pace until it is dead, walking back in if the
 monster gets out of reach. Walking away stops the attack. A melee skill hands
 back to plain attacks when its animation ends; the staff, wand and harp bolts
 do not.
-
-**Balance note (server round 505).** A plain attack on a monster is now the
-weapon's own basic attack skill, as in the original, so most plain hits got
-stronger: a Chinese sword hits twice at 60% each (120% in all), bare hands hit
-for 150%, and a staff hits for 180% of its magic damage. A Chinese bow hits for
-84%, a little weaker than before. Mastery does not raise plain attacks yet. A
-monster's defence against a staff, wand or harp swing is the same single
-Defense value as against a sword. Duels have not changed yet: a plain hit on
-another player is still the old single physical blow.
 
 ## Skills and the hotbar
 
@@ -161,6 +158,14 @@ moving anything.
 - At the warehouse: click a bag item, then the warehouse, to store it; click a
   stored item, then your bag, to take it out.
 
+## Pets
+
+Call a pet or a mount with its scroll or summon item (right-click it in the bag). A
+**growth pet** fights beside you and needs its own food; a **pick-up pet** gathers what
+drops. The pet's window (Ins) shows its state, its bag and its settings. In the Action
+window (A), the **Charming action** makes your current pet do a trick (W switches between
+your pets).
+
 ## Chat and commands
 
 The chat line takes messages and slash commands. `/help` opens this help and
@@ -176,6 +181,21 @@ The first character of a line picks who hears it, as in the original game:
 | `@hello` | your guild |
 | `%hello` | your union |
 | `&hello` | your academy |
+
+The original's chat commands work as well:
+
+| You type | Does |
+|---|---|
+| `/party Name`, `/trade Name` | asks a player near you into your party, or to trade |
+| `/kick Name`, `/leave` | puts a member out of your party; leaves it |
+| `/friend Name`, `/join Name` | asks a player to be your friend, or to join your guild |
+| `/ban Name`, `/unban Name` | hides a player's chat, and shows it again |
+| `/mute Name`, `/unmute Name` | refuses a player's whispers, and takes them again |
+| `/stall` | opens your stall |
+| `/r` | answers the last whisper |
+| `/attack`, `/follow`, `/charm` | your pet attacks your target, follows you, does a trick |
+| `/offensive`, `/defensive` | your pet fights on its own, or only when told |
+| `/board`, `/dismount`, `/unsummon` | rides or leaves your mount; puts your pet away |
 
 What people near you say also stands over their heads for ten seconds.
 

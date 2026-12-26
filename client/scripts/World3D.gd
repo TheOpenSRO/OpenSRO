@@ -30532,6 +30532,49 @@ func _on_chat_update(u: ChatNet.Update) -> void:
 		_show_banner("gm_notice", u.message_text)
 	_tail_log("%s: %s" % [u.sender_name, u.message_text])
 
+## No player of that name in sight: the original says nothing, a line is OURS.
+func _not_near(who: String) -> void:
+	_log_system("%s is not near you." % who)
+
+## Round 1170: the original's chat commands (READ c:0x7adf70; Console.NAMED
+## and PLAIN have the words). A party can be asked by its leader or, where its
+## setting says so, by any member (c:0x7ae294..0x7ae2d5); only the leader puts
+## a member out (c:0x7ae306..0x7ae356).
+func _player_command(what: String, who: String) -> void:
+	var state := NetClient.party
+	match what:
+		"party", "trade":
+			var uid := _uid_of_player(who)
+			if uid == 0:
+				_not_near(who)
+			elif what == "trade":
+				exchange_request(uid)
+			elif _hud_panels != null and _hud_panels.party_pane != null:
+				_hud_panels.party_pane.invite(uid)
+		"kick":
+			var m := state.member_named(who) if state.in_party and state.is_leader() else null
+			if m != null:
+				_on_party_kick_requested(m.jid)
+		"leave":
+			if state.in_party:
+				_on_party_leave_requested()
+		"stall":
+			_run_action(ActionCommands.STALL)
+		"reply":
+			_key_whisper_reply()
+		"pet_charm":
+			_run_action(ActionCommands.CHARM)
+		_:
+			if _hud_cos == null or not _hud_cos.has_any():
+				return
+			var commands := {"pet_attack": HudCosCommand.CMD_ATTACK, "pet_follow": HudCosCommand.CMD_FOLLOW,
+				"pet_ride": HudCosCommand.CMD_RIDE, "pet_unsummon": HudCosCommand.CMD_UNSUMMON,
+				"pet_terminate": HudCosCommand.CMD_TERMINATE}
+			if commands.has(what):
+				_hud_cos.run_command(commands[what])
+			elif what == "pet_offensive" or what == "pet_defensive":
+				_hud_cos.set_ai(1 if what == "pet_offensive" else 0)
+
 ## The server's answer to a line this client sent (0xB025's fields): the
 ## player's own line, or the refusal. A global's answer refreshes the bag,
 ## whose stack of global chatting items shrank.
@@ -30888,7 +30931,10 @@ func _console_host() -> Dictionary:
 		"guild_ask": func(who: String) -> void:
 			var uid := _uid_of_player(who)
 			if uid != 0:
-				NetClient.guild_invite(uid),
+				NetClient.guild_invite(uid)
+			else:
+				_not_near(who),
+		"player_command": _player_command,
 		# Round 895: /mute /unmute (0x730D) and /ban /unban (the PC list).
 		"whisper_block": func(op: int, who: String) -> void: NetClient.whisper_block(op, who),
 		"chat_block": func(add: bool, who: String) -> void:
@@ -40157,6 +40203,8 @@ func _run_action(action_id: int) -> String:
 			"unsupported":
 				_log_system(String(plan["line"]))
 				what = "not available: " + String(plan["line"])
+			"pet_charm":
+				what = _pet_charm()
 			"fort_return":
 				what = _fortress_ui.return_home() if _fortress_ui != null else "no fortresses"
 			"free_pvp":
@@ -40653,9 +40701,31 @@ func _apply_other_walk_mode(character_id: int, walking: bool) -> void:
 	_sync_run_effect(character_id, bool(gait.get("moving", false)), walking)
 	print("WALK: player %d %s" % [character_id, "walks" if walking else "runs"])
 
+## Round 1170: the action window's charming action: the current pet does its
+## trick. Without one, or while it is at it, nothing (READ c:0x7946cf..).
+func _pet_charm() -> String:
+	var uid := _hud_cos.charm_uid() if _hud_cos != null else 0
+	if uid == 0:
+		return "no pet out"
+	if Time.get_ticks_msec() < int(_charming.get(uid, 0)):
+		return "the pet is at it"
+	NetClient.send_cos_charm(uid)
+	return "asked pet %d for its trick" % uid
+
+## Pet uid -> when its trick ends (ms).
+var _charming := {}
+
 ## An emote someone played (0x3091, FUN_008a7950 READ): their body plays
 ## action type 0x32 + the byte (ANI_EMOTION01..) once, from its own .bsr.
 func _on_emote_received(object_id: int, emote: int) -> void:
+	if _cos_bodies.has(object_id):
+		var rec: CosSpawnNet.Record = _cos_recs.get(object_id)
+		var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
+		var action := ActionCommands.pet_emote_animation(emote, row.type4 if row != null else 0)
+		var secs := _cos_play(object_id, action) if action != 0 else 0.0
+		_charming[object_id] = Time.get_ticks_msec() + int(secs * 1000.0)
+		print("EMOTE: pet %d plays action type %d (%.2f s)" % [object_id, action, secs])
+		return
 	_sync_own_id()
 	var own := _own_id()
 	var action_type := ActionCommands.emote_animation(emote)
@@ -45787,6 +45857,7 @@ func _cos_free_body(uid: int, fade: bool = false) -> void:
 		body.queue_free()
 
 func _on_cos_despawned(uid: int) -> void:
+	_charming.erase(uid)
 	_cos_waiting.erase(uid)
 	_cos_summon_pending.erase(uid)
 	if _selected_cos == uid:

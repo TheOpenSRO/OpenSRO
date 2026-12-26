@@ -81,12 +81,11 @@ const PANELS := {ALCHEMY: "alchemy", AUTO_POTION: "autopotion", ACADEMY: "academ
 ## The system line for an action OpenSRO has no system for (OURS).
 const UNSUPPORTED := {
 	AUTO_RUN: "Auto Run does nothing in the original client either.",
-	CHARM: "Pets are not available yet on this server.",
 }
 
 ## What OpenSRO does for an action id: {"kind": ..., ...}.
 ##   sit, walk_run, auto_attack, auto_select, exchange, party, auto_get, trace,
-##   free_pvp, helper
+##   free_pvp, helper, pet_charm (the current pet's trick, round 1170)
 ##   panel     {"panel": HudPanels id}
 ##   macro     (the Macro window, round 922)
 ##   emote     {"emote": the 0x3091 byte}
@@ -123,6 +122,8 @@ static func plan(id: int) -> Dictionary:
 			return {"kind": "trace"}
 		FORT_RETURN:
 			return {"kind": "fort_return"}
+		CHARM:
+			return {"kind": "pet_charm"}
 		FREE_PVP:
 			# Round 898: the Free PvP Status window opens or closes
 			# (GInterfaceSend c:0x9d7100; docs/protocol/pvp.md 1.1).
@@ -135,6 +136,13 @@ static func plan(id: int) -> Dictionary:
 ## running, 3 (run) while walking.
 static func walk_run_request(running: bool) -> int:
 	return MOTION_WALK if running else MOTION_RUN
+
+## The action type a 0x3091 about a pet plays (READ, c:0x8a7950): byte 1 on a
+## growth or a pick-up pet (0x69a420: TypeID4 3 and 4) is state 0xd with 0, its
+## first emotion. Any other byte or COS is state 7, whose gestures no pet's
+## model has a clip for but the growth pets' (OPEN: nothing sends it); 0 here.
+static func pet_emote_animation(emote: int, type_id4: int) -> int:
+	return EMOTE_ANIMATION_BASE if emote == 1 and (type_id4 == 3 or type_id4 == 4) else 0
 
 ## The body action type an emote byte plays (READ, 0xa59bc0: 0x32 + byte).
 static func emote_animation(emote: int) -> int:

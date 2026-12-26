@@ -2182,6 +2182,9 @@ func send_cos_pick(uid: int, item: int) -> void:
 func send_cos_follow(uid: int) -> void:
 	_send(CosNet.OP_COMMAND, CosNet.encode_command_follow(uid))
 
+func send_cos_charm(uid: int) -> void:
+	_send(CosNet.OP_COMMAND, CosNet.encode_command_charm(uid))
+
 func send_cos_ride(mount: bool, uid: int) -> void:
 	_send(CosNet.OP_RIDE, CosNet.encode_ride(mount, uid))
 

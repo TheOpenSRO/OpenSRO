@@ -7483,6 +7483,28 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1170 — the pet's trick, the chat's other commands, the help page
+
+- **The charming action** (action 5000, "Control created monster" in the action window; it only said that pets were
+  not available). READ:
+  - The client sends 0x70C5 {pet, 0x0b} for the current COS when it is a pet, not while it is at it
+    (c:0x7946cf..0x7947ce).
+  - The server's brain takes it as event 0x1d (s:0x4d2200 case 0xb); every state but a fight answers with the emote
+    message 0x3091 {pet, 1} to all around (s:0x5596a0).
+  - The client plays the first emotion (action type 0x32) of a growth or a pick-up pet (c:0x8a7950, c:0x69a420).
+    MEASURED: every pet's model has that clip.
+- **The chat's other commands** (c:0x7adf70): `/party` and `/trade` with the name of a player in sight, `/kick`,
+  `/leave`, `/stall`, `/r`, and for the pet `/attack`, `/follow`, `/charm`, `/board`, `/dismount`, `/unsummon`,
+  `/vanish`, `/offensive`, `/defensive`. The original's long words (`/InviteToParty`, `/BanishFromParty`,
+  `/LeaveTheParty`, `/Exchange`, `/Reply`) and the client's own language's work too.
+  - OURS: `/kick` and `/leave` as short words, upper and lower case alike, a line when the player is not in sight.
+  - OPEN: `/Return`, `/Reverse Return` and `/Resurrection` use a premium service's own list (c:0x7fda90), which is
+    not built.
+- **The help page** said that pets, the item mall, a window for the keys, party selection and walking with the arrow
+  keys did not exist. It has the keys as they are, a part about pets and the chat commands.
+- An idle monster has no gestures in the original either: IDLE's timeout goes to IDLE or WANDER (s:0x559cf0), and
+  nothing found puts one into EMOTION (7).
+
 ## Round 1169 — what people say, over their heads
 
 - **Speech** (`world/speech_line.gd`; closes the chat's "speech balloons" OPEN). READ:

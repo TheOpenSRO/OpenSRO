@@ -755,6 +755,19 @@ func run_command(cmd: int) -> void:
 			command.emit(uid, cmd)
 			setting_requested.emit(uid, CosNet.SETTING_AI, next)
 
+## The current growth pet told to fight on its own or not (READ c:0x7aeed3 /
+## c:0x7aef10: the chat's /offensive and /defensive, command 6 with a value).
+func set_ai(value: int) -> void:
+	var e: Entry = _entries.get(_current)
+	if e != null and e.kind == 3 and e.data.pet_option != value and not _dead:
+		run_command(HudCosCommand.CMD_AI)
+
+## The pet the action window's charming action goes to (READ c:0x7946db..
+## 0x794717): the current COS when it is a pet (client kind 2 or 3), else 0.
+func charm_uid() -> int:
+	var e: Entry = _entries.get(_current)
+	return _current if e != null and (e.kind == 2 or e.kind == 3) else 0
+
 ## Round 841: the store opened under the specialty lock (0xB046 {1, 0xc}:
 ## the specialty traders' stores and NPC_TD_THIEF_BUY). READ c:0x79dbd0 ->
 ## 0x811130(1) then 0x811310(0, 0xff) (docs/protocol/window_companions.md):

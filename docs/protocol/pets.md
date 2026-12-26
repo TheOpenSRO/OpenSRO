@@ -393,7 +393,7 @@ byte; a rider's walk/run are its COS's.
 | 0x30C9 | u32 uid, u8 type: 1 removed; 2 u8 size, u8 n, items; 3 i64 delta, u32 source; 4 u16 HGP; 5 string name; 7 u32 new ref |
 | 0x30CA | u32 uid, u8 mask, [1: u8 owner job], [2: u8 owner PvP] |
 | 0x3040 | u8 slot + 13, u8 mask, ...; 0x40 u8 the item's COS state (1 none, 2 out, 3 in the item, 4 dead / expired), 0x80 u32 rent seconds |
-| 0x70C5 / 0xB0C5 | u32 uid, u8 command: 1 the 0x7021 body (a rider's move), 2 u32 target, 8 u32 ground item, 9 follow. 0xB0C5 {u8 result, u8 command, [2: u16 code], u32 uid, [8: u32 item]} |
+| 0x70C5 / 0xB0C5 | u32 uid, u8 command: 1 the 0x7021 body (a rider's move), 2 u32 target, 8 u32 ground item, 9 follow, 0x0b the charming action (answered with 0x3091 {pet, 1}, round 1170). 0xB0C5 {u8 result, u8 command, [2: u16 code], u32 uid, [8: u32 item]} |
 | 0x70CB / 0xB0CB | {u8 1 mount / 0 dismount, u32 uid}; success broadcast {1, u32 rider, u8 flag, u32 COS}, refusal {2, u16} |
 | 0x70C6 / 0xB0C6 | u32 uid: a ride or transport deleted; {1} |
 | 0x7116 / 0xB116 | u32 uid: a pet put away; no reply on success |

@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.841**, updated 2026-12-26.
+Client **v0.1.842**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -235,7 +235,7 @@ Find a party, start a guild or train apprentices.
 |---|---|---|
 | Chat channels | ✅ Supported | All, whisper, party, guild, union, academy and global chat |
 | GM notices | ✅ Supported | Notice banners from GMs |
-| Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. A click on a line or in the whisper list starts a whisper. The command list fills in chat commands. |
+| Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. A click on a line or in the whisper list starts a whisper. The command list fills in chat commands; party, trade, stall and pet commands can be typed. |
 | Speech over heads | ✅ Supported | What players, GMs and quest monsters say stands over their heads for ten seconds. |
 | System message filter | ✅ Supported | Choose which kinds of system message are shown. |
 | Party | ✅ Supported | Invite or remove members. Your party survives a disconnect. |
@@ -282,7 +282,7 @@ Travel faster and bring a companion to fight or collect loot.
 | Ability (pickup) pets | ✅ Supported | Choose which drops your pet collects, even in dungeons. |
 | Growth and fellow pets | ✅ Supported | Name, feed and level up a companion that fights beside you. |
 | Horses and rides | ✅ Supported | Ride horses, tigers, beetles, ostriches and other mounts. |
-| Pet controls | ✅ Supported | Give commands, manage inventory, feed or revive pets. Dismissed pets fade away. |
+| Pet controls | ✅ Supported | Give commands by button, key or chat, manage inventory, feed or revive pets. The charming action makes a pet do a trick. Dismissed pets fade away. |
 | Trade transports | ✅ Supported | Haul one stack of goods. Transports can get stuck and drop their cargo if they die or you dismiss them. |
 
 ## Events / special

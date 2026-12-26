@@ -32,12 +32,12 @@ func _initialize() -> void:
 
 func _test_plan() -> void:
 	for pair in [[1000, "sit"], [1001, "walk_run"], [1002, "auto_attack"], [1005, "auto_select"],
-			[1006, "exchange"], [1007, "party"], [1008, "auto_get"], [1003, "trace"], [1009, "stall"], [1015, "fort_return"]]:
+			[1006, "exchange"], [1007, "party"], [1008, "auto_get"], [1003, "trace"], [1009, "stall"], [1015, "fort_return"], [5000, "pet_charm"]]:
 		_check(String(ActionCommands.plan(pair[0])["kind"]) == pair[1], "action %d is %s" % pair)
 	for pair in [[1010, "alchemy"], [1012, "autopotion"], [1014, "academy"], [1016, "partymatch"]]:
 		var p := ActionCommands.plan(pair[0])
 		_check(String(p["kind"]) == "panel" and String(p["panel"]) == pair[1], "action %d opens %s" % pair)
-	for id in [1004, 5000]:
+	for id in [1004]:
 		var p := ActionCommands.plan(id)
 		_check(String(p["kind"]) == "unsupported" and String(p.get("line", "")) != "",
 			"action %d says why it does nothing (OURS)" % id)
@@ -56,6 +56,12 @@ func _test_emotes() -> void:
 		_check(String(p["kind"]) == "emote" and int(p["emote"]) == int(want[id]), "emote %d sends 0x3091 [%02x]" % [id, want[id]])
 	_check(ActionCommands.emote_animation(0) == 50 and ActionCommands.emote_animation(6) == 56,
 		"an emote plays action type 0x32 + its byte (ANI_EMOTION01.., 0xa59bc0)")
+
+	# Round 1170: the emote message about a pet (c:0x8a7950).
+	_check(ActionCommands.pet_emote_animation(1, 3) == 50 and ActionCommands.pet_emote_animation(1, 4) == 50,
+		"a growth pet's and a pick-up pet's charming action is their first emotion")
+	_check(ActionCommands.pet_emote_animation(1, 1) == 0 and ActionCommands.pet_emote_animation(2, 3) == 0, "nothing for a horse or another byte")
+	_check(CosNet.encode_command_charm(7) == PackedByteArray([7, 0, 0, 0, 11]), "0x70C5 {pet, 0x0b} asks for it")
 
 func _test_walk_run() -> void:
 	_check(ActionCommands.walk_run_request(true) == 2 and ActionCommands.walk_run_request(false) == 3,

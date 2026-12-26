@@ -112,6 +112,12 @@ func member(jid: int) -> PartyNet.Member:
 func leader() -> PartyNet.Member:
 	return member(leader_jid)
 
+func member_named(who: String) -> PartyNet.Member:
+	for m in members:
+		if m.member_name == who:
+			return m
+	return null
+
 ## The member a window row's button acts on: list index row + 1
 ## (c:0x6d5a6b `add esi,1` -> 0x992380, then +0x3c the JID). That assumes the
 ## leader is member 0, which this list keeps.

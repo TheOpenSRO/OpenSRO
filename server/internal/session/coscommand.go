@@ -135,6 +135,16 @@ func handleCOSCommand(sess *gateway.Session, owner int64, e world.Entity, data [
 			// The state refused the pick (PICKITEM approaching): 0x189c.
 			return sess.Send(&proto.Packet{Opcode: cos.OpCOSCommandAck, Data: pickFail(o.uid, item, cosPickBusy)})
 		}
+	case cos.CommandCharm:
+		// The charming action (READ, s:0x4d2200 case 0xb -> the brain's event
+		// 0x1d -> state slot 27, s:0x5596a0): the emote message with byte 1
+		// about the COS. A state in a fight has its own slot 27.
+		cosWorld.mu.Lock()
+		able := !o.dead && o.target == 0
+		cosWorld.mu.Unlock()
+		if able {
+			sendAboutCOS(o, OpEmote, (&Emote{ObjectID: o.uid, Emote: 1}).Encode())
+		}
 	case cos.CommandFollow:
 		cosWorld.mu.Lock()
 		pending := o.pick
