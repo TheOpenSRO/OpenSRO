@@ -50,6 +50,7 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule, deps FortressDe
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	quick := time.NewTicker(fortressAuraEvery)
+	mapNews := &fortressMapNews{}
 	defer quick.Stop()
 	for {
 		select {
@@ -65,6 +66,7 @@ func RunFortressWars(ctx context.Context, times *siege.Schedule, deps FortressDe
 				f.clearGround(ctx, deps.Regen, time.Now())
 				f.keepGuards(ctx)
 				f.keepWar(ctx, time.Now())
+				f.tellMap(mapNews, time.Now())
 			}
 		}
 	}

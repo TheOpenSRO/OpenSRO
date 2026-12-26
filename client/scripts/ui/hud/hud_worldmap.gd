@@ -291,6 +291,23 @@ var _signs: Array = []
 var _sign_layer: Control
 ## The help over a fortress's sign: (map id) -> String.
 var fortress_tip := Callable()
+## Round 1161: the structures of a fortress's page (FortressMapIcons.rows_of).
+var fortress_rows := Callable()
+var _fortress_icons: FortressMapIcons
+
+func _show_fortress_icons() -> void:
+	if _fortress_icons == null:
+		_fortress_icons = FortressMapIcons.new()
+		_fortress_icons.builder = _builder
+		_fortress_icons.page = _fortress_page
+		_fortress_icons.rows_of = fortress_rows
+		_canvas.add_child(_fortress_icons)
+	_canvas.move_child(_fortress_icons, _sign_layer.get_index() + 1 if _sign_layer != null else -1)
+	_fortress_icons.refresh()
+
+func _fortress_page() -> WorldmapInfoReader.MapInfo:
+	return _current if _mode != MODE_DUNGEON and _current != null and _current.id >= FORT_FIRST and _current.id <= FORT_LAST else null
+
 ## What a fortress map's title ends with: (map id) -> String.
 var fortress_holder := Callable()
 var _signs_loaded := false
@@ -853,6 +870,7 @@ func _show_map(info: WorldmapInfoReader.MapInfo) -> void:
 	_refresh_world_button()
 	_set_visible(ID_FLOOR, false)
 	_refresh_quest_marks()
+	_show_fortress_icons()
 	_centre_on_player()
 	_refresh_tiles()
 	_place_marker()

@@ -2730,6 +2730,8 @@ func _try_initialize_pk2_ui() -> void:
 	_hud_worldmap = HudWorldmap.new(_ui_builder)
 	_hud_worldmap.name = "HudWorldmap"
 	_hud_worldmap.fortress_tip = _fortress_map_tip
+	_hud_worldmap.fortress_rows = func(link: int) -> Array:
+		return _fortress_ui.map_rows(link) if _fortress_ui != null else []
 	_hud_worldmap.guide_reader = func() -> Array:
 		return [_player_level, _hud_panels != null and _hud_panels.own_race_europe()]
 	_hud_worldmap.fortress_holder = func(link: int) -> String:

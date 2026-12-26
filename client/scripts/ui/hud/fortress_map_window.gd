@@ -168,13 +168,8 @@ func tip(id: int) -> String:
 			s = o
 	if s.is_empty():
 		return ""
-	var more: bool = not (s["next"] as Array).is_empty()
-	var out := PackedStringArray([s["title"] + ("" if more else text("UIIT_STT_FORT_BATTLEAIDE_UPGRADE_MAX", "(MAX)")), "",
-		"%s : %s" % [text("UIIT_MSG_GUILD_CONDITION", "Condition"), condition(s)],
-		"%s : %s" % [text("UIIT_STT_FORT_BATTLEAIDE_UPGRADE", "Upgrade"), ArenaNet.fill(text("UIIT_STT_RANK", "%d"), [s["level"]])],
-		"%s : %d/%d" % [text("PARAM_DUR", "Durability"), s["hp"], s["max_hp"]],
-		"%s : %d" % [text("UIIT_STT_FORT_BATTLEAIDE_DEFENSE", "Defense power"), s["defence"]]])
-	if not more:
+	var out := state_lines(s, text)
+	if (s["next"] as Array).is_empty():
 		return "\n".join(out)
 	out.append_array(["", text("PARAM_CONDITION_OF_NEXT_LEVEL", "Condition of the next level"),
 		"%s %d" % [text("PARAM_REQ_LV", "Required level"), int(s.get("next_level", 0))]])
@@ -186,14 +181,26 @@ func tip(id: int) -> String:
 		out.append(_wait_words(id))
 	return "\n".join(out)
 
-## The words for its condition, "" for a place with nothing on it.
+## The structure as it is: the part of the help the world map has too.
+static func state_lines(s: Dictionary, text_: Callable) -> PackedStringArray:
+	var top := "" if not (s["next"] as Array).is_empty() else String(text_.call("UIIT_STT_FORT_BATTLEAIDE_UPGRADE_MAX", "(MAX)"))
+	return PackedStringArray([s["title"] + top, "",
+		"%s : %s" % [text_.call("UIIT_MSG_GUILD_CONDITION", "Condition"), condition_of(s, text_)],
+		"%s : %s" % [text_.call("UIIT_STT_FORT_BATTLEAIDE_UPGRADE", "Upgrade"), ArenaNet.fill(text_.call("UIIT_STT_RANK", "%d"), [s["level"]])],
+		"%s : %d/%d" % [text_.call("PARAM_DUR", "Durability"), s["hp"], s["max_hp"]],
+		"%s : %d" % [text_.call("UIIT_STT_FORT_BATTLEAIDE_DEFENSE", "Defense power"), s["defence"]]])
+
 func condition(s: Dictionary) -> String:
+	return condition_of(s, text)
+
+## The words for its condition, "" for a place with nothing on it.
+static func condition_of(s: Dictionary, text_: Callable) -> String:
 	if s["hp"] >= 1 and s["hp"] == s["max_hp"]:
-		return text("UIIT_STT_FORT_BATTLEAIDE_STRUCTSTATUS_01", "Normal")
+		return text_.call("UIIT_STT_FORT_BATTLEAIDE_STRUCTSTATUS_01", "Normal")
 	if s["level"] == 0 or s["defence"] == 0:
 		return ""
-	return text("UIIT_STT_FORT_BATTLEAIDE_STRUCTSTATUS_03", "Destroyed") if s["hp"] < 1 \
-		else text("UIIT_STT_FORT_BATTLEAIDE_STRUCTSTATUS_02", "Repair required")
+	return text_.call("UIIT_STT_FORT_BATTLEAIDE_STRUCTSTATUS_03", "Destroyed") if s["hp"] < 1 \
+		else text_.call("UIIT_STT_FORT_BATTLEAIDE_STRUCTSTATUS_02", "Repair required")
 
 func shown(part_name: String) -> String:
 	var n := node(P + part_name)

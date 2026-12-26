@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.834 (2026-12-26)
+
+The Jupiter temple's supply soldier opens his shop
+
+- The supply soldier in the Jupiter temple's camp now sells potions, arrows and bolts for gold.
+- His shop needs a server on this version with its shop file installed.
+- The feature list was checked again. Instanced dungeons and their monsters, Alexandria, the Holy Water Temple and NPC conversations are now listed as supported.
+
 ## v0.1.833 (2026-12-26)
 
 Trade goods have their own calculator window, and Sell All asks first
@@ -194,13 +202,3 @@ Quest signs on the world map
 - You can put an item you are wearing on the quick slot bar; the slot works once the item is back in your bag. Thanks to Zeidev.
 - When a target is gone, or a skill is not ready or not known, the game says so in its own words.
 - Moving an item while your job suit is changing cancels the change, and the move is refused. Thanks to Zeidev.
-
-## v0.1.814 (2026-12-25)
-
-Santa So-Ok comes to town
-
-- At Christmas, Santa So-Ok dances in the towns in Event So-Ok's place. You can still sign up for Capture the Flag with her.
-- The Carnival Managers Jooa and Vivi stand in the towns in summer, and a family and a yutnori player come to Jangan for Lunar New Year.
-- These visitors come and go with the server's seasonal decorations.
-- Holding V now hides pets and mounts too, yours included. Only the mount you are riding stays.
-- Page numbers and their square brackets now line up in the stall network and the consignment window. Other small captions that sat a little low or off-centre are fixed too, such as the Auto Potion's number box and the mastery titles.

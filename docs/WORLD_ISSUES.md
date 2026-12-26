@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1161 — a fortress's structures on the world map
+
+- A fortress's page of the world map showed its NPCs and not its structures. It now has the heart, towers, gates,
+  camps and fences with their condition, and their help. docs/protocol/siege.md, "The fortress's page of the world
+  map". The server sends the list on arrival and every 30 seconds; before, only the combat assistant's window did.
+- The list gave a barricade nobody had built full health; it now has 0. A camp's row names its guild.
+- MEASURED in a real client on a private server, Jangan's fortress: as a stranger the pictures; as the holder also
+  the help of a destroyed gate, a tower, the damaged heart and an empty fence.
+- Deploy: no new flag or table. An older server sends no list, and the page then has its fences only.
+- [ ] **Not seen in a war:** a raised fence's changing colours, a structure flashing under attack, a camp's help.
+- [ ] **OPEN:** the "feature" line of the help (c:0x613bb0), and whether a picture covers an NPC's name there.
+
 ## Round 1160 — the Jupiter temple's supply shop
 
 - The supply soldier offered no store: the shop tables of the archive tested name his store and list nothing for
@@ -7655,8 +7667,7 @@ stays on the box for older revisions through `GODOT_BIN`).
   new login: the hotbar showed 18 minutes and the cast was refused; the name on Jangan's map.
 - Deploy: no new flag or table; client and server may be updated in either order.
 - [ ] **OPEN: a job suit's ten minutes** (c:0x87ce5b, kind 0x10): which moves arm it is not read.
-- [ ] **OPEN: the war map's building box** (c:0x613260's second half: rank, upgrade, durability,
-  what the next level needs) is not drawn.
+- [x] The war map's building box (c:0x613260's second half): round 1161.
 - [ ] **OPEN:** whether 0x3077 is sent with nothing running; here it is not.
 
 ## Round 1149 — the devil's spirit's skills in the inventory

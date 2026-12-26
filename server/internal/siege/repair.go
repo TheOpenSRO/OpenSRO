@@ -174,19 +174,24 @@ type StructRow struct {
 	Object uint32 // its RefObjID
 	HP     int
 	State  uint16
+	Guild  string // whose camp it is
 }
 
 // EncodeStructs is OpInfo's list of a fortress's structures (READ c:0x895bb0):
 // {u32 fortress, u8 count, count x {u32 structure, u32 object, u32 health, u16
-// state, u8 named}}. A named one, a guild's camp, has its name behind it; none
-// can be built yet.
+// state, u8 named}}. A named one, a guild's camp, has its name behind it.
 func EncodeStructs(fortress int64, rows []StructRow) []byte {
 	b := append(appendID([]byte{InfoStructs}, fortress), byte(len(rows)))
 	for _, r := range rows {
 		b = binary.LittleEndian.AppendUint32(b, uint32(r.ID))
 		b = binary.LittleEndian.AppendUint32(b, r.Object)
 		b = binary.LittleEndian.AppendUint32(b, uint32(r.HP))
-		b = append(binary.LittleEndian.AppendUint16(b, r.State), 0)
+		b = binary.LittleEndian.AppendUint16(b, r.State)
+		if r.Guild == "" {
+			b = append(b, 0)
+		} else {
+			b = appendString(append(b, 1), r.Guild)
+		}
 	}
 	return b
 }

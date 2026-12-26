@@ -755,6 +755,13 @@ func _fortress_rows(file: String, col: int, id: int, service: String = "1") -> A
 
 ## A structure's id (its event zone's) -> where it stands, in the world map's
 ## units.
+## Event zone id -> [its kind, its world's code] of the same places.
+var _siege_zones := {}
+
+func siege_zones() -> Dictionary:
+	siege_places()
+	return _siege_zones
+
 func siege_places() -> Dictionary:
 	if not _siege_places.is_empty():
 		return _siege_places
@@ -763,6 +770,8 @@ func siege_places() -> Dictionary:
 		var cols := line.split("\t")
 		if cols.size() > 2 and cols[0].strip_edges() == "1" and cols[2].begins_with("STRUCTURE_POS_"):
 			ids[cols[2]] = int(cols[1])
+			if cols.size() > 10:
+				_siege_zones[int(cols[1])] = [cols[3], cols[10]]
 	var data: Pk2Reader = w._open_pk2_if_set()
 	var e := ObjectLoader.find_file(data, "navmesh\\objectstring.ifo") if data != null else null
 	if e == null:

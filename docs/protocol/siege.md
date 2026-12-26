@@ -694,8 +694,11 @@ Command 0x18 {u32 fortress}: `0xb05e` {0x18, 1, u32 fortress, u8 count, count x 
 structure, u32 time to its next upgrade}} (READ `s:0x634850`; OURS: seconds).
 
 The aide's map (READ `c:0x895bb0`): `0x385f` {0x0f, u32 fortress, u8 count, count x
-{u32 structure, u32 object, u32 health, u16 state, u8 named, the name when 1}}. OURS:
-it is sent with the answer to 0x18, and to whoever repaired or upgraded. The client
+{u32 structure, u32 object, u32 health, u16 state, u8 named, the name when 1}}. The
+name is the guild a camp belongs to. It is sent to each player who comes on the
+fortress's ground (READ `s:0x6019a0`) and every 30 seconds to all there (READ
+`s:0x600f60`). OURS: also with the answer to 0x18, and to whoever repaired or
+upgraded. A place with nothing on it has health 0. The client
 has the rest from its own files: the icon (`_r` damaged, `_d` destroyed), the prices,
 the next objects, and the place, the event zone's point on the fortress's map. An
 empty defensive position is built on with command 0x0b, class 0 (READ `c:0x75c3b0`).
@@ -703,6 +706,22 @@ empty defensive position is built on with command 0x0b, class 0 (READ `c:0x75c3b
 A war's damage stays until it is repaired. OURS: a fortress nobody owns is whole
 again after each war. OPEN: when the
 original's upgrade time starts again after a lost war (OURS: not).
+
+## The fortress's page of the world map (round 1161)
+
+- The world map's pages 1001 to 2000 show the structures (READ `c:0x6205b0`): each in
+  its object's picture, 24 by 24, `_r` when damaged and `_d` when destroyed, looked at
+  again every half second (READ `c:0x624a50`). INFERRED: the picture's middle is on
+  the structure's place.
+- Each BARRICADE zone has a fence. The holder's guild and union see a fence that stands
+  in two changing colours; everybody else sees them all alike (READ `c:0x6205b0`).
+- A structure that has lost health since the last list changes between its two damaged
+  pictures (READ `c:0x897657`, `c:0x619277`).
+- The help (READ `c:0x613260`): the holder's side reads condition, level, health and
+  defence, but a camp's name only. Everybody else reads the name only, and of their
+  own guild's camp its guild, defence and health.
+- OPEN: a structure can have a "feature" line (`c:0x613bb0`). Where its text comes from
+  is not read; the event zones of the archive tested name none.
 
 ## The blacksmith and the trainer (round 1063)
 

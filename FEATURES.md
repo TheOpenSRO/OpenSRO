@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.834**, updated 2026-12-26.
+Client **v0.1.835**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -289,7 +289,7 @@ Join team battles, fight for a fortress or explore a dungeon with friends.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Fortress war | 🟡 Partial | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. |
+| Fortress war | 🟡 Partial | Fight daily for your guild. Break through the gates and destroy the fortress heart to take control. The world map shows how the gates and towers are holding. |
 | Capture the flag | ✅ Supported | From level 20, sign up with So-Ok at 08:00, 20:00 or 22:00 server time. Win the key and bring the flag home. |
 | Battle arena | ✅ Supported | From level 20, see the Arena Manager to fight for points or flags. Trade your Arena Coins in Hotan. |
 | Jupiter temple | 🟡 Partial | At level 110, enter each wing up to three times a day without a job suit. The camp has a supply shop. A full run by a party still needs testing. |
