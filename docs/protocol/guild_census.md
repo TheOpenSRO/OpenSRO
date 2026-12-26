@@ -197,7 +197,7 @@ The member's siege role (the block's u8, 0x38F5 type 6 mask 0x40, the name mode 
 and shown. Also out of scope:
 - button 41 / CIFGuildPositionGrant / 0x70FF;
 - 0x3103;
-- the soldier abilities 0x7259 and the mercenaries 0x725A;
+- the soldier abilities 0x7259 and the mercenaries 0x725A: their scrolls cannot be had (pets.md);
 - the hand-over's siege-period refusal 0x4c5d and FORT_POSITION_GRANT_FAIL_07.
 
 There is no fortress tab in the guild window: its three tabs are info, relations and war.

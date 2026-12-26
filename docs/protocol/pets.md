@@ -347,7 +347,7 @@ class for all, vtable `0xde211c`):
 | 2 | CGObjCOS_Cart (IsCart, slot 12) | 1 | transport `COS_T_*` | 3/3/3/2 scroll, consumed |
 | 3 | CGObjCOS_GoldPet | 3 | growth pet; **every fellow pet** (`COS_P_FELLOW_*`, `COS_P_CELES_FELLOW_*`: TypeID4 3, MEASURED) | 3/2/1/1, kept |
 | 4 | CGObjCOS_SilkPet | 2 | ability ("silk") pet: the pickup pet | 3/2/1/2, kept |
-| 5 | CGObjCOS_Mercenary | 4 | guild soldier | not built |
+| 5 | CGObjCOS_Mercenary | 4 | guild soldier | not built: no shop, quest or drop table gives its scroll (3/3/12/1, MEASURED), so nobody can call one |
 
 The item mall's own names: `SN_TAB_PET_GROWTH` "Growth Pet", `SN_TAB_PET_SILK` "Ability Pet",
 `SN_TAB_PET_FELOW` "Fellow Pet", `SN_TAB_VEHICLE` "Vehicle", `SN_TAB_CART` "Trans" (MEASURED,
