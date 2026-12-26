@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.827 (2026-12-26)
+
+The Job Temple's rooms are won by reputation
+
+- The rooms of Anubis, Isis and Haroeris now open to the side whose temple quests earned more points: merchants and hunters, or thieves. On a tie Anubis and Isis open to both, and Haroeris stays shut. The server and its quest files must be updated for this.
+- A new window shows both sides' points and the next opening. Open it from the icon in the temple, or at your job's associate in Alexandria while wearing your job suit. The server must be updated for this.
+- Clicking players and NPCs is more exact: the whole body counts, up to the head, and the empty space beside it no longer does. A click just next to a target still finds it.
+- An item in a shop's buy-back row shows its plus and options again.
+
 ## v0.1.826 (2026-12-26)
 
 Answering an invitation can no longer accept a different one
@@ -204,9 +213,3 @@ Rain that keeps up with you, and snow all through Christmas
 - Skills that share a cooldown now show the longest time left in their group.
 - An attack pet no longer runs off after you change zones.
 - The Christmas snow and the attack pet fix need the server update too.
-
-## v0.1.807 (2026-12-24)
-
-Pets fade away when dismissed
-
-- Pickup, growth and fellow pets, mounts and trade transports now fade away over 1.5 seconds when dismissed. You and nearby players see the fade.
