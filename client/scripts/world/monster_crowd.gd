@@ -43,6 +43,12 @@ class TickGate:
 		_pending = 0.0
 		return total
 
+	## The clip clock at this physics step, including the steps this rendered
+	## frame has held for its next clip tick (round 664's L1): a one-shot
+	## started in one of them must start from here, not from the last tick.
+	func now(base: float) -> float:
+		return base + _pending
+
 ## **Sounds only where they can be heard.** A body's clip sounds are advanced
 ## only while it is within SoundTable.CULL_DISTANCE of the listener: READ,
 ## the core plays no positioned sound more than 600 units from the listener
