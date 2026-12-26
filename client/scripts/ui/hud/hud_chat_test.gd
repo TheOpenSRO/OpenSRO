@@ -294,7 +294,19 @@ func _window_checks(chat_script: Script) -> void:
 	# The sender's echo and a refusal (0xB025).
 	var req: Dictionary = chat.call("request_for", "#on my way")
 	_check(req.get("type") == 4 and req.get("message") == "on my way", "request_for gives the party request")
+	var aloud := []
+	chat.connect("own_line", func(type: int, message: String) -> void: aloud.append([type, message]))
 	chat.call("on_result", true, 4, int(req.get("index", 0)), 0, "")
+	chat.set("spoken_name", func() -> String: return "*Nightcap")
+	req = chat.call("request_for", "#in a suit")
+	chat.call("on_result", true, 4, int(req.get("index", 0)), 0, "")
+	_check(texts.call(1).back() == "*Nightcap(Party):in a suit", "in a job suit the own line shows the alias (round 1169)")
+	chat.set("spoken_name", Callable())
+	aloud.pop_back()
+	req = chat.call("request_for", "#on my way")
+	chat.call("on_result", true, 4, int(req.get("index", 0)), 0, "")
+	aloud.pop_back()
+	_check(aloud.size() == 1 and int(aloud[0][0]) == 4 and String(aloud[0][1]) != "", "an accepted line of one's own is told on (round 1169)")
 	_check(texts.call(1).back() == "Aria(Party):on my way", "an OK answer shows the player's own party line (got %s)" % [texts.call(1).back()])
 	# Round 865 stage 3: the server's copy of the sender's own party or
 	# academy line is dropped (c:0x877810 cases 4 and 0x10); others are not.

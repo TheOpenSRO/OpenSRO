@@ -293,6 +293,17 @@ func sendChatUpdate(sess *gateway.Session, u *ChatUpdate) error {
 	return sess.Send(&proto.Packet{Opcode: OpChatUpdate, Data: u.Encode()})
 }
 
+// spokenName is the name an ordinary line goes out under. The original's line
+// carries the speaker's id and the client writes the name its body has there,
+// with "*" before it when the body wears a job suit (READ, c:0x877810 case 1,
+// 0xd92240): the job alias, never the character's own name.
+func spokenName(ctx context.Context, e world.Entity) string {
+	if !inJobMode(ctx, e.CharacterID) {
+		return e.Name
+	}
+	return "*" + displayName(ctx, e)
+}
+
 func handleChatSend(ctx context.Context, sess *gateway.Session, p *proto.Packet, d ChatDeps) error {
 	req, err := DecodeChatSendRequest(p.Data)
 	if err != nil {
@@ -333,6 +344,7 @@ func handleChatSend(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 				line.Type = ChatAll
 			}
 		}
+		line.Sender = spokenName(ctx, sender)
 		// The audience is the sender's zone bucket (OURS: retail's range for
 		// ordinary chat was not read).
 		for _, e := range d.Hub.EntitiesInZone(sender.Zone) {

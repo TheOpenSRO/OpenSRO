@@ -202,8 +202,12 @@ The whisper list (`GDR_WHISPERLIST`, its button's `0x7a99d0`) is built since rou
 
 The chat-mode button and its viewer (IDs 41/42) are built too (`ui/hud/chat_command_list.gd`).
 
-**Not built (OPEN):** speech balloons
-(`0x9c77c0` for types 1, 3, 6, 0xd). The system message window (interface child 0x44, `0x7781b0`)
+Lines of types 1, 3, 6 and 0xd also stand over the speaker's head for 10 s (`0x9c77c0`,
+`world/speech_line.gd`, round 1169). In a job suit the name of an ordinary line is "*" and the
+alias (`0x877810`, `0x877340`): our `0x3026` carries a name where the original's has an id, so the
+server writes it (`spokenName`, `session/chat.go`).
+
+The system message window (interface child 0x44, `0x7781b0`)
 is built since round 639 (docs/protocol/system_message.md): the chat's refusals go there, the
 group refusals with type 4 (`0x7ad866`) and the server's with type 0 (`0x877798`), and OpenSRO's
 system lines with them; the All list no longer gets them.

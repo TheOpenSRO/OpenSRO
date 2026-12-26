@@ -3025,8 +3025,7 @@ refusals, the global chatting item's "Chat to all" window, the GM notice's line 
 - **Built in the review follow-up**: the size modes and button, bottom-stacked lines, grey idle
   tabs, the hover bar, the client-side group refusals, first-row-wins for the text table.
 - **Not built**: the whisper list pop-up (`GDR_WHISPERLIST`, 0x7acfd0), the chat-mode button and
-  viewer (IDs 41/42), the hide button, the "*" name prefix (0x877810/0x877340, the sender's vslot
-  0xac state not identified), speech balloons over heads (0x9c77c0), the flood block
+  viewer (IDs 41/42), the hide button, the flood block
   (0x7a9bb0), the global window's text filter (0x8c4020). The system message window is built
   (round 639; its own list is below).
 - **Open questions**: whether the client strips CSV quote marks from a text row (24 first rows on

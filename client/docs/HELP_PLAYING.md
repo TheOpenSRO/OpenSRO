@@ -174,8 +174,10 @@ The first character of a line picks who hears it, as in the original game:
 | `$Name hello` | a whisper to Name (`/w Name hello` works too); **R** fills in `$<last whisperer> ` |
 | `#hello` | your party |
 | `@hello` | your guild |
-| `%hello` | your union (unions do not exist yet, so this is refused) |
-| `&hello` | your academy (academies do not exist yet, so this is refused) |
+| `%hello` | your union |
+| `&hello` | your academy |
+
+What people near you say also stands over their heads for ten seconds.
 
 The tabs across the top of the chat window -- All, #Party, @Guild, %Union and
 &Academy -- filter what you see: All shows everything, a group's tab shows

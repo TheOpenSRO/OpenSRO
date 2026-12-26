@@ -73,6 +73,9 @@ const BOX_META := &"plate_box"
 ## title's width and gap (World3D._layout_job_decor), whose own box touches
 ## the name's in the original (2 px apart, 1 px each).
 const BOX_LEFT_META := &"plate_box_left"
+## A plate of several rows (SpeechLine.lay): its widest row, the number of
+## rows and a row's height, in the label's font pixels.
+const BOX_ROWS_META := &"plate_box_rows"
 
 ## The box behind `label`, in its font pixels (which FontOversampling may
 ## have multiplied): `position` the box's centre against the label's origin
@@ -83,6 +86,8 @@ const BOX_LEFT_META := &"plate_box_left"
 static func box_rect(label: Label3D) -> Rect2:
 	var font: Font = label.font if label.font != null else ThemeDB.fallback_font
 	var fk := FontOversampling.factor() if label.has_meta(FontOversampling.META) else 1.0
+	if label.has_meta(BOX_ROWS_META):
+		return _rows_rect(label, font, fk, label.get_meta(BOX_ROWS_META))
 	var ext := float(label.get_meta(BOX_LEFT_META, 0.0))
 	var text_w := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
 	var baseline := label.offset.y + (font.get_descent(label.font_size) - font.get_ascent(label.font_size)) * 0.5
@@ -90,6 +95,16 @@ static func box_rect(label: Label3D) -> Rect2:
 	var h := roundf(BOX_HEIGHT_PX * fk)
 	var top := baseline + cell_ascent(font, label.font_size) + BOX_OVER_CELL_PX * fk
 	return Rect2(Vector2(label.offset.x - ext * 0.5, top - h * 0.5), Vector2(maxf(w, 1.0), h))
+
+## One box behind all of a plate's rows, whose left edges are at the label's
+## offset (c:0x8b48b0: the item's whole width and height).
+static func _rows_rect(label: Label3D, font: Font, fk: float, r: Vector3) -> Rect2:
+	var over := r.z * (r.y - 1.0)
+	var baseline := label.offset.y + (over + font.get_descent(label.font_size) - font.get_ascent(label.font_size)) * 0.5
+	var w := ceilf(r.x + 2.0 * BOX_PAD_PX * fk)
+	var h := roundf(BOX_HEIGHT_PX * fk + over)
+	var top := baseline + cell_ascent(font, label.font_size) + BOX_OVER_CELL_PX * fk
+	return Rect2(Vector2(label.offset.x + r.x * 0.5, top - h * 0.5), Vector2(maxf(w, 1.0), h))
 
 ## The glyph cell's height over the baseline for `font` at an em of `size`
 ## px: GDI's tmAscent, which the original's cell is (FUN_00baa110 asks

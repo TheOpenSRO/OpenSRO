@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.838 (2026-12-26)
+
+Your quests on the screen
+
+- Tick a quest in the quest window (Q) and its objectives stay on the screen while you play. Up to three quests fit, and the small button beside a name folds it away.
+- Click a column in Party Matching or Guardian Matching to sort the list. Click again to turn the order around.
+- Point at a party in Party Matching to see how it shares experience and items.
+
 ## v0.1.837 (2026-12-26)
 
 More keys to bind in the Options window
@@ -192,12 +200,3 @@ Weapons hidden in a devil's spirit
 - Other players' weapons and shields are hidden while they stand or move in a devil's spirit, as yours are. Before, a player who came into view in the spirit could still hold a weapon.
 - The server needs no update for this.
 - Thanks to Zeidev.
-
-## v0.1.818 (2026-12-25)
-
-Devil's spirit attacks swing your weapon
-
-- Attacks in a devil's spirit swing the weapon you hold, a bow included, not a bare fist.
-- The arrow keys cancel your attack at most once every 2 seconds, as in the original. Before, every quick press sent a cancel.
-- The server needs no update for these.
-- Thanks to Zeidev for both.

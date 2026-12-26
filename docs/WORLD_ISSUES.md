@@ -7483,6 +7483,28 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1169 — what people say, over their heads
+
+- **Speech** (`world/speech_line.gd`; closes the chat's "speech balloons" OPEN). READ:
+  - Ordinary lines, a GM's, a global and an NPC's or monster's words also stand over the speaker's head
+    (c:0x8770c9..0x8771a6 -> 0x9c77c0): the message alone, in the line's colour, for 10 s. A new line replaces the
+    old one. Nothing over a player with a stall open.
+  - The text is drawn in the item a stall's title uses: at most 200 px wide (c:0x9d2ddc), broken at the letter
+    that would pass it (c:0x8b3910), 14 px a row, the rows' left edges in line, one box behind all of them
+    (c:0x8b48b0). It stands half its height and 10 px over the name's point, 20 px more for the guild line's place.
+  - It shows with the names switched off too, within the names' 300 units.
+- **The stall's title** breaks past 200 px as well, and the 20 px count only with guild names shown (c:0x9df0a8).
+- **The state bars over heads** (Game options, off by default) are drawn after the text and from its point
+  (c:0x9d0e06): they stand over what is said and over a stall's title, no longer through it. A player without a
+  guild has them at the same height as one with a guild.
+- **A name given away.** The server sent a suited player's ordinary lines under the character's own name. The
+  original's line carries an id and the client writes the body's name, "*" and the job alias (c:0x877810 case 1);
+  the player's own ordinary and party lines read the same (c:0x877340). The server now sends that name.
+- OURS: our 0x3026 has no id. A player is found by the name, a monster is the nearest one of the speaker's code.
+- OPEN: who else calls 0x9c77c0 (c:0x51ad82, a text with its own colour from the stream).
+- Checked with three real clients: short and long lines on their own and on others' screens, gone after 10 s, and
+  the bars over them. A suited player and an NPC's words are covered by tests only.
+
 ## Round 1168 — the chat's silent buttons and the system messages' filter
 
 - **The filter board** (GDR_SYETEM_MESSAGE_OPTBOARD, `ifchatoptionboard.txt`; closes round 639's OPEN). READ:

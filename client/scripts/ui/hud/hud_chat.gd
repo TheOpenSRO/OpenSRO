@@ -59,6 +59,8 @@ const UiLayoutParser = preload("res://scripts/ui/ui_layout_parser.gd")
 ## a command (it starts with "/") or a chat line; World3D turns a chat line
 ## into its request through request_for.
 signal message_submitted(text: String)
+## The server took a line of the player's own (round 1169: it is said aloud).
+signal own_line(type: int, message: String)
 ## Round 844: the own guild's name for a union line's prefix (UnionWorld sets it).
 var union_guild: Callable
 ## The selected tab changed (0..4).
@@ -279,6 +281,9 @@ var _font_size := 12
 
 ## The player's own name, for the lines a sent message echoes.
 var own_name := ""
+## () -> the name the player's own ordinary and party lines are shown under:
+## "*" and the job alias in a suit (READ, c:0x877340). Not set, own_name.
+var spoken_name := Callable()
 ## Where 0x7781b0's lines go: called with (type, text) -- World3D hands it
 ## the system message window's add (round 639). Unset, they go to the All
 ## list.
@@ -588,7 +593,7 @@ func _on_line_pressed(text: String) -> void:
 	var who := speaker_of(text, _text)
 	if who == "":
 		return
-	if who == own_name:
+	if who == own_name or (spoken_name.is_valid() and who == String(spoken_name.call())):
 		focus_input()
 	else:
 		open_with("$%s " % who)
@@ -1215,7 +1220,11 @@ func on_result(ok: bool, type: int, index: int, code: int, target: String) -> vo
 		if t == TYPE_WHISPER:
 			add_chat(t, String(sent["target"]), String(sent["message"]), true)
 		else:
-			add_chat(t, own_name, String(sent["message"]), true)
+			var under := own_name
+			if t in [TYPE_ALL, TYPE_ALL_GM, TYPE_PARTY] and spoken_name.is_valid():
+				under = String(spoken_name.call())
+			add_chat(t, under, String(sent["message"]), true)
+		own_line.emit(t, String(sent["message"]))
 		return
 	var line := refusal_text(code, target if target != "" else String(sent.get("target", "")))
 	if line != "":

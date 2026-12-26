@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.840**, updated 2026-12-26.
+Client **v0.1.841**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -16,7 +16,7 @@ Client **v0.1.840**, updated 2026-12-26.
 | [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
 | [Items](#items) | 25 |  |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
-| [Social](#social) | 24 |  |  |  | 24 |
+| [Social](#social) | 25 |  |  |  | 25 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 7 | 3 |  |  | 10 |
@@ -236,6 +236,7 @@ Find a party, start a guild or train apprentices.
 | Chat channels | ✅ Supported | All, whisper, party, guild, union, academy and global chat |
 | GM notices | ✅ Supported | Notice banners from GMs |
 | Chat window | ✅ Supported | Switch between five chat tabs or open the combined chat window. A click on a line or in the whisper list starts a whisper. The command list fills in chat commands. |
+| Speech over heads | ✅ Supported | What players, GMs and quest monsters say stands over their heads for ten seconds. |
 | System message filter | ✅ Supported | Choose which kinds of system message are shown. |
 | Party | ✅ Supported | Invite or remove members. Your party survives a disconnect. |
 | Party EXP and item sharing | ✅ Supported | Choose how your party shares experience and loot. |

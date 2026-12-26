@@ -840,8 +840,11 @@ func _state_bar_add(out: Array, body, plate: String, hp: float, mp: float) -> vo
 		return
 	var label := (body as Node3D).get_node_or_null(plate) as Label3D
 	if label != null:
-		var lined := label.has_node("GuildLine") or (body as Node).has_node("GuildLine")
-		out.append([label, clampf(hp, 0.0, 1.0), clampf(mp, 0.0, 1.0) if mp >= 0.0 else -1.0, lined])
+		# Round 1169: a player's bars stand over the guild line's place whether
+		# it has a guild or not, out of a job suit (READ c:0x9df0a3..0x9df0cd).
+		var job := _own_job_state() if body == player else int((body as Node).get_meta("plate_job", UserSpawnNet.JOB_STATE_NONE))
+		var lift := SpeechLine.lift_of(body, plate == "Name" and GameOptions.on("name_guild") and not _is_suit(job))
+		out.append([label, clampf(hp, 0.0, 1.0), clampf(mp, 0.0, 1.0) if mp >= 0.0 else -1.0, lift])
 
 ## 0x9c56c0: another player's pick-up pet is not drawn with the row on.
 ## Round 1104: nor is any pet or mount while V is held but the one this
@@ -3270,6 +3273,8 @@ func _try_initialize_pk2_ui() -> void:
 	_hud_chat.offset_bottom = -_hud_underbar.size.y
 	_hud_chat.offset_top = _hud_chat.offset_bottom - _hud_chat.size.y
 	_hud_chat.message_submitted.connect(_on_chat_submitted)
+	_hud_chat.own_line.connect(_on_own_line)
+	_hud_chat.spoken_name = _own_spoken_name
 	_hud_chat.own_name = NetClient.current_character_name
 	_hud_chat.is_gm = _is_gm
 	# 0x7ad400's own refusals need the groups the player is in (round 634's
@@ -21725,6 +21730,9 @@ func _qa_job_step() -> void:
 			print("QA TRADE: tick %d %s" % [_qa_tick, what.substr(3)])
 			if _console != null:
 				_console.submit(what.substr(3))
+		# Round 1169 (QA only): say:<text> sends a chat line as Enter does.
+		elif what.begins_with("say:"):
+			_send_chat(what.substr(4))
 		# Round 805 (QA only): bag_use:<ITEM_CODE> uses the first bag stack of
 		# that code as the bag's right-click does (a pet's item names the
 		# current COS); plates prints the suited plates (text, title, mark's
@@ -30519,6 +30527,7 @@ func _on_chat_update(u: ChatNet.Update) -> void:
 		_last_whisperer = u.sender_name
 	if _hud_chat != null:
 		_hud_chat.add_chat(u.type, u.sender_name, u.message_text, false, u.color)
+	_say_aloud(u)
 	if u.type == HudChat.TYPE_NOTICE:
 		_show_banner("gm_notice", u.message_text)
 	_tail_log("%s: %s" % [u.sender_name, u.message_text])
@@ -38502,11 +38511,90 @@ func _on_quest_world_invited() -> void:
 ## A monster's or an NPC's words (chat type 0x0d, round 1037): the server names
 ## the speaker by its code and the words by their key.
 func _npc_words(u: ChatNet.Update) -> void:
+	_speaker_code = u.sender_name
 	var names := _object_names()
 	if names != null:
 		u.sender_name = names.get_text("SN_" + u.sender_name, u.sender_name)
 	if _hud_panels != null:
 		u.message_text = _hud_panels.quest_text(u.message_text)
+
+# --- Round 1169: what is said, over the speaker's head (SpeechLine) ---------
+
+const SpeechLine := preload("res://scripts/world/speech_line.gd")
+var _speech := SpeechLine.new()
+## The code of the monster or NPC whose words are being shown.
+var _speaker_code := ""
+
+## A line from the server over its speaker. 0x3026 names the speaker here
+## (OpenSRO's; the original's carries an id for types 1, 3 and 0xd).
+func _say_aloud(u: ChatNet.Update) -> void:
+	if not SpeechLine.TYPES.has(u.type):
+		return
+	var colour: Color = HudChat.argb(u.color if u.color != 0 else int(HudChat.TYPE_COLORS.get(u.type, 0xffffffff)))
+	if u.type == HudChat.TYPE_NPC:
+		_speech_over(_monster_speaking(_speaker_code), u.message_text, colour, false)
+	elif u.sender_name != "" and u.sender_name == NetClient.current_character_name:
+		_say_own(u.type, u.message_text, colour)
+	else:
+		# A suited player's line is "*" and the alias, the body's own name.
+		var uid := _uid_of_player(u.sender_name.trim_prefix("*"))
+		var node: Node3D = _other_bodies.get(uid)
+		if node != null:
+			var suited := int(node.get_meta("plate_job", UserSpawnNet.JOB_STATE_NONE))
+			_speech_over(node, u.message_text, colour, not _is_suit(suited))
+
+func _on_own_line(type: int, message: String) -> void:
+	if SpeechLine.TYPES.has(type):
+		_say_own(type, message, HudChat.argb(int(HudChat.TYPE_COLORS.get(type, 0xffffffff))))
+
+func _say_own(_type: int, message: String, colour: Color) -> void:
+	_speech_over(player, message, colour, not _is_suit(_own_job_state()))
+
+func _own_spoken_name() -> String:
+	var js := _own_job_state()
+	var alias := String(NetClient.job_alias)
+	return job_plate_text(alias if _is_suit(js) and alias != "" else NetClient.current_character_name, js)
+
+static func _is_suit(job_state: int) -> bool:
+	return job_state >= 1 and job_state <= 3
+
+## The nearest monster of that code: the line names no single one (OURS).
+func _monster_speaking(code: String) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	if code == "" or player == null:
+		return null
+	for id in _monster_bodies:
+		var node = _monster_bodies[id]
+		if not is_instance_valid(node) or _monster_code_of(int(id)) != code:
+			continue
+		var d := player.global_position.distance_squared_to((node as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+func _speech_over(holder: Node3D, text: String, colour: Color, guild_row: bool) -> void:
+	if holder == null or not is_instance_valid(holder) or text == "" or _holder_stalls(holder):
+		return
+	var plate := holder.get_node_or_null("Name") as Label3D
+	var label := _name_plate("", 1.8 * PLAYER_SCALE_RATIO, true)
+	if plate != null:
+		label.position.y = plate.position.y
+	_retail_plate_look(label, colour)
+	var fk := _plate_fk(label)
+	var n := SpeechLine.lay(label, text, fk)
+	SpeechLine.place(label, plate, n, guild_row and GameOptions.on("name_guild"), fk)
+	_speech.put(holder, label, Time.get_ticks_msec())
+	_fit_monster_name_box(label)
+	print("SPEECH: over %s, %d row(s)" % ["own" if holder == player else String(holder.name), n])
+
+func _holder_stalls(holder: Node) -> bool:
+	if _stall_world == null:
+		return false
+	if holder == player:
+		return _stall_world.stalling(_own_id())
+	return holder.has_meta("character_id") and _stall_world.stalling(int(holder.get_meta("character_id")))
 
 ## The offer's answer: 0x3080 {01, yes 1 / no 0}. A yes is followed by the
 ## revive (OpReviveResult); a no leaves the player dead with no window.
@@ -40493,6 +40581,8 @@ func _stall_own_pets(on: bool) -> void:
 var _qa_stall_log := OS.get_environment("OPENSRO_QA_STALL_LOG") != ""
 
 func _stall_tick() -> void:
+	if _speech.any():
+		_speech.step(Time.get_ticks_msec(), _holder_stalls)
 	if _qa_stall_log and _stall_world != null and _qa_tick % 30 == 0:
 		for uid in _other_bodies:
 			var n: Node3D = _other_bodies[uid]

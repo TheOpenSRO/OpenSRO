@@ -13,11 +13,9 @@ const GAUGE := Vector2(70, 4)
 const HP_AT := Vector2(2, 1)
 const MP_AT := Vector2(2, 7)
 const ABOVE := 25.0
-## The guild line lifts it (READ c:0x9df0b2).
-const GUILD_LINE := 20.0
 
 ## () -> Array of [the name plate (Label3D), HP 0..1, MP 0..1 or -1 for none,
-## whether a guild line stands over it].
+## the pixels it is lifted by (the guild line's place, a text over the head)].
 var heads := Callable()
 
 var _full: Texture2D
@@ -53,7 +51,7 @@ func _process(_delta: float) -> void:
 			var at := plate.global_position
 			if cam.is_position_behind(at):
 				continue
-			var up := Vector2(0, GUILD_LINE if h[3] else 0.0)
+			var up := Vector2(0, float(h[3]))
 			next.append([(to_ui * cam.unproject_position(at)).round() - up, h[1], h[2]])
 	if next != _drawn:
 		_drawn = next
