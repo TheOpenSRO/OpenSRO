@@ -1541,9 +1541,6 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 		if stillLive {
 			return
 		}
-		// A character leaving dead is saved at its return point (round 665,
-		// savedPlace).
-		savePosition(chars, sess, savedPlace(chars, sess, left))
 		{
 			username, _ := AuthenticatedUsername(sess)
 			slog.Info("left world", "character", left.Name, "character_id", left.CharacterID, "account", username,
@@ -1551,8 +1548,13 @@ func WorldDisconnectHandler(hub *world.Hub, chars character.Store) func(sess *ga
 		}
 		// The players in view drop it: retail's 0x3016 (round 737,
 		// playerview.go; CMsgBlock slot 3 -> FUN_00534050), where OpenSRO
-		// sent its own OpEntityLeft.
+		// sent its own OpEntityLeft. The save goes after the notice: the
+		// store write can wait up to positionSaveTimeout, and the others'
+		// leave must not wait on it (round 573's review).
 		departPlayer(hub, left, remaining)
+		// A character leaving dead is saved at its return point (round 665,
+		// savedPlace).
+		savePosition(chars, sess, savedPlace(chars, sess, left))
 		// Its COS leave with it, their state saved (round 795).
 		cosOwnerLeft(left.CharacterID)
 		// Round 838: its premium is saved and dropped (goldtime.go).
