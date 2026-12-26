@@ -7483,6 +7483,15 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1150 — Entering the world takes about half the time
+
+- MEASURED, Jangan offline, 25 cells, from the first cell to the last, v0.1.828 against this, three runs each: three Intel HD 630 PCs 11.0-13.8 s to 6.2-6.9 s; an AMD handheld (Z1 Extreme) 6.5-8.5 s to 4.1-4.9 s. About 0.7 s of the old and new times there is `NpcFacing`'s stand-in, which only a run without a server pays; `OPENSRO_QA_LOCAL_NPCS=angle` now leaves it out.
+- The ground's mesh is built by the native library (`ground_surfaces`, core/terrain.rs): 2-3 ms a region instead of 50-120. The same bits as the script over all 4719 regions, 935,502 buffers (`tools/native_parity_terrain.gd --only=ground`). The script stays for a client without the library. `core::API` is unchanged: the call is an addition and is asked for by name.
+- Map objects are copied node by node (`ObjectTemplateCache.clone`), not by `duplicate()`. MEASURED: the engine warned of a wait for the render thread at every one of them (`instance_geometry_get_shader_parameter_list`), 1700 in one entry; round 786 had found it for monsters. 2730 of the archives' models copy alike in every stored property (`tools/object_clone_parity.gd`); the 265 animated ones are still duplicated.
+- NPC bodies are assembled on workers as monsters' are, and stand before the loading screen lifts: 776 ms of the main thread became 30. In play an NPC waits for its model instead of the frame waiting for it. The first assembly of a run goes alone (round 1096's rule).
+- Under the loading screen three cells prepare at once instead of two, and finished ones are placed for 30 ms a frame. MEASURED: 4, 6 and 8 are no faster.
+- OPEN: what is left of an entry is mostly the main thread's placing and the world's own start (tables, the interface).
+
 ## Round 1149 — the devil's spirit's skills in the inventory
 
 - The avatar page drew two long black boxes across the character behind the spirit's skills. `UiBuilder` takes every type with "Slot" in its name for a slot, and a wide one gets list rows; the strip, `CIFEquipSkillSlotWnd`, is a window that holds slots. READ: it draws nothing itself (vtable c:0xda7554). Types ending in "Wnd" are now plain holders.

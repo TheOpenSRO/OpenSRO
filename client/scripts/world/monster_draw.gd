@@ -12,7 +12,7 @@ class_name MonsterDraw
 ##   once, kept detached, and every body is a duplicate() of its skeleton --
 ##   the meshes, skins, materials and textures shared, only the skeleton and
 ##   its mesh nodes per body -- the way the NPC path has kept
-##   `_npc_model_cache` since round 157. The parsed `.bsr`, its idle clip and
+##   `_npc_templates` since round 157. The parsed `.bsr`, its idle clip and
 ##   the per-model animation cache are shared too, so a clip is parsed once
 ##   per species, not once per body.
 ## - **Bodies over several frames** (World3D._pump_monster_builds): a list
@@ -230,6 +230,8 @@ class Templates:
 	var _tasks := {} # model -> WorkerThreadPool task id
 	var _done := {} # model -> [AssembledCharacter or null, usec], written by the task
 	var _lock := Mutex.new()
+	static var _warm := false # an assembly has run to its end
+	static var _first := Mutex.new()
 
 	## Round 754: a Templates freed with assemblies still out waits for them --
 	## Godot 4.7 aborts at quit over a pool task nobody waited for
@@ -256,7 +258,18 @@ class Templates:
 
 	func _assemble_task(model: String, assemble: Callable) -> void:
 		var sw := Time.get_ticks_usec()
+		# Round 1150: the first assembly of a run alone (round 1096: threads
+		# that run a line for the first time together can crash the engine).
+		var first := not _warm
+		if first:
+			_first.lock()
+			if _warm:
+				_first.unlock()
+				first = false
 		var built = assemble.call(model)
+		if first:
+			_warm = true
+			_first.unlock()
 		var usec := Time.get_ticks_usec() - sw
 		_lock.lock()
 		_done[model] = [built, usec]
@@ -307,17 +320,22 @@ class Templates:
 	func size() -> int:
 		return _by_model.size()
 
-	## A body for `model`: a new AssembledCharacter whose skeleton is a
-	## duplicate of the template's, sharing everything else. Null when the
-	## model does not assemble.
-	func instance(model: String, assemble: Callable) -> SkinnedBsrAssembler.AssembledCharacter:
+	## `model`'s template itself, assembled now when it is not there yet. Null
+	## when the model does not assemble.
+	func template_of(model: String, assemble: Callable) -> SkinnedBsrAssembler.AssembledCharacter:
 		if not _by_model.has(model) and _tasks.has(model):
 			_finish(model) # round 661's review: the pending assembly, not a second one
 		if not _by_model.has(model):
 			var sw := Time.get_ticks_usec()
 			var built = assemble.call(model)
 			_adopt(model, built, Time.get_ticks_usec() - sw)
-		var template: SkinnedBsrAssembler.AssembledCharacter = _by_model[model]
+		return _by_model[model]
+
+	## A body for `model`: a new AssembledCharacter whose skeleton is a
+	## duplicate of the template's, sharing everything else. Null when the
+	## model does not assemble.
+	func instance(model: String, assemble: Callable) -> SkinnedBsrAssembler.AssembledCharacter:
+		var template := template_of(model, assemble)
 		if template == null:
 			return null
 		var sw2 := Time.get_ticks_usec()

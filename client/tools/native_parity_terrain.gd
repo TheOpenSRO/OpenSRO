@@ -23,7 +23,11 @@ extends SceneTree
 ## counts. Every TRUNCATE_STRIDE-th `.m` and `.nvm` is also cut at
 ## TRUNCATE_CUTS points and must be refused both ways.
 ##
-## `--only=mapm|nvm|lightmap` runs one of the three; `--limit=N` compares only
+## - `ground` (round 1150): build_full_region_surfaces_textured both ways,
+##   every buffer of every surface, under GROUND_LIGHTS in turn and with a
+##   seventh of the texture ids missing.
+##
+## `--only=mapm|nvm|lightmap|ground` runs one of the four; `--limit=N` compares only
 ## the first N files of each type.
 ##
 ## Prints `PARITY <type> ...` counts with each path's parse time, the first
@@ -38,6 +42,9 @@ const SHADOWS := [Color(0, 0, 0), Color(0.2, 0.4, 0.6), Color(1, 1, 1), Color(0.
 var _fails := 0
 ## --limit=N: only the first N files of each type (the negative's quick run).
 var _limit := 0
+## --part=I/N: only every N-th `.m`, from the I-th (`ground`, to run side by side).
+var _part := 0
+var _parts := 1
 
 func _fail(msg: String) -> void:
 	_fails += 1
@@ -54,6 +61,9 @@ func _init() -> void:
 			only = a.substr(7)
 		elif a.begins_with("--limit="):
 			_limit = int(a.substr(8))
+		elif a.begins_with("--part="):
+			_part = int(a.get_slice("=", 1).get_slice("/", 0))
+			_parts = maxi(1, int(a.get_slice("/", 1)))
 	if not NativeAssets.library_usable():
 		print("PARITY FAIL: no usable native library (%s) -- nothing to compare (is a current client/native_bin shipped?)" % NativeAssets.api_verdict(NativeAssets.library_api()))
 		quit(1)
@@ -78,6 +88,8 @@ func _init() -> void:
 		_compare_nvm(data, data_files)
 	if only == "" or only == "lightmap":
 		_compare_lightmaps(map, map_files)
+	if only == "" or only == "ground":
+		_compare_ground(map, map_files)
 	print("PARITY took %d s" % ((Time.get_ticks_msec() - t0) / 1000))
 	if _fails == 0:
 		print("PARITY PASS")
@@ -166,6 +178,68 @@ func _compare_mapm(map: Pk2Reader, files: Array) -> void:
 					_fail("mapm '%s' cut at %d: GDScript %s, native %s (both must refuse)" % [p, at, c[0] != null, c[1] != null])
 	print("PARITY mapm: %d mismatches; %d .m files compared (%d refused both ways), %d vertices; %d truncations refused both ways; parse GDScript %.1f ms/file, native %.1f ms/file" % [
 		_fails - fails0, count, refused, vertices, truncated, tg / 1000.0 / maxi(count, 1), tn / 1000.0 / maxi(count, 1)])
+
+## [direction, diffuse, ambient, dynamic]: baked, dynamic, unlit.
+const GROUND_LIGHTS := [
+	[Vector3(0.707107, 0.707107, 0.0), Color(0.54, 0.52, 0.44), Color(0.79, 0.56, 0.42), false],
+	[Vector3(-0.3, 0.8, 0.51), Color(0.9, 1.0, 0.3), Color(0.1, 0.0, 0.2), true],
+	[Vector3.ZERO, Color.WHITE, Color.BLACK, false],
+]
+
+func _compare_ground(map: Pk2Reader, files: Array) -> void:
+	var fails0 := _fails
+	var count := 0
+	var at := 0
+	var buffers := 0
+	var tg := 0
+	var tn := 0
+	for f in files:
+		var p: String = f[0]
+		if not p.to_lower().ends_with(".m"):
+			continue
+		at += 1
+		if at % _parts != _part:
+			continue
+		if _limit > 0 and count >= _limit:
+			break
+		var bytes := map.read_file(f[1])
+		var region := MapmReader.parse(bytes)
+		if region == null:
+			continue
+		var ids := {}
+		for block in region.blocks:
+			for v in block.vertices:
+				var id: int = v.extra.decode_u16(0) & 0x3ff
+				if id % 7 != 3:
+					ids[id] = true
+		var l: Array = GROUND_LIGHTS[count % GROUND_LIGHTS.size()]
+		count += 1
+		var t := Time.get_ticks_usec()
+		var g := MapmTerrainBuilder.build_full_region_surfaces_textured(region, ids, l[0], l[1], l[2], PackedByteArray(), l[3])
+		tg += Time.get_ticks_usec() - t
+		t = Time.get_ticks_usec()
+		var n := MapmTerrainBuilder.build_full_region_surfaces_textured(region, ids, l[0], l[1], l[2], PackedByteArray(), l[3], bytes)
+		tn += Time.get_ticks_usec() - t
+		if MapmTerrainBuilder._surfaces_native(bytes, ids, l[0], l[1], l[2], l[3]).is_empty():
+			_fail("ground '%s': the native builder refused it" % p)
+			continue
+		if g.size() != n.size():
+			_fail("ground '%s': %d / %d surfaces" % [p, g.size(), n.size()])
+			continue
+		for i in range(g.size()):
+			var a: Dictionary = g[i]
+			var b: Dictionary = n[i]
+			for key in a:
+				if key != "arrays" and (not b.has(key) or var_to_bytes(a[key]) != var_to_bytes(b[key])):
+					_fail("ground '%s' surface %d: %s %s / %s" % [p, i, key, a[key], b.get(key)])
+			if a.size() != b.size():
+				_fail("ground '%s' surface %d: keys %s / %s" % [p, i, a.keys(), b.keys()])
+			for k in range(Mesh.ARRAY_MAX):
+				buffers += 1
+				if var_to_bytes(a["arrays"][k]) != var_to_bytes(b["arrays"][k]):
+					_fail("ground '%s' surface %d: array %d differs" % [p, i, k])
+	print("PARITY ground: %d mismatches; %d regions, %d buffers; GDScript %.1f ms/region, native %.1f ms/region" % [
+		_fails - fails0, count, buffers, tg / 1000.0 / maxi(count, 1), tn / 1000.0 / maxi(count, 1)])
 
 func _diff_mapm(p: String, g: MapmReader.ParsedRegion, n: MapmReader.ParsedRegion) -> int:
 	if g.version != n.version or g.blocks.size() != n.blocks.size():

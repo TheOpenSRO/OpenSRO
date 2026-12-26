@@ -62,6 +62,10 @@ var max_templates: int
 var _templates := {} # path key -> Node3D, detached
 var _users := {} # path key -> {region_key: true}
 var _order: Array[String] = [] # path keys, oldest first, for the cap
+var _plain := {} # path key -> is_plain(its template)
+
+## OPENSRO_QA_DUPLICATE=1 (QA): every copy by duplicate(), the before half of an A/B.
+static var _qa_duplicate := OS.get_environment("OPENSRO_QA_DUPLICATE") == "1"
 
 ## Counters for the load print and the QA ENTRY line: loader calls that
 ## returned a template, placements served from an existing one, templates
@@ -94,7 +98,58 @@ func instance(path: String, region_key: String) -> Node3D:
 	else:
 		reuses += 1
 		_users[key][region_key] = true
-	return template.duplicate()
+	return clone(template) if _plain.get_or_add(key, is_plain(template)) and not _qa_duplicate else template.duplicate()
+
+## Whether clone() can copy `node`: only the kinds ObjectLoader makes for a
+## still object, with no script and in no group. Anything else (an animated
+## object's skeleton and player) is duplicate()d.
+static func is_plain(node: Node) -> bool:
+	if node.get_script() != null or not node.get_groups().is_empty():
+		return false
+	if not (node.get_class() in ["Node3D", "MeshInstance3D", "StaticBody3D", "CollisionShape3D"]):
+		return false
+	for c in node.get_children():
+		if not is_plain(c):
+			return false
+	return true
+
+## What duplicate() makes of a plain tree, node by node. duplicate() reads each
+## node's property list, and a mesh instance's waits for the render thread
+## (MonsterDraw.clone_tree, round 786): once a mesh of every object placed.
+## tools/object_clone_parity.gd holds the two copies to each other, property by
+## property, over the archives' models.
+static func clone(src: Node) -> Node3D:
+	var dst: Node3D
+	if src is MeshInstance3D:
+		dst = MonsterDraw._clone_mesh_instance(src as MeshInstance3D)
+	elif src is StaticBody3D:
+		var from := src as StaticBody3D
+		var body := StaticBody3D.new()
+		body.transform = from.transform
+		body.collision_layer = from.collision_layer
+		body.collision_mask = from.collision_mask
+		body.collision_priority = from.collision_priority
+		body.input_ray_pickable = from.input_ray_pickable
+		body.physics_material_override = from.physics_material_override
+		dst = body
+	elif src is CollisionShape3D:
+		var shape := CollisionShape3D.new()
+		shape.transform = (src as CollisionShape3D).transform
+		shape.shape = (src as CollisionShape3D).shape
+		shape.disabled = (src as CollisionShape3D).disabled
+		dst = shape
+	else:
+		dst = Node3D.new()
+		dst.transform = (src as Node3D).transform
+	if src.name != "":
+		dst.name = src.name
+	dst.visible = (src as Node3D).visible
+	for key in src.get_meta_list():
+		var value: Variant = src.get_meta(key)
+		dst.set_meta(key, value.duplicate(true) if value is Array or value is Dictionary else value)
+	for c in src.get_children():
+		dst.add_child(clone(c))
+	return dst
 
 func has(path: String) -> bool:
 	return _templates.has(path.to_lower())
@@ -158,6 +213,7 @@ func _drop(key: String) -> void:
 	if template != null and is_instance_valid(template):
 		template.free()
 	_templates.erase(key)
+	_plain.erase(key)
 	_users.erase(key)
 	_order.erase(key)
 

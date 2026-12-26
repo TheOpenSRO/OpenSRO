@@ -1314,6 +1314,16 @@ const STREAM_CELLS_PER_FRAME := 1
 ## Pk2Reader's lock. The benchmark (client/tools/README.md, "Load
 ## benchmark") is what it is judged by.
 const TERRAIN_JOBS_IN_FLIGHT := 2
+## Under the loading screen nothing else needs the cores, so the entry drain
+## keeps up to this many cells preparing where the machine has the cores (OURS;
+## OPENSRO_LOAD_JOBS overrides it). MEASURED (round 1150, 28 threads): 4, 6 and
+## 8 load no faster than 3, the main thread's commits being what is left.
+const LOADING_JOBS_MAX := 3
+static func _loading_jobs() -> int:
+	var asked := OS.get_environment("OPENSRO_LOAD_JOBS")
+	if asked.is_valid_int():
+		return maxi(1, asked.to_int())
+	return clampi(OS.get_processor_count() - 2, TERRAIN_JOBS_IN_FLIGHT, LOADING_JOBS_MAX)
 ## Streamed cells whose terrain (and, since round 566, objects) is preparing
 ## on a WorkerThreadPool task (round 565), oldest first, each {"task": the
 ## pool's task id, "cell": its _load_queue entry, "job": the job Dictionary
@@ -7484,10 +7494,12 @@ func _threaded_load() -> bool:
 ## task needs, and the task touches no server (_terrain_prepare's rule), so
 ## the wait cannot deadlock. Returns the cells finished -- committed, or
 ## dropped by the stale-cell guard (_finish_cell_job).
-func _pump_cell_jobs(commit_budget: int, wait: bool) -> int:
+func _pump_cell_jobs(commit_budget: int, wait: bool, until_usec: int = 0) -> int:
 	_dispatch_cell_jobs()
 	var finished := 0
 	while finished < commit_budget and not _cell_jobs.is_empty():
+		if until_usec > 0 and finished > 0 and Time.get_ticks_usec() >= until_usec:
+			break
 		var at := -1
 		for i in range(_cell_jobs.size()):
 			if WorkerThreadPool.is_task_completed(_cell_jobs[i]["task"]):
@@ -7516,7 +7528,7 @@ func _pump_cell_jobs(commit_budget: int, wait: bool) -> int:
 ## can crash the engine (efp/first_run_lint_test.gd).
 func _dispatch_cell_jobs() -> void:
 	var margin := _region_load_radius() + 1
-	var most := TERRAIN_JOBS_IN_FLIGHT if _cells_warm else 1
+	var most := (_loading_jobs() if _drain_pumping else TERRAIN_JOBS_IN_FLIGHT) if _cells_warm else 1
 	while _cell_jobs.size() < most and not _load_queue.is_empty():
 		var cell: Dictionary = _load_queue.pop_front()
 		if _grid.loaded_cells.has(cell["key"]) or _outside_stream_window(cell, margin):
@@ -7702,6 +7714,9 @@ func _should_show_loading_screen() -> bool:
 # in` lines at each of frames 14-21. The benchmark counts cells a frame
 # from the log (docs/RE_COMPLETION.md, rounds 561 and 565).
 const LOADING_CELLS_PER_FRAME := 2
+## The commits' share of a loading frame with more jobs than two (OURS): the
+## gauge still moves, and the cells do not wait for frames.
+const LOADING_COMMIT_USEC := 30_000
 
 ## Finishes the initial region load that `_load_region_neighborhood` queued.
 ## With no loading screen (a QA render) the queue is drained at once, so the
@@ -7733,6 +7748,9 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 			while not _load_queue.is_empty() or not _cell_jobs.is_empty():
 				_pump_cell_jobs(TERRAIN_JOBS_IN_FLIGHT, true)
 			_drain_pumping = false
+			for model: String in _npc_waiting.values():
+				_npc_templates.template_of(model, _assemble_npc_model)
+			_pump_waiting_npcs(Time.get_ticks_usec() + 3600_000_000)
 		else:
 			while not _load_queue.is_empty():
 				_build_one_queued_cell()
@@ -7782,8 +7800,14 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 	if _drain_stopped(gen):
 		return
 	if threaded:
-		while not _load_queue.is_empty() or not _cell_jobs.is_empty():
-			_pump_cell_jobs(LOADING_CELLS_PER_FRAME, false)
+		# The town's NPCs stand before the screen lifts (_npc_must_wait).
+		while not _load_queue.is_empty() or not _cell_jobs.is_empty() or not _npc_waiting.is_empty():
+			var until := Time.get_ticks_usec() + LOADING_COMMIT_USEC
+			if _loading_jobs() <= TERRAIN_JOBS_IN_FLIGHT:
+				_pump_cell_jobs(LOADING_CELLS_PER_FRAME, false)
+			else:
+				_pump_cell_jobs(_cell_jobs.size() + _load_queue.size(), false, until)
+			_pump_waiting_npcs(until)
 			var remaining := _load_queue.size() + _cell_jobs.size()
 			total = maxi(total, remaining + 1)
 			_loading_screen.set_progress(1.0 - float(remaining) / float(total))
@@ -8789,7 +8813,8 @@ var _audio_hwan := false
 # (sharing its mesh/texture resources) is far cheaper than re-assembling. The
 # template is never parented, so unloading a region frees the duplicates, not
 # it. See _try_spawn_region_npcs.
-var _npc_model_cache := {} # model path -> SkinnedBsrAssembler.AssembledCharacter
+var _npc_templates := MonsterDraw.Templates.new() # model path -> SkinnedBsrAssembler.AssembledCharacter
+var _npc_waiting := {} # uid -> the model it waits for (_npc_must_wait)
 
 ## Scenery templates -- one per model path across every region this world
 ## loads, owned and freed with the world (ObjectTemplateCache, round 559).
@@ -8859,7 +8884,7 @@ func _load_object_template(model_path: String) -> Node3D:
 ##   doubled the orphan nodes exactly, 3,770 -> 7,540, and the exit report
 ##   counted every template's mesh, material, texture, body and shape as
 ##   leaked, round 558's run A2: 2468 / 2468 / 2469 / 2114 / 2114);
-## - the NPC templates in _npc_model_cache, never parented (their own doc
+## - the NPC templates in _npc_templates, never parented (their own doc
 ##   comment), so nothing else frees them -- round 559's exit census still
 ##   reported 354 meshes / 355 textures after the scenery templates were
 ##   freed, consistent with these;
@@ -9020,12 +9045,8 @@ func _exit_tree() -> void:
 		scenery_freed = _object_templates.free_all()
 	_object_textures.clear()
 	var npc_freed := 0
-	for template in _npc_model_cache.values():
-		var character := template as SkinnedBsrAssembler.AssembledCharacter
-		if character != null and is_instance_valid(character.skeleton):
-			character.skeleton.free()
-			npc_freed += 1
-	_npc_model_cache.clear()
+	_npc_waiting.clear()
+	npc_freed += _npc_templates.free_all()
 	# The monster species templates (round 655), never parented either.
 	npc_freed += _monster_templates.free_all()
 	_ground_texture_cache.clear()
@@ -12237,12 +12258,16 @@ func _try_spawn_region_npcs(region_x: int, region_y: int) -> void:
 	if uids.is_empty():
 		return
 	var placed := 0
+	var waiting := 0
 	var faced_db := 0
 	var faced_stand_in := 0
 	var facing_usec := 0
 	for uid in uids.keys():
 		var rec: NpcSpawnNet.Record = _npc_records.get(uid)
 		if rec == null:
+			continue
+		if _npc_must_wait(rec):
+			waiting += 1
 			continue
 		var r: Dictionary = _place_npc_record(rec, group)
 		if r.is_empty():
@@ -12253,8 +12278,8 @@ func _try_spawn_region_npcs(region_x: int, region_y: int) -> void:
 			faced_db += 1
 		else:
 			faced_stand_in += 1
-	print("World3D: %d/%d NPC(s) placed in %d/%d from the server's spawns (%d facing the server's angle, %d by the NpcFacing stand-in in %.1f ms)" % [
-		placed, uids.size(), region_x, region_y, faced_db, faced_stand_in, facing_usec / 1000.0])
+	print("World3D: %d/%d NPC(s) placed in %d/%d from the server's spawns (%d facing the server's angle, %d by the NpcFacing stand-in in %.1f ms); %d wait for their models" % [
+		placed, uids.size(), region_x, region_y, faced_db, faced_stand_in, facing_usec / 1000.0, waiting])
 
 ## A spawn record arrived (NetClient.npc_spawned, or the roster replayed when
 ## this scene starts): kept, and placed now when its region already stands.
@@ -12283,7 +12308,8 @@ func _on_npc_spawned(rec: NpcSpawnNet.Record) -> void:
 		var group := get_node_or_null("RealTerrain_%d_%d" % [rec.region_x, rec.region_y]) as Node3D
 		if group != null:
 			_load_npc_tables()
-			_place_npc_record(rec, group)
+			if not _npc_must_wait(rec):
+				_place_npc_record(rec, group)
 
 ## A despawn (NetClient.npc_despawned): the record is forgotten and its
 ## holder freed.
@@ -12328,6 +12354,64 @@ static func npc_holder_standing(existing) -> bool:
 ## Builds one NPC's holder under its region's group. Returns {} when nothing
 ## was placed, else {"db": whether it faces the server's angle,
 ## "facing_usec": the stand-in's cost}.
+## The body of an NPC's model, on a worker or here; null for one with no
+## skeleton, which _place_static_npc draws. Round 871: such a resource is not
+## tried as a body first (the assembler's "is not a character .bsr" error on
+## every first recall pillar). Round 838: a skinned object resource is an NPC
+## body too (the Magic POP machine's type-3 .bsr).
+func _assemble_npc_model(model: String) -> SkinnedBsrAssembler.AssembledCharacter:
+	var archive := _data_pk2
+	var head := BsrReader.parse(SkinnedBsrAssembler._read(archive, model))
+	if head != null and not head.is_character and head.skeleton_path == "":
+		return null
+	var made := SkinnedBsrAssembler.assemble_from_archive(archive, model, true, false, 0, true)
+	if made != null:
+		made.set_meta(MonsterDraw.PICK_BOUNDS, MonsterDraw.pick_bounds(made))
+	return made
+
+## The model `rec` is drawn with, "" for none (_place_npc_record reports it).
+func _npc_record_model(rec: NpcSpawnNet.Record) -> String:
+	var code := String(_npc_codes.get(rec.ref_id, ""))
+	var model := String(_npc_models.get(rec.ref_id, ""))
+	var archive := _open_pk2_if_set()
+	if archive == null or model == "" or code.begins_with("MOB_"):
+		return ""
+	return StructureWorld.crystal_model(code, model, archive)
+
+## Round 1150: whether `rec` waits for its model, assembled off the main thread
+## as a monster's is; _pump_waiting_npcs places it. Until then every model a
+## town's NPCs wear was assembled in the frame that placed them.
+func _npc_must_wait(rec: NpcSpawnNet.Record) -> bool:
+	if not _threaded_load():
+		return false
+	var model := _npc_record_model(rec)
+	if model == "" or _npc_static_models.has(model) or _npc_templates.has(model):
+		return false
+	_npc_templates.request(model, _assemble_npc_model)
+	_npc_waiting[rec.uid] = model
+	return true
+
+## Places the NPCs whose models are ready, at least one and until `until_usec`.
+## Whether none is left waiting.
+func _pump_waiting_npcs(until_usec: int) -> bool:
+	if _npc_waiting.is_empty():
+		return true
+	_npc_templates.poll()
+	for uid in _npc_waiting.keys():
+		var model: String = _npc_waiting[uid]
+		if _npc_templates.pending(model):
+			continue
+		_npc_waiting.erase(uid)
+		var rec: NpcSpawnNet.Record = _npc_records.get(uid)
+		if rec == null or not _grid.npcs_done(rec.region_x, rec.region_y):
+			continue
+		var group := get_node_or_null("RealTerrain_%d_%d" % [rec.region_x, rec.region_y]) as Node3D
+		if group != null:
+			_place_npc_record(rec, group)
+		if Time.get_ticks_usec() > until_usec:
+			break
+	return _npc_waiting.is_empty()
+
 func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 	if npc_holder_standing(_npc_holders.get(rec.uid)):
 		return {}
@@ -12351,33 +12435,19 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 	# assembly and just copy a node (sharing its mesh/texture resources).
 	if _npc_static_models.has(model):
 		return _place_static_npc(rec, group, model, code)
-	var template: SkinnedBsrAssembler.AssembledCharacter = _npc_model_cache.get(model)
+	var template := _npc_templates.template_of(model, _assemble_npc_model)
 	if template == null:
-		# Round 871: a resource with no skeleton is not tried as a body first
-		# (the assembler's "is not a character .bsr" error on every first
-		# recall pillar); it goes straight to the static path below.
-		var head := BsrReader.parse(SkinnedBsrAssembler._read(archive, model))
-		if head != null and not head.is_character and head.skeleton_path == "":
-			var placed_static := _place_static_npc(rec, group, model, code)
-			if placed_static.is_empty():
-				print("World3D: NPC ref=%d uid=%d not placed: %s did not assemble" % [rec.ref_id, rec.uid, model])
-			return placed_static
-		# Round 838: a skinned object resource is an NPC body too (the Magic
-		# POP machine's type-3 .bsr; SkinnedBsrAssembler's skinned_object).
-		template = SkinnedBsrAssembler.assemble_from_archive(archive, model, true, false, 0, true)
-		if template == null:
-			# Round 870: an NPC whose resource is a static object .bsr (no
-			# skeleton) -- the Forgotten World's party-recall pillar,
-			# NPC_FWORLD_RECALL_PARTY's Dun\Property\com\property_recall.bsr,
-			# type 2 -- is drawn as a map object is (MEASURED: the original
-			# shows "a dark stone pillar with red light" and it can be
-			# selected); before, it was not placed and could not be clicked.
-			var placed := _place_static_npc(rec, group, model, code)
-			if placed.is_empty():
-				print("World3D: NPC ref=%d uid=%d not placed: %s did not assemble" % [rec.ref_id, rec.uid, model])
-			return placed
-		_npc_model_cache[model] = template
-	var skeleton := template.skeleton.duplicate() as Skeleton3D
+		# Round 870: an NPC whose resource is a static object .bsr (no
+		# skeleton) -- the Forgotten World's party-recall pillar,
+		# NPC_FWORLD_RECALL_PARTY's Dun\Property\com\property_recall.bsr,
+		# type 2 -- is drawn as a map object is (MEASURED: the original
+		# shows "a dark stone pillar with red light" and it can be
+		# selected); before, it was not placed and could not be clicked.
+		var placed := _place_static_npc(rec, group, model, code)
+		if placed.is_empty():
+			print("World3D: NPC ref=%d uid=%d not placed: %s did not assemble" % [rec.ref_id, rec.uid, model])
+		return placed
+	var skeleton := MonsterDraw.clone_tree(template.skeleton) as Skeleton3D
 	if skeleton == null:
 		return {}
 	var idle_anim: BanReader.ParsedAnimation = template.idle_animation
@@ -12424,9 +12494,7 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 	skeleton.set_meta(MonsterDraw.META_CULL, true)
 	skeleton.set_meta(MonsterDraw.META_RADIUS, MonsterDraw.cull_radius(skeleton, maxf(bounds.x, bounds.y)))
 	holder.add_child(_npc_collider(bounds))
-	if not template.has_meta(MonsterDraw.PICK_BOUNDS):
-		template.set_meta(MonsterDraw.PICK_BOUNDS, MonsterDraw.pick_bounds(template))
-	_npc_click_box(holder, Transform3D(skeleton.transform.basis, Vector3.ZERO) * (template.get_meta(MonsterDraw.PICK_BOUNDS) as AABB))
+	_npc_click_box(holder, Transform3D(skeleton.transform.basis, Vector3.ZERO) * _npc_templates.pick_bounds_of(model))
 	var npc_name: String = _npc_names.get(rec.ref_id, "")
 	# The record's own name (flag bit 0: CGObjNPC::SetCharName 0x4c3f20 on
 	# the server, the client's FUN_004f7a70 reads it -- READ): an NPC the
@@ -12607,10 +12675,13 @@ func _qa_feed_local_npcs() -> void:
 		rec.region_y = spawn.region_y
 		rec.region = (spawn.region_x << 8) | spawn.region_y
 		rec.local_position = spawn.local_position
-		rec.has_angle = false
+		# "angle": every record has one, as a server's do, so a load is timed
+		# without NpcFacing's stand-in walk (16 ms an NPC, round 1150).
+		rec.has_angle = OS.get_environment("OPENSRO_QA_LOCAL_NPCS") == "angle"
 		_on_npc_spawned(rec)
 		fed += 1
-	print("World3D: QA local NPCs (OPENSRO_QA_LOCAL_NPCS, OURS) -- %d record(s) from npcpos.txt, no angle" % fed)
+	print("World3D: QA local NPCs (OPENSRO_QA_LOCAL_NPCS, OURS) -- %d record(s) from npcpos.txt, %s" % [fed,
+		"angle 0" if OS.get_environment("OPENSRO_QA_LOCAL_NPCS") == "angle" else "no angle"])
 
 ## Makes each town's Dimensional Gate standing in a region clickable (round
 ## 577; retail's pick box since round 690).
@@ -13233,6 +13304,7 @@ static func _terrain_prepare_read(job: Dictionary) -> bool:
 		job["prepared"] = true
 		return false
 	job["region"] = region
+	job["mapm_bytes"] = bytes
 	return true
 
 ## The prepare's second half, over job["region"]: the lightmap, the ground
@@ -13292,7 +13364,8 @@ static func _terrain_prepare_build(job: Dictionary) -> void:
 	var surfaces: Array = []
 	if textured:
 		surfaces = MapmTerrainBuilder.build_full_region_surfaces_textured(
-			region, files, job["light_dir"], job["light_diffuse"], job["light_ambient"], job["shadow_map"], dynamic_light)
+			region, files, job["light_dir"], job["light_diffuse"], job["light_ambient"], job["shadow_map"], dynamic_light, job.get("mapm_bytes", PackedByteArray()))
+		job.erase("mapm_bytes")
 	else:
 		var arrays := MapmTerrainBuilder.build_full_region_arrays(region)
 		if not arrays.is_empty():
@@ -35066,7 +35139,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 	# computes the bone mapping.
 	#
 	# Round 655: assembled once per model (MonsterDraw.Templates) and
-	# duplicated per body, as the NPCs are (_npc_model_cache).
+	# duplicated per body, as the NPCs are (_npc_templates).
 	var monster_skeleton: Skeleton3D = null
 	var monster_model := _monster_model_for(monster)
 	# Round 809: the template of its model AND material slot (TextureType).
@@ -35248,7 +35321,7 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 # the build queue and its per-frame budget, and the region gate.
 
 ## One template per species model (MonsterDraw.Templates), freed with the
-## world (_exit_tree). Kept across zone changes, like _npc_model_cache.
+## world (_exit_tree). Kept across zone changes, like _npc_templates.
 var _monster_templates := MonsterDraw.Templates.new()
 ## Bodies fading into existence (round 676, AppearFade): every monster body
 ## built and every other player's body; and bodies fading out of it (round
@@ -35895,6 +35968,7 @@ func _queue_monster_build(monster_id: int) -> void:
 func _pump_monster_builds(budget_usec: int = MonsterDraw.BUILD_BUDGET_USEC) -> int:
 	# Round 661: the templates assembled off the main thread since the last
 	# frame, and the monsters that waited for them back on the queue.
+	_pump_waiting_npcs(Time.get_ticks_usec() + MonsterDraw.BUILD_BUDGET_USEC)
 	for model in _monster_templates.poll():
 		var waiters: Dictionary = _monster_template_waiters.get(model, {})
 		_monster_template_waiters.erase(model)

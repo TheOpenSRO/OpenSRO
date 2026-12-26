@@ -8,6 +8,7 @@
 
 use godot::prelude::*;
 
+use crate::core::gdmath::V3;
 use crate::core::terrain;
 
 #[derive(GodotClass)]
@@ -106,5 +107,38 @@ impl SrNativeTerrain {
             Ok(v) => PackedByteArray::from(v),
             Err(_) => PackedByteArray::new(),
         }
+    }
+
+    /// MapmTerrainBuilder.build_full_region_surfaces_textured's vertex buffers from the `.m` file's
+    /// bytes: one Dictionary a pass in draw order, {key, blend, vertex, normal, uv (empty for the
+    /// first, the base), uv2, color, index}. Empty on a file the reader refuses.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn ground_surfaces(
+        &self, data: PackedByteArray, tile_size: f64, known: PackedInt32Array, dir: Vector3, diffuse: Color, ambient: Color, dynamic: bool,
+    ) -> Array<VarDictionary> {
+        let mut out = Array::new();
+        let Ok(m) = terrain::parse_mapm(data.as_slice()) else { return out };
+        let light = terrain::GroundLight {
+            dir: V3(dir.x, dir.y, dir.z),
+            diffuse: [diffuse.r, diffuse.g, diffuse.b],
+            ambient: [ambient.r, ambient.g, ambient.b],
+            dynamic,
+        };
+        let v3 = |v: &[[f32; 3]]| v.iter().map(|p| Vector3::new(p[0], p[1], p[2])).collect::<PackedVector3Array>();
+        let v2 = |v: &[[f32; 2]]| v.iter().map(|p| Vector2::new(p[0], p[1])).collect::<PackedVector2Array>();
+        for b in terrain::ground_surfaces(&m, tile_size, known.as_slice(), light) {
+            let mut d = VarDictionary::new();
+            d.set("key", b.key as i64);
+            d.set("blend", b.blend);
+            d.set("vertex", &v3(&b.positions));
+            d.set("normal", &v3(&b.normals));
+            d.set("uv", &v2(&b.uvs));
+            d.set("uv2", &v2(&b.uv2s));
+            d.set("color", &b.colors.iter().map(|c| Color::from_rgba(c[0], c[1], c[2], c[3])).collect::<PackedColorArray>());
+            d.set("index", &PackedInt32Array::from(b.indices));
+            out.push(&d);
+        }
+        out
     }
 }

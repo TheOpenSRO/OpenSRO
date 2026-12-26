@@ -56,16 +56,16 @@ func _initialize() -> void:
 		_check(S.get(name) == null, "World3D.gd has no script-level static %s" % name)
 
 	# Leaving the tree frees what the instance built outside it: an NPC
-	# template is a never-parented Skeleton3D (the _npc_model_cache doc
+	# template is a never-parented Skeleton3D (the _npc_templates doc
 	# comment), so nothing else frees it. _exit_tree is called directly on
 	# the detached instance; it must cope with no viewport.
 	var template := SkinnedBsrAssembler.AssembledCharacter.new()
 	template.skeleton = Skeleton3D.new()
 	var skeleton := template.skeleton
-	a._npc_model_cache["probe.bsr"] = template
+	a._npc_templates._by_model["probe.bsr"] = template
 	a._exit_tree()
 	_check(not is_instance_valid(skeleton), "_exit_tree frees the NPC templates")
-	_check(a._npc_model_cache.is_empty(), "_exit_tree empties the NPC template cache")
+	_check(a._npc_templates.size() == 0, "_exit_tree empties the NPC template cache")
 	_check(a._ground_texture_cache.is_empty() and a._water_frames_cache.is_empty()
 			and not a._water_frames_load_attempted and not a._environment_load_attempted,
 		"_exit_tree clears this instance's ground, water and environment caches")

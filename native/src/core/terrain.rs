@@ -70,6 +70,10 @@ fn vec_for<T>(want: usize, cap: usize) -> Result<Vec<T>, String> {
 // .m
 
 pub const MAPM_MAGIC: &str = "JMXVMAPM";
+use std::collections::BTreeMap;
+
+use crate::core::gdmath::{gmax, V3};
+
 const MAPM_HEADER_LEN: usize = 12;
 pub const MAPM_BLOCK_COUNT: usize = 36;
 pub const MAPM_VERTEX_COUNT: usize = 17 * 17;
@@ -408,6 +412,179 @@ pub fn lightmap_add(rgb: &[u8], add: [u8; 3]) -> Result<Vec<u8>, String> {
         }
     }
     Ok(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The textured ground surfaces
+
+/// MapmTerrainBuilder's grid: 6 x 6 blocks of 17 x 17 vertices sharing their borders.
+pub const GRID_SIDE: usize = 97;
+const BLOCK_SIDE: usize = 17;
+const TEXCOORD_PER_VERTEX: f64 = 0.25;
+/// MapmTerrainBuilder.TEXTURE_MATRIX_SCALES.
+const TEXTURE_MATRIX_SCALES: [f64; 8] = [1.0, 0.5, 0.25, 2.0, 4.0, 0.0, 0.0, 0.0];
+/// MapmTerrainBuilder.UNKNOWN_TILE_COLOR, each channel.
+const UNKNOWN_TILE: f32 = 0.5;
+
+/// One pass's vertex buffers, MapmTerrainBuilder's `new_buffer`.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct GroundBuffer {
+    pub key: i32,
+    pub blend: bool,
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub uv2s: Vec<[f32; 2]>,
+    pub colors: Vec<[f32; 4]>,
+    pub indices: Vec<i32>,
+}
+
+/// The light terms of `_textured_surfaces_from_cells`; `dir` zero means no baked light.
+#[derive(Debug, Clone, Copy)]
+pub struct GroundLight {
+    pub dir: V3,
+    pub diffuse: [f32; 3],
+    pub ambient: [f32; 3],
+    pub dynamic: bool,
+}
+
+/// MapmTerrainBuilder._textured_surfaces_from_cells over a whole region: the base surface first,
+/// then the opaque passes and the blended ones, each by ascending key. `known` holds the texture
+/// ids the region's lookup has. The arithmetic is GDScript's: 64-bit floats, stored as 32.
+pub fn ground_surfaces(m: &Mapm, tile_size: f64, known: &[i32], light: GroundLight) -> Vec<GroundBuffer> {
+    const N: usize = GRID_SIDE;
+    let extra_len = m.vertex_len - 4;
+    let mut has = [false; 1024];
+    for &k in known {
+        if (0..1024).contains(&k) {
+            has[k as usize] = true;
+        }
+    }
+    // _full_region_cells: a border vertex is the later block's.
+    let mut height = vec![0f32; N * N];
+    let mut keys = vec![-1i32; N * N];
+    let mut repeats = vec![TEXCOORD_PER_VERTEX; N * N];
+    for b in 0..MAPM_BLOCK_COUNT {
+        for v in 0..MAPM_VERTEX_COUNT {
+            let r = b / 6 * (BLOCK_SIDE - 1) + v / BLOCK_SIDE;
+            let c = b % 6 * (BLOCK_SIDE - 1) + v % BLOCK_SIDE;
+            let from = b * MAPM_VERTEX_COUNT + v;
+            let word = u16_at(&m.extras, from * extra_len);
+            let id = (word & 0x3ff) as i32;
+            height[r * N + c] = m.heights[from];
+            keys[r * N + c] = if has[id as usize] { id } else { -1 };
+            repeats[r * N + c] = TEXCOORD_PER_VERTEX * TEXTURE_MATRIX_SCALES[(word >> 13) as usize & 7];
+        }
+    }
+
+    let bake = light.dir.length_squared() > 0.0;
+    let dir = light.dir.normalized();
+    let dynamic = light.dynamic && bake;
+    let (diffuse, ambient) = if dynamic { ([1.0; 3], [0.0; 3]) } else { (light.diffuse, light.ambient) };
+    let mut positions = Vec::with_capacity(N * N);
+    let mut normals = Vec::with_capacity(N * N);
+    let mut uv2s = Vec::with_capacity(N * N);
+    let mut lit = Vec::with_capacity(N * N);
+    let lightmap_coord = |i: usize| (i as f64 / 96.0 * 0.998046875 + 0.0009765625) as f32;
+    for r in 0..N {
+        for c in 0..N {
+            positions.push([(c as f64 * tile_size) as f32, height[r * N + c], (r as f64 * tile_size) as f32]);
+            uv2s.push([lightmap_coord(c), lightmap_coord(r)]);
+            // _estimate_normal
+            let (c0, c1) = (c.saturating_sub(1), (c + 1).min(N - 1));
+            let (r0, r1) = (r.saturating_sub(1), (r + 1).min(N - 1));
+            let slope_x = (height[r * N + c1] as f64 - height[r * N + c0] as f64) / ((c1 - c0) as f64 * tile_size);
+            let slope_z = (height[r1 * N + c] as f64 - height[r0 * N + c] as f64) / ((r1 - r0) as f64 * tile_size);
+            let n = V3(-slope_x as f32, 1.0, -slope_z as f32).normalized();
+            normals.push([n.0, n.1, n.2]);
+            // _lit_vertex_color
+            lit.push(if bake {
+                let ndotl = gmax(n.normalized().dot(dir) as f64, 0.0);
+                let ch = |i: usize| (ndotl * diffuse[i] as f64 + ambient[i] as f64).clamp(0.0, 1.0) as f32;
+                [ch(0), ch(1), ch(2)]
+            } else {
+                [1.0; 3]
+            });
+        }
+    }
+
+    let tinted = |tint: f32, l: [f32; 3], a: f32| {
+        let ch = |i: usize| (tint as f64 * l[i] as f64) as f32;
+        [ch(0), ch(1), ch(2), a]
+    };
+    let mut base = GroundBuffer { key: -1, ..Default::default() };
+    base.colors = lit
+        .iter()
+        .map(|&l| if dynamic { [l[0], l[1], l[2], 1.0] } else { tinted(UNKNOWN_TILE, l, 1.0) })
+        .collect();
+    base.indices.reserve((N - 1) * (N - 1) * 6);
+
+    let mut opaque: BTreeMap<i32, GroundBuffer> = BTreeMap::new();
+    let mut blended: BTreeMap<i32, GroundBuffer> = BTreeMap::new();
+    let emit = |buf: &mut GroundBuffer, r: usize, c: usize, idx: [usize; 4], alphas: [f32; 4], repeat: f64, tint: f32| {
+        let at = buf.positions.len() as i32;
+        for i in 0..4 {
+            buf.positions.push(positions[idx[i]]);
+            buf.normals.push(normals[idx[i]]);
+            buf.uv2s.push(uv2s[idx[i]]);
+            let l = lit[idx[i]];
+            buf.colors.push(if dynamic { [l[0], l[1], l[2], alphas[i]] } else { tinted(tint, l, alphas[i]) });
+        }
+        let (u0, u1) = ((c as f64 * repeat) as f32, ((c + 1) as f64 * repeat) as f32);
+        let (v0, v1) = ((r as f64 * repeat) as f32, ((r + 1) as f64 * repeat) as f32);
+        buf.uvs.extend_from_slice(&[[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+        buf.indices.extend_from_slice(&[at, at + 1, at + 2, at, at + 2, at + 3]);
+    };
+    for r in 0..N - 1 {
+        for c in 0..N - 1 {
+            let i00 = r * N + c;
+            let idx = [i00, i00 + 1, i00 + N + 1, i00 + N];
+            base.indices.extend_from_slice(&[i00, i00 + 1, i00 + N + 1, i00, i00 + N + 1, i00 + N].map(|i| i as i32));
+            // The corners' distinct keys in the order met, with their counts.
+            let mut met = [(-1i32, 0usize); 4];
+            let mut n = 0;
+            for &i in &idx {
+                match met[..n].iter_mut().find(|e| e.0 == keys[i]) {
+                    Some(e) => e.1 += 1,
+                    None => {
+                        met[n] = (keys[i], 1);
+                        n += 1;
+                    }
+                }
+            }
+            let (mut dominant, mut best) = (-1, 0);
+            for &(k, count) in &met[..n] {
+                if k != -1 && count > best {
+                    (dominant, best) = (k, count);
+                }
+            }
+            let repeat = idx.iter().find(|&&i| keys[i] == dominant).map_or(TEXCOORD_PER_VERTEX, |&i| repeats[i]);
+            let buf = opaque.entry(dominant).or_insert_with(|| GroundBuffer { key: dominant, ..Default::default() });
+            emit(buf, r, c, idx, [1.0; 4], repeat, if dominant != -1 { 1.0 } else { UNKNOWN_TILE });
+            for &(k, _) in &met[..n] {
+                if k == dominant || k == -1 {
+                    continue;
+                }
+                let mut alphas = [0f32; 4];
+                let mut repeat = TEXCOORD_PER_VERTEX;
+                for i in 0..4 {
+                    if keys[idx[i]] == k {
+                        alphas[i] = 1.0;
+                        repeat = repeats[idx[i]];
+                    }
+                }
+                let buf = blended.entry(k).or_insert_with(|| GroundBuffer { key: k, blend: true, ..Default::default() });
+                emit(buf, r, c, idx, alphas, repeat, 1.0);
+            }
+        }
+    }
+    base.positions = positions;
+    base.normals = normals;
+    base.uv2s = uv2s;
+    let mut out = vec![base];
+    out.extend(opaque.into_values());
+    out.extend(blended.into_values());
+    out
 }
 
 #[cfg(test)]

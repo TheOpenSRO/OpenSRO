@@ -217,7 +217,14 @@ static func build_full_region_mesh_textured(region: MapmReader.ParsedRegion, tex
 ## surface carries its "tint" and "dynamic": true, and _surface_material
 ## gives it TerrainLight's material, which applies the day phase's diffuse,
 ## ambient and shadow itself. light_diffuse / light_ambient are then unused.
-static func build_full_region_surfaces_textured(region: MapmReader.ParsedRegion, texture_lookup: Dictionary, light_dir: Vector3 = Vector3.ZERO, light_diffuse: Color = Color.WHITE, light_ambient: Color = Color.BLACK, shadow_map: PackedByteArray = PackedByteArray(), dynamic: bool = false) -> Array:
+## With `mapm_bytes`, the file `region` was read from, the native library
+## builds the vertex buffers (_surfaces_native), the same bits as the loops
+## below (tools/native_parity_terrain.gd, `ground`).
+static func build_full_region_surfaces_textured(region: MapmReader.ParsedRegion, texture_lookup: Dictionary, light_dir: Vector3 = Vector3.ZERO, light_diffuse: Color = Color.WHITE, light_ambient: Color = Color.BLACK, shadow_map: PackedByteArray = PackedByteArray(), dynamic: bool = false, mapm_bytes: PackedByteArray = PackedByteArray()) -> Array:
+	if not mapm_bytes.is_empty():
+		var native := _surfaces_native(mapm_bytes, texture_lookup, light_dir, light_diffuse, light_ambient, dynamic)
+		if not native.is_empty():
+			return native
 	var bands_per_side := MapmReader.BLOCKS_PER_SIDE
 	if region.blocks.size() != bands_per_side * bands_per_side:
 		push_error("MapmTerrainBuilder: region has %d blocks, want %d" % [region.blocks.size(), bands_per_side * bands_per_side])
@@ -362,6 +369,45 @@ static func surface_faces(surfaces: Array) -> PackedVector3Array:
 			faces[w] = positions[i].snapped(snap)
 			w += 1
 	return faces
+
+## _textured_surfaces_from_cells' surfaces with their buffers built by the
+## native library; empty without one that has the call.
+static func _surfaces_native(mapm_bytes: PackedByteArray, texture_lookup: Dictionary, light_dir: Vector3, light_diffuse: Color, light_ambient: Color, dynamic: bool) -> Array:
+	var native := NativeAssets.terrain()
+	if native == null or not native.has_method("ground_surfaces"):
+		return []
+	var known := PackedInt32Array()
+	for id in texture_lookup:
+		known.append(int(id))
+	var passes: Array = native.call("ground_surfaces", mapm_bytes, TILE_SIZE, known, light_dir, light_diffuse, light_ambient, dynamic)
+	var baked := light_dir.length_squared() > 0.0
+	dynamic = dynamic and baked
+	var surfaces: Array = []
+	var overlays: Array = []
+	for i in range(passes.size()):
+		var p: Dictionary = passes[i]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = p["vertex"]
+		arrays[Mesh.ARRAY_NORMAL] = p["normal"]
+		if i > 0:
+			arrays[Mesh.ARRAY_TEX_UV] = p["uv"]
+		arrays[Mesh.ARRAY_TEX_UV2] = p["uv2"]
+		arrays[Mesh.ARRAY_COLOR] = p["color"]
+		arrays[Mesh.ARRAY_INDEX] = p["index"]
+		var surface := {"arrays": arrays, "texture_key": int(p["key"]), "blend": bool(p["blend"]), "unshaded": baked}
+		if i == 0:
+			surface["base"] = true
+		if dynamic:
+			surface["dynamic"] = true
+			surface["tint"] = _vertex_color() if i == 0 or int(p["key"]) == -1 else Color.WHITE
+		if surface["blend"]:
+			surface["overlay_rank"] = overlays.size()
+			overlays.append(surface)
+		surfaces.append(surface)
+	for overlay: Dictionary in overlays:
+		overlay["overlay_count"] = overlays.size()
+	return surfaces
 
 ## Shared real 6x6-block stitching behind build_full_region_mesh and
 ## build_full_region_mesh_textured -- see either's doc comment for the
