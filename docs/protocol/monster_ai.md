@@ -2809,7 +2809,7 @@ string `deadRefusal` = "you are dead", OpenSRO's wording):
 
 **Left allowed while dead, one by one** (round 550; each is a request OpenSRO handles that the
 engine's `0x4c07`/life-state guards were not found on, or whose retail handler was not read for
-one). `OpGuildJoin`, `OpGuildLeave`, `OpGuildInfo`, `OpGuildPoints` (the read-back): not gated --
+one). `OpGuildJoin`, `OpGuildInfo`, `OpGuildPoints` (the read-back): not gated --
 the functions returning `0x4c07` in `SR_GameServer.exe` are the founder's pre-check, the points
 credit (`CGuildManager::RequestAddGuildPoints`), the level-up, the notice (`FUN_005c6480`, job
 10), the alliance request and the point donation (`FUN_005c7880`, job `0x2a`), and the guild-named

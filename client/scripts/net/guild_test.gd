@@ -88,12 +88,6 @@ func _test_decode_result_error() -> void:
 	_check(result.error == "guild name already taken", "error round-trips")
 	_check(result.members.size() == 0, "no members alongside an error")
 
-func _test_decode_leave_result() -> void:
-	var payload := PackedByteArray([1, 0, 0])
-	var result := GuildNet.decode_leave_result(payload)
-	_check(result.error == "", "no decode error")
-	_check(result.ok, "ok is true")
-
 ## An OpGuildPointsResult payload built by hand, byte for byte as
 ## session.GuildPointsResult.Encode writes it (round 525): the error string,
 ## then guild id (s64), GatheredSP (s64), a u16 count and per member a
@@ -221,7 +215,6 @@ func _init() -> void:
 	_test_encode_join()
 	_test_decode_result()
 	_test_decode_result_error()
-	_test_decode_leave_result()
 	_test_encode_points()
 	_test_decode_points_result()
 	_test_encode_level()

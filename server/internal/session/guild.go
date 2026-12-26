@@ -24,8 +24,6 @@ const (
 	OpGuildCreateResult uint16 = 0x0091 // server -> client
 	OpGuildJoin         uint16 = 0x0092 // client -> server
 	OpGuildJoinResult   uint16 = 0x0093 // server -> client
-	OpGuildLeave        uint16 = 0x0094 // client -> server
-	OpGuildLeaveResult  uint16 = 0x0095 // server -> client
 	OpGuildInfo         uint16 = 0x0096 // client -> server
 	OpGuildInfoResult   uint16 = 0x0097 // server -> client
 	// OpGuildPoints asks for the guild's points (round 525): GatheredSP and
@@ -191,22 +189,6 @@ func DecodeGuildCreateRequest(data []byte) (*GuildCreateRequest, error) {
 		return nil, fmt.Errorf("session: decoding GuildCreateRequest: guild name: %w", err)
 	}
 	return &GuildCreateRequest{CharacterName: fields[0], GuildName: guildNames[0]}, nil
-}
-
-// GuildLeaveResult is the OpGuildLeaveResult payload.
-type GuildLeaveResult struct {
-	OK     bool
-	Reason string
-}
-
-func (r *GuildLeaveResult) Encode() []byte { return encodeOKReason(r.OK, r.Reason) }
-
-func DecodeGuildLeaveResult(data []byte) (*GuildLeaveResult, error) {
-	ok, reason, err := decodeOKReason(data)
-	if err != nil {
-		return nil, fmt.Errorf("session: decoding GuildLeaveResult: %w", err)
-	}
-	return &GuildLeaveResult{OK: ok, Reason: reason}, nil
 }
 
 // GuildPointsMember is one member's share of the guild's points on the wire:
@@ -382,7 +364,7 @@ func guildLevelResult(g *guild.Guild, levelledUp bool) *GuildLevelResult {
 }
 
 // GuildHandler returns a gateway.Handler implementing
-// OpGuildCreate/OpGuildJoin/OpGuildLeave/OpGuildInfo/OpGuildPoints/
+// OpGuildCreate/OpGuildJoin/OpGuildInfo/OpGuildPoints/
 // OpGuildLevel against guilds. hub is the world hub whose life state the
 // founder's and the level-up's "must be alive" tests read (round 550); nil
 // leaves HP > 0 as the whole of that test, as before.
@@ -429,8 +411,6 @@ func GuildHandler(chars character.Store, guilds guild.Store, hub *world.Hub) gat
 			return handleGuildCreate(ctx, sess, p, chars, guilds, hub)
 		case OpGuildJoin:
 			return handleGuildJoin(ctx, sess, p, chars, guilds, hub)
-		case OpGuildLeave:
-			return handleGuildLeave(ctx, sess, p, chars, guilds, hub)
 		case OpGuildGrantName:
 			return handleGuildGrantName(ctx, sess, p, guilds, hub)
 		case OpGuildInfo:
@@ -748,40 +728,6 @@ func handleGuildJoin(ctx context.Context, sess *gateway.Session, p *proto.Packet
 	// Round 821: the block, to the new member (s:0x5c8d40) and the members
 	// in the world.
 	broadcastGuildBlock(ctx, g)
-	return nil
-}
-
-func handleGuildLeave(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, guilds guild.Store, hub *world.Hub) error {
-	// Round 869: the session's own world (gameworlds.go).
-	hub = hub.For(sess)
-	req, err := DecodeCharacterNameRequest(p.Data)
-	if err != nil {
-		return sess.Send(&proto.Packet{Opcode: OpGuildLeaveResult, Data: (&GuildLeaveResult{Reason: "malformed request"}).Encode()})
-	}
-	characterID, errStr := resolveCharacterID(ctx, sess, chars, req.Name)
-	if errStr != "" {
-		return sess.Send(&proto.Packet{Opcode: OpGuildLeaveResult, Data: (&GuildLeaveResult{Reason: errStr}).Encode()})
-	}
-
-	var unionBefore *guild.Union
-	var was *guild.Guild
-	if g, gerr := guilds.GetByCharacter(ctx, characterID); gerr == nil {
-		unionBefore, was = unionBeforeDisband(ctx, g.ID), g
-	}
-	gid, left, err := guilds.Leave(ctx, characterID)
-	if err != nil {
-		return sess.Send(&proto.Packet{Opcode: OpGuildLeaveResult, Data: (&GuildLeaveResult{Reason: guildErrorMessage(err)}).Encode()})
-	}
-	if err := sess.Send(&proto.Packet{Opcode: OpGuildLeaveResult, Data: (&GuildLeaveResult{OK: true}).Encode()}); err != nil {
-		return err
-	}
-	// Round 814: the line goes (OURS: the original's removal path is OPEN).
-	refreshGuildPlate(hub, characterID, nil)
-	if left == nil && unionBefore != nil {
-		// Round 842: the last member's leave deleted the guild, and the
-		// store freed its union slot: the union is told.
-		unionLeft(ctx, unionBefore, gid, guild.UnionOutLeft, was)
-	}
 	return nil
 }
 

@@ -105,10 +105,9 @@ func TestGuildCreateRequestRoundTrip(t *testing.T) {
 }
 
 // TestGuildFullFlow logs two accounts in on separate connections, has one
-// found a guild and the other join it, confirms both see the correct
-// roster, then has the founder leave and confirms leadership passes to the
-// remaining member rather than disbanding the guild -- all through the
-// real server stack against a real Postgres-backed guild.Store.
+// found a guild and the other join it, and confirms both see the correct
+// roster -- all through the real server stack against a real
+// Postgres-backed guild.Store.
 func TestGuildFullFlow(t *testing.T) {
 	ctx := context.Background()
 	accounts := account.NewMemStore()
@@ -170,14 +169,6 @@ func TestGuildFullFlow(t *testing.T) {
 	}
 	if len(gr.Members) != 2 {
 		t.Fatalf("got %+v, want 2 members after join", gr)
-	}
-
-	// Alice (the founder) leaves; leadership should pass to Bram rather
-	// than disbanding the guild, since he's the only member left.
-	resp = doSend(connA, rA, OpGuildLeave, (&CharacterNameRequest{Name: "Aria"}).Encode())
-	lr, err := DecodeGuildLeaveResult(resp.Data)
-	if err != nil || !lr.OK {
-		t.Fatalf("leave guild failed: err=%v result=%+v", err, lr)
 	}
 }
 

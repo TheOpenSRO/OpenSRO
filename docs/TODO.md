@@ -428,13 +428,8 @@ In order. Each is checked off here when it ships in a release, with its round in
       so a guildless player who sends the buy is served. Needed: import the goods' device-8
       amounts, add the two refusals, and spend the points (its own item below, "The guild stores'
       guild-point price"; `character_state.md`, "What the server checks at a guild store (round
-      530)"). (Settled by round 822: members hear a leave by 0x38F5 type 3, and a master
-      cannot leave. What follows is as it was before:) the guild state behind the menu can go stale, because the server
-      sends no guild broadcasts (`session/guild.go` answers only the requester). When the master
-      leaves, `guild.Store.Leave` hands leadership to the longest-standing member, whose client
-      keeps `_guild_master` false and still offers "Leave guild." until its next `guild_info`
-      reply (world entry, or opening the guild window); only a refused leave asks again
-      (disclosed in round 523). The job-guild NPCs (the 14 codenames the server gives ids
+      530)"). The guild state behind the menu follows the guild's
+      updates since round 822: members hear a leave by 0x38F5 type 3, and a master cannot leave. The job-guild NPCs (the 14 codenames the server gives ids
       0x14/0x16/0x15, e.g. `NPC_CH_DOCTOR`) show the archive's join line, such as "Join merchant
       guild", to a jobless player (round 526). Still open there: choosing it only says it is not
       available yet, and the client does not track the player's job, so a player with a job

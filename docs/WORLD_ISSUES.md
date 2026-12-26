@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1135 — The old guild leave request is gone (pull request #51 from Zeidev)
+
+- The old leave request 0x0094 and its reply 0x0095 (OURS, rounds before 822) are gone from the client and the server. The client has left a guild with the original's 0x70F2 since round 822, which tells every member (0x38F5) and which a master cannot use (s:0x515070); the old request let a master leave and hand the guild on, and told nobody.
+- A new test holds that a master's 0x70F2 gets no reply and changes nothing. The tests that used 0x0094 now use 0x70F2, or are gone where they tested a master's leave.
+- The client half is only removed code. A server change: it needs a server update.
+
 ## Round 1134 — One-shot clips start at their first frame (pull request #52 from Zeidev)
 
 - A one-shot clip (an attack, a hit, a death) starts at its first frame when the rendered frame runs several physics steps: its start is the clip clock with the steps held for the next tick (MonsterCrowd.TickGate.now). Before, those steps were counted as time already played, so the clip began up to a frame's steps in, at a low frame rate (round 664's review, L1). The fade into it is timed the same way.

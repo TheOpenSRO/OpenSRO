@@ -218,3 +218,36 @@ func TestGuild822InviteRefusedAndTimedOut(t *testing.T) {
 	g.send(t, g.connB, guild.OpInvite, uidBytes(g.aria))
 	noOp(t, g.connB, g.rB, guild.OpInviteResult)
 }
+
+// installGuildLeaveNPC puts the guild NPC at (100, 0) and moves the two
+// fixture players into its reach, for tests that send the retail leave
+// request (0x70F2, an NPC uid).
+func installGuildLeaveNPC(t *testing.T, f *deadWorldFixture) uint32 {
+	t.Helper()
+	keeper := npcAt(9, 100, 0, npcspawn.FromNest)
+	keeper.Code = "NPC_T_GUILD"
+	keeper.Flags, keeper.Interact = npcspawn.FlagInteractions, []byte{guildNPCInteraction}
+	installNPCsForTest(t, keeper)
+	ea, _ := f.hub.FindByName("Aria")
+	eb, _ := f.hub.FindByName("Bram")
+	f.hub.Relocate(ea.Session, world.Position{X: 50, Z: 0}, world.MoveRelocate, 0)
+	f.hub.Relocate(eb.Session, world.Position{X: 55, Z: 0}, world.MoveRelocate, 0)
+	return keeper.UID
+}
+
+// The master's 0x70F2 is silent and changes nothing (s:0x515070 returns
+// before the job when the character is the master).
+func TestGuild822MasterLeaveChangesNothing(t *testing.T) {
+	g := startGuild822(t)
+	ctx := context.Background()
+	res := g.create(t, g.connA, g.rA, g.aria, "Verizon")
+	if res[0] != 1 {
+		t.Fatalf("create % x", res)
+	}
+	g.send(t, g.connA, guild.OpLeave, uidBytes(int64(g.npc)))
+	noOp(t, g.connA, g.rA, guild.OpLeaveResult)
+	got, err := g.guilds.GetByCharacter(ctx, g.aria)
+	if err != nil || got == nil || got.LeaderID != g.aria || len(got.Members) != 1 {
+		t.Fatalf("after the master's leave: %+v (err=%v), want the unchanged guild", got, err)
+	}
+}

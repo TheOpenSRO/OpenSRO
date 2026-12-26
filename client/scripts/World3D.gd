@@ -2480,7 +2480,6 @@ func _ready() -> void:
 
 	NetClient.guild_create_result.connect(_on_guild_create_result)
 	NetClient.guild_join_result.connect(_on_guild_result)
-	NetClient.guild_leave_result.connect(_on_guild_leave_result)
 	NetClient.guild_info_result.connect(_on_guild_result)
 	# Round 814: a character's guild line changed (0x30FF / 0x3256).
 	NetClient.guild_line_changed.connect(_on_guild_line_changed)
@@ -10308,13 +10307,7 @@ var _talk_npc_code := ""
 ## talk lines (NpcServiceReader.guild_services, round 521): -1 until a guild
 ## reply arrives (the NPC then keeps the "Guild" placeholder), 0 for no
 ## guild, else the guild's id. _guild_master is whether the player leads it.
-## It can go stale: the server sends no guild broadcasts (session/guild.go
-## answers only the requester), so only this player's own replies move it.
-## When the leader leaves, guild.Store.Leave hands leadership to the
-## longest-standing member, who is not told -- that client keeps
-## _guild_master false and still offers "Leave guild." until its next
-## guild_info reply (world entry, or opening the guild window). Only a refused
-## leave asks the server again (_on_guild_leave_result).
+## The guild's updates move it too (round 822, _on_guild_data_changed).
 var _guild_id := -1
 var _guild_master := false
 ## The guild's points as the server last reported them (round 525), for the
@@ -43694,24 +43687,6 @@ func _on_guild_create_result(result: GuildNet.Result) -> void:
 		_log_system(_resolve_any_text(result.error, result.error))
 	elif result.error != "":
 		_log_system("Could not found the guild: %s" % result.error)
-
-## A leave reply. Success leaves the player guildless (round 521), so a guild
-## NPC's open talk menu turns to the create line. A refusal means the state
-## this client held may be stale -- the server's "not in a guild" is exactly
-## that -- so it asks for the guild again, and the info reply
-## (_on_guild_result) sets the state and the menu right.
-func _on_guild_leave_result(ok: bool, reason: String) -> void:
-	if ok:
-		_guild_id = 0
-		_guild_master = false
-		_guild_roster = null
-		_clear_guild_points()
-		_log_system("Left the guild.")
-	else:
-		_log_system("Leave failed: %s" % reason)
-		if NetClient.is_connected_to_server():
-			NetClient.guild_info(NetClient.current_character_name)
-	_refresh_open_talk_menu()
 
 # --- The duel (OpenSRO's own; DuelNet) ------------------------------------------
 #

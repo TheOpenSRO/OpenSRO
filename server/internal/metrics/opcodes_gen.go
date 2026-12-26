@@ -98,8 +98,6 @@ var knownOpcodes = map[uint16]string{
 	0x0091: "guild",
 	0x0092: "guild",
 	0x0093: "guild",
-	0x0094: "guild",
-	0x0095: "guild",
 	0x0096: "guild",
 	0x0097: "guild",
 	0x0098: "guild",

@@ -92,6 +92,7 @@ func TestRound814GrantNameFlow(t *testing.T) {
 	f := startDeadWorldFixtureWith(t, func(chars character.Store, hub *world.Hub) gateway.Handler {
 		return testGuildHandler(t, chars, guilds, hub)
 	})
+	npc := installGuildLeaveNPC(t, f)
 	ctx := context.Background()
 	aria, _ := f.chars.GetByID(ctx, f.aria)
 	qualifyFounder(t, f.chars, aria)
@@ -178,17 +179,18 @@ func TestRound814GrantNameFlow(t *testing.T) {
 	}
 
 	// He leaves: the line goes, to both.
-	f.send(t, f.connB, OpGuildLeave, (&CharacterNameRequest{Name: "Bram"}).Encode())
-	if lr, err := DecodeGuildLeaveResult(f.read(t, f.connB, f.rB).Data); err != nil || !lr.OK {
-		t.Fatalf("leave: %+v %v", lr, err)
+	f.send(t, f.connB, guild.OpLeave, uidBytes(int64(npc)))
+	if r := nextOp(t, f.connB, f.rB, guild.OpLeaveResult).Data; r[0] != 1 {
+		t.Fatalf("leave % x", r)
 	}
-	// Round 822: as the original's 0x3100 {u32 uid}.
+	// Round 822: as the original's 0x3100 {u32 uid}, after the request's
+	// member-left update.
 	for _, c := range []struct {
 		conn net.Conn
 		r    *bufio.Reader
 	}{{f.connB, f.rB}, {f.connA, f.rA}} {
-		p := f.read(t, c.conn, c.r)
-		if p.Opcode != guild.OpObjectLeft || !bytes.Equal(p.Data, guild.EncodeObjectLeft(uint32(f.bram))) {
+		p := nextOp(t, c.conn, c.r, guild.OpObjectLeft)
+		if !bytes.Equal(p.Data, guild.EncodeObjectLeft(uint32(f.bram))) {
 			t.Fatalf("the line taken away: %#04x % x", p.Opcode, p.Data)
 		}
 	}

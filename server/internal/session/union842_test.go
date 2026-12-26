@@ -50,8 +50,7 @@ func readN(t *testing.T, f *deadWorldFixture, conn net.Conn, r *bufio.Reader, n 
 // Beta form one through the GM's /union: both are sent the union (0x3102,
 // the client's FUN_0099a810 layout) and every member's line again with the
 // union id (0x30FF), and the spawn record carries it; Beta leaves: 0x38F5
-// type 0x12 {1, Beta} to both and the lines with no union; they ally again
-// and Beta's last member leaves, deleting it: Alpha is told 0x12 too.
+// type 0x12 {1, Beta} to both and the lines with no union.
 func TestRound842UnionFlow(t *testing.T) {
 	guilds := guild.NewMemStore()
 	f := startDeadWorldFixtureWith(t, func(chars character.Store, hub *world.Hub) gateway.Handler {
@@ -166,33 +165,5 @@ func TestRound842UnionFlow(t *testing.T) {
 	}
 	if _, err := cmds.Leave(ctx, f.bram, ""); err == nil {
 		t.Fatal("leaving no union was taken")
-	}
-
-	// Allied again; Bram, Beta's only member, leaves his guild: it is
-	// deleted, and Alpha is told 0x12 {1, Beta}.
-	if _, err := cmds.Join(ctx, f.bram, "Alpha"); err != nil {
-		t.Fatal(err)
-	}
-	readN(t, f, f.connA, f.rA, 3)
-	readN(t, f, f.connB, f.rB, 3)
-	f.send(t, f.connB, OpGuildLeave, (&CharacterNameRequest{Name: "Bram"}).Encode())
-	if lr, err := DecodeGuildLeaveResult(f.read(t, f.connB, f.rB).Data); err != nil || !lr.OK {
-		t.Fatalf("leave: %+v %v", lr, err)
-	}
-	var got []*proto.Packet
-	for i := 0; i < 3; i++ {
-		got = append(got, f.read(t, f.connA, f.rA))
-	}
-	var told bool
-	for _, p := range got {
-		if p.Opcode == guild.OpUpdate && bytes.Equal(p.Data, out) {
-			told = true
-		}
-	}
-	if !told {
-		t.Fatalf("Alpha was not told Beta left: %v", got)
-	}
-	if u, _ := guilds.UnionOf(ctx, ga.GuildID); u != nil {
-		t.Fatalf("Alpha is still in %+v", u)
 	}
 }
