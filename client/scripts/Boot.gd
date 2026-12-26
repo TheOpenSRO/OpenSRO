@@ -12,7 +12,10 @@ extends Node
 # release yet). Runs once at boot, before Login -- a real newer build
 # found is offered as an opt-in prompt, never applied silently.
 
+const LOGIN_SCENE := "res://scenes/Login.tscn"
+
 var _updater: AutoUpdater
+var _login: PackedScene = null
 
 func _ready() -> void:
 	# Round 858: the window hole census in a real run (OPENSRO_QA_HOLES; HoleCensus).
@@ -89,6 +92,12 @@ func _ready() -> void:
 	_updater.check_failed.connect(_on_update_check_failed)
 	_updater.update_failed.connect(_on_update_failed)
 	_updater.check_for_update()
+	# Round 1151: what comes next loads while the check is out. Login first and
+	# here, so that the world's scripts, on their loader thread, are not loaded
+	# by two threads at once.
+	if OS.get_environment("OPENSRO_QA_QUIT_AT_LOGIN") != "1":
+		_login = load(LOGIN_SCENE) as PackedScene
+		FrontEndBackdrop.preload_world()
 
 func _on_update_check_failed(reason: String) -> void:
 	# A real update check failing (no network, GitHub unreachable, etc.)
@@ -147,4 +156,7 @@ func _proceed_to_login() -> void:
 	# Deferred: calling change_scene_to_file directly from _ready() fights
 	# the scene tree's own in-progress node-addition for this node,
 	# producing "Parent node is busy adding/removing children" errors.
-	get_tree().change_scene_to_file.call_deferred("res://scenes/Login.tscn")
+	if _login != null:
+		get_tree().change_scene_to_packed.call_deferred(_login)
+	else:
+		get_tree().change_scene_to_file.call_deferred(LOGIN_SCENE)

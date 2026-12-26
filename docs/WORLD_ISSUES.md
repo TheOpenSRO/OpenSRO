@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1151 — The start does not wait for a silent network
+
+- The update check has 5 seconds (OURS). It had no limit, and the login screen waits for it: MEASURED, a connection that never answered held the first screen for the 28 s of the run.
+- The login screen and then the world's scripts load while the check is out, not after it. MEASURED with a check answered at once, launch to the title's flight, two runs each: three Intel HD 630 PCs 15.4-16.8 s to 15.2-16.3 s, an AMD handheld 10.3-10.4 s to 10.0-10.2 s. A slower check hides more of it.
+- MEASURED and not kept: not drawing the world behind the loading screen. An entry took as long on all four PCs (5.5-6.1 s and 5.7-5.9 s on the Intel ones).
+- OPEN, where a start's time goes on an HD 630: 3.8 s from the engine's start to the first script, 4.5 s compiling the world's scripts on their thread, 4.4 s building the title's 24 cells.
+
 ## Round 1150 — Entering the world takes about half the time
 
 - MEASURED, Jangan offline, 25 cells, from the first cell to the last, v0.1.828 against this, three runs each: three Intel HD 630 PCs 11.0-13.8 s to 6.2-6.9 s; an AMD handheld (Z1 Extreme) 6.5-8.5 s to 4.1-4.9 s. About 0.7 s of the old and new times there is `NpcFacing`'s stand-in, which only a run without a server pays; `OPENSRO_QA_LOCAL_NPCS=angle` now leaves it out.

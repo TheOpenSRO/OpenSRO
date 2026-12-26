@@ -45,6 +45,9 @@ const RELAUNCH_BAT := "opensro_update_relaunch.bat"
 ## new one anyway: 60 polls about a second apart. OURS.
 const RELAUNCH_POLLS := 60
 
+## The login screen waits for the check (Boot): a connection that never answers
+## fails it after this long (OURS, round 1151; until then it had no limit).
+const CHECK_TIMEOUT_S := 5.0
 var _check_request: HTTPRequest
 var _download_request: HTTPRequest
 var _pending_asset_name := ""
@@ -53,6 +56,7 @@ var _pending_digest := ""
 
 func _ready() -> void:
 	_check_request = HTTPRequest.new()
+	_check_request.timeout = CHECK_TIMEOUT_S
 	add_child(_check_request)
 	_check_request.request_completed.connect(_on_check_completed)
 
