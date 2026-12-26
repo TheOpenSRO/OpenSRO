@@ -27,9 +27,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -166,7 +168,7 @@ func fgwMoveLimits(ctx context.Context, characterID int64, d time.Duration) gm.R
 	now := time.Now()
 	moved := 0
 	for _, j := range jobs {
-		if j.Type != TimedJobWorldGroup && j.Type != TimedJobItemCoolTime {
+		if j.Type != TimedJobWorldGroup && (j.Type != TimedJobItemCoolTime || !keyHasGroup(uint32(j.Key), gameworld.HoleCoolGroup) || j.Sub != "") {
 			continue
 		}
 		j.Start, j.End = j.Start.Add(-d), j.End.Add(-d)
@@ -207,18 +209,62 @@ func fgwKill(hub *world.Hub, e world.Entity, args []string) gm.Result {
 		if m.HP <= 0 {
 			continue
 		}
-		dead, died, ok, watchers, hits := damageMonsterWatched(hub, w.Monsters, m.ID, e.CharacterID, m.HP)
-		if !ok || !died {
-			continue
+		if killInLayer(hub, w, parties, m, e.CharacterID) {
+			killed++
 		}
-		killed++
-		msg := (&MonsterDied{MonsterID: dead.ID}).Encode()
-		for _, o := range watchers {
-			sendMonsterPush(o.Session, &proto.Packet{Opcode: OpMonsterDied, Data: msg})
-		}
-		noteMonsterKilled(hub, parties, hits, dead)
 	}
 	return gm.Result{Text: fmt.Sprintf("killed %d in %s", killed, w.ID), RefreshMonsters: true}
+}
+
+// killInLayer strikes m, a monster of the layer w, dead for characterID: its
+// watchers are told and the layer's kill triggers run. Like every GM kill it
+// gives no exp, gold, drops or quest credit.
+func killInLayer(hub *world.Hub, w *gameworld.World, parties *party.Hub, m combat.Monster, characterID int64) bool {
+	dead, died, ok, watchers, hits := damageMonsterWatched(hub, w.Monsters, m.ID, characterID, m.HP)
+	if !ok || !died {
+		return false
+	}
+	msg := (&MonsterDied{MonsterID: dead.ID}).Encode()
+	for _, o := range watchers {
+		sendMonsterPush(o.Session, &proto.Packet{Opcode: OpMonsterDied, Data: msg})
+	}
+	noteMonsterKilled(hub, parties, hits, dead)
+	return true
+}
+
+// layerKillCommand is /kill, and a /damage that kills, on a monster of the
+// layer the GM stands in (round 1150): the console's own (gm.Deps) strike the
+// open world's monsters, and there a death runs no layer's triggers. ok is
+// false for any other line, and for a blow that only wounds.
+func layerKillCommand(sess *gateway.Session, line string, target int64) (gm.Result, bool) {
+	f := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "/"))
+	if len(f) == 0 || target == 0 {
+		return gm.Result{}, false
+	}
+	verb := strings.ToLower(f[0])
+	if verb != "kill" && (verb != "damage" || len(f) < 2 || len(f) > 3) {
+		return gm.Result{}, false
+	}
+	hub := sessionHub(sess)
+	w := instanceOf(hub)
+	if w == nil {
+		return gm.Result{}, false
+	}
+	e, in := hub.EntityBySession(sess.ID())
+	m, alive := w.Monsters.Get(target)
+	if !in || !alive {
+		return gm.Result{}, false
+	}
+	if verb == "damage" {
+		if n, err := strconv.Atoi(f[1]); err != nil || n < m.HP {
+			return gm.Result{}, false
+		}
+	}
+	if !killInLayer(hub, w, gameWorldDeps().Parties, m, e.CharacterID) {
+		return gm.Result{Refused: true, Text: fmt.Sprintf("monster %d could not be killed", m.ID)}, true
+	}
+	return gm.Result{Text: fmt.Sprintf("killed %s (#%d) in %s; no exp, gold, drops or quest credit from a GM kill", m.Name, m.ID, w.ID),
+		RefreshMonsters: true}, true
 }
 
 func fgwPillar(m *gameworld.Manager, hub *world.Hub, e world.Entity, args []string) gm.Result {

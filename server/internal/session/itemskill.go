@@ -242,7 +242,7 @@ func useSkillItem(ctx context.Context, sess *gateway.Session, fail func(string) 
 	slog.Info("skill item: bound skill buff", "item", it.ID, "code", it.CodeName, "character_id", characterID,
 		"skill", ref.ID, "seconds", int64(lasts/time.Second), "started", started)
 	if it.CooltimeMs > 0 {
-		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+		armItemCoolTime(ctx, characterID, it, now)
 	}
 	return sess.Send(&proto.Packet{Opcode: OpUseItemResult, Data: (&UseItemResult{Remaining: int32(have - 1)}).Encode()})
 }

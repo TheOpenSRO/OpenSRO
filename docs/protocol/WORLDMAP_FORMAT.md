@@ -292,7 +292,7 @@ concatenations' argument order.
   2000 `0x6217e0(link)`, and both centre (0x61cc30).
 - WM_MOUSEMOVE (0x623220's 0x200 case): on the world map a fortress sign shows its tooltip
   (0x613260); on a local map or a floor a picture sign of that map shows its column-21 text
-  (0x614950). OpenSRO draws neither (OPEN).
+  (0x614950). Both are drawn (rounds 1071 and 1150).
 
 MEASURED: 863 type-2 rows; on the world map (parent 0) the city icons (`city_*.ddj`, links 1..5,
 12, 18), the fortress icons (links 1001..1003; 1004's rows have service 0), the ferries, the shaman's house, and the two
@@ -442,7 +442,7 @@ the table (`0xeedf08 + 0x1ec` zero) two constants stand in (0x610c5e..0x610cab):
   whose record height falls in the floor's band (0x610ed0: y < 70, 70..210, 210..350, 350 up --
   floats at 0xd990a8 / 0xd990a0 / 0xd9909c). Still OPEN: a floor shown with the player in the field
   (0x61fc42..0x61fcdd places its members from a table at +0x679f0); OpenSRO marks no one there.
-- The tooltips of 0x614950 / 0x613260, the spinner label's style (0x4774f0(5, 2) on its text).
+- 0x613260's second half, the war map's building box (round 1150), the spinner label's style (0x4774f0(5, 2) on its text).
   (The text signs' style bytes are read: round 776, above.)
 
 ## The player's marker turns (round 630)

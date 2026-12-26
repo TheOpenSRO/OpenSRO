@@ -32,8 +32,8 @@ func TestItemCooldownIsPerGroup(t *testing.T) {
 
 // Round 504: which rows take part in a shared skill cooldown group, and the
 // group timer itself. skillCooldownGroup answers the group only for a grouped
-// row with a ReuseDelay under the persisted 300 000 ms branch; the timer runs
-// per (character, group).
+// row with a ReuseDelay, a kept one (300 000 ms or more, round 1150) too; the
+// timer runs per (character, group).
 func TestSkillCooldownGroupGate(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -43,8 +43,8 @@ func TestSkillCooldownGroupGate(t *testing.T) {
 		{"grouped, 3 s", &refdata.Skill{ReqLearnSP: 1, CooldownGroup: 2, ReuseDelayMs: 3000}, 2},
 		{"ungrouped", &refdata.Skill{ReqLearnSP: 1, CooldownGroup: 0, ReuseDelayMs: 3000}, 0},
 		{"no ReuseDelay (IsReady's +0x7c guard)", &refdata.Skill{ReqLearnSP: 1, CooldownGroup: 2, ReuseDelayMs: 0}, 0},
-		{"persisted branch, Water Harmony", &refdata.Skill{ReqLearnSP: 1, CooldownGroup: 73, ReuseDelayMs: 300000}, 0},
-		{"just under the persisted branch", &refdata.Skill{ReqLearnSP: 1, CooldownGroup: 73, ReuseDelayMs: 299999}, 73},
+		{"kept over a relog, Water Harmony", &refdata.Skill{ReqLearnSP: 1, CooldownGroup: 73, ReuseDelayMs: 300000}, 73},
+		{"just under the kept ones", &refdata.Skill{ReqLearnSP: 1, CooldownGroup: 73, ReuseDelayMs: 299999}, 73},
 		{"catalog skill", nil, 0},
 	} {
 		if got := skillCooldownGroup(tc.ref); got != tc.want {

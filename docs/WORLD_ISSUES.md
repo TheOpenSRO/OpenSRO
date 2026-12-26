@@ -7483,6 +7483,34 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1150 — long re-use times, map sign tips, GM kills in a dungeon
+
+- **A re-use time of five minutes or more is kept** over a logout and a server restart. READ:
+  s:0x64c320 (items) and s:0x64c700 (skills) store a timed job of category 6 above 299,999 ms; the
+  time runs on while the character is out, and 0x3077 {u8 n, n x {u32 item, u32 ms}, u8 m, m x {u32
+  skill, u32 ms}} tells the client at a world entry (s:0x64bae0, c:0x88e090). Before, only the
+  Dimension holes' were kept: a skill's own time was in the database, but its group's was lost, and
+  after a new login no icon showed what was left (`session/kept_cooltime.go`).
+- **Such a skill holds its whole group.** The 34 class rows of 300,000 ms or more (Water Harmony A
+  to D, the Rogue's masks) kept only their own timer here. READ: with a keeper slot free or not, the
+  entry is filed under the group (s:0x64cae4, s:0x64b6e0).
+- **The guild recall's hour** is kept too, the job (2, 3), and told by 0x320C {2, 3, u32 seconds}.
+- **Special items show their timers** (READ c:0x87a7b0, c:0x67cbf0): the 3/3/13 scrolls with no
+  COOLTIME and the fireworks one second, the guild recall an hour.
+- **World map.** On a local map or a dungeon floor an NPC's icon tells its name (READ c:0x614950,
+  the sign table's column 21). MEASURED: 153 such icons; the names are in the object text table.
+- **Socket stones.** A worn stone's skill icon is picked up with a click, like any skill icon; only
+  a press dragged off the slot worked.
+- **GM.** `/kill`, and a `/damage` that kills, reach the monsters of the instance the GM stands in,
+  and the instance's kill triggers run (`layerKillCommand`). Still no exp, drops or quest credit.
+- MEASURED in the real client on a private server: a 20-minute skill cast, the server restarted, a
+  new login: the hotbar showed 18 minutes and the cast was refused; the name on Jangan's map.
+- Deploy: no new flag or table; client and server may be updated in either order.
+- [ ] **OPEN: a job suit's ten minutes** (c:0x87ce5b, kind 0x10): which moves arm it is not read.
+- [ ] **OPEN: the war map's building box** (c:0x613260's second half: rank, upgrade, durability,
+  what the next level needs) is not drawn.
+- [ ] **OPEN:** whether 0x3077 is sent with nothing running; here it is not.
+
 ## Round 1149 — the devil's spirit's skills in the inventory
 
 - The avatar page drew two long black boxes across the character behind the spirit's skills. `UiBuilder` takes every type with "Slot" in its name for a slot, and a wide one gets list rows; the strip, `CIFEquipSkillSlotWnd`, is a window that holds slots. READ: it draws nothing itself (vtable c:0xda7554). Types ending in "Wnd" are now plain holders.
@@ -8518,7 +8546,7 @@ READ: [monster_ai.md](protocol/monster_ai.md), "The bosses that change shape".
 - The Holy Water Temple was listed as closed. It is part of King's Valley's open ground: the server's
   collision mesh has a way on foot from the valley's gate, and 83 monsters stand there.
 - [x] The temple reputation (round 1144).
-- [ ] **OPEN:** `/damage` with an id does not find a monster inside an instance.
+- [x] `/damage` with an id finds a monster inside an instance (round 1150).
 
 ## One-thousand-and-thirtieth round — Pharaoh's Tomb
 
@@ -8615,8 +8643,7 @@ mangyang then all of a sudden it will teleport to a new spot."
   `-qinshi-event-times` moves or stops the event. GM: `/instance qinshi open|close|status`.
 - FEATURES listed Medusa under the Holy Water Temple, which is another place. Corrected.
 - [ ] **OPEN: the crystal's talk window** carries the Forgotten World's lines on these gates too.
-- [ ] **OPEN: `/damage` and `/kill`** reach the open world's monsters only; `/fgwkill` is the one
-  for a layer.
+- [x] `/damage` and `/kill` reach a layer's monsters too (round 1150).
 
 ## One-thousand-and-twenty-fourth round — a player who arrived in a busy frame
 

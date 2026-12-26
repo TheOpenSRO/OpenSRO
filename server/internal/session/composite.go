@@ -819,7 +819,7 @@ func useCompositeScroll(ctx context.Context, sess *gateway.Session, fail func(st
 		slog.Info("composite: entries not modelled, skipped", "item", it.ID, "character_id", characterID, "entries", plan.skipped)
 	}
 	if cooltime {
-		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+		armItemCoolTime(ctx, characterID, it, now)
 	}
 	if err := sess.Send(&proto.Packet{Opcode: OpUseItemResult, Data: (&UseItemResult{Remaining: int32(have - 1)}).Encode()}); err != nil {
 		return err
@@ -1126,7 +1126,7 @@ func CompositeHandler(chars character.Store, items combat.ItemLookup, keeper *Co
 			keeper.end(characterID, req.ItemID)
 			zerk.ClearDurationBonus(characterID)
 			if fill.CooltimeMs > 0 && !isGM {
-				itemCooldowns.ArmItem(characterID, fill.ID, fill.CooltimeGroup, time.Duration(fill.CooltimeMs)*time.Millisecond, now)
+				armItemCoolTime(ctx, characterID, fill, now)
 			}
 		} else {
 			keeper.setRemaining(characterID, req.ItemID, g.remaining-1)

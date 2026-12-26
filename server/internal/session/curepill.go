@@ -127,7 +127,7 @@ func useCurePill(ctx context.Context, sess *gateway.Session, fail func(string) e
 	statusFX.cureCharacter(hub, characterID, rule)
 	after := statusFX.characterMask(characterID)
 	if it.CooltimeMs > 0 {
-		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+		armItemCoolTime(ctx, characterID, it, now)
 	}
 	locks.Arm(characterID, bit, delay, now)
 	statusFX.tracef("status: character %d took cure pill %d (%s): mask %#x -> %#x", characterID, it.ID, it.CodeName, before, after)

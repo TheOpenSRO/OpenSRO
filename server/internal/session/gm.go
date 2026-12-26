@@ -277,6 +277,9 @@ func GMCommandHandler(chars character.Store, gate *gm.Gate, deps *gm.Deps, hub *
 			out, isInstance = fgwCommand(ctx, sess, req.Line)
 		}
 		if !isAcademyTime && !isInstance {
+			out, isInstance = layerKillCommand(sess, req.Line, target)
+		}
+		if !isAcademyTime && !isInstance {
 			out = deps.Run(ctx, actor, req.Line)
 		}
 		// Round 858: every GM command run is counted (gm.Deps.Run logs it,

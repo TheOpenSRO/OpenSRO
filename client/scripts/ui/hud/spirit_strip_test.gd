@@ -118,6 +118,16 @@ func _initialize() -> void:
 	_check(held.get("kind") == "skill" and held.get("skill_id") == SKILL_A and held.get("code") == _code(SKILL_A),
 		"a left click picks its icon up as a skill's (got %s)" % str(held))
 
+	# A worn socket stone's skill is picked up the same way (round 1150).
+	p.held_icon.cancel()
+	var stone: TextureRect = p._stone_slot(0, {"option": SKILL_B, "stone": 5})
+	root.add_child(stone)
+	stone.texture = a.texture
+	stone.gui_input.emit(_mouse(MOUSE_BUTTON_LEFT, false, stone.get_global_rect().get_center()))
+	_check(p.held_icon.is_holding() and p.held_icon.payload.get("skill_id") == SKILL_B, "a stone's skill is picked up with a click")
+	p.held_icon.cancel()
+	stone.queue_free()
+
 	# The quick slots: kept when the time runs out, cleared when taken off.
 	var lost := []
 	p.spirit_skills_lost.connect(func(ids: PackedInt32Array) -> void: lost.append(ids))

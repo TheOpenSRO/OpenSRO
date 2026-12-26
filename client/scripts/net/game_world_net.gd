@@ -289,6 +289,26 @@ static func encode_timed_job_group(group: int, remaining_s: int) -> PackedByteAr
 	b.encode_s32(5, remaining_s)
 	return b
 
+## 0x3077 (round 1150; READ c:0x88e090): the long re-use times still running
+## at a world entry, {u8 n, n x {u32 item, u32 ms left}, u8 m, m x {u32
+## skill, u32 ms left}}.
+const OP_COOL_TIMES := 0x3077
+
+## Decodes OP_COOL_TIMES: {} when malformed, else {"items", "skills"}, each a
+## list of [id, ms left].
+static func decode_cool_times(data: PackedByteArray) -> Dictionary:
+	var lists: Array = []
+	var at := 0
+	for i in 2:
+		if at >= data.size() or at + 1 + 8 * data[at] > data.size():
+			return {}
+		var rows: Array = []
+		for k in data[at]:
+			rows.append([data.decode_u32(at + 1 + 8 * k), data.decode_u32(at + 5 + 8 * k)])
+		at += 1 + 8 * data[at]
+		lists.append(rows)
+	return {"items": lists[0], "skills": lists[1]} if at == data.size() else {}
+
 ## OpScriptScene 0x3CA2 (round 1034; READ c:0x8abcc0): {u16 n, n bytes the
 ## script's name, u32 seconds}. The original reads the seconds and uses them
 ## for nothing.

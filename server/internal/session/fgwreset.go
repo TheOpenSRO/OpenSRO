@@ -216,7 +216,7 @@ func resetForgottenWorld(ctx context.Context, characterID int64, now time.Time, 
 			return r, err
 		}
 		for _, j := range jobs {
-			hole := j.Type == TimedJobItemCoolTime && keyHasGroup(uint32(j.Key), gameworld.HoleCoolGroup)
+			hole := j.Type == TimedJobItemCoolTime && j.Sub == "" && keyHasGroup(uint32(j.Key), gameworld.HoleCoolGroup)
 			limit := j.Type == TimedJobWorldGroup && groups[j.Ref]
 			if !hole && !limit {
 				continue

@@ -32,6 +32,27 @@ func _initialize() -> void:
 		"slot keys: TypeID4 1 kind 1, 7 kind 6")
 	_check(ItemCooldowns.key_of(7, PackedInt32Array([3, 3, 1, 6]), 0, 0) == "", "TypeID4 6 shows none")
 	_check(ItemCooldowns.key_of(7, PackedInt32Array([3, 3, 1, 3]), 9, 2000) == "g9", "a COOLTIME vigor potion shows its group")
+	# Round 1150: the special items.
+	var arms := func(t3: int, t4: int, cool: int) -> Array:
+		return ItemCooldowns.arms_of(7, PackedInt32Array([3, 3, t3, t4]), 0, cool, 0, 0, false, 0)
+	var key := func(t3: int, t4: int, cool: int) -> String:
+		return ItemCooldowns.key_of(7, PackedInt32Array([3, 3, t3, t4]), 0, cool)
+	var kinds := {1: 19, 2: 20, 3: 21, 6: 22, 7: 23, 8: 24, 9: 25, 10: 26, 11: 27}
+	var right := true
+	for t4 in range(1, 17):
+		var want: Array = [["k%d" % kinds[t4], 1000]] if kinds.has(t4) else []
+		var shown: String = "k%d" % kinds[t4] if kinds.has(t4) else ("" if t4 <= 11 else "r7")
+		right = right and arms.call(13, t4, 0) == want and key.call(13, t4, 0) == shown
+	_check(right, "3/3/13 with no COOLTIME: kinds 0x13..0x1b, one second")
+	_check(arms.call(13, 1, 600000) == [["r7", 600000]] and key.call(13, 1, 600000) == "r7", "3/3/13 with a COOLTIME: its own time alone")
+	_check(arms.call(6, 1, 0) == [["k31", 1000]] and key.call(6, 1, 0) == "k31", "a firework: one second")
+	_check(arms.call(6, 2, 5000) == [["r7", 5000], ["k31", 1000]] and key.call(6, 2, 5000) == "r7", "the shock bomb shows its own COOLTIME")
+	_check(arms.call(12, 3, 0) == [["k29", 3600000]] and key.call(12, 3, 0) == "k29", "the guild recall: an hour")
+	_check(key.call(12, 1, 0) == "k30" and key.call(12, 2, 0) == "" and key.call(3, 2, 0) == "", "the soldiers' own kind; a crest item and a camel show none")
+	_check(ItemCooldowns.key_of(9, PackedInt32Array([3, 3, 12, 7]), 113, 18000000) == "g113", "a Dimension hole shows its group")
+	var j := ItemCooldowns.new()
+	_check(j.restore_job(3, 1800000) and is_equal_approx(j.ratio("k29"), 0.5) and j.restore_job(4, 600000) \
+		and is_equal_approx(j.ratio("k30"), 0.5) and not j.restore_job(5, 1000), "0x320C kind 2: job 3 the recall's, 4 the soldiers', 5 neither")
 	# The timer.
 	var c := ItemCooldowns.new()
 	c.arm("k1", 1000)

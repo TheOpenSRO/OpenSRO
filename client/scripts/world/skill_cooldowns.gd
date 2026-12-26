@@ -48,6 +48,14 @@ func arm(skill_id: int, group: int, reuse_ms: int) -> void:
 			_records.remove_at(i)
 	_records.append({"skill": skill_id, "group": group, "total": reuse_ms, "left": reuse_ms, "tail": TAIL_MS})
 
+## A re-use time still running at a world entry (round 1150, 0x3077; READ
+## c:0x88e090): `left_ms` of `total_ms`.
+func restore(skill_id: int, group: int, total_ms: int, left_ms: int) -> void:
+	if left_ms <= 0:
+		return
+	arm(skill_id, group, maxi(total_ms, left_ms))
+	(_records.back() as Dictionary)["left"] = left_ms
+
 ## The record that governs `skill_id` (itself, or its group), or {}.
 func _record_for(skill_id: int, group: int) -> Dictionary:
 	# Round 1073: the most time left among the skill's own record and its

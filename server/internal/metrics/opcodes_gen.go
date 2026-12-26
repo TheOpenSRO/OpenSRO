@@ -220,6 +220,7 @@ var knownOpcodes = map[uint16]string{
 	0x3065: "social",
 	0x3068: "social",
 	0x306E: "social",
+	0x3077: "world",
 	0x3078: "item",
 	0x3080: "economy",
 	0x3085: "economy",

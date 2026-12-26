@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.828**, updated 2026-12-26.
+Client **v0.1.829**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -9,12 +9,12 @@ Client **v0.1.828**, updated 2026-12-26.
 | Area | ✅ | 🟡 | 🔧 | ❌ | Total |
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 16 |  |  |  | 16 |
-| [World & movement](#world--movement) | 21 | 3 |  |  | 24 |
+| [World & movement](#world--movement) | 22 | 2 |  |  | 24 |
 | [NPCs](#npcs) | 8 | 3 |  |  | 11 |
 | [Monsters](#monsters) | 16 | 1 |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
-| [Items](#items) | 22 | 3 |  |  | 25 |
+| [Items](#items) | 23 | 2 |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
 | [Social](#social) | 23 | 1 |  |  | 24 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
@@ -28,7 +28,7 @@ Client **v0.1.828**, updated 2026-12-26.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 243 | 23 | 1 | 4 | 271 |
+| **All** | 245 | 21 | 1 | 4 | 271 |
 
 ## Biggest gaps
 
@@ -88,7 +88,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Arrival guard | ✅ Supported | Stay hidden while loading and protected for six seconds after arrival. |
 | Saved position on logout | ✅ Supported | Servers can save your logout position. Recall and death points are always saved. |
 | Minimap | ✅ Supported | Find NPCs, monsters, party members, quests, uniques, pets and mounts. |
-| World map | 🟡 Partial | Look up towns, dungeons and monsters. Marker tips are missing. |
+| World map | ✅ Supported | Look up towns, dungeons, NPCs and monsters. Hover over an icon for its name. |
 | Time of day | ✅ Supported | Watch daylight fade, lanterns light up and the sky change through the night. |
 | Weather (rain, snow) | ✅ Supported | Rain and snow come and go by region when the server enables weather. |
 | Fog and water | ✅ Supported | See fog and animated water. Reflections are optional. |
@@ -203,7 +203,7 @@ Equip, enhance and customize your gear.
 | HP/MP potions and vigors | ✅ Supported | Restore health, mana or both with potions and vigors. |
 | Cure pills | ✅ Supported | Universal and purification pills cure statuses |
 | Auto potion | ✅ Supported | Set automatic HP, MP and cure thresholds. Your character keeps them between sessions. |
-| Item cooldowns | 🟡 Partial | Track shared cooldowns in your bag and on hotbars. Some special items lack timers. |
+| Item cooldowns | ✅ Supported | Track shared cooldowns in your bag and on hotbars. Long ones are still shown after you log in again. |
 | Speed scrolls and drugs | ✅ Supported | Boost movement speed with one scroll or drug at a time. |
 | Composite items | 🟡 Partial | Only Energy of Life scrolls work so far. |
 | Avatars | ✅ Supported | Equip hats, outfits, attachments and flags over your gear. |

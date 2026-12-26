@@ -246,5 +246,20 @@ func _run() -> void:
 		"link 2 puts \"->\" after it (0xd99c88)")
 	_check(layer.get_node_or_null("Sign8") == null, "a key with no text draws nothing")
 
+	# --- a picture's own text (round 1150, c:0x614950) ------------------------
+	var table: WorldmapLocalInfoReader.Table = window.get("local_table")
+	for row in [[20, 0, "TEST_TOWN_NAME"], [21, 7, "TEST_TOWN_NAME"], [22, 7, "xxx"], [23, 7, "TEST_MISSING"]]:
+		var s: WorldmapLocalInfoReader.Sign = _sign(row[0], 2, TOWN_DDJ, 0, 101, 100, Vector2i(40 * int(row[0]) - 800, 0), Vector2i(16, 16))
+		s.parent = row[1]
+		s.tip = row[2]
+		table.signs.append(s)
+	window.call("_build_signs", 0)
+	var tip := func(n: int) -> String: return HelpTips.tip_text(layer.get_node("Sign%d" % n) as Control)
+	_check(tip.call(20) == "", "a picture on the world map tells nothing")
+	window.call("_build_signs", 7)
+	_check(tip.call(21) == "Townname" and (layer.get_node("Sign21") as Control).mouse_filter == Control.MOUSE_FILTER_PASS,
+		"a picture on a local map tells its text (got '%s')" % tip.call(21))
+	_check(tip.call(22) == "" and tip.call(23) == "", "no key or no text: no help")
+
 	window.queue_free()
 	await process_frame

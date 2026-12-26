@@ -56,15 +56,14 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/registry"
-	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 // TimedJobItemCoolTime is an item cool time kept across a relog: MEASURED, a
 // hole's use added a _TimedJob row of category 6 holding the item's id and
 // 18,000,000. Its row keeps the item in Ref, the cool group in Key, the use in
-// Start and the end in End (OpenSRO keeps only the hole's; the other items'
-// cool times stay in memory, as before).
+// Start and the end in End (kept_cooltime.go: every one of five minutes or
+// more, a skill's too).
 const TimedJobItemCoolTime = 6
 
 // The bag slot's emptying after the hole's use (MEASURED 0xB034 {01, 0x0F,
@@ -201,33 +200,7 @@ func useDimensionHole(ctx context.Context, sess *gateway.Session, hub *world.Hub
 // job (MEASURED: _TimedJob category 6, the item's id, 18,000,000).
 func armHoleCoolTime(ctx context.Context, characterID, itemID int64, hole gameworld.Hole, now time.Time) {
 	itemCooldowns.ArmItem(characterID, itemID, hole.CoolGroup, hole.CoolTime, now)
-	if st := gameWorldDeps().Timed; st != nil {
-		_ = st.Put(ctx, timedjob.Job{CharID: characterID, Type: TimedJobItemCoolTime, Ref: itemID, Key: int64(hole.CoolGroup),
-			Start: now, End: now.Add(hole.CoolTime)})
-	}
-}
-
-// restoreItemCoolTimes re-arms the kept item cool times at a world entry.
-func restoreItemCoolTimes(ctx context.Context, characterID int64, now time.Time) {
-	st := gameWorldDeps().Timed
-	if st == nil {
-		return
-	}
-	jobs, err := st.List(ctx, characterID)
-	if err != nil {
-		return
-	}
-	// Round 872: the kept rows are the truth for the holes' group. The
-	// tracker is process-wide and outlives a logout, so a row taken away
-	// while the character was out (the Forgotten World timer reset, or an
-	// operator's hand) must not leave the old timer in memory: the group
-	// is cleared first and armed again from the rows alone.
-	itemCooldowns.ClearGroup(characterID, gameworld.HoleCoolGroup, now)
-	for _, j := range jobs {
-		if j.Type == TimedJobItemCoolTime && now.Before(j.End) {
-			itemCooldowns.ArmItem(characterID, j.Ref, uint32(j.Key), j.End.Sub(now), now)
-		}
-	}
+	keepCoolTime(ctx, characterID, "", itemID, hole.CoolGroup, hole.CoolTime, now)
 }
 
 // fgwGate is one Dimension-hole gate standing in the open world.

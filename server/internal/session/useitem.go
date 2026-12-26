@@ -1422,11 +1422,10 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		}
 		remaining := have - 1
 		// Armed after the use succeeds, as Item_HandleUseItem does (its
-		// 0x64c320 call sits behind the success reply). In memory only: the
-		// engine persists a delay of five minutes or more across a relog,
-		// OpenSRO does not yet -- disclosed.
+		// 0x64c320 call sits behind the success reply). A delay of five
+		// minutes or more is kept over a relog (kept_cooltime.go).
 		if it.CooltimeMs > 0 {
-			itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+			armItemCoolTime(ctx, characterID, it, now)
 		}
 		// The kind's lock (round 508): FUN_004e0ab0 after the heal, for the
 		// delay chosen by the Country and FUN_0049aa70's absolute flag

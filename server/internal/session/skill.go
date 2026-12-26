@@ -1629,23 +1629,20 @@ func skillReuse(row *refdata.Skill) time.Duration {
 //     first two), and one whose delay comes to 0 with no 'cbuf' (0x64c84e-
 //     0x64c85c) files a delay-0 entry OVER the group's pointer (0x64cc15-
 //     0x64cc25), which releases the whole group. No real grouped row takes
-//     either path; neither is modelled;
-//   - ReuseDelay is 300 000 ms or more. FUN_0064c700 sends such a delay down
-//     the persisted CTJ_CoolTimeKeeper branch (0x64c8bb `cmp [esp+0x1c],
-//     0x493e0`, i.e. 300 000), which OpenSRO does not model, so these rows
-//     keep only their per-id timer -- a DISCLOSED departure. That branch
-//     still files the entry in the group map (0x64cae4-0x64cafb) when it
-//     finds a keeper slot free; with none free (0x64cb82-0x64cbd5) it
-//     returns without filing. So in the engine these rows share their
-//     group when a keeper slot is free, and here they do not: casting
-//     Water Harmony A leaves B, C and D (all group 73, 300 000 ms) castable,
-//     and the Rogue's transform mask A leaves B (group 29, 600 000 ms). On
-//     the class skills that is 34 rows.
+//     either path; neither is modelled.
+//
+// A ReuseDelay of 300 000 ms or more shares its group as any other (round
+// 1150; until then these 34 class rows kept only their own timer). READ:
+// 0x64c700 sends it down the CTJ_CoolTimeKeeper branch, which files the
+// entry in the group map (0x64cae4-0x64cafb) when a keeper has a slot free;
+// with none free it makes a keeper (0x64cbab-0x64cbd0), whose attach
+// (0x653830 -> 0x64bc40 -> 0x64b6e0) files it. So Water Harmony A holds B, C
+// and D (group 73). It is kept over a relog too (kept_cooltime.go).
 func skillCooldownGroup(ref *refdata.Skill) uint32 {
 	if ref == nil || ref.CooldownGroup == 0 {
 		return 0
 	}
-	if ref.ReuseDelayMs <= 0 || ref.ReuseDelayMs >= 300000 {
+	if ref.ReuseDelayMs <= 0 {
 		return 0
 	}
 	return uint32(ref.CooldownGroup)

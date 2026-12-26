@@ -9,9 +9,8 @@ import (
 // (pc+0x1f40, the map at +0x2c): a timer per COOLTIME GROUP, shared by every
 // item in the group (round 263, docs/protocol/ITEM_FORMAT.md "Reuse
 // cooltime") and, since round 504, by every skill in the same cooldown group
-// (skillGroupCooldowns). Process-wide and in memory, keyed by character; the
-// engine additionally persists delays of 300 s or more, which OpenSRO does
-// not yet.
+// (skillGroupCooldowns). Process-wide and in memory, keyed by character. A
+// delay of 300 s or more is kept in the database too (kept_cooltime.go).
 type itemCooldownTracker struct {
 	mu    sync.Mutex
 	until map[int64]map[uint32]time.Time

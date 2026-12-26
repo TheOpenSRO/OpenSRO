@@ -473,8 +473,8 @@ skip 113).
 **OpenSRO** exports the pair as item columns 64-65 (`CooltimeGroup`,
 `CooltimeMs`; `refdata.Item`), and `UseItemHandler` refuses a use inside the
 group's timer with "wait for the reuse delay" and arms it on success
-(`session/itemcooldown.go`, in memory; the 300 s persistence is not built --
-disclosed). Potions are paced by slot 308's per-kind lock instead (round
+(`session/itemcooldown.go`; a time of 300 s or more is kept over a relog,
+`session/kept_cooltime.go`). Potions are paced by slot 308's per-kind lock instead (round
 508), which the same handler checks right after this one. Since round 632 the
 rule is live: the berserk potions (TypeID 3/3/1/8) are usable, and two of
 them carry a descriptor -- `ITEM_ETC_SECOND_HWAN` (23937, "Hwan regeneration

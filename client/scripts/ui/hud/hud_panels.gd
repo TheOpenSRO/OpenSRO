@@ -910,9 +910,6 @@ signal system_help_requested
 ## emits it since round 652 (a click picks the skill up instead; retail has
 ## no "next free slot" shortcut); World3D's QA hotbar hook calls its handler.
 signal skill_assign_requested(skill_id: int, basic_code: String, icon: Texture2D)
-## A learned skill was put down at a screen position: World3D resolves the
-## position against the underbar's quickslots and puts the skill there.
-signal skill_drop_requested(at: Vector2, skill_id: int, basic_code: String, icon: Texture2D)
 ## A BAG ITEM was put down somewhere that is
 ## neither a bag slot nor an equipment slot -- World3D resolves the position
 ## against the underbar's quickslots and puts the item there.
@@ -1665,15 +1662,9 @@ func _stone_slot(n: int, h: Dictionary) -> TextureRect:
 	if int(row.get("activity", 0)) == 0:
 		return c
 	var code := String(row.get("basic_code", ""))
-	c.gui_input.connect(func(e: InputEvent) -> void:
-		var mb := e as InputEventMouseButton
-		if mb == null or mb.pressed:
-			return
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			print("HudPanels: stone skill %d used from its slot" % skill_id)
-			skill_use_requested.emit(skill_id, code)
-		elif mb.button_index == MOUSE_BUTTON_LEFT and not c.get_global_rect().has_point(mb.global_position):
-			skill_drop_requested.emit(mb.global_position, skill_id, code, c.texture))
+	# Round 1150: picked up with a click like every skill icon; ours only
+	# took a press dragged off the slot.
+	c.gui_input.connect(_on_skill_icon_input.bind(c, {"skill_id": skill_id, "code": code}))
 	return c
 
 ## The alchemy reply (round 768): to the window, then the bag again -- the

@@ -3005,7 +3005,6 @@ func _try_initialize_pk2_ui() -> void:
 		else:
 			_log_system("Controls: click to move, drag to turn the camera, mouse wheel to zoom. I inventory, S skill, M map, G pick up, hold V to hide others, hold Z for item names, Shift+F10 hides the interface. Type /help for commands."))
 	_hud_panels.skill_assign_requested.connect(_on_skill_assign_requested)
-	_hud_panels.skill_drop_requested.connect(_on_skill_drop_requested)
 	_hud_panels.item_drop_requested.connect(_on_item_drop_requested)
 	# The icon on the cursor (round 652): the bar's own icons are picked up
 	# through the panels' HeldIcon, and what it puts down off the panels
@@ -18895,6 +18894,31 @@ func _arm_skill_cooldown(skill_id: int) -> void:
 	_skill_cooldowns.arm(skill_id, int(r[1]), int(r[0]))
 	print("COOLDOWN: skill %d re-usable in %d ms (group %d)" % [skill_id, int(r[0]), int(r[1])])
 
+## Skills whose kept re-use time waits for the skill index, which has their
+## total and group: skill id -> the tick (ms) it ends at.
+var _kept_skill_times := {}
+
+## 0x3077 (round 1150): the long re-use times still running at this entry.
+func _on_cool_times(data: PackedByteArray) -> void:
+	var d := GameWorldNet.decode_cool_times(data)
+	if d.is_empty():
+		return
+	print("COOLDOWN: %d item(s) and %d skill(s) still waiting from before" % [(d["items"] as Array).size(), (d["skills"] as Array).size()])
+	for e in d["items"]:
+		var item: ItemTableReader.Item = _hud_panels.item_row(int(e[0])) if _hud_panels != null else null
+		if item != null:
+			_item_cooldowns.restore(int(e[0]), item.cool_group, item.cool_ms, int(e[1]))
+	for e in d["skills"]:
+		_kept_skill_times[int(e[0])] = Time.get_ticks_msec() + int(e[1])
+	if _skill_index_seen:
+		_restore_skill_times()
+
+func _restore_skill_times() -> void:
+	for id in _kept_skill_times:
+		var r := _skill_reuse(id)
+		_skill_cooldowns.restore(id, int(r[1]), int(r[0]), int(_kept_skill_times[id]) - Time.get_ticks_msec())
+	_kept_skill_times.clear()
+
 ## Counts the timers down and draws each bar slot's sweep or charged flash,
 ## and the skill window's (round 786).
 func _tick_skill_cooldowns(delta: float) -> void:
@@ -18906,6 +18930,7 @@ func _tick_skill_cooldowns(delta: float) -> void:
 			and (_hud_buff_board.catalog.is_ready() or _hud_buff_board.catalog.poll()):
 		_skill_index_seen = true
 		_on_skill_index_ready()
+		_restore_skill_times()
 	_skill_cooldown_carry += maxf(delta, 0.0) * 1000.0
 	var ms := int(_skill_cooldown_carry)
 	_skill_cooldown_carry -= float(ms)
@@ -31979,6 +32004,7 @@ func _connect_game_world() -> void:
 	NetClient.teleport_use_ack.connect(_on_teleport_use_ack)
 	# Round 872 (OURS): the Forgotten World timer reset's answer.
 	NetClient.register_handler(GameWorldNet.OP_TIMERS_RESET, _on_timers_reset)
+	NetClient.register_handler(GameWorldNet.OP_COOL_TIMES, _on_cool_times)
 	NetClient.register_handler(GameWorldNet.OP_SCRIPT_SCENE, _on_script_scene)
 	var roster: StructureSpawnNet.Roster = NetClient.structure_roster
 	for uid in roster.structures:
@@ -32128,6 +32154,8 @@ func _on_world_notice(n: Dictionary) -> void:
 func _on_timed_job(d: Dictionary) -> void:
 	if int(d.get("job", -1)) == GameWorldNet.TRAVEL_FORT_RETURN:
 		NetClient.fortress.set_return_wait(int(d["remaining_s"]))
+		return
+	if d.has("job") and _item_cooldowns.restore_job(int(d["job"]), int(d["remaining_s"]) * 1000):
 		return
 	if int(d.get("kind", -1)) != GameWorldNet.TIMED_JOB_WORLD_GROUP:
 		return

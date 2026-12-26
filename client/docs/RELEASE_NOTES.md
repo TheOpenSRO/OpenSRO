@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.828 (2026-12-26)
+
+Devil's and Angel's Spirit skills on every hotbar
+
+- The two black boxes behind the Spirit's skills on the inventory's avatar page are gone.
+- Hover over a Spirit's skill to see what it does: its duration, bonuses and reuse time.
+- A Spirit's skills can be put on any hotbar and used from there. Click the icon, then the slot.
+- Taking the Spirit off removes its skills from the hotbars, as in the original game.
+
 ## v0.1.827 (2026-12-26)
 
 The Job Temple's rooms are won by reputation
@@ -203,13 +212,3 @@ Fortress War, and items go into a pet's bag again
 - A click in a text box puts the cursor where you clicked.
 - Fortress War, the full Battle Arena reward and the attack pets' swing need the server update too.
 - Thanks to Zeidev for the pet swing, minimap, armour set, devil's spirit and text box changes.
-
-## v0.1.808 (2026-12-24)
-
-Rain that keeps up with you, and snow all through Christmas
-
-- Rain and snow now fall around your character. They no longer trail behind the camera when you walk, run or ride.
-- With Christmas on, it snows steadily in every outdoor area, with no rain or thunder until the event ends.
-- Skills that share a cooldown now show the longest time left in their group.
-- An attack pet no longer runs off after you change zones.
-- The Christmas snow and the attack pet fix need the server update too.

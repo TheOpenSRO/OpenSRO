@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/berserk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
@@ -105,7 +104,7 @@ func useBerserkPotion(ctx context.Context, sess *gateway.Session, fail func(stri
 	}
 	zerk.Add(characterID, berserk.PotionCharges)
 	if cooltime {
-		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+		armItemCoolTime(ctx, characterID, it, now)
 	}
 	// MaxHP/MaxMP 0: the pools are untouched, and the client leaves its bars
 	// alone (World3D._on_use_item_result).

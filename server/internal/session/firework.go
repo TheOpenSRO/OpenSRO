@@ -63,7 +63,7 @@ func useFirework(ctx context.Context, sess *gateway.Session, fail func(string) e
 		return fail("using failed")
 	}
 	if it.CooltimeMs > 0 {
-		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+		armItemCoolTime(ctx, characterID, it, now)
 	}
 	return sess.Send(&proto.Packet{Opcode: OpUseItemResult, Data: (&UseItemResult{Remaining: int32(have - 1)}).Encode()})
 }

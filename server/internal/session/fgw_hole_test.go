@@ -257,7 +257,7 @@ func TestHoleUseSuccess(t *testing.T) {
 	}
 	// Kept across a relog: the world entry re-arms it.
 	itemCooldowns.clearCharacter(aria.charID)
-	restoreItemCoolTimes(context.Background(), aria.charID, time.Now())
+	restoreCoolTimes(context.Background(), aria.charID, time.Now())
 	if itemCooldowns.ReadyItem(aria.charID, holeID, 0x71, time.Now()) {
 		t.Error("the kept cool time was not restored")
 	}
@@ -318,6 +318,29 @@ func TestGateSelectEntryAndClose(t *testing.T) {
 	}
 	if fmt.Sprint(kinds) != "[notice 1 notice 2 0x320C 0x320C]" {
 		t.Errorf("after the 0x3012: %v, want the banner, the system line, then the 0x320C twice", kinds)
+	}
+	// Round 1150: the console's /kill and a killing /damage reach the layer's
+	// monsters; a blow that only wounds is left to the console.
+	aria := f.players["Aria"]
+	ae, _ := g.World.Hub.EntityByCharacterID(aria.charID)
+	a := g.World.Monsters.Spawn(ae.Zone, "Dummy", ae.Pos.X+5, ae.Pos.Y, ae.Pos.Z, 100, 0, 0, 0).ID
+	b := g.World.Monsters.Spawn(ae.Zone, "Dummy", ae.Pos.X+6, ae.Pos.Y, ae.Pos.Z, 100, 0, 0, 0).ID
+	if _, ran := layerKillCommand(aria.sess, "/damage 99", a); ran {
+		t.Error("a wounding /damage was taken as a kill")
+	}
+	if r, ran := layerKillCommand(aria.sess, "/kill", a); !ran || r.Refused || !r.RefreshMonsters {
+		t.Errorf("/kill in the layer: %+v, %v", r, ran)
+	}
+	if r, ran := layerKillCommand(aria.sess, fmt.Sprintf("/damage 100 %d", b), b); !ran || r.Refused {
+		t.Errorf("/damage in the layer: %+v, %v", r, ran)
+	}
+	for _, id := range []int64{a, b} {
+		if _, alive := g.World.Monsters.Get(id); alive {
+			t.Errorf("monster %d of the layer is still alive", id)
+		}
+		if _, ran := layerKillCommand(aria.sess, "/kill", id); ran {
+			t.Error("a dead monster was killed again")
+		}
 	}
 	// Out by the layer's own return (the exit NPC's warp), then the empty
 	// close 600 s later takes the gate down.

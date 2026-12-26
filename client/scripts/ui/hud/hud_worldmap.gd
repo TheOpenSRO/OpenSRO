@@ -998,6 +998,11 @@ func _build_signs(id: int) -> void:
 			# c:0x623ce4 -> c:0x613260).
 			if fortress_tip.is_valid() and sign.link >= FORT_FIRST and sign.link <= FORT_LAST:
 				pic.set_meta(HelpTips.SOURCE_META, fortress_tip.bind(sign.link))
+			# Round 1150: on a local map or a floor a picture tells its own
+			# text, an NPC's name (READ c:0x614950: nothing on the world map,
+			# and no box for an empty text).
+			elif id != 0 and sign.tip != "" and sign.tip != "xxx" and _text(sign.tip, true) != "":
+				pic.set_meta(HelpTips.SOURCE_META, _text(sign.tip, true))
 			node = pic
 		elif sign.type == WorldmapLocalInfoReader.TYPE_TEXT:
 			node = _sign_label(sign, at)

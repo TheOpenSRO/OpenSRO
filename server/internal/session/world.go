@@ -1889,9 +1889,12 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 	if left := fortReturnWait(ctx, owned.ID, time.Now()); left > 0 {
 		sendAfterArrival(owned.ID, sess, &proto.Packet{Opcode: proto.OpTimedJobPush, Data: siege.EncodeReturnWait(left)}, true)
 	}
-	// Round 869 lane W3: a Dimension hole's cool time kept across the relog
-	// (fgw.go, the timed job of category 6).
-	restoreItemCoolTimes(ctx, owned.ID, time.Now())
+	// Rounds 869 and 1150: the long re-use times kept across the relog
+	// (kept_cooltime.go, the timed jobs of category 6).
+	sendKeptCoolTimes(ctx, owned.ID, sess, time.Now())
+	if left := recallWait(ctx, owned.ID, time.Now()); left > 0 {
+		sendAfterArrival(owned.ID, sess, &proto.Packet{Opcode: proto.OpTimedJobPush, Data: encodeRecallWait(left)}, true)
+	}
 	metrics.WorldEntry()
 	username, _ := AuthenticatedUsername(sess)
 	slog.Info("entered world", "character", owned.Name, "character_id", owned.ID, "account", username,

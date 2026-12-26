@@ -25,9 +25,16 @@ class_name ItemCooldowns
 ##   COOLTIME; 4, 5, 7, 9 kinds 4, 5, 6, 7 for 1000; 6, 8, 10 nothing;
 ## - 3/3/2 (pills, a base of 1000 for both, 0x87abd3): TypeID4 1 kind 0xd for
 ##   20000 (0x87ac00), 6 kind 0xe and 7 kind 0xf for 1000.
-## Not armed here (OPEN): the kinds 0x10, 0x11 and 0x13..0x1f of the item
-## classes 0x666e60, 0x5dd680, 0x667000, 0x666eb0 and 0x666ce0 test (not read
-## to TypeIDs), the restore opcode 0x3077 (no server sends it) and 0x320c.
+## - round 1150: 3/3/13 with no COOLTIME (the table at 0x87b700), TypeID4
+##   1, 2, 3 kinds 0x13, 0x14, 0x15 and 6..11 kinds 0x16..0x1b, 1000 each;
+##   3/3/6 (fireworks) kind 0x1f, 1000 (0x87b342); 3/3/12 TypeID4 3 (the
+##   guild recall) kind 0x1d, 3600000 (0x87b0d3).
+## - at a world entry (0x320C kind 2, 0x88db79): job 3 is what is left of
+##   kind 0x1d, job 4 of kind 0x1e (TypeID4 1, the guild's soldiers, of
+##   1200000).
+## Not armed here (OPEN): kind 0x10, a job suit's 600000 from a move that
+## sounds snd_equip (0x87ce5b; which moves is not read), and kind 0x11, one
+## item's (ITEM_ETC_AUTOMOB, 3600000).
 ##
 ## SHOWN (UI_SILKMALL::FUN_0067cbf0, `key_of`): a slot's item picks the
 ## entry it shows by the same kinds -- 3/3/1 TypeID4 1..5 kinds 1..5 (3 only
@@ -37,6 +44,8 @@ class_name ItemCooldowns
 ## id's (the other 3/3/2 rows INFERRED to take that path).
 
 const KIND_DATA := 0x12
+const RECALL_MS := 3600000
+const SOLDIERS_MS := 1200000
 const PANIC := 0x200000
 const COMBUSTION := 0x400000
 
@@ -72,7 +81,28 @@ static func key_of(item_id: int, types: PackedInt32Array, cool_group: int, cool_
 				return "k14"
 			7:
 				return "k15"
+	# Round 1150 (0x67cd95..0x67ce96).
+	if types.size() >= 4 and types[0] == 3 and types[1] == 3:
+		match types[2]:
+			3:
+				if types[3] == 2:
+					return ""
+			6:
+				return data_key(item_id, cool_group) if types[3] == 2 else "k31"
+			12:
+				if types[3] <= 3:
+					return ["", "k30", "", "k29"][types[3]]
+			13:
+				if cool_ms == 0 and types[3] <= 11:
+					var kind := _kind_of_13(types[3])
+					return "k%d" % kind if kind != 0 else ""
 	return data_key(item_id, cool_group)
+
+## The kind of a 3/3/13 item with no COOLTIME, 0 for none (0x87b700).
+static func _kind_of_13(type4: int) -> int:
+	if type4 >= 1 and type4 <= 3:
+		return 0x12 + type4
+	return 0x10 + type4 if type4 >= 6 and type4 <= 11 else 0
 
 ## The entries an accepted use arms: [[key, ms], ...] (0x87a7b0).
 static func arms_of(item_id: int, types: PackedInt32Array, cool_group: int, cool_ms: int, param2: int,
@@ -108,12 +138,34 @@ static func arms_of(item_id: int, types: PackedInt32Array, cool_group: int, cool
 				out.append(["k14", 1000])
 			7:
 				out.append(["k15", 1000])
+	elif types[2] == 6:
+		out.append(["k31", 1000])
+	elif types[2] == 12 and types[3] == 3:
+		out.append(["k29", RECALL_MS])
+	elif types[2] == 13 and cool_ms == 0 and _kind_of_13(types[3]) != 0:
+		out.append(["k%d" % _kind_of_13(types[3]), 1000])
 	return out
 
 func arm(key: String, ms: int) -> void:
 	if key == "" or ms <= 0:
 		return
 	_entries[key] = [ms, ms]
+
+## A re-use time still running at a world entry (round 1150, 0x3077; READ
+## c:0x88e090: the group's entry or the item's own, as DATA arms it).
+func restore(item_id: int, cool_group: int, total_ms: int, left_ms: int) -> void:
+	if left_ms > 0:
+		_entries[data_key(item_id, cool_group)] = [maxi(total_ms, left_ms), left_ms]
+
+## 0x320C kind 2's jobs 3 and 4: what is left of a guild item's hour or
+## twenty minutes. False for another job.
+func restore_job(job: int, left_ms: int) -> bool:
+	if job != 3 and job != 4:
+		return false
+	if left_ms > 0:
+		var total := RECALL_MS if job == 3 else SOLDIERS_MS
+		_entries["k29" if job == 3 else "k30"] = [maxi(total, left_ms), left_ms]
+	return true
 
 ## One frame of `ms` milliseconds (0x9b9f60).
 func tick(ms: int) -> void:

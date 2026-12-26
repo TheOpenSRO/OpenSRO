@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_teleport()
 	_notices()
 	_timed_job()
+	_cool_times()
 	_archive()
 	print("FAILURES: %d" % _failures if _failures > 0 else "ALL PASS")
 	quit(1 if _failures > 0 else 0)
@@ -238,6 +239,20 @@ func _timed_job() -> void:
 	_check(g["total_ms"] == 28800000 and g["remaining_ms"] == 18000000, "the gauge: total 480 min (the archive's), 5 h left (c:0x805a40 case 0xe)")
 	var tip := GameWorldNet.group_tooltip({"subject": "SUBJ", "explanation": "EXPL"}, 4 * 3600000 + 59 * 60000 + 30000, func(k: String) -> String: return _text(k))
 	_check(Array(tip) == ["Subject", "Explanation", "Remaining time: 4Hour 59Minute 30Second"], "the tooltip (c:0x803a3d..)")
+
+func _cool_times() -> void:
+	var b := "014700000 0f88f0400015100000 0b8b70d00".replace(" ", "").hex_decode()
+	_check(GameWorldNet.decode_cool_times(b) == {"items": [[71, 299000]], "skills": [[81, 899000]]}, "0x3077: the items' and the skills' time left")
+	_check(GameWorldNet.decode_cool_times("0000".hex_decode()) == {"items": [], "skills": []}, "0x3077 with nothing running")
+	_check(GameWorldNet.decode_cool_times(b.slice(0, 12)).is_empty() and GameWorldNet.decode_cool_times(PackedByteArray()).is_empty(), "a cut 0x3077")
+	var items := ItemCooldowns.new()
+	items.restore(71, 0xC9, 600000, 299000)
+	items.restore(73, 0, 0, 5000)
+	_check(items.left_ms("g201") == 299000 and is_equal_approx(items.ratio("g201"), 299.0 / 600.0) and items.ratio("r73") == 1.0,
+		"an item's time goes to its group, else to itself; with no total known the sweep starts full")
+	var skills := SkillCooldowns.new()
+	skills.restore(81, 90, 1200000, 899000)
+	_check(skills.remaining_ms(82, 90) == 899000 and is_equal_approx(skills.ratio(81, 90), 899.0 / 1200.0), "a skill's time holds its whole group")
 
 func _archive() -> void:
 	if not FileAccess.file_exists(MEDIA):

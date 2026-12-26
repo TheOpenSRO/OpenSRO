@@ -84,7 +84,7 @@ func useFortressItem(ctx context.Context, sess *gateway.Session, fail func(strin
 		return fail(siege.UseText(code))
 	}
 	if it.CooltimeMs > 0 {
-		itemCooldowns.ArmItem(characterID, it.ID, it.CooltimeGroup, time.Duration(it.CooltimeMs)*time.Millisecond, now)
+		armItemCoolTime(ctx, characterID, it, now)
 	}
 	slog.Info("fortress: item used", "fortress", u.fortress, "item", it.CodeName, "character_id", characterID, "guild_id", u.guild.ID)
 	return sess.Send(&proto.Packet{Opcode: OpUseItemResult, Data: (&UseItemResult{Remaining: int32(have - 1)}).Encode()})
