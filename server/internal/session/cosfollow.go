@@ -470,6 +470,9 @@ func cosFollowDecide(o *cosObj, pos world.Position, own cosFollowOwner, taken fu
 	}
 	// A ride's or transport's IDLE s:0x5485b0.
 	if !o.following {
+		if o.kind == cos.KindFighter && d3 < fighterIdleLeave {
+			return st // its own IDLE, s:0x5487b0
+		}
 		if d3 >= cosIdleLeave {
 			o.following = true
 		} else {

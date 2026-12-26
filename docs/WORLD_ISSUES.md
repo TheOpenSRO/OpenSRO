@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1139 — ShinMoo fights for his player
+
+- The companion of Baekryeong 14 only walked along. He now goes for the monster that last struck his player, once it is within his sight (130 and his radius), with a skill drawn from his row's five, until it falls or is 500 away. He starts no fight himself. He stands where he is until his player is 200 off (a ride's 65 before).
+- READ: TypeID4 8 is CGObjCOS_Assaulter and only his row has it. Its AI command 0xb comes in mode 2 (s:0x4d95d0), which installs an acquire of its own, s:0x547c70, and an IDLE of its own, s:0x5487b0 (s:0x547200). The acquire's selector, s:0x546e60, takes only the one the owner's +0xa28 names: whoever last struck the owner (written at s:0x52a240 and s:0x52d460, cleared by Revive s:0x4df290). MEASURED: his own tactics row, sight 130, trace 500, passive.
+- READ: WalYoung (TypeID4 7, CGObjCOS_Follower) never fights: mode 3 empties every fighting handler (s:0x547240).
+- OURS: he looks every 500 ms.
+
 ## Round 1138 — A trace ends when a stall or the market opens (pull request #54 from Zeidev)
 
 - Opening a stall or the open market ends a running trace (0xB074 {2, 0}), and a repeated attack with it. Before, the player went on following from inside the stall.
@@ -8373,7 +8380,7 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
 - [x] The white viper's story, Baekryeong 10 and 13 to 17 (round 1038): scenes, two companions, quests that lead
       into each other, a party's three bosses in three worlds. The scenes' remaining commands: figures that walk,
       speak and fight, words, pictures and effects; the Hwan ghosts' scenes use them too. ShinMoo and the Assassin
-      are drawn (a `.cpd` character was a capsule). OPEN: ShinMoo fighting beside his player.
+      are drawn (a `.cpd` character was a capsule). ShinMoo fights since round 1139.
       Found on the way: the COS tick looked for an owner in the open world only (every kind but the ability pet
       stood still in an instance, and an attack pet looked for its target among the open world's monsters); a
       walking COS's record in a dungeon carries i32 coordinates; the client took a `*_COS` row that does not begin

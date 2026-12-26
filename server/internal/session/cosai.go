@@ -279,6 +279,7 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 				o.pick, o.target, o.targetKind, o.following = 0, 0, 0, true
 			}
 		}
+		o.fighterAcquireLocked(cd, pos, now)
 		switch {
 		case o.pick != 0:
 			a.pickItem = uint32(o.pick)
@@ -336,15 +337,21 @@ func (w *cosRuntime) tick(ctx context.Context, now time.Time) {
 				break
 			}
 			mp := world.Position{X: m.X, Y: m.Y, Z: m.Z}
-			reach := float64(o.row.BCRadius+m.BCRadius) + cosAttackRange(o.row)
-			if cosDistance(pos, mp) <= reach {
+			dist := cosDistance(pos, mp)
+			if o.kind == cos.KindFighter && dist > fighterTrace {
+				a.dropTgt, o.target, o.armed = true, 0, nil
+				break
+			}
+			o.armLocked(m.BCRadius, dist)
+			reach := float64(o.row.BCRadius+m.BCRadius) + o.attackRangeLocked()
+			if dist <= reach {
 				if o.moving {
 					o.moving, o.pos = false, pos
 					a.stop = true
 				}
 				if !now.Before(o.nextSwing) {
 					a.swing, a.target = true, o.target
-					o.nextSwing = now.Add(cosAttackReuse(o.row))
+					o.nextSwing = now.Add(o.attackReuseLocked())
 				}
 			} else if o.stalled() || !cosRegionsAdjacent(o.zone, pos, m.Zone, mp) {
 				a.giveUp, o.target, o.stalls = true, 0, 0

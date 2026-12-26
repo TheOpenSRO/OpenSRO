@@ -42,7 +42,10 @@ func (o *cosObj) attackSnapshot() petAttack {
 	if level > 0 {
 		stats.level = level
 	}
-	sk, ok := cosAttack(row)
+	sk, ok := o.takeArmed()
+	if !ok {
+		sk, ok = cosAttack(row)
+	}
 	if !ok {
 		sk = combat.MonsterSkill{AttMin: 1, AttMax: 1}
 	}

@@ -482,6 +482,7 @@ func reviveWith(ctx context.Context, chars character.Store, mp *mana.Tracker, hu
 	if !hub.SetLifeState(characterID, world.LifeDead, world.LifeAlive, time.Time{}) {
 		return nil, 0, errNotDead
 	}
+	noteOwnerStruck(characterID, 0) // round 1139, Revive s:0x4df290
 	// A revive by any path ends a resurrection offer still waiting (round
 	// 785 review).
 	dropResurrectOffer(characterID)

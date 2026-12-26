@@ -366,8 +366,8 @@ QNO_TQ_BAEKRYOUNG_10 and 13 to 17 are six more (`quest/world.go`, `tombStory`). 
 MEASURED on a private server: all six played by bots from the offer to the pay, 17 by a party of two.
 
 OURS: a world stands for 30 s after its players went on, so that a fellow can still answer. With no mesh and
-no walked ground yet, an attacker comes where the player stands. OPEN: whether ShinMoo fights beside his
-player; here he does not.
+no walked ground yet, an attacker comes where the player stands. ShinMoo fights what
+strikes his player (round 1139, READ: WORLD_ISSUES); WalYoung does not.
 
 ## 8. The quest detail's text: CIFPML (round 845)
 

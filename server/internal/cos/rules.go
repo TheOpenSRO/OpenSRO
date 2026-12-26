@@ -48,7 +48,7 @@ const KindCaptive = 6
 
 // The companions of a quest's world (NPC_CH_QT_*_COS, round 1038): they walk
 // behind their player as a ride does (INFERRED: neither is a pet, s:0x44b460).
-// OPEN: a fighter's own blows; it stands by here.
+// A fighter goes for what strikes its owner (round 1139, session/cosfighter.go).
 const (
 	KindEscort  = 7
 	KindFighter = 8

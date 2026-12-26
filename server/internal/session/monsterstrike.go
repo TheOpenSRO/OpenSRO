@@ -722,6 +722,11 @@ func landMonsterBlow(ctx context.Context, deps strikeDeps, monster combat.Monste
 	if dropped {
 		return monsterStrikeOutcome{dropped: true}, nil
 	}
+	// Round 1139: her fighter goes for it. The instant respawn is a revive,
+	// which forgets it; a state's tick names no monster.
+	if monster.ID != 0 && (!out.died || playerDeadState.Load()) {
+		noteOwnerStruck(characterID, monster.ID)
+	}
 	if !out.died {
 		out.hp = hp
 	} else if match != nil {
@@ -856,6 +861,7 @@ func finishKill(ctx context.Context, deps strikeDeps, c *character.Character, ca
 	if err := chars.RespawnHP(ctx, characterID); err != nil {
 		return monsterStrikeOutcome{}, fmt.Errorf("combat: respawning player: %w", err)
 	}
+	noteOwnerStruck(characterID, 0)
 	// The death cleanup retail's GObjPC slots 306 / 307 and FUN_004e67b0 do
 	// (markDead's own calls): both potion lists emptied, the exchange closed
 	// 0x182b and the stall closed 0x3c0e. Flag off this path respawns at

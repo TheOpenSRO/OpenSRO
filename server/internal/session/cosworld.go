@@ -93,6 +93,11 @@ type cosObj struct {
 	// move from before it must not be sent after it (its destination is in
 	// the old zone's frame; round 1060 -- a pet ran across town on return).
 	arrival uint64
+	// A fighter's (round 1139, cosfighter.go): the monster that last struck
+	// its owner, its next look, and the skill drawn for its next swing.
+	ownerFoe int64
+	scanAt   time.Time
+	armed    *combat.MonsterSkill
 }
 
 // liveLocked also rejects a delayed hit or reward after dismissal.
