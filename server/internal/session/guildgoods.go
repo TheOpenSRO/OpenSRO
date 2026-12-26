@@ -86,8 +86,8 @@ func buyGuildGoods(ctx context.Context, sess *gateway.Session, chars character.S
 	}
 	if d != nil {
 		d.toMembers(g, guild.OpUpdate, guild.EncodeGuildFields(guild.GuildFieldGP, g), 0)
+		logGPUse(ctx, d.guilds, g.ID, c.Name, total, guild.GPUseGuildItem)
 	}
-	logGPUse(ctx, d.guilds, g.ID, c.Name, total, guild.GPUseGuildItem)
 	slog.Info("guild goods bought", "guild_id", g.ID, "character_id", characterID, "item", itemID, "quantity", quantity, "gp", total)
 	return reply(&ShopBuyResult{OK: true})
 }

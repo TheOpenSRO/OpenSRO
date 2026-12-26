@@ -10,13 +10,13 @@ Client **v0.1.831**, updated 2026-12-26.
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 16 |  |  |  | 16 |
 | [World & movement](#world--movement) | 22 | 2 |  |  | 24 |
-| [NPCs](#npcs) | 9 | 2 |  |  | 11 |
+| [NPCs](#npcs) | 10 | 1 |  |  | 11 |
 | [Monsters](#monsters) | 16 | 1 |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
 | [Items](#items) | 25 |  |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
-| [Social](#social) | 23 | 1 |  |  | 24 |
+| [Social](#social) | 24 |  |  |  | 24 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 5 | 5 |  |  | 10 |
@@ -28,7 +28,7 @@ Client **v0.1.831**, updated 2026-12-26.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 250 | 16 | 1 | 4 | 271 |
+| **All** | 252 | 14 | 1 | 4 | 271 |
 
 ## Biggest gaps
 
@@ -106,7 +106,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
-| Quests | 🟡 Partial | Play 671 of 696 quests, including party, timed and job quests. |
+| Quests | ✅ Supported | Play 671 quests, including party, timed and job quests. The other 25 are broken or switched off in the game data. 🆕 Pick your reward where a quest offers a choice. |
 | Guild manager NPC | ✅ Supported | Manage members, storage and guild upgrades, and claim war rewards. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
 | Test Items NPC: level-101 Nova | ✅ Supported | Equip Seal of Nova gear at level 101. |
@@ -248,7 +248,7 @@ Find a party, start a guild or train apprentices.
 | Guild points and levels | ✅ Supported | Earn and donate guild points to unlock higher guild levels. |
 | Guild leader vote | ✅ Supported | Start a leadership vote after the guild master has been away for 45 days. |
 | Guild recall | ✅ Supported | Level 5 guild masters can summon members from town once an hour. |
-| Guild emblems | 🟡 Partial | Display guild and union emblems above members’ names. |
+| Guild emblems | ✅ Supported | Display guild and union emblems above members’ names. |
 | Guild war | ✅ Supported | Declare war on another guild and fight its members. |
 | Helper mark | ✅ Supported | Show others that you are happy to help with a mark over your head. |
 | Union | ✅ Supported | Form an alliance of up to eight guilds. |
@@ -315,7 +315,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Hover for bonuses and time left. Right-click to cancel eligible buffs. |
 | Target window with buffs | ✅ Supported | See the target’s HP and rank. Hover over status icons for details. |
-| Quest window | 🟡 Partial | Track objectives, timers and quest locations. Some counts are missing. |
+| Quest window | 🟡 Partial | Track objectives, timers and quest locations. The coloured progress bars are missing. |
 | System message window and banners | ✅ Supported | System messages, notice banners and area names |
 | Action window | ✅ Supported | Sit, switch movement modes, use emotes or start a trade. |
 | Right-click player menu | ✅ Supported | Right-click another player to whisper, trade, invite, add a friend or follow. |

@@ -15,7 +15,7 @@ scripts themselves.
 | piece | source | label |
 |---|---|---|
 | id, code name, required level, text ids | `questdata.txt` (Media.pk2): 0 Service, 1 ID, 2 CodeName, 3 level, 4 Korean title, 5 `SN_<Q>`, 6 `SN_PAY_<Q>`, 7 xxx, 8 `SN_PAYCON_<Q>`, 9 `SN_NN_<Q>`, 10 `SN_NC_<Q>` | READ (client `GlobalDataManager::FUN_0097e470`), MEASURED 696 rows in service |
-| rewards | `refqusetreward.txt` (the client's copy of `_RefQuestReward`, 709 rows; spelled so): 0 QuestID, 1 CodeName, 2 IsView, 3 basic-reward flag, 4 item-reward flag, 5-9 item-block bytes, **10 gold, 11 EXP, 12 skill EXP, 13 SP, 14 AP** | READ (client 0x97f2e0, labels in `UI_QUESTREWARD::FUN_00605250`); 10/11/12 MEASURED against every `SN_PAYCON_` text checked ("Exp 270 / GOLD 205") |
+| rewards | `refqusetreward.txt` (the client's copy of `_RefQuestReward`, 709 rows; spelled so): 0 QuestID, 1 CodeName, 2 IsView, 3 basic-reward flag, 4 item-reward flag, 5 how many items the player picks (0: all are given), 6 filter on, 7 only the own race's, 8 and 9 zero in every row (9 is read as a gender filter), **10 gold, 11 EXP, 12 skill EXP, 13 SP, 14 AP** | READ (client 0x97f2e0, labels in `UI_QUESTREWARD::FUN_00605250`); 10/11/12 MEASURED against every `SN_PAYCON_` text checked ("Exp 270 / GOLD 205") |
 | reward items | `refquestrewarditems.txt` (`_RefQuestRewardItems`): 0 QuestID, 1 CodeName, 3 item code, 7 count | count INFERRED |
 | race, prerequisite list, objective texts | `questcontentsdata.txt`: col 2 (0-based) country 0 China / 1 Europe / 3 both; 3 prerequisites; 5-12 `SN_CON_*` | READ (client `FUN_0097e890`) |
 | **everything a quest does** for 529 quests | the game server's `Script/VIETNAM/Quest.sct`, Lua 5.1 bytecode | READ, section 2 |
@@ -201,6 +201,8 @@ type-4 list whose lines are the quest's table at +0x500 (`SN_TALK_COMMON_OK`, `_
    the gathered quest items taken back, 0x30D5 kind 4, 0xB04B {1}, the `SN_TALK_COMMON_END`
    notice (the quest's +0x48c, set by its constructor and never cleared), 0xB515 {1}.
    `s:0x51b370` ends the interaction on every path, a refusal too (0xB04B, then 0xB515 {2, 2}).
+   A quest with a pick number refuses {2, 2} unless 0x7515 names exactly that many items; the room
+   asked for is the pick number then, not the length of the list (`s:0x925130`).
 
 The client's quest line click sets CIF_NPCTalk's +0x7f0 (`c:0x7026b1..0x702766`), and the next
 page clears it (`FUN_006fc1c0`): one answer at a time.
@@ -234,8 +236,11 @@ when it has quest business with the character.
 - **Deliveries**: the items a delivery names are handed over at acceptance and
   taken at the target NPC (the script's two item lists are not told apart).
 - **Dialogues** complete at the quest's complete NPC.
-- **Reward items**: all of a quest's reward items, or the chosen subset when
-  the client names some (the choice block, refqusetreward cols 5-9, is OPEN).
+- **Reward items** (round 1156): all of a quest's reward items, or the items
+  the player picked when the row has a pick number (17 rows, one item each; 11 of them belong to a quest in service).
+  An item not in the list, named twice, or of the other race where the row
+  filters by race is refused too (OURS: the client only ever shows the right
+  ones). The gender filter is not built: no row uses it.
 - **Marks**: an NPC with a quest to hand in carries 3 (end), else one with an
   offer 1 (start), else one with a quest under way 2 (going); sent at entry and
   after every change.
@@ -458,6 +463,12 @@ MEASURED (the box's Media.pk2): 128 QUEST rows in service, 127 code names; 120 k
 7 kind 0 on `dunhuang1`, 1 kind 1 (QNO_CH_HWAN_1_3_1). Of the early Jangan quests, SMITH_1 has no row
 (the error line), POTION_1 / CHEF_1 / SOLDIER_EA1_1 and the others name their monsters.
 
-OPEN (sections 8 and 9): CNIFQuestReward's own `res_ui\quest_re.2dt` (the reward window is still drawn
-on the detail's paper); the hover box of the world map's quest signs (a Godot tooltip here); whether
+The reward window (round 1156, `quest_reward_window.gd`) is CNIFQuestReward on `res_ui\quest_re.2dt`
+(`c:0x6011f0`), at the talk window's place: the quest's text, the values (`c:0x605250`, `c:0x604db0`), the
+items (`c:0x6071d0`, `c:0x606a50`) and the button. A part with nothing to show is left out. A click marks
+an item (`c:0x607350`; one too many is refused with a message), the button asks for the missing pick
+(`c:0x602050`, `c:0x605d30`), and a pick is confirmed in `res_ui\corfim.2dt` (`c:0x601e40`, `c:0x601ad0`).
+OURS: the window closes on the server's answer, and the confirm window is centred in it.
+
+OPEN (sections 8 and 9): the coloured bars of the quest window's divide types 1 to 3; the hover box of the world map's quest signs (a Godot tooltip here); whether
 the texture loader shares one mask between two monsters; PML tables and images.

@@ -38,6 +38,15 @@ class Quest:
 	var exp := 0
 	var sp_exp := 0
 	var sp := 0
+	var ap := 0
+	## Round 1156 (0x97f2e0): whether the reward window shows the reward, has
+	## the values and the items, how many of the items are picked (0: all are
+	## given) and whether the list is the own race's only.
+	var shows_reward := true
+	var pays := true
+	var gives_items := true
+	var pick := 0
+	var pick_race := false
 	## Of [code: String, count: int].
 	var items: Array = []
 
@@ -120,6 +129,12 @@ func load_from(read: Callable) -> void:
 		q.exp = int(cols[11])
 		q.sp_exp = int(cols[12])
 		q.sp = int(cols[13]) if cols.size() > 13 else 0
+		q.ap = int(cols[14]) if cols.size() > 14 else 0
+		q.shows_reward = int(cols[2]) != 0
+		q.pays = int(cols[3]) != 0
+		q.gives_items = int(cols[4]) != 0
+		q.pick = int(cols[5]) if q.gives_items else 0
+		q.pick_race = q.gives_items and int(cols[6]) != 0 and int(cols[7]) != 0
 	for r in rows(read.call(TEXTDATA + "refquestrewarditems.txt")):
 		var cols: PackedStringArray = r
 		if cols.size() < 8:

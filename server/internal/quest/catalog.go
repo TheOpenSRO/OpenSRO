@@ -171,6 +171,12 @@ type Reward struct {
 	// SkillPoint is LuaSetAchievedSkillPont's value (READ, +? ; usually 0).
 	SkillPoint int64
 	Items      []RewardItem
+	// Pick is how many of Items the player takes, all of them when 0 (round
+	// 1156, READ c:0x97f2e0, column 5: s:0x51b370 asks for exactly so many).
+	// PickRace leaves only the items of the player's own race to pick from
+	// (columns 6 and 7, c:0x6071d0).
+	Pick     int
+	PickRace bool
 	// FromTable is true when the row came from refqusetreward.txt; false
 	// when only the script's LuaSetAchievedItem values were found.
 	FromTable bool
@@ -183,7 +189,7 @@ type RewardItem struct {
 	// Need is how many of Code are asked for, the count being SP then (the
 	// rows of QSP_ALL_POTION_3: column 6 is over 0).
 	Need int
-	// Choice is true when the player picks one of the quest's choice items.
+	// Choice is true for an item of a quest whose reward is picked (Reward.Pick).
 	Choice bool
 }
 

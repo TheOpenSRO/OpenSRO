@@ -20,15 +20,7 @@ class_name QuestHud
 ##   weight-600 face (0x8b44b0(5, 2)), the button UIIT_STT_QUEST_GIVEUP for statuses
 ##   1/7/8 (0x70D9 after an agreement box) or UIIT_STT_QUEST_REWARD for 2
 ##   (0x70D8).
-## - **The reward window** (0x3514 -> CNIFQuestReward, READ that it opens and
-##   draws the basic rewards and the items, FUN_00605250 / FUN_006071d0).
-##   OURS: CNIFQuestReward's own 2dt layout is not read, so it is drawn on the
-##   same paper as the detail (`res_ui\quest_re.2dt`, a dark CNIF window, is
-##   not built; round 845 draws its text through the same PML, so the paper's
-##   black): the page text, then the reward lines (gold,
-##   EXP, SP EXP, SP from refqusetreward; the items from
-##   refquestrewarditems), and the button sends 0x7515 with nothing chosen
-##   (the server pays every item; choice rewards are OPEN).
+## - **The reward window** (0x3514): QuestRewardWindow.
 ## - **The quest-information guide icon** (GDR_QUESTINFO_GUIDE,
 ##   CIFQuestInfoGuide, READ): see QuestInfoGuide.
 ## - **The quest information list** (GDR_QUESTINFO, CIFQuestInfo, id 45,
@@ -66,7 +58,14 @@ var panels: Control
 var builder: UiBuilder
 var tables: QuestTables
 var detail: HudWindow = null
-var reward: HudWindow = null
+var reward: QuestRewardWindow = null
+## HudPanels: the reward window's item table, icons and tips; its place.
+var bind_reward: Callable
+var reward_place: Callable
+
+## A line of the reward window for the player.
+signal message(text: String)
+
 var info: HudWindow = null
 var guide: QuestInfoGuide = null
 ## The quest the detail / reward window shows.
@@ -342,32 +341,34 @@ func reward_lines(id: int) -> PackedStringArray:
 		out.append("%s x%d" % [str(it[0]), int(it[1])])
 	return out
 
-## 0x3514: the reward window.
+## 0x3514: the reward window, in the place of the NPC's (0x6011f0).
 func open_reward(id: int, text: String) -> HudWindow:
-	reward = _paper(reward, "Window_questreward")
-	if reward == null:
-		return null
-	reward_quest = id
 	var t := _tables()
-	_set_label(reward, "GDR_QUESTREWARD_TITLE", t.title_of(id))
-	# OURS layout (see the header): the page text, a blank line, then the
-	# reward lines, as PML lines (`<br>`) in the paper's black.
-	var lines := PackedStringArray([t.resolve(text, text), ""])
-	for l in reward_lines(id):
-		lines.append(l)
-	_set_contents(reward, "<br>".join(lines))
-	var b := _button(reward)
-	if b != null:
-		_set_button_text(b, _ui("UIIT_STT_QUEST_REWARD", "Reward"))
-		b.visible = true
-		if not b.has_meta("quest_wired"):
-			b.set_meta("quest_wired", true)
-			b.pressed.connect(func() -> void:
-				if state != null and reward_quest != 0:
-					state.take_reward(reward_quest))
-	reward.show()
-	reward.move_to_front()
-	print("QuestHud: reward window for quest %d (%s): %s" % [id, t.title_of(id), ", ".join(reward_lines(id))])
+	var q := t.quest(id)
+	if q == null:
+		return null
+	if reward == null or not is_instance_valid(reward):
+		reward = QuestRewardWindow.new()
+		reward.name = "Window_questreward"
+		panels.add_child(reward)
+		if not reward.build_window(builder):
+			print("QuestHud: %s did not build" % QuestRewardWindow.FILE)
+			reward.queue_free()
+			reward = null
+			return null
+		reward.centre()
+		reward.message.connect(func(key: String) -> void: message.emit(_ui(key, key)))
+		reward.taken.connect(func(chosen: Array) -> void:
+			if state != null and reward_quest != 0:
+				state.take_reward(reward_quest, chosen))
+		if bind_reward.is_valid():
+			bind_reward.call(reward)
+	reward_quest = id
+	if reward_place.is_valid():
+		reward.position = reward_place.call(reward)
+	reward.open_for(q, t.resolve(text, text), country)
+	print("QuestHud: reward window for quest %d (%s): %s, %d to pick of %d" % [id, t.title_of(id),
+		", ".join(reward_lines(id)), reward.pick, reward.offers.size()])
 	return reward
 
 func on_reward_result(ok: bool, error: int) -> void:
@@ -376,7 +377,8 @@ func on_reward_result(ok: bool, error: int) -> void:
 			reward.hide()
 		reward_quest = 0
 	else:
-		print("QuestHud: reward refused, error %d (%s)" % [error, _ui("UIIT_STT_QUESTREWARD_ERROR", "")])
+		message.emit(_ui("UIIT_STT_QUESTREWARD_ERROR", "The reward could not be given."))
+		print("QuestHud: reward refused, error %d" % error)
 
 # --- The guide icon and the information list ---------------------------------
 

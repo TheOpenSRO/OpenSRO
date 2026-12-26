@@ -83,7 +83,8 @@ func Build(in Inputs) ([]*Quest, BuildReport, error) {
 	rep.QuestData = len(quests)
 
 	// refqusetreward.txt (READ by value against the SN_PAYCON_ texts): 0
-	// QuestID, 1 CodeName, 10 gold, 11 EXP, 12 skill EXP.
+	// QuestID, 1 CodeName, 4 whether items are given, 5 how many are picked,
+	// 6 whether the list is filtered, 7 by race, 10 gold, 11 EXP, 12 skill EXP.
 	for _, r := range in.Rewards {
 		if len(r) < 13 {
 			continue
@@ -93,6 +94,10 @@ func Build(in Inputs) ([]*Quest, BuildReport, error) {
 			continue
 		}
 		q.Reward.Gold, q.Reward.Exp, q.Reward.SPExp = atoi64(r[10]), atoi64(r[11]), atoi64(r[12])
+		if strings.TrimSpace(r[4]) == "1" {
+			q.Reward.Pick = atoi(r[5])
+			q.Reward.PickRace = q.Reward.Pick > 0 && strings.TrimSpace(r[6]) == "1" && strings.TrimSpace(r[7]) == "1"
+		}
 		q.Reward.FromTable = true
 		rep.Rewards++
 	}
@@ -110,7 +115,9 @@ func Build(in Inputs) ([]*Quest, BuildReport, error) {
 		if n <= 0 {
 			n = 1
 		}
-		q.Reward.Items = append(q.Reward.Items, rewardItem(r, n))
+		it := rewardItem(r, n)
+		it.Choice = q.Reward.Pick > 0
+		q.Reward.Items = append(q.Reward.Items, it)
 		rep.RewardItems++
 	}
 

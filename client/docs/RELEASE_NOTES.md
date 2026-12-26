@@ -1,5 +1,17 @@
 # Release notes
 
+## v0.1.830 (2026-12-26)
+
+Rogues can turn into monsters
+
+- Mask of the Monster works. Kill a monster, use the skill beside its body and you get a mask of it.
+- Use the mask to become that monster for 15 minutes, with its body, speed and attack. Other players see you as the monster too.
+- The mask has to match: the skill's level limits which monsters it takes, and you cannot turn into one above your own level.
+- A mask's tooltip names the monster it holds. Getting on a mount ends the shape.
+- Hunting Point marks your target with a red arrow on the minimap and the world map, however far they run within the skill's range. Hiding ends it.
+- When a Rogue uses Scorn on you, you see a red mark over them and a line with their name.
+- Mask of the Monster and Hunting Point need a server on this version too.
+
 ## v0.1.829 (2026-12-26)
 
 Your hotbar follows your character, and long reuse times stay on it
@@ -191,15 +203,3 @@ Options' Game tab, a collection book, and more quests
 - The mouse cursor changes at once when a window opens or closes under it.
 - For server owners: export the quests again to get the collection book (`collection_book.csv`), and the items for the warehouse's rule.
 - Thanks to Zeidev for the warehouse, connection and cursor changes.
-
-## v0.1.810 (2026-12-25)
-
-Practice fortress wars, and fixes from Zeidev
-
-- The minimap's signs for monsters, NPCs and other players are no longer cut off at the edge of its frame.
-- The exchange window now trusts members of your union's guilds, as it does friends and your own guild.
-- The character in the equipment window holds still while the window is closed, and goes on from there when you open it.
-- For server owners: the `swarm` tool can hold a practice fortress war on a test server. `swarm war` fills whole guilds with bots that sign up, enter, break gates and towers, fight, die and return, and it reports what happened.
-- Fortress War was tried this way with up to 90 fighters in four guilds: a guild took the fortress, attackers were kept out for five minutes and then let back in, and the rewards arrived. No fault was found in the game.
-- An unused part of the client was removed and the to-do list brought up to date.
-- Thanks to Zeidev for the minimap, exchange, equipment window and to-do list changes.

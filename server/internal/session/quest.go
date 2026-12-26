@@ -885,8 +885,7 @@ func (rt *questRuntime) atNPC(ctx context.Context, sess *gateway.Session, e worl
 		}
 		// The reward must fit first (the quest's slot 0x108, s:0x925130):
 		// else INVENTORY_FULL with OK, and the quest waits (s:0x920110).
-		items := rewardItems(q, nil, func(code string) int64 { return rt.itemID(ctx, code) })
-		if !rt.roomFor(ctx, e.CharacterID, len(items)) {
+		if !rt.roomFor(ctx, e.CharacterID, rewardSlots(q)) {
 			t.pending, t.stage = q.ID, talkDone
 			okPage(sess, q.MenuText(t.npc, "BASIC_MENUSTRING_INVENTORY_FULL"))
 			return
@@ -971,8 +970,8 @@ func (rt *questRuntime) takeReward(ctx context.Context, sess *gateway.Session, e
 	}
 	// The items first: a full bag refuses the reward and keeps the quest
 	// (the scripts' BASIC_MENUSTRING_INVENTORY_FULL line).
-	items := rewardItems(q, chosen, func(code string) int64 { return rt.itemID(ctx, code) })
-	if !rt.roomFor(ctx, e.CharacterID, len(items)) {
+	items, ok := rt.rewardItems(ctx, q, chosen, rt.raceOf(ctx, e.CharacterID))
+	if !ok || !rt.roomFor(ctx, e.CharacterID, len(items)) {
 		fail()
 		return
 	}
@@ -1021,27 +1020,59 @@ func (rt *questRuntime) takeReward(ctx context.Context, sess *gateway.Session, e
 	rt.refreshMarks(ctx, sess, e.CharacterID, e.Level)
 }
 
-// rewardItems picks the items to give: every reward item, or, when the
-// client chose some, the chosen ones that are reward items (OURS: the
-// choice block of refqusetreward cols 6-10 is not READ).
-func rewardItems(q *quest.Quest, chosen []uint32, idOf func(string) int64) []quest.RewardItem {
-	if len(chosen) == 0 {
-		return q.Reward.Items
+// rewardItems is what the reward gives: every item, or, when the player picks
+// (Reward.Pick), the chosen ones. Not ok unless exactly so many different ones
+// of the list are chosen (READ s:0x51b370: another number is refused {2, 2}).
+// OURS: an item of the other race is refused as well; the original's client
+// does not offer it (c:0x6071d0) and whether its server looks was not read.
+func (rt *questRuntime) rewardItems(ctx context.Context, q *quest.Quest, chosen []uint32, race int) ([]quest.RewardItem, bool) {
+	r := &q.Reward
+	if r.Pick <= 0 {
+		return r.Items, true
+	}
+	if len(chosen) != r.Pick || rt.deps.Items == nil {
+		return nil, false
 	}
 	want := map[int64]bool{}
 	for _, c := range chosen {
 		want[int64(c)] = true
 	}
 	var out []quest.RewardItem
-	for _, it := range q.Reward.Items {
-		if want[idOf(it.Code)] {
-			out = append(out, it)
+	for _, it := range r.Items {
+		row, err := rt.deps.Items.GetItemByCode(ctx, it.Code)
+		if err != nil || row == nil || !want[row.ID] {
+			continue
 		}
+		if r.PickRace && row.Country != race && row.Country != countryAny {
+			return nil, false
+		}
+		delete(want, row.ID)
+		out = append(out, it)
 	}
-	if len(out) == 0 {
-		return q.Reward.Items
+	return out, len(out) == r.Pick
+}
+
+// rewardSlots is how many bag slots the reward asks for before it is offered.
+func rewardSlots(q *quest.Quest) int {
+	if q.Reward.Pick > 0 {
+		return q.Reward.Pick
 	}
-	return out
+	return len(q.Reward.Items)
+}
+
+// countryAny is an item either race may use (refdata.Item.Country).
+const countryAny = 3
+
+// raceOf is the character's race (0 China, 1 Europe).
+func (rt *questRuntime) raceOf(ctx context.Context, characterID int64) int {
+	if rt.deps.Chars == nil {
+		return 0
+	}
+	c, err := rt.deps.Chars.GetByID(ctx, characterID)
+	if err != nil {
+		return 0
+	}
+	return character.RaceOf(c.Gender)
 }
 
 // pay grants q's reward: gold, EXP and skill EXP (with a level-up), SP and

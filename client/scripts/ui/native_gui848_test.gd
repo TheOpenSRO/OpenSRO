@@ -97,6 +97,7 @@ const ALLOWED := [
 	["scripts/ui/ui_builder.gd", "OptionButton", 1, "references only: the text-node test; creates none"],
 	["scripts/ui/twodt_builder.gd", "Button", 1, "references only: the .2dt short type name \"Button\" (a string); creates none"],
 	["scripts/ui/twodt_builder.gd", "LineEdit", 5, "styled with the original's art: a .2dt edit (_edit: no box of Godot's, the record's colour and FontIndex)"],
+	["scripts/ui/hud/alchemy_compound.gd", "tooltip_text", 1, LT + "the splitting, breaking and making tabs' slot hints"],
 	["scripts/ui/hud/alchemy_window.gd", "tooltip_text", 3, LT + "the alchemy window's mode and slot hints"],
 	["scripts/ui/hud/auto_potion_window.gd", "OptionButton", 11, "styled with the original's art: the original's combo box (OptionVideoPage.make_combo -- an OptionButton drawing only its value over the combo art -- with ComboList, the original's list; Godot's PopupMenu never opens)"],
 	["scripts/ui/hud/combo_list.gd", "OptionButton", 2, "references only: ComboList, the original's combo list, attached to make_combo's combos; creates none"],

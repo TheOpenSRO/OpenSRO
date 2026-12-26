@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1156 — quests let the player pick the reward
+
+- 11 quests offer a list of items to pick one from. The server gave the whole list. It now gives the picked
+  item, and refuses a claim that names none, too many, one off the list or one of the other race.
+- The reward window is its own window now, with the values, the item slots, the pick marker and the confirm
+  window. docs/protocol/quests.md has the rules and their addresses.
+- quests.csv gained RewardPick and RewardPickRace. Export the quests again: without the two columns the server
+  still gives the whole list.
+- MEASURED in a real client on a private server: the button without a pick asks for one; the picked crossbow
+  was the one item paid; a quest with EXP, skill EXP and a pick shows both parts.
+- The guild's GP history is written before the level-up is answered. A member who asked at once could miss
+  the entry.
+- [ ] **OPEN:** the coloured bars in the quest window.
+
 ## Round 1154 — the alchemy window's other three tabs
 
 - Only the strengthening tab worked. Materials can now be split into elements, equipment broken into elements

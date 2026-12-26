@@ -215,12 +215,13 @@ func (d guildOpsDeps) handleLevelUpNPC(ctx context.Context, sess *gateway.Sessio
 		return fail(uint16(code))
 	}
 	tellGold(ctx, d.chars, d.hub, e.CharacterID, false)
-	sendGuild(sess, guild.OpLevelUpResult, guild.EncodeOK())
-	guildLevelChanged(ctx, g)
-	// Round 844 part 2: the GP history's "Guild Growth" (sm:0x438bb0).
+	// Round 844 part 2: the GP history's "Guild Growth" (sm:0x438bb0), before
+	// the answer: a member may ask for the history right after it.
 	if _, gp, ok := guild.LevelUpCost(g.Level - 1); ok {
 		logGPUse(ctx, d.guilds, g.ID, e.Name, int64(gp), guild.GPUseGuildGrowth)
 	}
+	sendGuild(sess, guild.OpLevelUpResult, guild.EncodeOK())
+	guildLevelChanged(ctx, g)
 	return nil
 }
 

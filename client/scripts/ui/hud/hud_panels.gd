@@ -2000,6 +2000,18 @@ func _quest_hud() -> QuestHud:
 		quest_hud = QuestHud.new(self, _builder, NetClient.quest)
 		add_child(quest_hud)
 		quest_hud.tables = QuestTables.shared(_builder.media_archive() if _builder != null else null)
+		quest_hud.message.connect(func(t: String) -> void:
+			exchange_banner.emit(t)
+			exchange_system_line.emit(t, HudSystemMessage.TYPE_ALWAYS))
+		quest_hud.bind_reward = func(w: QuestRewardWindow) -> void:
+			w.item_of = _item_by_code
+			w.icon_of = _item_icon
+			w.sealed = is_seal_item
+			w.set_tip = func(icon: Control, id: int) -> void: _set_item_tip(icon, id, "reward")
+		quest_hud.reward_place = func(w: Control) -> Vector2:
+			var talk := _windows.get("npctalk") as Control
+			var at := talk.position if talk != null else w.position
+			return at.min(get_viewport_rect().size - w.size).max(Vector2.ZERO)
 	quest_hud.country = _skill_race
 	if quest_hud.player_level == 0:
 		quest_hud.player_level = _party_match_level()
