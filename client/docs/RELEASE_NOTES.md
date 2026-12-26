@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.844 (2026-12-26)
+
+Simpler shapes for distant characters, as in the original
+
+- Monsters, people and pets far from the camera are now drawn with the simpler shapes from the game files. This is what the original does, and it means less work for the graphics card in busy places.
+- Your own character and unique monsters always keep their full shape.
+- Moving cloth on others now stops at the distance the original uses, which depends on the size of the body.
+
 ## v0.1.843 (2026-12-26)
 
 Bars for repair kits and quest items, premium scrolls by chat
@@ -192,10 +200,3 @@ ShinMoo fights beside you, and the pet bar shows your pet's buffs
 - ShinMoo, the companion of the Baekryeong quest, goes for a monster that hits you. The server must be updated for this.
 - The pet bar under your portrait shows your pet's buffs and states.
 - The pet bar's warning blinks when your pet's health is low.
-
-## v0.1.824 (2026-12-25)
-
-Opening a stall or the open market stops you following another player
-
-- Opening a stall or the open market while you follow another player ends the following, as in the original. Before, you went on following from inside it. The server must be updated for this.
-- Thanks to Zeidev.

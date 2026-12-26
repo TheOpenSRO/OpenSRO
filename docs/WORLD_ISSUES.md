@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1177 — the server's own chat flood limit
+
+- Only the client limited chat, so a changed client could flood a town. READ
+  (s:0x4b1750 cases 1 and 3, s:0x4f0c20, s:0x4ddae0): plain lines of anyone but
+  a GM count. The fourth within 4 s of the first, or the sixth within 10 s, is
+  dropped, the chat is shut for 10 s and the client told (0x302d, ours 0x00CE).
+  A line said meanwhile is refused with 0x200d.
+- Party, guild, union, academy and stall lines and whispers do not count.
+- The client's own limit (round 1167) is a little stricter, so an unchanged
+  client normally never meets this one.
+- Tests: `server/internal/session/chatflood_test.go`.
+
 ## Round 1176 — a pet's attack order reveals its owner
 
 - READ (s:0x4d2592, the pet-control handler's attack command, its register
@@ -7637,7 +7649,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **The chat's flood block** (c:0x7ad400, c:0x7a9bb0, c:0x7a9f70). A line without a channel mark counts. The fourth
   within 4 s or the sixth within 10 s is kept back and the box is shut for 10 s, the seconds shown beside it
   (UIIT_STT_CANT_CHATTING); Enter meanwhile gives UIIT_MSG_CANT_CHATTING and empties the box.
-  - OPEN: the server can shut the box too (0x302d, one byte of seconds, c:0x872010); our server never sends it.
+  - The server can shut the box too (0x302d, one byte of seconds, c:0x872010): round 1177.
 
 ## Round 1166 — the quest helper, sorting in the matching windows
 

@@ -725,6 +725,8 @@ signal chat_update(update: ChatNet.Update)
 signal unique_notice(notice: UniqueNoticeNet.Notice)
 ## The server's answer to a line this client sent (0xB025's fields).
 signal chat_result(result: ChatNet.Result)
+## The server shut the chat box for `seconds` (0x302d, round 1177).
+signal chat_shut(seconds: int)
 
 
 signal duel_challenge_result(ok: bool, reason: String)
@@ -3998,6 +4000,9 @@ func _dispatch(p: Packet) -> void:
 			var r := ChatNet.decode_result(p.data)
 			if r != null:
 				chat_result.emit(r)
+		ChatNet.OP_SHUT:
+			if p.data.size() == 1:
+				chat_shut.emit(p.data[0])
 		DuelNet.OP_CHALLENGE_RESULT:
 			var r := Auth.decode_result(p.data)
 			duel_challenge_result.emit(r.ok, r.reason if r.error == "" else r.error)

@@ -46,7 +46,7 @@ Before sending, `0x7ad400` refuses a party line without a party (UIIT_MSG_PARTYE
 `0x987070`), a guild line without a guild (UIIT_MSG_GUILD_NON_EXISTING, `0x9870e0`) and an academy
 line outside one (UIIT_MSG_TC_ERROR_NOT_POSITION, `0x987140`). A lone mark (length 1) ends the
 input without sending (`0x7ad7dc`). The flood block: four lines inside 4000 ms or six inside 9999 ms
-end in `0x7a9bb0` (not built, OPEN). Whether the mark itself is sent is INFERRED: `0x7ad904` copies
+end in `0x7a9bb0` (round 1167). Whether the mark itself is sent is INFERRED: `0x7ad904` copies
 the raw line when the split left the message empty; OpenSRO's client strips it (OURS).
 
 After a line goes out (`0x7add04..0x7ade70`): types 1 and 6 empty the box; type 3 leaves `;` if the
@@ -61,6 +61,11 @@ UIIT_CHATERR_NOT_A_PARTY_MEMBER, 0x200b/0x200c UIIT_CHATERR_ALLIANCE_PERMISSION_
 UIIT_STT_CANT_CHATTING (formatted with 10), 0x200e UIIT_MSG_GUILD_UNION_CHAT_LIMIT. OpenSRO adds
 0xf001 (no guild), 0xf002 (no academy), 0xf003 (no global item), 0xf004 (empty) (OURS; the first two
 show the strings the retail client shows for its own refusals).
+
+**The server's flood limit (READ, round 1177; `server/internal/session/chatflood.go`).** Types 1 and 3
+from anyone but a GM go through s:`0x4f0c20`: the fourth line within 4000 ms of the first or the
+sixth within 10000 ms is dropped and answered with `0x302d {u8 10}` (ours `0x00CE`), which shuts the
+client's box (c:`0x872010` -> `0x7a9bb0`); a line while it is shut gets `0xB025` 0x200d.
 
 ## The window (CIFChatViewer)
 

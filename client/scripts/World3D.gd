@@ -2469,6 +2469,9 @@ func _ready() -> void:
 	NetClient.chat_update.connect(_on_chat_update)
 	NetClient.unique_notice.connect(_on_unique_notice)
 	NetClient.chat_result.connect(_on_chat_result)
+	NetClient.chat_shut.connect(func(seconds: int) -> void:
+		if _hud_chat != null:
+			_hud_chat.block(seconds))
 	NetClient.disconnected.connect(_on_disconnected)
 	# The keyboard: the retail key table (KeyMap) run by KeyInput (round 608).
 	_setup_keys()

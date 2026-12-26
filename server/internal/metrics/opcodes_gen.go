@@ -133,6 +133,7 @@ var knownOpcodes = map[uint16]string{
 	0x00CB: "combat",
 	0x00CC: "other",
 	0x00CD: "other",
+	0x00CE: "social",
 	0x00D0: "economy",
 	0x00D1: "economy",
 	0x00D2: "economy",

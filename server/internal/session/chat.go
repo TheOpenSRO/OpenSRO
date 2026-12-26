@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
@@ -336,12 +337,16 @@ func handleChatSend(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	switch req.Type {
 	case ChatAll, ChatAllGM:
 		// A type-3 line is the GM's (the client picks it, 0x7ad400 asking
-		// FUN_009d4c40); from anyone else it is ordinary chat (OURS: the
-		// server-side check was not read).
-		if req.Type == ChatAllGM {
-			username, _ := AuthenticatedUsername(sess)
-			if d.Gate == nil || !d.Gate.Allows(username) {
-				line.Type = ChatAll
+		// FUN_009d4c40); from anyone else it is ordinary chat, and counts
+		// toward the flood limit (READ, s:0x4b1750 cases 1 and 3).
+		username, _ := AuthenticatedUsername(sess)
+		if d.Gate == nil || !d.Gate.Allows(username) {
+			line.Type = ChatAll
+			switch countChatLine(sess, time.Now()) {
+			case chatTooMany:
+				return nil // OpChatShut answered it (chatflood.go)
+			case chatIsShut:
+				return fail(ChatErrCantChat, "")
 			}
 		}
 		line.Sender = spokenName(ctx, sender)
