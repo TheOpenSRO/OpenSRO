@@ -283,6 +283,9 @@ func marketBegin(ctx context.Context, sess *gateway.Session, hub *world.Hub, e w
 		}
 	}
 	haltForState(hub, e.CharacterID)
+	// The market handler empties the action queue (0x4ad320(1), READ): a
+	// running trace ends with 0xB074 {2, 0}.
+	cancelActions(e.CharacterID)
 	rt.mu.Lock()
 	rt.open[e.CharacterID] = sess.ID()
 	rt.views[sess.ID()] = &marketView{character: e.CharacterID}

@@ -437,6 +437,9 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 		fail(StallErrHasStall)
 		return
 	}
+	// The stall handler empties the action queue (0x4ad320(1), READ): a
+	// running trace ends with 0xB074 {2, 0}.
+	cancelActions(me.CharacterID)
 	sendAboutPlayerPacket(d.Hub, me.CharacterID, true, OpStallAppear, EncodeStallAppear(uint32(me.CharacterID), name, uint32(deco)))
 	fail(1)
 	actionDone(me.CharacterID, actionStall)
