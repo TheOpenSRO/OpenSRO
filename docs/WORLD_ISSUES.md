@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1181 — auto-equip (server and client, OURS)
+
+- The user's request: a button that gives new gear (Seal of Star, +5, full blue, 80 % stats), up to the
+  second-highest degree of the level cap, replaced again at a teleport. The original has nothing like it.
+- `POST /v1/characters/{name}/autoequip` (docs/CONTROL_API.md, "Auto-equip"); the feed's `teleported`. The
+  rules are in `server/internal/session/autoequip1181.go`; when to call it is a tool's (OpenFilter's
+  `[ingame.auto_equip]`). With no tool nothing changes.
+- The user's rules: every slot is replaced, the player's own pieces go to the bag; the kinds match what is
+  worn; the gear can be sold, for 1 gold; a European also gets a cleric rod in the bag, upgraded with the set.
+- The degree comes from plain white weapons (level 101 is degree 11). MEASURED: two event weapons of degree
+  12 ask for level 5, so the whole table cannot be used.
+- The mark is the instance's name string (round 801), which worn gear did not keep: `equipment_slots` has a
+  `creator` column now.
+- Dismantling a marked piece is refused, or the 1-gold rule would be worth nothing.
+- 80 % is 25 of 31 steps in every variance group.
+- Tests: `session/autoequip1181_test.go`, `equipment/creator1181_test.go`, `shop/autogear1181_test.go`,
+  `control/autoequip1181_test.go`, `ui/hud/server_window_test.gd`.
+
 ## Round 1180 — blocked words in chat
 
 - READ c:0x8c4020: a line is lower-cased and tested on the abuse filter's second flag (a word anywhere, or a

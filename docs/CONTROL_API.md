@@ -530,6 +530,7 @@ bans, events) are always there and are not listed.
 | `regions.read` | `GET /v1/regions`, `GET /v1/regions/{id}` (round 936, "Regions") |
 | `message`, `silk`, `items` | round 921's `POST /v1/message`, `/v1/silk`, `/v1/items` ("Grants"); each is `true` when its game hook is wired |
 | `characters.write` | `PATCH /v1/characters/{name}` (round 924, "Writes") |
+| `characters.dress` | `POST /v1/characters/{name}/autoequip` (round 1181, "Auto-equip") |
 | `storage.write` | `POST /v1/accounts/{name}/storage/items`, `POST /v1/guilds/{guild}/storage/items` (gold in, items in) |
 | `guilds.write` | `PATCH /v1/guilds/{guild}` |
 | `items.take` | `DELETE /v1/characters/{name}/items/{bag}/{slot}`, `DELETE /v1/accounts/{name}/storage/items/{slot}`, `DELETE /v1/guilds/{guild}/storage/items/{slot}`; also every gold **decrease** (a negative `gold` on the gives, a lower `gold` on the character, a lower `storage_gold` on the guild) |
@@ -547,6 +548,7 @@ same path `guilds.write` and `DELETE` `guilds.manage`.
 |---|---|---|
 | every read group, `message`, `silk`, `items` | on | reads change nothing; the grants only give |
 | `characters.write`, `storage.write`, `guilds.write` | on | they set values and give; a decrease of gold is `items.take`'s |
+| `characters.dress` | on | it gives gear that sells for 1 gold, and takes nothing |
 | `items.take` | **off** | it destroys items and gold |
 | `guilds.manage` | **off** | it removes players from guilds and ends guilds |
 | `unions.manage` | **off** | it removes guilds from unions and ends unions |
@@ -906,6 +908,42 @@ A tool that renames from an in-game window can send the PATCH at once: the serve
 player out and saves first. When the answer comes the character is out of the world with its
 save committed, so any request sent on receipt of the answer (another PATCH, a read) sees the
 stored record under the new name. The player logs in again and picks the renamed character.
+
+### Auto-equip: `POST /v1/characters/{name}/autoequip` (`characters.dress`)
+
+Round 1181 (OURS). Dresses a character in the world in the best Seal gear it may wear. The game
+picks the pieces; the tool decides when.
+
+| Field | Default | |
+|---|---|---|
+| `mode` | required | `all`: every slot. `upgrade`: only pieces auto-equip gave, and only for better ones. |
+| `plus` | 5 | 0 to the server's `max_plus`. |
+| `stats` | 80 | White stats, percent of the range (0 to 100). |
+| `grade` | `star` | `star`, `moon` or `sun`. |
+| `below_top` | 1 | Degrees under the highest one the level cap allows: at cap 110 that is 11, so 1 gives up to degree 10. |
+| `cleric_rod` | true | A European also gets a cleric rod in the bag, unless one is in its hand. |
+| `request_id` | none | As for the grants. |
+
+- Each slot gets its own best piece for the character's level, race and sex, so a set grows slot by
+  slot as the character levels.
+- The kinds follow what is worn: the armour's family, the weapon's type, a shield beside a one-handed
+  weapon. A bare body or an empty hand takes them from the character's highest mastery, and so does
+  worn armour the character's masteries allow no Seal piece of. A European with no mastery raised gets
+  no armour: the game's own rule for wearing it. Job suits,
+  avatars and ammunition are left alone.
+- `all` puts the character's own pieces in the bag. A piece auto-equip gave before is replaced where
+  it is, worn or in the bag, and keeps a higher plus, its look and its sockets.
+- Every piece carries a mark (`creator` `*auto-equip*` in the item reads). A marked piece sells to an
+  NPC for 1 gold, is bought back for 1, and cannot be broken down into materials.
+- All or nothing: without room in the bag nothing changes.
+
+The answer: `{"ok":true,"character","account","mode","degree","worn":[{"slot","item"}],"bag":[item]}`.
+`degree` is the highest the request allowed; `worn` and `bag` are what changed, empty when the
+character already had the best. Refused with 409: `no_room`, `trading`, `stall_open`, `suit_change`.
+404 for a character that is not in the world. A change writes an audit line; a request that changed
+nothing does not.
+
+To upgrade gear as players travel, send `upgrade` on the feed's `teleported`.
 
 ### Items in and out of storage: `storage.write` and `items.take`
 
@@ -1329,6 +1367,7 @@ Round 924's kinds, one for each write that changed something (each has `by` and,
 | `ui_menu` | A player picked an entry of the UI hook's menu (round 949). | `player` | `character`, `account`, `account_id`, `entry`. |
 | `ui_action` | A player pressed a button in a UI hook window. | `player` | `character`, `account`, `account_id`, `window`, `button`, `inputs`, `picks`. |
 | `ui_closed` | A player closed a UI hook window. | `player` | `character`, `account`, `account_id`, `window`. |
+| `teleported` | A player arrived by a teleport and its client has loaded (round 1181). Not at a login. Only for a client that can show the UI hook, so bots do not fill the ring. | the way, as `opensro_teleports_total` names it: `gate`, `return_scroll`, `revive`, `other` ... | `character`, `account`, `account_id`, `zone`. |
 
 None of these kinds is rate limited: each is one fact of play, and the ring's size is the bound
 (see "Sizing the ring"). A tool that needs fewer filters them itself.
@@ -1464,7 +1503,8 @@ Every request, reads included, counts in `opensro_control_requests_total{endpoin
   `ban`, `unban`, `bans`, `events`, round 921's `message`, `silk`, `items`, round 923's
   `capabilities`, `characters`, `character`, `character_items`, `account_storage`, `guilds`,
   `guild`, `guild_storage`, `unions`, `union`, round 949's `ui_menu_get`, `ui_menu_put`,
-  `ui_player`, `ui_window_put`, `ui_window_delete`, `ui_hud_put`, `ui_hud_delete`, or `unknown`. A request to a group that is
+  `ui_player`, `ui_window_put`, `ui_window_delete`, `ui_hud_put`, `ui_hud_delete`, round 1181's
+  `character_autoequip`, or `unknown`. A request to a group that is
   turned off counts under the group's name (`characters.read`, `silk`) with the result
   `disabled`;
 - `result` is `ok`, `bad_request`, `refused`, `unauthorized`, `not_found`, `method_not_allowed`,
@@ -1516,6 +1556,8 @@ expose the port to the internet.
   once at start; a window or HUD line per player when the feed's `ui_menu` asks for it; the
   player's presses as `ui_action` in the feed. `GET /v1/players` says whose client can show it
   (`"ui": true`) ("The UI hook").
+- **Auto-equip** (round 1181): `POST /v1/characters/{name}/autoequip` with `all` when a player asks
+  for it, `upgrade` on the feed's `teleported` ("Auto-equip").
 - **Errors**: retry only on 500 or 503, with the same `request_id`. A 409 is a final answer from
   the game's rules. Show its message to the operator as it is.
 

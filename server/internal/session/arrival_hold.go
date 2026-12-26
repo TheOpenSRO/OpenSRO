@@ -116,6 +116,7 @@ func releaseArrival(sess *gateway.Session, arrival uint64, why string) bool {
 	}
 	startProtection(hub, id, sess, why)
 	flushArrivalSends(id, sess, true)
+	publishTeleported(released, via) // round 1181
 	return true
 }
 

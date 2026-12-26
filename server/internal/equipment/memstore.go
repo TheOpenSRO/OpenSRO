@@ -172,6 +172,25 @@ func (m *MemStore) SpendWorn(_ context.Context, characterID int64, slot Slot, n 
 	return worn.Quantity, nil
 }
 
+// PutWorn implements Dresser.
+func (m *MemStore) PutWorn(_ context.Context, characterID int64, slot Slot, itemID int64, inst inventory.Instance) error {
+	if !validSlot(slot) {
+		return ErrInvalidSlot
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.worn[characterID][slot]; ok {
+		return ErrSlotTaken
+	}
+	if m.worn[characterID] == nil {
+		m.worn[characterID] = make(map[Slot]Equipped)
+	}
+	worn := Equipped{Slot: slot, ItemID: itemID, Quantity: 1}
+	worn.SetInstance(inst)
+	m.worn[characterID][slot] = worn
+	return nil
+}
+
 // DiscardWorn implements AmmoStore.
 func (m *MemStore) DiscardWorn(_ context.Context, characterID int64, slot Slot) error {
 	if !validSlot(slot) {

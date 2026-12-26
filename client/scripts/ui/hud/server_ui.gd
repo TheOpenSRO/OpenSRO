@@ -14,6 +14,9 @@ class_name ServerUi
 ##
 ## - The server_menu action in MinimapButtons uses the archive guide art
 ##   (ICON_ART), the folder of the chest's and the Macro's icons.
+## - Round 1181: the entry AUTO_ENTRY (a tool's auto-equip) is a button of
+##   its own beside it, with MaxiGuard's art, and is then not in the menu.
+##   Without that art it stays an entry of the menu.
 ## - The menu opens in a window of its own (ServerWindow.build_menu) and a
 ##   pick closes it.
 ## - HUD lines are a stack of at most four in the middle of the screen's top
@@ -31,6 +34,14 @@ const ICON_SIZE := Vector2(40, 40)
 const ICON_ART := ["interface\\ifcommon\\gopro\\menu_guide_1.ddj", "interface\\ifcommon\\gopro\\summer_event_calendar.ddj"]
 const ICON_FALLBACK := "icon\\action\\icon_cha_auto_attack.ddj"
 const ICON_TIP := "Server menu"
+## The entry with a button of its own (round 1181): OpenFilter's auto-equip.
+const AUTO_ENTRY := "of.autoequip"
+const AUTO_NODE := "AutoEquipIcon"
+## Normal, under the mouse, pressed: 32x32 PNG files in the archive.
+const AUTO_ART := ["maxiguard\\menu\\images\\autoequip.png", "maxiguard\\menu\\images\\autoequip_focus.png",
+	"maxiguard\\menu\\images\\autoequip_onpress.png"]
+## A second press this soon is not sent: the first is still being answered.
+const AUTO_AGAIN_MS := 1000
 const HUD_WIDTH := 460.0
 const HUD_Y := 112.0
 const HUD_LINE_H := 18.0
@@ -42,6 +53,11 @@ var host: Control = null
 var net: UiHookNet = null
 var _builder: UiBuilder = null
 var icon: TextureButton = null
+var auto_icon: TextureButton = null
+## AUTO_ART's textures, loaded when the entry first comes; all null: the
+## archive has none.
+var auto_art: Array = []
+var _auto_sent := -AUTO_AGAIN_MS
 var menu_window: ServerWindow = null
 var windows := {}
 var hud_box: Control = null
@@ -85,7 +101,8 @@ func _exit_tree() -> void:
 # --- the menu ---------------------------------------------------------------------------
 
 func _sync_menu() -> void:
-	var entries: Array = net.menu if net != null else []
+	_sync_auto()
+	var entries := _menu_entries()
 	if entries.is_empty():
 		if icon != null:
 			icon.visible = false
@@ -99,6 +116,49 @@ func _sync_menu() -> void:
 	MinimapButtons.for_host(host).register("server_menu", icon)
 	if menu_window != null:
 		menu_window.set_entries(entries)
+
+## The menu's entries: without the one that has its own button.
+func _menu_entries() -> Array:
+	if net == null:
+		return []
+	return net.menu.filter(func(e: Dictionary) -> bool: return e["id"] != AUTO_ENTRY or auto_icon == null or not auto_icon.visible)
+
+func _sync_auto() -> void:
+	var entry: Dictionary = {}
+	for e: Dictionary in (net.menu if net != null else []):
+		if e["id"] == AUTO_ENTRY:
+			entry = e
+	if entry.is_empty():
+		if auto_icon != null:
+			auto_icon.visible = false
+		return
+	if auto_icon == null:
+		if auto_art.is_empty():
+			auto_art = AUTO_ART.map(func(path: String) -> Texture2D: return ItemChestIcon.load_image_texture(_builder, path))
+		if auto_art[0] == null:
+			return
+		auto_icon = TextureButton.new()
+		auto_icon.name = AUTO_NODE
+		auto_icon.ignore_texture_size = true
+		auto_icon.stretch_mode = TextureButton.STRETCH_KEEP_CENTERED
+		auto_icon.focus_mode = Control.FOCUS_NONE
+		auto_icon.custom_minimum_size = ICON_SIZE
+		auto_icon.size = ICON_SIZE
+		auto_icon.texture_normal = auto_art[0]
+		auto_icon.texture_hover = auto_art[1]
+		auto_icon.texture_pressed = auto_art[2]
+		auto_icon.pressed.connect(_on_auto)
+		host.add_child(auto_icon)
+	auto_icon.visible = true
+	HelpTips.set_tip(auto_icon, String(entry["label"]))
+	MinimapButtons.for_host(host).register_extra(auto_icon)
+
+func _on_auto() -> void:
+	var now := Time.get_ticks_msec()
+	if net == null or now - _auto_sent < AUTO_AGAIN_MS:
+		return
+	_auto_sent = now
+	net.pick_menu(AUTO_ENTRY)
 
 func _make_icon() -> TextureButton:
 	var b := TextureButton.new()
@@ -138,12 +198,13 @@ func toggle_menu() -> void:
 	open_menu()
 
 func open_menu() -> ServerWindow:
-	if net == null or net.menu.is_empty():
+	var entries := _menu_entries()
+	if entries.is_empty():
 		return null
 	if menu_window == null:
 		var w := ServerWindow.new()
 		host.add_child(w)
-		if not w.build_menu(_builder, net.menu):
+		if not w.build_menu(_builder, entries):
 			host.remove_child(w)
 			w.queue_free()
 			return null
@@ -151,7 +212,7 @@ func open_menu() -> ServerWindow:
 		w.centre()
 		menu_window = w
 	else:
-		menu_window.set_entries(net.menu)
+		menu_window.set_entries(entries)
 	menu_window.show()
 	menu_window.move_to_front()
 	UiSounds.window_toggled(true, true, "server menu")
@@ -302,4 +363,5 @@ func census() -> Dictionary:
 			ws[id] = w.state()
 	return {"icon": icon != null and icon.visible, "icon_art": String(icon.get_meta("art", "")) if icon != null else "",
 		"menu_open": menu_window != null and menu_window.visible, "menu": net.menu.size() if net != null else 0,
+		"auto_equip": auto_icon != null and auto_icon.visible,
 		"windows": ws, "hud": hud_shown(), "received": net.received if net != null else 0}

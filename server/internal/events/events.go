@@ -96,6 +96,8 @@ const (
 	// Round 950: a character's new name, by a control API token (code
 	// "api") or the name change scroll at character select ("scroll").
 	KindCharacterRenamed = "character_renamed"
+	// Round 1181: a player's teleport is done.
+	KindTeleported = "teleported"
 )
 
 // Kinds lists every kind, in the documentation's order.
@@ -105,7 +107,7 @@ var Kinds = []string{KindLoginRefused, KindKicked, KindChatDropped, KindTradeRef
 	KindUniqueSpawned, KindUniqueKilled, KindPvPKill, KindExchangeDone, KindStallSold, KindPlusReached, KindLevelUp,
 	KindCharacterChanged, KindItemTaken, KindStorageChanged, KindGuildChanged, KindGuildMemberKicked,
 	KindGuildMasterChanged, KindGuildDisbanded, KindUnionChanged,
-	KindUIMenu, KindUIAction, KindUIClosed, KindCharacterRenamed}
+	KindUIMenu, KindUIAction, KindUIClosed, KindCharacterRenamed, KindTeleported}
 
 // By's values for what nobody did by hand.
 const (

@@ -289,9 +289,10 @@ func TestControl923Capabilities(t *testing.T) {
 		}
 	}
 	// Round 924's six write groups are listed too (false here: no hooks),
-	// round 936's regions.read and round 949's ui.read and ui.write.
-	if len(routes) != 17 {
-		t.Errorf("%d groups, want 17: %v", len(routes), routes)
+	// round 936's regions.read, round 949's ui.read and ui.write and round
+	// 1181's characters.dress.
+	if len(routes) != 18 {
+		t.Errorf("%d groups, want 18: %v", len(routes), routes)
 	}
 	if _, err := settings.Update(func(s *settings.Settings) {
 		s.ControlDisabledRoutes = settings.RouteList("characters.read", "STORAGE.read")

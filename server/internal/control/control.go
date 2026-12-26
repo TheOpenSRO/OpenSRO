@@ -245,6 +245,7 @@ func (s *Server) routesAll(add func(string, endpoint)) {
 	s.routes924(merge)
 	s.routes936(merge)
 	s.routes949(merge)
+	s.routes1181(merge)
 	for path, e := range all {
 		add(path, e)
 	}

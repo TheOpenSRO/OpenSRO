@@ -150,6 +150,43 @@ func _frames(n: int = 3) -> void:
 	for i in n:
 		await process_frame
 
+## Round 1181: the auto-equip entry is a button of its own; without its art
+## it is an entry of the menu like any other.
+func _test_auto(net: UiHookNet, ui: ServerUi, sent: Array) -> void:
+	var auto := [ServerUi.AUTO_ENTRY, "Auto-equip"]
+	# As Godot names the node: without the dot.
+	var entry_node := ("ServerMenuEntry_" + ServerUi.AUTO_ENTRY).validate_node_name()
+	sent.clear()
+	ui.auto_art = [null, null, null]
+	net.handle_menu(menu_bytes([auto, ["rank", "Rankings"]]))
+	await _frames()
+	_check(ui.auto_icon == null and ui.icon.visible and ui.open_menu().find_child(entry_node, true, false) != null,
+		"no art: auto-equip is in the menu")
+	ui.menu_window.hide()
+	ui.auto_art = [1, 2, 3].map(func(_i: int) -> Texture2D: return ImageTexture.create_from_image(Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)))
+	net.handle_menu(menu_bytes([auto, ["rank", "Rankings"]]))
+	await _frames()
+	var b := ui.auto_icon
+	_check(b != null and b.visible and [b.texture_normal, b.texture_hover, b.texture_pressed] == ui.auto_art, "auto-equip: its own button, three pictures")
+	if b == null:
+		return
+	_check(b.get_global_rect() == Rect2(MinimapButtons.slot_position(Vector2(1280, 720), 6), ServerUi.ICON_SIZE) and not b.get_global_rect().intersects(ui.icon.get_global_rect()),
+		"in the first free place (%s)" % str(b.get_global_rect()))
+	var mw := ui.open_menu()
+	await _frames()
+	_check(mw.find_child("ServerMenuEntry_rank", true, false) != null and mw.find_child(entry_node, true, false) == null, "the menu does not have it twice")
+	mw.hide()
+	b.pressed.emit()
+	b.pressed.emit()
+	_check(sent.size() == 1 and sent[0][1] == UiHookNet.encode_menu_pick(ServerUi.AUTO_ENTRY), "a press, and one right after it: reported once")
+	net.handle_menu(menu_bytes([auto]))
+	await _frames()
+	_check(b.visible and not ui.icon.visible and ui.open_menu() == null, "alone: no menu button")
+	net.handle_menu(PackedByteArray([0]))
+	await _frames()
+	_check(not b.visible and not ui.icon.visible, "an empty menu: both go")
+	sent.clear()
+
 func _test_hud() -> void:
 	var net := UiHookNet.new()
 	var sent: Array = []
@@ -186,6 +223,7 @@ func _test_hud() -> void:
 	net.handle_menu(PackedByteArray([0]))
 	await _frames()
 	_check(not ui.icon.visible, "an empty menu: the button goes")
+	await _test_auto(net, ui, sent)
 
 	# A window with every kind.
 	net.handle_window(window_bytes("every", EVERY))

@@ -224,6 +224,9 @@ type Equipped struct {
 	Model int64
 	// Sockets are the holes (round 1036, inventory.Instance.Sockets).
 	Sockets inventory.Sockets
+	// Creator is the instance's name string (round 1181, inventory.Instance
+	// .Creator): empty but for the pieces auto-equip gave.
+	Creator string
 	// Quantity is the worn stack's count (round 838): 1 for every piece of
 	// equipment, the whole stack for the ammunition in slot 7. The original
 	// keeps the count on the worn item (CGObjPC::ConsumeAmmo 0x4ec290 reads
@@ -252,10 +255,22 @@ type AmmoStore interface {
 	DiscardWorn(ctx context.Context, characterID int64, slot Slot) error
 }
 
+// Dresser is a Store that puts an item that is in no bag straight into an
+// empty slot (round 1181, auto-equip). Both stores implement it.
+type Dresser interface {
+	AmmoStore
+	// PutWorn wears one itemID as inst in slot; ErrSlotTaken when something
+	// is worn there.
+	PutWorn(ctx context.Context, characterID int64, slot Slot, itemID int64, inst inventory.Instance) error
+}
+
+// ErrSlotTaken is PutWorn's refusal of a slot that is worn.
+var ErrSlotTaken = errors.New("equipment: slot is taken")
+
 // Instance returns the worn item's per-instance fields.
 func (e Equipped) Instance() inventory.Instance {
 	return inventory.Instance{Variance: e.Variance, Durability: e.Durability, OptLevel: e.OptLevel,
-		MagParams: append([]uint64(nil), e.MagParams...), AdvElixir: e.AdvElixir, Model: e.Model, Sockets: e.Sockets}
+		MagParams: append([]uint64(nil), e.MagParams...), AdvElixir: e.AdvElixir, Creator: e.Creator, Model: e.Model, Sockets: e.Sockets}
 }
 
 // EffectivePlus is the plus other players are told the worn item carries:
@@ -278,7 +293,7 @@ type InstanceSetter interface {
 func (e *Equipped) SetInstance(inst inventory.Instance) {
 	e.Variance, e.Durability = inst.Variance, inst.Durability
 	e.OptLevel, e.MagParams, e.AdvElixir = inst.OptLevel, append([]uint64(nil), inst.MagParams...), inst.AdvElixir
-	e.Model, e.Sockets = inst.Model, inst.Sockets
+	e.Creator, e.Model, e.Sockets = inst.Creator, inst.Model, inst.Sockets
 }
 
 // Store is anything that can equip, unequip, and list a character's
