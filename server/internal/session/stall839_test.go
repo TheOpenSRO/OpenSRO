@@ -48,6 +48,7 @@ func setupStallTestWrapped(t *testing.T, wrap func(*inventory.SQLStore) inventor
 			StallHandler(StallDeps{Chars: d.chars, Inv: bag, Items: exchangeItems(), Hub: d.hub, Stalls: sf.stalls,
 				Trades: d.trades, Sales: sf.sales}),
 			ChatHandler(ChatDeps{Hub: d.hub}),
+			ActionHandler(d.hub),
 		}
 	}, nil)
 	t.Cleanup(func() { stallRT.Store(nil) })

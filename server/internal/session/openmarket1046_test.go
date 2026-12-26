@@ -64,7 +64,7 @@ func setupMarketTest(t *testing.T) *marketFixture {
 		goods.SetCapacity(1)
 		f.goods = goods
 		return []gateway.Handler{OpenMarketHandler(MarketDeps{Store: failingMarket{f.store, &f.fail}, Goods: goods, Chars: d.chars,
-			Inv: d.inv, Items: items, Hub: d.hub, Trades: d.trades, Timed: f.timed}, nil)}
+			Inv: d.inv, Items: items, Hub: d.hub, Trades: d.trades, Timed: f.timed}, nil), ActionHandler(d.hub)}
 	}, nil)
 	t.Cleanup(func() { marketRT.Store(nil); marketNow = time.Now })
 	return f

@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1138 — A trace ends when a stall or the market opens (pull request #54 from Zeidev)
+
+- Opening a stall or the open market ends a running trace (0xB074 {2, 0}), and a repeated attack with it. Before, the player went on following from inside the stall.
+- READ: the stall's handler (s:0x51606e) and the market's (s:0x51b5b8) call slot 0x6a8, s:0x4ebe20 -> s:0x4aa340, which stops the walk and empties the action queue (0x4ad320(1)).
+- The stall's comes before the stall and its name are tested (s:0x474210), so a stall refused there ends the trace too.
+- A server change: it needs a server update.
+
 ## Round 1137 — A death ends the talk with an NPC
 
 - A player who died with an NPC's window open (talk, shop, storage) kept it, and the server still held the NPC as in use. The death ends it now and the client closes its windows (0xB04B). READ: CGObjPC slots 306 and 307 call EndInteraction for INTERACTMODE 5 and 6 (s:0x529d03, s:0x52cf64; the tables 0x529dbc, 0x52cfe8). A bare select stays.

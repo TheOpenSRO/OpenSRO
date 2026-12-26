@@ -173,7 +173,7 @@ Find all the effects this applies to and what exact times they trigger."
 
 - [x] **The Game tab's "Activate action short cut"** -- round 834: the target menu is always on.
 - [ ] **What ends a trace that OpenSRO has no system for** (READ, docs/protocol/trace.md): knockdown
-      and knockback on players, `stns` / `pao` / `hide`, stalls, arena and flag worlds, the PK
+      and knockback on players, `stns` / `pao` / `hide`, arena and flag worlds, the PK
       relation list, and the walker's refusal under a `stns` stun.
 - [ ] **A running auto-attack and a new trace**: retail queues the trace behind the attack's execute
       or keep-up phase (depth 2) and the keep-up ends itself; OpenSRO ends the attack at once.

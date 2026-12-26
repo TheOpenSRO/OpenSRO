@@ -405,7 +405,9 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 		return
 	}
 	// FUN_004b1480(4) while SIT stands the character up; vslot 0x6a8 halts
-	// the mover (s:0x516057, 0x51606e).
+	// the mover and empties the action queue (s:0x516057, 0x51606e ->
+	// 0x4aa340: 0x4ad320(1)), so a running trace ends with 0xB074 {2, 0},
+	// also when the stall is refused below.
 	now := time.Now()
 	if motions.state(me.CharacterID, now) == MotionSit {
 		if v, ok := motions.request(me.CharacterID, MotionSit, now); ok {
@@ -413,6 +415,7 @@ func (d *StallDeps) open(ctx context.Context, sess *gateway.Session, data []byte
 		}
 	}
 	haltForState(d.Hub, me.CharacterID)
+	cancelActions(me.CharacterID)
 	// FUN_00474210: one stall an owner (0x3c14), then the name (0x3c09,
 	// FUN_00471d90).
 	if d.Stalls.StallOf(me.CharacterID) == me.CharacterID {
