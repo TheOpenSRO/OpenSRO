@@ -7509,6 +7509,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 ## Round 1127 — Pets and mounts are drawn at their own size (pull request #44 from Zeidev)
 
 - A pet, mount or transport is drawn at its characterdata Scale (column 48, percent): READ, CICCos sets its model scale +0xc4 to ref+0x110 / 100 (c:0x9c630d, c:0x9c71d2). Until now each was drawn at 100. By the pull request's count, 634 of the 3,532 COS rows have another scale.
+  All 128 rows of TypeID4 1 and 2 (mounts, transports) are at 100 (MEASURED), so only pets change.
 - A rider takes its mount's scale: READ, the scale goes into the root bone's matrix (c:0xc4bcb0), the saddle bone inherits it, and the rider's world is the saddle x the mount's (c:0x9d05d0).
 - The rider's name goes up with it: the mount's height +0x228 is Size x 10 x the scale (READ c:0x9c7740, c:0x9c7780). The scale was taken as 1.0 there.
 - Open: the same column for monsters (docs/TODO.md).
