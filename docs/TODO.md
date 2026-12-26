@@ -717,9 +717,9 @@ In order. Each is checked off here when it ships in a release, with its round in
       model of the row its col 4 (OrgObjCodeName) names, one level only (READ,
       `CICMonster::vslot_025` 0x9d3850; docs/protocol/characterdata.md). The four now draw as
       bigeyeghost, gyo, waterghost and tombstone; 120 of the table's 142 `MOB_*_CLON` rows take
-      their Org's model (MEASURED, `probe_monster_build.gd`). Still open: col 48 (Scale), which
+      their Org's model (MEASURED, `probe_monster_build.gd`). Col 48 (Scale), which
       CICMonster applies as scale / 100 from the row's own record (a `_CLON` is often smaller than
-      its base: `MOB_CH_TIGER_CLON` is 80), is not applied to any monster.
+      its base: `MOB_CH_TIGER_CLON` is 80), is applied since round 1128.
 - [x] ~~NPC facing is a stand-in until `Tab_RefNest` is imported~~ -- **done, round 708**: the server
       spawns every NPC as the original does (retail 0x3017/0x3019/0x3018 group spawns per 320-unit
       block of the player's window, `docs/protocol/npc_spawn.md`) at its nest's position, facing its
@@ -2518,8 +2518,7 @@ Round 660 (`docs/protocol/monster_ai.md`, "Nests on the map"; WORLD_ISSUES.md, r
       same world, horizontal with 1920-unit region steps; only exp-share kills arm, and instance
       worlds gate on `PARTYMONSTER_SPAWN`. The code still measures from the dead monster and arms
       for any party: party lane S2 fixes it (`docs/protocol/party_rules.md`, gap 12).
-- [ ] **The client**: the species' own scale percent (ref+0x110, column unread) is not applied on
-      top of the class scale; the party mark's size is ours (the plate is ours); the target
+- [ ] **The client**: (the row's own Scale is applied since round 1128;) the party mark's size is ours (the plate is ours); the target
       window's party re-centring (0x69b890..0x69b98d) is not done; class 7's "Elite" name prefix
       on the overhead plate is not drawn (no class-7 monster is placed).
 - [ ] **Scale at full occupancy**: with the swapped spots on their nests the densest window holds
@@ -3677,7 +3676,7 @@ attack result. `OPENSRO_QA_MOBS=<N>` and the perf gate's `mobs` site measure it.
       pushes remove the limit.
 - [ ] **A monster walking out of the loaded regions keeps its body** until its region unloads
       (the region gate runs when a cell loads or unloads, not per step).
-- [ ] **Scale (characterdata col 48)** is not applied to any monster (see the `_CLON` item above).
+- [x] **Scale (characterdata col 48)** is applied to every monster since round 1128.
 
 ### Characters fade into existence (round 676) — **built: monsters and other players fade in over 2.0 s, linear, as retail's CIDecoAppear (READ; docs/protocol/appear_fade.md); these are left**
 

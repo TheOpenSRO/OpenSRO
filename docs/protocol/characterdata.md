@@ -93,5 +93,5 @@ chain.
 `NpcTableReader.model_with_org` applies the rule; `World3D._monster_model_path` resolves a
 monster's model through it before the display-name join. The Mangyang fallback is not taken: in
 the real table no monster row reaches it except the thief/hunter/guild classes, which retail draws
-from their own list, so OpenSRO keeps the labelled capsule there (OURS). Column 48 (Scale) is not
-applied to any monster yet (OPEN, docs/TODO.md).
+from their own list, so OpenSRO keeps the labelled capsule there (OURS). Column 48 (Scale) is
+applied to pets and mounts since round 1127 and to monsters since round 1128.

@@ -356,6 +356,32 @@ static func parse_slope_tilt(data: PackedByteArray, into: Dictionary = {}) -> Di
 			into.erase(code)
 	return into
 
+## Characterdata column 48 (Scale, percent): the model's own scale, read by
+## the retail spawn as scale / 100 (docs/protocol/characterdata.md, +0x110).
+## Parses one part into {code -> percent} for monster rows (TypeID 1/2/1)
+## whose value is not the default 100, merging into `into`.
+const COL_SCALE := 48
+static func parse_monster_scale(data: PackedByteArray, into: Dictionary = {}) -> Dictionary:
+	for line in _lines(data):
+		if not line.contains("\tMOB_"):
+			continue
+		var cols := line.split("\t")
+		if cols.size() <= COL_SCALE:
+			continue
+		if cols[COL_TYPE_ID1].strip_edges() != "1" or cols[COL_TYPE_ID2].strip_edges() != "2" \
+				or cols[COL_TYPE_ID3].strip_edges() != "1":
+			continue
+		var code := cols[COL_CODE_NAME].strip_edges()
+		var v := cols[COL_SCALE].strip_edges()
+		if not code.begins_with("MOB_") or not v.is_valid_int():
+			continue
+		var scale := int(v)
+		if scale > 0 and scale != 100:
+			into[code] = scale
+		else:
+			into.erase(code)
+	return into
+
 ## Round 1031: the models of a row whose model column names several files
 ## (`MOB_SD_HAROERIS`, `MOB_SD_SETH`), in the column's order: the body of each
 ## shape the monster can take on (shape_model). READ: the client keeps the

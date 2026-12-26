@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1128 — Monsters are drawn at their species' own size (pull request #45 from Zeidev)
+
+- A monster is drawn at its class's scale x its own characterdata Scale (column 48, percent): READ, CICMonster::vslot_025 multiplies the two (c:0x9d3a22 to 0x9d3a53) and takes the column from the monster's own row, also when its model is its Org row's. Until now only the class's was applied. By the pull request's count, 3,567 MOB_ rows have a scale other than 100.
+- Its plate, click box, collider and cull radius follow, as they did for the class's scale. A monster seated on a ride keeps its own scale; the ride is at 1 (INFERRED, round 809).
+- An NPC thief or hunter already had its row's scale (round 805) and is not scaled twice.
+
 ## Round 1127 — Pets and mounts are drawn at their own size (pull request #44 from Zeidev)
 
 - A pet, mount or transport is drawn at its characterdata Scale (column 48, percent): READ, CICCos sets its model scale +0xc4 to ref+0x110 / 100 (c:0x9c630d, c:0x9c71d2). Until now each was drawn at 100. By the pull request's count, 634 of the 3,532 COS rows have another scale.

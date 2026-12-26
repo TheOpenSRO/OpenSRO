@@ -67,6 +67,9 @@ class Entry:
 	## Round 809: monster code -> its non-zero TextureType (characterdata
 	## col 93; NpcTableReader.parse_texture_types).
 	var mob_texture := {}
+	## Monster code -> characterdata column 48 (Scale, percent) when it is not
+	## the default 100 (NpcTableReader.parse_monster_scale).
+	var mob_scale := {}
 	## Round 813: code -> its non-zero characterdata column 80, the slope
 	## tilt's factors, for the monster and COS rows (NpcTableReader.
 	## parse_slope_tilt, SlopeTilt).
@@ -246,6 +249,7 @@ static func read_entry(media: Pk2Reader) -> Entry:
 		e.mob_models_by_code = NpcTableReader.parse_models_by_code(bytes, e.mob_models_by_code, "")
 		e.mob_org = NpcTableReader.parse_org_codes(bytes, e.mob_org)
 		e.mob_texture = NpcTableReader.parse_texture_types(bytes, e.mob_texture)
+		e.mob_scale = NpcTableReader.parse_monster_scale(bytes, e.mob_scale)
 		e.slope_tilt = NpcTableReader.parse_slope_tilt(bytes, e.slope_tilt)
 		e.shape_models = NpcTableReader.parse_shape_models(bytes, e.shape_models)
 		if e.names != null:

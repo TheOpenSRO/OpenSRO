@@ -59,8 +59,8 @@ const META_HIDE := "opensro_hide_out_of_range"
 ## 0x9d3c70) multiplies it -- champion (1) by 1.5 (float 0xd819ec =
 ## 0x3fc00000), giant (4) by 3.0 (0xd8adc4 = 0x40400000), elite (6) by 1.7
 ## (0xde2818 = 0x3fd9999a); every other class, the party flag and the uniques
-## keep 1.0. Not modelled: the species' own percent (ref+0x110, whose
-## characterdata column is unread) that multiplies it, and the TypeID4 2/3
+## keep 1.0. The row's own Scale / 100 (ref+0x110, column 48) multiplies it
+## (World3D._build_monster_body, round 1128). Not modelled: the TypeID4 2/3
 ## monsters that skip the class scale (none of them is a field monster).
 static func class_scale(rarity: int) -> float:
 	match rarity:

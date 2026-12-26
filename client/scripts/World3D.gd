@@ -7892,6 +7892,7 @@ func _adopt_char_entry() -> void:
 	var centry := CharTables.entry(_media_pk2)
 	_bc_radius_by_code = centry.bc_radius
 	_monster_decay_ms_by_code = centry.decay
+	_monster_scale_by_code = centry.mob_scale
 	# Every row's BCRadius (column 50), for the attack approach: the player's
 	# body and the monsters' species both feed the reach band.
 	print("World3D: %d BCRadius row(s) from characterdata column 50 (%s: %s); %d monster DecayTime row(s) from column 13 (MOB_CH_MANGNYANG: %s ms); taken in %d us, %d us of it waiting" % [
@@ -34568,6 +34569,9 @@ var _monster_models_by_name: Dictionary = {}
 ## {code name -> OrgObjCodeName} (round 655): the row a `_CLON` takes its
 ## model from (NpcTableReader.parse_org_codes / model_with_org).
 var _monster_org_by_code: Dictionary = {}
+## Characterdata column 48 (Scale, percent) for monster rows whose value is
+## not the default 100 (CharTables, NpcTableReader.parse_monster_scale).
+var _monster_scale_by_code: Dictionary = {}
 ## Round 809: monster and COS code -> its non-zero TextureType (CharTables).
 var _monster_texture_by_code: Dictionary = {}
 ## Round 813: monster and COS code -> its non-zero characterdata column 80,
@@ -34595,6 +34599,7 @@ func _monster_model_path(code_name: String, species_name: String) -> String:
 			_monster_models_by_code = centry.mob_models_by_code
 			_monster_org_by_code = centry.mob_org
 			_monster_texture_by_code = centry.mob_texture
+			_monster_scale_by_code = centry.mob_scale
 			_slope_tilt_by_code = centry.slope_tilt
 			_monster_shape_models = centry.shape_models
 			_monster_models_by_name = centry.mob_models_by_name
@@ -35000,9 +35005,11 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 			# The class's model scale (round 660, MonsterDraw.class_scale:
 			# champion 1.5, giant 3.0, elite 1.7 -- READ, CICMonster::vslot_025
 			# 0x9d3995), with the label, the cull radius and the collider
-			# grown by it. A dressed body's also by its row's Scale / 100
-			# (0x9d3a22..0x9d3a53, round 805).
-			var class_scale := MonsterDraw.class_scale(monster.rarity) * float(dressed.get("scale", 1.0))
+			# grown by it. An ordinary monster's row Scale / 100 (characterdata
+			# column 48) multiplies it; a dressed body keeps its JobMob row's
+			# own Scale / 100 (0x9d3a22..0x9d3a53, round 805).
+			var row_scale := 1.0 if not dressed.is_empty() else float(_monster_scale_by_code.get(monster.code_name, 100)) / 100.0
+			var class_scale := MonsterDraw.class_scale(monster.rarity) * float(dressed.get("scale", 1.0)) * row_scale
 			if class_scale != 1.0:
 				monster_skeleton.scale *= class_scale
 				label_height *= class_scale
