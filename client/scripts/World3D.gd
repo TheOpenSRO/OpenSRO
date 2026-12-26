@@ -43250,6 +43250,16 @@ func _party_member_buffs(jid: int) -> Array:
 		return []
 	return _owner_buffs_and_states(_fx_owner_key(int(b.get_meta("character_id")), SkillNet.OWNER_CHARACTER))
 
+## The pet strip's buff row (round 1140): the pet's buffs and states, or null
+## while it does not stand here.
+func _pet_strip_buffs(uid: int) -> Variant:
+	var strip := _hud_cos.pet_info
+	if strip.buffs.catalog == null and _hud_buff_board != null:
+		strip.buffs.catalog = _hud_buff_board.catalog
+	if _fx_owner_body(uid, SkillNet.OWNER_COS) == null:
+		return null
+	return _owner_buffs_and_states(_fx_owner_key(uid, SkillNet.OWNER_COS))
+
 func _on_quick_party_member_clicked(jid: int, member_name: String) -> void:
 	var b := _party_body(jid)
 	if b == null:
@@ -46400,6 +46410,8 @@ func _hud_cos_setup() -> void:
 		"special_store_open": func() -> bool: return _specialty_flow != null and _specialty_flow.store_npc != 0,
 	})
 	_hud_cos.attach_pet_mini_info(_hud_player_info)
+	if _hud_cos.pet_info != null:
+		_hud_cos.pet_info.buffs_of = _pet_strip_buffs
 	_hud_cos.command.connect(_on_hud_cos_command)
 	_hud_cos.rename_requested.connect(func(uid: int, n: String) -> void: NetClient.send_cos_name(uid, n))
 	_hud_cos.setting_requested.connect(func(uid: int, k: int, v: int) -> void: NetClient.send_cos_setting(uid, k, v))

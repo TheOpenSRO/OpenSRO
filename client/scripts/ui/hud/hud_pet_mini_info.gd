@@ -27,10 +27,16 @@ class_name HudPetMiniInfo
 ## portrait reads it: both textures over the control's rect at full UV, the
 ## colour from the picture and the alpha from the mask).
 ##
-## OPEN (client_ui.md 6.1): the caution effect's animation (frame step and
-## count) -- the authored first frame (UV 0..0.20898 x 0..0.5) is drawn still.
-## OPEN: the buff row (30) is the pet object's buff list, which this client
-## does not keep; it is left empty.
+## THE CAUTION EFFECT (round 1140) is the party board's sprite (HudQuickParty's
+## header; 0x654730 on the player block's counter +0x460, so it blinks in step
+## with the player's own): 8 frames, 4 x 2, 100 ms each (the layout's fields).
+## The sheet is packed (MEASURED): its frames lie 107 apart, the control's own
+## width, and not a quarter of its 512.
+##
+## THE BUFF ROW (round 1140, READ: 0x7b4730, called by the fill while the pet
+## stands in this client, then by a 1000 ms timer): the pet's skill buffs, then
+## its abnormal states, in the target window's viewer -- 7 columns, a 17x17
+## pitch, 14x14 icons, one row of each. No game option turns it off.
 
 const PARENT_LAYOUT := "resinfo\\ifplayerminiinfo.txt"
 const PARENT_CONTROL := "GDR_PMI_PET_MINI_INFO"
@@ -44,6 +50,10 @@ const UV_RB := Vector2(0.997070, 0.216796)
 const FACE_MASK := "interface\\playerminiinfo\\pmi_pet_face.ddj"
 ## The caution threshold (0xd82f00).
 const CAUTION_RATIO := 0.3
+const BUFF_COLUMNS := 7
+const BUFF_PITCH := Vector2(17, 17)
+const BUFF_ICON := Vector2(14, 14)
+const BUFF_REFRESH_MS := 1000
 
 const PICTURE := "GDR_PET_MINI_PICTURE"
 const TXT_NAME := "GDR_PET_MINI_TXT_NAME"
@@ -76,6 +86,11 @@ var hp_gauge: TextureProgressBar
 var hgp_gauge: TextureProgressBar
 var effect: CanvasItem
 var picture: TextureRect
+var buffs: HudTargetBuffs
+## uid -> the pet's buffs and states (HudTargetBuffs.sync's list), or null
+## while it does not stand in this client. The world sets it.
+var buffs_of: Callable = Callable()
+var _last_buff_ms := -BUFF_REFRESH_MS
 var uid := 0
 ## Control 100's rect as read in build() (RECT without the layout).
 var authored_rect := RECT
@@ -157,6 +172,13 @@ func build() -> bool:
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if effect != null:
 		effect.visible = false
+	buffs = HudTargetBuffs.new(_builder)
+	buffs.name = "PetBuffs"
+	buffs.set_grid(BUFF_COLUMNS, BUFF_PITCH, BUFF_ICON)
+	buffs.set_row_caps(1, 1)
+	var holder := root.get_node_or_null(BUFF) as Control
+	buffs.position = holder.position if holder != null else Vector2(32, 39)
+	root.add_child(buffs)
 	UiBuilder.settle_authored_rects(root)
 	return true
 
@@ -207,6 +229,22 @@ func fill(cos_uid: int, pet_name: String, level: int, icon: Texture2D) -> void:
 		level_label.text = level_text(level, _text)
 	if picture != null:
 		picture.texture = icon
+	refresh_buffs()
+
+## The buff row filled anew (0x7b4730).
+func refresh_buffs() -> void:
+	_last_buff_ms = Time.get_ticks_msec()
+	if buffs == null:
+		return
+	var list: Variant = buffs_of.call(uid) if buffs_of.is_valid() else null
+	if list == null:
+		buffs.clear_all()
+	elif buffs.ready_to_fill():
+		buffs.sync(list)
+
+func _process(_delta: float) -> void:
+	if is_visible_in_tree() and Time.get_ticks_msec() - _last_buff_ms >= BUFF_REFRESH_MS:
+		refresh_buffs()
 
 ## The name row: the record's, or "No name" (UIIT_STT_COSNEWUI_TITLE).
 static func name_text(pet_name: String, text: Callable) -> String:
@@ -237,3 +275,16 @@ func set_ratios(hp_ratio: float, hgp_ratio: float) -> void:
 		hgp_gauge.value = clampf(hgp_ratio, 0.0, 1.0)
 	if effect != null:
 		effect.visible = caution_on(hp_ratio)
+		if effect.visible:
+			show_caution_frame((Time.get_ticks_msec() / HudQuickParty.CAUTION_FRAME_MS) % HudQuickParty.CAUTION_FRAMES)
+
+## Frame `frame` of the caution sheet: the control's size apart.
+func show_caution_frame(frame: int) -> void:
+	var fx := effect as TextureRect
+	var atlas := fx.texture as AtlasTexture if fx != null else null
+	if atlas != null:
+		atlas.region = caution_region(frame, fx.size)
+
+static func caution_region(frame: int, cell: Vector2) -> Rect2:
+	@warning_ignore("integer_division")
+	return Rect2(Vector2(frame % HudQuickParty.CAUTION_COLUMNS, frame / HudQuickParty.CAUTION_COLUMNS) * cell, cell)

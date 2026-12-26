@@ -276,6 +276,10 @@ func _rule_tests() -> void:
 	_check(e["level"] == 7 and e["exp"] == 0, "a loss clamps at 0")
 	_check(HudPetMiniInfo.caution_on(0.3) and not HudPetMiniInfo.caution_on(0.0) and not HudPetMiniInfo.caution_on(0.31),
 		"the pet strip's caution shows for 0 < HP <= 30%")
+	_check(HudPetMiniInfo.caution_region(0, Vector2(107, 32)) == Rect2(0, 0, 107, 32)
+		and HudPetMiniInfo.caution_region(3, Vector2(107, 32)) == Rect2(321, 0, 107, 32)
+		and HudPetMiniInfo.caution_region(6, Vector2(107, 32)) == Rect2(214, 32, 107, 32),
+		"its frames lie the control's own size apart (round 1140)")
 
 func _manager_tests() -> void:
 	_rows = {5001: _row(5001, "COS_P_WOLF_001", 3, 7, 300), 5002: _row(5002, "COS_P_RABBIT", 4, 1, 100),
@@ -340,6 +344,16 @@ func _manager_tests() -> void:
 		"the gauges: HP / MaxHP (column 59), HGP / 10000")
 	_check(cos.pet_info.visible and cos.pet_info.uid == 2 and cos.pet_info.level_label.text == "Lv. 7"
 		and cos.pet_info.name_label.text == "No name", "the growth pet's strip: \"No name\", \"Lv. 7\"")
+	# Round 1140: its buff row, a stun here, one state in the second list;
+	# gone when the pet does not stand here.
+	var strip_list: Array = [HudTargetBuffs.abnormal_entries(1 << 14, {14: 1})]
+	cos.pet_info.buffs_of = func(uid: int) -> Variant: return strip_list[0] if uid == 2 else null
+	cos.pet_info.refresh_buffs()
+	_check(cos.pet_info.buffs.count(false) == 1 and cos.pet_info.buffs.count(true) == 0
+		and cos.pet_info.buffs.position == Vector2(32, 39), "the strip shows the pet's state at 32,39")
+	strip_list[0] = null
+	cos.pet_info.refresh_buffs()
+	_check(cos.pet_info.buffs.count(false) == 0, "and none for a pet that does not stand here")
 	# W: next in summon order, wrapping.
 	cos.switch_next()
 	_check(cos.current_uid() == 1 and cos.command_of(1).visible and not cos.command_of(3).visible, "W wraps to the first")

@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1140 — the pet strip's buffs and its low-HP blink
+
+- The growth pet's strip under the player block (CIFPetMiniInfo) left its buff row empty and drew its low-HP effect still.
+- READ: the row (c:0x7b4730, from the fill c:0x7b4800 and a 1000 ms timer) lists the pet's skill buffs, then its abnormal states, 7 in a row, 14x14 icons 17 apart, one row of each. No option gates it.
+- READ: the effect (c:0x7b41f0) runs on the player block's counter, so both blink in step. Its 8 frames of 100 ms are the layout's. MEASURED: they lie 107 apart in the sheet, the control's width, and not a quarter of it.
+
 ## Round 1139 — ShinMoo fights for his player
 
 - The companion of Baekryeong 14 only walked along. He now goes for the monster that last struck his player, once it is within his sight (130 and his radius), with a skill drawn from his row's five, until it falls or is 500 away. He starts no fight himself. He stands where he is until his player is 200 off (a ride's 65 before).
@@ -23352,8 +23358,8 @@ On the base code the same test fails 19 checks.
 change.
 
 **OPEN.**
-- The strip's buff row (GDR_PET_MINI_BUFF, id 30) is still empty: this client keeps no pet buff
-  list (round 795). Its place on top of the strip is now right.
+- The strip's buff row (GDR_PET_MINI_BUFF, id 30) was still empty here (round 795); filled in
+  round 1140. Its place on top of the strip is now right.
 - The 2DT loader's sibling order (`docs/protocol/2DT_FORMAT.md`, CNIF windows created by
   `0x48cb00`) is a different path and is still measured, not read.
 
