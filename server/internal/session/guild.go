@@ -468,8 +468,33 @@ func handleGuildInfo(ctx context.Context, sess *gateway.Session, p *proto.Packet
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpGuildInfoResult, Data: (&GuildResult{Error: "failed to load guild info"}).Encode()})
 	}
-	result := &GuildResult{GuildID: g.ID, Name: g.Name, LeaderID: g.LeaderID, Members: guildMemberSnapshots(g.Members)}
-	return sess.Send(&proto.Packet{Opcode: OpGuildInfoResult, Data: result.Encode()})
+	return sess.Send(&proto.Packet{Opcode: OpGuildInfoResult, Data: guildInfoResultOf(g).Encode()})
+}
+
+// guildInfoResultOf describes g as OpGuildInfoResult does.
+func guildInfoResultOf(g *guild.Guild) *GuildResult {
+	return &GuildResult{GuildID: g.ID, Name: g.Name, LeaderID: g.LeaderID, Members: guildMemberSnapshots(g.Members)}
+}
+
+// broadcastGuildInfo sends g's roster to its members who are in the world.
+// A member's client otherwise keeps the roster and master flags it last
+// requested, so after a leave that promotes a new master it would still
+// offer the old master's actions (round 523).
+func broadcastGuildInfo(hub *world.Hub, g *guild.Guild) {
+	if hub == nil || g == nil {
+		return
+	}
+	members := make(map[int64]bool, len(g.Members))
+	for _, m := range g.Members {
+		members[m.CharacterID] = true
+	}
+	frame := gateway.MustFrame(&proto.Packet{Opcode: OpGuildInfoResult, Data: guildInfoResultOf(g).Encode()})
+	for _, e := range hub.AllEntities() {
+		if e.Session == nil || !members[e.CharacterID] {
+			continue
+		}
+		_ = e.Session.SendFrames(frame)
+	}
 }
 
 // handleGuildPoints answers OpGuildPoints with the requester's guild's
@@ -777,6 +802,11 @@ func handleGuildLeave(ctx context.Context, sess *gateway.Session, p *proto.Packe
 	}
 	// Round 814: the line goes (OURS: the original's removal path is OPEN).
 	refreshGuildPlate(hub, characterID, nil)
+	if left != nil {
+		// Leadership may have passed to another member: tell them the
+		// roster and master the store now holds.
+		broadcastGuildInfo(hub, left)
+	}
 	if left == nil && unionBefore != nil {
 		// Round 842: the last member's leave deleted the guild, and the
 		// store freed its union slot: the union is told.
