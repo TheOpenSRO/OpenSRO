@@ -162,6 +162,11 @@ var itemCSVColumns = []string{
 	// whose 0x80/0x40 bits are the personal and guild storage tests (see
 	// Item.StoreFlags). A strict suffix; an older export loads both bits set.
 	"StoreFlags",
+	// Appended later still (round 1154): Desc3 and Desc5, itemdata columns 123
+	// and 127. A strict suffix; an older export reads "".
+	"Desc3", "Desc5",
+	// Round 1154 too: TablePrice, the price as itemdata has it.
+	"TablePrice",
 }
 
 // ItemCSVColumnCount is how many columns LoadItemsCSV currently knows. Every
@@ -494,6 +499,12 @@ func parseItemRow(f []string) (Item, error) {
 	it.StoreFlags = StoreFlagsDefault
 	if len(f) > 102 {
 		it.StoreFlags = parseInt(f[102])
+	}
+	if len(f) > 104 {
+		it.Desc3, it.Desc5 = strings.TrimSpace(f[103]), strings.TrimSpace(f[104])
+	}
+	if len(f) > 105 {
+		it.TablePrice = int64(max(0, parseInt(f[105])))
 	}
 
 	if err != nil {

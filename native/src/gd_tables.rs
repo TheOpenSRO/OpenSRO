@@ -193,6 +193,9 @@ impl SrNativeTables {
                 d.set("param6s", &ints(o.param6s));
                 d.set("desc1s", &strings(&o.desc1s));
                 d.set("desc4s", &strings(&o.desc4s));
+                d.set("prices", &ints(o.prices));
+                d.set("desc2s", &strings(&o.desc2s));
+                d.set("desc3s", &strings(&o.desc3s));
                 d.set("type_ids", &ints(o.type_ids));
                 d.set("cash_items", &ints(o.cash_items));
                 d.set("bionics", &ints(o.bionics));

@@ -159,8 +159,11 @@ const (
 	fDesc1          = 119
 	// fDesc2 is Desc128_2 (round 795): a ride or transport scroll's level
 	// list (refdata.Item.Desc2).
-	fDesc2           = 121
-	fDesc4           = 125
+	fDesc2 = 121
+	fDesc4 = 125
+	// fDesc3 and fDesc5 complete them (round 1154; refdata.Item.Desc3).
+	fDesc3           = 123
+	fDesc5           = 127
 	fMaxMagicOptions = 158
 	// fMaxSockets is ref +0x500 (round 1036; refdata.Item.MaxSockets).
 	fMaxSockets = 156
@@ -1088,6 +1091,9 @@ func itemRecord(cols []string) ([]string, bool) {
 		num(fMDIntMax),   // 100 MDIntMax (col 85)
 		get(fMaxSockets), // 101 MaxSockets (col 156)
 		get(fStoreFlags), // 102 StoreFlags (col 19)
+		str(fDesc3),      // 103 Desc3 (col 123)
+		str(fDesc5),      // 104 Desc5 (col 127)
+		get(fPrice),      // 105 TablePrice (col 26)
 	}, true
 }
 

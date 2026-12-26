@@ -26,14 +26,21 @@ class_name AlchemyNet
 const OP_REQUEST := 0x0113
 const OP_REINFORCE_RESULT := 0x0114
 const OP_STONE_RESULT := 0x0115
+## The split, the break and the made stone (round 1154, server
+## session/alchemy_compound.go): 0xB155's body, `u8 1, u8 2, u8 slot, u32
+## count`, a cancel or a refusal as above.
+const OP_COMPOUND_RESULT := 0x014B
 
 const ACTION_CANCEL := 1
 const ACTION_START := 2
 
+const OP_SPLIT := 1
+const OP_MAKE_STONE := 2
 const OP_REINFORCE := 3
 const OP_MAGIC := 4
 const OP_ATTR := 5
 const OP_UPPER := 8
+const OP_BREAK := 11
 
 ## Bag index 0 on the wire: the 13 equipment slots come first.
 const FIRST_BAG_SLOT := 13
@@ -103,6 +110,9 @@ class Result:
 	var destroyed: bool = false
 	## The target afterwards; null when it was destroyed.
 	var record: ItemInstance = null
+	## A compound reply: how many pieces it used up; 0 on the other two.
+	var count: int = 0
+	var compound: bool = false
 
 ## A start: `op` and the bag indices in order (target, elixir or stone,
 ## [powder]).
@@ -114,6 +124,20 @@ static func encode_start(op: int, bag_slots: Array) -> PackedByteArray:
 
 static func encode_cancel() -> PackedByteArray:
 	return PackedByteArray([ACTION_CANCEL])
+
+static func decode_compound(data: PackedByteArray) -> Result:
+	var r: Result = null
+	if data.size() == 7 and data[0] == 1 and data[1] == 2:
+		r = Result.new()
+		r.ok = true
+		r.success = true
+		r.bag_slot = int(data[2]) - FIRST_BAG_SLOT
+		r.count = data.decode_u32(3)
+	elif data.size() == 3 and data[0] == 2 or data.size() == 2 and data[0] == 1 and data[1] == 1:
+		r = decode_result(data, false)
+	if r != null:
+		r.compound = true
+	return r
 
 ## Decodes either reply; null for a shape neither has.
 static func decode_result(data: PackedByteArray, reinforce: bool) -> Result:

@@ -482,6 +482,17 @@ type Item struct {
 	// pieces, 0 or -1 elsewhere. 0 on an older import, and no hole is made.
 	MaxSockets int
 
+	// Desc3 and Desc5 are Desc128_3 and Desc128_5, itemdata columns 123 and
+	// 127 (round 1154): with Desc1, Desc2 and Desc4 the items an alchemy
+	// material splits into or a tablet asks for, and the stone it makes.
+	// "" on an older import.
+	Desc3, Desc5 string
+
+	// TablePrice is itemdata's own Price where an operator has changed the
+	// shop's (round 1154): what alchemy counts with, as the client's window
+	// does. 0 when Price is still the table's.
+	TablePrice int64
+
 	// OrgCodeName is the row's OrgObjCodeName, itemdata column 4 (round 838),
 	// "" for the table's `xxx`. RefObjCommon_ExtractData (gs:0x6a3090) reads
 	// it as the record's third string into the std::string at ref+0x48 and
@@ -557,6 +568,14 @@ type Item struct {
 	// <= the owner's>" (cos.RideRow). "xxx" (or "") on every other row and on
 	// the fixed-row scrolls. "" on an older export.
 	Desc2 string
+}
+
+// AlchemyPrice is the price alchemy counts with (TablePrice).
+func (it *Item) AlchemyPrice() int64 {
+	if it.TablePrice > 0 {
+		return it.TablePrice
+	}
+	return it.Price
 }
 
 // The packed bits of itemdata column 19 (StoreFlags).

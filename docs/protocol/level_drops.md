@@ -102,6 +102,7 @@ A directory of CSVs, each with a header row. Items and monsters are named by cod
 | `dropclass.csv` | Class, MonLevel, Prob1, Prob2, ... (`Equip`, `RareEquip`, `Recover`, `Cure`, `Ammo`, `Scroll`, `Reinforce`, `MagicStone`, `AttrStone`, `Tablet`) |
 | `dropassign.csv` | CodeName, Weight, Absolute, Group (from 1; -1: the item's ItemClass), Count |
 | `dropoptions.csv` (optional) | MagicGroup, OptionID, Value: the options of a drop group's gear |
+| `alchemymerit.csv` (optional) | Group, Level, Value: the advanced elixir a broken piece of equipment gives ([alchemy.md](alchemy.md), "Breaking equipment") |
 | `droprules.csv` (optional) | MonsterCodeName, Rarity, Command, Group, P1 to P5, Option |
 
 They match `_RefDropGold`, `_RefDropOptLevelSel`, the ten `_RefDropClassSel_*`, `_RefDropItemAssign`

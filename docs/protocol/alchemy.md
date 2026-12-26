@@ -7,7 +7,7 @@ client.
 Implemented in `server/internal/alchemy` (the rules), `server/internal/session/alchemy.go` (the
 request), `server/internal/magicopt` (the magic option table) and, on the client,
 `client/scripts/ui/hud/alchemy_reinforce.gd` and `alchemy_window.gd` (round 768). Sockets are in
-"Round 1036" at the end. **Round 768,
+"Round 1036" at the end, the splitting, breaking and making tabs in "The other three tabs" after it. **Round 768,
 at the end of this page, corrects §2, §3 and "The result packet" below; read it first.**
 
 ## One interface, eight operations
@@ -409,7 +409,7 @@ not established here.
   the async queries read), asserts the array holds at least `0x34` entries, and
   takes the pointer at `+0xcc` — entry 51. Identifying reference table 51 is the
   next step. The other six operations' rates were read the same day, below.
-- **The `CMakeStuff_*` trio** entirely.
+- ~~**The `CMakeStuff_*` trio** entirely.~~ Read in round 1154, "The other three tabs".
 
 ## Round 768: the whole operation, server and client
 
@@ -568,8 +568,8 @@ u8 1, u8 2, u8 success, u8 slot (13..111),
 
 - Retail's packet for the spent stack counts; whether the server plays an effect on the character.
 - The stone's option-change lines (0x594f40, `ALCHEMY_APPEND_ATTR` and friends).
-- How a dropped stone's OptLevel (its assimilation %) is set.
-- UpperReinforce table 51's exact internals, the avatar enchant, manufacture and decomposition.
+- How a dropped stone's OptLevel (its assimilation %) is set. Round 1154 has a made and a broken-out stone's.
+- UpperReinforce table 51's exact internals, the avatar enchant.
 
 ## Round 981 — advanced elixirs
 
@@ -651,3 +651,72 @@ bubble. The client learns that an item has no holes from the server's refusal.
 
 **OPEN.** A stone's effect on the character when it is set in. The other grades of stones (A..D, F) are in
 the client's names only.
+
+## The other three tabs
+
+Round 1154: a material split into elements, equipment broken into elements and stones, a stone made from a
+tablet and elements. READ unless a line says otherwise. Server: `session/alchemy_compound.go`; client:
+`alchemy_compound.gd`.
+
+### The exchange (gs)
+
+- 0x7155: `u8 action` (2 starts, anything else cancels), `u8 op` (1 splits, 2 makes a stone), `u8 n`, n slots
+  (13..111). 0x7157, the equipment: `u8 n`, n slots; it runs at once and has no cancel.
+- 0xB155: `u8 1, u8 2, u8 slot, u32 count`; `u8 1, u8 1` for a cancel; `u8 2, u16 code`. 0xB157: `u8 1` or
+  `u8 2, u16 code`.
+- The first stack goes at the request, each further one on the next slow tick (3 to 4 s) with its own reply;
+  the first refusal ends the run.
+- Codes: 2 general, 3 empty slot, 0x5806 not this operation's, 0x5807 too few Rondo, 0x5808 no room, 0x5809
+  the ingredients do not match, 0x5810 nothing given, 0x5811 bad slot, 0x5812 twice, 0x5813 not repairable,
+  0x5815 repairs with honour, 0x5817 a devil's spirit. The client's lines are category 0x17 (c:0x7ba8d9).
+
+### Splitting (s:0x508510..0x509290)
+
+A material is 3/3/11/4. It costs (Price / 1000 + 1) `ITEM_ETC_ARCHEMY_RONDO_01` for each piece. The whole
+stack goes: for k = 1..4 it gives Param_k x the count of Desc_k's item. The room wanted starts at four slots,
+one fewer for a product that joins a stack, total / max stack more for one that fills several (s:0x508950).
+
+### Making a stone (s:0x509320..0x50a0c0)
+
+A tablet (3/3/11/3) and its elements (3/3/11/5). Each of the four (Param_k, Desc_k) needs one stack that covers
+it. It gives one of Desc_5's item. A magic or attribute stone's assimilation is one of the nonzero bytes of its
+own Param2, drawn evenly. It costs no Rondo and cannot fail.
+
+### Breaking equipment (s:0x50a5b0..0x50c140)
+
+It costs Price / 20000 + 1 `ITEM_ETC_ARCHEMY_RONDO_02`. With V the price, d the degree and p the plus:
+
+| what | how many |
+|---|---|
+| the first pair of elements | trunc(((15 + rand % 6) / 100 + 0.025 p) V / A[d]) + 1 of each |
+| the second pair | trunc(((10 + rand % 6) / 100 + 0.02 p) V / A[d]) + 1 of each |
+| attribute stones | trunc((5 + rand % 6) V / 100 / B[d]), two at most |
+| magic stones | that times the number of blue options (INFERRED), two at most |
+
+- A = 75, 140, 215, 290, 365, 458, 551, 660, 776, 903, 1035, 1180. B = 18750, 34950, 53700, 72340, 91150,
+  114280, 137690, 164830, 193830, 225240, 258180, 294706.
+- A pair is two different elements of the degree, all twelve ordered pairs alike; the second is drawn again.
+- A stone comes from its degree's list of the by-level drop tables (level_drops.md), by weight; its
+  assimilation is a nonzero byte of Param2 or Param3.
+- One advanced elixir by merit: the grade is group 5 at trunc(group 0 at the rarity x group 6 at the class
+  within the degree + group 1 at the plus), where a level without a row takes the next higher one. Grade 1 is
+  A, 2 is B, for the piece's kind and degree, sealed or regular as it is. The white and blue stats add less
+  than a step (MEASURED).
+
+### The client (c)
+
+The managers are CAlchemyMgrDecompAccessory, CAlchemyMgrDecompEquipment and CAlchemyMgrManufacturing (vtables
+0xd8b904, 0xd8bbc4, 0xd8bdc4). Splitting has eight slots in pane 28 (66, 67, 68, 65, 62, 63, 64, 69), breaking
+the first of them; making has 17 for the tablet and 26..29 for the elements. The help names the Rondo owned and
+needed, or the tablet's elements. Breaking asks first (window 0xac). The gauge fills in 0.5 s (0xe1b7e0).
+
+### OURS
+
+- Both requests travel on 0x0113, the equipment as op 11, and both replies on 0x014B with 0xB155's body.
+- A further stack waits 4 s, as an attempt does.
+- An avatar is refused with 0x5816; the binary's own path ends in 2.
+- Price is itemdata's (`TablePrice`) even where an operator changed the shop's, so that the server asks for
+  what the window shows.
+- Without the operator's drop tables a broken piece gives no stones; without `alchemymerit.csv` no elixir.
+- The tabs are locked while an operation runs. The Rondo's own slot (70) stays blank: it lies under the help.
+- **OPEN:** the strengthening tab's help for a loaded item.

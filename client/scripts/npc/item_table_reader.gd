@@ -255,6 +255,11 @@ const COL_PARAM1 := 118
 ## second TypeID3 set, gs CEnchant_Reinforce slot 4 0x505cb0).
 const COL_DESC1 := 119
 const COL_DESC4 := 125
+## Round 1154: the price and the other three of a material's or tablet's
+## items (server refdata: Price, Desc2, Desc3).
+const COL_PRICE := 26
+const COL_DESC2 := 121
+const COL_DESC3 := 123
 const COL_PARAM5 := 126
 const COL_PHYS_ATK_MIN := 95
 const COL_PHYS_ATK_MAX := 97
@@ -519,6 +524,10 @@ class Item:
 	var param5: int = 0
 	var desc1: String = ""
 	var desc4: String = ""
+	## Round 1154: COL_PRICE, COL_DESC2, COL_DESC3.
+	var price: int = 0
+	var desc2: String = ""
+	var desc3: String = ""
 	## Armour defence, base (+0), min~max (floats). Zero for a non-defensive
 	## item. block is a shield's block ratio.
 	var phys_def := Vector2.ZERO
@@ -726,6 +735,9 @@ static func parse(data: PackedByteArray, into: Dictionary = {}) -> Dictionary:
 		if cols.size() > COL_DESC4:
 			item.desc1 = cols[COL_DESC1].strip_edges()
 			item.desc4 = cols[COL_DESC4].strip_edges()
+			item.desc2 = cols[COL_DESC2].strip_edges()
+			item.desc3 = cols[COL_DESC3].strip_edges()
+		item.price = _int_at(cols, COL_PRICE)
 		item.phys_def = Vector2(_float_at(cols, COL_PHYS_DEF_MIN), _float_at(cols, COL_PHYS_DEF_MAX))
 		item.mag_def = Vector2(_float_at(cols, COL_MAG_DEF_MIN), _float_at(cols, COL_MAG_DEF_MAX))
 		item.block = Vector2(_float_at(cols, COL_BLOCK_MIN), _float_at(cols, COL_BLOCK_MAX))
@@ -817,6 +829,11 @@ static func _parse_native(data: PackedByteArray, into: Dictionary) -> bool:
 	var param6s: PackedInt64Array = rows.get("param6s", PackedInt64Array())
 	var desc1s: PackedStringArray = rows.get("desc1s", PackedStringArray())
 	var desc4s: PackedStringArray = rows.get("desc4s", PackedStringArray())
+	# Round 1154: a library from before these has none (the alchemy window's
+	# making tab names no element, and the server still decides).
+	var prices: PackedInt64Array = rows.get("prices", PackedInt64Array())
+	var desc2s: PackedStringArray = rows.get("desc2s", PackedStringArray())
+	var desc3s: PackedStringArray = rows.get("desc3s", PackedStringArray())
 	var type_ids: PackedInt64Array = rows["type_ids"]
 	# Round 726: a library from before these two columns has neither; such a
 	# library's rows read as 0 (no cash item, not bionic).
@@ -894,6 +911,12 @@ static func _parse_native(data: PackedByteArray, into: Dictionary) -> bool:
 			item.desc1 = desc1s[i]
 		if i < desc4s.size():
 			item.desc4 = desc4s[i]
+		if i < prices.size():
+			item.price = prices[i]
+		if i < desc2s.size():
+			item.desc2 = desc2s[i]
+		if i < desc3s.size():
+			item.desc3 = desc3s[i]
 		var d := i * 6
 		item.phys_def = Vector2(defences[d], defences[d + 1])
 		item.mag_def = Vector2(defences[d + 2], defences[d + 3])

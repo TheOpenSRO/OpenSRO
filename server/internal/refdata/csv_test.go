@@ -745,8 +745,8 @@ func TestChildItemCountIsAnOptionalSuffix(t *testing.T) {
 	if got := load(append(append([]string(nil), row...), "1")).ChildItemCount; got != 1 {
 		t.Errorf("column 89 loaded ChildItemCount %d, want 1", got)
 	}
-	if ItemCSVColumnCount != 103 {
-		t.Errorf("ItemCSVColumnCount %d, want 103", ItemCSVColumnCount)
+	if ItemCSVColumnCount != 106 {
+		t.Errorf("ItemCSVColumnCount %d, want 106", ItemCSVColumnCount)
 	}
 	// Round 795: column 90 is Desc2, a ride scroll's level list.
 	withDesc := append(append([]string(nil), row...), "1", "120")
@@ -803,5 +803,9 @@ func TestChildItemCountIsAnOptionalSuffix(t *testing.T) {
 		if got := load(append(append([]string(nil), withInt...), "3", cell)).StoreFlags; got != want {
 			t.Errorf("column 102 %q loaded StoreFlags %#x, want %#x", cell, got, want)
 		}
+	}
+	// Round 1154: columns 103 to 105 are Desc3, Desc5 and TablePrice.
+	if it := load(append(append([]string(nil), withInt...), "3", "192", "ITEM_THREE", "ITEM_FIVE", "4667000")); it.Desc3 != "ITEM_THREE" || it.Desc5 != "ITEM_FIVE" || it.AlchemyPrice() != 4667000 {
+		t.Errorf("columns 103 to 105 loaded %q, %q and %d", it.Desc3, it.Desc5, it.TablePrice)
 	}
 }

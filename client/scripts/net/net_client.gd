@@ -4184,6 +4184,10 @@ func _dispatch(p: Packet) -> void:
 			var r := AlchemyNet.decode_result(p.data, p.opcode == AlchemyNet.OP_REINFORCE_RESULT)
 			if r != null:
 				alchemy_result.emit(r)
+		AlchemyNet.OP_COMPOUND_RESULT:
+			var r := AlchemyNet.decode_compound(p.data)
+			if r != null:
+				alchemy_result.emit(r)
 		AlchemyNet.OP_SOCKET_RESULT:
 			var r := AlchemyNet.decode_socket(p.data)
 			if r != null:

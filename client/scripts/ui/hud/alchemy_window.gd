@@ -37,11 +37,11 @@ class_name AlchemyWindow
 ## (0x59cc80) -- slot tables only --, CNIFAlchemyWnd (0x59d3a0) and last
 ## CNIFEnchantWnd (0x592540). _apply_create_state follows it step by step.
 ##
-## **Not built** (and why): the help text the mode puts in the PML (id 18;
-## the text is `<sml2>` markup that CIFPMLEx renders, and that renderer was
-## not read); the socket pane's effect sprite (+0x7dc); the other three tabs'
-## managers. The strengthening tab works since round 768 -- see the section
-## at the end of this file and AlchemyReinforce.
+## **Not built** (and why): the strengthening tab's help for a loaded item (id
+## 18; what it says was not read); the socket pane's
+## effect sprite (+0x7dc). The strengthening tab works since round 768 -- see
+## the section at the end of this file and AlchemyReinforce --, the other
+## three since round 1154 (AlchemyCompound).
 
 const TwoDtBuilder = preload("res://scripts/ui/twodt_builder.gd")
 const ErrorText = preload("res://scripts/net/error_text.gd")
@@ -138,6 +138,8 @@ var _file: TwoDtReader.TwoDtFile
 var _socket_view := false
 ## The socket pane's own work (round 1036).
 var sockets: SocketPane = null
+## The splitting, breaking and making tabs (round 1154).
+var compound: AlchemyCompound = null
 
 func _init(builder: UiBuilder = null) -> void:
 	super._init()
@@ -253,6 +255,14 @@ func _wire() -> void:
 	sockets = SocketPane.new(self, _builder)
 	sockets.message.connect(func(t: String) -> void: message.emit(t))
 	sockets.wire()
+	compound = AlchemyCompound.new(self, _builder)
+	compound.message.connect(func(t: String) -> void: message.emit(t))
+	compound.requested.connect(func(op: int, bag_slots: Array) -> void: start_requested.emit(op, bag_slots))
+	compound.cancel_requested.connect(func() -> void: cancel_requested.emit())
+	compound.wire()
+	compound.activate(tab_mode)
+	if tab_mode == 3:
+		_refresh_slots()
 	for mode in MODE_TABS.size():
 		var tab := _at([ID_ALCHEMY, MODE_TABS[mode]]) as BaseButton
 		if tab != null:
@@ -276,7 +286,23 @@ func select_mode(mode: int) -> void:
 	if mode < 0 or mode >= MODE_TABS.size() or mode == tab_mode:
 		return
 	tab_mode = mode
+	reset_slots()
+	compound.activate(mode)
+	if mode == 3:
+		_refresh_slots()
 	_activate_mode(mode)
+
+## OURS: the tabs do not change while an operation runs.
+var _tabs_locked := false
+
+func _lock_tabs(on: bool) -> void:
+	if on == _tabs_locked:
+		return
+	_tabs_locked = on
+	for id in MODE_TABS:
+		var tab := _at([ID_ALCHEMY, id]) as BaseButton
+		if tab != null:
+			tab.disabled = on
 
 ## Clicks the tab of `mode` as the player would (tests, tools).
 func click_mode_tab(mode: int) -> void:
@@ -306,6 +332,8 @@ func show_socket_view() -> void:
 	if _socket_view and socket != null and socket.visible:
 		return
 	_set_shown([ID_ALCHEMY], false)
+	if not compound.busy():
+		compound.activate(tab_mode)
 	_activate_mode(clampi(tab_mode, 0, MODE_TABS.size() - 1))
 	_set_shown([ID_SOCKET], true)
 	sockets.reset()
@@ -571,6 +599,8 @@ func _refresh_slots() -> void:
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			c.add_child(icon)
 		icon.texture = _builder.load_texture(NOTHING_ART)
+	if compound != null and tab_mode == 3:
+		compound.strengthening_help(_slots[AlchemyReinforce.SLOT_TARGET] == null)
 	var action := _at([ID_ALCHEMY, ID_ACTION]) as BaseButton
 	if action != null and not _busy and not _showing:
 		action.disabled = not AlchemyReinforce.action_enabled(_slots)
@@ -585,6 +615,8 @@ func _reinforce_mode() -> bool:
 func offer_item(it: Dictionary, icon: Texture2D, at: Vector2 = Vector2.INF) -> bool:
 	if _socket_view:
 		return sockets.offer(it, at)
+	if not _reinforce_mode():
+		return compound.offer(it, icon)
 	if _busy or _showing or _awaiting or _asking_upper() or not _reinforce_mode():
 		return false
 	return _place(it, icon)
@@ -656,6 +688,8 @@ func is_awaiting() -> bool:
 func bag_changed(lookup: Callable) -> void:
 	if sockets != null:
 		sockets.bag_changed(lookup)
+	if compound != null:
+		compound.bag_changed(lookup)
 	var changed := false
 	for i in 3:
 		var it: Variant = _slots[i]
@@ -681,6 +715,8 @@ func bag_changed(lookup: Callable) -> void:
 ## The action button (0x59f910).
 func press_action() -> void:
 	if not _reinforce_mode():
+		if not _socket_view:
+			compound.press_action()
 		return
 	var action := _at([ID_ALCHEMY, ID_ACTION]) as BaseButton
 	if _busy:
@@ -802,6 +838,9 @@ func _process(delta: float) -> void:
 func tick(ms: float) -> void:
 	if sockets != null:
 		sockets.tick(ms)
+	if compound != null:
+		compound.tick(ms)
+		_lock_tabs(_busy or _showing or _awaiting or compound.busy())
 	if _awaiting:
 		_await_ms += ms
 		if _await_ms >= REPLY_TIMEOUT_MS:
@@ -867,6 +906,9 @@ func _stop_attempt() -> void:
 
 ## The server's reply (0x8729e0 / 0x872cd0, then 0x59eb20).
 func apply_result(r: AlchemyNet.Result) -> void:
+	if r.compound:
+		compound.apply_result(r)
+		return
 	_awaiting = false
 	if r.ok and r.cancelled:
 		_stop_attempt()

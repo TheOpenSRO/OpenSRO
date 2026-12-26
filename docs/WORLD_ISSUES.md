@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1154 — the alchemy window's other three tabs
+
+- Only the strengthening tab worked. Materials can now be split into elements, equipment broken into elements
+  and stones, and a tablet and its elements made into a stone. docs/protocol/alchemy.md, "The other three
+  tabs", has the rules and their addresses.
+- The item table gained Desc3, Desc5 and TablePrice (itemdata columns 123, 127 and 26). An older import reads
+  empty: a tablet then makes nothing (code 2) until the three are filled.
+- MEASURED in a real client on a private server: two material stacks split one after the other; a tablet and
+  four elements gave a stone with its assimilation; a sealed 8th degree sword cost the 234 Rondo the window
+  asked for and gave two elements, an attribute stone and an advanced elixir.
+- A tab is redrawn when it is picked, so that the making and the strengthening tab, which share their slots,
+  do not show each other's items. The strengthening tab shows its help while it is empty.
+- [ ] **OPEN:** the strengthening tab's help for a loaded item.
+
 ## Round 1153 — Hunting Point marks its target on the maps
 
 - The Rogue's Hunting Point (`hntp`, SKILL_EU_ROG_STEALTHA_POINT_*) ran its buff and showed nothing.

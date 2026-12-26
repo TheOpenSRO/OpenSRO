@@ -1381,6 +1381,9 @@ func open_alchemy() -> AlchemyWindow:
 			NetClient.alchemy_cancel())
 	window.message.connect(func(text: String) -> void: system_notice.emit(text))
 	window.options = MagicOptionTable.shared
+	window.compound.stock_of = _bag_stock
+	window.compound.name_of = _item_name_by_code
+	window.compound.refresh()
 	# Round 1036: the socket pane.
 	window.sockets.name_of = _item_name
 	window.sockets.icon_of = _item_icon
@@ -1534,6 +1537,9 @@ func alchemy_item(slot: int) -> Dictionary:
 	return {"bag": slot, "item_id": item_id, "tids": Array(item.type_ids), "item_class": item.item_class,
 		"param1": item.param1, "param2": item.param2, "param5": item.param5, "desc1": item.desc1, "desc4": item.desc4,
 		"code": item.code_name, "plus": inst.effective_plus() if inst != null else 0,
+		# Round 1154: the splitting, breaking and making tabs' rules.
+		"quantity": _bag_quantity_at_slot(slot), "price": item.price, "param3": item.param3, "param4": item.param4,
+		"desc2": item.desc2, "desc3": item.desc3,
 		"advanced": inst.adv_elixir if inst != null else 0, "rarity": item.rarity,
 		"durability": inst.durability if inst != null else 0, "seal": is_seal_item(item_id),
 		# Round 843: the slot's state effects (ItemStateEdge) from the record.
@@ -1548,6 +1554,38 @@ func _alchemy_offer(slot: int, at: Vector2 = Vector2.INF) -> void:
 	if it.is_empty():
 		return
 	w.offer_item(it, _item_icon(int(it["item_id"])), at)
+
+## How many pieces bag `slot` holds.
+func _bag_quantity_at_slot(slot: int) -> int:
+	for entry in _bag_slots:
+		var index = _first_field(entry, ["slot", "slot_index", "index"])
+		if index != null and int(index) == slot:
+			var n = _first_field(entry, ["quantity", "count"])
+			return int(n) if n != null else 1
+	return 0
+
+## An item's row by its code name, null for none.
+func _item_by_code(code: String) -> ItemTableReader.Item:
+	_load_items()
+	for id in _items:
+		if (_items[id] as ItemTableReader.Item).code_name == code:
+			return _items[id]
+	return null
+
+func _item_name_by_code(code: String) -> String:
+	var item := _item_by_code(code)
+	return _item_name(item.id) if item != null else code
+
+## How many of an item the bag holds.
+func _bag_stock(code: String) -> int:
+	var total := 0
+	for entry in _bag_slots:
+		var id = _first_field(entry, ["item_id", "id"])
+		var item: ItemTableReader.Item = _items.get(int(id)) if id != null else null
+		if item != null and item.code_name == code:
+			var n = _first_field(entry, ["quantity", "count"])
+			total += int(n) if n != null else 1
+	return total
 
 ## Whether the bag holds a 3/3/t3/t4 item (the socket pane's tools).
 func _bag_has_alchemy_tool(t3: int, t4: int) -> bool:

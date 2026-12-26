@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.830**, updated 2026-12-26.
+Client **v0.1.831**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -14,7 +14,7 @@ Client **v0.1.830**, updated 2026-12-26.
 | [Monsters](#monsters) | 16 | 1 |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
 | [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
-| [Items](#items) | 24 | 1 |  |  | 25 |
+| [Items](#items) | 25 |  |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
 | [Social](#social) | 23 | 1 |  |  | 24 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
@@ -28,7 +28,7 @@ Client **v0.1.830**, updated 2026-12-26.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 249 | 17 | 1 | 4 | 271 |
+| **All** | 250 | 16 | 1 | 4 | 271 |
 
 ## Biggest gaps
 
@@ -194,7 +194,7 @@ Equip, enhance and customize your gear.
 | Durability and broken items | ✅ Supported | Broken gear loses its bonuses until repaired. |
 | Alchemy +N (elixirs) | ✅ Supported | Enhance gear with elixirs and lucky powder. Failed attempts can destroy it. |
 | Equipment wear toggle | ✅ Supported | Wear is on by default. Servers can disable combat wear and new reinforcement penalties. |
-| Alchemy window | 🟡 Partial | Use regular elixirs, advanced elixirs and stones. Some tabs are incomplete. |
+| Alchemy window | ✅ Supported | Use elixirs and stones, split materials, break equipment, and make stones from tablets. |
 | Magic options (blues) | ✅ Supported | Find equipment with blue bonuses and see them in the tooltip. |
 | Sockets | ✅ Supported | Add stones to 11th degree weapons and chest armor for bonuses or skills. |
 | Seal of Star/Moon/Sun/Nova items | ✅ Supported | Equip sealed gear and spot it by the spinning star on its icon. |
