@@ -16,10 +16,11 @@ extends RefCounted
 ## tested, so a click through it lands on the ground behind.
 ##
 ## OpenSRO: the terrain by its physics body (TERRAIN_ONLY mask, the terrain
-## alone), and the placed objects by their walkable cells in each loaded
-## NavGraph (a dungeon's rooms included). The water plane is not tested
-## (OPEN: OpenSRO's water has no pick body; a click on a lake lands on its
-## bed under the same screen point).
+## alone), the placed objects by their walkable cells in each loaded
+## NavGraph (a dungeon's rooms included), and the regions' drawn still water
+## surfaces (still_water_hit). READ: only PlaneType 1 with a non-zero WaveID
+## is picked (0xa013a2, 0xa013dd); animated water (PlaneType 0), and a still
+## block with WaveID 0, are not, so a click on them goes through to the bed.
 
 ## The nearest hit of the segment `from`..`from + dir * length` (world space)
 ## on any loaded graph's object cells: {"position": Vector3, "distance":
@@ -78,14 +79,60 @@ static func segment_hit_in_graph(graph: NavGraph, lf: Vector3, lt: Vector3) -> D
 				best = {"position": p, "object": oi}
 	return best
 
-## The pick: the nearer of `terrain` (a physics hit, {} for none) and the
-## object cells' hit. Returns the physics-hit-shaped {"position": ...} or {}.
-static func nearest(from: Vector3, terrain: Dictionary, cells: Dictionary) -> Dictionary:
-	if cells.is_empty():
-		return terrain
-	if terrain.is_empty():
-		return {"position": cells["position"], "object": cells["object"]}
-	var dt := from.distance_to(terrain["position"])
-	if float(cells["distance"]) < dt:
-		return {"position": cells["position"], "object": cells["object"]}
-	return terrain
+## The nearest hit on the regions' still water planes. `groups` is [[Node3D,
+## PackedFloat32Array], ...], each array the [x0, z0, height] triples of its
+## still blocks in the group's local frame (MapmWater.Built.still_pick).
+## Returns {"position", "distance", "still_water": true} or {}.
+static func still_water_hit(groups: Array, from: Vector3, dir: Vector3, length: float) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	var to := from + dir.normalized() * length
+	for pair in groups:
+		if not (pair is Array) or (pair as Array).size() < 2:
+			continue
+		var group := pair[0] as Node3D
+		var planes := pair[1] as PackedFloat32Array
+		if group == null or not is_instance_valid(group) or not group.is_inside_tree() or planes.size() < 3:
+			continue
+		var o := group.to_local(from)
+		var t := group.to_local(to)
+		var d := t - o
+		if absf(d.y) < 1e-6:
+			continue
+		for i in range(0, planes.size(), 3):
+			var x0 := planes[i]
+			var z0 := planes[i + 1]
+			var h := planes[i + 2]
+			var u := (h - o.y) / d.y
+			if u < 0.0 or u > 1.0:
+				continue
+			var px := o.x + d.x * u
+			var pz := o.z + d.z * u
+			if px < x0 or px > x0 + MapmWater.BLOCK_SPAN or pz < z0 or pz > z0 + MapmWater.BLOCK_SPAN:
+				continue
+			var world := group.to_global(Vector3(px, h, pz))
+			var dist := from.distance_to(world)
+			if dist < best_d:
+				best_d = dist
+				best = {"position": world, "distance": dist, "still_water": true}
+	return best
+
+## The pick: the nearer of `terrain` (a physics hit, {} for none), the
+## object cells' hit and the still water surface's hit. Returns the physics-
+## hit-shaped {"position": ...} or {}.
+static func nearest(from: Vector3, terrain: Dictionary, cells: Dictionary, still: Dictionary = {}) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := INF
+	if not terrain.is_empty():
+		best = terrain
+		best_d = from.distance_to(terrain["position"])
+	if not cells.is_empty():
+		var dc := float(cells.get("distance", from.distance_to(cells["position"])))
+		if dc < best_d:
+			best = {"position": cells["position"], "object": cells["object"]}
+			best_d = dc
+	if not still.is_empty():
+		var dw := float(still.get("distance", from.distance_to(still["position"])))
+		if dw < best_d:
+			best = still
+	return best

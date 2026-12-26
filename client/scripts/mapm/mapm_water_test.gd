@@ -212,6 +212,10 @@ func _initialize() -> void:
 	var still_built = W.build(still_region)
 	_check(still_built.still_blocks == 1 and still_built.water == null,
 		"PlaneType 1 draws a still quad only with a non-zero WaveID (got %d)" % still_built.still_blocks)
+	_check(still_built.still_pick.size() == 3 and is_equal_approx(still_built.still_pick[0], 320.0) \
+		and is_equal_approx(still_built.still_pick[1], 320.0) and is_equal_approx(still_built.still_pick[2], 800.0),
+		"only the still block is a pick target (its block origin and height)")
+	_check(dry_built.still_pick.is_empty(), "an animated PlaneType-0 block is not a pick target")
 	if still_built.still != null:
 		var stv: PackedVector3Array = still_built.still.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		_check(stv.size() == 4 and absf(stv[0].y - 800.0) < 0.001, "the still quad is one flat quad at its plane")

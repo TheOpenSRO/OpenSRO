@@ -5124,6 +5124,11 @@ func _add_navmesh_wall_debug_mesh(terrain_group: Node3D, faces: PackedVector3Arr
 	print("World3D: navmesh wall debug mesh local aabb %s .. %s, global origin %s" % [
 		local_aabb.position, local_aabb.end, debug_mesh.to_global(local_aabb.position)])
 
+## Each region's still water surfaces for GroundPick.still_water_hit:
+## [terrain_group, MapmWater.Built.still_pick]. Dropped entries are pruned
+## when the next pick runs.
+var _still_pick_groups: Array = []
+
 ## A region's water, from its own `.m` blocks (round 627; MapmWater has the
 ## rules and their labels). Until round 627 it came from the `.nvm` plane
 ## map, with each quad's shape taken from the navmesh tiles' texture type,
@@ -5146,6 +5151,8 @@ func _try_add_real_water(terrain_group: Node3D, region: MapmReader.ParsedRegion,
 	# The environment the water's colour follows (_water_env_tick).
 	terrain_group.set_meta("block_env_ids", MapmWater.block_environment_ids(region))
 	var built := MapmWater.build(region)
+	if not built.still_pick.is_empty():
+		_still_pick_groups.append([terrain_group, built.still_pick])
 	if built.water == null and built.still == null:
 		if built.dry_blocks > 0:
 			print("World3D: %s -- no water drawn (%d PlaneType-0 block(s), every vertex dry)" % [mapm_path, built.dry_blocks])
@@ -34187,7 +34194,14 @@ func _walk_pick(from: Vector3, dir: Vector3, space: PhysicsDirectSpaceState3D, l
 	q.to = from + dir.normalized() * length
 	var terrain := space.intersect_ray(q)
 	var cells := GroundPick.object_cells_hit(_grid.nav_graph_pairs(), from, dir, length)
-	return GroundPick.nearest(from, terrain, cells)
+	var live_water: Array = []
+	for pair in _still_pick_groups:
+		if pair is Array and (pair as Array).size() >= 2 and is_instance_valid(pair[0]) \
+				and (pair[0] as Node).is_inside_tree():
+			live_water.append(pair)
+	_still_pick_groups = live_water
+	var water := GroundPick.still_water_hit(live_water, from, dir, length) if not live_water.is_empty() else {}
+	return GroundPick.nearest(from, terrain, cells, water)
 
 ## The authored chat window's input line (HudChat).
 func _on_chat_submitted(text: String) -> void:

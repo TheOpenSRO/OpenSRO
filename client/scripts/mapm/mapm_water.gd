@@ -186,6 +186,9 @@ class Built:
 	## Every drawn block as (local x0, local z0, PlaneHeight), for the
 	## reflection's choice of plane (WaterReflection).
 	var drawn := PackedFloat32Array()
+	## The still blocks only (PlaneType 1, WaveID != 0), as the same triples:
+	## the only water surfaces SWorld::vslot_034 picks (GroundPick).
+	var still_pick := PackedFloat32Array()
 
 ## Builds a region's water in region-local space (the terrain mesh's: block
 ## column -> X, block row -> Z, 20 units a tile, heights raw), wound so
@@ -251,6 +254,7 @@ static func build(region: MapmReader.ParsedRegion) -> Built:
 					out.still_blocks += 1
 					out.heights[block.plane_height] = true
 					out.drawn.append_array(PackedFloat32Array([x0, z0, block.plane_height]))
+					out.still_pick.append_array(PackedFloat32Array([x0, z0, block.plane_height]))
 					var base := s_pos.size()
 					var h := block.plane_height
 					s_pos.append_array(PackedVector3Array([

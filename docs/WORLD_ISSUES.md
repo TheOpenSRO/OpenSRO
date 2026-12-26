@@ -7483,6 +7483,11 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1131 — A click lands on still water's surface (pull request #47 from Zeidev)
+
+- A click on a still water surface (PlaneType 1 with a WaveID, `water201.ddj`) lands on it, at the block's PlaneHeight, not on the ground under it: READ, SWorld::vslot_034 tests the water plane of such blocks alone (c:0xa013a2, c:0xa013dd), and the nearest of the terrain, that plane and the walkable cells wins.
+- Animated water (PlaneType 0: lakes, rivers, the sea) is not tested, as in the original: a click on it goes through to the bed, as before.
+
 ## Round 1130 — Standing monsters are placed on the walkable surface (pull request #48 from Zeidev)
 
 - A standing monster is placed by the navigation mesh first, as a walking one is, and by the terrain ray only where no loaded region covers the point: one called onto Jangan's plaza deck stands on the deck, not on the terrain 14.2 under it (round 701's report). The original resolves a placed body's cell among the walkable surfaces too, the one nearest its record's height (READ c:0x403dd0).

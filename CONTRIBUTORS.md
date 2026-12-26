@@ -35,6 +35,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Monsters are drawn at their species' own size ([#45](https://github.com/TheOpenSRO/OpenSRO/pull/45))
   - Effects beside a body are drawn ([#46](https://github.com/TheOpenSRO/OpenSRO/pull/46))
   - Standing monsters are placed on the walkable surface ([#48](https://github.com/TheOpenSRO/OpenSRO/pull/48))
+  - A click lands on still water's surface ([#47](https://github.com/TheOpenSRO/OpenSRO/pull/47))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))
