@@ -3641,8 +3641,8 @@ Still open, by the files each would add:
       session/grounditem.go:283,500), which under -single-frame is the whole world. A player
       can see another player fighting 2,000 away but not the monster, or a drop without the
       monster that dropped it. Move players and ground items onto the block window.
-- [ ] **After a hitch a one-shot clip can start partway through** (round 664 review, L1,
-      PLAUSIBLE, cosmetic). On a frame that runs several physics steps, `TickGate` holds the
+- [x] **After a hitch a one-shot clip can start partway through** (round 664 review, L1,
+      cosmetic; fixed in round 1134). On a frame that runs several physics steps, `TickGate` holds the
       steps' time for the next frame, and a one-shot started meanwhile records its start before
       that time is added (World3D.gd ~13430), so it begins up to ~117 ms into its clip.
 - [ ] **Detection can reach past the window's 320 minimum** (round 664 review, L5, PLAUSIBLE;

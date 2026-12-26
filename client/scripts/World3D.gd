@@ -9136,6 +9136,7 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 	# frame, so AnimSounds saw the one-shot "start" every frame and fired its
 	# key at 0 again and again -- a struck monster's voc_moan 20 times in a
 	# second -- and the two clips fought over the pose.
+	var at := _idle_tick_gate.now(_idle_anim_time)
 	var found := 0
 	var i := 0
 	while i < _animated.size():
@@ -9157,7 +9158,7 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 	# not necessarily a death -- a body whose idle was never registered (a
 	# clip of one frame, OPENSRO_NO_IDLE_ANIM) has nothing to resume after a
 	# hit either -- and MonsterMotion.swap_loop must tell the two apart.
-	_animated.append([skeleton, anim, frames, 0.0, false, _idle_anim_time + maxf(lead_in, 0.0), null if hold else resume, hold])
+	_animated.append([skeleton, anim, frames, 0.0, false, at + maxf(lead_in, 0.0), null if hold else resume, hold])
 	_held_for_clip(skeleton, anim)
 	if lead_in > 0.0 and outgoing != null:
 		# The fade-in: what the body was playing goes on and gives way to the
@@ -9167,9 +9168,9 @@ func _play_once(skeleton: Skeleton3D, anim: BanReader.ParsedAnimation, hold: boo
 		var f := ClipMixer.Fade.new()
 		f.from = out_clip
 		f.from_loop = bool(outgoing[4])
-		f.from_ms = _loop_ms(out_clip, _idle_anim_time + float(outgoing[3])) if f.from_loop \
-			else clampf((_idle_anim_time - float(outgoing[5])) * 1000.0, 0.0, float(out_clip.duration_ms))
-		f.at = _idle_anim_time
+		f.from_ms = _loop_ms(out_clip, at + float(outgoing[3])) if f.from_loop \
+			else clampf((at - float(outgoing[5])) * 1000.0, 0.0, float(out_clip.duration_ms))
+		f.at = at
 		f.in_ms = lead_in * 1000.0
 		f.out_ms = lead_in * 1000.0
 		_pose_fades[skeleton.get_instance_id()] = f

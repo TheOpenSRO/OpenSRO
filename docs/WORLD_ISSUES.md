@@ -7483,6 +7483,11 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1134 — One-shot clips start at their first frame (pull request #52 from Zeidev)
+
+- A one-shot clip (an attack, a hit, a death) starts at its first frame when the rendered frame runs several physics steps: its start is the clip clock with the steps held for the next tick (MonsterCrowd.TickGate.now). Before, those steps were counted as time already played, so the clip began up to a frame's steps in, at a low frame rate (round 664's review, L1). The fade into it is timed the same way.
+- OURS: the clip tick once a rendered frame is ours, and so was the slip.
+
 ## Round 1133 — The stop saves the newest session's position (pull request #50 from Zeidev)
 
 - The server's stop saves one position a character, its newest arrival's (Entity.Arrival, a number that only grows). A character can be in the world twice for a moment, a ghost session whose closed socket has not been noticed beside the live one, and the map's order decided which point was saved last (round 573's review).

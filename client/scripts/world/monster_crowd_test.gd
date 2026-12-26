@@ -71,12 +71,17 @@ func _initialize() -> void:
 func _test_tick_gate(crowd: Script) -> void:
 	var gate = crowd.TickGate.new()
 	var a: float = gate.take(10, 1.0 / 60.0)
+	var at_first: float = gate.now(10.0)
 	var b: float = gate.take(10, 1.0 / 60.0)
+	var at_held: float = gate.now(10.0)
 	var c: float = gate.take(10, 1.0 / 60.0)
 	var d: float = gate.take(11, 1.0 / 60.0)
 	_check(is_equal_approx(a, 1.0 / 60.0), "the first step of a frame ticks with its own time (%.4f)" % a)
+	_check(is_equal_approx(at_first, 10.0), "a one-shot started in the ticking step starts at the clock (%.4f)" % at_first)
+	_check(is_equal_approx(at_held, 10.0 + 1.0 / 60.0), "one started in a held step includes that step's time (%.4f)" % at_held)
 	_check(b < 0.0 and c < 0.0, "the frame's second and third steps do not tick (%.2f, %.2f)" % [b, c])
 	_check(is_equal_approx(d, 3.0 / 60.0), "the next frame ticks with the two held steps and its own: no time lost (%.4f)" % d)
+	_check(gate.now(10.0) == 10.0, "after the tick the held time is not counted twice")
 	_check(gate.take(12, 0.02) > 0.0, "a frame with one step ticks once, as before")
 
 func _test_hearing(crowd: Script) -> void:
