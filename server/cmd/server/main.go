@@ -2847,6 +2847,11 @@ func main() {
 		Uniques: gmUniques(), Parties: parties, Guilds: guilds, Silk: silkStore,
 	}
 	if speciesTable != nil {
+		session.SetMaskSpecies(func(id int64) (session.MaskSpecies, bool) {
+			r, ok := speciesTable.ByID(id)
+			return session.MaskSpecies{RefObjID: r.ID, CodeName: r.CodeName, Level: r.Level, TypeID4: r.TypeID4,
+				Skill: r.Skills[0], WalkSpeed: r.WalkSpeed, RunSpeed: r.RunSpeed}, ok && strings.HasPrefix(r.CodeName, "MOB_")
+		})
 		gmDeps.LookupSpecies = gmSpeciesLookup(speciesTable, speciesSkills)
 		gmDeps.LookupCount = speciesTable.Len()
 	}

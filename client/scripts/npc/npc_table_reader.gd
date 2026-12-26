@@ -382,6 +382,21 @@ static func parse_monster_scale(data: PackedByteArray, into: Dictionary = {}) ->
 			into.erase(code)
 	return into
 
+## Round 1152: a monster's first skill, its plain attack (READ s:0x53f951: the
+## ten from this column on are its attacks), code -> skill id.
+const COL_FIRST_SKILL := 83
+static func parse_monster_skill(data: PackedByteArray, into: Dictionary = {}) -> Dictionary:
+	for line in _lines(data):
+		if not line.contains("\tMOB_"):
+			continue
+		var cols := line.split("\t")
+		if cols.size() <= COL_FIRST_SKILL or not cols[COL_CODE_NAME].begins_with("MOB_"):
+			continue
+		var skill := int(cols[COL_FIRST_SKILL])
+		if skill > 0:
+			into[cols[COL_CODE_NAME]] = skill
+	return into
+
 ## Round 1031: the models of a row whose model column names several files
 ## (`MOB_SD_HAROERIS`, `MOB_SD_SETH`), in the column's order: the body of each
 ## shape the monster can take on (shape_model). READ: the client keeps the

@@ -134,7 +134,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 | `terd` | 12 | 0 | done: p9 debuff |
 | `hst2` | 0 | 11 | done (round 616) |
 | `mpi` | 11 | 0 | done: p4 |
-| `mcap` | 0 | 10 | reject invalid targets before costs, corpse capture open |
+| `mcap` | 0 | 10 | done (round 1152) |
 | `tb` | 0 | 10 | done (round 659) |
 | `abnb` | 0 | 9 | retaliatory stun including attacking growth pets |
 | `ca` | 0 | 9 | done (round 659) |

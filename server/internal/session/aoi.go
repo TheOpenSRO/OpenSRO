@@ -693,5 +693,8 @@ func damageRollWatched(hub *world.Hub, monsters *combat.Hub, id, attacker int64,
 	if !ok {
 		return updated, died, ok, nil, nil
 	}
+	if died {
+		noteMonsterCorpse(updated, time.Now()) // for a Mask of the Monster (round 1152)
+	}
 	return updated, died, ok, unionWatchers(before, monsterWatchers(hub, monsters, updated)), hits
 }

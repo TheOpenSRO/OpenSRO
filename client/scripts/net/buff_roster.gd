@@ -39,6 +39,17 @@ func disguise_of(uid: int) -> WorldNet.EntitySnapshot:
 	var bs: SkillNet.BuffStart = _disguises.get(key_of(uid, SkillNet.OWNER_CHARACTER))
 	return bs.disguise if bs != null else null
 
+## The characters in a monster's shape: {uid: the monster's code name} (round
+## 1152, MonsterShapes).
+func shapes() -> Dictionary:
+	var out := {}
+	for key in _disguises:
+		var bs: SkillNet.BuffStart = _disguises[key]
+		var code := MonsterShapes.code_of(bs.disguise)
+		if code != "":
+			out[int(bs.owner_id)] = code
+	return out
+
 static func key_of(owner_id: int, owner_kind: int) -> String:
 	return "%s:%d" % ["monster" if owner_kind == SkillNet.OWNER_MONSTER else "character", owner_id]
 

@@ -43,11 +43,9 @@ type DamageKind int
 const (
 	// KindOrdinary: the computed blow -- mitigation, skill percentage, floor.
 	KindOrdinary DamageKind = 0
-	// KindTransformed: the attacker is under the monster transform. Damage is
-	// Formula_RollLevelDamage, a roll built from the two levels and no weapon,
-	// which is what a player who has become a monster would need. NOT MODELLED:
-	// OpenSRO has no transform, and what attacker[0x308] is has not been read
-	// beyond "an object whose skill record carries 'msch'".
+	// KindTransformed: the attacker is under the monster transform (round
+	// 1152, session/monstermask.go). Damage is Formula_RollLevelDamage, a roll
+	// from the attacker's level and no weapon; the event list still wins.
 	KindTransformed DamageKind = 1
 	// KindEventMob: the target is on the hard-coded event list. Damage is the
 	// list's own 16-bit value, ignoring every formula. In this build that is
@@ -89,7 +87,7 @@ func IsFortressStructure(t1, t2, t3 int) bool {
 type KindInput struct {
 	AttackerIsPC bool
 	// AttackerTransformed: the attacker's attached object carries 'msch' with
-	// value[0] == 1. Always false in OpenSRO today.
+	// value[0] == 1.
 	AttackerTransformed bool
 	// The target's TypeID1..4. A zero TypeID1 means unknown, and an unknown
 	// target is not a structure.
@@ -125,8 +123,8 @@ func SelectDamageKind(in KindInput) DamageKind {
 }
 
 // FixedDamagePerHit returns the damage each hit deals for the kinds whose
-// damage is a constant, and ok=false for the kinds that compute it (ordinary)
-// or that OpenSRO does not model (transformed); a structure is StructureDamage.
+// damage is a constant, and ok=false for the kinds that compute it (ordinary,
+// and transformed but on the event list); a structure is StructureDamage.
 //
 // It is per HIT: the kind switch sits inside the engine's per-hit loop, so a
 // three-hit skill swung with a fortress weapon deals 1 three times.
@@ -134,7 +132,7 @@ func FixedDamagePerHit(kind DamageKind, targetCodeName string) (damage int, ok b
 	switch kind {
 	case KindFortressWeapon:
 		return 1, true
-	case KindEventMob:
+	case KindEventMob, KindTransformed:
 		d, listed := EventMobFixedDamage[targetCodeName]
 		return d, listed
 	}

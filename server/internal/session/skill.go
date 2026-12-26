@@ -1059,16 +1059,18 @@ func useSkillHandler(
 		}
 		friendly := friendlyTargeted(castRow)
 		kind, limit, capture := transformParams(castRow)
-		// READ 0x58d7a0 and 0x593f50: mcap needs a monster corpse.
-		// OURS: the hub removes monsters at death, so no live entity
-		// or retired ID is a valid corpse. Refuse before the PvP and
-		// zero-damage paths can charge the caster for an empty result.
+		// READ 0x58d7a0 and 0x593f50: mcap needs a monster corpse
+		// (monstermask.go). Refused before anything is spent.
 		if capture {
-			reason := invalidTargetRefusal
-			if req.Target() == TargetNone {
-				reason = noTargetRefusal
+			reason := noTargetRefusal
+			if req.Target() == TargetEntity {
+				reason = captureRefusal(ctx, combatDeps{inv: inv, items: items, hub: hub}, sess, characterID, req.TargetMonsterID, castRow, now)
+			} else if req.Target() != TargetNone {
+				reason = invalidTargetRefusal
 			}
-			return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: reason}).Encode()})
+			if reason != "" {
+				return sess.Send(&proto.Packet{Opcode: OpAttackResult, Data: echoed(req, &AttackResult{Error: reason}).Encode()})
+			}
 		}
 		copyLook := kind == 2
 		var outfit string
@@ -1365,6 +1367,15 @@ func useSkillHandler(
 		}
 		if debuff {
 			return castMonsterDebuff(ctx, sess, deps, characterID, req, castRow, now)
+		}
+		if capture {
+			// The corpse goes now, the mask comes at the release of the cast,
+			// with the original's effects.
+			if m, ok := takeCorpse(req.TargetMonsterID, now); ok {
+				defer castAfter(castActDelay(castRow), func() {
+					captureMonster(context.WithoutCancel(ctx), deps, sess, characterID, m)
+				})
+			}
 		}
 		playerLink := pvp != nil && pvp.cos == nil && startsMonsterDebuff(castRow) && castRow.Lnks && (scorn || castRow.Runs().Has("att") && pulsMs(castRow) > 0)
 		if isBuff || isGround || selfTarget || friendly || noCombat || zeroDmg || playerLink {

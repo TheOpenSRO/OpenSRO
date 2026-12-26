@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.1.829 (2026-12-26)
+
+Your hotbar follows your character, and long reuse times stay on it
+
+- Your hotbar is saved on the server and follows your character to another PC. This needs a server on this version.
+- Skills and items with a reuse time of five minutes or more show the time left again after you log back in. This needs a server on this version.
+- Fireworks, the guild recall scroll and other special items show their reuse time in the bag and on the hotbar.
+- Hover over an NPC's icon on a town's map or a dungeon floor to see who stands there.
+- Click a socket stone's skill to pick it up and put it on a hotbar.
+- For servers: long reuse times survive a restart, a skill of five minutes or more holds its whole group as in the original game, and the GM commands /kill and /damage work on monsters inside dungeons.
+
 ## v0.1.828 (2026-12-26)
 
 Devil's and Angel's Spirit skills on every hotbar
@@ -192,23 +203,3 @@ Practice fortress wars, and fixes from Zeidev
 - Fortress War was tried this way with up to 90 fighters in four guilds: a guild took the fortress, attackers were kept out for five minutes and then let back in, and the rewards arrived. No fault was found in the game.
 - An unused part of the client was removed and the to-do list brought up to date.
 - Thanks to Zeidev for the minimap, exchange, equipment window and to-do list changes.
-
-## v0.1.809 (2026-12-24)
-
-Fortress War, and items go into a pet's bag again
-
-- Fortress War is here, for the fortresses of Jangan, Hotan and Bandit. Guild masters sign up with the fortress official in Jangan or Hotan from 0:00 to 12:00 server time, and the war runs from 13:30 to 15:30, every day. Signing up to attack costs 1,000,000 gold, or 500,000 for the Bandit Fortress.
-- Break the gates and guard towers, then take the heart to win the fortress. Damaged structures burn and smoke, and stay damaged until the holder repairs them.
-- The guild that holds a fortress sets its tax and collects it, hires its clerks and guards, and makes items with its blacksmith and trainer. Its members can also buy blessings and enter the Cave of Discipline.
-- Kills in the war pay skill experience, and the larger goals a scroll as well. A window shows the war's record.
-- The fortress clerks in Jangan, Hotan and Constantinople sell siege hammers and axes.
-- Every town now shows and charges its own fortress's tax. All of them showed Jangan's before.
-- Items can be moved into a collector pet's bag again, and their tooltips show there. If an item is not allowed in, the game now says so.
-- Battle Arena pays the full skill experience it announces.
-- Attack pets move when they hit a monster.
-- The minimap shows pets, horses and transports.
-- Wearing a complete armour set shows the set's own look, for sets that have one.
-- Weapons swing correctly with a devil's spirit on, and the bow no longer keeps its arrow after a shot.
-- A click in a text box puts the cursor where you clicked.
-- Fortress War, the full Battle Arena reward and the attack pets' swing need the server update too.
-- Thanks to Zeidev for the pet swing, minimap, armour set, devil's spirit and text box changes.

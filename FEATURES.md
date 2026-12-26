@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.829**, updated 2026-12-26.
+Client **v0.1.830**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -171,7 +171,7 @@ Build a Chinese or European character with skill points.
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
 | Chinese masteries | ✅ Supported | Learn all seven masteries. Use Ghost Walk, cast Snow Shield or summon a hawk. |
-| European masteries | 🟡 Partial | Draw enemies in, share damage or chain heals. Rogue masks and some pet skills are missing. |
+| European masteries | 🟡 Partial | Draw enemies in, share damage, chain heals or take a monster's shape. Some pet skills are missing. |
 | Skill tooltips | ✅ Supported | See damage, effects, costs and equipment requirements for each skill level. |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See shared cooldowns count down together on your hotbars and in the skill window. |

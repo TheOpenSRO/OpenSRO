@@ -255,6 +255,11 @@ func baseAttackOf(ctx context.Context, characterID int64, eq equipment.Store, it
 	if refusal != "" || !ok {
 		return nil, refusal
 	}
+	// A character in a monster's shape swings the monster's attack (round
+	// 1152, READ s:0x59e650).
+	if row := shapeAttackRow(ctx, characterID, skillRef); row != nil {
+		return row, ""
+	}
 	typeID4 := combat.BareHandTypeID4
 	if weapon != 0 {
 		if item, err := items.GetItem(ctx, weapon); err == nil && item != nil && item.TypeID4 > 0 {
@@ -374,6 +379,12 @@ func plainSwingFor(ref *refdata.Skill) plainSwing {
 // default here -- no bare-hand writer of param 33 was found, which is not
 // the same as one being proven absent.
 func equippedWeaponRange(ctx context.Context, characterID int64, eq equipment.Store, items combat.ItemLookup) int {
+	// In a monster's shape the reach is its attack's (round 1152).
+	if skills, ok := items.(SkillRefStore); ok {
+		if row := shapeAttackRow(ctx, characterID, skills); row != nil && row.Range > 0 {
+			return row.Range
+		}
+	}
 	equipped, err := countedWorn(ctx, eq, characterID) // round 877: a held weapon publishes no range
 	if err != nil {
 		return 0

@@ -517,6 +517,9 @@ func startCasterBuffOn(zone []world.Entity, ref *refdata.Skill, casterID, ownerI
 func startBuffWithLook(zone []world.Entity, ref *refdata.Skill, casterID, ownerID int64, now time.Time, disguise string) startOutcome {
 	spec := buffSpec(ref, casterID)
 	spec.Disguise = disguise
+	if sp, ok := shapeIn(disguise); ok && spec.Transform == 1 {
+		spec.BaseRun = sp.RunSpeed
+	}
 	if !limitBuffStats(ownerID, ref, &spec) {
 		return startFailed
 	}

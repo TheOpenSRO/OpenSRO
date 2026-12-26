@@ -340,9 +340,9 @@ Find all the effects this applies to and what exact times they trigger."
       the recipient’s defense, strength and intelligence.
 - [x] **Rogue Scorn** (round 999). Enforce forced targeting on the server.
       Limit area Scorn to visible hostile players. Break links on range or concealment.
-- [ ] **Rogue disguise and hunting**. Give Mask of the Monster an authoritative
-      corpse lifetime, selection and captured form through item use. Verify the
-      Hunting Point marker without exposing hidden players.
+- [x] **Rogue disguise** (round 1152). Mask of the Monster catches a dead monster and
+      its item gives the player that shape.
+- [ ] **Rogue hunting**. Verify the Hunting Point marker without exposing hidden players.
 - [x] **The plain swing's blocked hit with a percentage** (below) is fixed for skills
       (skillhit.go: a blocked hit is kind 2, 0 damage); `performAttack` (the combat lane) keeps it.
       DONE: `performAttack` resolves its hits through `castContext.strike` (round 785's review),

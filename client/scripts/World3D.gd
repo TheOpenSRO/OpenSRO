@@ -1509,11 +1509,85 @@ func _other_look(character_id: int) -> CharacterLook:
 ## identity, job and combat data on the real player during the disguise.
 func _visible_look(uid: int, base_look: CharacterLook) -> CharacterLook:
 	var snap := NetClient.buff_roster.disguise_of(uid)
-	if snap == null:
+	# A monster's shape leaves the look as it is (round 1152, MonsterShapes).
+	if snap == null or MonsterShapes.code_of(snap) != "":
 		return base_look
 	var worn_look := CharacterLook.from_spawn(snap, _body_key_for(snap.ref_obj_id, snap.gender))
 	worn_look.team = base_look.team
 	return worn_look
+
+## The characters in a monster's shape (round 1152).
+var _shapes := MonsterShapes.new(self)
+
+## Where uid's shape stands: its node, the body it hides and how it moves; {}
+## when it is not drawn.
+func shape_host(uid: int) -> Dictionary:
+	if uid == _own_id():
+		if _player_skeleton == null or not is_instance_valid(_player_skeleton):
+			return {}
+		var walking := _mix_action == BsrReader.AnimationEntry.TYPE_WALK
+		return {"node": player, "skeleton": _player_skeleton, "walking": walking,
+			"moving": walking or _mix_action == BsrReader.AnimationEntry.TYPE_RUN}
+	var body = _other_bodies.get(uid)
+	if body == null or not is_instance_valid(body):
+		return {}
+	_dress_ghost_now(uid)
+	var gait: Dictionary = _other_gaits.get(uid, {})
+	if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
+		return {}
+	_crowd_wake(gait["skeleton"])
+	return {"node": body, "skeleton": gait["skeleton"], "moving": bool(gait.get("moving", false)), "walking": _other_walking.has(uid)}
+
+## A body of the monster `code` for a shape, null until its model is ready (or
+## for good when it has none).
+func shape_model(code: String) -> SkinnedBsrAssembler.AssembledCharacter:
+	var snap := CombatNet.MonsterSnapshot.new()
+	snap.code_name = code
+	var key := _monster_template_key(snap)
+	if key == "" or not _monster_template_ready(key):
+		return null
+	var a: SkinnedBsrAssembler.AssembledCharacter = _monster_templates.instance(key, _monster_assemble if _monster_assemble.is_valid() else _assemble_monster_model)
+	if a == null or a.skeleton == null:
+		return null
+	a.skeleton.scale *= float(_monster_scale_by_code.get(code, 100)) / 100.0
+	# The character's node faces its +Z (MonsterMotion.facing_yaw).
+	a.skeleton.rotation.y = -MonsterMotion.front_yaw(MonsterMotion.MODEL_FRONT)
+	BodyMirror.apply(a.skeleton)
+	_animate(a)
+	return a
+
+## The plain attack of uid's shape, 0 when it has none.
+func _shape_attack(uid: int) -> int:
+	return int(_monster_skill_by_code.get(_shapes.code_for(uid), 0))
+
+## This player's plain swing in a monster's shape: the monster's attack as its
+## decoration, the one `early` when the server's start has it going. Returns
+## how long until the blow lands.
+func _shape_swing(shape: SkinnedBsrAssembler.AssembledCharacter, monster: int, early: Dictionary) -> float:
+	var skill := _player_base_attack()
+	var at := 0.0
+	var clip := BsrReader.AnimationEntry.TYPE_ATTACK
+	if early.has("shot_start"):
+		clip = int((early["deco"] as SkillDeco).types[SkillDeco.SHOT])
+		at = maxf(_player_anim_time - float(early["shot_start"]), 0.0)
+	else:
+		var e := _start_deco(player, skill, _fx_monster_body(monster), "own swing as a monster", {"hits": 0})
+		if not e.is_empty():
+			clip = int((e["deco"] as SkillDeco).types[SkillDeco.SHOT])
+	var entry := shape.parsed.animation_entry_for(clip) if shape.parsed != null else null
+	var ms := entry.first_event_time(BsrReader.AnimationEntry.EVENT_HIT) if entry != null else -1
+	return maxf((ClipMixer.SKILL_IN_MS + float(ms)) / 1000.0 - at, 0.0) if ms >= 0 else 0.0
+
+## The shape's loop for an action, a monster with no run walking faster as
+## the monsters do.
+func shape_loop(a: SkinnedBsrAssembler.AssembledCharacter, action: int) -> void:
+	if _data_pk2 == null:
+		return
+	var anim := SkinnedBsrAssembler.animation_for(_data_pk2, a, action)
+	if anim == null and action == BsrReader.AnimationEntry.TYPE_RUN:
+		anim = SkinnedBsrAssembler.animation_for(_data_pk2, a, BsrReader.AnimationEntry.TYPE_WALK)
+	if anim != null:
+		_swap_other_loop(a.skeleton, anim)
 
 ## Another player's worn map (slot -> the drawn RefItemID), {} when unknown.
 func _other_worn(character_id: int) -> Dictionary:
@@ -7892,6 +7966,7 @@ func _adopt_char_entry() -> void:
 	_bc_radius_by_code = centry.bc_radius
 	_monster_decay_ms_by_code = centry.decay
 	_monster_scale_by_code = centry.mob_scale
+	_monster_skill_by_code = centry.mob_skill
 	# Every row's BCRadius (column 50), for the attack approach: the player's
 	# body and the monsters' species both feed the reach band.
 	print("World3D: %d BCRadius row(s) from characterdata column 50 (%s: %s); %d monster DecayTime row(s) from column 13 (MOB_CH_MANGNYANG: %s ms); taken in %d us, %d us of it waiting" % [
@@ -9563,6 +9638,8 @@ func _crowd_eligible(character_id: int, node: Node3D, skel: Skeleton3D) -> Strin
 		return "fade"
 	if BerserkLook.active(node):
 		return "berserk"
+	if _shapes.has(character_id):
+		return "shape"
 	# Round 855: a body drawing a pulse colour draws it from its own copies,
 	# which the far instances would hold on to after the pulse ends.
 	if BodyPulse.on(node):
@@ -15868,6 +15945,9 @@ func _cast_skill(skill_id: int, basic_code: String) -> void:
 		_log_system(_resolve_any_text(COOLDOWN_TEXT_KEY, COOLDOWN_TEXT_FALLBACK))
 		return
 	_drop_trace_for_action(skill_id, "skill %d" % skill_id)
+	if basic_code.begins_with(MonsterShapes.MASK_SKILL):
+		_cast_monster_mask(skill_id, basic_code)
+		return
 	var reach: Dictionary = _hud_panels.skill_reach(skill_id) if _hud_panels != null else {}
 	var character_selected := _selected_character != -1 and (_other_bodies.has(_selected_character)
 		or _selected_character == _own_id())
@@ -15920,6 +16000,38 @@ func _cast_skill(skill_id: int, basic_code: String) -> void:
 			# Nothing selected: the original refuses too ("no target"), and a
 			# swing at nothing only looked like a cast that did nothing.
 			_log_system("Select a target first (click a monster), then use the skill.")
+
+## The mask skill the server has not answered yet, {} for none.
+var _mask_cast := {}
+
+## The server took the mask skill: its re-use time and its cast start.
+func _mask_cast_accepted() -> void:
+	var cast := _mask_cast
+	_mask_cast = {}
+	_arm_skill_cooldown(int(cast["skill"]))
+	_start_deco(player, int(cast["skill"]), _fx_monster_body(int(cast["corpse"])), "mask at monster %d" % int(cast["corpse"]),
+		{"code": String(cast["code"])})
+
+## The Rogue's Mask of the Monster (round 1152) goes at a dead monster. OURS:
+## a corpse here is no target (_begin_monster_death), so the skill takes the
+## nearest one in its reach by itself.
+func _cast_monster_mask(skill_id: int, basic_code: String) -> void:
+	if _player_dead:
+		return
+	var at := {}
+	for id in _monster_bodies:
+		var body = _monster_bodies[id]
+		if body != null and is_instance_valid(body) and (body as Node).has_meta("death_begun"):
+			at[id] = Vector2((body as Node3D).global_position.x, (body as Node3D).global_position.z)
+	var corpse := MonsterShapes.nearest(at, Vector2(player.global_position.x, player.global_position.z))
+	if corpse < 0:
+		_log_system(MonsterShapes.NO_CORPSE_TEXT)
+		return
+	_drop_pending_attack()
+	_flush_position()
+	_mask_cast = {"skill": skill_id, "code": basic_code, "corpse": corpse}
+	print("World3D: mask skill %d at the corpse of monster %d" % [skill_id, corpse])
+	NetClient.use_skill(NetClient.current_character_name, skill_id, corpse, SkillNet.TARGET_ENTITY)
 
 ## Sends a self cast (targetType 0) or a ground cast (targetType 2, at
 ## `point`) from where the player stands -- the send-at-once path of
@@ -17446,7 +17558,7 @@ func _on_skill_cast(sc: SkillNet.SkillCast) -> void:
 		# result settles this clip without charging a quickslot or
 		# treating an automatic repeat as a new skill.
 		if sc.phase == SkillNet.CAST_START and sc.target_type in [SkillNet.TARGET_ENTITY, SkillNet.TARGET_CHARACTER] \
-				and SkillAudio.is_base_attack(sc.skill_id):
+				and (SkillAudio.is_base_attack(sc.skill_id) or sc.skill_id == _shape_attack(_own_id())):
 			_face_cast_target(player, target, sc.skill_id)
 			_plain_windup = _start_deco(player, sc.skill_id, target, "own basic attack", {"hits": 0})
 			if not _plain_windup.is_empty():
@@ -17722,10 +17834,16 @@ func _deco_body_of(caster: Node3D) -> Dictionary:
 	if caster == player:
 		if _player_skeleton == null:
 			return {}
+		var shape := _shapes.assembled_of(_own_id())
+		if shape != null:
+			return {"body": "", "group": "default", "own": false, "skel": shape.skeleton, "assembled": shape, "character": _own_id()}
 		return {"body": _player_body, "group": _player_weapon_group, "own": true, "skel": _player_skeleton}
 	for id in _other_bodies:
 		if _other_bodies[id] == caster:
 			_dress_ghost_now(int(id))
+			var other_shape := _shapes.assembled_of(int(id))
+			if other_shape != null:
+				return {"body": "", "group": "default", "own": false, "skel": other_shape.skeleton, "assembled": other_shape, "character": int(id)}
 			var gait: Dictionary = _other_gaits.get(id, {})
 			if gait.is_empty() or not is_instance_valid(gait.get("skeleton")):
 				return {}
@@ -18045,6 +18163,8 @@ func _deco_play_clip(e: Dictionary, phase: int, action_type: int, loop: bool) ->
 				action_type, " looping" if loop else ""])
 			_play_once(e["skel"], manim, false, ClipMixer.SKILL_IN_MS / 1000.0)
 			_mark_one_shot_loop(e["skel"], loop)
+			if phase == SkillDeco.SHOT:
+				e["shot_start"] = _player_anim_time
 		return
 	if body == "":
 		return
@@ -18354,6 +18474,12 @@ func _weapon_broken() -> bool:
 ## block, counts as whole). A weapon the item table does not know gives 0 too,
 ## which only makes the walk stop closer than it had to.
 func _equipped_weapon_range() -> int:
+	# In a monster's shape its attack's Range (round 1152).
+	var as_monster := _shape_attack(_own_id())
+	if as_monster != 0 and _hud_panels != null:
+		var reach: Dictionary = _hud_panels.skill_reach(as_monster)
+		if not reach.is_empty():
+			return int(reach["range"])
 	var weapon_id := int(_player_equipped_last.get(EquipmentNet.SLOT_WEAPON, 0))
 	if weapon_id == 0 or _weapon_broken():
 		return 0
@@ -26569,6 +26695,7 @@ func _process(_delta: float) -> void:
 		t = tp
 	var t1 := Time.get_ticks_usec() if _qa_split != null else 0
 	# Round 747 (A5): which bodies are drawn far, and the far crowd's frame.
+	_shapes.step(NetClient.buff_roster.shapes())
 	_crowd_gpu_step()
 	if _qa_split != null:
 		_qa_split.others_usec += t1 - t0
@@ -34739,6 +34866,8 @@ var _monster_org_by_code: Dictionary = {}
 ## Characterdata column 48 (Scale, percent) for monster rows whose value is
 ## not the default 100 (CharTables, NpcTableReader.parse_monster_scale).
 var _monster_scale_by_code: Dictionary = {}
+## Code -> its first skill, what a character in its shape swings (round 1152).
+var _monster_skill_by_code: Dictionary = {}
 ## Round 809: monster and COS code -> its non-zero TextureType (CharTables).
 var _monster_texture_by_code: Dictionary = {}
 ## Round 813: monster and COS code -> its non-zero characterdata column 80,
@@ -34767,6 +34896,7 @@ func _monster_model_path(code_name: String, species_name: String) -> String:
 			_monster_org_by_code = centry.mob_org
 			_monster_texture_by_code = centry.mob_texture
 			_monster_scale_by_code = centry.mob_scale
+			_monster_skill_by_code = centry.mob_skill
 			_slope_tilt_by_code = centry.slope_tilt
 			_monster_shape_models = centry.shape_models
 			_monster_models_by_name = centry.mob_models_by_name
@@ -37510,6 +37640,9 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		elif _released_attack.is_empty() and (not named or result.hits.skill_id == 0):
 			_rewalk_after_keepup_refusal(result)
 		return
+	if not _mask_cast.is_empty() and result.monster_id == int(_mask_cast["corpse"]) and result.monster_damage == 0:
+		_mask_cast_accepted()
+		return
 	if _answers_release(result):
 		_released_attack = {}
 	# Round 785: this player's cast at a monster is drawn by its decoration,
@@ -37577,10 +37710,12 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 	# Legacy servers can interleave an untagged keep-up blow with a
 	# self cast. It still plays, without taking back the chase or facing.
 	var repeat_during_self_cast := not told and not _fx_self_cast.is_empty() and _follow_monster < 0 and not _has_move_target
-	var animate := current or playing or repeat_during_self_cast
+	var shape := _shapes.assembled_of(_own_id())
+	var as_monster := shape != null and (current or playing or repeat_during_self_cast)
+	var animate := shape == null and (current or playing or repeat_during_self_cast)
 	var elapsed := maxf(_player_anim_time - float(early["shot_start"]), 0.0) if playing else 0.0
 	var swing_type := -1
-	if playing:
+	if playing and shape == null:
 		swing_type = int((early["deco"] as SkillDeco).types[SkillDeco.SHOT])
 	elif animate:
 		swing_type = _plain_swing_type()
@@ -37610,6 +37745,9 @@ func _on_attack_result(result: CombatNet.AttackResult) -> void:
 		# MEASURED on the sword, its bar falls about 0.5 s after the attack's
 		# message, where this client showed it at 0.2 s.
 		lands_after = maxf((ClipMixer.SKILL_IN_MS + float(hit_ms)) / 1000.0 - elapsed, 0.0) if hit_ms >= 0 else 0.0
+	if as_monster:
+		lands_after = _shape_swing(shape, result.monster_id if result.monster_id != 0 else _last_attack_target, early)
+		swing_seconds = lands_after
 	# Round 786: each hit of the swing draws its own number at its own hit
 	# event (FUN_00a49290 per entry, READ); the later hits' offsets from the
 	# first.
@@ -39228,6 +39366,9 @@ func _player_weapon_type_id4() -> int:
 
 ## The skill of the player's plain swing.
 func _player_base_attack() -> int:
+	var as_monster := _shape_attack(_own_id())
+	if as_monster != 0:
+		return as_monster
 	var european := _hud_panels != null and _hud_panels.own_race_europe()
 	return SkillAudio.base_attack_skill(CombatAudio.attack_type(maxi(_player_weapon_type_id4(), 0), european))
 
@@ -39251,7 +39392,12 @@ func _audio_blow_lands(blow: Dictionary, dealt: int, monster: int) -> void:
 	var ctx := SkillAudio.context_for(skill)
 	var what := "%s on monster %d, %d damage" % [
 		"skill %d" % skill if bool(blow["cast"]) else "plain swing (skill %d)" % skill, monster, dealt]
-	if dealt > 0 or not bool(blow["cast"]):
+	# In a monster's shape the monster's own blow is heard (round 1152, OURS).
+	var as_monster := _shapes.code_for(_own_id()) if not bool(blow["cast"]) else ""
+	if as_monster != "":
+		CombatAudio.play_hit(bool(blow["critical"]), SoundTable.sound_object(as_monster), false,
+			String(ctx["group"]), String(ctx["code"]), "", player, what)
+	elif dealt > 0 or not bool(blow["cast"]):
 		CombatAudio.play_hit(bool(blow["critical"]), CombatAudio.PLAYER, bool(blow["hwan"]),
 			String(ctx["group"]), String(ctx["code"]), _player_weapon_token(), player, what)
 	if not bool(blow["cast"]):

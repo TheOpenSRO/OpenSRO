@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1152 — the Rogue's Mask of the Monster
+
+- The ten rows SKILL_EU_ROG_TRANSFORMA_MASK_A/B (`mcap {level, item}`) cost their MP here and gave nothing.
+- READ: the skill goes at a dead monster of at most `mcap`'s level, no thief, hunter or quest monster
+  (s:0x4893d0, s:0x489390, s:0x561020), and gives ITEM_ETC_TRANS_MONSTER holding the monster's RefObjID
+  (s:0x593f50). Using it (s:0x493c30) casts the item's own skill, 15 minutes, `msch` 1: the player gets
+  the monster's body and its walk and run speeds (s:0x4f00f0). Refused under Berserk, above the player's
+  level, and with a job suit, on a mount or sitting (s:0x58de4d). Mounting ends it (s:0x4ec640).
+- In the shape the plain attack is the monster's first skill (s:0x59e650), with its Range and re-use time,
+  and a hit does 5 x level to 10 x level - 1 (s:0x40f890).
+- The item is found by its code name: `mcap`'s id is the client table's and a server's may differ.
+- **Client.** The own body stays below the shape, hidden, and the monster's model takes its loops and skill
+  clips (`world/monster_shapes.gd`, OURS), so the end of the shape only shows the body again.
+- OURS: a corpse can be caught for 5 s, once, from 100 units; the skill takes the nearest corpse by itself,
+  as a dead monster is no target here; the texts of the refusals; the hit sound is the monster's.
+- MEASURED in the real client on a private server: a kill, the skill at the body, the item used, standing,
+  running and fighting in three shapes; a second client saw the player as the monster.
+- [ ] **OPEN:** one check of the capture is not read to its meaning (the monster's vslot 0x12c, answer
+  0x3033); the original's corpse time (DecayTime); which skills it allows in the shape (s:0x59d600); the
+  item's tooltip does not name the monster; the name plate keeps the character's height.
+
 ## Round 1151 — the hotbar follows the character
 
 - The bar lived in a file on the player's PC (round 639), so another PC showed an empty or an old one.

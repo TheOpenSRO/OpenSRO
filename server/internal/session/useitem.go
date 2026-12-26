@@ -1299,6 +1299,10 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		// item that casts the skill its Desc128_1 names. Last of the kinds, so
 		// an item a path above claims (the archive's own 3/3/13/1 rows) keeps
 		// that path.
+		// The Mask of the Monster (round 1152, monstermask.go), TypeID 3/2/2.
+		if isMonsterMask(it) {
+			return useMonsterMask(ctx, sess, fail, inv, items, hub, characterID, it, held, have)
+		}
 		if isSkillItem(it) {
 			return useSkillItem(ctx, sess, fail, inv, items, hub, characterID, it, held, have)
 		}
