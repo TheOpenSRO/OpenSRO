@@ -47,6 +47,24 @@ func _crowd() -> void:
 	cg.set_hidden(false)
 	_check(not cg.hidden and cg._mask(shown, shown.shown_o) == 5 and cg._mask(off, off.shown_o) == 0,
 		"V released: each group as its own state wants")
+	# Round 1165: one far body hidden by itself.
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var b := CrowdGpu.Body.new()
+	b.node = holder
+	b.slot = 0
+	cg._body_data.resize(CrowdGpu.FLOATS_PER_BODY)
+	cg._dirty_rows[0] = true
+	cg._by_node[holder] = b
+	cg.set_unseen(holder, true)
+	_check(cg._body_data[0] < 0.001 and b.xf.basis.x.x == 1.0, "a hidden side's far body is drawn too small to see")
+	cg.set_unseen(holder, false)
+	_check(cg._body_data[0] == 1.0, "and at its size again")
+	cg.set_unseen(holder, true)
+	cg.clear_unseen()
+	_check(cg._body_data[0] == 1.0 and cg._unseen.is_empty(), "or with all of them")
+	cg._by_node.clear()
+	holder.queue_free()
 	RenderingServer.free_rid(shown.inst)
 	RenderingServer.free_rid(off.inst)
 

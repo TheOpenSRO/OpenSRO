@@ -1,5 +1,17 @@
 # Release notes
 
+## v0.1.835 (2026-12-26)
+
+The world map shows a fortress's gates, towers and fences
+
+- Open the world map on a fortress's ground to see its heart, gates, towers, camps and fences. Damaged and destroyed ones look different.
+- Point at one to read its name. The guild that holds the fortress, and its union, also read its condition, durability and defense.
+- A structure under attack flashes on the map.
+- The combat assistant no longer shows full durability for a fence nobody has built.
+- A job suit or cape you take off now shows in your bag right away, and one you put on leaves it.
+- After you take a job suit off, your job suits show a ten-minute countdown, as in the original.
+- The structures need a server on this version. On an older server only the fences show.
+
 ## v0.1.834 (2026-12-26)
 
 The Jupiter temple's supply soldier opens his shop
@@ -193,12 +205,3 @@ The helper mark
 - Attack skills that need no target can no longer be used while you stand in a town. You can still attack a monster outside from there with an aimed skill.
 - The client and the server must be updated together for these changes.
 - Thanks to Zeidev for all of them.
-
-## v0.1.815 (2026-12-25)
-
-Quest signs on the world map
-
-- The world map marks the NPCs of the quest you are tracking, as the minimap does.
-- You can put an item you are wearing on the quick slot bar; the slot works once the item is back in your bag. Thanks to Zeidev.
-- When a target is gone, or a skill is not ready or not known, the game says so in its own words.
-- Moving an item while your job suit is changing cancels the change, and the move is refused. Thanks to Zeidev.

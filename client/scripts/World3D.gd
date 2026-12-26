@@ -854,7 +854,8 @@ func _cos_apply_hidden(uid: int) -> void:
 	var rec: CosSpawnNet.Record = _cos_recs.get(uid)
 	var row := _cos_table.row(rec.ref_id) if rec != null and _cos_table != null else null
 	var under_v := _objects_hidden and KeyMap.hides_under_v("pet") and int(_riders.get(_own_id(), -1)) != uid
-	(body as Node3D).visible = not (under_v or _scene_hid or (GameOptions.on("hide_silk_pets") and row != null
+	var side := _side_hides(_fortress_relation(rec.owner_uid)) if (_hide_allies or _hide_enemies) and rec != null and rec.owner_uid != 0 else false
+	(body as Node3D).visible = not (under_v or side or _scene_hid or (GameOptions.on("hide_silk_pets") and row != null
 		and row.type4 == CosNet.KIND_ABILITY and not NetClient.cos_own.has(uid)))
 
 ## 0x9cef40, asked only while some row hides names: whether `label` over
@@ -924,6 +925,7 @@ func _follow_with_camera(delta: float) -> void:
 		return # the camera is the scene's
 	if _camera_view == CAMERA_VIEW_THIRD_PERSON:
 		_camera_pivot.rotation.y = player.rotation.y
+	_step_camera_slide(delta)
 	_place_camera(delta)
 
 ## Round 826: the original's one camera shake (CameraShake; READ, its header
@@ -31784,6 +31786,7 @@ func _input(event: InputEvent) -> void:
 		# the quarter view, the yaw unless it is the third-person one (whose
 		# yaw the heading sets every frame).
 		var motion := event as InputEventMouseMotion
+		_camera_slide.stop()
 		if _camera_view != CAMERA_VIEW_THIRD_PERSON:
 			camera_arm.rotation_degrees.y -= motion.relative.x * CAMERA_ORBIT_SENSITIVITY
 		if _camera_view != CAMERA_VIEW_QUARTER:
@@ -40824,7 +40827,177 @@ func _run_key_action(action: String, arg: int) -> String:
 				"pet_ai": cmd = HudCosCommand.CMD_AI
 			_hud_cos.run_command(cmd)
 			return "COS command %d on %d" % [cmd, _hud_cos.current_uid()]
+		"select_enemy_player":
+			return _key_next_enemy()
+		"select_last_target":
+			return _key_last_target()
+		"face_target":
+			var at: Variant = null
+			if _selected_character >= 0:
+				at = _other_bodies.get(_selected_character)
+			elif _last_attack_target >= 0:
+				at = _monster_bodies.get(_last_attack_target)
+			return "camera to the target" if _turn_camera_to(at) else "no target"
+		"hide_allies":
+			_hide_allies = not _hide_allies
+			_apply_sides(true)
+			return "allies %s" % ("hidden" if _hide_allies else "shown")
+		"hide_enemies":
+			_hide_enemies = not _hide_enemies
+			_apply_sides(true)
+			return "enemies %s" % ("hidden" if _hide_enemies else "shown")
+		"assist_target":
+			# READ c:0x780acb: a selected player's id goes out as 0x30C4, and
+			# the original's game server has no handler for it: nothing happens.
+			return "nothing: the original's server does not answer it either"
 	return "no-op: %s is not built" % action
+
+# --- Round 1165: the key map's rows without a default key ----------------------
+
+## The next enemy player outward, and round again (READ c:0x77c9f0). Who is an
+## enemy is the crossed swords' rule without Alt (c:0x78eae0).
+func _key_next_enemy() -> String:
+	if player == null:
+		return "no player"
+	var candidates := {}
+	for id in _other_bodies:
+		var body = _other_bodies[id]
+		if int(id) == _selected_character or body == null or not is_instance_valid(body) \
+				or _other_dead.has(id) or not _player_is_enemy(int(id), false):
+			continue
+		candidates[int(id)] = (body as Node3D).global_position
+	var beyond := -1.0
+	var now = _other_bodies.get(_selected_character)
+	if now != null and is_instance_valid(now):
+		beyond = player.global_position.distance_to((now as Node3D).global_position)
+	var pick := ActionCommands.next_outward(player.global_position, candidates, beyond)
+	if pick < 0:
+		return "no enemy player"
+	_select_character(pick, String((_other_bodies[pick] as Node).get_meta("character_name", "")))
+	return "selected player %d" % pick
+
+## What is selected and what was before it, as (SELECTED_*, id). READ
+## c:0x778667: every new selection keeps the one it replaces, and after a
+## selection was given up that is none.
+const SELECTED_PLAYER := 1
+const SELECTED_MONSTER := 2
+var _selection := Vector2i.ZERO
+var _selection_before := Vector2i.ZERO
+
+func _watch_selection() -> void:
+	var now := Vector2i.ZERO
+	if _selected_character >= 0:
+		now = Vector2i(SELECTED_PLAYER, _selected_character)
+	elif _last_attack_target >= 0:
+		now = Vector2i(SELECTED_MONSTER, _last_attack_target)
+	if now == _selection:
+		return
+	if now != Vector2i.ZERO:
+		_selection_before = _selection
+	_selection = now
+
+## The last target again; one that is gone is forgotten (READ c:0x780b83).
+func _key_last_target() -> String:
+	var id := _selection_before.y
+	match _selection_before.x:
+		SELECTED_PLAYER:
+			if id == _own_id():
+				_select_self()
+				return "selected this player"
+			var body = _other_bodies.get(id)
+			if body != null and is_instance_valid(body):
+				_select_character(id, String((body as Node).get_meta("character_name", "")))
+				return "selected player %d" % id
+		SELECTED_MONSTER:
+			if is_instance_valid(_monster_bodies.get(id)) and not _dying_until.has(id):
+				_last_attack_target = id
+				_show_target(id)
+				_ring_on_monster(id)
+				return "selected monster %d" % id
+	_selection_before = Vector2i.ZERO
+	return "no last target"
+
+const CameraSlide := preload("res://scripts/world/camera_slide.gd")
+var _camera_slide := CameraSlide.new()
+
+## The camera turns to look past the player at `body` (READ c:0x77b7d0).
+func _turn_camera_to(body: Variant) -> bool:
+	if not is_instance_valid(body) or not (body is Node3D) or player == null:
+		return false
+	var to := (body as Node3D).global_position - player.global_position
+	_camera_slide.start(CameraSlide.yaw_between(-camera_3d.global_transform.basis.z, to),
+		deg_to_rad(RetailCamera.arm_pitch_degrees(CameraSlide.PITCH)) - camera_arm.rotation.x)
+	return true
+
+## The parts a drag may turn in this view, no others.
+func _step_camera_slide(delta: float) -> void:
+	if not _camera_slide.active():
+		return
+	var by := _camera_slide.step(delta)
+	if _camera_view != CAMERA_VIEW_THIRD_PERSON:
+		camera_arm.rotation.y += by.x
+	if _camera_view != CAMERA_VIEW_QUARTER:
+		camera_arm.rotation.x += by.y
+
+## Two switches, not held keys (READ c:0x780d31, c:0x780d42): on a fighting
+## fortress's ground the players, pets and called guards of one side are not
+## drawn (c:0x9dad50, c:0x9c56c0, c:0x9c6eb0). Anywhere else nobody has a side.
+const SIDES_EVERY := 12
+var _hide_allies := false
+var _hide_enemies := false
+## Hidden so: a player's id or a guard's _guard_key -> its body's instance id.
+var _side_hidden := {}
+
+static func _guard_key(monster_id: int) -> int:
+	return -1 - monster_id
+
+func _side_hides(side: FortressNet.Relation) -> bool:
+	return (_hide_allies and side == FortressNet.Relation.FRIEND) or (_hide_enemies and side == FortressNet.Relation.FOE)
+
+func _guard_relation(monster_id: int) -> FortressNet.Relation:
+	var g: Array = NetClient.fortress.guards.get(monster_id, [])
+	if g.size() < 2 or not _in_fortress_war():
+		return FortressNet.Relation.NONE
+	return FortressNet.relation(true, String(NetClient.own_guild_line.get("guild_name", "")), String(g[1]),
+		NetClient.guild_data.union.is_allied(String(g[1])))
+
+func _apply_sides(at_once: bool = false) -> void:
+	if not _hide_allies and not _hide_enemies and _side_hidden.is_empty():
+		return
+	if not at_once and Engine.get_physics_frames() % SIDES_EVERY != 0:
+		return
+	var now := {}
+	var bodies := {}
+	for id in _other_bodies:
+		if _side_hides(_fortress_relation(int(id))):
+			bodies[id] = _other_bodies[id]
+	for id in NetClient.fortress.guards:
+		if _monster_bodies.has(id) and _side_hides(_guard_relation(int(id))):
+			bodies[_guard_key(int(id))] = _monster_bodies[id]
+	for id in bodies:
+		if is_instance_valid(bodies[id]):
+			now[id] = (bodies[id] as Object).get_instance_id()
+	var before := _side_hidden
+	_side_hidden = now
+	for id in before:
+		if now.get(id, 0) != before[id]:
+			_side_draw(instance_from_id(before[id]) as Node3D, int(id) >= 0, true)
+	for id in now:
+		if before.get(id, 0) != now[id]:
+			_side_draw(bodies[id] as Node3D, int(id) >= 0, false)
+	if now.is_empty() and _crowd_gpu != null:
+		_crowd_gpu.clear_unseen()
+	for uid in _cos_bodies:
+		_cos_apply_hidden(uid)
+
+func _side_draw(body: Node3D, other: bool, shown: bool) -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	body.visible = shown and not _objects_hidden and not (other and _scene_hid)
+	if other:
+		_other_moved(body)
+	if _crowd_gpu != null:
+		_crowd_gpu.set_unseen(body, not shown)
 
 ## A held key went down or up (V, Z): applied at once, and every frame after
 ## (_apply_key_holds).
@@ -40861,6 +41034,8 @@ func _on_key_held(action: String, _down: bool) -> void:
 ## Z shows the dropped items' names within ITEM_NAME_RADIUS; otherwise a
 ## name shows only while the mouse is on the item (GroundItems.update_labels).
 func _apply_key_holds() -> void:
+	_watch_selection()
+	_apply_sides()
 	var hiding := _key_input != null and _key_input.is_held("hide_objects")
 	var scene_hides := _scene_stage != null and _scene_stage.hides_others
 	var players_hidden := scene_hides or (hiding and KeyMap.hides_under_v("other_player"))
@@ -41001,8 +41176,9 @@ func _show_bodies(bodies: Dictionary, shown: bool, others: bool = false) -> int:
 		var body := bodies[id] as Node3D
 		if body != null and is_instance_valid(body):
 			n += 1
-			if body.visible != shown:
-				body.visible = shown
+			var draw := shown and not _side_hidden.has(int(id) if others else _guard_key(int(id)))
+			if body.visible != draw:
+				body.visible = draw
 				# Round 757's review, F4: other players' batched plates (and
 				# signs) hide and show with their bodies in the same frame.
 				if others:
@@ -41207,6 +41383,8 @@ func _on_buff_started(start: SkillNet.BuffStart) -> void:
 			if is_instance_valid(forced):
 				_select_character(start.focus_id, String(forced.get_meta("character_name", "")))
 				_scorned_by(forced, start)
+				# Round 1165 (READ c:0x8a5b05).
+				_turn_camera_to(forced)
 		_apply_buff_run_speed(start.run_speed, "OpBuffStart skill %d token %d" % [start.skill_id, start.token])
 		_refresh_stat_panel("own buff started")
 	elif start.owner_kind == SkillNet.OWNER_CHARACTER:

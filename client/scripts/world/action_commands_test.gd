@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_emotes()
 	_test_walk_run()
 	_test_nearest()
+	_test_next_outward()
 	_test_reader()
 	_test_net()
 	if _failures == 0:
@@ -68,6 +69,15 @@ func _test_nearest() -> void:
 		"... strictly within 70.0 (.rdata 0xd990a8): one at exactly 70 is not taken")
 	_check(ActionCommands.nearest_within(from, {1: Vector3(0, 60, 40)}) == -1, "... measured in 3-D (72.1 away, 40 on the ground)")
 	_check(ActionCommands.nearest_within(from, {}) == -1, "... and nothing when nothing is near")
+
+## Round 1165: the next enemy's key steps outward and starts again.
+func _test_next_outward() -> void:
+	var c := {11: Vector3(10, 0, 0), 12: Vector3(0, 0, 25), 13: Vector3(0, 40, 0)}
+	_check(ActionCommands.next_outward(Vector3.ZERO, c) == 11, "nothing selected: the nearest")
+	_check(ActionCommands.next_outward(Vector3.ZERO, c, 10.0) == 12, "then the next one out")
+	_check(ActionCommands.next_outward(Vector3.ZERO, c, 25.0) == 13, "and the next")
+	_check(ActionCommands.next_outward(Vector3.ZERO, c, 40.0) == 11, "past the last, the nearest again")
+	_check(ActionCommands.next_outward(Vector3.ZERO, {}, 5.0) == -1, "nobody")
 
 func _row(cols: Array) -> String:
 	var parts := PackedStringArray()

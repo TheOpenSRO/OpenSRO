@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1165 — the key map's rows without a default key
+
+- Six rows of the Options window's Key Map have no key of their own, and a key bound to one did nothing here.
+  READ, their handlers (c:0x780aa3..0x780d4b):
+  - Nearest enemy (c:0x77c9f0): the nearest enemy player, each further press the next one further out, then
+    round again. Who is an enemy is the crossed swords' rule without Alt.
+  - Last target (c:0x778667, c:0x780b83): what was selected before; pressed again, back. None after a
+    selection was given up.
+  - Face target (c:0x77b7d0, CCameraSlid): the camera turns to look past the player at the target, pitch
+    0.2618. INFERRED that it takes 5/6 s. The view that follows the heading keeps its yaw, as for a drag.
+  - Hide allies, hide enemies (c:0x998280): two switches, only on a fighting fortress's ground: players
+    (c:0x9dad50), pets (c:0x9c56c0) and called guards (c:0x9c6eb0) of that side are not drawn.
+  - Assist sends 0x30C4 (c:0x780acb), for which the game server has no handler. Nothing is sent here.
+- Scorn turns its target's camera to the caster (READ c:0x8a5b05).
+- A single far body is hidden by its transform, as its draw groups hold others too (`CrowdGpu.set_unseen`, OURS).
+- MEASURED in three real clients on a private server, the keys bound in the settings: near, far and near again
+  under Free PvP; last target there and back; the camera behind the player with the target ahead; in a
+  fortress war an ally 155 units away and an enemy 43 away gone and back, each by its own key.
+- [ ] **OPEN:** the enemy key passes over three states of concealment (c:0x77c9f0); a player seen in one by
+  detection can be picked here. Not seen live: hidden guards and pets, Scorn's turn.
+
 ## Round 1164 — the guardian's icon
 
 - A character below level 40 in no academy had no icon under the minimap for finding a guardian, so the new
@@ -7635,7 +7656,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - Tests: the GM list of an earlier test and a late blow of another failed two tests in one shuffled order. The
   two shared test worlds start without them now, and twelve tests clear the job modes they set.
 - [ ] **OPEN:** whether the original draws a mark for a target in another world (a dungeon); here it does not.
-- [ ] **OPEN:** c:0x77b7d0, called with Scorn's caster, seems to turn the target's camera to them; not built.
+- c:0x77b7d0, called with Scorn's caster, turns the target's camera to them: round 1165.
 
 ## Round 1152 — the Rogue's Mask of the Monster
 

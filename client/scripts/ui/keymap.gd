@@ -26,7 +26,8 @@ class_name KeyMap
 ##   client has the feature (the slot's comment says where it stops short);
 ## - "noop": the feature is not in this client;
 ##   the key is bound, logs what it would do, and does nothing else;
-## - "unbound": retail gives the slot no default key (0 in the defaults).
+## - "unbound": retail gives the slot no default key (0 in the defaults); the
+##   action works once the player binds one (round 1165).
 ##
 ## Addresses are sro_client.exe's (md5 2a5794b72c90908d945be8b3f3f2edd4).
 ## "read" = from the binary at the address; "inferred" = concluded from what
@@ -114,7 +115,8 @@ const SLOTS: Array = [
 	{"slot": 25, "key": KEY_NONE, "cmd": 0x8019, "row": "UIIT_STT_ENEMYUSER_SELECT_KEY", "action": "select_enemy_player", "state": "unbound"},
 	# Re-selects the last target, +0x630 (read).
 	{"slot": 26, "key": KEY_NONE, "cmd": 0x801a, "row": "UIIT_STT_LATEST_TARGET", "action": "select_last_target", "state": "unbound"},
-	# Assist: 0x30c4 <u32 id> for a selected CICUser (read).
+	# Assist: 0x30c4 <u32 id> for a selected CICUser (read); the original's
+	# game server has no handler for it, so the key does nothing (round 1165).
 	{"slot": 27, "key": KEY_NONE, "cmd": 0x801b, "row": "UIIT_STT_ASSIST_TARGET", "action": "assist_target", "state": "unbound"},
 	# 0x77b7d0(+0x628): face the target (label read).
 	{"slot": 28, "key": KEY_NONE, "cmd": 0x801c, "row": "UIIT_STT_FACE_TARGET", "action": "face_target", "state": "unbound"},

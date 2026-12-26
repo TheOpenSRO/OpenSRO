@@ -153,3 +153,21 @@ static func nearest_within(from: Vector3, candidates: Dictionary, reach: float =
 			best_d = d
 			best = int(id)
 	return best
+
+## Round 1165, the next enemy's key (READ c:0x77c9f0): the nearest candidate
+## further away than `beyond` (the selected player's distance, -1 for none),
+## and past the last one the nearest again. -1 for no candidate.
+static func next_outward(from: Vector3, candidates: Dictionary, beyond: float = -1.0) -> int:
+	var next := -1
+	var next_d := INF
+	var first := -1
+	var first_d := INF
+	for id in candidates:
+		var d := from.distance_to(candidates[id] as Vector3)
+		if d < first_d:
+			first_d = d
+			first = int(id)
+		if d > beyond and d < next_d:
+			next_d = d
+			next = int(id)
+	return next if next >= 0 else first
