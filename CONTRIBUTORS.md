@@ -31,6 +31,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - An instant death closes trades and stalls ([#41](https://github.com/TheOpenSRO/OpenSRO/pull/41))
   - Far players' weapons are hidden when they should be ([#42](https://github.com/TheOpenSRO/OpenSRO/pull/42))
   - Return scrolls work inside instances ([#43](https://github.com/TheOpenSRO/OpenSRO/pull/43))
+  - Pets and mounts are drawn at their own size ([#44](https://github.com/TheOpenSRO/OpenSRO/pull/44))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

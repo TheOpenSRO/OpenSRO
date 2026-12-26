@@ -9,7 +9,7 @@ class_name CosTable
 ## Columns (0-based, MEASURED on Media.pk2's parts, docs/protocol/
 ## characterdata.md): 1 ID, 2 CodeName, 4 OrgObjCodeName, 5 NameStrID, 6
 ## DescStrID (a growth pet row's next level), 9..12 TypeID1..4, 46 walk, 47
-## run, 50 BCRadius, 52 the model, 54 the icon, 57 Lvl, 59 MaxHP.
+## run, 48 Scale, 50 BCRadius, 52 the model, 54 the icon, 57 Lvl, 59 MaxHP.
 
 const COL_ID := 1
 const COL_CODE := 2
@@ -20,6 +20,7 @@ const COL_TYPE1 := 9
 const COL_TYPE4 := 12
 const COL_WALK := 46
 const COL_RUN := 47
+const COL_SCALE := 48
 const COL_BC := 50
 const COL_MODEL := 52
 const COL_ICON := 54
@@ -35,6 +36,9 @@ class Row:
 	var type4: int
 	var walk: float
 	var run: float
+	## Column 48, percent: the model's own scale, as the retail client's
+	## characterdata loader reads it (CICMonster uses scale / 100).
+	var scale := 100
 	var bc: int
 	## The model as the column names it ("cos\p_wolf_01.bsr"), the form the
 	## monsters' and NPCs' body loaders take (the client prefixes "res\").
@@ -79,6 +83,9 @@ func parse(data: PackedByteArray) -> void:
 		r.type4 = cols[COL_TYPE4].to_int()
 		r.walk = cols[COL_WALK].to_float()
 		r.run = cols[COL_RUN].to_float()
+		r.scale = cols[COL_SCALE].to_int()
+		if r.scale <= 0:
+			r.scale = 100
 		r.bc = cols[COL_BC].to_int()
 		var model := _text(cols[COL_MODEL])
 		if model != "":

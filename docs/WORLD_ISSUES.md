@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1127 — Pets and mounts are drawn at their own size (pull request #44 from Zeidev)
+
+- A pet, mount or transport is drawn at its characterdata Scale (column 48, percent): READ, CICCos sets its model scale +0xc4 to ref+0x110 / 100 (c:0x9c630d, c:0x9c71d2). Until now each was drawn at 100. By the pull request's count, 634 of the 3,532 COS rows have another scale.
+- A rider takes its mount's scale: READ, the scale goes into the root bone's matrix (c:0xc4bcb0), the saddle bone inherits it, and the rider's world is the saddle x the mount's (c:0x9d05d0).
+- The rider's name goes up with it: the mount's height +0x228 is Size x 10 x the scale (READ c:0x9c7740, c:0x9c7780). The scale was taken as 1.0 there.
+- Open: the same column for monsters (docs/TODO.md).
+
 ## Round 1126 — Return scrolls work inside instances (pull request #43 from Zeidev)
 
 - A return scroll works inside an instanced world (the Forgotten World, a temple, the Pharaoh's tomb) and takes the character to its return point (READ s:0x4a0380: no instance test). Until now it was refused with 0x18f5, because the cast looked for the character in the open world.

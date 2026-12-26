@@ -44729,7 +44729,7 @@ const COS_OWNER_LINE_OFFSET := 20.0
 ## UI_ALCHEMYBOX::FUN_00a9ae80, 0.5 at 0xe1b7d0) -- Size x 10, the row
 ## found by code, then OrgCodeName, then the file's first row (READ
 ## FUN_00a95d30; Size 2 there, so a COS with no row of its own, Rudolph's,
-## is 20). INFERRED: the scale +0xc4 is 1.0 (retail_camera.gd).
+## is 20). +0xc4 is the row's Scale / 100 (READ 0x9c630d, 0x9c71d2).
 const COS_RIDER_PLATE_RAISE := 7.0
 const COS_SIZE_HEIGHT := 0.5 * 20.0
 ## Round 810 (OURS): the least a rider's plate sits over the mount's seat --
@@ -44899,10 +44899,12 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 		if assembled != null:
 			skel = assembled.skeleton
 			_cos_assembled[rec.uid] = assembled
-			height = _monster_templates.label_height_of(model)
-			skel.set_meta(MonsterDraw.META_RADIUS, _monster_templates.radius_of(model))
+			var scale := float(row.scale) / 100.0 if row != null else 1.0
+			height = _monster_templates.label_height_of(model) * scale
+			skel.scale = Vector3.ONE * scale
+			skel.set_meta(MonsterDraw.META_RADIUS, _monster_templates.radius_of(model) * scale)
 			BodyMirror.apply(skel)
-			pick = Transform3D(Basis.from_scale(BodyMirror.SCALE), Vector3.ZERO) * _monster_templates.pick_bounds_of(model)
+			pick = Transform3D(Basis.from_scale(BodyMirror.SCALE * scale), Vector3.ZERO) * _monster_templates.pick_bounds_of(model)
 			body.add_child(skel)
 			_animate(assembled)
 			_body_fx_attach(skel, assembled.parsed, model)
@@ -45275,7 +45277,8 @@ func _cos_seat_height(mount: Node3D) -> float:
 		return (skel.global_transform * skel.get_bone_global_rest(bone)).origin.y - mount.global_position.y
 	return (skel.transform * skel.get_bone_global_rest(bone)).origin.y
 
-## A COS's +0x228 (see COS_RIDER_PLATE_RAISE): its characterInfo Size x 10;
+## A COS's +0x228 (see COS_RIDER_PLATE_RAISE): its characterInfo Size x 10 x
+## its Scale (+0xc4, READ FUN_009c7740);
 ## its measured height when no table is loaded.
 func _cos_plate_height(mount: Node3D) -> float:
 	var rec = (mount.get_meta("cos_rec") if mount.has_meta("cos_rec") else null)
@@ -45284,7 +45287,7 @@ func _cos_plate_height(mount: Node3D) -> float:
 	if row != null and svc != null:
 		var size := svc.character_size(row.code, row.org)
 		if size > 0.0:
-			return size * COS_SIZE_HEIGHT
+			return size * COS_SIZE_HEIGHT * float(row.scale) / 100.0
 	return float(mount.get_meta("cos_height", 0.0))
 
 ## The owner line's offset in its plate's own offset units, so that it is
