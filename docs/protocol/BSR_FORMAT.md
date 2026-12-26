@@ -894,4 +894,5 @@ OpenSRO (`client/scripts/world/body_fx.gd`, `BodyFx`): the ambient set's mode-0 
 rows on the body's skeleton (EquipFx's shared masters and its 720-unit range); the by-type sets
 through `AnimSounds.clip_fx` (`BsrReader.ParsedObject.particle_entries_for`), fired at their keys,
 stopped by a restart; monsters and COS. OURS: clip keys are read where the body's sounds are (the
-listener's 600); mode-1 ambient entries are not drawn (OPEN); named sets are not played.
+listener's 600); mode-1 ambient entries are drawn since round 1129, with the same
+720 units; named sets are not played.

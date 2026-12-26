@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1129 — Effects beside a body are drawn (pull request #46 from Zeidev)
+
+- A body's `.bsr` ambient set also draws its offset entries (mode 1), each in the body's own frame at its offset, times its scale, and turned by its angles (READ CRTModParticle::FUN_00c81820, FUN_00c81190). Until now only the bone entries were drawn.
+- MEASURED on Data.pk2: 18 such entries on 9 bodies under Res\mob and Res\npc, among them the snake gate's and the treasure box's auras, the snake trap, the two siege towers (one has 8), the arena's box and pot and the winter princess.
+- They stop and hide past 720 units from the camera, as the original's particle mods do (READ FUN_00c43780: 0.9 x 800); a unique's never do (its LOD is 0, READ FUN_009c4aa0). Checked every 10 frames (OURS).
+- Open: the treasure box's second effect is marked for the glow pass, which characters' effects do not go through here.
+
 ## Round 1128 — Monsters are drawn at their species' own size (pull request #45 from Zeidev)
 
 - A monster is drawn at its class's scale x its own characterdata Scale (column 48, percent): READ, CICMonster::vslot_025 multiplies the two (c:0x9d3a22 to 0x9d3a53) and takes the column from the monster's own row, also when its model is its Org row's. Until now only the class's was applied. By the pull request's count, 3,567 MOB_ rows have a scale other than 100.
