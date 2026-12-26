@@ -117,7 +117,7 @@ func _test_ambient() -> void:
 	var rows := BodyFx.ambient_rows(p, s)
 	_check(rows.size() == 2 and (rows[0] as ItemGlowTables.ParticleRow).bone == "Bone03"
 		and (rows[1] as ItemGlowTables.ParticleRow).bone == "Bone04",
-		"the ambient set's bone entries become rows on the body's skeleton; the offset one is left (OPEN)")
+		"the ambient set's bone entries become rows on the body's skeleton")
 	var broken := BsrReader.ParticleMod.new()
 	broken.set_kind = BsrReader.SET_BY_CLIP
 	broken.set_name = "ambient"
@@ -125,6 +125,40 @@ func _test_ambient() -> void:
 	broken.entries.append(_entry(0, "b.efp", "Bone03"))
 	p.particle_mods = [broken]
 	_check(BodyFx.ambient_rows(p, s).is_empty(), "a missing bone ends its mod (round 720's rule)")
+	# The offset (mode 1) entries are placed in the body's frame with the rest
+	# of the ambient set (see BodyFx.ambient_offset_entries).
+	var off_mod := BsrReader.ParticleMod.new()
+	off_mod.set_kind = BsrReader.SET_BY_CLIP
+	off_mod.set_name = "ambient"
+	var off := _entry(1, "off.efp", "")
+	off.offset = Vector3(1, 2, 3)
+	off_mod.entries.append(off)
+	p.particle_mods = [off_mod]
+	_check(BodyFx.ambient_offset_entries(p, s).size() == 1, "the ambient set's offset entry is kept")
+	var host := Node3D.new()
+	root.add_child(host)
+	var s2 := _skel()
+	host.add_child(s2)
+	var made: Array = []
+	BodyFx.ambient_factory = func(path: String) -> EfpEffect:
+		var e := EfpEffect.new()
+		e.path = path
+		made.append(e)
+		return e
+	var placed := BodyFx.attach_ambient(s2, p, null)
+	var followed: Vector3 = (made[0] as Object).get("_follow_offset") if made.size() == 1 else Vector3.ZERO
+	_check(placed == 1 and made.size() == 1 and (made[0] as Node).get_parent() == s2 \
+		and (made[0] as Object).get("_follow_host") == s2 and followed.is_equal_approx(Vector3(1, 2, 3)),
+		"an offset ambient entry is attached at its offset on the body")
+	BodyFx.ambient_factory = Callable()
+	var cut := BsrReader.ParticleMod.new()
+	cut.set_kind = BsrReader.SET_BY_CLIP
+	cut.set_name = "ambient"
+	cut.entries.append(_entry(0, "a.efp", "NoSuchBone"))
+	cut.entries.append(_entry(1, "off.efp", ""))
+	p.particle_mods = [cut]
+	_check(BodyFx.ambient_offset_entries(p, s).is_empty(), "a missing bone still ends its mod's later offset entry")
+	host.free()
 	s.free()
 
 func _test_clip_fx() -> void:

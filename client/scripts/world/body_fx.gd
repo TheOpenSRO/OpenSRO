@@ -31,13 +31,16 @@ class_name BodyFx
 ##
 ## OURS: a body's clip keys are read only where its sounds are (AnimSounds'
 ## listener range, 600) rather than within 720 of the camera; the ambient
-## set's mode-1 entries (15 of 264 on character bodies, MEASURED) are not
-## drawn (EquipFx places at bones only; OPEN); the named sets
+## set's mode-1 entries (15 of 264 on character bodies, MEASURED) are drawn
+## at their offset in the body's frame; the named sets
 ## (status_bad_*, system_appear) are not played -- what plays them is OPEN.
 
 ## The particles archive the effects are made from (World3D sets it), and a
 ## factory the tests replace: func(path) -> EfpEffect or null.
 var particles: Pk2Reader = null
+## Test seam for the ambient set's offset (mode 1) effects; production leaves
+## this empty and builds them from the archive.
+static var ambient_factory: Callable = Callable()
 var factory: Callable = Callable()
 ## skeleton instance id -> {set key -> [EfpEffect]}: a clip's effects still
 ## alive, stopped when the same clip starts again.
@@ -68,15 +71,53 @@ static func ambient_rows(parsed: BsrReader.ParsedObject, skel: Skeleton3D) -> Ar
 			rows.append(r)
 	return rows
 
-## Puts a body's ambient set on its skeleton (EquipFx). Returns the rows
-## placed.
+## The ambient set's offset (mode 1) entries on a body: each is placed in
+## the body's own frame at its offset and turns by its angles (READ
+## CRTModParticle::FUN_00c81820 / FUN_00c81190; the same rule AmbientParticles
+## uses for a placed object). A missing mode-0 bone still ends its mod.
+static func ambient_offset_entries(parsed: BsrReader.ParsedObject, skel: Skeleton3D) -> Array:
+	var out: Array = []
+	if parsed == null or skel == null:
+		return out
+	for entries in AmbientParticles.ambient_entries(parsed.particle_mods):
+		for e_v in entries:
+			var e := e_v as BsrReader.ParticleEntry
+			if e == null or e.efp == "" or AmbientParticles.night_only(e):
+				continue
+			if e.mode == 0:
+				if skel.find_bone(e.bone) < 0:
+					break
+				continue
+			out.append(e)
+	return out
+
+## Puts a body's ambient set on its skeleton (EquipFx for the bone entries,
+## EfpEffect children for the offset ones). Returns the effects placed.
 static func attach_ambient(skel: Skeleton3D, parsed: BsrReader.ParsedObject, archive: Pk2Reader) -> int:
-	if archive == null:
+	if skel == null or parsed == null:
 		return 0
+	var factory_ready := ambient_factory.is_valid()
+	if archive == null and not factory_ready:
+		return 0
+	var made := 0
 	var rows := ambient_rows(parsed, skel)
-	if rows.is_empty():
-		return 0
-	return EquipFx.attach(skel, rows, archive)
+	if not rows.is_empty():
+		if archive == null:
+			return 0
+		made += EquipFx.attach(skel, rows, archive)
+	for e_v in ambient_offset_entries(parsed, skel):
+		var e := e_v as BsrReader.ParticleEntry
+		var fx: EfpEffect = ambient_factory.call(e.efp) if factory_ready else EfpEffect.create(e.efp, archive)
+		if fx == null:
+			continue
+		fx.loop = true
+		fx.auto_free = false
+		if e.rotated:
+			fx.follow_basis = AmbientParticles.rotation_basis(e.angles)
+		skel.add_child(fx)
+		fx.follow_host(skel, "none", e.offset)
+		made += 1
+	return made
 
 ## Every effect file a body's sets by type name (a model's preload).
 static func clip_paths(parsed: BsrReader.ParsedObject) -> PackedStringArray:
