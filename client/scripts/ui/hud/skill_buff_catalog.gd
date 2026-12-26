@@ -176,6 +176,11 @@ static func walk(words: PackedInt64Array) -> Dictionary:
 
 const STONE_SKILL_PREFIX := "SKILL_ITEM_ETC_SOCKET_STONE_"
 
+## Whether a worn item gives this skill, a socket stone (round 1036) or a
+## devil's spirit (round 1149: the _NASRUN_ and _AMALRUN_ rows).
+static func is_item_skill(basic_code: String) -> bool:
+	return basic_code.begins_with(STONE_SKILL_PREFIX) or basic_code.contains("_NASRUN_") or basic_code.contains("_AMALRUN_")
+
 ## One skilldata row, split on tabs, as the buff bar uses it; {} when the row
 ## carries no id.
 static func parse_row(cols: PackedStringArray) -> Dictionary:
@@ -241,9 +246,9 @@ static func parse_row(cols: PackedStringArray) -> Dictionary:
 	info["cast"] = _int_col(cols, 12)
 	info["reuse"] = SkillDataReader.reuse_ms(cols)
 	info["cooldown_group"] = (_int_col(cols, 18) >> 24) & 0xff
-	# Round 1036: a socket stone's skill is in no mastery, so the board does
+	# Round 1036: a worn item's skill is in no mastery, so the board does
 	# not know how it meets its target; its own row says (HudPanels.skill_reach).
-	if String(info["basic_code"]).begins_with(STONE_SKILL_PREFIX):
+	if is_item_skill(info["basic_code"]):
 		var required := _int_col(cols, SkillDataReader.S_TARGET_REQUIRED)
 		var land := _int_col(cols, SkillDataReader.S_TARGET_LAND)
 		info["reach"] = {"range": _int_col(cols, SkillDataReader.S_RANGE),

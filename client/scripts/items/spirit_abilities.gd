@@ -10,9 +10,10 @@ class_name SpiritAbilities
 ## the same skills while the spirit is worn and awake (session/avatarstats.go,
 ## spiritSkillGranted).
 ##
-## OPEN: the client lists only skills whose refskill +0x61 is 1 or 2 and
-## orders them by +0xfc; those columns are not identified, so every skill
-## row is listed in the table's order (OURS).
+## READ (c:0x6ae5b0): the client lists the active skills (+0x61, skilldata
+## column 8, is 1 or 2) and puts each at its +0xfc slot, or for 255 at the
+## next one. MEASURED: all 22 spirit skills are active and carry 255 (columns
+## 57 to 59), so the table's own order is the original's.
 
 const ABILITY_PATH := "server_dep\\silkroad\\textdata\\refabilitybyitemoptleveldata.txt"
 const SKILL_PATH := "server_dep\\silkroad\\textdata\\refskillbyitemoptleveldata.txt"

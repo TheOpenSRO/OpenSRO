@@ -3144,10 +3144,8 @@ What round 633 read and built is in `docs/protocol/inventory_window.md`.
   (`PartyState.Member.ref_obj_id` -> `World3D._party_race_of_model`, `HudPartyPane.race_of_model`),
   as the original takes it (`0x93f630`, `docs/protocol/party_gui.md`).
 - **The avatar skill strip** (`GDR_AVATAR_SKILL_WND`, ID 500): shown since round 789 as READ
-  (c:0x6abde0: avatar view, a worn devil's spirit with time left). Its four skill slots stay empty:
-  the skills come from `refskillbyitemoptleveldata` by the ability of (RefItemID, plus), filtered by
-  the skill's +0x61 byte and placed at its +0xfc index (c:0x6ae5b0) -- neither byte is mapped to a
-  skilldata column (OPEN).
+  (c:0x6abde0: avatar view, a worn devil's spirit with time left), its skills since round 838, their
+  help, pick-up and quick slots since round 1149.
 - **The retail starting inventory size** is a `_CHAR.InventorySize` database default that neither
   executable carries. `-inventory-size` 96 is ours. The engine's growth caps (77, or 99 with the
   quest, counting 13 equipment slots) mean retail never fills the third page by its own means.

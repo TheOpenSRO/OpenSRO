@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1149 — the devil's spirit's skills in the inventory
+
+- The avatar page drew two long black boxes across the character behind the spirit's skills. `UiBuilder` takes every type with "Slot" in its name for a slot, and a wide one gets list rows; the strip, `CIFEquipSkillSlotWnd`, is a window that holds slots. READ: it draws nothing itself (vtable c:0xda7554). Types ending in "Wnd" are now plain holders.
+- READ: the strip's slots are skill slots like the skill window's (c:0x6a15f0, type 9). They now show the skill's help on a hover, and a left click picks the icon up for any quick slot. A right click casts as before, now through the same path as every other skill.
+- The skill index gave range, target and help only to the skill window's and the socket stones' skills. Without them a spirit's skill on a quick slot asked for a target. The `_NASRUN_` and `_AMALRUN_` rows now have them.
+- MEASURED in a live client: help on both kinds of quick slot bar, the cast by key, the bar after a new login, and both slots cleared when the spirit came off.
+- READ: taking the spirit off takes its skills off the quick slots (c:0x6aece0). Its time running out leaves them there.
+- Rounds 789 and 838 left the strip's order OPEN. READ c:0x6ae5b0: active skills only, each at its own slot number or, for 255, the next free one. MEASURED: all 22 are active with 255, so the table's order was right.
+- The client only.
+
 ## Round 1148 — what the Forgotten World's treasure boxes give
 
 - Nothing to change: the talisman rows are served, and rounds 1027 and 1028 read the whole drop (s:0x7245c0). A box gives its talisman row (15 to 60 %, one to four pieces) and one ordinary round of its level.

@@ -3259,9 +3259,9 @@ func _try_initialize_pk2_ui() -> void:
 	# Round 838: an item used on another (HudPanels' use-on mode).
 	_hud_panels.use_on_requested.connect(_on_use_on_requested)
 	# Round 838: the worn devil's spirit's skill strip (SpiritAbilities): its
-	# skills from the client's own tables, their icons from the skill rows,
-	# and a slot's use cast as a self cast (every spirit skill is a
-	# Target_Required 0 self buff, MEASURED).
+	# skills from the client's own tables, their icons from the skill rows.
+	# Every spirit skill is a Target_Required 0 self buff (MEASURED), so
+	# _cast_skill casts it on the player.
 	_spirit_abilities = SpiritAbilities.from_archive(_ui_builder.media_archive() if _ui_builder != null else null)
 	print("World3D: %d devil's spirit abilities" % _spirit_abilities.size())
 	_hud_panels.spirit_skills_of = _spirit_abilities.skills_for
@@ -3279,16 +3279,9 @@ func _try_initialize_pk2_ui() -> void:
 		return _hud_buff_board.catalog.text_of(key) if _hud_buff_board != null and _hud_buff_board.catalog != null else ""
 	_hud_panels.stone_skill_lost.connect(func(skill_id: int) -> void:
 		_apply_skill_rebind(HotbarStore.rebind_for_skill(_quickslot_skills, skill_id, false, [skill_id], _skill_basic_code(skill_id))))
-	_hud_panels.spirit_skill_use_requested.connect(func(skill_id: int) -> void:
-		var left := _skill_cooldown_left(skill_id)
-		if left > 0:
-			_log_system(_resolve_any_text(COOLDOWN_TEXT_KEY, COOLDOWN_TEXT_FALLBACK))
-			return
-		var code := ""
-		if _hud_buff_board != null and _hud_buff_board.catalog != null:
-			code = String(_hud_buff_board.catalog.info(skill_id).get("basic_code", ""))
-		print("World3D: spirit skill %d cast on the player" % skill_id)
-		_send_self_cast(skill_id, code, SkillNet.TARGET_NONE, Vector3.ZERO))
+	_hud_panels.spirit_skills_lost.connect(func(ids: PackedInt32Array) -> void:
+		for id in ids:
+			_apply_skill_rebind(HotbarStore.rebind_for_skill(_quickslot_skills, id, false, [id], _skill_basic_code(id))))
 	# The reverse return scroll's box and map send the use (round 778).
 	_hud_panels.reverse_return_requested.connect(_on_reverse_return_requested)
 	# Round 838: the special scroll's lists name places by their zone.

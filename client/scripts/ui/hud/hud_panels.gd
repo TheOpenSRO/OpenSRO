@@ -355,9 +355,7 @@ func set_equipment_avatar_mode(avatar: bool) -> void:
 # flag, devil's spirit) whatever storage slot it sits in; the storage slot is
 # what goes on the wire.
 
-## Whether the devil's spirit's skill strip shows now (AvatarEquipment). Its
-## four skill slots stay empty: which skills fill them needs the skill
-## table's +0x61 and +0xfc bytes, not READ (OPEN, docs/rounds/r789ac.md).
+## Whether the devil's spirit's skill strip shows now (AvatarEquipment).
 func _avatar_skill_strip_shown() -> bool:
 	return AvatarEquipment.skill_strip_shown(_equipment_avatar_mode, NetClient.last_avatar_instances, item_types)
 
@@ -369,14 +367,19 @@ func _avatar_skill_strip_shown() -> bool:
 # 32 x 32, each over a pt_block02.ddj GDR_AVATAR_SKILL_SLOT_BG_0n at x - 2,
 # y 2, 40 x 40) with the worn spirit's skills by (RefItemID, OptLevel)
 # (SpiritAbilities); c:0x6aec30 shows a slot with a skill (IFSkillSlot type 9)
-# and hides an empty one; c:0x6aeca0 clears all four. A slot's skill is cast
-# as any skill is (0x7074; the server's FindLearned 0x59d680 accepts the
-# spirit's kind-3 entries). OURS: the cast is the slot's right click, as the
-# quick slots' (the IFSkillSlot type-9 click was not traced); no drag to the
-# quick slot bar.
+# and hides an empty one; c:0x6aeca0 clears all four.
+#
+# Round 1149, READ: the window itself draws nothing. A type-9 slot is a skill
+# slot like the skill window's (c:0x6a15f0: the same content kind 0x19, the
+# ADD button hidden): it shows the skill's help, its icon is picked up for a
+# quick slot unless the skill is a passive (+0x61 0), and a right click casts
+# it. Taking the spirit off takes its skills off the quick slots (c:0x6aece0
+# -> 0x60c230); its time running out does not.
 
-## World3D casts it (World3D._cast_skill).
-signal spirit_skill_use_requested(skill_id: int)
+## A devil's spirit was taken off: World3D clears its skills' quick slots.
+signal spirit_skills_lost(skill_ids: PackedInt32Array)
+## The skills of the spirit last seen worn, awake or not.
+var _worn_spirit_skills := PackedInt32Array()
 ## (ref_id, opt_level) -> PackedInt32Array, and skill_id -> icon path under
 ## icon\ ; World3D binds both.
 var spirit_skills_of: Callable = Callable()
@@ -391,8 +394,9 @@ var _spirit_slots: Array = []
 const SPIRIT_SLOT_X := [11, 52, 93, 134]
 const SPIRIT_BG_DDJ := "interface\\pet\\pt_block02.ddj"
 
-## The skills the strip shows now (its slots' order).
-func spirit_strip_skills() -> PackedInt32Array:
+## The skills the strip shows now (its slots' order). `asleep_too` counts a
+## spirit whose time is over.
+func spirit_strip_skills(asleep_too: bool = false) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	if not spirit_skills_of.is_valid():
 		return out
@@ -403,9 +407,26 @@ func spirit_strip_skills() -> PackedInt32Array:
 			continue
 		var it := v as ItemInstance
 		var t := item_types(it.ref_item_id)
-		if t.size() >= 3 and t[0] == 3 and t[1] == 1 and t[2] == 14 and AvatarEquipment.spirit_seconds_left(it) > 0:
+		if t.size() >= 3 and t[0] == 3 and t[1] == 1 and t[2] == 14 and (asleep_too or AvatarEquipment.spirit_seconds_left(it) > 0):
 			return spirit_skills_of.call(it.ref_item_id, it.opt_level)
 	return out
+
+## Whether the worn devil's spirit gives skill_id now: the server grants it
+## while the spirit is worn and awake, outside the learned list.
+func is_spirit_skill_worn(skill_id: int) -> bool:
+	return spirit_strip_skills().has(skill_id)
+
+## After an avatar move: the skills of a spirit no longer worn are reported
+## lost. The avatar list only notes what is worn (`moved` false).
+func _note_worn_spirit(moved: bool) -> void:
+	var now := spirit_strip_skills(true)
+	var lost := PackedInt32Array()
+	for id in _worn_spirit_skills:
+		if not now.has(id):
+			lost.append(id)
+	_worn_spirit_skills = now
+	if moved and not lost.is_empty():
+		spirit_skills_lost.emit(lost)
 
 func _fill_spirit_strip(window: HudWindow, shown: bool) -> void:
 	var strip := window.node(AVATAR_SKILL_STRIP) as Control
@@ -434,10 +455,10 @@ func _fill_spirit_strip(window: HudWindow, shown: bool) -> void:
 			slot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			slot.mouse_filter = Control.MOUSE_FILTER_STOP
 			slot.gui_input.connect(func(ev: InputEvent) -> void:
-				var mb := ev as InputEventMouseButton
-				if mb != null and mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed and slot.has_meta("skill_id"):
-					print("HudPanels: spirit skill %d used from its slot" % int(slot.get_meta("skill_id")))
-					spirit_skill_use_requested.emit(int(slot.get_meta("skill_id"))))
+				if slot.has_meta("skill_id"):
+					var id := int(slot.get_meta("skill_id"))
+					var row: Dictionary = skill_row_of.call(id) if skill_row_of.is_valid() else {}
+					_on_skill_icon_input(ev, slot, {"skill_id": id, "code": String(row.get("basic_code", ""))}))
 			strip.add_child(slot)
 		while _spirit_slots.size() <= i:
 			_spirit_slots.append(null)
@@ -449,8 +470,10 @@ func _fill_spirit_strip(window: HudWindow, shown: bool) -> void:
 			slot.set_meta("skill_id", skills[i])
 			var path: String = skill_icon_of.call(skills[i]) if skill_icon_of.is_valid() else ""
 			slot.texture = _builder.load_texture(path) if _builder != null and path != "" else null
+			set_bubble_tip(slot, quickslot_skill_tip_lines.bind(skills[i]), SkillTooltipLines.WRAP_WIDTH)
 		elif slot.has_meta("skill_id"):
 			slot.remove_meta("skill_id")
+			set_bubble_tip(slot, "")
 	if shown:
 		var worn := []
 		for s in NetClient.last_avatar_instances:
@@ -630,6 +653,7 @@ func _on_avatar_move_result(r: Dictionary) -> void:
 	if not bool(r.get("ok", false)):
 		system_notice.emit(AvatarNet.move_refusal_line(int(r.get("code", 0)), Callable(self, "_tip_text")))
 		return
+	_note_worn_spirit(true)
 	_fill_avatar_slots()
 	var who := NetClient.current_character_name
 	if who != "" and NetClient.is_connected_to_server():
@@ -9039,7 +9063,7 @@ var _skill_known: Dictionary = {}
 ## before putting a skill on a quickslot, so no path can shortcut a skill onto
 ## the hotbar that the character does not have (playtest 2026-09-20, item 3).
 func is_skill_known(skill_id: int) -> bool:
-	return _skill_known.has(skill_id) or is_stone_skill_worn(skill_id)
+	return _skill_known.has(skill_id) or is_stone_skill_worn(skill_id) or is_spirit_skill_worn(skill_id)
 
 ## The mastery-total cap: the sum of a China character's mastery levels may reach
 ## 330, flat, whatever its level. Recovered from the server's Mastery_LevelUp
@@ -10278,7 +10302,9 @@ func connect_net() -> void:
 	# A drag's outcome comes back as the whole bag (see _drop_bag_item).
 	NetClient.inventory_move_result.connect(_on_inventory_move_result)
 	# Round 789: the avatar inventory, its moves and the grant.
-	NetClient.avatar_list_result.connect(func(_items: Dictionary) -> void: _fill_avatar_slots())
+	NetClient.avatar_list_result.connect(func(_items: Dictionary) -> void:
+		_note_worn_spirit(false)
+		_fill_avatar_slots())
 	NetClient.avatar_move_result.connect(_on_avatar_move_result)
 	NetClient.avatar_grant_result.connect(_on_avatar_grant_result)
 	NetClient.avatar_spirit_expired.connect(func(_slot: int) -> void: _fill_avatar_slots())

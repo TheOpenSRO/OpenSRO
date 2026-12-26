@@ -369,10 +369,12 @@ func build_control(def: UiLayoutParser.ControlDef) -> Control:
 				node = _build_edit(def)
 			"CIFSpinButtonCtrl":
 				node = _build_spin(def)
-			_ when def.type.contains("Slot"):
+			_ when def.type.contains("Slot") and not def.type.ends_with("Wnd"):
 				# Matched on the name rather than listed: the archive has
 				# fifteen slot types and the four that were listed reached
-				# neither the party-match rows nor the stall network's.
+				# neither the party-match rows nor the stall network's. A
+				# "...SlotWnd" is a window that holds slots and draws nothing
+				# (round 1149: CIFEquipSkillSlotWnd got two list rows).
 				node = _build_slot(def)
 			_:
 				# Generic container for unhandled or compound control types
@@ -1157,8 +1159,8 @@ const ROW_BAR_SELECTED_DDJ := "interface\\ifcommon\\com_bar01select_"
 ## artwork is either exactly 1.0 wide-to-tall (335 of them -- CIFSlotWithHelp,
 ## CIFExtQuickSlotSlot, CIFSlotWithHelpForPackage, CIFSkillSlot) or at least
 ## 3.5 (58 of them -- CIFPartyMatchSlot and CIFMentorMatchSlot at 29.8,
-## CIFStallNetworkSlot at 20.3, down to CIFEquipSkillSlotWnd at 3.5). There
-## is nothing in between, so this sits in an empty gap rather than on a
+## CIFStallNetworkSlot at 20.3, down to CIFEquipSkillSlotWnd at 3.5, which
+## holds slots and is none itself, round 1149). There is nothing in between, so this sits in an empty gap rather than on a
 ## judgement call. See tools/sweep_slot_shapes.gd.
 const ROW_SLOT_ASPECT := 3.0
 
