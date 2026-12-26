@@ -20,7 +20,7 @@ Client **v0.1.831**, updated 2026-12-26.
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 5 | 5 |  |  | 10 |
-| [UI / HUD](#ui--hud) | 21 | 3 |  |  | 24 |
+| [UI / HUD](#ui--hud) | 22 | 2 |  |  | 24 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
@@ -28,7 +28,7 @@ Client **v0.1.831**, updated 2026-12-26.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 252 | 14 | 1 | 4 | 271 |
+| **All** | 253 | 13 | 1 | 4 | 271 |
 
 ## Biggest gaps
 
@@ -315,7 +315,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Hover for bonuses and time left. Right-click to cancel eligible buffs. |
 | Target window with buffs | ✅ Supported | See the target’s HP and rank. Hover over status icons for details. |
-| Quest window | 🟡 Partial | Track objectives, timers and quest locations. The coloured progress bars are missing. |
+| Quest window | ✅ Supported | Track objectives, timers and quest locations. |
 | System message window and banners | ✅ Supported | System messages, notice banners and area names |
 | Action window | ✅ Supported | Sit, switch movement modes, use emotes or start a trade. |
 | Right-click player menu | ✅ Supported | Right-click another player to whisper, trade, invite, add a friend or follow. |

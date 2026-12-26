@@ -7495,7 +7495,8 @@ stays on the box for older revisions through `GODOT_BIN`).
   was the one item paid; a quest with EXP, skill EXP and a pick shows both parts.
 - The guild's GP history is written before the level-up is answered. A member who asked at once could miss
   the entry.
-- [ ] **OPEN:** the coloured bars in the quest window.
+- The quest window's coloured bars, thought missing, are never seen: the button they are set on gets its own
+  art straight after (`c:0x6e5760`).
 
 ## Round 1154 — the alchemy window's other three tabs
 

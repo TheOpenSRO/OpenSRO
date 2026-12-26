@@ -246,8 +246,9 @@ when it has quest business with the character.
   after every change.
 - **0x30D5 counter (+8)**: achievement count in the low nibble, the limit in
   the high one (the window draws them "%s (%d/%d)"); +9 is the divide type (round 819). The
-  client draws `qst_colorbar_green/red/lightgreen` for 1/2/3 on the row's control 19 (its
-  +0x84, `c:0x6e5c5d`); where that draws is not traced, so OpenSRO's window draws no bar yet.
+  client draws `qst_colorbar_green/red/lightgreen` for 1/2/3 into the texture of the row's control 19
+  (`c:0x6e5c5d`), the content-view button. The same function then sets that texture again to the button's
+  own art, on every branch (`c:0x6e5760`), so the bar is never seen and OpenSRO draws none.
 - **0x70D8** opens the reward window only for a quest that names no complete
   NPC; otherwise {2, 1}.
 - **Repeatable quests** (limit 0) can be taken again after being paid.
@@ -470,5 +471,5 @@ an item (`c:0x607350`; one too many is refused with a message), the button asks 
 (`c:0x602050`, `c:0x605d30`), and a pick is confirmed in `res_ui\corfim.2dt` (`c:0x601e40`, `c:0x601ad0`).
 OURS: the window closes on the server's answer, and the confirm window is centred in it.
 
-OPEN (sections 8 and 9): the coloured bars of the quest window's divide types 1 to 3; the hover box of the world map's quest signs (a Godot tooltip here); whether
+OPEN (sections 8 and 9): the hover box of the world map's quest signs (a Godot tooltip here); whether
 the texture loader shares one mask between two monsters; PML tables and images.
