@@ -29,7 +29,7 @@ func _check(cond: bool, msg: String) -> void:
 
 ## World3D.gd needs the NetClient autoload registered before it compiles,
 ## which is the case in _initialize and not in _init (world3d_reentry_test.gd).
-## The flat base the ground had under its opaque pass until round 1183, put back
+## The flat base the ground had under its opaque pass until round 1184, put back
 ## for the probe, whose base steps tell the old white ground apart (round 580):
 ## untextured, on the same triangles, at a lower render priority.
 static func _with_old_base(surfaces: Array, lookup: Dictionary, lightmap: Texture2D) -> ArrayMesh:

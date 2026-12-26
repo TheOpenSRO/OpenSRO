@@ -264,7 +264,18 @@ func TestBreakEquipmentRefusals(t *testing.T) {
 			t.Errorf("option %d: got % x, want %#x", id, got, want)
 		}
 	}
-	f.wantTotals(map[int64]int{cmpBlade: 1, cmpRondo2: 1})
+	// Round 1181: a piece auto-equip gave.
+	s := f.slot(cmpBlade)
+	if err := f.inv.SetInstance(f.ctx, f.charID, s.Index, inventory.Instance{Durability: 10, Creator: inventory.AutoGear}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.inv.AddItem(f.ctx, f.charID, cmpRondo2, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.compound(AlchemyOpBreak, blade); got != cmpRefused(compoundErrWrongStuff) {
+		t.Errorf("auto-equip gear: got % x", got)
+	}
+	f.wantTotals(map[int64]int{cmpBlade: 1, cmpRondo2: 2})
 }
 
 func TestBreakYieldStones(t *testing.T) {

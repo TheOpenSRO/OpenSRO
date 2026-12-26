@@ -261,6 +261,9 @@ func (s *Service) SellBooked(ctx context.Context, characterID int64, slot, quant
 	return s.SellTaxed(ctx, characterID, slot, quantity, nil)
 }
 
+// AutoGearPrice is what a piece auto-equip gave sells for (round 1181, OURS).
+const AutoGearPrice = 1
+
 // SellTaxed is SellBooked at a store that keeps a fortress's tax back (round
 // 1055).
 func (s *Service) SellTaxed(ctx context.Context, characterID int64, slot, quantity int, tax Tax) (int64, byte, error) {
@@ -301,6 +304,12 @@ func (s *Service) SellTaxed(ctx context.Context, characterID int64, slot, quanti
 
 	gold := SellValue(item) * int64(quantity)
 	gold -= tax.on(gold)
+	// Round 1181 (OURS, the user's rule): what auto-equip gave sells for 1
+	// gold, untaxed, and is bought back for it.
+	auto := found.Creator == inventory.AutoGear
+	if auto {
+		gold = AutoGearPrice
+	}
 
 	// The item out and the gold in, ONE transaction (round 743). The item is
 	// taken under the bag's lock and checked to be the one priced, so two
@@ -328,7 +337,7 @@ func (s *Service) SellTaxed(ctx context.Context, characterID int64, slot, quanti
 		return gold, NotBooked, nil
 	}
 	price := gold
-	if item != nil && item.SellPrice*int64(quantity) > price {
+	if !auto && item != nil && item.SellPrice*int64(quantity) > price {
 		price = item.SellPrice * int64(quantity)
 	}
 	return gold, s.recordSold(characterID, Sold{ItemID: found.ItemID, Quantity: quantity, Price: price, Inst: sold}), nil

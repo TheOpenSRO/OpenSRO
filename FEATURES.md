@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.851**, updated 2026-12-26.
+Client **v0.1.852**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -23,12 +23,12 @@ Client **v0.1.851**, updated 2026-12-26.
 | [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
 | [Graphics & effects](#graphics--effects) | 15 |  |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
-| [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
+| [OpenFilter](#openfilter) | 13 |  |  |  | 13 |
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 260 | 7 | 1 | 4 | 272 |
+| **All** | 261 | 7 | 1 | 4 | 273 |
 
 ## Biggest gaps
 
@@ -385,6 +385,7 @@ OpenFilter is an optional web panel and proxy for OpenSRO servers.
 | Player moderation | ✅ Supported | Kick, mute or ban players from the panel. |
 | Connection limits | ✅ Supported | Cap connections per address and restrict simultaneous logins. |
 | Chat filters | ✅ Supported | Filter words and set message length limits. |
+| Auto-equip | ✅ Supported | A button beside the minimap gives players a Seal set for their level and upgrades it when they teleport. |
 | Automatic rewards | ✅ Supported | Award silk or items for leveling up, killing uniques or enhancing gear. |
 
 <details>

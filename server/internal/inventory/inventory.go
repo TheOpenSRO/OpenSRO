@@ -305,6 +305,12 @@ func Take(ctx context.Context, st Store, owner int64, slot, quantity int, wantIt
 	return seen, st.RemoveItem(ctx, owner, slot, quantity)
 }
 
+// AutoGear is the name string (Instance.Creator) of a piece auto-equip gave
+// (round 1181, OURS): it sells for 1 gold and cannot be broken down. No job
+// alias, the string's other use, holds a '*' (job aliases are letters and
+// digits).
+const AutoGear = "*auto-equip*"
+
 // MaxMagParams is the cap on an item's blue options (READ: c:0x8bcdf0's
 // "m_btMagicParamNum <= MAX_MAGPARAM_PER_ITEM" against 0xc).
 const MaxMagParams = 12

@@ -85,6 +85,10 @@ var routeGroups = []routeGroup{
 		"DELETE /v1/players/{character}/ui/windows/{id}", "PUT /v1/players/{character}/ui/hud/{id}",
 		"DELETE /v1/players/{character}/ui/hud/{id}"},
 		ready: func(s *Server) bool { return s.deps.UI != nil && s.deps.UI.Menu != nil }},
+	// Round 1181: auto-equip (autoequip1181.go). On by default: it gives
+	// gear that sells for 1 gold, and takes nothing.
+	{name: "characters.dress", patterns: []string{"POST /v1/characters/{name}/autoequip"},
+		ready: func(s *Server) bool { return s.writes().AutoEquip != nil }},
 }
 
 // groupByPattern is each pattern's group: "METHOD /path" for a pattern that

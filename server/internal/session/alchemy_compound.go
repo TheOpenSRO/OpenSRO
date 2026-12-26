@@ -170,6 +170,9 @@ func (a *alchemist) compoundFits(op, i int, it *refdata.Item, s inventory.Slot) 
 		switch {
 		case i > 0 || !isEquipment(it):
 			return compoundErrWrongStuff
+		case s.Creator == inventory.AutoGear:
+			// Round 1181 (OURS): free gear is not a source of materials.
+			return compoundErrWrongStuff
 		case itemKind(it, 3, 1, 13, -1):
 			return compoundErrAvatar
 		case timeLimited(it):

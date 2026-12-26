@@ -332,6 +332,8 @@ type Writes struct {
 	Guild       func(ctx context.Context, r GuildPatch) (GuildPatchResult, error)
 	GuildManage func(ctx context.Context, r GuildManageRequest) (GuildManageResult, error)
 	UnionManage func(ctx context.Context, r UnionManageRequest) (UnionManageResult, error)
+	// AutoEquip is round 1181's (autoequip1181.go).
+	AutoEquip func(ctx context.Context, r AutoEquipRequest) (AutoEquipResult, error)
 }
 
 func (s *Server) writes() *Writes {

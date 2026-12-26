@@ -7483,7 +7483,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
-## Round 1183 — A hidden ground layer and two compute passes less
+## Round 1184 — A hidden ground layer and two compute passes less
 
 - MEASURED, four views of Jangan offline, the old and the new build taking turns: three Intel HD 630 PCs 19.8-20.5 ms a frame to 17.5-18.7 (about 10 %); an AMD handheld (Z1 Extreme) 9.3-9.6 to 9.0-9.5, within its noise.
 - The ground had a flat base surface under its textured passes (round 580's white ground was that layer on top). Every quad has one opaque pass on the same two triangles, so it was never seen. It is no longer built: about 200,000 triangles a frame in Jangan, a quarter to a third of what is drawn. With Shadow Detail up, the ground's shadows lie on the opaque passes instead (`ShadowCatcher.set_on`).
@@ -7495,14 +7495,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - OPEN: 22 glowing or see-through map objects in Jangan read the screen, so Godot copies it and shrinks it in steps every frame (1.2 ms HD 630, 0.7 handheld). One plain draw does it in 0.75 and 0.33 (MEASURED in a prototype); every camera that shows such an object would need it.
 - OPEN: the ground's blended passes cost the HD 630 1.6 ms, the fog pass with its depth copy about 1.
 
-## Round 1182 — The start does not wait for a silent network
+## Round 1183 — The start does not wait for a silent network
 
 - The update check has 5 seconds (OURS). It had no limit, and the login screen waits for it: MEASURED, a connection that never answered held the first screen for the 28 s of the run.
 - The login screen and then the world's scripts load while the check is out, not after it. MEASURED with a check answered at once, launch to the title's flight, two runs each: three Intel HD 630 PCs 15.4-16.8 s to 15.2-16.3 s, an AMD handheld 10.3-10.4 s to 10.0-10.2 s. A slower check hides more of it.
 - MEASURED and not kept: not drawing the world behind the loading screen. An entry took as long on all four PCs (5.5-6.1 s and 5.7-5.9 s on the Intel ones).
 - OPEN, where a start's time goes on an HD 630: 3.8 s from the engine's start to the first script, 4.5 s compiling the world's scripts on their thread, 4.4 s building the title's 24 cells.
 
-## Round 1181 — Entering the world takes about half the time
+## Round 1182 — Entering the world takes about half the time
 
 - MEASURED, Jangan offline, 25 cells, from the first cell to the last, v0.1.828 against this, three runs each: three Intel HD 630 PCs 11.0-13.8 s to 6.2-6.9 s; an AMD handheld (Z1 Extreme) 6.5-8.5 s to 4.1-4.9 s. About 0.7 s of the old and new times there is `NpcFacing`'s stand-in, which only a run without a server pays; `OPENSRO_QA_LOCAL_NPCS=angle` now leaves it out.
 - The ground's mesh is built by the native library (`ground_surfaces`, core/terrain.rs): 2-3 ms a region instead of 50-120. The same bits as the script over all 4719 regions, 935,502 buffers (`tools/native_parity_terrain.gd --only=ground`). The script stays for a client without the library. `core::API` is unchanged: the call is an addition and is asked for by name.
@@ -7510,6 +7510,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - NPC bodies are assembled on workers as monsters' are, and stand before the loading screen lifts: 776 ms of the main thread became 30. In play an NPC waits for its model instead of the frame waiting for it. The first assembly of a run goes alone (round 1096's rule).
 - Under the loading screen three cells prepare at once instead of two, and finished ones are placed for 30 ms a frame. MEASURED: 4, 6 and 8 are no faster.
 - OPEN: what is left of an entry is mostly the main thread's placing and the world's own start (tables, the interface).
+
+## Round 1181 — auto-equip (server and client, OURS)
+
+- The user's request: a button that gives new gear (Seal of Star, +5, full blue, 80 % stats), up to the
+  second-highest degree of the level cap, replaced again at a teleport. The original has nothing like it.
+- `POST /v1/characters/{name}/autoequip` (docs/CONTROL_API.md, "Auto-equip"); the feed's `teleported`. The
+  rules are in `server/internal/session/autoequip1181.go`; when to call it is a tool's (OpenFilter's
+  `[ingame.auto_equip]`). With no tool nothing changes.
+- The user's rules: every slot is replaced, the player's own pieces go to the bag; the kinds match what is
+  worn; the gear can be sold, for 1 gold; a European also gets a cleric rod in the bag, upgraded with the set.
+- The degree comes from plain white weapons (level 101 is degree 11). MEASURED: two event weapons of degree
+  12 ask for level 5, so the whole table cannot be used.
+- The mark is the instance's name string (round 801), which worn gear did not keep: `equipment_slots` has a
+  `creator` column now.
+- Dismantling a marked piece is refused, or the 1-gold rule would be worth nothing.
+- 80 % is 25 of 31 steps in every variance group.
+- Tests: `session/autoequip1181_test.go`, `equipment/creator1181_test.go`, `shop/autogear1181_test.go`,
+  `control/autoequip1181_test.go`, `ui/hud/server_window_test.gd`.
 
 ## Round 1180 — blocked words in chat
 

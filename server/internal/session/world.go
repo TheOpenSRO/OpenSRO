@@ -1844,7 +1844,7 @@ func enterOwned(ctx context.Context, sess *gateway.Session, owned *character.Cha
 		clusterArrived(sess, arrived)
 	}
 	if inWorld && guard {
-		holdArrival(viewDeps{ctx: ctx, hub: hub, eq: eq, chars: chars, zerk: zerk}, arrived, "enter world", nil)
+		holdArrival(viewDeps{ctx: ctx, hub: hub, eq: eq, chars: chars, zerk: zerk}, arrived, enterWorldVia, nil)
 	} else if inWorld {
 		arrivePlayer(viewDeps{ctx: ctx, hub: hub, eq: eq, chars: chars, zerk: zerk}, arrived)
 	}

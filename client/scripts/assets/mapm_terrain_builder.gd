@@ -75,7 +75,7 @@ const TILE_SIZE := 20.0
 ## real ground variety.
 const UNKNOWN_TILE_COLOR := Color(0.5, 0.5, 0.5)
 
-## Every opaque pass's render priority. Until round 1183 a flat base surface lay
+## Every opaque pass's render priority. Until round 1184 a flat base surface lay
 ## under them, at -1 (round 580: two coplanar surfaces at one priority are drawn
 ## in the order of their materials' RIDs, and after a reconnect that put the
 ## base on top, the white ground). Every quad has exactly one opaque pass on the

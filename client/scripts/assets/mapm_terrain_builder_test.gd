@@ -130,7 +130,7 @@ static func _mesh_fingerprint(mesh: ArrayMesh) -> Array:
 ## count, index sum, position x/y/z sums, UV and UV2 sums (thousandths), then
 ## textured, transparency, shading mode, depth draw mode, ao, ao on UV2.
 ## Case A: the -1 fallback pass, opaque 1, opaque 2, blend 2. Case B: the -1
-## pass, opaque 1 -- ID 2 unresolved, so no overlay. (Round 1183 dropped each
+## pass, opaque 1 -- ID 2 unresolved, so no overlay. (Round 1184 dropped each
 ## case's first row, the flat base; the other rows are untouched.)
 ## **Round 610 changed two columns on purpose**, by the texture rules read out
 ## of the retail client (MapmTerrainBuilder.TEXTURE_MATRIX_SCALES and
@@ -227,7 +227,7 @@ func _test_surfaces_path() -> void:
 	_check(MapmTerrainBuilder.build_full_region_arrays(MapmReader.ParsedRegion.new()).is_empty(),
 		"build_full_region_arrays rejects a region without a real 6x6 block grid")
 
-## Round 1183: no flat base lies under the opaque passes any more (round 580's
+## Round 1184: no flat base lies under the opaque passes any more (round 580's
 ## white ground was that base drawn on top). It may be left out because every
 ## quad of the grid has exactly one opaque pass, on both its triangles, the
 ## quads without a texture included.

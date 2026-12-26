@@ -92,6 +92,9 @@ func ControlWrites(d ControlWriteDeps) *control.Writes {
 		if d.GM.Inv != nil {
 			out.TakeItem = w.take
 		}
+		if d.Hub != nil && d.GM.Inv != nil && d.GM.Equip != nil && d.GM.Items != nil && d.GM.Skills != nil {
+			out.AutoEquip = w.autoEquip // round 1181
+		}
 	}
 	if d.Warehouse != nil || d.GuildChest != nil {
 		out.StorageGive = w.give

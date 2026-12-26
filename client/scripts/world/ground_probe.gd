@@ -677,7 +677,7 @@ func _texture_files() -> Dictionary:
 	return out
 
 ## A terrain surface's part in MapmTerrainBuilder._textured_surfaces_from_cells:
-## surface 0 the flat base (none since round 1183; the meta "terrain_base"
+## surface 0 the flat base (none since round 1184; the meta "terrain_base"
 ## marks one), then one opaque pass per dominant tile ID
 ## ("opaque_flat" when it has no texture: the quads whose ID did not resolve),
 ## then the alpha overlays.
@@ -1325,7 +1325,7 @@ func _fix_state() -> String:
 		if int(base[key]) < int(lowest[key]):
 			fixed += 1
 	if regions == 0:
-		return "no base surface (round 1183 removed it, so nothing can cover the passes)"
+		return "no base surface (round 1184 removed it, so nothing can cover the passes)"
 	var verdict := "with the fix" if regions > 0 and fixed == regions else ("WITHOUT the fix" if fixed == 0 else "partly fixed")
 	return "%s: %d of %d regions draw their base first by render priority" % [verdict, fixed, regions]
 

@@ -258,7 +258,7 @@ class Templates:
 
 	func _assemble_task(model: String, assemble: Callable) -> void:
 		var sw := Time.get_ticks_usec()
-		# Round 1181: the first assembly of a run alone (round 1096: threads
+		# Round 1182: the first assembly of a run alone (round 1096: threads
 		# that run a line for the first time together can crash the engine).
 		var first := not _warm
 		if first:

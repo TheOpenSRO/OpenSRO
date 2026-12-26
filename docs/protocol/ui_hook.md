@@ -26,6 +26,11 @@ Test vectors (`server/internal/uihook` `TestMenu`, `TestHud`, `TestReports`; `cl
 the hello is `01`; a menu pick of `events` is `01 06 00 65 76 65 6e 74 73`; a HUD line removed is
 `00`, the id, `00 00`, then `00 00 00 00 00`.
 
+**A button of its own (round 1181, client).** The entry `of.autoequip` is drawn as a button beside the
+menu's, with `maxiguard\menu\images\autoequip.png`, `_focus.png` and `_onpress.png`, and is then not in
+the menu. The pick is the same report 1. A client without those files, or an older one, shows it in the
+menu.
+
 ### When
 
 - **The hello**: once per connection, right after the client's login is accepted (OpenSRO's own

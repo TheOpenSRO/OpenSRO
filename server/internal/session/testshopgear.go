@@ -38,11 +38,21 @@ var fullVariance = func() uint64 {
 // as any buy.
 func testShopInstance(ctx context.Context, itemID int64) (inventory.Instance, bool) {
 	dropOptions.RLock()
-	items, assign := dropOptions.items, dropOptions.assign
+	items := dropOptions.items
 	dropOptions.RUnlock()
+	return perfectInstance(ctx, items, itemID, TestShopPlus, fullVariance)
+}
+
+// perfectInstance is itemID with every standard blue option of its degree at
+// its highest value, this plus and these white stats; ok false as
+// testShopInstance's.
+func perfectInstance(ctx context.Context, items ItemLookup, itemID int64, plus uint8, variance uint64) (inventory.Instance, bool) {
 	if items == nil {
 		return inventory.Instance{}, false
 	}
+	dropOptions.RLock()
+	assign := dropOptions.assign
+	dropOptions.RUnlock()
 	it, err := items.GetItem(ctx, itemID)
 	if err != nil || it == nil || !isEquipment(it) {
 		return inventory.Instance{}, false
@@ -55,7 +65,7 @@ func testShopInstance(ctx context.Context, itemID int64) (inventory.Instance, bo
 	if avatar.IsAvatarItem(it) {
 		return inventory.Instance{}, false
 	}
-	inst := inventory.Instance{Variance: fullVariance, OptLevel: TestShopPlus, Durability: durability.Untracked}
+	inst := inventory.Instance{Variance: variance, OptLevel: plus, Durability: durability.Untracked}
 	table := magicOptions.Load()
 	var opts []alchemy.Option
 	for _, o := range magicopt.FullBlue(table, assign, magicopt.DropItem{
@@ -70,7 +80,7 @@ func testShopInstance(ctx context.Context, itemID int64) (inventory.Instance, bo
 	if lookup, ok := items.(inventory.DurabilityLookup); ok {
 		lo, hi, tracked, err := lookup.DurabilityRange(ctx, itemID)
 		if err == nil && tracked && durability.Tracked(lo, hi) {
-			inst.Durability = alchemy.MaxDurability(durability.MaxDurability(lo, hi, fullVariance), opts, table)
+			inst.Durability = alchemy.MaxDurability(durability.MaxDurability(lo, hi, variance), opts, table)
 		}
 	}
 	return inst, true

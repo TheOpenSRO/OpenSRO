@@ -1590,7 +1590,7 @@ Today:
 
 - [ ] **Per-object draw distance from the Video tab's Background/Character Sight Range.** READ what retail culls at each setting.
 - [ ] **LODs.** First check whether retail's .bms/.bsr carry their own LOD meshes. Otherwise generate them at load (ImporterMesh.generate_lods, or a cached simplification); OURS.
-- [x] **Occlusion culling:** MEASURED in round 1183 and not kept: no steady gain on an Intel HD 630 or an AMD handheld.
+- [x] **Occlusion culling:** MEASURED in round 1184 and not kept: no steady gain on an Intel HD 630 or an AMD handheld.
 - [ ] **Measure with the perf gate in a crowded town and on the low-end profile,** under both renderers.
 
 ### Bots and clientless play -- **noted by the user 2026-10-01; not scheduled**

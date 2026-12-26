@@ -1321,7 +1321,7 @@ const STREAM_CELLS_PER_FRAME := 1
 const TERRAIN_JOBS_IN_FLIGHT := 2
 ## Under the loading screen nothing else needs the cores, so the entry drain
 ## keeps up to this many cells preparing where the machine has the cores (OURS;
-## OPENSRO_LOAD_JOBS overrides it). MEASURED (round 1181, 28 threads): 4, 6 and
+## OPENSRO_LOAD_JOBS overrides it). MEASURED (round 1182, 28 threads): 4, 6 and
 ## 8 load no faster than 3, the main thread's commits being what is left.
 const LOADING_JOBS_MAX := 3
 static func _loading_jobs() -> int:
@@ -12621,7 +12621,7 @@ func _npc_record_model(rec: NpcSpawnNet.Record) -> String:
 		return ""
 	return StructureWorld.crystal_model(code, model, archive)
 
-## Round 1181: whether `rec` waits for its model, assembled off the main thread
+## Round 1182: whether `rec` waits for its model, assembled off the main thread
 ## as a monster's is; _pump_waiting_npcs places it. Until then every model a
 ## town's NPCs wear was assembled in the frame that placed them.
 func _npc_must_wait(rec: NpcSpawnNet.Record) -> bool:
@@ -12925,7 +12925,7 @@ func _qa_feed_local_npcs() -> void:
 		rec.region = (spawn.region_x << 8) | spawn.region_y
 		rec.local_position = spawn.local_position
 		# "angle": every record has one, as a server's do, so a load is timed
-		# without NpcFacing's stand-in walk (16 ms an NPC, round 1181).
+		# without NpcFacing's stand-in walk (16 ms an NPC, round 1182).
 		rec.has_angle = OS.get_environment("OPENSRO_QA_LOCAL_NPCS") == "angle"
 		_on_npc_spawned(rec)
 		fed += 1

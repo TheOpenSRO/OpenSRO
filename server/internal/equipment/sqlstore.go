@@ -30,6 +30,8 @@ ALTER TABLE equipment_slots ADD COLUMN IF NOT EXISTS adv_elixir SMALLINT NOT NUL
 ALTER TABLE equipment_slots ADD COLUMN IF NOT EXISTS quantity INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE equipment_slots ADD COLUMN IF NOT EXISTS model_item_id BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE equipment_slots ADD COLUMN IF NOT EXISTS sockets BYTEA NOT NULL DEFAULT ''::bytea;
+-- The instance's name string (round 1181), as inventory_slots.creator.
+ALTER TABLE equipment_slots ADD COLUMN IF NOT EXISTS creator TEXT NOT NULL DEFAULT '';
 `
 
 // SQLStore is a Store backed by PostgreSQL. Depends on an inventory.Store
@@ -126,7 +128,7 @@ func validSlot(slot Slot) bool {
 // Get implements Store.
 func (s *SQLStore) Get(ctx context.Context, characterID int64) ([]Equipped, error) {
 	rows, err := txn.Conn(ctx, s.db).QueryContext(ctx,
-		`SELECT slot, item_id, variance, durability, opt_level, mag_params, adv_elixir, quantity, model_item_id, sockets FROM equipment_slots WHERE character_id = $1`, characterID)
+		`SELECT slot, item_id, variance, durability, opt_level, mag_params, adv_elixir, quantity, model_item_id, sockets, creator FROM equipment_slots WHERE character_id = $1`, characterID)
 	if err != nil {
 		return nil, fmt.Errorf("equipment: listing equipped items: %w", err)
 	}
@@ -139,7 +141,7 @@ func (s *SQLStore) Get(ctx context.Context, characterID int64) ([]Equipped, erro
 		var variance int64
 		var opt, adv int
 		var params, sockets []byte
-		if err := rows.Scan(&slot, &e.ItemID, &variance, &e.Durability, &opt, &params, &adv, &e.Quantity, &e.Model, &sockets); err != nil {
+		if err := rows.Scan(&slot, &e.ItemID, &variance, &e.Durability, &opt, &params, &adv, &e.Quantity, &e.Model, &sockets, &e.Creator); err != nil {
 			return nil, fmt.Errorf("equipment: scanning row: %w", err)
 		}
 		e.Slot = Slot(slot)
@@ -231,11 +233,11 @@ func (s *SQLStore) Equip(ctx context.Context, characterID int64, slot Slot, inve
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO equipment_slots (character_id, slot, item_id, variance, durability, opt_level, mag_params, adv_elixir, quantity, model_item_id, sockets) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		`INSERT INTO equipment_slots (character_id, slot, item_id, variance, durability, opt_level, mag_params, adv_elixir, quantity, model_item_id, sockets, creator) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		 ON CONFLICT (character_id, slot) DO UPDATE SET item_id = excluded.item_id, variance = excluded.variance, durability = excluded.durability,
-		   opt_level = excluded.opt_level, mag_params = excluded.mag_params, adv_elixir = excluded.adv_elixir, quantity = excluded.quantity, model_item_id = excluded.model_item_id, sockets = excluded.sockets`,
+		   opt_level = excluded.opt_level, mag_params = excluded.mag_params, adv_elixir = excluded.adv_elixir, quantity = excluded.quantity, model_item_id = excluded.model_item_id, sockets = excluded.sockets, creator = excluded.creator`,
 		characterID, int(slot), incoming.ItemID, int64(inst.Variance), inst.Durability,
-		int(inst.OptLevel), inventory.EncodeMagParams(inst.MagParams), int(inst.AdvElixir), count, inst.Model, inventory.EncodeSockets(inst.Sockets)); err != nil {
+		int(inst.OptLevel), inventory.EncodeMagParams(inst.MagParams), int(inst.AdvElixir), count, inst.Model, inventory.EncodeSockets(inst.Sockets), inst.Creator); err != nil {
 		return fmt.Errorf("equipment: equipping item: %w", err)
 	}
 	return tx.Commit()
@@ -258,9 +260,10 @@ func (s *SQLStore) Unequip(ctx context.Context, characterID int64, slot Slot) er
 	var itemID, variance, model int64
 	var dura, opt, adv, qty int
 	var params, sockets []byte
+	var creator string
 	err = tx.QueryRowContext(ctx,
-		`SELECT item_id, variance, durability, opt_level, mag_params, adv_elixir, quantity, model_item_id, sockets FROM equipment_slots WHERE character_id = $1 AND slot = $2 FOR UPDATE`,
-		characterID, int(slot)).Scan(&itemID, &variance, &dura, &opt, &params, &adv, &qty, &model, &sockets)
+		`SELECT item_id, variance, durability, opt_level, mag_params, adv_elixir, quantity, model_item_id, sockets, creator FROM equipment_slots WHERE character_id = $1 AND slot = $2 FOR UPDATE`,
+		characterID, int(slot)).Scan(&itemID, &variance, &dura, &opt, &params, &adv, &qty, &model, &sockets, &creator)
 	if err == sql.ErrNoRows {
 		return ErrSlotEmpty
 	}
@@ -269,7 +272,7 @@ func (s *SQLStore) Unequip(ctx context.Context, characterID int64, slot Slot) er
 	}
 
 	if err := s.inv.AddItemInstance(ctx, characterID, itemID, max(1, qty), inventory.Instance{Variance: uint64(variance), Durability: dura,
-		OptLevel: uint8(opt), MagParams: inventory.DecodeMagParams(params), AdvElixir: uint8(adv), Model: model, Sockets: inventory.DecodeSockets(sockets)}); err != nil {
+		OptLevel: uint8(opt), MagParams: inventory.DecodeMagParams(params), AdvElixir: uint8(adv), Creator: creator, Model: model, Sockets: inventory.DecodeSockets(sockets)}); err != nil {
 		return fmt.Errorf("equipment: returning item to inventory: %w", err)
 	}
 	res, err := tx.ExecContext(ctx,
@@ -308,10 +311,10 @@ func (s *SQLStore) SetInstance(ctx context.Context, characterID int64, slot Slot
 		return ErrInvalidSlot
 	}
 	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
-		`UPDATE equipment_slots SET variance = $1, durability = $2, opt_level = $3, mag_params = $4, adv_elixir = $5, model_item_id = $8, sockets = $9
+		`UPDATE equipment_slots SET variance = $1, durability = $2, opt_level = $3, mag_params = $4, adv_elixir = $5, model_item_id = $8, sockets = $9, creator = $10
 		 WHERE character_id = $6 AND slot = $7`,
 		int64(inst.Variance), inst.Durability, int(inst.OptLevel), inventory.EncodeMagParams(inst.MagParams), int(inst.AdvElixir),
-		characterID, int(slot), inst.Model, inventory.EncodeSockets(inst.Sockets))
+		characterID, int(slot), inst.Model, inventory.EncodeSockets(inst.Sockets), inst.Creator)
 	if err != nil {
 		return fmt.Errorf("equipment: setting the instance of slot %d: %w", slot, err)
 	}
@@ -338,6 +341,25 @@ func (s *SQLStore) SpendWorn(ctx context.Context, characterID int64, slot Slot, 
 		return 0, fmt.Errorf("equipment: spending slot %d: %w", slot, err)
 	}
 	return left, nil
+}
+
+// PutWorn implements Dresser.
+func (s *SQLStore) PutWorn(ctx context.Context, characterID int64, slot Slot, itemID int64, inst inventory.Instance) error {
+	if !validSlot(slot) {
+		return ErrInvalidSlot
+	}
+	res, err := txn.Conn(ctx, s.db).ExecContext(ctx,
+		`INSERT INTO equipment_slots (character_id, slot, item_id, variance, durability, opt_level, mag_params, adv_elixir, model_item_id, sockets, creator)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (character_id, slot) DO NOTHING`,
+		characterID, int(slot), itemID, int64(inst.Variance), inst.Durability, int(inst.OptLevel), inventory.EncodeMagParams(inst.MagParams),
+		int(inst.AdvElixir), inst.Model, inventory.EncodeSockets(inst.Sockets), inst.Creator)
+	if err != nil {
+		return fmt.Errorf("equipment: putting on slot %d: %w", slot, err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrSlotTaken
+	}
+	return nil
 }
 
 // DiscardWorn implements AmmoStore.
