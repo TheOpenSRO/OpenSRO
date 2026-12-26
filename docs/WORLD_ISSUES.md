@@ -8252,7 +8252,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - Pets, mounts, transports and mercenaries stop at a closed fortress gate or a standing barricade, and at the other things that stop a player there (towers, the heart, a closed door in an instance such as Capture the Flag's). They walked through them before.
 - READ s:0x4aac00 (slot `+0x4d4`): every COS class has the same function for this as CGObjChar, and so do monsters; a player's (s:0x4ef480) calls it first. It looks at the event zone's type, not at who walks or for which guild.
 - A pet that stays behind a gate is put on its owner after its tenth stopped move (round 1056); a mount or transport stays.
-- OPEN: monsters have the same function in the original; ours do not look at gates yet.
+- Monsters have the same function in the original; ours stop at gates since round 1116.
 - A server change: it needs a server update.
 
 ## Round 1110 — Attack skills without a target are refused in a town (pull request #31 from Zeidev)

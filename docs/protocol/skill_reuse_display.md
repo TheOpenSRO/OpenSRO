@@ -63,13 +63,14 @@ is 128 x 128; it is not drawn by this function.)
 - So the skill window's slot is drawn by the same `0x685e50` -> `0x67cfb0` branch as the bar's,
   sweep and flash alike (not the number: its kind is 0x49, not 0x0c).
 
-## 4. Other slots `0x67cfb0` gives a sweep (OPEN, not built here)
+## 4. Other slots `0x67cfb0` gives a sweep (built for the bag and the quick slots)
 
 The same function draws the same +0x620 sheet, at the same 1/16 cells, for item slots: kinds 0x46,
 0x47, 0x33, 0x45, 0x13, 0x91, 0x21, 0x1a and quick slots of sub-kind 0x46 / 0x47 (or 0x8c with
 0x46), from the item cool-time functions `0x9b94d0` / `0x9ba560` / `0x9ba680` keyed by the item's
 type (`0x67dac0..0x67de4a`; the slot must hold an item, +0x390 with +0x28 set); and kind 0x0c sub-kind 0x4a when +0x658 is 100 and +0x65c is 0x3f7,
-from `IFMainPopup` `0x6a2b70` / `0x6a2b60`. OpenSRO draws no item re-use display anywhere.
+from `IFMainPopup` `0x6a2b70` / `0x6a2b60`. OpenSRO draws the items' re-use since
+round 826 (`world/item_cooldowns.gd`), in the bag and on the quick slots.
 
 ## 5. OpenSRO
 

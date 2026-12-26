@@ -107,7 +107,7 @@ Read 2026-10-11 from SR_GameServer.exe (gs) and sro_client.exe (c); implemented 
 - Every worn item's 'cri' / 'bri' is an entry of the same param, so they sum across items (a
   non-weapon's own critical and a non-shield's own block are taken as 0, INFERRED).
 
-**Not built (OPEN or OURS):** the absorbs (params 7/8; OpenSRO models no flat absorb); the
+**Not built (OPEN or OURS):** the
 regeneration, resist and avatar options; 'hpna' (a percent of the HP chain); the requirement gate
 (PublishEquipItemParams first checks CheckEquipRequirements 0x4919e0; OpenSRO checks requirements
 only when an item is put on); the set items' opt-level bonus (0x4bb680). A character's bonus is

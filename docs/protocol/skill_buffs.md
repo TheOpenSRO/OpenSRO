@@ -172,7 +172,8 @@ buff starts. `deploy/README.md` has the steps and a check query.
      (0x300c `UIIT_SKILL_USE_FAIL_OVERLAP`'s text, MEASURED in `textuisystem.txt`) when the recast
      rule below refuses, **before anything is spent** — the gate precedes EngageSkill;
    - no reach test, no blow: SkillAction_Buff (`0x5830b0`) resolves none when it engages. An
-     imbue's `att` acts on the caster's later blows — **OPEN, not modelled**;
+     imbue's `att` acts on the caster's later blows
+     (`skillimbue.go`, skill_attack.md "The imbue");
    - costs, cooldown and the group timer as before; then the record starts and the zone hears it.
    - Target_Required 0: the targets are the caster (INFERRED, spec §2.2: no `efr`).
      Target_Required 1 with a friendly group: **the character the cast names** (round 622,
@@ -193,7 +194,7 @@ buff starts. `deploy/README.md` has the steps and a check query.
      it landed on the caster;
    - an **imbue** (kind 3 with `att`, e.g. Ice River Force) is a caster buff whatever targetType it
      is sent with: SkillAction_Buff resolves no blow when it engages, and its `att` acts on the
-     caster's later blows (OPEN, not modelled).
+     caster's later blows (`skillimbue.go`).
 3. **A ground cast** — the row carries `tele`:
    - it needs targetType 2 and `TargetLand`; anything else is refused (`groundRefusal`, OURS text).
      READ: FUN_005862e0 returns 0 when the context's position list is empty and the builder aborts;
@@ -463,8 +464,8 @@ the book today.
   at `+0x244` keyed by the code; what files entries there was not read (the `P`-named passives
   `SKILL_EU_ROG_STEALTHP_TIME_*` and `SKILL_EU_WARLOCK_MINDP_MAINTAIN_*` carry the codes too, which
   suggests passive skills -- INFERRED only). Rows naming a code
-  (MEASURED, a literal scan): `DTDR` 142 kind-3 / 4 kind-4, `RPBU` 10 / 6, `STDU` 9 / 9. OpenSRO
-  keeps no passive records, so the extension stays 0 -- **OPEN, not modelled**.
+  (MEASURED, a literal scan): `DTDR` 142 kind-3 / 4 kind-4, `RPBU` 10 / 6, `STDU` 9 / 9. The
+  caster's passives give the extension (`passives.go`, passiveBuff).
   `session.RunBuffTicker` polls every 100 ms (OURS, as regen's poll is; retail's book update runs
   per server frame, period OPEN); the test itself is exact to the millisecond.
 - **Toggles** (kind 3 without `dura`, carrying `onff`): the MP drain and its end are modelled since
@@ -768,8 +769,8 @@ The same code runs all of them:
   equal to the cost pays it, to 0); otherwise `vslot 0x308(0, cost, 4)` takes the MP and the clock is
   re-stamped (0x5852df..0x5852eb). Between the test and the take a row with `BDMD` (`+0x554`) scales
   the cost by `(1 - v/100)` with `v` from the entry `FUN_005a0330` finds in the caster's book map
-  (0x58528a..0x5852cb) -- the MP test is against the unscaled cost. **Not modelled (OPEN):** OpenSRO
-  keeps none of the passive entries that map holds.
+  (0x58528a..0x5852cb) -- the MP test is against the unscaled cost. Built the same way
+  (`walls.go`, with the caster's passives).
 - **The recast is the switch-off** -- `CGCharAutoCommandActor::Tick_UseSkill` phase 0
   (0x4ae622..0x4ae64d): after its first two refusals (0x3003 for a missing skill, 0x3030 from
   `FUN_0049a1b0`), for a row with `onff`, `FUN_0059ef90` finds the first record of the skill on the
