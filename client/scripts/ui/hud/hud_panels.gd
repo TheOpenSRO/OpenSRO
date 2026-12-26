@@ -22,6 +22,7 @@ const HudMainPopup = preload("res://scripts/ui/hud/hud_main_popup.gd")
 const ErrorText = preload("res://scripts/net/error_text.gd")
 const GuildWindow = preload("res://scripts/ui/hud/guild_window.gd")
 const QuestWindow = preload("res://scripts/ui/hud/quest_window.gd")
+const QuestHelper = preload("res://scripts/ui/hud/quest_helper.gd")
 const AlchemyWindow = preload("res://scripts/ui/hud/alchemy_window.gd")
 const OptionWindow = preload("res://scripts/ui/hud/option_window.gd")
 const GoldColor = preload("res://scripts/ui/gold_color.gd")
@@ -1978,6 +1979,8 @@ func _quest_window() -> QuestWindow:
 	window.quest_selected.connect(func(id: int) -> void: NetClient.quest.set_tracked(id))
 	window.detail_requested.connect(func(id: int) -> void: _quest_hud().open_detail(id))
 	window.map_requested.connect(_on_quest_map)
+	window.helper_requested.connect(_on_quest_helper)
+	window.helped = NetClient.quest.helper
 	window.fill_log(NetClient.quest.entries())
 	_windows[QUEST_ID] = window
 	return window
@@ -2004,12 +2007,49 @@ func _on_quest_map(id: int) -> void:
 		wm.show_quest(view, q.code if q != null else "")
 	NetClient.quest.set_tracked(id)
 
+## The quest helper (quest_helper.gd, round 1166), made when first needed.
+var quest_helper: QuestHelper = null
+
+## A quest's check box: into the helper or out of it, or the system line when
+## three are in it (0x6e55d0 -> 0x7781b0(0, ..)) and the box unticked.
+func _on_quest_helper(id: int, on: bool) -> void:
+	if NetClient.quest.set_helped(id, on):
+		return
+	exchange_system_line.emit(_builder.resolve_text("UIIT_CTL_QUEST_HELPER_FULL"), HudSystemMessage.TYPE_ALWAYS)
+	_refresh_quest_checks()
+
+func _refresh_quest_checks() -> void:
+	var window := _windows.get(QUEST_ID) as QuestWindow
+	if window != null:
+		window.helped = NetClient.quest.helper
+		window.refresh()
+
+func _refresh_quest_helper() -> void:
+	var chosen := NetClient.quest.helper_entries()
+	if quest_helper == null:
+		if chosen.is_empty():
+			return
+		quest_helper = QuestHelper.new()
+		quest_helper.name = "QuestHelper"
+		if not quest_helper.build(_builder):
+			print("HudPanels: the quest helper is unavailable (%s did not build)" % QuestHelper.LAYOUT)
+			quest_helper.free()
+			quest_helper = null
+			return
+		quest_helper.tables = _quest_hud().tables
+		# Behind every window.
+		add_child(quest_helper)
+		move_child(quest_helper, 0)
+	quest_helper.show_quests(chosen)
+
 ## The quest log changed (NetClient.quest, round 785): the list redraws.
 func _on_quest_log_changed() -> void:
 	var window := _windows.get(QUEST_ID) as QuestWindow
 	if window != null:
 		window.player_level = _party_match_level()
+		window.helped = NetClient.quest.helper
 		window.fill_log(NetClient.quest.entries())
+	_refresh_quest_helper()
 	var hud := _quest_hud()
 	if hud.detail != null and is_instance_valid(hud.detail) and hud.detail.visible:
 		if NetClient.quest.active.has(hud.detail_quest):
@@ -10415,6 +10455,9 @@ func connect_net() -> void:
 	# the quest messages drive the talk pages, the reward window and the
 	# detail (round 785, QuestHud).
 	NetClient.quest.log_changed.connect(_on_quest_log_changed)
+	NetClient.quest.helper_changed.connect(func() -> void:
+		_refresh_quest_checks()
+		_refresh_quest_helper())
 	NetClient.quest.talk_page.connect(func(page: QuestNet.TalkPage) -> void: show_quest_page(page))
 	NetClient.quest.reward_window.connect(func(id: int, text: String) -> void: _quest_hud().open_reward(id, text))
 	NetClient.quest.reward_result.connect(func(ok: bool, error: int) -> void:

@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.836 (2026-12-26)
+
+The Rogue's Mask of the Monster follows the original, and new players get the guardian's icon
+
+- A mask can only be made from a general monster. Champions, giants, elites and uniques are refused, with the original's message. This needs a server on this version.
+- The skill's description now says that it makes a mask, and up to which monster level.
+- While you are in a monster's shape, your name floats above the monster instead of inside it.
+- Below level 40, while you are in no academy, an icon blinks under the minimap as in the original. A click opens Guardian Matching, where you can find a guardian, and the first time also shows the guide's page about it.
+
 ## v0.1.835 (2026-12-26)
 
 The world map shows a fortress's gates, towers and fences
@@ -194,14 +203,4 @@ Pets stop at fortress gates
 - You can put an avatar item you are wearing on the quick slot bar. The slot works once the item is back in your bag.
 - For GMs: /goto with a unique's name takes you to where it stands now.
 - The server must be updated for all of these but the quick slot.
-- Thanks to Zeidev for all of them.
-
-## v0.1.816 (2026-12-25)
-
-The helper mark
-
-- The Helper action works: it puts the helper mark over your character for everyone around to see, and takes it off again. The mark is kept when you log out. A Free PvP cape or a guild war mark is shown instead of it while you have one.
-- The beginner's mark goes away for everyone as soon as you reach level 20.
-- Attack skills that need no target can no longer be used while you stand in a town. You can still attack a monster outside from there with an aimed skill.
-- The client and the server must be updated together for these changes.
 - Thanks to Zeidev for all of them.

@@ -25,6 +25,8 @@ signal reward_result(ok: bool, error: int)
 signal abandon_result(ok: bool, quest_id: int, error: int)
 signal claim_result(ok: bool, quest_id: int, error: int)
 signal marks_changed()
+## The quests of the quest helper changed (round 1166).
+signal helper_changed()
 ## A message that moves items in or out of the bag server-side (an add, a
 ## removal, a reward taken): the inventory should be asked for again.
 signal bag_may_have_changed()
@@ -37,6 +39,12 @@ var completed: Dictionary = {}
 var marks: Dictionary = {}
 ## The tracked quest, 0 for none.
 var tracked := 0
+## The quests ticked for the quest helper, in the order ticked, at most
+## HELPER_MAX (READ c:0x6e5626, round 1166). A new world entry keeps them
+## (c:0x787976 / c:0x787184), so reset() leaves them; the log that follows
+## drops those the character does not have.
+var helper: Array = []
+const HELPER_MAX := 3
 var has_log := false
 ## How messages leave (op, payload); NetClient sets it.
 var send: Callable
@@ -85,6 +93,27 @@ func entries() -> Array:
 			out.append([id, active[id]])
 	return out
 
+## Puts a quest in the helper or takes it out. False when it is full.
+func set_helped(quest_id: int, on: bool) -> bool:
+	if on == helper.has(quest_id):
+		return true
+	if on and helper.size() >= HELPER_MAX:
+		return false
+	if on:
+		helper.append(quest_id)
+	else:
+		helper.erase(quest_id)
+	helper_changed.emit()
+	return true
+
+## The helper's quests as [id, View] pairs, in the order ticked.
+func helper_entries() -> Array:
+	var out: Array = []
+	for id in helper:
+		if active.has(id):
+			out.append([id, active[id]])
+	return out
+
 func set_tracked(quest_id: int) -> void:
 	if tracked == quest_id:
 		return
@@ -109,6 +138,7 @@ func handle(data: PackedByteArray, op: int) -> void:
 				completed[int(id)] = true
 			for pair in l.active:
 				_put(int(pair[0]), pair[1])
+			helper = helper.filter(func(id: int) -> bool: return active.has(id))
 			has_log = true
 			print("Quest: log -- %d active, %d completed" % [active.size(), completed.size()])
 			log_changed.emit()
@@ -184,6 +214,7 @@ func apply_update(u: QuestNet.Update) -> void:
 		QuestNet.UPDATE_REMOVE, QuestNet.UPDATE_DROPPED:
 			active.erase(u.quest_id)
 			order.erase(u.quest_id)
+			helper.erase(u.quest_id)
 			if u.kind == QuestNet.UPDATE_DROPPED:
 				completed[u.quest_id] = true
 			if tracked == u.quest_id:

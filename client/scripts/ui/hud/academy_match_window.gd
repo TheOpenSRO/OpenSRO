@@ -106,9 +106,10 @@ class_name AcademyMatchWindow
 ## Round 866: the guardian's question (0x747E down, c:0x890fa0) is
 ## AcademyJoinAskBox and its answer 0x347F AcademyFlow's; the joining window
 ## runs in the academy's mode (PartyJoinProgress.build_academy).
-## OPEN, not built: the column headers' sorting (60..67 -> 0x7727c0 and the
-## comparers 0x769550..0x7698d0).
+## Round 1166: the column headers but Title sort the rows held (60..67 ->
+## 0x7727c0, match_sort.gd).
 
+const MatchSort = preload("res://scripts/ui/hud/match_sort.gd")
 const ROWS := 12
 const SLOT_LAYOUT := "resinfo\\ifmentormatchslot.txt"
 const OWN_ROW_COLOR := Color8(135, 233, 255)
@@ -165,6 +166,7 @@ var own: AcademyNet.MatchRow = null
 var shown: Array = []
 var _scroll := 0
 var selected_slot := -1
+var _sort := MatchSort.new()
 ## 0xeebf20: 1 / 2 when the client deleted its own entry for a full role.
 var pull_flag := 0
 var refresh_locked_ms := 0
@@ -341,6 +343,11 @@ func _wire_buttons() -> void:
 		var b := node(n) as BaseButton
 		if b != null:
 			b.pressed.connect(map[n])
+	var keys := sort_keys()
+	for n in keys:
+		var b := node(n) as BaseButton
+		if b != null:
+			b.pressed.connect(press_header.bind(n))
 	var list := node("GDR_MENTORMATCH_SLOTLIST_BLACKSQUARE")
 	if list != null:
 		list.gui_input.connect(_on_list_input)
@@ -537,6 +544,25 @@ func _on_list_input(e: InputEvent) -> void:
 	var mb := e as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		scroll_by(-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+
+## Each header button and what it sorts by: the Level column by the highest
+## level (+0x09), the member column by its text of the apprentices alone
+## (0x7717c0), though it shows all members.
+func sort_keys() -> Dictionary:
+	return {
+		"GDR_MENTORMATCH_SLOTLIST_ID_BTN": func(r: AcademyNet.MatchRow) -> int: return r.entry_id,
+		"GDR_MENTORMATCH_SLOTLIST_LEVEL_BTN": func(r: AcademyNet.MatchRow) -> int: return r.max_level,
+		"GDR_MENTORMATCH_SLOTLIST_RACE_BTN": func(r: AcademyNet.MatchRow) -> int: return _race(r),
+		"GDR_MENTORMATCH_SLOTLIST_NAME_BTN": func(r: AcademyNet.MatchRow) -> String: return r.guardian.to_lower(),
+		"GDR_MENTORMATCH_SLOTLIST_GRADUATE_BTN": func(r: AcademyNet.MatchRow) -> int: return r.graduates,
+		"GDR_MENTORMATCH_SLOTLIST_NUM_BTN": func(r: AcademyNet.MatchRow) -> String: return "%d/8" % r.apprentices,
+		"GDR_MENTORMATCH_SLOTLIST_GRADE_BTN": func(r: AcademyNet.MatchRow) -> int: return r.rank,
+	}
+
+func press_header(header: String) -> void:
+	_sort.press(header, shown, sort_keys()[header])
+	selected_slot = -1
+	refresh()
 
 ## A click (0x770e40): the old selection's bar off, the clicked slot's on when
 ## it holds a row.

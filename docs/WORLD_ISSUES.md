@@ -7483,6 +7483,28 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1166 — the quest helper, sorting in the matching windows
+
+- The quest window's check boxes did nothing. They now fill `CNIFMiniQuestWnd` (`res_ui\questminilist.2dt`,
+  `ui/hud/quest_helper.gd`): up to three quests with their objectives at the right of the screen. READ:
+  - The box (c:0x6e55d0) adds the quest at the end or takes it out; a fourth is refused with
+    UIIT_CTL_QUEST_HELPER_FULL and the box unticked. The last one out takes the window away.
+  - Placed at the screen's width less 0x144 and the file's y (c:0x5c4ef0); a slot is as high as its lines and
+    the next one follows it (c:0x5c89d0).
+  - A slot (c:0x5c8320): "[Party] name" or "[Guild] name" by the quest's divide type (1, 2), else the name;
+    each objective as "[status] text" in the status's colour. The button folds it to its title (c:0x5c8c60).
+  - A changed quest redraws, a removed one goes, and a new world entry keeps the choice (c:0x787976, c:0x787184).
+- OURS: a fold follows its quest when the slots move up; only the buttons take the mouse, so the ground
+  between the lines can still be clicked; it is drawn behind the windows.
+- Seen in a real client: ticking three quests, their objectives, and the refusal of a fourth.
+- OPEN: whether the original's choice outlives a change of character.
+- The column headers of Party Matching (c:0x73e050) and Guardian Matching (c:0x7727c0) sort the rows held
+  (`ui/hud/match_sort.gd`). READ: the first click from the highest, the next from the lowest; another header
+  starts over; the selection is let go; Title does not sort; names without case; members and level range as
+  their texts (INFERRED that these two also start from the highest). Guardian Matching's member column sorts by
+  the apprentices alone (c:0x7717c0). OURS: equal rows keep their order.
+- A Party Matching row's tooltip says how the party shares experience and items (READ c:0x740750).
+
 ## Round 1165 — the key map's rows without a default key
 
 - Six rows of the Options window's Key Map have no key of their own, and a key bound to one did nothing here.

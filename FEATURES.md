@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.837**, updated 2026-12-26.
+Client **v0.1.838**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -239,7 +239,7 @@ Find a party, start a guild or train apprentices.
 | Party | ✅ Supported | Invite or remove members. Your party survives a disconnect. |
 | Party EXP and item sharing | ✅ Supported | Choose how your party shares experience and loot. |
 | Party HUD | ✅ Supported | Track party members’ HP, MP and positions on both maps. |
-| Party matching | ✅ Supported | List a party, find a group or respond to join requests. |
+| Party matching | ✅ Supported | List a party, find a group or respond to join requests. Click a column to sort. |
 | Guild creation | ✅ Supported | Create a guild at the guild manager |
 | Guild invites | ✅ Supported | Invite a selected player from the guild window. |
 | Guild ranks and permissions | ✅ Supported | Choose who can invite members, manage storage or post notices. |
@@ -315,7 +315,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Hover for bonuses and time left. Right-click to cancel eligible buffs. |
 | Target window with buffs | ✅ Supported | See the target’s HP and rank. Hover over status icons for details. |
-| Quest window | ✅ Supported | Track objectives, timers and quest locations. |
+| Quest window | ✅ Supported | Track objectives, timers and quest locations. Tick up to three quests to keep them on the screen. |
 | System message window and banners | ✅ Supported | System messages, notice banners and area names |
 | Action window | ✅ Supported | Sit, switch movement modes, use emotes or start a trade. |
 | Right-click player menu | ✅ Supported | Right-click another player to whisper, trade, invite, add a friend or follow. |
