@@ -183,6 +183,12 @@ that group's lines plus whispers and notices. Picking a tab also puts its mark
 in an empty chat line. Scroll back with the arrows, the thumb or the mouse
 wheel.
 
+**Whispers**: click a line in the chat, or a name in the whisper list (the first button
+above the chat), to write to that player. The button left of the chat line lists
+the chat commands and fills in the selected player's name.
+
+The filter button on the system message window chooses which messages it shows.
+
 **Globals** go to every player: right-click a *Global chatting* item in your
 bag, type the message in the "Chat to all" window and press **Use** (or
 Enter). Each message uses one item.

@@ -196,6 +196,14 @@ func submit(line: String) -> bool:
 				_call("chat_block", [true, String(args[0])])
 			else:
 				_log("Usage: /ban <name>")
+		"join", "guild":
+			# Round 1168: retail's guild invitation (UIIT_STT_CHAT_COMMAND_
+			# GUILD_INVITE1 / 2, c:0x7af4cf), to a player in sight.
+			var who := " ".join(args).strip_edges()
+			if who == "":
+				_log("Usage: /join <name> (asks a player near you to join your guild)")
+			else:
+				_call("guild_ask", [who])
 		"friend", "invite":
 			# Round 834: retail's own chat commands (UIIT_STT_CHAT_COMMAND_
 			# FRIEND_INVITE1 / 2, c:0x7af513): ask the named player to be

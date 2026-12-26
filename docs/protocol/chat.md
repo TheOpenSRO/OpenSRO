@@ -197,9 +197,12 @@ the guild.", UIIT_MSG_TC_ERROR_NOT_POSITION "You do not belong to an Academy.", 
 emptied (SetText "" at `0x7ad875`). OpenSRO's client knows the party and guild from their info
 answers; the server still refuses with its own codes.
 
-**Not built (OPEN):** the whisper list (`GDR_WHISPERLIST`, `0x7acfd0` adds to it; its button,
-ID 14, runs `0x7a99d0`, which shows the list when it is hidden and hides it otherwise), the
-chat-mode button and viewer (IDs 41/42), speech balloons
+The whisper list (`GDR_WHISPERLIST`, its button's `0x7a99d0`) is built since round 1168
+(`ui/hud/whisper_list.gd`).
+
+The chat-mode button and its viewer (IDs 41/42) are built too (`ui/hud/chat_command_list.gd`).
+
+**Not built (OPEN):** speech balloons
 (`0x9c77c0` for types 1, 3, 6, 0xd). The system message window (interface child 0x44, `0x7781b0`)
 is built since round 639 (docs/protocol/system_message.md): the chat's refusals go there, the
 group refusals with type 4 (`0x7ad866`) and the server's with type 0 (`0x877798`), and OpenSRO's

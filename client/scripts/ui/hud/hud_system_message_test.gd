@@ -45,6 +45,10 @@ func _builder() -> UiBuilder:
 	var builder := UiBuilder.new(null, null)
 	var cache: Dictionary = builder.get("_layout_cache")
 	cache["resinfo\\ifsystemmessage.txt"] = UiLayoutParser.parse(_layout())
+	var boxes := ""
+	for row in [["GAIN", 10, 44], ["FIGHT", 11, 65], ["STATUS", 12, 85], ["PARTY", 13, 105], ["GAME", 14, 126]]:
+		boxes += _control("GDR_COB_CB_" + row[0], "CIFCheckBox", row[1], "114,%d,16,16" % row[2])
+	cache["resinfo\\ifchatoptionboard.txt"] = UiLayoutParser.parse("Interface Text\n\nSection = Create,\"0,0,0,0\",\"0\"\n{\n" + boxes + "}\n")
 	return builder
 
 func _has(script: Script, method: String) -> bool:
@@ -71,6 +75,7 @@ func _initialize() -> void:
 	_static_checks(sys)
 	if sys != null:
 		await _window_checks(sys)
+		_board_checks(sys)
 	await _chat_sink_checks()
 	_world_checks()
 	if _failures == 0:
@@ -155,6 +160,30 @@ func _window_checks(sys: Script) -> void:
 
 ## The chat's own 0x7781b0 lines go to the system window: the group refusals
 ## with type 4 (0x7ad866), the server's refusals with type 0 (0x877798).
+## Round 1168: the filter board.
+func _board_checks(sys: Script) -> void:
+	var w: Control = sys.new(_builder())
+	root.add_child(w)
+	w.call("setup")
+	var board := w.find_child("GDR_SYETEM_MESSAGE_OPTBOARD", true, false) as Control
+	var button := w.find_child("GDR_SYETEM_MESSAGE_CHATOPTION_BTN", true, false) as BaseButton
+	button.pressed.emit()
+	_check(board.visible, "the filter button shows the board")
+	var box := func(n: String) -> TextureButton: return board.find_child("GDR_COB_CB_" + n, true, false).get_node("CheckBox")
+	_check(box.call("GAIN").button_pressed and not box.call("FIGHT").button_pressed and box.call("GAME").button_pressed,
+		"its boxes start as the filters do, FIGHT alone off")
+	box.call("GAIN").button_pressed = false
+	box.call("FIGHT").button_pressed = true
+	_check(not bool(w.call("add_message", 1, "gain")) and bool(w.call("add_message", 2, "fight")), "a box decides about its lines")
+	_check(w.call("filter_list") == [false, true, true, true, true], "the five in chop.dat's order")
+	w.call("set_filter_list", [true, false, true, true, false])
+	_check(box.call("GAIN").button_pressed and not box.call("GAME").button_pressed and not w.call("passes", 7), "a saved list sets them")
+	w.call("set_filter_list", [false])
+	_check(w.call("filter_list") == [true, false, true, true, false], "a broken one does not")
+	button.pressed.emit()
+	_check(not board.visible, "and the button hides it")
+	w.queue_free()
+
 func _chat_sink_checks() -> void:
 	var chat_script := _load(CHAT_PATH)
 	var builder := UiBuilder.new(null, null)

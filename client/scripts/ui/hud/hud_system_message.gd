@@ -45,12 +45,20 @@ class_name HudSystemMessage
 ## 0xffdbc99b for everything else. The checkboxes start checked (the CIFCheckBox
 ## constructor 0x656c70 sets +0x36c = 1) and the board's Create (0x7a95f0)
 ## loads them from `Setting\chop.dat` (5 bytes), and with no file unchecks
-## only FIGHT. The board itself is not built here (OPEN): the filter button
-## does nothing, and the filters stay at those defaults.
+## only FIGHT.
+##
+## **The board (round 1168).** `resinfo\ifchatoptionboard.txt` over the board's
+## own art, a piece of window_all.ddj; each box is com_checkbutton_off.ddj with
+## the mark over it (CIFCheckBox::Create, 0x656f90). The filter button shows or
+## hides it (0x7b8680). A click on any box saves all five (0x7a9510, in the
+## board's message map 0xd71710..). A box decides about lines still to come;
+## the ones in the window stay. The two buttons have tooltips (0x7bc2ec..).
 
 const UiBuilder = preload("res://scripts/ui/ui_builder.gd")
 
 const LAYOUT_PATH := "resinfo\\ifsystemmessage.txt"
+const BOARD_PATH := "resinfo\\ifchatoptionboard.txt"
+const CHECK_OFF := "interface\\ifcommon\\com_checkbutton_off.ddj"
 const REGISTRY_NAME := "GDR_SYSTEM_MESSAGE_VIEW"
 ## Fallback width (the registry's 350) when the registry is unreadable.
 const SIZE_WIDTH := 350.0
@@ -85,6 +93,14 @@ const COLOR_GUIDE := 0xffbacff2
 ## every one checked but FIGHT.
 const FILTER_DEFAULTS := {TYPE_GAIN: true, TYPE_FIGHT: false, TYPE_STATUS: true, TYPE_PARTY: true,
 	TYPE_GAME: true}
+
+## The board's boxes in chop.dat's order: [control, type].
+const FILTER_BOXES := [["GDR_COB_CB_GAIN", TYPE_GAIN], ["GDR_COB_CB_FIGHT", TYPE_FIGHT],
+	["GDR_COB_CB_STATUS", TYPE_STATUS], ["GDR_COB_CB_PARTY", TYPE_PARTY], ["GDR_COB_CB_GAME", TYPE_GAME]]
+const BUTTON_TIPS := {
+	"GDR_SYETEM_MESSAGE_CHATOPTION_BTN": ["UIIT_STT_MESSAGE_FILTERING", "Message filtering"],
+	"GDR_SYETEM_MESSAGE_SIZE_BTN": ["UIIT_STT_TOGGLE_CHATING_WINDOW_SETING", "Extend/lessen chatting window"],
+}
 
 # --- Geometry (READ: 0x7b87a0, 0x7b89c0, the constructor 0x7b8450) ---------
 
@@ -194,10 +210,11 @@ func setup() -> void:
 	var filter_btn := _root.get_node_or_null(FILTER_BTN) as BaseButton
 	if filter_btn != null:
 		filter_btn.focus_mode = Control.FOCUS_NONE
-		# 0x7b8680 shows or hides the option board; the board is not built
-		# (OPEN), so the click is only logged.
-		filter_btn.pressed.connect(func() -> void:
-			print("HudSystemMessage: filter board not built (OPEN)"))
+		filter_btn.pressed.connect(toggle_board)
+	_build_board()
+	for n in BUTTON_TIPS:
+		var tip: Array = BUTTON_TIPS[n]
+		HelpTips.set_tip(_root.get_node_or_null(n) as Control, _text(tip[0], tip[1]))
 	# The layout's scroll control is a plain container; ChatScroll draws and
 	# takes the input (HudChat's reason: at its layout height it would lie
 	# over the size button in the small modes).
@@ -209,6 +226,84 @@ func setup() -> void:
 	watch.target = self
 	add_child(watch)
 	_apply_mode(mode)
+
+# --- The filter board (round 1168) ------------------------------------------
+
+## Whether a click on a box is kept for the next run (use_saved_filters).
+var _keep_filters := false
+
+func _build_board() -> void:
+	var board := _root.get_node_or_null(OPTBOARD) as Control
+	if board == null or _builder == null:
+		return
+	board.mouse_filter = Control.MOUSE_FILTER_STOP
+	var layout := _builder.load_layout(LAYOUT_PATH)
+	var section := layout.get_section("Create") if layout != null else null
+	if section != null:
+		for def: UiLayoutParser.ControlDef in section.controls:
+			if def.name == OPTBOARD and def.ddj != "":
+				var art := TextureRect.new()
+				art.name = "Art"
+				art.texture = _builder.load_texture_region(def.ddj, def.uv_lt, def.uv_rb)
+				art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				board.add_child(art)
+	var file := _builder.load_layout(BOARD_PATH)
+	var body := _builder.build_section(file, "Create") if file != null else null
+	if body == null:
+		return
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.add_child(body)
+	UiBuilder.settle_authored_rects(body)
+	for row in FILTER_BOXES:
+		var holder := body.get_node_or_null(row[0]) as Control
+		if holder == null:
+			continue
+		var type: int = row[1]
+		var box := _builder.make_checkbox(holder, CHECK_OFF, bool(filters[type]))
+		box.focus_mode = Control.FOCUS_NONE
+		box.toggled.connect(func(on: bool) -> void: _filter_clicked(type, on))
+		_boxes[type] = box
+
+func _text(key: String, fallback: String) -> String:
+	var t := _builder.resolve_text(key) if _builder != null else key
+	return fallback if t == "" or t == key else t
+
+## Type -> its check box on the board.
+var _boxes: Dictionary = {}
+
+## 0x7b8680: the filter button.
+func toggle_board() -> void:
+	var board := _root.get_node_or_null(OPTBOARD) as CanvasItem if _root != null else null
+	if board != null:
+		board.visible = not board.visible
+
+func _filter_clicked(type: int, on: bool) -> void:
+	filters[type] = on
+	if _keep_filters:
+		ClientSettings.set_value(ClientSettings.SECTION_UI, ClientSettings.KEY_SYSTEM_FILTERS, filter_list())
+
+## The five boxes as chop.dat has them.
+func filter_list() -> Array:
+	return FILTER_BOXES.map(func(row: Array) -> bool: return bool(filters[row[1]]))
+
+## Sets the boxes from a saved list; anything but five entries is no file.
+func set_filter_list(saved: Variant) -> void:
+	if not (saved is Array) or (saved as Array).size() != FILTER_BOXES.size():
+		return
+	for i in FILTER_BOXES.size():
+		var type: int = FILTER_BOXES[i][1]
+		filters[type] = bool(saved[i])
+		if _boxes.has(type):
+			var box: TextureButton = _boxes[type]
+			box.set_pressed_no_signal(filters[type])
+			(box.get_node("GDR_STATIC_SELECTED") as CanvasItem).visible = filters[type]
+
+## Loads the last run's boxes and keeps every click from now on.
+func use_saved_filters() -> void:
+	set_filter_list(ClientSettings.get_value(ClientSettings.SECTION_UI, ClientSettings.KEY_SYSTEM_FILTERS, []))
+	_keep_filters = true
 
 # --- Auto-hide (0x77b385, 0x7b85a0, 0x7b84e0) --------------------------------
 

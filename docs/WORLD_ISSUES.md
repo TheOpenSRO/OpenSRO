@@ -7483,6 +7483,31 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1168 — the chat's silent buttons and the system messages' filter
+
+- **The filter board** (GDR_SYETEM_MESSAGE_OPTBOARD, `ifchatoptionboard.txt`; closes round 639's OPEN). READ:
+  - The filter button shows and hides it (c:0x7b8680). Five check boxes: gain, battle, state, party and game
+    messages, each com_checkbutton_off.ddj with the mark over it (c:0x656f90).
+  - A click on any of them saves all five (c:0x7a9510, the board's message map); with nothing saved only the battle
+    box is off. Ours keeps them in settings.cfg, [ui] `system_message_filters`, in chop.dat's order.
+  - A box decides about the lines still to come. The window's two buttons have their tooltips (c:0x7bc2ec..).
+- **The whisper list** (GDR_WHISPERLIST, `ifwhisperlist.txt`, `ui/hud/whisper_list.gd`; closes round 634's OPEN). READ:
+  - The chat's whisper button shows and hides it (c:0x7a99d0). It lists everyone the player whispered to
+    (c:0x7add83) or got a whisper from (c:0x8770bf), once each, never the player; past 30 the oldest goes.
+  - Seven rows of 18, the row under the mouse in 0x66ff8400 (c:0x7bcc30). A click on a name puts `$name ` into the
+    chat line and the keyboard on it (c:0x7bcb70).
+- **The command list** (GDR_CHAT_MODE_BTN and GDR_CHAT_MODE_VIEW_WND, `ui/hud/chat_command_list.gd`; closes round
+  634's OPEN). READ:
+  - The button left of the chat line opens seven rows (c:0x7a9860, c:0x7a9d60). A click writes the row's command
+    and the selected player's name into the chat line (c:0x7aa380): friend, guild, chat block and unblock, whisper
+    block and unblock, and `$` for a whisper.
+  - `/join <name>` is new in our console: the guild invitation to a player in sight (c:0x7af4cf). The commands'
+    words in the client's own language work as well (`ChatCommandList.canonical`).
+  - INFERRED: the list opens in front of the chat's text. OPEN: the original's other commands (party, trade, ...).
+- **A click on a chat line** starts a whisper to its speaker (c:0x7ac310): what stands before the first ":",
+  without a channel's bracket, 2 to 12 letters long. On the player's own line only the chat line gets the keyboard.
+- Checked in a real client: the board, both lists and a click on a listed name.
+
 ## Round 1167 — gear the player cannot use, and the chat's flood block
 
 - **The red mark** (`icon\icon_disable.ddj`; the slot draw c:0x67e02e..0x67e09d, the check c:0x8bb570). Equipment

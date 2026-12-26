@@ -50,6 +50,8 @@ class_name HudChat
 ## fetches IDs 30, 31, 41 and 42, which the layout declares only under that
 ## define.
 
+const ChatCommandList = preload("res://scripts/ui/hud/chat_command_list.gd")
+const WhisperList = preload("res://scripts/ui/hud/whisper_list.gd")
 const UiBuilder = preload("res://scripts/ui/ui_builder.gd")
 const UiLayoutParser = preload("res://scripts/ui/ui_layout_parser.gd")
 
@@ -336,12 +338,8 @@ func setup() -> void:
 	add_child(_root)
 	UiBuilder.settle_authored_rects(_root)
 
-	# The whisper list is authored *above* the window (y=-152) and is a
-	# pop-up, not part of the resting window. Hidden until there is
-	# something to put in it (not built yet -- OPEN).
-	var whisper := _root.get_node_or_null("GDR_WHISPERLIST")
-	if whisper is CanvasItem:
-		(whisper as CanvasItem).visible = false
+	_install_whisper_list(layout)
+	_install_command_list(layout)
 
 	_install_lists()
 	_install_lamps()
@@ -476,6 +474,7 @@ func _install_lists() -> void:
 		list.name = "Messages" if i == 0 else "Messages%d" % i
 		list.font = _font
 		list.font_size = _font_size
+		list.line_pressed.connect(_on_line_pressed)
 		list.set_anchors_preset(Control.PRESET_FULL_RECT)
 		# PASS: the list sees the mouse move for its hover bar; clicks and the
 		# wheel carry on to the window.
@@ -540,6 +539,83 @@ func _install_scroll() -> void:
 	_scroll.size = Vector2(SCROLL_BUTTON.x, SCROLL_BUTTON.y * 3 + SCROLL_LENGTH)
 	_scroll.moved.connect(_on_scroll_moved)
 	_root.add_child(_scroll)
+
+## The whisper list (round 1168), a pop-up above the window (y -152) that its
+## button shows and hides.
+var whisper_list := WhisperList.new()
+
+func _install_whisper_list(layout: UiLayoutParser.LayoutDef) -> void:
+	var box := _root.get_node_or_null("GDR_WHISPERLIST") as Control
+	if box == null:
+		return
+	var art: UiLayoutParser.ControlDef = null
+	for def: UiLayoutParser.ControlDef in layout.get_section("Create").controls:
+		if def.name == "GDR_WHISPERLIST":
+			art = def
+	whisper_list.build(_builder, box, art, _font, _font_size)
+	whisper_list.name_picked.connect(func(who: String) -> void: open_with("$%s " % who))
+	var button := _root.get_node_or_null("GDR_BUTTON_WHISPERLIST") as BaseButton
+	if button != null:
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(whisper_list.toggle)
+
+## The command list (round 1168), and the selected player's name for it ("").
+var command_list := ChatCommandList.new()
+var selected_name: Callable
+
+func _install_command_list(layout: UiLayoutParser.LayoutDef) -> void:
+	var box := _root.get_node_or_null("GDR_CHAT_MODE_VIEW_WND") as Control
+	var button := _root.get_node_or_null("GDR_CHAT_MODE_BTN") as BaseButton
+	if box == null or button == null:
+		return
+	command_list.build(_builder, box, layout, _font, _font_size, _text)
+	command_list.command_picked.connect(func(command: String) -> void:
+		var who := String(selected_name.call()) if selected_name.is_valid() else ""
+		open_with(command + (who if who != own_name else "")))
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void:
+		command_list.toggle()
+		_place_command_list())
+
+func _place_command_list() -> void:
+	var edge := _root.get_node_or_null("GDR_CHAT_BG_DOWN") as Control if _root != null else null
+	if edge != null:
+		command_list.place(edge.position)
+
+## A click on a line of a list starts a whisper to who said it (0x7ac310); on
+## the player's own line only the chat line gets the keyboard (0x7ab470).
+func _on_line_pressed(text: String) -> void:
+	var who := speaker_of(text, _text)
+	if who == "":
+		return
+	if who == own_name:
+		focus_input()
+	else:
+		open_with("$%s " % who)
+
+## Who said a line, or "" (0x7ac310): what stands before the first ":",
+## without a channel's "(...)" -- any other bracket makes it no name -- and
+## 2 to 12 letters long. A union line's "(Union-guild)" counts as "(Union)".
+static func speaker_of(line: String, text: Callable) -> String:
+	var colon := line.find(":")
+	if colon < 0:
+		return ""
+	var who := line.substr(0, colon)
+	var open := who.find("(")
+	if open >= 0:
+		var mark := who.substr(open)
+		var dash := mark.find("-")
+		if dash >= 0 and dash < mark.find(")"):
+			mark = mark.substr(0, dash) + ")"
+		var known := false
+		for row in [["UIIT_CTL_TC_TRAININGCAMP", "Academy"], ["UIIT_CHATERR_WHISPER_FROM_MESSAGE", "FROM"],
+				["UIIT_CHATERR_WHISPER_TO_MESSAGE", "TO"], ["UIIT_CTL_GUILD", "Guild"], ["UIIT_CTL_PARTY", "Party"],
+				["UIIT_STT_GUILD_RESPECT_ALLY", "Union"]]:
+			known = known or mark == "(%s)" % text.call(row[0], row[1])
+		if not known:
+			return ""
+		who = who.substr(0, open)
+	return who if who.length() >= 2 and who.length() <= 12 else ""
 
 ## Puts a real editable line over the authored input box.
 ##
@@ -713,6 +789,7 @@ func _apply_mode(m: int, keep_bottom: bool) -> void:
 		_scroll.queue_redraw()
 	# 0x7aac20 ends with the tab switch.
 	select_tab(_tab)
+	_place_command_list()
 
 ## Moves (y >= 0) and sizes (h >= 0) one layout control, keeping its settling
 ## rect in step (UiBuilder.settle_authored_rects re-applies it).
@@ -832,6 +909,8 @@ func add_chat(type: int, name: String, message: String, sent: bool = false, colo
 	if color_argb != 0:
 		color = argb(color_argb)
 	_add_to(lists_for(int(line["type"])), String(line["text"]), color)
+	if type == TYPE_WHISPER and not sent:
+		whisper_list.add(name, own_name)
 
 ## The starting message (round 863, READ): CGInterface::Create (c:0x78c910)
 ## adds a text-table row (UIIT_STT_STARTING_MSG, 0x78cf1d) to the chat window
@@ -1096,8 +1175,10 @@ func _on_submitted(text: String) -> void:
 		_system_line(REFUSAL_TYPE_GROUP, group_refusal(type))
 		_input.text = ""
 		return
+	if type == TYPE_WHISPER:
+		whisper_list.add(String(parsed["target"]), own_name)
 	_input.clear()
-	message_submitted.emit(text)
+	message_submitted.emit(ChatCommandList.canonical(text, _text) if type == TYPE_COMMAND else text)
 	var after := "" if type == TYPE_COMMAND else line_after_send(parsed, _tab)
 	if type == TYPE_COMMAND and _tab >= 1:
 		after = TAB_PREFIX[_tab]
@@ -1281,6 +1362,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## scroll position down, one line per font height, with a one-pixel shadow.
 class ChatList extends Control:
 	signal changed
+	## A left press on a line (0x806d).
+	signal line_pressed(text: String)
 
 	var font: Font
 	var font_size := 12
@@ -1406,6 +1489,11 @@ class ChatList extends Control:
 			if h != hover:
 				hover = h
 				queue_redraw()
+		var mb := event as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and hover_enabled:
+			var row := line_at(mb.position.y)
+			if row >= 0:
+				line_pressed.emit(String(lines[row]["text"]))
 
 	func _relayout() -> void:
 		_laid_width = size.x

@@ -3277,6 +3277,7 @@ func _try_initialize_pk2_ui() -> void:
 	# from the kept guild info; round 865: the academy from its store
 	# (0x987140, the camp record's valid flag; academy.md choice 3: the
 	# server keeps its OURS 0xf002 answer as well).
+	_hud_chat.selected_name = _selected_player_name
 	_hud_chat.group_check = func(t: int) -> bool:
 		match t:
 			HudChat.TYPE_PARTY:
@@ -3295,6 +3296,7 @@ func _try_initialize_pk2_ui() -> void:
 	ui_control.add_child(_hud_syslog)
 	_hud_syslog.setup()
 	_hud_syslog.anchor_bottom_right()
+	_hud_syslog.use_saved_filters()
 	_hud_panels.stack_over(_hud_syslog)
 	_hud_syslog.add_to_group(MsgBoxOrder.UNDER_BOXES)
 	_hud_chat.system_sink = func(t: int, text: String) -> void: _log_system(text, t)
@@ -23310,6 +23312,8 @@ func _qa_push_key(name: String, phases: Array = [true, false], echo: bool = fals
 	var uni := 0
 	if key_name.length() == 1:
 		uni = key_name.to_upper().unicode_at(0) if shift else key_name.to_lower().unicode_at(0)
+	elif key_name.to_lower() == "space":
+		uni = 32
 	if ctrl or alt:
 		uni = 0
 	for pressed in phases:
@@ -30872,6 +30876,10 @@ func _console_host() -> Dictionary:
 		# Round 814: /grantname -- the own grant name (0x7256).
 		"grant_name": func(nick: String) -> void: NetClient.send_guild_grant_name(nick),
 		"friend_ask": func(who: String) -> void: friend_ask(who),
+		"guild_ask": func(who: String) -> void:
+			var uid := _uid_of_player(who)
+			if uid != 0:
+				NetClient.guild_invite(uid),
 		# Round 895: /mute /unmute (0x730D) and /ban /unban (the PC list).
 		"whisper_block": func(op: int, who: String) -> void: NetClient.whisper_block(op, who),
 		"chat_block": func(add: bool, who: String) -> void:
@@ -44039,6 +44047,19 @@ func _party_selected_target() -> int:
 	if not _other_bodies.has(_selected_character):
 		return 0
 	return _selected_character & 0xffffffff
+
+## The player in sight called `who`, or 0 (0x9c3640; our own name is none).
+func _uid_of_player(who: String) -> int:
+	for id in _other_bodies:
+		var node = _other_bodies[id]
+		if is_instance_valid(node) and String((node as Node).get_meta("character_name", "")) == who:
+			return int(id) & 0xffffffff
+	return 0
+
+## The selected player's name, "" without one.
+func _selected_player_name() -> String:
+	var node = _other_bodies.get(_selected_character) if _party_selected_target() != 0 else null
+	return String((node as Node).get_meta("character_name", "")) if is_instance_valid(node) else ""
 
 ## A model's race byte for the race marks: characterdata's Country of the
 ## Figure the model is (the reference's +0x9c, round 689), -1 when unknown.

@@ -95,10 +95,14 @@ func _test_console() -> void:
 		"chat_block": func(add: bool, who: String) -> void: calls.append(["cb", add, who]),
 		"name_ok": func(who: String) -> bool: return CommunityBlock.name_ok(who),
 		"forward_gm": func(body: String) -> void: calls.append(["gm", body]),
+		"guild_ask": func(who: String) -> void: calls.append(["guild", who]),
 	})
 	c.submit("/mute Eve")
 	c.submit("/unmute Eve")
 	_check(calls == [["wb", 1, "Eve"], ["wb", 2, "Eve"]], "/mute and /unmute: 0x730D {1|2, name}")
+	calls.clear()
+	c.submit("/join Eve")
+	_check(calls == [["guild", "Eve"]], "/join asks a player into the guild")
 	calls.clear()
 	c.submit("/mute a$b")
 	_check(calls.size() == 1 and calls[0][0] == "log", "/mute with a bad name sends nothing")

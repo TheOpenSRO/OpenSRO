@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.837 (2026-12-26)
+
+More keys to bind in the Options window
+
+- Five rows of the Key Map tab now work. They have no key until you bind one, as in the original.
+- Nearest enemy selects the closest enemy player, and each further press the next one further away. Last target goes back to what you had selected before.
+- Face target turns the camera to your target.
+- In a fortress war, two keys hide and show your allies or your enemies.
+- When a Rogue uses Scorn on you, your camera turns to them, as in the original.
+
 ## v0.1.836 (2026-12-26)
 
 The Rogue's Mask of the Monster follows the original, and new players get the guardian's icon
@@ -191,16 +201,3 @@ Devil's spirit attacks swing your weapon
 - The arrow keys cancel your attack at most once every 2 seconds, as in the original. Before, every quick press sent a cancel.
 - The server needs no update for these.
 - Thanks to Zeidev for both.
-
-## v0.1.817 (2026-12-25)
-
-Pets stop at fortress gates
-
-- Pets, mounts and transports stop at a closed fortress gate or a barricade, as you do. A pet that is held back comes to you after a few tries.
-- Monsters stop at a closed fortress gate or a barricade too. Before, they walked through.
-- When a skill hits several monsters, all of them show the health they lost. Before, only the first one did for the player who cast it.
-- A monster killed by the splash of a normal swing now falls for the player who killed it too.
-- You can put an avatar item you are wearing on the quick slot bar. The slot works once the item is back in your bag.
-- For GMs: /goto with a unique's name takes you to where it stands now.
-- The server must be updated for all of these but the quick slot.
-- Thanks to Zeidev for all of them.
