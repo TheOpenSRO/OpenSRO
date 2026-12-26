@@ -11014,6 +11014,11 @@ func _start_event_guide() -> void:
 		_hud_panels.bag_changed.connect(func() -> void: _guide_items = _hud_panels.bag_kinds())
 	if _help_window != null:
 		_help_window.set_guide(g, func() -> bool: return _race_of_body(_player_body) == 1)
+		# Round 1158: the game's own chapters and the Quest tab.
+		var chapters := GameGuide.new()
+		chapters.load_table(_media_pk2)
+		_help_window.set_chapters(chapters, QuestTables.shared.bind(_media_pk2), func() -> Array:
+			return [_player_level, NetClient.quest.active, NetClient.quest.completed])
 
 ## What happened, to the guide. A method, so that every connection above ends
 ## with this scene.

@@ -24,7 +24,7 @@ const BASE := 50000
 const MAX_PAGES := 64
 
 ## {u64 bits} asked; {u8 1, u64 bits} or {u8 2, u16 code} answered; {u64 bits}
-## every page shown, told at entry.
+## every page shown, told when no bit is asked for (OURS).
 const OP_SEEN := 0x70EA
 const OP_SEEN_RESULT := 0xB0EA
 const OP_STATE := 0x30EB
@@ -74,6 +74,7 @@ var _pages := {}
 var _seen := 0
 ## Whether the server told the pages shown: until then none is due.
 var known := false
+var _state_asked := false
 ## The page asked for and not answered yet. OURS: one at a time; what happens
 ## meanwhile waits in `_waiting`.
 var _asked := 0
@@ -217,6 +218,16 @@ func fire(kind: int, keys: Array) -> int:
 	send.call(OP_SEEN, data)
 	return page
 
+## Asks which pages were shown. An older server does not answer, and then no
+## page is ever due.
+func ask_state() -> void:
+	if known or _state_asked or not send.is_valid():
+		return
+	_state_asked = true
+	var data := PackedByteArray()
+	data.resize(8)
+	send.call(OP_SEEN, data)
+
 func busy() -> bool:
 	return _asked != 0
 
@@ -276,9 +287,10 @@ func handle(data: PackedByteArray, op: int) -> void:
 				page_due.emit(BASE + 1 + i)
 		_next()
 
-## Out of the world: nothing is known until the next entry's 0x30EB.
+## Out of the world: nothing is known until the next entry asks.
 func reset() -> void:
 	known = false
+	_state_asked = false
 	_seen = 0
 	_asked = 0
 	_waiting.clear()

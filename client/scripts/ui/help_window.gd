@@ -204,8 +204,9 @@ func _build_body() -> void:
 ## was see-through above its list (round 858: the user's "small box").
 ## The caption's colour and centring are the bag tabs' (INFERRED, white,
 ## centred both ways). What the lists hold is OURS: this project's documents
-## under the first tab. The second lists the guide's pages shown so far (round
-## 1157, EventGuide); the third's list (0x7678d0) is empty here (OPEN).
+## under the first tab, above the game's own chapters. The second lists the
+## guide's pages shown so far (round 1157, EventGuide), the third the quests
+## around the character's level by place (round 1158, GameGuide).
 const TAB_COUNT := 3
 const TAB_ORIGIN := Vector2(14, 12)
 const TAB_PITCH := 62.0
@@ -278,7 +279,17 @@ func select_tab(i: int) -> void:
 	_tab = i
 	_paint_tabs()
 	if changed and _list != null:
+		_chapter = 0
+		_page_scroll = 0
+		_page = 0
+		_selected = -1
 		_populate_list()
+		if _tab == 0 and not _docs.is_empty():
+			_show_doc(0)
+		elif _tab == GUIDE_TAB and guide != null and not guide.seen_pages().is_empty():
+			show_page(guide.seen_pages()[0])
+		else:
+			_show_start()
 
 ## The selected menu tab.
 func selected_tab() -> int:
@@ -307,14 +318,39 @@ func _populate_list() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
-	if _tab == GUIDE_TAB:
-		_populate_guide()
-	if _tab != 0:
-		return
+	_pages = Control.new()
+	_pages.name = "Pages"
+	_pages.mouse_filter = Control.MOUSE_FILTER_PASS
+	_list.add_child(_pages)
+	if not _list.gui_input.is_connected(_on_list_input):
+		_list.gui_input.connect(_on_list_input)
+	_fill_list()
+	_scroll_pages(0)
+
+## The rows of the tab shown, from the top.
+func _fill_list() -> void:
+	for c in _pages.get_children():
+		_pages.remove_child(c)
+		c.queue_free()
+	_fill_y = 0.0
+	match _tab:
+		0:
+			_add_doc_rows()
+			if guide_chapters != null:
+				_add_chapters(guide_chapters.help_chapters())
+		GUIDE_TAB:
+			_populate_guide()
+		QUEST_TAB:
+			if guide_chapters != null:
+				_add_chapters(guide_chapters.quest_chapters())
+	_pages.size = Vector2(PAGE_ROW.x, _fill_y)
+
+func _add_doc_rows() -> void:
 	for i in _docs.size():
 		var row := TextureButton.new()
 		row.name = "Doc%d" % i
 		row.focus_mode = Control.FOCUS_NONE
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.position = Vector2(0, ROW_H * i)
 		row.size = Vector2(_list.size.x, ROW_H)
 		var bars := Control.new()
@@ -334,13 +370,16 @@ func _populate_list() -> void:
 		cap.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
 		row.add_child(cap)
 		row.pressed.connect(_show_doc.bind(i))
-		_list.add_child(row)
+		_pages.add_child(row)
+		_fill_y += ROW_H
 	_paint_rows()
 
 ## Each row's bar: the selected one com_bar01select_, the others com_bar01_.
 func _paint_rows() -> void:
-	for i in _list.get_child_count():
-		var bars := _list.get_child(i).get_node_or_null("Bar") as Control
+	if _pages == null:
+		return
+	for i in _pages.get_child_count():
+		var bars := _pages.get_child(i).get_node_or_null("Bar") as Control
 		if bars == null:
 			continue
 		for c in bars.get_children():
@@ -384,54 +423,200 @@ func _populate_guide() -> void:
 	if guide == null:
 		return
 	guide.load_texts(_builder.media_archive() if _builder != null else null)
-	_pages = Control.new()
-	_pages.name = "Pages"
-	_pages.mouse_filter = Control.MOUSE_FILTER_PASS
-	_list.add_child(_pages)
-	if not _list.gui_input.is_connected(_on_list_input):
-		_list.gui_input.connect(_on_list_input)
 	for page in guide.seen_pages():
-		var event := guide.chapter_of(page) == PAGE_CHAPTER
-		var row := TextureButton.new()
-		row.name = "Page%d" % page
-		row.focus_mode = Control.FOCUS_NONE
-		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		row.ignore_texture_size = true
-		row.stretch_mode = TextureButton.STRETCH_SCALE
-		row.position = Vector2(0, PAGE_ROW.y * _pages.get_child_count())
-		row.size = PAGE_ROW
-		var lamp := TextureRect.new()
-		lamp.name = "Lamp"
-		lamp.position = Vector2(8 if event else 33, 7)
-		lamp.size = Vector2(8, 16)
-		lamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lamp.visible = page == _page
-		if _builder != null:
-			row.texture_normal = _builder.load_texture(PAGE_EVENT_DDJ if event else PAGE_DDJ)
-			lamp.texture = _builder.load_texture(PAGE_LAMP_DDJ)
-		row.add_child(lamp)
-		var cap := Label.new()
-		cap.name = "ButtonLabel"
-		cap.text = guide.text_of(guide.caption_key(page))
-		cap.position = Vector2(18 if event else 43, 0)
-		cap.size = Vector2(132 if event else 107, PAGE_ROW.y)
-		cap.clip_text = true
-		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if _builder != null and _builder.font_at(0) != null:
-			cap.add_theme_font_override("font", _builder.font_at(0))
-		cap.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
-		row.add_child(cap)
-		row.pressed.connect(show_page.bind(page))
-		_pages.add_child(row)
-	_pages.size = Vector2(PAGE_ROW.x, PAGE_ROW.y * _pages.get_child_count())
-	_scroll_pages(0)
+		_add_page_row(page, guide.text_of(guide.caption_key(page)), guide.chapter_of(page) == PAGE_CHAPTER,
+			Color.WHITE, show_page.bind(page))
 
-## The wheel moves the list by a row (OURS; the original's scroll manager has
-## a bar beside it).
+func _add_page_row(page: int, caption: String, event: bool, colour: Color, on_press: Callable) -> void:
+	var row := _row("Page%d" % page, PAGE_EVENT_DDJ if event else PAGE_DDJ, caption, Rect2(18 if event else 43, 9, 132 if event else 107, 12), colour)
+	var lamp := TextureRect.new()
+	lamp.name = "Lamp"
+	lamp.position = Vector2(8 if event else 33, 7)
+	lamp.size = Vector2(8, 16)
+	lamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lamp.visible = page == _page
+	if _builder != null:
+		lamp.texture = _builder.load_texture(PAGE_LAMP_DDJ)
+	row.add_child(lamp)
+	row.pressed.connect(on_press)
+
+## One 164 x 28 row at the list's end, its caption on `where`.
+func _row(node_name: String, art: String, caption: String, where: Rect2, colour: Color) -> TextureButton:
+	var row := TextureButton.new()
+	row.name = node_name
+	row.focus_mode = Control.FOCUS_NONE
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.ignore_texture_size = true
+	row.stretch_mode = TextureButton.STRETCH_SCALE
+	row.position = Vector2(0, _fill_y)
+	row.size = PAGE_ROW
+	if _builder != null:
+		row.texture_normal = _builder.load_texture(art)
+	var cap := Label.new()
+	cap.name = "ButtonLabel"
+	cap.text = caption
+	cap.position = Vector2(where.position.x, 0)
+	cap.size = Vector2(where.size.x, PAGE_ROW.y)
+	cap.clip_text = true
+	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.add_theme_color_override("font_color", colour)
+	if _builder != null and _builder.font_at(0) != null:
+		cap.add_theme_font_override("font", _builder.font_at(0))
+	cap.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
+	row.add_child(cap)
+	_pages.add_child(row)
+	_fill_y += PAGE_ROW.y
+	return row
+
+# --- Round 1158: the chapters (the Help and the Quest tab) --------------------
+
+const QUEST_TAB := 2
+## ifggmainslot.txt: the title at (28, 8) 131 x 12, the arrow's button at
+## (4, 4) 24 x 24, on gd_index.ddj (READ c:0x765f30, c:0x765fc0).
+const CHAPTER_DDJ := "interface\\guide\\gd_index.ddj"
+const CHAPTER_OPEN_DDJ := "interface\\guide\\gd_index_button_open.ddj"
+const CHAPTER_CLOSED_DDJ := "interface\\guide\\gd_index_button_close.ddj"
+const CHAPTER_COLOR := Color8(239, 218, 164)
+const QUEST_NAME := "GDR_GUIDE_QUEST_NAME_STA"
+## The text's place on the Quest tab, below the quest's name, and on the
+## others (READ c:0x765710).
+const QUEST_TEXT := Rect2(54, 116, 290, 273)
+const OTHER_TEXT := Rect2(53, 96, 290, 303)
+
+var guide_chapters: GameGuide
+var quest_tables: QuestTables
+## () -> QuestTables: read when a chapter list is first shown.
+var tables_from := Callable()
+## () -> [level, active quests by id, finished quests by id].
+var quest_state := Callable()
+## The chapter open, 0 for none: one at a time (READ c:0x766fb0).
+var _chapter := 0
+var _fill_y := 0.0
+
+func set_chapters(chapters: GameGuide, tables: Callable, state: Callable) -> void:
+	guide_chapters = chapters
+	tables_from = tables
+	quest_state = state
+
+func _words(key: String) -> String:
+	var v := guide.text_of(key) if guide != null else ""
+	if v == "" and quest_tables != null:
+		v = quest_tables.resolve(key, " ")
+	return v
+
+func _add_chapters(chapters: Array) -> void:
+	if quest_tables == null and tables_from.is_valid():
+		quest_tables = tables_from.call()
+	if guide != null:
+		guide.load_texts(_builder.media_archive() if _builder != null else null)
+	var state: Array = quest_state.call() if quest_state.is_valid() else [1, {}, {}]
+	for ch: GameGuide.Slot in chapters:
+		var open_now := ch.id == _chapter
+		var row := _row("Chapter%d" % ch.id, CHAPTER_DDJ, _words(ch.caption), Rect2(28, 8, 131, 12), CHAPTER_COLOR)
+		var arrow := TextureRect.new()
+		arrow.name = "Arrow"
+		arrow.position = Vector2(4, 4)
+		arrow.size = Vector2(24, 24)
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if _builder != null:
+			arrow.texture = _builder.load_texture(CHAPTER_OPEN_DDJ if open_now else CHAPTER_CLOSED_DDJ)
+		row.add_child(arrow)
+		row.pressed.connect(_press_chapter.bind(ch.id))
+		if not open_now:
+			continue
+		for p: GameGuide.Slot in guide_chapters.pages_of(ch.id):
+			var colour := Color.WHITE
+			if _tab == QUEST_TAB:
+				var q := quest_tables.by_code.get(p.quest) as QuestTables.Quest if quest_tables != null else null
+				if q == null or not GameGuide.lists(q, state[0], state[1], state[2]):
+					continue
+				colour = GameGuide.color_of(q, state[0], state[2])
+			_add_page_row(p.id, _words(p.caption), false, colour, _show_slot.bind(p))
+
+## A chapter's row: its pages shown and every other chapter's hidden, or its
+## own hidden again; the paper goes back to the start page (READ c:0x766fb0,
+## c:0x765570).
+func _press_chapter(id: int) -> void:
+	_chapter = 0 if _chapter == id else id
+	_page = 0
+	_selected = -1
+	_fill_list()
+	_scroll_pages(0)
+	_show_start()
+
+func _show_slot(slot: GameGuide.Slot) -> void:
+	_selected = -1
+	_paint_rows()
+	_light_page(slot.id)
+	_place_text()
+	_name_quest(_words(slot.caption) if _tab == QUEST_TAB else "")
+	_content.set_markup(_words(slot.text))
+	_shown_text()
+
+func _light_page(page: int) -> void:
+	_page = page
+	if _pages == null or not is_instance_valid(_pages):
+		return
+	for row in _pages.get_children():
+		var lamp := row.get_node_or_null("Lamp") as Control
+		if lamp != null:
+			lamp.visible = row.name == "Page%d" % page
+
+func _show_start() -> void:
+	_name_quest("")
+	_content.set_markup("")
+	if _scroll != null:
+		_scroll.set_range(0, 0)
+	_show_deco(true)
+
+func _show_deco(on: bool) -> void:
+	if _frame == null or not _authored:
+		return
+	for n in START_PAGE:
+		var deco := _frame.node(n) as Control
+		if deco != null:
+			deco.visible = on
+
+func _name_quest(text: String) -> void:
+	var label := _frame.node(QUEST_NAME) as Label if _authored and _frame != null else null
+	if label == null:
+		return
+	label.text = text
+	# READ c:0x765880: text flag 2, the bold face.
+	var bold := HudNotice.bold_file(_builder.font_at(0)) if _builder != null and _builder.font_at(0) != null else null
+	if bold != null:
+		label.add_theme_font_override("font", bold)
+
+func _place_text() -> void:
+	var host := _frame.node(PML_RECORD) as Control if _authored and _frame != null else null
+	if host == null:
+		return
+	var r := QUEST_TEXT if _tab == QUEST_TAB else OTHER_TEXT
+	host.position = r.position
+	_content.size = r.size
+
+## The list's bar, on the menu's right edge while the rows do not fit (OURS:
+## its place and its art, the paper's; the original's scroll manager was not
+## read). The wheel moves the list by a row.
+var _list_bar: HudChat.ChatScroll = null
+
+func _build_list_bar() -> void:
+	_list_bar = HudChat.ChatScroll.new()
+	_list_bar.name = "ListScroll"
+	if _builder != null:
+		_list_bar.up_texture = _builder.load_texture(QuestHud.SCROLL_UP_DDJ)
+		_list_bar.down_texture = _builder.load_texture(QuestHud.SCROLL_DOWN_DDJ)
+		_list_bar.thumb_texture = _builder.load_texture(QuestHud.SCROLL_THUMB_DDJ)
+	_list_bar.length = _list.size.y - HudChat.SCROLL_BUTTON.y * 3
+	_list_bar.position = _list.position + Vector2(_list.size.x - 3.0, 0)
+	_list_bar.size = Vector2(HudChat.SCROLL_BUTTON.x, _list.size.y)
+	_list_bar.moved.connect(func(pos: int) -> void: _scroll_pages(pos - _page_scroll))
+	_list.get_parent().add_child(_list_bar)
+
 func _on_list_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
-	if mb == null or not mb.pressed or _tab != GUIDE_TAB:
+	if mb == null or not mb.pressed:
 		return
 	if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 		_scroll_pages(-1)
@@ -444,16 +629,19 @@ func _scroll_pages(by: int) -> void:
 	var most := maxi(0, ceili((_pages.size.y - _list.size.y) / PAGE_ROW.y))
 	_page_scroll = clampi(_page_scroll + by, 0, most)
 	_pages.position.y = -PAGE_ROW.y * _page_scroll
+	if _list_bar == null:
+		_build_list_bar()
+	_list_bar.visible = most > 0
+	_list_bar.set_range(most, _page_scroll)
 
 ## Shows a page's text, its row lit.
 func show_page(page: int) -> void:
 	if guide == null:
 		return
 	guide.load_texts(_builder.media_archive() if _builder != null else null)
-	_page = page
-	if _pages != null and is_instance_valid(_pages):
-		for row in _pages.get_children():
-			(row.get_node("Lamp") as Control).visible = row.name == "Page%d" % page
+	_light_page(page)
+	_place_text()
+	_name_quest("")
 	_content.set_markup(guide.text_of(guide.text_key(page, guide_europe.is_valid() and guide_europe.call())))
 	_shown_text()
 
@@ -475,6 +663,9 @@ func _show_doc(index: int) -> void:
 	if index < 0 or index >= _docs.size():
 		return
 	_selected = index
+	_light_page(0)
+	_place_text()
+	_name_quest("")
 	_paint_rows()
 	var path := String(_docs[index].get("path", ""))
 	_content.set_markup(MdToPml.convert(_load_doc(path)))
@@ -483,11 +674,7 @@ func _show_doc(index: int) -> void:
 func _shown_text() -> void:
 	if _scroll != null:
 		_scroll.set_range(_content.max_scroll(), 0)
-	if _frame != null:
-		for n in START_PAGE:
-			var deco := _frame.node(n) as Control if _authored else null
-			if deco != null:
-				deco.visible = false
+	_show_deco(false)
 
 ## The selected document's index (-1: none).
 func selected() -> int:
@@ -562,8 +749,12 @@ func toggle() -> void:
 ## The state a newly made window starts in (see open): the first tab, the
 ## first document, scrolled to the top, centred.
 func _fresh() -> void:
-	select_tab(0)
+	_tab = 0
+	_paint_tabs()
+	_chapter = 0
+	_page_scroll = 0
 	_page = 0
+	_populate_list()
 	if not _docs.is_empty():
 		_show_doc(0)
 	if _frame != null:

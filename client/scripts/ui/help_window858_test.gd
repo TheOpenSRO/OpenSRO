@@ -115,13 +115,14 @@ func _authored() -> void:
 		_check(cap != null and cap.text == "<UIIT_STT_QUESTGUIDE1>", "tab 2's caption is UIIT_STT_QUESTGUIDE1 (0x76884c)")
 	_check(help.selected_tab() == 0 and help.selected() == 0, "open: the first tab and the first document")
 	var list := frame.find_child("DocList", true, false) as Control
-	_check(list != null and list.get_child_count() == 2, "the first tab lists the documents")
+	var rows := func() -> Array: return list.get_child(list.get_child_count() - 1).get_children()
+	_check(list != null and rows.call().size() == 2, "the first tab lists the documents")
 	help.select_tab(2)
 	await process_frame
-	_check(help.selected_tab() == 2 and list.get_child_count() == 0, "the third tab lists nothing here (the guide data is not built)")
+	_check(help.selected_tab() == 2 and rows.call().is_empty(), "the third tab lists nothing without the guide's table")
 	help.select_tab(0)
 	await process_frame
-	var row1 := list.get_node_or_null("Doc1") as BaseButton
+	var row1 := list.find_child("Doc1", true, false) as BaseButton
 	if row1 != null:
 		row1.pressed.emit()
 	_check(help.selected() == 1, "a row press shows its document")
@@ -131,7 +132,82 @@ func _authored() -> void:
 	await process_frame
 	_check(help.selected_tab() == 0 and help.selected() == 0,
 		"a reopen starts as a new window: tab 0, document 0 (the original remakes it, 0x79b140(1) -> 0x8b5580)")
+	await _chapters(help, rows)
 	help.queue_free()
+	await process_frame
+
+## Round 1158: the game's chapters and the quests by place (made-up rows).
+const GUIDE := "1\t1000\tn\t0\t1\tT_HELP\tM_HELP\txxx\n1\t1001\tn\t1\t1000\tT_PAGE\tM_PAGE\txxx\n" \
+	+ "1\t50000\tn\t0\t1\tT_EV\tM_EV\txxx\n1\t100000\tn\t0\t3\tT_TOWN\tM_TOWN\txxx\n" \
+	+ "1\t100001\tn\t1\t100000\tSN_PAYCON_A\tSN_A\tA\n1\t100002\tn\t1\t100000\tSN_PAYCON_B\tSN_B\tB\n" \
+	+ "0\t100003\tn\t1\t100000\tSN_PAYCON_X\tSN_X\tX\n0\t1002\tn\t1\t1000\tT_OFF\tM_OFF\txxx\n1\t103000\tn\t0\t1\tT_WEST\tM_WEST\txxx\n" \
+	+ "0\t103001\tn\t1\t103000\tSN_PAYCON_C\tSN_C\tC\n"
+
+func _chapters(help: HelpWindow, rows: Callable) -> void:
+	var files := {
+		"questdata.txt": "1\t1\tA\t5\tn\tSN_A\txxx\txxx\tSN_PAYCON_A\n1\t2\tB\t6\tn\tSN_B\txxx\txxx\tSN_PAYCON_B\n1\t3\tC\t15\tn\tSN_C\txxx\txxx\tSN_PAYCON_C",
+		"questcontentsdata.txt": "A\tn\t3\tB, C\t1",
+		"textquest.txt": "q.txt",
+		"q.txt": "1\tSN_A\tk\t0\t0\t0\t0\t0\tQuest A\n1\tSN_PAYCON_A\tk\t0\t0\t0\t0\t0\t<sml2>Go there</sml2>"}
+	var tables := QuestTables.new()
+	tables.load_from(func(path: String) -> PackedByteArray:
+		var file := path.get_slice("\\", path.get_slice_count("\\") - 1)
+		var body := String(files.get(file, ""))
+		return body.to_utf16_buffer() if file == "q.txt" else body.to_utf8_buffer())
+	_check(tables.by_code["B"].needs == [1] and tables.by_code["A"].needs.is_empty(), "A opens B and C")
+	var done := {}
+	var active := {}
+	var level := [5]
+	var g := GameGuide.new()
+	g.parse(GUIDE)
+	help.set_chapters(g, func() -> QuestTables: return tables, func() -> Array: return [level[0], active, done])
+	var names := func() -> Array: return rows.call().map(func(r) -> String: return String(r.name))
+	help.close()
+	help.open()
+	_check(names.call() == ["Doc0", "Doc1", "Chapter1000"], "the game's own chapter below the documents: %s" % [names.call()])
+	(rows.call()[2] as BaseButton).pressed.emit()
+	_check(names.call() == ["Doc0", "Doc1", "Chapter1000", "Page1001"], "its page in service: %s" % [names.call()])
+	help.select_tab(2)
+	_check(names.call() == ["Chapter100000", "Chapter103000"], "the quests' chapters, closed: %s" % [names.call()])
+	(rows.call()[0] as BaseButton).pressed.emit()
+	_check(names.call() == ["Chapter100000", "Page100001", "Chapter103000"], "B waits for A: %s" % [names.call()])
+	(rows.call()[1] as BaseButton).pressed.emit()
+	var paper := help.find_child("PmlText", true, false) as PmlText
+	_check(help.selected_page() == 100001 and paper.plain_lines() == PackedStringArray(["Go there"]), "a quest's text: %s" % [paper.plain_lines()])
+	done[1] = true
+	(rows.call()[2] as BaseButton).pressed.emit()
+	_check(names.call() == ["Chapter100000", "Chapter103000", "Page103001"], "one chapter open at a time; C at level 15 is 10 ahead: %s" % [names.call()])
+	(rows.call()[1] as BaseButton).pressed.emit()
+	_check(names.call() == ["Chapter100000", "Chapter103000"], "and closed by its own row")
+	var a: QuestTables.Quest = tables.by_code["A"]
+	var c: QuestTables.Quest = tables.by_code["C"]
+	_check(GameGuide.color_of(a, 5, {}) == GameGuide.COLOR_DUE and GameGuide.color_of(a, 4, {}) == GameGuide.COLOR_AHEAD
+		and GameGuide.color_of(a, 6, {}) == GameGuide.COLOR_OPEN and GameGuide.color_of(a, 5, done) == GameGuide.COLOR_DONE, "the four colours")
+	_check(not GameGuide.lists(c, 4, {}, done) and GameGuide.lists(c, 4, {3: true}, {}), "11 levels ahead is not listed, unless it was taken")
+	var special := QuestTables.Quest.new()
+	special.code = "QSP_X"
+	special.level = 6
+	_check(not GameGuide.lists(special, 5, {}, {}) and GameGuide.lists(special, 6, {}, {}), "a special quest only at its level")
+	special.code = GameGuide.ANY_BEFORE
+	special.needs = [1, 2]
+	_check(GameGuide.lists(special, 6, {}, {1: true}), "one of two is enough for this quest alone")
+	special.code = "QNO_X"
+	_check(not GameGuide.lists(special, 6, {}, {1: true}), "and not for another")
+	var bar := help.find_child("ListScroll", true, false) as Control
+	_check(bar != null and not bar.visible, "no bar while the rows fit")
+	var long := "1\t100000\tn\t0\t3\tT\tM\txxx\n"
+	for i in 20:
+		long += "1\t%d\tn\t1\t100000\tSN_PAYCON_A\tSN_A\tA\n" % (100001 + i)
+	g.parse(long)
+	help.close()
+	help.open()
+	help.select_tab(2)
+	(rows.call()[0] as BaseButton).pressed.emit()
+	_check(bar.visible, "a bar for 21 rows")
+	for i in 30:
+		help._scroll_pages(1)
+	var pages := (rows.call()[0] as Control).get_parent() as Control
+	_check(pages.position.y == -10 * 28.0, "21 rows of 28 in 322 end after 10: %s" % pages.position.y)
 	await process_frame
 
 ## The plain fallback (no layout): the same open / close / open.

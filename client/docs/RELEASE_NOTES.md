@@ -1,5 +1,19 @@
 # Release notes
 
+## v0.1.831 (2026-12-26)
+
+The whole alchemy window works, and quests let you pick your reward
+
+- Split materials into elements. Put up to eight stacks in the first tab of the alchemy window (Y). It takes Void Rondo.
+- Break equipment you do not need into elements, alchemy stones and attribute stones. It takes Destroyer Rondo, and it asks first. The piece is gone for good.
+- Better gear gives more, and a higher plus adds to it. Sealed gear also gives an advanced elixir.
+- Make a stone from a tablet and the four elements it names. This cannot fail.
+- The window shows what each step needs and how much you have.
+- Some quests offer several weapons and let you pick one. The reward window now lets you choose and asks before you take it.
+- These quests used to hand over every weapon on the list. They now give the one you pick.
+- The quest reward window has its own look, with the EXP, gold and items laid out.
+- The alchemy tabs and picking a reward need the server and the client on this version. An older client cannot claim a quest that asks you to pick.
+
 ## v0.1.830 (2026-12-26)
 
 Rogues can turn into monsters
@@ -182,24 +196,3 @@ Warehouse: Alt+click for the guild's, and a quicker refusal
 - Alt+click works in the guild warehouse: it puts a bag item in and takes a stored item back while your inventory is open, without a question.
 - An item that cannot be stored is refused at once when you drop it on a warehouse, before the fee box opens.
 - Thanks to Zeidev for both changes.
-
-## v0.1.811 (2026-12-25)
-
-Options' Game tab, a collection book, and more quests
-
-- The Setting tab in Options works: hide names, refuse whispers, party invitations and trades, show state bars over heads, change the camera and more. Two of its rows are still inactive.
-- New characters can show the beginner's mark beside their name until level 20 (needs an updated server).
-- The commander and the deputy of a guild have a mark over their heads in a fortress war: white for your own side, red between defenders and attackers, blue between attackers. A guild position also stands behind the guild's name (needs an updated server).
-- The collection book: right-click a talisman from the Forgotten World to file it, read its story, and finish the four quests that ask for a full page (needs an updated server).
-- Four older quests can be done now, among them the seeds and the soldier's letter: 671 of 696 quests in all (needs an updated server).
-- The world map's guide opens from its left edge: towns, fields, dungeons and monsters by level. Click one and the map shows it. The box under the map marks where monsters around your level live.
-- The button that returns you to your fortress shows how long you still have to wait.
-- Escape closes the fortress windows.
-- A blow's damage number and effect are no longer lost when its target disappears during the attack.
-- A rare crash in clients without the native parts is fixed.
-- Alt+click puts a bag item in the warehouse and takes it back, without a question.
-- The warehouse refuses items that cannot be stored (needs an updated server).
-- When the server closes the connection, the game says so and closes on Confirm.
-- The mouse cursor changes at once when a window opens or closes under it.
-- For server owners: export the quests again to get the collection book (`collection_book.csv`), and the items for the warehouse's rule.
-- Thanks to Zeidev for the warehouse, connection and cursor changes.

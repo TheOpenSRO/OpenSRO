@@ -10,7 +10,7 @@ class_name QuestTables
 ##   10 SN_NC_ (the condition line).
 ## - questcontentsdata.txt (FUN_0097e890, READ): 0 CodeName, 2 the country
 ##   (0 China, 1 Europe, 3 both -- MEASURED 131 / 158 / 700 rows), 3 the
-##   prerequisite codes, 5..12 the eight SN_CON_ ids, 13 the time flag.
+##   codes of the quests this one opens (round 1158), 5..12 the eight SN_CON_ ids, 13 the time flag.
 ## - refqusetreward.txt (RefParse 0x97f2e0; labels READ in UI_QUESTREWARD::
 ##   FUN_00605250): 0 QuestID, 1 CodeName, 2 IsView, 3 basic block, 4 item
 ##   block, 10 Gold, 11 EXP, 12 SP EXP, 13 SP, 14 AP (MEASURED against the
@@ -34,6 +34,8 @@ class Quest:
 	var condition := ""
 	## questcontentsdata's country: 0 China, 1 Europe, 3 both; -1 unknown.
 	var country := -1
+	## Round 1158: the quests that come before this one, by id.
+	var needs: Array[int] = []
 	var gold := 0
 	var exp := 0
 	var sp_exp := 0
@@ -118,6 +120,11 @@ func load_from(read: Callable) -> void:
 		var q := by_code.get(cols[0].strip_edges()) as Quest
 		if q != null and cols[2].strip_edges().is_valid_int():
 			q.country = int(cols[2])
+		if q != null:
+			for code in _col(cols, 3).split(",", false):
+				var next := by_code.get(code.strip_edges()) as Quest
+				if next != null:
+					next.needs.append(q.id)
 	for r in rows(read.call(TEXTDATA + "refqusetreward.txt")):
 		var cols: PackedStringArray = r
 		if cols.size() < 13:

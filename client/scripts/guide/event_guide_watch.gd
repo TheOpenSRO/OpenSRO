@@ -37,10 +37,13 @@ func restart() -> void:
 	_had_known = false
 
 func look() -> void:
-	if guide == null or not guide.known or guide.busy() or not state.is_valid():
+	if guide == null or guide.busy() or not state.is_valid():
 		return
 	var s: Dictionary = state.call()
 	if s.is_empty():
+		return
+	if not guide.known:
+		guide.ask_state()
 		return
 	if not _greeted:
 		_greeted = true

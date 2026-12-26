@@ -99,7 +99,9 @@ func _watching() -> void:
 	w.guide = g
 	w.state = func() -> Dictionary: return s
 	w.look()
-	_check(_sent.is_empty(), "not before the pages shown are known")
+	w.look()
+	_check(_sent == [[0x70EA, _u64(0)]], "it asks once which pages were shown: %s" % [_sent])
+	_sent.clear()
 	g.handle(_u64(0), EventGuide.OP_STATE)
 	var asked := func(page: int, what: String) -> void:
 		_check(_sent.size() == 1 and _sent[0][1] == _u64(EventGuide.bit_of(page)), "%s: %s" % [what, _sent])

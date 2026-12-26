@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1158 — the Help window's Quest tab and the game's own help
+
+- The Quest tab was empty, and the Help tab showed this project's documents only. Both now have the chapters of
+  the client's own guide table. docs/protocol/event_guide.md, "The Help and Quest tabs", has the rules.
+- The Quest tab lists the quests up to ten levels ahead by place, coloured by level, with their details.
+- questcontentsdata's column 3 was described as the quests before one; it names the quests that follow.
+- MEASURED in a real client on a private server: the Jangan chapter of a level 20 character opened with its
+  quests, a click showed one's mission, reward, NPC and story, and the bar moved the list. The archive's guide
+  is of a newer release than its quests: the pages of the quests in service are the ones switched off.
+
 ## Round 1157 — the new player's guide
 
 - The client's guide pages were never shown: the first login, the first step, a level or a skill point brought
@@ -7497,8 +7507,9 @@ stays on the box for older revisions through `GODOT_BIN`).
   did not come again after a new login.
 - The Setting tab's row that hides players in scenes can be changed: no code of the original reads it either,
   so it does nothing there and here.
-- [ ] **OPEN:** what brings the guardian's page (kind 9, key 6) and the pet's (kind 10); the Help window's Quest
-  tab.
+- The client asks for the pages shown (0x70EA without a bit). A first version told every arrival, and the full
+  server suite failed on the extra message; bots and older clients would have had it too.
+- [ ] **OPEN:** what brings the guardian's page (kind 9, key 6) and the pet's (kind 10).
 
 ## Round 1156 — quests let the player pick the reward
 

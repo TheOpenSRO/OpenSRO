@@ -10,6 +10,7 @@ address, `s:` the game server's.
 | Opcode | Direction | Payload | Meaning |
 |---|---|---|---|
 | `0x70EA` | client to server | u64 | the bit of the page that is due (`c:0x977140`, `s:0x516870`) |
+| `0x70EA` | client to server | u64 0 | OURS: asks for `0x30EB` |
 | `0xB0EA` | server to client | u8 1, u64 | the bits asked for, now kept (`s:0x516870`, `c:0x881690`) |
 | `0xB0EA` | server to client | u8 2, u16 code | refused; 0x5C01 without a character |
 | `0x30EB` | server to client | u64 | every page shown so far (`s:0x4ef030`) |
@@ -17,8 +18,9 @@ address, `s:` the game server's.
 Page 50001 is bit 0. The client decides that a page is due and shows it only
 when the answer comes, so a page never shows without being kept.
 
-**OURS.** `0x30EB` is sent at every entry into the world. The server refuses
-other sizes, no bit, and bits past page 50030. The value is
+**OURS.** The client asks for `0x30EB` once after its entry, so a client without
+the guide hears nothing new; from an older server no answer comes and no page
+is shown. The server refuses other sizes and bits past page 50030. The value is
 `characters.guide_seen`. A character made before the column existed has every
 bit set and is shown nothing.
 
@@ -67,5 +69,29 @@ The Guide tab lists every page shown so far (`c:0x767730`), 164 x 28 a row, a
 lamp on the row picked. A European character has other texts for four pages
 (`c:0x766340`): the welcome, the job choice, the bandits and the actions.
 
-**INFERRED.** The window opens with its list at (30, 80). **OURS.** The list
-scrolls with the wheel.
+## The Help and Quest tabs
+
+The other rows of `gameguidedata.txt` fill the two other tabs of the window
+(`c:0x768290`): the chapters below 50000 the Help tab (`c:0x7675a0`), those
+from 100000 the Quest tab (`c:0x7678d0`). A chapter's row is 164 x 28 with an
+arrow (`c:0x765f30`). Its click shows its pages and hides every other
+chapter's, and puts the start page back on the paper (`c:0x766fb0`,
+`c:0x765570`).
+
+A page of the Quest tab names a quest. It is listed when the character has
+taken the quest, or when the quest is at most ten levels above the character
+(`c:0x93fef0`) and every quest that opens it is finished. For
+QSP_KT_EXINVENTORY_3 one of them is enough. The QSP quests and nine single
+ones are listed only at their own level. The colours: ffd953 at the
+character's own level, fd3b3b above it, white below it, 999999 when finished.
+The quest's name stands in bold over its text, which starts at (54, 116)
+instead of (53, 96) (`c:0x765710`).
+
+questcontentsdata's column 3 names the quests a quest opens, not the ones
+before it (`c:0x97e890` stores the pair the other way round).
+
+**OURS.** This project's own documents stand above the Help tab's chapters. A
+quest's page that the table has out of service is shown when the quest table
+has the quest. The list has a scroll bar on the menu's edge.
+
+**INFERRED.** The window opens with its list at (30, 80).

@@ -327,7 +327,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Collection book | ✅ Supported | Collect the Forgotten World’s 32 talismans, read their stories and finish their quests. |
 | Option window: Extra Settings | ✅ Supported | Toggle the ping and FPS display, trade portraits and exchange log. |
 | Keybinds | ✅ Supported | Customize 33 shortcuts and the stall network key. Settings stay on your PC. |
-| Escape menu and Help window | ✅ Supported | Open settings, browse help, return to login or exit the game. |
+| Escape menu and Help window | ✅ Supported | Open settings, browse help and the quests for your level, return to login or exit the game. |
 | New player's guide | ✅ Supported | Short pages on the first login, step, fight, level and more. Read them again in the Help window. |
 | Game cursors | ✅ Supported | The pointer changes when you hover over targets and objects. |
 | Debug panel and tester console | ✅ Supported | Shift+F3 panel and /help chat commands for bug reports |
