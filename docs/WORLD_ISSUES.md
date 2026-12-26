@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1186 — a cell is placed over several frames
+
+- MEASURED: after round 1182 the frame gate found more frames over 100 ms at the Jangan entry (5, 5, 6 to
+  8, 10, 9 without the native library), and a walk had some in play on real PCs (none to 2, up to 306 ms).
+  The entry ends sooner, so the cells a walk needs next load in play; each was placed whole, 20 to 320 ms,
+  and a slow frame's physics steps each placed one more.
+- A cell's objects are placed until the frame's share is used, the rest in the next frames
+  (`_open_cell`, `_place_objects_slice`): 50 ms a frame under the loading screen, 4 ms in play (OURS), once
+  a drawn frame. The cell counts as loaded, and gets its NPCs and gates, after its last object. A new grid
+  drops an open cell; leaving its window or a change of the seasonal sets finishes it first.
+- NPCs share that time, whether their model is new or not, and are no longer placed by every physics step.
+- The title's backdrop still commits whole cells: its set is fixed and it waits for them.
+- `LoadTimings` notes each part on its own frame (`; in N parts` on the cell's line) and, new, the NPCs
+  placed under the loading screen.
+- MEASURED, render box, native library on, v0.1.851 / before / now: frames over 100 ms under the loading
+  screen 5-6 / 6 / 1 (the centre cell, which is built whole before the first frame); entry 4.2-4.3 / 2.5 /
+  2.5-2.6 s; with angles as a server sends them the longest play frame of a walk 62 ms before, 21-24 now.
+- OPEN: the same on the Windows PCs. The terrain's commit (12-40 ms) is still one piece.
+- Tests: `world/objects_prepare_test.gd`, `world/load_timings_test.gd`.
+
 ## Round 1185 — blocked words in the fortress notice
 
 - READ c:0x5b73ac: the notice (0x705e command 0x1a) is tested like a chat line. A hit gives
@@ -7514,7 +7534,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - The ground's mesh is built by the native library (`ground_surfaces`, core/terrain.rs): 2-3 ms a region instead of 50-120. The same bits as the script over all 4719 regions, 935,502 buffers (`tools/native_parity_terrain.gd --only=ground`). The script stays for a client without the library. `core::API` is unchanged: the call is an addition and is asked for by name.
 - Map objects are copied node by node (`ObjectTemplateCache.clone`), not by `duplicate()`. MEASURED: the engine warned of a wait for the render thread at every one of them (`instance_geometry_get_shader_parameter_list`), 1700 in one entry; round 786 had found it for monsters. 2730 of the archives' models copy alike in every stored property (`tools/object_clone_parity.gd`); the 265 animated ones are still duplicated.
 - NPC bodies are assembled on workers as monsters' are, and stand before the loading screen lifts: 776 ms of the main thread became 30. In play an NPC waits for its model instead of the frame waiting for it. The first assembly of a run goes alone (round 1096's rule).
-- Under the loading screen three cells prepare at once instead of two, and finished ones are placed for 30 ms a frame. MEASURED: 4, 6 and 8 are no faster.
+- Under the loading screen three cells prepare at once instead of two, and finished ones are placed for 30 ms a frame. MEASURED: 4, 6 and 8 are no faster. That limit was only checked between cells, which cost frames over 100 ms: round 1186.
 - OPEN: what is left of an entry is mostly the main thread's placing and the world's own start (tables, the interface).
 
 ## Round 1181 — auto-equip (server and client, OURS)

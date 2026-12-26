@@ -46,6 +46,37 @@ func _test_cell_line() -> void:
 			t.cells, t.total_ms("terrain"), t.total_ms("objects"), t.total_ms("npcs")])
 	_check(t.cell_work_usec == 512_000, "cell_work_usec is the cell's whole time (got %d)" % t.cell_work_usec)
 
+## Round 1186: a cell committed over several frames. Each part is work on its
+## own frame, a phase between two parts is not the cell's, and the line and
+## the totals hold the whole.
+func _test_a_cell_in_parts() -> void:
+	var t := LoadTimings.new()
+	t.begin_cell(97, 169)
+	t.group("terrain", 20_000)
+	t.group("objects", 40_000)
+	t.pause_cell(5)
+	_check(t.cell_work_usec == 60_000, "a pause counts the part so far (got %d)" % t.cell_work_usec)
+	t.phase("objects", "place", 9_000) # between two parts: dropped
+	t.resume_cell()
+	t.group("objects", 50_000)
+	t.pause_cell(6)
+	t.resume_cell()
+	t.group("objects", 30_000)
+	t.group("npcs", 10_000)
+	var line := t.end_cell(7)
+	_check(line == "World3D: cell 97/169 built in 150 ms at frame 7 (terrain 20, objects 120, npcs 10); in 3 parts",
+		"the line has the whole cell and its parts (got: %s)" % line)
+	_check(t.cell_work_usec == 150_000 and t.cells == 1, "its work is counted once (got %d)" % t.cell_work_usec)
+	var s := t.summary()
+	_check(s.contains("longest work frame 60 ms at frame 5 (cell 97/169) over 3 frames") and s.contains("0 over 100 ms"),
+		"each part is work on its own frame (got: %s)" % s)
+	t.begin_cell(1, 2)
+	t.group("terrain", 3_000)
+	t.pause_cell(8)
+	t.drop_cell()
+	t.resume_cell()
+	_check(t.end_cell(9) == "", "a dropped cell does not come back")
+
 func _test_empty_cell() -> void:
 	var t := LoadTimings.new()
 	t.phase("terrain", "read", 5_000) # no cell open: dropped
@@ -331,6 +362,7 @@ func _test_offthread_phases() -> void:
 
 func _init() -> void:
 	_test_cell_line()
+	_test_a_cell_in_parts()
 	_test_empty_cell()
 	_test_lap_and_phase_usec()
 	_test_begin_drain_resets_totals()

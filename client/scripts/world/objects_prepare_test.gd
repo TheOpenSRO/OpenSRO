@@ -237,6 +237,7 @@ func _test_objects_off_the_main_thread(S: GDScript) -> void:
 	_check(_forbidden(cell).is_empty(), "the cell job holds no Node and no Resource but Image after its task")
 
 	_test_prepared_again(S, map_pk2, data_pk2)
+	_test_a_commit_in_parts(map_pk2, data_pk2)
 
 	w.free()
 	map_pk2.close()
@@ -451,6 +452,75 @@ func _test_stale_cells_are_not_committed() -> void:
 			and (w.get("built") as Array).size() == 1,
 		"_drop_cell_jobs waits for both preparing cells and forgets them, uncommitted")
 	w.free()
+
+## Round 1186: a cell committed with a time limit stands as one committed
+## whole does -- the same objects, named and placed the same -- and until its
+## last object is in it keeps its queued mark and is not loaded; a new grid
+## drops it.
+func _test_a_commit_in_parts(map_pk2: Pk2Reader, data_pk2: Pk2Reader) -> void:
+	var sub := GDScript.new()
+	sub.source_code = "\n".join(PackedStringArray([
+		"extends \"res://scripts/World3D.gd\"",
+		"var spawned: Array = []",
+		"func _terrain_commit(_job: Dictionary) -> float:",
+		"\treturn 0.0",
+		"func _try_spawn_region_npcs(region_x: int, region_y: int) -> void:",
+		"\tspawned.append(\"%d/%d\" % [region_x, region_y])",
+		""]))
+	_check(sub.reload() == OK and sub.can_instantiate(), "a subclass of World3D.gd without terrain or NPCs compiles")
+	if not sub.can_instantiate():
+		return
+	var stood: Array = []
+	for limit in [0, 1, 1]: # whole, in parts, in parts and dropped
+		var w: Node = sub.new()
+		w._map_pk2 = map_pk2
+		w._data_pk2 = data_pk2
+		w._object_index_cache = _object_index()
+		w._object_index_load_attempted = true
+		var dropped := stood.size() == 2
+		var objects: Dictionary = w.call("_objects_job", "97\\168.o", Vector3.ZERO, "_97_168")
+		objects["threaded"] = true
+		var task := WorkerThreadPool.add_task(Callable(w, "_objects_prepare").bind(objects), true, "r1186 parts test")
+		var cell := {"rx": 97, "ry": 168, "dx": 0, "dy": 0, "key": "0_0", "dist": 0}
+		var grid = w.get("_grid")
+		grid.queued_cells["0_0"] = true
+		w.set("_last_stream_cell", Vector2i(0, 0))
+		WorkerThreadPool.wait_for_task_completion(task)
+		var idle := WorkerThreadPool.add_task(func(): pass, true, "r1186 parts test")
+		while not WorkerThreadPool.is_task_completed(idle):
+			OS.delay_msec(1)
+		(w.get("_cell_jobs") as Array).append({"task": idle, "cell": cell, "job": {"objects": objects}})
+		var calls := 0
+		var early := 0
+		while int(w.call("_cells_left")) > 0 and calls < 1000:
+			w.call("_pump_cell_jobs", 1, false, limit)
+			calls += 1
+			if int(w.call("_cells_left")) > 0:
+				if grid.loaded_cells.has("0_0") or not grid.queued_cells.has("0_0") or not (w.get("spawned") as Array).is_empty():
+					early += 1
+				if dropped:
+					w.call("_drop_cell_jobs", "the test")
+					break
+		if dropped:
+			_check((w.get("_open_cell") as Dictionary).is_empty() and not grid.loaded_cells.has("0_0")
+				and not grid.queued_cells.has("0_0") and int(w.call("_cells_left")) == 0,
+				"a new grid drops the open cell")
+			stood.append([])
+			w.free()
+			continue
+		_check(early == 0, "until its last object is in, the cell is queued, not loaded, and has no NPCs")
+		_check(grid.loaded_cells.has("0_0") and not grid.queued_cells.has("0_0") and w.get("spawned") == ["97/168"],
+			"then it is loaded, and its NPCs' pass ran once")
+		var container: Node3D = w.get("_object_containers")["_97_168"]
+		var nodes: Array = []
+		for child in container.get_children():
+			nodes.append([String(child.name), child.transform])
+		stood.append([nodes, (w.get("_placed_objects") as Dictionary).keys()])
+		var listed: int = (objects["placements"] as Array).size()
+		_check(calls == (1 if limit == 0 else listed) and nodes.size() > 1,
+			"%d object(s) of %d listed placed in %d call(s) with limit %d" % [nodes.size(), listed, calls, limit])
+		w.free()
+	_check(stood[0] == stood[1], "a cell placed in parts stands as one placed whole (%s / %s)" % [stood[0], stood[1]])
 
 ## Round 566's review: _pump_cell_jobs commits a finished cell BEFORE it
 ## dispatches the next, so the next job's snapshot holds what that commit

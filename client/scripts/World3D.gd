@@ -1339,6 +1339,17 @@ static func _loading_jobs() -> int:
 ## it prepares.
 var _cell_jobs: Array = []
 static var _cells_warm := false # a cell task has run to its end
+## Round 1186: the cell whose objects are being placed over several frames,
+## its _load_queue entry plus "job"; empty for none. Its terrain stands, its
+## queued mark stays and it is not in _grid.loaded_cells until its last object
+## and its NPCs' pass are in (_close_region_cell). One at a time.
+var _open_cell := {}
+## In play, the commits' share of a drawn frame (OURS), and the last frame
+## that had it: a slow frame runs several physics steps, which must not each
+## take a share and keep it slow.
+const STREAM_COMMIT_USEC := 4_000
+var _stream_frame := -1
+var _npc_pump_frame := -1
 ## True while _drain_initial_load pumps the cell jobs itself (a world entry,
 ## a zone change), so the physics step's _process_stream_queue leaves them
 ## alone: one owner of the dispatch and of the commit budget at a time. Until
@@ -7328,7 +7339,8 @@ func _load_region_neighborhood(center_x: int, center_y: int, radius: int = REGIO
 ## (prepared["objects"], _cell_prepare), so only their commit runs here as
 ## well. Empty, the terrain and the objects are prepared and committed here,
 ## on the main thread, as before. Either way the objects and the NPCs follow
-## in the same frame, after the terrain group exists.
+## after the terrain group exists: in the same frame, or, for a prepared cell
+## with an "until_usec" (round 1186), in as many frames as its objects need.
 func _load_region_cell(region_x: int, region_y: int, dx: int, dy: int, shared_anchor: float, prepared: Dictionary = {}) -> void:
 	var suffix := "_%d_%d" % [region_x, region_y]
 	var offset := _cell_offset(dx, dy)
@@ -7340,16 +7352,52 @@ func _load_region_cell(region_x: int, region_y: int, dx: int, dy: int, shared_an
 		_terrain_commit(prepared)
 	var t1 := Time.get_ticks_usec()
 	if prepared.has("objects"):
-		_objects_commit(prepared["objects"])
+		if not _objects_commit(prepared["objects"], int(prepared.get("until_usec", 0))):
+			_load_timings.group("terrain", t1 - t0)
+			_load_timings.group("objects", Time.get_ticks_usec() - t1)
+			_load_timings.pause_cell(Engine.get_frames_drawn())
+			_open_cell = {"rx": region_x, "ry": region_y, "dx": dx, "dy": dy,
+				"key": "%d_%d" % [dx, dy], "job": prepared}
+			return
 	else:
 		_try_load_real_map_objects("%d\\%d.o" % [region_x, region_y], offset, suffix)
-	var t2 := Time.get_ticks_usec()
+	_load_timings.group("terrain", t1 - t0)
+	_load_timings.group("objects", Time.get_ticks_usec() - t1)
+	_close_region_cell(region_x, region_y, dx, dy)
+
+## Places more of the open cell's objects, until `until_usec` (0: all), and
+## closes the cell after the last. Whether no cell is open any more.
+func _continue_open_cell(until_usec: int) -> bool:
+	if _open_cell.is_empty():
+		return true
+	var cell := _open_cell
+	_load_timings.resume_cell()
+	var sw := Time.get_ticks_usec()
+	var done := _place_objects_slice(cell["job"]["objects"], until_usec)
+	_load_timings.group("objects", Time.get_ticks_usec() - sw)
+	if not done:
+		_load_timings.pause_cell(Engine.get_frames_drawn())
+		return false
+	_open_cell = {}
+	_grid.queued_cells.erase(cell["key"])
+	_close_region_cell(cell["rx"], cell["ry"], cell["dx"], cell["dy"])
+	return true
+
+## The end of a cell's commit, its objects all in the tree: its gates, NPCs
+## and structures, its line in the log, and its mark in the grid.
+func _close_region_cell(region_x: int, region_y: int, dx: int, dy: int) -> void:
+	var sw := Time.get_ticks_usec()
 	if not title_mode:
 		_try_spawn_region_npcs(region_x, region_y)
-	_note_cell_built(t0, t1, t2, Time.get_ticks_usec())
+	_load_timings.group("npcs", Time.get_ticks_usec() - sw)
+	print(_load_timings.end_cell(Engine.get_frames_drawn()))
 	_grid.mark_loaded(dx, dy, region_x, region_y)
 	# Its monsters waiting for it are built now (round 655).
 	_monster_cells_dirty = true
+
+## The cells of the window that do not stand yet: queued, preparing, or open.
+func _cells_left() -> int:
+	return _load_queue.size() + _cell_jobs.size() + (0 if _open_cell.is_empty() else 1)
 
 ## Where a region's terrain group stands (_terrain_commit): the half-span
 ## centring, the vertical anchor and the cell's offset from the frame region
@@ -7479,6 +7527,11 @@ func _maybe_stream_regions() -> void:
 		_grid.queued_cells[cell["key"]] = true
 		_load_queue.append(cell)
 
+	# An open cell the player has left the window of is finished, so that the
+	# loop below finds it loaded and unloads it.
+	if not _open_cell.is_empty() and _outside_stream_window(_open_cell, _region_load_radius() + 1):
+		_continue_open_cell(0)
+
 	# Unload real cells now well outside the real load radius, so a player
 	# walking through a real, large world doesn't accumulate every region
 	# they've ever passed through as permanently-loaded nodes.
@@ -7604,9 +7657,16 @@ func _process_stream_queue() -> void:
 	if not _grid_has_origin:
 		return
 	if _threaded_load():
-		if _drain_pumping or (_load_queue.is_empty() and _cell_jobs.is_empty()):
+		if _drain_pumping or _cells_left() == 0:
 			return
-		_pump_cell_jobs(STREAM_CELLS_PER_FRAME, false)
+		# The title's backdrop is a fixed set of cells, committed whole.
+		if title_mode:
+			_pump_cell_jobs(STREAM_CELLS_PER_FRAME, false)
+			return
+		if _stream_frame == Engine.get_frames_drawn():
+			return
+		_stream_frame = Engine.get_frames_drawn()
+		_pump_cell_jobs(STREAM_CELLS_PER_FRAME, false, Time.get_ticks_usec() + STREAM_COMMIT_USEC)
 		return
 	if _load_queue.is_empty():
 		return
@@ -7662,9 +7722,18 @@ func _threaded_load() -> bool:
 ## task needs, and the task touches no server (_terrain_prepare's rule), so
 ## the wait cannot deadlock. Returns the cells finished -- committed, or
 ## dropped by the stale-cell guard (_finish_cell_job).
+##
+## Round 1186: with `until_usec`, a cell's objects are placed until that time
+## and the rest of them by the next calls (_open_cell), before anything else
+## is dispatched or committed. MEASURED: a town cell's objects took 80 to 320
+## ms in one frame.
 func _pump_cell_jobs(commit_budget: int, wait: bool, until_usec: int = 0) -> int:
-	_dispatch_cell_jobs()
 	var finished := 0
+	if commit_budget > 0 and not _open_cell.is_empty():
+		if not _continue_open_cell(0 if wait else until_usec):
+			return 0
+		finished = 1
+	_dispatch_cell_jobs()
 	while finished < commit_budget and not _cell_jobs.is_empty():
 		if until_usec > 0 and finished > 0 and Time.get_ticks_usec() >= until_usec:
 			break
@@ -7684,7 +7753,10 @@ func _pump_cell_jobs(commit_budget: int, wait: bool, until_usec: int = 0) -> int
 		# of" no longer exists); for a finished one it returns at once.
 		PoolWait.task(flight["task"])
 		_cells_warm = true
+		flight["job"]["until_usec"] = 0 if wait else until_usec
 		_finish_cell_job(flight)
+		if not _open_cell.is_empty():
+			break
 		_dispatch_cell_jobs()
 		finished += 1
 	return finished
@@ -7750,6 +7822,8 @@ func _finish_cell_job(flight: Dictionary) -> void:
 		return
 	var again := _prepared_again(flight["job"])
 	_load_region_cell(cell["rx"], cell["ry"], cell["dx"], cell["dy"], _grid_shared_anchor_height, flight["job"])
+	if not _open_cell.is_empty():
+		_grid.queued_cells[cell["key"]] = true
 	print("World3D: cell %d/%d prepared again what an earlier commit had cached -- %d ground tile(s), %d navmesh(es), %d object navigation mesh(es), %d heightmap(s) the objects read, %d model(s), %d object texture(s) decoded" % [
 		cell["rx"], cell["ry"], again["tiles"], again["navmesh"], again["collisions"],
 		again["heightmaps"], again["models"], again["textures"]])
@@ -7847,6 +7921,11 @@ func _prepared_again(job: Dictionary) -> Dictionary:
 ## serves the RenderingServer calls a prepare queues for the main thread on
 ## Godot 4.7.2 (round 760), so the wait ends -- and says how long it took.
 func _drop_cell_jobs(why: String) -> void:
+	if not _open_cell.is_empty():
+		# What it has placed goes with the grid's other nodes.
+		_grid.queued_cells.erase(_open_cell["key"])
+		_open_cell = {}
+		_load_timings.drop_cell()
 	if _cell_jobs.is_empty():
 		return
 	var started := Time.get_ticks_usec()
@@ -7882,9 +7961,9 @@ func _should_show_loading_screen() -> bool:
 # in` lines at each of frames 14-21. The benchmark counts cells a frame
 # from the log (docs/RE_COMPLETION.md, rounds 561 and 565).
 const LOADING_CELLS_PER_FRAME := 2
-## The commits' share of a loading frame with more jobs than two (OURS): the
-## gauge still moves, and the cells do not wait for frames.
-const LOADING_COMMIT_USEC := 30_000
+## The commits' and the NPCs' share of a loading frame (OURS): the gauge still
+## moves, and the cells do not wait for frames.
+const LOADING_COMMIT_USEC := 50_000
 
 ## Finishes the initial region load that `_load_region_neighborhood` queued.
 ## With no loading screen (a QA render) the queue is drained at once, so the
@@ -7969,14 +8048,14 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 		return
 	if threaded:
 		# The town's NPCs stand before the screen lifts (_npc_must_wait).
-		while not _load_queue.is_empty() or not _cell_jobs.is_empty() or not _npc_waiting.is_empty():
+		while _cells_left() > 0 or not _npc_waiting.is_empty():
 			var until := Time.get_ticks_usec() + LOADING_COMMIT_USEC
-			if _loading_jobs() <= TERRAIN_JOBS_IN_FLIGHT:
-				_pump_cell_jobs(LOADING_CELLS_PER_FRAME, false)
-			else:
-				_pump_cell_jobs(_cell_jobs.size() + _load_queue.size(), false, until)
-			_pump_waiting_npcs(until)
-			var remaining := _load_queue.size() + _cell_jobs.size()
+			_pump_cell_jobs(_cells_left(), false, until)
+			if Time.get_ticks_usec() < until or _cells_left() == 0:
+				var npc_sw := Time.get_ticks_usec()
+				_pump_waiting_npcs(until)
+				_load_timings.note_frame((Time.get_ticks_usec() - npc_sw) / 1000.0, Engine.get_frames_drawn(), "")
+			var remaining := _cells_left()
 			total = maxi(total, remaining + 1)
 			_loading_screen.set_progress(1.0 - float(remaining) / float(total))
 			await get_tree().process_frame
@@ -8062,7 +8141,7 @@ var _open_market_asked := false
 ## Sends the armed report if the load is really over: no screen up, no cell
 ## queued or preparing.
 func _report_loading_done() -> void:
-	var left := _load_queue.size() + _cell_jobs.size()
+	var left := _cells_left()
 	var why := _ready_report.why
 	if _ready_report.loading_done(_loading_screen != null, left):
 		print("World3D: loading done (%s) -- 0x3012 sent at frame %d, %d ms" % [
@@ -12507,6 +12586,12 @@ func _try_spawn_region_npcs(region_x: int, region_y: int) -> void:
 		if rec == null:
 			continue
 		if _npc_must_wait(rec):
+			waiting += 1
+			continue
+		if _threaded_load():
+			# Round 1186: a model that is ready does not have them all placed
+			# in this one frame either; _pump_waiting_npcs does it.
+			_npc_waiting[uid] = _npc_record_model(rec)
 			waiting += 1
 			continue
 		var r: Dictionary = _place_npc_record(rec, group)
@@ -19934,6 +20019,8 @@ func _apply_seasonal_sets(sets: Array) -> void:
 	if enabled == _seasonal_enabled:
 		return
 	_seasonal_enabled = enabled
+	# An open cell's objects were chosen by the old sets: all in first.
+	_continue_open_cell(0)
 	var before := _seasonal_hidden
 	_seasonal_hidden = SeasonalObjects.hidden_for(_seasonal_ids, enabled)
 	if before == _seasonal_hidden:
@@ -19983,7 +20070,10 @@ static func _cell_prepare(job: Dictionary) -> void:
 ## duplicate of the world's template for its model -- built here from the
 ## prepared model (_load_object_template) the first time the world places
 ## it.
-func _objects_commit(job: Dictionary) -> void:
+##
+## Round 1186: placed until `until_usec` (0: all of them), the rest by
+## _place_objects_slice. Whether every object is placed.
+func _objects_commit(job: Dictionary, until_usec: int = 0) -> bool:
 	_record_prepare_laps(job, "objects")
 	_print_job_log(job["log"])
 	var mapo_path: String = job["mapo_path"]
@@ -19991,18 +20081,17 @@ func _objects_commit(job: Dictionary) -> void:
 		# The task ended before its last line: a script error on the worker,
 		# whose SCRIPT ERROR is in the log above this one.
 		printerr("World3D: the map objects for %s were not prepared (see the error above) -- nothing placed" % mapo_path)
-		return
+		return true
 	var new_heightmaps: Dictionary = job["new_heightmaps"]
 	for key in new_heightmaps:
 		if not _grid.parsed_heightmaps.has(key):
 			_grid.parsed_heightmaps[key] = new_heightmaps[key]
 	if job.has("error"):
 		printerr(job["error"])
-		return
+		return true
 	if job.get("stopped", false):
-		return
+		return true
 	var placements: Array = job["placements"]
-	var table: ObjidxReader.Table = job["object_index"]
 	var node_suffix: String = job["node_suffix"]
 	var sw := Time.get_ticks_usec()
 	ObjectLoader.commit_textures(job["textures"], _object_textures)
@@ -20053,13 +20142,23 @@ func _objects_commit(job: Dictionary) -> void:
 			for p in records:
 				if job["seasonal_hidden"].has(p["type_id"]) and not _seasonal_hidden.has(p["type_id"]):
 					placements.append(p)
-	_place_map_objects(container, node_suffix, mapo_path, table, placements, job, sw)
+	job["placing"] = {"container": container, "placements": placements}
+	return _place_objects_slice(job, until_usec)
 
+func _place_objects_slice(job: Dictionary, until_usec: int) -> bool:
+	var placing: Dictionary = job["placing"]
+	return _place_map_objects(placing["container"], job["node_suffix"], job["mapo_path"],
+		job["object_index"], placing["placements"], job, Time.get_ticks_usec(), until_usec)
+
+## Whether every placement is done; past `until_usec` (0: never) it stops,
+## after at least one, and job["placing"] holds where the next call goes on.
 func _place_map_objects(container: Node3D, node_suffix: String, mapo_path: String,
-		table: ObjidxReader.Table, placements: Array, job: Dictionary = {}, sw: int = 0) -> void:
+		table: ObjidxReader.Table, placements: Array, job: Dictionary = {}, sw: int = 0, until_usec: int = 0) -> bool:
 	var live := job.is_empty()
-	var loaded := 0
-	var skipped_unresolved := 0
+	var placing: Dictionary = job.get("placing", {})
+	var first: int = placing.get("next", 0)
+	var loaded: int = placing.get("loaded", 0)
+	var skipped_unresolved: int = placing.get("skipped", 0)
 	# A real region repeats the same handful of real object types across
 	# dozens/hundreds of placements (see docs/PROGRESS.md -- a real 58-
 	# object region had only 4 distinct types), and neighbouring regions
@@ -20077,18 +20176,25 @@ func _place_map_objects(container: Node3D, node_suffix: String, mapo_path: Strin
 	# never print -- the job that committed the model printed its own, and
 	# the `prepared again` line counts the copy (round 566's review: a gap in
 	# the log only).
-	var shared_here := 0 # keys another loaded region had already placed
-	var models_here := {} # distinct model paths this region placed
-	var reused_here := 0 # of those, how many another region had already built
+	var shared_here: int = placing.get("shared", 0) # keys another loaded region had already placed
+	var models_here: Dictionary = placing.get("models_here", {}) # distinct model paths this region placed
+	var reused_here: int = placing.get("reused", 0) # of those, how many another region had already built
 	_prepared_models = job.get("models", {})
-	_templates_unprepared = 0
+	_templates_unprepared = placing.get("unprepared", 0)
 	# `templates` is lapped inside _load_object_template, one lap per build;
 	# `place` is the rest of this loop -- the container, the duplicate, the
 	# transform, the add -- so the two do not overlap.
 	var templates_before := _load_timings.phase_usec("objects", "templates")
-	for placement in placements:
+	var stopped := false
+	for i in range(first, placements.size()):
 		if loaded >= MAX_MAP_OBJECTS:
 			break
+		if until_usec > 0 and i > first and Time.get_ticks_usec() >= until_usec:
+			placing.merge({"next": i, "loaded": loaded, "skipped": skipped_unresolved, "shared": shared_here,
+				"models_here": models_here, "reused": reused_here, "unprepared": _templates_unprepared}, true)
+			stopped = true
+			break
+		var placement: Dictionary = placements[i]
 		var model_path := placement_model_path(placement, table)
 		if model_path == "":
 			skipped_unresolved += 1
@@ -20156,13 +20262,18 @@ func _place_map_objects(container: Node3D, node_suffix: String, mapo_path: Strin
 			WaterReflection.mark_reflected(node)
 	_prepared_models = {}
 	if live:
-		return
+		return true
+	# Those placed since the container arrived (_objects_commit).
+	if first > 0 and not stopped and _ground_markers != null:
+		_ground_markers.objects_changed()
 	# Retail's reflection draws the scenery too (round 628 review).
-	if _water_reflection_on:
+	if _water_reflection_on and not stopped:
 		WaterReflection.mark_reflected(container)
 
 	_load_timings.phase("objects", "place",
 		Time.get_ticks_usec() - sw - (_load_timings.phase_usec("objects", "templates") - templates_before))
+	if stopped:
+		return false
 	var unprepared := ""
 	if job["threaded"]:
 		unprepared = " -- prepared off the main thread, dispatched at frame %d; %d template(s) built unprepared" % [
@@ -20170,6 +20281,7 @@ func _place_map_objects(container: Node3D, node_suffix: String, mapo_path: Strin
 	print("World3D: loaded %d/%d real map objects from %s2 (%d .o2 records, %d owned by a neighbour, %d already placed by a loaded region, %d unresolved type IDs skipped, %d distinct real models, %d templates reused, %d held for the world)%s" % [
 		loaded, placements.size(), mapo_path, job["objects_o2"], job["objects_foreign"], shared_here, skipped_unresolved,
 		models_here.size(), reused_here, _object_templates.size(), unprepared])
+	return true
 
 ## Parsed `.m` heightmaps by region, for the grid's cache: the QA ground
 ## probes read a region's there. Until round 643 the objects prepare also
@@ -24259,7 +24371,7 @@ func _qa_step() -> void:
 	# await, not the drain's.
 	var reconnect := OS.get_environment("OPENSRO_QA_RECONNECT")
 	if reconnect != "" and ((reconnect == "drain" and _loading_screen != null \
-			and (not _load_queue.is_empty() or not _cell_jobs.is_empty())) \
+			and _cells_left() > 0) \
 			or (reconnect.is_valid_int() and _qa_tick == int(reconnect))):
 		# Cleared here, before it fires, so neither the next tick nor the
 		# next instance arms it again. Deferred: change_scene_to_file
@@ -24281,7 +24393,7 @@ func _qa_step() -> void:
 	# ground snap has run. A run signed in to a server builds the grid only
 	# after the sign-in, frames after this block first ran (round 567's first
 	# entry pair fired on an empty world on a fixed ten-frame timer).
-	if _qa_ground_rays > 0 and _load_queue.is_empty() and _cell_jobs.is_empty() \
+	if _qa_ground_rays > 0 and _cells_left() == 0 \
 			and has_node("RealTerrain_%d_%d" % [_grid_centre_region.x, _grid_centre_region.y]):
 		_qa_ground_rays_waited += 1
 		if _qa_ground_rays_waited >= 10:
@@ -24296,7 +24408,7 @@ func _qa_step() -> void:
 			_qa_arrival_entry_armed = true
 			_qa_arm_arrival_probe("entry")
 		if _qa_arrival_probe_at >= 0 and _qa_tick >= _qa_arrival_probe_at \
-				and _load_queue.is_empty() and _cell_jobs.is_empty():
+				and _cells_left() == 0:
 			_qa_arrival_probe_at = -1
 			_qa_arrival_probe()
 
@@ -36468,7 +36580,10 @@ func _queue_monster_build(monster_id: int) -> void:
 func _pump_monster_builds(budget_usec: int = MonsterDraw.BUILD_BUDGET_USEC) -> int:
 	# Round 661: the templates assembled off the main thread since the last
 	# frame, and the monsters that waited for them back on the queue.
-	_pump_waiting_npcs(Time.get_ticks_usec() + MonsterDraw.BUILD_BUDGET_USEC)
+	# Once a drawn frame, and not beside the loading screen's own pump.
+	if not _drain_pumping and _npc_pump_frame != Engine.get_frames_drawn():
+		_npc_pump_frame = Engine.get_frames_drawn()
+		_pump_waiting_npcs(Time.get_ticks_usec() + MonsterDraw.BUILD_BUDGET_USEC)
 	for model in _monster_templates.poll():
 		var waiters: Dictionary = _monster_template_waiters.get(model, {})
 		_monster_template_waiters.erase(model)
@@ -45561,7 +45676,7 @@ func title_cells_loaded() -> int:
 	return _grid.loaded_cells.size()
 
 func title_cells_pending() -> int:
-	return _load_queue.size() + _cell_jobs.size()
+	return _cells_left()
 
 ## Round 884: an intro script's S_EffectCreate (IntroScript.Command) placed
 ## in the backdrop. READ (FUN_005163a0 -> FUN_00a55450 -> FUN_009c4610 /

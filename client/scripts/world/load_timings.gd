@@ -61,6 +61,9 @@ var cell_work_usec := 0
 
 # The open cell.
 var _cell_open := false
+var _cell_paused := false
+var _noted_usec := 0 # of its time, what earlier parts have noted (round 1186)
+var _slices := 0
 var _cell_name := ""
 var _group_order: Array[String] = []
 var _group_usec := {}
@@ -96,6 +99,9 @@ func begin_drain() -> void:
 
 func begin_cell(region_x: int, region_y: int) -> void:
 	_cell_open = true
+	_cell_paused = false
+	_noted_usec = 0
+	_slices = 0
 	_cell_name = "%d/%d" % [region_x, region_y]
 	_group_order.clear()
 	_group_usec.clear()
@@ -162,8 +168,36 @@ func phase_usec(group_name: String, name: String) -> int:
 func total_ms(group_name: String) -> float:
 	return float(group_ms.get(group_name, 0.0))
 
-## Closes the cell: adds it to the drain's totals, notes its whole time as
-## work on `frame`, and returns its line -- `World3D: cell 97/169 built in
+## The open cell goes on in a later frame (round 1186): what it has taken since
+## it was opened or resumed is work on `frame`, and nothing is recorded until
+## resume_cell.
+func pause_cell(frame: int) -> void:
+	if not _cell_open:
+		return
+	_note_slice(frame)
+	_cell_open = false
+	_cell_paused = true
+
+func resume_cell() -> void:
+	_cell_open = _cell_open or _cell_paused
+	_cell_paused = false
+
+## Forgets a paused cell that will not be finished.
+func drop_cell() -> void:
+	_cell_open = false
+	_cell_paused = false
+
+func _note_slice(frame: int) -> void:
+	var total := 0
+	for g in _group_usec:
+		total += int(_group_usec[g])
+	cell_work_usec += total - _noted_usec
+	note_frame((total - _noted_usec) / 1000.0, frame, "cell " + _cell_name)
+	_noted_usec = total
+	_slices += 1
+
+## Closes the cell: adds it to the drain's totals, notes its time (since the
+## last pause) as work on `frame`, and returns its line -- `World3D: cell 97/169 built in
 ## 512 ms at frame 88 (terrain 310 [read 12, parse 88, ...], objects 180
 ## [...], npcs 22)`, then `; off the main thread: terrain 214 [read 1, ...]`
 ## when offthread() recorded any (round 565). A cell with no groups is
@@ -185,10 +219,9 @@ func end_cell(frame: int) -> String:
 			text += " [" + ", ".join(subs) + "]"
 		parts.append(text)
 	cells += 1
-	cell_work_usec += total_usec
+	_note_slice(frame)
 	var name := _cell_name
 	_cell_open = false
-	note_frame(total_usec / 1000.0, frame, "cell " + name)
 	var line := "World3D: cell %s built in %d ms at frame %d" % [name, int(total_usec / 1000.0), frame]
 	if not parts.is_empty():
 		line += " (" + ", ".join(parts) + ")"
@@ -204,6 +237,8 @@ func end_cell(frame: int) -> String:
 		off_parts.append("%s %d [%s]" % [g, int(off_usec / 1000.0), ", ".join(subs)])
 	if not off_parts.is_empty():
 		line += "; off the main thread: " + ", ".join(off_parts)
+	if _slices > 1:
+		line += "; in %d parts" % _slices
 	return line
 
 ## Main-thread work on a drawn frame, in ms: a cell's build (end_cell) or a
