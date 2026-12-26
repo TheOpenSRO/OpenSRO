@@ -7483,6 +7483,11 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1130 — Standing monsters are placed on the walkable surface (pull request #48 from Zeidev)
+
+- A standing monster is placed by the navigation mesh first, as a walking one is, and by the terrain ray only where no loaded region covers the point: one called onto Jangan's plaza deck stands on the deck, not on the terrain 14.2 under it (round 701's report). The original resolves a placed body's cell among the walkable surfaces too, the one nearest its record's height (READ c:0x403dd0).
+- Where an object lies over a passage, the surface nearest the server's height is taken, so a monster under a bridge stays under it. Elsewhere the highest surface is (OURS, as for walking bodies and NPCs: the field rows' heights are not reliable enough).
+
 ## Round 1129 — Effects beside a body are drawn (pull request #46 from Zeidev)
 
 - A body's `.bsr` ambient set also draws its offset entries (mode 1), each in the body's own frame at its offset, times its scale, and turned by its angles (READ CRTModParticle::FUN_00c81820, FUN_00c81190). Until now only the bone entries were drawn.

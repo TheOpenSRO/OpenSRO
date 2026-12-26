@@ -2455,9 +2455,8 @@ Round 660 (`docs/protocol/monster_ai.md`, "Nests on the map"; WORLD_ISSUES.md, r
       opensro-01: found her with `/tp -18864 13644`, "she was in the ground"). The server logged her
       hatch at x -18864.1, z 13643.6 (nest 5908, spot 0 of 11). Not yet read whether the height comes
       from the nest row, the server's ResolveCellAndHeight, or the client's placement of a unique;
-      check the other six uniques' spots too. Related: a GM `/spawn` monster on the Jangan plaza deck is
-      drawn on the terrain 14.2 below the deck (round 701 found it; `_terrain_hit_height` uses the
-      terrain-only mask).
+      check the other six uniques' spots too. (A GM `/spawn` monster on the Jangan plaza deck stands
+      on the deck since round 1130.)
 - [x] **`/goto <unique>`** finds a full-map unique's live rotation spot (`Deps.liveSpecies` in
       `gm.go`); an absent unique still gets the Unplaced refusal. A `/uniques` list was offered but
       not asked for.
@@ -2740,7 +2739,7 @@ census of its texture writes).
       plaza: a stair steeper than 1 in 2 loses its triangles (the step rule), and an awning lower
       than 2 above a floor would be sampled as the floor. Neither was met at Jangan (round 701's
       live lines: every corner at the deck + 0.05).
-- [ ] **A monster GM-spawned on the plaza deck is drawn on the ground under it.** MEASURED in
+- [x] **A monster GM-spawned on the plaza deck is drawn on the ground under it** (fixed in round 1130). MEASURED in
       round 701's live run: `/spawn mangyang 1` at the Jangan spawn put the body at y -43.90, on
       the terrain 14.2 under the deck (-30.12); its ring followed it there, and the attack
       answered "too far away". `_terrain_hit_height` places a still monster with the terrain-only

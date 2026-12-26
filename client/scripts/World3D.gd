@@ -34473,15 +34473,16 @@ func _navmesh_surface_near(pos: Vector3, ref_y: float) -> float:
 ## c:0x403dd0). Before, the Wrecked Ship's standing bodies were put on the
 ## sea floor's terrain ~960 under the deck (the terrain-only ray below):
 ## counted by the server, never seen by the player -- the user's "one I
-## couldn't see". Any other monster keeps the terrain ray when standing and
-## the landing height when walking (rounds 557, 572).
+## couldn't see". Any other monster, standing or walking, takes the
+## navmesh's height, the terrain ray where no region covers it (rounds 557,
+## 572, 1130).
 func _monster_ground_hit(monster_id: int, pos: Vector3, moving: bool) -> float:
 	var snap = _monster_snapshots.get(monster_id)
 	if snap != null and snap.has_height:
 		var ref: float = pos.y if moving else float(snap.y)
 		var near := _navmesh_surface_near(pos, ref)
 		return ref if is_nan(near) else near
-	return _moving_monster_hit_height(pos, _monster_motion.get(monster_id, {})) if moving else _terrain_hit_height(pos)
+	return _moving_monster_hit_height(pos, _monster_motion.get(monster_id, {}) if moving else {})
 
 ## A moving monster's height (round 557): the navmesh first, the terrain ray
 ## where no loaded region covers the point. Before this round a walking body
@@ -34489,8 +34490,9 @@ func _monster_ground_hit(monster_id: int, pos: Vector3, moving: bool) -> float:
 ## (TERRAIN_ONLY_COLLISION_MASK), so a body walking onto a structure sank to
 ## the ground under it. The authored heights are no help: they disagree with
 ## the navmesh by 10-40 units on real rows (server/internal/worldmap, the
-## ToWorld comment). A standing body's placement (_spawn_or_update_monster)
-## still takes the ray.
+## ToWorld comment). A standing body takes the navmesh too, so a monster
+## called onto the Jangan plaza deck is drawn on the deck, not on the terrain
+## 14.2 below it (round 701's GM-spawn report).
 func _moving_monster_height_at(pos: Vector3) -> float:
 	var height := _moving_monster_hit_height(pos)
 	return pos.y if is_nan(height) else height
