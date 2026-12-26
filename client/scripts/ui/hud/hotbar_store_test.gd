@@ -125,6 +125,29 @@ func _review_checks(store: Script) -> void:
 	store.call("rebind_for_skill", bar, 1101, true, levels, "")
 	_check(bar[1]["id"] == 1101 and bar[1]["code"] == "SKILL_X_01",
 		"with no code known (the index not ready) the slot keeps its code (got %s)" % [bar])
+	_server_records(store)
+
+## Round 1151: the bar as the server's records.
+func _server_records(store: Script) -> void:
+	var skills := {12: {"id": 31148, "code": "SKILL_A"}}
+	var items := {1: {"item": 1052621, "slot": 13}, 2: {"item": 7, "slot": -1}}
+	var actions := {3: 1006, 60: 1007}
+	var now: Dictionary = store.call("to_records", skills, items, actions)
+	_check(now == {12: [0x49, 31148], 1: [0xc6, 1052621 << 8 | 13], 2: [0xc6, 7 << 8 | 0xff], 3: [0x4a, 1006], 60: [0x4a, 1007]},
+		"a skill, an item with its bag slot, one off the bag, and actions (got %s)" % [now])
+	_check(store.call("from_records", now, {31148: "SKILL_A"}) == {"skills": skills, "items": items, "actions": actions},
+		"and back, the skill with its code")
+	_check(store.call("from_records", {0: [0x46, 5], 4: [0, 0], 251: [0x49, 5]}, {}) == {"skills": {}, "items": {}, "actions": {}},
+		"an unknown kind, an emptied slot and one past the last are skipped")
+	_check(store.call("encode_slot", 12, now[12]).hex_encode() == "010c49ac790000", "0x7158 {1, slot, kind, u32}")
+	var wire := PackedByteArray([2]) + (store.call("encode_slot", 12, now[12]) as PackedByteArray).slice(1) \
+		+ (store.call("encode_slot", 4, [0, 0]) as PackedByteArray).slice(1)
+	_check(store.call("decode_bar", wire) == {12: [0x49, 31148], 4: [0, 0]}, "the server's bar")
+	_check(store.call("decode_bar", PackedByteArray([0])) == {} and store.call("decode_bar", wire.slice(0, 9)) == null, "none saved, and a cut one")
+	var was := {12: [0x49, 31148], 4: [0, 0], 5: [0x4a, 1]}
+	_check(store.call("changed_records", was, {12: [0x49, 31148], 6: [0x4a, 2]}) == {6: [0x4a, 2], 5: [0, 0]},
+		"only what changed goes out, an emptied slot as none")
+	_check((store.call("changed_records", was, {12: [0x49, 31148], 5: [0x4a, 1]}) as Dictionary).is_empty(), "nothing changed, nothing sent")
 
 func _has(script: Script, method: String) -> bool:
 	for d in script.get_script_method_list():

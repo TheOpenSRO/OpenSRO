@@ -1956,6 +1956,15 @@ func use_item_option(char_name: String, inventory_slot: int, option: int, target
 func save_auto_potion(settings: PackedByteArray) -> void:
 	_send(AutoPotionNet.OP_SAVE, AutoPotionNet.encode_save(settings))
 
+## One quick slot of the bar (round 1151): the original's 0x7158 type 1.
+func save_quick_slot(slot: int, record: Array) -> void:
+	_send(AutoPotionNet.OP_SAVE, HotbarStore.encode_slot(slot, record))
+
+## Asks for the bar the server keeps (HotbarStore.OP_BAR; an older server does
+## not answer).
+func load_quick_slots() -> void:
+	_send(HotbarStore.OP_LOAD, PackedByteArray())
+
 ## Asks for the saved Auto potion settings (answered by auto_potion_config).
 func load_auto_potion() -> void:
 	_send(AutoPotionNet.OP_LOAD, PackedByteArray())

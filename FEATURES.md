@@ -20,7 +20,7 @@ Client **v0.1.829**, updated 2026-12-26.
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 5 | 5 |  |  | 10 |
-| [UI / HUD](#ui--hud) | 20 | 4 |  |  | 24 |
+| [UI / HUD](#ui--hud) | 21 | 3 |  |  | 24 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
@@ -28,7 +28,7 @@ Client **v0.1.829**, updated 2026-12-26.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 245 | 21 | 1 | 4 | 271 |
+| **All** | 246 | 20 | 1 | 4 | 271 |
 
 ## Biggest gaps
 
@@ -310,7 +310,7 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Hotbar | ✅ Supported | Switch between four pages with F1–F4. Use skills, items or gear from a slot. |
 | Drag to hotbar | ✅ Supported | Drag skills, actions and items onto a bar, then swap or clear slots. |
 | Additional quick slot bars | ✅ Supported | Move, rotate, collapse or make extra bars transparent. Use Space or Alt with number keys. |
-| Saved hotbar | 🟡 Partial | Each character’s layout is saved on this PC only. |
+| Saved hotbar | ✅ Supported | Each character’s layout is kept on the server and follows it to another PC. |
 | Character window | ✅ Supported | See how buffs change your combat stats and spend points on Strength or Intelligence. |
 | Player info (HP/MP/Berserk) | ✅ Supported | Track HP, MP and Berserk orbs beside your portrait. |
 | Buff bar | ✅ Supported | Hover for bonuses and time left. Right-click to cancel eligible buffs. |

@@ -15064,6 +15064,8 @@ func _wire_auto_potion() -> void:
 		NetClient.auto_potion_config.connect(_on_auto_potion_config)
 	if NetClient.current_character_name != "" and NetClient.is_connected_to_server():
 		NetClient.load_auto_potion()
+		NetClient.register_handler(HotbarStore.OP_BAR, _on_server_hotbar)
+		NetClient.load_quick_slots()
 
 ## player+0x65c bit 0, the gate every check and the item use itself read
 ## (0x82d0f2, 0x796d37): INFERRED as "in the world and able to act" -- alive,
@@ -15590,8 +15592,53 @@ func _save_hotbar() -> void:
 	if _hotbar_restoring or NetClient.current_character_name == "":
 		return
 	var ok := HotbarStore.save(_hotbar_key(), _quickslot_skills, _quickslot_items, HotbarStore.PATH, _quickslot_actions)
+	_send_hotbar_changes()
 	print("World3D: hotbar saved (%d skills, %d items, %d actions) for %s: %s" % [_quickslot_skills.size(),
 		_quickslot_items.size(), _quickslot_actions.size(), _hotbar_key(), "ok" if ok else "FAILED"])
+
+## Round 1151: the bar as the server has it, {slot: [kind, data]}, once it has
+## answered; null before, and on a server that keeps none.
+var _server_hotbar: Variant = null
+
+## The server's copy of the bar. It is the truth: a bar changed on another PC
+## replaces this one's. A character the server has no bar of (its first login
+## since the server keeps them) sends this PC's.
+func _on_server_hotbar(data: PackedByteArray) -> void:
+	var records: Variant = HotbarStore.decode_bar(data)
+	if records == null or _hud_underbar == null:
+		return
+	_server_hotbar = records
+	var mine := HotbarStore.to_records(_quickslot_skills, _quickslot_items, _quickslot_actions)
+	if (records as Dictionary).is_empty():
+		_send_hotbar_changes()
+		return
+	var other := HotbarStore.changed_records(records, mine)
+	if other.is_empty():
+		return
+	print("World3D: hotbar from the server, %d slot(s) differ" % other.size())
+	var codes := {}
+	for s in _quickslot_skills:
+		codes[int(_quickslot_skills[s]["id"])] = String(_quickslot_skills[s]["code"])
+	for s in records:
+		if int(records[s][0]) == HotbarStore.KIND_SKILL and _skill_basic_code(int(records[s][1])) != "":
+			codes[int(records[s][1])] = _skill_basic_code(int(records[s][1]))
+	for s in mine:
+		_hud_underbar.clear_slot(int(s))
+	_quickslot_skills.clear()
+	_quickslot_items.clear()
+	_quickslot_actions.clear()
+	_fill_hotbar(HotbarStore.from_records(records, codes))
+	_save_hotbar()
+
+## Sends every slot that differs from the server's copy.
+func _send_hotbar_changes() -> void:
+	if _server_hotbar == null:
+		return
+	var now := HotbarStore.to_records(_quickslot_skills, _quickslot_items, _quickslot_actions)
+	var changed := HotbarStore.changed_records(_server_hotbar, now)
+	for s in changed:
+		NetClient.save_quick_slot(int(s), changed[s])
+	_server_hotbar = now
 
 ## Fills the bar from the file: skills with their icons from the skill
 ## tables, items with theirs from the item table, bound to the bag slot they
@@ -15600,7 +15647,10 @@ func _save_hotbar() -> void:
 func _restore_hotbar() -> void:
 	if _hud_underbar == null or NetClient.current_character_name == "":
 		return
-	var bar := HotbarStore.load_bar(_hotbar_key())
+	_server_hotbar = null
+	_fill_hotbar(HotbarStore.load_bar(_hotbar_key()))
+
+func _fill_hotbar(bar: Dictionary) -> void:
 	var skills: Dictionary = bar["skills"]
 	var items: Dictionary = bar["items"]
 	_hotbar_restoring = true
@@ -42634,6 +42684,10 @@ func _on_skill_index_ready() -> void:
 		return
 	for slot in _quickslot_skills:
 		var id := int(_quickslot_skills[slot]["id"])
+		# A bar that came from the server before the index was ready has no
+		# codes yet (round 1151).
+		if String(_quickslot_skills[slot]["code"]) == "":
+			_quickslot_skills[slot]["code"] = _skill_basic_code(id)
 		if _hud_buff_board.catalog.info(id).has("reach"):
 			_hud_underbar.set_slot_item(int(slot), _ui_builder.load_texture(_hud_panels.skill_icon_path(id)))
 	_refresh_quickslot_seals()

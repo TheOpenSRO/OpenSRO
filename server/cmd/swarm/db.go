@@ -235,6 +235,7 @@ var cleanupRefs = []ownerRef{
 	{"mall_purchases", "character_id", false},            // round 837, the item mall's log
 	{"mall_chest", "character_id", false},                // round 837, the item chest
 	{"mall_chest_log", "character_id", false},            // round 837
+	{"character_quick_slots", "character_id", false},     // round 1151
 	{"character_saved_locations", "character_id", false}, // round 838, the special scroll's slots
 	{"mall_lottery", "character_id", false},              // round 838, the Silk Lottery's entries
 	{"skill_jobs", "character_id", false},                // round 838, the item skill jobs

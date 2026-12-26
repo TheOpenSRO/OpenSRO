@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1151 — the hotbar follows the character
+
+- The bar lived in a file on the player's PC (round 639), so another PC showed an empty or an old one.
+  READ: the original keeps it on the server: 0x7158 {u8 1, u8 slot, u8 kind, u32 data} on every change
+  (c:0x60bea0, stored by s:0x407e00), read back at the entry (c:0x8a7c50).
+- The server now keeps every slot (`character_quick_slots`, `session/quickslots.go`). The client sends what
+  changed and asks for the bar at the entry (0x0148 / 0x0149, OURS: the character data is not the original's here).
+- The server's bar wins over the PC's. A character the server has no bar of sends the PC's once. A server
+  that does not answer leaves the bar on the PC, as before.
+- OURS: an item is stored with its id beside its bag slot (kind 0xC6; the original's 0x46 holds the slot
+  alone), so a slot can still tell that its item is gone. The additional bars' slots 51..250 are kept too.
+- MEASURED in the real client on a private server: two items put on the bar by click, the PC's file taken
+  away, a new login: both skills and both items were there.
+- Deploy: the table is made at the start. Client and server may be updated in either order.
+- [ ] **OPEN:** 0x7158 type 0, one byte (s:0x407d80), is not read to its use and not stored.
+
 ## Round 1150 — long re-use times, map sign tips, GM kills in a dungeon
 
 - **A re-use time of five minutes or more is kept** over a logout and a server restart. READ:

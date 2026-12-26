@@ -3305,6 +3305,7 @@ func main() {
 		// The Auto potion window's settings (round 786): retail's 0x7158 type
 		// 2, stored per character and sent back after the world entry.
 		session.AutoPotionHandler(autoPotionStoreOf(chars), hub, logger),
+		session.QuickSlotHandler(quickSlotStoreOf(chars), hub, logger),
 	)
 	// The account PIN (round 788, OURS): its requests, and Start, delete and
 	// restore held until the session has entered it (charlock.go).
@@ -3508,6 +3509,15 @@ func gmZones() []string {
 		out = append(out, worldmap.DungeonZone(rid))
 	}
 	return out
+}
+
+// quickSlotStoreOf is chars' QuickSlotStore, or nil when the store keeps none
+// (round 1151).
+func quickSlotStoreOf(chars character.Store) character.QuickSlotStore {
+	if s, ok := chars.(character.QuickSlotStore); ok {
+		return s
+	}
+	return nil
 }
 
 // autoPotionStoreOf is chars' AutoPotionStore, or nil when the store keeps
