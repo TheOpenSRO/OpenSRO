@@ -44899,10 +44899,12 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 		if assembled != null:
 			skel = assembled.skeleton
 			_cos_assembled[rec.uid] = assembled
-			height = _monster_templates.label_height_of(model)
-			skel.set_meta(MonsterDraw.META_RADIUS, _monster_templates.radius_of(model))
+			var scale := float(row.scale) / 100.0 if row != null else 1.0
+			height = _monster_templates.label_height_of(model) * scale
+			skel.scale = Vector3.ONE * scale
+			skel.set_meta(MonsterDraw.META_RADIUS, _monster_templates.radius_of(model) * scale)
 			BodyMirror.apply(skel)
-			pick = Transform3D(Basis.from_scale(BodyMirror.SCALE), Vector3.ZERO) * _monster_templates.pick_bounds_of(model)
+			pick = Transform3D(Basis.from_scale(BodyMirror.SCALE * scale), Vector3.ZERO) * _monster_templates.pick_bounds_of(model)
 			body.add_child(skel)
 			_animate(assembled)
 			_body_fx_attach(skel, assembled.parsed, model)
