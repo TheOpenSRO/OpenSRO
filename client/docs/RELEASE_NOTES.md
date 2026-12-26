@@ -1,5 +1,27 @@
 # Release notes
 
+## v0.1.841 (2026-12-26)
+
+See what people say over their heads
+
+- What players near you say now stands over their heads for ten seconds, in the colour of the chat line. Global messages and the words of quest monsters do too.
+- Your own chat lines show "*" and your job alias while you wear a job suit.
+- A long stall name breaks into several lines instead of one very wide one.
+- The small health bars over heads (Game options) no longer run through a stall's name or a chat line.
+- The help pages no longer say that union and academy chat do not exist.
+- Chat from a player in a job suit shows the job alias instead of the name of the character (on a server of this version).
+
+## v0.1.840 (2026-12-26)
+
+Whisper with one click, and choose your system messages
+
+- Click a line in the chat to whisper to the player who wrote it.
+- The chat's whisper button opens the list of everyone you have whispered with. Click a name to write to them.
+- The button left of the chat line opens the command list: friend, guild, block and whisper. With a player selected, their name is filled in.
+- New command: /join and a name asks a player near you to join your guild. Chat commands also work in your client's own language.
+- The filter button on the system message window works: tick the messages you want to see (acquisition, combat, status, party, game). Your choice is kept.
+- The system message window's two buttons have their tooltips.
+
 ## v0.1.839 (2026-12-26)
 
 See what you can wear
@@ -176,26 +198,3 @@ Players who disconnect leave at once, attack animations start at their beginning
 - An attack, a hit or a death plays from its first frame when the game runs at a low frame rate. Before, it could start partway through.
 - An old way to leave a guild that the original never had is gone. Leaving at the guild NPC works as before, and a guild master still cannot leave.
 - Thanks to Zeidev.
-
-## v0.1.821 (2026-12-25)
-
-Pets and monsters at their own size, return scrolls inside instances
-
-- Monsters and pets are drawn at the size the game's data gives each species, as in the original. Many look bigger or smaller than before.
-- Auras and glows placed beside a creature are drawn: the snake gate, the treasure box, two siege towers and others.
-- A monster standing on a raised floor, such as Jangan's plaza, stands on it and not in the ground under it.
-- A click on still water lands on its surface. A click on a lake or a river still goes through to its bed, as in the original.
-- A return scroll works inside the Forgotten World, the temples, the Pharaoh's tomb and other instances. The server must be updated for this.
-- A battle arena still refuses a return scroll, and a reverse return scroll is still refused in every instance.
-- Thanks to Zeidev.
-
-## v0.1.820 (2026-12-25)
-
-Click a pet anywhere on its body
-
-- You can click a pet, a mount or a monster anywhere on its body, its head and tail too.
-- Players far away no longer show a weapon while they ride, play an emote or are in a devil's spirit.
-- A death that respawns you at once closes your trade and your stall and clears your queued potions, as any other death does.
-- A server restart keeps the last seconds of a murderer's penalty countdown.
-- The server must be updated for the last two.
-- Thanks to Zeidev for the far players' weapons and the death fix.

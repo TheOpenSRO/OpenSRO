@@ -43,7 +43,7 @@ haven't seen (skinned meshes, multiple sub-groups, etc).
 |---|---|
 | Mesh name | `uint32` length + that many ASCII bytes |
 | Material name | `uint32` length + that many ASCII bytes |
-| (unconfirmed `uint32`, observed values 12/92/5/0 — not a reliable per-file signal for anything, see below) | |
+| **Level-of-detail vertices** | `uint32`: how many of the last vertices the coarser levels take away (round 1172, see [Levels of detail](#levels-of-detail)); 0 = none |
 | Vertex count | `uint32` |
 | Vertex array | `vertex count` × a real per-file record size (44 or 52 bytes — see "Two real vertex record sizes" below), immediately following |
 | *(gap, located via `hdr[1]`)* | |
@@ -96,7 +96,9 @@ symptom this fixes.
 | 0x14 | 4 | Normal Z |
 | 0x18 | 4 | UV.u (`float32`) |
 | 0x1C | 4 | UV.v |
-| 0x20 | 12 | Unconfirmed as a whole, but its internal structure is now well confirmed across 4 real character meshes (`europeman_devil_hair.bms`, `europeman_devil_face.bms`, `europeman_barbarian_face.bms`, `europeman_knight_hair.bms`) — see "The 12 trailing vertex bytes" below. The first 4 bytes (0x20-0x23) are 0 on every vertex checked, in every file. |
+| 0x24 | 4 | The vertex this one falls together with, `int32`, -1 none (round 1172, [Levels of detail](#levels-of-detail)) |
+| 0x28 | 4 | How many triangles go with it (`int32`) |
+| 0x20 | 12 | (Before round 1172) Unconfirmed as a whole, but its internal structure is now well confirmed across 4 real character meshes (`europeman_devil_hair.bms`, `europeman_devil_face.bms`, `europeman_barbarian_face.bms`, `europeman_knight_hair.bms`) — see "The 12 trailing vertex bytes" below. The first 4 bytes (0x20-0x23) are 0 on every vertex checked, in every file. |
 
 Position/Normal/UV were confirmed two ways: by decompiling the real vertex-array loader
 (`sro_client.exe`, reached via the same `JMXVBMS 0110` magic-construction code as the `.bsr`
@@ -105,7 +107,29 @@ loader) which reads a `count`-prefixed array of 44-byte (`0x2C`) records, and by
 normals `(0,1,0)`, all UVs in `[0,1]`, and a bounding box that exactly matches the extracted
 vertex position range).
 
+## Levels of detail
+
+Round 1172, READ (`CPrimMesh::FUN_00c1bb20` stores the u32 before the vertex count at +0x7c;
+`FUN_00c1a4a0` builds the index sets, `FUN_00c1a7c0` for the 52-byte vertex). The last eight bytes of
+a vertex record are a progressive mesh: the vertex it falls together with, and the number of triangles
+that go with it. Vertices are stored in the order they stay, triangles likewise, so for level k of 1..4:
+
+- the last `trunc(count x k / 4)` vertices go;
+- so do the last triangles of the list, as many as those vertices' counts add up to;
+- each corner still on a vertex that went moves to the one it falls together with, until it stands on
+  one that stayed;
+- a level with no triangle left is drawn as the one before it (`ResObject::FUN_00be3540`).
+
+A cloth mesh has no levels (0xc1c360). When a level is drawn: `docs/protocol/monster_ai.md`, "The client
+draws what it holds". MEASURED over the archive's 6,699 character, monster, pet and item meshes: 6,436
+have a count, no corner ever leads nowhere, and level 4 has 63 % of the triangles; 813 name vertices but
+no triangle, so all their levels are the mesh itself. Reader: `BmsReader.lod_sets`, native `lod_sets`.
+OPEN: placed objects carry the same data; whether the original draws them coarser is not settled (round
+794 read nothing that writes their level).
+
 ## The 12 trailing vertex bytes: two real vertex classes found
+
+(Settled in round 1172, above: class B is a vertex a coarser level takes away. Kept as it was found.)
 
 Investigated whether real character meshes (hair/face pieces — the only skinned-looking meshes
 available in this environment; no full skinned body mesh was found, only equippable-armor-style

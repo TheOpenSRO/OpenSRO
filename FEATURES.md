@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.843**, updated 2026-12-26.
+Client **v0.1.844**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -21,7 +21,7 @@ Client **v0.1.843**, updated 2026-12-26.
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 7 | 3 |  |  | 10 |
 | [UI / HUD](#ui--hud) | 25 |  |  |  | 25 |
-| [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
+| [Graphics & effects](#graphics--effects) | 15 |  |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
 | [Server / ops](#server--ops) | 13 |  | 1 | 1 | 15 |
@@ -354,7 +354,7 @@ Adjust lighting, animations and spell effects.
 | Cloth and hair (Dynamic Animation) | ✅ Supported | Turn on animated hair, robes, wings, capes and flags in Video settings. |
 | Worn item effects | ✅ Supported | See glowing talismans, spinning ornaments and moving wings. |
 | Crowd rendering | ✅ Supported | The graphics card animates crowds of characters. |
-| Level of detail and culling | 🟡 Partial | Objects outside the view are skipped. Distant models still use full detail. |
+| Level of detail and culling | ✅ Supported | Objects outside the view are skipped. Distant monsters, people and pets use the simpler shapes from the game files. |
 
 ## Audio
 

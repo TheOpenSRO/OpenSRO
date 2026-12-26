@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1172 — the original's level of detail
+
+- **Distant monsters, people and pets are drawn with fewer triangles**, as in the original. READ: the draw
+  (c:0x9c4aa0) gives a character the level `trunc(4 f)`, f = camera distance / 800 x (1.3 - 0.09 x its radius),
+  clamped to 0..1; the own player and a unique always level 0. A person's levels start at 165, 331, 496 and 661
+  units. Before, every body was drawn in full at any distance.
+- **The levels are in the mesh files**: a vertex record's last eight bytes, open since the format was first read,
+  are the vertex it falls together with and the triangles that go with it, and the number before the vertex count is
+  how many may go (READ c:0xc1a4a0, c:0xc1a7c0; `docs/protocol/BMS_FORMAT.md`).
+- **OURS**: each level is a level of the mesh's surface, chosen by the renderer (`MeshLod`); its distance is the depth
+  of the body's box, so at the edge of the view a level lasts a little longer.
+- **Cloth follows the same level**: a person's robe now stops moving at 165 units, not 200; a big body's later.
+- MEASURED on a real body at set distances: the triangles drawn change where the rule says (1,937, 1,657, 1,371,
+  1,091, 803).
+- OPEN: far players drawn by the graphics card as a crowd keep their full meshes.
+
 ## Round 1171 — the bars that hold a player
 
 - **A repair kit shows its bar** while it works. READ: an accepted 3/3/1/10 opens the delay board's kind 4 with the

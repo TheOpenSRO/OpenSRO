@@ -121,7 +121,7 @@ static func still_piece_mesh(mesh: BmsReader.ParsedMesh, bone: int) -> ArrayMesh
 		weights[k * 4] = 1.0
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
-	var am := BmsReader.mesh_from_arrays(arrays)
+	var am := BmsReader.mesh_from_arrays(arrays, BmsReader.lods(mesh))
 	am.set_meta(BmsReader.KEPT_ARRAYS_META, arrays)
 	BmsReader.tag_cloth(am, mesh)
 	return am

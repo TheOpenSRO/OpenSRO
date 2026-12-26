@@ -3609,10 +3609,9 @@ Still open, by the files each would add:
       (VisibleOnScreenNotifier3D) and a periodic pass for range and hearing, or AnimationPlayer
       clips (C++) for monsters as MapAnimation plays map objects. With the READ window a server
       no longer sends a player a crowd like this one (the live check in WORLD_ISSUES round 664).
-- [ ] **Retail's mesh LOD is not drawn.** sro_client passes the object's distance / 800
-      (0x9c4c05) to the model's draw when graphics option 0x17 is on, and the draw picks an index
-      set (`pFDB->Indices[iLOD]`). Which files carry the LOD index sets, and what option 0x17 is
-      in the options window, are not read.
+- [x] **Retail's mesh LOD** is drawn since round 1172 (`MeshLod`), for monsters, people and pets.
+      Left: the far players the graphics card draws as a crowd (`CrowdGpu`) keep their full meshes --
+      a MultiMesh is drawn at one level, so each level would need its own group.
 - [ ] **The animation LOD is OURS** (`MonsterCrowd.pose_interval`: every frame within 300 of the
       camera, every 2nd to 900, every 4th to 2,020). Retail's own rule for character animation
       updates is unread.

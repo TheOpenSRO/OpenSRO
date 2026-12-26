@@ -12655,6 +12655,8 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 		facing_usec = Time.get_ticks_usec() - facing_started
 	BodyMirror.apply(skeleton)
 	holder.add_child(skeleton)
+	var npc_rec := _monster_char_record(code)
+	MeshLod.apply(skeleton, npc_rec.size if npc_rec != null else 0.0, absf(skeleton.scale.y))
 	var bounds := _skeleton_bounds(skeleton)
 	# Its idle is posed only while seen (round 655, MonsterDraw).
 	skeleton.set_meta(MonsterDraw.META_CULL, true)
@@ -14542,6 +14544,7 @@ func _build_assembled_character(look: CharacterLook, body: String = "") -> Skele
 	built.remove_child(skeleton)
 	skeleton.scale = built.scale
 	skeleton.set_meta("body", body)
+	MeshLod.apply(skeleton, MeshLod.PERSON_SIZE, absf(skeleton.scale.y))
 	# The spirit stance is chosen per action (_look_group/_action_group); keep
 	# the equipped weapon's own group here for _action_group's fallback.
 	skeleton.set_meta("weapon_group", _weapon_group_for(look.worn, body))
@@ -14682,6 +14685,7 @@ func _apply_player_equipment_visual(equipped: Dictionary) -> void:
 	# FUN_009c4aa0, crowd_scale.md), so its cloth runs at any distance.
 	if skeleton != null:
 		skeleton.set_meta(ClothDriver.ALWAYS_NEAR_META, true)
+		MeshLod.apply(skeleton, MeshLod.PERSON_SIZE, 1.0, true)
 	# A new body: its object colour now, not at the next visit (round 706
 	# review). The meta drops the visit's "unchanged" shortcut.
 	player.remove_meta(CharacterLight.META_VALUE)
@@ -26766,6 +26770,7 @@ func _physics_process(delta: float) -> void:
 ## (rendering faster than 60) moved nothing, so places nothing; the arrived
 ## bodies' dressing runs every frame (B4).
 func _process(_delta: float) -> void:
+	MeshLod.follow(get_viewport(), camera_3d)
 	# Round 806: the night flag, on the front end's fixed hour too (READ: two
 	# of CPSTitle's four hours, 5 and 23 o'clock, are night phases).
 	_night_tick()
@@ -35569,8 +35574,11 @@ func _build_monster_body(monster: CombatNet.MonsterSnapshot) -> void:
 			# Round 794: a unique's LOD factor is 0 (an exact CICMonster of
 			# rarity 3 or 8, GlobalDataManager::FUN_009c4aa0), so its cloth
 			# runs at any distance (ClothDriver).
-			if monster.rarity == 3 or monster.rarity == 8:
+			var is_unique := monster.rarity == 3 or monster.rarity == 8
+			if is_unique:
 				monster_skeleton.set_meta(ClothDriver.ALWAYS_NEAR_META, true)
+			# Round 1172: its meshes' levels, by its Size and scale.
+			MeshLod.apply(monster_skeleton, char_rec.size if char_rec != null else 0.0, class_scale, is_unique)
 			_animate(assembled)
 			LatencyProbe.lap("animate")
 			# Round 809: its .bsr's own particles (BodyFx): the ambient set,
@@ -41122,6 +41130,7 @@ func _key_last_target() -> String:
 	return "no last target"
 
 const CameraSlide := preload("res://scripts/world/camera_slide.gd")
+const MeshLod := preload("res://scripts/world/mesh_lod.gd")
 var _camera_slide := CameraSlide.new()
 
 ## The camera turns to look past the player at `body` (READ c:0x77b7d0).
@@ -45810,6 +45819,8 @@ func _cos_build_body(rec: CosSpawnNet.Record, at: Vector3) -> void:
 			BodyMirror.apply(skel)
 			pick = Transform3D(Basis.from_scale(BodyMirror.SCALE * scale), Vector3.ZERO) * _monster_templates.pick_bounds_of(model)
 			body.add_child(skel)
+			var cos_rec := _monster_char_record(row.code) if row != null else null
+			MeshLod.apply(skel, cos_rec.size if cos_rec != null else 0.0, scale)
 			_animate(assembled)
 			_body_fx_attach(skel, assembled.parsed, model)
 	# Round 861: no white capsule for a COS (it had no material and drew
