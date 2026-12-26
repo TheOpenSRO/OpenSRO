@@ -2146,14 +2146,15 @@ func open_npc_talk(npc_name: String, greeting: String = "", services: Array = []
 ## open_npc_talk it does not go through open(), so it neither raises the talk
 ## box above a window opened from it (the store after Buy) nor drops a guild
 ## prompt the player may be typing into. A closed talk box stays closed.
-func refresh_npc_talk(npc_name: String, greeting: String, services: Array, tax: String = "") -> void:
+## `notes` (round 1173): lines above the services, a blank line after them.
+func refresh_npc_talk(npc_name: String, greeting: String, services: Array, tax: String = "", notes: PackedStringArray = PackedStringArray()) -> void:
 	if not is_open("npctalk"):
 		return
 	# A gate's destination list (round 603) holds no guild line, and a guild
 	# reply must not turn it back into the gate's menu.
 	if teleport_list_shown():
 		return
-	_fill_npc_talk(_windows["npctalk"], npc_name, greeting, services, tax)
+	_fill_npc_talk(_windows["npctalk"], npc_name, greeting, services, tax, notes)
 
 ## The talk box's label (NpcTalkView.compose made it; the window composes it
 ## on its first open).
@@ -2165,7 +2166,7 @@ func _talk_body(window: HudWindow) -> RichTextLabel:
 		body.meta_clicked.connect(_on_npc_talk_choice)
 	return body
 
-func _fill_npc_talk(window: HudWindow, npc_name: String, greeting: String, services: Array, tax: String = "") -> void:
+func _fill_npc_talk(window: HudWindow, npc_name: String, greeting: String, services: Array, tax: String = "", notes: PackedStringArray = PackedStringArray()) -> void:
 	window.set_title(npc_name)
 	var body := _talk_body(window)
 	if body == null:
@@ -2183,6 +2184,10 @@ func _fill_npc_talk(window: HudWindow, npc_name: String, greeting: String, servi
 	if tax != "":
 		# READ: the tax line and then a blank line (DAT_00e19330).
 		lines.append(NpcTalkView.tax_line(tax))
+		lines.append("")
+	for note in notes:
+		lines.append("[color=#%s]%s[/color]" % [GameWorldNet.GATE_NOTE_COLOUR.to_html(false), TeleportBoard.escape(note)])
+	if not notes.is_empty():
 		lines.append("")
 	lines.append_array(NpcServiceReader.talk_menu_lines(npc_name, services, _resolve_ui))
 	NpcTalkView.show_lines(window, lines)

@@ -541,7 +541,7 @@ func gateSelect(sess *gateway.Session, e world.Entity, entity uint32) bool {
 		return true
 	}
 	if g.dest != nil {
-		sendNPCTalk(sess, npctalk.OpSelectResult, EncodeGateSelect(g.UID, *g.dest))
+		sendNPCTalk(sess, npctalk.OpSelectResult, withRoomCount(g, EncodeGateSelect(g.UID, *g.dest)))
 		return true
 	}
 	if len(g.World.Ref.Starts) == 0 {

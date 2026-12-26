@@ -160,6 +160,19 @@ func _gate_select() -> void:
 		_check(GameWorldNet.dest_line(1, GameWorldNet.dest_place(d, t, -1), t) == "1. Teleport to [Togui Village]area.",
 			"the line: '%d. ' + FREE_RESULT with the region's own name (c:0x6fac20)")
 	_check(GameWorldNet.decode_gate_select("01efcdab00011c01".hex_decode()).is_empty(), "cut short: nothing")
+	# Round 1173: Seth's gate has {inside, most} before the ids; an older server's reply does not.
+	var seth := GameWorldNet.decode_gate_select(("01" + "efcdab00" + "0520" + hex.substr(10)).hex_decode(), true)
+	_check(int(seth.get("inside", -1)) == 5 and int(seth.get("most", -1)) == 32 and Array(seth["ids"]) == [0x1c] and (seth["dests"] as Array).size() == 1,
+		"Seth's gate: 5 of 32 inside, and the rest as ever")
+	var plain := GameWorldNet.decode_gate_select(hex.hex_decode(), true)
+	_check(int(plain.get("inside", 0)) == -1 and Array(plain["ids"]) == [0x1c], "Seth's gate from an older server: no count")
+	var counted: Array = TempleUi.seth_lines(seth, func(k: String) -> String: return "In %d/%d" if k == TempleUi.SETH_KEY else k)
+	_check(counted.size() == 2 and String(counted[1]["text"]) == "In 5/32", "its line after a blank one")
+	_check(TempleUi.seth_lines(plain, func(k: String) -> String: return k).is_empty(), "no count, no line")
+	_check(TempleNet.side_lines(20, 9, func(k: String) -> String: return k).is_empty(), "29 inside: the desert gates say nothing")
+	_check(Array(TempleNet.side_lines(20, 11, func(k: String) -> String: return k.trim_prefix("UIIT_PAG_COMPANY_"))) == ["MERCHANT / HENTER 64%", "THIEF 36%"],
+		"31 inside: 20 of 31 is 64 %, cut off, and the rest")
+	_check(TempleNet.decode_sides(PackedByteArray([20, 0, 11, 0])) == [20, 11] and TempleNet.decode_sides(PackedByteArray([1])).is_empty(), "the sides' bytes")
 	var t2 := func(k: String) -> String: return _text(k)
 	var lines := GameWorldNet.gate_lines(t2, "", Vector2i(35, 50), 1)
 	var texts := lines.map(func(l) -> String: return String(l["text"]))

@@ -52,6 +52,9 @@ var send: Callable
 ## Round 869: whether an entity is a CITeleportGate the server spawned
 ## (Callable(uid) -> bool): its 0xB045 is read by c:0x88b200's gate branch.
 var is_gate: Callable
+## Round 1173: whether that gate's reply has its room's players in it
+## (Callable(uid) -> bool).
+var gate_counts: Callable
 ## The NPC the last select named (0 none) and its set.
 var entity := 0
 var ids := PackedByteArray()
@@ -168,7 +171,7 @@ func handle(data: PackedByteArray, op: int) -> void:
 				select_refused.emit(code)
 				return
 			if is_gate.is_valid() and data.size() >= 5 and data[0] == 1 and bool(is_gate.call(data.decode_u32(1))):
-				var g := GameWorldNet.decode_gate_select(data)
+				var g := GameWorldNet.decode_gate_select(data, gate_counts.is_valid() and bool(gate_counts.call(data.decode_u32(1))))
 				if g.is_empty():
 					return
 				entity = int(g["entity"])

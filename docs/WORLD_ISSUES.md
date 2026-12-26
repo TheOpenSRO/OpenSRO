@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1173 — who is in the Job Temple
+
+- **The two desert gates name both sides' share** of the players inside, from 30 players on, as the original's do
+  (READ c:0x700d9c, s:0x52b510). A side with 70 % is refused; until now nothing said how full it was.
+- **The gate into Seth's room says how many are inside and how many it takes** (READ s:0x52b3e5, c:0x6fac20).
+- OURS: the client asks for the desert gates' numbers with a message of its own (`docs/protocol/job_temple.md`).
+- MEASURED in our client with made-up numbers: 20 and 11 inside read 64 % and 36 %.
+
 ## Round 1172 — the original's level of detail
 
 - **Distant monsters, people and pets are drawn with fewer triangles**, as in the original. READ: the draw

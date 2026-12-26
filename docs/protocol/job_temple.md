@@ -51,6 +51,22 @@ summoning skills whose helpers are counted 0 to 0 in the tables, so nothing appe
 
 The client's English for "all" is "Show all", so the line reads "Show all is able to enter [...]".
 
+## The gates' windows (round 1173)
+
+READ (`s:0x52b040`, the select reply 0xB045; `c:0x88b200`): four gates put more between the gate's id and the
+interaction ids, by the code name of their object.
+
+| gate | more | shown |
+|---|---|---|
+| `STORE_DESERT_MERCHANT_HUNTER_GATE`, `STORE_DESERT_THIEF_GATE` | u16 merchants and hunters, u16 thieves in the temple's worlds | from 30 together on, two lines above the menu: the first side's share in whole per cent, cut off, and the rest of 100 for the thieves (`c:0x700d9c`) |
+| `INS_TEMPLE_SETH_TELEPORT` | u8 players inside, u8 the most the room takes | `UIIT_STT_EGYPT_SHRINE_SETH_ENTRANCE_NUMBER`, above the destination (`c:0x6fac20`) |
+| `STORE_TOMB_GATE_IN` | u8 how many of its floors are open to the player | teleport_network.md. OpenSRO has no such gate bound |
+
+- Seth's gate is the server's and has the two bytes. The client reads a reply without them too, as a server from
+  before round 1173 sends it. A client from before that round cannot read Seth's gate with them.
+- OURS: OpenSRO's client places the desert gates itself and does not select them. It asks with 0x00CC (empty) when
+  one is clicked and gets 0x00CD {u16, u16}; the lines join the open window.
+
 ## The gates' object numbers
 
 `RefObjID` belongs to the client's data set, not to the protocol. `INS_QUEST_TELEPORT` is 19556 in one set and
@@ -100,4 +116,3 @@ INFERRED: the rooms' uniques are announced when they appear, as field uniques ar
 
 - When 0x0C17 is sent. The server never sends it.
 - The 15 seconds of protection on entry, and where a failed entry puts a character.
-- The players inside, which the original's gate reply carries.

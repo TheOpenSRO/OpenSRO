@@ -216,6 +216,24 @@ func TestJobTempleTrip(t *testing.T) {
 			t.Errorf("Seth's gate %+v", x.record())
 		}
 	}
+	// Round 1173: the desert gates' counts, and the count on Seth's gate only.
+	rig.send("Aria", OpTempleSides, nil)
+	if got := rig.until("Aria", OpTempleSidesResult).Data; fmt.Sprintf("% x", got) != "01 00 00 00" {
+		t.Errorf("the sides % x", got)
+	}
+	for _, x := range gatesIn(haro) {
+		plain := EncodeGateSelect(x.UID, *x.dest)
+		got := withRoomCount(x, plain)
+		if x.World == hall {
+			if string(got) != string(plain) {
+				t.Errorf("the way out % x", got)
+			}
+			continue
+		}
+		if len(got) != len(plain)+2 || got[5] != 0 || int(got[6]) != min(x.World.Ref.MaxUsers, 0xff) || got[6] == 0 || string(got[7:]) != string(plain[5:]) {
+			t.Errorf("Seth's gate % x", got)
+		}
+	}
 	// The rooms' end takes the hall's gates and leaves the hall.
 	rig.clock.Advance(91 * time.Minute)
 	<-selk.Done()

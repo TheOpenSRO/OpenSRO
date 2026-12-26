@@ -1,5 +1,15 @@
 # Release notes
 
+## v0.1.842 (2026-12-26)
+
+Pet tricks, more chat commands and a corrected help page
+
+- The Charming action in the Action window works: your current pet does a trick (on a server of this version).
+- Type /party, /trade, /kick, /leave, /stall or /r in chat. /party and /trade take the name of a player near you.
+- Pets listen in chat too: /attack, /follow, /charm, /board, /dismount, /unsummon, /offensive and /defensive.
+- The original's own command words and those of your client's language work as well.
+- The help page (H) now has the right keys, a part about pets and a list of the chat commands.
+
 ## v0.1.841 (2026-12-26)
 
 See what people say over their heads
@@ -187,14 +197,4 @@ Talks with NPCs end when you die or change zones
 
 - Dying while an NPC's window is open now closes it, and the talk ends. The server must be updated for this.
 - After a teleport with an NPC's window open, the next NPC no longer refuses to talk because you are still busy with the last one. The server must be updated for this.
-- Thanks to Zeidev.
-
-## v0.1.822 (2026-12-25)
-
-Players who disconnect leave at once, attack animations start at their beginning
-
-- A player who disconnects is gone from the others' screens at once, without waiting for the server to save their position. The server must be updated for this.
-- When the server stops, a player who had just reconnected is saved where they are now, not where the old connection left them. The server must be updated for this.
-- An attack, a hit or a death plays from its first frame when the game runs at a low frame rate. Before, it could start partway through.
-- An old way to leave a guild that the original never had is gone. Leaving at the guild NPC works as before, and a guild master still cannot leave.
 - Thanks to Zeidev.

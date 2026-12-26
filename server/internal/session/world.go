@@ -1446,6 +1446,9 @@ func WorldHandlerWithHook(chars character.Store, eq equipment.Store, hub *world.
 		case OpUnstuck:
 			// Round 749's verification, FP6: the server's /unstuck (unstuck.go).
 			return handleUnstuck(ctx, sess, hub, chars, eq, zerk)
+		case OpTempleSides:
+			// Round 1173: who is in the Job Temple (templegate.go).
+			return handleTempleSides(ctx, sess, hub)
 		case OpChangeZone:
 			return handleChangeZone(ctx, sess, p, eq, chars, hub, zerk)
 		case OpReadyToPlay:

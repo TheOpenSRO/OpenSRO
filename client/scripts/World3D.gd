@@ -32340,6 +32340,9 @@ func _npc_talk_net() -> NpcTalkNet:
 	_npc_talk.structure_word_read.connect(func(v: int) -> void: FortressUi.gate_state = v)
 	# Round 869: a CITeleportGate's reply (the Dimension hole's gate).
 	_npc_talk.is_gate = func(uid: int) -> bool: return _structure_world().is_gate(uid)
+	_npc_talk.gate_counts = func(uid: int) -> bool:
+		var holder := _structure_world().gate_holder(uid)
+		return holder != null and str(holder.get_meta("npc_code", "")) == TempleUi.SETH_GATE
 	_npc_talk.gate_selected.connect(_on_gate_selected)
 	_npc_talk.opened.connect(_on_npc_opened)
 	# The refusals: the client shows nothing for a refused select (round
@@ -32520,6 +32523,7 @@ func _on_gate_selected(entity: int, reply: Dictionary) -> void:
 		dests.append(GameWorldNet.dest_line(n, GameWorldNet.dest_place(d, text, _own_region_id()), text))
 		n += 1
 	var lines: Array = _structure_world().gate_lines(entity, text) if (reply["ids"] as PackedByteArray).has(GameWorldNet.ID_TELEPORT) else []
+	lines.append_array(TempleUi.seth_lines(reply, text))
 	print("GATE select: uid %d '%s' ids %s, %d destination(s)" % [entity, code, Array(reply["ids"]), dests.size()])
 	if _hud_panels != null:
 		_hud_panels.open_gate_talk(_talk_npc_name if _talk_npc_name != "" else "...", _npc_greeting_text(code), lines, dests)
@@ -33024,6 +33028,16 @@ func _open_talk(node: Node) -> void:
 		return
 	_talk_server = false
 	_show_talk(node, _client_talk_ids(str(node.get_meta("npc_code")) if node.has_meta("npc_code") else ""))
+	if NetClient.is_connected_to_server():
+		_wire_temple()
+		_temple_ui.ask_sides(_talk_npc_code)
+
+## Round 1173: puts `lines` above the services of the open talk with one of the
+## gates `codes`, if that is still what is open (TempleUi.on_sides).
+func _note_open_gate(codes: Array, lines: PackedStringArray) -> void:
+	if _hud_panels != null and not _talk_server and _talk_npc_code in codes:
+		_hud_panels.refresh_npc_talk(_talk_npc_name, _npc_greeting_text(_talk_npc_code), _npc_services(_talk_npc_code),
+			_npc_tax_text(_talk_npc_code), lines)
 
 ## Opens the talk window for `node` with interaction-id set `ids`: the name,
 ## greeting, tax line and lines (NpcServiceReader.services_from_ids), the
