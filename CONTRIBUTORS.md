@@ -40,6 +40,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - The stop saves the newest session's position ([#50](https://github.com/TheOpenSRO/OpenSRO/pull/50))
   - One-shot clips start at their first frame ([#52](https://github.com/TheOpenSRO/OpenSRO/pull/52))
   - The old guild leave request is gone ([#51](https://github.com/TheOpenSRO/OpenSRO/pull/51))
+  - A zone change ends an NPC talk ([#53](https://github.com/TheOpenSRO/OpenSRO/pull/53))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

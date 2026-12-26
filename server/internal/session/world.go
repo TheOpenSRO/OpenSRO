@@ -2045,6 +2045,11 @@ func warpAcross(ctx context.Context, sess *gateway.Session, eq equipment.Store, 
 	// A quest talk opened before the warp answers nothing after it (round
 	// 785 review).
 	forgetQuestTalk(sess.ID(), false)
+	// An NPC interaction goes with the old zone, so a store or talk left open
+	// does not keep the next NPC busy. Silently: the original's cleanup at a
+	// warp (READ s:0x4def00) does not call EndInteraction; INFERRED, the
+	// state goes with the old world object.
+	ForgetNPCInteraction(sess.ID())
 	// A character arrives standing (round 607, motion.go; ours: the retail
 	// object's re-creation is inferred). The client drops its own sit on the
 	// zone change too.

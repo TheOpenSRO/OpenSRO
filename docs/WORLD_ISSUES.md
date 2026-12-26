@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1136 — A zone change ends an NPC talk (pull request #53 from Zeidev)
+
+- A zone change drops the NPC interaction the server keeps for a player. Before, one still open at the warp made the next NPC's open come back busy (0x1C0B). The same on an arrival from another server process (enterAdopted).
+- READ s:0x4def00, the original's cleanup at a warp: it closes the exchange (0x182b), the stall (0x3c15) and the open market (INTERACTMODE 9), and does not call EndInteraction (0x5107c0), so no 0xB04B goes out. INFERRED: the state goes with the old world object. Ours is dropped as silently, without the safe trade and caravan steps an ended talk has.
+- READ s:0x529d03, s:0x52cf64: a death does call EndInteraction in INTERACTMODE 5 and 6. Ours does not yet (docs/TODO.md).
+- A server change: it needs a server update.
+
 ## Round 1135 — The old guild leave request is gone (pull request #51 from Zeidev)
 
 - The old leave request 0x0094 and its reply 0x0095 (OURS, rounds before 822) are gone from the client and the server. The client has left a guild with the original's 0x70F2 since round 822, which tells every member (0x38F5) and which a master cannot use (s:0x515070); the old request let a master leave and hand the guild on, and told nobody.

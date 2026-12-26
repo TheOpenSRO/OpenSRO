@@ -382,6 +382,7 @@ func enterAdopted(ctx context.Context, sess *gateway.Session, owned *character.C
 	vd := viewDeps{ctx: ctx, hub: hub, eq: eq, chars: chars, zerk: zerk}
 	guard := arrivalGuardOn.Load()
 	forgetNPCWindow(sess.ID())
+	ForgetNPCInteraction(sess.ID())
 	closePlayerView(owned.ID, sess, vd)
 	invalidateLook(owned.ID)
 	titleAtEntry(ctx, chars, owned.ID)
