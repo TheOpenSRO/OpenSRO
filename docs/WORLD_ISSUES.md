@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1162 — a job suit's ten minutes
+
+- READ: taking a job suit off starts ten minutes in the client (c:0x87ce5b: the item tested is the one that goes
+  from the worn slot to the bag), shown on every job suit's icon (c:0x67cd85). INFERRED: it only shows; round
+  800's reading of the server has no refusal for it, and none was found this round. Client only.
+- A suit or cape taken off did not show in the bag, and one put on stayed there, until something else changed the
+  bag: the client asked for it at the click, seconds before the change. It now asks when that slot changes.
+- MEASURED in a real client on a private server: a suit put on and taken off by hand; the bag followed both times,
+  and all four suits in it were dimmed afterwards.
+- A server test run crashed once: a broken item's stats were pushed after its test's world was gone (`pushOwnerStats`).
+- docs: siege.md still said that monsters walk through a fortress's gates and structures; PR #37 stopped them.
+
 ## Round 1161 — a fortress's structures on the world map
 
 - A fortress's page of the world map showed its NPCs and not its structures. It now has the heart, towers, gates,
@@ -7666,7 +7678,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - MEASURED in the real client on a private server: a 20-minute skill cast, the server restarted, a
   new login: the hotbar showed 18 minutes and the cast was refused; the name on Jangan's map.
 - Deploy: no new flag or table; client and server may be updated in either order.
-- [ ] **OPEN: a job suit's ten minutes** (c:0x87ce5b, kind 0x10): which moves arm it is not read.
+- [x] A job suit's ten minutes (c:0x87ce5b, kind 0x10): round 1162.
 - [x] The war map's building box (c:0x613260's second half): round 1161.
 - [ ] **OPEN:** whether 0x3077 is sent with nothing running; here it is not.
 

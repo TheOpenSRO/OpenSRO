@@ -19255,6 +19255,23 @@ func _arm_item_cooldowns(result) -> void:
 		_item_cooldowns.arm(String(a[0]), int(a[1]))
 		print("COOLDOWN: item %d (%s) re-usable in %d ms (%s)" % [id, item.code_name, int(a[1]), String(a[0])])
 
+## The job suit worn at the last list, 0 for none, and whatever was in its
+## slot, -1 before the first list.
+var _suit_worn := 0
+var _slot8_worn := -1
+
+## Round 1162: a job suit taken off starts every suit's ten minutes. A suit or
+## a cape changes seconds after the click, so the bag is asked for again here.
+func _time_job_suit(worn: int) -> void:
+	if _slot8_worn >= 0 and worn != _slot8_worn:
+		NetClient.list_inventory(NetClient.current_character_name)
+	_slot8_worn = worn
+	var item: ItemTableReader.Item = _hud_panels.item_row(worn) if worn > 0 and _hud_panels != null else null
+	var suit := worn if item != null and ItemCooldowns.is_suit(item.type_ids) else 0
+	if _suit_worn != 0 and suit == 0:
+		_item_cooldowns.arm(ItemCooldowns.SUIT_KEY, ItemCooldowns.SUIT_MS)
+	_suit_worn = suit
+
 ## Counts the item timers down and draws each item quick slot's sweep and
 ## time (READ, 0x67cfb0: the sweep as a skill's, no charged flash; the time
 ## for a quick slot, 0x67cbf0 -> 0x67c920).
@@ -43020,6 +43037,7 @@ func _on_equipment_result(items: Array, error: String) -> void:
 	var equipped := {}
 	for e in items:
 		equipped[e.slot] = e.item_id
+	_time_job_suit(int(equipped.get(EquipmentNet.SLOT_EXTRA, 0)))
 	# REDRESS THE CHARACTER. This list is the server's word on what is worn, and
 	# until now only a text widget listened to it -- the 3D body kept whatever
 	# it was built with at login, so taking a sword off left it in the hand.

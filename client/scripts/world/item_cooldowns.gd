@@ -9,7 +9,7 @@ class_name ItemCooldowns
 ## a map keyed by a COOLTIME group ("g<n>") and a map keyed by the item's ref
 ## id ("r<n>"); each entry {total ms, left ms}. Every frame the left falls by
 ## the frame's ms (0x9b9f60), floored at 0, and an entry at 0 goes (the
-## list's kind 0x10, held at 1, is never armed here).
+## original holds kind 0x10 at 1 ms; OURS: it goes too).
 ##
 ## ARMED on an accepted use (Item_OnUseItemResult 0x87a7b0 -> 0x778960(kind,
 ## ms, item)):
@@ -32,9 +32,10 @@ class_name ItemCooldowns
 ## - at a world entry (0x320C kind 2, 0x88db79): job 3 is what is left of
 ##   kind 0x1d, job 4 of kind 0x1e (TypeID4 1, the guild's soldiers, of
 ##   1200000).
-## Not armed here (OPEN): kind 0x10, a job suit's 600000 from a move that
-## sounds snd_equip (0x87ce5b; which moves is not read), and kind 0x11, one
-## item's (ITEM_ETC_AUTOMOB, 3600000).
+## - round 1162: a job suit (3/1/7 TypeID4 1..3, 0x666e60) taken off into the
+##   bag, kind 0x10 for 600000 (0x87ce5b), shown by every job suit
+##   (0x67cd85). Nothing refuses a suit for it.
+## Not armed here (OPEN): kind 0x11, one item's (ITEM_ETC_AUTOMOB, 3600000).
 ##
 ## SHOWN (UI_SILKMALL::FUN_0067cbf0, `key_of`): a slot's item picks the
 ## entry it shows by the same kinds -- 3/3/1 TypeID4 1..5 kinds 1..5 (3 only
@@ -46,6 +47,8 @@ class_name ItemCooldowns
 const KIND_DATA := 0x12
 const RECALL_MS := 3600000
 const SOLDIERS_MS := 1200000
+const SUIT_KEY := "k16"
+const SUIT_MS := 600000
 const PANIC := 0x200000
 const COMBUSTION := 0x400000
 
@@ -56,6 +59,10 @@ var _entries := {}
 ## else its own id's.
 static func data_key(item_id: int, cool_group: int) -> String:
 	return "g%d" % cool_group if cool_group != 0 else "r%d" % item_id
+
+## Whether an item is a job suit (0x666e60).
+static func is_suit(types: PackedInt32Array) -> bool:
+	return types.size() >= 4 and types[0] == 3 and types[1] == 1 and types[2] == 7 and types[3] >= 1 and types[3] <= 3
 
 ## The entry a slot holding this item shows (0x67cbf0), or "" for none.
 ## `types` is TypeID1..4.
@@ -81,6 +88,8 @@ static func key_of(item_id: int, types: PackedInt32Array, cool_group: int, cool_
 				return "k14"
 			7:
 				return "k15"
+	if is_suit(types):
+		return SUIT_KEY
 	# Round 1150 (0x67cd95..0x67ce96).
 	if types.size() >= 4 and types[0] == 3 and types[1] == 3:
 		match types[2]:

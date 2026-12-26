@@ -31,6 +31,8 @@ func _initialize() -> void:
 	_check(ItemCooldowns.key_of(5, hp, 0, 0) == "k1" and ItemCooldowns.key_of(7, PackedInt32Array([3, 3, 1, 7]), 0, 0) == "k6",
 		"slot keys: TypeID4 1 kind 1, 7 kind 6")
 	_check(ItemCooldowns.key_of(7, PackedInt32Array([3, 3, 1, 6]), 0, 0) == "", "TypeID4 6 shows none")
+	_check(ItemCooldowns.key_of(7, PackedInt32Array([3, 1, 7, 1]), 0, 0) == "k16" and ItemCooldowns.key_of(8, PackedInt32Array([3, 1, 7, 3]), 0, 0) == "k16"
+		and ItemCooldowns.key_of(9, PackedInt32Array([3, 1, 7, 5]), 0, 0) == "r9", "all job suits show one time, a cape its own")
 	_check(ItemCooldowns.key_of(7, PackedInt32Array([3, 3, 1, 3]), 9, 2000) == "g9", "a COOLTIME vigor potion shows its group")
 	# Round 1150: the special items.
 	var arms := func(t3: int, t4: int, cool: int) -> Array:
