@@ -108,7 +108,7 @@ static func set_strength(s: float) -> void:
 	material().set_shader_parameter("k", k_at(strength))
 
 ## Puts the catcher on (or takes it off) a terrain patch: on every opaque pass,
-## which together cover each quad once (round 1180; the flat base until then).
+## which together cover each quad once (round 1183; the flat base until then).
 static func set_on(patch: MeshInstance3D, on: bool) -> void:
 	if patch == null or not is_instance_valid(patch) or patch.mesh == null or patch.mesh.get_surface_count() == 0:
 		return

@@ -92,7 +92,7 @@ func _ready() -> void:
 	_updater.check_failed.connect(_on_update_check_failed)
 	_updater.update_failed.connect(_on_update_failed)
 	_updater.check_for_update()
-	# Round 1179: what comes next loads while the check is out. Login first and
+	# Round 1182: what comes next loads while the check is out. Login first and
 	# here, so that the world's scripts, on their loader thread, are not loaded
 	# by two threads at once.
 	if OS.get_environment("OPENSRO_QA_QUIT_AT_LOGIN") != "1":

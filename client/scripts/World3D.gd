@@ -1321,7 +1321,7 @@ const STREAM_CELLS_PER_FRAME := 1
 const TERRAIN_JOBS_IN_FLIGHT := 2
 ## Under the loading screen nothing else needs the cores, so the entry drain
 ## keeps up to this many cells preparing where the machine has the cores (OURS;
-## OPENSRO_LOAD_JOBS overrides it). MEASURED (round 1178, 28 threads): 4, 6 and
+## OPENSRO_LOAD_JOBS overrides it). MEASURED (round 1181, 28 threads): 4, 6 and
 ## 8 load no faster than 3, the main thread's commits being what is left.
 const LOADING_JOBS_MAX := 3
 static func _loading_jobs() -> int:
@@ -3296,6 +3296,7 @@ func _try_initialize_pk2_ui() -> void:
 	# (0x987140, the camp record's valid flag; academy.md choice 3: the
 	# server keeps its OURS 0xf002 answer as well).
 	_hud_chat.selected_name = _selected_player_name
+	_hud_chat.word_check = _chat_words_ok
 	_hud_chat.group_check = func(t: int) -> bool:
 		match t:
 			HudChat.TYPE_PARTY:
@@ -12620,7 +12621,7 @@ func _npc_record_model(rec: NpcSpawnNet.Record) -> String:
 		return ""
 	return StructureWorld.crystal_model(code, model, archive)
 
-## Round 1178: whether `rec` waits for its model, assembled off the main thread
+## Round 1181: whether `rec` waits for its model, assembled off the main thread
 ## as a monster's is; _pump_waiting_npcs places it. Until then every model a
 ## town's NPCs wear was assembled in the frame that placed them.
 func _npc_must_wait(rec: NpcSpawnNet.Record) -> bool:
@@ -12924,7 +12925,7 @@ func _qa_feed_local_npcs() -> void:
 		rec.region = (spawn.region_x << 8) | spawn.region_y
 		rec.local_position = spawn.local_position
 		# "angle": every record has one, as a server's do, so a load is timed
-		# without NpcFacing's stand-in walk (16 ms an NPC, round 1178).
+		# without NpcFacing's stand-in walk (16 ms an NPC, round 1181).
 		rec.has_angle = OS.get_environment("OPENSRO_QA_LOCAL_NPCS") == "angle"
 		_on_npc_spawned(rec)
 		fed += 1
@@ -21844,9 +21845,11 @@ func _qa_job_step() -> void:
 			print("QA TRADE: tick %d %s" % [_qa_tick, what.substr(3)])
 			if _console != null:
 				_console.submit(what.substr(3))
-		# Round 1169 (QA only): say:<text> sends a chat line as Enter does.
+		# Round 1169 (QA only): say:<text> is a chat line and Enter (round 1180:
+		# through the box, its flood block and word check).
 		elif what.begins_with("say:"):
-			_send_chat(what.substr(4))
+			if _hud_chat != null:
+				_hud_chat._on_submitted(what.substr(4))
 		# Round 805 (QA only): bag_use:<ITEM_CODE> uses the first bag stack of
 		# that code as the bag's right-click does (a pet's item names the
 		# current COS); plates prints the suited plates (text, title, mark's
@@ -30254,8 +30257,8 @@ func _on_entity_left_now(character_id: int) -> void:
 		var body: Node3D = _other_bodies[character_id]
 		# They fade out over 1.5 s (round 677; READ: CICUser's vslot 0x4c,
 		# 0x9daf10, ends in IGIDObject::FUN_009c32f0's CIDecoDisappear -- but
-		# for its modes 4/6/7, which this client does not draw), no longer
-		# their body: coming back is a fresh body fading in. Round 762: its
+		# for the hidden body modes 4/6/7, which go at once: round 1178), no
+		# longer their body: coming back is a fresh body fading in. Round 762: its
 		# plate, circle and click body go now; its holder is freed from the
 		# free queue when the fade is over.
 		var ta := Time.get_ticks_usec() if FrameSplit.on else 0
@@ -30263,7 +30266,12 @@ func _on_entity_left_now(character_id: int) -> void:
 		_ghost_fx_off(body)
 		_depart_teardown(body)
 		var tb := Time.get_ticks_usec() if FrameSplit.on else 0
-		_fade_out_body(body, false)
+		if NetClient.hidden_modes.has(character_id):
+			_drop_click_body(body, false)
+			body.visible = false
+			_depart_free_later(body, 0.0)
+		else:
+			_fade_out_body(body, false)
 		if FrameSplit.on:
 			FrameSplit.add("dep_teardown", tb - ta)
 			FrameSplit.add("dep_fade", Time.get_ticks_usec() - tb)
@@ -30914,6 +30922,10 @@ func _apply_skin_pending() -> void:
 	print("SKIN applied: model %d scale 0x%02x gender %s" % [ref, scale, ewr.gender])
 	_apply_player_equipment_visual(_player_equipped_last)
 
+## The client's blocked chat words (round 1180).
+func _chat_words_ok(line: String) -> bool:
+	return NameFilter.shared(_media_pk2).chat_ok(line)
+
 ## The global chatting item was used from the bag: "Chat to all" opens for
 ## that slot (CIFWholeChat, round 634).
 func _on_global_chat_requested(slot: int, count: int) -> void:
@@ -30928,6 +30940,7 @@ func _on_global_chat_requested(slot: int, count: int) -> void:
 			print("CHAT GLOBAL: slot %d: %s" % [at, text])
 			NetClient.send_global(at, text))
 		_hud_whole_chat.refused.connect(_log_system)
+		_hud_whole_chat.word_check = _chat_words_ok
 	_hud_whole_chat.open_for(slot, count)
 
 ## A system line (round 639): to the system message window, as retail's
@@ -41166,7 +41179,8 @@ func _run_key_action(action: String, arg: int) -> String:
 # --- Round 1165: the key map's rows without a default key ----------------------
 
 ## The next enemy player outward, and round again (READ c:0x77c9f0). Who is an
-## enemy is the crossed swords' rule without Alt (c:0x78eae0).
+## enemy is the crossed swords' rule without Alt (c:0x78eae0). A hidden one, seen
+## through detection, is passed over (round 1178).
 func _key_next_enemy() -> String:
 	if player == null:
 		return "no player"
@@ -41174,7 +41188,8 @@ func _key_next_enemy() -> String:
 	for id in _other_bodies:
 		var body = _other_bodies[id]
 		if int(id) == _selected_character or body == null or not is_instance_valid(body) \
-				or _other_dead.has(id) or not _player_is_enemy(int(id), false):
+				or _other_dead.has(id) or NetClient.hidden_modes.has(int(id)) \
+				or not _player_is_enemy(int(id), false):
 			continue
 		candidates[int(id)] = (body as Node3D).global_position
 	var beyond := -1.0

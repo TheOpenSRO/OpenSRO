@@ -617,6 +617,19 @@ static func note_body_mode(modes: Dictionary, change: StateChange, linked: Dicti
 		linked.erase(change.object_id)
 	return true
 
+## Round 1178: the body modes of a hidden body (READ, c:0x9daf10 and
+## c:0x77c9f0 test +0x2c2 for these three; 6 is stealth, 7 invisibility).
+const HIDDEN_BODY_MODES := [4, 6, 7]
+
+## `change` noted in a character id -> hidden body mode book.
+static func note_hidden(book: Dictionary, change: StateChange) -> void:
+	if change == null or change.kind != STATE_KIND_BODY_MODE:
+		return
+	if change.value in HIDDEN_BODY_MODES:
+		book[change.object_id] = change.value
+	else:
+		book.erase(change.object_id)
+
 ## Decodes an OP_STATE_CHANGE payload, or null when it is short.
 static func decode_state_change(data: PackedByteArray) -> StateChange:
 	if data.size() < 6:

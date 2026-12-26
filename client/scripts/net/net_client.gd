@@ -613,6 +613,10 @@ var _spawn_dungeon := -1
 ## (World3D._berserk_resync). Updated before state_changed is emitted.
 var body_modes := {}
 var linked_berserk := {}
+## Round 1178: character id -> its hidden body mode (WorldNet.note_hidden).
+## Kept past the character's leaving, which World3D may handle frames later;
+## their next spawn or mode writes it anew.
+var hidden_modes := {}
 signal self_id_received(character_id: int)
 ## This client's own character id from OpSelfId; -1 until one arrives on this
 ## connection (and from a server that does not send it).
@@ -1298,6 +1302,7 @@ func connect_to_server(host: String, port: int, use_tls: bool = false) -> void:
 	_held_uids.clear()
 	_held_barrier = false
 	body_modes.clear()
+	hidden_modes.clear()
 	linked_berserk.clear()
 	_reset_free_pvp()
 	environment.reset()
@@ -1403,6 +1408,7 @@ func disconnect_from_server() -> void:
 	_held_uids.clear()
 	_held_barrier = false
 	body_modes.clear()
+	hidden_modes.clear()
 	linked_berserk.clear()
 	_reset_free_pvp()
 	environment.reset()
@@ -3147,6 +3153,8 @@ func _user_spawned(rec: UserSpawnNet.Record) -> void:
 	mode.kind = WorldNet.STATE_KIND_BODY_MODE
 	mode.value = 1 if rec.body_mode == UserSpawnNet.BODY_MODE_BERSERK else 0
 	WorldNet.note_body_mode(body_modes, mode, linked_berserk)
+	mode.value = rec.body_mode
+	WorldNet.note_hidden(hidden_modes, mode)
 	var sitting := rec.motion == UserSpawnNet.MOTION_SIT
 	# Round 737's review: World3D draws a sitter seated from the snapshot --
 	# at once, or when a zone change's load lays its arrivals out -- rather
@@ -3365,6 +3373,7 @@ func _dispatch(p: Packet) -> void:
 			var change := WorldNet.decode_state_change(p.data)
 			if change != null:
 				WorldNet.note_body_mode(body_modes, change, linked_berserk)
+				WorldNet.note_hidden(hidden_modes, change)
 				if change.kind == WorldNet.STATE_KIND_BODY_MODE and own_character_id >= 0 \
 						and change.object_id == own_character_id:
 					own_body_mode = change.value

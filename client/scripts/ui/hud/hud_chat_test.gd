@@ -287,6 +287,17 @@ func _window_checks(chat_script: Script) -> void:
 		_check(texts.call(0).back() == "You do not belong to an Academy.", "the academy's own refusal")
 	chat.set("group_check", func(_t: int) -> bool: return true)
 	if line != null:
+		# Round 1180: a blocked word (0x7ad92e).
+		sent_lines.clear()
+		chat.set("word_check", func(t: String) -> bool: return not t.contains("badword"))
+		line.text = "#a badword"
+		line.text_submitted.emit(line.text)
+		_check(sent_lines.is_empty() and line.text == "", "a line with a blocked word is not sent and the box empties")
+		line.text = "/help badword"
+		line.text_submitted.emit(line.text)
+		_check(sent_lines.size() == 1, "a command is not tested")
+		chat.set("word_check", Callable())
+		sent_lines.clear()
 		_flood_checks(chat, line, sent_lines, texts)
 		_whisper_checks(chat, line)
 		_command_checks(chat, line)

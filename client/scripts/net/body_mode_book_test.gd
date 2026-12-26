@@ -51,6 +51,15 @@ func _initialize() -> void:
 	net.call("_dispatch", _left(7))
 	book = net.get("body_modes")
 	_check(book is Dictionary and (book as Dictionary).is_empty(), "who leaves takes their body mode along (book %s)" % [book])
+	# Round 1178: the hidden body modes, kept past the leaving.
+	for m in [6, 7]:
+		net.call("_dispatch", _state(9, WorldNet.STATE_KIND_BODY_MODE, m, false))
+		_check(int((net.get("hidden_modes") as Dictionary).get(9, 0)) == m, "body mode %d hides" % m)
+	_check(not (net.get("body_modes") as Dictionary).has(9), "and is no berserk")
+	net.call("_dispatch", _left(9))
+	_check((net.get("hidden_modes") as Dictionary).has(9), "it outlasts the leaving")
+	net.call("_dispatch", _state(9, WorldNet.STATE_KIND_BODY_MODE, 2, false))
+	_check(not (net.get("hidden_modes") as Dictionary).has(9), "another mode ends it")
 	net.free()
 	print("ALL PASS" if _failures == 0 else "%d FAILED" % _failures)
 	quit(0 if _failures == 0 else 1)

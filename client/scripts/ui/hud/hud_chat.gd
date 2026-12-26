@@ -115,6 +115,9 @@ const TYPE_COLORS := {
 ## round 639) through system_sink; with no sink (the tests) they go to the
 ## All list in that colour instead.
 const REFUSAL_COLOR := 0xffdbc99b
+const FILTER_COLOR := 0xffff0000
+const FILTER_KEY := "UIIT_MSG_CHATWND_MESSAGE_FILTER"
+const FILTER_FALLBACK := "The message contains a word that cannot be used."
 ## The system-window types the refusals are written with (READ): 0x7ad400's
 ## party, guild and academy refusals share one `push 0x4` (0x7ad866; the
 ## guild and academy branches jump back to it), 0x877340's result errors one
@@ -275,6 +278,8 @@ var mode := MODE_DEFAULT
 ## TYPE_GUILD or TYPE_ACADEMY. Unset, every line goes to the server, which
 ## refuses it itself.
 var group_check: Callable
+## Round 1180: whether a line has no blocked word (NameFilter.chat_ok).
+var word_check: Callable
 var _font: Font
 var _bold: Font
 var _font_size := 12
@@ -1178,6 +1183,11 @@ func _on_submitted(text: String) -> void:
 	if type in [TYPE_PARTY, TYPE_GUILD, TYPE_ACADEMY] and group_check.is_valid() \
 			and not bool(group_check.call(type)):
 		_system_line(REFUSAL_TYPE_GROUP, group_refusal(type))
+		_input.text = ""
+		return
+	# A blocked word (0x7ad92e, any line but a command): a red line, nothing sent.
+	if type != TYPE_COMMAND and word_check.is_valid() and not bool(word_check.call(String(parsed["message"]))):
+		add_message("", _text(FILTER_KEY, FILTER_FALLBACK), argb(FILTER_COLOR))
 		_input.text = ""
 		return
 	if type == TYPE_WHISPER:

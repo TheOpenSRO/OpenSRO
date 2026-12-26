@@ -12,6 +12,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/grounditem"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/mana"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/npcspawn"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/quest"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
@@ -46,6 +47,16 @@ func TestConcealmentViewAndCombat(t *testing.T) {
 	w := &stackWorld{aria: a, conn: f.connA, r: f.rA}
 	if err := w.cast(t, hide.ID); err != "" {
 		t.Fatalf("hide refused: %s", err)
+	}
+	// The viewer hears the body mode while it still has the body (round 1178).
+	for {
+		p := f.read(t, f.connB, f.rB)
+		if p.Opcode == npcspawn.OpSingleDespawn {
+			t.Fatal("despawned before the body mode was told")
+		}
+		if p.Opcode == OpStateChange && len(p.Data) >= 6 && p.Data[4] == StateKindBodyMode && p.Data[5] == 6 {
+			break
+		}
 	}
 	expectPlayerDespawn(t, f.connB, f.rB, a)
 	if !holds(a, b) || holds(b, a) || buffBooks.RunSpeed(a) != PlayerRunSpeed/2 {

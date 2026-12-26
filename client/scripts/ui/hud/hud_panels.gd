@@ -3506,7 +3506,9 @@ func _read_use_facts() -> Array:
 		var id = _first_field(e, ["item_id", "id"])
 		if slot != null and id != null and int(slot) >= 0 and int(slot) < 6:
 			worn.append(item_types(int(id)))
-	return [_tip_player().duplicate(true), worn]
+	var facts := _tip_player().duplicate(true)
+	facts["position"] = _tip_fort().get("position", -1)
+	return [facts, worn]
 
 ## Draws the marks again when a level, a mastery or a worn piece changed.
 func _refresh_use_marks() -> void:
@@ -10507,6 +10509,8 @@ func connect_net() -> void:
 			UiSounds.note_worn_list(_durability_by_slot(NetClient.last_equipment_durabilities))
 		_fill_equipment_slots(items)
 		_refresh_use_marks())
+	# A fortress weapon's mark follows the guild position (round 1179).
+	NetClient.guild_data.changed.connect(_refresh_use_marks)
 	# The skill window shows the masteries (client data, _fill_skill_masteries),
 	# not the server's small skill catalogue, so its list result is not drawn
 	# here -- it would overlap the mastery rows.

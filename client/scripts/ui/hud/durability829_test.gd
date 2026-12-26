@@ -44,6 +44,16 @@ func _use_checks() -> void:
 	var sword := PackedInt32Array([3, 1, 6, 1])
 	_check(not ok.call(make.call(1, []), [heavy]) and not ok.call(make.call(3, []), [sword, robe]), "cloth and other armour do not mix")
 	_check(ok.call(make.call(1, []), [robe, sword]) and ok.call(make.call(2, []), [heavy]) and ok.call(make.call(6, []), [robe]), "their own kind does")
+	# Round 1179: a fortress weapon asks for a guild position (commander 1, deputy 2, engineer 32).
+	var axe: ItemTableReader.Item = make.call(6, [])
+	axe.type_ids = PackedInt32Array([3, 1, 6, 16])
+	axe.param5 = 35
+	_check(ok.call(axe), "no guild: no mark, as in the original")
+	for pair in [[0, false], [4, false], [1, true], [32, true]]:
+		p["position"] = pair[0]
+		_check(ok.call(axe) == pair[1], "a fortress weapon for position %d" % pair[0])
+	_check(ok.call(make.call(6, [])), "another weapon asks for none")
+	p.erase("position")
 	_check(UseCheck.can_use(make.call(6, [[1, 99], [0x101, 99]], 0, 1), {}, []), "nothing is known of the player: no mark")
 
 func _initialize() -> void:

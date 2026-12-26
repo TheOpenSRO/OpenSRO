@@ -1,5 +1,29 @@
 # Release notes
 
+## v0.1.847 (2026-12-26)
+
+NPCs fade in and out, and sending a pet to attack reveals you
+
+- NPCs now fade into view over two seconds and fade out when you walk away, as in the original. Before, they popped in and out.
+- Sending your pet to attack now ends your invisibility, stealth or transformation, as using a skill does. This change is on the server.
+
+## v0.1.846 (2026-12-26)
+
+Rules of the closed worlds
+
+- Entering the Job Temple now protects you for 15 seconds, as in the original, instead of 6.
+- Uniques inside the Forgotten World, the Jupiter temple and the fortress dungeon are no longer announced to the whole server. The original keeps them quiet.
+- Uniques in the other closed worlds, such as the Pharaoh tomb, are now announced when they appear.
+- These changes are on the server.
+
+## v0.1.845 (2026-12-26)
+
+Who is inside the Job Temple
+
+- The two desert gates to the Job Temple now show how the players inside are split between merchants and hunters and thieves, once 30 or more are in. A side that is too strong is turned away, so you can see it before you try.
+- The gate to Seth's room shows how many players are inside and how many it holds.
+- Both need a server of this version or newer.
+
 ## v0.1.844 (2026-12-26)
 
 Simpler shapes for distant characters, as in the original
@@ -176,27 +200,3 @@ Devil's and Angel's Spirit skills on every hotbar
 - Hover over a Spirit's skill to see what it does: its duration, bonuses and reuse time.
 - A Spirit's skills can be put on any hotbar and used from there. Click the icon, then the slot.
 - Taking the Spirit off removes its skills from the hotbars, as in the original game.
-
-## v0.1.827 (2026-12-26)
-
-The Job Temple's rooms are won by reputation
-
-- The rooms of Anubis, Isis and Haroeris now open to the side whose temple quests earned more points: merchants and hunters, or thieves. On a tie Anubis and Isis open to both, and Haroeris stays shut. The server and its quest files must be updated for this.
-- A new window shows both sides' points and the next opening. Open it from the icon in the temple, or at your job's associate in Alexandria while wearing your job suit. The server must be updated for this.
-- Clicking players and NPCs is more exact: the whole body counts, up to the head, and the empty space beside it no longer does. A click just next to a target still finds it.
-- An item in a shop's buy-back row shows its plus and options again.
-
-## v0.1.826 (2026-12-26)
-
-Answering an invitation can no longer accept a different one
-
-- You have one open question at a time, as in the original. Before, a yes to one invitation could accept another: with a guild's invitation open, a yes to an academy's could join the guild. The server must be updated for this.
-- Someone who invites a player who is already being asked something is refused, and can try again once that is answered. The server must be updated for this.
-
-## v0.1.825 (2026-12-26)
-
-ShinMoo fights beside you, and the pet bar shows your pet's buffs
-
-- ShinMoo, the companion of the Baekryeong quest, goes for a monster that hits you. The server must be updated for this.
-- The pet bar under your portrait shows your pet's buffs and states.
-- The pet bar's warning blinks when your pet's health is low.

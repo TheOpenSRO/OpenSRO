@@ -5,7 +5,9 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/party"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -92,7 +94,15 @@ func refreshSight(id int64, records ...buff.Record) {
 	}
 	others := othersInView(d.hub, e)
 	if subject {
-		despawnPlayerFromOthers(d, e, others)
+		// Whoever loses sight of a hiding player is told the mode with the
+		// despawn (INFERRED, round 1178: the client's despawn asks a player's
+		// body mode, c:0x9daf10, and lets a hidden one go without the fade).
+		var told []*gateway.Frame
+		if m := buffBooks.Sight(id).BodyMode(); mode && m != 0 {
+			told = append(told, gateway.MustFrame(&proto.Packet{Opcode: OpStateChange,
+				Data: (&StateChange{ObjectID: uint32(id), Kind: StateKindBodyMode, Value: m}).Encode()}))
+		}
+		despawnPlayerFromOthers(d, e, others, told...)
 		if mode {
 			b := buffBooks.Sight(id).BodyMode()
 			if b == 0 && d.zerk != nil && d.zerk.Active(id) {

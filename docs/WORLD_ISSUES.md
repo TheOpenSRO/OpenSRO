@@ -7483,7 +7483,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
-## Round 1180 — A hidden ground layer and two compute passes less
+## Round 1183 — A hidden ground layer and two compute passes less
 
 - MEASURED, four views of Jangan offline, the old and the new build taking turns: three Intel HD 630 PCs 19.8-20.5 ms a frame to 17.5-18.7 (about 10 %); an AMD handheld (Z1 Extreme) 9.3-9.6 to 9.0-9.5, within its noise.
 - The ground had a flat base surface under its textured passes (round 580's white ground was that layer on top). Every quad has one opaque pass on the same two triangles, so it was never seen. It is no longer built: about 200,000 triangles a frame in Jangan, a quarter to a third of what is drawn. With Shadow Detail up, the ground's shadows lie on the opaque passes instead (`ShadowCatcher.set_on`).
@@ -7495,14 +7495,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - OPEN: 22 glowing or see-through map objects in Jangan read the screen, so Godot copies it and shrinks it in steps every frame (1.2 ms HD 630, 0.7 handheld). One plain draw does it in 0.75 and 0.33 (MEASURED in a prototype); every camera that shows such an object would need it.
 - OPEN: the ground's blended passes cost the HD 630 1.6 ms, the fog pass with its depth copy about 1.
 
-## Round 1179 — The start does not wait for a silent network
+## Round 1182 — The start does not wait for a silent network
 
 - The update check has 5 seconds (OURS). It had no limit, and the login screen waits for it: MEASURED, a connection that never answered held the first screen for the 28 s of the run.
 - The login screen and then the world's scripts load while the check is out, not after it. MEASURED with a check answered at once, launch to the title's flight, two runs each: three Intel HD 630 PCs 15.4-16.8 s to 15.2-16.3 s, an AMD handheld 10.3-10.4 s to 10.0-10.2 s. A slower check hides more of it.
 - MEASURED and not kept: not drawing the world behind the loading screen. An entry took as long on all four PCs (5.5-6.1 s and 5.7-5.9 s on the Intel ones).
 - OPEN, where a start's time goes on an HD 630: 3.8 s from the engine's start to the first script, 4.5 s compiling the world's scripts on their thread, 4.4 s building the title's 24 cells.
 
-## Round 1178 — Entering the world takes about half the time
+## Round 1181 — Entering the world takes about half the time
 
 - MEASURED, Jangan offline, 25 cells, from the first cell to the last, v0.1.828 against this, three runs each: three Intel HD 630 PCs 11.0-13.8 s to 6.2-6.9 s; an AMD handheld (Z1 Extreme) 6.5-8.5 s to 4.1-4.9 s. About 0.7 s of the old and new times there is `NpcFacing`'s stand-in, which only a run without a server pays; `OPENSRO_QA_LOCAL_NPCS=angle` now leaves it out.
 - The ground's mesh is built by the native library (`ground_surfaces`, core/terrain.rs): 2-3 ms a region instead of 50-120. The same bits as the script over all 4719 regions, 935,502 buffers (`tools/native_parity_terrain.gd --only=ground`). The script stays for a client without the library. `core::API` is unchanged: the call is an addition and is asked for by name.
@@ -7510,6 +7510,38 @@ stays on the box for older revisions through `GODOT_BIN`).
 - NPC bodies are assembled on workers as monsters' are, and stand before the loading screen lifts: 776 ms of the main thread became 30. In play an NPC waits for its model instead of the frame waiting for it. The first assembly of a run goes alone (round 1096's rule).
 - Under the loading screen three cells prepare at once instead of two, and finished ones are placed for 30 ms a frame. MEASURED: 4, 6 and 8 are no faster.
 - OPEN: what is left of an entry is mostly the main thread's placing and the world's own start (tables, the interface).
+
+## Round 1180 — blocked words in chat
+
+- READ c:0x8c4020: a line is lower-cased and tested on the abuse filter's second flag (a word anywhere, or a
+  whole word between spaces). There is no table of allowed characters, unlike for names.
+- The chat box (c:0x7ad92e): after the flood block, for every line but a command. A hit gives the red line
+  UIIT_MSG_CHATWND_MESSAGE_FILTER, empties the box and sends nothing. The stall's chat does the same
+  (c:0x65b80f), "Chat to all" shows UIIT_MSG_WHOLECHATERR_NOTINUSEMSG (c:0x7ef61a).
+- The words are the player's own client data; without the file every line passes. The server tests nothing here.
+- Not built: the same test in the fortress commander's order box (c:0x5b73ac), the customer centre's form
+  (c:0x7f0ca3) and the window of c:0x564410 (OPEN which); the client has none of them.
+- The QA step `say:` skipped the chat box; it goes through it now.
+- Checked in a real client. Tests: `world/stall840_test.gd`, `ui/hud/hud_chat_test.gd`.
+
+## Round 1179 — the red mark on fortress weapons
+
+- Bit 0x400 of the client's use check (c:0x8bb570) is the fortress weapons (3/1/6/16; not job weapons, as
+  round 1167 had it). READ: the player's guild position (the roster's +0x5c) must be one the item names
+  (+0x2c4, param5; MEASURED 35 on every row: commander, deputy, engineer). With no guild it passes. The server
+  has asked the same since round 1065; now the icon shows it, and follows a change of position.
+- Bit 0x800 is a rental's state (+0x168's +0x10: 0 not begun, 1 running, 2 run out, 3 none). The data has no
+  rentals, so nothing is built.
+- Test: `ui/hud/durability829_test.gd`.
+
+## Round 1178 — a hidden player goes at once
+
+- READ: a player whose body mode is 4, 6 or 7 leaves without the 1.5 s fade (c:0x9daf10), and the nearest
+  enemy key passes over one (c:0x77c9f0, the byte +0x2c2). Before, a player who turned invisible faded away
+  slowly, and the key could pick one seen through detection.
+- The client keeps those modes apart (`NetClient.hidden_modes`); the server tells the mode before the
+  despawn (INFERRED: the client's test needs it by then).
+- Tests: `fade_out_test.gd`, `body_mode_book_test.gd`, `concealment_test.go`.
 
 ## Round 1177 — the server's own chat flood limit
 
@@ -7658,7 +7690,8 @@ stays on the box for older revisions through `GODOT_BIN`).
     block and unblock, and `$` for a whisper.
   - `/join <name>` is new in our console: the guild invitation to a player in sight (c:0x7af4cf). The commands'
     words in the client's own language work as well (`ChatCommandList.canonical`).
-  - INFERRED: the list opens in front of the chat's text. OPEN: the original's other commands (party, trade, ...).
+  - INFERRED: the list opens in front of the chat's text. The original's other commands: rounds 1170 and 1171;
+    `/Acquire`, `/Fight` and `/Whisper` do nothing there either (c:0x7ae101, 0x7ae1f3, 0x7ae360).
 - **A click on a chat line** starts a whisper to its speaker (c:0x7ac310): what stands before the first ":",
   without a channel's bracket, 2 to 12 letters long. On the player's own line only the chat line gets the keyboard.
 - Checked in a real client: the board, both lists and a click on a listed name.
@@ -7672,8 +7705,7 @@ stays on the box for older revisions through `GODOT_BIN`).
     be met, others are passed over), Str, Int, the sex, the race, and armour that does not go with what is worn in
     slots 0..5: garments and robes on one side, the other armour on the other.
   - An item that is only broken keeps the broken mark; any other failure shows this one instead.
-  - Closes round 829's OPEN. Not built (OPEN): the job weapons' check (3/1/6/16, bit 0x400) and the item's own
-    state (+0x178, bit 0x800).
+  - Closes round 829's OPEN. The two bits left then, 0x400 and 0x800: round 1179.
 - **The chat's flood block** (c:0x7ad400, c:0x7a9bb0, c:0x7a9f70). A line without a channel mark counts. The fourth
   within 4 s or the sixth within 10 s is kept back and the box is shut for 10 s, the seconds shown beside it
   (UIIT_STT_CANT_CHATTING); Enter meanwhile gives UIIT_MSG_CANT_CHATTING and empties the box.
@@ -7719,8 +7751,8 @@ stays on the box for older revisions through `GODOT_BIN`).
 - MEASURED in three real clients on a private server, the keys bound in the settings: near, far and near again
   under Free PvP; last target there and back; the camera behind the player with the target ahead; in a
   fortress war an ally 155 units away and an enemy 43 away gone and back, each by its own key.
-- [ ] **OPEN:** the enemy key passes over three states of concealment (c:0x77c9f0); a player seen in one by
-  detection can be picked here. Not seen live: hidden guards and pets, Scorn's turn.
+- The enemy key passes over three states of concealment (c:0x77c9f0): round 1178.
+- [ ] Not seen live: hidden guards and pets, Scorn's turn.
 
 ## Round 1164 — the guardian's icon
 
