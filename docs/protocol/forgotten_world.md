@@ -696,8 +696,19 @@ have time to reuse the item." (MEASURED there).
   20 / 10.
 - **Rewards**: MEASURED `_RefMonster_AssignedItemRndDrop` gives the talisman groups
   (`ITEM_TALISMAN_TOGUI_DROPGROUP` and the Wreck's) to the treasure boxes and the bosses (e.g.
-  `TOGUIELDER_A1` 0.15, `TREASUREBOX_A1` 0.15, `_A2` 2 x 1.0, `_C2` 2 x 1.0); they drop through the
-  ordinary drop path when the operator's drop tables are loaded. What else a box gives is OPEN.
+  `TOGUIELDER_A1` 0.15, `TREASUREBOX_A1` 0.15, `_A2` 0.15 with 2 pieces, `_C2` 0.6 with 2 pieces;
+  the ratio is rolled once for the row). A box has no rules of its own (`_RefCustomizingReservedItemDropForMonster`),
+  so it is a rank-0 monster beside: one ordinary round of its level ([level_drops.md](level_drops.md)).
+  MEASURED on our kill, 4,000 each (round 1148):
+
+  | Box | Kills with talismans | Talismans a kill | Gold | Other items a kill |
+  |---|---|---|---|---|
+  | Togui A1 | 14 % | 0.14 | 70 % | 0.10 |
+  | Togui A2 | 15 % | 0.30 | 90 % | 0.11 |
+  | Togui C2 | 60 % | 1.20 | 90 % | 0.11 |
+  | Flame B4 | 28 % | 1.13 | 91 % | 0.10 |
+
+  Of a theme's eight, three come at 20 % each, three at 10 % and two at 5 %.
 - **Death inside**: the return-point revive takes the character to its designated return point in
   the open world, which counts it out of the layer; a resurrection scroll revives it in place in the
   layer (MEASURED and READ round 873, section 8).
@@ -857,9 +868,7 @@ round 869, sections 4-5 and 8): why no monster spawned in the measured layer (se
 everything the monsters drive: the trigger notices after the first, the doors (0x351E), the Envy, the
 boss, the treasure boxes and rewards; death inside; the gate record's +0x260 (1 in every record
 measured); the hole's "24
-hours" expiry; how the talismans (`ITEM_TALISMAN_TOGUI_*`, `_FLAME_*`, `_WRECK_A_*` / `_B_*`) and
-other rewards drop (no assigned drops on any FGW monster but the ENVY_DROP pillars; the drop groups
-were not read); the treasure boxes' contents; what the 0x751A push's second and third u32 mean; everything in
+hours" expiry; what the 0x751A push's second and third u32 mean; everything in
 `game_worlds.md` 13.
 
 **Choices:**

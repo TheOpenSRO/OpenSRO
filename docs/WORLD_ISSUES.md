@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1148 — what the Forgotten World's treasure boxes give
+
+- Nothing to change: the talisman rows are served, and rounds 1027 and 1028 read the whole drop (s:0x7245c0). A box gives its talisman row (15 to 60 %, one to four pieces) and one ordinary round of its level.
+- MEASURED on our kill, 4,000 boxes of four kinds: as the tables say (`docs/protocol/forgotten_world.md`).
+- The notes of round 869 had the second box's row as "2 x 1.0"; it is two pieces at the same chance.
+
 ## Round 1147 — clicks on players and NPCs, and the pick's nine rays
 
 - READ: every character is picked by its body's box (c:0x9c7620), players and NPCs as well as the monsters and pets of round 1120. Ours had an upright capsule for them. MEASURED on a Chinese man: the box is 6.0 x 4.4 and 19.4 high; the capsule was 9.5 wide and 15.9 high, so a click on the head missed and one beside the body hit.
@@ -7838,7 +7844,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - The table is `collection_book.csv` beside the quests', written by `export-refdata -mode quests` from two more client files. Without it nothing changes.
 - 671 of 696 quests can be reached. The 25 left: 21 whose own data cannot start or finish them, 3 the original switches off itself, and `QEVENT_GUIDE`, which has no texts.
 - MEASURED in the game: two talismans asked, filed and shown, the story, the menu, Escape.
-- OPEN: the talismans' own drops in the Forgotten World were not walked for here.
+- The talismans' own drops: round 1148.
 
 ## Round 1094 — The Option window's Game tab works
 
@@ -19653,7 +19659,7 @@ then measured.
   the overlapped job 0x7d1b's).
 - MEASURED in the data: the 35-50 pillar's block {36048, class 1, 4..6}, {36048, class 1, 1..1};
   `_RefMonster_AssignedItemRndDrop` gives `ITEM_TALISMAN_TOGUI_DROPGROUP` to the elder (0.15) and
-  the six Togui treasure boxes (0.15 / 2 x 1.0 / 0.3 / 2 x 1.0 / 0.6 / 2 x 1.0), the Wreck groups
+  the six Togui treasure boxes (0.15 / 0.3 / 0.6, the second of each pair with 2 pieces), the Wreck groups
   to its own; they drop by the ordinary path with the operator's drop tables. The client archive's
   `ITEM_ETC_TELEPORT_HOLE_WRECK_100_110_LEVEL_3` row carries a 28,800,000 ms cool time where every
   other row has 18,000,000 (the database's value is the spec's).
@@ -19704,8 +19710,7 @@ Logs: `/var/tmp/r869w3/fgw5.out`, `fgw6.out`, `server5.log`, `server6.log` on th
 - INFERRED: the pillar's summon at its death; the recall list's states and minutes; the summon's
   checks and their order past the READ ones; the 20 s request life; `0xB034`'s trailing 02.
 - OPEN: why no monster spawned in the measured layer (so the doors, the boss and the rewards are
-  still unmeasured); where the doors stand (W1); what a treasure box gives beyond its talisman
-  groups; the hole's "24 hours"; a disconnect inside; the recall's No.
+  still unmeasured); where the doors stand (W1); the hole's "24 hours"; a disconnect inside; the recall's No.
 
 ## Eight-hundred-and-sixty-ninth round, lane W1: the server's instanced game worlds -- the reference data, the world unit, the session plumbing off the global hub, warps between worlds, the lifecycle, the entry rules, the re-entry limit, the exit NPC, event zones and the trigger engine
 
