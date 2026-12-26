@@ -224,7 +224,7 @@ TypeID4 5 under 3/3/3 to GInterfaceWndRelation `0x79b8a0`, which builds "WholeCh
 0x38, `GDR_WHOLE_CHAT`: `msgbox2_window_`, 433x239), keeps the slot (`0x7ef3e0`) and shows the
 stack count as "Remaining turns" (`0x7ef400`). Layout `resinfo\ifwholechat.txt`, title
 UIIT_STT_WHOLECHAT "Chat to all". Its Use (`0x7ef550`): nothing without turns; empty text ->
-UIIT_STT_WHOLECHAT_INPUTMSG; filtered text (`0x8c4020`, not built, OPEN) ->
+UIIT_STT_WHOLECHAT_INPUTMSG; filtered text (`0x8c4020`, round 1180) ->
 UIIT_MSG_WHOLECHATERR_NOTINUSEMSG; else `0x704c` (`0x7901c0`: sent only when the slot's type word
 has `(w & 0x1c) == 0xc`, `(w & 0x60) == 0x60`, `(w & 0x780) == 0x180`, `(w & 0xf800) == 0x2800`, i.e.
 TypeID 3/3/3/5); the edit box is emptied on every path. The archive's item with that TypeID is id

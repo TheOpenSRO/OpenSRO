@@ -76,6 +76,7 @@ const CP1252_HIGH := [
 
 ## The flag columns (0-based: f1 = 0, f3 = 2).
 const FLAG_NAME := 0
+const FLAG_CHAT := 1
 const FLAG_GUILD := 2
 ## Round 840: f4, the stall title's (c:0x8c3f10: the list at +0x203c, the set
 ## at +0x20c0).
@@ -289,11 +290,19 @@ func guild_name_ok(name: String) -> bool:
 ## (0x8c3ae0). Unlike the name tests, no character table: any character
 ## passes. False refuses the title (category 10, 0x3c38).
 func stall_title_ok(title: String) -> bool:
-	var low := lower_ascii(utf16_units(title))
-	for w in substr[FLAG_STALL]:
+	return _words_ok(title, FLAG_STALL)
+
+## Round 1180, 0x8c4020 (READ): a chat line, on f2's lists (+0x2024, +0x2070),
+## the same way.
+func chat_ok(line: String) -> bool:
+	return _words_ok(line, FLAG_CHAT)
+
+func _words_ok(text: String, col: int) -> bool:
+	var low := lower_ascii(utf16_units(text))
+	for w in substr[col]:
 		if _find(low, w) >= 0:
 			return false
-	var words: Dictionary = whole[FLAG_STALL]
+	var words: Dictionary = whole[col]
 	if low.is_empty() or words.is_empty():
 		return true
 	for tok in _split_spaces(low):
@@ -351,6 +360,7 @@ func counts() -> Dictionary:
 	return {
 		"allow_rows": allow_rows,
 		"name_substr": (substr[FLAG_NAME] as Array).size(), "name_whole": (whole[FLAG_NAME] as Dictionary).size(),
+		"chat_substr": (substr[FLAG_CHAT] as Array).size(), "chat_whole": (whole[FLAG_CHAT] as Dictionary).size(),
 		"guild_substr": (substr[FLAG_GUILD] as Array).size(), "guild_whole": (whole[FLAG_GUILD] as Dictionary).size(),
 		"stall_substr": (substr[FLAG_STALL] as Array).size(), "stall_whole": (whole[FLAG_STALL] as Dictionary).size(),
 	}

@@ -583,6 +583,10 @@ func send_chat(text: String) -> void:
 	text = text.strip_edges()
 	if text == "" or not active:
 		return
+	# Round 1180: the chat module's word filter (c:0x65b80f).
+	if not _filter().chat_ok(text):
+		chat_line("", _text(HudChat.FILTER_KEY, HudChat.FILTER_FALLBACK), HudChat.argb(HudChat.FILTER_COLOR))
+		return
 	_net().send_chat(StallNet.CHAT_TYPE, 0, "", text)
 
 ## A line in the window's chat module.

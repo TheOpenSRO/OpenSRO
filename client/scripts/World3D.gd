@@ -3286,6 +3286,7 @@ func _try_initialize_pk2_ui() -> void:
 	# (0x987140, the camp record's valid flag; academy.md choice 3: the
 	# server keeps its OURS 0xf002 answer as well).
 	_hud_chat.selected_name = _selected_player_name
+	_hud_chat.word_check = _chat_words_ok
 	_hud_chat.group_check = func(t: int) -> bool:
 		match t:
 			HudChat.TYPE_PARTY:
@@ -21771,9 +21772,11 @@ func _qa_job_step() -> void:
 			print("QA TRADE: tick %d %s" % [_qa_tick, what.substr(3)])
 			if _console != null:
 				_console.submit(what.substr(3))
-		# Round 1169 (QA only): say:<text> sends a chat line as Enter does.
+		# Round 1169 (QA only): say:<text> is a chat line and Enter (round 1180:
+		# through the box, its flood block and word check).
 		elif what.begins_with("say:"):
-			_send_chat(what.substr(4))
+			if _hud_chat != null:
+				_hud_chat._on_submitted(what.substr(4))
 		# Round 805 (QA only): bag_use:<ITEM_CODE> uses the first bag stack of
 		# that code as the bag's right-click does (a pet's item names the
 		# current COS); plates prints the suited plates (text, title, mark's
@@ -30846,6 +30849,10 @@ func _apply_skin_pending() -> void:
 	print("SKIN applied: model %d scale 0x%02x gender %s" % [ref, scale, ewr.gender])
 	_apply_player_equipment_visual(_player_equipped_last)
 
+## The client's blocked chat words (round 1180).
+func _chat_words_ok(line: String) -> bool:
+	return NameFilter.shared(_media_pk2).chat_ok(line)
+
 ## The global chatting item was used from the bag: "Chat to all" opens for
 ## that slot (CIFWholeChat, round 634).
 func _on_global_chat_requested(slot: int, count: int) -> void:
@@ -30860,6 +30867,7 @@ func _on_global_chat_requested(slot: int, count: int) -> void:
 			print("CHAT GLOBAL: slot %d: %s" % [at, text])
 			NetClient.send_global(at, text))
 		_hud_whole_chat.refused.connect(_log_system)
+		_hud_whole_chat.word_check = _chat_words_ok
 	_hud_whole_chat.open_for(slot, count)
 
 ## A system line (round 639): to the system message window, as retail's

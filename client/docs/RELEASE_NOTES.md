@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.1.847 (2026-12-26)
+
+NPCs fade in and out, and sending a pet to attack reveals you
+
+- NPCs now fade into view over two seconds and fade out when you walk away, as in the original. Before, they popped in and out.
+- Sending your pet to attack now ends your invisibility, stealth or transformation, as using a skill does. This change is on the server.
+
 ## v0.1.846 (2026-12-26)
 
 Rules of the closed worlds
@@ -193,12 +200,3 @@ Devil's and Angel's Spirit skills on every hotbar
 - Hover over a Spirit's skill to see what it does: its duration, bonuses and reuse time.
 - A Spirit's skills can be put on any hotbar and used from there. Click the icon, then the slot.
 - Taking the Spirit off removes its skills from the hotbars, as in the original game.
-
-## v0.1.827 (2026-12-26)
-
-The Job Temple's rooms are won by reputation
-
-- The rooms of Anubis, Isis and Haroeris now open to the side whose temple quests earned more points: merchants and hunters, or thieves. On a tie Anubis and Isis open to both, and Haroeris stays shut. The server and its quest files must be updated for this.
-- A new window shows both sides' points and the next opening. Open it from the icon in the temple, or at your job's associate in Alexandria while wearing your job suit. The server must be updated for this.
-- Clicking players and NPCs is more exact: the whole body counts, up to the head, and the empty space beside it no longer does. A click just next to a target still finds it.
-- An item in a shop's buy-back row shows its plus and options again.

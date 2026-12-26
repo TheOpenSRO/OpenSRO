@@ -104,6 +104,10 @@ func _run() -> void:
 	_check(not f.stall_title_ok("No SCAMS here") and not f.stall_title_ok("Cheap") and not f.stall_title_ok("all cheap stuff"),
 		"an f4 substring anywhere or an f4 whole word as a token is refused")
 	_check(f.name_ok("Cheap"), "the name test does not read f4")
+	# Round 1180: a chat line's own words (f2, c:0x8c4020).
+	_check(f.chat_ok("cheap scam, 100% ok!") and not f.chat_ok("a BADword") and not f.chat_ok("so rude of you") \
+		and f.chat_ok("rudely"), "a chat line reads f2 alone: a substring anywhere, a whole word as a token")
+	_check(NameFilter.no_file().chat_ok("badword"), "without a file every line passes")
 
 	# --- the title box's OK refuses a filtered title (c:0x6bb159) ---
 	var c := StallController.new(FakePanels.new())
@@ -119,6 +123,12 @@ func _run() -> void:
 	_check(net.sent.size() == 2 and net.sent[0] == "open Aria's goods", "a clean title opens (got %s)" % [net.sent])
 	c.on_restricted(PunishNet.KIND_TRADE)
 	_check(not c.active, "a trade ban's 0x3405 frees the controller")
+	c.active = true
+	net.sent.clear()
+	c.send_chat("badword")
+	_check(net.sent.is_empty() and (c.panels as FakePanels).lines.size() == 1, "a blocked word stays in the stall's chat, with a line")
+	c.send_chat("hello")
+	_check(net.sent == ["chat hello"], "a clean line goes out")
 
 	# --- the real archive ---
 	if not FileAccess.file_exists(DATA):
@@ -164,6 +174,8 @@ func _filter_file() -> PackedByteArray:
 	lines.append(pad + "scam\t0\t0\t0\t2\t")
 	lines.append(pad + "cheap\t0\t0\t0\t1\t")
 	lines.append(pad + "gm\t2\t0\t0\t0\t")
+	lines.append(pad + "badword\t0\t2\t0\t0\t")
+	lines.append(pad + "rude\t0\t1\t0\t0\t")
 	var text := "\r\n".join(lines) + "\r\n"
 	var out := PackedByteArray([0xff, 0xfe])
 	out.append_array(text.to_utf16_buffer())
@@ -175,10 +187,13 @@ class FakeNet extends RefCounted:
 	var current_character_name := "Aria"
 	func stall_open(t: String) -> void: sent.append("open " + t)
 	func stall_close() -> void: sent.append("close")
+	func send_chat(_type: int, _index: int, _to: String, t: String) -> void: sent.append("chat " + t)
 	func stall_update(body: PackedByteArray) -> void: sent.append("update %d" % body[0])
 
 class FakePanels extends RefCounted:
 	var _windows := {}
 	var codes: Array = []
+	var lines: Array = []
+	func stall_chat_add(t: String, _colour: Color) -> void: lines.append(t)
 	func stall_code_message(code: int) -> void: codes.append(code)
 	func _resolve_ui(_k: String, fallback: String) -> String: return fallback

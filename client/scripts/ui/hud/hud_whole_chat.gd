@@ -15,8 +15,8 @@ class_name HudWholeChat
 ##     all", CIFWholeChat::Create 0x7ef6f0 sets it on its caption);
 ##   - Use (GDR_WHOLE_CHAT_BTN_OK, 0x7ef550): nothing with no turns left; an
 ##     empty line shows UIIT_STT_WHOLECHAT_INPUTMSG; a line the filter
-##     (0x8c4020) rejects shows UIIT_MSG_WHOLECHATERR_NOTINUSEMSG (the filter
-##     is not built here -- OPEN); anything else goes out as 0x704c with the
+##     (0x8c4020, NameFilter.chat_ok) rejects shows
+##     UIIT_MSG_WHOLECHATERR_NOTINUSEMSG; anything else goes out as 0x704c with the
 ##     slot and the text (0x7901c0). The edit box is emptied on every path.
 ##
 ## The message lines 0x7ef550 raises go through 0x7781b0 (the system message
@@ -31,6 +31,8 @@ const REGISTRY := {"name": "GDR_WHOLE_CHAT"}
 ## The edit's limit (round 838; see setup).
 const EDIT_MAX_LENGTH := 100
 
+## Round 1180: whether a line has no blocked word (NameFilter.chat_ok).
+var word_check: Callable
 var slot := -1
 var count := 0
 var _edit: LineEdit
@@ -103,6 +105,9 @@ func use() -> void:
 		if t == "":
 			refused.emit(_builder.resolve_text("UIIT_STT_WHOLECHAT_INPUTMSG") if _builder != null
 				else "Send your message to all players")
+		elif word_check.is_valid() and not bool(word_check.call(t)):
+			refused.emit(_builder.resolve_text("UIIT_MSG_WHOLECHATERR_NOTINUSEMSG") if _builder != null
+				else HudChat.FILTER_FALLBACK)
 		else:
 			send_requested.emit(slot, t)
 	set_edit_text("")

@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1180 — blocked words in chat
+
+- READ c:0x8c4020: a line is lower-cased and tested on the abuse filter's second flag (a word anywhere, or a
+  whole word between spaces). There is no table of allowed characters, unlike for names.
+- The chat box (c:0x7ad92e): after the flood block, for every line but a command. A hit gives the red line
+  UIIT_MSG_CHATWND_MESSAGE_FILTER, empties the box and sends nothing. The stall's chat does the same
+  (c:0x65b80f), "Chat to all" shows UIIT_MSG_WHOLECHATERR_NOTINUSEMSG (c:0x7ef61a).
+- The words are the player's own client data; without the file every line passes. The server tests nothing here.
+- Not built: the same test in the fortress commander's order box (c:0x5b73ac), the customer centre's form
+  (c:0x7f0ca3) and the window of c:0x564410 (OPEN which); the client has none of them.
+- The QA step `say:` skipped the chat box; it goes through it now.
+- Checked in a real client. Tests: `world/stall840_test.gd`, `ui/hud/hud_chat_test.gd`.
+
 ## Round 1179 — the red mark on fortress weapons
 
 - Bit 0x400 of the client's use check (c:0x8bb570) is the fortress weapons (3/1/6/16; not job weapons, as
