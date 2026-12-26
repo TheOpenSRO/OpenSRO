@@ -44,7 +44,9 @@ trap 'rm -f "$temp"' EXIT
   # the changes in the changelog in the game").
   while IFS= read -r tag; do
     notes_md="$(bash "$repo_root/client/tools/release_notes.sh" "$tag")"
-    subject="$(printf '%s\n' "$notes_md" | head -n1)"
+    # No "| head -n1": head may quit while printf still writes, and pipefail
+    # then ends the release build on the broken pipe.
+    subject="${notes_md%%$'\n'*}"
     body="$(printf '%s\n' "$notes_md" | tail -n +2 | awk 'NF{p=1} p')"
     date="$(git -C "$repo_root" log -1 --format=%ad --date=short "$tag" 2>/dev/null || true)"
     echo "## $tag${date:+ ($date)}"
