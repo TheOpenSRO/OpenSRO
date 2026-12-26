@@ -7518,6 +7518,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - READ: the window's messages (0x74DF, 0x74E0) and their refusals, s:0x51ad80 and s:0x51b240; the icon, 0x34E1, s:0x51abb0.
 - OURS: `-temple-rooms all` opens everything to everyone; the opening's hour is kept, so a server started again inside one does not settle it twice.
 - The quest catalogue has two new columns (`Temple`, `TemplePoints`). An older export still loads and gives no points: export it again with `-mode quests`.
+- **Deploy step:** export the quest catalogue again (`export-refdata -mode quests`) into the server's `-quests-dir` before its restart. Without it no quest gives points, both sides stay level, and Haroeris' room stays shut.
 - [ ] **INFERRED:** the job that gets the points is the one the quest asks for.
 
 ## Round 1143 — a test's players leave with it
@@ -7527,6 +7528,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - Every session test's server now closes its sessions and waits for their leave (serveForTest, servefortest_test.go).
 - The same runs found two more: the wear test's break told the next test's character 1, and a new character store did not forget item cooldowns.
 - The server itself was not affected: an account is free for the next login only after its leave is done.
+- One more, found by the next rounds' shuffled runs: every trade test's deals start at number 1, so a deal one test completed stood in the ledger as the next test's. The trade tests now clear it. A running server has one counter and a stamp of its own start in the key, so its deals cannot meet.
 
 ## Round 1142 — one open question a player
 

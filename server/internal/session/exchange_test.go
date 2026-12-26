@@ -89,6 +89,11 @@ func setupTradeTestWrapped(t *testing.T, extra func(d tradeFixtureDeps) []gatewa
 	if err := inv.TruncateForTest(ctx); err != nil {
 		t.Fatalf("truncating inventory: %v", err)
 	}
+	// Every test's deals start at number 1: one an earlier test completed
+	// would count as this one's.
+	if _, err := txn.For(inv).DB.ExecContext(ctx, `TRUNCATE economy_ops`); err != nil {
+		t.Fatalf("truncating the deals' ledger: %v", err)
+	}
 	if err := inv.AddItem(ctx, aria.ID, 100, 1); err != nil {
 		t.Fatal(err)
 	}
