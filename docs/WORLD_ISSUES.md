@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1185 — blocked words in the fortress notice
+
+- READ c:0x5b73ac: the notice (0x705e command 0x1a) is tested like a chat line. A hit gives
+  UIIT_MSG_CHATWND_MESSAGE_FILTER as a system line, sends nothing and closes the window.
+- Test: `world/fortress_ui_test.gd`.
+
 ## Round 1184 — A hidden ground layer and two compute passes less
 
 - MEASURED, four views of Jangan offline, the old and the new build taking turns: three Intel HD 630 PCs 19.8-20.5 ms a frame to 17.5-18.7 (about 10 %); an AMD handheld (Z1 Extreme) 9.3-9.6 to 9.0-9.5, within its noise.
@@ -7537,8 +7543,8 @@ stays on the box for older revisions through `GODOT_BIN`).
   UIIT_MSG_CHATWND_MESSAGE_FILTER, empties the box and sends nothing. The stall's chat does the same
   (c:0x65b80f), "Chat to all" shows UIIT_MSG_WHOLECHATERR_NOTINUSEMSG (c:0x7ef61a).
 - The words are the player's own client data; without the file every line passes. The server tests nothing here.
-- Not built: the same test in the fortress commander's order box (c:0x5b73ac), the customer centre's form
-  (c:0x7f0ca3) and the window of c:0x564410 (OPEN which); the client has none of them.
+- The fortress notice (c:0x5b73ac): round 1185. Not built: the customer centre's form (c:0x7f0ca3) and the
+  window of c:0x564410 (OPEN which); the client has neither.
 - The QA step `say:` skipped the chat box; it goes through it now.
 - Checked in a real client. Tests: `world/stall840_test.gd`, `ui/hud/hud_chat_test.gd`.
 

@@ -988,10 +988,17 @@ func _open_notice(words: String) -> void:
 	if not w.build_notice(_hud().get("_builder"), _id, words, _is_master()):
 		w.free()
 		return
-	w.submitted.connect(func(t: String) -> void: _send(FortressNet.CMD_NOTICE_WRITE, FortressNet.text_bytes(t)))
+	w.submitted.connect(_write_notice)
 	_show(w)
 	w.position = ((_hud().get_viewport_rect().size - w.size) / 2.0).round()
 	notice_window = w
+
+## Round 1185, READ c:0x5b73ac: a notice with a blocked chat word is not sent.
+func _write_notice(words: String) -> void:
+	if world.has_method("_chat_words_ok") and not world.call("_chat_words_ok", words):
+		_line(HudChat.FILTER_KEY, HudChat.FILTER_FALLBACK)
+		return
+	_send(FortressNet.CMD_NOTICE_WRITE, FortressNet.text_bytes(words))
 
 func _show(w: Control) -> void:
 	_hud().add_child(w)

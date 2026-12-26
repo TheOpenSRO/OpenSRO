@@ -34,6 +34,8 @@ class World extends Node:
 		return 7
 	func _resolve_any_text(_key: String, fallback: String) -> String:
 		return fallback
+	func _chat_words_ok(t: String) -> bool:
+		return not t.contains("badword")
 	func _log_system(t: String, _type: int = 0) -> void:
 		log.append(t)
 	func _show_banner(_k: String, _t: String) -> void:
@@ -176,6 +178,9 @@ func _initialize() -> void:
 	sent.clear()
 	ui.notice_window.submitted.emit("yo")
 	_check(sent == ["070000001a030000000200796f"], "write it (got %s)" % [sent])
+	sent.clear()
+	ui.notice_window.submitted.emit("a badword")
+	_check(sent.is_empty() and world.log[-1] == HudChat.FILTER_FALLBACK, "a notice with a blocked word is kept back")
 	ui.net.handle_reply("01020728".hex_decode())
 	_check(world.log[-1].contains("0x2807"), "a refusal is said")
 	world._guild_master = false
