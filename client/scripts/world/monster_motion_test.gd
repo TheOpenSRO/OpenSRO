@@ -492,6 +492,9 @@ func _test_world_height(world_script: GDScript) -> void:
 	var outside = world.call("_navmesh_height_at", Vector3(3000.0, 0.0, 3000.0))
 	_check(outside is float and is_nan(outside),
 		"outside every loaded region the navmesh has no answer, and the terrain ray's turn comes (got %s)" % str(outside))
+	var standing = world.call("_monster_ground_hit", 8, Vector3(110.0, 0.0, 239.0), false)
+	_check(standing is float and absf(standing - deck_rise) < 0.01,
+		"a standing monster over the deck takes its height too (got %s, deck %.1f)" % [str(standing), deck_rise])
 	body.free()
 	root.remove_child(group)
 	group.free()
