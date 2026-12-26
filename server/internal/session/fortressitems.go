@@ -495,13 +495,25 @@ func (f *fortressField) mend(s *fortressStruct, characterID int64, row *refdata.
 	if m, ok := f.monsters.Get(int64(s.uid)); ok {
 		startMonsterDebuff(d, row, characterID, m, time.Now())
 	}
+	work := &mending{uid: int64(s.uid), skill: row.ID}
 	f.mu.Lock()
 	b, owner := f.battles[s.fortress], s.Guild
+	if f.mends == nil {
+		f.mends = map[int64]*mending{}
+	}
+	f.mends[characterID] = work
 	f.mu.Unlock()
 	var tick func()
 	tick = func() {
+		// INFERRED: it ends with the player who does it.
+		if e, in := f.hub.EntityByCharacterID(characterID); !in || e.Life != world.LifeAlive {
+			f.stopMending(characterID, work)
+		}
 		f.mu.Lock()
-		if f.battles[s.fortress] != b || b == nil || s.gone || s.Broken() || s.Guild != owner || s.HP <= 0 {
+		if left == 1 && f.mends[characterID] == work {
+			delete(f.mends, characterID)
+		}
+		if work.stopped || f.battles[s.fortress] != b || b == nil || s.gone || s.Broken() || s.Guild != owner || s.HP <= 0 {
 			f.mu.Unlock()
 			return
 		}
@@ -517,6 +529,50 @@ func (f *fortressField) mend(s *fortressStruct, characterID int64, row *refdata.
 	if left > 0 {
 		time.AfterFunc(every, tick)
 	}
+}
+
+// mending is a repair kit at work.
+type mending struct {
+	uid, skill int64
+	stopped    bool // under the field's mu
+}
+
+// stopMending calls a character's repair off; only is the one meant, nil for
+// whichever runs. It reports whether there was one.
+func (f *fortressField) stopMending(characterID int64, only *mending) bool {
+	f.mu.Lock()
+	work := f.mends[characterID]
+	if work == nil || only != nil && work != only {
+		f.mu.Unlock()
+		return false
+	}
+	work.stopped = true
+	delete(f.mends, characterID)
+	f.mu.Unlock()
+	for _, r := range monsterBooks.Active(work.uid) {
+		if r.SkillID != work.skill || r.CasterID != characterID {
+			continue
+		}
+		ended, _ := monsterBooks.EndToken(work.uid, r.Token)
+		if m, ok := f.monsters.Get(work.uid); ok && len(ended) > 0 {
+			pushMonsterBuffEnd(f.combatDeps(), m, ended)
+		}
+	}
+	return true
+}
+
+// cancelMending is the casting bar's cancel (READ c:0x81efea: the same
+// message as a buff's, with the skill). It reports whether skillID was a
+// repair of the character's.
+func cancelMending(characterID, skillID int64) bool {
+	f := fortressStanding.Load()
+	if f == nil {
+		return false
+	}
+	f.mu.Lock()
+	work := f.mends[characterID]
+	f.mu.Unlock()
+	return work != nil && work.skill == skillID && f.stopMending(characterID, work)
 }
 
 // tellHealth gives a structure's watchers its health.

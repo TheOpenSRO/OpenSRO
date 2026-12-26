@@ -369,6 +369,7 @@ var knownOpcodes = map[uint16]string{
 	0x70D4: "quest",
 	0x70D8: "quest",
 	0x70D9: "quest",
+	0x70DB: "quest",
 	0x70E1: "economy",
 	0x70E2: "economy",
 	0x70E3: "economy",

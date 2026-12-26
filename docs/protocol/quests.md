@@ -160,6 +160,7 @@ Strings are a u16 length and the bytes (`FUN_004f7a70`). All READ from
 | 0x30D4 | S->C | u8 type, string text; type 4/5: u8 n x string; type 5: string, u32 | `FUN_00889d90` -> `FUN_006fc1c0`: type 1 one CONFIRM line (response 1), 3 YES (2) / NO (3), 4 a numbered list (response 5+i) |
 | 0x70D4 | C->S | u8 response | built with 0x30D4 at 0x7026be; the server handler is index 0x0d4 (`GObjPC_HandleTalkMenuSelectMsg_0d4`); OpenSRO accepts both |
 | 0x30DA | S->C | u32 quest, u8 seconds | a quest item's use began (`c:0x88d570` -> the delay bar `c:0x7b15a0`, kind 1); round 1035 |
+| 0x70DB | C->S | u32 quest | the bar's cancel (`c:0x81ee60` case 1); round 1171 |
 | 0x30D6 | S->C | u32 object, u8 flags, u8 mark (1 start, 2 going, 3 end, 4 r), u16, 12 bytes; u32 if flags&2 | `FUN_008811e0`; the u16 and 12 bytes INFERRED region and position |
 | 0x30D7 | S->C | u32 object | removes the mark |
 | 0x3514 | S->C | u32 quest, u8 n, string text | opens `CNIFQuestReward` |

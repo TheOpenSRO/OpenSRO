@@ -35,8 +35,10 @@ const WORDS := {
 	"/unban": ["UIIT_STT_CHAT_COMMAND_ADMISSION"],
 	"/mute": ["UIIT_STT_CHAT_COMMAND_WHISPER_BLOCK"],
 	"/unmute": ["UIIT_STT_CHAT_COMMAND_WHISPER_ADMISSION"],
-	# Round 1170: the rest of c:0x7adf70. Not built: /Return, /Reverse Return and
-	# /Resurrection (a premium service's own list, 0x7fda90).
+	# Rounds 1170 and 1171: the rest of c:0x7adf70.
+	"/return": ["UIIT_STT_PREMIUM_COMMAND_RETURN_HIGH_SPEED"],
+	"/reverse": ["UIIT_STT_PREMIUM_COMMAND_REVERSE_RETURN"],
+	"/resurrection": ["UIIT_STT_PREMIUM_COMMAND_RESURRECTION_100%"],
 	"/party": ["UIIT_STT_CHAT_COMMAND_PARTY_INVITE", "UIIT_STT_CHAT_COMMAND_PARTY_INVITE2"],
 	"/kick": ["UIIT_STT_CHAT_COMMAND_PARTY_EXPEL"],
 	"/leave": ["UIIT_STT_CHAT_COMMAND_PARTY_EXIT"],

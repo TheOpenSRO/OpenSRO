@@ -89,6 +89,8 @@ type fortressField struct {
 	// blessings by id, caves by fortress.
 	blessings map[int64]siege.Blessing
 	caves     map[int64]siege.Cave
+	// mends are the repair kits at work, by who used them.
+	mends map[int64]*mending
 	// lying is how many seconds each dead fighter has lain on the ground.
 	lying map[int64]int
 	// kept is what keepWar stored last, by structure uid; keptHeart each heart's.

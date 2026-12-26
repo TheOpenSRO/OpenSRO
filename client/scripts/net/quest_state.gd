@@ -78,6 +78,9 @@ func abandon(quest_id: int) -> void:
 	_send(QuestNet.OP_ABANDON, QuestNet.encode_quest_id(quest_id))
 
 ## The quest window's reward button (0x70D8).
+func stop_use(quest_id: int) -> void:
+	_send(QuestNet.OP_STOP_USE, QuestNet.encode_quest_id(quest_id))
+
 func claim(quest_id: int) -> void:
 	_send(QuestNet.OP_CLAIM, QuestNet.encode_quest_id(quest_id))
 

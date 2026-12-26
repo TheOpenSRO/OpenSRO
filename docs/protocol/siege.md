@@ -784,7 +784,7 @@ use with an option byte of ours (`session/fortressitems.go`) and these bodies:
 - **The headquarters** is where its guild's dead come back. A broken one, and
   every one at the war's end, is gone and its place free again.
 - **The repair kit** gives its structure a percentage of its health every 3 s for
-  12 s. **The shock bomb** stuns up to 8 enemies in 20 for 3 s and throws some
+  12 s, and holds its user behind a bar meanwhile, whose cancel stops it (round 1171). **The shock bomb** stuns up to 8 enemies in 20 for 3 s and throws some
   back.
 - **Guard towers from level 2 and the heart** carry a skill of their own that
   puts states on enemies around them. INFERRED: once every 5 s, in a war only.

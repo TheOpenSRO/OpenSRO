@@ -7214,12 +7214,25 @@ func open_cast_bar(item_id: int, fallback_ms: int, fallback_name: String = "") -
 func open_quest_bar(quest_id: int, seconds: int) -> DelayInfoBar:
 	var t := _quest_hud()._tables()
 	var bar := open_cast_bar(0, seconds * 1000, t.title_of(quest_id) if t != null else "")
-	if bar.cancel_button() != null:
-		bar.cancel_button().visible = false # OURS: its use cannot be called off
+	bar.busy = true
+	on_cast_cancel(bar, func() -> void:
+		NetClient.quest.stop_use(quest_id) # READ c:0x81ee60 case 1
+		close_cast_bar())
 	get_tree().create_timer(float(seconds)).timeout.connect(func() -> void:
 		if is_instance_valid(bar) and cast_bar() == bar:
 			close_cast_bar())
 	return bar
+
+## Gives a bar's cancel button another work than the return scroll's.
+static func on_cast_cancel(bar: DelayInfoBar, work: Callable) -> void:
+	for c in bar.cancel_pressed.get_connections():
+		bar.cancel_pressed.disconnect(c["callable"])
+	bar.cancel_pressed.connect(work)
+
+## A bar during which the player does nothing else (round 1171).
+func bar_busy() -> bool:
+	var bar := cast_bar()
+	return bar != null and bar.busy
 
 ## Whether a bag slot holds a quest's item.
 func is_quest_item_slot(slot: int) -> bool:

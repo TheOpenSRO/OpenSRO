@@ -3572,27 +3572,54 @@ func _on_item_state_clicked(token: int) -> void:
 		if reg != null:
 			_composite_window.position = Vector2(reg.rect.position)
 		_composite_window.pre_check = _composite_fill_check
-		_composite_window.refused.connect(func(code: int) -> void:
-			var why := ErrorText.scroll_line(code, _ui_text_table, "")
-			print("World3D: composite fill refused here, code 0x%x: %s" % [code, why])
-			_log_system(why))
-		_composite_window.use_requested.connect(func(item_id: int) -> void:
-			if NetClient.current_character_name == "":
-				return
-			# Round 838: a reverse return scroll's fill asks its destination
-			# first, as the scroll does (the box's choice then sends 0x715f
-			# with the option, client 0x798951..0x79898d).
-			if _hud_panels != null and HudPanels.is_reverse_return_scroll(_hud_panels.item_types(item_id)):
-				_hud_panels.open_reverse_return_box(COMPOSITE_FILL_SLOT - item_id)
-				return
-			print("World3D: composite fill requested: item %d" % item_id)
-			NetClient.composite_use(NetClient.current_character_name, item_id))
+		_composite_window.refused.connect(_fill_refused)
+		_composite_window.use_requested.connect(_use_fill)
 	_composite_window_scroll = scroll_id
 	_composite_window.show_entries(entries)
 	_composite_window.show()
 	await get_tree().process_frame
 	if _composite_window != null:
 		print("QA COMPOSITE: window open, button 0 at screen %s" % str(_composite_window.button_screen_centre(0)))
+
+func _use_fill(item_id: int) -> void:
+	if NetClient.current_character_name == "":
+		return
+	# Round 838: a reverse return scroll's fill asks its destination
+	# first, as the scroll does (the box's choice then sends 0x715f
+	# with the option, client 0x798951..0x79898d).
+	if _hud_panels != null and HudPanels.is_reverse_return_scroll(_hud_panels.item_types(item_id)):
+		_hud_panels.open_reverse_return_box(COMPOSITE_FILL_SLOT - item_id)
+		return
+	print("World3D: composite fill requested: item %d" % item_id)
+	NetClient.composite_use(NetClient.current_character_name, item_id)
+
+func _fill_refused(code: int) -> void:
+	var why := ErrorText.scroll_line(code, _ui_text_table, "")
+	print("World3D: composite fill refused here, code 0x%x: %s" % [code, why])
+	_log_system(why)
+
+## Round 1171: the fills the chat's /Return, /Reverse Return and /Resurrection
+## use (READ c:0x7ae553, 0x7ae8c7, 0x7aec39).
+const CHAT_FILLS := {"fill_return": "ITEM_MALL_RETURN_SCROLL_HIGH_SPEED",
+	"fill_reverse": "ITEM_MALL_REVERSE_RETURN_SCROLL", "fill_resurrection": "ITEM_MALL_RESURRECTION_100P_SCROLL"}
+
+## Uses the fill `code` of a composite item the player has running, or says why
+## not: none running (0x18cc), used up (0x18c6), then the window's own tests.
+func _use_fill_by_code(code: String) -> void:
+	var used_up := false
+	for t in _composite_grants:
+		var g: CompositeNet.Grant = _composite_grants[t]
+		if _hud_panels == null or _hud_panels.item_code_for_id(g.item_id) != code:
+			continue
+		if g.remaining > 0:
+			var no := _composite_fill_check(g.item_id)
+			if no != 0:
+				_fill_refused(no)
+			else:
+				_use_fill(g.item_id)
+			return
+		used_up = true
+	_fill_refused(0x18c6 if used_up else 0x18cc)
 
 ## Round 864: the composite window's own refusals before anything is sent
 ## (READ, c:0x7afd05..0x7b035d): a return scroll fill (3/3/3/1) while dead
@@ -30564,6 +30591,8 @@ func _player_command(what: String, who: String) -> void:
 			_key_whisper_reply()
 		"pet_charm":
 			_run_action(ActionCommands.CHARM)
+		"fill_return", "fill_reverse", "fill_resurrection":
+			_use_fill_by_code(CHAT_FILLS[what])
 		_:
 			if _hud_cos == null or not _hud_cos.has_any():
 				return
@@ -32138,6 +32167,9 @@ func _dispatch_left_click(screen_pos: Vector2) -> String:
 			return "select_self"
 		print("CLICK: at %s ignored -- the player is dead" % str(screen_pos))
 		return "dead"
+	# Round 1171: the whole click, before anything is picked (READ c:0x7935aa).
+	if _hud_panels != null and _hud_panels.bar_busy():
+		return "held by a bar"
 	if _fort_items != null and _fort_items.active():
 		return _fort_items.click(screen_pos)
 	# Any new click ends a talk approach still walking (round 701; OURS in
@@ -34197,8 +34229,10 @@ var _own_teleport_state := 0
 ## move's echo, so nothing moves. OURS: this client walks its click at once
 ## (MoveOrderSync), so it sends none of them while held instead of walking
 ## and being put back.
+## Round 1171: a bar of the kinds 1, 3 and 4 holds the same way (READ, the
+## board's busy flag in c:0x77c8e0; DelayInfoBar.busy).
 func _scroll_hold() -> bool:
-	return ScrollHold.holds(_own_teleport_state)
+	return ScrollHold.holds(_own_teleport_state) or (_hud_panels != null and _hud_panels.bar_busy())
 
 ## The abnormal states that refuse a move: freeze, sleep, root (0xc1) and stun
 ## (0x4000). READ: the server's 0x7021 handler (GObjPC::FUN_004b0ea0, `test
@@ -40174,6 +40208,8 @@ func _run_action(action_id: int) -> String:
 	if _player_dead and kind != "panel" and kind != "unsupported" and kind != "free_pvp" and kind != "macro":
 		_log_system(DEAD_INPUT_LINE)
 		what = "not run: dead"
+	elif _hud_panels != null and _hud_panels.bar_busy():
+		what = "not run: a bar holds the player" # READ c:0x793b3c
 	else:
 		match kind:
 			"sit":
@@ -41542,6 +41578,8 @@ func _refresh_spirit(uid: int, outfit_changed: bool = false) -> void:
 
 ## OpBuffStart updates speed, the active outfit and the visible effects.
 func _on_buff_started(start: SkillNet.BuffStart) -> void:
+	if _fort_items != null:
+		_fort_items.buff_started(start)
 	_sync_own_id()
 	var mine := _self_cast.claims_start(start.owner_id, start.owner_kind, start.skill_id, start.token, _other_bodies, Time.get_ticks_msec())
 	print("BUFF start handled: owner %d is %s" % [start.owner_id, "this player" if mine else "someone else"])
@@ -41577,6 +41615,8 @@ func _scorned_by(caster: Node3D, start: SkillNet.BuffStart) -> void:
 
 ## Buffs ended (OpBuffEnd, round 617): this player's run speed, as for a start.
 func _on_buff_ended(ended: SkillNet.BuffEnd) -> void:
+	if _fort_items != null:
+		_fort_items.buff_ended(ended)
 	_sync_own_id()
 	var mine := _self_cast.claims_end(ended.owner_id, ended.owner_kind, ended.tokens)
 	print("BUFF end handled: owner %d is %s" % [ended.owner_id, "this player" if mine else "someone else"])

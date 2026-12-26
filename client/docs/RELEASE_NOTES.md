@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.1.839 (2026-12-26)
+
+See what you can wear
+
+- Gear your character can't use now has the original's red mark in the bag: wrong level, mastery, race or sex, or armour that doesn't go with what you are wearing. It clears by itself once you can use the item.
+- Four plain chat lines within 4 seconds, or six within 10, now close the chat box for 10 seconds, as in the original. Party, guild and whisper lines don't count.
+
 ## v0.1.838 (2026-12-26)
 
 Your quests on the screen
@@ -192,11 +199,3 @@ Click a pet anywhere on its body
 - A server restart keeps the last seconds of a murderer's penalty countdown.
 - The server must be updated for the last two.
 - Thanks to Zeidev for the far players' weapons and the death fix.
-
-## v0.1.819 (2026-12-25)
-
-Weapons hidden in a devil's spirit
-
-- Other players' weapons and shields are hidden while they stand or move in a devil's spirit, as yours are. Before, a player who came into view in the spirit could still hold a weapon.
-- The server needs no update for this.
-- Thanks to Zeidev.

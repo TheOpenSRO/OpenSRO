@@ -586,7 +586,7 @@ func QuestHandler() gateway.Handler {
 			return nil
 		}
 		switch p.Opcode {
-		case quest.OpTalkAnswer, quest.OpTalkAnswerAlt, quest.OpTakeReward, quest.OpAbandon, quest.OpClaim:
+		case quest.OpTalkAnswer, quest.OpTalkAnswerAlt, quest.OpTakeReward, quest.OpAbandon, quest.OpClaim, quest.OpStopUse:
 		default:
 			return nil
 		}
@@ -612,6 +612,12 @@ func QuestHandler() gateway.Handler {
 				return nil
 			}
 			rt.abandon(ctx, sess, e, int64(id))
+		case quest.OpStopUse:
+			id, err := quest.DecodeQuestID(p.Data)
+			if err != nil {
+				return nil
+			}
+			rt.stopUse(e.CharacterID, int64(id))
 		case quest.OpClaim:
 			id, err := quest.DecodeQuestID(p.Data)
 			if err != nil {

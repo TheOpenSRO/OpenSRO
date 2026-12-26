@@ -290,6 +290,30 @@ func TestFortressKitAndBomb1064(t *testing.T) {
 	}
 }
 
+// Round 1171: the bar's cancel stops the kit; another skill's does not.
+func TestFortressKitCancel1171(t *testing.T) {
+	mend := &refdata.Skill{ID: 70, BasicCode: "MEND", DuraMs: 400, ParamWords: words(3, run("dura", 400), run("puls", 100), run("heal", 0, 2, 0, 0))}
+	z := startItemField(t, rankSkills{70: mend})
+	heart := z.f.structs[0]
+	z.want(t, "a kit", z.use(z.bram, z.theirs, kitItem, UseItemRequest{Option: UseOptionFortThing, Target: uint32(heart.uid)}), 0)
+	id := z.bram.CharacterID
+	if cancelMending(id, 71) || cancelMending(z.aria.CharacterID, 70) {
+		t.Error("somebody else's cancel, or another skill's, stopped it")
+	}
+	if !cancelMending(id, 70) || cancelMending(id, 70) {
+		t.Error("the cancel does not stop it once")
+	}
+	z.f.mu.Lock()
+	before := heart.HP
+	z.f.mu.Unlock()
+	time.Sleep(250 * time.Millisecond)
+	z.f.mu.Lock()
+	defer z.f.mu.Unlock()
+	if heart.HP != before {
+		t.Errorf("the heart went from %d to %d after the cancel", before, heart.HP)
+	}
+}
+
 // The heart hurts who attacks it, not who holds it.
 func TestHeartPulse1064(t *testing.T) {
 	z := startItemField(t, rankSkills{62: areaSkill(62, []int{3, 1, 300, 64, 0, 24}, "bu:100,100,40")})

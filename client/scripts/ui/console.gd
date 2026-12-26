@@ -47,6 +47,7 @@ const NAMED := {"party": "party", "invitetoparty": "party", "kick": "kick", "ban
 ## Those that need none. "leave" and "kick" are OURS, short for the original's
 ## /LeaveTheParty and /BanishFromParty.
 const PLAIN := {"leave": "leave", "leavetheparty": "leave", "stall": "stall", "r": "reply", "re": "reply", "reply": "reply",
+	"return": "fill_return", "reverse": "fill_reverse", "resurrection": "fill_resurrection",
 	"attack": "pet_attack", "charm": "pet_charm", "unsummon": "pet_unsummon", "board": "pet_ride", "dismount": "pet_ride",
 	"vanish": "pet_terminate", "follow": "pet_follow", "offensive": "pet_offensive", "defensive": "pet_defensive"}
 const NAMED_USAGE := {"party": "asks a player near you into your party", "kick": "puts a member out of your party",

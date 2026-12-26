@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1171 — the bars that hold a player
+
+- **A repair kit shows its bar** while it works. READ: an accepted 3/3/1/10 opens the delay board's kind 4 with the
+  item's name and its skill's time (c:0x87aa49, c:0x7b1bf0 case 4); the end of that skill's record removes it
+  (c:0x8a4de0). An older note had taken that address for the one that opens it.
+- **Its cancel works**: the client sends a buff's cancel (c:0x81efea) and the repair stops where it is. Also OURS: it
+  stops when the player dies or leaves.
+- **While a bar of the kinds 1, 3 or 4 is up the player does nothing else** (READ, the board's busy flag +0x36c in
+  c:0x77c8e0, asked before a walk, an attack, a skill, an action and an item; potions and cures pass, c:0x796735):
+  a quest item's use, a building and a repair.
+- **`/Return`, `/Reverse Return` and `/Resurrection`** in chat use the scrolls a running premium carries (READ
+  c:0x7ae416..0x7aed72: the fills of c:0x7fda90, round 838's list), with its refusals: none running (0x18cc), used up
+  (0x18c6).
+- **A quest item's bar has its cancel button**: 0x70DB {u32 quest} (READ c:0x81ee60 case 1). OPEN: whether the
+  original gives the item back; here it is spent.
+
 ## Round 1170 — the pet's trick, the chat's other commands, the help page
 
 - **The charming action** (action 5000, "Control created monster" in the action window; it only said that pets were
@@ -7498,8 +7514,7 @@ stays on the box for older revisions through `GODOT_BIN`).
   `/vanish`, `/offensive`, `/defensive`. The original's long words (`/InviteToParty`, `/BanishFromParty`,
   `/LeaveTheParty`, `/Exchange`, `/Reply`) and the client's own language's work too.
   - OURS: `/kick` and `/leave` as short words, upper and lower case alike, a line when the player is not in sight.
-  - OPEN: `/Return`, `/Reverse Return` and `/Resurrection` use a premium service's own list (c:0x7fda90), which is
-    not built.
+  - `/Return`, `/Reverse Return` and `/Resurrection` followed in round 1171.
 - **The help page** said that pets, the item mall, a window for the keys, party selection and walking with the arrow
   keys did not exist. It has the keys as they are, a part about pets and the chat commands.
 - An idle monster has no gestures in the original either: IDLE's timeout goes to IDLE or WANDER (s:0x559cf0), and

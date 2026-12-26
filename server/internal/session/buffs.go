@@ -744,6 +744,9 @@ func BuffHandler(chars character.Store, hub *world.Hub) gateway.Handler {
 		if isPremiumSkill(ctx, skillRefsNow(), req.SkillID) {
 			return nil
 		}
+		if cancelMending(characterID, req.SkillID) {
+			return nil
+		}
 		l := buffLock(characterID)
 		l.Lock()
 		defer l.Unlock()

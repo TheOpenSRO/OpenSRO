@@ -193,6 +193,7 @@ The original's chat commands work as well:
 | `/mute Name`, `/unmute Name` | refuses a player's whispers, and takes them again |
 | `/stall` | opens your stall |
 | `/r` | answers the last whisper |
+| `/Return`, `/Reverse Return`, `/Resurrection` | uses that scroll of the premium you have running |
 | `/attack`, `/follow`, `/charm` | your pet attacks your target, follows you, does a trick |
 | `/offensive`, `/defensive` | your pet fights on its own, or only when told |
 | `/board`, `/dismount`, `/unsummon` | rides or leaves your mount; puts your pet away |

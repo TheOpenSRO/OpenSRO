@@ -40,3 +40,63 @@ func _run() -> void:
 	var net = load("res://scripts/net/fortress_net.gd").new()
 	_check(net.handle_info(PackedByteArray([0x82, 1, 7, 0, 0, 0, 9, 0, 0, 0, 2, 0, 65, 66])) and net.guards == {7: [9, "AB"]}, "the guards %s" % net.guards)
 	_check(net.handle_info(PackedByteArray([0x82, 0])) and net.guards.is_empty(), "no guards")
+	_kit_bar()
+
+## Round 1171: a repair kit's bar, from its record's start to its end.
+class Panels extends Node:
+	var bar: DelayInfoBar
+	func open_cast_bar(item: int, ms: int) -> DelayInfoBar:
+		bar = DelayInfoBar.new()
+		add_child(bar)
+		return bar.build(null, "Kit %d" % item, ms, item)
+	func cast_bar() -> DelayInfoBar:
+		return bar
+	func bar_busy() -> bool:
+		return bar != null and bar.busy
+	func close_cast_bar() -> bool:
+		bar.close()
+		bar = null
+		return true
+	func bag_item_types(slot: int) -> PackedInt32Array:
+		return PackedInt32Array([3, 3, 1, 1] if slot == 1 else [3, 3, 3, 1])
+
+class Ground extends Node:
+	var _hud_panels := Panels.new()
+
+func _kit_bar() -> void:
+	var use = load("res://scripts/world/fort_item_use.gd").new()
+	var skill = load("res://scripts/net/skill.gd")
+	var ground := Ground.new()
+	root.add_child(ground)
+	ground.add_child(ground._hud_panels)
+	use.world = ground
+	var panels := ground._hud_panels
+	var start = skill.BuffStart.new()
+	start.owner_id = 77
+	start.owner_kind = skill.OWNER_MONSTER
+	start.skill_id = 70
+	start.token = 5
+	start.duration_ms = 12000
+	use.buff_started(start)
+	_check(panels.bar == null, "no kit used, no bar")
+	use._kit = {"target": 78, "item": 9, "until": Time.get_ticks_msec() + 1000}
+	use.buff_started(start)
+	_check(panels.bar == null, "another structure's record")
+	use._kit["target"] = 77
+	use.buff_started(start)
+	_check(panels.bar != null and panels.bar.busy and panels.bar.total_ms == 12000 and panels.bar.caption() == "Kit 9", "the kit's bar")
+	_check(use.use(2), "a scroll waits for the bar")
+	_check(not use.use(1), "a potion does not")
+	var ended = skill.BuffEnd.new()
+	ended.tokens.append(4)
+	use.buff_ended(ended)
+	_check(panels.bar != null, "another record's end")
+	ended.tokens.append(5)
+	use.buff_ended(ended)
+	_check(panels.bar == null, "the record's end closes it")
+	use._kit = {"target": 77, "item": 9, "until": Time.get_ticks_msec() + 1000}
+	use.buff_started(start)
+	panels.bar.cancel_button().pressed.emit()
+	_check(panels.bar == null and use._mend_token == 0, "the bar's button")
+	ground.free()
+	use.free()

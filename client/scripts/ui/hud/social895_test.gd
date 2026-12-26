@@ -108,10 +108,11 @@ func _test_console() -> void:
 	var logged := []
 	var more := Console.new({"player_command": func(what: String, who: String) -> void: told.append([what, who]),
 		"log": func(t: String) -> void: logged.append(t)})
-	for typed in ["/party Eve", "/InviteToParty Eve", "/BanishFromParty Eve", "/trade Eve", "/LeaveTheParty", "/stall", "/r", "/Follow", "/charm", "/defensive"]:
+	for typed in ["/party Eve", "/InviteToParty Eve", "/BanishFromParty Eve", "/trade Eve", "/LeaveTheParty", "/stall", "/r", "/Follow", "/charm", "/defensive", "/Return", "/Reverse Return", "/Resurrection"]:
 		more.submit(typed)
 	_check(told == [["party", "Eve"], ["party", "Eve"], ["kick", "Eve"], ["trade", "Eve"], ["leave", ""], ["stall", ""], ["reply", ""],
-		["pet_follow", ""], ["pet_charm", ""], ["pet_defensive", ""]], "the party, trade, stall, reply and pet commands (got %s)" % [told])
+		["pet_follow", ""], ["pet_charm", ""], ["pet_defensive", ""],
+		["fill_return", ""], ["fill_reverse", ""], ["fill_resurrection", ""]], "the party, trade, stall, reply and pet commands (got %s)" % [told])
 	_check(logged.is_empty(), "none of them is unknown")
 	more.submit("/party")
 	_check(logged.size() == 1 and String(logged[0]).begins_with("Usage: /party <name>"), "a missing name is asked for")
