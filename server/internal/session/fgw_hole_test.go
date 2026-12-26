@@ -99,6 +99,28 @@ func (f *fgwRig) useResult(name string, slot int) *UseItemResult {
 	return r
 }
 
+// untilSeen waits until watcher's client holds other: the logins return
+// before each has been spawned to the other, and a message about a body goes
+// only to those who hold it.
+func (f *fgwRig) untilSeen(watcher, other string) {
+	f.t.Helper()
+	w, id := f.players[watcher], f.players[other].charID
+	for deadline := time.Now().Add(3 * time.Second); ; time.Sleep(time.Millisecond) {
+		if v, _ := viewFor(w.sess, w.charID); v != nil {
+			v.mu.Lock()
+			_, held := v.known[id]
+			held = held && v.open
+			v.mu.Unlock()
+			if held {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			f.t.Fatalf("%s never saw %s", watcher, other)
+		}
+	}
+}
+
 // gateOnly drops the single spawns that are not a gate's (the players').
 func gateOnly(ps []*proto.Packet) []*proto.Packet {
 	var out []*proto.Packet
@@ -178,6 +200,7 @@ func TestHoleUseRefusals(t *testing.T) {
 func TestHoleUseSuccess(t *testing.T) {
 	f := newFGWRig(t, map[string]int{"Aria": 39, "Bram": 40})
 	aria := f.players["Aria"]
+	f.untilSeen("Bram", "Aria")
 	slot := f.give("Aria", holeID)
 	f.use("Aria", slot)
 	got := gateOnly(f.collect("Aria", 400*time.Millisecond, OpUseItemResult, OpItemUseEffect, OpItemMoveResult, npcspawn.OpSingleSpawn))
@@ -216,7 +239,11 @@ func TestHoleUseSuccess(t *testing.T) {
 	// Bram, in view: the 0x305C and the gate's spawn too.
 	bg := gateOnly(f.collect("Bram", 300*time.Millisecond, OpItemUseEffect, npcspawn.OpSingleSpawn))
 	if len(bg) != 2 || bg[0].Opcode != OpItemUseEffect || binary.LittleEndian.Uint32(bg[1].Data[4:]) != uid {
-		t.Errorf("the watcher got %v", bg)
+		var ops []string
+		for _, p := range bg {
+			ops = append(ops, fmt.Sprintf("%04x", p.Opcode))
+		}
+		t.Errorf("the watcher got %v", ops)
 	}
 	if f.held("Aria", holeID) {
 		t.Error("the hole was not spent")

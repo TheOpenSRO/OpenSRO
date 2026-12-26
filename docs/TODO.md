@@ -428,7 +428,8 @@ In order. Each is checked off here when it ships in a release, with its round in
       so a guildless player who sends the buy is served. Needed: import the goods' device-8
       amounts, add the two refusals, and spend the points (its own item below, "The guild stores'
       guild-point price"; `character_state.md`, "What the server checks at a guild store (round
-      530)"). Also open: the guild state behind the menu can go stale, because the server
+      530)"). (Settled by round 822: members hear a leave by 0x38F5 type 3, and a master
+      cannot leave. What follows is as it was before:) the guild state behind the menu can go stale, because the server
       sends no guild broadcasts (`session/guild.go` answers only the requester). When the master
       leaves, `guild.Store.Leave` hands leadership to the longest-standing member, whose client
       keeps `_guild_master` false and still offers "Leave guild." until its next `guild_info`
@@ -2309,13 +2310,15 @@ position (off by default)").
       a walk to Donwhang, so it sends the player to Jangan's landing -- and if 97/168's walkable
       graph has streamed out, `_place_at_zone_landing` fails and it falls back to the restored
       entry point, which may be as far away.
-- [ ] **The position save runs before the broadcast** (round 573's review, read). In
+- [x] **The position save runs before the broadcast** (round 573's review, read; the disconnect's
+      notice goes first since round 1132). In
       `WorldDisconnectHandler` the save (`savePosition`, a synchronous write bounded by
       `positionSaveTimeout`, 5 s) runs before the others in the zone are sent `OpEntityLeft`, and
       `handleMove`'s save every 30 s (`savePositionEvery`) before `OpEntityMoved` is relayed: a
       stalled store delays those notices by up to 5 s. With a healthy database nothing changes.
       Saving after the broadcast, or off the handler goroutine, would close it.
-- [ ] **A duplicate entity's save can win** (round 573's review, read). `SaveAllPositions` walks
+- [x] **A duplicate entity's save can win** (round 573's review, read; the stop saves the newest
+      arrival since round 1133, and a ghost's late disconnect saves nothing while the live one stands). `SaveAllPositions` walks
       `hub.AllEntities()`, a map, so when one character is in the hub twice -- a ghost session
       from a reconnect whose old socket's close has not been noticed -- whichever entity comes
       last is saved, possibly the ghost's older point; and a ghost's late `OnDisconnect` save can

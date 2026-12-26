@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1133 — The stop saves the newest session's position (pull request #50 from Zeidev)
+
+- The server's stop saves one position a character, its newest arrival's (Entity.Arrival, a number that only grows). A character can be in the world twice for a moment, a ghost session whose closed socket has not been noticed beside the live one, and the map's order decided which point was saved last (round 573's review).
+- OURS (the stop's save is ours). A server change: it needs a server update.
+- TestHoleUseSuccess waits until the watcher holds the user: a login returns before each is spawned to the other, and the test failed now and then under load.
+
 ## Round 1132 — A disconnect is told before it is saved (pull request #49 from Zeidev)
 
 - A disconnect tells the players in view that the character left before its position is saved, not after: under -persist-position a stalled store held the notice up for as long as positionSaveTimeout (5 s). The save works on the entity as it left the world, so the order changes nothing it writes.

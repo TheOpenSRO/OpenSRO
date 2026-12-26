@@ -193,10 +193,28 @@ func SaveAllPositions(hub *world.Hub, chars character.Store) {
 	if !persistPosition.Load() {
 		return
 	}
-	for _, e := range hub.AllEntities() {
+	for _, e := range latestEntities(hub.AllEntities()) {
 		// Dead, at its return point (round 665, savedPlace).
 		savePosition(chars, e.Session, savedPlace(chars, e.Session, e))
 	}
+}
+
+// latestEntities keeps one entity per character: the newest arrival. The
+// same character can be in the hub on two sessions (a ghost whose disconnect
+// has not been noticed yet), and whichever map order SaveAllPositions used
+// before could save the ghost's older point (round 573's review).
+func latestEntities(entities []world.Entity) []world.Entity {
+	latest := map[int64]world.Entity{}
+	for _, e := range entities {
+		if cur, ok := latest[e.CharacterID]; !ok || e.Arrival > cur.Arrival {
+			latest[e.CharacterID] = e
+		}
+	}
+	out := make([]world.Entity, 0, len(latest))
+	for _, e := range latest {
+		out = append(out, e)
+	}
+	return out
 }
 
 // restoredArrival is where c re-enters the world when its position was saved
