@@ -222,6 +222,10 @@ type Quest struct {
 	// JobType is the job state the start needs, 0 for none
 	// (LuaSetJobTypeStartCondition).
 	JobType int
+	// Temple and TemplePoints are the reputation its completion wins the
+	// player's side (LuaSetAchievedPoint, round 1144); 0 for none.
+	Temple       string
+	TemplePoints int
 	// LimitMinutes is how long the quest may take, 0 for any
 	// (LuaSetLimitTimeStartCondition; its minute tick s:0x9219a0).
 	LimitMinutes int

@@ -2106,6 +2106,9 @@ func warpAcross(ctx context.Context, sess *gateway.Session, eq equipment.Store, 
 	if err := sess.Send(&proto.Packet{Opcode: OpChangeZoneResult, Data: data}); err != nil {
 		return true, err
 	}
+	if from != to {
+		templeIcon(sess, old.CharacterID, old.Level, to, guard)
+	}
 	metrics.Teleport(via)
 	{
 		username, _ := AuthenticatedUsername(sess)

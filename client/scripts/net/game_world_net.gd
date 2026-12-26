@@ -40,14 +40,19 @@ const SNAKE_GATE_KEYS := {
 ## 1029, READ c:0x8762ae and c:0x875d39): the Job Temple's rooms open in so many
 ## minutes / have opened to a side. The rooms' names are zone names, a pair's
 ## joined by "]/["; the text goes out as the banner and a type-0 system line.
+## Round 1145: Anubis' and Haroeris' opening also carries the last and the next
+## opening (c:0x876123, TempleNet.decode_times), and Haroeris' to nobody has its
+## own text with the word for "all" (c:0x875fa2).
 const WORD_TEMPLE_SOON := 0x0C17
 const WORD_TEMPLE_OPEN := 0x0C18
 const TEMPLE_ROOMS := {0: ["SN_ZONE_21837_2", "SN_ZONE_21836_2"], 1: ["SN_ZONE_21836_4"],
 	2: ["SN_ZONE_21835_3", "SN_ZONE_21835_5"]}
-const TEMPLE_SIDES := {1: ["UIIT_PAG_COMPANY_MERCHANT", "UIIT_PAG_COMPANY_HENTER"], 2: ["UIIT_PAG_COMPANY_THIEF"],
+const TEMPLE_SIDES := {0: ["UIIT_STT_EGYPT_SHRINE_ENTRANCE_UNION_EMPTY"], 1: ["UIIT_PAG_COMPANY_MERCHANT", "UIIT_PAG_COMPANY_HENTER"], 2: ["UIIT_PAG_COMPANY_THIEF"],
 	3: ["UIIT_STT_EGYPT_SHRINE_ENTRANCE_UNION_ALL"]}
 const TEMPLE_SOON_KEY := "UIIT_MSG_EGYPT_SHRINE_ENTRANCE_ALARM"
 const TEMPLE_OPEN_KEY := "UIIT_MSG_EGYPT_SHRINE_ENTRANCE_UNION_ALARM_01"
+const TEMPLE_SHUT_KEY := "UIIT_MSG_EGYPT_SHRINE_ENTRANCE_UNION_ALARM_04"
+const TEMPLE_HAROERIS := 1
 
 ## {u16 0x0C1B, u16 world} (round 1030, READ c:0x875b80): the party's master
 ## chose this difficulty of Pharaoh's Tomb; a type-0 system line, no banner. The
@@ -161,13 +166,16 @@ static func decode_notice(data: PackedByteArray) -> Dictionary:
 			return {}
 		return {"word": word, "text_key": data.slice(4, 4 + data.decode_u16(2)).get_string_from_ascii()}
 	if word == WORD_TEMPLE_SOON or word == WORD_TEMPLE_OPEN:
-		if data.size() != 4 or not TEMPLE_ROOMS.has(int(data[2])):
+		if (data.size() != 4 and (data.size() != 12 or word == WORD_TEMPLE_SOON)) or not TEMPLE_ROOMS.has(int(data[2])):
 			return {}
 		if word == WORD_TEMPLE_SOON:
 			return {"word": word, "rooms": int(data[2]), "minutes": int(data[3])}
 		if not TEMPLE_SIDES.has(int(data[3])):
 			return {}
-		return {"word": word, "rooms": int(data[2]), "side": int(data[3])}
+		var opened := {"word": word, "rooms": int(data[2]), "side": int(data[3])}
+		if data.size() == 12:
+			opened["times"] = TempleNet.decode_times(data, 4)
+		return opened
 	if word == WORD_DIFFICULTY:
 		if data.size() != 4 or not DIFFICULTY_NAMES.has(data.decode_u16(2)):
 			return {}
@@ -215,11 +223,12 @@ static func notice_texts(n: Dictionary, text: Callable) -> Dictionary:
 		var join := func(keys: Array, sep: String) -> String:
 			return sep.join(keys.map(func(k: String) -> String: return String(text.call(k))))
 		var rooms: String = join.call(TEMPLE_ROOMS[int(n["rooms"])], "]/[")
-		var s := String(text.call(TEMPLE_SOON_KEY if n.has("minutes") else TEMPLE_OPEN_KEY))
+		var shut: bool = int(n["rooms"]) == TEMPLE_HAROERIS and int(n.get("side", -1)) == 0
+		var s := String(text.call(TEMPLE_SOON_KEY if n.has("minutes") else TEMPLE_SHUT_KEY if shut else TEMPLE_OPEN_KEY))
 		if n.has("minutes") and s.contains("%s") and s.contains("%d"):
 			s = s % [rooms, int(n["minutes"])]
 		elif n.has("side") and s.count("%s") == 2:
-			s = s % [join.call(TEMPLE_SIDES[int(n["side"])], " / "), rooms]
+			s = s % [join.call(TEMPLE_SIDES[3 if shut else int(n["side"])], " / "), rooms]
 		out["banner"] = s
 		out["line"] = s
 	elif SNAKE_GATE_KEYS.has(int(n["word"])):

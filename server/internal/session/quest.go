@@ -1068,6 +1068,9 @@ func (rt *questRuntime) pay(ctx context.Context, sess *gateway.Session, e world.
 	if q.HwanLevel > 0 {
 		rt.payTitle(ctx, id, uint8(q.HwanLevel))
 	}
+	if q.TemplePoints > 0 {
+		templePoints(ctx, id, q)
+	}
 	var given []string
 	for _, it := range items {
 		if rt.addItem(ctx, id, it.Code, max(it.Count, 1)) {

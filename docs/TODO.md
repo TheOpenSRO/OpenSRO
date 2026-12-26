@@ -2042,7 +2042,7 @@ refresh, DIVISIONINFO / GATEPORT, the agent hand-off, the edit alignment and mas
       default rows (RequiredLevel 5..60) are not given at create and when they are is OPEN.
 - [ ] **Quests, round 785 OPEN items** (`docs/protocol/quests.md` section 7): party kill credit
       (`LuaSetDivideType`, 125 quests), time-limited quests (`LuaSetRealTime`, 58), job quests
-      (`LuaSetJobTypeStartCondition`, 33), `LuaSetAchievedPoint` (30), the change-item mission class
+      (`LuaSetJobTypeStartCondition`, 33), the change-item mission class
       (blocks QNO_EU_EASTEU_1/2/3), 5 compiled classes missing from the decompilation, the reward
       choice block (refqusetreward cols 5-9), and the second level value (`LuaSetStartCodition`'s last
       argument). Coverage today: 618 of 696 playable, 564 reachable.

@@ -166,6 +166,8 @@ func Apply(q *Quest, calls []Call) {
 		case "LuaSetJobTypeStartCondition": // 0x869e00: n, job, whether it must be that job (round 1035)
 			a.int()
 			q.JobType = a.int()
+		case "LuaSetAchievedPoint": // points, association name (round 1144)
+			q.TemplePoints, q.Temple = a.int(), a.str()
 		case "LuaSetLimitTimeStartCondition": // 0x869d70: minutes
 			q.ConditionMask |= QSCTime
 			q.LimitMinutes = a.int()

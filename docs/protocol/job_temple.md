@@ -47,7 +47,7 @@ summoning skills whose helpers are counted 0 to 0 in the tables, so nothing appe
 | word | payload | text |
 |---|---|---|
 | 0x0C17 | u8 rooms, u8 minutes | `UIIT_MSG_EGYPT_SHRINE_ENTRANCE_ALARM` |
-| 0x0C18 | u8 rooms, u8 side (1 merchants and hunters, 2 thieves, 3 all) | `UIIT_MSG_EGYPT_SHRINE_ENTRANCE_UNION_ALARM_01` |
+| 0x0C18 | u8 rooms, u8 side (0 nobody, 1 merchants and hunters, 2 thieves, 3 all); for rooms 0 and 1 also the last and the next opening, u8 month, day, hour, minute each (s:0x67c1a0, s:0x67d0c0, c:0x876123) | `UIIT_MSG_EGYPT_SHRINE_ENTRANCE_UNION_ALARM_01`; `_04` when Haroeris' opens to nobody (c:0x875fa2) |
 
 The client's English for "all" is "Show all", so the line reads "Show all is able to enter [...]".
 
@@ -58,17 +58,46 @@ The client's English for "all" is "Show all", so the line reads "Show all is abl
 `teleportbuilding` lacks. The server looks each one up by code name in its own table
 (`gameworld/structref.go`) and keeps the old numbers only without one.
 
+## The reputation (round 1144)
+
+`internal/temple`, `session/templerep.go`. Merchants and hunters are one side, thieves the other. Two temples
+keep points: `TEMPLE_ANUBIS` (Anubis and Isis) and `TEMPLE_HAROERIS`. Selkis and Neith keep none and open to
+all.
+
+- **Points:** a quest whose setup calls `LuaSetAchievedPoint(points, temple)` gives them to its player's side
+  when it is paid. 30 quests do, five for each job and temple, 100 to 1,000 points each. Jobs 1 and 3 add to
+  the merchants and hunters, 2 to the thieves (m:0x416440).
+- **An opening** (m:0x434d60) goes to the side with more points; then both start again from 0. A tie opens
+  Anubis' rooms to all and Haroeris' to nobody: his room runs without a gate in the hall. A switch of the
+  shard manager's opens both to all at every hour.
+- The points and the side are kept in the database.
+
+| message | payload |
+|---|---|
+| C->S 0x74DF | u8 0, u32 npc at an associate; u8 1 from the icon |
+| S->C 0xB4DF | u8 0, then for Anubis and for Haroeris: u8 side (0 nobody, 1 merchants and hunters, 2 thieves, 3 all), the last opening and the next as u8 month, day, hour, minute each, u32 merchants' and hunters' points, u32 thieves' |
+| S->C 0xB4DF | u8 1, u8 reason: 0 error, 1 the other side's associate, 2 not at one, 3 no job suit, 4 below level 105. The client has a line for 1 only |
+| C->S 0x74E0, S->C 0xB4E0 | empty; the four u32 of points |
+| S->C 0x34E1 | u8 1 shows the reputation icon, 0 hides it: on arrival, from level 105, 1 in the temple's worlds |
+
+The associates are `NPC_SD_M_AREA_MERCHANT` and `NPC_SD_M_AREA_HUNTER` for one side, `NPC_SD_T_AREA_THIEF` for
+the other (s:0x51ad80). The client's window is `res_ui\reputation.2dt` (c:0x5905a0, c:0x590c70).
+
+INFERRED: the quest's job is the one its player has when it is paid.
+
 ## OURS
 
-- Rooms always open to all jobs. The original gives them to the side with the greater temple reputation.
+- `-temple-rooms all` opens every room to every job. `/instance temple open <rooms> [all|merchants|thieves]`
+  opens rooms without asking or spending the reputation.
+- The hour of the last opening is kept, so a server started again inside one does not count it twice.
 - A server started while rooms should be open opens them for the time left.
-- `/instance temple open <selkis|anubis|haroeris>`, `close` and `status` for a GM.
+- `/instance temple close` and `status` for a GM.
 - `-temple-rooms off` keeps the rooms shut. The temple is not carried on a cluster.
 
 INFERRED: the rooms' uniques are announced when they appear, as field uniques are.
 
 ## OPEN
 
-- The temple reputation, and when 0x0C17 is sent. The server never sends it.
+- When 0x0C17 is sent. The server never sends it.
 - The 15 seconds of protection on entry, and where a failed entry puts a character.
 - The players inside, which the original's gate reply carries.

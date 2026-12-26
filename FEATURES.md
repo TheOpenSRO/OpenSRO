@@ -293,7 +293,7 @@ Join team battles, fight for a fortress or explore a dungeon with friends.
 | Capture the flag | ✅ Supported | From level 20, sign up with So-Ok at 08:00, 20:00 or 22:00 server time. Win the key and bring the flag home. |
 | Battle arena | ✅ Supported | From level 20, see the Arena Manager to fight for points or flags. Trade your Arena Coins in Hotan. |
 | Jupiter temple | 🟡 Partial | At level 110, enter each wing up to three times a day without a job suit. Quests and one shop are missing. |
-| Job temple | 🟡 Partial | From level 105, enter with a job suit. The rooms open twice daily for all jobs. |
+| Job temple | 🟡 Partial | From level 105, enter with a job suit. The rooms open twice daily. Anubis, Isis and Haroeris open to the side whose quests won more reputation, shown in its own window. |
 | Pharaoh's tomb (King's Valley) | ✅ Supported | From level 100, bring a party of 2–8 without job suits. Each difficulty allows two runs a day. |
 | Legendary Roc | ✅ Supported | From level 80, bring the quest key on Mondays at 15:30–15:40 server time. Break the seals to summon Roc. |
 | Holy Water Temple | 🟡 Partial | Walk there from the King's Valley gate and hunt its monsters. Its own quests are unverified. |

@@ -6210,6 +6210,7 @@ var help_window: Control = null
 var free_pvp_ui: Node = null
 ## Round 1040: the battle arena (ArenaUi), for Escape.
 var arena_ui: Node = null
+var temple_ui: Node = null
 ## The fortress windows (FortressUi), for Escape.
 var fortress_ui: Node = null
 
@@ -6286,6 +6287,8 @@ func _escape_close() -> bool:
 	# (hide, c:0x799cc0(0)). Its place in 0x79d620's list is not read (OURS:
 	# before the panels close_topmost walks).
 	if arena_ui != null and is_instance_valid(arena_ui) and bool(arena_ui.call("escape_close")):
+		return true
+	if temple_ui != null and is_instance_valid(temple_ui) and bool(temple_ui.call("escape_close")):
 		return true
 	if collection_ui != null and is_instance_valid(collection_ui) and collection_ui.escape_close():
 		return true

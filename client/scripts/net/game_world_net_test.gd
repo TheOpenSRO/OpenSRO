@@ -207,13 +207,15 @@ func _notices() -> void:
 	_check(GameWorldNet.decode_notice("100c00".hex_decode()).is_empty(), "0x0C10 has no payload")
 	# Round 1029: the Job Temple's rooms.
 	var tt := func(k: String) -> String:
-		return {GameWorldNet.TEMPLE_SOON_KEY: "[%s] in %d", GameWorldNet.TEMPLE_OPEN_KEY: "%s may enter [%s]."}.get(k, k.right(7))
+		return {GameWorldNet.TEMPLE_SOON_KEY: "[%s] in %d", GameWorldNet.TEMPLE_OPEN_KEY: "%s may enter [%s].", GameWorldNet.TEMPLE_SHUT_KEY: "%s: not into [%s]."}.get(k, k.right(7))
 	for w in [["170c010a", "[21836_4] in 10"], ["180c0203", "ION_ALL may enter [21835_3]/[21835_5]."],
-			["180c0001", "ERCHANT / _HENTER may enter [21837_2]/[21836_2]."]]:
+			["180c0001", "ERCHANT / _HENTER may enter [21837_2]/[21836_2]."], ["180c00020504130005041900", "Y_THIEF may enter [21837_2]/[21836_2]."],
+			["180c01000504150005042000", "ION_ALL: not into [21836_4]."]]:
 		var d := String(w[0]).hex_decode()
 		var ts := GameWorldNet.notice_texts(GameWorldNet.decode_notice(d), tt)
 		_check(GameWorldNet.is_world_notice(d) and ts["banner"] == w[1] and ts["line"] == w[1], "0x300C {%s}: %s" % [w[0], ts["banner"]])
-	_check(GameWorldNet.decode_notice("180c0900".hex_decode()).is_empty() and GameWorldNet.decode_notice("180c0200".hex_decode()).is_empty(), "no such rooms, no such side")
+	_check(GameWorldNet.decode_notice("180c0900".hex_decode()).is_empty() and GameWorldNet.decode_notice("180c0204".hex_decode()).is_empty()
+		and GameWorldNet.decode_notice("180c000205".hex_decode()).is_empty(), "no such rooms, no such side, cut times")
 	# Round 1030: the difficulty of Pharaoh's Tomb, a line and no banner.
 	var td := func(k: String) -> String: return "chose %s." if k == GameWorldNet.DIFFICULTY_KEY else k
 	var dn := GameWorldNet.notice_texts(GameWorldNet.decode_notice("1b0c3a00".hex_decode()), td)

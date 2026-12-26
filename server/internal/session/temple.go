@@ -6,10 +6,9 @@ package session
 // schedule, the rooms' gates, their life and warnings, Haroeris and Seth, the
 // opening notice.
 //
-// OURS: every pair of rooms opens to all three jobs. The original opens them
-// to the side with the greater temple reputation, which OpenSRO does not keep
-// (OPEN); "all" is one of its own states. The temple is not carried on a
-// cluster. A server started while a pair is open opens it for what is left.
+// Round 1144: Anubis' and Haroeris' open to the side with the greater
+// reputation (templerep.go). OURS: the temple is not carried on a cluster. A
+// server started while a pair is open opens it for what is left.
 
 import (
 	"context"
@@ -32,6 +31,9 @@ type jobTemple struct {
 
 	mu   sync.Mutex
 	hall *gameworld.World
+	// everyone opens every pair to all (the original has the switch too,
+	// READ m:0x434d60's flag).
+	everyone bool
 	// tried is the opening each pair last acted on, rooms its open layers.
 	tried map[string]time.Time
 	rooms map[string][]*gameworld.World
@@ -64,7 +66,10 @@ func OpenJobTemple(ctx context.Context, logger *slog.Logger) error {
 }
 
 // RunJobTemple opens the rooms at their hours until ctx ends.
-func RunJobTemple(ctx context.Context) {
+func RunJobTemple(ctx context.Context, everyone bool) {
+	temple.mu.Lock()
+	temple.everyone = everyone
+	temple.mu.Unlock()
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	for {
@@ -97,7 +102,7 @@ func (t *jobTemple) tick(ctx context.Context, now time.Time) {
 		if t.openNow(o) {
 			continue
 		}
-		if err := t.openLocked(ctx, o, at.Add(ref.Duration).Sub(now)); err != nil && t.logger != nil {
+		if err := t.openLocked(ctx, o, t.sideAt(ctx, o, at), at.Add(ref.Duration).Sub(now)); err != nil && t.logger != nil {
 			t.logger.Error("temple rooms not opened", "rooms", o.Name, "err", err)
 		}
 	}
@@ -113,9 +118,10 @@ func (t *jobTemple) openNow(o gameworld.TempleOpening) bool {
 	return false
 }
 
-// openLocked opens a pair for life: its layers, their gates, Haroeris, and
-// the notice to everyone.
-func (t *jobTemple) openLocked(ctx context.Context, o gameworld.TempleOpening, life time.Duration) error {
+// openLocked opens a pair to side for life: its layers, their gates, Haroeris,
+// and the notice to everyone. Nobody's rooms (Haroeris' after a tie) run
+// without a gate in the hall (READ s:0x67c6e0).
+func (t *jobTemple) openLocked(ctx context.Context, o gameworld.TempleOpening, side uint8, life time.Duration) error {
 	if ref := GameWorlds().Ref().WorldByCode(o.Rooms[0]); life <= 0 && ref != nil {
 		life = ref.Duration
 	}
@@ -126,9 +132,12 @@ func (t *jobTemple) openLocked(ctx context.Context, o gameworld.TempleOpening, l
 		}
 		return err
 	}
-	side := gameworld.TempleSideAll
+	gate := gameworld.TempleGateCode
+	if side == gameworld.TempleSideNone {
+		gate = ""
+	}
 	for _, code := range o.Rooms {
-		w, err := t.openRoom(ctx, t.hall, code, gameworld.TempleGateCode, gameworld.TempleAccess(side), life)
+		w, err := t.openRoom(ctx, t.hall, code, gate, gameworld.TempleAccess(side), life)
 		if err != nil {
 			return undo(err)
 		}
@@ -139,6 +148,7 @@ func (t *jobTemple) openLocked(ctx context.Context, o gameworld.TempleOpening, l
 	}
 	t.rooms[o.Name] = open
 	payload := append(binary.LittleEndian.AppendUint16(nil, gameworld.NoticeTempleOpen), o.Notice, side)
+	payload = appendOpenings(payload, o.Name, time.Now())
 	pkt := noticePacket(payload)
 	for _, e := range allEntitiesAnywhere(openHub(nil)) {
 		if e.Session != nil {
@@ -146,13 +156,13 @@ func (t *jobTemple) openLocked(ctx context.Context, o gameworld.TempleOpening, l
 		}
 	}
 	if t.logger != nil {
-		t.logger.Info("temple rooms opened", "rooms", o.Name, "layers", len(open), "for", life.Round(time.Second))
+		t.logger.Info("temple rooms opened", "rooms", o.Name, "side", side, "layers", len(open), "for", life.Round(time.Second))
 	}
 	return nil
 }
 
-// openRoom opens room code, its entrance in world from and its way out into
-// the hall.
+// openRoom opens room code, its entrance in world from (none with no
+// enterGate) and its way out into the hall.
 func (t *jobTemple) openRoom(ctx context.Context, from *gameworld.World, code, enterGate string, access uint8, life time.Duration) (*gameworld.World, error) {
 	m := GameWorlds()
 	ref := m.Ref().WorldByCode(code)
@@ -170,7 +180,7 @@ func (t *jobTemple) openRoom(ctx context.Context, from *gameworld.World, code, e
 	if err != nil {
 		return nil, fmt.Errorf("opening %s: %w", code, err)
 	}
-	if !standTempleGate(from, w, enterGate, g.EnterAt, g.EnterTo, access) ||
+	if (enterGate != "" && !standTempleGate(from, w, enterGate, g.EnterAt, g.EnterTo, access)) ||
 		!standTempleGate(w, t.hall, gameworld.TempleGateCode, g.LeaveAt, g.LeaveTo, access) {
 		w.CloseManually()
 		return nil, fmt.Errorf("%s: a gate cannot stand", code)
@@ -258,7 +268,12 @@ func dailyOpening(times []time.Duration, window time.Duration, now time.Time) (t
 	return time.Time{}, false
 }
 
-const templeUsage = "usage: /instance temple open <selkis|anubis|haroeris> | close | status"
+const templeUsage = "usage: /instance temple open <selkis|anubis|haroeris> [all|merchants|thieves] | close | status"
+
+// templeSides are the sides a GM may open rooms to; the reputation is neither
+// asked nor spent.
+var templeSides = map[string]uint8{"all": gameworld.TempleSideAll, "merchants": gameworld.TempleSideMerchantHunters,
+	"thieves": gameworld.TempleSideThieves}
 
 // templeCommand is the GM aid /instance temple (OURS): a pair of rooms at any
 // hour.
@@ -276,13 +291,20 @@ func templeCommand(ctx context.Context, f []string) gm.Result {
 	switch verb {
 	case "open":
 		for _, o := range gameworld.TempleOpenings {
-			if len(f) != 2 || !strings.EqualFold(o.Name, f[1]) {
+			if len(f) < 2 || !strings.EqualFold(o.Name, f[1]) {
 				continue
+			}
+			side, ok := gameworld.TempleSideAll, len(f) == 2
+			if len(f) == 3 {
+				side, ok = templeSides[strings.ToLower(f[2])]
+			}
+			if !ok {
+				break
 			}
 			if t.openNow(o) {
 				return gm.Result{Refused: true, Text: "those rooms are open already"}
 			}
-			if err := t.openLocked(ctx, o, 0); err != nil {
+			if err := t.openLocked(ctx, o, side, 0); err != nil {
 				return gm.Result{Refused: true, Text: err.Error()}
 			}
 			return gm.Result{Text: "temple rooms open: " + o.Name}

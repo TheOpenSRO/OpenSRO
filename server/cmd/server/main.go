@@ -66,6 +66,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/stall"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/teleport"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/temple"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/timedjob"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/txn"
@@ -1006,7 +1007,9 @@ func main() {
 			"1025): the B4 snake then leads to the guardians' B5 for ten minutes. \"off\" runs none. Needs -gameworld-dir.")
 	templeRooms := flag.String("temple-rooms", envOr("OPENSRO_TEMPLE_ROOMS", "on"),
 		"whether the Job Temple's rooms open at their hours (round 1029: Selkis and Neith 11:00 and 16:00, Anubis and "+
-			"Isis 13:00 and 19:00, Haroeris 15:00 and 20:00, in the server's time zone): on or off. The hall is open "+
+			"Isis 13:00 and 19:00, Haroeris 15:00 and 20:00, in the server's time zone): on, all or off. With on, "+
+			"Anubis' and Haroeris' open to the side whose quests won more reputation (round 1144; a tie opens "+
+			"Anubis' to all, Haroeris' to nobody); with all, every room opens to every job. The hall is open "+
 			"either way. Needs -gameworld-dir.")
 	jupiterTemple := flag.String("jupiter-temple", envOr("OPENSRO_JUPITER_TEMPLE", "on"),
 		"whether the gate to the Mirror Dimension and the Jupiter Temple stands in Eastern Europe (round 1039): on or "+
@@ -1630,6 +1633,7 @@ func main() {
 		stallSales stall.SaleStore
 		// The consignment market (round 1046): its entries and their items.
 		marketStore openmarket.Store
+		templeStore temple.Store
 		marketGoods inventory.Store
 		// The fortresses (round 1055, internal/siege).
 		fortresses siege.Store
@@ -1717,6 +1721,7 @@ func main() {
 		mallStore = mall.NewMemStore()
 		stallSales = stall.NewMemStore()
 		marketStore = openmarket.NewMemStore()
+		templeStore = temple.NewMemStore()
 		fortresses = siege.NewMemStore()
 		memGoods := inventory.NewMemStore(memRef)
 		memGoods.SetCapacity(1)
@@ -1984,6 +1989,12 @@ func main() {
 			os.Exit(1)
 		}
 		marketStore = sqlMarket
+		sqlTemple, err := temple.NewSQLStore(storePool)
+		if err != nil {
+			logger.Error("opening the temple's reputation", "err", err)
+			os.Exit(1)
+		}
+		templeStore = sqlTemple
 		sqlFortresses, err := siege.NewSQLStore(storePool)
 		if err != nil {
 			logger.Error("opening the fortresses", "err", err)
@@ -2899,10 +2910,14 @@ func main() {
 	}
 	// Round 1029: the Job Temple (session/temple.go).
 	if *gameWorldDir != "" && wc == nil {
+		if err := session.SetTempleReputation(ctx, templeStore); err != nil {
+			logger.Error("loading the temple's reputation", "err", err)
+			os.Exit(1)
+		}
 		if err := session.OpenJobTemple(ctx, logger); err != nil {
 			logger.Warn("the Job Temple stays closed", "err", err)
-		} else if strings.EqualFold(*templeRooms, "on") {
-			go session.RunJobTemple(ctx)
+		} else if strings.EqualFold(*templeRooms, "on") || strings.EqualFold(*templeRooms, "all") {
+			go session.RunJobTemple(ctx, strings.EqualFold(*templeRooms, "all"))
 		}
 	}
 	// Round 1039: the Jupiter Temple (session/jupiter.go).
@@ -3281,6 +3296,7 @@ func main() {
 		session.NPCTalkHandler(hub, trades),
 		// The battle arena's sign-up (round 1040): 0x74D3 -> 0x34D2.
 		session.ArenaHandler(hub),
+		session.TempleHandler(hub),
 		// Capture the Flag's (round 1041): 0x74B2 -> 0x34B1.
 		session.CaptureTheFlagHandler(hub),
 		// Magic POP (round 838, session/gacha.go): the draw 0x7118 -> 0xB118

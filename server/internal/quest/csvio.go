@@ -33,7 +33,9 @@ var (
 		// Round 819; a catalogue written before has none of these.
 		"DivideType", "DifferentString",
 		// Round 1035.
-		"UnderWay", "NotDone", "JobType", "LimitMinutes", "When", "PeriodLimit", "HwanLevel", "Disabled"}
+		"UnderWay", "NotDone", "JobType", "LimitMinutes", "When", "PeriodLimit", "HwanLevel", "Disabled",
+		// Round 1144.
+		"Temple", "TemplePoints"}
 	// questColumnsRequired is how many of QuestColumns a catalogue must have.
 	questColumnsRequired = 26
 	MissionColumns       = []string{"Code", "Index", "Type", "Text", "Targets", "Rates", "Count", "MonsterClass", "Item", "NPC", "Deliver", "Talk",
@@ -75,7 +77,8 @@ func WriteDir(dir string, quests []*Quest) error {
 			itoa(q.AchievementLimit), itoa(q.CompleteNum), q.TextName, q.TextPay, q.TextPayCon, q.TextNN, q.TextNC,
 			i64(q.Reward.Gold), i64(q.Reward.Exp), i64(q.Reward.SPExp), i64(q.Reward.SkillPoint), btoa(q.Reward.FromTable), join(q.Unhandled),
 			itoa(q.DivideType), btoa(q.DifferentString),
-			join(q.UnderWay), join(q.NotDone), itoa(q.JobType), itoa(q.LimitMinutes), itoa(q.When), itoa(q.PeriodLimit), itoa(q.HwanLevel), btoa(q.Disabled)})
+			join(q.UnderWay), join(q.NotDone), itoa(q.JobType), itoa(q.LimitMinutes), itoa(q.When), itoa(q.PeriodLimit), itoa(q.HwanLevel), btoa(q.Disabled),
+			q.Temple, itoa(q.TemplePoints)})
 		if q.Rule != nil {
 			rr = append(rr, []string{q.Code, q.Rule.Kind, q.Rule.encode()})
 		}
@@ -230,6 +233,7 @@ func LoadDir(dir string) (*Catalog, error) {
 		q.DivideType, q.DifferentString = atoi(r[26]), r[27] == "1"
 		q.UnderWay, q.NotDone, q.JobType, q.LimitMinutes = split(r[28]), split(r[29]), atoi(r[30]), atoi(r[31])
 		q.When, q.PeriodLimit, q.HwanLevel, q.Disabled = atoi(r[32]), atoi(r[33]), atoi(r[34]), r[35] == "1"
+		q.Temple, q.TemplePoints = r[36], atoi(r[37])
 		if q.Code == "" {
 			return nil, fmt.Errorf("%s: a row with no code", FileQuests)
 		}

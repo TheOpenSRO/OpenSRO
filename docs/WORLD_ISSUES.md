@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1145 — the reputation window
+
+- New in the client: the reputation window (`res_ui\reputation.2dt`), its icon in the alarm column, and the line at the three area associates. READ: c:0x5905a0, c:0x590c70, c:0x591010, c:0x5909b0, c:0x5377b0, c:0x6fdeb0.
+- The open window asks for the points again every 10 s, as the original's does.
+- READ: 0x0C18 carries the last and the next opening for Anubis' and Haroeris' rooms (s:0x67c1a0, s:0x67d0c0); ours left them out, which the original's client reads past. A client before this round drops the longer notice and says nothing at those two openings.
+- READ: Haroeris' room opening to nobody has a text of its own (c:0x875fa2).
+- MEASURED: the window drawn from the archive's layout, with synthetic points.
+
+## Round 1144 — the Job Temple's reputation
+
+- Every pair of rooms opened to every job. Anubis' (with Isis') and Haroeris' now open to the side whose quests won more points since the last opening: merchants and hunters, or thieves. Then both start from 0.
+- READ: 30 quests give points (`LuaSetAchievedPoint`), five for each job and temple. The opening is m:0x434d60, the points m:0x416440. A tie opens Anubis' to all and Haroeris' to nobody: his room runs, and no gate leads in. Selkis and Neith keep no reputation.
+- READ: the window's messages (0x74DF, 0x74E0) and their refusals, s:0x51ad80 and s:0x51b240; the icon, 0x34E1, s:0x51abb0.
+- OURS: `-temple-rooms all` opens everything to everyone; the opening's hour is kept, so a server started again inside one does not settle it twice.
+- The quest catalogue has two new columns (`Temple`, `TemplePoints`). An older export still loads and gives no points: export it again with `-mode quests`.
+- [ ] **INFERRED:** the job that gets the points is the one the quest asks for.
+
 ## Round 1143 — a test's players leave with it
 
 - Three session tests failed now and then: the spirit buffs, the thief at the transport, the quest abandon. 900 runs of each alone passed.
@@ -8435,7 +8452,7 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
 - [x] Quests with behaviours of their own: places, captures, traps, time limits, jobs (round 1035).
       598 of 696 quests can be completed (554 before). Done live on a private server: a capture and a
       trap brought to the witch, water drawn at its place, a turn-over quest. OPEN: 20 instance quests,
-      the temple reputation, the talisman quests (docs/protocol/quests.md, section 7a).
+      the talisman quests (docs/protocol/quests.md, section 7a).
 - [x] Roc's arrival scene, 42 seconds of camera and sound (round 1034).
 
 ## One-thousand-and-thirty-second round — field monsters on raised floors
@@ -8468,7 +8485,7 @@ READ: [monster_ai.md](protocol/monster_ai.md), "The bosses that change shape".
   walks skipped with `/tp`. Coming into view of a boss already changed has unit tests only.
 - The Holy Water Temple was listed as closed. It is part of King's Valley's open ground: the server's
   collision mesh has a way on foot from the valley's gate, and 83 monsters stand there.
-- [ ] **OPEN:** the temple reputation.
+- [x] The temple reputation (round 1144).
 - [ ] **OPEN:** `/damage` with an id does not find a monster inside an instance.
 
 ## One-thousand-and-thirtieth round — Pharaoh's Tomb
@@ -8500,7 +8517,7 @@ READ: [job_temple.md](protocol/job_temple.md).
   Haroeris' room, Haroeris killed, Seth's gate, Seth's room, hall; the walk-in way out to Donwhang. The
   monsters were weakened for the kill, the rooms opened by the GM command and the long walks skipped
   with `/tp`. The thieves' entrance and the opening hours have unit tests only.
-- [ ] **OPEN:** the temple reputation: every room opens to all jobs.
+- [x] The temple reputation; every room opened to all jobs (round 1144).
 - [x] Haroeris' and Seth's summoning skills (round 1031).
 - [x] The Holy Water Temple (round 1031). Pharaoh's Tomb: round 1030.
 

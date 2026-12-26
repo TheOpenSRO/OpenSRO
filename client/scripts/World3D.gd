@@ -2496,6 +2496,7 @@ func _ready() -> void:
 	_wire_free_pvp()
 	_wire_arena()
 	_wire_flagwar()
+	_wire_temple()
 	_wire_fortress()
 	NetClient.crest_cache.changed.connect(_on_guild_crest_changed)
 	NetClient.guild_grant_result.connect(_on_guild_grant_result)
@@ -16435,6 +16436,18 @@ func _wire_arena() -> ArenaUi:
 	if _hud_panels != null:
 		_hud_panels.arena_ui = _arena_ui
 	return _arena_ui
+
+## Round 1145: the Job Temple's reputation (TempleUi).
+var _temple_ui: TempleUi
+
+func _wire_temple() -> void:
+	if _temple_ui == null:
+		_temple_ui = TempleUi.new()
+		_temple_ui.name = "TempleUi"
+		add_child(_temple_ui)
+		_temple_ui.setup(self)
+	if _hud_panels != null:
+		_hud_panels.temple_ui = _temple_ui
 
 ## Round 1041: Capture the Flag (FlagwarUi).
 var _flagwar_ui: FlagwarUi
@@ -32042,6 +32055,8 @@ func _on_world_notice(n: Dictionary) -> void:
 	var t := GameWorldNet.notice_texts(n, func(k: String) -> String: return _game_world_text(k))
 	if int(n.get("kind", 0)) == GameWorldNet.TRIGGER_BANNER and String(n.get("key", "")).begins_with("UIIT_MGS_GOD_TRIGGER_NOTICE"):
 		_qa_hunt_on_notice(String(n["key"]))
+	if _temple_ui != null:
+		_temple_ui.on_opened(n)
 	print("WORLD NOTICE %s -> banner '%s' line '%s'" % [str(n), t["banner"], t["line"]])
 	if String(t["banner"]) != "":
 		_show_banner("system", String(t["banner"]))
@@ -32820,6 +32835,8 @@ func _npc_services(code: String, ids: Variant = null) -> Array:
 		for a in NpcShopDefNet.action_lines(_talk_shop_def):
 			var label := String(a["label"])
 			out.append(NpcServiceReader.Service.new(String(a["key"]), _resolve_any_text(label, label), label))
+	# Round 1145: the temple associates' line, the last of their guild's.
+	out.append_array(TempleUi.services(code))
 	# Round 1040: the arena manager's line, last before the end line (c:0x700440).
 	if id_set.has(NpcTalkNet.ID_ARENA_MANAGER):
 		out.append_array(ArenaUi.services(_wire_arena().word))
@@ -33085,6 +33102,8 @@ func _on_npc_service_selected(key: String) -> void:
 	if _fortress_ui != null and _fortress_ui.handle_service(key):
 		return
 	if _arena_ui != null and _arena_ui.handle_service(key):
+		return
+	if _temple_ui != null and _temple_ui.handle_service(key):
 		return
 	# Round 872 (OURS): an action line of an NPC of OpenSRO's own (the Test
 	# Items NPC's Forgotten World timer reset).

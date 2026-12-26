@@ -70,8 +70,8 @@ place of the host functions, and keeps every call's arguments. On the user's
 server files: 533 listed, 529 in questdata (4 are not), every setup ran
 (MEASURED). Calls not modelled, with their counts, are printed by the
 exporter: `LuaSetDivideType` 125, `LuaSetRealTime` 58, `LuaSetDifferentString`
-40, `LuaSetJobTypeStartCondition` 33, `LuaSetAchievedPoint` 30, and nine
-rarer ones (OPEN).
+40, `LuaSetJobTypeStartCondition` 33, and nine rarer ones (OPEN).
+`LuaSetAchievedPoint` (30) is the temple's reputation (round 1144, `job_temple.md`).
 
 Note: this server pack is a private server's (`y0gi_Easy_vPLUS`): it carries
 custom quests (`QNO_AA_*`, `NPC_QUESTS`, `ITEM_MALL_GLOBAL_CHATTING` rewards)
@@ -255,7 +255,7 @@ when it has quest business with the character.
 - Which offers the first talk menu lists (a `LuaSetRealTime` quest at its limit says
   `COUNT_LIMIT` when picked; OpenSRO's list leaves quests at their limit out, as before).
 - The start branch's other COUNT_LIMIT test (the condition block's +0xc and +0x10).
-- Party credit; `LuaSetAchievedPoint` (the temple's reputation).
+- Party credit.
 - `QNO_EU_EASTEU_21` and `QNO_EU_IVY_3`: instance quests no character can reach in this data.
 - What a delivery hands over in return (+0x6a.. of its class) is not given.
 - The 13 questdata-only quests and 5 compiled classes absent from the dump.
