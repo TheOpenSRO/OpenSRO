@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1164 — the guardian's icon
+
+- A character below level 40 in no academy had no icon under the minimap for finding a guardian, so the new
+  player's page about it never came. READ c:0x765330, c:0x765300, c:0x765450; docs/protocol/event_guide.md.
+- The guide's pet page is asked for by a console command only (READ c:0x54c7f5): it does not come in play.
+- MEASURED in a real client on a private server, level 20: the icon blinks from the entry, a click opens
+  Guardian Matching and the page, and the icon stays.
+
 ## Round 1163 — which monsters a mask can catch
 
 - READ: the capture's unread check (s:0x58cc70) is the monster's class (s:0x4c1c60): only a general monster can be
@@ -7571,7 +7579,7 @@ stays on the box for older revisions through `GODOT_BIN`).
   so it does nothing there and here.
 - The client asks for the pages shown (0x70EA without a bit). A first version told every arrival, and the full
   server suite failed on the extra message; bots and older clients would have had it too.
-- [ ] **OPEN:** what brings the guardian's page (kind 9, key 6) and the pet's (kind 10).
+- What brings the guardian's page and the pet's: round 1164.
 
 ## Round 1156 — quests let the player pick the reward
 

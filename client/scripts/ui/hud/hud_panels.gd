@@ -12098,6 +12098,28 @@ func show_guide_alarm(page: int, on_click: Callable) -> void:
 	if guide_alarm.show_page(page):
 		UiSounds.play(UiSounds.KEY_QUEST, "guide")
 
+## Round 1164: the guardian's icon. Its click opens the Guardian Matching
+## window and leaves the icon up (READ c:0x765300).
+var guardian_alarm: EventGuideIcon = null
+signal guardian_alarm_clicked
+
+func set_guardian_alarm(on: bool) -> void:
+	if guardian_alarm == null:
+		if not on:
+			return
+		guardian_alarm = EventGuideIcon.new(_builder, EventGuideIcon.GUARDIAN_FRAMES)
+		guardian_alarm.name = "GuardianAlarm"
+		guardian_alarm.clicked.connect(func() -> void:
+			open_academy_match()
+			guardian_alarm_clicked.emit())
+		add_child(guardian_alarm)
+	if guardian_alarm.visible == on:
+		return
+	guardian_alarm.visible = on
+	if on:
+		MinimapButtons.for_host(self).register_extra(guardian_alarm)
+		UiSounds.play(UiSounds.KEY_QUEST, "guide")
+
 func letter_alarm_shown() -> bool:
 	return letter_alarm != null and letter_alarm.visible
 

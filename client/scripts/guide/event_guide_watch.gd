@@ -1,6 +1,9 @@
 class_name EventGuideWatch
 extends Node
 
+## Every look, before it asks for a page (the guardian icon's rule, round 1164).
+signal looked
+
 ## Round 1157: what brings the guide's pages (EventGuide), for the things that
 ## have no message of their own here. OURS: looked at four times a second where
 ## the original asks at each of its messages; the pages and their order are the
@@ -27,6 +30,7 @@ func _process(delta: float) -> void:
 	_s += delta
 	if _s >= EVERY:
 		_s = 0.0
+		looked.emit()
 		look()
 
 ## A new entry: the first look is the login's.

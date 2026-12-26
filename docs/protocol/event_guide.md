@@ -48,14 +48,23 @@ more keys, and the first key with a row whose page is still to show wins
 | 6 | the own state changed (`c:0x8a72a6`, `0x8aa2e5`, `0x8adebe`) | in this order: 1 five Berserk orbs, 4 unspent skill points, 2 HP at 99 % or less, 3 an abnormal state (`c:0x9794e0`) |
 | 7 | an action's icon clicked (`c:0x793b52`) | the action's id |
 | 8 | a window opened (`c:0x79af0b`) | 72 the party, 77 the academy |
-| 9 | the rest (`c:0x979160`) | 1 the login, 2 the first step, 3 a step outside the towns, 4 back in town after a death, 5 another's stall opened, 6 the guardian's icon |
-| 10 | an item used (`c:0x8cbb20`) | 1 a pet's |
+| 9 | the rest (`c:0x979160`) | 1 the login, 2 the first step, 3 a step outside the towns, 4 back in town after a death, 5 another's stall opened, 6 the guardian's icon clicked (`c:0x765300`) |
+| 10 | an item used (`c:0x8cbb20`) | 1 a pet's; only a console command asks (`c:0x54c7f5`), so it never comes in play |
 
 **OURS.** Kinds 4 and 6 and the steps are looked at four times a second rather
 than at each message, and one page is asked for at a time: what happens
 meanwhile waits its turn.
 
-**OPEN.** Key 6 of kind 9 and kind 10: what raises them was not read.
+## The guardian's icon
+
+A second icon in the same column (`CIFEventGuideSecond`, id 0x7536,
+`wintereventguide_1/2.ddj`, 500 ms, `c:0x765450`). It is up below level 40
+while the character is in no academy, comes with the quest sound and goes at
+level 40 or on joining (`c:0x765330`; asked for at the entry, a level and the
+academy's messages, `c:0x799440`). A click opens the Guardian Matching window
+and asks for the guardian's page; the icon stays (`c:0x765300`).
+
+**OURS.** The rule is looked at four times a second.
 
 ## Showing it
 

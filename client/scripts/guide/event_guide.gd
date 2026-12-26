@@ -51,6 +51,7 @@ const FIRST_MOVE := 2
 const FIRST_FIELD := 3
 const FIRST_RETURN := 4
 const FIRST_STALL := 5
+const FIRST_GUARDIAN := 6
 
 ## The windows' ids of kind 8: GDR_PARTY and the academy's.
 const WINDOWS := {"party": 72, "academy": 77}

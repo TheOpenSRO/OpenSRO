@@ -11011,6 +11011,7 @@ func _start_event_guide() -> void:
 	_guide_watch.name = "EventGuideWatch"
 	_guide_watch.guide = g
 	_guide_watch.state = _guide_state
+	_guide_watch.looked.connect(_guardian_alarm_look)
 	add_child(_guide_watch)
 	g.page_due.connect(_on_guide_page)
 	NetClient.level_up.connect(func(level: int, _points: int) -> void: _guide_fire(EventGuide.LEVEL, level))
@@ -11022,6 +11023,7 @@ func _start_event_guide() -> void:
 			_guide_fire(EventGuide.FIRST, EventGuide.FIRST_STALL))
 	if _hud_panels != null:
 		_hud_panels.action_use_requested.connect(func(id: int) -> void: _guide_fire(EventGuide.ACTION, id))
+		_hud_panels.guardian_alarm_clicked.connect(_guide_fire.bind(EventGuide.FIRST, EventGuide.FIRST_GUARDIAN))
 		_hud_panels.pane_opened.connect(func(tab: String) -> void:
 			if EventGuide.WINDOWS.has(tab):
 				_guide_fire(EventGuide.WINDOW, EventGuide.WINDOWS[tab]))
@@ -11038,6 +11040,13 @@ func _start_event_guide() -> void:
 ## with this scene.
 func _guide_fire(kind: int, key: Variant) -> void:
 	NetClient.event_guide.fire(kind, [key])
+
+## Round 1164: the guardian's icon comes and goes with the level and the
+## academy (READ c:0x765330).
+func _guardian_alarm_look() -> void:
+	if _hud_panels == null or _hud_player_info == null or _hud_player_info.hp_max == 0:
+		return
+	_hud_panels.set_guardian_alarm(EventGuideIcon.guardian_due(_player_level, NetClient.academy.in_academy()))
 
 func _guide_state() -> Dictionary:
 	if _hud_player_info == null or _hud_panels == null or _hud_player_info.hp_max == 0:

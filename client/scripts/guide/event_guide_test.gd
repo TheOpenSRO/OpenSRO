@@ -51,6 +51,8 @@ func _init() -> void:
 
 func _tables() -> void:
 	var g := _guide()
+	_check(EventGuideIcon.guardian_due(39, false) and not EventGuideIcon.guardian_due(40, false), "the guardian's icon below level 40")
+	_check(not EventGuideIcon.guardian_due(20, true) and not EventGuideIcon.guardian_due(0, false), "not in an academy, nor before the level is known")
 	_check(g.row_count() == 9, "a row out of service is left out: %d" % g.row_count())
 	_check(g.text_key(50001, false) == "SRO_GGW_EVE_WELCOME" and g.text_key(50001, true) == "SRO_GGW_EVE_WELCOME_EUROPE",
 		"a European has another welcome")
