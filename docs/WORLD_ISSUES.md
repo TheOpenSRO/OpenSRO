@@ -7483,11 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1137 — A death ends the talk with an NPC
+
+- A player who died with an NPC's window open (talk, shop, storage) kept it, and the server still held the NPC as in use. The death ends it now and the client closes its windows (0xB04B). READ: CGObjPC slots 306 and 307 call EndInteraction for INTERACTMODE 5 and 6 (s:0x529d03, s:0x52cf64; the tables 0x529dbc, 0x52cfe8). A bare select stays.
+- It is the same end as the player's own, on both death paths (`markDead`, and with `-player-dead-state` off).
+
 ## Round 1136 — A zone change ends an NPC talk (pull request #53 from Zeidev)
 
 - A zone change drops the NPC interaction the server keeps for a player. Before, one still open at the warp made the next NPC's open come back busy (0x1C0B). The same on an arrival from another server process (enterAdopted).
 - READ s:0x4def00, the original's cleanup at a warp: it closes the exchange (0x182b), the stall (0x3c15) and the open market (INTERACTMODE 9), and does not call EndInteraction (0x5107c0), so no 0xB04B goes out. INFERRED: the state goes with the old world object. Ours is dropped as silently, without the safe trade and caravan steps an ended talk has.
-- READ s:0x529d03, s:0x52cf64: a death does call EndInteraction in INTERACTMODE 5 and 6. Ours does not yet (docs/TODO.md).
+- READ s:0x529d03, s:0x52cf64: a death does call EndInteraction in INTERACTMODE 5 and 6. Ours does since round 1137.
 - A server change: it needs a server update.
 
 ## Round 1135 — The old guild leave request is gone (pull request #51 from Zeidev)

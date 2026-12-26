@@ -417,3 +417,20 @@ func endInteraction(sess *gateway.Session, hub *world.Hub) bool {
 	caravanOnEnd(context.Background(), sess, hub, endedNPC, endedMode)
 	return true
 }
+
+// endNPCTalkOnDeath ends a dying character's open NPC interaction (round
+// 1137). READ: CGObjPC::vslot_306 and 307 call EndInteraction for
+// INTERACTMODE 5 and 6 (s:0x529d03, s:0x52cf64, by the tables 0x529dbc and
+// 0x52cfe8); a bare select, mode 0, stays.
+func endNPCTalkOnDeath(hub *world.Hub, characterID int64) {
+	if hub == nil {
+		return
+	}
+	e, ok := hub.EntityByCharacterID(characterID)
+	if !ok || e.Session == nil {
+		return
+	}
+	if _, mode := NPCInteractionMode(e.Session.ID()); mode == 5 || mode == 6 {
+		endInteraction(e.Session, hub)
+	}
+}
