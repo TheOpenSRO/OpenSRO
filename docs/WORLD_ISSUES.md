@@ -7677,7 +7677,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - `seasonal_decorations` (its switch and its schedule) now also brings the event's NPCs, and takes them out again, while the server runs (`session/eventnpcs.go`). Christmas: Santa So-Ok, whose stand is a dance, in Event So-Ok's place in all six towns; she answers as So-Ok does, so Capture the Flag's sign-up stays. Summer: the Carnival Managers Jooa (China and the oases) and Vivi (Samarkand and west). Lunar New Year, in Jangan: a grandfather, a grandmother, a child and a yutnori player.
 - READ: the archive has their bodies, names and greetings. No npcpos row and no nest places one, so the places by So-Ok's stand are OURS (each checked to be on level ground), and so are the English names of the New Year's four, which have Korean ones only. INFERRED: that the carnival is the summer's (`object_festival_summer.bsr`), and which manager stands where.
 - They greet and nothing more. OPEN: the balloon game (UIIT_MSG_CH_EVENT_CLOWN_START), the carnival's object and the Easter egg, which has no decoration set.
-- An NPC's idle clips were checked on the way: 99 of 289 bodies have the timed gesture (type 122) and play it (round 808). OPEN: 13 guards' clips of types 24 and 25.
+- An NPC's idle clips were checked on the way: 99 of 289 bodies have the timed gesture (type 122) and play it (round 808). 13 guards also have clips of types 24 and 25 (`standroll`): READ, the client plays them on no body (`animation_mixer.md`), so they stay unused.
 
 ## Round 1102 — The Nasrun run effects play on moving bodies (pull request #26 from Zeidev)
 
@@ -8341,8 +8341,9 @@ The user: "Yah at the top of Roc mountain it has a unique spawn location once yo
       Found on the way: the COS tick looked for an owner in the open world only (every kind but the ability pet
       stood still in an instance, and an attack pet looked for its target among the open world's monsters); a
       walking COS's record in a dungeon carries i32 coordinates; the client took a `*_COS` row that does not begin
-      with `COS_` for an NPC; a speaker is named by its text key. OPEN: the portrait of a follower is an empty box
-      (its row names no icon).
+      with `COS_` for an NPC; a speaker is named by its text key. The portrait of a follower is an empty box:
+      READ c:0x7a8d70, the client makes the box for every kind and loads the row's icon with no other to fall back
+      on, and a follower's row names none.
 - [x] Capture the Flag (round 1041), the event of its own: sign-up with Event So-Ok, pairing by level, the keys, the
       doors, the flag, the prize (docs/protocol/capture_the_flag.md). The hours are ours, the schedule table has
       none. The team byte of a player's record is sent and read now, for the arena too. OPEN:
