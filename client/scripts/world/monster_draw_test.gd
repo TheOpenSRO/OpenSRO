@@ -64,6 +64,7 @@ func _initialize() -> void:
 		await _test_culling(world)
 		_test_org_rule_world(world)
 		await _test_class_scale(world)
+		await _test_row_scale(world)
 		await _test_async_template(world)
 		await _test_sync_while_pending(world)
 		_unstub_net()
@@ -663,6 +664,48 @@ func _test_class_scale(world: Node) -> void:
 	for m in [MonsterDraw.class_scale(0), MonsterDraw.class_scale(3), MonsterDraw.class_scale(5), MonsterDraw.class_scale(7), MonsterDraw.class_scale(8)]:
 		_check(m == 1.0, "normal, unique, titan and strong keep 1.0")
 	await _clear_monsters(world)
+
+## Characterdata column 48 (Scale) scales a monster's body on top of its
+## class scale; an ordinary row without it keeps 1.0.
+func _test_row_scale(world: Node) -> void:
+	var rows := []
+	for pair in [["MOB_A", "150"], ["MOB_B", "100"]]:
+		var cols := PackedStringArray()
+		cols.resize(60)
+		for i in range(60):
+			cols[i] = "0"
+		cols[1] = "1"
+		cols[2] = pair[0]
+		cols[9] = "1"
+		cols[10] = "2"
+		cols[11] = "1"
+		cols[48] = pair[1]
+		rows.append("\t".join(cols))
+	var bytes := PackedByteArray([0xFF, 0xFE])
+	bytes.append_array("\n".join(rows).to_utf16_buffer())
+	var scales := NpcTableReader.parse_monster_scale(bytes, {})
+	_check(int(scales.get("MOB_A", 0)) == 150 and not scales.has("MOB_B"),
+		"parse_monster_scale keeps only a non-default Scale (150; 100 omitted)")
+	await _clear_monsters(world)
+	var bodies: Dictionary = world.get("_monster_bodies")
+	world.set("_monster_scale_by_code", {"MOB_TEST_2": 150})
+	world.call("_sync_monster_bodies", [_snapshot(9020, 0, 0.0, 0.0), _snapshot(9022, 2, 20.0, 0.0)])
+	var frames := 0
+	while (not bodies.has(9020) or not bodies.has(9022)) and frames < 50:
+		_pump(world)
+		frames += 1
+	var scale_of := func(id: int) -> float:
+		var body: Node = bodies.get(id)
+		if body == null:
+			return -1.0
+		for c in body.get_children():
+			if c is Skeleton3D:
+				return absf((c as Skeleton3D).scale.x)
+		return -1.0
+	_check(is_equal_approx(scale_of.call(9020), 1.0), "a default row stays at 1.0")
+	_check(is_equal_approx(scale_of.call(9022), 1.5), "a row with Scale 150 is drawn at 1.5")
+	await _clear_monsters(world)
+	world.set("_monster_scale_by_code", {})
 
 func _test_org_rule_world(world: Node) -> void:
 	var models: Dictionary = world.get("_monster_models_by_code")
