@@ -604,6 +604,21 @@ func endCategoryOnSkillUseLocked(hub *world.Hub, casterID int64, row *refdata.Sk
 	}
 }
 
+// endCategoryOnPetOrder is the pet-control handler's category end (READ,
+// round 1176: s:0x4d2592, the attack command's own branch, with mask 2 and no
+// row, on the owner's book): an attack order the pet takes ends its owner's
+// stealth, invisibility, transform and illusion, as a skill use does. A
+// refused order ends nothing.
+func endCategoryOnPetOrder(hub *world.Hub, ownerID int64) {
+	l := buffLock(ownerID)
+	l.Lock()
+	defer l.Unlock()
+	ended, sp := buffBooks.EndCategory(ownerID, buff.CategorySkillUse, 0, false)
+	if len(ended) > 0 {
+		broadcastBuffEnd(zoneOf(hub, ownerID), ownerID, ended, sp)
+	}
+}
+
 // gmSpeed is the GM console's /speed (round 636, OURS: a test tool): the
 // multiplier lives beside the buff book (buff.Books.SetGMSpeedFactor), so
 // every buff packet's runSpeed carries it, and the new speed reaches the

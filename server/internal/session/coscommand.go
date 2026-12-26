@@ -113,10 +113,16 @@ func handleCOSCommand(sess *gateway.Session, owner int64, e world.Entity, data [
 			return sess.Send(&proto.Packet{Opcode: cos.OpCOSCommandAck, Data: cosAttackFail(o.uid, siege.ErrNotForPets)})
 		}
 		cosWorld.mu.Lock()
-		if o.kind == cos.KindGrowth && !o.dead {
+		taken := o.kind == cos.KindGrowth && !o.dead
+		if taken {
 			o.target, o.targetKind, o.pick, o.stalls = int64(target), 0, 0, 0
 		}
 		cosWorld.mu.Unlock()
+		if d, ok := skillDeps(); taken && ok && d.monsters != nil {
+			if m, there := d.monsters.Get(int64(target)); there && m.HP > 0 {
+				endCategoryOnPetOrder(hub, owner)
+			}
+		}
 	case cos.CommandPick:
 		if len(body) < 4 {
 			return nil

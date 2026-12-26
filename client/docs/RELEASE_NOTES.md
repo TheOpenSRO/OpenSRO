@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.843 (2026-12-26)
+
+Bars for repair kits and quest items, premium scrolls by chat
+
+- A fortress repair kit shows a bar while it repairs. Its button stops the repair (on a server of this version).
+- The bar of a quest item has a button that calls the use off. The item is still used up.
+- While such a bar runs, or while you build in a fortress, you stand still: no walking, attacks, skills or actions. Potions still work.
+- Type /Return, /Reverse Return or /Resurrection in chat to use that scroll of the premium you have running.
+
 ## v0.1.842 (2026-12-26)
 
 Pet tricks, more chat commands and a corrected help page
@@ -189,12 +198,4 @@ ShinMoo fights beside you, and the pet bar shows your pet's buffs
 Opening a stall or the open market stops you following another player
 
 - Opening a stall or the open market while you follow another player ends the following, as in the original. Before, you went on following from inside it. The server must be updated for this.
-- Thanks to Zeidev.
-
-## v0.1.823 (2026-12-25)
-
-Talks with NPCs end when you die or change zones
-
-- Dying while an NPC's window is open now closes it, and the talk ends. The server must be updated for this.
-- After a teleport with an NPC's window open, the next NPC no longer refuses to talk because you are still busy with the last one. The server must be updated for this.
 - Thanks to Zeidev.

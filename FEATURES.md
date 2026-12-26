@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.846**, updated 2026-12-26.
+Client **v0.1.847**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -159,7 +159,7 @@ Fight monsters, challenge other players and unleash Berserk.
 | Berserk | ✅ Supported | Fill five orbs and press Tab to double speed and damage. A title unlocks blue Berserk. |
 | Combined Berserk | ✅ Supported | Two players in blue Berserk within 20 m deal 2.3× damage when the party shares EXP and items. |
 | Berserk potions | ✅ Supported | Berserk potion and Energy of Life work |
-| Stealth, detection, transforms, traps | ✅ Supported | Go invisible, spot hidden players, copy an outfit or set traps. |
+| Stealth, detection, transforms, traps | ✅ Supported | Go invisible, spot hidden players, copy an outfit or set traps. Attacking, or sending your pet to attack, reveals you. |
 
 ## Skills & masteries
 
@@ -348,7 +348,7 @@ Adjust lighting, animations and spell effects.
 | Bloom and ambient occlusion | ✅ Supported | Adjust bloom and ambient shading. |
 | Trees, foliage and map objects | ✅ Supported | Animated scenery includes trees, foliage and buildings. |
 | Placed object effects | ✅ Supported | See fountain spray, waterfall mist and other effects across the world. |
-| Fade-in of characters | ✅ Supported | Players and monsters fade in over two seconds. |
+| Fade-in of characters | ✅ Supported | Players, monsters, pets and NPCs fade in over two seconds, and out when they leave your view. |
 | Berserk look | ✅ Supported | Your name and guild rise with your character during Berserk. |
 | Camera shake | ✅ Supported | Heavy skills can shake the camera on impact. |
 | Cloth and hair (Dynamic Animation) | ✅ Supported | Turn on animated hair, robes, wings, capes and flags in Video settings. |

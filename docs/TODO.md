@@ -3336,8 +3336,8 @@ on cancel, and moves the caster for a Ghost Walk; the wire and every rule's sour
         engages at the cast);
       - the buff restore through `CTJ_SkillKeeper` slot 12 (`FUN_00650e70`, a SetGroupBits caller);
       - the category end's other callers: movement (mask 1) and berserk (mask 4) end nothing by the
-        data (no `skc` carries them) and are not wired; `GObjPC::FUN_004d2200`'s mask (8,
-        `SKILL_FORT_REPAIR_KIT`) was not traced.
+        data (no `skc` carries them) and are not wired. `GObjPC::FUN_004d2200` passes mask 2 for a
+        pet's attack order (round 1176, wired).
 - [x] **The wall skills -- round 640.** Fire Wall / Crystal Wall: `pw` read (mask, HP, flat
       defence, defence percent), the wall takes the monster blows of the type it covers until its HP
       runs out, the MP drain, the recast switch-off, the right-click cancel, SKILL_PROTECTIONWALL for

@@ -1051,8 +1051,8 @@ func (b *Books) Start(ownerID int64, spec Spec, now time.Time) (rec Record, ende
 // 377, 0x4b0ff3, with no row), CategorySkillUse from FUN_0059b480 (0x59b745,
 // with the skill's row) -- which builds a skill use's context -- and
 // CategoryBerserk from GObjPC_HandleBerserkMsg_0a7 (0x515c43, no row).
-// 0x4d2592 (GObjPC::FUN_004d2200, the pet-control handler) passes a register
-// whose value was not traced (OPEN).
+// 0x4d2592 (GObjPC::FUN_004d2200, the pet-control handler's attack command)
+// passes CategorySkillUse with no row, on the owner's book (round 1176).
 const (
 	CategoryMove     uint8 = 1
 	CategorySkillUse uint8 = 2

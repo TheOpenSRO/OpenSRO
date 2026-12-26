@@ -7483,6 +7483,28 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1176 — a pet's attack order reveals its owner
+
+- READ (s:0x4d2592, the pet-control handler's attack command, its register
+  now traced): an attack order the pet takes runs the category end with mask 2
+  and no row on the OWNER's book, as a skill use does. The owner's stealth,
+  invisibility, transform and illusion end. Before, an invisible player could
+  send a pet to fight and stay invisible.
+- Refused orders, a missing or dead target and every other command end nothing.
+- The fortress repair kit (mask 8) is not ended here; that was an open guess.
+- Tests: `server/internal/session/cosorder1176_test.go`.
+
+## Round 1175 — NPCs fade in and out
+
+- An NPC popped into view and out of it; every other character faded. READ
+  (docs/protocol/appear_fade.md): a CICNPC's vslot 0x6c is the shared
+  `FUN_009d17e0` (2.0 s in) and its vslot 0x4c the base's `FUN_009c32f0`
+  (1.5 s out). Both ways of placing one (a body, a static model) now start
+  the fade, and a despawn hands the holder to `_fade_out_body`.
+- Its click body goes as the fade-out starts, as a monster's does (OURS). A
+  changed placement, a region unloading and a zone change free it at once.
+- Test: `client/scripts/world/fade_out_test.gd` (`_test_world_npc`).
+
 ## Round 1174 — the worlds' own settings
 
 - **Arriving in the Job Temple's hall protects for 15 seconds**, as its settings say, not 6 (READ s:0x608330).
