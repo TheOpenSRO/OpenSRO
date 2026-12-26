@@ -184,7 +184,7 @@ func TestUniqueRotationRespawnAnnouncedOnce(t *testing.T) {
 	// (session's own tests send it).
 	s := newRespawnScheduler(monsters, slog.New(slog.NewTextHandler(io.Discard, nil)), func(id int64) {
 		hatches[id]++
-		if m, ok := monsters.Get(id); ok && session.UniqueNoticeFor(m.Rarity) {
+		if m, ok := monsters.Get(id); ok && session.UniqueNoticeFor(nil, m.Rarity) {
 			announced++
 		}
 	})

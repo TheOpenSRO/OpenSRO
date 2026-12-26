@@ -51,6 +51,18 @@ summoning skills whose helpers are counted 0 to 0 in the tables, so nothing appe
 
 The client's English for "all" is "Show all", so the line reads "Show all is able to enter [...]".
 
+## The worlds' own settings (round 1174)
+
+- The hall protects who arrives for 15 seconds, not 6 (`GAMEWORLD_ENTRY_UNTOUCHABLE_TIME`, s:0x608330). The rooms
+  have no such row.
+- The uniques are announced when they appear and when they fall: none of the temple's groups has
+  `CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG` (unique_notice.md).
+- `FAILED_ENTER_WORLD_TO_SPECIAL_TARGET_*`: a character that logs in inside a world it may no longer enter is put
+  at a place of its side (READ s:0x403730, s:0x60ab00): merchants and hunters one, thieves and those without a job
+  the other. MEASURED: the two places are the two desert gates. OpenSRO puts everyone who logs in back where they
+  went in, which is by those gates, so the rows are not read.
+- `TRADE_CONFLICT_GENERAL_STATE_EXP_RATIO` is named by no code of the server.
+
 ## The gates' windows (round 1173)
 
 READ (`s:0x52b040`, the select reply 0xB045; `c:0x88b200`): four gates put more between the gate's id and the
@@ -110,9 +122,7 @@ INFERRED: the quest's job is the one its player has when it is paid.
 - `/instance temple close` and `status` for a GM.
 - `-temple-rooms off` keeps the rooms shut. The temple is not carried on a cluster.
 
-INFERRED: the rooms' uniques are announced when they appear, as field uniques are.
 
 ## OPEN
 
 - When 0x0C17 is sent. The server never sends it.
-- The 15 seconds of protection on entry, and where a failed entry puts a character.

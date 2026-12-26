@@ -70,8 +70,10 @@ slot 75); `vslot 398`/`399`/`311` are RTTI slot numbers.
   OpenSRO books the blow unclipped: INFERRED, so an overkill finisher is credited the whole blow.
 - **The suppress key.** `CONTROL_NOTIFY_SPAWN_UNIQUE_MONSTER_MSG` is read at `0x60936f`; equal to
   `"ON"` (`0xb012f4`) it sets the world's `+0x108` (`0x6093b1`), which `0x608350` returns;
-  `0x5f9910` finds the world and calls a vtable getter (INFERRED to be that one). Absent: nest
-  hatches and kills are announced.
+  `0x5f9910` finds the monster's world and calls its slot 52, that getter (READ, round 1174: slot 52
+  of `CDataDrivenGameWorld`'s table is `0x608350`). Absent: nest hatches and kills are announced.
+  So each world has its own. MEASURED: ON in the Forgotten World, Jupiter's and the fortress
+  dungeon's groups. OpenSRO asks the monster's world too since round 1174.
 
 OpenSRO (OURS unless marked): `-unique-notice-off` is the key (default off: announce); it silences
 the roster's (nest) spawns and every kill, not a GM spawn (READ, above). The damage list is

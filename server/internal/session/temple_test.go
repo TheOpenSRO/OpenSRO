@@ -60,6 +60,7 @@ func newTempleRig(t *testing.T) *gwRig {
 		}
 		cfg("T_HALL", "ENTER_LIMIT_CONDITION_LEVEL_MINIMUM_NUM", "105")
 		cfg("T_HALL", "USER_COUNTING_ON_TEMPLE_ASSOCIATION", "ON")
+		cfg("T_HALL", "GAMEWORLD_ENTRY_UNTOUCHABLE_TIME", "15")
 		for i, code := range []string{gameworld.TempleSelkis, gameworld.TempleNeith, gameworld.TempleAnubis,
 			gameworld.TempleIsis, gameworld.TempleHaroeris, gameworld.TempleSeth} {
 			id, rid, before := fmt.Sprint(51+i), fmt.Sprint(-32758+i), "-32752"
@@ -142,6 +143,24 @@ func TestJobTempleTrip(t *testing.T) {
 	if _, in := hall.Hub.EntityByCharacterID(aria.charID); !in {
 		t.Fatal("not in the hall")
 	}
+	// Round 1174: the temple's uniques are announced; a world's own key keeps
+	// them out. The console's spawn is announced either way.
+	boss := combat.Monster{RefObjID: 3000, Rarity: RarityUnique}
+	if AnnounceUniqueSpawn(hall.Hub, boss, true) == 0 || !UniqueNoticeFor(hall.Hub, RarityUnique) {
+		t.Error("the temple's unique was not announced")
+	}
+	hall.Ref.Config.UniqueNoticeOff = true
+	if AnnounceUniqueSpawn(hall.Hub, boss, true) != 0 || UniqueNoticeFor(hall.Hub, RarityUnique) {
+		t.Error("a unique was announced from a world that keeps them out")
+	}
+	if AnnounceUniqueSpawn(hall.Hub, boss, false) == 0 {
+		t.Error("the console's was not")
+	}
+	hall.Ref.Config.UniqueNoticeOff = false
+	// The hall protects for its own 15 seconds.
+	if got := protectionOf(hall.Hub, aria.charID); got != 15*time.Second {
+		t.Errorf("protected for %v in the hall", got)
+	}
 	if mh, th := templeCounts(ctx); mh != 1 || th != 0 {
 		t.Errorf("counts %d %d", mh, th)
 	}
@@ -195,6 +214,9 @@ func TestJobTempleTrip(t *testing.T) {
 	pt.Access = gameworld.AccessMerchantHunter
 	if z := through(hall, g, "01"); z.Zone != "dungeon/32778" || z.X != 300 || z.Z != -400 {
 		t.Fatalf("Selkis' room %+v", z)
+	}
+	if got := protectionOf(selk.Hub, aria.charID); got != protectionTime {
+		t.Errorf("protected for %v in a room", got)
 	}
 	if len(selk.Members()) != 1 || len(hall.Members()) != 0 {
 		t.Fatal("members after the gate")

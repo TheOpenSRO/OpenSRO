@@ -426,7 +426,7 @@ func GMCommandHandler(chars character.Store, gate *gm.Gate, deps *gm.Deps, hub *
 				if out.Killed.Rarity == RarityUnique {
 					publishUniqueKilled(hub, deps.Parties, *out.Killed, 0, false, "gm")
 				}
-				if UniqueNoticeFor(out.Killed.Rarity) {
+				if UniqueNoticeFor(hub, out.Killed.Rarity) {
 					broadcastUniqueNotice(hub, &UniqueNotice{Kind: UniqueNoticeKill, RefObjID: uint32(out.Killed.RefObjID), Killer: UnknownKiller})
 				}
 			}

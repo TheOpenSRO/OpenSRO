@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1174 — the worlds' own settings
+
+- **Arriving in the Job Temple's hall protects for 15 seconds**, as its settings say, not 6 (READ s:0x608330).
+- **Uniques of the Forgotten World, Jupiter and the fortress dungeon are announced to nobody** (READ s:0x4c1d06).
+  Their deaths were told to the whole server. In every other closed world, the Pharaoh tomb's included, a unique
+  is announced when it appears too; that was so in the Job Temple only, as a guess.
+- The fortress dungeon hatches nothing above level 110 (READ s:0x560c32). Our data has no such monster there.
+- Settled: the temple's settings for a failed entry name the two desert gates, where OpenSRO puts a character that
+  logs in anyway.
+
 ## Round 1173 — who is in the Job Temple
 
 - **The two desert gates name both sides' share** of the players inside, from 30 players on, as the original's do

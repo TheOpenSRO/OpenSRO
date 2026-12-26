@@ -99,13 +99,13 @@ func TestUniqueKillerRule(t *testing.T) {
 // the suppress flag silences it.
 func TestUniqueNoticeOnlyForClassThree(t *testing.T) {
 	for rarity, want := range map[int]bool{0: false, 1: false, 3: true, 4: false, 6: false, 8: false} {
-		if got := UniqueNoticeFor(rarity); got != want {
+		if got := UniqueNoticeFor(nil, rarity); got != want {
 			t.Fatalf("UniqueNoticeFor(%d) = %v, want %v", rarity, got, want)
 		}
 	}
 	SetUniqueNoticeOff(true)
 	defer SetUniqueNoticeOff(false)
-	if UniqueNoticeFor(3) {
+	if UniqueNoticeFor(nil, 3) {
 		t.Fatal("UniqueNoticeFor(3) with the notices off")
 	}
 }

@@ -31,6 +31,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gameworld"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
@@ -73,8 +74,15 @@ const protectionInFortress = 11 * time.Second
 // protectionTime is ProtectionAfterArrival, a variable so a test can shorten it.
 var protectionTime = ProtectionAfterArrival
 
-// protectionOf is the protection's length where characterID stands.
+// protectionOf is the protection's length where characterID stands. A world
+// with a time of its own gives that (round 1174, READ CDataDrivenGameWorld
+// 0x608330: GAMEWORLD_ENTRY_UNTOUCHABLE_TIME; the Job Temple's hall, 15 s).
 func protectionOf(hub *world.Hub, characterID int64) time.Duration {
+	if w := instanceOf(hub); w != nil {
+		if t := w.Ref.Config.EntryUntouchable; t > 0 && t != gameworld.DefaultEntryUntouchable {
+			return t
+		}
+	}
 	if f := fortressStanding.Load(); f != nil {
 		if e, ok := hub.EntityByCharacterID(characterID); ok && f.fortressAt(e.Zone, e.Pos) != 0 {
 			return protectionInFortress
