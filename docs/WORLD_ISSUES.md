@@ -7483,6 +7483,13 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1147 — clicks on players and NPCs, and the pick's nine rays
+
+- READ: every character is picked by its body's box (c:0x9c7620), players and NPCs as well as the monsters and pets of round 1120. Ours had an upright capsule for them. MEASURED on a Chinese man: the box is 6.0 x 4.4 and 19.4 high; the capsule was 9.5 wide and 15.9 high, so a click on the head missed and one beside the body hit.
+- `MonsterDraw.pick_bounds` now gives the players' (once a body, times the Height), one's own and the NPCs' box. An NPC's capsule is only walked into; one without a skin keeps it for clicks.
+- READ: the pick (c:0x78ee20) casts 3 x 3 rays, 1.6 % of the screen's width and height apart, in whole pixels; the middle ray's hit beats the outer ones'. Ours cast one. `PickRays` gives the point an object click or a hover counts for; the ground keeps the pointer's.
+- OURS: the outer rays are not cast when the middle one meets something (the original's result there hangs on the order of its object list). A player's box is that of the body's own model, whatever is worn over it.
+
 ## Round 1146 — the buy-back row keeps the whole item
 
 - A sold item's tooltip in the shop's buy-back row showed the plain item: no plus, no options, full durability.
@@ -7648,7 +7655,7 @@ stays on the box for older revisions through `GODOT_BIN`).
 - Ours was an upright capsule by the body's height, for every pet and for all but the flying monsters. MEASURED: a horse's skin reaches 13.7 ahead of its feet, the capsule 7.7; a tiger's 18.5, the capsule 4.8. Clicks on heads and tails went to the ground.
 - `MonsterDraw.pick_bounds` keeps the box of every skin, `_monster_collider` makes it, `_cos_build_body` has it too. The name plates stand where they stood (`pick_lifts_label`, round 963's rule).
 - INFERRED: the box is made in the idle clip's first pose. OURS: nothing of it below the feet.
-- OPEN: the original casts 3 x 3 rays around the cursor, ours one. Other players and NPCs keep their own shapes.
+- The 3 x 3 rays, the players' and the NPCs' boxes: round 1147.
 
 ## Round 1121 — An instant death closes trades and stalls (pull request #41 from Zeidev)
 
@@ -43641,8 +43648,7 @@ head's frame median is +0.9 ms, inside the gate's threshold: its three runs were
 
 ### 6. OPEN
 
-- The pick's 3 x 3 ray grid: retail casts nine around the cursor (step INFERRED to be 1.6 % of the
-  screen); OpenSRO casts one.
+- The pick's 3 x 3 ray grid: done in round 1147.
 - A ray starting inside a gate's box does not take it. Retail's triangle test's back faces are
   unread.
 - A structure's spawn position is INFERRED to be its teleportbuilding row.

@@ -1090,7 +1090,7 @@ The seven town gates' boxes, from the archive's rows (READ):
 - `_talk_ray` masks both layers. It goes on through untagged talk-layer bodies (the navmesh walls),
   up to 8 hits.
 - The placed map objects are no longer click targets.
-- OPEN: the 3 x 3 ray grid (OpenSRO casts the centre ray only). A ray that starts inside a box does not take it
+- The 3 x 3 ray grid: round 1147 (`PickRays`). OPEN: a ray that starts inside a box does not take it
   (Godot's `hit_from_inside` is off). Retail's triangle test was not read for back faces.
 
 **Round 577's binding, measured against this (round 690, render box):**

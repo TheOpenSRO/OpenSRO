@@ -133,9 +133,13 @@ const PICK_BOUNDS := &"monster_pick_bounds"
 static func pick_bounds(model: SkinnedBsrAssembler.AssembledCharacter) -> AABB:
 	if model == null or model.skeleton == null or model.idle_animation == null:
 		return AABB()
-	var skel := model.skeleton
+	return skin_bounds(model.skeleton, model.idle_animation)
+
+## The same of a skeleton's own skins in `clip`'s first pose, in the
+## skeleton's space (round 1147: players and NPCs too).
+static func skin_bounds(skel: Skeleton3D, clip: BanReader.ParsedAnimation) -> AABB:
 	var pose := _clone_skeleton(skel)
-	Skeleton3DBuilder.apply_ban_pose_at(pose, model.idle_animation, 0.0, true)
+	Skeleton3DBuilder.apply_ban_pose_at(pose, clip, 0.0, true)
 	var bounds := AABB()
 	var first := true
 	for node in skel.find_children("*", "MeshInstance3D", true, false):

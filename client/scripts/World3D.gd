@@ -12119,6 +12119,23 @@ func _npc_collider(bounds: Vector2) -> StaticBody3D:
 	body.add_child(collider)
 	return body
 
+## Round 1147: the box a click meets an NPC by, a character's as any other
+## (c:0x9c7620, MonsterDraw.pick_bounds). The capsule above is only walked
+## into then (_talk_ray); an NPC without a skin keeps it for its clicks.
+const NPC_CLICK_BOX := "ClickBox"
+
+func _npc_click_box(holder: Node3D, pick: AABB) -> void:
+	if not pick.has_volume():
+		return
+	var box := _monster_collider(0.0, pick)
+	box.name = NPC_CLICK_BOX
+	box.collision_layer = GATE_PICK_COLLISION_LAYER
+	holder.add_child(box)
+
+## Whether `body` is the capsule of an NPC that has a click box.
+static func _only_walked_into(body: Node) -> bool:
+	return body.name == &"Body" and body.get_parent() != null and body.get_parent().has_node(NPC_CLICK_BOX)
+
 ## Reports, for every placed NPC within QA_NPCBODY_RANGE, the capsule it
 ## was given and whether a ray aimed at its middle actually hits it.
 const QA_NPCBODY_RANGE := 400.0
@@ -12414,6 +12431,9 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 	skeleton.set_meta(MonsterDraw.META_CULL, true)
 	skeleton.set_meta(MonsterDraw.META_RADIUS, MonsterDraw.cull_radius(skeleton, maxf(bounds.x, bounds.y)))
 	holder.add_child(_npc_collider(bounds))
+	if not template.has_meta(MonsterDraw.PICK_BOUNDS):
+		template.set_meta(MonsterDraw.PICK_BOUNDS, MonsterDraw.pick_bounds(template))
+	_npc_click_box(holder, Transform3D(skeleton.transform.basis, Vector3.ZERO) * (template.get_meta(MonsterDraw.PICK_BOUNDS) as AABB))
 	var npc_name: String = _npc_names.get(rec.ref_id, "")
 	# The record's own name (flag bit 0: CGObjNPC::SetCharName 0x4c3f20 on
 	# the server, the client's FUN_004f7a70 reads it -- READ): an NPC the
@@ -12624,7 +12644,7 @@ func _qa_feed_local_npcs() -> void:
 ##   else. (It casts a 3 x 3 grid of rays a little apart around the cursor;
 ##   any nearer hit replaces the best, and a centre hit replaces a best from
 ##   an outer ray whatever its distance -- `d < best || (best_idx != 4 &&
-##   idx == 4)`. OpenSRO casts the centre ray only -- OPEN.)
+##   idx == 4)`; PickRays, round 1147.)
 ## - The position is the structure's spawn position. INFERRED: the server
 ##   spawns the structure at its teleportbuilding row (columns 41, 43-45), as
 ##   GObjPC::IsWithinInteractionRange measures from it (round 642).
@@ -15963,23 +15983,30 @@ func _skill_casts_at_cursor(skill_id: int) -> bool:
 
 # --- Friendly targets and other players' casts (round 622) ---------------------
 
-## A click body for another player (round 622): a capsule as tall as the
-## body, on OTHER_PLAYER_COLLISION_LAYER only, so a ray can select the player
+## A click body for another player (round 622): its box (round 1147,
+## _player_pick), or OURS, until that is known, a capsule as tall as the
+## body; on OTHER_PLAYER_COLLISION_LAYER only, so a ray can select the player
 ## while it blocks no movement and catches no other ray. Sized as a monster's
 ## click capsule is (OURS, as that one is).
-func _other_player_collider(height: float) -> StaticBody3D:
-	var shape := CapsuleShape3D.new()
-	shape.height = maxf(height, 1.0)
-	shape.radius = maxf(height * 0.3, 1.0)
-	var sb := StaticBody3D.new()
+func _other_player_collider(height: float, pick: AABB = AABB()) -> StaticBody3D:
+	var sb := _monster_collider(height, pick)
 	sb.name = "PlayerClickBody"
 	sb.collision_layer = OTHER_PLAYER_COLLISION_LAYER
-	sb.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	cs.position = Vector3(0.0, shape.height * 0.5, 0.0)
-	sb.add_child(cs)
 	return sb
+
+## Round 1147: a player's click box is a character's as a monster's is
+## (c:0x9c7620, MonsterDraw.pick_bounds), times the body's Height. OURS: it
+## is that of the body's own model, whatever is worn over it.
+var _player_picks := {}
+const GHOST_PICK_META := &"opensro_ghost_pick"
+
+func _player_pick(body: String, height: float) -> AABB:
+	if not _player_picks.has(body):
+		var assets := _body_assets_or_default(body)
+		if assets.is_empty():
+			return AABB()
+		_player_picks[body] = MonsterDraw.pick_bounds(assets["assembled"])
+	return Transform3D(Basis.from_scale(BodyMirror.SCALE * height), Vector3.ZERO) * (_player_picks[body] as AABB)
 
 ## A left click on a monster or a player (round 622's review): the NEAREST
 ## character under the cursor wins, whatever its kind, as retail's pick
@@ -16094,7 +16121,7 @@ func _ensure_self_click_body() -> void:
 	if player == null or player.get_node_or_null("SelfClickBody") != null:
 		return
 	var height := _skeleton_top(_player_skeleton) if _player_skeleton != null else 1.8 * PLAYER_SCALE_RATIO
-	var sb := _other_player_collider(height)
+	var sb := _other_player_collider(height, _player_pick(_player_body, absf(_player_skeleton.scale.y)) if _player_skeleton != null else AABB())
 	sb.name = "SelfClickBody"
 	sb.collision_layer = SELF_CLICK_COLLISION_LAYER
 	sb.set_meta("self_click", true)
@@ -28071,6 +28098,7 @@ func _ghost_other_now(character_id: int) -> void:
 	if not node.tree_exiting.is_connected(_crowd_ghost_exit):
 		node.tree_exiting.connect(_crowd_ghost_exit.bind(node))
 	node.set_meta(GHOST_TOP_META, _skeleton_top(recipe.skeleton) * recipe.height)
+	node.set_meta(GHOST_PICK_META, _player_pick(body, recipe.height))
 	if crowd.is_held(node):
 		# Round 762: held with its page: its plate, click body and sound owner
 		# are made now, held (the plate's anchor hidden, the click body on no
@@ -28104,7 +28132,7 @@ func _ghost_extras(character_id: int, node: Node3D, held: bool = false) -> void:
 	var top := float(node.get_meta(GHOST_TOP_META, 1.8 * PLAYER_SCALE_RATIO))
 	# Batched (round 757's merge, S2), as a dressed body's.
 	_add_other_plate(node, String(node.get_meta("character_name", "")), top)
-	var click := _other_player_collider(top)
+	var click := _other_player_collider(top, node.get_meta(GHOST_PICK_META, AABB()))
 	node.add_child(click)
 	node.set_meta(GHOST_HOLDER_META, true)
 	# Its clip sounds, keyed by the holder until it has a skeleton.
@@ -28406,10 +28434,10 @@ func _extras_due(character_id: int, node: Node3D) -> void:
 		if c is StaticBody3D and String(c.name) == "PlayerClickBody":
 			has_plate = true
 	if has_plate:
-		_replace_plate_and_click(node, top)
+		_replace_plate_and_click(node, top, node.get_meta(GHOST_PICK_META, AABB()))
 	else:
 		_add_other_plate(node, String(node.get_meta("character_name", "")), top)
-		node.add_child(_other_player_collider(top))
+		node.add_child(_other_player_collider(top, node.get_meta(GHOST_PICK_META, AABB())))
 		CharacterBlobs.register(node, float(_bc_radius_by_code.get(String(node.get_meta("body", "")), 0.0)))
 	node.remove_meta(CharacterLight.META_VALUE)
 
@@ -28617,20 +28645,22 @@ func _dress_other(character_id: int) -> void:
 	# The same plate as an NPC's -- fixed screen size, outlined, shown only
 	# within range -- over the assembled body's own height.
 	var top := _skeleton_top(skeleton) if skeleton != null else 1.8 * PLAYER_SCALE_RATIO
+	var pick := _player_pick(body, absf(skeleton.scale.y)) if skeleton != null else AABB()
 	if page_held:
 		node.set_meta(GHOST_TOP_META, top)
+		node.set_meta(GHOST_PICK_META, pick)
 		node.set_meta(EXTRAS_DUE_META, true)
 	elif not held_ghost:
 		# Round 757: batched (NamePlateBatch) unless it is off.
 		_add_other_plate(node, char_name, top)
 		# A click body on its own layer (round 622), so the player can be selected.
-		node.add_child(_other_player_collider(top))
+		node.add_child(_other_player_collider(top, pick))
 		# Its round shadow in Circle (round 702, CharacterBlobs).
 		CharacterBlobs.register(node, float(_bc_radius_by_code.get(String(node.get_meta("body", "")), 0.0)))
 	else:
 		# The plate and click body the ghost made, re-placed over the built
 		# body's own height (review F6).
-		_replace_plate_and_click(node, top)
+		_replace_plate_and_click(node, top, pick)
 		# Its meshes take the level the ghost was drawn at (CharacterLight
 		# skips a body whose colour has not changed).
 		node.remove_meta(CharacterLight.META_VALUE)
@@ -28716,7 +28746,7 @@ func _ghost_handover(character_id: int, node: Node3D, skeleton: Skeleton3D, ghos
 
 ## The plate and click body a ghost gave `node`, set to `top` as
 ## _name_plate and _other_player_collider make them.
-func _replace_plate_and_click(node: Node3D, top: float) -> void:
+func _replace_plate_and_click(node: Node3D, top: float, pick: AABB = AABB()) -> void:
 	for c in node.get_children():
 		if c is Label3D and String(c.name) == "Name":
 			# A batched plate takes its new height now (round 757's merge,
@@ -28732,11 +28762,8 @@ func _replace_plate_and_click(node: Node3D, top: float) -> void:
 				_set_plate_y(node, c as Label3D, _unmounted_plate_y(node, y, BerserkLook.scale_of(node)))
 		elif c is StaticBody3D and String(c.name) == "PlayerClickBody":
 			for cs in c.get_children():
-				if cs is CollisionShape3D and (cs as CollisionShape3D).shape is CapsuleShape3D:
-					var shape := (cs as CollisionShape3D).shape as CapsuleShape3D
-					shape.height = maxf(top, 1.0)
-					shape.radius = maxf(top * 0.3, 1.0)
-					(cs as CollisionShape3D).position = Vector3(0.0, shape.height * 0.5, 0.0)
+				if cs is CollisionShape3D:
+					_set_click_shape(cs, top, pick)
 
 ## QA (round 748): one dressing's phases, printed when it took over
 ## REPORT_MS (`QA DRESS` lines; the crowd probe's FrameSplit only).
@@ -31509,6 +31536,7 @@ func _settle_hover_cursor() -> void:
 ## player hidden by held V is passed over, as its click is.
 func _hover_kind_at(screen_pos: Vector2) -> String:
 	_hover_target = ""
+	screen_pos = _object_point(screen_pos)
 	var item := _ray_hit_tagged(screen_pos, GroundItems.GROUND_ITEM_COLLISION_LAYER, "ground_item_id")
 	if item != null and _hover_held(item, "item"):
 		_hovered_ground_item = int(item.get_meta("ground_item_id"))
@@ -31550,6 +31578,42 @@ func _hover_held(node: Node, what: String) -> bool:
 		GameCursor.view_block(at.x) - GameCursor.view_block(me.x), GameCursor.view_block(at.z) - GameCursor.view_block(me.z),
 		"" if held else " -- outside the view window, not held"]
 	return held
+
+## Round 1147: the point a click or hover at `at` counts for with objects
+## (PickRays: nine rays around the pointer). The ground keeps `at`.
+func _object_point(at: Vector2) -> Vector2:
+	return PickRays.point(at, get_viewport().get_visible_rect().size, _object_distance)
+
+## How far from the camera the first object under a screen point is: an item,
+## a live character, an NPC or a gate's box; INF for none. The navmesh walls
+## share the NPCs' layer and are passed through, as in _talk_ray.
+func _object_distance(at: Vector2) -> float:
+	var from := camera_3d.project_ray_origin(at)
+	var query := PhysicsRayQueryParameters3D.create(from, from + camera_3d.project_ray_normal(at) * 2000.0)
+	query.collision_mask = GroundItems.GROUND_ITEM_COLLISION_LAYER | NPC_COLLISION_LAYER | GATE_PICK_COLLISION_LAYER
+	if not _objects_hidden:
+		query.collision_mask |= MONSTER_COLLISION_LAYER | OTHER_PLAYER_COLLISION_LAYER
+	var exclude: Array[RID] = [player.get_rid()]
+	for _pass in TALK_RAY_PASSES:
+		query.exclude = exclude
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			return INF
+		var node := hit["collider"] as Node
+		if _only_walked_into(node):
+			node = null
+		while node != null and not _is_pickable(node):
+			node = node.get_parent()
+		if node != null and not (node.has_meta("monster_id") and _dying_until.has(int(node.get_meta("monster_id")))):
+			return from.distance_to(hit["position"])
+		exclude.append(hit["rid"])
+	return INF
+
+static func _is_pickable(node: Node) -> bool:
+	for tag in ["ground_item_id", "monster_id", "character_id", "cos_uid", "npc_name"]:
+		if node.has_meta(tag):
+			return true
+	return false
 
 ## The character under a screen point, as the click's pick finds it
 ## (_pick_character's mask without the Shift self body: retail's hover pick
@@ -31636,7 +31700,7 @@ func _dispatch_double_click(screen_pos: Vector2) -> String:
 		return "ignore"
 	if not NetClient.is_connected_to_server() or _objects_hidden:
 		return "ignore"
-	var monster_id := _monster_at(screen_pos)
+	var monster_id := _monster_at(_object_point(screen_pos))
 	if monster_id < 0:
 		return "ignore"
 	_cancel_talk_approach("a double click on a monster")
@@ -31681,12 +31745,13 @@ func _dispatch_left_click(screen_pos: Vector2) -> String:
 	# the monster's tall click capsule, so testing the monster first would
 	# make a drop unpickable while its killer's next target stands over it.
 	# The item ray runs on the ground-item layer alone (see GroundItems).
-	if _try_pick_up_item(screen_pos):
+	var on := _object_point(screen_pos)
+	if _try_pick_up_item(on):
 		return "pickup"
-	var picked := _pick_character(screen_pos)
+	var picked := _pick_character(on)
 	if picked != "":
 		return picked
-	if _try_talk_to_npc(screen_pos):
+	if _try_talk_to_npc(on):
 		return "approach" if not _talk_approach.is_empty() else "talk"
 	_try_set_move_target(screen_pos)
 	# Round 850 (READ, 0x793a84..0x793ad8): the ground click then turns the
@@ -31737,6 +31802,8 @@ func _talk_ray(from: Vector3, to: Vector3) -> Dictionary:
 		if first.is_empty():
 			first = hit
 		var node := hit["collider"] as Node
+		if _only_walked_into(node):
+			node = null
 		while node != null and not node.has_meta("npc_name"):
 			node = node.get_parent()
 		if node != null:
@@ -36230,6 +36297,11 @@ func _monster_collider(height: float, pick: AABB = AABB()) -> StaticBody3D:
 	sb.collision_layer = MONSTER_COLLISION_LAYER
 	sb.collision_mask = 0
 	var cs := CollisionShape3D.new()
+	_set_click_shape(cs, height, pick)
+	sb.add_child(cs)
+	return sb
+
+func _set_click_shape(cs: CollisionShape3D, height: float, pick: AABB) -> void:
 	if pick.has_volume():
 		var box := BoxShape3D.new()
 		box.size = pick.size
@@ -36241,8 +36313,6 @@ func _monster_collider(height: float, pick: AABB = AABB()) -> StaticBody3D:
 		shape.radius = maxf(height * 0.3, 1.0)
 		cs.shape = shape
 		cs.position = Vector3(0.0, shape.height * 0.5, 0.0)
-	sb.add_child(cs)
-	return sb
 
 ## The monster under a screen point (the monster layer only), or -1: the
 ## double click's pick (_dispatch_double_click). A dying monster is none.
@@ -39286,7 +39356,7 @@ func _target_menu_right_button(pressed: bool, at: Vector2) -> void:
 	if not _target_menu_armed:
 		return
 	_target_menu_armed = false
-	var who := _player_under_cursor(at)
+	var who := _player_under_cursor(_object_point(at))
 	if who.is_empty():
 		return
 	var id := int(who["id"])

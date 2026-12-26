@@ -140,9 +140,67 @@ func _test_flying_pick(world: Node) -> void:
 	await physics_frame
 	await physics_frame
 	_check(aim.call(Vector3(10, 12, -13)) == -1, "turned, the box turns with it")
-	cam.global_transform = before
 	ride.free()
+	# Round 1147: nine rays, and the boxes of NPCs and players.
+	var post := Node3D.new()
+	post.set_meta("npc_name", "Post")
+	post.add_child(world.call("_npc_collider", Vector2(8, 10)))
+	world.add_child(post)
+	var wall := _wall_at(20.0)
+	world.add_child(wall)
+	# The world's own camera moves between the frames.
+	var screen := func(at: Vector3) -> Vector2:
+		cam.global_position = Vector3(100, 20, 0)
+		cam.look_at(Vector3(0, 20, 0))
+		return cam.unproject_position(at)
+	var talk := func(at: Vector3) -> Node:
+		return world.call("_talk_ray_at", screen.call(at))["node"]
+	await physics_frame
+	await physics_frame
+	_check(talk.call(Vector3(0, 5, 4)) == post, "an NPC without a skin is clicked by its capsule")
+	world.call("_npc_click_box", post, AABB(Vector3(-2, 0, -2), Vector3(4, 16, 4)))
+	await physics_frame
+	await physics_frame
+	_check(talk.call(Vector3(0, 15, 0)) == post and talk.call(Vector3(0, 5, 4)) == null, "with one by its box alone, through a wall")
+	var step := cam.get_viewport().get_visible_rect().size.x * PickRays.STEP
+	var edge: Vector2 = screen.call(Vector3(2, 8, 2))
+	var out := signf(edge.x - (screen.call(Vector3(2, 8, 0)) as Vector2).x) * step
+	var beside := edge + Vector2(out * 0.5, 0)
+	_check(world.call("_talk_ray_at", beside)["node"] == null and world.call("_hover_kind_at", beside) == "talk",
+		"a click just beside it counts")
+	var off := edge + Vector2(out * 1.5, 0)
+	_check(world.call("_object_point", off) == off and world.call("_hover_kind_at", off) == "normal", "farther off it does not")
+	post.free()
+	wall.free()
+	var other := Node3D.new()
+	other.set_meta("character_id", 77)
+	other.add_child(world.call("_other_player_collider", 16.0))
+	world.add_child(other)
+	var pick_player := func(at: Vector3) -> Node:
+		return world.call("_ray_hit_character", screen.call(at))
+	await physics_frame
+	await physics_frame
+	_check(pick_player.call(Vector3(0, 8, 4)) == other and pick_player.call(Vector3(0, 18, 0)) == null, "a player without a box keeps the capsule")
+	world.call("_replace_plate_and_click", other, 16.0, AABB(Vector3(-3, 0, -2.5), Vector3(6, 19, 5)))
+	await physics_frame
+	await physics_frame
+	_check(pick_player.call(Vector3(0, 8, 4)) == null and pick_player.call(Vector3(0, 18, 0)) == other, "with one the click reaches the crown and no farther out")
+	other.free()
+	cam.global_transform = before
 	skel.free()
+
+## A navmesh wall's body `x` before the world's middle: it shares the NPCs'
+## layer and takes no click.
+func _wall_at(x: float) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 0b10000
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1, 60, 60)
+	cs.shape = box
+	wall.add_child(cs)
+	wall.position.x = x
+	return wall
 
 func _make_world() -> Node:
 	var sub := GDScript.new()
