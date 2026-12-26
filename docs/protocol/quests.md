@@ -452,7 +452,7 @@ All READ unless marked; `QuestMapGuide` and `HudWorldmap.show_quest` carry the d
 - **The tracked quest.** `DAT_00eeae70` (set by `0x6e51e0` and the list, cleared by `0x778d10`) is
   drawn on the world map by `0x61bac0` (each NPC of the quest's 0x30D5 list at its npcpos spot, the
   window's sign texture `+0x7f4`, every mode) and on the minimap by `CIFMinimap::vslot_013`
-  (round 785). The world map's draw is not built here (OPEN).
+  (round 785) and on the world map (round 1108).
 
 MEASURED (the box's Media.pk2): 128 QUEST rows in service, 127 code names; 120 kind 0 on `field`,
 7 kind 0 on `dunhuang1`, 1 kind 1 (QNO_CH_HWAN_1_3_1). Of the early Jangan quests, SMITH_1 has no row

@@ -10,11 +10,11 @@ Client **v0.1.830**, updated 2026-12-26.
 |---|--:|--:|--:|--:|--:|
 | [Account & login](#account--login) | 16 |  |  |  | 16 |
 | [World & movement](#world--movement) | 22 | 2 |  |  | 24 |
-| [NPCs](#npcs) | 8 | 3 |  |  | 11 |
+| [NPCs](#npcs) | 9 | 2 |  |  | 11 |
 | [Monsters](#monsters) | 16 | 1 |  |  | 17 |
 | [Combat](#combat) | 18 |  |  |  | 18 |
-| [Skills & masteries](#skills--masteries) | 9 | 1 |  |  | 10 |
-| [Items](#items) | 23 | 2 |  |  | 25 |
+| [Skills & masteries](#skills--masteries) | 10 |  |  |  | 10 |
+| [Items](#items) | 24 | 1 |  |  | 25 |
 | [Economy](#economy) | 10 |  |  |  | 10 |
 | [Social](#social) | 23 | 1 |  |  | 24 |
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
@@ -28,7 +28,7 @@ Client **v0.1.830**, updated 2026-12-26.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 246 | 20 | 1 | 4 | 271 |
+| **All** | 249 | 17 | 1 | 4 | 271 |
 
 ## Biggest gaps
 
@@ -107,7 +107,7 @@ Talk to merchants, store your gear and pick up quests.
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
 | Quests | 🟡 Partial | Play 671 of 696 quests, including party, timed and job quests. |
-| Guild manager NPC | 🟡 Partial | Manage members, storage and guild upgrades. War rewards are missing. |
+| Guild manager NPC | ✅ Supported | Manage members, storage and guild upgrades, and claim war rewards. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
 | Test Items NPC: level-101 Nova | ✅ Supported | Equip Seal of Nova gear at level 101. |
 | Test Items NPC: +12 full-blue listing | ✅ Supported | Preview the exact stats and blue options before taking a piece. |
@@ -171,7 +171,7 @@ Build a Chinese or European character with skill points.
 | Mastery leveling | ✅ Supported | Spend SP on masteries. The cap is 330 for China and twice your level for Europe. |
 | Learning skills | ✅ Supported | Learn and level skills with SP earned from kills |
 | Chinese masteries | ✅ Supported | Learn all seven masteries. Use Ghost Walk, cast Snow Shield or summon a hawk. |
-| European masteries | 🟡 Partial | Draw enemies in, share damage, chain heals, take a monster's shape or mark a player on the map. Some pet skills are missing. |
+| European masteries | ✅ Supported | Learn all six masteries. Draw enemies in, share damage, chain heals, take a monster's shape or mark a player on the map. |
 | Skill tooltips | ✅ Supported | See damage, effects, costs and equipment requirements for each skill level. |
 | Skill cooldowns | ✅ Supported | Server-enforced, including shared cooldown groups |
 | Cooldown overlay | ✅ Supported | See shared cooldowns count down together on your hotbars and in the skill window. |
@@ -205,7 +205,7 @@ Equip, enhance and customize your gear.
 | Auto potion | ✅ Supported | Set automatic HP, MP and cure thresholds. Your character keeps them between sessions. |
 | Item cooldowns | ✅ Supported | Track shared cooldowns in your bag and on hotbars. Long ones are still shown after you log in again. |
 | Speed scrolls and drugs | ✅ Supported | Boost movement speed with one scroll or drug at a time. |
-| Composite items | 🟡 Partial | Only Energy of Life scrolls work so far. |
+| Composite items | ✅ Supported | Use Energy of Life scrolls, Premium tickets and other items that hold several effects. |
 | Avatars | ✅ Supported | Equip hats, outfits, attachments and flags over your gear. |
 | Avatar magic options | ✅ Supported | Ask the blacksmith to add free blue bonuses to avatar gear. |
 | Devil’s Spirit and Angel’s Spirit | ✅ Supported | Transform with an awakened Spirit for a new outfit, stance and glowing aura. Its skills go on any hotbar. |

@@ -43,9 +43,9 @@ A code with no row in category 0x10 shows nothing. Those codes are 0x4c08-0b, 0x
 | 0x70F6 | old "GP subscription" | none: the sender c:0x81fce0 has no caller, and the GS slot 0x0f6 is never set (READ) | -- | dead in the original; not built | G |
 | 0x70F9 | notice {str title, str body} | the write window CIFGuildNotifyWrite | s:0x516ea0 -> 0x5c6480 | **built** | G |
 | 0x70FA | level-up {u32 NPC} | master's line 0x17, CIFGuildLevelUp | s:0x516da0 | **built** (OURS 0x009A kept for tools) | G |
-| 0x70FB | union invite {u32 player} | relations pane | s:0x5170b0 | missing | U |
-| 0x70FC | leave the union {} | relations pane | s:0x5171d0 | missing | U |
-| 0x70FD | expel a guild from the union {u32 guild} | relations pane | s:0x517250 | missing | U |
+| 0x70FB | union invite {u32 player} | relations pane | s:0x5170b0 | built | U |
+| 0x70FC | leave the union {} | relations pane | s:0x5171d0 | built | U |
+| 0x70FD | expel a guild from the union {u32 guild} | relations pane | s:0x517250 | built | U |
 | 0x70FF | fortress position {u32 member, u8 role} | button 41, CIFGuildPositionGrant | s:0x517e30 -> 0x5c7bb0 | **built** (1065, `siege.md`) | -- |
 | 0x7103 | master hand-over {u32 NPC, u32 new master} | master's line 0x18, CIFGuildMasterLeave | s:0x517300 -> 0x5c6900 | **built** | G |
 | 0x7104 | permissions {u8 n, n x {u32 id, u32 mask}} | button 38's pane CNIFGuildGrantPow | s:0x5173e0 -> 0x5c69f0 | **built** | G |
@@ -56,7 +56,7 @@ A code with no row in category 0x10 shows nothing. Those codes are 0x4c08-0b, 0x
 | 0x7112 | the end proposal, a surrender {u32 war} | NIFHostileGuild (button 53) | s:0x518930 -> 0x5c7390 | **built** (V) | V |
 | 0x7113 | the war reward claimed {u32 NPC} | box type 3 (COMPENSATION_01/02) | s:0x518a80 -> 0x5c7330 | **built** (V) | V |
 | 0x7114 | war compensation {u32 NPC} | master's line 0x1b UIIT_CTL_GUILD_COMPENSATION | s:0x5189a0 -> 0x5c72a0 | **built** (V) | V |
-| 0x7250 / 0x7251 / 0x7252 | storage open / close / move | line 0x1d, CIFStorageRoom | s:0x5178b0 / 0x517980 / 0x517a50 | missing | H |
+| 0x7250 / 0x7251 / 0x7252 | storage open / close / move | line 0x1d, CIFStorageRoom | s:0x5178b0 / 0x517980 / 0x517a50 | built | H |
 | 0x7256 | grant name {u32 member, str name} | button 40 | s:0x517b70 -> 0x5c7560 | built (OURS: each member names themselves, round 814) | 814 |
 | 0x7258 | SP -> GP donation {u32 SP} | donation button 250, CIFGuildPointUp | s:0x517cc0 -> 0x5c7880 | **built** | G |
 | 0x7259 | guild soldier ability {u32 NPC, u8 bit} | the mercenary NPC | s:0x517d60 -> 0x5c7900 | out of scope (fortress war) | -- |
@@ -75,7 +75,7 @@ A code with no row in category 0x10 shows nothing. Those codes are 0x4c08-0b, 0x
 | 0x3102 | the union block | built | 842 |
 | 0x3103 | fortress role notice | out of scope (fortress war) | -- |
 | 0x3109 | hostile-guild data (guild-line colours) | **built** (V) | V |
-| 0x3253 / 0x3254 / 0x3255 | a buffered stream, INFERRED to be the storage | missing | H |
+| 0x3253 / 0x3254 / 0x3255 | a buffered stream, INFERRED to be the storage | built | H |
 | 0x3256 | grant name | built | 814 |
 | 0x3257 | crest revision | built | 824 |
 | 0x3908 | master-release vote: kind 1 a vote record, kind 3 the result (`UIIT_MSG_MRELEASE_BEELETED` / `_BROKEN`), 4 a ballot moved, 5 the time left | **built** (G, part 2) | G |
@@ -83,7 +83,7 @@ A code with no row in category 0x10 shows nothing. Those codes are 0x4c08-0b, 0x
 | B0F0..B0F4, B0F8 | membership replies | built | 822 |
 | B0F9 | notice: {1} shows `_COMMON_KNOW_REMIND_UPDATE` | **built** | G |
 | B0FA | level-up | **built** | G |
-| B0FB / B0FC / B0FD | union replies | missing | U |
+| B0FB / B0FC / B0FD | union replies | built | U |
 | B0FF | position grant | out of scope (fortress war) | -- |
 | B103 | hand-over: {1} closes the talk and shows `UIIT_MSG_MLEAVE_SUCCESS` | **built** | G |
 | B104 | permissions: {1}, no text | **built** | G |
@@ -91,7 +91,7 @@ A code with no row in category 0x10 shows nothing. Those codes are 0x4c08-0b, 0x
 | B031 | the recall answer's reply {1} / {2, code} | **built** (G, part 2) | G |
 | B501 | the GP usage history {1, n x {time, name, GP, kind}} | **built** (G, part 2) | G |
 | B110..B114 | war replies | **built** (V) | V |
-| B250..B252 | storage replies | missing | H |
+| B250..B252 | storage replies | built | H |
 | B256 | grant name | built | 814 |
 | B258 | donation: {1, u32} shows `UIIT_MSG_GUILD_GP_SUBSCRIPION_RESULT` | **built** | G |
 | B259 / B25A | soldier ability / mercenaries | out of scope (fortress war) | -- |
@@ -107,7 +107,7 @@ A code with no row in category 0x10 shows nothing. Those codes are 0x4c08-0b, 0x
 | 5 | guild fields by mask: 0x02 name, 0x04 level, 0x08 GP, 0x10 notice, 0x40 soldier flags | built. Notice mask 0x10 since 844, INFERRED from the ShardManager relay s:0x5c3c90 | 822 / G |
 | 6 | member fields by mask: 0x01 level, 0x02 offline, 0x04 class, 0x08 GP, 0x10 permission, 0x20 name, 0x40 siege role | built | 822 / G |
 | 0x0d | a union guild joined | built | 842 |
-| 0x0e | a union guild's fields | missing | U |
+| 0x0e | a union guild's fields | built | U |
 | 0x12 | union: 1 left, 2 expelled, 3 dissolved | built | 842 |
 | **0x14** | {u8 n, n x {u32 id, u32 mask}}: permissions, silent | **built** | G |
 | **0x16** | {u8 n, u8 mask, n x {u32 id, fields}}: several members (the hand-over 0x54, the permission list 0x10, a fortress loss 0x40) | **built** | G |
@@ -160,7 +160,7 @@ The community view 177 (friends, blocking, letters) is built (595, 834). Letters
 | CIFGuildMasterElection (274 x 315) + slot | ifguildmasterelection*.txt | line 0x1a | **built** (G, part 2) |
 | CIFGuildPositionGrant (286 x 310) | ifguildpositiongrant.txt | button 41 | out of scope (fortress war) |
 | CIFGuildWar / WarRequest / WarAgree / WarConfirm | ifguildwar*.txt | war | request / confirm / agree **built** (V); CIFGuildWar unused (no live path) |
-| CIFStorageRoom (254 x 317) | -- | line 0x1d | missing (H) |
+| CIFStorageRoom (254 x 317) | -- | line 0x1d | built (H) |
 | CIFGuildSummonReq (360 x 160) | -- | 0x7030 | **built** (G, part 2) |
 | CNIFGPHistoryWnd (464 x 311) | res_ui\guild_gp.2dt | line 0x43 | **built** (G, part 2) |
 | ifguildrelation(s).txt | -- | the old relations window | U / V |
@@ -176,7 +176,7 @@ The community view 177 (friends, blocking, letters) is built (595, 834). Letters
 | 0x1b | UIIT_CTL_GUILD_COMPENSATION "War reward gold received" (0x7114) | master | **built** (V) |
 | 0x1c | UIIT_CTL_GUILD_SECESSION | member | built (822) |
 | 0x19 or 0x1a (by 0x99da70) | UIIT_CTL_MASTERRELEASE / UIIT_CTL_MRELEASE_VOTE | in a guild | **built** (G, part 2) |
-| 0x1d | UIIT_CTL_GUILD_WAREHOUSE | in a guild | missing (H) |
+| 0x1d | UIIT_CTL_GUILD_WAREHOUSE | in a guild | built (H) |
 | 0x43 | UIIT_STT_GUILD_GP_HISTORY "GP Usage History" | in a guild | **built** (G, part 2): 0x7501 -> B501 -> CNIFGPHistoryWnd |
 | store lines | the guild store's goods (the STORE_*_GUILD tabs, PaymentDevice 8 = GP, c:0x617360) | in a guild | **built** (G, part 2): the GP price on the tooltip and the buy box, the master-only GP purchase (0x18c4 / 0x18c5), level < 3 refused |
 

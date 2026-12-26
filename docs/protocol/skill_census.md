@@ -36,7 +36,7 @@ Re-run: `skillcensus -skills-csv skills.csv` (`-code X` lists one code's rows lo
 
 | code | CH | EU | status |
 |---|---:|---:|---|
-| `getv` | 2027 | 2016 | mastery, damage, accuracy, recovery, range, cost and buff passives. Some keys remain open |
+| `getv` | 2027 | 2016 | mastery, damage, accuracy, recovery, range, cost and buff passives. `DSCR` is parsed and read by nothing, as in the original |
 | `att` | 2028 | 1501 | done: per target, per hit (skillhit.go); the imbue's value[4] add |
 | `efr` | 823 | 1057 | done: kinds 1/2/3/4/6 at monsters, 5/6/1/2 over characters for heals and cures; kind 7 (monster casters) open |
 | `mc` | 91 | 1489 | done: every hit its own blow and its own hit record |
