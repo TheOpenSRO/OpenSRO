@@ -51,6 +51,19 @@ func TestGuildLeaveBroadcastsNewLeader(t *testing.T) {
 	if gr, err = DecodeGuildResult(p.Data); err != nil || gr.Error != "" {
 		t.Fatalf("join guild: err=%v result=%+v", err, gr)
 	}
+	p = readResult(f.connA, f.rA, OpGuildInfoResult)
+	joined, err := DecodeGuildResult(p.Data)
+	if err != nil {
+		t.Fatalf("decode join broadcast: %v", err)
+	}
+	if len(joined.Members) != 2 {
+		t.Fatalf("Aria's roster after Bram joined: %+v, want 2 members", joined)
+	}
+	// Bram, the joiner, gets his own copy too (after his join result).
+	p = readResult(f.connB, f.rB, OpGuildInfoResult)
+	if g, err := DecodeGuildResult(p.Data); err != nil || len(g.Members) != 2 {
+		t.Fatalf("Bram's roster after joining: %+v (err=%v), want 2 members", g, err)
+	}
 
 	f.send(t, f.connA, OpGuildLeave, (&CharacterNameRequest{Name: "Aria"}).Encode())
 	p = readResult(f.connA, f.rA, OpGuildLeaveResult)

@@ -773,6 +773,8 @@ func handleGuildJoin(ctx context.Context, sess *gateway.Session, p *proto.Packet
 	// Round 821: the block, to the new member (s:0x5c8d40) and the members
 	// in the world.
 	broadcastGuildBlock(ctx, g)
+	// The members' open guild windows get the enlarged roster too.
+	broadcastGuildInfo(hub, g)
 	return nil
 }
 
