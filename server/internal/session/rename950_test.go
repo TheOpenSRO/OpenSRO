@@ -155,6 +155,7 @@ func startFix950(t *testing.T) *fix950 {
 		f.online.Release(sess)
 	}}
 	sctx, cancel := context.WithCancel(context.Background())
+	endSessionsWithTest(t, srv)
 	go func() { _ = srv.ListenAndServe(sctx) }()
 	t.Cleanup(cancel)
 	f.connA = dialTestServer(t, f.addr)

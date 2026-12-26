@@ -462,7 +462,7 @@ func TestGuildPointsDisconnectFlush(t *testing.T) {
 	}}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 
 	conn := dialTestServer(t, addr)
 	r := bufio.NewReader(conn)

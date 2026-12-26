@@ -71,7 +71,7 @@ func TestRound802JobPvP(t *testing.T) {
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle}
 	sctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	login := func(user, name string) *chatClient {
 		conn := dialTestServer(t, srv.Addr)
 		t.Cleanup(func() { conn.Close() })
@@ -192,7 +192,7 @@ func TestRound802COSTarget(t *testing.T) {
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle}
 	sctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	login := func(user, name string) *chatClient {
 		conn := dialTestServer(t, srv.Addr)
 		t.Cleanup(func() { conn.Close() })

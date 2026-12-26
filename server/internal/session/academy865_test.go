@@ -87,7 +87,7 @@ func startAcademy865(t *testing.T) *acFix {
 	ln.Close()
 	srv := &gateway.Server{Addr: f.addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(f.hub, f.chars)}
 	sctx, cancel := context.WithCancel(ctx)
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	t.Cleanup(cancel)
 	for i, who := range []struct {
 		user, name string

@@ -74,6 +74,7 @@ func TestLoginEndToEnd(t *testing.T) {
 	srv.Addr = addr
 
 	errCh := make(chan error, 1)
+	endSessionsWithTest(t, srv)
 	go func() { errCh <- srv.ListenAndServe(ctx) }()
 
 	var conn net.Conn

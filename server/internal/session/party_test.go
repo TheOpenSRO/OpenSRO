@@ -65,7 +65,7 @@ func newPartyWorld(t *testing.T) *partyWorld {
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle, OnDisconnect: func(s *gateway.Session) { worldGone(s); partyGone(s) }}
 	sctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	for _, n := range names {
 		conn := dialTestServer(t, srv.Addr)
 		t.Cleanup(func() { conn.Close() })

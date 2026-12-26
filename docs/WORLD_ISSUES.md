@@ -7483,6 +7483,14 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1143 — a test's players leave with it
+
+- Three session tests failed now and then: the spirit buffs, the thief at the transport, the quest abandon. 900 runs of each alone passed.
+- Cause: a test closed its server while its players' leave was still running. The next test's character has the same id, 1, and the late leave wiped its state. A log of the buffs' failure shows "left world character_id=1" just before it. MEASURED with leaves slowed by up to 4 ms: abandon failed 23 of 4000 runs, 0 of 4000 when the test waited for the leave.
+- Every session test's server now closes its sessions and waits for their leave (serveForTest, servefortest_test.go).
+- The same runs found two more: the wear test's break told the next test's character 1, and a new character store did not forget item cooldowns.
+- The server itself was not affected: an account is free for the next login only after its leave is done.
+
 ## Round 1142 — one open question a player
 
 - A yes to one invitation could be taken by another. All of them (exchange, party, guild, war, union, academy, quest world, resurrection) are answered by the same 0x3080, which does not name what it answers. Each kind kept its own waiting list and the answer went to the first in a fixed order: with a guild's invitation open, a yes to the academy's joined the guild. A guild's or academy's invitation also outlived its target's logout, for up to 30 s.

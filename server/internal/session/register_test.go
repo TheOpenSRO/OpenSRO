@@ -43,6 +43,7 @@ func TestRegisterThenLoginEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	errCh := make(chan error, 1)
+	endSessionsWithTest(t, srv)
 	go func() { errCh <- srv.ListenAndServe(ctx) }()
 
 	var conn net.Conn

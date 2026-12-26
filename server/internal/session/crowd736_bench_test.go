@@ -250,7 +250,7 @@ func runCrowd(t *testing.T, n int, layout, drive, model string, seconds int) cro
 		}}
 	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	time.Sleep(50 * time.Millisecond)
 
 	// The child: this binary, its own test-db lock directory (TestMain's

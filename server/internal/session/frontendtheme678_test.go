@@ -244,7 +244,7 @@ func startThemeServer(t *testing.T, handle gateway.Handler) string {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	srv := &gateway.Server{Addr: addr, Handle: handle}
-	go srv.ListenAndServe(ctx)
+	serveForTest(t, ctx, srv)
 	return addr
 }
 

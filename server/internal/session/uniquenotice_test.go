@@ -184,7 +184,7 @@ func newUniqueWorldGMs(t *testing.T, gms string) *uniqueWorld {
 	srvCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(w.hub, nil)}
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 	login := func(user, pw, name string) *chatClient {
 		conn := dialTestServer(t, addr)
 		t.Cleanup(func() { conn.Close() })

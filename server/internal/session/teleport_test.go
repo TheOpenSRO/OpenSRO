@@ -110,7 +110,7 @@ func newTeleportRig(t *testing.T, o teleportRigOpts) *teleportRig {
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 
 	rig := &teleportRig{t: t, chars: chars, hub: hub, players: map[string]*teleportPlayer{}}
 	type who struct {

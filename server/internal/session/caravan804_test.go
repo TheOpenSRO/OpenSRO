@@ -95,7 +95,7 @@ func TestRound804CaravanWave(t *testing.T) {
 		WorldHandler(chars, equipment.NewMemStore(inventory.NewMemStore(nil)), hub))}
 	sctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	conn := dialTestServer(t, srv.Addr)
 	t.Cleanup(func() { conn.Close() })
 	cl := &chatClient{t: t, conn: conn, r: bufio.NewReader(conn)}

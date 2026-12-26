@@ -59,7 +59,7 @@ func newCelestialRig(t *testing.T) *celestialRig {
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	srvCtx, cancel := context.WithCancel(ctx)
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 	return &celestialRig{t: t, addr: addr, hub: hub, chars: chars, accts: accounts, cancel: cancel}
 }
 

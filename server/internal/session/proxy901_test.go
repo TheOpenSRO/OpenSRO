@@ -81,7 +81,7 @@ func newProxyRig901(t *testing.T) *proxyRig901 {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(ctx)
+	serveForTest(t, ctx, srv)
 	for i := 0; i < 100; i++ {
 		if c, err := net.Dial("tcp", addr); err == nil {
 			c.Close()

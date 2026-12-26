@@ -169,7 +169,7 @@ func startSkillWorld934(t *testing.T) (*ammo838World, *world.Hub) {
 		UseSkillHandler(chars, eq, items, skills, hub, monsters, quest.NewMemStore(), inv, r785Ref{rows}, nil, mp, nil))
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	sctx, cancel := context.WithCancel(context.Background())
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	t.Cleanup(cancel)
 	conn := dialTestServer(t, srv.Addr)
 	t.Cleanup(func() { conn.Close() })
@@ -499,7 +499,7 @@ func TestScoped934PK(t *testing.T) {
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle}
 	sctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	login := func(user, name string) *chatClient {
 		conn := dialTestServer(t, srv.Addr)
 		t.Cleanup(func() { conn.Close() })
@@ -586,7 +586,7 @@ func TestScoped934Trade(t *testing.T) {
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle}
 	sctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	conn := dialTestServer(t, srv.Addr)
 	t.Cleanup(func() { conn.Close() })
 	c := &chatClient{t: t, conn: conn, r: bufio.NewReader(conn)}

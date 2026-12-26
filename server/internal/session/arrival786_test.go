@@ -114,7 +114,7 @@ func newArrivalRig(t *testing.T) *arrivalRig {
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 	rig := &arrivalRig{t: t, chars: chars, eq: eq, hub: hub, monsters: monsters, monster: m,
 		conns: map[string]net.Conn{}, readers: map[string]*bufio.Reader{},
 		ids: map[string]int64{"Aria": aria.ID, "Bram": bram.ID}}

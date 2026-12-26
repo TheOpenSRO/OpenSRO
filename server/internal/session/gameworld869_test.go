@@ -157,7 +157,7 @@ func newGWRig(t *testing.T, timed timedjob.Store, levels map[string]int) *gwRig 
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, chars)}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 	for name, level := range levels {
 		user := "u" + name
 		if _, err := accounts.Register(ctx, user, "pw"); err != nil {

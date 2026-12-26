@@ -140,7 +140,7 @@ func TestR785EveryPlayerAttackRow(t *testing.T) {
 		ln.Close()
 		srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 		sctx, cancel := context.WithCancel(context.Background())
-		go srv.ListenAndServe(sctx)
+		serveForTest(t, sctx, srv)
 		conn := dialTestServer(t, addr)
 		w := &healWorld{aria: c.ID, mp: mp, skills: skills, conn: conn, r: bufio.NewReader(conn)}
 		w.send(t, OpLogin, (&LoginRequest{Username: "alice", Password: "hunter2"}).Encode())

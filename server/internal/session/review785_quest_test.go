@@ -203,7 +203,7 @@ func startQuestWorld(t *testing.T, store quest.Store, cat *quest.Catalog, partie
 	handle := gateway.Chain(LoginHandler(accounts), WorldHandler(chars, nil, hub), NPCTalkHandler(hub, trade.NewHub()), QuestHandler())
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle}
 	sctx, cancel := context.WithCancel(context.Background())
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	conn := dialTestServer(t, srv.Addr)
 	cl := &chatClient{t: t, conn: conn, r: bufio.NewReader(conn)}
 	t.Cleanup(func() {

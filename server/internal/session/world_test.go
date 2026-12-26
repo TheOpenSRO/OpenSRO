@@ -154,7 +154,7 @@ func TestWorldHandlerRunsTheEnterHookFirst(t *testing.T) {
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 
 	conn := dialTestServer(t, addr)
 	defer conn.Close()
@@ -383,7 +383,7 @@ func TestChangeZoneFlow(t *testing.T) {
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 
 	connA := dialTestServer(t, addr)
 	defer connA.Close()
@@ -773,7 +773,7 @@ func TestWorldFullFlow(t *testing.T) {
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 
 	connA := dialTestServer(t, addr)
 	defer connA.Close()
@@ -1266,7 +1266,7 @@ func startPositionWorld(t *testing.T) *positionWorld {
 		}}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 	return &positionWorld{chars: chars, hub: hub, addr: addr, aria: aria.ID, f: &deadWorldFixture{}, left: left}
 }
 

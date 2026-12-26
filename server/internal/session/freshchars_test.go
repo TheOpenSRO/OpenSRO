@@ -39,6 +39,11 @@ func forgetCharacterForTest(id int64) {
 	forgetLandings(id)
 	forgetCharacterSkillState(id)
 	forgetQuestions(id)
+	itemCooldowns.mu.Lock()
+	delete(itemCooldowns.until, id)
+	delete(itemCooldowns.perItem, id)
+	delete(itemCooldowns.perItemKey, id)
+	itemCooldowns.mu.Unlock()
 	if box := partyDepsBox.Load(); box != nil && box.Parties != nil {
 		box.Parties.TakeInvite(id)
 	}

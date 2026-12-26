@@ -144,7 +144,7 @@ func setupService(t *testing.T) *svcFixture {
 		GuildHandler(f.chars, guilds, f.hub))
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle, OnDisconnect: WorldDisconnectHandler(f.hub, f.chars)}
 	ctxSrv, cancel := context.WithCancel(context.Background())
-	go srv.ListenAndServe(ctxSrv)
+	serveForTest(t, ctxSrv, srv)
 	t.Cleanup(func() {
 		cancel()
 		mallRT.Store(nil)

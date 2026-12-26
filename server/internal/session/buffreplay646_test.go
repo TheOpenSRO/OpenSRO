@@ -114,7 +114,7 @@ func startReplayWorld(t *testing.T) *replayWorld {
 	ln.Close()
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	sctx, cancel := context.WithCancel(context.Background())
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	t.Cleanup(cancel)
 	t.Cleanup(func() {
 		for _, id := range []int64{aria.ID, bram.ID} {

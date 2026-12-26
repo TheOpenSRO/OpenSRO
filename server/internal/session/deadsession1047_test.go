@@ -36,6 +36,7 @@ func TestDeadSession1047(t *testing.T) {
 	srv.Addr = addr
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
+	endSessionsWithTest(t, srv)
 	go func() { _ = srv.ListenAndServe(ctx) }()
 	connect := func() (net.Conn, *gateway.Session) {
 		t.Helper()

@@ -204,7 +204,7 @@ func startBot907(t *testing.T, svc *LoginService, bots *BotSessions, rules *BotR
 		}}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(ctx)
+	serveForTest(t, ctx, srv)
 	return addr
 }
 

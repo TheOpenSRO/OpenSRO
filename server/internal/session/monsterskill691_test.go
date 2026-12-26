@@ -137,7 +137,7 @@ func TestCastOfAnUnholdableSkillIsRefusedAndDropped(t *testing.T) {
 	ln.Close()
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	sctx, cancel := context.WithCancel(context.Background())
-	go srv.ListenAndServe(sctx)
+	serveForTest(t, sctx, srv)
 	t.Cleanup(cancel)
 	conn := dialTestServer(t, addr)
 	t.Cleanup(func() { conn.Close() })

@@ -311,7 +311,7 @@ func TestLogin788GatewayWire(t *testing.T) {
 	srv := &gateway.Server{Addr: addr, Handle: GatewayLoginHandler(f.svc), OnDisconnect: f.svc.SessionEnded}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(ctx)
+	serveForTest(t, ctx, srv)
 
 	dial := func() (net.Conn, *bufio.Reader) {
 		t.Helper()

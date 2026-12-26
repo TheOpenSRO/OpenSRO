@@ -29,6 +29,7 @@ func startTestServer(t *testing.T, handle gateway.Handler) (string, func()) {
 	srv := &gateway.Server{Addr: addr, Handle: handle}
 	ctx, cancel := context.WithCancel(context.Background())
 	errCh := make(chan error, 1)
+	endSessionsWithTest(t, srv)
 	go func() { errCh <- srv.ListenAndServe(ctx) }()
 
 	return addr, cancel

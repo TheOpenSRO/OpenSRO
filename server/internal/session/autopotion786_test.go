@@ -45,7 +45,7 @@ func TestRound786AutoPotionSettingsSaveAndLoad(t *testing.T) {
 	srv := &gateway.Server{Addr: addr, Handle: handle, OnDisconnect: WorldDisconnectHandler(hub, nil)}
 	srvCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 	conn := dialTestServer(t, addr)
 	defer conn.Close()
 	r := bufio.NewReader(conn)

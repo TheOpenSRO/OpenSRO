@@ -67,6 +67,9 @@ func TestBrokenWeaponContributesNoDamage(t *testing.T) {
 // wearWeapon takes exactly one point off, and wearOneSlot reports the break.
 func TestWearWeaponLosesOnePoint(t *testing.T) {
 	ctx := context.Background()
+	// Its own id: the break's recount runs on its own goroutine and would find
+	// the next test's character 1 (round 1143).
+	const id = 11430001
 	items := refdata.NewMemStore()
 	items.ImportItems(ctx, []refdata.Item{
 		{ID: 100, MaxStack: 1, DurabilityMin: 62, DurabilityMax: 76,
@@ -75,9 +78,9 @@ func TestWearWeaponLosesOnePoint(t *testing.T) {
 	inv := inventory.NewMemStore(items)
 	inv.SetDurabilityLookup(items)
 	eq := equipment.NewMemStore(inv)
-	inv.AddItem(ctx, 1, 100, 1)
-	eq.Equip(ctx, 1, equipment.SlotWeapon, 0)
-	eq.SetDurability(ctx, 1, equipment.SlotWeapon, 2)
+	inv.AddItem(ctx, id, 100, 1)
+	eq.Equip(ctx, id, equipment.SlotWeapon, 0)
+	eq.SetDurability(ctx, id, equipment.SlotWeapon, 2)
 
 	// Force the roll to succeed regardless of chance.
 	orig := wearRand
@@ -88,31 +91,31 @@ func TestWearWeaponLosesOnePoint(t *testing.T) {
 		t.Fatal("wear must default on")
 	}
 	withSettings(t, func(s *settings.Settings) { s.DurabilityEnabled = false })
-	wearWeapon(ctx, eq, 1, 1)
-	if rollWear(1) || wearArmour(ctx, eq, 1) || wearShield(ctx, eq, 1) || wornDurability(ctx, t, eq, equipment.SlotWeapon) != 2 {
+	wearWeapon(ctx, eq, id, 1)
+	if rollWear(1) || wearArmour(ctx, eq, id) || wearShield(ctx, eq, id) || wornDurability(ctx, t, eq, id, equipment.SlotWeapon) != 2 {
 		t.Fatal("wear allowed with durability off")
 	}
 	withSettings(t, func(s *settings.Settings) { s.DurabilityEnabled = true })
-	wearWeapon(ctx, eq, 1, 1)
-	if d := wornDurability(ctx, t, eq, equipment.SlotWeapon); d != 1 {
+	wearWeapon(ctx, eq, id, 1)
+	if d := wornDurability(ctx, t, eq, id, equipment.SlotWeapon); d != 1 {
 		t.Errorf("after one wear: %d, want 1", d)
 	}
-	broke := wearOneSlot(ctx, eq, 1, equipment.SlotWeapon)
+	broke := wearOneSlot(ctx, eq, id, equipment.SlotWeapon)
 	if !broke {
 		t.Error("the last point should report broke=true")
 	}
-	if d := wornDurability(ctx, t, eq, equipment.SlotWeapon); d != 0 {
+	if d := wornDurability(ctx, t, eq, id, equipment.SlotWeapon); d != 0 {
 		t.Errorf("after breaking: %d, want 0", d)
 	}
 	// A broken item refuses to go below 0.
-	if wearOneSlot(ctx, eq, 1, equipment.SlotWeapon) {
+	if wearOneSlot(ctx, eq, id, equipment.SlotWeapon) {
 		t.Error("a broken item cannot break again")
 	}
 }
 
-func wornDurability(ctx context.Context, t *testing.T, eq equipment.Store, slot equipment.Slot) int {
+func wornDurability(ctx context.Context, t *testing.T, eq equipment.Store, id int64, slot equipment.Slot) int {
 	t.Helper()
-	worn, err := eq.Get(ctx, 1)
+	worn, err := eq.Get(ctx, id)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}

@@ -66,7 +66,7 @@ func TestDisconnectNotifiesOthersBeforeSaving(t *testing.T) {
 		}}
 	srvCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(srvCtx)
+	serveForTest(t, srvCtx, srv)
 
 	f := &deadWorldFixture{}
 	connA := dialTestServer(t, addr)

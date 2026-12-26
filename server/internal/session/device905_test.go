@@ -143,7 +143,7 @@ func startDevice905(t *testing.T, svc *LoginService, logger *slog.Logger) string
 		OnDisconnect: svc.SessionEnded}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.ListenAndServe(ctx)
+	serveForTest(t, ctx, srv)
 	return addr
 }
 

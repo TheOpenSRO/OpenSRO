@@ -58,7 +58,7 @@ func newListRig(t *testing.T, monsters *combat.Hub) *listRig {
 		return nil
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
-	go srv.ListenAndServe(ctx)
+	serveForTest(t, ctx, srv)
 	t.Cleanup(cancel)
 	return r
 }

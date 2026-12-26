@@ -75,7 +75,7 @@ func benchAITick(b *testing.B, nMonsters, nPlayers int, layout string, aggro boo
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go srv.ListenAndServe(ctx)
+	serveForTest(b, ctx, srv)
 	var conns []net.Conn
 	defer func() {
 		for _, c := range conns {
