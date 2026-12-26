@@ -1013,15 +1013,70 @@ static func line_after_send(sent: Dictionary, tab: int) -> String:
 		t = TAB_PREFIX[tab]
 	return t
 
+## **The flood block** (READ 0x7ad400 / 0x7a9bb0 / 0x7a9f70, round 1167). A
+## line without a channel mark counts, sent or not. The fourth within 4 s, or
+## the sixth within 10 s, is kept back and the box shut for 10 s: once a second
+## GDR_CHAT_STA_PENALTY beside it shows UIIT_STT_CANT_CHATTING with the seconds
+## left, 10 down to 0, then the box is emptied and gives the focus back. Enter
+## meanwhile empties it and gives the line UIIT_MSG_CANT_CHATTING.
+## INFERRED that only Enter does; the original's handler takes other keys too.
+const FLOOD_BLOCK_SECONDS := 10
+var _line_times: Array[int] = []
+## Whether the box is shut, and the seconds the next tick shows.
+var blocked := false
+var _blocked_seconds := 0
+var _block_timer: Timer = null
+
+## Counts a plain line at `now` (ms): true when it is one too many.
+func flood(now: int) -> bool:
+	_line_times.push_front(now)
+	if _line_times.size() > 6:
+		_line_times.resize(6)
+	return (_line_times.size() >= 4 and now - _line_times[3] < 4000) \
+		or (_line_times.size() >= 6 and now - _line_times[5] < 10000)
+
+func block(seconds: int) -> void:
+	blocked = true
+	_blocked_seconds = seconds
+	if _block_timer == null:
+		_block_timer = Timer.new()
+		_block_timer.timeout.connect(block_tick)
+		add_child(_block_timer)
+	_block_timer.start(1.0)
+
+func block_tick() -> void:
+	if _blocked_seconds >= 0:
+		_set_penalty(_seconds_text("UIIT_STT_CANT_CHATTING", "Chat Restricted: %d seconds"))
+		_blocked_seconds -= 1
+		return
+	blocked = false
+	_block_timer.stop()
+	_set_penalty("")
+	_input.text = ""
+	_input.release_focus()
+
+func _set_penalty(text: String) -> void:
+	var note := _root.get_node_or_null("GDR_CHAT_STA_PENALTY") as Control
+	if note != null and _builder != null:
+		_builder.set_static_text(note, text)
+
+func _seconds_text(key: String, fallback: String) -> String:
+	var t := _text(key, fallback)
+	return t % maxi(_blocked_seconds, 0) if t.count("%d") == 1 else t
+
 ## Enter in the line (round 606): an empty box ends the input -- 0x7ad400's
 ## length test at 0x7ad544 gives the focus back to the game (0x7a9a40); a
 ## line of spaces is not empty (no trim) and is sent. A line with only a
 ## channel mark, or a whisper with no text, ends the input the same way
 ## without sending (0x7ad7e2). A line that goes out leaves the box focused
 ## with the line line_after_send gives. Escape ends the input too (0x7ad4dd;
-## LineEdit releases its focus on ui_cancel). The flood block (0x7a9bb0 after
-## four lines in 4 s or six in 10 s) is not built.
+## LineEdit releases its focus on ui_cancel). Too many plain lines at once
+## shut the box for a while (flood, round 1167).
 func _on_submitted(text: String) -> void:
+	if blocked:
+		_input.text = ""
+		_system_line(REFUSAL_TYPE_RESULT, _seconds_text("UIIT_MSG_CANT_CHATTING", "Chat is Restricted."))
+		return
 	if text == "":
 		_input.release_focus()
 		return
@@ -1029,6 +1084,9 @@ func _on_submitted(text: String) -> void:
 	var type := int(parsed["type"])
 	if type == TYPE_INCOMPLETE:
 		_input.release_focus()
+		return
+	if type in [TYPE_ALL, TYPE_ALL_GM] and flood(Time.get_ticks_msec()):
+		block(FLOOD_BLOCK_SECONDS)
 		return
 	# 0x7ad400 refuses a party, guild or academy line itself when the player
 	# is in no such group (0x987070 / 0x9870e0 / 0x987140), shows the refusal

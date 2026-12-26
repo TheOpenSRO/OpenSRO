@@ -22,10 +22,11 @@ class_name DurabilityMark
 ## - Which slots: the bag (0x46), the equipment (0x47) and a quick slot of a
 ##   bag or worn item (0x0c / 0x46, 0x47); not the storage, the exchange or a
 ##   store.
-## Not built (OPEN): `icon\icon_disable.ddj`, drawn instead when an item fails
-## the usable check for another reason too (a level, a race).
+## - `icon\icon_disable.ddj` when the item fails the usable check for any other
+##   reason (use_check.gd, round 1167), broken as well or not.
 
 const BROKEN_DDJ := "icon\\icon_item_broken.ddj"
+const DISABLED_DDJ := "icon\\icon_disable.ddj"
 const WARNING_DDJ := "icon\\icon_item_warning.ddj"
 const NODE := "DurabilityMark"
 const LOW_MAX := 6
@@ -35,11 +36,12 @@ const FRAMES := 16
 const CELL := Vector2(16, 16)
 const COLUMNS := 8
 
-enum State { NONE, LOW, BROKEN }
+enum State { NONE, LOW, BROKEN, DISABLED }
 
 var state := State.NONE
 var broken_tex: Texture2D
 var warning_tex: Texture2D
+var disabled_tex: Texture2D
 ## False on a quick slot: no counter, frame 0.
 var animate := true
 
@@ -62,7 +64,7 @@ static func frame_for(c: int) -> int:
 	return int(float(c) / float(STEPS) * float(FRAMES))
 
 ## Puts (or takes off) the mark on `icon`.
-static func apply(icon: Control, mark_state: int, broken: Texture2D, warning: Texture2D, animated := true) -> void:
+static func apply(icon: Control, mark_state: int, broken: Texture2D, warning: Texture2D, animated := true, disabled: Texture2D = null) -> void:
 	if icon == null or not is_instance_valid(icon):
 		return
 	var m := icon.get_node_or_null(NODE) as DurabilityMark
@@ -80,6 +82,7 @@ static func apply(icon: Control, mark_state: int, broken: Texture2D, warning: Te
 	m.state = mark_state
 	m.broken_tex = broken
 	m.warning_tex = warning
+	m.disabled_tex = disabled
 	m.animate = animated
 	m.set_process(mark_state == State.LOW and animated)
 	m.queue_redraw()
@@ -101,6 +104,8 @@ func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	if state == State.BROKEN and broken_tex != null:
 		draw_texture_rect(broken_tex, r, false)
+	elif state == State.DISABLED and disabled_tex != null:
+		draw_texture_rect(disabled_tex, r, false)
 	elif state == State.LOW and warning_tex != null:
 		var f := frame_for(counter_now()) if animate else 0
 		draw_texture_rect_region(warning_tex, r, Rect2(Vector2(f % COLUMNS, f / COLUMNS) * CELL, CELL))

@@ -23,6 +23,7 @@ const ErrorText = preload("res://scripts/net/error_text.gd")
 const GuildWindow = preload("res://scripts/ui/hud/guild_window.gd")
 const QuestWindow = preload("res://scripts/ui/hud/quest_window.gd")
 const QuestHelper = preload("res://scripts/ui/hud/quest_helper.gd")
+const UseCheck = preload("res://scripts/ui/hud/use_check.gd")
 const AlchemyWindow = preload("res://scripts/ui/hud/alchemy_window.gd")
 const OptionWindow = preload("res://scripts/ui/hud/option_window.gd")
 const GoldColor = preload("res://scripts/ui/gold_color.gd")
@@ -3480,22 +3481,58 @@ func _on_durability_changed(slot: int, durability: int, was: int) -> void:
 	else:
 		_draw_bag_page()
 
-## Round 829: an item's worn-out mark on its slot icon (DurabilityMark).
+## Whether the player can use an item (UseCheck, round 1167).
+func can_use_item(item_id: int) -> bool:
+	_load_items()
+	var item: ItemTableReader.Item = _items.get(item_id)
+	if not UseCheck.is_equipment(item):
+		return true
+	if _use_facts.is_empty():
+		_use_facts = _read_use_facts()
+	return UseCheck.can_use(item, _use_facts[0], _use_facts[1])
+
+## [the player's facts, the TypeIDs worn in slots 0..5].
+var _use_facts: Array = []
+
+func _read_use_facts() -> Array:
+	var worn := []
+	for e in _equipped_items:
+		var slot = _first_field(e, ["slot", "slot_index", "index"])
+		var id = _first_field(e, ["item_id", "id"])
+		if slot != null and id != null and int(slot) >= 0 and int(slot) < 6:
+			worn.append(item_types(int(id)))
+	return [_tip_player().duplicate(true), worn]
+
+## Draws the marks again when a level, a mastery or a worn piece changed.
+func _refresh_use_marks() -> void:
+	var now := _read_use_facts()
+	if now == _use_facts:
+		return
+	_use_facts = now
+	_draw_bag_page()
+	_fill_equipment_slots(_equipped_items)
+
+## Round 829: an item's worn-out mark on its slot icon (DurabilityMark), and
+## round 1167 the mark of one the player cannot use.
 func _mark_durability(icon: Control, item_id: int, cur: int, maximum: int, animated := true) -> void:
-	var st := DurabilityMark.state_for(item_types(item_id), cur, maximum)
+	var st := DurabilityMark.state_for(item_types(item_id), cur, maximum) if can_use_item(item_id) else DurabilityMark.State.DISABLED
 	if st != DurabilityMark.State.NONE and _mark_broken_tex == null and _builder != null:
 		_mark_broken_tex = _builder.load_texture(DurabilityMark.BROKEN_DDJ)
 		_mark_warning_tex = _builder.load_texture(DurabilityMark.WARNING_DDJ)
-	DurabilityMark.apply(icon, st, _mark_broken_tex, _mark_warning_tex, animated)
+		_mark_disabled_tex = _builder.load_texture(DurabilityMark.DISABLED_DDJ)
+	DurabilityMark.apply(icon, st, _mark_broken_tex, _mark_warning_tex, animated, _mark_disabled_tex)
 
 var _mark_broken_tex: Texture2D = null
 var _mark_warning_tex: Texture2D = null
+var _mark_disabled_tex: Texture2D = null
 
 ## The mark a bag slot's item gets on a quick slot (no counter there: frame
 ## 0), for World3D's bar.
 func mark_quick_slot(icon: Control, bag_slot: int) -> void:
 	var item_id := _bag_item_id_at_slot(bag_slot) if bag_slot >= 0 else -1
 	var dur := _durability_of("bag", bag_slot) if item_id >= 0 else []
+	if dur.size() != 2 and item_id >= 0:
+		dur = [0, 0]
 	if dur.size() != 2:
 		DurabilityMark.apply(icon, DurabilityMark.State.NONE, null, null)
 		return
@@ -8092,6 +8129,7 @@ func _draw_bag_page() -> void:
 			else:
 				_set_item_tip(icon, int(item_id), "bag", index)
 				icon.modulate = Color.WHITE
+				_mark_durability(icon, int(item_id), 0, 0)
 			icon.mouse_filter = Control.MOUSE_FILTER_STOP
 			# Round 834: an item offered to the exchange is drawn dimmed
 			# (0x6b3f00(slot, 0), EXCHANGE_DIM).
@@ -9419,6 +9457,7 @@ func set_skill_state(skill_points: int, mastery_levels: Dictionary, char_level: 
 	if char_level > 0:
 		_skill_char_level = char_level
 	_refill_skill()
+	_refresh_use_marks()
 
 ## The server's OpSkillState arrived -- apply points, mastery levels, learned
 ## skills and the character level (for the per-mastery level cap).
@@ -10304,6 +10343,7 @@ func _fill_equipment_slots(items: Array) -> void:
 			else:
 				_set_item_tip(icon, int(item_id), "equipment", int(slot_index))
 				icon.modulate = Color.WHITE
+				_mark_durability(icon, int(item_id), 0, 0)
 			icon.mouse_filter = Control.MOUSE_FILTER_STOP
 			# A left click picks the worn item up onto the cursor; the next
 			# click on the bag takes it off -- into the first free slot, as
@@ -10447,7 +10487,8 @@ func connect_net() -> void:
 		# durability) is the worn durability as it stands.
 		if not items.is_empty() or not NetClient.last_equipment_durabilities.is_empty():
 			UiSounds.note_worn_list(_durability_by_slot(NetClient.last_equipment_durabilities))
-		_fill_equipment_slots(items))
+		_fill_equipment_slots(items)
+		_refresh_use_marks())
 	# The skill window shows the masteries (client data, _fill_skill_masteries),
 	# not the server's small skill catalogue, so its list result is not drawn
 	# here -- it would overlap the mastery rows.
@@ -10746,6 +10787,7 @@ func _apply_stats(stats: StatsNet.Stats) -> void:
 			push_warning("HudPanels: character stats refused: %s" % stats.error)
 		return
 	_stats = stats
+	_refresh_use_marks()
 	_apply_carried_gold(stats.gold)
 	# Level and SP also change outside the skill window (e.g. rewards).
 	# Older replies without these fields must not reset a known total.

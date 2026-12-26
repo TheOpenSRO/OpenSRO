@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1167 — gear the player cannot use, and the chat's flood block
+
+- **The red mark** (`icon\icon_disable.ddj`; the slot draw c:0x67e02e..0x67e09d, the check c:0x8bb570). Equipment
+  that fails the client's use check has it in the bag, on the body and on a quick slot (`ui/hud/use_check.gd`,
+  `DurabilityMark`). READ:
+  - It fails for the level (one of the level pairs must be met), the masteries (one of those the player has must
+    be met, others are passed over), Str, Int, the sex, the race, and armour that does not go with what is worn in
+    slots 0..5: garments and robes on one side, the other armour on the other.
+  - An item that is only broken keeps the broken mark; any other failure shows this one instead.
+  - Closes round 829's OPEN. Not built (OPEN): the job weapons' check (3/1/6/16, bit 0x400) and the item's own
+    state (+0x178, bit 0x800).
+- **The chat's flood block** (c:0x7ad400, c:0x7a9bb0, c:0x7a9f70). A line without a channel mark counts. The fourth
+  within 4 s or the sixth within 10 s is kept back and the box is shut for 10 s, the seconds shown beside it
+  (UIIT_STT_CANT_CHATTING); Enter meanwhile gives UIIT_MSG_CANT_CHATTING and empties the box.
+  - OPEN: the server can shut the box too (0x302d, one byte of seconds, c:0x872010); our server never sends it.
+
 ## Round 1166 — the quest helper, sorting in the matching windows
 
 - The quest window's check boxes did nothing. They now fill `CNIFMiniQuestWnd` (`res_ui\questminilist.2dt`,

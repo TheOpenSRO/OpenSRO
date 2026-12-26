@@ -279,6 +279,8 @@ func _window_checks(chat_script: Script) -> void:
 		line.text_submitted.emit(line.text)
 		_check(texts.call(0).back() == "You do not belong to an Academy.", "the academy's own refusal")
 	chat.set("group_check", func(_t: int) -> bool: return true)
+	if line != null:
+		_flood_checks(chat, line, sent_lines, texts)
 
 	# The sender's echo and a refusal (0xB025).
 	var req: Dictionary = chat.call("request_for", "#on my way")
@@ -353,6 +355,43 @@ func _window_checks(chat_script: Script) -> void:
 	_check(size_btn == null or size_btn.pressed.get_connections().size() > 0, "GDR_BTN_CHAT_SIZE runs the step")
 	chat.free()
 	ui.free()
+
+## Round 1167: too many plain lines at once shut the box (0x7ad400, 0x7a9f70).
+func _flood_checks(chat: Control, line: LineEdit, sent: Array, texts: Callable) -> void:
+	var f: Callable = func(times: Array) -> Array:
+		(chat.get("_line_times") as Array).clear()
+		return times.map(func(t: int) -> bool: return chat.call("flood", t))
+	_check(f.call([0, 1000, 2000, 3999]) == [false, false, false, true], "the fourth line within 4 s is one too many")
+	_check(f.call([0, 1000, 2000, 4000]) == [false, false, false, false], "but not at 4 s")
+	_check(f.call([0, 1500, 4000, 5500, 8000, 9999]) == [false, false, false, false, false, true], "nor the sixth within 10 s")
+	_check(f.call([0, 1500, 4000, 5500, 8000, 10000]) == [false, false, false, false, false, false], "but at 10 s")
+	(chat.get("_line_times") as Array).clear()
+	sent.clear()
+	for t in ["one", "two", "#p", "$Bram hi", "#q", "three", "four"]:
+		line.text = t
+		line.text_submitted.emit(t)
+	_check(sent == ["one", "two", "#p", "$Bram hi", "#q", "three"] and line.text == "four",
+		"party lines and whispers do not count, and the fourth plain line stays in the box (got %s, '%s')" % [sent, line.text])
+	_check(bool(chat.get("blocked")), "the box is shut")
+	var note := chat.find_child("GDR_CHAT_STA_PENALTY", true, false) as Control
+	var note_text: Callable = func() -> String:
+		return (note as Label).text if note is Label else (note.get_node("Text") as Label).text
+	chat.call("block_tick")
+	_check(note_text.call() == "Chat Restricted: 10 seconds", "the seconds stand beside it (got '%s')" % note_text.call())
+	line.text = "#more"
+	line.text_submitted.emit(line.text)
+	_check(line.text == "" and sent.size() == 6 and texts.call(0).back() == "Chat is Restricted.", "a line meanwhile is dropped with a notice (got %s)" % texts.call(0).back())
+	for i in 10:
+		chat.call("block_tick")
+	_check(note_text.call() == "Chat Restricted: 0 seconds" and bool(chat.get("blocked")), "down to 0 (got '%s')" % note_text.call())
+	line.text = "typed"
+	chat.call("block_tick")
+	_check(not bool(chat.get("blocked")) and note_text.call() == "" and line.text == "" and not line.has_focus(), "then the box opens, empty")
+	line.text = "#again"
+	line.text_submitted.emit(line.text)
+	_check(sent.back() == "#again", "and lines go out again")
+	(chat.get("_line_times") as Array).clear()
+	line.text = ""
 
 func _notice_checks() -> void:
 	var s := load(NOTICE_PATH) as Script
