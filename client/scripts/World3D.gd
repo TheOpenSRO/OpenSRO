@@ -30181,8 +30181,8 @@ func _on_entity_left_now(character_id: int) -> void:
 		var body: Node3D = _other_bodies[character_id]
 		# They fade out over 1.5 s (round 677; READ: CICUser's vslot 0x4c,
 		# 0x9daf10, ends in IGIDObject::FUN_009c32f0's CIDecoDisappear -- but
-		# for its modes 4/6/7, which this client does not draw), no longer
-		# their body: coming back is a fresh body fading in. Round 762: its
+		# for the hidden body modes 4/6/7, which go at once: round 1178), no
+		# longer their body: coming back is a fresh body fading in. Round 762: its
 		# plate, circle and click body go now; its holder is freed from the
 		# free queue when the fade is over.
 		var ta := Time.get_ticks_usec() if FrameSplit.on else 0
@@ -30190,7 +30190,12 @@ func _on_entity_left_now(character_id: int) -> void:
 		_ghost_fx_off(body)
 		_depart_teardown(body)
 		var tb := Time.get_ticks_usec() if FrameSplit.on else 0
-		_fade_out_body(body, false)
+		if NetClient.hidden_modes.has(character_id):
+			_drop_click_body(body, false)
+			body.visible = false
+			_depart_free_later(body, 0.0)
+		else:
+			_fade_out_body(body, false)
 		if FrameSplit.on:
 			FrameSplit.add("dep_teardown", tb - ta)
 			FrameSplit.add("dep_fade", Time.get_ticks_usec() - tb)
@@ -41092,7 +41097,8 @@ func _run_key_action(action: String, arg: int) -> String:
 # --- Round 1165: the key map's rows without a default key ----------------------
 
 ## The next enemy player outward, and round again (READ c:0x77c9f0). Who is an
-## enemy is the crossed swords' rule without Alt (c:0x78eae0).
+## enemy is the crossed swords' rule without Alt (c:0x78eae0). A hidden one, seen
+## through detection, is passed over (round 1178).
 func _key_next_enemy() -> String:
 	if player == null:
 		return "no player"
@@ -41100,7 +41106,8 @@ func _key_next_enemy() -> String:
 	for id in _other_bodies:
 		var body = _other_bodies[id]
 		if int(id) == _selected_character or body == null or not is_instance_valid(body) \
-				or _other_dead.has(id) or not _player_is_enemy(int(id), false):
+				or _other_dead.has(id) or NetClient.hidden_modes.has(int(id)) \
+				or not _player_is_enemy(int(id), false):
 			continue
 		candidates[int(id)] = (body as Node3D).global_position
 	var beyond := -1.0

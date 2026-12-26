@@ -538,10 +538,10 @@ func despawnPlayersFrom(d viewDeps, viewer world.Entity, others []world.Entity) 
 // despawnPlayerFromOthers sends gone's single despawn (0x3016) to each of
 // recips that holds it and no longer sees it, and forgets it there. gone may
 // have left the world.
-func despawnPlayerFromOthers(d viewDeps, gone world.Entity, recips []world.Entity) {
+func despawnPlayerFromOthers(d viewDeps, gone world.Entity, recips []world.Entity, first ...*gateway.Frame) {
 	frame := gateway.MustFrame(&proto.Packet{Opcode: npcspawn.OpSingleDespawn, Data: npcspawn.SingleDespawn(uint32(gone.CharacterID))})
 	// Its COS go with it (round 795), ahead of it.
-	frames := append(cosDespawnFrames(gone.CharacterID), frame)
+	frames := append(append(first, cosDespawnFrames(gone.CharacterID)...), frame)
 	for _, r := range recips {
 		if r.Session == nil || r.CharacterID == gone.CharacterID {
 			continue

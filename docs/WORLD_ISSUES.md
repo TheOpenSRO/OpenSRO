@@ -7483,6 +7483,15 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1178 — a hidden player goes at once
+
+- READ: a player whose body mode is 4, 6 or 7 leaves without the 1.5 s fade (c:0x9daf10), and the nearest
+  enemy key passes over one (c:0x77c9f0, the byte +0x2c2). Before, a player who turned invisible faded away
+  slowly, and the key could pick one seen through detection.
+- The client keeps those modes apart (`NetClient.hidden_modes`); the server tells the mode before the
+  despawn (INFERRED: the client's test needs it by then).
+- Tests: `fade_out_test.gd`, `body_mode_book_test.gd`, `concealment_test.go`.
+
 ## Round 1177 — the server's own chat flood limit
 
 - Only the client limited chat, so a changed client could flood a town. READ
@@ -7630,7 +7639,8 @@ stays on the box for older revisions through `GODOT_BIN`).
     block and unblock, and `$` for a whisper.
   - `/join <name>` is new in our console: the guild invitation to a player in sight (c:0x7af4cf). The commands'
     words in the client's own language work as well (`ChatCommandList.canonical`).
-  - INFERRED: the list opens in front of the chat's text. OPEN: the original's other commands (party, trade, ...).
+  - INFERRED: the list opens in front of the chat's text. The original's other commands: rounds 1170 and 1171;
+    `/Acquire`, `/Fight` and `/Whisper` do nothing there either (c:0x7ae101, 0x7ae1f3, 0x7ae360).
 - **A click on a chat line** starts a whisper to its speaker (c:0x7ac310): what stands before the first ":",
   without a channel's bracket, 2 to 12 letters long. On the player's own line only the chat line gets the keyboard.
 - Checked in a real client: the board, both lists and a click on a listed name.
@@ -7691,8 +7701,8 @@ stays on the box for older revisions through `GODOT_BIN`).
 - MEASURED in three real clients on a private server, the keys bound in the settings: near, far and near again
   under Free PvP; last target there and back; the camera behind the player with the target ahead; in a
   fortress war an ally 155 units away and an enemy 43 away gone and back, each by its own key.
-- [ ] **OPEN:** the enemy key passes over three states of concealment (c:0x77c9f0); a player seen in one by
-  detection can be picked here. Not seen live: hidden guards and pets, Scorn's turn.
+- The enemy key passes over three states of concealment (c:0x77c9f0): round 1178.
+- [ ] Not seen live: hidden guards and pets, Scorn's turn.
 
 ## Round 1164 — the guardian's icon
 

@@ -397,6 +397,18 @@ func _test_world_player(world: Node) -> void:
 	world.call("_on_entity_left", 77004)
 	_step(world, 1.6)
 	await process_frame
+	# Round 1178: one who hides goes at once (c:0x9daf10, body modes 4, 6, 7).
+	world.call("_spawn_or_update_other", 77005, "Hider", Vector3(10.0, 0.0, 10.0))
+	var hider: Node3D = others.get(77005)
+	_step(world, 2.1)
+	var net := root.get_node("NetClient")
+	(net.get("hidden_modes") as Dictionary)[77005] = 7
+	world.call("_on_entity_left", 77005)
+	_check(hider != null and not hider.visible and not others.has(77005), "a player who turns invisible is gone at once")
+	for i in range(3):
+		await process_frame
+	_check(not is_instance_valid(hider), "and freed")
+	(net.get("hidden_modes") as Dictionary).erase(77005)
 
 ## All COS kinds use one despawn path, including fellows (growth rows).
 ## Round 1175: an NPC fades in as it is placed and out as it leaves the view

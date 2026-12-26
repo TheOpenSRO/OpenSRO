@@ -1,5 +1,13 @@
 # Release notes
 
+## v0.1.845 (2026-12-26)
+
+Who is inside the Job Temple
+
+- The two desert gates to the Job Temple now show how the players inside are split between merchants and hunters and thieves, once 30 or more are in. A side that is too strong is turned away, so you can see it before you try.
+- The gate to Seth's room shows how many players are inside and how many it holds.
+- Both need a server of this version or newer.
+
 ## v0.1.844 (2026-12-26)
 
 Simpler shapes for distant characters, as in the original
@@ -192,11 +200,3 @@ Answering an invitation can no longer accept a different one
 
 - You have one open question at a time, as in the original. Before, a yes to one invitation could accept another: with a guild's invitation open, a yes to an academy's could join the guild. The server must be updated for this.
 - Someone who invites a player who is already being asked something is refused, and can try again once that is answered. The server must be updated for this.
-
-## v0.1.825 (2026-12-26)
-
-ShinMoo fights beside you, and the pet bar shows your pet's buffs
-
-- ShinMoo, the companion of the Baekryeong quest, goes for a monster that hits you. The server must be updated for this.
-- The pet bar under your portrait shows your pet's buffs and states.
-- The pet bar's warning blinks when your pet's health is low.
