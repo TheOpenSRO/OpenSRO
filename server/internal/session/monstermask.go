@@ -24,7 +24,7 @@ import (
 // The Rogue's Mask of the Monster (round 1152), two steps:
 //
 //   - The skill ('mcap' {level, item}) puts a dead monster into a mask item.
-//     READ: the gate takes a dead monster no higher than the level, but not an
+//     READ: the gate takes a dead general monster no higher than the level, not an
 //     NPC thief, NPC hunter or quest monster (TypeID4 2, 3, 4: s:0x4893d0,
 //     s:0x489390, s:0x561020); the effect adds one item holding the monster's
 //     RefObjID (s:0x593f50).
@@ -115,9 +115,10 @@ func takeCorpse(id int64, now time.Time) (combat.Monster, bool) {
 // is 0).
 const maskReach = 100.0
 
-// Refusals of a capture. The texts are OURS.
+// Refusals of a capture: 0x3033 and 0x3035's texts; the bag's is OURS.
 const (
-	maskLevelRefusal = "that monster's level is too high for this mask"
+	maskClassRefusal = "UIIT_STT_SKILL_USE_FAIL_MONSTER_CLASS"
+	maskLevelRefusal = "UIIT_STT_SKILL_USE_FAIL_TARGET_LV"
 	maskBagRefusal   = "inventory full"
 )
 
@@ -131,6 +132,11 @@ func captureRefusal(ctx context.Context, d combatDeps, sess *gateway.Session, ch
 	sp, ok := maskSpecies(m.RefObjID)
 	if !ok || sp.TypeID4 == jobs.MobNPCThief || sp.TypeID4 == jobs.MobNPCHunter || sp.TypeID4 == mobQuest {
 		return invalidTargetRefusal
+	}
+	// READ s:0x58cc70: GetMonsterClass (s:0x4c1c60, the party's bit left out)
+	// must be 0, a general monster.
+	if m.Rarity != 0 {
+		return maskClassRefusal
 	}
 	if m.Level > int(row.Runs().Value("mcap", 0)) {
 		return maskLevelRefusal

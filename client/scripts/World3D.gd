@@ -1556,6 +1556,18 @@ func shape_model(code: String) -> SkinnedBsrAssembler.AssembledCharacter:
 	_animate(a)
 	return a
 
+## Where a monster `code`'s name stands over its body.
+func shape_height(code: String) -> float:
+	var snap := CombatNet.MonsterSnapshot.new()
+	snap.code_name = code
+	return _monster_templates.label_height_of(_monster_template_key(snap)) * float(_monster_scale_by_code.get(code, 100)) / 100.0
+
+## Puts uid's name at the height of its shape, or of its own body.
+func shape_plate(uid: int) -> void:
+	var host: Node3D = player if uid == _own_id() else _other_bodies.get(uid)
+	if host != null and is_instance_valid(host):
+		_berserk_plate_height(host, BerserkLook.scale_of(host))
+
 ## The plain attack of uid's shape, 0 when it has none.
 func _shape_attack(uid: int) -> int:
 	return int(_monster_skill_by_code.get(_shapes.code_for(uid), 0))
@@ -45826,7 +45838,11 @@ func _init_character_plate(host: Node3D, plate: Label3D) -> void:
 
 ## The floating Spirit idle rises above the skeleton's bind-pose bounds.
 ## Reserve room for its highest frame without bobbing the text every frame.
+## In a monster's shape the name stands over the monster (round 1163).
 func _unmounted_plate_y(host: Node3D, rest: float, size: float) -> float:
+	var shaped := _shapes.height_of(_own_id() if host == player else int(host.get_meta("character_id", -1)))
+	if shaped > 0.0:
+		return shaped
 	var look: CharacterLook = _player_look_last if host == player else _other_looks.get(int(host.get_meta("character_id", -1)))
 	var floating := look != null and look.spirit_skill != ""
 	return rest * size * (1.32 if floating else 1.0)

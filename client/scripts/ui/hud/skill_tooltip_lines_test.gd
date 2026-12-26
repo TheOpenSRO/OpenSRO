@@ -285,5 +285,8 @@ func _effects_checks() -> void:
 	var bomb := _texts(L.effect_words(_params(["tb", 0x04030904, 75, 2, 250])))
 	_check("Hidden Lv 2 (Probability 75%, 4/9/3 sec)" in bomb and "Trap damage 250" in bomb,
 		"packed fuse choices decode as seconds, with a separate damage row")
+	_check(_texts(L.effect_words(_params(["mcap", 40, 9, 0]))) == PackedStringArray(["Mask Make (Possible Monster Lv 40)"])
+		and _texts(L.effect_words(_params(["msch", 1, 60, 0]))) == PackedStringArray(["Max Transform Possible Lv 60"]),
+		"the mask a skill makes, and the highest monster one turns into (got %s)" % [_texts(L.effect_words(_params(["mcap", 40, 9, 0])))])
 	_check(L.effect_words(_params(["bad", "att", 8, 100, 1, 2, 0])).is_empty(),
 		"a malformed stream stops at the first unknown code")

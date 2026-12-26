@@ -24,6 +24,7 @@ class Shape:
 	var assembled: SkinnedBsrAssembler.AssembledCharacter
 	var hidden: Skeleton3D
 	var action := -1
+	var height := 0.0
 
 var _world: Node
 var _shapes := {} # character id -> Shape
@@ -60,6 +61,11 @@ func code_for(uid: int) -> String:
 	var s: Shape = _shapes.get(uid)
 	return s.code if s != null else ""
 
+## How high uid's name stands over its shape, 0 for no shape (round 1163).
+func height_of(uid: int) -> float:
+	var s: Shape = _shapes.get(uid)
+	return s.height if s != null else 0.0
+
 ## The model uid is drawn as, null for its own.
 func assembled_of(uid: int) -> SkinnedBsrAssembler.AssembledCharacter:
 	var s: Shape = _shapes.get(uid)
@@ -94,6 +100,8 @@ func _keep(uid: int, code: String) -> void:
 		if s.assembled == null:
 			return # still being put together: the own body stands meanwhile
 		s.action = -1
+		s.height = _world.shape_height(code)
+		_world.shape_plate(uid)
 		print("MonsterShapes: %d stands as %s" % [uid, code])
 	var skel := s.assembled.skeleton
 	var node: Node3D = on["node"]
@@ -120,3 +128,4 @@ func _take_off(uid: int) -> void:
 		s.hidden.visible = true
 	if s.assembled != null and is_instance_valid(s.assembled.skeleton):
 		s.assembled.skeleton.queue_free()
+	_world.shape_plate(uid)

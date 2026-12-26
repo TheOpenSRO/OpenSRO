@@ -111,6 +111,10 @@ func TestMaskOfTheMonster(t *testing.T) {
 			e.Pos.X+dx, 0, e.Pos.Z, 10, 0, 0, 0)
 		return m.ID
 	}
+	champion := func() int64 {
+		return monsters.SpawnSpecies(e.Zone, combat.Species{Name: "m", CodeName: "MOB_TEST", RefObjID: refTame, Level: 1, Rarity: 1},
+			e.Pos.X+10, 0, e.Pos.Z, 10, 0, 0, 0).ID
+	}
 	kill := func(id int64) int64 {
 		t.Helper()
 		if _, died, _, _, _ := damageMonsterWatched(hub, monsters, id, c.ID, 100); !died {
@@ -137,6 +141,7 @@ func TestMaskOfTheMonster(t *testing.T) {
 	}{
 		"alive":     {spawn(refTame, 10), invalidTargetRefusal},
 		"too high":  {kill(spawn(refHigh, 10)), maskLevelRefusal},
+		"champion":  {kill(champion()), maskClassRefusal},
 		"a quest's": {kill(spawn(refQ, 10)), invalidTargetRefusal},
 		"unknown":   {kill(spawn(777, 10)), invalidTargetRefusal},
 		"far":       {kill(spawn(refTame, 500)), "too far away"},

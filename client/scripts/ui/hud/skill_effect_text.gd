@@ -389,9 +389,16 @@ func _support(code: String, v: PackedInt64Array) -> void:
 			if v[0] == 4 and v[1] in [1, 2] and v[2] > 0:
 				rows.append("%s per hit %d" % ["Arrows" if v[1] == 1 else "Bolts", v[2]])
 		"msch", "mcap":
+			# Round 1163 (READ c:0x960b50, its last two formats): the mask a
+			# monster of up to this level makes, and the highest one it turns into.
 			var limit := v[1] if code == "msch" else v[0]
-			if limit > 0:
-				rows.append("%s (%s %d)" % [_t("UIIT_STT_EU_TRANS", "Transform"), _t("UIIT_STT_LEVEL_LV", "Lv"), limit])
+			var can := _t("UIIT_STT_EU_POSSIBLE", "Possible")
+			var lv := _t("PARAM_LV", "Lv")
+			if limit > 0 and code == "mcap":
+				rows.append("%s %s (%s %s %s %d)" % [_t("SN_ITEM_ETC_TRANS_MONSTER", "Mask"), _t("UIIT_STT_EU_MAKE", "Make"), can,
+					_t("UIIT_STT_MONSTER", "Monster"), lv, limit])
+			elif limit > 0:
+				rows.append("%s %s %s %s %d" % [_t("PARAM_MAX", "Max"), _t("UIIT_STT_EU_TRANS", "Transform"), can, lv, limit])
 
 ## Effects granted to other skills that reference these passive variables.
 func _passive(key: String, value: int) -> void:

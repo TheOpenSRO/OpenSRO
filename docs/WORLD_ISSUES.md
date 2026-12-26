@@ -7483,6 +7483,17 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1163 — which monsters a mask can catch
+
+- READ: the capture's unread check (s:0x58cc70) is the monster's class (s:0x4c1c60): only a general monster can be
+  caught, else 0x3033, "The skill can be used on general monsters." Champions, giants, elites and uniques could be
+  caught here. A level too high is answered with 0x3035's text.
+- The skill's help says what it makes, "<mask> Produce (Possible Monster Lv N)", and the shape's skill the highest
+  level it turns into (READ c:0x960b50). Both read "Transform (Lv N)" before.
+- In a shape the name stands over the monster; it kept the character's height.
+  MEASURED in a real client on a private server, in a Rock Golem's shape.
+- Deploy: the class check needs the server.
+
 ## Round 1162 — a job suit's ten minutes
 
 - READ: taking a job suit off starts ten minutes in the client (c:0x87ce5b: the item tested is the one that goes
@@ -7635,9 +7646,9 @@ stays on the box for older revisions through `GODOT_BIN`).
   as a dead monster is no target here; the texts of the refusals; the hit sound is the monster's.
 - MEASURED in the real client on a private server: a kill, the skill at the body, the item used, standing,
   running and fighting in three shapes; a second client saw the player as the monster.
-- [ ] **OPEN:** one check of the capture is not read to its meaning (the monster's vslot 0x12c, answer
-  0x3033); the original's corpse time (DecayTime); which skills it allows in the shape (s:0x59d600); the
-  item's tooltip does not name the monster; the name plate keeps the character's height.
+- [ ] **OPEN:** the original's corpse time (DecayTime) for rows other than 5 s.
+- [x] The item's help names its monster. READ (round 1163): s:0x59d600 bars no skill in the shape; it lets a
+  skill through that was not learned, the monster's own.
 
 ## Round 1151 — the hotbar follows the character
 
