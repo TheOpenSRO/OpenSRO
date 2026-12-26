@@ -12522,9 +12522,10 @@ func _on_npc_spawned(rec: NpcSpawnNet.Record) -> void:
 			_place_npc_record(rec, group)
 
 ## A despawn (NetClient.npc_despawned): the record is forgotten and its
-## holder freed.
+## holder fades out over 1.5 s (round 1175; READ, CICNPC's vslot 0x4c is a
+## thunk to the base's FUN_009c32f0).
 func _on_npc_despawned(uid: int) -> void:
-	_remove_npc_holder(uid)
+	_remove_npc_holder(uid, true)
 	var rec: NpcSpawnNet.Record = _npc_records.get(uid)
 	if rec == null:
 		return
@@ -12534,10 +12535,12 @@ func _on_npc_despawned(uid: int) -> void:
 	if _npc_uids_by_region.has(key):
 		(_npc_uids_by_region[key] as Dictionary).erase(uid)
 
-func _remove_npc_holder(uid: int) -> void:
+func _remove_npc_holder(uid: int, fade: bool = false) -> void:
 	var holder = _npc_holders.get(uid)
 	_npc_holders.erase(uid)
-	if holder != null and is_instance_valid(holder):
+	if fade and npc_holder_standing(holder):
+		_fade_out_body(holder as Node3D)
+	elif holder != null and is_instance_valid(holder):
 		(holder as Node).queue_free()
 
 ## Whether an NPC's holder still stands, so a placement would duplicate it.
@@ -12695,6 +12698,9 @@ func _place_npc_record(rec: NpcSpawnNet.Record, group: Node3D) -> Dictionary:
 		holder.add_child(npc_plate)
 	group.add_child(holder)
 	_light_character(holder)
+	# Round 1175: an NPC fades in as every character does (READ, CICNPC's
+	# vslot 0x6c is CICharactor's FUN_009d17e0; AppearFade).
+	_appear_fades.start(holder)
 	_animate_skeleton(skeleton, idle_anim)
 	# Round 808: its idle fidget, from its template's table (_step_body_fidgets).
 	skeleton.set_meta(FIDGET_META, [idle_anim,
@@ -12790,6 +12796,7 @@ func _place_static_npc(rec: NpcSpawnNet.Record, group: Node3D, model: String, co
 		_retail_plate_look(npc_plate, NPC_NAME_COLOUR)
 		holder.add_child(npc_plate)
 	group.add_child(holder)
+	_appear_fades.start(holder)
 	_npc_holders[rec.uid] = holder
 	var fx := 0
 	if body.has_meta(AmbientParticles.META_ENTRIES) and OS.get_environment("OPENSRO_QA_AMBIENT") != "off":
@@ -36738,6 +36745,7 @@ func _fade_out_body(body: Node3D, free_click: bool = true) -> void:
 	var what := "monster %d" % int(body.get_meta("monster_id")) if body.has_meta("monster_id") \
 		else "player %d" % int(body.get_meta("character_id")) if body.has_meta("character_id") \
 		else "COS %d" % int(body.get_meta("cos_uid")) if body.has_meta("cos_uid") \
+		else "NPC %d" % int(body.get_meta("npc_uid")) if body.has_meta("npc_uid") \
 		else "ground item %d" % int(body.get_meta("ground_item_id", -1))
 	var started_ms := Time.get_ticks_msec()
 	print("World3D: %s fades out over %.1fs (ticks %d)" % [what, AppearFade.DISAPPEAR_SECONDS, started_ms])
