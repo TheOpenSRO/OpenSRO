@@ -75,36 +75,11 @@ const TILE_SIZE := 20.0
 ## real ground variety.
 const UNKNOWN_TILE_COLOR := Color(0.5, 0.5, 0.5)
 
-## The flat base surface's render priority, and every opaque pass's (round
-## 580, the white ground after a reconnect). The base and the textured
-## opaque passes above it are coplanar and drawn at equal depth under
-## GL_LEQUAL (drivers/gles3/rasterizer_scene_gles3.cpp, render_scene's
-## opaque pass; 4.2.2-stable), so whichever the opaque list draws LAST is
-## what shows. Godot 4.2.2 sorts that list with sort_by_key on a two-word
-## key whose most significant field is the material's priority and whose
-## least significant material field is the material RID's local index
-## (drivers/gles3/rasterizer_scene_gles3.h, GeometryInstanceSurface::sort:
-## key2 = material_id_hi | shader_id | flags | depth_layer | priority from
-## the low bit up, key1's top 16 bits material_id_low; SortByKey compares
-## key2 first; _geometry_instance_add_surface_with_material fills it from
-## p_mat_src.get_local_index()) -- and the base and the passes share one
-## shader, since BaseMaterial3D's shader key has no bit for a texture being
-## set (scene/resources/material.h, MaterialKey). Left at the same priority,
-## the RID indices decide, and after a world is freed RID_Alloc hands its
-## free slots back last-freed-first (core/templates/rid_owner.h), which put
-## some regions' base after their passes: the flat grey ground measured on
-## the render box after a reconnect (docs/RE_COMPLETION.md, the /groundprobe
-## round). A lower priority puts every base before every pass whatever the
-## RID indices are. SceneMaterialData::set_render_priority stores
-## `priority - RS::MATERIAL_RENDER_PRIORITY_MIN` (-128) in the key's 8 bits
-## (drivers/gles3/storage/material_storage.cpp), so -1 sorts below 0.
-## Forward+ has the same key layout and the same offset
-## (servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h,
-## the `sort` union; scene_shader_forward_clustered.cpp,
-## MaterialData::set_render_priority) -- read, not run. The alpha overlays
-## are in the transparent list, sorted by depth and priority apart from the
-## opaque one; they keep the default.
-const BASE_RENDER_PRIORITY := -1
+## Every opaque pass's render priority. Until round 1180 a flat base surface lay
+## under them, at -1 (round 580: two coplanar surfaces at one priority are drawn
+## in the order of their materials' RIDs, and after a reconnect that put the
+## base on top, the white ground). Every quad has exactly one opaque pass on the
+## same two triangles, so the base was never seen; it is gone.
 const PASS_RENDER_PRIORITY := 0
 
 ## Fallback vertex color -- see this file's top comment. This only matters
@@ -194,12 +169,10 @@ static func build_full_region_mesh_textured(region: MapmReader.ParsedRegion, tex
 ##   "arrays"      the Mesh.ARRAY_MAX-sized surface arrays (vertex, normal,
 ##                 uv, uv2, colour, index), exactly what the mesh is built from;
 ##   "texture_key" the real TextureInfo.ID whose texture the pass samples, or
-##                 -1 for none (the flat base, and the pass of quads whose
-##                 dominant ID did not resolve);
+##                 -1 for none (the pass of quads whose dominant ID did not
+##                 resolve);
 ##   "blend"       whether the pass is an alpha-blended overlay;
 ##   "unshaded"    whether the real lighting is baked into the vertex colour;
-##   "base"        true on the flat base surface only (absent elsewhere),
-##                 whose material is drawn first (BASE_RENDER_PRIORITY);
 ##   "overlay_rank", "overlay_count"  on an overlay only (round 786): its
 ##                 place in the region's ascending-key overlay order and how
 ##                 many there are, which set its render priority
@@ -236,8 +209,7 @@ static func build_full_region_surfaces_textured(region: MapmReader.ParsedRegion,
 ## The ArrayMesh of `surfaces` (build_full_region_surfaces_textured's
 ## output), one mesh surface per entry in order, each with the material
 ## the textured builder has always given it: the pass's texture
-## from texture_lookup (none for key -1), the base's lower render priority
-## (BASE_RENDER_PRIORITY, round 580), the vertex colour as albedo,
+## from texture_lookup (none for key -1), the vertex colour as albedo,
 ## unshaded when the light is baked, alpha-blended without depth writes for
 ## an overlay, and `lightmap` (lightmap_term's multiplier, round 610) as a
 ## MUL detail layer on UV2 when there is one. Main thread only: the mesh and
@@ -285,8 +257,6 @@ static func _surface_material(surface: Dictionary, texture_lookup: Dictionary, l
 			else:
 				push_error("MapmTerrainBuilder: surface texture %d is not in the lookup" % key)
 		var priority := PASS_RENDER_PRIORITY
-		if surface.get("base", false):
-			priority = BASE_RENDER_PRIORITY
 		if surface["blend"]:
 			priority = overlay_priority(surface)
 		return TerrainLight.material(tex, lightmap, surface.get("tint", Color.WHITE), surface["blend"], priority, key)
@@ -304,10 +274,7 @@ static func _surface_material(surface: Dictionary, texture_lookup: Dictionary, l
 	# Display values, as Compatibility reads them; decoded where the output
 	# is linear (Forward+), round 693's ShaderColour.
 	mat.vertex_color_is_srgb = ShaderColour.VERTEX_COLOR_IS_SRGB
-	# The base under every opaque pass in the opaque sort, whatever the
-	# materials' RID indices (BASE_RENDER_PRIORITY). The overlays are
-	# transparent and sorted apart; they keep the default, as do the passes.
-	mat.render_priority = BASE_RENDER_PRIORITY if surface.get("base", false) else PASS_RENDER_PRIORITY
+	mat.render_priority = PASS_RENDER_PRIORITY
 	if surface["unshaded"]:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if surface["blend"]:
@@ -350,8 +317,8 @@ static func _surface_material(surface: Dictionary, texture_lookup: Dictionary, l
 ## `surfaces_to_mesh(...).create_trimesh_shape().get_faces()` element by
 ## element on synthetic regions whose heights sit off the 0.0001 grid, which
 ## is what shows the snap (the Godot 4.2.2 build this project ships was not
-## read for it). Every surface is kept -- the base, the opaque passes and the
-## blend overlays repeat the same triangles -- so the shape is the one the
+## read for it). Every surface is kept -- the opaque passes and the blend
+## overlays repeat the same triangles -- so the shape is the one the
 ## terrain has always had, duplicates included.
 static func surface_faces(surfaces: Array) -> PackedVector3Array:
 	var total := 0
@@ -390,17 +357,14 @@ static func _surfaces_native(mapm_bytes: PackedByteArray, texture_lookup: Dictio
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = p["vertex"]
 		arrays[Mesh.ARRAY_NORMAL] = p["normal"]
-		if i > 0:
-			arrays[Mesh.ARRAY_TEX_UV] = p["uv"]
+		arrays[Mesh.ARRAY_TEX_UV] = p["uv"]
 		arrays[Mesh.ARRAY_TEX_UV2] = p["uv2"]
 		arrays[Mesh.ARRAY_COLOR] = p["color"]
 		arrays[Mesh.ARRAY_INDEX] = p["index"]
 		var surface := {"arrays": arrays, "texture_key": int(p["key"]), "blend": bool(p["blend"]), "unshaded": baked}
-		if i == 0:
-			surface["base"] = true
 		if dynamic:
 			surface["dynamic"] = true
-			surface["tint"] = _vertex_color() if i == 0 or int(p["key"]) == -1 else Color.WHITE
+			surface["tint"] = _vertex_color() if int(p["key"]) == -1 else Color.WHITE
 		if surface["blend"]:
 			surface["overlay_rank"] = overlays.size()
 			overlays.append(surface)
@@ -874,43 +838,7 @@ static func _textured_surfaces_from_cells(cells: Array, row_count: int, col_coun
 	for i in range(lit.size()):
 		lit[i] = _lit_vertex_color(normals[i], light_n, light_diffuse, light_ambient) if bake_light else Color.WHITE
 
-	# Base surface: one continuous mesh over the whole grid, colored by the
-	# real flat-color fallback. Real textured passes are drawn over it.
-	var base_colors := PackedColorArray()
-	base_colors.resize(positions.size())
-	for i in range(base_colors.size()):
-		var fallback := _vertex_color()
-		if dynamic:
-			base_colors[i] = lit[i]
-		else:
-			base_colors[i] = Color(fallback.r * lit[i].r, fallback.g * lit[i].g, fallback.b * lit[i].b) if bake_light else fallback
-
-	var base_indices := PackedInt32Array()
-	for r in range(row_count - 1):
-		for c in range(col_count - 1):
-			var i00 := r * col_count + c
-			var i10 := i00 + 1
-			var i01 := i00 + col_count
-			var i11 := i01 + 1
-			base_indices.append_array(PackedInt32Array([i00, i10, i11, i00, i11, i01]))
-
 	var surfaces: Array = []
-	var base_arrays := []
-	base_arrays.resize(Mesh.ARRAY_MAX)
-	base_arrays[Mesh.ARRAY_VERTEX] = positions
-	base_arrays[Mesh.ARRAY_NORMAL] = normals
-	base_arrays[Mesh.ARRAY_TEX_UV2] = uv2s
-	base_arrays[Mesh.ARRAY_COLOR] = base_colors
-	base_arrays[Mesh.ARRAY_INDEX] = base_indices
-	# The base's material: the vertex colour as albedo, and -- real lighting
-	# being already in the vertex colour, so the engine must not light it a
-	# second time -- unshaded when baked (_surface_material).
-	# "base" marks it for its render priority (BASE_RENDER_PRIORITY).
-	var base_surface := {"arrays": base_arrays, "texture_key": -1, "blend": false, "unshaded": bake_light, "base": true}
-	if dynamic:
-		base_surface["dynamic"] = true
-		base_surface["tint"] = _vertex_color()
-	surfaces.append(base_surface)
 
 	# `buffers` holds each quad's own dominant real texture, drawn fully
 	# opaque so the ground is never see-through; `blend_buffers` holds every

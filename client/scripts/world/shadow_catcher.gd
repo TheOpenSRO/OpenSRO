@@ -107,11 +107,15 @@ static func set_strength(s: float) -> void:
 	strength = clampf(s, 0.0, 1.0)
 	material().set_shader_parameter("k", k_at(strength))
 
-## Puts the catcher on (or takes it off) a terrain patch's base surface.
+## Puts the catcher on (or takes it off) a terrain patch: on every opaque pass,
+## which together cover each quad once (round 1180; the flat base until then).
 static func set_on(patch: MeshInstance3D, on: bool) -> void:
 	if patch == null or not is_instance_valid(patch) or patch.mesh == null or patch.mesh.get_surface_count() == 0:
 		return
-	var base: Material = patch.material_override if patch.material_override != null else patch.mesh.surface_get_material(0)
-	if base == null:
+	if patch.material_override != null:
+		patch.material_override.next_pass = material() if on else null
 		return
-	base.next_pass = material() if on else null
+	for i in patch.mesh.get_surface_count():
+		var pass_material := patch.mesh.surface_get_material(i)
+		if pass_material != null and pass_material.render_priority == MapmTerrainBuilder.PASS_RENDER_PRIORITY:
+			pass_material.next_pass = material() if on else null

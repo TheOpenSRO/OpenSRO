@@ -406,7 +406,7 @@ func _test_world_npc(world: Node) -> void:
 	world.set("_data_pk2", Pk2Reader.new())
 	(world.get("_npc_models") as Dictionary)[78500] = "synthetic\\npc.bsr"
 	(world.get("_npc_codes") as Dictionary)[78500] = "NPC_FADE_TEST"
-	(world.get("_npc_model_cache") as Dictionary)["synthetic\\npc.bsr"] = _synthetic_model("")
+	world.get("_npc_templates")._by_model["synthetic\\npc.bsr"] = _synthetic_model("")
 	var group := Node3D.new()
 	world.add_child(group)
 	var rec := NpcSpawnNet.Record.new()

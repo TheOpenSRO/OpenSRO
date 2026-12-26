@@ -192,8 +192,18 @@ func _test_layout() -> void:
 	_check(_vertex_mismatches(positions, heights, xf, flipped_row) == 0,
 		"every one of build_full_region_mesh's 97 x 97 vertices is the shape's sample, placed exactly")
 	var textured := MapmTerrainBuilder.build_full_region_surfaces_textured(region, {})
-	_check(_vertex_mismatches(textured[0]["arrays"][Mesh.ARRAY_VERTEX], heights, xf, flipped_row) == 0,
-		"and so is every vertex of the textured path's base surface")
+	var samples := {}
+	for p in positions:
+		samples[p] = false
+	var strays := 0
+	for surface: Dictionary in textured:
+		for p: Vector3 in surface["arrays"][Mesh.ARRAY_VERTEX]:
+			if samples.has(p):
+				samples[p] = true
+			else:
+				strays += 1
+	_check(strays == 0 and not samples.values().has(false),
+		"and so is every vertex of the textured path's passes, which use all of them (%d elsewhere)" % strays)
 	# Controls: the transposed grid and the plan's row-for-row layout.
 	var transposed := PackedFloat32Array()
 	transposed.resize(SIDE * SIDE)

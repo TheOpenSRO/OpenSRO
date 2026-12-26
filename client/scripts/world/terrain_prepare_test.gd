@@ -121,8 +121,8 @@ func _test_prepare_off_the_main_thread(S: GDScript) -> void:
 	_check(bad.is_empty(), "after the task the job still holds no Node and no Resource but Image (found %s)" % str(bad))
 	var surfaces: Array = job.get("surfaces", [])
 	var heights: PackedFloat32Array = job.get("heights", PackedFloat32Array())
-	_check(job.get("textured", false) and surfaces.size() >= 3,
-		"textured surfaces as data: the base, the fallback pass and ID 1's (got %d)" % surfaces.size())
+	_check(job.get("textured", false) and surfaces.size() >= 2,
+		"textured surfaces as data: the fallback pass and ID 1's (got %d)" % surfaces.size())
 	# Round 567: the collision is the region's height grid, not the faces.
 	_check(heights.size() == 97 * 97 and not job.has("faces"),
 		"the collision's height grid as data, 97 x 97, and no trimesh faces (%d heights; faces %s)" % [heights.size(), str(job.has("faces"))])
@@ -297,8 +297,8 @@ func _test_the_commit_wires_the_collision(S: GDScript, w: Node, job: Dictionary,
 		for i in range(patch_mesh.get_surface_count()):
 			var smat := patch_mesh.surface_get_material(i)
 			keys.append(smat.get_meta("terrain_texture_key", "none") if smat != null else "no material")
-	_check(keys.size() >= 3 and str(keys[0]) == "-1" and keys.has(1),
-		"every terrain material names its tile ID, -1 for the base (got %s)" % str(keys))
+	_check(keys.size() >= 2 and str(keys[0]) == "-1" and keys.has(1),
+		"every terrain material names its tile ID, -1 for the pass without one (got %s)" % str(keys))
 	var shape_node := _terrain_shape_node(w, "RealTerrain_97_168")
 	_check(shape_node != null, "the commit built RealTerrain_97_168/SubPatch with a body and a collision shape")
 	if shape_node != null:

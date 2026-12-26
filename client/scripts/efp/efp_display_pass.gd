@@ -20,7 +20,7 @@ class_name EfpDisplayPass
 ## everything the original has drawn before an effect -- the water, every
 ## object's blended meshes (READ, EfpEffect.RENDER_PRIORITY: an effect draws
 ## after its owner's meshes, the water before every above-water object).
-## 1. A compute pass turns the colour under the effects into the values the
+## 1. A full-screen draw turns the colour under the effects into the values the
 ##    screen will show (Godot's tone map forward and the sRGB encoding --
 ##    ObjectLight's tone map vector, the twins' srr_shown) into an 8-bit
 ##    buffer, as the original's back buffer is.
@@ -32,8 +32,10 @@ class_name EfpDisplayPass
 ##    scene's depth with no depth write (ZWRITEENABLE 0, READ) -- except a
 ##    glow pass draw, which the original draws with ZENABLE off
 ##    (FUN_00c43100). A second target marks the pixels drawn.
-## 3. A compute pass turns the marked pixels back into the linear values
+## 3. A second one turns the marked pixels back into the linear values
 ##    Godot's tone map and encoding turn into them (srr_unshown).
+## Both were compute passes until round 1180: MEASURED, any compute pass over
+## the screen costs an Intel HD 630 over 1 ms, a draw doing the same half.
 ##
 ## OURS:
 ## - The effects draw after every transparent surface, characters' included
@@ -100,6 +102,10 @@ var _fog := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0])
 var _disp: RID
 var _mask: RID
 var _fb: RID
+## The scene's colour as a target, for the way back (_decode).
+var _color: RID
+var _color_fb: RID
+var _color_format := -1
 var _size := Vector2i.ZERO
 var _mesh_buffers := {}
 ## Draw uniform sets by their resources' RIDs.
@@ -335,13 +341,11 @@ func _init_rd() -> void:
 	if OS.get_environment("OPENSRO_QA_FX_PASS") == "clip":
 		vs = vs.replace("gl_Position = scene.projection_matrix * vec4(v, 1.0);", "gl_Position = vec4(p.xy + vec2(float(gl_InstanceIndex) * 0.05, 0.0), 0.5, 1.0);")
 	_shader_draw = _compile({"vertex": vs, "fragment": DRAW_FRAGMENT})
-	_shader_in = _compile({"compute": ENCODE_COMPUTE})
-	_shader_out = _compile({"compute": DECODE_COMPUTE})
+	_shader_in = _compile({"vertex": SCREEN_VERTEX, "fragment": ENCODE_FRAGMENT})
+	_shader_out = _compile({"vertex": SCREEN_VERTEX, "fragment": DECODE_FRAGMENT})
 	if not (_shader_draw.is_valid() and _shader_in.is_valid() and _shader_out.is_valid()):
 		push_error("EfpDisplayPass: a shader did not compile")
 		return
-	_pipe_in = _rd.compute_pipeline_create(_shader_in)
-	_pipe_out = _rd.compute_pipeline_create(_shader_out)
 	var ss := RDSamplerState.new()
 	ss.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
@@ -363,11 +367,9 @@ func _compile(stages: Dictionary) -> RID:
 		src.source_vertex = stages["vertex"]
 	if stages.has("fragment"):
 		src.source_fragment = stages["fragment"]
-	if stages.has("compute"):
-		src.source_compute = stages["compute"]
 	var spirv := _rd.shader_compile_spirv_from_source(src)
-	for st in ["vertex", "fragment", "compute"]:
-		var err := spirv.get_stage_compile_error(RenderingDevice.SHADER_STAGE_VERTEX if st == "vertex" else (RenderingDevice.SHADER_STAGE_FRAGMENT if st == "fragment" else RenderingDevice.SHADER_STAGE_COMPUTE))
+	for st in ["vertex", "fragment"]:
+		var err := spirv.get_stage_compile_error(RenderingDevice.SHADER_STAGE_VERTEX if st == "vertex" else RenderingDevice.SHADER_STAGE_FRAGMENT)
 		if err != "":
 			push_error("EfpDisplayPass %s: %s" % [st, err])
 			return RID()
@@ -454,7 +456,7 @@ func _ensure_targets(size: Vector2i) -> bool:
 	tf.width = size.x
 	tf.height = size.y
 	tf.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
-	tf.usage_bits = RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	tf.usage_bits = RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
 	_disp = _rd.texture_create(tf, RDTextureView.new())
 	_mask = _rd.texture_create(tf, RDTextureView.new())
 	_fb = _rd.framebuffer_create([_disp, _mask])
@@ -501,20 +503,24 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 		y1 = size.y
 	if x1 <= x0 or y1 <= y0:
 		return
-	var groups := Vector2i((x1 - x0 + 7) / 8, (y1 - y0 + 7) / 8)
+	var area := Rect2(x0, y0, x1 - x0, y1 - y0)
 	_rd.buffer_update(_fog_ubo, 0, 32, _fog.to_byte_array())
 	var tm := PackedFloat32Array([_tonemap.x, _tonemap.y, _tonemap.z, qa_debug]).to_byte_array()
 	tm.append_array(PackedInt32Array([x0, y0, x1, y1]).to_byte_array())
-	# 1. The colour under the effects, as the screen will show it.
-	_compute(_pipe_in, _image_set(_shader_in, color), tm, groups)
-	# 2. The effects, back to front.
 	var fb_format := _rd.framebuffer_get_format(_fb)
 	var scene_ubo := rsd.get_uniform_buffer()
 	var dl := _rd.draw_list_begin(_fb, RenderingDevice.DRAW_DEFAULT_ALL)
 	if fb_format != _fb_format:
 		_pipelines.clear()
+		if _pipe_in.is_valid():
+			_rd.free_rid(_pipe_in)
+		_pipe_in = _screen_pipeline(_shader_in, fb_format, 2, true)
 		_fb_format = fb_format
 		_prepared.clear()
+	# 1. The colour under the effects, as the screen will show it.
+	_rd.draw_list_enable_scissor(dl, area)
+	_draw_screen(dl, _shader_in, _pipe_in, [color], tm)
+	# 2. The effects, back to front.
 	if depth != _set_depth or scene_ubo != _set_ubo:
 		_sets.clear()
 		_set_depth = depth
@@ -530,7 +536,7 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 			_rd.draw_list_draw(dl, false, d[3], d[4])
 		drawn_nodes = _prepared.size()
 		_rd.draw_list_end()
-		_compute(_pipe_out, _image_set(_shader_out, color), tm, groups)
+		_decode(color, tm, area)
 		render_usec = Time.get_ticks_usec() - t0
 		_render_sum += render_usec
 		_render_frames += 1
@@ -573,32 +579,50 @@ func _render_callback(type: int, render_data: RenderData) -> void:
 		_prepared.append([pipe, uset, pc, n, mesh.size() / 8])
 		drawn_nodes += 1
 	_rd.draw_list_end()
-	# 3. The marked pixels back to linear.
-	_compute(_pipe_out, _image_set(_shader_out, color), tm, groups)
+	_decode(color, tm, area)
 	render_usec = Time.get_ticks_usec() - t0
 	_render_sum += render_usec
 	_render_frames += 1
 
-func _compute(pipe: RID, uset: RID, pc: PackedByteArray, groups: Vector2i) -> void:
-	var cl := _rd.compute_list_begin()
-	_rd.compute_list_bind_compute_pipeline(cl, pipe)
-	_rd.compute_list_bind_uniform_set(cl, uset, 0)
-	_rd.compute_list_set_push_constant(cl, pc, pc.size())
-	_rd.compute_list_dispatch(cl, groups.x, groups.y, 1)
-	_rd.compute_list_end()
-
-## The compute passes' images: the scene's colour, the display buffer, the
-## mask.
-func _image_set(shader: RID, color: RID) -> RID:
+## A full-screen step (SCREEN_VERTEX) reading `textures` by texel.
+func _draw_screen(dl: int, shader: RID, pipe: RID, textures: Array[RID], pc: PackedByteArray) -> void:
 	var us: Array[RDUniform] = []
-	var ids := [color, _disp, _mask]
-	for b in 3:
+	for b in textures.size():
 		var u := RDUniform.new()
-		u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+		u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 		u.binding = b
-		u.add_id(ids[b])
+		u.add_id(_depth_sampler)
+		u.add_id(textures[b])
 		us.append(u)
-	return UniformSetCacheRD.get_cache(shader, 0, us)
+	_rd.draw_list_bind_render_pipeline(dl, pipe)
+	_rd.draw_list_bind_uniform_set(dl, UniformSetCacheRD.get_cache(shader, 0, us), 0)
+	_rd.draw_list_set_push_constant(dl, pc, pc.size())
+	_rd.draw_list_draw(dl, false, 1, 3)
+
+## 3. The marked pixels back to linear, into the scene's colour.
+func _decode(color: RID, pc: PackedByteArray, area: Rect2) -> void:
+	if color != _color or not _color_fb.is_valid() or not _rd.framebuffer_is_valid(_color_fb):
+		_color = color
+		_color_fb = _rd.framebuffer_create([color])
+		var format := _rd.framebuffer_get_format(_color_fb)
+		if format != _color_format:
+			if _pipe_out.is_valid():
+				_rd.free_rid(_pipe_out)
+			_color_format = format
+			_pipe_out = _screen_pipeline(_shader_out, format, 1, false)
+	var dl := _rd.draw_list_begin(_color_fb, RenderingDevice.DRAW_DEFAULT_ALL)
+	_rd.draw_list_enable_scissor(dl, area)
+	_draw_screen(dl, _shader_out, _pipe_out, [_disp, _mask], pc)
+	_rd.draw_list_end()
+
+func _screen_pipeline(shader: RID, format: int, targets: int, alpha: bool) -> RID:
+	var blend := RDPipelineColorBlendState.new()
+	for i in targets:
+		var a := RDPipelineColorBlendStateAttachment.new()
+		a.write_a = alpha
+		blend.attachments.append(a)
+	return _rd.render_pipeline_create(shader, format, RenderingDevice.INVALID_FORMAT_ID, RenderingDevice.RENDER_PRIMITIVE_TRIANGLES,
+		RDPipelineRasterizationState.new(), RDPipelineMultisampleState.new(), RDPipelineDepthStencilState.new(), blend)
 
 ## A draw's uniform set: the scene's data, the instances, the mesh, the
 ## texture and the scene's depth (UniformSetCacheRD keeps it while its
@@ -711,47 +735,45 @@ vec3 unshown(vec3 d) {
 }
 """
 
-const ENCODE_COMPUTE := """#version 450
-layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-layout(rgba16f, set = 0, binding = 0) uniform restrict readonly image2D color_image;
-layout(rgba8, set = 0, binding = 1) uniform restrict writeonly image2D disp_image;
-layout(rgba8, set = 0, binding = 2) uniform restrict writeonly image2D mask_image;
-""" + TONEMAP_GLSL + """
+## One triangle over the whole target; the draw's scissor is the effects' rect.
+const SCREEN_VERTEX := """#version 450
 void main() {
-	ivec2 p = ivec2(gl_GlobalInvocationID.xy) + params.rect.xy;
-	if (p.x >= params.rect.z || p.y >= params.rect.w) {
-		return;
-	}
-	vec4 c = imageLoad(color_image, p);
-	imageStore(disp_image, p, vec4(shown(c.rgb), 1.0));
-	imageStore(mask_image, p, vec4(0.0));
+	vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
+	gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }
 """
 
-const DECODE_COMPUTE := """#version 450
-layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-layout(rgba16f, set = 0, binding = 0) uniform restrict image2D color_image;
-layout(rgba8, set = 0, binding = 1) uniform restrict readonly image2D disp_image;
-layout(rgba8, set = 0, binding = 2) uniform restrict readonly image2D mask_image;
+const ENCODE_FRAGMENT := """#version 450
+layout(set = 0, binding = 0) uniform sampler2D color_image;
+layout(location = 0) out vec4 o_disp;
+layout(location = 1) out vec4 o_mask;
 """ + TONEMAP_GLSL + """
 void main() {
-	ivec2 p = ivec2(gl_GlobalInvocationID.xy) + params.rect.xy;
-	if (p.x >= params.rect.z || p.y >= params.rect.w) {
-		return;
-	}
+	o_disp = vec4(shown(texelFetch(color_image, ivec2(gl_FragCoord.xy), 0).rgb), 1.0);
+	o_mask = vec4(0.0);
+}
+"""
+
+## Its alpha is not written (_screen_pipeline).
+const DECODE_FRAGMENT := """#version 450
+layout(set = 0, binding = 0) uniform sampler2D disp_image;
+layout(set = 0, binding = 1) uniform sampler2D mask_image;
+layout(location = 0) out vec4 o_color;
+""" + TONEMAP_GLSL + """
+void main() {
+	ivec2 p = ivec2(gl_FragCoord.xy);
 	if (params.tm.w > 2.5 && p.x < 100) {
-		imageStore(color_image, p, vec4(0.0, 1.0, 0.0, 1.0));
+		o_color = vec4(0.0, 1.0, 0.0, 1.0);
 		return;
 	}
-	if (imageLoad(mask_image, p).r < 0.5) {
-		return;
+	if (texelFetch(mask_image, p, 0).r < 0.5) {
+		discard;
 	}
 	if (params.tm.w > 1.5) {
-		imageStore(color_image, p, vec4(1.0, 0.0, 1.0, 1.0));
+		o_color = vec4(1.0, 0.0, 1.0, 1.0);
 		return;
 	}
-	vec4 c = imageLoad(color_image, p);
-	imageStore(color_image, p, vec4(unshown(imageLoad(disp_image, p).rgb), c.a));
+	o_color = vec4(unshown(texelFetch(disp_image, p, 0).rgb), 1.0);
 }
 """
 

@@ -448,7 +448,7 @@ pub struct GroundLight {
     pub dynamic: bool,
 }
 
-/// MapmTerrainBuilder._textured_surfaces_from_cells over a whole region: the base surface first,
+/// MapmTerrainBuilder._textured_surfaces_from_cells over a whole region: the opaque passes first,
 /// then the opaque passes and the blended ones, each by ascending key. `known` holds the texture
 /// ids the region's lookup has. The arithmetic is GDScript's: 64-bit floats, stored as 32.
 pub fn ground_surfaces(m: &Mapm, tile_size: f64, known: &[i32], light: GroundLight) -> Vec<GroundBuffer> {
@@ -512,13 +512,6 @@ pub fn ground_surfaces(m: &Mapm, tile_size: f64, known: &[i32], light: GroundLig
         let ch = |i: usize| (tint as f64 * l[i] as f64) as f32;
         [ch(0), ch(1), ch(2), a]
     };
-    let mut base = GroundBuffer { key: -1, ..Default::default() };
-    base.colors = lit
-        .iter()
-        .map(|&l| if dynamic { [l[0], l[1], l[2], 1.0] } else { tinted(UNKNOWN_TILE, l, 1.0) })
-        .collect();
-    base.indices.reserve((N - 1) * (N - 1) * 6);
-
     let mut opaque: BTreeMap<i32, GroundBuffer> = BTreeMap::new();
     let mut blended: BTreeMap<i32, GroundBuffer> = BTreeMap::new();
     let emit = |buf: &mut GroundBuffer, r: usize, c: usize, idx: [usize; 4], alphas: [f32; 4], repeat: f64, tint: f32| {
@@ -539,7 +532,6 @@ pub fn ground_surfaces(m: &Mapm, tile_size: f64, known: &[i32], light: GroundLig
         for c in 0..N - 1 {
             let i00 = r * N + c;
             let idx = [i00, i00 + 1, i00 + N + 1, i00 + N];
-            base.indices.extend_from_slice(&[i00, i00 + 1, i00 + N + 1, i00, i00 + N + 1, i00 + N].map(|i| i as i32));
             // The corners' distinct keys in the order met, with their counts.
             let mut met = [(-1i32, 0usize); 4];
             let mut n = 0;
@@ -578,11 +570,7 @@ pub fn ground_surfaces(m: &Mapm, tile_size: f64, known: &[i32], light: GroundLig
             }
         }
     }
-    base.positions = positions;
-    base.normals = normals;
-    base.uv2s = uv2s;
-    let mut out = vec![base];
-    out.extend(opaque.into_values());
+    let mut out: Vec<GroundBuffer> = opaque.into_values().collect();
     out.extend(blended.into_values());
     out
 }

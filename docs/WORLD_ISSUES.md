@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1180 — A hidden ground layer and two compute passes less
+
+- MEASURED, four views of Jangan offline, the old and the new build taking turns: three Intel HD 630 PCs 19.8-20.5 ms a frame to 17.5-18.7 (about 10 %); an AMD handheld (Z1 Extreme) 9.3-9.6 to 9.0-9.5, within its noise.
+- The ground had a flat base surface under its textured passes (round 580's white ground was that layer on top). Every quad has one opaque pass on the same two triangles, so it was never seen. It is no longer built: about 200,000 triangles a frame in Jangan, a quarter to a third of what is drawn. With Shadow Detail up, the ground's shadows lie on the opaque passes instead (`ShadowCatcher.set_on`).
+- `EfpDisplayPass` turns the screen into display values and back with two draws, not two compute passes. MEASURED on the HD 630: 1.9 ms to 0.4-0.8. Any compute pass over the screen costs that chip over 1 ms.
+- Before and after pictures (Jangan, the Hotan waterfall) differ only where something moves: clouds, water.
+- MEASURED and not kept:
+  - Occlusion culling with the buildings' collision as occluders: 8-37 % fewer objects drawn, but between 1.5 ms less and 1.6 ms more a frame on the HD 630 and nothing on the handheld.
+  - No depth pre-pass: the opaque pass grows by what the pre-pass took.
+- OPEN: 22 glowing or see-through map objects in Jangan read the screen, so Godot copies it and shrinks it in steps every frame (1.2 ms HD 630, 0.7 handheld). One plain draw does it in 0.75 and 0.33 (MEASURED in a prototype); every camera that shows such an object would need it.
+- OPEN: the ground's blended passes cost the HD 630 1.6 ms, the fog pass with its depth copy about 1.
+
 ## Round 1179 — The start does not wait for a silent network
 
 - The update check has 5 seconds (OURS). It had no limit, and the login screen waits for it: MEASURED, a connection that never answered held the first screen for the 28 s of the run.

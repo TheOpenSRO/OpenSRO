@@ -677,7 +677,8 @@ func _texture_files() -> Dictionary:
 	return out
 
 ## A terrain surface's part in MapmTerrainBuilder._textured_surfaces_from_cells:
-## surface 0 the flat base, then one opaque pass per dominant tile ID
+## surface 0 the flat base (none since round 1180; the meta "terrain_base"
+## marks one), then one opaque pass per dominant tile ID
 ## ("opaque_flat" when it has no texture: the quads whose ID did not resolve),
 ## then the alpha overlays.
 static func surface_kind(mat: BaseMaterial3D, i: int) -> String:
@@ -687,7 +688,7 @@ static func surface_kind(mat: BaseMaterial3D, i: int) -> String:
 		return "overlay"
 	if mat.albedo_texture != null:
 		return "opaque"
-	return "base" if i == 0 else "opaque_flat"
+	return "base" if i == 0 and mat.has_meta("terrain_base") else "opaque_flat"
 
 static func _param_matches(mat: BaseMaterial3D) -> bool:
 	if mat.albedo_texture == null:
@@ -841,7 +842,7 @@ func _probe_regions() -> void:
 				opaque += 1
 				opaque_rids.append(_rid_index(mat.get_rid()))
 				pass_priority = mini(pass_priority, mat.render_priority)
-			elif i == 0:
+			elif i == 0 and mat.has_meta("terrain_base"):
 				base = _rid_index(mat.get_rid())
 				base_priority = mat.render_priority
 			else:
@@ -1323,6 +1324,8 @@ func _fix_state() -> String:
 		regions += 1
 		if int(base[key]) < int(lowest[key]):
 			fixed += 1
+	if regions == 0:
+		return "no base surface (round 1180 removed it, so nothing can cover the passes)"
 	var verdict := "with the fix" if regions > 0 and fixed == regions else ("WITHOUT the fix" if fixed == 0 else "partly fixed")
 	return "%s: %d of %d regions draw their base first by render priority" % [verdict, fixed, regions]
 

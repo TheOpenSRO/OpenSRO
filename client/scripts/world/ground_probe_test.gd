@@ -29,6 +29,17 @@ func _check(cond: bool, msg: String) -> void:
 
 ## World3D.gd needs the NetClient autoload registered before it compiles,
 ## which is the case in _initialize and not in _init (world3d_reentry_test.gd).
+## The flat base the ground had under its opaque pass until round 1180, put back
+## for the probe, whose base steps tell the old white ground apart (round 580):
+## untextured, on the same triangles, at a lower render priority.
+static func _with_old_base(surfaces: Array, lookup: Dictionary, lightmap: Texture2D) -> ArrayMesh:
+	var all := [{"arrays": surfaces[0]["arrays"], "texture_key": -1, "blend": false, "unshaded": true}]
+	all.append_array(surfaces)
+	var m := MapmTerrainBuilder.surfaces_to_mesh(all, lookup, lightmap)
+	m.surface_get_material(0).set_meta("terrain_base", true)
+	m.surface_get_material(0).render_priority = MapmTerrainBuilder.PASS_RENDER_PRIORITY - 1
+	return m
+
 func _initialize() -> void:
 	_test_console_routes_the_command()
 	var P := load("res://scripts/world/ground_probe.gd") as GDScript
@@ -169,7 +180,7 @@ func _test_probe_on_a_synthetic_world(P: GDScript, S: GDScript) -> void:
 	w.add_child(group)
 	var patch := MeshInstance3D.new()
 	patch.name = "SubPatch"
-	patch.mesh = MapmTerrainBuilder.surfaces_to_mesh(surfaces, lookup, lightmap)
+	patch.mesh = _with_old_base(surfaces, lookup, lightmap)
 	group.add_child(patch)
 	# One placed object, for the contrast lines.
 	var objects := Node3D.new()

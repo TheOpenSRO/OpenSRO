@@ -57,6 +57,17 @@ func _check(cond: bool, msg: String) -> void:
 		print("FAIL " + msg)
 		_failures += 1
 
+## The flat base the ground had under its opaque pass until round 1180, put back
+## for the probe, whose base steps tell the old white ground apart (round 580):
+## untextured, on the same triangles, at a lower render priority.
+static func _with_old_base(surfaces: Array, lookup: Dictionary, lightmap: Texture2D) -> ArrayMesh:
+	var all := [{"arrays": surfaces[0]["arrays"], "texture_key": -1, "blend": false, "unshaded": true}]
+	all.append_array(surfaces)
+	var m := MapmTerrainBuilder.surfaces_to_mesh(all, lookup, lightmap)
+	m.surface_get_material(0).set_meta("terrain_base", true)
+	m.surface_get_material(0).render_priority = MapmTerrainBuilder.PASS_RENDER_PRIORITY - 1
+	return m
+
 func _initialize() -> void:
 	var P := load("res://scripts/world/ground_probe.gd") as GDScript
 	_check(P != null and P.can_instantiate(), "ground_probe.gd loads and can instantiate (absent before round 579)")
@@ -282,7 +293,7 @@ func _make_world() -> Node3D:
 		w.add_child(group)
 		var patch := MeshInstance3D.new()
 		patch.name = "SubPatch"
-		patch.mesh = MapmTerrainBuilder.surfaces_to_mesh(surfaces, lookup, lightmap)
+		patch.mesh = _with_old_base(surfaces, lookup, lightmap)
 		group.add_child(patch)
 	return w
 

@@ -110,8 +110,8 @@ impl SrNativeTerrain {
     }
 
     /// MapmTerrainBuilder.build_full_region_surfaces_textured's vertex buffers from the `.m` file's
-    /// bytes: one Dictionary a pass in draw order, {key, blend, vertex, normal, uv (empty for the
-    /// first, the base), uv2, color, index}. Empty on a file the reader refuses.
+    /// bytes: one Dictionary a pass in draw order, {key, blend, vertex, normal, uv, uv2,
+    /// color, index}. Empty on a file the reader refuses.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn ground_surfaces(

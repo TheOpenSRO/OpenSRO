@@ -129,8 +129,9 @@ static func _mesh_fingerprint(mesh: ArrayMesh) -> Array:
 ## hold both paths to it from here on. Per surface: vertex count, index
 ## count, index sum, position x/y/z sums, UV and UV2 sums (thousandths), then
 ## textured, transparency, shading mode, depth draw mode, ao, ao on UV2.
-## Case A: base, the -1 fallback pass, opaque 1, opaque 2, blend 2. Case B:
-## base, the -1 pass, opaque 1 -- ID 2 unresolved, so no overlay.
+## Case A: the -1 fallback pass, opaque 1, opaque 2, blend 2. Case B: the -1
+## pass, opaque 1 -- ID 2 unresolved, so no overlay. (Round 1180 dropped each
+## case's first row, the flat base; the other rows are untouched.)
 ## **Round 610 changed two columns on purpose**, by the texture rules read out
 ## of the retail client (MapmTerrainBuilder.TEXTURE_MATRIX_SCALES and
 ## lightmap_coord): every UV sum is the round-565 one times 0.25 (the fixture's
@@ -138,13 +139,11 @@ static func _mesh_fingerprint(mesh: ArrayMesh) -> Array:
 ## one times 0.998046875 plus 2 * 0.0009765625 per vertex. Everything else is
 ## the round-565 run's.
 const PRE_SPLIT_FINGERPRINTS := [
-	[[9409, 55296, 260112384, 9032640000, 1671038683, 9032640000, 0, 9409000, false, 0, 1, 0, false, false],
-		[12288, 18432, 113233920, 11796480000, 3200778612, 19660800000, 393216000, 16376000, false, 0, 1, 0, false, false],
+	[[12288, 18432, 113233920, 11796480000, 3200778612, 19660800000, 393216000, 16376000, false, 0, 1, 0, false, false],
 		[12288, 18432, 113233920, 5898240000, 1345782128, 7864320000, 172032000, 7178000, true, 0, 1, 0, false, false],
 		[12288, 18432, 113233920, 17694720000, 2000486768, 7864320000, 319488000, 13310000, true, 0, 1, 0, false, false],
 		[256, 384, 48896, 243200000, 34714888, 163840000, 5088000, 212086, true, 1, 1, 2, false, false]],
-	[[9409, 55296, 260112384, 9032640000, 1671038683, 9032640000, 0, 9409000, false, 0, 0, 0, true, true],
-		[24576, 36864, 452960256, 29491200000, 5201265380, 27525120000, 712704000, 29686000, false, 0, 0, 0, true, true],
+	[[24576, 36864, 452960256, 29491200000, 5201265380, 27525120000, 712704000, 29686000, false, 0, 0, 0, true, true],
 		[12288, 18432, 113233920, 5898240000, 1345782128, 7864320000, 172032000, 7178000, true, 0, 0, 0, true, true]],
 ]
 ## The untextured fallback's one surface on the pre-split builder
@@ -228,55 +227,53 @@ func _test_surfaces_path() -> void:
 	_check(MapmTerrainBuilder.build_full_region_arrays(MapmReader.ParsedRegion.new()).is_empty(),
 		"build_full_region_arrays rejects a region without a real 6x6 block grid")
 
-## Round 580, the white ground after a reconnect: the flat base and the
-## textured opaque passes are coplanar, and Godot's opaque sort puts a lower
-## render priority first before it looks at the material's RID index
-## (MapmTerrainBuilder.BASE_RENDER_PRIORITY's comment has the 4.2.2 source).
-## So in every mesh the builder makes, the base's priority must be strictly
-## below every opaque pass's -- the textured ones and the flat -1 fallback
-## pass -- and the overlays keep the default. Before the fix every material
-## was at 0 and this failed. Read off the materials the builder makes: the
-## headless renderer is RasterizerDummy, which keeps no render list to sort
-## (its material storage allocates no RIDs), so the order itself is measured
-## live (/groundprobe's unfix_inverted), not here.
-func _test_base_drawn_first() -> void:
+## Round 1180: no flat base lies under the opaque passes any more (round 580's
+## white ground was that base drawn on top). It may be left out because every
+## quad of the grid has exactly one opaque pass, on both its triangles, the
+## quads without a texture included.
+func _test_ground_covered_once() -> void:
 	var region := _fixture_region()
 	var cases := _fixture_cases()
 	for n in range(cases.size()):
 		var c: Array = cases[n]
-		var mesh := MapmTerrainBuilder.build_full_region_mesh_textured(region, c[0], c[1], c[2], c[3], c[4])
 		var surfaces := MapmTerrainBuilder.build_full_region_surfaces_textured(region, c[0], c[2], c[3], c[4])
-		var from_data := MapmTerrainBuilder.surfaces_to_mesh(surfaces, c[0], c[1])
-		for pair in [["build_full_region_mesh_textured", mesh], ["surfaces_to_mesh", from_data]]:
-			var m: ArrayMesh = pair[1]
-			var base := m.surface_get_material(0) as StandardMaterial3D
-			var passes := 0
-			var overlays := 0
-			var lowest_pass := 1000
-			var overlay_default := true
-			for i in range(1, m.get_surface_count()):
-				var mat := m.surface_get_material(i) as StandardMaterial3D
-				if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-					overlays += 1
-					# Round 786: each at its own rank's priority, all in the
-					# overlays' band (terrain_overlay_order_test.gd).
-					overlay_default = overlay_default and mat.render_priority >= WorldFog.GROUND_OVERLAY_PRIORITY_FIRST \
-						and mat.render_priority <= WorldFog.GROUND_OVERLAY_PRIORITY
-				else:
-					passes += 1
-					lowest_pass = mini(lowest_pass, mat.render_priority)
-			_check(base != null and base.albedo_texture == null and passes > 0 and base.render_priority < lowest_pass,
-				"case %d, %s: the base's render priority (%d) is below every one of its %d opaque passes' (lowest %d)" % [
-					n, pair[0], base.render_priority if base != null else 999, passes, lowest_pass])
-			_check(overlays == 0 or overlay_default,
-				"case %d, %s: the %d overlays are drawn before the water and the fog pass (render priority %d..%d, rounds 702, 780 and 786)" % [n, pair[0], overlays, WorldFog.GROUND_OVERLAY_PRIORITY_FIRST, WorldFog.GROUND_OVERLAY_PRIORITY])
-	# The data carries which surface is the base: only surface 0.
-	var marked: Array[int] = []
-	var surfaces := MapmTerrainBuilder.build_full_region_surfaces_textured(region, cases[0][0])
-	for i in range(surfaces.size()):
-		if surfaces[i].get("base", false):
-			marked.append(i)
-	_check(marked == [0], "only surface 0 is marked as the base (got %s)" % str(marked))
+		var covered := {}
+		var triangles := 0
+		var after_overlay := false
+		var overlay_seen := false
+		for s: Dictionary in surfaces:
+			if s["blend"]:
+				overlay_seen = true
+				continue
+			after_overlay = after_overlay or overlay_seen
+			var v: PackedVector3Array = s["arrays"][Mesh.ARRAY_VERTEX]
+			var ix: PackedInt32Array = s["arrays"][Mesh.ARRAY_INDEX]
+			for t in range(0, ix.size(), 3):
+				var mid := (v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3.0
+				covered[Vector2i(roundi(mid.x * 3.0), roundi(mid.z * 3.0))] = true
+				triangles += 1
+		_check(triangles == 96 * 96 * 2 and covered.size() == triangles,
+			"case %d: the opaque passes cover each of the 96 x 96 quads' two triangles once (%d drawn, %d places)" % [n, triangles, covered.size()])
+		_check(not after_overlay, "case %d: every opaque pass comes before the overlays" % n)
+		var m := MapmTerrainBuilder.surfaces_to_mesh(surfaces, c[0], c[1])
+		var band_ok := true
+		for i in range(m.get_surface_count()):
+			var p := m.surface_get_material(i).render_priority
+			band_ok = band_ok and (p == MapmTerrainBuilder.PASS_RENDER_PRIORITY if not surfaces[i]["blend"]
+				else p >= WorldFog.GROUND_OVERLAY_PRIORITY_FIRST and p <= WorldFog.GROUND_OVERLAY_PRIORITY)
+		_check(band_ok, "case %d: overlays are drawn before the water and the fog pass (rounds 702, 780 and 786), the opaque passes at 0" % n)
+		# The ground's shadows lie on every opaque pass and on no overlay.
+		var patch := MeshInstance3D.new()
+		patch.mesh = m
+		ShadowCatcher.set_on(patch, true)
+		var shadow_ok := true
+		for i in range(m.get_surface_count()):
+			shadow_ok = shadow_ok and (m.surface_get_material(i).next_pass != null) == (not surfaces[i]["blend"])
+		ShadowCatcher.set_on(patch, false)
+		for i in range(m.get_surface_count()):
+			shadow_ok = shadow_ok and m.surface_get_material(i).next_pass == null
+		_check(shadow_ok, "case %d: the shadow catcher goes on each opaque pass and comes off again" % n)
+		patch.free()
 
 static func _builder_script() -> Object:
 	return load("res://scripts/assets/mapm_terrain_builder.gd")
@@ -373,8 +370,8 @@ func _test_retail_lightmap() -> void:
 			all_mul = false
 	_check(all_mul, "every terrain surface multiplies by the lightmap on UV2, baked (unshaded) or not")
 	var uv2: PackedVector2Array = surfaces[0]["arrays"][Mesh.ARRAY_TEX_UV2]
-	_check(uv2[97 * 3 + 7].is_equal_approx(Vector2(7.0 / 96.0 * 0.998046875 + 0.0009765625, 3.0 / 96.0 * 0.998046875 + 0.0009765625)),
-		"UV2 at grid (row 3, col 7) is retail's lightmap coordinate (got %s)" % str(uv2[97 * 3 + 7]))
+	_check(uv2[4 * (96 * 3 + 7)].is_equal_approx(Vector2(7.0 / 96.0 * 0.998046875 + 0.0009765625, 3.0 / 96.0 * 0.998046875 + 0.0009765625)),
+		"UV2 at grid (row 3, col 7) is retail's lightmap coordinate (got %s)" % str(uv2[4 * (96 * 3 + 7)]))
 
 func _init() -> void:
 	# build_mesh: a single real block.
@@ -507,24 +504,22 @@ func _init() -> void:
 	var textured_mesh := MapmTerrainBuilder.build_full_region_mesh_textured(region_textured, texture_lookup)
 	_check(textured_mesh != null, "builds a textured full-region mesh")
 	if textured_mesh != null:
-		# Surface 0 is the whole-grid flat-color base; then one **opaque**
+		# One **opaque**
 		# surface per real texture that is dominant in some quad; then one
 		# **alpha-blended** surface per real texture that appears in a quad
 		# without dominating it. See _textured_surfaces_from_cells'
 		# doc comment (reworked 2026-09-06 to real per-vertex splatting).
-		_check(textured_mesh.get_surface_count() >= 4,
-			"base + an opaque surface per real texture + at least one blend surface (got %d)" % textured_mesh.get_surface_count())
+		_check(textured_mesh.get_surface_count() >= 3,
+			"an opaque surface per real texture + at least one blend surface (got %d)" % textured_mesh.get_surface_count())
 		var expected_size := MapmReader.BLOCKS_PER_SIDE * (GW - 1) + 1
 		var expected_quad_indices := 2 * 3 * (expected_size - 1) * (expected_size - 1)
-		var base_arrays := textured_mesh.surface_get_arrays(0)
-		_check(base_arrays[Mesh.ARRAY_INDEX].size() == expected_quad_indices, "base surface alone covers every real quad (got %d indices)" % base_arrays[Mesh.ARRAY_INDEX].size())
 
 		# Split the textured surfaces into opaque and blended, then check
 		# each group's real invariants.
 		var opaque_indices := 0
 		var blend_indices := 0
 		var blend_alphas := {}
-		for i in range(1, textured_mesh.get_surface_count()):
+		for i in range(textured_mesh.get_surface_count()):
 			var mat: StandardMaterial3D = textured_mesh.surface_get_material(i)
 			var arrays := textured_mesh.surface_get_arrays(i)
 			_check(mat.vertex_color_use_as_albedo, "textured surface uses vertex color as albedo")
@@ -587,7 +582,7 @@ func _init() -> void:
 	_check(MapmTerrainBuilder.build_full_region_water_mesh(MapmReader.ParsedRegion.new(), tile_table) == null, "rejects a region without a real 6x6 block grid")
 
 	_test_surfaces_path()
-	_test_base_drawn_first()
+	_test_ground_covered_once()
 	_test_retail_texcoords()
 	_test_retail_lightmap()
 
