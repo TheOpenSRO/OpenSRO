@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1179 — the red mark on fortress weapons
+
+- Bit 0x400 of the client's use check (c:0x8bb570) is the fortress weapons (3/1/6/16; not job weapons, as
+  round 1167 had it). READ: the player's guild position (the roster's +0x5c) must be one the item names
+  (+0x2c4, param5; MEASURED 35 on every row: commander, deputy, engineer). With no guild it passes. The server
+  has asked the same since round 1065; now the icon shows it, and follows a change of position.
+- Bit 0x800 is a rental's state (+0x168's +0x10: 0 not begun, 1 running, 2 run out, 3 none). The data has no
+  rentals, so nothing is built.
+- Test: `ui/hud/durability829_test.gd`.
+
 ## Round 1178 — a hidden player goes at once
 
 - READ: a player whose body mode is 4, 6 or 7 leaves without the 1.5 s fade (c:0x9daf10), and the nearest
@@ -7654,8 +7664,7 @@ stays on the box for older revisions through `GODOT_BIN`).
     be met, others are passed over), Str, Int, the sex, the race, and armour that does not go with what is worn in
     slots 0..5: garments and robes on one side, the other armour on the other.
   - An item that is only broken keeps the broken mark; any other failure shows this one instead.
-  - Closes round 829's OPEN. Not built (OPEN): the job weapons' check (3/1/6/16, bit 0x400) and the item's own
-    state (+0x178, bit 0x800).
+  - Closes round 829's OPEN. The two bits left then, 0x400 and 0x800: round 1179.
 - **The chat's flood block** (c:0x7ad400, c:0x7a9bb0, c:0x7a9f70). A line without a channel mark counts. The fourth
   within 4 s or the sixth within 10 s is kept back and the box is shut for 10 s, the seconds shown beside it
   (UIIT_STT_CANT_CHATTING); Enter meanwhile gives UIIT_MSG_CANT_CHATTING and empties the box.

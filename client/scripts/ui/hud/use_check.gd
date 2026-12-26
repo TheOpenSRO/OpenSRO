@@ -9,8 +9,10 @@ extends RefCounted
 ## The level: one of the level pairs met, when there is one. The masteries:
 ## one the player has at the level asked, when there is one. Str and Int, the
 ## sex, the race. The armour: a garment or robe with no other armour on, and
-## the other way round (bit 0x80). Not decided here, so they pass: the job
-## weapons of 3/1/6/16 (bit 0x400) and the item's own state +0x178 (0x800).
+## the other way round (bit 0x80). A fortress weapon (3/1/6/16, bit 0x400): one
+## of the guild positions its param5 names, for a guild's member (round 1179).
+## Left out: the item's own state +0x178 (bit 0x800), a rental not begun (0) or
+## run out (2); the game's data has no rentals.
 ## Broken is DurabilityMark's.
 
 const ARMOR := [1, 2, 3, 9, 10, 11]
@@ -49,12 +51,18 @@ static func can_use(item: ItemTableReader.Item, p: Dictionary, worn: Array) -> b
 	var country := int(p.get("country", -1))
 	if country >= 0 and item.country != ANY_COUNTRY and item.country != country:
 		return false
+	var position := int(p.get("position", -1))
+	if position >= 0 and _is_fortress_weapon(item.type_ids) and item.param5 & position == 0:
+		return false
 	var kind3 := item.type_ids[2]
 	if ARMOR.has(kind3):
 		for types: PackedInt32Array in worn:
 			if _is_kind(types) and ARMOR.has(types[2]) and CLOTH.has(types[2]) != CLOTH.has(kind3):
 				return false
 	return true
+
+static func _is_fortress_weapon(types: PackedInt32Array) -> bool:
+	return types.size() >= 4 and types[2] == 6 and types[3] == 16
 
 static func _enough(need: int, p: Dictionary, key: String) -> bool:
 	var have := int(p.get(key, -1))

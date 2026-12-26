@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.1.846 (2026-12-26)
+
+Rules of the closed worlds
+
+- Entering the Job Temple now protects you for 15 seconds, as in the original, instead of 6.
+- Uniques inside the Forgotten World, the Jupiter temple and the fortress dungeon are no longer announced to the whole server. The original keeps them quiet.
+- Uniques in the other closed worlds, such as the Pharaoh tomb, are now announced when they appear.
+- These changes are on the server.
+
 ## v0.1.845 (2026-12-26)
 
 Who is inside the Job Temple
@@ -193,10 +202,3 @@ The Job Temple's rooms are won by reputation
 - A new window shows both sides' points and the next opening. Open it from the icon in the temple, or at your job's associate in Alexandria while wearing your job suit. The server must be updated for this.
 - Clicking players and NPCs is more exact: the whole body counts, up to the head, and the empty space beside it no longer does. A click just next to a target still finds it.
 - An item in a shop's buy-back row shows its plus and options again.
-
-## v0.1.826 (2026-12-26)
-
-Answering an invitation can no longer accept a different one
-
-- You have one open question at a time, as in the original. Before, a yes to one invitation could accept another: with a guild's invitation open, a yes to an academy's could join the guild. The server must be updated for this.
-- Someone who invites a player who is already being asked something is refused, and can try again once that is answered. The server must be updated for this.
