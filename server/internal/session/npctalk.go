@@ -86,9 +86,8 @@ func npcInteractionOf(id uint64) *npcInteraction {
 }
 
 // ForgetNPCInteraction drops a session's interaction on its disconnect
-// (cmd/server's session cleanup). The engine also ends an interaction on a
-// zone change (GObjPC::EndInteraction); OpenSRO's zone change does not call
-// this yet (OURS).
+// (cmd/server's session cleanup) and on a zone change (GObjPC::EndInteraction,
+// warpAcross).
 func ForgetNPCInteraction(id uint64) {
 	npcInteractions.mu.Lock()
 	delete(npcInteractions.m, id)
