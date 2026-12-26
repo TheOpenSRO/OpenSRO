@@ -7483,6 +7483,12 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1132 — A disconnect is told before it is saved (pull request #49 from Zeidev)
+
+- A disconnect tells the players in view that the character left before its position is saved, not after: under -persist-position a stalled store held the notice up for as long as positionSaveTimeout (5 s). The save works on the entity as it left the world, so the order changes nothing it writes.
+- OURS (an ordering of our own; no wire or stored value changes). A server change: it needs a server update.
+- TestFGWResetClearsExactly waits for the entry's row, which EnterInstance writes after it tells the client: it failed 1 run in 80 on dev under load.
+
 ## Round 1131 — A click lands on still water's surface (pull request #47 from Zeidev)
 
 - A click on a still water surface (PlaneType 1 with a WaveID, `water201.ddj`) lands on it, at the block's PlaneHeight, not on the ground under it: READ, SWorld::vslot_034 tests the water plane of such blocks alone (c:0xa013a2, c:0xa013dd), and the nearest of the terrain, that plane and the walkable cells wins.

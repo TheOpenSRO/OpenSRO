@@ -86,6 +86,16 @@ func (f *fgwRig) enterAndLeave(name string, g *fgwGate) {
 		f.t.Fatalf("%s through the gate: %v", name, got)
 	}
 	f.until(name, OpChangeZoneResult)
+	// The entry's row is written after the client is told (EnterInstance).
+	for deadline := time.Now().Add(3 * time.Second); f.rows != nil; time.Sleep(time.Millisecond) {
+		row, ok, _ := f.rows.Get(context.Background(), f.players[name].charID, g.World.ID.World)
+		if ok && row.Key == g.World.Key {
+			break
+		}
+		if time.Now().After(deadline) {
+			f.t.Fatalf("no row for %s's entry", name)
+		}
+	}
 	if err := returnFromInstance(context.Background(), f.players[name].sess, g.World.Hub, "test"); err != nil {
 		f.t.Fatal(err)
 	}
