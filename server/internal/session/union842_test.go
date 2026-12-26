@@ -168,31 +168,4 @@ func TestRound842UnionFlow(t *testing.T) {
 		t.Fatal("leaving no union was taken")
 	}
 
-	// Allied again; Bram, Beta's only member, leaves his guild: it is
-	// deleted, and Alpha is told 0x12 {1, Beta}.
-	if _, err := cmds.Join(ctx, f.bram, "Alpha"); err != nil {
-		t.Fatal(err)
-	}
-	readN(t, f, f.connA, f.rA, 3)
-	readN(t, f, f.connB, f.rB, 3)
-	f.send(t, f.connB, OpGuildLeave, (&CharacterNameRequest{Name: "Bram"}).Encode())
-	if lr, err := DecodeGuildLeaveResult(f.read(t, f.connB, f.rB).Data); err != nil || !lr.OK {
-		t.Fatalf("leave: %+v %v", lr, err)
-	}
-	var got []*proto.Packet
-	for i := 0; i < 3; i++ {
-		got = append(got, f.read(t, f.connA, f.rA))
-	}
-	var told bool
-	for _, p := range got {
-		if p.Opcode == guild.OpUpdate && bytes.Equal(p.Data, out) {
-			told = true
-		}
-	}
-	if !told {
-		t.Fatalf("Alpha was not told Beta left: %v", got)
-	}
-	if u, _ := guilds.UnionOf(ctx, ga.GuildID); u != nil {
-		t.Fatalf("Alpha is still in %+v", u)
-	}
 }

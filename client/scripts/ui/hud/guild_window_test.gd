@@ -535,12 +535,6 @@ func _guild_member_checks(panels: Control, window: Control, groot: Control) -> v
 	_press(panels, KEY_U)
 	await process_frame
 	_check(window.visible and _text(_at(groot, [47, 66])) == "Seven", "reopened, the guild is still shown (got '%s')" % _text(_at(groot, [47, 66])))
-	# Leaving: back to no guild.
-	_check(panels.has_method("_on_guild_leave_result"), "HudPanels takes guild leave replies")
-	if panels.has_method("_on_guild_leave_result"):
-		panels.call("_on_guild_leave_result", true, "")
-	await process_frame
-	_check(_text(_at(groot, [47, 66])) == "No guild (text table)" and _hidden(_at(groot, [47, 150])), "after a successful leave the no-guild state is back")
 	# Joining mid-session: the join reply alone tells the window.
 	var net := _net()
 	if net != null and panels.has_method("connect_net"):

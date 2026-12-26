@@ -2480,7 +2480,6 @@ func _ready() -> void:
 
 	NetClient.guild_create_result.connect(_on_guild_create_result)
 	NetClient.guild_join_result.connect(_on_guild_result)
-	NetClient.guild_leave_result.connect(_on_guild_leave_result)
 	NetClient.guild_info_result.connect(_on_guild_result)
 	# Round 814: a character's guild line changed (0x30FF / 0x3256).
 	NetClient.guild_line_changed.connect(_on_guild_line_changed)
@@ -10313,7 +10312,6 @@ var _talk_npc_code := ""
 ## longest-standing member, who is not told -- that client keeps
 ## _guild_master false and still offers "Leave guild." until its next
 ## guild_info reply (world entry, or opening the guild window). Only a refused
-## leave asks the server again (_on_guild_leave_result).
 var _guild_id := -1
 var _guild_master := false
 ## The guild's points as the server last reported them (round 525), for the
@@ -43699,19 +43697,6 @@ func _on_guild_create_result(result: GuildNet.Result) -> void:
 ## this client held may be stale -- the server's "not in a guild" is exactly
 ## that -- so it asks for the guild again, and the info reply
 ## (_on_guild_result) sets the state and the menu right.
-func _on_guild_leave_result(ok: bool, reason: String) -> void:
-	if ok:
-		_guild_id = 0
-		_guild_master = false
-		_guild_roster = null
-		_clear_guild_points()
-		_log_system("Left the guild.")
-	else:
-		_log_system("Leave failed: %s" % reason)
-		if NetClient.is_connected_to_server():
-			NetClient.guild_info(NetClient.current_character_name)
-	_refresh_open_talk_menu()
-
 # --- The duel (OpenSRO's own; DuelNet) ------------------------------------------
 #
 # OURS throughout: the duel is the prototype's (server/internal/duel), not the

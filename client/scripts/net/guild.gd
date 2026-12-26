@@ -11,8 +11,6 @@ const OP_CREATE := 0x0090          # client -> server
 const OP_CREATE_RESULT := 0x0091   # server -> client
 const OP_JOIN := 0x0092            # client -> server
 const OP_JOIN_RESULT := 0x0093     # server -> client
-const OP_LEAVE := 0x0094           # client -> server
-const OP_LEAVE_RESULT := 0x0095    # server -> client
 const OP_INFO := 0x0096            # client -> server
 const OP_INFO_RESULT := 0x0097     # server -> client
 ## The guild's points (round 525): GatheredSP and each member's GP_Donation,
@@ -75,12 +73,6 @@ class LevelResult:
 	var next_gold: int
 	var next_gp: int
 
-## Result of decode_leave_result().
-class LeaveResult:
-	var ok: bool
-	var reason: String
-	var error: String
-
 ## Encodes an OpGuildCreate request: a character name and the guild name
 ## to found.
 static func encode_create(character_name: String, guild_name: String) -> PackedByteArray:
@@ -88,7 +80,7 @@ static func encode_create(character_name: String, guild_name: String) -> PackedB
 	out.append_array(_encode_name(guild_name))
 	return out
 
-## Encodes an OpGuildLeave request: just a character name.
+## Encodes an OpGuildInfo or OpGuildPoints request: just a character name.
 static func encode_name_request(character_name: String) -> PackedByteArray:
 	return _encode_name(character_name)
 
@@ -196,28 +188,6 @@ static func decode_result(data: PackedByteArray) -> Result:
 		result.members.append(decoded[0])
 		offset = decoded[1]
 
-	return result
-
-## Decodes an OpGuildLeaveResult payload (same OK/Reason shape as
-## Auth.decode_result).
-static func decode_leave_result(data: PackedByteArray) -> LeaveResult:
-	var result := LeaveResult.new()
-	if data.size() < 1:
-		result.error = "empty payload"
-		return result
-
-	var ok := data[0] != 0
-	if data.size() < 3:
-		result.error = "truncated reason length prefix"
-		return result
-
-	var reason_len := data.decode_u16(1)
-	if 3 + reason_len > data.size():
-		result.error = "declared reason length %d exceeds remaining bytes" % reason_len
-		return result
-
-	result.ok = ok
-	result.reason = data.slice(3, 3 + reason_len).get_string_from_utf8()
 	return result
 
 ## Decodes an OpGuildPointsResult payload: an error string, then (on success)

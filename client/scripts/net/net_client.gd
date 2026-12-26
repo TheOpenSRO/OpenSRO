@@ -705,7 +705,6 @@ func _ready() -> void:
 
 signal guild_create_result(result: GuildNet.Result)
 signal guild_join_result(result: GuildNet.Result)
-signal guild_leave_result(ok: bool, reason: String)
 signal guild_info_result(result: GuildNet.Result)
 ## The guild's points (round 525): GatheredSP and each member's GP_Donation.
 signal guild_points_result(result: GuildNet.PointsResult)
@@ -1223,7 +1222,7 @@ func _passes_group(p: Packet) -> bool:
 				SkillNet.OP_LEARN_RESULT, SkillNet.OP_LIST_RESULT, SkillNet.OP_STATE_RESULT, SkillNet.OP_RAISE_RESULT, \
 				SkillWithdrawNet.OP_SKILL_RESULT, SkillWithdrawNet.OP_MASTERY_RESULT, SkillWithdrawNet.OP_OPEN_WINDOW, \
 				RewardNoticeNet.OP_EXP_GAIN, RewardNoticeNet.OP_CHAR_INFO, GuildNet.OP_CREATE_RESULT, GuildNet.OP_JOIN_RESULT, \
-				GuildNet.OP_LEAVE_RESULT, GuildNet.OP_INFO_RESULT, GuildNet.OP_POINTS_RESULT, GuildNet.OP_LEVEL_RESULT, \
+				GuildNet.OP_INFO_RESULT, GuildNet.OP_POINTS_RESULT, GuildNet.OP_LEVEL_RESULT, \
 				UniqueNoticeNet.OP_UNIQUE_NOTICE, ChatNet.OP_UPDATE, ChatNet.OP_RESULT, QuestNet.OP_UPDATE, QuestNet.OP_LOG, \
 				QuestNet.OP_TALK_PAGE, QuestNet.OP_REWARD_WINDOW, QuestNet.OP_TAKE_REWARD_RESULT, QuestNet.OP_ABANDON_RESULT, \
 				QuestNet.OP_CLAIM_RESULT, QuestNet.OP_UNMARK, FriendNet.OP_ASK, FriendNet.OP_ASK_FAILED, ExchangeNet.OP_REQUEST_RESULT, \
@@ -2510,9 +2509,6 @@ func create_guild(char_name: String, guild_name: String) -> void:
 
 func join_guild(char_name: String, guild_id: int) -> void:
 	_send(GuildNet.OP_JOIN, GuildNet.encode_join(char_name, guild_id))
-
-func leave_guild(char_name: String) -> void:
-	_send(GuildNet.OP_LEAVE, GuildNet.encode_name_request(char_name))
 
 func guild_info(char_name: String) -> void:
 	_send(GuildNet.OP_INFO, GuildNet.encode_name_request(char_name))
@@ -3930,11 +3926,6 @@ func _dispatch(p: Packet) -> void:
 			var r := GuildNet.decode_result(p.data)
 			_keep_guild(r)
 			guild_join_result.emit(r)
-		GuildNet.OP_LEAVE_RESULT:
-			var r := GuildNet.decode_leave_result(p.data)
-			if r.error == "" and r.ok:
-				_keep_guild(GuildNet.Result.new())
-			guild_leave_result.emit(r.ok, r.reason if r.error == "" else r.error)
 		GuildNet.OP_INFO_RESULT:
 			var r := GuildNet.decode_result(p.data)
 			_keep_guild(r)

@@ -935,7 +935,6 @@ signal union_expel_requested(guild_id: int)
 signal guild_expel_requested(member_name: String)
 signal guild_expel_refused(code: int)
 ## The guild leave prompt (open_guild_leave_prompt, round 521) was confirmed.
-## World3D sends the leave request (NetClient.leave_guild).
 signal guild_leave_requested
 ## The return-point box (open_recall_designate_prompt, round 686) was
 ## confirmed. World3D sends the designate request (NetClient.recall_designate).
@@ -10349,7 +10348,6 @@ func connect_net() -> void:
 	NetClient.guild_info_result.connect(_on_guild_info_result)
 	NetClient.guild_create_result.connect(_on_guild_info_result)
 	NetClient.guild_join_result.connect(_on_guild_info_result)
-	NetClient.guild_leave_result.connect(_on_guild_leave_result)
 	# Replies that arrived before this node existed (World3D asks for the
 	# guild and the friends before its loading screen and builds the HUD
 	# after it): NetClient keeps the last of each.
@@ -10515,12 +10513,6 @@ func _on_guild_info_result(result: GuildNet.Result) -> void:
 	var guild := _windows.get(GUILD_WINDOW_KEY) as GuildWindow
 	if guild != null:
 		_apply_guild(guild)
-
-## A successful leave: no guild.
-func _on_guild_leave_result(ok: bool, _reason: String) -> void:
-	if ok:
-		NetClient.guild_data.clear()
-		_on_guild_info_result(GuildNet.Result.new())
 
 func _apply_guild(window: GuildWindow) -> void:
 	var r := _guild_result
