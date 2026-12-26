@@ -73,19 +73,19 @@ func _test_nearest() -> void:
 	_check(GroundPick.nearest(from, terrain, deep) == terrain, "the ground in front of a cell wins")
 	_check(GroundPick.nearest(from, {}, {}).is_empty() and GroundPick.nearest(from, terrain, {}) == terrain, "either alone")
 
-## A region's drawn water surface is a pick target (SWorld::vslot_034): a
-## click on a lake lands at the block's PlaneHeight, before its bed.
+## A region's drawn still water surface (PlaneType 1, WaveID != 0) is a pick
+## target (SWorld::vslot_034); animated water is not, and goes to its bed.
 func _test_water() -> void:
 	var group := Node3D.new()
 	get_root().add_child(group)
 	var planes := PackedFloat32Array([0.0, 0.0, 5.0])
 	var from := Vector3(160, 20, 160)
-	var hit := GroundPick.water_hit([[group, planes]], from, Vector3.DOWN, 100.0)
+	var hit := GroundPick.still_water_hit([[group, planes]], from, Vector3.DOWN, 100.0)
 	_check(not hit.is_empty() and (hit["position"] as Vector3).is_equal_approx(Vector3(160, 5, 160)) \
-		and is_equal_approx(float(hit["distance"]), 15.0), "a ray meets a water block's plane at its height")
+		and is_equal_approx(float(hit["distance"]), 15.0), "a ray meets a still block's plane at its height")
 	var terrain := {"position": Vector3(160, -10, 160)}
 	_check((GroundPick.nearest(from, terrain, {}, hit)["position"] as Vector3).is_equal_approx(Vector3(160, 5, 160)),
-		"the water surface wins over the lake bed behind it")
-	var miss := GroundPick.water_hit([[group, planes]], Vector3(400, 20, 400), Vector3.DOWN, 100.0)
-	_check(miss.is_empty(), "outside the block there is no water hit")
+		"the still surface wins over the bed behind it")
+	var miss := GroundPick.still_water_hit([[group, planes]], Vector3(400, 20, 400), Vector3.DOWN, 100.0)
+	_check(miss.is_empty(), "outside the block there is no still water hit")
 	group.free()
