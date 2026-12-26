@@ -1564,6 +1564,25 @@ func _bag_quantity_at_slot(slot: int) -> int:
 			return int(n) if n != null else 1
 	return 0
 
+## What the bag holds, a kind of item once: [item id, type ids, code name].
+func bag_kinds() -> Array:
+	var out := []
+	var had := {}
+	for entry in _bag_slots:
+		var id = _first_field(entry, ["item_id", "id"])
+		if id != null and not had.has(int(id)):
+			had[int(id)] = true
+			out.append([int(id), item_types(int(id)), item_code_for_id(int(id))])
+	return out
+
+func skill_points_now() -> int:
+	return _skill_points
+
+## A quest's code name, "" for one the table lacks.
+func quest_code(id: int) -> String:
+	var q := _quest_hud()._tables().quest(id)
+	return q.code if q != null else ""
+
 ## An item's row by its code name, null for none.
 func _item_by_code(code: String) -> ItemTableReader.Item:
 	_load_items()
@@ -1774,6 +1793,9 @@ const MAIN_POPUP_ID := "mainpopup"
 
 ## Shows the main popup on `panel_id`'s tab, building it the first time.
 ## Returns the popup window, or null when its layout is not in the archive.
+## Round 1157: a pane of the main popup was opened (EventGuide.WINDOWS).
+signal pane_opened(tab: String)
+
 func _open_main_popup(panel_id: String) -> HudWindow:
 	var tab := HudMainPopup.tab_of(panel_id)
 	if _unavailable.has(MAIN_POPUP_ID):
@@ -1819,6 +1841,7 @@ func _open_main_popup(panel_id: String) -> HudWindow:
 		_fill_skill_masteries(_popup.window)
 	_popup.open(tab)
 	_populate(tab)
+	pane_opened.emit(tab)
 	return _popup.window
 
 var _skill_board_filled := false
@@ -12022,6 +12045,21 @@ func set_letter_alarm(on: bool) -> void:
 		add_child(letter_alarm)
 	MinimapButtons.for_host(self).register("letters", letter_alarm)
 	letter_alarm.visible = true
+
+## Round 1157: the guide's alarm for `page`, in the column's next free place;
+## its click opens the page.
+var guide_alarm: EventGuideIcon = null
+
+func show_guide_alarm(page: int, on_click: Callable) -> void:
+	if guide_alarm == null:
+		guide_alarm = EventGuideIcon.new(_builder)
+		guide_alarm.clicked.connect(func() -> void:
+			guide_alarm.visible = false
+			on_click.call(guide_alarm.page))
+		add_child(guide_alarm)
+	MinimapButtons.for_host(self).register_extra(guide_alarm)
+	if guide_alarm.show_page(page):
+		UiSounds.play(UiSounds.KEY_QUEST, "guide")
 
 func letter_alarm_shown() -> bool:
 	return letter_alarm != null and letter_alarm.visible

@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1157 — the new player's guide
+
+- The client's guide pages were never shown: the first login, the first step, a level or a skill point brought
+  nothing, and the Help window's Guide tab was empty. docs/protocol/event_guide.md has the rules and their
+  addresses.
+- The client asks for a page (0x70EA), the server keeps it (`characters.guide_seen`) and the answer shows it:
+  the Help window on its Guide tab, or a blinking icon with "Open the guide" off.
+- The client's markup (PmlText) draws pictures now.
+- MEASURED in a real client on a private server with a new character: the welcome at the login, the minimap's
+  page at the first step, none for a field inside the town; outside it the field's page, then the ones for
+  damage, a skill point and level 2, each from a real fight; the icon's click opened the page; a page shown
+  did not come again after a new login.
+- The Setting tab's row that hides players in scenes can be changed: no code of the original reads it either,
+  so it does nothing there and here.
+- [ ] **OPEN:** what brings the guardian's page (kind 9, key 6) and the pet's (kind 10); the Help window's Quest
+  tab.
+
 ## Round 1156 — quests let the player pick the reward
 
 - 11 quests offer a list of items to pick one from. The server gave the whole list. It now gives the picked

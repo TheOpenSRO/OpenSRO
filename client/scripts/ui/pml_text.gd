@@ -56,9 +56,13 @@ class_name PmlText
 ## 0x65a390), and the wheel (vslot_036, 0x649cb0) moves it by the step times
 ## delta / 20 -- one notch (120) is 6 pixels.
 ##
-## **Not built (OURS).** `table`, `tr`, `td`, `img` and `layer` draw their
-## text as plain runs; no quest text uses them (MEASURED: the quest tables'
-## tags are `sml2`, `br`, `font` and `strong` only).
+## **Pictures (round 1157).** `<img src="...">` stands on its line as a run
+## of the picture's own size, on a new line when it does not fit (INFERRED; the
+## guide's texts give no other attribute, MEASURED). Line ends inside a text are
+## a blank between two words and nothing beside a tag (INFERRED).
+##
+## **Not built (OURS).** `table`, `tr`, `td` and `layer` draw their text as
+## plain runs; no quest or guide text uses them (MEASURED).
 
 signal scrolled(pos: int)
 
@@ -71,9 +75,10 @@ const TAG_RIGHT := 7
 const TAG_FONT := 8
 const TAG_STRONG := 9
 ## 0x9b2160's names, in its order.
+const TAG_IMG := 13
 const TAG_NAMES := {"sml2": TAG_SML2, "br": TAG_BR, "p": TAG_P, "left": TAG_LEFT,
 	"center": TAG_CENTER, "right": TAG_RIGHT, "font": TAG_FONT, "strong": TAG_STRONG,
-	"table": 10, "tr": 11, "td": 12, "img": 13, "layer": 14}
+	"table": 10, "tr": 11, "td": 12, "img": TAG_IMG, "layer": 14}
 
 ## Style bits (0x9b3090).
 const STYLE_SHADOW := 1
@@ -96,6 +101,8 @@ var bold_face: Font
 var base_align := TAG_LEFT
 ## The markup shown.
 var markup := ""
+## (path) -> Texture2D: the pictures' loader, none without one.
+var picture := Callable()
 ## Laid-out lines: {y, h, runs: [{x, text, color, style}]}.
 var lines: Array = []
 var content_height := 0
@@ -182,6 +189,8 @@ static func put_on(host: Control, builder: UiBuilder, markup_text: String, colou
 		p.size = r.size
 		host.add_child(p)
 	p.base_align = TAG_CENTER if h == 1 else (TAG_RIGHT if h == 2 else TAG_LEFT)
+	if builder != null:
+		p.picture = builder.load_texture
 	p.setup(builder.font_at(0) if builder != null else null, UiBuilder.FONT_SIZES[0], c)
 	p.set_markup(markup_text)
 	return p
@@ -197,6 +206,7 @@ static func parse(src: String, base_color: Color) -> Array:
 	var tags: Array = []
 	var i := 0
 	var text := ""
+	src = _one_line(src)
 	while i < src.length():
 		var ch := src[i]
 		if ch != "<":
@@ -225,6 +235,11 @@ static func parse(src: String, base_color: Color) -> Array:
 			continue
 		if tag == TAG_BR:
 			out.append({"br": true})
+			continue
+		if tag == TAG_IMG:
+			var path: Variant = attribute(body, "src")
+			if path != null and not closing:
+				out.append({"img": str(path).get_slice("\"", 0)})
 			continue
 		if closing:
 			# The innermost open tag of that kind ends, and the state it
@@ -258,6 +273,18 @@ static func parse(src: String, base_color: Color) -> Array:
 	if text != "":
 		var st: Dictionary = stack[stack.size() - 1]
 		out.append({"text": text, "color": st["color"], "style": st["style"]})
+	return out
+
+## The text without its line ends: a blank between two words, nothing beside a
+## tag or a blank.
+static func _one_line(src: String) -> String:
+	if not src.contains("\n"):
+		return src
+	var out := ""
+	for part in src.replace("\r", "").split("\n", false):
+		if out != "" and not out.right(1) in [">", " "] and not part.left(1) in ["<", " "]:
+			out += " "
+		out += part
 	return out
 
 ## The value of attribute `key` in a tag's text: what follows the first `"`
@@ -338,6 +365,17 @@ func layout(items: Array, width: int) -> Array:
 		if item.has("align"):
 			line["align"] = int(item["align"])
 			continue
+		if item.has("img"):
+			var tex := picture.call(item["img"]) as Texture2D if picture.is_valid() else null
+			if tex == null:
+				continue
+			if x > 0 and x + tex.get_width() > limit:
+				line = _new_line(out, line)
+				x = 0
+			line["runs"].append({"x": x, "text": "", "color": Color.WHITE, "style": 0, "img": tex, "w": tex.get_width()})
+			line["h"] = maxi(int(line["h"]), tex.get_height())
+			x += tex.get_width()
+			continue
 		var rest: String = item["text"]
 		var style := int(item["style"])
 		var h := text_height(style)
@@ -370,7 +408,7 @@ func _align(out: Array, limit: int) -> void:
 		if align == TAG_LEFT or (line["runs"] as Array).is_empty():
 			continue
 		var last: Dictionary = line["runs"][(line["runs"] as Array).size() - 1]
-		var w := int(last["x"]) + int(text_width(str(last["text"]), int(last["style"])))
+		var w := int(last["x"]) + int(last.get("w", 0)) + int(text_width(str(last["text"]), int(last["style"])))
 		var slack := limit - w
 		var dx := slack / 2 if align == TAG_CENTER else slack
 		for r: Dictionary in line["runs"]:
@@ -496,6 +534,9 @@ func _draw() -> void:
 			_draw_run(r, top)
 
 func _draw_run(r: Dictionary, top: float) -> void:
+	if r.has("img"):
+		draw_texture(r["img"], Vector2(float(r["x"]), top))
+		return
 	var style := int(r["style"])
 	var bold := (style & STYLE_BOLD) != 0
 	var face: Font = bold_face if bold and bold_face != null else font

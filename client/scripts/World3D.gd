@@ -3362,6 +3362,7 @@ func _try_initialize_pk2_ui() -> void:
 	# The return scrolls' casting bar's cancel (round 779): 0x705B.
 	_hud_panels.cast_cancel_requested.connect(_on_cast_cancel_requested)
 	_setup_console_and_help()
+	_start_event_guide()
 	# The panels are built after the vitals arrive, so they are seeded from
 	# the same cached result rather than waiting for a signal that already
 	# fired.
@@ -10984,6 +10985,60 @@ func _on_beginner_changed(uid: int) -> void:
 
 ## Round 1094: the guide messages, one a minute (MessageTips).
 var _message_tips: MessageTips = null
+## Round 1157: the new player's guide (EventGuide, NetClient.event_guide).
+var _guide_watch: EventGuideWatch = null
+var _guide_items: Array = []
+
+func _start_event_guide() -> void:
+	var g: EventGuide = NetClient.event_guide
+	if g.row_count() == 0:
+		g.load_tables(_media_pk2)
+	_guide_watch = EventGuideWatch.new()
+	_guide_watch.name = "EventGuideWatch"
+	_guide_watch.guide = g
+	_guide_watch.state = _guide_state
+	add_child(_guide_watch)
+	g.page_due.connect(_on_guide_page)
+	NetClient.level_up.connect(func(level: int, _points: int) -> void: _guide_fire(EventGuide.LEVEL, level))
+	NetClient.quest.quest_updated.connect(func(u: QuestNet.Update) -> void:
+		if u.kind == QuestNet.UPDATE_ADD and _hud_panels != null:
+			_guide_fire(EventGuide.QUEST, _hud_panels.quest_code(u.quest_id)))
+	NetClient.stall_entered.connect(func(d: Dictionary) -> void:
+		if int(d.get("code", -1)) == 1 and int(d["owner"]) != (NetClient.own_character_id & 0xffffffff):
+			_guide_fire(EventGuide.FIRST, EventGuide.FIRST_STALL))
+	if _hud_panels != null:
+		_hud_panels.action_use_requested.connect(func(id: int) -> void: _guide_fire(EventGuide.ACTION, id))
+		_hud_panels.pane_opened.connect(func(tab: String) -> void:
+			if EventGuide.WINDOWS.has(tab):
+				_guide_fire(EventGuide.WINDOW, EventGuide.WINDOWS[tab]))
+		_hud_panels.bag_changed.connect(func() -> void: _guide_items = _hud_panels.bag_kinds())
+	if _help_window != null:
+		_help_window.set_guide(g, func() -> bool: return _race_of_body(_player_body) == 1)
+
+## What happened, to the guide. A method, so that every connection above ends
+## with this scene.
+func _guide_fire(kind: int, key: Variant) -> void:
+	NetClient.event_guide.fire(kind, [key])
+
+func _guide_state() -> Dictionary:
+	if _hud_player_info == null or _hud_panels == null or _hud_player_info.hp_max == 0:
+		return {}
+	var own: Dictionary = _abnormal_states.get(_fx_owner_key(_own_id(), SkillNet.OWNER_CHARACTER), {})
+	return {"dead": _player_dead, "pos": player.global_position, "region": Vector2i(_zone_region.y, _zone_region.x),
+		"orbs": _hud_player_info.hwan_charges(), "skill_points": _hud_panels.skill_points_now(),
+		"hp": _hud_player_info.hp_now, "max_hp": _hud_player_info.hp_max, "abnormal": int(own.get("mask", 0)) != 0,
+		"items": _guide_items}
+
+## A page is due: the Help window opens on it, or with "Open the guide" off
+## the alarm blinks for it (READ c:0x79f6f0).
+func _on_guide_page(page: int) -> void:
+	print("Guide: page %d due" % page)
+	if _help_window == null:
+		return
+	if GameOptions.on("quick_party_guide"):
+		_help_window.open_page(page)
+	elif _hud_panels != null:
+		_hud_panels.show_guide_alarm(page, _help_window.open_page)
 
 func _start_message_tips() -> void:
 	var t := Timer.new()
@@ -32166,6 +32221,7 @@ func _on_npc_selected(entity: int, ids: PackedByteArray) -> void:
 		print("NPC select: uid %d has no holder here" % entity)
 		return
 	print("NPC select: uid %d '%s' ids %s" % [entity, str(node.get_meta("npc_code", "")), Array(ids)])
+	NetClient.event_guide.fire(EventGuide.NPC, [str(node.get_meta("npc_code", ""))])
 	# Round 1040, OURS: a flag or flagpole of the arena is worked at, and has
 	# nothing to say; its reply opens no talk window.
 	# Round 1041: nor do Capture the Flag's key, flag and poles.
@@ -38366,6 +38422,8 @@ func _on_revive_requested(option: int = 1) -> void:
 	if not _player_dead or not NetClient.is_connected_to_server():
 		return
 	NetClient.revive(option)
+	if option == 1 and _guide_watch != null:
+		_guide_watch.returned = true
 	print("World3D: revive requested (option %d)" % option)
 
 ## Round 874: a resurrection offer (0x3080 kind 4/8, from `caster`): the

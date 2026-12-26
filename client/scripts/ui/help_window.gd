@@ -204,8 +204,8 @@ func _build_body() -> void:
 ## was see-through above its list (round 858: the user's "small box").
 ## The caption's colour and centring are the bag tabs' (INFERRED, white,
 ## centred both ways). What the lists hold is OURS: this project's documents
-## under the first tab; the second and third tabs' lists (the original's game
-## guide data, 0x767730 / 0x7678d0) are empty here (OPEN).
+## under the first tab. The second lists the guide's pages shown so far (round
+## 1157, EventGuide); the third's list (0x7678d0) is empty here (OPEN).
 const TAB_COUNT := 3
 const TAB_ORIGIN := Vector2(14, 12)
 const TAB_PITCH := 62.0
@@ -270,7 +270,7 @@ func _paint_tabs() -> void:
 			tab.texture_normal = _tab_art[0] if i == _tab else _tab_art[1]
 
 ## Selects a menu tab (0x7688b0): its art on, the others off, the list
-## refilled. Only the first tab lists documents here (see TAB_KEYS).
+## refilled (see TAB_KEYS).
 func select_tab(i: int) -> void:
 	if i < 0 or i >= TAB_COUNT:
 		return
@@ -307,6 +307,8 @@ func _populate_list() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
+	if _tab == GUIDE_TAB:
+		_populate_guide()
 	if _tab != 0:
 		return
 	for i in _docs.size():
@@ -347,6 +349,128 @@ func _paint_rows() -> void:
 		if _builder != null:
 			_builder._add_row_bar_from(bars, UiBuilder.ROW_BAR_SELECTED_DDJ if i == _selected else UiBuilder.ROW_BAR_DDJ, bars.size)
 
+# --- Round 1157: the guide's pages (the second tab) ---------------------------
+
+const GUIDE_TAB := 1
+## A page's row, READ c:0x768f20's caller and ifggsubslot.txt: 164 x 28 on
+## gd_contents.ddj with the lamp at (33, 7) and the caption at (43, 9) 107 x 12;
+## a page of the event guide's chapter (50000) on gd_contents_event.ddj with
+## the lamp at x 8 and the caption at x 18, 132 wide. The lamp marks the row
+## selected.
+const PAGE_ROW := Vector2(164, 28)
+const PAGE_CHAPTER := 50000
+const PAGE_DDJ := "interface\\guide\\gd_contents.ddj"
+const PAGE_EVENT_DDJ := "interface\\guide\\gd_contents_event.ddj"
+const PAGE_LAMP_DDJ := "interface\\guide\\gd_contents_lamp.ddj"
+## Where a page opened by itself puts the window (READ c:0x765c90). INFERRED:
+## the menu hung left of the frame counts, or it would stand off the screen.
+const PAGE_AT := Vector2(30, 80)
+
+var guide: EventGuide
+## Whether the character is European (EventGuide.EUROPE_TEXT).
+var guide_europe := Callable()
+var _page := 0
+var _pages: Control
+var _page_scroll := 0
+
+func set_guide(g: EventGuide, europe: Callable) -> void:
+	guide = g
+	guide_europe = europe
+	g.changed.connect(func() -> void:
+		if _tab == GUIDE_TAB and _list != null:
+			_populate_list())
+
+func _populate_guide() -> void:
+	if guide == null:
+		return
+	guide.load_texts(_builder.media_archive() if _builder != null else null)
+	_pages = Control.new()
+	_pages.name = "Pages"
+	_pages.mouse_filter = Control.MOUSE_FILTER_PASS
+	_list.add_child(_pages)
+	if not _list.gui_input.is_connected(_on_list_input):
+		_list.gui_input.connect(_on_list_input)
+	for page in guide.seen_pages():
+		var event := guide.chapter_of(page) == PAGE_CHAPTER
+		var row := TextureButton.new()
+		row.name = "Page%d" % page
+		row.focus_mode = Control.FOCUS_NONE
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.ignore_texture_size = true
+		row.stretch_mode = TextureButton.STRETCH_SCALE
+		row.position = Vector2(0, PAGE_ROW.y * _pages.get_child_count())
+		row.size = PAGE_ROW
+		var lamp := TextureRect.new()
+		lamp.name = "Lamp"
+		lamp.position = Vector2(8 if event else 33, 7)
+		lamp.size = Vector2(8, 16)
+		lamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lamp.visible = page == _page
+		if _builder != null:
+			row.texture_normal = _builder.load_texture(PAGE_EVENT_DDJ if event else PAGE_DDJ)
+			lamp.texture = _builder.load_texture(PAGE_LAMP_DDJ)
+		row.add_child(lamp)
+		var cap := Label.new()
+		cap.name = "ButtonLabel"
+		cap.text = guide.text_of(guide.caption_key(page))
+		cap.position = Vector2(18 if event else 43, 0)
+		cap.size = Vector2(132 if event else 107, PAGE_ROW.y)
+		cap.clip_text = true
+		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if _builder != null and _builder.font_at(0) != null:
+			cap.add_theme_font_override("font", _builder.font_at(0))
+		cap.add_theme_font_size_override("font_size", UiBuilder.FONT_SIZES[0])
+		row.add_child(cap)
+		row.pressed.connect(show_page.bind(page))
+		_pages.add_child(row)
+	_pages.size = Vector2(PAGE_ROW.x, PAGE_ROW.y * _pages.get_child_count())
+	_scroll_pages(0)
+
+## The wheel moves the list by a row (OURS; the original's scroll manager has
+## a bar beside it).
+func _on_list_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed or _tab != GUIDE_TAB:
+		return
+	if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_scroll_pages(-1)
+	elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_scroll_pages(1)
+
+func _scroll_pages(by: int) -> void:
+	if _pages == null or not is_instance_valid(_pages):
+		return
+	var most := maxi(0, ceili((_pages.size.y - _list.size.y) / PAGE_ROW.y))
+	_page_scroll = clampi(_page_scroll + by, 0, most)
+	_pages.position.y = -PAGE_ROW.y * _page_scroll
+
+## Shows a page's text, its row lit.
+func show_page(page: int) -> void:
+	if guide == null:
+		return
+	guide.load_texts(_builder.media_archive() if _builder != null else null)
+	_page = page
+	if _pages != null and is_instance_valid(_pages):
+		for row in _pages.get_children():
+			(row.get_node("Lamp") as Control).visible = row.name == "Page%d" % page
+	_content.set_markup(guide.text_of(guide.text_key(page, guide_europe.is_valid() and guide_europe.call())))
+	_shown_text()
+
+## A page that is due (READ c:0x79e490): the window up on the Guide tab with
+## the page's text.
+func open_page(page: int) -> void:
+	var was_open := is_open()
+	open()
+	if not was_open and _frame != null:
+		var menu := _frame.node("GDR_GUIDE_MENU") as Control if _authored else null
+		_frame.position = PAGE_AT + Vector2(maxf(0.0, -menu.position.x) if menu != null else 0.0, 0.0)
+	select_tab(GUIDE_TAB)
+	show_page(page)
+
+func selected_page() -> int:
+	return _page
+
 func _show_doc(index: int) -> void:
 	if index < 0 or index >= _docs.size():
 		return
@@ -354,6 +478,9 @@ func _show_doc(index: int) -> void:
 	_paint_rows()
 	var path := String(_docs[index].get("path", ""))
 	_content.set_markup(MdToPml.convert(_load_doc(path)))
+	_shown_text()
+
+func _shown_text() -> void:
 	if _scroll != null:
 		_scroll.set_range(_content.max_scroll(), 0)
 	if _frame != null:
@@ -436,6 +563,7 @@ func toggle() -> void:
 ## first document, scrolled to the top, centred.
 func _fresh() -> void:
 	select_tab(0)
+	_page = 0
 	if not _docs.is_empty():
 		_show_doc(0)
 	if _frame != null:

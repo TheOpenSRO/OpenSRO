@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.831**, updated 2026-12-26.
+Client **v0.1.832**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -20,7 +20,7 @@ Client **v0.1.831**, updated 2026-12-26.
 | [Job / trade](#job--trade) | 6 |  |  |  | 6 |
 | [Pets & mounts](#pets--mounts) | 5 |  |  |  | 5 |
 | [Events / special](#events--special) | 5 | 5 |  |  | 10 |
-| [UI / HUD](#ui--hud) | 22 | 2 |  |  | 24 |
+| [UI / HUD](#ui--hud) | 24 | 1 |  |  | 25 |
 | [Graphics & effects](#graphics--effects) | 14 | 1 |  |  | 15 |
 | [Audio](#audio) | 5 |  |  |  | 5 |
 | [OpenFilter](#openfilter) | 12 |  |  |  | 12 |
@@ -28,7 +28,7 @@ Client **v0.1.831**, updated 2026-12-26.
 | [Plugins & customization](#plugins--customization) | 4 | 1 |  | 3 | 8 |
 | [Bots](#bots) | 7 |  |  |  | 7 |
 | [Client platforms](#client-platforms) | 9 |  |  |  | 9 |
-| **All** | 253 | 13 | 1 | 4 | 271 |
+| **All** | 255 | 12 | 1 | 4 | 272 |
 
 ## Biggest gaps
 
@@ -323,11 +323,12 @@ Scale the HUD for high-DPI displays, customize hotbars and track quests, buffs a
 | Option window: Video | ✅ Supported | Adjust graphics presets, brightness and viewing distance. |
 | Option window: Audio | ✅ Supported | Volume sliders |
 | Option window: Key Map | ✅ Supported | Select an action and press a new key to rebind it. |
-| Option window: Setting (Game) tab | 🟡 Partial | Hide names, refuse whispers and requests, show state bars and more. Two rows are still inactive. |
+| Option window: Setting (Game) tab | ✅ Supported | Hide names, refuse whispers and requests, show state bars and more. |
 | Collection book | ✅ Supported | Collect the Forgotten World’s 32 talismans, read their stories and finish their quests. |
 | Option window: Extra Settings | ✅ Supported | Toggle the ping and FPS display, trade portraits and exchange log. |
 | Keybinds | ✅ Supported | Customize 33 shortcuts and the stall network key. Settings stay on your PC. |
 | Escape menu and Help window | ✅ Supported | Open settings, browse help, return to login or exit the game. |
+| New player's guide | ✅ Supported | Short pages on the first login, step, fight, level and more. Read them again in the Help window. |
 | Game cursors | ✅ Supported | The pointer changes when you hover over targets and objects. |
 | Debug panel and tester console | ✅ Supported | Shift+F3 panel and /help chat commands for bug reports |
 

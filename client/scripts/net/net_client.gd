@@ -638,6 +638,8 @@ var party := PartyState.new()
 ## The quest log and its messages (round 785, QuestState; the opcodes are
 ## routed through register_handler at _init).
 var quest := QuestState.new()
+## Round 1157: the new player's guide.
+var event_guide := EventGuide.new()
 ## Round 821: the player's guild as the original keeps it (the guild block,
 ## GuildData), which the guild window draws.
 var guild_data := GuildData.new()
@@ -1587,6 +1589,7 @@ func _forget_session_lists() -> void:
 	silk_balances = [0, 0, 0]
 	has_silk = false
 	quest.reset()
+	event_guide.reset()
 	# A new entry starts with no COS (round 803 fix): the server tells this
 	# entry's own with 0x30C8 after it. Kept, the COS of the last session --
 	# a disconnect or a server restart sends no 0x30C9 removal -- came back
@@ -2324,6 +2327,9 @@ func _init() -> void:
 	# The quest messages (round 785).
 	quest.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
 	quest.register_with(self)
+	event_guide.send = func(op: int, payload: PackedByteArray) -> void: _send(op, payload)
+	for op in [EventGuide.OP_STATE, EventGuide.OP_SEEN_RESULT]:
+		register_handler(op, event_guide.handle.bind(op))
 	guild_data.register_with(self)
 	for op in GuildOpsNet.RESULT_OPCODES:
 		register_handler(op, func(data: PackedByteArray) -> void: guild_ops.handle(op, data))
