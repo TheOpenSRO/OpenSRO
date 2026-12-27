@@ -76,6 +76,9 @@ type autoRun struct {
 	target int64
 	stop   chan struct{}
 	cast   *swingCast
+	// after, when set, is the action queued behind the attack: it runs once
+	// the attack ends by itself (not when the player cancels it).
+	after func()
 	// winding: a timed swing has started and its blow is still to come.
 	// last: the player cancelled during that windup, so it is the final one.
 	// The loop's goroutine reads and writes both beside the handlers.
@@ -167,6 +170,19 @@ func (a *autoAttack) keepOn(characterID, target int64) bool {
 	return true
 }
 
+// afterRun queues fn behind the character's running auto-attack. It reports
+// whether one was running.
+func (a *autoAttack) afterRun(characterID int64, fn func()) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	run, ok := a.runs[characterID]
+	if !ok {
+		return false
+	}
+	run.after = fn
+	return true
+}
+
 // Target reports what the character is auto-attacking, if anything.
 func (a *autoAttack) Target(characterID int64) (int64, bool) {
 	a.mu.Lock()
@@ -185,12 +201,14 @@ func (a *autoAttack) current(characterID int64, seq uint64) bool {
 	return ok && run.seq == seq
 }
 
-func (a *autoAttack) finish(characterID int64, seq uint64) {
+func (a *autoAttack) finish(characterID int64, seq uint64) func() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if run, ok := a.runs[characterID]; ok && run.seq == seq {
 		delete(a.runs, characterID)
+		return run.after
 	}
+	return nil
 }
 
 func (a *autoAttack) loop(characterID int64, run *autoRun, first time.Duration, swing func() (time.Duration, bool)) {
@@ -209,7 +227,9 @@ func (a *autoAttack) loop(characterID int64, run *autoRun, first time.Duration, 
 		next, again := swing()
 		run.winding.Store(again && run.cast != nil)
 		if !again || (run.last.Load() && run.cast == nil) {
-			a.finish(characterID, run.seq)
+			if after := a.finish(characterID, run.seq); after != nil {
+				after()
+			}
 			return
 		}
 		timer.Reset(clampDelay(next))

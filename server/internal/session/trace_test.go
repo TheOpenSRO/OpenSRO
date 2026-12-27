@@ -201,3 +201,23 @@ func TestScorn999Trace(t *testing.T) {
 	start()
 	expectResults(t, "wrong follow is refused", actionResults(t, f.connA, f.rA, 1, time.Second), ActionResult{Result: ActionResultError, Code: ActionErrRefused})
 }
+
+// A trace sent while an auto-attack is running is queued behind it (depth 2)
+// and starts when the attack ends; Push's reply names the queue depth.
+func TestTraceQueuedBehindAutoAttack(t *testing.T) {
+	f := traceFixture(t)
+	keepUp.Arm(f.aria, 999, 300*time.Millisecond, func() (time.Duration, bool) { return 0, false })
+	t.Cleanup(func() { keepUp.Cancel(f.aria) })
+	f.send(t, f.connA, OpCharacterActionRequest, encodeTraceRequest(uint32(f.bram)))
+	expectResults(t, "the queued trace", actionResults(t, f.connA, f.rA, 1, time.Second),
+		ActionResult{Result: ActionResultStarted, Depth: 2})
+	if _, ok := traces.running(f.aria); ok {
+		t.Fatal("the trace started before the auto-attack ended")
+	}
+	if !waitFor(t, 2*time.Second, func() bool {
+		_, ok := traces.running(f.aria)
+		return ok
+	}) {
+		t.Fatal("the trace did not start when the auto-attack ended")
+	}
+}

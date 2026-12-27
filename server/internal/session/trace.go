@@ -189,6 +189,15 @@ func dropTraceFor(characterID int64) {
 	traces.take(characterID)
 }
 
+// start puts a trace run at the front of the character's action queue.
+func (b *traceBook) start(hub *world.Hub, sess *gateway.Session, characterID, target int64) {
+	r := &traceRun{target: target, sess: sess, done: make(chan struct{})}
+	b.mu.Lock()
+	b.runs[characterID] = r
+	b.mu.Unlock()
+	go b.tick(hub, characterID, r)
+}
+
 // traceTargetValid is PrepareAction's case 3 (READ, 0x4ad030) on OpenSRO's
 // state: the target is a character in the world, not dead, and within the
 // tracer's 3 x 3 regions (FUN_00430ce0).
@@ -295,15 +304,16 @@ func ActionHandler(hub *world.Hub) gateway.Handler {
 			return nil
 		}
 		// Push: a front trace is dropped for the new one; the character's
-		// other actions end (see the header).
+		// other actions end (see the header). A trace behind a running
+		// auto-attack is queued (depth 2) and starts when the attack ends.
 		dropTraceFor(e.CharacterID)
+		if keepUp.afterRun(e.CharacterID, func() { traces.start(hub, sess, e.CharacterID, target) }) {
+			sendActionResult(sess, ActionResultStarted, 2, 0)
+			return nil
+		}
 		moveCancelsActions(e.CharacterID)
-		r := &traceRun{target: target, sess: sess, done: make(chan struct{})}
-		traces.mu.Lock()
-		traces.runs[e.CharacterID] = r
-		traces.mu.Unlock()
+		traces.start(hub, sess, e.CharacterID, target)
 		sendActionResult(sess, ActionResultStarted, 1, 0)
-		go traces.tick(hub, e.CharacterID, r)
 		return nil
 	}
 }
