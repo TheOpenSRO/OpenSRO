@@ -96,9 +96,8 @@ const (
 	//
 	// This is NOT only a data error. All 24 real rows carrying such a type
 	// (10) are ITEM_ETC_GUILD_*_SOLDIER*_SCROLL, TypeID 3/3/12/1 -- ETC
-	// items that are used, never equipped, so the equip checker never sees
-	// them and the engine's assert never fires. The type means something to
-	// the use path; it just is not part of THIS check's vocabulary.
+	// items that are used, never equipped. The item use runs this check too
+	// (0x510e96), so the engine refuses them; CheckRequirements does not.
 	CategoryUnknown Category = -1
 )
 
@@ -196,7 +195,7 @@ func CheckRequirements(reqs []Requirement, level int, masteryLevel func(masteryI
 			met |= CategoryTier
 		case CategoryNone, CategoryUnknown:
 			// Accepted without effect. See CategoryUnknown: the real rows
-			// that reach it are never equipped in the first place.
+			// that reach it are never equipped.
 		}
 	}
 	// Every category that appears must be satisfied; within a category the

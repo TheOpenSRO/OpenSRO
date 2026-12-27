@@ -38,6 +38,7 @@ func _initialize() -> void:
 func _test_rule() -> void:
 	_check(ErrorText.SCROLL_UIIT_BY_CODE.get(0x183e, "") == "UIIT_MSG_STRGERR_CANNOT_BE_USED", "0x183e has its category-1 key")
 	_check(ErrorText.scroll_banner(0x183e), "0x183e raises the banner (0x7b8ccc)")
+	_check(ErrorText.scroll_banner(0x186c) and ErrorText.SCROLL_UIIT_BY_CODE.get(0x186c, "") == "UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM", "0x186c shows the game's line and the banner")
 	for code in [0x4810, 0x4817, 0x4818]:
 		_check(ErrorText.job_banner(code), "job 0x%x raises the banner (0x7b9ddd)" % code)
 	for code in [0x4819, 0x4820, 0x4824, 0x4807, 3, 0]:

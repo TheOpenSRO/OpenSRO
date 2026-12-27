@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1235 — Refuse using an item below its required level (pull request #72 from Zeidev)
+
+**What.** An item whose level requirement the character does not meet is refused with 0x186C when
+it is used, and kept. OpenSRO checked requirements when an item was worn, never when it was used.
+The client shows the game's own line for it
+(`UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM`), in the warning banner as well.
+
+**READ, the original's server.** `Item_HandleUseItem` calls `CheckEquipRequirements`
+(`s:0x4919e0`) at `s:0x510e96`, after CanUse and the StopMove. It is the check an item is worn by:
+slots of one type are alternatives, so `ITEM_MALL_STATS_POINT_RECALL` with (1, 1) and (1, 40) is
+usable from level 1. The rule is in `docs/protocol/item_requirements.md`.
+
+**READ, the client.** The error switch `c:0x7b8b40` raises the banner for 0x186C, as it does when
+an item is worn.
+
+**OPEN.** Two requirement types are not enforced on a use. 0x301 (the
+`ITEM_ETC_SECOND_HWAN_SCROLL` rows) is refused 0x18F7 by the original, against the byte at
+`pc+0x1c58`, which is not matched to anything here. Type 10 (the guild soldier scrolls) is a type
+the original's check does not know, and it answers 2.
+
 ## Round 1234 — Refuse item moves while a stall is open (pull request #71 from Zeidev)
 
 **What.** Nothing of the character's items moves while its own stall is open: the bag, the

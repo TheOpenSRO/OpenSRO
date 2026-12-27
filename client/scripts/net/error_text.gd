@@ -379,6 +379,8 @@ const SCROLL_UIIT_BY_CODE := {
 	# Round 779: the thief-den scroll for one not in job state 2 (FUN_004a0380
 	# 0x4a04e6); the table's index 0x3f -> 0x7b90c7.
 	0x186a: "UIIT_MSG_STRGERR_ONLY_ROBBER_CAN_USE_THIS_ITEM",
+	# Round 1235: an item above the character's level (error_codes.md).
+	0x186c: "UIIT_MSG_STRGERR_HIGHER_LEVEL_REQUIRED_TO_USE_THISITEM",
 	0x1875: "UIIT_MSG_STRGERR_MURDERER_CANT_USE_PORTAL_SCROLL",
 	0x187a: "UIIT_MSG_COSPETERR_CANT_USEITEM",
 	# Round 838: the gender switch tool's (UseByKind case 8, and the client's
@@ -417,8 +419,9 @@ const SCROLL_UIIT_BY_CODE := {
 ## into it). Every other code above goes to 0x7b966d: the system line only.
 ## MEASURED: a second return scroll during a cast shows 0x185d's text in the
 ## banner and in the system log. Round 913: 0x183e's target 0x7b8ef6 jumps to
-## 0x7b8ccc too (READ, 0x7b8f09).
-const SCROLL_BANNER_CODES := [0x183e, 0x185d, 0x185f, 0x1875, 0x187a]
+## 0x7b8ccc too (READ, 0x7b8f09). Round 1235: 0x186c, as for a worn item
+## (EquipmentNet.refusal_banner).
+const SCROLL_BANNER_CODES := [0x183e, 0x185d, 0x185f, 0x186c, 0x1875, 0x187a]
 
 ## Whether a use-item refusal's code raises the warning banner too.
 static func scroll_banner(code: int) -> bool:

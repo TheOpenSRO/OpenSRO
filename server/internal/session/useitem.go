@@ -1197,6 +1197,16 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		if it.TypeID1 == 3 && it.TypeID2 == 3 && (it.TypeID3 == 9 || it.TypeID3 == 15) {
 			haltForStorageOperation(hub, sess)
 		}
+		// CheckEquipRequirements (0x4919e0, called at 0x510e96):
+		// the requirement categories are or-ed within a type and and-ed
+		// across them, so (1,1)+(1,40) is met at level 1. OPEN: the tier
+		// category (0x301) has no character source here, so it is not
+		// enforced.
+		if owned, err := chars.GetByID(ctx, characterID); err == nil && owned != nil {
+			if rerr := equipment.CheckRequirements(equipment.RequirementsOf(it), owned.Level, nil, nil); rerr != nil {
+				return sendUseResult(sess, &UseItemResult{Error: "your level is too low to use that item", Code: 0x186C, Remaining: int32(have)})
+			}
+		}
 		note.characterID, note.refItemID = characterID, it.ID
 		// Round 873 (resurrectfill.go): a resurrection scroll from the bag
 		// revives its dead user where it lies -- inside an instanced world
