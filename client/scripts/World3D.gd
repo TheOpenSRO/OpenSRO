@@ -33109,6 +33109,21 @@ func _on_npc_window_hidden(panel_id: String) -> void:
 	if _npc_talk.end():
 		print("NPC end 0x704B: %s closed" % panel_id)
 
+## Round 1229 (OURS): the server refused an item because an NPC is open, and
+## nothing of an NPC is on the screen: the talk is ended, so that the next
+## item works. A talk window closed before the open's answer leaves one behind
+## (NpcTalkNet.end sends nothing then).
+func _end_left_npc() -> void:
+	if _npc_talk == null or _npc_talk.open_in_flight or _bot_npc.active():
+		return
+	for w in [_gacha_select, _gacha_window]:
+		if w != null and is_instance_valid(w) and w.visible:
+			return
+	if _hud_panels == null or _hud_panels.npc_window_shown():
+		return
+	print("NPC end 0x704B: open on the server with no window here")
+	_npc_talk.send_end(_npc_talk.entity)
+
 # --- Magic POP (round 838, GachaWindow / GachaSelectWindow / GachaNet) --------
 
 var _gacha_tables: GachaTables = null
@@ -45306,6 +45321,8 @@ func _on_use_item_result(result) -> void:
 		print("World3D: use item refused: %s (code 0x%x)" % [result.error, result.code])
 		if result.error == UseItemNet.QUEST_REFUSED:
 			return
+		if result.code == NpcTalkNet.CODE_ITEM_WHILE_OPEN:
+			_end_left_npc()
 		_skin_sent = []
 		# A refusal with an engine code (round 778: the scrolls') is the
 		# archive's own category-1 message (ErrorText.scroll_line).

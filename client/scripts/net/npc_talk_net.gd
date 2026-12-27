@@ -161,6 +161,9 @@ func end() -> bool:
 	_send(OP_END, encode_entity(entity))
 	return true
 
+## An item use's refusal while the server has an NPC open (round 1228).
+const CODE_ITEM_WHILE_OPEN := 0x1835
+
 ## 0x704B for one NPC, whatever the state here (BotNpcTalk).
 func send_end(e: int) -> void:
 	_send(OP_END, encode_entity(e))

@@ -7483,6 +7483,24 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1229 — An NPC left open no longer costs the player his items
+
+**What.** Since round 1228 the server refuses every item, potions too, while it has an NPC open for
+the character. When it refuses one with 0x1835 and the client shows nothing of an NPC, the client
+now sends the end of the talk, `0x704B`. That item is still refused; the next one works.
+
+**Why (OURS).** `NpcTalkNet.end` sends nothing while an open is unanswered, as the original's close
+does (READ, `c:0x7040b0`). A talk window closed in that moment leaves the NPC open on the server
+with no window on the screen. Until now that kept other NPCs shut until a teleport; with round
+1228 it would have kept the potions away as well.
+
+**When it stays quiet.** While the talk, the store, the storage, the grant window, the guild's
+storage, Magic POP or the quest's reward window is shown, while an open is unanswered, and while a
+bot has an NPC open.
+
+**A test.** `TestGuildStorageWire` left its session at an NPC, and sessions of other tests have the
+same id: run before `TestQuestItemUseHaltsWalking`, it made that one fail. It cleans up now.
+
 ## Round 1228 — No item use while an NPC is open (pull request #68 from Zeidev)
 
 **What.** Using an item while an NPC is open, its talk, its store or its storage, is refused with

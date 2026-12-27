@@ -76,6 +76,7 @@ func _initialize() -> void:
 	hud.reward.free()
 	hud.free()
 	_check(ErrorText.SCROLL_UIIT_BY_CODE.get(0x1835, "") == "UIIT_MSG_STRGERR_CANT_USEITEM_WHILE_INTERACT", "0x1835 names the game's line")
+	_npc_windows()
 	var w := QuestRewardWindow.new()
 	w.message.connect(func(k: String) -> void: _said.append(k))
 	w.taken.connect(func(c: Array) -> void: _taken.append(c))
@@ -87,3 +88,24 @@ func _initialize() -> void:
 	w.free()
 	print("quest_reward_window_test: %s" % ("ok" if _failures == 0 else "%d failed" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+## Round 1229: which windows say that an NPC is open.
+func _npc_windows() -> void:
+	var p = load("res://scripts/ui/hud/hud_panels.gd").new()
+	_check(not p.npc_window_shown(), "no window: no NPC is open")
+	for id in ["npctalk", "store", "storage", "grant", "guild_storage", "inventory"]:
+		var win := HudWindow.new()
+		p._windows[id] = win
+		_check(p.npc_window_shown() == (id != "inventory"), "%s shown" % id)
+		win.visible = false
+		_check(not p.npc_window_shown(), "%s hidden" % id)
+		p._windows.erase(id)
+		win.free()
+	p.quest_hud = QuestHud.new()
+	p.quest_hud.reward_quest = 3
+	_check(p.npc_window_shown(), "the reward window counts")
+	p.quest_hud.reward_quest = 0
+	_check(not p.npc_window_shown(), "and once it is gone it does not")
+	p.quest_hud.free()
+	p.quest_hud = null
+	p.free()

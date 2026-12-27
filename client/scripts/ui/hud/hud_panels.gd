@@ -6242,6 +6242,15 @@ func is_open(panel_id: String) -> bool:
 	var window: HudWindow = _windows.get(panel_id)
 	return window != null and window.visible
 
+## Whether a window that keeps an NPC open on the server is on the screen
+## (round 1229): the talk, the store, the storage and the grant window, the
+## guild's storage and the quest's reward window.
+func npc_window_shown() -> bool:
+	for id: String in NPC_INTERACTION_WINDOWS + [GuildStorageController.WINDOW]:
+		if is_open(id):
+			return true
+	return quest_hud != null and quest_hud.reward_quest != 0
+
 ## A tab of the main popup toggles the way the client's keys do
 ## (HudMainPopup.toggle): its key hides the popup only when its own tab is the
 ## one showing, and otherwise brings the popup up on it.

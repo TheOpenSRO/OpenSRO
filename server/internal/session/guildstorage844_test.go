@@ -82,6 +82,8 @@ func startGuildStorage(t *testing.T) *gsFixture {
 		t.Skipf("the test NPC stands in the jangan frame; the world put Aria in %q", ea.Zone)
 	}
 	eb, _ := f.hub.FindByName("Bram")
+	// The next test's sessions have the same ids.
+	t.Cleanup(func() { ForgetNPCInteraction(ea.Session.ID()); ForgetNPCInteraction(eb.Session.ID()) })
 	f.hub.Relocate(ea.Session, world.Position{X: 50, Z: 0}, world.MoveRelocate, 0)
 	f.hub.Relocate(eb.Session, world.Position{X: 55, Z: 0}, world.MoveRelocate, 0)
 	g, err := guilds.Create(ctx, "Verizon", f.aria, "Aria")
