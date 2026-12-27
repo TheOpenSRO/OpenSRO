@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1223 — Bag and gear moves end the walk (pull request #63 from Zeidev)
+
+**What.** Moving a stack in the bag, wearing and taking off gear end the character's walk. They come
+on OpenSRO's own messages (`InventoryNet.OP_MOVE`, `EquipmentNet`), so round 1222 did not reach
+them. This closes what it left open.
+
+**READ, the original's server.** All three are types of `0x7034` there, and
+`CGObjPC::StorageOperation` (`s:0x50f5c0`) stops the walk (`s:0x50f620`) before it looks at the
+type or refuses anything. Here too the stop comes first, so a refused move or equip ends the walk.
+
 ## Round 1222 — Every item move ends the walk (pull request #62 from Zeidev)
 
 **What.** Every item operation that comes as `0x7034` ends the character's walk, whatever its type:
@@ -7496,9 +7506,8 @@ at the type. So a refused operation stops the walk too.
 
 A character that stands is sent nothing (`haltForState`).
 
-**OPEN.** Moving a whole stack in the bag, wearing and taking off gear come on OpenSRO's own
-messages (`InventoryNet.OP_MOVE`, `EquipmentNet`), which do not end the walk. In the original they
-are types of `0x7034` too, so they would.
+Moving a whole stack in the bag, wearing and taking off gear come on OpenSRO's own messages, which
+this round does not reach: round 1223 does.
 
 ## Round 1221 — Shop and storage requests are held to an open NPC in reach (pull request #60 from Zeidev)
 

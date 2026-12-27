@@ -9,6 +9,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 // Rearranging the bag: what dragging a stack from one slot onto another
@@ -57,11 +58,14 @@ func DecodeInventoryMoveRequest(data []byte) (*InventoryMoveRequest, error) {
 // the character's size is refused as "invalid slot" (the store's capacity,
 // inventory.BagCapacity): the client locks it (0x6b6620), and the server
 // holds the same line.
-func InventoryMoveHandler(chars character.Store, inv inventory.Store, items ItemLookup) gateway.Handler {
+func InventoryMoveHandler(chars character.Store, inv inventory.Store, items ItemLookup, hub *world.Hub) gateway.Handler {
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		if p.Opcode != OpInventoryMove {
 			return nil
 		}
+		// CGObjPC::StorageOperation's opening StopMove (s:0x50f620); this is
+		// the retail 0x7034 bag-move type on OpenSRO's own message.
+		haltForStorageOperation(hub, sess)
 		fail := func(reason string) error {
 			return sess.Send(&proto.Packet{Opcode: OpInventoryMoveResult, Data: (&InventoryListResult{Error: reason}).Encode()})
 		}
