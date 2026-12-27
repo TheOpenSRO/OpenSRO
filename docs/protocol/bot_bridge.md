@@ -335,7 +335,7 @@ character's name as a `string`, and wherever a request carries one it must be th
 character, else reason 3 `not this client's character`. Sizes are payload sizes; `N` is the
 name's length in bytes. A payload of any other size or shape is reason 2.
 
-The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 29 entries.
+The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 31 entries.
 
 ### Moving
 
@@ -423,6 +423,8 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 29
 |---|---|---|
 | `0x008A` | use a bag item | `N + 10` bytes: `name`, `i64 bag slot` |
 | `0x008A` | use a bag item on a pet | `N + 15` bytes: `name`, `i64 bag slot`, `u8` 0xC5, `u32 target` |
+| `0x7046` | open an NPC's store or storage | 5 bytes: `u32 npc` (its unique id), `u8` 1 the store, 3 the storage |
+| `0x704B` | leave the NPC | 4 bytes: `u32 npc` |
 | `0x0050` | buy | `N + 14` bytes: `name`, `i64 item id`, `u32 quantity` |
 | `0x7034` | sell | 8 bytes: `u8` 9, `u8 slot` = bag slot + 13, `u16 count`, `u32 npc` (the NPC's unique id) |
 | `0x7034` | deposit in storage | 7 bytes: `u8` 2, `u8 slot` = bag slot + 13, `u8 storage slot`, `u32 npc` |
@@ -447,6 +449,20 @@ The table is data in `client/scripts/bot/bot_requests.gd`, one line an entry: 29
     (option 0xC5) are taken`.
   - Reason 3 otherwise: `the bag window is not there`; `the bag slot is empty`; `the character
     is dead`.
+- **Open an NPC** (round 1220, OURS) comes before a buy, a sale, a deposit or a withdrawal: the
+  server takes those only while the store or the storage of an NPC in reach is open. The client
+  selects the NPC itself (`0x7045`) and sends the open after the server's yes, as a click and a
+  line of the talk window do, but shows no window (`BotNpcTalk`).
+  - The answers are the server's frames, passed on like every other: `0xB046` `{1, id}` is open;
+    `0xB045` or `0xB046` `{2, u16 code}` is refused (3 no such NPC or none of it, 4 too far, 5 not
+    offered, 0x1C0B busy). `0xB045` with a 1 says only that the select went well.
+  - One NPC is open at a time. **Leave** ends it (`0xB04B`). The client ends it as well when the
+    program detaches or the bot is stopped.
+  - The player goes first: a click on an NPC ends the bot's, which the program sees as a
+    `0xB04B` it did not ask for. A click between a request and its answer does nothing.
+  - Reason 3: `only the store (1) and the storage (3) are opened`; `no such NPC in view`; `the
+    player is at an NPC` (its talk, store or storage window is up); `an NPC is open already`;
+    `that NPC is not open`; `the character is dead`.
 - **Buy, sell, deposit, withdraw, repair** call the senders the client's shop and storage
   windows call, with the request's values; the server judges them as it judges the windows'.
   - `0x7034` with another type byte (a drop, a split, a buy-back, a move) is reason 3 `only the
@@ -825,8 +841,8 @@ example and the verdicts and cost of `check_profile` on a set of profiles.
 - **Clusters.** As `bot_hello.md` says, the bot state does not follow a character handed to
   another process; the bridge does not send the hello again after such a hand-off.
 - **Not taken yet:** skills cast at a point on the ground, item uses that need a box or a
-  target, an attack on a player, trades, stalls, alchemy, quests and NPC talk. Each is a line in
-  the table and a function when it is wanted.
+  target, an attack on a player, trades, stalls, alchemy, quests, and an NPC's talk beyond its
+  store and storage. Each is a line in the table and a function when it is wanted.
 - **The built-in bot** was run on Linux x86_64 with oBot's library: from the client's project
   (round 912) and as the exported game of a release zip, the library beside the executable
   (round 915). Windows: `obot_godot.dll` is built and checked (system DLLs only, its entry

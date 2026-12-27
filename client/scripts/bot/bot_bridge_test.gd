@@ -211,6 +211,13 @@ class FakeWorld:
 	func _on_revive_requested(o: int = 1) -> void: calls.append(["revive", o])
 	func _send_chat(t: String) -> void: calls.append(["chat", t])
 	func _on_party_create_requested(t: int) -> void: calls.append(["party_create", t])
+	var npc_answer := ""
+	func bot_open_npc(uid: int, id: int) -> String:
+		calls.append(["open_npc", uid, id])
+		return npc_answer
+	func bot_leave_npc(uid: int = 0) -> String:
+		calls.append(["leave_npc", uid])
+		return ""
 
 ## The program's end of a connection.
 class Prog:
@@ -634,6 +641,52 @@ func _no(r: Array, op: int, reason: int, msg: String) -> void:
 	_check(r[0].is_empty() and r[1].is_empty() and r[2].is_empty() and one.get("opcode") == op and one.get("reason") == reason
 		and (reason == 3) == (String(one.get("detail", "")) != ""), "%s: REFUSED %d, nothing done (%s)" % [msg, reason, str(r[3])])
 
+## Round 1220: the bot's own select, open and end beside the player's.
+func _test_npc_talk() -> void:
+	var sent: Array = []
+	var talk := NpcTalkNet.new()
+	talk.send = func(op: int, payload: PackedByteArray) -> void: sent.append([op, payload])
+	var bot := BotNpcTalk.new()
+	talk.selected.connect(func(e: int, _ids: PackedByteArray) -> void: bot.on_selected(talk, e))
+	talk.opened.connect(func(id: int) -> void: bot.on_opened(id))
+	talk.select_refused.connect(func(_c: int) -> void: bot.on_refused(BotNpcTalk.Stage.SELECTING))
+	talk.open_refused.connect(func(_c: int) -> void: bot.on_refused(BotNpcTalk.Stage.OPENING))
+	talk.ended.connect(bot.on_ended)
+	var selected := PackedByteArray([1, 70, 0, 0, 0, 0, 1, 1, 0])
+	bot.start(talk, 70, 1)
+	_check(sent == [[0x7045, NpcTalkNet.encode_entity(70)]] and bot.in_flight(), "the bot's store: the select goes out first")
+	talk.handle(selected, NpcTalkNet.OP_SELECT_RESULT)
+	_check(sent.size() == 2 and sent[1] == [0x7046, NpcTalkNet.encode_open(70, 1)] and bot.in_flight(), "its reply sends the open")
+	talk.handle(PackedByteArray([1, 1]), NpcTalkNet.OP_OPEN_RESULT)
+	_check(bot.active() and not bot.in_flight(), "the open's reply: the store is open")
+	_check(not bot.on_selected(talk, 70) and not bot.on_opened(1), "a later reply is the player's")
+	bot.stop(talk)
+	_check(sent.size() == 3 and sent[2] == [0x704B, NpcTalkNet.encode_entity(70)] and not bot.active(), "the end goes out")
+	bot.stop(talk)
+	_check(sent.size() == 3, "and only once")
+	bot.start(talk, 71, 3)
+	talk.handle(PackedByteArray([2, 4, 0]), NpcTalkNet.OP_SELECT_RESULT)
+	_check(not bot.active() and sent.size() == 4, "a refused select: nothing is open and no open goes out")
+	bot.start(talk, 70, 3)
+	talk.handle(selected, NpcTalkNet.OP_SELECT_RESULT)
+	talk.handle(PackedByteArray([2, 5, 0]), NpcTalkNet.OP_OPEN_RESULT)
+	_check(not bot.active() and not talk.open_in_flight, "a refused open: nothing is open")
+	bot.start(talk, 70, 1)
+	talk.handle(selected, NpcTalkNet.OP_SELECT_RESULT)
+	bot.stop(talk)
+	_check(sent[-1] == [0x704B, NpcTalkNet.encode_entity(70)], "a bot stopped with its open in flight still ends it")
+	_check(bot.on_opened(1) and not bot.active(), "the late reply is still the bot's: no window for the player")
+	_check(not bot.on_opened(1), "and the one after it is the player's")
+	bot.start(talk, 70, 1)
+	bot.stop(talk)
+	var count := sent.size()
+	talk.handle(selected, NpcTalkNet.OP_SELECT_RESULT)
+	_check(sent.size() == count and not bot.active(), "a bot stopped with its select in flight opens nothing")
+	bot.start(talk, 70, 1)
+	bot.stop(talk)
+	talk.handle(PackedByteArray([1]), NpcTalkNet.OP_END_RESULT)
+	_check(not bot.on_selected(talk, 70), "after the end's reply the next select is the player's")
+
 func _test_requests() -> void:
 	_setup()
 	var g := _attach()
@@ -739,6 +792,20 @@ func _test_requests() -> void:
 	_no(_ask(g, 0x00F3, PackedByteArray([1, 0, 2])), 0x00F3, 2, "a short 0x00F3")
 	_no(_ask(g, 0x007a, EquipmentNet.encode_repair_request(NAME, 3)), 0x007a, 3, "the repair of one slot")
 	_done(_ask(g, 0x005A, StorageNet.encode_move(NAME, 6, 10)), [], [["withdraw", NAME, 6, 10]], "withdraw")
+	# an NPC's store and storage (round 1220)
+	_done(_ask(g, 0x7046, NpcTalkNet.encode_open(70, 1)), [["open_npc", 70, 1]], [], "an NPC's store")
+	_done(_ask(g, 0x7046, NpcTalkNet.encode_open(70, 3)), [["open_npc", 70, 3]], [], "an NPC's storage")
+	_no(_ask(g, 0x7046, NpcTalkNet.encode_open(70, 2)), 0x7046, 3, "an NPC's talk line")
+	_no(_ask(g, 0x7046, NpcTalkNet.encode_entity(70)), 0x7046, 2, "an open with no id")
+	w.npc_answer = "the player is at an NPC"
+	r = _ask(g, 0x7046, NpcTalkNet.encode_open(70, 1))
+	_check(r[3].size() == 1 and r[3][0].get("detail") == "the player is at an NPC", "a store while the player is at an NPC is refused in the client's words")
+	w.npc_answer = ""
+	w._player_dead = true
+	_no(_ask(g, 0x7046, NpcTalkNet.encode_open(70, 1)), 0x7046, 3, "a store while dead")
+	w._player_dead = false
+	_done(_ask(g, 0x704B, NpcTalkNet.encode_entity(70)), [["leave_npc", 70]], [], "leaving an NPC")
+	_test_npc_talk()
 	# revive
 	_no(_ask(g, 0x0028, WorldNet.encode_revive(1)), 0x0028, 3, "a revive while alive")
 	w._player_dead = true
@@ -802,7 +869,7 @@ func _test_requests() -> void:
 	for op in table:
 		if not _covered.has(op):
 			missed.append("0x%04X" % op)
-	_check(missed.is_empty() and table.size() == 29, "every one of the table's 29 entries was carried out here (missed: %s, %d entries)" % [str(missed), table.size()])
+	_check(missed.is_empty() and table.size() == 31, "every one of the table's 31 entries was carried out here (missed: %s, %d entries)" % [str(missed), table.size()])
 	for e in BotRequests.entries():
 		_check((e[2] as Callable).is_valid() and (e[3] as Callable).is_valid() and String(e[1]) != "", "entry 0x%04X %s has a decoder and an action" % [e[0], e[1]])
 	# No entry: refused, whatever it holds, and nothing reaches the server.

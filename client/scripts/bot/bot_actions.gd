@@ -207,6 +207,19 @@ static func berserk(w, net, r: Dictionary) -> String:
 	net.berserk(net.current_character_name)
 	return ""
 
+## Round 1220: an NPC's store or storage, selected and opened as a click and
+## its line do, with no window (BotNpcTalk). The server's replies reach the
+## bot like every other frame.
+static func npc_open(w, _net, r: Dictionary) -> String:
+	if w._player_dead:
+		return DEAD
+	if int(r["id"]) != BotNpcTalk.STORE and int(r["id"]) != BotNpcTalk.STORAGE:
+		return "only the store (1) and the storage (3) are opened"
+	return String(w.bot_open_npc(int(r["entity"]), int(r["id"])))
+
+static func npc_end(w, _net, r: Dictionary) -> String:
+	return String(w.bot_leave_npc(int(r["entity"])))
+
 static func buy(_w, net, r: Dictionary) -> String:
 	if _not_own(net, r):
 		return NOT_OWN

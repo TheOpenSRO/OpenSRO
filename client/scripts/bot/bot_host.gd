@@ -173,6 +173,10 @@ func tick(now: int) -> void:
 
 ## The bot is gone.
 func reset() -> void:
+	# A store the bot had open does not stay open for the player.
+	var w = world()
+	if w != null and w.has_method("bot_leave_npc"):
+		w.bot_leave_npc()
 	server_knows = false
 	_view_retry_wanted = false
 	_view_retry_ms = 0

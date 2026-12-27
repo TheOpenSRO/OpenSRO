@@ -8782,6 +8782,8 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 	# its load is over (_drain_initial_load); until then the server keeps the
 	# character out of the world (ArrivalGuard).
 	_ready_report.arm("teleport" if teleport_arrival else "zone change")
+	# The server drops an open NPC at a zone change.
+	_bot_npc.on_ended()
 	# Round 786 (READ, EfpEffect "shift_effects"): nothing is updated while
 	# the zone loads (CPSMission::vslot_012, 0x0084c300), and the change of
 	# frame moves every effect whole (CICPlayer slot 37, 0x009d5900 ->
@@ -32592,6 +32594,8 @@ func _select_for_talk(node: Node) -> void:
 ## The retail NPC interaction (round 727; NpcTalkNet has the bytes): the
 ## state, built on the first talk.
 var _npc_talk: NpcTalkNet = null
+## Round 1220 (OURS): the store or storage a bot has open, with no window.
+var _bot_npc := BotNpcTalk.new()
 ## The holder a select is out for (a WeakRef), null when none.
 var _talk_select_node: WeakRef = null
 ## The interaction-id set the open talk window was built from.
@@ -32638,8 +32642,10 @@ func _npc_talk_net() -> NpcTalkNet:
 	# 701's reading of 0x88b200); the open's and end's codes are logged.
 	_npc_talk.select_refused.connect(func(code: int) -> void:
 		_talk_select_node = null
+		_bot_npc.on_refused(BotNpcTalk.Stage.SELECTING)
 		print("NPC select refused, code %d" % code))
 	_npc_talk.open_refused.connect(func(code: int) -> void:
+		_bot_npc.on_refused(BotNpcTalk.Stage.OPENING)
 		print("NPC open refused, code 0x%x" % code))
 	_npc_talk.end_refused.connect(func(code: int) -> void:
 		print("NPC end refused, code 0x%x" % code)
@@ -32653,6 +32659,8 @@ func _npc_talk_net() -> NpcTalkNet:
 ## The 0xB045 reply (FUN_0088b200 -> IF_NPCWindow::FUN_00703ff0): the talk
 ## window opens for the NPC with the server's set.
 func _on_npc_selected(entity: int, ids: PackedByteArray) -> void:
+	if _bot_npc.on_selected(_npc_talk, entity):
+		return
 	var node: Node = _talk_select_node.get_ref() if _talk_select_node != null else null
 	_talk_select_node = null
 	if node == null or not is_instance_valid(node) or int(node.get_meta("npc_uid", 0)) != entity:
@@ -33020,6 +33028,9 @@ func _npc_action_selected(action: Dictionary) -> void:
 ## line (2) keeps the talk window (INTERACTMODE 5; what the original then
 ## shows, CGObjPC::ShowFirstTalkMenu's message, is OPEN).
 func _on_npc_opened(id: int) -> void:
+	if _bot_npc.on_opened(id):
+		print("NPC open for the bot: id %d" % id)
+		return
 	print("NPC open: id %d" % id)
 	match id:
 		1, 0x0c:
@@ -33058,6 +33069,30 @@ func _on_npc_opened(id: int) -> void:
 		0x23:
 			# Round 1046: 0xB046 {1, 0x23} -> the consignment market.
 			print("NPC open market: %s" % _hud_panels.open_market_controller().open())
+
+## Round 1220 (OURS): an NPC's store (1) or storage (3) opened for a bot. ""
+## when it was asked, else why not.
+func bot_open_npc(uid: int, id: int) -> String:
+	var node = _npc_holders.get(uid)
+	if node == null or not is_instance_valid(node):
+		return "no such NPC in view"
+	if _talk_select_node != null:
+		return "the player is at an NPC"
+	if _hud_panels != null:
+		for panel in ["npctalk", "store", "storage"]:
+			if _hud_panels.is_open(panel):
+				return "the player is at an NPC"
+	if _bot_npc.active():
+		return "an NPC is open already"
+	_bot_npc.start(_npc_talk_net(), uid, id)
+	return ""
+
+## Ends it; 0 for whichever NPC is open.
+func bot_leave_npc(uid: int = 0) -> String:
+	if not _bot_npc.active() or (uid != 0 and uid != _bot_npc.entity):
+		return "that NPC is not open"
+	_bot_npc.stop(_npc_talk_net())
+	return ""
 
 ## The talk window, the store or the storage went away (HudPanels'
 ## npc_window_hidden): the end request 0x704B (READ: the NPC window's close
@@ -33269,6 +33304,7 @@ func _on_gacha_announce(ref: int, count: int) -> void:
 ## store and the storage are hidden by ShowWindow(0) -- no 0x704B goes back
 ## (that is the windows' close slot, which this is not).
 func _on_npc_ended_by_server() -> void:
+	_bot_npc.on_ended()
 	if _hud_panels == null:
 		return
 	_npc_hide_silent += 1
@@ -33306,6 +33342,12 @@ func _open_talk(node: Node) -> void:
 	# window (_on_npc_selected). Nothing opens before the reply, as in the
 	# original.
 	if _is_server_npc(node):
+		# Round 1220 (OURS): the player goes before a bot that has an NPC
+		# open; a click between a bot's request and its answer is dropped.
+		if _bot_npc.in_flight():
+			return
+		if _bot_npc.active():
+			_bot_npc.stop(_npc_talk)
 		# Selection may be refused while a shop or warehouse is open.
 		# Keep its owner and shop definition until the next successful
 		# selection, so closing it still sends the end request.

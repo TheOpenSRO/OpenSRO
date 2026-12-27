@@ -18,6 +18,8 @@ static func entries() -> Array:
 		[SkillNet.OP_USE, "skill", SkillNet.decode_use, BotActions.skill],
 		[GroundItemsNet.OP_PICK_UP, "pick up", GroundItemsNet.decode_pick_up, BotActions.pick_up],
 		[UseItemNet.OP_USE_ITEM, "use item", UseItemNet.decode_use, BotActions.use_item],
+		[NpcTalkNet.OP_OPEN, "open an NPC's store", NpcTalkNet.decode_open_request, BotActions.npc_open],
+		[NpcTalkNet.OP_END, "leave an NPC", NpcTalkNet.decode_end_request, BotActions.npc_end],
 		[ShopNet.OP_BUY, "buy", ShopNet.decode_buy, BotActions.buy],
 		[ItemOpNet.OP_MOVE, "sell / deposit", ItemOpNet.decode_move_request, BotActions.item_op],
 		[EquipmentNet.OP_REPAIR, "repair all", EquipmentNet.decode_repair_request, BotActions.repair],

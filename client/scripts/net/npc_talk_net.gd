@@ -161,6 +161,18 @@ func end() -> bool:
 	_send(OP_END, encode_entity(entity))
 	return true
 
+## 0x704B for one NPC, whatever the state here (BotNpcTalk).
+func send_end(e: int) -> void:
+	_send(OP_END, encode_entity(e))
+
+## A request's own bytes read back (the bot bridge's table): {} when they
+## are not the layout.
+static func decode_open_request(data: PackedByteArray) -> Dictionary:
+	return {"entity": data.decode_u32(0), "id": int(data[4])} if data.size() == 5 else {}
+
+static func decode_end_request(data: PackedByteArray) -> Dictionary:
+	return {"entity": data.decode_u32(0)} if data.size() == 4 else {}
+
 # --- Replies -----------------------------------------------------------------
 
 func handle(data: PackedByteArray, op: int) -> void:

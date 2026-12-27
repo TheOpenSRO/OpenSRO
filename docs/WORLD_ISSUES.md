@@ -7483,6 +7483,39 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1220 — A bot opens an NPC's store before it trades
+
+**What.** A bot that shops has an NPC open its store first, as a player does. It needs this
+because the server is about to take a sale, a buy and a storage move only while an NPC in reach
+has its store or storage open (round 1221). OURS throughout: the original has no bot.
+
+**The client.** The bot bridge takes two more requests (`docs/protocol/bot_bridge.md`, "Items"):
+
+- `0x7046 {u32 npc, u8 id}` opens the store (1) or the storage (3). The client selects the NPC
+  itself (`0x7045`) and sends the open after the yes. No window opens (`BotNpcTalk`). The answers
+  reach the bot as the server sent them.
+- `0x704B {u32 npc}` ends it. The client ends it too when the bot stops or detaches.
+- The player goes first: a click on an NPC ends the bot's. With the player at an NPC the bot is
+  refused in words.
+
+A bot stopped while its request is out still owns the reply, so no store window opens for the
+player.
+
+**oBot.** The pin moves to 0.2.12. Its town visit asks the NPC the profile names, then the nearest
+ones, until one opens a store. It closes the store when it is done. When none opens it trades
+where it stands, which only a server without round 1221 takes.
+
+**MEASURED**, private servers built from dev with and without the rule:
+
+- oBot 0.2.11, with the rule: the sale and the buy are refused "out of interaction range".
+- oBot 0.2.12, with the rule: 2 swords sold, 48 potions bought, the repair done, in Jangan and in
+  Constantinople, with an NPC named and with none. Without the rule: the same.
+- oBot 0.2.12 through a running client (render box), with the rule: the same, no window opened.
+
+**Limits.** Without `game.data` the walk to an NPC is a straight line, and a wall can keep a bot
+from every NPC in view. The bot in the game always has the map. An oBot before 0.2.12 cannot trade
+on a server with the rule.
+
 ## Round 1210 — character appearance and item details in the Control API
 
 **OURS.** Operators can now read a character's body, proportions and bag capacity
