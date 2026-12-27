@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
@@ -188,8 +189,14 @@ func TestMaskOfTheMonster(t *testing.T) {
 	}
 	hub.SetLevel(c.ID, 20)
 	foot := buffBooks.RunSpeed(c.ID)
+	if _, _, refused, _ := buffBooks.Start(c.ID, buffSpec(hiddenSkill(1), c.ID), time.Now()); refused != buff.NotRefused {
+		t.Fatalf("hide buff refused: %v", refused)
+	}
 	if res := use(); res.Error != "" || len(masks()) != 0 {
 		t.Fatalf("the use: %+v, bag %v", res, masks())
+	}
+	if buffBooks.Sight(c.ID).Hide != 0 {
+		t.Fatal("the monster capsule left the hide buff active")
 	}
 	sp, ok := shapeOf(c.ID)
 	if !ok || sp.RefObjID != refTame || !transformActive(c.ID) {

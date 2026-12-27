@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
@@ -321,7 +322,13 @@ func TestRound795PetLevelFloor(t *testing.T) {
 
 func TestRound795RideScrollMountDismount(t *testing.T) {
 	rig := newCOSRig(t, 7)
+	if _, _, refused, _ := buffBooks.Start(rig.charID, buffSpec(hiddenSkill(1), rig.charID), time.Now()); refused != buff.NotRefused {
+		t.Fatalf("hide buff refused: %v", refused)
+	}
 	res, got := rig.use(fxTigerScroll)
+	if buffBooks.Sight(rig.charID).Hide != 0 {
+		t.Fatal("the ride scroll left the hide buff active")
+	}
 	if res.Error != "" || res.Remaining != 2 {
 		t.Fatalf("the tiger scroll: %+v (one of three spent)", res)
 	}

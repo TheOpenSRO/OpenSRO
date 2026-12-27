@@ -236,6 +236,8 @@ func useRideScroll(ctx context.Context, sess *gateway.Session, d cosDeps, inv in
 	if motions.sittingOrSittingDown(owner.CharacterID, now) {
 		return cosRefusal(sess, cos.ErrRideGeneric, "not while sitting")
 	}
+	// A summon scroll ends the hide buff before its own checks (s:0x49beb7).
+	breakHide(d.hub, owner.CharacterID, 0xFF)
 	code, ok := cos.RideRow(it.Desc1, it.Desc2, level)
 	if !ok {
 		return cosRefusal(sess, cos.ErrRideGeneric, "the scroll names no vehicle for your level")
