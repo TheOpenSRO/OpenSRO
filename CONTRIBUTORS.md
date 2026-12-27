@@ -48,6 +48,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - A zone change, a death or a logout ends the open market ([#59](https://github.com/TheOpenSRO/OpenSRO/pull/59))
   - An avatar's luck raises the reinforce chance ([#61](https://github.com/TheOpenSRO/OpenSRO/pull/61))
   - Shop and storage requests are held to an open NPC in reach ([#60](https://github.com/TheOpenSRO/OpenSRO/pull/60))
+  - Every item move ends the walk ([#62](https://github.com/TheOpenSRO/OpenSRO/pull/62))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

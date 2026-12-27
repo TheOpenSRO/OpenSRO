@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1222 — Every item move ends the walk (pull request #62 from Zeidev)
+
+**What.** Every item operation that comes as `0x7034` ends the character's walk, whatever its type:
+a split in the bag, a drop, an avatar item, a pet's bag, the guild storage, the mall. Round 1221
+did it for the sale and the deposit only. The storage's list still leaves the walk alone.
+
+**READ, the original's server.** `CGObjPC::StorageOperation` (`s:0x50f5c0`) calls the mover's stop,
+slot `0x4b0` (`s:0x50f620`), as its first act: before it decodes the request (`s:0x50f642`), before
+the interaction mode's refusal (`s:0x50f675`) and the dead one (`s:0x50f698`), and before it looks
+at the type. So a refused operation stops the walk too.
+
+A character that stands is sent nothing (`haltForState`).
+
+**OPEN.** Moving a whole stack in the bag, wearing and taking off gear come on OpenSRO's own
+messages (`InventoryNet.OP_MOVE`, `EquipmentNet`), which do not end the walk. In the original they
+are types of `0x7034` too, so they would.
+
 ## Round 1221 — Shop and storage requests are held to an open NPC in reach (pull request #60 from Zeidev)
 
 **What.** The server takes a sale, a buy, a buy back and the storage's moves only while the
