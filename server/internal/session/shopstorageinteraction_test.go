@@ -232,4 +232,15 @@ func TestStorageOperationHaltsMovementButListDoesNot(t *testing.T) {
 	if r.hub.Moving() == 0 {
 		t.Fatal("the storage list stopped the character")
 	}
+	r.open(t, r.shopNPC, 50)
+	if _, st := r.hub.StartMove(r.sess, world.MoveOrder{Dest: world.Position{X: 200, Z: 0}, Speed: 50}); st != world.MoveAccepted {
+		t.Fatalf("setup: third start move = %v", st)
+	}
+	split := encodeItemMove(ItemMoveRequest{Type: ItemMoveBagToBag, Src: 0, Dst: 1, Count: 1})
+	if err := handleItemMove(r.ctx, r.sess, split, r.itemDeps); err != nil {
+		t.Fatal(err)
+	}
+	if r.hub.Moving() != 0 {
+		t.Fatal("a bag split left the character walking")
+	}
 }
