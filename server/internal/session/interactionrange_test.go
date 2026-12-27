@@ -31,7 +31,7 @@ func TestInteractionInReach(t *testing.T) {
 		t.Fatal("no interaction was open")
 	}
 	npcInteractions.mu.Lock()
-	npcInteractions.m[sess.ID()] = &npcInteraction{entity: npc.UID, mode: 6, service: 1}
+	npcInteractions.m[sess.ID()] = &npcInteraction{entity: npc.UID, mode: 6}
 	npcInteractions.mu.Unlock()
 	if !interactionInReach(hub, sess, 1) {
 		t.Fatal("an NPC in reach was refused")

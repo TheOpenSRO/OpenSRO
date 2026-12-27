@@ -27,6 +27,7 @@ type interactionShopRig struct {
 	charID     int64
 	shopNPC    npcspawn.NPC
 	storageNPC npcspawn.NPC
+	specialNPC npcspawn.NPC
 	shopSvc    *shop.Service
 	bag        *inventory.MemStore
 	warehouse  *inventory.MemStore
@@ -43,8 +44,11 @@ func newInteractionShopRig(t *testing.T) *interactionShopRig {
 	shopNPC.Flags, shopNPC.Interact = npcspawn.FlagInteractions, []byte{1}
 	storageNPC := npcAt(6, 120, 0, npcspawn.FromNest)
 	storageNPC.Code = "NPC_WC_WAREHOUSE_M"
-	storageNPC.Flags, storageNPC.Interact = npcspawn.FlagInteractions, []byte{1, 3}
-	installNPCsForTest(t, shopNPC, storageNPC)
+	storageNPC.Flags, storageNPC.Interact = npcspawn.FlagInteractions, []byte{3}
+	specialNPC := npcAt(7, 140, 0, npcspawn.FromNest)
+	specialNPC.Code = "NPC_CH_THIEF"
+	specialNPC.Flags, specialNPC.Interact = npcspawn.FlagInteractions, []byte{1, 0x0c}
+	installNPCsForTest(t, shopNPC, storageNPC, specialNPC)
 	chars := character.NewMemStore()
 	c, err := chars.Create(ctx, 1, "Aria")
 	if err != nil {
@@ -65,15 +69,15 @@ func newInteractionShopRig(t *testing.T) *interactionShopRig {
 	storageSvc := &storage.Service{Bag: bag, Warehouse: warehouse, Gold: chars, Items: items}
 	trades := trade.NewHub()
 	return &interactionShopRig{ctx: ctx, hub: hub, sess: sess, sink: sink, chars: chars, charID: c.ID,
-		shopNPC: shopNPC, storageNPC: storageNPC, shopSvc: shopSvc, bag: bag, warehouse: warehouse, trades: trades,
+		shopNPC: shopNPC, storageNPC: storageNPC, specialNPC: specialNPC, shopSvc: shopSvc, bag: bag, warehouse: warehouse, trades: trades,
 		itemDeps: ItemOpDeps{Hub: hub, Inv: bag, Shop: shopSvc, Storage: storageSvc, Trades: trades, Chars: chars}}
 }
 
-func (r *interactionShopRig) open(t *testing.T, npc npcspawn.NPC, service byte, x float64) {
+func (r *interactionShopRig) open(t *testing.T, npc npcspawn.NPC, x float64) {
 	t.Helper()
 	r.hub.Relocate(r.sess, world.Position{X: x, Z: 0}, world.MoveRelocate, 0)
 	npcInteractions.mu.Lock()
-	npcInteractions.m[r.sess.ID()] = &npcInteraction{entity: npc.UID, mode: 6, service: service}
+	npcInteractions.m[r.sess.ID()] = &npcInteraction{entity: npc.UID, mode: 6}
 	npcInteractions.mu.Unlock()
 }
 
@@ -111,15 +115,15 @@ func TestShopBuyNeedsOpenServiceInRange(t *testing.T) {
 	if res := buy(); res.OK {
 		t.Fatal("a buy with no open interaction was accepted")
 	}
-	r.open(t, r.storageNPC, 3, 50)
+	r.open(t, r.storageNPC, 50)
 	if res := buy(); res.OK {
 		t.Fatal("a buy at a warehouse interaction was accepted")
 	}
-	r.open(t, r.shopNPC, 1, 500)
+	r.open(t, r.shopNPC, 500)
 	if res := buy(); res.OK {
 		t.Fatal("a buy 400 away was accepted")
 	}
-	r.open(t, r.shopNPC, 1, 50)
+	r.open(t, r.shopNPC, 50)
 	if res := buy(); !res.OK {
 		t.Fatalf("a buy at the open shop in reach was refused: %+v", res)
 	}
@@ -141,7 +145,7 @@ func TestItemOpSellDepositAndBuybackCheckInteraction(t *testing.T) {
 		t.Fatalf("sell without interaction: % x", got)
 	}
 	// Out of range: npcTarget's code.
-	r.open(t, r.shopNPC, 1, 500)
+	r.open(t, r.shopNPC, 500)
 	if e, ok := r.hub.EntityBySession(r.sess.ID()); !ok {
 		t.Fatal("Aria not in the world")
 	} else if _, code := npcTarget(e, r.shopNPC.UID); code == 0 {
@@ -150,22 +154,28 @@ func TestItemOpSellDepositAndBuybackCheckInteraction(t *testing.T) {
 		t.Fatalf("sell out of range: % x, want code %#x", got, code)
 	}
 	// The warehouse interaction does not offer the sale.
-	r.open(t, r.storageNPC, 3, 50)
+	r.open(t, r.storageNPC, 50)
 	if got := sell(r.shopNPC.UID); !bytes.Equal(got, EncodeItemFail(0x1c0d)) {
 		t.Fatalf("sell at another NPC: % x", got)
 	}
-	// The shop NPC opened as a warehouse does not offer the sale: 3.
-	r.open(t, r.shopNPC, 3, 50)
-	if got := sell(r.shopNPC.UID); !bytes.Equal(got, EncodeItemFail(3)) {
-		t.Fatalf("sell with the wrong service: % x", got)
+	// The warehouse NPC does not offer the sale id: 3.
+	r.open(t, r.storageNPC, 50)
+	if got := sell(r.storageNPC.UID); !bytes.Equal(got, EncodeItemFail(3)) {
+		t.Fatalf("sell at an NPC without the sale service: % x", got)
+	}
+	// A special NPC that offers both the sale and the specialty service is
+	// answered by the specialty rule further down: 0x1845.
+	r.open(t, r.specialNPC, 50)
+	if got := sell(r.specialNPC.UID); !bytes.Equal(got, EncodeItemFail(0x1845)) {
+		t.Fatalf("sell at the specialty offer: % x, want 0x1845", got)
 	}
 	// Open and near: the sale lands.
-	r.open(t, r.shopNPC, 1, 50)
+	r.open(t, r.shopNPC, 50)
 	if got := sell(r.shopNPC.UID); len(got) == 0 || got[0] != itemOpOK {
 		t.Fatalf("sell at the open shop: % x", got)
 	}
 	// Deposit uses the warehouse service and its NPC.
-	r.open(t, r.storageNPC, 3, 50)
+	r.open(t, r.storageNPC, 50)
 	r.clearSink()
 	dep := encodeItemMove(ItemMoveRequest{Type: ItemMoveDeposit, Src: 0, Dst: 0, NPC: r.storageNPC.UID})
 	if err := handleItemMove(r.ctx, r.sess, dep, r.itemDeps); err != nil {
@@ -175,7 +185,7 @@ func TestItemOpSellDepositAndBuybackCheckInteraction(t *testing.T) {
 		t.Fatalf("deposit at the open warehouse: % x", got)
 	}
 	// Buy back: same shop service and NPC; after a sale, index 0 is there.
-	r.open(t, r.shopNPC, 1, 50)
+	r.open(t, r.shopNPC, 50)
 	r.clearSink()
 	bb := binary.LittleEndian.AppendUint32(nil, r.shopNPC.UID)
 	bb = append(bb, 0)
@@ -195,5 +205,31 @@ func TestItemOpSellDepositAndBuybackCheckInteraction(t *testing.T) {
 	}
 	if got := r.last(t); got.Opcode != OpItemBuybackFail || !bytes.Equal(got.Data, EncodeItemFail(0x1c0d)) {
 		t.Fatalf("buyback without interaction: %#04x % x", got.Opcode, got.Data)
+	}
+}
+
+func TestStorageOperationHaltsMovementButListDoesNot(t *testing.T) {
+	r := newInteractionShopRig(t)
+	r.open(t, r.shopNPC, 50)
+	if _, st := r.hub.StartMove(r.sess, world.MoveOrder{Dest: world.Position{X: 200, Z: 0}, Speed: 50}); st != world.MoveAccepted {
+		t.Fatalf("setup: start move = %v", st)
+	}
+	sale := encodeItemMove(ItemMoveRequest{Type: ItemMoveSell, Src: 0, Count: 1, NPC: r.shopNPC.UID})
+	if err := handleItemMove(r.ctx, r.sess, sale, r.itemDeps); err != nil {
+		t.Fatal(err)
+	}
+	if r.hub.Moving() != 0 {
+		t.Fatal("the sale left the character walking")
+	}
+	r.open(t, r.storageNPC, 50)
+	if _, st := r.hub.StartMove(r.sess, world.MoveOrder{Dest: world.Position{X: 200, Z: 0}, Speed: 50}); st != world.MoveAccepted {
+		t.Fatalf("setup: second start move = %v", st)
+	}
+	p := &proto.Packet{Opcode: OpStorageList, Data: (&CharacterNameRequest{Name: "Aria"}).Encode()}
+	if err := handleStorageList(r.ctx, r.sess, p, r.chars, r.itemDeps.Storage, r.trades, r.hub); err != nil {
+		t.Fatal(err)
+	}
+	if r.hub.Moving() == 0 {
+		t.Fatal("the storage list stopped the character")
 	}
 }

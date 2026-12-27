@@ -66,7 +66,6 @@ type npcInteraction struct {
 	entity   uint32
 	selected bool   // +0x728
 	mode     byte   // INTERACTMODE: 0, 5 or 6
-	service  byte   // the id the interaction was opened with (1 shop, 3 storage, ...)
 	ids      []byte // the last select's set, +0x1c78
 }
 
@@ -101,8 +100,9 @@ func haltForStorageOperation(hub *world.Hub, sess *gateway.Session) {
 	if hub == nil || sess == nil {
 		return
 	}
-	if e, ok := hub.For(sess).EntityBySession(sess.ID()); ok {
-		haltForState(hub, e.CharacterID)
+	h := hub.For(sess)
+	if e, ok := h.EntityBySession(sess.ID()); ok {
+		haltForState(h, e.CharacterID)
 	}
 }
 
@@ -115,17 +115,6 @@ func NPCInteractionMode(id uint64) (entity uint32, mode byte) {
 		return st.entity, st.mode
 	}
 	return 0, 0
-}
-
-// npcInteractionService is the id this session opened its NPC interaction with
-// (1 a shop, 3 a warehouse, ...).
-func npcInteractionService(id uint64) byte {
-	npcInteractions.mu.Lock()
-	defer npcInteractions.mu.Unlock()
-	if st, ok := npcInteractions.m[id]; ok {
-		return st.service
-	}
-	return 0
 }
 
 // storageInteractionRefusal is FindInteractionNPC's test for a shop or
@@ -144,10 +133,11 @@ func storageInteractionRefusal(hub *world.Hub, sess *gateway.Session, npc uint32
 	if !ok {
 		return 0x1c0d
 	}
-	if _, code := npcTarget(e, entity); code != 0 {
+	pl, code := npcTarget(e, entity)
+	if code != 0 {
 		return code
 	}
-	if npcInteractionService(sess.ID()) != service {
+	if !npcHas(pl.npc.Interact, service) {
 		return 3
 	}
 	return 0
@@ -370,7 +360,6 @@ func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *t
 	}
 	npcInteractions.mu.Lock()
 	st.entity = entity
-	st.service = id
 	switch id {
 	case npctalk.IDTalk:
 		// INTERACTMODE 5 (0x510584). With no talk menu the NPC gets
@@ -454,7 +443,6 @@ func endInteraction(sess *gateway.Session, hub *world.Hub) bool {
 			st.selected = false
 		}
 		st.mode = 0
-		st.service = 0
 	}
 	npcInteractions.mu.Unlock()
 	// The quest talk ends with the NPC talk (round 785 review), all but a

@@ -282,7 +282,7 @@ func ShopHandler(chars character.Store, svc *shop.Service, trades *trade.Hub, hu
 		case OpShopBuy:
 			return handleShopBuy(ctx, sess, p, chars, svc, trades, hub)
 		case OpShopList:
-			return handleShopList(ctx, sess, p, svc, hub)
+			return handleShopList(ctx, sess, p, svc)
 		case OpShopSell:
 			return handleShopSell(ctx, sess, p, chars, svc, trades, hub)
 		default:
@@ -417,7 +417,7 @@ func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{OK: true, GoldReceived: gold}).Encode()})
 }
 
-func handleShopList(ctx context.Context, sess *gateway.Session, p *proto.Packet, svc *shop.Service, hub *world.Hub) error {
+func handleShopList(ctx context.Context, sess *gateway.Session, p *proto.Packet, svc *shop.Service) error {
 	req, err := DecodeShopListRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpShopListResult, Data: (&ShopListResult{Error: "malformed request"}).Encode()})
