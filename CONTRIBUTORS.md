@@ -62,6 +62,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - Refuse opening an NPC during an attack's windup ([#73](https://github.com/TheOpenSRO/OpenSRO/pull/73))
   - Answer code 3 for a berserk activation while already berserk ([#74](https://github.com/TheOpenSRO/OpenSRO/pull/74))
   - Test that an NPC does not open while the open market is open ([#75](https://github.com/TheOpenSRO/OpenSRO/pull/75))
+  - Refuse mounting in battle and during an attack's windup ([#77](https://github.com/TheOpenSRO/OpenSRO/pull/77))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

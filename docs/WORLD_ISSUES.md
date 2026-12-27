@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1241 — Refuse mounting in battle and during an attack's windup (pull request #77 from Zeidev)
+
+**What.** A character in the battle state (20 s after a blow given or taken) cannot mount by request:
+code 0xB, for which the client already had the game's own text. During an attack's windup, or while a
+skill chain still has a blow to come, a mount is refused with 2. OpenSRO let both mount.
+
+**READ, the original's server.** The mount request (`s:0x5119b0`) asks the motion state first (5,
+`s:0x5119d7`), then the battle state (`chardata+0xd`, 0xB, `s:0x5119fd`). The mount's own check
+(`s:0x4fc4d0`) then asks for the owner's COS (7), slot `0x5a0` (2, `s:0x4fc6b7`; `attackHoldsMove`
+stands for it, as in round 1236) and whether the character rides already (5).
+
+A summon's own mount goes straight to the second part (`s:0x4fb3f0`), so a vehicle summoned in the
+battle state is still mounted. A refusal there is silent, as before.
+
 ## Round 1240 — Test that an NPC does not open while the open market is open (pull request #75 from Zeidev)
 
 **What.** A test only: an NPC does not open (0x1C0B) while the character has the open market open.

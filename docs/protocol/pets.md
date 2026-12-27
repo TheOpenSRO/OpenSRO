@@ -409,7 +409,8 @@ ref, [pets: string name], [ability: u32 rent seconds], u8 0 timed jobs. Expendab
 
 ### Riding (READ)
 
-Mount (s:0x4fc4d0): standing (5), owner's COS (7), not riding (5), a ride or transport (8), within
+Mount (request s:0x5119b0, then s:0x4fc4d0): standing (5), not in the battle state (0xB, a request
+only), owner's COS (7), no attack in the casting slot (2), not riding (5), a ride or transport (8), within
 30.0 (4). The client then steers the COS: its moves go out as 0x70C5 command 1 and the server drops a
 rider's own 0x7021; the echo 0xB021 is under the COS uid. The rider's speeds are the COS's, no
 multiplier. A blow aimed at a rider lands on the mount; a mount at 0 HP is deleted and throws its

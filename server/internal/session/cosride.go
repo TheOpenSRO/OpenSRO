@@ -69,7 +69,8 @@ func riderSpeeds(characterID int64) (walk, run float64, riding bool) {
 
 // The mount's refusals (s:0x4fc4d0, READ).
 const (
-	rideErrMotion = 5
+	rideErrMotion  = 5
+	rideErrCasting = 2 // slot 0x5a0, s:0x4fc6b7
 )
 
 // mountCOS puts owner on o (GObjPC::FUN_004ec640). auto is a summon's own
@@ -90,8 +91,14 @@ func mountCOS(ctx context.Context, sess *gateway.Session, owner int64, o *cosObj
 	if e.Move != nil || motions.sittingOrSittingDown(owner, now) {
 		return refuse(rideErrMotion)
 	}
+	if !auto && inBattle(owner, now) {
+		return refuse(cos.ErrRideInBattle)
+	}
 	if o == nil || o.owner != owner {
 		return refuse(cos.ErrRideNotFound)
+	}
+	if e.Session != nil && attackHoldsMove(e.Session, owner) {
+		return refuse(rideErrCasting)
 	}
 	if riderMount(owner) != nil {
 		return refuse(cos.ErrRideAlready)
