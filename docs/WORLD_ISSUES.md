@@ -7507,9 +7507,9 @@ guild's storage has 150 at level 5; the lower levels keep the original's sizes, 
 ceiling (READ, `s:0x4e194d`). That 150 plus two uses is exactly 210 makes 150 the original's likely
 start as well (INFERRED).
 
-**Stored sizes.** An account that had used the expansion has its whole size stored (80 or 110). The
-server adds the same 100 to those once, when it opens the database, so nobody loses slots they
-bought.
+**Stored sizes.** An account that had used the expansion has its whole size stored (80, 110, and up
+to 200 from before the limit of two). The server adds the same 100 to those once, up to 210, when it
+opens the database: nobody loses slots they bought, and every size is whole pages.
 
 **The client.** A full storage now says "Your storage is full." in the system channel. The words are
 OURS.

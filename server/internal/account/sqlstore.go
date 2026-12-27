@@ -32,11 +32,12 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chest_size INTEGER NOT NULL DEFAUL
 // (storage.DefaultCapacity), and a stored size is the whole size, so an account
 // that had grown its 50 to 80 or 110 would have ended up below one that never
 // did. Each gets the same 100 on top, up to the 210 ceiling
-// (storage.MaxCapacity). No size this writes is below 150 and none is stored
-// there any more, so a second run finds nothing (idempotent). 0, "the default",
-// is left alone.
+// (storage.MaxCapacity). The old sizes are 50 and 30 a use, up to 200: 20 past
+// a whole page of 30. What this writes, and every size grown from 150, is whole
+// pages, so a second run finds nothing (idempotent). 0, "the default", is left
+// alone.
 const chestSizeMigration = `
-UPDATE accounts SET chest_size = LEAST(chest_size + 100, 210) WHERE chest_size BETWEEN 50 AND 149;
+UPDATE accounts SET chest_size = LEAST(chest_size + 100, 210) WHERE chest_size BETWEEN 50 AND 209 AND chest_size % 30 = 20;
 `
 
 // punishmentSchema is the punishments table (round 788, punishment.go):

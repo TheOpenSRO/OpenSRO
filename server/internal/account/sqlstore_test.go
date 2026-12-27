@@ -194,7 +194,7 @@ func TestSQLStoreChestSizesMoveToTheLargerDefault(t *testing.T) {
 	store := openTestSQLStore(t)
 	ctx := context.Background()
 	want := map[int64]int{}
-	for i, c := range []struct{ old, now int }{{0, 0}, {50, 150}, {80, 180}, {110, 210}, {140, 210}, {170, 170}, {200, 200}} {
+	for i, c := range []struct{ old, now int }{{0, 0}, {50, 150}, {80, 180}, {110, 210}, {140, 210}, {170, 210}, {200, 210}, {180, 180}, {210, 210}} {
 		acc, err := store.Register(ctx, fmt.Sprintf("chest%d", i), "hunter2")
 		if err != nil {
 			t.Fatalf("Register: %v", err)
