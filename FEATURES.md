@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.856**, updated 2026-12-27.
+Client **v0.1.857**, updated 2026-12-27.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -192,7 +192,7 @@ Equip, enhance and customize your gear.
 | Pick up drops | ✅ Supported | Click a drop or press G to collect the nearest available item or gold. |
 | Drop items on the ground | ✅ Supported | Confirm before dropping an item from your bag. |
 | Durability and broken items | ✅ Supported | Broken gear loses its bonuses until repaired. |
-| Alchemy +N (elixirs) | ✅ Supported | Enhance gear with elixirs and lucky powder. Failed attempts can destroy it. |
+| Alchemy +N (elixirs) | ✅ Supported | Enhance gear with elixirs and lucky powder. Avatar Luck increases the success chance. Failed attempts can destroy it. |
 | Equipment wear toggle | ✅ Supported | Wear is on by default. Servers can disable combat wear and new reinforcement penalties. |
 | Alchemy window | ✅ Supported | Use elixirs and stones, split materials, break equipment, and make stones from tablets. |
 | Magic options (blues) | ✅ Supported | Find equipment with blue bonuses and see them in the tooltip. |
@@ -413,7 +413,7 @@ Run a server and manage players, rewards and rules.
 | Server rules | ✅ Supported | Set level requirements, cooldowns, job limits and other gameplay rules. |
 | Control API | ✅ Supported | Connect optional tools such as OpenFilter to manage a running server. |
 | Control API grants and game events | ✅ Supported | Send players messages, items and currency. Track milestones such as level-ups and unique kills. |
-| Control API reads | ✅ Supported | Look up characters, guilds and inventories, including offline players. |
+| Control API reads | ✅ Supported | Look up guilds, storage and character details, including appearance and equipment stats for offline players. |
 | Control API admin changes | ✅ Supported | Adjust a character’s level, experience, skill points and gold. |
 | Scoped rules | ✅ Supported | Restrict skills, items, trades or PvP in specific areas. |
 | GM commands | ✅ Supported | Teleport, give items, level, spawn, notices and more |
