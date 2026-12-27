@@ -94,6 +94,18 @@ func ForgetNPCInteraction(id uint64) {
 	npcInteractions.mu.Unlock()
 }
 
+// haltForStorageOperation is CGObjPC::StorageOperation's opening StopMove:
+// every shop and warehouse item operation ends the mover's current leg.
+func haltForStorageOperation(hub *world.Hub, sess *gateway.Session) {
+	if hub == nil || sess == nil {
+		return
+	}
+	h := hub.For(sess)
+	if e, ok := h.EntityBySession(sess.ID()); ok {
+		haltForState(h, e.CharacterID)
+	}
+}
+
 // NPCInteractionMode is the session's INTERACTMODE (tests, and the store and
 // warehouse handlers when they move to it).
 func NPCInteractionMode(id uint64) (entity uint32, mode byte) {
@@ -103,6 +115,38 @@ func NPCInteractionMode(id uint64) (entity uint32, mode byte) {
 		return st.entity, st.mode
 	}
 	return 0, 0
+}
+
+// storageInteractionRefusal is FindInteractionNPC's test for a shop or
+// warehouse request: an open interaction with npc (0 means the session's own),
+// within npcTarget's range, offering service. 0 means accepted. A nil hub
+// leaves the check to a test fixture; production always passes the world hub.
+func storageInteractionRefusal(hub *world.Hub, sess *gateway.Session, npc uint32, service byte) uint16 {
+	if hub == nil {
+		return 0
+	}
+	entity, mode := NPCInteractionMode(sess.ID())
+	if entity == 0 || mode != 6 || (npc != 0 && entity != npc) {
+		return 0x1c0d
+	}
+	e, ok := hub.For(sess).EntityBySession(sess.ID())
+	if !ok {
+		return 0x1c0d
+	}
+	pl, code := npcTarget(e, entity)
+	if code != 0 {
+		return code
+	}
+	if !npcHas(pl.npc.Interact, service) {
+		return 3
+	}
+	return 0
+}
+
+// interactionInReach is storageInteractionRefusal as a bool, for the
+// OpenSRO-only shop and storage messages whose packets carry no NPC id.
+func interactionInReach(hub *world.Hub, sess *gateway.Session, service byte) bool {
+	return storageInteractionRefusal(hub, sess, 0, service) == 0
 }
 
 // NPCTalkHandler answers 0x7045, 0x7046 and 0x704B, and OpenSRO's own

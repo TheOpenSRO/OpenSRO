@@ -11,6 +11,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/storage"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 // Storage (warehouse) opcodes, our own protocol. Requires a prior OpLogin.
@@ -154,17 +155,17 @@ func DecodeStorageMoveResult(data []byte) (*StorageMoveResult, error) {
 // the character against whichever account authenticated on the connection.
 // Every op by a character a trade holds is refused as busy (tradebusy.go):
 // the engine refuses opening the warehouse NPC at all. trades may be nil.
-func StorageHandler(chars character.Store, svc *storage.Service, trades *trade.Hub) gateway.Handler {
+func StorageHandler(chars character.Store, svc *storage.Service, trades *trade.Hub, hub *world.Hub) gateway.Handler {
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		switch p.Opcode {
 		case OpStorageList:
-			return handleStorageList(ctx, sess, p, chars, svc, trades)
+			return handleStorageList(ctx, sess, p, chars, svc, trades, hub)
 		case OpStorageDeposit:
-			return handleStorageMove(ctx, sess, p, chars, svc, trades, true)
+			return handleStorageMove(ctx, sess, p, chars, svc, trades, true, hub)
 		case OpStorageWithdraw:
-			return handleStorageMove(ctx, sess, p, chars, svc, trades, false)
+			return handleStorageMove(ctx, sess, p, chars, svc, trades, false, hub)
 		case OpStorageGold:
-			return handleStorageGold(ctx, sess, p, chars, svc, trades)
+			return handleStorageGold(ctx, sess, p, chars, svc, trades, hub)
 		default:
 			return nil
 		}
@@ -227,7 +228,7 @@ func storageItems(svc *storage.Service) ItemLookup {
 	return svc.Items
 }
 
-func handleStorageList(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *storage.Service, trades *trade.Hub) error {
+func handleStorageList(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *storage.Service, trades *trade.Hub, hub *world.Hub) error {
 	req, err := DecodeCharacterNameRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpStorageListResult, Data: (&InventoryListResult{Error: "malformed request"}).Encode()})
@@ -235,6 +236,9 @@ func handleStorageList(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	characterID, errStr := resolveCharacterID(ctx, sess, chars, req.Name)
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpStorageListResult, Data: (&InventoryListResult{Error: errStr}).Encode()})
+	}
+	if !interactionInReach(hub, sess, 3) {
+		return sess.Send(&proto.Packet{Opcode: OpStorageListResult, Data: (&InventoryListResult{Error: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go).
 	if trades.Busy(characterID) {
@@ -268,7 +272,7 @@ func handleStorageList(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	return nil
 }
 
-func handleStorageMove(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *storage.Service, trades *trade.Hub, deposit bool) error {
+func handleStorageMove(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *storage.Service, trades *trade.Hub, deposit bool, hub *world.Hub) error {
 	resultOp := OpStorageWithdrawResult
 	if deposit {
 		resultOp = OpStorageDepositResult
@@ -280,6 +284,10 @@ func handleStorageMove(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	characterID, errStr := resolveCharacterID(ctx, sess, chars, req.CharacterName)
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: resultOp, Data: (&StorageMoveResult{Reason: errStr}).Encode()})
+	}
+	haltForStorageOperation(hub, sess)
+	if !interactionInReach(hub, sess, 3) {
+		return sess.Send(&proto.Packet{Opcode: resultOp, Data: (&StorageMoveResult{Reason: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go).
 	if trades.Busy(characterID) {
@@ -315,7 +323,7 @@ func handleStorageMove(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	return sess.Send(&proto.Packet{Opcode: resultOp, Data: (&StorageMoveResult{OK: true}).Encode()})
 }
 
-func handleStorageGold(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *storage.Service, trades *trade.Hub) error {
+func handleStorageGold(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *storage.Service, trades *trade.Hub, hub *world.Hub) error {
 	req, err := DecodeStorageGoldRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpStorageGoldResult, Data: (&StorageGoldResult{Reason: "malformed request"}).Encode()})
@@ -323,6 +331,12 @@ func handleStorageGold(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	characterID, errStr := resolveCharacterID(ctx, sess, chars, req.CharacterName)
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpStorageGoldResult, Data: (&StorageGoldResult{Reason: errStr}).Encode()})
+	}
+	if req.Op != StorageGoldQuery {
+		haltForStorageOperation(hub, sess)
+	}
+	if !interactionInReach(hub, sess, 3) {
+		return sess.Send(&proto.Packet{Opcode: OpStorageGoldResult, Data: (&StorageGoldResult{Reason: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go). The
 	// balances ride along, as on every other refusal, because the client

@@ -86,7 +86,7 @@ func TestAcademy865HonorStore(t *testing.T) {
 	t.Cleanup(func() { SetGuildGoodsCatalogue(nil) })
 
 	svc := &shop.Service{Gold: chars, Inv: inv, Items: items}
-	addr, cleanup := startTestServer(t, gateway.Chain(LoginHandler(accounts), ShopHandler(chars, svc, nil)))
+	addr, cleanup := startTestServer(t, gateway.Chain(LoginHandler(accounts), ShopHandler(chars, svc, nil, nil)))
 	defer cleanup()
 	buyAs := func(user, name string) *ShopBuyResult {
 		conn := dialTestServer(t, addr)

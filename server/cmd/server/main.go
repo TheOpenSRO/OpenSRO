@@ -3193,9 +3193,9 @@ func main() {
 		// by the teleport network; GM accounts travel free (the same gate as
 		// the console), and everyone under -teleport-free.
 		session.TeleportHandler(chars, eq, hub, teleportNetwork, gmGate, *teleportFree, logger, zerkTracker),
-		session.ShopHandler(chars, shopSvc, trades),
+		session.ShopHandler(chars, shopSvc, trades, hub),
 		session.RepairHandlerWithBag(chars, eq, inv, refItems, trades),
-		session.StorageHandler(chars, storageSvc, trades),
+		session.StorageHandler(chars, storageSvc, trades, hub),
 		// Round 728: split, sell, deposit and the buy back on the retail
 		// 0x7034/0xB034 and 0x7168/0xB168 (session/itemop.go).
 		session.ItemOpHandler(session.ItemOpDeps{Hub: hub, Inv: inv, Shop: shopSvc, Storage: storageSvc, Trades: trades,

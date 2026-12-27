@@ -37,8 +37,8 @@ func TestNPCServicesRefusedWhileTrading(t *testing.T) {
 		warehouse := inventory.NewMemStore(shopItems)
 		warehouse.SetCapacity(storage.DefaultCapacity)
 		return []gateway.Handler{
-			ShopHandler(d.chars, &shop.Service{Gold: d.chars, Inv: d.inv, Items: shopItems}, d.trades),
-			StorageHandler(d.chars, &storage.Service{Bag: d.inv, Warehouse: warehouse, Gold: d.chars, Accounts: d.accounts}, d.trades),
+			ShopHandler(d.chars, &shop.Service{Gold: d.chars, Inv: d.inv, Items: shopItems}, d.trades, nil),
+			StorageHandler(d.chars, &storage.Service{Bag: d.inv, Warehouse: warehouse, Gold: d.chars, Accounts: d.accounts}, d.trades, nil),
 			RepairHandlerWithBag(d.chars, eq, nil, nil, d.trades),
 			EquipmentHandlerWithRules(d.chars, eq, d.inv, nil, d.trades),
 		}

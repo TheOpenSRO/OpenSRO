@@ -59,7 +59,7 @@ func TestArenaCoinShop(t *testing.T) {
 	SetGuildGoodsCatalogue(&mall.Catalogue{NPCCoin: map[int64]int64{ring: 30}})
 	t.Cleanup(func() { SetGuildGoodsCatalogue(nil) })
 	svc := &shop.Service{Gold: chars, Inv: inv, Items: items}
-	addr, cleanup := startTestServer(t, gateway.Chain(LoginHandler(accounts), ShopHandler(chars, svc, nil)))
+	addr, cleanup := startTestServer(t, gateway.Chain(LoginHandler(accounts), ShopHandler(chars, svc, nil, nil)))
 	defer cleanup()
 	conn := dialTestServer(t, addr)
 	defer conn.Close()

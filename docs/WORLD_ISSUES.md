@@ -7483,6 +7483,34 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1221 — Shop and storage requests are held to an open NPC in reach (pull request #60 from Zeidev)
+
+**What.** The server takes a sale, a buy, a buy back and the storage's moves only while the
+character has an NPC's store or storage open, stands within 300 units of that NPC, and the NPC
+offers it (1 the store, 3 the storage). A sale, a buy and a storage move also end the walk in
+progress. Before, a client could shop and store from anywhere.
+
+**READ, the original's server** (`StorageOperation` and its item cases):
+
+- The operation first stops the mover: slot `0x4b0`, `0x4ef340` (called at `s:0x50f620`).
+- The NPC is the one the interaction is open with, in interaction mode 6, within the range of
+  `IsWithinInteractionRange` (`s:0x4e72a0`, `s:0x4a8e10`).
+- The service is looked for in the NPC's own set at `+0x1c78` (`s:0x50cd80`): id 3 for the
+  storage (`s:0x523f0a`), id 1 for a buy and a sale (`s:0x526723`, `s:0x5268ce`) and for the buy
+  back (`s:0x511882`).
+- The buy back list `0x703C` tests the range only (`s:0x511910`).
+
+**The refusals.** `0x1C0D` with nothing open or another NPC named, 4 out of range, 3 not offered.
+OpenSRO's own shop and storage messages (`0x0050`, `0x0054`, `0x0056`, `0x0058`, `0x005A`,
+`0x005C`), which name no NPC, are refused in words: "out of interaction range". The shop's list
+(`0x0052`) and the repair (`0x007A`) are not held to it: the repair has its own checks in the
+original, OPEN here.
+
+**Bots.** oBot before 0.2.12 cannot trade on a server with this. Round 1220 has the change, and a
+client release with it goes out before a server that runs this.
+
+**While merging.** `TestItemOpFlow` fails, no longer skips, when its character is not in Jangan.
+
 ## Round 1220 — A bot opens an NPC's store before it trades
 
 **What.** A bot that shops has an NPC open its store first, as a player does. It needs this

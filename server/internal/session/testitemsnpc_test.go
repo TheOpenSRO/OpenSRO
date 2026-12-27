@@ -97,7 +97,7 @@ func TestTestItemsNPCSelectOpenBuyFree(t *testing.T) {
 	inv := inventory.NewMemStore(refs)
 	svc := &shop.Service{Gold: chars, Inv: inv, Items: refs}
 	handle := gateway.Chain(LoginHandler(accounts), WorldHandler(chars, nil, hub), NPCTalkHandler(hub, trade.NewHub()),
-		ShopHandler(chars, svc, nil))
+		ShopHandler(chars, svc, nil, nil))
 	srv := &gateway.Server{Addr: freeAddr(t), Handle: handle}
 	sctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)

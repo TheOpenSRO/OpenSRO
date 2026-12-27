@@ -562,7 +562,7 @@ func TestUseWarehouseExpansionItem(t *testing.T) {
 	warehouse.SetCapacityFunc(storage.CapacityOf(accounts))
 	svc := &storage.Service{Bag: inv, Warehouse: warehouse, Gold: chars, Accounts: accounts, ChestSizes: accounts}
 
-	handle := gateway.Chain(LoginHandler(accounts), UseItemHandler(chars, inv, items, mana.NewTracker(), svc, nil, nil, nil, nil, nil, nil), StorageHandler(chars, svc, nil))
+	handle := gateway.Chain(LoginHandler(accounts), UseItemHandler(chars, inv, items, mana.NewTracker(), svc, nil, nil, nil, nil, nil, nil), StorageHandler(chars, svc, nil, nil))
 	addr, cleanup := startTestServer(t, handle)
 	defer cleanup()
 	conn := dialTestServer(t, addr)
