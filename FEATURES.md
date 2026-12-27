@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.857**, updated 2026-12-27.
+Client **v0.1.858**, updated 2026-12-27.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -103,7 +103,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC spawns and models | ✅ Supported | Find familiar NPCs and props, including the storage keeper’s chest. |
 | NPC facing | 🟡 Partial | Most NPCs face the original direction. 27 still use a fallback. |
 | NPC talk window | ✅ Supported | Talk to NPCs to see their services. |
-| NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
+| NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. Stay near the NPC while you trade. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
 | Quests | ✅ Supported | Play 671 quests, including party, timed and job quests. Scroll through new quests at level-up and pick a reward when offered a choice. The other 25 quests are unavailable. |
@@ -200,7 +200,7 @@ Equip, enhance and customize your gear.
 | Seal of Star/Moon/Sun/Nova items | ✅ Supported | Equip sealed gear and spot it by the spinning star on its icon. |
 | Seal effects | ✅ Supported | Star, Moon, Sun and Nova gear each have a distinct effect. |
 | Plus glows | ✅ Supported | Weapons and shields glow at +3 and +5 through +14, with sparkles at +8. Armor stays unlit. |
-| HP/MP potions and vigors | ✅ Supported | Restore health, mana or both with potions and vigors. |
+| HP/MP potions and vigors | ✅ Supported | Restore health, mana or both with potions and vigors. Items cannot be used while an NPC is open. |
 | Cure pills | ✅ Supported | Universal and purification pills cure statuses |
 | Auto potion | ✅ Supported | Set automatic HP, MP and cure thresholds. Your character keeps them between sessions. |
 | Item cooldowns | ✅ Supported | Track shared cooldowns in your bag and on hotbars. Long ones are still shown after you log in again. |

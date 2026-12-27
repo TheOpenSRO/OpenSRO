@@ -1,5 +1,42 @@
 # Release notes
 
+## v0.1.857 (2026-12-27)
+
+Character inspections and avatar luck
+
+- Your avatar's Luck bonus now increases your chance of successfully reinforcing an item. Thanks to Zeidev for #61.
+- Server operators can inspect a character's appearance, equipment, sockets and bag size in compatible tools such as OpenFilter v0.3.0. Update the server to enable these details.
+
+## v0.1.856 (2026-12-27)
+
+Level-up quests, combat fixes and faster loading
+
+- The level-up quest window fits a single quest. When several unlock, use the scroll bar or mouse wheel to see them all.
+- Following another player during an auto-attack now waits for the attack to finish. (Zeidev, #56)
+- While you have Zombie status, a recovery potion costs HP and restores MP immediately. It cannot kill you. (Zeidev, #57)
+- Stationary uniques ignore attackers beyond their sight range. (Zeidev, #55)
+- The open market closes when you change zones, die or start logging out. (Zeidev, #59)
+- Dimension pillars and their packs of Envies are off by default in the open world. Server owners can turn them back on.
+- The Tomb Snake Mistress appears at her normal size.
+- Portraits and character previews show your equipment without spirit transformations or Berserk hair.
+- The world loads faster on some PCs. During character selection you may see brief pauses while the game prepares effects.
+- Opening the debug panel with Shift+F3 no longer causes repeated pauses.
+- Fixed two audio bugs at startup and when a sound loops.
+- A rare crash while loading on Windows is still under investigation.
+
+## v0.1.855 (2026-12-26)
+
+A Macro Bot that keeps hunting, and Berserk's own hair
+
+- Places where you hunt for a long time no longer run empty. Monsters that appeared out of your sight used to stand still there; now they wander and come back to you.
+- The Macro Bot no longer stands still for minutes beside a wall or a rock.
+- An open chat line no longer stops the Macro Bot from walking.
+- The Macro Bot gives up sooner on a monster or an item it cannot reach, and leaves uniques alone that your build may not fight.
+- During Berserk your helmet or hat gives way to flowing hair, on you and on other players. It comes back when Berserk ends.
+- The character selection appears sooner after you sign in, most of all on slower PCs.
+- Fewer stutters as the loading screen into the world ends. On slower PCs that screen takes about a second longer for it.
+- Known problem: on one PC the game crashed while loading in 2 of about 510 test runs. We do not know the cause yet.
+
 ## v0.1.854 (2026-12-26)
 
 No more falling under bridges, and smoother loading
@@ -150,34 +187,3 @@ Your quests on the screen
 - Tick a quest in the quest window (Q) and its objectives stay on the screen while you play. Up to three quests fit, and the small button beside a name folds it away.
 - Click a column in Party Matching or Guardian Matching to sort the list. Click again to turn the order around.
 - Point at a party in Party Matching to see how it shares experience and items.
-
-## v0.1.837 (2026-12-26)
-
-More keys to bind in the Options window
-
-- Five rows of the Key Map tab now work. They have no key until you bind one, as in the original.
-- Nearest enemy selects the closest enemy player, and each further press the next one further away. Last target goes back to what you had selected before.
-- Face target turns the camera to your target.
-- In a fortress war, two keys hide and show your allies or your enemies.
-- When a Rogue uses Scorn on you, your camera turns to them, as in the original.
-
-## v0.1.836 (2026-12-26)
-
-The Rogue's Mask of the Monster follows the original, and new players get the guardian's icon
-
-- A mask can only be made from a general monster. Champions, giants, elites and uniques are refused, with the original's message. This needs a server on this version.
-- The skill's description now says that it makes a mask, and up to which monster level.
-- While you are in a monster's shape, your name floats above the monster instead of inside it.
-- Below level 40, while you are in no academy, an icon blinks under the minimap as in the original. A click opens Guardian Matching, where you can find a guardian, and the first time also shows the guide's page about it.
-
-## v0.1.835 (2026-12-26)
-
-The world map shows a fortress's gates, towers and fences
-
-- Open the world map on a fortress's ground to see its heart, gates, towers, camps and fences. Damaged and destroyed ones look different.
-- Point at one to read its name. The guild that holds the fortress, and its union, also read its condition, durability and defense.
-- A structure under attack flashes on the map.
-- The combat assistant no longer shows full durability for a fence nobody has built.
-- A job suit or cape you take off now shows in your bag right away, and one you put on leaves it.
-- After you take a job suit off, your job suits show a ten-minute countdown, as in the original.
-- The structures need a server on this version. On an older server only the fences show.
