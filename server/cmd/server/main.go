@@ -3194,7 +3194,7 @@ func main() {
 		// the console), and everyone under -teleport-free.
 		session.TeleportHandler(chars, eq, hub, teleportNetwork, gmGate, *teleportFree, logger, zerkTracker),
 		session.ShopHandler(chars, shopSvc, trades, hub),
-		session.RepairHandlerWithBag(chars, eq, inv, refItems, trades),
+		session.RepairHandlerWithBag(chars, eq, inv, refItems, trades, hub),
 		session.StorageHandler(chars, storageSvc, trades, hub),
 		// Round 728: split, sell, deposit and the buy back on the retail
 		// 0x7034/0xB034 and 0x7168/0xB168 (session/itemop.go).

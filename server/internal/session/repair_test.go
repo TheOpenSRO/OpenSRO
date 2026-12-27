@@ -107,7 +107,7 @@ func TestRepairHandlerRestoresAndCharges(t *testing.T) {
 	before, _ := chars.GetByID(ctx, c.ID)
 	goldBefore := before.Gold
 
-	handle := gateway.Chain(LoginHandler(accounts), RepairHandlerWithBag(chars, eq, nil, items, nil))
+	handle := gateway.Chain(LoginHandler(accounts), RepairHandlerWithBag(chars, eq, nil, items, nil, nil))
 	addr, cleanup := startTestServer(t, handle)
 	defer cleanup()
 	conn := dialTestServer(t, addr)
@@ -221,7 +221,7 @@ func TestRepairHandlerMendsTheBag(t *testing.T) {
 	if len(spare) != 2 {
 		t.Fatalf("want two spare swords in the bag, got %d", len(spare))
 	}
-	handle := gateway.Chain(LoginHandler(accounts), RepairHandlerWithBag(chars, eq, inv, items, nil))
+	handle := gateway.Chain(LoginHandler(accounts), RepairHandlerWithBag(chars, eq, inv, items, nil, nil))
 	addr, cleanup := startTestServer(t, handle)
 	defer cleanup()
 	conn := dialTestServer(t, addr)
@@ -317,7 +317,7 @@ func TestRepairChargesTheReviveFee(t *testing.T) {
 	worn, _ := eq.Get(ctx, c.ID)
 	max := durabilityMaxForTest(worn[0].Variance)
 	want := int64(297) + int64(float64(max-1)*(198.0/float64(max)))
-	handle := gateway.Chain(LoginHandler(accounts), RepairHandlerWithBag(chars, eq, inv, items, nil))
+	handle := gateway.Chain(LoginHandler(accounts), RepairHandlerWithBag(chars, eq, inv, items, nil, nil))
 	addr, cleanup := startTestServer(t, handle)
 	defer cleanup()
 	conn := dialTestServer(t, addr)

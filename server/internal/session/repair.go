@@ -14,6 +14,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/repair"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 // Repair opcodes, our own protocol. An NPC's repair buttons; the cost model
@@ -96,7 +97,7 @@ const RepairBagSlotBase = 13
 // ones and then the bag's, and stops at the first 0x1c07 (not enough gold);
 // before, ours repaired the worn items only and carried on past a refusal.
 // A broken item pays its restore fee (refdata.Item.ReviveCost) first.
-func RepairHandlerWithBag(chars character.Store, eq equipment.Store, inv inventory.Store, items ItemLookup, trades *trade.Hub) gateway.Handler {
+func RepairHandlerWithBag(chars character.Store, eq equipment.Store, inv inventory.Store, items ItemLookup, trades *trade.Hub, hub *world.Hub) gateway.Handler {
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		if p.Opcode != OpRepair {
 			return nil
@@ -111,6 +112,23 @@ func RepairHandlerWithBag(chars character.Store, eq equipment.Store, inv invento
 		characterID, errStr := resolveCharacterID(ctx, sess, chars, req.CharacterName)
 		if errStr != "" {
 			return fail(int32(repair.ErrCannotBeRepaired))
+		}
+		if hub != nil {
+			entity, mode := NPCInteractionMode(sess.ID())
+			if entity == 0 || mode != 6 {
+				return fail(5)
+			}
+			e, ok := hub.For(sess).EntityBySession(sess.ID())
+			if !ok {
+				return fail(5)
+			}
+			pl, code := npcTarget(e, entity)
+			if code != 0 {
+				return fail(4)
+			}
+			if !npcHas(pl.npc.Interact, 4) {
+				return fail(5)
+			}
 		}
 		if trades.Busy(characterID) {
 			return fail(interactionBusyCode)
