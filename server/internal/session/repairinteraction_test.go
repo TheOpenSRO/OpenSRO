@@ -65,4 +65,23 @@ func TestRepairNeedsOpenRepairNPC(t *testing.T) {
 	if code := call(); code == 5 {
 		t.Fatal("a repair at an open repair NPC was refused with 5")
 	}
+	// An open NPC without interaction 4 answers 5.
+	other := npcAt(6, 120, 0, npcspawn.FromNest)
+	other.Code = "NPC_CH_POTION"
+	other.Flags, other.Interact = npcspawn.FlagInteractions, []byte{1}
+	installNPCsForTest(t, npc, other)
+	npcInteractions.mu.Lock()
+	npcInteractions.m[sess.ID()] = &npcInteraction{entity: other.UID, selected: true, mode: 6, ids: []byte{1}}
+	npcInteractions.mu.Unlock()
+	if code := call(); code != 5 {
+		t.Fatalf("repair at an NPC without interaction 4 = %d, want 5", code)
+	}
+	// A repair NPC out of reach answers 4.
+	hub.Relocate(sess, world.Position{X: 1000, Z: 0}, world.MoveRelocate, 0)
+	npcInteractions.mu.Lock()
+	npcInteractions.m[sess.ID()] = &npcInteraction{entity: npc.UID, selected: true, mode: 6, ids: []byte{4}}
+	npcInteractions.mu.Unlock()
+	if code := call(); code != 4 {
+		t.Fatalf("repair with the smith out of reach = %d, want 4", code)
+	}
 }

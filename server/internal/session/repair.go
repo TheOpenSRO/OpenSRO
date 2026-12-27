@@ -10,6 +10,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/npctalk"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/repair"
@@ -114,19 +115,15 @@ func RepairHandlerWithBag(chars character.Store, eq equipment.Store, inv invento
 			return fail(int32(repair.ErrCannotBeRepaired))
 		}
 		if hub != nil {
-			entity, mode := NPCInteractionMode(sess.ID())
-			if entity == 0 || mode != 6 {
-				return fail(5)
-			}
-			e, ok := hub.For(sess).EntityBySession(sess.ID())
-			if !ok {
-				return fail(5)
-			}
-			pl, code := npcTarget(e, entity)
-			if code != 0 {
+			// OURS: the original's repair request carries the NPC id and its
+			// handler asks that NPC for interaction 4; the id-less 0x007A
+			// uses the interaction that is open instead.
+			code := storageInteractionRefusal(hub, sess, 0, 4)
+			switch code {
+			case 0:
+			case npctalk.CodeTooFar:
 				return fail(4)
-			}
-			if !npcHas(pl.npc.Interact, 4) {
+			default:
 				return fail(5)
 			}
 		}
