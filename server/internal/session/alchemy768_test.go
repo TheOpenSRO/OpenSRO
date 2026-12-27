@@ -9,6 +9,7 @@ import (
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/alchemy"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
@@ -406,5 +407,19 @@ func TestAlchemyFlawIsSaved(t *testing.T) {
 	got := f.slot(alcSword).MagParams
 	if len(got) != 1 || inventory.MagParamOption(got[0]) != 20 || inventory.MagParamValue(got[0]) != 36 {
 		t.Fatalf("options %v, want MATTR_DEC_MAXDUR 36", got)
+	}
+}
+
+// ParamKeeper 173 (the avatar's luck, `luca`) adds percentage points to the
+// reinforce rate (CEnchant_Reinforce::SumSuccessRatio, s:0x506b??).
+func TestAlchemyReinforceUsesParam173(t *testing.T) {
+	f := newAlchemyFixture(t, nil)
+	t.Cleanup(func() { buffBooks.EndAll(f.charID) })
+	buffBooks.Start(f.charID, buff.Spec{SkillID: 900173, CasterID: f.charID, DuraMs: 60000,
+		Stats: []buff.Contribution{{Param: 173, Value: 25}}}, time.Now())
+	f.rng.vals = []int{30} // base 25 would lose; with +25 (50) it wins
+	res := f.start(AlchemyOpReinforce, alcSword, alcElixir)
+	if !res.OK || !res.Success {
+		t.Fatalf("param 173 was not added to the reinforce rate: %+v", res)
 	}
 }

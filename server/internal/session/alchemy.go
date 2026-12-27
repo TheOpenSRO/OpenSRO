@@ -637,7 +637,7 @@ func (a *alchemist) run(sess *gateway.Session, charID int64, job *alchemyJob) {
 			powderTiers = &tiers
 		}
 		t.ProtectDurability = !settings.Get().DurabilityEnabled
-		r := alchemy.Reinforce(t, stuff.item.ReinforceRates(), powderTiers, 0, a.Options, alchemyRand)
+		r := alchemy.Reinforce(t, stuff.item.ReinforceRates(), powderTiers, buffStatInt(charID, alchemy.SuccessBonusParam, 0), a.Options, alchemyRand)
 		res.Success, res.Destroyed, destroyed = r.Success, r.Destroyed, r.Destroyed
 		spend = append(spend, stuff)
 		if powder != nil {
