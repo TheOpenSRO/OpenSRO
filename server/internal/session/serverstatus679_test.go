@@ -139,27 +139,35 @@ func TestLoginGate(t *testing.T) {
 		return res
 	}
 	login := func() *LoginResult { t.Helper(); return loginAs("someone") }
-	if r := login(); !r.OK || reached.Load() != 1 {
+	// The reply leaves before the handler returns and counts, so a login let in
+	// may be counted a moment after its reply is read.
+	reachedIs := func(n int64) bool {
+		for end := time.Now().Add(2 * time.Second); reached.Load() < n && time.Now().Before(end); {
+			time.Sleep(time.Millisecond)
+		}
+		return reached.Load() == n
+	}
+	if r := login(); !r.OK || !reachedIs(1) {
 		t.Errorf("an open server with room: %+v, reached %d", r, reached.Load())
 	}
 	st.Store(ServerStatus{Current: 0, Max: 2, Inspection: true})
-	if r := login(); r.OK || r.Reason != LoginRefusedInspection || reached.Load() != 1 {
+	if r := login(); r.OK || r.Reason != LoginRefusedInspection || !reachedIs(1) {
 		t.Errorf("under inspection: %+v, reached %d", r, reached.Load())
 	}
 	st.Store(ServerStatus{Current: 2, Max: 2})
-	if r := login(); r.OK || r.Reason != LoginRefusedFull || reached.Load() != 1 {
+	if r := login(); r.OK || r.Reason != LoginRefusedFull || !reachedIs(1) {
 		t.Errorf("full: %+v, reached %d", r, reached.Load())
 	}
 	// Staff pass both (round 679's review).
-	if r := loginAs("gm"); !r.OK || reached.Load() != 2 {
+	if r := loginAs("gm"); !r.OK || !reachedIs(2) {
 		t.Errorf("a GM account when full: %+v, reached %d", r, reached.Load())
 	}
 	st.Store(ServerStatus{Current: 0, Max: 2, Inspection: true})
-	if r := loginAs("gm"); !r.OK || reached.Load() != 3 {
+	if r := loginAs("gm"); !r.OK || !reachedIs(3) {
 		t.Errorf("a GM account under inspection: %+v, reached %d", r, reached.Load())
 	}
 	st.Store(ServerStatus{Current: 1, Max: 2})
-	if r := login(); !r.OK || reached.Load() != 4 {
+	if r := login(); !r.OK || !reachedIs(4) {
 		t.Errorf("room again: %+v, reached %d", r, reached.Load())
 	}
 }
