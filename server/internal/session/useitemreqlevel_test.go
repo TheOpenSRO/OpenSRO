@@ -25,11 +25,16 @@ func TestUseItemRefusedBelowRequiredLevel(t *testing.T) {
 	if err := items.ImportItems(ctx, []refdata.Item{
 		{ID: 4, CanUse: true, MaxStack: 10, TypeID1: 3, TypeID2: 3, TypeID3: 1, TypeID4: 1, RestoreHP: 50,
 			ReqLevelType1: 1, ReqLevel1: 50},
+		{ID: 5, CanUse: true, MaxStack: 10, TypeID1: 3, TypeID2: 3, TypeID3: 1, TypeID4: 2, RestoreHP: 50,
+			ReqLevelType1: 1, ReqLevel1: 1, ReqLevelType2: 1, ReqLevel2: 40},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	inv := inventory.NewMemStore(items)
 	if err := inv.AddItem(ctx, c.ID, 4, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := inv.AddItem(ctx, c.ID, 5, 1); err != nil {
 		t.Fatal(err)
 	}
 	hub := world.NewHub()
@@ -69,8 +74,44 @@ func TestUseItemRefusedBelowRequiredLevel(t *testing.T) {
 		t.Fatalf("level 1 using a level-50 item: %+v, want code 0x186C", res)
 	}
 	slots, _ := inv.List(ctx, c.ID)
-	if len(slots) != 1 || slots[0].Quantity != 3 {
+	kept := 0
+	for _, sl := range slots {
+		if sl.ItemID == 4 {
+			kept = sl.Quantity
+		}
+	}
+	if kept != 3 {
 		t.Fatalf("the refused item was spent: %+v", slots)
+	}
+	// A second slot of the same type is an alternative, not an addition:
+	// (1,1)+(1,40) is met at level 1.
+	slots, _ = inv.List(ctx, c.ID)
+	altSlot := -1
+	for _, sl := range slots {
+		if sl.ItemID == 5 {
+			altSlot = sl.Index
+		}
+	}
+	if altSlot < 0 {
+		t.Fatal("item 5 is not in the bag")
+	}
+	sink.mu.Lock()
+	sink.ps = nil
+	sink.mu.Unlock()
+	if err := handle(ctx, sess, &proto.Packet{Opcode: OpUseItem,
+		Data: (&UseItemRequest{CharacterName: "Aria", InventorySlot: int32(altSlot)}).Encode()}); err != nil {
+		t.Fatal(err)
+	}
+	sink.mu.Lock()
+	var altRes *UseItemResult
+	for _, p := range sink.ps {
+		if p.Opcode == OpUseItemResult {
+			altRes, _ = DecodeUseItemResult(p.Data)
+		}
+	}
+	sink.mu.Unlock()
+	if altRes == nil || altRes.Code != 0 {
+		t.Fatalf("level 1 using (1,1)+(1,40): %+v, want accepted", altRes)
 	}
 	if err := chars.SetLeveling(ctx, c.ID, 50, 0, 0, c.Str, c.Int); err != nil {
 		t.Fatal(err)
