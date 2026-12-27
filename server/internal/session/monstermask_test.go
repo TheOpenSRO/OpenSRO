@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/combat"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
@@ -188,8 +189,38 @@ func TestMaskOfTheMonster(t *testing.T) {
 	}
 	hub.SetLevel(c.ID, 20)
 	foot := buffBooks.RunSpeed(c.ID)
+	if _, _, refused, _ := buffBooks.Start(c.ID, buffSpec(hiddenSkill(1), c.ID), time.Now()); refused != buff.NotRefused {
+		t.Fatalf("hide buff refused: %v", refused)
+	}
+	// A skill that does not start: 5, the mask and the hide stay. A row with
+	// a capped stat cannot start while the skill stores are not set.
+	shape, err := ref.GetSkill(ctx, skShape)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failing := *shape
+	failing.ParamWords = words(3, run("stri", 10, 50), run("msch", 1))
+	if err := ref.ImportSkills(ctx, []refdata.Skill{failing}); err != nil {
+		t.Fatal(err)
+	}
+	deps := periodicDeps.Swap(nil)
+	res := use()
+	periodicDeps.Store(deps)
+	if res.Code != 5 || res.Remaining != 1 || transformActive(c.ID) || buffBooks.Sight(c.ID).Hide == 0 {
+		t.Fatalf("a skill that does not start: %+v, hide %d", res, buffBooks.Sight(c.ID).Hide)
+	}
+	if left := masks(); len(left) != 1 || left[0].ItemID != itMask || left[0].Variance != refTame {
+		t.Fatalf("the mask after a skill that did not start: %+v", left)
+	}
+	bag = masks()
+	if err := ref.ImportSkills(ctx, []refdata.Skill{*shape}); err != nil {
+		t.Fatal(err)
+	}
 	if res := use(); res.Error != "" || len(masks()) != 0 {
 		t.Fatalf("the use: %+v, bag %v", res, masks())
+	}
+	if buffBooks.Sight(c.ID).Hide != 0 {
+		t.Fatal("the monster capsule left the hide buff active")
 	}
 	sp, ok := shapeOf(c.ID)
 	if !ok || sp.RefObjID != refTame || !transformActive(c.ID) {

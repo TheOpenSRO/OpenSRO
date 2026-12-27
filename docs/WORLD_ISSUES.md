@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1231 — End the hide buff on a monster capsule and a summon scroll (pull request #69 from Zeidev)
+
+**What.** Two more uses end the hide buff, besides opening an NPC (round 1227): a monster mask
+that takes effect, and a scroll that calls a ride or a transport.
+
+**READ, the original's server.**
+
+- `CGItemMonsterCapsule`'s use: the hide ends after the bound skill started (`s:0x493d52`). When it
+  does not start, the use answers 5 (`s:0x493d45`) and the hide stays. That is a refusal, so the
+  mask is given back; before, it was spent.
+- `CGItemExpendable`'s summon: the hide ends (`s:0x49beb7`) after the refusals for no vehicle at the
+  level, 0x1879 and a thief's transport in a town, 0x1895 (`s:0x49bdca`), and before the can-summon
+  check (`s:0x49beee`). A scroll refused by that check or a later one has ended the hide. The
+  thief's refusal therefore comes before the can-summon check here as well.
+
 ## Round 1230 — A bot's late NPC answers
 
 **What.** Two rare cases around round 1220's store for a bot. OURS: the original has no bot.
@@ -7550,8 +7565,7 @@ next update, unless its skill has `nbuf` (`+0x35c`). Here it ends at once.
 **Data.** `breakHide` skips a hide whose `skc` end byte is 0. In the skill table that is the 25 trap
 rows, which hide the trap. The 22 player rows (rogue and wizard) have 10, and no hide row has `nbuf`.
 
-**OPEN.** The original touches the record in two more places, `s:0x493d52` and `s:0x49beb7`. Which
-actions those are has not been read.
+The original touches the record in two more places, `s:0x493d52` and `s:0x49beb7`: round 1231.
 
 ## Round 1226 — A dead character's item operations are refused (pull request #66 from Zeidev)
 

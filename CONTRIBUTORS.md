@@ -55,6 +55,7 @@ Thank you to everyone whose work is part of OpenSRO.
   - A dead character's item operations are refused ([#66](https://github.com/TheOpenSRO/OpenSRO/pull/66))
   - Opening an NPC ends the hide buff ([#67](https://github.com/TheOpenSRO/OpenSRO/pull/67))
   - No item use while an NPC is open ([#68](https://github.com/TheOpenSRO/OpenSRO/pull/68))
+  - End the hide buff on a monster capsule and a summon scroll ([#69](https://github.com/TheOpenSRO/OpenSRO/pull/69))
   - The cursor notices a window opening under a still mouse ([#15](https://github.com/TheOpenSRO/OpenSRO/pull/15))
   - The minimap's signs over its frame ([#14](https://github.com/TheOpenSRO/OpenSRO/pull/14))
   - The exchange trusts the union's allied guilds ([#16](https://github.com/TheOpenSRO/OpenSRO/pull/16))

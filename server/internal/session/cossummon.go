@@ -247,6 +247,17 @@ func useRideScroll(ctx context.Context, sess *gateway.Session, d cosDeps, inv in
 	if _, in := dungeonOf(owner.Zone); in {
 		return cosRefusal(sess, cos.ErrCOSDungeon, cosRefusalText(cos.ErrCOSDungeon))
 	}
+	// CGItemExpendable::vslot_307 case 2 (round 801): a transport is not
+	// called in the battle state (0x1878, chardata +0xd), nor by a thief in
+	// a town (0x1895, the region's IsBattleField 0, s:0x49bd8a). The
+	// thief-in-town refusal comes before the hide ends (s:0x49bdca..0x49beb7).
+	if row.TypeID4 == cos.KindTransport && jobStateNow(ctx, owner.CharacterID) == byte(jobs.KindThief) &&
+		safeRegions.Load() != nil && inTownAt(owner) {
+		return cosRefusal(sess, cosErrRobberCartInTown, "a thief cannot call a transport in a town")
+	}
+	// A summon scroll ends the hide buff after the vehicle, dungeon and
+	// thief-in-town refusals and before the can-summon check (s:0x49beb7).
+	breakHide(d.hub, owner.CharacterID, 0xFF)
 	if c := checkCanSummon(owner.CharacterID, row.TypeID4, level, row.Level); c != 0 {
 		return cosRefusal(sess, uint16(c), cosRefusalText(c))
 	}
@@ -256,17 +267,8 @@ func useRideScroll(ctx context.Context, sess *gateway.Session, d cosDeps, inv in
 	if row.TypeID4 == cos.KindRide && pkStateOf(owner.CharacterID) == pvp.StateMurderer {
 		return cosRefusal(sess, cos.ErrMurdererVehicle, "a murderer cannot summon a vehicle")
 	}
-	if row.TypeID4 == cos.KindTransport {
-		// CGItemExpendable::vslot_307 case 2 (round 801): a transport is not
-		// called in the battle state (0x1878, chardata +0xd), nor by a
-		// thief in a town (0x1895, the region's IsBattleField 0,
-		// s:0x49bd8a).
-		if inBattle(owner.CharacterID, now) {
-			return cosRefusal(sess, cosErrSummonInBattle, "not in battle")
-		}
-		if jobStateNow(ctx, owner.CharacterID) == byte(jobs.KindThief) && safeRegions.Load() != nil && inTownAt(owner) {
-			return cosRefusal(sess, cosErrRobberCartInTown, "a thief cannot call a transport in a town")
-		}
+	if row.TypeID4 == cos.KindTransport && inBattle(owner.CharacterID, now) {
+		return cosRefusal(sess, cosErrSummonInBattle, "not in battle")
 	}
 	// Round 940: a ride (TypeID4 1) is summoned only to be ridden, so a
 	// scoped rule refusing "ride" refuses its scroll, nothing spent

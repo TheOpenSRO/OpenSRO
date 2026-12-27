@@ -286,19 +286,27 @@ func useMonsterMask(ctx context.Context, sess *gateway.Session, fail func(string
 	}
 	l := buffLock(characterID)
 	l.Lock()
-	defer l.Unlock()
 	spec := buffSpec(row, characterID)
 	if r := buffBooks.CheckOverlap(characterID, spec); r != buff.NotRefused || transformActive(characterID) {
+		l.Unlock()
 		return fail(overlapRefusal)
 	}
 	if err := inv.RemoveItem(ctx, characterID, held.Index, 1); err != nil {
+		l.Unlock()
 		return fail("using failed")
 	}
-	if startBuffWithLook(zoneOf(hub, characterID), row, characterID, characterID, useItemClock(), monsterShape(sp)) != startDone {
+	started := startBuffWithLook(zoneOf(hub, characterID), row, characterID, characterID, useItemClock(), monsterShape(sp))
+	l.Unlock()
+	if started != startDone {
+		if backErr := inv.AddItemInstance(ctx, characterID, held.ItemID, 1, held.Instance()); backErr != nil {
+			slog.Warn("monster mask: the mask could not be returned", "character_id", characterID, "err", backErr)
+		}
 		slog.Warn("monster mask: shape not taken", "character_id", characterID, "monster", sp.CodeName)
-	} else {
-		slog.Info("monster mask: shape taken", "character_id", characterID, "monster", sp.CodeName)
+		return sendUseResult(sess, &UseItemResult{Error: "that cannot be used", Code: 5, Remaining: int32(have)})
 	}
+	// The hide buff ends after the capsule's skill starts (s:0x493d52).
+	breakHide(hub, characterID, 0xFF)
+	slog.Info("monster mask: shape taken", "character_id", characterID, "monster", sp.CodeName)
 	return sess.Send(&proto.Packet{Opcode: OpUseItemResult, Data: (&UseItemResult{Remaining: int32(have - 1)}).Encode()})
 }
 

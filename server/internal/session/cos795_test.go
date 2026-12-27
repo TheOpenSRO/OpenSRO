@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/TheOpenSRO/OpenSRO/server/internal/account"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/buff"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/character"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/cos"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/equipment"
@@ -20,6 +21,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/species"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/worldmap"
 )
 
 // Round 795: the COS end to end -- a character in the world calls a growth
@@ -321,7 +323,13 @@ func TestRound795PetLevelFloor(t *testing.T) {
 
 func TestRound795RideScrollMountDismount(t *testing.T) {
 	rig := newCOSRig(t, 7)
+	if _, _, refused, _ := buffBooks.Start(rig.charID, buffSpec(hiddenSkill(1), rig.charID), time.Now()); refused != buff.NotRefused {
+		t.Fatalf("hide buff refused: %v", refused)
+	}
 	res, got := rig.use(fxTigerScroll)
+	if buffBooks.Sight(rig.charID).Hide != 0 {
+		t.Fatal("the ride scroll left the hide buff active")
+	}
 	if res.Error != "" || res.Remaining != 2 {
 		t.Fatalf("the tiger scroll: %+v (one of three spent)", res)
 	}
@@ -356,3 +364,27 @@ func TestRound795RideScrollMountDismount(t *testing.T) {
 
 // Round 796's TestRound796SidePoint is replaced by round 851's
 // TestRound851SidePoint (cos851_test.go): the point is the 36-table's.
+
+// The summon scroll ends the hide buff only after its vehicle, dungeon and
+// thief-in-town refusals (s:0x49beb7); a dungeon refusal keeps it.
+func TestRound795RideScrollDungeonKeepsHide(t *testing.T) {
+	rig := newCOSRig(t, 7)
+	hub := cosWorld.depsNow().hub
+	e, ok := hub.EntityByCharacterID(rig.charID)
+	if !ok {
+		t.Fatal("not in the world")
+	}
+	if _, _, _, ok := hub.ChangeZone(e.Session, worldmap.DungeonZone(0x8013), e.Pos); !ok {
+		t.Fatal("could not move Aria into the dungeon")
+	}
+	if _, _, refused, _ := buffBooks.Start(rig.charID, buffSpec(hiddenSkill(1), rig.charID), time.Now()); refused != buff.NotRefused {
+		t.Fatalf("hide buff refused: %v", refused)
+	}
+	res, _ := rig.use(fxTigerScroll)
+	if res.Code != cos.ErrCOSDungeon {
+		t.Fatalf("the dungeon scroll: %+v, want 0x%x", res, cos.ErrCOSDungeon)
+	}
+	if buffBooks.Sight(rig.charID).Hide == 0 {
+		t.Fatal("the refused dungeon scroll ended the hide buff")
+	}
+}
