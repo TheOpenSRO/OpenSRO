@@ -1115,8 +1115,16 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 			return fail("UIIT_MSG_STRGERR_CANT_OPERATE_REQUESTED_JOB_DURING_LOGOUT")
 		}
 		// CGObjPC::OnUseItemReq refuses with USE_ITEM_ERR_STATE (0x1835)
-		// while the life-state interaction byte is neither 0 nor 1.
-		if _, mode := NPCInteractionMode(sess.ID()); mode != 0 && mode != 1 {
+		// while the life-state interaction byte is neither 0 nor 1: an open
+		// NPC menu, a trade or exchange, a stall (4), or the open market.
+		if _, mode := NPCInteractionMode(sess.ID()); mode != 0 && mode != 1 ||
+			exchangeEstablished(characterID) || tradeEstablishedOn(hub, characterID) {
+			return sendUseResult(sess, &UseItemResult{Error: "cannot use items during an interaction", Code: 0x1835})
+		}
+		if _, _, stalled := stallOf(characterID); stalled {
+			return sendUseResult(sess, &UseItemResult{Error: "cannot use items during an interaction", Code: 0x1835})
+		}
+		if rt := marketRT.Load(); rt != nil && rt.isOpen(characterID) {
 			return sendUseResult(sess, &UseItemResult{Error: "cannot use items during an interaction", Code: 0x1835})
 		}
 		// The life-state check (round 549): Item_HandleUseItem (0x00510980)

@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1233 — Refuse item use in a trade, a stall or the open market (pull request #70 from Zeidev)
+
+**What.** Using an item is refused with 0x1835, and the item is kept, while the character is in an
+established exchange, has a stall open, looks at another's stall, or has the open market open. The
+auto potion's potions as well. Round 1228 did this for an open NPC only and left the rest open.
+
+**READ, the original's server** (`Item_HandleUseItem`, `s:0x510980`). Every value of the interaction
+byte `[pc+0x30]+6` but 0 and 1 is refused 0x1835 (`s:0x510a5b`..`0x510a75`). The values written:
+2 for an established exchange (`s:0x47fb28`) and for a stall's visitor (`s:0x515eb8`), 4 for a
+stall's owner (`s:0x515eaa`), 9 for the open market (`s:0x51b5bd`). An exchange that was only asked
+for is 1, and items work.
+
+**OPEN.** Nothing in the original's server was found that writes 7, and nothing here sets it.
+
 ## Round 1232 — Auto-equip keeps higher degrees and hides after the final set
 
 **OURS.** The manual grant treated every slot as replaceable. At level 110 it could
@@ -7566,8 +7580,7 @@ before the slot is looked at. Here it covers the NPC's modes, 5 and 6.
 A client without this round's fix can still get stuck that way, so the client release goes out
 before a server that runs this.
 
-**OPEN.** The original refuses the same way at every other value of the byte: 2 and 7 (the
-exchange) and 4 (the stall), those names INFERRED. OpenSRO does not refuse an item there.
+The original refuses the same way in an exchange, at a stall and in the open market: round 1233.
 
 ## Round 1227 — Opening an NPC ends the hide buff (pull request #67 from Zeidev)
 
