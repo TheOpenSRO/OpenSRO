@@ -12,6 +12,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/shop"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/trade"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
 // Shop opcodes, our own protocol. Requires a prior OpLogin.
@@ -275,22 +276,22 @@ func DecodeShopListResult(data []byte) (*ShopListResult, error) {
 // against svc, resolving the character name against whichever account
 // authenticated on the connection. A buy or sell by a character trades holds
 // is refused as busy (tradebusy.go); trades may be nil.
-func ShopHandler(chars character.Store, svc *shop.Service, trades *trade.Hub) gateway.Handler {
+func ShopHandler(chars character.Store, svc *shop.Service, trades *trade.Hub, hub *world.Hub) gateway.Handler {
 	return func(ctx context.Context, sess *gateway.Session, p *proto.Packet) error {
 		switch p.Opcode {
 		case OpShopBuy:
-			return handleShopBuy(ctx, sess, p, chars, svc, trades)
+			return handleShopBuy(ctx, sess, p, chars, svc, trades, hub)
 		case OpShopList:
-			return handleShopList(ctx, sess, p, svc)
+			return handleShopList(ctx, sess, p, svc, hub)
 		case OpShopSell:
-			return handleShopSell(ctx, sess, p, chars, svc, trades)
+			return handleShopSell(ctx, sess, p, chars, svc, trades, hub)
 		default:
 			return nil
 		}
 	}
 }
 
-func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *shop.Service, trades *trade.Hub) error {
+func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *shop.Service, trades *trade.Hub, hub *world.Hub) error {
 	req, err := DecodeShopBuyRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{
@@ -302,6 +303,9 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	characterID, errStr := resolveCharacterID(ctx, sess, chars, req.CharacterName)
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: errStr}).Encode()})
+	}
+	if !interactionInReach(hub, sess) {
+		return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: (&ShopBuyResult{Reason: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go).
 	if trades.Busy(characterID) {
@@ -369,7 +373,7 @@ func handleShopBuy(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	return sess.Send(&proto.Packet{Opcode: OpShopBuyResult, Data: result.Encode()})
 }
 
-func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *shop.Service, trades *trade.Hub) error {
+func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet, chars character.Store, svc *shop.Service, trades *trade.Hub, hub *world.Hub) error {
 	req, err := DecodeShopSellRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: "malformed request"}).Encode()})
@@ -377,6 +381,9 @@ func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	characterID, errStr := resolveCharacterID(ctx, sess, chars, req.CharacterName)
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: errStr}).Encode()})
+	}
+	if !interactionInReach(hub, sess) {
+		return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{Reason: "out of interaction range"}).Encode()})
 	}
 	// 0x1c0b IM_BUSY while a trade holds the character (tradebusy.go).
 	if trades.Busy(characterID) {
@@ -408,10 +415,13 @@ func handleShopSell(ctx context.Context, sess *gateway.Session, p *proto.Packet,
 	return sess.Send(&proto.Packet{Opcode: OpShopSellResult, Data: (&ShopSellResult{OK: true, GoldReceived: gold}).Encode()})
 }
 
-func handleShopList(ctx context.Context, sess *gateway.Session, p *proto.Packet, svc *shop.Service) error {
+func handleShopList(ctx context.Context, sess *gateway.Session, p *proto.Packet, svc *shop.Service, hub *world.Hub) error {
 	req, err := DecodeShopListRequest(p.Data)
 	if err != nil {
 		return sess.Send(&proto.Packet{Opcode: OpShopListResult, Data: (&ShopListResult{Error: "malformed request"}).Encode()})
+	}
+	if !interactionInReach(hub, sess) {
+		return sess.Send(&proto.Packet{Opcode: OpShopListResult, Data: (&ShopListResult{Error: "out of interaction range"}).Encode()})
 	}
 	ids := req.ItemIDs
 	if len(ids) > shopListMaxIDs {

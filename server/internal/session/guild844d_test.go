@@ -52,7 +52,7 @@ func TestGuild844GuildGoods(t *testing.T) {
 	t.Cleanup(func() { SetGuildGoodsCatalogue(nil) })
 
 	svc := &shop.Service{Gold: chars, Inv: inv, Items: items}
-	handle := gateway.Chain(LoginHandler(accounts), ShopHandler(chars, svc, nil), testGuildHandler(t, chars, guilds, nil))
+	handle := gateway.Chain(LoginHandler(accounts), ShopHandler(chars, svc, nil, nil), testGuildHandler(t, chars, guilds, nil))
 	addr, cleanup := startTestServer(t, handle)
 	defer cleanup()
 	buyAs := func(user, name string) *ShopBuyResult {

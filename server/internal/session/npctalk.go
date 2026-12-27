@@ -96,6 +96,25 @@ func ForgetNPCInteraction(id uint64) {
 
 // NPCInteractionMode is the session's INTERACTMODE (tests, and the store and
 // warehouse handlers when they move to it).
+// interactionInReach reports whether the session's open NPC interaction is
+// still within the NPC's interaction range. A nil hub leaves the check to the
+// caller's fixture; production always passes the world hub.
+func interactionInReach(hub *world.Hub, sess *gateway.Session) bool {
+	if hub == nil {
+		return true
+	}
+	entity, mode := NPCInteractionMode(sess.ID())
+	if entity == 0 || mode != 6 {
+		return false
+	}
+	e, ok := hub.For(sess).EntityBySession(sess.ID())
+	if !ok {
+		return false
+	}
+	_, code := npcTarget(e, entity)
+	return code == 0
+}
+
 func NPCInteractionMode(id uint64) (entity uint32, mode byte) {
 	npcInteractions.mu.Lock()
 	defer npcInteractions.mu.Unlock()
