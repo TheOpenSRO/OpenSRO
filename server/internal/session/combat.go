@@ -149,6 +149,13 @@ func handleBerserk(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{}).Encode()})
 	}
+	// GObjPC_HandleBerserkMsg_0a7: body mode 1 (berserk) refuses a second
+	// activation with 3 before the orbs are looked at.
+	if zerk.Active(characterID) {
+		return sess.Send(&proto.Packet{Opcode: OpBerserkResult, Data: (&BerserkResult{
+			Gauge: int32(zerk.Gauge(characterID)), Active: true, Code: 3,
+		}).Encode()})
+	}
 	// The berserk turn (round 632 review): the activation and its persisted
 	// spend run as one against a potion or fill of the same character.
 	release := zerk.Turn(characterID)

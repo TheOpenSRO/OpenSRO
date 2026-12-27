@@ -147,8 +147,8 @@ func TestBerserkActivationRefusedWhileBerserk(t *testing.T) {
 		t.Fatalf("Aria got %#04x, want the berserk result", p.Opcode)
 	}
 	r, err := DecodeBerserkResult(p.Data)
-	if err != nil || r.Activated || !r.Active {
-		t.Fatalf("second activation answered %+v (err %v), want refused while still active", r, err)
+	if err != nil || r.Activated || !r.Active || r.Code != 3 {
+		t.Fatalf("second activation answered %+v (err %v), want refused with code 3 while still active", r, err)
 	}
 	if zerk.Charges(f.aria) != 5 {
 		t.Errorf("a refused activation spent the orbs: %d left", zerk.Charges(f.aria))
