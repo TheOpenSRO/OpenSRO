@@ -296,6 +296,9 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *trade.Hub) {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
+	// CGObjPC::OnNPCTalkReq (0x510250) stops the walk before it reads the NPC
+	// or refuses anything.
+	haltForStorageOperation(hub, sess)
 	entity, id, err := npctalk.DecodeOpen(data)
 	if err != nil {
 		return

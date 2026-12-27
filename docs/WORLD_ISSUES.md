@@ -7483,6 +7483,20 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1224 — Opening an NPC ends the walk (pull request #64 from Zeidev)
+
+**What.** Asking an NPC to open its store, storage or any other service (`0x7046`) ends the
+character's walk, whether the NPC accepts or refuses.
+
+**READ, the original's server** (`s:0x510250`). When the character is walking (slot `0x4c0`,
+`0x4ef380`, tested at `s:0x51027b`) the handler calls the mover's stop, slot `0x4b0`
+(`s:0x510296`). That comes before the busy refusal (`s:0x5102b2`), before the NPC and the service
+are read (`s:0x5102e7`), and before the range and the service are tested (`s:0x51034c`,
+`s:0x510386`). A standing character is sent nothing, here too (`haltForState`).
+
+**OPEN.** Before the stop, the original's handler marks a running buff record, `[pc+0xc1c]`, to end
+(`s:0x51026a`, `FUN_0059eff0(0)`). Which buff that is has not been read, and OpenSRO does not do it.
+
 ## Round 1223 — Bag and gear moves end the walk (pull request #63 from Zeidev)
 
 **What.** Moving a stack in the bag, wearing and taking off gear end the character's walk. They come

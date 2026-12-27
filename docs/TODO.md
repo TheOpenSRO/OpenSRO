@@ -2746,10 +2746,10 @@ census of its texture writes).
       20..240 (640) short of it on the line to the player, the ring there; the talk opens on
       arrival within the server's 300 / 800. A monster click selects; the next click (or Ctrl, or
       a double click) attacks.
-- [ ] **The server's range on shop and storage.** Retail's shop handler (0x510250) measures the
-      player against the NPC (`IsWithinInteractionRange`, 300); OpenSRO's shop and storage
-      requests carry no NPC, so the server cannot (round 701). A select or talk request naming the
-      NPC would let it. The teleport request has applied the range since round 642.
+- [x] **The server's range on shop and storage** (round 1221). Retail's shop handler (0x510250)
+      measures the player against the NPC (`IsWithinInteractionRange`, 300). OpenSRO's shop and
+      storage requests carry no NPC, so the server measures against the NPC the player has open.
+      The teleport request has applied the range since round 642.
 - [x] **A stall's approach** (round 839, StallWorld): a click within 100.0 sends 0x70B3, farther
       walks there and sends it in reach (OURS: the 80 / 20 pending target is INFERRED, not built).
 - [ ] **Who walks a monster attack into reach.** READ: the server (attack tick 0x4ad8e0 ->
