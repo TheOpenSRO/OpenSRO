@@ -65,7 +65,7 @@ func TestControl923RealServer(t *testing.T) {
 	if len(m["equipment"].([]any))+len(m["inventory"].([]any)) == 0 {
 		t.Fatalf("Aria's starting kit is nowhere: %v", m)
 	}
-	if m := s.must("GET", "/v1/accounts/aria923/storage", ""); m["size"] != 50.0 || m["gold"] != 0.0 {
+	if m := s.must("GET", "/v1/accounts/aria923/storage", ""); m["size"] != 150.0 || m["gold"] != 0.0 {
 		t.Fatalf("storage %v", m)
 	}
 	if code, _ := s.call("GET", "/v1/characters/Nobody923", ""); code != 404 {

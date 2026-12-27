@@ -189,7 +189,7 @@ func _redraw() -> void:
 		var slot := first + i
 		var it: ItemInstance = st.slots.get(slot)
 		if it == null or i >= GuildStorageNet.PAGE_SLOTS:
-			icon.texture = null
+			panels.draw_storage_cell_lock(icon, HudPanels.storage_cell_locked(first, i, st.capacity))
 			panels._set_item_tip(icon, -1)
 			panels._set_item_slot_fx(icon, -1)
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -199,6 +199,7 @@ func _redraw() -> void:
 			continue
 		var qty: int = it.count if not it.is_equipment else 1
 		icon.texture = panels._item_icon(it.ref_item_id)
+		icon.set_meta("st_locked", false)
 		panels._set_item_tip(icon, it.ref_item_id, WINDOW, slot)
 		panels._set_item_slot_fx(icon, it.ref_item_id, it)
 		icon.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -223,7 +224,8 @@ func _on_cell_input(event: InputEvent, icon: TextureRect) -> void:
 			"qty": int(icon.get_meta("gs_qty")), "icon": icon.texture},
 			icon.texture, icon, (event as InputEventMouseButton).global_position)
 
-## The storage slot under a screen point on the page shown, or -1.
+## The storage slot under a screen point on the page shown, or -1 (also for a
+## cell past the size, round 1238).
 func slot_at(at: Vector2) -> int:
 	var grid := node(LATTICE)
 	if grid == null or not window().get_global_rect().has_point(at):
@@ -231,7 +233,8 @@ func slot_at(at: Vector2) -> int:
 	for i in mini(grid.get_child_count(), GuildStorageNet.PAGE_SLOTS):
 		var cell := grid.get_child(i) as Control
 		if cell != null and cell.get_global_rect().has_point(at):
-			return page * GuildStorageNet.PAGE_SLOTS + i
+			var first := page * GuildStorageNet.PAGE_SLOTS
+			return -1 if HudPanels.storage_cell_locked(first, i, state().capacity) else first + i
 	return -1
 
 func first_free() -> int:
@@ -246,7 +249,7 @@ func instance_at(slot: int) -> Object:
 ## A bag item put down on the window: the deposit box (purpose 0x10), its fee
 ## the guild's half; OK sends type 0x1e naming the cell it was put down on.
 func deposit_from_bag(bag_slot: int, item_id: int, qty: int, at: Vector2) -> void:
-	if not is_open():
+	if not is_open() or HudPanels.on_locked_storage_cell(node(LATTICE), at):
 		return
 	panels._load_items()
 	if not panels.can_store_item(item_id):
@@ -264,6 +267,7 @@ func deposit_from_bag(bag_slot: int, item_id: int, qty: int, at: Vector2) -> voi
 	}, func(_q: int) -> void:
 		if dst < 0:
 			print("GuildStorage: deposit not sent -- no empty slot")
+			panels.system_notice.emit(HudPanels.STORAGE_FULL_TEXT)
 			return
 		_pending[bag_slot] = {"item_id": item_id, "qty": n, "inst": panels._item_instance("bag", bag_slot)}
 		print("GuildStorage: 0x7034 type 0x1e bag %d -> storage %d (fee %d)" % [bag_slot, dst, fee])
@@ -282,6 +286,7 @@ func quick_deposit(bag_slot: int, item_id: int, qty: int) -> void:
 	var dst := first_free()
 	if dst < 0:
 		print("GuildStorage: quick deposit not sent -- no empty slot")
+		panels.system_notice.emit(HudPanels.STORAGE_FULL_TEXT)
 		return
 	var n := maxi(1, qty)
 	_pending[bag_slot] = {"item_id": item_id, "qty": n, "inst": panels._item_instance("bag", bag_slot)}

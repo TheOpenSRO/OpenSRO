@@ -4246,6 +4246,29 @@ var _storage_slots_cache: Array = []
 var _storage_page := 0
 var _storage_capacity := 0
 
+## Whether cell `cell` of a page starting at slot `first` is past a storage of
+## `capacity` slots (round 1238). 0 is a size not known yet: nothing is locked.
+static func storage_cell_locked(first: int, cell: int, capacity: int) -> bool:
+	return capacity > 0 and first + cell >= capacity
+
+## Draws an empty storage cell's icon: the bag's locked slot art past the size,
+## nothing inside it. The original's storages are OPEN; the art and the rule are
+## its bag's (BAG_BLOCK_DDJ, 0x6b6e2a).
+func draw_storage_cell_lock(icon: TextureRect, locked: bool) -> void:
+	icon.texture = _builder.load_texture(BAG_BLOCK_DDJ) if locked and _builder != null else null
+	icon.set_meta("st_locked", locked)
+
+## Whether the screen point is on a locked cell of `grid`: nothing can be put
+## down there.
+static func on_locked_storage_cell(grid: Control, at: Vector2) -> bool:
+	if grid == null:
+		return false
+	for cell: Control in grid.get_children():
+		if cell.get_global_rect().has_point(at):
+			var icon := cell.get_node_or_null("ItemIcon")
+			return icon != null and bool(icon.get_meta("st_locked", false))
+	return false
+
 func _storage_page_count() -> int:
 	return maxi(1, int(ceil(float(_storage_capacity) / STORAGE_PAGE_SLOTS)))
 
@@ -4380,10 +4403,12 @@ func _fill_storage_grid(slots: Array) -> void:
 	if grid == null:
 		return
 	_load_items()
-	for cell in grid.get_children():
+	_storage_page = clampi(_storage_page, 0, _storage_page_count() - 1)
+	for i in grid.get_child_count():
+		var cell := grid.get_child(i)
 		var icon0 := cell.get_node_or_null("ItemIcon") as TextureRect
 		if icon0 != null:
-			icon0.texture = null
+			draw_storage_cell_lock(icon0, storage_cell_locked(_storage_page * STORAGE_PAGE_SLOTS, i, _storage_capacity))
 			_set_item_tip(icon0, -1)
 			_set_item_seal_edge(icon0, -1)
 			icon0.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4395,7 +4420,6 @@ func _fill_storage_grid(slots: Array) -> void:
 			count0.text = ""
 	var cells := grid.get_child_count()
 	# Keep the spinner's range on the server's capacity and the page in it.
-	_storage_page = clampi(_storage_page, 0, _storage_page_count() - 1)
 	var spin := window.node("GDR_STORAGE_SPIN_PAGE") as Control
 	if spin != null and spin.has_meta("value"):
 		UiBuilder.set_spin_range(spin, 0, _storage_page_count() - 1)
@@ -4414,6 +4438,7 @@ func _fill_storage_grid(slots: Array) -> void:
 			continue
 		var item: ItemTableReader.Item = _items.get(entry.item_id)
 		icon.texture = _item_icon(entry.item_id)
+		icon.set_meta("st_locked", false)
 		_set_item_tip(icon, entry.item_id, "storage", index)
 		_set_item_slot_fx(icon, entry.item_id, _item_instance("storage", index))
 		icon.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -8692,7 +8717,9 @@ func _on_held_dropped(what: Dictionary, at: Vector2) -> void:
 			elif _over_window("store", at):
 				_confirm_sell(from, item_id, qty)       # 0x46 -> 0x0f: type 9, sell
 			elif _over_window("storage", at):
-				_confirm_deposit(from, item_id, qty)    # 0x46 -> 0x13: type 2
+				var room := _windows["storage"] as HudWindow
+				if not on_locked_storage_cell(room.node("GDR_STORAGE_LAT") as Control, at):
+					_confirm_deposit(from, item_id, qty)    # 0x46 -> 0x13: type 2
 			elif _over_window(GuildStorageController.WINDOW, at):
 				guild_storage().deposit_from_bag(from, item_id, qty, at)   # 0x46 -> 0x91: type 0x1e
 			elif _over_window("exchange", at) and exchange_mode():

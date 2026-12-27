@@ -7504,6 +7504,11 @@ bought.
 **The client.** A full storage now says "Your storage is full." in the system channel. The words are
 OURS.
 
+**Cells past the size.** When a size ends inside a page, the storage and the guild storage draw the
+cells past it with the locked slot's art, `interface\pet\pt_block.ddj`, and take no item there. The bag
+(READ, `c:0x6b6e2a`), the Magic POP bag and the pet's bag did so already. For the two storages it is OURS,
+asked for: their default sizes are whole pages, so it shows only on a server that sets others.
+
 ## Round 1237 — Answer code 3 for a berserk activation while already berserk (pull request #74 from Zeidev)
 
 **What.** A berserk activation while berserk is already running is refused with code 3. It was

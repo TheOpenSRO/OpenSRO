@@ -278,6 +278,10 @@ func _check_gestures() -> void:
 	_check(panels.first_free_storage_slot(held, 150) == 50, "with five pages the next slot is 50")
 	held.remove_at(7)
 	_check(panels.first_free_storage_slot(held, 50) == 7, "a gap is filled first")
+	# Round 1238: page 2 of 50 slots has 20 cells; a size not known locks none.
+	_check(not panels.storage_cell_locked(30, 19, 50) and panels.storage_cell_locked(30, 20, 50)
+		and not panels.storage_cell_locked(30, 20, 0) and not panels.storage_cell_locked(120, 29, 150),
+		"the cells past the size are locked, and only those")
 	panels.set("_items_loaded", true)
 	var item := ItemTableReader.Item.new()
 	item.id = 7

@@ -165,6 +165,21 @@ func _run() -> void:
 	var c5 := (grid.get_child(5) as Control).get_global_rect().get_center()
 	_check(ctl.slot_at(c5) == 5 and ctl.slot_at(Vector2(5000, 5000)) == -1, "a point maps to its cell's slot (cell 5 at %s -> %d)" % [c5, ctl.slot_at(c5)])
 
+	# Round 1238: cells past the size are locked, and take nothing.
+	net.guild_storage.capacity = 20
+	ctl._redraw()
+	var lock := grid.get_child(20).get_node("ItemIcon") as TextureRect
+	var open_cell := grid.get_child(19).get_node("ItemIcon") as TextureRect
+	_check(bool(lock.get_meta("st_locked", false)) and not bool(open_cell.get_meta("st_locked", true)) and open_cell.texture == null
+		and not bool(icon3.get_meta("st_locked", true)), "20 slots: cell 20 is locked, 19 and the potions' 3 are not")
+	_check(lock.texture == panels.get("_builder").load_texture("interface\\pet\\pt_block.ddj"), "the locked cell shows pt_block")
+	var on_lock := (grid.get_child(20) as Control).get_global_rect().get_center()
+	ctl.deposit_from_bag(4, potion.id, 10, on_lock)
+	_check(ctl.slot_at(on_lock) == -1 and w.get_node_or_null("DepositConfirm") == null, "a locked cell is no slot, and a drop on it opens no box")
+	net.guild_storage.capacity = 60
+	ctl._redraw()
+	_check(not bool(lock.get_meta("st_locked", true)) and lock.texture == null, "60 slots: cell 20 is open again")
+
 	# Column 19's 0x80 clear: no box and no request.
 	var blocked := ItemTableReader.Item.new()
 	blocked.id = 999
