@@ -225,6 +225,11 @@ func handleItemMove(ctx context.Context, sess *gateway.Session, data []byte, d I
 	if deadBySession(d.Hub, sess) && (len(data) == 0 || (data[0] != mall.BuyType && data[0] != 0x17)) {
 		return fail(ItemErrDead)
 	}
+	if cid, ok := d.character(sess); ok {
+		if _, _, stalled := stallOf(cid); stalled {
+			return fail(ExchangeErrBlocked)
+		}
+	}
 	// Round 1107: a pending suit or cape change is cancelled and the operation
 	// refused 0x180e, whatever its type (s:0x50f852) -- after the interaction
 	// mode's 0x1834 (s:0x50f7b8..0x50f7e8), which leaves the change alone.

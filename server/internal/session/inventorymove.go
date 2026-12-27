@@ -81,6 +81,9 @@ func InventoryMoveHandler(chars character.Store, inv inventory.Store, items Item
 		if errStr != "" {
 			return fail(errStr)
 		}
+		if _, _, stalled := stallOf(characterID); stalled {
+			return fail(stallBusyReason)
+		}
 		if inv == nil {
 			return fail("no inventory")
 		}

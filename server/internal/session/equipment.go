@@ -506,6 +506,9 @@ func handleEquip(ctx context.Context, sess *gateway.Session, p *proto.Packet, ch
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: errStr}).Encode()})
 	}
+	if _, _, stalled := stallOf(characterID); stalled {
+		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: stallBusyReason}).Encode()})
+	}
 	// CGObjPC::AttachEquipItem (0x00524cd0): 0x1811 at INTERACTMODE 2.
 	if trades.Established(characterID) {
 		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: tradeEquipLockedReason}).Encode()})
@@ -571,6 +574,9 @@ func handleUnequip(ctx context.Context, sess *gateway.Session, p *proto.Packet, 
 	characterID, errStr := resolveCharacterID(ctx, sess, chars, req.CharacterName)
 	if errStr != "" {
 		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: errStr}).Encode()})
+	}
+	if _, _, stalled := stallOf(characterID); stalled {
+		return sess.Send(&proto.Packet{Opcode: OpEquipmentResult, Data: (&EquipmentResult{Error: stallBusyReason}).Encode()})
 	}
 	// CGObjPC::DetachEquipItem (0x005255e0): 0x1811 at INTERACTMODE 2.
 	if trades.Established(characterID) {

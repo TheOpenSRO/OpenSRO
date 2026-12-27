@@ -7483,6 +7483,19 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1234 — Refuse item moves while a stall is open (pull request #71 from Zeidev)
+
+**What.** Nothing of the character's items moves while its own stall is open: the bag, the
+equipment, a shop's buy and sale, the storage and its gold. On `0x7034` the answer is 0x1834,
+whatever the type. OpenSRO's own messages that stand in for item operations answer "cannot do that
+while a stall is open". Before, these were refused as if the stall were an exchange, with an
+exchange's wording. Only the exchange's own types on `0x7034` reached their handler.
+
+**READ, the original's server** (`CGObjPC::StorageOperation`, `s:0x50f5c0`). At 4 in the interaction
+byte every type is refused 0x1834 (`s:0x50f7be`..`0x50f7c3`), the exchange's own types included,
+which only 2 and 7 let through (`s:0x50f7d7`..`0x50f7e3`). It comes after the dead character's 2
+(`s:0x50f698`) and before a pending suit or cape change is cancelled (`s:0x50f852`).
+
 ## Round 1233 — Refuse item use in a trade, a stall or the open market (pull request #70 from Zeidev)
 
 **What.** Using an item is refused with 0x1835, and the item is kept, while the character is in an

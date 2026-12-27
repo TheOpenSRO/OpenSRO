@@ -289,6 +289,9 @@ func handleStorageMove(ctx context.Context, sess *gateway.Session, p *proto.Pack
 	if deadBySession(hub, sess) {
 		return sess.Send(&proto.Packet{Opcode: resultOp, Data: (&StorageMoveResult{Reason: deadRefusal}).Encode()})
 	}
+	if _, _, stalled := stallOf(characterID); stalled {
+		return sess.Send(&proto.Packet{Opcode: resultOp, Data: (&StorageMoveResult{Reason: stallBusyReason}).Encode()})
+	}
 	if !interactionInReach(hub, sess, 3) {
 		return sess.Send(&proto.Packet{Opcode: resultOp, Data: (&StorageMoveResult{Reason: "out of interaction range"}).Encode()})
 	}
@@ -339,6 +342,9 @@ func handleStorageGold(ctx context.Context, sess *gateway.Session, p *proto.Pack
 		haltForStorageOperation(hub, sess)
 		if deadBySession(hub, sess) {
 			return sess.Send(&proto.Packet{Opcode: OpStorageGoldResult, Data: (&StorageGoldResult{Reason: deadRefusal}).Encode()})
+		}
+		if _, _, stalled := stallOf(characterID); stalled {
+			return sess.Send(&proto.Packet{Opcode: OpStorageGoldResult, Data: (&StorageGoldResult{Reason: stallBusyReason}).Encode()})
 		}
 	}
 	if !interactionInReach(hub, sess, 3) {
