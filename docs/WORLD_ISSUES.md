@@ -7483,6 +7483,15 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1190 — the skill tables load during character selection
+
+- MEASURED, a world entered directly on an Intel HD 630 PC: right after the loading screen came up, the first
+  frame waited 1.0 s for the skill effect rows, which a worker had only started with the world.
+- The selection screen now starts them and the skill sound rows, as it does the character and item tables
+  (round 746). The world's own start stays, for a client that did not come through that screen.
+- OPEN: the gain at a real sign-in on such a PC is not measured.
+- Test: `frontend/charselect_test.gd`.
+
 ## Round 1188 — the first cell's objects come behind the moving loading screen
 
 - The cell the player stands in was built whole in the loading screen's first frame. MEASURED before: 0.5 s
@@ -7534,7 +7543,11 @@ stays on the box for older revisions through `GODOT_BIN`).
 - MEASURED, render box, native library on, v0.1.851 / before / now: frames over 100 ms under the loading
   screen 5-6 / 6 / 1 (the centre cell, which is built whole before the first frame); entry 4.2-4.3 / 2.5 /
   2.5-2.6 s; with angles as a server sends them the longest play frame of a walk 62 ms before, 21-24 now.
-- OPEN: the same on the Windows PCs. The terrain's commit (12-40 ms) is still one piece.
+- MEASURED on Windows, v0.1.851 against this, native library on, three runs each. Frames over 100 ms in play: none
+  in 18 runs on three Intel HD 630 PCs (two a walk before); an AMD handheld still had 0-2 a run. While loading
+  Jangan: 5-7 before, 2-6 now. A cell's first to last object took 10-208 ms at 120 units/s, the nearest 3,874
+  units away when it was added, so nothing pops in.
+- OPEN: the terrain's commit (12-40 ms) is still one piece.
 - Tests: `world/objects_prepare_test.gd`, `world/load_timings_test.gd`.
 
 ## Round 1185 — blocked words in the fortress notice

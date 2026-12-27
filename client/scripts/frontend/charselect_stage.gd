@@ -116,6 +116,11 @@ func begin(day_phase: float) -> bool:
 	# (keyed by the file's path) instead of waiting for them at entry.
 	CharTables.preload_async(_media)
 	ItemTableReader.preload_async(_media)
+	# Round 1190: and the skill sound and effect tables. The world started
+	# them itself, and its first frame then waited for them (MEASURED, Intel
+	# HD 630: 1.0 s).
+	SkillAudio.warm_async()
+	SkillEffects.warm_async()
 	return true
 
 ## The camera, standing where the screen last put it. MEASURED (round 684):

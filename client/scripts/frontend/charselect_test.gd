@@ -60,6 +60,7 @@ func _initialize() -> void:
 	_camera()
 	_info()
 	_idol_and_start()
+	_tables_start_early()
 	_review_fixes()
 	_posed_pick_box()
 	print("ALL PASS" if _failures == 0 else "FAILURES: %d" % _failures)
@@ -293,6 +294,22 @@ func _posed_pick_box() -> void:
 	_check(with_spear.end.x > 20.0, "without the skip the spear widens it (got %s)" % with_spear)
 	_check(bind.size.x >= 18.0, "the bind pose's box is the T's width or more (got %s)" % bind)
 	body.queue_free()
+
+## Round 1190: the stage starts the four table loads the world would wait for,
+## and starting a skill table twice is one load, which warm() then waits for.
+func _tables_start_early() -> void:
+	var source := FileAccess.get_file_as_string("res://scripts/frontend/charselect_stage.gd")
+	for call_ in ["CharTables.preload_async(", "ItemTableReader.preload_async(", "SkillAudio.warm_async()", "SkillEffects.warm_async()"]:
+		_check(source.contains(call_), "the selection stage calls %s" % call_)
+	SkillAudio.warm_async()
+	SkillEffects.warm_async()
+	var tasks := [SkillAudio._warm_task, SkillEffects._warm_task]
+	SkillAudio.warm_async()
+	SkillEffects.warm_async()
+	_check([SkillAudio._warm_task, SkillEffects._warm_task] == tasks, "a second start is no second load")
+	SkillEffects.warm()
+	_check(SkillEffects._loaded and SkillAudio._loaded and SkillEffects._warm_task == -1 and SkillAudio._warm_task == -1,
+		"warm() waits for both")
 
 func _review_fixes() -> void:
 	var two := [_rec("a", 5, 0), _rec("b", 3, 0, true, 100)]
