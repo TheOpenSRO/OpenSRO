@@ -7497,7 +7497,9 @@ ends the market when it starts; before, both lasted until the character was gone
 before, and with the server's part alone every button in it would have been refused as "not open".
 
 **Tests.** `openmarket_warp_test.go`: the warp ends the open state and the view, a death and a logout the open state. `open_market1046_test.gd`: the
-window dropped sends nothing.
+window dropped sends nothing. The instance tests' rig (`newGWRig`) now waits until a login is done, not only
+answered: `TestCoolTimePushes` failed now and then under load ("3 0x320C, want 2"), and every time with the
+login delayed 60 ms, on dev without this pull request too.
 
 ## Round 1204 — no dimension pillars, and so no packs of Envies, in the open world
 

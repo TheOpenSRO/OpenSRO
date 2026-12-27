@@ -147,6 +147,19 @@ func newGWRig(t *testing.T, timed timedjob.Store, levels map[string]int) *gwRig 
 	if gwRigExtra != nil {
 		handlers = append(handlers, gwRigExtra(rig)...)
 	}
+	// Last in the chain: an enter-world request is done, not only answered.
+	// The login goes on after its answer (the running limits' 0x320C), and a
+	// test that enters an instance before that gets one 0x320C too many.
+	entered := make(chan struct{}, 1)
+	handlers = append(handlers, func(_ context.Context, _ *gateway.Session, p *proto.Packet) error {
+		if p.Opcode == OpEnterWorld {
+			select {
+			case entered <- struct{}{}:
+			default:
+			}
+		}
+		return nil
+	})
 	handle := gateway.Chain(handlers...)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -193,6 +206,11 @@ func newGWRig(t *testing.T, timed timedjob.Store, levels map[string]int) *gwRig 
 		rig.until(name, OpLoginResult)
 		rig.send(name, OpEnterWorld, (&EnterWorldRequest{CharacterName: name}).Encode())
 		rig.until(name, OpEnterWorldResult)
+		select {
+		case <-entered:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("%s: the login did not finish", name)
+		}
 		e, ok := hub.EntityByCharacterID(c.ID)
 		if !ok {
 			t.Fatalf("%s did not enter", name)
