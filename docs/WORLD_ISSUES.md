@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1204 — no dimension pillars, and so no packs of Envies, in the open world
+
+- The user: "stop the dimensional gate or whatever makes the envy spawn ... we [don't] want that going forward".
+- READ, the game's data: seven triggers of the open world (`TRI_GOD_PILLAR_*`) load a dimension pillar beside whoever
+  kills an ordinary monster, one kill in a thousand; broken, it releases five to seven Envies of its level band.
+- OURS: the server's `-dimension-pillars` (`OPENSRO_DIMENSION_PILLARS`), off by default, switches those triggers off as
+  the game-world data is loaded (`gameworld.Ref.StopPillars`). `on` is the original game's.
+- The Forgotten World is as before, its own Envies with it. With the pillars off a Dimension Hole no longer drops in the
+  open world; the test item NPC still sells them.
+- A server change: it needs a server update.
+- Test: `TestStopPillars`, and `TestStopPillarsExport` over the export.
+
 ## Round 1203 — the Tomb Snake Mistress is drawn at her sisters' size
 
 - The user: she stands there giant-sized without being a giant. READ: her characterdata Scale (column 48) is 500, the

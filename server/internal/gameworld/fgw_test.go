@@ -7,8 +7,11 @@ package gameworld
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/TheOpenSRO/OpenSRO/server/internal/trigger"
 )
 
 // The measured row of ITEM_ETC_TELEPORT_HOLE_TOGUI_35_50_LEVEL_1 (35883:
@@ -71,6 +74,48 @@ func TestParseGodWorld(t *testing.T) {
 	}
 	if !IsPillar("MOB_GOD_PILLAR_TOGUI_35_50") || IsPillar("MOB_GOD_PILLAR_ENVY_DROP_35_50") || IsPillar("MOB_GOD_PILLAR_ENVY_35_50") {
 		t.Error("IsPillar")
+	}
+}
+
+// TestStopPillars: -dimension-pillars off stops the pillars' triggers alone
+// (round 1204).
+func TestStopPillars(t *testing.T) {
+	ref := &Ref{Triggers: &trigger.Ref{Triggers: map[int]*trigger.Trigger{
+		29: {ID: 29, Code: "TRI_GOD_PILLAR_35_50", Active: true},
+		30: {ID: 30, Code: "TRI_GOD_PILLAR_51_60", Active: true},
+		31: {ID: 31, Code: "TRI_GOD_PILLAR_61_70"},
+		40: {ID: 40, Code: "TRI_GOD_TOGUI_ENVY_1", Active: true},
+	}}}
+	if n := ref.StopPillars(); n != 2 {
+		t.Errorf("stopped %d triggers, want 2", n)
+	}
+	for id, want := range map[int]bool{29: false, 30: false, 31: false, 40: true} {
+		if got := ref.Triggers.Triggers[id].Active; got != want {
+			t.Errorf("trigger %d active %v, want %v", id, got, want)
+		}
+	}
+	if n := (&Ref{}).StopPillars(); n != 0 {
+		t.Errorf("no triggers: stopped %d", n)
+	}
+}
+
+// TestStopPillarsExport: the operator's export has seven, all of world 1.
+func TestStopPillarsExport(t *testing.T) {
+	dir := os.Getenv("OPENSRO_GAMEWORLD_DIR")
+	if dir == "" {
+		t.Skip("OPENSRO_GAMEWORLD_DIR not set")
+	}
+	ref, err := LoadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := ref.StopPillars(); n != 7 {
+		t.Errorf("stopped %d triggers, want 7", n)
+	}
+	for _, tr := range ref.Triggers.ForWorld(int(OpenWorldID)) {
+		if tr.Active && strings.Contains(tr.Code, "PILLAR") {
+			t.Errorf("%s still runs", tr.Code)
+		}
 	}
 }
 

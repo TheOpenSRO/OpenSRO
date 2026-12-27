@@ -1017,6 +1017,10 @@ func main() {
 	jupiterTemple := flag.String("jupiter-temple", envOr("OPENSRO_JUPITER_TEMPLE", "on"),
 		"whether the gate to the Mirror Dimension and the Jupiter Temple stands in Eastern Europe (round 1039): on or "+
 			"off. Needs -gameworld-dir with instancegates.csv.")
+	dimensionPillars := flag.String("dimension-pillars", envOr("OPENSRO_DIMENSION_PILLARS", "off"),
+		"whether a kill in the open world can bring a dimension pillar (round 1204), as in the original game: it breaks "+
+			"into a pack of Envies, one of which may drop a Dimension Hole. on, or off, OpenSRO's own default. Needs "+
+			"-gameworld-dir.")
 	battleArena := flag.String("battle-arena", envOr("OPENSRO_BATTLE_ARENA", "on"),
 		"whether the battle arena runs (round 1040): sign-up at the arena managers and matches at the schedule's hours, "+
 			"in the server's time zone: on or off. Needs -gameworld-dir with arenaschedule.csv and _RefGameWorldNPC.csv.")
@@ -2906,7 +2910,7 @@ func main() {
 		session.SetClusterParties(parties)
 	}
 	// Round 869: the game worlds (cmd/server/gameworlds.go).
-	gameWorlds := installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, npcStores, hub, monsters, ground, nestDB, speciesTable, speciesSkills,
+	gameWorlds := installGameWorlds(logger, wc, *gameWorldDir, *npcsCSV, strings.EqualFold(*dimensionPillars, "on"), npcStores, hub, monsters, ground, nestDB, speciesTable, speciesSkills,
 		session.GameWorldDeps{Chars: chars, Equipment: eq, Zerk: zerkTracker, Timed: timedJobs, Instances: instanceRows,
 			Parties: parties, Logger: logger})
 	// Round 1025: the Qin-Shi Tomb's event (session/qinshi_event.go).

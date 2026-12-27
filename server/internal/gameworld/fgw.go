@@ -237,6 +237,28 @@ const (
 	EnvyPrefix     = "MOB_GOD_PILLAR_ENVY_"
 )
 
+// PillarTriggerPrefix is the world-1 triggers' that load the pillars.
+const PillarTriggerPrefix = "TRI_GOD_PILLAR_"
+
+// StopPillars switches off the triggers that load a dimension pillar beside a
+// monster's killer (round 1204, the server's -dimension-pillars), and reports
+// how many. Without a pillar nothing releases its Envies in the open world;
+// the Forgotten World's own are nests of its worlds and stay. To be called
+// before the open world is attached, whose trigger engine reads the switch.
+func (r *Ref) StopPillars() int {
+	n := 0
+	if r == nil || r.Triggers == nil {
+		return n
+	}
+	for _, t := range r.Triggers.Triggers {
+		if t.Active && strings.HasPrefix(t.Code, PillarTriggerPrefix) {
+			t.Active = false
+			n++
+		}
+	}
+	return n
+}
+
 // IsPillar reports a dimension pillar's codename (not an Envy of one).
 func IsPillar(code string) bool {
 	return strings.HasPrefix(code, PillarPrefix) && !strings.HasPrefix(code, EnvyPrefix)

@@ -39,7 +39,7 @@ type gameWorldBuild struct {
 
 // installGameWorlds loads the game-world data and installs the manager. nil
 // when dir is empty: the open world alone, as before round 869.
-func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV string, stores map[string]bool, hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub,
+func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV string, pillars bool, stores map[string]bool, hub *world.Hub, monsters *combat.Hub, ground *grounditem.Hub,
 	db *nest.DB, table *species.Table, lookup species.SkillLookup, deps session.GameWorldDeps) *gameworld.Manager {
 	if dir == "" {
 		logger.Info("no game-world data (-gameworld-dir / OPENSRO_GAMEWORLD_DIR): the open world only, no instances")
@@ -49,6 +49,9 @@ func installGameWorlds(logger *slog.Logger, wc *worldCluster, dir, npcsCSV strin
 	if err != nil {
 		logger.Error("loading the game-world data", "dir", dir, "err", err)
 		os.Exit(1)
+	}
+	if !pillars {
+		logger.Info("dimension pillars are off", "triggers", ref.StopPillars())
 	}
 	b := &gameWorldBuild{logger: logger, db: db, table: table, lookup: lookup}
 	if npcsCSV != "" {
