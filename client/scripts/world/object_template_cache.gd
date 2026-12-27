@@ -101,12 +101,14 @@ func instance(path: String, region_key: String) -> Node3D:
 	return clone(template) if _plain.get_or_add(key, is_plain(template)) and not _qa_duplicate else template.duplicate()
 
 ## Whether clone() can copy `node`: only the kinds ObjectLoader makes for a
-## still object, with no script and in no group. Anything else (an animated
-## object's skeleton and player) is duplicate()d.
+## still object, and the skeleton and player MapAnimation.commit gives an
+## animated one, with no script. Anything else is duplicate()d.
 static func is_plain(node: Node) -> bool:
-	if node.get_script() != null or not node.get_groups().is_empty():
+	if node.get_script() != null:
 		return false
-	if not (node.get_class() in ["Node3D", "MeshInstance3D", "StaticBody3D", "CollisionShape3D"]):
+	if node is AnimationPlayer:
+		return node.get_child_count() == 0
+	if not (node.get_class() in ["Node3D", "MeshInstance3D", "StaticBody3D", "CollisionShape3D", "Skeleton3D"]):
 		return false
 	for c in node.get_children():
 		if not is_plain(c):
@@ -120,7 +122,9 @@ static func is_plain(node: Node) -> bool:
 ## property, over the archives' models.
 static func clone(src: Node) -> Node3D:
 	var dst: Node3D
-	if src is MeshInstance3D:
+	if src is Skeleton3D:
+		dst = MonsterDraw._clone_skeleton(src as Skeleton3D)
+	elif src is MeshInstance3D:
 		dst = MonsterDraw._clone_mesh_instance(src as MeshInstance3D)
 	elif src is StaticBody3D:
 		var from := src as StaticBody3D
@@ -147,8 +151,11 @@ static func clone(src: Node) -> Node3D:
 	for key in src.get_meta_list():
 		var value: Variant = src.get_meta(key)
 		dst.set_meta(key, value.duplicate(true) if value is Array or value is Dictionary else value)
+	for group in src.get_groups(): # ClothDriver's, a cloth object's root
+		dst.add_to_group(group, true)
 	for c in src.get_children():
-		dst.add_child(clone(c))
+		# A player is no Node3D and holds no mesh: its duplicate() waits for nothing.
+		dst.add_child(c.duplicate() if c is AnimationPlayer else clone(c))
 	return dst
 
 func has(path: String) -> bool:

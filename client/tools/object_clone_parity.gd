@@ -30,6 +30,7 @@ func _init() -> void:
 	var at := 0
 	var plain := 0
 	var other := 0
+	var animated := 0
 	var usec := [0, 0]
 	for path: String in paths:
 		at += 1
@@ -40,9 +41,12 @@ func _init() -> void:
 			continue
 		if not ObjectTemplateCache.is_plain(node):
 			other += 1
+			print("LEFT ", _why(node), " ", path)
 			node.free()
 			continue
 		plain += 1
+		if node.has_meta(MapAnimation.META_ANIMATED):
+			animated += 1
 		var t := Time.get_ticks_usec()
 		var a := node.duplicate()
 		usec[0] += Time.get_ticks_usec() - t
@@ -53,13 +57,13 @@ func _init() -> void:
 		a.free()
 		b.free()
 		node.free()
-	print("CLONE PARITY %s: %d mismatches; %d models copied, %d left to duplicate(), %d nodes, %d properties; duplicate %d us, clone %d us a model" % [
-		"PASS" if _fails == 0 and plain > 0 else "FAIL", _fails, plain, other, _nodes, _props, usec[0] / maxi(plain, 1), usec[1] / maxi(plain, 1)])
+	print("CLONE PARITY %s: %d mismatches; %d models copied (%d animated), %d left to duplicate(), %d nodes, %d properties; duplicate %d us, clone %d us a model" % [
+		"PASS" if _fails == 0 and plain > 0 else "FAIL", _fails, plain, animated, other, _nodes, _props, usec[0] / maxi(plain, 1), usec[1] / maxi(plain, 1)])
 	quit(0 if _fails == 0 and plain > 0 else 1)
 
 func _same(path: String, a: Node, b: Node) -> void:
 	_nodes += 1
-	if a.get_class() != b.get_class() or a.get_child_count() != b.get_child_count() or a.name != b.name:
+	if a.get_class() != b.get_class() or a.get_child_count() != b.get_child_count() or a.name != b.name or a.get_groups() != b.get_groups():
 		_fail("%s: node %s %s / %s %s" % [path, a.get_class(), a.name, b.get_class(), b.name])
 		return
 	for p in a.get_property_list():
@@ -70,8 +74,29 @@ func _same(path: String, a: Node, b: Node) -> void:
 		var y: Variant = b.get(p["name"])
 		if typeof(x) != typeof(y) or x != y:
 			_fail("%s: %s.%s %s / %s" % [path, a.get_class(), p["name"], x, y])
+	if a is Skeleton3D:
+		_same_bones(path, a, b)
 	for i in a.get_child_count():
 		_same(path, a.get_child(i), b.get_child(i))
+
+## The first node clone() cannot copy.
+func _why(node: Node) -> String:
+	if node.get_script() != null:
+		return "%s script %s" % [node.get_class(), node.get_script().resource_path]
+	for c in node.get_children():
+		if not ObjectTemplateCache.is_plain(c):
+			return _why(c)
+	return node.get_class()
+
+## The bones, whatever the engine lists of them as properties.
+func _same_bones(path: String, a: Skeleton3D, b: Skeleton3D) -> void:
+	if a.get_bone_count() != b.get_bone_count():
+		_fail("%s: %d / %d bones" % [path, a.get_bone_count(), b.get_bone_count()])
+		return
+	for i in a.get_bone_count():
+		if a.get_bone_name(i) != b.get_bone_name(i) or a.get_bone_parent(i) != b.get_bone_parent(i) or a.get_bone_rest(i) != b.get_bone_rest(i) \
+				or a.get_bone_pose(i) != b.get_bone_pose(i) or a.is_bone_enabled(i) != b.is_bone_enabled(i):
+			_fail("%s: bone %d %s" % [path, i, a.get_bone_name(i)])
 
 func _fail(msg: String) -> void:
 	_fails += 1

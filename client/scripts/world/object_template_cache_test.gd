@@ -156,7 +156,56 @@ func _test_cap_evicts_oldest_unused_first() -> void:
 	copy.free()
 	cache.free_all()
 
+## An animated object and a cloth one are copied by clone() too; the copy plays
+## the template's clip on its own bones.
+func _test_clone_of_animated_and_cloth() -> void:
+	var root := Node3D.new()
+	root.name = "flag"
+	root.add_to_group(ClothDriver.GROUP, true)
+	root.set_meta(MapAnimation.META_ANIMATED, true)
+	var piece := MeshInstance3D.new()
+	piece.name = "piece"
+	piece.skeleton = NodePath("../" + MapAnimation.SKELETON_NODE)
+	piece.skin = Skin.new()
+	root.add_child(piece)
+	var skeleton := Skeleton3D.new()
+	skeleton.name = MapAnimation.SKELETON_NODE
+	skeleton.add_bone("root")
+	skeleton.add_bone("tip")
+	skeleton.set_bone_parent(1, 0)
+	skeleton.set_bone_rest(1, Transform3D(Basis(), Vector3(0, 2, 0)))
+	skeleton.set_bone_pose_position(1, Vector3(0, 3, 0))
+	root.add_child(skeleton)
+	var library := AnimationLibrary.new()
+	library.add_animation(MapAnimation.CLIP_NAME, Animation.new())
+	var player := AnimationPlayer.new()
+	player.name = MapAnimation.PLAYER_NODE
+	player.add_animation_library("", library)
+	root.add_child(player)
+	player.root_node = NodePath("..")
+	_check(ObjectTemplateCache.is_plain(root), "clone() takes an animated cloth object")
+	var copy := ObjectTemplateCache.clone(root)
+	_check(copy.is_in_group(ClothDriver.GROUP) and copy.has_meta(MapAnimation.META_ANIMATED), "its copy keeps the cloth group and the animated mark")
+	var bones := copy.get_node_or_null(MapAnimation.SKELETON_NODE) as Skeleton3D
+	_check(bones != null and bones != skeleton and bones.get_bone_count() == 2 and bones.get_bone_parent(1) == 0
+		and bones.get_bone_pose_position(1) == Vector3(0, 3, 0), "it has bones of its own, posed as the template's")
+	var mesh := copy.get_node("piece") as MeshInstance3D
+	_check(mesh.skin == piece.skin and mesh.get_node_or_null(mesh.skeleton) == bones, "its mesh hangs on them")
+	var players := MapAnimation.players_of(copy)
+	_check(players.size() == 1 and players[0] != player and (players[0] as AnimationPlayer).has_animation(MapAnimation.CLIP_NAME)
+		and (players[0] as AnimationPlayer).root_node == NodePath(".."), "and its own player with the clip")
+	var scripted := Node3D.new()
+	scripted.set_script(ScriptedNode)
+	_check(not ObjectTemplateCache.is_plain(scripted), "a node with a script is still duplicate()d")
+	scripted.free()
+	copy.free()
+	root.free()
+
+class ScriptedNode extends Node3D:
+	pass
+
 func _init() -> void:
+	_test_clone_of_animated_and_cloth()
 	_test_one_build_per_path_across_regions()
 	_test_held_keys_is_a_snapshot()
 	_test_failed_load_is_not_cached()

@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1200 — animated and cloth scenery is copied without waiting for the renderer
+
+- Round 1182 copied still map objects node by node and left the animated and the cloth ones (trees, flags, awnings)
+  to `duplicate()`. MEASURED: that still waited for the render thread 1,100 to 2,100 times in one entry.
+- `ObjectTemplateCache.clone` copies them too now: the skeleton (`MonsterDraw._clone_skeleton`), the player (its
+  `duplicate()` holds no mesh and waits for nothing) and the cloth group. No model is left to `duplicate()`, and an
+  entry has no such wait.
+- MEASURED, `tools/object_clone_parity.gd` over the archives' 2,995 map objects, 140 of them animated: every stored
+  property, bone and group the same as `duplicate()` gives, 0 differences.
+- MEASURED on Windows, vsync on, a real sign-in into Jangan, four entries each in turns, the world scene's start to
+  the loading screen's lift, median before / now: three Intel HD 630 PCs 4.64 / 4.11 s, 4.94 / 4.27 s and 5.23 /
+  4.65 s, no run overlapping. An AMD handheld 3.1 to 4.7 / 2.8 to 4.3 s, within its noise.
+- MEASURED: of the 12 runs on the Intel PCs after it, two had one frame over 60 ms (70 and 91 ms) in the 40 after the
+  lift, none of the 12 before. OPEN whether that is chance.
+- MEASURED and not kept: the buff bar's skill index (4.2 to 4.7 s on a worker beside that load) started at character
+  select, one for the whole session. The loading screen was no shorter after 2 s at character select, and 0 to 0.2 s
+  shorter after 6 s, on the Intel PCs (three entries each way): that worker is not what the load waits for.
+- Test: `world/object_template_cache_test.gd`.
+
 ## Round 1199 — A zombie's HP potion hurts instead of healing (pull request #57 from Zeidev)
 
 **READ** (`CGItemExpendable`'s use, `s:0x49b90c..0x49b946`; `CGObjChar::ConsumeHpMp`, `s:0x4a8770`;
