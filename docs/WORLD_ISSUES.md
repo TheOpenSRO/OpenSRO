@@ -7483,6 +7483,25 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1198 — An immobile unique ignores an attacker out of its sight (pull request #55 from Zeidev)
+
+**READ** (`CreditAttacker`, `s:0x5473c0`; `CAIState::OnAttacked`, `s:0x558ea0`; `CAIState_BATTLE::OnAttacked`,
+`s:0x55a2e0`). A unique that can neither walk nor run credits only an attacker within its sight range (the
+tactics row's `+0x14`, equal still inside). A blow from farther away zeroes that attacker's seat hate and is
+refused: out of battle the monster does not engage, though its neighbours are alerted first; in battle the
+refusal sends it to IDLE, whichever attacker it was. A neighbour called by the aggro link goes through the
+same guard.
+
+**What changed.** `session.creditBlow` stands at all four credits (`takeBlow`'s two and `linkAggro`'s two),
+with `ThreatTable.ZeroHate`. The guard is the unique's alone: the original tests `GetMonsterClass() == 3`
+(`s:0x547416`), which was added while merging. An immobile monster of another class, and a unique that can
+move, credit everyone as before.
+
+**OURS.** With no tactics row the sight range is the stand-in `ai.TacticsDetectionDistance`.
+
+**Tests.** `monsterimmobile1145_test.go`: the refusal and the near blow, BATTLE to IDLE, the link on both
+sides, and the two monsters the guard leaves alone. Closes the immobile-monster guard that round 894 left open.
+
 ## Round 1196 — a character's pictures show no devil's or angel's spirit, nor berserk's hair
 
 - The user: the spirit shows in the inventory's character preview when it should not. READ, the original agrees:

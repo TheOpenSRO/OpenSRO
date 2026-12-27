@@ -1181,6 +1181,37 @@ func (a *monsterAI) onStruck(id int64, ev struckEvent) {
 	a.change(b, ai.StateBattle)
 }
 
+// withinMonsterSight is the sight-range half of CreditAttacker's guard for
+// a unique that cannot walk or run: the attacker's ground distance against
+// the tactics row's own SightRange (column 6, +0x14), the stand-in when no
+// row was attached.
+func (a *monsterAI) withinMonsterSight(b *brain, attacker int64) bool {
+	e, ok := a.targetEntity(attacker)
+	if !ok {
+		return false
+	}
+	sight := float64(ai.TacticsDetectionDistance)
+	if b.m.Tactics != nil {
+		sight = float64(b.m.Tactics.SightRange)
+	}
+	return math.Hypot(e.Pos.X-b.m.X, e.Pos.Z-b.m.Z) <= sight
+}
+
+// creditBlow is CreditAttacker with its immobile-monster guard: a unique
+// (GetMonsterClass 3, s:0x547416) with no walk or run speed credits only an
+// attacker within its sight range, zeroing that attacker's seat hate and
+// refusing (drop true) otherwise. An immobile monster of any other class
+// credits everyone. It runs at each Credit call, after the non-BATTLE link so the neighbours are
+// still alerted.
+func (a *monsterAI) creditBlow(b *brain, attacker int64, damage, hate, pct int, now int64) (int, bool) {
+	if b.m.Rarity == combat.RarityUnique && b.m.WalkSpeed <= 0 && b.m.RunSpeed <= 0 && !a.withinMonsterSight(b, attacker) {
+		b.threat.ZeroHate(attacker)
+		a.tracef("ai: monster %d refused attacker %d: immobile and out of sight", b.id, attacker)
+		return ai.CreditUntracked, true
+	}
+	return b.threat.Credit(attacker, damage, hate, pct, now)
+}
+
 // takeBlow is one record's OnAttacked with -monster-battle on (round 894),
 // READ in SR_GameServer.exe:
 //
@@ -1198,9 +1229,9 @@ func (a *monsterAI) onStruck(id int64, ev struckEvent) {
 //     link; a refusal -- the target's hate fell below 1 -- is ChangeState(1),
 //     IDLE; then the tactics row's column 9 (faceAfterHit).
 //
-// OPEN, not modelled: CreditAttacker's immobile-monster guard (a monster
-// with no walk or run speed credits only an attacker within its sight range,
-// row +0x14, and otherwise zeroes that attacker's seat hate and refuses).
+// CreditAttacker refuses an attacker outside an immobile unique's sight
+// range (class 3, no walk or run speed; row +0x14): that attacker's
+// seat hate is zeroed and the blow does not engage or retarget it.
 func (a *monsterAI) takeBlow(b *brain, rec blowRecord) {
 	st := b.machine.State()
 	if st.Terminal() || !rec.posted() {
@@ -1213,7 +1244,7 @@ func (a *monsterAI) takeBlow(b *brain, rec blowRecord) {
 			rec.damage = 0 // the link zeroes the record's damage (0x547797)
 		}
 		rec.hate = ai.FirstBlowHate(raw)
-		if _, drop := b.threat.Credit(rec.attacker, rec.damage, rec.hate, rec.pct, now); drop {
+		if _, drop := a.creditBlow(b, rec.attacker, rec.damage, rec.hate, rec.pct, now); drop {
 			b.target = b.threat.Target.ID
 			a.tracef("ai: monster %d struck by %d: hate %d books %d, below 1, not engaging", b.id, rec.attacker, raw, rec.hate)
 			return
@@ -1228,7 +1259,7 @@ func (a *monsterAI) takeBlow(b *brain, rec blowRecord) {
 		return // OURS (status.go): a tick does not credit a monster in BATTLE
 	}
 	prev := b.target
-	code, drop := b.threat.Credit(rec.attacker, rec.damage, rec.hate, rec.pct, now)
+	code, drop := a.creditBlow(b, rec.attacker, rec.damage, rec.hate, rec.pct, now)
 	if drop {
 		a.tracef("ai: monster %d struck by %d: its target %d's hate fell to %d, released", b.id, rec.attacker, b.threat.Target.ID, b.threat.Target.Hate)
 		a.change(b, ai.StateIdle)
@@ -1412,7 +1443,7 @@ func (a *monsterAI) linkAggro(b *brain, rec blowRecord) bool {
 		hate := ai.AggroLinkHate(rec.hate, i, ai.AggroLinkDecreaseRatio)
 		switch st := nb.machine.State(); {
 		case st == ai.StateBattle:
-			if _, drop := nb.threat.Credit(attacker, 0, hate, rec.pct, now); drop {
+			if _, drop := a.creditBlow(nb, attacker, 0, hate, rec.pct, now); drop {
 				a.tracef("ai: monster %d linked to %d by the hit on monster %d: in BATTLE, its target's hate fell below 1, released", nb.id, attacker, b.id)
 				a.change(nb, ai.StateIdle)
 				continue
@@ -1421,7 +1452,7 @@ func (a *monsterAI) linkAggro(b *brain, rec blowRecord) bool {
 		case st.Terminal():
 			// ChangeState out of DEAD is the engine's silent no-op.
 		default:
-			if _, drop := nb.threat.Credit(attacker, 0, hate, rec.pct, now); drop {
+			if _, drop := a.creditBlow(nb, attacker, 0, hate, rec.pct, now); drop {
 				nb.target = nb.threat.Target.ID
 				continue
 			}
