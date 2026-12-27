@@ -7483,6 +7483,16 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1239 — The bot finds a store after a scroll within town
+
+**What.** OURS: the original has no bot. The pin moves to oBot 0.2.14. A bot that used its return
+scroll while it already stood near the town's return point forgot the NPCs around it. The server does
+not tell them again after a warp within the same area, so the bot found no NPC to open, and since
+round 1221 every purchase was refused. It now keeps the NPCs within view on such a warp.
+
+MEASURED, one bot at Jangan's return point on a private v0.1.858 server: 0.2.13 was refused, 0.2.14
+opened a store and bought.
+
 ## Round 1238 — Storage starts with five pages, and says when it is full
 
 **Report.** A storage of two pages took no more items although its second page showed empty cells.
