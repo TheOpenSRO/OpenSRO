@@ -87,12 +87,17 @@ func mountCOS(ctx context.Context, sess *gateway.Session, owner int64, o *cosObj
 		return refuse(cos.ErrRideGeneric)
 	}
 	now := time.Now()
-	if e.Move != nil || motions.sittingOrSittingDown(owner, now) ||
-		(e.Session != nil && attackHoldsMove(e.Session, owner)) {
+	if e.Move != nil || motions.sittingOrSittingDown(owner, now) {
 		return refuse(rideErrMotion)
+	}
+	if !auto && inBattle(owner, now) {
+		return refuse(cos.ErrRideInBattle)
 	}
 	if o == nil || o.owner != owner {
 		return refuse(cos.ErrRideNotFound)
+	}
+	if e.Session != nil && attackHoldsMove(e.Session, owner) {
+		return refuse(2)
 	}
 	if riderMount(owner) != nil {
 		return refuse(cos.ErrRideAlready)
