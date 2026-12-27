@@ -201,3 +201,89 @@ func TestScorn999Trace(t *testing.T) {
 	start()
 	expectResults(t, "wrong follow is refused", actionResults(t, f.connA, f.rA, 1, time.Second), ActionResult{Result: ActionResultError, Code: ActionErrRefused})
 }
+
+// A trace sent while an auto-attack is running is queued behind it (depth 2)
+// and starts when the attack ends; Push's reply names the queue depth.
+func TestTraceQueuedBehindAutoAttack(t *testing.T) {
+	f := traceFixture(t)
+	keepUp.Arm(f.aria, 999, 200*time.Millisecond, func() (time.Duration, bool) { return 200 * time.Millisecond, true })
+	t.Cleanup(func() { keepUp.Cancel(f.aria) })
+	f.send(t, f.connA, OpCharacterActionRequest, encodeTraceRequest(uint32(f.bram)))
+	expectResults(t, "the queued trace", actionResults(t, f.connA, f.rA, 1, time.Second),
+		ActionResult{Result: ActionResultStarted, Depth: 2})
+	if _, ok := traces.running(f.aria); ok {
+		t.Fatal("the trace started before the auto-attack ended")
+	}
+	expectResults(t, "the attack's end", actionResults(t, f.connA, f.rA, 1, 2*time.Second),
+		ActionResult{Result: ActionResultEnded, Depth: 1})
+	if !waitFor(t, 2*time.Second, func() bool { _, ok := traces.running(f.aria); return ok }) {
+		t.Fatal("the trace did not start when the auto-attack ended")
+	}
+}
+
+// A cancel while the trace waits behind the attack empties the queue: the
+// attack ends and the trace never starts.
+func TestTraceQueuedBehindAutoAttackCancelled(t *testing.T) {
+	f := traceFixture(t)
+	keepUp.Arm(f.aria, 999, 150*time.Millisecond, func() (time.Duration, bool) { return 150 * time.Millisecond, true })
+	t.Cleanup(func() { keepUp.Cancel(f.aria) })
+	f.send(t, f.connA, OpCharacterActionRequest, encodeTraceRequest(uint32(f.bram)))
+	expectResults(t, "the queued trace", actionResults(t, f.connA, f.rA, 1, time.Second),
+		ActionResult{Result: ActionResultStarted, Depth: 2})
+	f.send(t, f.connA, OpCharacterActionRequest, []byte{actionCancel})
+	if waitFor(t, 600*time.Millisecond, func() bool {
+		_, ok := traces.running(f.aria)
+		return ok
+	}) {
+		t.Fatal("a cancelled attack still started its queued trace")
+	}
+	if _, on := keepUp.Target(f.aria); on {
+		t.Fatal("the auto-attack did not end after the cancel")
+	}
+}
+
+// A second click on the monster calls keepOn and drops the waiting trace.
+func TestTraceQueuedBehindAutoAttackKeepOnClears(t *testing.T) {
+	f := traceFixture(t)
+	keepUp.Arm(f.aria, 999, 150*time.Millisecond, func() (time.Duration, bool) { return 150 * time.Millisecond, true })
+	t.Cleanup(func() { keepUp.Cancel(f.aria) })
+	f.send(t, f.connA, OpCharacterActionRequest, encodeTraceRequest(uint32(f.bram)))
+	expectResults(t, "the queued trace", actionResults(t, f.connA, f.rA, 1, time.Second),
+		ActionResult{Result: ActionResultStarted, Depth: 2})
+	if !keepUp.keepOn(f.aria, 999) {
+		t.Fatal("setup: the attack was not running")
+	}
+	if waitFor(t, 500*time.Millisecond, func() bool { _, ok := traces.running(f.aria); return ok }) {
+		t.Fatal("keepOn still started the queued trace")
+	}
+}
+
+// Push's silent drop clears a trace waiting behind the attack as well.
+func TestTraceQueuedBehindAutoAttackDropClears(t *testing.T) {
+	f := traceFixture(t)
+	keepUp.Arm(f.aria, 999, 150*time.Millisecond, func() (time.Duration, bool) { return 150 * time.Millisecond, true })
+	t.Cleanup(func() { keepUp.Cancel(f.aria) })
+	f.send(t, f.connA, OpCharacterActionRequest, encodeTraceRequest(uint32(f.bram)))
+	expectResults(t, "the queued trace", actionResults(t, f.connA, f.rA, 1, time.Second),
+		ActionResult{Result: ActionResultStarted, Depth: 2})
+	dropTraceFor(f.aria)
+	if waitFor(t, 500*time.Millisecond, func() bool { _, ok := traces.running(f.aria); return ok }) {
+		t.Fatal("dropTraceFor still started the queued trace")
+	}
+}
+
+// A cancel from outside the actor empties the queue and tells the client
+// {2, 0}; the queued trace never starts.
+func TestTraceQueuedBehindAutoAttackOutsideCancelTellsClient(t *testing.T) {
+	f := traceFixture(t)
+	keepUp.Arm(f.aria, 999, 150*time.Millisecond, func() (time.Duration, bool) { return 150 * time.Millisecond, true })
+	f.send(t, f.connA, OpCharacterActionRequest, encodeTraceRequest(uint32(f.bram)))
+	expectResults(t, "the queued trace", actionResults(t, f.connA, f.rA, 1, time.Second),
+		ActionResult{Result: ActionResultStarted, Depth: 2})
+	keepUp.Cancel(f.aria)
+	expectResults(t, "the outside cancel", actionResults(t, f.connA, f.rA, 1, time.Second),
+		ActionResult{Result: ActionResultEnded, Depth: 0})
+	if _, ok := traces.running(f.aria); ok {
+		t.Fatal("a cancelled attack still started its queued trace")
+	}
+}

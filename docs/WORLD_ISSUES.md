@@ -7483,6 +7483,26 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1202 — A trace waits for the running attack to end (pull request #56 from Zeidev)
+
+**READ** (`Push`, `s:0x4ad630`; `FinishFront`, `s:0x4ad390`; `0x4ad320`; the keep-up phase, `s:0x4ad8e0`; the
+client's busy test, `c:0x77c9b0`). A trace asked for during an auto-attack waits behind it: the reply is
+0xB074 `{1, 2}`. The attack ends itself at its next repeat, after the weapon's cooldown, with `{2, 1}`, and
+the trace starts then. What empties the queue answers `{2, 0}`; a new action takes the trace's place in
+silence. At depth 2 the client sends no cancel for a ground click.
+
+**What changed.** The server: `autoAttack` holds one queued action (`afterRun`), for monsters and for players
+and their pets alike; `keepOn` (a new click on the monster) and `dropTraceFor` (a skill, an attack, a pick-up)
+clear it, and `Cancel` tells the client. The client: `_trace_pending` holds the target on `{1, 2}`, `{2, 1}`
+starts the trace, and anything else clears it. Added while merging: a ground click or an arrow key sends no
+cancel while the trace waits, as it already did for a queued skill.
+
+**OURS.** The walk that follows such a click still ends the attack and the queue on the server
+(`moveCancelsActions`), since OpenSRO's server does not walk the player.
+
+**Tests.** `trace_test.go`: a repeating attack, the cancel, the new click, the silent drop and the outside
+cancel. `trace832_test.gd`: the order `{1, 2}`, `{2, 0}` or `{2, 1}`, the zone change and the click.
+
 ## Round 1201 — the open debug panel no longer stalls the game
 
 - The user: "when I open the debug menu (shift+f3) the game freezes multiple times a second and goes away when I close

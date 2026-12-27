@@ -76,6 +76,11 @@ type autoRun struct {
 	target int64
 	stop   chan struct{}
 	cast   *swingCast
+	// after, when set, is the action queued behind the attack: it runs once
+	// the attack ends by itself. afterSess is the client to tell {2, 0} when
+	// an outside cancel empties the queue.
+	after     func()
+	afterSess *gateway.Session
 	// winding: a timed swing has started and its blow is still to come.
 	// last: the player cancelled during that windup, so it is the final one.
 	// The loop's goroutine reads and writes both beside the handlers.
@@ -123,13 +128,18 @@ func (a *autoAttack) armRun(characterID, target int64, first time.Duration, cast
 	go a.loop(characterID, run, first, func() (time.Duration, bool) { return swing(run) })
 }
 
-// Cancel ends the character's run, if any.
+// Cancel ends the character's run, if any. A queued action it drops is told
+// the queue was emptied ({2, 0}).
 func (a *autoAttack) Cancel(characterID int64) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	if run, ok := a.runs[characterID]; ok {
+	run, ok := a.runs[characterID]
+	if ok {
 		close(run.stop)
 		delete(a.runs, characterID)
+	}
+	a.mu.Unlock()
+	if ok && run.after != nil && run.afterSess != nil {
+		sendActionResult(run.afterSess, ActionResultEnded, 0, 0)
 	}
 }
 
@@ -151,6 +161,7 @@ func (a *autoAttack) endAfterWindup(characterID int64) bool {
 		return false
 	}
 	run.last.Store(true)
+	run.after = nil
 	return true
 }
 
@@ -164,7 +175,43 @@ func (a *autoAttack) keepOn(characterID, target int64) bool {
 		return false
 	}
 	run.last.Store(false)
+	run.after = nil
+	run.afterSess = nil
 	return true
+}
+
+// afterRun queues fn behind the character's running auto-attack. It reports
+// whether one was running.
+func (a *autoAttack) afterRun(characterID int64, sess *gateway.Session, fn func()) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	run, ok := a.runs[characterID]
+	if !ok {
+		return false
+	}
+	run.after = fn
+	run.afterSess = sess
+	return true
+}
+
+// clearAfter drops a queued action without starting it or telling the
+// client (Push's silent replacement).
+func (a *autoAttack) clearAfter(characterID int64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if run, ok := a.runs[characterID]; ok {
+		run.after = nil
+		run.afterSess = nil
+	}
+}
+
+// queued reports whether the running attack has an action waiting behind it
+// (Push's queue depth 2): the keep-up ends at the next repeat.
+func (a *autoAttack) queued(characterID int64, seq uint64) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	run, ok := a.runs[characterID]
+	return ok && run.seq == seq && run.after != nil
 }
 
 // Target reports what the character is auto-attacking, if anything.
@@ -185,12 +232,14 @@ func (a *autoAttack) current(characterID int64, seq uint64) bool {
 	return ok && run.seq == seq
 }
 
-func (a *autoAttack) finish(characterID int64, seq uint64) {
+func (a *autoAttack) finish(characterID int64, seq uint64) func() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if run, ok := a.runs[characterID]; ok && run.seq == seq {
 		delete(a.runs, characterID)
+		return run.after
 	}
+	return nil
 }
 
 func (a *autoAttack) loop(characterID int64, run *autoRun, first time.Duration, swing func() (time.Duration, bool)) {
@@ -206,10 +255,18 @@ func (a *autoAttack) loop(characterID int64, run *autoRun, first time.Duration, 
 		if !a.current(characterID, run.seq) {
 			return
 		}
+		if run.cast == nil && a.queued(characterID, run.seq) {
+			if after := a.finish(characterID, run.seq); after != nil {
+				after()
+			}
+			return
+		}
 		next, again := swing()
 		run.winding.Store(again && run.cast != nil)
 		if !again || (run.last.Load() && run.cast == nil) {
-			a.finish(characterID, run.seq)
+			if after := a.finish(characterID, run.seq); after != nil {
+				after()
+			}
 			return
 		}
 		timer.Reset(clampDelay(next))

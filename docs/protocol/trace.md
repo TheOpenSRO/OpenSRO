@@ -181,8 +181,10 @@ target window up. The box stays empty then: INFERRED from those two READ steps.
   - arena and flag worlds;
   - the PK relation list;
   - the walker's refusal under a `stns` stun.
-- **Auto-attack.** A trace pushed behind a running auto-attack ends that attack at once here. In
-  retail the attack keeps its execute or keep-up phase and then ends itself at depth 2.
+- **Auto-attack.** A trace pushed behind a running auto-attack is queued at depth 2. The keep-up
+  ends at its next repeat, sends `{2, 1}`, and the trace takes over. The client holds the walker
+  on `{1, 2}` and starts it on `{2, 1}`; `{2, 0}` empties the queue. While the trace waits, a ground
+  click sends no cancel (`c:0x77c9b0`); its walk ends the attack and the queue on the server (OURS).
 - **The option.** "Activate action short cut" is shown on the Option window's Extra tab
   (`ClientSettings.KEY_ACTION_SHORTCUT`, default off) until the Game tab is built.
 

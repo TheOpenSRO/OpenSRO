@@ -41,9 +41,6 @@ package session
 //     pick-ups have their own requests. Another kind is refused 0x4004, as a
 //     duplicate is. Those requests drop a running trace silently, as Push
 //     does (dropTraceFor).
-//   - Push queues a trace behind an attack in its execute or keep-up phase
-//     (depth 2) and the keep-up then ends itself; here the auto-attack run
-//     ends at once (cancelActions' other parts) and the depth is 1.
 //   - OpenSRO's monster ids overlap its character ids, so the client sends 0
 //     for a selection that is not a player; it resolves to no one, and the
 //     trace starts and ends at once -- what retail's IsPC test does.
@@ -187,6 +184,17 @@ func (b *traceBook) running(characterID int64) (int64, bool) {
 // dropTraceFor is Push's drop of a front trace for a new action: silent.
 func dropTraceFor(characterID int64) {
 	traces.take(characterID)
+	keepUp.clearAfter(characterID)
+	pvpKeepUp.clearAfter(characterID)
+}
+
+// start puts a trace run at the front of the character's action queue.
+func (b *traceBook) start(hub *world.Hub, sess *gateway.Session, characterID, target int64) {
+	r := &traceRun{target: target, sess: sess, done: make(chan struct{})}
+	b.mu.Lock()
+	b.runs[characterID] = r
+	b.mu.Unlock()
+	go b.tick(hub, characterID, r)
 }
 
 // traceTargetValid is PrepareAction's case 3 (READ, 0x4ad030) on OpenSRO's
@@ -295,15 +303,23 @@ func ActionHandler(hub *world.Hub) gateway.Handler {
 			return nil
 		}
 		// Push: a front trace is dropped for the new one; the character's
-		// other actions end (see the header).
+		// other actions end (see the header). A trace behind a running
+		// auto-attack is queued (depth 2); when the attack ends it takes over
+		// with FinishFront's {2, 1} and then starts.
 		dropTraceFor(e.CharacterID)
+		startAfter := func() {
+			if now, ok := hub.EntityBySession(sess.ID()); ok && now.CharacterID == e.CharacterID && now.Life == world.LifeAlive {
+				sendActionResult(sess, ActionResultEnded, 1, 0)
+				traces.start(hub, sess, e.CharacterID, target)
+			}
+		}
+		if keepUp.afterRun(e.CharacterID, sess, startAfter) || pvpKeepUp.afterRun(e.CharacterID, sess, startAfter) {
+			sendActionResult(sess, ActionResultStarted, 2, 0)
+			return nil
+		}
 		moveCancelsActions(e.CharacterID)
-		r := &traceRun{target: target, sess: sess, done: make(chan struct{})}
-		traces.mu.Lock()
-		traces.runs[e.CharacterID] = r
-		traces.mu.Unlock()
+		traces.start(hub, sess, e.CharacterID, target)
 		sendActionResult(sess, ActionResultStarted, 1, 0)
-		go traces.tick(hub, e.CharacterID, r)
 		return nil
 	}
 }
