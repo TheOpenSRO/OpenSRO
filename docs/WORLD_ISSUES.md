@@ -7483,6 +7483,21 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1226 — A dead character's item operations are refused (pull request #66 from Zeidev)
+
+**What.** A dead character's item operation is refused, whatever its type: a move or a split in the
+bag, an equip, a drop, a buy, a sale, the storage's items and gold, a pet's bag, the guild storage.
+On `0x7034` the answer is code 2. OpenSRO's own messages that stand in for item operations (bag
+move, equip and unequip, shop buy and sale, storage items and gold) answer "you are dead". Before,
+only some types tested it themselves: the avatar's moves, the drops and the specialty buy. The
+storage's list and its gold query still answer.
+
+**READ, the original's server.** `CGObjPC::StorageOperation` (`s:0x50f5c0`) stops the walk, then
+asks the life state (slot `0xf8`, `s:0x50f686`): 2, dead, is refused with 2 (`s:0x50f698`) unless
+the type is 0x18, the mall's buy (`s:0x50f690`), or 0x17 (`s:0x50f694`). A 0x17 that comes from a
+client is refused 0x1811 next (`s:0x50f6b3`..`0x50f6c8`). All of it is before the interaction
+mode's 0x1834 (`s:0x50f7b8`).
+
 ## Round 1225 — A quest or event item's use ends the walk (pull request #65 from Zeidev)
 
 **What.** Using a quest or event item (TypeID 3/3/9) or a 3/3/15 item ends the character's walk.
