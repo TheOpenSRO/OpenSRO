@@ -42,6 +42,8 @@ func _run() -> void:
 	_test_no_library()
 	_test_verdicts()
 	_test_start()
+	_test_profile_of_each_character()
+	_test_packs()
 	_test_frames_and_requests()
 	_test_arrival_and_leaving()
 	_test_one_bot()
@@ -64,6 +66,7 @@ func _run() -> void:
 
 class Net:
 	extends T.FakeNet
+	var account_name := "ann"
 	var bot_builtin: Node = null
 
 ## OBotEmbedded's methods as round 912's library has them: records what it
@@ -644,6 +647,95 @@ func _test_start() -> void:
 	_teardown()
 
 # --- frames in, requests out -------------------------------------------------------------------
+
+## Round 1187: a profile is one account's and one character's.
+func _test_profile_of_each_character() -> void:
+	_check(BotBuiltin.path_for("Ann", "Asha") == "user://bot/ann@asha.toml" and BotBuiltin.path_for("ann", "") == "",
+		"a character's profile is named by its account and itself, whatever the case; none without a character")
+	var paths := {}
+	for who in [["a@b", "c"], ["a", "b@c"], ["a", "c"], ["b", "c"], ["a.b", "../c"], ["a", "\u30a2/\\:*?"]]:
+		var path := BotBuiltin.path_for(who[0], who[1])
+		paths[path] = true
+		_check(path.get_base_dir() == BotBuiltin.PROFILE_DIR and not RegEx.create_from_string("[/\\\\:*?\"<>|]").search(path.get_file()), "a file of the folder for any name (%s)" % path)
+	_check(paths.size() == 6, "no two characters share a file")
+	_setup()
+	var mine := [["ann", "R1187 One"], ["ann", "R1187 Two"], ["bob", "R1187 One"]]
+	var be := func(i: int) -> void:
+		_net.account_name = mine[i][0]
+		_net.current_character_name = mine[i][1]
+		_b.follow_character()
+	_b.profile_path = ""
+	for i in 3:
+		be.call(i)
+		DirAccess.remove_absolute(_b.profile_path)
+	be.call(0)
+	_check(_b.save_profile("[hunt]\n") == "" and _b.profile_exists(), "the first character saves its profile")
+	_b.editor_loaded = true
+	_b.editor_disk = "[hunt]\n"
+	_b.editor_text = "[hunt]\n# not saved\n"
+	be.call(1)
+	_check(not _b.profile_exists() and _b.read_profile() == "" and not _b.editor_loaded and _b.editor_text == "",
+		"another of the same account has none, and an empty editor")
+	be.call(2)
+	_check(not _b.profile_exists(), "nor has the character of that name on another account")
+	_b.save_profile("[loot]\n")
+	_b.turn_on(_now)
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_check(_bot().start_args[0] == "[loot]\n", "a start uses the character's own")
+	_b.turn_off()
+	be.call(0)
+	_check(_b.read_profile() == "[hunt]\n" and _b.editor_unsaved() and _b.editor_text == "[hunt]\n# not saved\n",
+		"back at the first: its profile and its unsaved text")
+	# The old shared file is offered to a character without a profile only.
+	var had := FileAccess.file_exists(BotBuiltin.OLD_PROFILE_PATH)
+	if not had:
+		var f := FileAccess.open(BotBuiltin.OLD_PROFILE_PATH, FileAccess.WRITE)
+		f.store_string("[potions]\r\n")
+		f.close()
+		_check(_b.old_profile() == "", "no offer to a character with a profile")
+		be.call(1)
+		_check(_b.old_profile() == "[potions]\n" and not _b.profile_exists(), "the shared profile of before is offered, not taken")
+		_net.current_character_name = ""
+		_check(_b.old_profile() == "" and _b.save_profile("x") != "", "NEGATIVE: with no character nothing is offered or saved")
+		DirAccess.remove_absolute(BotBuiltin.OLD_PROFILE_PATH)
+	for i in 3:
+		be.call(i)
+		DirAccess.remove_absolute(_b.profile_path)
+	_teardown()
+
+class PackBot:
+	extends FakeBot
+	var packs: Variant = null
+	func set_packs(p: PackedStringArray) -> void:
+		packs = p
+
+## Round 1187: the library is told what lies over the base archives.
+func _test_packs() -> void:
+	var dir := ProjectSettings.globalize_path("user://r1187_packs")
+	DirAccess.make_dir_recursive_absolute(dir.path_join("custom"))
+	var f := FileAccess.open(dir.path_join("custom/x.txt"), FileAccess.WRITE)
+	f.store_string("x")
+	f.close()
+	var archives := AssetArchives.new()
+	archives.pack_paths = PackedStringArray([dir.path_join("a.pk3"), dir.path_join("b.pk3")])
+	archives.custom_dir = dir.path_join("custom")
+	_check(BotBuiltin.packs_over(archives) == archives.pack_paths, "the packs in the set's order; an empty custom/ is left out")
+	archives._index_custom()
+	_check(BotBuiltin.packs_over(archives) == PackedStringArray([dir.path_join("a.pk3"), dir.path_join("b.pk3"), dir.path_join("custom")]),
+		"custom/ goes over the packs")
+	_check(BotBuiltin.packs_over(null).is_empty(), "NEGATIVE: no set, no packs")
+	_check(BotBuiltin._archive_for(FakeBot.new(), "/x/Media.pk3") == "" and BotBuiltin._archive_for(PackBot.new(), "/x/Media.pk3") == "/x/Media.pk3"
+		and BotBuiltin._archive_for(FakeBot.new(), "/x/Media.pk2") == "/x/Media.pk2", "a .pk3 base only for a library that takes packs")
+	DirAccess.remove_absolute(dir.path_join("custom/x.txt"))
+	DirAccess.remove_absolute(dir.path_join("custom"))
+	DirAccess.remove_absolute(dir)
+	_setup()
+	var made := PackBot.new()
+	_b.make_bot = func() -> Object: return made
+	_b.turn_on(_now)
+	_b.tap(Packet.new(P.OP_BOT_ANSWER, PackedByteArray([1, 1, 1])))
+	_check(made.started and made.packs == BotBuiltin.packs_over(AssetArchives.current()), "they are told before the start")
+	_teardown()
 
 func _test_frames_and_requests() -> void:
 	_setup()

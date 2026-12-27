@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.852**, updated 2026-12-26.
+Client **v0.1.853**, updated 2026-12-26.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -379,7 +379,7 @@ OpenFilter is an optional web panel and proxy for OpenSRO servers.
 | Durability controls | ✅ Supported | Turn equipment wear on or off without changing current durability. |
 | Weather controls | ✅ Supported | Enable or disable regional rain and snow. |
 | Seasonal event schedules | ✅ Supported | Switch decorations on or off, or schedule start and end dates for each event. |
-| Minimap button layout | ✅ Supported | Arrange shortcuts in two columns below the compass. |
+| Minimap button layout | ✅ Supported | Shortcuts sit in two columns below the compass, with no gaps. Server owners set the order. |
 | Rates and restrictions | ✅ Supported | Change EXP, gold and drop rates, block skills or items and set cooldowns. |
 | Scheduled notices | ✅ Supported | Send a server announcement now or repeat it on a schedule. |
 | Player moderation | ✅ Supported | Kick, mute or ban players from the panel. |
@@ -443,7 +443,7 @@ Automate hunting and town trips where the server allows it.
 | Feature | Status | Notes |
 |---|---|---|
 | External Bot | ✅ Supported | Run oBot without the game client on servers that allow it. |
-| Macro Bot | ✅ Supported | Set up automatic hunting, skills, potions, pickup, party play and trips to town. |
+| Macro Bot | ✅ Supported | Set up automatic hunting, skills, imbues, potions, pickup, party play and trips to town. Each character has its own setup. |
 | Map travel and training | ✅ Supported | Left-click to travel or right-click to set a training spot. Change dungeon floors manually. |
 | Declared bots and the bot policy | ✅ Supported | Allow declared bots, limit them or allow only the built-in bot. Undeclared bots can go undetected. |
 | Bot bridge (a bot program beside the client) | ✅ Supported | Connect a local bot to the client when both the player and server allow it. |

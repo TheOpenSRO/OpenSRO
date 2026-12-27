@@ -62,6 +62,8 @@ game's Auto Potion works as it is set.
 **Auto-Skills** tab: the character's acquired skills on the left; **Add >**, **< Remove**,
 **Up** and **Down** fill the attack list and the buff list on the right. The attack list's first
 skill is preferred. While a skill re-uses, the next one that is ready is used. The list of acquired skills fills once the game has the character's skills.
+An imbue is marked **(imbue)** and may stand in either list: it is cast in a fight, before the blows, and
+again when it ends, one imbue at a time. A skill marked **(not learned)** is another character's.
 
 **Auto-Hunt** tab: the monsters to hunt (a name, several separated by commas, or `any`), the
 ones to hunt first, the ones to leave alone by name and by rank, **Leave monsters others
@@ -87,7 +89,10 @@ Each setting is one of the profile's keys below.
 
 The profile is a text of sections. The **Profile** page holds it:
 
-- **Save** writes it (the file `obot.toml` in the game's user folder) and says whether the macro
+- Every character has its own profile. A character without one starts from the example, and is
+  asked once whether to copy the profile all characters shared in older versions.
+- **Save** writes it (a file in the folder `bot` of the game's user folder, named by the account
+  and the character) and says whether the macro
   will start with it. It is saved either way, so you can stop half-way; a profile that is not
   right keeps the macro from starting, with the same words.
 - **Check** says the same without saving.

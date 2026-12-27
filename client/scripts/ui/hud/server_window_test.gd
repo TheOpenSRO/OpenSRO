@@ -170,8 +170,8 @@ func _test_auto(net: UiHookNet, ui: ServerUi, sent: Array) -> void:
 	_check(b != null and b.visible and [b.texture_normal, b.texture_hover, b.texture_pressed] == ui.auto_art, "auto-equip: its own button, three pictures")
 	if b == null:
 		return
-	_check(b.get_global_rect() == Rect2(MinimapButtons.slot_position(Vector2(1280, 720), 6), ServerUi.ICON_SIZE) and not b.get_global_rect().intersects(ui.icon.get_global_rect()),
-		"in the first free place (%s)" % str(b.get_global_rect()))
+	_check(b.get_global_rect() == Rect2(MinimapButtons.slot_position(Vector2(1280, 720), MinimapButtons.for_host(ui.host).shown().size()), ServerUi.ICON_SIZE) and not b.get_global_rect().intersects(ui.icon.get_global_rect()),
+		"after the shown icons (%s)" % str(b.get_global_rect()))
 	var mw := ui.open_menu()
 	await _frames()
 	_check(mw.find_child("ServerMenuEntry_rank", true, false) != null and mw.find_child(entry_node, true, false) == null, "the menu does not have it twice")
@@ -203,7 +203,7 @@ func _test_hud() -> void:
 	net.handle_menu(menu_bytes([["events", "Events"], ["rank", "Rankings"], ["title", "Titles"]]))
 	await _frames()
 	_check(ui.icon != null and ui.icon.visible and ui.icon.texture_normal != null and ui.icon.get_meta("art", "") == ServerUi.ICON_ART[0], "a menu: the icon (art %s)" % str(ui.icon.get_meta("art", "")) if ui.icon != null else "no icon")
-	_check(ui.icon.get_global_rect().position == MinimapButtons.slot_position(Vector2(1280, 720), 3), "the icon's slot (%s)" % str(ui.icon.get_global_rect()))
+	_check(ui.icon.get_global_rect().position == MinimapButtons.slot_position(Vector2(1280, 720), MinimapButtons.for_host(ui.host).shown().find(ui.icon) + 1), "the icon's slot (%s)" % str(ui.icon.get_global_rect()))
 	ui.icon.pressed.emit()
 	await _frames()
 	var mw := ui.menu_window

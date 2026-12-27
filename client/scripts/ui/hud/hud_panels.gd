@@ -6141,6 +6141,7 @@ func macro_known_skills() -> Array:
 				name = bs.basic_code
 			var path := skill_icon_path(int(bs.level_ids[best]))
 			out.append({"id": int(bs.level_ids[best]), "ids": bs.level_ids, "name": name,
+				"imbue": MacroSkills.is_imbue(bs.basic_code),
 				"icon": _builder.load_texture(path) if path != "" and _builder != null else null})
 	return out
 

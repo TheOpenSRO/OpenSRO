@@ -7483,6 +7483,27 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1187 — the bot's skills, a profile for each character, and the minimap's buttons
+
+- **The bot cast nothing from Auto-Skills.** It read `Media.pk2` alone; the client reads its files through the
+  packs laid over it. MEASURED: a base archive's skill name table can have a number before each key, and then no
+  name in the profile was found. The client now tells the library its packs in order, then `custom/`
+  (`set_packs`), and the library reads both forms of the table.
+- **An imbue is no buff to keep up.** MEASURED in the skill table: 147 rows of a character's are imbues (action
+  kind 3, activity 1, `dura` and `att`), exactly those with `GIGONGTA` in their code; each lasts 15 s and re-uses
+  in 15 s. oBot's hunt casts one at a monster it fights, before the blow, and again when it has ended, whichever
+  list names it. The settings mark it "(imbue)", and a skill the character lacks "(not learned)".
+- **A profile is one character's** (OURS): `user://bot/<account>@<character>.toml`. One without a profile is asked
+  once a session whether to copy the old shared `obot.toml`; nothing is copied unasked. The Profile page keeps
+  each character's unsaved text apart.
+- **No gap between the buttons under the minimap** (OURS, the user's request). A button's number is its place in the
+  order now, not on the screen: the shown ones fill the grid from the first place and close up when one hides.
+- MEASURED in a client on a lane server, with a pack over the base archive that holds the names: the imbue was cast
+  four times and the attack skill ten times in 57 s. The base archive's own table form is covered by oBot's tests.
+  A European warrior's two-handed skills and buffs were cast by name there too.
+- `native/obot.pin` moves to oBot 0.2.10 (interface 1, unchanged). The server is not changed.
+- Tests: `bot/bot_builtin_test.gd`, `bot/bot_macro_test.gd`, `net/world_environment_net_test.gd`.
+
 ## Round 1186 — a cell is placed over several frames
 
 - MEASURED: after round 1182 the frame gate found more frames over 100 ms at the Jangan entry (5, 5, 6 to

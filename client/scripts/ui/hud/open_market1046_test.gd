@@ -245,7 +245,7 @@ func _run() -> void:
 	c.on_packet(N.OP_TICKET_BEGIN, {"ref": ticket, "seconds": 1000})
 	_check(told == [[ticket, 1000]] and c.guide != null and c.guide.visible, "a ticket: the icon")
 	_check(c.places == panels.call("item_param2", ticket) and c.places > 0 and w.pagers[P.SETTLE].visible, "and its %d places as pages" % c.places)
-	_check(c.guide.global_position == MinimapButtons.slot_position(panels.get_viewport_rect().size, 6), "in the first free slot")
+	_check(c.guide.global_position == MinimapButtons.slot_position(panels.get_viewport_rect().size, MinimapButtons.for_host(panels).shown().size()), "after the shown icons")
 	c.guide.advance(600)
 	_check(c.guide.frame == 0, "still until something happens")
 	c.on_packet(N.OP_NOTICE, {"entries": [{"pid": 3, "ref": goods[0], "status": N.EXPIRED, "ends": now + 28 * day}]})

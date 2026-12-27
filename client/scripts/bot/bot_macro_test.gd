@@ -95,6 +95,7 @@ func _run() -> void:
 	await _test_training_place()
 	await _test_skills()
 	await _test_skills_arrive()
+	await _test_characters()
 	await _test_other_tabs()
 	await _test_blocked()
 	await _test_escape()
@@ -345,7 +346,7 @@ func _test_page() -> void:
 	_check(st["ready"] and st["boxes"] == {"potion": true, "skills": false, "hunt": true, "party": false},
 		"no file: the switches are the example's (potions and hunt on, no skills, no party) (%s)" % str(st["boxes"]))
 	_check(st["badges"] == {"potion": "on", "skills": "off", "hunt": "on", "party": "off"}, "and their badges say on and off (%s)" % str(st["badges"]))
-	_check(String(st["note"]).begins_with("No profile is saved yet") and _disk() == "<none>", "and it says so, and writes nothing")
+	_check(String(st["note"]).begins_with("This character has no profile yet") and _disk() == "<none>", "and it says so, and writes nothing")
 	var names := []
 	var captions := []
 	for which in ["potion", "skills", "hunt", "party"]:
@@ -559,6 +560,58 @@ func _test_hunt_tab() -> void:
 	_check(form.note().contains("shows no X and Y"), "in a dungeon Here says the minimap shows none")
 	_teardown()
 
+## Round 1187: the window goes with the character; the old shared profile is
+## offered once; an imbue is marked.
+func _test_characters() -> void:
+	_setup()
+	_check(MacroSkills.is_imbue("SKILL_CH_COLD_GIGONGTA_A") and not MacroSkills.is_imbue("SKILL_CH_COLD_GANGGI_A"), "an imbue is told by its code")
+	_net.account_name = "r1187"
+	_net.current_character_name = "One"
+	_b.profile_path = ""
+	var one := _b.profile_path
+	var two := BotBuiltin.path_for("r1187", "Two")
+	for path in [one, two, BotBuiltin.OLD_PROFILE_PATH]:
+		DirAccess.remove_absolute(path)
+	var f := FileAccess.open(BotBuiltin.OLD_PROFILE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"hunt": {"monsters": "Wolf"}}))
+	f.close()
+	await _open()
+	var box := _win.ask_box()
+	_check(box != null and (box.get_node("Message") as Label).text == BotWindow.ASK_OLD and not FileAccess.file_exists(one),
+		"a character without a profile is asked about the old shared one, and nothing is taken yet")
+	if box == null:
+		_teardown()
+		return
+	box.confirmed.emit()
+	_check(JSON.parse_string(FileAccess.get_file_as_string(one)) == {"hunt": {"monsters": "Wolf"}} and _box("hunt").button_pressed and not _box("potion").button_pressed,
+		"Yes: it is this character's profile now, and the page shows it (%s)" % _win.macro_note())
+	_box("hunt").button_pressed = false
+	_check(not _win.macro_stash.is_empty(), "what a switch took away is kept")
+	box.close()
+	_net.current_character_name = "Two"
+	_win.macro_load()
+	box = _win.ask_box()
+	_check(_win.macro_stash.is_empty() and box != null and not FileAccess.file_exists(two) and _win.macro_note().begins_with("This character has no profile yet"),
+		"another character: none of the first one's settings, and the question again")
+	if box != null:
+		box.close()
+	_win.macro_load()
+	_check(_win.ask_box() == null, "closed without a Yes: not asked again")
+	_box("hunt").button_pressed = false
+	_check(FileAccess.file_exists(two) and JSON.parse_string(FileAccess.get_file_as_string(one)).get("hunt") == null
+		and not JSON.parse_string(FileAccess.get_file_as_string(two)).has("hunt"), "a change makes its own profile")
+	_win.known_skills = func() -> Array:
+		return [{"id": 9, "ids": PackedInt64Array([9]), "name": "Ice Force", "icon": null, "imbue": true}]
+	_win.open_settings("skills")
+	var form := _win.settings_window() as MacroForm
+	form.skills.known_list().pick(0)
+	_press_in(form, "MacroAttackAdd")
+	_check(String(form.skills.known_list().entries[0]["label"]) == "Ice Force (imbue)" and String(form.skills.attack_list().entries[0]["tip"]).contains("one imbue at a time")
+		and form.skills.attack == [{"name": "Ice Force"}], "an imbue is marked in both lists, and named as it is in the profile")
+	for path in [one, two, BotBuiltin.OLD_PROFILE_PATH]:
+		DirAccess.remove_absolute(path)
+	_teardown()
+
 ## Round 954: the settings opened before the character's skills are known,
 ## and the skills arriving while it is open.
 func _test_skills_arrive() -> void:
@@ -749,8 +802,8 @@ func _test_icon() -> void:
 	root.add_child(qg)
 	_panels.call("set_letter_alarm", true)
 	var alarm := _panels.get("letter_alarm") as Control
-	_check(alarm != null and alarm.global_position == MinimapButtons.slot_position(Vector2(root.size), 5),
-		"the letter alarm keeps its reserved slot")
+	_check(alarm != null and alarm.global_position == MinimapButtons.slot_position(Vector2(root.size), 3),
+		"the letter alarm comes next, no slot empty (%s)" % (alarm.global_position if alarm != null else Vector2()))
 	_panels.call("set_letter_alarm", false)
 	root.remove_child(qg)
 	qg.free()

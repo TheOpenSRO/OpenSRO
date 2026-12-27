@@ -3,6 +3,10 @@ class_name MinimapButtons
 
 ## One grid per HUD. Hidden and late-created actions keep their IDs.
 ## The array order is the wire order. Defaults count across each row from 1.
+##
+## Round 1187 (OURS, the user: "should auto move to have no empty slots"): an
+## ID gives the order, not a fixed place. The shown icons fill the slots from 1
+## without a gap, and close up or make room as one hides or shows.
 const ACTIONS := ["macro", "chest", "server_menu", "quests", "letters"]
 const LIMIT := 12
 const FRAME_INSET := 129.0
@@ -56,12 +60,19 @@ static func slot_position(view: Vector2, id: int) -> Vector2:
 func register(action: String, icon: Control) -> void:
 	assert(action in ACTIONS)
 	_icons[action] = icon
+	_follow(icon)
 	refresh()
 
 func register_extra(icon: Control) -> void:
 	if not _extras.has(icon):
 		_extras.append(icon)
+		_follow(icon)
 	refresh()
+
+func _follow(icon: Control) -> void:
+	for change in [icon.visibility_changed, icon.tree_entered, icon.tree_exited]:
+		if not change.is_connected(refresh):
+			change.connect(refresh)
 
 func extra_slot(n: int) -> int:
 	for id in range(1, LIMIT + 1):
@@ -72,21 +83,26 @@ func extra_slot(n: int) -> int:
 			n -= 1
 	return LIMIT
 
-func refresh() -> void:
+## The icons on the HUD, in the order of their IDs: hidden ones are left out.
+func shown() -> Array[Control]:
+	var rows: Array = []
 	for action in _icons:
-		if not is_instance_valid(_icons[action]):
-			continue
-		var icon := _icons[action] as Control
-		if not icon.is_inside_tree():
-			continue
 		var index := ACTIONS.find(action)
-		var id := index + 1 if _ids.is_empty() else int(_ids[index])
-		var target := slot_position(icon.get_viewport_rect().size, id)
-		icon.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		icon.size = ICON_SIZE
-		icon.global_position = target
+		rows.append([index + 1 if _ids.is_empty() else int(_ids[index]), rows.size(), _icons[action]])
 	_extras = _extras.filter(func(c) -> bool: return is_instance_valid(c))
 	for i in _extras.size():
-		if _extras[i].is_inside_tree():
-			_extras[i].size = ICON_SIZE
-			_extras[i].global_position = slot_position(_extras[i].get_viewport_rect().size, extra_slot(i))
+		rows.append([extra_slot(i), rows.size(), _extras[i]])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var out: Array[Control] = []
+	for row in rows:
+		if is_instance_valid(row[2]) and row[2].is_inside_tree() and row[2].visible:
+			out.append(row[2])
+	return out
+
+func refresh() -> void:
+	var icons := shown()
+	for i in icons.size():
+		var icon := icons[i]
+		icon.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		icon.size = ICON_SIZE
+		icon.global_position = slot_position(icon.get_viewport_rect().size, i + 1)

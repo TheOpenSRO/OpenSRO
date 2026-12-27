@@ -49,11 +49,22 @@ func run() -> void:
 		host.add_child(icon)
 		grid.register(action, icon)
 		icons.append(icon)
-	check(icons[0].global_position.x > icons[1].global_position.x and icons[2].global_position.y == 400, "cached swap and sixth row")
+	check(icons[0].global_position.x > icons[1].global_position.x and icons[2].global_position.y == 268, "cached swap; the twelfth is the last of five, no empty row")
 	state.presentation_changed.connect(func(_sets, ids): grid.configure(ids))
 	state.receive_presentation(PackedByteArray([0, 1, 2, 3, 4, 5]))
 	check(state.sets.is_empty() and state.slots.size() == 5, "explicit off")
+	check(grid.shown().find(icons[4]) == 4, "five shown")
 	icons[2].hide()
+	check(grid.shown().size() == 4 and icons[3].global_position.x < icons[1].global_position.x and icons[3].global_position.y == 224, "one hides: the next closes up at once")
+	var late := Control.new()
+	grid.register_extra(late)
+	host.add_child(late)
+	check(grid.shown().back() == late and late.global_position.y == 268, "a late one goes after them")
+	icons[2].show()
+	check(icons[2].global_position == icons[1].global_position + Vector2(-43, 44) and late.global_position.y == 268 and late.global_position.x == icons[1].global_position.x, "shown again: the rest make room")
+	icons[2].hide()
+	host.remove_child(late)
+	late.free()
 	for scale in [1.0, 1.25, 1.5]:
 		root.content_scale_factor = scale
 		for screen in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
@@ -61,8 +72,8 @@ func run() -> void:
 			await process_frame
 			await process_frame
 			var south := host.get_viewport_rect().size.x - 129 + 64.5
-			for i in 5:
-				var box: Rect2 = icons[i].get_global_rect()
+			for i in 4:
+				var box: Rect2 = icons[[0, 1, 3, 4][i]].get_global_rect()
 				check(box.position.y == 180 + 44 * (i >> 1), "row %s" % i)
 				check(box.position.x == south + (1.5 if i % 2 else -41.5), "south at %s x%s, action %s" % [screen, scale, i])
 	state.reset()

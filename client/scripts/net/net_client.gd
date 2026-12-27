@@ -1470,7 +1470,12 @@ func _poll_retail() -> void:
 				disconnect_from_server()
 				return
 
+## Round 1187 (OURS): the account name the last login was sent with, for what
+## is kept on this PC per account (the bot's profile). "" before one.
+var account_name := ""
+
 func login(username: String, password: String) -> void:
+	account_name = username
 	_send_device_hello()
 	_send(Auth.OP_LOGIN, Auth.encode_credentials(username, password))
 
@@ -1501,6 +1506,7 @@ func _ui_hook_hello() -> void:
 	ui_hook.hello()
 
 func gateway_login(content_id: int, username: String, password: String, shard_id: int = 0) -> void:
+	account_name = username
 	_send_device_hello()
 	_send(LoginAckNet.OP_GATEWAY_LOGIN, LoginAckNet.encode_login(content_id, username, password, shard_id))
 

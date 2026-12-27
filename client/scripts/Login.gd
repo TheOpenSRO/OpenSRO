@@ -1163,6 +1163,7 @@ func _login_legacy() -> void:
 		_title.hold_backdrop("Connect pressed")
 	if _retail != null and _retail.can_resubmit():
 		print("LOGIN: legacy -- 0x6102 again on the open gateway connection")
+		NetClient.account_name = username_edit.text
 		_retail.resubmit(username_edit.text, password_edit.text)
 		return
 	if _retail != null:
@@ -1173,6 +1174,7 @@ func _login_legacy() -> void:
 	add_child(_retail)
 	_retail.step.connect(_on_retail_step)
 	var shard := _shard_name if _shard_name != "" else _selected.name
+	NetClient.account_name = username_edit.text
 	_retail.start(_selected, _client_info, username_edit.text, password_edit.text, shard)
 
 ## Parses "host" or "host:port" into {"host", "port"} (port defaults to

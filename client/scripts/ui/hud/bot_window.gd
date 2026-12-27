@@ -29,7 +29,7 @@ class_name BotWindow
 ## Closing the window (its X, Escape) does not stop the bot.
 ##
 ## Round 916 (OURS): the window has a second page, **Profile**, where the
-## player writes, checks and saves the profile (user://obot.toml) in the
+## player writes, checks and saves the profile (BotBuiltin.profile_path) in the
 ## game. A page of this window and not a second window: the window is
 ## already the smallest view's size class (440x398 in an 800x600 view, the
 ## least view any UI scale leaves, VideoOptions.MIN_VIEW), Start / Stop stays
@@ -105,6 +105,10 @@ class_name BotWindow
 ## taken as, and how it went, is said in the page's note. The window is 60
 ## px taller for the row, still inside the least view (800x600); the Status
 ## page's log has four more lines and the Profile page's field 60 px more.
+##
+## Round 1187 (OURS): the profile is the character's own. One without any is
+## asked, once a session, whether to start from the profile every character
+## shared before (BotBuiltin.old_profile); nothing is taken over unasked.
 
 const MODEL_REGISTRY := "GDR_SYSTEM"
 const MODEL_LAYOUT := "resinfo\\ifsystemwnd.txt"
@@ -219,6 +223,7 @@ const MARK_SAVED := "Saved"
 const MARK_UNSAVED := "Not saved"
 const HINT_TEXT := "A saved profile is used from the next Start. Keys: Help, Bot page."
 const ASK_EXAMPLE := "Put the example in place of the text in the field?"
+const ASK_OLD := "This character has no macro profile. Copy the one all characters shared before?"
 const ASK_REVERT := "Drop the changes and read the saved profile again?"
 
 ## The built-in bot (BotBuiltin, or a test's stand-in with its members).
@@ -255,6 +260,8 @@ var _go_button: BaseButton = null
 var macro_fields := {}
 var macro_ready := false
 var macro_stash := {}
+## The profile's file `macro_stash` was kept from (round 1187).
+var _stash_of := ""
 var _macro_comments := false
 ## The settings window open now (MacroForm), or null; the section whose
 ## switch asked for it (its Save turns that section on); whether this
@@ -619,6 +626,11 @@ func _profile_page_unsaved() -> bool:
 ## the library's example's (a change then saves them as the profile).
 func macro_load() -> void:
 	macro_ready = false
+	if bot != null:
+		bot.follow_character()
+		if _stash_of != String(bot.profile_path):
+			_stash_of = String(bot.profile_path)
+			macro_stash = {}
 	var why := _macro_block()
 	var no_file := false
 	if why == "":
@@ -637,9 +649,26 @@ func macro_load() -> void:
 	if why != "":
 		_macro_say(why)
 	elif no_file:
-		_macro_say("No profile is saved yet: these are the example's settings, and a change saves them as the profile.")
+		_macro_say("This character has no profile yet: these are the example's settings, and a change saves them as its profile.")
+		_offer_old_profile()
 	else:
 		_macro_say("A change is saved at once. %s" % _next_start_words())
+
+## Asks once a session whether a character without a profile starts from the
+## one every character shared before round 1187. No leaves everything as it is.
+func _offer_old_profile() -> void:
+	var old := String(bot.old_profile())
+	var path := String(bot.profile_path)
+	if old == "" or not is_visible_in_tree() or bot.old_profile_offered.has(path):
+		return
+	bot.old_profile_offered[path] = true
+	_ask(ASK_OLD, func() -> void:
+		if String(bot.profile_path) != path or bool(bot.profile_exists()):
+			return
+		var why := String(bot.save_profile(old))
+		macro_load()
+		_macro_say("Copied: this character has its own profile now. Look at its skills in Auto-Skills." if why == "" else "Not copied: %s." % why)
+		refresh())
 
 ## Whether a profile's text has a comment: a `#` outside a string on its
 ## line (TOML's multi-line strings are not looked into).
@@ -679,6 +708,7 @@ func set_training_place(point: Vector2i, region: int = 0) -> String:
 		return block
 	if settings_window() != null:
 		return "Close Macro settings before setting a training place."
+	bot.follow_character()
 	var text := String(bot.read_profile())
 	var got: Dictionary = bot.profile_fields(text)
 	if got.has("error"):
@@ -1092,6 +1122,7 @@ func _read_disk():
 func _enter_profile_page() -> void:
 	if bot == null or _edit == null:
 		return
+	bot.follow_character()
 	var disk = _read_disk()
 	if not bool(bot.editor_loaded):
 		bot.editor_loaded = true

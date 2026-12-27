@@ -16,9 +16,10 @@ class_name BotBuiltin
 ##  1. the server is asked -- the bot hello with kind 3 and the ping behind
 ##     it (BotHost). Accepted, or a server that does not know the hello: go
 ##     on. Refused: the window says why in words, and there is no bot;
-##  2. the object is made and start()ed with the text of user://obot.toml
-##     (read at every start; no file is the empty profile), the ARRIVAL
-##     payload and the paths of the client's Media.pk2 and Data.pk2;
+##  2. the object is made and start()ed with the text of the character's own
+##     profile (profile_path; read at every start; no file is the empty
+##     profile), the ARRIVAL payload, the paths of the client's Media.pk2 and
+##     Data.pk2, and what the client lays over them (set_packs);
 ##  3. the server is asked for the view again (0x000E);
 ##  4. every frame the frames tapped since the last one are fed, step() is
 ##     called, and what it returns is carried out through the bridge's own
@@ -52,12 +53,21 @@ class_name BotBuiltin
 ## check_profile(), which round 912's library does not have: has_example(),
 ## can_check()), and keeps the page's text for the session, so that a
 ## change not saved yet outlives the window and a new loading of the world.
+##
+## Round 1187 (OURS): every character has its own profile, by its account's
+## name and its own (path_for). Until then one file, user://obot.toml, was
+## read and written for every character of the PC, so one character's macro
+## ran another's. That file is left where it is; a character without a
+## profile is asked once whether to start from it (BotWindow).
 
 const NODE_NAME := "BotBuiltin"
 ## The on-screen label while the bot is on (the bridge's label mechanism).
 const LABEL_TEXT := "Bot on"
-## The profile: oBot's docs/PROFILE.md, without [server] and [bridge].
-const PROFILE_PATH := "user://obot.toml"
+## The folder of the profiles: oBot's docs/PROFILE.md, without [server] and
+## [bridge].
+const PROFILE_DIR := "user://bot"
+## The one profile every character shared before round 1187.
+const OLD_PROFILE_PATH := "user://obot.toml"
 ## The lines kept for the window's log; the oldest go first.
 const LOG_KEPT := 500
 ## Round 919: how often the run's figures are read from the library.
@@ -105,7 +115,14 @@ var world_override = null:
 		host.world_override = v
 ## Makes the bot object; a test gives a stand-in with OBotEmbedded's methods.
 var make_bot: Callable = OBotLibrary.make
-var profile_path := PROFILE_PATH
+## The character's profile, "" with no character. A test or a QA run sets
+## its own, "" gives the character's again.
+var profile_path: String:
+	get:
+		return _path_set if _path_set != "" else path_for(_net_text("account_name"), _net_text("current_character_name"))
+	set(v):
+		_path_set = v
+var _path_set := ""
 var state: int = State.OFF
 var rest: int = Rest.OFF
 var rest_detail := ""
@@ -154,6 +171,11 @@ var _last_poll_usec := 0
 var editor_loaded := false
 var editor_text := ""
 var editor_disk = null
+## The profile those three are of, and what was kept for the others.
+var _editor_of := ""
+var _editors := {}
+## The profiles whose characters were asked about the old shared one.
+var old_profile_offered := {}
 ## An object of the library that is never started: it gives the example and
 ## the verdicts.
 var _tool: Object = null
@@ -534,6 +556,7 @@ func _start(knows: bool) -> void:
 	if payload.is_empty():
 		_off(Rest.BLOCKED, "the character is not in the world", "the character is not in the world")
 		return
+	follow_character()
 	var profile := ""
 	var where := ProjectSettings.globalize_path(profile_path)
 	if _map_only:
@@ -549,7 +572,9 @@ func _start(knows: bool) -> void:
 		_off(Rest.ENDED, "the bot's library is not the one this client was written for", "no usable library")
 		return
 	var t0 := Time.get_ticks_usec()
-	var ok: bool = made.start(profile, payload, archive_path(Pk2Config.media_path()), archive_path(Pk2Config.data_path()))
+	if made.has_method("set_packs"):
+		made.set_packs(packs_over(AssetArchives.current()))
+	var ok: bool = made.start(profile, payload, _archive_for(made, Pk2Config.media_path()), _archive_for(made, Pk2Config.data_path()))
 	start_usec = Time.get_ticks_usec() - t0
 	if not ok:
 		var why := String(made.last_error())
@@ -642,11 +667,32 @@ func _rest(why: int, detail: String) -> void:
 			map_notice.emit(status_text())
 	changed.emit()
 
+## Round 1187: what `set` lays over the base archives, for the library: the
+## packs, a later one over an earlier one, then the custom/ folder when it
+## holds anything. Without them the bot read tables the game does not show:
+## with the skills' names in a pack, no skill of a profile was found.
+static func packs_over(set: AssetArchives) -> PackedStringArray:
+	var out := PackedStringArray()
+	if set == null:
+		return out
+	for path in set.pack_paths:
+		out.append(_absolute(path))
+	if not set.overlay.custom.is_empty():
+		out.append(_absolute(set.custom_dir))
+	return out
+
+## An archive's path as `made` takes it: one that takes packs reads a .pk3 too.
+static func _archive_for(made: Object, path: String) -> String:
+	if path.get_extension().to_lower() in ["pk3", "zip"]:
+		return _absolute(path) if made.has_method("set_packs") else ""
+	return archive_path(path)
+
 ## The client's archive for the library: an absolute path of a .pk2, "" for
 ## none (the library then plays without the tables and says so).
 static func archive_path(path: String) -> String:
-	if path == "" or path.get_extension().to_lower() != "pk2":
-		return ""
+	return _absolute(path) if path.get_extension().to_lower() == "pk2" else ""
+
+static func _absolute(path: String) -> String:
 	if path.begins_with("res://") or path.begins_with("user://"):
 		path = ProjectSettings.globalize_path(path)
 	if path.is_relative_path():
@@ -688,7 +734,7 @@ func check_profile(text: String) -> String:
 	if not can_check():
 		return ""
 	var t0 := Time.get_ticks_usec()
-	var verdict := String(_profile_tool().check_profile(text, archive_path(Pk2Config.media_path()), archive_path(Pk2Config.data_path())))
+	var verdict := String(_profile_tool().check_profile(text, _archive_for(_profile_tool(), Pk2Config.media_path()), _archive_for(_profile_tool(), Pk2Config.data_path())))
 	check_usec_last = Time.get_ticks_usec() - t0
 	check_usec_max = maxi(check_usec_max, check_usec_last)
 	checks += 1
@@ -727,6 +773,42 @@ static func _json_reply(reply: String) -> Dictionary:
 func drinks_potions() -> bool:
 	return state == State.ON and behaviours.has("protect")
 
+func _net_text(what: String) -> String:
+	var v: Variant = net.get(what) if net != null else null
+	return String(v) if v is String else ""
+
+## Round 1187: the profile's file of a character: its account's name and its
+## own, each percent-encoded, so that any name makes a file name and the "@"
+## between them is in neither. The server takes both names whatever their
+## case, so they are written in lower case. "" with no character.
+static func path_for(account: String, character: String) -> String:
+	if character == "":
+		return ""
+	return PROFILE_DIR.path_join("%s@%s.toml" % [account.to_lower().uri_encode(), character.to_lower().uri_encode()])
+
+## Round 1187: the editor's text goes with the character: another one's is
+## put aside, unsaved changes and all, and this one's taken up again. Called
+## wherever the editor or a start is about to use it.
+func follow_character() -> void:
+	var path := profile_path
+	if path == _editor_of or _editor_of == "":
+		_editor_of = path
+		return
+	if _editor_of != "" and editor_loaded:
+		_editors[_editor_of] = [editor_text, editor_disk]
+	var kept: Array = _editors.get(path, [])
+	editor_loaded = not kept.is_empty()
+	editor_text = String(kept[0]) if editor_loaded else ""
+	editor_disk = kept[1] if editor_loaded else null
+	_editor_of = path
+
+## The text of the profile every character shared before round 1187, for a
+## character without one of its own; "" when there is none to offer.
+func old_profile() -> String:
+	if _path_set != "" or profile_path == "" or profile_exists() or not FileAccess.file_exists(OLD_PROFILE_PATH):
+		return ""
+	return FileAccess.get_file_as_string(OLD_PROFILE_PATH).replace("\r\n", "\n")
+
 func profile_exists() -> bool:
 	return FileAccess.file_exists(profile_path)
 
@@ -736,6 +818,9 @@ func read_profile() -> String:
 
 ## Writes the file. "" when written, else why not.
 func save_profile(text: String) -> String:
+	if profile_path == "":
+		return "there is no character in the world"
+	DirAccess.make_dir_recursive_absolute(PROFILE_DIR)
 	var f := FileAccess.open(profile_path, FileAccess.WRITE)
 	if f == null:
 		return "the file %s cannot be written (%s)" % [ProjectSettings.globalize_path(profile_path), error_string(FileAccess.get_open_error())]

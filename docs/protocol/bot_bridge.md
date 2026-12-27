@@ -658,8 +658,9 @@ The bot is never on by itself: the player presses **Start** in the Bot window, i
    allowed here", 4 "too many bots from this address"). The ping's echo with no `0x000D` before
    it: an older server, server knows = 0, the bot is made. Neither within 5 s: nothing is made,
    the hello `{01 03 00}` is sent in case the first is read after all, and the window says so.
-3. The client reads `user://obot.toml` (no file: an empty profile), makes the object and calls
-   `start` with an ARRIVAL payload built at that moment. False: the window shows `last_error()`,
+3. The client reads the character's profile (below; no file: an empty profile), makes the object,
+   tells it what lies over the game's archives (`set_packs`, when the library has it: the packs'
+   paths, a later one over an earlier one, then the `custom/` folder) and calls `start` with an ARRIVAL payload built at that moment. False: the window shows `last_error()`,
    the hello `{01 03 00}` is sent. True: the bot is on; while the library reads the game files
    (MEASURED: 0.9 s for `Media.pk2` and `Data.pk2`) the status is "On, reading your game
    files", then "On".
@@ -704,8 +705,10 @@ server's rule and the rule, Ended and the library's reason), the profile's path 
 behaviours' names, and the log: the bot's lines, the newest at the bottom, wrapped to the
 window, with a scroll bar. The client keeps the last 500 lines.
 
-The profile is the file `obot.toml` in the client's user folder; its format is oBot's and is
-not read by the client. It is read at every start.
+The profile is the character's own (round 1187, OURS): the file `bot/<account>@<character>.toml` in
+the client's user folder, both names in lower case and percent-encoded. Its format is oBot's and is
+not read by the client. It is read at every start. Before round 1187 one file, `obot.toml`, served
+every character; a character without a profile is asked once a session whether to copy it.
 
 ### The Profile page (round 916, OURS)
 

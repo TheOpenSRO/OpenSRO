@@ -11,6 +11,10 @@ class_name MacroSkills
 ##
 ## Round 925: a page of the settings window (MacroForm's Auto-Skills tab)
 ## instead of a window of its own; it is built with the form's parts.
+##
+## Round 1187: an imbue is marked as one. It may be put in either list: the
+## bot casts it in a fight, before the blows, and again when it ends (oBot's
+## hunt), never as a buff to keep up while nothing is fought.
 
 const ROW := 22.0
 const ICON := 20.0
@@ -87,7 +91,22 @@ class SkillList extends Control:
 				pick(first + i)
 			accept_event()
 
-## The character's skills: [{"id", "ids" (every level's), "name", "icon"}].
+const IMBUE_TIP := "%s: an imbue. The macro casts it in a fight and again when it ends, one imbue at a time."
+
+## Whether a skill's code is an imbue's. The game's table has 147 rows of a
+## character's that a server takes for an imbue (action kind 3, activity 1,
+## with a blow's damage): exactly those with GIGONGTA in their code (MEASURED).
+static func is_imbue(basic_code: String) -> bool:
+	return basic_code.contains("_GIGONGTA_")
+
+static func _known_row(k: Dictionary) -> Dictionary:
+	var name := String(k["name"])
+	if bool(k.get("imbue", false)):
+		return {"label": name + " (imbue)", "icon": k.get("icon"), "tip": IMBUE_TIP % name}
+	return {"label": name, "icon": k.get("icon")}
+
+## The character's skills: [{"id", "ids" (every level's), "name", "icon",
+## "imbue"}].
 var known: Array = []
 ## The lists as the page shows them: attack entries as the profile holds
 ## them (tables), buffs as bare names or ids; and as they were at the start.
@@ -139,7 +158,7 @@ func build(parts: MacroParts, page: Control, at: Vector2, width: float, known_sk
 		down.pressed.connect(func() -> void: move_selected(which, 1))
 	var known_rows: Array = []
 	for k in known:
-		known_rows.append({"label": String(k["name"]), "icon": k.get("icon")})
+		known_rows.append(_known_row(k))
 	_known_list.set_entries(known_rows)
 	_relist()
 	return true
@@ -158,7 +177,7 @@ func set_known(known_skills: Array) -> void:
 	known = known_skills
 	var known_rows: Array = []
 	for k in known:
-		known_rows.append({"label": String(k["name"]), "icon": k.get("icon")})
+		known_rows.append(_known_row(k))
 	_known_list.set_entries(known_rows)
 	_relist()
 
@@ -233,6 +252,11 @@ func _row_of(entry: Variant) -> Dictionary:
 	var tip := text
 	if k.is_empty():
 		tip += " (not among the character's skills)"
+		if not known.is_empty():
+			text += " (not learned)"
+	elif bool(k.get("imbue", false)):
+		text = String(_known_row(k)["label"])
+		tip = String(_known_row(k)["tip"])
 	if entry is Dictionary and entry.get("reuse_seconds") != null:
 		tip += ", reused every %s s" % str(MacroSpecs.whole(entry["reuse_seconds"]))
 	return {"label": text, "icon": k.get("icon") if not k.is_empty() else null, "tip": tip}
