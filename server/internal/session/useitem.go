@@ -783,14 +783,32 @@ func (q *PotionQueue) takeLocked(characterID int64) (hp, mp int) {
 // GObjChar.h CLAMP), and returns the pools after. Its callers hold the
 // character's turn, not the queue's mu. It fails only on the HP write, which
 // comes first, so an error means nothing landed.
-func applyPotion(ctx context.Context, chars character.Store, mp *mana.Tracker, characterID int64, hp, mpAmount, curHP, curMP, maxHP, maxMP int) (newHP, newMP int, err error) {
+func applyPotion(ctx context.Context, chars character.Store, mp *mana.Tracker, hub *world.Hub, q *PotionQueue, characterID int64, hp, mpAmount, curHP, curMP, maxHP, maxMP int) (newHP, newMP int, err error) {
 	newHP, newMP = curHP, curMP
 	// Round 881: a panic's / a combustion's recover cut (params 143 / 144,
 	// ApplyHPMPDelta s:0x4a86a0).
-	hp, mpAmount = statusFX.recovered(characterID, hp, false), statusFX.recovered(characterID, mpAmount, true)
-	if hp > 0 {
-		if newHP, err = chars.Heal(ctx, characterID, hp, maxHP); err != nil {
-			return curHP, curMP, err
+	mpAmount = statusFX.recovered(characterID, mpAmount, true)
+	if statusFX.zombie(characterID) {
+		// A zombie is hurt by the HP amount (0x49b912 sends it to
+		// IGObj::ConsumeHpMp), so a lethal potion goes through the ordinary
+		// death path; the MP amount still lands.
+		if hp > 0 {
+			if _, _, err := applyBlow(ctx, chars, hub, characterID, hp, func(c *character.Character) error {
+				_, e := finishKill(ctx, strikeDeps{chars: chars, mp: mp, hub: hub, potions: q}, c, deathCause{}, monsterStrikeOutcome{})
+				return e
+			}); err != nil {
+				return curHP, curMP, err
+			}
+			if fresh, e := chars.GetByID(ctx, characterID); e == nil {
+				newHP = fresh.HP
+			}
+		}
+	} else {
+		hp = statusFX.recovered(characterID, hp, false)
+		if hp > 0 {
+			if newHP, err = chars.Heal(ctx, characterID, hp, maxHP); err != nil {
+				return curHP, curMP, err
+			}
 		}
 	}
 	if mpAmount > 0 && mp != nil {
@@ -808,7 +826,7 @@ func applyPotion(ctx context.Context, chars character.Store, mp *mana.Tracker, c
 // entries it pushed dropped, the ones it trimmed returned (round 511). The
 // handler refunds the potion then, and a step queued by a potion that was
 // not spent must not land on the next tick. Round 509 left them queued.
-func (q *PotionQueue) drink(ctx context.Context, chars character.Store, mp *mana.Tracker, characterID int64, absolute bool, hp, mpAmount, maxHP, maxMP int) (newHP, newMP, gotHP, gotMP int, err error) {
+func (q *PotionQueue) drink(ctx context.Context, chars character.Store, mp *mana.Tracker, hub *world.Hub, characterID int64, absolute bool, hp, mpAmount, maxHP, maxMP int) (newHP, newMP, gotHP, gotMP int, err error) {
 	release := q.turn(characterID)
 	defer release()
 	c, err := chars.GetByID(ctx, characterID)
@@ -823,7 +841,7 @@ func (q *PotionQueue) drink(ctx context.Context, chars character.Store, mp *mana
 	saved, had := q.saveLocked(characterID)
 	nowHP, nowMP := q.landLocked(characterID, absolute, hp, mpAmount, c.HP, maxHP, curMP, maxMP)
 	q.mu.Unlock()
-	newHP, newMP, err = applyPotion(ctx, chars, mp, characterID, nowHP, nowMP, c.HP, curMP, maxHP, maxMP)
+	newHP, newMP, err = applyPotion(ctx, chars, mp, hub, q, characterID, nowHP, nowMP, c.HP, curMP, maxHP, maxMP)
 	if err != nil {
 		q.mu.Lock()
 		q.restoreLocked(characterID, saved, had)
@@ -837,7 +855,7 @@ func (q *PotionQueue) drink(ctx context.Context, chars character.Store, mp *mana
 // reports the character as it stands after, and whether a pool moved --
 // FUN_004a87d0 flags the HP/MP update for the client only then (0x4a885c
 // for HP, and its MP twin after it).
-func (q *PotionQueue) step(ctx context.Context, chars character.Store, mp *mana.Tracker, characterID int64) (*character.Character, bool, error) {
+func (q *PotionQueue) step(ctx context.Context, chars character.Store, mp *mana.Tracker, hub *world.Hub, characterID int64) (*character.Character, bool, error) {
 	release := q.turn(characterID)
 	defer release()
 	q.mu.Lock()
@@ -856,7 +874,7 @@ func (q *PotionQueue) step(ctx context.Context, chars character.Store, mp *mana.
 	if mp != nil {
 		curMP = mp.Current(characterID, maxMP)
 	}
-	newHP, newMP, err := applyPotion(ctx, chars, mp, characterID, hp, mpStep, c.HP, curMP, maxHP, maxMP)
+	newHP, newMP, err := applyPotion(ctx, chars, mp, hub, q, characterID, hp, mpStep, c.HP, curMP, maxHP, maxMP)
 	if err != nil {
 		return nil, false, err
 	}
@@ -958,7 +976,7 @@ func potionQueueTick(ctx context.Context, hub *world.Hub, chars character.Store,
 			q.drop(id)
 			continue
 		}
-		c, changed, err := q.step(ctx, chars, deps.Mana, id)
+		c, changed, err := q.step(ctx, chars, deps.Mana, hub, id)
 		if err != nil {
 			if logger != nil {
 				logger.Warn("potion queue: step failed", "character_id", id, "err", err)
@@ -1417,7 +1435,7 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		// pool plus the queue past the maximum -- is not a refusal: slot 308
 		// answers 1 after FUN_004ef450 whatever was queued (0x49b996), and
 		// DoJob then spends the potion.
-		newHP, newMP, gotHP, gotMP, err := potions.drink(ctx, chars, mp, characterID, absolute, healHP, healMP, maxHP, maxMP)
+		newHP, newMP, gotHP, gotMP, err := potions.drink(ctx, chars, mp, hub, characterID, absolute, healHP, healMP, maxHP, maxMP)
 		if err != nil {
 			if backErr := inv.AddItemInstance(ctx, characterID, held.ItemID, 1, held.Instance()); backErr != nil {
 				return fail("healing failed, and the item could not be returned")

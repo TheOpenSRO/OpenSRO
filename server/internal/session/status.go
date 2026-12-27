@@ -722,6 +722,14 @@ func (s *statusRuntime) maxScales(characterID int64) (hp, mp int) {
 // recovered is an amount of HP (or, with mp, MP) characterID recovers after
 // a panic's / a combustion's recover cut (params 143 / 144; ApplyHPMPDelta
 // s:0x4a86a0).
+// zombie reports whether characterID holds the zombie state (its HP potions
+// hurt instead of healing, 0x49b912).
+func (s *statusRuntime) zombie(characterID int64) bool {
+	holds := false
+	s.holderRead(characterID, func(h *statuseffect.Holder) { holds = h.Holds(statuseffect.SlotZombie) })
+	return holds
+}
+
 func (s *statusRuntime) recovered(characterID int64, amount int, mp bool) int {
 	cut := 0
 	s.holderRead(characterID, func(h *statuseffect.Holder) { cut = h.RecoverCut(mp) })

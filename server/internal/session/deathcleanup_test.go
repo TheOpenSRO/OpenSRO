@@ -29,7 +29,7 @@ func TestDeathWithFlagOffCleansUpExchangeAndPotions(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := NewPotionQueue()
-	if _, _, _, _, err := q.drink(ctx, f.chars, nil, f.ariaID, true, 100, 0, aria.MaxHP(), aria.MaxMP()); err != nil {
+	if _, _, _, _, err := q.drink(ctx, f.chars, nil, nil, f.ariaID, true, 100, 0, aria.MaxHP(), aria.MaxMP()); err != nil {
 		t.Fatal(err)
 	}
 	if len(q.characters()) == 0 {
