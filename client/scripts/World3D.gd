@@ -40237,6 +40237,9 @@ var _trace := {}
 ## The target of a trace request not yet answered, or -1 (OURS bookkeeping:
 ## retail's client keeps no trace target, its server walks).
 var _trace_sent := -1
+## The target of a trace queued behind an attack (the server's depth 2), or
+## -1. It starts on the 0xB074 that ends the attack ({2, 1}).
+var _trace_pending := -1
 ## A trace walk went out this tick and asks for the run after it.
 var _trace_run_due := false
 
@@ -40280,7 +40283,7 @@ func _action_ui_blocked() -> bool:
 func _on_action_result(result: int, depth: int, code: int) -> void:
 	# An attack's own answers (round 1020) say nothing about a trace: OpenSRO
 	# reports a skill's end only to a client whose cancel it refused.
-	if _trace.is_empty() and _trace_sent < 0:
+	if _trace.is_empty() and _trace_sent < 0 and _trace_pending < 0:
 		_action_depth = 0
 		if result == ActionNet.RESULT_ENDED:
 			_action_kept_ms = 0
@@ -40297,13 +40300,21 @@ func _on_action_result(result: int, depth: int, code: int) -> void:
 	match result:
 		ActionNet.RESULT_STARTED:
 			if _trace_sent >= 0:
-				_start_trace(_trace_sent)
+				if depth >= ActionNet.BUSY_DEPTH:
+					_trace_pending = _trace_sent
+				else:
+					_start_trace(_trace_sent)
+					_trace_pending = -1
 			_trace_sent = -1
 		ActionNet.RESULT_ENDED:
-			if not _trace.is_empty():
+			if _trace_pending >= 0 and depth <= 1:
+				_start_trace(_trace_pending)
+				_trace_pending = -1
+			elif not _trace.is_empty():
 				_end_trace("the server ended it", true)
 		ActionNet.RESULT_ERROR:
 			_trace_sent = -1
+			_trace_pending = -1
 			var key := String(ActionNet.ERROR_LINES.get(code, ""))
 			if key != "":
 				_log_system(_resolve_any_text(key, key))
@@ -40355,13 +40366,14 @@ func _cancel_action_for_click() -> void:
 ## Activity runs at once and leaves it (0x4ad870). The server drops its own
 ## copy when the request arrives (trace.go).
 func _drop_trace_for_action(skill_id: int, why: String) -> void:
-	if _trace.is_empty():
+	if _trace.is_empty() and _trace_pending < 0:
 		return
 	if skill_id != 0 and _hud_panels != null:
 		var reach: Dictionary = _hud_panels.skill_reach(skill_id)
 		if int(reach.get("activity", 2)) != 2:
 			return
 	_action_depth = 0
+	_trace_pending = -1
 	_end_trace("%s took its place" % why, true)
 
 ## One walker tick (TraceFollow.step) every TICK_MS while a trace runs.

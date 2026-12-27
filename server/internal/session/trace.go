@@ -41,9 +41,6 @@ package session
 //     pick-ups have their own requests. Another kind is refused 0x4004, as a
 //     duplicate is. Those requests drop a running trace silently, as Push
 //     does (dropTraceFor).
-//   - Push queues a trace behind an attack in its execute or keep-up phase
-//     (depth 2) and the keep-up then ends itself; here the auto-attack run
-//     ends at once (cancelActions' other parts) and the depth is 1.
 //   - OpenSRO's monster ids overlap its character ids, so the client sends 0
 //     for a selection that is not a player; it resolves to no one, and the
 //     trace starts and ends at once -- what retail's IsPC test does.
@@ -305,9 +302,16 @@ func ActionHandler(hub *world.Hub) gateway.Handler {
 		}
 		// Push: a front trace is dropped for the new one; the character's
 		// other actions end (see the header). A trace behind a running
-		// auto-attack is queued (depth 2) and starts when the attack ends.
+		// auto-attack is queued (depth 2); when the attack ends it takes over
+		// with FinishFront's {2, 1} and then starts.
 		dropTraceFor(e.CharacterID)
-		if keepUp.afterRun(e.CharacterID, func() { traces.start(hub, sess, e.CharacterID, target) }) {
+		startAfter := func() {
+			if now, ok := hub.EntityBySession(sess.ID()); ok && now.CharacterID == e.CharacterID && now.Life == world.LifeAlive {
+				sendActionResult(sess, ActionResultEnded, 1, 0)
+				traces.start(hub, sess, e.CharacterID, target)
+			}
+		}
+		if keepUp.afterRun(e.CharacterID, startAfter) || pvpKeepUp.afterRun(e.CharacterID, startAfter) {
 			sendActionResult(sess, ActionResultStarted, 2, 0)
 			return nil
 		}

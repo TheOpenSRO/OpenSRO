@@ -154,6 +154,7 @@ func (a *autoAttack) endAfterWindup(characterID int64) bool {
 		return false
 	}
 	run.last.Store(true)
+	run.after = nil
 	return true
 }
 
@@ -181,6 +182,15 @@ func (a *autoAttack) afterRun(characterID int64, fn func()) bool {
 	}
 	run.after = fn
 	return true
+}
+
+// queued reports whether the running attack has an action waiting behind it
+// (Push's queue depth 2): the keep-up ends at the next repeat.
+func (a *autoAttack) queued(characterID int64, seq uint64) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	run, ok := a.runs[characterID]
+	return ok && run.seq == seq && run.after != nil
 }
 
 // Target reports what the character is auto-attacking, if anything.
@@ -224,9 +234,15 @@ func (a *autoAttack) loop(characterID int64, run *autoRun, first time.Duration, 
 		if !a.current(characterID, run.seq) {
 			return
 		}
+		if run.cast == nil && a.queued(characterID, run.seq) {
+			if after := a.finish(characterID, run.seq); after != nil {
+				after()
+			}
+			return
+		}
 		next, again := swing()
 		run.winding.Store(again && run.cast != nil)
-		if !again || (run.last.Load() && run.cast == nil) {
+		if !again || (run.last.Load() && run.cast == nil) || a.queued(characterID, run.seq) {
 			if after := a.finish(characterID, run.seq); after != nil {
 				after()
 			}

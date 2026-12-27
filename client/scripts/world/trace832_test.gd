@@ -28,6 +28,7 @@ func _check(cond: bool, msg: String) -> void:
 func _initialize() -> void:
 	_wire()
 	_targets()
+	_queue_order()
 	_counter()
 	await _ping()
 	await _archive()
@@ -55,6 +56,22 @@ func _targets() -> void:
 	_check(W.trace_target_of(7, 7, false) == 7, "this player selected: its own id, as retail sends whatever is selected")
 	_check(W.trace_target_of(42, 7, false) == 0 and W.trace_target_of(-1, 7, false) == 0,
 		"a monster or nothing: 0, which names no one (OpenSRO's ids overlap)")
+
+## The trace queued behind an attack (depth 2): it waits for the attack's
+## {2, 1}, starts then, and a click at depth 1 ends it.
+func _queue_order() -> void:
+	var w = load("res://scripts/World3D.gd").new()
+	w._trace_sent = 42
+	w._on_action_result(ActionNet.RESULT_STARTED, 2, 0)
+	_check(w._trace.is_empty() and w._trace_pending == 42,
+		"a depth-2 trace waits behind the attack")
+	w._on_action_result(ActionNet.RESULT_ENDED, 1, 0)
+	_check(not w._trace.is_empty() and int(w._trace.get("target", -1)) == 42 and w._trace_pending == -1,
+		"the attack's {2, 1} starts the queued trace")
+	w._action_depth = 1
+	w._cancel_action_for_click()
+	_check(w._trace.is_empty(), "a click at depth 1 ends the running trace")
+	w.free()
 
 func _counter() -> void:
 	_check(PingFpsCounter.fps_of(30, 0.5) == 60 and PingFpsCounter.fps_of(0, 0.0) == 0, "frames over the half second")
