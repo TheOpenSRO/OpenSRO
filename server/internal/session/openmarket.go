@@ -241,9 +241,15 @@ func StartOpenMarket(ctx context.Context) {
 // MarketDisconnectHandler closes a leaving player's market.
 func MarketDisconnectHandler() func(sess *gateway.Session) {
 	return func(sess *gateway.Session) {
-		if rt := marketRT.Load(); rt != nil {
-			rt.forget(sess.ID())
-		}
+		endOpenMarketSearch(sess)
+	}
+}
+
+// endOpenMarketSearch is the original's CloseTradeAndStall ending an open
+// market search (state byte 6 = 9): the context and the open state go.
+func endOpenMarketSearch(sess *gateway.Session) {
+	if rt := marketRT.Load(); rt != nil && sess != nil {
+		rt.forget(sess.ID())
 	}
 }
 

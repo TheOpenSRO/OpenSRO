@@ -2049,6 +2049,8 @@ func warpAcross(ctx context.Context, sess *gateway.Session, eq equipment.Store, 
 	// Round 839: a warp closes an owner's stall 0x3c15 and takes a visitor
 	// out (s:FUN_004def00, 0x4def5a / 0x4def68).
 	stallEnd(old.CharacterID, StallErrHostLeft)
+	// A warp ends an open market search too (CloseTradeAndStall, s:0x4def00).
+	endOpenMarketSearch(sess)
 	// A quest talk opened before the warp answers nothing after it (round
 	// 785 review).
 	forgetQuestTalk(sess.ID(), false)
