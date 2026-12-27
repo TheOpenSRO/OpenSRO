@@ -7483,6 +7483,23 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1227 — Opening an NPC ends the hide buff (pull request #67 from Zeidev)
+
+**What.** Asking an NPC to open a service (`0x7046`) ends the character's hide buff, whether the NPC
+accepts or refuses. This closes what round 1224 left open.
+
+**READ, the original's server.** The NPC handler (`s:0x510250`) takes the record at `[pc+0xc1c]`
+and, when there is one, calls `FUN_0059eff0(0)` on it (`s:0x51026a`), before the stop and every
+refusal. That record is the running hide: its one writer (`s:0x596716`) is on the path of a skill
+with the `hide` parameter (`+0x428`, `s:0x59668d`). `FUN_0059eff0(0)` ends a record at the book's
+next update, unless its skill has `nbuf` (`+0x35c`). Here it ends at once.
+
+**Data.** `breakHide` skips a hide whose `skc` end byte is 0. In the skill table that is the 25 trap
+rows, which hide the trap. The 22 player rows (rogue and wizard) have 10, and no hide row has `nbuf`.
+
+**OPEN.** The original touches the record in two more places, `s:0x493d52` and `s:0x49beb7`. Which
+actions those are has not been read.
+
 ## Round 1226 — A dead character's item operations are refused (pull request #66 from Zeidev)
 
 **What.** A dead character's item operation is refused, whatever its type: a move or a split in the
@@ -7522,8 +7539,8 @@ character's walk, whether the NPC accepts or refuses.
 are read (`s:0x5102e7`), and before the range and the service are tested (`s:0x51034c`,
 `s:0x510386`). A standing character is sent nothing, here too (`haltForState`).
 
-**OPEN.** Before the stop, the original's handler marks a running buff record, `[pc+0xc1c]`, to end
-(`s:0x51026a`, `FUN_0059eff0(0)`). Which buff that is has not been read, and OpenSRO does not do it.
+Before the stop, the original's handler marks a running buff record, `[pc+0xc1c]`, to end
+(`s:0x51026a`, `FUN_0059eff0(0)`): the hide buff, round 1227.
 
 ## Round 1223 — Bag and gear moves end the walk (pull request #63 from Zeidev)
 

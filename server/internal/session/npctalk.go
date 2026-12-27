@@ -296,6 +296,13 @@ func handleNPCSelect(sess *gateway.Session, data []byte, hub *world.Hub, trades 
 func handleNPCOpen(sess *gateway.Session, data []byte, hub *world.Hub, trades *trade.Hub) {
 	// Round 869: the session's own world (gameworlds.go).
 	hub = hub.For(sess)
+	// CGObjPC::OnNPCTalkReq ends the hide buff (sSkillActor::End(0)) before it
+	// stops the walk and refuses anything.
+	if hub != nil {
+		if e, ok := hub.EntityBySession(sess.ID()); ok {
+			breakHide(hub, e.CharacterID, 0xFF)
+		}
+	}
 	// CGObjPC::OnNPCTalkReq (0x510250) stops the walk before it reads the NPC
 	// or refuses anything.
 	haltForStorageOperation(hub, sess)
