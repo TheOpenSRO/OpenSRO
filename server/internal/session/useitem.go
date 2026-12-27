@@ -1114,6 +1114,11 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 		if loggingOutSession(sess) {
 			return fail("UIIT_MSG_STRGERR_CANT_OPERATE_REQUESTED_JOB_DURING_LOGOUT")
 		}
+		// CGObjPC::OnUseItemReq refuses with USE_ITEM_ERR_STATE (0x1835)
+		// while the life-state interaction byte is neither 0 nor 1.
+		if _, mode := NPCInteractionMode(sess.ID()); mode != 0 && mode != 1 {
+			return sendUseResult(sess, &UseItemResult{Error: "cannot use items during an interaction", Code: 0x1835})
+		}
 		// The life-state check (round 549): Item_HandleUseItem (0x00510980)
 		// asks GetLifeState (0x510c9c) after the empty-slot and rental tests
 		// and answers 0x1889 (0x510cd0) unless it is 1 (`cmp al,0x1` at
