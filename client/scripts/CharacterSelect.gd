@@ -863,6 +863,12 @@ func _qa_frame_time_tick(delta: float) -> void:
 	if _qa_frame_s > 3.0:
 		print("QA SELECT FADE-IN longest frame %.1f ms" % (_qa_frame_max_us / 1000.0))
 
+## Round 1189 (OURS): the far crowd's twin shaders (CrowdGpu.prewarm_next) are
+## made while this screen's region builds under the black window 21, one a
+## frame; at the list each was a frame of 80 ms on a quad core (MEASURED). What
+## the black does not cover is left to the world's loading screen.
+var _prewarm_left := true
+
 func _process(delta: float) -> void:
 	_qa_frame_time_tick(delta)
 	_qa_hold_tick(delta)
@@ -874,6 +880,8 @@ func _process(delta: float) -> void:
 			stage.show_pose(pose)
 	_tick_labels(delta)
 	if not _scene_ready:
+		if _prewarm_left:
+			_prewarm_left = CrowdGpu.prewarm_next()
 		return
 	var done := _path == null or _path.finished()
 	_qa_pending_probe_tick(delta)

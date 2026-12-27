@@ -44,6 +44,7 @@ func _initialize() -> void:
 	_check(ResourceLoader.exists(path), "CrowdGpu exists")
 	if ResourceLoader.exists(path):
 		_test_twin_code()
+		_test_prewarm_next()
 		await _test_parity()
 		_test_frames_and_rebase()
 		_test_review_fixes()
@@ -68,6 +69,28 @@ func _initialize() -> void:
 		quit(1)
 
 # --- the shader twin ----------------------------------------------------------------
+
+## Round 1189: character select makes the known shaders' twins one a call, and
+## the world after it finds them made.
+func _test_prewarm_next() -> void:
+	CrowdGpu.enabled = false
+	_check(not CrowdGpu.prewarm_next(), "nothing is made with the far crowd off")
+	CrowdGpu.enabled = true
+	var want := {}
+	for sh in CrowdGpu.known_shaders():
+		want[sh] = true
+		var fade := ObjectLoader.appear_fade_shader(sh)
+		if fade != null:
+			want[fade] = true
+	var before := CrowdGpu._prewarmed.size()
+	_check(CrowdGpu.prewarm_next() and CrowdGpu._prewarmed.size() == before + 1, "one call makes one twin")
+	var calls := 1
+	while calls < 200 and CrowdGpu.prewarm_next():
+		calls += 1
+	_check(before + calls == want.size() and want.keys().all(func(sh): return CrowdGpu._prewarmed.has(sh)),
+		"every known shader and fade twin once: %d calls for %d" % [calls, want.size()])
+	_check(CrowdGpu.new().twin_shader(ObjectLoader.OBJECT_SHADER) == CrowdGpu.twin_shader(ObjectLoader.OBJECT_SHADER),
+		"a world made later draws with the same twin")
 
 func _test_twin_code() -> void:
 	var obj := ObjectLoader.object_shader("solid").code

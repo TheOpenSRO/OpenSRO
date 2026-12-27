@@ -283,7 +283,9 @@ var _dirty_groups := {}       # Group -> true
 var _instances := 0
 var _bodies := {}             # Skeleton3D -> Body
 var _by_node := {}            # Node3D -> Body
-var _twin_shaders := {}       # Shader -> Shader
+## Shader -> its far twin. Static (round 1189): character select makes them for
+## the world to come, and a second entry finds them made.
+static var _twin_shaders := {}
 var _twins := {}              # "material id|layout" -> ShaderMaterial
 var _twin_sources := {}       # the same key -> WeakRef to the source material (its id is the key)
 var _twin_users := {}         # twin ShaderMaterial -> groups drawing with it
@@ -2652,7 +2654,7 @@ var _uniform_names := {}   # Shader -> its uniforms' names
 ## after its render_mode, and crowd_gpu_vertex.gdshaderinc at the top of its
 ## vertex() -- or, for the object shaders, where object.gdshaderinc's own
 ## vertex() includes it under CROWD_GPU. Cached per shader.
-func twin_shader(src: Shader) -> Shader:
+static func twin_shader(src: Shader) -> Shader:
 	if src == null:
 		return null
 	var got: Shader = _twin_shaders.get(src)
@@ -2716,13 +2718,20 @@ static func known_shaders() -> Array:
 		shaders.append(sh)
 	return shaders
 
-## One known shader's twins made (World3D: one a frame after the entry, each
-## about 6 ms -- all twenty in one frame were 116 ms). False when none is left.
-func prewarm_one(queue: Array) -> bool:
-	while not queue.is_empty():
-		var sh: Shader = queue.pop_back()
-		if sh != null and not _prewarmed.has(sh):
-			_prewarm_shader(sh)
+## The next known shader's far twin, or its fade twin's, made now; false when
+## none is left. One costs the render server a compile or a cached program's
+## load, 65-80 ms on a quad core (MEASURED, round 1189), so its callers take
+## one a frame: character select while its list is up, then the world's loading
+## screen for the shaders the cells brought.
+static func prewarm_next() -> bool:
+	if not enabled:
+		return false
+	for known in known_shaders():
+		for sh: Shader in [known, ObjectLoader.appear_fade_shader(known)]:
+			if sh == null or _prewarmed.has(sh):
+				continue
+			_prewarmed[sh] = true
+			_prewarm_rid(twin_shader(sh))
 			return true
 	return false
 
@@ -2756,7 +2765,7 @@ static func _prewarm_rid(sh: Shader) -> void:
 	if sh != null:
 		sh.get_rid()
 
-var _prewarmed := {}
+static var _prewarmed := {}
 var _tw_seen := {}
 
 ## A render_mode line with its cull for a mirrored body (round 828): back

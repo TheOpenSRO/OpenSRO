@@ -7518,6 +7518,33 @@ should the ultimate underlying problem and fix it for good", and that it never h
 - OPEN: the gain at a real sign-in on such a PC is not measured.
 - Test: `frontend/charselect_test.gd`.
 
+## Round 1189 — no stutter as the loading screen lifts
+
+- MEASURED (Jangan, a walk west, Windows, native library on; the frames after the lift): on three quad cores
+  with an HD 630, 8 to 11 frames over 60 ms, 1.7 to 3.2 s together; on an AMD handheld 6 or 7, 0.9 to 2.9 s.
+  v0.1.851 has the same. The card's own time stays at 7 to 12 ms: the main thread waits for the render server.
+- Cause: the far crowd's twin shaders. Round 762 made all twenty right after the entry, because in the load they
+  cost 1.5 s; each takes 65 to 80 ms on a quad core even from Godot's shader cache. Without them 0 or 1 slow
+  frames are left there, 1 or 2 on the handheld.
+- They cannot wait for a crowd: every arriving player is first drawn with them.
+- Now character select makes them, one a frame, while its region builds under the black window
+  (`CrowdGpu.prewarm_next`), and the world's loading screen makes what is left before it lifts. The twins are
+  kept for the whole session, so a second entry makes none.
+- MEASURED, real sign-ins through character select, before / now, 3 runs each at a 2 s and an 8 s stay.
+  Slow frames (over 60 ms) after the lift: quad cores 10 (1.5 to 1.7 s) / none; handheld 6 (0.8 to 1.0 s) /
+  none or 1. The time did not vanish: on the quad cores the black before the list is 0.1 to 0.5 s longer and the
+  world's loading screen 0.9 to 1.2 s (means of 6 runs), since only 5 or 6 of the 18 fit under the black there. On the handheld
+  9 or 10 fit, the black is 0.2 to 0.3 s longer and the loading screen the same.
+  These runs had vsync off, which players do not have: the frames then take the processor from the background
+  loads of a quad core, so its times there are longer than a player's.
+- A start in the world (the frame gate's) makes all of them under the loading screen: 1.3 to 1.5 s longer on the PCs.
+- MEASURED: a nearly empty spatial shader costs the same 45 to 80 ms on a quad core, new or from the cache, so
+  the count of shaders matters, not their length.
+- Tried and dropped: making them at the list, one every 0.15 s (12 or 13 frames of about 80 ms there).
+- Tried and dropped: a worker thread (a quad core's were busy; the shaders came after the lift, one frame of
+  1.3 s) and the render thread, one a frame (the lift 2 s or more later).
+- Test: `world/crowd_gpu_test.gd` (`_test_prewarm_next`).
+
 ## Round 1188 — the first cell's objects come behind the moving loading screen
 
 - The cell the player stands in was built whole in the loading screen's first frame. MEASURED before: 0.5 s

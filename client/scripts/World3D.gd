@@ -8074,6 +8074,7 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 		# dispatch is a snapshot, so the centre's frame gains next to nothing.
 		_drain_pumping = true
 		_pump_cell_jobs(0, false)
+		_prewarm_due = _ghosts_on
 	await get_tree().process_frame
 	frames_awaited += 1
 	if _drain_stopped(gen):
@@ -8090,6 +8091,12 @@ func _drain_initial_load(region_started_ms: int, frames_already_awaited: int = 0
 			var remaining := _cells_left()
 			total = maxi(total, remaining + 1)
 			_loading_screen.set_progress(1.0 - float(remaining) / float(total))
+			await get_tree().process_frame
+			frames_awaited += 1
+			if _drain_stopped(gen):
+				return
+		# Round 1189: the far twins still to make, before the screen lifts.
+		while _prewarm_due and _prewarm_one():
 			await get_tree().process_frame
 			frames_awaited += 1
 			if _drain_stopped(gen):
@@ -9821,31 +9828,38 @@ func _prewarm_after_entry() -> void:
 	_prewarmed_after_entry = true
 	# Round 805: the NPC thieves' and hunters' rows, read on a worker.
 	_job_mob_tables_start()
-	# The far twins' shaders one a frame (_prewarm_step), the bodies on the worker.
-	_prewarm_shaders = CrowdGpu.known_shaders() if CrowdGpu.enabled and _ghosts_on else []
+	# The far twins' shaders the loading screen did not make (a load without
+	# one) one a frame, the bodies on the worker.
+	_prewarm_due = _ghosts_on
 	if _appearance != null and not _prewarm_figures.is_empty():
 		var asked := _appearance.prewarm_bodies(_prewarm_figures)
 		if asked > 0:
 			print("World3D: %d player bod(ies) prewarmed in the background" % asked)
 
-## Round 762: the known shaders' far twins still to make (_prewarm_after_entry),
-## one a frame.
-var _prewarm_shaders: Array = []
+## Round 1189: whether the known shaders' far twins (CrowdGpu.prewarm_next) are
+## made one a frame now. Character select makes most of them; what is left, and
+## what the cells bring, is made under the loading screen. Round 762 made all
+## twenty after the entry: nine to twelve frames over 60 ms as the screen
+## lifted, about 2 s on a quad core (MEASURED, round 1189).
+var _prewarm_due := false
 var _prewarm_usec := 0
+var _prewarm_made := 0
+
+## One far twin made. False when none is left.
+func _prewarm_one() -> bool:
+	var t0 := Time.get_ticks_usec()
+	if not CrowdGpu.prewarm_next():
+		return false
+	_prewarm_usec += Time.get_ticks_usec() - t0
+	_prewarm_made += 1
+	return true
 
 func _prewarm_step() -> void:
-	if _prewarm_shaders.is_empty():
+	if not _prewarm_due or _prewarm_one() or _loading_screen != null:
 		return
-	var cg := _crowd_gpu_get()
-	if cg == null:
-		_prewarm_shaders.clear()
-		return
-	var t0 := Time.get_ticks_usec()
-	cg.prewarm_one(_prewarm_shaders)
-	_prewarm_usec += Time.get_ticks_usec() - t0
-	if _prewarm_shaders.is_empty():
-		print("World3D: the far crowd's twin shaders made after the entry, %.1f ms over the frames (%d shaders)" % [_prewarm_usec / 1000.0,
-			int(cg.stats.get("prewarmed_shaders", 0))])
+	_prewarm_due = false
+	if _prewarm_made > 0:
+		print("World3D: the far crowd's twin shaders: %d made in the world, %.1f ms over the frames" % [_prewarm_made, _prewarm_usec / 1000.0])
 
 func _crowd_gpu_get() -> CrowdGpu:
 	if _crowd_gpu == null and is_inside_tree() and get_world_3d() != null:
@@ -14434,7 +14448,8 @@ func _load_character_assets() -> void:
 	# for its items (OPENSRO_QA_PREWARM=0: not, for the A/B) -- and the known
 	# shaders' far twins: both once the region grid has loaded
 	# (_prewarm_after_entry), not during it (the perf gate's entry: +1.5 s
-	# with them in the load, MEASURED r762.md).
+	# with them in the load, MEASURED r762.md). The shaders' twins are made at
+	# character select and under the loading screen since round 1189.
 	_prewarm_figures = []
 	if OS.get_environment("OPENSRO_QA_PREWARM") != "0":
 		for race in [CharCatalog.RACE_CHINA, CharCatalog.RACE_EUROPE]:
