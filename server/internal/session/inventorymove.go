@@ -69,6 +69,10 @@ func InventoryMoveHandler(chars character.Store, inv inventory.Store, items Item
 		fail := func(reason string) error {
 			return sess.Send(&proto.Packet{Opcode: OpInventoryMoveResult, Data: (&InventoryListResult{Error: reason}).Encode()})
 		}
+		// CGObjPC::StorageOperation refuses a dead character's move with 2.
+		if deadBySession(hub, sess) {
+			return fail(deadRefusal)
+		}
 		req, err := DecodeInventoryMoveRequest(p.Data)
 		if err != nil {
 			return fail("malformed request")
