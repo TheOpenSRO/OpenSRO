@@ -1,6 +1,6 @@
 # Current Features Supported
 
-Client **v0.1.855**, updated 2026-12-26.
+Client **v0.1.856**, updated 2026-12-27.
 
 **Legend:** ✅ Supported · 🟡 Partial · 🔧 In progress · ❌ Not yet · 🆕 merged on `dev`, ships in the next release
 
@@ -74,7 +74,7 @@ Explore the world on foot, by mount or through teleport gates.
 | Other players' movement | ✅ Supported | See players and pets cross bridges or pass underneath. |
 | Sky-click run | ✅ Supported | Click the sky to keep running in that direction. |
 | Keyboard (arrow keys) movement | ✅ Supported | Use the arrow keys to run and turn. |
-| Trace (follow a player) | ✅ Supported | Follow another player from the right-click menu, Actions or a hotbar. |
+| Trace (follow a player) | ✅ Supported | Follow a player from the right-click menu, Actions or a hotbar. Your current attack finishes first. |
 | Walk/run toggle and sitting | ✅ Supported | Switch between running, walking and sitting. |
 | Movement animation | ✅ Supported | Walk and run animations ease into each other. |
 | Collision | 🟡 Partial | Walls and buildings block movement, but some routes still have collision issues. |
@@ -106,7 +106,7 @@ Talk to merchants, store your gear and pick up quests.
 | NPC shops | ✅ Supported | Browse 30 items per page, buy back items or Ctrl+click to sell quickly. |
 | Storage (warehouse) | ✅ Supported | Store items and gold for other characters on your account. |
 | Repair NPCs | ✅ Supported | Repair one item or check the total cost before repairing everything. |
-| Quests | ✅ Supported | Play 671 quests, including party, timed and job quests. The other 25 are broken or switched off in the game data. 🆕 Pick your reward where a quest offers a choice. |
+| Quests | ✅ Supported | Play 671 quests, including party, timed and job quests. Scroll through new quests at level-up and pick a reward when offered a choice. The other 25 quests are unavailable. |
 | Guild manager NPC | ✅ Supported | Manage members, storage and guild upgrades, and claim war rewards. |
 | Test Items NPC | ✅ Supported | On enabled servers, get free +12 full-blue gear, stones and elixirs in Jangan. |
 | Test Items NPC: level-101 Nova | ✅ Supported | Equip Seal of Nova gear at level 101. |

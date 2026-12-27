@@ -7483,6 +7483,18 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1208 — level-up quest cards fit the frame
+
+- MEASURED in the layouts. The 315 × 142 window gives the scroll manager 298 × 96 at (9, 37).
+  Each quest card uses one 280 × 96 background. The client clipped the stack at one card
+  without building a scroll bar. The first card had 9 pixels on its left and 26 on its right.
+- OURS. For one quest the frame is 298 pixels wide, leaving 9 on each side. For several,
+  the existing 16-pixel scroll bar fits beside the card with a 2-pixel gap. The wheel and arrows
+  change the title, NPC and condition together. The artwork keeps its size.
+- MEASURED in the rendered HUD. Opened the guide, closed it with the X, advanced with the
+  down arrow, returned with the wheel and reopened on a single quest. The close button
+  stayed 26 pixels from the right edge. Regression coverage in `quest_ui_test.gd`. UI only.
+
 ## Round 1207 — the loading screen's shaders are made at the character list
 
 - MEASURED (a frame split under the loading screen, HD 630): its late frames are the far crowd's twin shaders, 65 to
