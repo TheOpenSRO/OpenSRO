@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1205 — A zone change, a death or a logout ends the open market (pull request #59 from Zeidev)
+
+**READ** (`FUN_004def00`, `s:0x4def7a..0x4def80`; the market's end, `s:0x51b5d0`; the client's zone reset,
+`c:0x787860`, the call at `c:0x787b2d`). At a warp the server's cleanup of the exchange and the stall also ends
+INTERACTMODE 9, the open market, and so does the start of the logout countdown (`s:0x50efe1`): the mode goes back to 0 and no 0xB507 is sent. The client's zone reset hides
+the market window (0xbe) by itself. A death ends the mode the same way (`s:0x529d0a`); the client's death
+handler (`c:0x77b000`) leaves the window up.
+
+**What changed.** The server: `warpAcross` calls `endOpenMarketSearch`, and both death paths `endOpenMarketSearchForCharacter`,
+so the market is no longer open after either. The logout countdown now closes or leaves the stall (0x3c15) and
+ends the market when it starts; before, both lasted until the character was gone. The client, added while merging: `_on_change_zone_result` drops the market window. It stayed up
+before, and with the server's part alone every button in it would have been refused as "not open".
+
+**Tests.** `openmarket_warp_test.go`: the warp ends the open state and the view, a death and a logout the open state. `open_market1046_test.gd`: the
+window dropped sends nothing.
+
 ## Round 1204 — no dimension pillars, and so no packs of Envies, in the open world
 
 - The user: "stop the dimensional gate or whatever makes the envy spawn ... we [don't] want that going forward".

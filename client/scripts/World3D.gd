@@ -8757,6 +8757,10 @@ func _on_change_zone_result(result: WorldNet.ChangeZoneResult) -> void:
 		# with no message (round 779).
 		if _hud_panels != null and _hud_panels.close_cast_bar():
 			print("CASTBAR closed by the zone change")
+		# ... and it hides the open market's window (0xbe, c:0x787b2d); the
+		# server ended the market with the warp and says nothing of it.
+		if _hud_panels != null:
+			_hud_panels.open_market_controller().drop()
 		# Round 860: and the scroll state with it (a new object, state 0).
 		_own_teleport_state = 0
 	if not result.ok:

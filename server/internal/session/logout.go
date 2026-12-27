@@ -201,6 +201,10 @@ func handleLogoutRequest(sess *gateway.Session, hub *world.Hub, data []byte) {
 	logouts.mu.Unlock()
 	haltForState(hub, me.CharacterID)
 	exchangeEnd(me.CharacterID, ExchangeErrCancel)
+	// The same cleanup as a warp's (s:0x50efe1 -> 0x4def00): a stall closes
+	// 0x3c15 or is left, and the open market ends.
+	stallEnd(me.CharacterID, StallErrHostLeft)
+	endOpenMarketSearch(sess)
 	sendTo(sess, proto.OpLogoutResponse, EncodeLogoutStarted(seconds, mode))
 	slog.Info("logout: countdown", "character_id", me.CharacterID, "mode", mode, "seconds", seconds)
 	go j.run()

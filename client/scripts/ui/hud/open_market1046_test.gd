@@ -270,3 +270,8 @@ func _run() -> void:
 	# Closing.
 	net.take()
 	_check(c.escape_close() and not c.is_open() and net.take() == [[N.OP_CLOSE, PackedByteArray()]], "Escape closes it: 0x7507")
+	c.open()
+	var was_open: bool = c.is_open()
+	net.take()
+	c.drop()
+	_check(was_open and not c.is_open() and net.take().is_empty(), "a zone change drops it without a word to the server")

@@ -241,9 +241,23 @@ func StartOpenMarket(ctx context.Context) {
 // MarketDisconnectHandler closes a leaving player's market.
 func MarketDisconnectHandler() func(sess *gateway.Session) {
 	return func(sess *gateway.Session) {
-		if rt := marketRT.Load(); rt != nil {
-			rt.forget(sess.ID())
-		}
+		endOpenMarketSearch(sess)
+	}
+}
+
+// endOpenMarketSearch ends an open market without telling the client, as the
+// warp's cleanup does (s:0x4def7a -> 0x51b5d0: INTERACTMODE 9 back to 0, no
+// 0xB507): the open state and the session's view go.
+func endOpenMarketSearch(sess *gateway.Session) {
+	if rt := marketRT.Load(); rt != nil && sess != nil {
+		rt.forget(sess.ID())
+	}
+}
+
+// endOpenMarketSearchForCharacter is the same by character id (a death).
+func endOpenMarketSearchForCharacter(characterID int64) {
+	if rt := marketRT.Load(); rt != nil {
+		rt.forgetCharacter(characterID)
 	}
 }
 
@@ -254,6 +268,17 @@ func (rt *marketRuntime) forget(session uint64) {
 		if rt.open[v.character] == session {
 			delete(rt.open, v.character)
 		}
+		delete(rt.views, session)
+	}
+}
+
+// forgetCharacter closes a character's market when the caller only has its
+// id (a death, s:0x529d0a).
+func (rt *marketRuntime) forgetCharacter(characterID int64) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if session, ok := rt.open[characterID]; ok {
+		delete(rt.open, characterID)
 		delete(rt.views, session)
 	}
 }
