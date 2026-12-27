@@ -132,7 +132,7 @@ func (s *Server) uiMenuGet(c *call) error {
 	if entries == nil {
 		entries = []uihook.Entry{}
 	}
-	writeJSON(c.w, http.StatusOK, map[string]any{"entries": entries, "clients": s.uiClients()})
+	writeJSON(c.w, http.StatusOK, map[string]any{"entries": entries, "clients": s.uiClients(), "auto_equip_visibility": true})
 	return nil
 }
 
@@ -152,6 +152,18 @@ func (s *Server) uiMenuPut(c *call) error {
 	}
 	if err := uihook.CheckMenu(*req.Entries); err != nil {
 		return s.uiRefused(c, "menu", "", uiErr(err))
+	}
+	seenGear := false
+	for _, entry := range *req.Entries {
+		if g := entry.AutoEquip; g != nil {
+			if seenGear {
+				return errBad("only one auto_equip entry is allowed")
+			}
+			seenGear = true
+			if (g.Grade != "star" && g.Grade != "moon" && g.Grade != "sun") || g.BelowTop < 0 || g.BelowTop > MaxBelowTop || g.Plus < 0 || g.Plus > 250 {
+				return errBad("invalid auto_equip grade, below_top or plus")
+			}
+		}
 	}
 	entries := append([]uihook.Entry{}, (*req.Entries)...)
 	reached := ui.SetMenu(entries)

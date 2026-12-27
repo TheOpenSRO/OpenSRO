@@ -158,7 +158,7 @@ func startControl(ctx context.Context, tokens []control.Token, st *control.State
 		// Round 936: the region reads (internal/control/regions936.go).
 		Regions: session.ControlRegions(hub),
 		// Round 949: the UI hook (internal/control/ui949.go).
-		UI: session.ControlUI(hub),
+		UI: session.ControlUI(hub, gmDeps),
 	}, st)
 	if err != nil {
 		return err

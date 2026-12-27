@@ -8,6 +8,7 @@ package session
 // teleport is in the feed for a player's client.
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"math"
@@ -23,6 +24,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/inventory"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/refdata"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/settings"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/uihook"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/world"
 )
 
@@ -95,6 +97,7 @@ func items1181() ([]refdata.Item, map[string]int64) {
 }
 
 type auto1181 struct {
+	deps *gm.Deps
 	*writeWorld924
 	ids   map[string]int64
 	codes map[int64]string
@@ -115,8 +118,8 @@ func newAuto1181(t *testing.T, gender string, level int) *auto1181 {
 	}
 	ww.inv = inventory.NewMemStore(table)
 	ww.eq = equipment.NewMemStore(ww.inv)
-	ww.w = ControlWrites(ControlWriteDeps{Hub: ww.hub, Online: ww.online,
-		GM: &gm.Deps{Chars: ww.chars, Inv: ww.inv, Equip: ww.eq, Items: table, Skills: ww.skills, AccountLookup: ww.accounts}})
+	a.deps = &gm.Deps{Chars: ww.chars, Inv: ww.inv, Equip: ww.eq, Items: table, Skills: ww.skills, AccountLookup: ww.accounts}
+	ww.w = ControlWrites(ControlWriteDeps{Hub: ww.hub, Online: ww.online, GM: a.deps})
 	if err := ww.chars.SetGender(ctx, ww.aria, gender); err != nil {
 		t.Fatal(err)
 	}
@@ -505,5 +508,112 @@ func TestAutoEquip1181GrowsBySlot(t *testing.T) {
 			got[equipment.SlotShoulderGuard] != c.shoulder || got[equipment.SlotMail] != c.mail {
 			t.Errorf("level %d: %v, want %+v", c.level, got, c)
 		}
+	}
+}
+
+func TestAutoEquipHigherDegree(t *testing.T) {
+	for _, marked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("marked=%t", marked), func(t *testing.T) {
+			a := newAuto1181(t, character.GenderChinaMan, 110)
+			full := set1181("CH", "M", "CLOTHES", "BLADE", true, 11)
+			for slot, code := range full {
+				a.wear(t, slot, code)
+			}
+			if marked {
+				_, err := a.w.AutoEquip(context.Background(), control.AutoEquipRequest{Character: "Aria", Mode: control.AutoEquipAll, Grade: "star", Plus: 5, BelowTop: 0})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := len(a.bag(t))
+			for _, mode := range []string{control.AutoEquipAll, control.AutoEquipUpgrade} {
+				res := a.run(t, mode)
+				if len(res.Worn) != 0 || len(res.Bag) != 0 || len(a.bag(t)) != before {
+					t.Fatalf("downgrade: %+v", res)
+				}
+				want1181(t, mode, a.worn(t), full)
+			}
+			if autoAvailable(context.Background(), a.deps, a.aria, &uihook.AutoEquip{Grade: "star", BelowTop: 1, Plus: 5}) {
+				t.Fatal("button for a complete higher set")
+			}
+		})
+	}
+}
+
+func TestAutoEquipMixedHigherShield(t *testing.T) {
+	a := newAuto1181(t, character.GenderChinaMan, 110)
+	a.mastery(t, 259, 90)
+	a.wear(t, equipment.SlotShield, "ITEM_CH_SHIELD_11_A_RARE")
+	a.wear(t, equipment.SlotRingRight, "ITEM_CH_RING_11_A_RARE")
+	a.run(t, control.AutoEquipAll)
+	worn := a.worn(t)
+	if worn[equipment.SlotShield] != "ITEM_CH_SHIELD_11_A_RARE" || worn[equipment.SlotWeapon] != "" || worn[equipment.SlotRingRight] != "ITEM_CH_RING_11_A_RARE" || worn[equipment.SlotRingLeft] != "ITEM_CH_RING_10_A_RARE" || len(a.bag(t)) != 0 {
+		t.Fatalf("mixed set: %v", worn)
+	}
+}
+
+func TestAutoEquipMenuFinalSet(t *testing.T) {
+	a := newAuto1181(t, character.GenderChinaMan, 76)
+	uiResetMenu949()
+	t.Cleanup(uiResetMenu949)
+	sess := mustSession949(t, a.hub, "Aria")
+	for _, name := range []string{"Aria", "Bram"} {
+		st := uiEnsure(mustSession949(t, a.hub, name))
+		st.mu.Lock()
+		st.version = 1
+		st.mu.Unlock()
+	}
+	ui := ControlUI(a.hub, a.deps)
+	full := []uihook.Entry{{ID: "events", Label: "Events"}, {ID: "gear", Label: "Dress", AutoEquip: &uihook.AutoEquip{Grade: "star", Plus: 5, BelowTop: 1}}}
+	check := func(entries []uihook.Entry) {
+		t.Helper()
+		pkt := nextOp(t, a.connA, a.rA, uihook.OpMenu)
+		if !bytes.Equal(pkt.Data, uihook.EncodeMenu(entries)) {
+			t.Fatalf("menu %x want %x", pkt.Data, uihook.EncodeMenu(entries))
+		}
+	}
+	ui.SetMenu(full)
+	check(full)
+	a.run(t, control.AutoEquipAll)
+	uiAfterEnter(sess)
+	check(full) // no immediate upgrade, but one more degree to go
+	a.level(t, 110)
+	a.run(t, control.AutoEquipUpgrade)
+	check(full[:1])
+	uiAfterEnter(sess)
+	check(full[:1])
+	ui.SetMenu(full)
+	check(full[:1])
+	for i := 0; i < 2; i++ {
+		if pkt := nextOp(t, a.connB, a.rB, uihook.OpMenu); !bytes.Equal(pkt.Data, uihook.EncodeMenu(full)) {
+			t.Fatalf("other player's menu: %x", pkt.Data)
+		}
+	}
+	if len(ui.Menu()) != 2 {
+		t.Fatal("filtered the shared menu")
+	}
+	full[1].AutoEquip = &uihook.AutoEquip{Grade: "star", Plus: 5, BelowTop: 0}
+	ui.SetMenu(full)
+	check(full)
+	_, err := a.w.AutoEquip(context.Background(), control.AutoEquipRequest{Character: "Aria", Grade: "star", Mode: control.AutoEquipAll, Plus: 5, BelowTop: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(full[:1])
+}
+
+func TestAutoEquipFinalMasteryAndRod(t *testing.T) {
+	a := newAuto1181(t, character.GenderEuropeWoman, 110)
+	a.mastery(t, 514, 76)
+	ctx := context.Background()
+	g := &uihook.AutoEquip{Grade: "star", Plus: 5, BelowTop: 1, ClericRod: true}
+	a.run(t, control.AutoEquipAll)
+	if !autoAvailable(ctx, a.deps, a.aria, g) {
+		t.Fatal("armour can still grow")
+	}
+	a.mastery(t, 514, 110)
+	a.run(t, control.AutoEquipUpgrade)
+	if autoAvailable(ctx, a.deps, a.aria, g) {
+		t.Fatal("armour and rod are complete")
 	}
 }

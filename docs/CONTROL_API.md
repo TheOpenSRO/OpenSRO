@@ -924,7 +924,7 @@ picks the pieces; the tool decides when.
 
 | Field | Default | |
 |---|---|---|
-| `mode` | required | `all`: every slot. `upgrade`: only pieces auto-equip gave, and only for better ones. |
+| `mode` | required | `all`: every eligible slot. `upgrade`: only pieces auto-equip gave, and only for better ones. |
 | `plus` | 5 | 0 to the server's `max_plus`. |
 | `stats` | 80 | White stats, percent of the range (0 to 100). |
 | `grade` | `star` | `star`, `moon` or `sun`. |
@@ -939,7 +939,9 @@ picks the pieces; the tool decides when.
   worn armour the character's masteries allow no Seal piece of. A European with no mastery raised gets
   no armour: the game's own rule for wearing it. Job suits,
   avatars and ammunition are left alone.
-- `all` puts the character's own pieces in the bag. A piece auto-equip gave before is replaced where
+- Both modes leave higher-degree gear equipped. Each slot is checked separately. A two-handed
+  weapon cannot displace a higher-degree shield.
+- `all` puts the character's replaced pieces in the bag. A piece auto-equip gave before is replaced where
   it is, worn or in the bag, and keeps a higher plus, its look and its sockets.
 - Every piece carries a mark (`creator` `*auto-equip*` in the item reads). A marked piece sells to an
   NPC for 1 gold, is bought back for 1, and cannot be broken down into materials.
@@ -1089,13 +1091,22 @@ what the tool wrote. Only a `text` block may hold line breaks (`\n`).
 
 | Route | Group | What |
 |---|---|---|
-| `GET /v1/ui/menu` | `ui.read` | `{"entries":[{"id","label"}],"clients":N}`: the menu now, and how many characters in the world have a client that can show the hook. |
+| `GET /v1/ui/menu` | `ui.read` | `{"entries":[{"id","label"}],"clients":N,"auto_equip_visibility":true}`: the menu now, and how many characters in the world have a client that can show the hook. |
 | `PUT /v1/ui/menu` | `ui.write` | Body `{"entries":[{"id":"events","label":"Events"}, ...]}`: the whole menu, replacing the one shown, sent at once to every capable client in the world and to each that enters later. `{"entries":[]}` takes the button away. Answers `{"ok":true,"entries":[...],"reached":N}`. |
 | `GET /v1/players/{character}/ui` | `ui.read` | `{"character","account","ui":true,"version":1,"windows":["every"],"hud":[{"id","text","until"}]}`: whether the player's client can show the hook, and what the tool has up for them. |
 | `PUT /v1/players/{character}/ui/windows/{id}` | `ui.write` | Body: a window document (below). Opens the window, or replaces the one of that id **in place**: it keeps its place on the screen, the tab shown, the rows scrolled to and what the player typed in inputs whose document gives no `value`. Answers `{"ok":true,"character","account","window","replaced":false,"bytes":715}` (`bytes`: the document as sent). |
 | `DELETE /v1/players/{character}/ui/windows/{id}` | `ui.write` | Closes it. `{"ok":true,"character","account","window"}`. |
 | `PUT /v1/players/{character}/ui/hud/{id}` | `ui.write` | Body `{"text":"Capture the flag in {time}","until":1797452842}`. A HUD line, set or replaced. `until` (optional) is a unix time in seconds: the client counts down to it, writing the time left (`2:28`, `1:02:05`, `0:00`) where the text says `{time}`, or after the text when it does not. A time already past shows `0:00`. Answers `{"ok":true,"character","account","hud","replaced"}`. |
 | `DELETE /v1/players/{character}/ui/hud/{id}` | `ui.write` | Removes the line. |
+
+When GET advertises `auto_equip_visibility`, one entry may include
+`"auto_equip":{"grade":"star","below_top":1,"plus":5,"cleric_rod":true}`.
+Use the same values as the Auto-equip request. The server compares the character's gear
+with the final set for its level cap, mastery paths and item table. It checks again on
+world entry, menu replacement and after a successful Auto-equip request. Once the last
+pieces are issued, only that character stops seeing the entry. A later change to the
+limits can make it available again. GET still returns the complete menu. The client
+receives only the IDs and labels it can use. Without this object the entry stays visible.
 
 `{id}` (a window's, a line's, an entry's, a button's, an input's) is 1 to 32 of `A-Z a-z 0-9 . _ :
 -`. `{character}` is a character in this process's world.

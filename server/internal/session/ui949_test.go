@@ -74,6 +74,7 @@ func newUIWorld949(t *testing.T) *uiWorld949 {
 func uiResetMenu949() {
 	uiMenu.mu.Lock()
 	uiMenu.entries = nil
+	uiMenu.available = nil
 	uiMenu.mu.Unlock()
 }
 
@@ -135,7 +136,7 @@ func TestUI949NothingWithoutATool(t *testing.T) {
 	w.a.noUI()
 	w.b.noUI()
 	w.c.noUI()
-	ui := ControlUI(w.hub)
+	ui := ControlUI(w.hub, nil)
 	if ui.Clients() != 1 || len(ui.Menu()) != 0 {
 		t.Fatalf("clients %d menu %v", ui.Clients(), ui.Menu())
 	}
@@ -156,7 +157,7 @@ func TestUI949NothingWithoutATool(t *testing.T) {
 
 func TestUI949Menu(t *testing.T) {
 	w := newUIWorld949(t)
-	ui := ControlUI(w.hub)
+	ui := ControlUI(w.hub, nil)
 	menu := []uihook.Entry{{ID: "events", Label: "Events"}, {ID: "rank", Label: "Rankings"}}
 	if n := ui.SetMenu(menu); n != 1 {
 		t.Fatalf("reached %d", n)
@@ -216,7 +217,7 @@ func waitEvents949(t *testing.T, place uint64, kind string, n int) {
 
 func TestUI949WindowsAndReports(t *testing.T) {
 	w := newUIWorld949(t)
-	ui := ControlUI(w.hub)
+	ui := ControlUI(w.hub, nil)
 	d, wire := uiDoc949(t, form949)
 
 	// The refusals.
@@ -304,7 +305,7 @@ func itoa949(i int) string { return string(rune('0' + i)) }
 
 func TestUI949RateLimit(t *testing.T) {
 	w := newUIWorld949(t)
-	ui := ControlUI(w.hub)
+	ui := ControlUI(w.hub, nil)
 	d, wire := uiDoc949(t, form949)
 	ui.Window("Aria", "w1", d, wire)
 	w.a.next(uihook.OpWindow)
@@ -345,7 +346,7 @@ func TestUI949RateLimit(t *testing.T) {
 
 func TestUI949Hud(t *testing.T) {
 	w := newUIWorld949(t)
-	ui := ControlUI(w.hub)
+	ui := ControlUI(w.hub, nil)
 	now := time.Unix(1_900_000_000, 0)
 	uiNow = func() time.Time { return now }
 	until := now.Unix() + 90
@@ -390,7 +391,7 @@ func TestUI949Hud(t *testing.T) {
 // starts clean and takes down what was up.
 func TestUI949NextEntryStartsClean(t *testing.T) {
 	w := newUIWorld949(t)
-	ui := ControlUI(w.hub)
+	ui := ControlUI(w.hub, nil)
 	d, wire := uiDoc949(t, form949)
 	ui.Window("Aria", "w1", d, wire)
 	ui.Hud("Aria", "h1", uihook.HudLine{Text: "hi"})

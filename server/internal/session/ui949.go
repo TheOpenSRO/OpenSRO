@@ -15,6 +15,7 @@ package session
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/TheOpenSRO/OpenSRO/server/internal/control"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/events"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/gateway"
+	"github.com/TheOpenSRO/OpenSRO/server/internal/gm"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/metrics"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/proto"
 	"github.com/TheOpenSRO/OpenSRO/server/internal/uihook"
@@ -39,6 +41,8 @@ const uiCode = "player"
 // uiState is one session's: the version its client speaks, the windows and
 // HUD lines up now, and the reports' rate.
 type uiState struct {
+	menuMu  sync.Mutex // serialize the character lookup and send, never hold mu across a lookup
+	hidden  string     // guarded by mu, also checked on a late click
 	mu      sync.Mutex
 	version int
 	windows map[string]uihook.Form
@@ -95,8 +99,9 @@ var uiNow = time.Now
 // ---- the menu, for everyone --------------------------------------------------
 
 var uiMenu struct {
-	mu      sync.Mutex
-	entries []uihook.Entry
+	available func(*gateway.Session, *uihook.AutoEquip) bool
+	mu        sync.Mutex
+	entries   []uihook.Entry
 }
 
 func uiMenuNow() []uihook.Entry {
@@ -116,7 +121,33 @@ func uiMenuHas(entry string) bool {
 	return false
 }
 
-func uiSendMenu(sess *gateway.Session, entries []uihook.Entry) {
+// Refresh after a grant only if this character's visible menu changed.
+func uiSendMenu(sess *gateway.Session, force bool) {
+	st := uiOf(sess)
+	if st == nil {
+		return
+	}
+	st.menuMu.Lock()
+	defer st.menuMu.Unlock()
+	uiMenu.mu.Lock()
+	entries := slices.Clone(uiMenu.entries)
+	available := uiMenu.available
+	uiMenu.mu.Unlock()
+	hidden := ""
+	for i, entry := range entries {
+		if entry.AutoEquip != nil && available != nil && !available(sess, entry.AutoEquip) {
+			hidden = entry.ID
+			entries = slices.Delete(entries, i, i+1)
+			break
+		}
+	}
+	st.mu.Lock()
+	changed := st.hidden != hidden
+	st.hidden = hidden
+	st.mu.Unlock()
+	if !force && !changed {
+		return
+	}
 	sendToPeer(sess, &proto.Packet{Opcode: uihook.OpMenu, Data: uihook.EncodeMenu(entries)})
 }
 
@@ -156,7 +187,7 @@ func uiAfterEnter(sess *gateway.Session) {
 		sendToPeer(sess, &proto.Packet{Opcode: uihook.OpHud, Data: uihook.EncodeHud(id, nil, uiNow())})
 	}
 	if entries := uiMenuNow(); len(entries) > 0 {
-		uiSendMenu(sess, entries)
+		uiSendMenu(sess, true)
 	}
 }
 
@@ -203,7 +234,7 @@ func uiHello(sess *gateway.Session, hub *world.Hub, data []byte, logger *slog.Lo
 	if hub != nil {
 		if _, in := hub.For(sess).EntityBySession(sess.ID()); in {
 			if entries := uiMenuNow(); len(entries) > 0 {
-				uiSendMenu(sess, entries)
+				uiSendMenu(sess, true)
 			}
 		}
 	}
@@ -271,7 +302,7 @@ func uiReport(sess *gateway.Session, hub *world.Hub, data []byte, logger *slog.L
 	}
 	switch rep.Kind {
 	case uihook.ReportMenu:
-		if !uiMenuHas(rep.Entry) {
+		if rep.Entry == st.hidden || !uiMenuHas(rep.Entry) {
 			st.mu.Unlock()
 			uiDrop("unknown")
 			return
@@ -303,9 +334,9 @@ func uiReport(sess *gateway.Session, hub *world.Hub, data []byte, logger *slog.L
 // ---- the control API's hooks ---------------------------------------------------
 
 // ControlUI is the control API's UI hook over this process's world.
-func ControlUI(hub *world.Hub) *control.UI {
+func ControlUI(hub *world.Hub, deps *gm.Deps) *control.UI {
 	return &control.UI{
-		SetMenu: func(entries []uihook.Entry) int { return uiSetMenu(hub, entries) },
+		SetMenu: func(entries []uihook.Entry) int { return uiSetMenu(hub, deps, entries) },
 		Menu:    uiMenuNow,
 		Clients: func() int { return uiClients(hub) },
 		Window: func(character, id string, doc *uihook.Doc, wire []byte) (control.UIWho, bool, error) {
@@ -320,14 +351,23 @@ func ControlUI(hub *world.Hub) *control.UI {
 	}
 }
 
-func uiSetMenu(hub *world.Hub, entries []uihook.Entry) int {
+func uiSetMenu(hub *world.Hub, deps *gm.Deps, entries []uihook.Entry) int {
 	uiMenu.mu.Lock()
+	uiMenu.available = func(sess *gateway.Session, policy *uihook.AutoEquip) bool {
+		e, ok := hub.For(sess).EntityBySession(sess.ID())
+		if !ok || deps == nil {
+			return true
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		return autoAvailable(ctx, deps, e.CharacterID, policy)
+	}
 	uiMenu.entries = append([]uihook.Entry(nil), entries...)
 	uiMenu.mu.Unlock()
 	reached := 0
 	for _, e := range allEntitiesAnywhere(hub) {
 		if e.Session != nil && uiCapable(e.Session) {
-			uiSendMenu(e.Session, entries)
+			uiSendMenu(e.Session, true)
 			reached++
 		}
 	}

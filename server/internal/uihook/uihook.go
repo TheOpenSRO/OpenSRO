@@ -138,10 +138,20 @@ func overLimit(limit, format string, a ...any) error {
 	return &LimitError{Limit: limit, Message: fmt.Sprintf(format, a...)}
 }
 
+// AutoEquip describes the last set available through this menu entry.
+// Only the control API sees it. Clients receive just ID and label.
+type AutoEquip struct {
+	Grade     string `json:"grade"`
+	BelowTop  int    `json:"below_top"`
+	Plus      int    `json:"plus"`
+	ClericRod bool   `json:"cleric_rod"`
+}
+
 // Entry is one menu entry.
 type Entry struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
+	AutoEquip *AutoEquip `json:"auto_equip,omitempty"`
+	ID        string     `json:"id"`
+	Label     string     `json:"label"`
 }
 
 // Button is one button of a buttons block.
