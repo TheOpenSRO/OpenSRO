@@ -1161,12 +1161,33 @@ func (a *monsterAI) onStruck(id int64, ev struckEvent) {
 //     link; a refusal -- the target's hate fell below 1 -- is ChangeState(1),
 //     IDLE; then the tactics row's column 9 (faceAfterHit).
 //
-// OPEN, not modelled: CreditAttacker's immobile-monster guard (a monster
-// with no walk or run speed credits only an attacker within its sight range,
-// row +0x14, and otherwise zeroes that attacker's seat hate and refuses).
+// withinMonsterSight is the sight-range half of CreditAttacker's guard for
+// a monster that cannot walk or run: the attacker's ground distance against
+// the tactics row's own SightRange (column 6, +0x14), the stand-in when no
+// row was attached.
+func (a *monsterAI) withinMonsterSight(b *brain, attacker int64) bool {
+	e, ok := a.targetEntity(attacker)
+	if !ok {
+		return false
+	}
+	sight := float64(ai.TacticsDetectionDistance)
+	if b.m.Tactics != nil {
+		sight = float64(b.m.Tactics.SightRange)
+	}
+	return math.Hypot(e.Pos.X-b.m.X, e.Pos.Z-b.m.Z) <= sight
+}
+
+// CreditAttacker refuses an attacker outside an immobile monster's sight
+// range (a monster with no walk or run speed; row +0x14): that attacker's
+// seat hate is zeroed and the blow does not engage or retarget it.
 func (a *monsterAI) takeBlow(b *brain, rec blowRecord) {
 	st := b.machine.State()
 	if st.Terminal() || !rec.posted() {
+		return
+	}
+	if b.m.WalkSpeed <= 0 && b.m.RunSpeed <= 0 && !a.withinMonsterSight(b, rec.attacker) {
+		b.threat.ZeroHate(rec.attacker)
+		a.tracef("ai: monster %d refused attacker %d: immobile and out of sight", b.id, rec.attacker)
 		return
 	}
 	now := a.now.UnixMilli()

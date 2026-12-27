@@ -161,6 +161,17 @@ func (t *ThreatTable) Credit(attacker int64, damage, hate, hatePercent int, now 
 	return code, code == CreditTarget && h < 1
 }
 
+// ZeroHate clears one attacker's seat hate without touching its identity or
+// history (CreditAttacker's immobile-monster refusal).
+func (t *ThreatTable) ZeroHate(attacker int64) {
+	if t.Target.ID == attacker {
+		t.Target.Hate = 0
+	}
+	if t.Challenger.ID == attacker {
+		t.Challenger.Hate = 0
+	}
+}
+
 // Clear forgets both attackers (SetTarget(0) / the leave paths).
 func (t *ThreatTable) Clear() { *t = ThreatTable{} }
 
