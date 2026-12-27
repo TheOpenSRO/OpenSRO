@@ -188,6 +188,11 @@ func handleRide(ctx context.Context, sess *gateway.Session, characterID int64, d
 	uid := binary.LittleEndian.Uint32(data[1:])
 	switch data[0] {
 	case 1:
+		// CGObjPC::OnMountReq: the pending suit/cape change (chardata+0x13)
+		// refuses a mount with 11, before the COS is looked up.
+		if jobChangePending(characterID) {
+			return sess.Send(&proto.Packet{Opcode: cos.OpCOSRideAck, Data: cos.Refusal(11)})
+		}
 		if uid == 0 {
 			return sess.Send(&proto.Packet{Opcode: cos.OpCOSRideAck, Data: cos.Refusal(cos.ErrRideNothingRidden)})
 		}
