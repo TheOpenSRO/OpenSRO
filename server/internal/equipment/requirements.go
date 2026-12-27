@@ -162,8 +162,9 @@ func RequirementsOf(it *refdata.Item) []Requirement {
 // masteryLevel and tier are how the caller supplies the character's mastery
 // levels and job tier. **A nil lookup means that category is not enforced.**
 // From round 877 the equip refusal and the worn items' params pass a real
-// mastery lookup (equipment.Refusal, equipment.Qualifies); the tier is still
-// passed none (no equippable row carries type 0x301).
+// mastery lookup (equipment.Refusal, equipment.Qualifies); the tier is
+// passed none there (no equippable row carries type 0x301) and the
+// character's hwan level on an item's use (round 1242).
 func CheckRequirements(reqs []Requirement, level int, masteryLevel func(masteryID int) (int, bool), tier func() (int, bool)) error {
 	var need, met Category
 	for _, r := range reqs {

@@ -7483,6 +7483,22 @@ stays on the box for older revisions through `GODOT_BIN`).
 - **Gates:** 4.7.2 `check` ALL LOAD (694), `tests` "ran 266 suite(s), 0 failing"; 4.2.2 the same.
   Test build: `/root/opensro-r760/` on the render box.
 
+## Round 1242 — Refuse an item above the character's hwan level (pull request #76 from Zeidev)
+
+**What.** An item whose hwan level requirement (type 0x301) the character does not meet is refused
+with 0x18F7 when it is used, and kept. The only items with it are `ITEM_ETC_SECOND_HWAN_SCROLL_01` to
+`_04` ("Energy of life", values 1 to 4). OpenSRO checked their character level only. The client shows
+the game's own line for it (`UIIT_MSG_HWANITEM_CANNOT_USE`), without the warning banner.
+
+**READ, the original's server.** `CheckEquipRequirements` (`s:0x4919e0`) compares the value with the
+byte at `pc+0x1c58` (`s:0x491b16`) and refuses at once with 0x18F7 (`s:0x491b72`), before the level's
+own 0x186C. That byte is the hwan level, which OpenSRO keeps as the title's level (round 838), so a
+title of that number or higher meets it.
+
+**READ, the client.** The error switch sends 0x18F7 to `c:0x7b95ba`, which shows the system line only.
+
+Round 838 had left this one to the maintainer.
+
 ## Round 1241 — Refuse mounting in battle and during an attack's windup (pull request #77 from Zeidev)
 
 **What.** A character in the battle state (20 s after a blow given or taken) cannot mount by request:
@@ -7584,10 +7600,8 @@ usable from level 1. The rule is in `docs/protocol/item_requirements.md`.
 **READ, the client.** The error switch `c:0x7b8b40` raises the banner for 0x186C, as it does when
 an item is worn.
 
-**OPEN.** Two requirement types are not enforced on a use. 0x301 (the
-`ITEM_ETC_SECOND_HWAN_SCROLL` rows) is refused 0x18F7 by the original, against the byte at
-`pc+0x1c58`, which is not matched to anything here. Type 10 (the guild soldier scrolls) is a type
-the original's check does not know, and it answers 2.
+**OPEN.** Type 10 (the guild soldier scrolls) is not enforced on a use: it is a type the original's
+check does not know, and it answers 2. Type 0x301 is enforced since round 1242.
 
 ## Round 1234 — Refuse item moves while a stall is open (pull request #71 from Zeidev)
 
@@ -28425,7 +28439,7 @@ the server's hwan-level row params during berserk (UDPS speed, DABR -> p174..177
 the box's rows give every title DABR 15), a party "link" berserk when both members have a level
 (CGObjPC::PeriodicUpdate 0x0052aa90), and the equip requirement type 0x301 (CGItemEquip::
 CheckEquipRequirements 0x004919e0, 0x18f7). A titled character in the private server's retail
-client got all of these; they wait for the user's call.
+client got all of these; they wait for the user's call. (Round 1242 built the last one, 0x301.)
 
 ## Eight-hundred-and-thirty-eighth round, lane 3: the private-server service scrolls
 

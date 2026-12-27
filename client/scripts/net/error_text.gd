@@ -409,6 +409,8 @@ const SCROLL_UIIT_BY_CODE := {
 	0x18eb: "UIIT_MSG_FORT_ITEMUSE_ERR_NOTPORTAL", # a return scroll on a fortress's ground in its war (round 1058)
 	0x18f2: "UIIT_MSG_FORT_ETC_ERROR_WRONGACTION_FORTWAR",
 	0x18f5: "UIIT_MSG_ITEM_USE_REVERSE_PORTAL_RETRUN_TO_INS",
+	# Round 1242: an item above the character's hwan level (READ 0x7b95ba, no banner).
+	0x18f7: "UIIT_MSG_HWANITEM_CANNOT_USE",
 	0x18fd: "UIIT_MSG_INTERACTION_FAIL_OUT_OF_REQUIRED_LEVEL_FOR_TELEPORT",
 }
 
