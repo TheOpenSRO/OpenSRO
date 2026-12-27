@@ -1178,6 +1178,12 @@ func UseItemHandler(chars character.Store, inv inventory.Store, items combat.Ite
 				}
 			}
 		}
+		// CGObjPC::OnUseItemReq stops the walk for a quest/event item
+		// (IsQuest_n_EventItem, TypeID 3/3/9) or a 3/3/15 item before it
+		// checks the siege and raises the use event.
+		if it.TypeID1 == 3 && it.TypeID2 == 3 && (it.TypeID3 == 9 || it.TypeID3 == 15) {
+			haltForStorageOperation(hub, sess)
+		}
 		note.characterID, note.refItemID = characterID, it.ID
 		// Round 873 (resurrectfill.go): a resurrection scroll from the bag
 		// revives its dead user where it lies -- inside an instanced world
